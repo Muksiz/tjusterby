@@ -7,14 +7,19 @@
 // origin unless said.
 import * as THREE from 'three/webgpu'
 import { part, merge, box, cyl, cone, ball, MAT, mesh, signMesh, instanced } from '../../world/kit.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { standardMat } from '../../world/material.js'
+import { crownMat, LEAVES, BIRCH, PINE } from '../nature/tree.js'
+import { wornAsphalt } from '../../world/roadmesh.js'
+import { pavingSurface, pavingFringe } from '../../world/refinerypaving.js'
 import { pipeMaze } from '../../world/pipemaze.js'
 import { RED, PIPE, PIPE2, ALU, WHITE, STEEL, CONC, SOOT, COLUMNS, pipeParts, frameParts, columnParts, processParts } from './refinery.js'
-import { FENCE_H, ARM, GATE, GUARD, TERMINAL, BAYS, BAY_X, CANOPY, PARKING, CDU_K, FLOOR_H, CONTROL_FLOORS, SPHERE_LEG } from '../../world/refineryplan.js'
+import { TANKER_PAINT } from '../vehicles/tanker.js'
+import { FENCE_H, ARM, GATE, GUARD, BAYS, BAY_X, CANOPY, PARKING, CDU_K, FLOOR_H, CONTROL_FLOORS, SPHERE_LEG } from '../../world/refineryplan.js'
 
-// the Näste green and the paving's greys
+// the Näste green and the site's concrete and paint
 export const NASTE = 0x1f7a46, NASTE_DARK = 0x175c35
-const PAVE = 0xa9a69c, ASPHALT = 0x4c4f52, CONCRETE = 0xbdb9b0, LINE = 0xeeeeea, YELLOW = 0xe3b52a, DARK = 0x2f3335, GLASS_FRAME = 0x3b4248
+const CONCRETE = 0x8f8c84, YELLOW = 0xe3b52a, DARK = 0x2f3335, GLASS_FRAME = 0x3b4248
 
 // a seeded random source (the units' look, each its own)
 const rng = seed => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646 }
@@ -31,34 +36,51 @@ function bar(p, q, r, c, seg = 5) {
 }
 
 // ---------- the paving ----------
-// the site's ground (the fence's polygon, its top at y), its roads (refineryplan.js ROADS) with their edge lines, the
-// terminal's apron with its lanes, the parking bays and the gate's lanes; one mesh, laid flat (the site is levelled)
-export function sitePaving(fence, roads, y) {
-  const p = []
-  const shape = new THREE.Shape(fence.map(([x, z]) => new THREE.Vector2(x, -z)))
-  p.push(part(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2), PAVE, { y: y + .06 }))
-  for (const r of roads) for (let i = 1; i < r.pts.length; i++) {
-    const a = r.pts[i - 1], b = r.pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l
-    // (on past the corner by half its width, so the corners are square)
-    const a2 = [a[0] - ux * r.w / 2, a[1] - uz * r.w / 2], b2 = [b[0] + ux * r.w / 2, b[1] + uz * r.w / 2]
-    p.push(strip(a2, b2, r.w, .05, y + .12, ASPHALT))
-    // (the dashed middle line)
-    for (let s = 2; s < l - 2; s += 6) p.push(strip([a[0] + ux * s, a[1] + uz * s], [a[0] + ux * (s + 3), a[1] + uz * (s + 3)], .15, .02, y + .14, LINE))
+// the site's asphalt, roads and markings in one mesh (world/refinerypaving.js), laid flat (the site is levelled where it
+// is paved), with the fringe that fades it into the grass, and the gate's speed bumps
+const surfaceMesh = ({ pos, col, uv, idx }, mat) => {
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => i % 3 === 1 ? 1 : 0), 3))
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, col.length / (pos.length / 3)))
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  g.setIndex(idx)
+  return mesh(g, mat, { shadow: false })
+}
+export function sitePaving(roads, y, heightAt) {
+  const g = new THREE.Group(), p = []
+  for (const [bx, lz] of [[GATE.bar.in, GATE.z + GATE.lane], [GATE.bar.out, GATE.z - GATE.lane]])
+    for (let k = 0; k < 4; k++) { const x = bx + (lz > GATE.z ? -6 : 6) + k * .35; p.push(strip([x, lz - 1.8], [x, lz + 1.8], .35, .1, y + .2, k % 2 ? DARK : YELLOW)) }
+  const fringe = surfaceMesh(pavingFringe(heightAt), wornAsphalt(-2, { transparent: true, depthWrite: false }))
+  fringe.name = 'refinery-fringe'
+  const top = surfaceMesh(pavingSurface(roads, y), wornAsphalt(-2))
+  top.name = 'refinery-paving'
+  g.add(top, fringe, mesh(merge(p), MAT.vc, { shadow: false }))
+  return g
+}
+
+// ---------- the abandoned corner ----------
+// a merged geometry left to the weather: its colours gone to rust in blotches and runs, mossy near the ground (y)
+const RUST = [0x7a3a1c, 0x5a2a17, 0x94522a].map(c => { const q = new THREE.Color(c); return [q.r, q.g, q.b] }), MOSS = new THREE.Color(0x4d5a2c).toArray()
+export function rusted(geo, y) {
+  const p = geo.attributes.position, c = geo.attributes.color, at = (a, b, k) => { const v = Math.sin(a * 12.9898 + b * 78.233 + k * 37.719) * 43758.5453; return v - Math.floor(v) }
+  for (let i = 0; i < p.count; i++) {
+    // (by place, so the corners of neighbouring faces agree)
+    const x = Math.round(p.getX(i) * 4), h = p.getY(i) - y, z = Math.round(p.getZ(i) * 4), n = at(x, z, Math.round(h)), R = RUST[Math.floor(at(x, z, 5) * 3)]
+    const rust = .45 + .55 * n, moss = Math.max(0, 1 - h / 2.5) * .55 * at(x, z, 9)
+    c.setXYZ(i, ...[c.getX(i), c.getY(i), c.getZ(i)].map((v, k) => (v * .55 * (1 - rust) + R[k] * rust) * (1 - moss) + MOSS[k] * moss))
   }
-  // the terminal's apron: concrete, its bay lanes' edges in yellow
-  const [tx0, tz0, tx1, tz1] = TERMINAL.rect
-  p.push(part(box(tx1 - tx0, .05, tz1 - tz0), CONCRETE, { x: (tx0 + tx1) / 2, z: (tz0 + tz1) / 2, y: y + .085 }))
-  for (const z of BAYS) for (const s of [-1.6, 1.6]) p.push(strip([CANOPY[0] - 6, z + s], [CANOPY[2] + 6, z + s], .12, .02, y + .155, YELLOW))
-  // the bays' numbers' boxes at the stop line, and the stop line itself
-  for (const z of BAYS) p.push(strip([BAY_X + 1.5, z - 1.5], [BAY_X + 1.5, z + 1.5], .3, .02, y + .155, LINE))
-  // the parking bays' lines
-  for (const [x0, z0, x1, z1] of PARKING) for (const x of [x0 - .5, x1 + .5]) p.push(strip([x, z0], [x, z1], .14, .02, y + .155, LINE))
-  // the gate's lanes: the stop lines at the barriers and the speed bumps before them
-  for (const [bx, lz] of [[GATE.bar.in, GATE.z + GATE.lane], [GATE.bar.out, GATE.z - GATE.lane]]) {
-    p.push(strip([bx, lz - 1.8], [bx, lz + 1.8], .35, .02, y + .155, LINE))
-    for (let k = 0; k < 4; k++) p.push(strip([bx + (lz > GATE.z ? -6 : 6) + k * .35, lz - 1.8], [bx + (lz > GATE.z ? -6 : 6) + k * .35, lz + 1.8], .35, .1, y + .2, k % 2 ? DARK : YELLOW))
-  }
-  return mesh(merge(p), MAT.vc, { shadow: false })
+  return geo
+}
+// the rust's colours for the pipes, one picked by i
+export const rustPipe = i => [0x6e351b, 0x84482a, 0x57301f, 0x70574a][i % 4]
+// the bushes ([{ x, y, z, s, a }]): low clumps of leaves, swaying and turning with the seasons as the trees do
+export function bushMesh(list) {
+  const blob = (x, y, z, r) => new THREE.IcosahedronGeometry(1).scale(r, r * .8, r).translate(x, y, z)
+  const geo = mergeGeometries([blob(0, .6, 0, .9), blob(.75, .45, .3, .6), blob(-.6, .4, .5, .65)])
+  const p = geo.attributes.position
+  geo.setAttribute('color', new THREE.BufferAttribute(Float32Array.from({ length: p.count * 3 }, (_, i) => .75 + .25 * p.getY(Math.floor(i / 3))), 3))
+  return instanced(geo, crownMat(), list.map(({ x, y, z, s, a }, i) => ({ x, y, z, s, ry: a, color: LEAVES[i % 3 ? BIRCH : PINE][i % 4] })))
 }
 
 // ---------- the fence ----------
@@ -198,19 +220,19 @@ export function terminalModel(y) {
   for (const [dx, c] of [[-.5, PIPE], [0, 0xd9b84a], [.5, ALU]]) p.push(bar([ARM_X + dx, y + H - .6, cz0 + 1], [ARM_X + dx, y + H - .6, cz1 - 1], .14, c, 8))
   // and down the canopy's north-west column into the ground, to the rack (refineryplan.js RACKS)
   p.push(bar([ARM_X, y + H - .6, cz1 - 1], [ARM_X, y + H - .6, cz1 + 3.5], .2, PIPE, 8))
-  // the trucks waiting in the parking bays (some): a tractor in Näste's green and its tanker
+  // the trucks waiting in the parking bays (some): a tractor, painted as the tankers on the road, and its tanker
   PARKING.forEach(([x0, z0, x1], i) => {
     if (i === 1 || i === 3) return
     const x = (x0 + x1) / 2, z = z0 + 1
-    p.push(...parkedTruck().map(q => q.translate(x, y, z)))
+    p.push(...parkedTruck(TANKER_PAINT[i % TANKER_PAINT.length]).map(q => q.translate(x, y, z)))
   })
   g.add(mesh(merge(p), MAT.vcShiny), mesh(merge(lamp), MAT.lamp, { shadow: false }))
   return { group: g, arms }
 }
 // a parked truck, its cab at the origin facing -z, its tanker behind it along +z: a rough one (it stands still, far off)
-function parkedTruck() {
+function parkedTruck(paint) {
   const p = []
-  p.push(part(box(2.2, 2.2, 2.2), NASTE, { y: .8, z: 1.2 }), part(box(2.05, .8, .1), DARK, { y: 2, z: .08 }))
+  p.push(part(box(2.2, 2.2, 2.2), paint, { y: .8, z: 1.2 }), part(box(2.05, .8, .1), DARK, { y: 2, z: .08 }))
   p.push(part(box(2, .35, 12), DARK, { y: .7, z: 8 }))
   p.push(part(cyl(1.15, 1.15, 10.4, 16), 0xdfe3e4, { rx: Math.PI / 2, y: 2.15, z: 3.4 }))
   p.push(part(box(2.3, .12, 10.4), 0x9aa0a3, { y: 3.3, z: 8.6 }))
@@ -223,7 +245,7 @@ function parkedTruck() {
 // own, varied by its seed. A concrete pad under each, a pipe run along its rack side
 export function unitParts(u) {
   const r = rng(u.seed + 1), p = [], { w, d } = u, V = []
-  p.push(part(box(w, .2, d), 0xb4b7b2, { y: -.1 }))
+  p.push(part(box(w, .2, d), 0x7b7a74, { y: -.1 }))
   const kind = KINDS[u.kind] ?? KINDS.frame
   p.push(...kind(w, d, r, V))
   // the tangle of pipes between its vessels (world/pipemaze.js), and its night lamps

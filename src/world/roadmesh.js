@@ -153,7 +153,9 @@ export function roadTexture(kind) {
   return t
 }
 // the worn asphalt of roadsurface.js: its texture and the normal map of its height (the vertex colours tint it)
-function asphaltMaps() {
+let ASPHALT_MAPS = null
+const asphaltMaps = () => ASPHALT_MAPS ??= drawMaps()
+function drawMaps() {
   const n = 256, a = drawAsphalt(n), data = (rgb, srgb) => {
     const rgba = new Uint8Array(n * n * 4)
     for (let i = 0; i < n * n; i++) { rgba[i * 4] = rgb[i * 3]; rgba[i * 4 + 1] = rgb[i * 3 + 1]; rgba[i * 4 + 2] = rgb[i * 3 + 2]; rgba[i * 4 + 3] = 255 }
@@ -163,6 +165,12 @@ function asphaltMaps() {
     return t
   }
   return { map: data(a.rgb, true), normalMap: data(normalOf(a.height, n, 2.6), false) }
+}
+// the same worn asphalt for a paved yard (the refinery's), tinted by its vertex colours: snow lies on it as on the ground
+export function wornAsphalt(offset, extra = {}) {
+  const m = standardMat({ ...asphaltMaps(), vertexColors: true, roughness: .95, polygonOffset: true, polygonOffsetFactor: offset, polygonOffsetUnits: offset, ...extra })
+  m.userData.snowMask = true
+  return m
 }
 export function gravelMaterial() {
   const { width, height, color, normal } = gravelTile()

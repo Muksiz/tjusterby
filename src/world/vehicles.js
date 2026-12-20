@@ -139,7 +139,7 @@ const BUS_BLINK = 1.3, BUS_BESIDE = 1.5
 const sized = (o, k) => { o.base = k; o.scale.setScalar(k); return o }
 // the models as sized on the board (the assets' own, BASE_MODELS, stay at their own size)
 export const MODELS = { ...BASE_MODELS }
-for (const k of ['traktor', 'lastbil', 'naste', 'dumper', 'dragbil', 'lavett', 'digger', 'buss']) { const f = MODELS[k]; MODELS[k] = (...a) => sized(f(...a), BIG_SIZE) }
+for (const k of ['traktor', 'lastbil', 'dumper', 'dragbil', 'lavett', 'digger', 'buss']) { const f = MODELS[k]; MODELS[k] = (...a) => sized(f(...a), BIG_SIZE) }
 // (the rubbish truck: added by lovisa.js, sized here, when Lovisa is built: the main game never loads it)
 export const addModel = (k, f) => { MODELS[k] = (...a) => sized(f(...a), BIG_SIZE) }
 { const f = MODELS.ville; MODELS.ville = (...a) => sized(f(...a), CAR_SIZE) }
@@ -1838,9 +1838,9 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
   // a fleet with no route on this map (Lovisa has no depot, Box Schakt or bus line): never drives
   const idle = kind => ({ kind, list: [], set() {}, update() {}, job() {}, mode() {}, loading: () => null, kitAway: () => false, trailer: () => null })
   const trucks = infra.routes.lastbil ? shuttle('lastbil', infra.routes.lastbil, i => MODELS.lastbil(i), { speed: kmh(VEHICLE_MAX.lastbil), dwell: 3, park: 14, wb: 7, max: MAP_CAP.lastbil, pace: true }, infra.routes.lastbilHem) : idle('lastbil')
-  // Näste's own tankers: one a bay of the refinery's truck terminal (fleet.js routes.naste), always out, loading at
+  // Näste's own tankers (the same model as the player's): one a bay of the refinery's truck terminal (fleet.js routes.naste), always out, loading at
   // their bay (park) and off the board with gasoline and diesel through the refinery's gate
-  const naste = infra.routes.naste ? shuttle('naste', infra.routes.naste, i => MODELS.naste(i), { speed: kmh(VEHICLE_MAX.naste), dwell: 3, park: 40, wb: 7, max: infra.routes.naste.length, pace: true }, infra.routes.nasteHem) : idle('naste')
+  const naste = infra.routes.naste ? shuttle('naste', infra.routes.naste, i => MODELS.lastbil(i), { speed: kmh(VEHICLE_MAX.naste), dwell: 3, park: 40, wb: 7, max: infra.routes.naste.length, pace: true }, infra.routes.nasteHem) : idle('naste')
   naste.set(infra.routes.naste?.length ?? 0)
   // Box Schakt's dump trucks. jok: which of them (by purchase order) carry Jokerit's sticker; once Jokerit is bankrupt
   // (bust) they keep it until they are next back at the yard. destroy(i): Pedro sabotages truck i: it leaves the fleet

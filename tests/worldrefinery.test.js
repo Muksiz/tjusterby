@@ -14,6 +14,7 @@ import { readFileSync } from 'node:fs'
 import { buildRefinery } from '../src/world/places.js'
 import { SIGN_W } from '../src/assets/buildings/refinery.js'
 import { WORKERS, GATE, HOUSE_CLEAR, BAYS, BAY_X, fenceRuns, footprints } from '../src/world/refineryplan.js'
+import { hillAt } from '../src/world/refinerygreen.js'
 import { MAPS } from '../src/world/scale.js'
 
 const M = mainSea(mainMap()), { L, N, places } = M
@@ -68,10 +69,10 @@ describe('Sköldvik refinery on main', () => {
     }
   })
 
-  test('levelRefinery flattens the whole site and leaves the far ground and the sea alone', () => {
+  test('levelRefinery flattens the site under all that stands there, with its green hills between, and leaves the far ground and the sea alone', () => {
     expect(lev.refH).toBeGreaterThanOrEqual(2)
     for (const f of plan.footprints()) if (f.kind !== 'staff') for (const [x, z] of ptsOf(f)) expect(Math.abs(lev.height(x, z) - lev.refH)).toBeLessThan(1e-6)
-    for (const [x0, z0, x1, z1] of [plan.box]) for (let x = x0; x <= x1; x += 9) for (let z = z0; z <= z1; z += 9) if (plan.inFence(x, z)) expect(Math.abs(lev.height(x, z) - lev.refH)).toBeLessThan(1e-6)
+    for (const [x0, z0, x1, z1] of [plan.box]) for (let x = x0; x <= x1; x += 9) for (let z = z0; z <= z1; z += 9) if (plan.inFence(x, z)) expect(lev.height(x, z)).toBeCloseTo(lev.refH + hillAt(x, z), 6)
     const [x0, , , z1] = plan.box
     for (const [x, z] of [[x0 - REF_PAD - REF_BLEND - 20, z1 + 40], [500, 500]]) expect(lev.height(x, z)).toBe(M.natural(x, z))
     // (never raised out of the sea outside the fence)
@@ -161,32 +162,44 @@ describe('buildRefinery', () => {
     let meshes = 0
     ref.group.traverse(o => { if (o.isMesh) meshes++ })
     expect(meshes).toBeLessThan(80)
-    // (flare smoke, sparks, the stack, the crude unit's heater, the cooling tower's steam)
-    expect(emitters).toHaveLength(5)
+    // (each flare's smoke and sparks, the stack, the crude unit's heater, the cooling tower's steam)
+    expect(emitters).toHaveLength(7)
     expect(ref.smokes).toHaveLength(3)
-    expect(ref.glow.isPointLight).toBe(true)
+    expect(ref.flares).toHaveLength(2)
+    for (const f of ref.flares) expect(f.glow.isPointLight).toBe(true)
+    // (on low quality the second one burns without a light of its own)
+    const low = buildRefinery(new THREE.Scene(), plan, lev.height, emit, { low: true })
+    expect(low.flares.map(f => !!f.glow)).toEqual([true, false])
+    low.update(3, 1, false)
+    expect(low.flares[1].fire.group.visible).toBe(true)
   })
 
   test('day and night: the workers, the flare and its glow, frozen under reduced motion', () => {
     ref.update(10, 0, false)
     expect(ref.crew.visible).toBe(true)
-    expect(ref.fire.group.visible).toBe(false)
-    expect(ref.glow.intensity).toBe(0)
-    expect(ref.flareSmoke.on).toBe(true)
-    expect(ref.sparks.on).toBe(false)
+    for (const f of ref.flares) {
+      expect(f.fire.group.visible).toBe(false)
+      expect(f.glow.intensity).toBe(0)
+      expect(f.smoke.on).toBe(true)
+      expect(f.sparks.on).toBe(false)
+    }
     expect(ref.pools.visible).toBe(false)
     ref.update(10.1, 1, false)
     // (the pools of light under the lamps come on)
     expect(ref.pools.visible).toBe(true)
     expect(ref.pools.material.opacity).toBeGreaterThan(.1)
     expect(ref.crew.visible).toBe(false)
-    expect(ref.fire.group.visible).toBe(true)
-    expect(ref.glow.intensity).toBeGreaterThan(0)
-    expect(ref.sparks.on).toBe(true)
+    for (const f of ref.flares) {
+      expect(f.fire.group.visible).toBe(true)
+      expect(f.glow.intensity).toBeGreaterThan(0)
+      expect(f.sparks.on).toBe(true)
+    }
+    // (each in its own time)
+    expect(ref.flares[0].glow.intensity).not.toBe(ref.flares[1].glow.intensity)
     ref.update(5, 1, true)
-    const g1 = ref.glow.intensity
+    const g1 = ref.flares.map(f => f.glow.intensity)
     ref.update(50, 1, true)
-    expect(ref.glow.intensity).toBe(g1)
+    expect(ref.flares.map(f => f.glow.intensity)).toEqual(g1)
   })
 
   test('a truck at the gate lifts its lane\'s barrier, and one at a bay brings its loading arm down', () => {

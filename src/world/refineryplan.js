@@ -43,7 +43,7 @@ export const ROADS = [
   // south: to the second process line, the spheres and the bottom tanks
   { pts: [[790, AVENUE_Z], [790, 1735]], w: 6 },
   { pts: [[790, 1622], [928, 1622]], w: 6 },
-  { pts: [[790, 1702], [895, 1702]], w: 6 },
+  { pts: [[790, 1702], [895, 1702]], w: 6, old: true },
   { pts: [[896, 1622], [896, 1702]], w: 6 },
 ]
 
@@ -66,7 +66,7 @@ export const FLOAT_ROOF = .84
 export const BUND_PAD = 2.5
 export const BUND_H = 1.2
 export const BUNDS = [], TANKS = []
-function block(x0, z0, nx, nz, r, h, roof, step = 2 * r + 5) {
+function block(x0, z0, nx, nz, r, h, roof, step = 2 * r + 5, old = false) {
   const bi = BUNDS.length, tanks = []
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
     // (the heights vary a little, tank by tank)
@@ -74,7 +74,7 @@ function block(x0, z0, nx, nz, r, h, roof, step = 2 * r + 5) {
     tanks.push({ x: x0 + BUND_PAD + r + i * step, z: z0 + BUND_PAD + r + j * step, r, h: h * (1 + (k - 1.5) * .06), roof, bund: bi })
   }
   const x1 = x0 + 2 * (BUND_PAD + r) + (nx - 1) * step, z1 = z0 + 2 * (BUND_PAD + r) + (nz - 1) * step
-  BUNDS.push({ rect: [x0, z0, x1, z1], roof })
+  BUNDS.push({ rect: [x0, z0, x1, z1], roof, old })
   TANKS.push(...tanks)
 }
 // the north-east farm: crude tanks by the shore, product tanks inland of them, a road through its middle (z 1468)
@@ -82,16 +82,16 @@ block(873, 1403, 2, 2, 4.6, 6.4, 'cone')
 block(903, 1393, 2, 2, 5, 6.6, 'cone')
 block(940, 1398, 1, 2, 6, 6.8, 'float')
 block(873, 1432, 2, 2, 4.6, 6.4, 'cone')
-block(903, 1425, 2, 2, 5, 6.6, 'cone')
 block(940, 1434, 1, 1, 6, 6.8, 'float')
 block(873, 1473, 3, 1, 3.6, 7.2, 'cone')
 block(873, 1487, 3, 2, 3.6, 7.2, 'cone')
 block(911, 1473, 2, 2, 5.6, 6.8, 'float')
 block(945, 1473, 1, 1, 6, 6.8, 'float')
+// (between the crude tanks and the road: a wooded hill, refinerygreen.js)
 // along the south-east shore: crude tanks
 block(899, 1627, 1, 3, 6.2, 7, 'float')
-// the bottom row: small product tanks
-block(797, 1707, 6, 1, 3, 6.4, 'cone', 9)
+// the bottom row: small product tanks, the western six abandoned
+block(797, 1707, 6, 1, 3, 6.4, 'cone', 9, true)
 block(855, 1707, 3, 1, 3.4, 6.8, 'cone', 9.6)
 export const CRUDE = TANKS.filter(t => t.roof === 'float')
 export const PRODUCT = TANKS.filter(t => t.roof === 'cone')
@@ -118,14 +118,13 @@ export const BULLETS = [{ x: 820, z: 1630, len: 14, r: 1.4 }, { x: 820, z: 1635,
 // (thick-walled reactors, the compressor house), 'sulfur' (low vessels, the incinerator's stack)
 export const SPINE_X = 818
 export const UNITS = [
-  // the north line: two rows along the spine rack (x SPINE_X), west and east of it
+  // the north line: two rows along the spine rack (x SPINE_X), west and east of it, each with a gap where a wooded hill
+  // rises (refinerygreen.js)
   { x: 793, z: 1419, w: 28, d: 18, kind: 'cdu', a: 0 },
   { x: 793, z: 1444, w: 28, d: 20, kind: 'frame', a: 0 },
-  { x: 793, z: 1470, w: 28, d: 20, kind: 'fcc', a: 0 },
   { x: 793, z: 1496, w: 28, d: 20, kind: 'reformer', a: 0 },
   { x: 793, z: 1522, w: 28, d: 20, kind: 'hydro', a: 0 },
   { x: 842, z: 1419, w: 28, d: 18, kind: 'frame', a: Math.PI, hut: 'n' },
-  { x: 842, z: 1444, w: 28, d: 20, kind: 'hydro', a: Math.PI, hut: 'n' },
   { x: 842, z: 1470, w: 28, d: 20, kind: 'frame', a: Math.PI },
   { x: 842, z: 1496, w: 28, d: 20, kind: 'sulfur', a: Math.PI },
   { x: 842, z: 1522, w: 28, d: 20, kind: 'frame', a: Math.PI },
@@ -133,10 +132,12 @@ export const UNITS = [
   { x: 815, z: 1657, w: 24, d: 18, kind: 'frame', a: 0 },
   { x: 843, z: 1657, w: 24, d: 18, kind: 'reformer', a: 0 },
   { x: 871, z: 1657, w: 24, d: 18, kind: 'hydro', a: 0 },
-  { x: 815, z: 1687, w: 24, d: 18, kind: 'sulfur', a: Math.PI, hut: 'n' },
-  { x: 843, z: 1687, w: 24, d: 18, kind: 'frame', a: Math.PI, hut: 'n' },
+  { x: 815, z: 1687, w: 24, d: 18, kind: 'sulfur', a: Math.PI, hut: 'n', old: true },
+  { x: 843, z: 1687, w: 24, d: 18, kind: 'frame', a: Math.PI, hut: 'n', old: true },
   { x: 871, z: 1687, w: 24, d: 18, kind: 'fcc', a: Math.PI, hut: 'n' },
 ].map((u, i) => ({ ...u, seed: i * 17 + 3 }))
+// the abandoned corner ([x0, z0, x1, z1]): its units and tanks (old: true) rusty, dark at night and overgrown
+export const OLD = [794, 1676.5, 856.5, 1722]
 // (the crude unit's model is the old process unit, drawn at CDU_K of its size)
 export const CDU_K = .62
 // the process unit the old plan had: the crude unit (its workers and the heater's smoke)
@@ -151,6 +152,8 @@ export const COOLERS = [{ x: 880, z: 1729, w: 24, d: 9, h: 7, cells: 4 }]
 export const STACKS = [[861.5, 1410, 34], [861.5, 1432, 28], [861.5, 1446, 30], [861.5, 1484, 26], [861.5, 1510, 24]]
 export const STACK_DECK = .82
 export const FLARE = [775, 1728]
+// and a second one on the green by the harbour, its light over the water
+export const FLARES = [FLARE, [946, 1574]]
 export const FLARE_BASE = 3
 
 // ---------- pipe racks ----------
@@ -188,7 +191,7 @@ export const BUILDINGS = [
   { x: 900, z: 1543.5, w: 22, d: 9, h: 7, kind: 'hall', name: 'UTRUSTNING', a: Math.PI },
   { x: 925, z: 1543.5, w: 12, d: 9, h: 6, kind: 'workshop', a: Math.PI },
   { x: 852, z: 1544.5, w: 10, d: 6, h: 3.6, kind: 'hut', name: 'KONTROLL NORR', a: Math.PI },
-  { x: 892, z: 1584, w: 9, d: 6, h: 3.6, kind: 'hut', name: 'KONTROLL SYD', a: Math.PI },
+  { x: 903, z: 1584, w: 9, d: 6, h: 3.6, kind: 'hut', name: 'KONTROLL SYD', a: Math.PI },
   { x: 913, z: 1584, w: 7, d: 5, h: 3.2, kind: 'substation', a: Math.PI },
 ]
 // the main control house
@@ -255,7 +258,7 @@ export const WORKERS = [
   // on a floating roof, in the bunds checking the valves, on top of a sphere, up a stack, at the jetty's way out
   { on: 'tank', i: 0, dx: 2, dz: 1.5, a: .8, pose: 'stand' },
   { on: 'bund', i: 3, dx: -6.2, dz: 0, a: Math.PI / 2, pose: 'work' },
-  { on: 'bund', i: 20, dx: 0, dz: -5, a: 0, pose: 'work' },
+  { on: 'bund', i: 16, dx: 0, dz: -5, a: 0, pose: 'work' },
   { on: 'sphere', i: 1, a: 2, pose: 'work' },
   { on: 'stack', i: 0, ang: 2.4, pose: 'reach' },
   { on: 'ground', x: 950, z: 1548, a: Math.PI / 2, pose: 'work' },
@@ -370,7 +373,7 @@ export function footprints() {
     ...UNITS.map(u => ({ kind: 'hut', rect: rectOf(unitHut(u)) })),
     ...COOLERS.map(c => ({ kind: 'cooler', rect: rectOf(c) })),
     ...STACKS.map(([x, z, h]) => ({ kind: 'stack', x, z, r: stackR(h) + .6 })),
-    { kind: 'flare', x: FLARE[0], z: FLARE[1], r: FLARE_BASE + .2 },
+    ...FLARES.map(([x, z]) => ({ kind: 'flare', x, z, r: FLARE_BASE + .2 })),
     ...BUILDINGS.map(b => ({ kind: b.kind === 'control' ? 'control' : 'building', rect: turnedRect(b), name: b.name })),
     { kind: 'guard', rect: rectOf(GUARD) },
     ...MASTS.map(([x, z]) => ({ kind: 'mast', x, z, r: .6 })),

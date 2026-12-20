@@ -201,7 +201,7 @@ export function bunds(list) {
   const g = []
   for (const { rect: [x0, z0, x1, z1], y, lo = y } of list) {
     const x = (x0 + x1) / 2, z = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0, base = Math.min(lo, y) - .6, wh = y + BUND_H - base
-    g.push(part(box(w, y - base, d), 0xb3ad9c, { x, z, y: base }))
+    g.push(part(box(w, y - base, d), 0x77746b, { x, z, y: base }))
     for (const sg of [-1, 1]) {
       g.push(part(box(w + .5, wh, .5), 0x9c9786, { x, z: z + sg * d / 2, y: base }))
       g.push(part(box(.5, wh, d + .5), 0x9c9786, { x: x + sg * w / 2, z, y: base }))

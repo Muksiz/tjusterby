@@ -1,12 +1,13 @@
 // Sköldvik oil refinery on the map (issue #178, reworked): its plan (world/refineryplan.js, in the map's own
-// coordinates) fitted to the ground. The whole fenced site is levelled to one graded pad, eased back to the ground round
+// coordinates) fitted to the ground. The fenced site is levelled to one graded pad, hills left between what stands there, eased back to the ground round
 // it (but never raised out of the sea); Hamnvägen ends at its gate (closeRefineryRoad), so no car drives in; no house
 // stands within HOUSE_CLEAR of the fence; and it gives the clearance boxes for the trees, the houses and the road tool,
 // and Neste's staff car park outside the gate. No DOM, no three.js.
 import {
   FENCE, GATE, HOUSE_CLEAR, STAFF, CRUDE, PRODUCT, TANKS, BUNDS, SPHERES, BULLETS, UNITS, PROCESS, CONTROL, BUILDINGS,
-  FLARE, STACKS, RACKS, RACK_W, MASTS, COOLERS, footprints as planFootprints, rackRuns, workerSpots, inFence, fenceRuns,
+  FLARE, FLARES, STACKS, RACKS, RACK_W, MASTS, COOLERS, footprints as planFootprints, rackRuns, workerSpots, inFence, fenceRuns,
 } from './refineryplan.js'
+import { hillAt } from './refinerygreen.js'
 import { lerp, smooth } from './geo.js'
 import { splitSeg, nearestOn } from './roadgraph.js'
 
@@ -48,11 +49,11 @@ export function planRefinery() {
   // the workers where they stand
   const workers = heightAt => workerSpots(heightAt)
   // Clearance entries ({ x, z, w, d }) for houseGrid (trees, houses, the road tool's L.nearSite): the fenced site in
-  // squares, the staff car park and the sign
+  // squares (refinery: true; the trees have refinerygreen.js growFree there instead), the staff car park and the sign
   function clearances(signPos = null, signA = null) {
     const out = [], C = 12
     for (let x = x0 - C; x <= x1 + C; x += C) for (let z = z0 - C; z <= z1 + C; z += C) {
-      if (distToPlant(x, z) <= C * .75) out.push({ x, z, w: C + 2, d: C + 2 })
+      if (distToPlant(x, z) <= C * .75) out.push({ x, z, w: C + 2, d: C + 2, refinery: true })
     }
     out.push({ x: (staffRect[0] + staffRect[2]) / 2, z: (staffRect[1] + staffRect[3]) / 2, w: staffRect[2] - staffRect[0] + 2, d: staffRect[3] - staffRect[1] + 2 })
     if (signPos) {
@@ -83,14 +84,14 @@ export function planRefinery() {
   }
   return {
     crude: CRUDE, product: PRODUCT, tanks: TANKS, bunds: BUNDS, spheres: SPHERES, bullets: BULLETS, units: UNITS,
-    process: PROCESS, control: CONTROL, buildings: BUILDINGS, flare: FLARE, stacks: STACKS, racks: RACKS, masts: MASTS,
+    process: PROCESS, control: CONTROL, buildings: BUILDINGS, flare: FLARE, flares: FLARES, stacks: STACKS, racks: RACKS, masts: MASTS,
     coolers: COOLERS, staff, staffRect, box, fence: FENCE, gate: GATE, houseClear: HOUSE_CLEAR,
     footprints: () => allFootprints,
     distToPlant, onRefinery, inFence, workers, clearances, solids,
   }
 }
 
-// Level the whole site: flat at the mean height of the ground inside the fence (at least REF_MIN over the sea) to
+// Level the site, but for the hills on its green ground (refinerygreen.js hillAt): flat at the mean height of the ground inside the fence (at least REF_MIN over the sea) to
 // REF_PAD out from it, easing back to the natural ground over REF_BLEND; never raised where the ground is under the sea.
 export const REF_MIN = 2
 export function levelRefinery(natural, plan = planRefinery()) {
@@ -108,7 +109,7 @@ export function levelRefinery(natural, plan = planRefinery()) {
     const d = plan.distToPlant(x, z)
     if (d >= reach) return h
     if (d > 0 && h <= 0) return h
-    if (d <= REF_PAD) return refH
+    if (d <= REF_PAD) return d > 0 ? refH : refH + hillAt(x, z)
     return lerp(refH, h, smooth(REF_PAD, reach, d))
   }
   return { height, refH }

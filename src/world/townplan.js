@@ -68,7 +68,8 @@ export function planTown({ places, origCathedral, hlist, water, L, laidLots, ref
   const garages = planGarages(houses, { height: L.height, roadD: (x, z) => Math.min(L.roadD(x, z), L.laneD(x, z)), railD: L.railD, water, free: reserved.free, town: places.sites?.cathedral })
   const allHouses = [...houses, ...oldPorvooHouses, ...garages]
   // (the houses and places as a lookup, with whatever else is to be kept off)
-  const freeOf = extra => houseGrid([...extra, ...plotPts, ...lotPoints(), ...allHouses, ...siteList])
+  // (green: for what grows, without the refinery's squares, whose own ground says where: refinerygreen.js growFree)
+  const freeOf = (extra, green = false) => houseGrid([...extra, ...plotPts, ...lotPoints(), ...allHouses, ...(green ? siteList.filter(s => !s.refinery) : siteList)])
   return { houses, oldPorvooHouses, garages, allHouses, siteList, freeOf, refSignA }
 }
 

@@ -18,7 +18,7 @@ test('the vehicle registry takes each kind from its own file', async () => {
   const { MODELS } = await import('../src/assets/vehicles/models.js')
   const { traktor } = await import('../src/assets/vehicles/tractor.js')
   const { buss } = await import('../src/assets/vehicles/bus.js')
-  expect(Object.keys(MODELS)).toEqual(['traktor', 'lastbil', 'naste', 'dumper', 'dragbil', 'lavett', 'digger', 'buss', 'tagCar', 'ville'])
+  expect(Object.keys(MODELS)).toEqual(['traktor', 'lastbil', 'dumper', 'dragbil', 'lavett', 'digger', 'buss', 'tagCar', 'ville'])
   expect(MODELS.traktor).toBe(traktor)
   expect(MODELS.buss).toBe(buss)
 })
