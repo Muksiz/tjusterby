@@ -2,7 +2,7 @@
 // Tinkercad and imported together (tanker-cab.js, tanker-cab-trailer.js: scripts/model-import.js --trailer), coupled
 // where their green cylinders meet (HINGE).
 import * as THREE from 'three/webgpu'
-import { part, merge, box, cyl, MAT, mesh } from '../../world/kit.js'
+import { part, merge, box, cyl, MAT, mesh, signMesh } from '../../world/kit.js'
 import { vehicle, splitReverse, reverseLamp, reversing } from './parts.js'
 import { addBeams, BLINK_OFF, BLINK_ON, MARK_ON } from './lights.js'
 import { splitTris } from './shape.js'
@@ -61,14 +61,14 @@ const TANKER_PAINT = [0x3b55a3, 0xf4f4f2, 0x3a8a4a, 0x6a6e72, 0xe4b45c]
 const PAINT_MAT = new Map()
 const paintMat = c => { if (!PAINT_MAT.has(c)) { const m = MAT.vcShiny.clone(); m.color.set(c); PAINT_MAT.set(c, m) } return PAINT_MAT.get(c) }
 // the tractor unit (dragbil): the cab, painted (i), with its lamps; userData.markers(side, t) its indicators
-function cabUnit(i) {
+function cabUnit(i, paint = null) {
   const g = vehicle(cab.rest, { front: cab.front, rear: cab.rear })
   const cabMesh = g.children[0], cabFront = g.children[1]
   cabMesh.castShadow = false
   g.add(makeShadowProxy(cabShadowGeo))
   addBeams(g, BEAM.x, BEAM.z, BEAM.y)
   if (cab.paint) {
-    const pm = mesh(cab.paint, paintMat(TANKER_PAINT[((i | 0) % TANKER_PAINT.length + TANKER_PAINT.length) % TANKER_PAINT.length]), { shadow: false })
+    const pm = mesh(cab.paint, paintMat(paint ?? TANKER_PAINT[((i | 0) % TANKER_PAINT.length + TANKER_PAINT.length) % TANKER_PAINT.length]), { shadow: false })
     if (!globalThis.__ASSET_TRACE) pm.raycast = boxRay(cab.paint)
     g.add(pm)
   }
@@ -110,6 +110,27 @@ export const lastbil = (i = 0) => {
   hose.visible = false; g.add(trailer)
   g.userData.hose = hose; g.userData.trailer = trailer
   // (the cab's indicators and the trailer's together)
+  g.userData.markers = (side, t) => { cabMarkers(side, t); trailer.userData.markers(side, t) }
+  return g
+}
+// Näste's own tankers (world/vehicles.js naste: out of the refinery's gate with gasoline and diesel): the cab in Näste's
+// green, NÄSTE in white on green along both sides of the tank (one sign shared by them all)
+export const NASTE_GREEN = 0x1f7a46
+let nasteSign = null
+export const nasteTruck = (i = 0) => {
+  const g = cabUnit(i, NASTE_GREEN), trailer = trailerUnit(TANK), cabMarkers = g.userData.markers
+  trailer.position.x = KINGPIN
+  nasteSign ??= signMesh('NÄSTE', 4.2, .9, { w: 256, h: 54, bg: '#1f7a46', fg: '#fff', font: '800 40px Rubik, sans-serif' })
+  // (on the tank's sides, in the trailer's frame: its middle between the kingpin and its rear end)
+  for (const sd of [1, -1]) {
+    const m = nasteSign.clone()
+    m.position.set(-2.6 - KINGPIN, 2.35, sd * 1.52); m.rotation.y = sd > 0 ? 0 : Math.PI
+    trailer.add(m)
+  }
+  const hose = mesh(hoseGeo, MAT.vc)
+  trailer.add(hose)
+  hose.visible = false; g.add(trailer)
+  g.userData.hose = hose; g.userData.trailer = trailer
   g.userData.markers = (side, t) => { cabMarkers(side, t); trailer.userData.markers(side, t) }
   return g
 }

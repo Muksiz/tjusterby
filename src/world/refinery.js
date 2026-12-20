@@ -1,166 +1,167 @@
-// The reworked Sköldvik oil refinery (world/refineryplan.js, issue #29) placed on the map (issue #178).
-// Shifts the whole plan intact onto Sköldvik's real industrial ground (100% ind, clear of the shore, roads and houses),
-// levels a graded pad under its footprints, places Neste's staff car park beside the control room's door, aligns the
-// entrance sign beside Nestevägen, and exports clearance boxes for trees, houses and the road tool. No DOM, no three.js.
+// Sköldvik oil refinery on the map (issue #178, reworked): its plan (world/refineryplan.js, in the map's own
+// coordinates) fitted to the ground. The whole fenced site is levelled to one graded pad, eased back to the ground round
+// it (but never raised out of the sea); Hamnvägen ends at its gate (closeRefineryRoad), so no car drives in; no house
+// stands within HOUSE_CLEAR of the fence; and it gives the clearance boxes for the trees, the houses and the road tool,
+// and Neste's staff car park outside the gate. No DOM, no three.js.
 import {
-  CRUDE, PRODUCT, SPHERES, PROCESS, CONTROL, FLARE, STACKS, RACKS, RACK_W, MASTS,
-  footprints as baseFootprints, rackRuns, loopOf, workerSpots,
+  FENCE, GATE, HOUSE_CLEAR, STAFF, CRUDE, PRODUCT, TANKS, BUNDS, SPHERES, BULLETS, UNITS, PROCESS, CONTROL, BUILDINGS,
+  FLARE, STACKS, RACKS, RACK_W, MASTS, COOLERS, footprints as planFootprints, rackRuns, workerSpots, inFence, fenceRuns,
 } from './refineryplan.js'
 import { lerp, smooth } from './geo.js'
+import { splitSeg, nearestOn } from './roadgraph.js'
 
-// Offset from the old board's refinery coordinates onto Sköldvik's industrial zone on main:
-// PROCESS [300, 508] -> [912, 1422], CONTROL [251, 513] -> [863, 1427], NESTE_STAFF [236, 513] -> [848, 1427].
-export const REFINERY_SHIFT = [612, 914]
-// Neste's staff car park (same offset west of CONTROL as world/sites.js NESTE_STAFF / NESTE_LOT)
-export const STAFF_BASE = [236, 513]
+// Neste's staff car park, round STAFF: [x0, x1, z0, z1] (as world/sites.js NESTE_LOT)
 export const STAFF_LOT = [-11, 6, -6.2, 6.2]
-// Footprint levelling: flat to REF_PAD outside every structure, easing back to natural ground over REF_BLEND
-export const REF_PAD = 4
+// the pad: flat to REF_PAD outside the fence, easing back to the natural ground over REF_BLEND
+export const REF_PAD = 3
 export const REF_BLEND = 14
 // Entrance sign clearance radius (assets/buildings/refinery.js SIGN_W = 18)
 export const SIGN_CLEAR = 12
 
-function distToRect(x, z, [x0, z0, x1, z1]) {
-  const dx = Math.max(x0 - x, 0, x - x1), dz = Math.max(z0 - z, 0, z - z1)
-  return Math.hypot(dx, dz)
+// how far (x, z) is from the polygon P's edge (0 inside it)
+function polyDist(x, z, P) {
+  let d = Infinity
+  for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+    const a = P[j], b = P[i], dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz
+    const u = l2 ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l2)) : 0
+    d = Math.min(d, Math.hypot(x - a[0] - dx * u, z - a[1] - dz * u))
+  }
+  return d
 }
 
-function distToSeg(x, z, a, b, hw) {
-  const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz
-  const u = l2 ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l2)) : 0
-  return Math.max(0, Math.hypot(x - a[0] - dx * u, z - a[1] - dz * u) - hw)
-}
-
-// The full Sköldvik refinery plan shifted by `shift = [dx, dz]` onto the map.
-export function planRefinery(shift = REFINERY_SHIFT) {
-  const [dx, dz] = shift
-  const crude = CRUDE.map(t => ({ ...t, x: t.x + dx, z: t.z + dz }))
-  const product = PRODUCT.map(t => ({ ...t, x: t.x + dx, z: t.z + dz }))
-  const tanks = [...crude, ...product]
-  const spheres = SPHERES.map(s => ({ ...s, x: s.x + dx, z: s.z + dz }))
-  const process = [PROCESS[0] + dx, PROCESS[1] + dz]
-  const control = { ...CONTROL, x: CONTROL.x + dx, z: CONTROL.z + dz }
-  const flare = [FLARE[0] + dx, FLARE[1] + dz]
-  const stacks = STACKS.map(([x, z, h]) => [x + dx, z + dz, h])
-  const racks = RACKS.map(r => ({ ...r, path: r.path.map(([x, z]) => [x + dx, z + dz]) }))
-  const masts = MASTS.map(([x, z]) => [x + dx, z + dz])
-  const staff = [STAFF_BASE[0] + dx, STAFF_BASE[1] + dz]
+// The refinery as the map has it.
+export function planRefinery() {
+  const staff = [...STAFF]
   const staffRect = [staff[0] + STAFF_LOT[0], staff[1] + STAFF_LOT[2], staff[0] + STAFF_LOT[1], staff[1] + STAFF_LOT[3]]
-
-  // Shifted footprints of every building/tank/sphere/stack/flare/mast plus the staff car park and rack expansion loops
-  const baseF = baseFootprints().map(f => f.rect
-    ? { ...f, rect: [f.rect[0] + dx, f.rect[1] + dz, f.rect[2] + dx, f.rect[3] + dz] }
-    : { ...f, x: f.x + dx, z: f.z + dz })
-  const loopRects = []
-  for (const r of racks) {
-    const lp = loopOf(r)
-    if (!lp) continue
-    const xs = lp.corners.map(c => c[0]), zs = lp.corners.map(c => c[1])
-    loopRects.push({ kind: 'rack', rect: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)] })
-  }
-  const allFootprints = [...baseF, { kind: 'staff', rect: staffRect }, ...loopRects]
-  const rackSegs = racks.flatMap(r => rackRuns(r.path).map(run => ({ a: run.from, b: run.to, hw: RACK_W / 2 + 1 })))
-
-  // Tight AABB across all footprints and racks for fast early-exit
   let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity
-  const grow = (ax, az, bx, bz) => { x0 = Math.min(x0, ax); z0 = Math.min(z0, az); x1 = Math.max(x1, bx); z1 = Math.max(z1, bz) }
-  for (const f of allFootprints) {
-    if (f.rect) grow(...f.rect)
-    else grow(f.x - f.r, f.z - f.r, f.x + f.r, f.z + f.r)
-  }
-  for (const s of rackSegs) grow(Math.min(s.a[0], s.b[0]) - s.hw, Math.min(s.a[1], s.b[1]) - s.hw, Math.max(s.a[0], s.b[0]) + s.hw, Math.max(s.a[1], s.b[1]) + s.hw)
+  for (const [x, z] of FENCE) { x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z) }
   const box = [x0, z0, x1, z1]
-
-  // Euclidean distance from (x, z) to the nearest refinery footprint or pipe rack (0 inside)
-  function distToPlant(x, z) {
-    let d = Infinity
-    for (const f of allFootprints) {
-      const df = f.rect ? distToRect(x, z, f.rect) : Math.max(0, Math.hypot(x - f.x, z - f.z) - f.r)
-      if (df < d) { d = df; if (d === 0) return 0 }
-    }
-    for (const s of rackSegs) {
-      const ds = distToSeg(x, z, s.a, s.b, s.hw)
-      if (ds < d) { d = ds; if (d === 0) return 0 }
-    }
-    return d
-  }
-
+  // how far from the site (0 inside the fence)
+  const distToPlant = (x, z) => inFence(x, z) ? 0 : polyDist(x, z, FENCE)
+  // on the site, or within margin of its fence (or of the staff car park)
   const onRefinery = (x, z, margin = 0) => {
+    if (x >= staffRect[0] - margin && x <= staffRect[2] + margin && z >= staffRect[1] - margin && z <= staffRect[3] + margin) return true
     if (x < x0 - margin || x > x1 + margin || z < z0 - margin || z > z1 + margin) return false
     return distToPlant(x, z) <= margin
   }
-
-  // Shifted worker spots delegating directly to refineryplan.js so every deck, roof, platform and ladder matches exactly
-  const workers = heightAt => workerSpots((x, z) => heightAt(x + dx, z + dz)).map(s => ({ ...s, x: s.x + dx, z: s.z + dz }))
-
-  // Clearance entries ({ x, z, w, d }) for houseGrid (trees, houses, roadtool L.nearSite)
+  const allFootprints = [...planFootprints(), { kind: 'staff', rect: staffRect }]
+  // the workers where they stand
+  const workers = heightAt => workerSpots(heightAt)
+  // Clearance entries ({ x, z, w, d }) for houseGrid (trees, houses, the road tool's L.nearSite): the fenced site in
+  // squares, the staff car park and the sign
   function clearances(signPos = null, signA = null) {
-    const out = []
-    for (const f of allFootprints) {
-      if (f.rect) {
-        const [rx0, rz0, rx1, rz1] = f.rect
-        // Sample large rectangles on a ~14-unit grid so circular houseGrid tests match rectangular bounds tightly
-        const rw = rx1 - rx0, rd = rz1 - rz0
-        const nx = Math.max(1, Math.ceil(rw / 14)), nz = Math.max(1, Math.ceil(rd / 14))
-        const cw = rw / nx, cd = rd / nz
-        for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
-          out.push({ x: rx0 + (i + .5) * cw, z: rz0 + (j + .5) * cd, w: cw + 2, d: cd + 2 })
-        }
-      } else {
-        const s = (f.r + 1.5) * 1.42
-        out.push({ x: f.x, z: f.z, w: s, d: s })
-      }
+    const out = [], C = 12
+    for (let x = x0 - C; x <= x1 + C; x += C) for (let z = z0 - C; z <= z1 + C; z += C) {
+      if (distToPlant(x, z) <= C * .75) out.push({ x, z, w: C + 2, d: C + 2 })
     }
-    for (const s of rackSegs) {
-      const len = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]), n = Math.max(1, Math.ceil(len / 8))
-      for (let k = 0; k <= n; k++) {
-        const t = k / n
-        out.push({ x: s.a[0] + (s.b[0] - s.a[0]) * t, z: s.a[1] + (s.b[1] - s.a[1]) * t, w: (s.hw + 1) * 2, d: (s.hw + 1) * 2 })
-      }
-    }
+    out.push({ x: (staffRect[0] + staffRect[2]) / 2, z: (staffRect[1] + staffRect[3]) / 2, w: staffRect[2] - staffRect[0] + 2, d: staffRect[3] - staffRect[1] + 2 })
     if (signPos) {
       if (signA != null) {
         const ux = Math.cos(signA), uz = -Math.sin(signA), s = 3.5 * 1.42
         for (const u of [-6, 0, 6]) out.push({ x: signPos[0] + u * ux, z: signPos[1] + u * uz, w: s, d: s })
-      } else {
-        out.push({ x: signPos[0], z: signPos[1], w: SIGN_CLEAR * 1.42, d: SIGN_CLEAR * 1.42 })
-      }
+      } else out.push({ x: signPos[0], z: signPos[1], w: SIGN_CLEAR * 1.42, d: SIGN_CLEAR * 1.42 })
     }
     return out
   }
-
+  // what blocks the way in first person: everything standing, and the fence (in short pieces) with the gate's barriers
+  // and guard house across its gap
+  function solids() {
+    const out = allFootprints.filter(f => f.kind !== 'staff').map(f => f.rect
+      ? { x: (f.rect[0] + f.rect[2]) / 2, z: (f.rect[1] + f.rect[3]) / 2, w: f.rect[2] - f.rect[0], d: f.rect[3] - f.rect[1], a: 0 }
+      : { x: f.x, z: f.z, r: f.r })
+    const wall = ([a, b], t = .4) => {
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(len / 8)), ang = -Math.atan2(b[1] - a[1], b[0] - a[0])
+      for (let k = 0; k < n; k++) {
+        const u = (k + .5) / n
+        out.push({ x: a[0] + (b[0] - a[0]) * u, z: a[1] + (b[1] - a[1]) * u, w: len / n + .2, d: t, a: ang })
+      }
+    }
+    for (const r of fenceRuns()) wall(r)
+    // (the gate: the barriers down across both lanes)
+    wall([[GATE.x + 4, GATE.z0], [GATE.x + 4, GATE.z1]])
+    return out
+  }
   return {
-    dx, dz, crude, product, tanks, spheres, process, control, flare, stacks, racks, masts, staff, staffRect,
-    box,
+    crude: CRUDE, product: PRODUCT, tanks: TANKS, bunds: BUNDS, spheres: SPHERES, bullets: BULLETS, units: UNITS,
+    process: PROCESS, control: CONTROL, buildings: BUILDINGS, flare: FLARE, stacks: STACKS, racks: RACKS, masts: MASTS,
+    coolers: COOLERS, staff, staffRect, box, fence: FENCE, gate: GATE, houseClear: HOUSE_CLEAR,
     footprints: () => allFootprints,
-    distToPlant,
-    onRefinery,
-    workers,
-    clearances,
+    distToPlant, onRefinery, inFence, workers, clearances, solids,
   }
 }
 
-// Level the natural ground under the refinery's footprints to their mean height (clamped above sea level) and ease
-// smoothly back to the surrounding terrain over REF_BLEND units, leaving the shore and nearby roads untouched.
+// Level the whole site: flat at the mean height of the ground inside the fence (at least REF_MIN over the sea) to
+// REF_PAD out from it, easing back to the natural ground over REF_BLEND; never raised where the ground is under the sea.
+export const REF_MIN = 2
 export function levelRefinery(natural, plan = planRefinery()) {
   const [x0, z0, x1, z1] = plan.box
   let sum = 0, n = 0
-  for (let x = x0; x <= x1; x += 6) for (let z = z0; z <= z1; z += 6) {
-    if (plan.distToPlant(x, z) <= REF_PAD) { sum += natural(x, z); n++ }
+  for (let x = x0; x <= x1; x += 5) for (let z = z0; z <= z1; z += 5) {
+    if (plan.inFence(x, z)) { const h = natural(x, z); if (h > 0) { sum += h; n++ } }
   }
-  const refH = Math.max(1.5, n ? sum / n : 4)
+  const refH = Math.max(REF_MIN, n ? sum / n : 4)
   const reach = REF_PAD + REF_BLEND
   const bx0 = x0 - reach, bz0 = z0 - reach, bx1 = x1 + reach, bz1 = z1 + reach
   const height = (x, z) => {
     const h = natural(x, z)
     if (x < bx0 || x > bx1 || z < bz0 || z > bz1) return h
     const d = plan.distToPlant(x, z)
-    if (d <= REF_PAD) return refH
     if (d >= reach) return h
+    if (d > 0 && h <= 0) return h
+    if (d <= REF_PAD) return refH
     return lerp(refH, h, smooth(REF_PAD, reach, d))
   }
   return { height, refH }
 }
+
+// Hamnvägen ends at the refinery's gate: the network N's segment of it split just outside the gate (GATE.end) and the
+// part inside the fence taken out, before the network is read (world/index.js, tests/mainmap.js). Returns the ids
+// taken out (none if the map has no such road).
+export function closeRefineryRoad(N) {
+  const [ex, ez] = GATE.end
+  // (closed already, or no such road: nothing of it inside the fence)
+  if (!Object.values(N.segs).some(s => s.street === 'Hamnvägen' && s.pts.some(p => inFence(p[0], p[1])))) return []
+  let best = null
+  for (const s of Object.values(N.segs)) {
+    if (s.street !== 'Hamnvägen') continue
+    const o = nearestOn(s.pts, [ex, ez])
+    if (o.d < 6 && (!best || o.d < best.d)) best = { s, o }
+  }
+  if (!best) return []
+  const node = splitSeg(N, best.s.id, best.o.s)
+  const gone = []
+  for (const s of Object.values(N.segs)) {
+    if (s.a !== node.id && s.b !== node.id) continue
+    // (the piece whose middle is inside the fence)
+    const m = s.pts[s.pts.length >> 1]
+    if (inFence(m[0], m[1])) gone.push(s)
+  }
+  for (const s of gone) {
+    delete N.segs[s.id]
+    const far = s.a === node.id ? s.b : s.a
+    if (!Object.values(N.segs).some(o => o.a === far || o.b === far)) delete N.nodes[far]
+  }
+  // (the road's end, at the gate: a dead end, where the cars turn)
+  N.nodes[node.id].kind = 'plain'
+  return gone.map(s => s.id)
+}
+
+// The small roads and dirt tracks (lanes.js laneList: [{ kind, w, pts }]) cut where they enter the site: each lane's
+// runs outside the fence (and `margin` beyond it), the parts inside dropped. Returns the new list
+export function clipLanes(lanes, plan = planRefinery(), margin = 2) {
+  const out = []
+  for (const l of lanes) {
+    let run = []
+    const flush = () => { if (run.length > 1) out.push({ ...l, pts: run }); run = [] }
+    for (const p of l.pts) {
+      if (plan.onRefinery(p[0], p[1], margin) && !inStaff(plan, p)) flush()
+      else run.push(p)
+    }
+    flush()
+  }
+  return out
+}
+const inStaff = (plan, [x, z]) => x >= plan.staffRect[0] && x <= plan.staffRect[2] && z >= plan.staffRect[1] && z <= plan.staffRect[3]
 
 // Orientation (rotation.y) for the "SKÖLDVIK OLJERAFFINADERI" entrance sign beside the nearest road:
 // aligns the sign's long face mostly parallel to the road (angled slightly towards oncoming traffic) so its 18-unit
@@ -184,3 +185,5 @@ export function signAngle(pos, roads) {
   if (Math.sin(a) * best.vx + Math.cos(a) * best.vz > 0) a += Math.PI
   return a + .25
 }
+
+export { rackRuns, RACK_W, fenceRuns }

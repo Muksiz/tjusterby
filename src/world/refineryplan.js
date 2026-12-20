@@ -1,86 +1,222 @@
-// Sköldvik refinery's plan (issue #29): where its tanks, spheres, process unit, stacks, flare, pipe racks and light masts
-// stand, in world coordinates on the old board. No three.js here: world/towns.js (refinery) draws it with the models in
-// assets/buildings/refinery.js, and tests/refinery.test.js checks that it fits the refinery's ground.
+// Sköldvik refinery's plan (issues #29, #178, rework): where everything stands, in the main map's own coordinates. No
+// three.js here: world/places.js buildRefinery draws it with the models in assets/buildings/refinery.js, world/refinery.js
+// fits it to the map (the pad it stands on, what keeps off it), and tests/refinery.test.js checks that it fits together.
 //
-// The ground is REF (the OSM outline, src/mapdata.js) and REF_YARD, the bay of land east of its southern tongue, paved
-// as part of the plant so the big crude tanks have room: a few big tanks in walled squares (bunds), not a field of small
-// ones. The process unit stands in the north block with its stacks to the east, the flare by the gate, the LPG spheres in
-// a row between them and the tank farm, and pipe racks join them all and run out to the harbour pier.
+// Loosely after the real Kilpilahti: one fenced site from the north shore down past where Hamnvägen ran, far to the
+// south. The big tank farm fills the north-east by the shore, a grid of tanks in walled bunds; west of it the process
+// units stand in two rows along a pipe rack (the spine), the stacks in a row beside them. Hamnvägen ends at the main
+// gate (two lanes, a lifting barrier on each and the guard house between); inside it runs on as the site's avenue to
+// the harbour, where the tankers load at the jetty. South of the avenue: Näste's truck loading terminal by the gate, the
+// main control house, canteen, halls and workshops, a second line of process units, the LPG spheres, crude tanks
+// along the south-east shore and a row of small tanks at the bottom. Everything smaller than the old plant, and more of it.
+import { inPoly } from './geo.js'
 
-// the bay of land east of REF's southern tongue, part of the refinery's ground
-export const REF_YARD = [[286, 547.5], [298.5, 540.5], [318.5, 543.5], [340.5, 560], [331, 578], [296, 580], [288, 560]]
+// ---------- the site ----------
+// the fence, round the whole site (a closed polygon of [x, z], clockwise on the map). The gate is a gap in its west side.
+export const FENCE = [
+  [764, 1404], [800, 1394], [858, 1398], [890, 1386], [914, 1373], [944, 1371], [955, 1388], [964, 1410], [972, 1438],
+  [975, 1498], [946, 1503], [941, 1538], [966, 1541], [976, 1543], [977, 1572], [958, 1584], [930, 1588], [922, 1603],
+  [930, 1614], [934, 1621], [934, 1686], [928, 1688], [908, 1692], [900, 1700], [898, 1738], [764, 1742],
+]
+export const FENCE_H = 2.6
+// the main gate on the fence's west side, where Hamnvägen comes in: the road ends at END, just outside; the fence's
+// gap from z0 to z1; inside, the way in keeps right (south, +z) and the way out north, LANE from the middle (z), with the
+// guard house on the island between them (GUARD: its middle, w along x by d) and a barrier across each lane at BAR_X
+// (the way in's before the guard house, the way out's after it: each where its driver's window comes level with the
+// guard house's)
+export const GATE = { x: 764, z: 1553.5, z0: 1542, z1: 1565, lane: 3.6, end: [752, 1554.9], bar: { in: 767.5, out: 776.5 } }
+export const GUARD = { x: 772, z: 1553.5, w: 4.2, d: 2.4, h: 3 }
+// the barrier: its arm across its lane, ARM long, raised (up to 1) when a truck comes within BAR_NEAR of it
+export const ARM = 4.4, BAR_NEAR = 16
+// how far round the site no house stands (townplan.js), and no tree or road within the fence (refinery.js)
+export const HOUSE_CLEAR = 50
 
-// crude oil tanks: wide and low, floating roofs. { x, z, r: radius, h: height }
-export const CRUDE = [
-  { x: 266, z: 560, r: 10.5, h: 8.5 }, { x: 291.5, z: 562, r: 10.5, h: 8.5 }, { x: 317, z: 563, r: 10, h: 8.5 },
-  { x: 266, z: 584.5, r: 9, h: 8 },
+// the site's roads (drawn flat on its paving, refinery.js): each { pts: [[x, z]...], w }. The avenue from the gate to the
+// harbour, the ways round the units and the tanks
+export const AVENUE_Z = 1553.5
+export const ROADS = [
+  { pts: [[764, AVENUE_Z], [958, AVENUE_Z]], w: 10 },
+  // north: beside the spine rack, between the process units and the tank farm, along the farm's middle
+  { pts: [[811.5, AVENUE_Z], [811.5, 1406]], w: 6 },
+  { pts: [[869.5, AVENUE_Z], [869.5, 1400]], w: 6 },
+  { pts: [[869.5, 1468.5], [962, 1468.5]], w: 6 },
+  // south: to the second process line, the spheres and the bottom tanks
+  { pts: [[790, AVENUE_Z], [790, 1735]], w: 6 },
+  { pts: [[790, 1622], [928, 1622]], w: 6 },
+  { pts: [[790, 1702], [895, 1702]], w: 6 },
+  { pts: [[896, 1622], [896, 1702]], w: 6 },
 ]
-// product tanks: narrower and taller, cone roofs
-export const PRODUCT = [
-  { x: 192, z: 587, r: 8, h: 10 }, { x: 211.5, z: 585, r: 6.5, h: 10 },
-  { x: 268, z: 517, r: 6, h: 9 },
-]
-// a floating roof's top, as a share of its tank's height
+
+// ---------- Näste's truck loading terminal ----------
+// by the gate, south of the avenue: the trucks turn in off it at the west (IN), drive south along the terminal's west
+// side, east under the canopy along a bay lane each (BAYS: the lanes' z), stop under the loading arms at BAY_X, go on
+// east, north up its east side and back west along the avenue to the gate. The canopy covers the bays (CANOPY: [x0, z0,
+// x1, z1]); the parking for the waiting trucks is east of it (PARKING: its bays' rects)
+export const TERMINAL = { rect: [794, 1566, 866, 1616], in: 798, out: 862 }
+export const BAYS = [1574, 1581, 1588, 1595, 1602, 1609]
+export const BAY_X = 832
+export const CANOPY = [820, 1569, 846, 1613]
+export const PARKING = Array.from({ length: 5 }, (_, i) => [872 + i * 5, 1570, 876 + i * 5, 1586])
+
+// ---------- tanks ----------
+// a tank: { x, z, r, h, roof: 'float' (crude: floating roof) | 'cone' (products), bund: its bund's index }; a bund:
+// { rect: [x0, z0, x1, z1] } round its tanks, BUND_PAD out from them. The tanks stand in blocks of nx by nz, a block
+// to a bund
 export const FLOAT_ROOF = .84
-// a tank's bund: a low wall round a square, BUND_PAD from the tank's wall; [x0, z0, x1, z1]
 export const BUND_PAD = 2.5
-export const BUND_H = 1.3
-export const bundOf = t => [t.x - t.r - BUND_PAD, t.z - t.r - BUND_PAD, t.x + t.r + BUND_PAD, t.z + t.r + BUND_PAD]
-export const TANKS = [...CRUDE, ...PRODUCT]
-// a tank's floor: level, at the highest ground in its bund ({ y, lo: the lowest }), heightAt(x, z) the ground
-export function tankFloor(t, heightAt) {
-  const [x0, z0, x1, z1] = bundOf(t)
+export const BUND_H = 1.2
+export const BUNDS = [], TANKS = []
+function block(x0, z0, nx, nz, r, h, roof, step = 2 * r + 5) {
+  const bi = BUNDS.length, tanks = []
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+    // (the heights vary a little, tank by tank)
+    const k = (i * 7 + j * 3 + bi * 5) % 4
+    tanks.push({ x: x0 + BUND_PAD + r + i * step, z: z0 + BUND_PAD + r + j * step, r, h: h * (1 + (k - 1.5) * .06), roof, bund: bi })
+  }
+  const x1 = x0 + 2 * (BUND_PAD + r) + (nx - 1) * step, z1 = z0 + 2 * (BUND_PAD + r) + (nz - 1) * step
+  BUNDS.push({ rect: [x0, z0, x1, z1], roof })
+  TANKS.push(...tanks)
+}
+// the north-east farm: crude tanks by the shore, product tanks inland of them, a road through its middle (z 1468)
+block(873, 1403, 2, 2, 4.6, 6.4, 'cone')
+block(903, 1393, 2, 2, 5, 6.6, 'cone')
+block(940, 1398, 1, 2, 6, 6.8, 'float')
+block(873, 1432, 2, 2, 4.6, 6.4, 'cone')
+block(903, 1425, 2, 2, 5, 6.6, 'cone')
+block(940, 1434, 1, 1, 6, 6.8, 'float')
+block(873, 1473, 3, 1, 3.6, 7.2, 'cone')
+block(873, 1487, 3, 2, 3.6, 7.2, 'cone')
+block(911, 1473, 2, 2, 5.6, 6.8, 'float')
+block(945, 1473, 1, 1, 6, 6.8, 'float')
+// along the south-east shore: crude tanks
+block(899, 1627, 1, 3, 6.2, 7, 'float')
+// the bottom row: small product tanks
+block(797, 1707, 6, 1, 3, 6.4, 'cone', 9)
+block(855, 1707, 3, 1, 3.4, 6.8, 'cone', 9.6)
+export const CRUDE = TANKS.filter(t => t.roof === 'float')
+export const PRODUCT = TANKS.filter(t => t.roof === 'cone')
+export const bundOf = t => BUNDS[t.bund].rect
+// a bund's floor: level, at the highest ground in it ({ y, lo: the lowest }), heightAt(x, z) the ground
+export function bundFloor(rect, heightAt) {
+  const [x0, z0, x1, z1] = rect
   let hi = -Infinity, lo = Infinity
   for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) { const y = heightAt(x0 + (x1 - x0) * i / 4, z0 + (z1 - z0) * j / 4); hi = Math.max(hi, y); lo = Math.min(lo, y) }
   return { y: hi + .05, lo }
 }
+export const tankFloor = (t, heightAt) => bundFloor(bundOf(t), heightAt)
 
-// LPG spheres on legs: { x, z, r }; each stands with its centre r + SPHERE_LEG over the ground
-export const SPHERE_LEG = 2.2
-export const SPHERES = [{ x: 276, z: 535, r: 4.2 }, { x: 286.5, z: 535, r: 4.2 }, { x: 297, z: 535, r: 4.2 }]
+// LPG spheres on legs: { x, z, r }; each stands with its centre r + SPHERE_LEG over the ground. And bullets: LPG lying
+// on saddles ({ x, z, len, r }, along x)
+export const SPHERE_LEG = 1.8
+export const SPHERES = [{ x: 848, z: 1634, r: 3.4 }, { x: 858, z: 1634, r: 3.4 }, { x: 868, z: 1634, r: 3.4 }, { x: 878, z: 1634, r: 3.4 }]
+export const BULLETS = [{ x: 820, z: 1630, len: 14, r: 1.4 }, { x: 820, z: 1635, len: 14, r: 1.4 }]
 
-// the process unit (assets/buildings/refinery.js processUnits) stands at PROCESS, its parts within PROCESS_FOOT
-// ([x0, x1, z0, z1] round PROCESS, unturned)
-export const PROCESS = [300, 508]
-export const PROCESS_FOOT = [-22, 24, -13, 16]
+// ---------- process units ----------
+// each { x, z, w (along x), d (along z), kind, seed, a (its turn: 0 or π, its pipes towards its rack) }. kind: 'cdu'
+// (the crude unit: the old plant's process unit, smaller), 'frame' (columns in a steel frame, air coolers on top), 'fcc'
+// (the cat cracker: reactor and regenerator, tall), 'reformer' (a long furnace and reactors in a row), 'hydro'
+// (thick-walled reactors, the compressor house), 'sulfur' (low vessels, the incinerator's stack)
+export const SPINE_X = 818
+export const UNITS = [
+  // the north line: two rows along the spine rack (x SPINE_X), west and east of it
+  { x: 793, z: 1419, w: 28, d: 18, kind: 'cdu', a: 0 },
+  { x: 793, z: 1444, w: 28, d: 20, kind: 'frame', a: 0 },
+  { x: 793, z: 1470, w: 28, d: 20, kind: 'fcc', a: 0 },
+  { x: 793, z: 1496, w: 28, d: 20, kind: 'reformer', a: 0 },
+  { x: 793, z: 1522, w: 28, d: 20, kind: 'hydro', a: 0 },
+  { x: 842, z: 1419, w: 28, d: 18, kind: 'frame', a: Math.PI, hut: 'n' },
+  { x: 842, z: 1444, w: 28, d: 20, kind: 'hydro', a: Math.PI, hut: 'n' },
+  { x: 842, z: 1470, w: 28, d: 20, kind: 'frame', a: Math.PI },
+  { x: 842, z: 1496, w: 28, d: 20, kind: 'sulfur', a: Math.PI },
+  { x: 842, z: 1522, w: 28, d: 20, kind: 'frame', a: Math.PI },
+  // the south line, along its rack (z 1672)
+  { x: 815, z: 1657, w: 24, d: 18, kind: 'frame', a: 0 },
+  { x: 843, z: 1657, w: 24, d: 18, kind: 'reformer', a: 0 },
+  { x: 871, z: 1657, w: 24, d: 18, kind: 'hydro', a: 0 },
+  { x: 815, z: 1687, w: 24, d: 18, kind: 'sulfur', a: Math.PI, hut: 'n' },
+  { x: 843, z: 1687, w: 24, d: 18, kind: 'frame', a: Math.PI, hut: 'n' },
+  { x: 871, z: 1687, w: 24, d: 18, kind: 'fcc', a: Math.PI, hut: 'n' },
+].map((u, i) => ({ ...u, seed: i * 17 + 3 }))
+// (the crude unit's model is the old process unit, drawn at CDU_K of its size)
+export const CDU_K = .62
+// the process unit the old plan had: the crude unit (its workers and the heater's smoke)
+export const PROCESS = [UNITS[0].x, UNITS[0].z]
+export const PROCESS_FOOT = [-UNITS[0].w / 2, UNITS[0].w / 2, -UNITS[0].d / 2, UNITS[0].d / 2]
 
-// the control building by the gate, beside the staff car park (its door towards it): its middle, its size w (x) by
-// d (z) and its turn a (rotation.y; the model's door faces +z, so -π/2 turns it west)
-export const CONTROL = { x: 251, z: 513, w: 9, d: 12, a: -Math.PI / 2 }
-// (the canopy over its door reaches out CONTROL_PORCH)
-export const CONTROL_PORCH = 1.6
+// the cooling towers: a block of cells each with its fan in a stack on top, { x, z, w (along x), d, h, cells }
+export const COOLERS = [{ x: 880, z: 1729, w: 24, d: 9, h: 7, cells: 4 }]
 
-// the flare at the plant's north edge, away from the gate; the tall stacks east of the process unit ([x, z, height];
-// the first one smokes), each with a platform at STACK_DECK of its height
-export const FLARE = [261, 495]
-// (its derrick's legs stand FLARE_BASE out from it)
-export const FLARE_BASE = 3
-export const STACKS = [[333, 505, 46], [340, 514, 40], [334, 526, 34]]
+// the stacks in a row east of the north units ([x, z, height]; the first one smokes), each with a platform at
+// STACK_DECK of its height; the flare in the far south-west corner, away from the gate and the tanks
+export const STACKS = [[861.5, 1410, 34], [861.5, 1432, 28], [861.5, 1446, 30], [861.5, 1484, 26], [861.5, 1510, 24]]
 export const STACK_DECK = .82
+export const FLARE = [775, 1728]
+export const FLARE_BASE = 3
 
-// pipe racks: each a path of straight runs, joined at right angles; loop: an expansion loop on the longest run
+// ---------- pipe racks ----------
+// each a path of straight runs joined at right angles; loop: an expansion loop on the longest run
 export const RACKS = [
-  // the process unit to the harbour pier
-  { path: [[324, 520.5], [341, 520.5], [341, 546]], loop: true },
-  // the process unit down to the crude tanks, between the two eastern bunds
-  { path: [[304.5, 524], [304.5, 549]] },
-  // the process unit to the flare (its relief header)
-  { path: [[278, 497], [268, 497]] },
-  // the crude tanks out to the product tanks in the west
-  { path: [[254, 585], [221, 585]] },
+  // the spine, north and south between the north units' two rows, and on across the avenue to the south units
+  { path: [[SPINE_X, 1410], [SPINE_X, 1534]] },
+  // the spine's branch east to the tank farm, between the rows (z 1457), and on through the farm to the shore
+  { path: [[SPINE_X + 3, 1457.5], [870, 1457.5]] },
+  { path: [[874, 1462.5], [960, 1462.5]], loop: true },
+  // from the farm down beside the avenue's end to the jetty
+  { path: [[936, 1509], [936, 1546], [974, 1546]] },
+  // the south line's rack, from the units to the crude tanks by the shore, and up to the loading terminal
+  { path: [[819, 1617], [798, 1617], [798, 1672], [891, 1672]] },
 ]
 export const RACK_W = 3.4
 // an expansion loop: the upper pipes bend out LOOP_D to the rack's left (local +z) over LOOP_W in the middle of a run
-export const LOOP_W = 5, LOOP_D = 5
+export const LOOP_W = 5, LOOP_D = 4
 
-// light masts round the plant
-export const MASTS = [[258, 522], [312, 532], [279.3, 544], [326, 540], [228, 580], [284, 590]]
-export const MAST_H = 22
+// ---------- buildings ----------
+// each { x, z, w (along x), d (along z), h, kind, name?, a: its turn (rotation.y; its front, door and name, on +z at 0) }.
+// kind: 'control' (the main control house: three storeys, the top two glazed all round with windows leaning out,
+// CONTROL_FLOORS), 'office', 'canteen', 'hall' (big doors), 'workshop', 'fire' (the fire station, red doors), 'lab',
+// 'substation', 'hut' (a unit's own small control and analyser house)
+export const CONTROL_FLOORS = 3, FLOOR_H = 3.4
+export const BUILDINGS = [
+  { x: 775, z: 1580, w: 12, d: 12, h: CONTROL_FLOORS * FLOOR_H, kind: 'control', name: 'KONTROLLRUM', a: 0 },
+  { x: 776, z: 1602, w: 14, d: 8, h: 7, kind: 'office', name: 'NÄSTE', a: 0 },
+  { x: 776, z: 1620, w: 14, d: 9, h: 4.2, kind: 'canteen', name: 'MATSAL', a: 0 },
+  { x: 776, z: 1642, w: 15, d: 12, h: 7, kind: 'hall', name: 'FÖRRÅD', a: 0 },
+  { x: 776, z: 1662, w: 15, d: 12, h: 7, kind: 'workshop', name: 'VERKSTAD', a: 0 },
+  { x: 776, z: 1682, w: 14, d: 10, h: 6, kind: 'fire', name: 'BRANDSTATION', a: 0 },
+  { x: 777, z: 1701, w: 12, d: 8, h: 4.5, kind: 'lab', name: 'LABORATORIUM', a: 0 },
+  { x: 826, z: 1544, w: 8, d: 4, h: 3.2, kind: 'substation', a: Math.PI },
+  { x: 900, z: 1543.5, w: 22, d: 9, h: 7, kind: 'hall', name: 'UTRUSTNING', a: Math.PI },
+  { x: 925, z: 1543.5, w: 12, d: 9, h: 6, kind: 'workshop', a: Math.PI },
+  { x: 852, z: 1544.5, w: 10, d: 6, h: 3.6, kind: 'hut', name: 'KONTROLL NORR', a: Math.PI },
+  { x: 892, z: 1584, w: 9, d: 6, h: 3.6, kind: 'hut', name: 'KONTROLL SYD', a: Math.PI },
+  { x: 913, z: 1584, w: 7, d: 5, h: 3.2, kind: 'substation', a: Math.PI },
+]
+// the main control house
+export const CONTROL = BUILDINGS[0]
+// (the canopy over its door reaches out CONTROL_PORCH)
+export const CONTROL_PORCH = 1.6
+// each unit's own small house: on its side away from the rack, at its corner
+export const UNIT_HUT = { w: 4, d: 3, h: 2.8 }
+// (on its south side, or its north (hut: 'n') where the south side is taken)
+export const unitHut = u => {
+  const s = Math.cos(u.a) > 0 ? -1 : 1, n = u.hut === 'n' ? -1 : 1
+  return { x: u.x + s * (u.w / 2 - UNIT_HUT.w / 2 - .5), z: u.z + n * (u.d / 2 + UNIT_HUT.d / 2 + 1), w: UNIT_HUT.w, d: UNIT_HUT.d, h: UNIT_HUT.h, kind: 'hut', a: n < 0 ? Math.PI : 0 }
+}
+
+// the staff car park, outside the fence by the gate, north of Hamnvägen: its middle (world/sites.js nesteStaff draws it,
+// NESTE_LOT round it)
+export const STAFF = [744, 1528]
+
+// light masts round the site
+export const MAST_H = 18
+export const MASTS = [
+  [770, 1412], [770, 1480], [868, 1396], [962, 1425], [870, 1540], [940, 1520], [802, 1560], [868, 1560], [914, 1612],
+  [800, 1640], [893, 1648], [800, 1735], [884, 1736], [784, 1567], [824, 1470], [910, 1513],
+]
 
 // how the flare looks at a moment: it burns only after dark and smokes by day. night: 0 by day to 1 at night; t: the
-// world clock (seconds); wind: [x, z] the smoke's drift. Gives flame (0..1: how much of it
-// shows; 0 all day), flick (its height, flickering round 1), lean ([x, z], downwind, swaying), glow (its light's
-// strength), smoke and sparks (per second)
+// world clock (seconds); wind: [x, z] the smoke's drift. Gives flame (0..1: how much of it shows; 0 all day), flick (its
+// height, flickering round 1), lean ([x, z], downwind, swaying), glow (its light's strength), smoke and sparks (per second)
 export const FLAME_DUSK = [.3, .6]
 export function flareLook(night, t, wind = [1.2, -.4]) {
   const [a, b] = FLAME_DUSK, u = Math.min(1, Math.max(0, (night - a) / (b - a))), flame = u * u * (3 - 2 * u)
@@ -96,58 +232,69 @@ export function flareLook(night, t, wind = [1.2, -.4]) {
   }
 }
 
+// a barrier's arm (0 down, 1 up), eased towards up while a truck is within BAR_NEAR of it, down again after: from up,
+// the arm now, and dt
+export const barStep = (arm, up, dt) => Math.max(0, Math.min(1, arm + (up ? 1.4 : -.8) * dt))
+
 // the workers, in blue and yellow (assets/people/worker.js), each a pose and a turn (a: rotation.y; facing +z at 0) and
-// where they stand: on the ground; on the process unit (at: [x, y, z] round PROCESS, y over its ground); on a crude
-// tank's floating roof or in a tank's bund (i: in CRUDE or TANKS, dx, dz from its middle); on top of a sphere; on a
-// stack's platform (ang: where round it)
+// where they stand: on the ground; on a crude tank's floating roof or in a bund (i: in CRUDE or TANKS, dx, dz from its
+// middle); on top of a sphere; on a stack's platform (ang: where round it); on the crude unit (at: [x, y, z] round its
+// middle at the model's size, y over its ground)
 export const WORKERS = [
-  // at the control building: one on the way in from the car park, two talking by the wall
-  { on: 'ground', x: 243.3, z: 515.5, a: Math.PI / 2, pose: 'stand' },
-  { on: 'ground', x: 243.4, z: 510.2, a: 2.6, pose: 'stand' },
-  { on: 'ground', x: 243.3, z: 508.4, a: .4, pose: 'work' },
-  // on the ground at the process unit: at the pumps, at the heater's burners
+  // at the control house and the canteen, at the gate, at the terminal
+  { on: 'ground', x: 772, z: 1588, a: 0, pose: 'stand' },
+  { on: 'ground', x: 780, z: 1588.5, a: 2.6, pose: 'stand' },
+  { on: 'ground', x: 784, z: 1626, a: -1.2, pose: 'stand' },
+  { on: 'ground', x: 772.5, z: 1557, a: Math.PI / 2, pose: 'work' },
+  { on: 'ground', x: 830, z: 1584.5, a: Math.PI, pose: 'work' },
+  { on: 'ground', x: 834, z: 1598.5, a: 0, pose: 'work' },
+  // up a stack: on its platform, and one on its ladder; at the crude unit's pumps
+  { on: 'stack', i: 2, ang: .8, pose: 'reach' },
+  { on: 'ladder', i: 1, up: 7, pose: 'climb' },
   { on: 'process', at: [-1.2, 0, 16.6], a: Math.PI, pose: 'work' },
-  { on: 'process', at: [-12, 0, 16.3], a: Math.PI, pose: 'work' },
-  // up the process unit: on the main frame's decks, on a column's platform and up its ladder, on the air cooler
-  { on: 'process', at: [-10.5, 12.05, .8], a: Math.PI, pose: 'reach' },
-  { on: 'process', at: [-3, 24.05, -6.5], a: 0, pose: 'stand' },
-  { on: 'process', at: [6, 21.18, -3.85], a: Math.PI, pose: 'work' },
-  { on: 'process', at: [8.62, 15.5, -6], a: -Math.PI / 2, pose: 'climb' },
-  { on: 'process', at: [18.7, 12, 8], a: -Math.PI / 2, pose: 'work' },
-  // on a floating roof, in the bunds checking the valves, on top of a sphere, up a stack, at the pier's pipes
-  { on: 'tank', i: 0, dx: 3, dz: 2, a: .8, pose: 'stand' },
-  { on: 'bund', i: 1, dx: -11.7, dz: 0, a: Math.PI / 2, pose: 'work' },
-  { on: 'bund', i: 4, dx: 0, dz: -9.2, a: 0, pose: 'work' },
+  // on a floating roof, in the bunds checking the valves, on top of a sphere, up a stack, at the jetty's way out
+  { on: 'tank', i: 0, dx: 2, dz: 1.5, a: .8, pose: 'stand' },
+  { on: 'bund', i: 3, dx: -6.2, dz: 0, a: Math.PI / 2, pose: 'work' },
+  { on: 'bund', i: 20, dx: 0, dz: -5, a: 0, pose: 'work' },
   { on: 'sphere', i: 1, a: 2, pose: 'work' },
   { on: 'stack', i: 0, ang: 2.4, pose: 'reach' },
-  { on: 'ground', x: 337.8, z: 549.2, a: Math.PI / 2, pose: 'work' },
+  { on: 'ground', x: 950, z: 1548, a: Math.PI / 2, pose: 'work' },
+  { on: 'ground', x: 812, z: 1500, a: -Math.PI / 2, pose: 'work' },
 ]
 // the workers are out by day only (night: 0 by day to 1 at night, as world/index.js has it: they go home once the sun
 // is down, WORK_NIGHT)
 export const WORK_NIGHT = .5
 export const workersOut = night => night < WORK_NIGHT
 
-// where each worker stands: { x, y (their feet), z, a, pose, i (which of them: their look), on, ladder? }, heightAt(x, z)
-// the ground
+// where each worker stands: { x, y (their feet), z, a, pose, i (which of them: their look), on }, heightAt(x, z) the ground
 export function workerSpots(heightAt) {
   const [px, pz] = PROCESS, py = heightAt(px, pz)
   return WORKERS.map((w, i) => {
     const s = { a: w.a ?? 0, pose: w.pose, i, on: w.on }
     if (w.on === 'ground') return { ...s, x: w.x, z: w.z, y: heightAt(w.x, w.z) }
-    if (w.on === 'process') return { ...s, x: px + w.at[0], y: py + w.at[1], z: pz + w.at[2] }
+    if (w.on === 'process') return { ...s, x: px + w.at[0] * CDU_K, y: py + w.at[1] * CDU_K, z: pz + w.at[2] * CDU_K }
     if (w.on === 'tank' || w.on === 'bund') {
       const t = w.on === 'tank' ? CRUDE[w.i] : TANKS[w.i], f = tankFloor(t, heightAt)
       return { ...s, x: t.x + w.dx, z: t.z + w.dz, y: f.y + (w.on === 'tank' ? t.h * FLOAT_ROOF : 0) }
     }
     if (w.on === 'sphere') { const p = SPHERES[w.i]; return { ...s, x: p.x, z: p.z, y: heightAt(p.x, p.z) + 2 * p.r + SPHERE_LEG + .03 } }
     if (w.on === 'stack') {
-      const [x, z, h] = STACKS[w.i], r = Math.max(1.6, h * .05) * .72 + .45
+      const [x, z, h] = STACKS[w.i], r = stackR(h) * .72 + .45
       return { ...s, x: x + Math.cos(w.ang) * r, z: z + Math.sin(w.ang) * r, y: heightAt(x, z) + h * STACK_DECK + .2, a: Math.PI / 2 - w.ang + Math.PI }
+    }
+    if (w.on === 'ladder') {
+      // (up a stack's ladder, on its east side, facing it: refinery.js stack)
+      const [x, z, h] = STACKS[w.i]
+      return { ...s, x: x + stackR(h) + LADDER_OUT + .3, z, y: heightAt(x, z) + w.up, a: -Math.PI / 2 }
     }
     throw new Error(`a worker on ${w.on}?`)
   })
 }
+// a stack's radius at its foot, h high; its ladder (up its east side to the platform) LADDER_OUT out from it
+export const stackR = h => Math.max(1.3, h * .05)
+export const LADDER_OUT = .35
 
+// ---------- the pipe racks' runs and pipes ----------
 // a rack's runs: { x, z (the middle), len, a (rotation.y that lays a run built along x on it), from, to }
 export function rackRuns(path) {
   const runs = []
@@ -208,16 +355,40 @@ export function rackPipes(path, { loop = false, drop = false } = {}) {
   })
 }
 
-// what stands where, as circles ({ kind, x, z, r }) and rectangles ({ kind, rect: [x0, z0, x1, z1] }), for the tests
+// ---------- what stands where ----------
+// as circles ({ kind, x, z, r }) and rectangles ({ kind, rect: [x0, z0, x1, z1] }): for the tests, the solids of first
+// person and the trees' and roads' keep-off
+const rectOf = o => [o.x - o.w / 2, o.z - o.d / 2, o.x + o.w / 2, o.z + o.d / 2]
+// a building's rectangle turned by a (only by quarter turns: w and d swap)
+const turnedRect = o => Math.abs(Math.sin(o.a ?? 0)) > .5 ? rectOf({ ...o, w: o.d, d: o.w }) : rectOf(o)
 export function footprints() {
-  const [px, pz] = PROCESS, [fx0, fx1, fz0, fz1] = PROCESS_FOOT
   return [
-    ...TANKS.map(t => ({ kind: 'bund', rect: bundOf(t), tank: t })),
-    ...SPHERES.map(s => ({ kind: 'sphere', x: s.x, z: s.z, r: s.r + .6 })),
-    { kind: 'process', rect: [px + fx0, pz + fz0, px + fx1, pz + fz1] },
-    ...STACKS.map(([x, z]) => ({ kind: 'stack', x, z, r: 2.6 })),
+    ...BUNDS.map((b, i) => ({ kind: 'bund', rect: b.rect, i })),
+    ...SPHERES.map(s => ({ kind: 'sphere', x: s.x, z: s.z, r: s.r + .5 })),
+    ...BULLETS.map(b => ({ kind: 'bullet', rect: [b.x - b.len / 2 - .5, b.z - b.r - .4, b.x + b.len / 2 + .5, b.z + b.r + .4] })),
+    ...UNITS.map((u, i) => ({ kind: 'unit', rect: rectOf(u), i })),
+    ...UNITS.map(u => ({ kind: 'hut', rect: rectOf(unitHut(u)) })),
+    ...COOLERS.map(c => ({ kind: 'cooler', rect: rectOf(c) })),
+    ...STACKS.map(([x, z, h]) => ({ kind: 'stack', x, z, r: stackR(h) + .6 })),
     { kind: 'flare', x: FLARE[0], z: FLARE[1], r: FLARE_BASE + .2 },
-    { kind: 'control', rect: [CONTROL.x - CONTROL.w / 2 - CONTROL_PORCH, CONTROL.z - CONTROL.d / 2, CONTROL.x + CONTROL.w / 2, CONTROL.z + CONTROL.d / 2] },
-    ...MASTS.map(([x, z]) => ({ kind: 'mast', x, z, r: .8 })),
+    ...BUILDINGS.map(b => ({ kind: b.kind === 'control' ? 'control' : 'building', rect: turnedRect(b), name: b.name })),
+    { kind: 'guard', rect: rectOf(GUARD) },
+    ...MASTS.map(([x, z]) => ({ kind: 'mast', x, z, r: .6 })),
   ]
+}
+// is (x, z) inside the fence
+export const inFence = (x, z) => inPoly(x, z, FENCE)
+// the fence's runs: [a, b] each, the gate's gap left out
+export function fenceRuns() {
+  const out = []
+  FENCE.forEach((a, i) => {
+    const b = FENCE[(i + 1) % FENCE.length]
+    // (the gate: on the west side, x = GATE.x)
+    if (a[0] === GATE.x && b[0] === GATE.x && Math.min(a[1], b[1]) < GATE.z0 && Math.max(a[1], b[1]) > GATE.z1) {
+      // (from a to the gap's near side, and from its far side on to b)
+      const sg = Math.sign(b[1] - a[1]), near = sg > 0 ? GATE.z0 : GATE.z1, far = sg > 0 ? GATE.z1 : GATE.z0
+      out.push([a, [GATE.x, near]], [[GATE.x, far], b])
+    } else out.push([a, b])
+  })
+  return out
 }
