@@ -127,6 +127,12 @@ The map's roads come with the heights of the ground they were drawn on, so a roa
   the map on top). `junctiontune.js tuneNet` applies the file to the network as the import
   gives it, keyed by where each junction stood (`"x,z"`), before anything reads it; `moveNode` bends its roads along
   (eased over `EASE`) and records where it stood in `nd.from`.
+- **Junction pictures (`scripts/junctionshot.cjs`, needs the dev server):** the camera set straight over a junction
+  (`world.shotAt`: north up, the side panel's cover cleared so the view isn't offset, nothing followed or flying,
+  auto-follow off), and a picture saved only once frames have been drawn since (`world.drawn`), two in a row nearly
+  match and the junction is in the middle (`world.shotCheck`). Two files: a clean one, and one with the junction plot
+  drawn through the game's camera over it (`world.shotOverlay`, `plotSvg` with `proj`), so the render can be checked
+  against the shapes. Don't set `world.paused` for pictures: it stops drawing too.
 - **Shoulders:** every surfaced road has a shoulder and a dark green verge each side (`roadsurface.js`, `vergeWidth`;
   gravel roads a narrower verge). Junction corners, roundabout mouths and ring edges get the same (`kerbVerge`), run on
   `OVERLAP` past each end so neighbouring pieces meet without a seam; a road's end that runs into a junction's kerb
