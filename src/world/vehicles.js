@@ -820,12 +820,19 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
     P.jp = []
     if (!P.ids) return P.jp
     for (const N of JN) {
-      let bi = -1, bd = 6.5
-      const flush = () => { if (bi < 0) return; const sJ = P.s[bi]; P.jp.push({ N, s: sJ, idB: P.ids[P.index(Math.max(0, sJ - 8))], idA: P.ids[P.index(Math.min(P.len, sJ + 8))] }); bi = -1; bd = 6.5 }
+      // (within the cars' box of it, JBOX.road, as traffic.js reads their passes: a tight turn cuts its corner further from
+      // the middle than a straight through; measured to each piece of the path, not only its points)
+      let sJ = -1, bd = JBOX.road
+      const flush = () => { if (sJ < 0) return; P.jp.push({ N, s: sJ, idB: P.ids[P.index(Math.max(0, sJ - 8))], idA: P.ids[P.index(Math.min(P.len, sJ + 8))] }); sJ = -1; bd = JBOX.road }
       for (let i = 0; i < P.n; i++) {
-        const d = Math.hypot(P.x[i] - N.p[0], P.z[i] - N.p[1])
+        let d = Math.hypot(P.x[i] - N.p[0], P.z[i] - N.p[1]), sd = P.s[i]
+        if (i) {
+          const ax = P.x[i - 1], az = P.z[i - 1], dx = P.x[i] - ax, dz = P.z[i] - az, ll = dx * dx + dz * dz
+          const t = ll ? clamp(((N.p[0] - ax) * dx + (N.p[1] - az) * dz) / ll, 0, 1) : 0, dp = Math.hypot(ax + dx * t - N.p[0], az + dz * t - N.p[1])
+          if (dp < d) { d = dp; sd = lerp(P.s[i - 1], P.s[i], t) }
+        }
         // (not from the motorway: it goes over or under them)
-        if (d < bd && P.ids[i] !== 'e18') { bd = d; bi = i } else if (bi >= 0 && d > 10) flush()
+        if (d < bd && P.ids[i] !== 'e18') { bd = d; sJ = sd } else if (sJ >= 0 && d > JBOX.road + 4) flush()
       }
       flush()
     }
