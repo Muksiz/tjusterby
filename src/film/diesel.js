@@ -55,10 +55,11 @@ function tickBuffers(ctx) {
   })
 }
 
-// The clank as it locks, after a recording of an engine seizing: three hard metal hits in a tenth of a second and a
-// little (the parts slamming together), each ringing at the block's own pitches, most round 650 and 740 Hz, with a
-// bright edge of noise up to some 8 kHz, then dying away within about a tenth of a second more. Almost nothing low
-const LOCK_HITS = [[0, .75], [.062, .95], [.104, 1]], LOCK_RING = [[330, .02, .75], [648, .022, 1], [738, .018, .8], [1310, .014, .95], [1650, .012, .7], [2050, .009, .6], [3400, .006, .45]]
+// The clank as it locks, after a recording of an engine seizing: one hard blow (the parts slamming together, a few
+// hits within a few milliseconds, heard as one), ringing at the block's own pitches, most round 650 and 740 Hz, with a
+// bright edge of noise up to some 8 kHz and a weight under it (95 and 170 Hz), dying away within about a tenth of a
+// second
+const LOCK_HITS = [[0, 1], [.003, .8], [.007, .6]], LOCK_RING = [[95, .03, .55], [170, .026, .5], [330, .022, .5], [648, .022, 1], [738, .018, .8], [1310, .014, .95], [1650, .012, .7], [2050, .009, .6], [3400, .006, .45]]
 let lockBuf = null
 function lockBuffer(ctx) {
   if (lockBuf?.sampleRate === ctx.sampleRate) return lockBuf
