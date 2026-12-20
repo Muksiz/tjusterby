@@ -30,6 +30,7 @@ import { applyLive, createRoadTool } from './roadtool.js'
 import { createForest, buildHouses, buildRocks } from './scenery.js'
 import { planTown, dirtClear } from './townplan.js'
 import { plantChunk, houseGrid } from './forest.js'
+import { CHURCH_WALLS, oldTownLanes } from './oldstreets.js'
 import { laneList, laneIndex } from './lanes.js'
 import { buildLanes } from './lanemesh.js'
 import { createPlants } from './plants.js'
@@ -68,7 +69,7 @@ import { TIPS, HAULS, TUNNEL, SNOW_TIPS, SNOW_PILES, GRAVEL_PITS, snowEnd, tipEn
 import { clipToBoard } from './geo.js'
 import { SITES, DC_SPOTS, TJ, oldAt, runwayLocal, fromRunway, sitePads, siteGround, snigelLevel } from './land.js'
 import { createKeys, keyStep, keyTyping } from './keys.js'
-import { driveKey, driveKeyUp, driveKeyClear } from './m5drive.js'
+import { driveKey } from './m5drive.js'
 import { createFirstPerson, meshFootprints } from './firstperson.js'
 import { DEEP } from './walk.js'
 import { KUNGS_FRONT, KUNGS_STORES } from '../assets/buildings/kungsporten.js'
@@ -200,12 +201,10 @@ export async function createWorld(container, hooks, opts = {}) {
   await paint()
   const B = await loadBoard(board, (n, tot) => progress('Läser kartan…', .06 + (n / tot) * .24)), { meta, N, hlist, places, ground0, G, idx, cv } = B
   // the small roads to and between the houses (lanes.js)
-  const lanes = laneList(B.lanes)
+  const lanes = oldTownLanes(laneList(B.lanes), CATHEDRAL_HILL)
   progress('Målar marken…', .34)
   await paint()
-  // Move Borgå cathedral up to the open Kirkkokallio hilltop in Old Porvoo before grading pads; keep its
-  // original riverbank coordinates so Borgå's red storehouses (strandbodar) stay anchored on the river's east bank.
-  const origCathedral = places.sites?.cathedral ? [...places.sites.cathedral] : null
+  // Move Borgå cathedral onto the hill before grading its pad.
   if (places.sites?.cathedral) {
     places.sites.cathedral = [...CATHEDRAL_HILL]
     if (places.game?.cathedral) places.game.cathedral = [CATHEDRAL_HILL[0], CATHEDRAL_HILL[1]]
@@ -322,7 +321,7 @@ export async function createWorld(container, hooks, opts = {}) {
   progress('Bygger husen…', .74)
   await paint()
   // the houses that stay and the game's own, and the places' ground (townplan.js)
-  const { houses, oldPorvooHouses, garages, allHouses, siteList, freeOf, refSignA } = planTown({ places, origCathedral, hlist, water, L, laidLots, refPlan, globeAt })
+  const { houses, oldPorvooHouses, garages, allHouses, siteList, freeOf, refSignA } = planTown({ places, hlist, water, L, laidLots, refPlan, globeAt })
   if (oldPorvooHouses.length) scene.add(buildOldPorvooGroup(oldPorvooHouses, L.height))
   // (the bridge lamps, for their streaks on the river)
   const bridgeLamps = []
@@ -340,7 +339,7 @@ export async function createWorld(container, hooks, opts = {}) {
   }
   const houseMesh = buildHouses(scene, houses, L.height, garages)
   // the road signs: the E18's shields and the places' (props.js placeSigns, beside the roads where the board has them)
-  const signs = placeSigns(SIGNS, L.roads, { at: oldAt, roadD: L.roadD, railD: L.railD, houses: [...houses, ...garages] })
+  const signs = placeSigns(SIGNS, L.roads, { at: oldAt, roadD: L.roadD, railD: L.railD, houses: allHouses })
   buildSigns(scene, signs, L.height)
   let hg = freeOf([]), notHouses = null, green = null
   {
@@ -403,7 +402,7 @@ export async function createWorld(container, hooks, opts = {}) {
     return figure
   })
   // Sköldvik oil refinery (refinery.js + places.js): full reworked plant, animated flare, stacks, workers and entrance sign
-  const refinery = buildRefinery(scene, refPlan, L.height, emit, { sign: { at: SITES.refSign, a: refSignA }, low: curQuality === 'low' })
+  const refinery = buildRefinery(scene, refPlan, L.height, emit, { sign: { at: SITES.refSign, a: refSignA } })
   // (built on its embankment: under the track the ground is the bank's top, so buildRail lays a deck only on the viaducts,
   // and the shoulder slopes from it down to the real ground, railBankW out)
   L.map.railBankW = 13
@@ -601,10 +600,10 @@ export async function createWorld(container, hooks, opts = {}) {
     return { x: wx, y: 0, z: wz, dx: sx - wx, dz: sz - wz, color, w, len }
   }
   // (the flares', each from the shore between it and the harbour)
-  const flareLights = !port ? [] : refPlan.flares.flatMap(([fx, fz]) => {
+  const flareLights = !port ? [] : refPlan.flares.flatMap(([fx, fz], flare) => {
     const l = Math.hypot(port.pier.x - fx, port.pier.z - fz) || 1, dx = (port.pier.x - fx) / l, dz = (port.pier.z - fz) / l
     const e = waterEdge(water, fx, fz, dx, dz, l + 60)
-    return e ? [{ x: e.x, y: 0, z: e.z, dx, dz, color: 0xff8a2a, w: 4, len: 40 }] : []
+    return e ? [{ x: e.x, y: 0, z: e.z, dx, dz, color: 0xff8a2a, w: 4, len: 40, flare }] : []
   })
   const SHIP_LIGHTS = shipLights(HULL)
   const waterLights = [
@@ -619,6 +618,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const streaks = buildWaterLights(waterLights, { depth: waterLook.depth, ripples: waterLook.ripples })
   scene.add(streaks.mesh)
   let shipX = NaN, shipZ = NaN, doused = false
+  const flareLit = flareLights.map(() => -1)
   // (the lights move with the ship, and go out with the flare and under Hammars' flood)
   function tendStreaks() {
     if (tanker) {
@@ -634,6 +634,13 @@ export async function createWorld(container, hooks, opts = {}) {
           streaks.set(shipAt + i, on ? l : null)
         }
       }
+    }
+    // (the flares burn in turn: the streak of the one that does, growing and shrinking with its flame)
+    for (let i = 0; i < flareLights.length; i++) {
+      const l = flareLights[i], lit = l.flare === refinery.burning.i ? Math.round(refinery.burning.flame * 20) / 20 : 0
+      if (lit === flareLit[i]) continue
+      flareLit[i] = lit
+      streaks.set(flareAt + i, lit ? { ...l, w: l.w * lit, len: l.len * lit } : null)
     }
     const under = !!flood?.done
     if (under !== doused) {
@@ -943,7 +950,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // the cathedral (assets/buildings/cathedral.js: the nave on its plinth, the south porch, the north sacristy; its bell
   // tower as its meshes stand) and Kungsporten's stores, as their models lay them out
   const landmarkSolids = () => [
-    ...turned(places.sites?.cathedral, [{ x: 0, z: 0, w: 43.2, d: 21.2 }, { x: -12.3, z: 13, w: 8.4, d: 6.8 }, { x: 11.1, z: -12.8, w: 8, d: 6.4 }]),
+    ...turned(places.sites?.cathedral, [...CHURCH_WALLS, { x: 0, z: 0, w: 43.2, d: 21.2 }, { x: -12.3, z: 13, w: 8.4, d: 6.8 }, { x: 11.1, z: -12.8, w: 8, d: 6.4 }]),
     ...meshFootprints([landmarks.catObj?.getObjectByName('bellTower')], drawnY),
     ...turned(places.sites?.kungsporten, KUNGS_STORES.map(([x, w, d]) => ({ x, z: KUNGS_FRONT - d / 2, w, d }))),
   ]
@@ -1043,19 +1050,18 @@ export async function createWorld(container, hooks, opts = {}) {
     if (keys.down(e, typing(e)) && own(e)) e.preventDefault()
   })
   addEventListener('keyup', e => {
-    if (fp.active && fp.driven && driveKeyUp(fp.driven.box, e.code)) { keys.up(e); e.preventDefault(); return }
     if (e.code === 'Space' && !typing(e)) { e.preventDefault(); return } // (some browsers press a focused button on keyup)
     if (keys.up(e) && own(e) && !typing(e)) e.preventDefault()
   })
-  addEventListener('blur', () => { keys.clear(); if (fp.driven) driveKeyClear(fp.driven.box); rightDrag = false })
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { keys.clear(); if (fp.driven) driveKeyClear(fp.driven.box); rightDrag = false } })
+  addEventListener('blur', () => { keys.clear(); rightDrag = false })
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { keys.clear(); rightDrag = false } })
   // releasing a right-click drag off the canvas (e.g. over the panel) would open the browser menu; suppress it, and if
   // a menu still opens (Firefox opens it on Shift+right-click regardless), drop held keys so none stick after it closes
   let rightDrag = false, rightUp = -1e9
   addEventListener('pointerup', e => { if (e.button === 2 && rightDrag) { rightDrag = false; rightUp = performance.now() } })
   addEventListener('pointercancel', () => { rightDrag = false })
   addEventListener('contextmenu', e => { if (rightDrag || performance.now() - rightUp < 100) e.preventDefault() }, true)
-  addEventListener('contextmenu', e => { if (!e.defaultPrevented || e.shiftKey) { keys.clear(); if (fp.driven) driveKeyClear(fp.driven.box) } })
+  addEventListener('contextmenu', e => { if (!e.defaultPrevented || e.shiftKey) keys.clear() })
   el.addEventListener('pointerdown', e => { keys.syncShift(e); if (e.button === 2) rightDrag = true; down = { x: e.clientX, y: e.clientY, t: performance.now(), button: e.button, mod: e.ctrlKey || e.metaKey || e.shiftKey } })
   el.addEventListener('pointermove', e => { keys.syncShift(e); mouse = { x: e.clientX, y: e.clientY }; overlay.moveTip(e.clientX, e.clientY)
     // (not while the road tools drag something, with the controls off)

@@ -13,7 +13,7 @@ import { laneList } from '../src/world/lanes.js'
 import { readFileSync } from 'node:fs'
 import { buildRefinery } from '../src/world/places.js'
 import { SIGN_W } from '../src/assets/buildings/refinery.js'
-import { WORKERS, GATE, HOUSE_CLEAR, BAYS, BAY_X, fenceRuns, footprints } from '../src/world/refineryplan.js'
+import { FLARE_BURN, FLARE_DARK, WORKERS, GATE, HOUSE_CLEAR, BAYS, BAY_X, fenceRuns, footprints } from '../src/world/refineryplan.js'
 import { hillAt } from '../src/world/refinerygreen.js'
 import { MAPS } from '../src/world/scale.js'
 
@@ -166,12 +166,10 @@ describe('buildRefinery', () => {
     expect(emitters).toHaveLength(7)
     expect(ref.smokes).toHaveLength(3)
     expect(ref.flares).toHaveLength(2)
-    for (const f of ref.flares) expect(f.glow.isPointLight).toBe(true)
-    // (on low quality the second one burns without a light of its own)
-    const low = buildRefinery(new THREE.Scene(), plan, lev.height, emit, { low: true })
-    expect(low.flares.map(f => !!f.glow)).toEqual([true, false])
-    low.update(3, 1, false)
-    expect(low.flares[1].fire.group.visible).toBe(true)
+    // (one light for both)
+    const lights = []
+    ref.group.traverse(o => { if (o.isLight) lights.push(o) })
+    expect(lights).toEqual([ref.glow])
   })
 
   test('day and night: the workers, the flare and its glow, frozen under reduced motion', () => {
@@ -179,27 +177,38 @@ describe('buildRefinery', () => {
     expect(ref.crew.visible).toBe(true)
     for (const f of ref.flares) {
       expect(f.fire.group.visible).toBe(false)
-      expect(f.glow.intensity).toBe(0)
       expect(f.smoke.on).toBe(true)
       expect(f.sparks.on).toBe(false)
     }
+    expect(ref.glow.intensity).toBe(0)
+    expect(ref.burning.flame).toBe(0)
     expect(ref.pools.visible).toBe(false)
     ref.update(10.1, 1, false)
     // (the pools of light under the lamps come on)
     expect(ref.pools.visible).toBe(true)
     expect(ref.pools.material.opacity).toBeGreaterThan(.1)
     expect(ref.crew.visible).toBe(false)
-    for (const f of ref.flares) {
-      expect(f.fire.group.visible).toBe(true)
-      expect(f.glow.intensity).toBeGreaterThan(0)
-      expect(f.sparks.on).toBe(true)
+    // (the flares in turn, the light at the one that burns, the same one light all along)
+    const turn = FLARE_BURN + FLARE_DARK
+    for (const [k, i] of [[0, 0], [1, 1], [2, 0]]) {
+      ref.update(k * turn + 60, 1, false)
+      ref.flares.forEach((f, j) => { expect(f.fire.group.visible).toBe(j === i); expect(f.sparks.on).toBe(j === i); expect(f.smoke.on).toBe(true) })
+      expect(ref.glow.intensity).toBeGreaterThan(0)
+      expect([ref.glow.position.x, ref.glow.position.z]).toEqual(plan.flares[i])
+      expect(ref.burning).toEqual({ i, flame: 1 })
+      // (between two turns: dark)
+      ref.update(k * turn + FLARE_BURN + FLARE_DARK / 2, 1, false)
+      for (const f of ref.flares) expect(f.fire.group.visible).toBe(false)
+      expect(ref.glow.intensity).toBe(0)
+      expect(ref.glow.visible).toBe(true)
     }
-    // (each in its own time)
-    expect(ref.flares[0].glow.intensity).not.toBe(ref.flares[1].glow.intensity)
+    // (reduced motion: the first burns, still, whatever the time)
     ref.update(5, 1, true)
-    const g1 = ref.flares.map(f => f.glow.intensity)
-    ref.update(50, 1, true)
-    expect(ref.flares.map(f => f.glow.intensity)).toEqual(g1)
+    const g1 = ref.glow.intensity
+    expect(g1).toBeGreaterThan(0)
+    ref.update(turn + 50, 1, true)
+    expect(ref.glow.intensity).toBe(g1)
+    expect(ref.flares.map(f => f.fire.group.visible)).toEqual([true, false])
   })
 
   test('a truck at the gate lifts its lane\'s barrier, and one at a bay brings its loading arm down', () => {

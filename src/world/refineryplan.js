@@ -152,7 +152,7 @@ export const COOLERS = [{ x: 880, z: 1729, w: 24, d: 9, h: 7, cells: 4 }]
 export const STACKS = [[861.5, 1410, 34], [861.5, 1432, 28], [861.5, 1446, 30], [861.5, 1484, 26], [861.5, 1510, 24]]
 export const STACK_DECK = .82
 export const FLARE = [775, 1728]
-// and a second one on the green by the harbour, its light over the water
+// and a second one on the green by the harbour, its light over the water (they burn in turn: flareTurn)
 export const FLARES = [FLARE, [946, 1574]]
 export const FLARE_BASE = 3
 
@@ -219,10 +219,11 @@ export const MASTS = [
 
 // how the flare looks at a moment: it burns only after dark and smokes by day. night: 0 by day to 1 at night; t: the
 // world clock (seconds); wind: [x, z] the smoke's drift. Gives flame (0..1: how much of it shows; 0 all day), flick (its
-// height, flickering round 1), lean ([x, z], downwind, swaying), glow (its light's strength), smoke and sparks (per second)
+// height, flickering round 1), lean ([x, z], downwind, swaying), glow (its light's strength), smoke and sparks (per second).
+// lit: how much it burns in its turn (flareTurn)
 export const FLAME_DUSK = [.3, .6]
-export function flareLook(night, t, wind = [1.2, -.4]) {
-  const [a, b] = FLAME_DUSK, u = Math.min(1, Math.max(0, (night - a) / (b - a))), flame = u * u * (3 - 2 * u)
+export function flareLook(night, t, wind = [1.2, -.4], lit = 1) {
+  const [a, b] = FLAME_DUSK, u = Math.min(1, Math.max(0, (night - a) / (b - a))), flame = u * u * (3 - 2 * u) * lit
   // (several sines of unrelated speeds: a flicker that doesn't repeat to the eye)
   const flick = 1 + Math.sin(t * 9.3) * .07 + Math.sin(t * 15.7 + 1.3) * .05 + Math.sin(t * 23.1 + 2.1) * .03
   const sway = 1 + Math.sin(t * 1.7) * .25 + Math.sin(t * 3.9 + .7) * .1, w = Math.hypot(...wind) || 1
@@ -233,6 +234,16 @@ export function flareLook(night, t, wind = [1.2, -.4]) {
     smoke: 1.6 - flame * .9,
     sparks: flame * 5,
   }
+}
+
+// The flares burn in turn, never two at once, so one light serves them all: each for BURN seconds, flaring up and dying
+// down over FADE of them, then all dark for DARK before the next. At t: { i: whose turn it is, lit: how much it burns }.
+// lit is 0 whenever i changes, so the light moves unseen
+export const FLARE_BURN = 180, FLARE_DARK = 20, FLARE_FADE = 5
+export function flareTurn(t, n = FLARES.length) {
+  const turn = FLARE_BURN + FLARE_DARK, k = Math.floor(t / turn), s = t - k * turn
+  const u = Math.max(0, Math.min(1, s / FLARE_FADE, (FLARE_BURN - s) / FLARE_FADE))
+  return { i: ((k % n) + n) % n, lit: u * u * (3 - 2 * u) }
 }
 
 // a barrier's arm (0 down, 1 up), eased towards up while a truck is within BAR_NEAR of it, down again after: from up,

@@ -13,7 +13,7 @@
 // - zoomWheel(gate, ...): when zooming in on the map has gone far enough to step down into first person; leaveGate
 //   keeps it from happening again at once after Esc.
 import { finish } from './slices.js'
-import { M5, SUPRA, drivetrain, pull, createBox, boxStep, cancelCruise, cruiseStep, cruisePedal } from './m5drive.js'
+import { M5, SUPRA, drivetrain, pull, createBox, boxStep, cancelCruise, cruisePedal } from './m5drive.js'
 
 // The walker: eye height, body radius, speeds (units a second; a unit is about 1.35 m of the models), the steepest
 // grade climbed, the highest step up (a kerb, a deck's edge) and the deepest step down
@@ -21,7 +21,7 @@ export const WALKER = { eye: 1.35, r: .35, speed: 3.2, run: 8, grade: 1.3, step:
 // km/h for a speed in units a second (a unit is about 1.35 m)
 export const KMH = 1.35 * 3.6
 // The car (an M5: m5drive.js has its gearbox and its pull): two circles of radius r, axle in front of and behind its
-// middle; wheelbase; top speed forward and back (376 and about 35 km/h); reversing, braking,
+// middle; wheelbase; top speed forward and back (380 and about 35 km/h); reversing, braking,
 // coasting (rolling and drag); the steering's lock at a standstill and the speed (steerV) at which it is halved, grip:
 // the most sideways acceleration steering asks for at speed, and how fast the wheel follows the keys; grades, steps and
 // drops as the walker's; bounce: how much of its speed a car keeps backwards off a wall it hits head on
@@ -577,9 +577,7 @@ function moveStep(car, input, dt, env) {
   const hand = !crashed && !!input.handbrake
   const b = car.box, kmh = Math.abs(v) * KMH
   if (crashed || fIn !== 0 || hand || v < -.1) {
-    if (b.cruise > 0 || b.cruiseHold) cancelCruise(b)
-  } else {
-    cruiseStep(b, dt)
+    if (b.cruise > 0) cancelCruise(b)
   }
   const pedal = fIn !== 0 ? fIn : cruisePedal(b, v * KMH, dt)
   b.corner = Math.abs(v * v * Math.tan(car.steer)) / (C.wheelbase * C.grip * car.grip)

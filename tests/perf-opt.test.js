@@ -7,7 +7,7 @@ import { describe, test, expect, afterAll } from 'bun:test'
 import { readFileSync, existsSync } from 'node:fs'
 import { inflateSync } from 'node:zlib'
 import * as THREE from 'three'
-import { waterSheet, NONE } from '../src/world/water.js'
+import { buildWater, waterSheet, NONE } from '../src/world/water.js'
 import { bake, buildRoads } from '../src/world/roads.js'
 import { createRoadLayer } from '../src/world/roadmesh.js'
 import { roadLand } from '../src/world/roadland.js'
@@ -80,6 +80,26 @@ describe('waterSheet greedy 2D quad merging', () => {
   })
 
   const META = ROOT + 'public/map/main/meta.json'
+  test.skipIf(!existsSync(META))('the sea alone covers the shallows below the first red warehouses', () => {
+    const { water } = JSON.parse(readFileSync(META, 'utf8'))
+    const raw = readFileSync(ROOT + 'public/map/main/' + water.file)
+    const buf = water.deflated ? inflateSync(raw) : raw
+    const levels = new Int16Array(buf.buffer, buf.byteOffset, buf.byteLength / 2)
+    const patch = new Int16Array(32 * 24)
+    for (let j = 0; j < 24; j++) {
+      const i = (Math.floor(263 - water.z0) + j) * water.w + Math.floor(1666 - water.x0)
+      patch.set(levels.subarray(i, i + 32), j * 32)
+    }
+    const triangles = data => buildWater(new THREE.Scene(), data, { w: 32, h: 24, x0: 1666, z0: 263 },
+      new THREE.MeshBasicMaterial()).geometry.index.count / 3
+    expect(patch.some(v => v === 0)).toBe(true)
+    expect(patch.some(v => v === 1)).toBe(true)
+    expect(triangles(patch)).toBe(0)
+    // An elevated pond on the same board still needs its own surface.
+    patch[0] = 50
+    expect(triangles(patch)).toBe(2)
+  })
+
   test.skipIf(!existsSync(META))('drops real main water.bin triangles by >85% (from 324K to <45K) with exact area', () => {
     const meta = JSON.parse(readFileSync(META, 'utf8'))
     const raw = readFileSync(ROOT + 'public/map/main/' + meta.water.file)

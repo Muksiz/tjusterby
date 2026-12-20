@@ -11,7 +11,9 @@ import { buildPlaces } from '../src/world/places.js'
 import { NIGHT_MATS } from '../src/world/kit.js'
 import { houseList } from '../src/world/board.js'
 import { gameFootprints } from '../src/world/game.js'
-import { buildMain, restoreMap, ROOT } from './mainmap.js'
+import { overlaps, toWorld } from '../src/world/footprint.js'
+import { CHURCH_WALLS, OLD_STREETS } from '../src/world/oldstreets.js'
+import { buildMain, mainTown, restoreMap, ROOT } from './mainmap.js'
 
 // (buildMain moves the shared tables, SITES, OLD_AT and the rest, onto the real map: put them back for the files after)
 afterAll(restoreMap)
@@ -112,7 +114,7 @@ describe('Old Porvoo hilltop placement and historic quarter planner (props.js)',
       // Collides with bell tower -> removed
       { kind: 'house', x: bx + 1, z: bz - 1, w: 6.2, d: 4.5, h: 3.2, a: 0 },
       // Modern block inside Old Porvoo -> converted to historic mansion
-      { kind: 'block', x: 1760, z: 295, w: 13, d: 7.5, h: 7.2, a: -1.1 },
+      { kind: 'block', x: 1770, z: 298, w: 13, d: 7.5, h: 7.2, a: -1.1 },
       // Far modern block outside Old Porvoo -> untouched
       { kind: 'block', x: 1920, z: 380, w: 14, d: 8, h: 8, a: 0 },
     ]
@@ -121,7 +123,7 @@ describe('Old Porvoo hilltop placement and historic quarter planner (props.js)',
     expect(res.gone.has(1)).toBe(true)
     expect(res.gone.has(2)).toBe(true)
     expect(res.gone.has(3)).toBe(false)
-    expect(res.oldHouses.some(h => h.style === 'mansion' && Math.hypot(h.x - 1760, h.z - 295) < .1)).toBe(true)
+    expect(res.oldHouses.some(h => h.style === 'mansion' && Math.hypot(h.x - 1770, h.z - 298) < .1)).toBe(true)
     expect(res.oldHouses.some(h => h.style === 'chapel')).toBe(true)
     // No placed Old Porvoo building overlaps cathedral or bell tower clearances
     const clears = cathedralClearances(CATHEDRAL_HILL)
@@ -134,6 +136,42 @@ describe('Old Porvoo hilltop placement and historic quarter planner (props.js)',
   const MAIN_HOUSES = ROOT + '/public/map/main/houses.json'
   test.skipIf(!existsSync(MAIN_HOUSES))('places hilltop cathedral, Lilla kyrkan, and historic houses cleanly on the real main map', () => {
     const M = buildMain()
+    const { oldPorvooHouses: quarter } = mainTown(M)
+    const stores = quarter.filter(b => b.style === 'storehouse')
+    expect(stores.length).toBeGreaterThanOrEqual(12)
+    expect(stores.filter(b => b.z < 330).length).toBeGreaterThanOrEqual(8)
+    expect(stores.filter(b => b.z > 335).length).toBeGreaterThanOrEqual(4)
+    for (const b of stores) {
+      expect(b.kind).toBe('red')
+      expect(M.water(...toWorld(b, -b.w / 2 - 3, 0))).toBe(true)
+    }
+    expect(quarter.filter(b => b.style === 'hall')).toHaveLength(1)
+    expect(quarter.filter(b => b.style === 'chapel')).toHaveLength(1)
+    expect(quarter.filter(b => b.z < 190).length).toBeGreaterThan(10)
+    expect(OLD_STREETS.filter(l => l.w < 2.5).length).toBeGreaterThan(5)
+    expect(quarter.filter(b => b.street).length).toBeGreaterThan(50)
+    for (const wall of CHURCH_WALLS) {
+      const [x, z] = localToWorld(CATHEDRAL_HILL, wall.x, wall.z)
+      const b = { ...wall, x, z, a: CATHEDRAL_HILL[2] }
+      expect(quarter.some(o => overlaps(o, b))).toBe(false)
+      for (let i = -16; i <= 16; i++) {
+        const p = toWorld(b, wall.w > wall.d ? wall.w * i / 32 : 0, wall.w > wall.d ? 0 : wall.d * i / 32)
+        expect(M.L.laneD(...p)).toBeGreaterThan(.4)
+      }
+    }
+    for (const b of quarter) {
+      expect(quarter.some(o => o !== b && overlaps(o, b, .2))).toBe(false)
+      if (b.street) expect(M.L.laneD(...toWorld(b, 0, b.d / 2))).toBeLessThan(1.2)
+      for (const u of [-.5, 0, .5]) for (const v of [-.5, 0, .5]) {
+        const p = toWorld(b, u * b.w, v * b.d)
+        expect(M.L.laneD(...p)).toBeGreaterThan(0)
+        expect(M.L.roadD(...p)).toBeGreaterThan(0)
+      }
+    }
+    const group = buildOldPorvooGroup(quarter, M.L.height)
+    expect(group.children).toHaveLength(3)
+    const tris = group.children.reduce((sum, mesh) => sum + mesh.geometry.attributes.position.count / 3, 0)
+    expect(tris).toBeLessThan(75000)
     const houses = houseList(JSON.parse(readFileSync(MAIN_HOUSES, 'utf8')))
     const foot = gameFootprints(M.places.game, M.places.rooms)
     const ok = (x, z, r) => !foot.some(f => Math.hypot(f.x - x, f.z - z) < f.r + r)
