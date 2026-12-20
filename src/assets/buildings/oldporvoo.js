@@ -188,15 +188,10 @@ function addNordicWindow(out, world, { x, y, z, ry, w, h, trimCol, sillCol, lit,
   pushQuad(solid, .06, h + .02, trimCol, x + nx * .105, y, z + nz * .105, ry, world)
   pushQuad(solid, w + .02, .055, trimCol, x + nx * .105, y + h * .16, z + nz * .105, ry, world)
   pushQuad(solid, w + .02, .055, trimCol, x + nx * .105, y - h * .16, z + nz * .105, ry, world)
-  // Carved timber pediment crown & sill
-  const boxW = Math.abs(nx) > .5 ? .16 : w + .38
-  const boxD = Math.abs(nx) > .5 ? w + .38 : .16
-  pushBox(solid, boxW, .09, boxD, sillCol, x + nx * .09, y - h / 2 - .14, z + nz * .09, world)
-  if (crown) {
-    const cw = Math.abs(nx) > .5 ? .18 : w + .44
-    const cd = Math.abs(nx) > .5 ? w + .44 : .18
-    pushBox(solid, cw, .12, cd, trimCol, x + nx * .10, y + h / 2 + .09, z + nz * .10, world)
-  }
+  // Keep the sill and crown in the facade plane. There are over a thousand
+  // windows in the quarter, all sharing the same static mesh.
+  pushQuad(solid, w + .38, .09, sillCol, x + nx * .11, y - h / 2 - .14, z + nz * .11, ry, world)
+  if (crown) pushQuad(solid, w + .44, .12, trimCol, x + nx * .11, y + h / 2 + .09, z + nz * .11, ry, world)
 }
 
 // Traditional Old Porvoo steep two-tone gable roof with overhanging eaves, white bargeboards & ridge cap
@@ -265,13 +260,21 @@ function addEntrancePorch({ solid, glassWarm }, world, { x, y, zFace, w, h, d, d
   pushHipRoof(solid, w + .12, d + .12, .52, .14, roofCol, x, y + h + .08, zm, world, .4)
 }
 
-// Strandbodar. The loading gable faces west (-X), with only a narrow gap between adjacent eaves.
+// Strandbodar. Local -X faces the water.
 function emitStorehouse(out, { w, d, h, rh, wall, roof }, r, world) {
   const { solid } = out
   const W = w / 2, D = d / 2, base = .65
-  const red = shade(wall, r.range(.78, 1.18)), trim = 0xeadcc1, iron = 0x272523
+  const red = shade(wall, r.range(.78, 1.18)), trim = 0x642e25, iron = 0x272523
   const timber = r.pick([0x523328, 0x643c2b, 0x40332b])
-  pushBox(solid, w + .1, SKIRT + base, d + .1, 0x605953, 0, -SKIRT, 0, world)
+  // Timber sill on granite, with a plank landing on tarred piles.
+  pushBox(solid, w + .1, 5 + base, d + .1, 0x605953, 0, -5, 0, world)
+  for (let i = 0; i < 6; i++) {
+    pushBox(solid, .26, .17, d - .32, shade(0x84644d, r.range(.76, 1.18)), -W - .135 - i * .27, base - .18, 0, world)
+  }
+  for (const end of [-1, 0, 1]) {
+    pushBox(solid, .26, 5.95, .26, timber, -W - 1.42, -5, end * (D - .48), world)
+  }
+  pushBox(solid, .22, .21, d - .34, timber, -W - 1.48, base - .37, 0, world)
   pushBox(solid, w, h - base, d, red, 0, base, 0, world)
   addSteepGableRoof(solid, world, { w, d, h, rise: rh, over: .09, wallCol: red, roofCol: roof, trimCol: trim })
   const pitch = Math.atan2(rh, D)
@@ -279,7 +282,7 @@ function emitStorehouse(out, { w, d, h, rh, wall, roof }, r, world) {
     // Raised seams run down each roof plane.
     for (let i = -3; i <= 3; i++) {
       pushBoxRx(solid, .045, .07, D / Math.cos(pitch), shade(roof, .65),
-        i * .88, h + rh / 2 + .18 / Math.cos(pitch), side * D / 2, side * pitch, world)
+        i * w / 7.3, h + rh / 2 + .18 / Math.cos(pitch), side * D / 2, side * pitch, world)
     }
     const x = side * W, ry = side * Math.PI / 2
     // Narrow boards follow the rake of the gable. Leave a dark reveal between boards.
@@ -290,8 +293,12 @@ function emitStorehouse(out, { w, d, h, rh, wall, roof }, r, world) {
     }
     for (const end of [-1, 1]) {
       pushBox(solid, .18, h - base, .18, trim, x - side * .035, base, end * (D - .05), world)
-      addNordicWindow(out, world, { x, y: 3.05, z: end * 2.77, ry, w: 1.13, h: 1.55,
-        trimCol: trim, sillCol: trim, lit: end === side || r() < .35 })
+      if (side > 0) addNordicWindow(out, world, { x, y: 2.8, z: end * D * .65, ry, w: 1.05, h: 1.4,
+        trimCol: 0xe9decd, sillCol: trim, lit: end > 0 })
+      else if (r() < .55) {
+        pushQuad(solid, .83, 1.04, timber, x - .05, 2.98, end * D * .67, ry, world)
+        for (const dy of [-.32, .32]) pushQuad(solid, .72, .07, iron, x - .07, 2.98 + dy, end * D * .67, ry, world)
+      }
       addNordicWindow(out, world, { x: end * 1.55, y: 3, z: side * D, ry: side > 0 ? 0 : Math.PI,
         w: 1.05, h: 1.42, trimCol: trim, sillCol: trim, lit: r() < .5, crown: false })
     }
@@ -310,18 +317,74 @@ function emitStorehouse(out, { w, d, h, rh, wall, roof }, r, world) {
       pushBox(solid, .46, .16, width + .55, timber, x + side * .19, y - .16, 0, world)
     }
     doors(base, 2.54, 3.35)
-    if (side < 0 && r() < .7) {
-      doors(h + .12, 1.86, 1.91)
-      const beamY = h + 2.58
+    if (side < 0 && rh > 2.55 && r() < .7) {
+      doors(h + .08, 1.53, 1.55)
+      const beamY = h + 2.11
       pushBox(solid, 1.56, .22, .22, timber, x - .72, beamY, 0, world)
       pushBox(solid, .24, .32, .14, iron, x - 1.33, beamY - .18, 0, world)
       pushBox(solid, .045, .85, .045, 0xab8453, x - 1.33, beamY - 1, 0, world)
     } else {
-      addNordicWindow(out, world, { x, y: h + 1.23, z: 0, ry, w: 1.28, h: 1.36,
+      addNordicWindow(out, world, { x, y: h + rh * .41, z: 0, ry, w: 1.08, h: .93,
         trimCol: trim, sillCol: trim, lit: false })
     }
   }
   if (r() < .45) addBrickChimney(solid, world, 1.46, h + rh * .52, h + rh + .44, r.pick([-1, 1]))
+}
+
+// The Old Town Hall's salmon plaster, white pediment and clock cupola.
+function hallRoof(solid, world, w, d, h, roof, trim, wall) {
+  const z = d / 2 + .1
+  for (const x of [-1.84, 1.84]) pushBox(solid, .22, h - .8, .26, trim, x, .8, z, world)
+  pushBox(solid, 4.65, .2, .38, trim, 0, h, z, world)
+  const triangle = (half, y, depth, colour) => {
+    _c.set(colour)
+    pushTri(solid, -half, h + .2, depth, half, h + .2, depth, 0, h + y, depth, _c.r, _c.g, _c.b, world)
+  }
+  triangle(2.42, 1.55, z + .18, trim)
+  triangle(2.03, 1.32, z + .2, wall)
+  pushQuad(solid, .36, .36, roof, 0, h + .68, z + .22, 0, world)
+  const y = h + 3.15
+  pushBox(solid, 2.4, 3.3, 2.4, wall, 0, y - .6, 0, world)
+  for (const side of [-1, 1]) for (const end of [-1, 1]) {
+    pushBox(solid, .14, 2.8, .14, trim, 1.16 * side, y, 1.16 * end, world)
+  }
+  for (let i = 0; i < 4; i++) {
+    const a = i * Math.PI / 2, nx = Math.sin(a), nz = Math.cos(a)
+    for (let k = 0; k < 12; k++) {
+      const t = k * Math.PI / 6, t1 = t + Math.PI / 6
+      _c.set(0x28272a)
+      pushTri(solid, nx * 1.23, y + 1.64, nz * 1.23,
+        nx * 1.23 + nz * .62 * Math.cos(t), y + 1.64 + .62 * Math.sin(t), nz * 1.23 - nx * .62 * Math.cos(t),
+        nx * 1.23 + nz * .62 * Math.cos(t1), y + 1.64 + .62 * Math.sin(t1), nz * 1.23 - nx * .62 * Math.cos(t1),
+        _c.r, _c.g, _c.b, world)
+    }
+    pushQuad(solid, .06, .48, trim, nx * 1.25, y + 1.84, nz * 1.25, a, world)
+    pushQuad(solid, .38, .06, trim, nx * 1.25 + nz * .16, y + 1.64, nz * 1.25 - nx * .16, a, world)
+  }
+  pushBox(solid, 2.65, .16, 2.65, trim, 0, y + 2.6, 0, world)
+  pushHipRoof(solid, 2.76, 2.76, 1.25, .16, roof, 0, y + 2.76, 0, world, 1)
+  pushBox(solid, .16, 1.65, .16, roof, 0, y + 4, 0, world)
+  pushBox(solid, .36, .36, .36, 0x597465, 0, y + 4.44, 0, world)
+  pushBox(solid, .66, .24, .08, 0xc8923e, .3, y + 5.35, 0, world)
+}
+
+// Painted shop blinds over the display windows and a projecting iron lantern.
+function shopFront(out, world, b, r) {
+  const { solid, glassWarm } = out, z = b.d / 2, y = b.h - .42
+  const paint = r.pick([0x914737, 0x355d50, 0x3e5363])
+  for (const side of [-1, 1]) {
+    const x = side * (b.w - 1) / 3
+    for (let i = -3; i <= 3; i++) {
+      const colour = i % 2 ? paint : 0xffefcf
+      pushBoxRx(solid, .24, .06, .87, colour, x + i * .24, y, z + .36, .36, world)
+      pushQuad(solid, .24, .14, colour, x + i * .24, y - .23, z + .78, 0, world)
+    }
+  }
+  const x = b.w / 2 - .46
+  pushBox(solid, .06, .07, .78, 0x242528, x, y, z + .35, world)
+  pushBox(solid, .36, .1, .36, 0x242528, x, y - .16, z + .62, world)
+  pushBox(solid, .26, .08, .26, 0x242528, x, y - .56, z + .62, world)
+  pushQuad(glassWarm, .25, .34, 0xffffff, x, y - .32, z + .66, 0, world)
 }
 
 function emitOldHouse(out, b, seed, world) {
@@ -372,7 +435,7 @@ function emitOldHouse(out, b, seed, world) {
     return
   }
 
-  if (style === 'mansion') {
+  if (style === 'mansion' || style === 'hall') {
     // 18th/19th-century Old Porvoo burgher mansion / Gustavian merchant townhouse
     const plinthH = .95
     pushBox(solid, w + .32, plinthH + SKIRT, d + .32, plinthCol, 0, -SKIRT, 0, world)
@@ -439,7 +502,7 @@ function emitOldHouse(out, b, seed, world) {
     }
 
     // 18th-century mansard or steep hipped roof + roof dormers + twin brick chimneys
-    const useMansard = r() < .55
+    const useMansard = style === 'hall' || r() < .55
     const roofH = useMansard ? Math.min(3.8, d * .42) : Math.min(3.6, d * .44)
     if (useMansard) {
       pushMansardRoof(solid, w, d, roofH * .58, roofH * .42, .42, roofCol, h, world)
@@ -448,7 +511,8 @@ function emitOldHouse(out, b, seed, world) {
       const ridgeL = Math.max(.8, (w / 2 + .48 - (d / 2 + .48) * .56) * 2)
       pushBox(solid, ridgeL + .2, .16, .24, shade(roofCol, .8), 0, h + roofH - .04, 0, world)
     }
-    // Roof dormers on front (+z) and back (-z)
+    if (style === 'hall') hallRoof(solid, world, w, d, h, roofCol, trimCol, wallCol)
+    // Roof dormers on the square side
     const nDorm = w >= 12 ? 2 : 1
     for (let i = 0; i < nDorm; i++) {
       const dx = nDorm === 1 ? 0 : (i === 0 ? -w * .24 : w * .24)
@@ -503,18 +567,20 @@ function emitOldHouse(out, b, seed, world) {
   }
 
   // End wall windows + attic gable windows
+  if (b.street && nBays === 3 && r() < .46) shopFront(out, world, b, r)
+  const hip = w >= 7.8 && r() < .25
   const rise = b.rh > 0 ? b.rh : d * r.range(.54, .66)
   for (const side of [1, -1]) {
     const xf = side * (w / 2), ry = side > 0 ? Math.PI / 2 : -Math.PI / 2
     addNordicWindow(out, world, { x: xf, y: wy, z: 0, ry, w: .88, h: winH, trimCol, sillCol: trimCol, lit: r() < .42, crown: true })
     // Small attic gable window under the roof peak
-    if (rise >= 2.2) {
+    if (!hip && rise >= 2.2) {
       addNordicWindow(out, world, { x: xf, y: h + rise * .42, z: 0, ry, w: .72, h: .82, trimCol, sillCol: trimCol, lit: r() < .32, crown: false })
     }
   }
 
   // Steep two-tone gable roof (or hipped roof on ~20% of larger townhouses)
-  if (w >= 7.8 && r() < .25) {
+  if (hip) {
     pushHipRoof(solid, w, d, rise * .82, .38, roofCol, 0, h, 0, world, .55)
   } else {
     addSteepGableRoof(solid, world, { w, d, h, rise, over: .34, wallCol, roofCol, trimCol })
@@ -561,6 +627,8 @@ export function buildOldPorvooGroup(items, yAt = null) {
     const a = b.a || 0
     world.x = b.x
     world.y = b.y ?? (yAt ? yAt(b.x, b.z) : 0)
+    // Load from the quay, even where the bank behind rises to the road.
+    if (b.style === 'storehouse') world.y = Math.min(1.45, Math.max(.45, world.y))
     world.z = b.z
     world.c = Math.cos(a)
     world.s = Math.sin(a)

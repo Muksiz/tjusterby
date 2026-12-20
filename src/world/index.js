@@ -30,6 +30,7 @@ import { applyLive, createRoadTool } from './roadtool.js'
 import { createForest, buildHouses, buildRocks } from './scenery.js'
 import { planTown, dirtClear } from './townplan.js'
 import { plantChunk, houseGrid } from './forest.js'
+import { CHURCH_WALLS, oldTownLanes } from './oldstreets.js'
 import { laneList, laneIndex } from './lanes.js'
 import { buildLanes } from './lanemesh.js'
 import { createPlants } from './plants.js'
@@ -200,12 +201,10 @@ export async function createWorld(container, hooks, opts = {}) {
   await paint()
   const B = await loadBoard(board, (n, tot) => progress('Läser kartan…', .06 + (n / tot) * .24)), { meta, N, hlist, places, ground0, G, idx, cv } = B
   // the small roads to and between the houses (lanes.js)
-  const lanes = laneList(B.lanes)
+  const lanes = oldTownLanes(laneList(B.lanes), CATHEDRAL_HILL)
   progress('Målar marken…', .34)
   await paint()
-  // Move Borgå cathedral up to the open Kirkkokallio hilltop in Old Porvoo before grading pads; keep its
-  // original riverbank coordinates so Borgå's red storehouses (strandbodar) stay anchored on the river's east bank.
-  const origCathedral = places.sites?.cathedral ? [...places.sites.cathedral] : null
+  // Move Borgå cathedral onto the hill before grading its pad.
   if (places.sites?.cathedral) {
     places.sites.cathedral = [...CATHEDRAL_HILL]
     if (places.game?.cathedral) places.game.cathedral = [CATHEDRAL_HILL[0], CATHEDRAL_HILL[1]]
@@ -320,7 +319,7 @@ export async function createWorld(container, hooks, opts = {}) {
   progress('Bygger husen…', .74)
   await paint()
   // the houses that stay and the game's own, and the places' ground (townplan.js)
-  const { houses, oldPorvooHouses, garages, allHouses, siteList, freeOf, refSignA } = planTown({ places, origCathedral, hlist, water, L, laidLots, refPlan, globeAt })
+  const { houses, oldPorvooHouses, garages, allHouses, siteList, freeOf, refSignA } = planTown({ places, hlist, water, L, laidLots, refPlan, globeAt })
   if (oldPorvooHouses.length) scene.add(buildOldPorvooGroup(oldPorvooHouses, L.height))
   // (the bridge lamps, for their streaks on the river)
   const bridgeLamps = []
@@ -338,7 +337,7 @@ export async function createWorld(container, hooks, opts = {}) {
   }
   const houseMesh = buildHouses(scene, houses, L.height, garages)
   // the road signs: the E18's shields and the places' (props.js placeSigns, beside the roads where the board has them)
-  const signs = placeSigns(SIGNS, L.roads, { at: oldAt, roadD: L.roadD, railD: L.railD, houses: [...houses, ...garages] })
+  const signs = placeSigns(SIGNS, L.roads, { at: oldAt, roadD: L.roadD, railD: L.railD, houses: allHouses })
   buildSigns(scene, signs, L.height)
   let hg = freeOf([]), notHouses = null, green = null
   {
@@ -949,7 +948,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // the cathedral (assets/buildings/cathedral.js: the nave on its plinth, the south porch, the north sacristy; its bell
   // tower as its meshes stand) and Kungsporten's stores, as their models lay them out
   const landmarkSolids = () => [
-    ...turned(places.sites?.cathedral, [{ x: 0, z: 0, w: 43.2, d: 21.2 }, { x: -12.3, z: 13, w: 8.4, d: 6.8 }, { x: 11.1, z: -12.8, w: 8, d: 6.4 }]),
+    ...turned(places.sites?.cathedral, [...CHURCH_WALLS, { x: 0, z: 0, w: 43.2, d: 21.2 }, { x: -12.3, z: 13, w: 8.4, d: 6.8 }, { x: 11.1, z: -12.8, w: 8, d: 6.4 }]),
     ...meshFootprints([landmarks.catObj?.getObjectByName('bellTower')], drawnY),
     ...turned(places.sites?.kungsporten, KUNGS_STORES.map(([x, w, d]) => ({ x, z: KUNGS_FRONT - d / 2, w, d }))),
   ]

@@ -14,7 +14,7 @@ export const NONE = -32768
 // planar quads, while steep steps keep single 1×1 quads with exact averaged corners.
 const TOL = 1, MAX_STEP = 5, MAX_SLOPE_SPAN = 32
 export function waterSheet(...sheet) { return finish(sheetSteps(...sheet)) }
-function* sheetSteps(levels, w, h, x0, z0) {
+function* sheetSteps(levels, w, h, x0, z0, overSea = false) {
   const corner = new Map(), pos = [], idx = []
   const cornerH = (i, j) => {
     let s = 0, n = 0
@@ -118,6 +118,11 @@ function* sheetSteps(levels, w, h, x0, z0) {
         const r2 = (j + dz) * w + i
         for (let dx = 0; dx < rw; dx++) done[r2 + dx] = 1
       }
+      // At the mouth of Borgå å the river levels reach zero. Drawing a
+      // second translucent surface there leaves dark rectangular patches.
+      // Let the sea cover quads within the sheet's one-centi-unit tolerance.
+      if (overSea && v <= TOL && cornerH(i, j) <= TOL && cornerH(i + rw, j) <= TOL &&
+          cornerH(i, j + rh) <= TOL && cornerH(i + rw, j + rh) <= TOL) continue
       const a = at(i, j), b = at(i + rw, j), c = at(i, j + rh), d = at(i + rw, j + rh)
       idx.push(a, c, b, b, c, d)
     }
@@ -129,7 +134,7 @@ function* sheetSteps(levels, w, h, x0, z0) {
 export function buildWater(...water) { return finish(waterSteps(...water)) }
 // (the same some rows at a time: slices.js)
 export function* waterSteps(scene, levels, { w, h, x0, z0 }, material, uvRect = null) {
-  const { pos, idx } = yield* sheetSteps(levels, w, h, x0, z0), g = new THREE.BufferGeometry()
+  const { pos, idx } = yield* sheetSteps(levels, w, h, x0, z0, true), g = new THREE.BufferGeometry()
   yield
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
   if (uvRect) {

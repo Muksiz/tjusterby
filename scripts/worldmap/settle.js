@@ -13,6 +13,8 @@
 //
 // The plots' sizes come from the designs of the district or landscape (districts.js), one or two a street; which
 // design stands on each is settled afterwards (districts.js dressAll).
+import { overlaps, toWorld } from '../../src/world/footprint.js'
+export { overlaps, toWorld }
 import { rng } from '../../src/world/geo.js'
 import { K } from '../../src/world/scale.js'
 import { KIND, KINDS } from '../../src/world/lanes.js'
@@ -48,16 +50,6 @@ const NOT_HOMES = { centre: WORKS, old: WORKS, flats: SHOPS, rows: SHOPS, single
 const LOT = { centre: [1, 1.2], old: [.8, .9], flats: [1.8, 2.4], rows: [1.6, 1.8], single: [1.8, 2.2] }
 
 // ---------- footprints ----------
-// local x is (cos a, -sin a), local z (the front) is (sin a, cos a): as the game draws a house
-export const toWorld = (h, u, v) => { const c = Math.cos(h.a), s = Math.sin(h.a); return [h.x + u * c + v * s, h.z - u * s + v * c] }
-// do two footprints come within gap of each other? (separating axes, both grown by half the gap)
-export function overlaps(p, q, gap = 0) {
-  const axes = h => [[Math.cos(h.a), -Math.sin(h.a)], [Math.sin(h.a), Math.cos(h.a)]]
-  const A = axes(p), B = axes(q), dx = q.x - p.x, dz = q.z - p.z
-  const reach = (h, H, [ax, az]) => Math.abs(H[0][0] * ax + H[0][1] * az) * (h.w + gap) / 2 + Math.abs(H[1][0] * ax + H[1][1] * az) * (h.d + gap) / 2
-  for (const n of [...A, ...B]) if (Math.abs(dx * n[0] + dz * n[1]) > reach(p, A, n) + reach(q, B, n)) return false
-  return true
-}
 // points over a footprint, at most 1.2 apart, its edges included
 function samples(h) {
   const out = [], nu = Math.ceil(h.w / 1.2), nv = Math.ceil(h.d / 1.2)

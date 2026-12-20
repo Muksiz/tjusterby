@@ -111,7 +111,12 @@ test('river stores fit the row, face their hoists west and share the historic gl
     expect(Math.max(-min.z, max.z)).toBeLessThan(store.d / 2 + .2)
     expect(max.y).toBeGreaterThan(store.h + store.rh)
     expect(max.x).toBeLessThan(store.w / 2 + .5)
-    if (min.x < -store.w / 2 - 1) hoists++
+    // Every loading deck projects over the river. Only some have a hoist above it.
+    expect(min.x).toBeLessThan(-store.w / 2 - 1)
+    const pos = solid.attributes.position
+    for (let i = 0; i < pos.count; i++) {
+      if (pos.getX(i) < -store.w / 2 - 1 && pos.getY(i) > store.h) { hoists++; break }
+    }
   }
   expect(hoists).toBeGreaterThan(0)
   expect(hoists).toBeLessThan(stores.length)

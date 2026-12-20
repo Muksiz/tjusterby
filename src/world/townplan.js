@@ -6,20 +6,20 @@ import { houseGrid } from './forest.js'
 import { gameFootprints } from './game.js'
 import { nearLots, onLots, lotPoints } from './lots.js'
 import { onPlot, PLOT } from './airport.js'
-import { shoreStores, onMarket, marketCells, cathedralClearances, planOldPorvoo } from './props.js'
+import { STRANDBODAR, shoreStores, onMarket, marketCells, cathedralClearances, planOldPorvoo } from './props.js'
 import { planGarages } from './garages.js'
 import { signAngle } from './refinery.js'
 import { globeKeepOut } from './globeplan.js'
 import { SITES, fromRunway } from './land.js'
 import { AIR } from '../data.js'
 
-// places: the board's, with the game's places used and the cathedral moved to its hill; origCathedral: where the map
-// has it; hlist: the map's houses; L: the land (roadD, laneD, railD, height, roads); laidLots: lots.js layAll's;
+// places: the board's, with the game's places used and the cathedral moved to its hill;
+// hlist: the map's houses; L: the land (roadD, laneD, railD, height, roads); laidLots: lots.js layAll's;
 // refPlan: refinery.js planRefinery's; globeAt: the snow globe's place.
 // Returns { houses (the map's that stay), oldPorvooHouses, garages, allHouses (all three), siteList (the places no
 // house or road goes on, as houses for houseGrid), freeOf(extra) (houseGrid of all of them, the airport's plot, the car
 // parks and extra), refSignA (the refinery sign's turn) }
-export function planTown({ places, origCathedral, hlist, water, L, laidLots, refPlan, globeAt }) {
+export function planTown({ places, hlist, water, L, laidLots, refPlan, globeAt }) {
   // (none on the railway's way: as on the board, it is kept clear from the start; nor on the ground a game place takes,
   // game.js gameFootprints: Tolkis's pitches, Radio Gupi's hut and the rest stand where the map has houses)
   const foot = gameFootprints(places.game, places.rooms)
@@ -29,26 +29,17 @@ export function planTown({ places, origCathedral, hlist, water, L, laidLots, ref
     const r = Math.max(o.w, o.d) / 2
     return !foot.some(f => Math.hypot(f.x - o.x, f.z - o.z) < f.r + r) && L.railD(o.x, o.z) > 8 + r && !taken(o.x, o.z, r, 6, 4)
   })
-  // Borgå's red storehouses (strandbodar) on the river's east bank below Old Porvoo, as the board has them
-  // (props.js shoreStores), where nothing else stands
-  let riverStores = []
-  const cat = origCathedral ?? places.sites?.cathedral
-  if (cat) {
-    const ok = (x, z, r) => L.roadD(x, z) > 4 && L.laneD(x, z) > r * .7 && L.railD(x, z) > 8 && !foot.some(f => Math.hypot(f.x - x, f.z - z) < f.r + r) &&
-      !cathedralClearances(places.sites?.cathedral).some(c => Math.hypot(c.x - x, c.z - z) < c.r + r + 1.5)
-    // (the small houses the map has on the bank there give way to them)
-    const { stores, gone } = shoreStores({ water, ok, houses, x0: cat[0] - 10, z0: cat[1] + 10, z1: cat[1] + 80 })
-    for (const i of [...gone].sort((a, b) => b - a)) houses.splice(i, 1)
-    riverStores = stores
-  }
-  // Old Porvoo (Gamla Borgå): historic wooden townhouses, converted 18th-century burgher mansions, and
-  // Lilla kyrkan surrounding the hilltop cathedral (props.js planOldPorvoo + assets/buildings/oldporvoo.js)
-  const oldPorvooHouses = [...riverStores]
+  // The waterfront comes first, so generated plots cannot break up the row.
+  const oldPorvooHouses = []
   if (places.sites?.cathedral) {
-    const ok = (x, z, r) => L.laneD(x, z) > r * .7 && !foot.some(f => Math.hypot(f.x - x, f.z - z) < f.r + r) && !taken(x, z, r, 6, 4)
-    const { oldHouses, gone } = planOldPorvoo({ site: places.sites.cathedral, houses, stores: riverStores, water, roadD: L.roadD, railD: L.railD, ok })
+    const ok = (x, z, r) => !foot.some(f => Math.hypot(f.x - x, f.z - z) < f.r + r) && !taken(x, z, r, 6, 4)
+    const shore = shoreStores({ water, houses, quay: STRANDBODAR,
+      ok: (x, z, r) => ok(x, z, r) && L.roadD(x, z) > 3 && L.laneD(x, z) > 3 && L.railD(x, z) > 8 })
+    for (const i of [...shore.gone].sort((a, b) => b - a)) houses.splice(i, 1)
+    const { oldHouses, gone } = planOldPorvoo({ site: places.sites.cathedral, houses, stores: shore.stores,
+      townhall: places.game.townhall, laneD: L.laneD, water, roadD: L.roadD, railD: L.railD, ok })
     for (const i of [...gone].sort((a, b) => b - a)) houses.splice(i, 1)
-    oldPorvooHouses.push(...oldHouses)
+    oldPorvooHouses.push(...shore.stores, ...oldHouses)
   }
   const refSignA = signAngle(SITES.refSign, L.roads)
   // (no tree on a house, the refinery or a landmark)
