@@ -120,9 +120,19 @@ The map's roads come with the heights of the ground they were drawn on, so a roa
   and debug mode) shows the selected junction, lets you change how far its corners reach (all, or one by one) and move
   it, live (`world.tuneJunction`), and lists the tight corners (`world.junctionTight`, Visa flies there). Spara writes
   the tuning to `src/world/junctiontune.json` through the dev server (`vite.config.js junctionSaver`, `/__junctions`);
-  without it the panel shows the JSON to copy. `junctiontune.js tuneNet` applies the file to the network as the import
+  without it the panel shows the JSON to copy. ‹ › and a list go through every junction in K order
+  (`junctiontune.js junctionList`, `world.junctionList`; `world.junction(nid)`), the view flown to each. It also has a
+  page of its own, `index.html?dev&korsningar` (`=K66` opens that one; Korsningar (egen sida) in the debug tools):
+  `main.js` opens the editor as a panel beside the map with the game's panels hidden (`body.jedpage`; on a phone
+  the map on top). `junctiontune.js tuneNet` applies the file to the network as the import
   gives it, keyed by where each junction stood (`"x,z"`), before anything reads it; `moveNode` bends its roads along
   (eased over `EASE`) and records where it stood in `nd.from`.
+- **Junction pictures (`scripts/junctionshot.cjs`, needs the dev server):** the camera set straight over a junction
+  (`world.shotAt`: north up, the side panel's cover cleared so the view isn't offset, nothing followed or flying,
+  auto-follow off), and a picture saved only once frames have been drawn since (`world.drawn`), two in a row nearly
+  match and the junction is in the middle (`world.shotCheck`). Two files: a clean one, and one with the junction plot
+  drawn through the game's camera over it (`world.shotOverlay`, `plotSvg` with `proj`), so the render can be checked
+  against the shapes. Don't set `world.paused` for pictures: it stops drawing too.
 - **Shoulders:** every surfaced road has a shoulder and a dark green verge each side (`roadsurface.js`, `vergeWidth`;
   gravel roads a narrower verge). Junction corners, roundabout mouths and ring edges get the same (`kerbVerge`), run on
   `OVERLAP` past each end so neighbouring pieces meet without a seam; a road's end that runs into a junction's kerb
@@ -138,7 +148,15 @@ The map's roads come with the heights of the ground they were drawn on, so a roa
 
 ## Asset editor (`editor.html`)
 
-Dev-server only (`/editor.html`, excluded from production builds). Sets `globalThis.__ASSET_TRACE` so `kit.js` `part()` records call-site locations, letting `src/editor/main.js` pick parts in 3D and send move/scale/colour edits to the Vite plugin (`/__asset/edit`, `src/editor/source.js`), which rewrites the source file under `src/`.
+On the dev server at `/editor.html` (not in `bun run build`). Sets `globalThis.__ASSET_TRACE` so `kit.js` `part()` records call-site locations, letting `src/editor/main.js` pick parts in 3D and send move/scale/colour edits to the Vite plugin (`/__asset/edit`, `src/editor/source.js`), which rewrites the source file under `src/`.
+
+`bun run build:editor` (`vite.editor.config.js`) also builds it as a static page into `dist-editor/`, for builds with no
+dev server such as the preview. There the stack-trace call sites don't exist, so the `partSites` plugin rewrites each
+`part(` call at build time to `part.at("file:line:col")(` (`src/editor/sites.js`, `kit.js` `part.at`) and emits
+`editor-sources.json` with the tagged sources. The static editor runs `src/editor/source.js` on those sources in
+memory, previews edits on the model's vertices and lists the changed lines under Changes to copy, since it can't save.
+`scripts/pack-preview.js` puts it in `editor/`, and Felsökning → Modellredigerare in the game opens it (dev:
+`./editor.html`). The layout works by touch: on narrow screens the view sticks on top and the models become chips.
 
 ## Playable intro (`intro.html`, `src/intro/`)
 

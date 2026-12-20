@@ -3,7 +3,7 @@
 // scripts/junctionplot.js show).
 import './canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
-import { keyOf, nodeFor, moveNode, tuneNet, movedPlaces } from '../src/world/junctiontune.js'
+import { keyOf, nodeFor, moveNode, tuneNet, movedPlaces, nodeAt, junctionList } from '../src/world/junctiontune.js'
 import { plotSvg, tightCorners } from '../src/world/junctionplot.js'
 import { nodeShape, reachOf } from '../src/world/roadgeom.js'
 import { mainMap } from './mainmap.js'
@@ -73,5 +73,32 @@ describe('the junction plot', () => {
     expect(rows.length).toBeGreaterThan(0)
     for (let i = 1; i < rows.length; i++) expect(rows[i].r).toBeGreaterThanOrEqual(rows[i - 1].r)
     for (const r of rows) expect(r.what).toMatch(/radie|knyck|korsar/)
+  })
+})
+
+describe('the junction list', () => {
+  test('one row per junction in K order, two roads meeting end to end left out, each on its network node', () => {
+    // (traffic graph nodes: a three-way, a roundabout, a meeting of two roads, and a second graph node on the three-way)
+    const g = [
+      { p: [100, 0], m: [{ id: 'r2' }, { id: 'r3', end: 0 }] },
+      { p: [0, 0], ring: true, m: [{ id: 'r1', end: 0 }, { id: 'r2', end: 0 }, { id: 'r4', end: 1 }] },
+      { p: [50, 50], m: [{ id: 'r5', end: 1 }, { id: 'r6', end: 0 }] },
+      { p: [101, 1], m: [{ id: 'r7' }, { id: 'r8', end: 0 }] },
+    ]
+    const N = { nodes: { a: { id: 'a', x: 0, z: 1 }, b: { id: 'b', x: 99, z: 0 }, c: { id: 'c', x: 50, z: 50 } } }
+    expect(nodeAt(N, [100, 2]).id).toBe('b')
+    expect(nodeAt(N, [200, 0])).toBe(null)
+    const list = junctionList(g, N)
+    expect(list.map(r => r.nid)).toEqual(['a', 'b'])
+    expect(list.map(r => r.kind)).toEqual(['rondell', 'korsning'])
+    for (let i = 1; i < list.length; i++) expect(+list[i].kid.slice(1)).toBeGreaterThan(+list[i - 1].kid.slice(1))
+  })
+  test("the main map's list covers its junctions once each", () => {
+    const { N, L } = mainMap()
+    const list = junctionList(L.net.graph.nodes, N)
+    expect(list.length).toBeGreaterThan(100)
+    expect(new Set(list.map(r => r.nid)).size).toBe(list.length)
+    expect(list.some(r => r.kind === 'rondell')).toBe(true)
+    for (const r of list) expect(N.nodes[r.nid]).toBeTruthy()
   })
 })

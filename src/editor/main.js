@@ -2,6 +2,8 @@
 // click or from the model's parts list, and moved (dragged by its arrows, nudged with the keys, or typed in), sized or
 // recoloured by editing the call that made it in the source (source.js, written by the dev server: vite.config.js).
 // Vite reloads the page with the change; the model, the part and the camera are kept.
+// Built on its own (vite.editor.config.js: the preview, phones) there is no dev server: it reads the source from
+// editor-sources.json, keeps its edits in the page, shows them on the model, and lists them to copy (STATIC).
 // Every part is a part(…) call (world/kit.js); with __ASSET_TRACE set before the models load, each merged geometry
 // knows which of its vertices came from which call (userData.parts: kit.js traceParts). The game's models stay as they
 // are (merged geometries, one draw per material): the editor only reads that record, and the drag moves those vertices
@@ -19,7 +21,11 @@ const { mesh, MAT } = await import('../world/kit.js')
 const { raggCar } = await import('../assets/vehicles/raggare.js')
 const { cruiserBody, cruiserRest, cruiserLamps, cruiserAmber } = await import('../assets/vehicles/cruiser.js')
 const { rng } = await import('../world/geo.js')
-const { fmt } = await import('./source.js')
+const { fmt, partInfo, editPart } = await import('./source.js')
+// no dev server to read and write the source (the editor's own build: vite.editor.config.js)
+const STATIC = !import.meta.env.DEV
+// a phone or tablet: bigger drag arrows, the touch hints
+const TOUCH = matchMedia('(pointer: coarse)').matches
 
 // the models to edit: a name and how to build one (the builders' arguments where they take any)
 const LIST = [
@@ -47,7 +53,7 @@ const $ = s => document.querySelector(s)
 const view = $('#view')
 const renderer = new THREE.WebGPURenderer({ antialias: true, reversedDepthBuffer: true })
 await renderer.init()
-renderer.setPixelRatio(Math.min(Math.max(devicePixelRatio, 2), 3))
+renderer.setPixelRatio(TOUCH ? Math.min(devicePixelRatio, 2) : Math.min(Math.max(devicePixelRatio, 2), 3))
 renderer.toneMapping = THREE.ACESFilmicToneMapping
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap
 view.prepend(renderer.domElement)
@@ -75,7 +81,7 @@ function resize() {
   const w = view.clientWidth, h = view.clientHeight
   renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix()
 }
-addEventListener('resize', resize); resize()
+addEventListener('resize', resize); new ResizeObserver(resize).observe(view); resize()
 renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera) })
 
 // ---------- the model ----------
@@ -228,7 +234,7 @@ function pick(src, inMesh = null) {
 // ---------- dragging: the arrows on the part move a pivot; the part's vertices follow it for the preview (snapped to the
 // step, in the part's own frame), and letting go writes the move ----------
 const gizmo = new TransformControls(camera, renderer.domElement)
-gizmo.setSize(.8)
+gizmo.setSize(TOUCH ? 1.3 : .8)
 scene.add(gizmo.getHelper())
 const pivot = new THREE.Object3D(); scene.add(pivot)
 function placePivot() {
@@ -237,7 +243,7 @@ function placePivot() {
   b.getCenter(pivot.position)
   gizmo.attach(pivot)
 }
-let drag = null
+let drag = null, drag0 = false
 const _a = new THREE.Vector3(), _b = new THREE.Vector3()
 // the world move d as a move in the frame of mesh o's geometry
 const localMove = (o, from, d) => { const inv = o.matrixWorld.clone().invert(); return _b.copy(from).add(d).applyMatrix4(inv).sub(_a.copy(from).applyMatrix4(inv)).clone() }
@@ -253,7 +259,7 @@ gizmo.addEventListener('dragging-changed', e => {
   }
   if (!drag) return
   const m = drag.move; drag = null
-  if (m.some(v => v)) edit({ move: m })
+  if (m.some(v => v)) { drag0 = true; edit({ move: m }) }
   else { gizmo.detach(); placePivot() }
 })
 gizmo.addEventListener('objectChange', () => {
@@ -290,12 +296,72 @@ renderer.domElement.addEventListener('pointerup', e => {
 })
 
 // ---------- editing ----------
+// (STATIC: the source as shipped, edited here; changed: each edited file's text as it was)
+let sources = null
+const changed = new Map()
 async function api(what, body) {
+  if (STATIC) return local(what, body)
   const res = await fetch('/__asset/' + what, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
   const out = await res.json()
   if (!res.ok) throw new Error(out.error || res.statusText)
   return out
 }
+async function local(what, body) {
+  sources ??= await (await fetch('./editor-sources.json')).json()
+  const text = f => { if (!(f in sources)) throw new Error(`no source for ${f} in this build`); return sources[f] }
+  if (what === 'infos') return body.srcs.map(s => { const [f, l, c] = s.split(/:(?=\d)/); try { return partInfo(text(f), +l, +c, f) } catch (e) { return { error: e.message, label: s } } })
+  if (what === 'info') return partInfo(text(body.file), body.line, body.col, body.file)
+  if (what === 'edit') {
+    const src = text(body.file), out = editPart(src, body.line, body.col, body.edit)
+    if (out !== src) { if (!changed.has(body.file)) changed.set(body.file, src); sources[body.file] = out; listChanges() }
+    return { ok: true, changed: out !== src }
+  }
+  throw new Error('no such action')
+}
+// The edits made here, line by line, to copy: each changed line as it was and as it is (an edit never adds a line)
+function changesText() {
+  const out = []
+  for (const [file, was] of changed) {
+    const a = was.split('\n'), b = sources[file].split('\n')
+    const lines = b.map((t, i) => t !== a[i] ? i : -1).filter(i => i >= 0)
+    if (!lines.length) continue
+    out.push(`--- ${file}`)
+    for (const i of lines) out.push(`@@ line ${i + 1}`, `- ${a[i]}`, `+ ${b[i]}`)
+  }
+  return out.join('\n')
+}
+function listChanges() {
+  const t = changesText()
+  $('#changes').hidden = !t
+  $('#diff').textContent = t
+}
+// (STATIC: an edit shown on the model at once, as the dev server's reload would: the part's vertices moved, sized about
+// its place, or recoloured)
+function preview(e) {
+  const seen = new Set()
+  const c = new THREE.Color(e.color ?? 0)
+  const at = sel.info?.values, cen = new THREE.Vector3()
+  for (const [o, r] of sel.found) {
+    const k = o.geometry.uuid + ':' + r.start
+    if (seen.has(k)) continue
+    seen.add(k)
+    const p = o.geometry.attributes.position
+    if (e.scale) {
+      // (about where the part is placed when that is written as numbers, else about its middle)
+      if (at && [at.x, at.y, at.z].every(v => typeof v === 'number')) cen.set(at.x, at.y, at.z)
+      else rangeBox(o.geometry, r).getCenter(cen)
+    }
+    for (let i = r.start; i < r.start + r.count; i++) {
+      if (e.move) p.setXYZ(i, p.getX(i) + e.move[0], p.getY(i) + e.move[1], p.getZ(i) + e.move[2])
+      if (e.scale) p.setXYZ(i, cen.x + (p.getX(i) - cen.x) * e.scale[0], cen.y + (p.getY(i) - cen.y) * e.scale[1], cen.z + (p.getZ(i) - cen.z) * e.scale[2])
+      if (e.color != null) o.geometry.attributes.color?.setXYZ(i, c.r, c.g, c.b)
+    }
+    p.needsUpdate = true
+    if (o.geometry.attributes.color) o.geometry.attributes.color.needsUpdate = true
+    o.geometry.computeBoundingSphere(); o.geometry.computeBoundingBox()
+  }
+}
+
 // (the page is reloaded by Vite once the file changes: keep the model, the part, the camera and the view for it)
 function save() {
   sessionStorage.setItem(KEEP, JSON.stringify({ model: modelName, src: sel?.src ?? null, cam: camera.position.toArray(), target: controls.target.toArray(), step: +$('#step').value, ...opts }))
@@ -306,6 +372,15 @@ async function edit(e) {
   save()
   try {
     const r = await api('edit', { file, line: +line, col: +col, edit: e })
+    if (STATIC) {
+      // (the drag has moved the vertices already)
+      if (r.changed && !(drag0 && e.move)) preview(e)
+      drag0 = false
+      const keep = [sel.src, sel.mesh]
+      pick(...keep)
+      say(r.changed ? 'Changed here: copy it from Changes below to keep it' : 'No change', true)
+      return
+    }
     say(r.changed ? 'Saved to the source' : 'No change', true)
   } catch (err) { say(err.message) }
 }
@@ -327,6 +402,12 @@ for (const el of document.querySelectorAll('input.num')) el.addEventListener('ch
   if (k.length === 1) { const m = [0, 0, 0]; m[axis] = typeof was === 'number' ? v - was : v; edit({ move: m }) }
   else { const s = [1, 1, 1]; s[axis] = typeof was === 'number' ? (was ? v / was : 1) : v; edit({ scale: s }) }
 })
+$('#copy').addEventListener('click', async () => {
+  const t = changesText()
+  try { await navigator.clipboard.writeText(t); say('Copied', true) } catch { getSelection().selectAllChildren($('#diff')); say('Select and copy the text below') }
+})
+$('#discard').addEventListener('click', () => { changed.clear(); sources = null; save(); location.reload() })
+if (STATIC) $('#back').hidden = false
 $('#color').addEventListener('change', () => edit({ color: parseInt($('#color').value.slice(1), 16) }))
 $('#step').value = kept.step ?? .1
 $('#step').addEventListener('change', save)

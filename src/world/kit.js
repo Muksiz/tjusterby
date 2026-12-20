@@ -21,6 +21,9 @@ export function part(geo, color, { x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, 
   if (globalThis.__ASSET_TRACE) g.userData.src = callSite()
   return g
 }
+// (the asset editor's static build writes each call part.at('src/…:line:col')(…), as the stack can't say it from a
+// bundle: src/editor/sites.js)
+part.at = at => (...a) => { const g = part(...a); if (globalThis.__ASSET_TRACE) g.userData.src = at; return g }
 export function merge(parts) {
   const list = parts.flat().filter(Boolean), out = mergeGeometries(list, false)
   if (globalThis.__ASSET_TRACE && out) out.userData.parts = traceParts(list)
