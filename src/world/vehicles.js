@@ -22,7 +22,7 @@ import { amberGlow, flareTex, noPick, beamMat, lampMat, headlights, beamPair, be
 import { carStreaks, carStreakMat } from './glints.js'
 import { wet } from './seasons.js'
 import { trainKinds, trainLength, freightKind, carOffsets, PITCH, HALF } from '../assets/vehicles/train.js'
-import { ROAD_MODELS, roadModel, carModel } from '../assets/vehicles/car.js'
+import { ROAD_MODELS, roadModel, carModel, LAMP_SETS, lampSet } from '../assets/vehicles/car.js'
 import { cruiserBody, cruiserRoof, cruiserRest, CRUISER_PAINT, cruiserLamps, AMBER_AT, TAIL_AT, HEAD_AT, cruiserAmber, cruiserTail, CRUISER_BEAM } from '../assets/vehicles/cruiser.js'
 import { raggCar } from '../assets/vehicles/raggare.js'
 import { airliner } from '../assets/vehicles/airliner.js'
@@ -1996,12 +1996,12 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
   // a share of them are old cars, with warm lamps (TONE); the raggare's are all old
   const ro = rng(102)
   for (const c of cars) c.old = !!c.ragg || (c.spare || c.job ? rc() : ro()) < OLD_SHARE
-  // The models (car.js ROAD_MODELS): the old cars the Oktania, with warm halogen lamps, the modern ones the Bassat or the
-  // Busaru, with white LEDs (c.mi, picked once: roadModel). Each model's paint (tinted per car), rest (in its own colours)
+  // The models (car.js ROAD_MODELS): the old cars, with warm halogen lamps, the Oktania or the Baris, the modern ones,
+  // with white LEDs, the Bassat, the Busaru or the Baris (c.mi, picked once: roadModel; c.li its front lamps, lampSet). Each model's paint (tinted per car), rest (in its own colours)
   // and tail lamps stand on one matrix buffer of its own, with the other models' cars kept at zero in it: a car is the one
   // model all its life. The beams and the wet streaks stand on one buffer for all (carBeam's)
   const rm = rng(103)
-  for (const c of cars) c.mi = roadModel(c.old, c.spare || c.job ? rc() : rm())
+  for (const c of cars) { c.mi = roadModel(c.old, c.spare || c.job ? rc() : rm()); c.li = c.ragg ? 0 : lampSet(c.mi, c.old) }
   const ZERO = new THREE.Matrix4().makeScale(0, 0, 0)
   const BLINK_HZ = 1.5, BLINK_MAT = standardMat({ color: 0xffa020, emissive: 0xff8a00, emissiveIntensity: 3, roughness: .4, side: THREE.DoubleSide })
   const MODS = ROAD_MODELS.map(({ M }) => {
@@ -2021,13 +2021,13 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
   })
   yield
   const modOf = c => MODS[c.mi]
-  // the front lamps: each model's, the old one's warm and the modern ones' white, each car in one and hidden in the
-  // others, and each dimmed to parking lights (a car standing in its bay, c.pk past half: see beam.js PARK)
-  const NM = ROAD_MODELS.length
-  const carLampMs = [false, true].flatMap(park => ROAD_MODELS.map(({ M, old }) => new THREE.InstancedMesh(M.lamps.front, lampMat(old, park), cars.length)))
+  // the front lamps: each model's, warm for the old cars and white for the modern ones (car.js LAMP_SETS), each car in
+  // one and hidden in the others, and each dimmed to parking lights (a car standing in its bay, c.pk past half: PARK)
+  const NM = LAMP_SETS.length
+  const carLampMs = [false, true].flatMap(park => LAMP_SETS.map(([mi, old]) => new THREE.InstancedMesh(ROAD_MODELS[mi].M.lamps.front, lampMat(old, park), cars.length)))
   // (each car's matrix in the one it shows (c.lampAt), the others' kept at zero: written again only when it changes)
   const carLampF = { setMatrixAt: (i, m) => {
-    const c = cars[i], at = (c.pk > .5 ? NM : 0) + c.mi
+    const c = cars[i], at = (c.pk > .5 ? NM : 0) + c.li
     if (c.lampAt !== at) { if (c.lampAt >= 0) carLampMs[c.lampAt].setMatrixAt(i, ZERO); c.lampAt = at }
     carLampMs[at].setMatrixAt(i, m)
   } }
