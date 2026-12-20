@@ -122,7 +122,8 @@ The map's roads come with the heights of the ground they were drawn on, so a roa
   the tuning to `src/world/junctiontune.json` through the dev server (`vite.config.js junctionSaver`, `/__junctions`);
   without it the panel shows the JSON to copy. ‹ › and a list go through every junction in K order
   (`junctiontune.js junctionList`, `world.junctionList`; `world.junction(nid)`), the view flown to each. It also has a
-  page of its own, `index.html?dev&korsningar` (`=K66` opens that one; Korsningar (egen sida) in the debug tools):
+  page of its own, `index.html?dev&korsningar` (`=K66` opens that one; Korsningar (egen sida) in the debug tools, or Verktyg → Korsningar at the top of Inställningar
+  in developer mode, with Modeller for the asset editor beside it):
   `main.js` opens the editor as a panel beside the map with the game's panels hidden (`body.jedpage`; on a phone
   the map on top). `junctiontune.js tuneNet` applies the file to the network as the import
   gives it, keyed by where each junction stood (`"x,z"`), before anything reads it; `moveNode` bends its roads along

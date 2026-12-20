@@ -311,6 +311,14 @@
 <dialog class="sheet" id="settings" aria-labelledby="seth">
   <form method="dialog">
     <header><h2 id="seth">Inställningar</h2><button class="x" type="submit" aria-label="Stäng"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></header>
+    <fieldset id="toolset" hidden>
+      <legend>Verktyg</legend>
+      <div class="toolbtns">
+        <button class="sbtn plain" type="button" id="setjpage">Korsningar</button>
+        <button class="sbtn plain" type="button" id="setasset">Modeller</button>
+      </div>
+      <p class="snote" id="toolnote">Korsningsverktyget och modellredigeraren, var på sin egen sida.</p>
+    </fieldset>
     <fieldset class="themes" aria-label="Färgtema">
       <label class="th"><input type="radio" name="theme" value="green"><span class="sw green" aria-hidden="true"><i class="m"></i><i class="p"></i><i class="a"></i><i class="b"></i><i class="c"></i></span><b>Tallgrön</b></label>
       <label class="th"><input type="radio" name="theme" value="light"><span class="sw light" aria-hidden="true"><i class="m"></i><i class="p"></i><i class="a"></i><i class="b"></i><i class="c"></i></span><b>Ljust</b></label>

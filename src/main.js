@@ -1231,14 +1231,19 @@ $('#dbgunsum').addEventListener('click', () => { world?.debugUnsummon?.(); drawD
 // the junction editor (src/junctionedit.js): the junction the tools act on, drawn from above and tuned live
 const jed = junctionEditor({ $, world: () => world, dev: DEV })
 $('#dbgjed').addEventListener('click', () => jed.open())
-$('#dbgjpage').addEventListener('click', () => { location.href = '?dev&korsningar' })
+const junctionPage = () => { location.href = '?dev&korsningar' }
+$('#dbgjpage').addEventListener('click', junctionPage)
+$('#setjpage').addEventListener('click', junctionPage)
 // the asset editor: on the dev server /editor.html; in the preview its own build (bun run build:editor) under editor/,
 // where a build without it says so
-$('#dbgasset').addEventListener('click', async () => {
+// (say: where to tell that this build has none)
+async function assetEditor(say) {
   const url = import.meta.env.DEV ? './editor.html' : './editor/editor.html'
   try { if ((await fetch(url, { cache: 'no-store' })).ok) { location.href = url; return } } catch { /* not there */ }
-  $('#dbgsel').textContent = 'Modellredigeraren finns inte i den här versionen'
-})
+  say.textContent = 'Modellredigeraren finns inte i den här versionen'
+}
+$('#dbgasset').addEventListener('click', () => assetEditor($('#dbgsel')))
+$('#setasset').addEventListener('click', () => assetEditor($('#toolnote')))
 // ---------- settings ----------
 // the colour theme: green (the default), light or oled. index.html sets data-theme before the first paint; this keeps it in step
 const THEMES = ['green', 'light', 'oled']
@@ -1276,6 +1281,8 @@ $('#vset').addEventListener('click', () => {
   sheet.querySelector(`input[name=autofollow][value="${prefs.autoFollow ? 'on' : 'off'}"]`).checked = true
   sheet.querySelector(`input[name=dev][value="${DEV ? 'on' : 'off'}"]`).checked = true
   $('#debugset').hidden = !DEV
+  // (the tools' own pages, easy to find on a phone too, where the debug tools are at the bottom of the panel)
+  $('#toolset').hidden = !DEV
   sheet.querySelector(`input[name=debug][value="${prefs.debug ? 'on' : 'off'}"]`).checked = true
   sheet.querySelector(`input[name=stress][value="${stressOf(prefs)}"]`).checked = true
   for (const k of ['master', 'sfx', 'amb', 'radio']) { const r = sheet.querySelector(`input[name=${k}]`); r.value = prefs.vol[k]; showVol(r) }
