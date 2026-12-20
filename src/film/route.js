@@ -3,6 +3,7 @@
 // map's road network; how fast it goes along it (slower through the turns, to a stop on the drive), in which gear, and
 // when it shifts. No DOM, no three.js: tests/film.test.js drives it on the real map.
 import { HOMESTEAD } from '../world/homestead.js'
+import { MAP_SIGNS } from '../data.js'
 
 // the legs: each street, from where on it to where (map units, [x, z]); each leg starts where the one before ends
 export const LEGS = [
@@ -205,6 +206,20 @@ export function beside(R, s, back = 0, side = 0, up = 0) {
   return [p.x + p.hx * back + p.hz * side, p.y + up, p.z + p.hz * back - p.hx * side]
 }
 
+// Tjusterby's sign by the turn (data.js MAP_SIGNS), and the turn's shot: the camera on the far verge of Kungsvägen,
+// SIGN_CAM short of the junction and SIGN_SIDE out to the side away from the sign, a little up; the sign held in frame
+// while the car comes past and turns, then ZOOM seconds of easing in to NEAR of it, and LINGER more on it
+export const TJ_SIGN = MAP_SIGNS.find(s => s[0].startsWith('Tjusterby'))
+const SIGN_CAM = 20, SIGN_SIDE = 4.5, ZOOM = 4.5, LINGER = 1.6, NEAR = 5
+function signShot(R, D, sJ) {
+  const [, x, z] = TJ_SIGN, p = routeAt(R, sJ - SIGN_CAM)
+  // (the side of the road away from the sign)
+  const sx = x - p.x, sz = z - p.z, side = (p.hz * sx - p.hx * sz) > 0 ? -1 : 1
+  const cam = beside(R, sJ - SIGN_CAM, 0, side * SIGN_SIDE, 1.4)
+  const t0 = timeAt(D, sJ - SIGN_CAM - 26), gone = timeAt(D, sJ + 20)
+  return { name: 'turn1', time: [t0, gone + ZOOM + LINGER], cam, sign: { x, z, up: 1.7, zoom: gone - t0, len: ZOOM, near: NEAR } }
+}
+
 // the breakdown: this far short of where it stops, the engine goes (the bang, the smoke), and it rolls to a stop
 export const BREAK_SHORT = 5.5
 // how long the film holds on the car after it has stopped, smoking, before it cuts to the game
@@ -222,10 +237,10 @@ export function filmShots(R, D) {
     { name: 'hindhar', time: span(150, 225), cam: beside(R, 212, 0, -3.2, 1.5) },
     // further along, from behind
     { name: 'kungsvagen', time: span(sJ1 - 190, sJ1 - 130), chase: { dist: 11, phi: 1.3, swing: .35 } },
-    // right onto Tjusterbyvägen: from down the road it turns onto, the car turning towards the camera
-    { name: 'turn1', time: span(sJ1 - 50, sJ1 + 14), cam: beside(R, sJ1 + 34, 0, -.5, 7) },
-    // Tjusterbyvägen, from behind
-    { name: 'tjusterby', time: span(sJ2 - 85, sJ2 - 40), chase: { dist: 11, phi: 1.3, swing: -.3 } },
+    // right onto Tjusterbyvägen: from the verge of Kungsvägen across from Tjusterby's small sign in the corner, the car
+    // going past between the camera and the sign and round the corner; then, the car gone, the camera eases in on the
+    // sign (signShot)
+    signShot(R, D, sJ1),
     // right onto Storkärrsvägen, from high over the junction
     { name: 'turn2', time: span(sJ2 - 30, sJ2 + 18), cam: beside(R, sJ2, 0, 5, 15) },
     // the last bit along Storkärrsvägen and into the drive, the farm ahead, until it stops, and the smoke

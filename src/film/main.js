@@ -123,7 +123,15 @@ function run(world) {
     // the camera: fixed, looking at the car, or chasing it (its heading smoothed, so the bends don't shake it)
     const tx = p.x, ty = p.y + 1, tz = p.z
     let dist
-    if (S.cam) {
+    if (S.sign) {
+      // the sign's shot: held on the sign from the camera's place while the car goes past, then easing in on it
+      const sg = S.sign, sy = world.groundAt(sg.x, sg.z) + sg.up, dx = S.cam[0] - sg.x, dy = S.cam[1] - sy, dz = S.cam[2] - sg.z
+      const d0 = Math.hypot(dx, dy, dz), u = Math.max(0, Math.min(1, (f - starts[shot] - sg.zoom) / sg.len)), k = u * u * (3 - 2 * u)
+      view.phi = Math.acos(Math.max(-1, Math.min(1, dy / d0))); view.theta = Math.atan2(dx, dz)
+      view.target[0] = sg.x; view.target[1] = sy; view.target[2] = sg.z; view.dist = d0 + (sg.near - d0) * k
+      const cx = sg.x + dx / d0 * view.dist, cy = sy + dy / d0 * view.dist, cz = sg.z + dz / d0 * view.dist
+      dist = Math.hypot(cx - p.x, cy - p.y, cz - p.z)
+    } else if (S.cam) {
       const dx = S.cam[0] - tx, dy = S.cam[1] - ty, dz = S.cam[2] - tz
       dist = Math.hypot(dx, dy, dz)
       view.phi = Math.acos(Math.max(-1, Math.min(1, dy / dist))); view.theta = Math.atan2(dx, dz)
@@ -133,7 +141,7 @@ function run(world) {
       const c = Math.cos(S.chase.swing), sn = Math.sin(S.chase.swing), bx = -headX * c - headZ * sn, bz = -headZ * c + headX * sn
       dist = S.chase.dist; view.phi = S.chase.phi; view.theta = Math.atan2(bx, bz)
     }
-    view.target[0] = tx; view.target[1] = ty; view.target[2] = tz; view.dist = Math.max(8.2, dist)
+    if (!S.sign) { view.target[0] = tx; view.target[1] = ty; view.target[2] = tz; view.dist = Math.max(8.2, dist) }
     // the fade up from black at the start
     veil.style.opacity = String(Math.max(0, 1 - f / FADE_IN))
     if (f > FADE_IN && cardsDone) veil.hidden = true
