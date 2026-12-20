@@ -2,7 +2,7 @@
 // 3.0L turbo inline-6 (fixed Sport), in real units. 8-speed automatic/manual (R toggles, starts automatic),
 // with Q/E cruise control (−/+) in automatic, Q/E paddle shift down/up in manual, and DSC/VSC on V.
 // No DOM, no three.js.
-// M5 figures (tests/m5drive.test.js): 0–100 km/h in ~3.5 s, 0–200 in ~10.9 s, top speed 345 km/h.
+// M5 figures (tests/m5drive.test.js): 0–100 km/h in ~3.5 s, 0–200 in ~10.75 s, top speed 376 km/h (just into 8th).
 // GR Supra 3.0 figures: 0–100 km/h in ~4.0 s (launch), 0–200 in ~13.7 s, top speed 325 km/h.
 export const RATIOS = [5.0, 3.2, 2.143, 1.72, 1.313, 1.0, .823, .64]
 export const SUPRA_RATIOS = [4.714, 3.143, 2.106, 1.667, 1.285, 1.0, .839, .667]
@@ -15,13 +15,13 @@ const SUPRA_SHIFT = [.142, .128, .118, .11, .104, .098, .094]
 export const M5 = {
   id: 'm5', hybrid: true, ratios: RATIOS, shiftTimes: SHIFT, dscModes: DSC,
   shiftScale: .99, rise: 3.2, shiftBase: 3050, kickWait: .14, exhaustGain: 1,
-  top: 345, final: 3.15, wheel: 2.32, idle: 750, redline: 7200, shiftUp: 7000, kickdown: 6300, downIdle: 1600,
+  top: 376, final: 3.15, wheel: 2.32, idle: 750, redline: 7200, shiftUp: 7000, kickdown: 6300, downIdle: 1600,
   downBrake: 2800, launch: 3200, settle: .3, overrun: 2.1,
   // Torque/power curve anchors (RPM): off-boost ramp -> flat torque plateau -> peak power -> slight top-end taper
   spoolEnd: 2400, minTorque: .40, plateauEnd: 4750, powerPeak: 5450, taperStart: 6650, rpmBase: 4950, motorBase: 4900,
   // mass with a driver (kg), power at the wheels (W), the most the tyres take from a standstill (m/s²),
   // rolling resistance (N) and air drag (N per (m/s)²)
-  mass: 2510, power: 446e3, grip: 8.52, roll: 250, drag: .40,
+  mass: 2510, power: 446e3, grip: 8.52, roll: 250, drag: .33,
 }
 
 export const SUPRA = {

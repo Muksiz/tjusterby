@@ -12,20 +12,21 @@ function flatOut(seconds, launch = true) {
     driveStep(car, { f: 1, s: 0 }, DT, env)
     const kmh = car.v * KMH
     most = Math.max(most, kmh)
-    for (const k of [100, 200, 344.9]) if (at[k] === undefined && kmh >= k) at[k] = t
+    for (const k of [100, 200, 375.9]) if (at[k] === undefined && kmh >= k) at[k] = t
     if (car.box.gear !== gears.at(-1)) gears.push(car.box.gear)
   }
   return { car, at, gears, most }
 }
 
 describe("the M5's drivetrain", () => {
-  test("pulls as the real car: 0–100 in ~3.5 s, 0–200 in ~10.9 s, on to 345 km/h and no further", () => {
-    const { at, most } = flatOut(60)
+  test("pulls as the real car: 0–100 in ~3.5 s, 0–200 in ~10.75 s, on to 376 km/h in 8th and no further", () => {
+    const { at, most, gears } = flatOut(90)
     expect(Math.abs(at[100] - 3.5)).toBeLessThan(.03)
-    expect(Math.abs(at[200] - 10.9)).toBeLessThan(.07)
-    expect(at[344.9]).toBeLessThan(55)
-    expect(most).toBeLessThanOrEqual(345 + 1e-9)
-    expect(CAR.top * KMH).toBeCloseTo(345, 9)
+    expect(Math.abs(at[200] - 10.75)).toBeLessThan(.07)
+    expect(at[375.9]).toBeLessThan(80)
+    expect(most).toBeLessThanOrEqual(376 + 1e-9)
+    expect(CAR.top * KMH).toBeCloseTo(376, 9)
+    expect(gears).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
   })
   test('full braking stops crisply across frame rates and takes longer on wet and winter asphalt', () => {
     function stop(kmh, wet, winter, hz) {
