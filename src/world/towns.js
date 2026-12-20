@@ -3,7 +3,7 @@
 import * as THREE from 'three/webgpu'
 import { standardMat } from './material.js'
 import { rng } from './geo.js'
-import { box, instanced, lotMesh } from './kit.js'
+import { box, instanced, lotMesh, asphaltLot } from './kit.js'
 import { baleGeo, baleMat } from '../assets/nature/bale.js'
 import { TJ, ROAD_UP, KUNGS_LOT } from './land.js'
 import { CAR_SIZE } from './vehicles.js'
@@ -16,7 +16,7 @@ export function kungsportenLot({ up = ROAD_UP, depth = 1.6 } = {}) {
   // the car park, under the winter's snow like the rest of the ground, with cars in two rows of bays sized for the road cars (carGeo, 4.2 by 1.9, at
   // full size): a back row by the stores and a front row by the road, an aisle between them where r14 comes in
   // (its top as high over the ground as a road's surface, land.js ROAD_UP: the way in (r14) meets its edge level)
-  const lot = lotMesh(box(41, depth, 16.5), standardMat({ color: 0x55595c, roughness: .9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { shadow: false })
+  const lot = lotMesh(box(41, depth, 16.5), asphaltLot(standardMat({ color: 0x55595c, roughness: .9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })), { shadow: false })
   lot.position.set(-3, up - depth, 5.65)
   g.add(lot)
   const { BAY, DEEP, X0 } = KUNGS_LOT

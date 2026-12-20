@@ -5,21 +5,23 @@
 // The layer can rebuild what an edit touched (update), show and hide a street's meshes, and light up segments (the
 // road tool's highlight). Also the drawing helpers the railway shares (samplesOf, extrude, bridges, trimToBoard).
 import * as THREE from 'three/webgpu'
-import { attribute, materialColor, mix, positionWorld, smoothstep, texture, vec2 } from 'three/tsl'
+import { attribute, dot, materialColor, max, min, mix, positionWorld, smoothstep, texture, vec3, vertexColor } from 'three/tsl'
 import { gravelTile } from './gravel.js'
 import { asphalt as drawAsphalt, normalOf } from './asphalt.js'
-import { roadSurface, SURFACED } from './roadsurface.js'
+import { roadSurface, SURFACED, asphaltLook, asphaltTone, UV } from './roadsurface.js'
 import { standardMat } from './material.js'
 import { roadSnowify } from './winter.js'
 import { CELLS, CL } from './roadsnow.js'
 import { finish } from './slices.js'
 import { BOARD, rng, lerp, clamp, dLine, smooth } from './geo.js'
-import { merge, box, cyl, MAT, instanced, clipRing } from './kit.js'
+import { merge, box, cyl, MAT, instanced, clipRing, setLotAsphalt } from './kit.js'
 import { TYPES, segsAt, lenOf, nearestOn, parkingBays, openEdge } from './roadgraph.js'
 import { carParts } from '../assets/vehicles/car.js'
 import { CAR_SIZE } from './vehicles.js'
 import { nodeShape, segShape } from './roadgeom.js'
 import { ringMouths, FLARE_REACH } from './ringflare.js'
+import { createRoadFloor } from './roadfloor.js'
+import { onLots } from './lots.js'
 
 // ---------- shared helpers (the railway draws with them too) ----------
 // samples along a 2D line with heights and right vectors (a road's points carry their own height, p.y)
@@ -241,7 +243,10 @@ function mats() {
     gravel: gravelMaterial(),
     // a junction's own asphalt, the road through it's (plain: no lines), under the roads that meet there
     node: Object.fromEntries(['road', 'gata', 'e18'].map(k => [k, paved(standardMat({ map: roadTexture(k), roughness: .88, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }))])),
-    ringTop: paved(standardMat({ map: roadTexture('road'), roughness: .88, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })),
+    // (a country road's or the motorway's junction, a roundabout's top and a turning circle: the carriageway's own asphalt,
+    // roadsurface.js asphaltLook, under the roads that meet there; a street's junction keeps its picture, node above)
+    junction: paved(worn(.9, -3)),
+    ringTop: paved(worn(.9, -4)),
     lip: lip(0x585a5c), lipE18: lip(0x4d5054), lipGravel: lip(0x8a7a5c), lipCobble: lip(0x6e6a64),
     white: paint(0xefefe6), yellow: paint(0xe9c444),
     median: paved(standardMat({ color: 0x6d7a5a, roughness: .9, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 })),
@@ -259,13 +264,26 @@ function mats() {
   // (a roundabout's own: the roads under it are clipped away inside it, kit.js clipRing)
   MATS.ringTop.userData.noLotClip = true
   MATS.ringPaint.userData.noLotClip = true
-  // Use the same world-space asphalt as the junction. The gravel texel
+  // Use the same world-space asphalt as the junction (roadsurface.js asphaltLook). The gravel texel
   // breaks up the fade so the boundary follows the stones and wheel tracks.
   const approach = MATS.gravel.clone()
   const t = attribute('gravelShare', 'float')
   const share = smoothstep(.08, .92, t.add(materialColor.r.sub(.35).mul(.22)))
-  approach.colorNode = mix(texture(MATS.node.road.map, positionWorld.xz.div(vec2(5, 24))), materialColor, share)
+  approach.colorNode = mix(texture(MATS.junction.map, positionWorld.xz.mul(UV)).mul(vec3(...asphaltTone())), materialColor, share)
   MATS.approach = approach
+  // (the car parks: their asphalt-grey parts in the carriageway's own picture and tone, laid by the world's x and z as a
+  // junction's is, so a road runs into one with no change of surface; their lines, kerbs and grass as they were. A lot
+  // tinted by its vertex colours has them divided out again where the picture goes, the material multiplying them in)
+  setLotAsphalt(m => {
+    const tex = texture(MATS.junction.map, positionWorld.xz.mul(UV)).rgb.mul(vec3(...asphaltTone()))
+    const base = m.vertexColors ? vertexColor().rgb : materialColor.rgb
+    const lum = dot(base, vec3(.2126, .7152, .0722)), sat = max(max(base.r, base.g), base.b).sub(min(min(base.r, base.g), base.b))
+    const grey = smoothstep(.05, .07, lum).mul(smoothstep(.3, .22, lum)).mul(smoothstep(.04, .02, sat))
+    m.colorNode = m.vertexColors ? mix(vec3(1), tex.div(max(base, vec3(.01))), grey) : mix(base, tex, grey)
+    m.needsUpdate = true
+  })
+  // (the surfaces a road lays, the ground as drawn kept under them: roadfloor.js)
+  for (const m of [MATS.carriage, MATS.verge, MATS.cobble, MATS.cobbleNode, MATS.gravel, MATS.approach, MATS.ringTop, MATS.junction, ...Object.values(MATS.surface), ...Object.values(MATS.node)]) m.userData.surface = true
   return MATS
 }
 
@@ -403,7 +421,7 @@ export function bridges(L, S, half, group, own = null) {
 
 // Cut what a group holds flush with the board's edge: each triangle that crosses it is clipped against the edge (every
 // attribute carried along), and those wholly outside go. Only meshes drawn in the world's own frame.
-const _zero = new THREE.Vector3()
+const _zero = new THREE.Vector3(), IDENTITY = new THREE.Matrix4()
 export function trimToBoard(group) { finish(trimSteps(group)) }
 function* trimSteps(group) {
   const { x0, x1, z0, z1 } = BOARD
@@ -501,6 +519,20 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
   parent.add(group)
   const segMeshes = new Map(), nodeMeshes = new Map(), hidden = new Set(), ringFills = new Map()
   const N = () => L.net.N
+  // (the ground as drawn kept under every road surface drawn here, roadfloor.js: what each segment and node lays, by the
+  // materials of its surfaces, while it is shown)
+  const floor = createRoadFloor()
+  const partsOf = g => {
+    const out = []
+    g.updateMatrixWorld(true)
+    g.traverse(o => {
+      if (!o.isMesh || o.isInstancedMesh || !o.material.userData.surface) return
+      const geo = o.geometry, e = o.matrixWorld
+      out.push({ pos: geo.attributes.position.array, idx: geo.index?.array ?? null, e: e.equals(IDENTITY) ? null : e.elements.slice() })
+    })
+    return out
+  }
+  const lay = (id, g, shown) => { if (shown) floor.set(id, partsOf(g)); else floor.remove(id) }
   const streetOf = sid => L.roads.find(r => r.segs?.includes(sid))?.id ?? N().segs[sid]?.street
 
   // ----- a segment -----
@@ -523,6 +555,44 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
     const rows = S.map(p => p.row), len = S[S.length - 1].s, own = streetOf(sid)
     // (its lanes' cells for the snow on them, roadsnow.js: tagged on its meshes once drawn, snowTag)
     g.userData.snow = { S, half: h, base: cells.addSeg(sid, S, h) }
+    // the painted lines, broken where the map says (beside a merge lane)
+    const edge = { [-1]: [[0, len]], 1: [[0, len]] }, dashed = { [-1]: [], 1: [] }
+    const sOf = ([x, z]) => { let bs = 0, bd = 1e18; for (let i = 0; i < S.length - 1; i++) { const a = S[i], b = S[i + 1], dx = b.x - a.x, dz = b.z - a.z, ll = dx * dx + dz * dz, u = ll ? clamp(((x - a.x) * dx + (z - a.z) * dz) / ll, 0, 1) : 0, d = (x - a.x - u * dx) ** 2 + (z - a.z - u * dz) ** 2; if (d < bd) { bd = d; bs = lerp(a.s, b.s, u) } } return { s: bs, d: Math.sqrt(bd) } }
+    for (const b of N().marks ?? []) {
+      if (b.street !== seg.street) continue
+      const A = sOf(b.from), B = sOf(b.to)
+      if (A.d > T.w * 1.5 && B.d > T.w * 1.5) continue
+      const a = Math.min(A.s, B.s), c = Math.max(A.s, B.s)
+      if (c - a < .1) continue
+      const k = S.reduce((bi, p, i) => Math.hypot(p.x - b.ref[0], p.z - b.ref[1]) < Math.hypot(S[bi].x - b.ref[0], S[bi].z - b.ref[1]) ? i : bi, 0)
+      const side = (b.ref[0] - S[k].x) * S[k].rx + (b.ref[1] - S[k].z) * S[k].rz > 0 ? 1 : -1
+      edge[side] = without(edge[side], a, c)
+      if (b.what === 'dash') dashed[side].push(...dashes(a, c, 1.5, 1.5))
+    }
+    // and open where another road joins this one at a junction it runs through (roadgeom.js: the node's gaps)
+    const open = { [-1]: [], 1: [] }, mouth = { [-1]: [], 1: [] }
+    // (and the junctions past a joint at either end, a plain node with no other road: a corner there can run on into
+    // this segment, roadgeom.js throughShape lineOf)
+    const beyond = [seg.a, seg.b].flatMap(nid => {
+      const at = segsAt(N(), nid)
+      if (N().nodes[nid]?.kind !== 'plain' || at.length !== 2) return []
+      const on = at.find(sg => sg.id !== sid)
+      return on ? [on.a === nid ? on.b : on.a] : []
+    })
+    for (const nid of [seg.a, seg.b, ...beyond]) for (const gp of L.net.shapes[nid]?.gaps ?? []) {
+      if (gp.seg !== sid) continue
+      const A = sOf(gp.a), B = sOf(gp.b)
+      if (A.d > h + 2 && B.d > h + 2) continue
+      const k = S.reduce((bi, p, i) => Math.hypot(p.x - gp.ref[0], p.z - gp.ref[1]) < Math.hypot(S[bi].x - gp.ref[0], S[bi].z - gp.ref[1]) ? i : bi, 0)
+      const side = (gp.ref[0] - S[k].x) * S[k].rx + (gp.ref[1] - S[k].z) * S[k].rz > 0 ? 1 : -1
+      const a = Math.max(0, Math.min(A.s, B.s) - .2), c = Math.min(len, Math.max(A.s, B.s) + .2)
+      if (c - a < .1) continue
+      edge[side] = without(edge[side], a, c)
+      open[side].push([a, c])
+      // (its edge line carried across the mouth broken, as a main road's is past a side road)
+      mouth[side].push(...dashes(a + .5, c - .5, 1, 1))
+    }
+    const isOpen = (sg, s) => open[sg].some(([a, c]) => s > a && s < c)
     // the surface
     if (seg.type === 'grus') {
       // sampled for humps and potholes; a crown in the middle and two sunken wheel tracks
@@ -576,7 +646,13 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
     } else if (SURFACED.has(seg.type)) {
       // (the shoulder and verge draw in where the segment meets a junction, which lays its own asphalt there)
       const gnd = (x, z) => Math.max(L.height(x, z), L.groundY ? L.groundY(x, z) : -Infinity)
-      const { road, edge } = roadSurface(S, seg.type, { ground: gnd, taper: [seg.a, seg.b].map(nid => segsAt(N(), nid).length > 2) })
+      // (and where its edge opens onto a junction's asphalt beside it, a merge or a slip road's mouth: the gaps above)
+      // (drawn in at an end trimmed back to a junction's asphalt, or at a roundabout: not where it runs on through one,
+      // whose asphalt only opens one side, the gaps; and none where it runs onto a lot, which is laid over its end)
+      const taper = [seg.a, seg.b].map(nid => segsAt(N(), nid).length > 2 && (N().nodes[nid]?.kind !== 'plain' || (L.net.shapes[nid]?.trims?.[sid] ?? 1) > .01))
+      const lotted = runsOf(0, S.length, k => onLots(S[k].x, S[k].z, 1)).map(([k, j]) => [S[k].s - .5, S[Math.max(k, j - 1)].s + .5])
+      const opened = lotted.length ? { [-1]: [...open[-1], ...lotted], 1: [...open[1], ...lotted] } : open
+      const { road, edge } = roadSurface(S, seg.type, { ground: gnd, taper, open: opened })
       const m = new THREE.Mesh(road, M.carriage)
       m.receiveShadow = true
       g.add(m)
@@ -591,34 +667,6 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
     const customBridge = seg.street === 'Alexandersgatan' || seg.street === 'Mannerheimgatan' || seg.street === 'Västra Mannerheimleden'
     if (T.kind !== 'ramp' && !customBridge) bridges(L, S, h, g, own)
     yield
-    // the painted lines, broken where the map says (beside a merge lane)
-    const edge = { [-1]: [[0, len]], 1: [[0, len]] }, dashed = { [-1]: [], 1: [] }
-    const sOf = ([x, z]) => { let bs = 0, bd = 1e18; for (let i = 0; i < S.length - 1; i++) { const a = S[i], b = S[i + 1], dx = b.x - a.x, dz = b.z - a.z, ll = dx * dx + dz * dz, u = ll ? clamp(((x - a.x) * dx + (z - a.z) * dz) / ll, 0, 1) : 0, d = (x - a.x - u * dx) ** 2 + (z - a.z - u * dz) ** 2; if (d < bd) { bd = d; bs = lerp(a.s, b.s, u) } } return { s: bs, d: Math.sqrt(bd) } }
-    for (const b of N().marks ?? []) {
-      if (b.street !== seg.street) continue
-      const A = sOf(b.from), B = sOf(b.to)
-      if (A.d > T.w * 1.5 && B.d > T.w * 1.5) continue
-      const a = Math.min(A.s, B.s), c = Math.max(A.s, B.s)
-      if (c - a < .1) continue
-      const k = S.reduce((bi, p, i) => Math.hypot(p.x - b.ref[0], p.z - b.ref[1]) < Math.hypot(S[bi].x - b.ref[0], S[bi].z - b.ref[1]) ? i : bi, 0)
-      const side = (b.ref[0] - S[k].x) * S[k].rx + (b.ref[1] - S[k].z) * S[k].rz > 0 ? 1 : -1
-      edge[side] = without(edge[side], a, c)
-      if (b.what === 'dash') dashed[side].push(...dashes(a, c, 1.5, 1.5))
-    }
-    // and open where another road joins this one at a junction it runs through (roadgeom.js: the node's gaps)
-    const open = { [-1]: [], 1: [] }
-    for (const nid of [seg.a, seg.b]) for (const gp of L.net.shapes[nid]?.gaps ?? []) {
-      if (gp.seg !== sid) continue
-      const A = sOf(gp.a), B = sOf(gp.b)
-      if (A.d > h + 2 && B.d > h + 2) continue
-      const k = S.reduce((bi, p, i) => Math.hypot(p.x - gp.ref[0], p.z - gp.ref[1]) < Math.hypot(S[bi].x - gp.ref[0], S[bi].z - gp.ref[1]) ? i : bi, 0)
-      const side = (gp.ref[0] - S[k].x) * S[k].rx + (gp.ref[1] - S[k].z) * S[k].rz > 0 ? 1 : -1
-      const a = Math.max(0, Math.min(A.s, B.s) - .2), c = Math.min(len, Math.max(A.s, B.s) + .2)
-      if (c - a < .1) continue
-      edge[side] = without(edge[side], a, c)
-      open[side].push([a, c])
-    }
-    const isOpen = (sg, s) => open[sg].some(([a, c]) => s > a && s < c)
     // a skirt down each edge, the asphalt's colour, into the ground (only down to a bridge deck's underside on a bridge;
     // none where the edge is open onto other asphalt, a merge lane's inner edge, and it lies on the ground)
     for (const side of [0, 1]) {
@@ -639,10 +687,10 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
     // the lines of each type
     const white = painter(M.white), yellow = painter(M.yellow), green = painter(M.median)
     if (seg.type === 'vag' || seg.type === 'ramp') {
-      for (const sg of [-1, 1]) white.along(S, rows, sg, .3, .16, [...edge[sg], ...dashed[sg]])
+      for (const sg of [-1, 1]) white.along(S, rows, sg, .3, .16, [...edge[sg], ...dashed[sg], ...mouth[sg]])
       if (seg.type === 'vag') yellow.along(S, rows, 0, 0, .16, dashes(0, len, 2.25, 2.25))
     } else if (seg.type === 'motorvag') {
-      for (const sg of [-1, 1]) white.along(S, rows, sg, .44, .26, [...edge[sg], ...dashed[sg]])
+      for (const sg of [-1, 1]) white.along(S, rows, sg, .44, .26, [...edge[sg], ...dashed[sg], ...mouth[sg]])
       // the lanes' dashes, and the median: a strip of grass between two white lines (the old road picture's, drawn)
       for (const sg of [-1, 1]) {
         yield
@@ -655,7 +703,7 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
       // each way and a double yellow middle
       const { pave: PAVE, lane: PARK } = T.park, cw = h - PAVE - PARK
       for (const sg of [-1, 1]) {
-        white.along(S, rows, sg, PAVE + PARK, .16, edge[sg])
+        white.along(S, rows, sg, PAVE + PARK, .16, [...edge[sg], ...mouth[sg]])
         white.along(S, rows, sg, PAVE + PARK + cw / 2, .14, dashes(0, len, 3, 3))
         yellow.along(S, rows, sg, h - .16, .12, [[0, len]])
       }
@@ -764,8 +812,11 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
       geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
       geo.setIndex(idx)
-      geo.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => i % 3 === 1 ? 1 : 0), 3))
-      const m = new THREE.Mesh(geo, gravel ? M.gravel : cobble ? M.cobbleNode : M.node[nk]); m.receiveShadow = true
+      // (a country road's or the motorway's: the carriageway's asphalt, shaded by its own slope; the others flat up)
+      const plain = !gravel && !cobble && nk !== 'gata'
+      if (plain) asphaltLook(geo, nk === 'e18')
+      else geo.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => i % 3 === 1 ? 1 : 0), 3))
+      const m = new THREE.Mesh(geo, gravel ? M.gravel : cobble ? M.cobbleNode : plain ? M.junction : M.node[nk]); m.receiveShadow = true
       g.add(m)
       // the edge lines round its corners, and the asphalt's lip down into the ground round them
       const white = painter(M.white), lp = [], li = []
@@ -773,14 +824,13 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
         const types = [c.from, c.to].map(id => N().segs[id]?.type)
         const inset = types.includes('motorvag') ? .44 : types.includes('gata') ? 1.35 : .3
         if (!types.includes('grus') && !types.includes('sten')) {
-          // in from the edge, onto the asphalt (the side of the curve its fill's middle is on)
+          // in from the edge, onto the asphalt: the side of the curve its fill's middle is on, found where the curve
+          // bends most (its middle) and kept the same all along it (at its ends, running along the road it joins, the
+          // fill's middle can lie either side of its line, and a line turned there hooked back over the kerb)
           const fc = sh.fills.find(f => f.pts.includes(c.pts[1]))?.c ?? [nd.x, nd.z]
-          const P = c.pts.map(([x, z, y], k) => {
-            const a = c.pts[Math.max(0, k - 1)], b = c.pts[Math.min(c.pts.length - 1, k + 1)], t = [b[0] - a[0], b[1] - a[1]], tl = Math.hypot(...t) || 1
-            let n = [-t[1] / tl, t[0] / tl]
-            if ((fc[0] - x) * n[0] + (fc[1] - z) * n[1] < 0) n = [-n[0], -n[1]]
-            return [x + n[0] * inset, z + n[1] * inset, y]
-          })
+          const nAt = k => { const a = c.pts[Math.max(0, k - 1)], b = c.pts[Math.min(c.pts.length - 1, k + 1)], t = [b[0] - a[0], b[1] - a[1]], tl = Math.hypot(...t) || 1; return [-t[1] / tl, t[0] / tl] }
+          const km = c.pts.length >> 1, nm = nAt(km), hand = (fc[0] - c.pts[km][0]) * nm[0] + (fc[1] - c.pts[km][1]) * nm[1] < 0 ? -1 : 1
+          const P = c.pts.map(([x, z, y], k) => { const n = nAt(k); return [x + n[0] * inset * hand, z + n[1] * inset * hand, y] })
           white.through(P, .16)
         }
         const o = lp.length / 3
@@ -839,11 +889,12 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
         const [ax, az] = flat[o + a], [bx, bz] = flat[o + b], [qx, qz] = flat[o + c]
         tris.push(...((bx - ax) * (qz - az) - (bz - az) * (qx - ax) > 0 ? [o + a, o + c, o + b] : [o + a, o + b, o + c]))
       }
-      // (the edge line: .25 to .45 out from the kerb arc, as the ring's is in from its edge; the lip down from the arc)
+      // (the edge line: .35 to .55 out from the kerb arc, as the ring's is in from its edge, so the two meet in line where
+      // the arc meets the ring; the lip down from the arc)
       const off = (p, r) => { const dx = p[0] - sd.f[0], dz = p[1] - sd.f[1], l = Math.hypot(dx, dz); return [sd.f[0] + dx / l * r, sd.f[1] + dz / l * r] }
       const R = Math.hypot(sd.arc[0][0] - sd.f[0], sd.arc[0][1] - sd.f[1])
       for (let i = 0; i < sd.arc.length - 1; i++) {
-        const p = sd.arc[i], q = sd.arc[i + 1], [a0, a1, b0, b1] = [off(p, R + .25), off(p, R + .45), off(q, R + .25), off(q, R + .45)]
+        const p = sd.arc[i], q = sd.arc[i + 1], [a0, a1, b0, b1] = [off(p, R + .35), off(p, R + .55), off(q, R + .35), off(q, R + .55)]
         line.push([a0[0], p[2] + .03, a0[1]], [a1[0], p[2] + .03, a1[1]], [b1[0], q[2] + .03, b1[1]], [a0[0], p[2] + .03, a0[1]], [b1[0], q[2] + .03, b1[1]], [b0[0], q[2] + .03, b0[1]])
         lipP.push([p[0], p[2] + .02, p[1]], [q[0], q[2] + .02, q[1]], [q[0], q[2] - 1.2, q[1]], [p[0], p[2] + .02, p[1]], [q[0], q[2] - 1.2, q[1]], [p[0], p[2] - 1.2, p[1]])
       }
@@ -869,16 +920,26 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
     // the segment that comes in at angle a round the ring, if one does
     const arms = segsAt(N(), nd.id)
     const inArm = a => arms.find(seg => seg.pts.some(([x, z]) => Math.abs(Math.hypot(x - cx, z - cz) - ro) < 2.5 && Math.abs(Math.atan2(Math.sin(Math.atan2(z - cz, x - cx) - a), Math.cos(Math.atan2(z - cz, x - cx) - a))) < 3.2 / ro))
-    for (let k = 0; k < 96; k++) {
-      const a0 = k / 96 * Math.PI * 2, a1 = (k + 1) / 96 * Math.PI * 2, am = (a0 + a1) / 2, arm = inArm(-am), st = arm && streetOf(arm.id)
-      if (arm && k % 2 && !hideable(st)) continue
-      if (!arm && inMouth(-am)) continue
+    // (a piece of the line from a0 to a1, angles as RingGeometry's: round the other way from the world's x to z)
+    const piece = (a0, a1) => {
       const geo = new THREE.RingGeometry(outer - .1, outer + .1, 2, 1, a0, a1 - a0).rotateX(-Math.PI / 2), pos = geo.attributes.position
       for (let i = 0; i < pos.count; i++) pos.setXYZ(i, cx + pos.getX(i), y0 + .03, cz + pos.getZ(i))
-      if (arm && k % 2) (fills[st] ??= []).push(geo); else dash.push(geo)
+      return geo
+    }
+    // (where each flare meets the ring, in those angles: the line stops there exactly, not at the end of the piece that
+    // holds it, which ran on beside the flare's own line, a jog in the kerb's line)
+    const TAU = Math.PI * 2, cuts = mouths.flatMap(m => m.sides.map(sd => ((-sd.aRing % TAU) + TAU) % TAU))
+    for (let k = 0; k < 96; k++) {
+      const a0 = k / 96 * TAU, a1 = (k + 1) / 96 * TAU, am = (a0 + a1) / 2, arm = inArm(-am), st = arm && streetOf(arm.id)
+      if (arm && k % 2 && !hideable(st)) continue
+      if (arm) { const geo = piece(a0, a1); if (k % 2) (fills[st] ??= []).push(geo); else dash.push(geo); continue }
+      const at = [a0, ...cuts.filter(c => c > a0 + 1e-4 && c < a1 - 1e-4).sort((x, y) => x - y), a1]
+      for (let i = 0; i < at.length - 1; i++) if (!inMouth(-(at[i] + at[i + 1]) / 2)) dash.push(piece(at[i], at[i + 1]))
     }
     for (const [parts, mat] of [[top, M.ringTop], [lip, M.lip], [[...paint, ...dash.map(q => q.toNonIndexed())], M.ringPaint]]) {
-      const m = new THREE.Mesh(merge(parts), mat); m.receiveShadow = true; g.add(m)
+      const geo = merge(parts)
+      if (mat === M.ringTop) asphaltLook(geo)
+      const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; g.add(m)
     }
     for (const [st, gs] of Object.entries(fills)) {
       const m = new THREE.Mesh(merge(gs.map(q => q.toNonIndexed())), M.ringPaint)
@@ -899,7 +960,7 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
   // road comes in) and the asphalt's lip down into the ground
   function drawTurn(nd, g) {
     const { r, at: [cx, cz], dir } = nd.turn, y = nd.y
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(r, 48).rotateX(-Math.PI / 2), M.ringTop)
+    const disc = new THREE.Mesh(asphaltLook(new THREE.CircleGeometry(r, 48).rotateX(-Math.PI / 2), false, cx, cz), M.ringTop)
     disc.position.set(cx, y, cz); disc.receiveShadow = true; g.add(disc)
     const lip = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 1.2, 48, 1, true), M.lip)
     lip.position.set(cx, y - .62, cz); lip.receiveShadow = true; g.add(lip)
@@ -923,25 +984,29 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
   function* segSteps(sid) {
     const old = segMeshes.get(sid)
     if (old) { group.remove(old); dispose(old) }
-    if (!N().segs[sid]) { segMeshes.delete(sid); return }
+    if (!N().segs[sid]) { segMeshes.delete(sid); floor.remove('s' + sid); return }
     const g = yield* drawSeg(sid)
     yield* snowTag(g)
     g.visible = !hidden.has(streetOf(sid))
     group.add(g); segMeshes.set(sid, g)
+    lay('s' + sid, g, g.visible)
   }
   function* nodeSteps(nid) {
     const old = nodeMeshes.get(nid)
     if (old) { group.remove(old); dispose(old) }
-    if (!N().nodes[nid]) { nodeMeshes.delete(nid); return }
+    if (!N().nodes[nid]) { nodeMeshes.delete(nid); floor.remove('n' + nid); return }
     const g = drawNode(nid)
     yield* snowTag(g)
     group.add(g); nodeMeshes.set(nid, g)
+    lay('n' + nid, g, true)
   }
   for (const nid of only?.nodes ?? Object.keys(N().nodes)) { yield* nodeSteps(nid); yield }
   for (const sid of only?.segs ?? Object.keys(N().segs)) { yield* segSteps(sid); yield }
 
   return {
     group,
+    // the ground as drawn kept under the roads (roadfloor.js): floor.at(x, z, r), the terrain's sampling
+    floor,
     // rebuild what a change touched (roadgraph.js: segs added or changed, nodes touched, segs removed): the nodes' shapes,
     // every segment at those nodes, and the nodes themselves
     update({ segs = [], nodes = [], removed = [], changed = [] }) {
@@ -959,7 +1024,7 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
     meshesOf(street) { return [...segMeshes.entries()].filter(([sid]) => streetOf(sid) === street).map(([, g]) => g) },
     setVisible(street, on) {
       if (on) hidden.delete(street); else hidden.add(street)
-      for (const g of this.meshesOf(street)) g.visible = !!on
+      for (const g of this.meshesOf(street)) { g.visible = !!on; lay('s' + g.userData.seg, g, !!on) }
       for (const m of ringFills.get(street) ?? []) m.visible = !on
     },
     segGroup: sid => segMeshes.get(sid),

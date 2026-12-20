@@ -85,7 +85,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
   L.sdf = seaSdf(water, S)
   L.isWater = water
   progress('Målar Lovisa…')
-  const terrain = await later(terrainSteps(scene, { rect: S, tex: { image: cv, ...G }, yAt: (x, z) => L.height(x, z), low, worker }))
+  const terrain = await later(terrainSteps(scene, { rect: S, tex: { image: cv, ...G }, yAt: (x, z, q) => Math.min(L.height(x, z), roads.layer.floor.at(x, z, q)), low, worker }))
   await later(waterSteps(scene, B.wlev, meta.water, terrain.water.material, S))
   // the old board's water here too (water.js dressWater), and its ice in winter
   const waterLook = await later(dressWaterSteps(terrain.water.material, S, (x, z) => { const lev = waterY(x, z); return natural(x, z) - lev > 2 ? 0 : lev - L.height(x, z) }))

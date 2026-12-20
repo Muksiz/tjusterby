@@ -6,6 +6,7 @@ import { shapesOf } from './roadgeom.js'
 import { roadBedSteps } from './ground.js'
 import { FLARE_REACH } from './ringflare.js'
 import { finish } from './slices.js'
+import { isJunction, platformOf } from './junctiongrade.js'
 
 // N: the network; list: its streets (roadgraph.js streets); natural(x, z): the ground's height before any road; water(x, z);
 // wet(x, z): how wet the ground is there, 0 on land to 1 in water, smooth across the shore (ground.js wetness)
@@ -13,7 +14,9 @@ export function roadLand(N, list, opts) { return finish(roadLandSteps(N, list, o
 // (the same a part at a time: slices.js)
 export function* roadLandSteps(N, list, { natural, water, wet = () => 0 }) {
   // (the roundabouts' rings too: the ground graded to each ring's height, so it lies flush with it, not on a slope)
-  const { beds, height, roadD } = yield* groundSteps(list, { natural, wet, rings: ringsOf(N), pads: N.pads ?? [] })
+  // (and every other junction's platform, junctiongrade.js, so its corners lie on level ground too, not on the land as
+  // it was between its roads)
+  const { beds, height, roadD } = yield* groundSteps(list, { natural, wet, rings: ringsOf(N), pads: [...(N.pads ?? []), ...platformsOf(N, natural)] })
   yield
   const net = streetNet(N, list)
   yield
@@ -34,6 +37,30 @@ export function* roadLandSteps(N, list, { natural, water, wet = () => 0 }) {
 
 // the network's roundabouts (N: roadgraph.js), for groundOf's rings
 export const ringsOf = N => Object.values(N?.nodes ?? {}).filter(nd => nd?.kind === 'ring' && nd.ring && nd.y != null)
+
+// the network's junctions that are not roundabouts (junctiongrade.js isJunction), each a level disc at its height as far
+// out as its platform reaches (platformOf), as groundOf's pads take them; not one on a bridge or by the motorway
+const ON_DECK = 2
+export function platformsOf(N, natural) {
+  if (!N?.nodes) return []
+  // (read with an index of each node's roads, as junctiongrade.js levelJunctions does, unless it has one)
+  const own = !N.at
+  if (own) {
+    N.at = new Map()
+    for (const sg of Object.values(N.segs)) for (const nid of new Set([sg.a, sg.b])) { if (!N.at.has(nid)) N.at.set(nid, []); N.at.get(nid).push(sg) }
+  }
+  try {
+    const out = []
+    for (const nd of Object.values(N.nodes)) {
+      if (nd?.kind !== 'plain' || nd.y == null || !isJunction(N, nd)) continue
+      if (natural && nd.y - natural(nd.x, nd.z) > ON_DECK) continue
+      if (N.at.get(nd.id).some(sg => TYPES[sg.type]?.kind === 'e18')) continue
+      const w = platformOf(N, nd) * 2, a = Object.assign([nd.x, nd.z], { y: nd.y, w }), b = Object.assign([nd.x + .01, nd.z], { y: nd.y, w })
+      out.push({ line: [a, b], w, disc: true })
+    }
+    return out
+  } finally { if (own) delete N.at }
+}
 
 // The ground by the roads (list: streets, as above): height(x, z) as drawn, roadD(x, z) how far off a road's edge (12 or
 // more: 99), beds (ground.js roadBeds, decks left out).

@@ -285,7 +285,9 @@ export async function createWorld(container, hooks, opts = {}) {
   const chunkPool = createChunkPool()
   // (the frame's time for what is built round the camera as it moves, shared: stream.js)
   const stream = createStream()
-  const terrain = createTerrain(scene, { rect: S, tex: { image: cv, ...G }, yAt: drawnY, low: curQuality === 'low', worker: chunkPool, stream })
+  // (the terrain's points kept under the roads round them, as far as its triangles reach: roadfloor.js)
+  const floorY = (x, z, q) => { const y = drawnY(x, z), f = roads.layer.floor.at(x, z, q); return f < y ? f : y }
+  const terrain = createTerrain(scene, { rect: S, tex: { image: cv, ...G }, yAt: floorY, low: curQuality === 'low', worker: chunkPool, stream })
   // (not drawn over the roads and roundabouts they run into)
   const rings = ringsOf(N)
   const laneMesh = buildLanes(scene, lanes, { height: drawnY, on: (x, z) => L.roadD(x, z) < -.4 || rings.some(n => Math.abs(n.x - x) < 12 && Math.hypot(n.x - x, n.z - z) < n.ring.ro) })

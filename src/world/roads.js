@@ -8,6 +8,7 @@ import { streets } from './roadgraph.js'
 import { roadLayerSteps } from './roadmesh.js'
 import { finish } from './slices.js'
 import { roadLandSteps } from './roadland.js'
+import { levelJunctions } from './junctiongrade.js'
 
 const AREA = 512 // the merged meshes' squares, units
 
@@ -121,6 +122,8 @@ export function* bakeSteps(group, only = null) {
 export function buildRoads(scene, N, opts) { return finish(buildRoadsSteps(scene, N, opts)) }
 // (the same a piece at a time: slices.js)
 export function* buildRoadsSteps(scene, N, { natural, water, wet, low = false }) {
+  // (every junction and roundabout levelled first, junctiongrade.js: the streets are read with its heights)
+  levelJunctions(N)
   const list = streets(N)
   yield
   const L = yield* roadLandSteps(N, list, { natural, water, wet })

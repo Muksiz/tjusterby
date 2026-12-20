@@ -82,6 +82,8 @@ tjusterby/
 │       ├── roadgraph.js            # Väggraf för nybygge, uppgradering och rivning
 │       ├── roadgeom.js             # Geometri för vägsegment och korsningar
 │       ├── roadmesh.js             # 3D-rendering av vägtyper, rondeller och broar
+│       ├── roadfloor.js            # Håller den ritade marken under vägarnas yta på alla detaljnivåer
+│       ├── junctiongrade.js        # Jämnar ut vägarnas lutning och planar ut korsningarna
 │       ├── ringflare.js            # Rondellernas utsvängda infarter (kantstensbågar)
 │       ├── roadtool.js             # Verktyget "Bygg vägar" direkt på kartan
 │       ├── traffic.js              # Bakgrundstrafikens rutter genom väggrafen
