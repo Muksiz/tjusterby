@@ -175,7 +175,7 @@ describe('driving', () => {
     expect(car.x).toBeLessThan(40)
   })
   test('at speed the steering asks no more sideways grip than the tyres have', () => {
-    for (const kmh of [80, 120, 200, 376]) {
+    for (const kmh of [80, 120, 200, 380]) {
       const v = kmh / KMH, r = CAR.wheelbase / Math.tan(steerMax(v))
       expect(v * v / r).toBeLessThanOrEqual(CAR.grip + 1e-9)
     }
