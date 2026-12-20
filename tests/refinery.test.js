@@ -415,3 +415,14 @@ describe('the flare', () => {
     expect(s.children.some(m => m.material === MAT.red)).toBe(true)
   })
 })
+
+describe('the units\' pipes and the site at night', () => {
+  test('every unit has its tangle of pipes, its lamps, and its tall vessels a red light on top', () => {
+    for (const u of UNITS) {
+      const p = unitParts(u)
+      if (p.pipes.length < 8) throw new Error(`the ${u.kind} unit at ${u.x},${u.z} has only ${p.pipes.length} pipes`)
+      expect(p.lamps.length).toBeGreaterThanOrEqual(4)
+    }
+    expect(UNITS.some(u => unitParts(u).red.length > 0)).toBe(true)
+  })
+})

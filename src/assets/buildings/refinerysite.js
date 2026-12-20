@@ -6,9 +6,10 @@
 // part: geometry with its colour), so the site merges them into a few meshes. Everything in world units, round the
 // origin unless said.
 import * as THREE from 'three/webgpu'
-import { part, merge, box, cyl, cone, ball, MAT, mesh, signMesh } from '../../world/kit.js'
+import { part, merge, box, cyl, cone, ball, MAT, mesh, signMesh, instanced } from '../../world/kit.js'
 import { standardMat } from '../../world/material.js'
-import { RED, PIPE, PIPE2, ALU, WHITE, STEEL, CONC, SOOT, pipeParts, frameParts, columnParts, processParts } from './refinery.js'
+import { pipeMaze } from '../../world/pipemaze.js'
+import { RED, PIPE, PIPE2, ALU, WHITE, STEEL, CONC, SOOT, COLUMNS, pipeParts, frameParts, columnParts, processParts } from './refinery.js'
 import { FENCE_H, ARM, GATE, GUARD, TERMINAL, BAYS, BAY_X, CANOPY, PARKING, CDU_K, FLOOR_H, CONTROL_FLOORS, SPHERE_LEG } from '../../world/refineryplan.js'
 
 // the Näste green and the paving's greys
@@ -221,16 +222,33 @@ function parkedTruck() {
 // a unit's parts round its middle, its rack side towards -x before its turn u.a (refineryplan.js UNITS): each kind its
 // own, varied by its seed. A concrete pad under each, a pipe run along its rack side
 export function unitParts(u) {
-  const r = rng(u.seed + 1), p = [], { w, d } = u
+  const r = rng(u.seed + 1), p = [], { w, d } = u, V = []
   p.push(part(box(w, .2, d), 0xb4b7b2, { y: -.1 }))
   const kind = KINDS[u.kind] ?? KINDS.frame
-  p.push(...kind(w, d, r))
+  p.push(...kind(w, d, r, V))
+  // the tangle of pipes between its vessels (world/pipemaze.js), and its night lamps
+  const pipes = unitMaze(u, V)
+  const lamps = [], red = []
+  // (a lamp on each platform of each tall vessel, a red warning light on top of the tallest; a lamp pole at each
+  // corner of the pad)
+  for (const v of V) {
+    for (let k = 7; k < v.h - 2; k += 7) { const a = r() * Math.PI * 2; lamps.push(part(box(.35, .3, .35), 0xffffff, { x: v.x + Math.cos(a) * (v.r + .85), z: v.z + Math.sin(a) * (v.r + .85), y: k + 1.3 })) }
+    if (v.h > 18) red.push(part(box(.3, .3, .3), 0xffffff, { x: v.x, z: v.z, y: v.h + .05 }))
+  }
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const x = sx * (w / 2 - .5), z = sz * (d / 2 - .5)
+    p.push(part(cyl(.08, .12, 7, 6), 0x9aa0a3, { x, z }), part(box(.9, .12, .3), 0x6f787c, { x: x - sx * .3, z, y: 7 }))
+    lamps.push(part(box(.6, .14, .26), 0xffffff, { x: x - sx * .35, z, y: 6.88 }))
+  }
   // (the run of pipes along its rack side, into the ground at both ends)
   for (const [k, c] of [[0, PIPE], [1, PIPE2], [2, ALU]]) {
     const x = -w / 2 + .8 + k * .6
     p.push(...pipeParts([[x, -.3, -d / 2 + 1], [x, 1, -d / 2 + 1], [x, 1, d / 2 - 1], [x, -.3, d / 2 - 1]], .22, c))
   }
-  return p.map(g => g.rotateY(u.a ?? 0))
+  const turn = g => g.rotateY(u.a ?? 0), out = p.map(turn)
+  // (the pipes turned with it: in its frame round its middle, as the parts)
+  const c = Math.cos(u.a ?? 0), sn = Math.sin(u.a ?? 0), tp = ([x, y, z]) => [x * c + z * sn, y, -x * sn + z * c]
+  return Object.assign(out, { lamps: lamps.map(turn), red: red.map(turn), pipes: pipes.map(q => ({ ...q, pts: q.pts.map(tp) })) })
 }
 // drums lying on saddles and pumps beside them
 const drum = (x, z, len, rr, c = ALU) => [part(cyl(rr, rr, len, 12), c, { x, y: rr + .5, z, rz: Math.PI / 2 }), part(box(.5, rr + .3, rr * 1.6), 0x8d9294, { x: x - len / 3, z }), part(box(.5, rr + .3, rr * 1.6), 0x8d9294, { x: x + len / 3, z })]
@@ -243,18 +261,50 @@ const airCooler = (x, z, w, d, h) => {
   for (let k = 0; k < n; k++) for (const sz of [-d / 4, d / 4]) out.push(part(cyl(1.1, 1.1, .1, 14), 0x41474a, { x: x - w / 2 + (k + .5) * w / n, z: z + sz, y: h + .7 }))
   return out
 }
+// a unit's pipes (pipeMaze) among its vessels V ([{ x, z, r, h, y0 }], what its kind recorded), seeded by the unit
+export const unitMaze = (u, V) => pipeMaze({ w: u.w, d: u.d, vessels: V, n: MAZE_N, top: 20, seed: u.seed })
+export const MAZE_N = 26
+// the mazes' pipes (pipes: world coordinates, axis-aligned runs) as three instanced meshes, whatever their number: the
+// runs (open 6-sided tubes), the joints at the bends (a ball, bigger than the pipe, or a plain elbow, just round it)
+// and the flanges where they meet a vessel; each instance coloured. Returns [runs, joints, flanges]
+const RUN_GEO = () => part(new THREE.CylinderGeometry(1, 1, 1, 6, 1, true), 0xffffff)
+const JOINT_GEO = () => part(new THREE.SphereGeometry(1, 8, 5), 0xffffff)
+const FLANGE_GEO = () => part(cyl(1, 1, 1, 8), 0xffffff)
+export function mazeMeshes(pipes) {
+  const runs = [], joints = [], flanges = []
+  for (const { pts, r, color, ball: bj } of pipes) {
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i], len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])
+      if (len < 1e-6) continue
+      const ax = Math.abs(b[0] - a[0]) > 1e-6 ? 'x' : Math.abs(b[2] - a[2]) > 1e-6 ? 'z' : 'y'
+      runs.push({ x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, z: (a[2] + b[2]) / 2, sx: r, sy: len, sz: r, rz: ax === 'x' ? Math.PI / 2 : 0, rx: ax === 'z' ? Math.PI / 2 : 0, color })
+      if (i < pts.length - 1) joints.push({ x: b[0], y: b[1], z: b[2], s: bj ? r * 1.7 : r * 1.12, color })
+    }
+    for (const [e, n] of [[pts[0], pts[1]], [pts.at(-1), pts.at(-2)]]) if (e[1] > 0) {
+      const ax = Math.abs(n[0] - e[0]) > Math.abs(n[2] - e[2]), sg = ax ? Math.sign(n[0] - e[0]) : Math.sign(n[2] - e[2])
+      flanges.push({ x: e[0] + (ax ? sg * .1 : 0), y: e[1], z: e[2] + (ax ? 0 : sg * .1), sx: r * 1.6, sy: .14, sz: r * 1.6, rz: ax ? Math.PI / 2 : 0, rx: ax ? 0 : Math.PI / 2, color })
+    }
+  }
+  return [
+    instanced(RUN_GEO(), MAT.vcShiny, runs, { shadow: true }),
+    instanced(JOINT_GEO(), MAT.vcShiny, joints, { shadow: false }),
+    instanced(FLANGE_GEO(), MAT.vcShiny, flanges, { shadow: false }),
+  ]
+}
+// the vessels of the old process unit (the crude unit, at CDU_K): its columns, and its frame's two big drums
+const CDU_VESSELS = COLUMNS.map(([x, z, h, r]) => ({ x: x * CDU_K, z: z * CDU_K, h: h * CDU_K, r: r * CDU_K }))
 const KINDS = {
   // the crude unit: the old process unit, smaller
-  cdu: () => processParts().map(g => g.scale(CDU_K, CDU_K, CDU_K)),
+  cdu: (w, d, r, V) => { V.push(...CDU_VESSELS); return processParts().map(g => g.scale(CDU_K, CDU_K, CDU_K)) },
   // columns in a steel frame with decks, an air cooler on top, drums and pumps below
-  frame(w, d, r) {
+  frame(w, d, r, V) {
     const p = [], fw = w * .45, fd = d * .55, lv = [4.5, 9, 13.5].slice(0, 2 + (r() * 2 | 0))
     for (const g of frameParts(fw, fd, lv, { decks: lv })) p.push(g.translate(-w * .12, 0, -d * .08))
     p.push(...airCooler(-w * .12, -d * .08, fw, fd, Math.max(...lv) + .1))
     const n = 2 + (r() * 2 | 0)
     for (let k = 0; k < n; k++) {
-      const h = 13 + r() * 12, rr = .9 + r() * .9
-      p.push(...columnParts(w * .18 + k * (w * .28 / n), d * .2 - (k % 2) * d * .35, h, rr, { platforms: true }))
+      const h = 13 + r() * 12, rr = .9 + r() * .9, x = w * .18 + k * (w * .28 / n), z = d * .2 - (k % 2) * d * .35
+      p.push(...columnParts(x, z, h, rr, { platforms: true })); V.push({ x, z, h, r: rr })
     }
     p.push(...drum(-w * .12, d * .36, 5.5, .9), ...drum(w * .25, d * .38, 4.5, .8, WHITE), ...pump(-w * .3, d * .38), ...pump(w * .05, d * .38))
     // (the overhead line from the tallest column down to the drums)
@@ -262,7 +312,7 @@ const KINDS = {
     return p
   },
   // the cat cracker: the reactor and the regenerator side by side in a tall frame, the riser and standpipes between
-  fcc(w, d, r) {
+  fcc(w, d, r, V) {
     const p = [], h = 20 + r() * 6
     for (const g of frameParts(w * .42, d * .55, [7, 14, h - 2], { decks: [7, 14] })) p.push(g.translate(-w * .05, 0, 0))
     p.push(part(cyl(2.4, 2.4, h * .55, 16), WHITE, { x: -w * .15, y: h * .3 }), part(cone(2.4, 2.5, 16), 0xbfc3c4, { x: -w * .15, y: h * .85 }), part(cyl(1.4, 2.4, 2.5, 16), 0xbfc3c4, { x: -w * .15, y: h * .3 - 2.5 }))
@@ -271,45 +321,58 @@ const KINDS = {
     p.push(part(cyl(.5, .5, h * .5, 8), 0xbfc3c4, { x: -w * .03, y: .3 }))
     // (its flue gas stack and the boiler box)
     p.push(part(box(5, 6, 4), 0x8d9192, { x: w * .35, z: -d * .2 }), part(cyl(.9, 1.1, h + 4, 12), CONC, { x: w * .38, z: -d * .25 }), part(cyl(.92, .92, 1.5, 12), SOOT, { x: w * .38, z: -d * .25, y: h + 4 }))
-    p.push(...columnParts(w * .3, d * .28, 16 + r() * 6, 1.1))
+    const ch = 16 + r() * 6
+    p.push(...columnParts(w * .3, d * .28, ch, 1.1))
+    V.push({ x: -w * .15, z: 0, r: 2.4, h: h * .85, y0: h * .3 - 2.5 }, { x: w * .08, z: 0, r: 3.4, h: h * .7 }, { x: w * .3, z: d * .28, r: 1.1, h: ch }, { x: w * .38, z: -d * .25, r: 1.1, h: h + 4 })
     p.push(...drum(w * .2, -d * .38, 5, .9), ...pump(-w * .3, d * .4), ...pump(-w * .15, d * .4))
     return p
   },
   // the reformer: the long furnace with a row of stacks, three reactors in a row beside it
-  reformer(w, d, r) {
+  reformer(w, d, r, V) {
     const p = [], fl = w * .7
     p.push(part(box(fl, 7, d * .28), 0x8d9192, { x: -w * .05, z: -d * .25 }), part(box(fl + .4, .3, d * .28 + .4), 0x5f6466, { x: -w * .05, z: -d * .25, y: 7 }))
     for (let k = 0; k < 4; k++) p.push(part(cyl(.5, .6, 8 + r() * 3, 8), CONC, { x: -w * .05 - fl / 2 + (k + .5) * fl / 4, z: -d * .25, y: 7.3 }))
     for (let k = 0; k < 3; k++) {
       const x = -w * .3 + k * w * .25
       p.push(part(cyl(1.3, 1.3, 7, 14), 0xd6d3c9, { x, z: d * .12, y: .5 }), part(ball(1.3, 2), 0xd6d3c9, { x, z: d * .12, y: 7.5 }))
+      V.push({ x, z: d * .12, r: 1.3, h: 8.8 })
       p.push(...pipeParts([[x, 8.7, d * .12], [x, 9.6, d * .12], [x, 9.6, -d * .1], [x, 7, -d * .1]], .25, ALU))
     }
-    p.push(...airCooler(w * .25, d * .3, 7, 4, 6), ...columnParts(w * .38, d * .05, 15 + r() * 6, 1.2))
+    const ch = 15 + r() * 6
+    p.push(...airCooler(w * .25, d * .3, 7, 4, 6), ...columnParts(w * .38, d * .05, ch, 1.2))
+    V.push({ x: w * .38, z: d * .05, r: 1.2, h: ch })
     p.push(...drum(-w * .15, d * .38, 6, .9, WHITE), ...pump(w * .05, d * .42))
     return p
   },
   // hydrotreating / hydrocracking: thick-walled reactors on a plinth, the compressor house, separators and a column
-  hydro(w, d, r) {
+  hydro(w, d, r, V) {
     const p = []
     p.push(part(box(w * .3, 1.2, d * .4), 0xa9aaa4, { x: -w * .2, z: -d * .15 }))
+    for (const s of [-1, 1]) V.push({ x: -w * .2 + s * 2.5, z: -d * .15, r: 1.7, h: 14.9 })
     for (const s of [-1, 1]) p.push(part(cyl(1.7, 1.7, 11 + r() * 3, 16), 0x9ea4a6, { x: -w * .2 + s * 2.5, z: -d * .15, y: 1.2 }), part(ball(1.7, 2), 0x9ea4a6, { x: -w * .2 + s * 2.5, z: -d * .15, y: 13.2 }))
     // (the compressor house: a shed with a gable roof, its louvres)
     p.push(part(box(w * .3, 5, d * .35), 0xc9c4b4, { x: w * .22, z: d * .22 }), part(box(w * .3 + .4, .4, d * .35 + .4), 0x6c6f70, { x: w * .22, z: d * .22, y: 5 }))
     for (let k = 0; k < 4; k++) p.push(part(box(1, .6, .05), 0x6c6f70, { x: w * .22 - w * .1 + k * w * .07, z: d * .22 + d * .175 + .03, y: 3.5 }))
-    p.push(...columnParts(w * .3, -d * .22, 14 + r() * 8, 1.2), ...airCooler(w * .02, -d * .2, 6, 4, 7))
+    const ch = 14 + r() * 8
+    p.push(...columnParts(w * .3, -d * .22, ch, 1.2), ...airCooler(w * .02, -d * .2, 6, 4, 7))
     p.push(part(cyl(1, 1, 5, 12), WHITE, { x: -w * .02, z: d * .3, y: .4 }), part(ball(1, 1), WHITE, { x: -w * .02, z: d * .3, y: 5.4 }))
+    V.push({ x: w * .3, z: -d * .22, r: 1.2, h: ch }, { x: -w * .02, z: d * .3, r: 1, h: 6.4 }, { x: w * .22, z: d * .22, r: Math.min(w * .15, d * .175), h: 5.4 })
     p.push(...drum(-w * .3, d * .35, 4.5, .8), ...pump(-w * .1, d * .42))
     return p
   },
   // sulfur recovery: low vessels and the reaction furnace, the incinerator's tall thin stack, the yellow pit
-  sulfur(w, d, r) {
+  sulfur(w, d, r, V) {
     const p = []
     p.push(part(cyl(1.4, 1.4, w * .4, 14), 0x8d9192, { x: -w * .1, y: 1.9, z: -d * .2, rz: Math.PI / 2 }))
     for (let k = 0; k < 3; k++) p.push(...drum(-w * .25 + k * w * .2, d * .12, 3.6, .8, ALU))
     p.push(part(cyl(.7, .9, 20 + r() * 6, 10), 0xc9c2b6, { x: w * .35, z: -d * .25 }), part(cyl(.72, .72, 1.2, 10), SOOT, { x: w * .35, z: -d * .25, y: 20 }))
     p.push(part(box(5, .5, 3), 0xe3c534, { x: w * .1, z: d * .38 }), part(box(5.4, .3, 3.4), 0x8d9294, { x: w * .1, z: d * .38 }))
-    p.push(...columnParts(w * .3, d * .2, 11 + r() * 4, .9), ...pump(-w * .35, d * .4))
+    const ch = 11 + r() * 4, sh = 20
+    p.push(...columnParts(w * .3, d * .2, ch, .9), ...pump(-w * .35, d * .4))
+    // (two upright drums: the condenser's and the knock-out drum)
+    const d1 = [w * .18, -d * .33, 9, 1.1], d2 = [-w * .39, d * .24, 8, .9]
+    for (const [x, z, h, rr] of [d1, d2]) p.push(...columnParts(x, z, h, rr, { platforms: false }))
+    V.push({ x: w * .3, z: d * .2, r: .9, h: ch }, { x: w * .35, z: -d * .25, r: .9, h: sh }, ...[d1, d2].map(([x, z, h, rr]) => ({ x, z, h, r: rr })))
     for (const g of frameParts(w * .25, d * .3, [4, 8], { decks: [4] })) p.push(g.translate(-w * .25, 0, -d * .2 + .5))
     return p
   },
@@ -537,6 +600,39 @@ export function jettyModel() {
   for (const [x, z] of [[px0 + .5, pz0 + .5], [px1 - .5, pz0 + .5]]) { p.push(part(cyl(.12, .18, 9, 8), 0xbfc3c4, { x, z, y: DECK })); lm.push(part(box(.8, .3, .5), 0xffffff, { x, z, y: DECK + 9 })) }
   g.add(mesh(merge(p), MAT.vcShiny), mesh(merge(gl), MAT.glass, { shadow: false }), mesh(merge(lm), MAT.lamp, { shadow: false }))
   return { group: g, arms: { on, off } }
+}
+
+// ---------- the light on the ground at night ----------
+// warm pools of light (list: [{ x, z, r, k }], k its strength 0..1) laid flat at y, one mesh, added to what is under
+// it (additive), its opacity the night's (lightPools(...).userData.setNight(night))
+let poolTex = null
+function poolTexture() {
+  const N = 64, data = new Uint8Array(N * N * 4)
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const dx = (i + .5) / N * 2 - 1, dz = (j + .5) / N * 2 - 1, f = Math.max(0, 1 - (dx * dx + dz * dz)), a = f * f * f
+    const o = (j * N + i) * 4
+    data[o] = data[o + 1] = data[o + 2] = 255 * a; data[o + 3] = 255
+  }
+  const t = new THREE.DataTexture(data, N, N)
+  t.magFilter = t.minFilter = THREE.LinearFilter
+  t.needsUpdate = true
+  return t
+}
+export const POOL_GLOW = .32
+export function lightPools(list, y) {
+  const geo = merge(list.map(({ x, z, r, k = 1 }) => {
+    const g = new THREE.PlaneGeometry(2 * r, 2 * r).rotateX(-Math.PI / 2).translate(x, y, z), n = g.getAttribute('position').count
+    g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n * 3 }, (_, i) => [1, .74, .4][i % 3] * k), 3))
+    return g
+  }))
+  const mat = new THREE.MeshBasicMaterial({ map: poolTex ??= poolTexture(), vertexColors: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
+  mat.userData.noSnow = true
+  const m = new THREE.Mesh(geo, mat)
+  m.castShadow = m.receiveShadow = false
+  m.raycast = () => {}
+  m.visible = false
+  m.userData.setNight = night => { const o = POOL_GLOW * Math.max(0, Math.min(1, (night - .3) / .4)); mat.opacity = o; m.visible = o > .01 }
+  return m
 }
 
 // ---------- the staff car park's own lot is world/sites.js's (NESTE_LOT) ----------

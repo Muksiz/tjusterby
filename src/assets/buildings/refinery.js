@@ -229,10 +229,13 @@ export function sphereSet(list) {
   return mesh(merge(g), MAT.vcShiny)
 }
 
-// a tall stack: brown concrete tapering up, a sooty top, a light band and a platform near the top; h high
-export function stack(h) {
+// a tall stack (banded: red and white rings near its top): brown concrete tapering up, a sooty top, a light band and a platform near the top; h high
+export function stack(h, { banded = false } = {}) {
   const r0 = stackR(h), r1 = r0 * .72
+  // (banded: red and white rings over its top third, as tall stacks are marked for aircraft)
+  const bands = banded ? Array.from({ length: 5 }, (_, k) => { const y0 = h * (.6 + k * .06), t = (y0 - 0) / (h * .9), rr = r0 + (r1 - r0) * Math.min(1, t) + .03; return part(cyl(rr - .01, rr, h * .06, 14), k % 2 ? 0xf2f2ee : 0xc63a2c, { y: y0 }) }) : []
   return mesh(merge([
+    ...bands,
     part(cyl(r1, r0, h * .9, 14), CONC), part(cyl(r1 * 1.01, r1 * 1.02, h * .1, 14), SOOT, { y: h * .9 }),
     part(cyl(r1 * 1.08, r1 * 1.08, h * .015, 14), 0xc9c2b6, { y: h * .55 }),
     // the platform (STACK_DECK up) and its railing, open

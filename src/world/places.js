@@ -15,9 +15,12 @@ import {
 } from '../assets/buildings/refinery.js'
 import {
   sitePaving, fenceParts, fenceFabricMat, gateModel, terminalModel, unitParts, buildingParts, coolerParts, bulletParts,
-  nameSign,
+  nameSign, lightPools, mazeMeshes,
 } from '../assets/buildings/refinerysite.js'
-import { rackRuns, bundFloor, workersOut, flareLook, barStep, ROADS, fenceRuns, unitHut, MAST_H, CDU_K, BAR_NEAR, BAY_X } from './refineryplan.js'
+import { rackRuns, bundFloor, workersOut, flareLook, barStep, ROADS, fenceRuns, unitHut, MAST_H, CDU_K, BAR_NEAR, BAY_X, BAYS, TIER, stackR } from './refineryplan.js'
+
+// the stacks banded red and white (by their place in STACKS), and how far apart the lamps under the racks are
+const BANDED = [0, 3], RACK_LAMP = 14
 import { workers as workerMesh } from '../assets/people/worker.js'
 import { WIND } from './particles.js'
 import { ROAD_UP } from './ground.js'
@@ -96,11 +99,19 @@ export function buildRefinery(scene, plan, heightAt, emit, { sign = null } = {})
   g.add(tankFarm(plan.tanks.map((t, i) => ({ ...t, y: floors[t.bund].y, color: t.roof === 'float' ? 0xe4e6e3 : TANK_WHITES[i % TANK_WHITES.length] }))))
   g.add(sphereSet(plan.spheres.map(s => ({ ...s, y: heightAt(s.x, s.z) }))))
   // everything else of steel and concrete in one mesh, the windows in one, the lamps in one
-  const steel = [...fence.steel], glass = [], lamps = []
+  const steel = [...fence.steel], glass = [], lamps = [], red = []
   steel.push(...bulletParts(plan.bullets.map(b => ({ ...b, y: heightAt(b.x, b.z) }))))
+  const pipes = []
   for (const u of plan.units) {
-    steel.push(...unitParts(u).map(q => q.translate(u.x, heightAt(u.x, u.z) + .1, u.z)))
+    const uy = heightAt(u.x, u.z) + .1, up = unitParts(u), at = q => q.translate(u.x, uy, u.z)
+    steel.push(...up.map(at)); lamps.push(...up.lamps.map(at)); red.push(...up.red.map(at))
+    for (const q of up.pipes) pipes.push({ ...q, pts: q.pts.map(([x, y, z]) => [x + u.x, y + uy, z + u.z]) })
   }
+  // (the units' tangles of pipes, all of them in three instanced meshes)
+  g.add(...mazeMeshes(pipes))
+  // night: a lamp on each tank's rim and on top of each sphere, a red light on each stack's top
+  for (const t of plan.tanks) lamps.push(part(box(.3, .3, .3), 0xffffff, { x: t.x + t.r * .7, z: t.z - t.r * .7, y: floors[t.bund].y + t.h + .2 }))
+  for (const sp of plan.spheres) lamps.push(part(box(.4, .3, .4), 0xffffff, { x: sp.x, z: sp.z, y: heightAt(sp.x, sp.z) + 2 * sp.r + 1.9 }))
   const signs = []
   const house = b => {
     const by = heightAt(b.x, b.z), { body, glass: gl, lamps: lm, sign: sg } = buildingParts(b), a = b.a ?? 0
@@ -122,6 +133,11 @@ export function buildRefinery(scene, plan, heightAt, emit, { sign = null } = {})
       ry = Math.max(ry, heightAt(run.from[0] + (run.to[0] - run.from[0]) * t, run.from[1] + (run.to[1] - run.from[1]) * t))
     }
     steel.push(...rackParts(path, { loop, drop: true }).map(q => q.translate(0, ry, 0)))
+    // (a lamp under its top tier every RACK_LAMP along it)
+    for (const run of rackRuns(path)) for (let s = 4; s < run.len - 2; s += RACK_LAMP) {
+      const u = s / run.len
+      lamps.push(part(box(.5, .12, .3), 0xffffff, { x: run.from[0] + (run.to[0] - run.from[0]) * u, z: run.from[1] + (run.to[1] - run.from[1]) * u, y: ry + TIER[1] - .95 }))
+    }
   }
   // the light masts: a pole, a head and its ring of lamps
   for (const [x, z] of plan.masts) {
@@ -132,9 +148,10 @@ export function buildRefinery(scene, plan, heightAt, emit, { sign = null } = {})
   // tall stacks (the first one smokes)
   const smokes = []
   plan.stacks.forEach(([x, z, h], i) => {
-    const sy = heightAt(x, z), m = stack(h)
+    const sy = heightAt(x, z), m = stack(h, { banded: BANDED.includes(i) })
     m.position.set(x, sy, z)
     g.add(m)
+    for (const f of [.55, 1]) red.push(part(box(.4, .4, .4), 0xffffff, { x: x + (f < 1 ? stackR(h) * .95 : 0), z, y: sy + h * f + (f < 1 ? 0 : .05) }))
     if (i === 0 && emit) smokes.push(emit.add({ x, y: sy + h + .5, z, rate: 2.2, size: 6, grow: 22, life: 7, color: 0xe8ebec, rise: 5, drift: 2.5 }))
   })
   // the crude unit's heater stack, and steam off the cooling tower
@@ -142,7 +159,16 @@ export function buildRefinery(scene, plan, heightAt, emit, { sign = null } = {})
   const [hx, hz, hh] = HEATER_STACK
   if (emit) smokes.push(emit.add({ x: px + hx * CDU_K, y: py + hh * CDU_K + .5, z: pz + hz * CDU_K, rate: .7, size: 3, grow: 10, life: 4, color: 0xf4f6f6, rise: 4, drift: 2 }))
   for (const c of plan.coolers) if (emit) smokes.push(emit.add({ x: c.x, y: heightAt(c.x, c.z) + c.h + 2.5, z: c.z, rate: 1.4, size: 5, grow: 14, life: 4, color: 0xfafafa, rise: 3, drift: 2, alpha: .55 }))
-  g.add(mesh(merge(steel), MAT.vcShiny), mesh(merge(glass), MAT.glass, { shadow: false }), mesh(merge(lamps), MAT.lamp, { shadow: false }), ...signs)
+  g.add(mesh(merge(steel), MAT.vcShiny), mesh(merge(glass), MAT.glass, { shadow: false }), mesh(merge(lamps), MAT.lamp, { shadow: false }), mesh(merge(red), MAT.red, { shadow: false }), ...signs)
+  // the light on the ground round the masts, under the canopies, in the units and before the buildings' doors
+  const pools = lightPools([
+    ...plan.masts.map(([x, z]) => ({ x, z, r: 17, k: 1 })),
+    ...plan.units.map(u => ({ x: u.x, z: u.z, r: Math.max(u.w, u.d) * .62, k: .7 })),
+    ...plan.buildings.map(b => ({ x: b.x + Math.sin(b.a ?? 0) * (b.d / 2 + 2), z: b.z + Math.cos(b.a ?? 0) * (b.d / 2 + 2), r: 6, k: .8 })),
+    ...BAYS.map(z => ({ x: BAY_X, z, r: 7, k: .9 })),
+    { x: plan.gate.x + 8, z: plan.gate.z, r: 13, k: 1 },
+  ], y + .2)
+  g.add(pools)
   const crew = workerMesh(plan.workers(heightAt))
   g.add(crew)
   // Flare stack, 3-layer teardrop flame (burns after dark only), PointLight glow, smoke and sparks
@@ -181,6 +207,7 @@ export function buildRefinery(scene, plan, heightAt, emit, { sign = null } = {})
   const update = (t, night, still = false, trucks = null) => {
     const dt = Math.min(.1, Math.max(0, t - last)); last = t
     crew.visible = workersOut(night)
+    pools.userData.setNight(night)
     const F = flareLook(night, still ? 0 : t, WIND)
     fire.update({ ...F, t: still ? 0 : t })
     glow.intensity = 3200 * F.glow
@@ -199,7 +226,7 @@ export function buildRefinery(scene, plan, heightAt, emit, { sign = null } = {})
     }
   }
   update(0, 0, true)
-  return { group: g, crew, fire, glow, smokes, flareSmoke, sparks, gate, terminal, update }
+  return { group: g, crew, fire, glow, smokes, flareSmoke, sparks, gate, terminal, pools, update }
 }
 // is a truck (an object, or a fleet's item with its obj) within BAR_NEAR of a barrier, in its lane? Is one standing at
 // a bay?
