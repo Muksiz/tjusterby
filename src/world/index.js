@@ -401,7 +401,7 @@ export async function createWorld(container, hooks, opts = {}) {
     return figure
   })
   // Sköldvik oil refinery (refinery.js + places.js): full reworked plant, animated flare, stacks, workers and entrance sign
-  const refinery = buildRefinery(scene, refPlan, L.height, emit, { sign: { at: SITES.refSign, a: refSignA }, low: curQuality === 'low' })
+  const refinery = buildRefinery(scene, refPlan, L.height, emit, { sign: { at: SITES.refSign, a: refSignA } })
   // (built on its embankment: under the track the ground is the bank's top, so buildRail lays a deck only on the viaducts,
   // and the shoulder slopes from it down to the real ground, railBankW out)
   L.map.railBankW = 13
@@ -599,10 +599,10 @@ export async function createWorld(container, hooks, opts = {}) {
     return { x: wx, y: 0, z: wz, dx: sx - wx, dz: sz - wz, color, w, len }
   }
   // (the flares', each from the shore between it and the harbour)
-  const flareLights = !port ? [] : refPlan.flares.flatMap(([fx, fz]) => {
+  const flareLights = !port ? [] : refPlan.flares.flatMap(([fx, fz], flare) => {
     const l = Math.hypot(port.pier.x - fx, port.pier.z - fz) || 1, dx = (port.pier.x - fx) / l, dz = (port.pier.z - fz) / l
     const e = waterEdge(water, fx, fz, dx, dz, l + 60)
-    return e ? [{ x: e.x, y: 0, z: e.z, dx, dz, color: 0xff8a2a, w: 4, len: 40 }] : []
+    return e ? [{ x: e.x, y: 0, z: e.z, dx, dz, color: 0xff8a2a, w: 4, len: 40, flare }] : []
   })
   const SHIP_LIGHTS = shipLights(HULL)
   const waterLights = [
@@ -617,6 +617,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const streaks = buildWaterLights(waterLights, { depth: waterLook.depth, ripples: waterLook.ripples })
   scene.add(streaks.mesh)
   let shipX = NaN, shipZ = NaN, doused = false
+  const flareLit = flareLights.map(() => -1)
   // (the lights move with the ship, and go out with the flare and under Hammars' flood)
   function tendStreaks() {
     if (tanker) {
@@ -632,6 +633,13 @@ export async function createWorld(container, hooks, opts = {}) {
           streaks.set(shipAt + i, on ? l : null)
         }
       }
+    }
+    // (the flares burn in turn: the streak of the one that does, growing and shrinking with its flame)
+    for (let i = 0; i < flareLights.length; i++) {
+      const l = flareLights[i], lit = l.flare === refinery.burning.i ? Math.round(refinery.burning.flame * 20) / 20 : 0
+      if (lit === flareLit[i]) continue
+      flareLit[i] = lit
+      streaks.set(flareAt + i, lit ? { ...l, w: l.w * lit, len: l.len * lit } : null)
     }
     const under = !!flood?.done
     if (under !== doused) {
