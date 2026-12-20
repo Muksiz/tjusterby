@@ -1,4 +1,4 @@
-import { musicStart, forestStart, unlockAt, keysIn, approachAt, forestTime } from './film.js'
+import { musicStart, forestStart, keysIn, approachAt, forestTime } from './film.js'
 import { gust, walkProgress } from './art/openingTiming.js'
 
 const SFX_BASE = '/cinematics/trailer/sfx/'
@@ -12,11 +12,10 @@ const CLIPS = [
   'snow-shifts',
   'keys-jingle',
   'car-alarm',
-  'car-unlock',
 ]
 
 // Renders the intro-only CC0 soundscape (`presents` tail and `awaken`) into a stereo
-// AudioBuffer at `rate` Hz. The music plays alone after the unlock.
+// AudioBuffer at `rate` Hz. It ends on the song's first note: from there the music plays alone.
 export async function renderIntroFoley(rate = 48000) {
   const introEnd = musicStart
   const ctx = new OfflineAudioContext(2, Math.ceil(introEnd * rate), rate)
@@ -161,8 +160,6 @@ export async function renderIntroFoley(rate = 48000) {
     stormGain.gain.linearRampToValueAtTime(0.0001, t1)
   }
 
-  // The latch transient starts 0.22 seconds into the recording.
-  oneshot('car-unlock', unlockAt - 0.22, { gain: 1.15, pan: 0.12 })
   const approach = aw0 + approachAt
   const keys = aw0 + (17.52 - keysIn)
   looped('breath-heavy', aw0, introEnd, { gain: 0.22, fadeIn: 0.25, fadeOut: 0.35 })
@@ -172,10 +169,10 @@ export async function renderIntroFoley(rate = 48000) {
   oneshot('snow-shifts', approach - 0.45, { offset: 6.4, dur: 0.75, gain: 0.34, pan: 0.14 })
   looped('snow-steps', approach, introEnd, { offset: 12.4, gain: 0.74, rate: 1.12, fadeOut: 0.18 })
 
-  // The alarm starts when the car comes into view.
+  // The alarm starts when the car comes into view and is cut off with the picture, mid-beep.
   if (bank['car-alarm']) {
     const aStart = approach
-    const aEnd = unlockAt - 0.08
+    const aEnd = introEnd
     const src = ctx.createBufferSource()
     src.buffer = bank['car-alarm']
     src.loop = true
@@ -190,7 +187,7 @@ export async function renderIntroFoley(rate = 48000) {
     src.connect(lp).connect(g).connect(master)
 
     const step = 0.05
-    for (let tAbs = aStart; tAbs < aEnd - 0.08; tAbs += step) {
+    for (let tAbs = aStart; tAbs < aEnd - 0.01; tAbs += step) {
       const tRel = tAbs - aStart
       const w = walkProgress(forestTime(tAbs - aw0))
       const introFade = Math.min(1, tRel / 0.4)
@@ -199,9 +196,8 @@ export async function renderIntroFoley(rate = 48000) {
       lp.frequency.setValueAtTime(cut, tAbs)
       g.gain.setValueAtTime(distGain, tAbs)
     }
-    g.gain.linearRampToValueAtTime(0.0001, aEnd)
     src.start(aStart, 0.05)
-    src.stop(aEnd + 0.03)
+    src.stop(aEnd)
   }
 
   return ctx.startRendering()

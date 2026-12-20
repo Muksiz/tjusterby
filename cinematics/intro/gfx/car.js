@@ -192,7 +192,7 @@ function wheel(mats) {
   return g
 }
 
-export function buildCar({ env }) {
+export function buildCar({ env, antenna = true }) {
   const car = new THREE.Group(), body = new THREE.Group()
   car.add(body)
   const mats = {
@@ -307,7 +307,7 @@ export function buildCar({ env }) {
   body.add(new THREE.Mesh(merge([
     ...[1, -1].map(sd => [put(new THREE.SphereGeometry(.055, 16, 10), { x: .38, y: 1.08, z: sd * .98, sx: 1.7, sy: .9 }), put(CY(.012, .016, .1, 8), { x: .4, y: 1.0, z: sd * .95, rz: sd * .3 })]).flat(),
     ...[1, -1].map(sd => put(RB(.14, .025, .02, .008), { x: -.55, y: .9, z: sd * (hw(-.55) + .01) })),
-    put(CY(.003, .005, .75, 5), { x: 1.85, y: 1.2, z: .74, rz: -.1 }),
+    ...(antenna ? [put(CY(.003, .005, .75, 5), { x: 1.85, y: 1.2, z: .74, rz: -.1 })] : []),
     put(CY(.045, .045, .015, 18).rotateX(Math.PI / 2), { x: -1.55, y: .92, z: -(hw(-1.55) + .006) }),
   ]), mats.chrome))
   body.add(new THREE.Mesh(merge([1, -1].map(sd => put(B(.02, .012, .55), { x: .64, y: 1.012, z: sd * .3 - .05, ry: .12 }))), mats.black))

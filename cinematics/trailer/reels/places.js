@@ -2,9 +2,9 @@
 // Sköldvik, and three interiors with nobody in them.
 import { mood, tiles, gloss } from '../art/dream.js'
 import { throne } from '../art/table.js'
-import { tractor, lorry, highway, refinery, auto } from '../art/transport.js'
-import { eagle, terminal } from '../art/port.js'
-import { harbour } from '../art/municipality.js'
+import { tractor, lorry, highway, auto } from '../art/transport.js'
+import { trTrain } from '../art/trTrain.js'
+import { skoldvik } from '../art/skoldvik.js'
 import { cabriolet } from '../art/cabriolet.js'
 import { granite } from '../art/village.js'
 import { ground, conifer, spruceGeometry } from '../art/trees.js'
@@ -23,7 +23,6 @@ import {
   range,
   node,
   slab,
-  oval,
   drum,
   rod,
   tube,
@@ -358,8 +357,8 @@ function cutting(env) {
 
 // The driver in a convertible crosses the bridge. Sköldvik lies on the other side of the water.
 function drift(env) {
-  const p = env.set('amber', 'sea', 14, 175)
-  mood(env, 'golden', 0.0032)
+  const p = env.set('amber', 'sea', 14, 430)
+  mood(env, 'golden', 0.0024)
   const U = env.sky.uniforms
   U.uZenith.value.setHex(0x3f5e84)
   U.uHorizon.value.setHex(0xd4b68c)
@@ -398,26 +397,12 @@ function drift(env) {
     tube(p, steel, 0.05, [x, deck + 7.9, -5.15], [x, deck + 8.3, -4.7], [x, deck + 8.4, -3.2])
     slab(p, iron, x, deck + 8.38, -3, 0.2, 0.08, 0.7)
   }
-  // the far shore
-  const bank = node(p, 0, 0, -104)
-  const turf = ground(0x4c5a2b, 0x66703c, 0x857c50)
-  oval(bank, turf, 0, -1.2, -16, 118, 3.4, 24)
-  slab(bank, concrete, -4, 0.2, 2, 92, 2, 9)
-  const plant = node(bank, -4, 1, -6)
-  plant.scale.setScalar(1.15)
-  refinery(plant)
-  harbour(plant)
-  terminal(plant)
-  const more = node(bank, 36, 1, -22)
-  more.scale.setScalar(0.8)
-  refinery(more)
-  const flame = range(2, (i) =>
-    oval(plant, lit(i ? 0xffe3b0 : 0xff9f4a, 1.6), -8, 24.8, 0, 0.5 - 0.22 * i, 1.1 - 0.4 * i, 0.5 - 0.22 * i),
-  )
+  // Sköldvik, far off on its own low shore, with the forest behind it
+  const bank = node(p, 10, 0.6, -300)
+  slab(bank, ground(0x4c5a2b, 0x66703c, 0x857c50), 0, -1.6, -6, 520, 3, 246)
+  const burn = skoldvik(bank)
+  env.far = 720
   const smoke = range(26, () => mist(p, 0x8f8a86, 0, 0, 0, 1, 1, 0.1))
-  const ship = node(p, 34, 0, -78)
-  ship.scale.setScalar(0.62)
-  eagle(ship)
   for (const [x, z, w, s] of [
     [-62, -38, 9, 1],
     [58, -46, 7, 4],
@@ -432,14 +417,13 @@ function drift(env) {
     car.position.y = deck - 0.4 + 0.004 * cos(t * 19) + 0.008 * sin(t * 4)
     car.position.z = 1.9
     spin(x)
-    flame.forEach((f, i) => f.scale.set(0.5 - 0.2 * i, (1.1 - 0.4 * i) * (1 + 0.14 * sin(t * 7 + i)), 0.5))
+    burn(t)
     smoke.forEach((m, i) => {
       const a = (i / 26 + t * 0.03) % 1
-      m.position.set(-32 + 42 * a, 32 + 15 * a ** 0.7, -112)
+      m.position.set(-136 + 60 * a, 36 + 24 * a ** 0.7, -306)
       m.scale.setScalar(3 + 15 * a)
       m.material.opacity = 0.11 * (1 - a) * Math.min(1, a * 8)
     })
-    ship.position.x = 40 - 6 * u
     drive(t, -0.43 * sin(PI * E(u, 0.13, 0.58)))
     // Linger by the window, then crane out to the whole bay.
     if (u < 0.5) shot(cam, [x + 3.1 - 4 * u, 9.12, 4.35 + u], [x, 8.74, 2.1], 34)
@@ -450,7 +434,7 @@ function drift(env) {
   }
 }
 
-// Platform 1 at Tjusterby C, under the ground. The escalators run; the train is not due yet.
+// Platform 1 at Tjusterby C, under the ground. The escalators run, nobody waits, and the 22:16 comes in.
 function station(env) {
   const p = env.set('room', 'inside')
   mood(env, 'pale', 0.013)
@@ -540,6 +524,61 @@ function station(env) {
   hand(13 / 60, 0.23, 0.013)
   const second = node(clock, 0, 0, 0.022)
   slab(second, red, 0, 0.09, 0, 0.006, 0.28, 0.002)
+  // Where the platform ends the track goes on into the rock, round a bend, lamp after lamp.
+  const mouth = -62, mid = 5.45, half = 1.95, spring = 2.5
+  const rock = new T.Shape()
+  rock.moveTo(-4.2, -1.2)
+  rock.lineTo(7.7, -1.2)
+  rock.lineTo(7.7, 5.2)
+  rock.lineTo(-4.2, 5.2)
+  const bore = new T.Path()
+  bore.moveTo(mid - half, -1.15)
+  bore.lineTo(mid - half, spring)
+  bore.absarc(mid, spring, half, PI, 0, true)
+  bore.lineTo(mid + half, -1.15)
+  rock.holes.push(bore)
+  form(p, new T.ShapeGeometry(rock, 32), finish(0x8f928c, 0.9), 0, 0, mouth)
+  // (the station's pale haze stops at the mouth)
+  const dim = (c, r = 0.9, m = 0) => finish(c, r, m, { fog: false, side: T.DoubleSide })
+  const bend = (d) => mid - 0.0032 * d * d
+  const lining = [[-1, -1.15], [-1, 0.2], [-1, spring], ...range(13, (i) => [-cos((i + 1) * PI / 14), spring + half * sin((i + 1) * PI / 14)]), [1, spring], [1, 0.2], [1, -1.15]]
+  form(p, surface(lining.length - 1, 60, (a, b) => {
+    const [x, y] = lining[Math.round(a * (lining.length - 1))]
+    return [bend(110 * b) + half * x, y, mouth - 110 * b]
+  }), dim(0x4a4c4a))
+  form(p, surface(1, 60, (a, b) => [bend(110 * b) + half * (2 * a - 1), -1.06, mouth - 110 * b]), dim(0x2c2b29))
+  const run = (x, y) => range(23, (i) => [bend(i * 5) + x, y, mouth + 0.2 - i * 5])
+  for (const x of [-0.8, 0.65]) tube(p, dim(0x9aa0a2, 0.3, 0.7), 0.05, ...run(x, -0.9))
+  instances(p, box, dim(0x55524c), 150, (o, i) => {
+    const d = i * 0.68
+    o.position.set(bend(d) - 0.05, -1.01, mouth - d)
+    o.scale.set(2.5, 0.1, 0.24)
+  })
+  range(12, (i) => {
+    const d = 4 + i * 8
+    const glow = lit(0xffd9a0, 1.1)
+    glow.fog = false
+    slab(p, glow, bend(d) + half - 0.08, 1.5, mouth - d, 0.06, 0.14, 0.5)
+    if (i < 5) light(p, 0xffc98a, 5, bend(d) + half - 0.5, 1.5, mouth - d)
+  })
+  const { train, cars } = trTrain(p)
+  const beam = light(train, 0xfff0d0, 26, 2.5, 0.8, 0)
+  for (const z of [-12, -28, -44]) light(p, 0xf2f4ea, 9, 2.6, 3.6, z)
+  // the nose at z; each car follows the track round the bend
+  const trackAt = (z) => (z > mouth ? mid - 0.075 : bend(mouth - z) - 0.075)
+  const pull = (z) => {
+    for (const car of cars) {
+      car.userData.back ??= car.position.x
+      const at = z + car.userData.back,
+        half = car.userData.half
+      const x0 = trackAt(at + half), x1 = trackAt(at - half)
+      car.position.set(at, -0.5, -(x0 + x1) / 2)
+      car.rotation.y = Math.atan2(x0 - x1, 2 * half)
+    }
+    beam.position.set(z + 2.5, 0.8, -trackAt(z))
+  }
+  train.rotation.y = -PI / 2
+  train.position.y = -0.85
   // three escalators up to the daylight
   const rise = node(p, -0.2, 0, -27)
   const treads = range(3, (k) => {
@@ -565,6 +604,7 @@ function station(env) {
   const o = new T.Object3D()
   return (cam, u, t) => {
     second.rotation.z = -(Math.floor(t) / 60) * tau
+    pull(mix(-60, -9, 1 - (1 - u) ** 1.7))
     treads.forEach((mesh, k) => {
       const way = k === 1 ? -1 : 1
       for (let i = 0; i < 44; i++) {
@@ -772,20 +812,40 @@ function carpark(env) {
       if (i === -14) slab(p, line, 0, 0.028, z, 75.6, 0.004, 0.1)
     }
   const stores = [
-    [-16, 21, 8, 0xcac6bb, '#a33a2c', 'KORVKUNGEN'],
-    [5, 19, 7.4, 0xb9b3a5, '#2a5a92', 'BYGG-BOSSE'],
-    [22, 13, 6.2, 0xbfc4c6, '#20386f', 'MOTONET'],
+    [-16, 21, 9, 0xe9e6df, '#d63f2e', 'KORVKUNGEN'],
+    [5, 19, 8.2, 0xd9d2c4, '#2f6fb3', 'BYGG-BOSSE'],
+    [22, 13, 6.8, 0xe4e7ea, '#1f3f8f', 'MOTONET'],
   ]
   for (const [x, w, h, wall, paint, name] of stores) {
     const s = node(p, x, 0, -24)
-    const metal = finish(wall, 0.6, 0.2)
-    slab(s, metal, 0, h / 2, -8, w, h, 16)
-    instances(s, box, metal, Math.round(w / 0.3), (o, i) => {
-      o.position.set((i + 0.5) * 0.3 - w / 2, h / 2 + 1.6, 0.02)
-      o.scale.set(0.05, h - 3.4, 0.05)
-    })
-    slab(s, iron, 0, h + 0.1, -8, w + 0.2, 0.24, 16.2)
-    slab(s, finish(paint, 0.5), 0, h - 1.2, 0.1, w * 0.72, 1.7, 0.24)
+    // The game's storefronts (src/assets/buildings/kungsporten.js): a plain box, a fascia from end to end, a canopy.
+    // Closed: behind the glass a deep dark shop, where you can just make out the nearest shelves.
+    const skin = finish(wall, 0.75), open = w * 0.8, sill = 0.3, lintel = 2.9, side = (w - open) / 2
+    slab(s, skin, 0, (h + lintel) / 2, -8, w, h - lintel, 16)
+    slab(s, skin, 0, sill / 2, -8, w, sill, 16)
+    for (const f of [-1, 1]) slab(s, skin, f * (w - side) / 2, h / 2, -8, side, h, 16)
+    const gloom = finish(0x23262b, 0.95)
+    slab(s, gloom, 0, 1.6, -15.6, open, 2.6, 0.2)
+    slab(s, gloom, 0, sill + 0.01, -7.8, open, 0.02, 15.4)
+    slab(s, gloom, 0, lintel - 0.01, -7.8, open, 0.02, 15.4)
+    const goods = rng(name.length * 7 + 1)
+    const rows = Math.floor(open / 2.7)
+    for (let i = 0; i < rows; i++) {
+      const at = (i - (rows - 1) / 2) * 2.7
+      for (const y of [0.45, 0.95, 1.45, 1.95]) slab(s, 0x4a4d50, at, y, -5.6, 0.9, 0.04, 6)
+      slab(s, 0x3a3d40, at, 1.2, -5.6, 0.05, 1.7, 6)
+      for (let k = 0; k < 16; k++)
+        slab(s, [0x6a4038, 0x3f5568, 0x77705c, 0x46584a][k % 4], at + (goods() - 0.5) * 0.4, 0.65 + 0.5 * (k % 4), -2.75 - (k >> 2) * 0.8, 0.3 + 0.25 * goods(), 0.24 + 0.14 * goods(), 0.5)
+    }
+    slab(s, 0x53575a, open * 0.3, 0.8, -1.7, 1.8, 0.95, 0.6)
+    slab(s, lit(0x3f9a68, 0.5), -open * 0.28, 2.6, -15.4, 0.7, 0.24, 0.04)
+    light(s, 0xa9bccb, 1.6, 0, 2.5, -3)
+    form(s, new T.PlaneGeometry(open, lintel - sill), finish(0x6f8796, 0.12, 0.2, { transparent: true, opacity: 0.2, depthWrite: false }), 0, (sill + lintel) / 2, 0.01)
+    const posts = Math.round(open / 2.1)
+    for (let i = 0; i <= posts; i++) slab(s, iron, (i / posts - 0.5) * open, (sill + lintel) / 2, 0.02, 0.07, lintel - sill, 0.09)
+    for (const y of [sill, 2.35, lintel]) slab(s, iron, 0, y, 0.02, open, 0.07, 0.09)
+    slab(s, 0x7c7f80, 0, h + 0.1, -8, w + 0.2, 0.3, 16.2)
+    slab(s, new T.MeshBasicMaterial({ color: new T.Color(paint).multiply(new T.Color(0xe0e0e0)) }), 0, h - 0.85, 0.05, w + 0.3, 1.9, 0.3)
     const face = bitmap(2048, 256, (g, W, H) => {
       g.fillStyle = paint
       g.fillRect(0, 0, W, H)
@@ -798,17 +858,13 @@ function carpark(env) {
     })
     form(
       s,
-      new T.PlaneGeometry(w * 0.7, 1.5),
+      new T.PlaneGeometry(w * 0.8, w * 0.1),
       new T.MeshBasicMaterial({ map: face, color: 0xe0e0e0 }),
       0,
-      h - 1.2,
-      0.235,
+      h - 0.85,
+      0.21,
     )
-    slab(s, lit(0xecd6a8, 0.44), 0, 1.6, 0.02, w * 0.6, 2.9, 0.06)
-    for (let i = 0; i <= 8; i++) slab(s, iron, (i / 8 - 0.5) * w * 0.6, 1.6, 0.08, 0.07, 2.95, 0.08)
-    slab(s, iron, 0, 2.45, 0.08, w * 0.6, 0.06, 0.08)
-    slab(s, finish(paint, 0.6), 0, 3.25, 1.2, w * 0.66, 0.2, 2.5)
-    light(s, 0xffdba4, 19, 0, 2.2, 2.4)
+    slab(s, finish(paint, 0.6), 0, 3.35, 1.15, w * 0.9, 0.27, 2.3)
   }
   const posts = [-24, -8, 8, 24].map((x) => [x, -1.5]).concat([-30, -17, 9.5, 24].map((x) => [x, 10.4]))
   posts.forEach(([x, z], i) => {
@@ -824,20 +880,6 @@ function carpark(env) {
   const { car } = auto(p, 0)
   car.position.set(4.05, 0.03, 4)
   car.rotation.y = PI / 2
-  const shelter = node(p, -9.45, 0, -7.6)
-  for (const x of [-1.1, 1.1]) for (const z of [-2, 2]) drum(shelter, steel, x, 1.1, z, 0.04, 2.2)
-  slab(shelter, finish(0x9fb3ba, 0.1, 0.1, { transparent: true, opacity: 0.3 }), 0, 2.24, 0, 2.6, 0.04, 4.6)
-  for (let i = 0; i < 9; i++) {
-    const c = node(shelter, 0, 0, 1.6 - i * 0.28)
-    for (const s of [-1, 1]) {
-      rod(c, steel, 0.012, [s * 0.25, 0.14, 0.4], [s * 0.28, 0.98, 0.5])
-      rod(c, steel, 0.012, [s * 0.25, 0.5, -0.35], [s * 0.28, 0.98, 0.5])
-      rod(c, steel, 0.012, [s * 0.25, 0.14, -0.35], [s * 0.25, 0.14, 0.4])
-      drum(c, black, s * 0.25, 0.06, 0.35, 0.06, 0.03, 'x')
-    }
-    for (let k = 0; k < 6; k++) rod(c, steel, 0.006, [-0.25, 0.4 + k * 0.1, -0.3], [0.25, 0.4 + k * 0.1, -0.3])
-    rod(c, red, 0.018, [-0.28, 0.99, 0.5], [0.28, 0.99, 0.5])
-  }
   return (cam, u, t) => {
     glide(cam, [[-11, 2.1, 19], [0, 3.1, -14], 43, 0], [[-6.5, 4.2, 17.5], [2, 2.9, -14], 43, 0], E(u, -0.25, 1.25))
     breathe(cam, t, 0.5)

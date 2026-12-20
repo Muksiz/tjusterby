@@ -1,5 +1,4 @@
 import { loadGallery } from './art/gallery.js'
-import '@fontsource/alfa-slab-one/400.css'
 import '@fontsource/inter/500.css'
 import '@fontsource/inter/600.css'
 import '@fontsource/rubik/600.css'
@@ -47,31 +46,18 @@ const grade = {
  }`,
 }
 // Drawn at the size of the picture, one texel to a pixel, so nothing resamples the letters.
-function lettering(title, width, height) {
+function lettering(words, width, height) {
   const map = bitmap(width, height, (g, w, h) => {
     g.fillStyle = '#000'
     g.fillRect(0, 0, w, h)
     g.textBaseline = 'middle'
     g.textAlign = 'center'
-    if (title) {
-      // Echo the game's slab-serif masthead over the last guitar notes.
-      g.font = '400 ' + h * 0.134 + 'px "Alfa Slab One"'
-      g.fillStyle = '#fff5db'
-      g.fillText('Tjusterby', w / 2, h * 0.455)
-      g.font = '600 ' + h * 0.046 + 'px Inter'
-      const spacing = h * 0.038
-      g.letterSpacing = spacing + 'px'
-      g.fillStyle = '#e2bb79'
-      g.fillText('TYCOON', (w + spacing) / 2, h * 0.596)
-      for (const side of [-1, 1]) g.fillRect(w / 2 + side * h * 0.237, h * 0.596, side * h * 0.115, h * 0.002)
-      return
-    }
     g.font = '500 ' + h * 0.037 + 'px Inter'
     const track = h * 0.0165
     g.letterSpacing = track + 'px'
     g.fontKerning = 'normal'
     g.fillStyle = '#f1efea'
-    g.fillText('GUPI GAMES PRESENTS', w / 2 + track / 2, h / 2)
+    g.fillText(words, w / 2 + track / 2, h / 2)
   })
   map.magFilter = map.minFilter = T.NearestFilter
   map.generateMipmaps = false
@@ -97,7 +83,6 @@ export async function init({ width, height }) {
     loadMap(),
     loadPainting(),
     document.fonts.load('600 96px Rubik'),
-    document.fonts.load('400 96px "Alfa Slab One"'),
     ...['500', '600'].map((w) => document.fonts.load(w + ' 96px Inter')),
   ])
   const renderer = new T.WebGLRenderer({ preserveDrawingBuffer: true, powerPreference: 'high-performance' })
@@ -109,7 +94,7 @@ export async function init({ width, height }) {
   const cam = new T.PerspectiveCamera(33, width / height, 0.013, 460)
   const screen = new T.Scene(),
     flat = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 3)
-  const deck = { presents: lettering(false, width, height), title: lettering(true, width, height) }
+  const deck = { presents: lettering('GUPI GAMES PRESENTS', width, height), title: lettering('TJUSTERBY TYCOON', width, height) }
   const card = new T.MeshBasicMaterial({ map: deck.presents, toneMapped: false })
   const plane = new T.Mesh(new T.PlaneGeometry(2, 2), card)
   plane.position.z = -1

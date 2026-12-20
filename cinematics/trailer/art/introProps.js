@@ -246,13 +246,6 @@ export function whiskeyBottle(parent) {
     transparent: true,
     opacity: 0.65,
   })
-  const dregsMat = new T.MeshPhysicalMaterial({
-    color: 0xa84f10,
-    roughness: 0.16,
-    metalness: 0.05,
-    transparent: true,
-    opacity: 0.62,
-  })
   const labelMat = finish(0xffffff, 0.78, 0.02, { map: whackLabelTex() })
   const foilMat = finish(0xffffff, 0.4, 0.18, { map: neckFoilTex() })
   const capMat = finish(0x16191e, 0.42, 0.16)
@@ -265,10 +258,8 @@ export function whiskeyBottle(parent) {
   form(bottle, squareBottleGeo(0.026 * S, 0.212 * S, 0.056 * S, 0.056 * S, 32), glass)
   form(bottle, squareBottleGeo(0.212 * S, 0.272 * S, 0.056 * S, 0.021 * S, 32), glass)
   form(bottle, new T.CylinderGeometry(0.02 * S, 0.023 * S, 0.042 * S, 24).translate(0, 0.29 * S, 0), glass)
-  // Seal the thick base of the bottle. A thin amber residue catches the
-  // light inside its lower edge as the viewer sits up.
+  // Seal the thick base of the bottle. It is empty to the last drop.
   slab(bottle, heavyGlass, 0, 0.012 * S, 0, 0.108 * S, 0.024 * S, 0.108 * S, 0.011 * S)
-  oval(bottle, dregsMat, 0, 0.032 * S, 0.041 * S, 0.043 * S, 0.014 * S, 0.006 * S)
   // Wrap-around matte "Whack Daniel's" label.
   form(bottle, squareBottleGeo(0.046 * S, 0.198 * S, 0.0574 * S, 0.0574 * S, 32), labelMat)
   // Neck foil & ridged screw cap.

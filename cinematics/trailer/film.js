@@ -1,24 +1,15 @@
-// Play The Boys of Summer in three beat-locked passages for a tight 2:03 cut.
+// The Boys of Summer plays uncut from its first note, so the picture follows the recording's own beats.
 const fps = 24
-export const duration = 123
+export const duration = 116.375
 export const musicStart = 8.5
 const beat = 0.67645
 const downbeat = musicStart + 0.36
 export const onBeat = (count) => downbeat + count * beat
 export const beatAt = (t) => (t - downbeat) / beat
 
-// [filmTimeSec, songTimeSec, fadeSec] — skip 16 beats of the intro riff (16->32)
-// and 24 beats of the post-chorus interlude (116->140) on exact harmonic boundaries.
-export const passages = [
-  [musicStart, 0, 0],
-  [onBeat(16), 0.36 + 32 * beat, 0.06],
-  [onBeat(100), 0.36 + 140 * beat, 0.08],
-]
-
 // Two real-time pieces of the forest animation. Skip the long walk at
 // the pickup, keeping the key pickup and the last footsteps at normal speed.
 export const forestStart = 2
-export const unlockAt = musicStart - 1
 export const keysIn = 16
 export const approachAt = 3.5
 const approachIn = 47
@@ -30,51 +21,53 @@ const opening = [
 
 // [quarter notes, set, ...fractions to sample for review]
 const score = [
-  // Hi-hat over the model, rapid painting flashes on eighth notes, bridge on the bass entry.
+  // The model cuts in on the song's first note, mid-alarm; then rapid painting flashes on eighth notes.
   [0, 'diorama', 0.06, 0.28, 0.5, 0.72, 0.95],
-  [13.0, 'moose'],
+  [13, 'moose'],
   [13.5, 'coffee'],
-  [14.0, 'tractor'],
+  [14, 'tractor'],
   [14.5, 'perch'],
-  [15.0, 'buoy'],
+  [15, 'buoy'],
   [15.5, 'tower'],
-  [16, 'drift', 0.1, 0.38, 0.66, 0.94],
-  [22, 'blockade', 0.1, 0.5, 0.95],
-  [27, 'carpark', 0.1, 0.5, 0.85],
+  // The rest of the guitar intro: Näste's board. Its candles go out as the bass comes in.
+  [16, 'styrelse', 0.08, 0.25, 0.45, 0.65, 0.85, 0.97],
+  [32, 'drift', 0.1, 0.38, 0.66, 0.94],
+  [37, 'blockade', 0.1, 0.5, 0.95],
+  [41, 'carpark', 0.1, 0.5, 0.85],
 
   // Empty roads and water for the first verse. Let one Volvo carry the seasons.
-  [32, 'station', 0.1, 0.84],
-  [40, 'skerries', 0.2, 0.8],
-  [48, 'inlet', 0.1, 0.8],
-  [56, 'spring'],
-  [58, 'summer'],
-  [60, 'autumn'],
-  [62, 'snowbound'],
+  [45, 'station', 0.1, 0.84],
+  [51, 'skerries', 0.2, 0.8],
+  [57, 'inlet', 0.1, 0.8],
+  [63, 'spring'],
+  [65, 'summer'],
+  [67, 'autumn'],
+  [69, 'snowbound'],
 
-  // First chorus opens out to the coast, leaping salmon at Strömsberg, then underwater.
-  [64, 'radiogupi', 0.08, 0.26, 0.52, 0.88],
-  [71, 'eagle', 0.2, 0.75],
-  [77, 'convoy', 0.11, 0.42, 0.81],
-  [83, 'sauna', 0.15, 0.5, 0.85],
-  [88, 'poolrooms', 0.12, 0.85],
-  [93, 'reef', 0.08, 0.4, 0.7, 0.95],
-  [98, 'city', 0.12, 0.65, 0.92],
+  // The coast, then the lorries on the first beat of the chorus, and Hammars under water.
+  [71, 'radiogupi', 0.08, 0.26, 0.52, 0.88],
+  [76, 'eagle', 0.1, 0.5, 0.9],
+  [80, 'convoy', 0.11, 0.42, 0.81],
+  [85, 'reef', 0.08, 0.4, 0.7, 0.95],
 
-  // Second verse: raggare under the blood moon, drive past Googol, council chamber, brief clip, server aisle.
-  [104, 'cruise', 0.15, 0.85],
-  [110, 'googol', 0.12, 0.4, 0.65, 0.92],
-  [122, 'chamber', 0.15, 0.55, 0.88],
-  [128, 'clip'],
-  [129, 'pulse', 0.1, 0.55, 0.95],
+  // Borgå's swimming hall at night, then warm baths.
+  [90, 'simhall', 0.04, 0.2, 0.4, 0.6, 0.8, 0.97],
+  [101, 'solbad', 0.05, 0.35, 0.65, 0.95],
+  [107, 'rotunda', 0.1, 0.9],
 
-  // Second chorus. The title holds through the last vocal phrase.
-  [136, 'spiral', 0.15, 0.5, 0.85],
-  [141, 'lampposts', 0.15, 0.6, 0.95],
-  [147, 'nightrun', 0.12, 0.25, 0.48, 0.62, 0.9],
-  [157, 'aurora', 0.14, 0.52, 0.88],
-  [162, 'title'],
+  // The instrumental break: raggare under the blood moon, Googol, council chamber, brief clip, server aisle.
+  [111, 'cruise', 0.15, 0.85],
+  [116, 'googol', 0.12, 0.4, 0.65, 0.92],
+  [127, 'chamber', 0.15, 0.55, 0.88],
+  [133, 'clip'],
+  [134, 'pulse', 0.1, 0.55, 0.95],
+
+  // Second verse.
+  [139, 'spiral', 0.15, 0.5, 0.85],
+  [144, 'aurora', 0.14, 0.52, 0.88],
+  [151, 'title'],
 ]
-const list = [...opening, ...score.map(([count, ...shot]) => [onBeat(count), ...shot])]
+const list = [...opening, ...score.map(([count, ...shot]) => [count ? onBeat(count) : musicStart, ...shot])]
 const snap = (seconds) => Math.round(seconds * fps) / fps
 export const cuts = list.map(([start, id, ...samples], i) => ({
   id,

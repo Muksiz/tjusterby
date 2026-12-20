@@ -1,6 +1,7 @@
 // The driver from the intro film passes Googol's data centre. His opinion of it is out of the window all the way.
 import { buildCar } from '../../intro/gfx/car.js'
 import { buildDriver } from '../../intro/gfx/driver.js'
+import { toonHand, GRIP } from '../art/toonHand.js'
 import { mood } from '../art/dream.js'
 import { highway } from '../art/transport.js'
 import { spruceGeometry, conifer } from '../art/trees.js'
@@ -174,7 +175,7 @@ function driveBy(env) {
     })
   const steam = range(40, () => mist(p, 0xd5d8d8, 0, 0, 0, 1, 1, 0.1))
 
-  const car = buildCar({ env: null })
+  const car = buildCar({ env: null, antenna: false })
   p.add(car)
   const { cabin, steerPivot, spots, mats, body } = car.userData
   for (const s of spots) s.removeFromParent()
@@ -194,7 +195,7 @@ function driveBy(env) {
     o.geometry.setAttribute('position', new T.Float32BufferAttribute(kept, 3))
     o.geometry.computeVertexNormals()
   })
-  const driver = buildDriver({ env: null, gesture: true })
+  const driver = buildDriver({ env: null, gesture: true, hands: toonHand, grip: GRIP })
   driver.position.set(0.1, 0.03, -0.1)
   cabin.add(driver)
   const { head, handL } = driver.userData
@@ -205,7 +206,8 @@ function driveBy(env) {
     side = V(),
     back = V(),
     basis = new T.Matrix4()
-  const reachOut = V()
+  const reachOut = V(),
+    fore = V()
   return (cam, u, t) => {
     const x = -62 + 126 * u
     const z = -1.85
@@ -232,9 +234,21 @@ function driveBy(env) {
       .copy(aimAt)
       .sub(V(x - 0.4, 1.35, z - 1))
       .normalize()
-    reachOut.set(-0.4 + 0.06 * target.x, 1.13 + 0.006 * sin(t * 6.3), -0.885)
-    driver.userData.update(still, { steerPivot, accelKick: 0, reachOut })
-    up.set(0.42 * target.x, 1, 0.5 * target.z).normalize()
+    // From inside the car the roof would hide a hand held out there: in that shot he keeps the elbow down by his side and
+    // holds the hand up in the open window. The hand always goes on from the forearm.
+    const inside = u >= 0.25 && u < 0.5
+    if (inside) reachOut.set(-0.2, 0.99 + 0.006 * sin(t * 6.3), -0.62)
+    else reachOut.set(-0.44 + 0.05 * target.x, 1.31 + 0.006 * sin(t * 6.3), -0.93)
+    driver.userData.update(still, {
+      steerPivot,
+      accelKick: 0,
+      reachOut,
+      elbow: inside ? V(-0.1, -1, 0) : undefined,
+      onArm: (sd, _sh, el, wrist) => {
+        if (sd < 0) fore.copy(wrist).sub(el).normalize()
+      },
+    })
+    up.set(0, 1, 0).multiplyScalar(0.35).add(fore).normalize()
     back.copy(target).addScaledVector(up, -target.dot(up)).normalize()
     side.crossVectors(up, back)
     handL.quaternion.setFromRotationMatrix(basis.makeBasis(up, back, side))
@@ -245,7 +259,7 @@ function driveBy(env) {
     if (u < 0.25) {
       const k = u / 0.25
       rel([-4.4 + 0.9 * k, 1.62, -1.7 - 0.15 * k], [3.8, 1.8, -3 - 0.5 * k], 46)
-    } else if (u < 0.5) {
+    } else if (inside) {
       const k = (u - 0.25) / 0.25
       rel([0.22 - 0.05 * k, 0.93, 0.44], [-0.36, 1.16, -1], 54)
     } else if (u < 0.75) {

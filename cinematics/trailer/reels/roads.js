@@ -61,8 +61,8 @@ export function roads(env, id) {
       ship.rotation.x = 0.013 * sin(t * 1.32)
       ship.position.y = 0.068 * sin(t * 1.12)
       ship.position.x = -6 + 9 * u
-      if (u < 0.34) shot(cam, [21, 1.2, 14], [14 + 3 * u, 2.43, -2], 27)
-      else shot(cam, [31 - 47 * u, 6 + 14 * u, 52 - 11 * u], [-4, 10.43, -27], 46)
+      // Only the side of her, gliding in past the camera.
+      shot(cam, [21, 1.2, 14], [14 + u, 2.43, -2], 27)
     }
   }
   if (id === 'convoy') {
@@ -81,7 +81,7 @@ export function roads(env, id) {
     harbour(bank)
     const movers = range(8, () => naste(p))
     return (cam, u) => {
-      movers.forEach((drive, i) => drive(52 * u - 17 * i))
+      movers.forEach((drive, i) => drive(52 * u - 23 * i))
       shot(cam, [22 + 30 * u, 1.26 + 2.18 * u, 8 + u * 10], [52 * u - 8, 1.77, 1.5], 32)
     }
   }
