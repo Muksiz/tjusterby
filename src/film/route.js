@@ -203,7 +203,7 @@ export function beside(R, s, back = 0, side = 0, up = 0) {
 // the breakdown: this far short of where it stops, the engine goes (the bang, the smoke), and it rolls to a stop
 export const BREAK_SHORT = 5.5
 // how long the film holds on the car after it has stopped, smoking, before it cuts to the game
-export const HOLD = 5
+export const HOLD = 3
 
 // The shots, in order, each a stretch of the drive D shown without a cut ([from, to] in the drive's time) and its
 // camera: fixed (cam: [x, y, z], looking at the car) or a chase (dist behind and above, phi from straight up, swung

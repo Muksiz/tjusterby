@@ -37,26 +37,31 @@ addEventListener('keydown', e => { if (e.key === 'Escape') toGame() })
 const soundBtn = $('#sound')
 soundBtn.addEventListener('click', () => { soundBtn.hidden = true })
 
-// ---------- the title cards, while the map loads ----------
-const start = performance.now()
+// ---------- the title cards, once the map has loaded ----------
 let cardsDone = false
-;(function cards() {
-  const t = (performance.now() - start) / 1000, f = titleFrame(t)
-  titleText.textContent = f.text
-  titleText.style.opacity = String(f.opacity)
-  if (t < TITLE_TOTAL) requestAnimationFrame(cards)
-  else { titleText.textContent = ''; cardsDone = true }
-})()
+function cards() {
+  const start = performance.now()
+  ;(function step() {
+    const t = (performance.now() - start) / 1000, f = titleFrame(t)
+    titleText.textContent = f.text
+    titleText.style.opacity = String(f.opacity)
+    if (t < TITLE_TOTAL) requestAnimationFrame(step)
+    else { titleText.textContent = ''; cardsDone = true }
+  })()
+}
 
-// the map, built for a film (world/index.js opts.film): the cards stay up while it loads, then its progress shows
+// the map, built for a film (world/index.js opts.film), all of it first, its progress on the black; then the cards,
+// with the first shot already set up behind them (so the ground and trees round it are drawn by the time it shows)
+loading.hidden = false
+loading.textContent = 'Laddar kartan… 0 %'
 createWorld($('#stage'), {}, {
   film: true, time: 'night', season: 'winter', weather: 'clear', autoFollow: false,
-  onProgress: (_m, p) => { if (cardsDone) { loading.hidden = false; loading.textContent = `Laddar kartan… ${Math.round(p * 100)} %` } },
+  onProgress: (_m, p) => { loading.textContent = `Laddar kartan… ${Math.round(p * 100)} %` },
 }).then(world => {
   if (gone) return
-  // (not before the cards are done)
-  const go = () => cardsDone ? run(world) : requestAnimationFrame(go)
-  go()
+  loading.hidden = true
+  run(world)
+  cards()
 }, err => { console.error(err); toGame() })
 
 function run(world) {
@@ -98,15 +103,15 @@ function run(world) {
   const starts = []
   shots.reduce((t, s) => { starts.push(t); return t + s.time[1] - s.time[0] }, 0)
   const end = starts[starts.length - 1] + shots[shots.length - 1].time[1] - shots[shots.length - 1].time[0]
-  titleScreen.hidden = true
-  loading.hidden = true
+  // (the title screen goes once the cards are done)
 
   world.cinematic(dt => {
     if (gone) return view
     // (the dev server: __film.seek jumps to a time in the film and holds it there, for stills)
     const W = import.meta.env.DEV ? window.__film : null
     if (W?.seek != null) { f = W.seek; W.seek = null; W.hold = true; shot = 0; prevT = Infinity }
-    else if (!W?.hold) f += Math.min(dt, .1)
+    else if (!W?.hold && cardsDone) f += Math.min(dt, .1)
+    if (cardsDone && !titleScreen.hidden) titleScreen.hidden = true
     if (f >= end) { toGame(); return view }
     while (shot < shots.length - 1 && f >= starts[shot + 1]) { shot++; prevT = shots[shot].time[0]; headX = headZ = 0 }
     if (prevT === Infinity) prevT = shots[shot].time[0] + (f - starts[shot])
@@ -132,11 +137,11 @@ function run(world) {
     view.target[0] = tx; view.target[1] = ty; view.target[2] = tz; view.dist = Math.max(8.2, dist)
     // the fade up from black at the start
     veil.style.opacity = String(Math.max(0, 1 - f / FADE_IN))
-    if (f > FADE_IN) veil.hidden = true
+    if (f > FADE_IN && cardsDone) veil.hidden = true
 
     // ---------- the sound ----------
     const A = engineAudio()
-    if (A && !diesel) { diesel = createDiesel(A); wind = bed(A) }
+    if (A && !diesel && cardsDone) { diesel = createDiesel(A); wind = bed(A) }
     const level = Math.min(1, 13 / Math.max(6, dist))
     if (diesel && !broke) {
       const a1 = D.at(t + .2).v, load = Math.max(0, Math.min(1, .3 + (a1 - v) / .2 / SPEED.accel * .7))
