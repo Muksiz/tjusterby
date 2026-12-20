@@ -181,7 +181,7 @@ export function createDiesel({ ctx, out, noise }) {
       for (const g of [master.gain, tickGain.gain]) { const v = g.value; g.cancelScheduledValues(t); g.setValueAtTime(v, t); g.setValueAtTime(v, lock); g.setTargetAtTime(0, lock + .008, .004) }
       // (the knock as it locks: lockBuffer, a metallic clank)
       const kn = ctx.createBufferSource(), kg = ctx.createGain()
-      kn.buffer = lockBuffer(ctx); kg.gain.value = .9 * lastLevel
+      kn.buffer = lockBuffer(ctx); kg.gain.value = .63 * lastLevel
       kn.connect(kg).connect(out); kn.start(lock)
       for (const s of [src, air, hiss]) s.stop(lock + .06)
       return lock - t
