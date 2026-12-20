@@ -39,7 +39,7 @@ import { buildPlaces, buildRefinery, buildSigns, buildCones } from './places.js'
 import { planRocks, placeSigns, onMarket, CATHEDRAL_HILL } from './props.js'
 import { buildOldPorvooGroup } from '../assets/buildings/oldporvoo.js'
 import { buildPorvooBridges } from '../assets/buildings/porvoobridges.js'
-import { planRefinery, levelRefinery } from './refinery.js'
+import { planRefinery, levelRefinery, closeRefineryRoad, clipLanes } from './refinery.js'
 import { buildOverlay } from './overlay.js'
 import { debugMode } from './debugmode.js'
 import { KIND } from './paint.js'
@@ -77,7 +77,7 @@ import { HULL } from './voyage.js'
 import { ROUTE } from './voyage.js'
 import { buildFishing } from './fishing.js'
 import { FISH_SPOT } from './fishspot.js'
-import { pier as pierModel } from '../assets/buildings/refinery.js'
+import { jettyModel } from '../assets/buildings/refinerysite.js'
 import { seaSdf, harbour, fishSpot } from './sea.js'
 import { levelPads, padsOf } from './level.js'
 import { layAll, parksOn, onLots, tuckRingArms } from './lots.js'
@@ -221,6 +221,8 @@ export async function createWorld(container, hooks, opts = {}) {
   // the airport's plot (airport.js): level, open and clear of streets, houses and water from the start, as on the board;
   // Sköldvik oil refinery (refinery.js): its footprints levelled to a graded industrial pad
   const refPlan = planRefinery()
+  // (no lane or dirt track runs on across the refinery's paving)
+  lanes.splice(0, lanes.length, ...clipLanes(lanes, refPlan))
   const plot = levelPlot(ground0), refLevel = levelRefinery(plot.height, refPlan)
   let natural = refLevel.height
   // (the streets across it stay until its earthworks start, then are cut off, cuts.js: each piece on the plot a street
@@ -231,6 +233,8 @@ export async function createWorld(container, hooks, opts = {}) {
     flood: cutOut(N, sinks(hamC, 58 * oldK), 'under vattnet'),
   }
   for (const c of Object.values(cuts)) c.ends = cutEnds(N, c.ids)
+  // (Hamnvägen ends at the refinery's gate: no car drives in, refinery.js)
+  closeRefineryRoad(N)
   // Replace the brook with meadow on the airport plot.
   visitPlot(meta.water, .5, k => { B.wlev[k] = -32768 })
   visitPlot(G, 0, k => { idx[k] = KIND.meadow })
@@ -555,11 +559,12 @@ export async function createWorld(container, hooks, opts = {}) {
   // the harbour on this coast: the pier out from the shore where the board has it, the tanker alongside, and its way
   // out down the fjord as the board has it, on to beyond the south edge
   const port = harbour(L.sdf, oldAt(368, 548), ROUTE.slice(2).map(p => oldAt(...p)))
-  let tanker = null
+  let tanker = null, jetty = null
   if (port) {
-    const pier = pierModel()
-    pier.position.set(port.pier.x, 1, port.pier.z); pier.rotation.y = port.pier.a
-    scene.add(pier)
+    // (the jetty: its trestle, platform and marine loading arms, reaching to the ship while it lies at the berth)
+    jetty = jettyModel()
+    jetty.group.position.set(port.pier.x, 1, port.pier.z); jetty.group.rotation.y = port.pier.a
+    scene.add(jetty.group)
     tanker = buildTanker(scene, emit, { berth: port.berth, route: port.route, turn: port.turn, k: oldK })
   }
   // boulders along the shores and in the woods (props.js planRocks), off the roads, fields and places, and out of Hammars
@@ -946,7 +951,7 @@ export async function createWorld(container, hooks, opts = {}) {
     roadSnow: () => winter.on ? winter.roadSnow : null,
     solids: () => [
       ...allHouses,
-      ...refPlan.footprints().filter(f => f.kind !== 'staff' && f.kind !== 'rack').map(f => f.rect ? { x: (f.rect[0] + f.rect[2]) / 2, z: (f.rect[1] + f.rect[3]) / 2, w: f.rect[2] - f.rect[0], d: f.rect[3] - f.rect[1], a: 0 } : { x: f.x, z: f.z, r: f.r }),
+      ...refPlan.solids(),
       ...landmarkSolids(),
       ...meshFootprints([landmarks.manorObj, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.schaktObj, sites.stromObj, sites.biltemaObj, sites.benkkuObj, sites.gupiObj, sites.gupiLow, sites.snigelObj, sites.rinkObj, sites.swimObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup, airDone(), globe.group], drawnY),
     ],
@@ -1134,8 +1139,9 @@ export async function createWorld(container, hooks, opts = {}) {
   // what moves on the main map, and what is built round the camera there: the refinery (animated flare, day/night workers
   // and stacks), the sea (tanker, boats, gulls, anglers), the fleets, the terrain and the forest
   function animateMain(dt, dist, elapsed) {
-    refinery.update(clock, night, reduce)
+    refinery.update(clock, night, reduce, vehicles.naste?.list)
     tanker?.update(clock, reduce, winterK)
+    if (jetty && tanker) { const on = !!tanker.docked; jetty.arms.on.visible = on; jetty.arms.off.visible = !on }
     tendStreaks()
     if (!reduce) boats(clock)
     gulls(clock, night, reduce)

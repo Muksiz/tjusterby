@@ -23,8 +23,8 @@ export function planTown({ places, origCathedral, hlist, water, L, laidLots, ref
   // (none on the railway's way: as on the board, it is kept clear from the start; nor on the ground a game place takes,
   // game.js gameFootprints: Tolkis's pitches, Radio Gupi's hut and the rest stand where the map has houses)
   const foot = gameFootprints(places.game, places.rooms)
-  // (nor on the airport's plot, a car park, the refinery or the market)
-  const taken = (x, z, r, plot, lot) => onPlot(x, z, plot + r) || nearLots(laidLots, x, z, lot + r) || onLots(x, z, 2 + r) || refPlan.onRefinery(x, z, 4 + r) || onMarket(x, z, r)
+  // (nor on the airport's plot, a car park or the market, nor within the refinery's house-free margin round its fence)
+  const taken = (x, z, r, plot, lot) => onPlot(x, z, plot + r) || nearLots(laidLots, x, z, lot + r) || onLots(x, z, 2 + r) || refPlan.onRefinery(x, z, (refPlan.houseClear ?? 4) + r) || onMarket(x, z, r)
   const houses = houseList(hlist).filter(o => {
     const r = Math.max(o.w, o.d) / 2
     return !foot.some(f => Math.hypot(f.x - o.x, f.z - o.z) < f.r + r) && L.railD(o.x, o.z) > 8 + r && !taken(o.x, o.z, r, 6, 4)

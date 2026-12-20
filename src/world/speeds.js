@@ -41,7 +41,7 @@ export function townAt(houses) {
 
 // top speeds: the heavy ones 92, buses 100, cars as fast as the road lets them, Ville's taxi 140 whatever the limit is
 export const HEAVY = 92
-export const VEHICLE_MAX = { bil: 120, lastbil: HEAVY, dumper: HEAVY, sopbil: HEAVY, tankbil: HEAVY, buss: 100, ville: 140 }
+export const VEHICLE_MAX = { bil: 120, lastbil: HEAVY, naste: HEAVY, dumper: HEAVY, sopbil: HEAVY, tankbil: HEAVY, buss: 100, ville: 140 }
 
 // how fast Ville goes on a street with limit lim: well over it, but never over his own top speed
 export const villeSpeed = lim => Math.min(lim * 1.75, VEHICLE_MAX.ville)

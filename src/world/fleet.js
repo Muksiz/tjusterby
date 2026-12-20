@@ -8,6 +8,7 @@ import {
   tipEnd, snowEnd, haulEnd, HAUL_SHORT, HAUL_ROOM, ROAD_UP,
 } from './land.js'
 import { AIR } from '../data.js'
+import { GATE, BAYS, BAY_X, TERMINAL } from './refineryplan.js'
 import { hopPieces } from './motorway.js'
 import { planner, spurNear, shoreSpur, pointOn, nearJunction } from './ways.js'
 
@@ -383,6 +384,27 @@ export function fleetRoutes(L, kit, P = planner(L.net.graph)) {
     } else if (snigel) {
       routes.lastbil = bays.map(bz => snigel.there(bz)); routes.lastbilHem = bays.map(bz => snigel.back(bz))
     }
+
+    // ----- Näste's own tankers, from the refinery -----
+    // loaded at a bay of the truck terminal (refineryplan.js TERMINAL, BAYS: each truck its bay), on east along its lane,
+    // north up the terminal's east side to the avenue, west along its north lane and out through the gate's out lane
+    // (the barrier lifts for it: places.js buildRefinery), then along the streets to an exit of the board, as Kullo's;
+    // back in by the gate's in lane, east along the avenue's south lane, south down the terminal's west side and east
+    // into its bay. The lot's ground is the levelled site's
+    const zOut = GATE.z - GATE.lane, zIn = GATE.z + GATE.lane, gx = GATE.x - 1.5
+    const siteLot = corners => ({ pts: corners.slice(1).flatMap((q, k) => track(corners[k], q).slice(k ? 1 : 0)).map(p => Object.assign(p, { y: L.height(p[0], p[1]) + .17 })) })
+    const gateWays = exits.map(e => ({ ...e, out: streets(GATE.end, e.p), inn: streets(e.p, GATE.end) })).filter(e => e.out && e.inn)
+    if (gateWays.length) {
+      const wayOf = i => gateWays[i % gateWays.length]
+      routes.naste = BAYS.map((bz, i) => {
+        const w = wayOf(i), lot = ['lot', siteLot([[BAY_X, bz], [TERMINAL.out, bz], [TERMINAL.out, zOut], [gx, zOut]]), null, 0]
+        return Object.assign(route([lot, ...offRoad([gx, zOut], w.out.from), ...w.out.pieces]), { edgeOut: true, dest: w.label })
+      })
+      routes.nasteHem = BAYS.map((bz, i) => {
+        const w = wayOf(i), lot = ['lot', siteLot([[gx, zIn], [TERMINAL.in, zIn], [TERMINAL.in, bz], [BAY_X, bz]]), null, 0]
+        return Object.assign(route([...w.inn.pieces, ...offRoad(w.inn.to, [gx, zIn]), lot]), { edgeIn: true, dest: w.label })
+      })
+    }
   }
 
   // ----- Box Schakt's dump trucks -----
@@ -486,6 +508,8 @@ export function fleetRoutes(L, kit, P = planner(L.net.graph)) {
   const goal = (Q, g, back, id) => { if (!Q) return; Q.goal ??= g; if (back) Q.goalBack ??= back; if (id) Q.routeId ??= id }
   ;(routes.lastbil ?? []).forEach((Q, i) => goal(Q, Q.edgeOut ? Q.dest ?? 'Av kartan' : 'Snigel: lossar bränsle', 'Hem till Kullo åkeri', `TANK:${Q.edgeOut ? 'bort' : 'snigel'}-${i + 1}`))
   ;(routes.lastbilHem ?? []).forEach((Q, i) => goal(Q, 'Hem till Kullo åkeri', null, `TANK:hem-${i + 1}`))
+  ;(routes.naste ?? []).forEach((Q, i) => goal(Q, Q.dest ?? 'Av kartan', 'Till Nästes lastning', `NASTE:bort-${i + 1}`))
+  ;(routes.nasteHem ?? []).forEach((Q, i) => goal(Q, 'Till Nästes lastning', null, `NASTE:hem-${i + 1}`))
   const TIP_NAMES = { skoldvik: 'Sköldvik', tjusterby: 'Tjusterby', borga: 'Borgå', hindhar: 'Hindhår', svino: 'Svinö' }
   for (const [k, Q] of Object.entries(routes.dumpers)) goal(Q, `Tippar i ${TIP_NAMES[k] ?? k}`, 'Hem till Box Schakt, lastar', `DUMP:${k}`)
   const stopName = id => { const [t, k] = id.split(':'); return t === 'tip' ? `tippen i ${TIP_NAMES[k] ?? k}` : t === 'pile' ? PILE_NAMES[k] ?? k : t === 'pit' ? PIT_NAMES[k] ?? k : `snötippen vid ${TIP_NAMES[k] ?? k}` }

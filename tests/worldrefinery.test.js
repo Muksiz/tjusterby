@@ -1,256 +1,209 @@
-// Headless tests for Sköldvik oil refinery on the map (issue #178: src/world/refinery.js + places.js):
-// checks placement on the real main data (100% industrial ground, clear of shore, roads and houses), footprint
-// levelling, entrance sign alignment, houseGrid clearances, and buildRefinery's day/night/shutdown lifecycle.
+// Headless tests for the Sköldvik oil refinery on the main map (src/world/refinery.js + places.js): the fenced site on
+// land, Hamnvägen ending at its gate (no car drives in), no houses in or near it, the ground levelled under it, the
+// trees and the road tool kept off it, the entrance sign, and buildRefinery's day / night lifecycle with the gate's
+// barriers lifting and the terminal's arms coming down for the Näste trucks.
 import './canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
-import { inflateSync } from 'node:zlib'
 import * as THREE from 'three'
-import { MAPS } from '../src/world/scale.js'
-import { makeGrid, unpackHeights } from '../src/world/ground.js'
-import { KIND } from '../src/world/paint.js'
-import { groundOf } from '../src/world/roadland.js'
-import { houseList } from '../src/world/board.js'
+import { mainMap, mainSea, mainTown, mainRoutes } from './mainmap.js'
 import { houseGrid } from '../src/world/forest.js'
-import { seaSdf } from '../src/world/sea.js'
 import { streets } from '../src/world/roadgraph.js'
-import { planRefinery, levelRefinery, signAngle, REF_PAD, REF_BLEND } from '../src/world/refinery.js'
-import { buildPlaces, buildRefinery } from '../src/world/places.js'
+import { planRefinery, levelRefinery, closeRefineryRoad, clipLanes, signAngle, REF_PAD, REF_BLEND } from '../src/world/refinery.js'
+import { laneList } from '../src/world/lanes.js'
+import { readFileSync } from 'node:fs'
+import { buildRefinery } from '../src/world/places.js'
 import { SIGN_W } from '../src/assets/buildings/refinery.js'
-import { rackRuns, CONTROL, WORKERS } from '../src/world/refineryplan.js'
-import { NESTE_STAFF, NESTE_LOT } from '../src/world/sites.js'
+import { WORKERS, GATE, HOUSE_CLEAR, BAYS, BAY_X, fenceRuns, footprints } from '../src/world/refineryplan.js'
+import { MAPS } from '../src/world/scale.js'
 
-const ROOT = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')
-const DIR = ROOT + 'public/map/main/'
-
-// Minimal RGBA PNG decoder (handles filters 0..4 written by scripts/worldmap/png.js)
-function decodePng(buf) {
-  let off = 8, w = 0, h = 0
-  const idat = []
-  while (off < buf.length) {
-    const len = buf.readUInt32BE(off), type = buf.toString('ascii', off + 4, off + 8)
-    const data = buf.subarray(off + 8, off + 8 + len)
-    if (type === 'IHDR') { w = data.readUInt32BE(0); h = data.readUInt32BE(4) }
-    else if (type === 'IDAT') idat.push(data)
-    else if (type === 'IEND') break
-    off += 12 + len
-  }
-  const raw = inflateSync(Buffer.concat(idat)), stride = w * 4, px = new Uint8Array(w * h * 4)
-  const paeth = (a, b, c) => { const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c); return pa <= pb && pa <= pc ? a : pb <= pc ? b : c }
-  for (let j = 0; j < h; j++) {
-    const f = raw[j * (stride + 1)], ro = j * (stride + 1) + 1, po = j * stride
-    for (let i = 0; i < stride; i++) {
-      const a = i >= 4 ? px[po + i - 4] : 0, b = j ? px[po - stride + i] : 0, c = j && i >= 4 ? px[po - stride + i - 4] : 0
-      const p = f === 0 ? 0 : f === 1 ? a : f === 2 ? b : f === 3 ? (a + b) >> 1 : paeth(a, b, c)
-      px[po + i] = (raw[ro + i] + p) & 255
-    }
-  }
-  return { w, h, px }
-}
-
-// Sample points around a footprint's perimeter (and centre)
-function edgePts(f) {
-  const out = []
-  if (f.rect) {
-    const [x0, z0, x1, z1] = f.rect
-    out.push([(x0 + x1) / 2, (z0 + z1) / 2])
-    for (let k = 0; k < 24; k++) {
-      const t = (k % 6) / 6, s = (k / 6) | 0
-      out.push(s === 0 ? [x0 + t * (x1 - x0), z0] : s === 1 ? [x1, z0 + t * (z1 - z0)] : s === 2 ? [x1 - t * (x1 - x0), z1] : [x0, z1 - t * (z1 - z0)])
-    }
-  } else {
-    out.push([f.x, f.z])
-    for (let k = 0; k < 24; k++) out.push([f.x + Math.cos(k / 24 * Math.PI * 2) * f.r, f.z + Math.sin(k / 24 * Math.PI * 2) * f.r])
-  }
-  return out
-}
-
-// Real main board data loaded once for all placement checks
-const meta = JSON.parse(readFileSync(DIR + 'meta.json', 'utf8'))
-const N = JSON.parse(readFileSync(DIR + meta.roads, 'utf8'))
-const places = JSON.parse(readFileSync(DIR + meta.places, 'utf8'))
-const houses = houseList(JSON.parse(readFileSync(DIR + meta.houses, 'utf8')))
-const hbuf = meta.height.deflated ? inflateSync(readFileSync(DIR + meta.height.file)) : readFileSync(DIR + meta.height.file)
-const H = meta.height
-const ground0 = makeGrid(H, unpackHeights(new Int16Array(hbuf.buffer, hbuf.byteOffset, hbuf.byteLength / 2), H.w, H.d, false), .01).at
-const G = meta.ground
-const png = decodePng(readFileSync(DIR + G.file))
-const kindAt = (x, z) => {
-  const i = Math.max(0, Math.min(G.w - 1, Math.floor(x - G.x0)))
-  const j = Math.max(0, Math.min(G.h - 1, Math.floor(z - G.z0)))
-  return png.px[(j * G.w + i) * 4]
-}
-const water = (x, z) => kindAt(x, z) === KIND.sea || kindAt(x, z) === KIND.inland
-const sdf = seaSdf(water, MAPS.main)
-const roadList = streets(N)
-
+const M = mainSea(mainMap()), { L, N, places } = M
 const plan = planRefinery()
-const lev = levelRefinery(ground0, plan)
-const L = groundOf(roadList, { natural: lev.height, wet: () => 0 })
+const lev = levelRefinery(M.natural, plan)
 const refSign = places.game.refSign
-const refSignA = signAngle(refSign, roadList)
+const refSignA = signAngle(refSign, streets(N))
+const ptsOf = f => f.rect
+  ? (() => { const [x0, z0, x1, z1] = f.rect; return [[(x0 + x1) / 2, (z0 + z1) / 2], [x0, z0], [x1, z0], [x1, z1], [x0, z1], [(x0 + x1) / 2, z0], [x1, (z0 + z1) / 2], [(x0 + x1) / 2, z1], [x0, (z0 + z1) / 2]] })()
+  : [[f.x, f.z], ...Array.from({ length: 8 }, (_, k) => [f.x + Math.cos(k * Math.PI / 4) * f.r, f.z + Math.sin(k * Math.PI / 4) * f.r])]
 
 describe('Sköldvik refinery on main', () => {
-  test('every footprint, rack and staff car park sits on industrial ground, clear of shore, roads and houses', () => {
-    for (const f of plan.footprints()) {
-      for (const [x, z] of edgePts(f)) {
-        expect(kindAt(x, z)).toBe(KIND.ind)
-        expect(water(x, z)).toBe(false)
-        expect(sdf(x, z)).toBeGreaterThan(15)
-        expect(L.roadD(x, z)).toBeGreaterThan(4)
-      }
+  test('everything stands on land, off the map\'s roads; the fence on land too but for its harbour corner', () => {
+    for (const f of plan.footprints()) for (const [x, z] of ptsOf(f)) {
+      if (L.sdf(x, z) < 3) throw new Error(`${f.kind} at ${x.toFixed(0)},${z.toFixed(0)} is by the water`)
+      if (f.kind !== 'staff' && L.roadD(x, z) < 3) throw new Error(`${f.kind} at ${x.toFixed(0)},${z.toFixed(0)} is on a road`)
     }
-    for (const r of plan.racks) {
-      for (const run of rackRuns(r.path)) {
-        for (let t = 0; t <= 1; t += .1) {
-          const x = run.from[0] + (run.to[0] - run.from[0]) * t
-          const z = run.from[1] + (run.to[1] - run.from[1]) * t
-          expect(kindAt(x, z)).toBe(KIND.ind)
-          expect(sdf(x, z)).toBeGreaterThan(15)
-          expect(L.roadD(x, z)).toBeGreaterThan(4)
-        }
-      }
+    for (const [a, b] of fenceRuns()) for (let t = 0; t <= 1; t += .1) {
+      const x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t
+      expect(L.sdf(x, z)).toBeGreaterThan(-3)
     }
-    const collidingHouses = houses.filter(o => plan.onRefinery(o.x, o.z, 4 + Math.max(o.w, o.d) / 2))
-    expect(collidingHouses).toHaveLength(0)
   })
 
-  test('control room sits beside the shifted Neste staff car park with its door facing it', () => {
-    expect(NESTE_STAFF).toEqual([236, 513])
-    const [cx, cz] = plan.staff
-    // Control room is 15 units east of the staff lot, door facing west (-x)
-    expect(plan.control.x - cx).toBe(CONTROL.x - NESTE_STAFF[0])
-    expect(plan.control.z - cz).toBe(CONTROL.z - NESTE_STAFF[1])
-    const fx = Math.sin(plan.control.a), fz = Math.cos(plan.control.a)
-    expect(fx * (cx - plan.control.x) + fz * (cz - plan.control.z)).toBeGreaterThan(0)
-    // Staff lot corners match NESTE_LOT offsets
-    expect(plan.staffRect).toEqual([cx + NESTE_LOT[0], cz + NESTE_LOT[2], cx + NESTE_LOT[1], cz + NESTE_LOT[3]])
+  test('Hamnvägen ends at the gate: no road of the map\'s inside the fence', () => {
+    for (const s of Object.values(N.segs)) for (const [x, z] of s.pts) if (plan.inFence(x, z)) throw new Error(`${s.street ?? s.id} runs inside the fence at ${x.toFixed(0)},${z.toFixed(0)}`)
+    // (and the road still comes up to the gate)
+    const near = Math.min(...Object.values(N.segs).flatMap(s => s.pts.map(([x, z]) => Math.hypot(x - GATE.end[0], z - GATE.end[1]))))
+    expect(near).toBeLessThan(2)
+    // closing it twice changes nothing
+    const n = Object.keys(N.segs).length
+    closeRefineryRoad(N)
+    expect(Object.keys(N.segs).length).toBe(n)
   })
 
-  test('levelRefinery flattens all footprints and racks while leaving roads and shore untouched', () => {
-    expect(lev.refH).toBeGreaterThanOrEqual(1.5)
-    for (const f of plan.footprints()) {
-      for (const [x, z] of edgePts(f)) {
-        expect(Math.abs(lev.height(x, z) - lev.refH)).toBeLessThan(1e-6)
-        expect(Math.abs(L.height(x, z) - lev.refH)).toBeLessThan(1e-6)
-      }
+  test('no lane or dirt track runs across the site; those outside it are kept', () => {
+    const raw = laneList(JSON.parse(readFileSync(M.meta && new URL('../public/map/main/' + M.meta.lanes, import.meta.url), 'utf8')))
+    const inside = l => l.pts.some(([x, z]) => plan.inFence(x, z))
+    expect(raw.some(inside)).toBe(true)
+    const clipped = clipLanes(raw, plan)
+    expect(clipped.some(inside)).toBe(false)
+    const far = l => l.pts.every(([x, z]) => plan.distToPlant(x, z) > 10)
+    expect(clipped.filter(far).length).toBe(raw.filter(far).length)
+    for (const l of clipped) expect(l.pts.length).toBeGreaterThan(1)
+  })
+
+  test('no house in the site or within HOUSE_CLEAR of its fence', () => {
+    const town = mainTown(M)
+    expect(town.houses.length).toBeGreaterThan(100)
+    for (const h of town.houses) {
+      const d = plan.distToPlant(h.x, h.z) - Math.max(h.w ?? 0, h.d ?? 0) / 2
+      if (d < HOUSE_CLEAR) throw new Error(`a house at ${h.x.toFixed(0)},${h.z.toFixed(0)} is ${d.toFixed(1)} from the refinery`)
     }
-    for (const r of plan.racks) {
-      for (const [x, z] of r.path) expect(Math.abs(lev.height(x, z) - lev.refH)).toBeLessThan(1e-6)
-    }
-    // Far outside REF_PAD + REF_BLEND (Hamnvägen, Nestevägen, harbour shore), natural height is untouched
-    for (const [x, z] of [[648, 1461], [850, 1540], [1005, 1545], [500, 500]]) {
-      expect(lev.height(x, z)).toBe(ground0(x, z))
-    }
-    // Smooth blend between REF_PAD and REF_PAD + REF_BLEND stays between refH and ground0
+  })
+
+  test('levelRefinery flattens the whole site and leaves the far ground and the sea alone', () => {
+    expect(lev.refH).toBeGreaterThanOrEqual(2)
+    for (const f of plan.footprints()) if (f.kind !== 'staff') for (const [x, z] of ptsOf(f)) expect(Math.abs(lev.height(x, z) - lev.refH)).toBeLessThan(1e-6)
+    for (const [x0, z0, x1, z1] of [plan.box]) for (let x = x0; x <= x1; x += 9) for (let z = z0; z <= z1; z += 9) if (plan.inFence(x, z)) expect(Math.abs(lev.height(x, z) - lev.refH)).toBeLessThan(1e-6)
     const [x0, , , z1] = plan.box
-    const mx = x0 - (REF_PAD + REF_BLEND / 2), mz = z1 - 15
-    const hNat = ground0(mx, mz), hLev = lev.height(mx, mz)
-    expect(hLev).toBeGreaterThanOrEqual(Math.min(hNat, lev.refH) - 1e-6)
-    expect(hLev).toBeLessThanOrEqual(Math.max(hNat, lev.refH) + 1e-6)
+    for (const [x, z] of [[x0 - REF_PAD - REF_BLEND - 20, z1 + 40], [500, 500]]) expect(lev.height(x, z)).toBe(M.natural(x, z))
+    // (never raised out of the sea outside the fence)
+    for (let x = 960; x < 1010; x += 4) for (let z = 1400; z < 1700; z += 4) if (!plan.inFence(x, z) && M.natural(x, z) <= 0) expect(lev.height(x, z)).toBeLessThanOrEqual(0)
   })
 
-  test('all 16 refinery workers are shifted intact and ground workers stand on the flat pad', () => {
-    const spots = plan.workers(L.height)
+  test('the workers all stand on the map, the ground ones on the pad', () => {
+    const spots = plan.workers(lev.height)
     expect(spots).toHaveLength(WORKERS.length)
     for (const s of spots) {
-      expect(s.x).toBeGreaterThan(MAPS.main.x0)
-      expect(s.x).toBeLessThan(MAPS.main.x1)
-      expect(s.z).toBeGreaterThan(MAPS.main.z0)
-      expect(s.z).toBeLessThan(MAPS.main.z1)
+      expect(s.x).toBeGreaterThan(MAPS.main.x0); expect(s.x).toBeLessThan(MAPS.main.x1)
       expect(s.y).toBeGreaterThanOrEqual(lev.refH - 1e-6)
-      if (s.on === 'ground') expect(Math.abs(s.y - lev.refH)).toBeLessThan(1e-6)
+      if (s.on === 'ground') { expect(plan.inFence(s.x, s.z)).toBe(true); expect(Math.abs(s.y - lev.refH)).toBeLessThan(1e-6) }
     }
   })
 
-  test('entrance sign stands clear of Nestevägen with its posts behind it, invariant to road direction', () => {
+  test('the entrance sign stands on land, clear of the roads, its posts behind it', () => {
     const ux = Math.cos(refSignA), uz = -Math.sin(refSignA)
     for (let u = -SIGN_W / 2; u <= SIGN_W / 2; u += 1) {
       const x = refSign[0] + u * ux, z = refSign[1] + u * uz
-      expect(water(x, z)).toBe(false)
-      expect(L.roadD(x, z)).toBeGreaterThan(4)
+      expect(L.sdf(x, z)).toBeGreaterThan(0)
+      expect(L.roadD(x, z)).toBeGreaterThan(3)
+      expect(plan.inFence(x, z)).toBe(false)
     }
     const px = refSign[0] + Math.sin(refSignA) * -.35, pz = refSign[1] + Math.cos(refSignA) * -.35
     expect(L.roadD(px, pz)).toBeGreaterThan(L.roadD(refSign[0], refSign[1]))
-    // Reversing a straight N-S road's polyline still yields the same facing direction (front towards road)
-    const a1 = signAngle([10, 0], [{ line: [[0, -20], [0, 20]] }])
-    const a2 = signAngle([10, 0], [{ line: [[0, 20], [0, -20]] }])
-    expect(Math.sin(a1)).toBeCloseTo(Math.sin(a2), 6)
-    expect(Math.cos(a1)).toBeCloseTo(Math.cos(a2), 6)
-    // Sign front (+z local = (sin a, cos a)) points towards x = 0 (-x direction)
-    expect(Math.sin(a1)).toBeLessThan(0)
   })
 
-  test('clearances block trees/roads inside every refinery feature and sign without encroaching on Nestevägen', () => {
+  test('clearances keep trees and the road tool off the whole site, but not off the road to the gate', () => {
     const hg = houseGrid(plan.clearances(refSign, refSignA))
     for (const t of plan.tanks) expect(hg.free(t.x, t.z, 0)).toBe(false)
-    for (const s of plan.spheres) expect(hg.free(s.x, s.z, 0)).toBe(false)
-    expect(hg.free(plan.process[0], plan.process[1], 0)).toBe(false)
-    expect(hg.free(plan.control.x, plan.control.z, 0)).toBe(false)
+    for (const u of plan.units) expect(hg.free(u.x, u.z, 0)).toBe(false)
+    for (const b of plan.buildings) expect(hg.free(b.x, b.z, 0)).toBe(false)
+    const [x0, z0, x1, z1] = plan.box
+    for (let x = x0; x <= x1; x += 5) for (let z = z0; z <= z1; z += 5) if (plan.inFence(x, z)) expect(hg.free(x, z, 0)).toBe(false)
     expect(hg.free(plan.staff[0], plan.staff[1], 0)).toBe(false)
-    expect(hg.free(plan.flare[0], plan.flare[1], 0)).toBe(false)
-    for (const [x, z] of plan.stacks) expect(hg.free(x, z, 0)).toBe(false)
-    for (const r of plan.racks) {
-      const mid = [(r.path[0][0] + r.path[1][0]) / 2, (r.path[0][1] + r.path[1][1]) / 2]
-      expect(hg.free(mid[0], mid[1], 0)).toBe(false)
-    }
-    // Sign ends blocked, but Nestevägen itself remains free
-    const ux = Math.cos(refSignA), uz = -Math.sin(refSignA)
-    for (const u of [-8, 0, 8]) expect(hg.free(refSign[0] + u * ux, refSign[1] + u * uz, 0)).toBe(false)
-    expect(hg.free(647.5, 1461.6, 0)).toBe(true)
     expect(hg.free(500, 500, 0)).toBe(true)
+  })
+
+  test('first person: the fence and the gate stop the walker; everything standing is solid', () => {
+    const solids = plan.solids()
+    const hit = (x, z) => solids.some(s => s.r ? Math.hypot(x - s.x, z - s.z) < s.r : (() => { const c = Math.cos(s.a), sn = Math.sin(s.a), dx = x - s.x, dz = z - s.z, u = dx * c - dz * sn, v = dx * sn + dz * c; return Math.abs(u) <= s.w / 2 && Math.abs(v) <= s.d / 2 })())
+    // (a walker going in from the west across the fence, or through the gate, is stopped)
+    for (const z of [1450, 1500, GATE.z - GATE.lane, GATE.z + GATE.lane, 1650]) {
+      let stopped = false
+      for (let x = GATE.x - 6; x < GATE.x + 8; x += .1) if (hit(x, z)) { stopped = true; break }
+      expect(stopped).toBe(true)
+    }
+    for (const t of plan.tanks) expect(hit(t.x, t.z)).toBe(true)
   })
 })
 
-describe('buildPlaces and buildRefinery', () => {
-  test('buildPlaces includes Borgå torg alongside the cathedral and Kungsporten without the placeholder refinery', () => {
-    const scene = new THREE.Scene()
-    const g = buildPlaces(scene, places, L.height)
-    expect(g.name).toBe('places')
-    expect(g.children).toHaveLength(3)
-    expect(g.getObjectByName('Borgå torg')).toBe(g.marketObj)
-    g.updateMatrixWorld()
-    const above = g.marketObj.position.clone().add(new THREE.Vector3(0, 20, 0))
-    const ray = new THREE.Raycaster(above, new THREE.Vector3(0, -1, 0))
-    expect(ray.intersectObject(g.marketObj).length).toBeGreaterThan(0)
+describe('Näste\'s tankers', () => {
+  const routes = mainRoutes(M)
+  const away = (f, x, z) => { if (!f.rect) return Math.hypot(x - f.x, z - f.z) - f.r; const [x0, z0, x1, z1] = f.rect; return Math.max(x0 - x, x - x1, z0 - z, z - z1) }
+  test('a way out from each bay through the gate\'s out lane to the board\'s edge, and back in by its in lane', () => {
+    expect(routes.naste).toHaveLength(BAYS.length)
+    expect(routes.nasteHem).toHaveLength(BAYS.length)
+    const F = footprints()
+    const check = (P, bz, out) => {
+      // (it starts, or ends, at its bay)
+      const [x, z] = out ? [P.x[0], P.z[0]] : [P.x[P.n - 1], P.z[P.n - 1]]
+      expect(Math.hypot(x - BAY_X, z - bz)).toBeLessThan(1)
+      // (it crosses the fence's line at the gate, in its own lane, and runs through nothing standing on the site)
+      const lane = GATE.z + (out ? -1 : 1) * GATE.lane
+      let crossed = 0
+      for (let i = 1; i < P.n; i++) {
+        if ((P.x[i - 1] - GATE.x) * (P.x[i] - GATE.x) <= 0 && Math.abs(P.z[i] - GATE.z) < 15) { crossed++; expect(Math.abs(P.z[i] - lane)).toBeLessThan(1) }
+        if (plan.inFence(P.x[i], P.z[i])) for (const f of F) if (away(f, P.x[i], P.z[i]) < -.3) throw new Error(`a Näste truck drives through the ${f.kind} ${f.name ?? ''} at ${P.x[i].toFixed(1)},${P.z[i].toFixed(1)}`)
+      }
+      expect(crossed).toBe(1)
+      expect(out ? P.edgeOut : P.edgeIn).toBe(true)
+    }
+    routes.naste.forEach((P, i) => check(P, BAYS[i], true))
+    routes.nasteHem.forEach((P, i) => check(P, BAYS[i], false))
   })
+})
 
-  test('buildRefinery builds all structures, emitters, and updates day / night / reduced motion', () => {
-    const scene = new THREE.Scene()
-    const emitters = []
-    const emit = { add: cfg => { const e = { on: true, ...cfg }; emitters.push(e); return e } }
-    const ref = buildRefinery(scene, plan, L.height, emit, { sign: { at: refSign, a: refSignA } })
+describe('buildRefinery', () => {
+  const scene = new THREE.Scene(), emitters = []
+  const emit = { add: cfg => { const e = { on: true, ...cfg }; emitters.push(e); return e } }
+  const ref = buildRefinery(scene, plan, lev.height, emit, { sign: { at: refSign, a: refSignA } })
+
+  test('builds all of it in a few meshes, with its emitters', () => {
     expect(ref.group.name).toBe('refinery')
     expect(scene.children).toContain(ref.group)
-    // Emitters: flareSmoke, sparks, main stack smoke, heater stack smoke
-    expect(emitters).toHaveLength(4)
-    expect(ref.smokes).toHaveLength(2)
+    let meshes = 0
+    ref.group.traverse(o => { if (o.isMesh) meshes++ })
+    expect(meshes).toBeLessThan(80)
+    // (flare smoke, sparks, the stack, the crude unit's heater, the cooling tower's steam)
+    expect(emitters).toHaveLength(5)
+    expect(ref.smokes).toHaveLength(3)
     expect(ref.glow.isPointLight).toBe(true)
+  })
 
-    // Day: workers out, flare flame hidden, glow 0, flare smokes, no sparks, stacks smoke
+  test('day and night: the workers, the flare and its glow, frozen under reduced motion', () => {
     ref.update(10, 0, false)
     expect(ref.crew.visible).toBe(true)
     expect(ref.fire.group.visible).toBe(false)
     expect(ref.glow.intensity).toBe(0)
     expect(ref.flareSmoke.on).toBe(true)
     expect(ref.sparks.on).toBe(false)
-    expect(ref.smokes.every(s => s.on)).toBe(true)
-
-    // Night: workers home, flare flame lit, glow positive, sparks flying, stacks still smoke
-    ref.update(10, 1, false)
+    expect(ref.pools.visible).toBe(false)
+    ref.update(10.1, 1, false)
+    // (the pools of light under the lamps come on)
+    expect(ref.pools.visible).toBe(true)
+    expect(ref.pools.material.opacity).toBeGreaterThan(.1)
     expect(ref.crew.visible).toBe(false)
     expect(ref.fire.group.visible).toBe(true)
     expect(ref.glow.intensity).toBeGreaterThan(0)
-    expect(ref.flareSmoke.on).toBe(true)
     expect(ref.sparks.on).toBe(true)
-    expect(ref.sparks.rate).toBeGreaterThan(0)
-    expect(ref.smokes.every(s => s.on)).toBe(true)
-
-    // Reduced motion at night: flame visible but frozen across timestamps
     ref.update(5, 1, true)
     const g1 = ref.glow.intensity
     ref.update(50, 1, true)
-    expect(ref.fire.group.visible).toBe(true)
     expect(ref.glow.intensity).toBe(g1)
+  })
+
+  test('a truck at the gate lifts its lane\'s barrier, and one at a bay brings its loading arm down', () => {
+    const [inArm, outArm] = ref.gate.arms
+    const truck = new THREE.Object3D()
+    truck.position.set(inArm.x - 6, 0, inArm.z)
+    let t = 100
+    for (let k = 0; k < 20; k++) ref.update(t += .05, 0, false, [truck])
+    expect(inArm.pivot.rotation.z).toBeGreaterThan(1.3)
+    expect(outArm.pivot.rotation.z).toBeLessThan(.01)
+    // (it goes on; the barrier comes down again)
+    truck.position.set(BAY_X, 0, BAYS[2])
+    for (let k = 0; k < 60; k++) ref.update(t += .05, 0, false, [truck])
+    expect(inArm.pivot.rotation.z).toBeLessThan(.01)
+    ref.terminal.arms.forEach((a, i) => { expect(a.down.visible).toBe(i === 2); expect(a.up.visible).toBe(i !== 2) })
+    // (no trucks: all stowed)
+    ref.update(t += .05, 0, false, [])
+    for (const a of ref.terminal.arms) expect(a.down.visible).toBe(false)
   })
 })

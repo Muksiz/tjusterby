@@ -65,7 +65,8 @@ describe('the E18 ramps in the traffic graph', () => {
     let k = 1; const rand = () => ((k = k * 16807 % 2147483647) / 2147483647)
     const TR = traffic(net, new Set(), [], () => new Map(), [], { limit: limit })
     let exits = 0, entries = 0
-    for (let t = 0; t < 300; t++) {
+    // (enough trips that the count of ramps taken doesn't hang on how the seeded draws fall on the network)
+    for (let t = 0; t < 600; t++) {
       const P = t % 2 ? TR.fromEdge('e18', rand) : TR.anywhere('road', rand)
       for (let i = 1; i < P.n; i++) {
         const r = R[P.rid[i]], q = R[P.rid[i - 1]]
