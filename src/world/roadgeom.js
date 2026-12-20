@@ -20,10 +20,51 @@
 // segShape(N, sid, shapes): the segment's samples { x, z, y, rx, rz, s } from one trim to the other, each with its
 // row of edges, the end rows the nodes' own.
 import { clamp, lerp } from './geo.js'
-import { TYPES, segsAt, fromNode, lenOf, pointAt, dist, unit } from './roadgraph.js'
+import { TYPES, segsAt, fromNode, lenOf, pointAt, dist, unit, nearestOn } from './roadgraph.js'
 
 export const MAX_TRIM = 22
 const STEP = 1.5
+// whether node nid is a junction: a roundabout, or three roads or more
+const isJunctionAt = (N, nid) => { const n = N.nodes[nid]; return !!n && ((n.kind === 'ring' && !!n.ring) || segsAt(N, nid).length >= 3) }
+// A kerb corner's bends (pts [x, z, ...] along it): its tightest radius, from each step's turn, and its sharpest single
+// kink, in degrees (scripts/junctionplot.js reports them; a corner tighter than TIGHT is widened, WIDEN)
+export function bends(pts) {
+  let r = Infinity, kink = 0
+  for (let i = 1; i < pts.length - 1; i++) {
+    const a = pts[i - 1], b = pts[i], c = pts[i + 1]
+    const ux = b[0] - a[0], uz = b[1] - a[1], vx = c[0] - b[0], vz = c[1] - b[1], lu = Math.hypot(ux, uz), lv = Math.hypot(vx, vz)
+    if (lu < 1e-4 || lv < 1e-4) continue
+    const t = Math.acos(clamp((ux * vx + uz * vz) / lu / lv, -1, 1))
+    kink = Math.max(kink, t * 180 / Math.PI)
+    if (t > 1e-3) r = Math.min(r, (lu + lv) / 2 / t)
+  }
+  return { r, kink }
+}
+// the tightest radius of any of corners
+const tightest = corners => Math.min(Infinity, ...corners.map(c => bends(c.pts).r))
+// a kerb corner tighter than this is too sharp to look right (or for a truck's rear wheels): its junction is widened, its
+// corners reaching further round by each of WIDEN in turn (no further than the last: else the junction grows too wide)
+export const TIGHT = 2.5
+const WIDEN = [1, 1.25, 1.5, 1.8]
+// What a widened corner may not make worse (each counted): running more than CUT into the carriageway of a road it joins
+// (curving back across a slip road's lane), or leaving or meeting a road at more than SLANT degrees (a cusp): [cuts,
+// slants]. A widening with more of either is not taken.
+const CUT = 1, SLANT = 30
+function flaws(N, corners) {
+  const ang = (u, v) => Math.acos(clamp(Math.abs(u[0] * v[0] + u[1] * v[1]) / (Math.hypot(u[0], u[1]) * Math.hypot(v[0], v[1]) || 1), 0, 1)) * 180 / Math.PI
+  const along = (sg, p) => { const r = nearestOn(sg.pts, p), a = sg.pts[r.i], b = sg.pts[r.i + 1] ?? a; return [b[0] - a[0], b[1] - a[1]] }
+  const n = [0, 0]
+  for (const c of corners) {
+    const sf = N.segs[c.from], st = N.segs[c.to], p = c.pts, k = p.length
+    if (!sf || !st || k < 3) continue
+    let worst = 0
+    for (const q of p.slice(1, -1)) for (const sg of [sf, st]) worst = Math.min(worst, nearestOn(sg.pts, q).d - (sg.w ?? TYPES[sg.type].w) / 2)
+    if (worst < -CUT) n[0]++
+    if (Math.max(ang([p[1][0] - p[0][0], p[1][1] - p[0][1]], along(sf, p[0])), ang([p[k - 1][0] - p[k - 2][0], p[k - 1][1] - p[k - 2][1]], along(st, p[k - 1]))) > SLANT) n[1]++
+  }
+  return n
+}
+const worse = (f, base) => f[0] > base[0] || f[1] > base[1]
 // the steps a kerb corner's curve is drawn in (a tight one turns through as much as 150°)
 const CORNER_STEPS = 16
 // how far a kerb corner reaches round between two roads, by the road types that meet there (the larger of the two): a
@@ -31,6 +72,9 @@ const CORNER_STEPS = 16
 // street's in town is tighter
 export const CURB = { vag: 7, ramp: 7, motorvag: 8, grus: 5, sten: 4, gata: 5 }
 const curbOf = (...segs) => Math.max(...segs.map(s => CURB[s.type] ?? CURB.vag))
+// a junction's own tuning (junctiontune.js, set in the junction editor): `round` scales how far all its kerb corners
+// reach round, `corners[i]` its i-th corner's (in the order of the shape's corners) on top of that
+export const reachOf = (nd, i) => (nd.tune?.round ?? 1) * (i == null ? 1 : nd.tune?.corners?.[i] ?? 1)
 // (a segment may carry a width of its own, `w`)
 const half = seg => (seg.w ?? TYPES[seg.type]?.w ?? 5) / 2
 const right = d => [-d[1], d[0]] // to the right of travel (as infra.js's rx, rz)
@@ -89,6 +133,25 @@ export function nodeShape(N, nid) {
     list.sort((a, b) => a.a - b.a)
   }
   if (thru) return throughShape(out, nd, list, thru, N)
+  // (widened where a corner comes out too tight, as throughShape's arms are: the best of WIDEN tried kept, of those no
+  // worse by flaws)
+  let best = null, base = null
+  for (const boost of WIDEN) {
+    plainShape(out, nd, list, boost)
+    const r = tightest(out.corners), f = flaws(N, out.corners)
+    if (boost === 1) base = f
+    else if (worse(f, base)) continue
+    if (!best || r > best.r + 1e-6) best = { r, boost }
+    if (r >= TIGHT) break
+  }
+  if (best.r < TIGHT && best.boost !== WIDEN[WIDEN.length - 1]) plainShape(out, nd, list, best.boost)
+  return out
+}
+
+// a junction with no road through it: each segment trimmed back to its corners, `boost` times as far round as they reach
+function plainShape(out, nd, list, boost) {
+  const nid = nd.id, k = list.length
+  for (const o of list) out.trims[o.seg.id] = 0
   // each pair of neighbours round the node (i, then j anticlockwise): where i's edge on j's side meets j's edge on i's
   // side; each segment is trimmed back to beyond the farther of its two corners, and a little more for the curve
   const C = [nd.x, nd.z]
@@ -108,7 +171,7 @@ export function nodeShape(N, nid) {
     return { o, q, ti, tq, straight, span }
   })
   for (const pr of pairs) {
-    const fi = pr.straight ? 0 : curbOf(pr.o.seg, pr.q.seg)
+    const fi = pr.straight ? 0 : curbOf(pr.o.seg, pr.q.seg) * boost * reachOf(nd, pairs.indexOf(pr))
     out.trims[pr.o.seg.id] = Math.max(out.trims[pr.o.seg.id], pr.ti + fi)
     out.trims[pr.q.seg.id] = Math.max(out.trims[pr.q.seg.id], pr.tq + fi)
   }
@@ -175,7 +238,8 @@ function throughShape(out, nd, list, { p, q, ang }, N) {
   const arms = list.filter(o => o !== p && o !== q)
   if (!arms.length) return out
   const nT = right(t), ring = []
-  for (const o of arms) {
+  // one arm's corners and mouth, its corners reaching `boost` times as far round as they would (WIDEN)
+  const armShape = (o, boost) => {
     // the side of the through road the arm is on, and that side's edge of each of its two segments (X): from the node
     // along X's way out, h out to that side
     const side = Math.sign(o.d[0] * nT[0] + o.d[1] * nT[1]) || 1, nS = [nT[0] * side, nT[1] * side]
@@ -199,7 +263,8 @@ function throughShape(out, nd, list, { p, q, ang }, N) {
       }
       return best ?? { sg, e: edges[1], u: 0, v: 0 }
     })
-    const fi = curbOf(o.seg, p.seg, q.seg)
+    // (each corner's reach its own, tuned: reachOf; the arm trimmed for the farther of its two)
+    const reach = [0, 1].map(j => curbOf(o.seg, p.seg, q.seg) * boost * reachOf(nd, out.corners.length + j)), fi = Math.max(...reach)
     const trim = Math.min(Math.max(0, ...hits.map(x => x.u)) + fi, MAX_TRIM, Math.max(.5, lenOf(o.seg.pts) / 2 - .5))
     out.trims[o.seg.id] = trim
     const row = out.rows[o.seg.id] = rowAt(o.seg, nd.id, trim)
@@ -223,9 +288,12 @@ function throughShape(out, nd, list, { p, q, ang }, N) {
       const nP = right(dP), kP = Math.sign(nP[0] * n[0] + nP[1] * n[1]) || 1
       return { P: [c0[0] + nP[0] * kP * h, c0[1] + nP[1] * kP * h, c0[2]], dP }
     }
-    const corner = x => {
+    const corner = (x, fi) => {
       const { X, n } = x.e, v = Math.max(0, x.v)
-      const Q = row[x.sg < 0 ? 0 : 1], qd = outDir(o.seg, nd.id, Math.max(0, trim - 1.5)), end = lenOf(lineOf(X)) - .5, own = lenOf(X.seg.pts) - .5
+      // (a through segment that ends at another junction close by is shared with it: the corner keeps to this node's
+      // half of it, else the two junctions' corners run into each other on it, K196 and K245 14.5 apart on Tolkisvägen)
+      const far = X.seg.a === nd.id ? X.seg.b : X.seg.a, shared = isJunctionAt(N, far) ? Math.max(lenOf(X.seg.pts) / 2, v + .5) : Infinity
+      const Q = row[x.sg < 0 ? 0 : 1], qd = outDir(o.seg, nd.id, Math.max(0, trim - 1.5)), end = Math.min(lenOf(lineOf(X)) - .5, shared), own = Math.min(lenOf(X.seg.pts) - .5, shared)
       let sP = Math.min(v + fi, end), { P, dP } = edgeAt(X, n, sP)
       // (the control point where the through road's edge, as it runs at P, meets the arm's edge: on a road that curves
       // away from the node a straight line from the node would put it off the asphalt, and the corner would spike out.
@@ -264,7 +332,7 @@ function throughShape(out, nd, list, { p, q, ang }, N) {
       pts.push(Q)
       return pts
     }
-    const [cl, cr] = [corner(hits[0]), corner(hits[1])]
+    const [cl, cr] = [corner(hits[0], reach[0]), corner(hits[1], reach[1])]
     // (left corner: from the through road to the arm; right: from the arm back to the through road)
     out.corners.push({ from: hits[0].e.X.seg.id, to: o.seg.id, pts: cl }, { from: o.seg.id, to: hits[1].e.X.seg.id, pts: [...cr].reverse() })
     // the mouth: round both corners, and back along the through road's edge (by its mitre corner on this side, where
@@ -286,6 +354,23 @@ function throughShape(out, nd, list, { p, q, ang }, N) {
     const a = cl[0], b = cr[0]
     // (and on the segment a corner runs on into past a joint: lineOf)
     for (const e of edges) for (const sg of [e.X.seg, e.X.next].filter(Boolean)) out.gaps.push({ seg: sg.id, a: [a[0], a[1]], b: [b[0], b[1]], ref: [C[0] + e.n[0] * (h + 3) + e.X.d[0] * 3, C[1] + e.n[1] * (h + 3) + e.X.d[1] * 3], arm: o.seg.id })
+  }
+  // (an arm whose corner comes out tighter than TIGHT is widened: its corners reach further round, up to WIDEN's last;
+  // the best of those tried kept, of those no worse by flaws)
+  for (const o of arms) {
+    const save = [out.corners.length, out.fills.length, out.gaps.length, ring.length], back = () => { out.corners.length = save[0]; out.fills.length = save[1]; out.gaps.length = save[2]; ring.length = save[3] }
+    let best = null, base = null
+    for (const boost of WIDEN) {
+      armShape(o, boost)
+      const mine = out.corners.slice(save[0]), r = tightest(mine), f = flaws(N, mine)
+      if (boost === 1) base = f
+      if (boost === 1 || !worse(f, base)) {
+        if (!best || r > best.r + 1e-6) best = { r, boost }
+        if (r >= TIGHT) break
+      }
+      back()
+    }
+    if (best.r < TIGHT) armShape(o, best.boost)
   }
   out.outline = ring
   return out

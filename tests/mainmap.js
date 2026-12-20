@@ -24,6 +24,8 @@ import { useGamePlaces } from '../src/world/game.js'
 import { layAll, parksOn, tuckRingArms } from '../src/world/lots.js'
 import { roadLand } from '../src/world/roadland.js'
 import { levelJunctions } from '../src/world/junctiongrade.js'
+import { tuneNet, movedPlaces } from '../src/world/junctiontune.js'
+import { clearOfMotorway, reroute, strandedLanes } from '../src/world/roadclear.js'
 import { levelPads, padsOf } from '../src/world/level.js'
 import { streets, cloneNet, setRoadActions, replay, keepWhole, streetNet } from '../src/world/roadgraph.js'
 import { pickLights } from '../src/world/junctions.js'
@@ -86,6 +88,10 @@ export function buildMain({ actions = [] } = {}) {
   // as index.js: the roads into the roundabouts tucked under their rings, the car parks' roads laid, the player's
   // roads replayed
   const N = cloneNet(base)
+  // (as index.js: the junctions tuned in the junction editor)
+  tuneNet(N, 'main')
+  const rerouted = reroute(N)
+  clearOfMotorway(N)
   // (as index.js: the streets across the airport's plot and in the flood's way marked, the fleets' routes keep off them)
   const hamC = oldAt(...HAMMARS), oldK = Math.hypot(oldAt(100, 0)[0] - oldAt(0, 0)[0], oldAt(100, 0)[1] - oldAt(0, 0)[1]) / 100
   const cuts = [cutOut(N, s => s.pts.some(p => onPlot(p[0], p[1], 6)), 'flygplatsen'), cutOut(N, sinks(hamC, 58 * oldK), 'under vattnet')]
@@ -121,11 +127,12 @@ export function buildMain({ actions = [] } = {}) {
   roadSurface(L)
   const cutNames = new Set(cuts.flatMap(c => c.names))
   const cutIds = new Set(L.roads.filter(r => cutNames.has(r.name)).map(r => r.id))
-  const lanes = laneList(file(meta.lanes, f => JSON.parse(readFileSync(f, 'utf8'))))
+  const allLanes = laneList(file(meta.lanes, f => JSON.parse(readFileSync(f, 'utf8')))), stranded = strandedLanes(allLanes, rerouted)
+  const lanes = allLanes.filter(l => !stranded.includes(l))
   L.laneD = laneIndex(clipLanes(oldTownLanes(lanes, CATHEDRAL_HILL))).dist
   // (what world/vehicles.js reads besides: the runway's height, and the fields: none here)
   Object.assign(L, { airH: levelPlot(natural).airH, fields: [] })
-  return { S, meta, places, base, N, L, natural, water, laid, wholeNet, wholeWeight, cutIds }
+  return { S, meta, places, base, N, L, natural, water, laid, wholeNet, wholeWeight, cutIds, stranded }
 }
 
 export const mainMap = () => shared ??= buildMain()
@@ -163,7 +170,7 @@ function pictureWater(meta) {
 export function mainTown(M) {
   const places = M.places
   const hlist = file(M.meta.houses, f => JSON.parse(readFileSync(f, 'utf8')))
-  return planTown({ places, hlist, water: pictureWater(M.meta), L: M.L, laidLots: M.laid, refPlan: planRefinery(), globeAt: oldAt(...GLOBE_AT) })
+  return planTown({ places, hlist, water: pictureWater(M.meta), L: M.L, laidLots: M.laid, refPlan: planRefinery(), globeAt: oldAt(...GLOBE_AT), moved: movedPlaces(M.N), stranded: M.stranded })
 }
 
 // (each routes' kit and street planner, for the summoned vehicles' ways: mainBoard's infra.junctionRoutes)

@@ -15,18 +15,20 @@ import { AIR } from '../data.js'
 
 // places: the board's, with the game's places used and the cathedral moved to its hill;
 // hlist: the map's houses; L: the land (roadD, laneD, railD, height, roads); laidLots: lots.js layAll's;
-// refPlan: refinery.js planRefinery's; globeAt: the snow globe's place.
+// refPlan: refinery.js planRefinery's; globeAt: the snow globe's place; moved: where roads moved off the import's
+// places stand now ([x, z]: junctiontune.js movedPlaces), the houses round them stepped off the roads (offMovedRoads).
 // Returns { houses (the map's that stay), oldPorvooHouses, garages, allHouses (all three), siteList (the places no
 // house or road goes on, as houses for houseGrid), freeOf(extra) (houseGrid of all of them, the airport's plot, the car
 // parks and extra), refSignA (the refinery sign's turn) }
-export function planTown({ places, hlist, water, L, laidLots, refPlan, globeAt }) {
+export function planTown({ places, hlist, water, L, laidLots, refPlan, globeAt, moved = [], stranded = [] }) {
   // (none on the railway's way: as on the board, it is kept clear from the start; nor on the ground a game place takes,
   // game.js gameFootprints: Tolkis's pitches, Radio Gupi's hut and the rest stand where the map has houses)
   const foot = gameFootprints(places.game, places.rooms)
   // (nor on the airport's plot, a car park or the market, nor within the refinery's house-free margin round its fence)
   const taken = (x, z, r, plot, lot) => onPlot(x, z, plot + r) || nearLots(laidLots, x, z, lot + r) || onLots(x, z, 2 + r) || refPlan.onRefinery(x, z, (refPlan.houseClear ?? 4) + r) || onMarket(x, z, r)
-  const houses = houseList(hlist).filter(o => {
+  const houses = offMovedRoads(houseList(hlist), L.roadD, moved).filter(o => {
     const r = Math.max(o.w, o.d) / 2
+    if (strandedHouse(o, stranded)) return false
     return !foot.some(f => Math.hypot(f.x - o.x, f.z - o.z) < f.r + r) && L.railD(o.x, o.z) > 8 + r && !taken(o.x, o.z, r, 6, 4)
   })
   // The waterfront comes first, so generated plots cannot break up the row.
@@ -62,6 +64,49 @@ export function planTown({ places, hlist, water, L, laidLots, refPlan, globeAt }
   // (green: for what grows, without the refinery's squares, whose own ground says where: refinerygreen.js growFree)
   const freeOf = (extra, green = false) => houseGrid([...extra, ...plotPts, ...lotPoints(), ...allHouses, ...(green ? siteList.filter(s => !s.refinery) : siteList)])
   return { houses, oldPorvooHouses, garages, allHouses, siteList, freeOf, refSignA }
+}
+
+// whether house o stands at one of the lanes (lanes.js laneList's) left without a road: a point of one within its
+// reach and AT_LANE
+const AT_LANE = 3
+export const strandedHouse = (o, lanes) => lanes.some(l => l.pts.some(p => Math.hypot(p[0] - o.x, p[1] - o.z) < Math.max(o.w, o.d) / 2 + AT_LANE))
+
+// How near a moved road a house is stepped off the roads, how far off their edges it is then, and how far at most
+// it goes (further, it is left out)
+export const MOVED_NEAR = 30
+export const HOUSE_CLEAR = 3          // (past the shoulder and verge, roadsurface.js vergeWidth)
+const STEP_MAX = 20
+// the least roadD (how far off a road's edge) under house o's footprint at (x, z), turned as scenery.js draws it: its
+// corners, sides' middles and middle
+function footClear(o, x, z, roadD) {
+  const c = Math.cos(o.a), s = Math.sin(o.a)
+  let m = Infinity
+  for (const u of [-1, 0, 1]) for (const v of [-1, 0, 1]) {
+    const du = u * o.w / 2, dv = v * o.d / 2
+    m = Math.min(m, roadD(x + du * c + dv * s, z - du * s + dv * c))
+  }
+  return m
+}
+// Houses (houseList's) near a road moved (moved: [x, z], movedPlaces) that now runs over them, each
+// stepped out the way the roads fall away until HOUSE_CLEAR off them (the barn by K105); one that can't be in STEP_MAX
+// is left out. The rest as they were. Returns the list.
+export function offMovedRoads(houses, roadD, moved) {
+  if (!moved.length) return houses
+  const out = []
+  for (const o of houses) {
+    const near = moved.find(([x, z]) => Math.hypot(o.x - x, o.z - z) < MOVED_NEAR)
+    if (!near || footClear(o, o.x, o.z, roadD) >= HOUSE_CLEAR) { out.push(o); continue }
+    let x = o.x, z = o.z, ok = false
+    for (let t = 0; t < STEP_MAX * 2; t++) {
+      // (down roadD's slope; on a road, where it is flat, away from the junction)
+      let gx = roadD(x + 1, z) - roadD(x - 1, z), gz = roadD(x, z + 1) - roadD(x, z - 1), g = Math.hypot(gx, gz)
+      if (g < 1e-6) { gx = x - near[0]; gz = z - near[1]; g = Math.hypot(gx, gz) || 1 }
+      x += gx / g * .5; z += gz / g * .5
+      if (footClear(o, x, z, roadD) >= HOUSE_CLEAR) { ok = true; break }
+    }
+    if (ok) out.push({ ...o, x, z })
+  }
+  return out
 }
 
 // Open ground for the tips, piles, pits and haul tracks (fleet.js placeDirt's clear): no water within a couple of

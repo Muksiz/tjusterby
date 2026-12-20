@@ -36,6 +36,39 @@ function assetEditor() {
   }
 }
 
+// The junction editor (src/junctionedit.js, on the dev server only): a junction's tuning written into
+// src/world/junctiontune.json ({ board, key, tune }, tune null to take it out), kept sorted so a diff shows one line. The
+// file is not watched: the editor has already applied the tuning live, and a reload would lose the view
+const TUNES = resolve('src/world/junctiontune.json')
+function junctionSaver() {
+  const body = req => new Promise((ok, no) => { let b = ''; req.on('data', c => { b += c }); req.on('end', () => { try { ok(JSON.parse(b || '{}')) } catch (e) { no(e) } }) })
+  const num = v => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 100
+  return {
+    name: 'junction-saver',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use('/__junctions', async (req, res) => {
+        const send = (code, o) => { res.statusCode = code; res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(o)) }
+        if (req.method !== 'POST') return send(405, { error: 'POST only' })
+        try {
+          const { board, key, tune } = await body(req)
+          if (!['main', 'lovisa'].includes(board) || !/^-?\d+,-?\d+$/.test(key ?? '')) return send(400, { error: 'bad board or key' })
+          const all = JSON.parse(readFileSync(TUNES, 'utf8')), t = all[board] ??= {}
+          if (tune) {
+            const round = num(tune.round) ? tune.round : 1, move = Array.isArray(tune.move) && tune.move.every(num) ? tune.move : [0, 0]
+            const corners = Object.fromEntries(Object.entries(tune.corners ?? {}).filter(([i, v]) => /^\d+$/.test(i) && num(v) && v !== 1))
+            t[key] = { ...(round !== 1 ? { round } : {}), ...(Object.keys(corners).length ? { corners } : {}), ...(move[0] || move[1] ? { move } : {}) }
+            if (!Object.keys(t[key]).length) delete t[key]
+          } else delete t[key]
+          all[board] = Object.fromEntries(Object.entries(t).sort(([a], [b]) => a < b ? -1 : 1))
+          writeFileSync(TUNES, JSON.stringify(all, null, 2).replace(/\[\s+(-?[\d.]+),\s+(-?[\d.]+)\s+\]/g, '[$1, $2]') + '\n')
+          send(200, { ok: true })
+        } catch (e) { send(400, { error: e.message }) }
+      })
+    },
+  }
+}
+
 export default defineConfig({
   base: './',
   // three.js lives in its own lazily loaded chunk; intro.html builds as a separate standalone entry
@@ -48,5 +81,6 @@ export default defineConfig({
       },
     },
   },
-  plugins: [assetEditor()],
+  plugins: [assetEditor(), junctionSaver()],
+  server: { watch: { ignored: ['**/src/world/junctiontune.json'] } },
 })
