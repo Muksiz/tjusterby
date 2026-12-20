@@ -37,18 +37,18 @@ function engineLoop(ctx) {
   return buf
 }
 
-// the injectors' ticks: one for each cylinder, a hollow knock (a struck bar's two partials, the second 2.76 times the
-// first, ringing out over a few milliseconds, on the slightest click), each cylinder's a little higher or lower
+// the injectors' ticks: for each cylinder a short burst of noise (a quick rise, a few milliseconds' fall) that rings the
+// engine block's hollow resonances (TICK_RES) as it goes through them; each cylinder a little stronger or weaker.
+// Tuned by ear and by spectrum to an old Mercedes OM606 at idle: most of the sound between 0.8 and 2.5 kHz, the ring
+// round 1.7, 1.3 and 1 kHz, each tick falling away over some ten milliseconds into the next one's
+const TICK_RES = [[1700, 9, .85], [1000, 6, .85], [1300, 7, .75]]
 function tickBuffers(ctx) {
   let seed = 11
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
-  const sr = ctx.sampleRate, n = Math.round(sr * .016)
+  const sr = ctx.sampleRate, n = Math.round(sr * .045)
   return Array.from({ length: CYL }, () => {
-    const b = ctx.createBuffer(1, n, sr), d = b.getChannelData(0), f = 2700 + rnd() * 500, amp = .8 + rnd() * .3
-    for (let i = 0; i < n; i++) {
-      const t = i / sr
-      d[i] = (Math.sin(2 * Math.PI * f * t) * Math.exp(-t / .0042) + .45 * Math.sin(2 * Math.PI * f * 2.76 * t + 1) * Math.exp(-t / .0022) + (rnd() * 2 - 1) * .25 * Math.exp(-t / .0003)) * amp
-    }
+    const b = ctx.createBuffer(1, n, sr), d = b.getChannelData(0), amp = .75 + rnd() * .5
+    for (let i = 0; i < n; i++) { const t = i / sr; d[i] = (rnd() * 2 - 1) * (1 - Math.exp(-t / .0014)) * Math.exp(-t / .0085) * amp }
     return b
   })
 }
@@ -67,20 +67,35 @@ export function createDiesel({ ctx, out, noise }) {
   for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; curve[i] = Math.tanh(x * 2.4) }
   clip.curve = curve
   // the exhaust: a resonance that stays put whatever the revs, and the tone, brighter under load
-  const pipe = ctx.createBiquadFilter(); pipe.type = 'peaking'; pipe.frequency.value = 115; pipe.Q.value = 1.6; pipe.gain.value = 7
+  const pipe = ctx.createBiquadFilter(); pipe.type = 'peaking'; pipe.frequency.value = 480; pipe.Q.value = 1.2; pipe.gain.value = 8
   const tone = ctx.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = 700; tone.Q.value = .8
-  src.connect(drive).connect(clip).connect(pipe).connect(tone).connect(master)
+  // (the thumps under the ticks, not over them: an old diesel at idle is mostly its clatter, its chug in the low mids,
+  // not a rumble; the lows cut away)
+  const cut = ctx.createBiquadFilter(); cut.type = 'highpass'; cut.frequency.value = 300; cut.Q.value = .7
+  const body = ctx.createGain(); body.gain.value = .7
+  src.connect(drive).connect(clip).connect(pipe).connect(tone).connect(cut).connect(body).connect(master)
   // the knock's clatter heard over it, through a high band past the clipper and the low tone
   const clat = ctx.createBiquadFilter(); clat.type = 'highpass'; clat.frequency.value = 2200; clat.Q.value = .7
-  const clatGain = ctx.createGain(); clatGain.gain.value = .25
-  // the injectors' ticks (tickBuffers), one at each firing, louder at idle
+  const clatGain = ctx.createGain(); clatGain.gain.value = .07
+  // the injectors' ticks (tickBuffers), one at each firing, through the block's resonances, louder at idle; and a low
+  // bed of the same ring between them, as the ticks never quite die away
   const ticks = tickBuffers(ctx), tickGain = ctx.createGain(); tickGain.gain.value = .5
-  tickGain.connect(master)
+  const res = ctx.createGain(); res.gain.value = 1
+  const resTop = ctx.createBiquadFilter(); resTop.type = 'lowpass'; resTop.frequency.value = 2300; resTop.Q.value = .6
+  res.connect(resTop).connect(master)
+  for (const [f, q, g] of TICK_RES) {
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q
+    const bg = ctx.createGain(); bg.gain.value = g * 9
+    tickGain.connect(bp).connect(bg).connect(res)
+  }
+  const hiss = ctx.createBufferSource(); hiss.buffer = noise; hiss.loop = true
+  const hissGain = ctx.createGain(); hissGain.gain.value = .05
+  hiss.connect(hissGain).connect(tickGain); hiss.start()
   let nextTick = 0, cylN = 0, fireRate = 750 / 60 * 2.5
   src.connect(clat).connect(clatGain).connect(master)
   // the intake and the exhaust's rush: low noise, under load
   const air = ctx.createBufferSource(); air.buffer = noise; air.loop = true
-  const airTone = ctx.createBiquadFilter(); airTone.type = 'lowpass'; airTone.frequency.value = 320
+  const airTone = ctx.createBiquadFilter(); airTone.type = 'bandpass'; airTone.frequency.value = 700
   const airGain = ctx.createGain(); airGain.gain.value = .02
   air.connect(airTone).connect(airGain).connect(master)
   src.start(); air.start()
@@ -94,7 +109,7 @@ export function createDiesel({ ctx, out, noise }) {
       src.playbackRate.setTargetAtTime(rpm / BASE, t, .06)
       drive.gain.setTargetAtTime(1.1 + 1.6 * load, t, .08)
       tone.frequency.setTargetAtTime(520 + rpm * .12 + load * 700, t, .08)
-      clatGain.gain.setTargetAtTime(.2 + .12 * load, t, .1)
+      clatGain.gain.setTargetAtTime(.05 + .06 * load, t, .1)
       tickGain.gain.setTargetAtTime(.55 + .15 * load - .2 * Math.min(1, (rpm - RPM_IDLE) / 2000), t, .1)
       // (the ticks scheduled a little ahead, at the firing rate: five every two revolutions)
       fireRate = rpm / 60 * CYL / 2
@@ -115,8 +130,9 @@ export function createDiesel({ ctx, out, noise }) {
       master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(master.gain.value, t)
       master.gain.linearRampToValueAtTime(master.gain.value * 1.15, t + .12)
       master.gain.exponentialRampToValueAtTime(.001, t + 1.8)
-      src.stop(t + 1.9); air.stop(t + 1.9)
+      src.stop(t + 1.9); air.stop(t + 1.9); hiss.stop(t + 1.9)
+      tickGain.gain.cancelScheduledValues(t); tickGain.gain.setValueAtTime(tickGain.gain.value, t); tickGain.gain.exponentialRampToValueAtTime(.001, t + 1.4)
     },
-    stop() { if (!dead) { dead = true; master.gain.setTargetAtTime(0, now(), .1); src.stop(now() + .5); air.stop(now() + .5) } },
+    stop() { if (!dead) { dead = true; master.gain.setTargetAtTime(0, now(), .1); src.stop(now() + .5); air.stop(now() + .5); hiss.stop(now() + .5) } },
   }
 }
