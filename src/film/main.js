@@ -20,13 +20,16 @@ const MAROON = 0x6b2526
 // how long the fade up from black takes once the first shot starts
 const FADE_IN = 2.2
 
+// where the game is: index.html beside this page, or where a <meta name="tjusterby-game"> says (a build that serves
+// the film as its own index.html)
+const GAME = document.querySelector('meta[name="tjusterby-game"]')?.content || './'
 let gone = false
 // to the game: its own loading screen, then the game (the query kept: ?dev and the like)
 function toGame() {
   if (gone) return
   gone = true
   veil.hidden = false; veil.style.opacity = '1'
-  location.href = './' + location.search
+  location.href = GAME + location.search
 }
 $('#skip').addEventListener('click', toGame)
 addEventListener('keydown', e => { if (e.key === 'Escape') toGame() })
