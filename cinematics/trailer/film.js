@@ -1,6 +1,5 @@
 // The Boys of Summer plays uncut from its first note, so the picture follows the recording's own beats.
 const fps = 24
-export const duration = 116.375
 export const musicStart = 8.5
 const beat = 0.67645
 const downbeat = musicStart + 0.36
@@ -29,8 +28,10 @@ const score = [
   [14.5, 'perch'],
   [15, 'buoy'],
   [15.5, 'tower'],
-  // The rest of the guitar intro: Näste's board. Its candles go out as the bass comes in.
-  [16, 'styrelse', 0.08, 0.25, 0.45, 0.65, 0.85, 0.97],
+  // From the paintings into the council chamber. Näste's candles go out as the bass comes in.
+  [16, 'chamber', 0.15, 0.55, 0.88],
+  [22, 'clip'],
+  [23, 'styrelse', 0.08, 0.25, 0.45, 0.65, 0.85, 0.97],
   [32, 'drift', 0.1, 0.38, 0.66, 0.94],
   [37, 'blockade', 0.1, 0.5, 0.95],
   [41, 'carpark', 0.1, 0.5, 0.85],
@@ -48,27 +49,23 @@ const score = [
   [71, 'radiogupi', 0.08, 0.26, 0.52, 0.88],
   [76, 'eagle', 0.1, 0.5, 0.9],
   [80, 'convoy', 0.11, 0.42, 0.81],
-  [85, 'reef', 0.08, 0.4, 0.7, 0.95],
+  [84, 'reef', 0.08, 0.4, 0.7, 0.95],
 
   // Borgå's swimming hall at night, then warm baths.
-  [90, 'simhall', 0.04, 0.2, 0.4, 0.6, 0.8, 0.97],
-  [101, 'solbad', 0.05, 0.35, 0.65, 0.95],
-  [107, 'rotunda', 0.1, 0.9],
+  [88, 'simhall', 0.04, 0.2, 0.4, 0.6, 0.8, 0.97],
+  [95, 'solbad', 0.05, 0.35, 0.65, 0.95],
 
-  // The instrumental break: raggare under the blood moon, Googol, council chamber, brief clip, server aisle.
-  [111, 'cruise', 0.15, 0.85],
-  [116, 'googol', 0.12, 0.4, 0.65, 0.92],
-  [127, 'chamber', 0.15, 0.55, 0.88],
-  [133, 'clip'],
-  [134, 'pulse', 0.1, 0.55, 0.95],
-
-  // Second verse.
-  [139, 'spiral', 0.15, 0.5, 0.85],
-  [144, 'aurora', 0.14, 0.52, 0.88],
-  [151, 'title'],
+  // The drive-by cuts straight to the server aisle at the end of the chorus.
+  [100, 'cruise', 0.15, 0.85],
+  [104, 'googol', 0.12, 0.4, 0.65, 0.92],
+  [112, 'pulse', 0.1, 0.55, 0.95],
+  [115, 'spiral', 0.15, 0.5, 0.85],
+  [118, 'aurora', 0.14, 0.52, 0.88],
+  [123, 'title'],
 ]
 const list = [...opening, ...score.map(([count, ...shot]) => [count ? onBeat(count) : musicStart, ...shot])]
 const snap = (seconds) => Math.round(seconds * fps) / fps
+export const duration = snap(onBeat(128))
 export const cuts = list.map(([start, id, ...samples], i) => ({
   id,
   start: snap(start),

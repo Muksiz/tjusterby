@@ -31,7 +31,7 @@ import {
 } from './workshop.js'
 import { buildDriver } from '../../intro/gfx/driver.js'
 import { wheel } from './transport.js'
-import { toonHand, GRIP } from './toonHand.js'
+import { driverHand, GRIP } from './driverHand.js'
 const paint = new T.MeshPhysicalMaterial({
   color: 0xad2016,
   roughness: 0.235,
@@ -270,7 +270,7 @@ export function cabriolet(p) {
   brightwork(body)
   seats(body)
   const steering = dash(body)
-  const driver = buildDriver({ env: null, hands: toonHand, grip: GRIP })
+  const driver = buildDriver({ env: null, hands: driverHand, grip: GRIP })
   driver.position.set(0.39, 0.15, 0.768)
   driver.userData.phone.visible = false
   body.add(driver)

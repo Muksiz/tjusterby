@@ -1,9 +1,9 @@
 // A cartoon hand: a soft mitt of a palm, three thick fingers and a thumb. Wrist to fingertips is +X, the back of the
-// hand +Y, like intro/gfx/hand.js, which it replaces for everybody in the trailer without gloves.
+// hand +Y, like intro/gfx/hand.js. The driver has his own close-up poses in driverHand.js.
 import * as T from 'three'
 
 // Where the middle of a held bar lies in the hand, along Z: the fingers close round it here.
-export const GRIP = new T.Vector3(0.03, -0.043, 0)
+const GRIP = new T.Vector3(0.03, -0.043, 0)
 const FINGER = 0.0145,
   BEND = 0.0345
 
@@ -40,12 +40,6 @@ export function toonHand(skin, side, pose = 'grip') {
     ball(-0.008, 0.004, 0, 0.044, 0.025, 0.046)
     for (const z of rows) hook(FINGER, z, z, 1.9, -1.75)
     hook(0.0155, 0.03, 0.05, 2.5, 4.1)
-  } else if (pose === 'gesture') {
-    // a fist, and the one in the middle
-    ball(0.004, 0, 0, 0.047, 0.034, 0.047)
-    for (const z of [rows[0], rows[2]]) sausage(0.0165, [0.03, 0.01, z], [0.05, -0.006, z], [0.036, -0.028, z], [0.016, -0.03, z])
-    sausage(0.0165, [0.03, 0.004, 0], [0.075, 0.006, 0], [0.118, 0.002, 0])
-    sausage(0.0155, [-0.004, -0.018, 0.04], [0.026, -0.034, 0.034], [0.042, -0.04, 0.006])
   } else {
     ball(0, 0, 0, 0.046, 0.026, 0.045)
     rows.forEach((z, i) => sausage(FINGER, [0.03, 0.002, z], [0.066, 0, z * 1.25], [0.094 - 0.008 * Math.abs(i - 1), -0.014, z * 1.35]))

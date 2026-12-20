@@ -1,6 +1,6 @@
 # Tjusterby Tycoon summer trailer
 
-The film runs 1:56 (2,793 frames at 24 fps). Use the 4:51 recording of *The Boys of Summer*.
+The film runs 1:35.46 (2,291 frames at 24 fps). Use the 4:51 recording of *The Boys of Summer*.
 The [shared film commands](../README.md#trailer) accept the original FLAC directly.
 
 ```sh
@@ -15,7 +15,7 @@ Keep the recording and scored exports outside Git.
 The opening cuts from the keys to the last few steps beside the M5, its alarm going. The cut to the model comes on the
 song's first note, in the middle of a beep, and from there on the music plays alone. At 0:08.50, `sound.js` starts the recording at its first note and
 plays it uncut, at the original speed and pitch, fading over the last 2.5 seconds under
-the title. A beat in `film.js` is therefore the same beat of the song.
+the title in the instrumental break after the first chorus. A beat in `film.js` is therefore the same beat of the song.
 
 In `film.js`, beat zero is the first hi-hat, 360 ms after the audio starts.
 Each quarter note lasts about 0.67645 seconds. Snap each picture cue independently
@@ -26,25 +26,28 @@ to the nearest frame. Times below are elapsed film times in seconds.
 | 0.00 | presents, awaken | Credit, keys in the snow, alarm and flashing lights |
 | 8.50 | diorama | A flight across the model on the opening hi-hat |
 | 17.67 | moose … tower | Six paintings flashing past in eighth notes |
-| 19.67 | styrelse | Näste's board: thirteen empty chairs in a navy-blue hall under the lorries' logo. The candles go out on the last beat |
+| 19.67 | chamber, clip | Push into the council's painting, then a one-beat glimpse of the paperclip |
+| 24.42 | styrelse | Thirteen empty chairs under Näste's logo. The candles go out on the last beat |
 | 30.50 | drift, blockade, carpark | The bass brings in the convertible with Sköldvik far behind, the tractors and Kungsporten at dusk |
 | 39.29 | station, skerries, inlet | The TR train pulls in to an empty Tjusterby C, then open water as the singing starts |
 | 51.46 | spring … snowbound | A Volvo crosses four seasons in eight beats |
 | 56.88 | radiogupi, eagle, convoy | The coast, Eagle S gliding past and, on the first chorus, the lorries |
-| 66.38 | reef | Hammars, long drowned: dark windows, algae and torn roofs |
-| 69.75 | simhall | Through Borgå simhall's aula at night to the dark pool behind the glass |
-| 77.17 | solbad, rotunda | Warm tiled baths in evening sun |
-| 83.96 | cruise, googol, chamber, clip, pulse | Instrumental break: blood-moon cruise, Googol drive-by, living painting, brief paperclip flash and server aisle |
-| 102.88 | spiral, aurora | Second verse, stairwell and the M5 under the northern lights |
-| 111.00 | title | Tjusterby Tycoon, lettered like the opening credit |
+| 65.67 | reef | Dark windows, algae and torn roofs in drowned Hammars |
+| 68.38 | simhall | Through Borgå simhall's aula at night to the dark pool behind the glass |
+| 73.13 | solbad | Between the columns of the warm baths in evening sun |
+| 76.50 | cruise | Raggare under the blood moon |
+| 79.21 | googol | The driver raises his hand as the data centre sign passes the window |
+| 84.63 | pulse, spiral | Server aisle into the falling man's stairwell |
+| 88.67 | aurora | The M5 under the northern lights |
+| 92.08 | title | Tjusterby Tycoon, lettered like the opening credit |
 
 ## Cast and sets
 
 The driver in `drift` and `googol` comes from `intro/gfx/driver.js`. The drive past Googol
 also uses the intro car. The angler, two mechanics, falling man and lift passenger use the same head
-builder, with clothes and poses in `art/tailor.js` and `art/players.js`. Bare hands are cartoon
-ones (`art/toonHand.js`): three fat fingers and a thumb, and he drives with one of them
-round the bottom of the wheel. Cars have no aerials.
+builder, with clothes and poses in `art/tailor.js` and `art/players.js` and cartoon hands in
+`art/toonHand.js`. The driver has separate five-digit poses in `art/driverHand.js` for the
+raised fist and the grip around the lower rim of the wheel. Cars have no aerials.
 
 `art/m5.js` ports the game's BMW M5 (G90) exterior and cockpit (`src/assets/vehicles/m5.js` and `cockpit.js`)
 to WebGL for `awaken`, `aurora` and `nightrun` (not in the cut), the last driven by `src/world/m5drive.js` (`art/openingTiming.js`).

@@ -1,7 +1,7 @@
-// The driver from the intro film passes Googol's data centre. His opinion of it is out of the window all the way.
+// The driver from the intro film passes Googol's data centre. He raises his hand as the sign comes into view.
 import { buildCar } from '../../intro/gfx/car.js'
 import { buildDriver } from '../../intro/gfx/driver.js'
-import { toonHand, GRIP } from '../art/toonHand.js'
+import { driverHand, GRIP } from '../art/driverHand.js'
 import { mood } from '../art/dream.js'
 import { highway } from '../art/transport.js'
 import { spruceGeometry, conifer } from '../art/trees.js'
@@ -178,6 +178,7 @@ function driveBy(env) {
   const car = buildCar({ env: null, antenna: false })
   p.add(car)
   const { cabin, steerPivot, spots, mats, body } = car.userData
+  car.userData.dice.scale.setScalar(0.72)
   for (const s of spots) s.removeFromParent()
   mats.head_l.emissiveIntensity = 1
   // his window is down
@@ -195,7 +196,7 @@ function driveBy(env) {
     o.geometry.setAttribute('position', new T.Float32BufferAttribute(kept, 3))
     o.geometry.computeVertexNormals()
   })
-  const driver = buildDriver({ env: null, gesture: true, hands: toonHand, grip: GRIP })
+  const driver = buildDriver({ env: null, gesture: true, hands: driverHand, grip: GRIP })
   driver.position.set(0.1, 0.03, -0.1)
   cabin.add(driver)
   const { head, handL } = driver.userData
@@ -234,24 +235,28 @@ function driveBy(env) {
       .copy(aimAt)
       .sub(V(x - 0.4, 1.35, z - 1))
       .normalize()
-    // From inside the car the roof would hide a hand held out there: in that shot he keeps the elbow down by his side and
-    // holds the hand up in the open window. The hand always goes on from the forearm.
+    // Lift from his lap into the open window, then extend over the sill for the exterior angle.
     const inside = u >= 0.25 && u < 0.5
-    if (inside) reachOut.set(-0.2, 0.99 + 0.006 * sin(t * 6.3), -0.62)
-    else reachOut.set(-0.44 + 0.05 * target.x, 1.31 + 0.006 * sin(t * 6.3), -0.93)
+    const lift = E(u, 0.23, 0.34)
+    if (u < 0.5) reachOut.set(-0.21, 0.58 + 0.36 * lift + 0.006 * sin(t * 6.3), -0.52 - 0.1 * lift)
+    else reachOut.set(-0.44 + 0.05 * target.x, 1.28 + 0.006 * sin(t * 6.3), -0.93)
     driver.userData.update(still, {
       steerPivot,
       accelKick: 0,
       reachOut,
-      elbow: inside ? V(-0.1, -1, 0) : undefined,
+      elbow: u < 0.5 ? V(-0.1, -1, 0) : undefined,
       onArm: (sd, _sh, el, wrist) => {
         if (sd < 0) fore.copy(wrist).sub(el).normalize()
       },
     })
-    up.set(0, 1, 0).multiplyScalar(0.35).add(fore).normalize()
-    back.copy(target).addScaledVector(up, -target.dot(up)).normalize()
+    up.set(0, 1, 0).multiplyScalar(1.2).add(fore).normalize()
+    // Keep the palm visible from the passenger seat as the sign sweeps past.
+    back.set(target.x * 0.23 - 0.22, 0, -1)
+    back.addScaledVector(up, -back.dot(up)).normalize()
     side.crossVectors(up, back)
     handL.quaternion.setFromRotationMatrix(basis.makeBasis(up, back, side))
+    // The IK target is the end of the sleeve, 45 mm behind the palm centre.
+    handL.position.addScaledVector(up, 0.045)
     const yaw = Math.atan2(-target.z, target.x)
     head.rotation.y = Math.min(1.25, yaw * 0.85) + 0.03 * sin(t * 1.1)
     head.rotation.z = 0.06
@@ -261,7 +266,7 @@ function driveBy(env) {
       rel([-4.4 + 0.9 * k, 1.62, -1.7 - 0.15 * k], [3.8, 1.8, -3 - 0.5 * k], 46)
     } else if (inside) {
       const k = (u - 0.25) / 0.25
-      rel([0.22 - 0.05 * k, 0.93, 0.44], [-0.36, 1.16, -1], 54)
+      rel([0.04 - 0.08 * k, 0.98, 0.41], [-0.27, 1.08, -1], 48)
     } else if (u < 0.75) {
       const k = (u - 0.5) / 0.25
       rel([1.5 - 0.2 * k, 1.44, -0.25 - 0.2 * k], [-0.6, 1.62, -2], 45)
