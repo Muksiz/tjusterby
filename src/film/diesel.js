@@ -104,8 +104,8 @@ export function createDiesel({ ctx, out, noise }) {
   const tone = ctx.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = 700; tone.Q.value = .8
   // (the thumps under the ticks, not over them: an old diesel at idle is mostly its clatter, its chug in the low mids,
   // not a rumble; the lows cut away)
-  const cut = ctx.createBiquadFilter(); cut.type = 'highpass'; cut.frequency.value = 300; cut.Q.value = .7
-  const body = ctx.createGain(); body.gain.value = .7
+  const cut = ctx.createBiquadFilter(); cut.type = 'highpass'; cut.frequency.value = 200; cut.Q.value = .7
+  const body = ctx.createGain(); body.gain.value = .85
   src.connect(drive).connect(clip).connect(pipe).connect(tone).connect(cut).connect(body).connect(master)
   // the knock's clatter heard over it, through a high band past the clipper and the low tone
   const clat = ctx.createBiquadFilter(); clat.type = 'highpass'; clat.frequency.value = 2200; clat.Q.value = .7
