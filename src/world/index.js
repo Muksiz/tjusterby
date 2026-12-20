@@ -7,6 +7,11 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { createWorldRenderer } from './material.js'
 import { createBudget } from './budget.js'
 import { walkMatrices, markCasters, CASTER_LAYER } from './scenewalk.js'
+import { createTripDrive } from './tripdrive.js'
+import { createRest } from './rest.js'
+import { held, freeSteps } from './unload.js'
+import { spread, createBreather } from './slices.js'
+import { ROAD_OUT, ROAD_IN } from './tripends.js'
 import { setBoard } from './geo.js'
 import { MAPS, project } from './scale.js'
 import { ROAD_UP } from './ground.js'
@@ -34,7 +39,8 @@ import { buildPlaces, buildRefinery, buildSigns, buildCones } from './places.js'
 import { planRocks, placeSigns, onMarket, CATHEDRAL_HILL } from './props.js'
 import { buildOldPorvooGroup } from '../assets/buildings/oldporvoo.js'
 import { buildPorvooBridges } from '../assets/buildings/porvoobridges.js'
-import { planRefinery, levelRefinery } from './refinery.js'
+import { greenSite, growFree } from './refinerygreen.js'
+import { planRefinery, levelRefinery, closeRefineryRoad, clipLanes } from './refinery.js'
 import { buildOverlay } from './overlay.js'
 import { debugMode } from './debugmode.js'
 import { KIND } from './paint.js'
@@ -54,7 +60,7 @@ import { pickLights } from './junctions.js'
 import { routeKit, dirtWorks, buildRail } from './infra.js'
 import { planner, smallStreets, byLimit } from './ways.js'
 import { motorwayOf } from './motorway.js'
-import { mapLimits, townAt, HEAVY } from './speeds.js'
+import { mapLimits, townAt, HEAVY, winterCap, KMH as UNITS } from './speeds.js'
 import { faceStreets, gateTracks, placeDirt, dirtLevel, pitPatch, fleetRoutes, junctionRoutes } from './fleet.js'
 import { placeStop, busRoutes } from './buses.js'
 import { BAY } from './land.js'
@@ -72,7 +78,7 @@ import { HULL } from './voyage.js'
 import { ROUTE } from './voyage.js'
 import { buildFishing } from './fishing.js'
 import { FISH_SPOT } from './fishspot.js'
-import { pier as pierModel } from '../assets/buildings/refinery.js'
+import { jettyModel } from '../assets/buildings/refinerysite.js'
 import { seaSdf, harbour, fishSpot } from './sea.js'
 import { levelPads, padsOf } from './level.js'
 import { layAll, parksOn, onLots, tuckRingArms } from './lots.js'
@@ -88,7 +94,7 @@ import { buildSnowGlobe } from './snowglobe.js'
 import { GLOBE_AT, GLOBE_TOP } from './globeplan.js'
 import { buildListener } from './listen.js'
 import { NIGHT_MATS, clipUnderLots, updateLotClips } from './kit.js'
-import { windowMats } from '../assets/buildings/house.js'
+import { windowMats, forgetWindows } from '../assets/buildings/house.js'
 import { createWeather } from './weather.js'
 import { precipitation } from './precipitation.js'
 import { autumn, spring, wet as wetGround } from './seasons.js'
@@ -102,7 +108,6 @@ import { buildTabletop } from './tabletop.js'
 import { buildWatcher } from './watcher.js'
 import { hindharForest, treesIn } from './watch.js'
 import { wind, updateBreeze } from '../assets/nature/tree.js'
-import { setDetailLow } from '../assets/vehicles/detail.js'
 
 // where each project is built, for its beacon (api.project; read when asked, once the
 // places are laid)
@@ -132,7 +137,6 @@ export async function createWorld(container, hooks, opts = {}) {
   // under LOVISA_ROADS
   const ROAD_BOARD = board
   setRoadActions(opts.roads)
-  setDetailLow(curQuality === 'low')
   const forceWebGL = Boolean(opts.forceWebGL) || (typeof location !== 'undefined' && new URLSearchParams(location.search).has('webgl'))
   const { renderer, backend } = await createWorldRenderer({ antialias: curQuality === 'high', forceWebGL })
   // the frame budget (budget.js): when the frame rate stays low, the shadow map every second frame, the far cars looking
@@ -186,7 +190,7 @@ export async function createWorld(container, hooks, opts = {}) {
   sun.shadow.normalBias = .4
   // (on the main map the shadow camera sees only the casters' layer, which the matrix walk keeps: scenewalk.js. Lovisa's
   // scene is walked by three, its casters unmarked, so there it sees everything, as three's own shadow camera does)
-  const shadowLayers = () => { if (where === 'lovisa') sun.shadow.camera.layers.enableAll(); else sun.shadow.camera.layers.set(CASTER_LAYER) }
+  const shadowLayers = () => sun.shadow.camera.layers.set(CASTER_LAYER)
   scene.add(sun, sun.target)
   const cloudShade = createCloudShade(sun)
   const sunDir = new THREE.Vector3(.45, .78, .44).normalize()
@@ -218,6 +222,8 @@ export async function createWorld(container, hooks, opts = {}) {
   // the airport's plot (airport.js): level, open and clear of streets, houses and water from the start, as on the board;
   // Sköldvik oil refinery (refinery.js): its footprints levelled to a graded industrial pad
   const refPlan = planRefinery()
+  // (no lane or dirt track runs on across the refinery's paving)
+  lanes.splice(0, lanes.length, ...clipLanes(lanes, refPlan))
   const plot = levelPlot(ground0), refLevel = levelRefinery(plot.height, refPlan)
   let natural = refLevel.height
   // (the streets across it stay until its earthworks start, then are cut off, cuts.js: each piece on the plot a street
@@ -228,9 +234,13 @@ export async function createWorld(container, hooks, opts = {}) {
     flood: cutOut(N, sinks(hamC, 58 * oldK), 'under vattnet'),
   }
   for (const c of Object.values(cuts)) c.ends = cutEnds(N, c.ids)
+  // (Hamnvägen ends at the refinery's gate: no car drives in, refinery.js)
+  closeRefineryRoad(N)
   // Replace the brook with meadow on the airport plot.
   visitPlot(meta.water, .5, k => { B.wlev[k] = -32768 })
   visitPlot(G, 0, k => { idx[k] = KIND.meadow })
+  // (the refinery's green ground, and the old industrial ground round it, meadow and forest)
+  greenSite(idx, G, (x, z) => refPlan.onRefinery(x, z, 3))
   const { kindAt, water, wet, farm, waterY } = paintBoard(B, (x, z) => Math.max(0, -ground0(x, z)))
 
   // the board's car parks (lots.js): Snigel's and Hax's places fitted to the streets here (each lot clear of them, on
@@ -332,7 +342,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // the road signs: the E18's shields and the places' (props.js placeSigns, beside the roads where the board has them)
   const signs = placeSigns(SIGNS, L.roads, { at: oldAt, roadD: L.roadD, railD: L.railD, houses: [...houses, ...garages] })
   buildSigns(scene, signs, L.height)
-  let hg = freeOf([]), notHouses = null
+  let hg = freeOf([]), notHouses = null, green = null
   {
     const sg = houseGrid(siteList)
     L.houses = allHouses.map(o => [o.x, o.z, Math.hypot(o.w, o.d) / 2])
@@ -365,6 +375,9 @@ export async function createWorld(container, hooks, opts = {}) {
       ...signs.map(s => ({ x: s.x, z: s.z, w: 12, d: 12 })),
       ...(L.stops.busA ? Array.from({ length: 13 }, (_, k) => { const st = L.stops.busA, p = st.at((k - 6) * (BAY.L + BAY.T) / 6); return { x: p[0], z: p[1], w: (st.hw + BAY.W + 5) * 2, d: (st.hw + BAY.W + 5) * 2 } }) : [])]
     hg = freeOf(extra)
+    // (for what grows: on the refinery's site and by its fence wherever it isn't paved)
+    const open = freeOf(extra, true)
+    green = { free: (x, z, r) => refPlan.distToPlant(x, z) > 24 ? hg.free(x, z, r) : open.free(x, z, r) && growFree(x, z, r) }
     // (the same without the houses, for what stands close up to them: the yards)
     notHouses = houseGrid(extra)
   }
@@ -390,7 +403,7 @@ export async function createWorld(container, hooks, opts = {}) {
     return figure
   })
   // Sköldvik oil refinery (refinery.js + places.js): full reworked plant, animated flare, stacks, workers and entrance sign
-  const refinery = buildRefinery(scene, refPlan, L.height, emit, { sign: { at: SITES.refSign, a: refSignA } })
+  const refinery = buildRefinery(scene, refPlan, L.height, emit, { sign: { at: SITES.refSign, a: refSignA }, low: curQuality === 'low' })
   // (built on its embankment: under the track the ground is the bank's top, so buildRail lays a deck only on the viaducts,
   // and the shoulder slopes from it down to the real ground, railBankW out)
   L.map.railBankW = 13
@@ -481,14 +494,14 @@ export async function createWorld(container, hooks, opts = {}) {
   const airForest = buildAirForest(Object.assign(Object.create(L), offPlot), scene, airPlot, [plotPoly(airPlot)])
   let felling = null
   // (the trees in Hammars go down with it, and are gone once the sea is in; whole-map LOD 2 super-chunks pre-built for rect S)
-  const forest = createForest(scene, { yAt: drawnY, rect: S, low: curQuality === 'low', worker: chunkPool, stream, plant: (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: treeRoadD, water, houses: hg, rect: S }).filter(t => !(flood?.done && flood.wet(t.x, t.z))) })
+  const forest = createForest(scene, { yAt: drawnY, rect: S, low: curQuality === 'low', worker: chunkPool, stream, plant: (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: treeRoadD, water, houses: green, rect: S }).filter(t => !(flood?.done && flood.wet(t.x, t.z))) })
   // standing grass and grain round the camera (world/plants.js), off the roads, the railway and everything built; none
   // where Hammars has sunk. ?noplants: none at all (to measure what they cost)
   const canPlant = plantable({ G, idx, wet, sites: SITES, flooded: (x, z) => flood?.on && flood.wet(x, z) })
   const plants = typeof location !== 'undefined' && new URLSearchParams(location.search).has('noplants') ? null : createPlants(scene, {
     yAt: drawnY, low: curQuality === 'low', stream,
     grows: (x, z) => { const i = Math.floor(x - G.x0), j = Math.floor(z - G.z0); return i >= 0 && j >= 0 && i < G.w && j < G.h ? growsAt(idx[j * G.w + i]) : -1 },
-    free: (x, z) => L.roadD(x, z) > .8 && L.laneD(x, z) > .2 && L.railD(x, z) > 2.5 && hg.free(x, z, .5) && !L.keepOut(x, z, .5) && canPlant(x, z),
+    free: (x, z) => L.roadD(x, z) > .8 && L.laneD(x, z) > .2 && L.railD(x, z) > 2.5 && green.free(x, z, .5) && (refPlan.inFence(x, z) || !L.keepOut(x, z, .5)) && canPlant(x, z),
   })
   // the hedges, fences, apple trees and sheds round the houses near the camera (world/yardmesh.js). ?noyards: none
   const yards = typeof location !== 'undefined' && new URLSearchParams(location.search).has('noyards') ? null : createYards(scene, {
@@ -545,7 +558,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // trees there (watch.js), facing the nearest road, out of the fields and villages
   const hindhar = hindharForest(S)
   const watchLand = Object.assign(Object.create(L), { height: drawnY, inField: (x, z) => farm(x, z), builtUp: (x, z) => !hg.free(x, z, 12) })
-  const plantHere = (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: treeRoadD, water, houses: hg, rect: S })
+  const plantHere = (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: treeRoadD, water, houses: green, rect: S })
   const hindharMan = buildWatcher(watchLand, scene, treesIn(hindhar, plantHere), hindhar)
   if (sites.gupiObj) flood.island(sites.gupiObj, 0)
   // ---------- the sea (sea.js): the tanker at Sköldvik, the boats, the gulls and the fishing spot ----------
@@ -554,11 +567,12 @@ export async function createWorld(container, hooks, opts = {}) {
   // the harbour on this coast: the pier out from the shore where the board has it, the tanker alongside, and its way
   // out down the fjord as the board has it, on to beyond the south edge
   const port = harbour(L.sdf, oldAt(368, 548), ROUTE.slice(2).map(p => oldAt(...p)))
-  let tanker = null
+  let tanker = null, jetty = null
   if (port) {
-    const pier = pierModel()
-    pier.position.set(port.pier.x, 1, port.pier.z); pier.rotation.y = port.pier.a
-    scene.add(pier)
+    // (the jetty: its trestle, platform and marine loading arms, reaching to the ship while it lies at the berth)
+    jetty = jettyModel()
+    jetty.group.position.set(port.pier.x, 1, port.pier.z); jetty.group.rotation.y = port.pier.a
+    scene.add(jetty.group)
     tanker = buildTanker(scene, emit, { berth: port.berth, route: port.route, turn: port.turn, k: oldK })
   }
   // boulders along the shores and in the woods (props.js planRocks), off the roads, fields and places, and out of Hammars
@@ -586,23 +600,21 @@ export async function createWorld(container, hooks, opts = {}) {
     const [wx, wz] = hamariAt(x, z), [sx, sz] = hamariAt(x, z + 1)
     return { x: wx, y: 0, z: wz, dx: sx - wx, dz: sz - wz, color, w, len }
   }
-  // (the flare's, from the shore between it and the harbour)
-  const [flareX, flareZ] = refPlan.flare
-  let flareLight = null
-  if (port) {
-    const l = Math.hypot(port.pier.x - flareX, port.pier.z - flareZ) || 1, dx = (port.pier.x - flareX) / l, dz = (port.pier.z - flareZ) / l
-    const e = waterEdge(water, flareX, flareZ, dx, dz, l + 60)
-    if (e) flareLight = { x: e.x, y: 0, z: e.z, dx, dz, color: 0xff8a2a, w: 4, len: 40 }
-  }
+  // (the flares', each from the shore between it and the harbour)
+  const flareLights = !port ? [] : refPlan.flares.flatMap(([fx, fz]) => {
+    const l = Math.hypot(port.pier.x - fx, port.pier.z - fz) || 1, dx = (port.pier.x - fx) / l, dz = (port.pier.z - fz) / l
+    const e = waterEdge(water, fx, fz, dx, dz, l + 60)
+    return e ? [{ x: e.x, y: 0, z: e.z, dx, dz, color: 0xff8a2a, w: 4, len: 40 }] : []
+  })
   const SHIP_LIGHTS = shipLights(HULL)
   const waterLights = [
     ...shoreLights([...houses, ...oldPorvooHouses], { water, waterY }),
     // (a bridge lamp's runs out from the deck on its own side)
     ...bridgeLamps.filter(([x, , z]) => water(x, z)).map(([x, , z, dx, dz]) => ({ x, y: waterY(x, z), z, dx, dz, color: 0xffcc76, w: 1, len: 10 })),
     hamLight(SCREEN_X, 11, 0xbfd4ff, 4, 18), hamLight(2, 7, 0xffb45a, 3, 15), hamLight(PIER_X, 24, 0xffd9a0, 1, 9),
-    ...(flareLight ? [flareLight] : []),
+    ...flareLights,
   ]
-  const shipAt = waterLights.length, flareAt = flareLight ? shipAt - 1 : shipAt
+  const shipAt = waterLights.length, flareAt = shipAt - flareLights.length
   if (tanker) waterLights.push(...SHIP_LIGHTS.map(({ color }) => ({ x: 0, y: 0, z: 0, dx: 0, dz: 1, color, w: 1.4, len: 15 })))
   const streaks = buildWaterLights(waterLights, { depth: waterLook.depth, ripples: waterLook.ripples })
   scene.add(streaks.mesh)
@@ -850,8 +862,7 @@ export async function createWorld(container, hooks, opts = {}) {
     state.hq = !!G.hq
     // Lovisa runs the same trains; without Östbanan (a new game) there is no way there, and the player comes home
     lastG = G
-    lv?.sync(G, railDone())
-    if (where === 'lovisa' && !lovisaOk()) travel('main', true)
+    lv?.sync(G, lovisaOk())
   }
   // ---------- picking ----------
   // what the pointer is over: the golden bale, a vehicle that can be followed, or one of the game's buildings; a tip
@@ -910,7 +921,7 @@ export async function createWorld(container, hooks, opts = {}) {
     meta: () => ({ board: where, backend, time: timeMode, tod: +tod.toFixed(3), season: seasonMode, weather: weather.mode, winter: winter.on }),
     fps: () => api.fps,
     backend,
-    render: () => { if (where !== 'lovisa') walkMatrices(scene); renderer.render(where === 'lovisa' ? lv.scene : scene, camera) },
+    render: () => { walkMatrices(where === 'lovisa' ? lv.scene : scene); renderer.render(where === 'lovisa' ? lv.scene : scene, camera) },
   })
   let down = null, mouse = null, hoverAcc = 0
   // the camera from the keyboard (world/keys.js): the keys in the WASD places on any layout, the arrows, Q and E to turn, R up, F down, Shift fast;
@@ -924,7 +935,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const own = e => e.code.startsWith('Arrow')
   // ---------- first person (firstperson.js, walk.js) ----------
   // Zooming in past the closest the map goes steps down to the ground there: WASD walks, the mouse looks round, F (or
-  // the button main.js shows) gets into a car and out again, Esc (main.js) goes back up. Main map only. What blocks
+  // the button main.js shows) gets into a car and out again, Esc (main.js) goes back up. What blocks
   // the way is gathered when it starts: the houses, the refinery's tanks and buildings, and the landmarks' and the
   // game's built places as their meshes stand
   // (boxes in a place's own frame, [x, z, a] on the map: { x, z, w, d } each, turned with it as three.js turns it)
@@ -936,30 +947,65 @@ export async function createWorld(container, hooks, opts = {}) {
     ...meshFootprints([landmarks.catObj?.getObjectByName('bellTower')], drawnY),
     ...turned(places.sites?.kungsporten, KUNGS_STORES.map(([x, w, d]) => ({ x, z: KUNGS_FRONT - d / 2, w, d }))),
   ]
-  const fp = createFirstPerson({
-    scene, camera, controls, el, keys, reduce, hooks,
-    carKind: opts.carKind,
+  // what it needs of the board it is on: the main map's here, Lovisa's from lovisa.js
+  const fpMain = {
+    scene, emit,
     ground: drawnY,
     water: (x, z) => (water(x, z) && waterY(x, z) - drawnY(x, z) > DEEP) || !!(flood?.on && flood.wet(x, z)),
     roads: () => L.roads,
     segments: () => L.net.N.segs,
-    weather, winter: () => winterK, snowFall: () => winter.fall, roadSnow: () => winter.on ? winter.roadSnow : null,
-    bounds: { x0: S.x0 + 4, z0: S.z0 + 4, x1: S.x1 - 4, z1: S.z1 - 4 },
+    roadSnow: () => winter.on ? winter.roadSnow : null,
     solids: () => [
       ...allHouses,
-      ...refPlan.footprints().filter(f => f.kind !== 'staff' && f.kind !== 'rack').map(f => f.rect ? { x: (f.rect[0] + f.rect[2]) / 2, z: (f.rect[1] + f.rect[3]) / 2, w: f.rect[2] - f.rect[0], d: f.rect[3] - f.rect[1], a: 0 } : { x: f.x, z: f.z, r: f.r }),
+      ...refPlan.solids(),
       ...landmarkSolids(),
       ...meshFootprints([landmarks.manorObj, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.schaktObj, sites.stromObj, sites.biltemaObj, sites.benkkuObj, sites.gupiObj, sites.gupiLow, sites.snigelObj, sites.rinkObj, sites.swimObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup, airDone(), globe.group], drawnY),
     ],
-    night: () => night,
-    emit,
     vehicles: (x, z, y, r, out) => vehicles.nearVehicles(x, z, y, r, out),
     onVehicleHit: (obs, nx, nz, kmh) => vehicles.hitVehicle(obs, nx, nz, kmh),
+  }
+  let fpLovisa = null
+  const fpBoard = () => where !== 'lovisa' ? fpMain : fpLovisa ??= {
+    scene: lv.scene, emit: lv.emit,
+    ground: (x, z) => lv.L.height(x, z),
+    water: lv.water,
+    roads: () => lv.L.roads,
+    segments: () => lv.L.net.N.segs,
+    roadSnow: () => null,
+    solids: lv.solids,
+    vehicles: (x, z, y, r, out) => lv.vehicles.nearVehicles(x, z, y, r, out),
+    onVehicleHit: (obs, nx, nz, kmh) => lv.vehicles.hitVehicle(obs, nx, nz, kmh),
+  }
+  // the view of a board's end of the E18, where Esc out on the road between them goes
+  const roadEnd = to => {
+    const [x, z] = to === 'lovisa' ? [ROAD_IN.x + 40, ROAD_IN.z + 4] : [ROAD_OUT.x - 40, ROAD_OUT.z + 22], v = view(x, z, 150, .95, to === 'lovisa' ? -1.2 : -.6)
+    const target = new THREE.Vector3(...v.target)
+    return { target, pos: new THREE.Vector3().setFromSpherical(new THREE.Spherical(v.dist, v.phi, v.theta)).add(target) }
+  }
+  const fp = createFirstPerson({
+    camera, controls, el, keys, reduce, hooks,
+    carKind: opts.carKind,
+    get scene() { return fpBoard().scene },
+    get emit() { return fpBoard().emit },
+    ground: (x, z) => { const t = tripDrive?.trip; return t && tripDrive.between(x, z) ? t.plan.ground(x - t.off[0], z - t.off[1]) : fpBoard().ground(x, z) },
+    get water() { return fpBoard().water },
+    roads: () => fpBoard().roads(),
+    segments: () => fpBoard().segments(),
+    solids: () => fpBoard().solids(),
+    roadSnow: () => fpBoard().roadSnow(),
+    get vehicles() { return fpBoard().vehicles },
+    get onVehicleHit() { return fpBoard().onVehicleHit },
+    bounds: { x0: S.x0 + 4, z0: S.z0 + 4, x1: S.x1 - 4, z1: S.z1 - 4 },
+    weather, winter: () => winterK, snowFall: () => (here()?.winter ?? winter).fall,
+    night: () => night,
+    join: env => tripDrive ? tripDrive.join(env) : env,
+    // (out between the boards: a cut to the nearer one's end of the road, the fade's colour clearing over it)
+    awayView: (x, z) => { if (!tripDrive?.between(x, z)) return null; curtain(); return roadEnd(where) },
     letGo: () => { fly = null; if (follow) { follow = null; hooks.onFollow?.(null) } },
     rect: rectOf,
     fov: f => { camera.fov = f; frameView() },
   })
-  el.addEventListener('wheel', e => { if (where === 'main' && !cine && !roadEd && !travelling && (controls.enabled || fp.active)) fp.wheel(e) }, { passive: true })
+  el.addEventListener('wheel', e => { if (!cine && !roadEd && !travelling && (controls.enabled || fp.active)) fp.wheel(e) }, { passive: true })
   // Space: follow the vehicle nearest the middle of the view, or let go of the one followed. While following, the arrows go to the next vehicle that way on the
   // screen (camera.js followDirIndex), the player's or, in debug mode, a background car (they would only let go of it
   // otherwise)
@@ -1043,10 +1089,10 @@ export async function createWorld(container, hooks, opts = {}) {
       const pos = sites.takeGolden(), text = hooks.onGolden?.()
       if (pos && text) overlay.pop(pos, text, 'big gold')
     } else if (h.kind === 'borgaSt') {
-      // Lovisa opens with p_lovisa (game.js lovisaOpen)
+      // the train goes to Lovisa with p_lovisa (game.js lovisaOpen); the E18 always does (tripdrive.js)
       if (lovisaOk()) travel('lovisa')
-      else { const p = h.obj.position; overlay.pop({ x: p.x, y: p.y + 8, z: p.z }, 'Östbanan går inte till Lovisa än') }
-    } else if (h.kind === 'lovisaSt') travel('main')
+      else { const p = h.obj.position; overlay.pop({ x: p.x, y: p.y + 8, z: p.z }, 'Östbanan går inte till Lovisa än. Ta E18!') }
+    } else if (h.kind === 'lovisaSt') { if (lovisaOk()) travel('main') }
     else if (followNow().includes(h.obj)) startFollow(h.obj)
     else { const p = focusOf(h.obj); flyTo(view(p.x, p.z, h.kind === 'market' ? 30 : 150, .85, 0), 2.4) }
   })
@@ -1096,6 +1142,35 @@ export async function createWorld(container, hooks, opts = {}) {
   // ---------- every frame ----------
   let last = performance.now(), frames = 0, fpsAt = last, waiting = 0, clock = 0, cpuAt = 0, cpuSum = 0, checkStill = null, stillAt = 0
   const off = new THREE.Vector3()
+  // what moves on the main map, and what is built round the camera there: the refinery (animated flare, day/night workers
+  // and stacks), the sea (tanker, boats, gulls, anglers), the fleets, the terrain and the forest
+  function animateMain(dt, dist, elapsed) {
+    refinery.update(clock, night, reduce, vehicles.naste?.list)
+    tanker?.update(clock, reduce, winterK)
+    if (jetty && tanker) { const on = !!tanker.docked; jetty.arms.on.visible = on; jetty.arms.off.visible = !on }
+    tendStreaks()
+    if (!reduce) boats(clock)
+    gulls(clock, night, reduce)
+    const beachWeather = season === 'summer' && winterK < .2 && night < .4 && weather.rain < .25
+    beachDays(beachWeather)
+    canoes(reduce ? 0 : clock, beachWeather)
+    fishing.update(clock, winterK, night, reduce)
+    // (winter's speed caps on the roads: 100 km/h, 80 while it snows, speeds.js)
+    vehicles.weather(winterK, winter.fall)
+    vehicles.setRoadSnow(winter.on ? winter.roadSnow : null)
+    // (the background cars round where the camera looks look round themselves every frame, those further off 30 times a
+    // second: vehicles.js setFocus)
+    vehicles.setFocus(controls.target.x, controls.target.z, 80 + dist * .15, budget.settings.think)
+    vehicles.update(clock, dt, reduce, night)
+    sites.update(clock, dt, night, reduce, winterK, elapsed)
+    bales.update(dt)
+    hindharMan.update(clock, night, reduce)
+    houseMesh.updateDetails(camera.position)
+    waiting = terrain.update(camera.position)
+    forest.update(controls.target, dist, camera)
+    plants?.update(controls.target, dist, winterK > .5)
+    yards?.update(camera.position)
+  }
   function frame(now) {
     requestAnimationFrame(frame)
     cpuAt = performance.now()
@@ -1124,12 +1199,15 @@ export async function createWorld(container, hooks, opts = {}) {
     // a scripted camera (cinematic) overrides flights and following
     lockControls(!!(follow || fly?.follow))
     // (first person ends at once when something else takes the camera: a cinematic, the road tools, the other board)
-    if (fp.active && (cine || roadEd || where !== 'main' || travelling)) fp.leave(true)
+    if (fp.active && (cine || roadEd || travelling)) fp.leave(true)
+    // (near the E18's way to Lovisa: what it needs loaded, and the board changed under way, before the car moves)
+    tripDrive.before(dt)
     if (cine) { fly = follow = null; setView(cine(dt)) }
     // (first person poses the camera itself: firstperson.js)
-    const firstPerson = fp.frame(dt), driving = fp.mode === 'drive' || fp.mode === 'crash'
+    const firstPerson = tripDrive.holding || fp.frame(dt), driving = fp.mode === 'drive' || fp.mode === 'crash'
     const simDt = dt * fp.timeScale
-    vehicles.setPlayerCar(fp.visibleCar)
+    vehicles.setPlayerCar(where === 'main' ? fp.visibleCar : null)
+    lv?.vehicles.setPlayerCar(where === 'lovisa' ? fp.visibleCar : null)
     hooks.onDrive?.(fp.audibleCar, fp.cockpit, fp.engineDistance)
     if (firstPerson) { /* the map's camera stays as it is */ } else if (fly) {
       fly.t = Math.min(1, fly.t + dt / fly.dur)
@@ -1184,7 +1262,7 @@ export async function createWorld(container, hooks, opts = {}) {
     night = lights.night
     streaks.update(night, winterK, reduce ? 0 : clock)
     drawWeather(weather, dt, reduce ? 0 : clock, camera.position, controls.target, dist,
-      here()?.S ?? S, here()?.surface ?? surface, night, curQuality === 'low', reduce)
+      here()?.S ?? S, tripDrive.s != null ? tripGround : here()?.surface ?? surface, night, curQuality === 'low', reduce)
     sunDir.set(...lights.dir)
     cloudShade.update(reduce ? 0 : clock, weather, sunDir.y)
     if (sun.castShadow) {
@@ -1216,22 +1294,34 @@ export async function createWorld(container, hooks, opts = {}) {
     if (where === 'lovisa') {
       winter.update(dt, camera, dist, pxScale, night, weather.snow)
       winterK = lv.winter.update(dt, camera, dist, pxScale, night, weather.snow)
+      lv.vehicles.weather(winterK, lv.winter.fall)
       lv.emit.setLight(sky.tint)
       lv.scene.environmentIntensity = scene.environmentIntensity
-      waiting = lv.update(clock, dt, night, reduce, { eye: camera.position, at: controls.target, dist, camera })
+      waiting = lv.update(clock, simDt, night, reduce, { eye: camera.position, at: controls.target, dist, camera })
       lv.overlay.update(camera, VW, VH, dt)
+      drawTrip(simDt, dist)
+      walkMatrices(lv.scene)
       renderer.render(lv.scene, camera)
       frames++
-      if (now - fpsAt > 1000) { api.fps = Math.round(frames * 1000 / (now - fpsAt)); frames = 0; fpsAt = now }
+      const cpuNow = performance.now() - cpuAt
+      cpuSum += cpuNow
+      if (budgetOn && budget.frame(elapsed * 1000, cpuNow)) applyBudget()
+      if (now - fpsAt > 1000) { api.fps = Math.round(frames * 1000 / (now - fpsAt)); api.cpuMs = +(cpuSum / frames).toFixed(2); frames = 0; fpsAt = now; cpuSum = 0 }
       return
     }
     lv?.winter.update(dt, camera, dist, pxScale, night, weather.snow)
+    winter.roadShare = tripDrive.s != null ? roadSnowShare(tripDrive.s) : 1
     winterK = winter.update(dt, camera, dist, pxScale, night, weather.snow)
-    globe.update(simDt, { pxScale, night })
-    chimneySmoke(simDt, camera.position, winter.on)
-    balconySmokers(simDt, camera.position, night)
+    drawTrip(simDt, dist)
     emit.update(simDt, reduce)
-    flood.update(clock, simDt, reduce, winterK > .5)
+    // (far out on the E18 the whole map is at rest behind the fog, as it is while the player is in Lovisa)
+    const awake = tripDrive.resting !== 'main'
+    if (awake) {
+      globe.update(simDt, { pxScale, night })
+      chimneySmoke(simDt, camera.position, winter.on)
+      balconySmokers(simDt, camera.position, night)
+      flood.update(clock, simDt, reduce, winterK > .5)
+    }
     if (felling != null) { felling = Math.min(1, felling + elapsed / 7); airForest.setCut(felling); if (felling >= 1) felling = null }
     if (railAnim) {
       railAnim.t += elapsed
@@ -1242,33 +1332,10 @@ export async function createWorld(container, hooks, opts = {}) {
       if (Math.random() < dt * 30) emit.puff(f.x, f.y + 1, f.z, { color: 0xa88a62, size: 4, grow: 10, life: 1.8, rise: 2, drift: 3 })
       if (railState.p >= 1) { railAnim = null; hooks.onRailDone?.() }
     }
-    // the refinery (animated flare, day/night workers and stacks) and the sea (tanker, boats, gulls, anglers)
-    refinery.update(clock, night, reduce)
-    tanker?.update(clock, reduce, winterK)
-    tendStreaks()
-    if (!reduce) boats(clock)
-    gulls(clock, night, reduce)
-    const beachWeather = season === 'summer' && winterK < .2 && night < .4 && weather.rain < .25
-    beachDays(beachWeather)
-    canoes(reduce ? 0 : clock, beachWeather)
-    fishing.update(clock, winterK, night, reduce)
-    // (winter's speed caps on the roads: 100 km/h, 80 while it snows, speeds.js)
-    vehicles.weather(winterK, winter.fall)
-    vehicles.setRoadSnow(winter.on ? winter.roadSnow : null)
-    // (the background cars round where the camera looks look round themselves every frame, those further off 30 times a
-    // second: vehicles.js setFocus)
-    vehicles.setFocus(controls.target.x, controls.target.z, 80 + dist * .15, budget.settings.think)
-    vehicles.update(clock, simDt, reduce, night)
-    sites.update(clock, simDt, night, reduce, winterK, elapsed)
+    if (awake) animateMain(simDt, dist, elapsed)
+    else waiting = 0
     // debug mode: the followed vehicle's state, its way ahead, the marks, the log
     dm.update(clock, dt)
-    bales.update(dt)
-    hindharMan.update(clock, night, reduce)
-    houseMesh.updateDetails(camera.position)
-    waiting = terrain.update(camera.position)
-    forest.update(controls.target, dist, camera)
-    plants?.update(controls.target, dist, winterK > .5)
-    yards?.update(camera.position)
     overlay.update(camera, VW, VH, dt)
     if (checkStill && now - stillAt > 2000) { stillAt = now; checkStill() }
     // (api.noRender: the dev tools' fast-forward, the world updating without being drawn)
@@ -1336,6 +1403,126 @@ export async function createWorld(container, hooks, opts = {}) {
   fade.className = 'mapfade'
   fade.innerHTML = '<p role="status"></p>'
   container.append(fade)
+  // Only the board the player is on is kept on the GPU, and on the E18 the one ahead as well (tripdrive.js). Lovisa goes
+  // altogether and is built again the next time. The main map keeps its plan, its fleets and its buildings, which the game
+  // goes on with, and what is drawn of it is sent again. freeing: what is being let go, a little a frame
+  let freeing = Promise.resolve(), mainReady = true, mainJob = null
+  const freeSoon = (roots, kept) => { freeing = freeing.then(() => spread(freeSteps(roots, { kept }), createBreather(4))); return freeing }
+  function unloadMain() {
+    if (!mainReady || where === 'main') return
+    mainReady = false
+    const own = new Set(mainRest.roots)
+    freeSoon(mainRest.roots, held([lv.scene, ...scene.children.filter(o => !own.has(o))]))
+  }
+  const loadMain = () => mainReady ? Promise.resolve() : mainJob ??= (async () => {
+    await freeing
+    mainRest.set(false)
+    walkMatrices(scene)
+    await warm(scene)
+    mainReady = true
+  })().finally(() => { mainJob = null })
+  function unloadLovisa() {
+    if (!lvReady || where === 'lovisa') return
+    const old = lv
+    lv = lvJob = fpLovisa = null; lvReady = false
+    fp.forget(old.scene)
+    old.dispose()
+    freeSoon([...old.scene.children], held([scene])).then(forgetWindows)
+  }
+  // Lovisa, built when it is asked for: the train, behind its fade, or the car on its way there, a little a frame
+  // (sliceMs). Then everything of it made ready on the GPU under the lights it will stand in, so it is there at once
+  let lvJob = null, lvReady = false
+  function loadLovisa(say = () => {}) {
+    lvSay = say
+    return lvJob ??= (async () => {
+      const { buildLovisa } = await import('./lovisa.js')
+      await freeing
+      const built = await buildLovisa(container, { quality: curQuality, reduce, winter: winter.on, progress: t => lvSay(t), hooks, worker: chunkPool, sliceMs: () => travelling || tripDrive.holding ? 40 : 4 })
+      built.scene.background = bg; built.scene.fog = scene.fog; built.scene.environment = scene.environment
+      built.emit.setScale(pxScale)
+      built.setQuality(curQuality)
+      if (lastG) built.sync(lastG, lovisaOk())
+      walkMatrices(built.scene)
+      await warm(built.scene)
+      lv = built
+      // (what changed in the game while it was made ready)
+      lv.emit.setScale(pxScale)
+      lv.setQuality(curQuality)
+      if (lastG) lv.sync(lastG, lovisaOk())
+      lv.winter.set(winter.on, true)
+      lvReady = true
+    })().catch(err => { lvJob = null; throw err })
+  }
+  let lvSay = () => {}
+  // compile and send all of root, in view or not, as it will be drawn under the lights on show (three lets go of the main
+  // thread between its meshes). root must not be on show yet
+  // (one at a time: it keeps its work in one list)
+  let warming = Promise.resolve()
+  const warm = root => warming = warming.then(() => warmUp(root))
+  async function warmUp(root) {
+    const culled = []
+    root.traverse(o => { if (o.frustumCulled) { o.frustumCulled = false; culled.push(o) } })
+    try { await renderer.compileAsync?.(root, camera, here()?.scene ?? scene) } catch { /* compiles lazily on first render */ }
+    for (const o of culled) o.frustumCulled = true
+  }
+  // the other board's scene on show: the lights and the sky go with the player
+  function showBoard(to) {
+    where = to
+    const sc = to === 'lovisa' ? lv.scene : scene
+    sc.add(hemi, sun, sun.target, sky.moon, sky.moon.target, sky.stars, sky.dome, air)
+    shadowLayers()
+    sun.shadow.needsUpdate = true
+    overlay.show(to === 'main'); lv?.overlay.show(to === 'lovisa')
+    overlay.tip(null)
+  }
+  // the fade's colour over everything at once, clearing again
+  function curtain() {
+    if (reduce) return
+    fade.firstChild.textContent = ''
+    fade.style.transition = 'none'; fade.classList.add('on'); void fade.offsetWidth
+    fade.style.transition = ''; fade.classList.remove('on')
+  }
+  // ---------- the road to Lovisa (tripdrive.js) ----------
+  let roadSnowShare = () => 1
+  const tripGround = (x, z) => { const t = tripDrive.trip; return t && tripDrive.between(x, z) ? t.plan.ground(x - t.off[0], z - t.off[1]) : groundHere(x, z) }
+  const tripDrive = createTripDrive({
+    rect: S, where: () => where, body: () => fp.body,
+    scene: w => w === 'lovisa' ? lv.scene : scene,
+    async load() {
+      const [{ createTripSteps }, rules] = await Promise.all([import('./trip.js'), import('./e18trip.js')])
+      roadSnowShare = rules.roadSnowShare
+      const trip = await spread(createTripSteps({ mainEdge: drawnY, low: curQuality === 'low', worker: chunkPool }), createBreather(3))
+      // (the stretch nearest the player built first, so that its ground and its roads are made ready with the rest)
+      const s = where === 'lovisa' ? rules.LEN : 0
+      while (!trip.ready(s, 0)) { trip.work(s, 3); await new Promise(r => requestAnimationFrame(r)) }
+      markCasters(trip.group)
+      await warm(trip.group)
+      tripOrigin = rules.OFFSET
+      return { trip, rules }
+    },
+    lovisa: { ready: () => lvReady, load: () => loadLovisa(), unload: unloadLovisa },
+    main: { ready: () => mainReady, load: loadMain, unload: unloadMain },
+    show(to) {
+      // (the train back finds the board left as the road left it: its view by the E18)
+      views[where] = roadEnd(where)
+      closeRoads()
+      showBoard(to)
+      cloudShade.origin[0] = to === 'lovisa' ? -tripOrigin[0] : 0; cloudShade.origin[1] = to === 'lovisa' ? -tripOrigin[1] : 0
+    },
+    shift: (dx, dz) => { fp.shift(dx, dz); sun.target.position.x += dx; sun.target.position.z += dz; sun.target.updateMatrixWorld() },
+    renew: () => fp.renew(),
+    rest: (board, on) => (board === 'lovisa' ? lv?.rest : mainRest)?.set(on),
+    hold(on, to) { fade.firstChild.textContent = to === 'lovisa' ? 'Lovisa laddas…' : 'Borgå laddas…'; fade.classList.toggle('on', on) },
+    failed() { fp.leave(true); hooks.onTravelError?.(true, true) },
+    arrived: to => hooks.onMap?.(to, true),
+  })
+  let tripOrigin = [0, 0], mainRest = null
+  const tripView = { eye: camera.position, target: controls.target, dist: 0, night: 0, cap: Infinity, player: null }
+  function drawTrip(dt, dist) {
+    tripView.dist = dist; tripView.night = night; tripView.cap = winterCap(winterK, (here()?.winter ?? winter).fall) * UNITS
+    tripDrive.update(dt, tripView)
+  }
+
   function travel(to, now = false) {
     if (to === where) return Promise.resolve()
     if (travelling) return travelling
@@ -1347,31 +1534,18 @@ export async function createWorld(container, hooks, opts = {}) {
       if (!now) hooks.onTravel?.(to)
       fade.classList.add('on')
       if (!reduce && !now) await new Promise(r => setTimeout(r, 450))
-      let lvCompiled = false
-      if (to === 'lovisa' && !lv) {
-        const { buildLovisa } = await import('./lovisa.js')
-        lv = await buildLovisa(container, { quality: curQuality, reduce, winter: winter.on, progress: say, hooks, worker: chunkPool })
-        lv.scene.background = bg; lv.scene.fog = scene.fog; lv.scene.environment = scene.environment
-        lv.emit.setScale(pxScale)
-        if (lastG) lv.sync(lastG, railDone())
-        lvCompiled = true
-      }
+      await (to === 'lovisa' ? loadLovisa(say) : loadMain())
       closeRoads()
       views[where] = { target: controls.target.clone(), pos: camera.position.clone() }
       fly = cine = null
       if (follow) { follow = null; hooks.onFollow?.(null) }
-      where = to
-      const sc = to === 'lovisa' ? lv.scene : scene
-      sc.add(hemi, sun, sun.target, sky.moon, sky.moon.target, sky.stars, sky.dome, air)
-      shadowLayers()
-      overlay.show(to === 'main'); lv?.overlay.show(to === 'lovisa')
-      overlay.tip(null)
+      showBoard(to)
+      fp.travelled()
+      tripDrive.moved()
+      if (to === 'lovisa') unloadMain(); else unloadLovisa()
       const v = views[to]
       if (v) { controls.target.copy(v.target); camera.position.copy(v.pos); controls.update() }
       else setView(view(lv.home[0], lv.home[1], 330, .92, 0))
-      if (lvCompiled) {
-        try { await renderer.compileAsync?.(lv.scene, camera) } catch { /* compiles lazily on first render */ }
-      }
       hooks.onMap?.(to)
     })().catch(err => {
       console.error(err)
@@ -1410,7 +1584,7 @@ export async function createWorld(container, hooks, opts = {}) {
     setCarKind: kind => fp.setCarKind(kind),
     // cumulative body damage (0..1) while driving
     get driveDamage() { return fp.driven?.damage.total ?? 0 },
-    enterWalk: (x, z) => where === 'main' && !travelling && !cine && !roadEd && fp.enter(x, z),
+    enterWalk: (x, z) => !travelling && !cine && !roadEd && fp.enter(x, z),
     toggleCar: () => fp.toggleCar(),
     toggleView: () => fp.toggleView(),
     leaveWalk: () => fp.leave(),
@@ -1428,7 +1602,7 @@ export async function createWorld(container, hooks, opts = {}) {
     async albert() {
       await travel('lovisa')
       if (!lv) return
-      if (lastG) lv.sync(lastG, railDone())
+      if (lastG) lv.sync(lastG, lovisaOk())
       flyTo(view(lv.SITES.dc[0] + 20, lv.SITES.dc[1] + 40, 260, .9, .5), 2.6)
     },
     get night() { return night },
@@ -1563,9 +1737,9 @@ export async function createWorld(container, hooks, opts = {}) {
       globe.setQuality(curQuality)
       emit.setQuality(curQuality)
       sky.setQuality(curQuality)
-      setDetailLow(low)
       markCasters(scene)
       lv?.setQuality(curQuality)
+      tripDrive.trip?.setQuality(curQuality === 'low')
     },
     screen(x, y, z) { const v = new THREE.Vector3(x, y, z).project(camera), r = el.getBoundingClientRect(); return { x: r.left + (v.x * .5 + .5) * r.width, y: r.top + (-v.y * .5 + .5) * r.height } },
     label: (...a) => overlay.label(...a),
@@ -1604,6 +1778,7 @@ export async function createWorld(container, hooks, opts = {}) {
     },
   }
   setView(home())
+  mainRest = createRest(scene, [hemi, sun, sun.target, sky.moon, sky.moon.target, sky.stars, sky.dome, air])
   // The groups whose every object stands where its geometry is (no position, turn or scale of its own: the terrain, road,
   // forest and house chunks, the sea), about 1100 objects: the walk over the scene each frame (scenewalk.js) passes them
   // by, their matrices all the identity they start as. Every 2 s each is looked at again, and one where

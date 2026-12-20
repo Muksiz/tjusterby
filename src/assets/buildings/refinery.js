@@ -9,29 +9,27 @@ import {
 } from 'three/tsl'
 import { standardMat } from '../../world/material.js'
 import { part, merge, box, cyl, cone, ball, MAT, mesh, signMesh } from '../../world/kit.js'
-import { FLARE_BASE, RACK_W, LOOP_W, LOOP_D, TIER, DROP_OUT, BUND_PAD, BUND_H, SPHERE_LEG, MAST_H, STACK_DECK, FLOAT_ROOF, CONTROL_PORCH, rackRuns, rackPipes } from '../../world/refineryplan.js'
+import { FLARE_BASE, RACK_W, LOOP_W, LOOP_D, TIER, DROP_OUT, BUND_H, SPHERE_LEG, MAST_H, STACK_DECK, FLOAT_ROOF, CONTROL_PORCH, rackRuns, rackPipes, stackR, LADDER_OUT } from '../../world/refineryplan.js'
 
 // a tank (unit cylinder) and its lid, each with its material; the tanks' whites
-export const tankGeo = () => cyl(1, 1, 1, 20)
 export const tankMat = () => standardMat({ roughness: .3, metalness: .3 })
-export const lidGeo = () => new THREE.CylinderGeometry(.85, 1, 1, 20).translate(0, .5, 0)
 export const lidMat = () => standardMat({ roughness: .5 })
 export const TANK_WHITES = [0xf2f3f1, 0xe9ecec, 0xdfe4e6]
 
 // the plant's colours: the red steel of the frames, the pale green pipes (as at Kilpilahti), the columns' white, the
 // racks' grey steel, the stacks' brown concrete and their sooty tops
-const RED = 0xc8362a, PIPE = 0xa6b99e, PIPE2 = 0x8fa58a, ALU = 0xc9ccc8, WHITE = 0xe6e3d9, STEEL = 0x7d8488, CONC = 0x9c8a77, SOOT = 0x34312f
+export const RED = 0xc8362a, PIPE = 0xa6b99e, PIPE2 = 0x8fa58a, ALU = 0xc9ccc8, WHITE = 0xe6e3d9, STEEL = 0x7d8488, CONC = 0x9c8a77, SOOT = 0x34312f
 
 // a platform's railing: a top rail (a thin closed ring, so it shows from every side: an open cylinder's far half would
 // be culled) R round, on n posts h high; its parts, round the origin from y 0
-function railing(R, color, { h = 1.05, n = 6, r = .05 } = {}) {
+export function railing(R, color, { h = 1.05, n = 6, r = .05 } = {}) {
   const out = [part(new THREE.TorusGeometry(R, r, 4, 32).rotateX(Math.PI / 2), color, { y: h })]
   for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2; out.push(part(box(.07, h, .07), color, { x: Math.cos(a) * R, z: Math.sin(a) * R })) }
   return out
 }
 
 // a pipe along a path of points [x, y, z] (right-angle bends, each with an elbow), r thick
-function pipeParts([...pts], r, color) {
+export function pipeParts([...pts], r, color) {
   const out = [], v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion()
   for (let i = 1; i < pts.length; i++) {
     const a = new THREE.Vector3(...pts[i - 1]), b = new THREE.Vector3(...pts[i]), len = a.distanceTo(b)
@@ -46,7 +44,7 @@ function pipeParts([...pts], r, color) {
 
 // a steel frame w (x) by d (z) round the origin, beams at each of `levels` (heights), a post every 8 or so, deck plates
 // on the levels in `decks`; its parts
-function frameParts(w, d, levels, { color = RED, decks = [], brace = true } = {}) {
+export function frameParts(w, d, levels, { color = RED, decks = [], brace = true } = {}) {
   const top = Math.max(...levels), nx = Math.max(1, Math.round(w / 8)), nz = Math.max(1, Math.round(d / 8)), out = []
   for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) {
     if (i > 0 && i < nx && j > 0 && j < nz) continue
@@ -70,7 +68,7 @@ function frameParts(w, d, levels, { color = RED, decks = [], brace = true } = {}
 export const steelFrame = (w, d, levels, opts) => mesh(merge(frameParts(w, d, levels, opts)), MAT.vcShiny)
 
 // a column: the shell (h tall in all, its cap included), insulation rings, platforms every 7 with a ladder up its side
-function columnParts(x, z, h, r, { platforms = true } = {}) {
+export function columnParts(x, z, h, r, { platforms = true } = {}) {
   const out = [part(cyl(r, r, h - 1, 14), WHITE, { x, z }), part(cyl(r * .55, r, 1, 14), 0xbfc3c4, { x, z, y: h - 1 })]
   for (let k = 3; k < h - 2; k += 3.5) out.push(part(cyl(r * 1.03, r * 1.03, .25, 14), 0xc4c8c9, { x, z, y: k }))
   if (platforms) {
@@ -106,7 +104,9 @@ export const PROCESS_PIPES = [
 ]
 export const COLUMNS = [[-14.5, -3, 33, 2.6], [-6, -3, 29, 2.2], [6, -6, 38, 1.5], [11.5, -1, 31, 1.9], [17, -7, 25, 1.3]]
 export const HEATER_STACK = [-11, 11, 26]
-export function processUnits() {
+export const processUnits = () => mesh(merge(processParts()), MAT.vcShiny)
+// its parts (the site merges them with the other units', world/places.js)
+export function processParts() {
   const p = []
   // the concrete pad
   p.push(part(box(45, .25, 28), 0xb4b7b2, { x: 1, z: 1.5, y: -.1 }))
@@ -135,7 +135,7 @@ export function processUnits() {
     for (const x of [2, 6]) p.push(part(box(.6, 1, 1.8), 0x8d9294, { x, z }))
   }
   for (let k = 0; k < 4; k++) p.push(part(box(1.2, .9, .8), 0x2f6aa0, { x: -2 + k * 2.4, z: 15 }), part(cyl(.35, .35, .7, 8), 0x2f6aa0, { x: -1.6 + k * 2.4, z: 15, y: .9 }))
-  return mesh(merge(p), MAT.vcShiny)
+  return p
 }
 
 // a pipe rack along a path of right-angle runs (refineryplan.js rackRuns), in the path's own coordinates, its base at
@@ -145,7 +145,8 @@ export function processUnits() {
 // origin along x
 const SINK = 1.5
 const PIPE_COLORS = [PIPE, PIPE2, PIPE, ALU, PIPE, PIPE, 0x9aa3a8]
-export function rack(path, { loop = false, drop = false } = {}) {
+export const rack = (path, opts) => mesh(merge(rackParts(path, opts)), MAT.vcShiny)
+export function rackParts(path, { loop = false, drop = false } = {}) {
   const runs = rackRuns(path), longest = runs.reduce((a, b) => b.len > a.len ? b : a), hw = RACK_W / 2 - .25, g = []
   runs.forEach((run, ri) => {
     // the run's steel, built along x round the origin, then turned onto the run
@@ -165,7 +166,7 @@ export function rack(path, { loop = false, drop = false } = {}) {
     for (const geo of sg) g.push(geo.rotateY(run.a).translate(run.x, 0, run.z))
   })
   rackPipes(path, { loop, drop }).forEach((p, k) => g.push(...pipeParts(p.pts, p.r, PIPE_COLORS[k])))
-  return mesh(merge(g), MAT.vcShiny)
+  return g
 }
 export const pipeRack = (len, opts) => rack([[-len / 2, 0], [len / 2, 0]], opts)
 
@@ -194,17 +195,19 @@ export function tankFarm(list) {
   return mesh(merge(list.map(t => tankParts(t).map(g => g.translate(t.x, t.y, t.z)))), TANK_MAT)
 }
 
-// the bunds round the tanks: a low wall round a square BUND_PAD out from each tank and the gravel floor inside, for a
-// list of tanks ({ x, y: the floor, z, r, lo: the lowest ground under the square }); one mesh
+// the bunds: a low wall round each one's rectangle (refineryplan.js BUNDS) and the gravel floor inside, for a list of
+// ({ rect: [x0, z0, x1, z1], y: the floor, lo: the lowest ground under it }); one mesh
 export function bunds(list) {
   const g = []
-  for (const { x, y, z, r, lo = y } of list) {
-    const s = r + BUND_PAD, base = Math.min(lo, y) - .6, wh = y + BUND_H - base
-    g.push(part(box(2 * s, y - base, 2 * s), 0xb3ad9c, { x, z, y: base }))
+  for (const { rect: [x0, z0, x1, z1], y, lo = y } of list) {
+    const x = (x0 + x1) / 2, z = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0, base = Math.min(lo, y) - .6, wh = y + BUND_H - base
+    g.push(part(box(w, y - base, d), 0x77746b, { x, z, y: base }))
     for (const sg of [-1, 1]) {
-      g.push(part(box(2 * s + .6, wh, .6), 0x9c9786, { x, z: z + sg * s, y: base }))
-      g.push(part(box(.6, wh, 2 * s + .6), 0x9c9786, { x: x + sg * s, z, y: base }))
+      g.push(part(box(w + .5, wh, .5), 0x9c9786, { x, z: z + sg * d / 2, y: base }))
+      g.push(part(box(.5, wh, d + .5), 0x9c9786, { x: x + sg * w / 2, z, y: base }))
     }
+    // (steps over the wall at its middle, both sides)
+    g.push(part(box(1.2, wh + .3, 1.6), 0x8d9294, { x: x0, z, y: base }))
   }
   return mesh(merge(g))
 }
@@ -226,15 +229,21 @@ export function sphereSet(list) {
   return mesh(merge(g), MAT.vcShiny)
 }
 
-// a tall stack: brown concrete tapering up, a sooty top, a light band and a platform near the top; h high
-export function stack(h) {
-  const r0 = Math.max(1.6, h * .05), r1 = r0 * .72
+// a tall stack (banded: red and white rings near its top): brown concrete tapering up, a sooty top, a light band and a platform near the top; h high
+export function stack(h, { banded = false } = {}) {
+  const r0 = stackR(h), r1 = r0 * .72
+  // (banded: red and white rings over its top third, as tall stacks are marked for aircraft)
+  const bands = banded ? Array.from({ length: 5 }, (_, k) => { const y0 = h * (.6 + k * .06), t = (y0 - 0) / (h * .9), rr = r0 + (r1 - r0) * Math.min(1, t) + .03; return part(cyl(rr - .01, rr, h * .06, 14), k % 2 ? 0xf2f2ee : 0xc63a2c, { y: y0 }) }) : []
   return mesh(merge([
+    ...bands,
     part(cyl(r1, r0, h * .9, 14), CONC), part(cyl(r1 * 1.01, r1 * 1.02, h * .1, 14), SOOT, { y: h * .9 }),
     part(cyl(r1 * 1.08, r1 * 1.08, h * .015, 14), 0xc9c2b6, { y: h * .55 }),
     // the platform (STACK_DECK up) and its railing, open
     part(cyl(r1 + .8, r1 + .8, .2, 14), 0x6f787c, { y: h * STACK_DECK }),
     ...railing(r1 + .75, 0x6f787c).map(g => g.translate(0, h * STACK_DECK + .2, 0)),
+    // the ladder up its east side to the platform: two rails and the rungs
+    ...[-.25, .25].map(z => part(box(.06, h * STACK_DECK + .2, .06), 0x6f787c, { x: r0 + LADDER_OUT, z })),
+    ...Array.from({ length: Math.floor(h * STACK_DECK / .4) }, (_, k) => part(box(.05, .05, .5), 0x6f787c, { x: r0 + LADDER_OUT, y: .3 + k * .4 })),
   ]), MAT.vcShiny)
 }
 
@@ -278,8 +287,8 @@ export function lightMast() {
 
 // the flare stack (FLARE_H high): the stack in a three-legged lattice derrick, a platform near the top, the pilot gas
 // line up its side, a dark steel tip with a crown, red warning lights (MAT.red: lit at night). Its flame: flareFlame
-export const FLARE_H = 40
-const DERRICK_H = 34
+export const FLARE_H = 32
+const DERRICK_H = 27
 export function flareStack() {
   const g = [], tip = FLARE_H - 2.2
   g.push(part(cyl(.75, .95, tip, 10), 0xb8bec2))

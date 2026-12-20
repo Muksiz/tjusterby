@@ -8,7 +8,14 @@ import {
 } from 'three/tsl'
 import { rng } from './geo.js'
 
+// (the picture is drawn once; each board moves a texture of its own over it)
+let ripples = null
 export function waterNormals() {
+  const t = new THREE.CanvasTexture(ripples ??= drawRipples())
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
+  return t
+}
+function drawRipples() {
   const n = 256, cv = document.createElement('canvas'); cv.width = cv.height = n
   const g = cv.getContext('2d'), img = g.createImageData(n, n), r = rng(3)
   // sum of a few tileable waves -> height -> normals
@@ -25,9 +32,7 @@ export function waterNormals() {
     img.data[k] = (-dx * 6 / l * .5 + .5) * 255; img.data[k + 1] = (-dy * 6 / l * .5 + .5) * 255; img.data[k + 2] = (1 / l * .5 + .5) * 255; img.data[k + 3] = 255
   }
   g.putImageData(img, 0, 0)
-  const t = new THREE.CanvasTexture(cv)
-  t.wrapS = t.wrapT = THREE.RepeatWrapping
-  return t
+  return cv
 }
 
 // ---------- water ----------

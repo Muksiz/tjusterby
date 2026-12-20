@@ -1,4 +1,5 @@
 // The systems that drive the vehicles: tractors, trucks, buses, trains, cars, the plane. The models are in src/assets/vehicles/.
+import { finish } from './slices.js'
 import * as THREE from 'three/webgpu'
 import { instancedBufferAttribute } from 'three/tsl'
 import { standardMat } from './material.js'
@@ -131,7 +132,7 @@ export const CAR_SIZE = .9, BIG_SIZE = .7
 const LIGHT_BACK = 2.5
 // the player's vehicles' collision boxes: [half length, half width] as the models are drawn (unscaled; all at BIG_SIZE
 // on the map), the cab and body, not the mirrors (vehicles.js movers, pathClear, the cars)
-export const BOX = { lastbil: [6.9, 1.75], buss: [7, 1.6], dumper: [6.1, 1.75], sopbil: [6, 1.6], trailer: [5.6, 1.7], hax: [5.2, 1.5], ville: [1.93, .9] }
+export const BOX = { lastbil: [6.9, 1.75], naste: [6.9, 1.75], buss: [7, 1.6], dumper: [6.1, 1.75], sopbil: [6, 1.6], trailer: [5.6, 1.7], hax: [5.2, 1.5], ville: [1.93, .9] }
 // a bus at a stop: how long it indicates before it leaves (s), and how far a car must reach past its tail to count as
 // beside it rather than behind (see shuttle)
 const BUS_BLINK = 1.3, BUS_BESIDE = 1.5
@@ -280,7 +281,9 @@ export function legTo(A, B, back = false) {
 }
 
 const GOLD = .6180339887
-export function buildVehicles(L, scene, infra, rail, emit, hooks) {
+export function buildVehicles(...of) { return finish(vehicleSteps(...of)) }
+// (the same a part at a time: slices.js)
+export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
   // the gravel road out to Hax (its potholes; paved with p_haxvag): the board's r12, or the map's own (L.map.haxRoad)
   const HAX_ROAD = L.map.haxRoad ?? 'r12'
   // winter's cap on everyone's speed, km/h and units a second (weather)
@@ -1835,6 +1838,10 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // a fleet with no route on this map (Lovisa has no depot, Box Schakt or bus line): never drives
   const idle = kind => ({ kind, list: [], set() {}, update() {}, job() {}, mode() {}, loading: () => null, kitAway: () => false, trailer: () => null })
   const trucks = infra.routes.lastbil ? shuttle('lastbil', infra.routes.lastbil, i => MODELS.lastbil(i), { speed: kmh(VEHICLE_MAX.lastbil), dwell: 3, park: 14, wb: 7, max: MAP_CAP.lastbil, pace: true }, infra.routes.lastbilHem) : idle('lastbil')
+  // Näste's own tankers (the same model as the player's): one a bay of the refinery's truck terminal (fleet.js routes.naste), always out, loading at
+  // their bay (park) and off the board with gasoline and diesel through the refinery's gate
+  const naste = infra.routes.naste ? shuttle('naste', infra.routes.naste, i => MODELS.lastbil(i), { speed: kmh(VEHICLE_MAX.naste), dwell: 3, park: 40, wb: 7, max: infra.routes.naste.length, pace: true }, infra.routes.nasteHem) : idle('naste')
+  naste.set(infra.routes.naste?.length ?? 0)
   // Box Schakt's dump trucks. jok: which of them (by purchase order) carry Jokerit's sticker; once Jokerit is bankrupt
   // (bust) they keep it until they are next back at the yard. destroy(i): Pedro sabotages truck i: it leaves the fleet
   // at once (game.js has already taken it off the count, and moved the later ones up), burns where it stands for
@@ -1943,7 +1950,9 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // take it)
   const CAR_SMALL = 1.5, CAR_TRIPS = false
   const TRIPS = { ...(CAR_TRIPS && L.roadWeight ? { weight: id => L.roadWeight(id) > 1 ? CAR_SMALL : 1, trips: true } : {}), limit: L.speedLimit }
+  yield
   let TR = traffic(L.net, closed, L.map.parks, taken, L.map.works ?? [], TRIPS)
+  yield
   {
     // (a map may ask for fewer: carEvery, a car each so many units of street, none on a street shorter; the simplified
     // map has nine times the streets)
@@ -2003,6 +2012,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     blink.frustumCulled = false; blink.userData.dynamic = true; blink.raycast = noPick
     return { M, paint, rest, rear, blink, front: M.head.x, lamp: [M.head.x, M.head.y] }
   })
+  yield
   const modOf = c => MODS[c.mi]
   // the front lamps: each model's, the old one's warm and the modern ones' white, each car in one and hidden in the
   // others, and each dimmed to parking lights (a car standing in its bay, c.pk past half: see beam.js PARK)
@@ -2021,6 +2031,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   const carBeamMat = beamMat(), carBeam = new THREE.InstancedMesh(beamInstanced(beamPair(HEAD.x, HEAD.z), carBeamMat, cars.length), carBeamMat, cars.length); carBeam.raycast = noPick; carBeam.visible = false; carBeam.frustumCulled = false
   // a car's beam: its tone, put out as it parks (additive: darker is dimmer)
   const _tone = new THREE.Color(), beamTone = c => _tone.set(c.old ? TONE.old.beam : TONE.modern.beam).multiplyScalar(1 - (c.pk || 0))
+  yield
   const palette = [0xc8312a, 0xf4f4f2, 0x2f6fb3, 0x1d1f21, 0x9aa3a8, 0xe4b45c, 0x3d7a4d, 0x7a2f5a, 0xdfe4e6]
   cars.forEach((c, i) => { const col = new THREE.Color((c.spare || c.job ? rc : r).pick(palette)); for (const m of MODS) m.paint.setColorAt(i, col); carBeam.setColorAt(i, beamTone(c)) })
   carBeam.userData.dynamic = true
@@ -2032,6 +2043,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // a car where it stands, in its model's meshes and the beams' buffer
   const carAt = (c, i, m) => { modOf(c).paint.setMatrixAt(i, m); carBeam.setMatrixAt(i, m) }
   for (const c of cars) if (c.ragg) { c.model = raggCar(c.ragg, r); c.model.visible = false; root.add(c.model) }
+  yield
   const dummy = new THREE.Object3D(); dummy.rotation.order = 'YZX'
   const CAR_L = 4.6 * CAR_SIZE, CAR_HW = .95 * CAR_SIZE, CAR_ACC = 6, DEC = 14, FOLLOW_B = 4
   // a car on show, or coming: one that is going (at night) counts until it is half gone
@@ -2051,6 +2063,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // the board starts with the cars spread along the roads, none on top of another
   for (const c of cars) {
     if (c.ragg || c.job || c.spare) continue
+    yield
     for (let k = 0; k < 12; k++) {
       c.P = TR.anywhere(c.kind, r) ?? TR.fromEdge(c.kind, r)
       if (!c.P) break
@@ -2610,6 +2623,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     carWet.visible = carWet.material.opacity > .02
   }
 
+  yield
   // ----- trains on Östbanan -----
   const trains = []
   // (CAR: the cars' middles apart, coupled: train.js PITCH)
@@ -3073,7 +3087,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // rest give way to and keep clear of as they do the player's, until debugUnsummon
   const summoned = []
   const SUMMON = { lastbil: { wb: 7 }, buss: { wb: 6.6 }, dumper: { wb: 6 }, sopbil: { wb: 6.6 } }
-  const FLEETS = () => [trucks, buses, dumpers, sopbil, ...summoned].filter(F => F?.list)
+  const FLEETS = () => [trucks, naste, buses, dumpers, sopbil, ...summoned].filter(F => F?.list)
   const roadsAhead = (P, s, dir, ids) => {
     const out = []
     if (!ids) return out
@@ -3091,7 +3105,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   }
   // ids for the log and the readout: TANK-n, BUS-n, DUMP-n, SOP-n (the place in its fleet), BIL-n / RAGG-n (the place
   // in the car pool); anything else by its kind
-  const PREFIX = { lastbil: 'TANK', buss: 'BUS', dumper: 'DUMP', sopbil: 'SOP' }
+  const PREFIX = { lastbil: 'TANK', naste: 'NASTE', buss: 'BUS', dumper: 'DUMP', sopbil: 'SOP' }
   function idOf(x) {
     if (!x) return null
     const ci = cars.indexOf(x)
@@ -3117,7 +3131,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       ? v.cur.turn != null ? 'turn' : v.cur.unload ? 'unload' : !v.cur.moving ? (v.cur.stop != null ? 'stop' : 'dwell') : 'moving'
       : v.parked ? 'parked' : v.turn ? 'turn' : v.tip ? 'tip' : v.site ? 'site' : v.wait > 0 ? 'load' : 'moving'
     return {
-      id: idOf(v), kind: F.kind, name: { lastbil: 'Tankbil', buss: 'Buss', dumper: obj.userData.jokerit ? 'Jokerits dumper' : 'Dumper', sopbil: 'Sopbil' }[F.kind] ?? F.kind,
+      id: idOf(v), kind: F.kind, name: { lastbil: 'Tankbil', naste: 'Nästes tankbil', buss: 'Buss', dumper: obj.userData.jokerit ? 'Jokerits dumper' : 'Dumper', sopbil: 'Sopbil' }[F.kind] ?? F.kind,
       state, why: state === 'moving' ? v.why ?? null : null, wt: v.wt || 0, speed: obj.userData.mv ?? 0,
       goal: (dir > 0 ? P.goal : P.goalBack ?? P.goal) ?? null, roads: roadsAhead(P, s, dir, P.ids),
       // (a path driven back along itself: the same route, ':tillbaka')
@@ -3216,7 +3230,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   }
   return {
     retraffic, nearVehicles, hitVehicle, setPlayerCar(c) { playerCar = c ?? null },
-    all, cars, trucks, buses, dumpers, sopbil, hax, cruise, ville, tractors: tractorFleet, trains: trainFleet, plane: planeFleet,
+    all, cars, trucks, naste, buses, dumpers, sopbil, hax, cruise, ville, tractors: tractorFleet, trains: trainFleet, plane: planeFleet,
     debugInfo, debugHeld, debugList, debugEvents, carsOn, idOf,
     // (the traffic lights, for probing their clocks from a script: lights.js)
     debugLights: () => lights,
@@ -3347,6 +3361,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         movers.push({ x: p.x, y: p.y, z: p.z, hx: Math.cos(o.rotation.y), hz: -Math.sin(o.rotation.y), half: half * k, hw: hw * k, v: mv, ref })
       }
       for (const v of trucks.list) mover(v.obj, BOX.lastbil, v)
+      for (const v of naste.list) mover(v.obj, BOX.naste, v)
       for (const v of buses.list) mover(v.obj, BOX.buss, v)
       { const tr = dumpers.trailer(); if (tr) mover(tr, BOX.trailer, tr) }
       for (const v of sopbil.list) mover(v.obj, BOX.sopbil, v)
@@ -3365,7 +3380,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       for (const m of movers) lightLoad.push({ x: m.x, z: m.z, hx: m.hx, hz: m.hz, w: 2, ref: m.ref })
       lights.update(still ? 0 : dt, boxBusy, lightLoad)
       nightK = night
-      trucks.update(t, still); buses.update(t, still); sopbil.update(t, still); dumpers.update(t, still, dt); hax.update(t, dt, still); cruise.update(t, still); ville.update(still, dt); updateWrecks(dt); tractorFleet.update(t, still, dt); trainFleet.update(t, still)
+      trucks.update(t, still); naste.update(t, still); buses.update(t, still); sopbil.update(t, still); dumpers.update(t, still, dt); hax.update(t, dt, still); cruise.update(t, still); ville.update(still, dt); updateWrecks(dt); tractorFleet.update(t, still, dt); trainFleet.update(t, still)
       for (const F of summoned) F.update(t, still)
       updateCars(dt, lerp(1, .3, night), still); planeFleet.update(t, still)
       hideOnGaps()

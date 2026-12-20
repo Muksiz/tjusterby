@@ -21,16 +21,6 @@ export function sheetOf(E, N) {
   }
   return { name, e0, n0, e1: e0 + w, n1: n0 + h }
 }
-// every sheet that an area [E0, N0]-[E1, N1] touches
-export function sheetsFor(E0, N0, E1, N1) {
-  const out = new Map()
-  for (let N = N0; N < N1 + 12000; N += 6000) for (let E = E0; E < E1 + 24000; E += 12000) {
-    const s = sheetOf(Math.min(E, E1), Math.min(N, N1))
-    out.set(s.name, s)
-  }
-  return [...out.values()]
-}
-export const sheetUrl = name => `https://kartat.kapsi.fi/files/korkeusmalli/hila_10m/etrs-tm35fin-n2000/${name.slice(0, 2)}/${name.slice(0, 3)}/${name}.tif`
 
 // ---------- the 2 m model ----------
 // The 2 m model comes in 6 x 6 km sheets, eight to a 10 m sheet: its name and a letter, A to H, column by column from

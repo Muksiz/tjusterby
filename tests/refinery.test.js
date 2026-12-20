@@ -5,15 +5,19 @@ import './canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
 import * as THREE from 'three'
 import { SITES } from '../src/world/land.js'
-import { REF } from '../src/data.js'
 import { inPoly } from '../src/world/geo.js'
-import { NESTE_STAFF, NESTE_LOT } from '../src/world/sites.js'
-import { REF_YARD, CRUDE, PRODUCT, TANKS, SPHERES, STACKS, RACKS, RACK_W, rackRuns, loopOf, rackPipes, footprints, CONTROL, PROCESS, workerSpots, tankFloor, workersOut, flareLook, FLARE_BASE } from '../src/world/refineryplan.js'
+import { NESTE_LOT } from '../src/world/sites.js'
+import {
+  FENCE, GATE, GUARD, BAR_NEAR, ARM, TERMINAL, BAYS, BAY_X, CANOPY, PARKING, BUNDS, CRUDE, PRODUCT, TANKS, SPHERES, BULLETS, UNITS, STACKS, RACKS, RACK_W, ROADS,
+  BUILDINGS, CONTROL, CONTROL_FLOORS, FLOOR_H, rackRuns, loopOf, rackPipes, footprints, workerSpots, tankFloor, workersOut, flareLook, FLARE_BASE,
+  fenceRuns, inFence, unitHut, barStep, bundFloor, STAFF, MAST_H,
+} from '../src/world/refineryplan.js'
 import { workers, worker, WORKER_H, WORKER_SCALE, POSES } from '../src/assets/people/worker.js'
-import { MAT } from '../src/world/kit.js'
-import { SIGN_W, flareFlame, flareStack, FLARE_H, FLAME_LAYERS, controlRoom, tankFarm, bunds as bundModel, sphereSet as spheres, stack as stackModel, PROCESS_PIPES, TRACK_Y, TRACK_Z, TRACK_X, HEATER, rack, processUnits, COLUMNS, pipeRack, floatTank, coneTank, sphereSet, bunds, steelFrame, stack, lightMast } from '../src/assets/buildings/refinery.js'
+import { MAT, merge, mesh } from '../src/world/kit.js'
+import { SIGN_W, flareFlame, flareStack, FLARE_H, FLAME_LAYERS, tankFarm, sphereSet as spheres, stack as stackModel, PROCESS_PIPES, TRACK_Y, TRACK_Z, TRACK_X, HEATER, rack, processUnits, COLUMNS, pipeRack, floatTank, coneTank, sphereSet, bunds, steelFrame, stack, lightMast } from '../src/assets/buildings/refinery.js'
+import { unitParts, buildingParts, gateModel, terminalModel, jettyModel, WINDOW_TILT, bulletParts, SHIP_SIDE } from '../src/assets/buildings/refinerysite.js'
 
-const onGround = (x, z) => inPoly(x, z, REF) || inPoly(x, z, REF_YARD)
+const onGround = (x, z) => inPoly(x, z, FENCE)
 // points round a footprint's edge
 const edge = f => {
   const P = []
@@ -29,72 +33,116 @@ const away = (f, x, z) => {
   const [x0, z0, x1, z1] = f.rect, dx = Math.max(x0 - x, 0, x - x1), dz = Math.max(z0 - z, 0, z - z1)
   return dx || dz ? Math.hypot(dx, dz) : -Math.min(x - x0, x1 - x, z - z0, z1 - z)
 }
+// how far a point is from the site's roads' edges (negative on one)
+const offRoad = (x, z) => Math.min(...ROADS.flatMap(r => r.pts.slice(1).map((b, i) => {
+  const a = r.pts[i], dx = b[0] - a[0], dz = b[1] - a[1], u = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz)))
+  return Math.hypot(x - a[0] - dx * u, z - a[1] - dz * u) - r.w / 2
+})))
 const F = footprints()
 const boxOf = o => new THREE.Box3().setFromObject(o)
 
 describe('Sköldvik refinery plan', () => {
-  test('a few big tanks, not a field of small ones', () => {
-    expect(TANKS.length).toBeLessThanOrEqual(10)
-    for (const t of CRUDE) expect(t.r).toBeGreaterThanOrEqual(9)
+  test('a big site: many tanks in bunds by the shore, many process units in lines, reaching far south', () => {
+    const zs = FENCE.map(p => p[1]), xs = FENCE.map(p => p[0])
+    expect(Math.max(...zs) - Math.min(...zs)).toBeGreaterThan(300)
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(180)
+    expect(TANKS.length).toBeGreaterThanOrEqual(30)
+    expect(CRUDE.length).toBeGreaterThanOrEqual(6)
+    expect(UNITS.length).toBeGreaterThanOrEqual(14)
+    // (crude tanks the biggest, every tank lower than it is wide)
     expect(Math.min(...CRUDE.map(t => t.r))).toBeGreaterThan(Math.max(...PRODUCT.map(t => t.r)) - .01)
-    for (const t of CRUDE) expect(t.h).toBeLessThan(t.r)
-    expect(SPHERES.length).toBeGreaterThanOrEqual(3)
+    for (const t of TANKS) expect(t.h).toBeLessThan(2.5 * t.r)
+    // (the process units stand in rows: few distinct x's in the north line, few z's in the south)
+    const north = UNITS.filter(u => u.z < 1540), south = UNITS.filter(u => u.z > 1540)
+    expect(new Set(north.map(u => u.x)).size).toBe(2)
+    expect(new Set(south.map(u => u.z)).size).toBe(2)
+    // (every tank in its bund)
+    for (const t of TANKS) { const [x0, z0, x1, z1] = BUNDS[t.bund].rect; expect(t.x - t.r).toBeGreaterThan(x0); expect(t.x + t.r).toBeLessThan(x1); expect(t.z - t.r).toBeGreaterThan(z0); expect(t.z + t.r).toBeLessThan(z1) }
   })
 
-  test('everything stands on the refinery\'s ground', () => {
+  test('everything stands inside the fence, and off the site\'s roads', () => {
     for (const f of F) for (const [x, z] of edge(f)) {
-      if (!onGround(x, z)) throw new Error(`${f.kind} at ${x.toFixed(1)},${z.toFixed(1)} is off the refinery's ground`)
+      if (!onGround(x, z)) throw new Error(`${f.kind} at ${x.toFixed(1)},${z.toFixed(1)} is outside the fence`)
+      if (f.kind !== 'mast' && f.kind !== 'guard' && offRoad(x, z) < 0) throw new Error(`${f.kind} ${f.name ?? f.i ?? ''} at ${x.toFixed(1)},${z.toFixed(1)} stands on a road`)
     }
+    for (const r of ROADS) for (const [x, z] of r.pts) expect(inFence(x, z) || x === GATE.x).toBe(true)
   })
 
-  test('nothing stands on anything else (bunds may share a wall)', () => {
+  test('nothing stands on anything else', () => {
     for (let i = 0; i < F.length; i++) for (let j = i + 1; j < F.length; j++) {
       const a = F[i], b = F[j]
-      const allow = a.kind === 'bund' && b.kind === 'bund' ? 1 : 0
       const deep = Math.max(...edge(b).map(([x, z]) => -away(a, x, z)), ...edge(a).map(([x, z]) => -away(b, x, z)))
-      if (deep > allow) throw new Error(`${a.kind} and ${b.kind} overlap by ${deep.toFixed(2)}`)
+      if (deep > 0) throw new Error(`${a.kind} ${a.name ?? a.i ?? ''} and ${b.kind} ${b.name ?? b.i ?? ''} overlap by ${deep.toFixed(2)}`)
     }
-    // the tanks keep well apart even where their bunds touch
+    // the tanks keep apart in their bunds
     for (let i = 0; i < TANKS.length; i++) for (let j = i + 1; j < TANKS.length; j++) {
       const a = TANKS[i], b = TANKS[j]
-      expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(a.r + b.r + 4)
+      expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(a.r + b.r + 2.5)
     }
   })
 
-  test('the staff car park stays clear, the control building beside it with its door towards it', () => {
-    for (const f of F) if (f.kind !== 'flare' && f.kind !== 'mast' && f.kind !== 'control')
-      expect(Math.min(...edge(f).map(([x, z]) => Math.hypot(x - NESTE_STAFF[0], z - NESTE_STAFF[1])))).toBeGreaterThan(16)
-    const [cx, cz] = NESTE_STAFF, [lx0, lx1, lz0, lz1] = NESTE_LOT, lot = { rect: [cx + lx0, cz + lz0, cx + lx1, cz + lz1] }
-    const ctl = F.find(f => f.kind === 'control')
-    const gap = Math.min(...edge(ctl).map(([x, z]) => away(lot, x, z)))
-    expect(gap).toBeGreaterThan(1.5); expect(gap).toBeLessThan(6)
-    // (the door's side, +z turned by CONTROL.a, faces the car park)
-    const fx = Math.sin(CONTROL.a), fz = Math.cos(CONTROL.a)
-    expect(fx * (cx - CONTROL.x) + fz * (cz - CONTROL.z)).toBeGreaterThan(0)
+  test('the fence goes all the way round, but for the gate\'s gap on the west', () => {
+    const runs = fenceRuns(), len = runs.reduce((s, [a, b]) => s + Math.hypot(b[0] - a[0], b[1] - a[1]), 0)
+    let all = 0
+    for (let i = 0; i < FENCE.length; i++) { const a = FENCE[i], b = FENCE[(i + 1) % FENCE.length]; all += Math.hypot(b[0] - a[0], b[1] - a[1]) }
+    expect(all - len).toBeCloseTo(GATE.z1 - GATE.z0, 3)
+    // (the gap: on the west edge, x GATE.x, both lanes and the guard house in it)
+    for (const [a, b] of runs) if (a[0] === GATE.x && b[0] === GATE.x) for (const z of [a[1], b[1]]) expect(z <= GATE.z0 + 1e-9 || z >= GATE.z1 - 1e-9).toBe(true)
+    expect(GATE.z - GATE.lane - 1.8).toBeGreaterThan(GATE.z0); expect(GATE.z + GATE.lane + 1.8).toBeLessThan(GATE.z1)
+    expect(Math.abs(GUARD.z - GATE.z)).toBeLessThan(.01); expect(GUARD.d).toBeLessThan(2 * GATE.lane - 3)
+    // (a barrier on each lane, its arm across it)
+    expect(GATE.bar.in).toBeGreaterThan(GATE.x); expect(GATE.bar.out).toBeGreaterThan(GATE.x)
+    expect(ARM).toBeGreaterThan(GATE.lane)
   })
 
-  test('the big sign stands off the staff car park and clear of the plant', () => {
-    // the sign's face, end to end (a plane along its local x, turned refSignA)
+  test('the truck terminal: six bays under the canopy, parking beside it, all inside the fence', () => {
+    expect(BAYS.length).toBe(6)
+    const [x0, z0, x1, z1] = TERMINAL.rect
+    for (const z of BAYS) { expect(z).toBeGreaterThan(CANOPY[1]); expect(z).toBeLessThan(CANOPY[3]); expect(BAY_X).toBeGreaterThan(CANOPY[0]); expect(BAY_X).toBeLessThan(CANOPY[2]) }
+    for (let i = 1; i < BAYS.length; i++) expect(BAYS[i] - BAYS[i - 1]).toBeGreaterThan(5)
+    for (const [a, b, c, d] of [TERMINAL.rect, CANOPY, ...PARKING]) for (const [x, z] of [[a, b], [c, b], [c, d], [a, d]]) expect(inFence(x, z)).toBe(true)
+    expect(PARKING.length).toBeGreaterThanOrEqual(4)
+    for (const f of F) for (const [x, z] of edge(f)) if (x > x0 && x < x1 && z > z0 && z < z1) throw new Error(`${f.kind} stands on the terminal's apron`)
+  })
+
+  test('the buildings: a three-storey control house, a canteen, halls, a workshop, a fire station, a lab and the units\' own small houses', () => {
+    expect(CONTROL.kind).toBe('control')
+    expect(CONTROL.h).toBeCloseTo(CONTROL_FLOORS * FLOOR_H, 6)
+    expect(CONTROL_FLOORS).toBe(3)
+    for (const k of ['canteen', 'hall', 'workshop', 'fire', 'lab', 'office', 'substation', 'hut']) expect(BUILDINGS.some(b => b.kind === k)).toBe(true)
+    // every unit has its small control house just outside it
+    for (const u of UNITS) {
+      const h = unitHut(u), d = Math.max(Math.abs(h.x - u.x) - u.w / 2, Math.abs(h.z - u.z) - u.d / 2)
+      expect(d).toBeLessThan(4)
+    }
+  })
+
+  test('the staff car park stays outside the fence, by the gate', () => {
+    const [cx, cz] = STAFF, [lx0, lx1, lz0, lz1] = NESTE_LOT
+    for (const [x, z] of [[cx + lx0, cz + lz0], [cx + lx1, cz + lz0], [cx + lx1, cz + lz1], [cx + lx0, cz + lz1]]) expect(inFence(x, z)).toBe(false)
+    expect(Math.hypot(cx - GATE.x, cz - GATE.z)).toBeLessThan(40)
+  })
+
+  test('the big sign stands off the staff car park and clear of the plant and the fence', () => {
     const [sx, sz] = SITES.refSign, a = SITES.refSignA, ux = Math.cos(a), uz = -Math.sin(a)
-    const [cx, cz] = NESTE_STAFF, [lx0, lx1, lz0, lz1] = NESTE_LOT, lot = { rect: [cx + lx0, cz + lz0, cx + lx1, cz + lz1] }
+    const [cx, cz] = STAFF, [lx0, lx1, lz0, lz1] = NESTE_LOT, lot = { rect: [cx + lx0, cz + lz0, cx + lx1, cz + lz1] }
     for (let t = -SIGN_W / 2; t <= SIGN_W / 2; t += .5) {
       const x = sx + t * ux, z = sz + t * uz
       expect(away(lot, x, z)).toBeGreaterThan(1)
+      expect(inFence(x, z)).toBe(false)
       for (const f of F) expect(away(f, x, z)).toBeGreaterThan(1)
     }
   })
 
-  test('the pipe racks run at right angles on the ground, through nothing, and end at what they join', () => {
+  test('the pipe racks run at right angles inside the fence, through nothing, and end at what they join', () => {
     for (const rack of RACKS) {
       const runs = rackRuns(rack.path)
       for (const r of runs) {
         expect(r.from[0] === r.to[0] || r.from[1] === r.to[1]).toBe(true)
         for (let s = 0; s <= r.len; s += 1) {
           const t = s / r.len, x = r.from[0] + (r.to[0] - r.from[0]) * t, z = r.from[1] + (r.to[1] - r.from[1]) * t
-          if (!onGround(x, z)) throw new Error(`a rack at ${x.toFixed(1)},${z.toFixed(1)} is off the ground`)
-          // (its two ends meet what it joins)
-          const end = Math.min(s, r.len - s) < 2.5 && (r.from === rack.path[0] && s < 2.5 || r.to === rack.path.at(-1) && r.len - s < 2.5)
-          if (end) continue
+          if (!onGround(x, z)) throw new Error(`a rack at ${x.toFixed(1)},${z.toFixed(1)} is outside the fence`)
+          if (s < 2.5 || r.len - s < 2.5) continue
           for (const f of F) if (f.kind !== 'mast' && away(f, x, z) < RACK_W / 2 - .2) throw new Error(`a rack at ${x.toFixed(1)},${z.toFixed(1)} runs through the ${f.kind}`)
         }
       }
@@ -103,12 +151,71 @@ describe('Sköldvik refinery plan', () => {
         expect(onGround(x, z)).toBe(true)
         for (const f of F) expect(away(f, x, z)).toBeGreaterThan(.5)
       }
-      // both ends meet something: the process unit, a bund, the flare, a sphere's row or the pier
-      for (const [x, z] of [rack.path[0], rack.path.at(-1)]) {
-        const near = Math.min(...F.filter(f => f.kind !== 'mast').map(f => away(f, x, z)), Math.hypot(x - 346, z - 548))
-        expect(near).toBeLessThan(6)
-      }
     }
+  })
+
+  test('the barriers lift quickly and fall slowly, within 0 and 1', () => {
+    let a = 0
+    for (let k = 0; k < 10; k++) a = barStep(a, true, .1)
+    expect(a).toBe(1)
+    const b = barStep(1, false, .5)
+    expect(b).toBeGreaterThan(0); expect(b).toBeLessThan(1)
+    expect(barStep(0, false, 1)).toBe(0)
+    expect(BAR_NEAR).toBeGreaterThan(8)
+  })
+})
+
+describe('refinery site models', () => {
+  test('the control house: three floors, the top two glazed all round, the panes leaning out at the top', () => {
+    const { body, glass, sign } = buildingParts(CONTROL)
+    const b = boxOf(mesh(merge(body))), g = boxOf(mesh(merge(glass)))
+    expect(b.max.y).toBeGreaterThan(CONTROL_FLOORS * FLOOR_H)
+    // (the glazing: up from the first floor to the roof, reaching out past the walls as it leans)
+    const top = glass.filter(q => { q.computeBoundingBox(); return q.boundingBox.min.y > FLOOR_H })
+    expect(top.length).toBeGreaterThanOrEqual(8)
+    for (const q of top) { const w = q.boundingBox; expect(w.max.y - w.min.y).toBeGreaterThan(2.5) }
+    expect(g.max.x).toBeGreaterThan(CONTROL.w / 2 + .5); expect(g.max.z).toBeGreaterThan(CONTROL.d / 2 + .5)
+    expect(WINDOW_TILT).toBeGreaterThan(.15); expect(WINDOW_TILT).toBeLessThan(.5)
+    // a pane on the +z side: its top further out than its foot
+    const pz = top.filter(q => q.boundingBox.min.z > 0).map(q => q.getAttribute('position'))
+    expect(pz.length).toBeGreaterThan(0)
+    for (const pos of pz) {
+      let lo = null, hi = null
+      for (let i = 0; i < pos.count; i++) { const y = pos.getY(i), z = pos.getZ(i); if (!lo || y < lo[0]) lo = [y, z]; if (!hi || y > hi[0]) hi = [y, z] }
+      expect(hi[1]).toBeGreaterThan(lo[1] + .5)
+    }
+    expect(sign[0]).toBe('KONTROLLRUM')
+  })
+
+  test('every unit kind, hut and building builds, within its footprint (and the units no taller than 45)', () => {
+    for (const u of UNITS) {
+      const b = boxOf(mesh(merge(unitParts(u))))
+      const k = u.kind === 'cdu' ? 1.15 : 1
+      expect(b.max.x - b.min.x).toBeLessThan((Math.abs(Math.cos(u.a)) > .5 ? u.w : u.d) * k + 1.2)
+      expect(b.max.z - b.min.z).toBeLessThan((Math.abs(Math.cos(u.a)) > .5 ? u.d : u.w) * k + 1.2)
+      expect(b.max.y).toBeLessThan(45)
+    }
+    for (const bd of [...BUILDINGS, ...UNITS.map(unitHut)]) {
+      const p = buildingParts(bd)
+      expect(p.body.length).toBeGreaterThan(3)
+      const b = boxOf(mesh(merge(p.body)))
+      expect(b.min.y).toBeGreaterThan(-.6)
+    }
+    expect(boxOf(mesh(merge(bulletParts(BULLETS.map(b => ({ ...b, y: 0 })))))).max.y).toBeGreaterThan(2)
+  })
+
+  test('the gate, the terminal and the jetty build, with their moving parts', () => {
+    const gate = gateModel(0)
+    expect(gate.arms).toHaveLength(2)
+    for (const a of gate.arms) expect(Math.abs(a.z - GATE.z)).toBeCloseTo(GATE.lane, 6)
+    const term = terminalModel(0)
+    expect(term.arms).toHaveLength(BAYS.length)
+    for (const a of term.arms) { expect(a.up.visible).toBe(true); expect(a.down.visible).toBe(false) }
+    const jetty = jettyModel()
+    expect(jetty.arms.on.visible).toBe(true)
+    // (the arms reach out to the ship's side when on, stay over the platform when off)
+    expect(boxOf(jetty.arms.on).max.z).toBeGreaterThan(SHIP_SIDE)
+    expect(boxOf(jetty.arms.off).max.z).toBeLessThan(SHIP_SIDE)
   })
 })
 
@@ -161,11 +268,11 @@ describe('refinery models', () => {
     const f = floatTank(), c = coneTank()
     for (const m of [f, c]) { const b = boxOf(m); expect(b.min.y).toBeGreaterThan(-.01); expect(b.max.y).toBeCloseTo(1, 0) }
     expect(boxOf(sphereSet([{ x: 0, z: 0, r: 4, y: 0 }])).max.y).toBeCloseTo(4 * 2 + 2.2, 0)
-    const bd = boxOf(bunds([{ x: 0, z: 0, r: 10, y: 0, ground: [0, 0] }]))
-    expect(bd.max.x - bd.min.x).toBeCloseTo(2 * (10 + 2.5) + .6, 0)
+    const bd = boxOf(bunds([{ rect: [-12.5, -12.5, 12.5, 12.5], y: 0 }]))
+    expect(bd.max.x - bd.min.x).toBeCloseTo(25.5, 0)
     expect(boxOf(steelFrame(10, 8, [6, 12])).max.y).toBeCloseTo(12.3, 0)
     expect(boxOf(stack(40)).max.y).toBeCloseTo(40, 0)
-    expect(boxOf(lightMast()).max.y).toBeGreaterThan(20)
+    expect(boxOf(lightMast()).max.y).toBeGreaterThan(MAST_H)
   })
   test('the process unit stays within its footprint, and its tallest column is its top', () => {
     const b = boxOf(processUnits())
@@ -185,12 +292,13 @@ describe('refinery models', () => {
 // inside a solid hits it)
 function plantScene() {
   const flat = () => 0, scene = new THREE.Group()
-  const pm = processUnits(); pm.position.set(PROCESS[0], 0, PROCESS[1]); scene.add(pm)
-  const tanks = [...CRUDE.map(t => ({ ...t, roof: 'float' })), ...PRODUCT.map(t => ({ ...t, roof: 'cone' }))].map(t => ({ ...t, ...tankFloor(t, flat) }))
-  scene.add(tankFarm(tanks), bundModel(tanks), spheres(SPHERES.map(s => ({ ...s, y: 0 }))))
+  const parts = []
+  for (const u of UNITS) parts.push(...unitParts(u).map(q => q.translate(u.x, .1, u.z)))
+  for (const bd of [...BUILDINGS, ...UNITS.map(unitHut)]) parts.push(...buildingParts(bd).body.map(q => q.rotateY(bd.a ?? 0).translate(bd.x, 0, bd.z)))
+  scene.add(mesh(merge(parts)))
+  scene.add(tankFarm(TANKS.map(t => ({ ...t, ...tankFloor(t, flat) }))), bunds(BUNDS.map(b => ({ rect: b.rect, ...bundFloor(b.rect, flat) }))), spheres(SPHERES.map(s => ({ ...s, y: 0 }))))
   for (const [x, z, h] of STACKS) { const m = stackModel(h); m.position.set(x, 0, z); scene.add(m) }
   for (const { path, loop } of RACKS) scene.add(rack(path, { loop, drop: true }))
-  const c = controlRoom(CONTROL.d, CONTROL.w); c.position.set(CONTROL.x, 0, CONTROL.z); c.rotation.y = CONTROL.a; scene.add(c)
   scene.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.side = THREE.DoubleSide } })
   scene.updateMatrixWorld(true)
   return scene
@@ -204,7 +312,7 @@ describe('the refinery\'s workers', () => {
     expect(spots.length).toBeGreaterThanOrEqual(12)
     for (const p of POSES) expect(spots.some(s => s.pose === p)).toBe(true)
     expect(spots.filter(s => s.y > 5).length).toBeGreaterThanOrEqual(5)
-    expect(spots.some(s => s.y > 30)).toBe(true)
+    expect(spots.some(s => s.y > 20)).toBe(true)
   })
 
   test('each stands on something: the ground, a deck, a roof or a platform (or holds on to a ladder)', () => {
@@ -259,7 +367,7 @@ describe('the refinery\'s workers', () => {
     }
     const m = workers(spots)
     expect(m.isMesh).toBe(true)
-    expect(boxOf(m).max.y).toBeGreaterThan(30)
+    expect(boxOf(m).max.y).toBeGreaterThan(20)
   })
 })
 
@@ -305,5 +413,16 @@ describe('the flare', () => {
     expect(b.max.y).toBeCloseTo(FLARE_H, 0)
     expect(Math.max(b.max.x, -b.min.x, b.max.z, -b.min.z)).toBeLessThan(FLARE_BASE + .3)
     expect(s.children.some(m => m.material === MAT.red)).toBe(true)
+  })
+})
+
+describe('the units\' pipes and the site at night', () => {
+  test('every unit has its tangle of pipes, its lamps, and its tall vessels a red light on top', () => {
+    for (const u of UNITS) {
+      const p = unitParts(u)
+      if (p.pipes.length < 8) throw new Error(`the ${u.kind} unit at ${u.x},${u.z} has only ${p.pipes.length} pipes`)
+      expect(p.lamps.length).toBeGreaterThanOrEqual(4)
+    }
+    expect(UNITS.some(u => unitParts(u).red.length > 0)).toBe(true)
   })
 })

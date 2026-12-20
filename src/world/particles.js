@@ -44,6 +44,7 @@ export function buildParticles(scene, maxCount = 1400) {
   points.userData.attributes = { position: posAttr, color: colAttr, size: sizeAttr, alpha: alphaAttr }
   points.frustumCulled = false
   points.renderOrder = 3
+  points.userData.roams = true // (rest.js)
   scene.add(points)
 
   let next = 0, spawned = false, rateScale = 1

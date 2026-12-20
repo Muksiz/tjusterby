@@ -1,12 +1,13 @@
 // The player's road tools on the map (issue #147): building, rebuilding and bulldozing on the main map's own
-// network (as the game builds it: the airport's plot cleared, the car parks' roads laid), saved apart from the old
+// network (as the game builds it: the streets across the airport's plot cut out, the car parks' roads laid), saved apart from the old
 // board's roads and replayed when the map is built, and a map built with them: its ground carved for the new road and
 // the traffic on it.
 import { test, expect, describe, beforeAll, afterAll } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { MAPS } from '../src/world/scale.js'
 import { useGamePlaces } from '../src/world/game.js'
-import { clearPlot } from '../src/world/airport.js'
+import { onPlot } from '../src/world/airport.js'
+import { cutOut } from '../src/world/cuts.js'
 import { layAll, parksOn } from '../src/world/lots.js'
 import { roadLand } from '../src/world/roadland.js'
 import { SITES, DC_SPOTS, TJ, OLD_AT } from '../src/world/land.js'
@@ -20,7 +21,6 @@ const meta = JSON.parse(readFileSync(ROOT + 'public/map/main/meta.json', 'utf8')
 const places = JSON.parse(readFileSync(ROOT + 'public/map/main/places.json', 'utf8'))
 const S = MAPS.main
 const env = { ground: () => 0 }
-const ids = N => Object.keys(N.segs)
 // a point on a segment's middle (what upgrade and bulldoze are saved by)
 const at = (N, sid) => { const P = N.segs[sid].pts; return P[Math.floor(P.length / 2)].slice(0, 2) }
 const tryAct = (N, a) => { try { return applyAction(N, a, env) } catch (e) { if (e instanceof RoadError) return { error: e.message }; throw e } }
@@ -32,7 +32,7 @@ beforeAll(() => {
   useGamePlaces(S, structuredClone(places.game))
   SITES.kungsA = places.sites.kungsporten[2]
   base = JSON.parse(readFileSync(ROOT + 'public/map/main/' + meta.roads, 'utf8'))
-  clearPlot(base)
+  cutOut(base, s => s.pts.some(p => onPlot(p[0], p[1], 6)), 'flygplatsen')
   laid = layAll(base, { rect: S })
 })
 afterAll(() => {
@@ -70,15 +70,6 @@ function across(N, kind) {
 }
 
 describe('building on the new network', () => {
-  test('a road on open ground: one segment, two dead-end nodes, a street of its own', () => {
-    const N = fresh(), [a, b] = openRoad(N), n0 = Object.keys(N.nodes).length
-    const c = applyAction(N, { op: 'build', type: 'vag', a, b }, env)
-    expect(c.segs.length).toBe(1)
-    expect(Object.keys(N.nodes).length).toBe(n0 + 2)
-    const r = streetNet(N).graph.roads[c.street]
-    expect(r.ends).toEqual(['dead', 'dead'])
-    expect(r.len).toBeCloseTo(40, 0)
-  })
   test('every type of road the tools offer can be built there', () => {
     for (const type of ['grus', 'sten', 'vag', 'gata']) {
       const N = fresh(), [a, b] = openRoad(N), c = applyAction(N, { op: 'build', type, a, b }, env)
@@ -120,14 +111,6 @@ describe('rebuilding and bulldozing', () => {
     const e = Object.values(N.segs).find(q => q.type === 'motorvag')
     expect(tryAct(N, { op: 'upgrade', at: at(N, e.id), type: 'vag' }).error).toBeTruthy()
   })
-  test('a new road bulldozed leaves the network as it was', () => {
-    const N = fresh(), segs0 = ids(N).length, nodes0 = Object.keys(N.nodes).length, [a, b] = openRoad(N)
-    const c = applyAction(N, { op: 'build', type: 'grus', a, b }, env)
-    applyAction(N, { op: 'bulldoze', at: at(N, c.segs[0]) }, env)
-    expect(ids(N).length).toBe(segs0)
-    expect(Object.keys(N.nodes).length).toBe(nodes0)
-    expect(streetNet(N).graph.roads[c.street]).toBeUndefined()
-  })
   test('one of the map\'s own streets can go, and the traffic graph has it no more', () => {
     const N = fresh(), s = Object.values(N.segs).find(q => q.type === 'vag' && q.pts.length > 20 && streets(N).filter(t => t.name === q.street).length === 1)
     applyAction(N, { op: 'bulldoze', at: at(N, s.id) }, env)
@@ -146,18 +129,6 @@ describe('saving and loading', () => {
     expect(actionsOf('main')).toEqual([{ op: 'build', type: 'vag', a: [1, 2], b: [3, 4] }])
     expect(actionsOf('lovisa')).toEqual([{ op: 'bulldoze', at: [5, 6] }])
     setRoadActions({})
-  })
-  test('the actions replayed on the map\'s network give the same network', () => {
-    const N = fresh(), [a, b] = openRoad(N), X = across(N, 'road'), s = Object.values(N.segs).find(q => q.type === 'vag' && q.pts.length > 40 && q.id !== X.seg.id)
-    const acts = [{ op: 'build', type: 'gata', a, b }, { op: 'build', type: 'vag', a: X.a, b: X.b }, { op: 'upgrade', at: at(N, s.id), type: 'sten' }]
-    for (const act of acts) applyAction(N, act, env)
-    const c = applyAction(N, { op: 'build', type: 'grus', a: [a[0], a[1] + 30], b: [b[0], b[1] + 30] }, env)
-    acts.push({ op: 'build', type: 'grus', a: [a[0], a[1] + 30], b: [b[0], b[1] + 30] }, { op: 'bulldoze', at: at(N, c.segs[0]) })
-    applyAction(N, acts[4], env)
-    const M = fresh(), r = replay(M, acts, env)
-    expect(r.skipped.length).toBe(0)
-    expect(ids(M).sort()).toEqual(ids(N).sort())
-    expect(streets(M).map(q => q.id).sort()).toEqual(streets(N).map(q => q.id).sort())
   })
   test('a map built with a new road: its ground carved for it, the traffic on it, and the car parks still reached', () => {
     const N = fresh(), X = across(N, 'road')

@@ -1,6 +1,6 @@
 // The map import (issue #90): the frame, the geometry, the tile format and the tile builder, on small made-up maps.
 import { test, expect, describe } from 'bun:test'
-import { BOARDS, OLD, TILE, project, unproject, bbox, tileOf, tileRange } from '../src/map/frame.js'
+import { BOARDS, OLD, TILE, project, unproject, bbox, tileOf } from '../src/map/frame.js'
 import { encodeTile, decodeTile, FLAG, ROAD_CLASSES } from '../src/map/tilefmt.js'
 import { simplify, clipRing, clipLine, splitAtGrid, assemble, seaRings, multipolygon, inRings, ringArea, centroid } from '../scripts/mapimport/geom.js'
 import { classify, areaKind, nameOf, buildTiles } from '../scripts/mapimport/build.js'
@@ -41,9 +41,6 @@ describe('frame', () => {
     expect(tileOf(0, 0)).toEqual([0, 0])
     expect(tileOf(-.1, 999.9)).toEqual([-1, 0])
     expect(tileOf(1000, 2500)).toEqual([1, 2])
-    const r = tileRange(B)
-    expect(r.ix0).toBe(-2); expect(r.iz0).toBe(-2); expect(r.ix1).toBe(25); expect(r.iz1).toBe(19)
-    expect(tileRange({ x0: 0, z0: 0, x1: 2000, z1: 1000 })).toEqual({ ix0: 0, iz0: 0, ix1: 1, iz1: 0 })
   })
 })
 

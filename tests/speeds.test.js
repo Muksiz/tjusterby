@@ -2,7 +2,7 @@
 // speeds, winter's caps and the snow showers, and the background cars' tours keeping to the limits on the main map.
 // Run with `bun test`.
 import { describe, expect, test, afterAll } from 'bun:test'
-import { KMH, kmh, CLS_LIMIT, VEHICLE_MAX, TYPE_LIMIT, COUNTRY, TOWN, TOWN_HOUSES, speedLimits, mapLimits, townAt, villeSpeed, winterCap, snowFall, speedFor, WINTER_CAP, SNOW_CAP } from '../src/world/speeds.js'
+import { KMH, kmh, CLS_LIMIT, VEHICLE_MAX, TYPE_LIMIT, COUNTRY, TOWN, TOWN_HOUSES, speedLimits, mapLimits, townAt, villeSpeed, winterCap, snowFall, WINTER_CAP, SNOW_CAP } from '../src/world/speeds.js'
 import { traffic } from '../src/world/traffic.js'
 import { rng } from '../src/world/geo.js'
 import { mainMap, mainRoutes, restoreMap } from './mainmap.js'
@@ -58,15 +58,6 @@ describe('limits', () => {
     expect(lim('r1')).toBe(40)
     expect(lim('w2')).toBe(80)
   })
-  test('heavy vehicles 92, buses 100, cars as the road lets them', () => {
-    expect(speedFor('lastbil', 120)).toBe(92)
-    expect(speedFor('dumper', 120)).toBe(92)
-    expect(speedFor('sopbil', 120)).toBe(92)
-    expect(speedFor('buss', 120)).toBe(100)
-    expect(speedFor('bil', 120)).toBe(120)
-    expect(speedFor('buss', 40)).toBe(40)
-    expect(VEHICLE_MAX.lastbil).toBe(92)
-  })
   test('Ville: well over the limit, never over 140', () => {
     expect(villeSpeed(40)).toBeGreaterThan(40); expect(villeSpeed(40)).toBeLessThan(80)
     expect(villeSpeed(120)).toBe(140); expect(villeSpeed(80)).toBe(140)
@@ -80,9 +71,6 @@ describe('winter', () => {
     expect(winterCap(1, 1)).toBe(SNOW_CAP)
     expect(WINTER_CAP).toBe(100)
     expect(SNOW_CAP).toBe(80)
-    expect(speedFor('bil', 120, winterCap(1, 0))).toBe(100)
-    expect(speedFor('bil', 120, winterCap(1, 1))).toBe(80)
-    expect(speedFor('buss', 120, winterCap(1, 1))).toBe(80)
   })
   test('snow comes in showers: 0..1, snowing for a fair share of the time, both on and off for minutes', () => {
     let on = 0, n = 0, runs = 0, prev = false

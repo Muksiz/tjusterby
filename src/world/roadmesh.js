@@ -12,6 +12,7 @@ import { roadSurface, SURFACED, asphaltLook, asphaltTone, UV } from './roadsurfa
 import { standardMat } from './material.js'
 import { roadSnowify } from './winter.js'
 import { CELLS, CL } from './roadsnow.js'
+import { finish } from './slices.js'
 import { BOARD, rng, lerp, clamp, dLine, smooth } from './geo.js'
 import { merge, box, cyl, MAT, instanced, clipRing, setLotAsphalt } from './kit.js'
 import { TYPES, segsAt, lenOf, nearestOn, parkingBays, openEdge } from './roadgraph.js'
@@ -154,7 +155,9 @@ export function roadTexture(kind) {
   return t
 }
 // the worn asphalt of roadsurface.js: its texture and the normal map of its height (the vertex colours tint it)
-function asphaltMaps() {
+let ASPHALT_MAPS = null
+const asphaltMaps = () => ASPHALT_MAPS ??= drawMaps()
+function drawMaps() {
   const n = 256, a = drawAsphalt(n), data = (rgb, srgb) => {
     const rgba = new Uint8Array(n * n * 4)
     for (let i = 0; i < n * n; i++) { rgba[i * 4] = rgb[i * 3]; rgba[i * 4 + 1] = rgb[i * 3 + 1]; rgba[i * 4 + 2] = rgb[i * 3 + 2]; rgba[i * 4 + 3] = 255 }
@@ -164,6 +167,12 @@ function asphaltMaps() {
     return t
   }
   return { map: data(a.rgb, true), normalMap: data(normalOf(a.height, n, 2.6), false) }
+}
+// the same worn asphalt for a paved yard (the refinery's), tinted by its vertex colours: snow lies on it as on the ground
+export function wornAsphalt(offset, extra = {}) {
+  const m = standardMat({ ...asphaltMaps(), vertexColors: true, roughness: .95, polygonOffset: true, polygonOffsetFactor: offset, polygonOffsetUnits: offset, ...extra })
+  m.userData.snowMask = true
+  return m
 }
 export function gravelMaterial() {
   const { width, height, color, normal } = gravelTile()
@@ -413,7 +422,8 @@ export function bridges(L, S, half, group, own = null) {
 // Cut what a group holds flush with the board's edge: each triangle that crosses it is clipped against the edge (every
 // attribute carried along), and those wholly outside go. Only meshes drawn in the world's own frame.
 const _zero = new THREE.Vector3(), IDENTITY = new THREE.Matrix4()
-export function trimToBoard(group) {
+export function trimToBoard(group) { finish(trimSteps(group)) }
+function* trimSteps(group) {
   const { x0, x1, z0, z1 } = BOARD
   const planes = [[0, 1, -x0], [0, -1, x1], [2, 1, -z0], [2, -1, z1]]
   for (const m of group.children) {
@@ -427,7 +437,14 @@ export function trimToBoard(group) {
     const out = names.map(() => [])
     const vert = i => A.map(a => Array.from({ length: a.itemSize }, (_, c) => a.array[i * a.itemSize + c]))
     const mix = (a, b, f) => a.map((v, k) => v.map((x, c) => x + (b[k][c] - x) * f))
-    for (let t = 0; t < g.attributes.position.count; t += 3) {
+    const xyz = g.attributes.position, inside = i => { const x = xyz.getX(i), z = xyz.getZ(i); return x >= x0 && x <= x1 && z >= z0 && z <= z1 }
+    for (let t = 0; t < xyz.count; t += 3) {
+      if (t % 3000 === 2997) yield
+      // (one wholly on the board goes as it is)
+      if (inside(t) && inside(t + 1) && inside(t + 2)) {
+        for (let n = 0; n < A.length; n++) { const a = A[n].array, size = A[n].itemSize; for (let c = t * size; c < (t + 3) * size; c++) out[n].push(a[c]) }
+        continue
+      }
       let poly = [vert(t), vert(t + 1), vert(t + 2)]
       for (const [ax, sg, off] of planes) {
         const d = v => sg * v[0][ax] + off, next = []
@@ -446,6 +463,7 @@ export function trimToBoard(group) {
     geo.computeBoundingSphere()
     if (m.geometry !== geo) m.geometry.dispose()
     m.geometry = geo
+    yield
   }
 }
 
@@ -457,16 +475,18 @@ export function trimToBoard(group) {
 // one cell (and a half) and 2. Instanced meshes (the lane ticks) take a copy of their material without the snow instead.
 const _v = new THREE.Vector3(), plainMats = new Map()
 const plainOf = m => { let p = plainMats.get(m); if (!p) { p = m.clone(); delete p.fx.roadSnow; plainMats.set(m, p) } return p }
-function snowTag(g) {
+function* snowTag(g) {
   const sn = g.userData.snow
   if (!sn) return
   g.updateMatrixWorld(true)
-  g.traverse(o => {
-    if (!o.isMesh || !o.material?.fx?.roadSnow || o.geometry.attributes.snowCell) return
-    if (o.isInstancedMesh || sn.base == null) { o.material = plainOf(o.material); return }
+  const all = []
+  g.traverse(o => { if (o.isMesh && o.material?.fx?.roadSnow && !o.geometry.attributes.snowCell) all.push(o) })
+  for (const o of all) {
+    if (o.isInstancedMesh || sn.base == null) { o.material = plainOf(o.material); continue }
     const pos = o.geometry.attributes.position, out = new Float32Array(pos.count * 2)
     let k = 0
     for (let i = 0; i < pos.count; i++) {
+      if (i % 1500 === 1499) yield
       _v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld)
       // (a junction: its cell and a half, clear of the edge between it and the one before when the shader takes .5 off)
       if (!sn.S) { out[i * 2] = sn.base + 1; out[i * 2 + 1] = 2; continue }
@@ -487,11 +507,14 @@ function snowTag(g) {
       out[i * 2 + 1] = clamp(.5 + r.o / (2 * sn.half), 0, 1)
     }
     o.geometry.setAttribute('snowCell', new THREE.BufferAttribute(out, 2))
-  })
+  }
 }
 
 // (cells: where the lanes' cells for the snow go, roadsnow.js: the board's own, or a test's)
-export function createRoadLayer(L, parent, cells = CELLS) {
+// only: the ids it draws ({ nodes, segs }), else the whole network
+export function createRoadLayer(L, parent, cells = CELLS, only = null) { return finish(roadLayerSteps(L, parent, cells, only)) }
+// (the same a segment or junction at a time: slices.js)
+export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
   const M = mats(), group = new THREE.Group()
   parent.add(group)
   const segMeshes = new Map(), nodeMeshes = new Map(), hidden = new Set(), ringFills = new Map()
@@ -513,7 +536,8 @@ export function createRoadLayer(L, parent, cells = CELLS) {
   const streetOf = sid => L.roads.find(r => r.segs?.includes(sid))?.id ?? N().segs[sid]?.street
 
   // ----- a segment -----
-  function drawSeg(sid) {
+  // (yields between its parts: a long stretch of motorway is many frames' work, slices.js)
+  function* drawSeg(sid) {
     const seg = N().segs[sid], T = TYPES[seg.type], h = T.w / 2, g = new THREE.Group()
     g.userData.seg = sid
     const shape = segShape(N(), sid, L.net.shapes)
@@ -633,6 +657,7 @@ export function createRoadLayer(L, parent, cells = CELLS) {
       m.receiveShadow = true
       g.add(m)
       if (edge) { const e = new THREE.Mesh(edge, M.verge); e.receiveShadow = true; g.add(e) }
+      yield
     } else {
       const m = new THREE.Mesh(ribbon(S, rows, T.kind === 'e18' ? 40 : 24), seg.type === 'sten' ? M.cobble : M.surface[seg.type] ?? M.surface.gata)
       m.receiveShadow = true
@@ -641,6 +666,7 @@ export function createRoadLayer(L, parent, cells = CELLS) {
     // Central Borgå bridges (Mannerheimgatan & Alexandersgatan) use detailed custom 3D structures (porvoobridges.js)
     const customBridge = seg.street === 'Alexandersgatan' || seg.street === 'Mannerheimgatan' || seg.street === 'Västra Mannerheimleden'
     if (T.kind !== 'ramp' && !customBridge) bridges(L, S, h, g, own)
+    yield
     // a skirt down each edge, the asphalt's colour, into the ground (only down to a bridge deck's underside on a bridge;
     // none where the edge is open onto other asphalt, a merge lane's inner edge, and it lies on the ground)
     for (const side of [0, 1]) {
@@ -656,6 +682,7 @@ export function createRoadLayer(L, parent, cells = CELLS) {
       geo.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3)); geo.setIndex(idx); geo.computeVertexNormals()
       const sk = new THREE.Mesh(geo, T.kind === 'e18' ? M.lipE18 : seg.type === 'grus' ? M.lipGravel : seg.type === 'sten' ? M.lipCobble : M.lip); sk.receiveShadow = true
       g.add(sk)
+      yield
     }
     // the lines of each type
     const white = painter(M.white), yellow = painter(M.yellow), green = painter(M.median)
@@ -666,6 +693,7 @@ export function createRoadLayer(L, parent, cells = CELLS) {
       for (const sg of [-1, 1]) white.along(S, rows, sg, .44, .26, [...edge[sg], ...dashed[sg], ...mouth[sg]])
       // the lanes' dashes, and the median: a strip of grass between two white lines (the old road picture's, drawn)
       for (const sg of [-1, 1]) {
+        yield
         white.along(S, rows, sg, T.w * .25, .2, dashes(0, len, 5, 5))
         white.along(S, rows, sg, T.w * .455, .2, [[0, len]])
       }
@@ -724,13 +752,19 @@ export function createRoadLayer(L, parent, cells = CELLS) {
         g.add(m)
       }
     }
+    yield
     for (const p of [white, yellow, green]) { const m = p.mesh(); if (m) g.add(m) }
+    yield
     // guard rails along the motorway, open where a road or a ramp joins it
     if (T.kind === 'e18') {
       const posts = []
       for (const sg of [-1, 1]) {
         const o = sg * (h + .5)
-        const open = S.map(p => joins(L, p.x + p.rx * o, p.z + p.rz * o, p.y, own, 1.5) || nearRamp(L, p.x + p.rx * o, p.z + p.rz * o))
+        const open = []
+        for (const p of S) {
+          open.push(joins(L, p.x + p.rx * o, p.z + p.rz * o, p.y, own, 1.5) || nearRamp(L, p.x + p.rx * o, p.z + p.rz * o))
+          if (open.length % 40 === 0) yield
+        }
         for (let k = 0; k < S.length; k += 3) {
           const p = S[k], x = p.x + p.rx * o, z = p.z + p.rz * o
           if (!open[k] && x > BOARD.x0 + .2 && x < BOARD.x1 - .2 && z > BOARD.z0 + .2 && z < BOARD.z1 - .2) posts.push({ x, y: p.y - .3, z, sx: .2, sy: 1.3, sz: .2 })
@@ -743,7 +777,9 @@ export function createRoadLayer(L, parent, cells = CELLS) {
         g.add(pm)
       }
     }
-    trimToBoard(g)
+    yield
+    yield* trimSteps(g)
+    yield
     return g
   }
 
@@ -943,27 +979,29 @@ export function createRoadLayer(L, parent, cells = CELLS) {
 
   // ----- build, rebuild, take away -----
   const dispose = obj => obj.traverse(o => { if (o.isMesh) { o.geometry.dispose(); if (o.isInstancedMesh) o.dispose?.() } })
-  function putSeg(sid) {
+  const putSeg = sid => finish(segSteps(sid))
+  const putNode = nid => finish(nodeSteps(nid))
+  function* segSteps(sid) {
     const old = segMeshes.get(sid)
     if (old) { group.remove(old); dispose(old) }
     if (!N().segs[sid]) { segMeshes.delete(sid); floor.remove('s' + sid); return }
-    const g = drawSeg(sid)
-    snowTag(g)
+    const g = yield* drawSeg(sid)
+    yield* snowTag(g)
     g.visible = !hidden.has(streetOf(sid))
     group.add(g); segMeshes.set(sid, g)
     lay('s' + sid, g, g.visible)
   }
-  function putNode(nid) {
+  function* nodeSteps(nid) {
     const old = nodeMeshes.get(nid)
     if (old) { group.remove(old); dispose(old) }
     if (!N().nodes[nid]) { nodeMeshes.delete(nid); floor.remove('n' + nid); return }
     const g = drawNode(nid)
-    snowTag(g)
+    yield* snowTag(g)
     group.add(g); nodeMeshes.set(nid, g)
     lay('n' + nid, g, true)
   }
-  for (const nid of Object.keys(N().nodes)) putNode(nid)
-  for (const sid of Object.keys(N().segs)) putSeg(sid)
+  for (const nid of only?.nodes ?? Object.keys(N().nodes)) { yield* nodeSteps(nid); yield }
+  for (const sid of only?.segs ?? Object.keys(N().segs)) { yield* segSteps(sid); yield }
 
   return {
     group,

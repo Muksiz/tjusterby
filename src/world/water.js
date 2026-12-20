@@ -2,6 +2,7 @@
 // (water.bin: the water and a pixel round it, Int16 hundredths of a unit, -32768 where there is none), each corner at
 // the mean level of the pixels round it, so a river steps down its valley as the elevation model has it.
 import * as THREE from 'three/webgpu'
+import { finish } from './slices.js'
 import { waterShader, waterNormals, DEPTH_MAX } from './watershader.js'
 
 export const NONE = -32768
@@ -12,7 +13,8 @@ export const NONE = -32768
 // corners stay within TOL centi-units (0.01 world units) of a single triangulated quad are likewise merged into
 // planar quads, while steep steps keep single 1×1 quads with exact averaged corners.
 const TOL = 1, MAX_STEP = 5, MAX_SLOPE_SPAN = 32
-export function waterSheet(levels, w, h, x0, z0) {
+export function waterSheet(...sheet) { return finish(sheetSteps(...sheet)) }
+function* sheetSteps(levels, w, h, x0, z0) {
   const corner = new Map(), pos = [], idx = []
   const cornerH = (i, j) => {
     let s = 0, n = 0
@@ -39,6 +41,7 @@ export function waterSheet(levels, w, h, x0, z0) {
   }
   const flat = new Uint8Array(w * h)
   for (let j = 0; j < h; j++) {
+    if (j % 16 === 15) yield
     const j0 = j > 0 ? j - 1 : 0, j1 = j + 1 < h ? j + 1 : h - 1
     const row = j * w
     for (let i = 0; i < w; i++) {
@@ -73,6 +76,7 @@ export function waterSheet(levels, w, h, x0, z0) {
   }
   const done = new Uint8Array(w * h)
   for (let j = 0; j < h; j++) {
+    if (j % 8 === 7) yield
     const row = j * w
     for (let i = 0; i < w; i++) {
       const k = row + i, v = levels[k]
@@ -122,8 +126,11 @@ export function waterSheet(levels, w, h, x0, z0) {
 }
 
 // uvRect: the board, for the ripples' texture coordinates to run on from the sea's (its plane's, terrain.js)
-export function buildWater(scene, levels, { w, h, x0, z0 }, material, uvRect = null) {
-  const { pos, idx } = waterSheet(levels, w, h, x0, z0), g = new THREE.BufferGeometry()
+export function buildWater(...water) { return finish(waterSteps(...water)) }
+// (the same some rows at a time: slices.js)
+export function* waterSteps(scene, levels, { w, h, x0, z0 }, material, uvRect = null) {
+  const { pos, idx } = yield* sheetSteps(levels, w, h, x0, z0), g = new THREE.BufferGeometry()
+  yield
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
   if (uvRect) {
     const R = uvRect, uv = new Float32Array(pos.length / 3 * 2)
@@ -131,7 +138,9 @@ export function buildWater(scene, levels, { w, h, x0, z0 }, material, uvRect = n
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
   }
   g.setIndex(idx)
+  yield
   g.computeVertexNormals()
+  yield
   const m = new THREE.Mesh(g, material)
   m.name = 'lakes and rivers'
   m.receiveShadow = true
@@ -142,15 +151,19 @@ export function buildWater(scene, levels, { w, h, x0, z0 }, material, uvRect = n
 // The water's depth over the board (rect), a byte a texel `step` units apart, 0 to DEPTH_MAX units (as the old board's
 // depth map, watershader.js): depthAt(x, z) how deep the water stands there (0 or less on land). box: [x0, z0, x1, z1],
 // only that part (into data, as made before). Returns { data, nx, nz }. No three.js.
-export function depthGrid(rect, depthAt, { step = 2, data = null, box = null } = {}) {
+export function depthGrid(rect, depthAt, opts) { return finish(depthSteps(rect, depthAt, opts)) }
+function* depthSteps(rect, depthAt, { step = 2, data = null, box = null } = {}) {
   const nx = Math.round((rect.x1 - rect.x0) / step) + 1, nz = Math.round((rect.z1 - rect.z0) / step) + 1
   data ??= new Uint8Array(nx * nz)
   const [bx0, bz0, bx1, bz1] = box ?? [-Infinity, -Infinity, Infinity, Infinity]
   const i0 = Math.max(0, Math.floor((bx0 - rect.x0) / step)), i1 = Math.min(nx - 1, Math.ceil((bx1 - rect.x0) / step))
   const j0 = Math.max(0, Math.floor((bz0 - rect.z0) / step)), j1 = Math.min(nz - 1, Math.ceil((bz1 - rect.z0) / step))
-  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-    const d = depthAt(rect.x0 + i * step, rect.z0 + j * step)
-    data[j * nx + i] = d > 0 ? Math.round(Math.min(1, d / DEPTH_MAX) * 255) : 0
+  for (let j = j0; j <= j1; j++) {
+    for (let i = i0; i <= i1; i++) {
+      const d = depthAt(rect.x0 + i * step, rect.z0 + j * step)
+      data[j * nx + i] = d > 0 ? Math.round(Math.min(1, d / DEPTH_MAX) * 255) : 0
+    }
+    yield
   }
   return { data, nx, nz, step }
 }
@@ -159,8 +172,10 @@ export function depthGrid(rect, depthAt, { step = 2, data = null, box = null } =
 // shore, ripples, the sky reflected; and uIce, which winter.js fades it to ice with). material: the sea's (terrain.js),
 // which the lakes and rivers share; rect: the board; depthAt as depthGrid's. Returns { refresh(x0, z0, x1, z1): the
 // depth there again (the ground moved: Hammars' flood), update(t): the ripples moved on }.
-export function dressWater(material, rect, depthAt, { step = 2 } = {}) {
-  const grid = depthGrid(rect, depthAt, { step })
+export function dressWater(material, rect, depthAt, opts) { return finish(dressWaterSteps(material, rect, depthAt, opts)) }
+// (the same a row at a time: slices.js)
+export function* dressWaterSteps(material, rect, depthAt, { step = 2 } = {}) {
+  const grid = yield* depthSteps(rect, depthAt, { step })
   const tex = new THREE.DataTexture(grid.data, grid.nx, grid.nz, THREE.RedFormat, THREE.UnsignedByteType)
   tex.magFilter = tex.minFilter = THREE.LinearFilter
   tex.unpackAlignment = 1

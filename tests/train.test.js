@@ -124,9 +124,4 @@ describe('the passenger train', () => {
     const v = tagCar('vagn'); v.userData.route('X')
     expect(v.children.some(o => o.userData.display)).toBe(false)
   })
-  test('the old calls still give a train: the Lok leading, the Bak at the back, a car with a pantograph', () => {
-    expect(tagCar(true, true).userData.carKind).toBe('lok')
-    expect(tagCar(true, false).userData.carKind).toBe('bak')
-    expect(tagCar(false).userData.carKind).toBe('vagnp')
-  })
 })

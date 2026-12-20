@@ -72,12 +72,11 @@ describe('ploughing', () => {
     B.vehicles.weather(1, 0)
     const F = roadSnowField(C); F.reset()
     B.vehicles.setRoadSnow(F)
-    // (seeded: where the plough sets out and which way it goes are drawn at random, so an unseeded run drove a different
-    // round each time; this one leaves a long stretch of the other lane it never came back along)
-    const rnd = Math.random
-    let seed = 3; Math.random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
-    try {
-    D.set(1)
+    // (always from the same place, with plenty of two-way road ahead: on the E18 the path is the lane itself, so there is
+    // no other lane to look at)
+    const random = Math.random
+    Math.random = () => .95
+    try { D.set(1) } finally { Math.random = random }
     const v = D.list[0], ud = v.obj.userData, h = ud.hazard
     // (the beacon alone, not the hazards: counted as it is asked for)
     let beacon = 0
@@ -111,7 +110,6 @@ describe('ploughing', () => {
     expect(snowy).toBe(0)
     expect(otherSnowy).toBeGreaterThan(onRoad * .2)
     expect(otherClear).toBeLessThan(otherSnowy * .05)
-    } finally { Math.random = rnd }
   }, 60000)
 })
 

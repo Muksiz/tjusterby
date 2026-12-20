@@ -255,6 +255,7 @@ export function buildTanker(scene, emit, plan) {
     // t: the world clock; still: reduced motion, the ship stays at the berth; ice: how frozen the water is (0 to 1), for the lane it breaks
     update(t, still = false, ice = 0) {
       const p = voyage.pose(still ? 0 : t)
+      this.docked = p.phase === 'docked'
       if (Math.abs(t - laneAcc) > .25 || ice < .01) { lane.update(voyage, still ? 0 : t, ice); laneAcc = t }
       const k = p.ship % LIVERIES.length
       if (k !== shown) { hulls.forEach((m, i) => { m.visible = i === k }); shown = k }

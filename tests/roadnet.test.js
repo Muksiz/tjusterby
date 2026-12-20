@@ -118,7 +118,7 @@ describe('building', () => {
     const n = [-(q[1] - p[1]) / d, (q[0] - p[0]) / d]
     const a = [p[0] + n[0] * 45, p[1] + n[1] * 45], b = [p[0] - n[0] * 45, p[1] - n[1] * 45]
     const plan = planRoad(N, 'vag', snapAt(N, a), snapAt(N, b), null, { ...env, blocked: null, rail: null })
-    if (plan.error) return // (the land there is in the way: the case is still covered by the heights below where it isn't)
+    expect(plan.error).toBeFalsy()
     expect(plan.cross.some(c => c.over)).toBe(true)
     const c = applyAction(N, { op: 'build', type: 'vag', a, b }, { ...env, blocked: null, rail: null })
     // (it may meet other roads on the way: the motorway is not one of them)
@@ -276,9 +276,12 @@ describe('saving and loading', () => {
     const done = acts.map(a => applyAction(N, a, env))
     acts.push({ op: 'bulldoze', at: at(N, done[2].segs[0]) })
     applyAction(N, acts[3], env)
+    acts.push({ op: 'upgrade', at: at(N, Object.values(N.segs).find(s => s.street === ROAD && s.type === 'vag').id), type: 'sten' })
+    applyAction(N, acts[4], env)
     const M2 = fresh(), r = replay(M2, acts, env)
     expect(r.skipped.length).toBe(0)
     expect(ids(M2).sort()).toEqual(ids(N).sort())
+    expect(ids(M2).map(id => M2.segs[id].type)).toEqual(ids(M2).map(id => N.segs[id].type))
     expect(streets(M2).map(s => s.id).sort()).toEqual(streets(N).map(s => s.id).sort())
   })
   test('an action that no longer fits is skipped, the rest still apply', () => {

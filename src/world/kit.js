@@ -77,6 +77,8 @@ export const MAT = {
   // so it needs only a road's offset (infra.js: -2). A bigger one would draw it over the wheels on it, far off
   lot: standardMat({ vertexColors: true, roughness: .72, metalness: .05, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
   vcFlat: standardMat({ vertexColors: true, roughness: .85, flatShading: true }),
+  // (rust and weathered steel)
+  vcDull: standardMat({ vertexColors: true, roughness: .95, side: THREE.DoubleSide }),
   vcShiny: standardMat({ vertexColors: true, roughness: .32, metalness: .25 }),
   glass: standardMat({ color: 0x9fd3ea, roughness: .08, metalness: .6, emissive: 0xffd99a, emissiveIntensity: 0 }),
   lamp: standardMat({ color: 0xfff2c8, emissive: 0xffd27a, emissiveIntensity: 0, roughness: .4 }),
@@ -118,7 +120,11 @@ const lotU = uniformArray(lotArr, 'vec4').setGroup(renderGroup)
 const ringArr = Array.from({ length: MAX_RINGS }, () => new THREE.Vector4(0, 0, 0, -1e9))
 const ringU = uniformArray(ringArr, 'vec4').setGroup(renderGroup)
 let rings = 0
-export function clipRing(x, z, r, y) { if (rings < MAX_RINGS) ringArr[rings++].set(x, z, r, y) }
+export function clipRing(x, z, r, y) {
+  // (a board built again has the same ones)
+  for (let i = 0; i < rings; i++) if (ringArr[i].x === x && ringArr[i].y === z) { ringArr[i].set(x, z, r, y); return }
+  if (rings < MAX_RINGS) ringArr[rings++].set(x, z, r, y)
+}
 // how many lots and rings are registered, and how many the shader has room for (debug mode, the tests)
 export const clipCounts = () => ({ lots: LOTS.length, rings, maxLots: MAX_LOTS, maxRings: MAX_RINGS })
 const SIDES = new WeakMap()

@@ -12,7 +12,7 @@ import { cathedral, BELL_TOWER_POS } from '../src/assets/buildings/cathedral.js'
 import { MAT } from '../src/world/kit.js'
 import { manor } from '../src/assets/buildings/manor.js'
 import { KUNGS_STORES } from '../src/assets/buildings/kungsporten.js'
-import { processUnits, COLUMNS, pipeRack, flareStack, FLARE_H, flame, chimney, CHIMNEY_H, pier, tankGeo, lidGeo } from '../src/assets/buildings/refinery.js'
+import { processUnits, COLUMNS, pipeRack, flareStack, FLARE_H, flame, chimney, CHIMNEY_H, pier } from '../src/assets/buildings/refinery.js'
 import { baleGeo, BALE_R } from '../src/assets/nature/bale.js'
 
 const boxOf = o => new THREE.Box3().setFromObject(o)
@@ -140,7 +140,6 @@ describe('town assets', () => {
     const { outer, inner } = flame()
     expect(outer.material.transparent && !inner.material.transparent).toBe(true)
     expect(boxOf(pier()).max.x).toBeCloseTo(22)
-    for (const g of [tankGeo(), lidGeo()]) { g.computeBoundingBox(); expect(g.boundingBox.min.y).toBeCloseTo(0); expect(g.boundingBox.max.y).toBeCloseTo(1) }
   })
   test('a bale lies on its side', () => {
     const g = baleGeo(); g.computeBoundingBox()

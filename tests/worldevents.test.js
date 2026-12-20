@@ -2,7 +2,7 @@
 // and Hammars' flood on a ground drawn in chunks (world/flood.js).
 import { test, expect, describe } from 'bun:test'
 import * as THREE from 'three'
-import { PLOT, plotD, onPlot, levelPlot, clearPlot, plotPoly } from '../src/world/airport.js'
+import { PLOT, plotD, onPlot, levelPlot, plotPoly } from '../src/world/airport.js'
 import { AIR } from '../src/data.js'
 import { fromRunway } from '../src/world/land.js'
 import { buildFlood, rowingLoop, BOAT_DEEP } from '../src/world/flood.js'
@@ -30,19 +30,6 @@ describe('the airport plot', () => {
   })
   test('never under the sea', () => {
     expect(levelPlot(() => -4).airH).toBeGreaterThan(0)
-  })
-  test('the streets across it taken off, the rest kept', () => {
-    const N = {
-      nodes: { a: {}, b: {}, c: {}, d: {} },
-      segs: {
-        s1: { id: 's1', a: 'a', b: 'b', pts: [fromRunway(-40, 0), fromRunway(40, 0)] },
-        s2: { id: 's2', a: 'b', b: 'c', pts: [fromRunway(40, 0), fromRunway(40, 200)] },
-        s3: { id: 's3', a: 'c', b: 'd', pts: [fromRunway(40, 200), fromRunway(-40, 200)] },
-      },
-    }
-    expect(clearPlot(N).sort()).toEqual(['s1', 's2'])
-    expect(Object.keys(N.segs)).toEqual(['s3'])
-    expect(Object.keys(N.nodes).sort()).toEqual(['c', 'd'])
   })
 })
 

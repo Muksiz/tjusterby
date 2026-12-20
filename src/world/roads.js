@@ -5,8 +5,9 @@
 import * as THREE from 'three/webgpu'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { streets } from './roadgraph.js'
-import { createRoadLayer } from './roadmesh.js'
-import { roadLand } from './roadland.js'
+import { roadLayerSteps } from './roadmesh.js'
+import { finish } from './slices.js'
+import { roadLandSteps } from './roadland.js'
 import { levelJunctions } from './junctiongrade.js'
 
 const AREA = 512 // the merged meshes' squares, units
@@ -38,23 +39,27 @@ const _mat4 = new THREE.Matrix4(), _instMat = new THREE.Matrix4(), _col = new TH
 // its square of the board; instanced meshes of the same shape, material, shadow flags and detail tag merged into one
 // InstancedMesh per square (the group itself is left whole: the road tool redraws it, roads.refresh). only: the squares
 // to bake (a Set), or all. Each mesh out is marked with its square (userData.sq)
-export function bake(group, only = null) {
+export function bake(group, only = null) { return finish(bakeSteps(group, only)) }
+export function* bakeSteps(group, only = null) {
   const parts = new Map(), inst = new Map()
   group.updateMatrixWorld(true)
-  group.traverse(o => {
-    if (!o.isMesh || !o.visible) return
+  const all = []
+  group.traverse(o => { if (o.isMesh && o.visible) all.push(o) })
+  let n = 0
+  each: for (const o of all) {
+    if (++n % 8 === 0) yield
     // (a hidden group: none of it)
-    for (let p = o.parent; p && p !== group; p = p.parent) if (!p.visible) return
-    if (o.isInstancedMesh && !o.count) return
-    if (!o.isInstancedMesh && (!o.geometry?.attributes?.position?.count || (o.geometry.index && !o.geometry.index.count))) return
+    for (let p = o.parent; p && p !== group; p = p.parent) if (!p.visible) continue each
+    if (o.isInstancedMesh && !o.count) continue
+    if (!o.isInstancedMesh && (!o.geometry?.attributes?.position?.count || (o.geometry.index && !o.geometry.index.count))) continue
     const sq = squareOf(o)
-    if (only && !only.has(sq)) return
+    if (only && !only.has(sq)) continue
     if (o.isInstancedMesh) {
       const detail = o.userData.detail ?? ''
       const k = `${geometryKey(o.geometry)}|${o.material.uuid}|${sq}|${o.castShadow ? 1 : 0}|${o.receiveShadow ? 1 : 0}|${detail}`
       if (!inst.has(k)) inst.set(k, { geo: o.geometry, mat: o.material, cast: o.castShadow, receive: o.receiveShadow, sq, detail, name: o.name, list: [] })
       inst.get(k).list.push(o)
-      return
+      continue
     }
     let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()
     g.applyMatrix4(o.matrixWorld)
@@ -64,10 +69,11 @@ export function bake(group, only = null) {
     const k = o.material.uuid + '|' + names + '|' + sq + '|' + (o.castShadow ? 1 : 0)
     if (!parts.has(k)) parts.set(k, { mat: o.material, cast: o.castShadow, sq, list: [] })
     parts.get(k).list.push(g)
-  })
+  }
   const out = new THREE.Group()
   out.name = 'roads'
   for (const { mat, cast, sq, list } of parts.values()) {
+    yield
     const g = mergeGeometries(list)
     for (const q of list) q.dispose()
     if (!g || !g.attributes.position?.count) { g?.dispose(); continue }
@@ -76,6 +82,7 @@ export function bake(group, only = null) {
     out.add(m)
   }
   for (const { geo, mat, cast, receive, sq, detail, name, list } of inst.values()) {
+    yield
     let total = 0
     for (const m of list) total += m.count
     if (!total) continue
@@ -112,15 +119,19 @@ export function bake(group, only = null) {
 // N: the network; ground: { at(x, z) natural ground }, water(x, z). Returns { L, group, layer, refresh(change),
 // setQuality(low), setVisible(street, on), copyOf(street) }: refresh redraws what a change to the network touched (roadgraph.js's change: the road layer's own
 // update) and bakes the squares it lies in again; setQuality(low) hides pebbles and guardrail posts on low quality
-export function buildRoads(scene, N, { natural, water, wet, low = false }) {
+export function buildRoads(scene, N, opts) { return finish(buildRoadsSteps(scene, N, opts)) }
+// (the same a piece at a time: slices.js)
+export function* buildRoadsSteps(scene, N, { natural, water, wet, low = false }) {
   // (every junction and roundabout levelled first, junctiongrade.js: the streets are read with its heights)
   levelJunctions(N)
   const list = streets(N)
-  const L = roadLand(N, list, { natural, water, wet })
+  yield
+  const L = yield* roadLandSteps(N, list, { natural, water, wet })
+  yield
   // (the road layer itself is kept, out of the scene, for the road tool to change)
   const tmp = new THREE.Group()
-  const layer = createRoadLayer(L, tmp)
-  const group = bake(tmp)
+  const layer = yield* roadLayerSteps(L, tmp)
+  const group = yield* bakeSteps(tmp)
   let isLow = low === 'low' || (low !== 'high' && !!low)
   const applyQuality = m => {
     if (m.userData.detail === 'pebbles' || m.userData.detail === 'posts') m.visible = !isLow

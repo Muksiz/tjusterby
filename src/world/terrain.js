@@ -11,6 +11,7 @@ import { standardMat } from './material.js'
 import { chunkLod, CHUNK, TERRAIN_SUPER } from './lod.js'
 import { rng } from './geo.js'
 import { createCost } from './stream.js'
+import { finish } from './slices.js'
 
 // reusable height-sample scratch buffer so chunk builds do not churn temporary TypedArrays
 let scratchH = new Float32Array(0)
@@ -172,17 +173,18 @@ const terrainNoise = Fn(([p]) => {
   )
 })
 
-function detailed(mat, mapTex, tex, uDetail, uCam) {
+// (at: the point the grit and the patches are fixed to: the world, or a moved group's own frame, trip.js, with uCam in it too)
+export function detailed(mat, mapTex, tex, uDetail, uCam, at = positionWorld) {
   const grain = groundGrain()
   const mapPx = uniform(new THREE.Vector2(1 / tex.w, -1 / tex.h)).setGroup(renderGroup)
-  mat.fx.terrain = { key: 'terrain-detail' }
+  mat.fx.terrain = { key: at === positionWorld ? 'terrain-detail' : 'terrain-detail-own' }
   mat.colorNode = Fn(() => {
     const uvOff = vec2(0.0).toVar()
     const shade = float(1.0).toVar()
     If(uDetail.greaterThan(0.5), () => {
-      const dFade = float(1.0).sub(smoothstep(220.0, 750.0, distance(positionWorld.xz, uCam.xz)))
+      const dFade = float(1.0).sub(smoothstep(220.0, 750.0, distance(at.xz, uCam.xz)))
       If(dFade.greaterThan(0.01), () => {
-        const p = positionWorld.xz
+        const p = at.xz
         const wob = vec2(terrainNoise(p.mul(0.9)).sub(0.5), terrainNoise(p.mul(0.9).add(17.3)).sub(0.5)).mul(1.1)
           .add(vec2(terrainNoise(p.mul(2.3)).sub(0.5), terrainNoise(p.mul(2.3).add(5.7)).sub(0.5)).mul(0.25))
         uvOff.assign(wob.mul(mapPx).mul(dFade))
@@ -191,8 +193,8 @@ function detailed(mat, mapTex, tex, uDetail, uCam) {
       })
     })
     // Two scales in world space keep fine grit and looser clumps fixed across chunk edges and LOD changes.
-    const fine = texture(grain, positionWorld.xz.mul(1 / 16)).r
-    const coarse = texture(grain, positionWorld.zx.mul(1 / 73)).r
+    const fine = texture(grain, at.xz.mul(1 / 16)).r
+    const coarse = texture(grain, at.zx.mul(1 / 73)).r
     shade.addAssign(fine.sub(.5).mul(.32).add(coarse.sub(.5).mul(.18)))
     const sampled = texture(mapTex, uv().add(uvOff))
     return vec4(sampled.rgb.mul(shade), sampled.a)
@@ -201,7 +203,9 @@ function detailed(mat, mapTex, tex, uDetail, uCam) {
 }
 
 // rect: the board; tex: { image, x0, z0, w, h } the ground picture; yAt(x, z, q): the ground as drawn, with points q apart
-export function createTerrain(scene, { rect, tex, yAt, low = false, worker = null, stream = null }) {
+export function createTerrain(scene, opts) { return finish(terrainSteps(scene, opts)) }
+// (the same a coarse square at a time: slices.js)
+export function* terrainSteps(scene, { rect, tex, yAt, low = false, worker = null, stream = null }) {
   let isLow = !!low
   const rectBox = { x0: rect.x0, x1: rect.x1, z0: rect.z0, z1: rect.z1 }
   const texBox = { x0: tex.x0, z0: tex.z0, w: tex.w, h: tex.h }
@@ -316,6 +320,7 @@ export function createTerrain(scene, { rect, tex, yAt, low = false, worker = nul
     s.mesh = m
     group.add(m)
     supers.set(key, s)
+    yield
   }
 
   // the sampled heights of a chunk to the worker, its geometry shown when back (if still wanted)

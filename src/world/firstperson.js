@@ -85,9 +85,11 @@ export function createFirstPerson(o) {
   const toMap = { pos: new THREE.Vector3(), target: new THREE.Vector3(), quat: new THREE.Quaternion() }
   const input = { f: 0, s: 0, run: false }
   const euler = new THREE.Euler(0, 0, 0, 'YXZ')
+  const body = { x: 0, y: 0, z: 0, h: 0, v: 0, driving: false }
   let drag = null, lockedOnce = false, letLock = false, mouseAt = 0, frames = 0
 
   // what blocks the way, and the ground underfoot: built when first person starts (again only if the roads changed)
+  const base = { surface: null, water: null, bounds: null }
   function envNow() {
     const roads = o.roads()
     if (!env || envRoads !== roads || env.roadsN !== roads.length) {
@@ -102,12 +104,15 @@ export function createFirstPerson(o) {
         roadsN: roads.length,
       }
       envRoads = roads
+      base.surface = env.surface; base.water = env.water; base.bounds = env.bounds
     } else {
+      env.surface = base.surface; env.water = base.water; env.bounds = base.bounds
       env.solids = solidGrid(o.solids())
       env.vehicles = o.vehicles ?? null
       env.onVehicleHit = o.onVehicleHit ?? null
     }
-    return env
+    // (the E18's corridor joined to the board: tripdrive.js)
+    return env = o.join?.(env) ?? env
   }
   const tell = () => o.hooks.onWalk?.(on && mode !== 'leave' ? { mode, cockpit: inside, locked: locked(), damage: car?.damage.total ?? 0, carKind } : null)
   const locked = () => document.pointerLockElement === el
@@ -159,6 +164,8 @@ export function createFirstPerson(o) {
     if (!on) return
     if (mode === 'leave' && !instant) return
     const at = mode === 'drive' || mode === 'crash' ? car : me
+    // (out between the boards there is no map to rise to: straight to the view o gives, and the car stays behind)
+    const away = mode !== 'leave' && o.awayView?.(at.x, at.z)
     const yaw = mode === 'drive' || mode === 'crash' ? walkerYaw(car.h) : me.yaw
     const v = mapViewFrom(at.x, at.y, at.z, yaw, 45, .95)
     toMap.target.set(v.tx, v.ty, v.tz); toMap.pos.set(v.x, v.y, v.z)
@@ -172,6 +179,13 @@ export function createFirstPerson(o) {
     leaveGate(gate, performance.now() / 1000, frames)
     keys.clear()
     tell()
+    if (away) {
+      toMap.target.copy(away.target); toMap.pos.copy(away.pos)
+      finish()
+      if (carModel) resetM5Damage(carModel)
+      car = null
+      return
+    }
     if (instant || o.reduce) { finish(); return }
     // (the map's view as the camera will look from there; the rise starts from the camera as last drawn)
     aim.position.copy(toMap.pos); aim.lookAt(toMap.target)
@@ -200,6 +214,33 @@ export function createFirstPerson(o) {
     controls.update()
     tell()
   }
+
+  // ---------- from board to board ----------
+  // The world has changed under first person (o's scene and all the rest are the other board's now, its coordinates
+  // (dx, dz) off): everything of it moved along, the camera too, so nothing is seen to happen. What lies on the ground
+  // behind (skid marks, tracks in the snow, debris) is left in the scene it was made in, for the way back
+  const left = new Map()
+  let inScene = o.scene
+  function shift(dx, dz) {
+    for (const b of [me, car, chase, crashCam]) if (b) { b.x += dx; b.z += dz; if (b.tx != null) { b.tx += dx; b.tz += dz } }
+    for (const v of [blend.pos, toMap.pos, toMap.target, lookAt, eyes.pos, camera.position, controls.target]) { v.x += dx; v.z += dz }
+    debris?.clear(); skids?.clear(); tracks?.lift(); tracks?.show(false)
+    left.set(inScene, { debris, skids, tracks })
+    inScene = o.scene;
+    ({ debris, skids, tracks } = left.get(inScene) ?? { debris: null, skids: null, tracks: null })
+    tracks?.clear(); tracks?.show(on)
+    for (const m of [models.m5, models.supra, reflection]) if (m) inScene.add(m)
+    renew()
+  }
+  // to the other board by train (off one's feet): the car stays behind
+  function travelled() {
+    if (car && carModel) { resetM5Damage(carModel); carModel.visible = false }
+    if (reflection) reflection.visible = false
+    car = null
+    shift(0, 0)
+  }
+  // what is round gathered again (the corridor has come, or the board is another)
+  function renew() { env = null; if (on) envNow() }
 
   // ---------- the car ----------
   function model(kind = carKind) {
@@ -649,6 +690,18 @@ export function createFirstPerson(o) {
       return mode === 'walk' && carModel?.visible ? Math.hypot(car.x - me.x, car.z - me.z) : 0
     },
     get driven() { return on && mode === 'drive' ? car : null },
+    // where the player is (the car, driving), or null; as a body: { x, y, z, h, v, driving }
+    get body() {
+      if (!on || mode === 'leave') return null
+      const b = mode === 'walk' ? me : car
+      body.x = b.x; body.y = b.y; body.z = b.z; body.h = b.h ?? 0; body.v = b.v ?? 0; body.driving = mode === 'drive'
+      return body
+    },
+    shift,
+    travelled,
+    // a scene that is gone, with what was left lying in it
+    forget(scene) { left.delete(scene) },
+    renew,
     skipCrash() { if (on && mode === 'crash' && crashCam && crashCam.t >= CRASH.skipAfter) leave() },
     wheel,
     enter,
