@@ -59,7 +59,7 @@ function tickBuffers(ctx) {
 // hits within a few milliseconds, heard as one), ringing at the block's own pitches, most round 650 and 740 Hz, with a
 // bright edge of noise up to some 8 kHz and a weight under it (95 and 170 Hz), dying away within about a tenth of a
 // second
-const LOCK_HITS = [[0, 1], [.003, .8], [.007, .6]], LOCK_RING = [[95, .03, .55], [170, .026, .5], [330, .022, .5], [648, .022, 1], [738, .018, .8], [1310, .014, .95], [1650, .012, .7], [2050, .009, .6], [3400, .006, .45]]
+const LOCK_HITS = [[0, 1], [.003, .8], [.007, .6]], LOCK_RING = [[95, .03, .55], [170, .026, .5], [330, .022, .5], [648, .022, .85], [738, .018, .65], [1310, .014, .55], [1650, .012, .4], [2050, .009, .3], [3400, .006, .2]]
 let lockBuf = null
 function lockBuffer(ctx) {
   if (lockBuf?.sampleRate === ctx.sampleRate) return lockBuf
@@ -77,7 +77,7 @@ function lockBuffer(ctx) {
       const w = (rnd() * 2 - 1) * Math.exp(-t / .006)
       hp = .82 * (hp + w - prev); prev = w
       l1 += (hp - l1) * .5; l2 += (l1 - l2) * .5
-      d[i0 + i] += (v * .5 + l2 * 2.2) * att * amp
+      d[i0 + i] += (v * .5 + l2 * 1.2) * att * amp
     }
   }
   let peak = 0
