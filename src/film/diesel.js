@@ -55,31 +55,34 @@ function tickBuffers(ctx) {
   })
 }
 
-// The clank as it locks, after a recording of an engine seizing: one hard blow (the parts slamming together, a few
-// hits within a few milliseconds, heard as one), ringing at the block's own pitches, most round 650 and 740 Hz, with a
-// bright edge of noise up to some 8 kHz and a weight under it (95 and 170 Hz), dying away within about a tenth of a
-// second
-const LOCK_HITS = [[0, 1], [.003, .8], [.007, .6]], LOCK_RING = [[95, .03, .55], [170, .026, .5], [330, .022, .5], [648, .022, .85], [738, .018, .65], [1310, .014, .55], [1650, .012, .4], [2050, .009, .3], [3400, .006, .2]]
+// The lock, after a recording of an engine seizing: not a ringing clank but a dull, heavy crunch drawn out over a
+// third of a second, the parts grinding into each other as the last turn is forced to a stop. A soft onset (no hard
+// click), a body of filtered noise, darker as it goes, a low thud under it (95 and 170 Hz) and only a trace of the
+// block's ring (650 and 740 Hz); through it a grinding roughness that slows as the shaft stops, then gone
+const LOCK_LEN = .42, LOCK_RING = [[95, .09, 1], [170, .07, .7], [330, .05, .35], [648, .03, .18], [738, .025, .12]]
 let lockBuf = null
 function lockBuffer(ctx) {
   if (lockBuf?.sampleRate === ctx.sampleRate) return lockBuf
   let seed = 23
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
-  const sr = ctx.sampleRate, n = Math.round(sr * .32), b = ctx.createBuffer(1, n, sr), d = b.getChannelData(0)
-  for (const [at, amp] of LOCK_HITS) {
-    const i0 = Math.round(at * sr), ph = rnd() * 6.28
-    let hp = 0, prev = 0, l1 = 0, l2 = 0
-    for (let i = 0; i < n - i0; i++) {
-      const t = i / sr, att = 1 - Math.exp(-t / .0004)
-      let v = 0
-      for (const [f, tau, g] of LOCK_RING) v += Math.sin(2 * Math.PI * f * t + ph * g) * Math.exp(-t / tau) * g
-      // (the bright edge: noise, its lows taken off by a simple high pass and its very top by two low passes)
-      const w = (rnd() * 2 - 1) * Math.exp(-t / .006)
-      hp = .82 * (hp + w - prev); prev = w
-      l1 += (hp - l1) * .5; l2 += (l1 - l2) * .5
-      d[i0 + i] += (v * .5 + l2 * 1.2) * att * amp
-    }
+  const sr = ctx.sampleRate, n = Math.round(sr * LOCK_LEN), b = ctx.createBuffer(1, n, sr), d = b.getChannelData(0)
+  let l1 = 0, l2 = 0, ph = 0
+  for (let i = 0; i < n; i++) {
+    const t = i / sr
+    // (softened: rising over some 15 ms, and falling away over the rest)
+    const env = (1 - Math.exp(-t / .006)) * Math.exp(-t / .11)
+    let v = 0
+    for (const [f, tau, g] of LOCK_RING) v += Math.sin(2 * Math.PI * f * t) * Math.exp(-t / tau) * g
+    // the crunch: noise through two low passes that close as it goes (from about 2.5 kHz to under 600 Hz)
+    const k = .32 * Math.exp(-t / .12) + .08
+    l1 += ((rnd() * 2 - 1) - l1) * k; l2 += (l1 - l2) * k
+    // the grinding: the crunch roughened at a rate that slows from 45 to 12 a second as the shaft stops
+    ph += 2 * Math.PI * (12 + 33 * Math.exp(-t / .12)) / sr
+    const grind = .55 + .45 * Math.abs(Math.sin(ph))
+    d[i] = (v * .35 + l2 * 2.4 * grind) * env
   }
+  // (the very end eased out, so it doesn't click off)
+  for (let i = n - Math.round(sr * .03); i < n; i++) d[i] *= (n - i) / (sr * .03)
   let peak = 0
   for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(d[i]))
   for (let i = 0; i < n; i++) d[i] /= peak
@@ -157,7 +160,7 @@ export function createDiesel({ ctx, out, noise }) {
     },
     // The engine seizes (from no cooling, as a recording of a small petrol engine seizing does it): the revs sag by a
     // fifth over SEIZE.sag seconds as it tightens, then it labours, the firings heavier and further apart and uneven,
-    // for SEIZE.labour more, down to SEIZE.last of the revs, and on the last firing it locks: a metallic clank and at
+    // for SEIZE.labour more, down to SEIZE.last of the revs, and on the last firing it locks: a drawn-out crunch and at
     // once no sound at all. Returns the seconds until it locks.
     seize() {
       if (dead) return 0
