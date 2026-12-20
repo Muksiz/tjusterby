@@ -22,3 +22,21 @@ test('a detailed open boat whose floor stays above the water', () => {
 test('every kind of boat has a place in the follow order', () => {
   for (const kind of ['tanker', 'segelbåt', 'motorbåt', 'kanot', 'roddbåt']) expect(FOLLOW_ORDER).toContain(kind)
 })
+
+test("the Hammars boat hire's rowboat: the anglers' boat, rowed by one person, the blades dipping on the drive", async () => {
+  const { hireBoat } = await import('../src/world/flood.js')
+  const { ROWLOCK } = await import('../src/assets/nature/rowboat.js')
+  const b = hireBoat(), hull = b.children.find(o => o.name === 'rowboat'), oars = b.children.filter(o => o.name === 'oar')
+  // (rowing: no anchor line out over the bow, so nothing reaches past the stem)
+  hull.geometry.computeBoundingBox()
+  expect(hull.geometry.boundingBox.max.x).toBeLessThan(3.3)
+  expect(oars.length).toBe(2)
+  expect(b.children.filter(o => o === b.userData.rower).length).toBe(1)
+  // the oars in the rowlocks, the rower on the forward thwart, facing aft
+  for (const o of oars) { expect(o.position.x).toBe(ROWLOCK.x); expect(Math.abs(o.position.z)).toBe(ROWLOCK.z) }
+  expect(b.userData.rower.position.x).toBeCloseTo(.6); expect(Math.abs(b.userData.rower.rotation.y)).toBeCloseTo(Math.PI)
+  // a blade's lowest point: in the water through the drive, out of it on the recovery
+  const blade = t => { b.userData.row(t, false); b.updateMatrixWorld(true); return new THREE.Box3().setFromObject(oars[1]).min.y }
+  expect(blade(.5)).toBeLessThan(0)
+  expect(blade(1.8)).toBeGreaterThan(0)
+})

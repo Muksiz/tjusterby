@@ -1,6 +1,7 @@
 // A clinker-built rowboat at anchor, bow along +x, waterline at y = 0: planked hull, ribs and floor boards, thwarts
 // (their tops at y = .55, at x = -1.4 and .6, where the anglers sit), oars in their rowlocks, a small outboard, and
-// the fishing things in the bottom. The floor stays above the water, which would otherwise show inside.
+// the fishing things in the bottom. The floor stays above the water, which would otherwise show inside. With rowing,
+// out on the water instead: no oars shipped and no anchor line (the rower's oars are oar(), in the rowlocks, ROWLOCK).
 import * as THREE from 'three/webgpu'
 import { part, merge, box, cyl, ball, cone, mesh } from '../../world/kit.js'
 import { rod } from './hull.js'
@@ -13,6 +14,9 @@ export const LIVERIES = [
 const STATIONS = [[-2.6, .72, .66, -.2], [-1.8, .94, .59, -.36], [-.7, 1.05, .55, -.44], [.6, 1.02, .56, -.44], [1.7, .8, .64, -.36], [2.5, .44, .76, -.22], [3.05, .02, .92, .05]]
 const WOOD = 0xc9a06a, DARK = 0x2b2b2e, STEEL = 0x9aa0a4
 const FLOOR = .14
+// the rowlocks' pins when rowing, either side at z = ±ROWLOCK.z: just aft of the forward thwart, where the rower (facing
+// aft) reaches the handles. At anchor they are further aft, at x = -.3
+export const ROWLOCK = { x: .05, y: .68, z: 1 }
 
 // a station's side from the gunwale down to the keel: [y, z] at four heights
 const side = ([, b, s, k]) => [[s, b], [s * .35, b * .96], [k * .6, b * .72], [k, b * .16]]
@@ -68,7 +72,7 @@ function hullParts({ planks, rail, inside }) {
   return parts
 }
 
-export function rowboat(i = 0) {
+export function rowboat(i = 0, rowing = false) {
   const C = LIVERIES[i % LIVERIES.length], parts = hullParts(C)
   // ribs up the sides
   for (const x of [-2.1, -.9, -.2, 1.2, 2]) {
@@ -78,12 +82,15 @@ export function rowboat(i = 0) {
   for (const x of [-1.4, .6]) parts.push(part(box(.42, .09, inner(x, .5) * 2), WOOD, { x, y: .46 }))
   parts.push(part(box(.42, .08, inner(-2.3, .5) * 2), WOOD, { x: -2.3, y: .46 }))
   parts.push(part(quad([2.2, .66, -.55], [2.2, .66, .55], [3, .88, .04], [3, .88, -.04]), C.inside))
-  // oars shipped along the sides, their blades aft, and the rowlocks they lie in
+  // oars shipped along the sides, their blades aft (not when rowing), and the rowlocks they lie in
+  const lx = rowing ? ROWLOCK.x : -.3
   for (const s of [-1, 1]) {
-    parts.push(rod([-1.9, .66, s * .76], [1.55, .7, s * .72], .035, WOOD))
-    parts.push(part(box(.62, .035, .2), C.planks[2], { x: -2.15, y: .65, z: s * .76 }))
-    parts.push(part(cyl(.07, .07, .13, 8), STEEL, { x: -.3, y: .57, z: s * 1 }))
-    parts.push(rod([-.3, .68, s * 1], [-.3, .68, s * .74], .022, STEEL))
+    if (!rowing) {
+      parts.push(rod([-1.9, .66, s * .76], [1.55, .7, s * .72], .035, WOOD))
+      parts.push(part(box(.62, .035, .2), C.planks[2], { x: -2.15, y: .65, z: s * .76 }))
+    }
+    parts.push(part(cyl(.07, .07, .13, 8), STEEL, { x: lx, y: .57, z: s * ROWLOCK.z }))
+    if (!rowing) parts.push(rod([lx, ROWLOCK.y, s * ROWLOCK.z], [lx, ROWLOCK.y, s * .74], .022, STEEL))
   }
   // a small outboard on the transom
   parts.push(
@@ -106,11 +113,23 @@ export function rowboat(i = 0) {
     part(box(.34, .12, .46), 0xf06a1e, { x: 1.4, y: FLOOR, z: .28 }),
     part(box(.36, .13, .07), 0xf2f0e8, { x: 1.4, y: FLOOR, z: .28 }),
     ...[.2, .15, .1].map((r, k) => part(new THREE.TorusGeometry(r, .028, 5, 14).rotateX(Math.PI / 2), 0xd9c9a0, { x: 2.05, y: FLOOR + .05 + k * .04 })),
-    // the anchor line over the bow
-    rod([2.05, FLOOR + .1, 0], [3.05, .95, 0], .018, 0xd9c9a0),
-    rod([3.05, .95, 0], [4, -.1, 0], .018, 0xd9c9a0),
   )
+  // the anchor line over the bow
+  if (!rowing) parts.push(rod([2.05, FLOOR + .1, 0], [3.05, .95, 0], .018, 0xd9c9a0), rod([3.05, .95, 0], [4, -.1, 0], .018, 0xd9c9a0))
   const m = mesh(merge(parts))
   m.name = 'rowboat'
+  return m
+}
+
+// an oar for the rowboat's rowlock on side s (z = s), pivoting there: the loom runs out along s·z from the handle,
+// `inboard` inside, to the blade, in the livery's dark plank colour
+export function oar(i = 0, s = 1, inboard = .85) {
+  const C = LIVERIES[i % LIVERIES.length]
+  const m = mesh(merge([
+    rod([0, 0, -s * inboard], [0, 0, s * 2.35], .035, WOOD),
+    part(cyl(.045, .045, .3, 6), 0x6b4a2a, { y: 0, z: -s * (inboard - .15), rx: Math.PI / 2 }),
+    part(box(.2, .035, .62), C.planks[2], { z: s * 2.5 }),
+  ]))
+  m.name = 'oar'
   return m
 }
