@@ -1,0 +1,229 @@
+// The intro film's drive (intro.html, src/film/main.js): the 745's way from Hindhår along Kungsvägen, right onto
+// Tjusterbyvägen, right onto Storkärrsvägen and into the farm's drive (world/homestead.js), as one smoothed line on the
+// map's road network; how fast it goes along it (slower through the turns, to a stop on the drive), in which gear, and
+// when it shifts. No DOM, no three.js: tests/film.test.js drives it on the real map.
+import { HOMESTEAD } from '../world/homestead.js'
+
+// the legs: each street, from where on it to where (map units, [x, z]); each leg starts where the one before ends
+export const LEGS = [
+  { street: 'Kungsvägen', from: [503, 247], to: [958, 413] },
+  { street: 'Tjusterbyvägen', from: [958, 413], to: [941, 529] },
+  { street: 'Storkärrsvägen', from: [941, 529], to: [886.5, 534.5] },
+  // (the drive in to the farm, lots.js: it stops on it, short of the lot)
+  { street: 'Storkärrs gård', from: [886.5, 534.5], to: [HOMESTEAD.drive.end[0] + 1.6, HOMESTEAD.drive.end[1] - 4.6] },
+]
+// how far apart the line's points are, and how wide the corners are rounded
+const STEP = .5, ROUND = 4.5
+// speeds (units a second): on a road, on the gravel, through a corner (by its curvature), and how hard it speeds up and
+// slows down
+export const SPEED = { road: 14, gravel: 7.5, grip: 2.2, accel: 2.1, brake: 3.2 }
+// the gears' tops (units a second) and the engine's revolutions (a minute) at idle and at a gear's top
+export const GEARS = [3.6, 7, 10.6, 99]
+export const RPM = { idle: 750, top: 3900, shift: .55 }
+
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
+
+// the street's segments as a graph, and the way along them from the point nearest `from` to the point nearest `to`:
+// [[x, z, y], …] (the segments' points, the road's surface height), or null when the street has no such way
+export function streetPath(N, street, from, to) {
+  const segs = Object.values(N.segs).filter(s => s.street === street)
+  if (!segs.length) return null
+  const near = p => {
+    let best = null
+    for (const s of segs) s.pts.forEach((q, i) => { const d = dist(q, p); if (!best || d < best.d) best = { s, i, d } })
+    return best
+  }
+  const A = near(from), B = near(to)
+  if (A.s === B.s) return A.i <= B.i ? A.s.pts.slice(A.i, B.i + 1) : A.s.pts.slice(B.i, A.i + 1).reverse()
+  // (Dijkstra over the street's nodes, from both ends of A's segment, to either end of B's)
+  const len = s => s.pts.slice(1).reduce((t, p, i) => t + dist(p, s.pts[i]), 0)
+  const part = (s, i, toEnd) => toEnd ? s.pts.slice(i) : s.pts.slice(0, i + 1).reverse()
+  const dists = new Map(), prev = new Map(), open = []
+  for (const end of [A.s.a, A.s.b]) {
+    const way = part(A.s, A.i, end === A.s.b), d = way.slice(1).reduce((t, p, i) => t + dist(p, way[i]), 0)
+    if (!dists.has(end) || d < dists.get(end)) { dists.set(end, d); prev.set(end, { way }); open.push(end) }
+  }
+  while (open.length) {
+    open.sort((a, b) => dists.get(a) - dists.get(b))
+    const n = open.shift()
+    for (const s of segs) {
+      if (s === A.s || (s.a !== n && s.b !== n)) continue
+      const m = s.a === n ? s.b : s.a, d = dists.get(n) + len(s)
+      if (!dists.has(m) || d < dists.get(m)) { dists.set(m, d); prev.set(m, { from: n, s }); if (!open.includes(m)) open.push(m) }
+    }
+  }
+  let best = null
+  for (const end of [B.s.a, B.s.b]) {
+    if (!dists.has(end)) continue
+    const tail = end === B.s.a ? B.s.pts.slice(0, B.i + 1) : B.s.pts.slice(B.i).reverse(), d = dists.get(end) + tail.slice(1).reduce((t, p, i) => t + dist(p, tail[i]), 0)
+    if (!best || d < best.d) best = { end, tail, d }
+  }
+  if (!best) return null
+  // (walked back from B's end to A)
+  const pieces = [best.tail]
+  for (let n = best.end; ;) {
+    const p = prev.get(n)
+    if (p.way) { pieces.push(p.way); break }
+    pieces.push(p.s.b === n ? p.s.pts : [...p.s.pts].reverse())
+    n = p.from
+  }
+  const out = []
+  for (const piece of pieces.reverse()) for (const q of piece) if (!out.length || dist(out[out.length - 1], q) > .05) out.push(q)
+  return out
+}
+
+// the whole drive: LEGS joined, resampled every STEP and its corners rounded (a moving average over ROUND each way,
+// the ends kept). Returns { pts: [{ x, y, z, s, hx, hz, curve, gravel }], len } or null if a leg is missing
+export function filmRoute(N, legs = LEGS) {
+  const raw = []
+  for (const leg of legs) {
+    const p = streetPath(N, leg.street, leg.from, leg.to)
+    if (!p) return null
+    const gravel = Object.values(N.segs).some(s => s.street === leg.street && s.type === 'grus')
+    for (const q of p) if (!raw.length || dist(raw[raw.length - 1], q) > .05) raw.push([q[0], q[1], q[2] ?? 0, gravel])
+  }
+  // resampled every STEP
+  const even = [raw[0]]
+  let carry = 0
+  for (let i = 1; i < raw.length; i++) {
+    const a = raw[i - 1], b = raw[i], l = dist(a, b)
+    for (let u = STEP - carry; u <= l; u += STEP) { const t = u / l; even.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, b[3]]) }
+    carry = (carry + l) % STEP
+  }
+  // the corners rounded
+  const k = Math.round(ROUND / STEP), n = even.length
+  const sm = even.map((p, i) => {
+    const w = Math.min(k, i, n - 1 - i)
+    if (!w) return p
+    let x = 0, z = 0, y = 0
+    for (let j = i - w; j <= i + w; j++) { x += even[j][0]; z += even[j][1]; y += even[j][2] }
+    return [x / (2 * w + 1), z / (2 * w + 1), y / (2 * w + 1), p[3]]
+  })
+  let s = 0
+  const pts = sm.map((p, i) => {
+    if (i) s += dist(p, sm[i - 1])
+    const a = sm[Math.max(0, i - 2)], b = sm[Math.min(n - 1, i + 2)], l = dist(a, b) || 1
+    return { x: p[0], z: p[1], y: p[2], s, hx: (b[0] - a[0]) / l, hz: (b[1] - a[1]) / l, gravel: p[3], curve: 0 }
+  })
+  // curvature: the turn of the heading over about 4 units
+  for (let i = 0; i < n; i++) {
+    const a = pts[Math.max(0, i - 4)], b = pts[Math.min(n - 1, i + 4)], ds = (b.s - a.s) || 1
+    pts[i].curve = Math.abs(Math.atan2(a.hx * b.hz - a.hz * b.hx, a.hx * b.hx + a.hz * b.hz)) / ds
+  }
+  return { pts, len: s }
+}
+
+// where on the route at arc length s: { x, y, z, hx, hz, grade } (grade: the rise a unit along)
+export function routeAt(R, s) {
+  const P = R.pts, n = P.length
+  s = Math.max(0, Math.min(R.len, s))
+  let lo = 0, hi = n - 1
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (P[m].s <= s) lo = m; else hi = m }
+  const a = P[lo], b = P[hi], t = b.s > a.s ? (s - a.s) / (b.s - a.s) : 0, lerp = (u, v) => u + (v - u) * t
+  const hx = lerp(a.hx, b.hx), hz = lerp(a.hz, b.hz), l = Math.hypot(hx, hz) || 1
+  return { x: lerp(a.x, b.x), y: lerp(a.y, b.y), z: lerp(a.z, b.z), hx: hx / l, hz: hz / l, grade: b.s > a.s ? (b.y - a.y) / (b.s - a.s) : 0 }
+}
+
+// the arc length on R nearest the point [x, z]
+export function sNear(R, p) {
+  let best = 0, bd = Infinity
+  for (const q of R.pts) { const d = Math.hypot(q.x - p[0], q.z - p[1]); if (d < bd) { bd = d; best = q.s } }
+  return best
+}
+
+// How the car goes along R, sampled every dt seconds from a standing start: the fastest it can within the speed limits
+// (SPEED: on the road or the gravel, through corners by their curvature, from rest at the start, to rest at the end),
+// speeding up and slowing down no harder than SPEED says. Returns { t: [...], s: [...], v: [...], dur, at(t) }:
+// at(t) is { s, v } at time t (clamped)
+export function drive(R, dt = 1 / 30) {
+  const P = R.pts, n = P.length, cap = P.map(p => Math.min(p.gravel ? SPEED.gravel : SPEED.road, Math.sqrt(SPEED.grip / Math.max(1e-4, p.curve))))
+  cap[0] = 0; cap[n - 1] = 0
+  // (backwards: no faster than it can still slow down from in time for what is ahead)
+  for (let i = n - 2; i >= 0; i--) cap[i] = Math.min(cap[i], Math.sqrt(cap[i + 1] ** 2 + 2 * SPEED.brake * (P[i + 1].s - P[i].s)))
+  // (forwards: no faster than it can have got up to)
+  const v = cap.slice()
+  for (let i = 1; i < n; i++) v[i] = Math.min(cap[i], Math.sqrt(v[i - 1] ** 2 + 2 * SPEED.accel * (P[i].s - P[i - 1].s)))
+  // the time at each point (v = 0 at the start: a small creep so it moves off)
+  const T = [0]
+  for (let i = 1; i < n; i++) T.push(T[i - 1] + (P[i].s - P[i - 1].s) / Math.max(.4, (v[i] + v[i - 1]) / 2))
+  const ts = [], ss = [], vs = []
+  for (let t = 0, i = 0; t <= T[n - 1]; t += dt) {
+    while (i < n - 2 && T[i + 1] < t) i++
+    const u = Math.min(1, (t - T[i]) / ((T[i + 1] - T[i]) || 1))
+    ts.push(t); ss.push(P[i].s + (P[i + 1].s - P[i].s) * u); vs.push(v[i] + (v[i + 1] - v[i]) * u)
+  }
+  const dur = T[n - 1]
+  const at = t => {
+    const k = Math.max(0, Math.min(ts.length - 1, t / dt)), i = Math.floor(k), j = Math.min(ts.length - 1, i + 1), u = k - i
+    return { s: ss[i] + (ss[j] - ss[i]) * u, v: vs[i] + (vs[j] - vs[i]) * u }
+  }
+  return { t: ts, s: ss, v: vs, dur, at }
+}
+
+// The gearbox over a drive D: the gear at each sample (up when a gear's top is near, down when well under the gear
+// below's), the shifts' times ([{ t, from, to }]), and the engine's revolutions at time t (rpm(t)), dipping through each
+// shift as the clutch is out
+export function gearbox(D) {
+  const gear = [], shifts = []
+  let g = 0
+  for (let i = 0; i < D.t.length; i++) {
+    const v = D.v[i]
+    if (g < GEARS.length - 1 && v > GEARS[g] * .94) { shifts.push({ t: D.t[i], from: g + 1, to: g + 2 }); g++ }
+    else if (g > 0 && v < GEARS[g - 1] * .55) { shifts.push({ t: D.t[i], from: g + 1, to: g }); g-- }
+    gear.push(g)
+  }
+  const dt = D.t[1] - D.t[0] || 1 / 30
+  const gearAt = t => gear[Math.max(0, Math.min(gear.length - 1, Math.round(t / dt)))]
+  const rpm = t => {
+    const { v } = D.at(t), gi = gearAt(t), lo = gi ? GEARS[gi - 1] * .5 : 0, top = GEARS[gi] === 99 ? 16 : GEARS[gi]
+    let r = RPM.idle + (RPM.top - RPM.idle) * Math.max(0, Math.min(1, (v - lo * .3) / (top - lo * .3)))
+    // (through a shift: the clutch down, the revs falling away for SHIFT seconds)
+    for (const s of shifts) if (t >= s.t && t < s.t + RPM.shift) r = r * (1 - .35 * Math.sin(Math.PI * (t - s.t) / RPM.shift))
+    return r
+  }
+  return { gear, shifts, gearAt, rpm }
+}
+
+// the time (on drive D) when the car is at arc length s
+export function timeAt(D, s) {
+  let lo = 0, hi = D.s.length - 1
+  if (s <= D.s[0]) return 0
+  if (s >= D.s[hi]) return D.t[hi]
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (D.s[m] <= s) lo = m; else hi = m }
+  return D.t[lo] + (D.t[hi] - D.t[lo]) * (s - D.s[lo]) / ((D.s[hi] - D.s[lo]) || 1)
+}
+
+// a point beside the route at arc length s: `back` along it (ahead of s if positive), `side` to the left of it, `up`
+// over the road: [x, y, z]
+export function beside(R, s, back = 0, side = 0, up = 0) {
+  const p = routeAt(R, s)
+  return [p.x + p.hx * back + p.hz * side, p.y + up, p.z + p.hz * back - p.hx * side]
+}
+
+// the breakdown: this far short of where it stops, the engine goes (the bang, the smoke), and it rolls to a stop
+export const BREAK_SHORT = 5.5
+// how long the film holds on the car after it has stopped, smoking, before it cuts to the game
+export const HOLD = 3
+
+// The shots, in order, each a stretch of the drive D shown without a cut ([from, to] in the drive's time) and its
+// camera: fixed (cam: [x, y, z], looking at the car) or a chase (dist behind and above, phi from straight up, swung
+// `swing` to the left of straight behind). The drive between shots is cut. The last runs on HOLD past the stop.
+export function filmShots(R, D) {
+  const sJ1 = sNear(R, LEGS[0].to), sJ2 = sNear(R, LEGS[1].to), sJ3 = sNear(R, LEGS[2].to)
+  const span = (a, b) => [timeAt(D, a), timeAt(D, b)]
+  return [
+    // out of Hindhår along Kungsvägen, already going: a camera low at the road's edge (nothing stands on a road to hide
+    // it), the car coming towards it, its lights in the snow, and going past
+    { name: 'hindhar', time: span(150, 225), cam: beside(R, 212, 0, -3.2, 1.5) },
+    // further along, from behind
+    { name: 'kungsvagen', time: span(sJ1 - 190, sJ1 - 130), chase: { dist: 11, phi: 1.3, swing: .35 } },
+    // right onto Tjusterbyvägen: from down the road it turns onto, the car turning towards the camera
+    { name: 'turn1', time: span(sJ1 - 50, sJ1 + 14), cam: beside(R, sJ1 + 34, 0, -.5, 7) },
+    // Tjusterbyvägen, from behind
+    { name: 'tjusterby', time: span(sJ2 - 85, sJ2 - 40), chase: { dist: 11, phi: 1.3, swing: -.3 } },
+    // right onto Storkärrsvägen, from high over the junction
+    { name: 'turn2', time: span(sJ2 - 30, sJ2 + 18), cam: beside(R, sJ2, 0, 5, 15) },
+    // the last bit along Storkärrsvägen and into the drive, the farm ahead, until it stops, and the smoke
+    { name: 'farm', time: [timeAt(D, sJ3 - 32), D.dur + HOLD], chase: { dist: 12, phi: 1.24, swing: -.2 } },
+  ]
+}

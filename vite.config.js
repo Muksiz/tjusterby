@@ -71,13 +71,14 @@ function junctionSaver() {
 
 export default defineConfig({
   base: './',
-  // three.js lives in its own lazily loaded chunk; intro.html builds as a separate standalone entry
+  // three.js lives in its own lazily loaded chunk; intro.html (the film) and intro-m5.html (the old playable intro) build as standalone entries
   build: {
     chunkSizeWarningLimit: 900,
     rollupOptions: {
       input: {
         main: resolve('index.html'),
         intro: resolve('intro.html'),
+        introM5: resolve('intro-m5.html'),
       },
     },
   },
