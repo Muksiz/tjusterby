@@ -17,9 +17,11 @@ const STEP = .5, ROUND = 4.5
 // speeds (units a second): on a road, on the gravel, through a corner (by its curvature), and how hard it speeds up and
 // slows down
 export const SPEED = { road: 14, gravel: 7.5, grip: 2.2, accel: 2.1, brake: 3.2 }
-// the gears' tops (units a second) and the engine's revolutions (a minute) at idle and at a gear's top
-export const GEARS = [3.6, 7, 10.6, 99]
-export const RPM = { idle: 750, top: 3900, shift: .55 }
+// each gear's speed (units a second) at the engine's top revs: the revs are the road speed times the gear's ratio, so
+// they climb in each gear and fall at each upshift. The engine's revolutions (a minute) at idle and at the top, where
+// it shifts up and down (a lazy old diesel's: early), and how long a shift takes, the clutch down
+export const GEARS = [5, 9.5, 14.5, 22]
+export const RPM = { idle: 750, top: 3900, up: 2600, down: 1100, shift: .45 }
 
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
 
@@ -160,25 +162,28 @@ export function drive(R, dt = 1 / 30) {
   return { t: ts, s: ss, v: vs, dur, at }
 }
 
-// The gearbox over a drive D: the gear at each sample (up when a gear's top is near, down when well under the gear
-// below's), the shifts' times ([{ t, from, to }]), and the engine's revolutions at time t (rpm(t)), dipping through each
-// shift as the clutch is out
+// The gearbox over a drive D: the gear at each sample (up once the revs pass RPM.up, down once they fall under
+// RPM.down), the shifts' times ([{ t, from, to }]), and the engine's revolutions at time t (rpm(t)): the road speed
+// through the gear's ratio, never under idle; through a shift the revs fall (or rise) from the old gear's to the new's
+const revs = (v, g) => Math.max(RPM.idle, v / GEARS[g] * RPM.top)
 export function gearbox(D) {
   const gear = [], shifts = []
   let g = 0
   for (let i = 0; i < D.t.length; i++) {
     const v = D.v[i]
-    if (g < GEARS.length - 1 && v > GEARS[g] * .94) { shifts.push({ t: D.t[i], from: g + 1, to: g + 2 }); g++ }
-    else if (g > 0 && v < GEARS[g - 1] * .55) { shifts.push({ t: D.t[i], from: g + 1, to: g }); g-- }
+    if (g < GEARS.length - 1 && revs(v, g) > RPM.up) { shifts.push({ t: D.t[i], from: g + 1, to: g + 2 }); g++ }
+    else if (g > 0 && revs(v, g) < RPM.down && revs(v, g - 1) < RPM.up * .95) { shifts.push({ t: D.t[i], from: g + 1, to: g }); g-- }
     gear.push(g)
   }
   const dt = D.t[1] - D.t[0] || 1 / 30
   const gearAt = t => gear[Math.max(0, Math.min(gear.length - 1, Math.round(t / dt)))]
   const rpm = t => {
-    const { v } = D.at(t), gi = gearAt(t), lo = gi ? GEARS[gi - 1] * .5 : 0, top = GEARS[gi] === 99 ? 16 : GEARS[gi]
-    let r = RPM.idle + (RPM.top - RPM.idle) * Math.max(0, Math.min(1, (v - lo * .3) / (top - lo * .3)))
-    // (through a shift: the clutch down, the revs falling away for SHIFT seconds)
-    for (const s of shifts) if (t >= s.t && t < s.t + RPM.shift) r = r * (1 - .35 * Math.sin(Math.PI * (t - s.t) / RPM.shift))
+    const { v } = D.at(t), r = revs(v, gearAt(t))
+    for (const s of shifts) if (t >= s.t && t < s.t + RPM.shift) {
+      const u = (t - s.t) / RPM.shift, from = revs(v, s.from - 1)
+      // (the clutch down: the revs drop a little past where they are going, then pick up in the new gear)
+      return from + (r - from) * Math.min(1, u * 1.6) - 180 * Math.sin(Math.PI * u)
+    }
     return r
   }
   return { gear, shifts, gearAt, rpm }

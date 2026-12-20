@@ -45,6 +45,10 @@ describe('the film', () => {
     expect(G.shifts.some(s => s.to < s.from)).toBe(true)
     for (const s of G.shifts) { expect(Math.abs(s.to - s.from)).toBe(1); expect(s.to).toBeGreaterThanOrEqual(1); expect(s.to).toBeLessThanOrEqual(GEARS.length) }
     for (let t = 0; t < D.dur; t += .5) { const r = G.rpm(t); expect(r).toBeGreaterThan(RPM.idle * .6); expect(r).toBeLessThanOrEqual(RPM.top + 1) }
+    // (the revs follow the engine, not the road: each upshift drops them, though the car keeps going faster)
+    for (const sh of G.shifts.filter(s => s.to > s.from)) expect(G.rpm(sh.t - .05) - G.rpm(sh.t + RPM.shift + .05)).toBeGreaterThan(500)
+    // (and it cruises in top gear well under the top revs)
+    expect(G.rpm(D.t[D.v.indexOf(Math.max(...D.v))])).toBeLessThan(RPM.up + 100)
   })
   test('the shots: in order through the drive, about a minute in all, the last holding on the car after the breakdown', () => {
     expect(shots.map(s => s.name)).toEqual(['hindhar', 'kungsvagen', 'turn1', 'tjusterby', 'turn2', 'farm'])

@@ -1,114 +1,91 @@
-// The intro film's 745 (src/film/main.js): an old, tired diesel, synthesised with Web Audio. The firing is a train of
-// hard pulses (a five-cylinder: two and a half a revolution), rough through a clipper and a low filter, with a knock of
-// filtered noise on every pulse, so at low revs it chugs like a tractor. Shifts grind through worn synchros (crunch).
-// When it dies (die) the revs fall away to a last few coughs. All of it goes to the effects bus (sound.js engineAudio).
+// The intro film's 745 (src/film/main.js): an old, tired diesel, synthesised with Web Audio from its combustion. A
+// short recording-like loop is built once: engine cycles of a five-cylinder four-stroke (five firings every two
+// revolutions), each firing a thump (a damped low burst, the cylinder's pressure kick down the exhaust) with the
+// diesel's knock on top (a hard click of noise), no two firings quite alike in strength or timing. The loop plays
+// faster or slower with the revs, so the firings come closer together as it revs; a fixed exhaust resonance and a
+// clipper over it give it the old engine's bark, rougher under load. When it dies (die) the revs fall away to a stop.
+// All of it goes to the effects bus (sound.js engineAudio).
 
-const firing = rpm => rpm / 60 * 2.5
+// the loop's revs: it is built at BASE and played at rpm / BASE
+const BASE = 1000, CYCLES = 6, CYL = 5
+
+function engineLoop(ctx) {
+  const sr = ctx.sampleRate, cycle = 120 / BASE, n = Math.round(sr * cycle * CYCLES), buf = ctx.createBuffer(1, n, sr), d = buf.getChannelData(0)
+  // (seeded, so every page load sounds the same)
+  let seed = 7
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
+  const firings = CYL * CYCLES, gap = n / firings
+  // (each cylinder a little different from the others, the same every cycle: a worn engine's lope)
+  const cyl = Array.from({ length: CYL }, () => ({ amp: .78 + rnd() * .38, f: 62 + rnd() * 26, knock: .5 + rnd() * .6 }))
+  for (let k = 0; k < firings; k++) {
+    const c = cyl[k % CYL], at = Math.round(k * gap + (rnd() - .5) * gap * .08), amp = c.amp * (.9 + rnd() * .2)
+    for (let i = 0; i < gap * 1.6; i++) {
+      const j = (at + i) % n, t = i / sr
+      // the thump: a damped burst at the cylinder's own low pitch, the pressure wave down the pipe
+      const thump = Math.sin(2 * Math.PI * c.f * t) * Math.exp(-t / .011) * amp
+      // the knock: a hard click of noise right at ignition
+      const knock = (rnd() * 2 - 1) * Math.exp(-t / .0016) * c.knock * amp
+      d[j] += thump + knock
+    }
+  }
+  let peak = 0
+  for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(d[i]))
+  for (let i = 0; i < n; i++) d[i] /= peak
+  return buf
+}
 
 export function createDiesel({ ctx, out, noise }) {
-  const t0 = () => ctx.currentTime
+  const now = () => ctx.currentTime
   const master = ctx.createGain()
   master.gain.value = 0
   master.connect(out)
 
-  // the firing: a pulse wave (a sharp peak a cycle), clipped and filtered
-  const n = 32, re = new Float32Array(n), im = new Float32Array(n)
-  for (let k = 1; k < n; k++) re[k] = Math.pow(.86, k) * (k % 2 ? 1 : .7)
-  const pulse = ctx.createOscillator()
-  pulse.setPeriodicWave(ctx.createPeriodicWave(re, im))
-  pulse.frequency.value = firing(750)
-  const shaper = ctx.createWaveShaper()
-  const curve = new Float32Array(1024)
-  for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; curve[i] = Math.tanh(x * 3.2) }
-  shaper.curve = curve
-  const body = ctx.createBiquadFilter()
-  body.type = 'lowpass'; body.frequency.value = 420; body.Q.value = 1.4
-  const bodyGain = ctx.createGain(); bodyGain.gain.value = .55
-  pulse.connect(shaper).connect(body).connect(bodyGain).connect(master)
-
-  // the rumble under it: half the firing rate, a sine
-  const sub = ctx.createOscillator(); sub.type = 'sine'; sub.frequency.value = firing(750) / 2
-  const subGain = ctx.createGain(); subGain.gain.value = .35
-  sub.connect(subGain).connect(master)
-
-  // the clatter: noise through a band, opened on each firing by a square wave at the firing rate
-  const clat = ctx.createBufferSource(); clat.buffer = noise; clat.loop = true
-  const band = ctx.createBiquadFilter(); band.type = 'bandpass'; band.frequency.value = 1900; band.Q.value = 1.1
-  const gate = ctx.createGain(); gate.gain.value = 0
-  const tick = ctx.createOscillator(); tick.type = 'square'; tick.frequency.value = firing(750)
-  const tickDepth = ctx.createGain(); tickDepth.gain.value = .16
-  tick.connect(tickDepth).connect(gate.gain)
-  const clatGain = ctx.createGain(); clatGain.gain.value = .9
-  clat.connect(band).connect(gate).connect(clatGain).connect(master)
-
-  // the exhaust's breath: low noise, louder under load
-  const breath = ctx.createBufferSource(); breath.buffer = noise; breath.loop = true
-  const low = ctx.createBiquadFilter(); low.type = 'lowpass'; low.frequency.value = 260
-  const breathGain = ctx.createGain(); breathGain.gain.value = .12
-  breath.connect(low).connect(breathGain).connect(master)
-
-  for (const s of [pulse, sub, clat, tick, breath]) s.start()
+  const src = ctx.createBufferSource()
+  src.buffer = engineLoop(ctx); src.loop = true; src.playbackRate.value = 750 / BASE
+  // (driven harder under load: the clipper's input)
+  const drive = ctx.createGain(); drive.gain.value = 1.4
+  const clip = ctx.createWaveShaper(), curve = new Float32Array(1024)
+  for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; curve[i] = Math.tanh(x * 2.4) }
+  clip.curve = curve
+  // the exhaust: a resonance that stays put whatever the revs, and the tone, brighter under load
+  const pipe = ctx.createBiquadFilter(); pipe.type = 'peaking'; pipe.frequency.value = 115; pipe.Q.value = 1.6; pipe.gain.value = 7
+  const tone = ctx.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = 700; tone.Q.value = .8
+  src.connect(drive).connect(clip).connect(pipe).connect(tone).connect(master)
+  // the clatter heard over it: the knock through a high band
+  const clat = ctx.createBiquadFilter(); clat.type = 'bandpass'; clat.frequency.value = 2600; clat.Q.value = .9
+  const clatGain = ctx.createGain(); clatGain.gain.value = .22
+  src.connect(clat).connect(clatGain).connect(master)
+  // the intake and the exhaust's rush: low noise, under load
+  const air = ctx.createBufferSource(); air.buffer = noise; air.loop = true
+  const airTone = ctx.createBiquadFilter(); airTone.type = 'lowpass'; airTone.frequency.value = 320
+  const airGain = ctx.createGain(); airGain.gain.value = .02
+  air.connect(airTone).connect(airGain).connect(master)
+  src.start(); air.start()
   let dead = false
 
   return {
     // rpm, load (0..1: how hard it pulls), level (0..1: how loud, by the camera's distance)
     set(rpm, load, level) {
       if (dead) return
-      const t = t0(), f = firing(rpm)
-      for (const o of [pulse, tick]) o.frequency.setTargetAtTime(f, t, .05)
-      sub.frequency.setTargetAtTime(f / 2, t, .05)
-      body.frequency.setTargetAtTime(320 + rpm * .12 + load * 260, t, .08)
-      band.frequency.setTargetAtTime(1500 + rpm * .25, t, .1)
-      bodyGain.gain.setTargetAtTime(.42 + .35 * load, t, .08)
-      clatGain.gain.setTargetAtTime(.7 + .5 * (1 - rpm / 4000), t, .1)
-      breathGain.gain.setTargetAtTime(.08 + .22 * load, t, .1)
-      master.gain.setTargetAtTime(level * .55, t, .12)
+      const t = now()
+      src.playbackRate.setTargetAtTime(rpm / BASE, t, .06)
+      drive.gain.setTargetAtTime(1.1 + 1.6 * load, t, .08)
+      tone.frequency.setTargetAtTime(520 + rpm * .12 + load * 700, t, .08)
+      clatGain.gain.setTargetAtTime(.16 + .14 * load, t, .1)
+      airGain.gain.setTargetAtTime(.015 + .06 * load, t, .1)
+      master.gain.setTargetAtTime(level * .6, t, .12)
     },
-    // a shift through worn synchros: the clutch, then a grinding crunch as the gears meet, then the lever's clunk home
-    crunch(level = 1) {
-      if (dead || level < .02) return
-      const t = t0(), g = ctx.createGain()
-      g.gain.value = 0
-      g.connect(out)
-      const grind = ctx.createBufferSource(); grind.buffer = noise
-      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2400; bp.Q.value = 2.2
-      const am = ctx.createGain(); am.gain.value = 0
-      const rasp = ctx.createOscillator(); rasp.type = 'sawtooth'; rasp.frequency.value = 55 + Math.random() * 25
-      const raspDepth = ctx.createGain(); raspDepth.gain.value = .9
-      rasp.connect(raspDepth).connect(am.gain)
-      grind.connect(bp).connect(am).connect(g)
-      // (the teeth: a metallic ring, out of tune with itself)
-      const ring = ctx.createOscillator(), ring2 = ctx.createOscillator(), rg = ctx.createGain()
-      ring.type = ring2.type = 'square'; ring.frequency.value = 820 + Math.random() * 200; ring2.frequency.value = ring.frequency.value * 1.47
-      rg.gain.value = 0; ring.connect(rg); ring2.connect(rg)
-      const rl = ctx.createBiquadFilter(); rl.type = 'bandpass'; rl.frequency.value = 1600; rl.Q.value = 3
-      rg.connect(rl).connect(g)
-      const d = .32 + Math.random() * .12, start = t + .1
-      g.gain.setValueAtTime(0, t)
-      g.gain.linearRampToValueAtTime(.55 * level, start + .02)
-      g.gain.setValueAtTime(.55 * level, start + d * .7)
-      g.gain.exponentialRampToValueAtTime(.001, start + d)
-      rg.gain.setValueAtTime(0, start); rg.gain.linearRampToValueAtTime(.06, start + .03); rg.gain.exponentialRampToValueAtTime(.001, start + d * .8)
-      for (const s of [grind, rasp, ring, ring2]) { s.start(t); s.stop(start + d + .05) }
-      // (the lever home: a low clunk)
-      const k = ctx.createOscillator(), kg = ctx.createGain()
-      k.type = 'triangle'; k.frequency.setValueAtTime(140, start + d); k.frequency.exponentialRampToValueAtTime(60, start + d + .12)
-      kg.gain.setValueAtTime(.3 * level, start + d); kg.gain.exponentialRampToValueAtTime(.001, start + d + .16)
-      k.connect(kg).connect(out); k.start(start + d); k.stop(start + d + .2)
-    },
-    // the engine dies: the revs fall away over a second and a half with a few last coughs, then silence
+    // the engine dies: the revs fall away over a second and a half, the firings further and further apart, to a stop
     die() {
       if (dead) return
       dead = true
-      const t = t0()
-      for (const o of [pulse, tick]) { o.frequency.cancelScheduledValues(t); o.frequency.setValueAtTime(o.frequency.value, t); o.frequency.exponentialRampToValueAtTime(4, t + 1.6) }
-      sub.frequency.setTargetAtTime(2, t, .4)
-      master.gain.cancelScheduledValues(t)
-      master.gain.setValueAtTime(master.gain.value, t)
-      master.gain.linearRampToValueAtTime(master.gain.value * 1.2, t + .15)
-      master.gain.exponentialRampToValueAtTime(.001, t + 1.9)
-      for (const s of [pulse, sub, clat, tick, breath]) s.stop(t + 2)
+      const t = now(), r = src.playbackRate.value
+      src.playbackRate.cancelScheduledValues(t); src.playbackRate.setValueAtTime(r, t); src.playbackRate.exponentialRampToValueAtTime(.08, t + 1.6)
+      master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(master.gain.value, t)
+      master.gain.linearRampToValueAtTime(master.gain.value * 1.15, t + .12)
+      master.gain.exponentialRampToValueAtTime(.001, t + 1.8)
+      src.stop(t + 1.9); air.stop(t + 1.9)
     },
-    stop() { if (!dead) { dead = true; master.gain.setTargetAtTime(0, t0(), .1); for (const s of [pulse, sub, clat, tick, breath]) s.stop(t0() + .5) } },
+    stop() { if (!dead) { dead = true; master.gain.setTargetAtTime(0, now(), .1); src.stop(now() + .5); air.stop(now() + .5) } },
   }
 }
