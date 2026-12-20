@@ -9,6 +9,7 @@
 // found (the map imported again and changed there) is left out, and listed by unmatched.
 // No DOM, no three.js.
 import TUNES from './junctiontune.json'
+import { nameNodes } from '../debuglog.js'
 
 export const EASE = 25
 // how near a node must be to the place a tuning names to be the junction it is for
@@ -66,4 +67,25 @@ export function tuneNet(N, board, table = TUNES) {
     if (t.move) { moveNode(N, nd, t.move[0], t.move[1]); nd.moved = [t.move[0], t.move[1]] }
   }
   return unmatched
+}
+
+// the network's node nearest p ([x, z]) within r: the one under a traffic graph node
+export function nodeAt(N, p, r = 6) {
+  let best = null, bd = r
+  for (const nd of Object.values(N.nodes)) { const d = Math.hypot(nd.x - p[0], nd.z - p[1]); if (d < bd) { bd = d; best = nd } }
+  return best
+}
+// every junction in K order (debuglog.js nameNodes over the traffic graph's nodes: roundabouts, lights and three arms
+// or more, not two roads meeting end to end), each once with its network node: [{ nid, kid, name, kind }]. The
+// junction editor's list and its Föregående/Nästa (src/junctionedit.js)
+export function junctionList(graphNodes, N) {
+  const seen = new Set(), out = []
+  for (const n of nameNodes(graphNodes)) {
+    if (n.kind === 'möte') continue
+    const nd = nodeAt(N, n.node.p)
+    if (!nd || seen.has(nd.id)) continue
+    seen.add(nd.id)
+    out.push({ nid: nd.id, kid: n.id, name: n.name, kind: n.kind })
+  }
+  return out.sort((a, b) => +a.kid.slice(1) - +b.kid.slice(1))
 }

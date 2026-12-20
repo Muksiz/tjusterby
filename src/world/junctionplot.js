@@ -11,14 +11,21 @@ const KINK = 30
 const bad = pts => { const { r, kink } = bends(pts); return r < TIGHT || kink > KINK }
 
 // N, shapes: the network and its nodes' shapes (L.net); C: [x, z] the middle; R: how far out each way.
-// opts: size (pixels), label(nid) → text after a node's id, pick: a node id drawn ringed
-export function plotSvg(N, shapes, C, R, { size = 800, label = () => '', pick = null } = {}) {
+// opts: size (pixels), label(nid) → text after a node's id, pick: a node id drawn ringed. proj(x, z) → [px, py]: drawn
+// through that instead (the game's camera: scripts/junctionshot.cjs lays it over a picture of the map), w × h pixels,
+// with no background or grid
+export function plotSvg(N, shapes, C, R, { size = 800, label = () => '', pick = null, proj = null, w = size, h = size } = {}) {
   const near = (x, z) => Math.abs(x - C[0]) < R * 1.5 && Math.abs(z - C[1]) < R * 1.5
-  const S = size / (2 * R), X = x => ((x - C[0] + R) * S).toFixed(1), Z = z => ((z - C[1] + R) * S).toFixed(1)
-  const pts = P => P.map(p => `${X(p[0])},${Z(p[1])}`).join(' ')
+  const S0 = size / (2 * R), at = proj ?? ((x, z) => [(x - C[0] + R) * S0, (z - C[1] + R) * S0])
+  // (pixels a unit, near the middle)
+  const S = proj ? Math.hypot(...[0, 1].map(k => proj(C[0] + 1, C[1])[k] - proj(C[0], C[1])[k])) : S0
+  const xy = (x, z) => at(x, z).map(v => v.toFixed(1))
+  const X = x => ((x - C[0] + R) * S0).toFixed(1), Z = z => ((z - C[1] + R) * S0).toFixed(1)
+  const pts = P => P.map(p => xy(p[0], p[1]).join(',')).join(' ')
   const line = (P, attr) => `<polyline points="${pts(P)}" fill="none" ${attr}/>`
   const poly = (P, attr) => `<polygon points="${pts(P)}" ${attr}/>`
-  const text = (x, z, t, attr = '') => `<text x="${X(x)}" y="${Z(z)}" font-size="11" font-family="sans-serif" ${attr}>${t}</text>`
+  const text = (x, z, t, attr = '') => { const [a, b] = xy(x, z); return `<text x="${a}" y="${b}" font-size="11" font-family="sans-serif" ${attr}>${t}</text>` }
+  const circle = (x, z, r, attr) => { const [a, b] = xy(x, z); return `<circle cx="${a}" cy="${b}" r="${r.toFixed(1)}" ${attr}/>` }
   // (a band w out from a line, on the side away from `from`: a point, or a side's sign along the line)
   const band = (P, out, w) => poly([...P, ...P.map((p, i) => [p[0] + out(i)[0] * w, p[1] + out(i)[1] * w]).reverse()], 'fill="#6f7a4a" fill-opacity=".45" stroke="none"')
   const under = [], over = [], labels = []
@@ -36,7 +43,7 @@ export function plotSvg(N, shapes, C, R, { size = 800, label = () => '', pick = 
     if (!near(nd.x, nd.z)) continue
     const sh = shapes[nid]
     for (const f of sh?.fills ?? []) under.push(poly(f.pts, 'fill="orange" fill-opacity=".45" stroke="#c80" stroke-width=".5"'))
-    if (nd.ring) under.push(`<circle cx="${X(nd.x)}" cy="${Z(nd.z)}" r="${(nd.ring.ro * S).toFixed(1)}" fill="orange" fill-opacity=".45"/><circle cx="${X(nd.x)}" cy="${Z(nd.z)}" r="${(nd.ring.ri * S).toFixed(1)}" fill="#cde"/>`)
+    if (nd.ring) under.push(circle(nd.x, nd.z, nd.ring.ro * S, 'fill="orange" fill-opacity=".45"'), circle(nd.x, nd.z, nd.ring.ri * S, 'fill="#cde"'))
     for (const c of sh?.corners ?? []) {
       // (its shoulder: away from the fill's middle, as roadmesh.js drawNode lays it)
       const fc = sh.fills.find(f => f.pts.includes(c.pts[1]))?.c ?? [nd.x, nd.z], P = c.pts
@@ -48,9 +55,10 @@ export function plotSvg(N, shapes, C, R, { size = 800, label = () => '', pick = 
       over.push(line(P, `stroke="${b ? '#f0f' : 'red'}" stroke-width="${b ? 3 : 2}"`))
     }
     for (const g of sh?.gaps ?? []) over.push(line([g.a, g.b], 'stroke="#909" stroke-width="3" stroke-dasharray="3 3"'))
-    over.push(`<circle cx="${X(nd.x)}" cy="${Z(nd.z)}" r="${nid === pick ? 6 : 2.5}" ${nid === pick ? 'fill="none" stroke="#e00" stroke-width="2"' : ''}/>`)
+    over.push(circle(nd.x, nd.z, nid === pick ? 6 : 2.5, nid === pick ? 'fill="none" stroke="#e00" stroke-width="2"' : ''))
     labels.push(text(nd.x + .5, nd.z - .5, `${nid} ${label(nid)}`.trim()))
   }
+  if (proj) return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${under.join('')}${over.join('')}${labels.join('')}</svg>`
   const grid = []
   for (let v = Math.ceil((C[0] - R) / 10) * 10; v <= C[0] + R; v += 10) grid.push(`<line x1="${X(v)}" y1="0" x2="${X(v)}" y2="${size}" stroke="#eee"/>`, text(v, C[1] + R - 1, v, 'fill="#999"'))
   for (let v = Math.ceil((C[1] - R) / 10) * 10; v <= C[1] + R; v += 10) grid.push(`<line x1="0" y1="${Z(v)}" x2="${size}" y2="${Z(v)}" stroke="#eee"/>`, text(C[0] - R + .3, v, v, 'fill="#999"'))

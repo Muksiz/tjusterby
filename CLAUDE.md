@@ -113,7 +113,9 @@ bun run dev                        # Vite dev server; ?dev for endless resources
 node scripts/trafficbench.cjs [seeds] [stress] [secs] [port]   # traffic score card on the dev server (needs Playwright)
 bun scripts/junctionreview.js [all]  # junction shape review table (docs/intersection-review.md)
 bun scripts/junctionplot.js K196 [radius] [out.svg]   # SVG plot of a junction; --tight [limit] lists tight kerb corners
+CHROMIUM=<path> node scripts/junctionshot.cjs K66 [--r 30] [--tilt 0] [--out shots] [--port 5173] [--phone]   # clean + debug-overlay pictures of a junction (dev server)
 bun run build                      # production build into dist/
+bun run build:editor               # static asset editor into dist-editor/ (scripts/pack-preview.js adds it as editor/)
 bun run preview                    # serve the build
 bun run sim [clicks/s] [ostbanan|googol]   # headless playthrough, prints a timeline of purchases
 bun run test --parallel="${TEST_WORKERS:-4}" --timeout 120000  # parallel by file

@@ -12,7 +12,7 @@ import { createRest } from './rest.js'
 import { held, freeSteps } from './unload.js'
 import { spread, createBreather } from './slices.js'
 import { ROAD_OUT, ROAD_IN } from './tripends.js'
-import { tuneNet, keyOf, moveNode, movedPlaces } from './junctiontune.js'
+import { tuneNet, keyOf, moveNode, movedPlaces, nodeAt, junctionList } from './junctiontune.js'
 import { clearOfMotorway, reroute, strandedLanes } from './roadclear.js'
 import { nameNodes } from '../debuglog.js'
 import { plotSvg, tightCorners } from './junctionplot.js'
@@ -684,7 +684,7 @@ export async function createWorld(container, hooks, opts = {}) {
     camera.position.setFromSpherical(new THREE.Spherical(v.dist, v.phi, v.theta)).add(controls.target)
     controls.update()
   }
-  let fly = null, follow = null, cine = null
+  let fly = null, follow = null, cine = null, shooting = false
   function flyTo(v, dur = 1.8) {
     if (reduce) { setView(v); return }
     follow = null
@@ -1370,7 +1370,7 @@ export async function createWorld(container, hooks, opts = {}) {
     overlay.update(camera, VW, VH, dt)
     if (checkStill && now - stillAt > 2000) { stillAt = now; checkStill() }
     // (api.noRender: the dev tools' fast-forward, the world updating without being drawn)
-    if (!api.noRender) { walkMatrices(scene); renderer.render(scene, camera) }
+    if (!api.noRender) { walkMatrices(scene); renderer.render(scene, camera); api.drawn++ }
     frames++
     // (cpuMs: the main thread's time a frame, updating and handing the frame to the GPU, averaged over the second)
     const cpuNow = performance.now() - cpuAt
@@ -1590,7 +1590,7 @@ export async function createWorld(container, hooks, opts = {}) {
 
   // the network's node nearest the traffic graph's node at p (the debug tools' junctions are the graph's), and a node's
   // K name (debuglog.js nameNodes, as the debug mode's tags)
-  const junctionNode = p => { let best = null, bd = 6; for (const nd of Object.values(L.net.N.nodes)) { const d = Math.hypot(nd.x - p[0], nd.z - p[1]); if (d < bd) { bd = d; best = nd } } return best }
+  const junctionNode = p => nodeAt(L.net.N, p)
   const kOfNode = nid => {
     const nd = L.net.N.nodes[nid]
     let best = '', bd = 6
@@ -1601,6 +1601,8 @@ export async function createWorld(container, hooks, opts = {}) {
     // (a script that steps the world itself can have it held still from the start, before any frame runs with the
     // real clock's dt: globalThis.__startPaused, scripts/trafficbench.cjs, so a seeded run gives the same result)
     paused: !!globalThis.__startPaused,
+    // frames drawn so far (scripts/junctionshot.cjs: a picture taken after the camera moved, not one left from before)
+    drawn: 0,
     openRoads,
     closeRoads,
     get roadEditor() { return roadEd },
@@ -1679,7 +1681,7 @@ export async function createWorld(container, hooks, opts = {}) {
     },
     debugAll(k = 'dumper') { return vehicles.all.filter(o => o.userData.kind === k && o.visible).map(o => [Math.round(o.position.x), Math.round(o.position.z)]) },
     // the panel's cover (main.js): now skips the slide
-    setCover(c, now = false) { coverTo = { ...c }; if (now) { cover = { ...c }; frameView() } },
+    setCover(c, now = false) { if (shooting) return; coverTo = { ...c }; if (now) { cover = { ...c }; frameView() } },
     setWeather(mode) { weather.setMode(mode) },
     setTime(mode) {
       if (!TIME_MODES.includes(mode) || mode === timeMode) return
@@ -1709,15 +1711,20 @@ export async function createWorld(container, hooks, opts = {}) {
     debugSelected() { const j = dm.selected(); return j && { id: j.id, name: j.name } },
     // ----- the junction editor (src/junctionedit.js, developer mode): the junction it acts on (the selected one, as
     // the debug tools'), its shape drawn top-down (junctionplot.js), and its tuning (junctiontune.js) tried out live
-    junction() {
-      const j = dm.selected(), nd = j && junctionNode(j.node.p)
+    // (nid: that node instead, as junctionList gives it: the editor's own page and its Föregående/Nästa)
+    junction(nid) {
+      const j = nid == null ? dm.selected() : api.junctionList().find(r => r.nid === nid)
+      const nd = j && (nid == null ? junctionNode(j.node.p) : L.net.N.nodes[nid])
       if (!nd) return null
       return {
-        nid: nd.id, kid: j.id, name: j.name, x: nd.x, z: nd.z, key: nd.tuneKey ?? keyOf(nd.x, nd.z),
+        nid: nd.id, kid: nid == null ? j.id : j.kid, name: j.name, x: nd.x, z: nd.z, key: nd.tuneKey ?? keyOf(nd.x, nd.z),
         round: nd.tune?.round ?? 1, cornerTunes: { ...nd.tune?.corners }, move: [...(nd.moved ?? [0, 0])],
         corners: (L.net.shapes[nd.id]?.corners ?? []).map((c, i) => ({ i, from: c.from, to: c.to, ...bends(c.pts) })),
       }
     },
+    // every junction on the main map in K order (debuglog.js nameNodes: roundabouts, lights and three arms or more; not
+    // two roads meeting end to end), each with its network node: { nid, kid, name, kind }
+    junctionList: () => where === 'main' ? junctionList(L.net.graph.nodes, L.net.N) : [],
     junctionPlot(nid, R = 30, size = 600) {
       const nd = L.net.N.nodes[nid]
       return nd ? plotSvg(L.net.N, L.net.shapes, [nd.x, nd.z], R, { size, pick: nid, label: id => kOfNode(id) }) : ''
@@ -1737,6 +1744,30 @@ export async function createWorld(container, hooks, opts = {}) {
         return { changed: dx || dz ? segs : [], nodes: [nid] }
       })
       return true
+    },
+    // ----- pictures of a place (scripts/junctionshot.cjs): the camera set straight over (x, z), north up, near enough
+    // that R units each way fill the shorter side (tilt: radians from straight down), nothing followed or flying and no vehicle taking the view
+    // (the whole canvas framed: no panel's cover offsetting the view, and none taken from main.js after)
+    shotAt(x, z, R = 30, tilt = 0) {
+      follow = null; fly = null; autoFollow = false
+      shooting = true; cover = {}; coverTo = {}; frameView()
+      const half = Math.min(Math.tan(camera.fov * Math.PI / 360), Math.tan(camera.fov * Math.PI / 360) * camera.aspect)
+      setView(view(x, z, Math.max(controls.minDistance, R / half), Math.max(controls.minPolarAngle, tilt), 0))
+    },
+    // where (x, z) is on the picture, -1..1 each way (0, 0: the middle), and whether anything else has the camera
+    shotCheck(x, z) {
+      camera.updateMatrixWorld()
+      const v = new THREE.Vector3(x, groundHere(x, z), z).project(camera)
+      return { at: [v.x, -v.y], following: !!follow, flying: !!fly, cine: !!cine, where, drawn: api.drawn }
+    },
+    // the junction plot (junctionplot.js) drawn through the camera onto the picture: w × h pixels, transparent
+    shotOverlay(nid, R = 30, w, h) {
+      const nd = L.net.N.nodes[nid]
+      if (!nd) return ''
+      camera.updateMatrixWorld()
+      const v = new THREE.Vector3()
+      const proj = (x, z) => { v.set(x, groundHere(x, z), z).project(camera); return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h] }
+      return plotSvg(L.net.N, L.net.shapes, [nd.x, nd.z], R, { proj, w, h, pick: nid, label: id => kOfNode(id) })
     },
     // every kerb corner on the map still too tight, kinked or crossing another junction's, worst first
     junctionTight: () => tightCorners(L.net.N, L.net.shapes).map(r => { const nd = L.net.N.nodes[r.nid]; return { nid: r.nid, i: r.i, what: r.what, x: nd.x, z: nd.z, k: kOfNode(r.nid) } }),
