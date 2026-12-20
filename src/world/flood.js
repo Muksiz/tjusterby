@@ -212,7 +212,38 @@ export function buildFlood(L, scene, { groundCanvas, groundTex, emit, texScale, 
 
 // the rower: on the boat's forward thwart (rowboat.js, its top at y = .55, x = .6), facing aft as rowers do, in a red
 // IFK jersey (white collar, a blue band at the waist), brown hair in a mullet and no glasses; userData.torso leans about the seat
-const JERSEY = 0xc8102e, SKIN = 0xf0c6a4, HAIR = 0x5a3a22
+const JERSEY = 0xc8102e, SKIN = 0xf0c6a4, HAIR = 0x5a3a22, HAIR_LIGHT = 0x6e4a2c
+// a mullet on the rower's head (its middle at y = 1.85, radius .42, the face towards +x): business in front, short and
+// tufted over the crown, a fringe, trimmed above the ears with sideburns; party at the back, layered locks down the nape
+// to the shoulders, their ends flicked out
+function mullet() {
+  const y = 1.85, ell = (r, c, o) => part(new THREE.SphereGeometry(r, 8, 6), c, o)
+  return [
+    // the crown, cut off above the ears, a little fuller on top
+    part(new THREE.SphereGeometry(.452, 12, 6, 0, Math.PI * 2, 0, 1.05), HAIR, { y: y + .02, sy: 1.08 }),
+    // tufts over the top, and the fringe over the forehead
+    ...[[-.12, -.14], [.02, .12], [.1, -.04], [-.2, .1], [-.02, -.02]].map(([x, z], k) =>
+      ell(.13, k % 2 ? HAIR_LIGHT : HAIR, { x, y: y + .41, z, sx: 1.3, sy: .55, sz: 1, ry: k })),
+    ...[-.17, 0, .17].map((z, k) => ell(.12, k === 1 ? HAIR_LIGHT : HAIR, { x: .33, y: y + .26, z, sx: .55, sy: .75, sz: .9, rz: -.5 })),
+    // short at the sides, down to the top of the ears, and the sideburns in front of them
+    ...[-1, 1].flatMap(sd => [
+      ell(.3, HAIR, { x: -.04, y: y + .14, z: sd * .27, sx: 1.15, sy: .62, sz: .6 }),
+      part(box(.09, .2, .05), HAIR, { x: .1, y: y - .12, z: sd * .405 }),
+    ]),
+    // the back of the head, full down to the nape
+    part(new THREE.SphereGeometry(.45, 10, 8, -Math.PI / 2, Math.PI, 0, 2), HAIR, { y, sz: 1.02 }),
+    // the party: locks from the nape down over the collar onto the shoulders (the jersey's top is at y = 1.5, its back
+    // at x = -.5), the outer ones longer, their ends flicked out
+    ell(.3, HAIR, { x: -.4, y: y - .3, sx: .45, sy: .85, sz: 1.12, rz: -.5 }),
+    ...[-.27, -.1, .1, .27].flatMap((z, k) => {
+      const out = Math.sign(z), long = Math.abs(z) > .2 ? .05 : 0
+      return [
+        ell(.12, k % 2 ? HAIR_LIGHT : HAIR, { x: -.45, y: y - .3 - long, z, sx: .55, sy: 1.75, sz: .95, rz: -.54, rx: out * .15 }),
+        ell(.1, HAIR, { x: -.56, y: y - .48 - long, z: z + out * .05, sx: .6, sy: .45, sz: 1.3, rz: -.9, rx: out * .5 }),
+      ]
+    }),
+  ]
+}
 function rower() {
   const g = new THREE.Group(), s = FISH_PERSON_SCALE
   g.position.set(.6, .55, 0); g.rotation.y = Math.PI
@@ -228,10 +259,7 @@ function rower() {
     part(cyl(.3, .36, .1, 8), 0xf2f0e8, { y: 1.47 }),
     part(new THREE.SphereGeometry(.42, 10, 8), SKIN, { y: 1.85 }),
     ...features(SKIN, 1.85, .42, Math.PI / 2, false, false),
-    // the hair, a mullet: short over the crown and the sides, long down the back of the neck to the shoulders
-    part(new THREE.SphereGeometry(.45, 10, 6, 0, Math.PI * 2, 0, 1.2), HAIR, { y: 1.88 }),
-    part(new THREE.SphereGeometry(.44, 10, 8), HAIR, { x: -.1, y: 1.8, sx: .85 }),
-    part(new THREE.SphereGeometry(.3, 8, 8), HAIR, { x: -.3, y: 1.42, sx: .55, sy: 1.25, sz: 1.05 }),
+    ...mullet(),
     ...[-1, 1].flatMap(side => [
       part(cyl(.115, .14, .72, 6), JERSEY, { y: 1.21, z: side * .4, rz: -1.88, ry: side * .45 }),
       ...hand(SKIN, .62, .99, side * .088, .129, side),
