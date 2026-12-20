@@ -35,6 +35,7 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
 const PREFS = 'tjusterby-3d-prefs'
 const DEV = new URLSearchParams(location.search).has('dev')
 const SAVE = DEV ? 'tjusterby-idle-dev' : 'tjusterby-idle'
+const JED_PAGE = new URLSearchParams(location.search).get('korsningar')
 const load = () => { try { return JSON.parse(localStorage.getItem(SAVE)) } catch { return null } }
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)) } catch { /* private mode */ } }
 const newGame = () => Object.assign(fresh(), { paper: freshPaper() })
@@ -790,6 +791,8 @@ async function boot() {
   await nextFrame()
   await nextFrame()
   hideLoader()
+  // the junction editor's own page (index.html?dev&korsningar[=K12]): the editor beside the map, the game's panels hidden
+  if (DEV && JED_PAGE != null) jed.page(JED_PAGE)
   // the controls hint goes away once the player has used the map
   const hint = $('.hint'), hide = () => hint.classList.add('gone'), cvs = $('#mapbox canvas')
   cvs.addEventListener('pointerdown', hide, { once: true })
@@ -1228,6 +1231,14 @@ $('#dbgunsum').addEventListener('click', () => { world?.debugUnsummon?.(); drawD
 // the junction editor (src/junctionedit.js): the junction the tools act on, drawn from above and tuned live
 const jed = junctionEditor({ $, world: () => world, dev: DEV })
 $('#dbgjed').addEventListener('click', () => jed.open())
+$('#dbgjpage').addEventListener('click', () => { location.href = '?dev&korsningar' })
+// the asset editor: on the dev server /editor.html; in the preview its own build (bun run build:editor) under editor/,
+// where a build without it says so
+$('#dbgasset').addEventListener('click', async () => {
+  const url = import.meta.env.DEV ? './editor.html' : './editor/editor.html'
+  try { if ((await fetch(url, { cache: 'no-store' })).ok) { location.href = url; return } } catch { /* not there */ }
+  $('#dbgsel').textContent = 'Modellredigeraren finns inte i den här versionen'
+})
 // ---------- settings ----------
 // the colour theme: green (the default), light or oled. index.html sets data-theme before the first paint; this keeps it in step
 const THEMES = ['green', 'light', 'oled']

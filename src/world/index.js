@@ -12,7 +12,7 @@ import { createRest } from './rest.js'
 import { held, freeSteps } from './unload.js'
 import { spread, createBreather } from './slices.js'
 import { ROAD_OUT, ROAD_IN } from './tripends.js'
-import { tuneNet, keyOf, moveNode, movedPlaces } from './junctiontune.js'
+import { tuneNet, keyOf, moveNode, movedPlaces, nodeAt, junctionList } from './junctiontune.js'
 import { clearOfMotorway, reroute, strandedLanes } from './roadclear.js'
 import { nameNodes } from '../debuglog.js'
 import { plotSvg, tightCorners } from './junctionplot.js'
@@ -1577,7 +1577,7 @@ export async function createWorld(container, hooks, opts = {}) {
 
   // the network's node nearest the traffic graph's node at p (the debug tools' junctions are the graph's), and a node's
   // K name (debuglog.js nameNodes, as the debug mode's tags)
-  const junctionNode = p => { let best = null, bd = 6; for (const nd of Object.values(L.net.N.nodes)) { const d = Math.hypot(nd.x - p[0], nd.z - p[1]); if (d < bd) { bd = d; best = nd } } return best }
+  const junctionNode = p => nodeAt(L.net.N, p)
   const kOfNode = nid => {
     const nd = L.net.N.nodes[nid]
     let best = '', bd = 6
@@ -1689,15 +1689,20 @@ export async function createWorld(container, hooks, opts = {}) {
     debugSelected() { const j = dm.selected(); return j && { id: j.id, name: j.name } },
     // ----- the junction editor (src/junctionedit.js, developer mode): the junction it acts on (the selected one, as
     // the debug tools'), its shape drawn top-down (junctionplot.js), and its tuning (junctiontune.js) tried out live
-    junction() {
-      const j = dm.selected(), nd = j && junctionNode(j.node.p)
+    // (nid: that node instead, as junctionList gives it: the editor's own page and its Föregående/Nästa)
+    junction(nid) {
+      const j = nid == null ? dm.selected() : api.junctionList().find(r => r.nid === nid)
+      const nd = j && (nid == null ? junctionNode(j.node.p) : L.net.N.nodes[nid])
       if (!nd) return null
       return {
-        nid: nd.id, kid: j.id, name: j.name, x: nd.x, z: nd.z, key: nd.tuneKey ?? keyOf(nd.x, nd.z),
+        nid: nd.id, kid: nid == null ? j.id : j.kid, name: j.name, x: nd.x, z: nd.z, key: nd.tuneKey ?? keyOf(nd.x, nd.z),
         round: nd.tune?.round ?? 1, cornerTunes: { ...nd.tune?.corners }, move: [...(nd.moved ?? [0, 0])],
         corners: (L.net.shapes[nd.id]?.corners ?? []).map((c, i) => ({ i, from: c.from, to: c.to, ...bends(c.pts) })),
       }
     },
+    // every junction on the main map in K order (debuglog.js nameNodes: roundabouts, lights and three arms or more; not
+    // two roads meeting end to end), each with its network node: { nid, kid, name, kind }
+    junctionList: () => where === 'main' ? junctionList(L.net.graph.nodes, L.net.N) : [],
     junctionPlot(nid, R = 30, size = 600) {
       const nd = L.net.N.nodes[nid]
       return nd ? plotSvg(L.net.N, L.net.shapes, [nd.x, nd.z], R, { size, pick: nid, label: id => kOfNode(id) }) : ''

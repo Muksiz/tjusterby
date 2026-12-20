@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tjusterby asset editor</title>
   <!-- The asset editor: a developer tool on the dev server (bun run dev, then /editor.html), not part of the game or its
-       build. src/editor/ and docs/architecture.md say how it works -->
+       build; built on its own for the preview and phones (bun run build:editor), where it keeps its edits to copy.
+       src/editor/ and docs/architecture.md say how it works -->
   <style>
     *{box-sizing:border-box}
     html,body{margin:0;height:100%;font:13px/1.4 system-ui,sans-serif;color:#e8eee9;background:#1b2420}
@@ -37,18 +38,40 @@
     #msg{min-height:1.4em;color:#ffcf6e}#msg.ok{color:#8fe3a8}
     .dim{color:#9fb5a8}
     kbd{font:11px ui-monospace,monospace;background:#2c3b33;border-radius:3px;padding:0 4px}
+    #back{color:#8fe3a8;font-size:12px;text-decoration:none;float:right;margin-top:2px}
+    #changes pre{white-space:pre-wrap;word-break:break-all;background:#0c1210;padding:6px;border-radius:6px;font:11px/1.35 ui-monospace,Menlo,Consolas,monospace;max-height:40vh;overflow:auto}
+    #changes button{padding:6px 10px;border:0;border-radius:6px;background:#3d7a55;color:inherit;cursor:pointer;margin-right:6px}
+    #changes button.alt{background:#2c3b33}
+    #hint .touch{display:none}
+    /* a phone or tablet: the model on top, held there while the lists and the part's settings scroll under it */
+    @media (pointer: coarse){
+      #hint .keys{display:none}#hint .touch{display:inline}
+      .grid button,#sel button,#tools button{padding:9px 6px}
+      input.num,input[type=number]{font-size:16px;padding:6px}
+    }
+    @media (max-width: 760px){
+      html,body{height:auto}
+      body{display:flex;flex-direction:column;min-height:100vh}
+      #view{order:-1;position:sticky;top:0;z-index:2;height:46vh;height:46dvh;flex:0 0 auto;box-shadow:0 4px 14px #0007}
+      aside{overflow:visible}
+      #models{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+      #models button{flex:0 0 auto;width:auto;white-space:nowrap}
+      #parts{max-height:34vh;overflow:auto}
+      #parts button{padding:8px 7px}
+      #hint{right:10px;font-size:11px}
+    }
   </style>
 </head>
 <body>
   <aside>
-    <h1>Asset editor</h1>
+    <h1>Asset editor <a id="back" href="../index.html" hidden>← The game</a></h1>
     <div id="models"></div>
     <h2>Parts <span id="pcount" class="dim"></span></h2>
     <div id="parts"></div>
   </aside>
   <div id="view">
     <div id="tools"><button id="frame" title="Frame the model (F)">Frame</button><button id="shadows" title="Shadows">Shadows</button><button id="wire" title="Wireframe">Wire</button></div>
-    <div id="hint">Click a part, or pick it in the list · drag the arrows to move it · <kbd>←→</kbd> x <kbd>↑↓</kbd> z <kbd>PgUp/PgDn</kbd> y (<kbd>Shift</kbd> ×10) · <kbd>Esc</kbd> none · <kbd>F</kbd> frame</div>
+    <div id="hint"><span class="keys">Click a part, or pick it in the list · drag the arrows to move it · <kbd>←→</kbd> x <kbd>↑↓</kbd> z <kbd>PgUp/PgDn</kbd> y (<kbd>Shift</kbd> ×10) · <kbd>Esc</kbd> none · <kbd>F</kbd> frame</span><span class="touch">Tap a part · drag its arrows to move it · one finger turns, two zoom and pan</span></div>
   </div>
   <aside id="side">
     <h2>Model</h2>
@@ -76,6 +99,13 @@
       <input id="color" type="color"> <span id="colorNote" class="dim"></span>
     </div>
     <p id="msg"></p>
+    <div id="changes" hidden>
+      <h2>Changes</h2>
+      <p class="dim">This copy of the editor can't save to the source. The model shows your edits; copy them to keep them
+        (the lines as they were, -, and as they are, +).</p>
+      <button id="copy">Copy</button><button id="discard" class="alt">Discard all</button>
+      <pre id="diff"></pre>
+    </div>
   </aside>
   <script type="module" src="./src/editor/main.js"></script>
 </body>

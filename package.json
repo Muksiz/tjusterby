@@ -12,6 +12,7 @@
     "render-film": "bun cinematics/review.js render-film",
     "dev": "vite",
     "build": "vite build",
+    "build:editor": "vite build --config vite.editor.config.js",
     "preview": "vite preview",
     "sim": "bun scripts/sim.js",
     "test": "bun test",

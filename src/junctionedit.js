@@ -5,11 +5,14 @@
 // time, its roads bent along). Spara writes the tuning into src/world/junctiontune.json through the dev server
 // (vite.config.js junctionSaver), where the game and the tests read it at load; elsewhere it shows the JSON to copy
 // in by hand. A list of every corner still too tight on the map flies the view to each.
+// ‹ › and the list step through every junction in K order (world.junctionList), the view flown to each; one picked
+// that way stays the one edited until Hämta vald korsning. On its own page (index.html?dev&korsningar, main.js) it
+// fills the screen beside the map, for going through the junctions one by one on a phone too.
 const STEP = 1   // how far one press of an arrow moves the junction
 
 export function junctionEditor({ $, world, dev }) {
   const dlg = $('#jedlg')
-  let j = null
+  let j = null, pin = null, list = []
   const say = t => { $('#jemsg').textContent = t }
   const tuning = () => j && { round: +$('#jeround').value, corners: Object.fromEntries([...$('#jecorners').querySelectorAll('input')].filter(i => +i.value !== 1).map(i => [i.dataset.corner, +i.value])), move: [...j.move] }
   function draw() {
@@ -18,8 +21,9 @@ export function junctionEditor({ $, world, dev }) {
   }
   // the junction's state as the world has it now: its name, its tuning in the controls, its corners and their radii
   function load() {
-    j = world()?.junction?.() ?? null
+    j = world()?.junction?.(pin ?? undefined) ?? null
     $('#jejson').hidden = true
+    $('#jelist').value = j?.nid ?? ''
     if (!j) { $('#jename').textContent = 'Ingen korsning vald: flytta vyn till en'; $('#jecorners').textContent = ''; draw(); return }
     $('#jename').textContent = `${j.kid} · ${j.nid} · ${j.name}`
     $('#jeround').value = j.round; $('#jeroundv').textContent = j.round.toFixed(2)
@@ -37,10 +41,36 @@ export function junctionEditor({ $, world, dev }) {
   function apply() {
     if (!j) return
     world().tuneJunction(j.nid, tuning())
-    const nid = j.nid
+    // (kept on the junction tuned even if it moved off the view's middle)
+    pin = j.nid
     load()
-    // (the selection follows the view: kept on the junction tuned even if it moved off the middle)
-    if (j?.nid !== nid) say('Korsningen flyttade sig från vyns mitt: tryck Hämta vald korsning.')
+  }
+  // every junction in K order, in the list; go(nid): that one edited, the view flown to it
+  function fillList() {
+    list = world()?.junctionList?.() ?? []
+    const sel = $('#jelist')
+    sel.textContent = ''
+    const none = document.createElement('option')
+    none.value = ''; none.textContent = `Välj korsning (${list.length})`
+    sel.append(none)
+    for (const r of list) {
+      const o = document.createElement('option')
+      o.value = r.nid; o.textContent = `${r.kid} · ${r.name}`
+      sel.append(o)
+    }
+  }
+  function go(nid) {
+    if (nid == null || nid === '') return
+    pin = nid
+    say('')
+    world().junctionGo(nid)
+    load()
+  }
+  function step(d) {
+    if (!list.length) fillList()
+    if (!list.length) return
+    const i = list.findIndex(r => r.nid === j?.nid)
+    go(list[i < 0 ? (d > 0 ? 0 : list.length - 1) : (i + d + list.length) % list.length].nid)
   }
   function listTight() {
     const rows = world()?.junctionTight?.() ?? [], ol = $('#jetight')
@@ -50,7 +80,7 @@ export function junctionEditor({ $, world, dev }) {
       const li = document.createElement('li'), b = document.createElement('button')
       li.textContent = `${r.k || r.nid} hörn ${r.i}: ${r.what}`
       b.type = 'button'; b.textContent = 'Visa'
-      b.addEventListener('click', () => { world().junctionGo(r.nid); setTimeout(load, 1800) })
+      b.addEventListener('click', () => go(r.nid))
       li.append(b); ol.append(li)
     }
   }
@@ -86,10 +116,20 @@ export function junctionEditor({ $, world, dev }) {
     j.move = [0, 0]
     apply(); save(true)
   })
-  $('#jefollow').addEventListener('click', () => { say(''); load(); listTight() })
+  $('#jefollow').addEventListener('click', () => { pin = null; say(''); load(); listTight() })
+  $('#jeprev').addEventListener('click', () => step(-1))
+  $('#jenext').addEventListener('click', () => step(1))
+  $('#jelist').addEventListener('change', () => go($('#jelist').value))
   $('#jeclose').addEventListener('click', () => dlg.close())
   return {
-    open() { if (!dev) return; say(''); load(); listTight(); dlg.show() },
+    open() { if (!dev) return; say(''); fillList(); load(); listTight(); dlg.show() },
+    // its own page: the first junction (or the one the URL names, korsningar=K12), the dialog the page's panel
+    page(k) {
+      document.body.classList.add('jedpage')
+      $('#jepage').hidden = true; $('#jeback').hidden = false; $('#jeclose').hidden = true
+      fillList(); listTight(); dlg.show()
+      go((list.find(r => r.kid.toLowerCase() === String(k).toLowerCase()) ?? list[0])?.nid)
+    },
     close() { dlg.close() },
   }
 }
