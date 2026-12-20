@@ -156,9 +156,33 @@ describe('the main map\'s junctions', () => {
     }
     const k248 = nodeShape(N, 'n415').corners.find(c => c.from === 's468' && c.to === 's516')
     expect(kinkOf(k248.pts)).toBeLessThan(20)
-    // (before: 12 corners over 25°; what is left are acute forks and a four-way crossing at a slant)
+    // (before: 12 corners over 25°, then 9 with the acute forks; drawn as cubics in finer steps, none)
     const kinked = junctions.flatMap(nd => (nodeShape(N, nd.id).corners ?? []).filter(c => kinkOf(c.pts) > 25).map(c => `${nd.id} ${c.from}->${c.to}`))
-    expect(kinked.length).toBeLessThan(11)
+    expect(kinked.length).toBeLessThan(3)
+  })
+
+  test('the ground round them lies level with them, out to their platform (roadland.js platformsOf)', () => {
+    // (roads and roundabouts had the ground shaped to them, a junction's corners did not: between its roads the land
+    // stood as it was, over the asphalt or under it, and the grass came in round the corners. K238, n135: the natural
+    // ground 4.7 by one corner, the junction 3.5)
+    const nd = N.nodes.n135
+    for (const [x, z] of [[945, 529], [930, 525], [935, 535]]) expect(Math.abs(L.height(x, z) - nd.y)).toBeLessThan(.2)
+  })
+
+  test('their kerb corners leave a road and run into the next along them, not at an angle', () => {
+    // (the angle between a corner's first step and its road where it leaves it, and its last step and the next road: a
+    // quadratic's one control point, pulled back so it would not hook across a slip road, or left where the edges did not
+    // meet, put a cusp there, the grass reaching in to the lane line round it: 27° at K238 (n135) and K196 (n242), and
+    // 66 corners over 30° on the map. What is left are the noses of wedges between two roads at a sharp angle)
+    const ang = (u, v) => Math.acos(Math.min(1, Math.abs(u[0] * v[0] + u[1] * v[1]) / (Math.hypot(...u) * Math.hypot(...v) || 1))) * 180 / Math.PI
+    const along = (sg, p) => { const r = nearestOn(sg.pts, p), a = sg.pts[r.i], b = sg.pts[r.i + 1]; return [b[0] - a[0], b[1] - a[1]] }
+    const off = c => {
+      const p = c.pts, n = p.length
+      return Math.max(ang([p[1][0] - p[0][0], p[1][1] - p[0][1]], along(N.segs[c.from], p[0])), ang([p[n - 1][0] - p[n - 2][0], p[n - 1][1] - p[n - 2][1]], along(N.segs[c.to], p[n - 1])))
+    }
+    const all = junctions.flatMap(nd => (nodeShape(N, nd.id).corners ?? []).filter(c => c.pts.length > 2).map(c => ({ id: nd.id, c, a: off(c) })))
+    for (const id of ['n135', 'n242']) for (const { c, a } of all.filter(x => x.id === id)) expect([c.from, c.to, a < 10]).toEqual([c.from, c.to, true])
+    expect(all.filter(x => x.a > 30).length).toBeLessThan(25)
   })
 
   test('their kerb corners are rounded wide enough for a truck', () => {

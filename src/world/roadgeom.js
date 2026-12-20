@@ -24,6 +24,8 @@ import { TYPES, segsAt, fromNode, lenOf, pointAt, dist, unit } from './roadgraph
 
 export const MAX_TRIM = 22
 const STEP = 1.5
+// the steps a kerb corner's curve is drawn in (a tight one turns through as much as 150°)
+const CORNER_STEPS = 16
 // how far a kerb corner reaches round between two roads, by the road types that meet there (the larger of the two): a
 // truck's turn (corners.js TURN_R round its lane line) keeps on the asphalt round a country road's or a ramp's, a
 // street's in town is tighter
@@ -124,20 +126,32 @@ export function nodeShape(N, nid) {
     ring.push(oL, oR)
     const di = outDir(pr.o.seg, nid, out.trims[pr.o.seg.id]), dq = outDir(pr.q.seg, nid, out.trims[pr.q.seg.id])
     const m = pr.straight ? null : meet([oR[0], oR[1]], di, [qL[0], qL[1]], dq)
-    const K = m && m[0] < 0 && m[1] < 0 ? [oR[0] + di[0] * m[0], oR[1] + di[1] * m[0]] : null
-    // A bend can put the control point outside the two rays of this fan,
-    // folding the corner back across its own triangles. Pull it inside.
-    if (K && k >= 5) {
-      const area = (a, b) => cross2([a[0] - C[0], a[1] - C[1]], [b[0] - C[0], b[1] - C[1]])
-      for (let i = 0; i < 8 && (area(oR, K) < 0 || area(K, qL) < 0); i++) {
-        for (const j of [0, 1]) K[j] = lerp(K[j], (oR[j] + qL[j]) / 2, .5)
+    // (a cubic, its control points on the two edges back towards the node: the kerb leaves o's edge and runs into q's
+    // along them. Where the edges meet behind both ends, at the meeting point's distance (a quadratic's one control point
+    // there), each no further back than the other end lies along its edge; where they do not, a round curve's. Two roads
+    // in line: straight across)
+    let A = null, B = null
+    if (!pr.straight) {
+      const bo = [-di[0], -di[1]], bq = [-dq[0], -dq[1]], span = Math.hypot(qL[0] - oR[0], qL[1] - oR[1])
+      const footQ = (qL[0] - oR[0]) * bo[0] + (qL[1] - oR[1]) * bo[1], footO = (oR[0] - qL[0]) * bq[0] + (oR[1] - qL[1]) * bq[1]
+      let k1 = span * .5, k2 = span * .5
+      if (m && m[0] < 0 && m[1] < 0) { k1 = Math.min(-m[0], Math.max(footQ, 0)); k2 = Math.min(-m[1], Math.max(footO, 0)) }
+      k1 = footQ > 0 ? Math.max(k1, span * .4) : 0; k2 = footO > 0 ? Math.max(k2, span * .4) : 0
+      A = [oR[0] + bo[0] * k1 * 2 / 3, oR[1] + bo[1] * k1 * 2 / 3]; B = [qL[0] + bq[0] * k2 * 2 / 3, qL[1] + bq[1] * k2 * 2 / 3]
+      // A bend can put a control point outside the two rays of this fan,
+      // folding the corner back across its own triangles. Pull it inside.
+      if (k >= 5) {
+        const area = (a, b) => cross2([a[0] - C[0], a[1] - C[1]], [b[0] - C[0], b[1] - C[1]])
+        for (let i = 0; i < 8 && (area(oR, A) < 0 || area(A, B) < 0 || area(B, qL) < 0); i++) {
+          for (const j of [0, 1]) { A[j] = lerp(A[j], (oR[j] + qL[j]) / 2, .5); B[j] = lerp(B[j], (oR[j] + qL[j]) / 2, .5) }
+        }
       }
     }
     const curve = []
-    for (let s = 1; s < 10; s++) {
-      const t = s / 10, u = 1 - t
-      const x = K ? u * u * oR[0] + 2 * u * t * K[0] + t * t * qL[0] : lerp(oR[0], qL[0], t)
-      const z = K ? u * u * oR[1] + 2 * u * t * K[1] + t * t * qL[1] : lerp(oR[1], qL[1], t)
+    for (let s = 1; s < CORNER_STEPS; s++) {
+      const t = s / CORNER_STEPS, u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t
+      const x = A ? a * oR[0] + b * A[0] + c * B[0] + d * qL[0] : lerp(oR[0], qL[0], t)
+      const z = A ? a * oR[1] + b * A[1] + c * B[1] + d * qL[1] : lerp(oR[1], qL[1], t)
       curve.push([x, z, lerp(oR[2], qL[2], t)])
     }
     ring.push(...curve)
@@ -210,8 +224,7 @@ function throughShape(out, nd, list, { p, q, ang }, N) {
       return { P: [c0[0] + nP[0] * kP * h, c0[1] + nP[1] * kP * h, c0[2]], dP }
     }
     const corner = x => {
-      const { X, n } = x.e, v = Math.max(0, x.v), E = [C[0] + n[0] * h, C[1] + n[1] * h]
-      const K = [E[0] + X.d[0] * v, E[1] + X.d[1] * v]
+      const { X, n } = x.e, v = Math.max(0, x.v)
       const Q = row[x.sg < 0 ? 0 : 1], qd = outDir(o.seg, nd.id, Math.max(0, trim - 1.5)), end = lenOf(lineOf(X)) - .5, own = lenOf(X.seg.pts) - .5
       let sP = Math.min(v + fi, end), { P, dP } = edgeAt(X, n, sP)
       // (the control point where the through road's edge, as it runs at P, meets the arm's edge: on a road that curves
@@ -228,16 +241,25 @@ function throughShape(out, nd, list, { p, q, ang }, N) {
         ;({ P, dP } = edgeAt(X, n, sP))
       }
       x.sP = sP
-      const pts = [P], back = [-dP[0], -dP[1]]
-      if (mk && mk[0] > 0 && mk[1] > 0) {
-        // (and no further back than Q itself lies: where P could not go out far enough, its segment too short, a control
-        // point behind Q would turn the curve back towards the node before it went out to Q)
-        const k = Math.max(0, Math.min(mk[0], (Q[0] - P[0]) * back[0] + (Q[1] - P[1]) * back[1]))
-        K[0] = P[0] + back[0] * k; K[1] = P[1] + back[1] * k
-      }
-      for (let s = 1; s < 10; s++) {
-        const f = s / 10, g = 1 - f
-        pts.push([g * g * P[0] + 2 * g * f * K[0] + f * f * Q[0], g * g * P[1] + 2 * g * f * K[1] + f * f * Q[1], lerp(P[2], Q[2], f)])
+      // (a cubic: its first control point on the through road's edge as it runs at P, its second on the arm's edge as it
+      // runs at Q, so the kerb leaves the one and runs into the other along them, never at an angle. Where the two edges
+      // meet (mk) they are where a quadratic's one control point would be, at the meeting point; each no further than the
+      // other end lies along its edge, so the curve never runs back towards the node along either road (a slip road
+      // that curves away, K247: the arm's edge run back from Q met the through road's behind Q). Where the edges do not
+      // meet ahead of both, a round curve's)
+      const pts = [P], back = [-dP[0], -dP[1]], fq = [-qd[0], -qd[1]]
+      const footQ = (Q[0] - P[0]) * back[0] + (Q[1] - P[1]) * back[1], footP = (P[0] - Q[0]) * fq[0] + (P[1] - Q[1]) * fq[1]
+      const span = Math.hypot(Q[0] - P[0], Q[1] - P[1])
+      let k1, k2
+      if (mk && mk[0] > 0 && mk[1] > 0) { k1 = Math.min(mk[0], Math.max(footQ, 0)); k2 = Math.min(mk[1], Math.max(footP, 0)) }
+      else k1 = k2 = span * .5
+      // (at least a good share of the span, so the curve turns evenly, not all at its ends; none where the other end
+      // lies ahead along the edge, not back towards the node, as at a wedge's nose: there any would hook back)
+      k1 = footQ > 0 ? Math.max(k1, span * .4) : 0; k2 = footP > 0 ? Math.max(k2, span * .4) : 0
+      const A = [P[0] + back[0] * k1 * 2 / 3, P[1] + back[1] * k1 * 2 / 3], B = [Q[0] + fq[0] * k2 * 2 / 3, Q[1] + fq[1] * k2 * 2 / 3]
+      for (let s = 1; s < CORNER_STEPS; s++) {
+        const f = s / CORNER_STEPS, g = 1 - f, a = g * g * g, b = 3 * g * g * f, c = 3 * g * f * f, d = f * f * f
+        pts.push([a * P[0] + b * A[0] + c * B[0] + d * Q[0], a * P[1] + b * A[1] + c * B[1] + d * Q[1], lerp(P[2], Q[2], f)])
       }
       pts.push(Q)
       return pts
