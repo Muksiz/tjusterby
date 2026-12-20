@@ -658,3 +658,20 @@ body:not(.dbgmode) .dbgonly,body.dbgmode #shopsec,body.dbgmode #projsec{display:
 .game.walking{--inset:0px;--cover:0px}
 .game.walking .panel{transform:translateX(calc(-100% - 2 * var(--gap)));visibility:hidden;transition:transform .3s ease,visibility 0s .3s}
 .game.walking .showp,.game.walking .hint,.game.walking .follow{display:none}
+
+/* the junction editor (src/junctionedit.js): a panel beside the map, the map still live behind it */
+.jed{position:fixed;left:12px;top:60px;margin:0;width:min(380px,calc(100vw - 24px));max-height:calc(100vh - 80px);overflow:auto;padding:10px 12px;border:1px solid var(--edge);border-radius:14px;background:var(--panel);color:var(--text);font:13px/1.35 Rubik,sans-serif;z-index:1000;box-shadow:0 8px 30px #0006}
+.jed header{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.jed h2{font-size:15px;margin:0}
+.jename{flex:1;opacity:.8;font-size:12px}
+.jed .x{width:30px;height:30px;border:0;border-radius:8px;background:transparent;color:inherit;cursor:pointer}
+.jeplot svg{display:block;width:100%;height:auto;border-radius:8px}
+.jerow{display:flex;align-items:center;gap:6px;margin:6px 0;flex-wrap:wrap}
+.jerow input[type=range]{flex:1;min-width:100px}
+.jed button{padding:6px 9px;border:0;border-radius:8px;background:var(--acc);color:var(--acc-ink);font:600 12px/1.2 Rubik,sans-serif;cursor:pointer}
+.jed button.jemain{background:var(--acc-hi)}
+.jenote{font-size:11px;opacity:.75}
+.jemsg{min-height:1.2em;margin:4px 0;font-size:12px}
+.jed textarea{width:100%;font:11px/1.3 monospace}
+.jetight{margin:4px 0;padding-left:20px;max-height:180px;overflow:auto}
+.jetight button{padding:2px 6px;margin-left:4px}

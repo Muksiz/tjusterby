@@ -112,6 +112,7 @@ bun install
 bun run dev                        # Vite dev server; ?dev for endless resources; /editor.html is the asset editor
 node scripts/trafficbench.cjs [seeds] [stress] [secs] [port]   # traffic score card on the dev server (needs Playwright)
 bun scripts/junctionreview.js [all]  # junction shape review table (docs/intersection-review.md)
+bun scripts/junctionplot.js K196 [radius] [out.svg]   # SVG plot of a junction; --tight [limit] lists tight kerb corners
 bun run build                      # production build into dist/
 bun run preview                    # serve the build
 bun run sim [clicks/s] [ostbanan|googol]   # headless playthrough, prints a timeline of purchases

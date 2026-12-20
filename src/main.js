@@ -1,4 +1,5 @@
 import { debugOn, debugLines, debugFleet, HELD, stressOf } from './debug.js'
+import { junctionEditor } from './junctionedit.js'
 import { TIME_MODES, nextMode, SEASONS, nextSeason, winterAt } from './world/daytime.js'
 import { WEATHER_MODES, nextWeather } from './world/weather.js'
 import '@fontsource/rubik/latin-400.css'
@@ -1138,7 +1139,7 @@ function setDebug() {
   // (folded to start with on a phone, where it would cover most of the map)
   foldDebug(prefs.debugFold ?? matchMedia('(max-width:820px)').matches)
   clearInterval(dbgTimer)
-  if (!on) return
+  if (!on) { $('#jedlg')?.close(); return }
   drawDebug(); dbgTimer = setInterval(drawDebug, 500)
 }
 function drawDebug() {
@@ -1224,6 +1225,9 @@ for (const b of $('#dbgtools').querySelectorAll('[data-sum]')) b.addEventListene
 $('#dbgq').addEventListener('click', () => { world?.debugQueueAll?.(8); drawDebug() })
 $('#dbgff').addEventListener('click', () => { world?.debugStep?.(30, .1); drawDebug() })
 $('#dbgunsum').addEventListener('click', () => { world?.debugUnsummon?.(); drawDebug() })
+// the junction editor (src/junctionedit.js): the junction the tools act on, drawn from above and tuned live
+const jed = junctionEditor({ $, world: () => world, dev: DEV })
+$('#dbgjed').addEventListener('click', () => jed.open())
 // ---------- settings ----------
 // the colour theme: green (the default), light or oled. index.html sets data-theme before the first paint; this keeps it in step
 const THEMES = ['green', 'light', 'oled']

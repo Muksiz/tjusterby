@@ -86,7 +86,7 @@ describe('the carriageway', () => {
 
 describe('the shoulder and the verge', () => {
   const spread = g => { let lo = Infinity, hi = -Infinity; for (let i = 0; i < pos(g).count; i++) { lo = Math.min(lo, pos(g).getZ(i)); hi = Math.max(hi, pos(g).getZ(i)) } return [lo, hi] }
-  const at = (g, x) => { const out = []; for (let i = 0; i < pos(g).count; i++) if (Math.abs(pos(g).getX(i) - x) < 1e-6) out.push([pos(g).getZ(i), pos(g).getY(i)]); return out }
+  const at = (g, x) => { const out = []; for (let i = 0; i < pos(g).count; i++) if (Math.abs(pos(g).getX(i) - x) < 1e-4) out.push([pos(g).getZ(i), pos(g).getY(i)]); return out }
 
   test('reach 2.1 beyond each edge of a road lying on the ground', () => {
     const { edge } = roadSurface(road(), 'vag', { ground: () => 10, thinned: false })
@@ -115,14 +115,19 @@ describe('the shoulder and the verge', () => {
     expect(reach(30)).toBeCloseTo(4.6, 5); expect(reach(60)).toBeCloseTo(4.6, 5)
   })
 
-  test('none where an edge opens onto a junction\'s asphalt beside it, drawn in either side, the other edge as it was', () => {
-    // (the right edge open from 24 to 36: a slip road's mouth)
-    const { edge } = roadSurface(road(), 'vag', { ground: () => 10, taper: [false, false], open: { [-1]: [], 1: [[24, 36]] }, thinned: false })
+  test('none where an edge opens onto a junction\'s asphalt beside it, stopped square at its ends, the other edge as it was', () => {
+    // (the right edge open from 24.7 to 35.3, between samples: a slip road's mouth. Its corners' own shoulders take over
+    // at its ends: drawn in between samples there, the verge left a triangle of bare ground)
+    const { edge } = roadSurface(road(), 'vag', { ground: () => 10, taper: [false, false], open: { [-1]: [], 1: [[24.7, 35.3]] }, thinned: false })
     const right = x => Math.max(...at(edge, x).map(p => p[0])), left = x => Math.min(...at(edge, x).map(p => p[0]))
-    for (const x of [24, 30, 36]) expect(right(x)).toBeCloseTo(2.5, 5)
-    expect(right(22.5)).toBeGreaterThan(2.5); expect(right(22.5)).toBeLessThan(4.6)
-    expect(right(15)).toBeCloseTo(4.6, 5); expect(right(45)).toBeCloseTo(4.6, 5)
+    for (const x of [24.72, 25.5, 30, 34.5, 35.28]) expect(right(x)).toBeCloseTo(2.5, 5)
+    for (const x of [15, 24, 24.7, 35.3, 36, 45]) expect(right(x)).toBeCloseTo(4.6, 5)
     for (const x of [15, 30, 45]) expect(left(x)).toBeCloseTo(-4.6, 5)
+  })
+  test('run on whole to an end that runs into a junction\'s kerb corner, which has its own', () => {
+    const { edge } = roadSurface(road(), 'vag', { ground: () => 10, taper: [true, false], joined: [true, false], thinned: false })
+    const reach = x => Math.max(...at(edge, x).map(p => Math.abs(p[0])))
+    for (const x of [0, 1.5, 3]) expect(reach(x)).toBeCloseTo(4.6, 5)
   })
 })
 

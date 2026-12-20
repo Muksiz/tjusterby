@@ -19,6 +19,7 @@ const SHOULDER = 0xa89c86, VERGE = 0x6f7a4a
 const SHOULDER_W = .5, VERGE_NEAR = .5, VERGE_FAR = 1.6    // widths: the gravel, then the verge's two steps out
 const BRIDGE_UP = .6              // a verge lies down when the deck is this much over the ground (gone by + .8)
 const TOLERANCE = .05            // how far (units) the thinned surface may stray from what every sample would draw
+const OVERLAP = .35               // how far a corner's shoulder runs on over the road's at each end (kerbVerge)
 const TAPER = 3                   // the shoulder and verge draw in over this much at an end that meets a junction
 const BLEND = 6                   // the carriageway's tones (edges, wheel tracks, patches) even out over this much into a junction's
 
@@ -88,10 +89,13 @@ const geometry = out => {
 //   taper: [a, b]: whether the start and the end meet a junction (the shoulder and verge draw in, so they do not lie
 //     over the junction's own asphalt)
 //   open: { [-1]: [[s0, s1], ...], 1: [...] }: where an edge (left -1, right 1) opens onto a junction's asphalt beside it
-//     (roadmesh.js: the node's gaps): no shoulder or verge there, drawn in over TAPER either side
+//     (roadmesh.js: the node's gaps): no shoulder or verge there, stopped square at its ends
+//   joined: [a, b]: whether the start and the end run on into a junction's kerb corner, which has a shoulder and
+//     verge of its own (roadmesh.js drawNode, kerbVerge): there they run on whole to the end, not drawn in over TAPER,
+//     so the two meet with no wedge of bare ground between
 //   thinned: leave out the samples the surface does not need (false: a row of vertices on every sample, for tests)
 // → { road, edge }: the carriageway's and the shoulders' and verges' geometry (edge: null where there are none)
-export function roadSurface(S, type, { ground, taper = [true, true], open = null, thinned = true, tolerance = TOLERANCE } = {}) {
+export function roadSurface(S, type, { ground, taper = [true, true], joined = [false, false], open = null, thinned = true, tolerance = TOLERANCE } = {}) {
   const road = { pos: [], col: [], uv: [], idx: [] }, edge = { pos: [], col: [], uv: [], idx: [] }
   const len = S[S.length - 1].s, dark = type === 'motorvag' ? MOTORWAY : 1
   // a patch of repair: three samples in thirty-seven, as the old country roads have
@@ -119,29 +123,35 @@ export function roadSurface(S, type, { ground, taper = [true, true], open = null
 
   // beside it: from each edge row outwards, the unit vector away from the middle and how far the ground is under it
   const side = (sg, i) => {
-    const [l, r] = S[i].row, e = sg < 0 ? l : r, o = sg < 0 ? r : l
+    const [l, r] = Q[i].row, e = sg < 0 ? l : r, o = sg < 0 ? r : l
     const dx = e[0] - o[0], dz = e[2] - o[2], w = Math.hypot(dx, dz) || 1
     return { e, dx: dx / w, dz: dz / w }
   }
-  // how much of the shoulder and verge there is at a sample: none on a bridge, drawn in at a junction
-  const shares = new Float32Array(S.length).fill(-1)
+  // how much of the shoulder and verge there is at a sample: none on a bridge, drawn in at a junction (not at an end that
+  // runs on into a junction's kerb corner, joined: the corner's own shoulder and verge start there, kerbVerge)
+  let Q = S, shares = new Float32Array(S.length).fill(-1)
   const share = i => {
     if (shares[i] >= 0) return shares[i]
-    const p = S[i], up = p.y - ground(p.x, p.z), t = Math.min(taper[0] ? p.s : Infinity, taper[1] ? len - p.s : Infinity)
-    return shares[i] = clamp01(1 - (up - BRIDGE_UP) / .8) * clamp01(t / TAPER)
+    const p = Q[i], up = p.y - ground(p.x, p.z)
+    const t = Math.min(taper[0] && !joined[0] ? p.s / TAPER : Infinity, taper[1] && !joined[1] ? (len - p.s) / TAPER : Infinity)
+    return shares[i] = clamp01(1 - (up - BRIDGE_UP) / .8) * clamp01(t)
   }
-  // (and on a side where the edge opens onto a junction's asphalt: none in the opening, drawn in over TAPER either side)
-  const opening = (sg, i) => {
+  // (and on a side where the edge opens onto a junction's asphalt: the carriageway's tones evened out over w either side)
+  const opening = (sg, i, w = TAPER) => {
     let k = 1
     for (const [a, c] of open?.[sg] ?? []) {
-      const s = S[i].s, d = s < a ? a - s : s > c ? s - c : 0
-      if (d / TAPER < k) k = d / TAPER
+      const s = Q[i].s, d = s < a ? a - s : s > c ? s - c : 0
+      if (d / w < k) k = d / w
     }
     return k
   }
+  // (the shoulder and verge none at all strictly inside an opening, all of it outside: with samples of their own at its
+  // ends, edgeSamples, they stop square there, where the junction's corners take over. Drawn in between samples 1.5
+  // apart they left a triangle of bare ground)
+  const shut = (sg, i) => (open?.[sg] ?? []).some(([a, c]) => Q[i].s > a + 1e-3 && Q[i].s < c - 1e-3) ? 0 : 1
   const out = (sg, d, dy, tint) => ({
     at: i => {
-      const { e, dx, dz } = side(sg, i), k = share(i) * opening(sg, i), x = e[0] + dx * d * k, z = e[2] + dz * d * k
+      const { e, dx, dz } = side(sg, i), k = share(i) * shut(sg, i), x = e[0] + dx * d * k, z = e[2] + dz * d * k
       // (the verge follows the ground, a hair above it: in a cutting it climbs the bank, on an embankment it dives)
       const y = dy === null ? Math.max(ground(x, z) + .13, e[1] - .6) : e[1] + dy
       return [x, k ? y : e[1] - .012, z]
@@ -154,11 +164,72 @@ export function roadSurface(S, type, { ground, taper = [true, true], open = null
   const R = [edgeCol(1), out(1, SHOULDER_W, -.05, SHOULDER), out(1, SHOULDER_W + VERGE_NEAR, null, VERGE), out(1, SHOULDER_W + VERGE_FAR, null, VERGE)]
   // (one set of samples for all of it, so the shoulders and verges meet the carriageway row for row)
   // (the carriageway and the edges each by their own: the verge follows the ground, which would keep rows the road does not need)
-  for (const [columns, out] of [[middle, road], [L, edge], [R, edge]]) {
-    const set = evaluate(S, columns)
-    grid(S, set, thinned ? thin(S, set, tolerance) : S.map((_, i) => i), out)
+  // (the edges on the samples with the openings' ends added)
+  const E = edgeSamples(S, [...(open?.[-1] ?? []), ...(open?.[1] ?? [])])
+  for (const [columns, out, P] of [[middle, road, S], [L, edge, E], [R, edge, E]]) {
+    if (Q !== P) { Q = P; shares = new Float32Array(P.length).fill(-1) }
+    const set = evaluate(P, columns)
+    grid(P, set, thinned ? thin(P, set, tolerance) : P.map((_, i) => i), out)
   }
   return { road: geometry(road), edge: geometry(edge) }
+}
+
+// S with samples added at each end of the openings (ranges [a, c] along it) and just inside it, their rows and heights
+// between the samples either side
+function edgeSamples(S, ranges) {
+  const len = S[S.length - 1].s, at = [...new Set(ranges.flatMap(([a, c]) => [a, a + .02, c - .02, c]))].filter(s => s > .01 && s < len - .01).sort((x, y) => x - y)
+  if (!at.length) return S
+  const out = []
+  let k = 0
+  for (let i = 0; i < S.length; i++) {
+    while (k < at.length && i > 0 && at[k] < S[i].s) {
+      const a = S[i - 1], b = S[i], s = at[k++]
+      if (s <= a.s + .005 || s >= b.s - .005) continue
+      const f = (s - a.s) / (b.s - a.s), mix = (p, q) => p.map((v, d) => lerp(v, q[d], f))
+      out.push({ x: lerp(a.x, b.x, f), y: lerp(a.y, b.y, f), z: lerp(a.z, b.z, f), s, row: [mix(a.row[0], b.row[0]), mix(a.row[1], b.row[1])] })
+    }
+    out.push(S[i])
+  }
+  return out
+}
+
+// how far out from the asphalt's edge the shoulder and verge reach beside a road of a type (none on a street or cobbles,
+// which have their own kerbs; a dirt road's narrow one, kerbVerge, out from its own .4 of loose edge)
+export const vergeWidth = type => SURFACED.has(type) ? SHOULDER_W + VERGE_FAR : type === 'grus' ? .4 + VERGE_FAR * .6 : 0
+
+// The shoulder and verge outside a kerb that is not a segment's edge: round a junction's corner (roadmesh.js drawNode),
+// a roundabout's flared mouth, or beside a dirt road. pts: [x, z, y] along the kerb; out(i): the unit vector [x, z] away
+// from the asphalt there; ground(x, z) as roadSurface's. narrow: a dirt road's, no gravel and the verge thinner.
+// → the geometry, or null for fewer than two points. Its look is roadSurface's edge (the verge material, M.verge).
+export function kerbVerge(pts, out, ground, { narrow = false } = {}) {
+  if (pts.length < 2) return null
+  // (run on a little past each end, along the kerb, over the road's own shoulder there: the two overlap rather than
+  // meet edge to edge, which left a hairline of ground between them where their directions differ a hair)
+  const ext = (p, q) => { const dx = p[0] - q[0], dz = p[1] - q[1], l = Math.hypot(dx, dz) || 1; return [p[0] + dx / l * OVERLAP, p[1] + dz / l * OVERLAP, p[2]] }
+  const n = pts.length, own = out
+  pts = [ext(pts[0], pts[1]), ...pts, ext(pts[n - 1], pts[n - 2])]
+  out = i => own(Math.min(n - 1, Math.max(0, i - 1)))
+  const S = pts.map(([x, z, y], i) => ({ x, z, y, i }))
+  const w = narrow ? [0, VERGE_NEAR * .6, VERGE_FAR * .6] : [SHOULDER_W, SHOULDER_W + VERGE_NEAR, SHOULDER_W + VERGE_FAR]
+  const col = (d, dy, tint) => ({
+    at: i => {
+      const { x, z, y } = S[i], [nx, nz] = out(i), px = x + nx * d, pz = z + nz * d
+      // (the gravel kept over the ground, which round a junction's corner can rise above the kerb: it lies beyond the
+      // roads' own beds)
+      return [px, dy === null ? Math.max(ground(px, pz) + .13, y - .6) : d > 0 ? Math.max(y + dy, ground(px, pz) + .06) : y + dy, pz]
+    },
+    col: () => rgb(tint),
+    u: d,
+  })
+  const columns = [col(w[2], null, VERGE), col(w[1], null, VERGE), ...(narrow ? [] : [col(w[0], -.05, SHOULDER)]),
+    col(0, -.012, narrow ? VERGE : SHOULDER)]
+  // (far to near where the verge lies left of the way the points run, as a segment's left edge is, else near to far:
+  // either way the strips face up)
+  const m = pts.length >> 1, a = pts[Math.max(0, m - 1)], b = pts[Math.min(pts.length - 1, m + 1)], [ox, oz] = out(m)
+  if ((b[1] - a[1]) * ox - (b[0] - a[0]) * oz < 0) columns.reverse()
+  const g = { pos: [], col: [], uv: [], idx: [] }
+  grid(S, evaluate(S, columns), S.map((_, i) => i), g)
+  return geometry(g)
 }
 
 // A junction's, a roundabout's or a turning circle's asphalt (roadmesh.js) the same as the carriageway's: the asphalt

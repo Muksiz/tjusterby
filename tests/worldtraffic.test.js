@@ -42,6 +42,11 @@ describe('traffic lights', () => {
     expect(pickLights(G, N, roads)).toEqual([['Big', 'Mid'], ['Big', 'Small'], ['Mid2', 'Small']])
     expect(pickLights(G, N, roads, { max: 1 })).toEqual([['Big', 'Mid']])
   })
+  test('none at a junction on the unlit list, though it would qualify', () => {
+    const G = { nodes: [node([0, 0], ['Big', null], ['Mid', null])] }
+    expect(pickLights(G, N, roads, { unlit: [[1, 1]] })).toEqual([])
+    expect(pickLights(G, N, roads, { unlit: [[50, 0]] })).toEqual([['Big', 'Mid']])
+  })
   test('the classes ranked', () => {
     expect(RANK.primary).toBeGreaterThan(RANK.secondary); expect(RANK.secondary).toBeGreaterThan(RANK.tertiary)
   })
@@ -56,5 +61,11 @@ describe.if(existsSync(ROADS))('the main board', () => {
     expect(lights.length).toBeGreaterThanOrEqual(5)
     const ids = new Set(list.map(r => r.id))
     for (const [a, b] of lights) { expect(ids.has(a)).toBe(true); expect(ids.has(b)).toBe(true) }
+  })
+  test('K107, Helsingforsvägen by the short road v1, has none', async () => {
+    const { streetNet, streets } = await import('../src/world/roadgraph.js')
+    const N = JSON.parse(readFileSync(ROADS, 'utf8')), list = streets(N), net = streetNet(N, list)
+    const lit = pickLights(net.graph, N, net.roads ?? list).map(([a, b]) => net.graph.nodes.find(n => !n.ring && n.m.some(m => m.id === a) && n.m.some(m => m.id === b)))
+    expect(lit.some(n => Math.hypot(n.p[0] - 1098, n.p[1] - 659) < 4)).toBe(false)
   })
 })

@@ -4,11 +4,16 @@
 // how big a street is, by OpenStreetMap's class (the biggest of its pieces)
 export const RANK = { trunk: 4, primary: 4, secondary: 3, tertiary: 2 }
 
+// junctions that would get lights by the rule below but do without, [x, z] where the import has them (a junction moved
+// since, junctiontune.js moveNode, keeps that in .from): K107 (Helsingforsvägen and the short road v1 off it) is too
+// small for them, and a few units from K47; K105 (Helsingforsvägen leaving the E18's side) is a bend with a road off it
+export const UNLIT = [[1098, 659], [972, 727]]
+
 // G: the traffic graph (world/roadgraph.js net.graph); N: the network; roads: its streets ({ id, kind, segs }).
 // Returns [[through street, other street]], as world/lights.js reads them: at most max junctions, none closer than
 // apart to another, each where a street of rank 3 or more (secondary and up) meets another of rank 2 or more, at a
-// junction with three ways in at least, off the motorway.
-export function pickLights(G, N, roads, { max = 14, apart = 140 } = {}) {
+// junction with three ways in at least, off the motorway, and none of the unlit.
+export function pickLights(G, N, roads, { max = 14, apart = 140, unlit = UNLIT } = {}) {
   const rank = {}, kind = {}
   for (const r of roads) {
     kind[r.id] = r.kind
@@ -16,7 +21,8 @@ export function pickLights(G, N, roads, { max = 14, apart = 140 } = {}) {
   }
   const cand = []
   for (const n of G.nodes) {
-    if (n.ring) continue
+    const at = N.nodes?.[n.nid]?.from ?? n.p
+    if (n.ring || unlit.some(([x, z]) => Math.hypot(at[0] - x, at[1] - z) < 4)) continue
     // (a street that runs through the junction comes in from both sides)
     const ways = n.m.reduce((a, m) => a + (m.end == null ? 2 : 1), 0)
     const ids = [...new Set(n.m.map(m => m.id))]

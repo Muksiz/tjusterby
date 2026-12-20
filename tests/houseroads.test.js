@@ -7,6 +7,8 @@ import { mainMap, mainTown, restoreMap } from './mainmap.js'
 import { TYPES, nearestOn } from '../src/world/roadgraph.js'
 import { plantChunk, houseGrid, CROWN, ALPHA_FOREST } from '../src/world/forest.js'
 import { MAPS } from '../src/world/scale.js'
+import { movedPlaces } from '../src/world/junctiontune.js'
+import { MOVED_NEAR } from '../src/world/townplan.js'
 
 afterAll(restoreMap)
 
@@ -42,7 +44,10 @@ describe('houses, trees, and widened roads', () => {
       }
       return on
     }
-    expect(check(H.map(([kind, x, z, w, d, , a]) => ({ kind, x, z, w, d, a })), 'file')).toEqual([])
+    // (the file's houses near a road the game moves off the import's line, roadclear.js, are stepped off it as the game
+    // lays them out, townplan.js offMovedRoads: checked with the town's below)
+    const moved = movedPlaces(M.N), byMoved = h => moved.some(([x, z]) => Math.hypot(h.x - x, h.z - z) < MOVED_NEAR)
+    expect(check(H.map(([kind, x, z, w, d, , a]) => ({ kind, x, z, w, d, a })).filter(h => !byMoved(h)), 'file')).toEqual([])
     const town = mainTown(M)
     expect(check(town.houses, 'town')).toEqual([])
     expect(check(town.oldPorvooHouses, 'oldPorvoo')).toEqual([])
