@@ -1,5 +1,5 @@
-// The intro film's drive (src/film/route.js) on the real map: the 745 along the old Helsinki road, left onto
-// Tjusterbyvägen, left onto Storkärrsvägen and into the farm's drive, its speeds, gears and shots.
+// The intro film's drive (src/film/route.js) on the real map: the 745 from Hindhår along Kungsvägen, right onto
+// Tjusterbyvägen, right onto Storkärrsvägen and into the farm's drive, its speeds, gears and shots.
 import './canvas-stub.js'
 import { afterAll, describe, expect, test } from 'bun:test'
 import { streetPath, filmRoute, drive, gearbox, filmShots, routeAt, sNear, timeAt, LEGS, SPEED, GEARS, RPM, BREAK_SHORT, HOLD } from '../src/film/route.js'
@@ -47,7 +47,7 @@ describe('the film', () => {
     for (let t = 0; t < D.dur; t += .5) { const r = G.rpm(t); expect(r).toBeGreaterThan(RPM.idle * .6); expect(r).toBeLessThanOrEqual(RPM.top + 1) }
   })
   test('the shots: in order through the drive, about a minute in all, the last holding on the car after the breakdown', () => {
-    expect(shots.map(s => s.name)).toEqual(['hesa', 'turn1', 'tjusterby', 'turn2', 'farm'])
+    expect(shots.map(s => s.name)).toEqual(['hindhar', 'kungsvagen', 'turn1', 'tjusterby', 'turn2', 'farm'])
     for (let i = 0; i < shots.length; i++) {
       const [a, b] = shots[i].time
       expect(b - a).toBeGreaterThan(4)
@@ -59,8 +59,10 @@ describe('the film', () => {
     const last = shots[shots.length - 1], tBreak = timeAt(D, R.len - BREAK_SHORT)
     expect(tBreak).toBeGreaterThan(last.time[0]); expect(last.time[1]).toBeCloseTo(D.dur + HOLD)
     // (each turn is in its shot)
-    expect(timeAt(D, sNear(R, LEGS[0].to))).toBeGreaterThan(shots[1].time[0]); expect(timeAt(D, sNear(R, LEGS[0].to))).toBeLessThan(shots[1].time[1])
-    expect(timeAt(D, sNear(R, LEGS[1].to))).toBeGreaterThan(shots[3].time[0]); expect(timeAt(D, sNear(R, LEGS[1].to))).toBeLessThan(shots[3].time[1])
+    expect(timeAt(D, sNear(R, LEGS[0].to))).toBeGreaterThan(shots[2].time[0]); expect(timeAt(D, sNear(R, LEGS[0].to))).toBeLessThan(shots[2].time[1])
+    expect(timeAt(D, sNear(R, LEGS[1].to))).toBeGreaterThan(shots[4].time[0]); expect(timeAt(D, sNear(R, LEGS[1].to))).toBeLessThan(shots[4].time[1])
+    // (it fades in on the car already going)
+    expect(D.at(shots[0].time[0]).v).toBeGreaterThan(8)
     // (the fixed cameras over open ground or a road, never under it)
     for (const s of shots) if (s.cam) expect(s.cam[1]).toBeGreaterThan(M.L.height(s.cam[0], s.cam[2]) + 1)
   })

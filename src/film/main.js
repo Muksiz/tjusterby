@@ -1,12 +1,13 @@
 // The intro film (intro.html): the title cards on black while the map loads, then a winter night on the real map with
-// no traffic and no lights in the houses, and an old Volvo 745 driving along the old Helsinki road, left onto
-// Tjusterbyvägen, left onto Storkärrsvägen and into the farm's drive (world/homestead.js), where its engine gives up
+// no traffic and no lights in the houses, and an old maroon Volvo 745 driving from Hindhår along Kungsvägen, right onto
+// Tjusterbyvägen, right onto Storkärrsvägen and into the farm's drive (world/homestead.js), where its engine gives up
 // with a bang and smoke from under the bonnet. Then it cuts to the game (index.html) and its own loading screen. The
 // drive, its gears and its shots are worked out in route.js; the diesel is diesel.js. "Hoppa över" goes straight to the game.
 import '@fontsource/inter/500.css'
 import { createWorld } from '../world/index.js'
 import { raggCar } from '../assets/vehicles/raggare.js'
 import { standardMat } from '../world/material.js'
+import { MAT } from '../world/kit.js'
 import { engineAudio, sfx } from '../sound.js'
 import { titleFrame, TITLE_TOTAL } from '../intro/state.js'
 import { filmRoute, drive, gearbox, filmShots, routeAt, timeAt, BREAK_SHORT, HOLD, SPEED } from './route.js'
@@ -14,6 +15,8 @@ import { createDiesel } from './diesel.js'
 
 const $ = s => document.querySelector(s)
 const titleText = $('#title-text'), titleScreen = $('#title-screen'), veil = $('#fade-veil'), loading = $('#loading')
+// the 745's paint: maroon, faded
+const MAROON = 0x6b2526
 // how long the fade up from black takes once the first shot starts
 const FADE_IN = 2.2
 
@@ -61,11 +64,13 @@ function run(world) {
   // the car: the raggare's 745 (raggare.js), in its dark blue
   const car = raggCar('volvo', { pick: a => a[0] })
   // (its paint and the rest on materials of their own that the winter leaves clear: no snow on the bonnet or the glass,
-  // winter.js; MAT.vcShiny, which the parked cars share, has its snow already)
+  // winter.js; MAT.vcShiny, which the parked cars share, has its snow already). The paint a maroon whose clear coat
+  // has gone: dull, not shiny
   car.traverse(o => {
     // (the body's: vertex coloured, not glowing; the lamps keep theirs)
     if (!o.isMesh || !o.material?.isWorldStandardMaterial || !o.material.vertexColors || o.material.emissive?.getHex()) return
-    const m = standardMat({ vertexColors: true, roughness: .32, metalness: .25, color: o.material.color })
+    const paint = o.material !== MAT.vcShiny
+    const m = paint ? standardMat({ vertexColors: true, roughness: .72, metalness: .05, color: MAROON }) : standardMat({ vertexColors: true, roughness: .32, metalness: .25 })
     m.userData.noSnow = true
     o.material = m
   })

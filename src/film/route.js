@@ -1,13 +1,13 @@
-// The intro film's drive (intro.html, src/film/main.js): the 745's way along the old Helsinki road, left onto
-// Tjusterbyvägen, left onto Storkärrsvägen and into the farm's drive (world/homestead.js), as one smoothed line on the
+// The intro film's drive (intro.html, src/film/main.js): the 745's way from Hindhår along Kungsvägen, right onto
+// Tjusterbyvägen, right onto Storkärrsvägen and into the farm's drive (world/homestead.js), as one smoothed line on the
 // map's road network; how fast it goes along it (slower through the turns, to a stop on the drive), in which gear, and
 // when it shifts. No DOM, no three.js: tests/film.test.js drives it on the real map.
 import { HOMESTEAD } from '../world/homestead.js'
 
 // the legs: each street, from where on it to where (map units, [x, z]); each leg starts where the one before ends
 export const LEGS = [
-  { street: 'Helsingforsvägen', from: [700, 912], to: [972, 727] },
-  { street: 'Tjusterbyvägen', from: [972, 727], to: [941, 529] },
+  { street: 'Kungsvägen', from: [503, 247], to: [958, 413] },
+  { street: 'Tjusterbyvägen', from: [958, 413], to: [941, 529] },
   { street: 'Storkärrsvägen', from: [941, 529], to: [886.5, 534.5] },
   // (the drive in to the farm, lots.js: it stops on it, short of the lot)
   { street: 'Storkärrs gård', from: [886.5, 534.5], to: [HOMESTEAD.drive.end[0] + 1.6, HOMESTEAD.drive.end[1] - 4.6] },
@@ -212,15 +212,17 @@ export function filmShots(R, D) {
   const sJ1 = sNear(R, LEGS[0].to), sJ2 = sNear(R, LEGS[1].to), sJ3 = sNear(R, LEGS[2].to)
   const span = (a, b) => [timeAt(D, a), timeAt(D, b)]
   return [
-    // the old Helsinki road: the car comes towards a camera low at the road's edge (nothing stands on a road to hide
-    // it), its lights in the snow, and goes past
-    { name: 'hesa', time: span(sJ1 - 235, sJ1 - 150), cam: beside(R, sJ1 - 165, 0, -3.2, 1.5) },
-    // left onto Tjusterbyvägen: from up the road it turns onto, the car turning towards the camera
-    { name: 'turn1', time: span(sJ1 - 55, sJ1 + 14), cam: beside(R, sJ1 + 34, 0, .5, 4.5) },
+    // out of Hindhår along Kungsvägen, already going: a camera low at the road's edge (nothing stands on a road to hide
+    // it), the car coming towards it, its lights in the snow, and going past
+    { name: 'hindhar', time: span(150, 225), cam: beside(R, 212, 0, -3.2, 1.5) },
+    // further along, from behind
+    { name: 'kungsvagen', time: span(sJ1 - 190, sJ1 - 130), chase: { dist: 11, phi: 1.3, swing: .35 } },
+    // right onto Tjusterbyvägen: from down the road it turns onto, the car turning towards the camera
+    { name: 'turn1', time: span(sJ1 - 50, sJ1 + 14), cam: beside(R, sJ1 + 34, 0, -.5, 7) },
     // Tjusterbyvägen, from behind
-    { name: 'tjusterby', time: span(sJ2 - 150, sJ2 - 85), chase: { dist: 11, phi: 1.3, swing: .35 } },
-    // left onto Storkärrsvägen, from high over the junction
-    { name: 'turn2', time: span(sJ2 - 36, sJ2 + 18), cam: beside(R, sJ2, 0, -5, 15) },
+    { name: 'tjusterby', time: span(sJ2 - 85, sJ2 - 40), chase: { dist: 11, phi: 1.3, swing: -.3 } },
+    // right onto Storkärrsvägen, from high over the junction
+    { name: 'turn2', time: span(sJ2 - 30, sJ2 + 18), cam: beside(R, sJ2, 0, 5, 15) },
     // the last bit along Storkärrsvägen and into the drive, the farm ahead, until it stops, and the smoke
     { name: 'farm', time: [timeAt(D, sJ3 - 32), D.dur + HOLD], chase: { dist: 12, phi: 1.24, swing: -.2 } },
   ]
