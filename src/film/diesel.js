@@ -55,6 +55,36 @@ function tickBuffers(ctx) {
   })
 }
 
+// The clank as it locks, after a recording of an engine seizing: three hard metal hits in a tenth of a second and a
+// little (the parts slamming together), each ringing at the block's own pitches, most round 650 and 740 Hz, with a
+// bright edge of noise up to some 8 kHz, then dying away within about a tenth of a second more. Almost nothing low
+const LOCK_HITS = [[0, .75], [.062, .95], [.104, 1]], LOCK_RING = [[330, .02, .75], [648, .022, 1], [738, .018, .8], [1310, .014, .95], [1650, .012, .7], [2050, .009, .6], [3400, .006, .45]]
+let lockBuf = null
+function lockBuffer(ctx) {
+  if (lockBuf?.sampleRate === ctx.sampleRate) return lockBuf
+  let seed = 23
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
+  const sr = ctx.sampleRate, n = Math.round(sr * .32), b = ctx.createBuffer(1, n, sr), d = b.getChannelData(0)
+  for (const [at, amp] of LOCK_HITS) {
+    const i0 = Math.round(at * sr), ph = rnd() * 6.28
+    let hp = 0, prev = 0, l1 = 0, l2 = 0
+    for (let i = 0; i < n - i0; i++) {
+      const t = i / sr, att = 1 - Math.exp(-t / .0004)
+      let v = 0
+      for (const [f, tau, g] of LOCK_RING) v += Math.sin(2 * Math.PI * f * t + ph * g) * Math.exp(-t / tau) * g
+      // (the bright edge: noise, its lows taken off by a simple high pass and its very top by two low passes)
+      const w = (rnd() * 2 - 1) * Math.exp(-t / .006)
+      hp = .82 * (hp + w - prev); prev = w
+      l1 += (hp - l1) * .5; l2 += (l1 - l2) * .5
+      d[i0 + i] += (v * .5 + l2 * 2.2) * att * amp
+    }
+  }
+  let peak = 0
+  for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(d[i]))
+  for (let i = 0; i < n; i++) d[i] /= peak
+  return (lockBuf = b)
+}
+
 export function createDiesel({ ctx, out, noise }) {
   const now = () => ctx.currentTime
   const master = ctx.createGain()
@@ -126,7 +156,7 @@ export function createDiesel({ ctx, out, noise }) {
     },
     // The engine seizes (from no cooling, as a recording of a small petrol engine seizing does it): the revs sag by a
     // fifth over SEIZE.sag seconds as it tightens, then it labours, the firings heavier and further apart and uneven,
-    // for SEIZE.labour more, down to SEIZE.last of the revs, and on the last firing it locks: a short hard knock and at
+    // for SEIZE.labour more, down to SEIZE.last of the revs, and on the last firing it locks: a metallic clank and at
     // once no sound at all. Returns the seconds until it locks.
     seize() {
       if (dead) return 0
@@ -148,16 +178,11 @@ export function createDiesel({ ctx, out, noise }) {
       }
       // the lock: everything gone at once, in a few milliseconds
       for (const g of [master.gain, tickGain.gain]) { const v = g.value; g.cancelScheduledValues(t); g.setValueAtTime(v, t); g.setValueAtTime(v, lock); g.setTargetAtTime(0, lock + .008, .004) }
-      // (the knock as it locks: a short dull thud with a hard edge)
-      const k = ctx.createOscillator(), kg = ctx.createGain()
-      k.type = 'triangle'; k.frequency.setValueAtTime(150, lock); k.frequency.exponentialRampToValueAtTime(55, lock + .06)
-      kg.gain.setValueAtTime(0, lock); kg.gain.linearRampToValueAtTime(.5 * lastLevel, lock + .004); kg.gain.exponentialRampToValueAtTime(.001, lock + .09)
-      k.connect(kg).connect(out); k.start(lock); k.stop(lock + .1)
-      const c = ctx.createBufferSource(), cf = ctx.createBiquadFilter(), cg = ctx.createGain()
-      c.buffer = noise; cf.type = 'bandpass'; cf.frequency.value = 1400; cf.Q.value = 1.2
-      cg.gain.setValueAtTime(.4 * lastLevel, lock); cg.gain.exponentialRampToValueAtTime(.001, lock + .03)
-      c.connect(cf).connect(cg).connect(out); c.start(lock); c.stop(lock + .04)
-      for (const n of [src, air, hiss]) n.stop(lock + .06)
+      // (the knock as it locks: lockBuffer, a metallic clank)
+      const kn = ctx.createBufferSource(), kg = ctx.createGain()
+      kn.buffer = lockBuffer(ctx); kg.gain.value = .9 * lastLevel
+      kn.connect(kg).connect(out); kn.start(lock)
+      for (const s of [src, air, hiss]) s.stop(lock + .06)
       return lock - t
     },
     stop() { if (!dead) { dead = true; master.gain.setTargetAtTime(0, now(), .1); src.stop(now() + .5); air.stop(now() + .5); hiss.stop(now() + .5) } },
