@@ -57,7 +57,7 @@ describe('vehicle assets', () => {
     // (parked: the two, each car in both, the paint with its colour)
     const g = carParts([{ x: 0, y: 0, z: 0, color: 0xc8312a }, { x: 5, y: 0, z: 0, color: 0x2f6fb3 }])
     // (each model's paint, coloured, and its rest, not; the two cars between them)
-    expect(g.children.length).toBe(8); expect(g.children.filter((m, k) => k % 2 === 0).reduce((t, m) => t + m.count, 0)).toBe(2)
+    expect(g.children.length).toBe(10); expect(g.children.filter((m, k) => k % 2 === 0).reduce((t, m) => t + m.count, 0)).toBe(2)
     expect(g.children.some((m, k) => k % 2 === 0 && m.instanceColor)).toBe(true); expect(g.children.some((m, k) => k % 2 === 1 && m.instanceColor)).toBe(false)
     // (a parked car has its lamps' glass, unlit, where the traffic's lamps go: no holes in its nose and tail)
     const parked = box(carParkedGeo)
@@ -80,7 +80,7 @@ describe('vehicle assets', () => {
     const count = Object.fromEntries(Object.keys(CARS).map(k => [k, n(CARS[k])]))
     expect(Object.values(count).reduce((a, b) => a + b, 0)).toBe(400)
     // (each model about its share: the Oktania .3 × .53, the Bassat and the Busaru .7 × .4, the Baris .3 × .47 + .7 × .2)
-    const share = { oktania: .3 * .53, bassat: .7 * .4, busaru: .7 * .4, baris: .3 * .47 + .7 * .2 }
+    const share = { oktania: .3 * .25, bassat: .7 * .43, busaru: .7 * .43, baris: .3 * .33 + .7 * .14, betta: .3 * .42 }
     for (const k of Object.keys(share)) expect(Math.abs(count[k] / 400 - share[k])).toBeLessThan(.08)
     expect(carParts(items).children.map(m => m.count)).toEqual(g.children.map(m => m.count))
   })
@@ -112,10 +112,25 @@ describe('vehicle assets', () => {
       expect(lampSet(mi, old)).toBeGreaterThanOrEqual(0)
     }
     expect(Math.abs(halo - led) / (halo + led)).toBeLessThan(.08)
-    expect([...seen].sort()).toEqual(['baris-led', 'baris-old', 'bassat-led', 'busaru-led', 'oktania-old'])
+    expect([...seen].sort()).toEqual(['baris-led', 'baris-old', 'bassat-led', 'betta-old', 'busaru-led', 'oktania-old'])
     // (a lamp mesh for each model and lamp it comes with, no more)
-    expect(LAMP_SETS.length).toBe(5)
+    expect(LAMP_SETS.length).toBe(6)
   })
+  test("the Betta: an old saloon with halogens, the commonest of the old cars, then the Baris, then the Oktania", async () => {
+    const { CARS, ROAD_MODELS, roadModel } = await import('../src/assets/vehicles/car.js')
+    const box = g => new THREE.Box3().setFromBufferAttribute(g.attributes.position)
+    const B = CARS.betta, all = box(B.paint).union(box(B.rest)), size = all.getSize(new THREE.Vector3())
+    expect(size.x).toBeGreaterThan(3.5); expect(size.x).toBeLessThan(4.5); expect(all.min.y).toBeCloseTo(0, 1)
+    expect(box(B.lamps.front).min.x).toBeGreaterThan(all.max.x - .5); expect(box(B.lamps.rear).max.x).toBeLessThan(all.min.x + .5)
+    const i = ROAD_MODELS.findIndex(m => m.name === 'betta')
+    expect(ROAD_MODELS[i].M).toBe(B); expect(ROAD_MODELS[i].led).toBe(0)
+    // (the old cars, as the traffic picks them: the Betta most often, the Oktania least, but not rarely)
+    const n = { oktania: 0, baris: 0, betta: 0 }
+    for (let k = 0; k < 1000; k++) n[ROAD_MODELS[roadModel(true, (k + .5) / 1000)].name]++
+    expect(n.betta).toBeGreaterThan(n.baris); expect(n.baris).toBeGreaterThan(n.oktania); expect(n.oktania).toBeGreaterThan(200)
+    expect(n.oktania + n.baris + n.betta).toBe(1000)
+  })
+
   test("the airliner (Tinkercad): on its wheels, nose to +x; red on the left wingtip, green on the right; its gear folds up; strobes and beacons flash", () => {
     // (its meshes' bounds: the glows round the lamps are sprites, not counted)
     const meshBox = o => { o.updateMatrixWorld(true); const b = new THREE.Box3(); o.traverse(m => m.isMesh && m.visible && o.visible && b.expandByObject(m)); return b }
