@@ -130,10 +130,11 @@ function servers(e, odd) {
         .multiplyScalar(0.5 + (odd ? 0.35 * E(u, 0.08, 0.79) * thump : 0) + 0.25 * cos(t * 5 + i * 13)),
     )
     if (odd) {
-      const z = 8 - 46.14 * u
-      rows.scale.z = 1 + u * 0.85
+      // Brake before the chair so the last few frames do not rush past it.
+      const k = u + 0.42 * u * u * (1 - u)
+      rows.scale.z = 1 + k * 0.85
       chair.rotation.y = 0.35
-      shot(cam, [0.141 * sin(u * tau), 1.416 - 0.49 * u, z], [0, 1.07, -43], 46 - 13 * u)
+      shot(cam, [0.11 * sin(k * tau), 1.416 - 0.49 * k, 8 - 45.4 * k], [0, 1.07, -43], 46 - 13 * k)
     } else shot(cam, [-10 + u * 17, 4.87 - 2 * E(u), 17.57 - 2 * u], [2 + u * 1.117, 1.1, 8], 49)
   }
 }

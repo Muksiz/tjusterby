@@ -8,7 +8,6 @@ import {
   wear,
   bin,
   bench,
-  crate,
   barrel,
   bucket,
   cone,
@@ -42,7 +41,6 @@ import {
   tube,
   hoop,
   form,
-  light,
   lit,
   finish,
   surfaceMat,
@@ -57,7 +55,6 @@ import {
   oak,
 } from '../art/workshop.js'
 
-const box = new T.BoxGeometry()
 
 function spruces(p, area, n, h = [6, 12], seed = 3, y = 0) {
   const rand = rng(seed)
@@ -201,39 +198,7 @@ function bovine(p, env) {
 }
 
 function blockade(p, env) {
-  // placards, cones, a burning oil drum, bales across the slip and the fields beyond
-  const placards = [
-    ['RÖR INTE ÅKERN', -2.4, -4.0],
-    ['VI ODLAR, NI ÅKER', 1.2, 4.75],
-  ]
-  for (const [words, x, z] of placards) {
-    const q = node(p, x, 0, z)
-    q.rotation.y = PI / 2 + (z > 0 ? 0.25 : -0.2)
-    for (const s of [-0.65, 0.65]) rod(q, oak, 0.035, [s, 0, -0.04], [s, 1.5, -0.04])
-    slab(q, 0xd9d2bc, 0, 1.3, -0.01, 1.75, 0.55, 0.035)
-    type(q, words, 1.7, 0.43, 0, 1.3, 0.012, '#8a1c14', '#d9d2bc')
-  }
-  for (const [cx, cz] of [
-    [3.5, 3.2],
-    [3.1, 1.6],
-    [3.6, -0.2],
-    [3.2, -1.9],
-    [3.7, -3.5],
-  ])
-    cone(p, cx, cz, 0.06)
-  const drumAt = node(p, -0.4, 0.06, -3.2)
-  barrel(drumAt, 0, 0, 0, 0x4a3028, 0.32, 0.85)
-  const glow = mist(drumAt, 0xff7a22, 0, 1.05, 0, 0.9, 1.0, 0.56)
-  glow.material.blending = T.AdditiveBlending
-  const lamp = light(drumAt, 0xff6a14, 5.2, 0, 1.2, 0)
-  const tongues = range(9, (i) => oval(drumAt, lit(i % 2 ? 0xff8a22 : 0xffc45a, 1.55), 0.15 * sin(i * 2.4), 0.95, 0.15 * cos(i * 2.4), 0.05, 0.17, 0.05))
-  env.tick.push((t) => {
-    tongues.forEach((f, i) => (f.scale.y = 0.14 + 0.08 * sin(t * 11 + i * 2)))
-    lamp.intensity = 5.2 + 1.2 * sin(t * 17)
-  })
-  crate(p, 0.4, 0.06, -2.7, 0.45, 0.4)
-  drum(p, red, 0.4, 0.66, -2.7, 0.07, 0.3)
-  drum(p, steel, 0.4, 0.84, -2.7, 0.055, 0.07)
+  // only the tractors on the road; bales, barns and crows in the fields beyond
   for (let i = 0; i < 24; i++)
     hayBale(p, -6 - 11 * i - 4 * sin(i), (i % 2 ? 1 : -1) * (19 + 7 * cos(i * 3)), i)
   barn(p, -46, 27, 0.5)
@@ -332,7 +297,7 @@ function feast(p, env) {
 
 function carpark(p, env) {
   const rand = rng(44)
-  // more cars in their bays, kerbs, planters, bins, benches and the litter of a day's trade
+  // more cars in their bays. Nothing stands in front of the stores, as in the game
   for (const [i, [bay, z]] of [
     [-10, 4.6],
     [-6, -7.6],
@@ -346,31 +311,9 @@ function carpark(p, env) {
     car.position.set(bay * 2.7 + 1.35, 0.03, z)
     car.rotation.y = PI / 2 + 0.03 * sin(i * 5)
   }
-  const concrete = surfaceMat(0x8f8c84, 'stucco', 3, 0.9, 0.01)
-  slab(p, concrete, 0, 0.09, -20.6, 70, 0.16, 2.2)
-  for (let x = -30; x <= 30; x += 7.5) {
-    slab(p, concrete, x, 0.36, -20.4, 1.5, 0.45, 0.8, 0.05)
-    shrub(p, x, -20.4, 0.45, 0x38522a, 0.55)
-    drum(p, iron, x + 2.2, 0.5, -19.7, 0.07, 1)
-    drum(p, lit(0xd9b56a, 0.8), x + 2.2, 0.94, -19.7, 0.075, 0.08)
-  }
-  for (const x of [-18, -4.5, 12]) bin(p, x, -20, 0x3d5a45, 0.17)
-  bench(p, -13.5, -20.6, 0, 0.17)
-  bench(p, 17.5, -20.6, 0, 0.17)
-  bicycle(p, -10.4, -20.5, 0.1, 0.17)
-  bicycle(p, -9.6, -20.5, 0.05, 0.17, 0x7a2a28)
-  // pallets and compost sacks outside the builders' merchant
-  for (let i = 0; i < 5; i++) slab(p, 0x9a7646, 6.2 + (i % 2) * 0.05, 0.25 + i * 0.14, -20.6, 1.2, 0.11, 0.9)
-  for (let i = 0; i < 8; i++) slab(p, i % 2 ? 0x2f5a3a : 0x6a4a2c, 9 + (i % 4) * 0.62, 0.32 + Math.floor(i / 4) * 0.24, -20.6, 0.58, 0.22, 0.85, 0.1)
-  // manholes, puddles, litter and grit
+  // manholes and grit
   for (let i = 0; i < 9; i++) drum(p, iron, -18 + rand() * 36, 0.031, -12 + rand() * 24, 0.34, 0.006)
-  instances(p, box, finish(0xc9c4b4, 0.9), 90, (o) => {
-    o.position.set(-20 + rand() * 40, 0.035, -18 + rand() * 33)
-    o.scale.set(0.05 + rand() * 0.1, 0.006, 0.04 + rand() * 0.07)
-    o.rotation.y = rand() * 3
-  })
   stones(p, [-24, 24, -19, 16], 700, { r: 0.018, color: 0x55565a, y: 0.02 })
-  for (const x of [-27, -24.6, -22.2]) flagpole(p, x, -19.4, 8)
   env.tick.push(flock(p, [2, 9, -18], 5, { radius: 8, size: 0.35 }))
 }
 
@@ -448,8 +391,7 @@ function snigel(p) {
 }
 
 function googol(p, env) {
-  // the company's approach: flags, signs, a visitors' car park and the elk warning
-  for (const x of [-30, -26, -22]) flagpole(p, x, -19, 10)
+  // the company's approach: signs, a visitors' car park and the elk warning
   const sign = node(p, -14, 0, -9)
   for (const s of [-1.6, 1.6]) drum(sign, steel, s, 1, 0, 0.07, 2)
   slab(sign, 0xf1f2ee, 0, 2.3, 0, 4.2, 1.3, 0.1, 0.03)

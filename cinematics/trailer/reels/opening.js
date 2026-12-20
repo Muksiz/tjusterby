@@ -4,7 +4,7 @@ import { buildPickup } from '../art/pickup.js'
 import { whiskeyBottle, snowSpruceGeometry, spruceTips } from '../art/introProps.js'
 import { buildGameM5 } from '../art/m5.js'
 import { buildBlizzard, buildColdBreath, buildSpindrift } from '../art/blizzard.js'
-import { forestTime, forestStart, unlockAt } from '../film.js'
+import { forestTime, forestStart } from '../film.js'
 import { alarmPulse, gust, windTravel, walkProgress, BREATH_EVENTS } from '../art/openingTiming.js'
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v)
@@ -338,8 +338,8 @@ function awaken(env) {
 
     pickup(cam, tL, t)
 
-    const alarmGlow = tL >= 20.8 && t < unlockAt ? alarmPulse(tL - 20.8) : 0
-    m5.setLights({ alarm: alarmGlow, unlock: smooth(unlockAt, unlockAt + 0.18, t) })
+    const alarmGlow = tL >= 20.8 ? alarmPulse(tL - 20.8) : 0
+    m5.setLights({ alarm: alarmGlow })
 
     const travel = smooth(20.3, 23.8, tL)
     const span = 4.5 + 9.5 * (1 - keyFocus)

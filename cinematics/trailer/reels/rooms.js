@@ -207,81 +207,33 @@ function chamber(env) {
   }
   env.ambient = 0.28
   light(p, 0xffd698, 2.2, 0, 2.25, -1.65)
-  // Between the windows hangs the still life. The camera goes in, and the fly comes out.
+  // Between the windows hangs the still life. The camera goes in.
   const wall = -2.16
   const art = painting(p, 0, 1.52, wall)
-  const guest = fly(p, 0.046)
   const path = (...points) => new T.CatmullRomCurve3(points.map((v) => V(...v)))
   const eyes = path([2.7, 0.52, 1.0], [1.5, 0.66, 0.62], [0.5, 1.24, -0.05], [0.02, 1.5, -0.93])
   const looks = path([0.9, 0.34, -0.9], [0.3, 0.8, -1.5], [0.02, 1.46, wall], [0.02, 1.5, wall])
   const seconds = 6.78
-  // Runs across the banknote: when, for how long, and to where.
-  const runs = [
-    [2.5, 0.2, 0.862, 0.272, 2.9],
-    [3.1, 0.3, 0.815, 0.268, 3.2],
-    [4.1, 0.22, 0.79, 0.284, 2.5],
-  ]
-  const leaving = 4.95
   return (cam, u, t) => {
     const s = u * seconds
     mics.forEach((m, i) => (m.visible = u > 0.03 + 0.03 * i))
     seats.forEach((c, i) => {
       c.rotation.y = 0.5 * E(u, 0.04 + 0.04 * i, 0.3 + 0.04 * i) * Math.sign(3.2 - i)
     })
-    const k = E(s, -0.9, 3.5)
+    const k = E(s, -0.95, 4.35)
     const eye = eyes.getPoint(k)
     const look = looks.getPoint(k)
     // Once inside, a slow drift over the table towards the banknote.
-    const drift = E(s, 2.2, 7.8)
+    const drift = E(s, 2.95, 7.8)
     eye.x += 0.27 * drift
     eye.z -= 0.5 * drift
     eye.y -= 0.05 * drift
     look.x += 0.24 * drift
     look.y -= 0.06 * drift
     shot(cam, eye.toArray(), look.toArray(), mix(43, 40, k), 0.04 * (1 - k))
-    art.show(cam, t, E(s, 0.9, 2.9))
+    art.show(cam, t, E(s, 1.1, 3.6))
 
-    let at = [0.886, 0.277]
-    let turn = 2.6
-    let walking = 0
-    for (const [from, length, x, y, way] of runs) {
-      const e = E(s, from, from + length)
-      at = [mix(at[0], x, e), mix(at[1], y, e)]
-      turn = mix(turn, way, E(s, from - 0.12, from + 0.05))
-      if (e > 0 && e < 1) walking = 1
-    }
-    const spot = art.spot(...at, 0.6)
-    const air = E(s, leaving - 0.08, leaving + 0.06)
-    guest.root.scale.setScalar(0.046 * spot.scale)
-    guest.root.position.set(spot.x, 1.52 + spot.y, wall + 0.003)
-    // Painted, it stands on the canvas. In the room it is upright.
-    guest.root.rotation.set(0.62, turn, 0, 'XYZ')
-    if (s > leaving) {
-      const f = (s - leaving) / (seconds - leaving)
-      const from = guest.root.position.clone()
-      const route = new T.CatmullRomCurve3([
-        from,
-        V(from.x - 0.14, from.y + 0.12, wall + 0.12),
-        V(0.08, 1.49, wall + 0.27),
-        V(0.31, 1.41, wall + 0.4),
-        V(0.2, 1.475, wall + 0.52),
-        V(0.3, 1.47, wall + 0.64),
-        V(0.46, 1.5, wall + 0.95),
-      ])
-      const g = 0.25 * f + 0.75 * f * f
-      const here = route.getPoint(g)
-      const next = route.getPoint(Math.min(1, g + 0.02))
-      const way = next.sub(route.getPoint(Math.max(0, g - 0.02)))
-      guest.root.position.copy(here)
-      guest.root.position.y += 0.008 * sin(t * 23)
-      guest.root.rotation.set(0.62 * (1 - E(f, 0, 0.2)), Math.atan2(-way.z, way.x), 0.35 * sin(t * 9), 'XYZ')
-    }
-    guest.pose(t, air, walking)
-    cam.userData.focus = mix(
-      cam.position.distanceTo(look),
-      Math.max(0.3, cam.position.z - guest.root.position.z),
-      E(s, leaving + 0.7, leaving + 1.3),
-    )
+    cam.userData.focus = cam.position.distanceTo(look)
   }
 }
 
@@ -365,8 +317,11 @@ function clip(env) {
   light(p, 0xa8dcff, 0.18, -0.18, 0.18, -0.1)
   light(p, 0xffc082, 0.14, 0.2, 0.1, 0.11)
   env.aperture = 0.0013
-  return (cam, u) =>
-    shot(cam, [0.22 - 0.33 * u, 0.69 - 0.48 * u, 0.36 - 0.08 * u], [0, 0.013, 0.11 * E(u)], 32, 0.42 * u)
+  // A one-beat push along the lens axis keeps the wire at the same angle.
+  return (cam, u) => {
+    const d = 0.76 ** u
+    shot(cam, [0.22 * d, 0.013 + 0.68 * d, 0.36 * d], [0, 0.013, 0], 32)
+  }
 }
 
 function kettle(env) {
@@ -605,7 +560,7 @@ function spiral(env) {
     const y = 2.6 - 9 * E(u, -0.3, 1.2)
     // A dolly zoom along the well: the camera falls while the lens opens.
     cam.up.set(0, 0, -1)
-    shot(cam, [0.1 * sin(t), y, 0.1 * cos(t)], [0, y - 20, 0], mix(38, 74, E(u, 0.1, 1)), t * 0.36)
+    shot(cam, [0.1 * sin(t), y, 0.1 * cos(t)], [0, y - 20, 0], mix(47, 70, E(u, 0, 1)), t * 0.36)
     cam.up.set(0, 1, 0)
   }
 }

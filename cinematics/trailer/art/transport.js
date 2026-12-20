@@ -118,7 +118,7 @@ export function auto(p, index = 1, kind = 'saloon') {
         [0.368, 0.949 + 0.183 * cos((i * tau) / 3), 0.393 + 0.183 * sin((i * tau) / 3)],
       )
   }
-  // door seams and handles, wipers, plates, mud flaps, exhaust and aerial
+  // door seams and handles, wipers, plates, mud flaps and exhaust
   for (const s of [-1, 1]) {
     for (const x of [-1.05, -0.12, 0.78]) slab(car, black, x, 0.55, s * 0.858, 0.012, 0.4, 0.008)
     for (const x of [-0.86, 0.08]) slab(car, steel, x, 0.72, s * 0.868, 0.14, 0.03, 0.028, 0.01)
@@ -130,7 +130,6 @@ export function auto(p, index = 1, kind = 'saloon') {
     plate.rotation.y = (s * PI) / 2
   }
   drum(car, iron, -2.14, 0.22, 0.52, 0.04, 0.24, 'x')
-  rod(car, steel, 0.006, [-1.55, 0.86, 0.66], [-1.72, 1.66, 0.68])
   if (!open) {
     hoop(car, iron, 0.42, 0.96, 0.36, 0.17, 0.016, 'x')
     for (const z of [-0.36, 0.36]) slab(car, iron, -0.1, 0.98, z, 0.14, 0.42, 0.42, 0.05)

@@ -4,7 +4,8 @@ import { mood } from '../art/dream.js'
 import { ripples } from '../art/weather.js'
 import { house } from '../art/village.js'
 import { cottage, skiff } from '../art/town.js'
-import { auto, lorry, tractor, train, refinery } from '../art/transport.js'
+import { auto, lorry, tractor, refinery } from '../art/transport.js'
+import { trTrain } from '../art/trTrain.js'
 import { harbour, shipDetails } from '../art/municipality.js'
 import { conifer, spruceGeometry } from '../art/trees.js'
 import { T, PI, tau, sin, cos, E, mix, rng, range, node, slab, drum, rod, tube, form } from '../art/workshop.js'
@@ -431,8 +432,8 @@ function model(env) {
   for (let i = 1; i < 9; i++) rod(line, girder, 0.1, [92 + i * 4, 6, -2.7], [92 + i * 4, 6, 2.7])
   for (const s of [-1, 1]) slab(line, steel, 260, 0.45, s * 0.76, 520, 0.18, 0.1)
   instances(line, new T.BoxGeometry(0.3, 0.16, 2.6), 0x8f8b83, 760, (o, i) => o.position.set(i * 0.68, 0.26, 0))
-  const express = node(line, 0, 0.5, 0)
-  train(express)
+  const express = node(line, 0, 0.54, 0)
+  trTrain(express, { cars: 5 }).train.position.x = 10
   // --- Kungsporten and the E18
   store(g, 208, -18, 34, 9, '#a33a2c', 'KORVKUNGEN')
   store(g, 240, -18, 26, 8.4, '#2a5a92', 'BYGG-BOSSE')
@@ -591,7 +592,7 @@ function model(env) {
     [294, 24, 44, 318, 7, -28],
     [392, 46, 78, 442, 27, -42],
     [516, 26, 72, 560, 12, 0],
-    [628, 19, 82, 676, 7, 8],
+    [628, 23, 86, 655, 7, 4],
     [688, 44, 124, 692, 5, 0],
   ]
   const eyes = new T.CatmullRomCurve3(stops.map(([x, y, z]) => new T.Vector3(x, y, z).multiplyScalar(K))),
