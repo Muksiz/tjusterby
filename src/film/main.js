@@ -1,0 +1,162 @@
+// The intro film (intro.html): the title cards on black while the map loads, then a winter night on the real map with
+// no traffic and no lights in the houses, and an old Volvo 745 driving along the old Helsinki road, left onto
+// Tjusterbyvägen, left onto Storkärrsvägen and into the farm's drive (world/homestead.js), where its engine gives up
+// with a bang and smoke from under the bonnet. Then it cuts to the game (index.html) and its own loading screen. The
+// drive, its gears and its shots are worked out in route.js; the diesel is diesel.js. "Hoppa över" goes straight to the game.
+import '@fontsource/inter/500.css'
+import { createWorld } from '../world/index.js'
+import { raggCar } from '../assets/vehicles/raggare.js'
+import { standardMat } from '../world/material.js'
+import { engineAudio, sfx } from '../sound.js'
+import { titleFrame, TITLE_TOTAL } from '../intro/state.js'
+import { filmRoute, drive, gearbox, filmShots, routeAt, timeAt, BREAK_SHORT, HOLD, SPEED } from './route.js'
+import { createDiesel } from './diesel.js'
+
+const $ = s => document.querySelector(s)
+const titleText = $('#title-text'), titleScreen = $('#title-screen'), veil = $('#fade-veil'), loading = $('#loading')
+// how long the fade up from black takes once the first shot starts
+const FADE_IN = 2.2
+
+let gone = false
+// to the game: its own loading screen, then the game (the query kept: ?dev and the like)
+function toGame() {
+  if (gone) return
+  gone = true
+  veil.hidden = false; veil.style.opacity = '1'
+  location.href = './' + location.search
+}
+$('#skip').addEventListener('click', toGame)
+addEventListener('keydown', e => { if (e.key === 'Escape') toGame() })
+// (sound starts with the first click or key, sound.js; the button only says so)
+const soundBtn = $('#sound')
+soundBtn.addEventListener('click', () => { soundBtn.hidden = true })
+
+// ---------- the title cards, while the map loads ----------
+const start = performance.now()
+let cardsDone = false
+;(function cards() {
+  const t = (performance.now() - start) / 1000, f = titleFrame(t)
+  titleText.textContent = f.text
+  titleText.style.opacity = String(f.opacity)
+  if (t < TITLE_TOTAL) requestAnimationFrame(cards)
+  else { titleText.textContent = ''; cardsDone = true }
+})()
+
+// the map, built for a film (world/index.js opts.film): the cards stay up while it loads, then its progress shows
+createWorld($('#stage'), {}, {
+  film: true, time: 'night', season: 'winter', weather: 'clear', autoFollow: false,
+  onProgress: (_m, p) => { if (cardsDone) { loading.hidden = false; loading.textContent = `Laddar kartan… ${Math.round(p * 100)} %` } },
+}).then(world => {
+  if (gone) return
+  // (not before the cards are done)
+  const go = () => cardsDone ? run(world) : requestAnimationFrame(go)
+  go()
+}, err => { console.error(err); toGame() })
+
+function run(world) {
+  const R = filmRoute(world.roadNet)
+  if (!R) { toGame(); return }
+  const D = drive(R), G = gearbox(D), shots = filmShots(R, D)
+  const tBreak = timeAt(D, R.len - BREAK_SHORT)
+  // the car: the raggare's 745 (raggare.js), in its dark blue
+  const car = raggCar('volvo', { pick: a => a[0] })
+  // (its paint and the rest on materials of their own that the winter leaves clear: no snow on the bonnet or the glass,
+  // winter.js; MAT.vcShiny, which the parked cars share, has its snow already)
+  car.traverse(o => {
+    // (the body's: vertex coloured, not glowing; the lamps keep theirs)
+    if (!o.isMesh || !o.material?.isWorldStandardMaterial || !o.material.vertexColors || o.material.emissive?.getHex()) return
+    const m = standardMat({ vertexColors: true, roughness: .32, metalness: .25, color: o.material.color })
+    m.userData.noSnow = true
+    o.material = m
+  })
+  world.add(car)
+  if (import.meta.env.DEV) window.__film = { world, R, D, G, shots, car }
+
+  let diesel = null, wind = null
+  // the winter night's wind, very low, under it all
+  const bed = a => {
+    const src = a.ctx.createBufferSource(); src.buffer = a.noise; src.loop = true
+    const lp = a.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 380
+    const g = a.ctx.createGain(); g.gain.value = 0
+    src.connect(lp).connect(g).connect(a.out); src.start()
+    g.gain.setTargetAtTime(.05, a.ctx.currentTime, 1.5)
+    return g
+  }
+
+  let f = 0, shot = 0, prevT = shots[0].time[0], broke = false, smokeT = 0, smokeAcc = 0
+  let headX = 0, headZ = 0
+  const at = { x: 0, y: 0, z: 0 }, view = { target: [0, 0, 0], dist: 10, phi: 1.2, theta: 0 }
+  // (the shots one after another: the film's time at which each starts)
+  const starts = []
+  shots.reduce((t, s) => { starts.push(t); return t + s.time[1] - s.time[0] }, 0)
+  const end = starts[starts.length - 1] + shots[shots.length - 1].time[1] - shots[shots.length - 1].time[0]
+  titleScreen.hidden = true
+  loading.hidden = true
+
+  world.cinematic(dt => {
+    if (gone) return view
+    // (the dev server: __film.seek jumps to a time in the film and holds it there, for stills)
+    const W = import.meta.env.DEV ? window.__film : null
+    if (W?.seek != null) { f = W.seek; W.seek = null; W.hold = true; shot = 0; prevT = Infinity }
+    else if (!W?.hold) f += Math.min(dt, .1)
+    if (f >= end) { toGame(); return view }
+    while (shot < shots.length - 1 && f >= starts[shot + 1]) { shot++; prevT = shots[shot].time[0]; headX = headZ = 0 }
+    if (prevT === Infinity) prevT = shots[shot].time[0] + (f - starts[shot])
+    const S = shots[shot], t = S.time[0] + (f - starts[shot])
+    // the car on the road at the drive's time t
+    const { s, v } = D.at(t), p = routeAt(R, s)
+    at.x = p.x; at.y = p.y; at.z = p.z
+    car.position.set(p.x, p.y, p.z)
+    car.rotation.set(0, Math.atan2(-p.hz, p.hx), Math.atan(p.grade))
+    // the camera: fixed, looking at the car, or chasing it (its heading smoothed, so the bends don't shake it)
+    const tx = p.x, ty = p.y + 1, tz = p.z
+    let dist
+    if (S.cam) {
+      const dx = S.cam[0] - tx, dy = S.cam[1] - ty, dz = S.cam[2] - tz
+      dist = Math.hypot(dx, dy, dz)
+      view.phi = Math.acos(Math.max(-1, Math.min(1, dy / dist))); view.theta = Math.atan2(dx, dz)
+    } else {
+      const k = headX || headZ ? Math.min(1, dt * 2.5) : 1
+      headX += (p.hx - headX) * k; headZ += (p.hz - headZ) * k
+      const c = Math.cos(S.chase.swing), sn = Math.sin(S.chase.swing), bx = -headX * c - headZ * sn, bz = -headZ * c + headX * sn
+      dist = S.chase.dist; view.phi = S.chase.phi; view.theta = Math.atan2(bx, bz)
+    }
+    view.target[0] = tx; view.target[1] = ty; view.target[2] = tz; view.dist = Math.max(8.2, dist)
+    // the fade up from black at the start
+    veil.style.opacity = String(Math.max(0, 1 - f / FADE_IN))
+    if (f > FADE_IN) veil.hidden = true
+
+    // ---------- the sound ----------
+    const A = engineAudio()
+    if (A && !diesel) { diesel = createDiesel(A); wind = bed(A) }
+    const level = Math.min(1, 13 / Math.max(6, dist))
+    if (diesel && !broke) {
+      const a1 = D.at(t + .2).v, load = Math.max(0, Math.min(1, .3 + (a1 - v) / .2 / SPEED.accel * .7))
+      diesel.set(G.rpm(t), load, level)
+      // (a shift passed this frame, within the shot: its crunch)
+      for (const sh of G.shifts) if (sh.t > prevT && sh.t <= t) diesel.crunch(level)
+    }
+    prevT = t
+    // the breakdown: the bang, the engine dying, and smoke from under the bonnet as it rolls to a stop
+    if (!broke && t >= tBreak) {
+      broke = true
+      sfx('crash')
+      diesel?.die()
+    }
+    if (broke) {
+      smokeT += dt
+      smokeAcc += dt * Math.max(3, 16 - smokeT * 2)
+      const hx = Math.cos(car.rotation.y), hz = -Math.sin(car.rotation.y)
+      while (smokeAcc >= 1) {
+        smokeAcc--
+        const dark = smokeT < 1.5
+        world.puff(p.x + hx * 1.7, p.y + 1.05, p.z + hz * 1.7, {
+          color: dark ? 0x4a4c50 : 0xb8bec6, size: dark ? 1.3 : .9, grow: dark ? 4.6 : 3.2, life: dark ? 2.6 : 2,
+          rise: 2.4, drift: 1, spread: .6, alpha: dark ? .7 : .5,
+        })
+      }
+    }
+    if (wind && f > end - HOLD * .6) wind.gain.setTargetAtTime(.02, wind.context.currentTime, .8)
+    return view
+  })
+}

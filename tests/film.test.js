@@ -1,0 +1,67 @@
+// The intro film's drive (src/film/route.js) on the real map: the 745 along the old Helsinki road, left onto
+// Tjusterbyvägen, left onto Storkärrsvägen and into the farm's drive, its speeds, gears and shots.
+import './canvas-stub.js'
+import { afterAll, describe, expect, test } from 'bun:test'
+import { streetPath, filmRoute, drive, gearbox, filmShots, routeAt, sNear, timeAt, LEGS, SPEED, GEARS, RPM, BREAK_SHORT, HOLD } from '../src/film/route.js'
+import { HOMESTEAD } from '../src/world/homestead.js'
+import { mainMap, restoreMap } from './mainmap.js'
+
+afterAll(restoreMap)
+
+describe('the film', () => {
+  const M = mainMap(), R = filmRoute(M.L.net.N), D = drive(R), G = gearbox(D), shots = filmShots(R, D)
+  test('the route runs the legs in order, on the roads, and ends on the farm drive short of the lot', () => {
+    expect(R).toBeTruthy()
+    let last = -1
+    for (const leg of LEGS) {
+      const s = sNear(R, leg.to), p = routeAt(R, s)
+      // (a junction is passed on the inside of its rounded corner)
+      expect(Math.hypot(p.x - leg.to[0], p.z - leg.to[1])).toBeLessThan(12)
+      expect(s).toBeGreaterThan(last)
+      last = s
+    }
+    // (every point on a road: no shortcut across the fields, the corners only rounded)
+    for (let s = 0; s <= R.len; s += 4) { const p = routeAt(R, s); expect(M.L.roadD(p.x, p.z)).toBeLessThan(2.5) }
+    const end = routeAt(R, R.len), [x0, x1, z0] = HOMESTEAD.lot
+    expect(end.z).toBeLessThan(z0)
+    expect(end.x > x0 && end.x < x1).toBe(true)
+  })
+  test("a street's way runs on from piece to piece, never back over itself", () => {
+    const p = streetPath(M.L.net.N, LEGS[0].street, LEGS[0].from, LEGS[0].to)
+    for (let i = 1; i < p.length; i++) expect(Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])).toBeLessThan(8)
+    const len = p.slice(1).reduce((t, q, i) => t + Math.hypot(q[0] - p[i][0], q[1] - p[i][1]), 0)
+    expect(len).toBeLessThan(Math.hypot(LEGS[0].to[0] - LEGS[0].from[0], LEGS[0].to[1] - LEGS[0].from[1]) * 1.4)
+  })
+  test('it sets off from rest and stops at the end, slower through the turns and on the gravel', () => {
+    expect(D.v[0]).toBe(0); expect(D.v[D.v.length - 1]).toBeLessThan(.3)
+    expect(Math.max(...D.v)).toBeLessThanOrEqual(SPEED.road + 1e-6)
+    for (const leg of LEGS.slice(0, 2)) expect(D.at(timeAt(D, sNear(R, leg.to))).v).toBeLessThan(6)
+    for (let i = 0; i < D.t.length; i++) if (routeAt(R, D.s[i]).gravel) expect(D.v[i]).toBeLessThanOrEqual(SPEED.gravel + 1e-6)
+    // (the arc length only grows)
+    for (let i = 1; i < D.s.length; i++) expect(D.s[i]).toBeGreaterThanOrEqual(D.s[i - 1])
+  })
+  test('the gearbox shifts up as it speeds up and down for the turns, the revs in range', () => {
+    expect(G.shifts.some(s => s.to > s.from)).toBe(true)
+    expect(G.shifts.some(s => s.to < s.from)).toBe(true)
+    for (const s of G.shifts) { expect(Math.abs(s.to - s.from)).toBe(1); expect(s.to).toBeGreaterThanOrEqual(1); expect(s.to).toBeLessThanOrEqual(GEARS.length) }
+    for (let t = 0; t < D.dur; t += .5) { const r = G.rpm(t); expect(r).toBeGreaterThan(RPM.idle * .6); expect(r).toBeLessThanOrEqual(RPM.top + 1) }
+  })
+  test('the shots: in order through the drive, about a minute in all, the last holding on the car after the breakdown', () => {
+    expect(shots.map(s => s.name)).toEqual(['hesa', 'turn1', 'tjusterby', 'turn2', 'farm'])
+    for (let i = 0; i < shots.length; i++) {
+      const [a, b] = shots[i].time
+      expect(b - a).toBeGreaterThan(4)
+      if (i) expect(a).toBeGreaterThanOrEqual(shots[i - 1].time[1] - .5)
+      expect(!!shots[i].cam !== !!shots[i].chase).toBe(true)
+    }
+    const total = shots.reduce((t, s) => t + s.time[1] - s.time[0], 0)
+    expect(total).toBeGreaterThan(35); expect(total).toBeLessThan(75)
+    const last = shots[shots.length - 1], tBreak = timeAt(D, R.len - BREAK_SHORT)
+    expect(tBreak).toBeGreaterThan(last.time[0]); expect(last.time[1]).toBeCloseTo(D.dur + HOLD)
+    // (each turn is in its shot)
+    expect(timeAt(D, sNear(R, LEGS[0].to))).toBeGreaterThan(shots[1].time[0]); expect(timeAt(D, sNear(R, LEGS[0].to))).toBeLessThan(shots[1].time[1])
+    expect(timeAt(D, sNear(R, LEGS[1].to))).toBeGreaterThan(shots[3].time[0]); expect(timeAt(D, sNear(R, LEGS[1].to))).toBeLessThan(shots[3].time[1])
+    // (the fixed cameras over open ground or a road, never under it)
+    for (const s of shots) if (s.cam) expect(s.cam[1]).toBeGreaterThan(M.L.height(s.cam[0], s.cam[2]) + 1)
+  })
+})

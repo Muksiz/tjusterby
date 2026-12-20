@@ -3237,6 +3237,8 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
   }
   return {
     retraffic, nearVehicles, hitVehicle, setPlayerCar(c) { playerCar = c ?? null },
+    // (everything they draw: the intro film hides it, film.js)
+    root,
     all, cars, trucks, naste, buses, dumpers, sopbil, hax, cruise, ville, tractors: tractorFleet, trains: trainFleet, plane: planeFleet,
     debugInfo, debugHeld, debugList, debugEvents, carsOn, idOf,
     // (the traffic lights, for probing their clocks from a script: lights.js)

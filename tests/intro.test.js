@@ -360,7 +360,7 @@ describe('intro 3D assets, WebGPU/GLSL TSL compilation, and standalone isolation
     const root = path.join(import.meta.dir, '..')
     const indexHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8')
     const mainJs = fs.readFileSync(path.join(root, 'src/main.js'), 'utf8')
-    const introHtml = fs.readFileSync(path.join(root, 'intro.html'), 'utf8')
+    const introHtml = fs.readFileSync(path.join(root, 'intro-m5.html'), 'utf8')
 
     expect(indexHtml).not.toMatch(/intro\.html|src\/intro/)
     expect(mainJs).not.toMatch(/src\/intro|\.\.?\/intro\//)
