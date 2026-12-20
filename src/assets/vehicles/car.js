@@ -1,7 +1,8 @@
 // The road cars: the background traffic's, and the cars parked along the streets, at Kungsporten and at the work places.
-// Three models, drawn in Tinkercad (scripts/model-import.js): a late-nineties family liftback with old halogen lamps
-// (oktania.js: the traffic's old cars, with warm lamps, beam.js TONE.old), and a newer estate and a tall estate with LED
-// lamps (bassat.js, busaru.js: the modern ones, cool white, half each). Each is drawn instanced in meshes that stand together: its paint (white,
+// Four models, drawn in Tinkercad (scripts/model-import.js): a late-nineties family liftback with old halogen lamps
+// (oktania.js: an old car, warm lamps, beam.js TONE.old), a newer estate and a tall estate with LEDs (bassat.js,
+// busaru.js: modern cars, cool white), and a small hatchback that comes either way, half with halogens and half with
+// LEDs (baris.js). Each is drawn instanced in meshes that stand together: its paint (white,
 // each car tinted its own colour by its instance colour) and the rest in its own colours (glass, wheels, trim, the
 // indicators' and reverse lights' glass), so the tint never reaches the wheels and the trim. CARS[name] holds a model's
 // parts (ROAD_MODELS the traffic's, roadModel picking each car's); carParts(items) draws parked cars, each one of them.
@@ -10,6 +11,7 @@ import { MAT, instanced, merge } from '../../world/kit.js'
 import * as oktania from './oktania.js'
 import * as bassat from './bassat.js'
 import * as busaru from './busaru.js'
+import * as baris from './baris.js'
 
 // a geometry's triangles whose middles pass keep(x, y, z), as one of their own
 function trisWhere(geo, keep) {
@@ -39,11 +41,26 @@ function model(M) {
     head: { x: b.max.x, y: (b.min.y + b.max.y) / 2, z: (r.min.z + r.max.z) / 2 }, axles: M.AXLES,
   }
 }
-export const CARS = { oktania: model(oktania), bassat: model(bassat), busaru: model(busaru) }
+export const CARS = { oktania: model(oktania), bassat: model(bassat), busaru: model(busaru), baris: model(baris) }
 // the traffic's, each with its lamps (old: halogen, else LED), in the order the traffic indexes them (c.mi)
-export const ROAD_MODELS = [{ name: 'oktania', M: CARS.oktania, old: true }, { name: 'bassat', M: CARS.bassat, old: false }, { name: 'busaru', M: CARS.busaru, old: false }]
-// a car's model (its index in ROAD_MODELS): an old car the Oktania, a modern one the Bassat or the Busaru, by u (0..1)
-export const roadModel = (old, u) => old ? 0 : u < .5 ? 1 : 2
+// each with how often it is picked among the old cars (halogens) and among the modern ones (LEDs). The Baris's shares
+// make it half halogen, half LED, with the traffic's old cars about 30 % (beam.js OLD_SHARE): .3 × .47 ≈ .7 × .2
+export const ROAD_MODELS = [
+  { name: 'oktania', M: CARS.oktania, old: .53, led: 0 },
+  { name: 'bassat', M: CARS.bassat, old: 0, led: .4 },
+  { name: 'busaru', M: CARS.busaru, old: 0, led: .4 },
+  { name: 'baris', M: CARS.baris, old: .47, led: .2 },
+]
+// a car's model (its index in ROAD_MODELS): an old car (halogens) or a modern one (LEDs), by u (0..1) along the shares
+export function roadModel(old, u) {
+  const k = old ? 'old' : 'led', sum = ROAD_MODELS.reduce((t, m) => t + m[k], 0)
+  let acc = 0
+  for (let i = 0; i < ROAD_MODELS.length; i++) { acc += ROAD_MODELS[i][k] / sum; if (u < acc && ROAD_MODELS[i][k] > 0) return i }
+  return ROAD_MODELS.findLastIndex(m => m[k] > 0)
+}
+// the front lamps each model comes with, [model index, old]: the traffic keeps a lamp mesh for each (vehicles.js)
+export const LAMP_SETS = ROAD_MODELS.flatMap((m, i) => [...(m.old ? [[i, true]] : []), ...(m.led ? [[i, false]] : [])])
+export const lampSet = (mi, old) => LAMP_SETS.findIndex(([i, o]) => i === mi && o === old)
 // (a modern car's model; an old one's, the Oktania)
 export const carModel = old => old ? CARS.oktania : CARS.bassat
 
