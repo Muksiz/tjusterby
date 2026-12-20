@@ -161,11 +161,12 @@ to a scene builder. Short inserts reuse a slice of a named scene or a framed pai
 The builder constructs its set once and poses it from absolute time, so the review
 tools can seek directly to a pose. The film's own meshes, procedural surfaces, camera moves
 and weather live in `trailer/art/`. The bridge and sea shots share `art/port.js`. The convoy uses the
-game’s tanker meshes with independently rotating axles in `art/convoy.js`. The film cast shares
-`intro/gfx/hand.js` and the head from `intro/gfx/driver.js`. `art/players.js` poses the characters and
+game’s tanker meshes with independently rotating axles in `art/convoy.js`. The cast shares
+the head from `intro/gfx/driver.js`. The driver uses `art/driverHand.js` for the grip and gesture.
+`art/players.js` poses the other characters with hands from `art/toonHand.js`, and
 `art/ocean.js` holds the underwater shaders and animals. `trailer/sound.js` decodes the optional external score at 48 kHz,
 then plays *The Boys of Summer* from sample zero after 8.5 seconds of opening effects
-from `trailer/foley.js`. The music fades over the final 2.5 seconds of the second chorus. The trailer runs 2:30 with or without the recording.
+from `trailer/foley.js`. The music fades over the last 2.5 seconds of the 1:35.46 cut, during the instrumental break after the first chorus.
 
 The two-file `example/` film demonstrates the shared interface.
 

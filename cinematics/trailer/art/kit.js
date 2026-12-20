@@ -23,6 +23,7 @@ import {
   lit,
   instances,
   surfaceMat,
+  bitmap,
   oak,
   iron,
   steel,
@@ -276,19 +277,50 @@ export function mailbox(p, x, z, color = 0x2f4a3a, y = 0) {
   slab(q, cream, 0, 1.19, 0.235, 0.14, 0.07, 0.006)
   return q
 }
+// Red with a yellow stripe along it and one across it near the pole, in the proportions of the real one.
+let pennant
+function vimpel() {
+  pennant ??= bitmap(1024, 96, (g, w, h) => {
+    g.fillStyle = '#d21034'
+    g.fillRect(0, 0, w, h)
+    g.fillStyle = '#ffcc00'
+    g.fillRect(0, h / 3, w, h / 3)
+    g.fillRect(w * 0.067, 0, w * 0.033, h)
+  })
+  return pennant.clone()
+}
 export function flagpole(p, x, z, h = 9, y = 0) {
   const q = node(p, x, y, z)
   drum(q, 0xe4e2da, 0, h / 2, 0, 0.07, h)
   oval(q, 0xd9b45a, 0, h + 0.08, 0, 0.11)
-  // the everyday pennant, not the flag
-  const g = new T.PlaneGeometry(2.6, 0.26, 24, 1)
+  // the Swedish-speaking Finns' pennant, half the pole long, hanging in a light wind
+  const L = h * 0.48,
+    W = L / 10,
+    N = 40
+  const g = new T.PlaneGeometry(1, 1, N, 2)
+  const cloth = form(q, g, finish(0xffffff, 0.85, 0, { map: vimpel(), side: T.DoubleSide }), 0.08, h - 0.12, 0)
+  cloth.frustumCulled = false
   const at = g.attributes.position
-  for (let i = 0; i < at.count; i++) {
-    const k = at.getX(i) / 2.6 + 0.5
-    at.setXYZ(i, k * 2.4, at.getY(i) * (1 - k) - k * 0.5 + 0.08 * sin(k * 9), 0.14 * sin(k * 11) * k)
+  cloth.userData.wave = (t) => {
+    let px = 0,
+      py = -W / 2
+    for (let i = 0; i <= N; i++) {
+      const k = i / N
+      const gust = 0.5 + 0.5 * sin(t * 0.9 + x)
+      // steep from the hoist on, the tail lifted a little by each gust
+      const a = -(1.42 - 0.16 * gust) * Math.min(1, k * 7) + (0.12 + 0.2 * gust) * k * k + 0.2 * sin(k * 8 - t * 3.2 + x) * k
+      if (i) {
+        px += (L / N) * cos(a)
+        py += (L / N) * sin(a)
+      }
+      const wide = (W / 2) * (1 - 0.667 * k)
+      const out = 0.16 * L * 0.5 * sin(k * 9 - t * 3.6 + x) * k
+      for (let j = 0; j < 3; j++) at.setXYZ(j * (N + 1) + i, px - (1 - j) * wide * sin(a), py + (1 - j) * wide * cos(a), out)
+    }
+    at.needsUpdate = true
+    g.computeVertexNormals()
   }
-  g.computeVertexNormals()
-  form(q, g, finish(0x274c86, 0.85, 0, { side: T.DoubleSide }), 0.08, h - 0.2, 0)
+  cloth.userData.wave(0)
   rod(q, cream, 0.008, [0.09, h - 0.05, 0], [0.06, 1.2, 0.05])
   return q
 }

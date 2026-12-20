@@ -207,7 +207,9 @@ function screenPainter() {
 function roundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath() }
 function tri(g, x, y, dir) { g.beginPath(); g.moveTo(x - dir * 14, y - 20); g.lineTo(x + dir * 14, y); g.lineTo(x - dir * 14, y + 20); g.fill() }
 
-export function buildDriver({ env, gesture = false }) {
+// `hands` makes another kind of hand (the trailer's), and `grip` says where in it a held bar lies: then he drives with
+// his right hand round the bottom of the wheel, and the left one rests in his lap.
+export function buildDriver({ env, gesture = false, hands = buildHand, grip: barAt = null }) {
   const d = new THREE.Group()
   d.name = 'driver'
   const fleece = fleeceTexture(); fleece.repeat.set(2, 2)
@@ -259,13 +261,13 @@ export function buildDriver({ env, gesture = false }) {
   const UL = .3, LL = .29
   const mkArm = (side, pose) => {
     const up = new THREE.Mesh(segment(.05, .042, UL), M.jacket), lo = new THREE.Mesh(segment(.042, .036, LL), M.jacket)
-    const { hand, thumb } = buildHand(M.skin, side, pose)
+    const { hand, thumb } = hands(M.skin, side, pose)
     // the cuff of the sleeve
     hand.add(new THREE.Mesh(put(new THREE.CylinderGeometry(.038, .038, .03, 14), { x: -.045, rz: Math.PI / 2 }), M.jacket))
     d.add(up, lo, hand)
     return { up, lo, hand, thumb }
   }
-  const armL = mkArm(1, gesture ? 'gesture' : 'grip'), armR = mkArm(-1)
+  const armL = mkArm(1, gesture ? 'gesture' : barAt ? 'relaxed' : 'grip'), armR = mkArm(-1)
 
   // the phone
   const phone = new THREE.Group()
@@ -321,7 +323,7 @@ export function buildDriver({ env, gesture = false }) {
   const qClip = new THREE.Quaternion(), qHeld = new THREE.Quaternion(), m4 = new THREE.Matrix4()
   const faceQ = (from, to, out) => out.setFromRotationMatrix(m4.lookAt(to, from, v(0, 1, 0))) // +z towards to
 
-  d.userData.update = (t, { steerPivot, accelKick, onArm, reachOut }) => {
+  d.userData.update = (t, { steerPivot, accelKick, onArm, reachOut, elbow = v(0, -.25, -1) }) => {
     d.updateMatrixWorld(true)
     const lift = DRIVER.lift(t), look = DRIVER.look(t), smile = DRIVER.smile(t), thumb = DRIVER.thumb(t), state = DRIVER.screen(t)
     const reach = DRIVER.reach(t), cruise = DRIVER.cruise(t)
@@ -361,7 +363,24 @@ export function buildDriver({ env, gesture = false }) {
     const handL = wheelAt(Math.PI * (.8 - .14 * cruise)), handRWheel = wheelAt(Math.PI * .2)
     const grip = d.worldToLocal(phone.localToWorld(v(.0, -.035, -.025)))
     const handR = t < T.phoneDown + .9 ? handRWheel.clone().lerp(grip, reach) : grip.clone().lerp(KNOB, cruise)
-    const pose = (arm, sd, target, pole) => {
+    // a hand that takes the rim at angle a from below, palm up: the bar settles where it lies in the hand, and the hand
+    // turns about the rim until it goes on from the forearm
+    const fromBelow = (a, sd, pole) => {
+      const at = wheelAt(a), hub = d.worldToLocal(steerPivot.localToWorld(v(0, 0, 0))), out = at.clone().sub(hub).normalize()
+      const along = wheelAt(a + .01).sub(wheelAt(a - .01)).normalize()
+      const q = new THREE.Quaternion(), palm = at.clone(), wrist = at.clone()
+      for (let i = 0; i < 4; i++) {
+        const el = ik(d.worldToLocal(shoulder(sd)), wrist, UL, LL, pole)
+        const x = at.clone().sub(el).addScaledVector(along, -at.clone().sub(el).dot(along)).normalize()
+        const z = along.clone(), y = v(0, 0, 0).crossVectors(z, x)
+        if (y.dot(out) < 0) { y.negate(); z.negate() }
+        q.setFromRotationMatrix(m4.makeBasis(x, y, z))
+        palm.copy(at).sub(barAt.clone().applyQuaternion(q))
+        wrist.copy(palm).add(v(-.045, 0, 0).applyQuaternion(q))
+      }
+      return { q, palm, wrist }
+    }
+    const pose = (arm, sd, target, pole, held) => {
       const sh = d.worldToLocal(shoulder(sd))
       // a target past his reach: the hand stops where the straight arm ends, never apart from it
       const requested = target
@@ -374,10 +393,14 @@ export function buildDriver({ env, gesture = false }) {
       // the hand points along the forearm
       tmp.copy(target).sub(el).normalize()
       arm.hand.quaternion.setFromUnitVectors(v(1, 0, 0), tmp)
+      if (held) { arm.hand.position.copy(held.palm); arm.hand.quaternion.copy(held.q) }
     }
     // another film can send his left hand somewhere else (the trailer: out of the window)
-    pose(armL, -1, reachOut ?? handL, v(-.2, -1, -.6).normalize())
-    pose(armR, 1, handR, v(-.2, -1, .6).normalize())
+    // (out of the window the elbow rests on the sill: it goes out, not down through the door)
+    const low = v(-.35, -1, .35).normalize(), held = barAt ? fromBelow(-Math.PI * .32, 1, low) : null
+    const lap = v(-.12, .585 + .003 * Math.sin(t * 1.6), DRV - .1)
+    pose(armL, -1, reachOut ?? (barAt ? lap : handL), (reachOut ? elbow.clone() : v(-.2, -1, -.6)).normalize())
+    pose(armR, 1, held?.wrist ?? handR, held ? low : v(-.2, -1, .6).normalize(), held)
     armR.thumb.rotation.z = -.6 * thumb
     armR.thumb.rotation.y = .3 * thumb
   }

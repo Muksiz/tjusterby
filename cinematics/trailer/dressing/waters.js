@@ -27,7 +27,6 @@ import {
 import { house, logSauna, jetty, granite } from '../art/village.js'
 import { birch, pine } from '../art/trees.js'
 import { skiff } from '../art/town.js'
-import { oldCar } from '../art/oldcars.js'
 import { cup, pencil, spectacles, folder } from '../art/props.js'
 import {
   T,
@@ -455,9 +454,6 @@ function drift(p, env) {
 
 function reef(p) {
   // what was in the gardens when the water came
-  const car = node(p, -4.6, -0.14, 0.4)
-  car.rotation.set(0.05, 0.55, 0.09)
-  oldCar(car, 'volvo', 0x4a5a58)
   bicycle(p, 4.6, 1.2, 0.4, -0.05, 0x5a6a5a)
   mailbox(p, -1.4, 0.6, 0x4a5a3a).rotation.z = 0.2
   mailbox(p, 5.8, -2.4, 0x6a3a2a).rotation.z = -0.14
@@ -466,8 +462,7 @@ function reef(p) {
   flagpole(p, 8.4, -6, 8).rotation.z = 0.08
   const lamp = node(p, -7.4, 0, -4)
   drum(lamp, iron, 0, 2.2, 0, 0.07, 4.4)
-  oval(lamp, lit(0xffd9a0, 1.6), 0, 4.55, 0, 0.19, 0.24, 0.19)
-  light(lamp, 0xffc070, 9, 0, 4.4, 0.4)
+  oval(lamp, 0x59675f, 0, 4.55, 0, 0.19, 0.24, 0.19)
   bench(p, 1.3, -4.4, 0.1)
   crate(p, -2.6, 0, 2.4, 0.5, 0.7)
   barrel(p, 3.3, 0, 2.8, 0x5a4a38)
