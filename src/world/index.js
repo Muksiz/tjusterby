@@ -12,6 +12,11 @@ import { createRest } from './rest.js'
 import { held, freeSteps } from './unload.js'
 import { spread, createBreather } from './slices.js'
 import { ROAD_OUT, ROAD_IN } from './tripends.js'
+import { tuneNet, keyOf, moveNode, movedPlaces } from './junctiontune.js'
+import { clearOfMotorway, reroute, strandedLanes } from './roadclear.js'
+import { nameNodes } from '../debuglog.js'
+import { plotSvg, tightCorners } from './junctionplot.js'
+import { bends } from './roadgeom.js'
 import { setBoard } from './geo.js'
 import { MAPS, project } from './scale.js'
 import { ROAD_UP } from './ground.js'
@@ -200,8 +205,15 @@ export async function createWorld(container, hooks, opts = {}) {
   progress('Läser kartan…', .06)
   await paint()
   const B = await loadBoard(board, (n, tot) => progress('Läser kartan…', .06 + (n / tot) * .24)), { meta, N, hlist, places, ground0, G, idx, cv } = B
-  // the small roads to and between the houses (lanes.js)
-  const lanes = oldTownLanes(laneList(B.lanes), CATHEDRAL_HILL)
+  // (the junctions tuned in the junction editor: their corners and where they stand, before anything reads the roads)
+  tuneNet(N, board)
+  // (a road that loops round for nothing straightened, and the roads that run alongside the motorway too close kept clear
+  // of it, roadclear.js)
+  const rerouted = reroute(N)
+  clearOfMotorway(N)
+  // the small roads to and between the houses (lanes.js), less those the straightened roads left without one
+  const allLanes = laneList(B.lanes), stranded = strandedLanes(allLanes, rerouted)
+  const lanes = oldTownLanes(allLanes.filter(l => !stranded.includes(l)), CATHEDRAL_HILL)
   progress('Målar marken…', .34)
   await paint()
   // Move Borgå cathedral onto the hill before grading its pad.
@@ -321,7 +333,7 @@ export async function createWorld(container, hooks, opts = {}) {
   progress('Bygger husen…', .74)
   await paint()
   // the houses that stay and the game's own, and the places' ground (townplan.js)
-  const { houses, oldPorvooHouses, garages, allHouses, siteList, freeOf, refSignA } = planTown({ places, hlist, water, L, laidLots, refPlan, globeAt })
+  const { houses, oldPorvooHouses, garages, allHouses, siteList, freeOf, refSignA } = planTown({ places, hlist, water, L, laidLots, refPlan, globeAt, moved: movedPlaces(N), stranded })
   if (oldPorvooHouses.length) scene.add(buildOldPorvooGroup(oldPorvooHouses, L.height))
   // (the bridge lamps, for their streaks on the river)
   const bridgeLamps = []
@@ -1563,6 +1575,15 @@ export async function createWorld(container, hooks, opts = {}) {
     return travelling
   }
 
+  // the network's node nearest the traffic graph's node at p (the debug tools' junctions are the graph's), and a node's
+  // K name (debuglog.js nameNodes, as the debug mode's tags)
+  const junctionNode = p => { let best = null, bd = 6; for (const nd of Object.values(L.net.N.nodes)) { const d = Math.hypot(nd.x - p[0], nd.z - p[1]); if (d < bd) { bd = d; best = nd } } return best }
+  const kOfNode = nid => {
+    const nd = L.net.N.nodes[nid]
+    let best = '', bd = 6
+    for (const n of nameNodes(L.net.graph.nodes)) { const d = Math.hypot(n.x - nd.x, n.z - nd.z); if (d < bd) { bd = d; best = n.id } }
+    return best
+  }
   const api = {
     // (a script that steps the world itself can have it held still from the start, before any frame runs with the
     // real clock's dt: globalThis.__startPaused, scripts/trafficbench.cjs, so a seeded run gives the same result)
@@ -1666,6 +1687,41 @@ export async function createWorld(container, hooks, opts = {}) {
     // vehicles of a kind summoned to it (vehicles.js debugSummon; 'bil': background cars queued up each arm), all of
     // them gone again, and queues of background cars standing on every way into it (debugQueue)
     debugSelected() { const j = dm.selected(); return j && { id: j.id, name: j.name } },
+    // ----- the junction editor (src/junctionedit.js, developer mode): the junction it acts on (the selected one, as
+    // the debug tools'), its shape drawn top-down (junctionplot.js), and its tuning (junctiontune.js) tried out live
+    junction() {
+      const j = dm.selected(), nd = j && junctionNode(j.node.p)
+      if (!nd) return null
+      return {
+        nid: nd.id, kid: j.id, name: j.name, x: nd.x, z: nd.z, key: nd.tuneKey ?? keyOf(nd.x, nd.z),
+        round: nd.tune?.round ?? 1, cornerTunes: { ...nd.tune?.corners }, move: [...(nd.moved ?? [0, 0])],
+        corners: (L.net.shapes[nd.id]?.corners ?? []).map((c, i) => ({ i, from: c.from, to: c.to, ...bends(c.pts) })),
+      }
+    },
+    junctionPlot(nid, R = 30, size = 600) {
+      const nd = L.net.N.nodes[nid]
+      return nd ? plotSvg(L.net.N, L.net.shapes, [nd.x, nd.z], R, { size, pick: nid, label: id => kOfNode(id) }) : ''
+    },
+    // (round, corners: { i: times }, move: [dx, dz] from where the import put it; the network changed and drawn again
+    // as the road tool's changes are, the traffic's graph with it)
+    tuneJunction(nid, { round = 1, corners = {}, move = [0, 0] } = {}) {
+      const nd = L.net.N.nodes[nid]
+      if (!nd || where !== 'main') return false
+      nd.tuneKey ??= keyOf(nd.x, nd.z)
+      nd.tune = { round, corners: { ...corners } }
+      const was = nd.moved ?? [0, 0], dx = move[0] - was[0], dz = move[1] - was[1]
+      nd.moved = [move[0], move[1]]
+      applyRoad(N => {
+        const segs = Object.values(N.segs).filter(s => s.a === nid || s.b === nid).map(s => s.id)
+        moveNode(N, nd, dx, dz)
+        return { changed: dx || dz ? segs : [], nodes: [nid] }
+      })
+      return true
+    },
+    // every kerb corner on the map still too tight, kinked or crossing another junction's, worst first
+    junctionTight: () => tightCorners(L.net.N, L.net.shapes).map(r => { const nd = L.net.N.nodes[r.nid]; return { nid: r.nid, i: r.i, what: r.what, x: nd.x, z: nd.z, k: kOfNode(r.nid) } }),
+    // the view onto a node, from above (then the junction nearest its middle, so this one, is the one the tools act on)
+    junctionGo(nid) { const nd = L.net.N.nodes[nid]; if (nd) flyTo(view(nd.x, nd.z, 60, .35, Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z))) },
     debugSummon(kind, n = 10) { const j = dm.selected(); return j ? vehicles.debugSummon(kind, j.node, n) : 0 },
     debugUnsummon: () => vehicles.debugUnsummon(),
     debugSummoned: () => vehicles.summonedCount,

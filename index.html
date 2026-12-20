@@ -49,6 +49,7 @@
           <button type="button" id="dbgq">Köer in i korsningen</button>
           <button type="button" id="dbgff">Spola fram 30 s</button>
           <button type="button" id="dbgunsum">Ta bort tillkallade</button>
+          <button type="button" id="dbgjed">Korsningsverktyg</button>
         </div>
         <p class="snote">Verktygen gäller korsningen du följer (klicka på ett K-märke), annars den närmast mitten av vyn.</p>
       </div>
@@ -271,6 +272,21 @@
 <div class="fps speed" id="speed" aria-hidden="true" hidden></div>
 <div class="fps" id="fps" aria-hidden="true" hidden></div>
 <div class="ov" id="ov" hidden></div>
+<!-- the junction editor (src/junctionedit.js): developer mode's debug tools only -->
+<dialog class="jed" id="jedlg" aria-labelledby="jedh">
+  <header><h2 id="jedh">Korsningsverktyg</h2><span class="jename" id="jename"></span><button class="x" type="button" id="jeclose" aria-label="Stäng"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></header>
+  <div class="jeplot" id="jeplot" aria-label="Korsningen sedd uppifrån"></div>
+  <div class="jerow"><label>Zoom <input type="range" id="jezoom" min="12" max="90" step="2" value="30"></label><span class="jenote">Magenta: för snävt hörn. Grönt: vägren.</span></div>
+  <label class="jerow">Rundning, alla hörn <input type="range" id="jeround" min="0.5" max="2.5" step="0.05" value="1"><output id="jeroundv">1.00</output></label>
+  <div id="jecorners"></div>
+  <div class="jerow jemove"><span>Flytta</span>
+    <button type="button" data-mv="-1,0" aria-label="Västerut">←</button><button type="button" data-mv="0,-1" aria-label="Norrut">↑</button><button type="button" data-mv="0,1" aria-label="Söderut">↓</button><button type="button" data-mv="1,0" aria-label="Österut">→</button>
+    <output id="jemovev">0, 0</output></div>
+  <div class="jerow"><button type="button" id="jesave" class="jemain">Spara</button><button type="button" id="jereset">Återställ</button><button type="button" id="jefollow">Hämta vald korsning</button></div>
+  <p class="jemsg" id="jemsg" role="status"></p>
+  <textarea id="jejson" rows="3" readonly hidden></textarea>
+  <details><summary id="jetighth">För snäva hörn</summary><ol class="jetight" id="jetight"></ol></details>
+</dialog>
 <dialog class="sheet" id="dbgdlg" aria-labelledby="dbgdh">
   <form method="dialog" id="dbgform">
     <header><h2 id="dbgdh">Spara trafiklogg</h2><button class="x" type="button" id="dbgcancelx" aria-label="Avbryt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></header>

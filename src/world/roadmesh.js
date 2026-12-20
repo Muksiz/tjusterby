@@ -8,7 +8,7 @@ import * as THREE from 'three/webgpu'
 import { attribute, dot, materialColor, max, min, mix, positionWorld, smoothstep, texture, vec3, vertexColor } from 'three/tsl'
 import { gravelTile } from './gravel.js'
 import { asphalt as drawAsphalt, normalOf } from './asphalt.js'
-import { roadSurface, SURFACED, asphaltLook, asphaltTone, UV } from './roadsurface.js'
+import { roadSurface, kerbVerge, SURFACED, asphaltLook, asphaltTone, UV } from './roadsurface.js'
 import { standardMat } from './material.js'
 import { roadSnowify } from './winter.js'
 import { CELLS, CL } from './roadsnow.js'
@@ -632,6 +632,12 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
       }
       bumpy.receiveShadow = true; bumpy.castShadow = false
       g.add(bumpy)
+      // a narrow verge each side, as the paved roads have a wider one (roadsurface.js kerbVerge)
+      const sides = [-1, 1].map(sg => {
+        const o = sg * (h + .4), edge = F.map(p => { const x = p.x + p.rx * o, z = p.z + p.rz * o; return [x, z, Math.max(p.y - .14, gnd(x, z) + .04)] })
+        return kerbVerge(edge, k => [F[k].rx * sg, F[k].rz * sg], gnd, { narrow: true })
+      }).filter(Boolean)
+      if (sides.length) { const vm = new THREE.Mesh(merge(sides), M.verge); vm.receiveShadow = true; g.add(vm) }
       const rs = rng(45 + sid.length * 7 + sid.charCodeAt(sid.length - 1)), stones = []
       for (const p of F) if (rs() < .25 && mixAt(p.s) > .65) {
         const o = rs.pick([-h - .2, -h + .3, 0, h - .3, h + .2]) + rs.range(-.3, .3), sz = rs.range(.18, .42)
@@ -652,7 +658,9 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
       const taper = [seg.a, seg.b].map(nid => segsAt(N(), nid).length > 2 && (N().nodes[nid]?.kind !== 'plain' || (L.net.shapes[nid]?.trims?.[sid] ?? 1) > .01))
       const lotted = runsOf(0, S.length, k => onLots(S[k].x, S[k].z, 1)).map(([k, j]) => [S[k].s - .5, S[Math.max(k, j - 1)].s + .5])
       const opened = lotted.length ? { [-1]: [...open[-1], ...lotted], 1: [...open[1], ...lotted] } : open
-      const { road, edge } = roadSurface(S, seg.type, { ground: gnd, taper, open: opened })
+      // (an end whose junction has a kerb corner on it: that corner's own shoulder and verge carry them on, drawNode)
+      const joined = [seg.a, seg.b].map(nid => N().nodes[nid]?.kind === 'plain' && !!L.net.shapes[nid]?.corners?.some(c => c.from === sid || c.to === sid))
+      const { road, edge } = roadSurface(S, seg.type, { ground: gnd, taper, joined, open: opened })
       const m = new THREE.Mesh(road, M.carriage)
       m.receiveShadow = true
       g.add(m)
@@ -819,7 +827,8 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
       const m = new THREE.Mesh(geo, gravel ? M.gravel : cobble ? M.cobbleNode : plain ? M.junction : M.node[nk]); m.receiveShadow = true
       g.add(m)
       // the edge lines round its corners, and the asphalt's lip down into the ground round them
-      const white = painter(M.white), lp = [], li = []
+      const white = painter(M.white), lp = [], li = [], verges = []
+      const gnd = (x, z) => Math.max(L.height(x, z), L.groundY ? L.groundY(x, z) : -Infinity)
       for (const c of sh.corners) {
         const types = [c.from, c.to].map(id => N().segs[id]?.type)
         const inset = types.includes('motorvag') ? .44 : types.includes('gata') ? 1.35 : .3
@@ -833,6 +842,14 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
           const P = c.pts.map(([x, z, y], k) => { const n = nAt(k); return [x + n[0] * inset * hand, z + n[1] * inset * hand, y] })
           white.through(P, .16)
         }
+        // the shoulder and verge outside it, as along the roads (a dirt road's narrower), away from the fill
+        if (c.pts.length > 1) {
+          const fc = sh.fills.find(f => f.pts.includes(c.pts[1]))?.c ?? [nd.x, nd.z]
+          const nAt = k => { const a = c.pts[Math.max(0, k - 1)], b = c.pts[Math.min(c.pts.length - 1, k + 1)], t = [b[0] - a[0], b[1] - a[1]], tl = Math.hypot(...t) || 1; return [-t[1] / tl, t[0] / tl] }
+          const km = c.pts.length >> 1, nm = nAt(km), hand = (fc[0] - c.pts[km][0]) * nm[0] + (fc[1] - c.pts[km][1]) * nm[1] < 0 ? 1 : -1
+          const v = kerbVerge(c.pts, k => { const n = nAt(k); return [n[0] * hand, n[1] * hand] }, gnd, { narrow: types.includes('grus') })
+          if (v) verges.push(v)
+        }
         const o = lp.length / 3
         c.pts.forEach(([x, z, y], k) => {
           lp.push(x, y - .03, z, x, Math.max(y - 1.3, Math.min(y - .45, L.height(x, z) - .1)), z)
@@ -840,6 +857,7 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
         })
       }
       const wm = white.mesh(); if (wm) g.add(wm)
+      if (verges.length) { const vm = new THREE.Mesh(verges.length > 1 ? merge(verges) : verges[0], M.verge); vm.receiveShadow = true; g.add(vm) }
       // a road here that comes and goes (hideable): while it is away, the edge line runs on across its mouth
       for (const s of segs) {
         const st = streetOf(s.id)
@@ -915,6 +933,21 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
     }
     // (round the ring between a road's way in and where its flare meets the ring, no edge line: the mouth is open there)
     const dA = (x, y) => Math.abs(Math.atan2(Math.sin(x - y), Math.cos(x - y)))
+    // the shoulder and verge round the outside (roadsurface.js kerbVerge): out from each flare's kerb arc (away from the
+    // asphalt: towards the arc's middle, f), and round the ring's edge between the mouths
+    {
+      const gnd = (x, z) => Math.max(L.height(x, z), L.groundY ? L.groundY(x, z) : -Infinity), parts = []
+      for (const m of mouths) for (const sd of m.sides) parts.push(kerbVerge(sd.arc, i => { const p = sd.arc[i], dx = sd.f[0] - p[0], dz = sd.f[1] - p[1], l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l] }, gnd))
+      const open = w => mouths.some(m => dA(w, m.a) < Math.max(...m.sides.map(sd => dA(sd.aRing, m.a))))
+      const K = 120, run = []
+      const flush = () => { if (run.length > 1) parts.push(kerbVerge(run.map(w => [cx + Math.cos(w) * ro, cz + Math.sin(w) * ro, y0]), i => [Math.cos(run[i]), Math.sin(run[i])], gnd)); run.length = 0 }
+      // (from a mouth round, so no run is split where the angles wrap)
+      const start = mouths.length ? mouths[0].a : 0
+      for (let i = 0; i <= K; i++) { const w = start + i / K * Math.PI * 2; if (open(w)) flush(); else run.push(w) }
+      flush()
+      const got = parts.filter(Boolean)
+      if (got.length) { const vm = new THREE.Mesh(merge(got), M.verge); vm.receiveShadow = true; g.add(vm) }
+    }
     const inMouth = w => mouths.some(m => m.sides.some(sd => dA(w, m.a) < dA(sd.aRing, m.a) - .01 && dA(w, sd.aRing) < dA(sd.aRing, m.a)))
     const outer = ro - .45, dash = [], fills = {}
     // the segment that comes in at angle a round the ring, if one does

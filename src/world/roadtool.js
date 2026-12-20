@@ -28,13 +28,15 @@ export function roadEnv(L) {
   }
 }
 
-// Do action act on board B: the network changed, its streets and traffic graph again, the meshes of what it touched,
+// Do action act (roadgraph.js applyAction's, or a function N → change) on board B: the network changed, its streets and traffic graph again, the meshes of what it touched,
 // the ground under a new road, trees cleared off it, and the traffic told. Returns what changed (roadgraph.js), or
 // throws a RoadError.
 export function applyLive(B, act) {
   const { L, infra, vehicles } = B, N = L.net.N
   const before = new Map(L.roads.map(r => [r.id, r.segs ?? []]))
-  const change = applyAction(N, act, roadEnv(L))
+  // (act may be a function of the network that changes it itself and says what it changed: the junction editor's,
+  // junctionedit.js, moving a junction)
+  const change = typeof act === 'function' ? act(N) : applyAction(N, act, roadEnv(L))
   // the streets and traffic graph again, into the same objects (everything holds on to L.net and L.roads)
   const keep = { N, shapes: L.net.shapes, env: L.net.env, roundabouts: L.net.roundabouts, base: L.net.base }
   const net = streetNet(N)
