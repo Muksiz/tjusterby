@@ -1,17 +1,17 @@
 // The intro film (intro.html): the title cards on black while the map loads, then a winter night on the real map with
 // no traffic and no lights in the houses, and an old maroon Volvo 745 driving from Hindhår along Kungsvägen, right onto
-// Tjusterbyvägen, right onto Storkärrsvägen and into the farm's drive (world/homestead.js), where its engine gives up
-// with a bang and smoke from under the bonnet. Then it cuts to the game (index.html) and its own loading screen. The
+// Tjusterbyvägen, right onto Storkärrsvägen and into the farm's drive (world/homestead.js), where its engine seizes
+// and smoke rises from under the bonnet. Then it cuts to the game (index.html) and its own loading screen. The
 // drive, its gears and its shots are worked out in route.js; the diesel is diesel.js. "Hoppa över" goes straight to the game.
 import '@fontsource/inter/500.css'
 import { createWorld } from '../world/index.js'
 import { raggCar } from '../assets/vehicles/raggare.js'
 import { standardMat } from '../world/material.js'
 import { MAT } from '../world/kit.js'
-import { engineAudio, sfx } from '../sound.js'
+import { engineAudio } from '../sound.js'
 import { titleFrame, TITLE_TOTAL } from '../intro/state.js'
 import { filmRoute, drive, gearbox, filmShots, routeAt, timeAt, BREAK_SHORT, HOLD, SPEED } from './route.js'
-import { createDiesel } from './diesel.js'
+import { createDiesel, SEIZE } from './diesel.js'
 
 const $ = s => document.querySelector(s)
 const titleText = $('#title-text'), titleScreen = $('#title-screen'), veil = $('#fade-veil'), loading = $('#loading')
@@ -96,7 +96,7 @@ function run(world) {
     return g
   }
 
-  let f = 0, shot = 0, broke = false, smokeT = 0, smokeAcc = 0
+  let f = 0, shot = 0, broke = false, smokeT = 0, smokeAcc = 0, lockIn = 0
   let headX = 0, headZ = 0
   const at = { x: 0, y: 0, z: 0 }, view = { target: [0, 0, 0], dist: 10, phi: 1.2, theta: 0 }
   // (the shots one after another: the film's time at which each starts)
@@ -154,19 +154,19 @@ function run(world) {
       const a1 = D.at(t + .2).v, load = Math.max(0, Math.min(1, .3 + (a1 - v) / .2 / SPEED.accel * .7))
       diesel.set(G.rpm(t), load, level)
     }
-    // the breakdown: the bang, the engine dying, and smoke from under the bonnet as it rolls to a stop
+    // the breakdown: the engine seizing (diesel.js seize: the revs sag, it labours, it locks, and then silence), and
+    // smoke from under the bonnet as it rolls to a stop, thin at first and dark once it has locked
     if (!broke && t >= tBreak) {
       broke = true
-      sfx('crash')
-      diesel?.die()
+      lockIn = diesel?.seize() ?? SEIZE.sag + SEIZE.labour
     }
     if (broke) {
       smokeT += dt
-      smokeAcc += dt * Math.max(3, 16 - smokeT * 2)
+      smokeAcc += dt * (smokeT < lockIn ? 4 : Math.max(3, 16 - (smokeT - lockIn) * 2))
       const hx = Math.cos(car.rotation.y), hz = -Math.sin(car.rotation.y)
       while (smokeAcc >= 1) {
         smokeAcc--
-        const dark = smokeT < 1.5
+        const dark = smokeT > lockIn && smokeT < lockIn + 1.5
         world.puff(p.x + hx * 1.7, p.y + 1.05, p.z + hz * 1.7, {
           color: dark ? 0x4a4c50 : 0xb8bec6, size: dark ? 1.3 : .9, grow: dark ? 4.6 : 3.2, life: dark ? 2.6 : 2,
           rise: 2.4, drift: 1, spread: .6, alpha: dark ? .7 : .5,

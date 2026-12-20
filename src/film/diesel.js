@@ -11,6 +11,8 @@
 
 // the loop's revs: it is built at BASE and played at rpm / BASE
 const BASE = 1000, CYCLES = 6, CYL = 5, RPM_IDLE = 750
+// the seizure (seize): seconds of sagging revs, seconds of labouring, and the share of the revs left when it locks
+export const SEIZE = { sag: .9, labour: .75, last: .42 }
 
 function engineLoop(ctx) {
   const sr = ctx.sampleRate, cycle = 120 / BASE, n = Math.round(sr * cycle * CYCLES), buf = ctx.createBuffer(1, n, sr), d = buf.getChannelData(0)
@@ -91,7 +93,7 @@ export function createDiesel({ ctx, out, noise }) {
   const hiss = ctx.createBufferSource(); hiss.buffer = noise; hiss.loop = true
   const hissGain = ctx.createGain(); hissGain.gain.value = .05
   hiss.connect(hissGain).connect(tickGain); hiss.start()
-  let nextTick = 0, cylN = 0, fireRate = 750 / 60 * 2.5
+  let nextTick = 0, cylN = 0, fireRate = 750 / 60 * 2.5, lastLevel = 1
   src.connect(clat).connect(clatGain).connect(master)
   // the intake and the exhaust's rush: low noise, under load
   const air = ctx.createBufferSource(); air.buffer = noise; air.loop = true
@@ -120,18 +122,43 @@ export function createDiesel({ ctx, out, noise }) {
       }
       airGain.gain.setTargetAtTime(.015 + .06 * load, t, .1)
       master.gain.setTargetAtTime(level * .6, t, .12)
+      lastLevel = level
     },
-    // the engine dies: the revs fall away over a second and a half, the firings further and further apart, to a stop
-    die() {
-      if (dead) return
+    // The engine seizes (from no cooling, as a recording of a small petrol engine seizing does it): the revs sag by a
+    // fifth over SEIZE.sag seconds as it tightens, then it labours, the firings heavier and further apart and uneven,
+    // for SEIZE.labour more, down to SEIZE.last of the revs, and on the last firing it locks: a short hard knock and at
+    // once no sound at all. Returns the seconds until it locks.
+    seize() {
+      if (dead) return 0
       dead = true
-      const t = now(), r = src.playbackRate.value
-      src.playbackRate.cancelScheduledValues(t); src.playbackRate.setValueAtTime(r, t); src.playbackRate.exponentialRampToValueAtTime(.08, t + 1.6)
-      master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(master.gain.value, t)
-      master.gain.linearRampToValueAtTime(master.gain.value * 1.15, t + .12)
-      master.gain.exponentialRampToValueAtTime(.001, t + 1.8)
-      src.stop(t + 1.9); air.stop(t + 1.9); hiss.stop(t + 1.9)
-      tickGain.gain.cancelScheduledValues(t); tickGain.gain.setValueAtTime(tickGain.gain.value, t); tickGain.gain.exponentialRampToValueAtTime(.001, t + 1.4)
+      const t = now(), r = src.playbackRate.value, lock = t + SEIZE.sag + SEIZE.labour
+      const rate = src.playbackRate
+      rate.cancelScheduledValues(t); rate.setValueAtTime(r, t)
+      rate.linearRampToValueAtTime(r * .8, t + SEIZE.sag)
+      rate.exponentialRampToValueAtTime(r * SEIZE.last, lock)
+      // (labouring: driven harder into the clipper, its tone darker)
+      drive.gain.setTargetAtTime(2.6, t + SEIZE.sag, .2)
+      tone.frequency.setTargetAtTime(520, t + SEIZE.sag, .3)
+      // the ticks, each scheduled now as the revs fall, more and more unevenly spaced as it labours
+      let at = Math.max(t, nextTick)
+      while (at < lock) {
+        const u = (at - t) / (lock - t), k = at < t + SEIZE.sag ? 1 - .2 * (at - t) / SEIZE.sag : .8 * Math.pow(SEIZE.last / .8, (at - t - SEIZE.sag) / SEIZE.labour)
+        const b = ctx.createBufferSource(); b.buffer = ticks[cylN++ % CYL]; b.connect(tickGain); b.start(at)
+        at += 1 / (fireRate * k) * (u > .55 ? .7 + Math.random() * .7 : .96 + Math.random() * .08)
+      }
+      // the lock: everything gone at once, in a few milliseconds
+      for (const g of [master.gain, tickGain.gain]) { const v = g.value; g.cancelScheduledValues(t); g.setValueAtTime(v, t); g.setValueAtTime(v, lock); g.setTargetAtTime(0, lock + .008, .004) }
+      // (the knock as it locks: a short dull thud with a hard edge)
+      const k = ctx.createOscillator(), kg = ctx.createGain()
+      k.type = 'triangle'; k.frequency.setValueAtTime(150, lock); k.frequency.exponentialRampToValueAtTime(55, lock + .06)
+      kg.gain.setValueAtTime(0, lock); kg.gain.linearRampToValueAtTime(.5 * lastLevel, lock + .004); kg.gain.exponentialRampToValueAtTime(.001, lock + .09)
+      k.connect(kg).connect(out); k.start(lock); k.stop(lock + .1)
+      const c = ctx.createBufferSource(), cf = ctx.createBiquadFilter(), cg = ctx.createGain()
+      c.buffer = noise; cf.type = 'bandpass'; cf.frequency.value = 1400; cf.Q.value = 1.2
+      cg.gain.setValueAtTime(.4 * lastLevel, lock); cg.gain.exponentialRampToValueAtTime(.001, lock + .03)
+      c.connect(cf).connect(cg).connect(out); c.start(lock); c.stop(lock + .04)
+      for (const n of [src, air, hiss]) n.stop(lock + .06)
+      return lock - t
     },
     stop() { if (!dead) { dead = true; master.gain.setTargetAtTime(0, now(), .1); src.stop(now() + .5); air.stop(now() + .5); hiss.stop(now() + .5) } },
   }
