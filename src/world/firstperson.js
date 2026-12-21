@@ -86,7 +86,7 @@ export function createFirstPerson(o) {
   const input = { f: 0, s: 0, run: false }
   const euler = new THREE.Euler(0, 0, 0, 'YXZ')
   const body = { x: 0, y: 0, z: 0, h: 0, v: 0, driving: false }
-  let drag = null, lockedOnce = false, letLock = false, mouseAt = 0, frames = 0
+  let drag = null, mouseAt = 0, frames = 0
 
   // what blocks the way, and the ground underfoot: built when first person starts (again only if the roads changed)
   const base = { surface: null, water: null, bounds: null }
@@ -115,7 +115,8 @@ export function createFirstPerson(o) {
     return env = o.join?.(env) ?? env
   }
   const tell = () => o.hooks.onWalk?.(on && mode !== 'leave' ? { mode, cockpit: inside, locked: locked(), damage: car?.damage.total ?? 0, carKind } : null)
-  const locked = () => document.pointerLockElement === el
+  // (the mouse captured for as long as first person is on: mouselock.js, shared with the first-person places)
+  const locked = () => !!o.lock?.locked
 
   function startBlend(dur) {
     blend.t = 0; blend.dur = o.reduce ? 0 : dur
@@ -141,26 +142,28 @@ export function createFirstPerson(o) {
     const hit = rayGround(camera.position, ray.ray.direction, o.ground, 400) ?? controls.target
     enter(hit.x, hit.z)
   }
-  // into first person at (x, z) (or the nearest free place), facing the way the camera did
-  function enter(x, z) {
+  // into first person at (x, z) (or the nearest free place), facing the way the camera did (or yawOverride)
+  function enter(x, z, yawOverride = null, instant = false) {
     if (on) return false
     const E = envNow(), at = freeSpot(E, x, z, WALKER.r)
     if (!at) return false
     o.letGo()
     mapFov = camera.fov
     camera.getWorldDirection(_v)
-    const yaw = Math.atan2(-_v.x, -_v.z)
+    const yaw = yawOverride != null ? yawOverride : Math.atan2(-_v.x, -_v.z)
     me = createWalker(at.x, at.z, E.surface.at(at.x, at.z), yaw, -.08)
     on = true; mode = 'walk'
+    o.lock?.want(true)
     tracks?.show(true)
     controls.enabled = false
     gate.armed = false
-    startBlend(DIVE)
+    startBlend(instant ? 0 : DIVE)
     tell()
     return true
   }
   // back to the map (instant: no rise, when something else takes the camera)
-  function leave(instant = false) {
+  // (keepMouse: still captured, for a first-person place taking over: index.js)
+  function leave(instant = false, keepMouse = false) {
     if (!on) return
     if (mode === 'leave' && !instant) return
     const at = mode === 'drive' || mode === 'crash' ? car : me
@@ -175,7 +178,7 @@ export function createFirstPerson(o) {
     timeScale = 1
     crashCam = null
     shake = 0
-    if (locked()) { letLock = true; document.exitPointerLock?.() }
+    if (!keepMouse) o.lock?.want(false)
     leaveGate(gate, performance.now() / 1000, frames)
     keys.clear()
     tell()
@@ -345,32 +348,22 @@ export function createFirstPerson(o) {
       mouseAt = performance.now()
     }
   }
+  // (a drag looks round where the mouse is not captured: a touch screen, or before the first click; mouselock.js takes
+  // the click that captures it)
   el.addEventListener('pointerdown', e => {
     if (!on || mode === 'leave') return
     if (mode === 'crash') { if (crashCam && crashCam.t >= CRASH.skipAfter) leave(); return }
     drag = { x: e.clientX, y: e.clientY }
-    if (e.pointerType === 'mouse' && !locked()) {
-      try { const p = el.requestPointerLock?.(); p?.catch?.(() => {}) } catch { /* no pointer lock here: dragging looks round */ }
-    }
   })
   addEventListener('pointermove', e => {
     if (!on) return
     if (locked()) look(e.movementX, e.movementY)
     else if (drag && e.buttons) { look(e.clientX - drag.x, e.clientY - drag.y); drag.x = e.clientX; drag.y = e.clientY }
   })
-  // (the pointer locked only while a button is held: a click on the car's button or Esc after it reaches the page, and
-  // the cursor shows between looks)
-  const unlock = () => { if (locked()) { letLock = true; document.exitPointerLock?.() } }
-  addEventListener('pointerup', () => { drag = null; unlock() })
-  addEventListener('pointercancel', () => { drag = null; unlock() })
-  // the lock let go: by Esc (the browser takes the key itself), back to the map; not when the window lost the focus
-  document.addEventListener('pointerlockchange', () => {
-    if (locked()) { lockedOnce = true; if (!drag) unlock(); tell(); return }
-    if (letLock) { letLock = false; return }
-    if (!on || !lockedOnce) return
-    tell()
-    setTimeout(() => { if (on && mode !== 'leave' && document.hasFocus() && !document.hidden) leave() }, 80)
-  })
+  addEventListener('pointerup', () => { drag = null })
+  addEventListener('pointercancel', () => { drag = null })
+  // (the HUD's look follows the lock: taken, or freed by Esc)
+  document.addEventListener('pointerlockchange', () => { if (on) tell() })
 
   // ---------- collision effects ----------
   function emitImpact(imp, heavy = false) {
@@ -413,7 +406,7 @@ export function createFirstPerson(o) {
       mode = 'crash'
       timeScale = crashCam.timeScale
       blend.t = 1
-      if (locked()) { letLock = true; document.exitPointerLock?.() }
+      o.lock?.want(false)
       keys.clear()
       tell()
     }

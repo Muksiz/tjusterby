@@ -1,0 +1,279 @@
+// The switch between the main map and the first-person places (issue #418, world/fpplaces.js): one world loaded at a
+// time, one switch at a time, back on the map when something fails; the places' ways in on the map; and the house's
+// side of the contract (world/homeworld.js): its HUD texts, its sounds, its shadows following the frame budget.
+import './canvas-stub.js'
+import { beforeAll, describe, expect, test } from 'bun:test'
+import { PLACES, placeAt, placeOfKind, createPlaceSwitch } from '../src/world/fpplaces.js'
+import { homeEntryAt, playerHomeExitPose, homeLocalToWorld, PLAYER_HOME } from '../src/world/playerhome.js'
+import { HOME_LAYOUT, HOME_SPAWN } from '../src/world/homeplan.js'
+import { daylight, sunAt } from '../src/world/sky.js'
+import * as THREE from 'three/webgpu'
+
+const tick = () => new Promise(r => setTimeout(r, 0))
+
+// A switch over fake steps that log what they do and check that the map and a place are never loaded at once.
+function rig(places = { a: fakePlace('a'), b: fakePlace('b') }, fail = {}) {
+  const log = [], state = { map: true, place: null, covered: false, both: false, disposed: [] }
+  const check = () => { if (state.map && state.place) state.both = true }
+  const step = (name, fn = () => {}) => async (...a) => {
+    log.push(name)
+    if (fail[name]) throw new Error(`${name} failed`)
+    await tick()
+    const r = fn(...a)
+    check()
+    return r
+  }
+  const sw = createPlaceSwitch(places, {
+    cover: step('cover', () => { state.covered = true }),
+    uncover: () => { log.push('uncover'); state.covered = false },
+    mapOff: step('mapOff', () => { state.map = false }),
+    build: step('build', id => {
+      const p = { id, scene: {}, dispose() { log.push(`dispose ${id}`); state.disposed.push(id); state.place = null } }
+      state.place = id
+      return p
+    }),
+    prepare: step('prepare'),
+    show: (p, id) => log.push(`show ${id}`),
+    hide: p => log.push(`hide ${p.id}`),
+    mapOn: step('mapOn', from => { state.map = true; log.push(`from ${from}`) }),
+    settle: step('settle', kind => log.push(`settled ${kind}`)),
+    failed: err => log.push(`failed ${err.message}`),
+  })
+  return { sw, log, state }
+}
+function fakePlace(id) { return { entering: `in ${id}`, leaving: `out ${id}`, load: async () => () => ({ id }) } }
+
+describe('the switch between the map and a place (fpplaces.js)', () => {
+  test('into a place: the map let go of before the place is built, the veil up until it has settled', async () => {
+    const { sw, log, state } = rig()
+    const p = sw.enter('a')
+    await tick()
+    // (the veil up, the map going: nothing to update or draw, the frame loop idles)
+    expect(sw.phase).toBe('entering')
+    expect(sw.inside).toBe(true)
+    expect(sw.place).toBe(null)
+    expect(await p).toBe(true)
+    expect(log).toEqual(['cover', 'mapOff', 'build', 'prepare', 'show a', 'settle', 'settled place', 'uncover'])
+    expect(sw.phase).toBe('place')
+    expect(sw.id).toBe('a')
+    expect(state.both).toBe(false)
+    expect(state.covered).toBe(false)
+  })
+
+  test('out again: the place disposed of before the map is loaded, the walker put at its door', async () => {
+    const { sw, log, state } = rig()
+    await sw.enter('a')
+    log.length = 0
+    expect(await sw.leave(true)).toBe(true)
+    expect(log).toEqual(['cover', 'hide a', 'dispose a', 'mapOn', 'from a', 'settle', 'settled map', 'uncover'])
+    expect(sw.phase).toBe('map')
+    expect(sw.inside).toBe(false)
+    expect(state.both).toBe(false)
+    // (to the map's view instead: no door)
+    await sw.enter('a')
+    log.length = 0
+    await sw.leave(false)
+    expect(log).toContain('from null')
+  })
+
+  test('straight from one place into another: the first disposed of, the map not loaded in between', async () => {
+    const { sw, log, state } = rig()
+    await sw.enter('a')
+    log.length = 0
+    await sw.enter('b')
+    expect(log).toEqual(['cover', 'hide a', 'dispose a', 'build', 'prepare', 'show b', 'settle', 'settled place', 'uncover'])
+    expect(sw.id).toBe('b')
+    expect(state.map).toBe(false)
+  })
+
+  test('the same place asked for twice is built once', async () => {
+    const { sw, log } = rig()
+    const [one, two] = await Promise.all([sw.enter('a'), sw.enter('a')])
+    expect([one, two]).toEqual([true, false])
+    expect(log.filter(l => l === 'build')).toHaveLength(1)
+  })
+
+  test('a request made during a switch waits for it, and a trip out from a place is never asked round again', async () => {
+    const { sw, log } = rig()
+    // (index.js travel: out of the place first, then on; asked while still going in)
+    const going = sw.enter('a')
+    const trips = []
+    const travel = () => sw.inside || sw.busy ? sw.leave(false).then(() => sw.inside ? undefined : travel()) : (trips.push('map'), Promise.resolve())
+    expect(sw.busy).toBe(true)
+    await Promise.all([going, travel()])
+    expect(trips).toEqual(['map'])
+    expect(log.indexOf('uncover')).toBeLessThan(log.lastIndexOf('cover'))
+    expect(sw.phase).toBe('map')
+    expect(sw.busy).toBe(false)
+  })
+
+  test('leaving when not in a place does nothing', async () => {
+    const { sw, log } = rig()
+    expect(await sw.leave()).toBe(false)
+    expect(log).toEqual([])
+  })
+
+  test('a build that fails goes back to the map, which is loaded and shown again, and the veil comes down', async () => {
+    const { sw, log, state } = rig(undefined, { build: true })
+    expect(await sw.enter('a')).toBe(false)
+    expect(log).toEqual(['cover', 'mapOff', 'build', 'mapOn', 'from null', 'failed build failed', 'uncover'])
+    expect(sw.phase).toBe('map')
+    expect(state.map).toBe(true)
+    expect(state.covered).toBe(false)
+  })
+
+  test('a place that fails to get ready is disposed of on the way back', async () => {
+    const { sw, log, state } = rig(undefined, { prepare: true })
+    expect(await sw.enter('a')).toBe(false)
+    expect(state.disposed).toEqual(['a'])
+    expect(log.indexOf('dispose a')).toBeLessThan(log.indexOf('mapOn'))
+    expect(sw.phase).toBe('map')
+    expect(sw.place).toBe(null)
+  })
+
+  test('an unknown place is refused', async () => {
+    const { sw } = rig()
+    await expect(sw.enter('nowhere')).rejects.toThrow()
+    expect(sw.phase).toBe('map')
+  })
+})
+
+describe('the places on the main map', () => {
+  test('the house: its way in found where homeEntryAt sees it, and nowhere else', () => {
+    expect(placeOfKind('playerHome')).toBe('home')
+    expect(placeOfKind('bale')).toBe(null)
+    const [x0, z0] = PLACES.home.at
+    // (the reach's quick check never cuts off part of the way in)
+    let near = 0
+    for (let dx = -20; dx <= 20; dx += .5) for (let dz = -20; dz <= 20; dz += .5) {
+      const x = x0 + dx, z = z0 + dz, e = homeEntryAt(x, z), at = placeAt(x, z)
+      if (e.near || e.enter) { near++; expect(at).toEqual({ id: 'home', near: e.near, enter: e.enter }) } else expect(at).toBe(null)
+    }
+    expect(near).toBeGreaterThan(20)
+    // (on the doorstep: in; at the gate coming out: the prompt only, not straight back in)
+    const [dx, dz] = homeLocalToWorld(PLAYER_HOME.door.u, PLAYER_HOME.door.v + .6)
+    expect(placeAt(dx, dz)?.enter).toBe(true)
+    const ex = playerHomeExitPose()
+    expect(placeAt(ex.x, ex.z)?.enter ?? false).toBe(false)
+    expect(placeAt(x0 + 200, z0)).toBe(null)
+  })
+
+  test('every place has what the switch needs', () => {
+    for (const p of Object.values(PLACES)) {
+      expect(typeof p.entryAt).toBe('function')
+      expect(typeof p.exitPose).toBe('function')
+      expect(typeof p.load).toBe('function')
+      expect(p.reach).toBeGreaterThan(0)
+      for (const t of [p.prompt, p.entering, p.leaving]) expect(t.length).toBeGreaterThan(0)
+    }
+  })
+
+  test('daylight gives the night and dusk the sky would, with no sky to draw', () => {
+    for (const tod of [0, .2, .34, .6, .68, .75, .85, .95]) {
+      const d = daylight(tod)
+      expect(d.night).toBeCloseTo(sunAt(tod).night, 9)
+      expect(d.twilight).toBeGreaterThanOrEqual(0)
+      expect(d.twilight).toBeLessThanOrEqual(1)
+    }
+    expect(daylight(.34).night).toBeLessThan(.05)
+    expect(daylight(.85).night).toBeGreaterThan(.95)
+    expect(daylight(.34).twilight).toBeLessThan(daylight(.66).twilight)
+  })
+})
+
+describe('the house as a place (homeworld.js)', () => {
+  // (no browser: a canvas element is an EventTarget, the keys a set, frames come on a timer)
+  globalThis.requestAnimationFrame ??= fn => setTimeout(fn, 0)
+  globalThis.document ??= { pointerLockElement: null }
+  let buildHomeWorld, HOME_FOV
+  beforeAll(async () => ({ buildHomeWorld, HOME_FOV } = await import('../src/world/homeworld.js')))
+  const build = async () => {
+    const states = [], sounds = [], el = new EventTarget()
+    const place = await buildHomeWorld({ el, keys: { held: new Set(), fast: false }, quality: 'high', onState: st => states.push(st), onSound: n => sounds.push(n) })
+    return { place, states, sounds }
+  }
+
+  test('it is loaded by its entry, and its lens and HUD texts come with it', async () => {
+    expect(await PLACES.home.load()).toBe(buildHomeWorld)
+    const { place, states } = await build()
+    expect(place.fov).toBe(HOME_FOV)
+    const st = states.at(-1)
+    expect(st.sitting).toBe(null)
+    expect(st.hint).toContain('WASD')
+    expect(st.exit).toContain('Tjusterby')
+    place.dispose()
+  })
+
+  test('the garden is heard, muffled indoors, with the hour and the weather outside', async () => {
+    const { place } = await build()
+    const out = { ...place.hear({ x: 0, z: -12 }, { night: .3, winter: 0, weather: { rain: .5, thunder: 0 }, autumn: 0 }) }
+    const inside = { ...place.hear({ x: HOME_SPAWN.x, z: 0 }, { night: .3, winter: 0, weather: { rain: .5, thunder: 0 }, autumn: 0 }) }
+    expect(inside.birds).toBeLessThan(out.birds)
+    expect(inside.rain).toBeLessThan(out.rain)
+    expect(out.night).toBe(.3)
+    expect(out.sea).toBe(0)
+    place.dispose()
+  })
+
+  test('the same visit follows the sky, snow cover and weather changes', async () => {
+    const { place } = await build()
+    const camera = new THREE.PerspectiveCamera()
+    const sun = place.scene.children.find(o => o.isDirectionalLight && o.castShadow)
+    const change = (tod, winterK, weather) => {
+      const { night, twilight, dir } = daylight(tod)
+      place.update(tod, .016, camera, { night, twilight, tod, sun: dir, winterK, weather })
+    }
+    change(.16, 0, { mode: 'clear' })
+    const morning = sun.position.clone()
+    expect(place.scene.fogNode).toBeTruthy()
+    const range = place.scene.fog.far
+    expect(sun.intensity).toBeGreaterThan(1)
+    change(.56, 1, { mode: 'mist', mist: 1 })
+    expect(morning.distanceTo(sun.position)).toBeGreaterThan(20)
+    expect(place.scene.fog.far).toBeLessThan(range)
+    change(.85, 1, { mode: 'snow', snow: 1 })
+    expect(place.state().dog.mode).toBe('sleep')
+    // (the one light is the moon's by night: faint, and from the other side)
+    expect(sun.intensity).toBeGreaterThan(0)
+    expect(sun.intensity).toBeLessThan(1)
+    expect(sun.color.b).toBeGreaterThan(sun.color.r)
+    change(.34, 0, { mode: 'overcast', cloud: 1 })
+    expect(sun.intensity).toBe(0)
+    change(.34, 0, { mode: 'storm', cloud: 1, rain: 1, flash: .7 })
+    expect(sun.intensity).toBeGreaterThan(0)
+    place.dispose()
+    expect(place.scene.children).toHaveLength(0)
+  })
+
+  test('its sun shadow follows the frame budget and the quality', async () => {
+    const { place } = await build()
+    const casters = place.scene.children.filter(o => o.isDirectionalLight && o.castShadow)
+    expect(casters).toHaveLength(1)
+    const [sun] = casters
+    expect(sun.shadow.autoUpdate).toBe(false)
+    expect(sun.shadow.mapSize.x).toBe(2048)
+    // (drawn when the sun has moved, and every other frame while the swing swings, every fourth on a tight budget)
+    const camera = new THREE.PerspectiveCamera(66, 1.5)
+    const frame = at => { sun.shadow.needsUpdate = false; place.update(1, 1 / 60, camera, { sun: at }); return sun.shadow.needsUpdate }
+    const drawn = n => { let k = 0; for (let i = 0; i < n; i++) if (frame([0, .84, .54])) k++; return k }
+    expect(frame([0, .84, .54])).toBe(true)
+    expect(frame([.5, .7, .5])).toBe(true)
+    frame([0, .84, .54])
+    place.look(HOME_LAYOUT.swing.x, HOME_LAYOUT.swing.z)
+    expect(place.interact()).toBe(true)
+    expect(place.sitting).toBe('swing')
+    expect(drawn(8)).toBe(4)
+    place.setBudget({ shadowEvery: 2, shadowSize: 2048, res: 1 })
+    expect(sun.shadow.mapSize.x).toBe(1024)
+    expect(drawn(8)).toBe(2)
+    place.setQuality('low')
+    frame([0, .84, .54])
+    expect(drawn(8)).toBe(0)
+    expect(frame([.5, .7, .5])).toBe(true)
+    expect(sun.shadow.mapSize.x).toBe(512)
+    place.setBudget({ shadowEvery: 1, shadowSize: 4096, res: 1 })
+    place.setQuality('high')
+    expect(sun.shadow.mapSize.x).toBe(2048)
+    place.dispose()
+  })
+})

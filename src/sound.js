@@ -153,6 +153,12 @@ const FX = {
     for (let i = 0; i < 4; i++) noise({ f: 3800 + Math.random() * 2400, q: 3.2, d: .14 + Math.random() * .1, vol: .14, t: t + .03 + i * .06 })
     tone(132, { type: 'sawtooth', to: 38, a: .08, d: 1.9, vol: .16, t: t + .06, out: l })
   },
+  // authentic Finnish sauna steam hiss (löyly) when throwing water on the hot kiuas stones
+  loyly() {
+    const t = now()
+    noise({ type: 'bandpass', f: 3200, to: 1100, q: 0.7, a: 0.04, d: 1.45, vol: 0.24, t })
+    noise({ type: 'highpass', f: 4800, a: 0.02, d: 0.65, vol: 0.12, t: t + 0.05 })
+  },
   win() { const t = now();[523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, { type: 'triangle', t: t + i * .14, d: i === 5 ? 1.2 : .25, vol: .12 })) },
 }
 export function sfx(name, ...args) { if (ready() && FX[name]) FX[name](...args) }

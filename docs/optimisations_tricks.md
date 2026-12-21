@@ -163,6 +163,7 @@ matter: on a fast GPU most frames are limited by the main thread, and the traffi
 - Work that must happen while the player drives is written as a generator and spread over frames (`slices.js`); measure its longest single step, not its total.
 - Lovisa stays unloaded until the player travels there, by train or along the E18 (CLAUDE.md). The same goes for any big optional feature:
   `import()` it when it is first needed.
+- A detailed first-person place (`fpplaces.js`) has the machine to itself: the map is unloaded and idle while it is shown, and it gets its own frame budget. Give it a `setBudget` that thins its shadows, and don't keep anything of the map alive from it.
 - Big one-off computations at startup go to a worker or are spread over frames behind the loading veil; never block a
   frame for more than a few milliseconds after the map is shown.
 
