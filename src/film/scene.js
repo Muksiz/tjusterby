@@ -1,19 +1,22 @@
 // The intro film's picture (main.js plays it in intro.html, cinematics/drive745/ renders it to a video): on a strip of
 // the real map (world.js: a winter night, no traffic, no lights in the houses), an old maroon Volvo 745 driving from Hindhår along Kungsvägen, right onto Tjusterbyvägen, right onto Storkärrsvägen and into the farm's drive
-// (world/homestead.js), where its engine seizes and smoke rises from under the bonnet. The drive, its gears and its
+// (world/homestead.js), where its engine seizes and smoke rises from under the bonnet. For now only the turn past
+// Tjusterby's sign is shown, the tail out on the snow, then a cut to black (route.js introShots). The drive, its gears and its
 // shots are worked out in route.js; the sound is soundtrack.js.
 import { raggCar } from '../assets/vehicles/raggare.js'
 import { standardMat } from '../world/material.js'
 import { MAT } from '../world/kit.js'
 import { ROAD_UP } from '../world/ground.js'
-import { filmRoute, drive, gearbox, filmShots, routeAt, timeAt, wheelTracks, halfBumps, BREAK_SHORT, SPEED } from './route.js'
+import { filmRoute, drive, gearbox, introShots, routeAt, timeAt, wheelTracks, halfBumps, slipAt, slideAt, BLACK, BREAK_SHORT, RPM, SPEED } from './route.js'
 import { wheelsOf, REAR, WHEELBASE, TRACK } from './car745.js'
 import { SEIZE } from './diesel.js'
 
 // the 745's paint: maroon, faded
 const MAROON = 0x6b2526
-// how long the fade up from black takes at the start (seconds)
-const FADE_IN = 2.2
+// the end of the tailpipe (local x, y, z; volvo.js body15)
+const PIPE = [-2.45, .21, .65]
+// how long the start takes (seconds): the picture up from black and the sound up from nothing, together
+const FADE_IN = 1
 
 // The film on its world (world.js createFilmWorld): a generator, a slice of the setting up at a time (rideOf), that returns
 // { R, D, G, shots, end, car, frame(f, dt), sound(f), scrapes }. frame(f, dt) poses the car and the smoke at the film's
@@ -22,7 +25,7 @@ const FADE_IN = 2.2
 export function* filmScene(world) {
   const R = filmRoute(world.roadNet)
   if (!R) throw Error('the intro route is missing from the map')
-  const D = drive(R), G = gearbox(D), shots = filmShots(R, D)
+  const D = drive(R), G = gearbox(D), shots = introShots(R, D)
   const tBreak = timeAt(D, R.len - BREAK_SHORT)
   // the car: the raggare's 745 (raggare.js), its paint and the rest on materials of their own that the winter leaves
   // clear (no snow on the bonnet or the glass, winter.js; MAT.vcShiny, which the parked cars share, has its snow
@@ -43,12 +46,25 @@ export function* filmScene(world) {
   // (the shots one after another: the film's time at which each starts, and its end)
   const starts = []
   shots.reduce((t, s) => { starts.push(t); return t + s.time[1] - s.time[0] }, 0)
-  const end = starts[starts.length - 1] + shots[shots.length - 1].time[1] - shots[shots.length - 1].time[0]
+  const cutAt = starts[starts.length - 1] + shots[shots.length - 1].time[1] - shots[shots.length - 1].time[0]
+  // (then black, the engine still heard going away)
+  const end = cutAt + BLACK
   // (the smoke: once it has broken down, how long since and how much is owed; it locks SEIZE.sag + .labour after)
   const lockIn = SEIZE.sag + SEIZE.labour
-  let shot = -1, headX = 0, headZ = 0, smokeT = 0, smokeAcc = 0
+  let shot = -1, headX = 0, headZ = 0, smokeT = 0, smokeAcc = 0, snowAcc = 0, sootAcc = 0, soot = 0, lastPipe = null
   const at = { x: 0, y: 0, z: 0 }, view = { target: [0, 0, 0], dist: 10, phi: 1.2, theta: 0 }
 
+  // (the slide started: the handbrake pulled and the clutch down at tPull, the clutch dropped at tKick, route.js slideAt)
+  const S0 = slideAt(R), tPull = timeAt(D, S0.pull), tKick = timeAt(D, S0.kick)
+  // how far the rear wheels have turned at s: locked by the handbrake, then spinning faster than the car goes
+  const rearRoll = s => s < S0.pull ? s : s < S0.kick ? S0.pull : S0.pull + (s - S0.kick) + 7 * (1 - Math.exp((S0.kick - s) / 5))
+  // the throttle (0–1) at the drive's time t: what the acceleration takes; shut while the handbrake is on, and wide open
+  // from the clutch kick as long as the tail is out
+  const throttle = t => {
+    if (t >= tPull && t < tKick) return 0
+    const { s, v } = D.at(t), loose = Math.min(1, Math.abs(slipAt(R, s).slip) / .5)
+    return Math.max(t >= tKick ? loose : 0, Math.min(1, Math.max(0, .3 + (D.at(t + .2).v - v) / .2 / SPEED.accel * .7)))
+  }
   function frame(f, dt) {
     f = Math.max(0, Math.min(end, f))
     let k = 0
@@ -58,7 +74,9 @@ export function* filmScene(world) {
     // the car at the drive's time t: its front axle on the line, the rear trailing, its wheels on the road (rideOf)
     const { s } = D.at(t), p = routeAt(R, s)
     ride.place(car, s)
-    wheels?.set(ride.steer, s)
+    wheels?.set(ride.steer, s, rearRoll(s))
+    // (the nose dipping under the handbrake, the tail squatting as the clutch bites)
+    car.rotation.z += t < tPull ? 0 : t < tKick ? -.03 * Math.min(1, (t - tPull) / .15) : .035 * Math.exp((tKick - t) / .35) - .065 * Math.exp((tKick - t) / .08)
     at.x = car.position.x; at.y = car.position.y; at.z = car.position.z
     // the camera: fixed and still, looking at a fixed point (look; the sign's shot at the sign), fixed and looking at
     // the car, or chasing it (its heading smoothed, so the bends don't shake it)
@@ -83,6 +101,37 @@ export function* filmScene(world) {
       dist = S.chase.dist; view.phi = S.chase.phi; view.theta = Math.atan2(bx, bz)
     }
     if (!still) { view.target[0] = tx; view.target[1] = ty; view.target[2] = tz; view.dist = Math.max(8.2, dist) }
+    // snow thrown up by the rear wheels while the tail is out
+    const loose = Math.min(1, Math.abs(ride.slip) / .5)
+    snowAcc = loose > .12 ? snowAcc + dt * 70 * loose : 0
+    while (snowAcc >= 1) {
+      snowAcc--
+      const k = Math.random() < .5 ? 1 : -1, hx = Math.cos(car.rotation.y), hz = -Math.sin(car.rotation.y)
+      world.puff(at.x + hx * (REAR - .3) - hz * TRACK * k, at.y + .08, at.z + hz * (REAR - .3) + hx * TRACK * k, { color: 0xdfe6f2, size: .3, grow: 1.1, life: .8, rise: .6, drift: 1.8, spread: .3, alpha: .4 * loose })
+    }
+    // the old diesel's soot out of the tailpipe, one plume: thick and black as the throttle is stabbed open (the clutch
+    // kick, the next gear going in: the foot is off it through each change), thinning slowly after, a haze as long as it
+    // is held wide open, nothing off it nor once the engine has died. Many small faint puffs that overlap, laid along the
+    // way the pipe has come since the last frame, so it hangs together
+    if (t < tBreak) {
+      const foot = u => G.shifts.some(g => u >= g.t && u < g.t + RPM.shift) ? 0 : throttle(u)
+      const now = foot(t), stab = Math.min(1, Math.max(0, now - foot(t - .3)) * 1.6)
+      soot = Math.max(stab, .3 * Math.max(0, (now - .7) / .3), soot * Math.exp(-dt / .45))
+      const hx = Math.cos(car.rotation.y), hz = -Math.sin(car.rotation.y)
+      const px = at.x + hx * PIPE[0] - hz * PIPE[2], pz = at.z + hz * PIPE[0] + hx * PIPE[2], way = lastPipe && k === lastPipe[2] ? lastPipe : [px, pz]
+      sootAcc = soot > .04 ? sootAcc + Math.max(dt * (30 + 60 * soot), Math.hypot(px - way[0], pz - way[1]) * 14) : 0
+      const n = Math.floor(sootAcc)
+      sootAcc -= n
+      for (let i = 0; i < n; i++) {
+        // (blown out backwards, some of it further than the rest, so a gust stretches into a jet and not a ball)
+        const u = (i + Math.random()) / n, out = soot * (.3 + 3 * Math.random() ** 1.4), big = Math.random()
+        world.puff(px + (way[0] - px) * u, at.y + PIPE[1] + .1, pz + (way[1] - pz) * u, {
+          color: big > .6 ? 0x24231f : 0x14130f, size: .3 + .35 * big, grow: .8 + (.5 + big) * soot, life: 1 + (.9 + 1.3 * Math.random()) * soot,
+          rise: .5 + .6 * Math.random(), drift: .5 + .9 * soot, spread: .25, alpha: .055 + .15 * soot, vx: -hx * out, vz: -hz * out,
+        })
+      }
+      lastPipe = [px, pz, k]
+    }
     // smoke from under the bonnet once it has broken down, as it rolls to a stop: thin at first, dark once it has locked
     if (t >= tBreak) {
       smokeT += dt
@@ -97,17 +146,24 @@ export function* filmScene(world) {
         })
       }
     }
-    return { view, fade: Math.max(0, 1 - f / FADE_IN) }
+    return { view, fade: f >= cutAt ? 1 : Math.max(0, 1 - f / FADE_IN) }
   }
   // what the soundtrack needs at film time f, the scene left as it is: { t (the drive's time), s, v, rpm, load (0–1:
-  // how hard it pulls), level (0–1: how loud, by the camera's distance from the car), broke }
+  // how hard it pulls), level (0–1: how loud, by the camera's distance from the car), loose (0–1: how far the tail is out),
+  // pulled (the handbrake has been pulled), locked (its rear wheels locked),
+  // broke, up (0–1: all of the sound fading in at the start) }
   function sound(f) {
     f = Math.max(0, Math.min(end, f))
     let k = 0
     while (k < shots.length - 1 && f >= starts[k + 1]) k++
-    const S = shots[k], t = S.time[0] + (f - starts[k]), { s, v } = D.at(t), p = routeAt(R, s), a1 = D.at(t + .2).v
+    const S = shots[k], t = S.time[0] + (f - starts[k]), { s, v } = D.at(t), p = routeAt(R, s)
     const dist = S.cam ? Math.hypot(S.cam[0] - p.x, S.cam[1] - p.y - (S.sign ?? S.look ? 0 : 1), S.cam[2] - p.z) : S.chase.dist
-    return { t, s, v, rpm: G.rpm(t), load: Math.max(0, Math.min(1, .3 + (a1 - v) / .2 / SPEED.accel * .7)), level: Math.min(1, 13 / Math.max(6, dist)), broke: t >= tBreak }
+    // (the tail out: the rear wheels spin, so the engine runs away from the road speed; in the black it fades off)
+    const loose = Math.min(1, Math.abs(slipAt(R, s).slip) / .5), away = Math.max(0, Math.min(1, (end - f) / BLACK))
+    const up = Math.max(0, Math.min(1, f / FADE_IN))
+    // (the clutch down under the handbrake: the revs fall; dropped with the foot in it: they leap, and settle on the spin)
+    const revs = t < tPull ? 1 : t < tKick ? 1 - .3 * Math.min(1, (t - tPull) / .25) : 1 + .45 * loose + .7 * Math.exp((tKick - t) / .3) * (1 - Math.exp((tKick - t) / .05))
+    return { t, s, v, up, loose, pulled: t >= tPull, locked: t >= tPull && t < tKick, rpm: Math.min(RPM.top, G.rpm(t) * revs), load: throttle(t), level: Math.min(1, 13 / Math.max(6, dist)) * away, broke: t >= tBreak }
   }
   return { R, D, G, shots, end, car, ride, frame, sound, scrapes: ride.scrapes }
 }
@@ -158,7 +214,7 @@ function* rideOf(world, R) {
     else if (deep > 0) scrapes.push(cur = { from: w.s, to: w.s, deep })
   }
   scrapes.splice(0, scrapes.length, ...scrapes.filter(e => e.deep > SCRAPE_MIN))
-  const out = { steer: 0, T, H, B, scrapes }
+  const out = { steer: 0, slip: 0, T, H, B, scrapes }
   out.place = (car, s) => {
     const f = Math.max(0, Math.min(n - 1.001, s / T.ds)), i = Math.floor(f), u = f - i, a = T.at[i], b = T.at[i + 1]
     const L = (x, y) => x + (y - x) * u
@@ -168,7 +224,9 @@ function* rideOf(world, R) {
     const yF = (fl + fr) / 2, yR = (rl + rr) / 2
     car.position.set(rx + hx * -REAR, yR + (yF - yR) * -REAR / WHEELBASE, rz + hz * -REAR)
     car.rotation.set(Math.atan2((fl + rl) / 2 - (fr + rr) / 2, 2 * TRACK), Math.atan2(-hz, hx), Math.atan2(yF - yR, WHEELBASE))
-    out.steer = L(a.steer, b.steer)
+    out.steer = L(a.steer, b.steer); out.slip = L(a.slip, b.slip)
+    // (the body leaning out of the slide)
+    car.rotation.x -= .07 * out.slip
   }
   return out
 }

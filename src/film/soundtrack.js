@@ -2,25 +2,37 @@
 // revs and load from the drive, as loud as the camera is near; the bumper scraping the gravel (scrape.js); the engine
 // seizing; and the winter night's wind under it all. Rendered offline, frame by frame on the film's clock.
 import { createDiesel } from './diesel.js'
-import { scrape } from './scrape.js'
-import { HOLD } from './route.js'
+import { scrape, ratchet } from './scrape.js'
+import { BLACK } from './route.js'
 import { SCRAPE_FULL } from './scene.js'
 
 // the sound on an audio graph A ({ ctx, out, noise }: out where it goes, noise a buffer of white noise), for a film
 // scene: update(f) at each frame's time f, in order
-export function filmSoundtrack(A, scene) {
+export function filmSoundtrack({ ctx, out, noise }, scene) {
+  // (all of it through one gain, which fades it in at the start)
+  const all = ctx.createGain(), A = { ctx, out: all, noise }
+  all.gain.value = 0; all.connect(out)
   const diesel = createDiesel(A)
-  // the wind, very low: noise, low-passed, fading in
+  // the wind, very low: noise, low-passed
   const src = A.ctx.createBufferSource(); src.buffer = A.noise; src.loop = true
   const lp = A.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 380
   const wind = A.ctx.createGain(); wind.gain.value = 0
   src.connect(lp).connect(wind).connect(A.out); src.start()
-  wind.gain.setTargetAtTime(.05, A.ctx.currentTime, 1.5)
-  let broke = false, lastS = -1, calm = false
+  wind.gain.value = .05
+  // the tyres sliding on the snow: the same noise, a gritty band of it, as far as the tail is out
+  const slide = A.ctx.createBufferSource(); slide.buffer = A.noise; slide.loop = true; slide.playbackRate.value = .8
+  const band = A.ctx.createBiquadFilter(); band.type = 'bandpass'; band.frequency.value = 850; band.Q.value = .7
+  const snow = A.ctx.createGain(); snow.gain.value = 0
+  slide.connect(band).connect(snow).connect(A.out); slide.start()
+  let broke = false, lastS = -1, calm = false, brake = false
   return {
     update(f) {
-      const { s, v, rpm, load, level, broke: down } = scene.sound(f)
+      const { s, v, rpm, load, level, loose, up, pulled, locked, broke: down } = scene.sound(f)
+      all.gain.setTargetAtTime(up, ctx.currentTime, .02)
       if (!broke) diesel.set(rpm, load, level)
+      snow.gain.setTargetAtTime(.32 * Math.max(loose, locked ? 1.3 : 0) * level, A.ctx.currentTime, locked ? .02 : .06)
+      // the handbrake: its ratchet, then the locked tyres scuffing (above)
+      if (pulled && !brake) { brake = true; if (lastS >= 0) ratchet(A, level) }
       // the bumper catching the gravel (scene.js scrapes): as the car comes to each, a clunk and the stones scraping
       // for as long as it drags (only going forwards: not on a cut back)
       if (lastS >= 0 && s > lastS && s - lastS < 2) {
@@ -29,7 +41,7 @@ export function filmSoundtrack(A, scene) {
       lastS = s
       // the breakdown: the engine seizing (diesel.js seize: the revs sag, it labours, it locks, and then silence)
       if (!broke && down) { broke = true; diesel.seize() }
-      if (!calm && f > scene.end - HOLD * .6) { calm = true; wind.gain.setTargetAtTime(.02, A.ctx.currentTime, .8) }
+      if (!calm && f > scene.end - BLACK) { calm = true; wind.gain.setTargetAtTime(.02, A.ctx.currentTime, .8) }
     },
   }
 }

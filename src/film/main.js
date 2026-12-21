@@ -56,7 +56,7 @@ function play(world, film) {
     const { view, fade } = film.frame(f, dt)
     if (gone) return view
     veil.style.opacity = String(fade)
-    if (!fade && cardsDone) veil.hidden = true
+    veil.hidden = !fade && cardsDone
     // (turned on once the engine has already died: nothing left to hear)
     const A = cardsDone && !track && engineAudio()
     if (A && !film.sound(f).broke) track = filmSoundtrack(A, film)

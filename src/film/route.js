@@ -8,8 +8,9 @@ import { MAP_SIGNS } from '../data.js'
 // the legs: each street, from where on it to where (map units, [x, z]); each leg starts where the one before ends
 export const LEGS = [
   { street: 'Kungsvägen', from: [503, 247], to: [958, 413] },
-  // (the turn onto it a sharp one, back the way it came: cut through the middle of the junction, TURN)
-  { street: 'Tjusterbyvägen', from: [958, 413], to: [941, 529], turn: { back: 15, on: 13, via: [[946.9, 410.4], [950, 418.2]] } },
+  // (the turn onto it a sharp one, back the way it came: cut through the middle of the junction, and taken faster than
+  // the tyres hold, the tail out: slipAt)
+  { street: 'Tjusterbyvägen', from: [958, 413], to: [941, 529], turn: { back: 15, on: 13, via: [[946.9, 410.4], [950, 418.2]], grip: 6.5, slide: { angle: .6, flick: .16, feint: .13, pull: .04, kick: .36 } } },
   // (and the turn onto it tight round the inside corner, close to its kerb)
   { street: 'Storkärrsvägen', from: [941, 529], to: [886.5, 534.5], turn: { back: 14, on: 15, via: [[936.6, 518.5], [937, 522], [936.4, 524.9], [934.6, 527], [932.8, 528.8], [929.5, 529.5]] } },
   // (the drive in to the farm, lots.js: it stops on it, short of the lot)
@@ -107,7 +108,7 @@ function cutTurn(raw, p, { back, on, via = [], pull = 1 }) {
   }
   raw.length = 0
   raw.push(...A)
-  return { pts: [...mid, ...B], from: [a[0], a[1]] }
+  return { pts: [...mid, ...B], from: [a[0], a[1]], to: [b[0], b[1]] }
 }
 
 // the whole drive: LEGS joined (a sharp corner cut: cutTurn), resampled every STEP and its corners rounded (a moving
@@ -122,7 +123,7 @@ export function filmRoute(N, legs = LEGS) {
     const gravel = Object.values(N.segs).some(s => s.street === leg.street && s.type === 'grus')
     p = p.map(q => [q[0], q[1], q[2] ?? 0, gravel])
     // (where each cut corner leaves the road, and how far short of the junction that is)
-    if (leg.turn && raw.length) { const c = cutTurn(raw, p, leg.turn); p = c.pts; cuts.push({ from: c.from, back: leg.turn.back }) }
+    if (leg.turn && raw.length) { const c = cutTurn(raw, p, leg.turn); p = c.pts; cuts.push({ from: c.from, to: c.to, back: leg.turn.back, grip: leg.turn.grip, slide: leg.turn.slide }) }
     for (const q of p) if (!raw.length || dist(raw[raw.length - 1], q) > .05) raw.push([q[0], q[1], q[2] ?? 0, q[3] ?? gravel])
   }
   // resampled every STEP
@@ -153,7 +154,35 @@ export function filmRoute(N, legs = LEGS) {
     const a = pts[Math.max(0, i - 4)], b = pts[Math.min(n - 1, i + 4)], ds = (b.s - a.s) || 1
     pts[i].curve = Math.abs(Math.atan2(a.hx * b.hz - a.hz * b.hx, a.hx * b.hx + a.hz * b.hz)) / ds
   }
+  // (where along the route each cut corner is, and the grip it is taken with, the bends next to it too)
+  for (const c of cuts) {
+    c.s0 = sNear({ pts }, c.from); c.s1 = sNear({ pts }, c.to)
+    if (c.grip) for (const p of pts) if (p.s > c.s0 - 34 && p.s < c.s1 + 30) p.grip = c.grip
+  }
   return { pts, len: s, cuts }
+}
+
+// How far the car's tail is out at arc length s, in the corners taken with a `slide`: { slip, hang }. slip: the angle
+// (radians) the car points further round than the way it is going, positive with its nose to the right: the tail lets go
+// going in (first a `feint` the other way, then the handbrake snapping it round: slideAt), hangs out by `angle` past the middle, comes back, flicks a little the other way (`flick`) as it catches, and
+// settles. hang (0–1): how far that has taken over from the rear axle just trailing the front one
+export function slipAt(R, s) {
+  const ease = (a, b, x) => { const u = Math.max(0, Math.min(1, (x - a) / (b - a))); return u * u * (3 - 2 * u) }
+  for (const c of R.cuts ?? []) if (c.slide) {
+    const u = (s - c.s0) / (c.s1 - c.s0)
+    if (u < -.6 || u > 2.4) continue
+    const a = routeAt(R, c.s0), b = routeAt(R, c.s1), side = Math.sign(a.hx * b.hz - a.hz * b.hx) || 1
+    const slip = c.slide.angle * (ease(c.slide.pull, c.slide.pull + .4, u) - ease(.85, 1.4, u)) - c.slide.feint * (ease(-.6, -.1, u) - ease(-.05, .2, u)) - c.slide.flick * (ease(1.2, 1.55, u) - ease(1.6, 2.3, u))
+    return { slip: side * slip, hang: ease(-.6, .1, u) - ease(1.6, 2.3, u) }
+  }
+  return { slip: 0, hang: 0 }
+}
+
+// Where the slide is started, as arc lengths: { pull, kick }: the handbrake pulled, the rear wheels locked and the clutch
+// down, and there the clutch dropped with the throttle wide open. null without a slide
+export function slideAt(R) {
+  const c = R.cuts?.find(c => c.slide), at = u => c.s0 + (c.s1 - c.s0) * u
+  return c ? { pull: at(c.slide.pull), kick: at(c.slide.kick) } : null
 }
 
 // where on the route at arc length s: { x, y, z, hx, hz, grade, gravel } (grade: the rise a unit along)
@@ -179,7 +208,7 @@ export function sNear(R, p) {
 // speeding up and slowing down no harder than SPEED says. Returns { t: [...], s: [...], v: [...], dur, at(t) }:
 // at(t) is { s, v } at time t (clamped)
 export function drive(R, dt = 1 / 30) {
-  const P = R.pts, n = P.length, cap = P.map(p => Math.min(p.gravel ? SPEED.gravel : SPEED.road, Math.sqrt(SPEED.grip / Math.max(1e-4, p.curve))))
+  const P = R.pts, n = P.length, cap = P.map(p => Math.min(p.gravel ? SPEED.gravel : SPEED.road, Math.sqrt((p.grip ?? SPEED.grip) / Math.max(1e-4, p.curve))))
   cap[0] = 0; cap[n - 1] = 0
   // (backwards: no faster than it can still slow down from in time for what is ahead)
   for (let i = n - 2; i >= 0; i--) cap[i] = Math.min(cap[i], Math.sqrt(cap[i + 1] ** 2 + 2 * SPEED.brake * (P[i + 1].s - P[i].s)))
@@ -299,7 +328,7 @@ export function filmShots(R, D) {
 // The car's wheels along R, as a car's go: the front axle's middle on the line, the rear axle's trailing it a wheelbase
 // `wb` behind (each step pulled straight towards where the front is now, so it cuts inside a corner), sampled every
 // `ds` from the start (the car standing straight on the line there). Returns { ds, at: [{ s, fx, fz, rx, rz, hx, hz,
-// steer }] }: the axles' middles, the car's heading (rear to front) and the front wheels' angle off it (radians, to the
+// steer, slip }] }: the axles' middles, the car's heading (rear to front) and the front wheels' angle off it (radians, to the
 // left positive; never past MAX_STEER)
 export const MAX_STEER = .7
 export function wheelTracks(R, wb, ds = .25) {
@@ -311,11 +340,15 @@ export function wheelTracks(R, wb, ds = .25) {
       const q = routeAt(R, Math.max(0, s - ds + ds * k / 4)), dx = q.x - rx, dz = q.z - rz, l = Math.hypot(dx, dz) || 1
       rx = q.x - dx / l * wb; rz = q.z - dz / l * wb
     }
-    const p = routeAt(R, s), hx = (p.x - rx) / wb, hz = (p.z - rz) / wb
+    const p = routeAt(R, s), gx = (p.x - rx) / wb, gz = (p.z - rz) / wb
+    // (sliding: the car turned about its front axle, its tail out, against the way it is going: slipAt. The front
+    // wheels still point that way, so they are turned into the slide)
+    const { slip, hang } = slipAt(R, s), turn = hang * Math.atan2(gx * p.hz - gz * p.hx, gx * p.hx + gz * p.hz) + slip
+    const c = Math.cos(turn), sn = Math.sin(turn), hx = gx * c - gz * sn, hz = gz * c + gx * sn
     // (the line's heading at the front against the car's: the angle the front wheels are turned to the left; the map's
     // z is south, so the left of heading (hx, hz) is (hz, -hx))
     const steer = Math.max(-MAX_STEER, Math.min(MAX_STEER, Math.atan2(p.hx * hz - p.hz * hx, p.hx * hx + p.hz * hz)))
-    out.push({ s, fx: p.x, fz: p.z, rx, rz, hx, hz, steer })
+    out.push({ s, fx: p.x, fz: p.z, rx: p.x - hx * wb, rz: p.z - hz * wb, hx, hz, steer, slip })
   }
   return { ds, at: out }
 }
@@ -332,3 +365,8 @@ export function halfBumps(h, ds, span = 1.5) {
   }
   return out
 }
+
+// The intro as it is now: the shot at Tjusterby's sign alone, then a cut to black, BLACK seconds of it with the engine
+// going away, and the game. (filmShots has the whole drive; the trailer still uses it.)
+export const BLACK = 1.4
+export const introShots = (R, D) => filmShots(R, D).filter(s => s.name === 'turn1')
