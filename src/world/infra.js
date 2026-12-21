@@ -7,7 +7,7 @@ import { standardMat } from './material.js'
 import { rng, sampleCurve, clipToBoard, slicePolyline, Path, lerp, smooth, clamp } from './geo.js'
 import { part, merge, box, MAT, mesh, instanced } from './kit.js'
 import { samplesOf, extrude, runsOf, clear, bridges } from './roadmesh.js'
-import { BAY, haulEnd, tipEnd } from './land.js'
+import { BAY, haulEnd, tipEnd, TIP_R } from './land.js'
 import { kmh, VEHICLE_MAX } from './speeds.js'
 import { roundCorners } from './corners.js'
 import { WIRE, WIRE_ARM } from './rail.js'
@@ -308,7 +308,7 @@ export function dirtWorks(L, group, HAULS, TIPS, stopSpurs = []) {
     // (and at its end the dig: a patch of bare earth where the trucks turn round and are loaded, the excavator beside)
     {
       // (in rings, each vertex over the ground's highest near it, so the ground never shows through between them)
-      const [ex, ez] = patch ? [patch.x, patch.z] : pts.at(-1), R = patch?.R ?? 11, N = 28, RINGS = 6, pos = [ex, gndMax(ex, ez, .6) + .06, ez], idx = []
+      const [ex, ez] = patch ? [patch.x, patch.z] : pts.at(-1), R = patch?.R ?? TIP_R, N = 28, RINGS = 6, pos = [ex, gndMax(ex, ez, .6) + .06, ez], idx = []
       for (let r = 1; r <= RINGS; r++) for (let k = 0; k < N; k++) {
         const a = k / N * Math.PI * 2, rr = R * (1 + .12 * Math.sin(a * 3 + 1.3)) * r / RINGS, x = ex + Math.cos(a) * rr, z = ez + Math.sin(a) * rr
         pos.push(x, gndMax(x, z, .6) + .06, z)

@@ -3,8 +3,8 @@
 import './canvas-stub.js'
 import { describe, test, expect, beforeAll } from 'bun:test'
 import { mainMap, mainRoutes } from './mainmap.js'
-import { TIPS, SNOW_PILES, GRAVEL_PITS, tipEnd } from '../src/world/land.js'
-import { pitLayout, pitPatch, dirtLevel, DIRT_R } from '../src/world/fleet.js'
+import { TIPS, SNOW_PILES, GRAVEL_PITS, tipEnd, TIP_R } from '../src/world/land.js'
+import { pitLayout, pitPatch, dirtLevel, DIRT_R, DIRT_GAP } from '../src/world/fleet.js'
 
 describe('the dirt patches', () => {
   let M, L
@@ -19,6 +19,16 @@ describe('the dirt patches', () => {
       expect(lay.clear, id).toBe(true)
       for (const q of lay.parts) expect(D(q.x, q.z), `${id} ${q.kind}`).toBeGreaterThan(q.r + 1.5)
       if (pit) expect(lay.parts.map(q => q.kind).sort()).toEqual(['heap', 'heap', 'loader', 'screen'])
+    }
+  })
+  test("each patch of earth kept back from the roads: a tip's DIRT_GAP clear, a pile's or pit's 6 (Borgå's pit out of the town, where there is room)", () => {
+    // (the round as infra.js dirtWorks draws it, up to 12 % out)
+    const edge = (x, z, R) => { let m = Infinity; for (let k = 0; k < 64; k++) { const a = k / 64 * Math.PI * 2; m = Math.min(m, L.roadD(x + Math.cos(a) * R * 1.12, z + Math.sin(a) * R * 1.12)) } return m }
+    expect(Object.keys(TIPS).length).toBe(4)
+    for (const [k, sp] of Object.entries(TIPS)) expect(edge(sp[1][0], sp[1][1], TIP_R), 'tip ' + k).toBeGreaterThan(DIRT_GAP)
+    for (const [k, sp, pit] of [...Object.entries(SNOW_PILES).map(([k, sp]) => [k, sp, false]), ...Object.entries(GRAVEL_PITS).map(([k, sp]) => [k, sp, true])]) {
+      const q = pitPatch(sp, D, L.isWater ?? (() => false), pit)
+      expect(edge(q.x, q.z, Math.max(q.R, pit ? DIRT_R.pit : DIRT_R.pile)), (pit ? 'pit ' : 'pile ') + k).toBeGreaterThan(6)
     }
   })
   test('the patches level where the trucks stand; the ground away from them as it was', () => {
