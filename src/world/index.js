@@ -91,6 +91,10 @@ import { jettyModel } from '../assets/buildings/refinerysite.js'
 import { seaSdf, harbour, fishSpot } from './sea.js'
 import { levelPads, padsOf } from './level.js'
 import { homesteadPads, paintHomestead } from './homestead.js'
+import { playerHomePads, paintPlayerHome, playerHomeSolids } from './playerhome.js'
+import { PLACES, placeAt, placeOfKind, createPlaceSwitch } from './fpplaces.js'
+import { createMouseLock } from './mouselock.js'
+import { buildPlayerHomeExterior } from '../assets/buildings/playerHomeExterior.js'
 import { surfaceSteps } from './surface.js'
 import { layAll, parksOn, onLots, tuckRingArms } from './lots.js'
 import { kungsportenLot } from './towns.js'
@@ -109,7 +113,7 @@ import { windowMats, forgetWindows } from '../assets/buildings/house.js'
 import { createWeather } from './weather.js'
 import { precipitation } from './precipitation.js'
 import { autumn, spring, wet as wetGround } from './seasons.js'
-import { buildSky } from './sky.js'
+import { buildSky, daylight } from './sky.js'
 import { createCloudShade } from './cloudshade.js'
 import { createNightEvents } from './nightevents.js'
 import { homeView, followNext, boughtToFollow, nearestIndex, followDirIndex, followStep, dragLetsGo, CLICK_SLIP, ARROW_DIRS, groundCamera, steadyZoom, CAM_CLEARANCE, snapShadow } from './camera.js'
@@ -153,7 +157,10 @@ export async function createWorld(container, hooks, opts = {}) {
   // the frame budget (budget.js): when the frame rate stays low, the shadow map every second frame, the far cars looking
   // round themselves less often, then fewer pixels; given back when there is room. ?nobudget: none of it
   const budget = createBudget(), budgetOn = !(typeof location !== 'undefined' && new URLSearchParams(location.search).has('nobudget'))
-  const pixelRatio = () => Math.min(devicePixelRatio, curQuality === 'high' ? 2 : 1) * budget.settings.res
+  // (in a first-person place, fpplaces.js, a budget of its own, new each time: it starts from all of it, whatever the map
+  // had come down to, and the map's is kept for the way back)
+  let placeBudget = null
+  const pixelRatio = () => Math.min(devicePixelRatio, curQuality === 'high' ? 2 : 1) * (placeBudget ?? budget).settings.res
   renderer.setPixelRatio(pixelRatio())
   renderer.shadowMap.enabled = curQuality === 'high'
   renderer.shadowMap.type = THREE.PCFShadowMap
@@ -261,8 +268,9 @@ export async function createWorld(container, hooks, opts = {}) {
   // Replace the brook with meadow on the airport plot.
   visitPlot(meta.water, .5, k => { B.wlev[k] = -32768 })
   visitPlot(G, 0, k => { idx[k] = KIND.meadow })
-  // (the Tjusterby farmhouse's gravel lot, homestead.js)
+  // (the Tjusterby farmhouse's gravel lot, homestead.js, and the player's starting home lawn & driveway, playerhome.js)
   paintHomestead(idx, G, KIND.quarry)
+  paintPlayerHome(idx, G, { meadow: KIND.meadow, gravel: KIND.quarry })
   // (the refinery's green ground, and the old industrial ground round it, meadow and forest)
   greenSite(idx, G, (x, z) => refPlan.onRefinery(x, z, 3))
   const { kindAt, water, wet, farm, waterY } = paintBoard(B, (x, z) => Math.max(0, -ground0(x, z)))
@@ -275,8 +283,8 @@ export async function createWorld(container, hooks, opts = {}) {
   // (fitted first on a copy of the network: then the ground levelled under every place where it now stands, level.js,
   // and the lots' roads laid for real on that ground, the places left where they were fitted)
   const fitted = layAll(cloneNet(N), { rect: S, natural, water, game: places.game })
-  // (and the Tjusterby farmhouse's plot, homestead.js, its drive laid on it below)
-  natural = levelPads(natural, [...padsOf(places.game, places.rooms), ...homesteadPads(N, ROAD_UP)], { water }).height
+  // (and the Tjusterby farmhouse's + player starting house's plots, homestead.js & playerhome.js)
+  natural = levelPads(natural, [...padsOf(places.game, places.rooms), ...homesteadPads(N, ROAD_UP), ...playerHomePads(N, ROAD_UP)], { water }).height
   // (Snigel's lot levelled where the lots put it, before its road is laid on the ground: land.js siteGround; at its
   // roundabout's height, so the infart runs level from the ring to the lot)
   const snigelY = snigelLevel(fitted, N)
@@ -522,7 +530,9 @@ export async function createWorld(container, hooks, opts = {}) {
   const airForest = buildAirForest(Object.assign(Object.create(L), offPlot), scene, airPlot, [plotPoly(airPlot)])
   let felling = null
   // (the trees in Hammars go down with it, and are gone once the sea is in; whole-map LOD 2 super-chunks pre-built for rect S)
-  const forest = createForest(scene, { yAt: drawnY, rect: S, low: curQuality === 'low', worker: chunkPool, stream, plant: (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: treeRoadD, water, houses: green, rect: S }).filter(t => !(flood?.done && flood.wet(t.x, t.z))) })
+  const localTrees = (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: treeRoadD, water, houses: green, rect: S })
+    .filter(t => !(flood?.done && flood.wet(t.x, t.z)))
+  const forest = createForest(scene, { yAt: drawnY, rect: S, low: curQuality === 'low', worker: chunkPool, stream, plant: localTrees })
   // standing grass and grain round the camera (world/plants.js), off the roads, the railway and everything built; none
   // where Hammars has sunk. ?noplants: none at all (to measure what they cost)
   const canPlant = plantable({ G, idx, wet, sites: SITES, flooded: (x, z) => flood?.on && flood.wet(x, z) })
@@ -578,6 +588,8 @@ export async function createWorld(container, hooks, opts = {}) {
   // the hay bales on the fields nearest Tjusterby (world/towns.js), a click each for a little money (main.js hay), as
   // far round as on the board
   const bales = buildBales(Object.assign(Object.create(L), { height: drawnY }), scene, { reach: 170 * oldK })
+  // The player's starting house exterior ensemble in Tjusterby (separate open garage, fenced yard, greenhouse, swing, dog)
+  const playerHomeExt = buildPlayerHomeExterior(scene, drawnY)
   // ---------- the board on its table (table.js), and what lies on it (world/tabletop.js) ----------
   // the dice, play money and spare houses beside the board
   const stand = buildTable(scene, drawnY, 'main')
@@ -586,8 +598,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // trees there (watch.js), facing the nearest road, out of the fields and villages
   const hindhar = hindharForest(S)
   const watchLand = Object.assign(Object.create(L), { height: drawnY, inField: (x, z) => farm(x, z), builtUp: (x, z) => !hg.free(x, z, 12) })
-  const plantHere = (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: treeRoadD, water, houses: green, rect: S })
-  const hindharMan = buildWatcher(watchLand, scene, treesIn(hindhar, plantHere), hindhar)
+  const hindharMan = buildWatcher(watchLand, scene, treesIn(hindhar, localTrees), hindhar)
   if (sites.gupiObj) flood.island(sites.gupiObj, 0)
   // ---------- the sea (sea.js): the tanker at Sköldvik, the boats, the gulls and the fishing spot ----------
   // (how far from the shore each point is, as the board's modules ask: L.sdf)
@@ -920,7 +931,7 @@ export async function createWorld(container, hooks, opts = {}) {
   for (const [obj, kind] of [[sites.depotObj, 'depot'], [sites.schaktObj, 'schakt'], [sites.stromObj, 'strom'], [sites.biltemaObj, 'biltema'], [sites.benkkuObj, 'benkku'], [sites.gupiObj, 'gupi'], [sites.gupiLow, 'gupi'], [sites.snigelObj, 'snigel'], [sites.rinkObj, 'rink'], [sites.swimObj, 'swim'], [sites.footballObj, 'football'], [sites.stationGroup, 'station'], [sites.borgaStGroup, 'borgaSt'], [sites.krepStGroup, 'krepSt'], [landmarks.marketObj, 'market'], [landmarks.kungsObj, 'kungsporten'], [globe.group, 'globe']]) if (obj) obj.userData.kind = kind
   // (the airport once it is open: its finished buildings, sites.js airport.done, named 'airport' in pick)
   const airDone = () => sites.airport?.sock?.visible && sites.airport.group.visible ? sites.airport.done : null
-  const pickables = () => [bales.mesh, sites.golden, ...followable, ...vessels, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.schaktObj, sites.stromObj, sites.biltemaObj, sites.benkkuObj, sites.gupiObj, sites.gupiLow, sites.snigelObj, sites.rinkObj, sites.swimObj, sites.footballObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup, airDone(), landmarks.marketObj, landmarks.kungsObj, globe.group].filter(o => o && o.visible !== false)
+  const pickables = () => [bales.mesh, sites.golden, ...playerHomeExt.pickables, ...followable, ...vessels, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.schaktObj, sites.stromObj, sites.biltemaObj, sites.benkkuObj, sites.gupiObj, sites.gupiLow, sites.snigelObj, sites.rinkObj, sites.swimObj, sites.footballObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup, airDone(), landmarks.marketObj, landmarks.kungsObj, globe.group].filter(o => o && o.visible !== false)
   const pickHere = () => where === 'lovisa' ? lv.pickables() : pickables()
   // (the canvas's place on the page, kept from the last resize and pointer entering it: the hover picks several times a
   // second, and reading it fresh after the labels were moved would lay the page out again each time)
@@ -970,7 +981,7 @@ export async function createWorld(container, hooks, opts = {}) {
     meta: () => ({ board: where, backend, time: timeMode, tod: +tod.toFixed(3), season: seasonMode, weather: weather.mode, winter: winter.on }),
     fps: () => api.fps,
     backend,
-    render: () => { walkMatrices(where === 'lovisa' ? lv.scene : scene); renderer.render(where === 'lovisa' ? lv.scene : scene, camera) },
+    render: () => { const sc = fpPlaces.place?.scene ?? (where === 'lovisa' ? lv.scene : scene); walkMatrices(sc); renderer.render(sc, camera) },
   })
   let down = null, mouse = null, hoverAcc = 0
   // the camera from the keyboard (world/keys.js): the keys in the WASD places on any layout, the arrows, Q and E to turn, R up, F down, Shift fast;
@@ -1006,6 +1017,7 @@ export async function createWorld(container, hooks, opts = {}) {
     roadSnow: () => winter.on ? winter.roadSnow : null,
     solids: () => [
       ...allHouses,
+      ...playerHomeSolids(),
       ...refPlan.solids(),
       ...landmarkSolids(),
       ...meshFootprints([landmarks.manorObj, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.schaktObj, sites.stromObj, sites.biltemaObj, sites.benkkuObj, sites.gupiObj, sites.gupiLow, sites.snigelObj, sites.rinkObj, sites.swimObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup, airDone(), globe.group], drawnY),
@@ -1031,8 +1043,14 @@ export async function createWorld(container, hooks, opts = {}) {
     const target = new THREE.Vector3(...v.target)
     return { target, pos: new THREE.Vector3().setFromSpherical(new THREE.Spherical(v.dist, v.phi, v.theta)).add(target) }
   }
+  // the mouse captured in every first-person view, on the map and in the places (mouselock.js); main.js shows a note to
+  // click while it is wanted and not yet captured. (dev: why a browser refused it)
+  const mouseLock = createMouseLock(el, {
+    onChange: s => hooks.onMouseLock?.(s),
+    log: import.meta.env.DEV ? err => console.warn('world: the mouse was not captured', err?.message ?? err) : null,
+  })
   const fp = createFirstPerson({
-    camera, controls, el, keys, reduce, hooks,
+    camera, controls, el, keys, reduce, hooks, lock: mouseLock,
     carKind: opts.carKind,
     get scene() { return fpBoard().scene },
     get emit() { return fpBoard().emit },
@@ -1054,7 +1072,7 @@ export async function createWorld(container, hooks, opts = {}) {
     rect: rectOf,
     fov: f => { camera.fov = f; frameView() },
   })
-  el.addEventListener('wheel', e => { if (!cine && !roadEd && !travelling && (controls.enabled || fp.active)) fp.wheel(e) }, { passive: true })
+  el.addEventListener('wheel', e => { if (where !== 'place' && !cine && !roadEd && !travelling && (controls.enabled || fp.active)) fp.wheel(e) }, { passive: true })
   // Space: follow the vehicle nearest the middle of the view, or let go of the one followed. While following, the arrows go to the next vehicle that way on the
   // screen (camera.js followDirIndex), the player's or, in debug mode, a background car (they would only let go of it
   // otherwise)
@@ -1080,8 +1098,16 @@ export async function createWorld(container, hooks, opts = {}) {
     if (i >= 0) list[i].go()
   }
   addEventListener('keydown', e => {
+    if (where === 'place') {
+      if (e.code === 'KeyE' && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) fpPlaces.place?.interact(); return }
+      if (e.code === 'Space' && !typing(e)) { e.preventDefault(); return }
+      if (keys.down(e, typing(e)) && own(e)) e.preventDefault()
+      return
+    }
     if (fp.active) {
-      // (first person: F gets into the car or out; Space skips crash camera after a beat)
+      // (first person: E goes into the first-person place whose way in is near, fpplaces.js; F gets into the car or out;
+      // Space skips crash camera)
+      if (e.code === 'KeyE' && fp.mode === 'walk' && placePrompt && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) enterPlace(placePrompt); return }
       if (fp.driven && !mods(e) && !typing(e) && driveKey(fp.driven.box, e.code, e.repeat)) { e.preventDefault(); return }
       if (e.code === 'KeyC' && fp.mode === 'drive' && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) fp.toggleView(); return }
       if (e.code === 'KeyF' && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) fp.toggleCar(); return }
@@ -1111,7 +1137,7 @@ export async function createWorld(container, hooks, opts = {}) {
   })
   el.addEventListener('pointerleave', () => { mouse = null; overlay.tip(null); el.style.cursor = '' })
   el.addEventListener('pointerup', e => {
-    if (roadEd || fp.active) return // (the road tools have the clicks; in first person a click takes the mouse)
+    if (where === 'place' || roadEd || fp.active) return // (the road tools have the clicks; in first person or a place a click takes the mouse)
     if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > CLICK_SLIP || performance.now() - down.t > 600 || e.button !== 0) return
     let h = pick(e.clientX, e.clientY)
     // (debug mode: a junction's K label, a background car, or near a junction, unless one of the player's vehicles was hit)
@@ -1141,12 +1167,13 @@ export async function createWorld(container, hooks, opts = {}) {
       if (lovisaOk()) travel('lovisa')
       else { const p = h.obj.position; overlay.pop({ x: p.x, y: p.y + 8, z: p.z }, 'Östbanan går inte till Lovisa än. Ta E18!') }
     } else if (h.kind === 'lovisaSt') { if (lovisaOk()) travel('main') }
+    else if (placeOfKind(h.kind)) enterPlace(placeOfKind(h.kind))
     else if (followNow().includes(h.obj)) startFollow(h.obj)
     else { const p = focusOf(h.obj); flyTo(view(p.x, p.z, h.kind === 'market' ? 30 : 150, .85, 0), 2.4) }
   })
   // a double click on the ground flies in to it
   el.addEventListener('dblclick', e => {
-    if (roadEd || fp.active) return
+    if (where === 'place' || roadEd || fp.active) return
     const r = el.getBoundingClientRect()
     ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1)
     ray.setFromCamera(ndc, camera)
@@ -1158,7 +1185,7 @@ export async function createWorld(container, hooks, opts = {}) {
   addEventListener('keydown', e => { if (dev && (e.key === 'b' || e.key === 'B') && !e.ctrlKey && !e.metaKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '')) vehicles.showBoxes() })
   function updateHover() {
     if (!mouse) return
-    if (fp.active) { if (el.style.cursor) el.style.cursor = ''; overlay.tip(null); return }
+    if (where === 'place' || fp.active) { if (el.style.cursor) el.style.cursor = ''; overlay.tip(null); return }
     if (roadEd) { el.style.cursor = 'crosshair'; overlay.tip(null); return }
     let h = pick(mouse.x, mouse.y)
     if (where === 'main' && !followNow().includes(h?.obj) && h?.kind !== 'golden' && h?.kind !== 'bale') { const g = gulls.near(mouse.x, mouse.y, camera, rectOf()); if (g) h = { kind: 'mås', obj: g } }
@@ -1212,6 +1239,7 @@ export async function createWorld(container, hooks, opts = {}) {
     vehicles.update(clock, dt, reduce, night)
     sites.update(clock, dt, night, reduce, winterK, elapsed)
     bales.update(dt)
+    playerHomeExt.update(clock, dt, camera.position, reduce, winterK, night)
     hindharMan.update(clock, night, reduce)
     houseMesh.updateDetails(camera.position)
     waiting = terrain.update(camera.position)
@@ -1222,7 +1250,8 @@ export async function createWorld(container, hooks, opts = {}) {
   function frame(now) {
     requestAnimationFrame(frame)
     cpuAt = performance.now()
-    stream.begin(fp.active ? STREAM_MS : MAP_MS)
+    // (behind the veil, back on the map from a first-person place, the streaming has the frame: settle)
+    stream.begin(settling ? SETTLE_MS : fp.active ? STREAM_MS : MAP_MS)
     // Construction follows game time even at low frame rates. Keep physics steps small.
     const elapsed = Math.max(0, Math.min(1, (now - last) / 1000))
     const dt = Math.min(.1, elapsed)
@@ -1244,6 +1273,9 @@ export async function createWorld(container, hooks, opts = {}) {
     if (green !== spring.value) spring.value = reduce ? green : clamp(spring.value + (green ? dt : -dt) / 2.5, 0, 1)
     weather.update(dt, tod, season, reduce)
     wetGround.value = weather.wet
+    // In a first-person place (fpplaces.js) only the place is updated and drawn: the map is at rest and unloaded, its
+    // traffic and streaming wait. On the way in or out, the veil up, nothing is: the build has the machine
+    if (where === 'place') { placeFrame(now, dt, elapsed); return }
     // a scripted camera (cinematic) overrides flights and following
     lockControls(!!(follow || fly?.follow))
     // (first person ends at once when something else takes the camera: a cinematic, the road tools, the other board)
@@ -1251,6 +1283,8 @@ export async function createWorld(container, hooks, opts = {}) {
     // (near the E18's way to Lovisa: what it needs loaded, and the board changed under way, before the car moves)
     tripDrive.before(dt)
     if (cine) { fly = follow = null; setView(cine(dt)) }
+    // (on foot on the main map: the ways into the first-person places)
+    placeDoor(dt)
     // (first person poses the camera itself: firstperson.js)
     const firstPerson = tripDrive.holding || fp.frame(dt), driving = fp.mode === 'drive' || fp.mode === 'crash'
     const simDt = dt * fp.timeScale
@@ -1390,6 +1424,7 @@ export async function createWorld(container, hooks, opts = {}) {
     // (api.noRender: the dev tools' fast-forward, the world updating without being drawn)
     if (!api.noRender) { walkMatrices(scene); renderer.render(scene, camera); api.drawn++ }
     frames++
+    settled(waiting)
     // (cpuMs: the main thread's time a frame, updating and handing the frame to the GPU, averaged over the second)
     const cpuNow = performance.now() - cpuAt
     cpuSum += cpuNow
@@ -1430,6 +1465,7 @@ export async function createWorld(container, hooks, opts = {}) {
   }
   let roadEd = null
   function openRoads(on) {
+    if (where === 'place') return null
     closeRoads()
     fp.leave(true)
     follow = null; fly = null; hooks.onFollow?.(null)
@@ -1582,15 +1618,20 @@ export async function createWorld(container, hooks, opts = {}) {
   // altogether and is built again the next time. The main map keeps its plan, its fleets and its buildings, which the game
   // goes on with, and what is drawn of it is sent again. freeing: what is being let go, a little a frame
   let freeing = Promise.resolve(), mainReady = true, mainJob = null
-  const freeSoon = (roots, kept) => { freeing = freeing.then(() => spread(freeSteps(roots, { kept }), createBreather(4))); return freeing }
-  function unloadMain() {
+  // (ms: a frame's share of it; behind a first-person place's veil, where nothing else runs, more)
+  const freeSoon = (roots, kept, ms = 4) => { freeing = freeing.then(() => spread(freeSteps(roots, { kept }), createBreather(ms))); return freeing }
+  function unloadMain(ms) {
     if (!mainReady || where === 'main') return
     mainReady = false
+    winter.resting = true
     const own = new Set(mainRest.roots)
-    freeSoon(mainRest.roots, held([lv.scene, ...scene.children.filter(o => !own.has(o))]))
+    const keep = scene.children.filter(o => !own.has(o))
+    if (lv?.scene) keep.push(lv.scene)
+    freeSoon(mainRest.roots, held(keep), ms)
   }
   const loadMain = () => mainReady ? Promise.resolve() : mainJob ??= (async () => {
     await freeing
+    winter.resting = false
     mainRest.set(false)
     walkMatrices(scene)
     await warm(scene)
@@ -1633,11 +1674,12 @@ export async function createWorld(container, hooks, opts = {}) {
   // thread between its meshes). root must not be on show yet
   // (one at a time: it keeps its work in one list)
   let warming = Promise.resolve()
-  const warm = root => warming = warming.then(() => warmUp(root))
-  async function warmUp(root) {
+  // (lit: the scene whose lights it will stand in; a board's by default)
+  const warm = (root, lit) => warming = warming.then(() => warmUp(root, lit))
+  async function warmUp(root, lit = here()?.scene ?? scene) {
     const culled = []
     root.traverse(o => { if (o.frustumCulled) { o.frustumCulled = false; culled.push(o) } })
-    try { await renderer.compileAsync?.(root, camera, here()?.scene ?? scene) } catch { /* compiles lazily on first render */ }
+    try { await renderer.compileAsync?.(root, camera, lit) } catch { /* compiles lazily on first render */ }
     for (const o of culled) o.frustumCulled = true
   }
   // the other board's scene on show: the lights and the sky go with the player
@@ -1698,7 +1740,157 @@ export async function createWorld(container, hooks, opts = {}) {
     tripDrive.update(dt, tripView)
   }
 
+  // ---------- the first-person places (fpplaces.js): the player's house, and those to come ----------
+  // Only one world is loaded at a time. In a place the map is put to rest: what it holds on the GPU is let go of (as for
+  // Lovisa), its sun's shadow map too, and the frame loop updates and draws the place alone (placeFrame) with a frame
+  // budget of its own. The map's plan, fleets and buildings stay, and the game goes on with them. Behind the veil
+  // nothing is updated, so building the place, and letting it go, have the machine; the veil stays up until the world
+  // put on show has drawn a few frames (and, on the map, until the ground round the camera is built: settle).
+  let mapView = null, mapFov = 36, placePrompt = null, placeCooldown = 0, settling = null
+  // (SETTLE_MS: the streaming's share of a frame behind the veil; PLACE_FREE_MS: of letting the map go)
+  const SETTLE_FRAMES = 3, SETTLE_MS = 30, PLACE_FREE_MS = 24
+  const say = t => { fade.firstChild.textContent = t }
+  // (held up until the world on show has drawn SETTLE_FRAMES and, on the map, nothing waits to be built round the
+  // camera; at most ms, a timer too, should the frames stop: a hidden tab, the dev tools' pause)
+  function settle(kind) {
+    return new Promise(done => {
+      const t = setTimeout(() => finish(), kind === 'map' ? 6000 : 2000)
+      const finish = () => { clearTimeout(t); if (settling === s) settling = null; done() }
+      const s = { frames: 0, finish }
+      settling = s
+    })
+  }
+  function settled(left) {
+    if (settling && ++settling.frames >= SETTLE_FRAMES && left === 0) settling.finish()
+  }
+  const fpPlaces = createPlaceSwitch(PLACES, {
+    async cover(text) {
+      say(text)
+      fade.classList.add('on')
+      if (!reduce) await new Promise(r => setTimeout(r, 450))
+    },
+    uncover: () => fade.classList.remove('on'),
+    async mapOff() {
+      closeRoads()
+      // (the mouse stays captured on the way in: a click or key so long before would not be enough to take it again)
+      fp.leave(true, true)
+      mouseLock.want(true)
+      promptPlace(null)
+      mapView = { target: controls.target.clone(), pos: camera.position.clone() }
+      mapFov = camera.fov
+      fly = cine = null
+      if (follow) { follow = null; hooks.onFollow?.(null) }
+      controls.enabled = false
+      keys.clear()
+      // (the parked car's idle, the hover's tip and the labels go quiet with the map)
+      hooks.onDrive?.(null, false, 0)
+      overlay.show(false); overlay.tip(null)
+      where = 'place'
+      mainRest.set(true)
+      unloadMain(PLACE_FREE_MS)
+      // (the sun's shadow map, 4096² on Hög, is made again the first time it is drawn: as the budget's resize does)
+      sun.shadow.map?.dispose()
+      await freeing
+    },
+    async build(id) {
+      const make = await PLACES[id].load()
+      return make({
+        el, keys, lock: mouseLock, renderer, quality: curQuality, reduce, winter: winter.on, progress: say,
+        skyMaps: { clouds, deck, moonMap },
+        surroundings: {
+          height: drawnY, houses, garages, roads: L.roads, lanes, cv, G, idx, plant: localTrees,
+          free: (x, z) => treeRoadD(x, z) > 1.99 && green.free(x, z, .5) && canPlant(x, z),
+        },
+        onExit: () => leavePlace(true),
+        onState: st => hooks.onPlaceState?.(st && { place: id, ...st }),
+        onSound: name => hooks.onPlaceSound?.(name),
+      })
+    },
+    async prepare(p) {
+      // (a budget of its own, all of it to start with, and the place's lens)
+      placeBudget = createBudget(); placeRes = 1
+      p.setBudget?.(placeBudget.settings)
+      camera.fov = p.fov ?? 60
+      renderer.setPixelRatio(pixelRatio())
+      resize()
+      walkMatrices(p.scene)
+      // (compiled under its own lights, not the map's: or it would compile again on its first frames)
+      await warm(p.scene, p.scene)
+    },
+    show() { /* drawn by placeFrame from the switch's phase 'place' on */ },
+    hide() {
+      placeBudget = null
+      hooks.onPlaceState?.(null)
+    },
+    async mapOn(from) {
+      keys.clear()
+      camera.fov = mapFov
+      renderer.setPixelRatio(pixelRatio())
+      resize()
+      await loadMain()
+      showBoard('main')
+      controls.enabled = true
+      if (mapView) { controls.target.copy(mapView.target); camera.position.copy(mapView.pos); controls.update() }
+      if (from) {
+        const ex = PLACES[from].exitPose()
+        fp.enter(ex.x, ex.z, ex.yaw, true)
+        placeCooldown = 3
+      }
+      // (back to the map's view, or the walker could not be put down: the mouse let go)
+      if (!fp.active) mouseLock.want(false)
+    },
+    settle,
+    failed(err) { console.error(err); hooks.onPlaceError?.() },
+  })
+  function enterPlace(id) {
+    if (!id || travelling || (where !== 'main' && !fpPlaces.inside)) return Promise.resolve(false)
+    return fpPlaces.enter(id)
+  }
+  const leavePlace = (walk = true) => fpPlaces.leave(walk)
+  function promptPlace(id) {
+    if (id === placePrompt) return
+    placePrompt = id
+    hooks.onPlacePrompt?.(id ? PLACES[id].prompt : null)
+  }
+  // on foot on the main map: near a place's way in its prompt, on its step in (not for a while after coming out)
+  function placeDoor(dt) {
+    if (where !== 'main' || !fp.active || fp.mode !== 'walk' || travelling || fpPlaces.busy) { promptPlace(null); return }
+    if (placeCooldown > 0) placeCooldown = Math.max(0, placeCooldown - dt)
+    const at = placeAt(fp.body.x, fp.body.z)
+    if (at?.enter && placeCooldown <= 0) { promptPlace(null); enterPlace(at.id) } else promptPlace(at?.near ? at.id : null)
+  }
+  // a frame in a place: the hour, the season and the weather go on outside, and light it
+  function placeFrame(now, dt, elapsed) {
+    const p = fpPlaces.place
+    if (!p) return
+    const day = daylight(tod)
+    night = day.night
+    winterK = winter.update(dt, camera, 20, pxScale, night, weather.snow)
+    clock += dt
+    p.update(clock, dt, camera, {
+      tod, night, twilight: day.twilight, sun: day.dir, winterK, weather, snowFall: winter.fall,
+      autumn: autumn.value, spring: spring.value, rare, lapse: starLapse(manualStart, tod, timeMode),
+    })
+    if (!api.noRender) { walkMatrices(p.scene); renderer.render(p.scene, camera); api.drawn++ }
+    frames++
+    const cpuNow = performance.now() - cpuAt
+    cpuSum += cpuNow
+    if (budgetOn && placeBudget?.frame(elapsed * 1000, cpuNow)) applyPlaceBudget(p)
+    settled(0)
+    if (now - fpsAt > 1000) { api.fps = Math.round(frames * 1000 / (now - fpsAt)); api.cpuMs = +(cpuSum / frames).toFixed(2); frames = 0; fpsAt = now; cpuSum = 0 }
+  }
+  // (the place's budget stepped: the resolution here, the shadows in the place)
+  let placeRes = 1
+  function applyPlaceBudget(p) {
+    const b = placeBudget.settings
+    if (b.res !== placeRes) { placeRes = b.res; renderer.setPixelRatio(pixelRatio()); resize() }
+    p.setBudget?.(b)
+  }
+
   function travel(to, now = false) {
+    // (from a place, or on the way into one: out to the map first, once that switch is done; never round again if
+    // it failed to leave)
+    if (fpPlaces.inside || fpPlaces.busy) return leavePlace(false).then(() => fpPlaces.inside ? undefined : travel(to, now))
     if (to === where) return Promise.resolve()
     if (travelling) return travelling
     fp.leave(true)
@@ -1761,6 +1953,17 @@ export async function createWorld(container, hooks, opts = {}) {
     // first person (firstperson.js): 'walk', 'drive' or null; into it at (x, z) on the main map (as zooming in
     // does), into the car or out of it, and back to the map
     get walking() { const m = fp.mode; return m === 'walk' || m === 'drive' || m === 'crash' ? m : null },
+    // a first-person place (fpplaces.js): whether the map is left for one (on show, or the veil up on the way), which,
+    // into one (by default the one whose way in is near), out of it, and its E and Esc (up from a seat, or out)
+    get inPlace() { return fpPlaces.inside },
+    // the Esc just now freed the captured mouse (main.js): not one to go back by
+    get mouseEscaping() { return mouseLock.escaping },
+    get place() { return fpPlaces.id },
+    enterPlace: id => enterPlace(id ?? placePrompt),
+    leavePlace: (walk = true) => leavePlace(walk),
+    placeInteract: () => fpPlaces.place?.interact() ?? false,
+    placeBack: () => { if (!fpPlaces.place?.standUp?.()) leavePlace(true) },
+    placeState: () => fpPlaces.place?.state?.() ?? null,
     // the car's speed in km/h while driving it, else null (main.js's speedometer)
     get driveSpeed() { return fp.speed },
     // Drivetrain readout for the driving HUD
@@ -1776,7 +1979,7 @@ export async function createWorld(container, hooks, opts = {}) {
     leaveWalk: () => fp.leave(),
     walkState: () => fp.state(),
     walkLook: (dx, dy) => fp.look(dx, dy),
-    home: () => where === 'lovisa' ? flyTo(view(lv.home[0], lv.home[1], 330, .92, 0)) : flyTo(home()),
+    home: () => fpPlaces.inside ? leavePlace(false) : where === 'lovisa' ? flyTo(view(lv.home[0], lv.home[1], 330, .92, 0)) : flyTo(home()),
     // a place on the main map (a golden bale): from Lovisa the player is taken home first
     flyTo: async (x, z, dist, phi, theta) => { await travel('main'); flyTo(view(x, z, dist, phi, theta)) },
     // a place by latitude and longitude
@@ -1794,6 +1997,8 @@ export async function createWorld(container, hooks, opts = {}) {
     get night() { return night },
     // what the camera hears (world/listen.js), with the eased night and winter so the sound crossfades with the light
     hear(dc) {
+      // (in a place, what it says is heard there, with the hour and the weather outside; nothing behind the veil)
+      if (where === 'place') return fpPlaces.place?.hear?.(camera.position, { night, winter: winterK, weather, autumn: autumn.value }) ?? { sea: 0, leaves: 0, crickets: 0, road: 0, dc: 0, gulls: 0, birds: 0, owls: 0, pan: 0, night, winter: winterK, rain: 0, thunder: 0, autumn: autumn.value }
       const r = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), l = Math.hypot(r.x, r.z) || 1, p = camera.position
       const out = (where === 'lovisa' ? lv.listen : listen)(controls.target.x, controls.target.z, p.distanceTo(controls.target), r.x / l, r.z / l, [p.x, p.y, p.z], where === 'lovisa' ? 0 : dc)
       out.night = night; out.winter = winterK
@@ -2019,6 +2224,7 @@ export async function createWorld(container, hooks, opts = {}) {
       markCasters(scene)
       lv?.setQuality(curQuality)
       tripDrive.trip?.setQuality(curQuality === 'low')
+      fpPlaces.place?.setQuality?.(curQuality)
     },
     screen(x, y, z) { const v = new THREE.Vector3(x, y, z).project(camera), r = el.getBoundingClientRect(); return { x: r.left + (v.x * .5 + .5) * r.width, y: r.top + (-v.y * .5 + .5) * r.height } },
     label: (...a) => overlay.label(...a),

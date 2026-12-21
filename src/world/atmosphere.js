@@ -50,7 +50,9 @@ function cloudLayer(map, dir, u, wind, scale, explicitLevel = false) {
   return mix(band, overhead, smoothstep(.14, .29, h))
 }
 
-export function atmosphere(map, deckMap, moonMap, bg) {
+// rise: how fast the pale horizon gives way to the blue above; zenith: that blue on a clear day. The map's camera sees
+// only the lowest strip of the sky, a walker in the garden all of it.
+export function atmosphere(map, deckMap, moonMap, bg, { rise = 13, zenith = 0x0d56a6 } = {}) {
   const horizon = U(bg), upper = colour(), sunward = colour(), glow = colour(), top = colour(), base = colour()
   const cumulus = U(1), sun = U(new THREE.Vector3()), storm = U(0), rainy = U(0), light = U(0), drift = U(0), flash = U(0), pulse = U(new THREE.Vector3())
   const dir = varying(positionGeometry).normalize()
@@ -58,7 +60,7 @@ export function atmosphere(map, deckMap, moonMap, bg) {
   const facing = max(0, dot(dir, sun))
   const near = float(1).sub(facing)
   const air = mix(horizon, sunward, pow(facing, 7))
-  const gradient = mix(air, upper, float(1).sub(exp(h.mul(-13))))
+  const gradient = mix(air, upper, float(1).sub(exp(h.mul(-rise))))
   // The moon: its face laid on a disc round its direction, upright, with a soft halo. red turns it the copper of an
   // eclipse, darker towards one limb.
   const moon = U(new THREE.Vector3(0, 0, 1)), right = U(new THREE.Vector3(1, 0, 0)), above = U(new THREE.Vector3(0, 1, 0))
@@ -116,7 +118,7 @@ export function atmosphere(map, deckMap, moonMap, bg) {
     const dawn = s.dir[0] > 0, night = s.night
     const low = 1 - smooth(.06, .48, s.sinE)
     const day = (1 - night) * (1 - deep)
-    tint(upper, 0x0d56a6, 0x3e68ae, 0x361d64, dawn, low, day)
+    tint(upper, zenith, 0x3e68ae, 0x361d64, dawn, low, day)
     upper.value.lerp(tmp.set(0x6888b3), winter * .42 * day).lerp(tmp.set(0x070e29), night)
     tint(sunward, 0x96c6ef, 0xffb372, 0xff531e, dawn, low, day)
     tint(top, 0xfffef9, 0xffd5c6, 0xff8440, dawn, low, day)
