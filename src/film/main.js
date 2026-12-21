@@ -14,6 +14,7 @@ import { titleFrame, TITLE_TOTAL } from '../intro/state.js'
 import { filmRoute, drive, gearbox, filmShots, routeAt, timeAt, wheelTracks, halfBumps, BREAK_SHORT, HOLD, SPEED } from './route.js'
 import { wheelsOf, REAR, WHEELBASE, TRACK } from './car745.js'
 import { createDiesel, SEIZE } from './diesel.js'
+import { scrape } from './scrape.js'
 
 const $ = s => document.querySelector(s)
 const titleText = $('#title-text'), titleScreen = $('#title-screen'), veil = $('#fade-veil'), loading = $('#loading')
@@ -102,7 +103,7 @@ function run(world) {
     return g
   }
 
-  let f = 0, shot = 0, broke = false, smokeT = 0, smokeAcc = 0, lockIn = 0
+  let f = 0, shot = 0, broke = false, smokeT = 0, smokeAcc = 0, lockIn = 0, lastS = -1
   let headX = 0, headZ = 0
   const at = { x: 0, y: 0, z: 0 }, view = { target: [0, 0, 0], dist: 10, phi: 1.2, theta: 0 }
   // (the shots one after another: the film's time at which each starts)
@@ -133,12 +134,14 @@ function run(world) {
     ride.place(car, s)
     wheels?.set(ride.steer, s)
     at.x = car.position.x; at.y = car.position.y; at.z = car.position.z
-    // the camera: fixed, looking at the car, or chasing it (its heading smoothed, so the bends don't shake it)
+    // the camera: fixed and still, looking at a fixed point (look; the sign's shot at the sign), fixed and looking at
+    // the car, or chasing it (its heading smoothed, so the bends don't shake it)
     const tx = at.x, ty = at.y + 1, tz = at.z
     let dist
-    if (S.sign) {
-      // the sign's shot: held on the sign from the camera's place while the car goes past, and on after it has gone
-      const sg = S.sign, sy = world.groundAt(sg.x, sg.z) + sg.up, dx = S.cam[0] - sg.x, dy = S.cam[1] - sy, dz = S.cam[2] - sg.z
+    const still = S.sign ?? S.look
+    if (still) {
+      // held on its point from the camera's place while the car goes past (and, the sign's, on after it has gone)
+      const sg = still, sy = world.groundAt(sg.x, sg.z) + sg.up, dx = S.cam[0] - sg.x, dy = S.cam[1] - sy, dz = S.cam[2] - sg.z
       const d0 = Math.hypot(dx, dy, dz)
       view.phi = Math.acos(Math.max(-1, Math.min(1, dy / d0))); view.theta = Math.atan2(dx, dz)
       view.target[0] = sg.x; view.target[1] = sy; view.target[2] = sg.z; view.dist = d0
@@ -153,7 +156,7 @@ function run(world) {
       const c = Math.cos(S.chase.swing), sn = Math.sin(S.chase.swing), bx = -headX * c - headZ * sn, bz = -headZ * c + headX * sn
       dist = S.chase.dist; view.phi = S.chase.phi; view.theta = Math.atan2(bx, bz)
     }
-    if (!S.sign) { view.target[0] = tx; view.target[1] = ty; view.target[2] = tz; view.dist = Math.max(8.2, dist) }
+    if (!still) { view.target[0] = tx; view.target[1] = ty; view.target[2] = tz; view.dist = Math.max(8.2, dist) }
     // the fade up from black at the start
     veil.style.opacity = String(Math.max(0, 1 - f / FADE_IN))
     if (f > FADE_IN && cardsDone) veil.hidden = true
@@ -166,6 +169,12 @@ function run(world) {
       const a1 = D.at(t + .2).v, load = Math.max(0, Math.min(1, .3 + (a1 - v) / .2 / SPEED.accel * .7))
       diesel.set(G.rpm(t), load, level)
     }
+    // the bumper catching the gravel (rideOf's scrapes): as the car comes to each, a clunk and the stones scraping
+    // for as long as it drags (only going forwards through the film: not on a cut back or a seek)
+    if (diesel && lastS >= 0 && s > lastS && s - lastS < 2) {
+      for (const e of ride.scrapes) if (e.from > lastS && e.from <= s) scrape(A, (e.to - e.from) / Math.max(1, v) + .12, Math.min(1, e.deep / SCRAPE_FULL) * level)
+    }
+    lastS = s
     // the breakdown: the engine seizing (diesel.js seize: the revs sag, it labours, it locks, and then silence), and
     // smoke from under the bonnet as it rolls to a stop, thin at first and dark once it has locked
     if (!broke && t >= tBreak) {
@@ -196,6 +205,11 @@ function run(world) {
 // drawn under a wheel, the ground and a road's height over it. A generator, a slice of the work at a time; it returns
 // { place(car, s), steer }: place sets the car at s (its middle between the axles, turned along them, pitched and
 // rolled to its wheels' heights) and steer to the front wheels' angle there
+// the bumpers' undersides (local x, y; volvo.js) and how far out to the sides they reach
+const BUMPERS = [[-2.3, .17], [2.33, .18]], BUMPER_SIDE = .8
+// dips nearer than SCRAPE_GAP along the road heard as one scrape; none shallower than SCRAPE_MIN; SCRAPE_FULL deep at full
+// loudness
+const SCRAPE_GAP = 1.5, SCRAPE_MIN = .015, SCRAPE_FULL = .07
 function* rideOf(world, R) {
   const T = wheelTracks(R, WHEELBASE), n = T.at.length
   // (the surface only near the route)
@@ -210,7 +224,27 @@ function* rideOf(world, R) {
     at.forEach(([x, z, y], k) => H[k].push(surf(x, z, y) ?? world.groundAt(x, z) + ROAD_UP))
   }
   const B = H.map(h => halfBumps(h, T.ds))
-  const out = { steer: 0, T, H, B }
+  // where the bumpers' undersides dip into the road (the car's body tipped to its wheels; its suspension doesn't give):
+  // each stretch, its start and end on the route and how deep at most, for the scrape on the gravel
+  const scrapes = []
+  let cur = null
+  for (const [i, w] of T.at.entries()) {
+    const hx = (w.fx - w.rx) / WHEELBASE, hz = (w.fz - w.rz) / WHEELBASE, y0 = routeAt(R, w.s).y + .4
+    let deep = 0
+    for (const [bx, by] of BUMPERS) for (const side of [-1, 0, 1]) {
+      // (the bumper's height over the line through the wheels on its side, and the road under it)
+      const k = (bx - REAR) / WHEELBASE, sw = side ? (side < 0 ? [0, 2] : [1, 3]) : null
+      const yF = sw ? B[sw[0]][i] : (B[0][i] + B[1][i]) / 2, yR = sw ? B[sw[1]][i] : (B[2][i] + B[3][i]) / 2
+      const x = w.rx + hx * (bx - REAR) - hz * BUMPER_SIDE * side, z = w.rz + hz * (bx - REAR) + hx * BUMPER_SIDE * side
+      const g = surf(x, z, y0)
+      if (g != null) deep = Math.max(deep, g - (yR + (yF - yR) * k + by))
+    }
+    // (dips a little apart one scrape; a touch too slight to hear none)
+    if (deep > 0 && cur && w.s - cur.to < SCRAPE_GAP) { cur.to = w.s; cur.deep = Math.max(cur.deep, deep) }
+    else if (deep > 0) scrapes.push(cur = { from: w.s, to: w.s, deep })
+  }
+  scrapes.splice(0, scrapes.length, ...scrapes.filter(e => e.deep > SCRAPE_MIN))
+  const out = { steer: 0, T, H, B, scrapes }
   out.place = (car, s) => {
     const f = Math.max(0, Math.min(n - 1.001, s / T.ds)), i = Math.floor(f), u = f - i, a = T.at[i], b = T.at[i + 1]
     const L = (x, y) => x + (y - x) * u

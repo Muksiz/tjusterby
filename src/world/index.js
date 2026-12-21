@@ -184,6 +184,7 @@ export async function createWorld(container, hooks, opts = {}) {
   controls.dampingFactor = .09
   // (a film's camera may come closer: src/film/)
   controls.minDistance = opts.film ? 2 : 8
+  const FILM_NEAR = 2
   controls.maxDistance = 6500
   controls.maxPolarAngle = 1.51
   controls.minPolarAngle = .1
@@ -789,6 +790,11 @@ export async function createWorld(container, hooks, opts = {}) {
   const carLamps = new Set([MAT.lamp, MAT.ledLamp, MAT.lampPark, MAT.ledLampPark, MAT.red, MAT.drl, MAT.fog])
   const lit = opts.film ? NIGHT_MATS.filter(([m]) => carLamps.has(m)) : [...NIGHT_MATS, ...windowMats.map(m => [m, 0, 1.15])]
   if (opts.film) for (const m of [...windowMats, ...NIGHT_MATS.map(([m]) => m).filter(m => !carLamps.has(m))]) m.emissiveIntensity = 0
+  // (a film: whatever is drawn over something else by a polygon offset (road surfaces, verges, paint, lots) by its fixed
+  // part only, not its slope part. Seen edge-on from far off, a road climbing to a bridge was pulled many units forwards
+  // by the slope part and showed as a white strip through the houses and trees in front of it; a film's cameras keep to
+  // views where the fixed part is enough)
+  if (opts.film) scene.traverse(o => { const m = o.material; if (o.isMesh && m?.polygonOffset && m.polygonOffsetFactor < 0) { m.polygonOffsetFactor = 0; m.needsUpdate = true } })
   const winter = buildWinter(scene, { water: terrain.water, boats: boats.objects, quality: curQuality, reduce, roads: true, renderer })
   winter.set(season === 'winter', true)
   winterK = +winter.on
@@ -1288,7 +1294,9 @@ export async function createWorld(container, hooks, opts = {}) {
       if (camera.position.y < floor) { camera.position.y = floor; camera.lookAt(controls.target) }
     }
     const dist = off.subVectors(camera.position, controls.target).length()
-    camera.near = fp.cockpit ? .045 : clamp(dist / 200, .3, 30); camera.far = dist * 6 + 9000
+    // (a film's cameras never come within FILM_NEAR of anything they show: the nearer plane further out keeps the depth
+    // fine enough that road paint far off, pulled forwards by its polygon offset, doesn't show through houses and trees)
+    camera.near = fp.cockpit ? .045 : clamp(dist / 200, opts.film ? FILM_NEAR : .3, 30); camera.far = dist * 6 + 9000
     camera.updateProjectionMatrix()
     const lapse = starLapse(manualStart, tod, timeMode)
     const lights = sky.apply(tod, { lapse, far: camera.far, deep, blood: rare.blood, aurora: rare.aurora, meteors: rare.meteors, winter: winterK, autumn: autumn.value, spring: spring.value, weather, clock: reduce ? 0 : clock, at: controls.target, eye: camera.position, lit })

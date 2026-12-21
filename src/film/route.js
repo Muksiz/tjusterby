@@ -250,7 +250,7 @@ export function beside(R, s, back = 0, side = 0, up = 0) {
 // SIGN_CAM short of the junction and SIGN_SIDE out to the side away from the sign, a little up; the sign held in frame
 // while the car comes past and turns, and LINGER seconds more on it once the car has gone
 export const TJ_SIGN = MAP_SIGNS.find(s => s[0].startsWith('Tjusterby'))
-const SIGN_CAM = 20, SIGN_SIDE = 4.5, LINGER = 3.1
+const SIGN_CAM = 20, SIGN_SIDE = 4.5, LINGER = 2.1
 function signShot(R, D, sJ) {
   // (where the camera stands: SIGN_CAM short of the junction, measured on the road, before the corner was cut)
   const c = R.cuts?.[0], sCam = c ? sNear(R, c.from) - (SIGN_CAM - c.back) : sJ - SIGN_CAM
@@ -264,6 +264,8 @@ function signShot(R, D, sJ) {
 
 // where along the drive the first shot's camera stands
 const HINDHAR_CAM = 212
+// a still camera's point to look at: on the road at s, `up` over it ({ x, z, up }, the height over the ground there)
+const lookAt = (R, s, up) => { const p = routeAt(R, s); return { x: p.x, z: p.z, up } }
 
 // the breakdown: this far short of where it stops, the engine goes (the bang, the smoke), and it rolls to a stop
 export const BREAK_SHORT = 5.5
@@ -271,16 +273,16 @@ export const BREAK_SHORT = 5.5
 export const HOLD = 3
 
 // The shots, in order, each a stretch of the drive D shown without a cut ([from, to] in the drive's time) and its
-// camera: fixed (cam: [x, y, z], looking at the car) or a chase (dist behind and above, phi from straight up, swung
+// camera: fixed (cam: [x, y, z], looking at the car, or still, at `look`: lookAt) or a chase (dist behind and above, phi from straight up, swung
 // `swing` to the left of straight behind). The drive between shots is cut. The last runs on HOLD past the stop.
 export function filmShots(R, D) {
   const sJ1 = sNear(R, LEGS[0].to), sJ2 = sNear(R, LEGS[1].to), sJ3 = sNear(R, LEGS[2].to), J2 = LEGS[1].to
   const span = (a, b) => [timeAt(D, a), timeAt(D, b)]
   return [
     // out of Hindhår along Kungsvägen, already going: a camera low at the road's edge (nothing stands on a road to hide
-    // it), the car coming towards it, its lights in the snow; cut as it reaches the camera, before it would turn to
-    // follow it
-    { name: 'hindhar', time: span(150, HINDHAR_CAM - 2.5), cam: beside(R, HINDHAR_CAM, 0, -3.2, 1.5) },
+    // it), still, looking back up the road, the car coming towards it, its lights in the snow; cut as it reaches the
+    // camera
+    { name: 'hindhar', time: span(150, HINDHAR_CAM - 2.5), cam: beside(R, HINDHAR_CAM, 0, -3.2, 1.5), look: lookAt(R, HINDHAR_CAM - 27, 1) },
     // further along, from behind
     { name: 'kungsvagen', time: span(sJ1 - 190, sJ1 - 130), chase: { dist: 11, phi: 1.3, swing: .35 } },
     // right onto Tjusterbyvägen: from the verge of Kungsvägen across from Tjusterby's small sign in the corner, the car
