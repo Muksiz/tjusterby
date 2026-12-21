@@ -9,6 +9,8 @@ import { SCRAPE_FULL } from './scene.js'
 // how the snow on the ground dulls the car: the treble shelf (dB), the low-pass (Hz) with the car `from` units off or
 // nearer, how fast it closes and the level falls further off (powers of the distance), and the least it closes to
 const SNOW = { shelf: -4, near: 8500, from: 9, close: 1.25, fade: .3, least: 1300 }
+// the low-pass out of the way (Hz)
+const OPEN = 20000
 
 // the sound on an audio graph A ({ ctx, out, noise }: out where it goes, noise a buffer of white noise), for a film
 // scene: update(f) at each frame's time f, in order
@@ -16,10 +18,10 @@ export function filmSoundtrack({ ctx, out, noise }, scene) {
   // (all of it through one gain, which fades it in at the start)
   const all = ctx.createGain(), A = { ctx, out: all, noise }
   all.gain.value = 0
-  // (and out through the snow: deep and fresh all round, it swallows the treble, more of it the further off the car is,
-  // and leaves no echo. A shelf takes a little off the top at once; a low-pass closes as the car goes: update below)
-  const shelf = ctx.createBiquadFilter(); shelf.type = 'highshelf'; shelf.frequency.value = 1800; shelf.gain.value = SNOW.shelf
-  const hush = ctx.createBiquadFilter(); hush.type = 'lowpass'; hush.frequency.value = SNOW.near; hush.Q.value = .5
+  // (and out through the snow: deep and fresh all round, it swallows the treble, more of it the further off the car is, by
+  // a shelf and a low-pass. Only at the start and once the car is gone, scene.js dull; open in between: update below)
+  const shelf = ctx.createBiquadFilter(); shelf.type = 'highshelf'; shelf.frequency.value = 1800; shelf.gain.value = 0
+  const hush = ctx.createBiquadFilter(); hush.type = 'lowpass'; hush.frequency.value = OPEN; hush.Q.value = .5
   all.connect(shelf).connect(hush).connect(out)
   const diesel = createDiesel(A)
   // the wind, very low: noise, low-passed
@@ -36,10 +38,11 @@ export function filmSoundtrack({ ctx, out, noise }, scene) {
   let broke = false, lastS = -1, calm = false
   return {
     update(f) {
-      const { s, v, rpm, load, level, loose, limited, up, dist, broke: down } = scene.sound(f)
+      const { s, v, rpm, load, level, loose, limited, up, dist, dull, broke: down } = scene.sound(f)
       const far = Math.max(1, dist / SNOW.from)
-      all.gain.setTargetAtTime(up * far ** -SNOW.fade, ctx.currentTime, .02)
-      hush.frequency.setTargetAtTime(Math.max(SNOW.least, SNOW.near * far ** -SNOW.close), ctx.currentTime, .08)
+      all.gain.setTargetAtTime(up * far ** (-SNOW.fade * dull), ctx.currentTime, .02)
+      shelf.gain.setTargetAtTime(SNOW.shelf * dull, ctx.currentTime, .05)
+      hush.frequency.setTargetAtTime(OPEN * (Math.max(SNOW.least, SNOW.near * far ** -SNOW.close) / OPEN) ** dull, ctx.currentTime, .05)
       if (!broke) { diesel.set(rpm, load, level); diesel.limiter(limited) }
       snow.gain.setTargetAtTime(.32 * loose * level, A.ctx.currentTime, .06)
       // the bumper catching the gravel (scene.js scrapes): as the car comes to each, a clunk and the stones scraping
