@@ -13,6 +13,8 @@ import { held, freeSteps } from './unload.js'
 import { spread, createBreather } from './slices.js'
 import { ROAD_OUT, ROAD_IN } from './tripends.js'
 import { tuneNet, keyOf, moveNode, movedPlaces, nodeAt, junctionList } from './junctiontune.js'
+import { editNet, editHouses, joinEdits, applyRoadEdit, nodeNear, roadNear, halfOf, pointsOn, dropPoint } from './mapedit.js'
+import EDITS from './mapedits.json'
 import { clearOfMotorway, reroute, strandedLanes } from './roadclear.js'
 import { nameNodes } from '../debuglog.js'
 import { plotSvg, tightCorners } from './junctionplot.js'
@@ -33,6 +35,7 @@ import { groundOf, ringsOf } from './roadland.js'
 import { setRoadActions, actionsOf, replay, cloneNet, keepWhole, streetNet } from './roadgraph.js'
 import { applyLive, createRoadTool } from './roadtool.js'
 import { createForest, buildHouses, buildRocks } from './scenery.js'
+import { createMapDrag } from './mapdrag.js'
 import { planTown, dirtClear } from './townplan.js'
 import { plantChunk, houseGrid } from './forest.js'
 import { CHURCH_WALLS, oldTownLanes } from './oldstreets.js'
@@ -207,6 +210,11 @@ export async function createWorld(container, hooks, opts = {}) {
   const B = await loadBoard(board, (n, tot) => progress('Läser kartan…', .06 + (n / tot) * .24)), { meta, N, hlist, places, ground0, G, idx, cv } = B
   // (the junctions tuned in the junction editor: their corners and where they stand, before anything reads the roads)
   tuneNet(N, board)
+  // (and the map editor's: roads dragged and houses moved by hand, mapedit.js; the file's, then those kept in the
+  // browser since, opts.mapEdits, main.js)
+  const mapEdits = joinEdits(EDITS, opts.mapEdits)
+  editNet(N, board, mapEdits)
+  editHouses(hlist, board, mapEdits)
   // (a road that loops round for nothing straightened, and the roads that run alongside the motorway too close kept clear
   // of it, roadclear.js)
   const rerouted = reroute(N)
@@ -349,7 +357,7 @@ export async function createWorld(container, hooks, opts = {}) {
     lot.position.set(x, L.height(x, z), z); lot.rotation.y = a
     scene.add(lot)
   }
-  const houseMesh = buildHouses(scene, houses, L.height, garages)
+  let houseMesh = buildHouses(scene, houses, L.height, garages)
   // the road signs: the E18's shields and the places' (props.js placeSigns, beside the roads where the board has them)
   const signs = placeSigns(SIGNS, L.roads, { at: oldAt, roadD: L.roadD, railD: L.railD, houses: allHouses })
   buildSigns(scene, signs, L.height)
@@ -1411,6 +1419,132 @@ export async function createWorld(container, hooks, opts = {}) {
   function closeRoads() { roadEd?.dispose(); roadEd = null }
   const roadBoard = { scene, L, infra, vehicles, terrain: null }, applyRoad = applyOn(roadBoard, terrain, forest)
 
+  // ---------- the map editor (the junction editor's Vägar and Hus modes, developer mode: mapdrag.js, mapedit.js) ----------
+  // Roads dragged are changed as the road tool changes them (applyRoad); a house moved, turned or taken away is drawn
+  // again with all the houses (buildHouses), and the trees and yards round where it was and where it went grown again,
+  // none where it stands now. The edits made here are kept apart (local, for main.js to keep in the browser), each
+  // with how to undo it.
+  const local = { main: { roads: [], houses: [] } }, undo = []
+  // (the trees keep off where a house was moved to: green.free is what the forest asks)
+  const placed = [], greenFree = green.free
+  green.free = (x, z, r) => greenFree(x, z, r) && placed.every(([hx, hz, hr]) => Math.hypot(hx - x, hz - z) >= hr + r)
+  const inHouse = (h, p, pad = 1) => {
+    const c = Math.cos(h.a), sn = Math.sin(h.a), dx = p[0] - h.x, dz = p[1] - h.z
+    // (the inverse of scenery.js's turn)
+    const u = dx * c - dz * sn, v = dx * sn + dz * c
+    return Math.abs(u) <= h.w / 2 + pad && Math.abs(v) <= h.d / 2 + pad
+  }
+  const fast = sg => sg.type === 'motorvag' || sg.type === 'ramp'
+  // the kerb curves of the junctions near p: { nid, i, mid (the handle), V (where its two kerbs would meet), pts, f0 }
+  function cornersNear(p, r) {
+    const N = L.net.N, out = []
+    for (const nd of Object.values(N.nodes)) {
+      if (Math.abs(nd.x - p[0]) > r || Math.abs(nd.z - p[1]) > r) continue
+      ;(L.net.shapes[nd.id]?.corners ?? []).forEach((c, i) => {
+        const P = c.pts, n = P.length
+        if (n < 3) return
+        const mid = P[n >> 1], a = P[0], b = P[n - 1], da = [P[1][0] - a[0], P[1][1] - a[1]], db = [P[n - 2][0] - b[0], P[n - 2][1] - b[1]]
+        // (the two kerbs' lines, along the curve's ends, where they cross; the junction's middle if they don't)
+        const den = da[0] * db[1] - da[1] * db[0]
+        const t = Math.abs(den) > 1e-6 ? ((b[0] - a[0]) * db[1] - (b[1] - a[1]) * db[0]) / den : null
+        const V = t == null ? [nd.x, nd.z] : [a[0] + da[0] * t, a[1] + da[1] * t]
+        out.push({ nid: nd.id, i, mid: [mid[0], mid[1]], V, pts: P, f0: nd.tune?.corners?.[i] ?? 1 })
+      })
+    }
+    return out
+  }
+  function mapPick(p, mode) {
+    const N = L.net.N
+    if (mode === 'roads') {
+      // (a kerb curve's handle first, then a point on a road, a node, and the road itself; never the motorway's)
+      const c = cornersNear(p, 60).find(o => Math.hypot(o.mid[0] - p[0], o.mid[1] - p[1]) < 2)
+      if (c) {
+        const d0 = Math.hypot(c.mid[0] - c.V[0], c.mid[1] - c.V[1]) || 1
+        const ratio = to => Math.max(.4 / c.f0, Math.min(3 / c.f0, Math.hypot(to[0] - c.V[0], to[1] - c.V[1]) / d0))
+        return { kind: 'corner', at: c.mid, nid: c.nid, i: c.i, f0: c.f0, V: c.V, pts: c.pts, ratio }
+      }
+      const q = (N.points ?? []).find(o => Math.hypot(o[0] - p[0], o[1] - p[1]) < 2)
+      if (q) {
+        const hit = roadNear(N, q, 2)
+        if (hit && !fast(hit.seg)) {
+          // (its reach: to the points either side, as mapedit.js bends it)
+          const pts = pointsOn(N, hit.seg), total = hit.seg.pts.reduce((l, v, k, P) => k ? l + Math.hypot(v[0] - P[k - 1][0], v[1] - P[k - 1][1]) : 0, 0)
+          const prev = pts.filter(o => o.s < hit.s - 2).at(-1)?.s ?? 0, next = pts.find(o => o.s > hit.s + 2)?.s ?? total
+          return { kind: 'bend', at: [q[0], q[1]], sid: hit.seg.id, s: hit.s, reach: [Math.max(1, hit.s - prev), Math.max(1, next - hit.s)] }
+        }
+      }
+      const nd = nodeNear(N, p, 4)
+      if (nd && Object.values(N.segs).some(sg => (sg.a === nd.id || sg.b === nd.id) && !fast(sg))) return { kind: 'node', at: [nd.x, nd.z], nid: nd.id }
+      const hit = roadNear(N, p, halfOf)
+      if (hit && !fast(hit.seg)) {
+        const P = hit.seg.pts
+        let acc = 0, q = P[0]
+        for (let i = 1; i < P.length; i++) { const l = Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); if (acc + l >= hit.s) { const t = l ? (hit.s - acc) / l : 0; q = [P[i - 1][0] + (P[i][0] - P[i - 1][0]) * t, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * t]; break } acc += l }
+        // (taken by its side or anywhere across it: the pull is the pointer's, the road's middle where it was taken)
+        const pts = pointsOn(N, hit.seg)
+        let reach
+        if (pts.length) { const total = hit.seg.pts.reduce((l, v, k, P) => k ? l + Math.hypot(v[0] - P[k - 1][0], v[1] - P[k - 1][1]) : 0, 0); reach = [Math.max(1, hit.s - (pts.filter(o => o.s < hit.s).at(-1)?.s ?? 0)), Math.max(1, (pts.find(o => o.s > hit.s)?.s ?? total) - hit.s)] }
+        return { kind: 'bend', at: [q[0], q[1]], sid: hit.seg.id, s: hit.s, reach, grab: p }
+      }
+      return null
+    }
+    if (mode === 'houses') {
+      const h = houses.find(o => inHouse(o, p))
+      return h ? { kind: 'house', at: [h.x, h.z], h, w: h.w, d: h.d, a0: h.a } : null
+    }
+    return null
+  }
+  const growBack = (xs, zs) => { const x0 = Math.min(...xs) - 30, z0 = Math.min(...zs) - 30, x1 = Math.max(...xs) + 30, z1 = Math.max(...zs) + 30; forest.refresh(x0, z0, x1, z1); yards?.refresh(x0, z0, x1, z1) }
+  const redrawHouses = () => { scene.remove(houseMesh); houseMesh = buildHouses(scene, houses, L.height, garages) }
+  // a house as an edit leaves it: moved to `to` (null: taken away) and turned to a
+  function setHouse(h, to, a) {
+    const was = [h.x, h.z]
+    if (!to) { houses.splice(houses.indexOf(h), 1); const i = allHouses.indexOf(h); if (i >= 0) allHouses.splice(i, 1) }
+    else {
+      if (!houses.includes(h)) { houses.push(h); allHouses.push(h) }
+      h.x = to[0]; h.z = to[1]; h.a = a
+      placed.push([h.x, h.z, Math.hypot(h.w, h.d) / 2])
+    }
+    L.houses = allHouses.map(o => [o.x, o.z, Math.hypot(o.w, o.d) / 2])
+    redrawHouses()
+    growBack([was[0], to?.[0] ?? was[0]], [was[1], to?.[1] ?? was[1]])
+  }
+  const roadEdit = e => applyRoad(N => applyRoadEdit(N, e) ?? { changed: [], nodes: [] })
+  function mapDrop(t, to, a) {
+    const r2 = v => Math.round(v * 100) / 100, pt = p => p && [r2(p[0]), r2(p[1])]
+    if (t.kind === 'house') {
+      const h = t.h, e = to ? { at: pt(t.at), ...(to[0] !== t.at[0] || to[1] !== t.at[1] ? { to: pt(to) } : {}), a: r2(a) } : { at: pt(t.at), gone: true }
+      setHouse(h, to && [e.to?.[0] ?? h.x, e.to?.[1] ?? h.z], to ? e.a : h.a)
+      local.main.houses.push(e)
+      undo.push({ list: 'houses', back: () => setHouse(h, t.at, t.a0) })
+    } else if (t.kind === 'corner') {
+      const nd = L.net.N.nodes[t.nid], f = r2(t.f0 * t.ratio(to)), e = { op: 'corner', at: pt([nd.x, nd.z]), i: t.i, f }
+      roadEdit(e)
+      local.main.roads.push(e)
+      undo.push({ list: 'roads', back: () => roadEdit({ ...e, f: t.f0 }) })
+    } else {
+      const e = { op: t.kind === 'node' ? 'move' : 'bend', at: pt(t.at), to: pt(to) }
+      roadEdit(e)
+      local.main.roads.push(e)
+      undo.push({ list: 'roads', back: () => roadEdit({ op: e.op, at: e.to, to: e.at }) })
+    }
+    hooks.onMapEdit?.(local)
+  }
+  let mapDrag = null
+  // a point put on the road under p (Shift+click or Lägg till punkt): whether there was one
+  function mapAddPoint(p) {
+    const N = L.net.N, hit = roadNear(N, p, halfOf)
+    if (!hit || fast(hit.seg)) return false
+    const e = { op: 'point', at: [Math.round(p[0] * 100) / 100, Math.round(p[1] * 100) / 100] }
+    applyRoadEdit(N, e)
+    const q = N.points.at(-1)
+    local.main.roads.push(e)
+    undo.push({ list: 'roads', back: () => dropPoint(N, q) })
+    hooks.onMapEdit?.(local)
+    return true
+  }
+  const mapMarks = p => ({ points: (L.net.N.points ?? []).filter(q => Math.abs(q[0] - p[0]) < 80 && Math.abs(q[1] - p[1]) < 80), corners: cornersNear(p, 60).map(c => c.mid) })
+
   // ---------- travel between the boards ----------
   // The lights, the moon and the stars go with the player to the scene on show; the camera keeps a view for each board.
   let lastG = null, travelling = null
@@ -1599,7 +1733,7 @@ export async function createWorld(container, hooks, opts = {}) {
     get budget() { return { step: budget.step, fps: Math.round(budget.fps), on: budgetOn, ...budget.settings } },
     meta, N, L,
     get info() { return { calls: renderer.info.render.drawCalls ?? renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, waiting, trees: forest.count } },
-    debug: import.meta.env.DEV ? { weather, renderer, scene, camera, controls, terrain, roads, forest, houses, houseMesh, sites, vehicles, infra, ways, pick, THREE, lovisa: () => lv, tabletop, watcher: hindharMan, signs } : null,
+    debug: import.meta.env.DEV ? { weather, renderer, scene, camera, controls, terrain, roads, forest, yards, houses, houseMesh, sites, vehicles, infra, ways, pick, THREE, lovisa: () => lv, tabletop, watcher: hindharMan, signs } : null,
     setView,
     // first person (firstperson.js): 'walk', 'drive' or null; into it at (x, z) on the main map (as zooming in
     // does), into the car or out of it, and back to the map
@@ -1749,6 +1883,25 @@ export async function createWorld(container, hooks, opts = {}) {
       const proj = (x, z) => { v.set(x, groundHere(x, z), z).project(camera); return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h] }
       return plotSvg(L.net.N, L.net.shapes, [nd.x, nd.z], R, { proj, w, h, pick: nid, label: id => kOfNode(id) })
     },
+    // the map editor's mode ('roads', 'houses' or null: off), undoing its last edit, and the edits made since load
+    mapEditMode(m) {
+      if (where !== 'main') return false
+      mapDrag ??= createMapDrag({ el, controls, scene, ground: groundUnder, yAt: (x, z) => L.height(x, z), pick: mapPick, drop: mapDrop, net: () => L.net.N,
+        half: sg => halfOf(sg) - 1.5, marks: mapMarks, addPoint: mapAddPoint, onAdding: on => hooks.onMapAdding?.(on) })
+      mapDrag.setMode(m || null)
+      return true
+    },
+    // the next click on a road puts a point on it (Lägg till punkt)
+    mapEditAdd(on) { mapDrag?.setAdding(on); return !!mapDrag?.adding },
+    mapEditUndo() {
+      const u = undo.pop()
+      if (!u) return false
+      u.back()
+      local.main[u.list].pop()
+      hooks.onMapEdit?.(local)
+      return true
+    },
+    mapEditsLocal: () => local,
     // every kerb corner on the map still too tight, kinked or crossing another junction's, worst first
     junctionTight: () => tightCorners(L.net.N, L.net.shapes).map(r => { const nd = L.net.N.nodes[r.nid]; return { nid: r.nid, i: r.i, what: r.what, x: nd.x, z: nd.z, k: kOfNode(r.nid) } }),
     // the view onto a node, from above (then the junction nearest its middle, so this one, is the one the tools act on)

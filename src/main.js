@@ -1,5 +1,5 @@
 import { debugOn, debugLines, debugFleet, HELD, stressOf } from './debug.js'
-import { junctionEditor } from './junctionedit.js'
+import { junctionEditor, MAP_EDITS } from './junctionedit.js'
 import { TIME_MODES, nextMode, SEASONS, nextSeason, winterAt } from './world/daytime.js'
 import { WEATHER_MODES, nextWeather } from './world/weather.js'
 import '@fontsource/rubik/latin-400.css'
@@ -714,6 +714,11 @@ function hideLoader() {
   loader.addEventListener('transitionend', e => { if (e.target === loader) finish() }, { once: true })
   setTimeout(finish, 700)
 }
+// the map editor's edits not yet saved to src/world/mapedits.json (developer mode only)
+function mapEditsKept() {
+  if (!DEV) return {}
+  try { return JSON.parse(localStorage.getItem(MAP_EDITS) || '{}') || {} } catch { return {} }
+}
 const nextFrame = () => new Promise(r => requestAnimationFrame(r))
 
 const engine = createEngineSound(engineAudio)
@@ -749,6 +754,9 @@ async function boot() {
         later(() => extraEdition(s => s.flags.includes('villekrasch')), 4000)
         afterChange()
       },
+      // (the map editor, developer mode: its edits kept in the browser until saved to the file, junctionedit.js)
+      onMapAdding: on => jed.mapAdding(on),
+      onMapEdit: local => { try { localStorage.setItem(MAP_EDITS, JSON.stringify(local)) } catch { /* full */ } jed.mapChanged() },
       onRailDone: () => news('Östbanan är klar! 23 minuter till Helsingfors.'),
       // the train to Lovisa and back (click Borgå station, or Lovisa station to come home)
       // (byCar: the panel with the train may not be there yet, so it is told as news)
@@ -763,7 +771,7 @@ async function boot() {
         $('#golovisac').textContent = onMain ? 'Tåget från Borgå station' : 'Tåget från Lovisa station'
         if (m === 'lovisa' && !lovisaSeen) { lovisaSeen = true; news(byCar ? 'E18 går hela vägen till Lovisa. Skogen tar slut först när man nästan är framme.' : 'Östbanan går hela vägen till Lovisa. Tåget stannar mitt emot E18, och Lovisaborna vinkar från perrongen.') }
       },
-    }, { reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, forceWebGL: bootRenderer === 'webgl', time: prefs.time, season: prefs.season, weather: prefs.weather, carKind: prefs.car, cover: mapCover(), roads: plans, onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)) })
+    }, { reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, forceWebGL: bootRenderer === 'webgl', time: prefs.time, season: prefs.season, weather: prefs.weather, carKind: prefs.car, cover: mapCover(), roads: plans, mapEdits: mapEditsKept(), onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)) })
     // (developer mode: shift-click a truck to send it to its depot, a bus to the bus station)
     world.setDev?.(DEV)
     setDebug()
