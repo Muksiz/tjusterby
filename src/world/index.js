@@ -94,6 +94,7 @@ import { homesteadPads, paintHomestead } from './homestead.js'
 import { playerHomePads, paintPlayerHome, playerHomeSolids } from './playerhome.js'
 import { PLACES, placeAt, placeOfKind, createPlaceSwitch } from './fpplaces.js'
 import { buildPlayerHomeExterior } from '../assets/buildings/playerHomeExterior.js'
+import { surfaceSteps } from './surface.js'
 import { layAll, parksOn, onLots, tuckRingArms } from './lots.js'
 import { kungsportenLot } from './towns.js'
 import { buildFlood, HAMMARS } from './flood.js'
@@ -2027,6 +2028,9 @@ export async function createWorld(container, hooks, opts = {}) {
     puff: (x, y, z, o) => emit.puff(x, y, z, o),
     groundAt: (x, z) => drawnY(x, z),
     get roadNet() { return L.net.N },
+    // the roads' surface as drawn (asphalt, gravel, the lots they lead to) near the points where near(x, z) holds
+    // (surface.js, a generator to step through: done, it returns at(x, z, y), its height there under y)
+    surface: near => surfaceSteps(roads.group, near),
     // the follow chip's arrows: the next (dir 1) or previous (-1) kind of vehicle
     followCycle,
     setAutoFollow(on) { autoFollow = !!on },
