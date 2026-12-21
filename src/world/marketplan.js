@@ -3,7 +3,8 @@
 // draws it, tests/market.test.js checks that nothing overlaps or leaves the lot.
 //   spring: flowers and seedlings, May Day balloons, the fountain running, the trees in bud and blossom
 //   summer: berries by the litre, peas, new potatoes, the café terraces full, sellers' vans behind the stalls
-//   autumn: pumpkins, apples, lingonberries and chanterelles, the trees yellow, leaves on the setts, the fountain dry
+//   autumn: pumpkins, apples, lingonberries and chanterelles, the trees yellow, leaves on the setts and floating on the
+//           fountain's still pool (it is turned off)
 //   winter: the Christmas tree on the covered fountain, a Christmas market of wooden huts, strings of lights from the
 //           tree's top, arches of light at the four ways in, fire baskets, lit bare trees, Santa's sleigh and Rudolph,
 //           snowmen and the ploughed snow
@@ -15,7 +16,8 @@ export const HALF = { w: 36, d: 21 }
 // what never moves: the café trailer, the kiosk, the planters, the benches, the lamps and the flagpoles
 export const CAFE = { x: -21, z: -13.5, w: 5.4, d: 2.1 }
 export const KIOSK = { x: 22.5, z: -12.5, w: 7.6, d: 4.8 }
-export const FOUNTAIN_R = 3.4
+// the fountain's basin: its step's corner reach, and where the water lands (market.js draws it)
+export const FOUNTAIN_R = 3.85
 export const PLANTERS = [
   ...[-33.5, 33.5].flatMap(x => [-17.5, -7.2, 7.2, 17.5].map(z => ({ x, z, s: 1.05 }))),
   ...[-18.5, 18.5].flatMap(z => [-15, 15].map(x => ({ x, z, s: .95 }))),
@@ -79,7 +81,7 @@ const hypot = Math.hypot
 export function footprints(plan) {
   const out = []
   const rect = (x, z, w, d) => out.push({ x, z, r: hypot(w, d) / 2 * .82 })
-  out.push({ x: 0, z: 0, r: plan.centre === 'christmasTree' ? XMAS_TREE.r + .3 : FOUNTAIN_R })
+  out.push({ x: 0, z: 0, r: Math.max(FOUNTAIN_R, plan.centre === 'christmasTree' ? XMAS_TREE.r + .3 : 0) })
   rect(CAFE.x, CAFE.z, CAFE.w, CAFE.d + 1.6)
   rect(KIOSK.x, KIOSK.z, KIOSK.w, KIOSK.d)
   for (const p of PLANTERS) out.push({ x: p.x, z: p.z, r: 1 })
@@ -149,7 +151,8 @@ export function marketPlan(season) {
   ] : []
   const plan = {
     season, stalls, tables, vans, fires, piles, extras, arches, strings,
-    centre: winter ? 'christmasTree' : season === 'autumn' ? 'dryFountain' : 'fountain',
+    // the fountain runs in spring and summer, stands still in autumn, and is boarded over under the tree in winter
+    centre: winter ? 'christmasTree' : season === 'autumn' ? 'stillFountain' : 'fountain',
     trees: { spring: 'blossom', summer: 'leaf', autumn: 'autumn', winter: 'bare' }[season],
     leaves: [], people: [],
   }

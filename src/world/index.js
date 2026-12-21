@@ -1354,7 +1354,7 @@ export async function createWorld(container, hooks, opts = {}) {
     const awake = tripDrive.resting !== 'main'
     if (awake) {
       globe.update(simDt, { pxScale, night })
-      landmarks.marketObj.update(reduce ? 0 : clock, night)
+      landmarks.marketObj.update(reduce ? 0 : clock, night, winterK)
       chimneySmoke(simDt, camera.position, winter.on)
       balconySmokers(simDt, camera.position, night)
       flood.update(clock, simDt, reduce, winterK > .5)

@@ -224,3 +224,36 @@ test('Santa, Rudolph and two snowmen stand on the winter square, with bins and a
   for (let i = 0; i < C.length; i += 3) if (C[i] > santa.x + 1.3 && Math.abs(C[i + 2] - santa.z) < .6 && C[i + 1] > 1) reindeer = true
   expect(reindeer).toBe(true)
 })
+
+test('The fountain runs in spring and summer, stands still in autumn and holds no water in winter, and runs only once the snow has gone', () => {
+  expect(marketPlan('spring').centre).toBe('fountain')
+  expect(marketPlan('summer').centre).toBe('fountain')
+  expect(marketPlan('autumn').centre).toBe('stillFountain')
+  expect(marketPlan('winter').centre).toBe('christmasTree')
+  const m = marketSquare(MARKET.w, MARKET.d, () => 0, { season: 'summer' })
+  for (const s of MARKET_SEASONS) {
+    m.setSeason(s)
+    const water = m.layer(s).water
+    if (s === 'spring' || s === 'summer') {
+      expect(water.getObjectByName('pool')).toBeTruthy()
+      // the curtains, the top jet and the four arching jets, moved in the shader: their streaks run along uv.y
+      const flow = water.getObjectByName('flow')
+      expect(flow.material.transparent).toBe(true)
+      expect(flow.castShadow).toBe(false)
+      expect(flow.geometry.attributes.uv).toBeTruthy()
+    } else expect(water).toBe(null)
+  }
+  // (the snow of a winter just over still lies: the fountain waits for it to melt)
+  m.setSeason('spring')
+  const w = m.layer('spring').water
+  m.update(1, 0, .6)
+  expect(w.visible).toBe(false)
+  m.update(2, 0, 0)
+  expect(w.visible).toBe(true)
+  // the water's own pieces stay inside the basin, its step within the fountain's keep-out
+  for (const o of w.children) {
+    o.geometry.computeBoundingBox()
+    const b = o.geometry.boundingBox
+    expect(Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z)).toBeLessThan(3.2)
+  }
+})
