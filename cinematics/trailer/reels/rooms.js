@@ -208,7 +208,7 @@ function chamber(env) {
   light(p, 0xffd698, 2.2, 0, 2.25, -1.65)
   // Between the windows hangs the still life. The camera goes in.
   const wall = -2.16
-  const art = painting(p, 0, 1.52, wall)
+  const animatePainting = painting(p, 0, 1.52, wall)
   const path = (...points) => new T.CatmullRomCurve3(points.map((v) => V(...v)))
   const eyes = path([2.7, 0.52, 1.0], [1.5, 0.66, 0.62], [0.5, 1.24, -0.05], [0.02, 1.5, -0.93])
   const looks = path([0.9, 0.34, -0.9], [0.3, 0.8, -1.5], [0.02, 1.46, wall], [0.02, 1.5, wall])
@@ -229,7 +229,7 @@ function chamber(env) {
     look.x += 0.24 * drift
     look.y -= 0.06 * drift
     shot(cam, eye.toArray(), look.toArray(), mix(43, 40, k), 0.04 * (1 - k))
-    art.show(cam, t, E(s, 1.1, 3.6))
+    animatePainting(t, E(s, 1.1, 3.6))
 
     cam.userData.focus = cam.position.distanceTo(look)
   }

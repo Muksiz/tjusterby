@@ -1,27 +1,15 @@
-// The council's still life. It hangs on the wall as a picture, but it is a window: the paint has depth, so the view
-// into it shifts with the camera, the coffee steams and clouds pass outside its window.
+// Keep the painted surface flat as the camera moves. Light, dust and steam move independently.
 import { T, node, slab, oval, form, rod, light, type, brass, finish, iron } from './workshop.js'
 
 const paint = new T.Texture()
-const near = new T.Texture()
 paint.colorSpace = T.SRGBColorSpace
 paint.anisotropy = 8
 export async function loadPainting() {
-  const loader = new T.ImageLoader()
-  const [a, b] = await Promise.all([
-    loader.loadAsync(new URL('./paintings/council.jpg', import.meta.url).href),
-    loader.loadAsync(new URL('./paintings/council-depth.jpg', import.meta.url).href),
-  ])
-  paint.image = a
-  near.image = b
-  paint.needsUpdate = near.needsUpdate = true
+  paint.image = await new T.ImageLoader().loadAsync(new URL('./paintings/council.jpg', import.meta.url).href)
+  paint.needsUpdate = true
 }
 
 export const size = [1.6, 0.9]
-// The painter stood this far from the canvas. Seen from there the picture is undistorted.
-const painter = 1.2
-const deep = (q) => 0.52 * (1 - q)
-
 const vertexShader = `
 varying vec2 place;
 void main() {
@@ -29,8 +17,7 @@ void main() {
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
 }`
 const fragmentShader = `
-uniform sampler2D paint, near;
-uniform vec3 eye;
+uniform sampler2D paint;
 uniform float time, alive, gain;
 varying vec2 place;
 const vec2 size = vec2(${size[0].toFixed(3)}, ${size[1].toFixed(3)});
@@ -44,17 +31,8 @@ float noise(vec2 p) {
 float fog(vec2 p) {
   return .52 * noise(p) + .27 * noise(p * 2.1 + 7.) + .14 * noise(p * 4.3 + 3.) + .07 * noise(p * 8.7);
 }
-// Where the ray from the eye through this point of the canvas meets the painted things.
-vec2 behind(vec2 p) {
-  vec2 s = p;
-  for (int i = 0; i < 7; i++) {
-    float h = .52 * (1. - texture2D(near, s / size + .5).r) * alive;
-    s = ((p - eye.xy) * (eye.z + h) / eye.z + eye.xy) * ${painter.toFixed(2)} / (${painter.toFixed(2)} + h);
-  }
-  return s / size + .5;
-}
 void main() {
-  vec2 uv = behind(place);
+  vec2 uv = place / size + .5;
   vec3 c = texture2D(paint, clamp(uv, .002, .998)).rgb;
 
   // Clouds pass outside; the window light comes and goes over the table.
@@ -91,8 +69,6 @@ export function painting(p, x, y, z) {
   const root = node(p, x, y, z)
   const uniforms = {
     paint: { value: paint },
-    near: { value: near },
-    eye: { value: new T.Vector3(0, 0, painter) },
     time: { value: 0 },
     alive: { value: 0 },
     gain: { value: 0.86 },
@@ -135,24 +111,8 @@ export function painting(p, x, y, z) {
   rod(root, iron, 0.012, [-0.28, h / 2 + 0.238, 0.185], [0.28, h / 2 + 0.238, 0.185])
   light(root, 0xffdca6, 0.5, 0, h / 2 + 0.2, 0.3)
 
-  const eye = new T.Vector3()
-  return {
-    root,
-    // `alive` opens the window: 0 is flat paint.
-    show(cam, t, alive) {
-      root.updateWorldMatrix(true, false)
-      root.worldToLocal(eye.copy(cam.position))
-      uniforms.eye.value.copy(eye)
-      uniforms.time.value = t
-      uniforms.alive.value = alive
-    },
-    // A painted spot (0 to 1 from the lower left, with its nearness in the depth picture) as seen on the canvas.
-    spot(u, v, q) {
-      const k = deep(q) * uniforms.alive.value
-      const e = uniforms.eye.value
-      const far = (painter + k) / painter
-      const on = (s, c) => c + (s * far - c) * (e.z / (e.z + k))
-      return { x: on((u - 0.5) * w, e.x), y: on((v - 0.5) * h, e.y), scale: (far * e.z) / (e.z + k) }
-    },
+  return (t, alive) => {
+    uniforms.time.value = t
+    uniforms.alive.value = alive
   }
 }

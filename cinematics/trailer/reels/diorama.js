@@ -303,6 +303,8 @@ function model(env) {
   const g = node(p)
   g.scale.setScalar(K)
   const rand = rng(19)
+  // The painted dividers and the cars share the same bay centres.
+  const rows = [15.5, 28.5, 46.5], bayWidth = 2.7, lotX = 189
   // The painted ground: 5 pixels to the metre.
   const paint = bitmap(3800, 950, (c) => {
     c.scale(5, 5)
@@ -351,7 +353,7 @@ function model(env) {
     c.fillRect(500, 18, 112, 22)
     c.fillRect(150, -95, 24, DEEP)
     c.fillStyle = '#d6d3c6'
-    for (let i = 0; i < 26; i++) for (const z of [13, 31, 49]) c.fillRect(189 + i * 2.7, z - (z > 14 ? 5 : 0), 0.14, z === 13 ? 5 : 5)
+    for (let i = 0; i < 26; i++) for (const z of rows) c.fillRect(lotX + i * bayWidth - 0.07, z - 2.5, 0.14, 5)
     for (let i = -95; i < 95; i += 6) for (const x of [156, 168]) c.fillRect(x, i, 0.18, 3)
     for (const x of [151, 161.4, 162.8, 173]) c.fillRect(x, -95, 0.2, DEEP)
     for (let i = 0; i < 12; i++) c.fillRect(508 + i * 8.6, 28.7, 4.4, 0.6)
@@ -440,7 +442,11 @@ function model(env) {
     copies(
       g,
       (q) => auto(q, k, k % 2 ? 'golf' : 'saloon'),
-      range(17, (i) => [190.3 + 2.7 * ((i * 11 + k * 5) % 25), 2.55, [10.8, 28.7, 46.8][(i + k) % 3] + 0.2, PI / 2]),
+      range(17, (i) => {
+        // Step through all 75 bays without assigning any twice.
+        const bay = ((i * 4 + k) * 29) % 75
+        return [lotX + bayWidth * (0.5 + bay % 25), 2.55, rows[Math.floor(bay / 25)], PI / 2]
+      }),
     )
   const flow = node(g),
     back = node(g)
@@ -544,6 +550,8 @@ function model(env) {
   // --- model trees: foam clumps and bottle-brush spruces
   const free = (x, z) => {
     if (height(x, z) < 2.3) return false
+    if (x > 145 && x < 179) return false // E18, including the far side of the railway
+    if (x > 350 && x < 400 && Math.abs(z + 2) < 8) return false
     if (Math.abs(z + 60) < 6 || (x > 144 && x < 280 && z > -34)) return false
     if (x < 96) return z < -40 || z > 44 || (x < 16 && z < -12)
     if (x > 285 && x < 352 && z > -52 && z < 76) return false

@@ -199,7 +199,7 @@ function driveBy(env) {
     o.geometry.setAttribute('position', new T.Float32BufferAttribute(kept, 3))
     o.geometry.computeVertexNormals()
   })
-  const driver = buildDriver({ env: null, gesture: true, hands: driverHand, grip: GRIP })
+  const driver = buildDriver({ env: null, gesture: true, plainCollar: true, hands: driverHand, grip: GRIP })
   driver.position.set(0.1, 0.03, -0.1)
   cabin.add(driver)
   const { head, handL } = driver.userData

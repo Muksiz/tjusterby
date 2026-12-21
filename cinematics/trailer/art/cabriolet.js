@@ -272,7 +272,7 @@ export function cabriolet(p) {
   brightwork(body)
   seats(body)
   const steering = dash(body)
-  const driver = buildDriver({ env: null, hands: driverHand, grip: GRIP })
+  const driver = buildDriver({ env: null, plainCollar: true, hands: driverHand, grip: GRIP })
   driver.position.set(0.39, 0.15, 0.768)
   driver.userData.phone.visible = false
   body.add(driver)

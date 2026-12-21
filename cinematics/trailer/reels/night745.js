@@ -99,16 +99,16 @@ float glint(vec3 l, vec3 v, float dist) {
   return m
 }
 
-// A pitched roof one unit wide, one high and one long, its ridge along z: two thin boards meeting at the ridge, a little
+// A pitched roof one unit wide, one high and one long, its ridge along x: two thin boards meeting at the ridge, a little
 // past the eaves, snow on their tops and dark boards at their edges and undersides. Open at the ends, over the gables.
 const roofGeo = (() => {
   const s = new T.Shape()
-  s.moveTo(-0.5, -0.06)
+  s.moveTo(-0.54, 0.028)
   s.lineTo(0, 1)
-  s.lineTo(0.5, -0.06)
-  s.lineTo(0.5, -0.12)
+  s.lineTo(0.54, 0.028)
+  s.lineTo(0.54, -0.072)
   s.lineTo(0, 0.9)
-  s.lineTo(-0.5, -0.12)
+  s.lineTo(-0.54, -0.072)
   s.closePath()
   const g = new T.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false }).translate(0, 0, -0.5).rotateY(PI / 2)
   const n = g.attributes.normal, snow = new T.Color(0xe8eef8), board = new T.Color(0x3b302a), c = []
@@ -119,9 +119,9 @@ const roofGeo = (() => {
 // the gables: the end walls' triangles up under the roof, in the walls' paint
 const gableGeo = (() => {
   const s = new T.Shape()
-  s.moveTo(-0.5, 0)
-  s.lineTo(0, 0.9)
-  s.lineTo(0.5, 0)
+  s.moveTo(-0.5, 0.01)
+  s.lineTo(0, 0.91)
+  s.lineTo(0.5, 0.01)
   s.closePath()
   // (only its two triangular ends: its sloping sides lay just under the roof, and showed in the wall's colour under the
   // eaves as a strip along them)
@@ -172,13 +172,13 @@ function houses(p) {
     const hh = roofed[i], { along, across, rise } = pitch(hh)
     o.position.set(hh.x, hh.y + hh.h, hh.z)
     o.rotation.y = hh.a + (hh.hall ? PI / 2 : 0)
-    o.scale.set(across + 0.6, rise, along + 0.5)
+    o.scale.set(along + 0.5, rise, across)
   })
   instances(p, gableGeo, finish(0xffffff, 0.9, 0, { map: cladding }), roofed.length, (o, i) => {
     const hh = roofed[i], { along, across, rise } = pitch(hh)
-    o.position.set(hh.x, hh.y + hh.h - 0.01, hh.z)
+    o.position.set(hh.x, hh.y + hh.h - 0.01 * rise, hh.z)
     o.rotation.y = hh.a + (hh.hall ? PI / 2 : 0)
-    o.scale.set(across, rise, along)
+    o.scale.set(along, rise, across)
     return wall.setHex(hh.wall ?? 0x8a6a50).multiplyScalar(0.62)
   })
   // flat roofs under snow

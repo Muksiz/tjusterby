@@ -109,8 +109,8 @@ materials that WebGL can draw. `art/nasteLogo.js` reads the company's logo off t
   shaders from the clock, so seeking works.
 - `art/ocean.js` has everything below the surface: caustics on the sand, the surface from beneath, sunbeams,
   kelp, coral, jellyfish, seals and the whale. `reels/deep.js` uses it.
-- `art/painting.js` is the still life in the council chamber. Its shader uses a depth picture so that the view into it
-  shifts with the camera, and adds steam, dust and passing clouds. `spot()` gives a painted place's position on the canvas.
+- `art/painting.js` is the still life in the council chamber. The camera moves over a flat canvas while
+  the shader animates steam, dust and passing clouds.
 - `reels/seasons.js` is the village through the year, `reels/rareNights.js` the blood moon, and
   `art/oldcars.js` borrows the raggare's cars from the game.
 - `dressing/` is a second pass over every set, after its reel has built it: props, ground cover, wildlife and small
@@ -129,7 +129,7 @@ materials that WebGL can draw. `art/nasteLogo.js` reads the company's logo off t
 
 - `art/moon.jpg`: NASA's Scientific Visualization Studio, CGI Moon Kit (Lunar Reconnaissance Orbiter), public domain.
 - `art/paintings/council.jpg`: the council's still life (coffee, a lobster, euros in
-  envelopes and fanned out, lupins), made with Codex's image tool, and `council-depth.jpg`, where white is near. The steam in `art/painting.js`
+  envelopes and fanned out, lupins), made with Codex's image tool, with the old depth reference in `council-depth.jpg`. The steam in `art/painting.js`
   rises from the cup's place in it. `bribes.jpg` (Gemini) is the older one, not in the film.
 - `art/tjusterby.jpg`: the game's map at night, a 3840×2160 screenshot of the dev server with the interface hidden, after
   `__world.setTimeOfDay(.8)` and `__world.setView({ target: [1730, 2, 1180], dist: 600, phi: 1.22, theta: 0 })`. Take

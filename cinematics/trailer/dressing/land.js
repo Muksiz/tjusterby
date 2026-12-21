@@ -307,7 +307,7 @@ function carpark(p) {
   stones(p, [-24, 24, -19, 16], 700, { r: 0.018, color: 0x55565a, y: 0.02 })
 }
 
-function cruise(p, env) {
+function cruise(p) {
   wear(p, 190, 7.4, { alongZ: true, z: -55, y: 0.025 })
   tufts(p, [-9, -3.9, -70, 14], 2600, { h: 0.34, color: 0x4a5a2a, seed: 61 })
   tufts(p, [3.9, 7.5, -70, 18], 1500, { h: 0.2, color: 0x4a5a2a, seed: 63 })
@@ -328,8 +328,6 @@ function cruise(p, env) {
       if (i < 8) tube(p, black, 0.012, ...range(8, (j) => [14 + s, 7.4 - 2.2 * (j / 7) * (1 - j / 7), z - (17 * j) / 7]))
     slab(p, oak, 14, 7.2, z, 1.3, 0.1, 0.1)
   }
-  // lit windows far off, and bats' stand-ins: crows disturbed by the engines
-  env.tick.push(flock(p, [-12, 11, -40], 9, { radius: 10, color: 0x0c0808, size: 0.4, speed: 0.4 }))
 }
 
 function snigel(p) {
