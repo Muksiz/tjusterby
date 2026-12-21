@@ -74,6 +74,7 @@ export function* filmScene(world) {
   }
   function frame(f, dt) {
     f = Math.max(0, Math.min(end, f))
+    world.setTime(f)
     let k = 0
     while (k < shots.length - 1 && f >= starts[k + 1]) k++
     if (k !== shot) { shot = k; headX = headZ = 0 }

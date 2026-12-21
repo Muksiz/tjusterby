@@ -124,16 +124,16 @@ export function buildSky(scene, _renderer, { hemi, sun, bg, quality = 'high', cl
       stars.count = isLow ? 400 : 1600
     },
     // tod: the time of day; deep: 0..1 how much darker than an ordinary night (Kreppelby's cruise); winter: 0..1 the
-    // snow's fade; blood, aurora, meteors: 0..1 the rare nights (nightevents.js); at: the point looked at (THREE.Vector3), the camera's position, and night-lit materials
+    // snow's fade; blood, aurora, meteors: 0..1 the rare nights (nightevents.js); auroraFace: the way the northern lights are ([x, z]; north without); auroraLight: 0..1 how much of their green falls on the land; at: the point looked at (THREE.Vector3), the camera's position, and night-lit materials
     // ([material, by day, at night]). Returns the sun's direction and the night, and what the water glints: the direction
     // and the colour of the sun's disc, or by night the moon's.
-    apply(tod, { lapse = null, far = Infinity, deep = 0, blood = 0, aurora = 0, meteors = 0, winter = 0, autumn = 0, spring = 0, weather = fair, clock = 0, at, eye, lit = [] }) {
+    apply(tod, { lapse = null, far = Infinity, deep = 0, blood = 0, aurora = 0, auroraFace = null, auroraLight = 1, meteors = 0, winter = 0, autumn = 0, spring = 0, weather = fair, clock = 0, at, eye, lit = [] }) {
       const s = sunAt(tod), night = s.night, dn = deep * night
       const dawn = s.dir[0] > 0, low = 1 - smooth(.08, .46, s.sinE), cloud = weather.cloud
       const twilight = low * (1 - night)
       const dim = smooth(.1, .75, night), red = blood * dim
       // The northern lights breathe slowly; the shower's fireball lights the map as it burns.
-      const green = aurora * dim * (1 - cloud), shooting = meteors * smooth(.5, .9, night)
+      const curtains = aurora * dim * (1 - cloud), green = curtains * auroraLight, shooting = meteors * smooth(.5, .9, night)
       const flash = shooting * (1 - cloud) * fireballLight(clock), breath = .92 + .08 * Math.sin(clock * .11)
       sunCol.set(0xfff3e2).lerp(tmp.set(0xfffcf8), spring).lerp(tmp.set(0xffd796), autumn * .68).lerp(tmp.set(dawn ? 0xffc48a : 0xff8648), low)
       sun.color.copy(sunCol)
@@ -164,7 +164,7 @@ export function buildSky(scene, _renderer, { hemi, sun, bg, quality = 'high', cl
       const moonUp = smooth(.25, .85, night)
       moonShown.value = moonUp * (1 - cloud)
       dome.setMoon(m, moonUp, red)
-      dome.aurora.set(green, clock)
+      dome.aurora.set(curtains, clock, auroraFace)
       dome.meteors.set(shooting, clock)
       stars.material.opacity = smooth(.3, 1, night) * (1 - cloud)
       stars.visible = stars.material.opacity > .01

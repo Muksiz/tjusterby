@@ -51,10 +51,12 @@ function hidden(geo, mat, name) {
 // upwards from green to violet. shown(dir): 0..1 how much of the sky that way is open (clouds, moon).
 export function aurora(shown) {
   const noise = noiseTexture()
-  const amount = U(0), time = U(0)
+  const amount = U(0), time = U(0), facing = U(new THREE.Vector2(0, -1))
   const dir = varying(positionGeometry).normalize()
-  // 0 in the north (-Z), ±.5 in the south. (Whole multiples of it sample the noise, so there is no seam.)
-  const az = atan(dir.x, dir.z.negate()).div(TURN)
+  // (round the sky from where they are brightest, the north unless a film has them elsewhere: facing, set below)
+  const ahead = dir.x.mul(facing.x).add(dir.z.mul(facing.y)), aside = dir.z.mul(facing.x).sub(dir.x.mul(facing.y))
+  // 0 there, ±.5 opposite. (Whole multiples of it sample the noise, so there is no seam.)
+  const az = atan(aside, ahead).div(TURN)
   const sample = (u, v) => texture(noise, vec2(u, v)).level(0)
   // one curtain: its lower edge's height, how far the edge waves, how fine its rays, how fast it drifts
   function curtain(base, sway, rays, speed, row) {
@@ -78,7 +80,7 @@ export function aurora(shown) {
     const colour = mix(green, vec3(.32, .07, .2), smoothstep(.035, .13, x))
     return colour.mul(light)
   }
-  const north = smoothstep(-.6, .9, dir.z.negate()).mul(.8).add(.2)
+  const north = smoothstep(-.6, .9, ahead).mul(.8).add(.2)
   const curtains = curtain(.05, .075, 6, 1, .06).add(curtain(.095, .09, 4, -.7, .42).mul(.45)).add(curtain(.03, .05, 8, .5, .73).mul(.25))
   const haze = vec3(.012, .085, .045).mul(exp(dir.y.mul(-13)))
   const mat = additive()
@@ -87,8 +89,10 @@ export function aurora(shown) {
   mesh.renderOrder = 101
   return {
     mesh,
-    set(a, clock) {
+    // face: the way they are brightest ([x, z], a unit vector)
+    set(a, clock, face = null) {
       amount.value = a
+      if (face) facing.value.set(...face)
       // (the curtains move at a fifth of the clock's pace: calm)
       time.value = clock * .2
       mesh.visible = a > .005
