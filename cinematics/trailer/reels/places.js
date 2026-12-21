@@ -600,8 +600,10 @@ function station(env) {
   const o = new T.Object3D()
   return (cam, u, t) => {
     second.rotation.z = -(Math.floor(t) / 60) * tau
-    // It runs in along the whole platform and stops with every car beside it, the nose past the camera.
-    pull(mix(-40, 12, 1 - (1 - u) ** 1.7))
+    // Enter mid-arrival with the nose in the same part of the frame as the painted Pendolino.
+    // Keep the original braking curve all the way to the stop beyond the camera.
+    const arrival = mix(0.35, 1, u)
+    pull(mix(-40, 12, 1 - (1 - arrival) ** 1.7))
     treads.forEach((mesh, k) => {
       const way = k === 1 ? -1 : 1
       for (let i = 0; i < 44; i++) {
@@ -614,7 +616,7 @@ function station(env) {
       }
       mesh.instanceMatrix.needsUpdate = true
     })
-    glide(cam, [[1.5, 1.5, 7.5], [0.5, 1.85, -12], 46, 0], [[0.9, 1.55, 3.4], [0.2, 1.95, -16], 43, 0], E(u, -0.2, 1.2))
+    glide(cam, [[1.5, 1.5, 7.5], [0.5, 1.85, -12], 46, 0], [[0.9, 1.55, 3.4], [0.2, 1.95, -16], 43, 0], E(arrival, -0.2, 1.2))
     breathe(cam, t, 0.5)
   }
 }

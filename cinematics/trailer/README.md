@@ -28,16 +28,19 @@ to the nearest frame. Times below are elapsed film times in seconds.
 | 0.00 | presents | Gupi Games Presents, the first of intro.html's cards, then a beat of black |
 | 4.46 | night745 | The 745 from Hindhår to Storkärr in the game's five shots, trimmed, its engine seizing in the farm's drive |
 | 38.50 | diorama | A flight across the model, with the game's tanker and Sköldvik, on the opening hi-hat |
-| 47.67 | greenm5 … datacentre | Six paintings of the game through the seasons, flashing past in eighth notes |
-| 49.67 | chamber, clip | Push into the council's painting, then a one-beat glimpse of the paperclip |
-| 54.42 | styrelse | Thirteen empty chairs under Näste's logo, the candles lit to the cut |
-| 60.50 | drift, blockade, carpark | The bass brings in the convertible with Sköldvik far behind, the tractors and Kungsporten at dusk in the rain |
-| 69.29 | station, skerries | The TR train pulls in along all of Tjusterby C, then open water as the singing starts |
-| 77.42 | solbad | Low over a garden pool in a Finnish back yard on a summer evening, towards the house |
-| 81.46 | spring … snowbound | A Volvo crosses four seasons in eight beats |
-| 86.88 | radiogupi, eagle, convoy | The coast, Eagle S gliding past and, on the first chorus, the lorries |
-| 95.67 | reef | Dark windows and algae in drowned Hammars |
-| 98.38 | simhall, inlet | Through Borgå simhall's aula at night to the dark pool and the summer night behind the glass, then out to the inlet |
+| 47.67 | greenm5 … pendolino | Six paintings of the game through the seasons, one per eighth note, ending on the train |
+| 49.67 | station | The painted Pendolino becomes a moving train pulling in at Tjusterby C |
+| 52.38 | blockade | The tractors block the E18 |
+| 55.08 | chamber, clip | Push into the council's still life, then a one-beat glimpse of the paperclip |
+| 59.83 | styrelse | Through the doors to thirteen empty chairs under Näste's logo |
+| 64.58 | eagle, convoy | From the side of Eagle S to the line of Näste lorries on the road |
+| 70.67 | carpark, skerries | Kungsporten in the rain as the verse begins, then a sailboat in the skerries |
+| 77.42 | solbad, inlet | Across the garden pool towards the house, then the empty boat on the inlet |
+| 84.17 | radiogupi | The camera climbs the radio mast at sunset |
+| 87.58 | spring … snowbound | The Volvo drives past the houses through four seasons in eight beats |
+| 92.96 | drift | The chorus opens on the convertible, then the view across the water to Sköldvik |
+| 98.38 | simhall | Through Borgå simhall's lobby towards the moonlit pool |
+| 103.13 | reef | Underwater in drowned Hammars |
 | 106.50 | cruise | Raggare under the blood moon |
 | 109.21 | googol | The driver raises his hand as the data centre sign passes the window |
 | 114.63 | pulse, spiral | Server aisle into the falling man's stairwell |
@@ -131,7 +134,10 @@ materials that WebGL can draw. `art/nasteLogo.js` reads the company's logo off t
 ## Review
 
 `film.js` specifies both the cut positions and the fractions to inspect inside each section.
-The musical clock starts at frame 213; `diorama` cuts in with the music at frame 204. The convertible enters at frame 732 (`drift`).
+At 24 fps, `diorama` cuts in with the music at frame 924. The first hi-hat falls near frame 933.
+The six paintings take eight frames each from frame 1144. At frame 1192, `station` starts partway
+through the arrival to match the position of the train in the last painting.
+The convertible enters at frame 2231 (`drift`).
 
 The storyboard report includes focus distance in metres and the number of triangles in visible
 scene-graph branches, counting instances. The latter includes geometry outside the camera frustum

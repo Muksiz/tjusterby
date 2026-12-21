@@ -24,35 +24,32 @@ const score = [
   [13.5, 'silage'],
   [14, 'bluesupra'],
   [14.5, 'skoldvik'],
-  [15, 'pendolino'],
-  [15.5, 'datacentre'],
-  // From the paintings into the council chamber. Näste's candles go out as the bass comes in.
-  [16, 'chamber', 0.15, 0.55, 0.88],
-  [22, 'clip'],
-  [23, 'styrelse', 0.08, 0.25, 0.45, 0.65, 0.85, 0.97],
-  [32, 'drift', 0.1, 0.38, 0.66, 0.94],
-  [37, 'blockade', 0.1, 0.5, 0.95],
-  [41, 'carpark', 0.1, 0.5, 0.85],
+  [15, 'datacentre'],
+  [15.5, 'pendolino'],
+  // Match the painted train to the arriving one. From the blockade to the two rooms of power.
+  [16, 'station', 0, 0.2, 0.5, 0.84],
+  [20, 'blockade', 0.1, 0.5, 0.95],
+  [24, 'chamber', 0.15, 0.55, 0.88],
+  [30, 'clip'],
+  [31, 'styrelse', 0.08, 0.25, 0.45, 0.65, 0.85, 0.97],
+  [38, 'eagle', 0.1, 0.5, 0.9],
+  [43, 'convoy', 0.11, 0.42, 0.81],
 
-  // Empty roads and water for the first verse. Let one Volvo carry the seasons.
-  [45, 'station', 0.1, 0.84],
-  [51, 'skerries', 0.2, 0.8],
-  // A garden pool on a summer evening between the two waters, so the skerries and the inlet don't follow each other.
+  // The traffic clears for the first vocal. Sunset at the mast, then the Volvo passes the houses.
+  [47, 'carpark', 0.1, 0.5, 0.85],
+  [52, 'skerries', 0.2, 0.8],
   [57, 'solbad', 0.05, 0.35, 0.65, 0.95],
-  [63, 'spring'],
-  [65, 'summer'],
-  [67, 'autumn'],
-  [69, 'snowbound'],
+  [63, 'inlet', 0.1, 0.8],
+  [67, 'radiogupi', 0.08, 0.26, 0.52, 0.88],
+  [72, 'spring'],
+  [74, 'summer'],
+  [76, 'autumn'],
+  [78, 'snowbound'],
 
-  // The coast, then the lorries on the first beat of the chorus, and Hammars under water.
-  [71, 'radiogupi', 0.08, 0.26, 0.52, 0.88],
-  [76, 'eagle', 0.1, 0.5, 0.9],
-  [80, 'convoy', 0.11, 0.42, 0.81],
-  [84, 'reef', 0.08, 0.4, 0.7, 0.95],
-
-  // Borgå's swimming hall at night, then out to the inlet.
+  // Open the chorus on the driver in the sun. Follow the pool down into drowned Hammars.
+  [80, 'drift', 0.1, 0.38, 0.66, 0.94],
   [88, 'simhall', 0.04, 0.2, 0.4, 0.6, 0.8, 0.97],
-  [95, 'inlet', 0.1, 0.8],
+  [95, 'reef', 0.08, 0.4, 0.7, 0.95],
 
   // The drive-by cuts straight to the server aisle at the end of the chorus.
   [100, 'cruise', 0.15, 0.85],
