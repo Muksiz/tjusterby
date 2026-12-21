@@ -364,7 +364,9 @@ export function createFirstPerson(o) {
   addEventListener('pointerup', () => { drag = null; unlock() })
   addEventListener('pointercancel', () => { drag = null; unlock() })
   // the lock let go: by Esc (the browser takes the key itself), back to the map; not when the window lost the focus
+  // (only while first person is on: a first-person place, fpplaces.js, locks the pointer for its own look)
   document.addEventListener('pointerlockchange', () => {
+    if (!on) { letLock = false; return }
     if (locked()) { lockedOnce = true; if (!drag) unlock(); tell(); return }
     if (letLock) { letLock = false; return }
     if (!on || !lockedOnce) return

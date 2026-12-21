@@ -327,12 +327,12 @@ body:not(.dbgmode) .dbgonly,body.dbgmode #shopsec,body.dbgmode #projsec{display:
 .fpcar[aria-pressed=true] kbd{color:inherit;border-color:currentColor}
 .fphint{position:absolute;bottom:calc(14px + env(safe-area-inset-bottom));left:calc(var(--cover) + 14px);z-index:2;margin:0;font-size:13px;color:var(--gtext);background:var(--box);border:1px solid var(--edge);border-radius:10px;padding:5px 10px;pointer-events:none;max-width:calc(100% - var(--cover) - 268px)}
 .fphint b{color:var(--strong);font-weight:600}
-.homeout{position:absolute;top:14px;left:14px;z-index:2;border:1px solid var(--edge);border-radius:999px;padding:8px 14px;background:var(--box);color:var(--strong);font:inherit;font-size:13px;font-weight:600;cursor:pointer;box-shadow:inset 0 1px 0 var(--rim),0 6px 18px rgb(0 0 0 / .2)}
-.homeout:hover{background:var(--box-hi)}
-.homeout[hidden],.homeprompt[hidden]{display:none}
-.homeprompt{position:absolute;left:50%;bottom:calc(68px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2;display:flex;align-items:center;gap:8px;border:1px solid var(--edge);border-radius:999px;padding:8px 16px;background:var(--box);color:var(--strong);font:inherit;font-size:14px;font-weight:600;cursor:pointer;box-shadow:inset 0 1px 0 var(--rim),0 8px 24px rgb(0 0 0 / .24)}
-.homeprompt:hover{background:var(--box-hi)}
-.homeprompt kbd{font:inherit;font-size:12px;background:var(--acc);color:var(--acc-ink);border-radius:6px;padding:1px 7px;font-weight:700}
+.placeout{position:absolute;top:14px;left:14px;z-index:2;border:1px solid var(--edge);border-radius:999px;padding:8px 14px;background:var(--box);color:var(--strong);font:inherit;font-size:13px;font-weight:600;cursor:pointer;box-shadow:inset 0 1px 0 var(--rim),0 6px 18px rgb(0 0 0 / .2)}
+.placeout:hover{background:var(--box-hi)}
+.placeout[hidden],.placeprompt[hidden]{display:none}
+.placeprompt{position:absolute;left:50%;bottom:calc(68px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2;display:flex;align-items:center;gap:8px;border:1px solid var(--edge);border-radius:999px;padding:8px 16px;background:var(--box);color:var(--strong);font:inherit;font-size:14px;font-weight:600;cursor:pointer;box-shadow:inset 0 1px 0 var(--rim),0 8px 24px rgb(0 0 0 / .24)}
+.placeprompt:hover{background:var(--box-hi)}
+.placeprompt kbd{font:inherit;font-size:12px;background:var(--acc);color:var(--acc-ink);border-radius:6px;padding:1px 7px;font-weight:700}
 /* GTA-style crash banner: solid alpha surfaces, transform/opacity only (no backdrop-filter) */
 .crashveil{position:absolute;inset:0;z-index:3;display:grid;place-items:center;pointer-events:none;background:radial-gradient(circle at 50% 50%,rgb(18 10 10 / 0) 38%,rgb(16 4 6 / .62) 100%);animation:crashFade .45s ease-out both}
 .crashveil[hidden]{display:none}

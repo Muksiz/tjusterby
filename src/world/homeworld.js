@@ -1,5 +1,5 @@
-// Dedicated lazy-loaded 3D scene for the player's starting house & fenced backyard (where === 'home').
-// Completely unloaded when the player is on the outside Tjusterby/Lovisa maps, and vice-versa.
+// Dedicated lazy-loaded 3D scene for the player's starting house & fenced backyard: a first-person place (fpplaces.js).
+// Built when the player walks in and disposed of on the way out; the map is unloaded while it is on show (index.js).
 // 1 unit = 1 metre. Owns its own scene, sunlit skylight shadow lighting, first-person walking/sitting
 // controls, interactive multi-person backyard swing, sunlit hammock, sauna löyly steam, and aimless dog.
 import * as THREE from 'three/webgpu'
@@ -16,9 +16,18 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 const LOOK = 0.0024
 const PITCH_MAX = 1.48
 export const HOME_FOV = 66
+// what the HUD says (main.js placeUI): seated, and on foot
+const SEATED = {
+  swing: { prompt: 'Kliv av gungan', hint: '<b>Trädgårdsgunga</b> · W/S eller Mellanslag: ta fart · Håll musknappen nere: se dig omkring · E eller Esc: kliv av' },
+  hammock: { prompt: 'Res dig ur hängmattan', hint: '<b>Hängmatta</b> · A/D: gunga försiktigt · Håll musknappen nere: se upp genom takfönstren · E eller Esc: res dig' },
+}
+const WALK_HINT = '<b>Håll musknappen nere</b> och dra för att se dig omkring · WASD: gå · Shift: spring · E: interagera · Esc: gå ut till Tjusterby'
+const EXIT = '← Gå ut till Tjusterby'
 
-// Build the complete player house & fenced backyard scene (called lazily behind the loading screen)
-export async function buildHomeWorld({ el, keys, renderer = null, quality = 'high', reduce = false, winter = false, progress = () => {}, onExit, onState, onLoyly }) {
+// Build the complete player house & fenced backyard scene (called lazily behind the loading screen). The place's
+// contract (fpplaces.js): { scene, fov, update, interact, standUp, sitting, hear, setQuality, setBudget, state, dispose }.
+// onState: the HUD's { sitting, prompt, promptId, hint, exit }; onSound(name): a sound effect (main.js sfx)
+export async function buildHomeWorld({ el, keys, renderer = null, quality = 'high', reduce = false, winter = false, progress = () => {}, onExit, onState, onSound }) {
   progress('Bygger huset och takfönstren…')
   await new Promise(r => requestAnimationFrame(r))
 
@@ -78,8 +87,14 @@ export async function buildHomeWorld({ el, keys, renderer = null, quality = 'hig
   sun.position.set(-19, 23, 7)
   sun.target.position.set(0.5, 1.0, -2.0)
   sun.castShadow = true
-  const sSize = quality === 'low' ? 1024 : 2048
-  sun.shadow.mapSize.set(sSize, sSize)
+  // (drawn when asked: every frame, or every second one on a tight frame budget; its size halves with the budget's too)
+  sun.shadow.autoUpdate = false
+  let shadowBase = quality === 'low' ? 1024 : 2048, shadowScale = 1, shadowEvery = 1, shadowFrame = 0
+  const sizeShadow = () => {
+    const n = shadowBase * shadowScale
+    if (sun.shadow.mapSize.x !== n) { sun.shadow.mapSize.set(n, n); sun.shadow.needsUpdate = true }
+  }
+  sizeShadow()
   sun.shadow.camera.left = -22
   sun.shadow.camera.right = 22
   sun.shadow.camera.top = 22
@@ -209,7 +224,7 @@ export async function buildHomeWorld({ el, keys, renderer = null, quality = 'hig
     }
     if (near.id === 'sauna') {
       interior.triggerLoyly()
-      onLoyly?.()
+      onSound?.('loyly')
       return true
     }
     if (near.id === 'exit') {
@@ -226,10 +241,11 @@ export async function buildHomeWorld({ el, keys, renderer = null, quality = 'hig
     if (!force && key === lastHintKey) return
     lastHintKey = key
     onState?.({
-      mode: 'home',
       sitting,
-      prompt: near ? near.label : null,
-      promptId: near ? near.id : null,
+      prompt: sitting ? SEATED[sitting].prompt : near ? near.label : null,
+      promptId: sitting ? 'stand' : near ? near.id : null,
+      hint: sitting ? SEATED[sitting].hint : WALK_HINT,
+      exit: EXIT,
     })
   }
 
@@ -269,6 +285,7 @@ export async function buildHomeWorld({ el, keys, renderer = null, quality = 'hig
     camera.near = 0.06
     camera.far = 160
     camera.updateProjectionMatrix()
+    if (shadowFrame++ % shadowEvery === 0) sun.shadow.needsUpdate = true
 
     // 3. Natural daylight, radiant sky dome, golden skylight sunbeams, cozy night lighting & weather feel
     curSky.copy(daySky).lerp(eveSky, clamp(twilight * 0.85, 0, 1)).lerp(nightSky, clamp(night, 0, 1))
@@ -329,10 +346,26 @@ export async function buildHomeWorld({ el, keys, renderer = null, quality = 'hig
     scene.clear()
   }
 
+  // what is heard (index.js hear, for main.js ambient): the garden's sounds, muffled indoors
+  const scape = { sea: 0, leaves: 0, crickets: 0, road: 0, dc: 0, gulls: 0, birds: 0, owls: 0, pan: 0, night: 0, winter: 0, rain: 0, thunder: 0, autumn: 0 }
+  function hear(eye, { night = 0, winter: w = 0, weather = null, autumn = 0 } = {}) {
+    const inside = Math.abs(eye.x) < 4.9 && Math.abs(eye.z) < 5.9, k = inside ? 0.35 : 1
+    scape.leaves = 0.4 * k; scape.crickets = 0.45 * k; scape.road = 0.04 * k
+    scape.birds = 0.65 * k; scape.owls = 0.35 * k
+    scape.night = night; scape.winter = w; scape.autumn = autumn
+    scape.rain = (weather?.rain ?? 0) * k; scape.thunder = (weather?.thunder ?? 0) * (inside ? 0.6 : 1)
+    return scape
+  }
+
   pushState(true)
   return {
     scene,
+    fov: HOME_FOV,
     update,
+    hear,
+    // (the quality's shadow map size, and the frame budget's steps: budget.js settings)
+    setQuality(q) { shadowBase = q === 'low' ? 1024 : 2048; sizeShadow() },
+    setBudget(b) { shadowEvery = b.shadowEvery; shadowScale = b.shadowSize < 4096 ? 0.5 : 1; sizeShadow() },
     interact,
     standUp,
     get sitting() { return sitting },

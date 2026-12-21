@@ -634,7 +634,7 @@ function radioStep(dt) {
 $('#fprev').addEventListener('click', () => world?.followCycle(-1))
 $('#fnext').addEventListener('click', () => world?.followCycle(1))
 $('#fstop').addEventListener('click', () => { world?.stopFollow(); followChip(null) })
-addEventListener('keydown', e => { if (e.key === 'Escape') { if (paperAt != null) closePaper(); else if (world?.inHome) { if (world.homeSitting) world.homeStandUp(); else world.leaveHome(true) } else if (world?.walking) world.leaveWalk(); else { world?.stopFollow(); followChip(null) } } })
+addEventListener('keydown', e => { if (e.key === 'Escape') { if (paperAt != null) closePaper(); else if (world?.inPlace) world.placeBack(); else if (world?.walking) world.leaveWalk(); else { world?.stopFollow(); followChip(null) } } })
 // first person (world/firstperson.js): the car button on the right (F too) and the keys at the bottom; null: back on the map
 // (the panel is put away while walking or driving, whatever prefs.panel says, and back as it was on the map)
 function syncCarSelect(kind) {
@@ -643,14 +643,14 @@ function syncCarSelect(kind) {
 syncCarSelect(prefs.car)
 function walkUI(st) {
   const game = $('.game')
-  const immersive = !!st || !!world?.inHome
+  const immersive = !!st || !!world?.inPlace
   if (game.classList.contains('walking') !== immersive) {
     if (immersive && $('#panel').contains(document.activeElement)) document.activeElement.blur()
     game.classList.toggle('walking', immersive)
     $('#panel').inert = immersive
     setMapCover(mapCover())
   }
-  if (world?.inHome) return
+  if (world?.inPlace) return
   const crashed = st?.mode === 'crash'
   const carKind = st?.carKind ?? prefs.car
   $('#fpbar').hidden = $('#fphint').hidden = !st || crashed
@@ -679,49 +679,42 @@ $('#fpselect').addEventListener('click', e => {
   btn.blur()
 })
 
-// Player's starting house interior & fenced backyard HUD (world/homeworld.js)
-function homeUI(st) {
+// A first-person place's HUD (world/fpplaces.js: the player's house, world/homeworld.js): what it says comes with its
+// state ({ prompt, hint, exit }), so a new place needs nothing here; null: back on the map
+function placeUI(st) {
   const game = $('.game')
-  const inHome = !!st
-  const immersive = inHome || !!world?.walking
+  const inPlace = !!st
+  const immersive = inPlace || !!world?.walking
   if (game.classList.contains('walking') !== immersive) {
     if (immersive && $('#panel').contains(document.activeElement)) document.activeElement.blur()
     game.classList.toggle('walking', immersive)
     $('#panel').inert = immersive
     setMapCover(mapCover())
   }
-  $('#homeout').hidden = !inHome
-  if (!inHome) {
-    $('#homeprompt').hidden = true
+  $('#placeout').hidden = !inPlace
+  if (!inPlace) {
+    $('#placeprompt').hidden = true
     if (!world?.walking) $('#fphint').hidden = true
     return
   }
   $('#fpbar').hidden = true
   $('#crashveil').hidden = true
-  $('#fphint').hidden = false
-  if (st.sitting === 'swing') {
-    $('#homeprompt').hidden = false
-    $('#homepromptt').textContent = 'Kliv av gungan'
-    $('#fphint').innerHTML = '<b>Trädgårdsgunga</b> · W/S eller Mellanslag: ta fart · Håll musknappen nere: se dig omkring · E eller Esc: kliv av'
-  } else if (st.sitting === 'hammock') {
-    $('#homeprompt').hidden = false
-    $('#homepromptt').textContent = 'Res dig ur hängmattan'
-    $('#fphint').innerHTML = '<b>Hängmatta</b> · A/D: gunga försiktigt · Håll musknappen nere: se upp genom takfönstren · E eller Esc: res dig'
-  } else {
-    $('#homeprompt').hidden = !st.prompt
-    if (st.prompt) $('#homepromptt').textContent = st.prompt
-    $('#fphint').innerHTML = '<b>Håll musknappen nere</b> och dra för att se dig omkring · WASD: gå · Shift: spring · E: interagera · Esc: gå ut till Tjusterby'
-  }
+  if (st.exit) $('#placeout').textContent = st.exit
+  $('#fphint').hidden = !st.hint
+  if (st.hint) $('#fphint').innerHTML = st.hint
+  $('#placeprompt').hidden = !st.prompt
+  if (st.prompt) $('#placepromptt').textContent = st.prompt
 }
-function homePromptUI(text) {
-  if (world?.inHome) return
-  $('#homeprompt').hidden = !text
-  if (text) $('#homepromptt').textContent = text
+// on foot on the map, by a place's way in: its prompt (null: none)
+function placePromptUI(text) {
+  if (world?.inPlace) return
+  $('#placeprompt').hidden = !text
+  if (text) $('#placepromptt').textContent = text
 }
-$('#homeout').addEventListener('click', e => { world?.leaveHome(true); e.currentTarget.blur() })
-$('#homeprompt').addEventListener('click', e => {
-  if (world?.inHome) world.homeInteract()
-  else world?.enterHome()
+$('#placeout').addEventListener('click', e => { world?.leavePlace(true); e.currentTarget.blur() })
+$('#placeprompt').addEventListener('click', e => {
+  if (world?.inPlace) world.placeInteract()
+  else world?.enterPlace()
   e.currentTarget.blur()
 })
 
@@ -798,9 +791,10 @@ async function boot() {
       onGolden: () => { const v = bonus(S); note(S.paper, 'golden'); sfx('golden'); news(`Guldbal! Du säljer den till en samlare för ${eur(v)}.`); afterChange(); return `+${eur(v)}` },
       onFollow: followChip,
       onWalk: walkUI,
-      onHomeState: homeUI,
-      onHomePrompt: homePromptUI,
-      onLoyly: () => sfx('loyly'),
+      onPlaceState: placeUI,
+      onPlacePrompt: placePromptUI,
+      onPlaceSound: name => sfx(name),
+      onPlaceError: () => news('Det gick inte att gå in. Försök igen.'),
       onDrive: (car, cockpit, distance) => engine.update(car, cockpit || (cabinAudio && !distance), distance),
       onImpact: imp => sfx(imp.fatal ? 'carCrash' : 'carBump', imp.severity),
       // the raggare's meetup at Kungsporten (vehicles.js): only the news
