@@ -529,6 +529,7 @@ function tip(kind, h) {
   switch (kind) {
     case 'bale': return `<b>Höbal</b>Klicka för +${eur(clickValue(S))}`
     case 'golden': return '<b>Guldbal!</b>Klicka innan den försvinner'
+    case 'playerHome': return '<b>Ditt hus i Tjusterby</b>Klicka eller gå fram till dörren för att stiga in'
     case 'traktor': case 'lastbil': case 'buss': case 'tag': return `<b>${NAMES[kind]}</b>${own(kind)}<i>Klicka för att följa</i>`
     case 'sopbil': return `<b>Sopbil</b>Nylands sopor till Valkom · ${own('sopbil')}${S.sop.job ? `<br>${S.sop.job.n} kör åt ${S.sop.job.from}` : ''}<i>Klicka för att följa</i>`
     case 'ville': return `<b>Ville</b>${h?.obj?.userData.out ? 'På väg till Gupittaa med en portfölj i baksätet' : 'På väg hem från Gupittaa'} · ${S.villes} ${S.villes === 1 ? 'resa' : 'resor'} hittills<i>Klicka för att följa</i>`
@@ -633,7 +634,7 @@ function radioStep(dt) {
 $('#fprev').addEventListener('click', () => world?.followCycle(-1))
 $('#fnext').addEventListener('click', () => world?.followCycle(1))
 $('#fstop').addEventListener('click', () => { world?.stopFollow(); followChip(null) })
-addEventListener('keydown', e => { if (e.key === 'Escape') { if (paperAt != null) closePaper(); else if (world?.walking) world.leaveWalk(); else { world?.stopFollow(); followChip(null) } } })
+addEventListener('keydown', e => { if (e.key === 'Escape') { if (paperAt != null) closePaper(); else if (world?.inHome) { if (world.homeSitting) world.homeStandUp(); else world.leaveHome(true) } else if (world?.walking) world.leaveWalk(); else { world?.stopFollow(); followChip(null) } } })
 // first person (world/firstperson.js): the car button on the right (F too) and the keys at the bottom; null: back on the map
 // (the panel is put away while walking or driving, whatever prefs.panel says, and back as it was on the map)
 function syncCarSelect(kind) {
@@ -642,12 +643,14 @@ function syncCarSelect(kind) {
 syncCarSelect(prefs.car)
 function walkUI(st) {
   const game = $('.game')
-  if (game.classList.contains('walking') !== !!st) {
-    if (st && $('#panel').contains(document.activeElement)) document.activeElement.blur()
-    game.classList.toggle('walking', !!st)
-    $('#panel').inert = !!st
+  const immersive = !!st || !!world?.inHome
+  if (game.classList.contains('walking') !== immersive) {
+    if (immersive && $('#panel').contains(document.activeElement)) document.activeElement.blur()
+    game.classList.toggle('walking', immersive)
+    $('#panel').inert = immersive
     setMapCover(mapCover())
   }
+  if (world?.inHome) return
   const crashed = st?.mode === 'crash'
   const carKind = st?.carKind ?? prefs.car
   $('#fpbar').hidden = $('#fphint').hidden = !st || crashed
@@ -674,6 +677,52 @@ $('#fpselect').addEventListener('click', e => {
   savePrefs()
   syncCarSelect(kind)
   btn.blur()
+})
+
+// Player's starting house interior & fenced backyard HUD (world/homeworld.js)
+function homeUI(st) {
+  const game = $('.game')
+  const inHome = !!st
+  const immersive = inHome || !!world?.walking
+  if (game.classList.contains('walking') !== immersive) {
+    if (immersive && $('#panel').contains(document.activeElement)) document.activeElement.blur()
+    game.classList.toggle('walking', immersive)
+    $('#panel').inert = immersive
+    setMapCover(mapCover())
+  }
+  $('#homeout').hidden = !inHome
+  if (!inHome) {
+    $('#homeprompt').hidden = true
+    if (!world?.walking) $('#fphint').hidden = true
+    return
+  }
+  $('#fpbar').hidden = true
+  $('#crashveil').hidden = true
+  $('#fphint').hidden = false
+  if (st.sitting === 'swing') {
+    $('#homeprompt').hidden = false
+    $('#homepromptt').textContent = 'Kliv av gungan'
+    $('#fphint').innerHTML = '<b>Trädgårdsgunga</b> · W/S eller Mellanslag: ta fart · Håll musknappen nere: se dig omkring · E eller Esc: kliv av'
+  } else if (st.sitting === 'hammock') {
+    $('#homeprompt').hidden = false
+    $('#homepromptt').textContent = 'Res dig ur hängmattan'
+    $('#fphint').innerHTML = '<b>Hängmatta</b> · A/D: gunga försiktigt · Håll musknappen nere: se upp genom takfönstren · E eller Esc: res dig'
+  } else {
+    $('#homeprompt').hidden = !st.prompt
+    if (st.prompt) $('#homepromptt').textContent = st.prompt
+    $('#fphint').innerHTML = '<b>Håll musknappen nere</b> och dra för att se dig omkring · WASD: gå · Shift: spring · E: interagera · Esc: gå ut till Tjusterby'
+  }
+}
+function homePromptUI(text) {
+  if (world?.inHome) return
+  $('#homeprompt').hidden = !text
+  if (text) $('#homepromptt').textContent = text
+}
+$('#homeout').addEventListener('click', e => { world?.leaveHome(true); e.currentTarget.blur() })
+$('#homeprompt').addEventListener('click', e => {
+  if (world?.inHome) world.homeInteract()
+  else world?.enterHome()
+  e.currentTarget.blur()
 })
 
 const loadState = createLoadState()
@@ -749,6 +798,9 @@ async function boot() {
       onGolden: () => { const v = bonus(S); note(S.paper, 'golden'); sfx('golden'); news(`Guldbal! Du säljer den till en samlare för ${eur(v)}.`); afterChange(); return `+${eur(v)}` },
       onFollow: followChip,
       onWalk: walkUI,
+      onHomeState: homeUI,
+      onHomePrompt: homePromptUI,
+      onLoyly: () => sfx('loyly'),
       onDrive: (car, cockpit, distance) => engine.update(car, cockpit || (cabinAudio && !distance), distance),
       onImpact: imp => sfx(imp.fatal ? 'carCrash' : 'carBump', imp.severity),
       // the raggare's meetup at Kungsporten (vehicles.js): only the news

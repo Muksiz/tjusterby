@@ -141,21 +141,21 @@ export function createFirstPerson(o) {
     const hit = rayGround(camera.position, ray.ray.direction, o.ground, 400) ?? controls.target
     enter(hit.x, hit.z)
   }
-  // into first person at (x, z) (or the nearest free place), facing the way the camera did
-  function enter(x, z) {
+  // into first person at (x, z) (or the nearest free place), facing the way the camera did (or yawOverride)
+  function enter(x, z, yawOverride = null, instant = false) {
     if (on) return false
     const E = envNow(), at = freeSpot(E, x, z, WALKER.r)
     if (!at) return false
     o.letGo()
     mapFov = camera.fov
     camera.getWorldDirection(_v)
-    const yaw = Math.atan2(-_v.x, -_v.z)
+    const yaw = yawOverride != null ? yawOverride : Math.atan2(-_v.x, -_v.z)
     me = createWalker(at.x, at.z, E.surface.at(at.x, at.z), yaw, -.08)
     on = true; mode = 'walk'
     tracks?.show(true)
     controls.enabled = false
     gate.armed = false
-    startBlend(DIVE)
+    startBlend(instant ? 0 : DIVE)
     tell()
     return true
   }

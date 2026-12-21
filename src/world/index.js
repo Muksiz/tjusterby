@@ -91,6 +91,8 @@ import { jettyModel } from '../assets/buildings/refinerysite.js'
 import { seaSdf, harbour, fishSpot } from './sea.js'
 import { levelPads, padsOf } from './level.js'
 import { homesteadPads, paintHomestead } from './homestead.js'
+import { playerHomePads, paintPlayerHome, playerHomeSolids, homeEntryAt, playerHomeExitPose } from './playerhome.js'
+import { buildPlayerHomeExterior } from '../assets/buildings/playerHomeExterior.js'
 import { layAll, parksOn, onLots, tuckRingArms } from './lots.js'
 import { kungsportenLot } from './towns.js'
 import { buildFlood, HAMMARS } from './flood.js'
@@ -260,8 +262,9 @@ export async function createWorld(container, hooks, opts = {}) {
   // Replace the brook with meadow on the airport plot.
   visitPlot(meta.water, .5, k => { B.wlev[k] = -32768 })
   visitPlot(G, 0, k => { idx[k] = KIND.meadow })
-  // (the Tjusterby farmhouse's gravel lot, homestead.js)
+  // (the Tjusterby farmhouse's gravel lot, homestead.js, and the player's starting home lawn & driveway, playerhome.js)
   paintHomestead(idx, G, KIND.quarry)
+  paintPlayerHome(idx, G, { meadow: KIND.meadow, gravel: KIND.quarry })
   // (the refinery's green ground, and the old industrial ground round it, meadow and forest)
   greenSite(idx, G, (x, z) => refPlan.onRefinery(x, z, 3))
   const { kindAt, water, wet, farm, waterY } = paintBoard(B, (x, z) => Math.max(0, -ground0(x, z)))
@@ -274,8 +277,8 @@ export async function createWorld(container, hooks, opts = {}) {
   // (fitted first on a copy of the network: then the ground levelled under every place where it now stands, level.js,
   // and the lots' roads laid for real on that ground, the places left where they were fitted)
   const fitted = layAll(cloneNet(N), { rect: S, natural, water, game: places.game })
-  // (and the Tjusterby farmhouse's plot, homestead.js, its drive laid on it below)
-  natural = levelPads(natural, [...padsOf(places.game, places.rooms), ...homesteadPads(N, ROAD_UP)], { water }).height
+  // (and the Tjusterby farmhouse's + player starting house's plots, homestead.js & playerhome.js)
+  natural = levelPads(natural, [...padsOf(places.game, places.rooms), ...homesteadPads(N, ROAD_UP), ...playerHomePads(N, ROAD_UP)], { water }).height
   // (Snigel's lot levelled where the lots put it, before its road is laid on the ground: land.js siteGround; at its
   // roundabout's height, so the infart runs level from the ring to the lot)
   const snigelY = snigelLevel(fitted, N)
@@ -577,6 +580,8 @@ export async function createWorld(container, hooks, opts = {}) {
   // the hay bales on the fields nearest Tjusterby (world/towns.js), a click each for a little money (main.js hay), as
   // far round as on the board
   const bales = buildBales(Object.assign(Object.create(L), { height: drawnY }), scene, { reach: 170 * oldK })
+  // The player's starting house exterior ensemble in Tjusterby (separate open garage, fenced yard, greenhouse, swing, dog)
+  const playerHomeExt = buildPlayerHomeExterior(scene, drawnY)
   // ---------- the board on its table (table.js), and what lies on it (world/tabletop.js) ----------
   // the dice, play money and spare houses beside the board
   const stand = buildTable(scene, drawnY, 'main')
@@ -919,7 +924,7 @@ export async function createWorld(container, hooks, opts = {}) {
   for (const [obj, kind] of [[sites.depotObj, 'depot'], [sites.schaktObj, 'schakt'], [sites.stromObj, 'strom'], [sites.biltemaObj, 'biltema'], [sites.benkkuObj, 'benkku'], [sites.gupiObj, 'gupi'], [sites.gupiLow, 'gupi'], [sites.snigelObj, 'snigel'], [sites.rinkObj, 'rink'], [sites.swimObj, 'swim'], [sites.footballObj, 'football'], [sites.stationGroup, 'station'], [sites.borgaStGroup, 'borgaSt'], [sites.krepStGroup, 'krepSt'], [landmarks.marketObj, 'market'], [landmarks.kungsObj, 'kungsporten'], [globe.group, 'globe']]) if (obj) obj.userData.kind = kind
   // (the airport once it is open: its finished buildings, sites.js airport.done, named 'airport' in pick)
   const airDone = () => sites.airport?.sock?.visible && sites.airport.group.visible ? sites.airport.done : null
-  const pickables = () => [bales.mesh, sites.golden, ...followable, ...vessels, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.schaktObj, sites.stromObj, sites.biltemaObj, sites.benkkuObj, sites.gupiObj, sites.gupiLow, sites.snigelObj, sites.rinkObj, sites.swimObj, sites.footballObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup, airDone(), landmarks.marketObj, landmarks.kungsObj, globe.group].filter(o => o && o.visible !== false)
+  const pickables = () => [bales.mesh, sites.golden, ...playerHomeExt.pickables, ...followable, ...vessels, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.schaktObj, sites.stromObj, sites.biltemaObj, sites.benkkuObj, sites.gupiObj, sites.gupiLow, sites.snigelObj, sites.rinkObj, sites.swimObj, sites.footballObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup, airDone(), landmarks.marketObj, landmarks.kungsObj, globe.group].filter(o => o && o.visible !== false)
   const pickHere = () => where === 'lovisa' ? lv.pickables() : pickables()
   // (the canvas's place on the page, kept from the last resize and pointer entering it: the hover picks several times a
   // second, and reading it fresh after the labels were moved would lay the page out again each time)
@@ -969,7 +974,7 @@ export async function createWorld(container, hooks, opts = {}) {
     meta: () => ({ board: where, backend, time: timeMode, tod: +tod.toFixed(3), season: seasonMode, weather: weather.mode, winter: winter.on }),
     fps: () => api.fps,
     backend,
-    render: () => { walkMatrices(where === 'lovisa' ? lv.scene : scene); renderer.render(where === 'lovisa' ? lv.scene : scene, camera) },
+    render: () => { const sc = where === 'home' && homeWorld ? homeWorld.scene : where === 'lovisa' ? lv.scene : scene; walkMatrices(sc); renderer.render(sc, camera) },
   })
   let down = null, mouse = null, hoverAcc = 0
   // the camera from the keyboard (world/keys.js): the keys in the WASD places on any layout, the arrows, Q and E to turn, R up, F down, Shift fast;
@@ -1005,6 +1010,7 @@ export async function createWorld(container, hooks, opts = {}) {
     roadSnow: () => winter.on ? winter.roadSnow : null,
     solids: () => [
       ...allHouses,
+      ...playerHomeSolids(),
       ...refPlan.solids(),
       ...landmarkSolids(),
       ...meshFootprints([landmarks.manorObj, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.schaktObj, sites.stromObj, sites.biltemaObj, sites.benkkuObj, sites.gupiObj, sites.gupiLow, sites.snigelObj, sites.rinkObj, sites.swimObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup, airDone(), globe.group], drawnY),
@@ -1053,7 +1059,7 @@ export async function createWorld(container, hooks, opts = {}) {
     rect: rectOf,
     fov: f => { camera.fov = f; frameView() },
   })
-  el.addEventListener('wheel', e => { if (!cine && !roadEd && !travelling && (controls.enabled || fp.active)) fp.wheel(e) }, { passive: true })
+  el.addEventListener('wheel', e => { if (where !== 'home' && !cine && !roadEd && !travelling && (controls.enabled || fp.active)) fp.wheel(e) }, { passive: true })
   // Space: follow the vehicle nearest the middle of the view, or let go of the one followed. While following, the arrows go to the next vehicle that way on the
   // screen (camera.js followDirIndex), the player's or, in debug mode, a background car (they would only let go of it
   // otherwise)
@@ -1079,8 +1085,15 @@ export async function createWorld(container, hooks, opts = {}) {
     if (i >= 0) list[i].go()
   }
   addEventListener('keydown', e => {
+    if (where === 'home') {
+      if (e.code === 'KeyE' && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) homeWorld?.interact(); return }
+      if (e.code === 'Space' && !typing(e)) { e.preventDefault(); return }
+      if (keys.down(e, typing(e)) && own(e)) e.preventDefault()
+      return
+    }
     if (fp.active) {
-      // (first person: F gets into the car or out; Space skips crash camera after a beat)
+      // (first person: E enters the player's house when by the front door/gate; F gets into the car or out; Space skips crash camera)
+      if (e.code === 'KeyE' && fp.mode === 'walk' && where === 'main' && homeNearPrompt && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) enterHome(); return }
       if (fp.driven && !mods(e) && !typing(e) && driveKey(fp.driven.box, e.code, e.repeat)) { e.preventDefault(); return }
       if (e.code === 'KeyC' && fp.mode === 'drive' && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) fp.toggleView(); return }
       if (e.code === 'KeyF' && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) fp.toggleCar(); return }
@@ -1110,7 +1123,7 @@ export async function createWorld(container, hooks, opts = {}) {
   })
   el.addEventListener('pointerleave', () => { mouse = null; overlay.tip(null); el.style.cursor = '' })
   el.addEventListener('pointerup', e => {
-    if (roadEd || fp.active) return // (the road tools have the clicks; in first person a click takes the mouse)
+    if (where === 'home' || roadEd || fp.active) return // (the road tools have the clicks; in first person/home a click takes the mouse)
     if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > CLICK_SLIP || performance.now() - down.t > 600 || e.button !== 0) return
     let h = pick(e.clientX, e.clientY)
     // (debug mode: a junction's K label, a background car, or near a junction, unless one of the player's vehicles was hit)
@@ -1140,12 +1153,13 @@ export async function createWorld(container, hooks, opts = {}) {
       if (lovisaOk()) travel('lovisa')
       else { const p = h.obj.position; overlay.pop({ x: p.x, y: p.y + 8, z: p.z }, 'Östbanan går inte till Lovisa än. Ta E18!') }
     } else if (h.kind === 'lovisaSt') { if (lovisaOk()) travel('main') }
+    else if (h.kind === 'playerHome') enterHome()
     else if (followNow().includes(h.obj)) startFollow(h.obj)
     else { const p = focusOf(h.obj); flyTo(view(p.x, p.z, h.kind === 'market' ? 30 : 150, .85, 0), 2.4) }
   })
   // a double click on the ground flies in to it
   el.addEventListener('dblclick', e => {
-    if (roadEd || fp.active) return
+    if (where === 'home' || roadEd || fp.active) return
     const r = el.getBoundingClientRect()
     ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1)
     ray.setFromCamera(ndc, camera)
@@ -1157,7 +1171,7 @@ export async function createWorld(container, hooks, opts = {}) {
   addEventListener('keydown', e => { if (dev && (e.key === 'b' || e.key === 'B') && !e.ctrlKey && !e.metaKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '')) vehicles.showBoxes() })
   function updateHover() {
     if (!mouse) return
-    if (fp.active) { if (el.style.cursor) el.style.cursor = ''; overlay.tip(null); return }
+    if (where === 'home' || fp.active) { if (el.style.cursor) el.style.cursor = ''; overlay.tip(null); return }
     if (roadEd) { el.style.cursor = 'crosshair'; overlay.tip(null); return }
     let h = pick(mouse.x, mouse.y)
     if (where === 'main' && !followNow().includes(h?.obj) && h?.kind !== 'golden' && h?.kind !== 'bale') { const g = gulls.near(mouse.x, mouse.y, camera, rectOf()); if (g) h = { kind: 'mås', obj: g } }
@@ -1211,6 +1225,7 @@ export async function createWorld(container, hooks, opts = {}) {
     vehicles.update(clock, dt, reduce, night)
     sites.update(clock, dt, night, reduce, winterK, elapsed)
     bales.update(dt)
+    playerHomeExt.update(clock, dt, camera.position, reduce)
     hindharMan.update(clock, night, reduce)
     houseMesh.updateDetails(camera.position)
     waiting = terrain.update(camera.position)
@@ -1250,6 +1265,37 @@ export async function createWorld(container, hooks, opts = {}) {
     // (near the E18's way to Lovisa: what it needs loaded, and the board changed under way, before the car moves)
     tripDrive.before(dt)
     if (cine) { fly = follow = null; setView(cine(dt)) }
+    // Inside the player's starting house & fenced backyard (where === 'home'):
+    // the outside world is completely unloaded and paused, only the detailed home scene updates and renders.
+    if (where === 'home' && homeWorld) {
+      winterK = winter.update(dt, camera, 20, pxScale, night, weather.snow)
+      const lights = sky.apply(tod, { lapse: 0, far: 160, deep, blood: 0, aurora: 0, meteors: 0, winter: winterK, autumn: autumn.value, spring: spring.value, weather, clock: reduce ? 0 : clock, at: controls.target, eye: camera.position, lit })
+      night = lights.night
+      clock += dt
+      homeWorld.update(clock, dt, camera, { night, twilight: lights.twilight, winterK })
+      walkMatrices(homeWorld.scene)
+      renderer.render(homeWorld.scene, camera)
+      frames++
+      const cpuNow = performance.now() - cpuAt
+      cpuSum += cpuNow
+      if (now - fpsAt > 1000) { api.fps = Math.round(frames * 1000 / (now - fpsAt)); api.cpuMs = +(cpuSum / frames).toFixed(2); frames = 0; fpsAt = now; cpuSum = 0 }
+      return
+    }
+    // Check walk-in front-door trigger for the player's starting house when walking on the main map
+    if (where === 'main' && fp.active && fp.mode === 'walk' && !travelling) {
+      if (homeCooldown > 0) homeCooldown = Math.max(0, homeCooldown - dt)
+      const entry = homeEntryAt(fp.body.x, fp.body.z)
+      if (entry.enter && homeCooldown <= 0) {
+        if (homeNearPrompt) { homeNearPrompt = false; hooks.onHomePrompt?.(null) }
+        enterHome()
+      } else if (entry.near !== homeNearPrompt) {
+        homeNearPrompt = entry.near
+        hooks.onHomePrompt?.(homeNearPrompt ? 'Gå in i huset' : null)
+      }
+    } else if (homeNearPrompt) {
+      homeNearPrompt = false
+      hooks.onHomePrompt?.(null)
+    }
     // (first person poses the camera itself: firstperson.js)
     const firstPerson = tripDrive.holding || fp.frame(dt), driving = fp.mode === 'drive' || fp.mode === 'crash'
     const simDt = dt * fp.timeScale
@@ -1429,6 +1475,7 @@ export async function createWorld(container, hooks, opts = {}) {
   }
   let roadEd = null
   function openRoads(on) {
+    if (where === 'home') return null
     closeRoads()
     fp.leave(true)
     follow = null; fly = null; hooks.onFollow?.(null)
@@ -1586,7 +1633,10 @@ export async function createWorld(container, hooks, opts = {}) {
     if (!mainReady || where === 'main') return
     mainReady = false
     const own = new Set(mainRest.roots)
-    freeSoon(mainRest.roots, held([lv.scene, ...scene.children.filter(o => !own.has(o))]))
+    const keep = scene.children.filter(o => !own.has(o))
+    if (lv?.scene) keep.push(lv.scene)
+    if (homeWorld?.scene) keep.push(homeWorld.scene)
+    freeSoon(mainRest.roots, held(keep))
   }
   const loadMain = () => mainReady ? Promise.resolve() : mainJob ??= (async () => {
     await freeing
@@ -1697,7 +1747,96 @@ export async function createWorld(container, hooks, opts = {}) {
     tripDrive.update(dt, tripView)
   }
 
+  // ---------- player's starting house & backyard scene (lazy-loaded, mutually exclusive with outside map) ----------
+  let homeWorld = null, homeCooldown = 0, homeNearPrompt = false, savedMapView = null, savedFov = 36
+  function unloadHome() {
+    if (!homeWorld) return
+    const old = homeWorld
+    homeWorld = null
+    old.dispose()
+  }
+  function enterHome() {
+    if (where === 'home' || travelling) return Promise.resolve()
+    const wasWalk = fp.active
+    if (wasWalk) fp.leave(true)
+    if (homeNearPrompt) { homeNearPrompt = false; hooks.onHomePrompt?.(null) }
+    travelling = (async () => {
+      const say = t => { fade.firstChild.textContent = t }
+      say('Går in i huset…')
+      fade.classList.add('on')
+      if (!reduce) await new Promise(r => setTimeout(r, 450))
+      closeRoads()
+      savedMapView = { target: controls.target.clone(), pos: camera.position.clone() }
+      savedFov = camera.fov
+      fly = cine = null
+      if (follow) { follow = null; hooks.onFollow?.(null) }
+      controls.enabled = false
+      keys.clear()
+      // Unload the outside world so main/Lovisa maps are NOT kept loaded while inside the house/backyard!
+      const prev = where
+      where = 'home'
+      overlay.show(false); lv?.overlay.show(false); overlay.tip(null)
+      mainRest?.set(true)
+      if (prev === 'lovisa') unloadLovisa()
+      unloadMain()
+      await freeing
+      const { buildHomeWorld, HOME_FOV } = await import('./homeworld.js')
+      homeWorld = await buildHomeWorld({
+        el, keys, renderer, quality: curQuality, reduce, winter: winter.on, progress: say,
+        onExit: () => leaveHome(true),
+        onState: st => hooks.onHomeState?.(st),
+        onLoyly: () => hooks.onLoyly?.(),
+      })
+      camera.fov = HOME_FOV
+      frameView()
+      walkMatrices(homeWorld.scene)
+      await warm(homeWorld.scene)
+      hooks.onHomeState?.({ mode: 'home', sitting: null, prompt: null, promptId: null })
+    })().catch(err => {
+      console.error(err)
+      where = 'main'
+      mainRest?.set(false)
+      controls.enabled = true
+    }).finally(() => {
+      fade.classList.remove('on')
+      travelling = null
+    })
+    return travelling
+  }
+  function leaveHome(toWalk = true) {
+    if (where !== 'home' || travelling) return Promise.resolve()
+    travelling = (async () => {
+      const say = t => { fade.firstChild.textContent = t }
+      say('Går ut till Tjusterby…')
+      fade.classList.add('on')
+      if (!reduce) await new Promise(r => setTimeout(r, 450))
+      keys.clear()
+      // Completely unload and dispose the house/backyard scene before reloading the outside world!
+      unloadHome()
+      hooks.onHomeState?.(null)
+      say('Laddar Tjusterby…')
+      await loadMain()
+      showBoard('main')
+      camera.fov = savedFov
+      frameView()
+      controls.enabled = true
+      if (savedMapView) { controls.target.copy(savedMapView.target); camera.position.copy(savedMapView.pos); controls.update() }
+      homeCooldown = 3.0
+      if (toWalk) {
+        const ex = playerHomeExitPose()
+        fp.enter(ex.x, ex.z, ex.yaw, true)
+      }
+    })().catch(err => {
+      console.error(err)
+    }).finally(() => {
+      fade.classList.remove('on')
+      travelling = null
+    })
+    return travelling
+  }
+
   function travel(to, now = false) {
+    if (where === 'home') return leaveHome(false).then(() => travel(to, now))
     if (to === where) return Promise.resolve()
     if (travelling) return travelling
     fp.leave(true)
@@ -1760,6 +1899,13 @@ export async function createWorld(container, hooks, opts = {}) {
     // first person (firstperson.js): 'walk', 'drive' or null; into it at (x, z) on the main map (as zooming in
     // does), into the car or out of it, and back to the map
     get walking() { const m = fp.mode; return m === 'walk' || m === 'drive' || m === 'crash' ? m : null },
+    get inHome() { return where === 'home' },
+    get homeSitting() { return homeWorld?.sitting ?? null },
+    enterHome: () => enterHome(),
+    leaveHome: (toWalk = true) => leaveHome(toWalk),
+    homeInteract: () => homeWorld?.interact() ?? false,
+    homeStandUp: () => homeWorld?.standUp() ?? false,
+    homeState: () => homeWorld?.state() ?? null,
     // the car's speed in km/h while driving it, else null (main.js's speedometer)
     get driveSpeed() { return fp.speed },
     // Drivetrain readout for the driving HUD
@@ -1775,7 +1921,7 @@ export async function createWorld(container, hooks, opts = {}) {
     leaveWalk: () => fp.leave(),
     walkState: () => fp.state(),
     walkLook: (dx, dy) => fp.look(dx, dy),
-    home: () => where === 'lovisa' ? flyTo(view(lv.home[0], lv.home[1], 330, .92, 0)) : flyTo(home()),
+    home: () => where === 'home' ? leaveHome(false) : where === 'lovisa' ? flyTo(view(lv.home[0], lv.home[1], 330, .92, 0)) : flyTo(home()),
     // a place on the main map (a golden bale): from Lovisa the player is taken home first
     flyTo: async (x, z, dist, phi, theta) => { await travel('main'); flyTo(view(x, z, dist, phi, theta)) },
     // a place by latitude and longitude
@@ -1793,6 +1939,15 @@ export async function createWorld(container, hooks, opts = {}) {
     get night() { return night },
     // what the camera hears (world/listen.js), with the eased night and winter so the sound crossfades with the light
     hear(dc) {
+      if (where === 'home') {
+        const inside = homeWorld && Math.abs(camera.position.x) < 4.9 && Math.abs(camera.position.z) < 5.9
+        const k = inside ? 0.35 : 1
+        return {
+          sea: 0, leaves: 0.4 * k, crickets: 0.45 * k, road: 0.04 * k, dc: 0,
+          gulls: 0, birds: 0.65 * k, owls: 0.35 * k, pan: 0,
+          night, winter: winterK, rain: weather.rain * k, thunder: weather.thunder * (inside ? 0.6 : 1), autumn: autumn.value,
+        }
+      }
       const r = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), l = Math.hypot(r.x, r.z) || 1, p = camera.position
       const out = (where === 'lovisa' ? lv.listen : listen)(controls.target.x, controls.target.z, p.distanceTo(controls.target), r.x / l, r.z / l, [p.x, p.y, p.z], where === 'lovisa' ? 0 : dc)
       out.night = night; out.winter = winterK
