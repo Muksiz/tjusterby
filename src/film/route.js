@@ -10,7 +10,7 @@ export const LEGS = [
   { street: 'Kungsvägen', from: [503, 247], to: [958, 413] },
   // (the turn onto it a sharp one, back the way it came: cut through the middle of the junction, and taken faster than
   // the tyres hold, the tail out: slipAt)
-  { street: 'Tjusterbyvägen', from: [958, 413], to: [941, 529], turn: { back: 15, on: 13, via: [[946.9, 410.4], [950, 418.2]], grip: 6.5, slide: { angle: .6, flick: .16, feint: .13, pull: .04, kick: .36 } } },
+  { street: 'Tjusterbyvägen', from: [958, 413], to: [941, 529], turn: { back: 15, on: 13, via: [[946.9, 410.4], [950, 418.2]], grip: 6.5, slide: { angle: .6, flick: .16, kick: .04 } } },
   // (and the turn onto it tight round the inside corner, close to its kerb)
   { street: 'Storkärrsvägen', from: [941, 529], to: [886.5, 534.5], turn: { back: 14, on: 15, via: [[936.6, 518.5], [937, 522], [936.4, 524.9], [934.6, 527], [932.8, 528.8], [929.5, 529.5]] } },
   // (the drive in to the farm, lots.js: it stops on it, short of the lot)
@@ -164,25 +164,24 @@ export function filmRoute(N, legs = LEGS) {
 
 // How far the car's tail is out at arc length s, in the corners taken with a `slide`: { slip, hang }. slip: the angle
 // (radians) the car points further round than the way it is going, positive with its nose to the right: the tail lets go
-// going in (first a `feint` the other way, then the handbrake snapping it round: slideAt), hangs out by `angle` past the middle, comes back, flicks a little the other way (`flick`) as it catches, and
+// going in, at the clutch kick (slideAt), hangs out by `angle` past the middle, comes back, flicks a little the other way (`flick`) as it catches, and
 // settles. hang (0–1): how far that has taken over from the rear axle just trailing the front one
 export function slipAt(R, s) {
   const ease = (a, b, x) => { const u = Math.max(0, Math.min(1, (x - a) / (b - a))); return u * u * (3 - 2 * u) }
   for (const c of R.cuts ?? []) if (c.slide) {
     const u = (s - c.s0) / (c.s1 - c.s0)
-    if (u < -.6 || u > 2.4) continue
+    if (u < c.slide.kick || u > 2.4) continue
     const a = routeAt(R, c.s0), b = routeAt(R, c.s1), side = Math.sign(a.hx * b.hz - a.hz * b.hx) || 1
-    const slip = c.slide.angle * (ease(c.slide.pull, c.slide.pull + .4, u) - ease(.85, 1.4, u)) - c.slide.feint * (ease(-.6, -.1, u) - ease(-.05, .2, u)) - c.slide.flick * (ease(1.2, 1.55, u) - ease(1.6, 2.3, u))
-    return { slip: side * slip, hang: ease(-.6, .1, u) - ease(1.6, 2.3, u) }
+    const slip = c.slide.angle * (ease(c.slide.kick, c.slide.kick + .42, u) - ease(.85, 1.4, u)) - c.slide.flick * (ease(1.2, 1.55, u) - ease(1.6, 2.3, u))
+    return { slip: side * slip, hang: ease(c.slide.kick, c.slide.kick + .35, u) - ease(1.6, 2.3, u) }
   }
   return { slip: 0, hang: 0 }
 }
 
-// Where the slide is started, as arc lengths: { pull, kick }: the handbrake pulled, the rear wheels locked and the clutch
-// down, and there the clutch dropped with the throttle wide open. null without a slide
+// Where the slide is started, as an arc length: the clutch, down with the revs up, dropped. null without a slide
 export function slideAt(R) {
-  const c = R.cuts?.find(c => c.slide), at = u => c.s0 + (c.s1 - c.s0) * u
-  return c ? { pull: at(c.slide.pull), kick: at(c.slide.kick) } : null
+  const c = R.cuts?.find(c => c.slide)
+  return c ? c.s0 + (c.s1 - c.s0) * c.slide.kick : null
 }
 
 // where on the route at arc length s: { x, y, z, hx, hz, grade, gravel } (grade: the rise a unit along)

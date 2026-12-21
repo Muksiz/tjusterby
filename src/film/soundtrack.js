@@ -2,7 +2,7 @@
 // revs and load from the drive, as loud as the camera is near; the bumper scraping the gravel (scrape.js); the engine
 // seizing; and the winter night's wind under it all. Rendered offline, frame by frame on the film's clock.
 import { createDiesel } from './diesel.js'
-import { scrape, ratchet } from './scrape.js'
+import { scrape } from './scrape.js'
 import { BLACK } from './route.js'
 import { SCRAPE_FULL } from './scene.js'
 
@@ -24,15 +24,13 @@ export function filmSoundtrack({ ctx, out, noise }, scene) {
   const band = A.ctx.createBiquadFilter(); band.type = 'bandpass'; band.frequency.value = 850; band.Q.value = .7
   const snow = A.ctx.createGain(); snow.gain.value = 0
   slide.connect(band).connect(snow).connect(A.out); slide.start()
-  let broke = false, lastS = -1, calm = false, brake = false
+  let broke = false, lastS = -1, calm = false
   return {
     update(f) {
-      const { s, v, rpm, load, level, loose, up, pulled, locked, broke: down } = scene.sound(f)
+      const { s, v, rpm, load, level, loose, up, broke: down } = scene.sound(f)
       all.gain.setTargetAtTime(up, ctx.currentTime, .02)
       if (!broke) diesel.set(rpm, load, level)
-      snow.gain.setTargetAtTime(.32 * Math.max(loose, locked ? 1.3 : 0) * level, A.ctx.currentTime, locked ? .02 : .06)
-      // the handbrake: its ratchet, then the locked tyres scuffing (above)
-      if (pulled && !brake) { brake = true; if (lastS >= 0) ratchet(A, level) }
+      snow.gain.setTargetAtTime(.32 * loose * level, A.ctx.currentTime, .06)
       // the bumper catching the gravel (scene.js scrapes): as the car comes to each, a clunk and the stones scraping
       // for as long as it drags (only going forwards: not on a cut back)
       if (lastS >= 0 && s > lastS && s - lastS < 2) {

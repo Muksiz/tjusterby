@@ -4,7 +4,7 @@ import './canvas-stub.js'
 import { afterAll, describe, expect, test } from 'bun:test'
 import { TJ_SIGN, streetPath, filmRoute, drive, gearbox, filmShots, routeAt, sNear, timeAt, wheelTracks, halfBumps, slipAt, slideAt, introShots, BLACK, LEGS, SPEED, GEARS, RPM, BREAK_SHORT, HOLD, MAX_STEER } from '../src/film/route.js'
 import { HOMESTEAD } from '../src/world/homestead.js'
-import { scrapeSamples, ratchetSamples } from '../src/film/scrape.js'
+import { scrapeSamples } from '../src/film/scrape.js'
 import { rng } from '../src/world/geo.js'
 import video from '../cinematics/drive745/film.js'
 import { readFileSync } from 'node:fs'
@@ -196,17 +196,10 @@ describe('the film', () => {
       expect(tuck(a)).toBeLessThan(.25)
     }
   })
-  test('the slide is started: a feint the other way, the handbrake, then the clutch kick once the tail is coming round', () => {
-    const { pull, kick } = slideAt(R), brake = timeAt(D, kick) - timeAt(D, pull)
-    expect(slipAt(R, pull - 2).slip).toBeLessThan(-.05)
-    expect(slipAt(R, kick).slip).toBeGreaterThan(.3)
-    expect(brake).toBeGreaterThan(.3)
-    expect(brake).toBeLessThan(1)
-    // (its ratchet: loud at once, over in a third of a second)
-    const { data } = ratchetSamples(22050, rng(5))
-    expect(data.length / 22050).toBeLessThan(.4)
-    expect(data.every(Number.isFinite)).toBe(true)
-    expect(Math.max(...data.slice(0, 200).map(Math.abs))).toBeGreaterThan(.3)
-    expect(Math.max(...data.slice(-200).map(Math.abs))).toBeLessThan(.05)
+  test('the slide is started where the clutch is kicked: nothing before it, the tail coming round fast after', () => {
+    const kick = slideAt(R), t = timeAt(D, kick)
+    expect(slipAt(R, kick - .1).slip).toBe(0)
+    expect(slipAt(R, D.at(t + .15).s).slip).toBeGreaterThan(.01)
+    expect(slipAt(R, D.at(t + .7).s).slip).toBeGreaterThan(.35)
   })
 })
