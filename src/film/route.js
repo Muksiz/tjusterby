@@ -8,13 +8,15 @@ import { MAP_SIGNS } from '../data.js'
 // the legs: each street, from where on it to where (map units, [x, z]); each leg starts where the one before ends
 export const LEGS = [
   { street: 'Kungsvägen', from: [503, 247], to: [958, 413] },
-  { street: 'Tjusterbyvägen', from: [958, 413], to: [941, 529] },
-  { street: 'Storkärrsvägen', from: [941, 529], to: [886.5, 534.5] },
+  // (the turn onto it a sharp one, back the way it came: cut through the middle of the junction, TURN)
+  { street: 'Tjusterbyvägen', from: [958, 413], to: [941, 529], turn: { back: 15, on: 13, via: [[946.9, 410.4], [950, 418.2]] } },
+  // (and the turn onto it tight round the inside corner, close to its kerb)
+  { street: 'Storkärrsvägen', from: [941, 529], to: [886.5, 534.5], turn: { back: 14, on: 15, via: [[936.6, 518.5], [937, 522], [936.4, 524.9], [934.6, 527], [932.8, 528.8], [929.5, 529.5]] } },
   // (the drive in to the farm, lots.js: it stops on it, short of the lot)
   { street: 'Storkärrs gård', from: [886.5, 534.5], to: [HOMESTEAD.drive.end[0] + 1.6, HOMESTEAD.drive.end[1] - 4.6] },
 ]
 // how far apart the line's points are, and how wide the corners are rounded
-const STEP = .5, ROUND = 4.5
+const STEP = .5, ROUND = 2.5
 // speeds (units a second): on a road, on the gravel, through a corner (by its curvature), and how hard it speeds up and
 // slows down
 export const SPEED = { road: 14, gravel: 7.5, grip: 2.2, accel: 2.1, brake: 3.2 }
@@ -75,15 +77,53 @@ export function streetPath(N, street, from, to) {
   return out
 }
 
-// the whole drive: LEGS joined, resampled every STEP and its corners rounded (a moving average over ROUND each way,
-// the ends kept). Returns { pts: [{ x, y, z, s, hx, hz, curve, gravel }], len } or null if a leg is missing
+// A leg's `turn`: the corner onto it cut, as a driver takes a sharp one, across the middle of the junction rather
+// than round the roads' middle lines: the last `back` units of the leg before and the first `on` of this one left out,
+// and in their place a smooth line from the one to the other through the points `via` ([[x, z], …]), leaving and
+// joining the roads along their headings (each piece's pull `pull` times its length: more, rounder)
+function cutTurn(raw, p, { back, on, via = [], pull = 1 }) {
+  const trim = (pts, l) => {
+    let d = 0, i = pts.length - 1
+    while (i > 1 && d < l) { d += dist(pts[i], pts[i - 1]); i-- }
+    return pts.slice(0, i + 1)
+  }
+  const A = trim(raw, back), B = trim([...p].reverse(), on).reverse()
+  const a = A[A.length - 1], a0 = A[Math.max(0, A.length - 4)], b = B[0], b1 = B[Math.min(B.length - 1, 3)]
+  const unit = (u, v) => { const l = Math.hypot(v[0] - u[0], v[1] - u[1]) || 1; return [(v[0] - u[0]) / l, (v[1] - u[1]) / l] }
+  // (the points the line goes through, each with its heading)
+  const K = [a, ...via, b], H = K.map((q, i) => i === 0 ? unit(a0, a) : i === K.length - 1 ? unit(b, b1) : unit(K[i - 1], K[i + 1]))
+  const ya = a[2], yb = b[2] ?? 0, total = K.slice(1).reduce((t, q, i) => t + dist(q, K[i]), 0)
+  const mid = []
+  let run = 0
+  for (let i = 0; i < K.length - 1; i++) {
+    const P0 = K[i], P1 = K[i + 1], l = dist(P0, P1), m = pull * l, n = Math.max(4, Math.ceil(l * 3))
+    for (let k = i ? 0 : 1; k < n; k++) {
+      const t = k / n, t2 = t * t, t3 = t2 * t, h00 = 2 * t3 - 3 * t2 + 1, h10 = t3 - 2 * t2 + t, h01 = -2 * t3 + 3 * t2, h11 = t3 - t2
+      const x = h00 * P0[0] + h10 * H[i][0] * m + h01 * P1[0] + h11 * H[i + 1][0] * m
+      const z = h00 * P0[1] + h10 * H[i][1] * m + h01 * P1[1] + h11 * H[i + 1][1] * m
+      mid.push([x, z, ya + (yb - ya) * (run + t * l) / total, a[3]])
+    }
+    run += l
+  }
+  raw.length = 0
+  raw.push(...A)
+  return { pts: [...mid, ...B], from: [a[0], a[1]] }
+}
+
+// the whole drive: LEGS joined (a sharp corner cut: cutTurn), resampled every STEP and its corners rounded (a moving
+// average over ROUND each way, the ends kept). Returns { pts: [{ x, y, z, s, hx, hz, curve, gravel }], len, cuts } or
+// null if a leg is missing (cuts: [{ from: [x, z], back }], where each cut corner leaves the road and how far short of
+// the junction)
 export function filmRoute(N, legs = LEGS) {
-  const raw = []
+  const raw = [], cuts = []
   for (const leg of legs) {
-    const p = streetPath(N, leg.street, leg.from, leg.to)
+    let p = streetPath(N, leg.street, leg.from, leg.to)
     if (!p) return null
     const gravel = Object.values(N.segs).some(s => s.street === leg.street && s.type === 'grus')
-    for (const q of p) if (!raw.length || dist(raw[raw.length - 1], q) > .05) raw.push([q[0], q[1], q[2] ?? 0, gravel])
+    p = p.map(q => [q[0], q[1], q[2] ?? 0, gravel])
+    // (where each cut corner leaves the road, and how far short of the junction that is)
+    if (leg.turn && raw.length) { const c = cutTurn(raw, p, leg.turn); p = c.pts; cuts.push({ from: c.from, back: leg.turn.back }) }
+    for (const q of p) if (!raw.length || dist(raw[raw.length - 1], q) > .05) raw.push([q[0], q[1], q[2] ?? 0, q[3] ?? gravel])
   }
   // resampled every STEP
   const even = [raw[0]]
@@ -113,10 +153,10 @@ export function filmRoute(N, legs = LEGS) {
     const a = pts[Math.max(0, i - 4)], b = pts[Math.min(n - 1, i + 4)], ds = (b.s - a.s) || 1
     pts[i].curve = Math.abs(Math.atan2(a.hx * b.hz - a.hz * b.hx, a.hx * b.hx + a.hz * b.hz)) / ds
   }
-  return { pts, len: s }
+  return { pts, len: s, cuts }
 }
 
-// where on the route at arc length s: { x, y, z, hx, hz, grade } (grade: the rise a unit along)
+// where on the route at arc length s: { x, y, z, hx, hz, grade, gravel } (grade: the rise a unit along)
 export function routeAt(R, s) {
   const P = R.pts, n = P.length
   s = Math.max(0, Math.min(R.len, s))
@@ -124,7 +164,7 @@ export function routeAt(R, s) {
   while (hi - lo > 1) { const m = (lo + hi) >> 1; if (P[m].s <= s) lo = m; else hi = m }
   const a = P[lo], b = P[hi], t = b.s > a.s ? (s - a.s) / (b.s - a.s) : 0, lerp = (u, v) => u + (v - u) * t
   const hx = lerp(a.hx, b.hx), hz = lerp(a.hz, b.hz), l = Math.hypot(hx, hz) || 1
-  return { x: lerp(a.x, b.x), y: lerp(a.y, b.y), z: lerp(a.z, b.z), hx: hx / l, hz: hz / l, grade: b.s > a.s ? (b.y - a.y) / (b.s - a.s) : 0 }
+  return { x: lerp(a.x, b.x), y: lerp(a.y, b.y), z: lerp(a.z, b.z), hx: hx / l, hz: hz / l, grade: b.s > a.s ? (b.y - a.y) / (b.s - a.s) : 0, gravel: a.gravel }
 }
 
 // the arc length on R nearest the point [x, z]
@@ -208,17 +248,22 @@ export function beside(R, s, back = 0, side = 0, up = 0) {
 
 // Tjusterby's sign by the turn (data.js MAP_SIGNS), and the turn's shot: the camera on the far verge of Kungsvägen,
 // SIGN_CAM short of the junction and SIGN_SIDE out to the side away from the sign, a little up; the sign held in frame
-// while the car comes past and turns, then ZOOM seconds of easing in to NEAR of it, and LINGER more on it
+// while the car comes past and turns, and LINGER seconds more on it once the car has gone
 export const TJ_SIGN = MAP_SIGNS.find(s => s[0].startsWith('Tjusterby'))
-const SIGN_CAM = 20, SIGN_SIDE = 4.5, ZOOM = 4.5, LINGER = 1.6, NEAR = 5
+const SIGN_CAM = 20, SIGN_SIDE = 4.5, LINGER = 3.1
 function signShot(R, D, sJ) {
-  const [, x, z] = TJ_SIGN, p = routeAt(R, sJ - SIGN_CAM)
+  // (where the camera stands: SIGN_CAM short of the junction, measured on the road, before the corner was cut)
+  const c = R.cuts?.[0], sCam = c ? sNear(R, c.from) - (SIGN_CAM - c.back) : sJ - SIGN_CAM
+  const [, x, z] = TJ_SIGN, p = routeAt(R, sCam)
   // (the side of the road away from the sign)
   const sx = x - p.x, sz = z - p.z, side = (p.hz * sx - p.hx * sz) > 0 ? -1 : 1
-  const cam = beside(R, sJ - SIGN_CAM, 0, side * SIGN_SIDE, 1.4)
-  const t0 = timeAt(D, sJ - SIGN_CAM - 26), gone = timeAt(D, sJ + 20)
-  return { name: 'turn1', time: [t0, gone + ZOOM + LINGER], cam, sign: { x, z, up: 1.7, zoom: gone - t0, len: ZOOM, near: NEAR } }
+  const cam = beside(R, sCam, 0, side * SIGN_SIDE, 1.4)
+  const t0 = timeAt(D, sCam - 26), gone = timeAt(D, sJ + 20)
+  return { name: 'turn1', time: [t0, gone + LINGER], cam, sign: { x, z, up: 1.7, gone: gone - t0 } }
 }
+
+// where along the drive the first shot's camera stands
+const HINDHAR_CAM = 212
 
 // the breakdown: this far short of where it stops, the engine goes (the bang, the smoke), and it rolls to a stop
 export const BREAK_SHORT = 5.5
@@ -229,21 +274,59 @@ export const HOLD = 3
 // camera: fixed (cam: [x, y, z], looking at the car) or a chase (dist behind and above, phi from straight up, swung
 // `swing` to the left of straight behind). The drive between shots is cut. The last runs on HOLD past the stop.
 export function filmShots(R, D) {
-  const sJ1 = sNear(R, LEGS[0].to), sJ2 = sNear(R, LEGS[1].to), sJ3 = sNear(R, LEGS[2].to)
+  const sJ1 = sNear(R, LEGS[0].to), sJ2 = sNear(R, LEGS[1].to), sJ3 = sNear(R, LEGS[2].to), J2 = LEGS[1].to
   const span = (a, b) => [timeAt(D, a), timeAt(D, b)]
   return [
     // out of Hindhår along Kungsvägen, already going: a camera low at the road's edge (nothing stands on a road to hide
-    // it), the car coming towards it, its lights in the snow, and going past
-    { name: 'hindhar', time: span(150, 225), cam: beside(R, 212, 0, -3.2, 1.5) },
+    // it), the car coming towards it, its lights in the snow; cut as it reaches the camera, before it would turn to
+    // follow it
+    { name: 'hindhar', time: span(150, HINDHAR_CAM - 2.5), cam: beside(R, HINDHAR_CAM, 0, -3.2, 1.5) },
     // further along, from behind
     { name: 'kungsvagen', time: span(sJ1 - 190, sJ1 - 130), chase: { dist: 11, phi: 1.3, swing: .35 } },
     // right onto Tjusterbyvägen: from the verge of Kungsvägen across from Tjusterby's small sign in the corner, the car
-    // going past between the camera and the sign and round the corner; then, the car gone, the camera eases in on the
-    // sign (signShot)
+    // going past between the camera and the sign and round the corner, then the sign alone a while (signShot)
     signShot(R, D, sJ1),
-    // right onto Storkärrsvägen, from high over the junction
-    { name: 'turn2', time: span(sJ2 - 30, sJ2 + 18), cam: beside(R, sJ2, 0, 5, 15) },
+    // right onto Storkärrsvägen, from high over the junction's outside corner (the corner where the roads' middle
+    // lines meet: the car cuts inside it)
+    { name: 'turn2', time: span(sJ2 - 30, sJ2 + 18), cam: [J2[0] + 3, routeAt(R, sJ2).y + 15, J2[1] + 2.7] },
     // the last bit along Storkärrsvägen and into the drive, the farm ahead, until it stops, and the smoke
     { name: 'farm', time: [timeAt(D, sJ3 - 32), D.dur + HOLD], chase: { dist: 12, phi: 1.24, swing: -.2 } },
   ]
+}
+
+// The car's wheels along R, as a car's go: the front axle's middle on the line, the rear axle's trailing it a wheelbase
+// `wb` behind (each step pulled straight towards where the front is now, so it cuts inside a corner), sampled every
+// `ds` from the start (the car standing straight on the line there). Returns { ds, at: [{ s, fx, fz, rx, rz, hx, hz,
+// steer }] }: the axles' middles, the car's heading (rear to front) and the front wheels' angle off it (radians, to the
+// left positive; never past MAX_STEER)
+export const MAX_STEER = .7
+export function wheelTracks(R, wb, ds = .25) {
+  const out = [], p0 = routeAt(R, 0)
+  let rx = p0.x - p0.hx * wb, rz = p0.z - p0.hz * wb
+  for (let s = 0; s <= R.len + 1e-6; s += ds) {
+    // (in small steps between the samples, so the trail is smooth)
+    for (let k = 1; k <= 4; k++) {
+      const q = routeAt(R, Math.max(0, s - ds + ds * k / 4)), dx = q.x - rx, dz = q.z - rz, l = Math.hypot(dx, dz) || 1
+      rx = q.x - dx / l * wb; rz = q.z - dz / l * wb
+    }
+    const p = routeAt(R, s), hx = (p.x - rx) / wb, hz = (p.z - rz) / wb
+    // (the line's heading at the front against the car's: the angle the front wheels are turned to the left; the map's
+    // z is south, so the left of heading (hx, hz) is (hz, -hx))
+    const steer = Math.max(-MAX_STEER, Math.min(MAX_STEER, Math.atan2(p.hx * hz - p.hz * hx, p.hx * hx + p.hz * hz)))
+    out.push({ s, fx: p.x, fz: p.z, rx, rz, hx, hz, steer })
+  }
+  return { ds, at: out }
+}
+
+// A surface's bumps and dips at half their size: heights h sampled every ds along a wheel's way, against their own
+// average over `span` each way; the result follows the surface's shape but only half as far from its average
+export function halfBumps(h, ds, span = 1.5) {
+  const k = Math.max(1, Math.round(span / ds)), n = h.length, out = []
+  for (let i = 0; i < n; i++) {
+    const a = Math.max(0, i - k), b = Math.min(n - 1, i + k)
+    let t = 0
+    for (let j = a; j <= b; j++) t += h[j]
+    out[i] = (t / (b - a + 1) + h[i]) / 2
+  }
+  return out
 }
