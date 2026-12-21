@@ -59,27 +59,28 @@ function tickBuffers(ctx) {
 // third of a second, the parts grinding into each other as the last turn is forced to a stop. A soft onset (no hard
 // click), a body of filtered noise, darker as it goes, a low thud under it (95 and 170 Hz) and only a trace of the
 // block's ring (650 and 740 Hz); through it a grinding roughness that slows as the shaft stops, then gone
-const LOCK_LEN = .42, LOCK_RING = [[95, .09, 1], [170, .07, .7], [330, .05, .35], [648, .03, .18], [738, .025, .12]]
+const LOCK_LEN = .42, LOCK_RING = [[95, .09, .45], [170, .07, .32], [330, .05, .16], [648, .03, .09], [738, .025, .06]]
 let lockBuf = null
 function lockBuffer(ctx) {
   if (lockBuf?.sampleRate === ctx.sampleRate) return lockBuf
   let seed = 23
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
   const sr = ctx.sampleRate, n = Math.round(sr * LOCK_LEN), b = ctx.createBuffer(1, n, sr), d = b.getChannelData(0)
-  let l1 = 0, l2 = 0, ph = 0
+  let l1 = 0, l2 = 0, lo = 0, ph = 0
   for (let i = 0; i < n; i++) {
     const t = i / sr
     // (softened: rising over some 15 ms, and falling away over the rest)
     const env = (1 - Math.exp(-t / .006)) * Math.exp(-t / .11)
     let v = 0
     for (const [f, tau, g] of LOCK_RING) v += Math.sin(2 * Math.PI * f * t) * Math.exp(-t / tau) * g
-    // the crunch: noise through two low passes that close as it goes (from about 1 kHz to some 300 Hz)
-    const k = .14 * Math.exp(-t / .12) + .045
-    l1 += ((rnd() * 2 - 1) - l1) * k; l2 += (l1 - l2) * k
+    // the crunch: noise through two low passes that close as it goes (from about 2.5 kHz to under 600 Hz), its lows
+    // thinned (lo: what of it is under some 400 Hz, taken partly away)
+    const k = .32 * Math.exp(-t / .12) + .08
+    l1 += ((rnd() * 2 - 1) - l1) * k; l2 += (l1 - l2) * k; lo += (l2 - lo) * .055
     // the grinding: the crunch roughened at a rate that slows from 45 to 12 a second as the shaft stops
     ph += 2 * Math.PI * (12 + 33 * Math.exp(-t / .12)) / sr
     const grind = .55 + .45 * Math.abs(Math.sin(ph))
-    d[i] = (v * .35 + l2 * 2.4 * grind) * env
+    d[i] = (v * .35 + (l2 - lo * .6) * 2.4 * grind) * env
   }
   // (the very end eased out, so it doesn't click off)
   for (let i = n - Math.round(sr * .03); i < n; i++) d[i] *= (n - i) / (sr * .03)
@@ -184,7 +185,7 @@ export function createDiesel({ ctx, out, noise }) {
       for (const g of [master.gain, tickGain.gain]) { const v = g.value; g.cancelScheduledValues(t); g.setValueAtTime(v, t); g.setValueAtTime(v, lock); g.setTargetAtTime(0, lock + .008, .004) }
       // (the knock as it locks: lockBuffer, a metallic clank)
       const kn = ctx.createBufferSource(), kg = ctx.createGain()
-      kn.buffer = lockBuffer(ctx); kg.gain.value = .42 * lastLevel
+      kn.buffer = lockBuffer(ctx); kg.gain.value = .34 * lastLevel
       kn.connect(kg).connect(out); kn.start(lock)
       for (const s of [src, air, hiss]) s.stop(lock + .06)
       return lock - t
