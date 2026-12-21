@@ -4,14 +4,17 @@
 // smoke rises from under the bonnet. The land is what bake/night745.js took from the map; the drive and the
 // cameras are art/night745.js. In map units, which are metres here.
 import { T, PI, sin, cos, rng, node, slab, form, finish, mist, instances, bitmap, shot } from '../art/workshop.js'
-import { spruceGeometry, birchGeometry } from '../../intro/gfx/forest.js'
+import { spruceGeometry } from '../../intro/gfx/forest.js'
 import { buildSnow } from '../../intro/gfx/snow.js'
 import { oldCar } from '../art/oldcars.js'
-import { roadTexture, roadBump, beamTexture, glowTexture } from '../../intro/gfx/textures.js'
+import { roadBump, beamTexture, glowTexture } from '../../intro/gfx/textures.js'
 import { NIGHT, CARDS, LOCK, DRIVE, driveFrame, driveAt, routeAt } from '../art/night745.js'
+import { moon } from '../art/dream.js'
+import { crownGeos, trunkGeo, LEAVES, BARK, TRUNK_R, TRUNK_H } from '../../../src/assets/nature/tree.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 const MAROON = 0x6b2526
-const SNOW = new T.Color(0xdde6f4), ICE = new T.Color(0x9fb0c4), BARE = new T.Color(0xb9c3d2)
+const SNOW = new T.Color(0xe9edf3), ICE = new T.Color(0x9fb0c4), BARE = new T.Color(0xb9c3d2)
 
 // the ground: the baked heights as one mesh, snow everywhere, the ice on the water a little greyer, the snow under
 // the trees a little darker
@@ -49,18 +52,115 @@ function land(p) {
   }
   g.setAttribute('color', new T.BufferAttribute(color, 3))
   g.computeVertexNormals()
-  form(p, g, finish(0xffffff, 0.86, 0, { vertexColors: true }))
+  form(p, g, crusted(finish(0xffffff, 0.86, 0, { vertexColors: true })))
+}
+
+// The moon (where the game's intro has it, up to the right of the sign's shot) and the headlamps, for the snow's glints
+const MOON = new T.Vector3(-0.043, 0.148, 0.988).normalize()
+// (the light comes from higher up on the same bearing: from the moon itself, the shadows of trees would lie 20 m long
+// across every shot from above)
+const MOONLIGHT = new T.Vector3(-0.035, 0.574, 0.818).normalize()
+const sparkle = { lamp0: { value: new T.Vector3() }, lamp1: { value: new T.Vector3() }, ahead: { value: new T.Vector3(1, 0, 0) } }
+
+// Snow as the game draws it, and more than it can afford: a fine crust over it, its cracks a cell pattern worked out
+// per pixel, and glints, single crystals that catch the moon or the headlamps as the eye moves (each a facet tilted at
+// random in a 2.5 cm cell, flashing where it mirrors the light to the eye; fading out with distance before they shimmer)
+// ruts: the wheel tracks across a road ('side', metres from its middle): [where, colour, how much]
+function crusted(m, ruts = null) {
+  const tracks = ruts ? ruts[0].map((x) => x.toFixed(2)) : []
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, sparkle, { moonDir: { value: MOONLIGHT } })
+    if (ruts) Object.assign(sh.uniforms, { rutColor: { value: new T.Color(ruts[1]) }, rutAmount: { value: ruts[2] } })
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', `#include <common>\nvarying vec3 vWp;${ruts ? '\nattribute float side;\nvarying float vSide;' : ''}`)
+      .replace('#include <fog_vertex>', `#include <fog_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.)).xyz;${ruts ? '\nvSide = side;' : ''}`)
+    sh.fragmentShader = sh.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+varying vec3 vWp;
+uniform vec3 moonDir, lamp0, lamp1, ahead;
+${ruts ? 'varying float vSide;\nuniform vec3 rutColor;\nuniform float rutAmount;' : ''}
+vec3 hash3(vec2 p) {
+  vec3 q = vec3(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)), dot(p, vec2(419.2, 371.9)));
+  return fract(sin(q) * 43758.5453);
+}
+// distance to the nearest crack: the edge between the two nearest cells of a jittered grid
+float crack(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  float d1 = 8., d2 = 8.;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 g = vec2(x, y), o = hash3(i + g).xy;
+    float d = length(g + o - f);
+    if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
+  }
+  return d2 - d1;
+}
+float glint(vec3 l, vec3 v, float dist) {
+  vec2 cell = floor(vWp.xz * 40.);
+  vec3 h = hash3(cell);
+  if (h.z < .93) return 0.;
+  vec3 n = normalize(vec3((h.x - .5) * .9, 1., (h.y - .5) * .9));
+  float s = pow(max(dot(n, normalize(l + v)), 0.), 900.);
+  return s * smoothstep(60., 14., dist);
+}`,
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+  {
+    // the crust's cracks as the game has them: dark grooves 0.6 m apart, a light lip along them, finer ones between
+    // (the plane warped first, so the cracks wander as the game's do rather than run straight from corner to corner)
+    vec2 q = vWp.xz * 1.15;
+    q += .32 * vec2(sin(q.y * 2.7 + sin(q.x * 1.3)), sin(q.x * 2.3 + sin(q.y * 1.7)));
+    vec2 q2 = vWp.xz * 3.4 + 17.;
+    q2 += .3 * vec2(sin(q2.y * 2.1), sin(q2.x * 1.9));
+    float c = crack(q), fine = crack(q2);
+    float groove = 1. - smoothstep(.0, .028, c), lip = smoothstep(.028, .05, c) * (1. - smoothstep(.05, .1, c));
+    float hair = 1. - smoothstep(.0, .022, fine);
+    diffuseColor.rgb *= 1. - .24 * groove - .07 * hair + .05 * lip;
+${ruts ? `    // the wheel tracks, wandering a little, broken up where the packed snow has held
+    float wob = .1 * sin(vWp.x * .23 + vWp.z * .31) + .05 * sin(vWp.x * 1.1 - vWp.z * .7);
+    float r = 0.;
+${tracks.map((x) => `    r += exp(-pow((vSide - (${x}) - wob) / .26, 2.));`).join('\n')}
+    float patchy = .65 + .35 * hash3(floor(vWp.xz * 3.)).x;
+    diffuseColor.rgb = mix(diffuseColor.rgb, rutColor, clamp(r, 0., 1.) * rutAmount * patchy);` : ''}
+  }`,
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `{
+    vec3 toEye = cameraPosition - vWp;
+    float dist = length(toEye);
+    vec3 v = toEye / dist;
+    vec3 sp = vec3(.78, .86, 1.) * glint(moonDir, v, dist) * 5.;
+    for (int k = 0; k < 2; k++) {
+      vec3 lp = k == 0 ? lamp0 : lamp1;
+      vec3 l = lp - vWp;
+      float d = length(l);
+      l /= d;
+      float inBeam = smoothstep(.75, .95, dot(-l, ahead));
+      sp += vec3(1., .94, .82) * glint(l, v, dist) * 14. * inBeam / (1. + d * d * .02);
+    }
+    outgoingLight += sp;
+  }
+#include <opaque_fragment>`,
+      )
+  }
+  return m
 }
 
 // a strip along a line of [x, z, y] points, from `a` to `b` across it (left is +), lifted `up`
 function strip(line, a, b, up, rise = 0, tile = false) {
   const at = [],
     uv = [],
+    side = [],
     index = []
   let run = 0
   line.forEach(([x, z, y], i) => {
     if (i) run += Math.hypot(x - line[i - 1][0], z - line[i - 1][1])
     uv.push(0.5 + a / 7.4, run / 12, 0.5 + b / 7.4, run / 12)
+    side.push(a, b)
     const [px, pz] = line[Math.max(0, i - 1)],
       [nx, nz] = line[Math.min(line.length - 1, i + 1)]
     const dx = nx - px, dz = nz - pz, l = Math.hypot(dx, dz) || 1
@@ -71,22 +171,25 @@ function strip(line, a, b, up, rise = 0, tile = false) {
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute(at, 3))
   if (tile) g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  g.setAttribute('side', new T.Float32BufferAttribute(side, 1))
   g.setIndex(index)
   g.computeVertexNormals()
   return g
 }
-// the roads: ploughed, the asphalt dark between banks of snow; the gravel packed white
+// the roads: ploughed, packed snow between banks of it, as the game's intro has them
 function roads(p) {
   // (drawn over the ground, the asphalt over a gravel drive where one meets it: never the same depth, so no flicker)
   // (the intro film's winter road, cinematics/intro: bare asphalt in the wheel paths, packed snow in patches and at the
   // edges, the yellow dashed centre line and the white edge lines half buried; a tile 7.4 m across and 12 m along)
-  const asphalt = new T.MeshStandardMaterial({ map: roadTexture({ snow: 0.4 }), bumpMap: roadBump(), bumpScale: 0.6, roughness: 0.62, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })
-  const packed = finish(0xb7bfcb, 0.8, 0, { side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
+  // (as the game's intro has them: the asphalt under packed snow, greyer where the wheels go in the right-hand lanes, its
+  // lines buried; the gravel drive's ruts brown with mud. The intro film's road keeps its bumps under the snow)
+  const asphalt = crusted(new T.MeshStandardMaterial({ color: 0xd3dae6, bumpMap: roadBump(), bumpScale: 0.45, roughness: 0.78, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), [[-2.15, -0.65, 0.65, 2.15], 0x8e97a8, 0.55])
+  const packed = crusted(finish(0xd0d6e0, 0.85, 0, { side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), [[-0.78, 0.78], 0x80583c, 0.8])
   const bank = finish(0xe4ecf7, 0.9, 0, { side: T.DoubleSide })
   const across = crossings()
   // (round patches of asphalt under each asphalt road's two ends, just below the roads: where two pieces meet at an
   // angle, their square ends leave a wedge between them, and the patch fills it)
-  const joint = finish(0x30333a, 0.62, 0.05, { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })
+  const joint = finish(0xd3dae6, 0.78, 0, { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })
   const ends = NIGHT.roads.filter((r) => !r.gravel).flatMap((r) => [[...r.pts[0], r.w / 2], [...r.pts[r.pts.length - 1], r.w / 2]])
   instances(p, new T.CircleGeometry(1, 32).rotateX(-PI / 2), joint, ends.length, (o, i) => {
     const [x, z, y, half] = ends[i]
@@ -167,7 +270,13 @@ const gableGeo = (() => {
   s.lineTo(0, 0.9)
   s.lineTo(0.5, 0)
   s.closePath()
-  return new T.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false }).translate(0, 0, -0.5).rotateY(PI / 2)
+  // (only its two triangular ends: its sloping sides lay just under the roof, and showed in the wall's colour under the
+  // eaves as a strip along them)
+  const g = new T.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false }), caps = g.groups.find((q) => q.materialIndex === 0)
+  const ends = new T.BufferGeometry()
+  for (const [name, a] of Object.entries(g.attributes))
+    ends.setAttribute(name, new T.BufferAttribute(a.array.slice(caps.start * a.itemSize, (caps.start + caps.count) * a.itemSize), a.itemSize))
+  return ends.translate(0, 0, -0.5).rotateY(PI / 2)
 })()
 // the houses, dark: the walls in their own paint under the moon, snow on the roofs, dark windows, a chimney on some
 // (the map's houses but one: the small yellow house at the road's edge in the chase along Kungsvägen, its gable in the
@@ -319,6 +428,17 @@ function forest(p) {
     if (t[4] === 2) birches.push(t)
     else spruces[close ? Math.floor(rand() * 3) : 3].push(t)
   }
+  // (more snow on the spruces' tiers than the intro's, as the game's spruces have it)
+  const snowier = (g) => {
+    const c = g.attributes.color, n = g.attributes.normal, white = new T.Color(0xe6edf7), col = new T.Color()
+    for (let i = 0; i < c.count; i++) {
+      const up = Math.max(0, Math.min(1, (n.getY(i) - 0.25) / 0.45))
+      if (up <= 0 || g.attributes.position.getY(i) < 0.12) continue
+      col.fromBufferAttribute(c, i).lerp(white, 0.28 * up)
+      c.setXYZ(i, col.r, col.g, col.b)
+    }
+    return g
+  }
   const plant = (geo, list, tall, wide, shadow) => {
     const m = instances(p, geo, mat, list.length, (o, i) => {
       const [x, z, y, s, kind] = list[i]
@@ -332,9 +452,56 @@ function forest(p) {
   }
   // (narrower than the intro's: these cameras look down on them, where a broad crown reads as a stack of plates)
   const spruceTall = (kind) => (kind ? 11 : 10), wide = () => 0.55 + 0.15 * rand()
-  ;[spruceGeometry(1, 5), spruceGeometry(1, 6), spruceGeometry(1, 7), spruceGeometry(0, 8)].forEach((g, k) => plant(g, spruces[k], spruceTall, wide(), k < 3))
+  ;[spruceGeometry(1, 5), spruceGeometry(1, 6), spruceGeometry(1, 7), spruceGeometry(0, 8)].map(snowier).forEach((g, k) => plant(g, spruces[k], spruceTall, wide(), k < 3))
   // (bare birches, the two shapes taking turns)
-  ;[birchGeometry(21), birchGeometry(22)].forEach((g, k) => plant(g, birches.filter((_, i) => i % 2 === k), () => 9, 1, true))
+  // (the birches as the game draws them: its low-poly crown, light green as the game keeps it, snow on top, on a white
+  // trunk; src/assets/nature/tree.js)
+  ;[0, 1].forEach((k) => plant(gameBirch(k), birches.filter((_, i) => i % 2 === k), () => 1.05, 1, true))
+}
+
+function gameBirch(k) {
+  const leaf = new T.Color(LEAVES[2][k * 2]), bark = new T.Color(BARK[2]), white = new T.Color(0xe8eef8), c = new T.Color()
+  const tint = (g, base, snowy) => {
+    g = g.index ? g.toNonIndexed() : g
+    g.computeVertexNormals()
+    const col = g.attributes.color, n = g.attributes.normal
+    for (let i = 0; i < col.count; i++) {
+      c.setRGB(col.getX(i), col.getY(i), col.getZ(i)).multiply(base)
+      if (snowy) c.lerp(white, 0.85 * Math.max(0, Math.min(1, (n.getY(i) - 0.45) / 0.3)))
+      col.setXYZ(i, c.r, c.g, c.b)
+    }
+    for (const a of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(a)) g.deleteAttribute(a)
+    return g
+  }
+  const crown = tint(crownGeos()[2], leaf, true)
+  const trunk = tint(trunkGeo().scale(TRUNK_R[2], TRUNK_H[2] * 1.3, TRUNK_R[2]), bark, false)
+  return mergeGeometries([crown, trunk])
+}
+
+// The height of the road surface at (x, z), as strip() draws it (4 cm over its points), or null off the roads: the
+// nearest segment within half a road's width, from a 10 m grid of them
+const roadGrid = new Map()
+for (const r of NIGHT.roads)
+  for (let k = 1; k < r.pts.length; k++) {
+    const [ax, az] = r.pts[k - 1], [bx, bz] = r.pts[k], reach = r.w / 2
+    for (let i = Math.floor((Math.min(ax, bx) - reach) / 10); i <= Math.floor((Math.max(ax, bx) + reach) / 10); i++)
+      for (let j = Math.floor((Math.min(az, bz) - reach) / 10); j <= Math.floor((Math.max(az, bz) + reach) / 10); j++) {
+        const key = i * 100003 + j
+        if (!roadGrid.has(key)) roadGrid.set(key, [])
+        roadGrid.get(key).push([r.pts[k - 1], r.pts[k], reach])
+      }
+  }
+function roadY(x, z) {
+  let best = Infinity, y = null
+  for (const [[ax, az, ay], [bx, bz, by], reach] of roadGrid.get(Math.floor(x / 10) * 100003 + Math.floor(z / 10)) ?? []) {
+    const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)))
+    const d = Math.hypot(x - ax - dx * t, z - az - dz * t)
+    if (d < reach && d < best) {
+      best = d
+      y = ay + (by - ay) * t + 0.04
+    }
+  }
+  return y
 }
 
 // Tjusterby's small blue place sign on one pole (the game's world/places.js buildSigns)
@@ -364,21 +531,41 @@ export function night745(env, id) {
   const p = env.set('dark', 'none', 40)
   env.far = 900
   env.noDOF = true
-  env.bloom = 0.09
-  env.ambient = 0.3
+  env.bloom = 0.12
+  env.ambient = 0.75
+  // The game's intro's clear moonlit night (src/world/sky.js at night): a deep blue sky, lighter at the horizon, stars,
+  // and a big moon whose light makes the snow bright
   const U = env.sky.uniforms
-  U.uZenith.value.setHex(0x050b1c)
-  U.uHorizon.value.setHex(0x18263f)
-  U.uSunward.value.setHex(0x22324f)
-  U.uOvercast.value.setHex(0x101a2e)
+  U.uZenith.value.setHex(0x050c24)
+  U.uHorizon.value.setHex(0x1c3566)
+  U.uSunward.value.setHex(0x304d84)
+  U.uOvercast.value.setHex(0x14234a)
   U.uGlow.value.setHex(0x000000)
-  U.uClouds.value = 0.08
-  env.scene.fog.color.setHex(0x0f192c)
-  env.scene.fog.density = 0.0042
-  // the moon, high in the south-east, its light cold and soft
-  env.key.color.setHex(0xb4c8ff)
-  env.key.intensity = 0.55
-  env.key.castShadow = false
+  U.uClouds.value = 0.04
+  env.scene.fog.color.setHex(0x1c2f58)
+  env.scene.fog.density = 0.0026
+  const fill = env.scene.children.find((o) => o.isHemisphereLight)
+  if (fill) {
+    fill.color.setHex(0x93a6cf)
+    fill.groundColor.setHex(0x4c586e)
+    fill.intensity = 1.55
+  }
+  // the moon's light, cold, and its shadows, sharp-edged but soft at their ends: every tree, house and the car casting
+  // one across the snow (a 4096 map over 90 m that goes along with the car, which the game cannot afford)
+  env.key.color.setHex(0xd8e2ff)
+  env.key.intensity = 2.1
+  env.key.castShadow = true
+  env.key.shadow.mapSize.set(4096, 4096)
+  Object.assign(env.key.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 400 })
+  env.key.shadow.camera.updateProjectionMatrix()
+  env.key.shadow.bias = -0.0004
+  env.key.shadow.normalBias = 0.04
+  env.key.shadow.radius = 2.5
+  const sky = moon(p, 0, 0, 0, 15, 0xf2f0ea, 0.08, 0x6d86b8)
+  // (its halo: the moon's light in the air round it)
+  const halo = new T.Sprite(new T.SpriteMaterial({ map: glowTexture(256), color: 0x7f9ad0, transparent: true, opacity: 0.55, depthWrite: false, blending: T.AdditiveBlending, fog: false }))
+  halo.scale.setScalar(120)
+  sky.root.add(halo)
 
   land(p)
   roads(p)
@@ -456,10 +643,25 @@ export function night745(env, id) {
     const F = driveFrame(t - CARDS)
     front = F
     const { car: c } = F
-    car.position.set(c.x, c.y, c.z)
+    // (on the road: the drive's height is the smoothed route's, the road runs straight from point to point 4 cm above
+    // it, so the car is lifted to the road under its middle and both axles, whichever is highest)
+    let lift = 0.05
+    for (const a of [-1.4, 0, 1.4]) {
+      const y = roadY(c.x + Math.cos(c.yaw) * a, c.z - Math.sin(c.yaw) * a)
+      if (y != null) lift = Math.max(lift, y - c.y + 0.01)
+    }
+    car.position.set(c.x, c.y + lift, c.z)
     car.rotation.set(c.roll, c.yaw, c.pitch, 'YZX')
     // (the sign's shot looks past the car at the sign; every other shot at the car)
     shot(cam, F.eye, F.look, 36)
+    // (the moon at its distance from wherever the camera is, so it stays put in the sky; its light along with the car,
+    // in whole shadow texels)
+    sky.root.position.set(F.eye[0] + MOON.x * 640, F.eye[1] + MOON.y * 640, F.eye[2] + MOON.z * 640)
+    const texel = 90 / 4096, fx = Math.round(c.x / texel) * texel, fz = Math.round(c.z / texel) * texel
+    env.key.position.set(fx + MOONLIGHT.x * 200, c.y + MOONLIGHT.y * 200, fz + MOONLIGHT.z * 200)
+    env.key.target.position.set(fx, c.y, fz)
+    sparkle.ahead.value.set(Math.cos(c.yaw), 0, -Math.sin(c.yaw))
+    for (const [k, b] of beams.entries()) b.getWorldPosition(sparkle[`lamp${k}`].value)
     // (the headlamps' glow shows as they face the camera)
     toCam.set(F.eye[0] - c.x, F.eye[1] - c.y, F.eye[2] - c.z).normalize()
     const facing = Math.max(0, Math.min(1, (toCam.x * Math.cos(c.yaw) - toCam.z * Math.sin(c.yaw)) * 1.3 - 0.1))

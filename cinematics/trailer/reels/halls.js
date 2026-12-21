@@ -8,6 +8,7 @@ import { throne } from '../art/table.js'
 import { spruceGeometry, conifer, ground, birch, pine } from '../art/trees.js'
 import { house, logSauna } from '../art/village.js'
 import { auto } from '../art/transport.js'
+import { skoldvik } from '../art/skoldvik.js'
 import { fence, flagpole, shrub } from '../art/kit.js'
 import { breathe } from '../art/lens.js'
 
@@ -357,7 +358,58 @@ function styrelse(env) {
   const gilt = finish(0xa9a48c, 0.3, 0.85)
 
   gloss(p, 0, 0, 0, W * 2, long, finish(0x0c1220, 0.2, 0, { opacity: 0.72 }), 0x9a9a9a)
-  slab(p, panel, 0, H / 2, back - 0.2, W * 2, H, 0.4)
+  // the end wall, with a tall window either side of the sign (x 3.8 to 5.3, y 1.6 to 6.6)
+  const [wx0, wx1, wy0, wy1] = [3.8, 5.3, 1.6, 6.6]
+  slab(p, panel, 0, wy0 / 2, back - 0.2, W * 2, wy0, 0.4)
+  slab(p, panel, 0, (wy1 + H) / 2, back - 0.2, W * 2, H - wy1, 0.4)
+  slab(p, panel, 0, (wy0 + wy1) / 2, back - 0.2, wx0 * 2, wy1 - wy0, 0.4)
+  for (const s of [-1, 1]) {
+    slab(p, panel, s * (wx1 + W) / 2, (wy0 + wy1) / 2, back - 0.2, W - wx1, wy1 - wy0, 0.4)
+    const x = s * (wx0 + wx1) / 2, w = wx1 - wx0, h = wy1 - wy0
+    // a gilt frame, a mullion and transoms, and old glass that barely shows
+    for (const [dx, dy, fw, fh] of [[0, wy0, w + 0.16, 0.08], [0, wy1, w + 0.16, 0.08], [-w / 2, (wy0 + wy1) / 2, 0.08, h], [w / 2, (wy0 + wy1) / 2, 0.08, h], [0, (wy0 + wy1) / 2, 0.05, h]])
+      slab(p, gilt, x + dx, dy, back - 0.02, fw, fh, 0.08)
+    for (let k = 1; k < 4; k++) slab(p, gilt, x, wy0 + (h * k) / 4, back - 0.02, w, 0.04, 0.06)
+    form(p, new T.PlaneGeometry(w, h), finish(0x1a2840, 0.06, 0.4, { transparent: true, opacity: 0.16, depthWrite: false }), x, (wy0 + wy1) / 2, back - 0.15)
+  }
+  // Outside, night: Sköldvik far off over dark fields (the game's refinery, art/skoldvik.js, some 250 m away), its flares
+  // burning and its work lights strung over the columns and racks. None of it fogged: the room's haze is the room's.
+  const outside = node(p, 0, -4, 0)
+  const nightSky = bitmap(16, 512, (g, w, h) => {
+    const grad = g.createLinearGradient(0, 0, 0, h)
+    grad.addColorStop(0, '#02040b')
+    grad.addColorStop(0.62, '#0b1428')
+    grad.addColorStop(0.8, '#1c2338')
+    grad.addColorStop(1, '#0a0d16')
+    g.fillStyle = grad
+    g.fillRect(0, 0, w, h)
+  })
+  const backdrop = form(outside, new T.PlaneGeometry(1800, 700), new T.MeshBasicMaterial({ map: nightSky, fog: false }), 0, 230, -700)
+  backdrop.castShadow = false
+  const field = form(outside, new T.PlaneGeometry(1800, 700).rotateX(-PI / 2), new T.MeshBasicMaterial({ color: 0x04060b, fog: false }), 0, 0, -360)
+  field.castShadow = false
+  const works = node(outside, 30, 0.6, -270)
+  const burn = skoldvik(works)
+  works.traverse((o) => {
+    if (!o.material) return
+    for (const m of [o.material].flat()) m.fog = false
+  })
+  // (its lights: points on its own structures, picked from the model's vertices above the ground, sodium and a few white)
+  works.updateMatrixWorld(true)
+  const spots = [], v = new T.Vector3(), pick = rng(87)
+  works.traverse((o) => {
+    if (!o.isMesh || !o.geometry?.attributes.position) return
+    const at = o.geometry.attributes.position
+    for (let n = 0; n < Math.min(40, at.count / 30); n++) {
+      v.fromBufferAttribute(at, Math.floor(pick() * at.count)).applyMatrix4(o.matrixWorld)
+      if (v.y > 2) spots.push(v.x, v.y, v.z)
+    }
+  })
+  const glows = new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(spots, 3))
+  const tones = new Float32Array(spots.length)
+  for (let n = 0; n < tones.length; n += 3) tones.set(pick() < 0.8 ? [1, 0.66, 0.3] : [0.85, 0.9, 1], n)
+  glows.setAttribute('color', new T.BufferAttribute(tones, 3))
+  p.add(new T.Points(glows, new T.PointsMaterial({ size: 2.2, sizeAttenuation: false, vertexColors: true, fog: false, transparent: true, opacity: 0.9, blending: T.AdditiveBlending, depthWrite: false })))
   for (const s of [-1, 1]) {
     slab(p, panel, s * (W + 0.2), H / 2, 0, 0.4, H, long)
     slab(p, panel, s * 4.45, H / 2, front + 0.2, 6, H, 0.4)
@@ -485,6 +537,7 @@ function styrelse(env) {
   const looks = path([0, 1.7, 4], [0, 1.9, 0], [0, 1.9, -5], [0, 2.6, -9], [0, 3.7, back])
   const o = new T.Object3D()
   return (cam, u, t, beat) => {
+    burn(t)
     const open = E(u, -0.06, 0.16)
     for (const { leaf, s } of leaves) leaf.rotation.y = s * 1.75 * open
     flames.forEach(({ x, y, z, s, on }, i) => {

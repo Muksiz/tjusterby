@@ -127,7 +127,7 @@ export function painting(p, x, y, z) {
     }
   for (let i = -9; i <= 9; i++)
     for (const s of [-1, 1]) oval(root, gold, i * 0.07, s * (h / 2 + 0.07), 0.056, 0.011, 0.011, 0.009)
-  type(root, 'STILLEBEN MED BIDRAG', 0.3, 0.034, 0, -h / 2 - 0.185, 0.012, '#2a1f10', '#b08a45')
+  type(root, 'HUMMER 1987', 0.3, 0.034, 0, -h / 2 - 0.185, 0.012, '#2a1f10', '#b08a45')
 
   // The picture lamp above it.
   rod(root, brass, 0.007, [0, h / 2 + 0.12, 0], [0, h / 2 + 0.25, 0.17])

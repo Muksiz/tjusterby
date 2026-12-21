@@ -18,8 +18,11 @@ function mixAt(out, source, start, gain = 1) {
 
 // The 745's drive as the game's intro sounds it (src/film/main.js), as loud as the camera is near, pulling as the drive
 // speeds up, until it seizes: here a real Volvo D24 (engine745.js, recordings played as the game plays its M5) over the
-// game's synthesised diesel (src/film/diesel.js), which keeps its injectors' clatter under it and seizes alone; and the
-// winter night's wind, very low, under it all; as it seizes, a recorded engine breaking down. Rendered offline on the film's own clock, from the first shot.
+// game's synthesised diesel (src/film/diesel.js), which keeps its injectors' clatter under it and, as the recording
+// fades, comes up to seize as in the game; and the winter night's wind, very low, under it all. Rendered offline on the
+// film's own clock, from the first shot.
+// (how loud the synthesised engine is as it seizes, where the recording was at 2 over it at 0.09)
+const SEIZE_LEVEL = 3
 async function drive() {
   const ctx = new OfflineAudioContext(2, Math.ceil((DRIVE + 0.5) * rate), rate)
   const out = ctx.createGain()
@@ -34,11 +37,6 @@ async function drive() {
   real.gain.value = 2
   real.connect(out)
   const engine = recordedEngine(ctx, real, await loadEngine(ctx))
-  // (the engine dying as it seizes: a recording of an engine breaking down, audio/CREDITS.md)
-  const breakdown = ctx.createBufferSource()
-  breakdown.buffer = await ctx.decodeAudioData(await (await fetch(new URL('./audio/breakdown.ogg', import.meta.url).href)).arrayBuffer())
-  const dying = ctx.createGain()
-  breakdown.connect(dying).connect(out)
   let seed = 9
   const noise = ctx.createBuffer(1, 2 * rate, rate),
     d = noise.getChannelData(0)
@@ -68,8 +66,10 @@ async function drive() {
       broke = true
       diesel.seize()
       engine.seize(f)
-      dying.gain.value = 2.2 * Math.min(1, 13 / Math.max(6, F.dist))
-      breakdown.start(f)
+      // the seizure is the game's own (src/film/diesel.js seize): as the recording fades out, the synthesised engine
+      // comes up to carry it, sagging, labouring and locking
+      synth.gain.setValueAtTime(0.09, f)
+      synth.gain.setTargetAtTime(SEIZE_LEVEL * Math.min(1, 13 / Math.max(6, F.dist)), f, 0.06)
     }
   }
   bed.gain.setTargetAtTime(0.02, DRIVE - NIGHT.hold * 0.6, 0.8)
