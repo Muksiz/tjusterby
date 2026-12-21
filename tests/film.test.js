@@ -219,9 +219,12 @@ describe('the film', () => {
     expect(slipAt(R, c.s1 + 34).slip).toBe(0)
     const { cut, sag } = limiterWaves(8000)
     for (const w of [cut, sag]) { expect(Math.max(...w)).toBeLessThanOrEqual(0); expect(Math.min(...w)).toBeGreaterThanOrEqual(-1) }
-    // (fourteen cuts in the second)
+    // (eleven cuts in the second, and a pop as each ends)
     let cuts = 0
     for (let i = 1; i < cut.length; i++) if (cut[i] < -.4 && cut[i - 1] >= -.4) cuts++
-    expect(cuts).toBe(14)
+    expect(cuts).toBe(11)
+    const { pop } = limiterWaves(8000)
+    expect(Math.max(...pop.map(Math.abs))).toBeGreaterThan(.5)
+    expect(Math.max(...pop.map(Math.abs))).toBeLessThan(1.6)
   })
 })
