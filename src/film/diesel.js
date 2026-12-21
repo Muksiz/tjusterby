@@ -95,12 +95,13 @@ function lockBuffer(ctx) {
   return (lockBuf = b)
 }
 
-// The rev limiter: how many cuts a second, how much of the level goes at a cut, how much of the revs. limiterWaves: a
+// The rev limiter: how many cuts a second, how much of the level goes at a cut, how much of the revs, how loud the
+// pops are, and how loud all of the engine is on it against off it. limiterWaves: a
 // second of it as three waves to loop. cut and sag are 0 on power and down to -1 at a cut: cut the level (gone in 5 ms,
 // back in 9), sag the revs (falling through the cut, climbing back until the next). pop is sound: the unburnt fuel going
 // off in the exhaust as it lights again, a short thump falling in pitch with a crack on it, and now and then a smaller
 // one in the middle of the cut
-const LIMIT = { rate: 11, cut: .6, sag: .1, pop: 2.1 }, RPM_LIMIT = 4300
+const LIMIT = { rate: 11, cut: .6, sag: .1, pop: 1.6, level: .78 }, RPM_LIMIT = 4300
 export function limiterWaves(rate, seed = 7) {
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
   const n = Math.round(rate), cut = new Float32Array(n), sag = new Float32Array(n), pop = new Float32Array(n), lens = Array.from({ length: LIMIT.rate }, () => .85 + .3 * rnd())
@@ -198,7 +199,8 @@ export function createDiesel({ ctx, out, noise }, now = () => ctx.currentTime) {
     limiter(on) {
       if (dead || on === limiting) return
       limiting = on
-      limits[0][0].gain.setTargetAtTime(on ? LIMIT.cut : 0, now(), .008)
+      lim.gain.setTargetAtTime(on ? LIMIT.level : 1, now(), .04)
+      limits[0][0].gain.setTargetAtTime(on ? LIMIT.cut * LIMIT.level : 0, now(), .008)
       limits[1][0].gain.setTargetAtTime(on ? LIMIT.sag * RPM_LIMIT / BASE : 0, now(), .008)
       limits[2][0].gain.setTargetAtTime(on ? LIMIT.pop * lastLevel : 0, now(), .008)
     },
