@@ -1,0 +1,166 @@
+// The map editor's changes (src/world/mapedit.js): roads dragged and bent, houses moved, turned and taken away, found
+// by where they stood, in order.
+import { describe, expect, test } from 'bun:test'
+import { bendSeg, applyRoadEdit, editNet, editHouses, editsOf, joinEdits, roadNear, nodeNear, houseNear, pointsOn, dropPoint, halfOf } from '../src/world/mapedit.js'
+
+// (a T: a straight road west to east through j, and one south from it)
+const tee = () => ({
+  nodes: { w: { id: 'w', x: -100, z: 0 }, j: { id: 'j', x: 0, z: 0 }, e: { id: 'e', x: 100, z: 0 }, s: { id: 's', x: 0, z: 80 } },
+  segs: {
+    s1: { id: 's1', a: 'w', b: 'j', pts: [[-100, 0, 0], [0, 0, 0]] },
+    s2: { id: 's2', a: 'j', b: 'e', pts: [[0, 0, 0], [100, 0, 0]] },
+    s3: { id: 's3', a: 'j', b: 's', pts: [[0, 0, 0], [0, 40, 0], [0, 80, 0]] },
+  },
+})
+const near = (P, x) => P.reduce((b, p) => Math.abs(p[0] - x) < Math.abs(b[0] - x) ? p : b)
+
+describe('bending a road', () => {
+  test('pulls the point grabbed all the way, smoothly, its ends where they were and the far part untouched', () => {
+    const seg = { pts: [[0, 0, 0], [200, 0, 0]] }
+    const reach = bendSeg(seg, 100, 0, 10)
+    const P = seg.pts
+    expect(P[0]).toEqual([0, 0, 0])
+    expect(P[P.length - 1]).toEqual([200, 0, 0])
+    expect(P.length).toBeGreaterThan(10)
+    expect(near(P, 100)[1]).toBeCloseTo(10, 5)
+    // (nothing beyond the reach moved)
+    for (const p of P) if (Math.abs(p[0] - 100) >= reach) expect(p[1]).toBe(0)
+    // (no step between neighbours: a smooth curve)
+    for (let i = 1; i < P.length; i++) expect(Math.abs(P[i][1] - P[i - 1][1])).toBeLessThan(2)
+  })
+  test('near a segment end it eases to nothing at the end instead of pulling it', () => {
+    const seg = { pts: [[0, 0, 0], [40, 0, 0]] }
+    bendSeg(seg, 5, 0, 10)
+    expect(seg.pts[0]).toEqual([0, 0, 0])
+    expect(seg.pts[seg.pts.length - 1]).toEqual([40, 0, 0])
+    expect(Math.max(...seg.pts.map(p => p[1]))).toBeLessThan(10)
+  })
+  test('finds the road under a point, how far along it, and none too far off', () => {
+    const N = tee()
+    const hit = roadNear(N, [-30, 2])
+    expect(hit.seg.id).toBe('s1')
+    expect(hit.s).toBeCloseTo(70, 5)
+    expect(roadNear(N, [-30, 20])).toBe(null)
+  })
+})
+
+describe('road edits', () => {
+  test('a move takes the node and the ends of its roads with it', () => {
+    const N = tee()
+    const ch = applyRoadEdit(N, { op: 'move', at: [1, 0], to: [6, 4] })
+    expect(N.nodes.j.x).toBe(5)
+    expect(N.nodes.j.z).toBe(4)
+    expect(ch.changed.sort()).toEqual(['s1', 's2', 's3'])
+    for (const id of ['s2', 's3']) expect(N.segs[id].pts[0].slice(0, 2)).toEqual([5, 4])
+    expect(N.segs.s1.pts.at(-1).slice(0, 2)).toEqual([5, 4])
+    // (the far ends stay)
+    expect(N.segs.s1.pts[0].slice(0, 2)).toEqual([-100, 0])
+  })
+  test('a bend changes only the road grabbed; one that finds nothing is reported', () => {
+    const N = tee()
+    const ch = applyRoadEdit(N, { op: 'bend', at: [50, 1], to: [50, -12] })
+    expect(ch.changed).toEqual(['s2'])
+    // (by as much as the pointer moved: it took the road 1 off its middle)
+    expect(near(N.segs.s2.pts, 50)[1]).toBeCloseTo(-13, 5)
+    expect(N.segs.s1.pts).toEqual([[-100, 0, 0], [0, 0, 0]])
+    expect(applyRoadEdit(N, { op: 'bend', at: [500, 500], to: [0, 0] })).toBe(null)
+    const missed = editNet(tee(), 'main', { main: { roads: [{ op: 'move', at: [300, 300], to: [0, 0] }, { op: 'move', at: [0, 0], to: [0, 3] }] } })
+    expect(missed).toEqual([{ op: 'move', at: [300, 300], to: [0, 0] }])
+  })
+  test('edits apply in order: the second finds the node where the first left it', () => {
+    const N = tee()
+    editNet(N, 'main', { main: { roads: [{ op: 'move', at: [0, 0], to: [10, 0] }, { op: 'move', at: [10, 0], to: [10, 10] }] } })
+    expect([N.nodes.j.x, N.nodes.j.z]).toEqual([10, 10])
+    expect(nodeNear(N, [0, 0])).toBe(null)
+  })
+})
+
+describe('points on a road and the junctions\' curves', () => {
+  test('a bend reaches only to the points either side: the road beyond them stays put', () => {
+    const N = tee()
+    for (const x of [20, 40, 60, 80]) applyRoadEdit(N, { op: 'point', at: [x, 1] })
+    expect(N.points.length).toBe(4)
+    applyRoadEdit(N, { op: 'bend', at: [50, 0], to: [50, 8] })
+    const P = N.segs.s2.pts
+    for (const p of P) if (p[0] <= 40 || p[0] >= 60) expect(p[1]).toBeCloseTo(0, 9)
+    expect(near(P, 50)[1]).toBeCloseTo(8, 5)
+    // (the points still on the road, where they were)
+    // (the road is longer now it curves, so they are further along it, but stand where they did)
+    expect(pointsOn(N, N.segs.s2).length).toBe(4)
+    for (const [k, x] of [20, 40, 60, 80].entries()) { expect(N.points[k][0]).toBeCloseTo(x, 5); expect(N.points[k][1]).toBeCloseTo(0, 5) }
+  })
+  test('a point dragged moves with the road there, as a curve\'s control point, its neighbours held', () => {
+    const N = tee()
+    for (const x of [30, 50, 70]) applyRoadEdit(N, { op: 'point', at: [x, 0] })
+    applyRoadEdit(N, { op: 'bend', at: [50, 0], to: [50, -6] })
+    expect(N.points[1][1]).toBeCloseTo(-6, 5)
+    expect(N.points[0]).toEqual([30, 0])
+    expect(N.points[2]).toEqual([70, 0])
+    // (and pulled again from where it is now)
+    applyRoadEdit(N, { op: 'bend', at: [50, -6], to: [52, -10] })
+    expect(N.points[1][0]).toBeCloseTo(52, 1)
+    expect(N.points[1][1]).toBeCloseTo(-10, 1)
+    expect(dropPoint(N, [52, -10])).toBe(true)
+    expect(N.points.length).toBe(2)
+  })
+  test('a road is taken anywhere across its width, its sides too, and its points ride along when a junction moves', () => {
+    const N = tee()
+    N.segs.s2.type = 'vag'
+    expect(roadNear(N, [50, halfOf(N.segs.s2) - .2], halfOf)?.seg.id).toBe('s2')
+    expect(roadNear(N, [50, halfOf(N.segs.s2) + .5], halfOf)).toBe(null)
+    applyRoadEdit(N, { op: 'point', at: [0, 20] })
+    applyRoadEdit(N, { op: 'move', at: [0, 0], to: [6, 0] })
+    const q = N.points[0]
+    expect(roadNear(N, q, .01, N.segs.s3)).not.toBe(null)
+  })
+  test("a corner edit sets the junction's own reach for that corner, the others left", () => {
+    const N = tee()
+    N.nodes.j.tune = { round: 1.2, corners: { 0: 1.5 } }
+    const ch = applyRoadEdit(N, { op: 'corner', at: [0, 1], i: 2, f: 1.8 })
+    expect(ch.nodes).toEqual(['j'])
+    expect(N.nodes.j.tune).toEqual({ round: 1.2, corners: { 0: 1.5, 2: 1.8 } })
+    applyRoadEdit(N, { op: 'corner', at: [100, 0], i: 0, f: .7 })
+    expect(N.nodes.e.tune).toEqual({ round: 1, corners: { 0: .7 } })
+    expect(applyRoadEdit(N, { op: 'corner', at: [0, 0], i: 1, f: 0 })).toBe(null)
+  })
+})
+
+describe('house edits', () => {
+  const rows = () => [['house', 10, 10, 8, 6, 5, 0, 1, 2, -1], ['red', 50, 50, 8, 6, 5, 1, 1, 2, -1], ['block', 90, 0, 20, 10, 12, 0, 1, -1, -1]]
+  test('moved, turned, taken away, and one moved twice, each found where it stood', () => {
+    const h = rows()
+    const missed = editHouses(h, 'main', { main: { houses: [
+      { at: [10, 10], to: [20, 12] },
+      { at: [50.5, 50], a: 2 },
+      { at: [90, 0], gone: true },
+      { at: [20, 12], to: [25, 15], a: .5 },
+      { at: [300, 0], to: [0, 0] },
+    ] } })
+    expect(h.length).toBe(2)
+    expect(h[0].slice(1, 3)).toEqual([25, 15])
+    expect(h[0][6]).toBe(.5)
+    expect(h[1].slice(1, 3)).toEqual([50, 50])
+    expect(h[1][6]).toBe(2)
+    expect(missed).toEqual([{ at: [300, 0], to: [0, 0] }])
+  })
+  test('the nearest house within reach, or none', () => {
+    const list = [{ x: 0, z: 0 }, { x: 3, z: 0 }]
+    expect(houseNear(list, [2.5, 0])).toBe(1)
+    expect(houseNear(list, [10, 0])).toBe(-1)
+  })
+})
+
+describe('the edit tables', () => {
+  test("the file's edits then the browser's, by board", () => {
+    const j = joinEdits({ main: { roads: [1], houses: [] } }, { main: { roads: [2], houses: [3] }, lovisa: { roads: [4] } })
+    expect(j.main).toEqual({ roads: [1, 2], houses: [3] })
+    expect(j.lovisa).toEqual({ roads: [4], houses: [] })
+    expect(joinEdits(undefined, undefined)).toEqual({})
+  })
+  test('the map edits file reads as lists for the main map', () => {
+    const e = editsOf('main')
+    expect(Array.isArray(e.roads)).toBe(true)
+    expect(Array.isArray(e.houses)).toBe(true)
+    expect(editsOf('nowhere')).toEqual({ roads: [], houses: [] })
+  })
+})

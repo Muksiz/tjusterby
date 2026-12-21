@@ -69,6 +69,40 @@ function junctionSaver() {
   }
 }
 
+// The map editor (src/junctionedit.js Vägar and Hus, on the dev server only): the whole table of map edits written into
+// src/world/mapedits.json ({ board: { roads: [], houses: [] } }), checked: points as [x, z], one edit per line
+const MAP_EDITS = resolve('src/world/mapedits.json')
+function mapEditSaver() {
+  const body = req => new Promise((ok, no) => { let b = ''; req.on('data', c => { b += c }); req.on('end', () => { try { ok(JSON.parse(b || '{}')) } catch (e) { no(e) } }) })
+  const pt = p => Array.isArray(p) && p.length === 2 && p.every(v => typeof v === 'number' && Number.isFinite(v))
+  const road = e => e && pt(e.at) && (
+    (['move', 'bend'].includes(e.op) && pt(e.to)) ||
+    e.op === 'point' ||
+    (e.op === 'corner' && Number.isInteger(e.i) && e.i >= 0 && Number.isFinite(e.f) && e.f > 0))
+  const house = e => e && pt(e.at) && (e.gone === true || pt(e.to) || Number.isFinite(e.a))
+  return {
+    name: 'map-edit-saver',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use('/__mapedits', async (req, res) => {
+        const send = (code, o) => { res.statusCode = code; res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(o)) }
+        if (req.method !== 'POST') return send(405, { error: 'POST only' })
+        try {
+          const all = await body(req), out = {}
+          for (const [board, t] of Object.entries(all)) {
+            if (!['main', 'lovisa'].includes(board)) return send(400, { error: 'bad board' })
+            if (![...(t.roads ?? [])].every(road) || ![...(t.houses ?? [])].every(house)) return send(400, { error: 'bad edit' })
+            out[board] = { roads: t.roads ?? [], houses: t.houses ?? [] }
+          }
+          const lines = o => o.length ? `[\n${o.map(e => '      ' + JSON.stringify(e)).join(',\n')}\n    ]` : '[]'
+          writeFileSync(MAP_EDITS, '{\n' + Object.entries(out).map(([b, t]) => `  "${b}": {\n    "roads": ${lines(t.roads)},\n    "houses": ${lines(t.houses)}\n  }`).join(',\n') + '\n}\n')
+          send(200, { ok: true })
+        } catch (e) { send(400, { error: e.message }) }
+      })
+    },
+  }
+}
+
 export default defineConfig({
   base: './',
   // three.js lives in its own lazily loaded chunk; intro.html (the film) and intro-m5.html (the old playable intro) build as standalone entries
@@ -82,6 +116,6 @@ export default defineConfig({
       },
     },
   },
-  plugins: [assetEditor(), junctionSaver()],
+  plugins: [assetEditor(), junctionSaver(), mapEditSaver()],
   server: { watch: { ignored: ['**/src/world/junctiontune.json'] } },
 })

@@ -690,3 +690,6 @@ body.jedpage .mapbox{left:min(440px,46vw)}
   body.jedpage .jenav select{padding:9px;font-size:14px}
   body.jedpage .jed input[type=range]{min-height:28px}
 }
+.toolbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.jemode button[aria-pressed=true],#meadd[aria-pressed=true]{background:var(--acc-hi);outline:2px solid currentColor}
+.jemode button:disabled,.jed button:disabled{opacity:.5;cursor:default}

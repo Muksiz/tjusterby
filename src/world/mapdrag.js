@@ -1,0 +1,180 @@
+// The map editor's mouse (the junction editor's Vägar and Hus modes, developer mode): what is under the pointer
+// shown, held and dragged, a ghost of the change drawn while it moves, and the change handed over where it is let go.
+// The changes themselves are mapedit.js's; index.js applies them live (mapEdit*).
+//
+// - Vägar: a junction or a road's end (a node) dragged moves it, its roads bent along; a junction's kerb curve
+//   (its handle in the curve's middle) pulled out or in makes the corner rounder or tighter; a point on a road
+//   (Shift+click, or Lägg till punkt, puts one there) dragged shapes the road between the points either side;
+//   anywhere else on a road, its sides too, bends it there. A road's two sides are drawn from its middle at its
+//   width, so they move together, parallel.
+// - Hus: a house dragged moves it; the wheel or Q/E while holding or over it turns it; Delete takes it away.
+// A press on nothing to edit is left to the camera, so the map still pans and turns as usual.
+import * as THREE from 'three/webgpu'
+import { moveNode } from './junctiontune.js'
+import { bendSeg } from './mapedit.js'
+
+// a line moved sideways by h (left of its way for h > 0)
+const offset = (P, h) => P.map((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1; return [p[0] - dz / l * h, p[1] + dx / l * h] })
+
+const TURN = Math.PI / 12
+
+// ctx: { el (the canvas), controls, scene, ground(cx, cy) → [x, z] or null, yAt(x, z), pick(p, mode) → target or null,
+// drop(target, to, a) (to: [x, z] or null for taken away; a: the house's turn), net() → N, half(seg) → its half width,
+// marks(p) → { points, corners } (the handles near p, [x, z] each), addPoint(p) → whether one was put there }
+export function createMapDrag(ctx) {
+  let mode = null, hover = null, drag = null, moved = false, adding = false, marked = null
+  const mat = new THREE.LineBasicMaterial({ color: 0xff2bd6, depthTest: false, transparent: true })
+  const hot = new THREE.LineBasicMaterial({ color: 0xffe14d, depthTest: false, transparent: true })
+  const cyan = new THREE.LineBasicMaterial({ color: 0x38e0ff, depthTest: false, transparent: true })
+  const group = new THREE.Group(), marks = new THREE.Group()
+  ctx.scene.add(marks)
+  group.renderOrder = 999
+  ctx.scene.add(group)
+  const clear = () => { while (group.children.length) { const c = group.children[0]; c.geometry.dispose(); group.remove(c) } }
+  const line = (P, m = mat, loop = false) => {
+    // (closed by its first point again: the WebGPU renderer draws no LineLoop)
+    const Q = loop ? [...P, P[0]] : P
+    const g = new THREE.BufferGeometry().setFromPoints(Q.map(p => new THREE.Vector3(p[0], ctx.yAt(p[0], p[1]) + .6, p[1])))
+    const l = new THREE.Line(g, m)
+    l.renderOrder = 999
+    group.add(l)
+  }
+  // a road's two sides (its middle line P, at seg's width)
+  const sides = (P, seg) => { const h = ctx.half(seg); line(offset(P, h)); line(offset(P, -h)) }
+  // the handles near p: the points on the roads (yellow) and the junctions' kerb curves (cyan), drawn into marks
+  function showMarks(p) {
+    if (marked && p && Math.hypot(p[0] - marked[0], p[1] - marked[1]) < 3) return
+    marked = p
+    while (marks.children.length) { const c = marks.children[0]; c.geometry.dispose(); marks.remove(c) }
+    if (!p || mode !== 'roads') return
+    const m = ctx.marks(p), into = group
+    for (const q of m.points) { ring(q, 1.2, hot); marks.add(into.children.at(-1)) }
+    for (const q of m.corners) { ring(q, 1, cyan); marks.add(into.children.at(-1)) }
+  }
+  const ring = (c, r, m) => line(Array.from({ length: 24 }, (_, i) => [c[0] + Math.cos(i / 24 * Math.PI * 2) * r, c[1] + Math.sin(i / 24 * Math.PI * 2) * r]), m, true)
+  const box = (c, w, d, a, m) => {
+    const cs = Math.cos(a), sn = Math.sin(a)
+    // (as scenery.js turns a house: x + du·c + dv·s, z − du·s + dv·c)
+    line([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [c[0] + u * w / 2 * cs + v * d / 2 * sn, c[1] - u * w / 2 * sn + v * d / 2 * cs]), m, true)
+  }
+  // the target as it would be with the pointer at `to`: its roads' new lines, or the house's footprint
+  function ghost(t, to, a) {
+    clear()
+    if (!t) return
+    const dx = to[0] - t.at[0], dz = to[1] - t.at[1], N = ctx.net()
+    if (t.kind === 'node') {
+      const segs = Object.values(N.segs).filter(s => s.a === t.nid || s.b === t.nid)
+      const copy = { nodes: { [t.nid]: { ...N.nodes[t.nid] } }, segs: Object.fromEntries(segs.map(s => [s.id, { ...s, pts: s.pts.map(p => [...p]) }])) }
+      moveNode(copy, copy.nodes[t.nid], dx, dz)
+      for (const s of Object.values(copy.segs)) sides(s.pts.map(p => [p[0], p[1]]), s)
+      ring(to, 2.5, hot)
+    } else if (t.kind === 'bend') {
+      const seg = N.segs[t.sid], s = { pts: seg.pts.map(p => [...p]) }
+      bendSeg(s, t.s, dx, dz, t.reach ?? undefined)
+      sides(s.pts.map(p => [p[0], p[1]]), seg)
+      ring(to, 1.5, hot)
+    } else if (t.kind === 'corner') {
+      // (the curve as it would be: scaled about where its two kerbs meet, as its reach is)
+      const k = t.ratio(to)
+      line(t.pts.map(p => [t.V[0] + (p[0] - t.V[0]) * k, t.V[1] + (p[1] - t.V[1]) * k]))
+      if (drag) line(t.pts.map(p => [p[0], p[1]]), cyan)
+      ring(to, 1, cyan)
+    } else if (t.kind === 'house') {
+      box(to, t.w, t.d, a, mat)
+      if (drag) box(t.at, t.w, t.d, t.a0, hot)
+    }
+  }
+  const at = e => ctx.ground(e.clientX, e.clientY)
+  function down(e) {
+    if (!mode || e.button !== 0) return
+    const p = at(e)
+    // (a point put on the road: Shift+click, or the next click after Lägg till punkt)
+    if (p && mode === 'roads' && (adding || e.shiftKey) && ctx.addPoint(p)) {
+      e.stopImmediatePropagation(); e.preventDefault()
+      adding = false; marked = null; showMarks(p); ctx.onAdding?.(false)
+      return
+    }
+    const t = p && ctx.pick(p, mode)
+    if (!t) return
+    // (the camera leaves this press alone)
+    e.stopImmediatePropagation(); e.preventDefault()
+    ctx.controls.enabled = false
+    ctx.el.setPointerCapture?.(e.pointerId)
+    drag = { t, to: t.at, a: t.a0 ?? 0, off: [t.at[0] - p[0], t.at[1] - p[1]] }
+    moved = false
+    ghost(t, drag.to, drag.a)
+  }
+  function move(e) {
+    if (!mode) return
+    const p = at(e)
+    if (drag) {
+      if (!p) return
+      drag.to = [p[0] + drag.off[0], p[1] + drag.off[1]]
+      moved ||= Math.hypot(drag.to[0] - drag.t.at[0], drag.to[1] - drag.t.at[1]) > .3
+      ghost(drag.t, drag.to, drag.a)
+      e.stopImmediatePropagation()
+      return
+    }
+    showMarks(p)
+    hover = p && ctx.pick(p, mode)
+    ctx.el.style.cursor = adding ? 'copy' : hover ? 'grab' : ''
+    if (hover) ghost(hover, hover.at, hover.a0 ?? 0)
+    else clear()
+  }
+  function up(e) {
+    if (!drag) return
+    e.stopImmediatePropagation()
+    const d = drag
+    drag = null
+    ctx.controls.enabled = true
+    clear()
+    const turned = d.t.kind === 'house' && d.a !== d.t.a0
+    if (moved || turned) ctx.drop(d.t, d.to, d.a)
+    marked = null
+  }
+  // (the click after a drag is the drag's, not a pick of a vehicle or a junction's label)
+  function click(e) { if (moved) { e.stopImmediatePropagation(); moved = false } }
+  function wheel(e) {
+    if (mode !== 'houses') return
+    const t = drag?.t ?? hover
+    if (!t) return
+    e.preventDefault(); e.stopImmediatePropagation()
+    turn(Math.sign(e.deltaY) * TURN)
+  }
+  // a house turned: while held, with the drag; over one, at once
+  function turn(da) {
+    if (drag?.t.kind === 'house') { drag.a += da; ghost(drag.t, drag.to, drag.a); return }
+    if (hover?.kind === 'house') { ctx.drop(hover, hover.at, (hover.a0 ?? 0) + da); hover = null; clear() }
+  }
+  function key(e) {
+    if (mode !== 'houses' || e.target.closest?.('input, textarea, select')) return
+    if (e.key === 'q' || e.key === 'Q') turn(-TURN)
+    else if (e.key === 'e' || e.key === 'E') turn(TURN)
+    else if ((e.key === 'Delete' || e.key === 'Backspace') && (drag?.t ?? hover)?.kind === 'house') {
+      const t = drag?.t ?? hover
+      drag = null; hover = null; ctx.controls.enabled = true; clear()
+      ctx.drop(t, null, 0)
+    } else return
+    e.preventDefault(); e.stopImmediatePropagation()
+  }
+  const opts = { capture: true }
+  ctx.el.addEventListener('pointerdown', down, opts)
+  ctx.el.addEventListener('pointermove', move, opts)
+  ctx.el.addEventListener('pointerup', up, opts)
+  ctx.el.addEventListener('click', click, opts)
+  ctx.el.addEventListener('wheel', wheel, { capture: true, passive: false })
+  window.addEventListener('keydown', key, opts)
+  return {
+    get mode() { return mode },
+    setMode(m) { mode = m; hover = null; drag = null; adding = false; marked = null; ctx.controls.enabled = true; ctx.el.style.cursor = ''; clear(); showMarks(null) },
+    // the next click on a road puts a point there
+    setAdding(on) { adding = !!on && mode === 'roads'; ctx.el.style.cursor = adding ? 'copy' : '' },
+    get adding() { return adding },
+    dispose() {
+      clear(); showMarks(null); ctx.scene.remove(group, marks); mat.dispose(); hot.dispose(); cyan.dispose()
+      ctx.el.removeEventListener('pointerdown', down, opts); ctx.el.removeEventListener('pointermove', move, opts)
+      ctx.el.removeEventListener('pointerup', up, opts); ctx.el.removeEventListener('click', click, opts)
+      ctx.el.removeEventListener('wheel', wheel, { capture: true }); window.removeEventListener('keydown', key, opts)
+    },
+  }
+}

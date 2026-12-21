@@ -8,7 +8,20 @@
 // ‹ › and the list step through every junction in K order (world.junctionList), the view flown to each; one picked
 // that way stays the one edited until Hämta vald korsning. On its own page (index.html?dev&korsningar, main.js) it
 // fills the screen beside the map, for going through the junctions one by one on a phone too.
+// Vägar and Hus (the map editor: world/mapdrag.js, mapedit.js) let the mouse drag roads and houses on the map, live;
+// the edits are kept in the browser (MAP_EDITS, applied at every load) until Spara kartan writes them, with the file's,
+// into src/world/mapedits.json through the dev server (vite.config.js mapEditSaver); elsewhere it shows them to copy.
+import EDITS from './world/mapedits.json'
+import { joinEdits } from './world/mapedit.js'
+
 const STEP = 1   // how far one press of an arrow moves the junction
+// the map editor's edits kept in the browser until saved (main.js passes them to the world at load)
+export const MAP_EDITS = 'tjusterby-mapedits'
+const HELP = {
+  '': 'Kamera: kartan rör sig som vanligt.',
+  roads: 'Vägar: dra en korsning eller ett vägslut för att flytta den. Dra en kurvas cyan punkt i en korsning för att runda den mer eller mindre. Dra en gul punkt för att forma vägen mellan punkterna bredvid, eller dra var som helst på vägen, även dess kant, för att böja den: båda kanterna följer med. Ctrl+Z ångrar.',
+  houses: 'Hus: håll och dra ett hus för att flytta det. Hjulet eller Q/E vrider det, Delete tar bort det. Ctrl+Z ångrar.',
+}
 
 export function junctionEditor({ $, world, dev }) {
   const dlg = $('#jedlg')
@@ -120,16 +133,56 @@ export function junctionEditor({ $, world, dev }) {
   $('#jeprev').addEventListener('click', () => step(-1))
   $('#jenext').addEventListener('click', () => step(1))
   $('#jelist').addEventListener('change', () => go($('#jelist').value))
-  $('#jeclose').addEventListener('click', () => dlg.close())
+  $('#jeclose').addEventListener('click', () => { world()?.mapEditMode?.(null); dlg.close() })
+  // ----- the map editor -----
+  const mapCount = () => {
+    const l = world()?.mapEditsLocal?.()?.main ?? { roads: [], houses: [] }, n = l.roads.length + l.houses.length
+    $('#mecount').textContent = n ? `${n} ändringar inte sparade i filen` : ''
+    $('#mesave').disabled = !n
+    $('#meundo').disabled = !n
+  }
+  function mapMode(m) {
+    if (!world()?.mapEditMode?.(m)) { say('Kartredigeraren finns bara på huvudkartan.'); return }
+    for (const b of dlg.querySelectorAll('[data-me]')) b.setAttribute('aria-pressed', String(b.dataset.me === m))
+    $('#mehelp').textContent = HELP[m]
+    $('#meroadrow').hidden = m !== 'roads'
+    adding(false)
+  }
+  const adding = on => $('#meadd').setAttribute('aria-pressed', String(!!on))
+  $('#meadd').addEventListener('click', () => adding(world()?.mapEditAdd?.($('#meadd').getAttribute('aria-pressed') !== 'true')))
+  for (const b of dlg.querySelectorAll('[data-me]')) b.addEventListener('click', () => mapMode(b.dataset.me))
+  $('#meundo').addEventListener('click', () => { world()?.mapEditUndo?.(); mapCount() })
+  window.addEventListener('keydown', e => {
+    if (!dlg.open || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z' || e.target.closest?.('input, textarea')) return
+    e.preventDefault()
+    world()?.mapEditUndo?.(); mapCount()
+  })
+  $('#mesave').addEventListener('click', async () => {
+    const all = joinEdits(EDITS, world()?.mapEditsLocal?.())
+    try {
+      const res = await fetch('/__mapedits', { method: 'POST', body: JSON.stringify(all) })
+      if (!res.ok) throw new Error((await res.json()).error)
+      localStorage.removeItem(MAP_EDITS)
+      say('Sparat i src/world/mapedits.json. Sidan laddas om med kartan som den är nu.')
+    } catch {
+      $('#mejson').hidden = false
+      $('#mejson').value = JSON.stringify(all)
+      say('Kunde inte spara (kräver bun run dev). Ändringarna finns kvar i webbläsaren; kopiera texten till src/world/mapedits.json.')
+    }
+  })
   return {
-    open() { if (!dev) return; say(''); fillList(); load(); listTight(); dlg.show() },
+    // (main.js: the world told of every edit)
+    mapChanged() { mapCount() },
+    // (the world: Lägg till punkt done or off)
+    mapAdding(on) { adding(on) },
+    open() { if (!dev) return; say(''); fillList(); load(); listTight(); mapCount(); dlg.show() },
     // its own page: the first junction (or the one the URL names, korsningar=K12), the dialog the page's panel
     page(k) {
       document.body.classList.add('jedpage')
       $('#jepage').hidden = true; $('#jeback').hidden = false; $('#jeclose').hidden = true
-      fillList(); listTight(); dlg.show()
+      fillList(); listTight(); mapCount(); dlg.show()
       go((list.find(r => r.kid.toLowerCase() === String(k).toLowerCase()) ?? list[0])?.nid)
     },
-    close() { dlg.close() },
+    close() { world()?.mapEditMode?.(null); dlg.close() },
   }
 }

@@ -25,6 +25,7 @@ import { layAll, parksOn, tuckRingArms } from '../src/world/lots.js'
 import { roadLand } from '../src/world/roadland.js'
 import { levelJunctions } from '../src/world/junctiongrade.js'
 import { tuneNet, movedPlaces } from '../src/world/junctiontune.js'
+import { editNet, editHouses } from '../src/world/mapedit.js'
 import { clearOfMotorway, reroute, strandedLanes } from '../src/world/roadclear.js'
 import { levelPads, padsOf } from '../src/world/level.js'
 import { homesteadPads } from '../src/world/homestead.js'
@@ -92,6 +93,8 @@ export function buildMain({ actions = [] } = {}) {
   const N = cloneNet(base)
   // (as index.js: the junctions tuned in the junction editor)
   tuneNet(N, 'main')
+  // (and the map editor's roads, mapedit.js)
+  editNet(N, 'main')
   const rerouted = reroute(N)
   clearOfMotorway(N)
   // (as index.js: the streets across the airport's plot and in the flood's way marked, the fleets' routes keep off them)
@@ -171,7 +174,9 @@ function pictureWater(meta) {
 // the houses and places as index.js lays them out (townplan.js), Borgå's cathedral moved to its hill
 export function mainTown(M) {
   const places = M.places
-  const hlist = file(M.meta.houses, f => JSON.parse(readFileSync(f, 'utf8')))
+  const hlist = file(M.meta.houses, f => JSON.parse(readFileSync(f, 'utf8'))).map(r => [...r])
+  // (as index.js: the houses the map editor moved, mapedit.js)
+  editHouses(hlist, 'main')
   return planTown({ places, hlist, water: pictureWater(M.meta), L: M.L, laidLots: M.laid, refPlan: planRefinery(), globeAt: oldAt(...GLOBE_AT), moved: movedPlaces(M.N), stranded: M.stranded })
 }
 
