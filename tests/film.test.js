@@ -10,6 +10,7 @@ import video from '../cinematics/drive745/film.js'
 import { readFileSync } from 'node:fs'
 import { ROOT } from './mainmap.js'
 import { INTRO_RECT } from '../src/film/rect.js'
+import { tuck, TRACK, RADIUS, HALF_TYRE, WING } from '../src/film/car745.js'
 import { mainMap, restoreMap } from './mainmap.js'
 
 afterAll(restoreMap)
@@ -176,5 +177,13 @@ describe('the film', () => {
     for (const p of R.pts) expect(Math.min(p.x - x0, x1 - p.x, p.z - z0, z1 - p.z)).toBeGreaterThan(150)
     // (every street's ends are there)
     for (const g of Object.values(N.segs)) { expect(N.nodes[g.a]).toBeTruthy(); expect(N.nodes[g.b]).toBeTruthy() }
+  })
+  test('the front wheels keep inside the wings however they are steered, and stand where they are when straight', () => {
+    expect(tuck(0)).toBe(0)
+    for (let a = -MAX_STEER; a <= MAX_STEER; a += .05) {
+      const out = TRACK - tuck(a) + HALF_TYRE * Math.cos(a) + RADIUS * Math.abs(Math.sin(a))
+      expect(out).toBeLessThanOrEqual(WING + 1e-9)
+      expect(tuck(a)).toBeLessThan(.25)
+    }
   })
 })
