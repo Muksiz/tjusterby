@@ -2,8 +2,9 @@
 // Tjusterbyvägen, right onto Storkärrsvägen and into the farm's drive, its speeds, gears and shots.
 import './canvas-stub.js'
 import { afterAll, describe, expect, test } from 'bun:test'
-import { TJ_SIGN, streetPath, filmRoute, drive, gearbox, filmShots, routeAt, sNear, timeAt, wheelTracks, halfBumps, slipAt, slideAt, introShots, BLACK, LEGS, SPEED, GEARS, RPM, BREAK_SHORT, HOLD, MAX_STEER } from '../src/film/route.js'
+import { TJ_SIGN, streetPath, filmRoute, drive, gearbox, filmShots, routeAt, sNear, timeAt, wheelTracks, halfBumps, slipAt, slideAt, limiterAt, introShots, BLACK, LEGS, SPEED, GEARS, RPM, BREAK_SHORT, HOLD, MAX_STEER } from '../src/film/route.js'
 import { HOMESTEAD } from '../src/world/homestead.js'
+import { limiterWaves } from '../src/film/diesel.js'
 import { scrapeSamples } from '../src/film/scrape.js'
 import { rng } from '../src/world/geo.js'
 import video from '../cinematics/drive745/film.js'
@@ -206,5 +207,21 @@ describe('the film', () => {
     const top = rate.indexOf(Math.max(...rate))
     expect(rate[top]).toBeLessThan(1.7)
     for (let i = 1; i < rate.length; i++) expect((rate[i] - rate[i - 1]) * (i <= top ? 1 : -1)).toBeGreaterThan(-.12)
+  })
+  test('out of the corner the tail stays out down the straight, the engine on its limiter, before it all settles', () => {
+    const c = R.cuts[0], q = limiterAt(R), on = timeAt(D, q.to) - timeAt(D, q.at)
+    expect(on).toBeGreaterThan(.6)
+    expect(on).toBeLessThan(1.6)
+    for (let s = q.at + 3; s < q.to; s++) expect(slipAt(R, s).slip).toBeGreaterThan(.2)
+    // (straight there: the road hardly turns)
+    const a = routeAt(R, q.at + 3), b = routeAt(R, q.to + 6)
+    expect(a.hx * b.hx + a.hz * b.hz).toBeGreaterThan(.98)
+    expect(slipAt(R, c.s1 + 34).slip).toBe(0)
+    const { cut, sag } = limiterWaves(8000)
+    for (const w of [cut, sag]) { expect(Math.max(...w)).toBeLessThanOrEqual(0); expect(Math.min(...w)).toBeGreaterThanOrEqual(-1) }
+    // (fourteen cuts in the second)
+    let cuts = 0
+    for (let i = 1; i < cut.length; i++) if (cut[i] < -.4 && cut[i - 1] >= -.4) cuts++
+    expect(cuts).toBe(14)
   })
 })

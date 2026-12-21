@@ -10,7 +10,7 @@ export const LEGS = [
   { street: 'Kungsvägen', from: [503, 247], to: [958, 413] },
   // (the turn onto it a sharp one, back the way it came: cut through the middle of the junction, and taken faster than
   // the tyres hold, the tail out: slipAt)
-  { street: 'Tjusterbyvägen', from: [958, 413], to: [941, 529], turn: { back: 15, on: 13, via: [[946.9, 410.4], [950, 418.2]], grip: 6.5, slide: { from: -5, kick: 0, lead: 4, even: 13, take: 18, flick: .1, done: 24 } } },
+  { street: 'Tjusterbyvägen', from: [958, 413], to: [941, 529], turn: { back: 15, on: 13, via: [[946.9, 410.4], [950, 418.2]], grip: 6.5, slide: { from: -5, kick: 0, lead: 4, even: 13, take: 18, flick: .1, hold: .42, on: 19, done: 34 } } },
   // (and the turn onto it tight round the inside corner, close to its kerb)
   { street: 'Storkärrsvägen', from: [941, 529], to: [886.5, 534.5], turn: { back: 14, on: 15, via: [[936.6, 518.5], [937, 522], [936.4, 524.9], [934.6, 527], [932.8, 528.8], [929.5, 529.5]] } },
   // (the drive in to the farm, lots.js: it stops on it, short of the lot)
@@ -25,7 +25,7 @@ export const SPEED = { road: 14, gravel: 7.5, grip: 2.2, accel: 2.1, brake: 3.2 
 // they climb in each gear and fall at each upshift. The engine's revolutions (a minute) at idle and at the top, where
 // it shifts up and down (a lazy old diesel's: early), and how long a shift takes, the clutch down
 export const GEARS = [5, 9.5, 14.5, 22]
-export const RPM = { idle: 750, top: 3900, up: 2600, down: 1100, shift: .45 }
+export const RPM = { idle: 750, top: 3900, limit: 4300, up: 2600, down: 1100, shift: .45 }
 
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
 
@@ -162,16 +162,17 @@ export function filmRoute(N, legs = LEGS) {
   return { pts, len: s, cuts }
 }
 
-// How far the car's tail is out at arc length s, in the corners taken with a `slide`: { slip, hang }. slip: the angle
+// How far the car's tail is out at arc length s, in the corners taken with a `slide`: { slip, hang, loose }. slip: the angle
 // (radians) the car points further round than the way it is going, positive with its nose to the right. From a little
 // before the clutch kick (slideAt: where it begins to show) the car points where the road goes `lead` units further on, that evened out over `even` units each way:
 // so it starts coming round gently before the corner, fastest in the middle of it, and slows into the new direction, one
-// smooth swing; then a small `flick` the other way as it catches, and straight again. hang (0–1): how far that has taken
-// over from the rear axle just trailing the front one
+// smooth swing; it hangs on by `hold` out of the corner, the car already going straight, and comes in over the `on` units
+// after it; then a small `flick` the other way as it catches, and straight again. hang (0–1): how far that has taken
+// over from the rear axle just trailing the front one. loose (0–1): how far the rear wheels have let go and spin
 export function slipAt(R, s) {
   const ease = (a, b, x) => { const u = Math.max(0, Math.min(1, (x - a) / (b - a))); return u * u * u * (u * (6 * u - 15) + 10) }
   for (const c of R.cuts ?? []) if (c.slide) {
-    const { from, lead, even, flick, take, done } = c.slide, a = c.s0 + from, x = s - c.s1
+    const { from, lead, even, flick, take, hold, on, done } = c.slide, a = c.s0 + from, x = s - c.s1
     if (s <= a || x >= done) continue
     const p = routeAt(R, s), i = routeAt(R, c.s0), o = routeAt(R, c.s1), side = Math.sign(i.hx * o.hz - i.hz * o.hx) || 1
     // (the headings ahead against the one here, averaged under a bell)
@@ -180,10 +181,17 @@ export function slipAt(R, s) {
       const g = Math.exp(-((k / 4) ** 2)), r = routeAt(R, s + lead + even * k / 8)
       t += g * Math.atan2(p.hx * r.hz - p.hz * r.hx, p.hx * r.hx + p.hz * r.hz); w += g
     }
-    const hang = ease(a, a + take, s) * (1 - ease(done * .35, done, x))
-    return { slip: hang * t / w - side * flick * ease(done * .1, done * .45, x) * (1 - ease(done * .45, done, x)), hang }
+    const hang = ease(a, a + take, s) * (1 - ease(on * .6, done, x))
+    return { slip: hang * t / w + side * (hold * ease(-8, 7, x) * (1 - ease(6, on, x)) - flick * ease(on * .6, on * 1.15, x) * (1 - ease(on * 1.15, done, x))), hang, loose: ease(a, a + take * .8, s) * (1 - ease(on * .4, on * .68, x)) }
   }
-  return { slip: 0, hang: 0 }
+  return { slip: 0, hang: 0, loose: 0 }
+}
+
+// Where, on the way out of the slide, the spinning rear wheels run the engine up against its limiter, as arc lengths:
+// { from (the revs start climbing), at (they hit it), to (the tyres grip and pull them down) }. null without a slide
+export function limiterAt(R) {
+  const c = R.cuts?.find(c => c.slide)
+  return c ? { from: c.s1 - 7, at: c.s1, to: c.s1 + 8 } : null
 }
 
 // Where the slide is started, as an arc length: the clutch, down with the revs up, dropped. null without a slide

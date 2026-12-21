@@ -27,9 +27,9 @@ export function filmSoundtrack({ ctx, out, noise }, scene) {
   let broke = false, lastS = -1, calm = false
   return {
     update(f) {
-      const { s, v, rpm, load, level, loose, up, broke: down } = scene.sound(f)
+      const { s, v, rpm, load, level, loose, limited, up, broke: down } = scene.sound(f)
       all.gain.setTargetAtTime(up, ctx.currentTime, .02)
-      if (!broke) diesel.set(rpm, load, level)
+      if (!broke) { diesel.set(rpm, load, level); diesel.limiter(limited) }
       snow.gain.setTargetAtTime(.32 * loose * level, A.ctx.currentTime, .06)
       // the bumper catching the gravel (scene.js scrapes): as the car comes to each, a clunk and the stones scraping
       // for as long as it drags (only going forwards: not on a cut back)

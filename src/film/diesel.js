@@ -95,12 +95,34 @@ function lockBuffer(ctx) {
   return (lockBuf = b)
 }
 
+// The rev limiter: how many cuts a second, how much of the level goes at a cut, how much of the revs. limiterWaves: a
+// second of it as two waves to loop, 0 on power and down to -1 at a cut: cut (the level: gone in 3 ms, back in 9) and sag
+// (the revs: falling through the cut, climbing back until the next)
+const LIMIT = { rate: 14, cut: .78, sag: .075 }, RPM_LIMIT = 4300
+export function limiterWaves(rate, seed = 7) {
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
+  const n = Math.round(rate), cut = new Float32Array(n), sag = new Float32Array(n), lens = Array.from({ length: LIMIT.rate }, () => .85 + .3 * rnd())
+  const sum = lens.reduce((a, b) => a + b, 0)
+  let at = 0
+  for (const l of lens) {
+    const a = Math.round(at / sum * n), b = Math.round((at += l) / sum * n), off = (b - a) * (.36 + .1 * rnd()), deep = .8 + .2 * rnd()
+    for (let i = a; i < b; i++) {
+      const x = i - a, t = x / rate, back = (x - off) / rate
+      cut[i] = -deep * (back < 0 ? 1 - Math.exp(-t / .003) : Math.exp(-back / .009))
+      sag[i] = -deep * (back < 0 ? x / off : 1 - (x - off) / (b - a - off))
+    }
+  }
+  return { cut, sag }
+}
+
 // now(): the time its changes are scheduled at; the context's own clock live, a film's clock when the trailer renders
 // the sound offline (cinematics/trailer/sound.js)
 export function createDiesel({ ctx, out, noise }, now = () => ctx.currentTime) {
   const master = ctx.createGain()
   master.gain.value = 0
-  master.connect(out)
+  // (all of the engine through the rev limiter's gain: limiter below)
+  const lim = ctx.createGain()
+  master.connect(lim).connect(out)
 
   const src = ctx.createBufferSource()
   src.buffer = engineLoop(ctx); src.loop = true; src.playbackRate.value = 750 / BASE
@@ -142,9 +164,27 @@ export function createDiesel({ ctx, out, noise }, now = () => ctx.currentTime) {
   const airGain = ctx.createGain(); airGain.gain.value = .02
   air.connect(airTone).connect(airGain).connect(master)
   src.start(); air.start()
+  // the rev limiter: the fuel cut and given back LIMIT.rate times a second, no two alike, as two looped waves always
+  // running and let in by a gain each while it bounces: the level falling away at each cut, the revs dropping a little
+  // with it and climbing again
+  const waves = limiterWaves(ctx.sampleRate), limits = []
+  for (const [wave, param] of [[waves.cut, lim.gain], [waves.sag, src.playbackRate]]) {
+    const buf = ctx.createBuffer(1, wave.length, ctx.sampleRate), w = ctx.createBufferSource(), g = ctx.createGain()
+    buf.copyToChannel(wave, 0); w.buffer = buf; w.loop = true; g.gain.value = 0
+    w.connect(g).connect(param); w.start()
+    limits.push([g, w])
+  }
+  let limiting = false
   let dead = false
 
   return {
+    // on the rev limiter or off it
+    limiter(on) {
+      if (dead || on === limiting) return
+      limiting = on
+      limits[0][0].gain.setTargetAtTime(on ? LIMIT.cut : 0, now(), .008)
+      limits[1][0].gain.setTargetAtTime(on ? LIMIT.sag * RPM_LIMIT / BASE : 0, now(), .008)
+    },
     // rpm, load (0..1: how hard it pulls), level (0..1: how loud, by the camera's distance)
     set(rpm, load, level) {
       if (dead) return
@@ -193,7 +233,7 @@ export function createDiesel({ ctx, out, noise }, now = () => ctx.currentTime) {
       const kn = ctx.createBufferSource(), kg = ctx.createGain()
       kn.buffer = lockBuffer(ctx); kg.gain.value = LOCK_GAIN * lastLevel
       kn.connect(kg).connect(out); kn.start(lock)
-      for (const s of [src, air, hiss]) s.stop(lock + .06)
+      for (const s of [src, air, hiss, ...limits.map(l => l[1])]) s.stop(lock + .06)
       return lock - t
     },
     stop() { if (!dead) { dead = true; master.gain.setTargetAtTime(0, now(), .1); src.stop(now() + .5); air.stop(now() + .5); hiss.stop(now() + .5) } },

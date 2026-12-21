@@ -7,7 +7,7 @@ import { raggCar } from '../assets/vehicles/raggare.js'
 import { standardMat } from '../world/material.js'
 import { MAT } from '../world/kit.js'
 import { ROAD_UP } from '../world/ground.js'
-import { filmRoute, drive, gearbox, introShots, routeAt, timeAt, wheelTracks, halfBumps, slipAt, slideAt, BLACK, BREAK_SHORT, RPM, SPEED } from './route.js'
+import { filmRoute, drive, gearbox, introShots, routeAt, timeAt, wheelTracks, halfBumps, slipAt, slideAt, limiterAt, BLACK, BREAK_SHORT, RPM, SPEED } from './route.js'
 import { wheelsOf, REAR, WHEELBASE, TRACK } from './car745.js'
 import { SEIZE } from './diesel.js'
 
@@ -59,14 +59,17 @@ export function* filmScene(world) {
   // (the slide started by a clutch kick, route.js slideAt: the clutch down and the foot in it from tIn, dropped at tKick)
   const sKick = slideAt(R), tKick = timeAt(D, sKick), tIn = tKick - KICK.up
   // how far the rear wheels have turned at s: spinning faster than the car goes once the clutch bites
-  const rearRoll = s => s < sKick ? s : s + 7 * (1 - Math.exp((sKick - s) / 5))
+  const rearRoll = s => s < sKick ? s : s + 7 * (1 - Math.exp((sKick - s) / 5)) + 1.1 * Math.max(0, Math.min(Q.to, s) - Q.from)
+  // (out of the corner the rear wheels spin up until the engine is on its limiter, till they grip: route.js limiterAt)
+  const Q = limiterAt(R), tClimb = timeAt(D, Q.from), tLimit = timeAt(D, Q.at), tGrip = timeAt(D, Q.to)
+  const limited = t => t >= tLimit && t < tGrip
   // how hard the engine labours as the clutch bites (1, easing off to 0)
   const bite = t => t < tKick ? 0 : Math.exp((tKick - t) / KICK.ease)
   // the throttle (0–1) at the drive's time t: what the acceleration takes; wide open for the clutch kick, and as long as
   // the tail is out
   const throttle = t => {
-    if (t >= tIn && t < tKick + .8) return 1
-    const { s, v } = D.at(t), loose = Math.min(1, Math.abs(slipAt(R, s).slip) / .5)
+    if ((t >= tIn && t < tKick + .8) || (t >= tClimb && t < tGrip)) return 1
+    const { s, v } = D.at(t), loose = slipAt(R, s).loose
     return Math.max(loose, Math.min(1, Math.max(0, .3 + (D.at(t + .2).v - v) / .2 / SPEED.accel * .7)))
   }
   function frame(f, dt) {
@@ -106,7 +109,7 @@ export function* filmScene(world) {
     }
     if (!still) { view.target[0] = tx; view.target[1] = ty; view.target[2] = tz; view.dist = Math.max(8.2, dist) }
     // snow thrown up by the rear wheels while the tail is out
-    const loose = Math.min(1, Math.abs(ride.slip) / .5)
+    const loose = slipAt(R, s).loose
     snowAcc = loose > .12 ? snowAcc + dt * 70 * loose : 0
     while (snowAcc >= 1) {
       snowAcc--
@@ -120,7 +123,7 @@ export function* filmScene(world) {
     if (t < tBreak) {
       const foot = u => G.shifts.some(g => u >= g.t && u < g.t + RPM.shift) ? 0 : throttle(u)
       const now = foot(t), stab = Math.min(1, Math.max(0, now - foot(t - .3)) * 1.6)
-      soot = Math.max(stab, .95 * bite(t), .3 * Math.max(0, (now - .7) / .3), soot * Math.exp(-dt / .45))
+      soot = Math.max(stab, .95 * bite(t), limited(t) ? .45 + .35 * Math.random() : 0, .3 * Math.max(0, (now - .7) / .3), soot * Math.exp(-dt / .45))
       const hx = Math.cos(car.rotation.y), hz = -Math.sin(car.rotation.y)
       const px = at.x + hx * PIPE[0] - hz * PIPE[2], pz = at.z + hz * PIPE[0] + hx * PIPE[2], way = lastPipe && k === lastPipe[2] ? lastPipe : [px, pz]
       sootAcc = soot > .04 ? sootAcc + Math.max(dt * (30 + 60 * soot), Math.hypot(px - way[0], pz - way[1]) * 14) : 0
@@ -154,7 +157,7 @@ export function* filmScene(world) {
   }
   // what the soundtrack needs at film time f, the scene left as it is: { t (the drive's time), s, v, rpm, load (0–1:
   // how hard it pulls, more as the clutch bites), level (0–1: how loud, by the camera's distance from the car), loose (0–1: how far the tail is out),
-  // broke, up (0–1: all of the sound fading in at the start) }
+  // limited (the engine on its rev limiter), broke, up (0–1: all of the sound fading in at the start) }
   function sound(f) {
     f = Math.max(0, Math.min(end, f))
     let k = 0
@@ -162,20 +165,24 @@ export function* filmScene(world) {
     const S = shots[k], t = S.time[0] + (f - starts[k]), { s, v } = D.at(t), p = routeAt(R, s)
     const dist = S.cam ? Math.hypot(S.cam[0] - p.x, S.cam[1] - p.y - (S.sign ?? S.look ? 0 : 1), S.cam[2] - p.z) : S.chase.dist
     // (the tail out: the rear wheels spin, so the engine runs away from the road speed; in the black it fades off)
-    const loose = Math.min(1, Math.abs(slipAt(R, s).slip) / .5), away = Math.max(0, Math.min(1, (end - f) / BLACK))
+    const loose = slipAt(R, s).loose, away = Math.max(0, Math.min(1, (end - f) / BLACK))
     const up = Math.max(0, Math.min(1, f / FADE_IN))
     // the revs: the road speed's, higher while the wheels spin; the clutch kick: up fast with the clutch down, and as it
     // is dropped down again, in a blink to KICK.held and from there back to the road's. Once the car is out of the
     // picture (tOff) they change by less than its slowing for the next bend would have them
-    const road = t => G.rpm(t) * (1 + .45 * Math.min(1, Math.abs(slipAt(R, D.at(t).s).slip) / .5))
+    const road = t => G.rpm(t) * (1 + .45 * slipAt(R, D.at(t).s).loose)
     let rpm = road(t)
     if (t >= tIn && t < tKick) { const u = (t - tIn) / KICK.up; rpm += (KICK.top - rpm) * (1 - (1 - u) ** 2.2) }
     else if (t >= tKick) rpm += (KICK.held - rpm) * bite(t) + (KICK.top - KICK.held) * Math.exp((tKick - t) / .06)
+    // (and out of the corner, the wheels spinning up: a climb to the limiter, held there bouncing (diesel.js limiter), and
+    // a quick drop as they grip)
+    if (t >= tClimb && t < tGrip) { const u = Math.min(1, (t - tClimb) / (tLimit - tClimb)); rpm += (RPM.limit - rpm) * u * u * (3 - 2 * u) }
+    else if (t >= tGrip) rpm += (RPM.limit - rpm) * Math.exp((tGrip - t) / .16)
     const tOff = S.sign ? S.time[0] + S.sign.gone : Infinity
     if (t > tOff) rpm = road(tOff) + (rpm - road(tOff)) * .2
     // (free of the car with the clutch down it runs light; biting, it is loaded past what a wide open throttle does)
     const load = t >= tIn && t < tKick ? .4 : Math.max(throttle(t) + .9 * bite(t), t > tOff ? .4 : 0)
-    return { t, s, v, up, loose, load, rpm: Math.min(RPM.top, rpm), level: Math.min(1, 13 / Math.max(6, dist)) * away, broke: t >= tBreak }
+    return { t, s, v, up, loose, load, rpm: Math.min(RPM.limit, rpm), limited: limited(t), level: Math.min(1, 13 / Math.max(6, dist)) * away, broke: t >= tBreak }
   }
   return { R, D, G, shots, end, car, ride, frame, sound, scrapes: ride.scrapes }
 }
