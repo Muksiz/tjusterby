@@ -10,6 +10,7 @@ import { granite } from '../art/village.js'
 import { ground, conifer, spruceGeometry } from '../art/trees.js'
 import { birch, pine, vapor } from '../art/weather.js'
 import { glide, breathe } from '../art/lens.js'
+import { rain } from '../art/rain.js'
 import {
   T,
   V,
@@ -149,6 +150,7 @@ function blockade(env) {
   const sign = form(gantry, new T.PlaneGeometry(6.2, 2.54), finish(0xffffff, 0.5, 0, { map: board }), 0.16, 6.1, 0.4)
   sign.rotation.y = PI / 2
   slab(gantry, iron, 0.08, 6.1, 0.4, 0.08, 2.6, 6.25)
+  const lens = finish(0x8f8a80, 0.2, 0.3)
   const crew = range(8, (i) => {
     const row = i < 4 ? 0 : 1
     const { machine, drive } = tractor(p, [2, 1, 4, 0, 5, 3, 1, 2][i])
@@ -158,31 +160,16 @@ function blockade(env) {
       3 - (i % 4) * 2.75 - (i % 4 > 2 ? 3.2 : 0) + 0.25 * sin(i * 7),
     )
     machine.rotation.y = 0.16 * sin(i * 5)
-    const glow = [-1, 1].map((s) => {
-      const m = mist(machine, 0xffe3b8, 1.95, 1.437, s * 0.414, 0.5, 0.5, 0)
-      m.material.blending = T.AdditiveBlending
-      return m
-    })
-    const bulbs = []
+    // (their lamps off: it is daytime; the lenses a dull glass, not the model's own glowing one)
     machine.traverse((o) => {
-      if (o.material?.isMeshBasicMaterial && Math.abs(o.position.y - 1.437) < 0.01) bulbs.push(o)
+      if (o.material?.isMeshBasicMaterial && Math.abs(o.position.y - 1.437) < 0.01) o.material = lens
     })
-    const lens = lit(0xffedcf, 1)
-    bulbs.forEach((b) => (b.material = lens))
-    const beam = i < 4 ? light(machine, 0xffe2b4, 0, 2.6, 1.1, 0) : null
-    return { drive, glow, lens, beam }
+    return drive
   })
   for (let i = -7; i < 8; i++) birch(p, i * 9 + 2 * sin(i * 4), 14 + 3 * cos(i * 3), 9 + sin(i))
   for (const x of [-4.2, -10.4]) vapor(env, [x + 1, 2.8, 1.2], 1.3, 0xb9bdbd, 0.035)
-  const lights = [1, 2, 0, 3, 5, 4, 7, 6]
   return (cam, u, t) => {
-    crew.forEach(({ drive, glow, lens, beam }, i) => {
-      drive(0, 0.26)
-      const k = E(u, 0.1 + 0.09 * lights[i], 0.14 + 0.09 * lights[i])
-      lens.color.set(0xffedcf).multiplyScalar(0.12 + 1.35 * k)
-      glow.forEach((m) => (m.material.opacity = 0.24 * k))
-      if (beam) beam.intensity = 4.8 * k
-    })
+    crew.forEach((drive) => drive(0, 0.26))
     glide(cam, [[15, 1.05, 1.5], [-5, 2.5, -1], 38, 0], [[11, 1.5, 0.6], [-5, 2.75, -1], 38, 0], u)
     breathe(cam, t, 0.6)
   }
@@ -412,8 +399,15 @@ function drift(env) {
     for (let i = 0; i < 5; i++) pine(p, x + (i - 2) * w * 0.28, z + sin(i * 3), 6 + 2 * ((i * 0.618) % 1))
   }
   const { car, spin, drive } = cabriolet(p)
+  // The sun's shadow covers only the set's 14 m around its middle, and the car crosses 110 m: the light goes along with
+  // it, or the seats' shadow would switch on as the car drove into that square. It moves in whole shadow texels, so
+  // the shadows' edges hold still.
+  const sun = env.key.position.clone(), texel = (2 * 14) / env.key.shadow.mapSize.x
   return (cam, u, t) => {
     const x = (car.position.x = (u - 0.5) * 110)
+    const follow = Math.round(x / texel) * texel
+    env.key.position.set(sun.x + follow, sun.y, sun.z)
+    env.key.target.position.set(follow, 0, 0)
     car.position.y = deck - 0.4 + 0.004 * cos(t * 19) + 0.008 * sin(t * 4)
     car.position.z = 1.9
     spin(x)
@@ -424,7 +418,8 @@ function drift(env) {
       m.scale.setScalar(3 + 15 * a)
       m.material.opacity = 0.11 * (1 - a) * Math.min(1, a * 8)
     })
-    drive(t, -0.43 * sin(PI * E(u, 0.13, 0.58)))
+    // He turns his head a little towards Sköldvik across the water, away from the camera.
+    drive(t, 0.8 * sin(PI * E(u, 0.12, 0.66)) ** 0.7, 0.03 * E(u, 0.12, 0.4))
     // Linger by the window, then crane out to the whole bay.
     if (u < 0.5) shot(cam, [x + 3.1 - 4 * u, 9.12, 4.35 + u], [x, 8.74, 2.1], 34)
     else {
@@ -562,7 +557,7 @@ function station(env) {
     slab(p, glow, bend(d) + half - 0.08, 1.5, mouth - d, 0.06, 0.14, 0.5)
     if (i < 5) light(p, 0xffc98a, 5, bend(d) + half - 0.5, 1.5, mouth - d)
   })
-  const { train, cars } = trTrain(p)
+  const { train, cars } = trTrain(p, { wires: false })
   const beam = light(train, 0xfff0d0, 26, 2.5, 0.8, 0)
   for (const z of [-12, -28, -44]) light(p, 0xf2f4ea, 9, 2.6, 3.6, z)
   // the nose at z; each car follows the track round the bend
@@ -605,7 +600,8 @@ function station(env) {
   const o = new T.Object3D()
   return (cam, u, t) => {
     second.rotation.z = -(Math.floor(t) / 60) * tau
-    pull(mix(-60, -9, 1 - (1 - u) ** 1.7))
+    // It runs in along the whole platform and stops with every car beside it, the nose past the camera.
+    pull(mix(-40, 12, 1 - (1 - u) ** 1.7))
     treads.forEach((mesh, k) => {
       const way = k === 1 ? -1 : 1
       for (let i = 0; i < 44; i++) {
@@ -881,7 +877,25 @@ function carpark(env) {
   const { car } = auto(p, 0)
   car.position.set(4.05, 0.03, 4)
   car.rotation.y = PI / 2
+  // A steady rain: thick round the camera, thinner over the far end of the car park, splashing on the asphalt and running
+  // off the canopies' front edges (art/rain.js)
+  const lamps = posts.flatMap(([x, z]) => [-1, 1].map((s) => [x + s * 1.4, 7.95, z]))
+  const pour = rain(p, {
+    lamps,
+    lampPower: 0.7,
+    ground: 0.03,
+    boxes: [
+      [-19, 3, 6, 23, 26000],
+      [-32, 32, -22, 6, 22000],
+    ],
+    splashes: [
+      [-18, 4, 6, 18, 5200],
+      [-30, 30, -21, 6, 7000],
+    ],
+    edges: stores.map(([x, w]) => [[x - w * 0.45, -24 + 2.3], [x + w * 0.45, -24 + 2.3], 3.2, Math.round(w * 9)]),
+  })
   return (cam, u, t) => {
+    pour(t, cam)
     glide(cam, [[-11, 2.1, 19], [0, 3.1, -14], 43, 0], [[-6.5, 4.2, 17.5], [2, 2.9, -14], 43, 0], E(u, -0.25, 1.25))
     breathe(cam, t, 0.5)
   }

@@ -508,6 +508,13 @@ function buildBellTower() {
   return g
 }
 
+// the bell tower alone, standing at the origin (the trailer's museum model, cinematics/trailer/reels/diorama.js)
+export function bellTowerModel() {
+  const g = buildBellTower()
+  g.position.set(0, 0, 0)
+  return g
+}
+
 export function cathedral() {
   const g = new THREE.Group()
   g.name = 'cathedral'

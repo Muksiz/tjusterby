@@ -138,6 +138,13 @@ export function routeKit(L, out) {
     // a car park's included: corners.js; not on the E18, points laid where they are or kept as drawn (a.keep: Snigel's
     // forecourt, its ways in and out drawn apart), nor the turning loops)
     roundCorners(pts, lane, ids, i => ids[i] !== 'e18' && !laidPts.has(pts[i]) && !keptPts.has(pts[i]) && ids[i] !== 'loopin' && ids[i] !== 'loopout', { off: L.roadD })
+    // (two pieces meeting at the same point: one point there, not two with lanes of their own, which would step the lane
+    // sideways in no distance at all, a truck's front axle jerked across it; a point laid or kept as drawn stays)
+    for (let i = pts.length - 1; i > 0; i--) {
+      if (Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]) > 1e-6) continue
+      const k = laidPts.has(pts[i]) || keptPts.has(pts[i]) ? i - 1 : i
+      pts.splice(k, 1); lane.splice(k, 1); ids.splice(k, 1)
+    }
     // smooth lane changes at the joins, but not into or out of the E18 or a roundabout (LAID), or a piece of explicit
     // points marked laid (a.laid: they start in the road's lane, the bus station's way in): their lanes are laid out in
     // the points already (lane 0), so blending them with a road's would swing a truck across the carriageway

@@ -1,4 +1,5 @@
-// A house after years on the sea bed: algae and silt over everything, dead windows, sheets gone from the roof.
+// A house some years on the sea bed: algae and silt in patches, dark windows, a sheet or two gone from the roof. Still a
+// home that went under, not a ruin.
 import { T, PI, node, slab, rod, oval, instances, finish, rng, sin, cos } from './workshop.js'
 
 const rot = finish(0x1c211d, 0.95),
@@ -41,9 +42,9 @@ function grow(m) {
         float blot = .55 * n3(sp * .8) + .3 * n3(sp * 2.7) + .15 * n3(sp * 9.);
         float runs = n3(vec3(sp.x * 5., sp.y * .5, sp.z * 5.));
         float bare = dot(diffuseColor.rgb, vec3(.3, .6, .1));
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(bare), .45) * (.42 + .4 * runs);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.035, .06, .03), smoothstep(.42, .62, blot + .16 * (1. - smoothstep(0., 4., vSea.y))) * .88);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.1, .055, .025), smoothstep(.66, .82, runs) * .5);`,
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(bare), .2) * (.72 + .28 * runs);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.035, .06, .03), smoothstep(.55, .75, blot + .14 * (1. - smoothstep(0., 3., vSea.y))) * .6);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.1, .055, .025), smoothstep(.72, .86, runs) * .28);`,
       )
   }
   c.customProgramCacheKey = () => 'sunk'
@@ -58,17 +59,17 @@ export function wreck(h, seed) {
     if (o.name !== 'pane') return
     // what hung and stood in the windows is gone, and some frames hang by a nail
     o.children.slice(o.userData.bare).forEach((c) => (c.visible = false))
-    if (rand() < 0.35) o.children[2].rotation.z = 0.25 - 0.5 * rand()
-    if (rand() < 0.3) for (const a of [0.14, -0.2]) slab(o, timber, 0, a * 1.6, 0.08, 1.7, 0.17, 0.03).rotation.z = a
+    if (rand() < 0.15) o.children[2].rotation.z = 0.12 - 0.24 * rand()
+    if (rand() < 0.1) for (const a of [0.14, -0.2]) slab(o, timber, 0, a * 1.6, 0.08, 1.7, 0.17, 0.03).rotation.z = a
   })
   h.traverse((o) => {
     if (!o.isMesh) return
     o.material = o.material.isMeshBasicMaterial ? rot : grow(o.material)
   })
-  // sheets torn off the roof, the rafters showing
+  // a sheet torn off the roof, the rafters showing, on one side only
   const slope = Math.atan2(4.1, 3.6)
-  for (const s of [-1, 1])
-    for (let k = 0; k < 2; k++) {
+  for (const s of [seed % 2 ? 1 : -1])
+    for (let k = 0; k < 1; k++) {
       const a = 1.1 + 1.3 * rand(),
         z = (k ? 1 : -1) * (1 + 1.9 * rand())
       const gap = node(h, s * a, 7.6 - a * Math.tan(slope) + 0.19, z)
@@ -106,8 +107,8 @@ export function wreck(h, seed) {
     at.setXYZ(i, at.getX(i) * (1 - 0.85 * y * y) + 0.09 * sin(y * 5), y * (1 - 0.3 * y), 0.5 * y * y)
   }
   blade.computeVertexNormals()
-  instances(h, blade, weed, 130, (o, i) => {
-    const ridge = i < 60
+  instances(h, blade, weed, 80, (o, i) => {
+    const ridge = i < 20
     const x = ridge ? (rand() - 0.5) * 3 : (rand() - 0.5) * 7.4
     o.position.set(x, ridge ? 7.6 - Math.abs(x) * Math.tan(slope) + 0.1 : 0.2, ridge ? (rand() - 0.5) * 8.4 : 4.15)
     o.rotation.set(0.25 * (rand() - 0.5), 0.6 + 0.9 * rand(), 0.4 * (rand() - 0.5))

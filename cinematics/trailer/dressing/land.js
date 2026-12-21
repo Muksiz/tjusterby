@@ -297,20 +297,11 @@ function feast(p, env) {
 
 function carpark(p, env) {
   const rand = rng(44)
-  // more cars in their bays. Nothing stands in front of the stores, as in the game
-  for (const [i, [bay, z]] of [
-    [-10, 4.6],
-    [-6, -7.6],
-    [-3, -7.6],
-    [3, -7.6],
-    [7, 4.6],
-    [9, -7.6],
-    [-12, -7.6],
-  ].entries()) {
-    const { car } = auto(p, i + 1, i % 3 === 2 ? 'golf' : 'saloon')
-    car.position.set(bay * 2.7 + 1.35, 0.03, z)
-    car.rotation.y = PI / 2 + 0.03 * sin(i * 5)
-  }
+  // one more car, left across two bays at a slant by someone in a hurry (the scene's own is parked properly). Nothing
+  // stands in front of the stores, as in the game
+  const { car } = auto(p, 3, 'saloon')
+  car.position.set(-4 * 2.7 + 0.2, 0.03, -7.1)
+  car.rotation.y = PI / 2 + 0.42
   // manholes and grit
   for (let i = 0; i < 9; i++) drum(p, iron, -18 + rand() * 36, 0.031, -12 + rand() * 24, 0.34, 0.006)
   stones(p, [-24, 24, -19, 16], 700, { r: 0.018, color: 0x55565a, y: 0.02 })
@@ -403,8 +394,11 @@ function googol(p, env) {
   tri.moveTo(-0.62, 0)
   tri.lineTo(0.62, 0)
   tri.lineTo(0, 1.07)
-  form(warn, new T.ShapeGeometry(tri), finish(0xb4261a, 0.6, 0, { side: T.DoubleSide }), 0, 1.6, 0)
-  form(warn, new T.ShapeGeometry(tri), finish(0xe8b81c, 0.6, 0, { side: T.DoubleSide }), 0, 1.76, 0.008).scale.setScalar(0.68)
+  // (a plate 3 cm thick, red, its yellow face on the front only and its back plain grey, as a road sign's: two
+  // double-sided faces a few millimetres apart flickered through each other from behind)
+  form(warn, new T.ExtrudeGeometry(tri, { depth: 0.03, bevelEnabled: false }), finish(0xb4261a, 0.6), 0, 1.6, -0.03)
+  form(warn, new T.ShapeGeometry(tri), finish(0xe8b81c, 0.6, 0, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 0, 1.76, 0.002).scale.setScalar(0.68)
+  form(warn, new T.ShapeGeometry(tri), finish(0x8d9093, 0.7, 0.3, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 0, 1.6, -0.032).rotation.y = PI
   warn.rotation.y = -PI / 2
   for (let i = 0; i < 18; i++) {
     const x = -50 + i * 3 + (i > 8 ? 30 : 0)

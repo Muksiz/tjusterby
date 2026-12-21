@@ -22,8 +22,9 @@ function paint(c, g, f) {
 
 // The road in winter: dark asphalt in the two wheel paths of each lane, packed snow between and at the edges, the
 // yellow dashed centre line (3 m line, 9 m gap) and white edge lines half buried. One tile is 7.4 m wide (u) and 12 m
-// long (v), drawn 512 x 1024; it tiles along v
-export function roadTexture() {
+// long (v), drawn 512 x 1024; it tiles along v. `snow` (packed) lays more snow over it, the wheel paths still darkest (the
+// trailer's night drive)
+export function roadTexture({ snow: packed = 0 } = {}) {
   const W = 512, H = 1024, [c, g] = canvas(W, H)
   const sideAt = x => (x / W) * 7.4 - 3.7 // metres from the centre line, + to the left of travel
   const yM = y => (y / H) * 12
@@ -35,7 +36,7 @@ export function roadTexture() {
     let r = 44 + grain, gg = 46 + grain, b = 52 + grain
     // mostly bare, wet-dark asphalt: packed snow only in patches, along the edges and a little between the wheel
     // paths, broken up so it never forms long rails
-    let cover = -.35 + .9 * fbm2(x * .018, y * .006, 4, 4) + .35 * fbm2(x * .07, y * .05, 3, 5)
+    let cover = -.35 + packed + .9 * fbm2(x * .018, y * .006, 4, 4) + .35 * fbm2(x * .07, y * .05, 3, 5)
     let between = 0
     for (const tr of tracks) between = Math.max(between, 1 - Math.abs(s - tr) / .34)
     cover -= between * .5 // the wheel paths are clear

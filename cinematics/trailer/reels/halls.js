@@ -1,10 +1,14 @@
-// Great rooms with nobody in them: Borgå's swimming hall at night, the warm baths beyond it, and Näste's board.
+// Great rooms with nobody in them: Borgå's swimming hall at night, a garden pool on a summer evening, and Näste's board.
 import { T, V, E, PI, tau, sin, cos, rng, range, node, slab, oval, drum, rod, hoop, form, light, lit, finish, surfaceMat, bitmap, instances, shot, type, mix, glass, steel, iron, brass, walnut } from '../art/workshop.js'
-import { glaze, pane, column, outline, circle, deck, ribbon, arcade, pond, caustics, handrail, dim, sunbeam } from '../art/bath.js'
+import { woods } from '../art/weather.js'
+import { glaze, pane, column, circle, deck, ribbon, pond, caustics, handrail, dim, sunbeam } from '../art/bath.js'
 import { gloss, mood, moon } from '../art/dream.js'
 import { nasteLogo } from '../art/nasteLogo.js'
 import { throne } from '../art/table.js'
-import { spruceGeometry, conifer } from '../art/trees.js'
+import { spruceGeometry, conifer, ground, birch, pine } from '../art/trees.js'
+import { house, logSauna } from '../art/village.js'
+import { auto } from '../art/transport.js'
+import { fence, flagpole, shrub } from '../art/kit.js'
 import { breathe } from '../art/lens.js'
 
 const path = (...points) => new T.CatmullRomCurve3(points.map((v) => V(...v)))
@@ -124,21 +128,55 @@ function simhall(env) {
   // the great window, and the night behind it
   for (let i = 0; i <= 10; i++) slab(p, iron, -12.4 + i * 2.48, (low + roof) / 2, end, 0.13, roof - low, 0.3)
   for (const y of [low + 0.1, low + 4, low + 8, roof - 0.1]) slab(p, iron, 0, y, end, 24.8, 0.13, 0.26)
-  slab(p, finish(0x35506a, 1), 0, low - 0.6, end - 60, 400, 1, 119)
-  const rand = rng(61)
+  // Outside, a summer night: dark grass, a road along the hall with sodium lamps and a car going by, houses with a
+  // window or two lit, and the woods, spruce and birch, under the moon.
+  const night = rng(61)
+  slab(p, finish(0x17241a, 1), 0, low - 0.6, end - 60, 400, 1, 119)
+  const road = end - 16
+  slab(p, finish(0x1d1f23, 0.6), 0, low - 0.08, road, 400, 0.04, 7)
+  for (const z of [road - 3.4, road + 3.4]) slab(p, finish(0x6a6a66, 0.9), 0, low - 0.04, z, 400, 0.08, 0.3)
+  for (let x = -120; x < 120; x += 6) slab(p, finish(0xd8d2b8, 0.6), x, low - 0.055, road, 3, 0.005, 0.12)
+  slab(p, finish(0x26292c, 0.8), 0, low - 0.07, road + 5.2, 400, 0.04, 2)
+  for (let x = -60; x <= 60; x += 24) {
+    drum(p, iron, x, low + 4, road - 4.6, 0.07, 8)
+    rod(p, iron, 0.04, [x, low + 7.9, road - 4.6], [x, low + 8, road - 2.6])
+    const head = slab(p, lit(0xffb35a, 2.2), x, low + 7.92, road - 2.5, 0.5, 0.12, 0.25)
+    head.castShadow = false
+    light(p, 0xff9a40, 24, x, low + 7.6, road - 2.5)
+  }
+  const passing = auto(p, 2)
+  passing.car.rotation.y = 0
+  const beam = new T.SpotLight(0xfff0d0, 60, 40, 0.5, 0.6, 1.4)
+  beam.position.set(2.1, 0.65, 0)
+  passing.car.add(beam, beam.target)
+  beam.target.position.set(12, -0.6, 0)
+  for (const [x, z, i, on] of [[-34, -84, 0, true], [-12, -90, 2, false], [14, -86, 1, true], [40, -92, 3, true]]) {
+    const h = house(p, x, z, i, on)
+    h.position.y = low - 0.1
+    h.rotation.y = night() * 0.4 - 0.2
+  }
   for (const k of [1, 4, 8])
-    instances(p, spruceGeometry(k), conifer, 90, (o) => {
-      o.position.set((rand() - 0.5) * 150, low - 0.3, end - 24 - rand() * 60)
-      o.scale.setScalar(5 + rand() * 6)
-      o.rotation.y = rand() * tau
-      return new T.Color().setScalar(0.5 + 0.3 * rand())
+    instances(p, spruceGeometry(k), conifer, 70, (o) => {
+      o.position.set((night() - 0.5) * 160, low - 0.3, end - 52 - night() * 50)
+      o.scale.setScalar(4 + night() * 4.5)
+      o.rotation.y = night() * tau
+      return new T.Color().setScalar(0.45 + 0.3 * night())
     }).castShadow = false
+  for (let i = 0; i < 16; i++) {
+    const b = birch(p, (night() - 0.5) * 120, end - 48 - night() * 40, 7 + night() * 4)
+    b.position.y = low - 0.3
+  }
   moon(p, 22, 25, -230, 7, 0xdfe8f4, 0.12, 0x53688c)
   light(p, 0x6f9fd8, 70, 0, 4.5, end + 9)
 
   const eyes = path([0.9, 1.75, 9.6], [0.35, 1.7, 3.2], [0, 1.68, -2.4], [-0.1, 1.74, -5.6], [-0.2, 1.95, -7.5])
   const looks = path([0, 2.9, 0], [0, 1.9, -8], [0, 0.9, -18], [0.4, -1.3, -24], [1, -2.1, -27])
   return (cam, u, t) => {
+    // the car goes by, left to right
+    // (u runs over the shot's 4.75 s: from 40 m left to 27 m right of the middle, at about 50 km/h)
+    const along = -40 + 67 * u
+    passing.car.position.set(along, low - 0.06, road + 1.7)
+    passing.spin(along)
     const go = E(u, 0.04, 0.24)
     for (const { d, s } of doors) d.position.x = s * 1.36 * go
     const k = mix(u, E(u), 0.6)
@@ -163,57 +201,91 @@ function daylight(env) {
   return p
 }
 
-// A pool that winds away between columns, with the evening sun coming in through a row of arches.
+// A pool in someone's back garden in Finland on a summer evening: tiled blue, a deck of boards round it, the lawn, the
+// house beyond with its glazed porch, the log sauna by the birches, the pennant on its pole. The camera glides low over
+// the water towards the house.
 function solbad(env) {
-  const p = daylight(env)
-  const ivory = glaze(0xeee3c4, 0.2, { joint: 0.7 })
-  const floor = glaze(0xe9dcba, 0.3, { joint: 0.72, rough: 0.22 })
-  const jade = glaze(0x3fa58d, 0.2, { joint: 0.72 })
-  const W = 9, H = 4.6
-  const hall = [[-W, 9], [W, 9], [W, -30], [-W, -30]].map(([x, z]) => V(x, 0, z))
-  const water = outline([[-2.2, 4.6], [1.8, 3.6], [3.4, 0], [1.5, -4], [3.8, -8.5], [6.4, -13], [4.2, -19], [0.2, -24], [-4.4, -21], [-2.6, -15], [-4.8, -9.5], [-3.2, -4], [-5, 1]])
-  const isle = outline([[-0.6, -8], [1.1, -10], [1.6, -13.5], [-0.2, -15.4], [-1.3, -12.4]], 90)
-  deck(p, floor, 0, hall, [water])
-  deck(p, floor, 0, isle)
-  for (const line of [water, isle]) {
-    ribbon(p, ivory, line, -0.34, 0)
-    ribbon(p, jade, line, -1.5, -0.34)
-    form(p, new T.TubeGeometry(new T.CatmullRomCurve3(line.slice(0, -1), true), 260, 0.035, 8, true), finish(0xf4ead0, 0.25), 0, -0.012, 0)
+  const p = env.set('amber', 'none', 26)
+  // (the woods beyond the gardens, as the other summer scenes have them; without their ground, which would fill the pool)
+  woods(p, rng(31), 70, false)
+  mood(env, 'golden', 0.006)
+  env.bloom = 0.05
+  const tile = glaze(0x6fb8cf, 0.2, { joint: 0.7 })
+  const coping = glaze(0xe8e2d4, 0.5, { joint: 0.75, rough: 0.6 })
+  const boards = surfaceMat(0x9a7350, 'oak', 1, 0.9, 0.006)
+  // the lawn, round the deck; the deck, round the pool
+  const square = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(([x, z]) => V(x, 0, z))
+  deck(p, ground(0x4f6b2a, 0x6f8a3a, 0x9a9a5a), 0, square(-220, 40, 220, -150), [square(-6.2, 1.5, 6.2, -14.5)])
+  const top = deck(p, boards, 0.14, square(-6.2, 1.5, 6.2, -14.5), [rounded(4.4, 9.6, 0.7, 0, -6.5)])
+  top.receiveShadow = true
+  // (the gaps between the boards, stopping at the pool's edge)
+  const gap = finish(0x6a4a30, 0.95)
+  for (let x = -6.1; x <= 6.1; x += 0.145) {
+    if (Math.abs(x) > 2.3) slab(p, gap, x, 0.142, -6.5, 0.012, 0.004, 15.9)
+    else for (const [z0, z1] of [[1.5, -1.62], [-11.38, -14.5]]) slab(p, gap, x, 0.142, (z0 + z1) / 2, 0.012, 0.004, z0 - z1)
   }
-  pane(p, jade, 0, -1.5, -10, 18, 40, 'y')
-  pond(env, p, 0, -0.2, -10, 17.8, 38, { tint: 0x0f7560, body: 0.4 })
-  pane(p, glaze(0xf0e4c2, 0.2, { joint: 0.76, rough: 0.85 }), 0, H, -10.5, 18, 39, 'y')
-  pane(p, lit(0xffe9b8, 1.1), -W - 5, 3, -10, 60, 12, 'x').castShadow = false
-  pane(p, ivory, W, H / 2, -10.5, 39, H, 'x')
-  pane(p, ivory, 0, H / 2, 9, 18, H)
-  // the sunny side
-  const side = arcade(p, ivory, 39, H, range(8, (i) => [3.2 + i * 4.7, 1.15, 2.3]), 0.5)
-  side.rotation.y = PI / 2
-  side.position.set(-W - 0.45, 0, 9)
-  // a doorway at the far end, into a brighter room
-  const back = arcade(p, ivory, 18, H, [[5.2, 1.5, 1.9]], 0)
-  back.position.set(-W, 0, -30.4)
-  pane(p, finish(0xf3e2b4, 0.9, 0, { emissive: 0xf0d490, emissiveIntensity: 0.65 }), -3.8, 2, -33, 8, 6)
-  light(p, 0xffdf9c, 20, -3.8, 2.4, -31.6)
-  for (const [x, z, r] of [[-6.4, -2.4, 0.5], [5.7, -3.6, 0.5], [0.2, -11.8, 0.56], [-6.7, -13, 0.5], [7.5, -14.5, 0.5], [5.9, -23.4, 0.5], [-6.4, -24, 0.5]]) {
-    column(p, ivory, x, 0, z, r, H)
-    column(p, jade, x, 0, z, r + 0.012, 0.2)
+  slab(p, finish(0x6a4a30, 0.9), 0, 0.07, 1.5, 12.4, 0.14, 0.06)
+  // the pool: tiled walls and floor, a stone edge, steps in at the near end, a ladder at the far
+  const pool = rounded(4.4, 9.6, 0.7, 0, -6.5)
+  ribbon(p, tile, pool, -1.4, 0.14)
+  pane(p, tile, 0, -1.4, -6.5, 4.4, 9.6, 'y')
+  form(p, new T.TubeGeometry(new T.CatmullRomCurve3(pool.slice(0, -1), true), 240, 0.09, 8, true), coping, 0, 0.16, 0).scale.y = 0.45
+  for (let i = 0; i < 3; i++) slab(p, coping, 0, -0.28 - i * 0.3, -2.0 - i * 0.34, 4.2, 0.08, 0.34)
+  handrail(p, 1.3, 0.15, -11.1, PI)
+  pond(env, p, 0, -0.1, -6.5, 4.6, 9.8, { tint: 0x1d7f97, body: 0.38, swell: 0.6 })
+  caustics(env, p, 0, -1.38, -6.5, 4.2, 9.4, 'y', 0.32, 0xd8f6ff)
+  for (const s of [-1, 1]) caustics(env, p, s * 2.17, -0.7, -6.5, 9, 1.3, 'x', 0.18, 0xd8f6ff)
+  // two loungers and a parasol on the deck, a towel left on one
+  for (const [x, z] of [[4.1, -4], [4.1, -7.4]]) {
+    const l = node(p, x, 0.14, z)
+    slab(l, finish(0xe9e4da, 0.6), 0, 0.32, 0.3, 0.7, 0.06, 1.5)
+    const back = slab(l, finish(0xe9e4da, 0.6), 0, 0.55, -0.62, 0.7, 0.06, 0.6)
+    back.rotation.x = -0.75
+    for (const [a, b] of [[-0.3, 0.9], [0.3, 0.9], [-0.3, -0.5], [0.3, -0.5]]) slab(l, steel, a, 0.15, b, 0.04, 0.3, 0.04)
   }
-  // broad steps down into the near end
-  for (let i = 0; i < 4; i++) slab(p, ivory, -3.5 + i * 0.12, -0.36 - i * 0.28, 1.6 + i * 0.1, 2.2 + i * 0.7, 0.28, 2.6 - i * 0.2, 0.03)
-  handrail(p, 3.5, 0, 0.2, -PI / 2)
-  sunbeam(p, 0xffd79a, 8, [-34, 11, 5], [0, 0, -11], 23)
-  for (const z of [0, -17]) light(p, 0xffe6b8, 5, 4, 2.6, z)
-  caustics(env, p, W - 0.03, 2.3, -11, 30, 4, 'x', 0.3)
-  caustics(env, p, 0, H - 0.02, -9, 14, 30, 'y', 0.16)
-  caustics(env, p, 0, -1.48, -9, 14, 32, 'y', 0.26, 0xbdf5cf)
-  const eyes = path([2.2, 2.35, 7.6], [0.6, 1.75, 3.4], [-0.9, 1.25, -1.4], [-1.9, 0.95, -5.4])
-  const looks = path([0.2, 0.6, -5], [0.6, 0.7, -10], [1, 0.95, -15], [-1.4, 1.1, -22])
+  slab(p, finish(0x2f6a9a, 0.9), 4.1, 0.51, -3.8, 0.66, 0.02, 0.9)
+  const parasol = node(p, 4.6, 0.14, -5.7)
+  drum(parasol, finish(0xd9d3c4, 0.5), 0, 1.15, 0, 0.025, 2.3)
+  const shade = form(parasol, new T.ConeGeometry(1.5, 0.45, 8, 1, true), finish(0xe7dcc2, 0.9, 0, { side: T.DoubleSide }), 0, 2.2, 0)
+  shade.castShadow = true
+  // the house, its sauna and garden: Finnish wood, birches, the fence and the pennant
+  const home = house(p, 0.5, -23, 2, true)
+  home.rotation.y = PI / 2
+  // (the rooms behind its windows in the evening: warm walls and a lamp somewhere, not the night's black glass)
+  const room = finish(0x8a7458, 0.4, 0, { emissive: 0x6a4a2a, emissiveIntensity: 0.9 })
+  home.traverse((o) => {
+    if (o.name === 'window' && !o.material.isMeshBasicMaterial) o.material = room
+  })
+  logSauna(p, -10.5, -12)
+  // the neighbours' over the fence
+  house(p, -26, -30, 4).rotation.y = PI / 2 + 0.2
+  house(p, 27, -36, 1).rotation.y = PI / 2 - 0.15
+  const pole = flagpole(p, 8.5, -15, 9)
+  fence(p, [-14, 6], [-14, -34], { h: 1.1, m: finish(0xc9c2b2, 0.8) })
+  fence(p, [14, 6], [14, -34], { h: 1.1, m: finish(0xc9c2b2, 0.8) })
+  for (const [x, z, h] of [[-9, -2, 11], [-12, -7, 13], [-8.5, -17.5, 12], [10.5, -8, 12], [11.5, -2, 10], [-12.5, -24, 14], [9, -26, 13]]) birch(p, x, z, h)
+  for (let i = 0; i < 14; i++) pine(p, -30 + i * 4.6 + 2 * sin(i * 3.1), -38 - 3 * cos(i * 2.3), 13 + 4 * sin(i * 1.7))
+  for (const [x, z] of [[-6.6, -16], [-3, -19], [6.8, -20], [-7.5, 2.5], [7.8, 1]]) shrub(p, x, z, 0.8)
+  const eyes = path([0.9, 1.45, 4.2], [0.4, 1.05, 0.6], [-0.3, 0.9, -3], [-0.6, 1.0, -6])
+  const looks = path([0, 0.4, -5], [0, 0.6, -10], [0.3, 1.2, -16], [0.5, 2.2, -23])
   return (cam, u, t) => {
+    pole.userData.wave?.(t)
+    pole.children.forEach((o) => o.userData.wave?.(t))
     const k = mix(u, E(u), 0.35)
     shot(cam, eyes.getPoint(k).toArray(), looks.getPoint(k).toArray(), 54)
     breathe(cam, t, 1.3)
   }
+}
+// a rectangle w by d with rounded corners (radius r), centred on (x, z), as a closed line
+function rounded(w, d, r, x, z, n = 12) {
+  const pts = []
+  for (const [cx, cz, a0] of [[w / 2 - r, -d / 2 + r, -PI / 2], [w / 2 - r, d / 2 - r, 0], [-w / 2 + r, d / 2 - r, PI / 2], [-w / 2 + r, -d / 2 + r, PI]])
+    for (let i = 0; i <= n; i++) {
+      const a = a0 + ((PI / 2) * i) / n
+      pts.push(V(x + cx + r * cos(a), 0, z + cz + r * sin(a)))
+    }
+  pts.push(pts[0].clone())
+  return pts
 }
 
 // A round bath under an open eye in the dome.
@@ -268,7 +340,7 @@ function emblem(p, x, y, z, w) {
   return form(p, new T.PlaneGeometry(w, w / aspect), new T.MeshBasicMaterial({ map, transparent: true }), x, y, z)
 }
 
-// Thirteen chairs round a ring, and a light for each one who has not come.
+// Thirteen empty chairs round a ring, and a candle lit before each of them.
 function styrelse(env) {
   const p = env.set('room', 'inside')
   mood(env, 'late', 0.012)
@@ -358,16 +430,10 @@ function styrelse(env) {
   const wick = (x, y, z, s, on) => flames.push({ x, y, z, s, on })
   seats.forEach((a, i) => {
     rod(p, inlay, 0.008, [1.36 * sin(a), 0.005, 1.36 * cos(a)], [2.7 * sin(a), 0.005, 2.7 * cos(a)])
-    const chief = i === 6
     const c = throne(tall, 4.62 * sin(a), 4.62 * cos(a), a + PI)
     c.traverse((o) => {
       if (o.material?.color?.getHex() === 0x6a2422) o.material.color.setHex(0x173a7c)
     })
-    if (chief) {
-      c.scale.set(1.35, 1.9, 1.35)
-      c.position.y = 0.66
-      c.position.z -= 0.2
-    }
     // a place each: the agenda, a plate with no name, a small glass of oil, a candle
     const q = node(table, 3.52 * sin(a), 0, 3.52 * cos(a))
     q.rotation.y = a
@@ -421,10 +487,8 @@ function styrelse(env) {
   return (cam, u, t, beat) => {
     const open = E(u, -0.06, 0.16)
     for (const { leaf, s } of leaves) leaf.rotation.y = s * 1.75 * open
-    // Everything but the sign goes out on the last beat, as the bass comes in.
-    const out = 1 - E(u, 0.95, 0.985)
     flames.forEach(({ x, y, z, s, on }, i) => {
-      const k = (on < 0 ? 1 : E(u, on, on + 0.035)) * out
+      const k = on < 0 ? 1 : E(u, on, on + 0.035)
       o.position.set(x + 0.004 * sin(t * 5 + i), y + 0.01, z)
       o.scale.set(0.013 * s * k, 0.034 * s * k * (1 + 0.16 * sin(t * 11 + i * 7)), 0.013 * s * k)
       o.updateMatrix()
@@ -432,12 +496,13 @@ function styrelse(env) {
     })
     fire.instanceMatrix.needsUpdate = true
     const swell = 1 + 0.5 * E(u, 0.6, 0.94)
-    aura.intensity = mix(4, 26 * swell, out)
-    for (const l of sconces) l.intensity = 9 * out
-    crown.intensity = 42 * mix(0.04, 1, out)
-    halo.material.color.set(0x4f9bff).multiplyScalar(0.8 * out + 0.05)
-    sign.material.color.setScalar(0.35 + 0.75 * out)
-    warm.forEach((l, i) => (l.intensity = 2 * E(u, 0.22 + 0.1 * (i % 2), 0.6) * out * (1 + 0.06 * sin(t * 12 + i * 3))))
+    // (lit to the end: the cut takes it, not a fade)
+    aura.intensity = 26 * swell
+    for (const l of sconces) l.intensity = 9
+    crown.intensity = 42
+    halo.material.color.set(0x4f9bff).multiplyScalar(0.85)
+    sign.material.color.setScalar(1.1)
+    warm.forEach((l, i) => (l.intensity = 2 * E(u, 0.22 + 0.1 * (i % 2), 0.6) * (1 + 0.06 * sin(t * 12 + i * 3))))
     // One slow step to a beat.
     const k = mix(u, E(u), 0.25)
     const eye = eyes.getPoint(k), step = 1 - E(u, 0.8, 1)

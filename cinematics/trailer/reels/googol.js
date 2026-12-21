@@ -180,7 +180,10 @@ function driveBy(env) {
   const { cabin, steerPivot, spots, mats, body } = car.userData
   car.userData.dice.scale.setScalar(0.72)
   for (const s of spots) s.removeFromParent()
-  mats.head_l.emissiveIntensity = 1
+  // Daylight: dipped lamps that don't bloom, and glass that keeps the sun as a sheen, not a flash in the window.
+  mats.head_l.emissiveIntensity = 0.35
+  mats.glass.roughness = 0.22
+  mats.glass.envMapIntensity = 0.7
   // his window is down
   body.traverse((o) => {
     if (o.material !== mats.glass || o.geometry.index || o.geometry.attributes.position.count < 600) return

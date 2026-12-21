@@ -181,20 +181,19 @@ function feast(env) {
   }
 }
 
-// The council votes yes. One green light after the other, and the chairs turn to listen.
+// The council's empty chairs turn to listen.
 function chamber(env) {
   const { p } = boardroom(env)
   const seats = range(7, (i) => {
     const c = throne(p, (i - 3) * 0.8, -1.12 - 0.05 * Math.abs(i - 3))
     return c
   })
-  const mics = range(7, (i) => {
+  for (let i = 0; i < 7; i++) {
     const m = node(p, (i - 3) * 0.8, 0, -0.55)
     drum(m, iron, 0, 0.012, 0, 0.05, 0.024)
     tube(m, black, 0.005, [0, 0.02, 0], [0, 0.18, -0.01], [0, 0.26, -0.07], [0, 0.28, -0.14])
     oval(m, black, 0, 0.281, -0.16, 0.016, 0.016, 0.026)
-    return hoop(m, lit(0x5dd88a, 1.5), 0, 0.28, -0.135, 0.016, 0.004)
-  })
+  }
   for (let i = -3; i <= 3; i++) {
     const name = slab(p, cream, i * 0.8, 0.04, -0.36, 0.2, 0.07, 0.008)
     name.rotation.x = -0.35
@@ -216,7 +215,6 @@ function chamber(env) {
   const seconds = 6.78
   return (cam, u, t) => {
     const s = u * seconds
-    mics.forEach((m, i) => (m.visible = u > 0.03 + 0.03 * i))
     seats.forEach((c, i) => {
       c.rotation.y = 0.5 * E(u, 0.04 + 0.04 * i, 0.3 + 0.04 * i) * Math.sign(3.2 - i)
     })

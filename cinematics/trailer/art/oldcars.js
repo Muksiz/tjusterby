@@ -15,10 +15,29 @@ const models = Object.fromEntries(
   ]),
 )
 
+// The game's Volvo has a stub of grey tube for an exhaust under its back bumper; the trailer draws a pipe of its own
+// (trimmings), so the stub's triangles come out of the model here.
+function without(g, inside) {
+  const flat = g.index ? g.toNonIndexed() : g
+  const at = flat.attributes.position, keep = []
+  for (let i = 0; i < at.count; i += 3) {
+    const x = (at.getX(i) + at.getX(i + 1) + at.getX(i + 2)) / 3, y = (at.getY(i) + at.getY(i + 1) + at.getY(i + 2)) / 3, z = (at.getZ(i) + at.getZ(i + 1) + at.getZ(i + 2)) / 3
+    if (!inside(x, y, z)) keep.push(i, i + 1, i + 2)
+  }
+  const out = new T.BufferGeometry()
+  for (const [name, a] of Object.entries(flat.attributes)) {
+    const arr = new a.array.constructor(keep.length * a.itemSize)
+    keep.forEach((j, n) => arr.set(a.array.subarray(j * a.itemSize, (j + 1) * a.itemSize), n * a.itemSize))
+    out.setAttribute(name, new T.BufferAttribute(arr, a.itemSize, a.normalized))
+  }
+  return out
+}
+models.volvo.rest = without(models.volvo.rest, (x, y, z) => x < -2.0 && y < 0.34 && z > 0.5 && z < 0.8)
+
 // Front and rear axle (x) and the outside of the tyres (z), for the hub caps.
 const wheels = { volvo: [1.45, -1.22, 0.89], lada: [1.5, -0.87, 0.81], golf: [1.2, -1.2, 0.86], yank: [1.85, -1.17, 0.88] }
 const chrome = finish(0xaeb4b8, 0.3, 0.85)
-const plates = { volvo: 'TJU-740', lada: 'RAG-21', golf: 'BOR-18', yank: 'USA-59' }
+const plates = { volvo: 'TJU-745', lada: 'RAG-21', golf: 'BOR-18', yank: 'USA-59' }
 
 // How far out the body is at (x, y): the trim has to lie on a model we did not draw.
 const surfaces = {}
@@ -74,7 +93,12 @@ function trimmings(car, name, color) {
     plate.rotation.y = (s * PI) / 2
     plate.castShadow = false
   }
-  drum(car, iron, min.x + 0.05, 0.25, 0.5, 0.045, 0.3, 'x')
+  // The exhaust: a silencer under the boot floor, and from it a thin pipe, rust-dark and sooty, that dips a little and
+  // ends just inside the bumper's line, its open end black.
+  const rust = finish(0x2a221d, 0.95, 0.1)
+  drum(car, rust, min.x + 1.05, 0.28, 0.6, 0.075, 0.5, 'x')
+  rod(car, rust, 0.024, [min.x + 0.8, 0.27, 0.62], [min.x + 0.02, 0.21, 0.65])
+  drum(car, finish(0x0b0a0a, 1), min.x + 0.021, 0.21, 0.65, 0.02, 0.006, 'x')
 }
 
 // `night` lights the lamps and puts a soft glow round them.

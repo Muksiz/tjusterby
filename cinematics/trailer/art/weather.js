@@ -59,7 +59,7 @@ const normal = (() => {
   return texture
 })()
 
-function woods(world, rand, distance, winter) {
+export function woods(world, rand, distance, winter) {
   const band = node(world, 0, 0, -distance)
   for (const shape of spruces) {
     instances(band, shape, conifer, 420, (o) => {

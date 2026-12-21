@@ -2,6 +2,7 @@ import { T, node, form, finish, slab, oak, brass, shot } from './workshop.js'
 
 // An id must not be the name of a set: these are matched first.
 export const pictures = [
+  'greenm5', 'silage', 'bluesupra', 'skoldvik', 'pendolino', 'datacentre', 'volvo745', 'bloodcruise', 'gupimast', 'tanker',
   'buoy', 'perch', 'tower', 'winter', 'tractor',
   'moose', 'rowboat', 'smokesauna', 'coffee', 'postboxes', 'cows', 'bay', 'bicycle', 'icefishing', 'redmoon',
   'riverhouses', 'cathedral', 'oldstreet', 'oldbridge', 'snowtown', 'lakeisland', 'haybarn', 'kitchen',

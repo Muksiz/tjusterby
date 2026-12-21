@@ -9,8 +9,8 @@ paint.anisotropy = 8
 export async function loadPainting() {
   const loader = new T.ImageLoader()
   const [a, b] = await Promise.all([
-    loader.loadAsync(new URL('./paintings/bribes-clean.jpg', import.meta.url).href),
-    loader.loadAsync(new URL('./paintings/bribes-depth.jpg', import.meta.url).href),
+    loader.loadAsync(new URL('./paintings/council.jpg', import.meta.url).href),
+    loader.loadAsync(new URL('./paintings/council-depth.jpg', import.meta.url).href),
   ])
   paint.image = a
   near.image = b
