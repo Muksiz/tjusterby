@@ -2,7 +2,7 @@
 // Tjusterbyvägen, right onto Storkärrsvägen and into the farm's drive, its speeds, gears and shots.
 import './canvas-stub.js'
 import { afterAll, describe, expect, test } from 'bun:test'
-import { TJ_SIGN, streetPath, filmRoute, drive, gearbox, filmShots, routeAt, sNear, timeAt, LEGS, SPEED, GEARS, RPM, BREAK_SHORT, HOLD } from '../src/film/route.js'
+import { TJ_SIGN, streetPath, filmRoute, drive, gearbox, filmShots, routeAt, sNear, timeAt, wheelTracks, halfBumps, LEGS, SPEED, GEARS, RPM, BREAK_SHORT, HOLD, MAX_STEER } from '../src/film/route.js'
 import { HOMESTEAD } from '../src/world/homestead.js'
 import { mainMap, restoreMap } from './mainmap.js'
 
@@ -50,7 +50,7 @@ describe('the film', () => {
     // (and it cruises in top gear well under the top revs)
     expect(G.rpm(D.t[D.v.indexOf(Math.max(...D.v))])).toBeLessThan(RPM.up + 100)
   })
-  test("the turn onto Tjusterbyvägen: Tjusterby's small sign in the corner, the car between it and the camera, then the camera easing in on it", () => {
+  test("the turn onto Tjusterbyvägen: Tjusterby's small sign in the corner, the car between it and the camera, then the sign alone a while", () => {
     const S = shots.find(s => s.name === 'turn1'), [, x, z] = TJ_SIGN
     expect(S.sign).toBeTruthy()
     // (the sign in the grass, clear of both roads)
@@ -58,19 +58,23 @@ describe('the film', () => {
     // (the car passes between the camera and the sign: it crosses the line from one to the other)
     const cross = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
     let crosses = false
-    for (let t = S.time[0]; t < S.time[0] + S.sign.zoom; t += .1) {
+    for (let t = S.time[0]; t < S.time[0] + S.sign.gone; t += .1) {
       const p = routeAt(R, D.at(t).s), q = routeAt(R, D.at(t + .1).s)
       if (Math.sign(cross([S.cam[0], S.cam[2]], [x, z], [p.x, p.z])) !== Math.sign(cross([S.cam[0], S.cam[2]], [x, z], [q.x, q.z]))) crosses = true
     }
     expect(crosses).toBe(true)
-    // (the zoom only once the car is gone, and in to closer than it started)
-    expect(S.sign.zoom + S.sign.len).toBeLessThan(S.time[1] - S.time[0])
-    expect(S.sign.near).toBeLessThan(Math.hypot(S.cam[0] - x, S.cam[2] - z))
+    // (it stays on the sign a while once the car is gone, and the camera never moves: no zoom)
+    expect(S.time[1] - S.time[0] - S.sign.gone).toBeGreaterThan(2.5)
+    expect(S.sign.zoom).toBeUndefined()
     // (the camera itself on the verge, off the road)
     expect(M.L.roadD(S.cam[0], S.cam[2])).toBeGreaterThan(0)
   })
   test('the shots: in order through the drive, about a minute in all, the last holding on the car after the breakdown', () => {
     expect(shots.map(s => s.name)).toEqual(['hindhar', 'kungsvagen', 'turn1', 'turn2', 'farm'])
+    // (the first cuts away as the car reaches its camera, before the camera would have to turn round after it)
+    const H = shots[0], end = routeAt(R, D.at(H.time[1]).s)
+    expect(Math.hypot(end.x - H.cam[0], end.z - H.cam[2])).toBeGreaterThan(2.5)
+    expect(Math.hypot(end.x - H.cam[0], end.z - H.cam[2])).toBeLessThan(6)
     for (let i = 0; i < shots.length; i++) {
       const [a, b] = shots[i].time
       expect(b - a).toBeGreaterThan(4)
@@ -88,5 +92,45 @@ describe('the film', () => {
     expect(D.at(shots[0].time[0]).v).toBeGreaterThan(8)
     // (the fixed cameras over open ground or a road, never under it)
     for (const s of shots) if (s.cam) expect(s.cam[1]).toBeGreaterThan(M.L.height(s.cam[0], s.cam[2]) + 1)
+  })
+  test('the sharp turn onto Tjusterbyvägen is cut through the middle of the junction, and the one onto Storkärrsvägen taken tight, by their via points', () => {
+    const turn = LEGS[1].turn, J = LEGS[0].to
+    // (and the turn onto Storkärrsvägen, tight round its inside corner: both through their via points)
+    for (const v of [...turn.via, ...LEGS[2].turn.via]) {
+      const p = routeAt(R, sNear(R, v))
+      expect(Math.hypot(p.x - v[0], p.z - v[1])).toBeLessThan(.6)
+    }
+    // (nowhere near where the two roads' middle lines meet, and still the corner's whole turn)
+    let closest = Infinity
+    for (const p of R.pts) closest = Math.min(closest, Math.hypot(p.x - J[0], p.z - J[1]))
+    expect(closest).toBeGreaterThan(5)
+    const a = routeAt(R, sNear(R, R.cuts[0].from) - 5), b = routeAt(R, sNear(R, turn.via[1]) + 20)
+    expect(a.hx * b.hx + a.hz * b.hz).toBeLessThan(-.2)
+  })
+  test("the wheels: the rear axle trails the front a wheelbase behind, cutting inside the corners, the steering within a car's lock", () => {
+    const T = wheelTracks(R, 2.67)
+    let inside = 0
+    for (const w of T.at) {
+      expect(Math.hypot(w.fx - w.rx, w.fz - w.rz)).toBeCloseTo(2.67, 2)
+      expect(Math.abs(w.steer)).toBeLessThanOrEqual(MAX_STEER + 1e-9)
+    }
+    // (in the sharp turn the rear axle is off the line, to the inside: the right, for a right turn)
+    const s = sNear(R, LEGS[1].turn.via[1]), w = T.at[Math.round(s / T.ds)], p = routeAt(R, s - 2.67)
+    inside = (w.rx - p.x) * -p.hz + (w.rz - p.z) * p.hx
+    expect(inside).toBeGreaterThan(.2)
+    // (turning right: the front wheels to the right of the car)
+    expect(w.steer).toBeLessThan(-.2)
+    // (on a straight, straight)
+    const st = T.at[Math.round(100 / T.ds)]
+    expect(Math.abs(st.steer)).toBeLessThan(.05)
+  })
+  test("half bumps: a surface's ripples at half their size, its slope kept", () => {
+    const ds = .25, h = Array.from({ length: 200 }, (_, i) => i * .01 + (i % 8 < 4 ? .1 : -.1)), out = halfBumps(h, ds, 1)
+    for (let i = 20; i < 180; i++) {
+      const avg = h.slice(i - 4, i + 5).reduce((t, v) => t + v, 0) / 9
+      expect(Math.abs(out[i] - avg)).toBeCloseTo(Math.abs(h[i] - avg) / 2, 6)
+    }
+    const flat = halfBumps([1, 1, 1, 1, 1], ds)
+    expect(flat.every(v => v === 1)).toBe(true)
   })
 })
