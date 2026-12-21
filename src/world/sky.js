@@ -89,7 +89,7 @@ export function buildSky(scene, _renderer, { hemi, sun, bg, quality = 'high', cl
   const moonAway = uniform(moonDir).setGroup(renderGroup), moonShown = uniform(0).setGroup(renderGroup)
   const behindMoon = (pos, turn) => float(1).sub(smoothstep(1 - MOON_RADIUS * MOON_RADIUS * .6, 1 - MOON_RADIUS * MOON_RADIUS * .4,
     starAt(pos, turn).normalize().dot(moonAway)).mul(moonShown))
-  const { stars, trails } = (() => {
+  const { stars, trails, starTex } = (() => {
     const n = 1600, r = rng(77), R = STAR_RADIUS
     const pos = new Float32Array(n * 3), col = new Float32Array(n * 3)
     for (let i = 0; i < n; i++) {
@@ -121,12 +121,14 @@ export function buildSky(scene, _renderer, { hemi, sun, bg, quality = 'high', cl
     scene.add(pts)
     const trails = starTrails(position, color, angle, exposure, behindMoon)
     pts.add(trails)
-    return { stars: pts, trails }
+    return { stars: pts, trails, starTex }
   })()
   return {
     moon, stars, dome: dome.mesh, disc: dome.sun, glow: dome.glow,
     // the light the particles take (smoke and the like darken at night)
     tint,
+    // These shader textures belong to the sky, independent of the supplied panoramas.
+    disposeTextures() { starTex.dispose(); dome.aurora.noise.dispose() },
     setQuality(q) {
       isLow = q === 'low'
       stars.count = isLow ? 400 : 1600

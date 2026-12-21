@@ -5,10 +5,14 @@
 // - Plush TV lounge with glowing TV screen, vinyl record player, woven rug & flickering cast-iron wood stove
 // - Tiled bathroom with toilet, vanity, walk-in glass shower & authentic pale-aspen Finnish sauna (kiuas + löyly steam!)
 // - Abundant indoor plants: monstera, fiddle-leaf fig, hanging macramé planters, trailing pothos, ferns & herbs.
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { spanPart, contactShadows } from './finish.js'
 import * as THREE from 'three/webgpu'
 import { HOME_LAYOUT } from '../../world/homeplan.js'
 import { standardMat } from '../../world/material.js'
 import { part, merge, box, cyl, cone, ball } from '../../world/kit.js'
+
+const cushion = (w, h, d) => new RoundedBoxGeometry(w, h, d, 2, .085).translate(0, h / 2, 0)
 
 const OAK = 0xba8e5c
 const OAK_DARK = 0x825a36
@@ -60,6 +64,7 @@ function addPottedPlant(parts, x, y, z, style = 'monstera', scale = 1) {
       const a = i * 2.4 + z * 2
       const ly = y + (0.78 + i * 0.09) * s
       const r = (0.22 + (1 - i / 14) * 0.16) * s
+      parts.push(spanPart([x, ly - .16 * s, z], [x + Math.cos(a) * r, ly, z + Math.sin(a) * r], .009 * s, LEAF_DEEP))
       parts.push(part(ball(0.15 * s, 1), i % 3 === 0 ? LEAF_BRIGHT : LEAF_MID, {
         x: x + Math.cos(a) * r, y: ly, z: z + Math.sin(a) * r, sx: 1.2, sy: 0.2, sz: 0.85, ry: -a, rz: 0.35,
       }))
@@ -77,16 +82,23 @@ function addPottedPlant(parts, x, y, z, style = 'monstera', scale = 1) {
     }
   } else if (style === 'hanging') {
     // Hanging macramé planter suspended by cords with trailing ivy vines
-    parts.push(part(cyl(0.008, 0.008, 1.1 * s, 5), LINEN, { x, y: y + 0.22 * s, z }))
+    const hook = [x, y + .56 * s, z]
+    for (let i = 0; i < 3; i++) {
+      const a = i * Math.PI * 2 / 3
+      parts.push(spanPart([x + Math.cos(a) * .15 * s, y + .12 * s, z + Math.sin(a) * .15 * s], hook, .008, LINEN))
+    }
+    parts.push(spanPart(hook, [Math.sign(x) * 1.65, 4.52, z], .008, LINEN))
     parts.push(part(cyl(0.16 * s, 0.11 * s, 0.18 * s, 10), POT_CREAM, { x, y, z }))
     for (let i = 0; i < 7; i++) {
       const a = i * 0.9
       const drop = (0.35 + (i % 3) * 0.22) * s
-      for (let k = 0; k < 5; k++) {
-        const t = k / 4
+      parts.push(spanPart([x + Math.cos(a) * .14 * s, y + .15 * s, z + Math.sin(a) * .14 * s],
+        [x + Math.cos(a) * .22 * s, y + .15 * s - drop, z + Math.sin(a) * .22 * s], .007, LEAF_DEEP))
+      for (let k = 0; k < 8; k++) {
+        const t = k / 7
         parts.push(part(ball(0.055 * s, 0), k % 2 ? LEAF_BRIGHT : LEAF_MID, {
           x: x + Math.cos(a) * (0.14 + t * 0.08) * s, y: y + 0.15 * s - t * drop, z: z + Math.sin(a) * (0.14 + t * 0.08) * s,
-          sy: 0.45,
+          sy: .62, sx: 1.3, rz: a + t,
         }))
       }
     }
@@ -152,10 +164,11 @@ function buildHammock() {
   // Sturdy vertical oak support posts on each end (floorY = 0.22 -> post base at y = 0.22 - pivotY)
   const postParts = []
   const span = 1.62
-  for (const s of [-1, 1]) {
-    postParts.push(part(cyl(0.065, 0.075, pivotY - 0.16, 10), OAK_DARK, { x: s * span, y: 0.22 - pivotY, z: 0 }))
-    postParts.push(part(cyl(0.025, 0.025, 0.08, 8), BRASS, { x: s * (span - 0.06), y: -0.04, z: 0, rz: Math.PI / 2 }))
-  }
+  // Tie the dining end back to the collar beam at z = -.05, clear of the table.
+  const beamX = -1.72 - x, beamZ = -.05 - z
+  postParts.push(spanPart([-span, 0, 0], [beamX * Math.cos(ry) - beamZ * Math.sin(ry), 4.62 - pivotY, beamX * Math.sin(ry) + beamZ * Math.cos(ry)], .023, LINEN))
+  postParts.push(part(cyl(0.065, 0.075, pivotY - 0.16, 10), OAK_DARK, { x: span, y: 0.22 - pivotY, z: 0 }))
+  postParts.push(part(cyl(0.025, 0.025, 0.08, 8), BRASS, { x: span - .06, y: -0.04, z: 0, rz: Math.PI / 2 }))
   const posts = new THREE.Mesh(merge(postParts), standardMat({ vertexColors: true, roughness: 0.75 }))
   posts.castShadow = true; posts.receiveShadow = true
   root.add(posts)
@@ -167,38 +180,33 @@ function buildHammock() {
   const barX = 1.02, barY = -0.78
   for (const s of [-1, 1]) {
     for (const dz of [-0.34, 0, 0.34]) {
-      const dx = s * (span - barX), dy = -barY
-      const len = Math.hypot(dx, dy, dz)
-      const cx = s * (span + barX) / 2, cy = barY / 2, cz = dz / 2
-      const rz = Math.atan2(dy, dx) * (s > 0 ? 1 : -1)
-      hParts.push(part(cyl(0.011, 0.011, len, 6), LINEN, { x: cx, y: cy, z: cz, rz: rz + Math.PI / 2, rx: dz * 0.42 }))
+      hParts.push(spanPart([s * barX, barY, dz], [s * span, 0, 0], .012, LINEN))
     }
-    // Curved oak spreader bar
-    hParts.push(part(cyl(0.026, 0.026, 0.86, 8), OAK, { x: s * barX, y: barY, z: 0, rx: Math.PI / 2 }))
+    hParts.push(spanPart([s * barX, barY, -.44], [s * barX, barY, .44], .026, OAK))
   }
-  // Smooth catenary woven cotton hammock cloth with terracotta & sage Nordic stripes!
-  const segs = 14
-  for (let i = 0; i < segs; i++) {
-    const t0 = -1 + (2 * i) / segs, t1 = -1 + (2 * (i + 1)) / segs, tm = (t0 + t1) / 2
-    const x0 = t0 * barX, x1 = t1 * barX
-    const y0 = barY - (1 - t0 * t0) * 0.56, y1 = barY - (1 - t1 * t1) * 0.56
-    const segLen = Math.hypot(x1 - x0, y1 - y0) + 0.02
-    const rz = Math.atan2(y1 - y0, x1 - x0)
-    const width = 0.84 + (1 - tm * tm) * 0.24
-    const stripeCol = i % 5 === 2 ? TERRA : i % 5 === 4 ? SAGE : CREAM
-    hParts.push(part(box(segLen, 0.035, width), stripeCol, { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: 0, rz }))
-    // Gently raised side edges so the hammock cradles like real fabric
-    for (const sz of [-1, 1]) {
-      hParts.push(part(box(segLen, 0.03, 0.14), CREAM, {
-        x: (x0 + x1) / 2, y: (y0 + y1) / 2 + 0.055, z: sz * (width / 2 + 0.02), rz, rx: sz * 0.52,
-      }))
-    }
+  // Loft each stripe between two shared cross sections. The sides curl up at the
+  // centre and flatten against the wooden spreaders.
+  const fabric = new THREE.PlaneGeometry(2, 2, 32, 16)
+  const pos = fabric.attributes.position
+  for (let i = 0; i < pos.count; i++) {
+    const t = pos.getX(i), v = pos.getY(i), slack = 1 - t * t
+    pos.setXYZ(i, t * barX, barY - slack * (.56 - .19 * v ** 4) + .008 * Math.cos(v * 16) * slack,
+      -v * (.42 + .12 * slack))
   }
+  fabric.computeVertexNormals()
+  const cloth = part(fabric, CREAM)
+  const colors = cloth.attributes.color, tint = new THREE.Color()
+  for (let i = 0; i < colors.count; i += 6) {
+    const stripe = i / 6 % 32
+    tint.setHex(stripe % 8 < 2 ? TERRA : stripe % 8 === 4 ? SAGE : CREAM)
+    for (let j = i; j < i + 6; j++) colors.setXYZ(j, tint.r, tint.g, tint.b)
+  }
+  hParts.push(cloth)
   // Cozy striped bolster pillow & draped plaid throw inside the hammock
-  hParts.push(part(cyl(0.13, 0.13, 0.54, 10), TERRA, { x: -0.62, y: barY - 0.34, z: 0, rx: Math.PI / 2, rz: -0.25 }))
+  hParts.push(part(cyl(0.13, 0.13, 0.54, 10), TERRA, { x: -0.62, y: barY - 0.24, z: -.27, rx: Math.PI / 2 }))
   hParts.push(part(box(0.55, 0.045, 0.72), OCHRE, { x: 0.35, y: barY - 0.44, z: 0.04, rz: 0.18 }))
 
-  const mesh = new THREE.Mesh(merge(hParts), standardMat({ vertexColors: true, roughness: 0.88 }))
+  const mesh = new THREE.Mesh(merge(hParts), standardMat({ vertexColors: true, roughness: 0.88, side: THREE.DoubleSide }))
   mesh.castShadow = true; mesh.receiveShadow = true
   swing.add(mesh)
   root.add(swing)
@@ -231,16 +239,16 @@ export function buildHomeInterior() {
     parts.push(part(box(0.08, 0.84, 0.045), OAK, { x: bx + hx, y: floorY + 0.32, z: bz - bed.d / 2 - 0.02 }))
   }
   // Thick comfy mattress & plush puffed white linen duvet
-  parts.push(part(box(bed.w - 0.04, 0.26, bed.d - 0.06), 0xf7f4ee, { x: bx, y: floorY + 0.36, z: bz }))
-  parts.push(part(box(bed.w + 0.06, 0.16, bed.d * 0.72), CREAM, { x: bx, y: floorY + 0.56, z: bz + 0.24 }))
+  parts.push(part(cushion(bed.w - 0.04, 0.26, bed.d - 0.06), 0xf7f4ee, { x: bx, y: floorY + 0.36, z: bz }))
+  parts.push(part(cushion(bed.w + 0.06, 0.16, bed.d * 0.72), CREAM, { x: bx, y: floorY + 0.56, z: bz + 0.24 }))
   // Folded cozy waffle throw blanket across the foot of the bed
-  parts.push(part(box(bed.w + 0.1, 0.09, 0.68), TERRA, { x: bx, y: floorY + 0.67, z: bz + 0.72 }))
+  parts.push(part(cushion(bed.w + 0.1, 0.09, 0.68), TERRA, { x: bx, y: floorY + 0.67, z: bz + 0.72 }))
   // 4 layered plush pillows + sage accent cushion
   for (const px of [-0.52, 0.52]) {
-    parts.push(part(box(0.76, 0.26, 0.34), 0xfaf8f4, { x: bx + px, y: floorY + 0.66, z: bz - 0.84, rx: 0.24 }))
-    parts.push(part(box(0.64, 0.22, 0.28), LINEN, { x: bx + px * 0.92, y: floorY + 0.64, z: bz - 0.58, rx: 0.32 }))
+    parts.push(part(cushion(0.76, 0.26, 0.34), 0xfaf8f4, { x: bx + px, y: floorY + 0.66, z: bz - 0.84, rx: 0.24 }))
+    parts.push(part(cushion(0.64, 0.22, 0.28), LINEN, { x: bx + px * 0.92, y: floorY + 0.64, z: bz - 0.58, rx: 0.32 }))
   }
-  parts.push(part(box(0.46, 0.22, 0.2), SAGE, { x: bx, y: floorY + 0.66, z: bz - 0.42, rx: 0.36 }))
+  parts.push(part(cushion(0.46, 0.22, 0.2), SAGE, { x: bx, y: floorY + 0.66, z: bz - 0.42, rx: 0.36 }))
 
   // Two matching oak nightstands + glowing ceramic bedside lamps + books
   for (const side of [-1, 1]) {
@@ -320,21 +328,21 @@ export function buildHomeInterior() {
   metalParts.push(part(box(0.015, 0.08, 0.018), CHARCOAL, { x: -1.28, y: floorY + 1.85, z: -3.25, rx: -1.1 }))
   // Plush sage-green 3-seater sofa (facing +X toward TV)
   const sx = 1.38, sz = 3.25
-  parts.push(part(box(0.86, 0.24, 2.28), SAGE, { x: sx, y: floorY + 0.12, z: sz }))
+  parts.push(part(cushion(0.86, 0.24, 2.28), SAGE, { x: sx, y: floorY + 0.12, z: sz }))
   for (const lx of [-0.34, 0.34]) for (const lz of [-1.02, 1.02]) {
     parts.push(part(cyl(0.032, 0.024, 0.14, 7), OAK_DARK, { x: sx + lx, y: floorY, z: sz + lz }))
   }
   // Backrest, armrests, plush seat cushions & throw pillows
-  parts.push(part(box(0.24, 0.7, 2.28), SAGE_DARK, { x: sx - 0.32, y: floorY + 0.16, z: sz }))
-  for (const az of [-1.08, 1.08]) parts.push(part(box(0.86, 0.44, 0.18), SAGE_DARK, { x: sx, y: floorY + 0.16, z: sz + az }))
+  parts.push(part(cushion(0.24, 0.7, 2.28), SAGE_DARK, { x: sx - 0.32, y: floorY + 0.16, z: sz }))
+  for (const az of [-1.08, 1.08]) parts.push(part(cushion(0.86, 0.44, 0.18), SAGE_DARK, { x: sx, y: floorY + 0.16, z: sz + az }))
   for (const cz of [-0.66, 0, 0.66]) {
-    parts.push(part(box(0.68, 0.15, 0.64), 0x809984, { x: sx + 0.08, y: floorY + 0.34, z: sz + cz }))
-    parts.push(part(box(0.18, 0.38, 0.62), 0x809984, { x: sx - 0.18, y: floorY + 0.44, z: sz + cz, rz: -0.15 }))
+    parts.push(part(cushion(0.68, 0.15, 0.64), 0x809984, { x: sx + 0.08, y: floorY + 0.34, z: sz + cz }))
+    parts.push(part(cushion(0.18, 0.38, 0.62), 0x809984, { x: sx - 0.18, y: floorY + 0.44, z: sz + cz, rz: -0.15 }))
   }
   // Chunky knit throw blanket & colorful pillows
-  parts.push(part(box(0.54, 0.06, 0.56), CREAM, { x: sx + 0.14, y: floorY + 0.48, z: sz + 0.82, ry: 0.12 }))
-  parts.push(part(box(0.16, 0.32, 0.34), TERRA, { x: sx - 0.06, y: floorY + 0.48, z: sz - 0.82, ry: 0.35, rz: -0.22 }))
-  parts.push(part(box(0.16, 0.3, 0.32), OCHRE, { x: sx - 0.06, y: floorY + 0.48, z: sz + 0.48, ry: -0.28, rz: -0.2 }))
+  parts.push(part(cushion(0.54, 0.06, 0.56), CREAM, { x: sx + 0.14, y: floorY + 0.48, z: sz + 0.82, ry: 0.12 }))
+  parts.push(part(cushion(0.16, 0.32, 0.34), TERRA, { x: sx - 0.06, y: floorY + 0.48, z: sz - 0.82, ry: 0.35, rz: -0.22 }))
+  parts.push(part(cushion(0.16, 0.3, 0.32), OCHRE, { x: sx - 0.06, y: floorY + 0.48, z: sz + 0.48, ry: -0.28, rz: -0.2 }))
 
   // Natural oak coffee table with books, coffee mug, flickering candle & succulent
   parts.push(part(box(0.68, 0.055, 1.24), OAK, { x: 2.68, y: floorY + 0.38, z: 3.25 }))
@@ -456,6 +464,16 @@ export function buildHomeInterior() {
   parts.push(part(ball(0.05, 0), 0xc7382e, { x: tx - 0.05, y: floorY + 0.88, z: tz + 0.03 }))
   parts.push(part(ball(0.05, 0), 0xe68c2e, { x: tx + 0.06, y: floorY + 0.88, z: tz - 0.02 }))
   parts.push(part(ball(0.048, 0), 0x8cb542, { x: tx, y: floorY + 0.9, z: tz - 0.05 }))
+  // Breakfast for two, with blue-edged stoneware and coffee.
+  for (const sign of [-1, 1]) {
+    const x = tx + sign * .284, z = tz + sign * .23, y = floorY + .795
+    parts.push(part(cyl(.137, .102, .022, 24), CERAMIC, { x, y, z }))
+    parts.push(part(new THREE.TorusGeometry(.124, .004, 5, 24), 0x37536b, { x, y: y + .022, z, rx: Math.PI / 2 }))
+    parts.push(part(cyl(.052, .044, .093, 16), SAGE_DARK, { x, y, z: z + .22 }))
+    parts.push(part(cyl(.044, .044, .003, 16), 0x37221c, { x, y: y + .093, z: z + .22 }))
+    parts.push(part(new THREE.TorusGeometry(.031, .007, 6, 12), SAGE_DARK, { x: x + .054, y: y + .05, z: z + .22 }))
+    metalParts.push(part(cushion(.19, .009, .014), CHROME, { x, y: y + .005, z: z - .17 }))
+  }
   // 3 Spindle chairs around dining table
   const chairs = [
     { x: tx + 0.56, z: tz - 0.28, ry: -Math.PI / 2 },
@@ -468,13 +486,36 @@ export function buildHomeInterior() {
     for (const lx of [-0.16, 0.16]) for (const lz of [-0.16, 0.16]) {
       parts.push(part(cyl(0.018, 0.014, 0.45, 6), OAK_DARK, { x: ch.x + lx * c + lz * s, y: floorY, z: ch.z - lx * s + lz * c }))
     }
-    // Curved backrest
-    parts.push(part(box(0.42, 0.36, 0.04), OAK, { x: ch.x - 0.18 * s, y: floorY + 0.48, z: ch.z - 0.18 * c, ry: ch.ry }))
+    for (let i = -2; i <= 2; i++) parts.push(part(cyl(.012, .015, .35, 7), OAK,
+      { x: ch.x - .18 * s, y: floorY + .48, z: ch.z + i * .075 }))
+    parts.push(part(box(0.42, 0.07, 0.04), OAK, { x: ch.x - 0.18 * s, y: floorY + 0.8, z: ch.z - 0.18 * c, ry: ch.ry }))
   }
   // Woven rattan pendant lamp hanging from the high rafters over the dining table
-  parts.push(part(cyl(0.012, 0.012, 2.3, 6), CHARCOAL, { x: tx, y: floorY + 2.45, z: tz }))
-  parts.push(part(cyl(0.14, 0.34, 0.34, 14), BASKET, { x: tx, y: floorY + 2.15, z: tz }))
+  parts.push(spanPart([tx, floorY + 2.45, tz], [-1.65, 4.52, tz], .012, CHARCOAL))
+  for (let i = 0; i < 28; i++) {
+    const a = i * Math.PI / 14
+    parts.push(spanPart([tx + .34 * Math.cos(a), floorY + 2.15, tz + .34 * Math.sin(a)],
+      [tx + .14 * Math.cos(a + .42), floorY + 2.49, tz + .14 * Math.sin(a + .42)], .01, BASKET))
+  }
+  for (let i = 0; i <= 6; i++) {
+    const r = .34 - i / 30
+    parts.push(part(new THREE.TorusGeometry(r, .009, 5, 28), BASKET, { x: tx, y: floorY + 2.15 + i * .34 / 6, z: tz, rx: Math.PI / 2 }))
+  }
   glowParts.push(part(ball(0.09, 1), 0xffe4a0, { x: tx, y: floorY + 2.24, z: tz }))
+
+  // A handwoven wall hanging with a stepped island motif and linen fringe.
+  const wallX = -2.63
+  parts.push(spanPart([wallX - .65, 2.52, -1.46], [wallX + .65, 2.52, -1.46], .022, WALNUT))
+  parts.push(part(box(1.02, 1.24, .024), LINEN, { x: wallX, y: 1.28, z: -1.46 }))
+  parts.push(part(cyl(.176, .176, .015, 32), TERRA, { x: wallX + .18, y: 2.18, z: -1.44, rx: Math.PI / 2 }))
+  for (let i = -12; i <= 12; i++) {
+    const x = wallX + i * .04
+    for (let k = 0; k < 3; k++) {
+      const h = .2 + .14 * k + .17 * Math.cos(i * .21 + k * 2)
+      parts.push(part(box(.04, h, .012), [0x34565d, SAGE, OCHRE][k], { x, y: 1.34, z: -1.39 - k * .014 }))
+    }
+    parts.push(part(cyl(.007, .01, .115, 5), LINEN, { x, y: 1.17, z: -1.46 }))
+  }
 
   // ==================== 4. BATHROOM (TOILET, VANITY, WALK-IN SHOWER) & FINNISH SAUNA ====================
   // Ceramic Toilet (facing -Z at x = -2.2, z = -1.92)
@@ -598,6 +639,14 @@ export function buildHomeInterior() {
   group.add(fireMesh)
 
   group.add(supraPainting, tvScreen, rugMesh)
+  const ground = floorY + .008
+  group.add(contactShadows([
+    [bx, ground, bz, 1.8, 1.65, .78], [sx, ground + .01, sz, .84, 1.74, .73],
+    [2.68, ground + .01, 3.25, .6, .96, .44], [tx, ground, tz, 1.12, 1.24, .4],
+    [4.25, ground, 3.25, .68, 1.65, .62], [3.9, ground, .35, .91, .94, .64],
+    [-4.18, ground, 1, 1.04, 2.8, .63], [-.3, ground, .55, 1.42, .75, .32],
+    [1.13, ground, -.11, .26, .26, .55],
+  ]))
 
   // Suspended indoor hammock (sways smoothly!)
   const hammock = buildHammock()

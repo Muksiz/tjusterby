@@ -5,6 +5,8 @@
 //   interactive multi-person backyard swing & sunlit hammock physics, aimless fenced backyard dog AI.
 // - 3D builders & Supra oil painting asset verification.
 import './canvas-stub.js'
+import { homeClimate, shelterHeight } from '../src/world/homeclimate.js'
+import { createWeather } from '../src/world/weather.js'
 import { afterAll, describe, expect, test } from 'bun:test'
 import { existsSync } from 'node:fs'
 import * as THREE from 'three/webgpu'
@@ -213,10 +215,16 @@ describe('3D assets and Supra oil painting file', () => {
     const arch = buildHomeArchitecture()
     const interior = buildHomeInterior()
     const backyard = buildHomeBackyard(0)
-    arch.update(1.2, 0.9, false)
+    const climate = homeClimate({}, { sun: [0, .8, .6] })
+    arch.update(1.2, climate, false)
+    expect(arch.sunbeams.visible).toBe(true)
+    climate.direct = 0
+    arch.update(1.3, climate, false)
+    expect(arch.sunbeams.visible).toBe(false)
     interior.triggerLoyly()
     interior.update(1.0, 0.05, 0.2)
-    backyard.update(1.5, 0.2, 0.1, 0, false)
+    climate.snow = 1
+    backyard.update(1.5, climate)
     expect(backyard.flagpole).toBeTruthy()
     // Flagpole base is registered as a collision solid
     expect(createHomeEnv().solids.hit(HOME_LAYOUT.flagpole.x, HOME_LAYOUT.flagpole.z, 0.26)).toBe(true)
@@ -241,5 +249,47 @@ describe('3D assets and Supra oil painting file', () => {
     arch.dispose()
     interior.dispose()
     backyard.dispose()
+  })
+})
+
+describe('the climate at home', () => {
+  test('the skylights face the same sun as the house on the map', () => {
+    const { x, y, z } = homeClimate({}, { sun: [.6, .8, 0] })
+    const [east, south] = homeLocalToWorld(x, z)
+    expect(east - PLAYER_HOME.house.x).toBeCloseTo(.6)
+    expect(south - PLAYER_HOME.house.z).toBeCloseTo(0)
+    expect(y).toBe(.8)
+  })
+
+  test('manual weather overrides winter showers, and lamps take over under cloud and at night', () => {
+    const weather = createWeather(() => .5)
+    const inputs = { weather, snowFall: .65 }
+    expect(homeClimate({}, inputs).snow).toBe(.65)
+    const read = mode => {
+      weather.setMode(mode)
+      weather.update(.1, .34, 'winter')
+      return homeClimate({}, inputs)
+    }
+    const clear = read('clear')
+    expect(clear.snow).toBe(0)
+    expect(read('partly').mode).toBe('partly')
+    expect(read('overcast').direct).toBe(0)
+    expect(read('mist').mist).toBe(1)
+    expect(read('rain').wet).toBe(1)
+    expect(read('storm').lamps).toBeGreaterThan(clear.lamps)
+    weather.flash = .7
+    expect(homeClimate({}, inputs, true).flash).toBe(0)
+    expect(read('snow').snow).toBe(1)
+    expect(homeClimate({}, { night: 1 }).direct).toBe(0)
+  })
+
+  test('rain and snow clear the sloped skylights and the other shelters', () => {
+    expect(shelterHeight(0, 0)).toBeGreaterThan(HOME_LAYOUT.house.ridgeY)
+    expect(shelterHeight(-2.5, -1)).toBeGreaterThan(4.2)
+    expect(shelterHeight(2.5, 2)).toBeLessThan(shelterHeight(0, 0))
+    expect(shelterHeight(9, 3)).toBeGreaterThan(HOME_LAYOUT.garage.h)
+    expect(shelterHeight(-9, -13)).toBeGreaterThan(3)
+    expect(shelterHeight(6.4, -12.8)).toBeGreaterThan(HOME_LAYOUT.swing.pivotY)
+    expect(shelterHeight(0, -10)).toBe(0)
   })
 })

@@ -1795,6 +1795,7 @@ export async function createWorld(container, hooks, opts = {}) {
       const make = await PLACES[id].load()
       return make({
         el, keys, lock: mouseLock, renderer, quality: curQuality, reduce, winter: winter.on, progress: say,
+        skyMaps: { clouds, deck, moonMap },
         onExit: () => leavePlace(true),
         onState: st => hooks.onPlaceState?.(st && { place: id, ...st }),
         onSound: name => hooks.onPlaceSound?.(name),
@@ -1861,7 +1862,10 @@ export async function createWorld(container, hooks, opts = {}) {
     night = day.night
     winterK = winter.update(dt, camera, 20, pxScale, night, weather.snow)
     clock += dt
-    p.update(clock, dt, camera, { night, twilight: day.twilight, sun: day.dir, winterK, weather, autumn: autumn.value, spring: spring.value })
+    p.update(clock, dt, camera, {
+      tod, night, twilight: day.twilight, sun: day.dir, winterK, weather, snowFall: winter.fall,
+      autumn: autumn.value, spring: spring.value, rare, lapse: starLapse(manualStart, tod, timeMode),
+    })
     if (!api.noRender) { walkMatrices(p.scene); renderer.render(p.scene, camera); api.drawn++ }
     frames++
     const cpuNow = performance.now() - cpuAt

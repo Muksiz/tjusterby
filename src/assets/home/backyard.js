@@ -1,6 +1,7 @@
 // Ultra-detailed fenced backyard, separate always-open garage, walk-in greenhouse, interactive multi-person
 // backyard porch swing (trädgårdsgunga), homegrown vegetable beds, plants, apple trees, patio string lights,
 // lightweight Tjusterby scenic surround, and articulated animated backyard dog for the player's home scene.
+import { contactShadows, buildShowers, outdoorFinish, spanPart } from './finish.js'
 import * as THREE from 'three/webgpu'
 import { HOME_LAYOUT } from '../../world/homeplan.js'
 import { standardMat } from '../../world/material.js'
@@ -33,22 +34,26 @@ function buildYardGround(winterK) {
   cv.width = 512; cv.height = 512
   const c = cv.getContext('2d')
   // Lush summer-meadow green base (winter shifts gently toward frosty white via material/colour)
-  c.fillStyle = '#628a46'
+  c.fillStyle = '#e2e2e2'
   c.fillRect(0, 0, 512, 512)
   // Soft organic lawn mottling & clover speckles
   let s = 41699
   const rand = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296 }
   for (let i = 0; i < 1600; i++) {
     const x = rand() * 512, y = rand() * 512, r = 2 + rand() * 9
-    c.fillStyle = rand() < 0.5 ? 'rgba(116,158,76,0.22)' : 'rgba(64,102,44,0.2)'
+    c.fillStyle = rand() < 0.5 ? 'rgba(255,255,255,0.22)' : 'rgba(142,142,142,0.2)'
     c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill()
+  }
+  for (let i = 0; i < 18000; i++) {
+    c.fillStyle = rand() < .5 ? '#ffffff55' : '#54545440'
+    c.fillRect(rand() * 512, rand() * 512, .8, 1 + rand() * 3)
   }
   const tex = new THREE.CanvasTexture(cv)
   tex.colorSpace = THREE.SRGBColorSpace
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping
   tex.repeat.set(9, 9)
   const mat = standardMat({ map: tex, roughness: 0.96, metalness: 0.0 })
-  if (winterK > 0.5) mat.color.setHex(0xd8e0e8)
+  mat.color.setHex(winterK > .5 ? 0xf4f8ff : 0x72974b)
   const geo = new THREE.PlaneGeometry(110, 110).rotateX(-Math.PI / 2)
   const mesh = new THREE.Mesh(geo, mat)
   mesh.position.set(0, -0.01, -3)
@@ -91,6 +96,18 @@ function addDetailedOpenGarage(parts, metalParts, glowParts) {
   parts.push(part(box(w, h, t), CHARCOAL, { x: cx, y: 0.05, z: g.z0 + t / 2 }))
   parts.push(part(box(t, h, d), CHARCOAL, { x: g.x0 + t / 2, y: 0.05, z: cz }))
   parts.push(part(box(t, h, d), CHARCOAL, { x: g.x1 - t / 2, y: 0.05, z: cz }))
+  // Match the house siding, with timber trellises on the garden side.
+  for (let i = 0; i <= 24; i++) {
+    const x = g.x0 + .11 + i * (w - .22) / 24
+    parts.push(part(box(.044, h, .046), 0x41474a, { x, y: .04, z: g.z0 - .018 }))
+  }
+  for (const side of [-1, 1]) {
+    const x = cx + side * 1.42
+    for (let i = -4; i <= 4; i++) {
+      parts.push(part(box(.038, 1.96, .035), WOOD_WARM, { x: x + i * .203, y: .24, z: g.z0 - .08 }))
+      parts.push(part(box(1.81, .034, .035), WOOD_WARM, { x, y: 1.22 + i * .22, z: g.z0 - .11 }))
+    }
+  }
   // Interior warm raw-plywood lining on inner walls
   parts.push(part(box(w - 0.5, h - 0.1, 0.04), 0xc7aa82, { x: cx, y: 0.06, z: g.z0 + t + 0.02 }))
   parts.push(part(box(0.04, h - 0.1, d - 0.35), 0xc7aa82, { x: g.x0 + t + 0.02, y: 0.06, z: cz + 0.05 }))
@@ -448,7 +465,7 @@ function buildVimpelFlagpole(x, z, h = 9.5) {
 // Delicate fluttering garden butterflies by day, softly glowing fireflies at dusk/night!
 function buildGardenButterflies() {
   const group = new THREE.Group()
-  const wingGeo = new THREE.PlaneGeometry(0.11, 0.08)
+  const wingGeo = new THREE.CircleGeometry(.05, 7).scale(1, .74, 1)
   const items = []
   const spots = [[-2.0, -12.4, 0xffe066], [1.8, -14.1, 0xf8f4e8], [-5.2, -10.5, 0xffc66e], [4.5, -10.2, 0xffe478], [-0.4, -14.5, 0xf4eee0]]
   for (let i = 0; i < spots.length; i++) {
@@ -488,47 +505,8 @@ function buildGardenButterflies() {
   }
 }
 
-// Soft drifting summer clouds floating high above the backyard & visible through the big roof skylights!
-function buildSkyClouds() {
-  const group = new THREE.Group()
-  const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.72, depthWrite: false })
-  const clouds = []
-  const seeds = [[-26, 28, -32, 1.3], [14, 32, -24, 1.6], [-8, 30, 12, 1.2], [30, 29, 8, 1.4], [-34, 34, 4, 1.5], [4, 35, -46, 1.8]]
-  for (let i = 0; i < seeds.length; i++) {
-    const [cx, cy, cz, s] = seeds[i]
-    const p = [
-      part(ball(3.6 * s, 1), 0xffffff, { x: 0, y: 0, z: 0, sx: 1.5, sy: 0.45, sz: 0.95 }),
-      part(ball(2.7 * s, 1), 0xf8fbff, { x: 3.1 * s, y: -0.3 * s, z: 0.5 * s, sx: 1.3, sy: 0.42, sz: 0.9 }),
-      part(ball(2.5 * s, 1), 0xf4f8ff, { x: -2.9 * s, y: -0.25 * s, z: -0.4 * s, sx: 1.25, sy: 0.4, sz: 0.85 }),
-    ]
-    const geo = merge(p)
-    const mesh = new THREE.Mesh(geo, cloudMat)
-    mesh.position.set(cx, cy, cz)
-    group.add(mesh)
-    clouds.push({ mesh, geo, x0: cx, spd: 0.45 + (i % 3) * 0.18 })
-  }
-  return {
-    group,
-    update(clock, night, twilight) {
-      cloudMat.opacity = Math.max(0.18, 0.76 * (1 - night * 0.72))
-      if (twilight > 0.3) cloudMat.color.setHex(0xffdfc2)
-      else if (night > 0.5) cloudMat.color.setHex(0x526480)
-      else cloudMat.color.setHex(0xffffff)
-      for (const c of clouds) {
-        const span = 110
-        const nx = ((c.x0 + clock * c.spd + span / 2) % span + span) % span - span / 2
-        c.mesh.position.x = nx
-      }
-    },
-    dispose() {
-      cloudMat.dispose()
-      for (const c of clouds) c.geo.dispose()
-    },
-  }
-}
-
 // Build complete backyard, separate open garage, greenhouse, interactive swing, vimpel flagpole, garden, surround & dog
-export function buildHomeBackyard(winterK = 0) {
+export function buildHomeBackyard(winterK = 0, reduce = false) {
   const { fence, garage, beds, trees, backDeck } = HOME_LAYOUT
   const parts = []
   const glassParts = []
@@ -576,6 +554,7 @@ export function buildHomeBackyard(winterK = 0) {
   addDetailedOpenGarage(parts, metalParts, glowParts)
   addDetailedGreenhouse(parts, glassParts, metalParts)
 
+  const crops = [], foliage = [], fruit = [], blossom = [], litter = []
   // 4. Homegrown Raised Vegetable Garden Beds, Berry Bushes, Apple Trees & Cozy Backyard Details!
   for (let b = 0; b < beds.length; b++) {
     const bd = beds[b]
@@ -589,15 +568,16 @@ export function buildHomeBackyard(winterK = 0) {
       for (const dz of [-0.26, 0.26]) {
         if (b === 0) {
           // Lush frilly lettuce & kale heads
-          parts.push(part(ball(0.18, 1), i % 2 ? LEAF_B : LEAF_A, { x: px, y: 0.48, z: bd.z + dz, sy: 0.72 }))
+          crops.push(part(ball(0.18, 1), i % 2 ? LEAF_B : LEAF_A, { x: px, y: 0.48, z: bd.z + dz, sy: 0.72 }))
         } else if (b === 1) {
           // Strawberry plants with bright red strawberries & golden marigolds!
-          parts.push(part(ball(0.16, 0), LEAF_A, { x: px, y: 0.46, z: bd.z + dz, sy: 0.65 }))
-          parts.push(part(ball(0.05, 0), dz > 0 ? BERRY_RED : FLOWER_GOLD, { x: px + 0.07, y: 0.56, z: bd.z + dz + 0.06 }))
+          crops.push(part(ball(0.16, 0), LEAF_A, { x: px, y: 0.46, z: bd.z + dz, sy: 0.65 }))
+          crops.push(part(ball(0.05, 0), dz > 0 ? BERRY_RED : FLOWER_GOLD, { x: px + 0.07, y: 0.56, z: bd.z + dz + 0.06 }))
         } else {
           // Feathery carrot tops & blooming herbs
-          parts.push(part(cone(0.14, 0.32, 6), LEAF_B, { x: px, y: 0.4, z: bd.z + dz }))
-          if (i % 2) parts.push(part(ball(0.055, 0), FLOWER_GOLD, { x: px, y: 0.66, z: bd.z + dz }))
+          for (let k = -2; k <= 2; k++) crops.push(part(ball(.062, 0), k % 2 ? LEAF_B : LEAF_DARK,
+            { x: px + k * .044, y: .53, z: bd.z + dz, sy: 2.45, sz: .5, rz: -k * .32, ry: k * .34 }))
+          if (i % 2) crops.push(part(ball(0.055, 0), FLOWER_GOLD, { x: px, y: 0.66, z: bd.z + dz }))
         }
       }
     }
@@ -610,10 +590,10 @@ export function buildHomeBackyard(winterK = 0) {
   ]
   for (let i = 0; i < bushes.length; i++) {
     const [bx, bz] = bushes[i]
-    parts.push(part(ball(0.68, 1), i % 2 ? LEAF_DARK : LEAF_A, { x: bx, y: 0.54, z: bz, sy: 0.8 }))
-    parts.push(part(ball(0.45, 1), LEAF_B, { x: bx + 0.28, y: 0.44, z: bz + 0.22, sy: 0.8 }))
+    foliage.push(part(ball(0.68, 1), i % 2 ? LEAF_DARK : LEAF_A, { x: bx, y: 0.54, z: bz, sy: 0.8 }))
+    foliage.push(part(ball(0.45, 1), LEAF_B, { x: bx + 0.28, y: 0.44, z: bz + 0.22, sy: 0.8 }))
     for (let k = 0; k < 3; k++) {
-      parts.push(part(ball(0.06, 0), i % 3 === 0 ? FLOWER_PINK : BERRY_RED, {
+      foliage.push(part(ball(0.06, 0), i % 3 === 0 ? FLOWER_PINK : BERRY_RED, {
         x: bx - 0.22 + k * 0.22, y: 0.72 + (k % 2) * 0.14, z: bz + 0.34,
       }))
     }
@@ -624,11 +604,11 @@ export function buildHomeBackyard(winterK = 0) {
     parts.push(part(cyl(0.18, 0.28, 2.2 * t.s, 9), 0x5c402c, { x: t.x, y: 0, z: t.z }))
     parts.push(part(cyl(0.09, 0.14, 1.2 * t.s, 7), 0x5c402c, { x: t.x + 0.4 * t.s, y: 1.7 * t.s, z: t.z, rz: -0.6 }))
     parts.push(part(cyl(0.08, 0.13, 1.1 * t.s, 7), 0x5c402c, { x: t.x - 0.35 * t.s, y: 1.8 * t.s, z: t.z + 0.2 * t.s, rz: 0.55 }))
-    parts.push(part(ball(1.85 * t.s, 1), LEAF_A, { x: t.x, y: 3.1 * t.s, z: t.z, sy: 0.76 }))
-    parts.push(part(ball(1.35 * t.s, 1), LEAF_B, { x: t.x + 0.85 * t.s, y: 2.75 * t.s, z: t.z - 0.45 * t.s, sy: 0.75 }))
-    parts.push(part(ball(1.25 * t.s, 1), LEAF_DARK, { x: t.x - 0.75 * t.s, y: 2.8 * t.s, z: t.z + 0.55 * t.s, sy: 0.78 }))
+    foliage.push(part(ball(1.85 * t.s, 1), LEAF_A, { x: t.x, y: 3.1 * t.s, z: t.z, sy: 0.76 }))
+    foliage.push(part(ball(1.35 * t.s, 1), LEAF_B, { x: t.x + 0.85 * t.s, y: 2.75 * t.s, z: t.z - 0.45 * t.s, sy: 0.75 }))
+    foliage.push(part(ball(1.25 * t.s, 1), LEAF_DARK, { x: t.x - 0.75 * t.s, y: 2.8 * t.s, z: t.z + 0.55 * t.s, sy: 0.78 }))
     for (const [ax, ay, az] of [[-0.8, 2.6, 1.0], [0.9, 2.8, 0.7], [0.1, 2.4, -1.2], [-0.4, 3.2, -0.7], [1.1, 2.5, -0.4]]) {
-      parts.push(part(ball(0.095, 0), BERRY_RED, { x: t.x + ax * t.s, y: ay * t.s, z: t.z + az * t.s }))
+      fruit.push(part(ball(0.095, 0), BERRY_RED, { x: t.x + ax * t.s, y: ay * t.s, z: t.z + az * t.s }))
     }
   }
 
@@ -660,13 +640,19 @@ export function buildHomeBackyard(winterK = 0) {
   parts.push(part(cyl(0.32, 0.3, 0.85, 12), 0x6b4d34, { x: -5.25, y: 0, z: -5.4 }))
   parts.push(part(box(1.1, 0.82, 1.1), WOOD_DARK, { x: -11.9, y: 0, z: -15.8 }))
 
+  for (const x of [-4.5, 4.5]) parts.push(part(cyl(.037, .05, 2.54), WOOD_DARK, { x, y: .22, z: -8.1 }))
   // Draped backyard patio festoon string lights (ljusslinga) glowing warmly at dusk/night!
   for (const [ax, az, bx, bz] of [[-4.5, -8.1, -9.4, -7.8], [4.5, -8.1, 6.4, -12.6], [-4.5, -8.1, 4.5, -8.1]]) {
     const bulbs = 7
-    for (let i = 1; i < bulbs; i++) {
+    let previous = [ax, 2.73, az]
+    for (let i = 1; i <= bulbs; i++) {
       const t = i / bulbs
       const lx = ax + (bx - ax) * t, lz = az + (bz - az) * t
       const sag = Math.sin(t * Math.PI) * 0.42
+      const next = [lx, 2.73 - sag, lz]
+      parts.push(spanPart(previous, next, .012, CHARCOAL))
+      previous = next
+      parts.push(part(cyl(.027, .03, .065, 6), METAL, { x: lx, y: 2.68 - sag, z: lz }))
       glowParts.push(part(ball(0.055, 0), 0xffe29c, { x: lx, y: 2.65 - sag, z: lz }))
     }
   }
@@ -674,6 +660,46 @@ export function buildHomeBackyard(winterK = 0) {
   // 5. Lightweight scenic Tjusterby horizon backdrop (birches & pines outside the fence so looking out feels real!)
   let sd = 912508
   const rnd = () => { sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0; return sd / 4294967296 }
+  for (const dx of [-1.42, 1.42]) for (let i = 0; i < 48; i++) {
+    const y = rnd() * 2.1, x = (garage.x0 + garage.x1) * .5 + dx + Math.sin(y * 4) * .42 + rnd() * .55 - .275
+    foliage.push(part(ball(.18, 0), i % 2 ? LEAF_B : LEAF_DARK, { x, y, z: garage.z0 - .16, sz: .55 }))
+    if (i % 3 === 0) crops.push(part(ball(.09, 0), 0xcd9fbf, { x, y, z: garage.z0 - .26 }))
+  }
+  // Porch planters, and drifts of daisies and pink campion beneath the fence.
+  for (const [x, z] of [[-3.46, 6.46], [.35, 6.38], [3.76, 6.5], [2, -7.46], [4.1, -6.5], [-4.3, -7.75]]) {
+    parts.push(part(cyl(.255, .18, .38, 14), POT_TERRA, { x, y: deckY, z }))
+    parts.push(part(cyl(.273, .27, .066, 14), 0xcf8058, { x, y: .556, z }))
+    parts.push(part(cyl(.24, .24, .016, 14), SOIL, { x, y: .614, z }))
+    for (let i = 0; i < 14; i++) {
+      const a = i * 2.4, r = .09 + rnd() * .24
+      const end = [x + r * Math.cos(a), .77 + rnd() * .27, z + r * Math.sin(a)]
+      crops.push(spanPart([x, .61, z], end, .009, LEAF_DARK))
+      crops.push(part(ball(.105, 0), i % 2 ? LEAF_A : LEAF_DARK, { x: end[0], y: end[1] - .09, z: end[2], sy: .5, rz: a }))
+      crops.push(part(ball(.07, 1), i % 3 ? FLOWER_PINK : 0xfff0cf, { x: end[0], y: end[1], z: end[2] }))
+    }
+  }
+  for (let i = 0; i < 210; i++) {
+    const x = rnd() * 24 - 12, z = -16.65 + rnd() * .98, h = .18 + rnd() * .36
+    crops.push(part(cyl(.008, .016, h, 4), LEAF_DARK, { x, y: 0, z }))
+    crops.push(part(ball(.064, 0), i % 3 ? 0xf6eed1 : FLOWER_PINK, { x, y: h, z, sy: .54 }))
+  }
+  // Forked apple boughs, spring blossom clusters and a skirt of copper leaves in autumn.
+  for (const { x, z, s } of trees) {
+    for (let i = 0; i < 12; i++) {
+      const a = i * 2.4, dx = Math.cos(a) * s, dz = Math.sin(a) * s
+      const fork = [x + dx * .84, (2.18 + rnd() * .6) * s, z + dz * .84]
+      parts.push(spanPart([x, 1.48 * s, z], fork, .047, WOOD_DARK))
+      parts.push(spanPart(fork, [x + dx * 1.24, fork[1] + .69, z + dz * 1.24], .024, WOOD_DARK))
+      for (let j = 0; j < 5; j++) {
+        const r = 1.4 + rnd() * 1.52
+        litter.push(part(ball(.09, 0), j % 2 ? 0xbd5721 : 0xecad34, { x: x + dx * r, z: z + dz * r, y: .006, sy: .12, sz: .5, ry: rnd() * 6 }))
+        const h = rnd() * 1.8 - .9, angle = a + rnd() * .48
+        const reach = 1.84 * Math.sqrt(1 - h * h)
+        blossom.push(part(ball(.14, 0), j % 2 ? 0xffe6dc : 0xf6bdbb,
+          { x: x + Math.cos(angle) * reach * s, y: (3.1 + h * 1.4) * s, z: z + Math.sin(angle) * reach * s }))
+      }
+    }
+  }
   for (let i = 0; i < 44; i++) {
     const ang = (i / 44) * Math.PI * 2 + (rnd() - 0.5) * 0.12
     const rad = 24 + rnd() * 19
@@ -684,7 +710,13 @@ export function buildHomeBackyard(winterK = 0) {
     if (i % 2 === 0) {
       // Finnish birch tree (white bark + airy golden-green crown)
       parts.push(part(cyl(0.14 * s, 0.22 * s, 4.2 * s, 6), 0xe6e2d8, { x: tx, y: 0, z: tz }))
-      parts.push(part(ball(2.1 * s, 1), 0x5c8a47, { x: tx, y: 5.0 * s, z: tz, sy: 1.1 }))
+      for (let j = 0; j < 8; j++) {
+        const a = j * 2.4, r = s * (1.55 - j * .14)
+        const x = tx + Math.sin(a) * r, z = tz + Math.cos(a) * r, y = (3.9 + j * .43) * s
+        parts.push(spanPart([tx, (2.24 + j * .25) * s, tz], [x, y, z], .062 * s, 0x847971))
+        parts.push(spanPart([x, y, z], [x + .42 * s, y + .81 * s, z], .032 * s, 0x695a4c))
+        foliage.push(part(ball(1.34 * s, 1), j % 3 ? LEAF_B : LEAF_A, { x, y, z, sy: 1.14 }))
+      }
     } else {
       // Nordic spruce
       parts.push(part(cyl(0.16 * s, 0.24 * s, 2.2 * s, 6), 0x523b2a, { x: tx, y: 0, z: tz }))
@@ -696,7 +728,13 @@ export function buildHomeBackyard(winterK = 0) {
   // Assemble meshes
   const group = new THREE.Group()
   group.name = 'home-backyard'
-  group.add(ground.mesh)
+  group.add(ground.mesh, contactShadows([
+    ...beds.map(b => [b.x, .002, b.z, b.w * .85, b.d * 1.17, .7]),
+    ...trees.map(t => [t.x, .002, t.z, 2.4, 2.3, .56]),
+    ...stones.map(([x, z]) => [x, .002, z, .74, .66, .64]),
+    [0, .002, -7.7, 7, 2.25, .6], [6.4, .002, -12.8, 2.28, 1.48, .54],
+    [-3.1, deckY + .005, -7.05, 1.62, .79, .55],
+  ]))
 
   const mainMesh = new THREE.Mesh(merge(parts), standardMat({ vertexColors: true, roughness: 0.84, metalness: 0.03 }))
   mainMesh.castShadow = true; mainMesh.receiveShadow = true
@@ -707,7 +745,7 @@ export function buildHomeBackyard(winterK = 0) {
   group.add(metalMesh)
 
   const glassMesh = new THREE.Mesh(merge(glassParts), standardMat({
-    vertexColors: true, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.32, side: THREE.DoubleSide,
+    vertexColors: true, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.24, depthWrite: false, side: THREE.DoubleSide,
   }))
   group.add(glassMesh)
 
@@ -716,22 +754,57 @@ export function buildHomeBackyard(winterK = 0) {
   group.add(glowMesh)
 
   // Interactive multi-person backyard porch swing, articulated roaming dog, Finnish-Swedish vimpel flagpole,
-  // garden butterflies/fireflies & drifting clouds visible overhead and through the skylights!
+  // garden butterflies and fireflies
   const swing = buildInteractiveSwing()
   const dog = createHomeDog()
   const flagpole = buildVimpelFlagpole(HOME_LAYOUT.flagpole.x, HOME_LAYOUT.flagpole.z, HOME_LAYOUT.flagpole.h)
   const butterflies = buildGardenButterflies()
-  const clouds = buildSkyClouds()
-  group.add(swing.root, dog.root, flagpole.root, butterflies.group, clouds.group)
+  group.add(swing.root, dog.root, flagpole.root, butterflies.group)
 
-  function update(clock, night, twilight, winter, reduce) {
-    glowMat.emissiveIntensity = 0.25 + night * 2.1
-    ground.mat.color.setHex(winter > 0.5 ? 0xd5dee8 : 0xffffff)
-    if (!reduce) {
-      flagpole.wave(clock)
-      butterflies.update(clock, night, winter)
-      clouds.update(clock, night, twilight)
+  const finish = outdoorFinish(mainMesh.material)
+  const showers = reduce ? null : buildShowers()
+  if (showers) group.add(showers.mesh)
+  // Recolour the foliage once per season step. Keep flowers and fruit in separate batches.
+  const leaves = new THREE.Mesh(merge(foliage), standardMat({ vertexColors: true, roughness: .92 }))
+  leaves.castShadow = leaves.receiveShadow = true
+  const accents = standardMat({ vertexColors: true, roughness: .85 })
+  const vegetables = new THREE.Mesh(merge(crops), accents)
+  vegetables.receiveShadow = true
+  const apples = new THREE.Mesh(merge(fruit), accents)
+  const flowers = new THREE.Mesh(merge(blossom), accents)
+  const fallen = new THREE.Mesh(merge(litter), accents)
+  group.add(leaves, vegetables, apples, flowers, fallen)
+  const lawnSpring = new THREE.Color(0x94b75d), lawnAutumn = new THREE.Color(0xb3984b)
+  const snowColor = new THREE.Color(0xf4f8ff), copper = new THREE.Color(0xe88724), tint = new THREE.Color()
+  const colors = leaves.geometry.attributes.color, base = colors.array.slice()
+  let last = -1
+  function update(clock, climate) {
+    const { night, winter, autumn, spring, rain, snow, wet, lamps } = climate
+    finish(climate)
+    showers?.update(clock, climate)
+    ground.mat.color.setHex(0x72974b).lerp(lawnSpring, spring).lerp(lawnAutumn, autumn)
+      .multiplyScalar(1 - wet * .34).lerp(snowColor, winter)
+    ground.mat.roughness = .96 - wet * .43
+    const key = Math.round(autumn * 24) + 32 * Math.round(spring * 24)
+    if (key !== last) {
+      last = key
+      for (let i = 0; i < colors.count; i++) {
+        tint.fromArray(base, 3 * i)
+        const light = tint.g
+        tint.lerp(lawnSpring, spring * .32).lerp(copper, autumn * .94).multiplyScalar(1 + autumn * (light * 3 - .9))
+        colors.setXYZ(i, tint.r, tint.g, tint.b)
+      }
+      colors.needsUpdate = true
     }
+    leaves.visible = winter < .6
+    vegetables.visible = leaves.visible
+    apples.visible = leaves.visible && spring < .5
+    flowers.visible = leaves.visible && spring >= .5
+    fallen.visible = autumn > .4 && winter < .4
+    butterflies.group.visible = !reduce && rain + snow < .15 && winter < .45 && autumn < .5
+    glowMat.emissiveIntensity = .1 + lamps * 2.1
+    if (!reduce) flagpole.wave(clock)
+    if (butterflies.group.visible) butterflies.update(clock, night, winter)
   }
 
   return {
@@ -743,7 +816,6 @@ export function buildHomeBackyard(winterK = 0) {
     dispose() {
       flagpole.dispose()
       butterflies.dispose()
-      clouds.dispose()
       for (const d of disposables) d.dispose()
     },
   }

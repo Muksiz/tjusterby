@@ -215,10 +215,36 @@ describe('the house as a place (homeworld.js)', () => {
     place.dispose()
   })
 
+  test('the same visit follows the sky, snow cover and weather changes', async () => {
+    const { place } = await build()
+    const camera = new THREE.PerspectiveCamera()
+    const sun = place.scene.children.find(o => o.isDirectionalLight && o.castShadow)
+    const change = (tod, winterK, weather) => {
+      const { night, twilight, dir } = daylight(tod)
+      place.update(tod, .016, camera, { night, twilight, tod, sun: dir, winterK, weather })
+    }
+    change(.16, 0, { mode: 'clear' })
+    const morning = sun.position.clone()
+    const range = place.scene.fog.far
+    expect(sun.intensity).toBeGreaterThan(1)
+    change(.56, 1, { mode: 'mist', mist: 1 })
+    expect(morning.distanceTo(sun.position)).toBeGreaterThan(20)
+    expect(place.scene.fog.far).toBeLessThan(range)
+    change(.85, 1, { mode: 'snow', snow: 1 })
+    expect(sun.intensity).toBe(0)
+    change(.34, 0, { mode: 'overcast', cloud: 1 })
+    expect(sun.intensity).toBe(0)
+    change(.34, 0, { mode: 'storm', cloud: 1, rain: 1, flash: .7 })
+    expect(sun.intensity).toBeGreaterThan(0)
+    place.dispose()
+    expect(place.scene.children).toHaveLength(0)
+  })
+
   test('its sun shadow follows the frame budget and the quality', async () => {
     const { place } = await build()
-    let sun = null
-    place.scene.traverse(o => { if (o.isDirectionalLight) sun = o })
+    const casters = place.scene.children.filter(o => o.isDirectionalLight && o.castShadow)
+    expect(casters).toHaveLength(1)
+    const [sun] = casters
     expect(sun.shadow.autoUpdate).toBe(false)
     expect(sun.shadow.mapSize.x).toBe(2048)
     // (drawn every frame, then every second one on a tight budget)

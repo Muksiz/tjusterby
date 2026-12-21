@@ -3,6 +3,8 @@
 // (casting real sunlight and volumetric sunbeams inside!), glazed front & back gables, exposed pine rafters,
 // loft mezzanine balcony, wide-plank honey pine floor, tiled bathroom, and pale aspen Finnish sauna shell.
 import * as THREE from 'three/webgpu'
+import { materialOpacity, smoothstep, uv } from 'three/tsl'
+import { outdoorFinish, rainGlass, spanPart } from './finish.js'
 import { HOME_LAYOUT } from '../../world/homeplan.js'
 import { standardMat } from '../../world/material.js'
 import { part, merge, box, cyl } from '../../world/kit.js'
@@ -13,7 +15,6 @@ const ROOF_BROWN = 0x5d3a2e
 const ROOF_SEAM = 0x3b251e
 const PLINTH = 0x6b6761
 const WHITE_TRIM = 0xf4efe2
-const PINE_FLOOR = [0xc99c68, 0xc2935f, 0xd0a471, 0xbc8c58, 0xc79a66]
 const WALL_WARM = 0xf3ede0
 const CEILING_SPRUCE = 0xe8d9be
 const RAFTER_OAK = 0x9c6e42
@@ -114,7 +115,6 @@ function addSlopedRoof(opaque, glass, side, holes) {
     const slen = Math.hypot(b[0] - a[0], b[1] - a[1])
     const zw = h.z1 - h.z0
     const rz = side < 0 ? Math.atan2(b[1] - a[1], b[0] - a[0]) : Math.atan2(a[1] - b[1], a[0] - b[0])
-    const nSign = side < 0 ? 1 : 1
     // Outer metal flashing frame
     opaque.push(part(box(slen + 0.16, 0.14, 0.12), METAL_DARK, { x: cx, y: cy + 0.02, z: h.z0, rz }))
     opaque.push(part(box(slen + 0.16, 0.14, 0.12), METAL_DARK, { x: cx, y: cy + 0.02, z: h.z1, rz }))
@@ -124,7 +124,7 @@ function addSlopedRoof(opaque, glass, side, holes) {
     // Inner pine light-well lining & sleek mullion bar
     opaque.push(part(box(slen - 0.04, 0.24, 0.07), RAFTER_OAK, { x: cx, y: cy - 0.1, z: h.z0 + 0.04, rz }))
     opaque.push(part(box(slen - 0.04, 0.24, 0.07), RAFTER_OAK, { x: cx, y: cy - 0.1, z: h.z1 - 0.04, rz }))
-    opaque.push(part(box(0.06, 0.06, zw - 0.08), WHITE_TRIM, { x: cx, y: cy - 0.03 * nSign, z: cz, rz }))
+    opaque.push(part(box(0.06, 0.06, zw - 0.08), WHITE_TRIM, { x: cx, y: cy - 0.03, z: cz, rz }))
     // Clear skylight glass pane
     glass.push(part(box(slen - 0.08, 0.025, zw - 0.08), 0xc8e8f5, { x: cx, y: cy - 0.02, z: cz, rz }))
   }
@@ -216,8 +216,7 @@ function addGableWall(opaque, glass, zPos, isFront) {
     opaque.push(part(box(0.07, 2.15, 1.38), 0x3b2a20, { x: -2.18, y: floorY + 0.02, z: zPos - 0.72 }))
     opaque.push(part(box(0.09, 0.04, 0.16), 0xc7ced1, { x: -2.18, y: floorY + 1.05, z: zPos - 1.24 }))
     glass.push(part(box(0.09, 1.35, 0.24), 0xb8dce8, { x: -2.18, y: floorY + 0.62, z: zPos - 0.52 }))
-    // Warm porch wall lantern beside front door
-    opaque.push(part(box(0.16, 0.26, 0.16), METAL_DARK, { x: -2.65, y: 1.95, z: zOut + 0.12 }))
+
   } else {
     // Back gable (z = -5.8):
     // - Double terrace patio doors open at x∈[-1.15, 1.15], y∈[0.22, 2.55]
@@ -225,10 +224,12 @@ function addGableWall(opaque, glass, zPos, isFront) {
     // - Right back wall (x∈[1.15, 4.8]): solid warm gallery wall behind the wide bed & Toyota Supra oil painting!
     // - Big bright upper gable window x∈[-2.2, 2.2], y∈[3.35, 4.75] flooding the interior with garden light!
     wallBox(-W, -1.15, floorY, kneeY, SAUNA_ASPEN)
-    slopedPiece(-W, -1.15, kneeY, SAUNA_ASPEN)
+    slopedPiece(-W, -2.05, kneeY, SAUNA_ASPEN)
+    wallBox(-2.05, -1.15, kneeY, 3.35, SAUNA_ASPEN)
     // Solid right gallery wall behind the wide bed & Supra painting, with vertical oak slat accent behind headboard
     wallBox(1.15, W, floorY, kneeY, WALL_WARM)
-    slopedPiece(1.15, W, kneeY, WALL_WARM)
+    slopedPiece(2.05, W, kneeY, WALL_WARM)
+    wallBox(1.15, 2.05, kneeY, 3.35)
     // Vertical decorative oak accent slats framing the wide bed wall (kept clear behind painting canvas!)
     for (let sx = 1.35; sx <= 4.15; sx += 0.18) {
       opaque.push(part(box(0.06, 1.25, 0.03), 0xb88c5c, { x: sx, y: floorY, z: zIn + 0.02 }))
@@ -295,20 +296,6 @@ export function buildHomeArchitecture() {
     }
   }
 
-  // 2. Interior wide-plank Scandinavian honey pine floor (skipping bathroom & sauna which get tiles/aspen)
-  const plankW = 0.32
-  for (let i = 0; i < Math.round((x1 - x0) / plankW); i++) {
-    const px = x0 + plankW * (i + 0.5)
-    const col = PINE_FLOOR[(i * 7) % PINE_FLOOR.length]
-    if (px < bathroom.x1) {
-      // Only lay pine planks north of the bathroom wall
-      const len = z1 - bathroom.z1
-      opaque.push(part(box(plankW - 0.01, 0.04, len), col, { x: px, y: floorY - 0.02, z: (bathroom.z1 + z1) / 2 }))
-    } else {
-      opaque.push(part(box(plankW - 0.01, 0.04, z1 - z0), col, { x: px, y: floorY - 0.02, z: 0 }))
-    }
-  }
-
   // Bathroom slate tile floor (checker subtlety)
   const tileS = 0.45
   for (let tx = bathroom.x0 + 0.1; tx < bathroom.x1 - 0.05; tx += tileS) {
@@ -364,6 +351,30 @@ export function buildHomeArchitecture() {
   addGableWall(opaque, glass, z1, true)
   addGableWall(opaque, glass, z0, false)
 
+  // Charcoal battens stop at the casings. Let the raised timber catch the raking sun.
+  for (const side of [-1, 1]) {
+    for (let i = -22; i <= 22; i++) {
+      const x = i * .21, top = ridgeY - Math.abs(x) * (ridgeY - kneeY) / x1 - .08
+      const strip = (base, end) => {
+        const h = Math.min(end, top) - base
+        if (h > 0) opaque.push(part(box(.045, h, .046), 0x404547, { x, y: base, z: side * 5.928 }))
+      }
+      if (side < 0) {
+        if (Math.abs(x) > 1.23) strip(floorY, 3.28)
+        else strip(2.68, 3.28)
+        strip(Math.abs(x) > 2.13 ? 3.28 : 4.83, top)
+      } else {
+        if (x < -2.34 || x > -.64 && x < .36 || x > 3.34) strip(floorY, 3.06)
+        else strip(2.72, 3.06)
+        if (Math.abs(x) > 2.44) strip(3.06, top)
+      }
+    }
+    const x = side * 1.58
+    opaque.push(part(box(.22, .45, .12), CHARCOAL_TRIM, { x, y: 1.72, z: -6 }))
+    warmGlow.push(part(box(.14, .29, .1), 0xffe6af, { x, y: 1.8, z: -6.08 }))
+    for (let j = 0; j < 4; j++) opaque.push(part(box(.18, .018, .12), METAL_DARK, { x, y: 1.8 + j * .096, z: -6.09 }))
+  }
+
   // 6. Exposed interior Douglas-fir A-frame structural rafters, ridge beam & collar ties
   opaque.push(part(box(0.2, 0.28, z1 - z0 - 0.2), RAFTER_OAK, { x: 0, y: ridgeY - 0.34, z: 0 }))
   const rafterZs = [-5.4, -3.55, -0.05, 3.45, 5.4]
@@ -372,7 +383,7 @@ export function buildHomeArchitecture() {
   for (const rz of rafterZs) {
     for (const side of [-1, 1]) {
       opaque.push(part(box(rafterLen, 0.18, 0.15), RAFTER_OAK, {
-        x: side * (x1 / 2 - 0.12), y: (kneeY + ridgeY) / 2 - 0.16, z: rz, rz: -side * slopeAngle,
+        x: side * (x1 / 2 - 0.12), y: (kneeY + ridgeY) / 2 - 0.48, z: rz, rz: -side * slopeAngle,
       }))
     }
     // Horizontal collar tie high up in the cathedral peak
@@ -446,23 +457,38 @@ export function buildHomeArchitecture() {
   opaque.push(part(box(0.08, bWallH, 0.08), RAFTER_OAK, { x: -2.48, y: floorY, z: sauna.z1 }))
   opaque.push(part(box(0.08, bWallH, 0.08), RAFTER_OAK, { x: -1.48, y: floorY, z: sauna.z1 }))
   opaque.push(part(box(sauna.x1 - sauna.x0 - 0.1, 0.09, 0.09), RAFTER_OAK, { x: (sauna.x0 + sauna.x1) / 2, y: floorY + 2.15, z: sauna.z1 }))
+  const saunaGlass = []
   // Fixed sauna glass panel (x = -4.6..-2.48)
-  glass.push(part(box(2.06, 2.1, 0.03), 0xb88b5a, { x: -3.54, y: floorY + 0.04, z: sauna.z1 }))
+  saunaGlass.push(part(box(2.06, 2.1, 0.03), 0xb88b5a, { x: -3.54, y: floorY + 0.04, z: sauna.z1 }))
   // Open sauna glass door swung slightly into bathroom with vertical wooden pull handle
-  glass.push(part(box(0.03, 2.04, 0.88), 0xb88b5a, { x: -2.45, y: floorY + 0.06, z: sauna.z1 + 0.46 }))
+  saunaGlass.push(part(box(0.03, 2.04, 0.88), 0xb88b5a, { x: -2.45, y: floorY + 0.06, z: sauna.z1 + 0.46 }))
   opaque.push(part(box(0.06, 0.36, 0.05), RAFTER_OAK, { x: -2.45, y: floorY + 0.95, z: sauna.z1 + 0.78 }))
+
+  // Rails between the collar ties carry the pendant and suspended planters.
+  for (const x of [-1.65, 1.65]) {
+    opaque.push(part(box(.065, .065, 9.1), RAFTER_OAK, { x, y: 4.49, z: .95 }))
+  }
+  for (const x of [-2.65, 2.65]) {
+    const z = 6.05
+    opaque.push(part(box(.215, .34, .18), METAL_DARK, { x, y: 1.9, z }))
+    warmGlow.push(part(box(.15, .235, .09), 0xffe7b6, { x, y: 1.95, z: z + .08 }))
+    opaque.push(part(box(.27, .036, .255), METAL_DARK, { x, y: 2.23, z }))
+  }
 
   // 9. Chimney stack rising above the right roof slope (matching the exterior screenshots!)
   opaque.push(part(box(0.68, 2.2, 0.68), 0x7b4c3d, { x: 3.15, y: 4.1, z: 0.35 }))
   opaque.push(part(box(0.82, 0.12, 0.82), CHARCOAL_TRIM, { x: 3.15, y: 6.3, z: 0.35 }))
   // Black insulated flue pipe rising cleanly from the wood stove up through the ceiling
-  opaque.push(part(cyl(0.1, 0.1, 3.6, 12), METAL_DARK, { x: 3.9, y: 1.15, z: 0.35 }))
+  opaque.push(part(cyl(.1, .1, .72, 12), METAL_DARK, { x: 3.9, y: 1.15, z: .35 }))
+  opaque.push(spanPart([3.9, 1.84, .35], [3.15, 2.59, .35], .104, METAL_DARK))
+  opaque.push(part(cyl(.1, .1, 1.6, 12), METAL_DARK, { x: 3.15, y: 2.55, z: .35 }))
 
   // Assemble meshes (minimal draw calls!)
   const group = new THREE.Group()
   group.name = 'home-architecture'
 
   const mainMat = standardMat({ vertexColors: true, roughness: 0.78, metalness: 0.04 })
+  const finish = outdoorFinish(mainMat, true)
   const mainMesh = new THREE.Mesh(merge(opaque), mainMat)
   mainMesh.castShadow = true
   mainMesh.receiveShadow = true
@@ -474,7 +500,11 @@ export function buildHomeArchitecture() {
   const glassMesh = new THREE.Mesh(merge(glass), glassMat)
   glassMesh.castShadow = false
   glassMesh.receiveShadow = false
-  group.add(glassMesh)
+  const beads = rainGlass(glassMesh)
+  const bronze = new THREE.Mesh(merge(saunaGlass), standardMat({
+    vertexColors: true, transparent: true, depthWrite: false, opacity: .31, roughness: .12,
+  }))
+  group.add(glassMesh, bronze)
 
   const glowMat = standardMat({
     vertexColors: true, roughness: 0.3, emissive: 0xffc872, emissiveIntensity: 1.5,
@@ -484,8 +514,8 @@ export function buildHomeArchitecture() {
   group.add(glowMesh)
 
   // 10. Volumetric natural sunlight shafts (god-rays) streaming diagonally through the big tilted skylights!
-  const beamGeo = buildSunbeams(leftSkylights)
-  const beamMat = new THREE.MeshBasicMaterial({
+  const beams = buildSunbeams(leftSkylights, rightSkylights)
+  const beamMat = new THREE.MeshBasicNodeMaterial({
     color: 0xfff0c4,
     vertexColors: true,
     transparent: true,
@@ -494,7 +524,11 @@ export function buildHomeArchitecture() {
     depthWrite: false,
     side: THREE.DoubleSide,
   })
-  const sunbeams = new THREE.Mesh(beamGeo, beamMat)
+  const edge = uv().x.sub(.5).abs()
+  beamMat.opacityNode = materialOpacity.mul(smoothstep(.22, .5, edge).oneMinus()).mul(smoothstep(0, .28, uv().y))
+  beamMat.forceSinglePass = true
+  const sunbeams = new THREE.Mesh(beams.geometry, beamMat)
+  sunbeams.frustumCulled = false
   sunbeams.castShadow = false
   sunbeams.receiveShadow = false
   group.add(sunbeams)
@@ -502,9 +536,6 @@ export function buildHomeArchitecture() {
   // 11. Warm Scandinavian wide-plank pine wood-grain overlay texture on the living/bedroom floor
   const floorTex = makePineFloorTexture()
   const floorMat = standardMat({ map: floorTex, roughness: 0.56, metalness: 0.02 })
-  const mainFloorGeo = new THREE.PlaneGeometry(x1 - x0 - 0.25, z1 - z0 - 0.25).rotateX(-Math.PI / 2)
-  // Cut out bathroom/sauna rectangle by using two clean non-overlapping textured floor panels!
-  mainFloorGeo.dispose()
   const floorRightGeo = new THREE.PlaneGeometry(x1 - bathroom.x1 - 0.1, z1 - z0 - 0.25).rotateX(-Math.PI / 2)
   const floorRight = new THREE.Mesh(floorRightGeo, floorMat)
   floorRight.position.set((bathroom.x1 + x1) / 2 - 0.05, floorY + 0.004, 0)
@@ -513,6 +544,12 @@ export function buildHomeArchitecture() {
   const floorFrontLeft = new THREE.Mesh(floorFrontLeftGeo, floorMat)
   floorFrontLeft.position.set((x0 + bathroom.x1) / 2 + 0.06, floorY + 0.004, (bathroom.z1 + z1) / 2 - 0.04)
   floorFrontLeft.receiveShadow = true
+  // One continuous grain across both panels, including the staggered end joints.
+  for (const panel of [floorRight, floorFrontLeft]) {
+    const { uv, position } = panel.geometry.attributes
+    for (let i = 0; i < uv.count; i++) uv.setXY(i,
+      (position.getX(i) + panel.position.x) / 2.16, (position.getZ(i) + panel.position.z) / 3.8)
+  }
   group.add(floorRight, floorFrontLeft)
 
   // 12. Floating golden sunlight dust motes lazily drifting inside the skylight sunbeams!
@@ -537,7 +574,14 @@ export function buildHomeArchitecture() {
   const motes = new THREE.Points(moteGeo, moteMat)
   group.add(motes)
 
-  function update(clock, sunStrength, reduce) {
+  function update(clock, climate, reduce) {
+    finish(climate)
+    const sunStrength = climate.direct * Math.min(1, Math.max(0, (climate.y - .16) * 3))
+    beamMat.opacity = .034 * sunStrength
+    sunbeams.visible = beamMat.opacity > .002
+    if (sunbeams.visible) beams.project(climate)
+    beads.update(climate)
+
     motes.visible = !reduce && sunStrength > 0.2
     if (!motes.visible) return
     moteMat.opacity = 0.45 * sunStrength
@@ -557,6 +601,7 @@ export function buildHomeArchitecture() {
   return {
     group, sunbeams, beamMat, glowMat, update,
     dispose() {
+      beads.dispose()
       floorTex.dispose(); floorMat.dispose(); floorRightGeo.dispose(); floorFrontLeftGeo.dispose()
       moteGeo.dispose(); moteMat.dispose()
     },
@@ -593,56 +638,53 @@ function makePineFloorTexture() {
     // Crisp dark plank groove
     c.fillStyle = 'rgba(84,54,28,0.34)'
     c.fillRect(i * pw, 0, 1.5, 512)
+    c.fillRect(i * pw, 35 + r() * 440, pw, 1.2)
   }
   const tex = new THREE.CanvasTexture(cv)
   tex.colorSpace = THREE.SRGBColorSpace
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping
-  tex.repeat.set(3, 3)
   tex.anisotropy = 4
   return tex
 }
 
-// Build soft tapered volumetric sunlight shafts descending diagonally from the two huge left roof skylights
-// across the living room, indoor hammock, plants, and toward the bed!
-function buildSunbeams(skylights) {
-  const { x1, floorY, kneeY, ridgeY } = HOME_LAYOUT.house
-  const overX = 0.48
-  const eaveX = -(x1 + overX)
-  const eaveY = kneeY - (overX / x1) * (ridgeY - kneeY)
-  const pt = (t, z) => [eaveX + (0 - eaveX) * t, eaveY + (ridgeY - eaveY) * t, z]
-  // Warm golden sun angle streaming down & slightly right (+X, -Y, slight -Z)
-  const dir = new THREE.Vector3(0.68, -0.78, -0.14).normalize()
-  const pos = [], col = []
-  const pushQuad = (a, b, c, d, ca, cb) => {
-    const tris = [a, b, c, a, c, d]
-    const cols = [ca, ca, cb, ca, cb, cb]
-    for (let i = 0; i < 6; i++) {
-      pos.push(tris[i][0], tris[i][1], tris[i][2])
-      col.push(cols[i][0], cols[i][1], cols[i][2])
+// Fade a set of translucent slices along the same rays that cast the window shadows.
+// Clip at the opposite roof plane and gables so the shafts never extend into the garden.
+function buildSunbeams(left, right) {
+  const { x1, z1, kneeY, ridgeY, floorY } = HOME_LAYOUT.house
+  const slope = (ridgeY - kneeY) / x1
+  const origins = [], coords = []
+  for (const side of [-1, 1]) for (const h of side < 0 ? left : right) {
+    for (let i = 1; i <= 6; i++) {
+      const x = side * (x1 + .48) * (1 - h.t0 - (h.t1 - h.t0) * i / 7)
+      const y = ridgeY - Math.abs(x) * slope
+      for (const corner of [0, 1, 2, 0, 2, 3]) {
+        origins.push(x, y, corner === 0 || corner === 3 ? h.z0 + .09 : h.z1 - .09)
+        coords.push(+(corner === 1 || corner === 2), +(corner >= 2))
+      }
     }
   }
-  const hitFloor = p => {
-    const k = Math.min(7.5, Math.max(0.5, (p[1] - (floorY + 0.05)) / -dir.y))
-    return [p[0] + dir.x * k, p[1] + dir.y * k, p[2] + dir.z * k]
-  }
-
-  for (const h of skylights) {
-    // Three translucent curtain sheets per skylight so the beam reads volumetrically from every camera angle
-    for (const frac of [0.18, 0.5, 0.82]) {
-      const z = h.z0 + (h.z1 - h.z0) * frac
-      const topA = pt(h.t0 + 0.04, z), topB = pt(h.t1 - 0.04, z)
-      const botA = hitFloor(topA), botB = hitFloor(topB)
-      pushQuad(topA, topB, botB, botA, [1.0, 0.94, 0.78], [0.14, 0.12, 0.08])
+  const geometry = new THREE.BufferGeometry()
+  const pos = new THREE.Float32BufferAttribute(origins, 3)
+  const color = new THREE.Float32BufferAttribute(new Float32Array(origins.length), 3)
+  geometry.setAttribute('position', pos)
+  geometry.setAttribute('color', color)
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(coords, 2))
+  let lastX, lastZ
+  function project({ x, y, z }) {
+    if (x === lastX && z === lastZ) return
+    lastX = x
+    lastZ = z
+    for (let i = 0; i < pos.count; i++) {
+      const end = coords[i * 2 + 1]
+      const a = origins[3 * i], b = origins[3 * i + 1], d = origins[3 * i + 2]
+      const incidence = y + Math.sign(a) * slope * x
+      const k = end ? Math.min((b - floorY) / y, (z1 + d * Math.sign(z)) / Math.abs(z),
+        (ridgeY - b + a * Math.sign(x) * slope) / Math.max(.001, Math.abs(x) * slope - y), 8) : 0
+      pos.setXYZ(i, a - x * k, b - y * k, d - z * k)
+      const light = end ? 0 : Math.min(1, Math.max(0, incidence - .18))
+      color.setXYZ(i, light, light, light)
     }
-    for (const frac of [0.22, 0.78]) {
-      const t = h.t0 + (h.t1 - h.t0) * frac
-      const topA = pt(t, h.z0 + 0.08), topB = pt(t, h.z1 - 0.08)
-      const botA = hitFloor(topA), botB = hitFloor(topB)
-      pushQuad(topA, topB, botB, botA, [0.95, 0.9, 0.74], [0.1, 0.09, 0.06])
-    }
+    pos.needsUpdate = color.needsUpdate = true
   }
-  const g = new THREE.BufferGeometry()
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
-  return g
+  return { geometry, project }
 }

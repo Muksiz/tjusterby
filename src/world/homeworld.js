@@ -2,6 +2,9 @@
 // Built when the player walks in and disposed of on the way out; the map is unloaded while it is on show (index.js).
 // 1 unit = 1 metre. Owns its own scene, sunlit skylight shadow lighting, first-person walking/sitting
 // controls, interactive multi-person backyard swing, sunlit hammock, sauna löyly steam, and aimless dog.
+import { buildSky } from './sky.js'
+import { PLAYER_HOME } from './playerhome.js'
+import { homeClimate } from './homeclimate.js'
 import * as THREE from 'three/webgpu'
 import {
   HOME_LAYOUT, HOME_SPAWN, HOME_WALKER, createHomeEnv, nearestHomeInteractable,
@@ -27,7 +30,7 @@ const EXIT = '← Gå ut till Tjusterby'
 // Build the complete player house & fenced backyard scene (called lazily behind the loading screen). The place's
 // contract (fpplaces.js): { scene, fov, update, interact, standUp, sitting, hear, setQuality, setBudget, state, dispose }.
 // onState: the HUD's { sitting, prompt, promptId, hint, exit }; onSound(name): a sound effect (main.js sfx)
-export async function buildHomeWorld({ el, keys, lock = null, renderer = null, quality = 'high', reduce = false, winter = false, progress = () => {}, onExit, onState, onSound }) {
+export async function buildHomeWorld({ el, keys, lock = null, renderer = null, skyMaps = null, quality = 'high', reduce = false, winter = false, progress = () => {}, onExit, onState, onSound }) {
   progress('Bygger huset och takfönstren…')
   await new Promise(r => requestAnimationFrame(r))
 
@@ -53,39 +56,16 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, q
     } catch { /* fallback without PMREM */ }
   }
 
-  // Radiant gradient sky dome (zenith -> sunlit horizon) so looking up through the big skylights feels expansive!
-  const skyGeo = new THREE.SphereGeometry(92, 24, 16)
-  const skyPos = skyGeo.attributes.position
-  const skyCols = new Float32Array(skyPos.count * 3)
-  skyGeo.setAttribute('color', new THREE.BufferAttribute(skyCols, 3))
-  const skyMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false })
-  const skyDome = new THREE.Mesh(skyGeo, skyMat)
-  scene.add(skyDome)
-  const zDay = new THREE.Color(0x4b8ad4), hDay = new THREE.Color(0xd2e7f7)
-  const zEve = new THREE.Color(0x3a4d7c), hEve = new THREE.Color(0xf0a672)
-  const zNight = new THREE.Color(0x091326), hNight = new THREE.Color(0x1f3152)
-  const zCur = new THREE.Color(), hCur = new THREE.Color(), tmpC = new THREE.Color()
-  function paintSky(night, twilight) {
-    zCur.copy(zDay).lerp(zEve, clamp(twilight * 0.9, 0, 1)).lerp(zNight, clamp(night, 0, 1))
-    hCur.copy(hDay).lerp(hEve, clamp(twilight * 0.95, 0, 1)).lerp(hNight, clamp(night, 0, 1))
-    const colAttr = skyGeo.attributes.color
-    for (let i = 0; i < skyPos.count; i++) {
-      const t = clamp(skyPos.getY(i) / 80, 0, 1)
-      tmpC.copy(hCur).lerp(zCur, Math.pow(t, 0.65))
-      colAttr.setXYZ(i, tmpC.r, tmpC.g, tmpC.b)
-    }
-    colAttr.needsUpdate = true
-  }
-  paintSky(0, 0)
-
+  const climate = {}
+  const frost = new THREE.Color(0xe0ebff)
+  const ground = new THREE.Color(0xab855e)
   // Warm sunlit sky + bounce hemisphere light
   const hemi = new THREE.HemisphereLight(0xd4eaff, 0x808e5c, 0.98)
   scene.add(hemi)
 
-  // Dedicated directional sun angled to stream gloriously straight through the big tilted -X roof skylights!
+  // One shadow map covers the house and fenced yard.
   const sun = new THREE.DirectionalLight(0xfff1d2, 2.45)
-  sun.position.set(-19, 23, 7)
-  sun.target.position.set(0.5, 1.0, -2.0)
+  sun.target.position.set(0, 1.5, -3.5)
   sun.castShadow = true
   // (drawn when asked: every frame, or every second one on a tight frame budget; its size halves with the budget's too)
   sun.shadow.autoUpdate = false
@@ -95,10 +75,10 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, q
     if (sun.shadow.mapSize.x !== n) { sun.shadow.mapSize.set(n, n); sun.shadow.needsUpdate = true }
   }
   sizeShadow()
-  sun.shadow.camera.left = -22
-  sun.shadow.camera.right = 22
-  sun.shadow.camera.top = 22
-  sun.shadow.camera.bottom = -22
+  sun.shadow.camera.left = -20
+  sun.shadow.camera.right = 20
+  sun.shadow.camera.top = 20
+  sun.shadow.camera.bottom = -20
   sun.shadow.camera.near = 2
   sun.shadow.camera.far = 65
   sun.shadow.bias = -0.00045
@@ -106,16 +86,28 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, q
   sun.shadow.radius = 2.4
   scene.add(sun, sun.target)
 
+  // Reuse the board's decoded images with independent GPU lifetimes. Rotate the
+  // sky into the same local frame as the rooms and the shadow-casting light.
+  const clouds = skyMaps?.clouds.clone() ?? new THREE.Texture()
+  const deck = skyMaps?.deck.clone() ?? new THREE.Texture()
+  const moonMap = skyMaps?.moonMap.clone() ?? new THREE.Texture()
+  const sky = buildSky(scene, renderer, { hemi, sun, bg: scene.background, quality, clouds, deck, moonMap })
+  sky.dome.rotation.y = sky.stars.rotation.y = -PLAYER_HOME.house.a
+  const skyState = { eye: null, at: sun.target.position, far: 160, weather: climate, lit: [] }
+  const toHouse = new THREE.Matrix4().makeRotationY(-PLAYER_HOME.house.a)
+
   // Subtle cozy interior accent lights (living skylight fill, Supra painting/bed accent, sauna/stove amber glow)
   const livingLight = new THREE.PointLight(0xffe7be, 2.4, 13, 1.4)
-  livingLight.position.set(0.2, 3.4, 1.4)
+  livingLight.position.set(-2.12, 2.26, 1.48)
   const bedLight = new THREE.PointLight(0xffe1ae, 2.6, 8.5, 1.5)
   bedLight.position.set(HOME_LAYOUT.painting.x, 2.75, HOME_LAYOUT.painting.z + 1.1)
   const saunaLight = new THREE.PointLight(0xffa752, 2.2, 7.5, 1.5)
   saunaLight.position.set(-2.9, 1.65, -4.5)
   const stoveLight = new THREE.PointLight(0xff8c38, 1.8, 6.5, 1.6)
   stoveLight.position.set(3.25, 0.95, 0.35)
-  scene.add(livingLight, bedLight, saunaLight, stoveLight)
+  const patio = new THREE.PointLight(0xffb565, 0, 5, 1.6)
+  patio.position.set(0, 2.2, -8.1)
+  scene.add(livingLight, bedLight, saunaLight, stoveLight, patio)
 
   const arch = buildHomeArchitecture()
   scene.add(arch.group)
@@ -127,7 +119,7 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, q
 
   progress('Planterar trädgården och släpper ut hunden…')
   await new Promise(r => requestAnimationFrame(r))
-  const backyard = buildHomeBackyard(winter ? 1 : 0)
+  const backyard = buildHomeBackyard(winter ? 1 : 0, reduce)
   scene.add(backyard.group)
 
   // Pure simulation state
@@ -140,7 +132,6 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, q
   let savedPos = null
   let exiting = false
   let lastHintKey = ''
-  let lastNight = -1, lastTwil = -1
   let drag = null
   let spaceHeld = false
 
@@ -153,9 +144,6 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, q
 
   const euler = new THREE.Euler(0, 0, 0, 'YXZ')
   const walkInput = { f: 0, s: 0, run: false, pump: false }
-  const daySky = new THREE.Color(0x9bc4e8), eveSky = new THREE.Color(0xdc9368), nightSky = new THREE.Color(0x162238)
-  const curSky = new THREE.Color()
-
   // Mouse look: the mouse captured (lock: mouselock.js, wanted by index.js for as long as the place is on show), or a
   // drag where it is not (a touch screen, or before the click that captures it)
   const captured = () => !!lock?.locked
@@ -243,7 +231,8 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, q
     })
   }
 
-  function update(clock, dt, camera, { night = 0, twilight = 0, winterK = 0 } = {}) {
+  function update(clock, dt, camera, conditions = {}) {
+    const { night, winter, direct, fill, lamps, cloud, flash, mist, x, y, z } = homeClimate(climate, conditions, reduce)
     // 1. Read physical keyboard inputs (same keys helper as main world: keys.held is a Set of action names)
     const k = keys.held
     walkInput.f = (k.has('fwd') ? 1 : 0) - (k.has('back') ? 1 : 0)
@@ -279,35 +268,39 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, q
     camera.near = 0.06
     camera.far = 160
     camera.updateProjectionMatrix()
-    if (shadowFrame++ % shadowEvery === 0) sun.shadow.needsUpdate = true
+    if (shadowFrame++ % shadowEvery === 0 && (direct > 0 || flash > 0)) sun.shadow.needsUpdate = true
 
-    // 3. Natural daylight, radiant sky dome, golden skylight sunbeams, cozy night lighting & weather feel
-    curSky.copy(daySky).lerp(eveSky, clamp(twilight * 0.85, 0, 1)).lerp(nightSky, clamp(night, 0, 1))
-    scene.background.copy(curSky)
-    scene.fog.color.copy(curSky)
-    if (Math.abs(night - lastNight) > 0.004 || Math.abs(twilight - lastTwil) > 0.004) {
-      lastNight = night; lastTwil = twilight
-      paintSky(night, twilight)
-    }
+    skyState.eye = camera.position
+    skyState.clock = reduce ? 0 : clock
+    skyState.winter = winter
+    skyState.autumn = climate.autumn
+    skyState.spring = climate.spring
+    skyState.lapse = conditions.lapse
+    skyState.blood = conditions.rare?.blood
+    skyState.aurora = conditions.rare?.aurora
+    skyState.meteors = conditions.rare?.meteors
+    sky.apply(conditions.tod ?? .34, skyState)
+    // The map lowers its sun disc to keep it in the aerial view. Here the disc
+    // seen through the glass must line up with the actual light through the pane.
+    if (conditions.sun) sky.disc.fromArray(conditions.sun)
+    sky.moon.position.sub(sky.moon.target.position).applyMatrix4(toHouse).add(sky.moon.target.position)
+    sun.position.set(x, y, z).multiplyScalar(32).add(sun.target.position)
+    sun.intensity = (quality === 'low' ? 1.05 : 2.8) * direct + flash * 1.5
+    hemi.groundColor.lerp(ground, .52 * (1 - night)).lerp(frost, winter * .62 * (1 - night))
+    hemi.intensity = .22 + .83 * fill + flash * 2
+    scene.environmentIntensity = .1 + .32 * fill
+    scene.fog.near = 26 - mist * 23 - cloud * 12
+    scene.fog.far = 78 - mist * 48 - cloud * 13
+    arch.glowMat.emissiveIntensity = .15 + lamps * 1.45
+    arch.update(clock, climate, reduce)
+    livingLight.intensity = .48 + lamps * 3.6
+    bedLight.intensity = .6 + lamps * 2.8
+    patio.intensity = lamps * lamps * 5
+    saunaLight.intensity = reduce ? 2.1 : 2.1 + Math.sin(clock * 3.1) * 0.15
+    stoveLight.intensity = reduce ? 1.55 : 1.55 + Math.sin(clock * 10.5) * 0.28 + Math.sin(clock * 17.3) * 0.14
 
-    const sunStrength = clamp(1 - night * 0.92, 0.08, 1)
-    sun.intensity = 2.45 * sunStrength
-    sun.color.setHex(twilight > 0.35 ? 0xffc688 : night > 0.6 ? 0x89a8d8 : 0xfff2d6)
-    hemi.intensity = 0.32 + 0.72 * sunStrength
-    scene.environmentIntensity = 0.25 + 0.45 * sunStrength
-    arch.beamMat.opacity = reduce ? 0 : (0.14 * sunStrength * (1 - winterK * 0.25))
-    arch.sunbeams.visible = arch.beamMat.opacity > 0.01
-    arch.glowMat.emissiveIntensity = 0.55 + night * 1.4
-    arch.update(clock, sunStrength, reduce)
-
-    const lampBoost = 0.7 + night * 1.35
-    livingLight.intensity = 1.9 * lampBoost
-    bedLight.intensity = 2.2 * lampBoost
-    saunaLight.intensity = 2.1 + Math.sin(clock * 3.1) * 0.15
-    stoveLight.intensity = 1.55 + Math.sin(clock * 10.5) * 0.28 + Math.sin(clock * 17.3) * 0.14
-
-    interior.update(clock, dt, night)
-    backyard.update(clock, night, twilight, winterK, reduce)
+    interior.update(reduce ? 0 : clock, dt, lamps)
+    backyard.update(clock, climate)
     pushState(false)
   }
 
@@ -321,7 +314,8 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, q
     arch.dispose()
     interior.dispose()
     backyard.dispose()
-    skyGeo.dispose(); skyMat.dispose()
+    sky.disposeTextures()
+    clouds.dispose(); deck.dispose(); moonMap.dispose()
     envRT?.dispose()
     const geos = new Set(), mats = new Set()
     scene.traverse(o => {
@@ -355,7 +349,7 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, q
     update,
     hear,
     // (the quality's shadow map size, and the frame budget's steps: budget.js settings)
-    setQuality(q) { shadowBase = q === 'low' ? 1024 : 2048; sizeShadow() },
+    setQuality(q) { quality = q; sky.setQuality(q); shadowBase = q === 'low' ? 1024 : 2048; sizeShadow() },
     setBudget(b) { shadowEvery = b.shadowEvery; shadowScale = b.shadowSize < 4096 ? 0.5 : 1; sizeShadow() },
     interact,
     standUp,
