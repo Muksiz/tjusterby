@@ -11,15 +11,14 @@ import { MAT } from '../world/kit.js'
 import { ROAD_UP } from '../world/ground.js'
 import { engineAudio } from '../sound.js'
 import { titleFrame, TITLE_TOTAL } from '../intro/state.js'
-import { filmRoute, drive, gearbox, filmShots, routeAt, timeAt, BREAK_SHORT, HOLD, SPEED } from './route.js'
+import { filmRoute, drive, gearbox, filmShots, routeAt, timeAt, wheelTracks, halfBumps, BREAK_SHORT, HOLD, SPEED } from './route.js'
+import { wheelsOf, REAR, WHEELBASE, TRACK } from './car745.js'
 import { createDiesel, SEIZE } from './diesel.js'
 
 const $ = s => document.querySelector(s)
 const titleText = $('#title-text'), titleScreen = $('#title-screen'), veil = $('#fade-veil'), loading = $('#loading')
 // the 745's paint: maroon, faded
 const MAROON = 0x6b2526
-// half the 745's wheelbase: where its wheels meet the road, ahead of and behind its middle
-const AXLE = 1.35
 // how long the fade up from black takes once the first shot starts
 const FADE_IN = 2.2
 
@@ -85,6 +84,10 @@ function run(world) {
     m.userData.noSnow = true
     o.material = m
   })
+  const wheels = wheelsOf(car)
+  // (how it sits on the road worked out a slice a frame while the title cards run: rideOf; the film waits for it)
+  const riding = rideOf(world, R)
+  let ride = null
   world.add(car)
   if (import.meta.env.DEV) window.__film = { world, R, D, G, shots, car }
 
@@ -110,6 +113,13 @@ function run(world) {
 
   world.cinematic(dt => {
     if (gone) return view
+    if (!ride) {
+      for (const t0 = performance.now(); performance.now() - t0 < 6;) {
+        const r = riding.next()
+        if (r.done) { ride = r.value; if (import.meta.env.DEV) window.__film.ride = ride; break }
+      }
+      if (!ride) return view
+    }
     // (the dev server: __film.seek jumps to a time in the film and holds it there, for stills)
     const W = import.meta.env.DEV ? window.__film : null
     if (W?.seek != null) { f = W.seek; W.seek = null; W.hold = true; shot = 0 }
@@ -118,17 +128,13 @@ function run(world) {
     if (f >= end) { toGame(); return view }
     while (shot < shots.length - 1 && f >= starts[shot + 1]) { shot++; headX = headZ = 0 }
     const S = shots[shot], t = S.time[0] + (f - starts[shot])
-    // the car on the road at the drive's time t, on the road's surface as drawn: the ground under its front and rear
-    // wheels (the road over it by ROAD_UP, a gravel road's crown a little more), pitched between them; on a bridge,
-    // where the ground is far under the road, the road's own line
+    // the car at the drive's time t: its front axle on the line, the rear trailing, its wheels on the road (rideOf)
     const { s, v } = D.at(t), p = routeAt(R, s)
-    const up = ROAD_UP + (p.gravel ? .06 : 0), yf = world.groundAt(p.x + p.hx * AXLE, p.z + p.hz * AXLE), yr = world.groundAt(p.x - p.hx * AXLE, p.z - p.hz * AXLE)
-    const onBridge = p.y - (yf + yr) / 2 > .6, y = onBridge ? p.y : (yf + yr) / 2 + up
-    at.x = p.x; at.y = y; at.z = p.z
-    car.position.set(p.x, y, p.z)
-    car.rotation.set(0, Math.atan2(-p.hz, p.hx), onBridge ? Math.atan(p.grade) : Math.atan2(yf - yr, 2 * AXLE))
+    ride.place(car, s)
+    wheels?.set(ride.steer, s)
+    at.x = car.position.x; at.y = car.position.y; at.z = car.position.z
     // the camera: fixed, looking at the car, or chasing it (its heading smoothed, so the bends don't shake it)
-    const tx = p.x, ty = p.y + 1, tz = p.z
+    const tx = at.x, ty = at.y + 1, tz = at.z
     let dist
     if (S.sign) {
       // the sign's shot: held on the sign from the camera's place while the car goes past, and on after it has gone
@@ -173,7 +179,7 @@ function run(world) {
       while (smokeAcc >= 1) {
         smokeAcc--
         const dark = smokeT > lockIn && smokeT < lockIn + 1.5
-        world.puff(p.x + hx * 1.7, p.y + 1.05, p.z + hz * 1.7, {
+        world.puff(at.x + hx * 1.7, at.y + 1.05, at.z + hz * 1.7, {
           color: dark ? 0x4a4c50 : 0xb8bec6, size: dark ? 1.3 : .9, grow: dark ? 4.6 : 3.2, life: dark ? 2.6 : 2,
           rise: 2.4, drift: 1, spread: .6, alpha: dark ? .7 : .5,
         })
@@ -182,4 +188,39 @@ function run(world) {
     if (wind && f > end - HOLD * .6) wind.gain.setTargetAtTime(.02, wind.context.currentTime, .8)
     return view
   })
+}
+
+// How the car sits on the road at each point of R: its wheels' ways (route.js wheelTracks: the front axle on the line,
+// the rear one trailing), and under each wheel the surface as drawn (world.surface: the roads, the gravel, the lot),
+// its bumps and dips at half their size (halfBumps) so the car rides them rather than every ripple; where nothing is
+// drawn under a wheel, the ground and a road's height over it. A generator, a slice of the work at a time; it returns
+// { place(car, s), steer }: place sets the car at s (its middle between the axles, turned along them, pitched and
+// rolled to its wheels' heights) and steer to the front wheels' angle there
+function* rideOf(world, R) {
+  const T = wheelTracks(R, WHEELBASE), n = T.at.length
+  // (the surface only near the route)
+  const cells = new Set(), C = 2, key = (i, j) => i * 100003 + j
+  for (const q of R.pts) for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) cells.add(key(Math.floor(q.x / C) + i, Math.floor(q.z / C) + j))
+  const surf = yield* world.surface((x, z) => cells.has(key(Math.floor(x / C), Math.floor(z / C))))
+  const H = [[], [], [], []]
+  for (const [i, w] of T.at.entries()) {
+    if (i % 500 === 0) yield
+    const rx = -w.hz * TRACK, rz = w.hx * TRACK, yF = routeAt(R, w.s).y + .4, yR = routeAt(R, w.s - WHEELBASE).y + .4
+    const at = [[w.fx - rx, w.fz - rz, yF], [w.fx + rx, w.fz + rz, yF], [w.rx - rx, w.rz - rz, yR], [w.rx + rx, w.rz + rz, yR]]
+    at.forEach(([x, z, y], k) => H[k].push(surf(x, z, y) ?? world.groundAt(x, z) + ROAD_UP))
+  }
+  const B = H.map(h => halfBumps(h, T.ds))
+  const out = { steer: 0, T, H, B }
+  out.place = (car, s) => {
+    const f = Math.max(0, Math.min(n - 1.001, s / T.ds)), i = Math.floor(f), u = f - i, a = T.at[i], b = T.at[i + 1]
+    const L = (x, y) => x + (y - x) * u
+    const rx = L(a.rx, b.rx), rz = L(a.rz, b.rz), fx = L(a.fx, b.fx), fz = L(a.fz, b.fz), l = Math.hypot(fx - rx, fz - rz) || 1
+    const hx = (fx - rx) / l, hz = (fz - rz) / l
+    const [fl, fr, rl, rr] = B.map(h => L(h[i], h[i + 1]))
+    const yF = (fl + fr) / 2, yR = (rl + rr) / 2
+    car.position.set(rx + hx * -REAR, yR + (yF - yR) * -REAR / WHEELBASE, rz + hz * -REAR)
+    car.rotation.set(Math.atan2((fl + rl) / 2 - (fr + rr) / 2, 2 * TRACK), Math.atan2(-hz, hx), Math.atan2(yF - yR, WHEELBASE))
+    out.steer = L(a.steer, b.steer)
+  }
+  return out
 }
