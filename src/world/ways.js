@@ -160,11 +160,11 @@ export function dirOn(r, s) {
 }
 // A spur off the street nearest (x, z) to dry, open ground: towards `to` if that side is clear (clear(x, z): no water,
 // road or house there), else the other side, else further along the street; room: the clear radius round its end.
-// Returns [a, b] or null.
+// ok(sp): a last check of a spur that fits (whatever stands at its end, clear of the roads). Returns [a, b] or null.
 // Never within gap of a junction along the street (a roundabout's ring further): a truck turning in, or queueing for the
 // one tipping (26 short of the end plus three trucks behind it at 17 each), would stand in it.
 export const JUNCTION_GAP = 75
-export function spurNear(P, x, z, { to = null, len = 16, w = 5, clear, reach = 240, room = 12, gap = JUNCTION_GAP }) {
+export function spurNear(P, x, z, { to = null, len = 16, w = 5, clear, reach = 240, room = 12, gap = JUNCTION_GAP, ok = null }) {
   const near = P.snap(x, z)
   if (!near) return null
   const r = P.roads.find(q => q.id === near.id)
@@ -179,7 +179,7 @@ export function spurNear(P, x, z, { to = null, len = 16, w = 5, clear, reach = 2
     if (s < 12 || s > r.len - 12 || nearJunction(P, r.id, s, gap)) continue
     const q = pointOn(r, s), t = dirOn(r, s)
     const pref = to ? (Math.sign((to[0] - q[0]) * -t[1] + (to[1] - q[1]) * t[0]) || 1) : 1
-    for (const side of [pref, -pref]) { const sp = spurFrom(q, t, w, side, len); if (free(sp)) return sp }
+    for (const side of [pref, -pref]) { const sp = spurFrom(q, t, w, side, len); if (free(sp) && (!ok || ok(sp))) return sp }
   }
   return null
 }

@@ -5,7 +5,7 @@
 import { lerp, smooth, sampleCurve, BOARD, Path } from './geo.js'
 import {
   SITES, DC_SPOTS, oldAt, BUS_ST, DEPOT_LOT, depotAt, SCHAKT_YARD, schaktAt, SNIGEL_TANK, snigelTankWays, snigelAt, TIPS, TIP_SPEC, SNOW_TIPS, SNOW_TIP_SPEC, WINTER_SPEC, SNOW_PILES, GRAVEL_PITS, PILE_NAMES, PIT_NAMES, HAULS,
-  tipEnd, snowEnd, haulEnd, HAUL_SHORT, HAUL_ROOM, ROAD_UP,
+  tipEnd, TIP_R, snowEnd, haulEnd, HAUL_SHORT, HAUL_ROOM, ROAD_UP,
 } from './land.js'
 import { AIR } from '../data.js'
 import { GATE, BAYS, BAY_X, TERMINAL } from './refineryplan.js'
@@ -112,6 +112,16 @@ export function dirtLevel(height, roadD, wet = () => false) {
 // spurNear searches only the street nearest its point, which the houses may fill: with no room there, the streets round
 // about, from points on wider and wider rings (the first that fits; sizes: spurNear's options, the preferred first)
 const RINGS = [0, 60, 120, 180, 240]
+// (the one ending nearest [x, z], no further than far from it, of those spurNear finds from every ring's points; null if none)
+function spurClosest(P, [x, z], far, ...sizes) {
+  let best = null, bestD = far
+  for (const d of RINGS) for (let k = 0; k < (d ? 8 : 1); k++) for (const o of sizes) {
+    const sp = spurNear(P, x + Math.cos(k * Math.PI / 4) * d, z + Math.sin(k * Math.PI / 4) * d, { reach: 120, ...o })
+    const e = sp && Math.hypot(sp[1][0] - x, sp[1][1] - z)
+    if (sp && e < bestD) { best = sp; bestD = e }
+  }
+  return best
+}
 function spurAround(P, [x, z], ...sizes) {
   for (const d of RINGS) for (let k = 0; k < (d ? 8 : 1); k++) for (const o of sizes) {
     const sp = spurNear(P, x + Math.cos(k * Math.PI / 4) * d, z + Math.sin(k * Math.PI / 4) * d, o)
@@ -131,9 +141,22 @@ function spurAround(P, [x, z], ...sizes) {
 // with open ground all the way to its site (haulTrack): not over a house, the water, the railway or another street.
 // (TIP_AT: where a tip is looked for on this map instead, so that it stays there whatever ground the houses leave open)
 const TIP_AT = { hindhar: [260.9, 314.8] }
+// Each patch of earth (a tip's round its spur's end, TIP_R; a pile's or pit's, pitPatch) keeps DIRT_GAP from every
+// road's edge where it can (clear.roadD, dirtClear's): the spur made longer for it; the old length if nothing else fits.
+export const DIRT_GAP = 8
+// (a pile's or pit's patch is wider, its heaps and loader on the side away from the street: a little less)
+const PIT_GAP = 6
+// (how far from where each is wanted it may end up for that: the nearest that fits)
+const NEAR = 150, NEAR_OUT = 320
+const ringFar = (roadD, x, z, R, gap = DIRT_GAP) => { for (let k = 0; k < 32; k++) { const a = k / 32 * Math.PI * 2; if (roadD(x + Math.cos(a) * R, z + Math.sin(a) * R) <= gap) return false } return true }
 export function placeDirt(P, clear, rail = null, wet = null) {
+  const roadD = clear.roadD
+  // (the patch drawn a little wobbly round its R: infra.js dirtWorks, up to 12 % out)
+  const tipFar = roadD ? sp => ringFar(roadD, sp[1][0], sp[1][1], TIP_R * 1.12) : null
   for (const [k, [, at, to, len]] of Object.entries(TIP_SPEC)) {
-    const sp = spurAround(P, TIP_AT[k] ?? oldAt(...at), { to: oldAt(...to), len, clear })
+    const o = { to: oldAt(...to), clear, room: TIP_R + 1 }
+    const sp = (tipFar && spurClosest(P, TIP_AT[k] ?? oldAt(...at), NEAR, ...[len + 10, len + 14, len + 6].map(l => ({ ...o, len: l, ok: tipFar })))) ||
+      spurAround(P, TIP_AT[k] ?? oldAt(...at), { to: oldAt(...to), len, clear })
     if (sp) TIPS[k] = sp
   }
   // the snow tip down to the river (wet(x, z): water; none without it)
@@ -149,7 +172,13 @@ export function placeDirt(P, clear, rail = null, wet = null) {
     const taken = () => [...Object.values(TIPS), ...Object.values(SNOW_PILES), ...Object.values(GRAVEL_PITS)].map(t => t[1])
     const apart = (x, z) => clear(x, z) && taken().every(t => Math.hypot(t[0] - x, t[1] - z) > 40)
     for (const [k, at] of Object.entries(spec)) {
-      const sp = spurAround(P, at, { len: 20, clear: apart, room: 16 }, { len: 16, clear: apart, room: 12 })
+      const far = gap => sp => { const q = pitPatch(sp, roadD, wet ?? (() => false), T === GRAVEL_PITS); return ringFar(roadD, q.x, q.z, Math.max(q.R, T === GRAVEL_PITS ? DIRT_R.pit : DIRT_R.pile) * 1.12, gap) }
+      // (near where it is wanted, with the gap or a smaller one, before going further afield as it did)
+      const sp = (roadD && (spurClosest(P, at, NEAR, ...[30, 36, 42, 26].map(len => ({ len, clear: apart, room: 16, ok: far(PIT_GAP) }))) ||
+        spurClosest(P, at, NEAR, ...[30, 36, 26].map(len => ({ len, clear: apart, room: 12, ok: far(3) }))) ||
+        // (none near, in a town with no room: the nearest outside it, round about)
+        spurClosest(P, at, NEAR_OUT, ...[30, 36, 42].map(len => ({ len, clear: apart, room: 16, ok: far(PIT_GAP) }))))) ||
+        spurAround(P, at, { len: 20, clear: apart, room: 16 }, { len: 16, clear: apart, room: 12 })
       if (sp) T[k] = sp
     }
   }
