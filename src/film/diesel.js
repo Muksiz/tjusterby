@@ -73,8 +73,8 @@ function lockBuffer(ctx) {
     const env = (1 - Math.exp(-t / .006)) * Math.exp(-t / .11)
     let v = 0
     for (const [f, tau, g] of LOCK_RING) v += Math.sin(2 * Math.PI * f * t) * Math.exp(-t / tau) * g
-    // the crunch: noise through two low passes that close as it goes (from about 2.5 kHz to under 600 Hz)
-    const k = .32 * Math.exp(-t / .12) + .08
+    // the crunch: noise through two low passes that close as it goes (from about 1 kHz to some 300 Hz)
+    const k = .14 * Math.exp(-t / .12) + .045
     l1 += ((rnd() * 2 - 1) - l1) * k; l2 += (l1 - l2) * k
     // the grinding: the crunch roughened at a rate that slows from 45 to 12 a second as the shaft stops
     ph += 2 * Math.PI * (12 + 33 * Math.exp(-t / .12)) / sr
