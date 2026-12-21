@@ -77,7 +77,7 @@ function mapEditSaver() {
   const pt = p => Array.isArray(p) && p.length === 2 && p.every(v => typeof v === 'number' && Number.isFinite(v))
   const road = e => e && pt(e.at) && (
     (['move', 'bend'].includes(e.op) && pt(e.to)) ||
-    e.op === 'point' ||
+    e.op === 'point' || e.op === 'straight' || (e.op === 'round' && e.r > 0) ||
     (e.op === 'corner' && Number.isInteger(e.i) && e.i >= 0 && Number.isFinite(e.f) && e.f > 0))
   const house = e => e && pt(e.at) && (e.gone === true || pt(e.to) || Number.isFinite(e.a))
   return {

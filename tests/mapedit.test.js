@@ -123,6 +123,41 @@ describe('points on a road and the junctions\' curves', () => {
     expect(N.nodes.e.tune).toEqual({ round: 1, corners: { 0: .7 } })
     expect(applyRoadEdit(N, { op: 'corner', at: [0, 0], i: 1, f: 0 })).toBe(null)
   })
+  test('a straight edit lays the road found straight between its ends, points spread evenly; the others untouched', () => {
+    const N = tee()
+    // (s3 bent out at its middle: a hump, as a road whose two junctions were moved leaves)
+    N.segs.s3.pts = [[0, 0, 0], [4, 20, 1], [6, 40, 2], [3, 60, 1], [0, 80, 0]]
+    const ch = applyRoadEdit(N, { op: 'straight', at: [6, 40] })
+    expect(ch.changed).toEqual(['s3'])
+    expect(N.segs.s3.pts).toEqual([[0, 0, 0], [0, 20, 0], [0, 40, 0], [0, 60, 0], [0, 80, 0]])
+    expect(N.segs.s1.pts).toEqual([[-100, 0, 0], [0, 0, 0]])
+    expect(applyRoadEdit(N, { op: 'straight', at: [50, 60] })).toBe(null)
+  })
+  test('a round edit lays a curve over a bend where two roads meet end to end, the node at its middle; not at a junction', () => {
+    const N = tee()
+    // (an L: no road east, so j joins the west road to the south one at a right angle)
+    delete N.segs.s2
+    expect(applyRoadEdit(N, { op: 'round', at: [0, 0], r: 20 })).toEqual({ changed: ['s1', 's3'], nodes: ['j'] })
+    const j = N.nodes.j, A = N.segs.s1.pts, B = N.segs.s3.pts
+    // (the middle of the curve from (-20, 0) round the corner to (0, 20))
+    expect([j.x, j.z]).toEqual([-5, 5])
+    expect(A.at(-1).slice(0, 2)).toEqual([-5, 5])
+    expect(B[0].slice(0, 2)).toEqual([-5, 5])
+    expect(A[0]).toEqual([-100, 0, 0])
+    expect(B.at(-1)).toEqual([0, 80, 0])
+    // (the whole way from w to s, no turn sharper than a few degrees from one piece to the next)
+    const P = [...A, ...B.slice(1)]
+    for (let i = 2; i < P.length; i++) {
+      const h = k => Math.atan2(P[k][1] - P[k - 1][1], P[k][0] - P[k - 1][0])
+      expect(Math.abs(h(i) - h(i - 1))).toBeLessThan(.3)
+    }
+    // (a junction of three roads, or no room for the curve, is left alone)
+    const T = tee()
+    expect(applyRoadEdit(T, { op: 'round', at: [0, 0], r: 20 })).toBe(null)
+    const L = tee()
+    delete L.segs.s2
+    expect(applyRoadEdit(L, { op: 'round', at: [0, 0], r: 60 })).toBe(null)
+  })
 })
 
 describe('house edits', () => {
