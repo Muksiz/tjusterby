@@ -14,12 +14,12 @@ import { part, box, cyl, cone, ball, gable, merge, mesh, MAT } from '../../world
 import { standardMat } from '../../world/material.js'
 import { lightPools } from './refinerysite.js'
 import {
-  marketPlan, catenary, MARKET_SEASONS, CAFE, KIOSK, FOUNTAIN_R, PLANTERS, BENCHES, LAMPS, FLAGS, XMAS_TREE, STALL,
+  marketPlan, catenary, MARKET_SEASONS, CAFE, KIOSK, FOUNTAIN_R, PLANTERS, BENCHES, LAMPS, FLAGS, XMAS_TREE, STALL, BINS, RACK,
 } from '../../world/marketplan.js'
 import { HUMAN_H } from '../people/person.js'
 
 const LIFT = .22
-const _c = new THREE.Color()
+const _c = new THREE.Color(), _d = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _q = new THREE.Quaternion(), _e = new THREE.Euler()
 
 const C = {
   cream: 0xfff2d9, red: 0xc8352e, pine: 0x2f6b5c, ochre: 0xe9a93a, navy: 0x2f4e72, orange: 0xe8722c,
@@ -138,13 +138,25 @@ function paving(w, d, groundY) {
 function drawer(groundY, season = 'summer') {
   const parts = [], glass = [], lamps = [], bulbs = [], needles = []
   const surf = (x, z) => groundY(x, z) + LIFT
-  const put = (shape, color, x, y, z, pose) => parts.push(part(shape, color, { x, y, z, ...pose }))
+  // (clean(fn): what fn draws goes on the material the snow leaves alone, as the Christmas tree's needles)
+  let into = parts
+  const clean = fn => { into = needles; try { fn() } finally { into = parts } }
+  const put = (shape, color, x, y, z, pose) => into.push(part(shape, color, { x, y, z, ...pose }))
   const block = (x, y, z, w, h, d, color, pose) => put(box(w, h, d), color, x, y, z, pose)
   // rotated about y round (x, z): local (lx, lz) to the lot's
   const turn = (x, z, ry) => { const c = Math.cos(ry), s = Math.sin(ry); return (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c] }
   const bulb = (x, y, z, color = WARM, r = .06, depth = .4, more) => bulbs.push({ x, y, z, r, color, phase: hash(x * 7, z * 13 + y), depth, ...more })
   const string = (pts, colors = [WARM], r = .055, depth = .45) => pts.forEach((p, i) => bulb(p[0], p[1], p[2], colors[i % colors.length], r, depth))
-  return { parts, glass, lamps, bulbs, needles, surf, put, block, turn, bulb, string, season }
+  // a round rod from a to b ([x, y, z]), r0 thick at a and r1 at b
+  const rod = (a, b, r0, r1, color, seg = 6) => {
+    _d.set(b[0] - a[0], b[1] - a[1], b[2] - a[2])
+    const len = _d.length()
+    _q.setFromUnitVectors(_up, _d.divideScalar(len)); _e.setFromQuaternion(_q, 'XYZ')
+    into.push(part(cyl(r1, r0, len, seg), color, { x: a[0], y: a[1], z: a[2], rx: _e.x, ry: _e.y, rz: _e.z }))
+  }
+  // a rod through several points
+  const bend = (pts, r, color, seg = 5) => { for (let i = 1; i < pts.length; i++) rod(pts[i - 1], pts[i], r, r, color, seg) }
+  return { parts, glass, lamps, bulbs, needles, surf, put, block, turn, bulb, string, rod, bend, clean, season }
 }
 
 // ---------- people ----------
@@ -153,14 +165,30 @@ function person(D, { x, z, ry = 0, scale = 1, coat, hair, hat = false, hatColor 
   const s = scale * HUMAN_H / 1.6, y = surf(x, z), at = turn(x, z, ry)
   const coatHex = COAT[coat] ?? coat, hairHex = HAIR[hair] ?? hair, skinHex = skin ?? SKIN[Math.floor(hash(x, z) * 3)]
   const hip = seated ? .45 * s : .74 * s
-  if (!seated) for (const side of [-1, 1]) { const [lx, lz] = at(side * .085 * s, 0); block(lx, y, lz, .12 * s, hip, .14 * s, legs, { ry }) }
-  else for (const side of [-1, 1]) { const [lx, lz] = at(side * .085 * s, .18 * s); block(lx, y + hip - .1 * s, lz, .12 * s, .12 * s, .42 * s, legs, { ry }) }
+  const shoe = season === 'winter' ? 0x3a2a20 : season === 'summer' && hash(z, x) > .6 ? 0xeeeeea : 0x2a2622
+  for (const side of [-1, 1]) {
+    // standing: legs and shoes; seated: thighs forward, shins down to the shoes
+    const toe = seated ? .38 * s : .03 * s
+    if (!seated) { const [lx, lz] = at(side * .085 * s, 0); block(lx, y, lz, .12 * s, hip, .14 * s, legs, { ry }) }
+    else {
+      const [tx, tz] = at(side * .085 * s, .18 * s); block(tx, y + hip - .1 * s, tz, .12 * s, .12 * s, .42 * s, legs, { ry })
+      const [sx, sz] = at(side * .085 * s, toe); block(sx, y + .04 * s, sz, .11 * s, hip - .08 * s, .12 * s, legs, { ry })
+    }
+    const [fx, fz] = at(side * .085 * s, toe + .04 * s); block(fx, y, fz, .13 * s, .07 * s, .22 * s, shoe, { ry })
+  }
   // a long coat in winter and autumn, a short top in summer
   const long = season === 'winter' || season === 'autumn'
   put(cyl(.19 * s, long ? .22 * s : .17 * s, (long ? .78 : .6) * s, 8), coatHex, x, y + hip - (long ? .2 : .02) * s, z)
   for (const side of [-1, 1]) {
     const [ax, az] = at(side * .235 * s, 0)
     block(ax, y + hip + .05 * s, az, .085 * s, .52 * s, .1 * s, season === 'summer' && hash(x, z) > .5 ? skinHex : coatHex, { ry, rz: side * .08 })
+    const [hx, hz] = at(side * .255 * s, 0)
+    put(ball(.045 * s, 0), season === 'winter' ? (hash(x, side) > .5 ? C.red : 0x2a2a2e) : skinHex, hx, y + hip + .03 * s, hz)
+  }
+  // some carry what they bought: a paper bag or a tote
+  if (!seated && scale > .8 && hash(x * 3, z) > .7) {
+    const [bx, bz] = at(.3 * s, 0)
+    block(bx, y + hip - .32 * s, bz, .1 * s, .3 * s, .24 * s, [0xc8a46a, 0xe9e2d0, 0x2f6b5c, C.red][Math.floor(hash(z, 3) * 4)], { ry })
   }
   if (season === 'winter') put(cyl(.13 * s, .15 * s, .09 * s, 8), hash(z, x) > .5 ? C.red : C.cream, x, y + hip + .56 * s, z)
   put(ball(.13 * s, 1), skinHex, x, y + hip + .76 * s, z)
@@ -193,6 +221,26 @@ function bench(D, x, z, ry = 0) {
   for (const lx of [-.75, .75]) { const [px, pz] = at(lx, 0); block(px, y - .2, pz, .1, .58, .44, C.post, { ry }) }
   for (const lz of [-.14, 0, .14]) { const [sx, sz] = at(0, lz); block(sx, y + .36, sz, 2.0, .06, .12, C.wood, { ry }) }
   for (const dy of [.5, .66]) { const [bx, bz] = at(0, .23); block(bx, y + dy, bz, 2.0, .1, .05, C.wood, { ry }) }
+  for (const lx of [-.95, .95]) { const [px, pz] = at(lx, -.02); block(px, y + .42, pz, .06, .2, .06, C.post, { ry }); block(px, y + .62, pz, .08, .04, .42, C.post, { ry }) }
+}
+
+// a litter bin: a green drum on a post with a domed lid
+function bin(D, x, z) {
+  const { put, surf } = D, y = surf(x, z)
+  put(cyl(.04, .04, .5, 5), C.post, x, y - .1, z)
+  put(cyl(.24, .22, .62, 10), 0x2f5a44, x, y + .25, z)
+  put(cyl(.25, .25, .04, 10), 0x24332e, x, y + .86, z)
+  put(ball(.24, 1), 0x24332e, x, y + .88, z, { sy: .35 })
+  put(cyl(.25, .25, .05, 10), 0xc8c2b4, x, y + .45, z)
+}
+
+// the bike rack by the kiosk: low steel hoops
+function rack(D) {
+  const { surf, bend } = D
+  for (let i = 0; i < 5; i++) {
+    const z = RACK.z - RACK.len / 2 + i * RACK.len / 4, y = surf(RACK.x, z)
+    bend([[RACK.x - .35, y - .1, z], [RACK.x - .35, y + .55, z], [RACK.x - .25, y + .72, z], [RACK.x + .25, y + .72, z], [RACK.x + .35, y + .55, z], [RACK.x + .35, y - .1, z]], .025, 0x9aa0a4, 4)
+  }
 }
 
 function planter(D, { x, z, s }) {
@@ -253,6 +301,8 @@ function square(w, d, groundY) {
   for (const p of PLANTERS) planter(D, p)
   for (const [x, z, ry] of BENCHES) bench(D, x, z, ry)
   for (const [x, z] of LAMPS) lantern(D, x, z)
+  for (const [x, z] of BINS) bin(D, x, z)
+  rack(D)
   // the flagpoles by the Sibeliusbulevarden way in: Borgå's, Finland's
   for (const [fx, z] of FLAGS) {
     const fy = D.surf(fx, z), finn = z !== 0
@@ -276,7 +326,11 @@ function square(w, d, groundY) {
 function tent(D, s) {
   const { put, block, surf } = D, { x, z, dir } = s, y = surf(x, z), canvas = C[s.canvas]
   const { w, d } = STALL.tent, hw = w / 2 - .1, hd = d / 2 - .1
-  for (const dx of [-hw, hw]) for (const dz of [-hd, hd]) block(x + dx, y - .3, z + dz, .06, 2.35, .06, C.white)
+  for (const dx of [-hw, hw]) for (const dz of [-hd, hd]) {
+    block(x + dx, y - .3, z + dz, .06, 2.35, .06, C.white)
+    // (the legs held down by weights: market tents blow over without them)
+    block(x + dx, y - .02, z + dz, .24, .14, .24, 0x8c8a84)
+  }
   block(x, y + 2.0, z, w, .12, d, canvas)
   put(cone(2.05, .75, 4), canvas, x, y + 2.1, z, { ry: Math.PI / 4 })
   for (let i = 0; i < 8; i++) block(x - w / 2 + (i + .5) * w / 8, y + 1.8, z + dir * d / 2, w / 8, .24, .04, i % 2 ? C.cream : canvas)
@@ -363,6 +417,21 @@ function hut(D, s) {
   box3(0, 0, d / 2 - .05, w, .95, .1, wall)
   box3(0, 1.85, d / 2 - .05, w, .35, .1, wall)
   for (const sx of [-1, 1]) box3(sx * (w / 2 - .12), 0, d / 2 - .02, .14, 2.2, .14, C.cream)
+  // the boarding's seams on the sides and the back, a wreath on one side, and a stove pipe where something is cooked
+  _c.set(wall).multiplyScalar(.72)
+  const seam = _c.getHex()
+  for (const h of [.45, .9, 1.35, 1.8]) {
+    for (const sx of [-1, 1]) box3(sx * (w / 2 + .005), h, 0, .02, .03, d - .1, seam)
+    box3(0, h, -d / 2 - .005, w - .1, .03, .02, seam)
+  }
+  const side = hash(x, z) > .5 ? 1 : -1, [wx, wz] = at(side * (w / 2 + .05), .1)
+  for (let i = 0; i < 9; i++) { const a = i * Math.PI * 2 / 9; put(ball(.08, 0), C.spruce, wx, y + 1.55 + Math.sin(a) * .2, wz + Math.cos(a) * .2 * (dir > 0 ? 1 : -1)) }
+  put(ball(.06, 0), C.red, wx, y + 1.36, wz)
+  if (s.goods === 'glogg' || s.goods === 'sausage') {
+    const [cx, cz] = at(-w / 2 + .5, -d / 2 + .5)
+    put(cyl(.07, .07, 1.0, 6), 0x2a2a2e, cx, y + 2.6, cz)
+    put(cyl(.12, .1, .08, 6), 0x2a2a2e, cx, y + 3.58, cz)
+  }
   // the shutter propped up over the counter
   box3(0, 1.98, d / 2 + .38, w - .1, .06, .8, wall, { rx: -.38 * dir })
   const [rx, rz] = at(0, 0)
@@ -457,6 +526,13 @@ function fountain(D, running) {
     put(cyl(1.18, 1.28, 1.75, 10), 0xbfe0ea, 0, y + .45, 0)
     put(cyl(.05, .09, 1.4, 6), 0xd8eef4, 0, y + 3.25, 0)
     put(ball(.2, 0), 0xe6f4f8, 0, y + 4.6, 0, { sy: .7 })
+    // four jets arching from the pillar into the pool, each landing in a ring of spray
+    for (let i = 0; i < 4; i++) {
+      const a = i * Math.PI / 2 + Math.PI / 4, c = Math.cos(a), sn = Math.sin(a), pts = []
+      for (let k = 0; k <= 6; k++) { const t = k / 6, r = .85 + t * 1.25; pts.push([c * r, y + 1.4 + 1.1 * t - 1.75 * t * t, sn * r]) }
+      D.bend(pts, .035, 0xcfe8f0, 4)
+      put(cyl(.16, .2, .06, 8), 0xe8f4f8, c * 2.1, y + .36, sn * 2.1)
+    }
   } else {
     put(ball(.36, 0), 0xb3aca2, 0, y + 3.5, 0)
     for (let i = 0; i < 9; i++) put(ball(.12, 0), i % 2 ? 0xd99a2c : 0xc8642a, Math.cos(i * 2.2) * (1.2 + i * .13), y + .36, Math.sin(i * 2.2) * (1.2 + i * .13), { sy: .25 })
@@ -550,30 +626,154 @@ function extra(D, e) {
     put(cyl(.035, .035, 2.2, 6), C.dark, e.x, y + 1.05, e.z)
     put(cone(1.25, .4, 8), 0xf4d23c, e.x, y + 2.25, e.z)
     person(D, { x: e.x, z: e.z - .8, coat: 'white', hair: 'red', hat: true, hatColor: 'white' }, 'summer')
-  } else if (e.kind === 'santa') {
-    // Santa on his sleigh by the Christmas tree, a reindeer in front and two children come to see him
-    const sx = e.x - .4
-    block(sx, y + .05, e.z, 2.0, .5, 1.1, 0xb8202a)
-    block(sx - .75, y + .55, e.z, .5, .8, 1.1, 0xb8202a)
-    for (const k of [-1, 1]) {
-      block(sx, y - .15, e.z + k * .45, 2.4, .08, .08, 0xe9b33a)
-      block(sx + 1.15, y + .0, e.z + k * .45, .1, .35, .08, 0xe9b33a, { rz: .5 })
-    }
-    person(D, { x: sx - .2, z: e.z, ry: -Math.PI / 2, coat: 0xc8202a, legs: 0xc8202a, hair: 0xf4f4f0, hat: true, hatColor: 'red', seated: true, skin: 0xf0c6a4 }, 'winter')
-    put(ball(.16, 1), 0xf4f4f0, sx - .05, y + 1.2, e.z, { sy: 1.2 })
-    const rx = e.x + 1.9
-    block(rx, y + .6, e.z, 1.1, .5, .42, 0x7a5236)
-    for (const dx of [-.4, .4]) for (const dz of [-.14, .14]) block(rx + dx, y - .2, e.z + dz, .1, .85, .1, 0x5a3a26)
-    block(rx + .6, y + .95, e.z, .18, .55, .2, 0x7a5236, { rz: -.4 })
-    put(ball(.17, 0), 0x7a5236, rx + .8, y + 1.45, e.z, { sx: 1.4 })
-    put(ball(.06, 0), 0xd81e1e, rx + 1.02, y + 1.42, e.z)
-    for (const k of [-1, 1]) {
-      put(cyl(.02, .03, .45, 4), 0xd9c8a8, rx + .75, y + 1.55, e.z + k * .1, { rx: k * -.6 })
-      put(cyl(.015, .02, .2, 4), 0xd9c8a8, rx + .75, y + 1.8, e.z + k * .3, { rz: .7 })
-    }
-    person(D, { x: e.x + .3, z: e.z + 1.5, ry: Math.PI, scale: .62, coat: 'pink', hair: 'blond', hat: true, hatColor: 'white' }, 'winter')
-    person(D, { x: e.x - .6, z: e.z + 1.6, ry: Math.PI, scale: .7, coat: 'blue', hair: 'brown', hat: true, hatColor: 'red' }, 'winter')
+  } else if (e.kind === 'santa') D.clean(() => santaScene(D, e.x, y, e.z))
+  else if (e.kind === 'snowman') snowman(D, e.x, y, e.z)
+}
+
+// Santa on his sleigh by the Christmas tree, waving, with Rudolph in harness in front (facing +x), his nose lit, and
+// two children come to see them
+function santaScene(D, ex, y, ez) {
+  const { put, block, rod, bend } = D
+  const RED = 0xb81f2a, GOLDEN = 0xe2b33a, FUR = 0xf6f4ee, BLACK = 0x1f1d1d, SKINS = 0xf1c4a6
+  // the sleigh: runners curling up into scrolls at the front, a red body with a raked back and a curved dash, gold trim
+  const sx = ex - .7
+  for (const k of [-1, 1]) {
+    const z = ez + k * .48
+    bend([[sx - 1.15, y + .12, z], [sx - 1.25, y + .02, z], [sx + .95, y + .02, z], [sx + 1.25, y + .14, z], [sx + 1.42, y + .42, z],
+      [sx + 1.36, y + .72, z], [sx + 1.18, y + .8, z], [sx + 1.1, y + .68, z]], .04, GOLDEN)
+    for (const dx of [-.8, 0, .75]) rod([sx + dx, y + .02, z], [sx + dx, y + .32, z * .97 + ez * .03], .03, .03, GOLDEN, 4)
   }
+  block(sx - .1, y + .3, ez, 1.8, .45, 1.0, RED)
+  block(sx - .95, y + .45, ez, .22, .95, 1.0, RED, { rz: -.18 })
+  // (the dash: a low panel curling over at the top)
+  block(sx + .82, y + .4, ez, .12, .42, 1.0, RED, { rz: .45 })
+  rod([sx + .62, y + .8, ez - .5], [sx + .62, y + .8, ez + .5], .06, .06, RED, 8)
+  rod([sx - 1.04, y + 1.38, ez - .5], [sx - 1.04, y + 1.38, ez + .5], .08, .08, RED, 8)
+  for (const k of [-1, 1]) {
+    block(sx - .1, y + .73, ez + k * .51, 1.85, .05, .04, GOLDEN)
+    block(sx - .1, y + .33, ez + k * .51, 1.85, .05, .04, GOLDEN)
+    put(ball(.13, 1), GOLDEN, sx + .05, y + .53, ez + k * .52, { sz: .2 })
+  }
+  block(sx - .3, y + .75, ez, .8, .12, .9, 0x1f5a3a)
+  // his sack, with gifts on top and two on the ground
+  put(ball(.4, 1), 0x9a7a4a, sx - .55, y + 1.05, ez - .15, { sy: 1.15 })
+  rod([sx - .55, y + 1.45, ez - .15], [sx - .6, y + 1.65, ez - .15], .1, .16, 0x9a7a4a)
+  for (const [dx, dy, dz, w, c] of [[-.4, 1.5, .18, .3, 0x2f6b5c], [-.75, 1.45, .2, .26, 0xe9b33a], [1.45, .0, .85, .4, 0x2f4e72], [1.0, .0, -.95, .34, C.red]]) {
+    block(sx + dx, y + dy, ez + dz, w, w * .8, w, c, { ry: dx })
+    block(sx + dx, y + dy, ez + dz, w + .01, w * .8 + .01, .06, 0xf4f0e0, { ry: dx })
+  }
+  // Santa, seated: boots, legs bent at the knee, a round belly with a black belt and a gold buckle, white fur at the hem
+  // and cuffs, one hand on the reins and the other waving, a full beard and a long hat flopping back
+  const px = sx - .2, hip = y + .85
+  for (const k of [-1, 1]) {
+    const z = ez + k * .14
+    rod([px, hip, z], [px + .38, hip + .02, z + k * .02], .1, .09, RED, 7)
+    rod([px + .38, hip + .02, z + k * .02], [px + .44, hip - .4, z + k * .02], .085, .075, RED, 7)
+    put(ball(.1, 1), BLACK, px + .5, hip - .46, z + k * .02, { sx: 1.5, sy: .7 })
+  }
+  put(ball(.34, 1), RED, px + .05, hip + .38, ez, { sy: 1.05, sx: 1.05 })
+  put(cyl(.29, .36, .2, 12), FUR, px + .02, hip + .02, ez)
+  put(cyl(.345, .345, .08, 12), BLACK, px + .05, hip + .32, ez)
+  block(px + .38, hip + .3, ez, .04, .12, .14, GOLDEN)
+  put(cyl(.17, .26, .3, 10), RED, px, hip + .58, ez)
+  // the reins hand, and the waving arm up with an open mitten
+  bend([[px, hip + .72, ez - .3], [px + .2, hip + .45, ez - .36], [px + .45, hip + .42, ez - .26]], .075, RED, 7)
+  put(ball(.08, 1), FUR, px + .41, hip + .42, ez - .27)
+  put(ball(.075, 1), BLACK, px + .5, hip + .42, ez - .25)
+  bend([[px, hip + .72, ez + .3], [px + .08, hip + .95, ez + .48], [px + .12, hip + 1.3, ez + .52]], .075, RED, 7)
+  put(ball(.08, 1), FUR, px + .12, hip + 1.27, ez + .52)
+  put(ball(.08, 1), BLACK, px + .13, hip + 1.38, ez + .53, { sy: 1.3, sz: .6 })
+  const hy = hip + 1.0
+  put(ball(.17, 1), SKINS, px + .02, hy, ez)
+  put(ball(.045, 0), 0xe0857a, px + .19, hy, ez)
+  for (const k of [-1, 1]) {
+    put(ball(.022, 0), BLACK, px + .16, hy + .06, ez + k * .07)
+    put(ball(.05, 0), 0xf0a8a0, px + .14, hy - .03, ez + k * .1)
+    put(ball(.07, 1), FUR, px + .16, hy - .06, ez + k * .07, { sx: .6, sy: .45, sz: 1.2 })
+  }
+  put(ball(.2, 1), FUR, px + .1, hy - .2, ez, { sx: .7, sy: 1.25 })
+  put(ball(.17, 1), FUR, px - .05, hy - .02, ez, { sx: .9 })
+  put(cyl(.185, .185, .09, 12), FUR, px + .02, hy + .1, ez)
+  rod([px + .02, hy + .16, ez], [px - .12, hy + .42, ez], .17, .09, RED, 10)
+  rod([px - .12, hy + .42, ez], [px - .32, hy + .38, ez + .04], .09, .03, RED, 8)
+  put(ball(.07, 1), FUR, px - .34, hy + .36, ez + .04)
+  // Rudolph: a rounded body with a pale belly and chest, a white tail, legs jointed at the knee with dark hooves, a
+  // long neck, branching antlers, ears, a red collar with gold bells, and his red nose (a bulb: it glows after dark)
+  const rx = ex + 2.0, BROWN = 0x8a5a3a, PALE = 0xd8b88c, ANTLER = 0xd9c7a0, by = y + 1.08
+  put(ball(.4, 1), BROWN, rx, by, ez, { sx: 1.55, sy: .85, sz: .72 })
+  put(ball(.34, 1), PALE, rx + .05, by - .12, ez, { sx: 1.3, sy: .55, sz: .62 })
+  put(ball(.11, 1), FUR, rx - .62, by + .1, ez, { sy: .8 })
+  for (const [lx, k] of [[.4, -1], [.4, 1], [-.42, -1], [-.42, 1]]) {
+    const z = ez + k * .16, top = [rx + lx, by - .15, z], knee = [rx + lx + (lx > 0 ? .04 : -.06), y + .45, z], foot = [rx + lx, y + .07, z]
+    rod(top, knee, .085, .055, BROWN, 6)
+    rod(knee, foot, .05, .04, BROWN, 6)
+    put(cyl(.05, .055, .08, 6), 0x2a2018, foot[0], y, z)
+  }
+  const neck = [rx + .5, by + .12, ez], head = [rx + .82, by + .66, ez]
+  rod(neck, head, .2, .12, BROWN, 8)
+  put(ball(.18, 1), PALE, rx + .58, by + .18, ez, { sx: .9, sy: 1.1, sz: .9 })
+  put(ball(.15, 1), BROWN, head[0], head[1], ez, { sx: 1.3, sy: .95, sz: .9 })
+  put(ball(.1, 1), PALE, head[0] + .17, head[1] - .06, ez, { sx: 1.4, sy: .9, sz: .85 })
+  D.bulb(head[0] + .31, head[1] - .04, ez, 0xff2a1a, .055, .25)
+  put(ball(.05, 0), 0xc81e1e, head[0] + .3, head[1] - .04, ez)
+  for (const k of [-1, 1]) {
+    put(ball(.022, 0), BLACK, head[0] + .1, head[1] + .06, ez + k * .1)
+    put(ball(.06, 1), BROWN, head[0] - .06, head[1] + .1, ez + k * .15, { sx: .5, sy: 1.6, rx: k * .9 })
+    const z = ez + k * .07, a0 = [head[0] - .05, head[1] + .1, z], a1 = [head[0] - .1, head[1] + .38, ez + k * .2]
+    const a2 = [head[0] - .18, head[1] + .62, ez + k * .3], a3 = [head[0] - .1, head[1] + .82, ez + k * .28]
+    bend([a0, a1, a2, a3], .028, ANTLER, 5)
+    rod(a1, [head[0] + .14, head[1] + .5, ez + k * .22], .024, .012, ANTLER, 4)
+    rod(a2, [head[0] + .02, head[1] + .78, ez + k * .42], .022, .01, ANTLER, 4)
+    rod(a2, [head[0] - .42, head[1] + .74, ez + k * .32], .022, .01, ANTLER, 4)
+  }
+  rod([rx + .52, by + .12, ez], [rx + .6, by + .26, ez], .22, .2, 0xb81f2a, 10)
+  for (const k of [-1, 0, 1]) put(ball(.05, 1), GOLDEN, rx + .75, by + .12, ez + k * .1)
+  // the reins from his hand to the collar
+  for (const k of [-1, 1]) rod([px + .5, hip + .42, ez - .25 + (k + 1) * .05], [rx + .6, by + .2, ez + k * .15], .012, .012, 0x6a1a1a, 3)
+  person(D, { x: ex + .6, z: ez + 1.5, ry: Math.PI, scale: .62, coat: 'pink', hair: 'blond', hat: true, hatColor: 'white' }, 'winter')
+  person(D, { x: ex - .3, z: ez + 1.7, ry: Math.PI, scale: .7, coat: 'blue', hair: 'brown', hat: true, hatColor: 'red' }, 'winter')
+}
+
+// a snowman: three balls of snow, coal eyes and buttons, a carrot nose, twig arms, a scarf and a pot for a hat
+function snowman(D, x, y, z) {
+  const { put, rod } = D, SNOW = 0xf6f8fa, COAL = 0x1c1c1e, TWIG = 0x4e3a2a
+  put(ball(.42, 1), SNOW, x, y + .3, z, { sy: .9 })
+  put(ball(.31, 1), SNOW, x, y + .88, z)
+  put(ball(.22, 1), SNOW, x, y + 1.32, z)
+  put(cone(.045, .26, 6), 0xe8722c, x + .2, y + 1.32, z, { rz: -Math.PI / 2 })
+  for (const k of [-1, 1]) {
+    put(ball(.03, 0), COAL, x + .18, y + 1.4, z + k * .08)
+    rod([x, y + .98, z + k * .28], [x + .05, y + 1.3, z + k * .62], .02, .012, TWIG, 4)
+  }
+  for (const h of [.72, .88, 1.02]) put(ball(.035, 0), COAL, x + .3 - (h - .88) * .1, y + h, z)
+  put(cyl(.2, .21, .08, 10), 0xc8352e, x, y + 1.12, z)
+  rod([x - .05, y + 1.12, z + .17], [x - .02, y + .85, z + .26], .045, .045, 0xc8352e, 4)
+  put(cyl(.15, .15, .22, 10), 0x2a2a2e, x, y + 1.48, z)
+  put(cyl(.21, .21, .03, 10), 0x2a2a2e, x, y + 1.48, z)
+}
+
+// a bike parked in a hoop (along x): two spoked-looking wheels, a frame, a saddle and bars
+function bike(D, x, z, color) {
+  const { put, surf, bend, rod } = D, y = surf(x, z), r = .31
+  const back = [x - .5, y + r, z], front = [x + .52, y + r, z], crank = [x - .02, y + .3, z], seat = [x - .16, y + .9, z], head = [x + .38, y + .88, z]
+  for (const w of [back, front]) {
+    put(new THREE.TorusGeometry(r, .028, 4, 14), 0x1d1d1f, w[0], w[1], w[2])
+    put(cyl(.03, .03, .08, 6), 0x9aa0a4, w[0], w[1] - .04, w[2], { rx: Math.PI / 2 })
+  }
+  bend([back, seat, crank, back], .022, color, 4)
+  rod(seat, head, .022, .022, color, 4)
+  rod(crank, head, .026, .026, color, 4)
+  rod(head, front, .018, .018, 0x9aa0a4, 4)
+  rod(seat, [x - .18, y + 1.0, z], .015, .015, 0x9aa0a4, 4)
+  put(ball(.07, 0), 0x2a2622, x - .19, y + 1.02, z, { sx: 1.8, sy: .5 })
+  rod([head[0], head[1], z - .24], [head[0], head[1] + .1, z + .24], .014, .014, 0x2a2a2e, 4)
+}
+
+function pigeon(D, x, z, ry) {
+  const { put, surf } = D, y = surf(x, z), c = Math.cos(ry), sn = Math.sin(ry)
+  put(ball(.08, 0), 0x8a9098, x, y + .09, z, { sx: 1.5, sz: .9, ry })
+  put(ball(.045, 0), 0x5f6a74, x + c * .11, y + .16, z - sn * .11)
+  put(box(.1, .02, .06), 0x6a7078, x - c * .13, y + .08, z + sn * .13, { ry })
 }
 
 // a season's own meshes: { group, pools }
@@ -594,6 +794,22 @@ function seasonLayer(plan, groundY) {
   else fountain(D, plan.centre === 'fountain')
   for (const l of plan.leaves) D.block(l.x, D.surf(l.x, l.z) + .005, l.z, l.s, .025, l.s * .7, l.tone > .6 ? 0xc8642a : l.tone > .3 ? 0xd99a2c : 0x9a6a2a, { ry: l.tone * 6 })
   for (const p of plan.people) person(D, p, plan.season)
+  // the planters' beds: tulips, then petunias, heather in autumn, spruce sprigs in winter
+  const BED = { spring: [0xe8402a, 0xf4d23c, 0xe8402a, 0x5d9a3a], summer: [0xe8457a, 0xffffff, 0xd8262f, 0x4f8a3a], autumn: [0x9a5a9a, 0xb07ab0, 0x6a8a4a, 0x9a5a9a], winter: [C.spruce] }[plan.season]
+  for (const p of PLANTERS) {
+    const y = D.surf(p.x, p.z) + .5
+    for (let i = 0; i < 10; i++) {
+      const a = i * Math.PI / 5 + .3, x = p.x + Math.cos(a) * .47, z = p.z + Math.sin(a) * .47
+      if (winter) D.put(cone(.12, .28, 5), C.spruce, x, y - .04, z, { rz: Math.cos(a) * .5, rx: -Math.sin(a) * .5 })
+      else D.put(ball(.09, 0), BED[i % BED.length], x, y + .04, z)
+    }
+  }
+  // bikes at the rack, but not in the snow; pigeons round the fountain and the benches
+  if (!winter) for (const [i, c] of [[0, C.blue], [1, C.red], [3, 0x2a2a2e]].slice(0, plan.season === 'summer' ? 3 : 2)) bike(D, RACK.x, RACK.z - RACK.len / 2 + i * RACK.len / 4 + .13, c)
+  if (!winter) for (let i = 0; i < 9; i++) {
+    const a = i * 2.3 + 1, r = 4.1 + hash(i, 5) * .9
+    pigeon(D, Math.cos(a) * r, Math.sin(a) * r * .9, a * 3)
+  }
   // the lamps dressed for the season: flower baskets in summer, spruce wreaths with red bows in winter
   for (const [x, z] of LAMPS) {
     const y = D.surf(x, z)

@@ -3,7 +3,7 @@ import { mainMap, restoreMap } from './mainmap.js'
 import { MARKET, CATHEDRAL_HILL, localToWorld, marketFloor, marketGround, onMarket, marketCells, planOldPorvoo } from '../src/world/props.js'
 import { houseList } from '../src/world/board.js'
 import { marketSquare } from '../src/assets/buildings/market.js'
-import { marketPlan, footprints, catenary, MARKET_SEASONS, HALF, STALL, PITCHES, LAMPS, LAMP_TOP, XMAS_TREE } from '../src/world/marketplan.js'
+import { marketPlan, footprints, catenary, MARKET_SEASONS, HALF, STALL, PITCHES, LAMPS, LAMP_TOP, XMAS_TREE, BINS, RACK } from '../src/world/marketplan.js'
 import housesRaw from '../public/map/main/houses.json'
 
 afterAll(restoreMap)
@@ -193,4 +193,34 @@ test('No ground shows through Borgå torg: the paving lies over the terrain\'s t
   expect(worst).toBeGreaterThan(0)
   // (the kerb skirt drops 1.3 below the paving's edge)
   expect(edgeLift).toBeLessThan(1.3)
+})
+
+test('Santa, Rudolph and two snowmen stand on the winter square, with bins and a bike rack all year that the crowd keeps clear of', () => {
+  const w = marketPlan('winter')
+  expect(w.extras.filter(e => e.kind === 'snowman').length).toBe(2)
+  const santa = w.extras.find(e => e.kind === 'santa')
+  expect(santa).toBeTruthy()
+  for (const s of ['spring', 'summer', 'autumn']) expect(marketPlan(s).extras.some(e => e.kind === 'santa' || e.kind === 'snowman')).toBe(false)
+  // a bin at one end of each of the eight benches round the edge
+  expect(BINS.length).toBe(8)
+  for (const s of MARKET_SEASONS) {
+    const p = marketPlan(s)
+    for (const q of p.people) {
+      expect(BINS.some(([x, z]) => Math.hypot(q.x - x, q.z - z) < .6)).toBe(false)
+      expect(Math.abs(q.x - RACK.x) < .9 && Math.abs(q.z - RACK.z) < RACK.len / 2 + .5).toBe(false)
+    }
+  }
+  // Rudolph's nose is a red bulb, lit after dark, in front of Santa's sleigh; Santa and Rudolph go on the material the
+  // snow leaves alone, with the Christmas tree's needles
+  const m = marketSquare(MARKET.w, MARKET.d, () => 0, { season: 'winter' })
+  const g = m.layer('winter').group, lights = g.getObjectByName('lights').geometry
+  const P = lights.attributes.position.array, Cl = lights.attributes.color.array
+  let nose = false
+  for (let i = 0; i < P.length; i += 3) if (Cl[i] > .9 && Cl[i + 1] < .1 && P[i] > santa.x + 2.5 && P[i] < santa.x + 3.6 && Math.abs(P[i + 2] - santa.z) < .2) nose = true
+  expect(nose).toBe(true)
+  const clean = g.children.find(o => o.material?.userData.noSnow && o.name !== 'lights' && !o.material.transparent)
+  let reindeer = false
+  const C = clean.geometry.attributes.position.array
+  for (let i = 0; i < C.length; i += 3) if (C[i] > santa.x + 1.3 && Math.abs(C[i + 2] - santa.z) < .6 && C[i + 1] > 1) reindeer = true
+  expect(reindeer).toBe(true)
 })

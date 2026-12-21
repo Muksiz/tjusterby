@@ -5,7 +5,8 @@
 //   summer: berries by the litre, peas, new potatoes, the café terraces full, sellers' vans behind the stalls
 //   autumn: pumpkins, apples, lingonberries and chanterelles, the trees yellow, leaves on the setts, the fountain dry
 //   winter: the Christmas tree on the covered fountain, a Christmas market of wooden huts, strings of lights from the
-//           tree's top, arches of light at the four ways in, fire baskets, lit bare trees and the ploughed snow
+//           tree's top, arches of light at the four ways in, fire baskets, lit bare trees, Santa's sleigh and Rudolph,
+//           snowmen and the ploughed snow
 import { rng } from './geo.js'
 
 export const MARKET_SEASONS = ['spring', 'summer', 'autumn', 'winter']
@@ -27,6 +28,9 @@ export const BENCHES = [
 export const LAMPS = [[-29, -3.6], [-29, 3.6], [29, -3.6], [29, 3.6], [-11, -3.6], [11, -3.6], [-11, 3.6], [11, 3.6]]
 export const LAMP_TOP = 3.3
 export const FLAGS = [[31.2, -2.6], [31.2, 0], [31.2, 2.6]]
+// a litter bin at one end of each bench round the edge, and the bike rack by the kiosk (along z)
+export const BINS = BENCHES.slice(4).map(([x, z, ry]) => [x + Math.cos(ry) * 1.5, z - Math.sin(ry) * 1.5])
+export const RACK = { x: 29.6, z: -12.5, len: 3.2 }
 export const XMAS_TREE = { r: 2.9, h: 10.5 }
 
 // the stall pitches: the north row faces the square (+z), the two southern double rows face each other over their aisle
@@ -82,6 +86,8 @@ export function footprints(plan) {
   for (const [x, z] of BENCHES) out.push({ x, z, r: 1.1 })
   for (const [x, z] of LAMPS) out.push({ x, z, r: .4 })
   for (const [x, z] of FLAGS) out.push({ x, z, r: .3 })
+  for (const [x, z] of BINS) out.push({ x, z, r: .35 })
+  for (const k of [-1, 0, 1]) out.push({ x: RACK.x, z: RACK.z + k * RACK.len / 3, r: .75 })
   for (const s of plan.stalls) {
     const { w, d } = STALL[s.kind]
     for (const k of [-1, 0, 1]) out.push({ x: s.x + k * w / 3, z: s.z + s.dir * .2, r: d / 2 + .1 })
@@ -128,7 +134,7 @@ export function marketPlan(season) {
   ] : []
   const extras = season === 'spring' ? [{ kind: 'balloons', x: -4.5, z: 10.5, r: .9 }]
     : season === 'summer' ? [{ kind: 'icecream', x: 4.5, z: 10, r: 1.3 }]
-      : winter ? [{ kind: 'santa', x: 0, z: 11.5, r: 2 }] : []
+      : winter ? [{ kind: 'santa', x: 0, z: 11.5, r: 2.9 }, { kind: 'snowman', x: -18, z: -1, r: .7 }, { kind: 'snowman', x: 19, z: 1.4, r: .7 }] : []
   // the four ways in, each under an arch of lights in winter
   const arches = winter ? [
     { x: -34.6, z: 0, w: 6, along: 'z' }, { x: 34.6, z: 0, w: 6, along: 'z' },
