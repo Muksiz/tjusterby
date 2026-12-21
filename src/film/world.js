@@ -1,5 +1,5 @@
 // The world the intro film plays in (scene.js): a strip of the main map from Hindhår to Storkärr (public/map/intro/,
-// baked by scripts/intromap.js), on a clear winter night, drawn by the game's own modules. Only what the film's cameras
+// baked by scripts/intromap.js), on a clear winter night with a little snow in the air, drawn by the game's own modules. Only what the film's cameras
 // see: the ground, the water, the roads, the houses with their yards, the trees, the signs, the bales and the boulders.
 // No traffic, none of the game's places, no light in the houses or along the roads, only the car's own lamps.
 import * as THREE from 'three/webgpu'
@@ -45,9 +45,11 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 // the camera's near plane: far enough out that the depth stays fine far off (the film's cameras keep further than this
 // from all they show)
 const NEAR = 2
+// how thick the snow falls (0–1): a few flakes from a clear sky
+const FLAKES = .6
 // the northern lights: how strong, how much of their green falls on the land (little: the car stays maroon), which way ([x, z]: over Tjusterby's sign, where the film looks, not in the north as in
-// the game), and their clock: where in their drifting they start (seconds) and how many times faster than in the game
-const AURORA = { amount: .9, light: .3, face: [.33, .944], from: 0, pace: 4 }
+// the game), and their clock: where in their drifting they start (seconds) and how fast against the game's
+const AURORA = { amount: .9, light: .3, face: [.33, .944], from: 0, pace: .55 }
 
 // container: what the canvas goes in. onProgress(0–1) while it builds. capture: rendered frame by frame to a video
 // (cinematics/drive745/): WebGL, so its frames can be read back, one pixel a pixel, no loop of its own. Returns the
@@ -207,7 +209,7 @@ export async function createFilmWorld(container, { quality = 'high', onProgress 
     sun.position.copy(sun.target.position).addScaledVector(sunDir, 1200)
     emit.setLight(sky.tint)
     clock += dt
-    winterK = winter.update(dt, camera, dist, pxScale, night, weather.snow)
+    winterK = winter.update(dt, camera, dist, pxScale, night, FLAKES)
     emit.update(dt, false)
     smoke(dt, camera.position, true)
     houses.updateDetails(camera.position)

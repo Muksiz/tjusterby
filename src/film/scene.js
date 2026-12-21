@@ -158,7 +158,7 @@ export function* filmScene(world) {
   }
   // what the soundtrack needs at film time f, the scene left as it is: { t (the drive's time), s, v, rpm, load (0–1:
   // how hard it pulls, more as the clutch bites), level (0–1: how loud, by the camera's distance from the car), loose (0–1: how far the tail is out),
-  // limited (the engine on its rev limiter), broke, up (0–1: all of the sound fading in at the start) }
+  // dist (the camera's from the car), limited (the engine on its rev limiter), broke, up (0–1: all of the sound fading in at the start) }
   function sound(f) {
     f = Math.max(0, Math.min(end, f))
     let k = 0
@@ -183,7 +183,7 @@ export function* filmScene(world) {
     if (t > tOff) rpm = road(tOff) + (rpm - road(tOff)) * .2
     // (free of the car with the clutch down it runs light; biting, it is loaded past what a wide open throttle does)
     const load = t >= tIn && t < tKick ? .4 : Math.max(throttle(t) + .9 * bite(t), t > tOff ? .4 : 0)
-    return { t, s, v, up, loose, load, rpm: Math.min(RPM.limit, rpm), limited: limited(t), level: Math.min(1, 13 / Math.max(6, dist)) * away, broke: t >= tBreak }
+    return { t, s, v, up, loose, dist, load, rpm: Math.min(RPM.limit, rpm), limited: limited(t), level: Math.min(1, 13 / Math.max(6, dist)) * away, broke: t >= tBreak }
   }
   return { R, D, G, shots, end, car, ride, frame, sound, scrapes: ride.scrapes }
 }
