@@ -9,7 +9,10 @@
 // one mesh of vertex colours, one of bulbs (their own emissive shader: lit a little by day, bright at night, each
 // twinkling in its own time) and the pools of light they throw on the setts after dark.
 import * as THREE from 'three/webgpu'
-import { uniform, attribute, vertexColor, mix, sin, float, vec2, vec3, uv, positionLocal, length, abs, exp, fract, floor, smoothstep, max } from 'three/tsl'
+import {
+  uniform, attribute, vertexColor, mix, sin, float, vec2, vec3, uv, positionLocal, length, abs, exp, fract, floor, smoothstep, max, min,
+  mod, step, fwidth, atan, mx_noise_float,
+} from 'three/tsl'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { part, box, cyl, cone, ball, gable, merge, mesh, MAT } from '../../world/kit.js'
 import { standardMat } from '../../world/material.js'
@@ -87,17 +90,20 @@ export function bulbGeometry(list) {
 // ---------- the paving ----------
 // a stable 0..1 hash of a cell
 const hash = (i, j) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s) }
+// The square's floor, as one mesh draped over the ground in cells. Each vertex carries its zone (attribute zone):
+// 0 the granite setts, 1 the slab walks crossing the square, 2 the kerbstones at the edge, 3 the kerb's skirt. The
+// stones themselves are drawn in the shader (pavingMaterial): no vertices for them
+const ZONE_TINT = [0x8a8580, 0xa49d94, 0x75716c, 0x6c6863]
 function paving(w, d, groundY) {
   const nx = 48, nz = 28
   const dx = w / nx, dz = d / nz
   const x0 = -w / 2, z0 = -d / 2
-  const pos = [], col = []
-  const tri = (a, b, c, hex) => {
-    pos.push(...a, ...b, ...c)
-    _c.set(hex)
-    for (let k = 0; k < 3; k++) col.push(_c.r, _c.g, _c.b)
+  const pos = [], col = [], zones = []
+  const quad = (a, b, c, e, zone) => {
+    pos.push(...a, ...b, ...c, ...a, ...c, ...e)
+    _c.set(ZONE_TINT[zone])
+    for (let k = 0; k < 6; k++) { col.push(_c.r, _c.g, _c.b); zones.push(zone) }
   }
-  const quad = (a, b, c, e, hex) => { tri(a, b, c, hex); tri(a, c, e, hex) }
   const yAt = (x, z) => groundY(x, z) + LIFT
 
   for (let i = 0; i < nx; i++) {
@@ -106,33 +112,77 @@ function paving(w, d, groundY) {
       const za = z0 + j * dz, zb = za + dz, zm = (za + zb) / 2
       const border = i === 0 || i === nx - 1 || j === 0 || j === nz - 1
       const walk = Math.abs(xm) < 2.4 || Math.abs(zm) < 2.2
-      const r = Math.hypot(xm, zm), ring = r > FOUNTAIN_R + .4 && r < FOUNTAIN_R + 2.6
-      const h = hash(i, j), k = .96 + h * .07
-      // granite setts in warm and cool greys, a few rust-stained; pale slabs on the walks; a dark fan round the fountain
-      const base = border ? 0x5f5b58 : ring ? 0x6f6a66 : walk ? 0xb3aca2 : h > .97 ? 0x968676 : h > .5 ? 0x8d8984 : 0x87837f
-      _c.set(base).multiplyScalar(walk ? .97 + h * .06 : k)
-      quad([xa, yAt(xa, za), za], [xa, yAt(xa, zb), zb], [xb, yAt(xb, zb), zb], [xb, yAt(xb, za), za], _c.getHex())
+      quad([xa, yAt(xa, za), za], [xa, yAt(xa, zb), zb], [xb, yAt(xb, zb), zb], [xb, yAt(xb, za), za], border ? 2 : walk ? 1 : 0)
     }
   }
 
   // the kerb skirt, dropping into the slope so the edges never float
-  const skirt = 0x7a746e, drop = 1.3, x1 = -x0, z1 = -z0
+  const drop = 1.3, x1 = -x0, z1 = -z0
   for (let i = 0; i < nx; i++) {
     const xa = x0 + i * dx, xb = xa + dx
-    quad([xb, yAt(xb, z0), z0], [xb, yAt(xb, z0) - drop, z0], [xa, yAt(xa, z0) - drop, z0], [xa, yAt(xa, z0), z0], skirt)
-    quad([xa, yAt(xa, z1), z1], [xa, yAt(xa, z1) - drop, z1], [xb, yAt(xb, z1) - drop, z1], [xb, yAt(xb, z1), z1], skirt)
+    quad([xb, yAt(xb, z0), z0], [xb, yAt(xb, z0) - drop, z0], [xa, yAt(xa, z0) - drop, z0], [xa, yAt(xa, z0), z0], 3)
+    quad([xa, yAt(xa, z1), z1], [xa, yAt(xa, z1) - drop, z1], [xb, yAt(xb, z1) - drop, z1], [xb, yAt(xb, z1), z1], 3)
   }
   for (let j = 0; j < nz; j++) {
     const za = z0 + j * dz, zb = za + dz
-    quad([x0, yAt(x0, za), za], [x0, yAt(x0, za) - drop, za], [x0, yAt(x0, zb) - drop, zb], [x0, yAt(x0, zb), zb], skirt)
-    quad([x1, yAt(x1, zb), zb], [x1, yAt(x1, zb) - drop, zb], [x1, yAt(x1, za) - drop, za], [x1, yAt(x1, za), za], skirt)
+    quad([x0, yAt(x0, za), za], [x0, yAt(x0, za) - drop, za], [x0, yAt(x0, zb) - drop, zb], [x0, yAt(x0, zb), zb], 3)
+    quad([x1, yAt(x1, zb), zb], [x1, yAt(x1, zb) - drop, zb], [x1, yAt(x1, za) - drop, za], [x1, yAt(x1, za), za], 3)
   }
 
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
+  g.setAttribute('zone', new THREE.Float32BufferAttribute(zones, 1))
   g.computeVertexNormals()
   return g
+}
+
+// how green the joints are: moss in the cracks, most in a wet autumn, none under the snow (setSeason sets it)
+const uMoss = uniform(0)
+const MOSS = { spring: .55, summer: .35, autumn: .8, winter: 0 }
+// The stones, drawn per pixel over the zone's tint: setts in rows, each row half a stone along, in fans round the
+// fountain; big slabs on the walks; long kerbstones at the edge. Every stone its own shade, domed a little (darker at
+// its edges), set in dark joints with moss in them; the whole square mottled with wear and grime. Far off, where a
+// joint is thinner than a pixel, the pattern fades to its average so it never shimmers
+let paveMat = null
+function pavingMaterial() {
+  if (paveMat) return paveMat
+  const m = standardMat({ vertexColors: true, roughness: .93 })
+  const p = positionLocal.xz, zone = attribute('zone'), px = fwidth(p.x).add(fwidth(p.y))
+  const rnd = id => fract(sin(id.x.mul(127.1).add(id.y.mul(311.7))).mul(43758.5453))
+  // a running bond of stones size[0] x size[1] over q: { joint 0..1 (1 on the stone), shade, id }
+  const bond = (q, sx, sy, gap) => {
+    const cy = q.y.div(sy), row = floor(cy), cx = q.x.div(sx).add(mod(row, 2).mul(.5)), id = vec2(floor(cx), row)
+    const fx = fract(cx), fy = fract(cy)
+    const e = min(min(fx, fx.oneMinus()).mul(sx), min(fy, fy.oneMinus()).mul(sy))
+    const stone = smoothstep(gap, gap.add(px), e)
+    const dome = smoothstep(0, Math.min(sx, sy) * .4, e).mul(.12).add(.88)
+    return { stone, dome, h: rnd(id) }
+  }
+  // the fountain's fans: the setts laid round it in rings
+  const r = length(p), fan = smoothstep(FOUNTAIN_R + 2.6, FOUNTAIN_R + 2.2, r)
+  const ang = atan(p.y, p.x)
+  const setts = bond(mix(p, vec2(ang.mul(r), r), step(.5, fan)), .34, .3, float(.03))
+  const slabs = bond(p, 1.25, .82, float(.02))
+  const kerb = bond(p, 1.6, .7, float(.025))
+  const isSlab = step(.5, zone).mul(step(zone, 1.5)), isKerb = step(1.5, zone).mul(step(zone, 2.5)), isSkirt = step(2.5, zone)
+  const pick = (a, b, c) => mix(mix(a, b, isSlab), c, isKerb)
+  const stone = pick(setts.stone, slabs.stone, kerb.stone), dome = pick(setts.dome, slabs.dome, kerb.dome)
+  const h = pick(setts.h, slabs.h, kerb.h)
+  // each stone's shade: most grey, some warmer (reddish granite), some darker
+  const shade = h.mul(.26).add(.84)
+  const warm = mix(vec3(1), vec3(1.07, .98, .92), step(.82, h))
+  // wear and grime over the square, in two sizes of noise
+  const grime = mx_noise_float(vec3(p.mul(.09), 1)).mul(.09).add(mx_noise_float(vec3(p.mul(.45), 2)).mul(.05)).add(1)
+  const joint = mix(vec3(.3, .29, .27), vec3(.26, .34, .2), uMoss)
+  // far off: the joints as thin as a pixel fade to the stone's average
+  const near = smoothstep(.09, .03, px)
+  const face = warm.mul(shade).mul(dome)
+  const patt = mix(mix(joint, face, stone), vec3(.88), near.oneMinus())
+  m.colorNode = vertexColor().mul(mix(patt, vec3(.96), isSkirt)).mul(grime)
+  m.userData.paving = true
+  paveMat = m
+  return m
 }
 
 // a drawing context: parts (vertex colours), glass and lamp parts, bulbs, all at heights above the draped ground
@@ -293,7 +343,6 @@ function kiosk(D) {
 
 function square(w, d, groundY) {
   const D = drawer(groundY)
-  D.parts.push(paving(w, d, groundY))
   basin(D)
   cafe(D)
   kiosk(D)
@@ -302,6 +351,14 @@ function square(w, d, groundY) {
   for (const [x, z] of LAMPS) lantern(D, x, z)
   for (const [x, z] of BINS) bin(D, x, z)
   rack(D)
+  // drains in the walks, iron grates in a granite frame, and two round manhole covers
+  for (const [x, z] of [[-14, 1.9], [14, -1.9], [2.1, 17], [-2.1, -17]]) {
+    const y = D.surf(x, z)
+    D.block(x, y - .03, z, .78, .05, .78, 0x5e5a56)
+    D.block(x, y - .01, z, .6, .05, .6, 0x26282a)
+    for (let k = -2; k <= 2; k++) D.block(x + k * .11, y + .01, z, .04, .04, .58, 0x3a3c3e)
+  }
+  for (const [x, z] of [[-24, -.8], [22, 1.1]]) D.put(cyl(.4, .4, .04, 14), 0x34363a, x, D.surf(x, z) - .02, z)
   // the flagpoles by the Sibeliusbulevarden way in: Borgå's, Finland's
   for (const [fx, z] of FLAGS) {
     const fy = D.surf(fx, z), finn = z !== 0
@@ -314,7 +371,7 @@ function square(w, d, groundY) {
     } else D.block(fx + .65, fy + 5.28, z, .5, .3, .08, 0xf3c13a)
   }
   const g = new THREE.Group()
-  g.add(mesh(merge(D.parts)))
+  g.add(mesh(paving(w, d, groundY), pavingMaterial(), { shadow: false }), mesh(merge(D.parts)))
   const gl = mesh(merge(D.glass), MAT.glass, { shadow: false }), lm = mesh(merge(D.lamps), MAT.lamp, { shadow: false })
   g.add(gl, lm)
   return g
@@ -515,73 +572,143 @@ function bareTree(D, { x, z, s }) {
 }
 
 // ---------- the fountain ----------
-// An octagonal granite basin (walls, a lighter coping, a step round it: the square's, all year) and, but in winter, a
-// two-tier fountain in it: a pedestal with four spouts, a wide lower bowl on a column, a small upper bowl and a finial.
-// In spring and summer it runs (fountainWater): a jet crowning over the upper bowl, curtains falling from both bowls,
-// four jets arching from the spouts into the pool, and the pool ringing with ripples where the water lands, all moved
-// in the shader. In autumn it is turned off and the pool lies still, leaves on it; in winter the tree stands on boards
-// over it.
-// heights above the ground at the middle: the basin's floor, the water, the coping's top; the walls' inner apothem;
-// the bowls' levels and rims; where the curtain and the jets land
+// An old town fountain of rough-hewn grey granite, after the medieval fish fountains: an octagonal basin of uneven
+// blocks under a dark coping, a step round it (the square's, all year) and, but in winter, a plinth with four carved
+// fish round it, heads down and tails up against a banded column, a capital and one shallow bowl, and a fish on its
+// tail in the bowl. In spring and summer it runs (fountainWater): a jet rises from the top fish's mouth and crowns into
+// the bowl, four falls spill from the bowl's lips, the four fish spout into the pool, and the pool rings with ripples
+// where the water lands, all moved in the shader. In autumn it is turned off and the pool lies still, leaves on it; in
+// winter the tree stands on boards over it.
+// heights above the ground at the middle: the basin's floor, the water, the coping's top; the walls' inner apothem and
+// thickness; the bowl's foot, radius, height and water; where the falls from its lips and the fish's jets land; the
+// plinth's top (less .14)
 const F = {
-  floor: .12, water: .46, coping: .64, inner: 2.85, wall: .3,
-  lowY: 1.62, lowR: 1.45, lowWater: .4, upY: 2.62, upR: .78, upWater: .22, top: 3.02,
-  curtainR: 1.62, jetR: 2.3, jetFrom: .98,
+  floor: .12, water: .46, coping: .66, inner: 2.85, wall: .32,
+  bowlY: 1.85, bowlR: .95, bowlH: .26, bowlWater: .2,
+  fallR: 1.12, jetR: 2.2, jetFrom: .74,
 }
 const OCT = Math.cos(Math.PI / 8)
-const BOWL = [[.001, -.06], [.42, -.06], [.95, .1], [1.32, .32], [1.45, .44], [1.4, .5], [1.28, .44], [.9, .36], [.32, .3], [.001, .3]]
+// where round the bowl its lips are (between the fish)
+const FALLS = [0, Math.PI / 2, Math.PI, Math.PI * 1.5]
+// the mouth of the fish on top, where the jet rises from
+const TOP_MOUTH = F.bowlY + F.bowlWater + .82
+// granite as it comes from the quarry round Borgå: greys, a few reddish
+const GRANITE = [0x837e78, 0x8c867f, 0x77736e, 0x8a7d76, 0x7e7a75]
+
+// rough-hewn: each vertex nudged by a hash of where it is, so corners that meet move together and the faces stay
+// closed; flat normals after, so the stone reads as cut, not cast
+function rough(geo, amt, seed = 0) {
+  const g = geo.index ? geo.toNonIndexed() : geo, P = g.attributes.position
+  for (let i = 0; i < P.count; i++) {
+    const x = P.getX(i), y = P.getY(i), z = P.getZ(i)
+    const h = k => { const s = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719 + seed * 3.1 + k * 17.3) * 43758.5453; return s - Math.floor(s) - .5 }
+    P.setXYZ(i, x + h(0) * amt, y + h(1) * amt * .6, z + h(2) * amt)
+  }
+  g.computeVertexNormals()
+  return g
+}
+// a hewn block, its base at y = 0
+const hewn = (w, h, d, amt, seed) => rough(new THREE.BoxGeometry(w, h, d, 2, 1, 2).translate(0, h / 2, 0), amt, seed)
 
 function basin(D) {
-  const { put, block, surf } = D, y = surf(0, 0)
-  const apo = F.inner + F.wall / 2, cop = F.inner + F.wall / 2
-  put(cyl((F.inner + F.wall + .55) / OCT, (F.inner + F.wall + .6) / OCT, .2, 8), C.stone, 0, y - .1, 0)
-  put(cyl(F.inner / OCT, F.inner / OCT, .5, 8), 0x55606a, 0, y + F.floor - .5, 0)
+  const { put, surf } = D, y = surf(0, 0), edge = 2 * Math.tan(Math.PI / 8)
+  const apo = F.inner + F.wall / 2
+  put(rough(cyl((F.inner + F.wall + .55) / OCT, (F.inner + F.wall + .62) / OCT, .2, 8), .05, 1), 0x6c6863, 0, y - .1, 0)
+  put(cyl(F.inner / OCT, F.inner / OCT, .5, 8), 0x3f4448, 0, y + F.floor - .5, 0)
   for (let k = 0; k < 8; k++) {
     const m = k * Math.PI / 4 + Math.PI / 8, ry = -(m + Math.PI / 2), c = Math.cos(m), sn = Math.sin(m)
-    const edge = 2 * Math.tan(Math.PI / 8)
-    block(c * apo, y - .3, sn * apo, edge * (apo + F.wall / 2) + .02, F.coping - .06 + .3, F.wall, C.granite, { ry })
-    block(c * cop, y + F.coping - .08, sn * cop, edge * (cop + .24) + .03, .08, F.wall + .2, 0xb7b0a6, { ry })
+    // two blocks to a side, of a height each; the coping above in two slabs, overhanging
+    const len = edge * (apo + F.wall / 2)
+    for (const s of [-1, 1]) {
+      const t = s * len / 4, ox = -sn * t, oz = c * t, i = k * 2 + (s > 0)
+      const h = F.coping - .1 + .3 + hash(i, 3) * .05
+      put(hewn(len / 2 + .015, h, F.wall, .05, i), GRANITE[i % 5], c * apo + ox, y - .3, sn * apo + oz, { ry })
+      const cl = edge * (apo + .26) / 2 + .02
+      put(hewn(cl, .1, F.wall + .2, .035, i + 40), hash(i, 7) > .5 ? 0x6f6b66 : 0x7a7570,
+        c * (apo + .02) - sn * s * cl / 2, y + F.coping - .1, sn * (apo + .02) + c * s * cl / 2, { ry })
+    }
   }
 }
 
+// a carved stone fish, as the old masons cut them: a fat body, a gaping mouth, bulging eyes, a gill ridge, fins and a
+// forked tail, its mouth at `mouth`, heading along `dir`, `len` long
+const _fm = new THREE.Matrix4(), _fp = new THREE.Matrix4(), _fq = new THREE.Quaternion(), _fe = new THREE.Euler()
+const _fx = new THREE.Vector3(), _fy = new THREE.Vector3(), _fz = new THREE.Vector3(), _fs = new THREE.Vector3(), _fo = new THREE.Vector3()
+function fish(D, mouth, dir, len, color, seed) {
+  const L = len
+  _fx.set(...dir).normalize()
+  _fy.set(...(Math.abs(_fx.y) > .9 ? [1, 0, 0] : [0, 1, 0]))
+  _fz.crossVectors(_fx, _fy).normalize()
+  _fy.crossVectors(_fz, _fx)
+  _fm.makeBasis(_fx, _fy, _fz).setPosition(mouth[0] - _fx.x * L * .48, mouth[1] - _fx.y * L * .48, mouth[2] - _fx.z * L * .48)
+  // a piece in the fish's own frame (head along +x, back up +y)
+  const piece = (geo, c, x, y, z, { rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1 } = {}, amt = .012) => {
+    _fp.compose(_fo.set(x * L, y * L, z * L), _fq.setFromEuler(_fe.set(rx, ry, rz)), _fs.set(sx, sy, sz))
+    const g = (geo.index ? geo.toNonIndexed() : geo).applyMatrix4(_fp).applyMatrix4(_fm)
+    D.put(amt ? rough(g, amt * L * 2, seed) : g, c, 0, 0, 0)
+  }
+  piece(ball(.5 * L, 2), color, -.02, 0, 0, { sx: .95, sy: .4, sz: .28 })
+  piece(cyl(.19 * L, .19 * L, .035 * L, 10), color, .2, 0, 0, { rz: -Math.PI / 2, sz: .72 })
+  piece(cyl(.075 * L, .1 * L, .09 * L, 8), color, .4, 0, 0, { rz: -Math.PI / 2 })
+  piece(cyl(.06 * L, .06 * L, .02 * L, 8), 0x3a3633, .49, 0, 0, { rz: -Math.PI / 2 }, 0)
+  for (const s of [-1, 1]) {
+    piece(ball(.07 * L, 1), color, .28, .08, s * .12)
+    piece(ball(.045 * L, 1), 0x2e2b28, .3, .09, s * .15, {}, 0)
+    piece(box(.16 * L, .02 * L, .1 * L), color, .08, -.1, s * .14, { ry: s * .5, rz: .3 })
+    piece(new THREE.BoxGeometry(.34 * L, .06 * L, .03 * L), color, -.6, s * .1, 0, { rz: -s * .6 })
+  }
+  piece(cyl(.06 * L, .12 * L, .2 * L, 8), color, -.38, 0, 0, { rz: Math.PI / 2 })
+  piece(box(.32 * L, .12 * L, .025 * L), color, -.06, .16, 0, { rz: .12 })
+}
+// where the four fish round the plinth spout from, and the one on top
+const FISH_MOUTH = { r: 1.06, y: .95 }
+
 function fountain(D, running) {
-  const { put, surf, block } = D, y = surf(0, 0), STONE = 0xa29a90, DARK = 0x857d74
-  // the pedestal and its four spouts (lion-ish heads, a bead each)
-  put(cyl(.82, .98, .42, 8), DARK, 0, y + F.floor, 0)
-  put(cyl(.9, .9, .08, 8), STONE, 0, y + F.floor + .42, 0)
+  const { put, surf, block } = D, y = surf(0, 0), SAND = 0x8f887e
+  // the plinth, rising from the pool, and its cap
+  put(rough(cyl(.86, .96, F.jetFrom + .14 - F.floor, 8), .06, 5), GRANITE[2], 0, y + F.floor, 0, { ry: Math.PI / 8 })
+  put(rough(cyl(.92, .92, .1, 8), .04, 6), 0x6f6b66, 0, y + F.jetFrom + .14, 0, { ry: Math.PI / 8 })
+  // the column: an octagonal shaft in bands, a capital under the bowl
+  const foot = F.jetFrom + .24
+  put(rough(cyl(.36, .4, F.bowlY - foot - .2, 8), .04, 7), GRANITE[0], 0, y + foot, 0, { ry: Math.PI / 8 })
+  for (const h of [foot + .05, foot + .45]) put(rough(cyl(.43, .43, .08, 8), .02, h), 0x76716b, 0, y + h, 0, { ry: Math.PI / 8 })
+  put(rough(cyl(.62, .4, .22, 8), .03, 11), GRANITE[1], 0, y + F.bowlY - .2, 0, { ry: Math.PI / 8 })
+  // four fish round the plinth, heads down and out, tails up against the column, spouting into the pool
   for (let i = 0; i < 4; i++) {
     const a = i * Math.PI / 2 + Math.PI / 4, c = Math.cos(a), sn = Math.sin(a)
-    put(ball(.16, 1), STONE, c * .88, y + F.jetFrom - .06, sn * .88, { sx: 1.2 })
-    put(cyl(.05, .05, .14, 6), 0x6a5a3a, c * 1.0, y + F.jetFrom - .06, sn * 1.0, { rz: -c * 1.4, rx: sn * 1.4 })
+    fish(D, [c * FISH_MOUTH.r, y + FISH_MOUTH.y, sn * FISH_MOUTH.r], [c * .8, -.6, sn * .8], .95, SAND, i)
   }
-  put(cyl(.32, .44, F.lowY - F.floor - .5, 10), STONE, 0, y + F.floor + .5, 0)
-  for (const h of [F.floor + .62, F.lowY - .2]) put(cyl(.44, .44, .07, 10), 0xb7b0a6, 0, y + h, 0)
-  // the bowls, turned on a lathe
-  put(new THREE.LatheGeometry(BOWL.map(([r, h]) => new THREE.Vector2(r, h)), 16), STONE, 0, y + F.lowY, 0)
-  put(cyl(.13, .2, F.upY - F.lowY - .3, 10), STONE, 0, y + F.lowY + .3, 0)
-  put(new THREE.LatheGeometry(BOWL.map(([r, h]) => new THREE.Vector2(r * F.upR / 1.45, h * .55)), 14), STONE, 0, y + F.upY, 0)
-  put(cyl(.06, .12, .26, 8), STONE, 0, y + F.upY + .14, 0)
-  put(ball(.1, 1), 0xb7b0a6, 0, y + F.top - .02, 0, { sy: 1.3 })
+  // the bowl: wider at the lip, a flat rim; rainwater or the running water in it
+  put(rough(cyl(F.bowlR, F.bowlR * .62, F.bowlH, 12), .05, 8), GRANITE[1], 0, y + F.bowlY, 0)
+  put(rough(cyl(F.bowlR + .03, F.bowlR + .03, .05, 12), .03, 9), 0x7a7570, 0, y + F.bowlY + F.bowlH - .02, 0)
+  // the four lips the water spills from, between the fish
+  for (const a of FALLS) put(hewn(.2, .06, .22, .02, a), 0x7a7570, Math.cos(a) * (F.bowlR + .06), y + F.bowlY + F.bowlH - .04, Math.sin(a) * (F.bowlR + .06), { ry: -a })
+  // and a fish on its tail in the bowl, its mouth to the sky
+  fish(D, [0, y + TOP_MOUTH, 0], [.4, 1, .1], .85, SAND, 9)
   if (!running) {
-    // the pool lies still, leaves floating on it; the bowls hold a little rainwater
-    put(cyl(F.inner / OCT, F.inner / OCT, .02, 8), 0x46707f, 0, y + F.water - .02, 0)
-    put(cyl(1.25, 1.25, .02, 14), 0x5a7f8a, 0, y + F.lowY + .34, 0)
+    // the pool lies still, leaves floating on it; the bowl holds a little rainwater
+    put(cyl(F.inner / OCT, F.inner / OCT, .02, 8), 0x3e5f6a, 0, y + F.water - .02, 0)
+    put(cyl(F.bowlR - .1, F.bowlR - .1, .02, 14), 0x4d6c74, 0, y + F.bowlY + F.bowlWater - .04, 0)
     for (let i = 0; i < 14; i++) {
-      const a = i * 2.2, r = 1.2 + (i * .37) % 1.5
+      const a = i * 2.2, r = 1.15 + (i * .37) % 1.5
       block(Math.cos(a) * r, y + F.water + .002, Math.sin(a) * r, .2, .012, .14, i % 3 ? 0xd99a2c : 0xc8642a, { ry: a })
     }
   }
 }
 
-// the running water: { pool, flow }: the pool and the bowls' water (opaque, rippling) and what falls and arches
+// the running water: { pool, flow }: the pool and the bowl's water (opaque, rippling) and what falls and arches
 // (see-through streaks moving along it). uv.y runs along the flow, 0 where it leaves
 let waterMats = null
 function fountainMaterials() {
   if (waterMats) return waterMats
   const p = positionLocal.xz, r = length(p)
   const ring = (d, k, speed, fade) => sin(d.mul(k).sub(uT.mul(speed))).mul(exp(d.mul(-fade)))
-  let w = ring(abs(r.sub(F.curtainR)), 16, 5.5, 1.4).add(ring(abs(r.sub(F.upR + .12)), 22, 6, 3))
-  let foam = smoothstep(.22, 0, abs(r.sub(F.curtainR)))
+  let w = ring(abs(r.sub(.28)), 22, 6, 3), foam = smoothstep(.12, 0, abs(r.sub(.28))).mul(.6)
+  for (const a of FALLS) {
+    const d = length(p.sub(vec2(Math.cos(a) * F.fallR, Math.sin(a) * F.fallR)))
+    w = w.add(ring(d, 18, 6, 2.2))
+    foam = max(foam, smoothstep(.3, 0, d))
+  }
   for (let i = 0; i < 4; i++) {
     const a = i * Math.PI / 2 + Math.PI / 4, d = length(p.sub(vec2(Math.cos(a) * F.jetR, Math.sin(a) * F.jetR)))
     w = w.add(ring(d, 20, 6.5, 2.4))
@@ -607,7 +734,13 @@ function fountainMaterials() {
 }
 
 // lathe a falling sheet through [radius, height] points (uv.y along it), or a tube along a path
-const sheet = pts => new THREE.LatheGeometry(pts.map(([r, h]) => new THREE.Vector2(r, h)), 20)
+// (a: only the part of it round that angle, `wide` radians across, with five strands in it)
+function sheet(pts, a, wide) {
+  const ring = a === undefined, g = new THREE.LatheGeometry(pts.map(([r, h]) => new THREE.Vector2(r, h)), ring ? 16 : 4,
+    ring ? 0 : Math.PI / 2 - a - wide / 2, ring ? Math.PI * 2 : wide)
+  if (!ring) { const U = g.attributes.uv.array; for (let i = 0; i < U.length; i += 2) U[i] *= 5 / 56 }
+  return g
+}
 function tube(pts, r) {
   const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), 14, r, 5)
   const U = g.attributes.uv.array
@@ -619,22 +752,20 @@ function fountainWater(y) {
   const at = (g, h) => g.translate(0, y + h, 0)
   const pools = mergeGeometries([
     at(new THREE.CylinderGeometry(F.inner / OCT, F.inner / OCT, .02, 8), F.water - .01),
-    at(new THREE.CylinderGeometry(1.29, 1.29, .02, 16), F.lowY + F.lowWater),
-    at(new THREE.CylinderGeometry(F.upR * .9, F.upR * .9, .02, 14), F.upY + F.upWater),
+    at(new THREE.CylinderGeometry(F.bowlR - .08, F.bowlR - .08, .02, 16), F.bowlY + F.bowlWater),
   ])
-  const lowTop = F.lowY + .47, upTop = F.upY + .27
+  const lip = F.bowlY + F.bowlH + .02
   const parts = [
-    // the curtains: over the lower bowl's lip into the pool, over the upper one's into the lower bowl
-    sheet([[F.lowR + .01, lowTop], [F.lowR + .08, lowTop - .1], [F.curtainR - .06, F.lowY - .1], [F.curtainR, F.water]]),
-    sheet([[F.upR + .01, upTop], [F.upR + .06, upTop - .06], [F.upR + .12, F.lowY + F.lowWater + .2], [F.upR + .14, F.lowY + F.lowWater]]),
-    // the top jet, rising from the finial and crowning over into the upper bowl
-    sheet([[.03, F.top + .06], [.04, F.top + .5], [.07, F.top + .66], [.16, F.top + .72], [.3, F.top + .55], [.42, F.upY + F.upWater + .12], [.45, F.upY + F.upWater]]),
+    // the jet from the top fish's mouth, crowning over and falling round it into the bowl
+    sheet([[.02, TOP_MOUTH - .02], [.03, TOP_MOUTH + .4], [.05, TOP_MOUTH + .5], [.09, TOP_MOUTH + .46], [.17, TOP_MOUTH + .2], [.28, F.bowlY + F.bowlWater + .01]]),
+    // the falls from the bowl's four lips into the pool
+    ...FALLS.map(a => sheet([[F.bowlR + .12, lip - .03], [F.bowlR + .17, lip - .1], [F.fallR - .03, F.bowlY - .2], [F.fallR, F.water]], a, .16)),
   ].map(g => at(g, 0))
   for (let i = 0; i < 4; i++) {
     const a = i * Math.PI / 2 + Math.PI / 4, c = Math.cos(a), sn = Math.sin(a), pts = []
     for (let k = 0; k <= 6; k++) {
-      const t = k / 6, r = 1.04 + t * (F.jetR - 1.04)
-      pts.push([c * r, y + F.jetFrom - .06 + .75 * t - (F.jetFrom - .06 + .75 - F.water) * t * t, sn * r])
+      const t = k / 6, r = FISH_MOUTH.r + .03 + t * (F.jetR - FISH_MOUTH.r - .03), y0 = FISH_MOUTH.y - .02
+      pts.push([c * r, y + y0 + .2 * t - (y0 + .2 - F.water) * t * t, sn * r])
     }
     parts.push(tube(pts, .04))
   }
@@ -980,6 +1111,7 @@ export function marketSquare(w, d, groundY = () => 0, { season = 'summer' } = {}
     if (!layers[s]) { layers[s] = seasonLayer(marketPlan(s), groundY); group.add(layers[s].group) }
     for (const [k, l] of Object.entries(layers)) l.group.visible = k === s
     shown = s
+    uMoss.value = MOSS[s]
     layers[s].pools.userData.setNight(night)
   }
   // (snow: how much of winter's snow still lies, 0..1: the fountain only runs once it has melted)

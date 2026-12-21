@@ -257,3 +257,13 @@ test('The fountain runs in spring and summer, stands still in autumn and holds n
     expect(Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z)).toBeLessThan(3.2)
   }
 })
+
+test('Borgå torg\'s paving draws its stones in the shader: one mesh, its zones setts, slab walks, kerbstones and skirt', () => {
+  const m = marketSquare(72, 42, () => 0)
+  const pave = m.children[0].children[0]
+  const zones = new Set(pave.geometry.attributes.zone.array)
+  expect([...zones].sort()).toEqual([0, 1, 2, 3])
+  expect(pave.material.userData.paving).toBe(true)
+  // (the stones aren't vertices: the paving stays a coarse grid of cells)
+  expect(pave.geometry.attributes.position.count).toBeLessThan(10000)
+})
