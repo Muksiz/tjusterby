@@ -93,8 +93,9 @@ function lockBuffer(ctx) {
   return (lockBuf = b)
 }
 
-export function createDiesel({ ctx, out, noise }) {
-  const now = () => ctx.currentTime
+// now(): the time its changes are scheduled at; the context's own clock live, a film's clock when the trailer renders
+// the sound offline (cinematics/trailer/sound.js)
+export function createDiesel({ ctx, out, noise }, now = () => ctx.currentTime) {
   const master = ctx.createGain()
   master.gain.value = 0
   master.connect(out)

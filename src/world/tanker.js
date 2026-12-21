@@ -211,6 +211,24 @@ function buildLane(parent) {
   }
 }
 
+// The ship alone, at rest, in livery k: the hull, the bridge's windows and its name, for a film (the trailer's model of
+// the game, cinematics/trailer/). Facing +x, its waterline at y = 0, as in buildTanker.
+export function tankerModel(k = 0) {
+  const ship = new THREE.Group()
+  ship.name = NAME
+  ship.add(mesh(hullGeometry(LIVERIES[k % LIVERIES.length]), standardMat({ vertexColors: true, roughness: .32, metalness: .25, side: THREE.DoubleSide })))
+  ship.add(mesh(windowGeometry(), standardMat({ color: 0x9fd3ea, roughness: .08, metalness: .6 }), { shadow: false }))
+  const name = standardMat({
+    map: signTexture(NAME, { w: 512, h: 96, bg: 'rgba(0,0,0,0)', fg: '#f4f2ea', font: '700 66px Rubik, sans-serif' }),
+    transparent: true, depthWrite: false, roughness: .6, polygonOffset: true, polygonOffsetFactor: -2,
+  })
+  ship.add(mesh(merge([
+    new THREE.PlaneGeometry(9, 1.7).translate(15, 1.45, HULL.BEAM / 2 + .04),
+    new THREE.PlaneGeometry(9, 1.7).rotateY(Math.PI).translate(15, 1.45, -HULL.BEAM / 2 - .04),
+  ]), name, { shadow: false, receive: false }))
+  return ship
+}
+
 // plan: another map's harbour, for voyage.js makeVoyage (the board's if none)
 export function buildTanker(scene, emit, plan) {
   // the ship and its winter ice lane are cut off at the board's south edge via WebGPU ClippingGroup,

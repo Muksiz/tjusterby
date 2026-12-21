@@ -617,8 +617,9 @@ function aurora(env) {
   m5.car.position.set(-0.6, 0.72, 4.6)
   m5.car.rotation.y = 1.92
   m5.setLights({ alarm: 0, unlock: 0.78 })
-  const tailGlow = light(m5.car, 0xff2818, 5.5, -3.1, 0.78, 0)
-  tailGlow.distance = 10
+  // the tail lamps' red on the ground behind it: faint, and far enough back not to burn a spot into the bumper
+  const tailGlow = light(m5.car, 0xff2818, 1.8, -3.6, 0.6, 0)
+  tailGlow.distance = 8
   const auroraFill = light(p, 0x62f4a4, 11, -2.2, 4.4, 7.6)
   auroraFill.distance = 26
   const flankRim = light(p, 0x76b8c4, 5.5, -5.2, 2.2, 6.2)

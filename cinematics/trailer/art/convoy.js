@@ -8,12 +8,13 @@ import { T, slab, node, form, finish, lit, drum, iron, steel, tau, sin, cos } fr
 
 // The quantized export includes collapsed faces. A zero normal on even one
 // fragment can poison the bloom mip chain, so omit those triangles here.
-export function filmGeometry(source, classify = () => 0) {
+export function filmGeometry(source, classify = () => 0, hubY = 0.501) {
   const groups = new Map()
   const { normal, position } = source.attributes
   for (let k = 0; k < position.count; k += 3) {
     if (!normal.getX(k) && !normal.getY(k) && !normal.getZ(k)) continue
     const x = classify(k, position.getX(k))
+    if (x == null) continue
     if (!groups.has(x)) groups.set(x, [])
     groups.get(x).push(k, k + 1, k + 2)
   }
@@ -24,7 +25,7 @@ export function filmGeometry(source, classify = () => 0) {
       indices.forEach((v, i) => buffer.set(a.array.subarray(v * 3, v * 3 + 3), i * 3))
       g.setAttribute(name, new T.BufferAttribute(buffer, 3))
     }
-    if (x) g.translate(-x, -0.501, 0)
+    if (x) g.translate(-x, -hubY, 0)
     return { x, g }
   })
 }

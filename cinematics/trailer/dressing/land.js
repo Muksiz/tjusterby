@@ -295,29 +295,19 @@ function feast(p, env) {
   env.tick.push(flock(p, [0, 6.5, -26], 7, { radius: 6, color: 0x2a2a2c, size: 0.28 }))
 }
 
-function carpark(p, env) {
+function carpark(p) {
   const rand = rng(44)
-  // more cars in their bays. Nothing stands in front of the stores, as in the game
-  for (const [i, [bay, z]] of [
-    [-10, 4.6],
-    [-6, -7.6],
-    [-3, -7.6],
-    [3, -7.6],
-    [7, 4.6],
-    [9, -7.6],
-    [-12, -7.6],
-  ].entries()) {
-    const { car } = auto(p, i + 1, i % 3 === 2 ? 'golf' : 'saloon')
-    car.position.set(bay * 2.7 + 1.35, 0.03, z)
-    car.rotation.y = PI / 2 + 0.03 * sin(i * 5)
-  }
+  // one more car, left across two bays at a slant by someone in a hurry (the scene's own is parked properly). Nothing
+  // stands in front of the stores, as in the game
+  const { car } = auto(p, 3, 'saloon')
+  car.position.set(-4 * 2.7 + 0.2, 0.03, -7.1)
+  car.rotation.y = PI / 2 + 0.42
   // manholes and grit
   for (let i = 0; i < 9; i++) drum(p, iron, -18 + rand() * 36, 0.031, -12 + rand() * 24, 0.34, 0.006)
   stones(p, [-24, 24, -19, 16], 700, { r: 0.018, color: 0x55565a, y: 0.02 })
-  env.tick.push(flock(p, [2, 9, -18], 5, { radius: 8, size: 0.35 }))
 }
 
-function cruise(p, env) {
+function cruise(p) {
   wear(p, 190, 7.4, { alongZ: true, z: -55, y: 0.025 })
   tufts(p, [-9, -3.9, -70, 14], 2600, { h: 0.34, color: 0x4a5a2a, seed: 61 })
   tufts(p, [3.9, 7.5, -70, 18], 1500, { h: 0.2, color: 0x4a5a2a, seed: 63 })
@@ -338,8 +328,6 @@ function cruise(p, env) {
       if (i < 8) tube(p, black, 0.012, ...range(8, (j) => [14 + s, 7.4 - 2.2 * (j / 7) * (1 - j / 7), z - (17 * j) / 7]))
     slab(p, oak, 14, 7.2, z, 1.3, 0.1, 0.1)
   }
-  // lit windows far off, and bats' stand-ins: crows disturbed by the engines
-  env.tick.push(flock(p, [-12, 11, -40], 9, { radius: 10, color: 0x0c0808, size: 0.4, speed: 0.4 }))
 }
 
 function snigel(p) {
@@ -403,8 +391,11 @@ function googol(p, env) {
   tri.moveTo(-0.62, 0)
   tri.lineTo(0.62, 0)
   tri.lineTo(0, 1.07)
-  form(warn, new T.ShapeGeometry(tri), finish(0xb4261a, 0.6, 0, { side: T.DoubleSide }), 0, 1.6, 0)
-  form(warn, new T.ShapeGeometry(tri), finish(0xe8b81c, 0.6, 0, { side: T.DoubleSide }), 0, 1.76, 0.008).scale.setScalar(0.68)
+  // (a plate 3 cm thick, red, its yellow face on the front only and its back plain grey, as a road sign's: two
+  // double-sided faces a few millimetres apart flickered through each other from behind)
+  form(warn, new T.ExtrudeGeometry(tri, { depth: 0.03, bevelEnabled: false }), finish(0xb4261a, 0.6), 0, 1.6, -0.03)
+  form(warn, new T.ShapeGeometry(tri), finish(0xe8b81c, 0.6, 0, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 0, 1.76, 0.002).scale.setScalar(0.68)
+  form(warn, new T.ShapeGeometry(tri), finish(0x8d9093, 0.7, 0.3, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 0, 1.6, -0.032).rotation.y = PI
   warn.rotation.y = -PI / 2
   for (let i = 0; i < 18; i++) {
     const x = -50 + i * 3 + (i > 8 ? 30 : 0)

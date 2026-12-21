@@ -407,18 +407,11 @@ function eagleBay(p, env) {
 }
 
 function drift(p, env) {
-  // joints, rust and lamps on the bridge, and a working bay under it
+  // Expansion joints and rust below the kerbs.
   for (let x = -168; x <= 168; x += 6) {
     slab(p, iron, x, 7.605, 0, 0.09, 0.012, 8.6)
-    for (const s of [-1, 1]) {
-      slab(p, 0x5a3a28, x + 1.3, 6.95, s * 5.28, 0.16, 0.5, 0.03)
-      drum(p, iron, x + 3, 7.5, s * 5.0, 0.12, 0.16)
-    }
+    for (const s of [-1, 1]) slab(p, 0x5a3a28, x + 1.3, 6.95, s * 5.28, 0.16, 0.5, 0.03)
   }
-  for (const s of [-1, 1]) instances(p, new T.BoxGeometry(), iron, 340, (o, i) => {
-    o.position.set(i - 170, 7.86, s * 4.34)
-    o.scale.set(0.14, 0.12, 0.2)
-  })
   buoys(p, [
     [-30, -34],
     [-8, -52],
@@ -428,27 +421,6 @@ function drift(p, env) {
     [10, 26],
     [-22, 40],
   ])
-  const boats = [
-    [-20, -44, cream],
-    [16, -52, 0x7a2a28],
-    [44, -34, 0x30414d],
-    [-42, 22, 0x2f5a3a],
-    [28, 34, 0x7a2a28],
-  ].map(([x, z, c], i) => {
-    const b = skiff(p, x, z, c)
-    b.rotation.y = i * 1.7
-    b.scale.setScalar(1.3)
-    return b
-  })
-  env.tick.push((t) => boats.forEach((b, i) => (b.position.y = 0.06 * sin(t * 1.3 + i))))
-  scatterSkerries(p, [
-    [-48, 30, 7],
-    [34, 56, 9],
-    [-8, 70, 10],
-    [70, -30, 7],
-    [-88, -24, 8],
-  ])
-  cabinShore(p, -34, 44, 2.6)
   env.tick.push(flock(p, [-12, 17, -30], 16, { radius: 22, size: 0.9 }))
 }
 

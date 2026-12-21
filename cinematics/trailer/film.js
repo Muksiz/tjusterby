@@ -1,59 +1,55 @@
-// The Boys of Summer plays uncut from its first note, so the picture follows the recording's own beats.
+// The game's intro first (intro.html: its first title card, then the 745's winter night, art/night745.js); the song comes in
+// on the cut after the engine has died. The Boys of Summer plays uncut from its first note, so the picture follows the
+// recording's own beats.
+import { CARD_END, CARDS, DRIVE } from './art/night745.js'
+
 const fps = 24
-export const musicStart = 8.5
+const snap = (seconds) => Math.round(seconds * fps) / fps
+export const musicStart = snap(CARDS + DRIVE)
 const beat = 0.67645
 const downbeat = musicStart + 0.36
 export const onBeat = (count) => downbeat + count * beat
 export const beatAt = (t) => (t - downbeat) / beat
 
-// Two real-time pieces of the forest animation. Skip the long walk at
-// the pickup, keeping the key pickup and the last footsteps at normal speed.
-export const forestStart = 2
-export const keysIn = 16
-export const approachAt = 3.5
-const approachIn = 47
-export const forestTime = (elapsed) => elapsed < approachAt ? keysIn + elapsed : approachIn + elapsed - approachAt
 const opening = [
   [0, 'presents'],
-  [forestStart, 'awaken', 0.06, 0.21, 0.34, 0.5, 0.52, 0.71, 0.84, 0.94],
+  [CARDS, 'night745', 0.03, 0.12, 0.25, 0.4, 0.55, 0.7, 0.85, 0.97],
 ]
 
 // [quarter notes, set, ...fractions to sample for review]
 const score = [
-  // The model cuts in on the song's first note, mid-alarm; then rapid painting flashes on eighth notes.
+  // The model cuts in on the song's first note; then the game in oils, a flash on each eighth note, through the seasons.
   [0, 'diorama', 0.06, 0.28, 0.5, 0.72, 0.95],
-  [13, 'moose'],
-  [13.5, 'coffee'],
-  [14, 'tractor'],
-  [14.5, 'perch'],
-  [15, 'buoy'],
-  [15.5, 'tower'],
-  // From the paintings into the council chamber. Näste's candles go out as the bass comes in.
-  [16, 'chamber', 0.15, 0.55, 0.88],
-  [22, 'clip'],
-  [23, 'styrelse', 0.08, 0.25, 0.45, 0.65, 0.85, 0.97],
-  [32, 'drift', 0.1, 0.38, 0.66, 0.94],
-  [37, 'blockade', 0.1, 0.5, 0.95],
-  [41, 'carpark', 0.1, 0.5, 0.85],
+  [13, 'greenm5'],
+  [13.5, 'silage'],
+  [14, 'bluesupra'],
+  [14.5, 'skoldvik'],
+  [15, 'datacentre'],
+  [15.5, 'pendolino'],
+  // Match the painted train to the arriving one. From the blockade to the two rooms of power.
+  [16, 'station', 0, 0.2, 0.5, 0.84],
+  [20, 'blockade', 0.1, 0.5, 0.95],
+  [24, 'chamber', 0.15, 0.55, 0.88],
+  [30, 'clip'],
+  [31, 'styrelse', 0.08, 0.25, 0.45, 0.65, 0.85, 0.97],
+  [38, 'eagle', 0.1, 0.5, 0.9],
+  [43, 'convoy', 0.11, 0.42, 0.81],
 
-  // Empty roads and water for the first verse. Let one Volvo carry the seasons.
-  [45, 'station', 0.1, 0.84],
-  [51, 'skerries', 0.2, 0.8],
-  [57, 'inlet', 0.1, 0.8],
-  [63, 'spring'],
-  [65, 'summer'],
-  [67, 'autumn'],
-  [69, 'snowbound'],
+  // The traffic clears for the first vocal. Sunset at the mast, then the Volvo passes the houses.
+  [47, 'carpark', 0.1, 0.5, 0.85],
+  [52, 'skerries', 0.2, 0.8],
+  [57, 'solbad', 0.05, 0.35, 0.65, 0.95],
+  [63, 'inlet', 0.1, 0.8],
+  [67, 'radiogupi', 0.08, 0.26, 0.52, 0.88],
+  [72, 'spring'],
+  [74, 'summer'],
+  [76, 'autumn'],
+  [78, 'snowbound'],
 
-  // The coast, then the lorries on the first beat of the chorus, and Hammars under water.
-  [71, 'radiogupi', 0.08, 0.26, 0.52, 0.88],
-  [76, 'eagle', 0.1, 0.5, 0.9],
-  [80, 'convoy', 0.11, 0.42, 0.81],
-  [84, 'reef', 0.08, 0.4, 0.7, 0.95],
-
-  // Borgå's swimming hall at night, then warm baths.
+  // Open the chorus on the driver in the sun. Follow the pool down into drowned Hammars.
+  [80, 'drift', 0.1, 0.38, 0.66, 0.94],
   [88, 'simhall', 0.04, 0.2, 0.4, 0.6, 0.8, 0.97],
-  [95, 'solbad', 0.05, 0.35, 0.65, 0.95],
+  [95, 'reef', 0.08, 0.4, 0.7, 0.95],
 
   // The drive-by cuts straight to the server aisle at the end of the chorus.
   [100, 'cruise', 0.15, 0.85],
@@ -64,7 +60,6 @@ const score = [
   [123, 'title'],
 ]
 const list = [...opening, ...score.map(([count, ...shot]) => [count ? onBeat(count) : musicStart, ...shot])]
-const snap = (seconds) => Math.round(seconds * fps) / fps
 export const duration = snap(onBeat(128))
 export const cuts = list.map(([start, id, ...samples], i) => ({
   id,
@@ -79,7 +74,8 @@ export const ease = (x, a = 0, b = 1) => {
 }
 export const fade = (t) => {
   const { id, start, end } = at(t)
-  if (id === 'presents') return ease(Math.min(t - start, end - t), 0, 0.65)
+  // (the card fades in and out over 0.65 s, src/intro/state.js titleFrame, and leaves a beat of black after it)
+  if (id === 'presents') return ease(Math.min(t - start, CARD_END - t), 0, 0.65)
   if (id === 'title') return ease(t - start, 0, 0.45) * ease(end - t, 0, 1.1)
   if (id === 'aurora') return ease(end - t, 0, 1.25)
   return 1

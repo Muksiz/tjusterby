@@ -69,7 +69,10 @@ function cruise(env) {
   })
   return (cam, u) => {
     const run = -24 + 46 * u
-    cars.forEach(({ car }, i) => car.position.set(1.7, 0.02, run - 10.5 * i))
+    cars.forEach(({ car }, i) => {
+      car.position.set(1.7, 0.02, run - 10.5 * i)
+      car.userData.roll?.(run)
+    })
     // Head on from the verge, then alongside the leader with the moon behind.
     if (u < 0.55) shot(cam, [4.6, 1.05 + 0.5 * u, 13], [-1.2, 2.5, -14], 38, 0.015)
     else {

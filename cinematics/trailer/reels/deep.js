@@ -14,6 +14,7 @@ import {
   T,
   finish,
   form,
+  surface,
   light,
   lit,
   node,
@@ -135,7 +136,7 @@ function drowned(env) {
 // Swimming home. Hammars has sunk to the sea floor, with the lights still on.
 function sunken(env) {
   const p = env.set('room', 'inside')
-  waterColumn(env, 0.02)
+  waterColumn(env, 0.028)
   env.ambient = 0.32
   env.noDOF = true
   env.tick.push(seabed(p, 0), ceiling(p, 17), rays(p, 6, 17))
@@ -143,7 +144,7 @@ function sunken(env) {
   key.position.set(6, 16, 8)
   p.add(key)
   for (let i = 0; i < 7; i++) {
-    const h = wreck(house(p, -21 + 9.5 * i, -9 - 6 * (i % 3), i), i)
+    const h = wreck(house(p, -21 + 9.5 * i, -9 - 6 * (i % 3), i))
     h.rotation.y = 0.3 * sin(i * 3)
     h.rotation.z = 0.05 * sin(i * 5)
   }
@@ -153,10 +154,19 @@ function sunken(env) {
   type(sign, 'HAMMARS', 2.1, 0.52, 0, 1.5, 0.05, '#fff', '#2469a8')
   sign.rotation.set(0, -0.25, 0.05)
   reef(p, 0, 0, -2, 15, 8, 30, 9)
-  const weeds = range(14, (i) => {
-    const side = i % 2 ? 1 : -1
-    const x = side * (6.2 + (i >> 1) * 2.1)
-    return kelp(p, x, 0, -4 - ((i * 3.7) % 13), 3 + 4 * ((i * 0.618) % 1), i)
+  // Two overlapping ridges lose contrast in the water beyond the last roofs.
+  const rock = finish(0x436458, 1)
+  for (const d of [35, 54]) {
+    form(p, surface(96, 24, (u, v) => {
+      const x = (u - 0.5) * 116
+      const crest = d * 0.15 + 2.1 * sin(x * 0.21 + d) + 0.7 * cos(x + d)
+      return [x, crest * sin(PI * v) - 0.7, -d + (v - 0.5) * 17 + 1.8 * cos(x * 0.27)]
+    }), rock).castShadow = false
+  }
+  const weeds = range(19, (i) => {
+    const x = (i % 2 ? 1 : -1) * (6.2 + (i >> 1) * 2.1)
+    if (i < 8) return kelp(p, x, 0, -3 + sin(i), 1.1 + 1.7 * sin(i * 5) ** 2, i)
+    return kelp(p, (i - 13) * 2.6, 0, -26 + sin(i), 2 + 3 * cos(i * 2) ** 2, i)
   })
   const shoal = school(p, 12, 1.15, (i, t) => {
     const a = t * 0.24 + i * 0.52

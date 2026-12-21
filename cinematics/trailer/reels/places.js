@@ -6,10 +6,11 @@ import { tractor, lorry, highway, auto } from '../art/transport.js'
 import { trTrain } from '../art/trTrain.js'
 import { skoldvik } from '../art/skoldvik.js'
 import { cabriolet } from '../art/cabriolet.js'
-import { granite } from '../art/village.js'
+import { shrub } from '../art/kit.js'
 import { ground, conifer, spruceGeometry } from '../art/trees.js'
 import { birch, pine, vapor } from '../art/weather.js'
 import { glide, breathe } from '../art/lens.js'
+import { rain } from '../art/rain.js'
 import {
   T,
   V,
@@ -149,6 +150,7 @@ function blockade(env) {
   const sign = form(gantry, new T.PlaneGeometry(6.2, 2.54), finish(0xffffff, 0.5, 0, { map: board }), 0.16, 6.1, 0.4)
   sign.rotation.y = PI / 2
   slab(gantry, iron, 0.08, 6.1, 0.4, 0.08, 2.6, 6.25)
+  const lens = finish(0x8f8a80, 0.2, 0.3)
   const crew = range(8, (i) => {
     const row = i < 4 ? 0 : 1
     const { machine, drive } = tractor(p, [2, 1, 4, 0, 5, 3, 1, 2][i])
@@ -158,31 +160,16 @@ function blockade(env) {
       3 - (i % 4) * 2.75 - (i % 4 > 2 ? 3.2 : 0) + 0.25 * sin(i * 7),
     )
     machine.rotation.y = 0.16 * sin(i * 5)
-    const glow = [-1, 1].map((s) => {
-      const m = mist(machine, 0xffe3b8, 1.95, 1.437, s * 0.414, 0.5, 0.5, 0)
-      m.material.blending = T.AdditiveBlending
-      return m
-    })
-    const bulbs = []
+    // (their lamps off: it is daytime; the lenses a dull glass, not the model's own glowing one)
     machine.traverse((o) => {
-      if (o.material?.isMeshBasicMaterial && Math.abs(o.position.y - 1.437) < 0.01) bulbs.push(o)
+      if (o.material?.isMeshBasicMaterial && Math.abs(o.position.y - 1.437) < 0.01) o.material = lens
     })
-    const lens = lit(0xffedcf, 1)
-    bulbs.forEach((b) => (b.material = lens))
-    const beam = i < 4 ? light(machine, 0xffe2b4, 0, 2.6, 1.1, 0) : null
-    return { drive, glow, lens, beam }
+    return drive
   })
   for (let i = -7; i < 8; i++) birch(p, i * 9 + 2 * sin(i * 4), 14 + 3 * cos(i * 3), 9 + sin(i))
   for (const x of [-4.2, -10.4]) vapor(env, [x + 1, 2.8, 1.2], 1.3, 0xb9bdbd, 0.035)
-  const lights = [1, 2, 0, 3, 5, 4, 7, 6]
   return (cam, u, t) => {
-    crew.forEach(({ drive, glow, lens, beam }, i) => {
-      drive(0, 0.26)
-      const k = E(u, 0.1 + 0.09 * lights[i], 0.14 + 0.09 * lights[i])
-      lens.color.set(0xffedcf).multiplyScalar(0.12 + 1.35 * k)
-      glow.forEach((m) => (m.material.opacity = 0.24 * k))
-      if (beam) beam.intensity = 4.8 * k
-    })
+    crew.forEach((drive) => drive(0, 0.26))
     glide(cam, [[15, 1.05, 1.5], [-5, 2.5, -1], 38, 0], [[11, 1.5, 0.6], [-5, 2.75, -1], 38, 0], u)
     breathe(cam, t, 0.6)
   }
@@ -399,21 +386,58 @@ function drift(env) {
   }
   // Sköldvik, far off on its own low shore, with the forest behind it
   const bank = node(p, 10, 0.6, -300)
-  slab(bank, ground(0x4c5a2b, 0x66703c, 0x857c50), 0, -1.6, -6, 520, 3, 246)
+  const rand = rng(387)
+  const turf = ground(0x33421b, 0x73853a, 0x9a8b55)
+  // Keep the tank farm level. Roll the forest down to an irregular waterline on either side.
+  const shore = (x) => 141 + 11 * sin(x * 0.049) + 4 * sin(x * 0.18) + 2 * cos(x * 0.38)
+  const height = (x, z) => {
+    const hills = Math.max(E(Math.abs(x), 188, 254), E(-z, 105, 163))
+    const y = hills * (6 + 4 * sin(x * 0.065 + z * 0.09) + 2 * cos(z * 0.17))
+    return mix(y - 0.05, -2, E(z - shore(x), -14 - 29 * hills, 11))
+  }
+  form(bank, surface(360, 96, (u, v) => {
+    const x = 1020 * u - 510, z = 365 * v - 185
+    return [x, height(x, z), z]
+  }), turf).castShadow = false
+  instances(bank, spruceGeometry(3), conifer, 1550, (o, i) => {
+    const x = i < 520 ? 510 * rand() - 255 : (i % 2 ? 1 : -1) * (193 + 310 * rand())
+    const z = i < 520 ? -110 - 68 * rand() : -145 + (shore(x) + 128) * rand()
+    o.position.set(x, height(x, z) - 0.6, z)
+    o.scale.setScalar(6 + 11 * rand())
+    o.rotation.y = tau * rand()
+    return new T.Color().setScalar(0.7 + 0.6 * rand())
+  }).castShadow = false
+  // Small grass-covered skerries with lower scrub around the water's edge.
+  for (const [x, z, w] of [[-62, -38, 9], [58, -46, 7], [-24, -60, 5], [75, -28, 6]]) {
+    const island = node(p, x, 0, z)
+    const rise = (a, b) => 1.36 - 1.7 * (a * a + b * b) + 0.17 * sin(7 * a + z) * cos(5 * b)
+    form(island, surface(28, 22, (u, v) => {
+      const a = 2 * u - 1, b = 2 * v - 1
+      return [a * w, rise(a, b), b * w * 0.68]
+    }), turf)
+    for (let i = 0; i < 5; i++) {
+      const a = (i - 2) * 0.27, b = rand() * 0.7 - 0.35
+      const tree = i === 1 ? pine : birch
+      tree(island, a * w, b * w * 0.68, 3 + 5 * rand()).position.y = rise(a, b) - 0.16
+    }
+    for (let i = 0; i < 13; i++) {
+      const a = 0.68 * sin(i * 2.4), b = 0.67 * cos(i * 2.4)
+      shrub(island, a * w, b * w * 0.68, 0.7 + rand(), 0x52722b, rise(a, b) - 0.18)
+    }
+  }
   const burn = skoldvik(bank)
   env.far = 720
   const smoke = range(26, () => mist(p, 0x8f8a86, 0, 0, 0, 1, 1, 0.1))
-  for (const [x, z, w, s] of [
-    [-62, -38, 9, 1],
-    [58, -46, 7, 4],
-    [-24, -60, 5, 6],
-  ]) {
-    granite(p, x, z, w, 1.5, s)
-    for (let i = 0; i < 5; i++) pine(p, x + (i - 2) * w * 0.28, z + sin(i * 3), 6 + 2 * ((i * 0.618) % 1))
-  }
   const { car, spin, drive } = cabriolet(p)
+  // The sun's shadow covers only the set's 14 m around its middle, and the car crosses 110 m: the light goes along with
+  // it, or the seats' shadow would switch on as the car drove into that square. It moves in whole shadow texels, so
+  // the shadows' edges hold still.
+  const sun = env.key.position.clone(), texel = (2 * 14) / env.key.shadow.mapSize.x
   return (cam, u, t) => {
     const x = (car.position.x = (u - 0.5) * 110)
+    const follow = Math.round(x / texel) * texel
+    env.key.position.set(sun.x + follow, sun.y, sun.z)
+    env.key.target.position.set(follow, 0, 0)
     car.position.y = deck - 0.4 + 0.004 * cos(t * 19) + 0.008 * sin(t * 4)
     car.position.z = 1.9
     spin(x)
@@ -424,7 +448,8 @@ function drift(env) {
       m.scale.setScalar(3 + 15 * a)
       m.material.opacity = 0.11 * (1 - a) * Math.min(1, a * 8)
     })
-    drive(t, -0.43 * sin(PI * E(u, 0.13, 0.58)))
+    // He turns his head a little towards Sköldvik across the water, away from the camera.
+    drive(t, 0.8 * sin(PI * E(u, 0.12, 0.66)) ** 0.7, 0.03 * E(u, 0.12, 0.4))
     // Linger by the window, then crane out to the whole bay.
     if (u < 0.5) shot(cam, [x + 3.1 - 4 * u, 9.12, 4.35 + u], [x, 8.74, 2.1], 34)
     else {
@@ -562,7 +587,7 @@ function station(env) {
     slab(p, glow, bend(d) + half - 0.08, 1.5, mouth - d, 0.06, 0.14, 0.5)
     if (i < 5) light(p, 0xffc98a, 5, bend(d) + half - 0.5, 1.5, mouth - d)
   })
-  const { train, cars } = trTrain(p)
+  const { train, cars } = trTrain(p, { wires: false })
   const beam = light(train, 0xfff0d0, 26, 2.5, 0.8, 0)
   for (const z of [-12, -28, -44]) light(p, 0xf2f4ea, 9, 2.6, 3.6, z)
   // the nose at z; each car follows the track round the bend
@@ -605,7 +630,10 @@ function station(env) {
   const o = new T.Object3D()
   return (cam, u, t) => {
     second.rotation.z = -(Math.floor(t) / 60) * tau
-    pull(mix(-60, -9, 1 - (1 - u) ** 1.7))
+    // Enter mid-arrival with the nose in the same part of the frame as the painted Pendolino.
+    // Keep the original braking curve all the way to the stop beyond the camera.
+    const arrival = mix(0.35, 1, u)
+    pull(mix(-40, 12, 1 - (1 - arrival) ** 1.7))
     treads.forEach((mesh, k) => {
       const way = k === 1 ? -1 : 1
       for (let i = 0; i < 44; i++) {
@@ -618,7 +646,7 @@ function station(env) {
       }
       mesh.instanceMatrix.needsUpdate = true
     })
-    glide(cam, [[1.5, 1.5, 7.5], [0.5, 1.85, -12], 46, 0], [[0.9, 1.55, 3.4], [0.2, 1.95, -16], 43, 0], E(u, -0.2, 1.2))
+    glide(cam, [[1.5, 1.5, 7.5], [0.5, 1.85, -12], 46, 0], [[0.9, 1.55, 3.4], [0.2, 1.95, -16], 43, 0], E(arrival, -0.2, 1.2))
     breathe(cam, t, 0.5)
   }
 }
@@ -881,7 +909,28 @@ function carpark(env) {
   const { car } = auto(p, 0)
   car.position.set(4.05, 0.03, 4)
   car.rotation.y = PI / 2
+  // A light drizzle, most visible in the pools of light under the lamps.
+  const lamps = posts.flatMap(([x, z]) => [-1, 1].map((s) => [x + s * 1.4, 7.95, z]))
+  const pour = rain(p, {
+    lamps,
+    lampPower: 0.78,
+    sky: 0x353c47,
+    speed: 4.8,
+    wind: [0.46, 0.17],
+    shutter: 1 / 48,
+    ground: 0.03,
+    boxes: [
+      [-19, 3, 6, 23, 14800],
+      [-32, 32, -22, 6, 10500],
+    ],
+    splashes: [
+      [-18, 4, 6, 18, 1800],
+      [-30, 30, -21, 6, 2300],
+    ],
+    edges: stores.map(([x, w]) => [[x - w * 0.45, -24 + 2.3], [x + w * 0.45, -24 + 2.3], 3.2, Math.round(w * 3)]),
+  })
   return (cam, u, t) => {
+    pour(t, cam)
     glide(cam, [[-11, 2.1, 19], [0, 3.1, -14], 43, 0], [[-6.5, 4.2, 17.5], [2, 2.9, -14], 43, 0], E(u, -0.25, 1.25))
     breathe(cam, t, 0.5)
   }

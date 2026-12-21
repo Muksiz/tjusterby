@@ -268,8 +268,18 @@ export function marketFloor(height) {
   return height(MARKET.site[0], MARKET.site[1])
 }
 
-// Local terrain elevation relative to marketFloor(height) for terrain-draped market geometry
-export function marketGround(height) {
+// Local terrain elevation relative to marketFloor(height) for terrain-draped market geometry: the highest ground within
+// reach of each point, so neither the paving's own cells nor the terrain's coarser ones (2 units apart at the distances
+// the square is seen from: lod.js chunkLod) bulge up through it where the ground bends (issue #403)
+const REACH = [[0, 0], ...Array.from({ length: 8 }, (_, i) => [Math.cos(i * Math.PI / 4), Math.sin(i * Math.PI / 4)])]
+export function marketGround(height, reach = 3) {
   const base = marketFloor(height)
-  return (lx, lz) => height(...localToWorld(MARKET.site, lx, lz)) - base
+  return (lx, lz) => {
+    let top = -Infinity
+    for (const k of [1, .5]) for (const [dx, dz] of REACH) {
+      const h = height(...localToWorld(MARKET.site, lx + dx * reach * k, lz + dz * reach * k))
+      if (h > top) top = h
+    }
+    return top - base
+  }
 }

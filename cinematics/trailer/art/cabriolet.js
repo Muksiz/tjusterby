@@ -43,12 +43,14 @@ const paint = new T.MeshPhysicalMaterial({
 const rubber = finish(0x16161b, 0.72)
 const leather = surfaceMat(0x754028, 'leather', 2, 0.61, 0.001)
 const trim = surfaceMat(0x462512, 'oak', 1, 0.29, 0.001)
+const post = finish(0x9c9fa3, 0.42, 0.85)
+// (soft enough that the sun makes a sheen on it, not a flash)
 const glass = new T.MeshPhysicalMaterial({
   color: 0x9bc7df,
   transparent: true,
   opacity: 0.155,
-  roughness: 0.076,
-  clearcoat: 0.88,
+  roughness: 0.3,
+  specularIntensity: 0.3,
   depthWrite: false,
   side: T.DoubleSide,
 })
@@ -270,7 +272,7 @@ export function cabriolet(p) {
   brightwork(body)
   seats(body)
   const steering = dash(body)
-  const driver = buildDriver({ env: null, hands: driverHand, grip: GRIP })
+  const driver = buildDriver({ env: null, plainCollar: true, hands: driverHand, grip: GRIP })
   driver.position.set(0.39, 0.15, 0.768)
   driver.userData.phone.visible = false
   body.add(driver)
@@ -290,7 +292,8 @@ export function cabriolet(p) {
       for (let j = 0; j < 5; j++)
         drum(w, steel, 0.047 * cos((j * tau) / 5), 0.047 * sin((j * tau) / 5), 0.116 * s, 0.009, 0.021, 'z')
     }
-    rod(body, steel, 0.022, [0.743, 0.839, 0.794 * s], [0.434, 1.336, 0.749 * s])
+    // (brushed, so the low sun doesn't flare off the posts)
+    rod(body, post, 0.022, [0.743, 0.839, 0.794 * s], [0.434, 1.336, 0.749 * s])
     rod(body, iron, 0.011, [0.716, 0.89, 0.158 * s], [0.71, 0.89, 0.614 * s])
   }
   const screen = surface(61, 14, (u, v) => [
@@ -299,7 +302,7 @@ export function cabriolet(p) {
     (u - 0.5) * (1.566 - 0.069 * v),
   ])
   form(body, screen, glass)
-  tube(body, steel, 0.021, [0.435, 1.335, -0.75], [0.506, 1.341, 0], [0.435, 1.335, 0.75])
+  tube(body, post, 0.021, [0.435, 1.335, -0.75], [0.506, 1.341, 0], [0.435, 1.335, 0.75])
   rod(body, steel, 0.009, [0.492, 1.329, 0], [0.371, 1.265, 0])
   slab(body, iron, 0.367, 1.247, 0, 0.037, 0.081, 0.217, 0.015)
   slab(body, steel, 0.346, 1.248, 0, 0.006, 0.065, 0.201)

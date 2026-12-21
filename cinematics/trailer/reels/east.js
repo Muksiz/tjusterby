@@ -5,7 +5,6 @@ import {
   PI,
   sin,
   cos,
-  range,
   node,
   slab,
   oval,
@@ -83,16 +82,27 @@ export function east(env, id) {
       g.computeVertexNormals()
       sail.add(new T.Mesh(g, cloth))
     }
-    const birds = range(6, (i) => harbourGull(p, 1.2 + 0.25 * sin(i)))
+    // Independent crossing paths. A negative arc dips towards the water before the climb.
+    // Start, travel over the shot, vertical arc, turn towards shore.
+    const birds = [
+      [14, 6.4, -10, -27, 4, 10, -1.9, 2],
+      [19, 4.8, -16, -24, 1.6, 14, 1.5, -4],
+      [9, 8, -19, -20, 2, 12, 0.7, 3],
+      [-18, 4.3, -24, 26, 4, -3, -1, 2],
+      [23, 7, -13, -20, 3.2, 9, -1.1, -3],
+    ].map(([x, y, z, dx, dy, dz, arc, turn], i) => ({
+      ...harbourGull(p, 1.24 + 0.17 * sin(i * 4)), x, y, z, dx, dy, dz, arc, turn,
+    }))
     return (cam, u, t) => {
       sail.position.x = 13 * u - 7
       sail.rotation.x = 0.129 * sin(t * 2)
       sail.rotation.z = 0.026 * cos(t * 2)
-      birds.forEach(({ bird: h, fly }, i) => {
-        h.position.set(13 - 22 * u + 0.71 * i, 5.79 + 1.59 * sin(i * 8) + u * 5, -7 - i * 1.45)
-        h.rotation.y = 1.028 + 0.171 * sin(t * 0.4 + i)
-        h.rotation.z = -0.143 * cos(t + i)
-        fly(t + i)
+      const bend = sin(PI * u), slope = PI * cos(PI * u)
+      birds.forEach(({ bird: h, fly, x, y, z, dx, dy, dz, arc, turn }, i) => {
+        const vz = dz + slope * turn
+        h.position.set(x + u * dx, y + u * dy + arc * bend, z + u * dz + turn * bend)
+        h.rotation.set(0.09 * turn * bend, Math.atan2(vz, -dx), -Math.atan2(dy + slope * arc, Math.hypot(dx, vz)), 'YZX')
+        fly(t * (1 + 0.14 * sin(i * 5)) + i * 2.7, E(sin(7 * u + 2.1 * i), -0.55, 0.5))
       })
       shot(cam, [-7 + 14 * u, 1.142 + 6.318 * u, 16 + 6 * u], [0.3, 2.854 + 3 * u, 0], 39)
     }

@@ -409,7 +409,7 @@ function buildMainCathedral() {
 }
 
 // Separate medieval-stone and 18th-century wooden bell tower (Klockstapel / Kellotapuli)
-function buildBellTower() {
+function buildBellTower(cross = false) {
   const solid = []
 
   // 1. Heavy granite foundation plinth (skirted -6u into hill slope)
@@ -491,7 +491,12 @@ function buildBellTower() {
   // Swept copper crown, gilded ball and weathercock.
   tiers([[22.95, 3.45], [24.3, 2.54], [25.65, 2.06], [27.4, 2.22],
     [28.65, 2.05], [29.65, 1.54], [30.8, .54], [32, .14]], 12)
-  solid.push(
+  if (cross) solid.push(
+    part(ball(.4, 1), GOLD, { y: 32.2 }),
+    part(cbox(.4, 3.8, .4), GOLD, { y: 34 }),
+    part(cbox(2.45, .4, .4), GOLD, { y: 34.6 }),
+  )
+  else solid.push(
     part(ball(.45, 1), GOLD, { y: 32.2 }),
     part(cyl(.06, .09, 3.4, 6), IRON, { y: 32 }),
     part(ball(.48, 1), GOLD, { x: -.3, y: 33.4, sz: .28 }),
@@ -505,6 +510,13 @@ function buildBellTower() {
   g.name = 'bellTower'
   g.add(mesh(merge(solid), MAT.vc))
   g.position.set(...BELL_TOWER_POS)
+  return g
+}
+
+// the bell tower alone, standing at the origin (the trailer's museum model, cinematics/trailer/reels/diorama.js)
+export function bellTowerModel() {
+  const g = buildBellTower(true)
+  g.position.set(0, 0, 0)
   return g
 }
 

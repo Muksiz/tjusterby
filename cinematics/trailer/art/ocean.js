@@ -109,7 +109,7 @@ export function ceiling(p, y) {
    float w=web(q*.07,clock*.5)+.5*web(q.yx*.16,clock*.7);
    float sun=exp(-dot(at.xz-vec2(4.,-12.),at.xz-vec2(4.,-12.))*.011);
    vec3 c=mix(vec3(.06,.42,.56),vec3(.6,.95,.92),clamp(w*.8+sun*.75,0.,1.))+vec3(1.,.94,.7)*sun*sun*.2;
-   gl_FragColor=vec4(c,.92*exp(-far*.02));
+   gl_FragColor=vec4(c,.92*exp(-far*.02)*(1.-smoothstep(38.,74.,far)));
  }`,
   })
   const plane = form(p, new T.PlaneGeometry(170, 170).rotateX(-PI / 2), skin, 0, y, 0)

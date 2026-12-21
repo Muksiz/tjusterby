@@ -791,10 +791,13 @@ export async function createWorld(container, hooks, opts = {}) {
   const winter = buildWinter(scene, { water: terrain.water, boats: boats.objects, quality: curQuality, reduce, roads: true, renderer })
   winter.set(season === 'winter', true)
   winterK = +winter.on
+  // (Borgå torg dresses for the season: market.js, marketplan.js)
+  landmarks.marketObj.setSeason(season)
   function changeSeason() {
     const next = seasonAt(seasonMode, yearT)
     if (season === next) return
     season = next
+    landmarks.marketObj.setSeason(next)
     winter.set(next === 'winter')
     lv?.winter.set(next === 'winter')
   }
@@ -961,6 +964,8 @@ export async function createWorld(container, hooks, opts = {}) {
     scene, L, infra, vehicles, overlay, camera, controls, el, container,
     follow: { get: () => follow, start: o => startFollow(o), stop: () => { follow = null; hooks.onFollow?.(null) } },
     onMain: () => where === 'main',
+    // the season on show now (with the cycle: where the year has got to)
+    get season() { return season },
     meta: () => ({ board: where, backend, time: timeMode, tod: +tod.toFixed(3), season: seasonMode, weather: weather.mode, winter: winter.on }),
     fps: () => api.fps,
     backend,
@@ -1360,6 +1365,7 @@ export async function createWorld(container, hooks, opts = {}) {
     const awake = tripDrive.resting !== 'main'
     if (awake) {
       globe.update(simDt, { pxScale, night })
+      landmarks.marketObj.update(reduce ? 0 : clock, night, winterK)
       chimneySmoke(simDt, camera.position, winter.on)
       balconySmokers(simDt, camera.position, night)
       flood.update(clock, simDt, reduce, winterK > .5)

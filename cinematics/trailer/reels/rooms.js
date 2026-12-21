@@ -181,20 +181,19 @@ function feast(env) {
   }
 }
 
-// The council votes yes. One green light after the other, and the chairs turn to listen.
+// The council's empty chairs turn to listen.
 function chamber(env) {
   const { p } = boardroom(env)
   const seats = range(7, (i) => {
     const c = throne(p, (i - 3) * 0.8, -1.12 - 0.05 * Math.abs(i - 3))
     return c
   })
-  const mics = range(7, (i) => {
+  for (let i = 0; i < 7; i++) {
     const m = node(p, (i - 3) * 0.8, 0, -0.55)
     drum(m, iron, 0, 0.012, 0, 0.05, 0.024)
     tube(m, black, 0.005, [0, 0.02, 0], [0, 0.18, -0.01], [0, 0.26, -0.07], [0, 0.28, -0.14])
     oval(m, black, 0, 0.281, -0.16, 0.016, 0.016, 0.026)
-    return hoop(m, lit(0x5dd88a, 1.5), 0, 0.28, -0.135, 0.016, 0.004)
-  })
+  }
   for (let i = -3; i <= 3; i++) {
     const name = slab(p, cream, i * 0.8, 0.04, -0.36, 0.2, 0.07, 0.008)
     name.rotation.x = -0.35
@@ -209,14 +208,13 @@ function chamber(env) {
   light(p, 0xffd698, 2.2, 0, 2.25, -1.65)
   // Between the windows hangs the still life. The camera goes in.
   const wall = -2.16
-  const art = painting(p, 0, 1.52, wall)
+  const animatePainting = painting(p, 0, 1.52, wall)
   const path = (...points) => new T.CatmullRomCurve3(points.map((v) => V(...v)))
   const eyes = path([2.7, 0.52, 1.0], [1.5, 0.66, 0.62], [0.5, 1.24, -0.05], [0.02, 1.5, -0.93])
   const looks = path([0.9, 0.34, -0.9], [0.3, 0.8, -1.5], [0.02, 1.46, wall], [0.02, 1.5, wall])
   const seconds = 6.78
   return (cam, u, t) => {
     const s = u * seconds
-    mics.forEach((m, i) => (m.visible = u > 0.03 + 0.03 * i))
     seats.forEach((c, i) => {
       c.rotation.y = 0.5 * E(u, 0.04 + 0.04 * i, 0.3 + 0.04 * i) * Math.sign(3.2 - i)
     })
@@ -231,7 +229,7 @@ function chamber(env) {
     look.x += 0.24 * drift
     look.y -= 0.06 * drift
     shot(cam, eye.toArray(), look.toArray(), mix(43, 40, k), 0.04 * (1 - k))
-    art.show(cam, t, E(s, 1.1, 3.6))
+    animatePainting(t, E(s, 1.1, 3.6))
 
     cam.userData.focus = cam.position.distanceTo(look)
   }

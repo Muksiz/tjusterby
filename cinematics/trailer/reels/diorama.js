@@ -4,11 +4,15 @@ import { mood } from '../art/dream.js'
 import { ripples } from '../art/weather.js'
 import { house } from '../art/village.js'
 import { cottage, skiff } from '../art/town.js'
-import { auto, lorry, tractor, refinery } from '../art/transport.js'
+import { auto, lorry, tractor } from '../art/transport.js'
+import { skoldvik } from '../art/skoldvik.js'
+import { forFilm } from '../art/gameModel.js'
+import { tankerModel } from '../../../src/world/tanker.js'
+import { bellTowerModel } from '../../../src/assets/buildings/cathedral.js'
 import { trTrain } from '../art/trTrain.js'
-import { harbour, shipDetails } from '../art/municipality.js'
+import { harbour } from '../art/municipality.js'
 import { conifer, spruceGeometry } from '../art/trees.js'
-import { T, PI, tau, sin, cos, E, mix, rng, range, node, slab, drum, rod, tube, form } from '../art/workshop.js'
+import { T, PI, tau, sin, cos, E, mix, rng, range, node, slab, drum, rod, form } from '../art/workshop.js'
 import { finish, surface, surfaceMat, instances, bitmap, black, cream, iron, steel, shot } from '../art/workshop.js'
 
 const K = 0.02
@@ -93,19 +97,11 @@ function cathedral(p) {
   const porch = node(c, 9.5, 0, 6)
   porch.rotation.y = PI / 2
   gabled(porch, white, 7, 4, 6, 5.5, slate)
+  // the bell tower as the game has it (src/assets/buildings/cathedral.js): whitewashed stone, the wooden bell storey,
+  // copper roof, clock lantern and a gilded cross, scaled to the model's tower
   const b = node(p, 70, height(70, -14), -14)
-  slab(b, white, 0, 5, 0, 8, 10, 8)
-  slab(b, brick, 0, 12.5, 0, 7.6, 5, 7.6)
-  for (let i = 0; i < 4; i++) {
-    const side = node(b)
-    side.rotation.y = (i * PI) / 2
-    for (const x of [-1.6, 1.6]) slab(side, slate, x, 12.6, 3.85, 1.5, 3, 0.1)
-  }
-  const spire = drum(b, slate, 0, 18.4, 0, 1, 7)
-  spire.geometry = new T.ConeGeometry(6, 7, 4)
-  spire.scale.setScalar(1)
-  spire.rotation.y = PI / 4
-  rod(b, steel, 0.12, [0, 21, 0], [0, 25, 0])
+  b.scale.setScalar(0.72)
+  b.add(forFilm(bellTowerModel(), { shadows: true }))
 }
 // A town house of old Porvoo, boarded and painted.
 function townhouse(wall, w, d) {
@@ -179,7 +175,6 @@ function manor(p) {
       slab(wing, pane, x, 2.2, 8.58, 0.9, 1.3, 0.1)
     }
   }
-  tube(m, 0xb9ab90, 0.25, [-9, 0.1, 22], [0, 0.1, 13], [9, 0.1, 22])
 }
 function airport(p) {
   const a = node(p, 0, 2.5, 0)
@@ -308,6 +303,8 @@ function model(env) {
   const g = node(p)
   g.scale.setScalar(K)
   const rand = rng(19)
+  // The painted dividers and the cars share the same bay centres.
+  const rows = [15.5, 28.5, 46.5], bayWidth = 2.7, lotX = 189
   // The painted ground: 5 pixels to the metre.
   const paint = bitmap(3800, 950, (c) => {
     c.scale(5, 5)
@@ -356,7 +353,7 @@ function model(env) {
     c.fillRect(500, 18, 112, 22)
     c.fillRect(150, -95, 24, DEEP)
     c.fillStyle = '#d6d3c6'
-    for (let i = 0; i < 26; i++) for (const z of [13, 31, 49]) c.fillRect(189 + i * 2.7, z - (z > 14 ? 5 : 0), 0.14, z === 13 ? 5 : 5)
+    for (let i = 0; i < 26; i++) for (const z of rows) c.fillRect(lotX + i * bayWidth - 0.07, z - 2.5, 0.14, 5)
     for (let i = -95; i < 95; i += 6) for (const x of [156, 168]) c.fillRect(x, i, 0.18, 3)
     for (const x of [151, 161.4, 162.8, 173]) c.fillRect(x, -95, 0.2, DEEP)
     for (let i = 0; i < 12; i++) c.fillRect(508 + i * 8.6, 28.7, 4.4, 0.6)
@@ -445,7 +442,11 @@ function model(env) {
     copies(
       g,
       (q) => auto(q, k, k % 2 ? 'golf' : 'saloon'),
-      range(17, (i) => [190.3 + 2.7 * ((i * 11 + k * 5) % 25), 2.55, [10.8, 28.7, 46.8][(i + k) % 3] + 0.2, PI / 2]),
+      range(17, (i) => {
+        // Step through all 75 bays without assigning any twice.
+        const bay = ((i * 4 + k) * 29) % 75
+        return [lotX + bayWidth * (0.5 + bay % 25), 2.55, rows[Math.floor(bay / 25)], PI / 2]
+      }),
     )
   const flow = node(g),
     back = node(g)
@@ -504,36 +505,53 @@ function model(env) {
   rod(jib, iron, 0.05, [24, 0, 0], [24, -18, 0])
   // --- the airport
   airport(g)
+  // (two parked at the terminal, far enough apart that their wings, 27 across at this size, clear each other)
   copies(g, airliner, [
-    [540, 6, -26, PI / 2, 0.8],
-    [566, 6, -26, PI / 2, 0.8],
+    [536, 6, -26, PI / 2, 0.8],
+    [570, 6, -26, PI / 2, 0.8],
   ])
   const jet = node(g)
   airliner(jet)
   const stand = drum(g, steel, 0, 0, 0, 0.16, 1)
-  // --- Sköldvik and the Eagle S
-  const works = node(g, 688, 2.5, -70)
-  refinery(works)
-  const quay = node(works, 0, 0, 22)
+  // --- Sköldvik and the Eagle S, as the game has them: its refinery (a third of its size, to fit the plinth) and its ship
+  const works = node(g, 684, 2.5, -64)
+  works.scale.setScalar(0.34)
+  const burn = skoldvik(works)
+  const quay = node(g, 688, 2.5, -48)
   harbour(quay)
-  for (let i = 0; i < 6; i++) {
-    drum(g, 0xc6c5bd, 634 + i * 17, 6, -87, 6.4, 7)
-    drum(g, 0xaeaea6, 634 + i * 17, 9.6, -87, 6.5, 0.3)
-  }
   const ship = node(g, 690, 0, 18)
-  shipDetails(ship)
-  slab(ship, black, 0, 0.477, 0, 65, 6, 9, 2.77)
-  slab(ship, 0x6f2018, 0, 0, 0, 64.99, 2.61, 9.04, 1.24)
-  slab(ship, 0x6b3a2c, 1, 3.45, 0, 57, 0.2, 7.4)
-  for (let i = 0; i < 9; i++) {
-    drum(ship, 0x8a8c88, -14 + i * 5, 4, 2.2, 0.9, 0.9)
-    drum(ship, 0x8a8c88, -14 + i * 5, 4, -2.2, 0.9, 0.9)
-  }
-  slab(ship, cream, -23, 6, 0, 7, 7.5, 6)
-  for (let j = 0; j < 3; j++) slab(ship, pane, -23, 5 + j * 2, 0, 7.1, 0.7, 5.4)
+  ship.add(forFilm(tankerModel(0), { shadows: true }))
+  // (without the free-fall lifeboat on its ramp over the stern: at this size it read as an orange thing stuck on the back)
+  ship.traverse((o) => {
+    const g = o.geometry
+    if (!g?.attributes.color) return
+    const flat = g.index ? g.toNonIndexed() : g
+    const at = flat.attributes.position, col = flat.attributes.color, keep = []
+    for (let i = 0; i < at.count; i += 3) {
+      let x = 0, y = 0, z = 0
+      for (let k = 0; k < 3; k++) {
+        x += at.getX(i + k) / 3
+        y += at.getY(i + k) / 3
+        z += at.getZ(i + k) / 3
+      }
+      const r = col.getX(i), b = col.getZ(i)
+      const boat = r > 0.8 && b < 0.2 && x < -24 && y > 2.95 + 1
+      const ramp = x < -24.2 && y > 2.95 + 1.2 && y < 2.95 + 4 && Math.abs(z) < 1.3
+      if (!boat && !ramp) for (let k = 0; k < 3; k++) keep.push(i + k)
+    }
+    if (keep.length === at.count) return
+    for (const name of Object.keys(flat.attributes)) {
+      const a = flat.attributes[name], out = new a.array.constructor(keep.length * a.itemSize)
+      keep.forEach((j, n) => out.set(a.array.subarray(j * a.itemSize, (j + 1) * a.itemSize), n * a.itemSize))
+      flat.setAttribute(name, new T.BufferAttribute(out, a.itemSize, a.normalized))
+    }
+    o.geometry = flat
+  })
   // --- model trees: foam clumps and bottle-brush spruces
   const free = (x, z) => {
     if (height(x, z) < 2.3) return false
+    if (x > 145 && x < 179) return false // E18, including the far side of the railway
+    if (x > 350 && x < 400 && Math.abs(z + 2) < 8) return false
     if (Math.abs(z + 60) < 6 || (x > 144 && x < 280 && z > -34)) return false
     if (x < 96) return z < -40 || z > 44 || (x < 16 && z < -12)
     if (x > 285 && x < 352 && z > -52 && z < 76) return false
@@ -554,9 +572,12 @@ function model(env) {
     cp.setXYZ(i, x * f, y * f, z * f)
   }
   clump.computeVertexNormals()
-  const leafy = spots.filter((_, i) => i % 5 < 2),
+  // (and the manor's avenue: two even rows of trees along its drive, from the road to the portico)
+  const wild = spots.filter((_, i) => i % 5 < 2), avenue = []
+  for (let z = -6; z >= -22; z -= 4) for (const x of [313, 323]) avenue.push([x, z])
+  const leafy = wild.concat(avenue),
     dark = spots.filter((_, i) => i % 5 > 1)
-  const size = (i) => 2.3 + 1.6 * ((i * 0.618) % 1)
+  const size = (i) => (i >= wild.length ? 1.6 : 2.3 + 1.6 * ((i * 0.618) % 1))
   instances(g, clump, finish(0xffffff, 1), leafy.length * 3, (o, i) => {
     const [x, z] = leafy[Math.floor(i / 3)],
       k = size(Math.floor(i / 3)),
@@ -616,6 +637,7 @@ function model(env) {
     stand.position.set(jet.position.x, jet.position.y / 2, 28)
     stand.scale.y = jet.position.y - 2
     ship.position.x = 694 - 10 * u
+    burn(t)
     sun.target.position.set(aim.x, 0, aim.z * 0.5)
     sun.position.set(aim.x - 2.6, 4.4, aim.z * 0.5 + 3.2)
     shot(cam, eye.toArray(), aim.toArray(), 36, 0, eye.distanceTo(aim))
