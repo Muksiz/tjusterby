@@ -641,9 +641,10 @@ function poolTexture() {
   return t
 }
 export const POOL_GLOW = .32
+// (an item's own y, if it has one, puts its pool at that height instead: on sloping ground)
 export function lightPools(list, y) {
-  const geo = merge(list.map(({ x, z, r, k = 1 }) => {
-    const g = new THREE.PlaneGeometry(2 * r, 2 * r).rotateX(-Math.PI / 2).translate(x, y, z), n = g.getAttribute('position').count
+  const geo = merge(list.map(({ x, z, r, k = 1, y: at = y }) => {
+    const g = new THREE.PlaneGeometry(2 * r, 2 * r).rotateX(-Math.PI / 2).translate(x, at, z), n = g.getAttribute('position').count
     g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n * 3 }, (_, i) => [1, .74, .4][i % 3] * k), 3))
     return g
   }))
