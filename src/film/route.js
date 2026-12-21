@@ -274,9 +274,9 @@ export const HOLD = 3
 
 // The shots, in order, each a stretch of the drive D shown without a cut ([from, to] in the drive's time) and its
 // camera: fixed (cam: [x, y, z], looking at the car, or still, at `look`: lookAt) or a chase (dist behind and above, phi from straight up, swung
-// `swing` to the left of straight behind). The drive between shots is cut. The last runs on HOLD past the stop.
+// `swing` to the right of straight behind: past a quarter turn either way, ahead of the car looking back at it). The drive between shots is cut. The last runs on HOLD past the stop.
 export function filmShots(R, D) {
-  const sJ1 = sNear(R, LEGS[0].to), sJ2 = sNear(R, LEGS[1].to), sJ3 = sNear(R, LEGS[2].to), J2 = LEGS[1].to
+  const sJ1 = sNear(R, LEGS[0].to), sJ2 = sNear(R, LEGS[1].to), sJ3 = sNear(R, LEGS[2].to)
   const span = (a, b) => [timeAt(D, a), timeAt(D, b)]
   return [
     // out of Hindhår along Kungsvägen, already going: a camera low at the road's edge (nothing stands on a road to hide
@@ -288,9 +288,9 @@ export function filmShots(R, D) {
     // right onto Tjusterbyvägen: from the verge of Kungsvägen across from Tjusterby's small sign in the corner, the car
     // going past between the camera and the sign and round the corner, then the sign alone a while (signShot)
     signShot(R, D, sJ1),
-    // right onto Storkärrsvägen, from high over the junction's outside corner (the corner where the roads' middle
-    // lines meet: the car cuts inside it)
-    { name: 'turn2', time: span(sJ2 - 30, sJ2 + 18), cam: [J2[0] + 3, routeAt(R, sJ2).y + 15, J2[1] + 2.7] },
+    // right onto Storkärrsvägen, from ahead of the car, low, off its front left corner, going with it: its front and
+    // left side and its front wheels steering through the turn (the outside of it, so nothing comes between)
+    { name: 'turn2', time: span(sJ2 - 24, sJ2 + 18), chase: { dist: 8.4, phi: 1.36, swing: -2.45 } },
     // the last bit along Storkärrsvägen and into the drive, the farm ahead, until it stops, and the smoke
     { name: 'farm', time: [timeAt(D, sJ3 - 32), D.dur + HOLD], chase: { dist: 12, phi: 1.24, swing: -.2 } },
   ]

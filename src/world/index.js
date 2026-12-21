@@ -91,7 +91,6 @@ import { jettyModel } from '../assets/buildings/refinerysite.js'
 import { seaSdf, harbour, fishSpot } from './sea.js'
 import { levelPads, padsOf } from './level.js'
 import { homesteadPads, paintHomestead } from './homestead.js'
-import { surfaceSteps } from './surface.js'
 import { layAll, parksOn, onLots, tuckRingArms } from './lots.js'
 import { kungsportenLot } from './towns.js'
 import { buildFlood, HAMMARS } from './flood.js'
@@ -104,7 +103,7 @@ import { buildWinter, snowifyScene } from './winter.js'
 import { buildSnowGlobe } from './snowglobe.js'
 import { GLOBE_AT, GLOBE_TOP } from './globeplan.js'
 import { buildListener } from './listen.js'
-import { NIGHT_MATS, MAT, clipUnderLots, updateLotClips } from './kit.js'
+import { NIGHT_MATS, clipUnderLots, updateLotClips } from './kit.js'
 import { windowMats, forgetWindows } from '../assets/buildings/house.js'
 import { createWeather } from './weather.js'
 import { precipitation } from './precipitation.js'
@@ -182,9 +181,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const controls = steadyZoom(new MapControls(camera, el))
   controls.enableDamping = true
   controls.dampingFactor = .09
-  // (a film's camera may come closer: src/film/)
-  controls.minDistance = opts.film ? 2 : 8
-  const FILM_NEAR = 2
+  controls.minDistance = 8
   controls.maxDistance = 6500
   controls.maxPolarAngle = 1.51
   controls.minPolarAngle = .1
@@ -508,8 +505,6 @@ export async function createWorld(container, hooks, opts = {}) {
     onVilleCrash: pos => hooks.onVilleCrash?.(pos),
     onMeet: place => hooks.onMeet?.(place),
   })
-  // (a film: no traffic at all, src/film/)
-  if (opts.film) vehicles.root.visible = false
   L.map.nesteStaff = refPlan.staff
   vehicles.stops = infra.routes.stops
   const sites = buildSites(L, scene, rail, emit, vehicles)
@@ -647,8 +642,6 @@ export async function createWorld(container, hooks, opts = {}) {
   if (tanker) waterLights.push(...SHIP_LIGHTS.map(({ color }) => ({ x: 0, y: 0, z: 0, dx: 0, dz: 1, color, w: 1.4, len: 15 })))
   const streaks = buildWaterLights(waterLights, { depth: waterLook.depth, ripples: waterLook.ripples })
   scene.add(streaks.mesh)
-  // (a film: no light from the houses on the water either)
-  if (opts.film) streaks.mesh.visible = false
   let shipX = NaN, shipZ = NaN, doused = false
   const flareLit = flareLights.map(() => -1)
   // (the lights move with the ship, and go out with the flare and under Hammars' flood)
@@ -773,8 +766,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const sky = buildSky(scene, renderer, { hemi, sun, bg, clouds, deck, moonMap, quality: curQuality })
   // (?bloodmoon, ?aurora and ?meteors hold a rare night on, to look at it)
   const asked = new URLSearchParams(location.search)
-  // (a film's night is always an ordinary one: no blood moon, aurora or meteors, src/film/)
-  const nightEvents = createNightEvents(opts.film ? () => .999 : Math.random, [['bloodmoon', 'blood'], ['aurora', 'aurora'], ['meteors', 'meteors']].filter(a => asked.has(a[0])).map(a => a[1]))
+  const nightEvents = createNightEvents(Math.random, [['bloodmoon', 'blood'], ['aurora', 'aurora'], ['meteors', 'meteors']].filter(a => asked.has(a[0])).map(a => a[1]))
   let rare = nightEvents(0, 0)
   const auroraWater = new THREE.Color(0x1fae7c)
   const weather = createWeather(), air = new THREE.Group(), drawWeather = precipitation(air)
@@ -784,17 +776,7 @@ export async function createWorld(container, hooks, opts = {}) {
   let season = seasonAt(seasonMode)
   spring.value = +(season === 'spring')
   autumn.value = +(season === 'autumn')
-  // (a film, opts.film: the intro, src/film/: the windows stay dark at night, so only NIGHT_MATS light up)
-  // (a film, opts.film, the intro, src/film/: only the cars' lamps light up at night, no window or lamp post, so the
-  // rest stay dark)
-  const carLamps = new Set([MAT.lamp, MAT.ledLamp, MAT.lampPark, MAT.ledLampPark, MAT.red, MAT.drl, MAT.fog])
-  const lit = opts.film ? NIGHT_MATS.filter(([m]) => carLamps.has(m)) : [...NIGHT_MATS, ...windowMats.map(m => [m, 0, 1.15])]
-  if (opts.film) for (const m of [...windowMats, ...NIGHT_MATS.map(([m]) => m).filter(m => !carLamps.has(m))]) m.emissiveIntensity = 0
-  // (a film: whatever is drawn over something else by a polygon offset (road surfaces, verges, paint, lots) by its fixed
-  // part only, not its slope part. Seen edge-on from far off, a road climbing to a bridge was pulled many units forwards
-  // by the slope part and showed as a white strip through the houses and trees in front of it; a film's cameras keep to
-  // views where the fixed part is enough)
-  if (opts.film) scene.traverse(o => { const m = o.material; if (o.isMesh && m?.polygonOffset && m.polygonOffsetFactor < 0) { m.polygonOffsetFactor = 0; m.needsUpdate = true } })
+  const lit = [...NIGHT_MATS, ...windowMats.map(m => [m, 0, 1.15])]
   const winter = buildWinter(scene, { water: terrain.water, boats: boats.objects, quality: curQuality, reduce, roads: true, renderer })
   winter.set(season === 'winter', true)
   winterK = +winter.on
@@ -1294,9 +1276,7 @@ export async function createWorld(container, hooks, opts = {}) {
       if (camera.position.y < floor) { camera.position.y = floor; camera.lookAt(controls.target) }
     }
     const dist = off.subVectors(camera.position, controls.target).length()
-    // (a film's cameras never come within FILM_NEAR of anything they show: the nearer plane further out keeps the depth
-    // fine enough that road paint far off, pulled forwards by its polygon offset, doesn't show through houses and trees)
-    camera.near = fp.cockpit ? .045 : clamp(dist / 200, opts.film ? FILM_NEAR : .3, 30); camera.far = dist * 6 + 9000
+    camera.near = fp.cockpit ? .045 : clamp(dist / 200, .3, 30); camera.far = dist * 6 + 9000
     camera.updateProjectionMatrix()
     const lapse = starLapse(manualStart, tod, timeMode)
     const lights = sky.apply(tod, { lapse, far: camera.far, deep, blood: rare.blood, aurora: rare.aurora, meteors: rare.meteors, winter: winterK, autumn: autumn.value, spring: spring.value, weather, clock: reduce ? 0 : clock, at: controls.target, eye: camera.position, lit })
@@ -1846,16 +1826,6 @@ export async function createWorld(container, hooks, opts = {}) {
     setTimeOfDay(v) { manualStart = null; tod = v },
     // for scripted footage: fn(dt) returns a view { target, dist, phi, theta } every frame; null hands the camera back
     cinematic(fn) { cine = fn },
-    // for a film (src/film/): its own objects in the scene, smoke and the like (particles.js puff), the ground's height
-    // as drawn, and the road network its car drives on
-    add: o => scene.add(o),
-    remove: o => scene.remove(o),
-    puff: (x, y, z, o) => emit.puff(x, y, z, o),
-    groundAt: (x, z) => drawnY(x, z),
-    get roadNet() { return L.net.N },
-    // the roads' surface as drawn (asphalt, gravel, the lots they lead to) near the points where near(x, z) holds
-    // (surface.js, a generator to step through: done, it returns at(x, z, y), its height there under y)
-    surface: near => surfaceSteps(roads.group, near),
     // the follow chip's arrows: the next (dir 1) or previous (-1) kind of vehicle
     followCycle,
     setAutoFollow(on) { autoFollow = !!on },

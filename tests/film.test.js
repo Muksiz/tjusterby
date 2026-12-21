@@ -6,6 +6,10 @@ import { TJ_SIGN, streetPath, filmRoute, drive, gearbox, filmShots, routeAt, sNe
 import { HOMESTEAD } from '../src/world/homestead.js'
 import { scrapeSamples } from '../src/film/scrape.js'
 import { rng } from '../src/world/geo.js'
+import video from '../cinematics/drive745/film.js'
+import { readFileSync } from 'node:fs'
+import { ROOT } from './mainmap.js'
+import { INTRO_RECT } from '../src/film/rect.js'
 import { mainMap, restoreMap } from './mainmap.js'
 
 afterAll(restoreMap)
@@ -148,5 +152,29 @@ describe('the film', () => {
     expect(head).toBeGreaterThan(mid)
     expect(mid).toBeGreaterThan(.05)
     expect(tail).toBeLessThan(mid / 2)
+  })
+  test("the rendered video's film (cinematics/drive745/film.js) is as long as the drive's shots, cut where they are", () => {
+    let t = 0
+    for (const S of shots) {
+      const [a, b] = video.shots[S.name]
+      expect(Math.abs(a - t)).toBeLessThan(.02)
+      t += S.time[1] - S.time[0]
+      expect(Math.abs(b - t)).toBeLessThan(.02)
+    }
+    expect(Math.abs(video.duration - t)).toBeLessThan(.02)
+  })
+  test("the film's own small map (public/map/intro/, scripts/intromap.js) has the same drive as the main one, with room round it", () => {
+    const N = JSON.parse(readFileSync(ROOT + 'public/map/intro/roads.json', 'utf8')), I = filmRoute(N)
+    expect(I).toBeTruthy()
+    expect(Math.abs(I.len - R.len)).toBeLessThan(.1)
+    // (bun scripts/intromap.js bakes it again when the main map has changed)
+    for (let s = 0; s <= R.len; s += 10) {
+      const a = routeAt(R, s), b = routeAt(I, s)
+      expect(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)).toBeLessThan(.15)
+    }
+    const { x0, z0, x1, z1 } = INTRO_RECT
+    for (const p of R.pts) expect(Math.min(p.x - x0, x1 - p.x, p.z - z0, z1 - p.z)).toBeGreaterThan(150)
+    // (every street's ends are there)
+    for (const g of Object.values(N.segs)) { expect(N.nodes[g.a]).toBeTruthy(); expect(N.nodes[g.b]).toBeTruthy() }
   })
 })
