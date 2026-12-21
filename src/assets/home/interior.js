@@ -613,6 +613,21 @@ export function buildHomeInterior() {
   // Trailing vines cascading over the overhead loft balcony edge
   for (const vx of [-2.1, -0.5, 1.6]) addPottedPlant(parts, vx, 3.2, 3.55, 'hanging', 0.78)
 
+  // Quilted dog cushion with a raised bolster, and an enamel bowl on a cork mat.
+  const { dogBed, bowl } = HOME_LAYOUT
+  parts.push(part(cushion(1.54, dogBed.h, .96), 0x527374, { x: dogBed.x, y: floorY, z: dogBed.z }))
+  parts.push(part(cushion(1.49, .045, .92), 0x84a49c, { x: dogBed.x, y: floorY + .117, z: dogBed.z }))
+  for (const side of [-1, 1]) {
+    parts.push(part(cushion(1.5, .15, .16), 0x31575c, { x: dogBed.x, y: floorY + .088, z: dogBed.z + side * .397 }))
+    parts.push(part(cushion(.16, .15, .78), 0x31575c, { x: dogBed.x + side * .691, y: floorY + .088, z: dogBed.z }))
+    parts.push(part(cushion(.045, .014, .64), 0xe8c679, { x: dogBed.x + side * .52, y: floorY + .154, z: dogBed.z }))
+  }
+  parts.push(part(cushion(.62, .022, .54), BASKET, { x: bowl.x, y: floorY + .006, z: bowl.z }))
+  parts.push(part(cyl(.166, .2, .093, 28), 0x215764, { x: bowl.x, y: floorY + .027, z: bowl.z }))
+  parts.push(part(new THREE.TorusGeometry(.161, .015, 8, 28), CREAM, { x: bowl.x, y: floorY + .121, z: bowl.z, rx: Math.PI / 2 }))
+  metalParts.push(part(cyl(.15, .15, .005, 28), 0x85c7de, { x: bowl.x, y: floorY + .12, z: bowl.z }))
+  for (const side of [-1, 1]) parts.push(part(ball(.014, 1), CREAM, { x: bowl.x + side * .18, y: floorY + .074, z: bowl.z }))
+
   // Assemble meshes
   const group = new THREE.Group()
   group.name = 'home-interior'
@@ -641,6 +656,7 @@ export function buildHomeInterior() {
   group.add(supraPainting, tvScreen, rugMesh)
   const ground = floorY + .008
   group.add(contactShadows([
+    [dogBed.x, ground, dogBed.z, 1.18, .79, .76], [bowl.x, ground, bowl.z, .5, .41, .5],
     [bx, ground, bz, 1.8, 1.65, .78], [sx, ground + .01, sz, .84, 1.74, .73],
     [2.68, ground + .01, 3.25, .6, .96, .44], [tx, ground, tz, 1.12, 1.24, .4],
     [4.25, ground, 3.25, .68, 1.65, .62], [3.9, ground, .35, .91, .94, .64],

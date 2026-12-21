@@ -2,6 +2,7 @@
 // backyard porch swing (trädgårdsgunga), homegrown vegetable beds, plants, apple trees, patio string lights,
 // lightweight Tjusterby scenic surround, and articulated animated backyard dog for the player's home scene.
 import { contactShadows, buildShowers, outdoorFinish, spanPart } from './finish.js'
+import { vimpel } from '../buildings/vimpel.js'
 import * as THREE from 'three/webgpu'
 import { HOME_LAYOUT } from '../../world/homeplan.js'
 import { standardMat } from '../../world/material.js'
@@ -51,12 +52,12 @@ function buildYardGround(winterK) {
   const tex = new THREE.CanvasTexture(cv)
   tex.colorSpace = THREE.SRGBColorSpace
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping
-  tex.repeat.set(9, 9)
+  tex.repeat.set(2.5, 2.5)
   const mat = standardMat({ map: tex, roughness: 0.96, metalness: 0.0 })
   mat.color.setHex(winterK > .5 ? 0xf4f8ff : 0x72974b)
-  const geo = new THREE.PlaneGeometry(110, 110).rotateX(-Math.PI / 2)
+  const geo = new THREE.PlaneGeometry(27, 29.5).rotateX(-Math.PI / 2)
   const mesh = new THREE.Mesh(geo, mat)
-  mesh.position.set(0, -0.01, -3)
+  mesh.position.set(0, -0.01, -2.75)
   mesh.receiveShadow = true
   return { mesh, geo, tex, mat }
 }
@@ -309,41 +310,64 @@ export function createHomeDog() {
 
   // Torso, chest fluff, collar & gold tag
   const torsoMesh = new THREE.Mesh(merge([
-    part(box(0.32, 0.28, 0.66), coat, { y: 0.34 }),
-    part(box(0.28, 0.12, 0.56), cream, { y: 0.29 }),
+    part(ball(.19, 2), coat, { y: .46, z: -.025, sx: .95, sy: .91, sz: 2.03 }),
+    part(ball(.16, 1), coatDark, { y: .405, z: -.206, sz: 1.08 }),
+    part(ball(.128, 1), cream, { y: .356, z: .065, sy: .74, sz: 1.88 }),
     part(ball(0.18, 1), cream, { y: 0.44, z: 0.24 }), // fluffy chest
-    part(box(0.31, 0.06, 0.08), collar, { y: 0.48, z: 0.29 }),
-    part(cyl(0.032, 0.032, 0.015, 8), tag, { y: 0.42, z: 0.35, rx: Math.PI / 2 }),
+    part(cyl(.167, .179, .06, 16), collar, { y: .483, z: .262 }),
+    part(cyl(0.032, 0.032, 0.015, 8), tag, { y: 0.45, z: 0.427, rx: Math.PI / 2 }),
   ]), mat)
   torsoMesh.castShadow = true; torsoMesh.receiveShadow = true
   root.add(torsoMesh)
+
+  // Quilted teal winter jacket, ochre binding and a reflective safety band.
+  const fabric = []
+  for (let i = 0; i < 7; i++) {
+    fabric.push(part(ball(.207, 2), i === 4 ? 0xf6d777 : i % 2 ? 0x226975 : 0x287a82,
+      { y: .47, z: -.29 + i * .079, sy: .93, sz: .44, sx: 1 - .025 * Math.abs(3 - i) }))
+  }
+  for (const z of [-.32, .21]) fabric.push(part(new THREE.TorusGeometry(.181, .021, 6, 20), 0xd89036, { y: .477, z }))
+  const jacket = new THREE.Mesh(merge(fabric), mat)
+  jacket.receiveShadow = true
+  jacket.visible = false
+  root.add(jacket)
 
   // Articulated head & snout & expressive ears pivot
   const head = new THREE.Group()
   head.position.set(0, 0.56, 0.33)
   const headMesh = new THREE.Mesh(merge([
-    part(box(0.26, 0.24, 0.27), coat, { y: -0.04, z: 0.08 }),
-    part(box(0.15, 0.12, 0.2), cream, { y: -0.07, z: 0.25 }), // snout
-    part(box(0.07, 0.055, 0.05), nose, { y: -0.02, z: 0.35 }), // wet black nose
-    // Expressive dark eyes with bright glints
-    part(ball(0.028, 0), nose, { x: -0.085, y: 0.09, z: 0.21 }),
-    part(ball(0.028, 0), nose, { x: 0.085, y: 0.09, z: 0.21 }),
-    // Perky/slightly tipped ears
-    part(cone(0.065, 0.15, 5), coatDark, { x: -0.1, y: 0.15, z: 0.05, rz: 0.28, rx: 0.18 }),
-    part(cone(0.065, 0.15, 5), coatDark, { x: 0.1, y: 0.15, z: 0.05, rz: -0.28, rx: 0.18 }),
+    part(ball(.169, 2), coat, { y: .066, z: .091, sy: .94 }),
+    part(ball(.109, 2), cream, { y: -.012, z: .245, sy: .72, sz: 1.1 }),
+    part(ball(.045, 1), nose, { y: .013, z: .35, sy: .72, sz: .69 }),
+    part(ball(.025, 1), cream, { y: .141, z: .231, sy: 2.45, sz: .66 }),
+    ...[-1, 1].flatMap(side => [
+      part(ball(.029, 1), nose, { x: side * .082, y: .092, z: .232 }),
+      part(ball(.0075, 1), 0xffffff, { x: side * .081, y: .102, z: .258 }),
+      part(ball(.024, 1), cream, { x: side * .093, y: .14, z: .207, sy: .56, sx: 1.35 }),
+      part(cone(.081, .173, 6), coatDark, { x: side * .103, y: .158, z: .064, rz: -side * .26, rx: .12 }),
+      part(cone(.048, .11, 6), 0xc47b66, { x: side * .11, y: .177, z: .113, rz: -side * .26, rx: .03 }),
+      part(ball(.078, 1), cream, { x: side * .084, y: -.002, z: .155, sy: .82 }),
+    ]),
     // Happy pink tongue peeking slightly!
-    part(box(0.05, 0.04, 0.06), 0xe67c84, { y: -0.1, z: 0.3 }),
+    part(ball(.032, 1), 0xe67c84, { y: -.082, z: .294, sz: 1.3, sy: .58 }),
   ]), mat)
   headMesh.castShadow = true
   head.add(headMesh)
+  const lids = new THREE.Mesh(merge([-1, 1].flatMap(side => [
+    part(ball(.037, 1), coat, { x: side * .082, y: .092, z: .233 }),
+    part(ball(.026, 1), nose, { x: side * .082, y: .086, z: .268, sy: .14, sz: .2 }),
+  ])), mat)
+  lids.visible = false
+  head.add(lids)
   root.add(head)
 
   // Fluffy curved wagging tail pivot
   const tail = new THREE.Group()
   tail.position.set(0, 0.52, -0.31)
   const tailMesh = new THREE.Mesh(merge([
-    part(cyl(0.045, 0.06, 0.26, 7), coat, { y: 0, rx: -0.7 }),
-    part(cyl(0.03, 0.048, 0.18, 7), cream, { y: 0.18, z: -0.14, rx: -0.25 }),
+    part(ball(.081, 1), coat, { y: .095, z: -.089, rx: -.7, sy: 1.91 }),
+    part(ball(.087, 1), coat, { y: .213, z: -.144, sy: 1.4 }),
+    part(ball(.07, 1), cream, { y: .308, z: -.095, rx: .88, sy: 1.46 }),
   ]), mat)
   tailMesh.castShadow = true
   tail.add(tailMesh)
@@ -351,8 +375,9 @@ export function createHomeDog() {
 
   // 4 independently pivoted legs with cream paws
   const legGeo = merge([
-    part(box(0.09, 0.28, 0.09), coat, { y: -0.28 }),
-    part(box(0.095, 0.06, 0.12), cream, { y: -0.34, z: 0.02 }),
+    part(cyl(.068, .043, .295, 9), coat, { y: -.29 }),
+    part(ball(.07, 1), coat, { y: -.027, sy: 1.6 }),
+    part(ball(.059, 1), cream, { y: -.296, z: .021, sy: .76, sz: 1.27 }),
   ])
   const legPos = [[-0.11, 0.34, 0.23], [0.11, 0.34, 0.23], [-0.11, 0.34, -0.23], [0.11, 0.34, -0.23]]
   const legs = legPos.map(([lx, ly, lz]) => {
@@ -364,39 +389,30 @@ export function createHomeDog() {
   })
 
   return {
-    root, head, tail, legs,
-    pose(st) {
-      root.position.set(st.x, st.y, st.z)
+    root, head, tail, legs, jacket,
+    pose(st, winter = 0) {
+      const { rest, lap } = st
+      jacket.visible = winter > .5
+      lids.visible = rest > .65
+      root.position.set(st.x, st.y - rest * .258, st.z)
+      head.position.y = .56 - rest * .119 - lap * .137
+      head.position.z = .33 - rest * .047
+      torsoMesh.rotation.x = lap * .18
+      jacket.rotation.x = torsoMesh.rotation.x
+      tail.rotation.x = -rest * 1.68
       root.rotation.y = st.yaw
       head.rotation.x = st.headPitch
-      head.rotation.y = st.headYaw
-      tail.rotation.z = Math.sin(st.tailPhase) * (st.mode === 'run' || st.mode === 'glance' ? 0.58 : 0.36)
+      head.rotation.y = st.headYaw + rest * .52
+      tail.rotation.z = (1 - rest) * Math.sin(st.tailPhase) * (st.mode === 'run' || st.mode === 'glance' ? 0.58 : 0.36)
       const amp = Math.min(1, st.speed / 2.2) * (st.mode === 'run' ? 0.72 : 0.48)
       const a = Math.sin(st.phase) * amp
       const b = Math.sin(st.phase + (st.mode === 'run' ? 0.6 : Math.PI)) * amp
-      legs[0].rotation.x = a
-      legs[1].rotation.x = st.mode === 'run' ? b : -a
-      legs[2].rotation.x = st.mode === 'run' ? -a : -a
-      legs[3].rotation.x = st.mode === 'run' ? -b : a
+      legs[0].rotation.x = a - 1.43 * rest
+      legs[1].rotation.x = (st.mode === 'run' ? b : -a) - 1.43 * rest
+      legs[2].rotation.x = -a - 1.43 * rest
+      legs[3].rotation.x = (st.mode === 'run' ? -b : a) - 1.43 * rest
     },
   }
-}
-
-// Finnish-Swedish pennant (finlandssvensk vimpel) texture from cinematics/trailer/art/kit.js:
-// red (#d21034) with a yellow (#ffcc00) horizontal stripe along it and cross stripe near the hoist.
-function makeVimpelTexture() {
-  const cv = document.createElement('canvas')
-  cv.width = 1024; cv.height = 96
-  const g = cv.getContext('2d')
-  g.fillStyle = '#d21034'
-  g.fillRect(0, 0, cv.width, cv.height)
-  g.fillStyle = '#ffcc00'
-  g.fillRect(0, cv.height / 3, cv.width, cv.height / 3)
-  g.fillRect(cv.width * 0.067, 0, cv.width * 0.033, cv.height)
-  const tex = new THREE.CanvasTexture(cv)
-  tex.colorSpace = THREE.SRGBColorSpace
-  tex.anisotropy = 4
-  return tex
 }
 
 // White tapered flagpole with golden brass knob, halyard rope, stone base, and real-time wind-waving vimpel!
@@ -418,48 +434,9 @@ function buildVimpelFlagpole(x, z, h = 9.5) {
   poleMesh.castShadow = true; poleMesh.receiveShadow = true
   root.add(poleMesh)
 
-  // Flowing Finnish-Swedish vimpel ribbon (half the pole long, tapering cleanly toward the tail)
-  const L = h * 0.48, W = L / 9.5, N = 40
-  const clothGeo = new THREE.PlaneGeometry(1, 1, N, 2)
-  const clothTex = makeVimpelTexture()
-  const clothMat = standardMat({ map: clothTex, roughness: 0.78, metalness: 0.02, side: THREE.DoubleSide })
-  const cloth = new THREE.Mesh(clothGeo, clothMat)
-  cloth.position.set(0.07, h - 0.08, 0)
-  cloth.castShadow = true
-  cloth.frustumCulled = false
-  root.add(cloth)
-
-  const at = clothGeo.attributes.position
-  function wave(t) {
-    let px = 0, py = -W / 2
-    const gust = 0.55 + 0.45 * Math.sin(t * 0.85 + 0.7) + 0.2 * Math.sin(t * 2.1)
-    for (let i = 0; i <= N; i++) {
-      const k = i / N
-      // Breezy lift with lively rippling waves travelling from hoist to tip!
-      const droop = -(0.62 - 0.34 * gust) * Math.min(1, k * 4.5)
-      const tailLift = (0.14 + 0.24 * gust) * k * k
-      const ripple = (0.14 + 0.12 * gust) * Math.sin(k * 9.5 - t * 4.4) * k
-      const a = droop + tailLift + ripple
-      if (i) {
-        px += (L / N) * Math.cos(a)
-        py += (L / N) * Math.sin(a)
-      }
-      const wide = (W / 2) * (1 - 0.68 * k)
-      const flutterZ = (0.18 + 0.14 * gust) * L * 0.42 * Math.sin(k * 10.5 - t * 5.1) * Math.pow(k, 0.85)
-      for (let j = 0; j < 3; j++) {
-        at.setXYZ(j * (N + 1) + i, px - (1 - j) * wide * Math.sin(a), py + (1 - j) * wide * Math.cos(a), flutterZ)
-      }
-    }
-    at.needsUpdate = true
-    clothGeo.computeVertexNormals()
-  }
-  wave(0)
-
-  return {
-    root,
-    wave,
-    dispose() { clothGeo.dispose(); clothTex.dispose(); clothMat.dispose() },
-  }
+  const ribbon = vimpel(h)
+  root.add(ribbon.cloth)
+  return { root, wave: ribbon.wave, dispose: ribbon.dispose }
 }
 
 // Delicate fluttering garden butterflies by day, softly glowing fireflies at dusk/night!
@@ -514,18 +491,12 @@ export function buildHomeBackyard(winterK = 0, reduce = false) {
   const glowParts = []
   const disposables = []
 
-  // 1. Textured lawn ground + gravel front driveway + Tjusterbyvägen road strip beyond front gate
+  // The lawn and driveway meet the graded plot in surroundings.js.
   const ground = buildYardGround(winterK)
   disposables.push(ground.geo, ground.tex, ground.mat)
 
   // Gravel front driveway pad connecting front gate & open garage out toward Tjusterbyvägen
-  parts.push(part(box(15.5, 0.035, 9.2), 0xb7a78a, { x: 4.2, y: -0.01, z: 11.4 }))
-  // Asphalt Tjusterbyvägen road strip in the foreground beyond the driveway (for authentic immersion!)
-  parts.push(part(box(90, 0.04, 7.2), 0x45484c, { x: 0, y: -0.015, z: 19.8 }))
-  for (let rx = -38; rx <= 38; rx += 5.5) {
-    parts.push(part(box(2.6, 0.05, 0.16), 0xded39a, { x: rx, y: -0.012, z: 19.8 }))
-  }
-
+  parts.push(part(box(15.5, 0.035, 5.2), 0xb7a78a, { x: 4.2, y: -0.01, z: 9.4 }))
   // 2. Wooden perimeter fence enclosing the big backyard & sides + welcoming arched front gate & mailbox
   addDetailedFence(parts, fence.x0, fence.z0, fence.x1, fence.z0) // back fence
   addDetailedFence(parts, fence.x0, fence.z0, fence.x0, fence.z1) // left fence
@@ -700,31 +671,6 @@ export function buildHomeBackyard(winterK = 0, reduce = false) {
       }
     }
   }
-  for (let i = 0; i < 44; i++) {
-    const ang = (i / 44) * Math.PI * 2 + (rnd() - 0.5) * 0.12
-    const rad = 24 + rnd() * 19
-    const tx = Math.cos(ang) * rad, tz = Math.sin(ang) * rad - 3
-    // Keep clear of the front driveway & Tjusterbyvägen road strip
-    if (tz > 13 && tz < 25) continue
-    const s = 0.85 + rnd() * 0.75
-    if (i % 2 === 0) {
-      // Finnish birch tree (white bark + airy golden-green crown)
-      parts.push(part(cyl(0.14 * s, 0.22 * s, 4.2 * s, 6), 0xe6e2d8, { x: tx, y: 0, z: tz }))
-      for (let j = 0; j < 8; j++) {
-        const a = j * 2.4, r = s * (1.55 - j * .14)
-        const x = tx + Math.sin(a) * r, z = tz + Math.cos(a) * r, y = (3.9 + j * .43) * s
-        parts.push(spanPart([tx, (2.24 + j * .25) * s, tz], [x, y, z], .062 * s, 0x847971))
-        parts.push(spanPart([x, y, z], [x + .42 * s, y + .81 * s, z], .032 * s, 0x695a4c))
-        foliage.push(part(ball(1.34 * s, 1), j % 3 ? LEAF_B : LEAF_A, { x, y, z, sy: 1.14 }))
-      }
-    } else {
-      // Nordic spruce
-      parts.push(part(cyl(0.16 * s, 0.24 * s, 2.2 * s, 6), 0x523b2a, { x: tx, y: 0, z: tz }))
-      parts.push(part(cone(2.1 * s, 5.2 * s, 7), 0x2c4f34, { x: tx, y: 1.8 * s, z: tz }))
-      parts.push(part(cone(1.5 * s, 4.0 * s, 7), 0x355c3c, { x: tx, y: 4.5 * s, z: tz }))
-    }
-  }
-
   // Assemble meshes
   const group = new THREE.Group()
   group.name = 'home-backyard'

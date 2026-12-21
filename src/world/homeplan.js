@@ -1,7 +1,7 @@
 // Pure simulation and floorplan for the detailed player house & fenced backyard scene (1 unit = 1 metre).
 // Holds exact room/yard dimensions, collision solids, walkable heights, interactive furniture (multi-person
-// backyard porch swing, sunlit indoor hammock, sauna stove löyly, front exit gate), and the autonomous aimless
-// backyard dog AI. No DOM, no three.js — directly unit-testable.
+// backyard porch swing, sunlit indoor hammock, sauna stove löyly, front exit gate), and the dog’s yard and indoor routines.
+// No DOM, no three.js — directly unit-testable.
 import { solidGrid } from './walk.js'
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
@@ -31,6 +31,8 @@ export const HOME_LAYOUT = {
     { x: 10.2, z: -7.6, r: 0.35, s: 0.95 },
   ],
   flagpole: { x: 9.8, z: -14.2, h: 9.5 },
+  dogBed: { x: 2.25, z: -2.35, h: .15 },
+  bowl: { x: 1.83, z: -1.14 },
   exitZ: 10.6,
 }
 
@@ -251,7 +253,7 @@ export function stepHammock(hm, input, dt, clock = 0) {
   }
 }
 
-// ---------- Autonomous aimless backyard dog AI ----------
+// ---------- Autonomous dog walks and indoor visits ----------
 export const DOG_ZONE = { x0: -11.8, x1: 11.8, z0: -16.1, z1: -7.9 }
 
 export function createDogState() {
@@ -259,7 +261,9 @@ export function createDogState() {
     x: 1.5, z: -10.2, y: 0,
     yaw: 0.6,
     tx: -3.2, tz: -10.6,
-    mode: 'trot', // 'trot' | 'run' | 'sniff' | 'glance'
+    mode: 'trot',
+    nextVisit: 16, destination: 'drink', route: null, stop: 0,
+    rest: 0, lap: 0,
     timer: 3.5,
     phase: 0,
     tailPhase: 0,
@@ -281,12 +285,107 @@ function pickDogTarget(solids, rnd) {
   return [1.2, -10.4]
 }
 
-// Step the backyard dog: aimlessly trots, bursts into joyful zoomies, sniffs flowerbeds/grass,
-// glances happily at the player when nearby, and always stays inside the fenced backyard.
+// Approach on the open strip below the beds. Wait until the dog can reach it
+// without crossing a planter, then follow the middle of the steps and doorway.
+const { dogBed, bowl } = HOME_LAYOUT
+const patio = { x: 0, z: -9.65 }
+const routes = {
+  sleep: [patio, { x: 0, z: dogBed.z }, dogBed],
+  drink: [patio, { x: 0, z: bowl.z }, { x: bowl.x - .52, z: bowl.z }],
+}
+
+function clearApproach(dog, solids) {
+  if (!solids) return true
+  const dx = patio.x - dog.x, dz = patio.z - dog.z
+  const n = Math.ceil(Math.hypot(dx, dz) / .16)
+  for (let i = 1; i <= n; i++) {
+    if (solids.hit(dog.x + dx * i / n, dog.z + dz * i / n, .34)) return false
+  }
+  return true
+}
+
+function visit(dog, dt, rnd) {
+  const waiting = dog.mode === 'sleep' || dog.mode === 'drink'
+  if (waiting && dog.timer <= 0) {
+    dog.mode = 'out'
+    dog.stop--
+  }
+  const sleeping = dog.mode === 'sleep', drinking = dog.mode === 'drink'
+  dog.rest = clamp(dog.rest + (sleeping ? dt : -dt) * 2, 0, 1)
+  dog.lap = clamp(dog.lap + (drinking ? dt : -dt) * 3, 0, 1)
+  const target = dog.route[dog.stop]
+  const dx = target.x - dog.x, dz = target.z - dog.z, dist = Math.hypot(dx, dz)
+  const walking = !waiting && dog.rest === 0 && dog.lap === 0 && dist > .001
+  const desired = walking ? Math.atan2(dx, dz) : waiting ? Math.PI / 2 : dog.yaw
+  const turn = Math.atan2(Math.sin(desired - dog.yaw), Math.cos(desired - dog.yaw))
+  dog.yaw += clamp(turn, -dt * 6, dt * 6)
+  dog.headYaw *= Math.max(0, 1 - dt * 6)
+  dog.headPitch = dog.lap * (.99 + .09 * Math.sin(dog.timer * 11)) + dog.rest * .42
+  dog.speed = walking && Math.abs(turn) < .55 ? 1.65 : 0
+  if (walking) {
+    const step = Math.min(dog.speed * dt, dist)
+    dog.x += dx * step / dist
+    dog.z += dz * step / dist
+    dog.phase += step * 6.4
+  } else if (!waiting && dist <= .001) {
+    if (dog.mode === 'out') {
+      if (--dog.stop < 0) {
+        dog.route = null
+        dog.nextVisit = 22 + rnd() * 24
+        dog.destination = dog.destination === 'drink' ? 'sleep' : 'drink'
+        dog.mode = 'glance'
+        dog.timer = 1
+      }
+    } else if (dog.stop === dog.route.length - 1) {
+      dog.mode = dog.destination
+      dog.timer = visitDuration(dog.mode, rnd)
+    } else dog.stop++
+  }
+  const onBed = clamp((dog.x - dogBed.x + .68) / .4, 0, 1)
+  dog.y = homeFloorAt(dog.x, dog.z) + dogBed.h * onBed + .018 * dog.speed * Math.abs(Math.sin(dog.phase))
+  return dog
+}
+
+function visitDuration(mode, rnd) {
+  return mode === 'sleep' ? 12 + rnd() * 9 : 4 + rnd() * 2
+}
+
 const _dogPush = { x: 0, z: 0 }
-export function stepDog(dog, dt, solids, playerPos = null, rnd = Math.random) {
+export function stepDog(dog, dt, solids, playerPos = null, rnd = Math.random, night = 0) {
+  // A time preset can skip dusk entirely. Start in bed even on the first frame
+  // of a night visit, and leave by the normal route after sunrise.
+  if (night >= .5) {
+    dog.x = dogBed.x
+    dog.z = dogBed.z
+    dog.mode = dog.destination = 'sleep'
+    dog.route = routes.sleep
+    dog.stop = routes.sleep.length - 1
+    dog.timer = .5
+    dog.yaw = Math.PI / 2
+    dog.rest = 1
+    dog.lap = 0
+    dog.headYaw = 0
+    return visit(dog, dt, rnd)
+  }
+  // During a gradual sunset, leave time to walk inside before dark.
+  if (night > .05) {
+    if (dog.mode === 'sleep') dog.timer = 1
+    if (!dog.route && dog.nextVisit > 1) {
+      dog.destination = 'sleep'
+      dog.nextVisit = 0
+    }
+  }
   dog.timer -= dt
   dog.tailPhase += dt * (dog.mode === 'run' || dog.mode === 'glance' ? 18 : 11)
+
+  if (!dog.route && (dog.nextVisit -= dt) <= 0) {
+    if (clearApproach(dog, solids)) {
+      dog.mode = 'in'
+      dog.route = routes[dog.destination]
+      dog.stop = 0
+    } else dog.nextVisit = 1
+  }
+  if (dog.route) return visit(dog, dt, rnd)
 
   if (dog.mode === 'sniff' || dog.mode === 'glance') {
     dog.speed += (0 - dog.speed) * Math.min(1, dt * 8)
@@ -306,7 +405,7 @@ export function stepDog(dog, dt, solids, playerPos = null, rnd = Math.random) {
       dog.mode = rnd() < 0.38 ? 'run' : 'trot'
       dog.timer = 2.5 + rnd() * 4.5
     }
-    dog.y = 0
+    dog.y = homeFloorAt(dog.x, dog.z)
     return dog
   }
 
@@ -354,6 +453,6 @@ export function stepDog(dog, dt, solids, playerPos = null, rnd = Math.random) {
   }
   dog.x = nx; dog.z = nz
   dog.phase += dt * dog.speed * (dog.mode === 'run' ? 4.4 : 5.2)
-  dog.y = Math.abs(Math.sin(dog.phase)) * (dog.mode === 'run' ? 0.14 : 0.05)
+  dog.y = homeFloorAt(dog.x, dog.z) + Math.abs(Math.sin(dog.phase)) * (dog.mode === 'run' ? 0.14 : 0.05)
   return dog
 }

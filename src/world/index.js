@@ -530,7 +530,9 @@ export async function createWorld(container, hooks, opts = {}) {
   const airForest = buildAirForest(Object.assign(Object.create(L), offPlot), scene, airPlot, [plotPoly(airPlot)])
   let felling = null
   // (the trees in Hammars go down with it, and are gone once the sea is in; whole-map LOD 2 super-chunks pre-built for rect S)
-  const forest = createForest(scene, { yAt: drawnY, rect: S, low: curQuality === 'low', worker: chunkPool, stream, plant: (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: treeRoadD, water, houses: green, rect: S }).filter(t => !(flood?.done && flood.wet(t.x, t.z))) })
+  const localTrees = (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: treeRoadD, water, houses: green, rect: S })
+    .filter(t => !(flood?.done && flood.wet(t.x, t.z)))
+  const forest = createForest(scene, { yAt: drawnY, rect: S, low: curQuality === 'low', worker: chunkPool, stream, plant: localTrees })
   // standing grass and grain round the camera (world/plants.js), off the roads, the railway and everything built; none
   // where Hammars has sunk. ?noplants: none at all (to measure what they cost)
   const canPlant = plantable({ G, idx, wet, sites: SITES, flooded: (x, z) => flood?.on && flood.wet(x, z) })
@@ -596,8 +598,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // trees there (watch.js), facing the nearest road, out of the fields and villages
   const hindhar = hindharForest(S)
   const watchLand = Object.assign(Object.create(L), { height: drawnY, inField: (x, z) => farm(x, z), builtUp: (x, z) => !hg.free(x, z, 12) })
-  const plantHere = (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: treeRoadD, water, houses: green, rect: S })
-  const hindharMan = buildWatcher(watchLand, scene, treesIn(hindhar, plantHere), hindhar)
+  const hindharMan = buildWatcher(watchLand, scene, treesIn(hindhar, localTrees), hindhar)
   if (sites.gupiObj) flood.island(sites.gupiObj, 0)
   // ---------- the sea (sea.js): the tanker at Sköldvik, the boats, the gulls and the fishing spot ----------
   // (how far from the shore each point is, as the board's modules ask: L.sdf)
@@ -1238,7 +1239,7 @@ export async function createWorld(container, hooks, opts = {}) {
     vehicles.update(clock, dt, reduce, night)
     sites.update(clock, dt, night, reduce, winterK, elapsed)
     bales.update(dt)
-    playerHomeExt.update(clock, dt, camera.position, reduce)
+    playerHomeExt.update(clock, dt, camera.position, reduce, winterK, night)
     hindharMan.update(clock, night, reduce)
     houseMesh.updateDetails(camera.position)
     waiting = terrain.update(camera.position)
@@ -1796,6 +1797,10 @@ export async function createWorld(container, hooks, opts = {}) {
       return make({
         el, keys, lock: mouseLock, renderer, quality: curQuality, reduce, winter: winter.on, progress: say,
         skyMaps: { clouds, deck, moonMap },
+        surroundings: {
+          height: drawnY, houses, garages, roads: L.roads, lanes, cv, G, idx, plant: localTrees,
+          free: (x, z) => treeRoadD(x, z) > 1.99 && green.free(x, z, .5) && canPlant(x, z),
+        },
         onExit: () => leavePlace(true),
         onState: st => hooks.onPlaceState?.(st && { place: id, ...st }),
         onSound: name => hooks.onPlaceSound?.(name),

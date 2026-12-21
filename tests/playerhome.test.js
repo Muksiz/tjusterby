@@ -5,6 +5,9 @@
 //   interactive multi-person backyard swing & sunlit hammock physics, aimless fenced backyard dog AI.
 // - 3D builders & Supra oil painting asset verification.
 import './canvas-stub.js'
+import { rng } from '../src/world/geo.js'
+import { buildSurroundings } from '../src/assets/home/surroundings.js'
+import { HOME_SCALE } from '../src/world/homeview.js'
 import { homeClimate, shelterHeight } from '../src/world/homeclimate.js'
 import { createWeather } from '../src/world/weather.js'
 import { afterAll, describe, expect, test } from 'bun:test'
@@ -87,6 +90,19 @@ describe('player starting house on the main map', () => {
     const M = mainMap(), T = mainTown(M)
     const home = T.houses.find(h => h.playerHome)
     expect(home).toBeTruthy()
+    const map = { ...T, height: M.L.height, roads: M.L.roads, lanes: [], G: M.meta.ground,
+      cv: document.createElement('canvas'), idx: new Uint8Array(0), plant: () => [], free: () => false }
+    const view = buildSurroundings(map, false)
+    const here = view.group.localToWorld(new THREE.Vector3(home.x, map.height(home.x, home.z), home.z))
+    expect(here.length()).toBeLessThan(.001)
+    const farm = T.houses.find(h => h.style === 'parstuga' && Math.hypot(h.x - home.x, h.z - home.z) < 70)
+    const [u, v] = homeWorldToLocal(farm.x, farm.z)
+    const there = view.group.localToWorld(new THREE.Vector3(farm.x, map.height(farm.x, farm.z), farm.z))
+    expect(there.x).toBeCloseTo(u * HOME_SCALE)
+    expect(there.z).toBeCloseTo(v * HOME_SCALE)
+    expect(there.y).toBeGreaterThan(1)
+    expect(view.group.children.length).toBeGreaterThan(3)
+    view.dispose()
     // Pushed further back from Tjusterbyvägen than original 5.23 roadD
     expect(M.L.roadD(home.x, home.z)).toBeGreaterThan(10)
     // No random auto-garage spawned beside the player's home
@@ -179,6 +195,28 @@ describe('detailed house interior & backyard simulation (homeplan.js)', () => {
     expect(maxA).toBeGreaterThan(0.08)
   })
 
+  test('dog visits both stations, stays asleep all night and walks back out at dawn', () => {
+    const dog = createDogState(), random = rng(54), modes = new Set()
+    function advance(night) {
+      stepDog(dog, .05, env.solids, null, random, night)
+      expect(env.solids.hit(dog.x, dog.z, .29)).toBe(false)
+      if (Math.abs(dog.z + 5.8) < .3) expect(Math.abs(dog.x)).toBeLessThan(.2)
+      if (dog.mode === 'drink') expect(dog.x + .52).toBeCloseTo(HOME_LAYOUT.bowl.x)
+      modes.add(dog.mode)
+    }
+    for (let i = 0; i < 2400; i++) advance(0)
+    expect(modes.has('drink') && modes.has('sleep')).toBe(true)
+    for (let i = 0; i < 900; i++) {
+      advance(1)
+      expect(dog.mode).toBe('sleep')
+      expect(dog.rest).toBe(1)
+      expect(dog.x).toBe(HOME_LAYOUT.dogBed.x)
+      expect(dog.z).toBe(HOME_LAYOUT.dogBed.z)
+    }
+    for (let i = 0; i < 300; i++) advance(0)
+    expect(dog.route).toBeNull()
+  })
+
   test('backyard dog runs aimlessly around the fenced backyard and never escapes', () => {
     const dog = createDogState()
     let seed = 1337
@@ -187,6 +225,7 @@ describe('detailed house interior & backyard simulation (homeplan.js)', () => {
     let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity
     for (let i = 0; i < 900; i++) {
       stepDog(dog, 0.05, env.solids, { x: 0, z: -9.5 }, rnd)
+      if (dog.route) continue
       modes.add(dog.mode)
       expect(dog.x).toBeGreaterThanOrEqual(DOG_ZONE.x0 - 0.01)
       expect(dog.x).toBeLessThanOrEqual(DOG_ZONE.x1 + 0.01)
@@ -210,8 +249,19 @@ describe('3D assets and Supra oil painting file', () => {
     const sc = new THREE.Scene()
     const ext = buildPlayerHomeExterior(sc, () => 3.5)
     expect(ext.pickables.length).toBeGreaterThan(0)
+    const flag = ext.group.getObjectByName('vimpel').geometry.attributes.position
+    expect(flag.getY(14)).toBeLessThan(flag.getY(0) - .5)
+    const tip = flag.getZ(14)
+    ext.update(1, .05, null, true)
+    expect(flag.getZ(14)).toBe(tip)
     ext.update(1.5, 0.05, { x: PLAYER_HOME.house.x, z: PLAYER_HOME.house.z }, false)
 
+    expect(flag.getZ(14)).not.toBe(tip)
+    const yardDog = ext.group.getObjectByName('yardDog')
+    ext.update(2, .05, null, true, 1, 1)
+    expect(yardDog.visible).toBe(false)
+    ext.update(3, .05, null, true, 1, 0)
+    expect(yardDog.visible).toBe(true)
     const arch = buildHomeArchitecture()
     const interior = buildHomeInterior()
     const backyard = buildHomeBackyard(0)

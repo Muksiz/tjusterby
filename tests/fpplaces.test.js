@@ -225,12 +225,14 @@ describe('the house as a place (homeworld.js)', () => {
     }
     change(.16, 0, { mode: 'clear' })
     const morning = sun.position.clone()
+    expect(place.scene.fogNode).toBeTruthy()
     const range = place.scene.fog.far
     expect(sun.intensity).toBeGreaterThan(1)
     change(.56, 1, { mode: 'mist', mist: 1 })
     expect(morning.distanceTo(sun.position)).toBeGreaterThan(20)
     expect(place.scene.fog.far).toBeLessThan(range)
     change(.85, 1, { mode: 'snow', snow: 1 })
+    expect(place.state().dog.mode).toBe('sleep')
     expect(sun.intensity).toBe(0)
     change(.34, 0, { mode: 'overcast', cloud: 1 })
     expect(sun.intensity).toBe(0)

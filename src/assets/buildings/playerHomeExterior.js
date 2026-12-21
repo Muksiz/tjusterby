@@ -2,6 +2,7 @@
 // separate always-open garage, big fenced yard with front gate, greenhouse, multi-person backyard porch swing,
 // raised garden beds, berry bushes, apple trees, stepping stones, and an animated dog roaming the backyard.
 // Keeps draw calls minimal (merged opaque mesh + glass mesh + swinging bench + articulated dog).
+import { vimpel } from './vimpel.js'
 import * as THREE from 'three/webgpu'
 import { PLAYER_HOME } from '../../world/playerhome.js'
 import { standardMat } from '../../world/material.js'
@@ -212,10 +213,12 @@ function addGardenDetails(parts) {
   parts.push(part(cyl(0.18, 0.22, 0.2, 8), PLINTH, { x: fpU, y: 0, z: fpV }))
   parts.push(part(cyl(0.04, 0.07, fpH, 8), 0xe9e7df, { x: fpU, y: 0.1, z: fpV }))
   parts.push(part(ball(0.1, 0), 0xdcb65c, { x: fpU, y: fpH + 0.14, z: fpV }))
-  // Red & yellow Finlandssvensk vimpel ribbon at the top of the pole
-  parts.push(part(box(2.6, 0.24, 0.04), 0xd21034, { x: fpU + 1.35, y: fpH - 0.22, z: fpV, rz: -0.14 }))
-  parts.push(part(box(2.6, 0.09, 0.05), 0xffcc00, { x: fpU + 1.35, y: fpH - 0.15, z: fpV, rz: -0.14 }))
-  parts.push(part(box(0.12, 0.24, 0.05), 0xffcc00, { x: fpU + 0.26, y: fpH - 0.08, z: fpV, rz: -0.14 }))
+  const ribbon = vimpel(fpH, true)
+  ribbon.cloth.position.x += fpU
+  ribbon.cloth.position.z = fpV
+  ribbon.cloth.rotation.y = .55
+  ribbon.cloth.name = 'vimpel'
+  return ribbon
 }
 
 // Cute compact animated dog for the main map backyard (matches the detailed interior-scene dog!)
@@ -246,7 +249,13 @@ function buildMapDog() {
     root.add(m)
     return m
   })
-  return { root, tail, legs }
+  const jacket = new THREE.Mesh(merge([
+    part(box(.37, .23, .54), 0x226675, { y: .36, z: -.035 }),
+    part(box(.38, .235, .055), 0xe9b957, { y: .36, z: -.2 }),
+  ]), MAT.vc)
+  jacket.visible = false
+  root.add(jacket)
+  return { root, tail, legs, jacket }
 }
 
 // Build the player's exterior yard, separate open garage, greenhouse, swing, garden, and roaming dog on the main map.
@@ -264,7 +273,8 @@ export function buildPlayerHomeExterior(scene, height) {
   addOpenGarage(parts)
   addGreenhouse(parts, glassParts)
   const swingPivot = addBackyardSwing(parts)
-  addGardenDetails(parts)
+  const ribbon = addGardenDetails(parts)
+  group.add(ribbon.cloth)
 
   // Perimeter fence enclosing the big backyard & sides, leaving the front gate & garage drive open
   const yr = PLAYER_HOME.yard
@@ -307,6 +317,7 @@ export function buildPlayerHomeExterior(scene, height) {
   // Roaming backyard dog
   const dog = buildMapDog()
   dog.root.position.set(1.2, 0, -6.5)
+  dog.root.name = 'yardDog'
   dog.root.userData.kind = 'playerHome'
   group.add(dog.root)
 
@@ -328,15 +339,23 @@ export function buildPlayerHomeExterior(scene, height) {
     targetU = 0.8; targetV = -6.4
   }
 
+  let lastWave = -1
   return {
     group,
     pickables: [pickHit, staticMesh],
-    update(clock, dt, eye, reduce) {
+    update(clock, dt, eye, reduce, winter = 0, night = 0) {
+      dog.root.visible = night < .5
+      dog.jacket.visible = winter > .5
       if (reduce) return
       // Gentle breeze sway on the backyard porch swing
       swingPivot.rotation.x = Math.sin(clock * 1.45) * 0.06
       // Only animate the small dog when the camera is reasonably close
       if (eye && Math.hypot(eye.x - x, eye.z - z) > 140) return
+      if (clock - lastWave >= 1 / 24) {
+        ribbon.wave(clock)
+        lastWave = clock
+      }
+      if (!dog.root.visible) return
       if (waitT > 0) {
         waitT -= dt
         dog.tail.rotation.z = Math.sin(clock * 14) * 0.45

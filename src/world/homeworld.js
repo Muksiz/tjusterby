@@ -1,7 +1,9 @@
 // Dedicated lazy-loaded 3D scene for the player's starting house & fenced backyard: a first-person place (fpplaces.js).
 // Built when the player walks in and disposed of on the way out; the map is unloaded while it is on show (index.js).
 // 1 unit = 1 metre. Owns its own scene, sunlit skylight shadow lighting, first-person walking/sitting
-// controls, interactive multi-person backyard swing, sunlit hammock, sauna löyly steam, and aimless dog.
+// controls, interactive multi-person backyard swing, sunlit hammock, sauna löyly steam, and the dog’s daily routine.
+import { cameraPosition, positionWorld, vec2, uniform, renderGroup, fog, smoothstep, step, min, max } from 'three/tsl'
+import { buildSurroundings } from '../assets/home/surroundings.js'
 import { buildSky } from './sky.js'
 import { PLAYER_HOME } from './playerhome.js'
 import { homeClimate } from './homeclimate.js'
@@ -30,13 +32,25 @@ const EXIT = '← Gå ut till Tjusterby'
 // Build the complete player house & fenced backyard scene (called lazily behind the loading screen). The place's
 // contract (fpplaces.js): { scene, fov, update, interact, standUp, sitting, hear, setQuality, setBudget, state, dispose }.
 // onState: the HUD's { sitting, prompt, promptId, hint, exit }; onSound(name): a sound effect (main.js sfx)
-export async function buildHomeWorld({ el, keys, lock = null, renderer = null, skyMaps = null, quality = 'high', reduce = false, winter = false, progress = () => {}, onExit, onState, onSound }) {
+export async function buildHomeWorld({ el, keys, lock = null, renderer = null, skyMaps = null, surroundings = null, quality = 'high', reduce = false, winter = false, progress = () => {}, onExit, onState, onSound }) {
   progress('Bygger huset och takfönstren…')
   await new Promise(r => requestAnimationFrame(r))
 
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(0x9bc4e8)
-  scene.fog = new THREE.Fog(0xb9d6ec, 38, 108)
+  scene.fog = new THREE.Fog(0xb9d6ec, 55, 144)
+  // Clip the line of sight against the floor plan. Only the part in outdoor air
+  // gathers mist, even when looking through an open door from across the room.
+  const range = uniform(new THREE.Vector2()).setGroup(renderGroup)
+  const tint = uniform(scene.fog.color).setGroup(renderGroup)
+  const half = vec2(HOME_LAYOUT.house.x1, HOME_LAYOUT.house.z1)
+  const ray = positionWorld.sub(cameraPosition)
+  const delta = ray.xz.abs().max(.00001).mul(step(0, ray.xz).mul(2).sub(1))
+  const a = half.negate().sub(cameraPosition.xz).div(delta)
+  const b = half.sub(cameraPosition.xz).div(delta)
+  const enter = min(a, b), exit = max(a, b)
+  const indoors = min(1, min(exit.x, exit.y)).sub(max(0, max(enter.x, enter.y))).max(0)
+  scene.fogNode = fog(tint, smoothstep(range.x, range.y, ray.length().mul(indoors.oneMinus())))
 
   // Soft warm PMREM environment map so brass, chrome, glass, copper & the Supra oil painting gleam richly!
   let envRT = null
@@ -121,6 +135,9 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
   await new Promise(r => requestAnimationFrame(r))
   const backyard = buildHomeBackyard(winter ? 1 : 0, reduce)
   scene.add(backyard.group)
+
+  const view = surroundings ? buildSurroundings(surroundings, quality === 'low') : null
+  if (view) scene.add(view.group)
 
   // Pure simulation state
   const env = createHomeEnv()
@@ -247,8 +264,8 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
     const hmPose = stepHammock(hammock, walkInput, dt, clock)
     interior.hammock.swing.rotation.x = hmPose.angle
 
-    stepDog(dog, dt, env.solids, me)
-    backyard.dog.pose(dog)
+    stepDog(dog, dt, env.solids, me, Math.random, night)
+    backyard.dog.pose(dog, winter)
 
     if (sitting === 'swing') {
       camera.position.set(swPose.eye.x, swPose.eye.y, swPose.eye.z)
@@ -289,8 +306,10 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
     hemi.groundColor.lerp(ground, .52 * (1 - night)).lerp(frost, winter * .62 * (1 - night))
     hemi.intensity = .22 + .83 * fill + flash * 2
     scene.environmentIntensity = .1 + .32 * fill
-    scene.fog.near = 26 - mist * 23 - cloud * 12
-    scene.fog.far = 78 - mist * 48 - cloud * 13
+    scene.fog.near = (55 - cloud * 28) * (1 - mist) + 2 * mist
+    scene.fog.far = (144 - cloud * 47) * (1 - mist) + 26 * mist
+    range.value.set(scene.fog.near, scene.fog.far)
+    view?.update(climate)
     arch.glowMat.emissiveIntensity = .15 + lamps * 1.45
     arch.update(clock, climate, reduce)
     livingLight.intensity = .48 + lamps * 3.6
@@ -314,6 +333,7 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
     arch.dispose()
     interior.dispose()
     backyard.dispose()
+    view?.dispose()
     sky.disposeTextures()
     clouds.dispose(); deck.dispose(); moonMap.dispose()
     envRT?.dispose()
