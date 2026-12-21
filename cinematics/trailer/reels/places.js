@@ -6,7 +6,7 @@ import { tractor, lorry, highway, auto } from '../art/transport.js'
 import { trTrain } from '../art/trTrain.js'
 import { skoldvik } from '../art/skoldvik.js'
 import { cabriolet } from '../art/cabriolet.js'
-import { granite } from '../art/village.js'
+import { shrub } from '../art/kit.js'
 import { ground, conifer, spruceGeometry } from '../art/trees.js'
 import { birch, pine, vapor } from '../art/weather.js'
 import { glide, breathe } from '../art/lens.js'
@@ -386,18 +386,48 @@ function drift(env) {
   }
   // Sköldvik, far off on its own low shore, with the forest behind it
   const bank = node(p, 10, 0.6, -300)
-  slab(bank, ground(0x4c5a2b, 0x66703c, 0x857c50), 0, -1.6, -6, 520, 3, 246)
+  const rand = rng(387)
+  const turf = ground(0x33421b, 0x73853a, 0x9a8b55)
+  // Keep the tank farm level. Roll the forest down to an irregular waterline on either side.
+  const shore = (x) => 141 + 11 * sin(x * 0.049) + 4 * sin(x * 0.18) + 2 * cos(x * 0.38)
+  const height = (x, z) => {
+    const hills = Math.max(E(Math.abs(x), 188, 254), E(-z, 105, 163))
+    const y = hills * (6 + 4 * sin(x * 0.065 + z * 0.09) + 2 * cos(z * 0.17))
+    return mix(y - 0.05, -2, E(z - shore(x), -14 - 29 * hills, 11))
+  }
+  form(bank, surface(360, 96, (u, v) => {
+    const x = 1020 * u - 510, z = 365 * v - 185
+    return [x, height(x, z), z]
+  }), turf).castShadow = false
+  instances(bank, spruceGeometry(3), conifer, 1550, (o, i) => {
+    const x = i < 520 ? 510 * rand() - 255 : (i % 2 ? 1 : -1) * (193 + 310 * rand())
+    const z = i < 520 ? -110 - 68 * rand() : -145 + (shore(x) + 128) * rand()
+    o.position.set(x, height(x, z) - 0.6, z)
+    o.scale.setScalar(6 + 11 * rand())
+    o.rotation.y = tau * rand()
+    return new T.Color().setScalar(0.7 + 0.6 * rand())
+  }).castShadow = false
+  // Small grass-covered skerries with lower scrub around the water's edge.
+  for (const [x, z, w] of [[-62, -38, 9], [58, -46, 7], [-24, -60, 5], [75, -28, 6]]) {
+    const island = node(p, x, 0, z)
+    const rise = (a, b) => 1.36 - 1.7 * (a * a + b * b) + 0.17 * sin(7 * a + z) * cos(5 * b)
+    form(island, surface(28, 22, (u, v) => {
+      const a = 2 * u - 1, b = 2 * v - 1
+      return [a * w, rise(a, b), b * w * 0.68]
+    }), turf)
+    for (let i = 0; i < 5; i++) {
+      const a = (i - 2) * 0.27, b = rand() * 0.7 - 0.35
+      const tree = i === 1 ? pine : birch
+      tree(island, a * w, b * w * 0.68, 3 + 5 * rand()).position.y = rise(a, b) - 0.16
+    }
+    for (let i = 0; i < 13; i++) {
+      const a = 0.68 * sin(i * 2.4), b = 0.67 * cos(i * 2.4)
+      shrub(island, a * w, b * w * 0.68, 0.7 + rand(), 0x52722b, rise(a, b) - 0.18)
+    }
+  }
   const burn = skoldvik(bank)
   env.far = 720
   const smoke = range(26, () => mist(p, 0x8f8a86, 0, 0, 0, 1, 1, 0.1))
-  for (const [x, z, w, s] of [
-    [-62, -38, 9, 1],
-    [58, -46, 7, 4],
-    [-24, -60, 5, 6],
-  ]) {
-    granite(p, x, z, w, 1.5, s)
-    for (let i = 0; i < 5; i++) pine(p, x + (i - 2) * w * 0.28, z + sin(i * 3), 6 + 2 * ((i * 0.618) % 1))
-  }
   const { car, spin, drive } = cabriolet(p)
   // The sun's shadow covers only the set's 14 m around its middle, and the car crosses 110 m: the light goes along with
   // it, or the seats' shadow would switch on as the car drove into that square. It moves in whole shadow texels, so
@@ -879,22 +909,25 @@ function carpark(env) {
   const { car } = auto(p, 0)
   car.position.set(4.05, 0.03, 4)
   car.rotation.y = PI / 2
-  // A steady rain: thick round the camera, thinner over the far end of the car park, splashing on the asphalt and running
-  // off the canopies' front edges (art/rain.js)
+  // A light drizzle, most visible in the pools of light under the lamps.
   const lamps = posts.flatMap(([x, z]) => [-1, 1].map((s) => [x + s * 1.4, 7.95, z]))
   const pour = rain(p, {
     lamps,
-    lampPower: 0.7,
+    lampPower: 0.78,
+    sky: 0x353c47,
+    speed: 4.8,
+    wind: [0.46, 0.17],
+    shutter: 1 / 48,
     ground: 0.03,
     boxes: [
-      [-19, 3, 6, 23, 26000],
-      [-32, 32, -22, 6, 22000],
+      [-19, 3, 6, 23, 14800],
+      [-32, 32, -22, 6, 10500],
     ],
     splashes: [
-      [-18, 4, 6, 18, 5200],
-      [-30, 30, -21, 6, 7000],
+      [-18, 4, 6, 18, 1800],
+      [-30, 30, -21, 6, 2300],
     ],
-    edges: stores.map(([x, w]) => [[x - w * 0.45, -24 + 2.3], [x + w * 0.45, -24 + 2.3], 3.2, Math.round(w * 9)]),
+    edges: stores.map(([x, w]) => [[x - w * 0.45, -24 + 2.3], [x + w * 0.45, -24 + 2.3], 3.2, Math.round(w * 3)]),
   })
   return (cam, u, t) => {
     pour(t, cam)

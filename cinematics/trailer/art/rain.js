@@ -38,7 +38,7 @@ varying vec3 vLight;
 varying float vAlpha;
 ${lighting}
 void main() {
-  float fall = speed * (.85 + .3 * seed.w);
+  float fall = speed * (.72 + .52 * seed.w);
   vec3 v = vec3(wind.x, -fall, wind.y);
   float period = height / fall;
   float k = fract(seed.z + time / period);
@@ -56,7 +56,8 @@ void main() {
   vec3 w = mid + axis * (corner.y - .5) * len + across * corner.x * width;
   vCorner = corner;
   vLight = shine(mid);
-  vAlpha *= exp(-dist * .022) * smoothstep(0., .04, k) * smoothstep(1., .96, k);
+  vAlpha *= smoothstep(.8, 3.2, dist) * exp(-dist * .022);
+  vAlpha *= smoothstep(0., .04, k) * (1. - smoothstep(.96, 1., k));
   gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.);
 }`
 const streakFragment = `
@@ -197,7 +198,7 @@ export function rain(p, o) {
   const meshes = []
   const drops = []
   for (const [x0, x1, z0, z1, n] of boxes) for (let i = 0; i < n; i++) drops.push([x0 + r() * (x1 - x0), z0 + r() * (z1 - z0), r(), r()])
-  meshes.push(new T.Mesh(quads(drops.length, streakQuad, (i) => drops[i]), streakMat(top - ground, top, 1)))
+  meshes.push(new T.Mesh(quads(drops.length, streakQuad, (i) => drops[i]), streakMat(top - ground, top, 0.82)))
   // drips off the edges: short falls, bigger, slower to start
   const drips = []
   for (const [[ax, az], [bx, bz], _y, n] of edges)
@@ -207,7 +208,7 @@ export function rain(p, o) {
     }
   if (drips.length) {
     const h = edges[0][2] - ground
-    meshes.push(new T.Mesh(quads(drips.length, streakQuad, (i) => drips[i]), streakMat(h, edges[0][2], 1.4)))
+    meshes.push(new T.Mesh(quads(drips.length, streakQuad, (i) => drips[i]), streakMat(h, edges[0][2], 0.75)))
   }
   // splashes on the ground
   const spots = []
@@ -220,7 +221,7 @@ export function rain(p, o) {
         quads(spots.length, [ring, ...droplets], (i) => spots[i]),
         new T.ShaderMaterial({
           defines,
-          uniforms: { ...shared, rate: { value: 0.55 }, ground: { value: ground }, strength: { value: 1 } },
+          uniforms: { ...shared, rate: { value: 0.55 }, ground: { value: ground }, strength: { value: 0.55 } },
           vertexShader: splashVertex,
           fragmentShader: splashFragment,
           ...blend,

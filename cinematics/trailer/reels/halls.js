@@ -1,5 +1,5 @@
 // Great rooms with nobody in them: Borgå's swimming hall at night, a garden pool on a summer evening, and Näste's board.
-import { T, V, E, PI, tau, sin, cos, rng, range, node, slab, oval, drum, rod, hoop, form, light, lit, finish, surfaceMat, bitmap, instances, shot, type, mix, glass, steel, iron, brass, walnut } from '../art/workshop.js'
+import { T, V, E, PI, tau, sin, cos, rng, range, node, slab, oval, drum, rod, hoop, form, light, lit, finish, surface, surfaceMat, bitmap, instances, shot, type, mix, glass, steel, iron, brass, walnut } from '../art/workshop.js'
 import { woods } from '../art/weather.js'
 import { glaze, pane, column, circle, deck, ribbon, pond, caustics, handrail, dim, sunbeam } from '../art/bath.js'
 import { gloss, mood, moon } from '../art/dream.js'
@@ -7,9 +7,8 @@ import { nasteLogo } from '../art/nasteLogo.js'
 import { throne } from '../art/table.js'
 import { spruceGeometry, conifer, ground, birch, pine } from '../art/trees.js'
 import { house, logSauna } from '../art/village.js'
-import { auto } from '../art/transport.js'
 import { skoldvik } from '../art/skoldvik.js'
-import { fence, flagpole, shrub } from '../art/kit.js'
+import { fence, flagpole, shrub, tufts } from '../art/kit.js'
 import { breathe } from '../art/lens.js'
 
 const path = (...points) => new T.CatmullRomCurve3(points.map((v) => V(...v)))
@@ -129,43 +128,38 @@ function simhall(env) {
   // the great window, and the night behind it
   for (let i = 0; i <= 10; i++) slab(p, iron, -12.4 + i * 2.48, (low + roof) / 2, end, 0.13, roof - low, 0.3)
   for (const y of [low + 0.1, low + 4, low + 8, roof - 0.1]) slab(p, iron, 0, y, end, 24.8, 0.13, 0.26)
-  // Outside, a summer night: dark grass, a road along the hall with sodium lamps and a car going by, houses with a
-  // window or two lit, and the woods, spruce and birch, under the moon.
+  // A summer footpath curving away into the trees, marked by low lamps.
   const night = rng(61)
-  slab(p, finish(0x17241a, 1), 0, low - 0.6, end - 60, 400, 1, 119)
-  const road = end - 16
-  slab(p, finish(0x1d1f23, 0.6), 0, low - 0.08, road, 400, 0.04, 7)
-  for (const z of [road - 3.4, road + 3.4]) slab(p, finish(0x6a6a66, 0.9), 0, low - 0.04, z, 400, 0.08, 0.3)
-  for (let x = -120; x < 120; x += 6) slab(p, finish(0xd8d2b8, 0.6), x, low - 0.055, road, 3, 0.005, 0.12)
-  slab(p, finish(0x26292c, 0.8), 0, low - 0.07, road + 5.2, 400, 0.04, 2)
-  for (let x = -60; x <= 60; x += 24) {
-    drum(p, iron, x, low + 4, road - 4.6, 0.07, 8)
-    rod(p, iron, 0.04, [x, low + 7.9, road - 4.6], [x, low + 8, road - 2.6])
-    const head = slab(p, lit(0xffb35a, 2.2), x, low + 7.92, road - 2.5, 0.5, 0.12, 0.25)
-    head.castShadow = false
-    light(p, 0xff9a40, 24, x, low + 7.6, road - 2.5)
-  }
-  const passing = auto(p, 2)
-  passing.car.rotation.y = 0
-  const beam = new T.SpotLight(0xfff0d0, 60, 40, 0.5, 0.6, 1.4)
-  beam.position.set(2.1, 0.65, 0)
-  passing.car.add(beam, beam.target)
-  beam.target.position.set(12, -0.6, 0)
-  for (const [x, z, i, on] of [[-34, -84, 0, true], [-12, -90, 2, false], [14, -86, 1, true], [40, -92, 3, true]]) {
-    const h = house(p, x, z, i, on)
-    h.position.y = low - 0.1
-    h.rotation.y = night() * 0.4 - 0.2
+  const lawn = ground(0x102710, 0x30651b, 0x446922)
+  lawn.emissive.setHex(0x08230e)
+  slab(p, lawn, 0, low - 0.6, end - 60, 400, 1, 120)
+  tufts(p, [-23, 23, end - 38, end - 30], 1100, { h: 0.6, color: 0x39641c, y: low - 0.1 })
+  const trail = (x) => end - 14 - 5 * sin(x * 0.12) - 0.026 * x * x
+  const gravel = surfaceMat(0x938776, 'gravel', 1, 0.95, 0.02)
+  gravel.map.repeat.set(28, 1)
+  form(p, surface(120, 2, (u, v) => {
+    const x = 82 * u - 41
+    return [x, low - 0.07, trail(x) + (v - 0.5) * 2.2 * Math.hypot(1, 0.6 * cos(x * 0.12) + 0.052 * x)]
+  }), gravel)
+  for (const x of [-16, -5, 6, 16, 25]) {
+    const z = trail(x) - 2.4
+    drum(p, iron, x, low + 0.36, z, 0.105, 0.92)
+    drum(p, lit(0xffda94, 1.8), x, low + 0.89, z, 0.1, 0.14)
+    drum(p, iron, x, low + 0.99, z, 0.135, 0.06)
+    light(p, 0xffc880, 3.2, x, low + 0.86, z + 0.16)
   }
   for (const k of [1, 4, 8])
-    instances(p, spruceGeometry(k), conifer, 70, (o) => {
-      o.position.set((night() - 0.5) * 160, low - 0.3, end - 52 - night() * 50)
-      o.scale.setScalar(4 + night() * 4.5)
+    instances(p, spruceGeometry(k), conifer, 86, (o) => {
+      const x = (night() - 0.5) * 160
+      o.position.set(x, low - 0.3, end - 52 - 6 * sin(x * 0.16) - night() * 50)
+      o.scale.setScalar(5 + night() * 6.5)
       o.rotation.y = night() * tau
       return new T.Color().setScalar(0.45 + 0.3 * night())
     }).castShadow = false
-  for (let i = 0; i < 16; i++) {
-    const b = birch(p, (night() - 0.5) * 120, end - 48 - night() * 40, 7 + night() * 4)
-    b.position.y = low - 0.3
+  for (let i = 0; i < 20; i++) {
+    const x = (night() - 0.5) * 84
+    birch(p, x, end - 42 - night() * 28, 6 + night() * 6).position.y = low - 0.3
+    shrub(p, x, end - 35 - night() * 10, 0.8 + night(), 0x344c1a, low - 0.18)
   }
   moon(p, 22, 25, -230, 7, 0xdfe8f4, 0.12, 0x53688c)
   light(p, 0x6f9fd8, 70, 0, 4.5, end + 9)
@@ -173,11 +167,6 @@ function simhall(env) {
   const eyes = path([0.9, 1.75, 9.6], [0.35, 1.7, 3.2], [0, 1.68, -2.4], [-0.1, 1.74, -5.6], [-0.2, 1.95, -7.5])
   const looks = path([0, 2.9, 0], [0, 1.9, -8], [0, 0.9, -18], [0.4, -1.3, -24], [1, -2.1, -27])
   return (cam, u, t) => {
-    // the car goes by, left to right
-    // (u runs over the shot's 4.75 s: from 40 m left to 27 m right of the middle, at about 50 km/h)
-    const along = -40 + 67 * u
-    passing.car.position.set(along, low - 0.06, road + 1.7)
-    passing.spin(along)
     const go = E(u, 0.04, 0.24)
     for (const { d, s } of doors) d.position.x = s * 1.36 * go
     const k = mix(u, E(u), 0.6)

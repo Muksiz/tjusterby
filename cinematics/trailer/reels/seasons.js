@@ -250,11 +250,12 @@ function year(env, name) {
     ])
   gardens(env, p, name)
   const volvo = node(p)
-  oldCar(volvo, 'volvo', 0x7a1c22, dusk)
+  const car = oldCar(volvo, 'volvo', 0x7a1c22, dusk)
   const quarter = order.indexOf(name)
   return (cam, u, t) => {
     const k = (quarter + u) / 4
     volvo.position.set(-10 + 21 * k, 0.02, 1.5)
+    car.userData.roll(21 * k)
     fall?.(t)
     shot(cam, [1.2 - 1.2 * k, 5 - 0.5 * k, 19 - 3 * k], [0, 2.4, -17], 40)
   }

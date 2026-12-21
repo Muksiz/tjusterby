@@ -34,12 +34,12 @@ to the nearest frame. Times below are elapsed film times in seconds.
 | 55.08 | chamber, clip | Push into the council's still life, then a one-beat glimpse of the paperclip |
 | 59.83 | styrelse | Through the doors to thirteen empty chairs under Näste's logo |
 | 64.58 | eagle, convoy | From the side of Eagle S to the line of Näste lorries on the road |
-| 70.67 | carpark, skerries | Kungsporten in the rain as the verse begins, then a sailboat in the skerries |
+| 70.67 | carpark, skerries | Kungsporten in a light drizzle as the verse begins, then a sailboat in the skerries |
 | 77.42 | solbad, inlet | Across the garden pool towards the house, then the empty boat on the inlet |
 | 84.17 | radiogupi | The camera climbs the radio mast at sunset |
 | 87.58 | spring … snowbound | The Volvo drives past the houses through four seasons in eight beats |
 | 92.96 | drift | The chorus opens on the convertible, then the view across the water to Sköldvik |
-| 98.38 | simhall | Through Borgå simhall's lobby towards the moonlit pool |
+| 98.38 | simhall | Through Borgå simhall's lobby towards the moonlit pool and woodland path |
 | 103.13 | reef | Underwater in drowned Hammars |
 | 106.50 | cruise | Raggare under the blood moon |
 | 109.21 | googol | The driver raises his hand as the data centre sign passes the window |
@@ -62,12 +62,14 @@ to WebGL for `aurora` and `nightrun` (not in the cut), the last driven by `src/w
 `reels/night745.js` is the game's intro (`src/film/`) as a set: the land, roads, houses, trees and the sign come from
 `art/night745.json`, which `bake/night745.js` writes from the real map and `src/film/route.js`
 (`bun cinematics/trailer/bake/night745.js`; run it again when the intro's route or shots change). `art/night745.js` works out the
-car's pose and the five shots' cameras from it as `src/film/main.js` does, with three changes: the shots are trimmed
+car's pose and the five shots' cameras. The shots are trimmed
 (`TRIM`), the sign's shot holds on the corner without pushing in on the sign, and Kungsvägen is a crane shot gliding
 behind and above the car instead of the game's chase. It looks like the game's intro: a deep blue sky with stars and a
 big moon, bright moonlit snow with the game's crust of cracks, the roads under packed snow (grey wheel tracks on the
-asphalt, brown ruts on the gravel), the game's broadleaf crowns (`src/assets/nature/tree.js`) and the intro film's
-spruces with snow on their tiers (`cinematics/intro`'s `gfx/forest.js`), its road's bumps and its car lights (`gfx/car.js`).
+asphalt, brown ruts on the gravel) and the intro film's snow-covered spruces. `art/snowRoads.js` blends the
+approaches to each junction on one continuous mesh. It also supplies contact heights for the wheels and snow spray.
+`art/oldcars.js` splits the Volvo's wheel shapes by axle. The two throttle bursts in `art/night745.js` drive the slide,
+rear wheel spin, spray and engine revs together, all sampled from the distance along the route.
 Beyond what the game can afford: moon shadows from every tree, house and the car (a 4096 map that follows the car, its
 light from higher than the moon so the shadows don't lie 20 m long), the crust worked out per pixel, and glints, single
 crystals flashing in the moonlight and the headlamps (`crusted()`). `sound.js` renders the drive's sound
@@ -80,7 +82,9 @@ as the engine seizes, the recording fades and the diesel comes up, so the seizur
 
 ```sh
 python3 cinematics/trailer/bake/dieselaudio.py <idle.wav> <revs.wav>
-``` `art/port.js` builds the refinery, pier
+```
+
+`art/port.js` builds the refinery, pier
 and ship for the sea views; `art/skoldvik.js` is the game's own Sköldvik (`src/world/places.js`) for the view from the bridge. `art/convoy.js` splits
 the game's tanker geometry into body and axle batches. If the Tinkercad export changes, check the
 shape numbers and axle centres there. `reels/afterHours.js` holds the new interiors, roof and night shots.

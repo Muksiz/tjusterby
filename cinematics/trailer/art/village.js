@@ -51,8 +51,10 @@ function fittings(h, w, d, eave, rise) {
       for (const y of [1, 2.4]) slab(h, iron, x, y, z, 0.14, 0.035, 0.14)
     }
   const top = eave + rise
-  rod(h, steel, 0.02, [-0.5, top - 0.3, 1.8], [-0.5, top + 1.5, 1.8])
-  for (let i = 0; i < 6; i++) rod(h, steel, 0.01, [-0.75 + i * 0.01, top + 0.6 + i * 0.16, 1.8], [-0.25 - i * 0.01, top + 0.6 + i * 0.16, 1.8])
+  const aerial = node(h)
+  aerial.name = 'aerial'
+  rod(aerial, steel, 0.02, [-0.5, top - 0.3, 1.8], [-0.5, top + 1.5, 1.8])
+  for (let i = 0; i < 6; i++) rod(aerial, steel, 0.01, [-0.75 + i * 0.01, top + 0.6 + i * 0.16, 1.8], [-0.25 - i * 0.01, top + 0.6 + i * 0.16, 1.8])
   drum(h, finish(0x4a5a3c, 0.6, 0.3), w / 2 + 0.5, 0.45, -d / 2 + 0.5, 0.34, 0.9)
   for (const y of [0.15, 0.75]) drum(h, iron, w / 2 + 0.5, y, -d / 2 + 0.5, 0.355, 0.04)
   slab(h, iron, w / 2 + 0.1, 2.5, 1.6, 0.14, 0.04, 0.04)

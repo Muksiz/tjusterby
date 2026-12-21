@@ -59,9 +59,11 @@ async function drive() {
     clock = f
     const F = driveFrame(f)
     if (!F.broke) {
-      const load = loadAt(F.td), level = Math.min(1, 13 / Math.max(6, F.dist))
-      diesel.set(F.rpm, load, level)
-      engine.set(F.rpm, load, level, f)
+      // The throttle opens as the rear wheels break loose, before road speed rises.
+      const load = Math.max(loadAt(F.td), F.power), level = Math.min(1, 13 / Math.max(6, F.dist))
+      const rpm = F.rpm + 1000 * F.power
+      diesel.set(rpm, load, level)
+      engine.set(rpm, load, level, f)
     } else if (!broke) {
       broke = true
       diesel.seize()

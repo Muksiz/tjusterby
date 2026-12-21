@@ -161,12 +161,12 @@ export function harbourGull(p, size) {
   })
   return {
     bird,
-    fly(t) {
+    fly(t, effort = 1) {
       const phase = t * 5.91
-      const flap = 0.34 + 0.32 * cos(0.916 * t)
+      const flap = effort * (0.34 + 0.32 * cos(0.916 * t))
       for (const { pivot, hand, side } of wings) {
         pivot.rotation.x = -side * (0.119 + flap * sin(phase))
-        hand.rotation.x = side * (0.33 + 0.36 * sin(phase - 1.026))
+        hand.rotation.x = side * (0.33 + effort * 0.36 * sin(phase - 1.026))
       }
     },
   }

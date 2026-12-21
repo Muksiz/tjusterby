@@ -194,21 +194,21 @@ and ffmpeg. In the browser, `capture.js` loads only the selected scene, then str
 The standalone intro also has a live player, its own assets and arm diagnostics. It remains separate from the game.
 
 The [summer trailer](../cinematics/trailer/README.md) shares the intro's sky, car, driver, post-processing,
-seeded noise and WAV encoder. `trailer/film.js` maps the two forest excerpts to the original animation clock
-and snaps picture cues to 24 fps on a 0.67645-second beat grid. `trailer/main.js` draws the opening credit and closing title, builds a sky reflection per set and applies
+seeded noise and WAV encoder. `trailer/film.js` snaps picture cues to 24 fps on a 0.67645-second beat grid. `trailer/main.js` draws the opening credit and closing title, builds a sky reflection per set and applies
 depth of field and grading. `trailer/reels/index.js` dispatches each cut by name
 to a scene builder. Short inserts reuse a slice of a named scene or a framed painting from `art/gallery.js`.
 The builder constructs its set once and poses it from absolute time, so the review
 tools can seek directly to a pose. The film's own meshes, procedural surfaces, camera moves
-and weather live in `trailer/art/`. The bridge and sea shots share `art/port.js`. The convoy uses the
+and weather live in `trailer/art/`. The bridge looks across a sloping shore at the game refinery in `art/skoldvik.js`. The convoy uses the
 game’s tanker meshes with independently rotating axles in `art/convoy.js`. The cast shares
 the head from `intro/gfx/driver.js`. The driver uses `art/driverHand.js` for the grip and gesture.
 `art/players.js` poses the other characters with hands from `art/toonHand.js`, and
 `art/ocean.js` holds the underwater shaders and animals. `trailer/sound.js` decodes the optional external score at 48 kHz,
 then plays *The Boys of Summer* from sample zero after the game's intro, which the trailer opens with: its first title card,
 then `reels/night745.js` rebuilds the 745's drive as a WebGL set from land, roads and houses that `trailer/bake/night745.js`
-takes from the map and `src/film/route.js` (`art/night745.json`), with the cameras of `src/film/main.js`
-(`art/night745.js`), and a recorded Volvo D24 (`engine745.js`, a bank of loops played like `src/enginesound.js`'s, from
+takes from the map and `src/film/route.js` (`art/night745.json`). `art/snowRoads.js` combines the ploughed roads and
+surrounding ground into one mesh. `art/night745.js` controls the cameras, the slide, the rear axle in `art/oldcars.js`
+and the throttle of a recorded Volvo D24 (`engine745.js`, a bank of loops played like `src/enginesound.js`'s, from
 `bake/dieselaudio.py`) over the diesel of `src/film/diesel.js`, both rendered offline on the film's clock (`createDiesel`'s `now`).
 The music starts at 38.50 s and fades over the last 2.5 seconds of the 2:05.46 cut, during the instrumental break after the first chorus.
 

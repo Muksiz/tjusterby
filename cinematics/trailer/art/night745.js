@@ -127,6 +127,23 @@ function chaseHeading(S, td) {
   }
 }
 
+// Two short bursts of throttle on the right turns. Integrating a sine-squared
+// pulse gives the extra distance spun by the rear tyres, even when seeking.
+const slides = [
+  { start: 503.5, length: 9, extra: 11 },
+  { start: 639.5, length: 6.8, extra: 8 },
+]
+function slideAt(s) {
+  let slip = 0, power = 0
+  for (const turn of slides) {
+    const u = Math.max(0, Math.min(1, (s - turn.start) / turn.length))
+    const phase = 2 * Math.PI * u
+    slip += turn.extra * (u - Math.sin(phase) / (2 * Math.PI))
+    power += (1 - Math.cos(phase)) / 2
+  }
+  return { slip, power }
+}
+
 // The drive at film time f (seconds since the first shot): the shot, the drive's own time, the car's pose, the camera
 // (eye and the point it looks at), how far it is from the car, and how far the picture has faded up from black.
 export function driveFrame(f) {
@@ -139,10 +156,15 @@ export function driveFrame(f) {
   const front = routeAt(s + AXLE), rear = routeAt(s - AXLE)
   const shake = shudder(td)
   // (right of the middle, in its lane: right of a heading (hx, hz) is (-hz, hx))
-  const lane = laneAt(s)
+  // Open the line a little on entry, then pivot about the front wheels as the tail slides out.
+  const { power, slip } = slideAt(s)
+  const lane = laneAt(s) * (1 - 0.46 * power)
   p.x -= p.hz * lane
   p.z += p.hx * lane
   const car = { x: p.x, y: (front.y + rear.y) / 2, z: p.z, yaw: Math.atan2(-p.hz, p.hx), pitch: Math.atan2(front.y - rear.y, 2 * AXLE) + shake.pitch, roll: shake.roll }
+  car.yaw -= 0.25 * power
+  car.x += AXLE * (p.hx - Math.cos(car.yaw))
+  car.z += AXLE * (p.hz + Math.sin(car.yaw))
   const target = [p.x, p.y + 1, p.z]
   let eye, look = target, dist
   if (S.sign) {
@@ -176,5 +198,5 @@ export function driveFrame(f) {
     dist = Math.max(8.2, S.chase.dist)
     eye = [target[0] + dist * Math.sin(phi) * Math.sin(theta), target[1] + dist * Math.cos(phi), target[2] + dist * Math.sin(phi) * Math.cos(theta)]
   }
-  return { shot: S.name, td, s, v, rpm, car, eye, look, dist, broke: td >= data.breakAt, since: td - data.breakAt, veil: Math.min(1, Math.max(0, 1 - f / FADE_IN)) }
+  return { shot: S.name, td, s, v, rpm, power, slip, car, eye, look, dist, broke: td >= data.breakAt, since: td - data.breakAt, veil: Math.min(1, Math.max(0, 1 - f / FADE_IN)) }
 }

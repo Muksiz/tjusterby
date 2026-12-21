@@ -295,7 +295,7 @@ function feast(p, env) {
   env.tick.push(flock(p, [0, 6.5, -26], 7, { radius: 6, color: 0x2a2a2c, size: 0.28 }))
 }
 
-function carpark(p, env) {
+function carpark(p) {
   const rand = rng(44)
   // one more car, left across two bays at a slant by someone in a hurry (the scene's own is parked properly). Nothing
   // stands in front of the stores, as in the game
@@ -305,7 +305,6 @@ function carpark(p, env) {
   // manholes and grit
   for (let i = 0; i < 9; i++) drum(p, iron, -18 + rand() * 36, 0.031, -12 + rand() * 24, 0.34, 0.006)
   stones(p, [-24, 24, -19, 16], 700, { r: 0.018, color: 0x55565a, y: 0.02 })
-  env.tick.push(flock(p, [2, 9, -18], 5, { radius: 8, size: 0.35 }))
 }
 
 function cruise(p, env) {

@@ -98,7 +98,7 @@ function cathedral(p) {
   porch.rotation.y = PI / 2
   gabled(porch, white, 7, 4, 6, 5.5, slate)
   // the bell tower as the game has it (src/assets/buildings/cathedral.js): whitewashed stone, the wooden bell storey,
-  // copper roof, clock lantern and weathercock, scaled to the model's tower
+  // copper roof, clock lantern and a gilded cross, scaled to the model's tower
   const b = node(p, 70, height(70, -14), -14)
   b.scale.setScalar(0.72)
   b.add(forFilm(bellTowerModel(), { shadows: true }))
