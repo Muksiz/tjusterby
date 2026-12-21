@@ -31,7 +31,7 @@ export function outdoorFinish(material, house = false) {
       diffuseColor.rgb.assign(mix(diffuseColor.rgb, vec3(.8, .87, .95), top.mul(snow)))
     },
   }
-  material.roughnessNode = wet.mul(top).mul(-.47).add(material.roughness)
+  material.roughnessNode = wet.mul(top).mul(-.47).add(material.surfaceRough ?? material.roughness).max(.05)
   return climate => {
     snow.value = climate.winter
     wet.value = climate.wet * (1 - climate.winter)

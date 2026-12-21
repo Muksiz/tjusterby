@@ -1,118 +1,597 @@
-// Richly decorated Scandinavian interior for the player's starting A-frame home:
-// - Wide comfy king bed with the Toyota Supra oil painting (public/art/bluesupra.jpg) mounted prominently above it
-// - Woven indoor hammock (hängmatta) suspended right beneath the big sunlit roof skylights
-// - Open matte-sage Nordic kitchen with oak counters, appliances, shelves & cozy dining nook
-// - Plush TV lounge with glowing TV screen, vinyl record player, woven rug & flickering cast-iron wood stove
-// - Tiled bathroom with toilet, vanity, walk-in glass shower & authentic pale-aspen Finnish sauna (kiuas + löyly steam!)
-// - Abundant indoor plants: monstera, fiddle-leaf fig, hanging macramé planters, trailing pothos, ferns & herbs.
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { spanPart, contactShadows } from './finish.js'
+// The rooms of the player's A-frame, furnished piece by piece (issues #416, #425): the bedroom under the Supra
+// painting, the lounge with its wood stove, the hall, the kitchen and the table. wetrooms.js has the bathroom and the
+// sauna, greenery.js the plants. Everything solid is one mesh, everything that lets light through another.
 import * as THREE from 'three/webgpu'
+import { Fn, mix, positionLocal, renderGroup, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
+import { contactShadows } from './finish.js'
+import { fern, fig, herb, branches, monstera, pothos, snake } from './greenery.js'
+import { bevel, cloth, drum, frame, join, orb, piece, pillow, pipe, ring, rod, slab, soft, spread, startPieces, turned, underRoof } from './pieces.js'
+import { createSurfaces } from './surfaces.js'
+import { furnishWetRooms } from './wetrooms.js'
 import { HOME_LAYOUT } from '../../world/homeplan.js'
-import { standardMat } from '../../world/material.js'
-import { part, merge, box, cyl, cone, ball } from '../../world/kit.js'
+import { rng } from '../../world/geo.js'
 
-const cushion = (w, h, d) => new RoundedBoxGeometry(w, h, d, 2, .085).translate(0, h / 2, 0)
+const OAK = 0xc4965f, OAK_DARK = 0x86603c, WALNUT = 0x6b4730
+const SAGE = 0x7f967f, SAGE_DARK = 0x5d7562
+const CREAM = 0xefe7d8, LINEN = 0xe2d8c5, TERRA = 0xc0643f, OCHRE = 0xd29c3e
+const IRON = 0x2b2d30, CHROME = 0xd3d8db, BRASS = 0xcfa456, COPPER = 0xc67a4e, CERAMIC = 0xf3f1ea
+const BOOKS = [TERRA, 0x3b5c72, OCHRE, SAGE_DARK, 0x8a4236, CREAM, 0x4c6b58, 0x7a5a70, 0x2f3f52, 0xb9a27c]
 
-const OAK = 0xba8e5c
-const OAK_DARK = 0x825a36
-const WALNUT = 0x5c3c26
-const SAGE = 0x738a76
-const SAGE_DARK = 0x4c6252
-const CREAM = 0xf4eee2
-const LINEN = 0xe9e1d2
-const TERRA = 0xc66947
-const OCHRE = 0xd9a448
-const CHARCOAL = 0x2a2d30
-const CHROME = 0xcfd6da
-const BRASS = 0xd4ad5a
-const CERAMIC = 0xf6f6f3
-const POT_TERRA = 0xb96444
-const POT_CREAM = 0xe8dfd0
-const BASKET = 0xc8a46e
-const LEAF_DEEP = 0x2c5c34
-const LEAF_MID = 0x427c44
-const LEAF_BRIGHT = 0x5f9a52
-const SAUNA_WOOD = 0xdcb580
+const F = HOME_LAYOUT.house.floorY
+const HALF = Math.PI / 2
 
-// Procedural lush potted plant helper (monstera, fiddle-leaf, fern, snake plant, trailing pothos)
-function addPottedPlant(parts, x, y, z, style = 'monstera', scale = 1) {
-  const s = scale
-  if (style === 'monstera') {
-    // Woven seagrass basket & soil
-    parts.push(part(cyl(0.24 * s, 0.19 * s, 0.34 * s, 12), BASKET, { x, y, z }))
-    parts.push(part(cyl(0.21 * s, 0.21 * s, 0.03 * s, 10), 0x433022, { x, y: y + 0.31 * s, z }))
-    // Broad sculpted radiating monstera leaves on arched stems
-    for (let i = 0; i < 9; i++) {
-      const a = i * 2.39996 + x * 3
-      const h = (0.55 + (i % 3) * 0.22) * s
-      const r = (0.28 + (i % 3) * 0.12) * s
-      const lx = x + Math.cos(a) * r, lz = z + Math.sin(a) * r
-      parts.push(part(cyl(0.012 * s, 0.016 * s, h, 5), LEAF_DEEP, {
-        x: x + Math.cos(a) * r * 0.35, y: y + 0.28 * s, z: z + Math.sin(a) * r * 0.35,
-        rx: Math.sin(a) * 0.35, rz: -Math.cos(a) * 0.35,
-      }))
-      parts.push(part(ball(0.17 * s, 1), i % 2 ? LEAF_DEEP : LEAF_MID, {
-        x: lx, y: y + 0.24 * s + h * 0.82, z: lz, sx: 1.25, sy: 0.18, sz: 0.95, ry: -a, rz: 0.28,
-      }))
-    }
-  } else if (style === 'fig') {
-    // Tall architectural fiddle-leaf fig in cream ceramic pot
-    parts.push(part(cyl(0.22 * s, 0.17 * s, 0.36 * s, 12), POT_CREAM, { x, y, z }))
-    parts.push(part(cyl(0.032 * s, 0.045 * s, 1.35 * s, 7), 0x694d36, { x, y: y + 0.3 * s, z }))
-    for (let i = 0; i < 12; i++) {
-      const a = i * 2.4 + z * 2
-      const ly = y + (0.78 + i * 0.09) * s
-      const r = (0.22 + (1 - i / 14) * 0.16) * s
-      parts.push(spanPart([x, ly - .16 * s, z], [x + Math.cos(a) * r, ly, z + Math.sin(a) * r], .009 * s, LEAF_DEEP))
-      parts.push(part(ball(0.15 * s, 1), i % 3 === 0 ? LEAF_BRIGHT : LEAF_MID, {
-        x: x + Math.cos(a) * r, y: ly, z: z + Math.sin(a) * r, sx: 1.2, sy: 0.2, sz: 0.85, ry: -a, rz: 0.35,
-      }))
-    }
-  } else if (style === 'snake') {
-    // Upright architectural snake plant in terracotta pot
-    parts.push(part(cyl(0.17 * s, 0.13 * s, 0.26 * s, 10), POT_TERRA, { x, y, z }))
-    for (let i = 0; i < 8; i++) {
-      const a = i * 0.82
-      const h = (0.48 + (i % 3) * 0.14) * s
-      parts.push(part(box(0.07 * s, h, 0.016 * s), i % 2 ? LEAF_MID : LEAF_BRIGHT, {
-        x: x + Math.cos(a) * 0.06 * s, y: y + 0.24 * s, z: z + Math.sin(a) * 0.06 * s,
-        ry: a, rx: 0.12,
-      }))
-    }
-  } else if (style === 'hanging') {
-    // Hanging macramé planter suspended by cords with trailing ivy vines
-    const hook = [x, y + .56 * s, z]
-    for (let i = 0; i < 3; i++) {
-      const a = i * Math.PI * 2 / 3
-      parts.push(spanPart([x + Math.cos(a) * .15 * s, y + .12 * s, z + Math.sin(a) * .15 * s], hook, .008, LINEN))
-    }
-    parts.push(spanPart(hook, [Math.sign(x) * 1.65, 4.52, z], .008, LINEN))
-    parts.push(part(cyl(0.16 * s, 0.11 * s, 0.18 * s, 10), POT_CREAM, { x, y, z }))
-    for (let i = 0; i < 7; i++) {
-      const a = i * 0.9
-      const drop = (0.35 + (i % 3) * 0.22) * s
-      parts.push(spanPart([x + Math.cos(a) * .14 * s, y + .15 * s, z + Math.sin(a) * .14 * s],
-        [x + Math.cos(a) * .22 * s, y + .15 * s - drop, z + Math.sin(a) * .22 * s], .007, LEAF_DEEP))
-      for (let k = 0; k < 8; k++) {
-        const t = k / 7
-        parts.push(part(ball(0.055 * s, 0), k % 2 ? LEAF_BRIGHT : LEAF_MID, {
-          x: x + Math.cos(a) * (0.14 + t * 0.08) * s, y: y + 0.15 * s - t * drop, z: z + Math.sin(a) * (0.14 + t * 0.08) * s,
-          sy: .62, sx: 1.3, rz: a + t,
-        }))
-      }
-    }
-  } else {
-    // Small tabletop fern / herb pot
-    parts.push(part(cyl(0.12 * s, 0.09 * s, 0.14 * s, 10), POT_TERRA, { x, y, z }))
-    for (let i = 0; i < 7; i++) {
-      const a = i * 0.92
-      parts.push(part(ball(0.09 * s, 0), i % 2 ? LEAF_BRIGHT : LEAF_MID, {
-        x: x + Math.cos(a) * 0.09 * s, y: y + 0.19 * s + (i % 2) * 0.04 * s, z: z + Math.sin(a) * 0.09 * s,
-        sx: 1.2, sy: 0.35, sz: 0.8, ry: -a,
-      }))
+// the rows of things the rooms are made of
+function lists() {
+  const o = { parts: [], leaves: [], glass: [], glow: [] }
+  o.add = (geo, color, xf, surf, opts) => { o.parts.push(piece(geo, color, xf, surf, opts)) }
+  o.pane = (geo, color, xf) => { o.glass.push(piece(geo, color, xf, 'plain', { rough: .05 })) }
+  o.lit = (geo, color, xf) => { o.glow.push(piece(geo, color, xf)) }
+  return o
+}
+// a cup, bowl or vase from its outline, hollow
+export const vessel = (outer, wall = .004, seg = 24) => turned([...outer, ...outer.slice().reverse().map(([r, y], i) => [Math.max(0, r - wall), i === outer.length - 1 ? y + wall : y])], seg)
+export const cupShape = (r, h) => vessel([[0, 0], [r * .82, 0], [r * .96, h * .12], [r, h * .55], [r, h]], .0035, 20)
+export function mug(o, x, y, z, color, a = 0, r = .041) {
+  o.add(cupShape(r, .092), color, { x, y, z }, 'plain', { rough: .28 })
+  o.add(drum(r * .92, r * .92, .002, 16), 0x3a2217, { x, y: y + .078, z }, 'plain', { rough: .12 })
+  o.add(new THREE.TorusGeometry(.027, .0055, 7, 14, Math.PI).rotateZ(-HALF), color, { x: x + Math.cos(a) * r * .95, y: y + .048, z: z - Math.sin(a) * r * .95, ry: a }, 'plain', { rough: .28 })
+}
+function book(o, x, y, z, w, h, d, color, xf = {}) {
+  // lying: covers and a block of pages
+  o.add(bevel(w, h, d, .002), color, { x, y, z, ...xf }, 'weave', { rough: .7, relief: .5 })
+  o.add(slab(w * .98, h * .7, d * .97), 0xf1e9d8, { x: x + w * .015 * Math.cos(xf.ry ?? 0), y: y + h * .15, z: z - w * .015 * Math.sin(xf.ry ?? 0), ...xf }, 'rough', { relief: .3, grain: 'z' })
+}
+// a row of standing books along z from za, their spines at x facing dir
+function shelfOfBooks(o, x, y, za, zb, dir, seed, tall = .24) {
+  const r = rng(seed)
+  for (let z = za; z < zb;) {
+    const t = r.range(.016, .042), h = tall * r.range(.72, 1), d = r.range(.12, .165), lean = r() < .07 ? .16 : 0
+    if (z + t > zb) break
+    const color = BOOKS[Math.floor(r() * BOOKS.length)]
+    o.add(bevel(d, h, t * .94, .003), color, { x: x - dir * d / 2, y, z: z + t / 2 + lean * h / 2, rx: lean }, 'weave', { rough: .62, relief: .4 })
+    if (r() < .6) for (const k of [.16, .8]) o.add(slab(.002, .008, t * .8), r() < .5 ? BRASS : CREAM, { x: x + dir * .0006, y: y + h * k, z: z + t / 2 }, 'plain')
+    z += t + lean * h
+  }
+}
+
+// ---------- the bedroom ----------
+function bedroom(o) {
+  const { bed, painting, dogBed, bowl } = HOME_LAYOUT, { add } = o, { x: bx, z: bz, w, d } = bed, r = rng(31)
+  // a sheepskin by the bed: a ragged outline, higher in the middle
+  add(cloth(14, 20, (u, v) => {
+    const a = u * 2 - 1, b = v * 2 - 1, wide = .36 * (1 + .12 * Math.sin(b * 5) - .3 * b * b * b * b) + .02 * Math.sin(b * 31)
+    return [bx - w / 2 - .52 + a * wide, F + .006 + .032 * (1 - a * a) * (1 - b ** 4), bz + .5 + b * .62 + .03 * Math.sin(a * 9)]
+  }), 0xf3ecdf, {}, 'wool', { relief: 2.4, scale: .6 })
+  // the frame: side boards on tapered legs, a slatted headboard with a softened rail
+  for (const s of [-1, 1]) add(bevel(.04, .19, d + .08, .008), OAK, { x: bx + s * (w / 2 + .03), y: F + .15, z: bz }, 'wood')
+  add(bevel(w + .1, .19, .04, .008), OAK, { x: bx, y: F + .15, z: bz + d / 2 + .03 }, 'wood')
+  add(slab(w, .03, d), OAK_DARK, { x: bx, y: F + .2, z: bz }, 'wood')
+  for (const s of [-1, 1]) for (const t of [-1, 1]) add(drum(.032, .022, .17, 12), OAK_DARK, { x: bx + s * (w / 2 - .02), y: F, z: bz + t * (d / 2 - .05) }, 'wood')
+  const hz = bz - d / 2 - .02
+  add(soft(w + .16, .075, .05, .022), OAK, { x: bx, y: F + 1.1, z: hz }, 'wood')
+  add(bevel(w + .06, .06, .035), OAK, { x: bx, y: F + .42, z: hz }, 'wood')
+  for (let i = 0; i <= 17; i++) add(bevel(i % 17 ? .034 : .055, i % 17 ? .66 : 1.12, i % 17 ? .022 : .045, .007), OAK, { x: bx - w / 2 + i * w / 17, y: F + (i % 17 ? .45 : 0), z: hz }, 'wood')
+  add(slab(w + .02, .9, .012), OAK_DARK, { x: bx, y: F + .2, z: hz - .016 }, 'wood')
+  // mattress, sheet, and a duvet that has been slept under
+  add(soft(w - .04, .22, d - .04, .06), 0xf4f0e8, { x: bx, y: F + .23, z: bz }, 'weave', { relief: .5 })
+  const top = F + .47, wrinkle = (p, q) => .011 * Math.sin(p * 7 + q * 3) + .008 * Math.sin(p * 3 - q * 9 + 1.7) + .006 * Math.sin(p * 17 + q * 5)
+  const drape = (z0, z1, over, y, hang, lift = 1) => (u, v) => {
+    const half = w / 2 + .02, all = half + hang, p = (u * 2 - 1) * all, q = z0 + (z1 - z0) * v, out = Math.max(0, Math.abs(p) - half + .05)
+    const fall = Math.min(1, out / .1), side = Math.sign(p), foot = Math.max(0, q - (bz + d / 2 - .06)), down = Math.max(0, out - .05), droop = foot > 0 ? Math.min(foot, .4) : 0
+    const x = out ? side * (half - .05 + .075 * Math.sin(fall * HALF) + .016 * Math.sin(q * 13 + side)) : p
+    return [bx + x + side * (y - top) * (out ? .6 : 0), y + wrinkle(p, q) * lift - (1 - Math.cos(fall * HALF)) * .06 - Math.max(down, droop * .9) + over * Math.sin(v * Math.PI) * .02, Math.min(q, bz + d / 2 + .035 + .012 * Math.sin(p * 11)) ]
+  }
+  add(cloth(34, 30, drape(bz - .48, bz + d / 2 + .26, 1, top + .035, .24), .02), 0xf6f2ea, {}, 'weave', { relief: .7 })
+  add(cloth(34, 6, drape(bz - .62, bz - .3, 2, top + .052, .2), .02), SAGE, {}, 'weave', { relief: .7 })
+  add(cloth(34, 10, drape(bz + .34, bz + .86, 0, top + .068, .33), .012), TERRA, {}, 'wool', { relief: 1.1 })
+  // the throw's tassels
+  for (const s of [-1, 1]) for (let i = 0; i < 22; i++) { const z = bz + .35 + i * .0235; add(rod([bx + s * (w / 2 + .05), top - .25, z], [bx + s * (w / 2 + .052), top - .325, z + r.range(-.006, .006)], .0028, 4), TERRA, {}, 'wool') }
+  for (const s of [-1, 1]) {
+    add(pillow(.78, .5, .2, 12), 0xf8f5ee, { x: bx + s * .47, y: top - .01, z: bz - .85, rx: .55, rz: s * .03 }, 'weave', { relief: .6 })
+    add(pillow(.68, .44, .19, 12), s < 0 ? LINEN : 0xf8f5ee, { x: bx + s * .44, y: top + .05, z: bz - .66, rx: .8, ry: s * .08 }, 'weave', { relief: .6 })
+  }
+  add(pillow(.52, .32, .16, 12), 0x8a5a44, { x: bx + .03, y: top + .04, z: bz - .42, rx: .95, ry: -.1 }, 'wool', { relief: .9 })
+  // nightstands: a drawer over an open shelf
+  for (const s of [-1, 1]) {
+    const x = s < 0 ? 1.4 : 3.86, z = -5.36, nw = s < 0 ? .34 : .42
+    for (const y of [0, .16, .47]) add(bevel(nw, .025, .36), OAK, { x, y: F + .05 + y, z }, 'wood', { grain: 'x' })
+    for (const k of [-1, 1]) add(bevel(.022, .44, .36), OAK, { x: x + k * (nw / 2 - .011), y: F + .06, z }, 'wood')
+    for (const k of [-1, 1]) for (const l of [-1, 1]) add(drum(.014, .01, .07, 8), OAK_DARK, { x: x + k * (nw / 2 - .04), y: F, z: z + l * .14 }, 'wood')
+    add(bevel(nw - .055, .14, .02, .005), 0xcfa26a, { x, y: F + .355, z: z + .175 }, 'wood', { grain: 'x' })
+    add(slab(nw - .05, .15, .01), 0x4a3524, { x, y: F + .35, z: z + .16 }, 'plain')
+    add(orb(.011, 2), BRASS, { x, y: F + .425, z: z + .195 }, 'brushed')
+    const y = F + .545
+    add(turned([[0, 0], [.05, 0], [.055, .01], [.07, .06], [.062, .12], [.02, .17], [.012, .2], [0, .2]], 26), s < 0 ? 0xe4d6bd : SAGE_DARK, { x: x - s * .03, y, z: z - .06 }, 'plain', { rough: .3 })
+    o.lit(turned([[.125, .19], [.085, .36]], 26), 0xffefd0, { x: x - s * .03, y, z: z - .06 })
+    book(o, x + s * .02, F + .235, z, nw * .55, .03, .2, s < 0 ? 0x3b5870 : 0x8c3b2e, { ry: .1 })
+    book(o, x + s * .02, F + .265, z, nw * .5, .022, .18, OCHRE, { ry: -.12 })
+    if (s < 0) o.pane(cupShape(.03, .1), 0xe4f2f5, { x: x - .09, y, z: z + .1 })
+    else { add(drum(.045, .045, .035, 20), BRASS, { x: x + .1, y: y + .012, z: z + .08, rx: HALF - .2 }, 'brushed'); add(drum(.038, .038, .002, 20), CREAM, { x: x + .1, y: y + .018, z: z + .116, rx: HALF - .2 }) }
+  }
+  // the dresser along the low wall: six drawers with shadow gaps
+  const X = 4.27, Z = -2.25
+  add(bevel(.5, .66, 1.4, .008), OAK, { x: X, y: F + .12, z: Z }, 'wood')
+  add(soft(.54, .03, 1.46, .012), 0xcfa26a, { x: X, y: F + .78, z: Z }, 'wood')
+  for (const k of [-1, 1]) for (const l of [-1, 1]) add(drum(.024, .016, .13, 10), OAK_DARK, { x: X + k * .19, y: F, z: Z + l * .62 }, 'wood')
+  for (let i = 0; i < 3; i++) for (const k of [-1, 1]) {
+    const y = F + .15 + i * .208, z = Z + k * .345
+    add(slab(.004, .2, .67), 0x3f2c1d, { x: X - .251, y, z }, 'plain'); add(bevel(.022, .19, .66, .006), 0xcb9c64, { x: X - .262, y: y + .005, z }, 'wood')
+    for (const m of [-1, 1]) add(orb(.013, 2), BRASS, { x: X - .285, y: y + .1, z: z + m * .17 }, 'brushed')
+  }
+  add(vessel([[0, 0], [.05, 0], [.085, .06], [.08, .13], [.035, .19], [.032, .23], [.042, .25]], .004, 26), 0x9db0a2, { x: X, y: F + .81, z: Z - .45 }, 'plain', { rough: .35 })
+  branches(o.parts, o.leaves, X, F + 1.0, Z - .45, .45, 12)
+  o.parts.push(...frame(.2, .26, .02, .016, OAK_DARK, { x: X + .1, y: F + .945, z: Z + .3, ry: -HALF + .3, rx: 0 }))
+  add(slab(.17, .23, .004), 0x8fa9b5, { x: X + .1, y: F + .83, z: Z + .3, ry: -HALF + .3 }, 'plain')
+  add(vessel([[0, 0], [.07, .004], [.09, .022]], .003), BRASS, { x: X - .05, y: F + .81, z: Z + .02 }, 'brushed')
+
+  // the Supra painting in its stepped walnut and gilt frame, a brass light over it
+  const { x: px, y: py, z: pz, w: pw, h: ph } = painting
+  for (const [grow, t, depth, color, surf, rough] of [[.17, .05, .034, WALNUT, 'wood', .35], [.09, .028, .05, 0x5a3a26, 'wood', .35], [.04, .022, .04, BRASS, 'brushed', .28]]) {
+    o.parts.push(...frame(pw + grow, ph + grow, t, depth, color, { x: px, y: py, z: pz + depth / 2 - .02 }, surf, { rough }, .007))
+  }
+  add(rod([px - .32, py + ph / 2 + .13, pz + .21], [px + .32, py + ph / 2 + .13, pz + .21], .017, 14), BRASS, {}, 'brushed')
+  add(pipe([[px, py + ph / 2 + .06, pz], [px, py + ph / 2 + .19, pz + .05], [px, py + ph / 2 + .2, pz + .16], [px, py + ph / 2 + .135, pz + .21]], .007, 14, 8), BRASS, {}, 'brushed')
+  o.lit(slab(.58, .006, .014), 0xffe9b5, { x: px, y: py + ph / 2 + .111, z: pz + .208 })
+
+  // the dog's bed: quilted, with a stuffed rim, and its bowl of water on a mat
+  const { x: dx, z: dz } = dogBed
+  add(soft(1.5, .11, .92, .05), 0x51716f, { x: dx, y: F, z: dz }, 'weave')
+  for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) add(pillow(.27, .24, .07, 6), 0x9bb3a8, { x: dx + (i - 2) * .248, y: F + .085, z: dz + (j - 1) * .225 }, 'wool', { relief: .8 })
+  const X1 = .69, Z1 = .4, rim = [[X1, -Z1], [X1, Z1], [-X1, Z1], [-X1, -Z1]].flatMap(([a, b]) => [[a - Math.sign(a) * .1, b], [a, b - Math.sign(b) * .1]])
+  const path = new THREE.CatmullRomCurve3([0, 1, 3, 2, 4, 5, 7, 6].map(i => new THREE.Vector3(dx + rim[i][0], F + .13, dz + rim[i][1])), true, 'catmullrom', .3)
+  add(new THREE.TubeGeometry(path, 60, .078, 12, true), 0x33585c, {}, 'weave')
+  add(soft(.6, .012, .5, .006), 0xb39468, { x: bowl.x, y: F, z: bowl.z }, 'wicker')
+  add(turned([[0, 0], [.19, 0], [.2, .008], [.168, .088], [.158, .092], [.148, .084], [.135, .03], [0, .026]], 32), 0x2a6470, { x: bowl.x, y: F + .012, z: bowl.z }, 'plain', { rough: .22 })
+  add(ring(.163, .006, 32, 8), CREAM, { x: bowl.x, y: F + .101, z: bowl.z }, 'plain', { rough: .25 })
+  add(drum(.145, .145, .002, 28), 0x9cc6d2, { x: bowl.x, y: F + .08, z: bowl.z }, 'plain', { rough: .04, metal: .5 })
+}
+
+// ---------- the lounge ----------
+function lounge(o) {
+  const { add } = o, r = rng(77)
+  // the sofa faces +x, to the television
+  const sx = 1.38, sz = 3.25
+  add(soft(.88, .17, 2.24, .05), SAGE_DARK, { x: sx, y: F + .14, z: sz }, 'weave')
+  for (const a of [-1, 1]) for (const b of [-1, 1]) add(drum(.026, .017, .15, 12), OAK_DARK, { x: sx + a * .36, y: F, z: sz + b * 1.0, rz: a * -.08 }, 'wood')
+  add(soft(.2, .62, 2.24, .085, 4), SAGE_DARK, { x: sx - .35, y: F + .2, z: sz, rz: .06 }, 'weave')
+  for (const a of [-1, 1]) add(soft(.86, .4, .17, .08, 4), SAGE_DARK, { x: sx + .01, y: F + .2, z: sz + a * 1.07 }, 'weave')
+  for (let i = -1; i <= 1; i++) {
+    const z = sz + i * .652
+    add(soft(.68, .17, .645, .062, 4), SAGE, { x: sx + .1, y: F + .295 + (i ? 0 : .006), z }, 'weave')
+    // (piping round the seat, a button in each back cushion)
+    const p = [[.4, -.3], [.4, .3], [-.2, .3], [-.2, -.3]].map(([a, b]) => new THREE.Vector3(sx + .06 + a * .93, F + .455, z + b * .97))
+    add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p, true, 'catmullrom', .12), 40, .0055, 5, true), SAGE_DARK, {}, 'weave')
+    add(pillow(.6, .47, .24, 12, .05), SAGE, { x: sx - .27, y: F + .66, z, rz: -HALF + .22, rx: 0, ry: 0, q: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -HALF + .24)).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, HALF, 0))) }, 'weave')
+  }
+  const lean = (yaw, tip) => new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, -HALF + tip, 'YXZ')).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, HALF, 0)))
+  add(pillow(.44, .44, .16, 12), OCHRE, { x: sx - .1, y: F + .64, z: sz + .72, q: lean(-.25, .4) }, 'wool', { relief: .6, scale: .4 })
+  add(pillow(.42, .42, .15, 12), TERRA, { x: sx - .08, y: F + .63, z: sz - .78, q: lean(.3, .42) }, 'weave')
+  add(pillow(.36, .36, .14, 12), CREAM, { x: sx + .04, y: F + .6, z: sz - .6, q: lean(.15, .55) }, 'wool')
+  // a knitted throw over the arm and down its side
+  add(cloth(12, 26, (u, v) => {
+    const s = v * 1.16, z0 = sz + .72, reach = [[0, F + .474, z0], [.24, F + .49, z0 + .24], [.33, F + .625, z0 + .28], [.5, F + .63, z0 + .43], [.6, F + .52, z0 + .465], [1.16, F + .06, z0 + .475]]
+    let k = 0
+    while (k < reach.length - 2 && s > reach[k + 1][0]) k++
+    const a = reach[k], b = reach[k + 1], t = (s - a[0]) / (b[0] - a[0]), wave = .008 * Math.sin(u * 19 + v * 5)
+    return [sx - .02 + (u - .5) * .52 + v * .05, a[1] + (b[1] - a[1]) * t + wave * (1 - Math.min(1, v * 1.2)), a[2] + (b[2] - a[2]) * t + wave * 1.3 * v]
+  }, .012), 0xe9dfcc, {}, 'wool', { relief: 1.8, scale: 1.4 })
+  for (let i = 0; i < 24; i++) { const x = sx - .22 + i * .0225; add(rod([x, F + .07, sz + 1.196], [x + r.range(-.008, .008), F + .012, sz + 1.2], .0032, 4), 0xe9dfcc, {}, 'wool') }
+
+  // the coffee table: a rounded top, a shelf of slats, magazines and small things
+  const tx = 2.7, tz = 3.25, top = F + .43
+  add(soft(.66, .036, 1.22, .016), OAK, { x: tx, y: top - .036, z: tz }, 'wood', { rough: .36 })
+  for (const a of [-1, 1]) for (const b of [-1, 1]) add(rod([tx + a * .27, F, tz + b * .54], [tx + a * .22, top - .03, tz + b * .47], .014, 12, .021), OAK_DARK, {}, 'wood')
+  for (let i = -3; i <= 3; i++) add(bevel(.05, .014, .98, .004), OAK, { x: tx + i * .068, y: F + .16, z: tz }, 'wood')
+  for (const b of [-1, 1]) add(bevel(.46, .022, .03), OAK_DARK, { x: tx, y: F + .14, z: tz + b * .47 }, 'wood')
+  for (let i = 0; i < 4; i++) add(bevel(.21, .008, .28, .002), BOOKS[(i * 3 + 1) % 10], { x: tx + .02 - i * .008, y: F + .174 + i * .008, z: tz + .2, ry: .1 - i * .13 }, 'plain', { rough: .35 })
+  book(o, tx - .03, top, tz + .34, .23, .035, .31, 0x35566d, { ry: .15 })
+  book(o, tx - .02, top + .035, tz + .34, .2, .028, .27, 0xb45a3c, { ry: -.1 })
+  add(turned([[0, 0], [.13, 0], [.15, .016], [.146, .02], [.125, .008], [0, .008]], 32), 0x8a6240, { x: tx + .04, y: top, z: tz - .3 }, 'wood', { rough: .4 })
+  mug(o, tx - .16, top, tz - .02, 0xe8e2d6, 2.4)
+  add(drum(.026, .026, .075, 18), 0xf5ecd8, { x: tx + .08, y: top + .012, z: tz - .28 }, 'plain', { rough: .5 })
+  o.pane(cupShape(.04, .1), 0xf3f8f8, { x: tx + .08, y: top + .01, z: tz - .28 })
+  herb(o.parts, o.leaves, tx - .02, top + .008, tz - .34, .8, 3, 0x6a9468, CREAM)
+  // reading glasses left on the book
+  for (const s of [-1, 1]) { add(new THREE.TorusGeometry(.019, .0017, 6, 18), 0x2b2320, { x: tx - .02 + s * .024, y: top + .083, z: tz + .37, rx: -.25 }, 'plain', { rough: .2 }); add(rod([tx - .02 + s * .042, top + .085, tz + .37], [tx - .02 + s * .03, top + .067, tz + .27], .0014, 4), 0x2b2320, {}, 'plain') }
+
+  // walnut media bench with slatted sliding doors, the television, speakers, the record player
+  const cx = 4.06, cz = 3.25, ct = F + .5
+  add(bevel(.42, .32, 2.3, .008), WALNUT, { x: cx, y: F + .16, z: cz }, 'wood')
+  add(soft(.45, .025, 2.36, .01), WALNUT, { x: cx, y: ct - .025, z: cz }, 'wood', { rough: .34 })
+  for (const a of [-1, 1]) for (const b of [-1, 1]) add(rod([cx + a * .17, F, cz + b * 1.04], [cx + a * .15, F + .17, cz + b * .98], .012, 10, .02), OAK_DARK, {}, 'wood')
+  add(slab(.004, .27, 2.22), 0x21160f, { x: cx - .212, y: F + .185, z: cz }, 'plain')
+  for (let z = -1.09; z < 1.1; z += .0235) if (Math.abs(z) > .36) add(bevel(.018, .27, .0145, .003), 0x7a5237, { x: cx - .222, y: F + .185, z: cz + z }, 'wood')
+  for (const y of [.2, .33]) add(slab(.006, .012, .68), WALNUT, { x: cx - .21, y: F + y, z: cz }, 'wood')
+  add(soft(.24, .055, .42, .008), IRON, { x: cx, y: F + .345, z: cz - .08 }, 'plain', { rough: .3 }); add(soft(.03, .02, .012, .004), 0x9adcf0, { x: cx - .122, y: F + .36, z: cz + .02 }, 'plain')
+  add(soft(.17, .013, .5, .005), 0x24272a, { x: cx, y: ct, z: cz }, 'brushed', { rough: .4 }); add(soft(.03, .1, .16, .01), 0x24272a, { x: cx + .03, y: ct, z: cz }, 'brushed', { rough: .4 })
+  add(soft(.034, .775, 1.35, .009), 0x17191b, { x: cx + .01, y: ct + .075, z: cz }, 'plain', { rough: .3 })
+  add(soft(.05, .4, .8, .02), 0x202326, { x: cx + .035, y: ct + .2, z: cz }, 'plain', { rough: .5 })
+  for (const s of [-1, 1]) {
+    const z = cz + s * .93, fx = cx - .115
+    add(bevel(.2, .33, .19, .008), 0x7a5237, { x: cx - .01, y: ct, z }, 'wood', { rough: .32 }); add(slab(.006, .31, .175), 0x1f2022, { x: fx, y: ct + .01, z }, 'weave')
+    for (const [y, q] of [[.115, .066], [.245, .026]]) {
+      add(turned([[q * .3, 0], [q * .85, .014], [q, .016], [q * 1.12, .012], [q * 1.12, 0]], 26).rotateZ(HALF), 0x2b2d30, { x: fx, y: ct + y, z }, 'plain', { rough: .5 })
+      add(orb(q * .36, 2), y > .2 ? BRASS : 0x35383b, { x: fx - .003, y: ct + y, z, sx: .5 }, 'plain', { rough: .3, metal: y > .2 ? .8 : 0 })
     }
   }
+  // (the record player on the crate's side of the bench, a record on it)
+  const qz = 4.72, qy = F + .43
+  for (const s of [-1, 1]) for (let k = 0; k < 3; k++) add(bevel(.38, .125, .016), OAK, { x: 4.1, y: F + .02 + k * .138, z: qz + s * .2 }, 'rough')
+  for (const s of [-1, 1]) for (let k = 0; k < 3; k++) add(bevel(.016, .125, .4), OAK, { x: 4.1 + s * .185, y: F + .02 + k * .138, z: qz }, 'rough')
+  for (let i = 0; i < 26; i++) add(slab(.31, .31 + (i * 7 % 3) * .006, .0055), BOOKS[(i * 7 + 2) % 10], { x: 4.1, y: F + .05, z: qz - .17 + i * .0128, rx: .03 }, 'plain', { rough: .4 })
+  add(soft(.4, .012, .44, .005), OAK, { x: 4.1, y: qy, z: qz }, 'wood'); add(soft(.36, .055, .42, .01), WALNUT, { x: 4.1, y: qy + .012, z: qz }, 'wood', { rough: .3 })
+  add(drum(.148, .148, .016, 40), 0xaeb4b8, { x: 4.09, y: qy + .068, z: qz - .04 }, 'brushed'); add(drum(.145, .145, .003, 40), 0x131315, { x: 4.09, y: qy + .084, z: qz - .04 }, 'brushed', { rough: .28, metal: .2 })
+  add(drum(.049, .049, .0015, 24), TERRA, { x: 4.09, y: qy + .087, z: qz - .04 }); add(drum(.0035, .0035, .012, 8), CHROME, { x: 4.09, y: qy + .087, z: qz - .04 }, 'brushed')
+  add(drum(.02, .022, .04, 14), CHROME, { x: 4.21, y: qy + .067, z: qz + .16 }, 'brushed'); add(pipe([[4.21, qy + .112, qz + .16], [4.17, qy + .113, qz + .08], [4.13, qy + .096, qz + .04]], .004, 12, 6), CHROME, {}, 'brushed')
+
+  // the floor lamp: a brass stem from a heavy foot, a pleated shade
+  const lx = 1.05, lz = 4.72
+  add(turned([[0, 0], [.15, 0], [.155, .01], [.145, .022], [.03, .032], [.012, .05]], 32), BRASS, { x: lx, y: F, z: lz }, 'brushed'); add(rod([lx, F + .04, lz], [lx, F + 1.62, lz], .009, 12), BRASS, {}, 'brushed')
+  o.lit(turned([[.235, 1.44], [.155, 1.76]], 40), 0xffefd0, { x: lx, y: F, z: lz })
+  for (const [q, y] of [[.236, 1.44], [.156, 1.757]]) add(ring(q, .004, 40, 6), 0xd9c9a6, { x: lx, y: F + y, z: lz }, 'weave')
+  add(rod([lx + .08, F + 1.46, lz], [lx + .08, F + 1.28, lz], .0015, 4), BRASS, {}, 'brushed'); add(orb(.008, 1), BRASS, { x: lx + .08, y: F + 1.275, z: lz }, 'brushed')
+
+  // the stove: a drum of cast iron on a slate hearth, its door towards the room
+  const kx = 3.9, kz = .35
+  add(turned([[0, 0], [.66, 0], [.67, .008], [.665, .032], [.65, .038], [0, .038]], 40), 0x5a6168, { x: kx, y: F, z: kz }, 'slate')
+  add(turned([[0, .05], [.3, .05], [.32, .06], [.32, .2], [.335, .205], [.335, .225], [.32, .23], [.32, .9], [.35, .91], [.355, .93], [.35, .955], [.3, .965], [0, .965]], 44), IRON, { x: kx, y: F, z: kz }, 'stone', { rough: .5, metal: .4, relief: .25 })
+  for (let i = 0; i < 3; i++) { const a = i * 2.1 + .5; add(drum(.022, .03, .05, 8), IRON, { x: kx + Math.cos(a) * .24, y: F + .03, z: kz + Math.sin(a) * .24 }, 'sheet') }
+  add(ring(.12, .005, 28), 0x1c1d1f, { x: kx, y: F + .967, z: kz }, 'sheet')
+  o.parts.push(...frame(.4, .44, .045, .035, 0x202225, { x: kx - .318, y: F + .56, z: kz, ry: HALF }, 'sheet', { rough: .45 }, .009))
+  add(slab(.012, .36, .32), 0x1a0d07, { x: kx - .3, y: F + .38, z: kz }, 'plain')
+  add(rod([kx - .35, F + .6, kz + .19], [kx - .385, F + .6, kz + .19], .008, 8), CHROME, {}, 'brushed'); add(rod([kx - .385, F + .52, kz + .19], [kx - .385, F + .66, kz + .19], .011, 12), CHROME, {}, 'brushed')
+  add(bevel(.06, .05, .3, .008), 0x202225, { x: kx - .325, y: F + .265, z: kz }, 'sheet')
+  for (const s of [-1, 1]) add(rod([kx - .32, F + .425 + (s > 0 ? .03 : 0), kz - .11 + (s > 0 ? .02 : 0)], [kx - .33, F + .43 + (s > 0 ? 0 : .035), kz + .11], .022, 9), 0x2a1a12, {}, 'bark')
+  // a kettle keeping warm, logs in a basket, the fire irons
+  add(vessel([[0, 0], [.09, 0], [.105, .03], [.095, .1], [.05, .135]], .003, 28), COPPER, { x: kx + .06, y: F + .966, z: kz + .1 }, 'brushed'); add(turned([[0, 0], [.05, 0], [.03, .016], [.006, .02], [.01, .032], [0, .036]], 20), COPPER, { x: kx + .06, y: F + 1.1, z: kz + .1 }, 'brushed')
+  add(pipe([[kx + .06, F + 1.02, kz + .19], [kx + .06, F + 1.05, kz + .24], [kx + .06, F + 1.1, kz + .26]], .011, 10, 8), COPPER, {}, 'brushed'); add(pipe([[kx + .06, F + 1.09, kz + .04], [kx + .06, F + 1.2, kz + .05], [kx + .06, F + 1.2, kz + .15], [kx + .06, F + 1.09, kz + .16]], .006, 14, 6), 0x2a2523, {}, 'plain')
+  add(turned([[0, 0], [.2, 0], [.25, .12], [.24, .3], [.225, .3], [.225, .05], [0, .05]], 28), 0xb58d58, { x: 4.12, y: F, z: -.42 }, 'wicker')
+  for (let i = 0; i < 11; i++) {
+    const a = i * 2.4, q = .045 * Math.sqrt(i) * 1.05, x = 4.12 + Math.cos(a) * q, z = -.42 + Math.sin(a) * q, h = .3 + (i * 5 % 4) * .035
+    add(drum(.037, .037, h, 10), 0xe9e4d8, { x, y: F + .1, z, rx: Math.sin(a) * .1, rz: -Math.cos(a) * .1 }, 'bark'); add(drum(.032, .032, .004, 10), 0xd8b27c, { x: x + Math.cos(a) * .1 * (h - .01), y: F + .1 + h - .002, z: z + Math.sin(a) * .1 * h, rx: Math.sin(a) * .1, rz: -Math.cos(a) * .1 }, 'wood')
+  }
+  add(drum(.07, .08, .015, 18), IRON, { x: 4.36, y: F, z: .98 }, 'sheet'); add(rod([4.36, F, .98], [4.36, F + .62, .98], .007, 8), IRON, {}, 'sheet')
+  for (let i = 0; i < 3; i++) { const a = i * 2.09, x = 4.36 + Math.cos(a) * .045, z = .98 + Math.sin(a) * .045; add(rod([x, F + .12, z], [x, F + .56, z], .0045, 6), IRON, {}, 'sheet'); add(orb(.012, 1), BRASS, { x, y: F + .565, z }, 'brushed'); add(i ? slab(.045, .07, .006) : drum(.024, .03, .08, 10), i ? IRON : 0x8d6a42, { x, y: F + .06, z }, i ? 'sheet' : 'wicker') }
+}
+
+// ---------- the hall ----------
+function hall(o) {
+  const { add } = o
+  add(soft(1.1, .018, .64, .008), 0xa07d50, { x: -1.5, y: F + .004, z: 5.1 }, 'wicker', { relief: 1.5 })
+  for (const s of [-1, 1]) add(slab(1.02, .002, .025), 0x5c4630, { x: -1.5, y: F + .022, z: 5.1 + s * .26 }, 'wicker')
+  // a narrow console with a drawer, a round mirror over it
+  const x = -3.5, z = 5.42
+  add(soft(1.06, .03, .32, .01), OAK, { x, y: F + .76, z }, 'wood'); add(bevel(.98, .13, .28), OAK, { x, y: F + .63, z }, 'wood'); add(bevel(.42, .02, .26), OAK, { x, y: F + .2, z }, 'wood', { grain: 'x' })
+  for (const s of [-1, 1]) { add(bevel(.45, .1, .014, .004), 0xcfa26a, { x: x + s * .24, y: F + .645, z: z - .142 }, 'wood'); add(orb(.011, 2), BRASS, { x: x + s * .24, y: F + .695, z: z - .158 }, 'brushed') }
+  for (const a of [-1, 1]) for (const b of [-1, 1]) add(rod([x + a * .47, F, z + b * .11], [x + a * .45, F + .64, z + b * .11], .013, 10, .02), OAK_DARK, {}, 'wood')
+  add(bevel(.94, .018, .24), OAK, { x, y: F + .2, z }, 'wood')
+  add(turned([[.3, 0], [.335, 0], [.34, .012], [.335, .03], [.31, .034], [.3, .02]], 48).rotateX(-HALF), OAK_DARK, { x, y: F + 1.44, z: 5.685 }, 'wood', { rough: .35 })
+  add(new THREE.CircleGeometry(.305, 48).rotateY(Math.PI), 0xe8eef0, { x, y: F + 1.44, z: 5.668 }, 'plain', { rough: .03, metal: 1, relief: 0 })
+  add(vessel([[0, 0], [.05, .002], [.1, .03], [.115, .055]], .005, 26), 0xd8cbb2, { x: x + .3, y: F + .79, z }, 'plain', { rough: .35 })
+  for (let i = 0; i < 3; i++) add(new THREE.TorusGeometry(.014, .002, 5, 14), i ? BRASS : CHROME, { x: x + .29 + i * .012, y: F + .815, z: z + i * .01 - .01, rx: 1.2, ry: i }, 'brushed')
+  herb(o.parts, o.leaves, x - .34, F + .79, z, 1.05, 8, 0x4f8a4a, 0x7f9a94)
+  for (const s of [-1, 1]) add(soft(.3, .15, .22, .02), s < 0 ? 0xb58d58 : 0xa67f4d, { x: x + s * .23, y: F + .22, z }, 'wicker')
+  // wellingtons and walking boots on a tray
+  add(soft(.62, .02, .32, .008), 0x3b4246, { x: -2.62, y: F, z: 5.5 }, 'plain')
+  for (let p = 0; p < 2; p++) for (const s of [-1, 1]) {
+    const bx = -2.76 + p * .28 + s * .058, tall = p ? .17 : .33, color = p ? 0x7a5232 : 0x3f5b42
+    add(soft(.092, .075, .27, .034), color, { x: bx, y: F + .032, z: 5.47 }, 'plain', { rough: p ? .7 : .35 }); add(slab(.094, .02, .272), 0x24211f, { x: bx, y: F + .02, z: 5.47 }, 'plain')
+    add(drum(.052, .046, tall, 16), color, { x: bx, y: F + .06, z: 5.555 }, 'plain', { rough: p ? .7 : .35 }); add(ring(.05, .006, 16, 6), p ? 0xc7a878 : 0x2f4532, { x: bx, y: F + .06 + tall, z: 5.555 }, p ? 'wool' : 'plain')
+    if (p) for (let k = 0; k < 4; k++) add(rod([bx - .025, F + .1 + k * .026, 5.49 + k * .004], [bx + .025, F + .105 + k * .026, 5.49 + k * .004], .0025, 4), OCHRE, {}, 'weave')
+  }
+  // the coat stand: a parka, a scarf, a hat
+  const hx = -3.92, hz = 4.72
+  add(turned([[0, 0], [.17, 0], [.175, .012], [.05, .04], [.022, .06], [.019, 1.5], [.03, 1.53], [0, 1.57]], 20), OAK_DARK, { x: hx, y: F, z: hz }, 'wood', { grain: 'y' })
+  for (let i = 0; i < 4; i++) { const a = i * HALF + .4; add(pipe([[hx, F + 1.36, hz], [hx + Math.cos(a) * .09, F + 1.37, hz + Math.sin(a) * .09], [hx + Math.cos(a) * .13, F + 1.45, hz + Math.sin(a) * .13]], .009, 10, 6), OAK_DARK, {}, 'wood') }
+  add(cloth(30, 12, (u, v) => {
+    const a = u * Math.PI * 2, w = v < .1 ? .06 + v * 1.2 : .18 + (v - .1) * .06, fold = 1 + .08 * Math.sin(a * 5 + v * 2) * v
+    return [hx + .1 + Math.cos(a) * w * .55 * fold, F + 1.4 - v * .74, hz - .06 + Math.sin(a) * w * fold]
+  }), 0x42604a, {}, 'weave', { relief: .8 })
+  for (const s of [-1, 1]) add(pipe([[hx + .1, F + 1.3, hz - .06 + s * .15], [hx + .13, F + 1.05, hz - .06 + s * .215], [hx + .15, F + .8, hz - .06 + s * .2]], .05, 14, 10), 0x42604a, {}, 'weave')
+  add(pipe([[hx + .02, F + 1.36, hz - .15], [hx + .11, F + 1.38, hz - .06], [hx + .02, F + 1.36, hz + .03]], .045, 12, 8), 0xb7a68a, {}, 'wool')
+  for (const s of [-1, 1]) add(cloth(5, 14, (u, v) => [hx - .1 + s * .03 + .01 * Math.sin(v * 9 + s), F + 1.4 - v * (.62 + s * .08), hz + .07 + (u - .5) * .14 + s * .02], .01), OCHRE, {}, 'wool')
+  add(turned([[0, .13], [.06, .125], [.09, .08], [.1, .01], [.095, 0], [.085, .01], [0, .1]], 24), TERRA, { x: hx, y: F + 1.52, z: hz }, 'wool', { relief: 1.4 })
+  // a low bookcase under the slope
+  const bx = -4.27, bz = 3.78, W = 1.2
+  for (const y of [.03, .36, .68, .98]) add(bevel(.3, .024, W), OAK, { x: bx, y: F + y, z: bz }, 'wood')
+  for (const s of [-1, 0, 1]) add(bevel(.3, .97, .024), OAK, { x: bx, y: F + .02, z: bz + s * (W / 2 - .012) }, 'wood')
+  add(slab(.01, .95, W - .02), 0x9c7448, { x: bx - .14, y: F + .03, z: bz }, 'wood')
+  for (let i = 0; i < 3; i++) for (const s of [0, 1]) if (i !== 1 || s) shelfOfBooks(o, bx + .125, F + .055 + i * .325, bz - W / 2 + .035 + s * W / 2, bz - .03 + s * W / 2 - (i === 2 && s ? .2 : 0), 1, 40 + i * 2 + s, .27)
+  add(vessel([[0, 0], [.06, 0], [.1, .07], [.07, .15], [.045, .17]], .005), 0x54757a, { x: bx, y: F + .385, z: bz - .4 }, 'plain', { rough: .25 }); add(soft(.17, .12, .2, .02), 0xb58d58, { x: bx + .02, y: F + .385, z: bz - .16 }, 'wicker')
+  add(orb(.085, 3), 0x5f8fa6, { x: bx, y: F + 1.12, z: bz + .4 }, 'plain', { rough: .3 }); add(new THREE.TorusGeometry(.1, .004, 6, 30), BRASS, { x: bx, y: F + 1.12, z: bz + .4, ry: .5 }, 'brushed'); add(turned([[0, 0], [.06, 0], [.055, .012], [.01, .02], [.008, .036]], 20), BRASS, { x: bx, y: F + 1.004, z: bz + .4 }, 'brushed')
+  for (let i = 0; i < 3; i++) book(o, bx, F + 1.004 + i * .03, bz - .28, .17, .029, .24, BOOKS[i * 3], { ry: i * .12 })
+  pothos(o.parts, o.leaves, bx + .02, F + 1.0, bz + .06, null, .55, .9, 17)
+  add(vessel([[0, 0], [.07, 0], [.085, .12], [.08, .13]], .006), CREAM, { x: bx + .02, y: F + 1.004, z: bz + .06 }, 'plain', { rough: .35 })
+}
+
+// ---------- the kitchen and the table ----------
+function kitchen(o) {
+  const { add } = o, kx = -4.15, face = kx + .33, za = -.4, zb = 2.76, top = F + .9
+  // carcass on a recessed plinth, then its fronts from the fridge to the end
+  add(slab(.58, .78, zb - za), SAGE_DARK, { x: kx, y: F + .1, z: (za + zb) / 2 }, 'plain'); add(slab(.5, .1, zb - za - .06), 0x2c302d, { x: kx, y: F, z: (za + zb) / 2 }, 'plain')
+  add(bevel(.62, .88, .022), SAGE, { x: kx + .01, y: F, z: zb }, 'plain', { rough: .45 })
+  const pull = (y, z, w) => { add(rod([face + .035, y, z - w / 2], [face + .035, y, z + w / 2], .0055, 10), BRASS, {}, 'brushed'); for (const s of [-1, 1]) add(rod([face, y, z + s * (w / 2 - .015)], [face + .035, y, z + s * (w / 2 - .015)], .004, 6), BRASS, {}, 'brushed') }
+  const front = (z, w, y, h) => {
+    // a frame round a sunken panel
+    add(slab(.01, h, w), SAGE, { x: face - .013, y: F + y, z }, 'plain', { rough: .42 })
+    const t = Math.min(.055, h * .28)
+    o.parts.push(...frame(w, h, t, .018, SAGE, { x: face - .004, y: F + y + h / 2, z, ry: HALF }, 'plain', { rough: .42 }, .004))
+  }
+  const cols = [[-.1, .56, 'drawers'], [.5, .6, 'oven'], [1.32, .98, 'sink'], [2.09, .5, 'drawers'], [2.55, .38, 'door']]
+  for (const [z, w, kind] of cols) {
+    if (kind === 'drawers') for (const [y, h] of [[.12, .29], [.42, .24], [.67, .18]]) { front(z, w - .008, y, h); pull(F + y + h - .045, z, .16) }
+    if (kind === 'door') { front(z, w - .008, .12, .73); pull(F + .78, z, .12) }
+    if (kind === 'sink') for (const s of [-1, 1]) { front(z + s * w / 4, w / 2 - .008, .12, .73); add(rod([face + .035, F + .66, z + s * .045], [face + .035, F + .8, z + s * .045], .0055, 10), BRASS, {}, 'brushed') }
+    if (kind === 'oven') {
+      add(soft(.03, .13, .59, .006), 0x1d1f21, { x: face - .004, y: F + .725, z }, 'plain', { rough: .22 }); for (let i = 0; i < 4; i++) add(drum(.017, .019, .022, 18).rotateZ(-HALF), CHROME, { x: face + .01, y: F + .79, z: z - .21 + i * .14 }, 'brushed')
+      add(soft(.03, .5, .59, .008), 0x232628, { x: face - .002, y: F + .215, z }, 'brushed', { rough: .35 }); add(slab(.004, .33, .45), 0x0d0b0a, { x: face + .013, y: F + .27, z }, 'plain', { rough: .06 }); add(slab(.02, .08, .59), 0x232628, { x: face - .008, y: F + .12, z }, 'brushed')
+      add(rod([face + .055, F + .67, z - .26], [face + .055, F + .67, z + .26], .009, 12), CHROME, {}, 'brushed'); for (const s of [-1, 1]) add(rod([face, F + .67, z + s * .24], [face + .055, F + .67, z + s * .24], .006, 8), CHROME, {}, 'brushed')
+      // a checked tea towel over the handle
+      add(cloth(10, 20, (u, v) => { const b = v < .45 ? face + .066 : face + .044, y = v < .45 ? F + .68 - (.45 - v) * .75 : F + .68 - (v - .45) * .62; return [b + .004 * Math.sin(u * 15), v > .42 && v < .48 ? F + .682 : y, z - .16 + u * .17] }, .003), 0xe9e2d2, {}, 'weave', { relief: 1.3 })
+      for (const k of [.2, .5, .8]) add(cloth(1, 10, (u, v) => [face + .069 + .003 * Math.sin((k + u * .05) * 15), F + .676 - (1 - v) * .33, z - .16 + (k + u * .06) * .17]), TERRA, {}, 'weave')
+    }
+  }
+  // oak worktop in staves round the sink's hole
+  const sinkZ = 1.32, sw = .56, sx0 = -4.36, sx1 = -3.94
+  const stave = (x0, x1, a, b) => { const n = Math.max(1, Math.round((x1 - x0) / .062)), w = (x1 - x0) / n; for (let i = 0; i < n; i++) add(bevel(w, .038, b - a, .0012), [0xc79a62, 0xbd8e57, 0xd0a56e][(i * 5 + Math.round(a * 7)) % 3 & 3] ?? OAK, { x: x0 + (i + .5) * w, y: top - .018, z: (a + b) / 2 }, 'wood', { rough: .34 }) }
+  stave(kx - .31, kx + .36, za - .01, sinkZ - sw / 2); stave(kx - .31, kx + .36, sinkZ + sw / 2, zb + .03); stave(kx - .31, sx0, sinkZ - sw / 2, sinkZ + sw / 2); stave(sx1, kx + .36, sinkZ - sw / 2, sinkZ + sw / 2)
+  const ty = top + .02, sxm = (sx0 + sx1) / 2, d = .17
+  add(slab(sx1 - sx0, .004, sw), 0xb4bbbf, { x: sxm, y: ty - d, z: sinkZ }, 'brushed')
+  for (const s of [-1, 1]) { add(slab(.004, d, sw), 0xb4bbbf, { x: sxm + s * (sx1 - sx0) / 2, y: ty - d, z: sinkZ }, 'brushed'); add(slab(sx1 - sx0, d, .004), 0xb4bbbf, { x: sxm, y: ty - d, z: sinkZ + s * sw / 2 }, 'brushed') }
+  o.parts.push(...frame(sx1 - sx0 + .03, sw + .03, .018, .005, 0xc3c9cc, { x: sxm, y: ty + .002, z: sinkZ, rx: -HALF }, 'brushed')); add(drum(.032, .032, .004, 20), 0x8a9094, { x: sxm, y: ty - d + .003, z: sinkZ }, 'brushed')
+  add(drum(.024, .026, .03, 18), CHROME, { x: -4.4, y: ty - .002, z: sinkZ }, 'brushed'); add(pipe([[-4.4, ty, sinkZ], [-4.4, ty + .22, sinkZ], [-4.37, ty + .31, sinkZ], [-4.28, ty + .34, sinkZ], [-4.2, ty + .3, sinkZ], [-4.19, ty + .24, sinkZ]], .0105, 34, 12), CHROME, {}, 'brushed'); add(rod([-4.4, ty + .05, sinkZ + .02], [-4.38, ty + .09, sinkZ + .09], .006, 8), CHROME, {}, 'brushed')
+  // glazed tiles up to the slope, a shelf hung under it
+  add(slab(.014, .42, zb - za + .02), 0xf0efe8, { x: -4.565, y: top + .02, z: (za + zb) / 2 }, 'tile')
+  const sy = F + 1.44, shx = -4.07
+  add(bevel(.19, .026, 2.1), OAK, { x: shx, y: sy, z: 1.45 }, 'wood'); for (const z of [.55, 1.45, 2.35]) add(pipe([[shx + .07, sy, z], [shx + .08, sy + .24, z], [shx + .02, sy + .36, z]], .005, 10, 6), BRASS, {}, 'brushed')
+  for (let i = 0; i < 6; i++) add(vessel([[0, 0], [.05, .003], [.085, .014]], .003, 26), i % 2 ? CERAMIC : 0xb9cbc2, { x: shx, y: sy + .026 + i * .0085, z: .62 }, 'plain', { rough: .22 })
+  for (let i = 0; i < 4; i++) mug(o, shx + .02, sy + .026, .84 + i * .105, [SAGE_DARK, CERAMIC, TERRA, 0x54757a][i], 1.2, .036)
+  for (let i = 0; i < 5; i++) { const z = 1.4 + i * .115; o.pane(cupShape(.045, .12), 0xeaf4f4, { x: shx, y: sy + .026, z }); add(drum(.04, .04, .085 - (i % 3) * .018, 16), [0xc98a42, 0x7e9456, 0xb25a3b, 0xe3cd94, 0x5b3a26][i], { x: shx, y: sy + .031, z }, 'soil', { relief: .4 }); add(drum(.044, .044, .016, 18), OAK, { x: shx, y: sy + .146, z }, 'wood') }
+  herb(o.parts, o.leaves, shx, sy + .026, 2.1, .85, 21, 0x5c9150); pothos(o.parts, o.leaves, shx + .03, sy + .02, 2.36, null, .5, .75, 23); add(vessel([[0, 0], [.055, 0], [.065, .1]], .004), 0x7f9a94, { x: shx, y: sy + .026, z: 2.36 }, 'plain', { rough: .3 })
+  // the hob with a pot and a pan on it
+  const hz = .5
+  add(soft(.5, .008, .58, .004), 0x111214, { x: kx + .04, y: ty, z: hz }, 'plain', { rough: .05 }); for (const [a, b, q] of [[-.11, -.14, .09], [-.11, .15, .07], [.12, -.14, .07], [.12, .15, .1]]) add(ring(q, .0008, 32, 4), 0x9aa0a4, { x: kx + .04 + a, y: ty + .008, z: hz + b })
+  add(vessel([[0, 0], [.088, 0], [.092, .006], [.092, .11], [.096, .112]], .003, 32), CHROME, { x: kx - .07, y: ty + .008, z: hz - .14 }, 'brushed'); add(turned([[0, .018], [.05, .013], [.095, 0]], 32), CHROME, { x: kx - .07, y: ty + .12, z: hz - .14 }, 'brushed'); add(orb(.013, 2), IRON, { x: kx - .07, y: ty + .148, z: hz - .14 }); for (const s of [-1, 1]) add(new THREE.TorusGeometry(.022, .004, 6, 12, Math.PI).rotateX(HALF).rotateY(s * HALF), IRON, { x: kx - .07, y: ty + .09, z: hz - .14 + s * .092 })
+  add(vessel([[0, 0], [.1, 0], [.125, .04]], .005, 32), 0x1d1e20, { x: kx + .16, y: ty + .008, z: hz + .15 }, 'stone', { rough: .55, relief: .2 }); add(rod([kx + .27, ty + .04, hz + .19], [kx + .4, ty + .055, hz + .28], .009, 8, .012), 0x1d1e20, {}, 'plain')
+  // coffee, bread, knives, wooden spoons, oil
+  const cz = 2.5
+  add(soft(.2, .03, .27, .01), IRON, { x: kx - .06, y: ty, z: cz }, 'brushed'); add(soft(.09, .3, .11, .01), 0xc3c9cc, { x: kx - .1, y: ty + .03, z: cz - .075 }, 'brushed'); add(soft(.13, .045, .26, .01), IRON, { x: kx - .06, y: ty + .28, z: cz }, 'plain', { rough: .35 })
+  o.pane(vessel([[0, 0], [.055, 0], [.066, .05], [.045, .12]], .003), 0xe5efef, { x: kx - .05, y: ty + .032, z: cz + .055 }); add(drum(.06, .052, .05, 20), 0x2b150b, { x: kx - .05, y: ty + .036, z: cz + .055 }, 'plain', { rough: .1 }); add(turned([[.03, 0], [.062, .07]], 22), IRON, { x: kx - .05, y: ty + .2, z: cz + .055 })
+  add(soft(.25, .022, .4, .01), 0x9a6d42, { x: kx + .08, y: ty, z: 2.0 }, 'wood'); add(new THREE.CapsuleGeometry(.05, .17, 6, 18).rotateX(HALF).scale(1, .82, 1), 0xb97a3c, { x: kx + .06, y: ty + .062, z: 1.96, ry: .12 }, 'stone', { rough: .8, scale: .4 }); for (let i = 0; i < 4; i++) add(soft(.07, .004, .012, .002), 0xe9c994, { x: kx + .06, y: ty + .101, z: 1.89 + i * .045, ry: .5 }, 'soil'); add(drum(.043, .043, .014, 18).rotateX(HALF), 0xe8cf9f, { x: kx + .07, y: ty + .05, z: 2.13, rx: -.9 }, 'soil', { relief: .5 })
+  add(soft(.006, .002, .16, .001), 0xd3d8db, { x: kx + .18, y: ty + .025, z: 1.96, ry: .1 }, 'brushed'); add(soft(.018, .014, .1, .006), 0x3a2519, { x: kx + .187, y: ty + .021, z: 2.09, ry: .1 }, 'wood')
+  add(vessel([[0, 0], [.055, 0], [.062, .14]], .005), 0xe6dcc8, { x: -4.38, y: ty, z: .98 }, 'plain', { rough: .3 }); for (let i = 0; i < 5; i++) { const a = i * 1.3, x = -4.38 + Math.cos(a) * .06, z = .98 + Math.sin(a) * .06, y = ty + .25 + (i % 3) * .02; add(rod([-4.38, ty + .02, .98], [x, y, z], .005, 6), i % 2 ? OAK : OAK_DARK, {}, 'wood'); add(orb(.022, 2), i % 2 ? OAK : OAK_DARK, { x, y: y + .015, z, sx: .4, sy: 1.4 }, 'wood') }
+  o.pane(vessel([[0, 0], [.034, 0], [.034, .14], [.012, .19], [.012, .23]], .003), 0x9aa348, { x: -4.4, y: ty, z: .1 }); add(vessel([[0, 0], [.03, 0], [.03, .07], [.024, .09]], .003), OAK, { x: -4.38, y: ty, z: .2 }, 'wood')
+  herb(o.parts, o.leaves, -4.36, ty, 1.72, 1.05, 31, 0x4f9040)
+
+  // the fridge, rounded and cream, magnets and a child's drawing on it
+  const fx = -3.74, fz = -.95, fh = 1.52
+  add(soft(.62, fh - .06, .66, .075, 5), 0xeee3c8, { x: fx, y: F + .06, z: fz }, 'plain', { rough: .22 }); add(slab(.5, .06, .56), 0x2b2d2f, { x: fx, y: F, z: fz }, 'plain')
+  add(slab(.012, .006, .64), 0x5b574c, { x: fx + .306, y: F + 1.05, z: fz }, 'plain')
+  for (const [y, h] of [[1.12, .2], [.66, .32]]) { add(rod([fx + .345, F + y, fz - .25], [fx + .345, F + y + h, fz - .25], .011, 12), CHROME, {}, 'brushed'); for (const k of [.02, h - .02]) add(rod([fx + .3, F + y + k, fz - .25], [fx + .345, F + y + k, fz - .25], .008, 8), CHROME, {}, 'brushed') }
+  add(slab(.002, .2, .15), 0xfbf8f0, { x: fx + .3115, y: F + .74, z: fz + .06, rx: .04 }, 'plain'); add(slab(.003, .05, .06), 0xcf5a45, { x: fx + .3118, y: F + .8, z: fz + .06 }); add(slab(.003, .02, .12), 0x5d9a57, { x: fx + .3118, y: F + .77, z: fz + .06 }); for (const [y, z, c] of [[.945, .06, TERRA], [1.3, .1, OCHRE], [1.24, -.02, 0x3b5c72], [1.36, .02, SAGE_DARK]]) add(drum(.014, .014, .007, 16).rotateZ(-HALF), c, { x: fx + .309, y: F + y, z: fz + z }, 'plain', { rough: .3 })
+  add(turned([[0, 0], [.13, 0], [.16, .11], [.15, .12], [.12, .02], [0, .02]], 28), 0xb58d58, { x: fx, y: F + fh, z: fz + .06 }, 'wicker')
+  for (let i = 0; i < 6; i++) { const a = i * 2.4; add(orb(.038, 2), i % 2 ? 0xd8b27c : 0x9c6a38, { x: fx + Math.cos(a) * .07, y: F + fh + .06 + (i % 3) * .02, z: fz + .06 + Math.sin(a) * .07 }, 'soil', { relief: .3 }) }
+
+  // ---- the table ----
+  const tx = -2.12, tz = 1.48, tt = F + .75
+  add(soft(.88, .032, 1.36, .013), OAK, { x: tx, y: tt - .032, z: tz }, 'wood', { rough: .36 })
+  for (const s of [-1, 1]) { add(bevel(.022, .07, 1.1), OAK, { x: tx + s * .34, y: tt - .1, z: tz }, 'wood'); add(bevel(.66, .07, .022), OAK, { x: tx, y: tt - .1, z: tz + s * .54 }, 'wood') }
+  for (const a of [-1, 1]) for (const b of [-1, 1]) add(rod([tx + a * .39, F, tz + b * .61], [tx + a * .35, tt - .03, tz + b * .55], .015, 14, .027), OAK_DARK, {}, 'wood')
+  add(cloth(6, 40, (u, v) => { const z = (v - .5) * 1.72, over = Math.max(0, Math.abs(z) - .685), k = over ? 1 : 0; return [tx - .17 + u * .34, tt + .003 + .0015 * Math.sin(v * 40 + u * 9) - over * .98 - k * .004, tz + Math.sign(z) * Math.min(Math.abs(z), .69 + k * .006)] }), LINEN, {}, 'weave', { relief: 1.4 })
+  for (const k of [.12, .88]) add(cloth(1, 40, (u, v) => { const z = (v - .5) * 1.72, over = Math.max(0, Math.abs(z) - .685), kk = over ? 1 : 0; return [tx - .17 + (k + u * .04) * .34, tt + .0055 + .0015 * Math.sin(v * 40 + k * 9) - over * .98 - kk * .004, tz + Math.sign(z) * Math.min(Math.abs(z), .69 + kk * .008)] }), TERRA, {}, 'weave')
+  add(vessel([[0, 0], [.055, 0], [.06, .012], [.13, .05], [.155, .085]], .006, 34), 0xe9e2d4, { x: tx, y: tt + .005, z: tz }, 'plain', { rough: .25 })
+  for (let i = 0; i < 7; i++) {
+    const a = i * 2.4, q = i ? .068 : 0, kind = i % 3, y = tt + .058 + (i ? .012 : .04)
+    add(kind === 1 ? orb(.038, 3) : turned([[0, .006], [.012, 0], [.031, .012], [.039, .036], [.033, .06], [.014, .071], [0, .062]], 20).translate(0, -.034, 0), [0xb8322a, 0xe08a2c, 0x9db648][kind], { x: tx + Math.cos(a) * q, y, z: tz + Math.sin(a) * q, rx: a % 1, rz: (a * 3) % 1 }, kind === 1 ? 'soil' : 'plain', { rough: .32, relief: kind === 1 ? .12 : 1 })
+    if (kind !== 1) add(rod([tx + Math.cos(a) * q, y + .028, tz + Math.sin(a) * q], [tx + Math.cos(a) * q + .004, y + .046, tz + Math.sin(a) * q], .0014, 4), 0x4a3524, {}, 'bark')
+  }
+  for (const s of [-1, 1]) {
+    const x = tx + s * .29, z = tz + s * .27, y = tt + .001
+    add(vessel([[0, 0], [.075, 0], [.085, .006], [.128, .018]], .004, 36), 0xf1ede3, { x, y, z }, 'plain', { rough: .22 }); add(ring(.127, .0018, 40, 5), 0x37536b, { x, y: y + .0185, z }, 'plain', { rough: .25 })
+    add(pillow(.13, .13, .012, 6), 0x9fb0a2, { x: x - s * .01, y: y + .007, z, ry: .78 }, 'weave')
+    mug(o, x + s * .02, y, z + .22, SAGE_DARK, s > 0 ? .4 : 2.6); o.pane(cupShape(.033, .105), 0xeaf4f6, { x: x - s * .13, y, z: z - .16 })
+    for (const k of [0, 1]) { add(soft(.13, .003, .007, .0014), CHROME, { x: x + s * .02, y, z: z - .155 - k * .022 }, 'brushed'); add(soft(.05, .003, k ? .02 : .014, .0014), CHROME, { x: x - s * .065, y: y + .001, z: z - .155 - k * .022 }, 'brushed') }
+  }
+  for (const s of [-1, 1]) { add(turned([[0, 0], [.036, 0], [.034, .008], [.009, .016], [.009, .07], [.017, .078], [.017, .09]], 20), BRASS, { x: tx + .01, y: tt + .004, z: tz + s * .3 }, 'brushed'); add(drum(.0085, .01, s > 0 ? .15 : .12, 12), 0xf5ecd8, { x: tx + .01, y: tt + .088, z: tz + s * .3 }, 'plain', { rough: .5 }) }
+  // spindle-backed chairs, a sheepskin on one
+  for (const [i, [cx, z, a]] of [[tx + .62, tz - .33, -HALF], [tx + .6, tz + .34, -HALF - .1], [tx - .62, tz + .02, HALF + .06]].entries()) {
+    const c = Math.cos(a), s = Math.sin(a), to = (x, y, w) => [cx + x * c + w * s, F + y, z - x * s + w * c], bar = (p, q, r1, r2, col, sides = 10) => add(rod(to(...p), to(...q), r1, sides, r2), col, {}, 'wood')
+    add(cloth(10, 10, (u, v) => { const p = u * 2 - 1, q = v * 2 - 1, k = 1 - .13 * p * p * q * q; return to(p * .215 * k, .455 - .016 * (1 - p * p) * (1 - q * q), q * .205 * k) }, .03), OAK, {}, 'wood', { grain: 'x' })
+    for (const p of [-1, 1]) for (const q of [-1, 1]) bar([p * .2, 0, q * .2], [p * .15, .43, q * .14], .0105, .0165, OAK_DARK)
+    for (const q of [-1, 1]) bar([-.178, .19, q * .173], [.178, .19, q * .173], .008, .008, OAK_DARK); bar([0, .19, -.17], [0, .19, .17], .008, .008, OAK_DARK)
+    const crest = t => [t * .235, .86 - .03 * t * t, -.265 + .05 * t * t]
+    for (let k = -3; k <= 3; k++) { const t = k / 3.3; bar([t * .17, .44, -.165], crest(t), .0065, .0055, OAK, 7) }
+    add(pipe([-1, -.5, 0, .5, 1].map(t => to(...crest(t))), .017, 20, 10), OAK, {}, 'wood')
+    if (i === 2) add(cloth(10, 14, (u, v) => { const p = u * 2 - 1, q = v; return q < .55 ? to(p * .2, .476 + .012 * (1 - p * p), .2 - q * .66) : to(p * .19, .476 + (q - .55) * .84, -.175 - (q - .55) * .17 + .025 * p * p) }, .016), 0xefe8da, {}, 'wool', { relief: 2.2, scale: .6 })
+  }
+  // the pendant: cane woven round a bell
+  const px = tx, py = F + 2.02, bell = t => .33 * Math.pow(1 - t, .55) + .05
+  o.add(rod([px, py + .42, tz], [-1.65, 4.5, tz], .004, 6), 0x2b2724, {}, 'weave'); add(turned([[0, 0], [.03, 0], [.032, .05], [.012, .06], [0, .06]], 16), BRASS, { x: px, y: py + .39, z: tz }, 'brushed')
+  for (let i = 0; i < 30; i++) { const a = i * Math.PI / 15; for (const s of [-1, 1]) add(pipe([0, .3, .6, .85, 1].map(t => [px + Math.cos(a + s * t * .6) * bell(t), py + t * .4, tz + Math.sin(a + s * t * .6) * bell(t)]), .0032, 8, 4), 0xcba46a, {}, 'plain') }
+  for (const t of [0, .12, .45, .75, .97]) add(ring(bell(t), t ? .004 : .009, 40, 6), 0xb98e54, { x: px, y: py + t * .4, z: tz }, 'plain')
+  o.lit(orb(.055, 2), 0xffe4a0, { x: px, y: py + .2, z: tz }); add(drum(.018, .022, .07, 12), BRASS, { x: px, y: py + .25, z: tz }, 'brushed')
+}
+
+// ---------- on the walls and in the windows ----------
+function hangings(o) {
+  const { add } = o, z = -1.5, x = -2.63
+  // a woven picture on the bathroom's wall: hills under a low sun
+  add(rod([x - .62, 2.4, z + .03], [x + .62, 2.4, z + .03], .014, 12), WALNUT, {}, 'wood'); add(pipe([[x - .55, 2.41, z + .03], [x, 2.62, z + .01], [x + .55, 2.41, z + .03]], .003, 12, 4), LINEN, {}, 'weave')
+  add(slab(1.04, 1.1, .012), 0xeadfca, { x, y: 1.29, z: z + .03 }, 'weave', { relief: 1.6, scale: 1.6 }); add(drum(.155, .155, .006, 48).rotateX(HALF), TERRA, { x: x + .2, y: 2.1, z: z + .036 }, 'wool')
+  for (let k = 0; k < 4; k++) add(cloth(40, 1, (u, v) => { const h = [.62, .46, .31, .17][k] + .1 * Math.sin(u * (4 + k) + k * 2.1); return [x - .52 + u * 1.04, 1.29 + (1 - v) * h, z + .04 + k * .005] }), [0xa9b9ae, 0xd29c3e, 0x7f967f, 0x34565d][k], {}, 'wool', { relief: 1.2 })
+  for (let i = 0; i < 52; i++) add(rod([x - .51 + i * .02, 1.29, z + .036], [x - .51 + i * .02 + .004 * Math.sin(i * 7), 1.2 - .02 * Math.abs(Math.sin(i * .3)), z + .036], .003, 4), 0xeadfca, {}, 'weave')
+  // the clock by the bathroom door
+  const cx = -1.335, cy = F + 1.8, cz = -3.25
+  add(turned([[0, 0], [.17, 0], [.178, .01], [.17, .032], [.158, .034], [.155, .022], [0, .022]], 44).rotateZ(-HALF), WALNUT, { x: cx, y: cy, z: cz }, 'wood'); add(drum(.153, .153, .002, 40).rotateZ(-HALF), CREAM, { x: cx + .022, y: cy, z: cz })
+  for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; add(slab(.002, i % 3 ? .014 : .026, .004), IRON, { x: cx + .025, y: cy + Math.cos(a) * .125 - .008, z: cz + Math.sin(a) * .125, rx: a }) }
+  for (const [a, l, w] of [[-1.05, .075, .008], [.95, .112, .005]]) add(rod([cx + .028, cy, cz], [cx + .028, cy + Math.cos(a) * l, cz - Math.sin(a) * l], w / 2, 5), IRON); add(drum(.008, .008, .004, 12).rotateZ(-HALF), BRASS, { x: cx + .026, y: cy, z: cz }, 'brushed')
+  // linen curtains: gathered beside the front window and the terrace doors
+  const curtain = (xa, xb, y0, y1, cz, dir, color) => add(cloth(44, 8, (u, v) => { const f = Math.sin(u * Math.PI * 14), t = .5 + v * .5; return [xa + (xb - xa) * u + .008 * Math.sin(v * 4 + u * 30), y1 - (y1 - y0) * v, cz + dir * (.045 + f * .034 * t + .01 * Math.sin(u * 9 + v * 3))] }), color, {}, 'weave', { relief: 1.4 })
+  const bar = (xa, xb, y, cz, dir) => { add(rod([xa, y, cz + dir * .045], [xb, y, cz + dir * .045], .011, 12), BRASS, {}, 'brushed'); for (const e of [xa, xb]) { add(orb(.02, 2), BRASS, { x: e, y, z: cz + dir * .045 }, 'brushed'); add(rod([e, y, cz], [e, y, cz + dir * .045], .007, 8), BRASS, {}, 'brushed') } }
+  curtain(.12, .5, F + .02, 2.74, 5.62, -1, 0xe9e0cf); curtain(3.2, 3.5, F + .02, 2.74, 5.62, -1, 0xe9e0cf); bar(.06, 3.42, 2.76, 5.62, -1)
+}
+
+function plants(o) {
+  const { parts, leaves } = o
+  fig(parts, leaves, 3.62, F, 5.12, .98, 4)
+  monstera(parts, leaves, -.4, F, 5.12, 1, 2)
+  monstera(parts, leaves, 4.02, F, -1.12, .72, 5)
+  monstera(parts, leaves, -1.72, F, -1.12, .9, 9)
+  snake(parts, leaves, .74, F, 1.72, 1.1, 3)
+  snake(parts, leaves, -3.72, F, 3.1, .85, 6)
+  fern(parts, leaves, 4.3, F + .81, -1.72, .9, 4)
+  for (const [x, y, z, drop, seed] of [[-1.65, 2.75, .2, .95, 1], [1.65, 2.95, 2.35, .8, 3], [1.65, 2.8, -2.55, 1.05, 4]]) pothos(parts, leaves, x, y, z, [x, 4.5, z], drop, 1.05, seed)
+  // trailing from boxes on the loft's edge
+  for (const [x, seed] of [[-2.3, 5], [-.7, 6], [1.9, 7]]) {
+    o.add(bevel(.5, .14, .15, .01), WALNUT, { x, y: 3.16, z: 3.47 }, 'wood')
+    for (const d of [-.14, .14]) pothos(parts, leaves, x + d, 3.16, 3.47, null, .6, .85, seed * 3 + (d > 0))
+  }
+}
+
+// ---------- the hammock ----------
+function buildHammock(S) {
+  const { x, z, ry, pivotY } = HOME_LAYOUT.hammock, span = 1.62, r = rng(5), root = new THREE.Group()
+  root.position.set(x, pivotY, z)
+  root.rotation.y = ry
+  const c = Math.cos(ry), s = Math.sin(ry)
+  // one end is tied to the collar beam above it, the other to a post
+  const bx = -1.83 - x, bz = 1.15 - z, fixed = [], hung = []
+  fixed.push(piece(rod([-span, 0, 0], [bx * c - bz * s, 4.55 - pivotY, bx * s + bz * c], .011, 8), 0xe5dcc6, {}, 'weave'))
+  fixed.push(piece(bevel(.115, 4.55 - F, .115, .014), 0x9a6a3e, { x: span + .06, y: F - pivotY }, 'wood', { rough: .68, relief: 1.6 }))
+  for (const y of [-.02, .02]) fixed.push(piece(ring(.082, .009, 20, 6), 0xe5dcc6, { x: span + .06, y, sx: 1, sz: 1 }, 'weave'))
+  fixed.push(piece(new THREE.TorusGeometry(.026, .005, 8, 18), 0xaab0b4, { x: span - .035 }, 'brushed'))
+  const barX = 1.02, barY = -.78
+  for (const e of [-1, 1]) {
+    for (let k = -4; k <= 4; k++) hung.push(piece(rod([e * barX, barY, k * .1], [e * (span - .03), 0, 0], .0035, 5), 0xe5dcc6, {}, 'weave'))
+    hung.push(piece(rod([e * barX, barY, -.48], [e * barX, barY, .48], .018, 14), OAK, {}, 'wood'))
+    for (const k of [-1, 1]) hung.push(piece(orb(.024, 2), OAK_DARK, { x: e * barX, y: barY, z: k * .485 }, 'wood'))
+  }
+  const bed = (u, v) => { const t = u * 2 - 1, q = v * 2 - 1, slack = 1 - t * t; return [t * barX, barY - slack * (.56 - .19 * q ** 4) + .006 * Math.cos(q * 16) * slack, -q * (.42 + .12 * slack)] }
+  const stripes = [TERRA, TERRA, CREAM, 0xe9e0cf, SAGE, CREAM, OCHRE, CREAM]
+  for (let i = 0; i < 32; i++) hung.push(piece(cloth(1, 18, (u, v) => bed((i + u) / 32, v)), stripes[i % 8], {}, 'weave', { relief: 1.6, scale: 1.4 }))
+  for (const e of [0, 1]) for (let i = 0; i < 60; i++) { const p = bed(.06 + i * .0149, e); hung.push(piece(rod(p, [p[0] + r.range(-.01, .01), p[1] - .09, p[2] + (e ? -.012 : .012)], .0022, 3), CREAM, {}, 'weave')) }
+  hung.push(piece(pillow(.34, .56, .15, 12), TERRA, { x: -.66, y: barY - .335, z: 0, rz: -.42 }, 'weave'))
+  hung.push(piece(cloth(8, 22, (u, v) => { const p = bed(.62 + u * .17, v); return [p[0], p[1] + .012 + .004 * Math.sin(v * 30 + u * 9), p[2] * 1.02] }, .008), OCHRE, {}, 'wool', { relief: 1.4 }))
+  const mat = S.both(), post = new THREE.Mesh(join(fixed), mat), cloths = new THREE.Mesh(join(hung), mat), swing = new THREE.Group()
+  for (const m of [post, cloths]) m.castShadow = m.receiveShadow = true
+  swing.add(cloths)
+  root.add(post, swing)
+  return { root, swing }
+}
+
+// ---------- fire and steam ----------
+// Flames drawn in the shader on cards facing the room: tongues that lean, split and rise. spots: [x, y, z, wide, high]
+function buildFlames(spots) {
+  const time = uniform(0).setGroup(renderGroup), geo = join(spots.flatMap(([x, y, z, w, h, turn = HALF], i) => {
+    const g = new THREE.PlaneGeometry(w, h).toNonIndexed().rotateY(turn).translate(x, y + h / 2, z)
+    g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(18).fill(i * 1.7), 3))
+    return g
+  }))
+  const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })
+  mat.forceSinglePass = true
+  const flame = Fn(() => {
+    const p = uv(), t = time, y = p.y, seed = positionLocal.z.mul(31).add(positionLocal.x.mul(17)).mul(.05)
+    const lean = sin(y.mul(7).sub(t.mul(6.3)).add(seed)).mul(.11).add(sin(y.mul(15).sub(t.mul(10.7))).mul(.05)).mul(y)
+    const x = p.x.sub(.5).add(lean).abs().mul(2)
+    const tongue = sin(p.x.mul(19).add(sin(t.mul(3.1)).mul(1.4))).mul(.13).add(sin(p.x.mul(9).sub(t.mul(4.3))).mul(.12))
+    const edge = y.oneMinus().add(tongue.mul(y.mul(1.4))).max(0).pow(.62)
+    const body = smoothstep(edge, edge.mul(.35), x).mul(smoothstep(0, .07, y))
+    const hot = smoothstep(.9, .1, x.div(edge.max(.05))).mul(smoothstep(.75, 0, y))
+    return vec4(mix(vec3(1, .2, .025), vec3(1, .78, .32), hot).mul(body).mul(2.2), body)
+  })()
+  mat.colorNode = flame.rgb
+  mat.opacityNode = flame.a
+  const mesh = new THREE.Mesh(geo, mat)
+  return { mesh, time }
+}
+
+export function buildHomeInterior(S = createSurfaces({ size: 16 })) {
+  startPieces(2000)
+  const { sauna, dogBed, bowl, bed, painting } = HOME_LAYOUT, o = lists(), disposables = []
+  bedroom(o); lounge(o); hall(o); kitchen(o); hangings(o); furnishWetRooms(o); plants(o)
+
+  const group = new THREE.Group()
+  group.name = 'home-interior'
+  const solidMat = S.mat({ side: THREE.DoubleSide, shadowSide: THREE.FrontSide }), solid = spread(underRoof(join(o.parts)), solidMat, 'home-furniture', { cell: 4 })
+  const leaves = spread(underRoof(join(o.leaves)), S.both(), 'home-plants')
+  const glass = new THREE.Mesh(underRoof(join(o.glass)), S.mat({ relief: false, transparent: true, opacity: .26, depthWrite: false, side: THREE.DoubleSide }))
+  const glowMat = S.glow(0xffc66e, { side: THREE.DoubleSide }), glow = new THREE.Mesh(join(o.glow), glowMat)
+  group.add(solid, leaves, glass, glow)
+
+  // the painting (loaded in browsers only)
+  const { x: px, y: py, z: pz, w: pw, h: ph } = painting
+  const art = typeof document !== 'undefined' && typeof document.createElementNS === 'function'
+    ? new THREE.TextureLoader().load((import.meta.env?.BASE_URL ?? '/') + 'art/bluesupra.jpg') : new THREE.Texture()
+  art.colorSpace = THREE.SRGBColorSpace
+  art.anisotropy = 8
+  const canvas = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), S.light(S.plain({ map: art, roughness: .5 })))
+  canvas.position.set(px, py, pz + .016)
+  // the television's evening view
+  const tvTex = makeTvTexture(), tv = new THREE.Mesh(new THREE.PlaneGeometry(1.31, .737), S.light(S.plain({ color: 0x0a0a0a, emissiveMap: tvTex, emissive: 0xffffff, emissiveIntensity: .8, roughness: .12 })))
+  tv.position.set(4.0515, F + .5 + .075 + .388, 3.25)
+  tv.rotation.y = -HALF
+  // the rug: its pattern over the wool's own tufts, with a fringe
+  const rugTex = makeNordicRugTexture(), rugMat = S.mat()
+  rugMat.colorNode = vec4(rugMat.colorNode.rgb.mul(texture(rugTex, positionLocal.xz.sub(vec2(2.35, 3.25)).div(vec2(3.15, 2.75)).add(.5)).rgb), 1)
+  const rug = new THREE.Mesh(piece(soft(3.15, .016, 2.75, .007, 1), 0xffffff, { x: 2.35, y: F + .004, z: 3.25 }, 'wool', { relief: .8, scale: .7 }), rugMat)
+  const fringe = [], r = rng(9)
+  for (let z = 1.9; z < 4.61; z += .021) for (const s of [-1, 1]) fringe.push(piece(slab(.075, .005, .008), 0xe6dcc8, { x: 2.35 + s * 1.61, y: F + .004, z: z + r.range(-.004, .004), ry: r.range(-.2, .2) }, 'wool'))
+  const fringeMesh = new THREE.Mesh(join(fringe), solidMat)
+  for (const m of [rug, fringeMesh]) m.receiveShadow = true
+  group.add(canvas, tv, rug, fringeMesh)
+  disposables.push(art, tvTex, rugTex)
+
+  const ground = F + .012
+  group.add(contactShadows([
+    [dogBed.x, ground, dogBed.z, .95, .62, .5], [bowl.x, ground, bowl.z, .36, .3, .3], [bed.x, ground, bed.z, 1.2, 1.3, .5],
+    [1.38, ground + .012, 3.25, .6, 1.3, .5], [2.7, ground + .012, 3.25, .46, .8, .25], [-2.12, ground, 1.48, .8, 1, .25],
+    [4.06, ground, 3.25, .4, 1.3, .5], [3.9, ground, .35, .8, .8, .4], [-3.86, ground, 1.2, .34, 1.8, .5], [-.3, ground, .55, 1.1, .6, .22],
+  ]))
+
+  const hammock = buildHammock(S)
+  group.add(hammock.root)
+
+  const flames = buildFlames([[3.594, F + .41, .35, .27, .3], [3.6, F + .41, .29, .17, .22], [3.6, F + .41, .42, .16, .19],
+    [2.78, F + .517, 2.97, .018, .04, 0], [2.78, F + .517, 2.97, .018, .04]])
+  group.add(flames.mesh)
+
+  // steam from the sauna's stones, when water is thrown on them
+  const steamPuffs = []
+  for (let i = 0; i < 10; i++) {
+    // (soft cards turned to the eye)
+    const m = new THREE.SpriteNodeMaterial({ color: 0xf4f8fc, transparent: true, depthWrite: false }), fade = uniform(0), d = uv().sub(.5).length().mul(2)
+    m.opacityNode = smoothstep(1, 0, d).pow(1.6).mul(fade)
+    const mesh = new THREE.Sprite(m)
+    mesh.visible = false
+    group.add(mesh)
+    steamPuffs.push({ mesh, fade, age: 99, life: 2.6, vx: 0, vy: .5, vz: 0 })
+  }
+  function triggerLoyly() {
+    steamPuffs.forEach((p, i) => {
+      const a = i * .9
+      p.age = -i * .07
+      p.life = 2.4 + (i % 3) * .5
+      p.vx = Math.cos(a) * .16; p.vy = .46 + (i % 3) * .12; p.vz = Math.sin(a) * .16
+      p.mesh.position.set(sauna.kiuas.x + Math.cos(a) * .12, F + .95, sauna.kiuas.z + Math.sin(a) * .12)
+    })
+  }
+
+  function update(clock, dt, lampK) {
+    flames.time.value = clock
+    glowMat.emissiveIntensity = .5 + lampK * 1.5
+    for (const p of steamPuffs) {
+      if (p.age > p.life) { p.mesh.visible = false; continue }
+      p.age += dt
+      p.mesh.visible = p.age >= 0
+      if (!p.mesh.visible) continue
+      const u = Math.min(1, p.age / p.life)
+      p.mesh.position.x += p.vx * dt; p.mesh.position.y += p.vy * dt * (1 - u * .6); p.mesh.position.z += p.vz * dt
+      p.mesh.scale.setScalar(.35 + u * 1.5)
+      p.fade.value = Math.sin(u * Math.PI) * .3
+    }
+  }
+
+  return { group, hammock, triggerLoyly, update, dispose() { for (const d of disposables) d.dispose() } }
 }
 
 // Create a crisp procedural canvas texture for the TV screen (cozy twilight view of Borgå river & wooden houses)
@@ -154,585 +633,12 @@ function makeTvTexture() {
   return tex
 }
 
-// Build the indoor woven hammock (hängmatta) suspended right under the big skylights (returned as pivot to sway!)
-function buildHammock() {
-  const { x, z, ry, pivotY } = HOME_LAYOUT.hammock
-  const root = new THREE.Group()
-  root.position.set(x, pivotY, z)
-  root.rotation.y = ry
-
-  // Sturdy vertical oak support posts on each end (floorY = 0.22 -> post base at y = 0.22 - pivotY)
-  const postParts = []
-  const span = 1.62
-  // Tie the dining end back to the collar beam at z = -.05, clear of the table.
-  const beamX = -1.72 - x, beamZ = -.05 - z
-  postParts.push(spanPart([-span, 0, 0], [beamX * Math.cos(ry) - beamZ * Math.sin(ry), 4.62 - pivotY, beamX * Math.sin(ry) + beamZ * Math.cos(ry)], .023, LINEN))
-  postParts.push(part(cyl(0.065, 0.075, pivotY - 0.16, 10), OAK_DARK, { x: span, y: 0.22 - pivotY, z: 0 }))
-  postParts.push(part(cyl(0.025, 0.025, 0.08, 8), BRASS, { x: span - .06, y: -0.04, z: 0, rz: Math.PI / 2 }))
-  const posts = new THREE.Mesh(merge(postParts), standardMat({ vertexColors: true, roughness: 0.75 }))
-  posts.castShadow = true; posts.receiveShadow = true
-  root.add(posts)
-
-  // Swinging hammock body pivot
-  const swing = new THREE.Group()
-  const hParts = []
-  // Suspension ropes converging to wooden spreader bars
-  const barX = 1.02, barY = -0.78
-  for (const s of [-1, 1]) {
-    for (const dz of [-0.34, 0, 0.34]) {
-      hParts.push(spanPart([s * barX, barY, dz], [s * span, 0, 0], .012, LINEN))
-    }
-    hParts.push(spanPart([s * barX, barY, -.44], [s * barX, barY, .44], .026, OAK))
-  }
-  // Loft each stripe between two shared cross sections. The sides curl up at the
-  // centre and flatten against the wooden spreaders.
-  const fabric = new THREE.PlaneGeometry(2, 2, 32, 16)
-  const pos = fabric.attributes.position
-  for (let i = 0; i < pos.count; i++) {
-    const t = pos.getX(i), v = pos.getY(i), slack = 1 - t * t
-    pos.setXYZ(i, t * barX, barY - slack * (.56 - .19 * v ** 4) + .008 * Math.cos(v * 16) * slack,
-      -v * (.42 + .12 * slack))
-  }
-  fabric.computeVertexNormals()
-  const cloth = part(fabric, CREAM)
-  const colors = cloth.attributes.color, tint = new THREE.Color()
-  for (let i = 0; i < colors.count; i += 6) {
-    const stripe = i / 6 % 32
-    tint.setHex(stripe % 8 < 2 ? TERRA : stripe % 8 === 4 ? SAGE : CREAM)
-    for (let j = i; j < i + 6; j++) colors.setXYZ(j, tint.r, tint.g, tint.b)
-  }
-  hParts.push(cloth)
-  // Cozy striped bolster pillow & draped plaid throw inside the hammock
-  hParts.push(part(cyl(0.13, 0.13, 0.54, 10), TERRA, { x: -0.62, y: barY - 0.24, z: -.27, rx: Math.PI / 2 }))
-  hParts.push(part(box(0.55, 0.045, 0.72), OCHRE, { x: 0.35, y: barY - 0.44, z: 0.04, rz: 0.18 }))
-
-  const mesh = new THREE.Mesh(merge(hParts), standardMat({ vertexColors: true, roughness: 0.88, side: THREE.DoubleSide }))
-  mesh.castShadow = true; mesh.receiveShadow = true
-  swing.add(mesh)
-  root.add(swing)
-  return { root, swing }
-}
-
-// Build the complete interior furnishings, Toyota Supra oil painting above bed, hammock, sauna steam, & plants
-export function buildHomeInterior() {
-  const { floorY } = HOME_LAYOUT.house
-  const { bed, painting, sauna } = HOME_LAYOUT
-  const parts = []
-  const metalParts = []
-  const glassParts = []
-  const glowParts = []
-  const fireParts = []
-  const disposables = []
-
-  // ==================== 1. WIDE COMFY KING BED & SUPRA OIL PAINTING (Back-Right) ====================
-  const bx = bed.x, bz = bed.z
-  // Fluffy sheepskin rug beside bed
-  parts.push(part(cyl(0.82, 0.88, 0.03, 14), 0xf4efe6, { x: bx - 1.35, y: floorY, z: bz + 0.3, sx: 0.75, sz: 1.2 }))
-  // Solid oak platform frame & tall slatted headboard
-  parts.push(part(box(bed.w + 0.14, 0.28, bed.d + 0.12), OAK, { x: bx, y: floorY + 0.12, z: bz }))
-  for (const lx of [-bed.w / 2 + 0.06, bed.w / 2 - 0.06]) for (const lz of [-bed.d / 2 + 0.06, bed.d / 2 - 0.06]) {
-    parts.push(part(cyl(0.045, 0.035, 0.14, 8), OAK_DARK, { x: bx + lx, y: floorY, z: bz + lz }))
-  }
-  // Slatted oak headboard
-  parts.push(part(box(bed.w + 0.18, 0.09, 0.08), OAK, { x: bx, y: floorY + 1.15, z: bz - bed.d / 2 - 0.02 }))
-  for (let hx = -bed.w / 2; hx <= bed.w / 2 + 0.01; hx += 0.14) {
-    parts.push(part(box(0.08, 0.84, 0.045), OAK, { x: bx + hx, y: floorY + 0.32, z: bz - bed.d / 2 - 0.02 }))
-  }
-  // Thick comfy mattress & plush puffed white linen duvet
-  parts.push(part(cushion(bed.w - 0.04, 0.26, bed.d - 0.06), 0xf7f4ee, { x: bx, y: floorY + 0.36, z: bz }))
-  parts.push(part(cushion(bed.w + 0.06, 0.16, bed.d * 0.72), CREAM, { x: bx, y: floorY + 0.56, z: bz + 0.24 }))
-  // Folded cozy waffle throw blanket across the foot of the bed
-  parts.push(part(cushion(bed.w + 0.1, 0.09, 0.68), TERRA, { x: bx, y: floorY + 0.67, z: bz + 0.72 }))
-  // 4 layered plush pillows + sage accent cushion
-  for (const px of [-0.52, 0.52]) {
-    parts.push(part(cushion(0.76, 0.26, 0.34), 0xfaf8f4, { x: bx + px, y: floorY + 0.66, z: bz - 0.84, rx: 0.24 }))
-    parts.push(part(cushion(0.64, 0.22, 0.28), LINEN, { x: bx + px * 0.92, y: floorY + 0.64, z: bz - 0.58, rx: 0.32 }))
-  }
-  parts.push(part(cushion(0.46, 0.22, 0.2), SAGE, { x: bx, y: floorY + 0.66, z: bz - 0.42, rx: 0.36 }))
-
-  // Two matching oak nightstands + glowing ceramic bedside lamps + books
-  for (const side of [-1, 1]) {
-    const nx = bx + side * (bed.w / 2 + 0.38), nz = bz - 0.78
-    parts.push(part(box(0.48, 0.52, 0.44), OAK, { x: nx, y: floorY, z: nz }))
-    parts.push(part(box(0.42, 0.18, 0.03), OAK_DARK, { x: nx, y: floorY + 0.28, z: nz + 0.22 }))
-    metalParts.push(part(box(0.08, 0.025, 0.03), BRASS, { x: nx, y: floorY + 0.36, z: nz + 0.24 }))
-    // Ceramic bedside lamp
-    parts.push(part(cyl(0.06, 0.085, 0.18, 10), side < 0 ? POT_CREAM : SAGE, { x: nx, y: floorY + 0.52, z: nz - 0.04 }))
-    glowParts.push(part(cyl(0.11, 0.15, 0.19, 12), 0xfff0cc, { x: nx, y: floorY + 0.68, z: nz - 0.04 }))
-    // Bedside book / alarm clock
-    parts.push(part(box(0.18, 0.04, 0.24), side < 0 ? 0x3b5870 : 0x8c3b2e, { x: nx - side * 0.1, y: floorY + 0.52, z: nz + 0.1, ry: 0.2 }))
-  }
-  // Low oak bedroom dresser along right knee-wall
-  parts.push(part(box(0.54, 0.78, 1.38), OAK, { x: 4.28, y: floorY, z: -2.25 }))
-  for (const dz of [-0.34, 0.34]) {
-    for (const dy of [0.16, 0.46]) {
-      metalParts.push(part(box(0.03, 0.025, 0.16), BRASS, { x: 4.0, y: floorY + dy + 0.1, z: -2.25 + dz }))
-    }
-  }
-
-  // ---- THE TOYOTA SUPRA OIL PAINTING mounted prominently above the wide bed! ----
-  const px = painting.x, py = painting.y, pz = painting.z, pw = painting.w, ph = painting.h
-  // Ornate multi-step beveled walnut & brushed-gold museum gallery frame
-  parts.push(part(box(pw + 0.18, ph + 0.18, 0.05), WALNUT, { x: px, y: py - ph / 2 - 0.09, z: pz - 0.03 }))
-  metalParts.push(part(box(pw + 0.08, 0.04, 0.055), BRASS, { x: px, y: py - ph / 2 - 0.04, z: pz - 0.015 }))
-  metalParts.push(part(box(pw + 0.08, 0.04, 0.055), BRASS, { x: px, y: py + ph / 2, z: pz - 0.015 }))
-  metalParts.push(part(box(0.04, ph + 0.08, 0.055), BRASS, { x: px - pw / 2 - 0.02, y: py - ph / 2 - 0.04, z: pz - 0.015 }))
-  metalParts.push(part(box(0.04, ph + 0.08, 0.055), BRASS, { x: px + pw / 2 + 0.02, y: py - ph / 2 - 0.04, z: pz - 0.015 }))
-  // Brass gallery picture-light bar directly above the Supra painting
-  metalParts.push(part(cyl(0.024, 0.024, 0.72, 10), BRASS, { x: px, y: py + ph / 2 + 0.19, z: pz + 0.22, rz: Math.PI / 2 }))
-  for (const sx of [-0.22, 0.22]) {
-    metalParts.push(part(box(0.025, 0.025, 0.26), BRASS, { x: px + sx, y: py + ph / 2 + 0.18, z: pz + 0.1 }))
-  }
-  glowParts.push(part(box(0.62, 0.022, 0.035), 0xffe9b5, { x: px, y: py + ph / 2 + 0.165, z: pz + 0.22 }))
-
-  // Canvas mesh with bluesupra.jpg oil painting texture (lazy-loaded in browsers; headless-safe fallback for tests)
-  const supraGeo = new THREE.PlaneGeometry(pw, ph)
-  const supraTex = typeof document !== 'undefined' && typeof document.createElementNS === 'function'
-    ? new THREE.TextureLoader().load((import.meta.env?.BASE_URL ?? '/') + 'art/bluesupra.jpg')
-    : new THREE.Texture()
-  supraTex.colorSpace = THREE.SRGBColorSpace
-  supraTex.anisotropy = 4
-  const supraMat = standardMat({ map: supraTex, roughness: 0.42, metalness: 0.04 })
-  const supraPainting = new THREE.Mesh(supraGeo, supraMat)
-  supraPainting.position.set(px, py, pz + 0.018)
-  disposables.push(supraGeo, supraTex, supraMat)
-
-  // ==================== 2. COZY TV LOUNGE, WOOD STOVE & ENTRY NOOK ====================
-  // Procedural woven geometric Nordic wool rug under lounge (crisp weave texture + stitched fringe!)
-  const rugTex = makeNordicRugTexture()
-  const rugGeo = new THREE.PlaneGeometry(3.15, 2.75).rotateX(-Math.PI / 2)
-  const rugMat = standardMat({ map: rugTex, roughness: 0.94, metalness: 0 })
-  const rugMesh = new THREE.Mesh(rugGeo, rugMat)
-  rugMesh.position.set(2.35, floorY + 0.014, 3.25)
-  rugMesh.receiveShadow = true
-  disposables.push(rugGeo, rugTex, rugMat)
-  // Soft rug fringe tassels along the ends
-  for (let rz = 1.98; rz <= 4.52; rz += 0.16) {
-    parts.push(part(box(0.14, 0.012, 0.03), CREAM, { x: 0.72, y: floorY + 0.005, z: rz }))
-    parts.push(part(box(0.14, 0.012, 0.03), CREAM, { x: 3.98, y: floorY + 0.005, z: rz }))
-  }
-  // Standing brass & warm-linen arc floor lamp beside the sofa corner
-  metalParts.push(part(cyl(0.16, 0.18, 0.035, 14), BRASS, { x: 1.05, y: floorY, z: 4.72 }))
-  metalParts.push(part(cyl(0.016, 0.018, 1.55, 8), BRASS, { x: 1.05, y: floorY + 0.03, z: 4.72 }))
-  glowParts.push(part(cyl(0.14, 0.22, 0.28, 14), 0xfff0cc, { x: 1.05, y: floorY + 1.52, z: 4.72 }))
-  // Nordic wall bookshelf beside the dining/foyer wall with colourful books & brass clock above
-  parts.push(part(box(0.24, 0.035, 1.35), OAK, { x: -4.42, y: floorY + 1.46, z: 3.85 }))
-  const bkCols = [TERRA, 0x3b5c72, OCHRE, SAGE_DARK, 0x8a4236, CREAM, 0x4c6b58]
-  for (let i = 0; i < 7; i++) {
-    parts.push(part(box(0.18, 0.24 + (i % 3) * 0.04, 0.055), bkCols[i], { x: -4.4, y: floorY + 1.5, z: 3.35 + i * 0.075 }))
-  }
-  // Minimalist oak & brass wall clock on the bathroom outer wall facing the living room
-  parts.push(part(cyl(0.2, 0.2, 0.035, 18), OAK_DARK, { x: -1.32, y: floorY + 1.85, z: -3.25, rz: Math.PI / 2 }))
-  parts.push(part(cyl(0.175, 0.175, 0.02, 18), CREAM, { x: -1.3, y: floorY + 1.85, z: -3.25, rz: Math.PI / 2 }))
-  metalParts.push(part(box(0.015, 0.11, 0.018), CHARCOAL, { x: -1.28, y: floorY + 1.85, z: -3.25, rx: 0.45 }))
-  metalParts.push(part(box(0.015, 0.08, 0.018), CHARCOAL, { x: -1.28, y: floorY + 1.85, z: -3.25, rx: -1.1 }))
-  // Plush sage-green 3-seater sofa (facing +X toward TV)
-  const sx = 1.38, sz = 3.25
-  parts.push(part(cushion(0.86, 0.24, 2.28), SAGE, { x: sx, y: floorY + 0.12, z: sz }))
-  for (const lx of [-0.34, 0.34]) for (const lz of [-1.02, 1.02]) {
-    parts.push(part(cyl(0.032, 0.024, 0.14, 7), OAK_DARK, { x: sx + lx, y: floorY, z: sz + lz }))
-  }
-  // Backrest, armrests, plush seat cushions & throw pillows
-  parts.push(part(cushion(0.24, 0.7, 2.28), SAGE_DARK, { x: sx - 0.32, y: floorY + 0.16, z: sz }))
-  for (const az of [-1.08, 1.08]) parts.push(part(cushion(0.86, 0.44, 0.18), SAGE_DARK, { x: sx, y: floorY + 0.16, z: sz + az }))
-  for (const cz of [-0.66, 0, 0.66]) {
-    parts.push(part(cushion(0.68, 0.15, 0.64), 0x809984, { x: sx + 0.08, y: floorY + 0.34, z: sz + cz }))
-    parts.push(part(cushion(0.18, 0.38, 0.62), 0x809984, { x: sx - 0.18, y: floorY + 0.44, z: sz + cz, rz: -0.15 }))
-  }
-  // Chunky knit throw blanket & colorful pillows
-  parts.push(part(cushion(0.54, 0.06, 0.56), CREAM, { x: sx + 0.14, y: floorY + 0.48, z: sz + 0.82, ry: 0.12 }))
-  parts.push(part(cushion(0.16, 0.32, 0.34), TERRA, { x: sx - 0.06, y: floorY + 0.48, z: sz - 0.82, ry: 0.35, rz: -0.22 }))
-  parts.push(part(cushion(0.16, 0.3, 0.32), OCHRE, { x: sx - 0.06, y: floorY + 0.48, z: sz + 0.48, ry: -0.28, rz: -0.2 }))
-
-  // Natural oak coffee table with books, coffee mug, flickering candle & succulent
-  parts.push(part(box(0.68, 0.055, 1.24), OAK, { x: 2.68, y: floorY + 0.38, z: 3.25 }))
-  for (const lx of [-0.26, 0.26]) for (const lz of [-0.52, 0.52]) {
-    parts.push(part(cyl(0.025, 0.02, 0.39, 7), OAK_DARK, { x: 2.68 + lx, y: floorY, z: 3.25 + lz }))
-  }
-  parts.push(part(box(0.24, 0.04, 0.32), 0x3b5870, { x: 2.65, y: floorY + 0.435, z: 3.55, ry: 0.15 }))
-  parts.push(part(box(0.22, 0.035, 0.28), CREAM, { x: 2.66, y: floorY + 0.475, z: 3.55, ry: -0.08 }))
-  parts.push(part(cyl(0.045, 0.04, 0.09, 10), CERAMIC, { x: 2.55, y: floorY + 0.435, z: 2.95 })) // coffee mug
-  parts.push(part(cyl(0.036, 0.036, 0.11, 9), CREAM, { x: 2.78, y: floorY + 0.435, z: 3.12 })) // candle
-  fireParts.push(part(cone(0.018, 0.055, 6), 0xffb84a, { x: 2.78, y: floorY + 0.54, z: 3.12 }))
-
-  // Walnut media console + wide flatscreen TV + speakers + vinyl turntable + record crate!
-  parts.push(part(box(0.52, 0.46, 2.35), WALNUT, { x: 4.26, y: floorY + 0.12, z: 3.25 }))
-  for (const lz of [-1.05, 1.05]) for (const lx of [-0.18, 0.18]) {
-    parts.push(part(cyl(0.025, 0.018, 0.14, 7), OAK_DARK, { x: 4.26 + lx, y: floorY, z: 3.25 + lz }))
-  }
-  // Flatscreen TV stand & slim charcoal bezel (facing -X toward sofa)
-  parts.push(part(box(0.2, 0.04, 0.55), CHARCOAL, { x: 4.28, y: floorY + 0.58, z: 3.25 }))
-  parts.push(part(box(0.07, 0.16, 0.12), CHARCOAL, { x: 4.3, y: floorY + 0.6, z: 3.25 }))
-  parts.push(part(box(0.055, 0.86, 1.48), 0x1a1c1f, { x: 4.32, y: floorY + 0.72, z: 3.25 }))
-  // Glowing procedural TV screen mesh
-  const tvTex = makeTvTexture()
-  const tvGeo = new THREE.PlaneGeometry(1.4, 0.78)
-  const tvMat = standardMat({ map: tvTex, emissiveMap: tvTex, emissive: 0xffffff, emissiveIntensity: 0.65, roughness: 0.18 })
-  const tvScreen = new THREE.Mesh(tvGeo, tvMat)
-  tvScreen.position.set(4.285, floorY + 1.15, 3.25)
-  tvScreen.rotation.y = -Math.PI / 2
-  disposables.push(tvGeo, tvTex, tvMat)
-  // Bookshelf hi-fi speakers & vinyl turntable
-  for (const spz of [2.25, 4.22]) {
-    parts.push(part(box(0.24, 0.34, 0.22), WALNUT, { x: 4.24, y: floorY + 0.58, z: spz }))
-    parts.push(part(cyl(0.07, 0.07, 0.02, 12), CHARCOAL, { x: 4.12, y: floorY + 0.7, z: spz, rz: Math.PI / 2 }))
-    parts.push(part(cyl(0.032, 0.032, 0.02, 10), BRASS, { x: 4.12, y: floorY + 0.84, z: spz, rz: Math.PI / 2 }))
-  }
-  // Vinyl record crate beside console
-  parts.push(part(box(0.36, 0.32, 0.38), OAK, { x: 4.22, y: floorY, z: 4.78 }))
-  for (let v = 0; v < 5; v++) {
-    const vCols = [TERRA, 0x3b607a, OCHRE, SAGE, 0x7b4354]
-    parts.push(part(box(0.28, 0.31, 0.028), vCols[v], { x: 4.22, y: floorY + 0.06, z: 4.65 + v * 0.065 }))
-  }
-
-  // Cast-iron wood stove (kamin) on slate hearth + birch firewood basket
-  parts.push(part(cyl(0.62, 0.64, 0.04, 10), 0x3d4247, { x: 3.9, y: floorY, z: 0.35 }))
-  parts.push(part(cyl(0.34, 0.36, 0.98, 12), CHARCOAL, { x: 3.9, y: floorY + 0.04, z: 0.35 }))
-  parts.push(part(cyl(0.38, 0.38, 0.06, 12), 0x1e2022, { x: 3.9, y: floorY + 1.0, z: 0.35 }))
-  // Glowing orange embers & flames visible inside stove firebox window!
-  fireParts.push(part(box(0.18, 0.3, 0.3), 0xff7b28, { x: 3.64, y: floorY + 0.36, z: 0.35 }))
-  fireParts.push(part(cone(0.11, 0.24, 6), 0xffd054, { x: 3.74, y: floorY + 0.42, z: 0.35 }))
-  // Basket of split birch logs next to wood stove
-  parts.push(part(cyl(0.25, 0.2, 0.32, 10), BASKET, { x: 3.95, y: floorY, z: -0.45 }))
-  for (let l = 0; l < 5; l++) {
-    parts.push(part(cyl(0.045, 0.048, 0.34, 6), 0xe6dfd1, { x: 3.88 + (l % 3) * 0.07, y: floorY + 0.14, z: -0.52 + Math.floor(l / 3) * 0.12, rz: (l - 2) * 0.12 }))
-  }
-
-  // Entry foyer details (front left): doormat, coat rack with jacket, slim oak console & round mirror, boots
-  parts.push(part(box(1.15, 0.025, 0.68), 0x9c7b52, { x: -1.5, y: floorY, z: 5.15 }))
-  parts.push(part(box(1.1, 0.78, 0.32), OAK, { x: -3.55, y: floorY, z: 5.42 }))
-  parts.push(part(cyl(0.34, 0.34, 0.04, 18), OAK_DARK, { x: -3.55, y: floorY + 1.48, z: 5.58, rx: Math.PI / 2 }))
-  glassParts.push(part(cyl(0.3, 0.3, 0.02, 18), 0xd8ecf4, { x: -3.55, y: floorY + 1.48, z: 5.55, rx: Math.PI / 2 }))
-  // Coat stand with forest-green parka
-  parts.push(part(cyl(0.22, 0.24, 0.04, 10), OAK_DARK, { x: -4.2, y: floorY, z: 4.85 }))
-  parts.push(part(cyl(0.028, 0.036, 1.72, 8), OAK_DARK, { x: -4.2, y: floorY, z: 4.85 }))
-  parts.push(part(cone(0.2, 0.72, 8), 0x3b5946, { x: -4.12, y: floorY + 0.92, z: 4.85 }))
-  // Hiking boots by door
-  for (const dx of [-0.14, 0.14]) {
-    parts.push(part(box(0.11, 0.14, 0.26), 0x6b472d, { x: -2.65 + dx, y: floorY, z: 5.32 }))
-  }
-
-  // ==================== 3. OPEN NORDIC KITCHEN & DINING NOOK (Left-Center) ====================
-  // Matte-sage lower cabinets & butcher-block oak countertop along x = -4.15, z∈[-0.4, 2.75]
-  const kx = -4.15
-  parts.push(part(box(0.68, 0.88, 3.15), SAGE, { x: kx, y: floorY, z: 1.18 }))
-  parts.push(part(box(0.74, 0.055, 3.22), OAK, { x: kx + 0.02, y: floorY + 0.88, z: 1.18 }))
-  // White subway-tile backsplash along knee-wall above counter
-  parts.push(part(box(0.035, 0.52, 3.18), 0xf4f4f0, { x: -4.52, y: floorY + 0.93, z: 1.18 }))
-  // Cabinet drawer lines & brass pulls
-  for (let kz = -0.15; kz <= 2.45; kz += 0.62) {
-    metalParts.push(part(box(0.03, 0.025, 0.14), BRASS, { x: kx + 0.36, y: floorY + 0.72, z: kz }))
-    metalParts.push(part(box(0.03, 0.025, 0.14), BRASS, { x: kx + 0.36, y: floorY + 0.38, z: kz }))
-  }
-  // Built-in oven door (z = 0.25)
-  parts.push(part(box(0.05, 0.58, 0.56), CHARCOAL, { x: kx + 0.35, y: floorY + 0.2, z: 0.25 }))
-  metalParts.push(part(box(0.04, 0.03, 0.44), CHROME, { x: kx + 0.39, y: floorY + 0.7, z: 0.25 }))
-  // Glass-ceramic induction hob + gleaming copper kettle + cast-iron skillet
-  parts.push(part(box(0.52, 0.02, 0.58), 0x1e2022, { x: kx + 0.02, y: floorY + 0.935, z: 0.25 }))
-  metalParts.push(part(cyl(0.08, 0.11, 0.14, 12), 0xc87444, { x: kx + 0.04, y: floorY + 0.95, z: 0.14 })) // copper kettle
-  parts.push(part(cyl(0.13, 0.11, 0.045, 12), CHARCOAL, { x: kx + 0.04, y: floorY + 0.95, z: 0.42 })) // cast-iron pan
-  // Stainless kitchen sink & arched gooseneck tap (z = 1.45)
-  metalParts.push(part(box(0.46, 0.03, 0.62), 0xaeb6bc, { x: kx + 0.02, y: floorY + 0.93, z: 1.45 }))
-  metalParts.push(part(cyl(0.018, 0.022, 0.3, 8), CHROME, { x: kx - 0.22, y: floorY + 0.93, z: 1.45 }))
-  metalParts.push(part(box(0.18, 0.025, 0.025), CHROME, { x: kx - 0.14, y: floorY + 1.22, z: 1.45 }))
-  // Finnish Moccamaster-style coffee maker & cutting board with fresh baguette & tomatoes (z = 2.35)
-  parts.push(part(box(0.24, 0.32, 0.18), 0xd4a442, { x: kx - 0.04, y: floorY + 0.935, z: 2.42 }))
-  glassParts.push(part(cyl(0.065, 0.075, 0.14, 10), 0x3b2618, { x: kx + 0.08, y: floorY + 0.95, z: 2.42 }))
-  parts.push(part(box(0.32, 0.028, 0.42), OAK_DARK, { x: kx + 0.04, y: floorY + 0.935, z: 1.98 }))
-  parts.push(part(cyl(0.045, 0.045, 0.28, 8), 0xc99252, { x: kx + 0.06, y: floorY + 0.98, z: 1.98, rx: Math.PI / 2, ry: 0.3 }))
-  // Retro cream rounded refrigerator (z = -0.88)
-  parts.push(part(box(0.74, 1.82, 0.72), 0xf2ebd9, { x: kx, y: floorY, z: -0.88 }))
-  metalParts.push(part(box(0.04, 0.28, 0.03), CHROME, { x: kx + 0.39, y: floorY + 1.15, z: -0.62 }))
-  metalParts.push(part(box(0.04, 0.24, 0.03), CHROME, { x: kx + 0.39, y: floorY + 0.55, z: -0.62 }))
-  // Floating oak kitchen shelf with stacked ceramic plates, jars & bowls
-  parts.push(part(box(0.26, 0.04, 2.2), OAK, { x: -4.42, y: floorY + 1.46, z: 1.3 }))
-  for (let p = 0; p < 4; p++) parts.push(part(cyl(0.11, 0.11, 0.022, 10), CERAMIC, { x: -4.4, y: floorY + 1.5 + p * 0.025, z: 0.65 }))
-  for (let j = 0; j < 4; j++) {
-    const jCols = [0xc98a42, 0x7e9456, 0xc25b3e, 0xe0c87e]
-    parts.push(part(cyl(0.055, 0.055, 0.15, 8), jCols[j], { x: -4.4, y: floorY + 1.5, z: 1.12 + j * 0.18 }))
-  }
-
-  // Cozy oak dining table + 3 Scandinavian spindle chairs + fruit bowl + rattan pendant lamp
-  const tx = -2.12, tz = 1.48
-  parts.push(part(box(0.88, 0.055, 1.32), OAK, { x: tx, y: floorY + 0.74, z: tz }))
-  for (const lx of [-0.36, 0.36]) for (const lz of [-0.56, 0.56]) {
-    parts.push(part(cyl(0.028, 0.02, 0.75, 8), OAK_DARK, { x: tx + lx, y: floorY, z: tz + lz }))
-  }
-  // Linen table runner & ceramic fruit bowl with apples & oranges
-  parts.push(part(box(0.32, 0.012, 1.24), LINEN, { x: tx, y: floorY + 0.795, z: tz }))
-  parts.push(part(cyl(0.16, 0.1, 0.08, 12), CERAMIC, { x: tx, y: floorY + 0.8, z: tz }))
-  parts.push(part(ball(0.05, 0), 0xc7382e, { x: tx - 0.05, y: floorY + 0.88, z: tz + 0.03 }))
-  parts.push(part(ball(0.05, 0), 0xe68c2e, { x: tx + 0.06, y: floorY + 0.88, z: tz - 0.02 }))
-  parts.push(part(ball(0.048, 0), 0x8cb542, { x: tx, y: floorY + 0.9, z: tz - 0.05 }))
-  // Breakfast for two, with blue-edged stoneware and coffee.
-  for (const sign of [-1, 1]) {
-    const x = tx + sign * .284, z = tz + sign * .23, y = floorY + .795
-    parts.push(part(cyl(.137, .102, .022, 24), CERAMIC, { x, y, z }))
-    parts.push(part(new THREE.TorusGeometry(.124, .004, 5, 24), 0x37536b, { x, y: y + .022, z, rx: Math.PI / 2 }))
-    parts.push(part(cyl(.052, .044, .093, 16), SAGE_DARK, { x, y, z: z + .22 }))
-    parts.push(part(cyl(.044, .044, .003, 16), 0x37221c, { x, y: y + .093, z: z + .22 }))
-    parts.push(part(new THREE.TorusGeometry(.031, .007, 6, 12), SAGE_DARK, { x: x + .054, y: y + .05, z: z + .22 }))
-    metalParts.push(part(cushion(.19, .009, .014), CHROME, { x, y: y + .005, z: z - .17 }))
-  }
-  // 3 Spindle chairs around dining table
-  const chairs = [
-    { x: tx + 0.56, z: tz - 0.28, ry: -Math.PI / 2 },
-    { x: tx + 0.56, z: tz + 0.3, ry: -Math.PI / 2 },
-    { x: tx - 0.56, z: tz, ry: Math.PI / 2 },
-  ]
-  for (const ch of chairs) {
-    const c = Math.cos(ch.ry), s = Math.sin(ch.ry)
-    parts.push(part(box(0.42, 0.04, 0.42), OAK, { x: ch.x, y: floorY + 0.44, z: ch.z, ry: ch.ry }))
-    for (const lx of [-0.16, 0.16]) for (const lz of [-0.16, 0.16]) {
-      parts.push(part(cyl(0.018, 0.014, 0.45, 6), OAK_DARK, { x: ch.x + lx * c + lz * s, y: floorY, z: ch.z - lx * s + lz * c }))
-    }
-    for (let i = -2; i <= 2; i++) parts.push(part(cyl(.012, .015, .35, 7), OAK,
-      { x: ch.x - .18 * s, y: floorY + .48, z: ch.z + i * .075 }))
-    parts.push(part(box(0.42, 0.07, 0.04), OAK, { x: ch.x - 0.18 * s, y: floorY + 0.8, z: ch.z - 0.18 * c, ry: ch.ry }))
-  }
-  // Woven rattan pendant lamp hanging from the high rafters over the dining table
-  parts.push(spanPart([tx, floorY + 2.45, tz], [-1.65, 4.52, tz], .012, CHARCOAL))
-  for (let i = 0; i < 28; i++) {
-    const a = i * Math.PI / 14
-    parts.push(spanPart([tx + .34 * Math.cos(a), floorY + 2.15, tz + .34 * Math.sin(a)],
-      [tx + .14 * Math.cos(a + .42), floorY + 2.49, tz + .14 * Math.sin(a + .42)], .01, BASKET))
-  }
-  for (let i = 0; i <= 6; i++) {
-    const r = .34 - i / 30
-    parts.push(part(new THREE.TorusGeometry(r, .009, 5, 28), BASKET, { x: tx, y: floorY + 2.15 + i * .34 / 6, z: tz, rx: Math.PI / 2 }))
-  }
-  glowParts.push(part(ball(0.09, 1), 0xffe4a0, { x: tx, y: floorY + 2.24, z: tz }))
-
-  // A handwoven wall hanging with a stepped island motif and linen fringe.
-  const wallX = -2.63
-  parts.push(spanPart([wallX - .65, 2.52, -1.46], [wallX + .65, 2.52, -1.46], .022, WALNUT))
-  parts.push(part(box(1.02, 1.24, .024), LINEN, { x: wallX, y: 1.28, z: -1.46 }))
-  parts.push(part(cyl(.176, .176, .015, 32), TERRA, { x: wallX + .18, y: 2.18, z: -1.44, rx: Math.PI / 2 }))
-  for (let i = -12; i <= 12; i++) {
-    const x = wallX + i * .04
-    for (let k = 0; k < 3; k++) {
-      const h = .2 + .14 * k + .17 * Math.cos(i * .21 + k * 2)
-      parts.push(part(box(.04, h, .012), [0x34565d, SAGE, OCHRE][k], { x, y: 1.34, z: -1.39 - k * .014 }))
-    }
-    parts.push(part(cyl(.007, .01, .115, 5), LINEN, { x, y: 1.17, z: -1.46 }))
-  }
-
-  // ==================== 4. BATHROOM (TOILET, VANITY, WALK-IN SHOWER) & FINNISH SAUNA ====================
-  // Ceramic Toilet (facing -Z at x = -2.2, z = -1.92)
-  parts.push(part(cyl(0.14, 0.17, 0.36, 12), CERAMIC, { x: -2.2, y: floorY, z: -1.98 }))
-  parts.push(part(cyl(0.2, 0.14, 0.14, 12), CERAMIC, { x: -2.2, y: floorY + 0.3, z: -2.02, sz: 1.25 }))
-  parts.push(part(box(0.38, 0.42, 0.18), CERAMIC, { x: -2.2, y: floorY + 0.42, z: -1.78 }))
-  metalParts.push(part(cyl(0.025, 0.025, 0.02, 8), CHROME, { x: -2.2, y: floorY + 0.84, z: -1.78 }))
-  // Toilet paper roll on wall
-  parts.push(part(cyl(0.055, 0.055, 0.11, 10), CERAMIC, { x: -1.72, y: floorY + 0.65, z: -2.08, rz: Math.PI / 2 }))
-
-  // Oak Bathroom Vanity + Ceramic Vessel Sink + Chrome Tap + Backlit Round Mirror + Towel Ladder
-  parts.push(part(box(0.52, 0.78, 0.92), OAK, { x: -4.22, y: floorY, z: -2.18 }))
-  parts.push(part(cyl(0.2, 0.16, 0.14, 14), CERAMIC, { x: -4.18, y: floorY + 0.78, z: -2.18 }))
-  metalParts.push(part(cyl(0.018, 0.022, 0.24, 8), CHROME, { x: -4.42, y: floorY + 0.78, z: -2.18 }))
-  metalParts.push(part(box(0.14, 0.022, 0.022), CHROME, { x: -4.35, y: floorY + 1.0, z: -2.18 }))
-  parts.push(part(cyl(0.035, 0.035, 0.14, 8), 0x8b5a2b, { x: -4.2, y: floorY + 0.78, z: -1.86 })) // amber soap bottle
-  // Round backlit bathroom mirror on left tile wall
-  glowParts.push(part(cyl(0.38, 0.38, 0.025, 20), 0xfff3d8, { x: -4.47, y: floorY + 1.48, z: -2.18, rz: Math.PI / 2 }))
-  glassParts.push(part(cyl(0.35, 0.35, 0.02, 20), 0xd8eff8, { x: -4.44, y: floorY + 1.48, z: -2.18, rz: Math.PI / 2 }))
-  // Wooden towel ladder with fluffy folded linen towels
-  for (const lx of [-3.15, -2.75]) parts.push(part(cyl(0.02, 0.02, 1.55, 7), OAK_DARK, { x: lx, y: floorY, z: -1.78, rx: -0.1 }))
-  for (const ty of [0.55, 0.95, 1.3]) {
-    parts.push(part(box(0.42, 0.03, 0.03), OAK_DARK, { x: -2.95, y: floorY + ty, z: -1.78 - ty * 0.08 }))
-    parts.push(part(box(0.32, 0.24, 0.08), ty > 1 ? SAGE : CREAM, { x: -2.95, y: floorY + ty - 0.12, z: -1.78 - ty * 0.08 }))
-  }
-
-  // Walk-In Glass Shower (x = -4.55..-3.3, z = -3.5..-2.75)
-  glassParts.push(part(box(1.12, 2.08, 0.025), 0xd4eef8, { x: -3.96, y: floorY + 0.02, z: -2.74 }))
-  metalParts.push(part(box(1.16, 0.035, 0.04), CHROME, { x: -3.96, y: floorY + 2.1, z: -2.74 }))
-  metalParts.push(part(cyl(0.018, 0.018, 1.15, 8), CHROME, { x: -4.44, y: floorY + 1.0, z: -3.14 }))
-  metalParts.push(part(box(0.32, 0.025, 0.025), CHROME, { x: -4.28, y: floorY + 2.12, z: -3.14 }))
-  metalParts.push(part(cyl(0.13, 0.13, 0.03, 14), CHROME, { x: -4.12, y: floorY + 2.08, z: -3.14 })) // rainfall head
-  metalParts.push(part(cyl(0.07, 0.07, 0.02, 10), CHROME, { x: -4.02, y: floorY + 0.01, z: -3.14 })) // drain
-
-  // Authentic Finnish Sauna (Bastu): two-tier wide aspen benches, backrest, kiuas with glowing stones, kiulu & skopa!
-  const sMidX = (sauna.x0 + sauna.x1) / 2
-  const sW = sauna.x1 - sauna.x0 - 0.3
-  // Lower sauna bench (y + 0.46) & upper wide bench (y + 0.92)
-  for (let i = 0; i < 4; i++) {
-    parts.push(part(box(sW, 0.045, 0.11), SAUNA_WOOD, { x: sMidX, y: floorY + 0.46, z: -4.58 - i * 0.13 }))
-    parts.push(part(box(sW, 0.045, 0.12), SAUNA_WOOD, { x: sMidX, y: floorY + 0.92, z: -4.96 - i * 0.14 }))
-  }
-  // Bench vertical legs & slatted backrest
-  for (const lx of [sauna.x0 + 0.25, sauna.x1 - 0.3]) {
-    parts.push(part(box(0.08, 0.46, 0.08), OAK_DARK, { x: lx, y: floorY, z: -4.65 }))
-    parts.push(part(box(0.08, 0.92, 0.08), OAK_DARK, { x: lx, y: floorY, z: -5.1 }))
-  }
-  for (let r = 0; r < 3; r++) {
-    parts.push(part(box(sW - 0.1, 0.08, 0.035), SAUNA_WOOD, { x: sMidX, y: floorY + 1.24 + r * 0.12, z: -5.5 }))
-  }
-  // Soft warm amber under-bench sauna LED glow strip
-  glowParts.push(part(box(sW - 0.2, 0.035, 0.04), 0xffb357, { x: sMidX, y: floorY + 0.87, z: -4.95 }))
-  // Kiuas (Finnish sauna stove) packed with rounded dark olivine stones + subtle red-orange inner ember glow!
-  const kxS = sauna.kiuas.x, kzS = sauna.kiuas.z
-  parts.push(part(cyl(0.28, 0.3, 0.78, 12), CHARCOAL, { x: kxS, y: floorY, z: kzS }))
-  // Wooden safety guardrail around kiuas
-  parts.push(part(box(0.76, 0.05, 0.05), SAUNA_WOOD, { x: kxS + 0.05, y: floorY + 0.74, z: kzS + 0.38 }))
-  parts.push(part(box(0.05, 0.05, 0.76), SAUNA_WOOD, { x: kxS + 0.4, y: floorY + 0.74, z: kzS }))
-  // Sauna stones & glowing embers
-  fireParts.push(part(cyl(0.22, 0.22, 0.08, 10), 0xff5a1f, { x: kxS, y: floorY + 0.76, z: kzS }))
-  for (let st = 0; st < 11; st++) {
-    const a = st * 2.39996, rr = (st % 3) * 0.08
-    parts.push(part(ball(0.068, 0), st % 2 ? 0x3b3e42 : 0x4b4e52, {
-      x: kxS + Math.cos(a) * rr, y: floorY + 0.82 + (st % 2) * 0.04, z: kzS + Math.sin(a) * rr, sy: 0.7,
-    }))
-  }
-  // Wooden sauna bucket (kiulu) & copper ladle (skopa) on lower bench
-  parts.push(part(cyl(0.14, 0.11, 0.22, 12), SAUNA_WOOD, { x: -2.05, y: floorY + 0.5, z: -4.72 }))
-  metalParts.push(part(cyl(0.012, 0.012, 0.38, 6), 0xc87444, { x: -1.96, y: floorY + 0.62, z: -4.72, rz: -0.45 }))
-  // Wall wooden sauna thermometer
-  parts.push(part(cyl(0.09, 0.09, 0.025, 14), SAUNA_WOOD, { x: -1.56, y: floorY + 1.65, z: -4.35, rz: Math.PI / 2 }))
-
-  // ==================== 5. ABUNDANT INDOOR PLANTS EVERYWHERE! ====================
-  // Tall fiddle-leaf figs & monsteras in sunlit corners
-  addPottedPlant(parts, 4.1, floorY, 5.05, 'fig', 1.15) // sunny front-right window corner!
-  addPottedPlant(parts, -0.35, floorY, 5.15, 'monstera', 1.05) // between door & front window
-  addPottedPlant(parts, 1.05, floorY, -5.05, 'monstera', 1.1) // beside bed & Supra painting!
-  addPottedPlant(parts, 4.15, floorY, -0.95, 'fig', 1.0) // between wood stove & bedroom
-  addPottedPlant(parts, -1.65, floorY, -1.25, 'monstera', 0.95) // outside bathroom corner
-  addPottedPlant(parts, 0.85, floorY, 1.75, 'snake', 1.05) // beside sofa arm
-  addPottedPlant(parts, -3.55, floorY, 3.35, 'snake', 1.0) // kitchen entry corner
-  addPottedPlant(parts, -2.55, floorY, 5.2, 'fig', 0.88) // foyer sunlit accent
-  // Tabletop & shelf plants
-  addPottedPlant(parts, 2.75, floorY + 0.435, 2.78, 'herb', 0.65) // coffee table succulent
-  addPottedPlant(parts, 4.26, floorY + 0.78, -1.85, 'herb', 0.85) // bedroom dresser plant
-  addPottedPlant(parts, -4.4, floorY + 1.5, 2.15, 'herb', 0.8) // kitchen floating shelf herb
-  addPottedPlant(parts, -4.18, floorY + 0.935, 0.85, 'herb', 0.72) // kitchen counter basil
-  addPottedPlant(parts, -4.2, floorY + 0.78, -2.5, 'herb', 0.68) // bathroom vanity plant
-  addPottedPlant(parts, -3.3, floorY + 0.78, 5.42, 'herb', 0.7) // entry console plant
-  // Hanging macramé planters suspended from the tilted A-frame rafters RIGHT IN THE SUNLIGHT!
-  addPottedPlant(parts, -1.65, 2.75, 1.85, 'hanging', 1.05)
-  addPottedPlant(parts, -1.35, 2.95, -1.2, 'hanging', 1.1)
-  addPottedPlant(parts, 1.55, 2.85, 2.35, 'hanging', 1.0)
-  addPottedPlant(parts, 1.75, 2.9, -2.55, 'hanging', 1.0)
-  // Trailing vines cascading over the overhead loft balcony edge
-  for (const vx of [-2.1, -0.5, 1.6]) addPottedPlant(parts, vx, 3.2, 3.55, 'hanging', 0.78)
-
-  // Quilted dog cushion with a raised bolster, and an enamel bowl on a cork mat.
-  const { dogBed, bowl } = HOME_LAYOUT
-  parts.push(part(cushion(1.54, dogBed.h, .96), 0x527374, { x: dogBed.x, y: floorY, z: dogBed.z }))
-  parts.push(part(cushion(1.49, .045, .92), 0x84a49c, { x: dogBed.x, y: floorY + .117, z: dogBed.z }))
-  for (const side of [-1, 1]) {
-    parts.push(part(cushion(1.5, .15, .16), 0x31575c, { x: dogBed.x, y: floorY + .088, z: dogBed.z + side * .397 }))
-    parts.push(part(cushion(.16, .15, .78), 0x31575c, { x: dogBed.x + side * .691, y: floorY + .088, z: dogBed.z }))
-    parts.push(part(cushion(.045, .014, .64), 0xe8c679, { x: dogBed.x + side * .52, y: floorY + .154, z: dogBed.z }))
-  }
-  parts.push(part(cushion(.62, .022, .54), BASKET, { x: bowl.x, y: floorY + .006, z: bowl.z }))
-  parts.push(part(cyl(.166, .2, .093, 28), 0x215764, { x: bowl.x, y: floorY + .027, z: bowl.z }))
-  parts.push(part(new THREE.TorusGeometry(.161, .015, 8, 28), CREAM, { x: bowl.x, y: floorY + .121, z: bowl.z, rx: Math.PI / 2 }))
-  metalParts.push(part(cyl(.15, .15, .005, 28), 0x85c7de, { x: bowl.x, y: floorY + .12, z: bowl.z }))
-  for (const side of [-1, 1]) parts.push(part(ball(.014, 1), CREAM, { x: bowl.x + side * .18, y: floorY + .074, z: bowl.z }))
-
-  // Assemble meshes
-  const group = new THREE.Group()
-  group.name = 'home-interior'
-
-  const mainMesh = new THREE.Mesh(merge(parts), standardMat({ vertexColors: true, roughness: 0.82, metalness: 0.03 }))
-  mainMesh.castShadow = true; mainMesh.receiveShadow = true
-  group.add(mainMesh)
-
-  const metalMesh = new THREE.Mesh(merge(metalParts), standardMat({ vertexColors: true, roughness: 0.25, metalness: 0.78 }))
-  metalMesh.castShadow = true; metalMesh.receiveShadow = true
-  group.add(metalMesh)
-
-  const glassMesh = new THREE.Mesh(merge(glassParts), standardMat({
-    vertexColors: true, roughness: 0.08, metalness: 0.22, transparent: true, opacity: 0.34, side: THREE.DoubleSide,
-  }))
-  group.add(glassMesh)
-
-  const glowMat = standardMat({ vertexColors: true, roughness: 0.4, emissive: 0xffc66e, emissiveIntensity: 1.4 })
-  const glowMesh = new THREE.Mesh(merge(glowParts), glowMat)
-  group.add(glowMesh)
-
-  const fireMat = standardMat({ vertexColors: true, roughness: 0.5, emissive: 0xff6e1a, emissiveIntensity: 2.2 })
-  const fireMesh = new THREE.Mesh(merge(fireParts), fireMat)
-  group.add(fireMesh)
-
-  group.add(supraPainting, tvScreen, rugMesh)
-  const ground = floorY + .008
-  group.add(contactShadows([
-    [dogBed.x, ground, dogBed.z, 1.18, .79, .76], [bowl.x, ground, bowl.z, .5, .41, .5],
-    [bx, ground, bz, 1.8, 1.65, .78], [sx, ground + .01, sz, .84, 1.74, .73],
-    [2.68, ground + .01, 3.25, .6, .96, .44], [tx, ground, tz, 1.12, 1.24, .4],
-    [4.25, ground, 3.25, .68, 1.65, .62], [3.9, ground, .35, .91, .94, .64],
-    [-4.18, ground, 1, 1.04, 2.8, .63], [-.3, ground, .55, 1.42, .75, .32],
-    [1.13, ground, -.11, .26, .26, .55],
-  ]))
-
-  // Suspended indoor hammock (sways smoothly!)
-  const hammock = buildHammock()
-  group.add(hammock.root)
-
-  // Rising sauna steam puffs (triggered by throwing löyly!)
-  const steamPuffs = []
-  const steamGeo = ball(0.24, 1)
-  const steamMat = new THREE.MeshBasicMaterial({ color: 0xf4f8fc, transparent: true, opacity: 0.0, depthWrite: false })
-  disposables.push(steamGeo, steamMat)
-  for (let i = 0; i < 8; i++) {
-    const m = new THREE.Mesh(steamGeo, steamMat.clone())
-    m.visible = false
-    group.add(m)
-    steamPuffs.push({ mesh: m, age: 99, life: 2.6, vx: 0, vy: 0.5, vz: 0 })
-  }
-
-  function triggerLoyly() {
-    for (let i = 0; i < steamPuffs.length; i++) {
-      const p = steamPuffs[i]
-      p.age = -i * 0.08
-      p.life = 2.2 + (i % 3) * 0.45
-      const a = i * 0.9
-      p.vx = Math.cos(a) * 0.16
-      p.vy = 0.48 + (i % 3) * 0.12
-      p.vz = Math.sin(a) * 0.16
-      p.mesh.position.set(sauna.kiuas.x + Math.cos(a) * 0.12, floorY + 0.95, sauna.kiuas.z + Math.sin(a) * 0.12)
-      p.mesh.scale.setScalar(0.45)
-    }
-  }
-
-  function update(clock, dt, night) {
-    // Warm flicker on wood-stove fire & candle
-    const flick = 1.95 + Math.sin(clock * 11.3) * 0.25 + Math.sin(clock * 19.7) * 0.15
-    fireMat.emissiveIntensity = flick
-    // Interior lamps brighten cozy & golden in evening/night while staying gently lit by day
-    glowMat.emissiveIntensity = 0.65 + night * 1.45
-    // Update rising sauna löyly steam clouds
-    for (let i = 0; i < steamPuffs.length; i++) {
-      const p = steamPuffs[i]
-      if (p.age > p.life) { p.mesh.visible = false; continue }
-      p.age += dt
-      if (p.age < 0) { p.mesh.visible = false; continue }
-      const u = p.age / p.life
-      p.mesh.visible = true
-      p.mesh.position.x += p.vx * dt
-      p.mesh.position.y += p.vy * dt
-      p.mesh.position.z += p.vz * dt
-      p.mesh.scale.setScalar(0.5 + u * 2.2)
-      p.mesh.material.opacity = Math.sin(u * Math.PI) * 0.32
-    }
-  }
-
-  return {
-    group,
-    hammock,
-    triggerLoyly,
-    update,
-    dispose() {
-      for (const d of disposables) d.dispose()
-      for (const p of steamPuffs) p.mesh.material.dispose()
-    },
-  }
-}
-
 // Procedural woven Scandinavian geometric wool rug canvas texture
 function makeNordicRugTexture() {
   const cv = document.createElement('canvas')
-  cv.width = 512; cv.height = 512
+  cv.width = 1024; cv.height = 1024
   const c = cv.getContext('2d')
+  c.scale(2, 2)
   c.fillStyle = '#ece3d2'
   c.fillRect(0, 0, 512, 512)
   // Subtle horizontal woven warp threads

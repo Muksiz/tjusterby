@@ -1,33 +1,29 @@
 // Detailed 1:1 metre A-frame house architecture for the player's starting home (world/homeworld.js):
-// charcoal vertical-board exterior, steep brown standing-seam roof with genuinely cut-out large roof skylights
-// (casting real sunlight and volumetric sunbeams inside!), glazed front & back gables, exposed pine rafters,
-// loft mezzanine balcony, wide-plank honey pine floor, tiled bathroom, and pale aspen Finnish sauna shell.
+// charcoal board-and-batten exterior, steep brown standing-seam roof with cut-out skylights, glazed gables, a boarded
+// ceiling on real rafters, loft, wide-plank floor, tiled bathroom and aspen sauna. The shell (roof and outside) and the
+// rooms are two meshes: the rooms are cut along the roof (pieces.js underRoof), so nothing in them shows outside.
 import * as THREE from 'three/webgpu'
 import { materialOpacity, smoothstep, uv } from 'three/tsl'
-import { outdoorFinish, rainGlass, spanPart } from './finish.js'
+import { outdoorFinish, rainGlass } from './finish.js'
+import { createSurfaces } from './surfaces.js'
+import { bevel, drum, frame, join, orb, piece, pipe, ring, rod, ROOF_SLOPE, ROOF_THICK, roofUnder, slab, soft, spread, startPieces, underRoof } from './pieces.js'
 import { HOME_LAYOUT } from '../../world/homeplan.js'
-import { standardMat } from '../../world/material.js'
-import { part, merge, box, cyl } from '../../world/kit.js'
 
-const CHARCOAL = 0x2f3336
-const CHARCOAL_TRIM = 0x222528
-const ROOF_BROWN = 0x5d3a2e
-const ROOF_SEAM = 0x3b251e
-const PLINTH = 0x6b6761
-const WHITE_TRIM = 0xf4efe2
-const WALL_WARM = 0xf3ede0
-const CEILING_SPRUCE = 0xe8d9be
-const RAFTER_OAK = 0x9c6e42
-const DECK_WOOD = 0x8f7252
-const BATH_TILE = 0xd8dce0
-const BATH_FLOOR_A = 0x767d82
-const BATH_FLOOR_B = 0x6c7378
-const SAUNA_ASPEN = 0xdcb47e
-const SAUNA_ASPEN_ALT = 0xd3a972
-const METAL_DARK = 0x32363a
+const CHARCOAL = 0x51575b, CHARCOAL_TRIM = 0x34393c
+const ROOF_BROWN = 0x6a4335
+const WHITE = 0xf1ece1, WALL = 0xeee6d8
+const SPRUCE = 0xe2c79c, BEAM = 0x9a6a3e, PINE = 0xd2a26a, DECK = 0x9a7a56, DECK_DARK = 0x6d5138
+const ASPEN = 0xe3c08d
+const METAL_DARK = 0x33373b
 
-// Build a non-indexed triangle geometry from raw vertex triplets (for custom sloped roof / gable polygons)
-function polyGeo(pts) {
+// The roof frames stand between the skylights. Holes: t along the slope (0 the eave, 1 the ridge), z along the house
+export const RAFTERS = [-3.55, -1.62, 1.15, 3.45]
+export const SKYLIGHTS = {
+  left: [{ t0: .23, t1: .77, z0: -1.4, z1: .95 }, { t0: .23, t1: .77, z0: 1.35, z1: 3.3 }],
+  right: [{ t0: .28, t1: .76, z0: 1.35, z1: 3.3 }],
+}
+
+function flat(pts) {
   const v = []
   for (let i = 1; i < pts.length - 1; i++) v.push(...pts[0], ...pts[i], ...pts[i + 1])
   const g = new THREE.BufferGeometry()
@@ -35,522 +31,378 @@ function polyGeo(pts) {
   g.computeVertexNormals()
   return g
 }
-
-// Extruded quad panel between 4 corners (a, b, c, d) in CCW order seen from front, with thickness t along normal
-function addSlab(parts, a, b, c, d, thick, colorFront, colorBack = colorFront, colorEdge = colorBack) {
-  const va = new THREE.Vector3(...a), vb = new THREE.Vector3(...b), vc = new THREE.Vector3(...c), vd = new THREE.Vector3(...d)
-  const n = new THREE.Vector3().subVectors(vb, va).cross(new THREE.Vector3().subVectors(vc, va)).normalize()
-  const off = n.clone().multiplyScalar(thick)
-  const a2 = va.clone().sub(off).toArray(), b2 = vb.clone().sub(off).toArray()
-  const c2 = vc.clone().sub(off).toArray(), d2 = vd.clone().sub(off).toArray()
-  parts.push(part(polyGeo([a, b, c, d]), colorFront))
-  parts.push(part(polyGeo([d2, c2, b2, a2]), colorBack))
-  parts.push(part(polyGeo([a, a2, b2, b]), colorEdge))
-  parts.push(part(polyGeo([b, b2, c2, c]), colorEdge))
-  parts.push(part(polyGeo([c, c2, d2, d]), colorEdge))
-  parts.push(part(polyGeo([d, d2, a2, a]), colorEdge))
+// A board seen from one side: w across x, l along z, its face up at y = 0 and its long edges planed to a small groove
+function board(w, l, b = .0035) {
+  const X = w / 2, Z = l / 2, x = X - b, z = Z - b
+  const top = [[-x, 0, -z], [-x, 0, z], [x, 0, z], [x, 0, -z]], low = [[-X, -b, -Z], [-X, -b, Z], [X, -b, Z], [X, -b, -Z]]
+  const v = []
+  const quad = (a, c, d, e) => v.push(...a, ...c, ...d, ...a, ...d, ...e)
+  quad(...top)
+  for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; quad(top[j], top[i], low[i], low[j]) }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3))
+  g.computeVertexNormals()
+  // (the groove turned only half away: from across the room, where it is thinner than a pixel, it must not glitter)
+  const N = g.attributes.normal
+  for (let i = 6; i < N.count; i++) { const l = Math.hypot(N.getX(i), 1.5, N.getZ(i)); N.setXYZ(i, N.getX(i) / l, 1.5 / l, N.getZ(i) / l) }
+  return g
+}
+// a stretch [a, b] less the holes in it
+function spans(a, b, holes) {
+  const out = []
+  let at = a
+  for (const [p, q] of holes.sort((m, n) => m[0] - n[0])) { if (p > at) out.push([at, Math.min(p, b)]); at = Math.max(at, q) }
+  if (at < b) out.push([at, b])
+  return out.filter(([p, q]) => q - p > .01)
 }
 
-// Build a single sloped A-frame roof panel with rectangular skylight cutouts!
-// side = -1 (-X slope) or +1 (+X slope). holes = [{ t0, t1, z0, z1 }] in slope-fraction t∈[0,1] (0=eave, 1=ridge)
-function addSlopedRoof(opaque, glass, side, holes) {
-  const { x1, z0, z1, kneeY, ridgeY } = HOME_LAYOUT.house
-  const halfW = x1 // 4.8
-  const overX = 0.48, overZ = 0.42
-  const eaveX = side * (halfW + overX)
-  const slopeDx = -side * halfW, slopeDy = ridgeY - kneeY
-  const slopeLen = Math.hypot(slopeDx, slopeDy)
-  // Extend eave slightly down along the slope line
-  const eaveY = kneeY - (overX / halfW) * slopeDy
-  const thick = 0.24
-
-  // Parametric point on the outer roof surface: t=0 at eave overhang, t=1 at ridge
-  const pt = (t, z) => [eaveX + (0 - eaveX) * t, eaveY + (ridgeY - eaveY) * t, z]
-
-  // Partition (t, z) into non-overlapping rectangles around the skylight holes
-  const zMin = z0 - overZ, zMax = z1 + overZ
-  const zCuts = [zMin, zMax]
-  for (const h of holes) zCuts.push(h.z0, h.z1)
-  zCuts.sort((a, b) => a - b)
-  const uniqZ = zCuts.filter((v, i) => i === 0 || v - zCuts[i - 1] > 1e-4)
-
-  for (let zi = 0; zi < uniqZ.length - 1; zi++) {
-    const za = uniqZ[zi], zb = uniqZ[zi + 1], zm = (za + zb) / 2
-    const active = holes.filter(h => zm > h.z0 && zm < h.z1).sort((a, b) => a.t0 - b.t0)
-    const spans = []
-    let cur = 0
-    for (const h of active) {
-      if (h.t0 > cur) spans.push([cur, h.t0])
-      cur = Math.max(cur, h.t1)
-    }
-    if (cur < 1) spans.push([cur, 1])
-
-    for (const [ta, tb] of spans) {
-      const p00 = pt(ta, za), p10 = pt(tb, za), p11 = pt(tb, zb), p01 = pt(ta, zb)
-      if (side < 0) addSlab(opaque, p00, p01, p11, p10, thick, ROOF_BROWN, CEILING_SPRUCE, CHARCOAL_TRIM)
-      else addSlab(opaque, p00, p10, p11, p01, thick, ROOF_BROWN, CEILING_SPRUCE, CHARCOAL_TRIM)
-    }
+const OVER_X = .48, OVER_Z = .42
+// One slope of the roof (side -1 or 1): sheet metal with standing seams outside, spruce boards inside, the skylights
+// with their flashing, sash, glass and deep reveals
+function slope(shell, rooms, glass, side, holes) {
+  const { x1, z0, z1, ridgeY } = HOME_LAYOUT.house, EX = x1 + OVER_X
+  const a = Math.atan(ROOF_SLOPE), len = EX * Math.hypot(1, ROOF_SLOPE), za = z0 - OVER_Z, zb = z1 + OVER_Z
+  // a frame of its own: s up the slope from the eave, z along the house, n out of the roof
+  const turn = new THREE.Matrix4().makeBasis(
+    new THREE.Vector3(-side * Math.cos(a), Math.sin(a), 0), new THREE.Vector3(side * Math.sin(a), Math.cos(a), 0), new THREE.Vector3(0, 0, -side))
+  turn.setPosition(side * EX, ridgeY - EX * ROOF_SLOPE, 0)
+  const put = (list, g) => { list.push(g.applyMatrix4(turn)) }
+  const Z = z => -side * z // (the frame's third axis, kept right-handed)
+  const lay = (list, sa, sb, a1, b1, n, h, color, surf, opts, edge = .004) =>
+    put(list, piece(edge ? bevel(sb - sa, h, b1 - a1, edge) : slab(sb - sa, h, b1 - a1), color, { x: (sa + sb) / 2, y: n, z: Z((a1 + b1) / 2) }, surf, opts))
+  const cut = holes.map(h => ({ s0: h.t0 * len, s1: h.t1 * len, z0: h.z0, z1: h.z1 }))
+  const across = s => cut.filter(h => s > h.s0 && s < h.s1).map(h => [h.z0, h.z1])
+  // the sheets and the core of the roof, in rows between the holes' edges
+  const rows = [...new Set([0, len, ...cut.flatMap(h => [h.s0, h.s1])])].sort((p, q) => p - q)
+  for (let i = 0; i < rows.length - 1; i++) for (const [p, q] of spans(za, zb, across((rows[i] + rows[i + 1]) / 2))) {
+    lay(shell, rows[i], rows[i + 1], p, q, -.05, .05, ROOF_BROWN, 'sheet', {}, 0)
+    lay(shell, rows[i], rows[i + 1], p, q, -ROOF_THICK + .012, ROOF_THICK - .062, 0x4a4038, 'rough', {}, 0)
   }
-
-  // Standing seams on the exterior roof surface (skipping skylight openings)
-  const seamCount = 18
-  for (let i = 1; i < seamCount; i++) {
-    const z = zMin + (zMax - zMin) * i / seamCount
-    const hit = holes.find(h => z > h.z0 - 0.08 && z < h.z1 + 0.08)
-    const segs = hit ? [[0.02, hit.t0 - 0.01], [hit.t1 + 0.01, 0.99]] : [[0.02, 0.99]]
-    for (const [ta, tb] of segs) {
-      if (tb <= ta + 0.02) continue
-      const a = pt(ta, z), b = pt(tb, z)
-      const cx = (a[0] + b[0]) / 2, cy = (a[1] + b[1]) / 2 + 0.025
-      const len = Math.hypot(b[0] - a[0], b[1] - a[1])
-      const rz = Math.atan2(b[1] - a[1], b[0] - a[0])
-      opaque.push(part(box(len, 0.04, 0.035), ROOF_SEAM, { x: cx, y: cy, z, rz }))
+  // standing seams, 45 cm apart, folded over at the top
+  for (let z = za + .22; z < zb; z += .452) for (const [p, q] of spans(.02, len - .05, cut.filter(h => z > h.z0 - .09 && z < h.z1 + .09).map(h => [h.s0 - .1, h.s1 + .1]))) {
+    lay(shell, p, q, z - .008, z + .008, 0, .034, ROOF_BROWN, 'sheet', {}, 0)
+    lay(shell, p, q, z - .014, z + .014, .026, .012, 0x5b392d, 'sheet', {}, 0)
+  }
+  // eave: fascia, half-round gutter on brackets, a snow guard further up; verges along the gables
+  lay(shell, -.03, .0, za, zb, -.26, .25, CHARCOAL_TRIM, 'rough')
+  for (const z of [za, zb]) lay(shell, -.02, len, z - .03, z + .03, -.27, .3, CHARCOAL_TRIM, 'rough')
+  const gutter = new THREE.CylinderGeometry(.062, .062, zb - za, 12, 1, true, 0, Math.PI).rotateX(Math.PI / 2).rotateZ(-Math.PI / 2)
+  const gx = side * (EX + .075), gy = ridgeY - EX * ROOF_SLOPE - .13
+  shell.push(piece(gutter.clone(), 0x2c2f32, { x: gx, y: gy, z: 0 }, 'sheet'), piece(gutter.scale(-.94, .94, 1), 0x2c2f32, { x: gx, y: gy, z: 0 }, 'sheet'))
+  for (const n of [.045, .115]) put(shell, piece(rod([0, 0, za + .3], [0, 0, zb - .3], .014, 6), 0x2b2e31, { x: 1.05, y: n }, 'sheet'))
+  for (let z = za + .45; z < zb - .3; z += .904) lay(shell, 1.02, 1.08, z - .012, z + .012, 0, .13, 0x2b2e31, 'sheet', {}, 0)
+  // spruce boards inside, running along the house, their ends met at the rafters
+  const ends = [z0 + .1, ...RAFTERS, z1 - .1], from = OVER_X * Math.hypot(1, ROOF_SLOPE) - .12, bw = .128
+  for (let s = from; s < len - .1; s += bw) for (let i = 0; i < ends.length - 1; i++) {
+    for (const [p, q] of spans(ends[i], ends[i + 1], across(s + bw / 2))) {
+      put(rooms, piece(board(bw, q - p).rotateX(Math.PI), SPRUCE, { x: s + bw / 2, y: -ROOF_THICK, z: Z((p + q) / 2) }, 'wood', { rough: .62 }))
     }
   }
-
-  // Build deep warm-pine skylight frames, dark flashing, mullions, and clear glass panes for each hole
-  for (const h of holes) {
-    const a = pt(h.t0, h.z0), b = pt(h.t1, h.z0)
-    const cx = (a[0] + b[0]) / 2, cy = (a[1] + b[1]) / 2, cz = (h.z0 + h.z1) / 2
-    const slen = Math.hypot(b[0] - a[0], b[1] - a[1])
-    const zw = h.z1 - h.z0
-    const rz = side < 0 ? Math.atan2(b[1] - a[1], b[0] - a[0]) : Math.atan2(a[1] - b[1], a[0] - b[0])
-    // Outer metal flashing frame
-    opaque.push(part(box(slen + 0.16, 0.14, 0.12), METAL_DARK, { x: cx, y: cy + 0.02, z: h.z0, rz }))
-    opaque.push(part(box(slen + 0.16, 0.14, 0.12), METAL_DARK, { x: cx, y: cy + 0.02, z: h.z1, rz }))
-    const botX = a[0], botY = a[1], topX = b[0], topY = b[1]
-    opaque.push(part(box(0.12, 0.16, zw + 0.16), METAL_DARK, { x: botX, y: botY + 0.02, z: cz, rz }))
-    opaque.push(part(box(0.12, 0.16, zw + 0.16), METAL_DARK, { x: topX, y: topY + 0.02, z: cz, rz }))
-    // Inner pine light-well lining & sleek mullion bar
-    opaque.push(part(box(slen - 0.04, 0.24, 0.07), RAFTER_OAK, { x: cx, y: cy - 0.1, z: h.z0 + 0.04, rz }))
-    opaque.push(part(box(slen - 0.04, 0.24, 0.07), RAFTER_OAK, { x: cx, y: cy - 0.1, z: h.z1 - 0.04, rz }))
-    opaque.push(part(box(0.06, 0.06, zw - 0.08), WHITE_TRIM, { x: cx, y: cy - 0.03, z: cz, rz }))
-    // Clear skylight glass pane
-    glass.push(part(box(slen - 0.08, 0.025, zw - 0.08), 0xc8e8f5, { x: cx, y: cy - 0.02, z: cz, rz }))
+  for (const h of cut) {
+    const w = h.z1 - h.z0, l = h.s1 - h.s0, zm = (h.z0 + h.z1) / 2
+    // flashing and the sash's cover outside
+    for (const [p, q, r, t] of [[h.s0 - .1, h.s0 + .03, h.z0 - .1, h.z1 + .1], [h.s1 - .03, h.s1 + .1, h.z0 - .1, h.z1 + .1], [h.s0, h.s1, h.z0 - .1, h.z0 + .03], [h.s0, h.s1, h.z1 - .03, h.z1 + .1]]) {
+      lay(shell, p, q, r, t, -.02, .085, METAL_DARK, 'sheet', { rough: .42 }, .012)
+    }
+    // reveals: white boards through the roof's thickness, splayed towards the room
+    const D = ROOF_THICK + .03
+    for (const [p, q, r, t] of [[h.s0, h.s0 + .025, h.z0, h.z1], [h.s1 - .025, h.s1, h.z0, h.z1], [h.s0, h.s1, h.z0, h.z0 + .025], [h.s0, h.s1, h.z1 - .025, h.z1]]) lay(shell, p, q, r, t, -D, D, WHITE, 'plain', { rough: .5 }, 0)
+    for (const [p, q, r, t] of [[h.s0 - .07, h.s0 + .012, h.z0 - .07, h.z1 + .07], [h.s1 - .012, h.s1 + .07, h.z0 - .07, h.z1 + .07], [h.s0, h.s1, h.z0 - .07, h.z0 + .012], [h.s0, h.s1, h.z1 - .012, h.z1 + .07]]) lay(rooms, p, q, r, t, -ROOF_THICK - .018, .02, WHITE, 'plain', { rough: .5 })
+    // the pine sash with one glazing bar, a brass handle, the pane
+    for (const [p, q, r, t] of [[h.s0 + .025, h.s0 + .09, h.z0 + .025, h.z1 - .025], [h.s1 - .09, h.s1 - .025, h.z0 + .025, h.z1 - .025], [h.s0, h.s1, h.z0 + .025, h.z0 + .085], [h.s0, h.s1, h.z1 - .085, h.z1 - .025], [h.s0 + l / 2 - .02, h.s0 + l / 2 + .02, h.z0 + .06, h.z1 - .06]]) lay(shell, p, q, r, t, -.085, .06, PINE, 'wood')
+    lay(shell, h.s0 + .05, h.s0 + .065, zm - .09, zm + .09, -.115, .014, 0xc9a45a, 'brushed')
+    put(glass, new THREE.BoxGeometry(l - .1, .014, w - .1).translate(h.s0 + l / 2, -.045, Z(zm)))
   }
-  return slopeLen
+  // the chimney goes through the right slope; a flashing round it
+  if (side > 0) {
+    const s = (EX - 3.15) * Math.hypot(1, ROOF_SLOPE)
+    lay(shell, s - .62, s + .62, -.09, .79, 0, .02, METAL_DARK, 'sheet')
+  }
 }
 
-// Build a triangular gable wall (front or back) with rectangular/triangular window & door openings
-function addGableWall(opaque, glass, zPos, isFront) {
-  const { x1, floorY, kneeY, ridgeY } = HOME_LAYOUT.house
-  const W = x1 // 4.8
-  const t = 0.22
-  const roofYAt = x => kneeY + (1 - Math.abs(x) / W) * (ridgeY - kneeY)
-  const dir = isFront ? 1 : -1
-  const zIn = zPos - dir * t / 2
-  const zOut = zPos + dir * t / 2
+// A window in a gable: frame, sill, muntins and pane. cols × rows of glass
+function gableWindow(parts, glass, z, dir, xa, xb, ya, yb, cols, rows) {
+  const w = xb - xa, h = yb - ya, x = (xa + xb) / 2, y = (ya + yb) / 2
+  parts.push(...frame(w, h, .075, .14, WHITE, { x, y, z }, 'plain', { rough: .42 }, .008))
+  for (const s of [-1, 1]) parts.push(...frame(w + .19, h + .19, .1, .024, WHITE, { x, y, z: z + s * .122 }, 'plain', { rough: .5 }))
+  for (let i = 1; i < cols; i++) parts.push(piece(bevel(i * 2 === cols ? .06 : .034, h - .1, .06, .008), WHITE, { x: xa + w * i / cols, y: ya + .05, z }, 'plain', { rough: .42 }))
+  for (let i = 1; i < rows; i++) parts.push(piece(bevel(w - .1, .034, .052, .008), WHITE, { x, y: ya + h * i / rows - .017, z }, 'plain', { rough: .42 }))
+  // the sill inside, a sloping one outside
+  parts.push(piece(bevel(w + .24, .032, .2, .008), WHITE, { x, y: ya - .035, z: z - dir * .19 }, 'plain', { rough: .4 }))
+  parts.push(piece(bevel(w + .2, .024, .15, .005), 0x2c2f32, { x, y: ya - .06, z: z + dir * .17, rx: dir * .14 }, 'sheet'))
+  glass.push(new THREE.BoxGeometry(w - .1, h - .1, .014).translate(x, y, z))
+}
 
-  // Helper: rectangular wall piece (exterior charcoal, interior warm off-white)
-  const wallBox = (xa, xb, ya, yb, innerColor = WALL_WARM) => {
-    const w = xb - xa, h = yb - ya
-    if (w <= 0.01 || h <= 0.01) return
-    const cx = (xa + xb) / 2
-    opaque.push(part(box(w, h, t * 0.55), CHARCOAL, { x: cx, y: ya, z: zPos + dir * (t * 0.225) }))
-    opaque.push(part(box(w, h, t * 0.45), innerColor, { x: cx, y: ya, z: zPos - dir * (t * 0.275) }))
-  }
-  // Helper: right-triangular/trapezoidal wall piece under the sloped roof edge
-  const slopedPiece = (xa, xb, yBot, innerColor = WALL_WARM) => {
-    if (xb - xa <= 0.01) return
-    const ya = roofYAt(xa), yb = roofYAt(xb)
-    if (Math.max(ya, yb) <= yBot + 0.01) return
-    const ptsOut = [[xa, yBot, zOut], [xb, yBot, zOut], [xb, Math.max(yBot, yb), zOut], [xa, Math.max(yBot, ya), zOut]]
-    const ptsIn = [[xa, yBot, zIn], [xb, yBot, zIn], [xb, Math.max(yBot, yb), zIn], [xa, Math.max(yBot, ya), zIn]]
-    if (isFront) {
-      opaque.push(part(polyGeo(ptsOut), CHARCOAL))
-      opaque.push(part(polyGeo([...ptsIn].reverse()), innerColor))
-    } else {
-      opaque.push(part(polyGeo([...ptsOut].reverse()), CHARCOAL))
-      opaque.push(part(polyGeo(ptsIn), innerColor))
+// A gable: plaster inside, dark boards outside, cut by its doors and windows. open: [xa, xb, ya, yb] each
+function gable(shell, rooms, glass, zPos, front) {
+  const { x1, floorY, ridgeY } = HOME_LAYOUT.house, dir = front ? 1 : -1, t = .22
+  const open = front
+    ? [[-2.25, -.75, 0, 2.42], [.45, 3.25, .52, 2.62], [-2.35, 2.35, 3.2, 4.35]]
+    : [[-1.15, 1.15, 0, 2.55], [-2.05, 2.05, 3.35, 4.75]]
+  const top = x => ridgeY - Math.abs(x) * ROOF_SLOPE - .04
+  // Wall in columns between the openings' edges, its upper end on the roof's slope
+  const xs = [...new Set([-x1, 0, x1, ...open.flatMap(o => [o[0], o[1]])])].sort((a, b) => a - b)
+  for (let i = 0; i < xs.length - 1; i++) {
+    const xa = xs[i], xb = xs[i + 1], xm = (xa + xb) / 2
+    for (const [ya, yb] of spans(floorY, ridgeY, open.filter(o => xm > o[0] && xm < o[1]).map(o => [o[2], o[3]]))) {
+      const last = yb === ridgeY, y0 = Math.min(ya, top(xa)), y1 = Math.min(ya, top(xb)), ha = last ? top(xa) : yb, hb = last ? top(xb) : yb
+      if (ha <= y0 + .001 && hb <= y1 + .001) continue
+      const sheet = z => { const p = [[xa, y0, z], [xb, y1, z], [xb, hb, z], [xa, ha, z]]; return p }
+      const out = sheet(zPos + dir * t / 2), inn = sheet(zPos - dir * t / 2)
+      if (front) inn.reverse(); else out.reverse()
+      shell.push(piece(flat(out), CHARCOAL, {}, 'rough', { grain: 'y' }))
+      rooms.push(piece(flat(inn), WALL, {}, 'plaster'))
     }
   }
-  const addWindow = (xa, xb, ya, yb, mullionX = 1, mullionY = 1) => {
-    const w = xb - xa, h = yb - ya, cx = (xa + xb) / 2, cy = (ya + yb) / 2
-    // White frame jambs, sill, lintel
-    opaque.push(part(box(w + 0.14, 0.09, t + 0.08), WHITE_TRIM, { x: cx, y: ya - 0.04, z: zPos }))
-    opaque.push(part(box(w + 0.14, 0.09, t + 0.08), WHITE_TRIM, { x: cx, y: yb - 0.05, z: zPos }))
-    opaque.push(part(box(0.09, h, t + 0.06), WHITE_TRIM, { x: xa + 0.04, y: ya, z: zPos }))
-    opaque.push(part(box(0.09, h, t + 0.06), WHITE_TRIM, { x: xb - 0.04, y: ya, z: zPos }))
-    if (mullionX) opaque.push(part(box(0.055, h, 0.08), WHITE_TRIM, { x: cx, y: ya, z: zPos }))
-    if (mullionY) opaque.push(part(box(w, 0.055, 0.08), WHITE_TRIM, { x: cx, y: cy, z: zPos }))
-    glass.push(part(box(w - 0.12, h - 0.1, 0.03), 0xc5e4f2, { x: cx, y: ya + 0.05, z: zPos }))
+  // (what shows of the wall's thickness round the openings)
+  for (const [xa, xb, ya, yb] of open) for (const g of frame(xb - xa + .02, yb - ya + .02, .02, t, WHITE, { x: (xa + xb) / 2, y: (ya + yb) / 2, z: zPos }, 'plain', { rough: .5 }, 0.001)) shell.push(g)
+  for (let i = -22; i <= 22; i++) {
+    const x = i * .21
+    for (const [a, b] of spans(floorY - .04, top(x) - .24, open.filter(o => x > o[0] - .12 && x < o[1] + .12).map(o => [o[2] - .1, o[3] + .1]))) {
+      shell.push(piece(bevel(.05, b - a, .028, .006), CHARCOAL, { x, y: a, z: zPos + dir * (t / 2 + .012) }, 'rough'))
+    }
   }
-
-  if (isFront) {
-    // Front gable: door opening x∈[-2.25,-0.75] y∈[0.22,2.42], lower right picture window x∈[0.45,3.25] y∈[0.52,2.62],
-    // wide upper window x∈[-2.35,2.35] y∈[3.15,4.35], triangular apex glass y∈[4.65,6.45]
-    // Ground band (below y = 2.62)
-    wallBox(-W, -2.25, floorY, kneeY)
-    slopedPiece(-W, -2.25, kneeY)
-    wallBox(-2.25, -0.75, 2.42, 3.15) // lintel over front door
-    wallBox(-0.75, 0.45, floorY, 3.15) // pier between door and lower window
-    wallBox(0.45, 3.25, floorY, 0.52) // sill below lower right window
-    wallBox(0.45, 3.25, 2.62, 3.15) // lintel above lower right window
-    wallBox(3.25, W, floorY, kneeY)
-    slopedPiece(3.25, W, kneeY)
-    // Upper band (y = 3.15..4.35) outside upper window
-    slopedPiece(-3.4, -2.35, 3.15)
-    slopedPiece(2.35, 3.4, 3.15)
-    // Spandrel between upper window (4.35) and apex glass (4.65)
-    wallBox(-2.15, 2.15, 4.35, 4.65)
-    // Outer cheeks beside the apex triangle
-    slopedPiece(-2.35, -1.65, 4.35)
-    slopedPiece(1.65, 2.35, 4.35)
-    // Peak cap above apex window (y = 6.45..7.25)
-    opaque.push(part(polyGeo([[-0.65, 6.45, zOut], [0.65, 6.45, zOut], [0, ridgeY, zOut]]), CHARCOAL))
-    opaque.push(part(polyGeo([[0.65, 6.45, zIn], [-0.65, 6.45, zIn], [0, ridgeY, zIn]]), WALL_WARM))
-    // Apex triangular glass & crisp frame
-    glass.push(part(polyGeo([[-1.42, 4.68, zPos], [1.42, 4.68, zPos], [0, 6.42, zPos]]), 0xc5e4f2))
-    glass.push(part(polyGeo([[1.42, 4.68, zPos - 0.02], [-1.42, 4.68, zPos - 0.02], [0, 6.42, zPos - 0.02]]), 0xc5e4f2))
-    opaque.push(part(box(3.0, 0.08, t + 0.06), WHITE_TRIM, { x: 0, y: 4.62, z: zPos }))
-    opaque.push(part(box(0.06, 1.8, 0.09), WHITE_TRIM, { x: 0, y: 4.65, z: zPos }))
-
-    // Windows & open welcoming front door
-    addWindow(0.45, 3.25, 0.52, 2.62, 1, 1)
-    addWindow(-2.35, 2.35, 3.15, 4.35, 1, 1)
-    // Front door casing + door leaf swung open inward to the left so player walks straight in!
-    opaque.push(part(box(0.11, 2.25, t + 0.08), CHARCOAL_TRIM, { x: -2.25, y: floorY, z: zPos }))
-    opaque.push(part(box(0.11, 2.25, t + 0.08), CHARCOAL_TRIM, { x: -0.75, y: floorY, z: zPos }))
-    opaque.push(part(box(1.62, 0.11, t + 0.08), CHARCOAL_TRIM, { x: -1.5, y: 2.42, z: zPos }))
-    // Swung-open dark timber door leaf with narrow side window & silver lever handle
-    opaque.push(part(box(0.07, 2.15, 1.38), 0x3b2a20, { x: -2.18, y: floorY + 0.02, z: zPos - 0.72 }))
-    opaque.push(part(box(0.09, 0.04, 0.16), 0xc7ced1, { x: -2.18, y: floorY + 1.05, z: zPos - 1.24 }))
-    glass.push(part(box(0.09, 1.35, 0.24), 0xb8dce8, { x: -2.18, y: floorY + 0.62, z: zPos - 0.52 }))
-
+  // a belt course between the storeys
+  shell.push(piece(bevel(6.6, .13, .05), CHARCOAL_TRIM, { x: 0, y: front ? 2.86 : 2.92, z: zPos + dir * .145 }, 'rough'))
+  if (front) {
+    gableWindow(shell, glass, zPos, dir, .45, 3.25, .52, 2.62, 2, 2)
+    gableWindow(shell, glass, zPos, dir, -2.35, 2.35, 3.2, 4.35, 4, 1)
+    // the door: a dark casing, the leaf standing open into the hall with raised boards, a tall light, lever and hinges
+    for (const x of [-2.27, -.73]) shell.push(piece(bevel(.11, 2.26, t + .1, .01), CHARCOAL_TRIM, { x, y: floorY, z: zPos }, 'wood'))
+    shell.push(piece(bevel(1.68, .12, t + .1, .01), CHARCOAL_TRIM, { x: -1.5, y: 2.4, z: zPos }, 'wood'))
+    shell.push(piece(bevel(1.44, .03, .3), 0x77736b, { x: -1.5, y: floorY - .008, z: zPos }, 'stone'))
+    const leafX = -2.17, z = zPos - .8
+    rooms.push(piece(bevel(.052, 2.14, 1.38, .006), 0x4b3527, { x: leafX, y: floorY + .02, z }, 'wood', { grain: 'y' }))
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 6; i++) if (i !== 4) rooms.push(piece(bevel(.014, 2.0, .19, .005), 0x54392a, { x: leafX + s * .03, y: floorY + .09, z: z - .57 + i * .222 }, 'wood'))
+      rooms.push(piece(rod([leafX + s * .035, floorY + 1.04, z - .6], [leafX + s * .08, floorY + 1.04, z - .6], .011), 0xc9ced1, {}, 'brushed'))
+      rooms.push(piece(bevel(.018, .02, .13, .006), 0xc9ced1, { x: leafX + s * .085, y: floorY + 1.03, z: z - .55 }, 'brushed'))
+      rooms.push(piece(bevel(.008, .22, .045), 0xc9ced1, { x: leafX + s * .04, y: floorY + .94, z: z - .6 }, 'brushed'))
+      rooms.push(...frame(.26, 1.42, .03, .02, 0x3b2a20, { x: leafX + s * .032, y: floorY + 1.18, z: z + .318, ry: Math.PI / 2 }, 'wood'))
+    }
+    glass.push(new THREE.BoxGeometry(.075, 1.36, .2).translate(leafX, floorY + 1.18, z + .318))
   } else {
-    // Back gable (z = -5.8):
-    // - Double terrace patio doors open at x∈[-1.15, 1.15], y∈[0.22, 2.55]
-    // - Left back wall (x∈[-4.8, -1.15]): warm aspen sauna interior wall!
-    // - Right back wall (x∈[1.15, 4.8]): solid warm gallery wall behind the wide bed & Toyota Supra oil painting!
-    // - Big bright upper gable window x∈[-2.2, 2.2], y∈[3.35, 4.75] flooding the interior with garden light!
-    wallBox(-W, -1.15, floorY, kneeY, SAUNA_ASPEN)
-    slopedPiece(-W, -2.05, kneeY, SAUNA_ASPEN)
-    wallBox(-2.05, -1.15, kneeY, 3.35, SAUNA_ASPEN)
-    // Solid right gallery wall behind the wide bed & Supra painting, with vertical oak slat accent behind headboard
-    wallBox(1.15, W, floorY, kneeY, WALL_WARM)
-    slopedPiece(2.05, W, kneeY, WALL_WARM)
-    wallBox(1.15, 2.05, kneeY, 3.35)
-    // Vertical decorative oak accent slats framing the wide bed wall (kept clear behind painting canvas!)
-    for (let sx = 1.35; sx <= 4.15; sx += 0.18) {
-      opaque.push(part(box(0.06, 1.25, 0.03), 0xb88c5c, { x: sx, y: floorY, z: zIn + 0.02 }))
-    }
-    // Lintel over back patio double doors
-    wallBox(-1.15, 1.15, 2.55, 3.35, WALL_WARM)
-    // Upper gable wall above upper window
-    opaque.push(part(polyGeo([[2.2, 4.75, zOut], [-2.2, 4.75, zOut], [0, ridgeY, zOut]]), CHARCOAL))
-    opaque.push(part(polyGeo([[-2.2, 4.75, zIn], [2.2, 4.75, zIn], [0, ridgeY, zIn]]), WALL_WARM))
-    // Big luminous upper back gable window
-    addWindow(-2.05, 2.05, 3.35, 4.75, 1, 0)
-    // Back patio double-door framing & wide open glass terrace doors swung outward onto the back deck!
-    opaque.push(part(box(0.11, 2.35, t + 0.08), WHITE_TRIM, { x: -1.15, y: floorY, z: zPos }))
-    opaque.push(part(box(0.11, 2.35, t + 0.08), WHITE_TRIM, { x: 1.15, y: floorY, z: zPos }))
-    opaque.push(part(box(2.42, 0.11, t + 0.08), WHITE_TRIM, { x: 0, y: 2.55, z: zPos }))
-    for (const side of [-1, 1]) {
-      const dx = side * 1.12
-      opaque.push(part(box(0.07, 2.28, 0.09), WHITE_TRIM, { x: dx, y: floorY + 0.02, z: zPos - 0.1 }))
-      opaque.push(part(box(0.07, 2.28, 0.09), WHITE_TRIM, { x: dx, y: floorY + 0.02, z: zPos - 1.05 }))
-      opaque.push(part(box(0.07, 0.12, 1.02), WHITE_TRIM, { x: dx, y: floorY + 0.02, z: zPos - 0.58 }))
-      opaque.push(part(box(0.07, 0.1, 1.02), WHITE_TRIM, { x: dx, y: floorY + 2.2, z: zPos - 0.58 }))
-      glass.push(part(box(0.03, 2.08, 0.88), 0xc5e4f2, { x: dx, y: floorY + 0.14, z: zPos - 0.58 }))
+    gableWindow(shell, glass, zPos, dir, -2.05, 2.05, 3.35, 4.75, 4, 1)
+    for (const x of [-1.17, 1.17]) shell.push(piece(bevel(.12, 2.38, t + .08, .01), WHITE, { x, y: floorY, z: zPos }, 'plain', { rough: .42 }))
+    shell.push(piece(bevel(2.5, .12, t + .08, .01), WHITE, { x: 0, y: 2.55, z: zPos }, 'plain', { rough: .42 }))
+    shell.push(piece(bevel(2.3, .03, .3), 0x8d8a84, { x: 0, y: floorY - .012, z: zPos }, 'stone'))
+    // the terrace doors, folded back over the deck
+    for (const s of [-1, 1]) {
+      const x = s * 1.12, z = zPos - .66
+      shell.push(...frame(1.06, 2.27, .085, .05, WHITE, { x, y: floorY + 1.16, z, ry: Math.PI / 2 }, 'plain', { rough: .42 }, .007))
+      for (const y of [.72, 1.42]) shell.push(piece(bevel(.04, .03, .9, .006), WHITE, { x, y: floorY + y, z }, 'plain', { rough: .42 }))
+      shell.push(piece(rod([x - s * .03, floorY + 1.05, z - .46], [x - s * .09, floorY + 1.05, z - .46], .01), 0xc9a45a, {}, 'brushed'))
+      shell.push(piece(bevel(.016, .018, .12, .005), 0xc9a45a, { x: x - s * .09, y: floorY + 1.04, z: z - .41 }, 'brushed'))
+      glass.push(new THREE.BoxGeometry(.014, 2.12, .9).translate(x, floorY + 1.16, z))
     }
   }
 }
 
-// Build complete A-frame architectural shell, interior floors/walls/rafters/loft, bathroom & sauna structure, and sunbeams
-export function buildHomeArchitecture() {
+// A deck of separate boards on a dark frame, with broad steps
+function deck(shell, { x0, x1, z0, z1, y }, steps, dir) {
+  const n = Math.round((z1 - z0) / .145), w = (z1 - z0) / n
+  for (let i = 0; i < n; i++) {
+    const joint = -1.6 + (i * 2.7) % 3.4, z = z0 + (i + .5) * w
+    for (const [a, b] of [[x0 - .04, joint], [joint, x1 + .04]]) shell.push(piece(bevel(b - a - .004, .032, w - .007, .004), DECK, { x: (a + b) / 2, y: y - .032, z }, 'rough'))
+  }
+  shell.push(piece(slab(x1 - x0, y - .035, z1 - z0 - .06), 0x2e231a, { y: 0, z: (z0 + z1) / 2 }, 'rough'))
+  for (const z of [z0, z1]) shell.push(piece(bevel(x1 - x0 + .1, .17, .03), DECK_DARK, { y: .02, z }, 'rough'))
+  for (const x of [x0 - .02, x1 + .02]) shell.push(piece(bevel(.03, .17, z1 - z0), DECK_DARK, { x, y: .02, z: (z0 + z1) / 2 }, 'rough'))
+  const edge = dir > 0 ? z1 : z0
+  for (const [k, h] of [[0, .13], [1, .06]]) {
+    for (const j of [0, 1]) shell.push(piece(bevel(steps.w, .032, .165, .004), DECK, { x: steps.x, y: h - .032 + .002, z: edge + dir * (.1 + k * .35 + j * .172) }, 'rough'))
+    shell.push(piece(slab(steps.w - .06, h - .03, .3), 0x3a2b20, { x: steps.x, z: edge + dir * (.18 + k * .35) }, 'rough'))
+  }
+}
+
+function lantern(shell, glow, x, y, z, dir) {
+  shell.push(piece(bevel(.1, .2, .02), METAL_DARK, { x, y: y - .02, z: z - dir * .1 }, 'sheet'), piece(rod([x, y + .13, z - dir * .1], [x, y + .16, z], .009, 6), METAL_DARK, {}, 'sheet'))
+  shell.push(piece(new THREE.ConeGeometry(.105, .075, 4).rotateY(Math.PI / 4), METAL_DARK, { x, y: y + .175, z }, 'sheet'), piece(bevel(.13, .018, .13), METAL_DARK, { x, y: y - .1, z }, 'sheet'))
+  for (const a of [-1, 1]) for (const b of [-1, 1]) shell.push(piece(slab(.011, .23, .011), METAL_DARK, { x: x + a * .056, y: y - .09, z: z + b * .056 }, 'sheet'))
+  glow.push(piece(drum(.032, .036, .12, 12), 0xffe7b6, { x, y: y - .08, z }))
+}
+
+// The whole shell with its floors, walls, ceiling, loft, bathroom and sauna, and the light shafts
+export function buildHomeArchitecture(S = createSurfaces({ size: 16 })) {
+  startPieces(1000)
   const { house, frontDeck, backDeck, bathroom, sauna } = HOME_LAYOUT
-  const opaque = []
-  const glass = []
-  const warmGlow = []
   const { x0, x1, z0, z1, floorY, kneeY, ridgeY } = house
+  const shell = [], rooms = [], glass = [], glow = [], bronze = []
 
-  // 1. Stone foundation plinth & front/back wooden decks with steps
-  opaque.push(part(box(x1 - x0 + 0.25, floorY + 0.35, z1 - z0 + 0.25), PLINTH, { x: 0, y: -0.35, z: 0 }))
-  // Front wooden deck + steps + iconic wooden bench on right side
-  for (let i = 0; i < 8; i++) {
-    const pz = frontDeck.z0 + 0.11 + i * 0.22
-    opaque.push(part(box(x1 - x0 + 0.1, 0.08, 0.2), i % 2 ? DECK_WOOD : 0x826649, { x: 0, y: floorY - 0.08, z: pz }))
+  // ---------- the ground it stands on, and the decks ----------
+  shell.push(piece(slab(x1 - x0 + .16, floorY + .33, z1 - z0 + .16), 0x8a867e, { y: -.35 }, 'stone'))
+  shell.push(piece(bevel(x1 - x0 + .24, .03, z1 - z0 + .24), METAL_DARK, { y: floorY - .035 }, 'sheet'))
+  deck(shell, frontDeck, { x: -1.5, w: 2.6 }, 1)
+  deck(shell, backDeck, { x: 0, w: 3.2 }, -1)
+  // the bench by the front window: three slats on trestles
+  for (let i = -1; i <= 1; i++) shell.push(piece(bevel(2.1, .042, .145, .01), 0xb58a58, { x: 2.25, y: floorY + .43, z: frontDeck.z0 + .72 + i * .155 }, 'rough'))
+  for (const x of [1.45, 3.05]) {
+    shell.push(piece(bevel(.07, .05, .42), 0x7a583a, { x, y: floorY + .38, z: frontDeck.z0 + .72 }, 'rough'))
+    for (const s of [-1, 1]) shell.push(piece(bevel(.07, .4, .07), 0x7a583a, { x, y: floorY, z: frontDeck.z0 + .72 + s * .15, rx: s * -.12 }, 'rough'))
   }
-  opaque.push(part(box(x1 - x0, floorY - 0.08, frontDeck.z1 - frontDeck.z0 - 0.1), 0x5c4734, { x: 0, y: 0, z: (frontDeck.z0 + frontDeck.z1) / 2 }))
-  // Front steps
-  opaque.push(part(box(2.6, 0.12, 0.35), DECK_WOOD, { x: -1.5, y: 0, z: frontDeck.z1 + 0.18 }))
-  opaque.push(part(box(2.6, 0.06, 0.35), 0x826649, { x: -1.5, y: 0, z: frontDeck.z1 + 0.52 }))
-  // Iconic front deck wooden bench (right of door)
-  opaque.push(part(box(2.1, 0.07, 0.48), 0xb88c58, { x: 2.25, y: floorY + 0.44, z: frontDeck.z0 + 0.72 }))
-  for (const bx of [1.4, 3.1]) opaque.push(part(box(0.1, 0.44, 0.42), 0x705136, { x: bx, y: floorY, z: frontDeck.z0 + 0.72 }))
+  shell.push(piece(bevel(1.55, .06, .035), 0x7a583a, { x: 2.25, y: floorY + .16, z: frontDeck.z0 + .72 }, 'rough'))
+  // the back deck's railing: posts with caps, a flat handrail, balusters
+  for (const [a, b] of [[-4.75, -1.75], [1.75, 4.75]]) {
+    const w = b - a, x = (a + b) / 2, z = backDeck.z0 + .08
+    shell.push(piece(bevel(w + .1, .04, .13, .012), 0x7d5d40, { x, y: floorY + .88, z }, 'rough'))
+    for (const y of [.12, .76]) shell.push(piece(bevel(w, .07, .035), 0x6b5039, { x, y: floorY + y, z }, 'rough'))
+    for (const px of [a + .05, x, b - .05]) shell.push(piece(bevel(.095, .89, .095, .01), 0x5f4531, { x: px, y: floorY, z }, 'rough'))
+    for (let px = a + .2; px < b - .1; px += .118) shell.push(piece(bevel(.03, .6, .03), 0x7d5d40, { x: px, y: floorY + .17, z }, 'rough'))
+  }
 
-  // Back wooden patio deck + wide steps into backyard
-  for (let i = 0; i < 11; i++) {
-    const pz = backDeck.z1 - 0.11 - i * 0.215
-    opaque.push(part(box(x1 - x0 + 0.1, 0.08, 0.2), i % 2 ? DECK_WOOD : 0x826649, { x: 0, y: floorY - 0.08, z: pz }))
-  }
-  opaque.push(part(box(x1 - x0, floorY - 0.08, backDeck.z1 - backDeck.z0 - 0.1), 0x5c4734, { x: 0, y: 0, z: (backDeck.z0 + backDeck.z1) / 2 }))
-  opaque.push(part(box(3.2, 0.13, 0.36), DECK_WOOD, { x: 0, y: 0, z: backDeck.z0 - 0.18 }))
-  opaque.push(part(box(3.2, 0.06, 0.36), 0x826649, { x: 0, y: 0, z: backDeck.z0 - 0.54 }))
-  // Low cozy patio railing along back deck ends (wide open middle to lawn)
-  for (const [rx0, rx1] of [[-4.75, -1.75], [1.75, 4.75]]) {
-    const rw = rx1 - rx0, rcx = (rx0 + rx1) / 2
-    opaque.push(part(box(rw, 0.07, 0.09), 0x6b5039, { x: rcx, y: floorY + 0.82, z: backDeck.z0 + 0.08 }))
-    for (const px of [rx0 + 0.06, rcx, rx1 - 0.06]) {
-      opaque.push(part(box(0.09, 0.84, 0.09), 0x5c4330, { x: px, y: floorY, z: backDeck.z0 + 0.08 }))
+  // ---------- floors ----------
+  // Oiled pine, boards 17 cm wide laid along the house, each cut to its own length
+  let seed = 7
+  const rnd = () => { seed = Math.imul(seed, 1664525) + 1013904223 >>> 0; return seed / 4294967296 }
+  const pw = .171
+  for (let x = x0 + .2; x < x1 - .2; x += pw) {
+    const end = x < bathroom.x1 ? bathroom.z1 : z0 + .1
+    for (let z = z1 - .1 + rnd() * -.4, first = true; z > end;) {
+      if (first) { z = z1 - .1; first = false }
+      const l = Math.min(z - end, 1.5 + rnd() * 1.9)
+      rooms.push(piece(board(pw, l, .0028), [0xd3a368, 0xcb9a60, 0xd9ab72, 0xc79458][Math.floor(rnd() * 4)], { x, y: floorY + .004, z: z - l / 2 }, 'wood', { rough: .4 }))
+      z -= l
+      if (z - end < .4) { if (z > end) rooms.push(piece(board(pw, z - end, .0028), 0xd3a368, { x, y: floorY + .004, z: (z + end) / 2 }, 'wood', { rough: .4 })); break }
     }
   }
+  rooms.push(piece(slab(bathroom.x1 - bathroom.x0, .03, bathroom.z1 - bathroom.z0), 0x707a83, { x: (bathroom.x0 + bathroom.x1) / 2, y: floorY - .018, z: (bathroom.z0 + bathroom.z1) / 2 }, 'slate'))
+  rooms.push(piece(slab(sauna.x1 - sauna.x0, .03, sauna.z1 - sauna.z0), 0x555c62, { x: (sauna.x0 + sauna.x1) / 2, y: floorY - .022, z: (sauna.z0 + sauna.z1) / 2 }, 'slate'))
+  for (let x = sauna.x0 + .3; x < sauna.x1 - .2; x += .092) rooms.push(piece(bevel(.068, .026, sauna.z1 - sauna.z0 - .3, .006), ASPEN, { x, y: floorY + .02, z: (sauna.z0 + sauna.z1) / 2 }, 'wood', { rough: .7 }))
+  for (const z of [-5.2, -4.6, -4.0]) rooms.push(piece(slab(sauna.x1 - sauna.x0 - .5, .014, .05), 0xb08a5a, { x: (sauna.x0 + sauna.x1) / 2 + .02, y: floorY + .007, z }, 'wood'))
 
-  // Bathroom slate tile floor (checker subtlety)
-  const tileS = 0.45
-  for (let tx = bathroom.x0 + 0.1; tx < bathroom.x1 - 0.05; tx += tileS) {
-    for (let tz = bathroom.z0; tz < bathroom.z1; tz += tileS) {
-      const ix = Math.round(tx / tileS), iz = Math.round(tz / tileS)
-      opaque.push(part(box(tileS - 0.012, 0.045, tileS - 0.012), (ix + iz) % 2 ? BATH_FLOOR_A : BATH_FLOOR_B, {
-        x: tx + tileS / 2, y: floorY - 0.018, z: tz + tileS / 2,
-      }))
+  // ---------- the low side walls ----------
+  for (const s of [-1, 1]) {
+    shell.push(piece(slab(.1, kneeY - floorY + .1, z1 - z0), CHARCOAL, { x: s * (x1 - .05), y: floorY }, 'rough', { grain: 'y' }))
+    rooms.push(piece(slab(.1, kneeY - floorY + .05, z1 - z0), WHITE, { x: s * (x1 - .16), y: floorY }, 'plaster'))
+    for (let z = z0 + .2; z < z1 - .1; z += .21) shell.push(piece(bevel(.028, kneeY - floorY, .05, .006), CHARCOAL, { x: s * (x1 + .012), y: floorY - .02, z }, 'rough'))
+    // painted panelling, a cap and a skirting board, in the open rooms
+    const from = s < 0 ? bathroom.z1 : z0 + .11, f = s * (x1 - .215)
+    for (let z = from + .055; z < z1 - .12; z += .11) rooms.push(piece(board(.107, .98, .004).rotateX(Math.PI / 2).rotateY(-s * Math.PI / 2), WHITE, { x: f, y: floorY + .55, z }, 'plain', { rough: .55, grain: 'y', relief: .5 }))
+    rooms.push(piece(bevel(.045, .035, z1 - .11 - from), WHITE, { x: f, y: floorY + 1.03, z: (from + z1 - .11) / 2 }, 'plain', { rough: .45, relief: .5 }))
+    rooms.push(piece(bevel(.022, .13, z1 - .11 - from), WHITE, { x: f, y: floorY, z: (from + z1 - .11) / 2 }, 'plain', { rough: .45, relief: .5 }))
+  }
+  // skirting along the gables, clear of the doors
+  for (const [a, b, z] of [[-4.55, -2.34, z1 - .125], [-.66, 4.55, z1 - .125], [1.24, 4.55, z0 + .125]]) rooms.push(piece(bevel(b - a, .13, .022), WHITE, { x: (a + b) / 2, y: floorY, z }, 'plain', { rough: .45, relief: .5 }))
+
+  // ---------- roof, gables, frame ----------
+  slope(shell, rooms, glass, -1, SKYLIGHTS.left)
+  slope(shell, rooms, glass, 1, SKYLIGHTS.right)
+  for (const s of [-1, 1]) shell.push(piece(bevel(.26, .02, z1 - z0 + .9), ROOF_BROWN, { x: s * .095, y: ridgeY - .06, z: 0, rz: -s * Math.atan(ROOF_SLOPE) }, 'sheet'))
+  shell.push(piece(rod([0, ridgeY + .055, z0 - .45], [0, ridgeY + .055, z1 + .45], .045, 12), ROOF_BROWN, {}, 'sheet'))
+  gable(shell, rooms, glass, z1, true)
+  gable(shell, rooms, glass, z0, false)
+  // Douglas fir: the rafters lie against the boards, the collar ties are lapped onto them, a ridge beam above
+  const a = Math.atan(ROOF_SLOPE), depth = .17
+  for (const z of RAFTERS) {
+    for (const s of [-1, 1]) {
+      const at = (x, d) => [s * x - s * Math.sin(a) * d, roofUnder(x) - Math.cos(a) * d, z]
+      const p = at(4.62, depth / 2), q = at(.04, depth / 2), l = Math.hypot(p[0] - q[0], p[1] - q[1])
+      rooms.push(piece(bevel(l, depth, .13, .01).translate(0, -depth / 2, 0), BEAM, { x: (p[0] + q[0]) / 2, y: (p[1] + q[1]) / 2, z, rz: -s * a }, 'wood', { rough: .68, relief: 1.6 }))
+      for (const k of [-1, 1]) rooms.push(piece(drum(.017, .017, .012, 8).rotateX(Math.PI / 2), 0x2d2f31, { x: s * (1.72 + k * .045), y: 4.63 - k * .02, z: z + .078 }, 'sheet'))
     }
+    for (const k of z > 3 || z < -3 ? [0] : [-1, 1]) rooms.push(piece(bevel(4.4, .16, k ? .05 : .11, .01), BEAM, { y: 4.55, z: z + k * .092 }, 'wood', { rough: .68, relief: 1.6 }))
+  }
+  rooms.push(piece(bevel(.15, .26, z1 - z0 - .2, .01), BEAM, { y: ridgeY - .78, z: 0 }, 'wood', { rough: .68, relief: 1.6 }))
+  // rails between the ties carry the pendant and the hanging plants
+  for (const x of [-1.65, 1.65]) rooms.push(piece(bevel(.06, .06, 9.1, .01), BEAM, { x, y: 4.49, z: .95 }, 'wood', { rough: .68 }))
+
+  // ---------- the loft ----------
+  const loftY = 3.0, l0 = 3.55, l1 = 5.68
+  for (let x = -2.9; x < 2.95; x += .145) rooms.push(piece(bevel(.142, .03, l1 - l0, .004), PINE, { x, y: loftY + .13, z: (l0 + l1) / 2 }, 'wood'))
+  for (let z = l0 + .05; z < l1; z += .5) rooms.push(piece(bevel(6.4, .13, .07, .008), BEAM, { y: loftY, z }, 'wood', { rough: .68 }))
+  rooms.push(piece(bevel(6.4, .17, .05, .008), BEAM, { y: loftY, z: l0 - .01 }, 'wood', { rough: .68, relief: 1.6 }))
+  const rail = loftY + .16
+  rooms.push(piece(bevel(5, .045, .085, .014), PINE, { y: rail + .84, z: l0 + .04 }, 'wood'), piece(bevel(6, .04, .05), PINE, { y: rail + .06, z: l0 + .04 }, 'wood'))
+  for (let x = -2.6; x <= 2.61; x += .13) rooms.push(piece(rod([x, rail + .09, l0 + .04], [x, rail + .85, l0 + .04], .012, 8), PINE, {}, 'wood'))
+  for (const x of [-2.05, 0, 2.05]) rooms.push(piece(bevel(.075, .92, .075, .012), BEAM, { x, y: rail, z: l0 + .04 }, 'wood'))
+  // up there: a trunk, a rolled mattress and a few books
+  rooms.push(piece(soft(.8, .36, .42, .03), 0x5b7a72, { x: -1.35, y: rail, z: l0 + .62 }, 'wood'), piece(bevel(.84, .03, .46), 0x8a6a45, { x: -1.35, y: rail + .35, z: l0 + .62 }, 'wood'))
+  for (const x of [-1.62, -1.08]) rooms.push(piece(bevel(.04, .37, .44), 0x3d3028, { x, y: rail, z: l0 + .62 }, 'plain'))
+  rooms.push(piece(rod([-.35, rail + .17, l0 + .6], [.75, rail + .17, l0 + .6], .17, 20), 0xe7dcc7, {}, 'weave'))
+  for (const x of [0, .42]) rooms.push(piece(ring(.174, .012, 20).rotateZ(Math.PI / 2), 0x9a6a3e, { x, y: rail + .17, z: l0 + .6 }, 'plain'))
+  for (let i = 0; i < 9; i++) rooms.push(piece(bevel(.035 + (i % 3) * .01, .2 + (i * 7 % 5) * .018, .15, .003), [0x8c3a2b, 0x3b5c4d, 0xd4a445, 0x435772, 0xc77d50][i % 5], { x: 1.25 + i * .05, y: rail, z: l0 + .5, rz: i === 8 ? .22 : 0 }, 'weave'))
+  // a string of small lamps looped along the rail
+  for (let i = 0; i < 6; i++) {
+    const p = -2.05 + i * .683, pts = [0, 1, 2, 3, 4].map(k => [p + k * .171, rail + .8 - Math.sin(k / 4 * Math.PI) * .13, l0 - .012])
+    rooms.push(piece(pipe(pts, .003, 10, 4), 0x2f2b26, {}, 'plain'))
+    for (const [x, y, z] of pts.slice(0, 4)) glow.push(piece(orb(.0145, 1), 0xffe4a8, { x, y: y - .014, z }))
   }
 
-  // Sauna wooden duckboard slatted floor over dark wet base
-  opaque.push(part(box(sauna.x1 - sauna.x0, 0.03, sauna.z1 - sauna.z0), 0x54595e, {
-    x: (sauna.x0 + sauna.x1) / 2, y: floorY - 0.01, z: (sauna.z0 + sauna.z1) / 2,
-  }))
-  for (let sx = sauna.x0 + 0.28; sx < sauna.x1 - 0.2; sx += 0.16) {
-    opaque.push(part(box(0.12, 0.028, sauna.z1 - sauna.z0 - 0.3), SAUNA_ASPEN, {
-      x: sx, y: floorY + 0.01, z: (sauna.z0 + sauna.z1) / 2,
-    }))
+  // ---------- bathroom and sauna ----------
+  const bh = 2.62, bx = bathroom.x1 - .07, cx = (bathroom.x0 + bathroom.x1) / 2
+  const partition = (za, zb, y, h) => {
+    rooms.push(piece(slab(.1, h, zb - za), WALL, { x: bx, y, z: (za + zb) / 2 }, 'plaster'))
+    if (za >= sauna.z1 - .1) rooms.push(piece(slab(.012, h, zb - za), 0xe9ecea, { x: bx - .056, y, z: (za + zb) / 2 }, 'tile'))
+  }
+  partition(sauna.z0, sauna.z1, floorY, bh)
+  partition(sauna.z1, -2.75, floorY, bh)
+  partition(-1.75, bathroom.z1, floorY, bh)
+  partition(-2.75, -1.75, floorY + 2.1, bh - 2.1)
+  rooms.push(piece(slab(bathroom.x1 - bathroom.x0, bh, .1), WALL, { x: cx, y: floorY, z: bathroom.z1 - .06 }, 'plaster'))
+  rooms.push(piece(slab(bathroom.x1 - bathroom.x0 - .12, bh, .012), 0xe9ecea, { x: cx, y: floorY, z: bathroom.z1 - .117 }, 'tile'))
+  rooms.push(piece(slab(.012, kneeY, bathroom.z1 - bathroom.z0), 0xe9ecea, { x: -x1 + .216, y: floorY, z: (bathroom.z0 + bathroom.z1) / 2 }, 'tile'))
+  rooms.push(piece(bevel(.022, .13, sauna.z1 - sauna.z0 + 1), WHITE, { x: bathroom.x1 - .008, y: floorY, z: -4.2 }, 'plain', { rough: .45, relief: .5 }))
+  rooms.push(piece(bevel(3.2, .13, .022), WHITE, { x: cx, y: floorY, z: bathroom.z1 + .002 }, 'plain', { rough: .45, relief: .5 }))
+  for (const z of [-2.77, -1.73]) rooms.push(piece(bevel(.17, 2.14, .06, .01), BEAM, { x: bx, y: floorY, z }, 'wood'))
+  rooms.push(piece(bevel(.17, .07, 1.1, .01), BEAM, { x: bx, y: floorY + 2.1, z: -2.25 }, 'wood'), piece(bevel(.15, .02, .98), BEAM, { x: bx, y: floorY + .003, z: -2.25 }, 'wood'))
+  for (let z = sauna.z0; z < bathroom.z1; z += .138) rooms.push(piece(bevel(bathroom.x1 - bathroom.x0 + .08, .09, .136, .004), z < sauna.z1 ? ASPEN : SPRUCE, { x: cx, y: floorY + bh, z: z + .069 }, 'wood', { rough: .65 }))
+  rooms.push(piece(bevel(.05, .12, bathroom.z1 - sauna.z0 + .05), BEAM, { x: bathroom.x1 + .01, y: floorY + bh - .015, z: (sauna.z0 + bathroom.z1) / 2 }, 'wood'))
+  rooms.push(piece(bevel(3.3, .12, .05), BEAM, { x: cx, y: floorY + bh - .015, z: bathroom.z1 + .012 }, 'wood'))
+  // aspen boards round the sauna, dark cedar at bench height
+  for (let i = 0; i * .118 < bh - .02; i++) {
+    const y = floorY + .02 + i * .118 + .059, col = i % 5 === 2 ? 0xd6ad78 : ASPEN, m = (sauna.z0 + sauna.z1) / 2, l = sauna.z1 - sauna.z0 - .06
+    rooms.push(piece(board(.116, l, .005).rotateZ(Math.PI / 2), col, { x: bx - .075, y, z: m }, 'wood', { rough: .7 }))
+    if (y < roofUnder(4.55)) rooms.push(piece(board(.116, l, .005).rotateZ(-Math.PI / 2), col, { x: sauna.x0 + .1, y, z: m }, 'wood', { rough: .7 }))
+    rooms.push(piece(board(.116, sauna.x1 - sauna.x0 - .15, .005).rotateY(Math.PI / 2).rotateX(Math.PI / 2), col, { x: cx - .02, y, z: sauna.z0 + .03 }, 'wood', { rough: .7 }))
+  }
+  // the glass front in its timber frame, the door ajar
+  for (const x of [-4.55, -2.48, -1.5]) rooms.push(piece(bevel(.07, 2.3, .08, .01), 0xb98654, { x, y: floorY, z: sauna.z1 }, 'wood'))
+  rooms.push(piece(bevel(3.2, .08, .09, .01), 0xb98654, { x: cx, y: floorY + 2.15, z: sauna.z1 }, 'wood'), piece(slab(3.2, bh - 2.22, .06), 0xb98654, { x: cx, y: floorY + 2.22, z: sauna.z1 }, 'wood'))
+  rooms.push(piece(bevel(2, .05, .07, .008), 0xb98654, { x: -3.52, y: floorY + .01, z: sauna.z1 }, 'wood'))
+  bronze.push(piece(slab(2, 2.09, .01), 0xa9764a, { x: -3.52, y: floorY + .06, z: sauna.z1 }), piece(slab(.01, 2.04, .88), 0xa9764a, { x: -2.45, y: floorY + .06, z: sauna.z1 + .48 }))
+  rooms.push(piece(rod([-2.4, floorY + .85, sauna.z1 + .84], [-2.4, floorY + 1.25, sauna.z1 + .84], .017, 10), 0xc99a62, {}, 'wood'))
+  for (const y of [.9, 1.2]) rooms.push(piece(rod([-2.47, floorY + y, sauna.z1 + .84], [-2.4, floorY + y, sauna.z1 + .84], .008, 6), 0x9aa0a4, {}, 'brushed'))
+  for (const y of [.35, 1.8]) rooms.push(piece(bevel(.03, .07, .06), 0x9aa0a4, { x: -2.455, y: floorY + y, z: sauna.z1 + .055 }, 'brushed'))
+
+  // ---------- outside: lanterns, chimney, downpipes ----------
+  for (const s of [-1, 1]) { lantern(shell, glow, s * 1.58, 1.95, z0 - .24, -1); lantern(shell, glow, s === 1 ? 3.72 : -2.62, 2.0, z1 + .24, 1) }
+  shell.push(piece(slab(.66, 5.35, .66), 0x9d5a45, { x: 3.15, y: 2.62, z: .35 }, 'brick'))
+  shell.push(piece(bevel(.76, .07, .76), 0x9d5a45, { x: 3.15, y: 7.72, z: .35 }, 'brick'), piece(bevel(.84, .07, .84, .015), 0x8d8a84, { x: 3.15, y: 7.95, z: .35 }, 'stone'))
+  for (const [x, z] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) shell.push(piece(slab(.03, .2, .03), METAL_DARK, { x: 3.15 + x * .22, y: 8, z: .35 + z * .22 }, 'sheet'))
+  shell.push(piece(bevel(.72, .025, .72), METAL_DARK, { x: 3.15, y: 8.2, z: .35 }, 'sheet'), piece(drum(.12, .12, .1, 16), 0x9a5a3e, { x: 3.15, y: 8, z: .35 }, 'stone'))
+  // the stove's pipe, bent up into the chimney
+  rooms.push(piece(pipe([[3.9, 1.2, .35], [3.9, 1.6, .35], [3.87, 1.86, .35], [3.2, 2.52, .35], [3.15, 2.74, .35], [3.15, 3.4, .35]], .092, 40, 18), 0x2b2d2f, {}, 'sheet', { rough: .55 }))
+  for (const y of [1.45, 2.9]) rooms.push(piece(ring(.095, .009, 24), 0x3a3d40, { x: y < 2 ? 3.9 : 3.15, y, z: .35 }, 'sheet'))
+  for (const [s, z] of [[-1, z0 - .2], [1, z1 + .1], [1, z0 - .2]]) {
+    const gx = s * (x1 + OVER_X + .075), gy = ridgeY - (x1 + OVER_X) * ROOF_SLOPE - .19, foot = s < 0 ? .95 : .12
+    shell.push(piece(pipe([[gx, gy, z], [gx, gy - .1, z], [s * (x1 + .13), Math.max(foot, gy - .4), z], [s * (x1 + .13), foot - .05, z], [s * (x1 + .13), foot - .12, z]].map(p => [p[0], Math.max(p[1], .04), p[2]]), .036, 20, 10), 0x2c2f32, {}, 'sheet'))
   }
 
-  // 3. Left & right vertical knee walls (charcoal outside, warm off-white/tile/aspen inside)
-  for (const side of [-1, 1]) {
-    const wx = side * (x1 - 0.11)
-    opaque.push(part(box(0.13, kneeY - floorY + 0.1, z1 - z0), CHARCOAL, { x: side * (x1 - 0.065), y: floorY, z: 0 }))
-    opaque.push(part(box(0.11, kneeY - floorY, z1 - z0), WALL_WARM, { x: side * (x1 - 0.175), y: floorY, z: 0 }))
-    // Crisp white baseboards inside
-    opaque.push(part(box(0.03, 0.12, z1 - z0 - 0.3), WHITE_TRIM, { x: wx - side * 0.13, y: floorY, z: 0 }))
-  }
-  // Vertical board-and-batten exterior texture strips along the gables and knee walls
-  for (let bz = z0 + 0.3; bz < z1 - 0.2; bz += 0.42) {
-    for (const side of [-1, 1]) {
-      opaque.push(part(box(0.03, kneeY - floorY, 0.05), CHARCOAL_TRIM, { x: side * (x1 + 0.01), y: floorY, z: bz }))
-    }
-  }
-
-  // 4. Steep A-frame sloped roofs WITH HUGE GENUINELY CUT-OUT SKYLIGHTS!
-  // Left (-X) slope: TWO huge iconic skylights matching the screenshots!
-  const leftSkylights = [
-    { t0: 0.23, t1: 0.77, z0: -2.85, z1: -0.25 },
-    { t0: 0.23, t1: 0.77, z0: 0.45, z1: 3.15 },
-  ]
-  // Right (+X) slope: one large skylight in the front living zone (leaving the back roof solid for the chimney!)
-  const rightSkylights = [
-    { t0: 0.28, t1: 0.76, z0: 0.65, z1: 3.25 },
-  ]
-  addSlopedRoof(opaque, glass, -1, leftSkylights)
-  addSlopedRoof(opaque, glass, 1, rightSkylights)
-  // Dark ridge cap beam running along the roof peak
-  opaque.push(part(box(0.24, 0.18, z1 - z0 + 0.9), CHARCOAL_TRIM, { x: 0, y: ridgeY + 0.02, z: 0 }))
-
-  // 5. Front and back gables with cut-out windows & open doors
-  addGableWall(opaque, glass, z1, true)
-  addGableWall(opaque, glass, z0, false)
-
-  // Charcoal battens stop at the casings. Let the raised timber catch the raking sun.
-  for (const side of [-1, 1]) {
-    for (let i = -22; i <= 22; i++) {
-      const x = i * .21, top = ridgeY - Math.abs(x) * (ridgeY - kneeY) / x1 - .08
-      const strip = (base, end) => {
-        const h = Math.min(end, top) - base
-        if (h > 0) opaque.push(part(box(.045, h, .046), 0x404547, { x, y: base, z: side * 5.928 }))
-      }
-      if (side < 0) {
-        if (Math.abs(x) > 1.23) strip(floorY, 3.28)
-        else strip(2.68, 3.28)
-        strip(Math.abs(x) > 2.13 ? 3.28 : 4.83, top)
-      } else {
-        if (x < -2.34 || x > -.64 && x < .36 || x > 3.34) strip(floorY, 3.06)
-        else strip(2.72, 3.06)
-        if (Math.abs(x) > 2.44) strip(3.06, top)
-      }
-    }
-    const x = side * 1.58
-    opaque.push(part(box(.22, .45, .12), CHARCOAL_TRIM, { x, y: 1.72, z: -6 }))
-    warmGlow.push(part(box(.14, .29, .1), 0xffe6af, { x, y: 1.8, z: -6.08 }))
-    for (let j = 0; j < 4; j++) opaque.push(part(box(.18, .018, .12), METAL_DARK, { x, y: 1.8 + j * .096, z: -6.09 }))
-  }
-
-  // 6. Exposed interior Douglas-fir A-frame structural rafters, ridge beam & collar ties
-  opaque.push(part(box(0.2, 0.28, z1 - z0 - 0.2), RAFTER_OAK, { x: 0, y: ridgeY - 0.34, z: 0 }))
-  const rafterZs = [-5.4, -3.55, -0.05, 3.45, 5.4]
-  const slopeAngle = Math.atan2(ridgeY - kneeY, x1)
-  const rafterLen = Math.hypot(x1, ridgeY - kneeY) - 0.25
-  for (const rz of rafterZs) {
-    for (const side of [-1, 1]) {
-      opaque.push(part(box(rafterLen, 0.18, 0.15), RAFTER_OAK, {
-        x: side * (x1 / 2 - 0.12), y: (kneeY + ridgeY) / 2 - 0.48, z: rz, rz: -side * slopeAngle,
-      }))
-    }
-    // Horizontal collar tie high up in the cathedral peak
-    opaque.push(part(box(4.6, 0.16, 0.14), RAFTER_OAK, { x: 0, y: 4.55, z: rz }))
-  }
-
-  // 7. Architectural front loft mezzanine balcony (visual warmth + books + fairy lights + trailing ivy!)
-  const loftY = 3.22, loftZ0 = 3.55, loftZ1 = 5.62, loftW = 6.2
-  opaque.push(part(box(loftW, 0.18, loftZ1 - loftZ0), RAFTER_OAK, { x: 0, y: loftY, z: (loftZ0 + loftZ1) / 2 }))
-  // Vertical oak balustrade railing along the loft edge
-  opaque.push(part(box(loftW, 0.07, 0.08), RAFTER_OAK, { x: 0, y: loftY + 0.95, z: loftZ0 + 0.05 }))
-  for (let bx = -loftW / 2 + 0.15; bx <= loftW / 2 - 0.15; bx += 0.26) {
-    opaque.push(part(box(0.035, 0.86, 0.035), 0xb88b5b, { x: bx, y: loftY + 0.14, z: loftZ0 + 0.05 }))
-  }
-  // Books & woven basket sitting up on the loft floor (visible looking up!)
-  opaque.push(part(cyl(0.28, 0.22, 0.34, 10), 0xc7a46c, { x: -1.4, y: loftY + 0.18, z: loftZ0 + 0.65 }))
-  for (let b = 0; b < 6; b++) {
-    const bCols = [0x8c3a2b, 0x3b5c4d, 0xd4a445, 0x435772, 0xc77d50, 0x6b4c5e]
-    opaque.push(part(box(0.06, 0.28 + (b % 2) * 0.05, 0.22), bCols[b], { x: 1.0 + b * 0.07, y: loftY + 0.18, z: loftZ0 + 0.5 }))
-  }
-  // Warm glowing fairy light bulbs along the loft railing
-  for (let fx = -2.7; fx <= 2.7; fx += 0.45) {
-    warmGlow.push(part(box(0.045, 0.045, 0.045), 0xffe4a8, { x: fx, y: loftY + 0.88 - Math.abs(Math.sin(fx * 2)) * 0.08, z: loftZ0 + 0.01 }))
-  }
-
-  // 8. Bathroom & Finnish Sauna enclosed interior walls (back-left suite)
-  const bWallH = 2.68 // neat flat ceiling over the bathroom & sauna (giving cozy enclosure + storage top!)
-  // Bathroom east wall (x = -1.35), with open doorway at z∈[-2.75, -1.75]
-  opaque.push(part(box(0.14, bWallH, -2.75 - sauna.z0), WALL_WARM, { x: bathroom.x1 - 0.07, y: floorY, z: (sauna.z0 - 2.75) / 2 }))
-  opaque.push(part(box(0.14, bWallH, bathroom.z1 - (-1.75)), WALL_WARM, { x: bathroom.x1 - 0.07, y: floorY, z: (-1.75 + bathroom.z1) / 2 }))
-  opaque.push(part(box(0.14, bWallH - 2.1, 1.04), WALL_WARM, { x: bathroom.x1 - 0.07, y: floorY + 2.1, z: -2.25 }))
-  // Crisp wood bathroom doorway jambs & lintel
-  opaque.push(part(box(0.18, 2.12, 0.06), RAFTER_OAK, { x: bathroom.x1 - 0.07, y: floorY, z: -2.75 }))
-  opaque.push(part(box(0.18, 2.12, 0.06), RAFTER_OAK, { x: bathroom.x1 - 0.07, y: floorY, z: -1.75 }))
-  opaque.push(part(box(0.18, 0.07, 1.08), RAFTER_OAK, { x: bathroom.x1 - 0.07, y: floorY + 2.1, z: -2.25 }))
-  // Bathroom north wall (z = -1.55)
-  opaque.push(part(box(bathroom.x1 - bathroom.x0, bWallH, 0.14), WALL_WARM, {
-    x: (bathroom.x0 + bathroom.x1) / 2, y: floorY, z: bathroom.z1 - 0.07,
-  }))
-  // Interior light ceramic tiles on bathroom walls
-  opaque.push(part(box(0.03, 2.35, bathroom.z1 - bathroom.z0 - 0.1), BATH_TILE, {
-    x: bathroom.x0 + 0.06, y: floorY, z: (bathroom.z0 + bathroom.z1) / 2,
-  }))
-  opaque.push(part(box(bathroom.x1 - bathroom.x0 - 0.16, 2.35, 0.03), BATH_TILE, {
-    x: (bathroom.x0 + bathroom.x1) / 2, y: floorY, z: bathroom.z1 - 0.15,
-  }))
-  // Flat ceiling slab over bathroom & sauna (tucked cleanly under the A-frame slope)
-  opaque.push(part(box(bathroom.x1 - bathroom.x0 + 0.1, 0.14, bathroom.z1 - sauna.z0), RAFTER_OAK, {
-    x: (bathroom.x0 + bathroom.x1) / 2, y: floorY + bWallH, z: (sauna.z0 + bathroom.z1) / 2,
-  }))
-  // Warm aspen tongue-and-groove horizontal paneling inside the Finnish Sauna!
-  for (let sy = 0; sy < 14; sy++) {
-    const py = floorY + 0.06 + sy * 0.185
-    const col = sy % 2 ? SAUNA_ASPEN : SAUNA_ASPEN_ALT
-    // Sauna east interior wall
-    opaque.push(part(box(0.04, 0.17, sauna.z1 - sauna.z0 - 0.08), col, {
-      x: sauna.x1 - 0.16, y: py, z: (sauna.z0 + sauna.z1) / 2,
-    }))
-    // Sauna left knee wall
-    if (py < kneeY + 0.2) {
-      opaque.push(part(box(0.04, 0.17, sauna.z1 - sauna.z0 - 0.08), col, {
-        x: sauna.x0 + 0.05, y: py, z: (sauna.z0 + sauna.z1) / 2,
-      }))
-    }
-    // Sauna back wall paneling
-    opaque.push(part(box(sauna.x1 - sauna.x0 - 0.22, 0.17, 0.04), col, {
-      x: (sauna.x0 + sauna.x1) / 2, y: py, z: sauna.z0 + 0.08,
-    }))
-  }
-  // Sauna bronze-tinted glass wall & swung-open glass door (between bathroom and sauna at z = -3.6)
-  opaque.push(part(box(0.08, bWallH, 0.08), RAFTER_OAK, { x: -2.48, y: floorY, z: sauna.z1 }))
-  opaque.push(part(box(0.08, bWallH, 0.08), RAFTER_OAK, { x: -1.48, y: floorY, z: sauna.z1 }))
-  opaque.push(part(box(sauna.x1 - sauna.x0 - 0.1, 0.09, 0.09), RAFTER_OAK, { x: (sauna.x0 + sauna.x1) / 2, y: floorY + 2.15, z: sauna.z1 }))
-  const saunaGlass = []
-  // Fixed sauna glass panel (x = -4.6..-2.48)
-  saunaGlass.push(part(box(2.06, 2.1, 0.03), 0xb88b5a, { x: -3.54, y: floorY + 0.04, z: sauna.z1 }))
-  // Open sauna glass door swung slightly into bathroom with vertical wooden pull handle
-  saunaGlass.push(part(box(0.03, 2.04, 0.88), 0xb88b5a, { x: -2.45, y: floorY + 0.06, z: sauna.z1 + 0.46 }))
-  opaque.push(part(box(0.06, 0.36, 0.05), RAFTER_OAK, { x: -2.45, y: floorY + 0.95, z: sauna.z1 + 0.78 }))
-
-  // Rails between the collar ties carry the pendant and suspended planters.
-  for (const x of [-1.65, 1.65]) {
-    opaque.push(part(box(.065, .065, 9.1), RAFTER_OAK, { x, y: 4.49, z: .95 }))
-  }
-  for (const x of [-2.65, 2.65]) {
-    const z = 6.05
-    opaque.push(part(box(.215, .34, .18), METAL_DARK, { x, y: 1.9, z }))
-    warmGlow.push(part(box(.15, .235, .09), 0xffe7b6, { x, y: 1.95, z: z + .08 }))
-    opaque.push(part(box(.27, .036, .255), METAL_DARK, { x, y: 2.23, z }))
-  }
-
-  // 9. Chimney stack rising above the right roof slope (matching the exterior screenshots!)
-  opaque.push(part(box(0.68, 2.2, 0.68), 0x7b4c3d, { x: 3.15, y: 4.1, z: 0.35 }))
-  opaque.push(part(box(0.82, 0.12, 0.82), CHARCOAL_TRIM, { x: 3.15, y: 6.3, z: 0.35 }))
-  // Black insulated flue pipe rising cleanly from the wood stove up through the ceiling
-  opaque.push(part(cyl(.1, .1, .72, 12), METAL_DARK, { x: 3.9, y: 1.15, z: .35 }))
-  opaque.push(spanPart([3.9, 1.84, .35], [3.15, 2.59, .35], .104, METAL_DARK))
-  opaque.push(part(cyl(.1, .1, 1.6, 12), METAL_DARK, { x: 3.15, y: 2.55, z: .35 }))
-
-  // Assemble meshes (minimal draw calls!)
+  // ---------- meshes ----------
   const group = new THREE.Group()
   group.name = 'home-architecture'
-
-  const mainMat = standardMat({ vertexColors: true, roughness: 0.78, metalness: 0.04 })
-  const finish = outdoorFinish(mainMat, true)
-  const mainMesh = new THREE.Mesh(merge(opaque), mainMat)
-  mainMesh.castShadow = true
-  mainMesh.receiveShadow = true
-  group.add(mainMesh)
-
-  const glassMat = standardMat({
-    color: 0xdaf0fa, roughness: 0.06, metalness: 0.18, transparent: true, opacity: 0.24, side: THREE.DoubleSide,
-  })
-  const glassMesh = new THREE.Mesh(merge(glass), glassMat)
-  glassMesh.castShadow = false
-  glassMesh.receiveShadow = false
+  const outer = S.mat({ outside: true }), inner = S.mat()
+  const finish = outdoorFinish(outer, true)
+  const shellMesh = spread(join(shell), outer, 'home-shell', { cell: 8 }), roomMesh = spread(underRoof(join(rooms)), inner, 'home-rooms', { cell: 5 })
+  const glassMat = S.light(S.plain({ color: 0xdaf0fa, roughness: .05, metalness: .1, transparent: true, opacity: .2, side: THREE.DoubleSide }), true)
+  const glassMesh = new THREE.Mesh(join(glass), glassMat)
   const beads = rainGlass(glassMesh)
-  const bronze = new THREE.Mesh(merge(saunaGlass), standardMat({
-    vertexColors: true, transparent: true, depthWrite: false, opacity: .31, roughness: .12,
-  }))
-  group.add(glassMesh, bronze)
+  const bronzeMesh = new THREE.Mesh(join(bronze), S.mat({ relief: false, transparent: true, depthWrite: false, opacity: .3 }))
+  const glowMat = S.glow(0xffc872)
+  const glowMesh = new THREE.Mesh(join(glow), glowMat)
+  group.add(shellMesh, roomMesh, glassMesh, bronzeMesh, glowMesh)
 
-  const glowMat = standardMat({
-    vertexColors: true, roughness: 0.3, emissive: 0xffc872, emissiveIntensity: 1.5,
-  })
-  const glowMesh = new THREE.Mesh(merge(warmGlow), glowMat)
-  glowMesh.castShadow = false
-  group.add(glowMesh)
-
-  // 10. Volumetric natural sunlight shafts (god-rays) streaming diagonally through the big tilted skylights!
-  const beams = buildSunbeams(leftSkylights, rightSkylights)
+  // Sunlight made visible: soft shafts through the skylights, and dust in them
+  const beams = buildSunbeams(SKYLIGHTS.left, SKYLIGHTS.right)
   const beamMat = new THREE.MeshBasicNodeMaterial({
-    color: 0xfff0c4,
-    vertexColors: true,
-    transparent: true,
-    opacity: 0.13,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    side: THREE.DoubleSide,
+    color: 0xfff0c4, vertexColors: true, transparent: true, opacity: .075, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
   })
   const edge = uv().x.sub(.5).abs()
   beamMat.opacityNode = materialOpacity.mul(smoothstep(.22, .5, edge).oneMinus()).mul(smoothstep(0, .28, uv().y))
   beamMat.forceSinglePass = true
   const sunbeams = new THREE.Mesh(beams.geometry, beamMat)
   sunbeams.frustumCulled = false
-  sunbeams.castShadow = false
-  sunbeams.receiveShadow = false
   group.add(sunbeams)
-
-  // 11. Warm Scandinavian wide-plank pine wood-grain overlay texture on the living/bedroom floor
-  const floorTex = makePineFloorTexture()
-  const floorMat = standardMat({ map: floorTex, roughness: 0.56, metalness: 0.02 })
-  const floorRightGeo = new THREE.PlaneGeometry(x1 - bathroom.x1 - 0.1, z1 - z0 - 0.25).rotateX(-Math.PI / 2)
-  const floorRight = new THREE.Mesh(floorRightGeo, floorMat)
-  floorRight.position.set((bathroom.x1 + x1) / 2 - 0.05, floorY + 0.004, 0)
-  floorRight.receiveShadow = true
-  const floorFrontLeftGeo = new THREE.PlaneGeometry(bathroom.x1 - x0 - 0.12, z1 - bathroom.z1 - 0.12).rotateX(-Math.PI / 2)
-  const floorFrontLeft = new THREE.Mesh(floorFrontLeftGeo, floorMat)
-  floorFrontLeft.position.set((x0 + bathroom.x1) / 2 + 0.06, floorY + 0.004, (bathroom.z1 + z1) / 2 - 0.04)
-  floorFrontLeft.receiveShadow = true
-  // One continuous grain across both panels, including the staggered end joints.
-  for (const panel of [floorRight, floorFrontLeft]) {
-    const { uv, position } = panel.geometry.attributes
-    for (let i = 0; i < uv.count; i++) uv.setXY(i,
-      (position.getX(i) + panel.position.x) / 2.16, (position.getZ(i) + panel.position.z) / 3.8)
-  }
-  group.add(floorRight, floorFrontLeft)
 
   // 12. Floating golden sunlight dust motes lazily drifting inside the skylight sunbeams!
   const moteCount = 64
@@ -600,51 +452,8 @@ export function buildHomeArchitecture() {
 
   return {
     group, sunbeams, beamMat, glowMat, update,
-    dispose() {
-      beads.dispose()
-      floorTex.dispose(); floorMat.dispose(); floorRightGeo.dispose(); floorFrontLeftGeo.dispose()
-      moteGeo.dispose(); moteMat.dispose()
-    },
+    dispose() { beads.dispose(); moteGeo.dispose(); moteMat.dispose() },
   }
-}
-
-// Procedural warm Scandinavian honey-pine plank wood-grain canvas texture (no external requests)
-function makePineFloorTexture() {
-  const cv = document.createElement('canvas')
-  cv.width = 512; cv.height = 512
-  const c = cv.getContext('2d')
-  const planks = 8, pw = 512 / planks
-  const tones = ['#c89b67', '#c1925e', '#cfa370', '#bc8c57', '#c69864', '#cba06c', '#bf905c', '#c99c68']
-  let s = 41601
-  const r = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296 }
-  for (let i = 0; i < planks; i++) {
-    c.fillStyle = tones[i % tones.length]
-    c.fillRect(i * pw, 0, pw, 512)
-    // Subtle organic wood grain streaks
-    for (let g = 0; g < 26; g++) {
-      const gx = i * pw + 2 + r() * (pw - 4)
-      c.strokeStyle = r() < 0.5 ? 'rgba(128,84,42,0.12)' : 'rgba(240,214,174,0.10)'
-      c.lineWidth = 1 + r() * 2
-      c.beginPath()
-      c.moveTo(gx, 0)
-      c.bezierCurveTo(gx + (r() - 0.5) * 6, 170, gx + (r() - 0.5) * 6, 340, gx, 512)
-      c.stroke()
-    }
-    // Warm pine knots
-    if (r() < 0.65) {
-      c.fillStyle = 'rgba(116,74,38,0.22)'
-      c.beginPath(); c.ellipse(i * pw + 14 + r() * (pw - 28), 60 + r() * 390, 4 + r() * 3, 9 + r() * 6, 0, 0, Math.PI * 2); c.fill()
-    }
-    // Crisp dark plank groove
-    c.fillStyle = 'rgba(84,54,28,0.34)'
-    c.fillRect(i * pw, 0, 1.5, 512)
-    c.fillRect(i * pw, 35 + r() * 440, pw, 1.2)
-  }
-  const tex = new THREE.CanvasTexture(cv)
-  tex.colorSpace = THREE.SRGBColorSpace
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping
-  tex.anisotropy = 4
-  return tex
 }
 
 // Fade a set of translucent slices along the same rays that cast the window shadows.

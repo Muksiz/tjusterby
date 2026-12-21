@@ -2,7 +2,8 @@
 // Built when the player walks in and disposed of on the way out; the map is unloaded while it is on show (index.js).
 // 1 unit = 1 metre. Owns its own scene, sunlit skylight shadow lighting, first-person walking/sitting
 // controls, interactive multi-person backyard swing, sunlit hammock, sauna löyly steam, and the dog’s daily routine.
-import { cameraPosition, positionWorld, vec2, uniform, renderGroup, fog, smoothstep, step, min, max } from 'three/tsl'
+import { cameraPosition, positionWorld, vec2, uniform, renderGroup, fog, lights, smoothstep, step, min, max } from 'three/tsl'
+import { createSurfaces, loadLight, ROOM, paintSurfaces } from '../assets/home/surfaces.js'
 import { buildSurroundings } from '../assets/home/surroundings.js'
 import { buildSky } from './sky.js'
 import { PLAYER_HOME } from './playerhome.js'
@@ -20,6 +21,7 @@ import { buildHomeBackyard } from '../assets/home/backyard.js'
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 const LOOK = 0.0024
 const PITCH_MAX = 1.48
+const WHITE = new THREE.Color(1, 1, 1), ROOM_EYE = new THREE.Vector3(...ROOM.at), GARDEN_EYE = new THREE.Vector3(-1, 1.7, -11)
 export const HOME_FOV = 66
 // what the HUD says (main.js placeUI): seated, and on foot
 const SEATED = {
@@ -52,25 +54,21 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
   const indoors = min(1, min(exit.x, exit.y)).sub(max(0, max(enter.x, enter.y))).max(0)
   scene.fogNode = fog(tint, smoothstep(range.x, range.y, ray.length().mul(indoors.oneMinus())))
 
-  // Soft warm PMREM environment map so brass, chrome, glass, copper & the Supra oil painting gleam richly!
-  let envRT = null
-  if (renderer) {
-    try {
-      const pmrem = new THREE.PMREMGenerator(renderer)
-      const envScene = new THREE.Scene()
-      envScene.background = new THREE.Color(0xc8dff2)
-      const envHemi = new THREE.HemisphereLight(0xfff4dd, 0x6f8454, 1.4)
-      const envFloor = new THREE.Mesh(new THREE.PlaneGeometry(20, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xb68a58 }))
-      envFloor.position.y = -2
-      envScene.add(envHemi, envFloor)
-      envRT = pmrem.fromScene(envScene, 0.04)
-      scene.environment = envRT.texture
-      scene.environmentIntensity = 0.65
-      envFloor.geometry.dispose(); envFloor.material.dispose(); pmrem.dispose()
-    } catch { /* fallback without PMREM */ }
-  }
+  // What shines mirrors the place it stands in: a picture taken from the middle of the house once it is furnished, and one
+  // from the garden (portraits below). Until then a plain sky over a wooden floor.
+  const pmrem = renderer && new THREE.PMREMGenerator(renderer)
+  const pictures = []
+  if (pmrem) {
+    const plain = new THREE.Scene()
+    plain.background = new THREE.Color(0xc8dff2)
+    const base = new THREE.Mesh(new THREE.PlaneGeometry(20, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x8a7a58 }))
+    base.position.y = -2
+    plain.add(base)
+    pictures.push(pmrem.fromScene(plain, .04))
+    base.geometry.dispose(); base.material.dispose()
+      }
 
-  const climate = {}
+  const climate = { exposure: 1 }
   const frost = new THREE.Color(0xe0ebff)
   const ground = new THREE.Color(0xab855e)
   // Warm sunlit sky + bounce hemisphere light
@@ -83,6 +81,7 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
   sun.castShadow = true
   // (drawn when asked: every frame, or every second one on a tight frame budget; its size halves with the budget's too)
   sun.shadow.autoUpdate = false
+  if (renderer) renderer.shadowMap.enabled = true
   let shadowBase = quality === 'low' ? 1024 : 2048, shadowScale = 1, shadowEvery = 1, shadowFrame = 0
   const sizeShadow = () => {
     const n = shadowBase * shadowScale
@@ -105,35 +104,34 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
   const clouds = skyMaps?.clouds.clone() ?? new THREE.Texture()
   const deck = skyMaps?.deck.clone() ?? new THREE.Texture()
   const moonMap = skyMaps?.moonMap.clone() ?? new THREE.Texture()
-  const sky = buildSky(scene, renderer, { hemi, sun, bg: scene.background, quality, clouds, deck, moonMap })
+  const sky = buildSky(scene, renderer, { hemi, sun, bg: scene.background, quality, clouds, deck, moonMap, air: { rise: 3.6, zenith: 0x2a70bd } })
   sky.dome.rotation.y = sky.stars.rotation.y = -PLAYER_HOME.house.a
   const skyState = { eye: null, at: sun.target.position, far: 160, weather: climate, lit: [] }
   const toHouse = new THREE.Matrix4().makeRotationY(-PLAYER_HOME.house.a)
 
-  // Subtle cozy interior accent lights (living skylight fill, Supra painting/bed accent, sauna/stove amber glow)
-  const livingLight = new THREE.PointLight(0xffe7be, 2.4, 13, 1.4)
-  livingLight.position.set(-2.12, 2.26, 1.48)
-  const bedLight = new THREE.PointLight(0xffe1ae, 2.6, 8.5, 1.5)
-  bedLight.position.set(HOME_LAYOUT.painting.x, 2.75, HOME_LAYOUT.painting.z + 1.1)
-  const saunaLight = new THREE.PointLight(0xffa752, 2.2, 7.5, 1.5)
-  saunaLight.position.set(-2.9, 1.65, -4.5)
-  const stoveLight = new THREE.PointLight(0xff8c38, 1.8, 6.5, 1.6)
-  stoveLight.position.set(3.25, 0.95, 0.35)
-  const patio = new THREE.PointLight(0xffb565, 0, 5, 1.6)
-  patio.position.set(0, 2.2, -8.1)
-  scene.add(livingLight, bedLight, saunaLight, stoveLight, patio)
+  // The surfaces, painted a few at a time behind the loading screen, and the baked light of the rooms and the yard
+  progress('Hyvlar golvet och väver mattorna…')
+  const light = typeof location === 'undefined' ? null : loadLight((import.meta.env?.BASE_URL ?? '/') + 'home/light.bin')
+  const size = quality === 'low' ? 256 : 512, painter = paintSurfaces(size)
+  let art = painter.next()
+  for (let t = performance.now(); !art.done; art = painter.next()) {
+    if (performance.now() - t > 40) { await new Promise(r => setTimeout(r)); t = performance.now() }
+  }
+  const S = createSurfaces({ size, painted: art.value, anisotropy: quality === 'low' ? 2 : 6, light: await light })
+  S.lights = lights([sun]) // (it takes the moon's place by night)
+  if (pictures[0]) S.setEnv(pictures[0].texture)
 
-  const arch = buildHomeArchitecture()
+  const arch = buildHomeArchitecture(S)
   scene.add(arch.group)
 
   progress('Möblerar stugan och hänger upp Supran…')
   await new Promise(r => requestAnimationFrame(r))
-  const interior = buildHomeInterior()
+  const interior = buildHomeInterior(S)
   scene.add(interior.group)
 
   progress('Planterar trädgården och släpper ut hunden…')
   await new Promise(r => requestAnimationFrame(r))
-  const backyard = buildHomeBackyard(winter ? 1 : 0, reduce)
+  const backyard = buildHomeBackyard(S, winter ? 1 : 0, reduce, quality === 'low')
   scene.add(backyard.group)
 
   const view = surroundings ? buildSurroundings(surroundings, quality === 'low') : null
@@ -145,6 +143,8 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
   const swing = createSwingState()
   const hammock = createHammockState()
   const dog = createDogState()
+  let pictured = 0, picturedLamps = 0, settled = false, lastSun = null
+  const exposure0 = renderer?.toneMappingExposure ?? 1
   let sitting = null // null | 'swing' | 'hammock'
   let savedPos = null
   let exiting = false
@@ -285,8 +285,6 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
     camera.near = 0.06
     camera.far = 160
     camera.updateProjectionMatrix()
-    if (shadowFrame++ % shadowEvery === 0 && (direct > 0 || flash > 0)) sun.shadow.needsUpdate = true
-
     skyState.eye = camera.position
     skyState.clock = reduce ? 0 : clock
     skyState.winter = winter
@@ -302,25 +300,64 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
     if (conditions.sun) sky.disc.fromArray(conditions.sun)
     sky.moon.position.sub(sky.moon.target.position).applyMatrix4(toHouse).add(sky.moon.target.position)
     sun.position.set(x, y, z).multiplyScalar(32).add(sun.target.position)
-    sun.intensity = (quality === 'low' ? 1.05 : 2.8) * direct + flash * 1.5
-    hemi.groundColor.lerp(ground, .52 * (1 - night)).lerp(frost, winter * .62 * (1 - night))
-    hemi.intensity = .22 + .83 * fill + flash * 2
-    scene.environmentIntensity = .1 + .32 * fill
+    sun.intensity = 3.4 * direct * (1 - winter * .22) + flash * 1.5
+    // One light for both: when the moon outshines what is left of the sun, it is the moon that casts the shadows
+    const byMoon = sky.moon.intensity > sun.intensity
+    if (byMoon) {
+      sun.position.copy(sky.moon.position).sub(sky.moon.target.position).setLength(32).add(sun.target.position)
+      sun.color.copy(sky.moon.color)
+      sun.intensity = sky.moon.intensity
+    }
+    // The map of the shadows is drawn again when that light has moved a little. On Hög also as the dog, the swing or the
+    // hammock moves, every other frame; on Låg their shadows wait for the sun.
+    const at = sun.position, moved = !lastSun || lastSun.distanceToSquared(at) > (quality === 'low' ? .3 : .08)
+    const astir = quality !== 'low' && (dog.speed > .02 || Math.abs(swing.vel) + Math.abs(hammock.vel) > .02)
+    if (moved || flash > 0 || astir && shadowFrame++ % (shadowEvery * 2) === 0) {
+      sun.shadow.needsUpdate = true
+      lastSun = (lastSun ?? new THREE.Vector3()).copy(at)
+    }
+    // The sky's colour from above, and from below what the ground or the floor throws back of sun and sky
+    const { skyAbove, skyBelow, lampLight, fireLight, shine } = S.uniforms, storm = flash * 2
+    skyAbove.value.copy(hemi.color).lerp(WHITE, .45 * (1 - night)).multiplyScalar(.16 + 1.9 * fill + storm)
+    skyBelow.value.copy(hemi.groundColor).lerp(ground, .62 * (1 - night)).lerp(frost, winter * .5 * (1 - night)).multiplyScalar(.1 + 1.7 * fill + 1.1 * direct + storm)
+    lampLight.value.setRGB(1, .74, .46).multiplyScalar(.6 + lamps * 2.1)
+    const flicker = reduce ? 1 : 1 + Math.sin(clock * 10.5) * .1 + Math.sin(clock * 17.3) * .06 + Math.sin(clock * 3.1) * .05
+    fireLight.value.setRGB(1, .52, .2).multiplyScalar((.9 + lamps * 1.1) * flicker)
+    // (the pictures were taken in one light: they fade as it does until the next are taken)
+    const bright = .12 + fill + lamps * .25
+    shine.value = pictured ? Math.min(1.6, bright / pictured) : .5
+    // The eye takes a moment to get used to the rooms after the sunlit garden, and the other way round
+    const p = camera.position, shade = Math.min(1, Math.max(0, (4.6 - Math.abs(p.x)) / .8)) * Math.min(1, Math.max(0, (6.4 - Math.abs(p.z)) / 1.6))
+      + Math.min(1, Math.max(0, (p.x - 6.6) / .6)) * Math.min(1, Math.max(0, (12 - p.x) / .4)) * Math.min(1, Math.max(0, (6.4 - p.z) / 1.6)) * Math.min(1, Math.max(0, (p.z + 1.2) / .4))
+    const wanted = 1 + shade * (.75 - night * .4)
+    climate.exposure += (wanted - climate.exposure) * (settled ? 1 - Math.exp(-dt * 2.2) : 1)
+    settled = true
+    if (renderer) renderer.toneMappingExposure = exposure0 * climate.exposure
     scene.fog.near = (55 - cloud * 28) * (1 - mist) + 2 * mist
     scene.fog.far = (144 - cloud * 47) * (1 - mist) + 26 * mist
     range.value.set(scene.fog.near, scene.fog.far)
     view?.update(climate)
     arch.glowMat.emissiveIntensity = .15 + lamps * 1.45
     arch.update(clock, climate, reduce)
-    livingLight.intensity = .48 + lamps * 3.6
-    bedLight.intensity = .6 + lamps * 2.8
-    patio.intensity = lamps * lamps * 5
-    saunaLight.intensity = reduce ? 2.1 : 2.1 + Math.sin(clock * 3.1) * 0.15
-    stoveLight.intensity = reduce ? 1.55 : 1.55 + Math.sin(clock * 10.5) * 0.28 + Math.sin(clock * 17.3) * 0.14
-
     interior.update(reduce ? 0 : clock, dt, lamps)
-    backyard.update(clock, climate)
+    backyard.update(clock, climate, camera.position)
+    // What shines shows the room and the garden as they are now: taken on arrival, and again when the lamps have come on or gone out
+    if (pmrem && (!pictured || Math.abs(lamps - picturedLamps) > .45)) {
+      takePictures()
+      pictured = bright; picturedLamps = lamps
+    }
     pushState(false)
+  }
+
+  function takePictures() {
+    const exposure = renderer.toneMappingExposure, still = [backyard.dog.root, sky.stars].filter(o => o.visible)
+    for (const o of still) o.visible = false
+    scene.updateMatrixWorld()
+    const room = pmrem.fromScene(scene, .015, .1, 60, { size: 128, position: ROOM_EYE }), garden = pmrem.fromScene(scene, .015, .1, 160, { size: 128, position: GARDEN_EYE })
+    for (const o of still) o.visible = true
+    renderer.toneMappingExposure = exposure
+    S.setEnv(room.texture, garden.texture)
+    for (const p of pictures.splice(0, pictures.length, room, garden)) p.dispose()
   }
 
   function dispose() {
@@ -336,7 +373,9 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
     view?.dispose()
     sky.disposeTextures()
     clouds.dispose(); deck.dispose(); moonMap.dispose()
-    envRT?.dispose()
+    for (const p of pictures) p.dispose()
+    pmrem?.dispose()
+    S.dispose()
     const geos = new Set(), mats = new Set()
     scene.traverse(o => {
       if (o.geometry) geos.add(o.geometry)
@@ -347,6 +386,7 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
       for (const v of Object.values(m)) if (v?.isTexture) v.dispose()
       m.dispose()
     }
+    if (renderer) { renderer.toneMappingExposure = exposure0; renderer.shadowMap.enabled = quality !== 'low' }
     sun.shadow?.map?.dispose?.()
     scene.clear()
   }
@@ -369,11 +409,16 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
     update,
     hear,
     // (the quality's shadow map size, and the frame budget's steps: budget.js settings)
-    setQuality(q) { quality = q; sky.setQuality(q); shadowBase = q === 'low' ? 1024 : 2048; sizeShadow() },
+    setQuality(q) { quality = q; lastSun = null; if (renderer) renderer.shadowMap.enabled = true; sky.setQuality(q); shadowBase = q === 'low' ? 1024 : 2048; sizeShadow() },
     setBudget(b) { shadowEvery = b.shadowEvery; shadowScale = b.shadowSize < 4096 ? 0.5 : 1; sizeShadow() },
     interact,
     standUp,
     get sitting() { return sitting },
+    // stand the walker somewhere, looking some way (pictures and debugging)
+    look(x, z, yaw = me.yaw, pitch = me.pitch) {
+      standUp()
+      Object.assign(me, { x, z, y: env.floorAt(x, z), yaw, pitch })
+    },
     state: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, sitting, dog: { x: dog.x, z: dog.z, mode: dog.mode }, swingAngle: swing.angle }),
     dispose,
   }

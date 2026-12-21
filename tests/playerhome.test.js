@@ -264,7 +264,7 @@ describe('3D assets and Supra oil painting file', () => {
     expect(yardDog.visible).toBe(true)
     const arch = buildHomeArchitecture()
     const interior = buildHomeInterior()
-    const backyard = buildHomeBackyard(0)
+    const backyard = buildHomeBackyard()
     const climate = homeClimate({}, { sun: [0, .8, .6] })
     arch.update(1.2, climate, false)
     expect(arch.sunbeams.visible).toBe(true)
@@ -274,7 +274,7 @@ describe('3D assets and Supra oil painting file', () => {
     interior.triggerLoyly()
     interior.update(1.0, 0.05, 0.2)
     climate.snow = 1
-    backyard.update(1.5, climate)
+    backyard.update(1.5, climate, { x: 0, y: 1.8, z: -9 })
     expect(backyard.flagpole).toBeTruthy()
     // Flagpole base is registered as a collision solid
     expect(createHomeEnv().solids.hit(HOME_LAYOUT.flagpole.x, HOME_LAYOUT.flagpole.z, 0.26)).toBe(true)

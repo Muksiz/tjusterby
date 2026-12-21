@@ -5,7 +5,7 @@ import './canvas-stub.js'
 import { beforeAll, describe, expect, test } from 'bun:test'
 import { PLACES, placeAt, placeOfKind, createPlaceSwitch } from '../src/world/fpplaces.js'
 import { homeEntryAt, playerHomeExitPose, homeLocalToWorld, PLAYER_HOME } from '../src/world/playerhome.js'
-import { HOME_SPAWN } from '../src/world/homeplan.js'
+import { HOME_LAYOUT, HOME_SPAWN } from '../src/world/homeplan.js'
 import { daylight, sunAt } from '../src/world/sky.js'
 import * as THREE from 'three/webgpu'
 
@@ -233,7 +233,10 @@ describe('the house as a place (homeworld.js)', () => {
     expect(place.scene.fog.far).toBeLessThan(range)
     change(.85, 1, { mode: 'snow', snow: 1 })
     expect(place.state().dog.mode).toBe('sleep')
-    expect(sun.intensity).toBe(0)
+    // (the one light is the moon's by night: faint, and from the other side)
+    expect(sun.intensity).toBeGreaterThan(0)
+    expect(sun.intensity).toBeLessThan(1)
+    expect(sun.color.b).toBeGreaterThan(sun.color.r)
     change(.34, 0, { mode: 'overcast', cloud: 1 })
     expect(sun.intensity).toBe(0)
     change(.34, 0, { mode: 'storm', cloud: 1, rain: 1, flash: .7 })
@@ -249,14 +252,24 @@ describe('the house as a place (homeworld.js)', () => {
     const [sun] = casters
     expect(sun.shadow.autoUpdate).toBe(false)
     expect(sun.shadow.mapSize.x).toBe(2048)
-    // (drawn every frame, then every second one on a tight budget)
+    // (drawn when the sun has moved, and every other frame while the swing swings, every fourth on a tight budget)
     const camera = new THREE.PerspectiveCamera(66, 1.5)
-    const drawn = n => { let k = 0; for (let i = 0; i < n; i++) { sun.shadow.needsUpdate = false; place.update(i / 60, 1 / 60, camera); if (sun.shadow.needsUpdate) k++ } return k }
-    expect(drawn(6)).toBe(6)
+    const frame = at => { sun.shadow.needsUpdate = false; place.update(1, 1 / 60, camera, { sun: at }); return sun.shadow.needsUpdate }
+    const drawn = n => { let k = 0; for (let i = 0; i < n; i++) if (frame([0, .84, .54])) k++; return k }
+    expect(frame([0, .84, .54])).toBe(true)
+    expect(frame([.5, .7, .5])).toBe(true)
+    frame([0, .84, .54])
+    place.look(HOME_LAYOUT.swing.x, HOME_LAYOUT.swing.z)
+    expect(place.interact()).toBe(true)
+    expect(place.sitting).toBe('swing')
+    expect(drawn(8)).toBe(4)
     place.setBudget({ shadowEvery: 2, shadowSize: 2048, res: 1 })
     expect(sun.shadow.mapSize.x).toBe(1024)
-    expect(drawn(6)).toBe(3)
+    expect(drawn(8)).toBe(2)
     place.setQuality('low')
+    frame([0, .84, .54])
+    expect(drawn(8)).toBe(0)
+    expect(frame([.5, .7, .5])).toBe(true)
     expect(sun.shadow.mapSize.x).toBe(512)
     place.setBudget({ shadowEvery: 1, shadowSize: 4096, res: 1 })
     place.setQuality('high')

@@ -17,8 +17,8 @@ export const HOME_LAYOUT = {
   greenhouse: { x0: -11.4, x1: -6.6, z0: -15.2, z1: -11.4, doorZ0: -13.9, doorZ1: -12.5 },
   swing: { x: 6.4, z: -12.8, ry: -0.35, pivotY: 2.38, chainL: 1.66, seatY: 0.56, width: 2.25 },
   hammock: { x: -0.35, z: 0.55, ry: 0.42, pivotY: 2.05, seatY: 0.72 },
-  bed: { x: 2.75, z: -4.45, w: 2.25, d: 2.25 },
-  painting: { x: 2.75, y: 2.18, z: -5.66, w: 2.05, h: 1.36 },
+  bed: { x: 2.6, z: -4.5, w: 1.95, d: 2.15 },
+  painting: { x: 2.42, y: 2.13, z: -5.66, w: 1.66, h: 1.1 },
   sauna: { x0: -4.65, x1: -1.35, z0: -5.65, z1: -3.6, kiuas: { x: -4.05, z: -3.98 } },
   bathroom: { x0: -4.65, x1: -1.35, z0: -3.6, z1: -1.55 },
   beds: [
@@ -96,20 +96,22 @@ export function buildHomeSolids() {
 
   // --- Major interior furniture ---
   // Kitchen counter run & retro fridge (left side)
-  rect(-4.65, -3.55, -1.45, 2.85)
+  rect(-4.65, -3.55, -.4, 2.85)
+  rect(-4.65, -3.35, -1.5, -.42) // the fridge stands out from the slope
+  rect(-4.65, -3.95, 3.15, 4.4) // bookcase
   // Dining table (kept compact so you can walk all around it)
   rect(-2.55, -1.65, 0.8, 2.15)
   // Living room sofa, coffee table, TV console & wood stove
   rect(0.95, 1.85, 2.15, 4.45) // sofa
   rect(2.35, 3.05, 2.6, 3.85) // coffee table
-  rect(3.85, 4.65, 1.9, 4.6) // TV console
+  rect(3.72, 4.65, 1.9, 5.0) // TV console and records
   list.push({ x: 3.9, z: 0.35, r: 0.55 }) // wood stove
   // Wide comfy king bed & nightstands
   rect(bed.x - bed.w / 2, bed.x + bed.w / 2, bed.z - bed.d / 2, bed.z + bed.d / 2)
-  rect(bed.x - bed.w / 2 - 0.55, bed.x - bed.w / 2, -5.55, -4.9)
+  rect(bed.x - bed.w / 2 - 0.4, bed.x - bed.w / 2, -5.55, -5.0)
   rect(bed.x + bed.w / 2, bed.x + bed.w / 2 + 0.55, -5.55, -4.9)
   // Bathroom fixtures & sauna benches/kiuas
-  rect(-4.55, -3.55, -2.65, -1.75) // vanity
+  rect(-4.05, -3.05, -2.2, -1.65) // vanity
   rect(-2.55, -1.85, -2.2, -1.65) // toilet
   rect(sauna.x0, sauna.x1 - 0.14, -5.55, -4.55) // sauna benches
   list.push({ x: sauna.kiuas.x, z: sauna.kiuas.z, r: 0.42 }) // kiuas stove
