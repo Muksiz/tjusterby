@@ -232,6 +232,8 @@ export const HAUL_ROOM = { p_kylning: 1 }
 // on the road along a dirt spur to its end, where they turn round and tip onto the pile TIP_PILE further on (sites.js
 // tipPiles: brown earth, grey gravel while a väglag's order is being driven)
 export const TIP_PILE = 6.5
+// the round of earth at a tip's spur's end (infra.js dirtWorks draws it, fleet.js placeDirt keeps it off the roads)
+export const TIP_R = 11
 // TIP_SPEC: [road, a point by it, a point on the side the spur goes off to, the spur's length with the pile]. The spur
 // leaves the road at a right angle from its edge: TIPS[k] = [where it leaves the road, the far end], from the road as
 // drawn in data.js (the map fits them to its own streets: fleet.js placeDirt).

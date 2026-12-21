@@ -11,7 +11,12 @@
 //            only as far as the points on it either side (or its ends): a point dragged shapes the road between its
 //            neighbours, as a curve's control point;
 //          { op: 'corner', at, i, f }: the junction at `at`, its kerb corner i reaching f times as far round (the
-//            junction editor's corner tuning, roadgeom.js reachOf).
+//            junction editor's corner tuning, roadgeom.js reachOf);
+//          { op: 'round', at, r }: the bend at the node at `at`, where just two roads meet end to end, rounded: each
+//            cut r along from it and a curve laid between (written by hand: K79, once its road to K196 was laid
+//            straight across the corner);
+//          { op: 'straight', at }: the road through `at` laid straight between its ends (written by hand in the file:
+//            K196's road to K79, once both junctions were moved).
 // A road is its middle line: its two sides are drawn from it at its width (roadgeom.js), so they stay parallel
 // whichever is dragged.
 // - houses: { at, to?, a?, gone? }: the house standing at `at` moved to `to`, turned to `a` (radians), or taken away.
@@ -127,6 +132,22 @@ export function applyRoadEdit(N, e) {
     pointsOf(N).push(pointAlong(hit.seg, hit.s))
     return { changed: [], nodes: [] }
   }
+  if (e.op === 'straight') {
+    // (the road under at laid straight between its two ends, its points spread evenly along it; no handles on it)
+    const hit = roadNear(N, e.at, halfOf)
+    if (!hit) return null
+    const P = hit.seg.pts, a = P[0], b = P.at(-1), n = P.length
+    for (let i = 1; i < n - 1; i++) { const t = i / (n - 1); for (let c = 0; c < a.length; c++) if (typeof a[c] === 'number' && typeof b[c] === 'number') P[i][c] = a[c] + (b[c] - a[c]) * t }
+    hit.seg.pushed = true
+    return { changed: [hit.seg.id], nodes: [] }
+  }
+  if (e.op === 'round') {
+    const nd = nodeNear(N, e.at), segs = nd && Object.values(N.segs).filter(s => s.a === nd.id || s.b === nd.id)
+    if (!segs || segs.length !== 2 || segs[0] === segs[1] || !(e.r > 0) || !roundBend(nd, segs, e.r)) return null
+    segs.forEach(s => { s.pushed = true })
+    nd.edited = true
+    return { changed: segs.map(s => s.id), nodes: [nd.id] }
+  }
   const dx = e.to[0] - e.at[0], dz = e.to[1] - e.at[1]
   if (e.op === 'move') {
     const nd = nodeNear(N, e.at)
@@ -160,6 +181,37 @@ export function applyRoadEdit(N, e) {
   }
   return null
 }
+// a bend where two roads meet end to end at node nd (segs, its only two) rounded: each road cut r along it from the
+// bend, and a curve laid between the cuts (a quadratic through the old corner, so it leaves either road along it), its
+// first half on the one road and the other on the other, the node moved to its middle. Whether there was room (each
+// road longer than 1.5 r).
+const ROUND_STEP = 2
+function roundBend(nd, segs, r) {
+  // (each road's points from the bend out)
+  const outs = segs.map(s => s.a === nd.id ? s.pts : [...s.pts].reverse())
+  if (outs.some(P => lenOf({ pts: P }) < r * 1.5)) return false
+  const cuts = outs.map(P => {
+    let at = 0
+    for (let i = 1; i < P.length; i++) {
+      const l = Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])
+      if (at + l >= r) { const t = (r - at) / l; return { i, p: P[i - 1].map((v, c) => typeof v === 'number' ? v + (P[i][c] - v) * t : v) } }
+      at += l
+    }
+  })
+  const C = outs[0][0], A = cuts[0].p, B = cuts[1].p
+  const steps = Math.max(2, Math.ceil(r * 2 / ROUND_STEP)), half = Math.ceil(steps / 2)
+  const q = t => A.map((v, c) => typeof v === 'number' ? (1 - t) * (1 - t) * v + 2 * (1 - t) * t * C[c] + t * t * B[c] : v)
+  const curve = Array.from({ length: steps + 1 }, (_, k) => q(k / steps))
+  const mid = curve[half]
+  // (road 0 from the bend's middle out: the curve back to A, then its own points past the cut; road 1 likewise)
+  const out0 = [...curve.slice(0, half + 1).reverse(), ...outs[0].slice(cuts[0].i)]
+  const out1 = [...curve.slice(half), ...outs[1].slice(cuts[1].i)]
+  ;[out0, out1].forEach((P, k) => { const s = segs[k]; s.pts = s.a === nd.id ? P : P.reverse() })
+  nd.from ??= [nd.x, nd.z]
+  nd.x = mid[0]; nd.z = mid[1]
+  return true
+}
+
 // a point taken off again (undoing an 'point' edit live): the one nearest p
 export function dropPoint(N, p) {
   const P = pointsOf(N)

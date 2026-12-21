@@ -41,6 +41,21 @@ describe('tunings', () => {
     }
     expect(movedPlaces(N)).toContainEqual([0, -4])
   })
+  test('moving a junction far along one of its own roads: that road runs straight on from it, never folding back (K196)', () => {
+    // (the road to c short, as K196's to K3: it eases over half its length at most)
+    const N = tee()
+    N.nodes.c.z = 30; N.segs.s.pts = line(0, 0, 0, 30)
+    // (16 down the road to c: further than that ease bends it smoothly)
+    moveNode(N, N.nodes.j, 0, 16)
+    const P = N.segs.s.pts
+    expect(P[0]).toEqual([0, 16, 0])
+    expect(P.at(-1)[1]).toBe(30)
+    // (each point further from the junction than the one before it)
+    for (let i = 1; i < P.length; i++) expect(Math.hypot(P[i][0], P[i][1] - 16)).toBeGreaterThan(Math.hypot(P[i - 1][0], P[i - 1][1] - 16))
+    // (the roads across it still end at it)
+    expect(N.segs.w.pts.at(-1)[1]).toBe(16)
+    expect(N.segs.e.pts[0][1]).toBe(16)
+  })
   test('tuneNet sets each tuning on its junction and moves it, and lists the ones not found', () => {
     const N = tee()
     const left = tuneNet(N, 'b', { b: { '0,0': { round: 1.3, corners: { 1: 1.2 }, move: [2, 0] }, '500,500': { round: 2 } } })

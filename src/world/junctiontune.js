@@ -29,6 +29,29 @@ export function nodeFor(N, key) {
 
 // Moves node nd by (dx, dz): it and the ends of its segments there, each segment's points eased back to where they
 // were over ease units of it (half of it at most, so a segment moved at both ends keeps its middle)
+// road points P cut at [x, z] if that lies on them (within CUT_ON of their line, past the end at atStart's side and
+// short of the other): the points from that end up to there dropped and the end put there, its other coordinates
+// (height) taken along. Whether it was.
+const CUT_ON = 1
+function cutAt(P, atStart, x, z) {
+  const n = P.length
+  let best = null
+  for (let k = 1; k < n; k++) {
+    const i = atStart ? k : n - 1 - k, j = atStart ? k - 1 : n - k, a = P[j], b = P[i]
+    const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz
+    const t = l2 ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l2)) : 0
+    const d = Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z)
+    if (d < CUT_ON && d < (best?.d ?? Infinity)) best = { d, k, t, a, b }
+  }
+  if (!best || (best.k === 1 && best.t === 0) || (best.k === n - 1 && best.t === 1)) return false
+  const { k, t, a, b } = best, end = a.map((v, c) => c === 0 ? x : c === 1 ? z : v + (b[c] - v) * t)
+  // (on a point: that point is the new end)
+  const m = k + (Math.hypot(b[0] - x, b[1] - z) < .05 && k < n - 1 ? 1 : 0)
+  if (atStart) P.splice(0, m, end)
+  else P.splice(n - m, m, end)
+  return true
+}
+
 export function moveNode(N, nd, dx, dz, ease0 = EASE) {
   if (!dx && !dz) return
   // (where it stood in the import: junctions.js UNLIT names junctions by it)
@@ -37,14 +60,28 @@ export function moveNode(N, nd, dx, dz, ease0 = EASE) {
   for (const seg of Object.values(N.segs)) {
     for (const atStart of [true, false]) {
       if ((atStart ? seg.a : seg.b) !== nd.id) continue
+      // (moved onto the road itself: it is cut there, the stretch passed dropped and nothing eased)
+      if (cutAt(seg.pts, atStart, nd.x, nd.z)) continue
       const P = seg.pts, n = P.length, s = new Float64Array(n)
       // (how far along from this end each point is)
       for (let k = 1; k < n; k++) { const i = atStart ? k : n - 1 - k, j = atStart ? k - 1 : n - k; s[i] = s[j] + Math.hypot(P[i][0] - P[j][0], P[i][1] - P[j][1]) }
-      const total = atStart ? s[n - 1] : s[0], ease = Math.min(ease0, total / 2)
+      // (eased over at least 1.6 times the move: over less, a long move pushes points past the ones beyond them)
+      const total = atStart ? s[n - 1] : s[0], ease = Math.min(Math.max(ease0, 1.6 * Math.hypot(dx, dz)), total / 2)
       for (let i = 0; i < n; i++) {
         const f = ease > 0 ? Math.max(0, 1 - s[i] / ease) : (i === (atStart ? 0 : n - 1) ? 1 : 0), w = f * f * (3 - 2 * f)
         if (w) { P[i][0] += dx * w; P[i][1] += dz * w }
       }
+      // (moved along the road itself: where the points it passed would now be behind one nearer the end, the road
+      // folds back on itself; those dropped, over the stretch it eased and as far again as it moved)
+      const end = P[atStart ? 0 : n - 1], keep = P.map(() => true)
+      let far = 0
+      for (let k = 1; k < n; k++) {
+        const i = atStart ? k : n - 1 - k
+        if (s[i] > ease + Math.hypot(dx, dz)) break
+        const d = Math.hypot(P[i][0] - end[0], P[i][1] - end[1])
+        if (d <= far + .2) keep[i] = false; else far = d
+      }
+      for (let i = n - 1; i >= 0; i--) if (!keep[i]) P.splice(i, 1)
     }
   }
 }

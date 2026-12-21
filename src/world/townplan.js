@@ -120,5 +120,6 @@ export function offMovedRoads(houses, roadD, moved) {
 // units, the narrowest brook included, no road, and nothing of hg's (houseGrid: the houses and places) within 4
 export function dirtClear({ water, roadD, hg }) {
   const dry = (x, z) => ![[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([u, v]) => water(x + u, z + v))
-  return (x, z) => dry(x, z) && roadD(x, z) > 3 && hg.free(x, z, 4)
+  // (roadD kept with it: how far the tips' patches keep from the roads, fleet.js placeDirt)
+  return Object.assign((x, z) => dry(x, z) && roadD(x, z) > 3 && hg.free(x, z, 4), { roadD })
 }
