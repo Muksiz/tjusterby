@@ -24,7 +24,7 @@ async function capture() {
   const gl = app.renderer.getContext()
   const px = new Uint8Array(width * height * 4)
   async function frame(t, key) {
-    app.frame(t)
+    await app.frame(t)
     gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, px)
     await fetch('/__frame?' + key, { method: 'POST', body: px })
   }

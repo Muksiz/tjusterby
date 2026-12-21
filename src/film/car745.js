@@ -18,6 +18,11 @@ const WHEELS = [
   { tyre: S.body12, hub: S.body13, x: REAR, side: 1 },
 ]
 const TYRE = 0x2b2e31, HUB = 0xa7adb1
+// the front wheels' negative camber (radians: their tops leaning in), half a tyre's width, and how far out from the
+// car's middle the front wings reach
+export const CAMBER = .12, HALF_TYRE = .148, WING = .915
+// how far in a front wheel is drawn when steered: its tyre's leading or trailing edge, swung out, kept inside the wing
+export const tuck = steer => Math.max(0, TRACK + HALF_TYRE * Math.cos(steer) + RADIUS * Math.abs(Math.sin(steer)) - WING)
 
 // the body without its wheels: every triangle with all three corners in a wheel's box left out (cut: how many)
 export function bodyWithoutWheels(geo, boxes) {
@@ -52,7 +57,8 @@ export function wheelsOf(car) {
   const wheels = WHEELS.map((w, i) => {
     const pivot = new THREE.Group(), m = new THREE.Mesh(geos[i], body.material)
     m.castShadow = body.castShadow; m.receiveShadow = body.receiveShadow
-    pivot.position.set(w.x, RADIUS, w.side * TRACK); pivot.rotation.order = 'YZX'
+    pivot.position.set(w.x, RADIUS, w.side * TRACK); pivot.rotation.order = 'YXZ'
+    if (i < 2) pivot.rotation.x = -CAMBER * w.side
     pivot.add(m); car.add(pivot)
     return pivot
   })
@@ -60,7 +66,7 @@ export function wheelsOf(car) {
     wheels,
     set(steer, roll) {
       for (let i = 0; i < 4; i++) {
-        wheels[i].rotation.y = i < 2 ? steer : 0
+        if (i < 2) { wheels[i].rotation.y = steer; wheels[i].position.z = WHEELS[i].side * (TRACK - tuck(steer)) }
         // (rolling forwards: the top of the wheel going forwards)
         wheels[i].rotation.z = -roll / RADIUS
       }

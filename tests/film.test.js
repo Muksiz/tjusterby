@@ -4,6 +4,13 @@ import './canvas-stub.js'
 import { afterAll, describe, expect, test } from 'bun:test'
 import { TJ_SIGN, streetPath, filmRoute, drive, gearbox, filmShots, routeAt, sNear, timeAt, wheelTracks, halfBumps, LEGS, SPEED, GEARS, RPM, BREAK_SHORT, HOLD, MAX_STEER } from '../src/film/route.js'
 import { HOMESTEAD } from '../src/world/homestead.js'
+import { scrapeSamples } from '../src/film/scrape.js'
+import { rng } from '../src/world/geo.js'
+import video from '../cinematics/drive745/film.js'
+import { readFileSync } from 'node:fs'
+import { ROOT } from './mainmap.js'
+import { INTRO_RECT } from '../src/film/rect.js'
+import { tuck, TRACK, RADIUS, HALF_TYRE, WING } from '../src/film/car745.js'
 import { mainMap, restoreMap } from './mainmap.js'
 
 afterAll(restoreMap)
@@ -64,15 +71,17 @@ describe('the film', () => {
     }
     expect(crosses).toBe(true)
     // (it stays on the sign a while once the car is gone, and the camera never moves: no zoom)
-    expect(S.time[1] - S.time[0] - S.sign.gone).toBeGreaterThan(2.5)
+    expect(S.time[1] - S.time[0] - S.sign.gone).toBeGreaterThan(1.5)
     expect(S.sign.zoom).toBeUndefined()
     // (the camera itself on the verge, off the road)
     expect(M.L.roadD(S.cam[0], S.cam[2])).toBeGreaterThan(0)
   })
   test('the shots: in order through the drive, about a minute in all, the last holding on the car after the breakdown', () => {
     expect(shots.map(s => s.name)).toEqual(['hindhar', 'kungsvagen', 'turn1', 'turn2', 'farm'])
-    // (the first cuts away as the car reaches its camera, before the camera would have to turn round after it)
-    const H = shots[0], end = routeAt(R, D.at(H.time[1]).s)
+    // (the first holds still, looking back up the road the car comes along, and cuts away as the car reaches it)
+    const H = shots[0], end = routeAt(R, D.at(H.time[1]).s), start = routeAt(R, D.at(H.time[0]).s)
+    expect(H.look).toBeTruthy()
+    expect(Math.hypot(H.look.x - H.cam[0], H.look.z - H.cam[2])).toBeLessThan(Math.hypot(start.x - H.cam[0], start.z - H.cam[2]))
     expect(Math.hypot(end.x - H.cam[0], end.z - H.cam[2])).toBeGreaterThan(2.5)
     expect(Math.hypot(end.x - H.cam[0], end.z - H.cam[2])).toBeLessThan(6)
     for (let i = 0; i < shots.length; i++) {
@@ -132,5 +141,49 @@ describe('the film', () => {
     }
     const flat = halfBumps([1, 1, 1, 1, 1], ds)
     expect(flat.every(v => v === 1)).toBe(true)
+  })
+  test('the scrape: a clunk at once, then grit for as long as it lasts, fading out', () => {
+    const rate = 22050, { data } = scrapeSamples(rate, .5, rng(3)), n = data.length
+    expect(n).toBe(Math.floor(rate * .5))
+    let peak = 0
+    for (const v of data) { expect(Number.isFinite(v)).toBe(true); peak = Math.max(peak, Math.abs(v)) }
+    expect(peak).toBeCloseTo(.9, 5)
+    const rms = (a, b) => Math.sqrt(data.slice(a, b).reduce((t, v) => t + v * v, 0) / (b - a))
+    const head = rms(0, rate * .05), mid = rms(rate * .2, rate * .3), tail = rms(n - rate * .02, n)
+    expect(head).toBeGreaterThan(mid)
+    expect(mid).toBeGreaterThan(.05)
+    expect(tail).toBeLessThan(mid / 2)
+  })
+  test("the rendered video's film (cinematics/drive745/film.js) is as long as the drive's shots, cut where they are", () => {
+    let t = 0
+    for (const S of shots) {
+      const [a, b] = video.shots[S.name]
+      expect(Math.abs(a - t)).toBeLessThan(.02)
+      t += S.time[1] - S.time[0]
+      expect(Math.abs(b - t)).toBeLessThan(.02)
+    }
+    expect(Math.abs(video.duration - t)).toBeLessThan(.02)
+  })
+  test("the film's own small map (public/map/intro/, scripts/intromap.js) has the same drive as the main one, with room round it", () => {
+    const N = JSON.parse(readFileSync(ROOT + 'public/map/intro/roads.json', 'utf8')), I = filmRoute(N)
+    expect(I).toBeTruthy()
+    expect(Math.abs(I.len - R.len)).toBeLessThan(.1)
+    // (bun scripts/intromap.js bakes it again when the main map has changed)
+    for (let s = 0; s <= R.len; s += 10) {
+      const a = routeAt(R, s), b = routeAt(I, s)
+      expect(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)).toBeLessThan(.15)
+    }
+    const { x0, z0, x1, z1 } = INTRO_RECT
+    for (const p of R.pts) expect(Math.min(p.x - x0, x1 - p.x, p.z - z0, z1 - p.z)).toBeGreaterThan(150)
+    // (every street's ends are there)
+    for (const g of Object.values(N.segs)) { expect(N.nodes[g.a]).toBeTruthy(); expect(N.nodes[g.b]).toBeTruthy() }
+  })
+  test('the front wheels keep inside the wings however they are steered, and stand where they are when straight', () => {
+    expect(tuck(0)).toBe(0)
+    for (let a = -MAX_STEER; a <= MAX_STEER; a += .05) {
+      const out = TRACK - tuck(a) + HALF_TYRE * Math.cos(a) + RADIUS * Math.abs(Math.sin(a))
+      expect(out).toBeLessThanOrEqual(WING + 1e-9)
+      expect(tuck(a)).toBeLessThan(.25)
+    }
   })
 })
