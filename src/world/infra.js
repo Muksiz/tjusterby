@@ -149,9 +149,11 @@ export function routeKit(L, out) {
     // points marked laid (a.laid: they start in the road's lane, the bus station's way in): their lanes are laid out in
     // the points already (lane 0), so blending them with a road's would swing a truck across the carriageway
     const laid = i => LAID.has(ids[i]) || laidPts.has(pts[i])
+    // (weighted less towards the window's ends: a point coming into it or leaving it, or left out of it where a laid
+    // way begins, moves the lane only a little, so the lane has no step there for a truck to jolt sideways at)
     const sm = lane.map((_, i) => {
       let s = 0, n = 0
-      for (let k = -6; k <= 6; k++) { const v = lane[i + k]; if (v !== undefined && (ids[i + k] === ids[i] || (!laid(i) && !laid(i + k)))) { s += v; n++ } }
+      for (let k = -6; k <= 6; k++) { const v = lane[i + k], w = 7 - Math.abs(k); if (v !== undefined && (ids[i + k] === ids[i] || (!laid(i) && !laid(i + k)))) { s += v * w; n += w } }
       return s / n
     })
     // each piece at its own road's height (the trucks climb the ramp onto the E18 viaduct at Kullo)

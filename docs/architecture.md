@@ -122,11 +122,29 @@ The map's roads come with the heights of the ground they were drawn on, so a roa
   the tuning to `src/world/junctiontune.json` through the dev server (`vite.config.js junctionSaver`, `/__junctions`);
   without it the panel shows the JSON to copy. ‹ › and a list go through every junction in K order
   (`junctiontune.js junctionList`, `world.junctionList`; `world.junction(nid)`), the view flown to each. It also has a
-  page of its own, `index.html?dev&korsningar` (`=K66` opens that one; Korsningar (egen sida) in the debug tools):
+  page of its own, `index.html?dev&korsningar` (`=K66` opens that one; Korsningar (egen sida) in the debug tools, or Verktyg → Korsningar at the top of Inställningar
+  in developer mode, with Modeller for the asset editor beside it):
   `main.js` opens the editor as a panel beside the map with the game's panels hidden (`body.jedpage`; on a phone
   the map on top). `junctiontune.js tuneNet` applies the file to the network as the import
   gives it, keyed by where each junction stood (`"x,z"`), before anything reads it; `moveNode` bends its roads along
   (eased over `EASE`) and records where it stood in `nd.from`.
+- **Map editor (Vägar and Hus in the junction editor, developer mode):** roads and houses changed with the mouse.
+  `src/world/mapedit.js` (no DOM or three.js, tested in `tests/mapedit.test.js`) holds the edits and applies them:
+  road edits `{op:'move', at, to}` (a node or road end, through `moveNode`), `{op:'point', at}` (a handle on a road,
+  `N.points`), `{op:'bend', at, to}` (the road pulled at a spot, eased out to the nearest handles or road ends:
+  `bendSeg`; with no handles over `max(BEND_MIN, BEND_K × the pull)`) and `{op:'corner', at, i, f}` (a kerb curve's
+  reach, as `nd.tune.corners[i]`); house edits `{at, to?, a?, gone?}` on the `hlist` rows. A road's two side lines are
+  its centreline offset by half its width, so they stay parallel: the road can be grabbed anywhere across its width
+  (`halfOf`) and is pulled by its centreline. Edits are found by where things stand (`at`), in order.
+  `src/world/mapedits.json` (`{ board: { roads, houses } }`) is applied at load, after `tuneNet` (`editNet`,
+  `editHouses`), and by `tests/mainmap.js` too. `src/world/mapdrag.js` is the mouse side (capture-phase pointer events,
+  a ghost of the road with both side lines or of the house's footprint while dragging, yellow rings on road handles
+  and cyan on kerb curves near the pointer; Shift+click or Lägg till punkt adds a handle; in Hus the wheel or Q/E turns
+  a house 15° and Delete removes it). `index.js` picks what is under the pointer (`mapPick`), applies a drop live (roads
+  through `applyRoad`, as the road tool; houses redrawn with `buildHouses` and the trees and yards round them grown
+  again, `green.free` keeping trees off where a house went) and keeps an undo per edit (Ångra, Ctrl+Z). Edits not yet
+  saved are kept in the browser (`localStorage` `tjusterby-mapedits`, joined after the file's: `joinEdits`); Spara kartan
+  writes them into the file through the dev server (`vite.config.js mapEditSaver`, `/__mapedits`), or shows the JSON.
 - **Junction pictures (`scripts/junctionshot.cjs`, needs the dev server):** the camera set straight over a junction
   (`world.shotAt`: north up, the side panel's cover cleared so the view isn't offset, nothing followed or flying,
   auto-follow off), and a picture saved only once frames have been drawn since (`world.drawn`), two in a row nearly

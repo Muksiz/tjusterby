@@ -1,5 +1,5 @@
 import { debugOn, debugLines, debugFleet, HELD, stressOf } from './debug.js'
-import { junctionEditor } from './junctionedit.js'
+import { junctionEditor, MAP_EDITS } from './junctionedit.js'
 import { TIME_MODES, nextMode, SEASONS, nextSeason, winterAt } from './world/daytime.js'
 import { WEATHER_MODES, nextWeather } from './world/weather.js'
 import '@fontsource/rubik/latin-400.css'
@@ -721,6 +721,11 @@ function hideLoader() {
   loader.addEventListener('transitionend', e => { if (e.target === loader) finish() }, { once: true })
   setTimeout(finish, 700)
 }
+// the map editor's edits not yet saved to src/world/mapedits.json (developer mode only)
+function mapEditsKept() {
+  if (!DEV) return {}
+  try { return JSON.parse(localStorage.getItem(MAP_EDITS) || '{}') || {} } catch { return {} }
+}
 const nextFrame = () => new Promise(r => requestAnimationFrame(r))
 
 const engine = createEngineSound(engineAudio)
@@ -756,6 +761,9 @@ async function boot() {
         later(() => extraEdition(s => s.flags.includes('villekrasch')), 4000)
         afterChange()
       },
+      // (the map editor, developer mode: its edits kept in the browser until saved to the file, junctionedit.js)
+      onMapAdding: on => jed.mapAdding(on),
+      onMapEdit: local => { try { localStorage.setItem(MAP_EDITS, JSON.stringify(local)) } catch { /* full */ } jed.mapChanged() },
       onRailDone: () => news('Östbanan är klar! 23 minuter till Helsingfors.'),
       // the train to Lovisa and back (click Borgå station, or Lovisa station to come home)
       // (byCar: the panel with the train may not be there yet, so it is told as news)
@@ -770,7 +778,7 @@ async function boot() {
         $('#golovisac').textContent = onMain ? 'Tåget från Borgå station' : 'Tåget från Lovisa station'
         if (m === 'lovisa' && !lovisaSeen) { lovisaSeen = true; news(byCar ? 'E18 går hela vägen till Lovisa. Skogen tar slut först när man nästan är framme.' : 'Östbanan går hela vägen till Lovisa. Tåget stannar mitt emot E18, och Lovisaborna vinkar från perrongen.') }
       },
-    }, { reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, forceWebGL: bootRenderer === 'webgl', time: prefs.time, season: prefs.season, weather: prefs.weather, carKind: prefs.car, cover: mapCover(), roads: plans, onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)) })
+    }, { reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, forceWebGL: bootRenderer === 'webgl', time: prefs.time, season: prefs.season, weather: prefs.weather, carKind: prefs.car, cover: mapCover(), roads: plans, mapEdits: mapEditsKept(), onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)) })
     // (developer mode: shift-click a truck to send it to its depot, a bus to the bus station)
     world.setDev?.(DEV)
     setDebug()
@@ -1238,14 +1246,19 @@ $('#dbgunsum').addEventListener('click', () => { world?.debugUnsummon?.(); drawD
 // the junction editor (src/junctionedit.js): the junction the tools act on, drawn from above and tuned live
 const jed = junctionEditor({ $, world: () => world, dev: DEV })
 $('#dbgjed').addEventListener('click', () => jed.open())
-$('#dbgjpage').addEventListener('click', () => { location.href = '?dev&korsningar' })
+const junctionPage = () => { location.href = '?dev&korsningar' }
+$('#dbgjpage').addEventListener('click', junctionPage)
+$('#setjpage').addEventListener('click', junctionPage)
 // the asset editor: on the dev server /editor.html; in the preview its own build (bun run build:editor) under editor/,
 // where a build without it says so
-$('#dbgasset').addEventListener('click', async () => {
+// (say: where to tell that this build has none)
+async function assetEditor(say) {
   const url = import.meta.env.DEV ? './editor.html' : './editor/editor.html'
   try { if ((await fetch(url, { cache: 'no-store' })).ok) { location.href = url; return } } catch { /* not there */ }
-  $('#dbgsel').textContent = 'Modellredigeraren finns inte i den här versionen'
-})
+  say.textContent = 'Modellredigeraren finns inte i den här versionen'
+}
+$('#dbgasset').addEventListener('click', () => assetEditor($('#dbgsel')))
+$('#setasset').addEventListener('click', () => assetEditor($('#toolnote')))
 // ---------- settings ----------
 // the colour theme: green (the default), light or oled. index.html sets data-theme before the first paint; this keeps it in step
 const THEMES = ['green', 'light', 'oled']
@@ -1283,6 +1296,8 @@ $('#vset').addEventListener('click', () => {
   sheet.querySelector(`input[name=autofollow][value="${prefs.autoFollow ? 'on' : 'off'}"]`).checked = true
   sheet.querySelector(`input[name=dev][value="${DEV ? 'on' : 'off'}"]`).checked = true
   $('#debugset').hidden = !DEV
+  // (the tools' own pages, easy to find on a phone too, where the debug tools are at the bottom of the panel)
+  $('#toolset').hidden = !DEV
   sheet.querySelector(`input[name=debug][value="${prefs.debug ? 'on' : 'off'}"]`).checked = true
   sheet.querySelector(`input[name=stress][value="${stressOf(prefs)}"]`).checked = true
   for (const k of ['master', 'sfx', 'amb', 'radio']) { const r = sheet.querySelector(`input[name=${k}]`); r.value = prefs.vol[k]; showVol(r) }
