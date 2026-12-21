@@ -93,6 +93,7 @@ import { levelPads, padsOf } from './level.js'
 import { homesteadPads, paintHomestead } from './homestead.js'
 import { playerHomePads, paintPlayerHome, playerHomeSolids } from './playerhome.js'
 import { PLACES, placeAt, placeOfKind, createPlaceSwitch } from './fpplaces.js'
+import { createMouseLock } from './mouselock.js'
 import { buildPlayerHomeExterior } from '../assets/buildings/playerHomeExterior.js'
 import { surfaceSteps } from './surface.js'
 import { layAll, parksOn, onLots, tuckRingArms } from './lots.js'
@@ -1041,8 +1042,14 @@ export async function createWorld(container, hooks, opts = {}) {
     const target = new THREE.Vector3(...v.target)
     return { target, pos: new THREE.Vector3().setFromSpherical(new THREE.Spherical(v.dist, v.phi, v.theta)).add(target) }
   }
+  // the mouse captured in every first-person view, on the map and in the places (mouselock.js); main.js shows a note to
+  // click while it is wanted and not yet captured. (dev: why a browser refused it)
+  const mouseLock = createMouseLock(el, {
+    onChange: s => hooks.onMouseLock?.(s),
+    log: import.meta.env.DEV ? err => console.warn('world: the mouse was not captured', err?.message ?? err) : null,
+  })
   const fp = createFirstPerson({
-    camera, controls, el, keys, reduce, hooks,
+    camera, controls, el, keys, reduce, hooks, lock: mouseLock,
     carKind: opts.carKind,
     get scene() { return fpBoard().scene },
     get emit() { return fpBoard().emit },
@@ -1764,7 +1771,9 @@ export async function createWorld(container, hooks, opts = {}) {
     uncover: () => fade.classList.remove('on'),
     async mapOff() {
       closeRoads()
-      fp.leave(true)
+      // (the mouse stays captured on the way in: a click or key so long before would not be enough to take it again)
+      fp.leave(true, true)
+      mouseLock.want(true)
       promptPlace(null)
       mapView = { target: controls.target.clone(), pos: camera.position.clone() }
       mapFov = camera.fov
@@ -1785,7 +1794,7 @@ export async function createWorld(container, hooks, opts = {}) {
     async build(id) {
       const make = await PLACES[id].load()
       return make({
-        el, keys, renderer, quality: curQuality, reduce, winter: winter.on, progress: say,
+        el, keys, lock: mouseLock, renderer, quality: curQuality, reduce, winter: winter.on, progress: say,
         onExit: () => leavePlace(true),
         onState: st => hooks.onPlaceState?.(st && { place: id, ...st }),
         onSound: name => hooks.onPlaceSound?.(name),
@@ -1821,6 +1830,8 @@ export async function createWorld(container, hooks, opts = {}) {
         fp.enter(ex.x, ex.z, ex.yaw, true)
         placeCooldown = 3
       }
+      // (back to the map's view, or the walker could not be put down: the mouse let go)
+      if (!fp.active) mouseLock.want(false)
     },
     settle,
     failed(err) { console.error(err); hooks.onPlaceError?.() },
@@ -1936,6 +1947,8 @@ export async function createWorld(container, hooks, opts = {}) {
     // a first-person place (fpplaces.js): whether the map is left for one (on show, or the veil up on the way), which,
     // into one (by default the one whose way in is near), out of it, and its E and Esc (up from a seat, or out)
     get inPlace() { return fpPlaces.inside },
+    // the Esc just now freed the captured mouse (main.js): not one to go back by
+    get mouseEscaping() { return mouseLock.escaping },
     get place() { return fpPlaces.id },
     enterPlace: id => enterPlace(id ?? placePrompt),
     leavePlace: (walk = true) => leavePlace(walk),

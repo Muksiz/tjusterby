@@ -18,16 +18,16 @@ const PITCH_MAX = 1.48
 export const HOME_FOV = 66
 // what the HUD says (main.js placeUI): seated, and on foot
 const SEATED = {
-  swing: { prompt: 'Kliv av gungan', hint: '<b>Trädgårdsgunga</b> · W/S eller Mellanslag: ta fart · Håll musknappen nere: se dig omkring · E eller Esc: kliv av' },
-  hammock: { prompt: 'Res dig ur hängmattan', hint: '<b>Hängmatta</b> · A/D: gunga försiktigt · Håll musknappen nere: se upp genom takfönstren · E eller Esc: res dig' },
+  swing: { prompt: 'Kliv av gungan', hint: '<b>Trädgårdsgunga</b> · W/S eller Mellanslag: ta fart · Musen: se dig omkring · E: kliv av · Esc: släpp musen, Esc igen: kliv av' },
+  hammock: { prompt: 'Res dig ur hängmattan', hint: '<b>Hängmatta</b> · A/D: gunga försiktigt · Musen: se upp genom takfönstren · E: res dig · Esc: släpp musen, Esc igen: res dig' },
 }
-const WALK_HINT = '<b>Håll musknappen nere</b> och dra för att se dig omkring · WASD: gå · Shift: spring · E: interagera · Esc: gå ut till Tjusterby'
+const WALK_HINT = '<b>Musen</b>: se dig omkring · WASD: gå · Shift: spring · E: interagera · Esc: släpp musen, Esc igen: gå ut till Tjusterby'
 const EXIT = '← Gå ut till Tjusterby'
 
 // Build the complete player house & fenced backyard scene (called lazily behind the loading screen). The place's
 // contract (fpplaces.js): { scene, fov, update, interact, standUp, sitting, hear, setQuality, setBudget, state, dispose }.
 // onState: the HUD's { sitting, prompt, promptId, hint, exit }; onSound(name): a sound effect (main.js sfx)
-export async function buildHomeWorld({ el, keys, renderer = null, quality = 'high', reduce = false, winter = false, progress = () => {}, onExit, onState, onSound }) {
+export async function buildHomeWorld({ el, keys, lock = null, renderer = null, quality = 'high', reduce = false, winter = false, progress = () => {}, onExit, onState, onSound }) {
   progress('Bygger huset och takfönstren…')
   await new Promise(r => requestAnimationFrame(r))
 
@@ -156,25 +156,19 @@ export async function buildHomeWorld({ el, keys, renderer = null, quality = 'hig
   const daySky = new THREE.Color(0x9bc4e8), eveSky = new THREE.Color(0xdc9368), nightSky = new THREE.Color(0x162238)
   const curSky = new THREE.Color()
 
-  // Mouse look (supports both click-and-drag and pointer lock while holding mouse button, identical to firstperson.js)
+  // Mouse look: the mouse captured (lock: mouselock.js, wanted by index.js for as long as the place is on show), or a
+  // drag where it is not (a touch screen, or before the click that captures it)
+  const captured = () => !!lock?.locked
   const onDown = e => {
-    if (e.button !== 0) return
+    if (e.button !== 0 || captured()) return
     drag = { x: e.clientX, y: e.clientY }
-    if (document.pointerLockElement !== el) {
-      try { el.requestPointerLock?.()?.catch?.(() => {}) } catch { /* fallback to drag */ }
-    }
   }
-  const onUp = () => {
-    drag = null
-    if (document.pointerLockElement === el) {
-      try { document.exitPointerLock?.() } catch { /* ignore */ }
-    }
-  }
+  const onUp = () => { drag = null }
   const onMove = e => {
     let dx = 0, dy = 0
-    if (document.pointerLockElement === el) {
+    if (captured()) {
       dx = e.movementX || 0; dy = e.movementY || 0
-    } else if (drag) {
+    } else if (drag && e.buttons) {
       dx = e.clientX - drag.x; dy = e.clientY - drag.y
       drag.x = e.clientX; drag.y = e.clientY
     } else return
@@ -324,9 +318,6 @@ export async function buildHomeWorld({ el, keys, renderer = null, quality = 'hig
     removeEventListener('keydown', onSpaceDown)
     removeEventListener('keyup', onSpaceUp)
     removeEventListener('blur', onBlur)
-    if (document.pointerLockElement === el) {
-      try { document.exitPointerLock?.() } catch { /* ignore */ }
-    }
     arch.dispose()
     interior.dispose()
     backyard.dispose()

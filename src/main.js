@@ -634,7 +634,9 @@ function radioStep(dt) {
 $('#fprev').addEventListener('click', () => world?.followCycle(-1))
 $('#fnext').addEventListener('click', () => world?.followCycle(1))
 $('#fstop').addEventListener('click', () => { world?.stopFollow(); followChip(null) })
-addEventListener('keydown', e => { if (e.key === 'Escape') { if (paperAt != null) closePaper(); else if (world?.inPlace) world.placeBack(); else if (world?.walking) world.leaveWalk(); else { world?.stopFollow(); followChip(null) } } })
+// (in first person the first Esc only frees the captured mouse, world/mouselock.js: the browser keeps that key, and the
+// one browsers hand on with it is passed by; the next Esc goes back)
+addEventListener('keydown', e => { if (e.key === 'Escape') { if (world?.mouseEscaping) return; if (paperAt != null) closePaper(); else if (world?.inPlace) world.placeBack(); else if (world?.walking) world.leaveWalk(); else { world?.stopFollow(); followChip(null) } } })
 // first person (world/firstperson.js): the car button on the right (F too) and the keys at the bottom; null: back on the map
 // (the panel is put away while walking or driving, whatever prefs.panel says, and back as it was on the map)
 function syncCarSelect(kind) {
@@ -662,10 +664,11 @@ function walkUI(st) {
   syncCarSelect(carKind)
   $('#fpcar').setAttribute('aria-pressed', String(drive))
   $('#fpcart').textContent = drive ? 'Gå till fots' : 'Kör bil'
-  const keys = drive ? 'W: gas · S: broms och back · A/D: styr · Shift: handbroms · Shift+W: startkontroll · C: byt vy · Esc: kartan' : 'WASD: gå · Shift: spring · Esc: kartan'
+  const esc = 'Esc: släpp musen, Esc igen: kartan'
+  const keys = drive ? `W: gas · S: broms och back · A/D: styr · Shift: handbroms · Shift+W: startkontroll · C: byt vy · ${esc}` : `WASD: gå · Shift: spring · ${esc}`
   const settings = 'R: automat/manuell · Q/E: farthållare −/+ el. växla · V: antisladd'
-  $('#fphint').innerHTML = st.cockpit ? `${settings} · C: byt vy · Esc: kartan`
-    : `<b>Håll musknappen nere</b> och dra för att se dig omkring · ${keys}${drive ? '<br>' + settings : ''}`
+  $('#fphint').innerHTML = st.cockpit ? `${settings} · C: byt vy · ${esc}`
+    : `<b>Musen</b>: se dig omkring · ${keys}${drive ? '<br>' + settings : ''}`
 }
 $('#fpcar').addEventListener('click', e => { world?.toggleCar(); e.currentTarget.blur() })
 $('#fpselect').addEventListener('click', e => {
@@ -792,6 +795,8 @@ async function boot() {
       onFollow: followChip,
       onWalk: walkUI,
       onPlaceState: placeUI,
+      // (the mouse wanted for first person but not captured: the note to click, world/mouselock.js)
+      onMouseLock: ({ wanted, locked }) => { $('#mousecap').hidden = !wanted || locked || !matchMedia('(any-pointer: fine)').matches },
       onPlacePrompt: placePromptUI,
       onPlaceSound: name => sfx(name),
       onPlaceError: () => news('Det gick inte att gå in. Försök igen.'),
