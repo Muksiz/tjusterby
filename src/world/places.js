@@ -65,10 +65,18 @@ export function buildSigns(scene, signs, yAt) {
   const all = new THREE.Group()
   all.name = 'signs'
   for (const s of signs) {
-    const [w, h, look] = s.kind === 'e18' ? [6, 3.4, SHIELD] : s.kind === 'far' ? [8, 4, FAR] : [8, 4, PLACE]
-    const g = new THREE.Group(), face = signMesh(s.text, w, h, { w: 256, h: 128, double: true, ...look })
-    face.position.y = 4.4
-    g.add(face, mesh(merge([part(box(.35, 4.4, .35), 0x777777, { x: -w / 2 + 1 }), part(box(.35, 4.4, .35), 0x777777, { x: w / 2 - 1 })])))
+    const g = new THREE.Group()
+    if (s.kind === 'small') {
+      // (a small one, the same blue place sign, on one pole: data.js MAP_SIGNS)
+      const face = signMesh(s.text, 2.6, 1.3, { w: 256, h: 128, double: true, ...PLACE })
+      face.position.y = 1.7
+      g.add(face, mesh(part(box(.14, 2.4, .14), 0x777777, { z: -.1 })))
+    } else {
+      const [w, h, look] = s.kind === 'e18' ? [6, 3.4, SHIELD] : s.kind === 'far' ? [8, 4, FAR] : [8, 4, PLACE]
+      const face = signMesh(s.text, w, h, { w: 256, h: 128, double: true, ...look })
+      face.position.y = 4.4
+      g.add(face, mesh(merge([part(box(.35, 4.4, .35), 0x777777, { x: -w / 2 + 1 }), part(box(.35, 4.4, .35), 0x777777, { x: w / 2 - 1 })])))
+    }
     g.position.set(s.x, yAt(s.x, s.z), s.z); g.rotation.y = s.a
     all.add(g)
   }

@@ -3,6 +3,7 @@
 // map's road network; how fast it goes along it (slower through the turns, to a stop on the drive), in which gear, and
 // when it shifts. No DOM, no three.js: tests/film.test.js drives it on the real map.
 import { HOMESTEAD } from '../world/homestead.js'
+import { MAP_SIGNS } from '../data.js'
 
 // the legs: each street, from where on it to where (map units, [x, z]); each leg starts where the one before ends
 export const LEGS = [
@@ -17,9 +18,11 @@ const STEP = .5, ROUND = 4.5
 // speeds (units a second): on a road, on the gravel, through a corner (by its curvature), and how hard it speeds up and
 // slows down
 export const SPEED = { road: 14, gravel: 7.5, grip: 2.2, accel: 2.1, brake: 3.2 }
-// the gears' tops (units a second) and the engine's revolutions (a minute) at idle and at a gear's top
-export const GEARS = [3.6, 7, 10.6, 99]
-export const RPM = { idle: 750, top: 3900, shift: .55 }
+// each gear's speed (units a second) at the engine's top revs: the revs are the road speed times the gear's ratio, so
+// they climb in each gear and fall at each upshift. The engine's revolutions (a minute) at idle and at the top, where
+// it shifts up and down (a lazy old diesel's: early), and how long a shift takes, the clutch down
+export const GEARS = [5, 9.5, 14.5, 22]
+export const RPM = { idle: 750, top: 3900, up: 2600, down: 1100, shift: .45 }
 
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
 
@@ -160,25 +163,28 @@ export function drive(R, dt = 1 / 30) {
   return { t: ts, s: ss, v: vs, dur, at }
 }
 
-// The gearbox over a drive D: the gear at each sample (up when a gear's top is near, down when well under the gear
-// below's), the shifts' times ([{ t, from, to }]), and the engine's revolutions at time t (rpm(t)), dipping through each
-// shift as the clutch is out
+// The gearbox over a drive D: the gear at each sample (up once the revs pass RPM.up, down once they fall under
+// RPM.down), the shifts' times ([{ t, from, to }]), and the engine's revolutions at time t (rpm(t)): the road speed
+// through the gear's ratio, never under idle; through a shift the revs fall (or rise) from the old gear's to the new's
+const revs = (v, g) => Math.max(RPM.idle, v / GEARS[g] * RPM.top)
 export function gearbox(D) {
   const gear = [], shifts = []
   let g = 0
   for (let i = 0; i < D.t.length; i++) {
     const v = D.v[i]
-    if (g < GEARS.length - 1 && v > GEARS[g] * .94) { shifts.push({ t: D.t[i], from: g + 1, to: g + 2 }); g++ }
-    else if (g > 0 && v < GEARS[g - 1] * .55) { shifts.push({ t: D.t[i], from: g + 1, to: g }); g-- }
+    if (g < GEARS.length - 1 && revs(v, g) > RPM.up) { shifts.push({ t: D.t[i], from: g + 1, to: g + 2 }); g++ }
+    else if (g > 0 && revs(v, g) < RPM.down && revs(v, g - 1) < RPM.up * .95) { shifts.push({ t: D.t[i], from: g + 1, to: g }); g-- }
     gear.push(g)
   }
   const dt = D.t[1] - D.t[0] || 1 / 30
   const gearAt = t => gear[Math.max(0, Math.min(gear.length - 1, Math.round(t / dt)))]
   const rpm = t => {
-    const { v } = D.at(t), gi = gearAt(t), lo = gi ? GEARS[gi - 1] * .5 : 0, top = GEARS[gi] === 99 ? 16 : GEARS[gi]
-    let r = RPM.idle + (RPM.top - RPM.idle) * Math.max(0, Math.min(1, (v - lo * .3) / (top - lo * .3)))
-    // (through a shift: the clutch down, the revs falling away for SHIFT seconds)
-    for (const s of shifts) if (t >= s.t && t < s.t + RPM.shift) r = r * (1 - .35 * Math.sin(Math.PI * (t - s.t) / RPM.shift))
+    const { v } = D.at(t), r = revs(v, gearAt(t))
+    for (const s of shifts) if (t >= s.t && t < s.t + RPM.shift) {
+      const u = (t - s.t) / RPM.shift, from = revs(v, s.from - 1)
+      // (the clutch down: the revs drop a little past where they are going, then pick up in the new gear)
+      return from + (r - from) * Math.min(1, u * 1.6) - 180 * Math.sin(Math.PI * u)
+    }
     return r
   }
   return { gear, shifts, gearAt, rpm }
@@ -200,6 +206,20 @@ export function beside(R, s, back = 0, side = 0, up = 0) {
   return [p.x + p.hx * back + p.hz * side, p.y + up, p.z + p.hz * back - p.hx * side]
 }
 
+// Tjusterby's sign by the turn (data.js MAP_SIGNS), and the turn's shot: the camera on the far verge of Kungsvägen,
+// SIGN_CAM short of the junction and SIGN_SIDE out to the side away from the sign, a little up; the sign held in frame
+// while the car comes past and turns, then ZOOM seconds of easing in to NEAR of it, and LINGER more on it
+export const TJ_SIGN = MAP_SIGNS.find(s => s[0].startsWith('Tjusterby'))
+const SIGN_CAM = 20, SIGN_SIDE = 4.5, ZOOM = 4.5, LINGER = 1.6, NEAR = 5
+function signShot(R, D, sJ) {
+  const [, x, z] = TJ_SIGN, p = routeAt(R, sJ - SIGN_CAM)
+  // (the side of the road away from the sign)
+  const sx = x - p.x, sz = z - p.z, side = (p.hz * sx - p.hx * sz) > 0 ? -1 : 1
+  const cam = beside(R, sJ - SIGN_CAM, 0, side * SIGN_SIDE, 1.4)
+  const t0 = timeAt(D, sJ - SIGN_CAM - 26), gone = timeAt(D, sJ + 20)
+  return { name: 'turn1', time: [t0, gone + ZOOM + LINGER], cam, sign: { x, z, up: 1.7, zoom: gone - t0, len: ZOOM, near: NEAR } }
+}
+
 // the breakdown: this far short of where it stops, the engine goes (the bang, the smoke), and it rolls to a stop
 export const BREAK_SHORT = 5.5
 // how long the film holds on the car after it has stopped, smoking, before it cuts to the game
@@ -217,10 +237,10 @@ export function filmShots(R, D) {
     { name: 'hindhar', time: span(150, 225), cam: beside(R, 212, 0, -3.2, 1.5) },
     // further along, from behind
     { name: 'kungsvagen', time: span(sJ1 - 190, sJ1 - 130), chase: { dist: 11, phi: 1.3, swing: .35 } },
-    // right onto Tjusterbyvägen: from down the road it turns onto, the car turning towards the camera
-    { name: 'turn1', time: span(sJ1 - 50, sJ1 + 14), cam: beside(R, sJ1 + 34, 0, -.5, 7) },
-    // Tjusterbyvägen, from behind
-    { name: 'tjusterby', time: span(sJ2 - 85, sJ2 - 40), chase: { dist: 11, phi: 1.3, swing: -.3 } },
+    // right onto Tjusterbyvägen: from the verge of Kungsvägen across from Tjusterby's small sign in the corner, the car
+    // going past between the camera and the sign and round the corner; then, the car gone, the camera eases in on the
+    // sign (signShot)
+    signShot(R, D, sJ1),
     // right onto Storkärrsvägen, from high over the junction
     { name: 'turn2', time: span(sJ2 - 30, sJ2 + 18), cam: beside(R, sJ2, 0, 5, 15) },
     // the last bit along Storkärrsvägen and into the drive, the farm ahead, until it stops, and the smoke
