@@ -13,6 +13,9 @@
 const BASE = 1000, CYCLES = 6, CYL = 5, RPM_IDLE = 750
 // the seizure (seize): seconds of sagging revs, seconds of labouring, and the share of the revs left when it locks
 export const SEIZE = { sag: .9, labour: .75, last: .42 }
+// the crunch on each upshift (shiftHit): how loud, beside the lock's own LOCK_GAIN, and how long after the shift starts
+const LOCK_GAIN = .31
+export const SHIFT_HIT = { gain: LOCK_GAIN * .35, delay: .27 }
 
 function engineLoop(ctx) {
   const sr = ctx.sampleRate, cycle = 120 / BASE, n = Math.round(sr * cycle * CYCLES), buf = ctx.createBuffer(1, n, sr), d = buf.getChannelData(0)
@@ -189,10 +192,18 @@ export function createDiesel({ ctx, out, noise }, now = () => ctx.currentTime) {
       for (const g of [master.gain, tickGain.gain]) { const v = g.value; g.cancelScheduledValues(t); g.setValueAtTime(v, t); g.setValueAtTime(v, lock); g.setTargetAtTime(0, lock + .008, .004) }
       // (the knock as it locks: lockBuffer, a metallic clank)
       const kn = ctx.createBufferSource(), kg = ctx.createGain()
-      kn.buffer = lockBuffer(ctx); kg.gain.value = .31 * lastLevel
+      kn.buffer = lockBuffer(ctx); kg.gain.value = LOCK_GAIN * lastLevel
       kn.connect(kg).connect(out); kn.start(lock)
       for (const s of [src, air, hiss]) s.stop(lock + .06)
       return lock - t
+    },
+    // an upshift: the same crunch as the lock (lockBuffer) but much softer, SHIFT_HIT.delay after the shift starts,
+    // as the next gear goes in
+    shiftHit(level = lastLevel) {
+      if (dead) return
+      const b = ctx.createBufferSource(), g = ctx.createGain()
+      b.buffer = lockBuffer(ctx); g.gain.value = SHIFT_HIT.gain * level
+      b.connect(g).connect(out); b.start(now() + SHIFT_HIT.delay)
     },
     stop() { if (!dead) { dead = true; master.gain.setTargetAtTime(0, now(), .1); src.stop(now() + .5); air.stop(now() + .5); hiss.stop(now() + .5) } },
   }
