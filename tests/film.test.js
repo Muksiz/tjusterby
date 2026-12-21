@@ -50,7 +50,7 @@ describe('the film', () => {
     // (and it cruises in top gear well under the top revs)
     expect(G.rpm(D.t[D.v.indexOf(Math.max(...D.v))])).toBeLessThan(RPM.up + 100)
   })
-  test("the turn onto Tjusterbyvägen: Tjusterby's small sign in the corner, the car between it and the camera, then the camera easing in on it", () => {
+  test("the turn onto Tjusterbyvägen: Tjusterby's small sign in the corner, the car between it and the camera, then the sign alone a while", () => {
     const S = shots.find(s => s.name === 'turn1'), [, x, z] = TJ_SIGN
     expect(S.sign).toBeTruthy()
     // (the sign in the grass, clear of both roads)
@@ -58,14 +58,14 @@ describe('the film', () => {
     // (the car passes between the camera and the sign: it crosses the line from one to the other)
     const cross = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
     let crosses = false
-    for (let t = S.time[0]; t < S.time[0] + S.sign.zoom; t += .1) {
+    for (let t = S.time[0]; t < S.time[0] + S.sign.gone; t += .1) {
       const p = routeAt(R, D.at(t).s), q = routeAt(R, D.at(t + .1).s)
       if (Math.sign(cross([S.cam[0], S.cam[2]], [x, z], [p.x, p.z])) !== Math.sign(cross([S.cam[0], S.cam[2]], [x, z], [q.x, q.z]))) crosses = true
     }
     expect(crosses).toBe(true)
-    // (the zoom only once the car is gone, and in to closer than it started)
-    expect(S.sign.zoom + S.sign.len).toBeLessThan(S.time[1] - S.time[0])
-    expect(S.sign.near).toBeLessThan(Math.hypot(S.cam[0] - x, S.cam[2] - z))
+    // (it stays on the sign a while once the car is gone, and the camera never moves: no zoom)
+    expect(S.time[1] - S.time[0] - S.sign.gone).toBeGreaterThan(4)
+    expect(S.sign.zoom).toBeUndefined()
     // (the camera itself on the verge, off the road)
     expect(M.L.roadD(S.cam[0], S.cam[2])).toBeGreaterThan(0)
   })

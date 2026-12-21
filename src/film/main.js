@@ -8,6 +8,7 @@ import { createWorld } from '../world/index.js'
 import { raggCar } from '../assets/vehicles/raggare.js'
 import { standardMat } from '../world/material.js'
 import { MAT } from '../world/kit.js'
+import { ROAD_UP } from '../world/ground.js'
 import { engineAudio } from '../sound.js'
 import { titleFrame, TITLE_TOTAL } from '../intro/state.js'
 import { filmRoute, drive, gearbox, filmShots, routeAt, timeAt, BREAK_SHORT, HOLD, SPEED } from './route.js'
@@ -17,6 +18,8 @@ const $ = s => document.querySelector(s)
 const titleText = $('#title-text'), titleScreen = $('#title-screen'), veil = $('#fade-veil'), loading = $('#loading')
 // the 745's paint: maroon, faded
 const MAROON = 0x6b2526
+// half the 745's wheelbase: where its wheels meet the road, ahead of and behind its middle
+const AXLE = 1.35
 // how long the fade up from black takes once the first shot starts
 const FADE_IN = 2.2
 
@@ -115,22 +118,25 @@ function run(world) {
     if (f >= end) { toGame(); return view }
     while (shot < shots.length - 1 && f >= starts[shot + 1]) { shot++; headX = headZ = 0 }
     const S = shots[shot], t = S.time[0] + (f - starts[shot])
-    // the car on the road at the drive's time t
+    // the car on the road at the drive's time t, on the road's surface as drawn: the ground under its front and rear
+    // wheels (the road over it by ROAD_UP, a gravel road's crown a little more), pitched between them; on a bridge,
+    // where the ground is far under the road, the road's own line
     const { s, v } = D.at(t), p = routeAt(R, s)
-    at.x = p.x; at.y = p.y; at.z = p.z
-    car.position.set(p.x, p.y, p.z)
-    car.rotation.set(0, Math.atan2(-p.hz, p.hx), Math.atan(p.grade))
+    const up = ROAD_UP + (p.gravel ? .06 : 0), yf = world.groundAt(p.x + p.hx * AXLE, p.z + p.hz * AXLE), yr = world.groundAt(p.x - p.hx * AXLE, p.z - p.hz * AXLE)
+    const onBridge = p.y - (yf + yr) / 2 > .6, y = onBridge ? p.y : (yf + yr) / 2 + up
+    at.x = p.x; at.y = y; at.z = p.z
+    car.position.set(p.x, y, p.z)
+    car.rotation.set(0, Math.atan2(-p.hz, p.hx), onBridge ? Math.atan(p.grade) : Math.atan2(yf - yr, 2 * AXLE))
     // the camera: fixed, looking at the car, or chasing it (its heading smoothed, so the bends don't shake it)
     const tx = p.x, ty = p.y + 1, tz = p.z
     let dist
     if (S.sign) {
-      // the sign's shot: held on the sign from the camera's place while the car goes past, then easing in on it
+      // the sign's shot: held on the sign from the camera's place while the car goes past, and on after it has gone
       const sg = S.sign, sy = world.groundAt(sg.x, sg.z) + sg.up, dx = S.cam[0] - sg.x, dy = S.cam[1] - sy, dz = S.cam[2] - sg.z
-      const d0 = Math.hypot(dx, dy, dz), u = Math.max(0, Math.min(1, (f - starts[shot] - sg.zoom) / sg.len)), k = u * u * (3 - 2 * u)
+      const d0 = Math.hypot(dx, dy, dz)
       view.phi = Math.acos(Math.max(-1, Math.min(1, dy / d0))); view.theta = Math.atan2(dx, dz)
-      view.target[0] = sg.x; view.target[1] = sy; view.target[2] = sg.z; view.dist = d0 + (sg.near - d0) * k
-      const cx = sg.x + dx / d0 * view.dist, cy = sy + dy / d0 * view.dist, cz = sg.z + dz / d0 * view.dist
-      dist = Math.hypot(cx - p.x, cy - p.y, cz - p.z)
+      view.target[0] = sg.x; view.target[1] = sy; view.target[2] = sg.z; view.dist = d0
+      dist = Math.hypot(S.cam[0] - p.x, S.cam[1] - p.y, S.cam[2] - p.z)
     } else if (S.cam) {
       const dx = S.cam[0] - tx, dy = S.cam[1] - ty, dz = S.cam[2] - tz
       dist = Math.hypot(dx, dy, dz)

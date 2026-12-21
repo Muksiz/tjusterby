@@ -14,7 +14,7 @@ export const LEGS = [
   { street: 'Storkärrs gård', from: [886.5, 534.5], to: [HOMESTEAD.drive.end[0] + 1.6, HOMESTEAD.drive.end[1] - 4.6] },
 ]
 // how far apart the line's points are, and how wide the corners are rounded
-const STEP = .5, ROUND = 4.5
+const STEP = .5, ROUND = 2.5
 // speeds (units a second): on a road, on the gravel, through a corner (by its curvature), and how hard it speeds up and
 // slows down
 export const SPEED = { road: 14, gravel: 7.5, grip: 2.2, accel: 2.1, brake: 3.2 }
@@ -116,7 +116,7 @@ export function filmRoute(N, legs = LEGS) {
   return { pts, len: s }
 }
 
-// where on the route at arc length s: { x, y, z, hx, hz, grade } (grade: the rise a unit along)
+// where on the route at arc length s: { x, y, z, hx, hz, grade, gravel } (grade: the rise a unit along)
 export function routeAt(R, s) {
   const P = R.pts, n = P.length
   s = Math.max(0, Math.min(R.len, s))
@@ -124,7 +124,7 @@ export function routeAt(R, s) {
   while (hi - lo > 1) { const m = (lo + hi) >> 1; if (P[m].s <= s) lo = m; else hi = m }
   const a = P[lo], b = P[hi], t = b.s > a.s ? (s - a.s) / (b.s - a.s) : 0, lerp = (u, v) => u + (v - u) * t
   const hx = lerp(a.hx, b.hx), hz = lerp(a.hz, b.hz), l = Math.hypot(hx, hz) || 1
-  return { x: lerp(a.x, b.x), y: lerp(a.y, b.y), z: lerp(a.z, b.z), hx: hx / l, hz: hz / l, grade: b.s > a.s ? (b.y - a.y) / (b.s - a.s) : 0 }
+  return { x: lerp(a.x, b.x), y: lerp(a.y, b.y), z: lerp(a.z, b.z), hx: hx / l, hz: hz / l, grade: b.s > a.s ? (b.y - a.y) / (b.s - a.s) : 0, gravel: a.gravel }
 }
 
 // the arc length on R nearest the point [x, z]
@@ -208,16 +208,16 @@ export function beside(R, s, back = 0, side = 0, up = 0) {
 
 // Tjusterby's sign by the turn (data.js MAP_SIGNS), and the turn's shot: the camera on the far verge of Kungsvägen,
 // SIGN_CAM short of the junction and SIGN_SIDE out to the side away from the sign, a little up; the sign held in frame
-// while the car comes past and turns, then ZOOM seconds of easing in to NEAR of it, and LINGER more on it
+// while the car comes past and turns, and LINGER seconds more on it once the car has gone
 export const TJ_SIGN = MAP_SIGNS.find(s => s[0].startsWith('Tjusterby'))
-const SIGN_CAM = 20, SIGN_SIDE = 4.5, ZOOM = 4.5, LINGER = 1.6, NEAR = 5
+const SIGN_CAM = 20, SIGN_SIDE = 4.5, LINGER = 6.1
 function signShot(R, D, sJ) {
   const [, x, z] = TJ_SIGN, p = routeAt(R, sJ - SIGN_CAM)
   // (the side of the road away from the sign)
   const sx = x - p.x, sz = z - p.z, side = (p.hz * sx - p.hx * sz) > 0 ? -1 : 1
   const cam = beside(R, sJ - SIGN_CAM, 0, side * SIGN_SIDE, 1.4)
   const t0 = timeAt(D, sJ - SIGN_CAM - 26), gone = timeAt(D, sJ + 20)
-  return { name: 'turn1', time: [t0, gone + ZOOM + LINGER], cam, sign: { x, z, up: 1.7, zoom: gone - t0, len: ZOOM, near: NEAR } }
+  return { name: 'turn1', time: [t0, gone + LINGER], cam, sign: { x, z, up: 1.7, gone: gone - t0 } }
 }
 
 // the breakdown: this far short of where it stops, the engine goes (the bang, the smoke), and it rolls to a stop
@@ -238,8 +238,7 @@ export function filmShots(R, D) {
     // further along, from behind
     { name: 'kungsvagen', time: span(sJ1 - 190, sJ1 - 130), chase: { dist: 11, phi: 1.3, swing: .35 } },
     // right onto Tjusterbyvägen: from the verge of Kungsvägen across from Tjusterby's small sign in the corner, the car
-    // going past between the camera and the sign and round the corner; then, the car gone, the camera eases in on the
-    // sign (signShot)
+    // going past between the camera and the sign and round the corner, then the sign alone a while (signShot)
     signShot(R, D, sJ1),
     // right onto Storkärrsvägen, from high over the junction
     { name: 'turn2', time: span(sJ2 - 30, sJ2 + 18), cam: beside(R, sJ2, 0, 5, 15) },
