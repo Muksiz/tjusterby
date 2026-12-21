@@ -10,7 +10,8 @@ export const LEGS = [
   { street: 'Kungsvägen', from: [503, 247], to: [958, 413] },
   // (the turn onto it a sharp one, back the way it came: cut through the middle of the junction, TURN)
   { street: 'Tjusterbyvägen', from: [958, 413], to: [941, 529], turn: { back: 15, on: 13, via: [[946.9, 410.4], [950, 418.2]] } },
-  { street: 'Storkärrsvägen', from: [941, 529], to: [886.5, 534.5] },
+  // (and the turn onto it tight round the inside corner, close to its kerb)
+  { street: 'Storkärrsvägen', from: [941, 529], to: [886.5, 534.5], turn: { back: 14, on: 15, via: [[936.6, 518.5], [937, 522], [936.4, 524.9], [934.6, 527], [932.8, 528.8], [929.5, 529.5]] } },
   // (the drive in to the farm, lots.js: it stops on it, short of the lot)
   { street: 'Storkärrs gård', from: [886.5, 534.5], to: [HOMESTEAD.drive.end[0] + 1.6, HOMESTEAD.drive.end[1] - 4.6] },
 ]
@@ -249,7 +250,7 @@ export function beside(R, s, back = 0, side = 0, up = 0) {
 // SIGN_CAM short of the junction and SIGN_SIDE out to the side away from the sign, a little up; the sign held in frame
 // while the car comes past and turns, and LINGER seconds more on it once the car has gone
 export const TJ_SIGN = MAP_SIGNS.find(s => s[0].startsWith('Tjusterby'))
-const SIGN_CAM = 20, SIGN_SIDE = 4.5, LINGER = 6.1
+const SIGN_CAM = 20, SIGN_SIDE = 4.5, LINGER = 3.1
 function signShot(R, D, sJ) {
   // (where the camera stands: SIGN_CAM short of the junction, measured on the road, before the corner was cut)
   const c = R.cuts?.[0], sCam = c ? sNear(R, c.from) - (SIGN_CAM - c.back) : sJ - SIGN_CAM
@@ -261,6 +262,9 @@ function signShot(R, D, sJ) {
   return { name: 'turn1', time: [t0, gone + LINGER], cam, sign: { x, z, up: 1.7, gone: gone - t0 } }
 }
 
+// where along the drive the first shot's camera stands
+const HINDHAR_CAM = 212
+
 // the breakdown: this far short of where it stops, the engine goes (the bang, the smoke), and it rolls to a stop
 export const BREAK_SHORT = 5.5
 // how long the film holds on the car after it has stopped, smoking, before it cuts to the game
@@ -270,19 +274,21 @@ export const HOLD = 3
 // camera: fixed (cam: [x, y, z], looking at the car) or a chase (dist behind and above, phi from straight up, swung
 // `swing` to the left of straight behind). The drive between shots is cut. The last runs on HOLD past the stop.
 export function filmShots(R, D) {
-  const sJ1 = sNear(R, LEGS[0].to), sJ2 = sNear(R, LEGS[1].to), sJ3 = sNear(R, LEGS[2].to)
+  const sJ1 = sNear(R, LEGS[0].to), sJ2 = sNear(R, LEGS[1].to), sJ3 = sNear(R, LEGS[2].to), J2 = LEGS[1].to
   const span = (a, b) => [timeAt(D, a), timeAt(D, b)]
   return [
     // out of Hindhår along Kungsvägen, already going: a camera low at the road's edge (nothing stands on a road to hide
-    // it), the car coming towards it, its lights in the snow, and going past
-    { name: 'hindhar', time: span(150, 225), cam: beside(R, 212, 0, -3.2, 1.5) },
+    // it), the car coming towards it, its lights in the snow; cut as it reaches the camera, before it would turn to
+    // follow it
+    { name: 'hindhar', time: span(150, HINDHAR_CAM - 2.5), cam: beside(R, HINDHAR_CAM, 0, -3.2, 1.5) },
     // further along, from behind
     { name: 'kungsvagen', time: span(sJ1 - 190, sJ1 - 130), chase: { dist: 11, phi: 1.3, swing: .35 } },
     // right onto Tjusterbyvägen: from the verge of Kungsvägen across from Tjusterby's small sign in the corner, the car
     // going past between the camera and the sign and round the corner, then the sign alone a while (signShot)
     signShot(R, D, sJ1),
-    // right onto Storkärrsvägen, from high over the junction
-    { name: 'turn2', time: span(sJ2 - 30, sJ2 + 18), cam: beside(R, sJ2, 0, 5, 15) },
+    // right onto Storkärrsvägen, from high over the junction's outside corner (the corner where the roads' middle
+    // lines meet: the car cuts inside it)
+    { name: 'turn2', time: span(sJ2 - 30, sJ2 + 18), cam: [J2[0] + 3, routeAt(R, sJ2).y + 15, J2[1] + 2.7] },
     // the last bit along Storkärrsvägen and into the drive, the farm ahead, until it stops, and the smoke
     { name: 'farm', time: [timeAt(D, sJ3 - 32), D.dur + HOLD], chase: { dist: 12, phi: 1.24, swing: -.2 } },
   ]

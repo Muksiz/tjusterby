@@ -64,13 +64,17 @@ describe('the film', () => {
     }
     expect(crosses).toBe(true)
     // (it stays on the sign a while once the car is gone, and the camera never moves: no zoom)
-    expect(S.time[1] - S.time[0] - S.sign.gone).toBeGreaterThan(4)
+    expect(S.time[1] - S.time[0] - S.sign.gone).toBeGreaterThan(2.5)
     expect(S.sign.zoom).toBeUndefined()
     // (the camera itself on the verge, off the road)
     expect(M.L.roadD(S.cam[0], S.cam[2])).toBeGreaterThan(0)
   })
   test('the shots: in order through the drive, about a minute in all, the last holding on the car after the breakdown', () => {
     expect(shots.map(s => s.name)).toEqual(['hindhar', 'kungsvagen', 'turn1', 'turn2', 'farm'])
+    // (the first cuts away as the car reaches its camera, before the camera would have to turn round after it)
+    const H = shots[0], end = routeAt(R, D.at(H.time[1]).s)
+    expect(Math.hypot(end.x - H.cam[0], end.z - H.cam[2])).toBeGreaterThan(2.5)
+    expect(Math.hypot(end.x - H.cam[0], end.z - H.cam[2])).toBeLessThan(6)
     for (let i = 0; i < shots.length; i++) {
       const [a, b] = shots[i].time
       expect(b - a).toBeGreaterThan(4)
@@ -89,9 +93,10 @@ describe('the film', () => {
     // (the fixed cameras over open ground or a road, never under it)
     for (const s of shots) if (s.cam) expect(s.cam[1]).toBeGreaterThan(M.L.height(s.cam[0], s.cam[2]) + 1)
   })
-  test('the sharp turn onto Tjusterbyvägen is cut through the middle of the junction, by its via points, not round the middle lines', () => {
+  test('the sharp turn onto Tjusterbyvägen is cut through the middle of the junction, and the one onto Storkärrsvägen taken tight, by their via points', () => {
     const turn = LEGS[1].turn, J = LEGS[0].to
-    for (const v of turn.via) {
+    // (and the turn onto Storkärrsvägen, tight round its inside corner: both through their via points)
+    for (const v of [...turn.via, ...LEGS[2].turn.via]) {
       const p = routeAt(R, sNear(R, v))
       expect(Math.hypot(p.x - v[0], p.z - v[1])).toBeLessThan(.6)
     }
