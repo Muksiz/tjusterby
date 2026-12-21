@@ -24,7 +24,8 @@ export function padsOf(game, rooms, { skip = ['air', 'tj', 'damm'] } = {}) {
 
 // natural(x, z): the ground before; pads: padsOf's. Each group of pads gets one height, low on the ground over its
 // footprints (its 'low' quantile: a place on a slope is cut into it rather than built up on a bank, which would stand
-// out as a shelf), flat over them and easing back to the ground over padBlend(r). Water (water(x, z)) keeps its own
+// out as a shelf; a pad that brings its own height, h, sets its group's), flat over them and easing back to the ground
+// over padBlend(r). Water (water(x, z)) keeps its own
 // ground, and counts for nothing: a place by the shore is levelled on its dry part. Returns { height(x, z), pads: [{ …, h }] }.
 export function levelPads(natural, pads, { step = 3, water = () => false, low = .3 } = {}) {
   const ys = new Map()
@@ -34,6 +35,7 @@ export function levelPads(natural, pads, { step = 3, water = () => false, low = 
     ys.set(p.key, l)
   }
   const at = new Map([...ys].map(([k, l]) => { l.sort((a, b) => a - b); return [k, l.length ? l[Math.min(l.length - 1, Math.floor(l.length * low))] : null] }))
+  for (const p of pads) if (p.h != null) at.set(p.key, p.h)
   const out = pads.map(p => ({ ...p, h: at.get(p.key) ?? natural(p.x, p.z), b: padBlend(p.r) }))
   // (a grid of the pads near each cell, so the ground's height asks only those)
   const C = 64, grid = new Map(), key = (i, j) => i * 65536 + j

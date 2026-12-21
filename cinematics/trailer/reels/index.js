@@ -17,6 +17,7 @@ import { diorama } from './diorama.js'
 import { seasons } from './seasons.js'
 import { rareNight } from './rareNights.js'
 import { opening } from './opening.js'
+import { hall } from './halls.js'
 import { landmarks } from './landmarks.js'
 import { dress } from '../dressing/index.js'
 export function sequence(cut) {
@@ -35,6 +36,7 @@ export function sequence(cut) {
   for (const reel of [
     insert,
     opening,
+    hall,
     landmarks,
     seasons,
     rareNight,
@@ -56,6 +58,9 @@ export function sequence(cut) {
     const animate = reel(env, source ?? cut.id)
     if (animate) {
       dress(env, source ?? cut.id)
+      env.scene.traverse((o) => {
+        if (o.userData.wave) env.tick.push(o.userData.wave)
+      })
       env.animate = source ? (cam, u, t, b) => animate(cam, 0.46 + 0.045 * u, t, b) : animate
       return env
     }

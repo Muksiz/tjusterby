@@ -31,6 +31,7 @@ import {
 } from './workshop.js'
 import { buildDriver } from '../../intro/gfx/driver.js'
 import { wheel } from './transport.js'
+import { driverHand, GRIP } from './driverHand.js'
 const paint = new T.MeshPhysicalMaterial({
   color: 0xad2016,
   roughness: 0.235,
@@ -269,13 +270,13 @@ export function cabriolet(p) {
   brightwork(body)
   seats(body)
   const steering = dash(body)
-  const driver = buildDriver({ env: null })
+  const driver = buildDriver({ env: null, hands: driverHand, grip: GRIP })
   driver.position.set(0.39, 0.15, 0.768)
   driver.userData.phone.visible = false
   body.add(driver)
   const steerPivot = node(steering)
-  steerPivot.rotation.y = PI / 2
-  steerPivot.scale.setScalar(0.87)
+  steerPivot.rotation.y = -PI / 2
+  steerPivot.scale.setScalar(0.169 / 0.19)
   const running = []
   for (const s of [-1, 1]) {
     for (const sign of [-1, 1]) {

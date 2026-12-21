@@ -90,10 +90,11 @@ import { FISH_SPOT } from './fishspot.js'
 import { jettyModel } from '../assets/buildings/refinerysite.js'
 import { seaSdf, harbour, fishSpot } from './sea.js'
 import { levelPads, padsOf } from './level.js'
+import { homesteadPads, paintHomestead } from './homestead.js'
 import { layAll, parksOn, onLots, tuckRingArms } from './lots.js'
 import { kungsportenLot } from './towns.js'
 import { buildFlood, HAMMARS } from './flood.js'
-import { RAIL, KREPPELBY, AIR, SIGNS } from '../data.js'
+import { RAIL, KREPPELBY, AIR, SIGNS, MAP_SIGNS } from '../data.js'
 import { sampleCurve } from './geo.js'
 import { fromOld } from './scale.js'
 import { viewWindow, easeCover, sameCover } from './view.js'
@@ -102,7 +103,7 @@ import { buildWinter, snowifyScene } from './winter.js'
 import { buildSnowGlobe } from './snowglobe.js'
 import { GLOBE_AT, GLOBE_TOP } from './globeplan.js'
 import { buildListener } from './listen.js'
-import { NIGHT_MATS, clipUnderLots, updateLotClips } from './kit.js'
+import { NIGHT_MATS, MAT, clipUnderLots, updateLotClips } from './kit.js'
 import { windowMats, forgetWindows } from '../assets/buildings/house.js'
 import { createWeather } from './weather.js'
 import { precipitation } from './precipitation.js'
@@ -180,7 +181,8 @@ export async function createWorld(container, hooks, opts = {}) {
   const controls = steadyZoom(new MapControls(camera, el))
   controls.enableDamping = true
   controls.dampingFactor = .09
-  controls.minDistance = 8
+  // (a film's camera may come closer: src/film/)
+  controls.minDistance = opts.film ? 2 : 8
   controls.maxDistance = 6500
   controls.maxPolarAngle = 1.51
   controls.minPolarAngle = .1
@@ -258,6 +260,8 @@ export async function createWorld(container, hooks, opts = {}) {
   // Replace the brook with meadow on the airport plot.
   visitPlot(meta.water, .5, k => { B.wlev[k] = -32768 })
   visitPlot(G, 0, k => { idx[k] = KIND.meadow })
+  // (the Tjusterby farmhouse's gravel lot, homestead.js)
+  paintHomestead(idx, G, KIND.quarry)
   // (the refinery's green ground, and the old industrial ground round it, meadow and forest)
   greenSite(idx, G, (x, z) => refPlan.onRefinery(x, z, 3))
   const { kindAt, water, wet, farm, waterY } = paintBoard(B, (x, z) => Math.max(0, -ground0(x, z)))
@@ -270,7 +274,8 @@ export async function createWorld(container, hooks, opts = {}) {
   // (fitted first on a copy of the network: then the ground levelled under every place where it now stands, level.js,
   // and the lots' roads laid for real on that ground, the places left where they were fitted)
   const fitted = layAll(cloneNet(N), { rect: S, natural, water, game: places.game })
-  natural = levelPads(natural, padsOf(places.game, places.rooms), { water }).height
+  // (and the Tjusterby farmhouse's plot, homestead.js, its drive laid on it below)
+  natural = levelPads(natural, [...padsOf(places.game, places.rooms), ...homesteadPads(N, ROAD_UP)], { water }).height
   // (Snigel's lot levelled where the lots put it, before its road is laid on the ground: land.js siteGround; at its
   // roundabout's height, so the infart runs level from the ring to the lot)
   const snigelY = snigelLevel(fitted, N)
@@ -359,7 +364,8 @@ export async function createWorld(container, hooks, opts = {}) {
   }
   let houseMesh = buildHouses(scene, houses, L.height, garages)
   // the road signs: the E18's shields and the places' (props.js placeSigns, beside the roads where the board has them)
-  const signs = placeSigns(SIGNS, L.roads, { at: oldAt, roadD: L.roadD, railD: L.railD, houses: allHouses })
+  // (and the small ones set by hand on this map: data.js MAP_SIGNS)
+  const signs = [...placeSigns(SIGNS, L.roads, { at: oldAt, roadD: L.roadD, railD: L.railD, houses: allHouses }), ...MAP_SIGNS.map(([text, x, z, a, kind]) => ({ text, x, z, a, kind }))]
   buildSigns(scene, signs, L.height)
   let hg = freeOf([]), notHouses = null, green = null
   {
@@ -391,7 +397,7 @@ export async function createWorld(container, hooks, opts = {}) {
     const along = ([a, b], w) => { const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4)); return Array.from({ length: n + 1 }, (_, i) => ({ x: a[0] + (b[0] - a[0]) * i / n, z: a[1] + (b[1] - a[1]) * i / n, w, d: w })) }
     const extra = [...Object.values(TIPS).flatMap(t => along(t, 9)), ...[...Object.values(SNOW_TIPS), ...Object.values(SNOW_PILES), ...Object.values(GRAVEL_PITS)].flatMap(t => along(t, 30)), ...Object.values(HAULS).flatMap(h => along(h, 9)), ...gateTracks(ways).flatMap(t => along(t, 8)),
       ...railLine.filter((p, i) => i % 3 === 0 && !underground(p[0], p[1])).map(p => ({ x: p[0], z: p[1], w: 16, d: 16 })),
-      ...signs.map(s => ({ x: s.x, z: s.z, w: 12, d: 12 })),
+      ...signs.map(s => s.kind === 'small' ? { x: s.x, z: s.z, w: 4, d: 4 } : { x: s.x, z: s.z, w: 12, d: 12 }),
       ...(L.stops.busA ? Array.from({ length: 13 }, (_, k) => { const st = L.stops.busA, p = st.at((k - 6) * (BAY.L + BAY.T) / 6); return { x: p[0], z: p[1], w: (st.hw + BAY.W + 5) * 2, d: (st.hw + BAY.W + 5) * 2 } }) : [])]
     hg = freeOf(extra)
     // (for what grows: on the refinery's site and by its fence wherever it isn't paved)
@@ -500,6 +506,8 @@ export async function createWorld(container, hooks, opts = {}) {
     onVilleCrash: pos => hooks.onVilleCrash?.(pos),
     onMeet: place => hooks.onMeet?.(place),
   })
+  // (a film: no traffic at all, src/film/)
+  if (opts.film) vehicles.root.visible = false
   L.map.nesteStaff = refPlan.staff
   vehicles.stops = infra.routes.stops
   const sites = buildSites(L, scene, rail, emit, vehicles)
@@ -637,6 +645,8 @@ export async function createWorld(container, hooks, opts = {}) {
   if (tanker) waterLights.push(...SHIP_LIGHTS.map(({ color }) => ({ x: 0, y: 0, z: 0, dx: 0, dz: 1, color, w: 1.4, len: 15 })))
   const streaks = buildWaterLights(waterLights, { depth: waterLook.depth, ripples: waterLook.ripples })
   scene.add(streaks.mesh)
+  // (a film: no light from the houses on the water either)
+  if (opts.film) streaks.mesh.visible = false
   let shipX = NaN, shipZ = NaN, doused = false
   const flareLit = flareLights.map(() => -1)
   // (the lights move with the ship, and go out with the flare and under Hammars' flood)
@@ -761,7 +771,8 @@ export async function createWorld(container, hooks, opts = {}) {
   const sky = buildSky(scene, renderer, { hemi, sun, bg, clouds, deck, moonMap, quality: curQuality })
   // (?bloodmoon, ?aurora and ?meteors hold a rare night on, to look at it)
   const asked = new URLSearchParams(location.search)
-  const nightEvents = createNightEvents(Math.random, [['bloodmoon', 'blood'], ['aurora', 'aurora'], ['meteors', 'meteors']].filter(a => asked.has(a[0])).map(a => a[1]))
+  // (a film's night is always an ordinary one: no blood moon, aurora or meteors, src/film/)
+  const nightEvents = createNightEvents(opts.film ? () => .999 : Math.random, [['bloodmoon', 'blood'], ['aurora', 'aurora'], ['meteors', 'meteors']].filter(a => asked.has(a[0])).map(a => a[1]))
   let rare = nightEvents(0, 0)
   const auroraWater = new THREE.Color(0x1fae7c)
   const weather = createWeather(), air = new THREE.Group(), drawWeather = precipitation(air)
@@ -771,7 +782,12 @@ export async function createWorld(container, hooks, opts = {}) {
   let season = seasonAt(seasonMode)
   spring.value = +(season === 'spring')
   autumn.value = +(season === 'autumn')
-  const lit = [...NIGHT_MATS, ...windowMats.map(m => [m, 0, 1.15])]
+  // (a film, opts.film: the intro, src/film/: the windows stay dark at night, so only NIGHT_MATS light up)
+  // (a film, opts.film, the intro, src/film/: only the cars' lamps light up at night, no window or lamp post, so the
+  // rest stay dark)
+  const carLamps = new Set([MAT.lamp, MAT.ledLamp, MAT.lampPark, MAT.ledLampPark, MAT.red, MAT.drl, MAT.fog])
+  const lit = opts.film ? NIGHT_MATS.filter(([m]) => carLamps.has(m)) : [...NIGHT_MATS, ...windowMats.map(m => [m, 0, 1.15])]
+  if (opts.film) for (const m of [...windowMats, ...NIGHT_MATS.map(([m]) => m).filter(m => !carLamps.has(m))]) m.emissiveIntensity = 0
   const winter = buildWinter(scene, { water: terrain.water, boats: boats.objects, quality: curQuality, reduce, roads: true, renderer })
   winter.set(season === 'winter', true)
   winterK = +winter.on
@@ -1815,6 +1831,13 @@ export async function createWorld(container, hooks, opts = {}) {
     setTimeOfDay(v) { manualStart = null; tod = v },
     // for scripted footage: fn(dt) returns a view { target, dist, phi, theta } every frame; null hands the camera back
     cinematic(fn) { cine = fn },
+    // for a film (src/film/): its own objects in the scene, smoke and the like (particles.js puff), the ground's height
+    // as drawn, and the road network its car drives on
+    add: o => scene.add(o),
+    remove: o => scene.remove(o),
+    puff: (x, y, z, o) => emit.puff(x, y, z, o),
+    groundAt: (x, z) => drawnY(x, z),
+    get roadNet() { return L.net.N },
     // the follow chip's arrows: the next (dir 1) or previous (-1) kind of vehicle
     followCycle,
     setAutoFollow(on) { autoFollow = !!on },

@@ -5,7 +5,7 @@ import { dropMesh } from './unload.js'
 import * as THREE from 'three/webgpu'
 import { chunkTreeMat } from '../assets/nature/tree.js'
 import { houseMats, bodyGeo, bodyMats, roofGeo, roofMat, chimneyGeo, chimneyMat, porchGeo, gableTrimGeo, forgetWindows } from '../assets/buildings/house.js'
-import { garageGeos, homeModel, homeMats } from '../assets/buildings/homes.js'
+import { garageGeos, hallGeos, homeModel, homeMats } from '../assets/buildings/homes.js'
 import { HOME_STYLES } from '../assets/buildings/homeStyles.js'
 import { buildBlockGroup } from '../assets/buildings/block.js'
 import { instanced } from './kit.js'
@@ -643,8 +643,17 @@ export function buildHouses(scene, houses, yAt, garages = []) {
 function buildHomes(group, houses, garages, smokers, balconies) {
   const mats = homeMats(), near = []
   // (the shut ones and the open ones, with their cars, are two models)
+  // (the farmhouse's hall, homestead.js: a model of its own, at its own size)
+  for (const hall of garages.filter(g => g.hall)) {
+    for (const [p, geo] of Object.entries(hallGeos(hall))) {
+      const mesh = instanced(geo, mats[p], [{ x: hall.x, y: hall.y, z: hall.z, ry: hall.a, color: hall[p] }])
+      mesh.name = `hall-${p}`
+      if (p === 'lit') mesh.castShadow = false
+      group.add(mesh)
+    }
+  }
   for (const open of [false, true]) {
-    const some = garages.filter(g => !!g.open === open)
+    const some = garages.filter(g => !g.hall && !!g.open === open)
     if (!some.length) continue
     for (const [p, geo] of Object.entries(garageGeos(some[0], open))) {
       const mesh = instanced(geo, mats[p === 'car' ? 'wall' : p], some.map(g => ({ x: g.x, y: g.y, z: g.z, ry: g.a, color: g[p] })))

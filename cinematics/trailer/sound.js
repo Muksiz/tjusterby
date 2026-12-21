@@ -1,6 +1,6 @@
 import { wav } from '../intro/audio.js'
 import { renderIntroFoley } from './foley.js'
-import { duration, passages } from './film.js'
+import { duration, musicStart } from './film.js'
 
 const rate = 48000
 
@@ -14,40 +14,14 @@ function mixAt(out, source, start, gain = 1) {
   }
 }
 
-// Splice passages from the original stereo master without altering pitch or tempo.
-function spliceSong(out, source, gain = 0.87) {
-  for (let p = 0; p < passages.length; p++) {
-    const [filmStart, songStart, fadeSec] = passages[p]
-    const dst = Math.round(filmStart * rate)
-    const src = Math.round(songStart * rate)
-    const nextFilm = passages[p + 1]?.[0] ?? duration
-    const overlap = Math.round(fadeSec * rate)
-    const nextFade = Math.round((passages[p + 1]?.[2] ?? 0) * rate)
-    const length = Math.min(out.length - dst, Math.round((nextFilm - filmStart) * rate) + nextFade)
-    if (src + length > source.length) throw Error('Song ends before the trailer')
-    for (let c = 0; c < out.numberOfChannels; c++) {
-      const target = out.getChannelData(c)
-      const track = source.getChannelData(c % source.numberOfChannels)
-      for (let i = 0; i < length; i++) {
-        const sample = gain * track[src + i]
-        if (overlap > 1 && i < overlap) {
-          const angle = (Math.PI * 0.5 * i) / (overlap - 1)
-          target[dst + i] = target[dst + i] * Math.cos(angle) + sample * Math.sin(angle)
-        } else {
-          target[dst + i] = sample
-        }
-      }
-    }
-  }
-}
-
 export async function audio(bytes) {
   const ctx = new OfflineAudioContext(2, Math.round(duration * rate), rate)
   const out = ctx.createBuffer(2, ctx.length, rate)
   if (bytes) {
     const song = await ctx.decodeAudioData(bytes)
-    spliceSong(out, song, 0.87)
-    // Resolve the second chorus before the instrumental break.
+    if (song.duration < duration - musicStart) throw Error('Song ends before the trailer')
+    // One unbroken take from the first note, faded out under the title.
+    mixAt(out, song, musicStart, 0.87)
     const fade = Math.round(2.5 * rate)
     for (let c = 0; c < out.numberOfChannels; c++) {
       const track = out.getChannelData(c)

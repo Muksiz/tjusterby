@@ -1,5 +1,6 @@
 // Under the surface: an empty passage through a drowned city, and Hammars at the bottom of the bay.
 import { perch } from '../art/shore.js'
+import { wreck } from '../art/wreck.js'
 import { city, bolts } from '../art/city.js'
 import { gloss } from '../art/dream.js'
 import { house } from '../art/village.js'
@@ -142,9 +143,9 @@ function sunken(env) {
   key.position.set(6, 16, 8)
   p.add(key)
   for (let i = 0; i < 7; i++) {
-    const h = house(p, -21 + 9.5 * i, -9 - 6 * (i % 3), i, i % 2 === 0)
+    const h = wreck(house(p, -21 + 9.5 * i, -9 - 6 * (i % 3), i), i)
     h.rotation.y = 0.3 * sin(i * 3)
-    h.rotation.z = 0.03 * sin(i * 5)
+    h.rotation.z = 0.05 * sin(i * 5)
   }
   const sign = node(p, 2.6, 0, 1.3)
   rod(sign, iron, 0.04, [-0.8, 0, 0], [-0.8, 1.6, 0])
@@ -165,7 +166,6 @@ function sunken(env) {
   const jellies = range(3, (i) =>
     jelly(p, [0xc9b9b4, 0xa9b4c4, 0xa9c4bd][i % 3], 0.65 + 0.35 * ((i * 0.618) % 1)),
   )
-  const giant = whale(p)
   const fizz = bubbles(p, 320, [0, 8, -5], [34, 17, 26])
   return (cam, u, t) => {
     shoal(t)
@@ -175,17 +175,14 @@ function sunken(env) {
       j.pulse(t + i * 0.7)
       j.root.position.set(11 * sin(i * 2.4 + 0.8), 6.5 + 2.4 * sin(i * 1.7) + 0.5 * sin(t * 0.6 + i), -8 + 5 * cos(i * 1.9))
     })
-    giant.swim(t)
-    giant.root.position.set(-22 + 34 * u, 10.8 + 0.5 * sin(t * 0.6), -17)
-    giant.root.rotation.y = PI
-    const rise = E(u, 0.72, 1)
+    // Swim past the sign at a steady pitch. Let the roofs frame the surface until the cut.
     glide(
       cam,
-      [[-7, 1.1, 8.4], [-2, 2.6, -3], 50, 0.05],
-      [[2.4, 3.4 + 3 * rise, 7.4], [1.6, 3.6 + 6.4 * rise, -4], 52, -0.04],
-      E(u, -0.05, 0.95),
+      [[-7, 1.1, 8.4], [-2, 2.6, -3], 50, 0.018],
+      [[-1.6, 1.85, 7.1], [0.6, 3.35, -4.3], 50, -0.012],
+      E(u, -0.24, 1.24),
     )
-    breathe(cam, t, 1.8)
+    breathe(cam, t, 0.55)
   }
 }
 

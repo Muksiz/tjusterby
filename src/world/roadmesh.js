@@ -131,6 +131,23 @@ export function extrude(S, profile, vRepeat = 10, dyAt = null) {
   g.userData.perSample = (np - 1) * 6
   return g
 }
+// a gravel road's strip: its profile from one loose edge to the other (the gravel texture's width across)
+const GRAVEL_W = 5.6
+// the way the road runs through junction nid (segs: the segments at it): the unit [x, z] between the two of them that
+// leave it most nearly opposite, or null when none do (a bend, or no two)
+function throughDir(nid, segs) {
+  const outs = segs.map(sg => {
+    const P = sg.pts, at = sg.a === nid ? 0 : P.length - 1, q = P[Math.min(P.length - 1, Math.max(0, at + (at ? -3 : 3)))]
+    const dx = q[0] - P[at][0], dz = q[1] - P[at][1], l = Math.hypot(dx, dz) || 1
+    return [dx / l, dz / l]
+  })
+  let best = null, cos = -.7
+  for (let i = 0; i < outs.length; i++) for (let j = i + 1; j < outs.length; j++) {
+    const c = outs[i][0] * outs[j][0] + outs[i][1] * outs[j][1]
+    if (c < cos) { cos = c; const dx = outs[i][0] - outs[j][0], dz = outs[i][1] - outs[j][1], l = Math.hypot(dx, dz); best = [dx / l, dz / l] }
+  }
+  return best
+}
 // runs of samples in [a, b) where ok(k) holds: [[from, to], ...] with `to` exclusive
 export function runsOf(a, b, ok) {
   const out = []
@@ -609,7 +626,8 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
       const fade = Math.min(7, len / (start && end ? 2 : 1))
       const mixAt = s => smooth(0, fade, Math.min(start ? s : len, end ? len - s : len))
       const bumpy = new THREE.Mesh(extrude(F, prof, 24, (p, o) => {
-        const dy = dyOf.get(o), y = p.y + dy + haxBump(p.s, o) + .06, x = p.x + p.rx * o, z = p.z + p.rz * o
+        // (the loose edge dips off the road, but not across a mouth where another road joins: it runs on level there)
+        const dy = Math.abs(o) > h && isOpen(Math.sign(o), p.s) ? .02 : dyOf.get(o), y = p.y + dy + haxBump(p.s, o) + .06, x = p.x + p.rx * o, z = p.z + p.rz * o
         return Math.max(y, gnd(x, z) + (Math.abs(o) > h ? .04 : .16)) - p.y - dy
       }), start || end ? M.approach : M.gravel)
       if (start || end) {
@@ -632,11 +650,13 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
       }
       bumpy.receiveShadow = true; bumpy.castShadow = false
       g.add(bumpy)
-      // a narrow verge each side, as the paved roads have a wider one (roadsurface.js kerbVerge)
-      const sides = [-1, 1].map(sg => {
-        const o = sg * (h + .4), edge = F.map(p => { const x = p.x + p.rx * o, z = p.z + p.rz * o; return [x, z, Math.max(p.y - .14, gnd(x, z) + .04)] })
-        return kerbVerge(edge, k => [F[k].rx * sg, F[k].rz * sg], gnd, { narrow: true })
-      }).filter(Boolean)
+      // a narrow verge each side, as the paved roads have a wider one (roadsurface.js kerbVerge), broken where another
+      // road joins this one (open: the junction's mouth), so no dark strip runs across it
+      const sides = [-1, 1].flatMap(sg => runsOf(0, F.length, k => !isOpen(sg, F[k].s)).map(([k0, k1]) => {
+        if (k1 - k0 < 2) return null
+        const run = F.slice(k0, k1), o = sg * (h + .4), edge = run.map(p => { const x = p.x + p.rx * o, z = p.z + p.rz * o; return [x, z, Math.max(p.y - .14, gnd(x, z) + .04)] })
+        return kerbVerge(edge, k => [run[k].rx * sg, run[k].rz * sg], gnd, { narrow: true })
+      })).filter(Boolean)
       if (sides.length) { const vm = new THREE.Mesh(merge(sides), M.verge); vm.receiveShadow = true; g.add(vm) }
       const rs = rng(45 + sid.length * 7 + sid.charCodeAt(sid.length - 1)), stones = []
       for (const p of F) if (rs() < .25 && mixAt(p.s) > .65) {
@@ -805,10 +825,12 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
     else if (sh.fills?.length) {
       const segs = segsAt(N(), nid), gravel = segs.every(s => s.type === 'grus'), cobble = segs.every(s => s.type === 'sten')
       // the asphalt: each fill a fan from its middle round its edge, every triangle facing up
-      const pos = [], uv = [], idx = []
+      const pos = [], uv = [], idx = [], thru = gravel ? throughDir(nid, segs) : null
       for (const { c, pts } of sh.fills) {
         const o = pos.length / 3
-        for (const [x, z, y] of [c, ...pts]) { pos.push(x, y - .02, z); uv.push(x / 5, z / 24) }
+        // (a gravel junction: mapped as the road running through it, its ruts carried on across, so it reads as that road
+        // with the other joining it, not as a patch; others: world-mapped)
+        for (const [x, z, y] of [c, ...pts]) { pos.push(x, y - .02, z); if (thru) uv.push(.5 + ((x - nd.x) * thru[1] - (z - nd.z) * thru[0]) / GRAVEL_W, ((x - nd.x) * thru[0] + (z - nd.z) * thru[1]) / 24); else uv.push(x / 5, z / 24) }
         for (let i = 0; i < pts.length; i++) {
           const a = o + 1 + i, b = o + 1 + (i + 1) % pts.length, [ax, az] = pts[i], [bx, bz] = pts[(i + 1) % pts.length]
           // (facing up: anticlockwise seen from above, with z down the screen that is a negative cross product)

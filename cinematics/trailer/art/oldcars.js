@@ -75,8 +75,6 @@ function trimmings(car, name, color) {
     plate.castShadow = false
   }
   drum(car, iron, min.x + 0.05, 0.25, 0.5, 0.045, 0.3, 'x')
-  rod(car, chrome, 0.006, [rear - 0.3, 0.95, 0.7], [rear - 0.42, 1.9, 0.72])
-  oval(car, 0xd9621c, rear - 0.42, 1.9, 0.72, 0.045, 0.085, 0.045)
 }
 
 // `night` lights the lamps and puts a soft glow round them.

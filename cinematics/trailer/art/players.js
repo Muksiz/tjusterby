@@ -1,4 +1,4 @@
-import { buildHand } from '../../intro/gfx/hand.js'
+import { toonHand } from './toonHand.js'
 import { waist, torso, shoes, watch, cuff } from './tailor.js'
 import { portrait } from './portraits.js'
 import { T, V, PI, cos, sin, range, node, oval, form, drum, fit, surfaceMat, cream } from './workshop.js'
@@ -38,7 +38,7 @@ function chain(root, start, length, material, r, leg, short, grip = false) {
     if (short) oval(end, skin, 0, -0.045, 0.049, 0.054, 0.047, 0.131)
     else shoes(end)
   } else {
-    const { hand } = buildHand(skin, Math.sign(a.x), grip ? 'grip' : 'relaxed')
+    const { hand } = toonHand(skin, Math.sign(a.x), grip ? 'grip' : 'relaxed')
     hand.rotation.set(-PI / 2, 0, PI / 2, 'ZXY')
     hand.position.y = 0.033
     end.add(hand)

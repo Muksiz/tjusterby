@@ -7,6 +7,7 @@ import { KUNGS_LOT, KUNGS_MEET, SNIGEL_PUMPS, SNIGEL_MEET, SNIGEL_TANK, HAX_GARA
 import { buildRoad, nearestOn, TYPES, dist, unit, segsAt } from './roadgraph.js'
 import { clamp, lerp, smooth } from './geo.js'
 import { FLARE_REACH } from './ringflare.js'
+import { HOMESTEAD } from './homestead.js'
 
 // each lot's road: its name (Swedish: the street's name in the hover tips), the lots on it, its dead end and a point
 // further out along it in the lot's frame (as the board's road runs: r14, r23, r12), and its type (roadgraph TYPES).
@@ -20,6 +21,8 @@ export const SPURS = [
   // (Biltema: no lot for the road cars, only its own road in, the dump trucks' coffee stop. Its car park, sites.js
   // biltema, runs over the end of the road, from -15 to 18 across and -12 to 20 deep, the shed at the back)
   { name: 'Biltemas infart', lots: [], at: (x, z) => along(SITES.biltema, SITES.biltemaA, x, z), end: [-1, 18], out: [-1, 30], type: 'vag', site: 'biltema', face: 'biltemaA', rect: [-15, 18.2, -12, 20] },
+  // (the Tjusterby farmhouse's drive, homestead.js: in map coordinates, from its yard out to Storkärrsvägen)
+  { name: 'Storkärrs gård', lots: [], at: (x, z) => [x, z], end: HOMESTEAD.drive.end, out: HOMESTEAD.drive.out, type: 'grus' },
   { name: 'Hax gård', lots: [HAX_GARAGE], at: (x, z) => HAX_GARAGE.at(x, z), end: [12.03, 0], out: [32.43, 0], type: 'grus', site: 'haxGarage', face: 'haxGarageA', rect: [-13, 13, -9.5, 9.5] },
 ]
 // how far out a road may run to meet a street, and how long it runs straight out of its lot before it bends

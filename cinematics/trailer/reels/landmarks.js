@@ -629,12 +629,12 @@ function aurora(env) {
     auroraDome.position.copy(cam.position)
     auroraFill.intensity = 10.5 + 2.2 * sin(t * 1.7)
 
-    // Slow, reverent crane orbit starting with the full sculpted BMW M5 & rising into the rippling aurora sky!
+    // Keep the M5 against the water as the camera rises into the fade.
     const k = E(u, 0, 1)
     shot(
       cam,
-      [mix(-2.6, 4.2, k), mix(1.65, 3.35, k), mix(10.8, 11.4, k)],
-      [mix(-0.6, -1.2, k), mix(2.8, 9.2, k), mix(-14, -46, k)],
+      [mix(-2.6, 2.5, k), mix(1.65, 2.45, k), mix(11.6, 12.6, k)],
+      [mix(-0.6, -1.2, k), mix(2.45, 4.1, k), mix(-14, -36, k)],
       mix(42, 48, k),
     )
   }

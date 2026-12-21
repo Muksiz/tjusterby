@@ -545,6 +545,32 @@ export function garageGeos({ w, d, h }, open = false) {
   return partsOf(k)
 }
 
+// A hall (a halli) beside a farmhouse (world/homestead.js): w across its front, d deep, h to the eaves, the roof rising
+// `rise` to a ridge along its depth. One tall sectional door in the front gable, a small window over it, a row of
+// windows down each long side and two in the back gable
+export function hallGeos({ w, d, h, rise }) {
+  const k = kit('hall'), f = k.faces(w, d)
+  k.walls(w, d, h)
+  k.gableRoof(d, w, h, rise, { ry: Math.PI / 2, over: .3 })
+  // (the door: 3.6 wide and 3.4 high, its sections, and a band of panes across it)
+  const dw = 3.6, dh = 3.4
+  k.casing(TRIM, f.front, 0, 0, dw + .02, dh + .01)
+  k.panel('fixed', METAL, f.front, 0, 0, dw - .02, dh, .08)
+  for (let i = 0; i < 7; i++) k.panel('fixed', 0xd9d5cc, f.front, 0, .04 + i * dh / 7, dw - .08, dh / 7 - .03, .095)
+  for (const x of [-1.2, 0, 1.2]) {
+    k.panel('fixed', GLASS, f.front, x, dh * 5 / 7 + .1, .95, .3, .11)
+    k.casing(TRIM, f.front, x, dh * 5 / 7 + .1, .95, .3)
+  }
+  k.block('fixed', METAL, .4, .07, .08, 0, .7, d / 2 + .12)
+  k.win(f.front, 0, h + .3, .8, .8, { cross: false })
+  // (the windows: high on the long sides, out of the way of what stands along the walls inside)
+  for (const side of [f.left, f.right]) k.row(side, 3, d * .8, 2.3, 1.1, .85, { cross: false, lit: () => false })
+  k.row(f.back, 2, w * .6, 2.3, 1.1, .85, { cross: false, lit: () => false })
+  k.ramp(0, d / 2, dw + .4)
+  k.corners(w, d, h)
+  return partsOf(k)
+}
+
 // the walls round an open door, the floor, and the car that stands in there, its back to the street
 function openGarage(k, w, d, h) {
   const t = .16, gap = 2.94, jamb = (w - gap) / 2
