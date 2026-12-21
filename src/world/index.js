@@ -91,7 +91,7 @@ import { homesteadPads, paintHomestead } from './homestead.js'
 import { layAll, parksOn, onLots, tuckRingArms } from './lots.js'
 import { kungsportenLot } from './towns.js'
 import { buildFlood, HAMMARS } from './flood.js'
-import { RAIL, KREPPELBY, AIR, SIGNS } from '../data.js'
+import { RAIL, KREPPELBY, AIR, SIGNS, MAP_SIGNS } from '../data.js'
 import { sampleCurve } from './geo.js'
 import { fromOld } from './scale.js'
 import { viewWindow, easeCover, sameCover } from './view.js'
@@ -178,7 +178,8 @@ export async function createWorld(container, hooks, opts = {}) {
   const controls = steadyZoom(new MapControls(camera, el))
   controls.enableDamping = true
   controls.dampingFactor = .09
-  controls.minDistance = 8
+  // (a film's camera may come closer: src/film/)
+  controls.minDistance = opts.film ? 2 : 8
   controls.maxDistance = 6500
   controls.maxPolarAngle = 1.51
   controls.minPolarAngle = .1
@@ -355,7 +356,8 @@ export async function createWorld(container, hooks, opts = {}) {
   }
   const houseMesh = buildHouses(scene, houses, L.height, garages)
   // the road signs: the E18's shields and the places' (props.js placeSigns, beside the roads where the board has them)
-  const signs = placeSigns(SIGNS, L.roads, { at: oldAt, roadD: L.roadD, railD: L.railD, houses: allHouses })
+  // (and the small ones set by hand on this map: data.js MAP_SIGNS)
+  const signs = [...placeSigns(SIGNS, L.roads, { at: oldAt, roadD: L.roadD, railD: L.railD, houses: allHouses }), ...MAP_SIGNS.map(([text, x, z, a, kind]) => ({ text, x, z, a, kind }))]
   buildSigns(scene, signs, L.height)
   let hg = freeOf([]), notHouses = null, green = null
   {
@@ -387,7 +389,7 @@ export async function createWorld(container, hooks, opts = {}) {
     const along = ([a, b], w) => { const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4)); return Array.from({ length: n + 1 }, (_, i) => ({ x: a[0] + (b[0] - a[0]) * i / n, z: a[1] + (b[1] - a[1]) * i / n, w, d: w })) }
     const extra = [...Object.values(TIPS).flatMap(t => along(t, 9)), ...[...Object.values(SNOW_TIPS), ...Object.values(SNOW_PILES), ...Object.values(GRAVEL_PITS)].flatMap(t => along(t, 30)), ...Object.values(HAULS).flatMap(h => along(h, 9)), ...gateTracks(ways).flatMap(t => along(t, 8)),
       ...railLine.filter((p, i) => i % 3 === 0 && !underground(p[0], p[1])).map(p => ({ x: p[0], z: p[1], w: 16, d: 16 })),
-      ...signs.map(s => ({ x: s.x, z: s.z, w: 12, d: 12 })),
+      ...signs.map(s => s.kind === 'small' ? { x: s.x, z: s.z, w: 4, d: 4 } : { x: s.x, z: s.z, w: 12, d: 12 }),
       ...(L.stops.busA ? Array.from({ length: 13 }, (_, k) => { const st = L.stops.busA, p = st.at((k - 6) * (BAY.L + BAY.T) / 6); return { x: p[0], z: p[1], w: (st.hw + BAY.W + 5) * 2, d: (st.hw + BAY.W + 5) * 2 } }) : [])]
     hg = freeOf(extra)
     // (for what grows: on the refinery's site and by its fence wherever it isn't paved)
@@ -761,7 +763,8 @@ export async function createWorld(container, hooks, opts = {}) {
   const sky = buildSky(scene, renderer, { hemi, sun, bg, clouds, deck, moonMap, quality: curQuality })
   // (?bloodmoon, ?aurora and ?meteors hold a rare night on, to look at it)
   const asked = new URLSearchParams(location.search)
-  const nightEvents = createNightEvents(Math.random, [['bloodmoon', 'blood'], ['aurora', 'aurora'], ['meteors', 'meteors']].filter(a => asked.has(a[0])).map(a => a[1]))
+  // (a film's night is always an ordinary one: no blood moon, aurora or meteors, src/film/)
+  const nightEvents = createNightEvents(opts.film ? () => .999 : Math.random, [['bloodmoon', 'blood'], ['aurora', 'aurora'], ['meteors', 'meteors']].filter(a => asked.has(a[0])).map(a => a[1]))
   let rare = nightEvents(0, 0)
   const auroraWater = new THREE.Color(0x1fae7c)
   const weather = createWeather(), air = new THREE.Group(), drawWeather = precipitation(air)

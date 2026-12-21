@@ -1,17 +1,17 @@
 // The intro film (intro.html): the title cards on black while the map loads, then a winter night on the real map with
 // no traffic and no lights in the houses, and an old maroon Volvo 745 driving from Hindhår along Kungsvägen, right onto
-// Tjusterbyvägen, right onto Storkärrsvägen and into the farm's drive (world/homestead.js), where its engine gives up
-// with a bang and smoke from under the bonnet. Then it cuts to the game (index.html) and its own loading screen. The
+// Tjusterbyvägen, right onto Storkärrsvägen and into the farm's drive (world/homestead.js), where its engine seizes
+// and smoke rises from under the bonnet. Then it cuts to the game (index.html) and its own loading screen. The
 // drive, its gears and its shots are worked out in route.js; the diesel is diesel.js. "Hoppa över" goes straight to the game.
 import '@fontsource/inter/500.css'
 import { createWorld } from '../world/index.js'
 import { raggCar } from '../assets/vehicles/raggare.js'
 import { standardMat } from '../world/material.js'
 import { MAT } from '../world/kit.js'
-import { engineAudio, sfx } from '../sound.js'
+import { engineAudio } from '../sound.js'
 import { titleFrame, TITLE_TOTAL } from '../intro/state.js'
 import { filmRoute, drive, gearbox, filmShots, routeAt, timeAt, BREAK_SHORT, HOLD, SPEED } from './route.js'
-import { createDiesel } from './diesel.js'
+import { createDiesel, SEIZE } from './diesel.js'
 
 const $ = s => document.querySelector(s)
 const titleText = $('#title-text'), titleScreen = $('#title-screen'), veil = $('#fade-veil'), loading = $('#loading')
@@ -96,7 +96,7 @@ function run(world) {
     return g
   }
 
-  let f = 0, shot = 0, prevT = shots[0].time[0], broke = false, smokeT = 0, smokeAcc = 0
+  let f = 0, shot = 0, broke = false, smokeT = 0, smokeAcc = 0, lockIn = 0
   let headX = 0, headZ = 0
   const at = { x: 0, y: 0, z: 0 }, view = { target: [0, 0, 0], dist: 10, phi: 1.2, theta: 0 }
   // (the shots one after another: the film's time at which each starts)
@@ -109,12 +109,11 @@ function run(world) {
     if (gone) return view
     // (the dev server: __film.seek jumps to a time in the film and holds it there, for stills)
     const W = import.meta.env.DEV ? window.__film : null
-    if (W?.seek != null) { f = W.seek; W.seek = null; W.hold = true; shot = 0; prevT = Infinity }
+    if (W?.seek != null) { f = W.seek; W.seek = null; W.hold = true; shot = 0 }
     else if (!W?.hold && cardsDone) f += Math.min(dt, .1)
     if (cardsDone && !titleScreen.hidden) titleScreen.hidden = true
     if (f >= end) { toGame(); return view }
-    while (shot < shots.length - 1 && f >= starts[shot + 1]) { shot++; prevT = shots[shot].time[0]; headX = headZ = 0 }
-    if (prevT === Infinity) prevT = shots[shot].time[0] + (f - starts[shot])
+    while (shot < shots.length - 1 && f >= starts[shot + 1]) { shot++; headX = headZ = 0 }
     const S = shots[shot], t = S.time[0] + (f - starts[shot])
     // the car on the road at the drive's time t
     const { s, v } = D.at(t), p = routeAt(R, s)
@@ -124,7 +123,15 @@ function run(world) {
     // the camera: fixed, looking at the car, or chasing it (its heading smoothed, so the bends don't shake it)
     const tx = p.x, ty = p.y + 1, tz = p.z
     let dist
-    if (S.cam) {
+    if (S.sign) {
+      // the sign's shot: held on the sign from the camera's place while the car goes past, then easing in on it
+      const sg = S.sign, sy = world.groundAt(sg.x, sg.z) + sg.up, dx = S.cam[0] - sg.x, dy = S.cam[1] - sy, dz = S.cam[2] - sg.z
+      const d0 = Math.hypot(dx, dy, dz), u = Math.max(0, Math.min(1, (f - starts[shot] - sg.zoom) / sg.len)), k = u * u * (3 - 2 * u)
+      view.phi = Math.acos(Math.max(-1, Math.min(1, dy / d0))); view.theta = Math.atan2(dx, dz)
+      view.target[0] = sg.x; view.target[1] = sy; view.target[2] = sg.z; view.dist = d0 + (sg.near - d0) * k
+      const cx = sg.x + dx / d0 * view.dist, cy = sy + dy / d0 * view.dist, cz = sg.z + dz / d0 * view.dist
+      dist = Math.hypot(cx - p.x, cy - p.y, cz - p.z)
+    } else if (S.cam) {
       const dx = S.cam[0] - tx, dy = S.cam[1] - ty, dz = S.cam[2] - tz
       dist = Math.hypot(dx, dy, dz)
       view.phi = Math.acos(Math.max(-1, Math.min(1, dy / dist))); view.theta = Math.atan2(dx, dz)
@@ -134,7 +141,7 @@ function run(world) {
       const c = Math.cos(S.chase.swing), sn = Math.sin(S.chase.swing), bx = -headX * c - headZ * sn, bz = -headZ * c + headX * sn
       dist = S.chase.dist; view.phi = S.chase.phi; view.theta = Math.atan2(bx, bz)
     }
-    view.target[0] = tx; view.target[1] = ty; view.target[2] = tz; view.dist = Math.max(8.2, dist)
+    if (!S.sign) { view.target[0] = tx; view.target[1] = ty; view.target[2] = tz; view.dist = Math.max(8.2, dist) }
     // the fade up from black at the start
     veil.style.opacity = String(Math.max(0, 1 - f / FADE_IN))
     if (f > FADE_IN && cardsDone) veil.hidden = true
@@ -146,23 +153,20 @@ function run(world) {
     if (diesel && !broke) {
       const a1 = D.at(t + .2).v, load = Math.max(0, Math.min(1, .3 + (a1 - v) / .2 / SPEED.accel * .7))
       diesel.set(G.rpm(t), load, level)
-      // (a shift passed this frame, within the shot: its crunch)
-      for (const sh of G.shifts) if (sh.t > prevT && sh.t <= t) diesel.crunch(level)
     }
-    prevT = t
-    // the breakdown: the bang, the engine dying, and smoke from under the bonnet as it rolls to a stop
+    // the breakdown: the engine seizing (diesel.js seize: the revs sag, it labours, it locks, and then silence), and
+    // smoke from under the bonnet as it rolls to a stop, thin at first and dark once it has locked
     if (!broke && t >= tBreak) {
       broke = true
-      sfx('crash')
-      diesel?.die()
+      lockIn = diesel?.seize() ?? SEIZE.sag + SEIZE.labour
     }
     if (broke) {
       smokeT += dt
-      smokeAcc += dt * Math.max(3, 16 - smokeT * 2)
+      smokeAcc += dt * (smokeT < lockIn ? 4 : Math.max(3, 16 - (smokeT - lockIn) * 2))
       const hx = Math.cos(car.rotation.y), hz = -Math.sin(car.rotation.y)
       while (smokeAcc >= 1) {
         smokeAcc--
-        const dark = smokeT < 1.5
+        const dark = smokeT > lockIn && smokeT < lockIn + 1.5
         world.puff(p.x + hx * 1.7, p.y + 1.05, p.z + hz * 1.7, {
           color: dark ? 0x4a4c50 : 0xb8bec6, size: dark ? 1.3 : .9, grow: dark ? 4.6 : 3.2, life: dark ? 2.6 : 2,
           rise: 2.4, drift: 1, spread: .6, alpha: dark ? .7 : .5,
