@@ -96,7 +96,7 @@ function run(world) {
     return g
   }
 
-  let f = 0, shot = 0, broke = false, smokeT = 0, smokeAcc = 0, lockIn = 0, lastT = null
+  let f = 0, shot = 0, broke = false, smokeT = 0, smokeAcc = 0, lockIn = 0
   let headX = 0, headZ = 0
   const at = { x: 0, y: 0, z: 0 }, view = { target: [0, 0, 0], dist: 10, phi: 1.2, theta: 0 }
   // (the shots one after another: the film's time at which each starts)
@@ -109,11 +109,11 @@ function run(world) {
     if (gone) return view
     // (the dev server: __film.seek jumps to a time in the film and holds it there, for stills)
     const W = import.meta.env.DEV ? window.__film : null
-    if (W?.seek != null) { f = W.seek; W.seek = null; W.hold = true; shot = 0; lastT = null }
+    if (W?.seek != null) { f = W.seek; W.seek = null; W.hold = true; shot = 0 }
     else if (!W?.hold && cardsDone) f += Math.min(dt, .1)
     if (cardsDone && !titleScreen.hidden) titleScreen.hidden = true
     if (f >= end) { toGame(); return view }
-    while (shot < shots.length - 1 && f >= starts[shot + 1]) { shot++; headX = headZ = 0; lastT = null }
+    while (shot < shots.length - 1 && f >= starts[shot + 1]) { shot++; headX = headZ = 0 }
     const S = shots[shot], t = S.time[0] + (f - starts[shot])
     // the car on the road at the drive's time t
     const { s, v } = D.at(t), p = routeAt(R, s)
@@ -153,10 +153,7 @@ function run(world) {
     if (diesel && !broke) {
       const a1 = D.at(t + .2).v, load = Math.max(0, Math.min(1, .3 + (a1 - v) / .2 / SPEED.accel * .7))
       diesel.set(G.rpm(t), load, level)
-      // (an upshift passed this frame, within the shot: its crunch as the gear goes in)
-      if (lastT != null) for (const sh of G.shifts) if (sh.to > sh.from && sh.t > lastT && sh.t <= t) diesel.shiftHit(level)
     }
-    lastT = t
     // the breakdown: the engine seizing (diesel.js seize: the revs sag, it labours, it locks, and then silence), and
     // smoke from under the bonnet as it rolls to a stop, thin at first and dark once it has locked
     if (!broke && t >= tBreak) {
