@@ -10,7 +10,7 @@ export const LEGS = [
   { street: 'Kungsvägen', from: [503, 247], to: [958, 413] },
   // (the turn onto it a sharp one, back the way it came: cut through the middle of the junction, and taken faster than
   // the tyres hold, the tail out: slipAt)
-  { street: 'Tjusterbyvägen', from: [958, 413], to: [941, 529], turn: { back: 15, on: 13, via: [[946.9, 410.4], [950, 418.2]], grip: 6.5, slide: { angle: .6, flick: .16, kick: .04 } } },
+  { street: 'Tjusterbyvägen', from: [958, 413], to: [941, 529], turn: { back: 15, on: 13, via: [[946.9, 410.4], [950, 418.2]], grip: 6.5, slide: { from: -5, kick: 0, lead: 4, even: 13, take: 18, flick: .1, done: 24 } } },
   // (and the turn onto it tight round the inside corner, close to its kerb)
   { street: 'Storkärrsvägen', from: [941, 529], to: [886.5, 534.5], turn: { back: 14, on: 15, via: [[936.6, 518.5], [937, 522], [936.4, 524.9], [934.6, 527], [932.8, 528.8], [929.5, 529.5]] } },
   // (the drive in to the farm, lots.js: it stops on it, short of the lot)
@@ -163,17 +163,25 @@ export function filmRoute(N, legs = LEGS) {
 }
 
 // How far the car's tail is out at arc length s, in the corners taken with a `slide`: { slip, hang }. slip: the angle
-// (radians) the car points further round than the way it is going, positive with its nose to the right: the tail lets go
-// going in, at the clutch kick (slideAt), hangs out by `angle` past the middle, comes back, flicks a little the other way (`flick`) as it catches, and
-// settles. hang (0–1): how far that has taken over from the rear axle just trailing the front one
+// (radians) the car points further round than the way it is going, positive with its nose to the right. From a little
+// before the clutch kick (slideAt: where it begins to show) the car points where the road goes `lead` units further on, that evened out over `even` units each way:
+// so it starts coming round gently before the corner, fastest in the middle of it, and slows into the new direction, one
+// smooth swing; then a small `flick` the other way as it catches, and straight again. hang (0–1): how far that has taken
+// over from the rear axle just trailing the front one
 export function slipAt(R, s) {
-  const ease = (a, b, x) => { const u = Math.max(0, Math.min(1, (x - a) / (b - a))); return u * u * (3 - 2 * u) }
+  const ease = (a, b, x) => { const u = Math.max(0, Math.min(1, (x - a) / (b - a))); return u * u * u * (u * (6 * u - 15) + 10) }
   for (const c of R.cuts ?? []) if (c.slide) {
-    const u = (s - c.s0) / (c.s1 - c.s0)
-    if (u < c.slide.kick || u > 2.4) continue
-    const a = routeAt(R, c.s0), b = routeAt(R, c.s1), side = Math.sign(a.hx * b.hz - a.hz * b.hx) || 1
-    const slip = c.slide.angle * (ease(c.slide.kick, c.slide.kick + .42, u) - ease(.85, 1.4, u)) - c.slide.flick * (ease(1.2, 1.55, u) - ease(1.6, 2.3, u))
-    return { slip: side * slip, hang: ease(c.slide.kick, c.slide.kick + .35, u) - ease(1.6, 2.3, u) }
+    const { from, lead, even, flick, take, done } = c.slide, a = c.s0 + from, x = s - c.s1
+    if (s <= a || x >= done) continue
+    const p = routeAt(R, s), i = routeAt(R, c.s0), o = routeAt(R, c.s1), side = Math.sign(i.hx * o.hz - i.hz * o.hx) || 1
+    // (the headings ahead against the one here, averaged under a bell)
+    let t = 0, w = 0
+    for (let k = -8; k <= 8; k++) {
+      const g = Math.exp(-((k / 4) ** 2)), r = routeAt(R, s + lead + even * k / 8)
+      t += g * Math.atan2(p.hx * r.hz - p.hz * r.hx, p.hx * r.hx + p.hz * r.hz); w += g
+    }
+    const hang = ease(a, a + take, s) * (1 - ease(done * .35, done, x))
+    return { slip: hang * t / w - side * flick * ease(done * .1, done * .45, x) * (1 - ease(done * .45, done, x)), hang }
   }
   return { slip: 0, hang: 0 }
 }
@@ -181,7 +189,7 @@ export function slipAt(R, s) {
 // Where the slide is started, as an arc length: the clutch, down with the revs up, dropped. null without a slide
 export function slideAt(R) {
   const c = R.cuts?.find(c => c.slide)
-  return c ? c.s0 + (c.s1 - c.s0) * c.slide.kick : null
+  return c ? c.s0 + c.slide.kick : null
 }
 
 // where on the route at arc length s: { x, y, z, hx, hz, grade, gravel } (grade: the rise a unit along)

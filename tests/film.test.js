@@ -167,7 +167,7 @@ describe('the film', () => {
     expect(mid.steer).toBeGreaterThan(.3)
     const p = routeAt(R, mid.s)
     expect(Math.asin(p.hx * mid.hz - p.hz * mid.hx)).toBeCloseTo(mid.slip, 1)
-    expect(Math.min(...T.at.map(w => w.slip))).toBeLessThan(-.08)
+    expect(Math.min(...T.at.map(w => w.slip))).toBeLessThan(-.04)
     for (const s of [c.s0 - 20, c.s1 + 40]) expect(slipAt(R, s).slip).toBe(0)
     // (no jerk: the car never turns more than a few degrees from one sample to the next)
     for (let i = 1; i < T.at.length; i++) expect(Math.abs(T.at[i].slip - T.at[i - 1].slip)).toBeLessThan(.05)
@@ -196,10 +196,15 @@ describe('the film', () => {
       expect(tuck(a)).toBeLessThan(.25)
     }
   })
-  test('the slide is started where the clutch is kicked: nothing before it, the tail coming round fast after', () => {
+  test('the slide is started where the clutch is kicked: nothing before it, then the tail coming round in one swing', () => {
     const kick = slideAt(R), t = timeAt(D, kick)
-    expect(slipAt(R, kick - .1).slip).toBe(0)
-    expect(slipAt(R, D.at(t + .15).s).slip).toBeGreaterThan(.01)
-    expect(slipAt(R, D.at(t + .7).s).slip).toBeGreaterThan(.35)
+    expect(Math.abs(slipAt(R, D.at(t - .1).s).slip)).toBeLessThan(.03)
+    expect(slipAt(R, D.at(t + .4).s).slip).toBeGreaterThan(.08)
+    // (one smooth swing: the car's turning speeds up to one peak and slows down again, without a stop on the way)
+    const T = wheelTracks(R, 2.67), yaw = t => { const w = T.at[Math.round(D.at(t).s / T.ds)]; return Math.atan2(w.hz, w.hx) }, rate = []
+    for (let u = t + .1; u < t + 2.6; u += .1) rate.push(((yaw(u + .15) - yaw(u - .15) + 9.4248) % 6.2832 - 3.1416) / .3)
+    const top = rate.indexOf(Math.max(...rate))
+    expect(rate[top]).toBeLessThan(1.7)
+    for (let i = 1; i < rate.length; i++) expect((rate[i] - rate[i - 1]) * (i <= top ? 1 : -1)).toBeGreaterThan(-.12)
   })
 })
