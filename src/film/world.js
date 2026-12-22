@@ -14,6 +14,7 @@ import { buildRoads } from '../world/roads.js'
 import { ringsOf } from '../world/roadland.js'
 import { laneIndex } from '../world/lanes.js'
 import { buildLanes } from '../world/lanemesh.js'
+import { asphaltOn } from '../world/onasphalt.js'
 import { createTerrain } from '../world/terrain.js'
 import { createChunkPool } from '../world/chunkpool.js'
 import { createStream, MAP_MS } from '../world/stream.js'
@@ -106,7 +107,7 @@ export async function createFilmWorld(container, { quality = 'high', onProgress 
   const floorY = (x, z, q) => Math.min(height(x, z), roads.layer.floor.at(x, z, q))
   const terrain = createTerrain(scene, { rect: S, tex: { image: cv, ...G }, yAt: floorY, low, worker: pool, stream })
   const rings = ringsOf(N)
-  buildLanes(scene, X.lanes, { height, on: (x, z) => L.roadD(x, z) < -.4 || rings.some(n => Math.hypot(n.x - x, n.z - z) < n.ring.ro) })
+  buildLanes(scene, X.lanes, { height, asphalt: () => asphaltOn(L, rings) })
   buildWater(scene, B.wlev, meta.water, terrain.water.material, S)
   const waterLook = dressWater(terrain.water.material, S, (x, z) => { const lev = waterY(x, z); return natural(x, z) - lev > 2 ? 0 : lev - height(x, z) })
   await paint(.65)

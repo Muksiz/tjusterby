@@ -14,16 +14,24 @@ import { SITES, oldAt } from '../src/world/land.js'
 import { SIGNS } from '../src/data.js'
 import { placeSigns } from '../src/world/props.js'
 import { houseList } from '../src/world/board.js'
+import { asphaltSet, addFills } from '../src/world/onasphalt.js'
 import houses from '../public/map/main/houses.json'
 
 const { N, L } = mainMap()
 afterAll(restoreMap)
 
-test('Box has one non-overlapping surface and five lights at deck height', () => {
+test('Box, a crossing of four, has a surface on each side of its main road, not overlapping, and four lights at deck height', () => {
   const sh = L.net.shapes.n21, n = N.nodes.n21
-  expect(sh.fills.length).toBe(1)
-  for (const [c, a, b] of nodeTriangles(sh)) {
-    expect((a[0] - c[0]) * (b[1] - c[1]) - (a[1] - c[1]) * (b[0] - c[0])).toBeGreaterThan(0)
+  expect(segsAt(N, n.id).length).toBe(4)
+  // (a mouth on either side of the road through it: neither's asphalt on the other's)
+  expect(sh.fills.length).toBe(2)
+  const sets = sh.fills.map(f => { const set = asphaltSet(); addFills(set, { fills: [f] }); return set })
+  sh.fills.forEach((f, i) => { for (const [x, z] of [f.c, ...f.pts]) expect(sets[1 - i].at(x, z)).toBe(false) })
+  // (and each a fan with no fold to speak of: a corner's tip, seen from its middle, may turn back a hair)
+  for (const { c, pts } of sh.fills) {
+    const area = pts.map((a, i) => { const b = pts[(i + 1) % pts.length]; return (a[0] - c[0]) * (b[1] - c[1]) - (a[1] - c[1]) * (b[0] - c[0]) })
+    const back = area.filter(v => v < 0).reduce((t, v) => t - v, 0), whole = area.reduce((t, v) => t + Math.abs(v), 0)
+    expect(back / whole).toBeLessThan(.04)
   }
   const group = new THREE.Group()
   buildLights(L, group)
@@ -31,7 +39,7 @@ test('Box has one non-overlapping surface and five lights at deck height', () =>
   const housing = group.children.find(m => m.isInstancedMesh && m.castShadow), m4 = new THREE.Matrix4()
   const posts = Array.from({ length: housing.count }, (_, i) => new THREE.Vector3().setFromMatrixPosition(housing.getMatrixAt(i, m4)))
     .filter(p => Math.hypot(p.x - n.x, p.z - n.z) < Math.max(...Object.values(sh.trims)) + 2)
-  expect(posts.length).toBe(5)
+  expect(posts.length).toBe(4)
   for (const p of posts) {
     expect(p.y).toBeGreaterThan(n.y - 1.6)
     for (const s of segsAt(N, n.id)) expect(nearestOn(s.pts, [p.x, p.z]).d).toBeGreaterThan(TYPES[s.type].w / 2)
@@ -65,18 +73,20 @@ test('Sköldvik roads reach Hamnvägen from both sides of the former gaps', () =
 })
 
 test('the Drägsby ramp reaches the junction and keeps its motorway lane', () => {
-  // (the ramp leaving the E18 by Drägsby, wherever reramp.js ended it: its merge node by the motorway there)
-  const ramp = Object.values(N.segs).find(s => s.type === 'ramp' && Math.hypot(s.pts[0][0] - 1150.3, s.pts[0][1] - 608.2) < 10)
+  // (the ramp leaving the E18 by Drägsby, as mapedits.json lays it: over Helsingforsvägen, its merge node by the motorway there)
+  const ramp = Object.values(N.segs).find(s => s.type === 'ramp' && Math.hypot(s.pts[0][0] - 1200, s.pts[0][1] - 578.8) < 10)
   expect(ramp?.pts[0][3]).toBeDefined()
   const end = N.nodes[ramp.b]
   expect(ramp.pts.at(-1)).toEqual([end.x, end.z, end.y])
   expect(segsAt(N, end.id).filter(s => s !== ramp && TYPES[s.type].kind === 'road').length).toBeGreaterThanOrEqual(2)
   const shape = L.net.shapes[end.id]
   expect(shape.trims[ramp.id]).toBeGreaterThan(2)
-  // The inside bend used to cut through the hill at the ramp mouth.
+  // The inside bend used to cut through the hill at the ramp mouth. (The ground as drawn: kept under what the road layer
+  // lays, roadfloor.js)
+  const { floor } = createRoadLayer(L, new THREE.Group())
   for (const [a, b, c] of nodeTriangles(shape)) {
     const [x, z, y] = a.map((v, i) => (v + b[i] + c[i]) / 3)
-    if (z < end.z) expect(y - .02).toBeGreaterThan(L.height(x, z))
+    if (z < end.z) expect(y - .02).toBeGreaterThan(Math.min(L.height(x, z), floor.at(x, z, .5)))
   }
 })
 

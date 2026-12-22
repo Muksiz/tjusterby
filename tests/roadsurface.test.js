@@ -3,7 +3,7 @@
 // draw in where the segment meets a junction. And the asphalt picture it is drawn over (asphalt.js).
 import { test, expect, describe } from 'bun:test'
 import * as THREE from 'three/webgpu'
-import { roadSurface, SURFACED, asphaltLook, UV } from '../src/world/roadsurface.js'
+import { roadSurface, kerbVerge, SURFACED, asphaltLook, UV } from '../src/world/roadsurface.js'
 import { asphalt, normalOf } from '../src/world/asphalt.js'
 
 // a straight road along +x from (0, 0) to (len, 0), w wide, samples every 1.5; the right-hand side is +z
@@ -101,10 +101,30 @@ describe('the shoulder and the verge', () => {
     expect(Math.min(...at(low, 30).map(p => p[1]))).toBeCloseTo(9.63, 5)
   })
 
+  test('run on along an embankment, down to the ground beside it: no stretch of bare edge at a ramp\'s foot', () => {
+    const p = at(roadSurface(road(), 'vag', { ground: () => 8.7, thinned: false }).edge, 30)
+    expect(Math.max(...p.map(q => q[0]))).toBeCloseTo(4.6, 5)
+    expect(Math.min(...p.map(q => q[1]))).toBeCloseTo(8.83, 5)
+  })
+
+  test('whole right up to an opening that starts a hair before a sample (K199: a notch of bare ground there)', () => {
+    const { edge } = roadSurface(road(), 'vag', { ground: () => 10, taper: [false, false], open: { [-1]: [], 1: [[23.9988, 35.3]] }, thinned: false })
+    const P = edge.attributes.position, far = []
+    for (let i = 0; i < P.count; i++) if (P.getX(i) > 22 && P.getX(i) < 24 && P.getZ(i) > 4.5) far.push(P.getX(i))
+    expect(Math.max(...far)).toBeCloseTo(23.9988, 3)
+  })
+
   test('lie down on a bridge: nothing hangs beside the deck', () => {
     const { edge } = roadSurface(road(), 'vag', { ground: () => 5, thinned: false })   // the ground 5 under a deck at 10
     const [lo, hi] = spread(edge)
     expect(lo).toBeCloseTo(-2.5, 5); expect(hi).toBeCloseTo(2.5, 5)
+  })
+
+  test('nor beside a junction\'s corner on a bridge, and whole beside it on the ground (K36, over the motorway)', () => {
+    const pts = Array.from({ length: 21 }, (_, i) => [i, 0, 10]), P = kerbVerge(pts, () => [0, 1], x => x < 10 ? 10 : 4).attributes.position
+    const reach = ok => Math.max(...Array.from({ length: P.count }, (_, i) => i).filter(i => ok(P.getX(i))).map(i => P.getZ(i)))
+    expect(reach(x => x < 9.5)).toBeCloseTo(2.1, 5)
+    expect(reach(x => x > 10.5)).toBeCloseTo(0, 5)
   })
 
   test('draw in where the segment meets a junction, and only there', () => {
@@ -173,7 +193,8 @@ describe('thinning', () => {
     expect(thin.edge.attributes.position.count).toBeLessThan(full.edge.attributes.position.count)
     // (every full vertex lies near the thinned surface: its column's polyline through the kept rows)
     const cols = (g, n, from = 0, to = g.attributes.position.count) => { const P = g.attributes.position, out = Array.from({ length: n }, () => []); for (let i = from; i < to; i++) out[(i - from) % n].push([P.getX(i), P.getY(i), P.getZ(i)]); return out }
-    const half = g => g.attributes.position.count / 2
+    // (the left side's rows, then the right's, which may keep more or fewer: from where they start over at the road's start)
+    const half = g => { const P = g.attributes.position; for (let i = 4; i < P.count; i += 4) if (P.getX(i) < P.getX(i - 4) - 50) return i }
     for (const [F, T] of [
       [cols(full.road, 7), cols(thin.road, 7)],
       [cols(full.edge, 4, 0, half(full.edge)), cols(thin.edge, 4, 0, half(thin.edge))],
