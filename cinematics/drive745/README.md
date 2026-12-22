@@ -4,7 +4,7 @@ Renders the game's intro film (`intro.html`: the 745 sliding through the turn at
 the video the page plays, `public/intro/intro745.mp4`: the film's small map (`map/`, baked by `bun scripts/intromap.js`)
 built for capture (`src/film/world.js createFilmWorld` with `capture`: WebGL, one pixel a pixel, drawn one frame at a
 time), the picture from `src/film/scene.js` and the sound from `src/film/soundtrack.js`, rendered offline on the film's
-clock. The fade up from black and the black at the end are in the video; the title cards are the page's.
+clock. The fades from and to black and the black at the end are in the video; the title cards are the page's.
 
 To tweak the film, `bun run dev` and open `/intro.html?live`: it plays live (`src/film/live.js`). Then render it again:
 

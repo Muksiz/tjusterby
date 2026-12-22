@@ -1,7 +1,7 @@
 // The intro film's picture (main.js plays it in intro.html, cinematics/drive745/ renders it to a video): on a strip of
 // the real map (world.js: a winter night, no traffic, no lights in the houses), an old maroon Volvo 745 driving from Hindhår along Kungsvägen, right onto Tjusterbyvägen, right onto Storkärrsvägen and into the farm's drive
 // (world/homestead.js), where its engine seizes and smoke rises from under the bonnet. For now only the turn past
-// Tjusterby's sign is shown, the tail out on the snow, then a cut to black (route.js introShots). The drive, its gears and its
+// Tjusterby's sign is shown, the tail out on the snow, then a fade to black (route.js introShots). The drive, its gears and its
 // shots are worked out in route.js; the sound is soundtrack.js.
 import { raggCar } from '../assets/vehicles/raggare.js'
 import { standardMat } from '../world/material.js'
@@ -19,6 +19,8 @@ const PIPE = [-2.45, .21, .65]
 const KICK = { up: .42, top: 3850, held: 3050, ease: .85 }
 // how long the start takes (seconds): the picture up from black and the sound up from nothing, together
 const FADE_IN = 1
+// and down to black at the end, once the car has gone
+const FADE_OUT = 1.2
 
 // The film on its world (world.js createFilmWorld): a generator, a slice of the setting up at a time (rideOf), that returns
 // { R, D, G, shots, end, car, frame(f, dt), sound(f), scrapes }. frame(f, dt) poses the car and the smoke at the film's
@@ -154,7 +156,7 @@ export function* filmScene(world) {
         })
       }
     }
-    return { view, fade: f >= cutAt ? 1 : Math.max(0, 1 - f / FADE_IN) }
+    return { view, fade: Math.min(1, Math.max(0, 1 - f / FADE_IN, 1 - (cutAt - f) / FADE_OUT)) }
   }
   // what the soundtrack needs at film time f, the scene left as it is: { t (the drive's time), s, v, rpm, load (0–1:
   // how hard it pulls, more as the clutch bites), level (0–1: how loud, by the camera's distance from the car), loose (0–1: how far the tail is out),

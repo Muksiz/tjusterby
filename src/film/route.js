@@ -381,7 +381,7 @@ export function halfBumps(h, ds, span = 1.5) {
   return out
 }
 
-// The intro as it is now: the shot at Tjusterby's sign alone, then a cut to black, BLACK seconds of it with the engine
+// The intro as it is now: the shot at Tjusterby's sign alone, fading to black, then BLACK seconds of it with the engine
 // going away, and the game. (filmShots has the whole drive; the trailer still uses it.)
-export const BLACK = 1.4
+export { BLACK } from './black.js'
 export const introShots = (R, D) => filmShots(R, D).filter(s => s.name === 'turn1')

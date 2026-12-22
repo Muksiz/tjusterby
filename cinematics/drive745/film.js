@@ -4,6 +4,6 @@ export default {
   duration: 10.16,
   fps: 30,
   shots: { turn1: [0, 8.76] },
-  beats: [[0, 'Fade up'], [2.5, 'Past the camera'], [4, 'The slide'], [6.7, 'The sign alone'], [8.8, 'Black']],
-  fade: t => t >= 8.76 ? 0 : Math.min(1, t),
+  beats: [[0, 'Fade up'], [2.5, 'Past the camera'], [4, 'The slide'], [6.7, 'The sign alone'], [7.6, 'Fade down'], [8.8, 'Black']],
+  fade: t => Math.max(0, Math.min(1, t, (8.76 - t) / 1.2)),
 }
