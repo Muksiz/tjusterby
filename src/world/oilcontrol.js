@@ -10,7 +10,7 @@ import { stairTower } from './oilunits.js'
 // where the glazed bridge to the head office comes in, on the first floor's south side
 export const HATCH = 6
 export const HOUSE = { w: 28.8, floor: 4.6, floors: 3, lean: .28 }
-const DEEP = { ...I.carpet, r: 52, g: 62, b: 74 }
+const DEEP = { ...I.carpet, r: 74, g: 86, b: 100 }
 export function controlHouse(S, rnd) {
   const { w, floor: H, lean } = HOUSE, W = w / 2, out = Math.tan(lean) * (H - .95)
   const y = k => .15 + k * H, stairs = { x0: -13.7, x1: -10.3, z0: -10, z1: -2.8 }

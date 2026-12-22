@@ -149,6 +149,7 @@ bun scripts/junctionplot.js K196 [radius] [out.svg]   # SVG plot of a junction; 
 CHROMIUM=<path> node scripts/junctionshot.cjs K66 [--r 30] [--tilt 0] [--out shots] [--port 5173] [--phone]   # clean + debug-overlay pictures of a junction (dev server)
 bun scripts/look.js "Borgå" --stand --heading 200 --time evening   # look round the 3D world: a picture from anywhere (see Tests; --help)
 bun scripts/look.js --in home bed --around 4   # indoors: --in home, simhall or raffinaderi, a spot or room by name; --in map goes out
+bun scripts/look.js --in raffinaderi --ride van:0   # at the wheel of a refinery van (or bike:0)
 bun run build                      # production build into dist/
 bun run build:editor               # static asset editor into dist-editor/ (scripts/pack-preview.js adds it as editor/)
 bun run preview                    # serve the build

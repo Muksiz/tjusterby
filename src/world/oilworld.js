@@ -86,7 +86,7 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
   const quay = new THREE.Group(); quay.position.set(HARBOUR.x, 0, HARBOUR.z); quay.rotation.y = HARBOUR.a
   const eagle = new THREE.Group(); eagle.position.set(SHIP_AT.x, SEA, SHIP_AT.z); eagle.rotation.y = SHIP_AT.turn; quay.add(eagle); scene.add(quay)
   scene.updateMatrixWorld(true)
-  const v = new THREE.Vector3(), out = (list, o, turn) => list.map(q => { v.set(q.x, q.y, q.z).applyMatrix4(o.matrixWorld); return { ...q, x: v.x, y: v.y, z: v.z, ...(q.a === undefined ? {} : { a: q.a + turn }) } })
+  const v = new THREE.Vector3(), out = (list, o, turn) => list.map(q => { if (Array.isArray(q)) return q.map(c => v.set(...c).applyMatrix4(o.matrixWorld).toArray()); v.set(q.x, q.y, q.z).applyMatrix4(o.matrixWorld); return { ...q, x: v.x, y: v.y, z: v.z, ...(q.a === undefined ? {} : { a: q.a + turn }) } })
   const both = k => [...site[k], ...out(harbour[k], quay, HARBOUR.a), ...out(ship[k], eagle, HARBOUR.a + SHIP_AT.turn)]
   const lamps = both('lamps')
 
