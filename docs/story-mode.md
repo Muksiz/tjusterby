@@ -2,7 +2,7 @@
 
 The game is to stop being mainly an idle clicker. **None of this exists yet**; [game-design.md](game-design.md) describes the game as it plays now.
 
-- The player is a journalist at a small independent firm. The journalist and the editor need no names.
+- The player is a journalist at Gupibladet, a small independent paper that competes with Borgåbladet. The journalist and the editor need no names.
 - The player's house is the hub. Its computer opens a map, dimmed where the player has not explored yet, and Tjusterby Tycoon, which becomes a game inside the game.
 - The player drives to a location and plays a mission there, in first person only, in a space built for that mission (as the simhall is). Missions unlock vehicles and areas of the map.
 - The first-person game has no money. Money stays in Tjusterby Tycoon.
