@@ -23,7 +23,8 @@ export const SPURS = [
   { name: 'Biltemas infart', lots: [], at: (x, z) => along(SITES.biltema, SITES.biltemaA, x, z), end: [-1, 18], out: [-1, 30], type: 'vag', site: 'biltema', face: 'biltemaA', rect: [-15, 18.2, -12, 20] },
   // (the Tjusterby farmhouse's drive, homestead.js: in map coordinates, from its yard out to Storkärrsvägen)
   { name: 'Storkärrs gård', lots: [], at: (x, z) => [x, z], end: HOMESTEAD.drive.end, out: HOMESTEAD.drive.out, type: 'grus' },
-  { name: 'Hax gård', lots: [HAX_GARAGE], at: (x, z) => HAX_GARAGE.at(x, z), end: [12.03, 0], out: [32.43, 0], type: 'grus', site: 'haxGarage', face: 'haxGarageA', rect: [-13, 13, -9.5, 9.5] },
+  // (its road meets Haxvägen squarer than the others must theirs: at a slant the two ran on side by side, K97)
+  { name: 'Hax gård', lots: [HAX_GARAGE], at: (x, z) => HAX_GARAGE.at(x, z), end: [12.03, 0], out: [32.43, 0], type: 'grus', site: 'haxGarage', face: 'haxGarageA', rect: [-13, 13, -9.5, 9.5], square: .85 },
 ]
 // how far out a road may run to meet a street, and how long it runs straight out of its lot before it bends
 const REACH = 140, STRAIGHT = 12
@@ -92,7 +93,7 @@ export function layAll(N, { rect, natural = () => 0, water = () => false, game =
       if (l) { laid.push(l); continue }
     }
     if (sp.site) {
-      const f = fitSite({ x0: SITES[sp.site][0], z0: SITES[sp.site][1], a0: SITES[sp.face], rect: sp.rect, end: sp.end, out: sp.out }, pointsOf(N), { ok: on, ground: natural })
+      const f = fitSite({ x0: SITES[sp.site][0], z0: SITES[sp.site][1], a0: SITES[sp.face], rect: sp.rect, end: sp.end, out: sp.out }, pointsOf(N), { ok: on, ground: natural, ...(sp.square && { square: sp.square }) })
       if (f) { SITES[sp.site] = [f.x, f.z]; SITES[sp.face] = f.a; if (game?.[sp.site]) game[sp.site] = [f.x, f.z] }
     }
     laid.push(...layLots(N, { ground: natural }, [sp]))
@@ -246,9 +247,9 @@ function lotFits(rect, roads, { ok, ground, clear, slope }) {
 // A pose for a site that fits its lot on this map: { x, z, a } (a as rotation.y) near (x0, z0), the nearest of those
 // where the lot (rect, in its frame, 'clear' units round it) lies on no street, water nor slope (ok(x, z): land; ground:
 // the height; no more than 'slope' up or down over it), and its road, straight out from its end the way out points, meets
-// a street (not the motorway) between reach[0] and reach[1] out, not at a slant nor within gap of a street's end (a junction, a roundabout) on the way. roads: [[x, z, half width, kind], …]
+// a street (not the motorway) between reach[0] and reach[1] out, not at a slant (square: the least sine of the angle between them) nor within gap of a street's end (a junction, a roundabout) on the way. roads: [[x, z, half width, kind], …]
 // (pointsOf). Keeps a's turn as it is where that fits; null when nothing near does.
-export function fitSite({ x0, z0, a0, rect, end, out }, roads, { ok = () => true, ground = () => 0, clear = 3, slope = 4, reach = [8, 50], search = 90, step = 5, gap = JUNCTION_CLEAR } = {}) {
+export function fitSite({ x0, z0, a0, rect, end, out }, roads, { ok = () => true, ground = () => 0, clear = 3, slope = 4, reach = [8, 50], search = 90, step = 5, gap = JUNCTION_CLEAR, square = .6 } = {}) {
   const { lot, roadAt } = lotFits(rect, roads, { ok, ground, clear, slope })
   // (the streets' ends: junctions and roundabouts, whose rings are not among the points yet, and dead ends)
   const ends = roads.filter(p => p[5] === 0), nearEnd = (x, z) => ends.some(p => Math.hypot(p[0] - x, p[1] - z) < gap)
@@ -265,7 +266,7 @@ export function fitSite({ x0, z0, a0, rect, end, out }, roads, { ok = () => true
       if (t < reach[0] || roads[k][3] !== 'road' || roads[k][5] < gap) return false
       // (the street's way there: from its neighbouring points)
       const q = roads[k], n = roads[k + 1]?.[4] === q[4] ? roads[k + 1] : roads[k - 1], tx = n[0] - q[0], tz = n[1] - q[1], tl = Math.hypot(tx, tz) || 1
-      return Math.abs(d[0] * tz - d[1] * tx) / tl > .6
+      return Math.abs(d[0] * tz - d[1] * tx) / tl > square
     }
     return false
   }

@@ -1,0 +1,140 @@
+// Where the roads' asphalt lies, for what is laid beside it: the shoulders and verges (roadmesh.js) and the small roads
+// (lanemesh.js) end at its edge. A junction's asphalt is a shape of its own (roadgeom.js: a node's fills), which the
+// distance to the roads' edges (L.roadD) does not cover, so lanes ran on over a junction's mouth, and one road's verge
+// lay in a strip across another's asphalt.
+// No DOM, no three.js.
+const CELL = 4
+const IN = .08                 // asphalt counts from this far in from its edge (what borders it is not on it)
+const LEVEL = 1.6              // ... and only at about the height asked about: not a bridge's deck over it
+const key = (i, j) => i * 100003 + j
+
+// a set of triangles of asphalt: { add(a, b, c) with corners [x, z, y], at(x, z, y?): whether (x, z) lies on it (y: at
+// about that height), near(x0, z0, x1, z1): whether any of it may lie in that box }
+export function asphaltSet() {
+  const cells = new Map()
+  const hit = (x, z, y) => {
+    const list = cells.get(key(Math.floor(x / CELL), Math.floor(z / CELL)))
+    if (list) for (const [a, b, c, den] of list) {
+      const u = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (z - c[1])) / den, v = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (z - c[1])) / den, w = 1 - u - v
+      if (u >= -1e-6 && v >= -1e-6 && w >= -1e-6 && (y == null || Math.abs(u * a[2] + v * b[2] + w * c[2] - y) < LEVEL)) return true
+    }
+    return false
+  }
+  return {
+    add(a, b, c) {
+      const den = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1])
+      if (Math.abs(den) < 1e-9) return
+      const t = [a, b, c, den]
+      for (let i = Math.floor(Math.min(a[0], b[0], c[0]) / CELL); i <= Math.floor(Math.max(a[0], b[0], c[0]) / CELL); i++)
+        for (let j = Math.floor(Math.min(a[1], b[1], c[1]) / CELL); j <= Math.floor(Math.max(a[1], b[1], c[1]) / CELL); j++) {
+          const k = key(i, j), list = cells.get(k)
+          if (list) list.push(t); else cells.set(k, [t])
+        }
+    },
+    at: (x, z, y) => hit(x, z, y) && hit(x - IN, z, y) && hit(x + IN, z, y) && hit(x, z - IN, y) && hit(x, z + IN, y),
+    near(x0, z0, x1, z1) {
+      for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++) for (let j = Math.floor(z0 / CELL); j <= Math.floor(z1 / CELL); j++) if (cells.has(key(i, j))) return true
+      return false
+    },
+  }
+}
+// a junction's asphalt (roadgeom.js nodeShape) put in a set: each fill a fan round its middle
+export function addFills(set, shape) {
+  for (const { c, pts } of shape?.fills ?? []) pts.forEach((p, i) => set.add(c, p, pts[(i + 1) % pts.length]))
+}
+// a road's, by its samples (roadgeom.js segShape S): those within `within` units of any of the places (all: none given)
+export function addRoad(set, S, places = null, within = 30) {
+  const v = p => [p[0], p[2], p[1]], near = p => !places || places.some(q => Math.abs(q[0] - p.x) < within && Math.abs(q[1] - p.z) < within)
+  for (let i = 1; i < S.length; i++) {
+    if (!near(S[i])) continue
+    const [a, b] = S[i - 1].row, [c, d] = S[i].row
+    set.add(v(a), v(b), v(c)); set.add(v(b), v(d), v(c))
+  }
+}
+// the unit normal [x, z] of a line of points at its k-th
+export function normalAt(pts, k) {
+  const a = pts[Math.max(0, k - 1)], b = pts[Math.min(pts.length - 1, k + 1)], x = b[0] - a[0], z = b[1] - a[1], l = Math.hypot(x, z) || 1
+  return [-z / l, x / l]
+}
+// Which side of a kerb's line (pts: [x, z, y]) its asphalt is on: 1 along its normal, -1 against it. The side where more
+// of the places beside it lie on some (set), or where that says nothing, the one middle (its fill's) is on. (By the
+// middle alone a long corner down a sharp wedge came out the wrong way round: its verge on the asphalt, K7)
+export function asphaltSide(pts, set, middle) {
+  let sum = 0
+  pts.forEach(([x, z, y], k) => { const n = normalAt(pts, k); sum += set.at(x + n[0] * .5, z + n[1] * .5, y) - set.at(x - n[0] * .5, z - n[1] * .5, y) })
+  const m = pts.length >> 1, n = normalAt(pts, m)
+  return Math.sign(sum) || ((middle[0] - pts[m][0]) * n[0] + (middle[1] - pts[m][1]) * n[1] < 0 ? -1 : 1)
+}
+
+// whether any asphalt lies at (x, z), as the roads are now (L: roads.js; rings: the roundabouts' nodes): for the small
+// roads, which end at its edge (lanemesh.js). L.roadD is 0 all over a road and never less, and counts bridges' decks too;
+// L.beds has only the roads on the ground, so a lane under a bridge is left whole
+export function asphaltOn(L, rings) {
+  const fills = asphaltSet(), { shapes, N: { segs, nodes } } = L.net, at = new Map()
+  for (const sh of Object.values(shapes)) addFills(fills, sh)
+  // (a dead end is cut square, where the distances above go round it: a lane that carries straight on from one starts
+  // at the road, not half its width off, K97. Its place, and the way on past it)
+  for (const s of Object.values(segs)) for (const [nid, P] of [[s.a, s.pts], [s.b, [...s.pts].reverse()]]) at.set(nid, at.has(nid) ? null : P)
+  const ends = []
+  for (const [nid, P] of at) if (P && ['end', 'plain'].includes(nodes[nid]?.kind)) {
+    const [x, z] = P[0], q = P.find(p => Math.hypot(p[0] - x, p[1] - z) > .5)
+    if (q) { const l = Math.hypot(x - q[0], z - q[1]); ends.push([x, z, (x - q[0]) / l, (z - q[1]) / l]) }
+  }
+  const past = (x, z) => ends.some(([ex, ez, dx, dz]) => { const px = x - ex, pz = z - ez, u = px * dx + pz * dz; return u > 0 && u < 6 && Math.abs(px * dz - pz * dx) < 6 })
+  return (x, z) => (L.roadD(x, z) <= 0 && L.beds.distAt(x, z) <= 0 && !past(x, z)) || fills.at(x, z) || rings.some(n => Math.abs(n.x - x) < 12 && Math.hypot(n.x - x, n.z - z) < n.ring.ro)
+}
+
+// A mesh with what lies on the asphalt cut away, along its edge: attrs: [[array, size], …], the first the places; idx.
+// at(x, z, y), near(x0, z0, x1, z1): an asphaltSet's. → { arrays, idx }, or null when nothing was cut
+const DEPTH = 2, LONG = 1.2
+export function cutAway(attrs, idx, { at, near }) {
+  const P = attrs[0][0], n0 = P.length / 3
+  const read = i => { const v = []; for (const [arr, s] of attrs) for (let k = 0; k < s; k++) v.push(arr[i * s + k]); return v }
+  const mix = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t), on = v => at(v[0], v[2], v[1])
+  const extra = [], out = []
+  let cut = false
+  const put = v => (extra.push(v), n0 + extra.length - 1)
+  // (the point where a, off the asphalt, to b, on it, crosses its edge)
+  const edge = (a, b) => { let lo = 0, hi = 1; for (let k = 0; k < 9; k++) { const m = (lo + hi) / 2; if (on(mix(a, b, m))) hi = m; else lo = m } return mix(a, b, lo) }
+  const part = (a, b, c, depth) => {
+    const f = [on(a), on(b), on(c)], ab = mix(a, b, .5), bc = mix(b, c, .5), ca = mix(c, a, .5), n = f[0] + f[1] + f[2]
+    const inner = [ab, bc, ca, mix(ab, c, 1 / 3)].map(on), m = inner.filter(Boolean).length
+    if (n === 3 && m === 4) return
+    if (n || m) {
+      const longest = Math.max(Math.hypot(a[0] - b[0], a[2] - b[2]), Math.hypot(b[0] - c[0], b[2] - c[2]), Math.hypot(c[0] - a[0], c[2] - a[2]))
+      if (depth < DEPTH && (longest > LONG || n === 0 || n === 3)) {
+        part(a, ab, ca, depth + 1); part(ab, b, bc, depth + 1); part(ca, bc, c, depth + 1); part(ab, bc, ca, depth + 1)
+        return
+      }
+      if (n === 3) return
+      if (n) {
+        // (turned so that the odd one out comes first)
+        const k = n === 1 ? f.indexOf(true) : f.indexOf(false), [p, q, r] = [[a, b, c], [b, c, a], [c, a, b]][k]
+        if (n === 2) out.push(put(p), put(edge(p, q)), put(edge(p, r)))
+        else { const x = put(edge(q, p)), y = put(edge(r, p)), qi = put(q), ri = put(r); out.push(x, qi, ri, x, ri, y) }
+        return
+      }
+    }
+    out.push(put(a), put(b), put(c))
+  }
+  for (let i = 0; i < idx.length; i += 3) {
+    const [a, b, c] = [idx[i], idx[i + 1], idx[i + 2]], X = [a, b, c].map(k => P[k * 3]), Z = [a, b, c].map(k => P[k * 3 + 2])
+    if (near(Math.min(...X), Math.min(...Z), Math.max(...X), Math.max(...Z))) {
+      const va = read(a), vb = read(b), vc = read(c), was = extra.length, len = out.length
+      part(va, vb, vc, 0)
+      // (whole after all: as it was)
+      if (extra.length === was + 3 && out.length === len + 3 && extra[was] === va && extra[was + 1] === vb && extra[was + 2] === vc) { extra.length = was; out.length = len } else { cut = true; continue }
+    }
+    out.push(a, b, c)
+  }
+  if (!cut) return null
+  let o = 0
+  const arrays = attrs.map(([arr, s]) => {
+    const A = new Float32Array(arr.length + extra.length * s)
+    A.set(arr)
+    extra.forEach((v, i) => { for (let k = 0; k < s; k++) A[arr.length + i * s + k] = v[o + k] })
+    o += s
+    return A
+  })
+  return { arrays, idx: out }
+}

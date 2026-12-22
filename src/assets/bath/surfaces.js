@@ -230,7 +230,8 @@ export function createBathSurfaces({ size = 512, anisotropy = 4, light = null, p
       const look = seen.rgb.mul(colour).toVar()
       m.colorNode = vec4(outside ? mix(look, vec3(.86, .91, .98), uniforms.snow.mul(.7)) : look, 1)
       m.maskNode = seen.a.greaterThan(.42)
-      m.roughnessNode = float(.52); m.metalnessNode = float(0)
+      // (out there all normals point up and all eyes look level: a shine would turn whole trees white)
+      m.roughnessNode = float(outside ? 1 : .52); m.metalnessNode = float(0); if (outside) m.envMapIntensity = 0
       m.positionNode = S.breeze(sway)
       m.normalNode = cameraViewMatrix.mul(vec4(varying(attribute('normal', 'vec3')), 0)).xyz.normalize()
       m.emissiveNode = look.mul(vec3(1.15, 1.2, .7)).mul(lit).mul(fin.w.mul(.01)).mul(.2)
@@ -252,7 +253,7 @@ export function createBathSurfaces({ size = 512, anisotropy = 4, light = null, p
     },
     // printed things: the sheet of signs (signs.js), lit by the room, or their own light where finish says so
     sign() {
-      const m = new BathMaterial({ side: THREE.DoubleSide }), t = signSheet(), seen = texture(t, uv())
+      const m = new BathMaterial(), t = signSheet(), seen = texture(t, uv())
       own.push(t)
       m.colorNode = vec4(seen.rgb, 1); m.roughnessNode = float(.45); m.emissiveNode = seen.rgb.mul(fin.y.div(255)).mul(1.6)
       return S.dress(m)

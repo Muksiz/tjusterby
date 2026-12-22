@@ -22,6 +22,36 @@ export function towel(m, w, front, back, color, xf = {}, surf = 'wool') {
     return [(u - .5) * w, .012 - Math.max(0, d - .012) - (1 - Math.cos(k * HALF)) * .01, off]
   }, .006), color, xf, surf, { relief: 1.1, scale: .5 })
 }
+// a towel hung on a hook at (x, y, z): gathered there, its folds opening on the way down, a woven stripe near the hem
+function towelOn(m, x, y, z, color, stripe, r) {
+  const a = r.range(0, 6.28), len = r.range(.78, .98), wide = r.range(.3, .37), lean = r.range(-.05, .05), n = 3 + Math.floor(r() * 2)
+  const f = (u, v, out = 0) => {
+    const open = .05 + (wide - .05) * (1 - Math.exp(-v * 4.2)), t = (u - .5) * 2, deep = (.012 + .034 * Math.min(1, v * 2.4)) * (1 - .25 * v), w = u * n * Math.PI * 2 + a
+    // (the middle hangs from the hook, the corners lower)
+    return [x + t * open * .5 + Math.sin(w) * .008 + lean * v, y - v * len - Math.abs(t) * .13 * (1 - v * .55) - .012 * Math.sin(w * .5) * v, z + .012 + deep * (1 + Math.cos(w)) * .72 + out + .02 * v * (1 - t * t)]
+  }
+  m.add(cloth(44, 22, f), color, {}, 'wool', { scale: .45, relief: 1.2 }); m.add(cloth(44, 22, (u, v) => { const p = f(1 - u, v); p[2] -= .006; return p }), color, {}, 'wool', { scale: .45 })
+  for (const [v0, v1] of [[.8, .85], [.87, .885]]) m.add(cloth(44, 2, (u, v) => f(u, v0 + (v1 - v0) * v, .0025)), stripe, {}, 'weave')
+  m.add(new THREE.TorusGeometry(.014, .003, 5, 12), color, { x, y: y - .008, z }, 'weave')
+}
+// a white bathrobe by its loop: collar, sleeves, the belt tied round it
+function robe(m, x, y, z) {
+  const c = 0xf4f0e6, body = (u, v) => { const t = (u - .5) * 2, w = .08 + .19 * (1 - Math.exp(-v * 6)) + .05 * v - .035 * Math.exp(-(((v - .45) / .08) ** 2)); return [x + t * w, y - .02 - v * 1.12 - Math.abs(t) * .07 * (1 - v), z + .02 + .075 * Math.sqrt(Math.max(0, 1 - t * t * .96)) * (.6 + v * .5) + Math.cos(u * 26) * .011 * v] }
+  m.add(cloth(36, 26, body), c, {}, 'wool', { scale: .45, relief: 1.2 }); m.add(cloth(4, 26, (u, v) => [x + (u - .5) * .5 * (.3 + v), y - .06 - v * 1.02, z + .004]), c, {}, 'wool')
+  for (const s of [-1, 1]) {
+    m.add(pipe([[x + s * .12, y - .13, z + .06], [x + s * .235, y - .3, z + .07], [x + s * .27, y - .52, z + .075], [x + s * .262, y - .7, z + .07]], .056, 18, 14), c, {}, 'wool', { scale: .45 }); m.add(new THREE.TorusGeometry(.052, .016, 8, 18).rotateX(HALF), CREAM, { x: x + s * .262, y: y - .69, z: z + .07 }, 'wool')
+    m.add(pipe([[x + s * .03, y - .015, z + .06], [x + s * .085, y - .12, z + .105], [x + s * .045, y - .34, z + .128], [x + s * -.01, y - .5, z + .12]], .021, 18, 8), CREAM, {}, 'wool', { scale: .4 })
+    m.add(pipe([[x, y - .52, z + .125], [x + s * .03, y - .6, z + .14], [x + s * .045, y - .86, z + .135]], .011, 12, 8), CREAM, {}, 'weave')
+  }
+  m.add(cloth(28, 2, (u, v) => { const p = body(u, .44 + v * .045); p[2] += .008; return p }), CREAM, {}, 'weave'); m.add(orb(.024, 2), CREAM, { x, y: y - .52, z: z + .13 }, 'weave')
+}
+// a swimming bag on its two cords, half full
+function bag(m, x, y, z, color) {
+  const g = new THREE.SphereGeometry(.17, 28, 20), Q = g.attributes.position
+  for (let i = 0; i < Q.count; i++) { const h = Q.getY(i) / .17, a = Math.atan2(Q.getZ(i), Q.getX(i)), up = Math.max(0, h), k = 1 - up * up * .55 + (1 + Math.cos(a * 9)) * .05 * up; Q.setXYZ(i, Q.getX(i) * k, h > 0 ? h * .25 : h * .19, Q.getZ(i) * k * .62) }
+  g.computeVertexNormals(); m.add(g, color, { x, y: y - .56, z: z + .06 }, 'weave', { scale: .6 }); m.add(new THREE.TorusGeometry(.075, .014, 8, 22).rotateX(HALF), CREAM, { x, y: y - .335, z: z + .06, sz: .62 }, 'weave')
+  for (const s of [-1, 1]) m.add(pipe([[x, y, z], [x + s * .035, y - .16, z + .03], [x + s * .06, y - .34, z + .06]], .005, 10, 6), CREAM, {}, 'weave')
+}
 // a towel folded and rolled
 const roll = (m, color, xf) => { m.add(new THREE.CylinderGeometry(.055, .055, .32, 16).rotateZ(HALF), color, xf, 'wool', { scale: .5 }); m.add(new THREE.TorusGeometry(.03, .008, 5, 14).rotateY(HALF), color, { ...xf, x: (xf.x ?? 0) + .16 }, 'wool') }
 const folded = (m, n, colors, xf, w = .36, d = .26) => { for (let i = 0; i < n; i++) m.add(soft(w, .05, d, .022), colors[i % colors.length], { ...xf, y: (xf.y ?? 0) + i * .049 }, 'wool', { scale: .6 }) }
@@ -127,6 +157,22 @@ const KINDS = {
     const { w, d } = it, r = rng(5)
     m.add(bevel(w, 2.5, .06, .006), 0xe9dcc6, { z: d / 2 - .03 }, 'plaster'); for (let i = 0; i <= 6; i++) m.add(bevel(.035, 2.46, d - .06, .005), OAK, { x: -w / 2 + w * i / 6, z: -.03 }, W)
     for (const y of [0, .62, 1.18, 1.74, 2.42]) m.add(bevel(w, .035, d - .06, .005), OAK, { y, z: -.03 }, W, { grain: 'x' })
+    // its back, towards the windows: a panel of slats, and a board of cork where everybody pins what they have lost
+    const k = d / 2
+    m.add(bevel(w, .1, .03, .006), OAK_DARK, { z: k + .012 }, W, { grain: 'x' }); m.add(bevel(w, .05, .05, .008), OAK, { y: 1.02, z: k + .02 }, W, { grain: 'x' }); m.add(bevel(w, .04, .07, .008), OAK, { y: 2.46, z: k + .01 }, W, { grain: 'x' })
+    for (let i = 0; i < w / .09; i++) m.add(bevel(.062, .9, .022, .005), i % 7 === 3 ? 0xb98a55 : OAK, { x: -w / 2 + .045 + i * .09, y: .11, z: k + .012 }, W)
+    for (const [x, W2] of [[-2.7, 2.6], [2.4, 3]]) {
+      m.add(bevel(W2, 1.12, .02, .004), 0xb98d5f, { x, y: 1.2, z: k + .01 }, 'soil', { relief: .5, scale: .5, rough: .95 })
+      for (const s of [-1, 1]) { m.add(bevel(.05, 1.2, .035, .006), OAK_DARK, { x: x + s * W2 / 2, y: 1.16, z: k + .016 }, W); m.add(bevel(W2 + .1, .05, .035, .006), OAK_DARK, { x, y: s > 0 ? 2.31 : 1.16, z: k + .016 }, W, { grain: 'x' }) }
+      for (let i = 0; i < W2 * 5; i++) {
+        const a = r.range(.15, .3), b = r.range(.18, .32), px = x - W2 / 2 + .25 + (i + .5) / (W2 * 5) * (W2 - .5) + r.range(-.05, .05), py = 1.32 + (i % 3) * .3 + r.range(-.03, .03), c = [0xfbf7ec, 0xf6e2a4, 0xd4ecea, 0xf3cfc0, 0xfbf7ec][i % 5], turn = r.range(-.07, .07)
+        m.add(slab(a, b, .002), c, { x: px, y: py, z: k + .022 + (i % 4) * .0015, rz: turn }, P, { rough: .85 })
+        for (let q = 0; q < 4; q++) m.add(slab(a * (q === 3 ? .4 : .74), .007, .001), q ? 0x8a9498 : TEAL, { x: px - (q === 3 ? a * .17 : 0), y: py + b * (.74 - q * .16), z: k + .0245 + (i % 4) * .0015, rz: turn }, P, { rough: .9 })
+        m.add(orb(.011, 1), [CORAL, TEAL, 0xf2c14e][i % 3], { x: px, y: py + b * .93, z: k + .032 }, P, gloss)
+      }
+    }
+    // the hall's name over it, on a board that stands on the shelves
+    m.add(bevel(6.52, 1.06, .07, .01), TEAL, { y: 2.57, z: .012 }, P, { rough: .4 })
     // towels to hire, goggles, floats, files
     for (let i = 0; i < 6; i++) for (const y of [.655, 1.215, 1.775]) {
       const x = -w / 2 + w * (i + .5) / 6, k = r()
@@ -135,6 +181,10 @@ const KINDS = {
       else if (k < .8) for (let j = 0; j < 6; j++) m.add(soft(.05, .3, .28, .02), [0xf2c14e, SKY, CORAL][j % 3], { x: x - .3 + j * .09, y, z: -.04, rz: .08 }, P, { rough: .7 })
       else for (let j = 0; j < 3; j++) m.add(turned([[0, 0], [.13, 0], [.15, .22], [.14, .22], [.12, .02], [0, .02]], 24), 0xc59f68, { x: x - .35 + j * .35, y, z: -.04 }, 'wicker')
     }
+  },
+  totem(m, it) { // what the price list hangs on
+    m.add(bevel(it.w, 2.3, .07, .008), OAK, { y: .05, z: 0 }, W); m.add(bevel(it.w + .12, .05, .42, .01), IRON, {}, P, { rough: .4 }); m.add(bevel(it.w + .02, .04, .09, .006), OAK_DARK, { y: 2.35 }, W, { grain: 'x' })
+    m.add(bevel(.9, .22, .02, .004), OAK_DARK, { y: .5, z: .1, rx: -.2 }, W, { grain: 'x' }); m.add(bevel(.9, .015, .09, .004), OAK_DARK, { y: .5, z: .06 }, W, { grain: 'x' }); for (let i = 0; i < 4; i++) for (let k = 0; k < 4; k++) m.add(slab(.15, .21, .002), [0xf7f3e8, 0xdff0ee, 0xf6d9c4, 0xf4e6ae][i], { x: -.33 + i * .22, y: .52, z: .055 + k * .005, rx: -.12 }, P, { rough: .5 })
   },
   gates(m) { // the way to the locker rooms: three readers and their glass leaves, standing open
     for (const z of [1.4, 2.7, 4]) { m.add(soft(1.1, .98, .16, .05), 0xe9ecea, { y: 0, z }, 'sheet', { rough: .28 }); m.add(bevel(1.06, .02, .14, .004), IRON, { y: .98, z }, P, { rough: .2 }); m.lit(slab(.16, .004, .08), 0x7df0b4, { x: -.3, y: 1.001, z }, 1.6); m.add(slab(1.0, .5, .008), 0xcfe8e6, { y: .3, z: z + .085 }, P, { rough: .08 }) }
@@ -195,7 +245,19 @@ const KINDS = {
     for (let i = 0; i < n; i++) m.add(soft(w, .032, d / n - .018, .01), PINE, { y: .43, z: -d / 2 + d / n * (i + .5) }, W, { grain: 'x' }); for (const s of [-1, 1]) { const x = s * (w / 2 - .28); m.add(pipe([[x, .012, -d / 2 + .03], [x, .4, -d / 2 + .05], [x, .42, -d / 2 + .08], [x, .42, d / 2 - .08], [x, .4, d / 2 - .05], [x, .012, d / 2 - .03]], .016, 30, 10), CHROME, {}, B, steel); m.add(rod([x, .012, -d / 2 + .03], [x, .012, d / 2 - .03], .016, 10), CHROME, {}, B, steel) }
     if (/Omk/.test(it.room) && Math.abs(it.z - 15) < .1) { folded(m, 2, [CREAM, SKY], { x: .7, y: .462 }); m.add(soft(.36, .2, .22, .08), [TEAL, CORAL, 0x4a5b73][Math.abs(Math.round(it.x)) % 3], { x: -.6, y: .462, ry: .2 }, 'weave'); m.add(pipe([[-.72, .64, 0], [-.68, .76, 0], [-.52, .76, 0], [-.48, .64, 0]], .009, 14, 8), IRON, {}, 'weave') }
   },
-  hooks(m, it) { m.add(bevel(it.w, .12, .025, .006), OAK, { y: 1.7 }, W, { grain: 'x' }); const r = rng(33); for (let i = 0; i < it.w / .3; i++) { const x = -it.w / 2 + .15 + i * .3; m.add(pipe([[x, 1.77, .02], [x, 1.76, .07], [x, 1.8, .085]], .007, 10, 8), CHROME, {}, B, steel); if (r() < .4) m.at(x, 1.8, .07, 0, () => m.add(cloth(8, 10, (u, v) => { const w = .1 + v * .32; return [(u - .5) * w, -v * .86, .02 + Math.sin(u * 14) * .02 * v + v * .03] }, .008), [0x4a5b73, CORAL, 0x6b7d5c, CREAM][i % 4], {}, 'weave')) } },
+  hooks(m, it) { // what hangs in the corridor: towels by a corner or a loop, a bathrobe now and then, a swimming bag
+    m.add(bevel(it.w, .12, .025, .006), OAK, { y: 1.7 }, W, { grain: 'x' }); m.add(bevel(it.w, .02, .2, .005), OAK, { y: 1.98, z: .09 }, W, { grain: 'x' }); for (let x = -it.w / 2 + .3; x < it.w / 2; x += 1.08) m.add(bevel(.025, .2, .16, .005), OAK_DARK, { x, y: 1.79, z: .08 }, W)
+    const r = rng(33), C = [0x4a5b73, CORAL, 0x6b7d5c, CREAM, SKY, 0xe8c268]
+    for (let i = 0; i < it.w / .3; i++) {
+      const x = -it.w / 2 + .15 + i * .3; m.add(pipe([[x, 1.77, .02], [x, 1.76, .07], [x, 1.8, .085]], .007, 10, 8), CHROME, {}, B, steel)
+      if (i % 5 === 1 || i % 5 === 3) towelOn(m, x, 1.79, .078, C[(i * 5 + 1) % 6], C[(i + 3) % 6], r)
+      else if (i === 7) robe(m, x, 1.79, .085)
+      else if (i === 10 || i === 15) bag(m, x, 1.785, .085, i === 10 ? TEAL : 0x35506b)
+      else if (i % 5 === 0 && i) { m.add(new THREE.TorusGeometry(.045, .004, 6, 18), IRON, { x, y: 1.745, z: .085, sy: 1.4 }, P); for (const s of [-1, 1]) m.add(new THREE.SphereGeometry(.026, 14, 10), 0x4fb3c4, { x: x + s * .034, y: 1.68, z: .095, sz: .5, sy: .75 }, P, { rough: .06 }) }
+    }
+    // shoes on the shelf nobody is meant to use for shoes; caps
+    for (let i = 0; i < 7; i++) if (i % 3) m.add(new THREE.SphereGeometry(.1, 18, 9, 0, Math.PI * 2, 0, HALF), C[i % 6], { x: -it.w / 2 + .6 + i * .78, y: 2, z: .09, sy: .8 }, P, { rough: .4 }); else folded(m, 3, [CREAM, SKY], { x: -it.w / 2 + .6 + i * .78, y: 2, z: .09 }, .3, .17)
+  },
   lockers,
   screen(m, it) { m.block([-it.w / 2, it.w / 2, -it.d / 2, it.d / 2], 0, 2.2, { c: it.room[0] === 'h' ? 0x86b5bb : 0xe9b79c, s: 10, r: .14, v: .16, k: 'bond' }); m.add(bevel(it.w + .04, .04, it.d + .04, .008), OAK, { y: 2.2 }, W, { grain: 'x' }) },
   vanity(m, it) { basinTop(m, it.w, Math.round(it.w / 1.1)); for (const x of [-it.w / 2 + .35, it.w / 2 - .35]) { m.add(new THREE.CylinderGeometry(.04, .04, .19, 18).rotateX(HALF), 0xf1f1ee, { x, y: 1.32, z: -.2 }, P, { rough: .3 }); m.add(pipe([[x, 1.28, -.16], [x, 1.1, -.1], [x + .06, 1, -.12], [x + .02, 1.18, -.26]], .007, 24, 6), IRON) } for (let i = 0; i < 2; i++) { m.add(soft(.4, .05, .34, .02), CORAL, { x: -.5 + i, y: .47, z: .62 }, 'weave'); m.add(drum(.018, .018, .45, 10), CHROME, { x: -.5 + i, y: .02, z: .62 }, B, steel); m.add(turned([[0, 0], [.17, 0], [.17, .01], [.03, .025]], 28), CHROME, { x: -.5 + i, z: .62 }, B, steel) } },

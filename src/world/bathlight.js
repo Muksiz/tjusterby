@@ -4,7 +4,7 @@
 // Two kinds of light, each a colour and a direction: the open sky's, through windows and skylights, which the game fades
 // with the hour and the weather, and the lamps', which burn brighter at dusk (always on where there is no window).
 // No DOM, no three.js.
-import { ROOMS, ROOM_IDS, POOLS, SPIRAL, TOP, UP } from './bathplan.js'
+import { ROOMS, ROOM_IDS, POOLS, SPIRAL, TOP, UP, WAYS, roomAt } from './bathplan.js'
 import { inside, nearestOn } from './bathshapes.js'
 
 // metres between the probes, along and up
@@ -104,11 +104,73 @@ export function glimmer() {
   return out
 }
 // How bright it is somewhere, for the eye to get used to: [the sky's, the lamps'], from the unpacked light
+// (between the eight probes round it, as the shader does: the nearest one alone goes in jumps. Every frame: no garbage)
 export function brightAt(light, id, x, y, z, out) {
-  const { box, n } = LIGHT_ROOMS[id], p = [x, y, z].map((v, k) => Math.round(clamp((v - box[k * 2]) / (box[k * 2 + 1] - box[k * 2]), 0, 1) * (n[k] - 1))), i = probeIndex(id, ...p) * 4
-  const lum = a => ((a[i] * .25) ** 2 + (a[i + 1] * .35) ** 2 + (a[i + 2] * .2) ** 2) / 52000
-  out[0] = lum(light.sky) * LIGHT_TOP.sky * 4.7; out[1] = lum(light.lamps) * LIGHT_TOP.lamps * 4.7
+  const { box, n } = LIGHT_ROOMS[id], along = (v, k) => clamp((v - box[k * 2]) / (box[k * 2 + 1] - box[k * 2]), 0, 1) * (n[k] - 1), a = along(x, 0), b = along(y, 1), c = along(z, 2)
+  const i = Math.min(Math.floor(a), Math.max(0, n[0] - 2)), j = Math.min(Math.floor(b), Math.max(0, n[1] - 2)), k = Math.min(Math.floor(c), Math.max(0, n[2] - 2))
+  out[0] = out[1] = 0
+  for (let q = 0; q < 8; q++) {
+    const w = (q & 1 ? a - i : 1 - a + i) * (q & 2 ? b - j : 1 - b + j) * (q & 4 ? c - k : 1 - c + k)
+    if (w <= 0) continue
+    const at = probeIndex(id, i + (q & 1), j + (q >> 1 & 1), k + (q >> 2)) * 4
+    out[0] += w * lum(light.sky, at) * LIGHT_TOP.sky * 4.7; out[1] += w * lum(light.lamps, at) * LIGHT_TOP.lamps * 4.7
+  }
   return out
+}
+const lum = (a, i) => ((a[i] * .25) ** 2 + (a[i + 1] * .35) ** 2 + (a[i + 2] * .2) ** 2) / 52000
+
+// What the eye gets used to at (x, y, z), so that nobody is dazzled in a doorway: between what falls on it there and the
+// room's own middling light (a dim corner does not burn out the rest of the room), and within some metres of a way through
+// more and more of the next room's, until in the doorway it is the same from both sides. day: the open sky's strength,
+// lamps: the lamps' (each room burns its own share of them)
+// (a brighter room from farther off than a darker one, and it counts for more: it is light that dazzles)
+const ADAPT = 5, DAZZLE = 9, GLARE = .7, FLOOR = .02
+const between = (a, b) => { const u = Math.exp(a * GLARE), v = Math.exp(b * GLARE); return (a * u + b * v) / (u + v) } // (of two lights, in logarithms)
+const middling = new WeakMap()
+function roomLight(light, id) {
+  let all = middling.get(light)
+  if (!all) middling.set(light, all = {})
+  if (all[id]) return all[id]
+  const [x0, x1, z0, z1] = ROOMS[id].box, v = [0, 0], sum = [0, 0]
+  for (let i = 1; i < 6; i++) for (let j = 1; j < 6; j++) { brightAt(light, id, x0 + (x1 - x0) * i / 6, ROOMS[id].y + 1.6, z0 + (z1 - z0) * j / 6, v); sum[0] += v[0] / 25; sum[1] += v[1] / 25 }
+  return all[id] = sum
+}
+const _b = [0, 0], _near = [], EVERY = [...new Set(Object.values(WAYS).flat())]
+export function eyeLight(light, x, y, z, day, lamps, last = 'aula') {
+  // (a room the eye is not in: by its nearest place)
+  const shine = id => {
+    const on = Math.max(lamps, ROOMS[id].always) * 2.6, m = roomLight(light, id)
+    brightAt(light, id, x, y, z, _b)
+    return between(Math.log(FLOOR + _b[0] * day + _b[1] * on), Math.log(FLOOR + m[0] * day + m[1] * on))
+  }
+  const here = roomAt(x, z, y - 1)?.id
+  if (!here) { // (in the thickness of a wall: as in its doorway)
+    for (const { see, box, y: low, a, b } of EVERY) if (!see && x > box[0] - .5 && x < box[1] + .5 && z > box[2] - .5 && z < box[3] + .5 && Math.abs(low + 1.6 - y) < 2.5) return Math.exp(between(shine(a), shine(b))) - FLOOR
+    return Math.exp(shine(last)) - FLOOR
+  }
+  const own = shine(here)
+  let all = Math.exp(own * GLARE), sum = own * all
+  _near.length = 0
+  for (const p of WAYS[here]) {
+    if (p.see) continue
+    const [x0, x1, z0, z1] = p.box, d = Math.hypot(x - clamp(x, x0, x1), z - clamp(z, z0, z1), y - clamp(y, p.y, p.y + p.h))
+    if (d >= DAZZLE) continue
+    const next = shine(p.a === here ? p.b : p.a), t = 1 - d / (ADAPT + (DAZZLE - ADAPT) * clamp(next - own, 0, 1))
+    if (t > 0) _near.push(next, t * t * (3 - 2 * t))
+  }
+  // (in one doorway the others do not count: it is the same as from the other side)
+  for (let i = 0; i < _near.length; i += 2) {
+    let w = _near[i + 1]
+    for (let k = 1; k < _near.length; k += 2) if (k !== i + 1) w *= 1 - _near[k]
+    w *= Math.exp(_near[i] * GLARE); sum += w * _near[i]; all += w
+  }
+  return Math.exp(sum / all) - FLOOR
+}
+
+// The exposure after dt more seconds of `shine` on the eye. In stops, as an eye does it, and never more than two of them a second
+export function eyeAdapt(exposure, shine, dt) {
+  const wanted = Math.log2(clamp(1.24 / (.1 + shine) ** .72, .58, 3)), used = Math.log2(exposure)
+  return 2 ** (dt === Infinity ? wanted : used + clamp((wanted - used) * (1 - Math.exp(-dt * 3)), -2 * dt, 2 * dt))
 }
 
 // ---------- what shines ----------

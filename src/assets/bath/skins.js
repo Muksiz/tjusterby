@@ -70,7 +70,7 @@ export const ROOM_SKINS = {
   spiral: { floor: t(0xdcefe8, 5, .14, .14, 'penny'), wall: t(0xcdf0e4, 10, .16, .08, 'bond'), ceil: p(0xf3f8f3, 'plaster', .8), trim: t(0xbfe2d5, 10, .14, .08) },
   lykta: { floor: p(0xd9b483, 'wood', .4), wall: p(0xf6f2e6, 'plain', .6), ceil: p(0xe0bd8c, 'wood', .5), trim: PINE },
   manet: { floor: t(0xbfe2f0, 20, .16, .2, 'hex'), wall: t(0x4a9fd2, 15, .14, .45, 'scale'), ceil: p(0x2f6fa8, 'plain', .6), trim: t(0x9fdcf2, 10, .16, .12) },
-  grotta: { floor: t(0xc97f52, 10, .24, .4, 'hex'), wall: t(0xd08a5a, 5, .24, .4, 'penny'), ceil: t(0xc67c4e, 5, .3, .35), trim: t(0xe2a673, 5, .2, .3) },
+  grotta: { floor: t(0xc97f52, 10, .24, .4, 'hex'), wall: t(0xd08a5a, 5, .24, .4, 'penny'), ceil: t(0xc67c4e, 5, .55, .35), trim: t(0xe2a673, 5, .2, .3) },
   blakalla: { floor: t(0x7fdadd, 5, .12, .16), wall: t(0x86dee0, 5, .13, .14), ceil: t(0x9be4e4, 10, .2, .08), trim: t(0x4fc3cb, 5, .12, .2) },
   vita: { floor: t(0xf4f6f3, 10, .1, .03), wall: t(0xf6f8f5, 10, .1, .03), ceil: p(0xfafbf8, 'plain', .5), trim: t(0xf4f6f3, 10, .1, .03) },
   neon: { floor: t(0x4a63d2, 5, .12, .22), wall: t(0x5672dc, 5, .13, .22), ceil: p(0x4c66cc, 'plain', .5), trim: t(0xf27db4, 5, .14, .15) },

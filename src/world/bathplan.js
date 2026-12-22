@@ -285,6 +285,7 @@ const HALF = Math.PI / 2
 { // the aula
   put('aula', 'desk', 5, 17.6, 0, { w: 9, d: 1.1 })
   put('aula', 'deskback', 5, 21.4, 0, { w: 9, d: .5 })
+  put('aula', 'totem', 11.99, 20.2, -HALF, { w: 1.1, d: .16 })
   put('aula', 'gates', -4.4, 22.4, 0, { free: true })
   put('aula', 'sofa', -4.9, 17.2, HALF, { w: 4.6, d: 1.15 })
   put('aula', 'sofa', -1.4, 13.3, 0, { w: 3.4, d: 1.15 })
@@ -671,7 +672,7 @@ function openingIn(p, m, eye) {
   _r[0] = x0; _r[1] = x1; _r[2] = y0; _r[3] = y1
   return true
 }
-const WAYS = Object.fromEntries(ROOM_IDS.map(id => [id, portalsOf(id)]))
+export const WAYS = Object.fromEntries(ROOM_IDS.map(id => [id, portalsOf(id)]))
 // (the lantern stands over the hole its stair comes up through)
 const HOLE = { box: [SPIRAL.x - 3.3, SPIRAL.x + 3.3, SPIRAL.z - 3.3, SPIRAL.z + 3.3], y: 5, h: .6, floor: 5, a: 'spiral', b: 'lykta' }
 WAYS.spiral.push(HOLE); WAYS.lykta.push(HOLE)

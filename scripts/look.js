@@ -124,12 +124,13 @@ async function serve() {
     await page.addInitScript(([quality, renderer]) => { localStorage.clear(); localStorage.setItem('tjusterby-3d-prefs', JSON.stringify({ debug: false, autoFollow: false, quality, renderer, time: 'day', season: 'summer', weather: 'clear' })) }, [world.quality, world.renderer])
     await page.goto(`${base}?dev&nobudget`)
     const t0 = Date.now()
-    let stage = ''
+    let stage = '', moved = t0
     while (!(await page.evaluate(() => !!window.__world?.lookFrom && !!document.querySelector('#loader')?.hidden).catch(() => false))) {
-      if (Date.now() - t0 > (world.software ? 300e3 : 90e3)) throw new Error('the game never finished loading')
+      // (a busy machine loads slowly: it is given up only when it stands still)
+      if (Date.now() - moved > (world.software ? 300e3 : 90e3)) throw new Error('the game never finished loading')
       if ([...messages.keys()].some(k => k.startsWith('error: SyntaxError') || k.includes('500 (Internal'))) throw new Error('the game does not load')
       const now = await page.evaluate(() => document.querySelector('#loader')?.innerText.replace(/\s+/g, ' ')).catch(() => '')
-      if (now !== stage) console.log(`${Date.now() - t0} ms: ${stage = now}`)
+      if (now !== stage) { moved = Date.now(); console.log(`${moved - t0} ms: ${stage = now}`) }
       await sleep(200)
     }
     // (the map only: every panel, chip and label hidden)

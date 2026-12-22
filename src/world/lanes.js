@@ -122,12 +122,40 @@ export function ribbons(list, height) {
 }
 
 // The quads of idx (ribbons) not on a road of the game's (under: a flag a vertex, set where one is), written into out:
-// a quad is left out where both its ends are on one. Returns how many indices were written
+// a quad is left out where all of it is on one. Returns how many indices were written
 export function offRoads(idx, under, out) {
   let n = 0
   for (let k = 0; k < idx.length; k += 6) {
-    if (under[idx[k]] && under[idx[k + 2]]) continue
+    if (under[idx[k]] && under[idx[k + 1]] && under[idx[k + 2]] && under[idx[k + 4]]) continue
     for (let m = 0; m < 6; m++) out[n++] = idx[k + m]
   }
   return n
+}
+
+// Ribbons ended at the asphalt's edge: a vertex on a road (under) next to one that is not, along the lane, is moved back
+// to where the lane meets the road (on(x, z)). pos0, uv0: as ribbons made them; written into pos and uv (y left alone).
+export function toEdge({ pos: pos0, uv: uv0, idx }, under, on, pos, uv) {
+  const n = under.length, ends = Array.from({ length: n }, () => [])
+  const link = (a, b) => { ends[a].push(b); ends[b].push(a) }
+  for (let k = 0; k < idx.length; k += 6) { link(idx[k], idx[k + 2]); link(idx[k + 1], idx[k + 4]) }
+  const moved = new Uint8Array(n)
+  for (let v = 0; v < n; v++) {
+    pos[v * 3] = pos0[v * 3]; pos[v * 3 + 2] = pos0[v * 3 + 2]; uv[v * 2] = uv0[v * 2]; uv[v * 2 + 1] = uv0[v * 2 + 1]
+    if (!under[v]) continue
+    const o = ends[v].find(e => !under[e])
+    if (o === undefined) continue
+    const at = t => [0, 2].map(c => pos0[o * 3 + c] + (pos0[v * 3 + c] - pos0[o * 3 + c]) * t)
+    let lo = 0, hi = 1
+    for (let k = 0; k < 8; k++) { const m = (lo + hi) / 2; if (on(...at(m))) hi = m; else lo = m }
+    const [x, z] = at(hi)
+    pos[v * 3] = x; pos[v * 3 + 2] = z
+    uv[v * 2 + 1] = uv0[o * 2 + 1] + (uv0[v * 2 + 1] - uv0[o * 2 + 1]) * hi
+    moved[v] = 1
+  }
+  // (one further in, beside a lane's other side still off the road where it meets it at a slant: at the same place)
+  for (let v = 0; v < n; v++) if (under[v] && !moved[v]) {
+    const o = ends[v].find(e => moved[e])
+    if (o === undefined) continue
+    pos[v * 3] = pos[o * 3]; pos[v * 3 + 2] = pos[o * 3 + 2]; uv[v * 2 + 1] = uv[o * 2 + 1]
+  }
 }

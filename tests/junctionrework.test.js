@@ -1,0 +1,82 @@
+// The junctions laid out anew by hand in the map editor's file (src/world/mapedits.json) on the main map: every edit
+// finds what it changes, the roads left are whole, and the K108 ramp clears the road it goes over.
+import './canvas-stub.js'
+import { test, expect, describe, beforeAll, afterAll } from 'bun:test'
+import { readFileSync } from 'node:fs'
+import { buildMain, restoreMap } from './mainmap.js'
+import { cloneNet, segsAt } from '../src/world/roadgraph.js'
+import { tuneNet } from '../src/world/junctiontune.js'
+import { editNet, editHouses, editLanes, nodeNear } from '../src/world/mapedit.js'
+import { segShape } from '../src/world/roadgeom.js'
+import { asphaltOn, asphaltSet, addFills, addRoad } from '../src/world/onasphalt.js'
+import { laneList } from '../src/world/lanes.js'
+
+const file = f => JSON.parse(readFileSync(new URL('../public/map/main/' + f, import.meta.url), 'utf8'))
+
+test('every edit in the file finds what it changes, and no road is left without its nodes', () => {
+  const N = cloneNet(file('roads.json'))
+  tuneNet(N, 'main')
+  expect(editNet(N, 'main')).toEqual([])
+  expect(editHouses(file('houses.json'), 'main')).toEqual([])
+  expect(editLanes(laneList(file('lanes.json')), 'main')).toEqual([])
+  for (const s of Object.values(N.segs)) for (const [nid, p] of [[s.a, s.pts[0]], [s.b, s.pts.at(-1)]]) {
+    const n = N.nodes[nid]
+    expect(n).toBeTruthy()
+    if (n.kind === 'plain') expect(Math.hypot(n.x - p[0], n.z - p[1])).toBeLessThan(.05)
+  }
+  for (const n of Object.values(N.nodes)) expect(segsAt(N, n.id).length).toBeGreaterThan(0)
+})
+
+describe('on the map as built', () => {
+  let N, L
+  beforeAll(() => { ({ N, L } = buildMain()) })
+  afterAll(() => restoreMap())
+  const arms = p => segsAt(N, nodeNear(N, p, 4)?.id).length
+
+  test('K108: the ramp goes over Helsingforsvägen with room for a truck, and down no steeper than it must', () => {
+    const ramp = Object.values(N.segs).find(s => s.type === 'ramp' && s.pts.some(p => Math.hypot(p[0] - 1123.6, p[1] - 653) < 3))
+    const over = ramp.pts.reduce((b, p) => Math.abs(p[1] - 650.4) < Math.abs(b[1] - 650.4) ? p : b)
+    const main = Object.values(N.segs).filter(s => s.street === 'Helsingforsvägen').flatMap(s => s.pts).reduce((b, p) => Math.hypot(p[0] - over[0], p[1] - over[1]) < Math.hypot(b[0] - over[0], b[1] - over[1]) ? p : b)
+    expect(over[2] - main[2]).toBeGreaterThan(5.4)
+    const P = ramp.pts, s = [0]
+    for (let i = 1; i < P.length; i++) s.push(s[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]))
+    for (let i = 0; i < P.length; i++) { const j = s.findIndex(v => v > s[i] + 6); if (j > 0) expect(Math.abs(P[j][2] - P[i][2]) / (s[j] - s[i])).toBeLessThan(.15) }
+    expect(N.nodes[ramp.b].kind === 'merge' || N.nodes[ramp.a].kind === 'merge').toBe(true)
+  })
+  test('K36 a crossing of four, Grönkullavägen at a junction of its own; K157 and K23 four roads in one', () => {
+    expect(arms([-131.45, 1471.33])).toBe(4)
+    expect(arms([-139.5, 1448])).toBe(3)
+    expect(arms([1984.5, 1677.5])).toBe(4)
+    expect(arms([2700.5, 527.8])).toBe(4)
+    expect(arms([557.5, 317])).toBe(3)
+  })
+  test('small roads stop at the asphalt: it is found on a road and in a junction, not beside one nor under a bridge', () => {
+    const on = asphaltOn(L, [])
+    // (a lane's end by K55, two units off the road's middle)
+    expect(on(2941.46, 962.63)).toBe(true)
+    expect(on(2946.89, 972.01)).toBe(false)
+    // (Haxvägen's dead end, K97: asphalt up to it, none past it, where a lane carries on)
+    expect(on(1012.6, 132.8)).toBe(true)
+    expect(on(1009.9, 128.6)).toBe(false)
+    // every road on the ground is asphalt down its middle; under a deck well over the ground, not by the deck
+    let ground = 0, decks = 0
+    for (const s of Object.values(N.segs)) for (const [x, z, y] of s.pts) {
+      if (L.beds.distAt(x, z) <= 0) { ground++; if (!on(x, z)) throw new Error(`no asphalt at ${x}, ${z}`) }
+      else if (y - L.height(x, z) > 4 && !on(x, z)) decks++
+    }
+    expect(ground).toBeGreaterThan(1000)
+    expect(decks).toBeGreaterThan(20)
+  })
+  test('no hairline of ground between a mouth and the road it opens on where that road bends (K7)', () => {
+    const set = asphaltSet()
+    for (const p of [[1855.2, 331.27], [1862.55, 328.07], [1865.43, 353.38]]) {
+      const n = nodeNear(N, p, 2)
+      addFills(set, L.net.shapes[n.id])
+      for (const s of segsAt(N, n.id)) addRoad(set, segShape(N, s.id, L.net.shapes).S)
+    }
+    const holes = []
+    for (let x = 1846; x < 1870; x += .06) for (let z = 318; z < 345; z += .06)
+      if (!set.at(x, z) && set.at(x - .5, z) && set.at(x + .5, z) && set.at(x, z - .5) && set.at(x, z + .5)) holes.push([x, z])
+    expect(holes).toEqual([])
+  })
+})

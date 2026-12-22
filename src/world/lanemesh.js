@@ -4,7 +4,7 @@ import * as THREE from 'three/webgpu'
 import { positionLocal, cameraPosition } from 'three/tsl'
 import { standardMat } from './material.js'
 import { laneTile } from './lanetex.js'
-import { squaresOf, ribbons, offRoads } from './lanes.js'
+import { squaresOf, ribbons, offRoads, toEdge } from './lanes.js'
 
 // (drawn this share of the way to the camera: the same place on screen, but the ground, coarser far off, doesn't come
 // through it)
@@ -28,14 +28,17 @@ export function laneMaterial() {
   return m
 }
 
-// lanes: lanes.js laneList; height(x, z): the ground as drawn; on(x, z): a road is there (no lane drawn over it)
-export function buildLanes(scene, lanes, { height, on }) {
+// lanes: lanes.js laneList; height(x, z): the ground as drawn; asphalt(): on(x, z), whether a road's or
+// a junction's asphalt is there as they are now (no lane drawn over it: it ends at the edge)
+export function buildLanes(scene, lanes, { height, asphalt }) {
   const group = new THREE.Group()
   group.name = 'lanes'
-  const mat = laneMaterial(), squares = []
+  const mat = laneMaterial(), squares = [], on = asphalt()
   for (const [key, list] of squaresOf(lanes)) {
-    const { pos, uv, idx, lift } = ribbons(list, height)
+    const made = ribbons(list, height), { idx, lift } = made, pos = made.pos.slice(), uv = made.uv.slice()
     const under = Uint8Array.from(lift, (_, v) => on(pos[v * 3], pos[v * 3 + 2]) ? 1 : 0)
+    toEdge(made, under, on, pos, uv)
+    for (let v = 0; v < lift.length; v++) if (under[v]) pos[v * 3 + 1] = height(pos[v * 3], pos[v * 3 + 2]) + lift[v]
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
@@ -50,7 +53,7 @@ export function buildLanes(scene, lanes, { height, on }) {
     m.name = 'lanes ' + key
     group.add(m)
     g.computeBoundingBox()
-    squares.push({ g, idx, lift, under })
+    squares.push({ g, made, idx, lift, under })
   }
   scene.add(group)
   return {
@@ -58,20 +61,18 @@ export function buildLanes(scene, lanes, { height, on }) {
     // what lies in the box laid on the ground again, and kept off the roads as they are now (a road built, or Hammars
     // going under): only the vertices there
     refresh(x0, z0, x1, z1) {
-      for (const { g, idx, lift, under } of squares) {
+      const on = asphalt()
+      for (const { g, made, idx, lift, under } of squares) {
         const B = g.boundingBox
         if (B.max.x < x0 || B.min.x > x1 || B.max.z < z0 || B.min.z > z1) continue
         const P = g.attributes.position, pos = P.array
+        const inBox = v => { const x = made.pos[v * 3], z = made.pos[v * 3 + 2]; return x >= x0 && x <= x1 && z >= z0 && z <= z1 }
         let changed = false
-        for (let v = 0; v < lift.length; v++) {
-          const x = pos[v * 3], z = pos[v * 3 + 2]
-          if (x < x0 || x > x1 || z < z0 || z > z1) continue
-          pos[v * 3 + 1] = height(x, z) + lift[v]
-          under[v] = on(x, z) ? 1 : 0
-          changed = true
-        }
+        for (let v = 0; v < lift.length; v++) if (inBox(v)) { under[v] = on(made.pos[v * 3], made.pos[v * 3 + 2]) ? 1 : 0; changed = true }
         if (!changed) continue
-        P.needsUpdate = true
+        toEdge(made, under, on, pos, g.attributes.uv.array)
+        for (let v = 0; v < lift.length; v++) if (inBox(v)) pos[v * 3 + 1] = height(pos[v * 3], pos[v * 3 + 2]) + lift[v]
+        P.needsUpdate = g.attributes.uv.needsUpdate = true
         g.setDrawRange(0, offRoads(idx, under, g.index.array))
         g.index.needsUpdate = true
         g.computeBoundingSphere()

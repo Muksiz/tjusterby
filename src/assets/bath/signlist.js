@@ -68,7 +68,7 @@ function map(room, x, y, z, w, ry, [px, pz]) {
   const s = w / MAP.w, u = (MAP.x(px) - MAP.w / 2) * s, v = (MAP.h / 2 - MAP.z(pz)) * s
   hang(room, 'prick', x + (u * Math.cos(ry)) + Math.sin(ry) * .01, y + v, z - u * Math.sin(ry) + Math.cos(ry) * .01, w * .052, ry)
 }
-hang('aula', 'namn', 5, UP + 3.1, 21.66 + .012 - .3, 6.4, S, { lit: .5 }); hang('aula', 'kassa', 5, UP + .55, 17.02, 1.9, S); hang('aula', 'strax', 6.2, UP + 1.18, 17.32, .3, S)
+hang('aula', 'namn', 5, UP + 3.1, 21.66 + .012 - .3, 6.4, S, { lit: .5 }); hang('aula', 'namn', 5, UP + 3.1, 21.45 + .012, 6.4, N, { lit: .5 }); hang('aula', 'kassa', 5, UP + .55, 17.02, 1.9, S); hang('aula', 'strax', 6.2, UP + 1.18, 17.32, .3, S)
 hang('aula', 'priser', 11.94, UP + 1.55, 20.2, .95, -H); hang('aula', 'omk', -6 + IN, UP + 3.05, 25.75, 2.2, H); map('aula', -6 + IN * 2, UP + 3.25, 15.4, 6.2, H, [17, 27]); map('aula', 15.6, UP + 1.42, 6.44, 2.4, N, [15.6, 6]); map('aula', 15.6, UP + 1.42, 6.36, 2.4, S, [15.6, 6])
 map('hall', -28, 2.15, -IN * 2, 4.4, S, [-28, -1]); map('labyrint', -110.4, 2.1, -62 + IN * 2, 3, N, [-104.6, -45]); map('dom', -52 - IN * 2, 2.1, -52, 3, -H, [-54, -52]); map('skymning', 97.2 + 4.6, 2.1, -39 + IN * 2, 3, N, [101.8, -37]); map('kanal', -6.8 + IN * 2, 2.1, -83.0 - 5.9, 2.1, H, [-5, -88.4]); map('lutande', -52 - IN * 2, 2.3, 7.2, 3, -H, [-53.5, 7.2])
 hang('aula', 'meny', 38.8, UP + 1.98, 26.02, 1.35, S); hang('aula', 'kafe', 33, UP + 3.5, 27.96, 3.4, S)

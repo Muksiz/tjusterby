@@ -25,7 +25,7 @@ import { layAll, parksOn, tuckRingArms } from '../src/world/lots.js'
 import { roadLand } from '../src/world/roadland.js'
 import { levelJunctions } from '../src/world/junctiongrade.js'
 import { tuneNet, movedPlaces } from '../src/world/junctiontune.js'
-import { editNet, editHouses } from '../src/world/mapedit.js'
+import { editNet, editHouses, editLanes } from '../src/world/mapedit.js'
 import { clearOfMotorway, reroute, strandedLanes } from '../src/world/roadclear.js'
 import { levelPads, padsOf } from '../src/world/level.js'
 import { homesteadPads } from '../src/world/homestead.js'
@@ -133,7 +133,9 @@ export function buildMain({ actions = [] } = {}) {
   roadSurface(L)
   const cutNames = new Set(cuts.flatMap(c => c.names))
   const cutIds = new Set(L.roads.filter(r => cutNames.has(r.name)).map(r => r.id))
-  const allLanes = laneList(file(meta.lanes, f => JSON.parse(readFileSync(f, 'utf8')))), stranded = strandedLanes(allLanes, rerouted)
+  const allLanes = laneList(file(meta.lanes, f => JSON.parse(readFileSync(f, 'utf8'))))
+  editLanes(allLanes, 'main')
+  const stranded = strandedLanes(allLanes, rerouted)
   const lanes = allLanes.filter(l => !stranded.includes(l))
   L.laneD = laneIndex(clipLanes(oldTownLanes(lanes, CATHEDRAL_HILL))).dist
   // (what world/vehicles.js reads besides: the runway's height, and the fields: none here)

@@ -4,7 +4,7 @@ import * as THREE from 'three/webgpu'
 import { SLIDE_LINE } from '../../world/bathplan.js'
 import { rng } from '../../world/geo.js'
 import { ROOM_SKINS } from './skins.js'
-import { bevel, cloth, drum, orb, pipe, ring, rod, slab, soft, turned } from '../home/pieces.js'
+import { bevel, cloth, drum, orb, pipe, ring, rod, slab, smooth, soft, turned } from '../home/pieces.js'
 
 const HALF = Math.PI / 2, P = 'plain', W = 'wood', B = 'brushed'
 const CHROME = 0xd6dbde, steel = { rough: .14, metal: .95 }, gloss = { rough: .12 }, IRON = 0x2b2f32, WHITE = 0xf6f5f0, OAK = 0xc4965f, TEAL = 0x1f7f86, CORAL = 0xe07a5f, SUN = 0xf2c14e, CREAM = 0xefe7d8, PINE = 0xd8a869
@@ -61,8 +61,15 @@ export const POOLSIDE = {
   trough(m, { w, d }) { // where a high pool runs out over its deck: a stone lip either side, tiles under the water
     const t = tile(0xf4efe4, 10, 'grid', .2, .08); for (const s of [-1, 1]) m.add(soft(.16, .2, d, .04), 0xf4efe4, { x: s * (w / 2 + .06), y: -.06 }, 'stone', { rough: .4 }); m.block([-w / 2, w / 2, -d / 2, d / 2], -.4, -.1, t, 'nsu')
   },
-  fallrock(m) { // the spring of the high pool: stones stacked, plants in between (tropic.js)
-    const r = rng(31); for (let i = 0; i < 19; i++) { const a = r.range(-2.6, 2.6), d = r.range(.2, 1.7), s = r.range(.35, .8) * (1.25 - d * .3), g = new THREE.IcosahedronGeometry(s, 3), Q = g.attributes.position; for (let k = 0; k < Q.count; k++) { const x = Q.getX(k), y = Q.getY(k), z = Q.getZ(k), n = 1 + .16 * Math.sin(x * 5 + i * 3) * Math.cos(z * 6 + i) + .06 * Math.sin(y * 17 + x * 9); Q.setXYZ(k, x * n * 1.2, y * n * .78, z * n) } g.computeVertexNormals(); m.add(g, [0x9a958a, 0x8b8a83, 0xa8a090][i % 3], { x: Math.sin(a) * d * 1.1, y: Math.max(.1, 1.5 - d * .95) * r.range(.5, 1.1), z: Math.cos(a) * d * .7, ry: r.range(0, 6) }, 'stone', { rough: .7 }) }
+  fallrock(m) { // the spring of the high pool: worn stones stacked, moss on what lies level, plants in between (tropic.js)
+    const r = rng(31), bump = (x, y, z, i) => 1 + .15 * Math.sin(x * 3.1 + i * 3) * Math.cos(z * 3.7 + i) + .09 * Math.sin(y * 6 + x * 4 + i) + .035 * Math.sin(x * 13 + z * 9 + i) * Math.sin(y * 11 - z * 6) + .014 * Math.sin(y * 34 + Math.sin(x * 9) * 2)
+    for (let i = 0; i < 19; i++) {
+      const a = r.range(-2.6, 2.6), d = r.range(.2, 1.7), s = r.range(.35, .8) * (1.25 - d * .3), g = new THREE.IcosahedronGeometry(1, 7), Q = g.attributes.position, pos = []
+      // (flattened where a stone has split, but round at its edges)
+      for (let k = 0; k < Q.count; k++) { const x = Q.getX(k), y = Q.getY(k), z = Q.getZ(k), n = bump(x, y, z, i) * (1 - .24 * Math.max(0, x * Math.cos(i * 2.1) + z * Math.sin(i * 2.1) - .45)); pos.push(x * n * 1.2 * s, y * n * .78 * s, z * n * s) }
+      const rock = [0x9a958a, 0x8b8a83, 0xa8a090][i % 3]
+      m.add(smooth(pos), rock, { x: Math.sin(a) * d * 1.1, y: Math.max(.1, 1.5 - d * .95) * r.range(.5, 1.1), z: Math.cos(a) * d * .7, ry: r.range(0, 6) }, 'stone', { rough: .8, relief: 1.3, tint: i % 4 ? [0x71804f, s * .38, s * .8] : null })
+    }
   },
   ladder(m) { for (const s of [-1, 1]) { chrome(m, [[s * .25, .02, .62], [s * .25, .72, .56], [s * .25, .88, .36], [s * .25, .84, .1], [s * .25, .55, -.1], [s * .25, -.3, -.14], [s * .25, -1.35, -.14], [s * .25, -1.4, -.04]], .02, 60); foot(m, s * .25, 0, .62) } for (let i = 0; i < 4; i++) { m.add(bevel(.48, .025, .09, .008), CHROME, { y: -.32 - i * .29, z: -.14 }, B, steel); for (let k = 0; k < 4; k++) m.add(bevel(.42, .004, .008, .001), 0x8d989c, { y: -.295 - i * .29, z: -.17 + k * .02 }) } },
   rail(m) { // chrome, down the steps into the water
@@ -108,8 +115,14 @@ export const POOLSIDE = {
     for (let i = 0; i < N; i++) { const a = -W2 + W2 * 2 * i / N, b = -W2 + W2 * 2 * (i + 1) / N, q = [F(a, top(a), -.18), F(b, top(b), -.18), F(b, top(b), .18), F(a, top(a), .18)]; if (it.up) q.reverse(); m.quad(...q, t.trim) }
   },
   pilaster(m, it) { const t = tile(0x6f8ae8, 5, 'grid', .13, .22); m.block([-it.w / 2, it.w / 2, -it.d / 2, it.d / 2], 0, 4.1, t, 'nsew'); m.block([-it.w / 2 - .05, it.w / 2 + .05, -it.d / 2 - .05, it.d / 2 + .05], 0, .3, tile(0xf27db4, 5, 'grid', .14, .15), 'nsewu') },
-  icelantern(m, it) { // blocks of glass, a light in the middle
-    const r = rng(Math.round(it.x + it.z)); for (let i = 0; i < 11; i++) { const a = i / 11 * 6.28 * 2, y = Math.floor(i / 6) * .34; m.add(bevel(.24, .3, .2, .02), 0xd4ecf7, { x: Math.cos(a) * (.42 - y * .3), y, z: Math.sin(a) * (.42 - y * .3), ry: -a + r.range(-.2, .2) }, P, { rough: .06 }) } m.lit(orb(.2, 3), 0xd9f2ff, { y: .5 }, 3)
+  icelantern(m, it) { // a snow lantern: balls of ice stacked in rings that lean inwards, a candle in the middle, its light between them
+    const r = rng(Math.round(it.x + it.z)), ball = (R, i) => { const g = new THREE.IcosahedronGeometry(1, 4), Q = g.attributes.position, pos = []; for (let k = 0; k < Q.count; k++) { const x = Q.getX(k), y = Q.getY(k), z = Q.getZ(k), n = R * (1 + .05 * Math.sin(x * 4 + i) * Math.cos(z * 5 + i * 2) + .025 * Math.sin(y * 13 + x * 11 + i)); pos.push(x * n, y * n * .95, z * n) } return smooth(pos) }
+    for (const [k, [n, d, y, R]] of [[11, .43, .115, .128], [10, .375, .3, .122], [9, .315, .47, .114], [7, .245, .625, .108], [5, .172, .765, .1]].entries()) for (let i = 0; i < n; i++) {
+      const a = (i + (k % 2) / 2) / n * Math.PI * 2, e = r.range(-.012, .012)
+      m.add(ball(R * r.range(.93, 1.05), i + k * 7), [0xe4f3fa, 0xd6ebf5, 0xeef8fb][(i + k) % 3], { x: Math.cos(a) * (d + e), y: y + r.range(-.008, .008), z: Math.sin(a) * (d + e), ry: r.range(0, 6) }, P, { rough: .22 })
+    }
+    m.add(drum(.05, .05, .66, 18), 0xf4f1e6, { y: .02 }, P, { rough: .5 }); m.lit(turned([[.33, .03], [.29, .3], [.22, .5], [.13, .68], [.05, .72]], 26), 0xbfe6ff, {}, 1.7)
+    for (let i = 0; i < 5; i++) { const a = r.range(0, 6.28), R = r.range(.04, .075); m.add(ball(R, i), 0xe4f3fa, { x: Math.cos(a) * .66, y: R * .85, z: Math.sin(a) * .66 }, P, { rough: .22 }) }
   },
 }
 // the lanes' ropes: discs on a wire, blue and white, red towards the walls (built from block 1's own space)
@@ -120,14 +133,17 @@ function laneRopes(m) {
 }
 // the tube of the big slide, with a window all along its top, its legs, and the arms that hold it
 export function buildSlide(m) {
-  const R = .72, N = 18, L = SLIDE_LINE, up = new THREE.Vector3(0, 1, 0), a = new THREE.Vector3(), t = new THREE.Vector3(), s = new THREE.Vector3(), n = new THREE.Vector3(), rings = []
+  const R = .72, N = 36, L = SLIDE_LINE, up = new THREE.Vector3(0, 1, 0), a = new THREE.Vector3(), t = new THREE.Vector3(), s = new THREE.Vector3(), n = new THREE.Vector3(), rings = []
   for (let i = 0; i < L.length; i++) { const p = L[Math.max(0, i - 1)], q = L[Math.min(L.length - 1, i + 1)]; t.set(q[0] - p[0], q[1] - p[1], q[2] - p[2]).normalize(); s.crossVectors(t, up).normalize(); n.crossVectors(s, t); rings.push(Array.from({ length: N + 1 }, (_, k) => { const b = k / N * Math.PI * 2 + HALF, c = Math.cos(b), d = Math.sin(b); a.copy(s).multiplyScalar(c).addScaledVector(n, d); return { p: [L[i][0] + a.x * R, L[i][1] + .32 + a.y * R, L[i][2] + a.z * R], n: [a.x, a.y, a.z], q: [L[i][0] + a.x * (R - .03), L[i][1] + .32 + a.y * (R - .03), L[i][2] + a.z * (R - .03)] } })) }
-  // (k = 0 and N are its top: three strips either side of it are clear, and let the light in)
+  // (k = 0 and N are its top: six strips either side of it are clear, and let the light in)
   const open = i => i > L.length - 9, skin = c => ({ c, surf: P, r: .1 })
   for (let i = 0; i + 1 < rings.length; i++) for (let k = 0; k < N; k++) {
-    const A = rings[i][k], C = rings[i][k + 1], D = rings[i + 1][k + 1], E = rings[i + 1][k], top = k < 3 || k >= N - 3, c = i % 14 < 1 ? 0xf4f4ee : 0x3fa9dc
+    const A = rings[i][k], C = rings[i][k + 1], D = rings[i + 1][k + 1], E = rings[i + 1][k], top = k < 6 || k >= N - 6, c = i % 14 < 1 ? 0xf4f4ee : 0x3fa9dc
     if (top) { if (!open(i) && i % 14 >= 1) { m.pane(A.p, C.p, D.p, E.p); continue } if (open(i)) continue }
     m.quad(A.p, E.p, D.p, C.p, skin(c), { nor: [A.n, E.n, D.n, C.n] }); const I = v => v.n.map(e => -e); m.quad(A.q, C.q, D.q, E.q, skin(c), { nor: [I(A), I(C), I(D), I(E)] })
+  }
+  { // a rounded lip round its mouth, up on the tower
+    const [x, y, z] = L[0]; m.add(ring(R - .015, .045, 56, 12).rotateX(HALF).rotateY(Math.atan2(L[1][0] - x, L[1][2] - z)), WHITE, { x, y: y + .32, z }, P, { rough: .2 })
   }
   for (let i = 14; i < L.length - 16; i += 28) { const [x, y, z] = L[i]; if (y < 1.2) continue; m.add(drum(.1, .12, y - .42 + 1.5, 24), WHITE, { x, y: -1.5, z }, P, { rough: .25 }); m.add(ring(R + .02, .035, 40, 10).rotateX(HALF).rotateY(Math.atan2(L[i + 1][0] - L[i - 1][0], L[i + 1][2] - L[i - 1][2])), WHITE, { x, y: y + .32, z }, P, { rough: .25 }) }
 }
