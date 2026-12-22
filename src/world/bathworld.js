@@ -243,11 +243,11 @@ export async function buildBathWorld({ el, keys, lock = null, renderer = null, s
   const fit = new THREE.Box3(), corner = new THREE.Vector3(), bright = [0, 0], lamp = new THREE.Color(1.02, .97, .9)
   // the shadow's square round the rooms on show
   function fitShadow() {
-    const key = [...seen].filter(id => ROOMS[id].windows.length + ROOMS[id].sky.length || ROOMS[id].custom).sort().join()
+    const key = [...seen].sort().join()
     if (key === fitted) return
     fitted = key
     fit.makeEmpty()
-    for (const id of key ? key.split(',') : ['aula']) { const r = ROOMS[id], b = r.box; fit.expandByPoint(corner.set(b[0], r.y, b[2])); fit.expandByPoint(corner.set(b[1], r.y + (r.crown ?? r.h), b[3])) }
+    for (const id of key.split(',')) { const r = ROOMS[id], b = r.box; fit.expandByPoint(corner.set(b[0], r.y, b[2])); fit.expandByPoint(corner.set(b[1], r.y + (r.crown ?? r.h), b[3])) }
     fit.getCenter(sun.target.position); sun.target.updateMatrixWorld()
     const c = sun.shadow.camera, R = Math.min(96, fit.getSize(corner).length() / 2 + 1)
     c.left = c.bottom = -R; c.right = c.top = R; c.near = 1; c.far = 320; c.updateProjectionMatrix()
@@ -296,6 +296,8 @@ export async function buildBathWorld({ el, keys, lock = null, renderer = null, s
     if (conditions.sun) sky.disc.fromArray(conditions.sun)
     all.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     roomsSeen(camera.position, all.elements, seen)
+    // (a diver sees the room overhead through the water's round window, and no other)
+    if (me.under && me.pool) { seen.clear(); seen.add(me.pool.room) }
     for (const id of ROOM_IDS) rooms[id].group.visible = seen.has(id)
     fitShadow()
     sky.moon.position.sub(sky.moon.target.position).applyMatrix4(toHall).add(sky.moon.target.position)
@@ -316,14 +318,14 @@ export async function buildBathWorld({ el, keys, lock = null, renderer = null, s
     const here = roomAt(eyes.x, eyes.z, eyes.y - 1)?.id ?? shot.room ?? 'aula'
     let shine = .5
     if (light) { brightAt(light, here, eyes.x, Math.max(eyes.y, .4), eyes.z, bright); shine = bright[0] * (.05 + 4.2 * fill + 1.5 * direct) + bright[1] * 2.6 * Math.max(u.lamps.value, ROOMS[here].always) }
-    const wanted = clamp(1.02 / (.1 + shine) ** .72, .5, 2.6)
+    const wanted = clamp(1.24 / (.1 + shine) ** .72, .58, 3)
     climate.exposure += (wanted - climate.exposure) * (settled ? 1 - Math.exp(-dt * 1.8) : 1)
     if (renderer) renderer.toneMappingExposure = exposure0 * climate.exposure
     // (the pools' own lamps take over as the day goes)
     u.glow.value = clamp(1.05 - (fill * 1.6 + direct * 1.2), 0, 1) * (reduce ? .7 : 1)
     const damp = here === 'djungel' ? .0075 : here === 'dAnga' || here === 'hAnga' ? .05 : 0, sky1 = .05 + 4.2 * fill + 1.5 * direct
     haze.value.w += (damp - haze.value.w) * (settled ? 1 - Math.exp(-dt * 2) : 1)
-    if (damp) { const k = here === 'djungel' ? sky1 * .16 + .06 : .3; haze.value.x = .74 * k; haze.value.y = .86 * k; haze.value.z = .7 * k }
+    if (damp) { const k = here === 'djungel' ? sky1 * .16 + .025 : .3; haze.value.x = .74 * k; haze.value.y = .86 * k; haze.value.z = .7 * k }
     // under the water
     const pool = me.pool?.murk ? me.pool : null, wet = pool && eyes.y < pool.level - .01
     u.under.value = wet ? 1 : 0

@@ -23,9 +23,9 @@ const MAKE = {
     const n = l.wall
     m.at(n.x, l.y, n.z, n.a, () => { m.add(ring(.15, .018, 28, 8).rotateX(HALF), CHROME, {}, 'brushed', { rough: .25 }) })
     m.pool = null
-    m.at(n.x, l.y, n.z, n.a, () => m.lit(new THREE.CircleGeometry(.14, 24), tone(l.c), { z: .012 }, 4.6))
+    m.at(n.x, l.y, n.z, n.a, () => m.lit(new THREE.CircleGeometry(.14, 24), tone(l.c), { z: .012 }, 1.7))
   },
-  pooltube(m, l) { const n = l.wall; m.at(n.x, l.y, n.z, n.a, () => { m.lit(bevel(l.w, .07, .04, .01), tone(l.c), { y: -.03, z: .02 }, 4) }) },
+  pooltube(m, l) { const n = l.wall; m.at(n.x, l.y, n.z, n.a, () => { m.lit(bevel(l.w, .07, .04, .01), tone(l.c), { y: -.03, z: .02 }, 2) }) },
   down(m, l) { m.add(ring(.1, .012, 24, 8), CHROME, { x: l.x, y: l.y + .04, z: l.z }, 'brushed'); m.lit(new THREE.CircleGeometry(.095, 24).rotateX(HALF), tone(l.c), { x: l.x, y: l.y + .035, z: l.z }, 4) },
   globe(m, l, top) {
     const { x, y, z, r } = l

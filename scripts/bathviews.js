@@ -33,7 +33,7 @@ export const VIEWS = {
   'vinter-in': { room: 'vinter', x: -40, z: -65, yaw: N - .5, pitch: .02 },
   'kolonnad': { room: 'kolonnad', x: -54, z: -5, yaw: N + .85, pitch: -.05 },
   'lutande': { room: 'lutande', x: -54, z: 3, yaw: S - .95, pitch: 0 },
-  'gron': { room: 'gron', x: 54, z: -46, yaw: E + .5, pitch: 0 },
+  'gron': { room: 'gron', x: 55, z: -48.6, yaw: E + .3, pitch: 0 },
   'aero': { room: 'aero', x: 66, z: -65, yaw: N - .25, pitch: .06 },
   'aero-pano': { room: 'aero', x: 56.6, z: -88, yaw: E - .45, pitch: .06 },
   'aero-swim': { room: 'aero', x: 64, z: -75, yaw: E + .2, pitch: .1 },
@@ -47,7 +47,7 @@ export const VIEWS = {
   'vita-top': { room: 'vita', x: -3.4, y: 2, z: 23.3, yaw: N - .5, pitch: -.15 },
   'neon': { room: 'neon', x: 20, z: 2.4, yaw: S, pitch: -.02 },
   'rosa': { room: 'rosa', x: 20, z: 26.6, yaw: N, pitch: 0 },
-  'is': { room: 'is', x: 33, z: 3, yaw: S - .55, pitch: -.06 },
+  'is': { room: 'is', x: 33, z: 3, yaw: S + .55, pitch: -.06 },
   'labyrint': { room: 'labyrint', x: -88.6, z: -47.7, yaw: W + .25, pitch: 0 },
   'labyrint-in': { room: 'labyrint', x: -109.5, z: -53.7, yaw: W - .2, pitch: -.12 },
   'labyrint-rosa': { room: 'labyrint', x: -99.6, z: -33.4, yaw: W - .75, pitch: -.15 },
@@ -69,7 +69,7 @@ export const VIEWS = {
 }
 // how warm (red over blue, out of 255) a room's pictures should be: [least, most]
 export const WARMTH = {
-  labyrint: [-60, 60], djungel: [-20, 70], fot: [0, 90], kanal: [-90, 20], strom: [0, 100], skymning: [15, 120],
+  labyrint: [-60, 60], djungel: [-32, 70], fot: [0, 90], kanal: [-90, 20], strom: [0, 100], skymning: [0, 120],
   aula: [2, 90], gang: [0, 90], dOmk: [5, 95], hOmk: [-40, 40], dDusch: [5, 95], hDusch: [-70, 25], dBastu: [25, 140], dAnga: [-120, 0], hall: [-90, 50], dom: [-60, 25], trapp: [-70, 40], vinter: [-30, 70],
   kolonnad: [-10, 80], lutande: [-70, 25], gron: [-40, 60], aero: [-130, -5], spiral: [-60, 30], lykta: [-10, 90], manet: [-150, -10], grotta: [40, 160], blakalla: [-140, -15], vita: [-70, 20], neon: [-170, -10], rosa: [0, 130], is: [-110, -5],
 }

@@ -114,7 +114,7 @@ export function createBathSurfaces({ size = 512, anisotropy = 4, light = null, p
   // (the eye takes a room's own tint for white, half way: a white wall in a green hall stays a white wall)
   const paler = c => mix(c, vec3(c.dot(vec3(.3, .55, .15))), .5)
   const day = paler(a.rgb.mul(a.rgb)).mul(LIGHT_TOP.sky).mul(uniforms.skyLight), lit = paler(b.rgb.mul(b.rgb)).mul(LIGHT_TOP.lamps).mul(uniforms.lampLight).mul(burn)
-  const falls = n => day.mul(c.xyz.mul(2).sub(1).dot(n).mul(1.7).add(1).max(.08)).add(lit.mul(lampWay.dot(n).mul(1.7).add(1).max(.08)))
+  const falls = n => day.mul(c.xyz.mul(2).sub(1).dot(n).mul(1.5).add(1).max(.24)).add(lit.mul(lampWay.dot(n).mul(1.5).add(1).max(.24)))
   // the net of light: two of them sliding over each other, lit only where both are
   const net = (p, k = .23) => min(texture(netTex, p.mul(k).add(vec2(time.mul(.021), time.mul(.013)))).r, texture(netTex, p.mul(k * .83).add(vec2(time.mul(-.017), time.mul(.019)).add(.37))).r).mul(5.6)
   // (how far under the water it lies in; what lies in none: far over)
@@ -204,7 +204,7 @@ export function createBathSurfaces({ size = 512, anisotropy = 4, light = null, p
       m.roughnessNode = float(.52); m.metalnessNode = float(0)
       m.positionNode = S.breeze(sway)
       m.normalNode = cameraViewMatrix.mul(vec4(varying(attribute('normal', 'vec3')), 0)).xyz.normalize()
-      m.emissiveNode = look.mul(vec3(1.15, 1.2, .7)).mul(lit).mul(fin.w.mul(.01)).mul(.3)
+      m.emissiveNode = look.mul(vec3(1.15, 1.2, .7)).mul(lit).mul(fin.w.mul(.01)).mul(.2)
       if (outside) { m.bath = { irradiance: lit, shiny: false }; m.lightsNode = S.lights; return m }
       return S.dress(m)
     },

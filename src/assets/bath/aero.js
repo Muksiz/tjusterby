@@ -32,7 +32,7 @@ export const AERO = {
     m.lit(turned([[R - .1, .62], [R - .1, 3], [R - .1, 6], [R - .1, H - .4]], 40).scale(-1, 1, 1), 0x2fbfe6, {}, .82); m.lit(drum(R - .15, R - .15, .02, 40), 0xe6fdff, { y: H - .42 }, 3)
     const n = 48; for (let i = 0; i < n; i++) { const a = i / n * 6.2832, b = (i + 1) / n * 6.2832, A = [Math.cos(a) * R, Math.sin(a) * R], C = [Math.cos(b) * R, Math.sin(b) * R]; m.pane([C[0], .56, C[1]], [A[0], .56, A[1]], [A[0], H - .5, A[1]], [C[0], H - .5, C[1]]) }
   },
-  gelseat(m, it) { m.add(orb(.56, 5), [AQUA, LIME, SUNNY][it.c], { y: .24, sy: .52 }, P, { rough: .03 }); m.add(turned([[.44, 0], [.5, .02], [.5, .07], [.46, .09]], 48), 0xe8f0f2, {}, 'brushed', { rough: .12, metal: .9 }); m.add(orb(.4, 4), WHITE, { y: .385, z: -.06, sy: .34, sz: .72 }, P, { rough: .02 }) },
+  gelseat(m, it) { m.add(orb(.56, 4), [AQUA, LIME, SUNNY][it.c], { y: .24, sy: .52 }, P, { rough: .03 }); m.add(turned([[.44, 0], [.5, .02], [.5, .07], [.46, .09]], 48), 0xe8f0f2, {}, 'brushed', { rough: .12, metal: .9 }); m.add(orb(.4, 4), WHITE, { y: .385, z: -.06, sy: .34, sz: .72 }, P, { rough: .02 }) },
   aerolounger(m) { // one white line, and an aqua cushion along it
     const f = v => { const z = -1 + v * 1.95; return [.34 + .05 * Math.cos(z * 2.6) + .62 * Math.max(0, z - .12) ** 1.25 - .12 * Math.max(0, -.6 - z), z] }
     for (const [w, y, c, h] of [[.7, 0, WHITE, .05], [.58, .035, AQUA, .06]]) m.add(cloth(10, 40, (u, v) => { const [q, z] = f(w < .6 ? .04 + v * .92 : v); return [(u - .5) * w, q + y + .02 * Math.abs(u * 2 - 1) ** 3, z] }, h), c, {}, P, gel)

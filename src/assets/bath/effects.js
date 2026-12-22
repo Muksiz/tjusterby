@@ -96,7 +96,7 @@ export function buildEffects(S) {
   {
     const m = haze(), p = uv().sub(vec2(.5, 0)), r = p.length().mul(2), t = r.sub(.72).div(.16), arc = smoothstep(0, .25, t).mul(smoothstep(1, .75, t)), veil = texture(S.waveTex, uv().mul(.7).add(vec2(time.mul(.01), time.mul(-.05)))).r
     const hue = vec3(smoothstep(.45, .95, t).add(smoothstep(.22, 0, t).mul(.35)), smoothstep(.15, .5, t).mul(smoothstep(.95, .55, t)), smoothstep(.55, .1, t))
-    m.colorNode = vec4(hue.mul(arc).mul(veil.mul(.8).add(.35)).mul(u.sunK).mul(smoothstep(0, .12, p.y)).mul(smoothstep(1.5, 5, positionView.z.negate())).mul(u.under.oneMinus()).mul(.34), 1)
+    m.colorNode = vec4(hue.mul(arc).mul(veil.mul(.8).add(.35)).mul(u.sunK).mul(smoothstep(0, .12, p.y)).mul(smoothstep(1.5, 5, positionView.z.negate())).mul(u.under.oneMinus()).mul(.13), 1)
     for (const [id, x, y, z, ry, w] of [['hall', -41, -.1, -28.6, 0, 9], ['djungel', -104.6, -.1, -86.6, 0, 6.4]]) { const o = put(room(id), new THREE.PlaneGeometry(w, w / 2).translate(0, w / 4, 0), m, 'rainbow', 9); o.position.set(x, y, z); o.rotation.y = ry; o.updateMatrix() }
   }
 

@@ -130,21 +130,22 @@ for (const [who, X, s] of [['d', -27.6, 1], ['h', -28.9, -1]]) {
   over(who + 'Omk', 'disc', [1.9, 5.4, 9, 12.4, 14.8, 18.4].map(x), [13.4, 21.6], UP + 3.1, 1.5, .2, DAY); lamp(who + 'Omk', 'bar', x(9.2), UP + 2.2, 12.2, 1.1, .3, WARM, { w: 4.4 }); lamp(who + 'Omk', 'bar', x(4.2), UP + 2.2, 12.2, .9, .3, WARM, { w: 3.4 })
   over(who + 'Dusch', 'disc', [7.6, 11.6, 14.9, 18.2].map(x), [1.6, 10.2], UP + 3.1, 1.6, .2, DAY)
   lamp(who + 'Bastu', 'ember', x(4.1), UP + .5, 8.4, 1.1, .2, GLOW); lamp(who + 'Bastu', 'ember', x(2.95), UP + 1.75, 8.4, .7, .3, GLOW)
-  for (const z of [6.6, 8.4, 10.2]) lamp(who + 'Bastu', 'under', x(-.3), UP + 1.95, z, .55, .3, WARM); for (const o of [1.2, 2.9, 4.6]) for (const z of [5.62, 11.18]) lamp(who + 'Bastu', 'under', x(o), UP + 1.95, z, .5, .3, WARM)
+  for (const z of [6.6, 8.4, 10.2]) lamp(who + 'Bastu', 'under', x(-.3), UP + 1.95, z, .24, .3, WARM); for (const o of [1.2, 2.9, 4.6]) for (const z of [5.62, 11.18]) lamp(who + 'Bastu', 'under', x(o), UP + 1.95, z, .5, .3, WARM)
   for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; lamp(who + 'Bastu', 'star', x(2.95) + Math.cos(a) * 1.25, UP + 2.86, 8.4 + Math.sin(a) * 1.25, .16, .04, WARM) }
   over(who + 'Anga', 'star', [1.2, 2.8, 4.4].map(x), [1.4, 2.7, 4], UP + 2.72, .5, .06, [.62, .86, 1]); lamp(who + 'Anga', 'under', x(.8), UP + .3, 2.7, 1, .4, [.45, .8, 1])
 }
-{ // the dome: soft light behind its arches
-  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; lamp('dom', 'disc', -69 + Math.cos(a) * 15.4, 4.3, -45 + Math.sin(a) * 15.4, 2.1, .25, DAY) }
+{ // the dome: soft light behind its arches, and a ring of it along the cornice
+  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; lamp('dom', 'under', -69 + Math.cos(a) * 11.2, 5.1, -45 + Math.sin(a) * 11.2, 1.9, .5, [.95, 1, .86]) }
+  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; lamp('dom', 'disc', -69 + Math.cos(a) * 15.4, 4.3, -45 + Math.sin(a) * 15.4, 4, .25, DAY) }
   for (let i = 0; i < 6; i++) { const a = (i + .5) / 6 * Math.PI * 2; lamp('dom', 'pool', -69 + Math.cos(a) * 8.6, -.7, -45 + Math.sin(a) * 8.6, 2, .2, [.6, 1, .85]) }
 }
-over('trapp', 'disc', [-82, -75, -68, -61, -55], [-88, -70], 8.9, 5, .25, DAY); over('trapp', 'pool', [-80, -70], [-83.6, -64.4], -.6, 2, .2, TEAL)
+over('trapp', 'disc', [-82, -75, -68, -61, -55], [-88, -70], 8.9, 6, .25, [1, .86, .66]); over('trapp', 'pool', [-80, -70], [-83.6, -64.4], -.6, 2, .2, TEAL)
 over('vinter', 'lantern', [-44, -34, -23, -12], [-70.6, -86.6], 3.2, 2.4, .16, WARM); over('vinter', 'pool', [-38, -28.5, -19], [-83.7, -73.3], -.7, 1.9, .2, TEAL)
-over('kolonnad', 'disc', [-82, -72, -62, -54.5], [-23.5, -13, -3.5], 4.5, 1.8, .25, WARM); over('kolonnad', 'pool', [-80, -70, -62], [-20], -1, 1.7, .2, TEAL)
-over('lutande', 'cove', range(-83, -55, 6), [1.4], 6.6, 3.4, .5, WARM); over('lutande', 'pool', range(-82, -62, 4), [4.4], -.6, 1.7, .2, TEAL); over('lutande', 'under', [-82, -75.5, -69, -62.5], [18.8], 1.6, .8, .3, TEAL)
+over('kolonnad', 'disc', [-82, -72, -62, -54.5], [-23.5, -13, -3.5], 4.5, 4.2, .25, WARM); over('kolonnad', 'pool', [-80, -70, -62], [-20], -1, 1.7, .2, TEAL)
+over('lutande', 'cove', range(-83, -55, 6), [1.4], 6.6, 6.5, .5, WARM); over('lutande', 'pool', range(-82, -62, 4), [4.4], -.6, 1.7, .2, TEAL); over('lutande', 'under', [-82, -75.5, -69, -62.5], [18.8], 1.6, .8, .3, TEAL)
 over('gron', 'disc', [55, 65, 77], [-44.6], 3.4, 1.5, .25, [1, .95, .7]); over('gron', 'disc', [55, 65, 77], [-60, -50], 6.5, 3, .25, [1, .97, .8]); over('gron', 'pool', [60, 69], [-58.7, -49.8], -.6, 1.7, .2, [.6, 1, .7])
 { // the maze: a light a cell; the ways round
-  for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) lamp('labyrint', 'disc', -122 + 5.8 * (i + .5), 4.1, -62 + 5.8 * (j + .5) + .001, 2.6, .25, [DAY, [1, .9, .76], [.86, .97, 1]][(i + j * 2) % 3])
+  for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) lamp('labyrint', 'disc', -122 + 5.8 * (i + .5), 4.1, -62 + 5.8 * (j + .5) + .001, 3.6, .25, [DAY, [1, .9, .76], [.86, .97, 1]][(i + j * 2) % 3])
   for (const [x, z, c] of [[-111.9, -53, TEAL], [-104.1, -36, PINK], [-94.5, -53.7, GLOW], [-121, -36, [.6, 1, .8]], [-106.1, -47.9, TEAL]]) lamp('labyrint', 'pool', x, -.5, z, 1.6, .2, c)
   over('fot', 'disc', [-96.6], range(-24, 5, 6), 3.3, 1.5, .2, WARM)
   over('kanal', 'disc', range(-4, 48, 8), [-84.4], 4.7, 2.2, .25, DAY); over('kanal', 'pool', range(3, 41, 6), [-85.5], -.8, 2, .2, TEAL)
@@ -154,7 +155,7 @@ over('gron', 'disc', [55, 65, 77], [-44.6], 3.4, 1.5, .25, [1, .95, .7]); over('
 }
 over('djungel', 'pool', [-108, -98], [-85.5, -73.4], -1, 2.2, .2, [.6, 1, .75]); over('djungel', 'under', [-117, -104, -91], [-90.6, -66.4], .5, 1, .3, [1, .84, .5])
 over('aero', 'disc', [55, 65, 75, 85], [-91, -66.4], 9.4, 3.6, .3, [.86, .97, 1]); over('aero', 'pool', [61, 70, 79], [-87.4, -72.4], -.7, 2, .2, [.45, .95, 1]); lamp('aero', 'pool', 80.6, -.6, -67.2, 2, .2, [.5, 1, .7])
-over('spiral', 'disc', [55, 71], [-36.6, -29, -21.4], 4.9, 2, .25, WARM); over('spiral', 'pool', [54, 72], [-37, -21], -.25, 1.2, .2, [.6, 1, .9])
+over('spiral', 'disc', [55, 71], [-36.6, -29, -21.4], 4.9, 5.5, .25, WARM); over('spiral', 'pool', [54, 72], [-37, -21], -.25, 2.4, .2, [.6, 1, .9])
 over('lykta', 'globe', [57, 70.6], [-35, -23], TOP + 3, 2, .22, WARM)
 { // the jellyfish
   for (const [x, y, z, s] of [[60, 8.4, 0, 1.2], [66, 9.6, 14, 1.5], [73, 8.2, -7, 1], [70, 10.2, 4, 1.7], [78, 9.4, 15, 1.3], [58.6, 9.2, 20, 1.1], [80, 10, -1, 1.2], [64, 10.4, -9, .9], [74, 9, 22, 1]]) lamp('manet', 'jelly', x, y, z, 6 * s, .6 * s, LAMPS.length % 3 ? VIOLET : [.55, .85, 1], { s })

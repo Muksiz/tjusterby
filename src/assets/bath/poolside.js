@@ -32,10 +32,10 @@ export const POOLSIDE = {
     const back = -.62, tint = [CREAM, 0x9fd0cf, 0xf0c3a4][Math.abs(Math.round(it.x * 3 + it.z)) % 3]
     m.at(0, 0, 0, 0, () => {
       for (const s of [-1, 1]) { m.add(bevel(.045, .07, 1.95, .01), OAK, { x: s * .32, y: .27 }, W, { grain: 'z' }); for (const z of [-.82, .72]) m.add(bevel(.05, .3, .05, .01), OAK, { x: s * .32, z }, W) }
-      for (let i = 0; i < 12; i++) m.add(soft(.6, .022, .078, .008), OAK, { y: .335, z: -.94 + i * .1 }, W, { grain: 'x' })
+      for (let i = 0; i < 12; i++) m.add(bevel(.6, .022, .078, .007), OAK, { y: .335, z: -.94 + i * .1 }, W, { grain: 'x' })
       m.add(soft(.6, .075, 1.2, .03), tint, { y: .36, z: -.38 }, 'weave')
       const c = Math.cos(back), s = Math.sin(back)
-      for (let i = 0; i < 8; i++) { const l = .06 + i * .1; m.add(soft(.6, .022, .078, .008), OAK, { y: .34 - s * l, z: .22 + c * l, rx: back }, W, { grain: 'x' }) }
+      for (let i = 0; i < 8; i++) { const l = .06 + i * .1; m.add(bevel(.6, .022, .078, .007), OAK, { y: .34 - s * l, z: .22 + c * l, rx: back }, W, { grain: 'x' }) }
       m.add(soft(.6, .075, .84, .03).translate(0, 0, .42), tint, { y: .365, z: .2, rx: back }, 'weave'); m.add(new THREE.CapsuleGeometry(.075, .36, 6, 16).rotateZ(HALF), WHITE, { y: .47 - s * .68, z: .24 + c * .68 }, 'wool', { scale: .6 })
       m.add(rod([-.3, .32, .74], [-.3, .62, .7], .012, 8), CHROME, {}, B); m.add(rod([.3, .32, .74], [.3, .62, .7], .012, 8), CHROME, {}, B)
     })
@@ -83,8 +83,8 @@ export const POOLSIDE = {
     const r = rng(Math.round(it.x)), C = [0xf08a78, 0xf4b266, 0xd977a8, 0x7fd0d4]
     for (let i = 0; i < 9; i++) { const a = i * 2.4, d = it.r * .62 * Math.sqrt(i / 9), c = C[i % 4], h = r.range(.7, 1.9) * (1 - i * .05)
       if (i % 3 === 2) { m.at(Math.cos(a) * d, 0, Math.sin(a) * d, 0, () => m.add(turned([[0, 0], [.1, .02], [.12, .2], [.2, .42], [.42, .62], [.44, .66], [.36, .62], [.14, .42], [0, .4]], 30), c, {}, 'plaster', { rough: .35 })); continue }
-      const grow = (p, dir, l, t, n) => { const q = p.map((v, k) => v + dir[k] * l); m.add(pipe([p, p.map((v, k) => (v + q[k]) / 2 + (k === 1 ? 0 : r.range(-.04, .04))), q], t, 6, 9), c, {}, 'plaster', { rough: .35 }); m.add(orb(t * 1.12, 2), c, { x: q[0], y: q[1], z: q[2] }, 'plaster', { rough: .35 }); if (n) for (let k = 0; k < 2 + (n > 1 ? 1 : 0); k++) { const b = r.range(0, 6.28), v = [dir[0] * .6 + Math.cos(b) * .62, .75, dir[2] * .6 + Math.sin(b) * .62], L = Math.hypot(...v); grow(q, v.map(e => e / L), l * .72, t * .74, n - 1) } }
-      grow([Math.cos(a) * d, 0, Math.sin(a) * d], [0, 1, 0], h * .4, .085, 3) }
+      const grow = (p, dir, l, t, n) => { const q = p.map((v, k) => v + dir[k] * l); m.add(pipe([p, p.map((v, k) => (v + q[k]) / 2 + (k === 1 ? 0 : r.range(-.04, .04))), q], t, 5, 8), c, {}, 'plaster', { rough: .35 }); m.add(orb(t * 1.12, 1), c, { x: q[0], y: q[1], z: q[2] }, 'plaster', { rough: .35 }); if (n) for (let k = 0; k < 2 + (n > 1 ? 1 : 0); k++) { const b = r.range(0, 6.28), v = [dir[0] * .6 + Math.cos(b) * .62, .75, dir[2] * .6 + Math.sin(b) * .62], L = Math.hypot(...v); grow(q, v.map(e => e / L), l * .72, t * .74, n - 1) } }
+      grow([Math.cos(a) * d, 0, Math.sin(a) * d], [0, 1, 0], h * .4, .085, 2) }
   },
   lanterns(m) { // pierced brass, a flame in each, three together
     for (const [x, z, s] of [[0, 0, 1], [.34, .22, .68], [-.26, .3, .52]]) m.at(x, 0, z, 0, () => {

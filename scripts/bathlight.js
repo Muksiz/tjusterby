@@ -8,7 +8,7 @@ import { availableParallelism } from 'node:os'
 import { deflateSync } from 'node:zlib'
 import { tracer, tree } from './lighttrace.js'
 import { LAMPS, LIGHT_BYTES, LIGHT_COUNT, LIGHT_ROOMS, LIGHT_TOP, packLight, probeIndex, probeSpot } from '../src/world/bathlight.js'
-import { ROOMS, ROOM_IDS, portalsOf, roomAt } from '../src/world/bathplan.js'
+import { ROOMS, ROOM_IDS, ROTUNDA, portalsOf, roomAt } from '../src/world/bathplan.js'
 
 const N = 14 // sky: r g b, x y z amount; the same for the lamps
 async function geometry() {
@@ -36,6 +36,8 @@ async function geometry() {
   }
   return { tris: new Float32Array(tris), data, stride: 4 }
 }
+// (over the dome's tiles it is another place, whose light must not seep in)
+const outOfDome = (id, x, y, z) => { if (id !== 'dom' || y < ROOMS.dom.h) return false; const D = ROTUNDA, up = Math.min(1, Math.max(0, (y - D.top) / (D.crown - D.top))) * Math.sin(Math.acos(D.eye / D.r)); return Math.hypot(x - D.x, z - D.z) > D.r * Math.sqrt(1 - up * up) - .12 }
 const near = Object.fromEntries(ROOM_IDS.map(id => { const ids = new Set([id, ...portalsOf(id).map(p => p.a === id ? p.b : p.a)]); return [id, LAMPS.filter(l => ids.has(l.room))] }))
 
 function bake(scene, rays, id, from, to, out, free) {
@@ -84,7 +86,7 @@ function bake(scene, rays, id, from, to, out, free) {
     // the lamps straight on the probe
     for (const l of near[id]) for (let q = 0; q < 3; q++) { const g = reach(l, X, Y, Z, null); if (!g) continue; const v = Math.min(4, g[0]) / 12, a = v * (l.c[0] + l.c[1] + l.c[2]) / 3; for (let c = 0; c < 3; c++) sum[7 + c] += v * l.c[c]; sum[10] += a * g[1]; sum[11] += a * g[2]; sum[12] += a * g[3]; sum[13] += a }
     out.set(sum, at * N)
-    free[at] = backs / rays < .12 && close / rays < .5 ? 1 : 0
+    free[at] = !outOfDome(id, X, Y, Z) && backs / rays < .12 && close / rays < .5 ? 1 : 0
   }
 }
 

@@ -54,7 +54,7 @@ export function buildSpray(S) {
   }
   for (const [id, x0] of [['dAnga', -24.8], ['hAnga', -31.7]]) for (let i = 0; i < 9; i++) cloud(id, x0 + Math.sin(i * 2.4) * 1.9, UP + .7 + (i % 3) * .75, 2.7 + Math.cos(i * 2.4) * 1.5, 2.6, .3, .16, [.62, .82, .92])
   for (let i = 0; i < 5; i++) cloud('hall', 40.5 + Math.sin(i * 2.5) * 1.6, 3.7, -25.2 + Math.cos(i * 2.5) * 1.6, 2, .1, .3)
-  for (let i = 0; i < 6; i++) cloud('grotta', -40 + Math.sin(i * 2.4) * 3.6, .55, 11 + Math.cos(i * 2.4) * 3, 3, .13, .25, [1, .72, .48])
+  for (let i = 0; i < 6; i++) cloud('grotta', -40 + Math.sin(i * 2.4) * 3.6, .55, 11 + Math.cos(i * 2.4) * 3, 3, .06, .25, [1, .72, .48])
   for (const [x, z] of [[-43.4, -47.2], [-45, -27.4], [-41, -27.4], [-37, -27.4]]) cloud('hall', x, .5, z, 2.8, .16, .3)
   for (let i = 0; i < 6; i++) cloud('djungel', -108 + i * 1.3, .5 + (i % 2) * .35, -87.3 + (i % 2) * .5, 2.7, .15, .3, [.9, 1, .92])
   for (let i = 0; i < 9; i++) cloud('djungel', -103.5 + Math.cos(i * 2.4) * (4 + i * .7), .7 + (i % 3) * .5, -79 + Math.sin(i * 2.4) * (3.4 + i * .5), 5.6, .045, .08, [.85, 1, .86])
