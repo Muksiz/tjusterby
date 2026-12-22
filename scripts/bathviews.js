@@ -46,7 +46,7 @@ export const VIEWS = {
   'blakalla': { room: 'blakalla', x: -10, z: 3, yaw: S - .6, pitch: -.05 },
   'vita': { room: 'vita', x: 2.75, z: 2.2, yaw: S, pitch: -.04 },
   'vita-top': { room: 'vita', x: -3.4, y: 2, z: 23.3, yaw: N - .5, pitch: -.15 },
-  'neon': { room: 'neon', x: 20, z: 2.4, yaw: S, pitch: -.02 },
+  'neon': { room: 'neon', x: 20, z: 2.4, yaw: S, pitch: -.02, dim: 40 },
   'rosa': { room: 'rosa', x: 20, z: 26.6, yaw: N, pitch: 0 },
   'is': { room: 'is', x: 33, z: 3, yaw: S + .55, pitch: -.06 },
   'labyrint': { room: 'labyrint', x: -88.6, z: -47.7, yaw: W + .25, pitch: 0 },
