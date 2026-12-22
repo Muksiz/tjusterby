@@ -34,8 +34,9 @@ sign('karta', MAP.w, MAP.h, (g, w, h, { INK, TEAL }) => {
   for (const p of POOLS) if (p.id !== 'lyktbad') { const line = o => o.forEach(([x, z], i) => i ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z))); g.fillStyle = WATERY[p.id] ?? '#4fb4cc'; g.globalAlpha = p.y > 3 ? .55 : 1; g.beginPath(); line(p.outline); g.closePath(); for (const q of p.holes ?? []) { line(q); g.closePath() } g.fill('evenodd'); g.globalAlpha = 1 }
   g.fillStyle = INK; for (const i of ITEMS) if (i.kind === 'mazewall') g.fillRect(X(i.x - i.w / 2), Z(i.z - i.d / 2), Math.max(3, i.w * k), Math.max(3, i.d * k))
   for (const [, r] of down) { const b = r.box, x = X((b[0] + b[1]) / 2), y = Z(b[3]) - 17, wide = (b[1] - b[0]) * k - 12, t = r.name.toUpperCase(); g.font = `700 21px ${FONT}`; const l = Math.min(wide, g.measureText?.(t)?.width || wide) + 10; g.fillStyle = 'rgba(255,250,240,.82)'; g.fillRect(x - l / 2, y - 13, l, 26); text(g, t, x, y, 21, INK, { wide }) }
-  ;[['Övervåningen: aulan, kaféet, korridoren, omklädningsrummen, duscharna, bastun, ångbastun', INK], ['Trappor: Stora trappan · Spiralen upp till Lanternan · Solstegen · Rutschkanetornet', INK], ['Hittar du inte ut: det gjorde ingen annan heller. Simhallen stänger 21.00, i princip.', '#d9392f']].forEach(([t, c], i) => text(g, t, 70, 1040 + i * 30 - 6, 23, c, { align: 'left', weight: 600, wide: w - 140 }))
+  const under = [['Övervåningen: aulan, kaféet, korridoren, omklädningsrummen, duscharna, bastun, ångbastun', INK], ['Trappor: Stora trappan · Spiralen upp till Lanternan · Solstegen · Rutschkanetornet', INK], ['Hittar du inte ut: det gjorde ingen annan heller. Simhallen stänger 21.00, i princip.', '#d9392f']]; under.forEach(([t, c], i) => text(g, t, 70, 1040 + i * 30 - 6, 23, c, { align: 'left', weight: 600, wide: w - 140 }))
 })
+sign('harvia', 256, 56, (g, w, h) => { g.fillStyle = '#17191b'; g.fillRect(0, 0, w, h); g.strokeStyle = '#a9b0b4'; g.lineWidth = 3; g.strokeRect(4, 4, w - 8, h - 8); text(g, 'HARVIA', w / 2, h / 2 + 2, 34, '#eef1f2') })
 sign('prick', 160, 64, (g, w, h) => { g.fillStyle = '#d9392f'; g.fillRect(0, 0, w, h); text(g, 'DU ÄR HÄR', w / 2, h / 2 + 2, 26, '#fff') })
 // a map w metres wide on a wall, with a flag where it hangs; joke: it may point elsewhere
 sign('meny', 512, 640, (g, w, h) => {
@@ -68,14 +69,14 @@ function map(room, x, y, z, w, ry, [px, pz]) {
   hang(room, 'prick', x + (u * Math.cos(ry)) + Math.sin(ry) * .01, y + v, z - u * Math.sin(ry) + Math.cos(ry) * .01, w * .052, ry)
 }
 hang('aula', 'namn', 5, UP + 3.1, 21.66 + .012 - .3, 6.4, S, { lit: .5 }); hang('aula', 'kassa', 5, UP + .55, 17.02, 1.9, S); hang('aula', 'strax', 6.2, UP + 1.18, 17.32, .3, S)
-hang('aula', 'priser', 11.94, UP + 1.55, 20.2, .95, -H); hang('aula', 'omk', -6 + IN, UP + 3.05, 25.75, 2.2, H); map('aula', -6 + IN * 2, UP + 3.35, 15.4, 4.7, H, [17, 27]); map('aula', 15.6, UP + 1.42, 6.44, 2.4, N, [15.6, 6]); map('aula', 15.6, UP + 1.42, 6.36, 2.4, S, [15.6, 6])
+hang('aula', 'priser', 11.94, UP + 1.55, 20.2, .95, -H); hang('aula', 'omk', -6 + IN, UP + 3.05, 25.75, 2.2, H); map('aula', -6 + IN * 2, UP + 3.25, 15.4, 6.2, H, [17, 27]); map('aula', 15.6, UP + 1.42, 6.44, 2.4, N, [15.6, 6]); map('aula', 15.6, UP + 1.42, 6.36, 2.4, S, [15.6, 6])
 map('hall', -28, 2.15, -IN * 2, 4.4, S, [-28, -1]); map('labyrint', -110.4, 2.1, -62 + IN * 2, 3, N, [-104.6, -45]); map('dom', -52 - IN * 2, 2.1, -52, 3, -H, [-54, -52]); map('skymning', 97.2 + 4.6, 2.1, -39 + IN * 2, 3, N, [101.8, -37]); map('kanal', -6.8 + IN * 2, 2.1, -83.0 - 5.9, 2.1, H, [-5, -88.4]); map('lutande', -52 - IN * 2, 2.3, 7.2, 3, -H, [-53.5, 7.2])
 hang('aula', 'meny', 38.8, UP + 1.98, 26.02, 1.35, S); hang('aula', 'kafe', 33, UP + 3.5, 27.96, 3.4, S)
 hang('gang', 'damer', -17, UP + 2.42, 23.5 + IN, 1.7); hang('gang', 'herrar', -39.5, UP + 2.42, 23.5 + IN, 1.7)
 for (const [w, s] of [['d', 1], ['h', -1]]) {
   const X = o => (s > 0 ? -27.6 : -28.9) + s * o, side = s > 0 ? H : -H
   hang(w + 'Omk', 'dusch', s > 0 ? -14 : -42.5, UP + 2.42, 12 + IN, 1.5); hang(w + 'Omk', 'regler', X(14.9), UP + 1.6, 12 + IN, .8); hang(w + 'Dusch', 'hall', s > 0 ? -14 : -42.5, UP + 2.62, .6 + IN, 1.9)
-  const wall = s > 0 ? -21.6 + IN : -34.9 - IN; hang(w + 'Dusch', 'bastu', wall, UP + 2.42, 9, 1.35, side); hang(w + 'Dusch', 'anga', wall, UP + 2.42, 3, 1.35, side)
+  const wall = s > 0 ? -21.6 + IN : -34.9 - IN; hang(w + 'Bastu', 'harvia', (s > 0 ? -24.65 : -31.85) + s * .546, UP + .58, 8.4, .27, side); hang(w + 'Dusch', 'bastu', wall, UP + 2.42, 8.4, 1.35, side); hang(w + 'Dusch', 'anga', wall, UP + 2.42, 3, 1.35, side)
 }
 for (let i = 0; i < 8; i++) { const z = -57 + 21 / 16 * (2 * i + 1); hang('hall', 'n' + (i + 1), -4.5 - .272, .22, z, .26, -H); hang('hall', 'n' + (i + 1), 46.5 + .272, .22, z, .26, H) }
 for (const p of PORTALS) if (!p.see && p.a === 'hall' && SHEET['rum_' + p.b]) { const y = Math.min(p.y + p.h + .42, 5.6); if (p.at === 'x') hang('hall', 'rum_' + p.b, p.low === 'hall' ? 50 - IN : -50 + IN, y, p.c, 2.6, p.low === 'hall' ? -H : H); else hang('hall', 'rum_' + p.b, p.c, p.low === 'hall' ? Math.min(y, 4.05) : y, p.low === 'hall' ? -IN : -62 + IN, 2.6, p.low === 'hall' ? S : N) }

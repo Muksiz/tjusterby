@@ -129,8 +129,10 @@ for (const [who, X, s] of [['d', -27.6, 1], ['h', -28.9, -1]]) {
   const x = o => X + s * o
   over(who + 'Omk', 'disc', [1.9, 5.4, 9, 12.4, 14.8, 18.4].map(x), [13.4, 21.6], UP + 3.1, 1.5, .2, DAY); lamp(who + 'Omk', 'bar', x(9.2), UP + 2.2, 12.2, 1.1, .3, WARM, { w: 4.4 }); lamp(who + 'Omk', 'bar', x(4.2), UP + 2.2, 12.2, .9, .3, WARM, { w: 3.4 })
   over(who + 'Dusch', 'disc', [7.6, 11.6, 14.9, 18.2].map(x), [1.6, 10.2], UP + 3.1, 1.6, .2, DAY)
-  lamp(who + 'Bastu', 'ember', x(4.7), UP + .95, 10.5, .5, .25, GLOW); lamp(who + 'Bastu', 'under', x(1.4), UP + .5, 8.9, .8, .4, GLOW); lamp(who + 'Bastu', 'sconce', x(.35), UP + 1.9, 6.8, .7, .12, WARM); lamp(who + 'Bastu', 'sconce', x(3.3), UP + 1.9, 11.2, .7, .12, WARM)
-  over(who + 'Anga', 'star', [1.2, 2.8, 4.4].map(x), [1.6, 3.1, 4.6], UP + 2.72, .5, .06, [.62, .86, 1]); lamp(who + 'Anga', 'under', x(.8), UP + .3, 3.1, 1, .4, [.45, .8, 1])
+  lamp(who + 'Bastu', 'ember', x(4.1), UP + .5, 8.4, 1.1, .2, GLOW); lamp(who + 'Bastu', 'ember', x(2.95), UP + 1.75, 8.4, .7, .3, GLOW)
+  for (const z of [6.6, 8.4, 10.2]) lamp(who + 'Bastu', 'under', x(-.3), UP + 1.95, z, .55, .3, WARM); for (const o of [1.2, 2.9, 4.6]) for (const z of [5.62, 11.18]) lamp(who + 'Bastu', 'under', x(o), UP + 1.95, z, .5, .3, WARM)
+  for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; lamp(who + 'Bastu', 'star', x(2.95) + Math.cos(a) * 1.25, UP + 2.86, 8.4 + Math.sin(a) * 1.25, .16, .04, WARM) }
+  over(who + 'Anga', 'star', [1.2, 2.8, 4.4].map(x), [1.4, 2.7, 4], UP + 2.72, .5, .06, [.62, .86, 1]); lamp(who + 'Anga', 'under', x(.8), UP + .3, 2.7, 1, .4, [.45, .8, 1])
 }
 { // the dome: soft light behind its arches
   for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; lamp('dom', 'disc', -69 + Math.cos(a) * 15.4, 4.3, -45 + Math.sin(a) * 15.4, 2.1, .25, DAY) }

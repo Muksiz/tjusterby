@@ -193,22 +193,53 @@ const KINDS = {
   sinks(m, it) { basinTop(m, it.w, 3, { wall: -.33 }) },
   towels(m, it) { m.add(rod([-it.w / 2, 1.62, .06], [it.w / 2, 1.62, .06], .012, 12), CHROME, {}, B, steel); for (const s of [-1, 0, 1]) m.add(rod([s * (it.w / 2 - .05), 1.62, -.1], [s * (it.w / 2 - .05), 1.62, .06], .01, 10), CHROME, {}, B, steel); for (let i = 0; i < 4; i++) towel(m, .46, .66 + (i % 2) * .08, .5, [CREAM, CORAL, SKY, 0xffffff][i], { x: -it.w / 2 + .36 + i * .56, y: 1.62, z: .06 }); m.add(bevel(it.w, .03, .26, .006), OAK, { y: 1.86, z: 0 }, W, { grain: 'x' }); for (let i = 0; i < 8; i++) roll(m, [CREAM, SKY][i % 2], { x: -it.w / 2 + .3 + (i % 4) * .58, y: 1.945 + (i > 3 ? .1 : 0), z: 0 }) },
   // ---------- the saunas ----------
-  saunabench(m, it) { // three steps of aspen, their fronts laths, a rest along the wall
-    const { w, d } = it
-    for (const [y, z0, z1] of [[.45, d / 2 - .7, d / 2], [.9, d / 2 - 1.4, d / 2 - .72], [1.32, -d / 2, d / 2 - 1.42]]) {
-      const n = Math.round((z1 - z0) / .115); for (let i = 0; i < n; i++) m.add(soft(w - .02, .032, (z1 - z0) / n - .014, .01), ASPEN, { y: y - .032, z: z0 + (z1 - z0) * (i + .5) / n }, W, { grain: 'x' })
-      m.add(bevel(w - .04, .1, .03, .006), 0xc99b62, { y: y - .135, z: z1 - .03 }, W, { grain: 'x' }); for (let i = 0; i < w / .11; i++) if (y < .5) m.add(bevel(.03, y - .14, .02, .004), 0xc99b62, { x: -w / 2 + .06 + i * .11, y: .02, z: z1 - .05 }, W)
-      for (let i = 0; i < 4; i++) m.add(bevel(.05, y - .05, .05, .006), 0xb98a52, { x: -w / 2 + .1 + (w - .2) * i / 3, z: z1 - .09 }, W)
+  saunabench(m, it) { // two steps of aspen, their fronts laths; a rest, and a lit screen of laths up the wall
+    const { w, d, low } = it, back = -d / 2
+    for (const [y, z0, z1, l] of [[.48, .04, d / 2, low], [.96, back, .02, w]]) {
+      const n = Math.round((z1 - z0) / .115); for (let i = 0; i < n; i++) m.add(soft(l - .02, .034, (z1 - z0) / n - .014, .011), i % 3 ? ASPEN : 0xdcb67f, { y: y - .034, z: z0 + (z1 - z0) * (i + .5) / n }, W, { grain: 'x' })
+      m.add(bevel(l - .04, .1, .03, .006), 0xc99b62, { y: y - .137, z: z1 - .03 }, W, { grain: 'x' })
+      const foot = y < .5 ? .03 : .5; for (let i = 0; i < l / .085; i++) m.add(bevel(.034, y - .14 - foot, .02, .004), 0xc99b62, { x: -l / 2 + .05 + i * .085, y: foot, z: z1 - .05 }, W)
+      for (let i = 0; i < 5; i++) m.add(bevel(.05, y - .05, .05, .006), 0xb98a52, { x: -l / 2 + .1 + (l - .2) * i / 4, z: z1 - .1 }, W)
     }
-    for (let i = 0; i < 3; i++) m.add(soft(w - .1, .09, .03, .01), ASPEN, { y: 1.52 + i * .13, z: -d / 2 + .06 + i * .012 }, W, { grain: 'x' }); for (const x of [-1.2, 1]) m.add(soft(.42, .05, .3, .02), ASPEN, { x, y: 1.32, z: -d / 2 + .3, rx: .3 }, W); m.add(cloth(6, 8, (u, v) => [.2 + (u - .5) * .5, 1.328 + .004 * Math.sin(u * 9), -.75 + v * .5], .012), CREAM, {}, 'wool')
+    for (let i = 0; i < 4; i++) m.add(soft(w - .1, .085, .028, .01), ASPEN, { y: 1.18 + i * .125, z: back + .1 - i * .012, rx: -.08 }, W, { grain: 'x' })
+    // (the screen: laths a hand from the wall, a strip of light behind its foot)
+    m.lit(slab(w - .3, .02, .03), 0xffb067, { y: 1.8, z: back + .035 }, 1.7); m.add(bevel(w - .2, .06, .05, .008), 0xc99b62, { y: 1.72, z: back + .09 }, W, { grain: 'x' })
+    for (let i = 0; i < (w - .24) / .062; i++) m.add(bevel(.03, .92, .024, .004), i % 4 ? 0xd9ad74 : 0xc08d54, { x: -w / 2 + .13 + i * .062, y: 1.86, z: back + .07 }, W)
+    for (const x of w > 5.5 ? [-1.5, 0, 1.5] : [-1.4, .6]) for (let i = 0; i < 5; i++) m.add(soft(.4, .022, .05, .008), ASPEN, { x, y: .965 + .02 + Math.sin(i / 4 * 1.5) * .1, z: back + .34 - i * .055, rx: -.25 - i * .1 }, W, { grain: 'x' })
+    if (it.towel) { m.add(cloth(8, 12, (u, v) => [1.6 + (u - .5) * .6, .966 + .004 * Math.sin(u * 9 + v * 5), back + .1 + v * .52], .012), CREAM, {}, 'wool'); m.add(cloth(8, 6, (u, v) => [1.6 + (u - .5) * .6, .966 - v * .3, .035 + .004 * Math.sin(u * 14)], .012), CREAM, {}, 'wool') }
+    else if (w < 5.5) for (const x of [-2, -1.72]) { // whisks of birch on their hooks
+      m.at(x, 1.62, back + .17, 0, () => {
+        const r = rng(Math.round(x * 100) + 900); m.add(drum(.022, .018, .16, 12), 0x9a6d3f, { y: .16 }, W); m.add(ring(.024, .006, 20, 6), 0xd8c08a, { y: .19 }, 'wool')
+        for (let i = 0; i < 90; i++) { const a = r.range(0, 6.28), k = r(), y = .14 - k * .46, R = .02 + Math.sin(Math.min(1, k * 1.2) * 1.9) * .1 * r.range(.4, 1), s = r.range(.03, .05), g = new THREE.CircleGeometry(s, 6); g.scale(.72, 1, 1); m.add(g, [0x6d8f3c, 0x4f7a34, 0x84a04a][i % 3], { x: Math.cos(a) * R, y, z: Math.max(-.07, Math.sin(a) * R), ry: -a + HALF, rx: r.range(-.6, .6) }, P, { rough: .7 }, 'leaf') }
+      })
+    }
   },
-  kiuas(m) { // a pillar of stones in a steel cage, a rail of aspen round it, pail and ladle
-    const r = rng(77)
-    m.add(drum(.36, .38, .16, 40), IRON, {}, P, { rough: .45 }); m.lit(drum(.3, .3, .34, 28), 0xff6a22, { y: .16 }, .9); for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2; m.add(rod([Math.cos(a) * .37, .1, Math.sin(a) * .37], [Math.cos(a) * .37, .98, Math.sin(a) * .37], .008, 6), 0x4a5054, {}, B, { rough: .35 }) } for (const y of [.12, .54, .97]) m.add(ring(.372, .01, 44, 6), 0x4a5054, { y }, B)
-    for (let i = 0; i < 230; i++) { const y = .16 + i / 230 * .86, a = i * 2.4, d = i > 195 ? r.range(0, .3) : r.range(.24, .34), s = r.range(.05, .075), g = new THREE.IcosahedronGeometry(s, 1), Q = g.attributes.position; for (let k = 0; k < Q.count; k++) { const n = 1 + .22 * Math.sin(Q.getX(k) * 70 + i) * Math.cos(Q.getZ(k) * 60 + i * 2); Q.setXYZ(k, Q.getX(k) * n * 1.15, Q.getY(k) * n * .8, Q.getZ(k) * n) } g.computeVertexNormals(); m.add(g, [0x6a6460, 0x57524f, 0x7a736c, 0x8a5a48][i % 7 === 0 ? 3 : i % 3], { x: Math.cos(a) * d, y: y + (i > 195 ? .02 : 0), z: Math.sin(a) * d, ry: a }, 'stone', { scale: .5 }) }
-    for (const s of [-1, 1]) { m.add(soft(1.16, .045, .06, .012), ASPEN, { y: .72, z: s * .55 }, W, { grain: 'x' }); m.add(soft(.06, .045, 1.16, .012), ASPEN, { y: .72, x: s * .55 }, W, { grain: 'z' }); for (const t of [-1, 1]) m.add(bevel(.05, .72, .05, .008), ASPEN, { x: s * .55, z: t * .55 }, W) }
-    m.at(-.95, 0, .1, .5, () => { for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2; m.add(bevel(.042, .24, .014, .004), ASPEN, { x: Math.sin(a) * .13, z: Math.cos(a) * .13, ry: a }, W) } for (const y of [.05, .19]) m.add(ring(.139, .006, 36, 6), 0xc67a4e, { y }, B, { rough: .25, metal: .9 }); m.add(drum(.125, .125, .004, 28), 0x7fa9ad, { y: .19 }, P, { rough: .03 }); m.add(pipe([[-.13, .23, 0], [-.1, .36, 0], [.1, .36, 0], [.13, .23, 0]], .007, 22, 8), 0xc67a4e, {}, B); m.add(rod([.02, .16, .02], [.12, .5, .16], .008, 10), ASPEN, {}, W); m.add(turned([[0, 0], [.03, .004], [.042, .03], [.039, .03], [.027, .008], [0, .006]], 20), 0xc67a4e, { x: .01, y: .13, z: .01 }, B, { rough: .25, metal: .9 }) })
-    m.add(drum(.07, .07, .02, 28).rotateX(HALF), ASPEN, { x: -.5, y: 1.55, z: .82 }, W); m.add(drum(.058, .058, .022, 28).rotateX(HALF), 0xf8f5ea, { x: -.5, y: 1.55, z: .82 }, P)
+  pail(m) { // pail and ladle, a stool under them
+    m.add(soft(.4, .035, .32, .012), ASPEN, { y: .3 }, W, { grain: 'x' }); for (const x of [-.15, .15]) for (const z of [-.11, .11]) m.add(bevel(.035, .3, .035, .005), 0xb98a52, { x, z }, W)
+    m.at(0, .335, 0, 0, () => { for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2; m.add(bevel(.042, .24, .014, .004), ASPEN, { x: Math.sin(a) * .13, z: Math.cos(a) * .13, ry: a }, W) } for (const y of [.05, .19]) m.add(ring(.139, .006, 36, 6), 0xc67a4e, { y }, B, { rough: .25, metal: .9 }); m.add(drum(.125, .125, .004, 28), 0x7fa9ad, { y: .19 }, P, { rough: .03 }); m.add(pipe([[-.13, .23, 0], [-.1, .36, 0], [.1, .36, 0], [.13, .23, 0]], .007, 22, 8), 0xc67a4e, {}, B); m.add(rod([.02, .16, .02], [.12, .5, .16], .008, 10), ASPEN, {}, W); m.add(turned([[0, 0], [.03, .004], [.042, .03], [.039, .03], [.027, .008], [0, .006]], 20), 0xc67a4e, { x: .01, y: .13, z: .01 }, B, { rough: .25, metal: .9 }) })
+  },
+  kiuas(m) { // the great Harvia: a firebox with a glass door, its cage heaped with stones, the flue through the roof, a rail round it
+    const r = rng(77), BLACK = 0x23272a, SOOT = { rough: .5, metal: .35 }, bars = 44
+    m.add(drum(.86, .88, .05, 56), 0x4b4f52, {}, 'stone', { scale: .6 }); m.add(drum(.5, .54, .05, 48), BLACK, { y: .05 }, P, SOOT)
+    m.add(turned([[0, .1], [.5, .1], [.52, .13], [.52, .6], [.5, .64], [0, .64]], 64), BLACK, {}, B, { rough: .42, metal: .5 }); for (const y of [.14, .6]) m.add(ring(.523, .008, 64, 6), 0x8b9296, { y }, B, { rough: .22, metal: .9 })
+    // the door: an arch of glass, the fire behind it, a handle turned of birch
+    const face = (R, a0, a1, y0, y1, color, to, up = 0) => { const n = 14, g = new THREE.BufferGeometry(), pos = [], uv = [], idx = []; for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n, k = (i / n - .5) * 2; pos.push(Math.sin(a) * R, y0, Math.cos(a) * R, Math.sin(a) * R, y1 + up * Math.sqrt(Math.max(0, 1 - k * k)), Math.cos(a) * R); uv.push(i / n, 0, i / n, 1); if (i) { const q = i * 2; idx.push(q - 2, q, q - 1, q - 1, q, q + 1) } } g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); if (to) m.lit(g, color, {}, to); else m.add(g, color, {}, B, { rough: .3, metal: .8 }) }
+    face(.533, -.5, .5, .16, .44, 0x5b6266, 0, .12); face(.538, -.43, .43, .19, .42, 0x3a0f04, .9, .1); face(.54, -.4, .4, .19, .25, 0xff7a24, 2.2, .05); face(.541, -.3, .3, .19, .27, 0xffb648, 2.6, .04)
+    m.add(rod([.29, .27, .49], [.29, .39, .49], .013, 12), 0xc79a63, {}, W); for (const y of [.27, .39]) m.add(rod([.27, y, .45], [.29, y, .49], .006, 8), 0x9aa1a5, {}, B, { rough: .25, metal: .9 }); m.add(soft(.3, .035, .02, .006), 0x6b7276, { y: .115, z: .535 }, B, { rough: .3, metal: .8 })
+    // the cage and what lies in it
+    m.lit(drum(.4, .4, .5, 32), 0xff5a18, { y: .66 }, .55)
+    for (let i = 0; i < bars; i++) { const a = i / bars * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); m.add(pipe([[c * .52, .6, s * .52], [c * .6, .72, s * .6], [c * .61, 1.05, s * .61], [c * .585, 1.4, s * .585]], .0075, 14, 6), 0x3a4044, {}, B, { rough: .32, metal: .8 }) }
+    for (const [y, R] of [[.74, .605], [1.06, .615], [1.4, .59]]) m.add(ring(R, .012, 72, 8), y > 1.3 ? 0xaeb5b9 : 0x3a4044, { y }, B, { rough: .2, metal: .9 })
+    for (let i = 0; i < 520; i++) {
+      const top = i > 400, k = top ? (i - 400) / 120 : i / 400, a = i * 2.39996, R = top ? .54 * Math.sqrt(k) : r.range(.44, .555), y = top ? 1.36 + .13 * (1 - k) + r.range(-.02, .02) : .7 + k * .68, s = r.range(.045, .078), g = new THREE.IcosahedronGeometry(s, 1), Q = g.attributes.position
+      if (top && R < .13) continue
+      for (let q = 0; q < Q.count; q++) { const n = 1 + .24 * Math.sin(Q.getX(q) * 60 + i) * Math.cos(Q.getZ(q) * 52 + i * 2); Q.setXYZ(q, Q.getX(q) * n * 1.15, Q.getY(q) * n * .82, Q.getZ(q) * n) }
+      g.computeVertexNormals(); m.add(g, [0x6a6663, 0x565351, 0x7c7872, 0x4a4a4c, 0x7d6a5f][i % 5], { x: Math.cos(a) * R, y, z: Math.sin(a) * R, ry: a }, 'stone', { scale: .5 })
+    }
+    // the flue, its collar and the plate where it goes through the roof
+    m.add(drum(.1, .1, 1.62, 32), BLACK, { y: 1.3 }, B, { rough: .4, metal: .5 }); for (const y of [1.62, 2.2]) m.add(ring(.103, .012, 40, 8), 0xaeb5b9, { y }, B, { rough: .2, metal: .9 }); m.add(turned([[.1, 2.76], [.3, 2.86], [.32, 2.9], [.1, 2.9]], 40), 0xaeb5b9, {}, B, { rough: .25, metal: .9 })
+    // the rail: eight posts and two rounds of aspen
+    for (let i = 0; i < 8; i++) { const a = (i + .5) / 8 * Math.PI * 2, b = (i + 1.5) / 8 * Math.PI * 2, R = .84; if (i === 1) { for (const e of [a, b]) m.add(bevel(.05, .8, .05, .008), ASPEN, { x: Math.cos(e) * R, z: Math.sin(e) * R, ry: -e }, W); } const at = (a + b) / 2, l = 2 * R * Math.sin(Math.PI / 8) + .03; m.add(bevel(.05, .8, .05, .008), ASPEN, { x: Math.cos(a) * R, z: Math.sin(a) * R, ry: -a }, W); m.add(soft(.07, .045, l, .014), ASPEN, { x: Math.cos(at) * R * .924, y: .8, z: Math.sin(at) * R * .924, ry: -at }, W, { grain: 'z' }); if (i !== 1) m.add(soft(.035, .07, l, .01), 0xdcb67f, { x: Math.cos(at) * R * .924, y: .46, z: Math.sin(at) * R * .924, ry: -at }, W, { grain: 'z' }) }
   },
   steambench(m, it) { const men = it.room[0] === 'h', t = { c: men ? 0x5f97c4 : 0x6cbcc4, s: 5, r: .1, v: .4, k: 'penny' }; steamSeat(m, it.w, it.d, t) },
   steambench2(m, it) { const men = it.room[0] === 'h', t = { c: men ? 0x5f97c4 : 0x6cbcc4, s: 5, r: .1, v: .4, k: 'penny' }; steamSeat(m, it.w, it.d, t) },

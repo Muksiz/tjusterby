@@ -33,10 +33,10 @@ export const ROOMS = {
   hOmk: { name: 'Herrarnas omklädningsrum', box: [-49.5, -28.9, 12, 23], y: UP, h: 3.2, sky: [[-31.3, -29.9, 14, 20], [-35, -33.6, 14, 20], [-41.9, -39.1, 14, 20], [-48.1, -46.7, 14, 20]] },
   dDusch: { name: 'Damernas duschar', box: [-21.6, -7, .6, 11.4], y: UP, h: 3.2, sky: [[-19.6, -16.6, 3, 9], [-14.6, -11.8, 3, 9]] },
   hDusch: { name: 'Herrarnas duschar', box: [-49.5, -34.9, .6, 11.4], y: UP, h: 3.2, sky: [[-39.9, -36.9, 3, 9], [-44.7, -41.9, 3, 9]] },
-  dBastu: { name: 'Bastun', box: [-27.6, -22, 6.4, 11.4], y: UP, h: 2.6, always: .8 },
-  dAnga: { name: 'Ångbastun', box: [-27.6, -22, .6, 5.6], y: UP, h: 2.8, always: .9 },
-  hBastu: { name: 'Bastun', box: [-34.5, -28.9, 6.4, 11.4], y: UP, h: 2.6, always: .8 },
-  hAnga: { name: 'Ångbastun', box: [-34.5, -28.9, .6, 5.6], y: UP, h: 2.8, always: .9 },
+  dBastu: { name: 'Bastun', box: [-28.1, -22, 5.4, 11.4], y: UP, h: 2.9, always: .8 },
+  dAnga: { name: 'Ångbastun', box: [-27.6, -22, .6, 4.8], y: UP, h: 2.8, always: .9 },
+  hBastu: { name: 'Bastun', box: [-34.5, -28.4, 5.4, 11.4], y: UP, h: 2.9, always: .8 },
+  hAnga: { name: 'Ångbastun', box: [-34.5, -28.9, .6, 4.8], y: UP, h: 2.8, always: .9 },
   dom: { name: 'Kupolen', box: [-86, -52, -62, -28], y: 0, h: 4.4, custom: 'dome',
     sky: [[-85, -80, -61, -56], [-85, -80, -34, -29], [-58, -53, -61, -56], [-58, -53, -34, -29]] },
   trapp: { name: 'Solstegen', box: [-86, -52, -92, -64], y: 0, h: 9, tall: true, windows: [{ side: 's', a: [-84, -56], y: [5.2, 8.4], n: 4, gap: 1.6 }, { side: 'w', a: [-82, -66], y: [1.2, 7.8], n: 3, gap: 1.4 }], sky: [[-82, -78, -80, -68], [-64, -60, -82, -72]] },
@@ -75,9 +75,9 @@ export const PORTALS = [
   { a: 'gang', b: 'hOmk', at: 'z', c: -39.5, w: 1.5, h: DOOR, y: UP },
   { a: 'dOmk', b: 'dDusch', at: 'z', c: -14, w: 1.8, h: DOOR, y: UP },
   { a: 'hOmk', b: 'hDusch', at: 'z', c: -42.5, w: 1.8, h: DOOR, y: UP },
-  { a: 'dDusch', b: 'dBastu', at: 'x', c: 9, w: 1.1, h: DOOR, y: UP },
+  { a: 'dDusch', b: 'dBastu', at: 'x', c: 8.4, w: 1.1, h: DOOR, y: UP },
   { a: 'dDusch', b: 'dAnga', at: 'x', c: 3, w: 1.1, h: DOOR, y: UP },
-  { a: 'hDusch', b: 'hBastu', at: 'x', c: 9, w: 1.1, h: DOOR, y: UP },
+  { a: 'hDusch', b: 'hBastu', at: 'x', c: 8.4, w: 1.1, h: DOOR, y: UP },
   { a: 'hDusch', b: 'hAnga', at: 'x', c: 3, w: 1.1, h: DOOR, y: UP },
   { a: 'dDusch', b: 'hall', at: 'z', c: -14, w: 2.2, h: 2.4, y: UP },
   { a: 'hDusch', b: 'hall', at: 'z', c: -42.5, w: 2.2, h: 2.4, y: UP },
@@ -326,12 +326,13 @@ const HALF = Math.PI / 2
     put(D, 'stalls', x(19.75), 6.6, -s * HALF, { w: 4.8, d: 1.7 })
     put(D, 'sinks', x(16.8), .95, 0, { w: 2.4, d: .5 })
     put(D, 'towels', x(16.7), 11.1, Math.PI, { w: 2.4, d: .3 })
-    // the sauna: benches in three steps along the far wall, the stove by the door
-    put(B, 'saunabench', x(1.05), 8.9, s * HALF, { w: 5, d: 2.1 })
-    put(B, 'kiuas', x(4.7), 10.5, 0, { r: .55 })
-    put(A, 'steambench', x(.62), 3.1, s * HALF, { w: 5, d: 1.24 })
+    // the sauna: the great stove in the middle, benches in two steps round it on three sides (low: how long the lower is)
+    put(B, 'saunabench', x(.1), 8.4, s * HALF, { w: 6, d: 1.2, low: 3.6 })
+    put(B, 'saunabench', x(2.66), 6, 0, { w: 5.08, d: 1.2, low: 5.08, towel: true }); put(B, 'saunabench', x(2.66), 10.8, Math.PI, { w: 5.08, d: 1.2, low: 5.08 })
+    put(B, 'kiuas', x(2.95), 8.4, s * HALF, { r: .9 }); put(B, 'pail', x(4.55), 9.7, .4, { r: .2 })
+    put(A, 'steambench', x(.62), 2.7, s * HALF, { w: 4.2, d: 1.24 })
     put(A, 'steambench2', x(2.6), .95, 0, { w: 2.7, d: .7 })
-    put(A, 'steamwell', x(3.1), 3.9, 0, { r: .45 })
+    put(A, 'steamwell', x(3.1), 3.5, 0, { r: .45 })
   }
 }
 { // the great hall
@@ -412,10 +413,12 @@ sit('utsikt', 'aula', 7, 2.9, [7, UP + 1.25, 2.4], 0, 'Sätt dig vid fönstret',
 sit('kafe', 'aula', 29.5, 4.05, [29.5, UP + 1.22, 4.05], .12, 'Slå dig ner i kaféet', 'Kafé Kallsupen: munk och kaffe 4,50 €', 1.5, -.14)
 sit('laktare', 'hall', 21, -30.2, [21, 1.75, -31.6], 0, 'Sätt dig på läktaren', 'Läktaren', 2.2, -.12)
 sit('bubbel', 'hall', 40.5, -25.2, [40.5, 3.36, -27.6], Math.PI, 'Sätt dig i bubblet', 'Bubbelpoolen: 36 grader', 2.8, -.05)
-sit('dbastu', 'dBastu', -25.2, 8.4, [-26.3, UP + 2.02, 8.2], -HALF, 'Sätt dig på laven', 'Bastun: 85 grader', 1.4)
-sit('hbastu', 'hBastu', -31.3, 8.4, [-30.2, UP + 2.02, 8.2], HALF, 'Sätt dig på laven', 'Bastun: 85 grader', 1.4)
-sit('danga', 'dAnga', -26, 3, [-26.7, UP + 1.3, 3], -HALF, 'Sätt dig i ångan', 'Ångbastun: 45 grader och hundra procents luftfuktighet', 1.6)
-sit('hanga', 'hAnga', -30.5, 3, [-29.8, UP + 1.3, 3], HALF, 'Sätt dig i ångan', 'Ångbastun: 45 grader och hundra procents luftfuktighet', 1.6)
+for (const [id, room, X, s] of [['dbastu', 'dBastu', -27.6, 1], ['hbastu', 'hBastu', -28.9, -1]]) {
+  sit(id, room, X + s * 1.25, 8.4, [X - s * .1, UP + 1.68, 8.4], -s * HALF, 'Sätt dig på laven', 'Bastun: 85 grader', .9, -.1)
+  for (const [k, z, a] of [['n', 6.75, Math.PI], ['s', 10.05, 0]]) sit(id + k, room, X + s * 2.9, z, [X + s * 2.9, UP + 1.68, k === 'n' ? 5.8 : 11], a, 'Sätt dig på laven', 'Bastun: 85 grader', .7, -.1)
+}
+sit('danga', 'dAnga', -26, 2.7, [-26.7, UP + 1.3, 2.7], -HALF, 'Sätt dig i ångan', 'Ångbastun: 45 grader och hundra procents luftfuktighet', 1.6)
+sit('hanga', 'hAnga', -30.5, 2.7, [-29.8, UP + 1.3, 2.7], HALF, 'Sätt dig i ångan', 'Ångbastun: 45 grader och hundra procents luftfuktighet', 1.6)
 sit('grotta', 'grotta', -39.6, 11.2, [-45.4, .2, 11.2], -HALF, 'Sjunk ner i värmen', 'Värmegrottan: 38 grader, uppvärmd av servrarna', 3.4, .03)
 for (const it of ITEMS) if (/lounger$/.test(it.kind)) {
   const y = it.y ?? 0, s = Math.sin(it.ry), c = Math.cos(it.ry)
@@ -423,8 +426,8 @@ for (const it of ITEMS) if (/lounger$/.test(it.kind)) {
 }
 export const SPOTS = [
   ...SIT,
-  { id: 'dloyly', kind: 'loyly', room: 'dBastu', x: -22.9, z: 10.5, r: 1.5, label: 'Kasta bad' },
-  { id: 'hloyly', kind: 'loyly', room: 'hBastu', x: -33.6, z: 10.5, r: 1.5, label: 'Kasta bad' },
+  { id: 'dloyly', kind: 'loyly', room: 'dBastu', x: -23.2, z: 8.6, r: 1.15, label: 'Kasta bad' },
+  { id: 'hloyly', kind: 'loyly', room: 'hBastu', x: -33.3, z: 8.6, r: 1.15, label: 'Kasta bad' },
   { id: 'dskap', kind: 'locker', room: 'dOmk', x: -16.2, z: 16.8, r: 1.2, label: 'Ditt skåp' },
   { id: 'hskap', kind: 'locker', room: 'hOmk', x: -40.3, z: 16.8, r: 1.2, label: 'Ditt skåp' },
   { id: 'rutsch', kind: 'slide', room: 'manet', x: 84.6, z: 6.7, y: 7.6, r: 1.5, label: 'Åk rutschkanan' },
@@ -488,7 +491,7 @@ export function buildSolids() {
 const _all = ROOM_IDS.map(id => ROOMS[id])
 export function roomAt(x, z, y = 0) {
   let best = null
-  for (const r of _all) if (inBox(r.box, x, z) && y > r.y - 2.4 && (!best || r.y > best.y)) best = r
+  for (const r of _all) if (inBox(r.box, x, z) && y > r.y - 1.1 && (!best || r.y > best.y)) best = r
   return best
 }
 const PI2 = Math.PI * 2
