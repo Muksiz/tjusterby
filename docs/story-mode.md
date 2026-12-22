@@ -34,6 +34,7 @@ The first level as built does not play well, and its premise (happy workers, and
 - The editor mails the player about the real 1975 arsenic scandal ([Vuoden 1975 arsenikkiskandaali](https://fi.wikipedia.org/wiki/Vuoden_1975_arsenikkiskandaali)): arsenic waste loaded at Sköldvik on the tanker Enskeri, to be sunk at sea.
 - She has heard from a whistleblower at Näste that they are doing it again, this time loading onto Eagle S.
 - The player goes to Sköldvik to snoop and find out.
+- The way in is a pretty big hole in the fence at the old corner. By day, workers stand outside it smoking, and the player cannot walk through them. The player gets in at night.
 
 The 1975 events are real; the new plot is invented, and the game calls the company Näste. The rest of this section describes the level as it is built now.
 
