@@ -31,6 +31,7 @@ import { crane } from '../assets/machines/crane.js'
 import { excavatorStatic, excavatorLoader } from '../assets/vehicles/excavator.js'
 import { headlights } from '../assets/vehicles/lights.js'
 import { person } from '../assets/people/person.js'
+import { policeVan, blueLights } from '../assets/vehicles/police.js'
 import { envelope } from '../assets/people/envelope.js'
 
 const easeOutBack = t => { const c = 1.7; return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2 }
@@ -1088,26 +1089,26 @@ export function buildSites(L, scene, rail, emit, vehicles) {
     vehicles.setGate(blockWant > 0 ? { x: bx, z: bz } : null)
   }
 
-  // the police come for you: two cars with blue lights at the manor (the prison ending)
-  const police = new THREE.Group()
-  const blueMat = standardMat({ color: 0x2a6bff, emissive: 0x2a6bff, emissiveIntensity: 0 })
-  blueMat.userData.noSnow = true
-  for (const [dx, dz, a] of [[-12, 10, .6], [-4, 16, -.3]]) {
-    const car = new THREE.Group()
-    car.add(mesh(merge([
-      part(box(5.2, 1.3, 2.3), 0xf4f4f2, { y: .5 }), part(box(3, 1, 2.1), 0xf4f4f2, { x: -.3, y: 1.8 }),
-      part(box(3.1, .7, 2.15), 0x2d4656, { x: -.3, y: 2 }),
-      part(box(5.25, .4, 2.35), 0x1d4fb3, { y: 1.05 }),
-      ...[-1.7, 1.7].flatMap(x => [part(cyl(.5, .5, .4, 10).rotateX(Math.PI / 2), 0x1d1f21, { x, y: .5, z: 1.15 }), part(cyl(.5, .5, .4, 10).rotateX(Math.PI / 2), 0x1d1f21, { x, y: .5, z: -1.15 })]),
-    ])))
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(.5, .3, 1.6), blueMat)
-    bar.position.set(-.3, 2.95, 0)
-    car.add(bar)
-    const x = SITES.manor[0] + dx, z = SITES.manor[1] + dz
-    car.position.set(x, L.height(x, z), z); car.rotation.y = a
-    police.add(car)
+  // the police come for you: two vans with blue lights at the manor (the prison ending)
+  const police = new THREE.Group(), vans = [[2, 13, .2], [9.5, 11.5, 2.75]].map(([dx, dz, a]) => {
+    const van = policeVan()
+    van.scale.setScalar(CAR_SIZE)
+    van.position.set(SITES.manor[0] + dx, 0, SITES.manor[1] + dz); van.rotation.y = a
+    police.add(van)
+    return van
+  })
+  // (by the front steps, clear of the trees; stood on the lawn as they come, not while the map is built: the ground is still being shaped then. On all four
+  // wheels: pitched and rolled with it; rotation order YZX)
+  function parkVans() {
+    for (const van of vans) {
+      const { x, z } = van.position, a = van.rotation.y, c = Math.cos(a), n = Math.sin(a), at = (u, w) => L.height(x + u * c + w * n, z - u * n + w * c)
+      const f = at(1.4, 0), b = at(-1.4, 0), r = at(0, .75), l = at(0, -.75)
+      van.position.y = (f + b + r + l) / 4
+      van.rotation.set(Math.atan2(l - r, 1.5), a, Math.atan2(f - b, 2.8))
+    }
   }
   police.visible = false
+  police.name = 'police'
   scene.add(police)
 
   // Kreppelby: four skyscrapers, built one at a time with a crane and dust, like the airport
@@ -1274,6 +1275,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
       people.forEach((p, i) => { p.p.visible = i < n })
       // 3 tractors at the start of the blockade, one more for every 10 % of anger above it, up to 8
       blockWant = S.blockade ? Math.min(blockers.length, 3 + Math.floor(Math.max(0, S.ang - 30) / 10)) : 0
+      if (S.police && !police.visible) parkVans()
       police.visible = !!S.police
       if (!!S.hq !== hqShown) {
         hqShown = !!S.hq; hq.visible = hqShown
@@ -1347,7 +1349,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
       updateBlock(t, dt, still)
       updateKrep(t, dt, still)
       updateBiltema(t, dt, still)
-      if (police.visible) blueMat.emissiveIntensity = Math.sin(t * 12) > 0 ? 3 : .2
+      if (police.visible) for (const v of vans) { const { x, z } = v.position, a = v.rotation.y; blueLights(v, t, still); headlights(v, night, 0, 0, d => L.height(x + Math.cos(a) * d, z - Math.sin(a) * d)) }
       for (const p of crowd) if (extras.visible && !still) p.position.y = groundY(p.position.x, p.position.z) + Math.max(0, Math.sin(t * 5 + p.id)) * .5
       for (const d of dcs) for (const f of d.userData.fans) f.rotation.y += dt * 9
       ledMat2.emissiveIntensity = 1.2 + Math.sin(t * 7 + 1) * .4 + night * 1.5
