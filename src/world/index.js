@@ -79,7 +79,7 @@ import { SITES, DC_SPOTS, TJ, oldAt, runwayLocal, fromRunway, sitePads, siteGrou
 import { createKeys, keyStep, keyTyping } from './keys.js'
 import { driveKey } from './m5drive.js'
 import { createFirstPerson, meshFootprints } from './firstperson.js'
-import { DEEP } from './walk.js'
+import { DEEP, rayGround } from './walk.js'
 import { KUNGS_FRONT, KUNGS_STORES } from '../assets/buildings/kungsporten.js'
 import { buildAirForest, buildBoats, buildCanoes, buildBeaches, buildGulls } from './nature.js'
 import { buildTanker } from './tanker.js'
@@ -115,7 +115,7 @@ import { autumn, spring, wet as wetGround } from './seasons.js'
 import { buildSky, daylight } from './sky.js'
 import { createCloudShade } from './cloudshade.js'
 import { createNightEvents } from './nightevents.js'
-import { homeView, followNext, boughtToFollow, nearestIndex, followDirIndex, followStep, dragLetsGo, CLICK_SLIP, ARROW_DIRS, groundCamera, steadyZoom, CAM_CLEARANCE, snapShadow } from './camera.js'
+import { homeView, followNext, boughtToFollow, nearestIndex, followDirIndex, followStep, dragLetsGo, CLICK_SLIP, ARROW_DIRS, groundCamera, steadyZoom, CAM_CLEARANCE, snapShadow, heldPose } from './camera.js'
 import { buildTable } from './table.js'
 import { buildBales } from './towns.js'
 import { buildTabletop } from './tabletop.js'
@@ -701,6 +701,8 @@ export async function createWorld(container, hooks, opts = {}) {
     controls.update()
   }
   let fly = null, follow = null, cine = null, shooting = false
+  // (a camera held for a picture, api.lookFrom: { eye, target }, or null)
+  let heldCam = null
   function flyTo(v, dur = 1.8) {
     if (reduce) { setView(v); return }
     follow = null
@@ -1275,11 +1277,12 @@ export async function createWorld(container, hooks, opts = {}) {
     // (on foot on the main map: the ways into the first-person places)
     placeDoor(dt)
     // (first person poses the camera itself: firstperson.js)
-    const firstPerson = tripDrive.holding || fp.frame(dt), driving = fp.mode === 'drive' || fp.mode === 'crash'
+    const firstPerson = tripDrive.holding || fp.frame(dt) || !!heldCam?.eye, driving = fp.mode === 'drive' || fp.mode === 'crash'
     const simDt = dt * fp.timeScale
     vehicles.setPlayerCar(where === 'main' ? fp.visibleCar : null)
     lv?.vehicles.setPlayerCar(where === 'lovisa' ? fp.visibleCar : null)
     hooks.onDrive?.(fp.audibleCar, fp.cockpit, fp.engineDistance)
+    if (heldCam?.eye) { camera.position.copy(heldCam.eye); controls.target.copy(heldCam.target); camera.lookAt(controls.target) }
     if (firstPerson) { /* the map's camera stays as it is */ } else if (fly) {
       fly.t = Math.min(1, fly.t + dt / fly.dur)
       if (fly.follow) fly.follow.getWorldPosition(fly.to.target)
@@ -1861,6 +1864,7 @@ export async function createWorld(container, hooks, opts = {}) {
       tod, night, twilight: day.twilight, sun: day.dir, winterK, weather, snowFall: winter.fall,
       autumn: autumn.value, spring: spring.value, rare, lapse: starLapse(manualStart, tod, timeMode),
     })
+    if (heldCam?.up != null) camera.position.y = p.state().y + heldCam.up
     if (!api.noRender) { walkMatrices(p.scene); renderer.render(p.scene, camera); api.drawn++ }
     frames++
     const cpuNow = performance.now() - cpuAt
@@ -1938,7 +1942,7 @@ export async function createWorld(container, hooks, opts = {}) {
     get budget() { return { step: budget.step, fps: Math.round(budget.fps), on: budgetOn, ...budget.settings } },
     meta, N, L,
     get info() { return { calls: renderer.info.render.drawCalls ?? renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, waiting, trees: forest.count } },
-    debug: import.meta.env.DEV ? { weather, renderer, scene, camera, controls, terrain, roads, forest, yards, houses, houseMesh, sites, vehicles, infra, ways, pick, THREE, lovisa: () => lv, tabletop, watcher: hindharMan, signs } : null,
+    debug: import.meta.env.DEV ? { weather, renderer, scene, camera, controls, terrain, roads, forest, yards, houses, houseMesh, sites, vehicles, infra, ways, pick, THREE, lovisa: () => lv, place: () => fpPlaces.place, tabletop, watcher: hindharMan, signs } : null,
     setView,
     // first person (firstperson.js): 'walk', 'drive' or null; into it at (x, z) on the main map (as zooming in
     // does), into the car or out of it, and back to the map
@@ -2085,6 +2089,31 @@ export async function createWorld(container, hooks, opts = {}) {
       shooting = true; cover = {}; coverTo = {}; frameView()
       const half = Math.min(Math.tan(camera.fov * Math.PI / 360), Math.tan(camera.fov * Math.PI / 360) * camera.aspect)
       setView(view(x, z, Math.max(controls.minDistance, R / half), Math.max(controls.minPolarAngle, tilt), 0))
+    },
+    // ----- looking round (scripts/look.js): the camera held at { x, z, up (over the ground), yaw, pitch, fov (degrees),
+    // dist (0: stood there; else that far back from there, looking at it) } on the board on show until lookFrom(null). In a
+    // first-person place the walker is stood there instead ({ x, y (near which floor), z, yaw, pitch }, in its metres; what
+    // is left out stays), its eyes `up` over the floor and its lens fov if given (heldCam: { up })
+    lookFrom(p) {
+      const inside = fpPlaces.place
+      if (inside) {
+        if (p) {
+          const s = inside.state()
+          inside.look(p.x ?? s.x, p.z ?? s.z, p.yaw ?? s.yaw, p.pitch ?? s.pitch, p.y ?? s.y)
+          heldCam = p.up == null ? null : { up: p.up }
+          camera.fov = p.fov ?? inside.fov ?? 60; frameView()
+        }
+        return inside.state()
+      }
+      if (!p) { heldCam = null; return null }
+      if (fp.active) fp.leave(true)
+      follow = null; fly = null; autoFollow = false
+      shooting = true; cover = {}; coverTo = {}
+      camera.fov = p.fov ?? 60; frameView()
+      const ground = groundHere(p.x, p.z)
+      const at = heldPose({ ...p, y: ground + (p.up ?? 0) }, groundHere, (e, d, max) => rayGround(e, d, groundHere, max))
+      heldCam = { eye: new THREE.Vector3(at.eye.x, at.eye.y, at.eye.z), target: new THREE.Vector3(at.target.x, at.target.y, at.target.z) }
+      return { x: at.eye.x, y: at.eye.y, z: at.eye.z, ground }
     },
     // where (x, z) is on the picture, -1..1 each way (0, 0: the middle), and whether anything else has the camera
     shotCheck(x, z) {

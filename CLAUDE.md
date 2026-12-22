@@ -103,6 +103,19 @@ How to run and write them:
 - Cover the purpose, the edge cases and the features the change touches. A bug fix gets a test that fails without it.
 - Keep tests fast and deterministic: pass a seeded `rnd` where the code takes one, and don't depend on timing.
 
+**Look at what you change.** `scripts/look.js` lets an agent stand anywhere in the 3D world, indoors too (the player's
+home and the simhall), and take pictures: use it as a feedback loop for anything that is seen. Take a picture, open the PNG
+with your image reading tool, change the code, take it again. It is not a Playwright test, so agents run it freely.
+
+- It needs no dev server: the first call starts its own from the checkout you are in, on a free port, and a headless
+  browser that stays open (each worktree has its own). The first picture, and the first after a change to `src/` or
+  `public/`, takes 40 to 60 s (the game loads); the next ones 3 to 10 s.
+- `bun scripts/look.js --help` has every option. Without a place it goes on from the last picture (`--turn 90`,
+  `--forward 5`, `--time night`), `--around 4` looks all the way round, `find <text>` lists places by name, and
+  `eval '<js>'` runs code on the world (`W`).
+- It also prints console errors, draw calls and what is in the middle of the picture. Pictures go to `shots/look/`
+  (git-ignored). Run `bun scripts/look.js stop` when you are done.
+
 Playwright is slow. Agents maintain browser tests in `tests/browser/*.pw.js` but never run Playwright or the
 benchmark themselves: leave execution to a human. Agents may suggest `bun run playwright` for regressions or
 `bun run benchmark` for performance measurements if the user wants them, and must warn that they take a long time
@@ -133,6 +146,8 @@ node scripts/trafficbench.cjs [seeds] [stress] [secs] [port]   # traffic score c
 bun scripts/junctionreview.js [all]  # junction shape review table (docs/intersection-review.md)
 bun scripts/junctionplot.js K196 [radius] [out.svg]   # SVG plot of a junction; --tight [limit] lists tight kerb corners
 CHROMIUM=<path> node scripts/junctionshot.cjs K66 [--r 30] [--tilt 0] [--out shots] [--port 5173] [--phone]   # clean + debug-overlay pictures of a junction (dev server)
+bun scripts/look.js "Borgå" --stand --heading 200 --time evening   # look round the 3D world: a picture from anywhere (see Tests; --help)
+bun scripts/look.js --in home bed --around 4   # indoors: --in home or simhall, a spot or room by name; --in map goes out
 bun run build                      # production build into dist/
 bun run build:editor               # static asset editor into dist-editor/ (scripts/pack-preview.js adds it as editor/)
 bun run preview                    # serve the build
