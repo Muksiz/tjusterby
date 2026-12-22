@@ -2,19 +2,13 @@
 // controlHouse): a blast-proof ground floor and two floors glazed all round with panes that lean out at the top, over the
 // plant. Ground floor: the hall, lockers and the relay room; the first: the canteen of the night shift and the plan table;
 // the second: the control room, a horseshoe of mimic panels and the operators' desks. No DOM, no three.js.
-import { PAINT as C, paint } from './oilkit.js'
+import { PAINT as C } from './oilkit.js'
+import { I, LED, chair, pot } from './oilfurniture.js'
 import { stairTower } from './oilunits.js'
 
 // where the glazed bridge to the head office comes in, on the first floor's south side
 export const HATCH = 6
 export const HOUSE = { w: 28.8, floor: 4.6, floors: 3, lean: .28 }
-const R = (c, gloss = .2, glow = 0) => paint(c, gloss, { room: 1, glow })
-export const I = {
-  wall: R(0xd9d6c8), low: R(0x8fa39a), floor: R(0x8d9089, .5), tile: R(0xb5b2a6, .5), ceil: R(0xe8e6de), lamp: R(0xfff4dc, 0, 1), wood: R(0xa87b4d, .4), dark: R(0x34393d, .4), grey: R(0x9aa0a2, .4), panel: R(0xc9c6b4, .3),
-  blue: R(0x1f4b7a, .3), chair: R(0x24282c, .2), green: R(0x1f7a46, .3), red: R(0xb8291f, .4), white: R(0xf0eee6, .4), yellow: R(0xe2b526, .3), carpet: R(0x46525c, .05), plant: R(0x3f7a35, .1), steel: R(0x8b9296, .5),
-}
-export const LED = [R(0xff3018, 0, .9), R(0x38ff6a, 0, .8), R(0xffc23a, 0, .9), R(0x9fd8ff, 0, .8)]
-
 export function controlHouse(S, rnd) {
   const { w, floor: H, lean } = HOUSE, W = w / 2, out = Math.tan(lean) * (H - .95)
   const y = k => .15 + k * H, stairs = { x0: -13.7, x1: -10.3, z0: -10, z1: -2.8 }
@@ -135,16 +129,6 @@ export function controlHouse(S, rnd) {
   S.sign('NÄSTE · SKÖLDVIK · SKIFT C', 1.5, c + 3.85, -W + .55, 7, .45, 0, { bg: '#1f7a46', fg: '#ffffff', glow: .6, room: 1 })
   for (const [x, z] of [[13, 12.6], [13, -12.6], [-12.6, 12.6]]) pot(S, x, c, z)
   S.person(cx + Math.cos(2.6) * 2.4, c, cz + Math.sin(2.6) * 2.4, Math.atan2(Math.cos(2.6), Math.sin(2.6)), 'work'); S.person(10.9, c, 7.2, Math.PI / 2, 'stand')
-}
-export function chair(S, x, y, z, a) {
-  // (a: the way it faces, as rotation.y; round, so it needs no quarter turn)
-  S.lathe(x, y, z, [[.3, .02], [.05, .07], [.05, .42], [.27, .44], [.27, .5], [0, .51]], I.chair, { seg: 10 })
-  const bx = -Math.sin(a) * .26, bz = -Math.cos(a) * .26, sx = Math.cos(a) * .24, sz = -Math.sin(a) * .24
-  S.bar(x + bx - sx, y + .82, z + bz - sz, x + bx + sx, y + .82, z + bz + sz, .06, I.chair, { h: .5 })
-}
-export function pot(S, x, y, z) {
-  S.lathe(x, y, z, [[.24, 0], [.33, .5], [.28, .5], [0, .46]], I.white, { seg: 12 }); S.post(x, z, .32, y, y + 1)
-  for (let k = 0; k < 9; k++) { const a = k * 2.4, l = .35 + k % 3 * .14; S.bar(x, y + .46, z, x + Math.cos(a) * l, y + 1.1 + k % 4 * .2, z + Math.sin(a) * l, .13, I.plant, { h: .02 }) }
 }
 // the refinery itself, a metre to four hundred
 function model(S, x, y, z, rnd) {

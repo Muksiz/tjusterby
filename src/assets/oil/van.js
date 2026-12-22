@@ -213,7 +213,7 @@ export function buildHand(side) {
 export function buildSleeve() {
   const s = createSite(); s.chunk('s')
   const cloth = paint(0x1c5f39, .06, { room: .3 }), band = paint(0xdfe3dc, .5, { room: .3, glow: .12 })
-  s.lathe(0, 0, 0, [[.036, 0], [.042, -.03], [.045, -.12], [.053, -.3], [.06, -.5], [.05, -.56], [0, -.58]], cloth, { axis: 'x', seg: 14 }); s.lathe(0, 0, 0, [[.0475, -.13], [.0515, -.18]], band, { axis: 'x', seg: 14 })
+  s.lathe(0, 0, 0, [[0, -.58], [.045, -.56], [.055, -.5], [.05, -.3], [.043, -.12], [.041, -.03], [.036, 0]], cloth, { axis: 'x', seg: 14 }); s.lathe(0, 0, 0, [[.0485, -.18], [.0455, -.13]], band, { axis: 'x', seg: 14 })
   return s.chunks.get('s').main
 }
 export { M as VAN_PAINT, flank as vanFlank }

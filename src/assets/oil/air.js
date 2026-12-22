@@ -160,7 +160,7 @@ export function createAir({ light, flares, low = false }) {
           .ElseIf(is(11), () => {
             const c = floor(p.xz.div(.6)), g = max(seam(p.x, .6, .003), seam(p.z, .6, .003)), air1 = smoothstep(.9, .91, hash(c)), d = fract(p.xz.div(.04)).sub(.5).length()
             col.mulAssign(hash(c.add(7)).mul(.07).add(.94).mul(b.z.mul(.2).add(.88)).mul(float(1).sub(g.mul(.55).mul(near))).mul(float(1).sub(air1.mul(smoothstep(.34, .26, d)).mul(.8).mul(smoothstep(9, 3, far)))))
-          }).ElseIf(is(12), () => { const f = fract(side.div(.07)), k = smoothstep(0, .1, f).mul(smoothstep(.72, .62, f)), one = hash(vec2(floor(side.div(.07)), 1)); col.mulAssign(mix(k.mul(.82).add(.18).mul(one.mul(.3).add(.8)), float(.62), smoothstep(8, 22, far)).mul(a.x.mul(.3).add(.8))) })
+          }).ElseIf(is(12), () => { const f = fract(side.div(.07)), k = smoothstep(0, .1, f).mul(smoothstep(.72, .62, f)), one = hash(vec2(floor(side.div(.07)), 1)); col.mulAssign(mix(k.mul(.82).add(.18).mul(one.mul(.3).add(.8)), float(.62), smoothstep(4, 12, far)).mul(a.x.mul(.3).add(.8))) })
           .ElseIf(is(13), () => { col.mulAssign(a.z.mul(.3).add(.84)) })
           .ElseIf(is(14), () => { col.mulAssign(b.z.mul(.3).add(.84)); shiny.mulAssign(b.z.mul(.6).add(.6)) })
       })

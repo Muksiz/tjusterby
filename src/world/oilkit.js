@@ -57,7 +57,7 @@ export function roundBox(w, h, d, r, n, puff, v, q) {
     const b = (a + 1) % 3, c = (a + 2) % 3, U = steps(b), V = steps(c), grid = U.map(([cu, au]) => V.map(([cv, av]) => {
       const l = Math.hypot(1, au, av), N = [0, 0, 0], P = [0, 0, 0]
       N[a] = s / l; N[b] = au / l; N[c] = av / l
-      const e = puff ? puff * (1 - Math.min(1, Math.abs(cu / H[b]) ** 2)) * (1 - Math.min(1, Math.abs(cv / H[c]) ** 2)) : 0
+      const e = puff ? puff * (1 - Math.min(1, (cu / Math.max(1e-6, H[b] - r)) ** 2)) * (1 - Math.min(1, (cv / Math.max(1e-6, H[c] - r)) ** 2)) : 0
       P[a] = s * (H[a] - r + e) + N[a] * r; P[b] = cu + N[b] * r; P[c] = cv + N[c] * r
       return v(P[0], P[1], P[2], N[0], N[1], N[2])
     }))
@@ -89,7 +89,8 @@ export function createSite({ lift = null } = {}) {
   const S = {
     chunks, decks, ramps, helixes, solids, ladders, lamps, steams, spots, signs, flames, plants, fans, olds, panes, screens, people,
     // (near: all of it is drawn only from within so many metres: what is inside a house)
-    chunk(name, { near = 0 } = {}) { ch = chunks.get(name); if (!ch) chunks.set(name, ch = { name, near, main: new Buf(L), fine: new Buf(L), grate: new Buf(L), softs: [] }); return S },
+    // room: the storey of a house it is in ({ x, z, w, d, y, stairs: [x, z] }): from another storey of it none of it is drawn
+    chunk(name, { near = 0, room = null } = {}) { ch = chunks.get(name); if (!ch) chunks.set(name, ch = { name, near, room, main: new Buf(L), fine: new Buf(L), grate: new Buf(L), softs: [] }); return S },
     // what the edges and brackets of floors are painted in
     trim(p = PAINT.steel) { trim = p; return S },
     // a railing or gallery that passes (x, z) in the world, at y, is left open there: where a bridge will come in
@@ -235,6 +236,20 @@ export function createSite({ lift = null } = {}) {
         for (let s = 0; s <= seg; s++) { const q2 = s / seg * TAU, u = Math.cos(q2), w = Math.sin(q2), n = [0, 1, 2].map(j => N[j] * u + B[j] * w); ring.push(b.v(line[i][0] + n[0] * r, line[i][1] + n[1] * r, line[i][2] + n[2] * r, n[0], n[1], n[2], c)) }
         if (last) for (let s = 0; s < seg; s++) b.q(last[s], last[s + 1], ring[s + 1], ring[s])
         last = ring
+      }
+      return S
+    },
+    // a leaf from its foot at (x, y, z): the way it points (a, as an angle in x and z), how steeply up it goes (e), its length
+    // and breadth and how much it hangs; both its sides are drawn
+    leaf(x, y, z, a, e, l, w, p, { droop = .5, fine = false } = {}) {
+      const b = fine ? ch.fine : ch.main, c = P(p), ca = Math.cos(a), sa = Math.sin(a), rows = [[0, .1], [.38, 1], [.75, .7], [1, 0]]
+      let px = 0, py = 0, was = null, ang = e, t0 = 0
+      for (const [t, k] of rows) {
+        const d = (t - t0) * l; ang = e - droop * t * 1.6; px += Math.cos(ang) * d; py += Math.sin(ang) * d; t0 = t
+        const lx = x + ca * px, lz = z + sa * px, u = -Math.sin(ang), n = [u * ca, Math.cos(ang), u * sa], h = k * w / 2, row = []
+        for (const s of [1, -1]) for (const q2 of [-1, 1]) { const wx = lx - sa * h * q2, wz = lz + ca * h * q2; row.push(b.v(X(wx, wz), y + oy + py, Z(wx, wz), DX(n[0], n[2]) * s, n[1] * s, DZ(n[0], n[2]) * s, c)) }
+        if (was) { b.q(was[0], was[1], row[1], row[0]); b.q(was[2], was[3], row[3], row[2]) }
+        was = row
       }
       return S
     },

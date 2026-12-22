@@ -90,7 +90,7 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
   const pieces = []
   const piece = async (chunks, parent) => {
     for (const c of chunks.values()) {
-      const p = { ball: null, main: null, fine: null, grate: null, soft: null, near: c.near }
+      const p = { ball: null, main: null, fine: null, grate: null, soft: null, near: c.near, room: c.room && { ...c.room, y: c.room.y + lift(c.room.x, c.room.z) } }
       for (const k of ['main', 'fine', 'grate']) if (c[k].m) { const m = new THREE.Mesh(bufGeometry(c[k]), k === 'grate' ? air.grate : air.solid); m.matrixAutoUpdate = false; m.updateMatrix(); parent.add(m); p[k] = m; if (!p.ball) p.ball = m.geometry.boundingSphere.clone() }
       const under = softGeometry(c.softs); if (under) { p.soft = new THREE.Mesh(under, air.soft); p.soft.matrixAutoUpdate = false; p.soft.renderOrder = 1; parent.add(p.soft) }
       if (p.ball) { parent.updateMatrixWorld(true); p.ball.applyMatrix4(parent.matrixWorld); pieces.push(p) }
@@ -297,13 +297,15 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
     parked.forEach((r, i) => lod(r, LOTS[PARKED[i]].x, LOTS[PARKED[i]].z0 + 12))
     arms.forEach((m, i) => { m.rotation.x = -trucks.bars[i] * 1.35 })
 
-    for (const p of pieces) { const d = p.ball.center.distanceTo(eyes) - p.ball.radius; const on = !p.near || d < p.near; if (p.main) p.main.visible = on; if (p.fine) p.fine.visible = on && d < fineFar; if (p.grate) p.grate.visible = on && d < 700; if (p.soft) p.soft.visible = on && d < 60 }
+    for (const p of pieces) { const d = p.ball.center.distanceTo(eyes) - p.ball.radius; const on = (!p.near || d < p.near) && !(p.room && otherStorey(p.room)); if (p.main) p.main.visible = on; if (p.fine) p.fine.visible = on && d < fineFar; if (p.grate) p.grate.visible = on && d < 700; if (p.soft) p.soft.visible = on && d < 60 }
     plants.update(eyes, u.winter.value); cars.update(dt, eyes, land.y); sky.follow(eyes)
     // (the eye gets used to the lit rooms)
     if (renderer) renderer.toneMappingExposure = exposure0 * EXPOSURE
     walkMatrices(scene)
     say()
   }
+  // (indoors only one's own storey is drawn, and by the stairs the ones they lead to)
+  function otherStorey(r) { return Math.abs(eyes.x - r.x) < r.w / 2 - .4 && Math.abs(eyes.z - r.z) < r.d / 2 - .4 && (eyes.y < r.y - .4 || eyes.y > r.y + 4.9) && !(r.stairs && Math.hypot(eyes.x - r.stairs[0], eyes.z - r.stairs[1]) < 6.5) }
   function lod(r, x, z) { const near = Math.hypot(x - eyes.x, z - eyes.z) < rigFar; r.near[0].visible = r.near[1].visible = near; r.far[0].visible = r.far[1].visible = !near }
 
   const scape = { sea: 0, forest: 0, field: 0, road: 0, dc: 0, near: 1, pan: {}, inside: 0, plant: 0, flare: 0, hiss: 0, rain: 0, thunder: 0, autumn: 0, van: null, bike: 0 }, motor = { rpm: 0, load: 0, speed: 0 }

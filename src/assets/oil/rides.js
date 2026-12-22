@@ -126,7 +126,7 @@ export function buildRides(air, list, plan, { low = false } = {}) {
   let ridden = null, drawn = 0
   const p = new THREE.Vector3(), p2 = new THREE.Vector3(), BACK = new THREE.Vector3(-1, 0, 0), UPRIGHT = new THREE.Vector3(0, 1, 0), qn = new THREE.Quaternion(), qm = new THREE.Quaternion()
   // an arm: the hand at p (in the rig's near group), its sleeve on towards the elbow
-  const arm = (i, x, y, z, ex, ey, ez) => { const s = sleeves[i]; p2.set(ex - x, ey - y, ez - z).normalize(); s.position.set(x + p2.x * .085, y + p2.y * .085, z + p2.z * .085); s.quaternion.setFromUnitVectors(BACK, p2) }
+  const arm = (i, x, y, z, ex, ey, ez) => { const s = sleeves[i]; p2.set(ex - x, ey - y, ez - z).normalize(); s.position.set(x + p2.x * .06, y + p2.y * .06, z + p2.z * .06); s.quaternion.setFromUnitVectors(BACK, p2) }
 
   function pose(r, eyes, clock) {
     const q = r.q, van = q.kind === 'van', on = r === ridden, d = Math.hypot(q.x - eyes.x, q.z - eyes.z), seen = van ? d < 420 : d < 170, close = on || d < (van ? low ? 26 : 48 : low ? 14 : 30)
