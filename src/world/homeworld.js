@@ -12,29 +12,34 @@ import * as THREE from 'three/webgpu'
 import {
   HOME_LAYOUT, HOME_SPAWN, HOME_WALKER, createHomeEnv, nearestHomeInteractable,
   stepHomeWalk, createSwingState, stepSwing, createHammockState, stepHammock,
-  createDogState, stepDog,
+  createDogState, stepDog, spaOpen, spaSeat,
 } from './homeplan.js'
 import { buildHomeArchitecture } from '../assets/home/architecture.js'
 import { buildHomeInterior } from '../assets/home/interior.js'
 import { buildHomeBackyard } from '../assets/home/backyard.js'
 
+// (where E does something else once it is done: open or shut, up or down)
+const DOORS = { frontdoor: 'front', saunadoor: 'sauna' }
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 const LOOK = 0.0024
 const PITCH_MAX = 1.48
-const WHITE = new THREE.Color(1, 1, 1), ROOM_EYE = new THREE.Vector3(...ROOM.at), GARDEN_EYE = new THREE.Vector3(-1, 1.7, -11)
+const WHITE = new THREE.Color(1, 1, 1), ROOM_EYE = new THREE.Vector3(...ROOM.at), GARDEN_EYE = new THREE.Vector3(-1, 1.7, -10.6)
 export const HOME_FOV = 66
 // what the HUD says (main.js placeUI): seated, and on foot
 const SEATED = {
   swing: { prompt: 'Kliv av gungan', hint: '<b>Trädgårdsgunga</b> · W/S eller Mellanslag: ta fart · Musen: se dig omkring · E: kliv av · Esc: släpp musen, Esc igen: kliv av' },
   hammock: { prompt: 'Res dig ur hängmattan', hint: '<b>Hängmatta</b> · A/D: gunga försiktigt · Musen: se upp genom takfönstren · E: res dig · Esc: släpp musen, Esc igen: res dig' },
+  beanbag: { prompt: 'Res dig ur sittsäcken', hint: '<b>Sittsäck</b> · Musen: se ut över stugan · E: res dig · Esc: släpp musen, Esc igen: res dig' },
+  jacuzzi: { prompt: 'Kliv ur jacuzzin', hint: '<b>Jacuzzi</b> · Musen: se dig omkring · E: kliv ur · Esc: släpp musen, Esc igen: kliv ur' },
 }
 const WALK_HINT = '<b>Musen</b>: se dig omkring · WASD: gå · Shift: spring · Mellanslag: hoppa · C: huka dig · E: interagera · Esc: släpp musen, Esc igen: gå ut till Tjusterby'
 const EXIT = '← Gå ut till Tjusterby'
 
 // Build the complete player house & fenced backyard scene (called lazily behind the loading screen). The place's
 // contract (fpplaces.js): { scene, fov, update, interact, standUp, sitting, hear, setQuality, setBudget, state, dispose }.
+// art: what hangs on the walls (homeart.js; setArt changes it), onCatalog(): its catalogue is to be opened;
 // onState: the HUD's { sitting, prompt, promptId, hint, exit }; onSound(name): a sound effect (main.js sfx)
-export async function buildHomeWorld({ el, keys, lock = null, renderer = null, skyMaps = null, surroundings = null, quality = 'high', reduce = false, winter = false, progress = () => {}, onExit, onState, onSound }) {
+export async function buildHomeWorld({ el, keys, lock = null, renderer = null, skyMaps = null, surroundings = null, quality = 'high', reduce = false, winter = false, art: chosen = null, progress = () => {}, onExit, onCatalog, onState, onSound }) {
   progress('Bygger huset och takfönstren…')
   await new Promise(r => requestAnimationFrame(r))
 
@@ -77,7 +82,7 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
 
   // One shadow map covers the house and fenced yard.
   const sun = new THREE.DirectionalLight(0xfff1d2, 2.45)
-  sun.target.position.set(0, 1.5, -3.5)
+  sun.target.position.set(0, 1.5, -6.5)
   sun.castShadow = true
   // (drawn when asked: every frame, or every second one on a tight frame budget; its size halves with the budget's too)
   sun.shadow.autoUpdate = false
@@ -88,10 +93,10 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
     if (sun.shadow.mapSize.x !== n) { sun.shadow.mapSize.set(n, n); sun.shadow.needsUpdate = true }
   }
   sizeShadow()
-  sun.shadow.camera.left = -20
-  sun.shadow.camera.right = 20
-  sun.shadow.camera.top = 20
-  sun.shadow.camera.bottom = -20
+  sun.shadow.camera.left = -22
+  sun.shadow.camera.right = 22
+  sun.shadow.camera.top = 22
+  sun.shadow.camera.bottom = -22
   sun.shadow.camera.near = 2
   sun.shadow.camera.far = 65
   sun.shadow.bias = -0.00045
@@ -124,10 +129,11 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
   const arch = buildHomeArchitecture(S)
   scene.add(arch.group)
 
-  progress('Möblerar stugan och hänger upp Supran…')
+  progress('Möblerar stugan och hänger upp tavlorna…')
   await new Promise(r => requestAnimationFrame(r))
   const interior = buildHomeInterior(S)
   scene.add(interior.group)
+  interior.setArt(chosen)
 
   progress('Planterar trädgården och släpper ut hunden…')
   await new Promise(r => requestAnimationFrame(r))
@@ -145,10 +151,14 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
   const dog = createDogState()
   let pictured = 0, picturedLamps = 0, settled = false, lastSun = null
   const exposure0 = renderer?.toneMappingExposure ?? 1
-  let sitting = null // null | 'swing' | 'hammock'
+  let sitting = null // null | 'swing' | 'hammock' | 'beanbag' | 'jacuzzi'
+  const seat = { x: 0, y: 0, z: 0 } // the eyes of whoever sits in a beanbag or the jacuzzi
+  let blinds = false, tub = false // the blinds let down; the jacuzzi open (summer)
+  const aim = { yaw: 0, y: 0, not: it => it.id === 'jacuzzi' && !tub }
+  const nearest = () => { aim.yaw = me.yaw; aim.y = me.y; return nearestHomeInteractable(me.x, me.z, aim) }
   let savedPos = null
   let exiting = false
-  let lastHintKey = ''
+  let lastHintKey = '', lastOn = null
   let drag = null
 
   const onBlur = () => { drag = null }
@@ -184,7 +194,7 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
     if (sitting === 'swing') swing.seated = false
     if (sitting === 'hammock') hammock.seated = false
     sitting = null
-    if (savedPos) { me.x = savedPos.x; me.z = savedPos.z; me.y = env.floorAt(me.x, me.z); savedPos = null }
+    if (savedPos) { me.x = savedPos.x; me.z = savedPos.z; me.y = env.floorAt(me.x, me.z, savedPos.y); savedPos = null }
     pushState(true)
     return true
   }
@@ -192,8 +202,43 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
   function interact() {
     if (exiting) return false
     if (sitting) return standUp()
-    const near = nearestHomeInteractable(me.x, me.z)
+    const near = nearest()
     if (!near) return false
+    const door = DOORS[near.id]
+    if (door) {
+      const d = env.doors[door]
+      d.open = !d.open
+      arch.shut(door, !d.open)
+      onSound?.(d.open ? 'doorOpen' : 'doorShut')
+      pushState(true)
+      return true
+    }
+    if (near.id === 'blinds') {
+      blinds = !blinds
+      arch.shut('blinds', blinds)
+      onSound?.('blinds')
+      pushState(true)
+      return true
+    }
+    if (near.id === 'catalog') { onSound?.('paper'); onCatalog?.(); return true }
+    if (near.id === 'beanbag') {
+      const { bag } = near
+      savedPos = { x: me.x, y: me.y, z: me.z }
+      sitting = 'beanbag'
+      // (looking out over the rail and down the house)
+      seat.x = bag.x - Math.sin(bag.face) * .06; seat.y = me.y + .84; seat.z = bag.z - Math.cos(bag.face) * .06
+      me.yaw = bag.face; me.pitch = -.08
+      pushState(true)
+      return true
+    }
+    if (near.id === 'jacuzzi') {
+      savedPos = { x: me.x, y: me.y, z: me.z }
+      sitting = 'jacuzzi'
+      me.yaw = Math.PI; me.pitch = .02
+      onSound?.('splash')
+      pushState(true)
+      return true
+    }
     if (near.id === 'swing') {
       savedPos = { x: me.x, z: me.z }
       sitting = 'swing'
@@ -230,13 +275,17 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
   }
 
   function pushState(force = false) {
-    const near = sitting ? null : nearestHomeInteractable(me.x, me.z)
-    const key = `${sitting ?? ''}|${near?.id ?? ''}`
+    const near = sitting ? null : nearest(), door = near && DOORS[near.id]
+    const on = near && (door ? env.doors[door].open : near.id === 'blinds' && blinds)
+    // (told apart without a string each frame)
+    const key = sitting ?? near
+    if (on !== lastOn) force = true
+    lastOn = on
     if (!force && key === lastHintKey) return
     lastHintKey = key
     onState?.({
       sitting,
-      prompt: sitting ? SEATED[sitting].prompt : near ? near.label : null,
+      prompt: sitting ? SEATED[sitting].prompt : near ? Array.isArray(near.label) ? near.label[near.id === 'blinds' ? +!blinds : +on] : near.label : null,
       promptId: sitting ? 'stand' : near ? near.id : null,
       hint: sitting ? SEATED[sitting].hint : WALK_HINT,
       exit: EXIT,
@@ -245,6 +294,7 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
 
   function update(clock, dt, camera, conditions = {}) {
     const { night, winter, direct, fill, lamps, cloud, flash, mist, x, y, z } = homeClimate(climate, conditions, reduce)
+    tub = spaOpen(climate)
     // 1. Read physical keyboard inputs (same keys helper as main world: keys.held is a Set of action names)
     const k = keys.held
     walkInput.f = (k.has('fwd') ? 1 : 0) - (k.has('back') ? 1 : 0)
@@ -267,6 +317,9 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
       camera.position.set(swPose.eye.x, swPose.eye.y, swPose.eye.z)
     } else if (sitting === 'hammock') {
       camera.position.set(hmPose.eye.x, hmPose.eye.y, hmPose.eye.z)
+    } else if (sitting) {
+      if (sitting === 'jacuzzi') { spaSeat(reduce ? 0 : clock, seat); if (!tub) standUp() }
+      camera.position.set(seat.x, seat.y, seat.z)
     } else {
       const hitExit = stepHomeWalk(me, walkInput, dt, env)
       camera.position.set(me.x, me.y + HOME_WALKER.eye + me.lift, me.z)
@@ -308,17 +361,19 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
     // hammock moves, every other frame; on Låg their shadows wait for the sun.
     const at = sun.position, moved = !lastSun || lastSun.distanceToSquared(at) > (quality === 'low' ? .3 : .08)
     const astir = quality !== 'low' && (dog.speed > .02 || Math.abs(swing.vel) + Math.abs(hammock.vel) > .02)
-    if (moved || flash > 0 || astir && shadowFrame++ % (shadowEvery * 2) === 0) {
+    const swings = arch.step(dt)
+    if (moved || flash > 0 || swings || astir && shadowFrame++ % (shadowEvery * 2) === 0) {
       sun.shadow.needsUpdate = true
       lastSun = (lastSun ?? new THREE.Vector3()).copy(at)
     }
     // The sky's colour from above, and from below what the ground or the floor throws back of sun and sky
-    const { skyAbove, skyBelow, lampLight, fireLight, shine } = S.uniforms, storm = flash * 2
+    const { skyAbove, skyBelow, lampLight, fireLight, shine, hearth } = S.uniforms, storm = flash * 2
     skyAbove.value.copy(hemi.color).lerp(WHITE, .45 * (1 - night)).multiplyScalar(.16 + 1.9 * fill + storm)
     skyBelow.value.copy(hemi.groundColor).lerp(ground, .62 * (1 - night)).lerp(frost, winter * .5 * (1 - night)).multiplyScalar(.1 + 1.7 * fill + 1.1 * direct + storm)
     lampLight.value.setRGB(1, .74, .46).multiplyScalar(.6 + lamps * 2.1)
     const flicker = reduce ? 1 : 1 + Math.sin(clock * 10.5) * .1 + Math.sin(clock * 17.3) * .06 + Math.sin(clock * 3.1) * .05
     fireLight.value.setRGB(1, .52, .2).multiplyScalar((.9 + lamps * 1.1) * flicker)
+    hearth.value = winter > .5 ? 1 : 0
     // (the pictures were taken in one light: they fade as it does until the next are taken)
     const bright = .12 + fill + lamps * .25
     shine.value = pictured ? Math.min(1.6, bright / pictured) : .5
@@ -335,7 +390,7 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
     view?.update(climate)
     arch.glowMat.emissiveIntensity = .15 + lamps * 1.45
     arch.update(clock, climate, reduce)
-    interior.update(reduce ? 0 : clock, dt, lamps)
+    interior.update(reduce ? 0 : clock, dt, lamps, climate, conditions.tod)
     backyard.update(clock, climate, camera.position)
     // What shines shows the room and the garden as they are now: taken on arrival, and again when the lamps have come on or gone out
     if (pmrem && (!pictured || Math.abs(lamps - picturedLamps) > .45)) {
@@ -408,10 +463,12 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
     interact,
     standUp,
     get sitting() { return sitting },
+    setArt: art => interior.setArt(art),
     // stand the walker somewhere, looking some way (pictures and debugging)
-    look(x, z, yaw = me.yaw, pitch = me.pitch) {
+    // (y: how high the feet are, for the loft and the benches)
+    look(x, z, yaw = me.yaw, pitch = me.pitch, y = 0) {
       standUp()
-      Object.assign(me, { x, z, y: env.floorAt(x, z), yaw, pitch })
+      Object.assign(me, { x, z, y: env.floorAt(x, z, y), yaw, pitch })
     },
     state: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, sitting, dog: { x: dog.x, z: dog.z, mode: dog.mode }, swingAngle: swing.angle }),
     dispose,

@@ -3,7 +3,8 @@
 //   separate open garage, big fenced yard, greenhouse, swing, entry/exit triggers.
 // - Detailed 1:1 metre interior & backyard simulation (world/homeplan.js): walkable doorways/garage/greenhouse/sauna,
 //   interactive multi-person backyard swing & sunlit hammock physics, aimless fenced backyard dog AI.
-// - 3D builders & Supra oil painting asset verification.
+//   doors and blinds to shut, the stair and the loft, the sauna's benches, the jacuzzi, the clock.
+// - What hangs on the walls (world/homeart.js), 3D builders.
 import './canvas-stub.js'
 import { rng } from '../src/world/geo.js'
 import { buildSurroundings } from '../src/assets/home/surroundings.js'
@@ -16,18 +17,22 @@ import * as THREE from 'three/webgpu'
 import {
   PLAYER_HOME, PLAYER_HOME_FROM, homeLocalToWorld, homeWorldToLocal,
   playerHomeHouse, playerHomePads, paintPlayerHome, playerHomeSolids,
-  homeEntryAt, playerHomeExitPose,
+  homeEntryAt, playerHomeExitPose, playerHomeDrive, withPlayerHomeDrive,
 } from '../src/world/playerhome.js'
 import {
   HOME_LAYOUT, HOME_SPAWN, HOME_INTERACTABLES, DOG_ZONE,
   createHomeEnv, homeFloorAt, nearestHomeInteractable, stepHomeWalk,
   createSwingState, stepSwing, createHammockState, stepHammock,
-  createDogState, stepDog,
+  createDogState, stepDog, homeCeilingAt, homeClockHour, spaOpen, spaSeat, BARREL,
 } from '../src/world/homeplan.js'
+import { vimpel } from '../src/assets/buildings/vimpel.js'
 import { buildPlayerHomeExterior } from '../src/assets/buildings/playerHomeExterior.js'
 import { buildHomeArchitecture } from '../src/assets/home/architecture.js'
 import { buildHomeInterior } from '../src/assets/home/interior.js'
 import { buildHomeBackyard } from '../src/assets/home/backyard.js'
+import { PAINTINGS, PRINTS, PRINT_SPOTS, homeArt, togglePrint } from '../src/world/homeart.js'
+import { KIND } from '../src/world/lanes.js'
+import { MORNING_T, DAY_T, EVENING_T, NIGHT_T } from '../src/world/daytime.js'
 import { mainMap, mainTown, restoreMap } from './mainmap.js'
 
 afterAll(restoreMap)
@@ -68,8 +73,8 @@ describe('player starting house on the main map', () => {
 
   test('separate open garage solids leave the front opening walkable', () => {
     const solids = playerHomeSolids()
-    // 3 garage walls (back, left, right) + greenhouse + swing + 5 fence runs = 10 solids
-    expect(solids.length).toBe(10)
+    // 3 garage walls (back, left, right) + greenhouse + jacuzzi + swing + 5 fence runs = 11 solids
+    expect(solids.length).toBe(11)
     const [gx, gz] = homeLocalToWorld(PLAYER_HOME.garage.u, PLAYER_HOME.garage.v + PLAYER_HOME.garage.d / 2)
     // Nothing centered on the garage's open front edge
     expect(solids.some(s => Math.hypot(s.x - gx, s.z - gz) < 0.8)).toBe(false)
@@ -83,7 +88,8 @@ describe('player starting house on the main map', () => {
       return idx[Math.floor(z - G.z0) * G.w + Math.floor(x - G.x0)]
     }
     expect(at(0, -8)).toBe(3) // backyard lawn
-    expect(at(3.5, 9.5)).toBe(7) // gravel driveway
+    expect(at(6.8, 6)).toBe(7) // gravel in front of the garage
+    expect(at(0, 9.5)).toBe(0) // the field between the house and the road is left alone
   })
 
   test('real main map keeps plot level, pushed back from roads, and clear of neighbours', () => {
@@ -103,15 +109,26 @@ describe('player starting house on the main map', () => {
     expect(there.y).toBeGreaterThan(1)
     expect(view.group.children.length).toBeGreaterThan(3)
     view.dispose()
-    // Pushed further back from Tjusterbyvägen than original 5.23 roadD
-    expect(M.L.roadD(home.x, home.z)).toBeGreaterThan(10)
+    // Pushed further back from Tjusterbyvägen than original 5.23 roadD, and turned a little from it
+    expect(M.L.roadD(home.x, home.z)).toBeGreaterThan(14)
+    expect(Math.abs(home.a - 2.05)).toBeGreaterThan(.1)
+    // The dirt road: from the garage's front out to the road's edge, dry and clear of the fence, the only lane here
+    const drive = playerHomeDrive(M.N), [gu, gv] = homeWorldToLocal(...drive.pts[0]), end = drive.pts.at(-1)
+    expect(drive.kind).toBe(KIND.grus)
+    expect(Math.abs(gu - PLAYER_HOME.garage.u)).toBeLessThan(.5)
+    expect(gv).toBeGreaterThan(PLAYER_HOME.garage.v + PLAYER_HOME.garage.d / 2 - .2)
+    expect(M.L.roadD(...end)).toBeLessThan(.4)
+    for (const [x, z] of drive.pts.slice(0, -4)) expect(M.L.roadD(x, z)).toBeGreaterThan(1)
+    expect(M.L.laneD(...drive.pts[7])).toBeLessThan(.5)
+    const stub = { kind: KIND.infart, w: 1.5, pts: [[925.3, 509.3], [927.7, 508]] }, other = { kind: KIND.infart, w: 1.5, pts: [[925.3, 509.3], [960, 508]] }
+    expect(withPlayerHomeDrive([stub, other], M.N)).toEqual([other, drive])
     // No random auto-garage spawned beside the player's home
     expect(T.garages.filter(g => !g.hall && Math.hypot(g.x - home.x, g.z - home.z) < 12)).toEqual([])
     // Plot pads all share one key and level the ground evenly
     const pads = playerHomePads(M.N, 0)
     expect(new Set(pads.map(p => p.key)).size).toBe(1)
     const ys = []
-    for (let u = -8; u <= 8; u += 2) for (let v = -12; v <= 5; v += 2) {
+    for (let u = -8; u <= 8; u += 2) for (let v = -17; v <= 5; v += 2) {
       const [wx, wz] = homeLocalToWorld(u, v)
       expect(M.L.roadD(wx, wz)).toBeGreaterThan(2.5)
       ys.push(M.natural(wx, wz))
@@ -161,11 +178,111 @@ describe('detailed house interior & backyard simulation (homeplan.js)', () => {
   })
 
   test('interactive hotspots include backyard swing, indoor hammock, sauna stove, and front exit', () => {
-    const ids = HOME_INTERACTABLES.map(i => i.id)
-    expect(ids).toEqual(['swing', 'hammock', 'sauna', 'exit'])
+    const ids = new Set(HOME_INTERACTABLES.map(i => i.id))
+    for (const id of ['swing', 'hammock', 'sauna', 'exit', 'frontdoor', 'saunadoor', 'blinds', 'catalog', 'jacuzzi', 'beanbag']) expect(ids.has(id)).toBe(true)
     expect(nearestHomeInteractable(HOME_LAYOUT.swing.x, HOME_LAYOUT.swing.z)?.id).toBe('swing')
     expect(nearestHomeInteractable(HOME_LAYOUT.hammock.x, HOME_LAYOUT.hammock.z)?.id).toBe('hammock')
     expect(nearestHomeInteractable(HOME_LAYOUT.sauna.kiuas.x + 0.5, HOME_LAYOUT.sauna.kiuas.z)?.id).toBe('sauna')
+  })
+
+  const NORTH = 0, SOUTH = Math.PI
+  const go = (me, input, secs, world = env) => { for (let t = 0; t < secs; t += .02) stepHomeWalk(me, { f: 0, s: 0, ...input }, .02, world); return me }
+
+  test('doors, blinds and the catalogue are used when looked at; the beanbags only from the loft; the jacuzzi when open', () => {
+    const at = (x, z, yaw, y = .22, not = null) => nearestHomeInteractable(x, z, { yaw, y, not })?.id
+    expect(at(-1.5, 4.4, SOUTH)).toBe('frontdoor')
+    expect(at(-1.5, 4.4, NORTH)).not.toBe('frontdoor')
+    expect(at(-1.95, -2.7, NORTH)).toBe('saunadoor')
+    expect(at(1.85, 4.9, SOUTH)).toBe('blinds')
+    expect(at(1.0, -4.4, -.4)).toBe('catalog')
+    expect(at(-1.0, 4.2, SOUTH, 3.16)).toBe('beanbag')
+    expect(at(-1.0, 4.2, SOUTH)).not.toBe('beanbag')
+    expect(at(.3, -17.9, NORTH)).toBe('jacuzzi')
+    expect(at(.3, -17.9, NORTH, 0, i => i.id === 'jacuzzi')).toBeUndefined()
+    for (const i of HOME_INTERACTABLES) if (Array.isArray(i.label)) expect(i.label.length).toBe(2)
+  })
+
+  test('a shut door stops the walker, an open one lets them through', () => {
+    const world = createHomeEnv()
+    const out = () => go({ x: -1.5, z: 4.6, y: .22, yaw: SOUTH }, { f: 1 }, 1.5, world).z, steam = () => go({ x: -1.97, z: -2.9, y: .22, yaw: NORTH }, { f: 1 }, 1, world).z
+    expect(out()).toBeGreaterThan(6.2)
+    expect(steam()).toBeLessThan(-3.9)
+    world.doors.front.open = world.doors.sauna.open = false
+    expect(out()).toBeLessThan(5.6)
+    expect(steam()).toBeGreaterThan(-3.6)
+  })
+
+  test("nobody walks through the shower's glass", () => {
+    const me = go({ x: -3.8, z: -3.2, y: .22, yaw: SOUTH }, { f: 1 }, 1.5)
+    expect(me.z).toBeLessThan(HOME_LAYOUT.screen.z)
+    expect(env.solids.hit(-2.8, -2.76, .26)).toBe(false) // (round its end)
+  })
+
+  test("the sauna's benches are climbed by jumping, not by walking", () => {
+    const [low, high] = HOME_LAYOUT.benches, me = { x: -2.8, z: -4.0, y: .22, yaw: NORTH }
+    go(me, { f: 1 }, 1)
+    expect(me.y).toBeCloseTo(.22, 1)
+    expect(me.z).toBeGreaterThan(low.z1)
+    go(me, { f: 1, jump: true }, .5); go(me, {}, .8)
+    expect(me.y).toBeGreaterThan(low.top - .02)
+    for (let i = 0; i < 3 && me.y < high.top - .02; i++) { go(me, { f: 1, jump: true }, .5); go(me, {}, .8) }
+    expect(me.y).toBeCloseTo(high.top, 1)
+    // (the eyes stay under the ceiling) and down again
+    expect(me.y + 1.7 + me.lift).toBeLessThanOrEqual(homeCeilingAt(me.x, me.z, me.y) + 1.7)
+    me.yaw = SOUTH
+    go(me, { f: 1 }, 1)
+    expect(me.y).toBeCloseTo(.22, 1)
+  })
+
+  test('the stair leads up to the loft and down again, and nobody falls off either', () => {
+    const { loft, stair } = HOME_LAYOUT, mid = (stair.x0 + stair.x1) / 2, me = { x: mid, z: 1.4, y: .22, yaw: SOUTH }
+    go(me, { f: 1 }, 5)
+    expect(me.y).toBeCloseTo(loft.y, 1)
+    expect(me.z).toBeGreaterThan(loft.z0)
+    // all about the loft, into every rail and wall
+    const r = rng(5)
+    for (let i = 0; i < 120; i++) {
+      me.yaw = r() * 6.28
+      if (Math.abs(me.x - mid) < .6 && Math.cos(me.yaw) > 0) continue // (not back down the stair)
+      go(me, { f: 1, run: true, jump: i % 3 === 0 }, .4)
+      if (me.z < loft.z0) { me.x = mid; me.z = 4.2; me.y = loft.y }
+      expect(Math.abs(me.x)).toBeLessThan(loft.x)
+      expect(me.y).toBeGreaterThan(2.3)
+      expect(me.z).toBeLessThan(loft.z1)
+    }
+    Object.assign(me, { x: mid, z: 4.0, y: loft.y, yaw: NORTH })
+    for (let i = 0; i < 60 && me.z > 1.5; i++) go(me, { f: 1 }, .1)
+    go(me, {}, .5)
+    expect(me.y).toBeCloseTo(.22, 2)
+    // under the loft the floor is the floor; the stair can't be walked into from its sides or from behind
+    expect(homeFloorAt(1.5, 4.6, .22)).toBe(.22)
+    expect(homeFloorAt(mid, 3.4, .22)).toBe(.22)
+    for (const [x, z, yaw] of [[-.7, 2.6, -Math.PI / 2], [mid, 4.4, NORTH]]) expect(go({ x, z, y: .22, yaw }, { f: 1 }, 1.5).y).toBeCloseTo(.22, 2)
+  })
+
+  test('the jacuzzi is open in summer only, and its bather sits over the water', () => {
+    expect(spaOpen({})).toBe(true)
+    for (const k of ['winter', 'spring', 'autumn']) expect(spaOpen({ [k]: 1 })).toBe(false)
+    const { tub, y } = HOME_LAYOUT.spa, seat = spaSeat(3)
+    expect(seat.y).toBeGreaterThan(tub.water + .2)
+    expect(Math.abs(seat.x - tub.x)).toBeLessThan(tub.half)
+    expect(Math.abs(seat.z - tub.z)).toBeLessThan(tub.half)
+    expect(homeFloorAt(tub.x, tub.z + 1.6)).toBe(y)
+    expect(env.solids.hit(tub.x, tub.z, .26)).toBe(true)
+    expect(env.solids.hit(0, -17, .26)).toBe(false)
+  })
+
+  test('the rain barrel stands clear of the house', () => {
+    expect(BARREL.z + BARREL.r).toBeLessThan(HOME_LAYOUT.house.z0 - .3)
+    expect(BARREL.x + BARREL.r).toBeLessThan(HOME_LAYOUT.backDeck.x0)
+  })
+
+  test('the clock shows one hour for each part of the day', () => {
+    const hours = [MORNING_T, DAY_T, EVENING_T, NIGHT_T].map(homeClockHour)
+    expect(new Set(hours).size).toBe(4)
+    expect([...hours].sort((a, b) => a - b)).toEqual(hours)
+    expect(homeClockHour(DAY_T + .04)).toBe(hours[1])
+    expect(homeClockHour(.999)).toBe(hours[0]) // (just before morning, round the year's end of the cycle)
   })
 
   test('multi-person backyard porch swing pumps up with input and damps gently when empty', () => {
@@ -240,9 +357,62 @@ describe('detailed house interior & backyard simulation (homeplan.js)', () => {
   })
 })
 
-describe('3D assets and Supra oil painting file', () => {
-  test('Toyota Supra oil painting asset exists in public/art/bluesupra.jpg', () => {
-    expect(existsSync('public/art/bluesupra.jpg')).toBe(true)
+describe('the art on the walls, and the 3D assets', () => {
+  test('every painting and picture in the catalogue has its files, and the small ones a place of their own', () => {
+    const all = [...PAINTINGS, ...PRINTS]
+    expect(new Set(all.map(p => p.id)).size).toBe(all.length)
+    for (const p of all) for (const f of [p.file, p.small]) expect(existsSync('public/' + f)).toBe(true)
+    const spots = PRINTS.map(p => ({ ...PRINT_SPOTS[p.id], w: PRINT_SPOTS[p.id].h * p.aspect }))
+    for (const [i, a] of spots.entries()) {
+      // on the wall between its corner and the bathroom's door, and clear of the others
+      expect(a.z - a.w / 2).toBeGreaterThan(HOME_LAYOUT.house.z0 + .24)
+      expect(a.z + a.w / 2).toBeLessThan(-3.45)
+      for (const b of spots.slice(i + 1)) expect(Math.abs(a.y - b.y) > (a.h + b.h) / 2 || Math.abs(a.z - b.z) > (a.w + b.w) / 2).toBe(true)
+    }
+  })
+
+  test('a kept choice of art is made whole, and small pictures go up and down', () => {
+    expect(homeArt()).toEqual({ bed: PAINTINGS[0].id, prints: [] })
+    expect(homeArt({ bed: 'gone', prints: ['world', 'gone', 'kcola'] })).toEqual({ bed: PAINTINGS[0].id, prints: ['kcola', 'world'] })
+    const one = togglePrint(homeArt({ bed: 'm5' }), 'world')
+    expect(one).toEqual({ bed: 'm5', prints: ['world'] })
+    expect(togglePrint(one, 'world').prints).toEqual([])
+  })
+
+  test('the pictures, the fire, the doors and the jacuzzi follow what is chosen, used and the season', () => {
+    const interior = buildHomeInterior(), arch = buildHomeArchitecture(), yard = buildHomeBackyard(), seen = (g, n) => g.getObjectByName(n).visible
+    interior.setArt({ bed: 'm5', prints: ['world'] })
+    expect(PRINTS.map(p => seen(interior.group, 'print-' + p.id))).toEqual(PRINTS.map(p => p.id === 'world'))
+    for (const season of [{}, { spring: 1 }, { autumn: 1 }, { winterK: 1 }]) {
+      const climate = homeClimate({}, { ...season, weather: { rain: season.spring ?? 0 } })
+      interior.update(1, .05, .2, climate, .4)
+      expect(seen(interior.group, 'stove-fire')).toBe(!!season.winterK)
+      yard.update(1, climate)
+      expect(seen(yard.group, 'spa-cover')).toBe(Object.keys(season).length > 0)
+      expect(seen(yard.group, 'spa-water')).toBe(!Object.keys(season).length)
+      expect(seen(yard.group, 'barrel-stream')).toBe(!!season.spring)
+    }
+    const leaf = arch.group.getObjectByName('home-door-front'), slats = arch.group.getObjectByName('home-blinds'), up = slats.scale.y
+    expect(leaf.rotation.y).toBeCloseTo(0)
+    arch.shut('front', true); arch.shut('blinds', true)
+    while (arch.step(.05)) { /* on its way */ }
+    expect(Math.abs(leaf.rotation.y)).toBeCloseTo(Math.PI / 2)
+    expect(slats.scale.y).toBeGreaterThan(up * 5)
+    // the leaf fills its doorway
+    arch.group.updateMatrixWorld(true)
+    const box = new THREE.Box3().setFromObject(leaf), { x0, x1, z } = HOME_LAYOUT.doors.front
+    expect(box.min.x).toBeLessThan(x0 + .1); expect(box.max.x).toBeGreaterThan(x1 - .1)
+    expect(Math.abs((box.min.z + box.max.z) / 2 - z)).toBeLessThan(.12)
+    interior.dispose(); arch.dispose(); yard.dispose()
+  })
+
+  test('the pennant hangs along its pole and barely stirs', () => {
+    const { cloth, wave } = vimpel(9.5), P = cloth.geometry.attributes.position, n = 41, tip = t => { wave(t); return [P.getX(n * 2 - 1), P.getY(n * 2 - 1), P.getZ(n * 2 - 1)] }
+    let most = 0
+    const [x0, y0, z0] = tip(0)
+    for (let t = 0; t < 20; t += .5) { const [x, y, z] = tip(t); most = Math.max(most, Math.hypot(x - x0, y - y0, z - z0)); expect(-y).toBeGreaterThan(Math.abs(x) * 2) }
+    expect(most).toBeGreaterThan(.05)
+    expect(most).toBeLessThan(1.2)
   })
 
   test('exterior, architecture, interior, and backyard 3D scenes build with valid geometry and dispose cleanly', () => {

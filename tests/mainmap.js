@@ -29,7 +29,7 @@ import { editNet, editHouses } from '../src/world/mapedit.js'
 import { clearOfMotorway, reroute, strandedLanes } from '../src/world/roadclear.js'
 import { levelPads, padsOf } from '../src/world/level.js'
 import { homesteadPads } from '../src/world/homestead.js'
-import { playerHomePads } from '../src/world/playerhome.js'
+import { playerHomePads, withPlayerHomeDrive } from '../src/world/playerhome.js'
 import { ROAD_UP } from '../src/world/ground.js'
 import { streets, cloneNet, setRoadActions, replay, keepWhole, streetNet } from '../src/world/roadgraph.js'
 import { pickLights } from '../src/world/junctions.js'
@@ -135,7 +135,7 @@ export function buildMain({ actions = [] } = {}) {
   const cutIds = new Set(L.roads.filter(r => cutNames.has(r.name)).map(r => r.id))
   const allLanes = laneList(file(meta.lanes, f => JSON.parse(readFileSync(f, 'utf8')))), stranded = strandedLanes(allLanes, rerouted)
   const lanes = allLanes.filter(l => !stranded.includes(l))
-  L.laneD = laneIndex(clipLanes(oldTownLanes(lanes, CATHEDRAL_HILL))).dist
+  L.laneD = laneIndex(withPlayerHomeDrive(clipLanes(oldTownLanes(lanes, CATHEDRAL_HILL)), N)).dist
   // (what world/vehicles.js reads besides: the runway's height, and the fields: none here)
   Object.assign(L, { airH: levelPlot(natural).airH, fields: [] })
   return { S, meta, places, base, N, L, natural, water, laid, wholeNet, wholeWeight, cutIds, stranded }
