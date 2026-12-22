@@ -65,8 +65,8 @@ export const VIEWS = {
   'strom': { room: 'strom', x: 82.6, z: -44.6, yaw: E + .45, pitch: -.08 },
   'skymning': { room: 'skymning', x: 77, z: -27.4, yaw: E + .12, pitch: -.03, dim: 40 },
   'aula-map': { room: 'aula', x: -1.6, y: UP, z: 15.6, yaw: W, pitch: .2 },
-  'hall-dusk': { room: 'hall', x: -14, y: UP, z: -4.6, yaw: N, pitch: -.08, tod: .8 },
-  'hall-night': { room: 'hall', x: 25, z: -10, yaw: N + .7, pitch: .05, tod: .98 },
+  'hall-night': { room: 'hall', x: -14, y: UP, z: -4.6, yaw: N, pitch: -.08, tod: .8 },
+  'hall-dusk': { room: 'hall', x: 25, z: -10, yaw: N + .7, pitch: .05, tod: .98 },
 }
 // how warm (red over blue, out of 255) a room's pictures should be: [least, most]
 export const WARMTH = {
