@@ -295,12 +295,14 @@ const dry = (env, x, z, y) => !env.water?.(x, z) || env.surface.deck(y, x, z)
 
 // the height at (x, z) for a body coming from height y0, h units away, by spec's rules (step, drop, grade), or NaN if
 // it can't go there. (A frame's step is small: the grade is checked over probe ahead, along the way it goes (ux, uz))
-function stepTo(env, x, z, y0, h, ux, uz, spec, probe) {
-  const y = env.surface.at(x, z, y0 + spec.step + spec.grade * h)
-  if (y - y0 > spec.step + spec.grade * h || y0 - y > spec.drop + spec.grade * h) return NaN
+function stepTo(env, x, z, y0, h, ux, uz, spec, probe, air = 0) {
+  const up = Math.max(spec.step, air + .2)
+  const y = env.surface.at(x, z, y0 + up + spec.grade * h)
+  if (y - y0 > up + spec.grade * h || y0 - y > spec.drop + spec.grade * h) return NaN
   if (probe > 0) {
-    const ya = env.surface.at(x + ux * probe, z + uz * probe, y + spec.step + spec.grade * probe)
-    if (ya - y > spec.step * .5 + spec.grade * probe) return NaN
+    const base = Math.max(y, y0 + air)
+    const ya = env.surface.at(x + ux * probe, z + uz * probe, base + spec.step + spec.grade * probe)
+    if (ya - base > spec.step * .5 + spec.grade * probe) return NaN
   }
   return dry(env, x, z, y) ? y : NaN
 }
@@ -334,7 +336,11 @@ export function walkStep(me, input, dt, env) {
   // (the eyes ease over a kerb or a step rather than jump)
   // (in the air the ground may rise and fall under the feet: the eyes keep their own way)
   let eye = me.eyeY - (me.lift ?? 0)
-  if (legs.up) { legsFloor(legs, me.y - y0); eye += me.y - y0 }
+  if (legs.up) {
+    const h0 = legs.h
+    legsFloor(legs, me.y - y0)
+    eye += me.y > y0 ? Math.min(me.y - y0, h0) : me.y - y0
+  }
   me.lift = legsStep(legs, input, dt, WALKER)
   const to = me.y + WALKER.eye
   me.eyeY = me.lift + (dt > 0 && Math.abs(to - eye) < 2 ? eye + (to - eye) * (1 - Math.exp(-14 * dt)) : to)
@@ -356,7 +362,7 @@ function moveBody(b, dx, dz, r, spec, env) {
     if (!inBounds(env.bounds, x, z) || env.solids.hit(x, z, r * .98) || ((env.vehicles || env.parkedCar) && hitVehicles(env, x, z, b.y, r * .95))) continue
     const h = Math.hypot(x - b.x, z - b.z)
     if (h < 1e-9) return false
-    const y = stepTo(env, x, z, b.y, h, (x - b.x) / h, (z - b.z) / h, spec, r + .25)
+    const y = stepTo(env, x, z, b.y, h, (x - b.x) / h, (z - b.z) / h, spec, r + .25, b.legs?.up ? b.legs.h : 0)
     if (y !== y) continue
     b.x = x; b.z = z; b.y = y
     return true

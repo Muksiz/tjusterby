@@ -1121,8 +1121,10 @@ export async function createWorld(container, hooks, opts = {}) {
   addEventListener('pointercancel', () => { rightDrag = false })
   addEventListener('contextmenu', e => { if (rightDrag || performance.now() - rightUp < 100) e.preventDefault() }, true)
   addEventListener('contextmenu', e => { if (!e.defaultPrevented || e.shiftKey) keys.clear() })
-  el.addEventListener('pointerdown', e => { keys.syncShift(e); if (e.button === 2) rightDrag = true; down = { x: e.clientX, y: e.clientY, t: performance.now(), button: e.button, mod: e.ctrlKey || e.metaKey || e.shiftKey } })
-  el.addEventListener('pointermove', e => { keys.syncShift(e); mouse = { x: e.clientX, y: e.clientY }; overlay.moveTip(e.clientX, e.clientY)
+  el.addEventListener('pointerdown', e => { if (!mouseLock.locked) keys.syncShift(e); if (e.button === 2) rightDrag = true; down = { x: e.clientX, y: e.clientY, t: performance.now(), button: e.button, mod: e.ctrlKey || e.metaKey || e.shiftKey } })
+  el.addEventListener('pointermove', e => {
+    if (mouseLock.locked) return
+    mouse = { x: e.clientX, y: e.clientY }; overlay.moveTip(e.clientX, e.clientY)
     // (not while the road tools drag something, with the controls off)
     if (controls.enabled && following() && dragLetsGo(down, e)) letGo()
   })
