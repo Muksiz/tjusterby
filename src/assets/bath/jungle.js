@@ -104,7 +104,7 @@ export function buildJungle(m, low) {
 
 // ---------- the painted forest behind ----------
 function forest(low) {
-  const W = low ? 2048 : 4096, H = W / 8, k = H / 512, cv = document.createElement('canvas'); cv.width = W; cv.height = H
+  const W = low ? 2048 : 4096, H = W / 4, k = H / 512, cv = document.createElement('canvas'); cv.width = W; cv.height = H
   const g = cv.getContext('2d'), r = rng(1492), mist = (y0, y1, a, c = '196,214,190') => { const q = g.createLinearGradient(0, y0 * k, 0, y1 * k); q.addColorStop(0, `rgba(${c},${a * .55})`); q.addColorStop(.6, `rgba(${c},${a})`); q.addColorStop(1, `rgba(${c},${a * .8})`); g.fillStyle = q; g.fillRect(0, 0, W, H) }
   paintGreens(low ? 256 : 512)
   let q = g.createLinearGradient(0, 0, 0, H); for (const [t, c] of [[0, '#e6f0e2'], [.45, '#cfe0c8'], [.8, '#a9c4a0'], [1, '#6f8f66']]) q.addColorStop(t, c); g.fillStyle = q; g.fillRect(0, 0, W, H)
@@ -113,10 +113,10 @@ function forest(low) {
   // four depths of it, each behind its own mist
   for (let i = 0; i < 130; i++) { const x = r(); sp(r() < .5 ? 'birch' : 'twig', x, r.range(330, 470), r.range(190, 330), r.range(-.1, .1), 1) } mist(0, 512, .72)
   for (let i = 0; i < 26; i++) trunk(r(), r.range(5, 11), '92,96,78', -5)
-  for (let i = 0; i < 190; i++) sp(['twig', 'palm', 'birch', 'banana'][Math.floor(r() * 4)], r(), r.range(300, 500), r.range(120, 230), r.range(-1.1, 1.1), r() < .5 ? 1 : -1); for (let i = 0; i < 260; i++) sp(i % 3 ? 'twig' : 'gloss', r(), r.range(10, 230), r.range(90, 170), r.range(-2.6, 2.6), 1); mist(0, 512, .5, '178,204,172')
+  for (let i = 0; i < 190; i++) sp(['twig', 'palm', 'birch', 'banana'][Math.floor(r() * 4)], r(), r.range(300, 500), r.range(70, 130), r.range(-1.1, 1.1), r() < .5 ? 1 : -1); for (let i = 0; i < 330; i++) sp(i % 3 ? 'twig' : 'gloss', r(), r.range(10, 230), r.range(50, 100), r.range(-2.6, 2.6), 1); mist(0, 512, .5, '178,204,172')
   for (let i = 0; i < 15; i++) trunk(r(), r.range(11, 20), '104,92,68', -5)
-  for (let i = 0; i < 620; i++) sp(['palm', 'banana', 'gloss', 'fern', 'twig', 'monstera'][Math.floor(r() * 6)], r(), r.range(330, 520), r.range(60, 130), r.range(-1.2, 1.2), r() < .5 ? 1 : -1); for (let i = 0; i < 60; i++) sp('liana', r(), r.range(150, 330), r.range(150, 280), 0, 1); mist(150, 640, .34, '134,170,132')
-  for (let i = 0; i < 760; i++) sp(['fern', 'monstera', 'taro', 'banana', 'gloss', 'palm'][Math.floor(r() * 6)], r(), r.range(410, 545), r.range(50, 118), r.range(-1, 1), r() < .5 ? 1 : -1)
+  for (let i = 0; i < 760; i++) sp(['palm', 'banana', 'gloss', 'fern', 'twig', 'monstera'][Math.floor(r() * 6)], r(), r.range(330, 520), r.range(30, 72), r.range(-1.2, 1.2), r() < .5 ? 1 : -1); for (let i = 0; i < 60; i++) sp('liana', r(), r.range(150, 330), r.range(150, 280), 0, 1); mist(150, 640, .34, '134,170,132')
+  for (let i = 0; i < 900; i++) sp(['fern', 'monstera', 'taro', 'banana', 'gloss', 'palm'][Math.floor(r() * 6)], r(), r.range(425, 535), r.range(24, 56), r.range(-1, 1), r() < .5 ? 1 : -1)
   // light falling through, aslant
   g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 20; i++) { const x = r() * W, w = r.range(20, 90) * k, s = g.createLinearGradient(0, 0, 0, H * .85); s.addColorStop(0, 'rgba(255,250,205,.2)'); s.addColorStop(1, 'rgba(255,250,205,0)'); g.fillStyle = s; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + w, 0); g.lineTo(x + w * 1.8 - 130 * k, H * .85); g.lineTo(x - 130 * k, H * .85); g.fill() }
   const t = new THREE.CanvasTexture(cv); Object.assign(t, { colorSpace: THREE.SRGBColorSpace, anisotropy: 4, wrapS: THREE.RepeatWrapping })
@@ -144,7 +144,7 @@ export function jungleExtras(S) {
     // (up to the glass: along the long walls its eaves, in the gables its bow)
     const zm = (z0 + z1) / 2, roof = ([x, z]) => { const gable = Math.min(1, Math.max(0, (Math.abs(x - (x0 + x1) / 2) - 13) / 3)), t = Math.min(1, 1 - Math.abs(z - zm) / (zm - z0)); return H + .05 + (ROOMS.djungel.crown - H) * Math.sin(t * HALF * .92) / Math.sin(HALF * .92) * gable }
     const pos = [], uvs = [], idx = []; let l = 0; const len = line.reduce((s, p, i) => i ? s + Math.hypot(p[0] - line[i - 1][0], p[1] - line[i - 1][1]) : 0, 0)
-    line.forEach((p, i) => { if (!i) return; const q = line[i - 1], d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d < 1e-4) return; const y0 = p[2] ? 3.05 : 0, b = pos.length / 3; for (const [o, m] of [[q, l], [p, l + d]]) for (const y of [y0, roof(o)]) { pos.push(o[0], y, o[1]); uvs.push(1 - m / len, y / 13) } l += d; idx.push(b, b + 1, b + 2, b + 2, b + 1, b + 3) })
+    line.forEach((p, i) => { if (!i) return; const q = line[i - 1], d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d < 1e-4) return; const y0 = p[2] ? 3.05 : 0, b = pos.length / 3; for (const [o, m] of [[q, l], [p, l + d]]) for (const y of [y0, roof(o)]) { pos.push(o[0], y, o[1]); uvs.push(2 - m / len * 2, y / 13) } l += d; idx.push(b, b + 1, b + 2, b + 2, b + 1, b + 3) })
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setIndex(idx); g.computeVertexNormals()
     const map = forest(low), m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }); own.push(map)
     m.colorNode = vec4(texture(map, uv()).rgb.mul(S.uniforms.skyLight.mul(.2).add(vec3(.07, .1, .1).mul(S.uniforms.lamps))), 1)

@@ -204,6 +204,8 @@ export async function buildBathWorld({ el, keys, lock = null, renderer = null, s
     renderer.getDrawingBufferSize(size2)
     const w = Math.max(16, Math.round(size2.x * mirrorShare)), h = Math.max(16, Math.round(size2.y * mirrorShare))
     if (mirror.width !== w || mirror.height !== h) mirror.setSize(w, h)
+    // (before the first frame the eye does not know yet how this renderer counts depth)
+    if (camera.coordinateSystem !== renderer.coordinateSystem || camera.reversedDepth !== !!renderer.reversedDepthBuffer) { camera.coordinateSystem = renderer.coordinateSystem; camera._reversedDepth = !!renderer.reversedDepthBuffer; camera.updateProjectionMatrix() }
     mirrorCamera(mirrorEye, camera, p.level)
     // (the furniture of the rooms beyond is not worth its triangles there)
     for (const id of seen) if (id !== p.room) things(id, false)
@@ -329,7 +331,7 @@ export async function buildBathWorld({ el, keys, lock = null, renderer = null, s
     if (renderer) renderer.toneMappingExposure = exposure0 * climate.exposure
     // (the pools' own lamps take over as the day goes)
     u.glow.value = clamp(1.05 - (fill * 1.6 + direct * 1.2), 0, 1) * (reduce ? .7 : 1)
-    const damp = here === 'djungel' ? .0075 : here === 'dAnga' || here === 'hAnga' ? .05 : 0, sky1 = .05 + 4.2 * fill + 1.5 * direct
+    const damp = here === 'djungel' ? .0045 : here === 'dAnga' || here === 'hAnga' ? .05 : 0, sky1 = .05 + 4.2 * fill + 1.5 * direct
     haze.value.w += (damp - haze.value.w) * (settled ? 1 - Math.exp(-dt * 2) : 1)
     if (damp) { const k = here === 'djungel' ? sky1 * .16 + .025 : .3; haze.value.x = .74 * k; haze.value.y = .86 * k; haze.value.z = .7 * k }
     // under the water

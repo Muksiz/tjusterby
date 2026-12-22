@@ -130,6 +130,17 @@ describe('the light', () => {
 })
 
 describe('the model', () => {
+  test("the lake's litter and rock lie even, and repeat without a seam", async () => {
+    const { wildMaps } = await import('../src/assets/bath/wilds.js'), n = 128, maps = wildMaps(n)
+    expect(maps.length).toBe(n * n * 8)
+    for (const layer of [0, 1]) {
+      const at = (x, y, c) => maps[(layer * n * n + y * n + x) * 4 + c]
+      for (const c of [1, 2]) { let sum = 0; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) sum += at(x, y, c); expect(Math.abs(sum / n / n - 127.5)).toBeLessThan(4) }
+      const step = (a, b) => { let s = 0; for (let y = 0; y < n; y++) s += Math.abs(at(a, y, 0) - at(b, y, 0)); return s / n }
+      let usual = 0; for (let x = 8; x < 120; x += 8) usual += step(x, x + 1) / 14
+      expect(step(n - 1, 0)).toBeLessThan(usual * 1.8)
+    }
+  })
   // (the saunas lie back to back: one's outer wall stood out through the other's inner one)
   test('no room is seen through the wall of the one next door', async () => {
     const { skinOut } = await import('../src/assets/bath/outside.js')

@@ -37,7 +37,7 @@ export function* buildModel(S, { water = null, low = false } = {}) {
     }
     const geos = m.finish(), meshes = {}
     for (const [k, g] of Object.entries(geos)) {
-      const mesh = new THREE.Mesh(g, mats[k])
+      const mesh = new THREE.Mesh(g, id === 'djungel' && k === 'thing' ? S.wilder ??= S.wild() : mats[k])
       mesh.name = `${id}-${k}`; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false
       if (LAYER[k]) mesh.layers.set(LAYER[k])
       if (k === 'glass') mesh.renderOrder = 2

@@ -13,6 +13,7 @@ import { LIGHT_SIZE, LIGHT_TOP } from '../../world/bathlight.js'
 import { WATER } from '../../world/bathplan.js'
 import { causticMap, waveMap } from './waves.js'
 import { signSheet } from './signs.js'
+import { wildMaps } from './wilds.js'
 import { greensTexture } from './greens.js'
 
 const { IrradianceNode, LightingNode } = THREE
@@ -171,6 +172,34 @@ export function createBathSurfaces({ size = 512, anisotropy = 4, light = null, p
       m.normalNode = normalMap(texture(relief, uv()).depth(kind), vec2(fin.w.mul(.01)))
       if (leafy) m.side = THREE.DoubleSide
       return S.dress(m, { basin, ground })
+    },
+    // the same by the jungle lake, where soil is a litter of leaves with moss in it, and stone is rock (wilds.js), laid from
+    // three sides so that nothing stretches over a boulder
+    wild() {
+      const m = new BathMaterial(), side = quality === 'low' ? 256 : 512, maps = S.wilds ??= layers(wildMaps(side), side, anisotropy), seen = texture(tone, uv()).depth(kind)
+      if (!own.includes(maps)) own.push(maps)
+      const p = positionWorld, n = varying(attribute('normal', 'vec3')).normalize(), is = k => kind.sub(k).abs().lessThan(.5).select(float(1), float(0)), rock = is(SURF.stone.i).toVar(), soil = is(SURF.soil.i).toVar(), pick = (a, b, c) => mix(mix(a, b, soil), c, rock)
+      const wide = texture(waveTex, p.xz.mul(.031)).r.mul(.6).add(texture(waveTex, p.xz.mul(.13).add(.4)).g.mul(.4)).toVar(), fine = texture(waveTex, p.xz.mul(.9).add(p.y.mul(.7))).r
+      // the litter, twice over at an angle, so that its square never shows
+      const q = p.xz, turn = vec2(q.x.mul(.8).sub(q.y.mul(.6)), q.x.mul(.6).add(q.y.mul(.8)))
+      const l1 = texture(maps, q.div(1.5)).depth(0), l2 = texture(maps, turn.div(1.9).add(.31)).depth(0), other = smoothstep(.46, .54, texture(waveTex, q.mul(.21)).g.add(l1.r.sub(l2.r).mul(.25))).toVar(), l = mix(l1, l2, other).toVar()
+      const s2 = l2.gb.sub(.5), slope = mix(l1.gb.sub(.5), vec2(s2.x.mul(.8).add(s2.y.mul(.6)), s2.y.mul(.8).sub(s2.x.mul(.6))), other).mul(2)
+      const mossy = smoothstep(.45, .62, wide.add(fine.sub(.5).mul(.22)).add(l.r.mul(.1))).toVar()
+      const leafy2 = mix(mix(vec3(.12, .058, .024), vec3(.32, .175, .062), smoothstep(.1, .5, l.a)), vec3(.1, .15, .028), smoothstep(.62, .8, l.a))
+      const ground = mix(mix(vec3(.05, .034, .02), leafy2, smoothstep(.02, .08, l.a)).mul(l.r.mul(2.1)), vec3(.055, .115, .018).mul(l.r.mul(1.1).add(fine.mul(.9)).add(.3)), mossy.mul(.78))
+      // the rock
+      const w = n.abs().pow(vec3(4)).toVar(), k = w.div(w.x.add(w.y).add(w.z)).toVar(), R = 2.3
+      const rx = texture(maps, p.zy.div(R)).depth(1), ry = texture(maps, p.xz.div(R)).depth(1), rz = texture(maps, p.xy.div(R)).depth(1), rr = rx.mul(k.x).add(ry.mul(k.y)).add(rz.mul(k.z)).toVar()
+      const lean = vec3(0, rx.b, rx.g).sub(vec3(0, .5, .5)).mul(k.x).add(vec3(ry.g, 0, ry.b).sub(vec3(.5, 0, .5)).mul(k.y)).add(vec3(rz.g, rz.b, 0).sub(vec3(.5, .5, 0)).mul(k.z)).mul(2.4)
+      const damp = smoothstep(.34, .02, p.y.add(rr.r.mul(.16))), green = smoothstep(.5, .78, n.y.mul(.62).add(wide.mul(.34)).add(rr.r.oneMinus().mul(.3))).mul(damp.oneMinus()).toVar()
+      const bare = mix(colour.mul(mix(vec3(1.06, .98, .86), vec3(.86, .96, 1), wide)).mul(rr.r.mul(1.75).add(.06)), vec3(.4, .43, .33), rr.a.mul(.5)).mul(damp.mul(-.5).add(1))
+      const stone = mix(bare, vec3(.06, .12, .02).mul(l.r.mul(.8).add(fine).add(.35)), green.mul(.88))
+      m.colorNode = vec4(pick(colour.mul(seen.rgb.mul(2)), ground, stone), 1)
+      m.roughnessNode = pick(fin.y.div(255).add(seen.a.sub(.5)).clamp(.05, 1), float(.93), mix(float(.84), float(.3), damp))
+      m.metalnessNode = fin.z.div(255)
+      const own3 = v => cameraViewMatrix.mul(vec4(v.normalize(), 0)).xyz.normalize()
+      m.normalNode = pick(normalMap(texture(relief, uv()).depth(kind), vec2(fin.w.mul(.01))), own3(n.add(vec3(slope.x, 0, slope.y).mul(mossy.mul(-.5).add(1)))), own3(n.add(lean.mul(green.mul(-.6).add(1))))).normalize()
+      return S.dress(m)
     },
     // the hall's light for any of the materials, and what water does to it
     dress(m, { basin = false, ground = false } = {}) {
