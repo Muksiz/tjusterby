@@ -75,10 +75,15 @@ const MAP_EDITS = resolve('src/world/mapedits.json')
 function mapEditSaver() {
   const body = req => new Promise((ok, no) => { let b = ''; req.on('data', c => { b += c }); req.on('end', () => { try { ok(JSON.parse(b || '{}')) } catch (e) { no(e) } }) })
   const pt = p => Array.isArray(p) && p.length === 2 && p.every(v => typeof v === 'number' && Number.isFinite(v))
+  // (a line's points: [x, z] or [x, z, height])
+  const line = (P, n = 2) => Array.isArray(P) && P.length >= n && P.every(p => Array.isArray(p) && (p.length === 2 || p.length === 3) && p.every(Number.isFinite))
   const road = e => e && pt(e.at) && (
     (['move', 'bend'].includes(e.op) && pt(e.to)) ||
     e.op === 'point' || e.op === 'straight' || (e.op === 'round' && e.r > 0) ||
-    (e.op === 'corner' && Number.isInteger(e.i) && e.i >= 0 && Number.isFinite(e.f) && e.f > 0))
+    (e.op === 'corner' && Number.isInteger(e.i) && e.i >= 0 && Number.isFinite(e.f) && e.f > 0)
+    || (e.op === 'gone') || (e.op === 'merge' && pt(e.into)) || (e.op === 'join' && pt(e.end) && pt(e.to)) || (e.op === 'lay' && line(e.pts)) ||
+    (e.op === 'ramp' && pt(e.from) && pt(e.to) && line(e.pts, 1)))
+  const lane = e => e && pt(e.at) && (e.gone === true || line(e.pts) || (Array.isArray(e.cut) && e.cut.length === 2 && e.cut.every(pt)) || typeof e.kind === 'string')
   const house = e => e && pt(e.at) && (e.gone === true || pt(e.to) || Number.isFinite(e.a))
   return {
     name: 'map-edit-saver',
@@ -91,11 +96,11 @@ function mapEditSaver() {
           const all = await body(req), out = {}
           for (const [board, t] of Object.entries(all)) {
             if (!['main', 'lovisa'].includes(board)) return send(400, { error: 'bad board' })
-            if (![...(t.roads ?? [])].every(road) || ![...(t.houses ?? [])].every(house)) return send(400, { error: 'bad edit' })
-            out[board] = { roads: t.roads ?? [], houses: t.houses ?? [] }
+            if (![...(t.roads ?? [])].every(road) || ![...(t.houses ?? [])].every(house) || ![...(t.lanes ?? [])].every(lane)) return send(400, { error: 'bad edit' })
+            out[board] = { roads: t.roads ?? [], houses: t.houses ?? [], lanes: t.lanes ?? [] }
           }
           const lines = o => o.length ? `[\n${o.map(e => '      ' + JSON.stringify(e)).join(',\n')}\n    ]` : '[]'
-          writeFileSync(MAP_EDITS, '{\n' + Object.entries(out).map(([b, t]) => `  "${b}": {\n    "roads": ${lines(t.roads)},\n    "houses": ${lines(t.houses)}\n  }`).join(',\n') + '\n}\n')
+          writeFileSync(MAP_EDITS, '{\n' + Object.entries(out).map(([b, t]) => `  "${b}": {\n    "roads": ${lines(t.roads)},\n    "houses": ${lines(t.houses)},\n    "lanes": ${lines(t.lanes)}\n  }`).join(',\n') + '\n}\n')
           send(200, { ok: true })
         } catch (e) { send(400, { error: e.message }) }
       })

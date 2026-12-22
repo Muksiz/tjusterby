@@ -29,13 +29,18 @@ describe('the motorway\'s ramps', () => {
       expect(fromE18([f.x, f.z])).toBeGreaterThanOrEqual(19.5)
     }
   })
-  test('a ramp\'s way from its merge lane to its street keeps off the other roads', () => {
+  test('a ramp\'s way from its merge lane to its street keeps off the other roads, or goes over with room for a truck', () => {
     for (const s of ramps) {
       const { f, pts } = ends(s), lane = pts.filter(p => p[3]).length
       const others = segs.filter(o => o !== s && TYPES[o.type].kind !== 'e18')
       for (const p of pts.slice(lane)) {
         if (Math.hypot(p[0] - f.x, p[1] - f.z) < TYPES.ramp.w + 8) continue
-        for (const o of others) expect(nearestOn(o.pts, p).d).toBeGreaterThan((TYPES.ramp.w + TYPES[o.type].w) / 2)
+        for (const o of others) {
+          if (nearestOn(o.pts, p).d > (TYPES.ramp.w + TYPES[o.type].w) / 2) continue
+          // (beside or across it only as a bridge over it: the Drägsby ramp, over Helsingforsvägen)
+          const under = o.pts.reduce((b, q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < Math.hypot(b[0] - p[0], b[1] - p[1]) ? q : b)
+          expect(p[2] - under[2]).toBeGreaterThan(5)
+        }
       }
     }
   })
