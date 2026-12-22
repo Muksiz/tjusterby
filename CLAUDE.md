@@ -29,14 +29,18 @@ frames, you may suggest that the user runs `bun run benchmark` before and after 
 
 ## Workflow
 
-Several people and their agents work here at once.
+Several people and their agents work here at once, some in `Muksiz/tjusterby` itself and some from forks. In a fork's
+clone, `origin` is usually the fork: wherever this file says `origin/main`, fetch and merge `main` from the remote that
+points to `Muksiz/tjusterby` instead (often `upstream`; see `git remote -v`). Issues and pull requests belong in
+`Muksiz/tjusterby`: add `-R Muksiz/tjusterby` to the `gh` commands there. Push only to your own fork.
 
-- **Issues first.** Read the open issues on `Muksiz/tjusterby` (`gh issue list`, `gh issue list --label "in progress"`)
-  and check that your task doesn't overlap someone else's. Every bigger piece of work needs an issue: find one or create it
-  (what, why, when it's done). Split big jobs into linked issues.
+- **Issues for big work.** Read the open issues on `Muksiz/tjusterby` (`gh issue list`, `gh issue list --label "in progress"`)
+  and check that your task doesn't overlap someone else's. Only huge changes and new features need
+  an issue: find one or create it (what, why, when it's done), and split big jobs into linked issues. Don't create one
+  for small work (bug fixes, tweaks, docs, small improvements): describe it in the pull request instead.
 - **Pull `main` first**, every time you start something: `git fetch origin`, then merge `origin/main` into your
   branch.
-- **Keep the issue's state label current**, one label at a time (`gh issue edit N --remove-label backlog --add-label
+- **Keep the issue's state label current** if your work has one, one label at a time (`gh issue edit N --remove-label backlog --add-label
   "in progress"`):
   - `backlog`: no one has started.
   - `in progress`: assigned to whoever runs the agent. If it's someone else's already, ask before starting.
@@ -59,7 +63,11 @@ Several people and their agents work here at once.
   see Tests).
 - **Collecting several agents' work.** If the person you work for collects their agents' work in one branch, commit to
   your own branch and don't open a pull request: the collecting branch gets one for everything. List the issues you
-  finished so it can close them. Jani collects `jani-codex` and `jani-antigravity` in `jani-dev`.
+  finished so it can close them. The collecting agent runs the full test suite, not you
+  (see Tests).
+  - Jani's setup (only for agents working for Jani): `jani-dev` in `~/Cyan/tjusterby` collects `jani-codex`,
+    `jani-antigravity`, `jani-dev-1` and `jani-dev-2`. The last two aren't bound to a specific agent. Their worktrees
+    are `~/Cyan/tjusterby-codex`, `-antigravity`, `-dev-1` and `-dev-2`.
 - **Language.** Commit messages, code comments and pull request text in English; player-facing text in Swedish except for
   the in-car instrument displays (M5 and Supra), which use English.
 - **Lovisa stays unloaded.** Lovisa (`src/world/lovisa.js`, `public/map/lovisa/`) is an afterthought separate from the
@@ -72,6 +80,17 @@ Several people and their agents work here at once.
 Prove your change works with headless tests in `tests/` (`*.test.js`, run by `bun run test`; copy `tests/game.test.js`).
 Really small changes (removing a button, copy tweaks) don't need one.
 The cinematics (`cinematics/`) don't need tests: don't write any for them.
+
+Who runs them:
+
+- **If your branch gets its own pull request**, from a fork or not, run the full suite before you open it.
+- **Agents whose branch is collected** in another one (see Workflow) write tests and run only the test files for
+  what they changed (`bun test tests/game.test.js --timeout 120000`), not the full suite unless specifically asked to.
+  Say in your report which files you ran.
+- **The collecting agent** doesn't run tests when it merges the branches in, but when the user wants to open a
+  pull request into `main`: then it runs the full suite on the merged result.
+
+How to run and write them:
 
 - Run the full headless suite in parallel by file. Adjust `TEST_WORKERS` (default 4) to the number of workers the available CPU
   and memory can support. Start with a few workers and reduce the count if tests time out, memory is tight or the machine
@@ -87,9 +106,9 @@ The cinematics (`cinematics/`) don't need tests: don't write any for them.
 Playwright is slow. Agents maintain browser tests in `tests/browser/*.pw.js` but never run Playwright or the
 benchmark themselves: leave execution to a human. Agents may suggest `bun run playwright` for regressions or
 `bun run benchmark` for performance measurements if the user wants them, and must warn that they take a long time
-(the benchmark about ten minutes). Both are optional. Agents still run `bun run test` and the checks below. The
-benchmark uses the machine's own GPU (WebGPU in Chromium) with the frame rate uncapped in both browsers, so fps on a fast
-GPU still show what a change gains.
+(the benchmark about ten minutes). Both are optional. `bun run test` and the checks below are still for
+agents to run, before a pull request. The benchmark uses the machine's own GPU (WebGPU in Chromium) with the frame rate
+uncapped in both browsers, so fps on a fast GPU still show what a change gains.
 
 ## Before you open a pull request
 
@@ -120,9 +139,9 @@ bun run preview                    # serve the build
 bun run sim [clicks/s] [ostbanan|googol]   # headless playthrough, prints a timeline of purchases
 bun run test --parallel="${TEST_WORKERS:-4}" --timeout 120000  # parallel by file
 bun run lint                       # Oxlint; warnings fail it
-bun scripts/worldmap.js [main|lovisa]      # build the map into public/map/<board>/ from scripts/osm-tiles/
+bun scripts/worldmap.js [main|lovisa]      # build the map into public/map/<board>/ from scripts/osm-tiles/ and the git-ignored scripts/.osm-cache/ (missing in a new checkout: run osm-import.js first); downloads elevation data that isn't cached
 bun scripts/intromap.js                    # cut the intro film's small map (cinematics/drive745/map/) out of the main one again (after the map or the route changes)
-bun scripts/osm-import.js [main|lovisa]    # refetch scripts/osm-tiles/ from OpenStreetMap
+bun scripts/osm-import.js [main|lovisa] [--refetch]   # rebuild scripts/osm-tiles/ from OpenStreetMap; reuses scripts/.osm-cache/ unless --refetch
 python3 scripts/m5audio.py ~/Downloads/bmw_m5_sound.m4a  # rebuild M5 audio with NumPy and FFmpeg
 python3 scripts/supraaudio.py ~/Downloads/supra_sound.m4a  # rebuild GR Supra audio with NumPy and FFmpeg
 bun scripts/moon.js <jpg>          # bake public/moon.webp from NASA's lunar colour map (docs/architecture.md)
