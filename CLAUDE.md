@@ -15,6 +15,7 @@ Read the parts your task touches before you start:
   `src/world/` (map), the game state, and how the map, roads and traffic are drawn. Update it when the code's
   structure changes.
 - [docs/game-design.md](docs/game-design.md): how the game plays. Update it when gameplay changes.
+- [docs/story-mode.md](docs/story-mode.md): the story on `/story.html`: its plan, what is built and the first mission. Update it when the story changes.
 - [docs/optimisations_tricks.md](docs/optimisations_tricks.md): how to keep the frame rate up (main thread, three.js,
   GPU, data), and how to measure it. Read it before writing code that runs every frame or adds things to draw.
 
@@ -160,6 +161,7 @@ bun scripts/osm-import.js [main|lovisa] [--refetch]   # rebuild scripts/osm-tile
 python3 scripts/m5audio.py ~/Downloads/bmw_m5_sound.m4a  # rebuild M5 audio with NumPy and FFmpeg
 python3 scripts/supraaudio.py ~/Downloads/supra_sound.m4a  # rebuild GR Supra audio with NumPy and FFmpeg
 bun scripts/moon.js <jpg>          # bake public/moon.webp from NASA's lunar colour map (docs/architecture.md)
+bun scripts/storyview.js                   # bake what the story (story.html) shows of the map into public/story/ (after the map changes; starts look.js's browser)
 bun scripts/rehouse.js                     # lay out the main map's houses and small roads again (no elevation model needed)
 bun scripts/rehouse.js --styles            # dress the existing plots by district and street again (scripts/worldmap/districts.js)
 bun scripts/reramp.js [main]               # rebuild only the motorway's ramps in public/map/<board>/roads.json

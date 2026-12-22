@@ -185,6 +185,13 @@ const FX = {
   grass() { const t = now(); noise({ f: rand(2600, 3800), q: .8, a: .02, d: .1, vol: .028, t }); noise({ type: 'lowpass', f: 320, d: .07, vol: .05, t }) },
   flareUp() { const t = now(); noise({ type: 'lowpass', f: 130, to: 700, q: .8, a: 1.1, d: 8, vol: .5, t }); noise({ f: 900, to: 1600, q: .5, a: .8, d: 6, vol: .1, t }); for (let i = 0; i < 6; i++) tone(i % 2 ? 620 : 830, { type: 'square', t: t + i * .28, d: .24, vol: .022 }) },
   coffee() { const t = now(); tone(110, { d: .5, vol: .06, t }); noise({ f: 1300, to: 700, q: 1.2, a: .3, d: 2.2, vol: .06, t: t + .5 }); drops(t + 2.6, 4, .02) },
+  // ----- the story (story/main.js): the computer's mail and keys, a text message, the camera, loudspeakers, a hall getting up -----
+  mail() { const t = now(); tone(784, { type: 'triangle', d: .22, vol: .1, t }); tone(1175, { type: 'triangle', d: .5, vol: .1, t: t + .13 }) },
+  key() { noise({ f: rand(2300, 3100), q: 2, d: .025, vol: .06 }) },
+  sms() { const t = now(); for (const k of [0, .16]) tone(1480, { type: 'square', d: .07, vol: .025, t: t + k }) },
+  shutter() { const t = now(); noise({ f: 3400, q: 1.5, d: .03, vol: .22, t }); noise({ f: 1900, q: 1.5, d: .05, vol: .18, t: t + .09 }) },
+  chime() { const t = now(), l = lowpass(1500);[659, 523, 587, 392].forEach((f, i) => tone(f, { type: 'triangle', d: 1.1, vol: .13, t: t + i * .42, out: l })) },
+  rise() { const t = now(); noise({ type: 'lowpass', f: 300, to: 900, a: .25, d: .9, vol: .5, t }); for (let i = 0; i < 90; i++) noise({ f: rand(900, 2300), q: 1.2, d: .035, vol: rand(.03, .09), t: t + 1.6 + i * .06 + Math.random() * .05 }) },
   truckHorn() { const t = now(); for (const f of [185, 233]) tone(f, { type: 'sawtooth', a: .03, d: .7, vol: .05, t }) },
   win() { const t = now();[523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, { type: 'triangle', t: t + i * .14, d: i === 5 ? 1.2 : .25, vol: .12 })) },
 }

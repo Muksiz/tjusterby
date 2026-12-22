@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gupibladet</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23f4f0e2'/%3E%3Cpath d='M7 8h18M7 13h8M7 17h8M7 21h8M18 13h7v8h-7z' stroke='%2317362b' stroke-width='2.4' fill='none'/%3E%3C/svg%3E">
+</head>
+<body>
+<main id="view"></main>
+
+<div class="hud">
+  <div id="goal" class="goal" hidden><span>Uppdrag</span><b id="goalt"></b></div>
+  <button id="away" class="away" type="button" hidden>Avbryt och åk hem</button>
+  <button id="prompt" class="prompt" type="button" hidden><kbd>E</kbd><span id="promptt"></span></button>
+  <p id="hint" class="hint" role="status" hidden></p>
+  <p id="click" class="click" role="status" hidden>Klicka för att styra med musen</p>
+  <div id="line" class="line" role="status" hidden><b id="who"></b><span id="said"></span></div>
+  <div id="note" class="note" role="status" hidden><h2 id="notet"></h2><p id="noteb"></p><span><kbd>E</kbd> Vidare</span></div>
+</div>
+<div id="flash" class="flash"></div>
+<div id="black" class="black"></div>
+<section id="end" class="end" hidden><h1>Välkommen till familjen</h1><p>Fortsättning följer.</p><button id="wake" type="button" class="go">Vakna</button></section>
+
+<section id="pc" class="pc" aria-label="Datorn" hidden>
+  <header>
+    <nav role="tablist" aria-label="Program">
+      <button type="button" role="tab" data-tab="post" aria-selected="true">Post<i id="unread" hidden></i></button>
+      <button type="button" role="tab" data-tab="map" aria-selected="false">Karta</button>
+      <button type="button" role="tab" data-tab="game" aria-selected="false">Tjusterby Tycoon</button>
+    </nav>
+    <button type="button" id="pcoff" class="off">Res dig</button>
+  </header>
+  <div id="post" class="post" role="tabpanel"><ul id="mails"></ul><article id="letter"></article></div>
+  <div id="map" class="map" role="tabpanel" hidden>
+    <div id="mapbox" class="mapbox"></div>
+    <div class="mapkeys"><button type="button" data-zoom="1.6" aria-label="Zooma in">+</button><button type="button" data-zoom=".625" aria-label="Zooma ut">−</button><button type="button" id="maphome">Hem</button></div>
+    <p class="legend"><i></i>Inte utforskat än</p>
+    <aside id="mapcard" class="mapcard" hidden></aside>
+  </div>
+  <div id="game" class="game" role="tabpanel" hidden></div>
+  <button type="button" id="toast" class="toast" hidden></button>
+</section>
+
+<div id="veil" class="veil on"><p id="veilt" role="status">Hemma i Tjusterby…</p></div>
+<section id="fail" class="end" hidden><h1>Det gick inte att ladda</h1><p>Uppdraget och posten är sparade.</p><button id="again" type="button" class="go">Försök igen</button></section>
+<script type="module" src="/src/story/main.js"></script>
+</body>
+</html>

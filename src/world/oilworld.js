@@ -51,7 +51,11 @@ const SAYS = {
   microscope: ['<b>Mikroskopet</b> · Något där nere tittar tillbaka'],
 }
 
-export async function buildOilWorld({ el, keys, lock = null, renderer = null, quality = 'high', reduce = false, winter = false, progress = () => {}, surroundings = null, onExit, onState, onSound }) {
+// mission: what a mission of the story's has going on here (story/nasteworld.js), or null: dress(site) lays out its things
+// before they are made into meshes; start({ scene, air, site }); off(spot): not to be used now; use(spot): true if it was
+// the mission's, or { sit, yaw, pitch } to sit down; leaving(): may one go out through the gate; push: its people's room;
+// breath(i, dt): how high flare i burns; update(dt, clock, eyes, camera, me); dispose()
+export async function buildOilWorld({ el, keys, lock = null, renderer = null, quality = 'high', reduce = false, winter = false, progress = () => {}, surroundings = null, mission = null, onExit, onState, onSound }) {
   const breathe = () => new Promise(r => typeof requestAnimationFrame === 'undefined' ? r() : setTimeout(r))
   // a generator run a slice at a time
   const run = async (it, slice = 40) => { let t = performance.now(), s = it.next(); while (!s.done) { if (performance.now() - t > slice) { await breathe(); t = performance.now() } s = it.next() } return s.value }
@@ -59,6 +63,7 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
   scene.background = new THREE.Color(0x05080f)
   progress('Svetsar ihop rören…'); await breathe()
   const { site, harbour, ship } = await run(buildSteps())
+  mission?.dress(site)
   // the jetty and the ship have frames of their own
   const quay = new THREE.Group(); quay.position.set(HARBOUR.x, 0, HARBOUR.z); quay.rotation.y = HARBOUR.a
   const eagle = new THREE.Group(); eagle.position.set(SHIP_AT.x, SEA, SHIP_AT.z); eagle.rotation.y = SHIP_AT.turn; quay.add(eagle); scene.add(quay)
@@ -102,7 +107,7 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
 
   progress('Väcker nattskiftet…'); await breathe()
   { // the night shift, in one mesh
-    const parts = both('people').flatMap((p, i) => workerParts(i, p.pose).map(g => g.scale(1.8 / WORKER_H, 1.8 / WORKER_H, 1.8 / WORKER_H).rotateY(p.a).translate(p.x, p.y, p.z)))
+    const parts = (mission ? [] : both('people')).flatMap((p, i) => workerParts(i, p.pose).map(g => g.scale(1.8 / WORKER_H, 1.8 / WORKER_H, 1.8 / WORKER_H).rotateY(p.a).translate(p.x, p.y, p.z)))
     if (parts.length) { const crew = new THREE.Mesh(bakeModel(new THREE.Mesh(merge(parts), new THREE.MeshBasicMaterial({ vertexColors: true })), { gloss: .15 }), air.solid); crew.matrixAutoUpdate = false; scene.add(crew) }
   }
   // Näste's tankers: the map's own model, a plain one from afar
@@ -125,7 +130,7 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
   const env = createEnv(site, ground), input = { f: 0, s: 0, run: false, jump: false, crouch: false }, spot2 = { x: 0, z: 0 }
   // (nobody walks through a truck)
   const pushes = env.push
-  env.push = (x, z, y, o, r = BODY.r) => { pushes(x, z, y, o, r); if (trucks.push(o.x, o.z, y, r, spot2)) pushes(spot2.x, spot2.z, y, o, r); return o }
+  env.push = (x, z, y, o, r = BODY.r) => { pushes(x, z, y, o, r); if (mission?.push(o.x, o.z, y, r, spot2)) pushes(spot2.x, spot2.z, y, o, r); if (trucks.push(o.x, o.z, y, r, spot2)) pushes(spot2.x, spot2.z, y, o, r); return o }
   const me = createClimber(SPAWN), exposure0 = renderer?.toneMappingExposure ?? 1
   let sitting = null, saved = null, exiting = false, hintKey = '', drag = null, surge = 0, told = null, toldFor = 0, honked = 0, fineFar = low ? 75 : 135, rigFar = low ? 28 : 55, eased = 0
   const eyes = new THREE.Vector3(), euler = new THREE.Euler(0, 0, 0, 'YXZ'), player = { x: 0, y: 0, z: 0 }
@@ -140,17 +145,24 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
   const listens = [['pointerup', onUp], ['pointermove', onMove], ['blur', onUp]]
   for (const [k, f] of listens) addEventListener(k, f)
 
-  const nearSpot = () => { let best = null, bd = 1e9; for (const s of site.spots) { const d = Math.hypot(me.x - s.x, me.z - s.z); if (d < s.r && Math.abs(me.y - s.y) < 1.6 && d < bd) { bd = d; best = s } } return best }
+  // (a mission's own come before the rest, but have to be looked at)
+  const looked = (s, d) => d < .5 || (-Math.sin(me.yaw) * (s.x - me.x) - Math.cos(me.yaw) * (s.z - me.z)) / d > .5
+  const nearSpot = () => { let best = null, bd = 1e9; for (const s of site.spots) { let d = Math.hypot(me.x - s.x, me.z - s.z); if (d > s.r || Math.abs(me.y - s.y) > 1.6 || mission?.off(s)) continue; if (s.clue) { if (!looked(s, d)) continue; d -= 9 } if (d < bd) { bd = d; best = s } } return best }
   const ladder = () => me.on || me.move ? null : env.ladderAt(me.x, me.z, me.y)
-  function standUp() { if (!sitting) return false; sitting = null; if (saved) { Object.assign(me, saved); saved = null } say(true); return true }
+  function standUp() { if (!sitting || mission?.seated) return false; sitting = null; if (saved) { Object.assign(me, saved); saved = null } say(true); return true }
+  // out through the gate, unless a mission keeps it shut
+  function leave() { if (mission && !mission.leaving()) { me.x = Math.max(me.x, GATE_AT.x - 4.5); told = '<b>Porten</b> · Öppnar klockan 06.00'; toldFor = 5; return } exiting = true; onExit?.() }
   function interact() {
-    if (exiting || me.move) return false
+    if (exiting || me.move || mission?.seated) return false
     if (sitting) return standUp()
     if (me.on) { me.slide = true; return true }
     const s = nearSpot(), l = ladder()
     if (l && !(s && s.id !== 'exit')) { grab(me, l); onSound?.('rung'); say(true); return true }
     if (!s) return false
-    if (s.id === 'exit') { exiting = true; onExit?.() }
+    const done = mission?.use(s)
+    if (done?.sit) { saved = { x: me.x, y: me.y, z: me.z }; sitting = { id: s.id, at: done.sit, seat: 'Din plats' }; me.yaw = done.yaw; me.pitch = done.pitch }
+    else if (done) { /* the mission's */ }
+    else if (s.id === 'exit') leave()
     else if (s.sit) { saved = { x: me.x, y: me.y, z: me.z }; sitting = s; me.yaw = s.yaw + CONTROL_TURN; me.pitch = s.pitch; say(true) }
     else if (s.id === 'flare') { surge = 9; onSound?.('flareUp'); told = '<b>Facklorna</b> · Så där gör man inte. Men snyggt blev det'; toldFor = 6 }
     else { const t = SAYS[s.id]; if (t) { told = t[Math.floor(Math.random() * t.length)]; toldFor = 7; if (s.id === 'coffee') onSound?.('coffee') } }
@@ -165,8 +177,8 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
     const climb = l && !(s && s.id !== 'exit')
     onState?.({
       sitting: sitting?.id ?? null, exit: EXIT,
-      prompt: sitting ? 'Res dig' : climb ? l.end === 'foot' ? 'Klättra upp' : 'Klättra ner' : s?.label ?? null, promptId: sitting ? 'stand' : climb ? 'ladder' : s?.id ?? null,
-      hint: told ?? (sitting ? `<b>${sitting.seat ?? 'Skiftledarens plats'}</b> · Musen: se dig omkring · E: res dig` : me.on ? '<b>Stegen</b> · W: upp · S: ner · Shift: fortare · Mellanslag: glid ner' : `<b>${here}</b>${high ? ` · ${high} meter upp` : ''}`),
+      prompt: mission?.seated ? null : sitting ? 'Res dig' : climb ? l.end === 'foot' ? 'Klättra upp' : 'Klättra ner' : s?.label ?? null, promptId: sitting ? 'stand' : climb ? 'ladder' : s?.id ?? null,
+      hint: mission?.seated ? null : told ?? (sitting ? `<b>${sitting.seat ?? 'Skiftledarens plats'}</b> · Musen: se dig omkring · E: res dig` : me.on ? '<b>Stegen</b> · W: upp · S: ner · Shift: fortare · Mellanslag: glid ner' : `<b>${here}</b>${high ? ` · ${high} meter upp` : ''}`),
     })
   }
   const CONTROL_TURN = 0
@@ -182,7 +194,7 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
       if (ev === 'step') onSound?.(high ? 'grating' : wooded(me.x, me.z) || inWild(me.x, me.z) ? 'grass' : 'step'); else if (ev === 'rung' || ev === 'top' || ev === 'foot') onSound?.('rung'); else if (ev === 'land') onSound?.(high ? 'grating' : 'step')
       // (a truck that comes up from behind nudges one aside)
       if (!me.on && !me.move && trucks.push(me.x, me.z, me.y, BODY.r, spot2)) { env.push(spot2.x, spot2.z, me.y, spot2); const h = env.floorAt(spot2.x, spot2.z, me.y); if (h > -5 && Math.abs(h - me.y) < .7) { me.x = spot2.x; me.z = spot2.z } }
-      if (me.x < GATE_AT.x - 5 && me.y > -3 && !exiting) { exiting = true; onExit?.() }
+      if (me.x < GATE_AT.x - 5 && me.y > -3 && !exiting) leave()
       if (!reduce && !me.legs.up && !me.on) bob = Math.abs(Math.sin(me.stride / 1.55 * Math.PI)) * .022
       eyes.set(me.x, me.y + BODY.eye + me.lift + (me.smooth ?? 0) + bob, me.z)
     }
@@ -195,8 +207,9 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
     const rain = conditions.weather?.rain ?? 0; u.wet.value += (.7 + Math.min(1, rain) * .3 - u.wet.value) * Math.min(1, dt)
     // the flares burn unevenly, each in its own time, and higher when somebody has pressed the button
     surge = Math.max(0, surge - dt); eased += ((surge > 0 ? 1 : 0) - eased) * Math.min(1, dt * (surge > 0 ? 2.5 : .8))
+    mission?.update(dt, clock, eyes, camera, me)
     const t = clock, calm = reduce ? .25 : 1
-    for (let i = 0; i < 2; i++) u.fire[i].value = (.95 + calm * (.09 * Math.sin(t * 2.3 + i * 4) + .07 * Math.sin(t * 5.1 + i) + .05 * Math.sin(t * 11.7 + i * 2)) + (i ? .15 : 0) * Math.sin(t * .13)) * (1 + eased * 1.5)
+    for (let i = 0; i < 2; i++) u.fire[i].value = (.95 + calm * (.09 * Math.sin(t * 2.3 + i * 4) + .07 * Math.sin(t * 5.1 + i) + .05 * Math.sin(t * 11.7 + i * 2)) + (i ? .15 : 0) * Math.sin(t * .13)) * (1 + eased * 1.5) * (mission ? mission.breath(i, dt) : 1)
     if (toldFor > 0 && (toldFor -= dt) <= 0) told = null
 
     // the trucks
@@ -242,6 +255,7 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
   function dispose() {
     el.removeEventListener('pointerdown', onDown)
     for (const [k, f] of listens) removeEventListener(k, f)
+    mission?.dispose()
     for (const t of throws) t.dispose?.()
     const geos = new Set([cabGeo, tankGeo, plain.cab, plain.tank, plain.arm]), mats = new Set()
     scene.traverse(o => { if (o.geometry) geos.add(o.geometry); if (o.material) mats.add(o.material) })
@@ -251,6 +265,7 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
     scene.clear()
   }
   // (a seat's place is given in the building's frame)
+  mission?.start({ scene, air, site })
   for (const s of site.spots) if (s.sit) s.at = s.seat ? [s.x + s.sit[0], s.y + s.sit[1], s.z + s.sit[2]] : [s.x + (s.sit[0] - 10.7), s.y + 1.25, s.z + (s.sit[2] + 1.1)]
   say(true)
   return {

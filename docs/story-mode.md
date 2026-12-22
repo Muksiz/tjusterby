@@ -1,6 +1,6 @@
-# Story mode (planned, not built yet)
+# Story mode (being built)
 
-The game is to stop being mainly an idle clicker. **None of this exists yet**; [game-design.md](game-design.md) describes the game as it plays now.
+The game is to stop being mainly an idle clicker. The story is built on a page of its own, **`/story.html`**; `index.html` stays the Tycoon game described in [game-design.md](game-design.md). [What exists now](#what-exists-now) says how far it has come.
 
 - The player is a journalist at Gupibladet, a small independent paper that competes with Borgåbladet. The journalist and the editor need no names.
 - The player's house is the hub. Its computer opens a map, dimmed where the player has not explored yet, and Tjusterby Tycoon, which becomes a game inside the game.
@@ -15,4 +15,36 @@ The game is to stop being mainly an idle clicker. **None of this exists yet**; [
 | 3 | *Det som blir kvar* | Emsalö | Clean out the house of the journalist's dead relative. No choosing what to keep. |
 | 4 | *Fråga mig vad som helst* | Googol data center | Explore the data center while GEM-1, a strange AI, talks to you. |
 
-A detailed first-person refinery level for *Välkommen till familjen* will be built later, and is the first level to build.
+## What exists now
+
+- **The house** as on the main map, on an autumn evening, with a desk by the patio doors. No going out through the front door yet.
+- **The computer.** E sits down; the view glides to the screen, which grows into the window. Three tabs, also on 1, 2 and 3: **Post** (missions come as mail from the editor, with *Åk dit*), **Karta** and **Tjusterby Tycoon**. A new mail chimes, shows on the screen in the room and pops up over any tab. Esc or *Res dig* gets up. While the Tycoon game has the keyboard, only the buttons change tabs.
+- **The map.** Drag, wheel, pinch, arrows, + and −. Four regions: *Tjusterby och Sköldvik* (open from the start: everything west of Borgå and Emsalö), *Borgå*, *Emsalö* and *Östra skärgården*. Nothing opens the other three yet.
+- **Tjusterby Tycoon** is the real game, with a save of its own for the story. It keeps earning while other tabs are open or the player walks about the house, and is closed (saved) during a mission.
+- **The first mission**, from the gate to the lecture hall, up to the undecided ending.
+
+Not built: driving there (a fade instead), missions opening regions or vehicles, and the map in sync with Tjusterby Tycoon.
+
+## Välkommen till familjen
+
+**The idea.** Nobody has resigned from Näste since 1965. Company onboarding and a cult use the same words, so nothing anyone says is ever clearly one or the other. Everybody is kind. Nobody chases, threatens or touches the player; the dread is that they have all been expecting you. (*Näste* also means nest.)
+
+**What is under it.** Something under the old corner of the refinery is kept alive by the pipes. The two flares are its breathing: they take turns. It is never shown, named or explained; the player only gets the shift log's rule, *never both at once, then she holds her breath*.
+
+**Rules for the level.** No stealth, no fail state, no enemy. The night shift never moves while looked at: whoever is outside the view turns to face the player, and there are more of them at each step. The jokes stay dry and stop at the pump house.
+
+| Step | What happens |
+|---|---|
+| The mail | A tip about Näste, signed by the editor. The address ends in *gupibladet.fi.naste.fi*. |
+| The gate | A visitor's badge is ready. Time in: now. Time out: a printed dash. |
+| Three clues, any order | The canteen: the table is laid, with a name card for Gupibladet. The head office: no resignations, and your contract, signed, dated tomorrow. The control room: the shift log, *in, out, in, out* since 1965. Each is photographed, and the pictures are kept in the computer. |
+| The pump house | The real editor texts: *I never sent you a mail about Näste.* In the old forest a pump that was shut off in 1987 is running, in front of it a ring of helmets, one of them in your size. |
+| The way out | The loudspeakers call all staff to the evening meeting. The gate is shut until 06.00. The night shift forms a lane of lanterns to the lecture hall. |
+| The hall | Every seat is taken but one, reserved. You sit down. Point three on the agenda: a new colleague. They rise and turn to you. *Välkommen till familjen.* |
+| Home | Thursday morning. The editor asks where you have been: your article about Näste was in the letterbox, finished, very good. Who sent you there? |
+
+**The ending is undecided.** Now it goes dark, says *Fortsättning följer* and the player wakes at home. Ways to go on from the seat:
+
+1. **The article (recommended).** You are let go at 06.00, unharmed. The article that runs is theirs, under your name. Small signs follow you through the other missions: a helmet in the hall, a pay slip. It fits "nobody ever quits" and lets the game go on.
+2. **The night shift.** You play one short shift, reading gauges and saying "in" and "out", until you find you have done it for years. Strongest on its own, but harder to go on from.
+3. **The held breath.** You go back to the control room and press the red button, so both flares burn at once. The only one where the player acts, but it needs an answer to what happens then.

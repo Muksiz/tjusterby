@@ -1763,6 +1763,11 @@ export async function createWorld(container, hooks, opts = {}) {
   function settled(left) {
     if (settling && ++settling.frames >= SETTLE_FRAMES && left === 0) settling.finish()
   }
+  // what a place shows of the map round it (scripts/storyview.js keeps it in files for the story's page)
+  const surroundings = () => ({
+    height: drawnY, houses, garages, roads: L.roads, lanes, cv, G, idx, plant: localTrees,
+    free: (x, z) => treeRoadD(x, z) > 1.99 && green.free(x, z, .5) && canPlant(x, z),
+  })
   const fpPlaces = createPlaceSwitch(PLACES, {
     async cover(text) {
       say(text)
@@ -1797,10 +1802,7 @@ export async function createWorld(container, hooks, opts = {}) {
       return make({
         el, keys, lock: mouseLock, renderer, quality: curQuality, reduce, winter: winter.on, progress: say,
         skyMaps: { clouds, deck, moonMap },
-        surroundings: {
-          height: drawnY, houses, garages, roads: L.roads, lanes, cv, G, idx, plant: localTrees,
-          free: (x, z) => treeRoadD(x, z) > 1.99 && green.free(x, z, .5) && canPlant(x, z),
-        },
+        surroundings: surroundings(),
         onExit: () => leavePlace(true),
         onState: st => hooks.onPlaceState?.(st && { place: id, ...st }),
         onSound: name => hooks.onPlaceSound?.(name),
@@ -1953,7 +1955,7 @@ export async function createWorld(container, hooks, opts = {}) {
     get budget() { return { step: budget.step, fps: Math.round(budget.fps), on: budgetOn, ...budget.settings } },
     meta, N, L,
     get info() { return { calls: renderer.info.render.drawCalls ?? renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, waiting, trees: forest.count } },
-    debug: import.meta.env.DEV ? { weather, renderer, scene, camera, controls, terrain, roads, forest, yards, houses, houseMesh, sites, vehicles, infra, ways, pick, THREE, lovisa: () => lv, place: () => fpPlaces.place, tabletop, watcher: hindharMan, signs } : null,
+    debug: import.meta.env.DEV ? { weather, renderer, scene, camera, controls, terrain, roads, forest, yards, houses, houseMesh, sites, vehicles, infra, ways, pick, THREE, lovisa: () => lv, place: () => fpPlaces.place, tabletop, watcher: hindharMan, signs, surroundings, labels: places.labels } : null,
     setView,
     // first person (firstperson.js): 'walk', 'drive' or null; into it at (x, z) on the main map (as zooming in
     // does), into the car or out of it, and back to the map
