@@ -1,5 +1,6 @@
 // Näste's vans and bicycles at the refinery (oilstands.js, oildrive.js): that they all stand free, on level ground and out of
 // the tankers' way, can be come to and driven off, keep to where there is room, and are got out of again.
+import { SHEDS } from '../src/world/oilsheds.js'
 import './canvas-stub.js'
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { GATE_AT, ROAD_RECTS, buildPlan, ground, inWild, indoorsAt, inside, onRoad, pave } from '../src/world/oilplan.js'
@@ -103,7 +104,8 @@ describe('at the wheel', () => {
     }
   }, 60000)
   test('a wall stops it, and no part of it goes in', () => {
-    const wall = plan.site.solids.find(s => s.hw > 6 && s.hd > 6 && s.y1 - s.y0 > 4 && s.x < -150), R = createRides({ env }), q = van(R, wall.x + wall.hw + 9, wall.z, Math.PI)
+    // (the east side of the workshop: thin, and hollow behind it)
+    const shed = SHEDS[0], wall = plan.site.solids.find(s => s.hd > 6 && s.hw < .5 && Math.abs(s.x - shed.x - shed.w / 2) < .5 && Math.abs(s.z - shed.z) < 1), R = createRides({ env }), q = van(R, wall.x + wall.hw + 9, wall.z, Math.PI)
     const e = go(R, { f: 1 }, 5)
     expect(e.hit).toBeGreaterThan(1)
     expect(q.x - Math.cos(0) * KINDS.van.half).toBeGreaterThan(wall.x + wall.hw - .1)

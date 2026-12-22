@@ -28,7 +28,7 @@ function board(air, tex, { cut = false, live = false } = {}) {
 }
 
 export function buildSigns(air, signs) {
-  const cv = canvas(2048, 2048), g = cv.getContext('2d'), list = []
+  const TALL = 3072, cv = canvas(2048, TALL), g = cv.getContext('2d'), list = []
   let x = 0, y = 0, row = 0
   // (signs that read and look alike share a place in the picture; laid in rows by height, so little is wasted)
   const seen = new Map(), size = s => { const n = s.text.split('\n').length; return s.h > 1 && n === 1 ? 128 : 58 * n }
@@ -36,12 +36,12 @@ export function buildSigns(air, signs) {
     const lines = s.text.split('\n'), h = size(s), w = Math.min(2040, Math.max(40, Math.round(h * s.w / s.h))), key = `${s.text}|${s.bg}|${s.fg}|${w}`, was = seen.get(key)
     if (was) { list.push({ ...s, uv: was }); continue }
     if (x + w > 2048) { x = 0; y += row + 2; row = 0 }
-    if (y + h > 2048) { console.warn('oil signs: no room left for', s.text); break }
+    if (y + h > TALL) { console.warn('oil signs: no room left for', s.text); break }
     if (s.bg) { g.fillStyle = s.bg; g.fillRect(x, y, w, h) }
     g.fillStyle = s.fg ?? '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'
     const lh = h / lines.length; let f = lh * .7; g.font = `700 ${f}px Rubik, "Arial Narrow", sans-serif`; const wide = Math.max(...lines.map(l => g.measureText(l).width)); if (wide > w * .92) { f *= w * .92 / wide; g.font = `700 ${f}px Rubik, "Arial Narrow", sans-serif` }
     lines.forEach((l, i) => g.fillText(l, x + w / 2, y + lh * (i + .53)))
-    list.push({ ...s, uv: [x / 2048, 1 - y / 2048, (x + w) / 2048, 1 - (y + h) / 2048] }); seen.set(key, list.at(-1).uv); x += w + 2; row = Math.max(row, h)
+    list.push({ ...s, uv: [x / 2048, 1 - y / TALL, (x + w) / 2048, 1 - (y + h) / TALL] }); seen.set(key, list.at(-1).uv); x += w + 2; row = Math.max(row, h)
   }
   const tex = picture(cv), mesh = new THREE.Mesh(faces(list), board(air, tex, { cut: true })); mesh.matrixAutoUpdate = false
   return { mesh, dispose() { tex.dispose() } }
