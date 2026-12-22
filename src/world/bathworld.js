@@ -25,7 +25,6 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 const LOOK = .0024, PITCH_MAX = 1.5, FAR = 420
 export const BATH_FOV = 70
 const WHITE = new THREE.Color(1, 1, 1), LAWN = new THREE.Color(0x6d7f4a), SNOW = new THREE.Color(0xdfe9f7)
-const WALK = '<b>Musen</b>: se dig omkring · WASD: gå · Shift: spring · Mellanslag: hoppa · C: huka dig · E: använd · Esc: släpp musen, Esc igen: gå ut'
 const SWIM = 'WASD: simma · Shift: crawla · C: dyk · Mellanslag: flyt upp · E: kliv upp vid kanten'
 const EXIT = '← Gå ut till Borgå'
 
@@ -173,7 +172,7 @@ export async function buildBathWorld({ el, keys, lock = null, renderer = null, s
     onState?.({
       sitting: sitting?.id ?? null, exit: EXIT,
       prompt: sitting ? 'Res dig' : slide ? null : edge ? 'Kliv upp' : near?.label ?? null, promptId: sitting ? 'stand' : edge ? 'up' : near?.id ?? null,
-      hint: sitting ? `<b>${sitting.text}</b> · Musen: se dig omkring · E: res dig` : slide ? '<b>Rutschkanan</b> · Håll i badbyxorna' : `<b>${here}</b> · ${me.wade > .5 ? SWIM : WALK}`,
+      hint: sitting ? `<b>${sitting.text}</b> · Musen: se dig omkring · E: res dig` : slide ? '<b>Rutschkanan</b> · Håll i badbyxorna' : me.wade > .5 ? `<b>${here}</b> · ${SWIM}` : null,
     })
   }
 
@@ -288,7 +287,7 @@ export async function buildBathWorld({ el, keys, lock = null, renderer = null, s
         stroke += dt * (speed > .2 ? 1 + speed * .5 : .55)
         if (stroke > .42) { stroke = 0; ripples.drop(me.x - Math.sin(me.yaw) * .35, me.z - Math.cos(me.yaw) * .35, .34, speed > .2 ? .05 + speed * .02 : .012); if (speed > .8 && !me.under) onSound?.(me.swim ? 'stroke' : 'wade') }
         if (me.swim && !me.under && !reduce) { bob = Math.sin(clock * 1.7) * .02 + Math.sin(clock * 2.9 + 1) * .012 * (1 + speed * .4); roll = Math.sin(clock * 1.7) * .006 * (1 + speed) }
-      } else if (speed > .5) { const n = Math.floor(me.stride / 1.5); if (n !== stroke) { stroke = n; onSound?.(ROOMS.aula.box[2] < me.z && me.y > 4 ? 'step' : 'wetstep') } if (!reduce) bob = Math.abs(Math.sin(me.stride / 1.5 * Math.PI)) * .022 }
+      } else if (!me.legs.up && speed > .5) { const n = Math.floor(me.stride / 1.5); if (n !== stroke) { stroke = n; onSound?.(ROOMS.aula.box[2] < me.z && me.y > 4 ? 'step' : 'wetstep') } if (!reduce) bob = Math.abs(Math.sin(me.stride / 1.5 * Math.PI)) * .022 }
       if (wasDeep > .3 && me.wade < .1) onSound?.('drip')
       eyes.set(me.x, me.y + BATHER.eye + me.lift + bob, me.z)
     }

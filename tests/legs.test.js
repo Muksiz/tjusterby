@@ -1,6 +1,6 @@
 // Jumping and crouching on foot (src/world/legs.js), on the map, in the house and in the simhall, and the keys for them
 import { expect, test } from 'bun:test'
-import { createLegs, legsStep, LEGS } from '../src/world/legs.js'
+import { createLegs, legsStep, legsPace, LEGS } from '../src/world/legs.js'
 import { createKeys } from '../src/world/keys.js'
 import { createWalker, walkStep, WALKER, solidGrid } from '../src/world/walk.js'
 import { createHomeEnv, HOME_SPAWN, stepHomeWalk } from '../src/world/homeplan.js'
@@ -15,6 +15,41 @@ test('a jump is as high at any frame rate, one a press, and lands', () => {
   legsStep(b, {}, 1 / 60); expect(legsStep(b, { jump: true }, 1 / 60)).toBeGreaterThan(0)
 })
 
+test('Source-style crouch jump: tucks feet up by low at any frame rate, keeps air speed, and cannot be spammed', () => {
+  const standPeak = LEGS.jump ** 2 / 2 / LEGS.gravity
+  // Simultaneous jump + crouch (or crouch mid-air) lifts feet to ~standPeak + low and keeps takeoff pace in the air
+  for (const fps of [30, 60, 144]) {
+    const b = createLegs()
+    let maxFeet = 0, minAirPace = 1
+    for (let i = 0; i < fps * 2; i++) {
+      legsStep(b, { jump: i === 0, crouch: true }, 1 / fps)
+      if (b.up) { maxFeet = Math.max(maxFeet, b.h); minAirPace = Math.min(minAirPace, legsPace(b)) }
+    }
+    expect(Math.abs(maxFeet - (standPeak + LEGS.low))).toBeLessThan(.04)
+    expect(minAirPace).toBe(1)
+    expect(b.up).toBe(false)
+    expect(legsPace(b)).toBeCloseTo(LEGS.slow, 2)
+  }
+  // Mid-air crouch (Space, then C after 0.1 s) tucks feet up cleanly; releasing C extends legs back down
+  const b = createLegs()
+  let maxFeet = 0
+  for (let i = 0; i < 120; i++) {
+    const t = i / 60
+    legsStep(b, { jump: i === 0, crouch: t >= .08 && t < .5 }, 1 / 60)
+    maxFeet = Math.max(maxFeet, b.h)
+  }
+  expect(maxFeet).toBeGreaterThan(standPeak + LEGS.low * .9)
+  expect(b.up).toBe(false); expect(b.duck).toBeLessThan(.05)
+  // Spamming C rapidly in mid-air never gains extra altitude beyond standPeak + low
+  const spam = createLegs(); let spamMax = 0
+  for (let i = 0; i < 120; i++) {
+    legsStep(spam, { jump: i === 0, crouch: i % 2 === 0 }, 1 / 60)
+    spamMax = Math.max(spamMax, spam.h)
+  }
+  expect(spamMax).toBeLessThanOrEqual(standPeak + LEGS.low + .02)
+  expect(spam.up).toBe(false)
+})
+
 test('Space and C are for the legs only, and are let go of', () => {
   const keys = createKeys(), e = (code, o = {}) => ({ code, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, ...o })
   expect(keys.legs(e('KeyW'))).toBe(false)
@@ -27,8 +62,8 @@ test('Space and C are for the legs only, and are let go of', () => {
 })
 
 const flat = y => ({ solids: solidGrid([]), bounds: { x0: -99, x1: 99, z0: -99, z1: 99 }, surface: { at: typeof y === 'function' ? y : () => y }, water: () => false, level: -99 })
-test('on the map: up and down again, slower and lower crouched, and steady over a kerb in the air', () => {
-  const run = (input, env = flat(0), n = 60) => { const me = createWalker(0, 0, 0), ys = []; for (let i = 0; i < n; i++) { walkStep(me, { f: 1, s: 0, ...input }, 1 / 60, env); ys.push(me.eyeY) } return { me, ys } }
+test('on the map: up and down again, slower and lower crouched, steady over a kerb, and crouch-jumping clears a higher ledge', () => {
+  const run = (input, env = flat(0), n = 60) => { const me = createWalker(0, 0, 0), ys = []; for (let i = 0; i < n; i++) { walkStep(me, { f: 1, s: 0, ...(typeof input === 'function' ? input(i) : input) }, 1 / 60, env); ys.push(me.eyeY) } return { me, ys } }
   const jump = run({ jump: true }, flat(0), 90)
   expect(Math.max(...jump.ys) - WALKER.eye).toBeGreaterThan(.4)
   expect(jump.me.eyeY).toBeCloseTo(WALKER.eye, 3)
@@ -37,6 +72,16 @@ test('on the map: up and down again, slower and lower crouched, and steady over 
   expect(Math.abs(low.me.z)).toBeLessThan(Math.abs(up.me.z) * .65)
   const kerb = run({ jump: true }, flat((x, z) => z < -.6 ? .3 : 0), 60)
   for (let i = 1; i < 30; i++) expect(Math.abs(kerb.ys[i] - kerb.ys[i - 1])).toBeLessThan(.08)
+  // A 1.0-unit ledge blocks walking and a normal standing jump, but a crouch-jump clears it and lands cleanly on top
+  const ledge = flat((x, z) => z < -.7 ? 1.0 : 0)
+  expect(run({}, ledge, 60).me.y).toBe(0)
+  expect(run(i => ({ jump: i === 5 }), ledge, 90).me.y).toBe(0)
+  const cj = run(i => ({ jump: i === 5, crouch: i >= 5 && i < 55 }), ledge, 110)
+  expect(cj.me.y).toBe(1.0)
+  expect(cj.me.eyeY).toBeCloseTo(1.0 + WALKER.eye, 1)
+  // A sheer 2.5-unit cliff still blocks even a crouch-jump
+  const cliff = flat((x, z) => z < -.7 ? 2.5 : 0)
+  expect(run(i => ({ jump: i === 5, crouch: i >= 5 }), cliff, 90).me.y).toBe(0)
 })
 
 test('in the house', () => {
@@ -56,8 +101,11 @@ test('in the simhall: C dives, the depth is kept, Space floats up', () => {
   expect(me.under).toBe(true); expect(surface - deep).toBeGreaterThan(1)
   expect(Math.abs(go({}, 120) - go({}, 60))).toBeLessThan(.01); expect(me.under).toBe(true)
   expect(go({ jump: true }, 120)).toBeCloseTo(surface, 2); expect(me.under).toBe(false)
-  // on dry floor: a jump
+  // on dry floor: a jump, and crouch-jumping tucks feet higher than a standing jump
   const dry = createBather(); let top = 0
   for (let i = 0; i < 90; i++) { stepBather(dry, { jump: i < 5 }, 1 / 60, env); top = Math.max(top, dry.lift) }
   expect(top).toBeGreaterThan(.4); expect(dry.lift).toBe(0)
+  const cj = createBather(); let feetTop = 0
+  for (let i = 0; i < 90; i++) { stepBather(cj, { jump: i === 0, crouch: i < 45 }, 1 / 60, env); feetTop = Math.max(feetTop, cj.legs.h) }
+  expect(feetTop).toBeGreaterThan(top + LEGS.low * .85)
 })

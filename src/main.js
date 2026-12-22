@@ -655,20 +655,22 @@ function walkUI(st) {
   if (world?.inPlace) return
   const crashed = st?.mode === 'crash'
   const carKind = st?.carKind ?? prefs.car
-  $('#fpbar').hidden = $('#fphint').hidden = !st || crashed
+  const drive = st?.mode === 'drive'
+  $('#fpbar').hidden = !st || crashed
+  $('#fphint').hidden = !drive
   $('#crashveil').hidden = !crashed
   if (crashed) $('#crashsub').textContent = carKind === 'supra' ? 'Supran behöver bogseras' : 'M5:an behöver bogseras'
   if (!st || crashed) return
-  const drive = st.mode === 'drive'
   $('#fpselect').hidden = drive
   syncCarSelect(carKind)
   $('#fpcar').setAttribute('aria-pressed', String(drive))
   $('#fpcart').textContent = drive ? 'Gå till fots' : 'Kör bil'
+  if (!drive) return
   const esc = 'Esc: släpp musen, Esc igen: kartan'
-  const keys = drive ? `W: gas · S: broms och back · A/D: styr · Shift: handbroms · Shift+W: startkontroll · C: byt vy · ${esc}` : `WASD: gå · Shift: spring · Mellanslag: hoppa · C: huka dig · ${esc}`
+  const keys = `W: gas · S: broms och back · A/D: styr · Shift: handbroms · Shift+W: startkontroll · C: byt vy · ${esc}`
   const settings = 'R: automat/manuell · Q/E: farthållare −/+ el. växla · V: antisladd'
   $('#fphint').innerHTML = st.cockpit ? `${settings} · C: byt vy · ${esc}`
-    : `<b>Musen</b>: se dig omkring · ${keys}${drive ? '<br>' + settings : ''}`
+    : `<b>Musen</b>: se dig omkring · ${keys}<br>${settings}`
 }
 $('#fpcar').addEventListener('click', e => { world?.toggleCar(); e.currentTarget.blur() })
 $('#fpselect').addEventListener('click', e => {

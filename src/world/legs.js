@@ -1,25 +1,47 @@
 // Jumping (Space) and crouching (C) on foot, the same wherever the game is walked in first person: on the map, in Lovisa,
-// in the house, the simhall and the old prologue. No DOM, no three.js (tests/legs.test.js).
+// in the house, the simhall and the old prologue. Valve Source-style crouch jumping: crouching in mid-air tucks the feet
+// up by `low` (faster than the eye eases down, keeping horizontal takeoff speed) so the walker clears higher ledges and
+// lands crouched. No DOM, no three.js (tests/legs.test.js).
 //
-// createLegs(): { h (how high the feet are over the floor), v (speed up), up (in the air), duck (0 standing, 1 crouched),
+// createLegs(): { h (how high the feet are over the floor), v (speed up), arc (ballistic height before tuck), up (in the
+// air), duck (0 standing, 1 crouched), tuck (airborne leg tuck, 0..1), duck0 (duck at takeoff), airPace (takeoff pace),
 // landed (true the frame the feet are back) }. legsStep(b, input, dt, spec): one frame; input { jump, crouch }: the keys
 // held. One jump a press. Returns how far the eyes are from where they stand (above 0 up).
 // The numbers are in metres; the map's unit is longer, and has its own (walk.js)
 export const LEGS = { jump: 3.1, gravity: 9.8, low: .68, slow: .5 }
-export const createLegs = () => ({ h: 0, v: 0, up: false, duck: 0, landed: false, ready: true })
+export const createLegs = () => ({ h: 0, v: 0, arc: 0, up: false, duck: 0, tuck: 0, duck0: 0, airPace: 1, landed: false, ready: true })
 
 export function legsStep(b, input, dt, spec = LEGS) {
   b.landed = false
   if (!input.jump) b.ready = true
   if (dt > 0) {
-    b.duck += ((input.crouch ? 1 : 0) - b.duck) * (1 - Math.exp(-11 * dt))
-    if (b.duck < 1e-3 && !input.crouch) b.duck = 0
-    if (input.jump && b.ready && !b.up) { b.up = true; b.ready = false; b.v = spec.jump }
+    if (input.jump && b.ready && !b.up) {
+      b.up = true; b.ready = false; b.v = spec.jump
+      b.arc = 0; b.duck0 = b.duck; b.tuck = b.duck
+      b.airPace = 1 - b.duck * (1 - spec.slow)
+    }
+    const want = input.crouch ? 1 : 0
+    b.duck += (want - b.duck) * (1 - Math.exp(-11 * dt))
+    if (b.duck < 1e-3 && !want) b.duck = 0
     if (b.up) {
+      b.tuck += (want - b.tuck) * (1 - Math.exp(-28 * dt))
+      if (b.tuck < 1e-3 && !want) b.tuck = 0
       // (exact for a steady pull, so the jump is as high at 30 frames a second as at 144)
-      b.h += b.v * dt - spec.gravity * dt * dt / 2
+      b.arc += b.v * dt - spec.gravity * dt * dt / 2
       b.v -= spec.gravity * dt
-      if (b.h <= 0 && b.v < 0) { b.h = b.v = 0; b.up = false; b.landed = true }
+      b.h = b.arc + (b.tuck - b.duck0) * spec.low
+      if (b.h <= 0) {
+        if (b.v <= 0) {
+          b.h = b.arc = b.v = b.tuck = b.duck0 = 0
+          b.up = false; b.landed = true
+        } else {
+          // (uncrouching right after a crouched takeoff: legs push off the floor, never below it)
+          b.arc -= b.h; b.h = 0
+          if (b.tuck < b.duck0) b.duck0 = b.tuck
+        }
+      }
+    } else {
+      b.tuck = b.duck
     }
   }
   return b.h - b.duck * spec.low
@@ -28,8 +50,9 @@ export function legsStep(b, input, dt, spec = LEGS) {
 // the floor under somebody in the air rose by dy (a kerb, a step, a slope; below 0 it fell): the feet stay where they are
 export function legsFloor(b, dy) {
   if (!b.up) return
+  b.arc -= dy
   b.h -= dy
-  if (b.h <= 0) { b.h = b.v = 0; b.up = false; b.landed = true }
+  if (b.h <= 0) { b.h = b.arc = b.v = b.tuck = b.duck0 = 0; b.up = false; b.landed = true }
 }
-// the pace's share left with the knees bent
-export const legsPace = (b, spec = LEGS) => 1 - b.duck * (1 - spec.slow)
+// the pace's share left with the knees bent (kept from takeoff while airborne so crouch-jumping doesn't brake mid-air)
+export const legsPace = (b, spec = LEGS) => b.up ? b.airPace : 1 - b.duck * (1 - spec.slow)

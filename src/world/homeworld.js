@@ -28,7 +28,6 @@ const SEATED = {
   swing: { prompt: 'Kliv av gungan', hint: '<b>Trädgårdsgunga</b> · W/S eller Mellanslag: ta fart · Musen: se dig omkring · E: kliv av · Esc: släpp musen, Esc igen: kliv av' },
   hammock: { prompt: 'Res dig ur hängmattan', hint: '<b>Hängmatta</b> · A/D: gunga försiktigt · Musen: se upp genom takfönstren · E: res dig · Esc: släpp musen, Esc igen: res dig' },
 }
-const WALK_HINT = '<b>Musen</b>: se dig omkring · WASD: gå · Shift: spring · Mellanslag: hoppa · C: huka dig · E: interagera · Esc: släpp musen, Esc igen: gå ut till Tjusterby'
 const EXIT = '← Gå ut till Tjusterby'
 
 // Build the complete player house & fenced backyard scene (called lazily behind the loading screen). The place's
@@ -238,7 +237,7 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
       sitting,
       prompt: sitting ? SEATED[sitting].prompt : near ? near.label : null,
       promptId: sitting ? 'stand' : near ? near.id : null,
-      hint: sitting ? SEATED[sitting].hint : WALK_HINT,
+      hint: sitting ? SEATED[sitting].hint : null,
       exit: EXIT,
     })
   }

@@ -178,7 +178,7 @@ describe('the simhall as a place (bathworld.js)', () => {
     const run = n => { for (let i = 0; i < n; i++) w.update(i / 30, 1 / 30, cam, cond) }
     run(3)
     expect(w.state().room).toBe('aula')
-    expect(states.at(-1).hint).toContain('WASD')
+    expect(states.at(-1).hint).toBe(null)
     const s = SPOTS.find(q => q.kind === 'locker')
     w.look(s.x, s.z, 0, 0, UP); run(3)
     expect(states.at(-1).prompt).toBe(s.label)
