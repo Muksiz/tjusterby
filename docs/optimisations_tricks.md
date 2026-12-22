@@ -164,6 +164,7 @@ matter: on a fast GPU most frames are limited by the main thread, and the traffi
 - Lovisa stays unloaded until the player travels there, by train or along the E18 (CLAUDE.md). The same goes for any big optional feature:
   `import()` it when it is first needed.
 - A detailed first-person place (`fpplaces.js`) has the machine to itself: the map is unloaded and idle while it is shown, and it gets its own frame budget. Give it a `setBudget` that thins its shadows, and don't keep anything of the map alive from it.
+- The simhall (`bathworld.js`) stays affordable by drawing only the rooms seen through the doors (`roomsSeen`), one mesh a material a room, with tiles in the shader rather than in the mesh, light baked into one volume texture, one mirror picture for the nearest pool only (without the furniture of the rooms beyond), a room picture taken a face a frame, and a shadow map drawn again only when the sun or the rooms seen change. Furniture in rooms 45 m off (22 on Låg) is left out.
 - Big one-off computations at startup go to a worker or are spread over frames behind the loading veil; never block a
   frame for more than a few milliseconds after the map is shown.
 

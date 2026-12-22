@@ -130,6 +130,8 @@ bun scripts/rehouse.js                     # lay out the main map's houses and s
 bun scripts/rehouse.js --styles            # dress the existing plots by district and street again (scripts/worldmap/districts.js)
 bun scripts/reramp.js [main]               # rebuild only the motorway's ramps in public/map/<board>/roads.json
 bun scripts/homelight.js [rays]             # bake the home's indirect light into public/home/light.bin (about 1.5 min; after moving walls, windows, lamps or big furniture)
+bun scripts/bathlight.js [rays]             # bake the simhall's light into public/bath/light.bin (96 rays about 2.5 min; after changing its rooms, windows, lamps or big furniture)
+CHROMIUM=<path> bun scripts/bathreview.js [view or room...] [--gl] [--low] [--port 5173]   # pictures of the simhall's rooms, measured and laid on sheets in shots/bath (dev server)
 bun scripts/tripedge.js                    # bake Lovisa's edge heights for the E18 from the main map (after worldmap.js lovisa)
 bun scripts/model-import.js <obj> <mtl> --name <n> --length <units>   # Tinkercad model into src/assets/vehicles (its README)
 # Shared film commands accept --film <folder> (default intro). See cinematics/README.md for new films.

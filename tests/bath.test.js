@@ -49,8 +49,8 @@ describe('the plan', () => {
     while (q.length) {
       const [x, y, z] = q.pop(), r = roomAt(x, z, y + .6), p = waterAt(x, z, y)
       if (!Number.isFinite(y) || y < -4.5) { out++; continue }
-      // (in a doorway, in the thickness of the wall, one is in no room, but beside one)
-      if (!r && ![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => roomAt(x + a * 1.2, z + b * 1.2, y + .6))) { out++; continue }
+      // (in a doorway, in the thickness of the wall, one is in no room)
+      if (!r && !PORTALS.some(({ box: [a, b, c, d] }) => x > a - .3 && x < b + .3 && z > c - .3 && z < d + .3)) { out++; continue }
       if (r) rooms.add(r.id); if (p) pools.add(p.id)
       for (const s of SPOTS) if (Math.hypot(x - s.x, z - s.z) < s.r + .6 && Math.abs(y - (s.y ?? ROOMS[s.room].y)) < 2.7) near.add(s.id)
       for (let i = 0; i < 8; i++) {

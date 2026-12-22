@@ -205,8 +205,14 @@ export async function buildBathWorld({ el, keys, lock = null, renderer = null, s
     const w = Math.max(16, Math.round(size2.x * mirrorShare)), h = Math.max(16, Math.round(size2.y * mirrorShare))
     if (mirror.width !== w || mirror.height !== h) mirror.setSize(w, h)
     mirrorCamera(mirrorEye, camera, p.level)
+    // (the furniture of the rooms beyond is not worth its triangles there)
+    for (const id of seen) if (id !== p.room) things(id, false)
     renderer.setRenderTarget(mirror); renderer.render(scene, mirrorEye); renderer.setRenderTarget(null)
+    for (const id of seen) if (id !== p.room) things(id, near(id, camera.position))
   }
+  const things = (id, on) => { const { thing } = rooms[id].meshes; if (thing) thing.visible = on }
+  // near enough for its furniture to be made out
+  const near = (id, eye) => { const b = ROOMS[id].box; return Math.hypot(Math.max(b[0] - eye.x, 0, eye.x - b[1]), Math.max(b[2] - eye.z, 0, eye.z - b[3])) < (low() ? 22 : 45) }
   const size2 = new THREE.Vector2(), seen = new Set(), all = new THREE.Matrix4()
   // The room the eye has come into is pictured from its middle, a face a frame, and faded in: until then what shines there
   // shows the baked light alone. Again when the light has changed
@@ -298,7 +304,7 @@ export async function buildBathWorld({ el, keys, lock = null, renderer = null, s
     roomsSeen(camera.position, all.elements, seen)
     // (a diver sees the room overhead through the water's round window, and no other)
     if (me.under && me.pool) { seen.clear(); seen.add(me.pool.room) }
-    for (const id of ROOM_IDS) rooms[id].group.visible = seen.has(id)
+    for (const id of ROOM_IDS) { rooms[id].group.visible = seen.has(id); if (seen.has(id)) things(id, near(id, camera.position)) }
     fitShadow()
     sky.moon.position.sub(sky.moon.target.position).applyMatrix4(toHall).add(sky.moon.target.position)
     corner.set(c.x, c.y, c.z)
