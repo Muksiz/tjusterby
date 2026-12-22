@@ -1,0 +1,183 @@
+// Näste's vans and bicycles at the refinery, as things to drive: who stands where, getting in and out, and one frame at the
+// wheel or in the saddle over the same floors and solids the walker has (oilwalk.js). A ride's own frame: +x ahead, +z to
+// its right, its heading h as rotation.y. What they look like is assets/oil/rides.js. No DOM, no three.js (tests/oilrides.test.js).
+import { BODY } from './oilwalk.js'
+import { BIKES, VANS } from './oilstands.js'
+import { GATE_AT, pave } from './oilground.js'
+
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v, ease = (dt, k) => 1 - Math.exp(-dt * k)
+export const KINDS = {
+  // body: the circles it is made of, [ahead, radius]; wheels: [ahead, aside]; grade: how steep it climbs; up, down: kerbs
+  van: {
+    half: 2.66, wide: 1.01, tall: 2.38, front: 1.72, back: -1.5, track: .84, body: [[1.68, .98], [.56, .98], [-.56, .98], [-1.68, .98]], eye: [.44, 1.62, -.43], reach: 1.5,
+    top: 23, reverse: 6.5, power: 5.2, brake: 10.5, grip: 8.2, lock: .62, grade: .36, up: .28, down: .4, rough: .62,
+  },
+  bike: {
+    half: .9, wide: .3, tall: 1.8, front: .56, back: -.56, track: 0, body: [[.52, .3], [-.45, .3]], eye: [-.12, 1.62, 0], reach: 1.35,
+    top: 7.2, fast: 11.5, reverse: 1.1, power: 2.6, brake: 6.5, grip: 5.6, lock: .75, grade: .42, up: .2, down: .42, rough: .74,
+  },
+}
+export const WHEEL = { van: .355, bike: .345 }
+// a point of a ride's in the world
+export const outOf = (q, lx, lz, o = { x: 0, z: 0 }) => { const c = Math.cos(q.h), s = Math.sin(q.h); o.x = q.x + lx * c + lz * s; o.z = q.z - lx * s + lz * c; return o }
+const GEARS = [0, 4.6, 8.6, 13.4, 18.5, 30]
+
+// indoors(x, z, y): is that inside a house (no place for a van). env: createEnv()'s, without the rides in it. movers: [{ push(x, z, y, r, o) }...] what else moves there (trucks, people)
+export function createRides({ env, movers = [], gate = GATE_AT.x + 3.4, indoors = () => false } = {}) {
+  const list = [], _p = { x: 0, z: 0 }, _q = { x: 0, z: 0 }, _w = { x: 0, z: 0 }, was = {}
+  const add = (kind, s) => list.push({ id: list.length, kind, K: KINDS[kind], home: s, x: s.x, z: s.z, h: s.h, y: 0, v: 0, steer: 0, pitch: 0, roll: 0, lean: 0, spin: 0, dive: 0, diveV: 0, sway: 0, swayV: 0, lights: false, brake: false, horn: 0, gear: 1, rpm: 0, load: 0, crank: 0, bump: 0, moved: false, idle: 0, blocking: 0, ys: [0, 0, 0, 0] })
+  for (const s of VANS) add('van', s)
+  for (const s of BIKES) add('bike', s)
+
+  // the wheels' floors at a pose, into ys; false if it can't stand there
+  const ys = [0, 0, 0, 0]
+  function stand(q, x, z, h, first = false) {
+    const K = q.K, c = Math.cos(h), s = Math.sin(h), n = K.track ? 4 : 2, low = BODY.head - K.tall
+    for (let i = 0; i < n; i++) {
+      const lx = i < n / 2 ? K.front : K.back, lz = K.track ? i % 2 ? K.track : -K.track : 0, wx = x + lx * c + lz * s, wz = z - lx * s + lz * c, y0 = first ? env.ground(wx, wz) + .1 : q.ys[i], f = env.floorAt(wx, wz, y0, low)
+      if (f === -Infinity || !first && (f - y0 > K.up || y0 - f > K.down)) return false
+      ys[i] = f
+    }
+    const f = K.track ? (ys[0] + ys[1]) / 2 : ys[0], b = K.track ? (ys[2] + ys[3]) / 2 : ys[1]
+    return first || Math.abs(f - b) / (K.front - K.back) < K.grade || Math.abs(f - b) <= Math.abs((K.track ? q.ys[0] + q.ys[1] - q.ys[2] - q.ys[3] : 2 * (q.ys[0] - q.ys[1])) / 2)
+  }
+  const settle = q => { for (let i = 0; i < 4; i++) q.ys[i] = ys[i] }
+  const level = (q, k) => {
+    const K = q.K, Y = q.ys, f = K.track ? (Y[0] + Y[1]) / 2 : Y[0], b = K.track ? (Y[2] + Y[3]) / 2 : Y[1], L = K.front - K.back
+    const y = b + (f - b) * -K.back / L, p = Math.atan2(f - b, L), r = K.track ? Math.atan2((Y[0] + Y[2] - Y[1] - Y[3]) / 2, K.track * 2) : 0
+    q.y += (y - q.y) * k; q.pitch += (p - q.pitch) * k; q.roll += (r - q.roll) * k
+  }
+  function park(q) { const s = q.home; q.x = s.x; q.z = s.z; q.h = s.h; q.v = q.steer = q.lean = q.dive = q.sway = q.diveV = q.swayV = 0; q.moved = q.lights = q.brake = false; q.blocking = q.idle = q.rpm = q.load = 0; stand(q, q.x, q.z, q.h, true); settle(q); level(q, 1) }
+  list.forEach(park)
+
+  // out of the way of every ride but `not`: a circle at (x, z), feet at y, into p; true if one was there
+  function push(x, z, y, r, p, not = null) {
+    let hit = false
+    p.x = x; p.z = z
+    for (const q of list) {
+      if (q === not) continue
+      const dx = p.x - q.x, dz = p.z - q.z
+      if (Math.abs(dx) > 4.5 || Math.abs(dz) > 4.5 || y > q.y + q.K.tall - .1 || y + BODY.head < q.y) continue
+      const c = Math.cos(q.h), s = Math.sin(q.h), u = dx * c - dz * s, v = dx * s + dz * c, a = q.K.half + r - Math.abs(u), e = q.K.wide * (q.kind === 'bike' ? .6 : 1) + r - Math.abs(v)
+      if (a <= 0 || e <= 0) continue
+      hit = true
+      if (e < a) { const k = Math.sign(v || 1) * e; p.x += s * k; p.z += c * k } else { const k = Math.sign(u || 1) * a; p.x += c * k; p.z -= s * k }
+    }
+    return hit
+  }
+
+  // the ride within reach of somebody on foot, the nearest
+  function near(x, z, y) {
+    let best = null, bd = 1e9
+    for (const q of list) {
+      const dx = x - q.x, dz = z - q.z
+      if (Math.abs(dx) > 5 || Math.abs(dz) > 5 || Math.abs(y - q.y) > 1.2) continue
+      const c = Math.cos(q.h), s = Math.sin(q.h), d = Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - q.K.half), Math.max(0, Math.abs(dx * s + dz * c) - q.K.wide))
+      if (d < q.K.reach && d < bd) { bd = d; best = q }
+    }
+    return best
+  }
+  const rides = {
+    list, push, near, park, on: null,
+    enter(q) { rides.on = q; q.moved = true; q.idle = 0; if (q.kind === 'van') q.lights = true; return q },
+    // out again: { x, z, y } a free place beside it, or null where there is none (it stands in something's way: try elsewhere)
+    exit() {
+      const q = rides.on, K = q.K, w = K.wide + .48, l = K.half + .5
+      for (const [a, b] of q.kind === 'van' ? [[.6, -w], [.6, w], [-1, -w], [-1, w], [-l, 0], [l, 0]] : [[-.1, -w], [-.1, w], [-l, 0], [l, 0]]) {
+        outOf(q, a, b, _p)
+        const y = env.floorAt(_p.x, _p.z, q.y + .1)
+        if (y === -Infinity || Math.abs(y - q.y) > .7) continue
+        env.push(_p.x, _p.z, y, _q)
+        if (Math.hypot(_q.x - _p.x, _q.z - _p.z) > .25) continue
+        if (push(_q.x, _q.z, y, BODY.r, _w, q) || movers.some(m => m.push(_q.x, _q.z, y, BODY.r, _w))) continue
+        // (and nothing between it and the ride: no wall is climbed through)
+        rides.on = null; q.v = 0; q.brake = false; q.lights = q.lights && q.kind === 'bike'; q.rpm = q.load = 0
+        return { x: _q.x, z: _q.z, y }
+      }
+      return null
+    },
+    // one frame of the one that is ridden. input: { f, s, run, jump }. Returns { hit: how hard it struck, gate: true at the way out }
+    drive(input, dt) {
+      const q = rides.on, K = q.K, van = q.kind === 'van', event = { hit: 0, gate: false }
+      dt = Math.min(dt, .1)
+      const f = input.f || 0, off = pave(q.x, q.z) > .6 && Math.abs(q.y - env.ground(q.x, q.z)) < .3, slope = Math.sin(q.pitch)
+      const top = (van ? K.top : input.run ? K.fast : K.top) * (off ? K.rough : 1) * (van || slope <= 0 ? 1 : clamp(1 - slope * 3.4, .3, 1)), v0 = q.v
+      const stop = input.jump ? K.brake * (van ? .85 : 1) : 0
+      let a = 0
+      if (f > 0) a = q.v < -.2 ? K.brake : q.v < top ? K.power * (input.run && !van ? 1.35 : 1) * (1 - .72 * clamp(q.v / top, 0, 1)) : -2.2
+      else if (f < 0) a = q.v > .2 ? -K.brake : q.v > -K.reverse ? -K.power * .55 : 0
+      // (rolling to a stop by itself; downhill it rolls)
+      else a = -Math.sign(q.v) * Math.min(Math.abs(q.v) / dt, (van ? .9 : .42) + Math.abs(q.v) * (van ? .07 : .05) + (off ? .8 : 0)) - (Math.abs(q.v) > .4 ? 9.8 * slope * .5 : 0)
+      q.v += a * dt
+      if (stop) q.v -= Math.sign(q.v) * Math.min(Math.abs(q.v), stop * dt)
+      q.brake = !!stop || f < 0 && v0 > .2 || f > 0 && v0 < -.2
+      q.load += ((f > 0 ? 1 : f < 0 && q.v < 0 ? .6 : 0) - q.load) * ease(dt, 7)
+      // the wheels turned: less the faster it goes, so it never asks for more than the tyres hold
+      const L = K.front - K.back, most = Math.min(K.lock, Math.atan(K.grip * .82 * L / Math.max(1, q.v * q.v))), want = -(input.s || 0) * most
+      q.steer += clamp(want - q.steer, -dt * (van ? 1.5 : 2.6), dt * (van ? 1.5 : 2.6)); q.steer = clamp(q.steer, -Math.max(most, Math.abs(q.steer) - dt * 3), Math.max(most, Math.abs(q.steer) - dt * 3))
+      const n = Math.max(1, Math.ceil(Math.abs(q.v) * dt / .22))
+      let rate = 0
+      for (let i = 0; i < n; i++) {
+        const d = q.v * dt / n
+        if (!d) break
+        was.x = q.x; was.z = q.z; was.h = q.h
+        // (round the back axle)
+        const turn = d * Math.tan(q.steer) / L; rate = turn / (dt / n)
+        const bx = q.x + Math.cos(q.h) * K.back, bz = q.z - Math.sin(q.h) * K.back, m = q.h + turn / 2
+        q.h += turn; q.x = bx + Math.cos(m) * d - Math.cos(q.h) * K.back; q.z = bz - Math.sin(m) * d + Math.sin(q.h) * K.back
+        let free = false
+        for (let pass = 0; pass < 4 && !free; pass++) {
+          free = true
+          for (const [lx, r] of K.body) {
+            outOf(q, lx, 0, _p)
+            const px = _p.x, pz = _p.z
+            env.pushWide(px, pz, q.y + (van ? .32 : .24), q.y + K.tall, _p, r)
+            if (push(_p.x, _p.z, q.y, r, _q, q)) { _p.x = _q.x; _p.z = _q.z }
+            for (const o of movers) if (o.push(_p.x, _p.z, q.y, r, _q)) { _p.x = _q.x; _p.z = _q.z }
+            if (_p.x < gate + r && Math.abs(_p.z - GATE_AT.z) < 40) { _p.x = gate + r; event.gate = true }
+            const ex = _p.x - px, ez = _p.z - pz, e = Math.hypot(ex, ez)
+            if (e < .004) continue
+            free = false
+            q.x += ex; q.z += ez
+            // (struck ahead of or behind its middle it is turned aside, and it loses what it had into the thing)
+            const c = Math.cos(q.h), s = Math.sin(q.h), aside = ex * s + ez * c, along = (ex * c - ez * s) / e
+            q.h -= clamp(aside * lx * .16, -.05, .05)
+            if (q.v * along < 0) { event.hit = Math.max(event.hit, Math.abs(q.v * along)); q.v *= 1 - Math.min(1, Math.abs(along) * 1.1); if (Math.abs(along) > .75 && event.hit > 2) q.v = -Math.sign(d) * Math.min(1.1, event.hit * .1) }
+          }
+        }
+        if (free && !(van && (indoors(outOf(q, K.half, 0, _p).x, _p.z, q.y) || indoors(outOf(q, -K.half, 0, _p).x, _p.z, q.y))) && stand(q, q.x, q.z, q.h)) { settle(q); q.spin += d / WHEEL[q.kind]; if (f > 0) q.crank += d / WHEEL[q.kind] * .42; continue }
+        // (no room: back to where it stood)
+        event.hit = Math.max(event.hit, Math.abs(q.v)); q.x = was.x; q.z = was.z; q.h = was.h; q.v = 0
+        break
+      }
+      q.h = Math.atan2(Math.sin(q.h), Math.cos(q.h))
+      const y0 = q.y
+      level(q, ease(dt, van ? 12 : 18))
+      q.bump = (q.y - y0) / Math.max(dt, .001)
+      // the springs: the nose dips under braking, the body leans out of the bends; a bicycle leans into them
+      const acc = (q.v - v0) / Math.max(dt, .001), side = q.v * rate
+      if (van) {
+        const m = Math.min(dt, .033)
+        for (let left = dt; left > 1e-4; left -= m) { q.diveV += ((clamp(acc, -11, 6) * .0042 - q.dive) * 95 - q.diveV * 11) * m; q.dive += q.diveV * m; q.swayV += ((clamp(side, -9, 9) * .0062 - q.sway) * 80 - q.swayV * 9) * m; q.sway += q.swayV * m }
+        const s = Math.abs(q.v)
+        while (q.gear < 5 && s > GEARS[q.gear] * .97) q.gear++
+        while (q.gear > 1 && s < GEARS[q.gear - 1] * .74) q.gear--
+        q.rpm += (Math.max(.17, .2 + s / GEARS[q.gear] * .72 - (q.gear > 1 ? .06 : 0)) + q.load * .05 - q.rpm) * ease(dt, 6)
+      } else q.lean += (clamp(Math.atan(side / 9.8) + (Math.abs(q.v) < .3 ? -.09 : 0), -.55, .55) - q.lean) * ease(dt, 6)
+      if (event.hit < .6) event.hit = 0
+      return event
+    },
+    // everything else about them. far: how far off the rider must be before one that stands in a tanker's way is driven home
+    update(dt, at, blocks = null) {
+      for (const q of list) {
+        if (q.horn > 0) q.horn -= dt
+        if (q === rides.on || !q.moved) continue
+        if (!q.brake && q.kind === 'bike') { q.lean += (-.09 - q.lean) * ease(dt, 6); q.steer += (.3 - q.steer) * ease(dt, 4) } else { q.dive *= 1 - ease(dt, 5); q.sway *= 1 - ease(dt, 5) }
+        q.idle += dt
+        if (blocks?.(q)) q.blocking += dt; else q.blocking = 0
+        if (q.blocking > 12 && Math.hypot(at.x - q.x, at.z - q.z) > 30) park(q)
+      }
+    },
+  }
+  return rides
+}

@@ -14,6 +14,7 @@ import { avenues, grow, ruins } from './oilforest.js'
 import { houses } from './oilhouses.js'
 import { bridges, feeds, openings, rackDoors, twins } from './oillinks.js'
 import { details } from './oildetail.js'
+import { stands } from './oilstands.js'
 import {
   S, X, Z, R, inR, SEA, PARK, LOTS, GATE_AT, CONTROL, HOUSES, OLD_AT, RACK_PATHS, ROAD_RECTS, TWINS, houseRect, inWild, inside, hill, lift, nearRack, onRoad, wooded,
 } from './oilground.js'
@@ -165,7 +166,7 @@ export function* buildSteps() {
   const ship = createSite()
   buildShip(ship)
   yield 'ship'
-  ruins(site); details(site, rng(31)); avenues(site)
+  ruins(site); details(site, rng(31)); avenues(site); stands(site)
   yield 'details'
   workers(site)
   grow(site)
