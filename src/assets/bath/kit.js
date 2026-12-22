@@ -139,6 +139,7 @@ export class Mesher {
   // build something at (x, y, z), turned by ry, in its own space
   at(x, y, z, ry, f) { const was = this.frame; this.frame = new THREE.Matrix4().makeRotationY(ry).setPosition(x, y, z); if (was) this.frame.premultiply(was); f(this); this.frame = was }
   leaf(g) { this.take(g, 'leaf') }
+  cards(C) { if (C.pos.length) this.take(C.geometry(), 'card') }
   // a thing that shines: power: how bright, 0..6 (a lamp's own face, not what it gives the room)
   lit(geo, color, xf = {}, power = 2) { const g = piece(geo, color, xf, 'plain', { rough: Math.min(1, power / 6) }); this.take(g, 'glow') }
   // a pane: corners as quad's

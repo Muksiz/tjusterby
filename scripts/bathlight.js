@@ -20,10 +20,12 @@ async function geometry() {
     buildShell(m, id); buildFittings(m, id); furnish(m, id, true); plantUp(m, id, true)
     for (const [k, L] of Object.entries(m.lists)) {
       if (k === 'glow' || k === 'glass') continue
-      const leaf = k === 'leaf' ? 1 : 0, P = L.pos, C = L.col
+      const leaf = k === 'leaf' || k === 'card' ? 1 : 0, P = L.pos, C = L.col
       for (let i = 0; i < P.length / 3; i += 3) {
         const o = i * 3, ux = P[o + 3] - P[o], uy = P[o + 4] - P[o + 1], uz = P[o + 5] - P[o + 2], wx = P[o + 6] - P[o], wy = P[o + 7] - P[o + 1], wz = P[o + 8] - P[o + 2]
         // (what is smaller than a hand's breadth matters to nobody's shade, but to the time it takes)
+        // (a card is half air)
+        if (k === 'card' && i % 6 > 2) continue
         if (Math.hypot(uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx) < (leaf ? 6e-3 : 2e-3)) continue
         for (let q = 0; q < 9; q++) tris.push(P[o + q])
         // (a mirror gives back what it gets, whatever its colour)

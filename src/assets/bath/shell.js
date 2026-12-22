@@ -300,7 +300,7 @@ function hallRoof(m, r, K) {
   for (const s of [-1, 1]) for (const t of [.27, .67]) { const z = (s < 0 ? z0 : z1) + (mid - (s < 0 ? z0 : z1)) * t; m.add(bevel(x1 - x0, .34, .2, .01), PINE, { x: 0, y: H + (C - H) * t - .42, z }, 'wood', { grain: 'x', rough: .42 }) }
 }
 function glasshouse(m, r) {
-  const [x0, x1, z0, z1] = r.box, mid = (z0 + z1) / 2, H = r.h, C = r.crown, n = 28
+  const [x0, x1, z0, z1] = r.box, mid = (z0 + z1) / 2, H = r.h, C = r.crown, wild = r.id === 'djungel', n = wild ? 12 : 28, FRAME = wild ? 0x2f4336 : 0xf4f1e6
   for (const s of [-1, 1]) {
     const e = s < 0 ? z0 : z1, bend = t => H + (C - H) * Math.sin(t * HALF * .92) / Math.sin(HALF * .92), P = (u, t) => [u, bend(t), e + (mid - e) * t], T = [0, .2, .42, .66, .9]
     for (let j = 0; j + 1 < T.length; j++) {
@@ -317,7 +317,7 @@ function glasshouse(m, r) {
   for (let i = 0; i <= n; i += 4) {
     const x = x0 + (x1 - x0) * i / n
     m.add(rod([x, H + .1, z0], [x, H + .1, z1], .022, 8), FRAME, {}, 'plain', { rough: .35 }); m.add(rod([x, H + .1, mid], [x, C, mid], .018, 8), FRAME, {}, 'plain', { rough: .35 })
-    for (const s of [-1, 1]) for (const k of [3.2, 6.4]) m.add(ring(.34, .018, 28, 6).rotateX(HALF).rotateY(HALF), FRAME, { x, y: H + .46, z: mid + s * (k + 1.6) }, 'plain', { rough: .35 })
+    if (!wild) for (const s of [-1, 1]) for (const k of [3.2, 6.4]) m.add(ring(.34, .018, 28, 6).rotateX(HALF).rotateY(HALF), FRAME, { x, y: H + .46, z: mid + s * (k + 1.6) }, 'plain', { rough: .35 })
   }
 }
 function domeRoom(m, r, K) {

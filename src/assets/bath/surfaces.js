@@ -5,7 +5,7 @@
 import * as THREE from 'three/webgpu'
 import {
   attribute, cameraPosition, cameraViewMatrix, cameraWorldMatrix, cubeTexture, dFdx, dFdy, exp, float, floor, Fn, fract, If, max, min, mix, normalMap, normalView, normalWorld, output, positionViewDirection,
-  positionWorld, renderGroup, roughness, screenUV, select, sin, smoothstep, texture, texture3D, uniform, uv, varying, vec2, vec3, vec4,
+  positionLocal, positionWorld, renderGroup, roughness, screenUV, select, sin, smoothstep, texture, texture3D, uniform, uv, varying, vec2, vec3, vec4,
 } from 'three/tsl'
 import { WorldStandardMaterial } from '../../world/material.js'
 import { paintSurfaces, SURF } from '../home/surfaces.js'
@@ -13,6 +13,7 @@ import { LIGHT_SIZE, LIGHT_TOP } from '../../world/bathlight.js'
 import { WATER } from '../../world/bathplan.js'
 import { causticMap, waveMap } from './waves.js'
 import { signSheet } from './signs.js'
+import { greensTexture } from './greens.js'
 
 const { IrradianceNode, LightingNode } = THREE
 const U = v => uniform(v).setGroup(renderGroup)
@@ -99,7 +100,7 @@ export function createBathSurfaces({ size = 512, anisotropy = 4, light = null, p
   const own = [tone, relief, waveTex, netTex, sky, lampTex, ways, glimTex].filter(Boolean)
   const uniforms = {
     // the open sky's light (skylight: its colour and strength), the lamps', how much of them burn by day
-    skyLight: U(new THREE.Color(1, 1, 1)), lampLight: U(new THREE.Color(1, 1, 1)), lamps: U(.3), shine: U(1), pictured: U(0), mirror: U(0), mirrorY: U(0), snow: U(0), eyeLevel: U(0), skyBelow: U(new THREE.Color(.4, .4, .3)),
+    skyLight: U(new THREE.Color(1, 1, 1)), lampLight: U(new THREE.Color(1, 1, 1)), lamps: U(.3), shine: U(1), pictured: U(0), mirror: U(0), mirrorY: U(0), snow: U(0), eyeLevel: U(0), glow: U(0), haze: U(new THREE.Vector4(.7, .8, .74, 0)), skyBelow: U(new THREE.Color(.4, .4, .3)),
     sunLight: U(new THREE.Color(0, 0, 0)), sunWay: U(new THREE.Vector3(0, 1, 0)), sunK: U(0), time: U(0), wave: U(1),
     // the eye under water: 1, and the colour round it
     under: U(0), murk: U(new THREE.Vector4(.1, .6, .7, .15)),
@@ -125,8 +126,10 @@ export function createBathSurfaces({ size = 512, anisotropy = 4, light = null, p
     const n = normalWorld, base = falls(n)
     // (over the water: what it throws back up, wandering over walls and ceilings)
     const glim = light ? texture3D(glimTex, here).r : float(.3)
-    const over = net(positionWorld.xz.add(vec2(positionWorld.y.mul(.8), positionWorld.y.mul(-.55))), .17).sub(.55).mul(glim).mul(n.y.mul(-.35).add(.65)).mul(1.1)
-    return base.mul(select(deep.greaterThan(0), wetNet.sub(1).mul(.55).add(1), over.add(1).max(.55)))
+    const over = net(positionWorld.xz.add(vec2(positionWorld.y.mul(.8), positionWorld.y.mul(-.55))), .17).sub(.55).mul(glim).mul(n.y.mul(-.35).add(.65)).mul(uniforms.glow.mul(.7).add(1.1)).toVar()
+    // (as the lamps in the water take over from the day it comes from below, and is the water's own colour)
+    const dance = mix(vec3(1), vec3(.55, 1.1, 1.18), uniforms.glow.mul(glim).mul(.6)).mul(over.add(1).max(.55))
+    return base.mul(select(deep.greaterThan(0), wetNet.sub(1).mul(.55).add(1).toVec3(), dance))
   })()
 
   // ---------- what each vertex says ----------
@@ -180,7 +183,7 @@ export function createBathSurfaces({ size = 512, anisotropy = 4, light = null, p
     sunk(o) {
       const mk = varying(attribute('murk', 'vec4')), eye = cameraPosition.y.sub(raw.a.mul(30).sub(10)), below = deep.max(0)
       const way = positionWorld.sub(cameraPosition).length().mul(below.div(eye.add(below).max(.02))).mul(select(eye.greaterThan(0), 1, 0))
-      const k = way.mul(mk.a).toVar(), T = exp(k.negate().mul(vec3(1.25).sub(mk.rgb)).mul(2.2)), glow = irradiance.mul(.36)
+      const k = way.mul(mk.a).toVar(), T = exp(k.negate().mul(vec3(1.25).sub(mk.rgb)).mul(2.2)), glow = irradiance.mul(uniforms.glow.mul(.95).add(.36))
       return vec4(o.rgb.mul(T).add(mk.rgb.mul(mk.rgb).mul(glow).mul(exp(k.mul(-1.6)).oneMinus())), o.a)
     },
     // a wet floor's mirror: the water's own picture, blurred and shaken by the tiles
@@ -192,6 +195,23 @@ export function createBathSurfaces({ size = 512, anisotropy = 4, light = null, p
       const k = F.mul(uniforms.mirror).mul(smoothstep(.55, .1, fin.y.div(255)).mul(film.mul(.75).add(.25))).mul(smoothstep(.09, .03, positionWorld.y.sub(uniforms.mirrorY).add(WATER).abs()))
       return vec4(o.rgb.mul(k.oneMinus()).add(seen.mul(k)), o.a)
     },
+    // plants, cut out of the painted sheet (greens.js): two-sided, lit the way they say, a little of the light through them
+    foliage({ outside = false } = {}) {
+      const m = new BathMaterial({ side: THREE.DoubleSide }), t = S.greens(), seen = texture(t, uv()), sway = fin.z.div(255), lit = outside ? mix(uniforms.skyBelow, uniforms.skyLight, normalWorld.y.mul(.5).add(.5)).mul(1.5) : irradiance
+      const look = seen.rgb.mul(colour).toVar()
+      m.colorNode = vec4(outside ? mix(look, vec3(.86, .91, .98), uniforms.snow.mul(.7)) : look, 1)
+      m.maskNode = seen.a.greaterThan(.42)
+      m.roughnessNode = float(.52); m.metalnessNode = float(0)
+      m.positionNode = S.breeze(sway)
+      m.normalNode = cameraViewMatrix.mul(vec4(varying(attribute('normal', 'vec3')), 0)).xyz.normalize()
+      m.emissiveNode = look.mul(vec3(1.15, 1.2, .7)).mul(lit).mul(fin.w.mul(.01)).mul(.3)
+      if (outside) { m.bath = { irradiance: lit, shiny: false }; m.lightsNode = S.lights; return m }
+      return S.dress(m)
+    },
+    greens: () => S.sheet ??= (own.push(S.sheet = greensTexture(quality === 'low' ? 256 : 512, anisotropy)), S.sheet),
+    breeze(sway) { const p = positionLocal, w = time.mul(1.15).add(p.x.mul(.73)).add(p.z.mul(.61)); return p.add(vec3(sin(w).add(sin(w.mul(2.3).add(p.y)).mul(.4)), sin(w.mul(1.7)).mul(.25), sin(w.mul(.8).add(1.7))).mul(sway.mul(.045))) },
+    // (what throws their shadows)
+    foliageCaster() { const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }); m.maskNode = texture(S.greens(), uv()).a.greaterThan(.42); m.positionNode = S.breeze(fin.z.div(255)); return m },
     // panes: a hint of green, and what they mirror
     glass() {
       const m = new BathMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide })

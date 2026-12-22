@@ -9,11 +9,12 @@ import { buildFittings } from './fittings.js'
 import { furnish } from './furniture.js'
 import { plantUp } from './tropic.js'
 import { aeroExtras } from './aero.js'
+import { jungleExtras } from './jungle.js'
 import { signGeometry } from './signs.js'
 
 export function* buildModel(S, { water = null, low = false } = {}) {
   const mats = S.kinds ??= {
-    wall: S.tiled(), floor: S.tiled({ floor: true }), basin: S.tiled({ basin: true }), thing: S.painted(), sunkThing: S.painted({ basin: true }), leaf: S.painted({ leafy: true }),
+    wall: S.tiled(), floor: S.tiled({ floor: true }), basin: S.tiled({ basin: true }), thing: S.painted(), sunkThing: S.painted({ basin: true }), leaf: S.painted({ leafy: true }), card: S.foliage(),
     glow: S.glow(), glass: S.glass(),
   }
   const rooms = {}
@@ -24,6 +25,7 @@ export function* buildModel(S, { water = null, low = false } = {}) {
     const extra = furnish(m, id, low) ?? {}
     plantUp(m, id, low)
     if (id === 'aero') { const a = aeroExtras(S); for (const o of a.objects) { o.name ||= 'aero-own'; group.add(o) } extra.update = a.update; extra.dispose = a.dispose }
+    if (id === 'djungel') { const a = jungleExtras(S); for (const o of a.objects) { o.name ||= 'jungle-own'; group.add(o) } extra.update = a.update; extra.dispose = a.dispose }
     const geos = m.finish(), meshes = {}
     for (const [k, g] of Object.entries(geos)) {
       const mesh = new THREE.Mesh(g, mats[k])

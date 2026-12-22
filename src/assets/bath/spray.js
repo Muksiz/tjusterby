@@ -27,6 +27,9 @@ export function buildSpray(S) {
   sheet('hall', [[0, 3.1], [.9, 3.1], [1.8, 3.08], ...fall(3.08, 1.46, .55).map(([o, y]) => [1.8 + o, y])], south(38.7, 42.3, -22.3, 1), { thin: .12, seg: 36 })
   sheet('hall', fall(1.84, -.14, .16), (u, o) => { const a = u * Math.PI * 2, r = 1.37 + o; return { x: 14 + Math.cos(a) * r, z: -21 + Math.sin(a) * r, nx: Math.cos(a), nz: Math.sin(a), u: u * 8.5, round: true } }, { thin: .25, seg: 48 })
   sheet('vita', [[-.3, 1.89], ...Array.from({ length: 19 }, (_, i) => { const u = i / 18; return [u * 4.1, 1.975 - 2.1 * u * u * (3 - 2 * u)] })], south(.36, 5.14, 23, -1), { thin: .05, seg: 40 })
+  // the rain forest's: a great one from the cleft, and two thin ones from the ledges beside it
+  sheet('djungel', [[0, 4.95], [.4, 4.95], ...fall(4.92, -.14, .95, 18).map(([o, y]) => [.4 + o, y])], south(-106.7, -103.4, -89.35, 1), { thin: .16, seg: 44 })
+  sheet('djungel', fall(3.3, -.14, .55), south(-109, -107.9, -88.75, 1), { thin: .34, seg: 16 }); sheet('djungel', fall(2.7, -.14, .5), south(-102.2, -101, -88.7, 1), { thin: .34, seg: 16 })
   const fallMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }); fallMat.forceSinglePass = true; own.push(fallMat)
   { // strands, each falling at its own pace; light comes through it as through milk
     const air = varying(attribute('air', 'vec2')), p = uv(), run = time.mul(.72), W = (a, b, s) => texture(S.waveTex, vec2(p.x.mul(a), p.y.mul(b).sub(run.mul(s)))).r
@@ -53,6 +56,8 @@ export function buildSpray(S) {
   for (let i = 0; i < 5; i++) cloud('hall', 40.5 + Math.sin(i * 2.5) * 1.6, 3.7, -25.2 + Math.cos(i * 2.5) * 1.6, 2, .1, .3)
   for (let i = 0; i < 6; i++) cloud('grotta', -40 + Math.sin(i * 2.4) * 3.6, .55, 11 + Math.cos(i * 2.4) * 3, 3, .13, .25, [1, .72, .48])
   for (const [x, z] of [[-43.4, -47.2], [-45, -27.4], [-41, -27.4], [-37, -27.4]]) cloud('hall', x, .5, z, 2.8, .16, .3)
+  for (let i = 0; i < 6; i++) cloud('djungel', -108 + i * 1.3, .5 + (i % 2) * .35, -87.3 + (i % 2) * .5, 2.7, .15, .3, [.9, 1, .92])
+  for (let i = 0; i < 9; i++) cloud('djungel', -103.5 + Math.cos(i * 2.4) * (4 + i * .7), .7 + (i % 3) * .5, -79 + Math.sin(i * 2.4) * (3.4 + i * .5), 5.6, .045, .08, [.85, 1, .86])
   const burst = {}
   for (const [id, x, z] of [['dBastu', -24.65, 8.4], ['hBastu', -31.85, 8.4]]) burst[id] = [0, 1, 2, 3].map(i => cloud(id, x + (i - 1.5) * .5, UP + 1.6 + i * .22, z + (i % 2 - .5) * .7, 2.4, 0, .5, [.95, .8, .66]))
   // the jet of a shower: a cone of strands from the head, set wherever one is running

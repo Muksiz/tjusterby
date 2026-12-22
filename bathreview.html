@@ -12,7 +12,7 @@ renderer.setPixelRatio(1); renderer.setSize(W, H)
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05
 const t0 = performance.now()
 const camera = new THREE.PerspectiveCamera(70, W / H, .07, 420)
-const world = await buildBathWorld({ el: renderer.domElement, keys: { held: new Set() }, renderer, quality: q.get('q') || 'high', progress: () => {}, onSound() {}, onState(s) { window.hud = s }, onExit() {} })
+const world = await buildBathWorld({ el: renderer.domElement, keys: window.keys = { held: new Set(), fast: false, jump: false, crouch: false }, renderer, quality: q.get('q') || 'high', progress: () => {}, onSound() {}, onState(s) { window.hud = s }, onExit() {} })
 const { daylight } = await import('./src/world/sky.js')
 window.built = Math.round(performance.now() - t0)
 let clock = 3
@@ -20,11 +20,10 @@ window.shoot = async ({ x, y = 0, z, yaw = 0, pitch = 0, tod = .5, under = 0, si
   camera.fov = fov; world.look(x, z, yaw, pitch, y)
   if (sit) world.sit(sit)
   const day = daylight(tod), cond = { tod, night: day.night, twilight: day.twilight, sun: day.dir, weather: weather ?? { mode: 'clear', cloud: 0 }, winterK: winter }
-  if (under) { dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' })); for (let i = 0; i < 60; i++) world.update(clock += .03, .03, camera, cond); }
+  if (under) { keys.crouch = true; for (let i = 0; i < 60; i++) world.update(clock += .03, .03, camera, cond); keys.crouch = false }
   // (a WebGPU canvas on a software driver loses the device: nothing is drawn to it there, picture() draws to a target)
   const gpu = renderer.backend.isWebGPUBackend
   for (let i = 0; i < frames; i++) { world.update(clock += .1, sit ? .5 : .1, camera, cond); if (i === frames - 1) renderer.info.reset?.(); walkMatrices(world.scene); if (!gpu) renderer.render(world.scene, camera) }
-  if (under) dispatchEvent(new KeyboardEvent('keyup', { code: 'Space' }))
   return { ...world.state(), calls: renderer.info.render.drawCalls, tris: renderer.info.render.triangles, exposure: renderer.toneMappingExposure }
 }
 window.picture = async () => {

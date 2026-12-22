@@ -6,6 +6,7 @@ import { ITEMS, ROOMS } from '../../world/bathplan.js'
 import { rng } from '../../world/geo.js'
 import { bevel, cloth, drum, orb, pillow, pipe, pot, ring, rod, slab, soft, turned } from '../home/pieces.js'
 import { AERO, buildAero } from './aero.js'
+import { JUNGLE, buildJungle } from './jungle.js'
 import { POOLSIDE, buildSlide } from './poolside.js'
 
 const HALF = Math.PI / 2
@@ -258,11 +259,12 @@ function steamSeat(m, w, d, t) {
 export function furnish(m, id, low) {
   const extra = {}
   for (const it of ITEMS) if (it.room === id) {
-    const make = KINDS[it.kind] ?? POOLSIDE[it.kind] ?? AERO[it.kind]
+    const make = KINDS[it.kind] ?? POOLSIDE[it.kind] ?? AERO[it.kind] ?? JUNGLE[it.kind]
     if (!make) { if (!extra.missing) extra.missing = []; extra.missing.push(it.kind); continue }
     m.at(it.x, it.y ?? ROOMS[id].y, it.z, it.ry, () => make(m, it, low))
   }
   if (id === 'manet') buildSlide(m)
   if (id === 'aero') buildAero(m)
+  if (id === 'djungel') buildJungle(m, low)
   return extra
 }

@@ -39,7 +39,7 @@ export const ROOMS = {
   hAnga: { name: 'Ångbastun', box: [-34.5, -28.9, .6, 4.8], y: UP, h: 2.8, always: .9 },
   dom: { name: 'Kupolen', box: [-86, -52, -62, -28], y: 0, h: 4.4, custom: 'dome',
     sky: [[-85, -80, -61, -56], [-85, -80, -34, -29], [-58, -53, -61, -56], [-58, -53, -34, -29]] },
-  trapp: { name: 'Solstegen', box: [-86, -52, -92, -64], y: 0, h: 9, tall: true, windows: [{ side: 's', a: [-84, -56], y: [5.2, 8.4], n: 4, gap: 1.6 }, { side: 'w', a: [-82, -66], y: [1.2, 7.8], n: 3, gap: 1.4 }], sky: [[-82, -78, -80, -68], [-64, -60, -82, -72]] },
+  trapp: { name: 'Solstegen', box: [-86, -52, -92, -64], y: 0, h: 9, tall: true, windows: [{ side: 's', a: [-84, -56], y: [5.2, 8.4], n: 4, gap: 1.6 }], sky: [[-84.6, -79.4, -82, -66], [-64.6, -59.4, -84, -70]] },
   vinter: { name: 'Vinterträdgården', box: [-50, -8, -92, -63.2], y: 0, h: 6, crown: 9.6, custom: 'glasshouse', windows: [{ side: 'n', a: [-49, -9], y: [.4, 5.4], n: 14, arch: true, gap: .5 }, { side: 'e', a: [-83, -64.5], y: [.4, 5.4], n: 6, arch: true, gap: .5 }] },
   kolonnad: { name: 'Pelarsalen', box: [-86, -52, -26, -1], y: 0, h: 4.6, windows: [{ side: 'w', a: [-24, -3], y: [.6, 3.6], n: 5, gap: .9 }], sky: [[-66, -62, -12, -4], [-81, -77, -16, -8]] },
   lutande: { name: 'Snedseglet', box: [-86, -52, 1, 20], y: 0, h: 7, custom: 'lean', windows: [{ side: 'w', a: [5, 14], y: [.3, 6.2], n: 2, bars: 1, gap: .3 }], sky: [[-84, -59, 4.6, 6.2]] },
@@ -55,6 +55,7 @@ export const ROOMS = {
   rosa: { name: 'Rosa porten', box: [17.4, 22.6, 24.2, 27.4], y: 0, h: 3.7, always: 1 },
   // (the ways round: a maze, a canal under glass, a foot bath, a river that goes in a ring, and a place where it is always dusk)
   labyrint: { name: 'Kakellabyrinten', box: [-122, -87.2, -62, -27.2], y: 0, h: 4.2, always: .55, sky: [[-115.4, -112, -55.4, -52], [-103.8, -100.4, -37.9, -34.6], [-98, -94.6, -55.4, -52], [-121, -117.8, -37.9, -34.6], [-109.6, -106.2, -49.6, -46.2]] },
+  djungel: { name: 'Regnskogssjön', box: [-122, -87.2, -94, -63.4], y: 0, h: 8.5, crown: 13, custom: 'glasshouse' },
   fot: { name: 'Fotgången', box: [-100.4, -94.6, -26, 7], y: 0, h: 3.4, windows: [{ side: 'w', a: [-25, 6], y: [.5, 3], n: 12, gap: .3 }, { side: 'e', a: [-25, 1], y: [.5, 3], n: 10, gap: .3 }] },
   kanal: { name: 'Långa kanalen', box: [-6.8, 50.8, -91, -83], y: 0, h: 4.8, windows: [{ side: 's', a: [-5.6, 49.6], y: [.35, 4.2], n: 17, arch: true, gap: .6 }, { side: 'n', a: [-5.6, 49.6], y: [.35, 4.2], n: 17, arch: true, gap: .6 }] },
   strom: { name: 'Strömmen', box: [81.2, 112, -62, -40.2], y: 0, h: 6.4, windows: [{ side: 'e', a: [-60.5, -41.7], y: [.5, 5.8], n: 6, gap: .5 }, { side: 'n', a: [90, 110.5], y: [.5, 5.8], n: 6, gap: .5 }], sky: [[90.5, 102.7, -54.6, -47.6]] },
@@ -108,6 +109,8 @@ export const PORTALS = [
   { a: 'gron', b: 'aero', at: 'z', c: 66, w: 4.4, h: 3.4, y: 0, arch: true },
   { a: 'dom', b: 'labyrint', at: 'x', c: -47.7, w: 2.6, h: 3, y: 0, arch: true },
   { a: 'dom', b: 'labyrint', at: 'x', c: -35.9, w: 2.2, h: 2.8, y: 0, arch: true },
+  { a: 'trapp', b: 'djungel', at: 'x', c: -87.6, w: 2.6, h: 3, y: 0, arch: true },
+  { a: 'djungel', b: 'labyrint', at: 'z', c: -107.5, w: 2.6, h: 3, y: 0, arch: true },
   { a: 'labyrint', b: 'fot', at: 'z', c: -97.5, w: 2.6, h: 2.8, y: 0, arch: true },
   { a: 'fot', b: 'lutande', at: 'x', c: 2.9, w: 2.2, h: 2.7, y: 0 },
   { a: 'fot', b: 'kolonnad', at: 'x', c: -1.9 - .3, w: 1.6, h: 2.6, y: 0, arch: true },
@@ -165,6 +168,7 @@ export const POOLS = [
   { id: 'aero', room: 'aero', outline: blob([[57, -79], [59.6, -86.6], [67, -90], [75, -88.4], [81.4, -89.4], [84.6, -83], [82.4, -76.4], [76, -74.6], [71.6, -71.2], [64, -69.8], [58.4, -72.6]]), holes: [blob([[67.6, -80.6], [69.6, -83.4], [73.6, -83.6], [75.4, -81], [73.6, -78.4], [69.6, -78.2]])],
     slope: { axis: 'z', pts: [[-91, 1.55], [-78, 1.45], [-69.8, .2]] }, murk: 'aero', skin: 'aero', calm: .7 },
   { id: 'droppe', room: 'aero', ...round(80.6, -69.6, 2.7, 1.05), murk: 'aero', skin: 'aero', calm: 1.5, bubbles: 1 },
+  { id: 'sjo', room: 'djungel', outline: blob([[-113.6, -76], [-111.8, -84], [-108.4, -88.3], [-101.4, -88.3], [-95.6, -84.6], [-93.6, -78.4], [-96.6, -72.4], [-103, -70.2], [-110, -71]]), holes: [blob([[-97.4, -79], [-98.6, -77.2], [-100.8, -77.4], [-101.4, -79.6], [-99.8, -81.2], [-98, -80.8]])], slope: { axis: 'z', pts: [[-89, 2.1], [-79, 1.6], [-73.4, .9], [-70, .12]] }, murk: 'lake', skin: 'lake', calm: .8 },
   // (the maze's: each in a cell of its own, each another colour)
   { id: 'lab1', room: 'labyrint', outline: rect(-115.6, -111.8, -55.6, -51.8), depth: 1.1, murk: 'turquoise', skin: 'azure', calm: .5 },
   { id: 'lab2', room: 'labyrint', outline: rect(-104, -100.2, -38.1, -34.4), depth: 1.1, murk: 'rose', skin: 'rose', calm: .5 },
@@ -383,6 +387,11 @@ const HALF = Math.PI / 2
     MAZE.b.forEach((row, j) => [...row].forEach((v, i) => (v === '1' ? door : wall)(mid(X0, i), Z0 + C * (j + 1), false)))
     for (const [i, j] of [[0, 0], [5, 0], [2, 3], [0, 3], [5, 5]]) put('labyrint', 'pot', mid(X0, i) + (i ? -1.9 : 1.9), mid(Z0, j) + 1.9, 0, { s: 1 })
   }
+  // the jungle: the cliff its water falls from, banks thick with green along the walls, boulders on the shore
+  put('djungel', 'cliff', -105, -91.3, 0, { w: 12, d: 4.4 }); put('djungel', 'islet', -99.4, -79.2, 0, { free: true })
+  for (const [x, z, r] of [[-119.8, -91.6, 2.4], [-114.4, -91.4, 2.3], [-120.4, -85.6, 2.1], [-120.4, -80, 2], [-120.2, -74.6, 2.1], [-120.4, -69.4, 1.9], [-119.6, -65.2, 2.1], [-115.2, -64.8, 1.7], [-111.4, -64.6, 1.3], [-103.6, -64.7, 1.5], [-99.6, -64.8, 1.7], [-94.6, -64.9, 1.9], [-89.4, -65.4, 2.1], [-88.9, -70.6, 1.9], [-88.7, -76, 1.8], [-88.8, -81.4, 1.9], [-96.2, -91.8, 2.2], [-91.6, -92.6, 1.6]]) put('djungel', 'bank', x, z, 0, { r })
+  for (const [x, z, r] of [[-114.6, -78.6, .7], [-114, -72.8, .55], [-92.6, -76.2, .75], [-94.4, -71, .6], [-93.2, -83, .8], [-112.8, -87, .9], [-97, -88, .8]]) put('djungel', 'boulder', x, z, x, { r })
+  for (const [x, z, a] of [[-104.6, -67.6, Math.PI + .1], [-101.9, -67.4, Math.PI - .12]]) put('djungel', 'lounger', x, z, a)
   for (const z of [-20, -12, -4]) put('fot', 'bench', -95.3, z, HALF, { w: 2.4, d: .42 }); put('fot', 'pot', -95.4, -25.2, 0, { s: .9 }); put('fot', 'pot', -95.4, 6.2, 0, { s: .9 }); put('fot', 'pot', -99.7, 6.2, 0, { s: .9 })
   for (const x of [4, 14, 24, 34, 44]) put('kanal', 'bench', x, -83.7, 0, { w: 2.2, d: .42 }); for (const x of [-1, 9, 19, 29, 39, 48.6]) put('kanal', 'pot', x, -83.8, 0, { s: .85 })
   put('strom', 'pot', 82.6, -60.8, 0, { s: 1.2, palm: true }); put('strom', 'pot', 110.8, -41.6, 0, { s: 1.2, palm: true }); put('strom', 'pot', 82.4, -41.4, 0, { s: 1 }); put('strom', 'ladder', 90, -43.4, 0); put('strom', 'ladder', 102, -59, Math.PI)
@@ -678,7 +687,7 @@ export function roomsSeen(eye, m, seen = new Set()) {
     }
     path.pop()
   }
-  const y = eye.y - BATHER.eye, here = roomAt(eye.x, eye.z, y + .6)
+  const y = eye.y - BATHER.eye, here = roomAt(eye.x, eye.z, Math.max(y + .6, -1))
   if (here) look(here.id, -1, 1, -1, 1, 0)
   else for (const p of PORTALS) if (inBox(p.box, eye.x, eye.z) && Math.abs(p.y - y) < 3) { look(p.a, -1, 1, -1, 1, 0); look(p.b, -1, 1, -1, 1, 0) }
   if (!seen.size) for (const id of ROOM_IDS) seen.add(id)

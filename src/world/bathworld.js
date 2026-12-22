@@ -4,12 +4,13 @@
 // picture in the water, the rooms' pictures in what shines, the rings round a swimmer, and what one can do there.
 // 1 unit = 1 metre.
 import * as THREE from 'three/webgpu'
-import { cameraPosition, exp, float, fog, lights, max, positionWorld, select, vec4 } from 'three/tsl'
+import { cameraPosition, exp, float, fog, lights, max, mix, positionWorld, select } from 'three/tsl'
 import { paintSurfaces } from '../assets/home/surfaces.js'
 import { createBathSurfaces, FLOORS, WATERS } from '../assets/bath/surfaces.js'
 import { createWater } from '../assets/bath/water.js'
 import { buildModel } from '../assets/bath/model.js'
 import { buildOutside } from '../assets/bath/outside.js'
+import { buildEffects } from '../assets/bath/effects.js'
 import { buildSpray } from '../assets/bath/spray.js'
 import { MURK } from '../assets/bath/skins.js'
 import { buildSky } from './sky.js'
@@ -100,11 +101,12 @@ export async function buildBathWorld({ el, keys, lock = null, renderer = null, s
   const maker = buildModel(S, { water, low: low() })
   let made = maker.next()
   for (let n = 0; !made.done; made = maker.next(), n++) { progress(`Bygger ${ROOMS[ROOM_IDS[Math.min(n + 1, ROOM_IDS.length - 1)]].name.toLowerCase()}…`); await breathe() }
-  const rooms = made.value, casters = new THREE.Group(), caster = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })
+  const rooms = made.value, casters = new THREE.Group(), caster = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), cutter = S.foliageCaster()
   for (const r of Object.values(rooms)) {
     scene.add(r.group)
     // (what throws the sun's shadow: drawn into its map alone, whatever rooms are on show)
     for (const k of ['wall', 'floor', 'thing', 'leaf', 'basin']) if (r.meshes[k]) { const m = new THREE.Mesh(r.meshes[k].geometry, caster); m.castShadow = true; m.layers.set(CASTER_LAYER); m.matrixAutoUpdate = false; casters.add(m) }
+    if (r.meshes.card) { const m = new THREE.Mesh(r.meshes.card.geometry, cutter); m.castShadow = true; m.layers.set(CASTER_LAYER); m.matrixAutoUpdate = false; casters.add(m) }
   }
   scene.add(casters)
   progress('Tänder i manetlamporna…')
@@ -113,11 +115,14 @@ export async function buildBathWorld({ el, keys, lock = null, renderer = null, s
   scene.add(outside.group)
   const spray = buildSpray(S)
   scene.add(spray.group)
+  const effects = buildEffects(S)
+  scene.add(effects.group)
 
   // under the water everything fades into its colour
-  const { under, murk } = S.uniforms, level = S.uniforms.eyeLevel
+  // (and in the rain forest the air itself is thick)
+  const { under, murk, haze } = S.uniforms, level = S.uniforms.eyeLevel
   const off = positionWorld.sub(cameraPosition), long = off.length(), wetWay = long.mul(select(positionWorld.y.greaterThan(level), level.sub(cameraPosition.y).div(max(positionWorld.y.sub(cameraPosition.y), .02)).clamp(0, 1), 1))
-  scene.fogNode = fog(vec4(murk.xyz, 1), float(1).sub(exp(wetWay.mul(murk.w).negate())).mul(under))
+  scene.fogNode = fog(mix(haze.xyz, murk.xyz, under), float(1).sub(exp(mix(long.mul(haze.w), wetWay.mul(murk.w), under).negate())))
 
   // ---------- the bather ----------
   const env = createBathEnv(), me = createBather(), input = { f: 0, s: 0, run: false, jump: false, crouch: false }, out = {}
@@ -314,15 +319,21 @@ export async function buildBathWorld({ el, keys, lock = null, renderer = null, s
     const wanted = clamp(1.02 / (.1 + shine) ** .72, .5, 2.6)
     climate.exposure += (wanted - climate.exposure) * (settled ? 1 - Math.exp(-dt * 1.8) : 1)
     if (renderer) renderer.toneMappingExposure = exposure0 * climate.exposure
+    // (the pools' own lamps take over as the day goes)
+    u.glow.value = clamp(1.05 - (fill * 1.6 + direct * 1.2), 0, 1) * (reduce ? .7 : 1)
+    const damp = here === 'djungel' ? .0075 : here === 'dAnga' || here === 'hAnga' ? .05 : 0, sky1 = .05 + 4.2 * fill + 1.5 * direct
+    haze.value.w += (damp - haze.value.w) * (settled ? 1 - Math.exp(-dt * 2) : 1)
+    if (damp) { const k = here === 'djungel' ? sky1 * .16 + .06 : .3; haze.value.x = .74 * k; haze.value.y = .86 * k; haze.value.z = .7 * k }
     // under the water
     const pool = me.pool?.murk ? me.pool : null, wet = pool && eyes.y < pool.level - .01
     u.under.value = wet ? 1 : 0
     if (pool) { const m = MURK[pool.murk]; u.eyeLevel.value = pool.level; murk.value.set(m[0] * m[0], m[1] * m[1], m[2] * m[2], 0).multiplyScalar(.2 + shine * .55); murk.value.w = m[3] * .85 }
     ripples.follow(eyes.x, eyes.z)
-    for (const p of falls) if (seen.has('hall') && Math.hypot(p[0] - eyes.x, p[1] - eyes.z) < 9) ripples.drop(p[0] + (Math.random() - .5) * p[2], p[1] + (Math.random() - .5) * .3, .3, .03)
+    for (const p of falls) if (seen.has(p[0]) && Math.hypot(p[1] - eyes.x, p[2] - eyes.z) < 9) ripples.drop(p[1] + (Math.random() - .5) * p[3], p[2] + (Math.random() - .5) * .3, .3, .03)
     if (ripples.step(dt) || !settled) water.send()
     showering = Math.max(0, showering - dt); loyly = Math.max(0, loyly - dt / 9)
     spray.update(clock, dt, { showering, loyly, room: here, seen, eye: eyes, reduce })
+    effects.update(dt, camera, { seen, under: !!wet, bright: shine, night, here, showering, sun: direct * clamp(c.y * 4, 0, 1) })
     for (const id of seen) rooms[id].extra.update?.(clock, dt, c)
     outside.update(clock, c)
     if (renderer) {
@@ -334,7 +345,7 @@ export async function buildBathWorld({ el, keys, lock = null, renderer = null, s
     say()
   }
   const euler = new THREE.Euler(0, 0, 0, 'YXZ')
-  const falls = [[-41, -26.8, 11], [-43.4, -49.4, 3.4]]
+  const falls = [['hall', -41, -26.8, 11], ['hall', -43.4, -49.4, 3.4], ['djungel', -105, -87.6, 3.4]]
 
   function dispose() {
     el.removeEventListener('pointerdown', onDown)
@@ -342,7 +353,7 @@ export async function buildBathWorld({ el, keys, lock = null, renderer = null, s
     sky.disposeTextures(); clouds.dispose(); deck.dispose(); moonMap.dispose()
     mirror?.dispose(); for (const s of shots) s.dispose()
     for (const r of Object.values(rooms)) r.extra.dispose?.()
-    water.dispose(); S.dispose(); spray.dispose()
+    water.dispose(); S.dispose(); spray.dispose(); effects.dispose()
     const geos = new Set(), mats = new Set()
     scene.traverse(o => { if (o.geometry) geos.add(o.geometry); for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (m) mats.add(m) })
     for (const g of geos) g.dispose()
@@ -358,7 +369,7 @@ export async function buildBathWorld({ el, keys, lock = null, renderer = null, s
     const id = roomAt(eye.x, eye.z, eye.y - 1)?.id, r = ROOMS[id] ?? ROOMS.aula, wet = POOLS.some(p => p.room === r.id)
     scape.pool = r.id === 'hall' ? 1 : wet ? .55 : /Bastu|Omk|gang/.test(r.id) ? .12 : .3
     scape.under = me.under ? 1 : 0; scape.night = night; scape.winter = w
-    scape.rain = (weather?.rain ?? 0) * (r.custom === 'glasshouse' ? .8 : .3); scape.thunder = (weather?.thunder ?? 0) * .5; scape.birds = r.id === 'vinter' ? .4 : 0
+    scape.rain = (weather?.rain ?? 0) * (r.custom === 'glasshouse' ? .8 : .3); scape.thunder = (weather?.thunder ?? 0) * .5; scape.birds = r.id === 'vinter' ? .4 : r.id === 'djungel' ? 1 : 0
     return scape
   }
   // (a camera handed back to the map sees what it saw)
@@ -374,7 +385,7 @@ export async function buildBathWorld({ el, keys, lock = null, renderer = null, s
       if (sitting) { sitting = null; saved = null }
       slide = null; Object.assign(me, createBather({ x, z, y: floorAt(x, z, y), yaw, pitch }))
       const p = waterAt(x, z, me.y); if (p) stepBather(me, {}, 1, env)
-      shot.room = null; settled = false
+      shot.room = null; settled = false; effects.dry()
     },
     sit(id) { const s = nearestSpot(me); if (s?.id === id) interact() },
     state: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, sitting: sitting?.id ?? null, sliding: !!slide, room: roomAt(me.x, me.z, me.y + .6)?.id ?? null, wade: me.wade, under: me.under, seen: [...seen], pool: me.pool?.id ?? null, mirror: mirrorPool?.id ?? null }),

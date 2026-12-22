@@ -4,23 +4,24 @@ import * as THREE from 'three/webgpu'
 import { positionViewDirection, normalView, normalWorld, positionWorld, cameraPosition, vec3, vec4, sin, uv, texture } from 'three/tsl'
 import { ROOMS } from '../../world/bathplan.js'
 import { rng } from '../../world/geo.js'
-import { Foliage, bevel, cloth, drum, orb, pipe, soft, turned } from '../home/pieces.js'
+import { bevel, cloth, drum, orb, pipe, soft, turned } from '../home/pieces.js'
 import { Mesher, probeCoords } from './kit.js'
+import { Cards, bush, fern, grass, paintGreens, stamp, tree } from './greens.js'
 
 const P = 'plain', gel = { rough: .05 }, WHITE = 0xffffff, AQUA = 0x22b4e6, LIME = 0x7ed321, SUNNY = 0xffa71a, HALF = Math.PI / 2
 const TANKS = [[55.2, -67], [85.2, -91.2]], R = 1.25, TOP = ROOMS.aero.h
 
 export const AERO = {
-  hill(m) { // the island: a round green hill, a tree like an icon of one, a white windmill, daisies
-    const r = rng(7), g = turned([[3.15, -.06], [2.9, .1], [2.2, .52], [1.3, .84], [.5, .97], [0, 1]], 56), Q = g.attributes.position, top = (x, z) => { const d = Math.hypot(x, z); return Math.max(0, 1 - (d / 3.1) ** 2) }
-    for (let i = 0; i < Q.count; i++) { Q.setX(i, Q.getX(i) * 1.16); Q.setZ(i, Q.getZ(i) * .76) } g.computeVertexNormals(); m.add(g, 0x5fc22a, {}, 'soil', { rough: .8, relief: .5 })
-    const L = new Foliage()
-    for (let i = 0; i < 9000; i++) { const a = r.range(0, 6.283), d = 3.02 * Math.sqrt(r()), x = Math.cos(a) * d, z = Math.sin(a) * d, b = r.range(0, 6.28), h = r.range(.1, .2); L.add(x * 1.16, top(x, z) - .02, z * .76, Math.cos(b) * .3, 1, Math.sin(b) * .3, h, .022, [0x6fce2f, 0x58b626, 0x93e04a][i % 3], r.range(.8, 1.2), 0, 1, 0) }
-    for (let i = 0; i < 60; i++) { const a = r.range(0, 6.283), d = 2.8 * Math.sqrt(r()), x = Math.cos(a) * d * 1.16, z = Math.sin(a) * d * .76, y = top(Math.cos(a) * d, Math.sin(a) * d) + .2; for (let k = 0; k < 9; k++) { const b = k / 9 * 6.283; L.add(x, y, z, Math.cos(b), .22, Math.sin(b), .062, .024, WHITE, 1, 0, 1, 0) } m.add(orb(.016, 1), 0xffc91f, { x, y: y + .008, z }) }
-    // (the tree: a glossy trunk under a ball of leaves)
-    const t = [-1.3, .72, .1]; m.add(pipe([t, [t[0] + .06, t[1] + .9, t[2]], [t[0], t[1] + 1.7, t[2] + .05]], .09, 12, 12), 0x9a6a3c, {}, 'bark')
-    for (let i = 0; i < 5200; i++) { const u = r.range(-1, 1), a = r.range(0, 6.283), q = Math.sqrt(1 - u * u), nx = Math.cos(a) * q, nz = Math.sin(a) * q, d = r.range(.82, 1.02) * 1.05; L.add(t[0] + nx * d, t[1] + 2.45 + u * d * .92, t[2] + nz * d, nx * .7 + r.range(-.5, .5), u * .7 + r.range(-.3, .5), nz * .7 + r.range(-.5, .5), .15, .085, [0x5fc22a, 0x86d93c, 0x4aa822][i % 3], .72 + .4 * (u * .5 + .5), nx, u, nz) }
-    m.leaf(L.geometry())
+  // the island: a meadow on a green rise, a broad old tree with sun in its crown, a white windmill
+  hill(m, it, low) {
+    const r = rng(7), g = turned([[3.15, -.06], [2.9, .1], [2.2, .52], [1.3, .84], [.5, .97], [0, 1]], 56), Q = g.attributes.position, C = new Cards(), parts = [], few = low ? .45 : 1
+    const top = (x, z) => { const d = Math.hypot(x / 1.16, z / .76); return Math.max(0, 1 - (d / 3.1) ** 2) }
+    for (let i = 0; i < Q.count; i++) { Q.setX(i, Q.getX(i) * 1.16); Q.setZ(i, Q.getZ(i) * .76) } g.computeVertexNormals(); m.add(g, 0x4c6a2a, {}, 'soil', { rough: .9, relief: 1.2 })
+    for (let i = 0; i < 1150 * few; i++) { const a = r.range(0, 6.283), d = 3.05 * Math.sqrt(r()), x = Math.cos(a) * d * 1.16, z = Math.sin(a) * d * .76, q = r(); grass(C, x, top(x, z), z, r.range(.16, .36) * (q < .06 ? 1.3 : 1), r, { n: 2, wide: 1.5, kind: q < .13 ? 'heather' : 'grass', tint: [0xdfeeb0, 0xc3d890, 0xeaf5c4][i % 3] }) }
+    tree(parts, C, -1.3, .62, .1, 4.5, r, { n: Math.round(330 * few), crown: .36, bark: 0x84664a, tint: 0xf4ffcf, big: .84 })
+    bush(C, .2, .85, .9, .42, r, { bloom: 'white', n: 34 }); bush(C, 2.3, .4, .7, .4, r, { bloom: 'bloom', n: 30 }); fern(C, -.4, .85, -.7, .6, r)
+    for (const p of parts) m.take(p)
+    m.cards(C)
     m.add(turned([[0, 0], [.085, 0], [.045, 3.9], [.05, 4], [0, 4.02]], 24), WHITE, { x: 1.5, y: .6, z: -.1 }, P, gel); m.add(new THREE.CapsuleGeometry(.08, .2, 8, 18).rotateX(HALF), WHITE, { x: 1.5, y: 4.62, z: 0 }, P, gel)
   },
   aquarium(m) {
@@ -49,19 +50,36 @@ export function buildAero(m) {
 
 // where the panorama stands: along the south wall's east end, round the corner, and up the east wall
 const PANO = (() => { const o = []; for (let x = 70.4; x < 82; x += 1) o.push([x, -63.6]); for (let i = 0; i <= 14; i++) { const a = HALF - i / 14 * HALF; o.push([82 + Math.cos(a) * 5.6, -69.2 + Math.sin(a) * 5.6]) } for (let z = -70; z > -89.4; z -= 1) o.push([87.6, z]); return o })()
-function panorama() {
-  const W = 2048, H = 512, cv = document.createElement('canvas'); cv.width = W; cv.height = H
-  const g = cv.getContext('2d'), r = rng(2007), glow = (x, y, R, stops) => { const q = g.createRadialGradient(x, y, 0, x, y, R); for (const [t, c] of stops) q.addColorStop(t, c); g.fillStyle = q; g.fillRect(x - R, y - R, R * 2, R * 2) }
-  let q = g.createLinearGradient(0, 0, 0, H); for (const [t, c] of [[0, '#0b7fd6'], [.4, '#3fb2f2'], [.72, '#b8ecff'], [1, '#e9fbff']]) q.addColorStop(t, c); g.fillStyle = q; g.fillRect(0, 0, W, H)
-  glow(1500, 90, 420, [[0, 'rgba(255,255,255,1)'], [.08, 'rgba(255,255,245,.95)'], [.25, 'rgba(255,255,240,.35)'], [1, 'rgba(255,255,255,0)']])
-  for (let i = 0; i < 13; i++) { const x = r.range(0, W), y = r.range(60, 260), s = r.range(.5, 1.3) * (y / 200); for (let k = 0; k < 46; k++) { const a = r.range(-1, 1), R = r.range(16, 46) * s * (1.15 - Math.abs(a)); glow(x + a * 130 * s, y - r() * 34 * s * (1 - a * a), R, [[0, 'rgba(255,255,255,.55)'], [.6, 'rgba(255,255,255,.3)'], [1, 'rgba(255,255,255,0)']]) } }
-  // a white town far off, hills before it, each greener
-  g.fillStyle = 'rgba(235,250,255,.85)'; for (let i = 0; i < 34; i++) { const x = 380 + i * 17 + r.range(-4, 4), h = r.range(20, 92) * Math.exp(-(((i - 17) / 11) ** 2)); g.beginPath(); g.ellipse(x, 372 - h, 7, 14, 0, Math.PI, 0); g.rect(x - 7, 372 - h, 14, h + 30); g.fill() }
-  for (const [y, a, p, c0, c1] of [[372, 26, .4, '#a9e59a', '#6fcf4e'], [402, 34, 2.2, '#86dd4c', '#46b01f'], [446, 30, 4.4, '#a6ee4f', '#3da314']]) { g.beginPath(); g.moveTo(0, H); for (let x = 0; x <= W; x += 8) g.lineTo(x, y - Math.sin(x / 260 + p) * a - Math.sin(x / 97 + p * 2) * a * .25); g.lineTo(W, H); q = g.createLinearGradient(0, y - 50, 0, H); q.addColorStop(0, c0); q.addColorStop(1, c1); g.fillStyle = q; g.fill() }
-  g.strokeStyle = g.fillStyle = '#ffffff'; for (const [x, y, s] of [[980, 372, 1], [1075, 384, .8], [1160, 368, .62], [230, 380, .8]]) { g.lineWidth = 4 * s; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - 130 * s); g.stroke(); for (let k = 0; k < 3; k++) { const a = k * 2.094 + x; g.lineWidth = 5 * s; g.beginPath(); g.moveTo(x, y - 130 * s); g.lineTo(x + Math.cos(a) * 58 * s, y - 130 * s + Math.sin(a) * 58 * s); g.stroke() } }
-  // light through it: swooshes, discs of bokeh, drops
-  g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 9; i++) { g.strokeStyle = `rgba(${[120, 200, 160][i % 3]},255,${[220, 160, 255][i % 3]},.09)`; g.lineWidth = 12 + i * 5; g.beginPath(); g.moveTo(-50, 330 + i * 9); g.bezierCurveTo(600, 40 + i * 24, 1200, 520 - i * 20, W + 50, 130 + i * 15); g.stroke() }
-  for (let i = 0; i < 46; i++) { const x = r.range(0, W), y = r.range(120, 500), R = r.range(8, 44); g.fillStyle = `rgba(255,255,255,${r.range(.05, .16)})`; g.beginPath(); g.arc(x, y, R, 0, 7); g.fill(); g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = 1.5; g.stroke() }
+// green hills under a summer sky: clouds with a sunlit side and a shaded, hills that pale with the distance, woods and
+// meadows on them stamped leaf by leaf, a white town with its windmills, a lake between; over it all the year 2007
+function panorama(low) {
+  const W = low ? 2048 : 4096, H = W / 4, k = H / 512, cv = document.createElement('canvas'); cv.width = W; cv.height = H
+  const g = cv.getContext('2d'), r = rng(2007); g.scale(k, k); paintGreens(low ? 256 : 512)
+  const w = 2048, glow = (x, y, R, stops) => { const q = g.createRadialGradient(x, y, 0, x, y, R); for (const [t, c] of stops) q.addColorStop(t, c); g.fillStyle = q; g.fillRect(x - R, y - R, R * 2, R * 2) }
+  let q = g.createLinearGradient(0, 0, 0, 380); for (const [t, c] of [[0, '#1672c4'], [.4, '#4ca4e2'], [.78, '#a5d8f5'], [1, '#dff2fa']]) q.addColorStop(t, c); g.fillStyle = q; g.fillRect(0, 0, w, 512)
+  glow(1500, 80, 420, [[0, 'rgba(255,255,248,1)'], [.06, 'rgba(255,255,240,.9)'], [.2, 'rgba(255,252,230,.32)'], [1, 'rgba(255,255,255,0)']])
+  // clouds: puffs heaped on a level foot, their undersides blue with shade, their tops lit from the sun's side
+  const cloud = (x, y, s) => { const puffs = []; for (let i = 0; i < 90; i++) { const a = r.range(-1, 1), up = r() ** 1.5 * (1 - a * a) * (1 + .4 * Math.sin(a * 7 + x)); puffs.push([x + a * 150 * s, y - up * 74 * s, r.range(9, 30) * s * (1.15 - Math.abs(a) * .7), up]) } for (const [dx, dy, c, k] of [[0, 5, '128,158,192', .34], [0, 0, '214,228,241', .5], [2.5, -4, '255,255,252', .62]]) for (const [a, b, R, up] of puffs) glow(a + dx * s, b + dy * s, R * (dy < 0 ? .82 : 1), [[0, `rgba(${c},${k * (dy < 0 ? .4 + up : 1)})`], [.55, `rgba(${c},${k * .6 * (dy < 0 ? .4 + up : 1)})`], [1, `rgba(${c},0)`]]) }
+  for (let i = 0; i < 12; i++) cloud(i * 178 + r.range(-50, 50), r.range(240, 318), r.range(.28, .5)); for (let i = 0; i < 6; i++) cloud(i * 350 + r.range(20, 220), r.range(100, 200), r.range(.7, 1.15))
+  g.strokeStyle = 'rgba(255,255,255,.3)'; for (let i = 0; i < 60; i++) { g.lineWidth = r.range(.6, 2.6); const x = r.range(0, w), y = r.range(18, 80); g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x + 50, y - 10, x + 100, y + 5, x + r.range(130, 220), y - 14); g.stroke() }
+  const ridge = (y, a, p) => x => y - Math.sin(x / 260 + p) * a - Math.sin(x / 97 + p * 2) * a * .28 - Math.sin(x / 31 + p) * a * .05, body = (f, c0, c1, y) => { g.beginPath(); g.moveTo(0, 512); for (let x = 0; x <= w; x += 4) g.lineTo(x, f(x)); g.lineTo(w, 512); q = g.createLinearGradient(0, y - 40, 0, y + 90); q.addColorStop(0, c0); q.addColorStop(1, c1); g.fillStyle = q; g.fill() }
+  const haze = a => { q = g.createLinearGradient(0, 300, 0, 470); q.addColorStop(0, `rgba(205,232,246,${a})`); q.addColorStop(1, `rgba(205,232,246,${a * .3})`); g.fillStyle = q; g.fillRect(0, 300, w, 212) }
+  // mountains, blue with air; the town at their foot; a lake that holds the sky
+  body(ridge(338, 20, 2), '#9fc3dc', '#b9d6e4', 338); body(ridge(352, 15, 5), '#8db9c9', '#a9cfd0', 352)
+  for (let i = 0; i < 46; i++) { const x = 420 + i * 12 + r.range(-4, 4), h = r.range(16, 84) * Math.exp(-(((i - 23) / 12) ** 2)) + 5, a = r.range(4, 8); q = g.createLinearGradient(x - a, 0, x + a, 0); q.addColorStop(0, '#c7dbe6'); q.addColorStop(.6, '#ffffff'); q.addColorStop(1, '#eaf5f8'); g.fillStyle = q; g.beginPath(); g.ellipse(x, 366 - h, a, a * 1.7, 0, Math.PI, 0); g.lineTo(x + a, 372); g.lineTo(x - a, 372); g.fill(); g.fillStyle = 'rgba(90,150,185,.4)'; for (let y = 368 - h; y < 366; y += 4) g.fillRect(x - a * .7, y, a * 1.4, 1.1) }
+  haze(.5); const far = ridge(372, 17, .4), mid = ridge(402, 24, 2.2), near = ridge(452, 22, 4.4), wood = (f, n, h0, h1, lo, hi, kinds) => { const t = Array.from({ length: n }, () => [r.range(0, w), r.range(lo, hi)]).sort((a, b) => a[1] - b[1]); for (const [x, d] of t) if (Math.sin(x / 71 + n) + Math.sin(x / 23) * .5 > -.35 + d / 60) stamp(g, kinds[Math.floor(r() * kinds.length)], x, f(x) + d + 2, r.range(h0, h1), 0, r() < .5 ? 1 : -1) }
+  body(far, '#9ccb84', '#7db765', 372); wood(far, 700, 9, 19, -1, 16, ['birch', 'birch', 'spruce']); haze(.45)
+  g.fillStyle = q = g.createLinearGradient(0, 384, 0, 412); q.addColorStop(0, '#d9f0fa'); q.addColorStop(1, '#5aa9dc'); g.beginPath(); g.ellipse(1180, 398, 230, 11, 0, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.55)'; for (let i = 0; i < 50; i++) g.fillRect(960 + r() * 430, 390 + r() * 16, r.range(5, 26), .9)
+  body(mid, '#86c04f', '#5ea336', 402); for (let i = 0; i < 44; i++) { const x = r.range(0, w), d = r.range(4, 40); g.strokeStyle = i % 2 ? 'rgba(190,226,110,.22)' : 'rgba(44,112,34,.2)'; g.lineWidth = r.range(2, 7); g.beginPath(); for (let k = 0; k < 14; k++) g.lineTo(x + k * 16, mid(x + k * 16) + d + Math.sin(k * .4) * 3); g.stroke() }
+  wood(mid, 420, 20, 40, -1, 34, ['birch', 'birch', 'birch', 'spruce'])
+  g.lineCap = 'round'; for (const [x, s] of [[980, 1], [1090, .8], [1200, .62], [250, .8], [1720, .9]]) { const y = mid(x) + 4; q = g.createLinearGradient(x - 3 * s, 0, x + 3 * s, 0); q.addColorStop(0, '#b9c9d2'); q.addColorStop(.6, '#ffffff'); g.fillStyle = q; g.beginPath(); g.moveTo(x - 3 * s, y); g.lineTo(x - 1.4 * s, y - 130 * s); g.lineTo(x + 1.4 * s, y - 130 * s); g.lineTo(x + 3 * s, y); g.fill(); for (let k = 0; k < 3; k++) { const a = k * 2.094 + x, X = x + Math.cos(a) * 56 * s, Y = y - 130 * s + Math.sin(a) * 56 * s, nx = -Math.sin(a) * 4 * s, ny = Math.cos(a) * 4 * s; g.fillStyle = k ? '#f4f9fb' : '#dfe9ee'; g.beginPath(); g.moveTo(x, y - 130 * s); g.quadraticCurveTo(x + Math.cos(a) * 14 * s + nx, y - 130 * s + Math.sin(a) * 14 * s + ny, X, Y); g.closePath(); g.fill() } g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y - 130 * s, 3.4 * s, 0, 7); g.fill() }
+  haze(.14); body(near, '#7fbb3c', '#3f8a22', 452)
+  // the meadow nearest: tufts and flowers, row on row, bigger the nearer
+  for (let i = 0; i < (low ? 1500 : 3600); i++) { const t = i / (low ? 1500 : 3600), x = r.range(0, w), y = near(x) + 3 + t * 86; stamp(g, r() < .11 ? 'heather' : 'grass', x, y + 3, (9 + t * 40) * r.range(.7, 1.2), r.range(-.15, .15), r() < .5 ? 1 : -1, 1.4) }
+  for (const [x, h] of [[330, 190], [1420, 160], [1890, 215], [760, 120]]) { g.fillStyle = 'rgba(20,60,14,.3)'; g.beginPath(); g.ellipse(x - 14, near(x) + 24, h * .34, 7, 0, 0, 7); g.fill(); stamp(g, 'birch', x, near(x) + 26, h, 0, 1, 1.25) }
+  // light through it: swooshes, discs of bokeh
+  g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 9; i++) { g.strokeStyle = `rgba(${[120, 200, 160][i % 3]},255,${[220, 160, 255][i % 3]},.05)`; g.lineWidth = 12 + i * 5; g.beginPath(); g.moveTo(-50, 330 + i * 9); g.bezierCurveTo(600, 40 + i * 24, 1200, 520 - i * 20, w + 50, 130 + i * 15); g.stroke() }
+  for (let i = 0; i < 30; i++) { const x = r.range(0, w), y = r.range(120, 500), R = r.range(8, 40); g.fillStyle = `rgba(255,255,255,${r.range(.03, .1)})`; g.beginPath(); g.arc(x, y, R, 0, 7); g.fill(); g.strokeStyle = 'rgba(255,255,255,.12)'; g.lineWidth = 1.2; g.stroke() }
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8
   return t
 }
@@ -69,7 +87,7 @@ function panorama() {
 // what moves here, and what is drawn with something of its own
 export function aeroExtras(S) {
   const r = rng(40), objects = [], own = [], keep = o => { own.push(o); return o }
-  { const map = keep(panorama()), pos = [], uvs = [], idx = []; let l = 0; const len = PANO.reduce((s, p, i) => i ? s + Math.hypot(p[0] - PANO[i - 1][0], p[1] - PANO[i - 1][1]) : 0, 0)
+  { const map = keep(panorama(S.quality === 'low')), pos = [], uvs = [], idx = []; let l = 0; const len = PANO.reduce((s, p, i) => i ? s + Math.hypot(p[0] - PANO[i - 1][0], p[1] - PANO[i - 1][1]) : 0, 0)
     PANO.forEach((p, i) => { if (i) l += Math.hypot(p[0] - PANO[i - 1][0], p[1] - PANO[i - 1][1]); for (const [y, v] of [[.4, 0], [TOP - .4, 1]]) { pos.push(p[0], y, p[1]); uvs.push(1 - l / len, v) } if (i) { const a = i * 2; idx.push(a - 2, a, a - 1, a, a + 1, a - 1) } })
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setIndex(idx); g.computeVertexNormals()
     const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }); m.colorNode = vec4(texture(map, uv()).rgb.mul(S.uniforms.lamps.mul(.55).add(.95)), 1); objects.push(new THREE.Mesh(g, m)) }

@@ -9,6 +9,7 @@ export const MURK = {
   blue: [.10, .52, .78, .13], lagoon: [.08, .62, .68, .16], pale: [.32, .78, .86, .12], jade: [.16, .66, .52, .2], teal: [.10, .60, .62, .17],
   spring: [.24, .70, .60, .15], green: [.20, .60, .34, .24], mint: [.40, .82, .74, .14], amber: [.86, .46, .16, .3], turquoise: [.06, .66, .74, .15],
   dusk: [.56, .42, .82, .2], peach: [.95, .56, .42, .24],
+  lake: [.2, .56, .4, .3],
   aero: [.04, .70, .92, .1],
   night: [.16, .22, .78, .22], rose: [.92, .34, .62, .3], ice: [.42, .76, .94, .13],
 }
@@ -32,6 +33,7 @@ export const SKINS = {
   ice: { basin: t(0xb4dcf0, 10, .1, .25, 'hex'), curb: t(0xe2f1f8, 10, .14, .08) },
   cobalt: { basin: t(0xdfeef6, 15, .12, .05), curb: t(0x2f62b8, 10, .14, .2) },
   sol: { basin: t(0x9adfd4, 5, .14, .25), curb: t(0xffc95e, 10, .2, .15) },
+  lake: { basin: p(0xa8986c, 'soil', .9), curb: p(0x7d7462, 'stone', .85) },
   dusk: { basin: t(0xb7a2e0, 5, .13, .3, 'penny'), curb: t(0xd9b8e6, 5, .16, .2) },
   peach: { basin: t(0xf4b493, 5, .14, .28, 'penny'), curb: t(0xf7c9ac, 5, .18, .2) },
   aero: { basin: t(0xb4ecf4, 10, .06, .1), curb: p(0xfafefe, 'plain', .05) },
@@ -58,6 +60,7 @@ export const ROOM_SKINS = {
   kolonnad: { floor: t(0xe9dcc4, 5, .16, .12, 'penny'), wall: t(0xf2e8d4, 10, .18, .05, 'bond'), ceil: p(0xf7efdf, 'plaster', .8), trim: t(0xe5d3b3, 10, .18, .06) },
   lutande: { floor: t(0xd3e4de, 10, .13, .12, 'hex'), wall: t(0xeaf0ea, 10, .16, .05), ceil: p(0xf3f6f0, 'plaster', .8), trim: t(0xcfe3dc, 10, .14, .06) },
   gron: { floor: t(0x8fc48a, 5, .14, .28), wall: t(0x9fce97, 5, .16, .28), ceil: p(0xe6f3da, 'plaster', .8), trim: t(0x6fae70, 5, .14, .3) },
+  djungel: { floor: p(0x6b5b3c, 'soil', 1), wall: p(0x4f5f3e, 'stone', .9), ceil: p(0x4f5f3e, 'stone', .9), trim: p(0x7d7462, 'stone', .85) },
   labyrint: { floor: t(0xe6f1ee, 20, .12, .06), wall: t(0xf3f7f4, 15, .1, .05), dado: t(0x7cc9c4, 15, .1, .14), dadoTop: .9, ceil: t(0xf7faf8, 30, .2, .03), trim: t(0x4fb3b0, 15, .1, .12) },
   fot: { floor: t(0xe8d6be, 10, .24, .18, 'hex'), wall: t(0xf5ecdd, 10, .16, .06, 'bond'), ceil: p(0xd9b483, 'wood', .5), trim: t(0xe7c9a4, 10, .18, .1) },
   kanal: { floor: t(0xf2f4f1, 20, .13, .05), wall: t(0xf4f6f4, 10, .13, .05, 'bond'), dado: t(0x2f62b8, 10, .13, .25), dadoTop: .3, ceil: p(0xf7f8f5, 'plaster', .8), trim: t(0xe9eff3, 10, .13, .08) },
