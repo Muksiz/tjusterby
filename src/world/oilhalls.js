@@ -51,7 +51,7 @@ export function dining(S, h, rnd) {
   vending(S, W - .95, y, -10, 3, 1); vending(S, W - .95, y, -8.9, 3, 0); coffee(S, 6.1, y + .95, -10.45, 0); S.rbox(6.2, y, -10.45, 1.5, .91, .62, .03, I.slats, { n: 1, solid: true }); S.rbox(6.2, y + .91, -10.45, 1.6, .04, .7, .012, I.white, { n: 1 }); coffee(S, 6.65, y + .95, -10.45, 0); bins(S, 8.2, y, -10.55, 0, 4)
   let k = 0; for (const x of [6.3, 9.7, 13.6]) for (const z of [-7.6, -4.6, 6.6, 9.2]) if (z !== 9.2 || x < 13) longTable(S, x, y, z, k++); longTable(S, 8.4, y, .2, 3)
   for (const x of [6.3, 9.7, 13.6]) for (const z of [-7.6, -4.6, 6.6]) hang(S, x, y + 2.35, z, { p: [I.forest, I.clay, I.brass][Math.abs(x + z | 0) % 3], r: .32, drop: 1.8, pool: y + .76 }); for (const [x, z] of [[8, -6.1], [8, 7.9], [13, 7.9]]) for (const e of [-1.5, 0, 1.5]) raft(S, x, y + 3.7, z + e, 5, .5, [CLOTH[4], CLOTH[1], CLOTH[3]][Math.round(e) + 1 >> 1])
-  for (const [x, z] of [[4.6, -1.6], [11.9, -1.6], [11.9, 4.4]]) pillar(S, x, y, z, top - y, I.forest)
+  for (const [x, z] of [[4.9, 6], [11.9, -1.6], [11.9, 4.4]]) pillar(S, x, y, z, top - y, I.forest)
   S.rbox(15.9, y, 6, .5, .44, 3, .03, I.slats, { n: 1 }); S.rbox(15.9, y + .44, 6, .52, .09, 3, .035, CLOTH[1], { n: 1 }); S.wall(15.9, 6, .5, 3, y, y + .5); board(S, 'art1', 5.6, y + 2, D - .42, Math.PI, 3, 1.5, I.birch); board(S, 'art4', 9.7, y + 2, D - .42, Math.PI, 3, 1.5, I.birch); board(S, 'poster1', 13.2, y + 2, D - .42, Math.PI, 1.2, 1.7, I.birch); clock(S, 4.4, y + 3.3, D - .42, Math.PI)
   // ----- the kitchen -----
   S.sign('KÖK', -4.4, y + 2.6, 7.7, 1, .3, 0, DOOR); range(S, -5.2, y, -5.4, 7, rnd); range(S, -5.2, y, -.6, 7, rnd); for (let q = 0; q < 4; q++) oven(S, -11.6, y, -7.6 + q * 1.05, 1); for (let q = 0; q < 3; q++) kettle(S, -11.3, y, -2.2 + q * 1.6)

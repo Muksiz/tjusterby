@@ -30,7 +30,7 @@ export function shell(S, { w, d, floors, wall, band = C.naste, doors = [], blind
           const n = Math.max(1, Math.round((b - a) / 1.8)); for (let i = 0; i <= n; i++) S.bar(...pt(s, a + (b - a) * i / n, y + .85), ...pt(s, a + (b - a) * i / n, y + 3), .09, C.dark); S.bar(...pt(s, a, y + 2.2), ...pt(s, b, y + 2.2), .05, C.dark, { fine: true })
         }
         // (the foot of the wall inside, warm pipes under the windows, blinds let down as people left them)
-        { const [ax, , az] = pt(s, a, 0, -.35), [bx, , bz] = pt(s, b, 0, -.35); skirt(S, ax, az, bx, bz, y, s === 'n' || s === 'e' ? 1 : -1) }
+        { const [ax, , az] = pt(s, a, 0, -.35), [bx, , bz] = pt(s, b, 0, -.35); skirt(S, ax, az, bx, bz, y, s === 'n' || s === 'e' ? 1 : -1, paintOf(k) === I.night ? I.black : I.white) }
         if (!no) { const n = Math.max(1, Math.round((b - a) / 1.8)), l = (b - a) / n, turn = { n: 0, w: 1, s: 2, e: 3 }[s]; for (let i = 0; i < n; i++) { const u = a + (i + .5) * l, [rx, , rz] = pt(s, u, 0, -.41), v = Math.abs(Math.sin(u * 7.1 + k * 3.3 + turn * 1.7) * 97) % 1; if (warm && i % 2 && n > 2) radiator(S, rx, y, rz, turn, Math.min(1.4, l - .3)); if (!k) continue; side(s, u - l / 2 + .05, u + l / 2 - .05, y + 2.94, y + 3.03, -.36, .1, I.white); if (v > .55) side(s, u - l / 2 + .09, u + l / 2 - .09, y + 2.96 - (v - .5) * 1.9, y + 2.96, -.36, .012, I.paper, { fine: true }) } }
         const m = (a + b) / 2, l = b - a, e = s === 's' || s === 'e' ? 1 : -1; if (s === 's' || s === 'n') S.wall(m, e * (D - .15), l, .4, y - .2, y + H); else S.wall(e * (W - .15), m, .4, l, y - .2, y + H)
       }
@@ -94,10 +94,20 @@ export function kettle(S, x, y, z) { S.lathe(x, y + .25, z, [[.3, 0], [.45, .15]
 
 // ---------- laboratory things ----------
 const GLASS = [0x8fd0e8, 0xe6b23a, 0xb8482a, 0x59c08a, 0xd8e6ea, 0x5c3a1e].map((c, i) => ({ ...I.white, r: c >> 16, g: c >> 8 & 255, b: c & 255, gloss: 220, glow: i === 3 ? 70 : 36 }))
-export function flask(S, x, y, z, k) { const p = GLASS[k % 6], m = k % 4; S.lathe(x, y, z, m === 0 ? [[.07, 0], [.07, .02], [.018, .14], [.018, .2], [0, .2]] : m === 1 ? [[.05, 0], [.05, .14], [.045, .14]] : m === 2 ? [[.02, .01], [.065, .06], [.065, .09], [.02, .14], [.02, .22]] : [[.022, 0], [.022, .26], [.028, .27]], p, { seg: 9, fine: true }) }
+// (clear glass, what is in it up to a third or so)
+const CLEAR = { ...I.white, r: 196, g: 220, b: 226, gloss: 245, glow: 26 }
+export function flask(S, x, y, z, k) {
+  const p = GLASS[k % 6], o = { seg: 12, fine: true }, m = k % 5
+  if (m === 0) { S.lathe(x, y, z, [[.068, 0], [.072, .012], [.048, .07], [0, .07]], p, o); S.lathe(x, y, z, [[.048, .07], [.019, .14], [.018, .2], [.024, .205], [.024, .212], [.015, .212]], CLEAR, o) }
+  else if (m === 1) { S.lathe(x, y, z, [[.05, 0], [.052, .01], [.052, .07], [0, .07]], p, o); S.lathe(x, y, z, [[.052, .07], [.052, .14], [.056, .145], [.049, .145], [.048, .075]], CLEAR, o) }
+  else if (m === 2) { S.lathe(x, y, z, [[.02, .012], [.058, .04], [.066, .075], [0, .075]], p, o); S.lathe(x, y, z, [[.066, .075], [.05, .115], [.02, .14], [.018, .22], [.024, .225], [.014, .225]], CLEAR, o); S.lathe(x, y, z, [[.045, 0], [.045, .012], [.03, .02]], I.dark, o) }
+  else if (m === 3) { S.lathe(x, y, z, [[.045, 0], [.045, .008], [.02, .014], [.02, .1 + k % 4 * .03], [0, .1 + k % 4 * .03]], p, o); S.lathe(x, y, z, [[.02, .1], [.02, .27], [.027, .275], [.017, .275]], CLEAR, o) }
+  else { S.lathe(x, y, z, [[.042, 0], [.045, .01], [.045, .12], [.018, .15], [.018, .16]], k % 2 ? GLASS[5] : p, o); S.lathe(x, y, z, [[.023, .16], [.023, .19], [0, .19]], k % 3 ? I.black : I.red, o); S.lathe(x, y, z, [[.0465, .035], [.0465, .09]], I.paper, o) }
+}
 export function bench(S, x, y, z, a, len, rnd) {
   S.at(x, y, z, a, () => {
     S.box(0, 0, 0, len, .86, 1.3, I.panel); S.box(0, .86, 0, len + .1, .05, 1.5, I.dark); S.wall(0, 0, len, 1.5, 0, 1.4); for (let u = -len / 2 + .4; u < len / 2; u += .8) for (const e of [-1, 1]) { S.box(u, .12, e * .66, .72, .66, .02, I.white); S.bar(u - .1, .66, e * .69, u + .1, .66, e * .69, .02, I.dark, { fine: true }) }
+    S.soft(0, 0, 0, len + .3, 1.8, { k: .5, r: .35 }); for (const e of [-1, 1]) S.box(len / 2 - .3, .912, e * .4, .34, .004, .3, I.black); S.pipe([[len / 2 - .08, .9, .4], [len / 2 - .08, 1.22, .4], [len / 2 - .28, 1.22, .4], [len / 2 - .28, 1.12, .4]], .014, I.chrome, { fine: true }); for (let u = -len / 2 + .5; u < len / 2 - .6; u += 1.1) { S.lathe(u, .91, -.12, [[.02, 0], [.02, .1], [.03, .1], [.03, .13], [0, .13]], [I.yellow, I.blue, I.red][Math.round(u * 3 + 30) % 3], { seg: 8, fine: true }); S.rbox(u + .3, .91, .12, .16, .09, .05, .01, I.white, { n: 1, fine: true }) } S.box(0, 1.79, 0, len - .5, .03, .06, I.lamp)
     for (const h of [1.35, 1.75]) S.box(0, h, 0, len - .4, .03, .36, I.steel); for (const e of [-1, 0, 1]) S.bar(e * (len / 2 - .25), .9, 0, e * (len / 2 - .25), 1.8, 0, .05, I.steel)
     for (let u = -len / 2 + .3; u < len / 2 - .2; u += .17) { const k = rnd() * 24 | 0; if (rnd() < .7) flask(S, u, 1.38, rnd.range(-.1, .1), k); if (rnd() < .6) flask(S, u, 1.78, rnd.range(-.1, .1), k + 5); if (rnd() < .42) flask(S, u, .91, rnd.range(.3, .6) * (rnd() < .5 ? 1 : -1), k + 2) }
     // (a still on its stand, a balance, a centrifuge, a screen)
