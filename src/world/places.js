@@ -59,9 +59,9 @@ export function buildPlaces(scene, { sites }, yAt, { manorAt = null } = {}) {
 // two posts, the E18's a green shield, the places' blue
 const SHIELD = { bg: '#127a3e', fg: '#fff', font: '700 64px Rubik, sans-serif', border: '#fff' }
 // (a distance along the motorway: green, as its shields)
-const FAR = { ...SHIELD, font: '700 42px Rubik, sans-serif' }
+const FAR = { ...SHIELD, font: '700 32px Rubik, sans-serif' }
 const PLACE = { bg: '#1d5fa8', fg: '#fff', font: '700 42px Rubik, sans-serif', border: '#fff' }
-export function buildSigns(scene, signs, yAt) {
+export function buildSigns(scene, signs, yAt, { directional = false } = {}) {
   const all = new THREE.Group()
   all.name = 'signs'
   for (const s of signs) {
@@ -73,9 +73,14 @@ export function buildSigns(scene, signs, yAt) {
       g.add(face, mesh(part(box(.14, 2.4, .14), 0x777777, { z: -.1 })))
     } else {
       const [w, h, look] = s.kind === 'e18' ? [6, 3.4, SHIELD] : s.kind === 'far' ? [8, 4, FAR] : [8, 4, PLACE]
-      const face = signMesh(s.text, w, h, { w: 256, h: 128, double: true, ...look })
+      const face = signMesh(s.text, w, h, { w: 256, h: 128, double: !directional, ...look })
       face.position.y = 4.4
-      g.add(face, mesh(merge([part(box(.35, 4.4, .35), 0x777777, { x: -w / 2 + 1 }), part(box(.35, 4.4, .35), 0x777777, { x: w / 2 - 1 })])))
+      const frame = [-1, 1].map(side => part(box(.35, 4.4, .35), 0x777777, { x: side * (w / 2 - 1), z: directional ? -.3 : 0 }))
+      if (directional) {
+        frame.push(part(box(w, h, .1), 0xa2a9ab, { y: 4.4 - h / 2, z: -.08 }))
+        for (const y of [3.4, 5.3]) frame.push(part(box(w - .3, .15, .16), 0x737e83, { y, z: -.2 }))
+      }
+      g.add(face, mesh(merge(frame)))
     }
     g.position.set(s.x, yAt(s.x, s.z), s.z); g.rotation.y = s.a
     all.add(g)

@@ -4,6 +4,7 @@
 import * as THREE from 'three/webgpu'
 import { uniform, renderGroup, positionLocal } from 'three/tsl'
 import { tripSteps, landPiece, rockFace, project, roadY, LEN, PAST, HALF, PIECE, OFFSET, BRIDGES, KM, EXIT, PICTURE, PICTURES, pictureOf } from './e18trip.js'
+import { buildSight } from './tripsights.js'
 import { createTripTraffic } from './triptraffic.js'
 import { forestSteps, buildHouses } from './scenery.js'
 import { plantChunk } from './forest.js'
@@ -79,7 +80,7 @@ export function* createTripSteps({ mainEdge, low = false, worker = null, rnd = M
   }
 
   // ---------- the pieces ----------
-  const K = LEN / PIECE, pieces = Array.from({ length: K }, (_, k) => ({ k, s: (k + .5) * PIECE, state: 'none', group: null, signs: null, details: null }))
+  const K = LEN / PIECE, pieces = Array.from({ length: K }, (_, k) => ({ k, s: (k + .5) * PIECE, state: 'none', group: null, signs: null, details: null, rotor: null }))
   const farmsOf = k => plan.houses.filter(h => { const { s } = project(h.x, h.z); return s >= k * PIECE && s < (k + 1) * PIECE })
   const bridgesOf = k => BRIDGES.flatMap((b, i) => Math.floor(b / PIECE) === k ? ['tb' + i] : [])
   const details = []
@@ -117,8 +118,15 @@ export function* createTripSteps({ mainEdge, low = false, worker = null, rnd = M
     g.add(roads)
     const farms = farmsOf(k)
     if (farms.length) { const h = buildHouses(g, farms, ground); details.push(P.details = h); yield }
+    for (const site of plan.sights) if (site.s >= s0 && site.s < s1) {
+      P.rotor = yield* buildSight(g, site)
+      yield
+    }
     const signs = plan.signs.filter(q => q.s >= k * PIECE && q.s < (k + 1) * PIECE)
-    if (signs.length) P.signs = buildSigns(g, signs.map(q => ({ kind: q.kind, text: q.kind === 'far' && /\d/.test(q.text) ? q.text + ' km' : q.text, x: q.x, z: q.z, a: Math.atan2(-q.dx, -q.dz) })), ground)
+    if (signs.length) P.signs = buildSigns(g, signs.map(q => ({
+      kind: q.kind, text: q.kind === 'far' && /\d/.test(q.text) ? q.text + ' km' : q.text,
+      x: q.x, z: q.z, a: Math.atan2(-q.dx, -q.dz),
+    })), ground, { directional: true })
     snowifyScene(g)
     P.group = g
   }
@@ -188,7 +196,7 @@ export function* createTripSteps({ mainEdge, low = false, worker = null, rnd = M
     P.signs?.traverse(o => { if (o.material?.map) { o.material.map.dispose(); o.material.dispose() } })
     if (P.details) details.splice(details.indexOf(P.details), 1)
     group.remove(P.group)
-    P.group = P.signs = P.details = null; P.state = 'none'
+    P.group = P.signs = P.details = P.rotor = null; P.state = 'none'
   }
 
   // ---------- a little a frame ----------
@@ -213,7 +221,7 @@ export function* createTripSteps({ mainEdge, low = false, worker = null, rnd = M
   yield
   const eyeHere = new THREE.Vector3(), lookHere = new THREE.Vector3(), at = {}, here = {}
   const surface = yield* surfaceSteps({ ground, roads: land.roads, segments: plan.N.segs })
-  const solids = solidGrid(plan.houses.map(h => ({ x: h.x, z: h.z, w: h.w, d: h.d, a: h.a })))
+  const solids = solidGrid(plan.solids)
 
   return {
     group, plan, forest, traffic, surface, solids, off, km: KM, work,
@@ -233,7 +241,14 @@ export function* createTripSteps({ mainEdge, low = false, worker = null, rnd = M
       const { s } = project(eyeHere.x, eyeHere.z, at)
       // (more of the frame where the ground one stands on is still to come)
       work(s, ms ?? (this.ready(s, 0) ? 2 : 8))
-      for (const P of pieces) if (P.group) { const d = Math.abs(P.s - s); if (d > FREE) free(P); else P.group.visible = d < KEEP }
+      for (const P of pieces) if (P.group) {
+        const d = Math.abs(P.s - s)
+        if (d > FREE) free(P)
+        else {
+          P.group.visible = d < KEEP
+          if (P.rotor && P.group.visible) P.rotor.rotation.x += dt * .86
+        }
+      }
       // (no camera: the forest would sort its work by a view in the other board's coordinates)
       forest.update(lookHere, dist, null)
       for (const h of details) h.updateDetails(eyeHere)

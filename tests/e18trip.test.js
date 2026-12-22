@@ -3,7 +3,7 @@
 import './canvas-stub.js'
 import { test, expect, describe, beforeAll } from 'bun:test'
 import { readFileSync } from 'node:fs'
-import { buildTrip, LEN, HALF, EXIT, ENTRY, OFFSET, BRIDGES, CLIFF_TOP, MIDDLE, TURN, WAIT_AT, sections, sectionAt, cliffAt, along, across, project, roadY, boardFor, inCorridor, onMain, onLovisa, roadSnowShare } from '../src/world/e18trip.js'
+import { buildTrip, LEN, HALF, EXIT, ENTRY, OFFSET, BRIDGES, RIVER, DAM, HEAD, TAILWATER, KM, CLIFF_TOP, MIDDLE, TURN, WAIT_AT, sections, sectionAt, cliffAt, along, across, project, roadY, boardFor, inCorridor, onMain, onLovisa, roadSnowShare } from '../src/world/e18trip.js'
 import { LOVISA_EDGE } from '../src/world/tripedge.js'
 import { lovisaEdge } from '../scripts/tripedge.js'
 import { TYPES } from '../src/world/roadgraph.js'
@@ -63,13 +63,54 @@ describe('beside it', () => {
     for (let s = 300; s < LEN - 300; s += 50) { n++; if (sectionAt(s, -1).kind === sectionAt(s, 1).kind) same++ }
     expect(same / n).toBeLessThan(.7)
   })
-  test('the land never stands on the road, and is level just beside it', () => {
+  test('the land stays below the road, close to it except at the river bridge', () => {
     const o = {}
     for (let s = 0; s <= LEN; s += 11) for (const u of [-9, -7, -3, 0, 3, 7, 9]) {
       across(s, u, o)
       if (onMain(o.x, o.z) || onLovisa(o.x, o.z)) continue
       const d = roadY(s) - T.ground(o.x, o.z)
-      expect(d).toBeGreaterThan(Math.abs(u) < 7.5 ? .05 : -.2); expect(d).toBeLessThan(1)
+      expect(d).toBeGreaterThan(Math.abs(u) < 7.5 ? .05 : -.2)
+      if (Math.abs(s - RIVER) > 65) expect(d).toBeLessThan(1)
+    }
+  })
+  test('the motorway runs on a deck over the river, with a higher pond behind the dam', () => {
+    const surface = createSurface({ ground: T.ground, roads: T.land.roads, segments: T.N.segs })
+    for (let s = RIVER - 80; s <= RIVER + 80; s += 2) for (const u of [-5.3, -2.15, 2.15, 5.3]) {
+      const { x, z } = across(s, u), y = surface.at(x, z)
+      expect(y).toBeCloseTo(roadY(s), 1)
+      if (Math.abs(s - RIVER) <= 35) {
+        expect(T.land.isWater(x, z)).toBe(true)
+        expect(surface.deck(y, x, z)).toBe(true)
+        expect(y - TAILWATER).toBeGreaterThan(5)
+      } else if (Math.abs(s - RIVER) > 65) expect(T.land.isWater(x, z)).toBe(false)
+    }
+    for (const u of [-90, -20, 32, DAM + 22]) {
+      const { x, z } = across(RIVER, u)
+      expect(T.land.isWater(x, z)).toBe(true)
+      expect(T.ground(x, z)).toBeLessThan(TAILWATER + (u > DAM ? HEAD : 0))
+      if (u > DAM) expect(T.ground(x, z)).toBeGreaterThan(TAILWATER)
+      expect(T.kindAt(x, z)).toBe(ALPHA.hard)
+    }
+  })
+  test('widely spaced landmarks leave the highway clear and trees clear of their footprints', () => {
+    let last = 0
+    for (const site of T.sights) {
+      expect(site.s - last).toBeGreaterThan(2500)
+      expect(Math.abs(project(site.x, site.z).u)).toBeGreaterThan(site.kind === 'hydro' ? 45 : 75)
+      expect(T.free(site.x, site.z, 1)).toBe(false)
+      last = site.s
+    }
+  })
+  test('signs stand on the right with the distance to the destination from their actual position', () => {
+    for (const way of [1, -1]) {
+      const signs = T.signs.filter(q => q.way === way)
+      const town = way > 0 ? 'Lovisa' : 'Borgå'
+      expect(signs.at(-1).text).toBe(town)
+      for (const [i, q] of signs.entries()) {
+        expect(project(q.x, q.z).u * way).toBeGreaterThan(10)
+        if (i) expect((q.s - signs[i - 1].s) * way).toBeGreaterThanOrEqual(70)
+        if (q.kind === 'far' && q !== signs.at(-1)) expect(q.text).toBe(town + ' ' + Math.round((way > 0 ? LEN - q.s : q.s) * KM))
+      }
     }
   })
   test('a cutting is a wall a few units off, up to its height', () => {

@@ -4,7 +4,7 @@ import './canvas-stub.js'
 import { test, expect, beforeAll, afterAll } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { createTrip, createTripSteps } from '../src/world/trip.js'
-import { buildTrip, tripSteps, LEN, PICTURE, PICTURES, PAST, OFFSET, along, roadY, landPiece, rockFace, sections } from '../src/world/e18trip.js'
+import { buildTrip, tripSteps, LEN, PICTURE, PICTURES, PAST, OFFSET, RIVER, along, across, roadY, landPiece, rockFace, sections } from '../src/world/e18trip.js'
 import { BOARD, setBoard, rng } from '../src/world/geo.js'
 import { roadBedSteps } from '../src/world/ground.js'
 import { surfaceSteps } from '../src/world/walk.js'
@@ -76,6 +76,38 @@ test('the land faces up and the rock faces the road', () => {
     expect(towards / n).toBeGreaterThan(.95)
   }
 })
+test('a sign shows its text only to approaching traffic and has a plain back', () => {
+  T.group.updateMatrixWorld(true)
+  const signs = T.group.getObjectsByProperty('name', 'signs').flatMap(g => g.children)
+  expect(signs.length).toBe(T.plan.signs.length)
+  for (const q of T.plan.signs) {
+    const sign = signs.find(g => g.position.x === q.x && g.position.z === q.z)
+    const centre = sign.position.clone().add(new THREE.Vector3(0, 4.4, 0))
+    for (const way of [1, -1]) {
+      const dir = new THREE.Vector3(q.dx * way, 0, q.dz * way)
+      const ray = new THREE.Raycaster(centre.clone().addScaledVector(dir, -10), dir)
+      const hits = ray.intersectObject(sign)
+      expect(hits.length).toBeGreaterThan(0)
+      expect(!!hits[0].object.material.map).toBe(way === 1)
+      if (way < 0) expect(hits.some(h => h.object.material.map)).toBe(false)
+    }
+  }
+})
+test('the drawn bridge spans the water and every landmark has a solid footprint', () => {
+  T.group.updateMatrixWorld(true)
+  const water = T.group.getObjectByName('hydro').children[0]
+  for (const s of [RIVER - 70, RIVER - 30, RIVER, RIVER + 30, RIVER + 70]) {
+    const { x, z } = across(s, 5.3)
+    const ray = new THREE.Raycaster(new THREE.Vector3(x, roadY(s) + 10, z), new THREE.Vector3(0, -1, 0))
+    const hits = ray.intersectObject(T.group)
+    expect(hits[0].point.y).toBeCloseTo(roadY(s), 1)
+    if (Math.abs(s - RIVER) < 35) expect(hits.find(h => h.object === water).distance).toBeGreaterThan(15)
+  }
+  for (const site of T.plan.sights) {
+    expect(T.group.getObjectsByProperty('name', site.kind).length).toBe(1)
+    expect(T.solids.hit(site.x, site.z, .5)).toBe(true)
+  }
+})
 test('hung on Lovisa, the same place is OFFSET away', () => {
   const p = along(6000), scene = new THREE.Scene()
   T.hang(scene, 'lovisa')
@@ -87,7 +119,9 @@ test('hung on Lovisa, the same place is OFFSET away', () => {
 })
 test('a frame of it moves the cars and grows the forest', () => {
   const p = along(3000), eye = new THREE.Vector3(p.x, roadY(3000) + 2, p.z), target = eye.clone().add(new THREE.Vector3(8, 0, 0))
+  const rotor = T.group.getObjectByName('wind').children[0], start = rotor.rotation.x
   for (let i = 0; i < 40; i++) T.update(1 / 30, { eye, target, dist: 8, night: 1, player: { s: 3000, u: 5.3, v: 20 } })
+  expect(rotor.rotation.x).toBeGreaterThan(start)
   // (almost nobody at night, and more by day)
   const about = () => T.traffic.cars.filter(c => c.on).length, dark = about()
   expect(dark).toBeGreaterThan(0); expect(dark).toBeLessThanOrEqual(2)

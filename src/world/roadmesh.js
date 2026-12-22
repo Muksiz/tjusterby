@@ -354,7 +354,7 @@ const joins = (L, x, z, y, own, reach) => nearRoads(L, x, z, own, reach).some(([
 
 // Deck, parapets and piers wherever the line runs above the ground. own: the street the road is on (none for the
 // railway), so its piers keep off the other roads and the rail, and its parapets open where another road joins it
-export function bridges(L, S, half, group, own = null) {
+export function bridges(L, S, half, group, own = null, parapet = 1.1) {
   const M = mats()
   const up = S.map(p => p.y - L.height(p.x, p.z) > 1.4)
   let i = 0
@@ -377,7 +377,7 @@ export function bridges(L, S, half, group, own = null) {
         const open = run.map(p => own != null && (joins(L, ...at(p), p.y, own, 1) || (own === 'e18' && nearRamp(L, ...at(p))) || (String(own).startsWith('ramp') && dLine(...at(p), L.e18Line) < RAMP_GAP)))
         for (const [k, jj] of runsOf(0, run.length, k => !open[k])) {
           if (jj - k < 2) continue
-          const wall = new THREE.Mesh(extrude(run.slice(k, jj), [[o + .2, 1.1], [o + .2, -.15], [o - .2, -.15], [o - .2, 1.1], [o + .2, 1.1]]), M.bridge)
+          const wall = new THREE.Mesh(extrude(run.slice(k, jj), [[o + .2, parapet], [o + .2, -.15], [o - .2, -.15], [o - .2, parapet], [o + .2, parapet]]), M.bridge)
           wall.castShadow = wall.receiveShadow = true
           group.add(wall)
         }
@@ -693,7 +693,8 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
     }
     // Central Borgå bridges (Mannerheimgatan & Alexandersgatan) use detailed custom 3D structures (porvoobridges.js)
     const customBridge = seg.street === 'Alexandersgatan' || seg.street === 'Mannerheimgatan' || seg.street === 'Västra Mannerheimleden'
-    if (T.kind !== 'ramp' && !customBridge) bridges(L, S, h, g, own)
+    // The E18 over the river to Lovisa already carries a steel rail. Give it a low concrete kerb.
+    if (T.kind !== 'ramp' && !customBridge) bridges(L, S, h, g, own, T.kind === 'e18' && L.map.id === 'trip' ? .24 : 1.1)
     yield
     // a skirt down each edge, the asphalt's colour, into the ground (only down to a bridge deck's underside on a bridge;
     // none where the edge is open onto other asphalt, a merge lane's inner edge, and it lies on the ground)

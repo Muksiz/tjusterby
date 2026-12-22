@@ -31,7 +31,7 @@ function world({ mainLoad = async () => {}, load = async () => {}, traffic = tru
     load: async () => {
       W.trips++
       const T = createTripTraffic({ rnd: rng(3), count: traffic ? 26 : 0 }), off = [0, 0]
-      return { rules, trip: { group, plan, off, traffic: T, surface: createSurface({ ground: plan.ground, roads: plan.land.roads, segments: plan.N.segs }), solids: solidGrid(plan.houses),
+      return { rules, trip: { group, plan, off, traffic: T, surface: createSurface({ ground: plan.ground, roads: plan.land.roads, segments: plan.N.segs }), solids: solidGrid(plan.solids),
         hang(scene, w) { off[0] = w === 'lovisa' ? -OFFSET[0] : 0; off[1] = w === 'lovisa' ? -OFFSET[1] : 0; W.hung = scene },
         free() { W.freed++ },
         place: (x, z, o) => project(x - off[0], z - off[1], o),
@@ -102,6 +102,23 @@ describe('the drive to Lovisa', () => {
     expect(W.loads).toBe(1); expect(W.trips).toBe(1); expect(W.hung).toBe('main')
   }, 60000)
 
+  test('the river blocks walking off the bridge in both boards’ coordinates', async () => {
+    const W = world()
+    W.place(0, SLOW); W.drive(1); await tick()
+    for (const where of ['main', 'lovisa']) {
+      if (where === 'lovisa') {
+        W.place(rules.LOAD_AT + 50, SLOW); W.drive(1); await tick()
+        W.place(rules.MIDDLE + rules.TURN + 1, SLOW); W.drive(1)
+      }
+      expect(W.where).toBe(where)
+      for (const u of [SLOW, 25]) {
+        W.place(rules.RIVER, u)
+        const { x, z } = W.car, { surface, water } = W.env
+        expect(water(x, z)).toBe(true)
+        expect(surface.deck(surface.at(x, z), x, z)).toBe(u === SLOW)
+      }
+    }
+  })
   test('waits by Lovisa if it is still loading, then goes in', async () => {
     let finish
     const W = world({ load: () => new Promise(r => { finish = r }), traffic: false })
