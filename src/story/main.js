@@ -1,0 +1,202 @@
+// The story (story.html, docs/story-mode.md): the player's house, the computer in it and the missions. A renderer and a frame
+// loop of its own for the first-person places (world/fpplaces.js), without the map: Tjusterby Tycoon runs in the computer.
+import * as THREE from 'three/webgpu'
+import '@fontsource/rubik/latin-400.css'
+import '@fontsource/rubik/latin-500.css'
+import '@fontsource/rubik/latin-600.css'
+import '@fontsource/rubik/latin-700.css'
+import '@fontsource/alfa-slab-one/latin-400.css'
+import './story.css'
+import { ambient, setVolume, sfx } from '../sound.js'
+import { createBudget } from '../world/budget.js'
+import { EVENING_T, MORNING_T, NIGHT_T } from '../world/daytime.js'
+import { createPlaceSwitch } from '../world/fpplaces.js'
+import { homeArt } from '../world/homeart.js'
+import { createKeys, keyTyping } from '../world/keys.js'
+import { createWorldRenderer } from '../world/material.js'
+import { createMouseLock } from '../world/mouselock.js'
+import { walkMatrices } from '../world/scenewalk.js'
+import { autumn } from '../world/seasons.js'
+import { daylight } from '../world/sky.js'
+import { createComputer, drawScreen } from './computer.js'
+import { LINES, createNaste } from './naste.js'
+import { PLACES } from './places.js'
+import { SAVE, restoreStory, tickStory } from './state.js'
+
+const $ = s => document.querySelector(s), params = new URLSearchParams(location.search), DEV = params.has('dev')
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+const read = k => { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } }
+const KEY = SAVE + (DEV ? '-dev' : ''), S = restoreStory(read(KEY)), save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)) } catch { /* private mode, or full */ } }
+// (the graphics, the sound and what hangs over the bed are those chosen in Tjusterby Tycoon)
+const prefs = read('tjusterby-3d-prefs') ?? {}, quality = prefs.quality === 'low' ? 'low' : 'high'
+const level = v => (v ?? 100) / 100
+setVolume({ master: level(prefs.vol?.master), sfx: level(prefs.vol?.sfx), amb: level(prefs.vol?.amb) })
+
+// ---------- what is on the screen ----------
+const veil = $('#veil'), text = (el, t) => { if (el.textContent !== t) el.textContent = t }
+const cover = async t => { text($('#veilt'), t); veil.classList.add('on'); if (!reduce) await wait(420) }
+const wait = ms => new Promise(r => setTimeout(r, ms))
+function hud(st) {
+  $('#click').classList.toggle('sat', st?.sitting === 'computer')
+  $('#prompt').hidden = !st?.prompt; if (st?.prompt) text($('#promptt'), st.prompt)
+  $('#hint').hidden = !st?.hint; if (st?.hint && $('#hint').innerHTML !== st.hint) $('#hint').innerHTML = st.hint
+}
+let lineFor = 0, noteFor = 0
+function line([who, said], secs = 7) { text($('#who'), who); text($('#said'), said); $('#line').hidden = false; clearTimeout(lineFor); lineFor = setTimeout(() => { $('#line').hidden = true }, secs * 1000) }
+function note(c) { text($('#notet'), c.title); text($('#noteb'), c.text); $('#note').hidden = false; clearTimeout(noteFor); noteFor = setTimeout(closeNote, 14e3) }
+function closeNote() { if ($('#note').hidden) return false; clearTimeout(noteFor); $('#note').hidden = true; for (const l of queued.splice(0)) line(l); return true }
+const queued = []
+const goal = () => { const g = naste?.goal ?? ''; text($('#goalt'), g); $('#goal').hidden = !g || switcher.id !== 'raffinaderi' }
+function clearHud() { hud(null); $('#line').hidden = $('#note').hidden = $('#goal').hidden = $('#away').hidden = true; queued.length = 0; clearTimeout(lineFor); clearTimeout(noteFor); $('#black').style.opacity = 0 }
+
+// ---------- the renderer ----------
+let renderer, camera, el, lock, budget = null, res = 1, clock = 0, last = 0, naste = null, shot = null, settling = null, frames = 0, busy = false
+const keys = createKeys()
+const size = () => { const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio || 1, quality === 'high' ? 2 : 1) * res); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix() }
+const WEATHER = { mode: 'partly', cloud: .3, rain: 0, wet: 0, flash: 0, thunder: 0, mist: 0, snow: 0 }
+// autumn; the evening the tip comes, the refinery by night, and the morning after
+const hour = () => switcher.id === 'raffinaderi' ? NIGHT_T : S.missions.naste.done ? MORNING_T + .05 : EVENING_T
+const sky = { tod: 0, night: 0, twilight: 0, sun: null, winterK: 0, weather: WEATHER, snowFall: 0, autumn: 1, spring: 0, rare: null, lapse: null }
+function conditions() { const tod = hour(); if (tod !== sky.tod) { const d = daylight(tod); Object.assign(sky, { tod, night: d.night, twilight: d.twilight, sun: d.dir }) } return sky }
+
+const switcher = createPlaceSwitch(PLACES, {
+  cover,
+  uncover: () => veil.classList.remove('on'),
+  mapOff() {},
+  async build(id) {
+    clearHud()
+    const make = await PLACES[id].load(), common = { el, keys, lock, renderer, quality, reduce, winter: false, progress: t => text($('#veilt'), t), onState: hud, onSound: n => sfx(n) }
+    if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: { ...homeArt(prefs.homeArt), prints: [] }, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown } })
+    naste = createNaste(S.missions.naste, { onStep(step) { goal(); if (step === 'caught') $('#away').hidden = true; save(); if (LINES[step]) queued.push(LINES[step]); if (step === 'hall' && $('#note').hidden) closeQueued(); if (step === 'out' || step === 'hall') sfx('chime'); if (step === 'pump') sfx('sms') }, onClue() { goal(); save() } })
+    naste.begin(); save()
+    return make({ ...common, naste, onExit: goHome, hooks: { line: (l, n) => { line(l, 5); if (n === 2) sfx('rise') }, note, goal, photo: c => { shot = c.id }, dark: k => { $('#black').style.opacity = k }, end: caught } })
+  },
+  async prepare(p) {
+    budget = createBudget(); res = 1; p.setBudget?.(budget.settings)
+    camera.fov = p.fov ?? 60; size(); walkMatrices(p.scene)
+    const hidden = []; p.scene.traverse(o => { if (o.frustumCulled) { o.frustumCulled = false; hidden.push(o) } })
+    try { await renderer.compileAsync(p.scene, camera) } catch { /* compiled when it is first drawn */ }
+    for (const o of hidden) o.frustumCulled = true
+  },
+  show(p, id) { if (id !== 'home') $('#away').hidden = false },
+  hide() { hud(null) },
+  mapOn() {},
+  // (a few frames drawn behind the veil)
+  settle: () => new Promise(done => { settling = { n: 4, done }; setTimeout(done, 2500) }),
+  failed(err) { console.error(err); text($('#veilt'), ''); $('#fail').hidden = false },
+})
+const closeQueued = () => { for (const l of queued.splice(0)) line(l, 9) }
+let maps = null
+function skyMaps() {
+  if (!maps) { const load = f => new THREE.TextureLoader().load(import.meta.env.BASE_URL + f); maps = { clouds: load('clouds.webp'), deck: load('clouds-deck.webp'), moonMap: load('moon.webp') }; maps.moonMap.colorSpace = THREE.SRGBColorSpace }
+  return maps
+}
+
+// ---------- going places ----------
+async function go(to) {
+  if (busy) return
+  busy = true; keys.clear()
+  const ok = await switcher.enter(to)
+  if (ok) { lock.want(true); goal() }
+  if (ok && to === 'raffinaderi' && LINES[naste.step] && !queued.length && naste.step !== 'gate') line(LINES[naste.step])
+  busy = false
+}
+function sitDown(rect) { keys.clear(); lock.want(false); hud(null); pc.turnOn(rect) }
+async function standUp() { if (!pc.open) return; const p = pc.turnOff(); switcher.place?.refreshScreen?.(); lock.want(true); await p; switcher.place?.standUp() }
+async function startMission() {
+  if (busy) return
+  await cover(PLACES.raffinaderi.entering)
+  await pc.turnOff(); pc.unload()
+  go('raffinaderi')
+}
+const goHome = () => go('home')
+// the last scene over: how it goes on is not decided (docs/story-mode.md), so the player wakes up at home
+function caught() {
+  naste.finish(); save()
+  $('#end').hidden = false; lock.want(false); keys.clear()
+  $('#wake').focus()
+}
+$('#wake').addEventListener('click', async () => { await cover('Torsdag morgon…'); $('#end').hidden = true; $('#black').style.opacity = 0; goHome() })
+$('#away').addEventListener('click', e => { e.currentTarget.blur(); if (!naste?.shut) goHome(); else line(['Porten', 'Öppnar klockan 06.00.'], 4) })
+$('#again').addEventListener('click', () => location.reload())
+$('#prompt').addEventListener('click', e => { e.currentTarget.blur(); switcher.place?.interact() })
+$('#note').addEventListener('click', closeNote)
+
+// ---------- a frame ----------
+function frame(now) {
+  requestAnimationFrame(frame)
+  const t0 = performance.now(), gone = Math.max(0, Math.min(1, (now - last) / 1000)), dt = Math.min(.1, gone); last = now
+  const p = switcher.place
+  // (behind the computer's window there is nothing to see: the room waits)
+  if (!p || pc.open || api.paused) return
+  clock += dt
+  p.update(clock, dt, camera, conditions())
+  walkMatrices(p.scene); renderer.render(p.scene, camera); frames++
+  if (shot) { photo(shot); shot = null }
+  if (settling && --settling.n <= 0) { settling.done(); settling = null }
+  if (budget.frame(gone * 1000, performance.now() - t0)) { const b = budget.settings; if (b.res !== res) { res = b.res; size() } p.setBudget?.(b) }
+}
+// the picture just drawn, small, for the article
+function photo(id) {
+  sfx('shutter')
+  const c = document.createElement('canvas'), w = c.width = 384, h = c.height = 256, W = el.width, H = el.height, k = Math.min(W / w, H / h)
+  c.getContext('2d').drawImage(el, (W - w * k) / 2, (H - h * k) / 2, w * k, h * k, 0, 0, w, h)
+  S.missions.naste.photos[id] = c.toDataURL('image/jpeg', .72); save()
+  if (!reduce) $('#flash').animate([{ opacity: .85 }, { opacity: 0 }], { duration: 380, easing: 'ease-out' })
+}
+
+// the post, and the sound of where one is
+let tick = performance.now()
+setInterval(() => {
+  const now = performance.now(), dt = Math.min(1, (now - tick) / 1000); tick = now
+  const p = switcher.place
+  if (!p) return
+  if (switcher.id === 'home' && !document.hidden) {
+    const came = tickStory(S, dt)
+    if (came.length) { save(); pc.arrived(came); switcher.place.refreshScreen?.(); if (S.t > 2) { sfx('mail'); if (!pc.open) line(['Datorn', 'Ett nytt mejl har kommit.']) } }
+  }
+  if (pc.open) return
+  const scape = p.hear?.(camera.position, sky)
+  if (scape) ambient({ night: sky.night, winter: 0, scape, trains: false }, dt)
+}, 100)
+setInterval(save, 5000)
+document.addEventListener('visibilitychange', () => { tick = last = performance.now(); if (document.hidden) { keys.clear(); save() } })
+
+// ---------- the keys ----------
+const typing = e => keyTyping(e, document.activeElement, !!document.activeElement?.matches?.(':focus-visible'))
+addEventListener('keydown', e => {
+  const p = switcher.place
+  if (!p || pc.open || busy || !$('#end').hidden) return
+  if (e.code === 'KeyE' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat && !closeNote()) p.interact(); return }
+  if (e.key === 'Escape') { if (!lock.escaping) { if (!closeNote()) p.standUp?.() } return }
+  if (keys.legs(e, typing(e)) || keys.down(e, typing(e))) e.preventDefault()
+})
+addEventListener('keyup', e => keys.up(e))
+addEventListener('blur', () => keys.clear())
+// (the view isn't turned blind behind the veil, nor by the jump some browsers tell of as the mouse is captured)
+let caughtAt = -1e9
+document.addEventListener('pointerlockchange', () => { caughtAt = performance.now() })
+for (const type of ['mousemove', 'pointermove']) addEventListener(type, e => { if (e.target === el && (busy || performance.now() - caughtAt < 150)) e.stopImmediatePropagation() }, true)
+addEventListener('contextmenu', e => { if (e.target === el) e.preventDefault() })
+
+// ---------- the start ----------
+const pc = createComputer($('#pc'), { story: () => S, go: startMission, leave: standUp, changed: save, sfx, dev: DEV, reduce })
+const api = { S, pc, switcher, keys, paused: false, go, sitDown, get camera() { return camera }, get renderer() { return renderer }, get frames() { return frames }, get naste() { return naste }, get budget() { return budget } }
+async function boot() {
+  try {
+    ({ renderer } = await createWorldRenderer({ antialias: quality === 'high', forceWebGL: params.has('webgl') || prefs.renderer === 'webgl' }))
+  } catch (err) { console.error(err); $('#fail').hidden = false; return }
+  renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05
+  el = renderer.domElement; el.tabIndex = 0; el.setAttribute('aria-label', 'Spelet i första person'); $('#view').append(el)
+  camera = new THREE.PerspectiveCamera(66, 1, .06, 9000)
+  lock = createMouseLock(el, { onChange: ({ wanted, locked }) => { $('#click').hidden = !wanted || locked || !matchMedia('(any-pointer: fine)').matches } })
+  autumn.value = 1
+  addEventListener('resize', size); size()
+  last = performance.now(); requestAnimationFrame(frame)
+  if (DEV || import.meta.env.DEV) window.__story = api
+  // (a mission left half way is taken up again from the computer)
+  // (the texts drawn on the computer's screen wait for their letters)
+  await Promise.all([go('home'), document.fonts.load('600 20px Rubik').catch(() => {})])
+  switcher.place?.refreshScreen?.()
+}
+boot()

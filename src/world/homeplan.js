@@ -49,6 +49,8 @@ export const HOME_LAYOUT = {
   // The jacuzzi on its deck at the far end of the garden: the tub's middle, half its width, its rim and its water
   spa: { x0: -2.6, x1: 4.4, z0: -21.8, z1: -17.3, y: .18, tub: { x: .3, z: -19.7, half: 1.15, rim: .94, water: .82 } },
   bowl: { x: 1.83, z: -1.14 },
+  // (only in the story: the desk against the bath's wall, its top over the floor, and the computer's screen facing +x)
+  desk: { x: -1.02, z: -4.3, w: 1.5, d: .62, top: .74, screen: { x: -1.1, y: 1.3, w: .608, h: .38 } },
   exitZ: 10.6,
 }
 
@@ -72,6 +74,7 @@ export const HOME_INTERACTABLES = [
   { id: 'blinds', x: 1.85, z: 5.6, r: 1.8, aim: true, label: ['Dra upp persiennen', 'Fäll ner persiennen'] },
   { id: 'catalog', x: HOME_LAYOUT.catalog.x, z: HOME_LAYOUT.catalog.z, r: 1.45, aim: true, label: 'Bläddra i konstkatalogen' },
   { id: 'jacuzzi', x: HOME_LAYOUT.spa.tub.x, z: HOME_LAYOUT.spa.tub.z, r: 2.4, label: 'Kliv i jacuzzin' },
+  { id: 'computer', x: HOME_LAYOUT.desk.x, z: HOME_LAYOUT.desk.z, r: 1.7, aim: true, label: 'Sätt dig vid datorn' },
   ...HOME_LAYOUT.beanbags.map(b => ({ id: 'beanbag', x: b.x, z: b.z, r: 1.15, loft: true, bag: b, label: 'Sjunk ner i sittsäcken' })),
 ]
 
@@ -236,11 +239,12 @@ function buildLoftSolids() {
 }
 
 // What the walker meets: the rooms' and the garden's solids, the loft's, and the doors, each shut (0) or open (1)
-export function createHomeEnv() {
+// (desk: the story's computer desk stands there)
+export function createHomeEnv({ desk = false } = {}) {
   const { doors, benches, sauna } = HOME_LAYOUT
   const one = (x0, x1, z0, z1) => solidGrid([{ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, a: 0 }], 6)
   return {
-    solids: solidGrid(buildHomeSolids(), 6),
+    solids: solidGrid([...buildHomeSolids(), ...(desk ? [{ x: HOME_LAYOUT.desk.x + .1, z: HOME_LAYOUT.desk.z, w: HOME_LAYOUT.desk.d + .2, d: HOME_LAYOUT.desk.w, a: 0 }] : [])], 6),
     upstairs: solidGrid(buildLoftSolids(), 6),
     doors: Object.fromEntries(Object.entries(doors).map(([k, d]) => [k, { open: true, leaf: one(d.x0, d.x1, d.z - .04, d.z + .04) }])),
     benches: benches.map(b => ({ top: b.top, front: one(sauna.x0, sauna.x1 - .14, b.z0, b.z1) })),
@@ -372,6 +376,15 @@ export function stepHammock(hm, input, dt, clock = 0) {
     angle: hm.angle,
     eye: { x: x + sway * Math.cos(ry), y: seatY + 0.42, z: z - sway * Math.sin(ry) },
   }
+}
+
+// ---------- The computer (story.html) ----------
+// The eyes of whoever sits at it: k 0..1 from where they stood (from: { x, y, z, yaw, pitch }) to right before the screen
+export function deskSeat(from, k, out = {}) {
+  const { screen, z } = HOME_LAYOUT.desk, e = k * k * (3 - 2 * k), turn = Math.atan2(Math.sin(Math.PI / 2 - from.yaw), Math.cos(Math.PI / 2 - from.yaw))
+  out.x = from.x + (screen.x + .4 - from.x) * e; out.y = from.y + (screen.y - from.y) * e; out.z = from.z + (z - from.z) * e
+  out.yaw = from.yaw + turn * e; out.pitch = from.pitch * (1 - e)
+  return out
 }
 
 // ---------- The jacuzzi ----------

@@ -1,0 +1,135 @@
+// Näste's tankers at the refinery (first person): they come in off the road through the main gate, wait for the barrier, load
+// at a bay of the terminal, now and then stand a while in the truck park, and drive out again. They keep their distance and
+// stop for whoever stands in their way. No DOM, no three.js (tests/oil.test.js).
+import { BAYS, BAY_X, TERMINAL } from './refineryplan.js'
+import { X, Z, GATE_AT, LOTS, PARK, BARS } from './oilplan.js'
+
+export const TRUCK = { front: 9.4, back: 9.4, half: 1.35, kingpin: 3.77, trailer: 10.97 }
+const BENDS = 11
+// a polyline with its corners rounded, evenly spaced points half a metre apart: { p: [[x, z]...], length }
+export function route(pts, R = BENDS) {
+  const line = []
+  pts.forEach((b, i) => {
+    const a = pts[i - 1], c = pts[i + 1]
+    if (!a || !c) { line.push(b); return }
+    const la = Math.hypot(a[0] - b[0], a[1] - b[1]), lc = Math.hypot(c[0] - b[0], c[1] - b[1]), r = Math.min(R, la * .48, lc * .48)
+    for (let k = 0; k <= 12; k++) { const t = k / 12, u = (1 - t) ** 2 * r / la, v = t * t * r / lc; line.push([b[0] + (a[0] - b[0]) * u + (c[0] - b[0]) * v, b[1] + (a[1] - b[1]) * u + (c[1] - b[1]) * v]) }
+  })
+  const p = [line[0]]
+  let left = .5
+  for (let i = 1; i < line.length; i++) {
+    let [ax, az] = line[i - 1]; const [bx, bz] = line[i]
+    let l = Math.hypot(bx - ax, bz - az)
+    while (l >= left) { ax += (bx - ax) * left / l; az += (bz - az) * left / l; l -= left; left = .5; p.push([ax, az]) }
+    left -= l
+  }
+  return { p, length: (p.length - 1) * .5 }
+}
+const gz = GATE_AT.z, inZ = gz + GATE_AT.lane, outZ = gz - GATE_AT.lane, wx = X(TERMINAL.in) + 2, ex = X(TERMINAL.out) - 3, bx = X(BAY_X)
+// the way in and out, a bay or a place in the park each; stop: how far along it stands to load or to rest
+// road: the road outside, points from far off to the gate's end (or a straight piece of it)
+const far = [[GATE_AT.x - 190, gz - 60], [GATE_AT.x - 90, gz - 10], [GATE_AT.x - 40, gz]]
+const beside = (line, o) => line.map((p, i) => { const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [p[0] - (b[1] - a[1]) / l * o, p[1] + (b[0] - a[0]) / l * o] })
+export function routes(road = far) {
+  const cameBy = beside(road, 4), leaves = beside(road, -4).reverse(), done = (pts, mark) => {
+    const r = route(pts); let best = 0, bd = Infinity
+    r.p.forEach(([x, z], i) => { const d = Math.hypot(x - mark[0], z - mark[1]); if (d < bd) { bd = d; best = i / 2 } })
+    // (where the barriers stand on it)
+    r.stop = best; r.bars = BARS.map(b => { let at = null, m = 3; r.p.forEach(([x, z], i) => { const d = Math.hypot(x - b.x, z - b.z); if (d < m) { m = d; at = i / 2 } }); return at })
+    return r
+  }
+  const bays = BAYS.map(b => done([...cameBy, [GATE_AT.x + 4, inZ], [wx, inZ], [wx, Z(b)], [ex, Z(b)], [ex, outZ], [GATE_AT.x - 4, outZ], ...leaves], [bx + 6, Z(b)]))
+  const lots = LOTS.map(l => {
+    const m = (l.z0 + l.z1) / 2, z1 = l.z0 < 80 ? 78 : PARK[3] - 7
+    return done([...cameBy, [GATE_AT.x + 4, inZ], [l.x, inZ], [l.x, z1], [PARK[0] - 9, z1], [PARK[0] - 9, outZ], [GATE_AT.x - 4, outZ], ...leaves], [l.x, m + 8])
+  })
+  return { bays, lots }
+}
+
+// lots kept by trucks that stand there all night (which stalls), and the ones driving
+export const PARKED = [0, 1, 3, 4, 6, 7, 9, 11, 12, 14, 15, 16, 18, 20]
+export function createTrucks({ road, rnd = Math.random, count = 6 } = {}) {
+  const f = [0, 0], b = [0, 0]
+  const R = routes(road), free = LOTS.map((_, i) => i).filter(i => !PARKED.includes(i)), bars = BARS.map(() => 0), list = []
+  const pick = t => {
+    const bay = rnd() < .68, used = list.filter(o => o !== t).map(o => o.route)
+    const from = (bay ? R.bays : free.map(i => R.lots[i])).filter(r => !used.includes(r))
+    t.route = from[rnd() * from.length | 0] ?? R.bays[0]; t.bay = R.bays.includes(t.route)
+  }
+  for (let i = 0; i < count; i++) {
+    const t = { id: i, s: 0, v: 0, wait: 6 + i * 17, dwell: 0, out: true, stuck: 0, x: 0, z: 0, h: 0, tx: 0, tz: 0, th: 0, brake: false, loading: false }
+    list.push(t); pick(t)
+    // (some are there already when one comes)
+    if (i < 3) { t.out = false; t.wait = 0; t.s = t.route.stop - (i === 2 ? 60 : 0); t.dwell = i === 2 ? 0 : 8 + i * 14; t.loading = i < 2 }
+    pose(t, true)
+  }
+  function at(r, s, o) { const u = Math.max(0, Math.min(r.p.length - 1.001, s * 2)), i = Math.floor(u), f = u - i, a = r.p[i], b = r.p[i + 1]; o[0] = a[0] + (b[0] - a[0]) * f; o[1] = a[1] + (b[1] - a[1]) * f; return o }
+  function pose(t, fresh = false) {
+    // the tractor by its axles, the trailer drawn after its kingpin
+    at(t.route, t.s + 5, f); at(t.route, t.s + 1, b)
+    const dx = f[0] - b[0], dz = f[1] - b[1], l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l
+    t.h = Math.atan2(-uz, ux); t.x = f[0] - ux * 5; t.z = f[1] - uz * 5
+    const kx = t.x + ux * TRUCK.kingpin, kz = t.z + uz * TRUCK.kingpin
+    if (fresh) { at(t.route, t.s - 6, b); t.tx = b[0]; t.tz = b[1] }
+    const ax = kx - t.tx, az = kz - t.tz, m = Math.hypot(ax, az) || 1
+    t.tx = kx - ax / m * TRUCK.trailer; t.tz = kz - az / m * TRUCK.trailer; t.th = Math.atan2(-az, ax)
+  }
+  // is a circle in the way of truck t, within `reach` ahead along its own road
+  const o = [0, 0]
+  function blocked(t, x, z, r, reach) {
+    if (Math.hypot(x - t.x, z - t.z) > reach + 14) return false
+    for (let d = 1.5; d < reach; d += 1.5) { at(t.route, t.s + TRUCK.front + d, o); if (Math.hypot(o[0] - x, o[1] - z) < TRUCK.half + .5 + r) return true }
+    return false
+  }
+  return {
+    list, bars, routes: R,
+    // player: { x, z, y } or null
+    update(dt, player = null) {
+      dt = Math.min(dt, .1)
+      const up = bars.map(() => false)
+      for (const t of list) {
+        if (t.out) { t.wait -= dt; if (t.wait > 0) continue
+          // (none sets off on top of another that has just come or is about to leave)
+          if (list.some(o2 => o2 !== t && !o2.out && (o2.s < 45 || o2.route.length - o2.s < 40))) { t.wait = 4; continue }
+          t.out = false; t.s = 0; t.v = 7; t.dwell = 0; t.loading = false; pick(t); pose(t, true) }
+        const r = t.route
+        let want = 9.5
+        // slower round the bends, among the bays and by the gate
+        at(r, t.s + 14, f); at(r, t.s + 9, b); const h2 = Math.atan2(-(f[1] - b[1]), f[0] - b[0]); let turn = Math.abs(h2 - t.h); turn = Math.min(turn, Math.PI * 2 - turn)
+        if (turn > .12) want = Math.max(3.2, 8 - turn * 7)
+        r.bars.forEach((s, i) => { if (s === null) return; const d = s - t.s - TRUCK.front; if (d > -22 && d < 24) { up[i] = true; want = Math.min(want, 4.2); if (d > 0 && bars[i] < .85) want = Math.min(want, Math.sqrt(Math.max(0, d - 2.5)) * 1.7) } })
+        if (t.dwell >= 0 && t.s < r.stop + .2) { const d = r.stop - t.s; if (d < 30) want = Math.min(want, Math.max(.25, Math.sqrt(Math.max(0, d)) * 1.6)); if (d < .3) { if (!t.loading) { t.loading = true; t.dwell = t.bay ? 24 + rnd() * 22 : 40 + rnd() * 70 } } }
+        if (t.loading) { want = 0; t.dwell -= dt; if (t.dwell <= 0) { t.loading = false; t.dwell = -1; t.s = Math.max(t.s, r.stop + .25) } }
+        // (whoever is ahead: trucks, seen at their front, middle and back; after a long wait the one with the lower number goes)
+        const reach = 7 + t.v * 1.6
+        let by = false
+        for (const q of list) if (q !== t && !q.out && !(t.stuck > 14 && t.id < q.id)) { const c = Math.cos(q.h), s = Math.sin(q.h), ct = Math.cos(q.th), st = Math.sin(q.th); if (blocked(t, q.x + c * 8, q.z - s * 8, 1.2, reach) || blocked(t, q.x + c * 2, q.z - s * 2, 1.2, reach) || blocked(t, q.tx + ct * 6, q.tz - st * 6, 1.2, reach) || blocked(t, q.tx - ct * 1, q.tz + st * 1, 1.2, reach)) { by = true; break } }
+        const me = !!player && player.y < 3 && blocked(t, player.x, player.z, .7, reach)
+        if (by || me) want = 0
+        t.stuck = by && !t.loading ? t.stuck + dt : 0
+        t.honk = me && t.v < .3 ? (t.honk ?? 0) + dt : 0
+        t.brake = want < t.v - .2
+        t.v = want > t.v ? Math.min(want, t.v + 1.3 * dt) : Math.max(want, t.v - (by || me ? 7 : 3.4) * dt)
+        t.s += t.v * dt
+        if (t.s >= r.length - 14) { t.out = true; t.v = 0; t.wait = 20 + rnd() * 50; continue }
+        pose(t)
+      }
+      for (let i = 0; i < bars.length; i++) bars[i] = Math.max(0, Math.min(1, bars[i] + (up[i] ? .6 : -.45) * dt))
+    },
+    // out of the way: the walker's circle pushed clear of every truck, driving or parked, into p; true if it was
+    push(x, z, y, r, p) {
+      let hit = false
+      p.x = x; p.z = z
+      if (y > 3.6) return false
+      const box = (cx, cz, h, half, w) => {
+        const c = Math.cos(h), s = Math.sin(h), dx = p.x - cx, dz = p.z - cz, u = dx * c - dz * s, v = dx * s + dz * c
+        if (Math.abs(u) >= half + r || Math.abs(v) >= w + r) return
+        const a = half + r - Math.abs(u), e = w + r - Math.abs(v); hit = true
+        if (e < a) { const k = Math.sign(v || 1) * e; p.x += s * k; p.z += c * k } else { const k = Math.sign(u || 1) * a; p.x += c * k; p.z -= s * k }
+      }
+      for (const t of list) if (!t.out && Math.hypot(x - t.x, z - t.z) < 18) { box(t.x + Math.cos(t.h) * 6, t.z - Math.sin(t.h) * 6, t.h, 3.4, TRUCK.half); box(t.tx + Math.cos(t.th) * 5, t.tz - Math.sin(t.th) * 5, t.th, 7.2, TRUCK.half) }
+      for (const i of PARKED) { const l = LOTS[i]; if (Math.abs(x - l.x) < 4) box(l.x, (l.z0 + l.z1) / 2, Math.PI / 2, 9.4, TRUCK.half) }
+      return hit
+    },
+  }
+}

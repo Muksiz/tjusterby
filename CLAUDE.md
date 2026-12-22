@@ -15,6 +15,7 @@ Read the parts your task touches before you start:
   `src/world/` (map), the game state, and how the map, roads and traffic are drawn. Update it when the code's
   structure changes.
 - [docs/game-design.md](docs/game-design.md): how the game plays. Update it when gameplay changes.
+- [docs/story-mode.md](docs/story-mode.md): the story on `/story.html`: its plan, what is built and the first mission. Update it when the story changes.
 - [docs/optimisations_tricks.md](docs/optimisations_tricks.md): how to keep the frame rate up (main thread, three.js,
   GPU, data), and how to measure it. Read it before writing code that runs every frame or adds things to draw.
 
@@ -104,7 +105,7 @@ How to run and write them:
 - Keep tests fast and deterministic: pass a seeded `rnd` where the code takes one, and don't depend on timing.
 
 **Look at what you change.** `scripts/look.js` lets an agent stand anywhere in the 3D world, indoors too (the player's
-home and the simhall), and take pictures: use it as a feedback loop for anything that is seen. Take a picture, open the PNG
+home, the simhall and the refinery), and take pictures: use it as a feedback loop for anything that is seen. Take a picture, open the PNG
 with your image reading tool, change the code, take it again. It is not a Playwright test, so agents run it freely.
 
 - It needs no dev server: the first call starts its own from the checkout you are in, on a free port, and a headless
@@ -147,7 +148,7 @@ bun scripts/junctionreview.js [all]  # junction shape review table (docs/interse
 bun scripts/junctionplot.js K196 [radius] [out.svg]   # SVG plot of a junction; --tight [limit] lists tight kerb corners
 CHROMIUM=<path> node scripts/junctionshot.cjs K66 [--r 30] [--tilt 0] [--out shots] [--port 5173] [--phone]   # clean + debug-overlay pictures of a junction (dev server)
 bun scripts/look.js "Borgå" --stand --heading 200 --time evening   # look round the 3D world: a picture from anywhere (see Tests; --help)
-bun scripts/look.js --in home bed --around 4   # indoors: --in home or simhall, a spot or room by name; --in map goes out
+bun scripts/look.js --in home bed --around 4   # indoors: --in home, simhall or raffinaderi, a spot or room by name; --in map goes out
 bun run build                      # production build into dist/
 bun run build:editor               # static asset editor into dist-editor/ (scripts/pack-preview.js adds it as editor/)
 bun run preview                    # serve the build
@@ -160,6 +161,7 @@ bun scripts/osm-import.js [main|lovisa] [--refetch]   # rebuild scripts/osm-tile
 python3 scripts/m5audio.py ~/Downloads/bmw_m5_sound.m4a  # rebuild M5 audio with NumPy and FFmpeg
 python3 scripts/supraaudio.py ~/Downloads/supra_sound.m4a  # rebuild GR Supra audio with NumPy and FFmpeg
 bun scripts/moon.js <jpg>          # bake public/moon.webp from NASA's lunar colour map (docs/architecture.md)
+bun scripts/storyview.js                   # bake what the story (story.html) shows of the map into public/story/ (after the map changes; starts look.js's browser)
 bun scripts/rehouse.js                     # lay out the main map's houses and small roads again (no elevation model needed)
 bun scripts/rehouse.js --styles            # dress the existing plots by district and street again (scripts/worldmap/districts.js)
 bun scripts/reramp.js [main]               # rebuild only the motorway's ramps in public/map/<board>/roads.json

@@ -179,6 +179,20 @@ const FX = {
   shower() { const t = now(); noise({ type: 'highpass', f: 2400, a: .25, d: 6.4, vol: .06, t }); noise({ f: 900, q: .5, a: .25, d: 6.4, vol: .05, t }) },
   slide() { const t = now(); noise({ f: 500, to: 1900, q: .7, a: .5, d: 6.5, vol: .13, t }); noise({ type: 'lowpass', f: 380, a: .4, d: 6.5, vol: .12, t }) },
   locker() { const t = now(); noise({ type: 'lowpass', f: 1500, d: .06, vol: .16, t }); for (const [f, v] of [[420, .05], [910, .03], [1630, .02]]) tone(f, { t, d: .22, vol: v }); noise({ f: 3900, q: 4, d: .03, vol: .05, t: t + .1 }) },
+  // ----- the refinery (world/oilworld.js): shoes on steel grating, hands on rungs, a flare let loose, a truck's patience -----
+  grating() { const t = now(), f = rand(330, 470); tone(f, { to: f * .8, d: .09, vol: .03, t }); tone(f * 2.76, { d: .13, vol: .014, t }); noise({ f: rand(2300, 3300), q: 2.4, d: .05, vol: .04, t }) },
+  rung() { const t = now(), f = rand(520, 700); tone(f, { d: .16, vol: .035, t }); tone(f * 2.4, { d: .1, vol: .014, t }); noise({ type: 'lowpass', f: 900, d: .05, vol: .06, t }) },
+  grass() { const t = now(); noise({ f: rand(2600, 3800), q: .8, a: .02, d: .1, vol: .028, t }); noise({ type: 'lowpass', f: 320, d: .07, vol: .05, t }) },
+  flareUp() { const t = now(); noise({ type: 'lowpass', f: 130, to: 700, q: .8, a: 1.1, d: 8, vol: .5, t }); noise({ f: 900, to: 1600, q: .5, a: .8, d: 6, vol: .1, t }); for (let i = 0; i < 6; i++) tone(i % 2 ? 620 : 830, { type: 'square', t: t + i * .28, d: .24, vol: .022 }) },
+  coffee() { const t = now(); tone(110, { d: .5, vol: .06, t }); noise({ f: 1300, to: 700, q: 1.2, a: .3, d: 2.2, vol: .06, t: t + .5 }); drops(t + 2.6, 4, .02) },
+  // ----- the story (story/main.js): the computer's mail and keys, a text message, the camera, loudspeakers, a hall getting up -----
+  mail() { const t = now(); tone(784, { type: 'triangle', d: .22, vol: .1, t }); tone(1175, { type: 'triangle', d: .5, vol: .1, t: t + .13 }) },
+  key() { noise({ f: rand(2300, 3100), q: 2, d: .025, vol: .06 }) },
+  sms() { const t = now(); for (const k of [0, .16]) tone(1480, { type: 'square', d: .07, vol: .025, t: t + k }) },
+  shutter() { const t = now(); noise({ f: 3400, q: 1.5, d: .03, vol: .22, t }); noise({ f: 1900, q: 1.5, d: .05, vol: .18, t: t + .09 }) },
+  chime() { const t = now(), l = lowpass(1500);[659, 523, 587, 392].forEach((f, i) => tone(f, { type: 'triangle', d: 1.1, vol: .13, t: t + i * .42, out: l })) },
+  rise() { const t = now(); noise({ type: 'lowpass', f: 300, to: 900, a: .25, d: .9, vol: .5, t }); for (let i = 0; i < 90; i++) noise({ f: rand(900, 2300), q: 1.2, d: .035, vol: rand(.03, .09), t: t + 1.6 + i * .06 + Math.random() * .05 }) },
+  truckHorn() { const t = now(); for (const f of [185, 233]) tone(f, { type: 'sawtooth', a: .03, d: .7, vol: .05, t }) },
   win() { const t = now();[523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, { type: 'triangle', t: t + i * .14, d: i === 5 ? 1.2 : .25, vol: .12 })) },
 }
 // n drops falling on water, over a second or so
@@ -351,6 +365,13 @@ export function ambient(st, dt) {
     set(B.pool, .045 * (S.pool || 0) * dry); set(B.fall, .1 * (S.fall || 0) * (.12 + .88 * dry)); set(B.under, .4 * (S.under || 0))
     if (S.pool > .25 && dry && (dripIn -= dt) <= 0) { dripIn = rand(1.2, 5); drops(now(), 1, .02 * S.pool) }
   }
+  // the refinery: pumps and compressors humming through everything, the flares' torn roar, steam close by
+  if (S.plant && !B.plant) {
+    B.plant = bed(g => { const hum = gain(.5); wobble(hum.gain, .07, .12); for (const [f, v] of [[49.6, .5], [99.1, .3], [148, .12], [297, .03]]) { const o = ctx.createOscillator(); o.frequency.value = f; o.connect(gain(v)).connect(hum); o.start() } hum.connect(g); loop(brownBuf).connect(filter('lowpass', 260)).connect(gain(.9)).connect(g); loop(noiseBuf).connect(filter('bandpass', 1150, .6)).connect(gain(.1)).connect(g) })
+    B.flare = bed(g => { const roar = gain(.8), l = filter('lowpass', 300, .8); wobble(roar.gain, .7, .22); wobble(roar.gain, 2.3, .12); wobble(l.frequency, .31, 90); loop(brownBuf).connect(l).connect(roar).connect(g) })
+    B.hiss = bed(g => { loop(noiseBuf).connect(filter('highpass', 3200)).connect(gain(.6)).connect(g); loop(noiseBuf).connect(filter('bandpass', 1900, .8)).connect(gain(.3)).connect(g) })
+  }
+  if (B.plant) { set(B.plant, .075 * (S.plant || 0)); set(B.flare, .5 * (S.flare || 0)); set(B.hiss, .07 * (S.hiss || 0)) }
   // the sea freezes in winter
   set(B.sea, .12 * S.sea * summer, P.sea)
   set(B.gulls, Math.min(1, S.sea * 1.6) * day * summer, P.sea)

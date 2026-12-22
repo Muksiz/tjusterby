@@ -3,6 +3,7 @@
 // rest and what it holds on the GPU is let go of, and the place's module is imported, built and disposed of again on the
 // way out. No DOM, no three.js: index.js gives the switch its steps (tests/fpplaces.test.js).
 import { bathDoor, bathEntryAt, bathExitPose } from './bathentry.js'
+import { oilDoor, oilEntryAt, oilExitPose } from './oilentry.js'
 import { homeEntryAt, playerHomeExitPose, homeLocalToWorld, PLAYER_HOME } from './playerhome.js'
 
 // Each place: where its way in is on the main map (at, with reach: a cheap distance check before entryAt is asked),
@@ -33,6 +34,18 @@ export const PLACES = {
     entryAt: bathEntryAt,
     exitPose: bathExitPose,
     load: () => import('./bathworld.js').then(m => m.buildBathWorld),
+  },
+  // Sköldvik's refinery: through its main gate, always night inside.
+  raffinaderi: {
+    at: oilDoor(),
+    reach: 20,
+    pick: 'refinery',
+    prompt: 'Gå in på raffinaderiet',
+    entering: 'Går in på Sköldviks raffinaderi…',
+    leaving: 'Går ut till Sköldvik…',
+    entryAt: oilEntryAt,
+    exitPose: oilExitPose,
+    load: () => import('./oilworld.js').then(m => m.buildOilWorld),
   },
 }
 

@@ -36,7 +36,9 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
 // URL (the Utvecklarläge switch in Inställningar adds or removes ?dev and reloads into the other save)
 const PREFS = 'tjusterby-3d-prefs'
 const DEV = new URLSearchParams(location.search).has('dev')
-const SAVE = DEV ? 'tjusterby-idle-dev' : 'tjusterby-idle'
+// ?story: run by the computer in the story (story.html, src/story/computer.js), in a frame, with a save of its own
+const STORY = new URLSearchParams(location.search).has('story')
+const SAVE = (STORY ? 'tjusterby-story-idle' : 'tjusterby-idle') + (DEV ? '-dev' : '')
 const JED_PAGE = new URLSearchParams(location.search).get('korsningar')
 // (the map check's page, src/mapcheck.js: the map as it is, none of the player's roads on it, on a clear summer's day)
 const CHECK_PAGE = DEV && new URLSearchParams(location.search).has('karta')
@@ -558,6 +560,7 @@ function tip(kind, h) {
     case 'biltema': return `<b>Biltema</b>I Kungsporten. Dumperförarnas kaffe${shift()}`
     case 'schakt': return `<b>Box Schakt</b>${S.own.grav} grävmaskiner · +${eur(unitRate(S, 'grav') * incomeFactor(S))}/s var${S.done.p_kross ? '<br>Med egen bergkross' : ''}`
     case 'rink': return '<b>Hinthaaran Junnut</b>Hockeylaget med din logga på tröjan'
+    case 'refinery': return '<b>Sköldviks raffinaderi</b>Nattskiftet pågår, dygnet runt<i>Klicka eller gå fram till grinden för att stiga in</i>'
     case 'swim': return `<b>Simhallen</b>${S.done.p_varme ? '31 grader, uppvärmd av servrarna' : 'Borgå simhall, större än den ser ut'}<i>Klicka eller gå fram till dörren för att stiga in</i>`
     case 'football': return '<b>Tolkis bollplaner</b>På sommaren spelar byn fotboll här. På vintern ligger snön orörd'
     case 'station': return '<b>Tjusterby C</b>23 minuter till Helsingfors'
@@ -1732,6 +1735,18 @@ setInterval(() => {
 }, 100)
 setInterval(save, 2000)
 document.addEventListener('visibilitychange', () => { last = performance.now(); if (document.hidden) save() })
+
+// In the story's computer the game rests while another tab is looked at or the player is up and about: nothing is drawn or
+// heard, but the business goes on
+if (STORY) {
+  let resting = false
+  const rest = () => { if (world) world.paused = resting; if (resting) { setVolume({ master: 0 }); save() } else setVols() }
+  addEventListener('message', e => {
+    if (e.origin !== location.origin || e.source !== parent || !['rest', 'wake'].includes(e.data?.story)) return
+    resting = e.data.story === 'rest'; rest()
+  })
+  addEventListener('pagehide', save)
+}
 
 // ---------- start ----------
 if (DEV) { devFill(S); document.title += ' · DEV' }
