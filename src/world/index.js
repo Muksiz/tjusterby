@@ -903,7 +903,7 @@ export async function createWorld(container, hooks, opts = {}) {
     // the E18 tractor blockade: have a look when it starts (where the board has it, sites.js)
     if (G.blockade && !state.blockade && G.animate && !reduce) { const [x, z] = oldAt(268, 322); flyMain(view(x, z, 170, .9, .35), 2.4) }
     state.blockade = G.blockade
-    if (G.police && !state.police && G.animate) look(SITES.manor[0] - 6, SITES.manor[1] + 10, 120)
+    if (G.police && !state.police && G.animate) look(SITES.manor[0] + 4, SITES.manor[1] + 8, 120)
     state.police = G.police
     // (each skyscraper watched as it goes up: the view raised and looking more from the side, to see the tower)
     if ((G.krep || 0) > (state.krep || 0) && G.animate && !reduce) { const v = view(KREPPELBY[0], KREPPELBY[1], 330, 1.08, 0); v.target[1] += 28; flyMain(v, 2.6) }
