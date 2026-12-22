@@ -35,6 +35,7 @@ The first level as built does not play well, and its premise (happy workers, and
 - She has heard from a whistleblower at Näste that they are doing it again, this time loading onto Eagle S.
 - The player goes to Sköldvik to snoop and find out.
 - The way in is a pretty big hole in the fence at the old corner. By day, workers stand outside it smoking, and the player cannot walk through them. The player gets in at night.
+- Finding the way inside, without arrows or markers (ideas, not decided). Suggested together: Eagle S's lights and cranes above the tanks as a compass, drums clanging louder the closer one gets, and a forklift's orange beacon to follow at a distance, past the storage hall where the drums come from. Others: the whistleblower's chalk crosses on the pipes, spilled powder and tyre tracks towards the jetty, a hand-drawn map left just inside the hole.
 
 The 1975 events are real; the new plot is invented, and the game calls the company Näste. The rest of this section describes the level as it is built now.
 
