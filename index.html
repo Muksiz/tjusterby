@@ -277,11 +277,27 @@
 <div class="fps speed" id="speed" aria-hidden="true" hidden></div>
 <div class="fps" id="fps" aria-hidden="true" hidden></div>
 <div class="ov" id="ov" hidden></div>
+<!-- the map check (src/mapcheck.js): its own page in developer mode, index.html?dev&karta -->
+<dialog class="jed mck" id="mckdlg" aria-labelledby="mckh">
+  <header><h2 id="mckh">Kartgenomgång</h2><span class="jename" id="mckdone"></span><a class="jepage" id="mckback" href="?dev">Till spelet</a></header>
+  <div class="jerow jenav"><button type="button" id="mckprev" aria-label="Föregående ruta">‹</button><strong id="mckname">–</strong><button type="button" id="mcknext" aria-label="Nästa ruta">›</button><button type="button" id="mckview">Visa hela rutan</button></div>
+  <div class="jerow"><button type="button" id="mckok" class="jemain">Klar, nästa ruta</button><button type="button" id="mckbad">Har problem, nästa</button><button type="button" id="mckreset">Inte kollad</button></div>
+  <div class="mckmap" id="mckmap"></div>
+  <p class="jenote mckkey"><i class="ok"></i> klar <i class="fel"></i> har problem <i></i> inte kollad. Klicka på en ruta för att gå dit.</p>
+  <div class="jerow jemode" role="group" aria-label="Vad musen gör på kartan"><button type="button" data-mc="" aria-pressed="true">Kamera</button><button type="button" data-mc="mark" aria-pressed="false">Märk problem</button><button type="button" data-mc="roads" aria-pressed="false">Vägar</button><button type="button" data-mc="height" aria-pressed="false">Höjd</button><button type="button" data-mc="remove" aria-pressed="false">Ta bort</button><button type="button" data-mc="houses" aria-pressed="false">Hus</button><button type="button" id="mckundo" disabled>Ångra</button></div>
+  <p class="jenote" id="mckhelp"></p>
+  <label class="jerow"><input type="checkbox" id="mcktrees" checked> Visa träd</label>
+  <h3 id="mckmarksh">Märkta problem</h3>
+  <ol class="mckmarks" id="mckmarks"></ol>
+  <div class="jerow"><button type="button" id="mckcopy" class="jemain">Kopiera till Claude</button><button type="button" id="mckdl">Ladda ner</button></div>
+  <p class="jemsg" id="mckmsg" role="status"></p>
+  <textarea id="mckjson" rows="4" readonly hidden aria-label="Genomgången som text"></textarea>
+</dialog>
 <!-- the junction editor (src/junctionedit.js): developer mode's debug tools only -->
 <dialog class="jed" id="jedlg" aria-labelledby="jedh">
   <header><h2 id="jedh">Korsningsverktyg</h2><span class="jename" id="jename"></span><button class="x" type="button" id="jeclose" aria-label="Stäng"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></header>
   <div class="jerow jenav"><button type="button" id="jeprev" aria-label="Föregående korsning">‹</button><select id="jelist" aria-label="Korsning"></select><button type="button" id="jenext" aria-label="Nästa korsning">›</button><a class="jepage" id="jepage" href="?dev&amp;korsningar">Egen sida</a><a class="jepage" id="jeback" href="?dev" hidden>Till spelet</a></div>
-  <div class="jerow jemode" role="group" aria-label="Vad musen gör på kartan"><button type="button" data-me="" aria-pressed="true">Kamera</button><button type="button" data-me="roads" aria-pressed="false">Vägar</button><button type="button" data-me="houses" aria-pressed="false">Hus</button><button type="button" id="meundo" disabled>Ångra</button></div>
+  <div class="jerow jemode" role="group" aria-label="Vad musen gör på kartan"><button type="button" data-me="" aria-pressed="true">Kamera</button><button type="button" data-me="roads" aria-pressed="false">Vägar</button><button type="button" data-me="height" aria-pressed="false">Höjd</button><button type="button" data-me="remove" aria-pressed="false">Ta bort</button><button type="button" data-me="houses" aria-pressed="false">Hus</button><button type="button" id="meundo" disabled>Ångra</button></div>
   <div class="jerow" id="meroadrow" hidden><button type="button" id="meadd" aria-pressed="false">Lägg till punkt</button><span class="jenote">eller Shift+klick på en väg</span></div>
   <p class="jenote" id="mehelp">Kamera: kartan rör sig som vanligt.</p>
   <div class="jerow"><button type="button" id="mesave" class="jemain" disabled>Spara kartan</button><span class="jenote" id="mecount"></span></div>
@@ -329,10 +345,11 @@
     <fieldset id="toolset" hidden>
       <legend>Verktyg</legend>
       <div class="toolbtns">
+        <button class="sbtn plain" type="button" id="setmcheck">Kartgenomgång</button>
         <button class="sbtn plain" type="button" id="setjpage">Korsningar</button>
         <button class="sbtn plain" type="button" id="setasset">Modeller</button>
       </div>
-      <p class="snote" id="toolnote">Korsningsverktyget och modellredigeraren, var på sin egen sida.</p>
+      <p class="snote" id="toolnote">Kartgenomgången, korsningsverktyget och modellredigeraren, var på sin egen sida.</p>
     </fieldset>
     <fieldset class="themes" aria-label="Färgtema">
       <label class="th"><input type="radio" name="theme" value="green"><span class="sw green" aria-hidden="true"><i class="m"></i><i class="p"></i><i class="a"></i><i class="b"></i><i class="c"></i></span><b>Tallgrön</b></label>

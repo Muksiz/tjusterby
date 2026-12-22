@@ -17,9 +17,11 @@ import { joinEdits } from './world/mapedit.js'
 const STEP = 1   // how far one press of an arrow moves the junction
 // the map editor's edits kept in the browser until saved (main.js passes them to the world at load)
 export const MAP_EDITS = 'tjusterby-mapedits'
-const HELP = {
+export const HELP = {
   '': 'Kamera: kartan rör sig som vanligt.',
-  roads: 'Vägar: dra en korsning eller ett vägslut för att flytta den. Dra en kurvas cyan punkt i en korsning för att runda den mer eller mindre. Dra en gul punkt för att forma vägen mellan punkterna bredvid, eller dra var som helst på vägen, även dess kant, för att böja den: båda kanterna följer med. Ctrl+Z ångrar.',
+  height: 'Höjd: dra en väg eller korsning uppåt eller nedåt på skärmen. Högt över marken blir vägen en bro. Luta vyn med höger musknapp för att se höjden. Ctrl+Z ångrar.',
+  remove: 'Ta bort: klicka på en väg eller småväg för att ta bort den. Ctrl+Z ångrar.',
+  roads: 'Vägar: dra en korsning eller ett vägslut för att flytta den. Dra en kurvas cyan punkt i en korsning för att runda den mer eller mindre. Dra en gul punkt för att forma vägen mellan punkterna bredvid, eller dra var som helst på vägen, även dess kant, för att böja den: båda kanterna följer med. Småvägar går också att dra, och deras ändar att flytta fram till en annan väg. Ctrl+Z ångrar.',
   houses: 'Hus: håll och dra ett hus för att flytta det. Hjulet eller Q/E vrider det, Delete tar bort det. Ctrl+Z ångrar.',
 }
 
@@ -136,10 +138,10 @@ export function junctionEditor({ $, world, dev }) {
   $('#jeclose').addEventListener('click', () => { world()?.mapEditMode?.(null); dlg.close() })
   // ----- the map editor -----
   const mapCount = () => {
-    const l = world()?.mapEditsLocal?.()?.main ?? { roads: [], houses: [] }, n = l.roads.length + l.houses.length
+    const l = world()?.mapEditsLocal?.()?.main ?? { roads: [], houses: [], lanes: [] }, n = l.roads.length + l.houses.length + l.lanes.length
     $('#mecount').textContent = n ? `${n} ändringar inte sparade i filen` : ''
     $('#mesave').disabled = !n
-    $('#meundo').disabled = !n
+    $('#meundo').disabled = !world()?.mapEditUndoable?.()
   }
   function mapMode(m) {
     if (!world()?.mapEditMode?.(m)) { say('Kartredigeraren finns bara på huvudkartan.'); return }
