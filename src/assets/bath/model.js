@@ -6,7 +6,7 @@ import { POOLS, ROOMS, ROOM_IDS } from '../../world/bathplan.js'
 import { LAYER, Mesher, probeCoords } from './kit.js'
 import { buildShell } from './shell.js'
 import { buildFittings } from './fittings.js'
-import { furnish } from './furniture.js'
+import { furnish, myDoor } from './furniture.js'
 import { plantUp } from './tropic.js'
 import { aeroExtras } from './aero.js'
 import { jungleExtras } from './jungle.js'
@@ -26,6 +26,15 @@ export function* buildModel(S, { water = null, low = false } = {}) {
     plantUp(m, id, low)
     if (id === 'aero') { const a = aeroExtras(S); for (const o of a.objects) { o.name ||= 'aero-own'; group.add(o) } extra.update = a.update; extra.dispose = a.dispose }
     if (id === 'djungel') { const a = jungleExtras(S); for (const o of a.objects) { o.name ||= 'jungle-own'; group.add(o) } extra.update = a.update; extra.dispose = a.dispose }
+    if (id.endsWith('Omk')) { // the player's own locker: its door swings on its hinge
+      const { geos, hinge } = myDoor(id), door = new THREE.Group()
+      door.name = `${id}-door`; door.position.copy(hinge)
+      for (const [k, g] of Object.entries(geos)) { g.translate(-hinge.x, -hinge.y, -hinge.z); const o = new THREE.Mesh(g, mats[k]); o.receiveShadow = true; door.add(o) }
+      group.add(door)
+      let open = 0, to = 0
+      extra.locker = { toggle: () => { to = to ? 0 : 1 }, get open() { return open } }
+      extra.update = (_, dt) => { if (open === to) return; open += (to - open) * Math.min(1, dt * 5); if (Math.abs(to - open) < .002) open = to; door.rotation.y = -1.95 * open }
+    }
     const geos = m.finish(), meshes = {}
     for (const [k, g] of Object.entries(geos)) {
       const mesh = new THREE.Mesh(g, mats[k])

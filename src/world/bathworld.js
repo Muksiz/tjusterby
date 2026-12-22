@@ -366,10 +366,13 @@ export async function buildBathWorld({ el, keys, lock = null, renderer = null, s
   }
 
   // what is heard: the hall's own din is a bed of its own (main.js, sound.js pool); from outside a little weather
-  const scape = { sea: 0, leaves: 0, crickets: 0, road: 0, dc: 0, gulls: 0, birds: 0, owls: 0, pan: 0, night: 0, winter: 0, rain: 0, thunder: 0, autumn: 0, pool: 0, under: 0 }
+  const scape = { sea: 0, leaves: 0, crickets: 0, road: 0, dc: 0, gulls: 0, birds: 0, owls: 0, pan: 0, night: 0, winter: 0, rain: 0, thunder: 0, autumn: 0, near: 1, inside: 1, pool: 0, fall: 0, under: 0 }
   function hear(eye, { night = 0, winter: w = 0, weather = null } = {}) {
     const id = roomAt(eye.x, eye.z, eye.y - 1)?.id, r = ROOMS[id] ?? ROOMS.aula, wet = POOLS.some(p => p.room === r.id)
     scape.pool = r.id === 'hall' ? 1 : wet ? .55 : /Bastu|Omk|gang/.test(r.id) ? .12 : .3
+    // (the falls: louder the nearer)
+    let fall = 0; for (const f of falls) if (f[0] === r.id) fall = Math.max(fall, 1 / (1 + Math.hypot(f[1] - eye.x, f[2] - eye.z) * .16))
+    scape.fall = fall
     scape.under = me.under ? 1 : 0; scape.night = night; scape.winter = w
     scape.rain = (weather?.rain ?? 0) * (r.custom === 'glasshouse' ? .8 : .3); scape.thunder = (weather?.thunder ?? 0) * .5; scape.birds = r.id === 'vinter' ? .4 : r.id === 'djungel' ? 1 : 0
     return scape

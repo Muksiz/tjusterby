@@ -159,7 +159,7 @@ function buildPool(m, p) {
   const curb = K.curb, atWall = (x, z) => Math.abs(x - box[0]) < .02 || Math.abs(x - box[1]) < .02 || Math.abs(z - box[2]) < .02 || Math.abs(z - box[3]) < .02
   const skip = (x, z) => atWall(x, z) || !!open?.(x, z) || p.brink === 'n' && z < p.bounds.z0 + .01 || p.slope && depthOn(p.slope.pts, axis ? z : x) < .06
   const lip = (o, s) => {
-    const a = grow(o, .0 * s), b = grow(o, .012 * s), c = grow(o, .035 * s)
+    const a = grow(o, 0), b = grow(o, .012 * s), c = grow(o, .035 * s)
     const strip = (P, y0, Q, y1) => { const N = P.length; let u = 0; for (let i = 0; i < N; i++) { const j = (i + 1) % N, l = Math.hypot(P[j][0] - P[i][0], P[j][1] - P[i][1]); if (!skip((P[i][0] + P[j][0]) / 2, (P[i][1] + P[j][1]) / 2)) { const q = [[P[i][0], y0, P[i][1]], [Q[i][0], y1, Q[i][1]], [Q[j][0], y1, Q[j][1]], [P[j][0], y0, P[j][1]]]; m.quad(...(s > 0 ? q : [q[1], q[0], q[3], q[2]]), curb, { ground: true, uv: s > 0 ? [[u, 0], [u, .02], [u + l, .02], [u + l, 0]] : [[u, .02], [u, 0], [u + l, 0], [u + l, .02]] }) } u += l } }
     strip(a, y, b, y + .016); strip(b, y + .016, c, y + .022)
     if (s > 0) rim(m, c, .27, y + .022, curb, { box: deckBox, skip }); else rim(m, grow(c, -.27), .27, y + .022, curb, { skip })
@@ -294,7 +294,7 @@ function hallRoof(m, r, K) {
       const lo = [V(d, -1), V(c, -1), V(c, 1), V(d, 1)]; m.quad(...(s < 0 ? lo : [lo[1], lo[0], lo[3], lo[2]]), S, { uv: [uv(i, 0), uv(i + 1, 0), uv(i + 1, .4), uv(i, .4)] })
     }
     const foot = pts[0]
-    if (s < 0 || true) m.add(bevel(.38, .5, .7, .01), 0x3c4346, { x, y: foot[1] - .9, z: e - s * .36 }, 'plain', { rough: .5 })
+    m.add(bevel(.38, .5, .7, .01), 0x3c4346, { x, y: foot[1] - .9, z: e - s * .36 }, 'plain', { rough: .5 })
   }
   m.add(bevel(x1 - x0, .7, .3, .02), PINE, { x: 0, y: C - .85, z: mid }, 'wood', { grain: 'x', rough: .42 })
   for (const s of [-1, 1]) for (const t of [.27, .67]) { const z = (s < 0 ? z0 : z1) + (mid - (s < 0 ? z0 : z1)) * t; m.add(bevel(x1 - x0, .34, .2, .01), PINE, { x: 0, y: H + (C - H) * t - .42, z }, 'wood', { grain: 'x', rough: .42 }) }

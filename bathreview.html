@@ -16,9 +16,10 @@ const world = await buildBathWorld({ el: renderer.domElement, keys: window.keys 
 const { daylight } = await import('./src/world/sky.js')
 window.built = Math.round(performance.now() - t0)
 let clock = 3
-window.shoot = async ({ x, y = 0, z, yaw = 0, pitch = 0, tod = .5, under = 0, sit = null, weather = null, winter = 0, frames = 3, fov = 70 }) => {
+window.shoot = async ({ x, y = 0, z, yaw = 0, pitch = 0, tod = .5, under = 0, sit = null, act = false, weather = null, winter = 0, frames = 3, fov = 70 }) => {
   camera.fov = fov; world.look(x, z, yaw, pitch, y)
   if (sit) world.sit(sit)
+  if (act) { world.interact(); frames = Math.max(frames, 14) }
   const day = daylight(tod), cond = { tod, night: day.night, twilight: day.twilight, sun: day.dir, weather: weather ?? { mode: 'clear', cloud: 0 }, winterK: winter }
   if (under) { keys.crouch = true; for (let i = 0; i < 60; i++) world.update(clock += .03, .03, camera, cond); keys.crouch = false }
   // (a WebGPU canvas on a software driver loses the device: nothing is drawn to it there, picture() draws to a target)

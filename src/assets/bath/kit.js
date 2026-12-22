@@ -230,7 +230,7 @@ export function wall(m, f, y0, top, bands, openings, { flip = false, cuts = [] }
   const T = typeof top === 'function' ? top : () => top, us = [...new Set([f.a, f.b, ...cuts, ...openings.flatMap(archCuts)])].filter(u => u >= f.a - 1e-6 && u <= f.b + 1e-6).sort((a, b) => a - b)
   const P = (u, y) => f.at === 'x' ? [f.c, y, u] : [u, y, f.c]
   // (which way round a face looks into the room)
-  const turn = (f.at === 'z') === (f.out < 0) !== flip
+  const turn = ((f.at === 'z') === (f.out < 0)) !== flip
   for (let i = 0; i + 1 < us.length; i++) {
     const a = us[i], b = us[i + 1], mid = (a + b) / 2
     if (b - a < 1e-5) continue

@@ -9,6 +9,7 @@ export const VIEWS = {
   'aula-view': { room: 'aula', x: 9, y: UP, z: 1.6, yaw: N + .35, pitch: -.18 },
   'gang': { room: 'gang', x: -8, y: UP, z: 25.6, yaw: W },
   'domk': { room: 'dOmk', x: -13, y: UP, z: 21.6, yaw: W - .45, pitch: -.05 },
+  'skap': { room: 'dOmk', x: -18.6, y: UP, z: 16.9, yaw: W, pitch: -.12, act: true },
   'homk': { room: 'hOmk', x: -43.4, y: UP, z: 21.6, yaw: E + .45, pitch: -.05 },
   'ddusch': { room: 'dDusch', x: -14.8, y: UP, z: 10.4, yaw: N + .45, pitch: -.05 },
   'hdusch': { room: 'hDusch', x: -41.6, y: UP, z: 10.4, yaw: N - .45, pitch: -.05 },

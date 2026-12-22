@@ -92,7 +92,7 @@ import { seaSdf, harbour, fishSpot } from './sea.js'
 import { levelPads, padsOf } from './level.js'
 import { homesteadPads, paintHomestead } from './homestead.js'
 import { playerHomePads, paintPlayerHome, playerHomeSolids } from './playerhome.js'
-import { PLACES, placeAt, placeOfKind, createPlaceSwitch } from './fpplaces.js'
+import { PLACES, placeAt, placeOfKind, placeOpen, createPlaceSwitch } from './fpplaces.js'
 import { createMouseLock } from './mouselock.js'
 import { buildPlayerHomeExterior } from '../assets/buildings/playerHomeExterior.js'
 import { layAll, parksOn, onLots, tuckRingArms } from './lots.js'
@@ -1807,7 +1807,8 @@ export async function createWorld(container, hooks, opts = {}) {
       await warm(p.scene, p.scene)
     },
     show() { /* drawn by placeFrame from the switch's phase 'place' on */ },
-    hide() {
+    hide(p) {
+      p.leave?.(camera)
       placeBudget = null
       hooks.onPlaceState?.(null)
     },
@@ -1832,7 +1833,7 @@ export async function createWorld(container, hooks, opts = {}) {
     failed(err) { console.error(err); hooks.onPlaceError?.() },
   })
   function enterPlace(id) {
-    if (!id || travelling || (where !== 'main' && !fpPlaces.inside)) return Promise.resolve(false)
+    if (!id || !placeOpen(id, lastG) || travelling || (where !== 'main' && !fpPlaces.inside)) return Promise.resolve(false)
     return fpPlaces.enter(id)
   }
   const leavePlace = (walk = true) => fpPlaces.leave(walk)
@@ -1845,7 +1846,7 @@ export async function createWorld(container, hooks, opts = {}) {
   function placeDoor(dt) {
     if (where !== 'main' || !fp.active || fp.mode !== 'walk' || travelling || fpPlaces.busy) { promptPlace(null); return }
     if (placeCooldown > 0) placeCooldown = Math.max(0, placeCooldown - dt)
-    const at = placeAt(fp.body.x, fp.body.z)
+    const at = placeAt(fp.body.x, fp.body.z, PLACES, lastG)
     if (at?.enter && placeCooldown <= 0) { promptPlace(null); enterPlace(at.id) } else promptPlace(at?.near ? at.id : null)
   }
   // a frame in a place: the hour, the season and the weather go on outside, and light it

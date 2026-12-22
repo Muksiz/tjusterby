@@ -311,14 +311,13 @@ const HALF = Math.PI / 2
   for (const [who, X, s] of [['d', -27.6, 1], ['h', -28.9, -1]]) {
     const O = who + 'Omk', D = who + 'Dusch', B = who + 'Bastu', A = who + 'Anga', x = o => X + s * o
     put(O, 'lockers', x(.28), 16.8, s * HALF, { w: 7.2, d: .52, single: true })
-    for (const o of [3.6, 7.2, 16.4]) put(O, 'lockers', x(o), 16.8, s * HALF, { w: 7.2, d: 1.04 })
+    for (const o of [3.6, 7.2, 16.4]) put(O, 'lockers', x(o), 16.8, s * HALF, { w: 7.2, d: 1.04, mine: o === 7.2 })
     put(O, 'lockers', x(20.32), 16.8, -s * HALF, { w: 7.2, d: .52, single: true })
     for (const o of [1.85, 5.4, 18.4]) for (const z of [15, 18.6]) put(O, 'bench', x(o), z, HALF, { w: 2.6, d: .4 })
     put(O, 'screen', x(10.6), 21.2, 0, { w: 3.6, d: .16 })
     put(O, 'vanity', x(9.2), 12.34, 0, { w: 4.6, d: .62 })
     put(O, 'vanity', x(4.2), 12.34, 0, { w: 3.6, d: .62 })
     put(O, 'mirrorwall', x(18.6), 12.06, 0, { w: 3, d: .1 })
-    put(O, 'openlocker', x(11.4), 16.8, 0, { free: true })
     put(O, 'swimdryer', x(16), 12.3, 0, { w: .5, d: .45 }); put(O, 'bin', x(6.6), 12.5); put(O, 'pot', x(12), 22.4, 0, { s: .75 })
     // the showers: rows along both long walls and either side of two walls standing in the room
     for (const o of [9.6, 16.6]) {
@@ -429,7 +428,7 @@ for (const [id, room, X, s] of [['dbastu', 'dBastu', -27.6, 1], ['hbastu', 'hBas
 sit('danga', 'dAnga', -26, 2.7, [-26.7, UP + 1.3, 2.7], -HALF, 'Sätt dig i ångan', 'Ångbastun: 45 grader och hundra procents luftfuktighet', 1.6)
 sit('hanga', 'hAnga', -30.5, 2.7, [-29.8, UP + 1.3, 2.7], HALF, 'Sätt dig i ångan', 'Ångbastun: 45 grader och hundra procents luftfuktighet', 1.6)
 sit('grotta', 'grotta', -39.6, 11.2, [-45.4, .2, 11.2], -HALF, 'Sjunk ner i värmen', 'Värmegrottan: 38 grader, uppvärmd av servrarna', 3.4, .03)
-for (const it of ITEMS) if (/lounger$/.test(it.kind)) {
+for (const it of ITEMS) if (it.kind.endsWith('lounger')) {
   const y = it.y ?? 0, s = Math.sin(it.ry), c = Math.cos(it.ry)
   sit(`vila${SIT.length}`, it.room, it.x, it.z, [it.x + s * .42, y + .95, it.z + c * .42], it.ry, 'Lägg dig i solstolen', 'Solstolen: ingen har lagt sin handduk här', 1.25, .06)
 }
@@ -437,8 +436,8 @@ export const SPOTS = [
   ...SIT,
   { id: 'dloyly', kind: 'loyly', room: 'dBastu', x: -23.2, z: 8.6, r: 1.15, label: 'Kasta bad' },
   { id: 'hloyly', kind: 'loyly', room: 'hBastu', x: -33.3, z: 8.6, r: 1.15, label: 'Kasta bad' },
-  { id: 'dskap', kind: 'locker', room: 'dOmk', x: -16.2, z: 16.8, r: 1.2, label: 'Ditt skåp' },
-  { id: 'hskap', kind: 'locker', room: 'hOmk', x: -40.3, z: 16.8, r: 1.2, label: 'Ditt skåp' },
+  { id: 'dskap', kind: 'locker', room: 'dOmk', x: -19, z: 16.6, r: 1.1, label: 'Ditt skåp' },
+  { id: 'hskap', kind: 'locker', room: 'hOmk', x: -37.5, z: 17, r: 1.1, label: 'Ditt skåp' },
   { id: 'rutsch', kind: 'slide', room: 'manet', x: 84.6, z: 6.7, y: 7.6, r: 1.5, label: 'Åk rutschkanan' },
   ...ITEMS.filter(i => i.kind === 'shower').map((s, i) => ({ id: `dusch${i}`, kind: 'shower', room: s.room, x: s.x + Math.sin(s.ry) * .55, z: s.z + Math.cos(s.ry) * .55, hx: s.x + Math.sin(s.ry) * .36, hz: s.z + Math.cos(s.ry) * .36, r: .75, label: 'Duscha' })),
   { id: 'exit', kind: 'exit', room: 'aula', x: 17, z: 27.2, r: 2.3, label: 'Gå ut till Borgå' },

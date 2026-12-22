@@ -4,6 +4,7 @@
 import * as THREE from 'three/webgpu'
 import { ITEMS, ROOMS } from '../../world/bathplan.js'
 import { rng } from '../../world/geo.js'
+import { Mesher } from './kit.js'
 import { bevel, cloth, drum, orb, pillow, pipe, pot, ring, rod, slab, soft, turned } from '../home/pieces.js'
 import { AERO, buildAero } from './aero.js'
 import { JUNGLE, buildJungle } from './jungle.js'
@@ -50,9 +51,14 @@ function lockers(m, it) {
   const { w, d, single } = it, men = it.room[0] === 'h', wide = .4, n = Math.round(w / wide), H = 1.92, C = men ? [0x7fb0ba, 0x6ea3ae] : [0xe6b39b, 0xdca48b], deep = single ? d : d / 2, r = rng(Math.round(it.x * 13))
   for (const s of single ? [1] : [1, -1]) m.at(0, 0, 0, s > 0 ? 0 : Math.PI, () => {
     const z = single ? 0 : deep / 2, f = z + deep / 2 - .02
-    m.add(bevel(w, .12, deep - .1, .006), 0x5b6265, { z: z - .03 }, P); m.add(slab(w, H - .12, deep - .03), 0xe9ebe8, { y: .12, z: z - .015 }, 'sheet'); m.add(bevel(w + .02, .03, deep + .01, .006), OAK, { y: H, z }, W)
-    for (let i = 0; i < n; i++) for (const [y0, h] of i % 5 === 3 ? [[.14, 1.74]] : [[.14, .86], [1.02, .86]]) {
-      const x = -w / 2 + wide * (i + .5), ajar = r() < .1 && !(it.mine && i === 9), c = C[(i + (y0 > 1 ? 1 : 0)) % 2]
+    m.add(bevel(w, .12, deep - .1, .006), 0x5b6265, { z: z - .03 }, P); const mine = it.mine && s > 0, own = i => mine && i === MINE
+    if (mine) { // (the player's own stands apart from the row's steel: a hollow with what they came with in it)
+      const a = -w / 2 + wide * MINE, b = a + wide
+      for (const [p, q] of [[-w / 2, a], [b, w / 2]]) m.add(slab(q - p, H - .12, deep - .03), 0xe9ebe8, { x: (p + q) / 2, y: .12, z: z - .015 }, 'sheet')
+      m.at((a + b) / 2, 0, z, 0, () => myThings(m, wide, deep, H))
+    } else m.add(slab(w, H - .12, deep - .03), 0xe9ebe8, { y: .12, z: z - .015 }, 'sheet'); m.add(bevel(w + .02, .03, deep + .01, .006), OAK, { y: H, z }, W)
+    for (let i = 0; i < n; i++) for (const [y0, h] of own(i) ? [] : i % 5 === 3 ? [[.14, 1.74]] : [[.14, .86], [1.02, .86]]) {
+      const x = -w / 2 + wide * (i + .5), ajar = r() < .1, c = C[(i + (y0 > 1 ? 1 : 0)) % 2]
       m.at(x - wide / 2 + .012, 0, f, ajar ? -r.range(.5, 1.5) : 0, () => {
         m.add(bevel(wide - .018, h, .02, .004), c, { x: wide / 2 - .012, y: y0, z: .006 }, 'sheet', { rough: .35 })
         for (let k = 0; k < 4; k++) m.add(slab(.12, .006, .003), 0x3a4246, { x: wide / 2 - .012, y: y0 + h - .07 - k * .016, z: .0165 })
@@ -62,6 +68,31 @@ function lockers(m, it) {
       if (ajar) m.add(slab(wide - .03, h - .02, .004), 0x3c4447, { x, y: y0 + .01, z: f - .004 }, P)
     }
   })
+}
+const MINE = 9
+// in the player's own locker: a coat on its hook, a bag, shoes, a folded towel and a cap on the shelf
+function myThings(m, wide, deep, H) {
+  const back = -deep / 2 + .02
+  m.add(slab(wide, H - .12, .01), 0xdfe2df, { y: .12, z: back }, 'sheet'); m.add(slab(wide - .01, .012, deep - .05), 0xdfe2df, { y: .13 }, 'sheet'); m.add(slab(wide - .01, .014, deep - .06), 0xdfe2df, { y: 1.55 }, 'sheet'); m.add(slab(wide, .02, deep - .03), 0xdfe2df, { y: H - .03 }, 'sheet')
+  m.add(rod([-wide / 2, 1.49, 0], [wide / 2, 1.49, 0], .008, 10), CHROME, {}, B, steel)
+  m.add(soft(.3, .82, .13, .06), 0x2f5d57, { y: .6, z: -.03 }, 'wool'); for (const e of [-1, 1]) m.add(soft(.08, .62, .1, .04), 0x2a544f, { x: e * .145, y: .72, z: -.02, rz: e * .06 }, 'wool')
+  for (let i = 0; i < 5; i++) m.add(drum(.011, .011, .006, 14).rotateX(HALF), 0x8a5a32, { y: .72 + i * .13, z: .042 })
+  m.add(soft(.32, .24, .24, .08), CORAL, { y: .16, z: -.05 }, 'weave'); m.add(pipe([[-.09, .39, -.05], [-.07, .48, -.02], [.07, .48, -.02], [.09, .39, -.05]], .011, 20, 8), 0x8a5a32, {}, 'weave')
+  for (const e of [-1, 1]) { m.add(soft(.085, .055, .2, .026), 0xf2efe6, { x: e * .06, y: .143, z: .13 }, 'weave'); m.add(slab(.088, .018, .205), 0xd9d5c8, { x: e * .06, y: .142, z: .13 }) }
+  for (let i = 0; i < 3; i++) m.add(soft(.27, .045, .3, .02), [0xf4f1e8, TEAL, 0xf4f1e8][i], { y: 1.565 + i * .046, z: -.03 }, 'weave')
+  m.add(turned([[0, .09], [.05, .085], [.085, .05], [.095, 0], [.09, 0], [0, .08]], 24), 0xf2c14e, { y: 1.705, z: -.02 }, P, gloss)
+}
+// its door, hung on its own (model.js): built shut, as in the row
+export function myDoor(id) {
+  const it = ITEMS.find(i => i.room === id && i.mine), wide = .4, m = new Mesher(id), men = id[0] === 'h', hinge = new THREE.Vector3(-it.w / 2 + wide * MINE + .012, 0, it.d / 2 - .02)
+  m.at(it.x, ROOMS[id].y, it.z, it.ry, () => m.at(hinge.x, 0, hinge.z, 0, () => {
+    const h = 1.74, y0 = .14
+    m.add(bevel(wide - .018, h, .02, .004), men ? 0x2f7f92 : 0xc96f4f, { x: wide / 2 - .012, y: y0, z: .006 }, 'sheet', { rough: .3 })
+    for (let k = 0; k < 4; k++) m.add(slab(.12, .006, .003), 0x3a4246, { x: wide / 2 - .012, y: y0 + h - .07 - k * .016, z: .0165 })
+    m.add(bevel(.2, .3, .004, .001), 0xe7eef0, { x: wide / 2 - .012, y: 1.3, z: -.006 }, P, mirror)
+    m.add(drum(.017, .017, .012, 16).rotateX(HALF), CHROME, { x: wide - .06, y: y0 + h * .52, z: .016 }, B, steel); m.add(new THREE.TorusGeometry(.02, .004, 6, 16), 0xf2c14e, { x: wide - .06, y: y0 + h * .52 - .03, z: .03 }, 'weave')
+  }))
+  return { geos: m.finish(), hinge: hinge.applyAxisAngle(new THREE.Vector3(0, 1, 0), it.ry).add(new THREE.Vector3(it.x, ROOMS[id].y, it.z)) }
 }
 function basinTop(m, w, n, { mirrors = true, wall = -.31 } = {}) { // a counter with bowls and taps, a lit mirror over it
   m.add(bevel(w, .05, .56, .008), 0xf1ede3, { y: .82 }, 'slate', { rough: .2 }); m.add(bevel(w, .1, .5, .006), OAK, { y: .72, z: -.02 }, W, { grain: 'x' })
@@ -157,11 +188,6 @@ const KINDS = {
   },
   pot() {}, bed() {}, // (tropic.js)
   viewbench(m, it) { m.add(soft(it.w, .1, it.d, .04), TEAL, { y: .4 }, 'weave'); m.add(bevel(it.w - .04, .05, it.d - .06, .008), OAK, { y: .35 }, W, { grain: 'x' }); for (const s of [-1, 1]) m.add(bevel(.05, .35, it.d - .1, .008), OAK, { x: s * (it.w / 2 - .3) }, W) },
-  openlocker(m, it) { // the player's own: a door that opens (bathworld.js), a bag, shoes and a towel in it
-    const men = it.room[0] === 'h', f = men ? 1 : -1
-    void f
-    m.at(0, 0, 0, 0, () => { m.add(soft(.5, .02, .34, .008), 0x5d6b52, { y: .002, z: 1.9 }, 'wool') })
-  },
   bin(m) { m.add(turned([[0, 0], [.17, 0], [.19, .56], [.19, .62], [.175, .64], [.12, .645], [.115, .62], [.17, .58]], 36), 0xe4e7e4, {}, 'sheet', { rough: .3 }); m.add(ring(.188, .008, 36, 8), OAK, { y: .56 }, W); m.add(drum(.115, .115, .002, 24), 0x1f2426, { y: .6 }) },
   // ---------- the corridor and the locker rooms ----------
   bench(m, it) { // laths on a steel frame

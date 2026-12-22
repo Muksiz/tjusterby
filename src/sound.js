@@ -159,8 +159,26 @@ const FX = {
     noise({ type: 'bandpass', f: 3200, to: 1100, q: 0.7, a: 0.04, d: 1.45, vol: 0.24, t })
     noise({ type: 'highpass', f: 4800, a: 0.02, d: 0.65, vol: 0.12, t: t + 0.05 })
   },
+  // ----- the swimming hall (world/bathworld.js): everything rings a little off its tiles -----
+  splash() {
+    const t = now()
+    noise({ type: 'lowpass', f: 2600, to: 420, a: .01, d: .55, vol: .34, t }); noise({ f: 3600, q: .6, a: .03, d: .9, vol: .08, t: t + .05 })
+    tone(150, { to: 62, d: .22, vol: .2, t }); drops(t + .18, 7, .035)
+  },
+  // an arm through the water; a leg in the shallows
+  stroke() { const t = now(); noise({ f: rand(620, 900), to: 1500, q: .8, a: .09, d: .36, vol: .085, t }); drops(t + .2, 2, .014) },
+  wade() { const t = now(); noise({ f: rand(480, 700), to: 1100, q: .9, a: .05, d: .24, vol: .075, t }); drops(t + .1, 2, .014) },
+  drip() { drops(now(), 6, .03) },
+  // shoes on stone, and bare feet on wet tiles
+  step() { const t = now(); tone(rand(150, 185), { to: 80, d: .06, vol: .06, t }); noise({ f: rand(1700, 2300), q: 1.4, d: .04, vol: .03, t }) },
+  wetstep() { const t = now(), f = rand(900, 1300); noise({ type: 'lowpass', f, to: 300, d: .07, vol: .06, t }); noise({ f: f * 2.6, q: 1.6, a: .01, d: .05, vol: .018, t: t + .045 }) },
+  shower() { const t = now(); noise({ type: 'highpass', f: 2400, a: .25, d: 6.4, vol: .06, t }); noise({ f: 900, q: .5, a: .25, d: 6.4, vol: .05, t }) },
+  slide() { const t = now(); noise({ f: 500, to: 1900, q: .7, a: .5, d: 6.5, vol: .13, t }); noise({ type: 'lowpass', f: 380, a: .4, d: 6.5, vol: .12, t }) },
+  locker() { const t = now(); noise({ type: 'lowpass', f: 1500, d: .06, vol: .16, t }); for (const [f, v] of [[420, .05], [910, .03], [1630, .02]]) tone(f, { t, d: .22, vol: v }); noise({ f: 3900, q: 4, d: .03, vol: .05, t: t + .1 }) },
   win() { const t = now();[523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, { type: 'triangle', t: t + i * .14, d: i === 5 ? 1.2 : .25, vol: .12 })) },
 }
+// n drops falling on water, over a second or so
+function drops(t, n, vol) { for (let i = 0; i < n; i++) { const f = rand(620, 1500); tone(f, { t: t + Math.random() * .12 * n, a: .003, d: .07, vol: vol * rand(.4, 1), to: f * 1.7, glide: .05 }) } }
 export function sfx(name, ...args) { if (ready() && FX[name]) FX[name](...args) }
 
 // ---------- ambience ----------
@@ -291,7 +309,7 @@ function car(out) {
 // scape (what the camera hears, from world.hear: near, sea, forest, field, road, dc and their pans; null without the map) }
 const NOTHING = { near: 0, sea: 0, forest: 0, field: 0, road: 0, dc: 0, pan: {} }
 let lastThunder = 0
-let gullIn = 3, birdIn = 1, owlIn = 6, carIn = 2, trainIn = 15
+let gullIn = 3, birdIn = 1, owlIn = 6, carIn = 2, trainIn = 15, dripIn = 2
 export function ambient(st, dt) {
   if (!ctx || vol.master <= 0 || document.hidden) return
   if (ctx.state !== 'running') return
@@ -314,6 +332,21 @@ export function ambient(st, dt) {
         to: 62, q: 1.3, a: .07 + i * .12, d: 3 + i * .5, vol: .65 / (1 + i * .4), out })
     }
   }
+  // the swimming hall: its big wet din, the falls, and what is left of both with the ears under water
+  if (S.inside && !B.pool) {
+    B.pool = bed(g => {
+      const wash = gain(.5), air = filter('bandpass', 700, .5); wobble(wash.gain, .11, .16); wobble(air.frequency, .07, 160)
+      loop(noiseBuf).connect(air).connect(wash).connect(g)
+      loop(brownBuf).connect(filter('lowpass', 210)).connect(gain(.8)).connect(g)
+    })
+    B.fall = bed(g => { loop(noiseBuf).connect(filter('lowpass', 2900)).connect(gain(.5)).connect(g); loop(brownBuf).connect(filter('bandpass', 260, .5)).connect(gain(.7)).connect(g) })
+    B.under = bed(g => { const l = filter('lowpass', 170, 2); wobble(l.frequency, .19, 45); loop(brownBuf).connect(l).connect(g) })
+  }
+  if (B.pool) {
+    const dry = 1 - (S.under || 0)
+    set(B.pool, .045 * (S.pool || 0) * dry); set(B.fall, .1 * (S.fall || 0) * (.12 + .88 * dry)); set(B.under, .4 * (S.under || 0))
+    if (S.pool > .25 && dry && (dripIn -= dt) <= 0) { dripIn = rand(1.2, 5); drops(now(), 1, .02 * S.pool) }
+  }
   // the sea freezes in winter
   set(B.sea, .12 * S.sea * summer, P.sea)
   set(B.gulls, Math.min(1, S.sea * 1.6) * day * summer, P.sea)
@@ -323,7 +356,7 @@ export function ambient(st, dt) {
   set(B.crickets, .012 * S.field * night * summer * (1 - (S.autumn || 0)) * (1 - rain), P.field)
   set(B.road, .06 * S.road * (1 - .6 * night), P.road)
   set(B.dc, .09 * S.dc, P.dc)
-  set(B.wind, .02 * far + winter * (.012 + .03 * far), 0)
+  set(B.wind, S.inside ? 0 : .02 * far + winter * (.012 + .03 * far), 0)
   set(B.horns, 1)
   // single calls, more often the louder their bus; none while it is near silent
   const every = (lvl, a, b) => rand(a, b) / (.3 + lvl)
