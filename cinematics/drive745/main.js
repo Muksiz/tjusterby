@@ -43,6 +43,8 @@ export async function init({ width, height }) {
       last = t
       const now = scene.frame(t, dt)
       view = now.view
+      // (black: nothing to draw; nor the world updated, whose uploads would pile up with no frame read back)
+      if (now.fade >= 1) { px.fill(0); return }
       // (the waits not drawn: only the frame the capture takes)
       world.captureFrame(dt, false)
       for (let n = 0; world.waiting && n < 400; n++) { await sleep(15); world.captureFrame(0, false) }

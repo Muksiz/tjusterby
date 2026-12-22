@@ -121,7 +121,7 @@ bun run sim [clicks/s] [ostbanan|googol]   # headless playthrough, prints a time
 bun run test --parallel="${TEST_WORKERS:-4}" --timeout 120000  # parallel by file
 bun run lint                       # Oxlint; warnings fail it
 bun scripts/worldmap.js [main|lovisa]      # build the map into public/map/<board>/ from scripts/osm-tiles/
-bun scripts/intromap.js                    # cut the intro film's small map (public/map/intro/) out of the main one again (after the map or the route changes)
+bun scripts/intromap.js                    # cut the intro film's small map (cinematics/drive745/map/) out of the main one again (after the map or the route changes)
 bun scripts/osm-import.js [main|lovisa]    # refetch scripts/osm-tiles/ from OpenStreetMap
 python3 scripts/m5audio.py ~/Downloads/bmw_m5_sound.m4a  # rebuild M5 audio with NumPy and FFmpeg
 python3 scripts/supraaudio.py ~/Downloads/supra_sound.m4a  # rebuild GR Supra audio with NumPy and FFmpeg

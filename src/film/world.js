@@ -1,5 +1,5 @@
-// The world the intro film plays in (scene.js): a strip of the main map from Hindhår to Storkärr (public/map/intro/,
-// baked by scripts/intromap.js), on a clear winter night with a little snow in the air, drawn by the game's own modules. Only what the film's cameras
+// The world the intro film plays in (scene.js): a strip of the main map from Hindhår to Storkärr (cinematics/drive745/map/,
+// baked by scripts/intromap.js; served by the dev server, not in the build), on a clear winter night with a little snow in the air, drawn by the game's own modules. Only what the film's cameras
 // see: the ground, the water, the roads, the houses with their yards, the trees, the signs, the bales and the boulders.
 // No traffic, none of the game's places, no light in the houses or along the roads, only the car's own lamps.
 import * as THREE from 'three/webgpu'
@@ -87,9 +87,9 @@ export async function createFilmWorld(container, { quality = 'high', onProgress 
 
   // ---------- the land ----------
   await paint(.05)
-  const base = import.meta.env.BASE_URL + 'map/intro/'
+  const base = '/cinematics/drive745/map/'
   const [B, X] = await Promise.all([
-    loadBoard('intro', (n, all) => onProgress(.05 + n / all * .2), { rect: S }),
+    loadBoard('intro', (n, all) => onProgress(.05 + n / all * .2), { rect: S, base }),
     fetch(base + 'extras.json').then(r => { if (!r.ok) throw Error('extras.json: HTTP ' + r.status); return r.json() }),
   ])
   const { meta, N, places, ground0: natural, G, cv } = B

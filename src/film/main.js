@@ -1,16 +1,14 @@
-// The intro film's page (intro.html): its small map loads (world.js), its progress on black; then the title cards; then
-// the film, the old 745's winter night drive (scene.js) with its sound (soundtrack.js); then the game (index.html) and
-// its own loading screen. "Hoppa över" (or Esc) goes straight to the game. cinematics/drive745/ renders the same film to
-// a video.
+// The intro film's page (intro.html): the title cards on black while the film's video loads behind them
+// (public/intro/intro745.mp4, rendered from the game by cinematics/drive745/: the old 745 sliding past Tjusterby's sign
+// on a winter night), then the video, then the game (index.html) and its own loading screen. No map is loaded here.
+// Browsers let only a silent video start by itself, so it starts muted: "Klicka för ljud", or any click or key, turns
+// its sound on. "Hoppa över" (or Esc) goes straight to the game. On the dev server intro.html?live plays the film live
+// instead (live.js), to tweak it.
 import '@fontsource/inter/500.css'
-import { createFilmWorld } from './world.js'
-import { filmScene } from './scene.js'
-import { filmSoundtrack } from './soundtrack.js'
-import { engineAudio } from '../sound.js'
 import { titleFrame, TITLE_TOTAL } from '../intro/state.js'
 
 const $ = s => document.querySelector(s)
-const titleText = $('#title-text'), titleScreen = $('#title-screen'), veil = $('#fade-veil'), loading = $('#loading')
+const titleText = $('#title-text'), titleScreen = $('#title-screen'), veil = $('#fade-veil'), video = $('#film')
 
 // where the game is: index.html beside this page, or where a <meta name="tjusterby-game"> says (a build that serves
 // the film as its own index.html)
@@ -20,63 +18,44 @@ let gone = false
 function toGame() {
   if (gone) return
   gone = true
-  veil.hidden = false; veil.style.opacity = '1'
+  veil.style.opacity = '1'
+  video.pause()
   location.href = GAME + location.search
 }
 $('#skip').addEventListener('click', toGame)
-addEventListener('keydown', e => { if (e.key === 'Escape') toGame() })
-// (sound starts with the first click or key, sound.js; the button only says so)
 const soundBtn = $('#sound')
-soundBtn.addEventListener('click', () => { soundBtn.hidden = true })
+function soundOn() { video.muted = false; soundBtn.hidden = true }
+addEventListener('pointerdown', e => { if (e.target.id !== 'skip') soundOn() })
+addEventListener('keydown', e => { if (e.key === 'Escape') toGame(); else soundOn() })
 
-// the title cards, once the map has loaded
-let cardsDone = false
-function cards() {
-  const start = performance.now()
-  ;(function step() {
-    const t = (performance.now() - start) / 1000, f = titleFrame(t)
-    titleText.textContent = f.text
-    titleText.style.opacity = String(f.opacity)
-    if (t < TITLE_TOTAL) requestAnimationFrame(step)
-    else { titleText.textContent = ''; titleScreen.hidden = true; cardsDone = true }
-  })()
-}
-
-// the film on its world: held on its first frame behind the cards (so the ground and trees round it are drawn by the
-// time it shows), then played to its end
-function play(world, film) {
-  let f = 0, track = null
-  if (import.meta.env.DEV) window.__film = Object.assign({ world }, film)
-  world.cinematic(dt => {
-    // (the dev server: __film.seek jumps to a time in the film and holds it there, for stills)
-    const W = import.meta.env.DEV ? window.__film : null
-    if (W?.seek != null) { f = W.seek; W.seek = null; W.hold = true }
-    else if (!W?.hold && cardsDone) f += dt
-    if (f >= film.end) toGame()
-    const { view, fade } = film.frame(f, dt)
-    if (gone) return view
-    veil.style.opacity = String(fade)
-    veil.hidden = !fade && cardsDone
-    // (turned on once the engine has already died: nothing left to hear)
-    const A = cardsDone && !track && engineAudio()
-    if (A && !film.sound(f).broke) track = filmSoundtrack(A, film)
-    track?.update(f)
-    return view
+// the film: { start() }, played to its end once the cards are done
+let film
+if (import.meta.env.DEV && new URLSearchParams(location.search).has('live')) {
+  film = import('./live.js').then(m => m.liveFilm($('#stage'), veil, toGame))
+} else {
+  video.addEventListener('ended', toGame)
+  // (no video, no film: on to the game once the cards are done)
+  let failed = false, started = false
+  video.addEventListener('error', () => { failed = true; if (started) toGame() })
+  video.src = import.meta.env.BASE_URL + 'intro/intro745.mp4'
+  film = Promise.resolve({
+    start() {
+      started = true
+      if (failed) { toGame(); return }
+      // (the fade up from black is in the video)
+      veil.style.opacity = '0'
+      // (a browser that lets no video start with sound: silent, then, and the button back)
+      video.play().catch(() => { if (gone) return; video.muted = true; soundBtn.hidden = false; video.play().catch(toGame) })
+    },
   })
 }
 
-const percent = p => { loading.textContent = `Laddar kartan… ${Math.round(p * 100)} %` }
-loading.hidden = false
-percent(0)
-;(async () => {
-  const world = await createFilmWorld($('#stage'), { onProgress: percent })
-  // (how the car sits on the road is worked out: scene.js rideOf)
-  const making = filmScene(world)
-  let r
-  while (!(r = making.next()).done);
-  play(world, r.value)
-  await world.start()
-  if (gone) return
-  loading.hidden = true
-  cards()
-})().catch(err => { console.error(err); toGame() })
+const begun = performance.now()
+;(function cards() {
+  const t = (performance.now() - begun) / 1000, f = titleFrame(t)
+  titleText.textContent = f.text
+  titleText.style.opacity = String(f.opacity)
+  if (t < TITLE_TOTAL) { requestAnimationFrame(cards); return }
+  titleScreen.hidden = true
+  film.then(m => { if (!gone) m.start() }, e => { console.error(e); toGame() })
+})()

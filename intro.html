@@ -4,21 +4,20 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tjusterby Tycoon — Intro</title>
-  <!-- The intro film (/intro.html, src/film/): the title cards, then a 745 on a winter night, then the game (index.html) -->
+  <!-- The intro film (/intro.html, src/film/main.js): the title cards, the film as a video, then the game (index.html) -->
   <style>
     * { box-sizing: border-box; }
     html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #000; color: #f1efea; font-family: Inter, system-ui, sans-serif; user-select: none; }
-    /* the map, untouchable: the film moves the camera */
+    /* the film, filling the window; whole, with black round it, in an upright one */
+    #film { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+    @media (max-aspect-ratio: 4/3) { #film { object-fit: contain; } }
+    /* (played live on the dev server, ?live: src/film/live.js) */
     #stage { position: fixed; inset: 0; pointer-events: none; }
     #stage canvas { display: block; width: 100%; height: 100%; }
-    /* (no place names or tips over the film) */
-    #stage .ovl, #stage .tip3 { display: none !important; }
     /* the trailer's opening cards: pure black, Inter 500, 3.7vh, 1.65vh tracking */
     #title-screen { position: fixed; inset: 0; background: #000; display: grid; place-items: center; z-index: 40; pointer-events: none; }
     #title-screen[hidden] { display: none; }
     #title-text { font-weight: 500; font-size: 3.7vh; letter-spacing: 1.65vh; padding-left: 1.65vh; text-transform: uppercase; text-align: center; opacity: 0; }
-    #loading { position: fixed; left: 0; right: 0; bottom: 12vh; text-align: center; z-index: 41; font-size: 12px; letter-spacing: .08em; color: rgba(241, 239, 234, .45); pointer-events: none; }
-    #loading[hidden] { display: none; }
     #fade-veil { position: fixed; inset: 0; background: #000; z-index: 30; pointer-events: none; }
     #fade-veil[hidden] { display: none; }
     .btn { position: fixed; z-index: 50; padding: 7px 14px; border-radius: 6px; border: 1px solid rgba(241, 239, 234, .25); background: rgba(12, 16, 24, .82); color: #e6e8ec; font: 500 13px Inter, system-ui, sans-serif; letter-spacing: .03em; cursor: pointer; }
@@ -29,9 +28,9 @@
   </style>
 </head>
 <body>
+  <video id="film" preload="auto" muted playsinline></video>
   <div id="stage"></div>
   <div id="title-screen"><div id="title-text"></div></div>
-  <div id="loading" hidden></div>
   <div id="fade-veil"></div>
   <button id="sound" class="btn" type="button">Klicka för ljud</button>
   <button id="skip" class="btn" type="button">Hoppa över</button>
