@@ -1,13 +1,14 @@
 import { PLAYER_HOME } from './playerhome.js'
 import { HOME_LAYOUT } from './homeplan.js'
 
-const c = Math.cos(PLAYER_HOME.house.a), s = Math.sin(PLAYER_HOME.house.a)
+const HOUSE = PLAYER_HOME.house.a
 const noon = [0, .84, .54]
 const clear = {}
 
-// Inverse of homeLocalToWorld. Keep direct light separate from diffuse skylight under cloud.
+// The sun's way in the frame of a building turned by `turn` (the player's house, unless said). Keep direct light separate from diffuse skylight under cloud.
 export function homeClimate(out, { sun = noon, night = 0, twilight = 0, winterK = 0, spring = 0, autumn = 0,
-  weather = clear, snowFall = 0 }, reduce) {
+  weather = clear, snowFall = 0 }, reduce, turn = HOUSE) {
+  const c = Math.cos(turn), s = Math.sin(turn)
   out.x = c * sun[0] - s * sun[2]
   out.y = sun[1]
   out.z = s * sun[0] + c * sun[2]

@@ -523,7 +523,7 @@ export function createFirstPerson(o) {
     const held = keys.held
     input.f = (held.has('fwd') ? 1 : 0) - (held.has('back') ? 1 : 0)
     input.s = (held.has('right') ? 1 : 0) - (held.has('left') ? 1 : 0)
-    input.run = keys.fast
+    input.run = keys.fast; input.jump = !!keys.jump; input.crouch = !!keys.crouch
     // Keep the player's parked car solid while walking on foot
     if (mode === 'walk' && car && carModel?.visible) {
       const C = carSpec(car)

@@ -28,7 +28,7 @@ const SEATED = {
   swing: { prompt: 'Kliv av gungan', hint: '<b>Trädgårdsgunga</b> · W/S eller Mellanslag: ta fart · Musen: se dig omkring · E: kliv av · Esc: släpp musen, Esc igen: kliv av' },
   hammock: { prompt: 'Res dig ur hängmattan', hint: '<b>Hängmatta</b> · A/D: gunga försiktigt · Musen: se upp genom takfönstren · E: res dig · Esc: släpp musen, Esc igen: res dig' },
 }
-const WALK_HINT = '<b>Musen</b>: se dig omkring · WASD: gå · Shift: spring · E: interagera · Esc: släpp musen, Esc igen: gå ut till Tjusterby'
+const WALK_HINT = '<b>Musen</b>: se dig omkring · WASD: gå · Shift: spring · Mellanslag: hoppa · C: huka dig · E: interagera · Esc: släpp musen, Esc igen: gå ut till Tjusterby'
 const EXIT = '← Gå ut till Tjusterby'
 
 // Build the complete player house & fenced backyard scene (called lazily behind the loading screen). The place's
@@ -150,17 +150,12 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
   let exiting = false
   let lastHintKey = ''
   let drag = null
-  let spaceHeld = false
 
-  const onSpaceDown = e => { if (e.code === 'Space') spaceHeld = true }
-  const onSpaceUp = e => { if (e.code === 'Space') spaceHeld = false }
-  const onBlur = () => { drag = null; spaceHeld = false }
-  addEventListener('keydown', onSpaceDown)
-  addEventListener('keyup', onSpaceUp)
+  const onBlur = () => { drag = null }
   addEventListener('blur', onBlur)
 
   const euler = new THREE.Euler(0, 0, 0, 'YXZ')
-  const walkInput = { f: 0, s: 0, run: false, pump: false }
+  const walkInput = { f: 0, s: 0, run: false, pump: false, jump: false, crouch: false }
   // Mouse look: the mouse captured (lock: mouselock.js, wanted by index.js for as long as the place is on show), or a
   // drag where it is not (a touch screen, or before the click that captures it)
   const captured = () => !!lock?.locked
@@ -255,7 +250,8 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
     walkInput.f = (k.has('fwd') ? 1 : 0) - (k.has('back') ? 1 : 0)
     walkInput.s = (k.has('right') ? 1 : 0) - (k.has('left') ? 1 : 0)
     walkInput.run = !!keys.fast
-    walkInput.pump = spaceHeld
+    walkInput.pump = walkInput.jump = !!keys.jump
+    walkInput.crouch = !!keys.crouch
 
     // 2. Step walking / sitting / swing / hammock / roaming dog
     const swPose = stepSwing(swing, walkInput, dt, clock)
@@ -273,7 +269,7 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
       camera.position.set(hmPose.eye.x, hmPose.eye.y, hmPose.eye.z)
     } else {
       const hitExit = stepHomeWalk(me, walkInput, dt, env)
-      camera.position.set(me.x, me.y + HOME_WALKER.eye, me.z)
+      camera.position.set(me.x, me.y + HOME_WALKER.eye + me.lift, me.z)
       if (hitExit && !exiting) {
         exiting = true
         onExit?.()
@@ -364,8 +360,6 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
     el.removeEventListener('pointerdown', onDown)
     removeEventListener('pointerup', onUp)
     removeEventListener('pointermove', onMove)
-    removeEventListener('keydown', onSpaceDown)
-    removeEventListener('keyup', onSpaceUp)
     removeEventListener('blur', onBlur)
     arch.dispose()
     interior.dispose()

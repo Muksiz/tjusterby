@@ -2,13 +2,14 @@
 // come), entered on foot from a spot on the main map. Only one world is loaded at a time: in a place the map is put to
 // rest and what it holds on the GPU is let go of, and the place's module is imported, built and disposed of again on the
 // way out. No DOM, no three.js: index.js gives the switch its steps (tests/fpplaces.test.js).
+import { bathDoor, bathEntryAt, bathExitPose } from './bathentry.js'
 import { homeEntryAt, playerHomeExitPose, homeLocalToWorld, PLAYER_HOME } from './playerhome.js'
 
 // Each place: where its way in is on the main map (at, with reach: a cheap distance check before entryAt is asked),
 // entryAt(x, z) → { near, enter } (near: show the prompt; enter: walked in), exitPose() → { x, z, yaw } (where the
 // walker stands on the map coming out), the map's pick kind that takes the player in on a click, the texts on the
 // way in and out, and load(): its builder, imported only when it is entered. The builder returns the place (see
-// homeworld.js for the contract): { scene, fov, update, interact, standUp, hear, setQuality, setBudget, state, dispose }.
+// homeworld.js for the contract; needs: what must be built first, a flag of the map's state G): { scene, fov, update, interact, standUp, hear, setQuality, setBudget, state, dispose }.
 export const PLACES = {
   home: {
     at: homeLocalToWorld(PLAYER_HOME.door.u, PLAYER_HOME.door.v),
@@ -21,12 +22,29 @@ export const PLACES = {
     exitPose: playerHomeExitPose,
     load: () => import('./homeworld.js').then(m => m.buildHomeWorld),
   },
+  // Borgå simhall (issue #427): small on the map, huge inside. Open once the waste heat warms it (game.js p_varme)
+  simhall: {
+    at: bathDoor(),
+    reach: 12,
+    pick: 'swim',
+    needs: 'swim',
+    prompt: 'Gå in i simhallen',
+    entering: 'Går in i Borgå simhall…',
+    leaving: 'Går ut till Borgå…',
+    entryAt: bathEntryAt,
+    exitPose: bathExitPose,
+    load: () => import('./bathworld.js').then(m => m.buildBathWorld),
+  },
 }
 
+// whether a place is there to be entered yet (G: the map's state, main.js)
+export const placeOpen = (id, G, places = PLACES) => !!places[id] && (!places[id].needs || !!G?.[places[id].needs])
+
 // the place whose way in is at (x, z) on the main map: { id, near, enter }, or null
-export function placeAt(x, z, places = PLACES) {
+export function placeAt(x, z, places = PLACES, G = null) {
   for (const id in places) {
     const p = places[id]
+    if (!placeOpen(id, G, places)) continue
     if (Math.hypot(x - p.at[0], z - p.at[1]) > p.reach) continue
     const e = p.entryAt(x, z)
     if (e.near || e.enter) return { id, near: !!e.near, enter: !!e.enter }

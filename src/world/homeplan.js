@@ -2,6 +2,7 @@
 // Holds exact room/yard dimensions, collision solids, walkable heights, interactive furniture (multi-person
 // backyard porch swing, sunlit indoor hammock, sauna stove löyly, front exit gate), and the dog’s yard and indoor routines.
 // No DOM, no three.js — directly unit-testable.
+import { createLegs, legsStep, legsFloor, legsPace } from './legs.js'
 import { solidGrid } from './walk.js'
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
@@ -173,8 +174,10 @@ export function nearestHomeInteractable(x, z) {
 
 // Step first-person walking inside the house & backyard (1:1 metre scale)
 const _push = { x: 0, z: 0 }
+// (me.lift: how far the eyes are off their standing height, jumping or crouched: legs.js)
 export function stepHomeWalk(me, input, dt, env) {
-  const spd = input.run ? HOME_WALKER.run : HOME_WALKER.speed
+  const legs = me.legs ??= createLegs(), y0 = me.y
+  const spd = (input.run ? HOME_WALKER.run : HOME_WALKER.speed) * legsPace(legs)
   const f = input.f || 0, s = input.s || 0
   const len = Math.hypot(f, s)
   if (len > 1e-4) {
@@ -189,7 +192,8 @@ export function stepHomeWalk(me, input, dt, env) {
     me.z = clamp(_push.z, env.bounds.z0 + HOME_WALKER.r, env.bounds.z1 - HOME_WALKER.r)
   }
   const targetY = env.floorAt(me.x, me.z)
-  me.y += (targetY - me.y) * Math.min(1, dt * 18)
+  if (legs.up) { me.y = targetY; legsFloor(legs, me.y - y0) } else me.y += (targetY - me.y) * Math.min(1, dt * 18)
+  me.lift = legsStep(legs, input, dt)
   return me.z >= HOME_LAYOUT.exitZ
 }
 

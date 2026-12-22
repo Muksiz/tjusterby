@@ -1,0 +1,44 @@
+<!doctype html><style>html,body{margin:0;background:#000}canvas{display:block}</style><canvas id=c></canvas>
+<script type=module>
+import * as THREE from 'three/webgpu'
+import { createWorldRenderer } from './src/world/material.js'
+import { buildBathWorld } from './src/world/bathworld.js'
+import { walkMatrices } from './src/world/scenewalk.js'
+const q = new URLSearchParams(location.search), W = +q.get('w') || 960, H = +q.get('h') || 540
+const made = await createWorldRenderer({ antialias: true, forceWebGL: q.has('gl') })
+const renderer = made.renderer ?? made
+document.querySelector('canvas').replaceWith(renderer.domElement)
+renderer.setPixelRatio(1); renderer.setSize(W, H)
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05
+const t0 = performance.now()
+const camera = new THREE.PerspectiveCamera(70, W / H, .07, 420)
+const world = await buildBathWorld({ el: renderer.domElement, keys: window.keys = { held: new Set(), fast: false, jump: false, crouch: false }, renderer, quality: q.get('q') || 'high', progress: () => {}, onSound() {}, onState(s) { window.hud = s }, onExit() {} })
+const { daylight } = await import('./src/world/sky.js')
+window.built = Math.round(performance.now() - t0)
+let clock = 3
+window.shoot = async ({ x, y = 0, z, yaw = 0, pitch = 0, tod = .5, under = 0, sit = null, act = false, weather = null, winter = 0, frames = 3, fov = 70 }) => {
+  camera.fov = fov; world.look(x, z, yaw, pitch, y)
+  if (sit) world.sit(sit)
+  if (act) { world.interact(); frames = Math.max(frames, 14) }
+  const day = daylight(tod), cond = { tod, night: day.night, twilight: day.twilight, sun: day.dir, weather: weather ?? { mode: 'clear', cloud: 0 }, winterK: winter }
+  if (under) { keys.crouch = true; for (let i = 0; i < 60; i++) world.update(clock += .03, .03, camera, cond); keys.crouch = false }
+  // (a WebGPU canvas on a software driver loses the device: nothing is drawn to it there, picture() draws to a target)
+  const gpu = renderer.backend.isWebGPUBackend
+  for (let i = 0; i < frames; i++) { world.update(clock += .1, sit ? .5 : .1, camera, cond); if (i === frames - 1) renderer.info.reset?.(); walkMatrices(world.scene); if (!gpu) renderer.render(world.scene, camera) }
+  return { ...world.state(), calls: renderer.info.render.drawCalls, tris: renderer.info.render.triangles, exposure: renderer.toneMappingExposure }
+}
+window.picture = async () => {
+  if (!renderer.backend.isWebGPUBackend) return renderer.domElement
+  const rt = new THREE.RenderTarget(W, H, { samples: 4, type: THREE.HalfFloatType }), out = new THREE.RenderTarget(W, H)
+  const { texture, renderOutput } = await import('three/tsl')
+  renderer.setRenderTarget(rt); renderer.render(world.scene, camera)
+  const quad = new THREE.QuadMesh(new THREE.NodeMaterial()); quad.material.fragmentNode = renderOutput(texture(rt.texture), THREE.ACESFilmicToneMapping, THREE.SRGBColorSpace)
+  renderer.setRenderTarget(out); quad.render(renderer); renderer.setRenderTarget(null)
+  const px = await renderer.readRenderTargetPixelsAsync(out, 0, 0, W, H), c = document.createElement('canvas'); c.width = W; c.height = H
+  const im = new ImageData(W, H), row = px.length / H; for (let y = 0; y < H; y++) im.data.set(px.subarray(y * row, y * row + W * 4), y * W * 4)
+  c.getContext('2d').putImageData(im, 0, 0); rt.dispose(); out.dispose(); return c
+}
+window.world = world; window.renderer = renderer; window.THREE = THREE
+renderer.backend.device?.lost.then(i => console.error('device lost', i.reason, i.message)); renderer.backend.device?.addEventListener('uncapturederror', e => console.error('gpu', e.error.message))
+window.ready = true
+</script>

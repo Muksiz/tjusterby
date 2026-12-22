@@ -92,7 +92,7 @@ import { seaSdf, harbour, fishSpot } from './sea.js'
 import { levelPads, padsOf } from './level.js'
 import { homesteadPads, paintHomestead } from './homestead.js'
 import { playerHomePads, paintPlayerHome, playerHomeSolids } from './playerhome.js'
-import { PLACES, placeAt, placeOfKind, createPlaceSwitch } from './fpplaces.js'
+import { PLACES, placeAt, placeOfKind, placeOpen, createPlaceSwitch } from './fpplaces.js'
 import { createMouseLock } from './mouselock.js'
 import { buildPlayerHomeExterior } from '../assets/buildings/playerHomeExterior.js'
 import { layAll, parksOn, onLots, tuckRingArms } from './lots.js'
@@ -1088,17 +1088,18 @@ export async function createWorld(container, hooks, opts = {}) {
   addEventListener('keydown', e => {
     if (where === 'place') {
       if (e.code === 'KeyE' && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) fpPlaces.place?.interact(); return }
-      if (e.code === 'Space' && !typing(e)) { e.preventDefault(); return }
+      if (keys.legs(e, typing(e))) { e.preventDefault(); return }
       if (keys.down(e, typing(e)) && own(e)) e.preventDefault()
       return
     }
     if (fp.active) {
       // (first person: E goes into the first-person place whose way in is near, fpplaces.js; F gets into the car or out;
-      // Space skips crash camera)
+      // Space jumps and C crouches on foot, legs.js; Space skips the crash camera, C changes the view while driving)
       if (e.code === 'KeyE' && fp.mode === 'walk' && placePrompt && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) enterPlace(placePrompt); return }
       if (fp.driven && !mods(e) && !typing(e) && driveKey(fp.driven.box, e.code, e.repeat)) { e.preventDefault(); return }
       if (e.code === 'KeyC' && fp.mode === 'drive' && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) fp.toggleView(); return }
       if (e.code === 'KeyF' && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) fp.toggleCar(); return }
+      if (fp.mode === 'walk' && keys.legs(e, typing(e))) { e.preventDefault(); return }
       if (e.code === 'Space' && !typing(e)) { e.preventDefault(); if (!e.repeat && fp.mode === 'crash') fp.skipCrash(); return }
     }
     if (e.code === 'Space' && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) spaceTap(); return }
@@ -1106,7 +1107,7 @@ export async function createWorld(container, hooks, opts = {}) {
     if (keys.down(e, typing(e)) && own(e)) e.preventDefault()
   })
   addEventListener('keyup', e => {
-    if (e.code === 'Space' && !typing(e)) { e.preventDefault(); return } // (some browsers press a focused button on keyup)
+    if (e.code === 'Space' && !typing(e)) { keys.up(e); e.preventDefault(); return } // (some browsers press a focused button on keyup)
     if (keys.up(e) && own(e) && !typing(e)) e.preventDefault()
   })
   addEventListener('blur', () => { keys.clear(); rightDrag = false })
@@ -1806,7 +1807,8 @@ export async function createWorld(container, hooks, opts = {}) {
       await warm(p.scene, p.scene)
     },
     show() { /* drawn by placeFrame from the switch's phase 'place' on */ },
-    hide() {
+    hide(p) {
+      p.leave?.(camera)
       placeBudget = null
       hooks.onPlaceState?.(null)
     },
@@ -1831,7 +1833,7 @@ export async function createWorld(container, hooks, opts = {}) {
     failed(err) { console.error(err); hooks.onPlaceError?.() },
   })
   function enterPlace(id) {
-    if (!id || travelling || (where !== 'main' && !fpPlaces.inside)) return Promise.resolve(false)
+    if (!id || !placeOpen(id, lastG) || travelling || (where !== 'main' && !fpPlaces.inside)) return Promise.resolve(false)
     return fpPlaces.enter(id)
   }
   const leavePlace = (walk = true) => fpPlaces.leave(walk)
@@ -1844,7 +1846,7 @@ export async function createWorld(container, hooks, opts = {}) {
   function placeDoor(dt) {
     if (where !== 'main' || !fp.active || fp.mode !== 'walk' || travelling || fpPlaces.busy) { promptPlace(null); return }
     if (placeCooldown > 0) placeCooldown = Math.max(0, placeCooldown - dt)
-    const at = placeAt(fp.body.x, fp.body.z)
+    const at = placeAt(fp.body.x, fp.body.z, PLACES, lastG)
     if (at?.enter && placeCooldown <= 0) { promptPlace(null); enterPlace(at.id) } else promptPlace(at?.near ? at.id : null)
   }
   // a frame in a place: the hour, the season and the weather go on outside, and light it
