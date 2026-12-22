@@ -1,6 +1,6 @@
-// The 745's bumper catching the gravel road in the intro film (src/film/main.js, where rideOf finds the spots): a dull
-// clunk as it touches and a gritty scrape of stones under it while it drags, synthesised. scrapeSamples is pure (no Web
-// Audio: tests/film.test.js); scrape plays it on the film's audio bus.
+// The 745's bumper catching the gravel road in the intro film (scene.js rideOf finds the spots): a dull clunk as it
+// touches and a gritty scrape of stones under it while it drags, synthesised. scrapeSamples is pure (no Web Audio:
+// tests/film.test.js); scrape plays it on the film's audio bus.
 
 // a scrape `dur` seconds long at `rate` samples a second, with `rnd` for the grit: { data: Float32Array }, its peak .9
 export function scrapeSamples(rate, dur, rnd = Math.random) {

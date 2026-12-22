@@ -3,24 +3,48 @@
 // seizing; and the winter night's wind under it all. Rendered offline, frame by frame on the film's clock.
 import { createDiesel } from './diesel.js'
 import { scrape } from './scrape.js'
-import { HOLD } from './route.js'
+import { BLACK } from './route.js'
 import { SCRAPE_FULL } from './scene.js'
+
+// how the snow on the ground dulls the car: the treble shelf (dB), the low-pass (Hz) with the car `from` units off or
+// nearer, how fast it closes and the level falls further off (powers of the distance), and the least it closes to
+const SNOW = { shelf: -4, near: 8500, from: 9, close: 1.25, fade: .3, least: 1300 }
+// the low-pass out of the way (Hz)
+const OPEN = 20000
 
 // the sound on an audio graph A ({ ctx, out, noise }: out where it goes, noise a buffer of white noise), for a film
 // scene: update(f) at each frame's time f, in order
-export function filmSoundtrack(A, scene) {
+export function filmSoundtrack({ ctx, out, noise }, scene) {
+  // (all of it through one gain, which fades it in at the start)
+  const all = ctx.createGain(), A = { ctx, out: all, noise }
+  all.gain.value = 0
+  // (and out through the snow: deep and fresh all round, it swallows the treble, more of it the further off the car is, by
+  // a shelf and a low-pass. Only at the start and once the car is gone, scene.js dull; open in between: update below)
+  const shelf = ctx.createBiquadFilter(); shelf.type = 'highshelf'; shelf.frequency.value = 1800; shelf.gain.value = 0
+  const hush = ctx.createBiquadFilter(); hush.type = 'lowpass'; hush.frequency.value = OPEN; hush.Q.value = .5
+  all.connect(shelf).connect(hush).connect(out)
   const diesel = createDiesel(A)
-  // the wind, very low: noise, low-passed, fading in
+  // the wind, very low: noise, low-passed
   const src = A.ctx.createBufferSource(); src.buffer = A.noise; src.loop = true
   const lp = A.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 380
   const wind = A.ctx.createGain(); wind.gain.value = 0
   src.connect(lp).connect(wind).connect(A.out); src.start()
-  wind.gain.setTargetAtTime(.05, A.ctx.currentTime, 1.5)
+  wind.gain.value = .05
+  // the tyres sliding on the snow: the same noise, a gritty band of it, as far as the tail is out
+  const slide = A.ctx.createBufferSource(); slide.buffer = A.noise; slide.loop = true; slide.playbackRate.value = .8
+  const band = A.ctx.createBiquadFilter(); band.type = 'bandpass'; band.frequency.value = 850; band.Q.value = .7
+  const snow = A.ctx.createGain(); snow.gain.value = 0
+  slide.connect(band).connect(snow).connect(A.out); slide.start()
   let broke = false, lastS = -1, calm = false
   return {
     update(f) {
-      const { s, v, rpm, load, level, broke: down } = scene.sound(f)
-      if (!broke) diesel.set(rpm, load, level)
+      const { s, v, rpm, load, level, loose, limited, up, dist, dull, broke: down } = scene.sound(f)
+      const far = Math.max(1, dist / SNOW.from)
+      all.gain.setTargetAtTime(up * far ** (-SNOW.fade * dull), ctx.currentTime, .02)
+      shelf.gain.setTargetAtTime(SNOW.shelf * dull, ctx.currentTime, .05)
+      hush.frequency.setTargetAtTime(OPEN * (Math.max(SNOW.least, SNOW.near * far ** -SNOW.close) / OPEN) ** dull, ctx.currentTime, .05)
+      if (!broke) { diesel.set(rpm, load, level); diesel.limiter(limited) }
+      snow.gain.setTargetAtTime(.32 * loose * level, A.ctx.currentTime, .06)
       // the bumper catching the gravel (scene.js scrapes): as the car comes to each, a clunk and the stones scraping
       // for as long as it drags (only going forwards: not on a cut back)
       if (lastS >= 0 && s > lastS && s - lastS < 2) {
@@ -29,7 +53,7 @@ export function filmSoundtrack(A, scene) {
       lastS = s
       // the breakdown: the engine seizing (diesel.js seize: the revs sag, it labours, it locks, and then silence)
       if (!broke && down) { broke = true; diesel.seize() }
-      if (!calm && f > scene.end - HOLD * .6) { calm = true; wind.gain.setTargetAtTime(.02, A.ctx.currentTime, .8) }
+      if (!calm && f > scene.end - BLACK) { calm = true; wind.gain.setTargetAtTime(.02, A.ctx.currentTime, .8) }
     },
   }
 }

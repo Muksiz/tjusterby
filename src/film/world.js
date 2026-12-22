@@ -1,5 +1,5 @@
 // The world the intro film plays in (scene.js): a strip of the main map from Hindhår to Storkärr (public/map/intro/,
-// baked by scripts/intromap.js), on a clear winter night, drawn by the game's own modules. Only what the film's cameras
+// baked by scripts/intromap.js), on a clear winter night with a little snow in the air, drawn by the game's own modules. Only what the film's cameras
 // see: the ground, the water, the roads, the houses with their yards, the trees, the signs, the bales and the boulders.
 // No traffic, none of the game's places, no light in the houses or along the roads, only the car's own lamps.
 import * as THREE from 'three/webgpu'
@@ -45,6 +45,11 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 // the camera's near plane: far enough out that the depth stays fine far off (the film's cameras keep further than this
 // from all they show)
 const NEAR = 2
+// how thick the snow falls (0–1): a few flakes from a clear sky
+const FLAKES = .6
+// the northern lights: how strong, how much of their green falls on the land (little: the car stays maroon), which way ([x, z]: over Tjusterby's sign, where the film looks, not in the north as in
+// the game), and their clock: where in their drifting they start (seconds) and how fast against the game's
+const AURORA = { amount: .9, light: .3, face: [.33, .944], from: 0, pace: .55 }
 
 // container: what the canvas goes in. onProgress(0–1) while it builds. capture: rendered frame by frame to a video
 // (cinematics/drive745/): WebGL, so its frames can be read back, one pixel a pixel, no loop of its own. Returns the
@@ -160,8 +165,8 @@ export async function createFilmWorld(container, { quality = 'high', onProgress 
   if (!capture) addEventListener('resize', resize)
 
   // ---------- a frame ----------
-  let last = performance.now(), clock = 0, night = 1, winterK = 1, waiting = 0, cine = null, noRender = false, res = 1
-  const sph = new THREE.Spherical(), sunDir = new THREE.Vector3()
+  let last = performance.now(), clock = 0, night = 1, winterK = 1, waiting = 0, cine = null, noRender = false, res = 1, skyTime = 0
+  const sph = new THREE.Spherical(), sunDir = new THREE.Vector3(), auroraWater = new THREE.Color(0x1fae7c)
   function look({ target: at, dist, phi, theta }) {
     target.set(...at)
     camera.position.setFromSpherical(sph.set(Math.max(2, dist), clamp(phi, .1, 1.51), theta)).add(target)
@@ -180,13 +185,14 @@ export async function createFilmWorld(container, { quality = 'high', onProgress 
     camera.near = Math.max(NEAR, dist / 200); camera.far = dist * 6 + 9000
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
-    const lights = sky.apply(tod, { far: camera.far, winter: winterK, weather, clock, at: target, eye: camera.position, lit })
+    const lights = sky.apply(tod, { far: camera.far, winter: winterK, weather, clock: AURORA.from + skyTime * AURORA.pace, aurora: AURORA.amount, auroraFace: AURORA.face, auroraLight: AURORA.light, at: target, eye: camera.position, lit })
     const haze = Math.max(lights.twilight * .82, weather.cloud, weather.mist)
     scene.fog.near = dist * .81 + 330 * (1 - haze)
     scene.fog.far = dist * 1.42 + 4300 - 3440 * haze
     waterSun.value.copy(lights.disc)
     waterGlow.value.copy(lights.glow).multiplyScalar(5)
     waterSky.value.copy(scene.background).lerp(hemi.color, .5).multiplyScalar(hemi.intensity * .9)
+    waterSky.value.lerp(auroraWater, AURORA.amount * AURORA.light * lights.night * .65)
     waterTime.value = clock
     waterLook.update(clock)
     night = lights.night
@@ -203,7 +209,7 @@ export async function createFilmWorld(container, { quality = 'high', onProgress 
     sun.position.copy(sun.target.position).addScaledVector(sunDir, 1200)
     emit.setLight(sky.tint)
     clock += dt
-    winterK = winter.update(dt, camera, dist, pxScale, night, weather.snow)
+    winterK = winter.update(dt, camera, dist, pxScale, night, FLAKES)
     emit.update(dt, false)
     smoke(dt, camera.position, true)
     houses.updateDetails(camera.position)
@@ -226,6 +232,8 @@ export async function createFilmWorld(container, { quality = 'high', onProgress 
     puff: (x, y, z, o) => emit.puff(x, y, z, o),
     // fn(dt) returns the camera's view { target, dist, phi, theta } every frame
     cinematic(fn) { cine = fn },
+    // the film's time (seconds), which the northern lights drift by: the same sky every time it is played
+    setTime(f) { skyTime = f },
     // draw from now on: its shaders compiled first
     async start() {
       const view = cine?.(0)

@@ -2,8 +2,9 @@
 // Tjusterbyvägen, right onto Storkärrsvägen and into the farm's drive, its speeds, gears and shots.
 import './canvas-stub.js'
 import { afterAll, describe, expect, test } from 'bun:test'
-import { TJ_SIGN, streetPath, filmRoute, drive, gearbox, filmShots, routeAt, sNear, timeAt, wheelTracks, halfBumps, LEGS, SPEED, GEARS, RPM, BREAK_SHORT, HOLD, MAX_STEER } from '../src/film/route.js'
+import { TJ_SIGN, streetPath, filmRoute, drive, gearbox, filmShots, routeAt, sNear, timeAt, wheelTracks, halfBumps, slipAt, slideAt, limiterAt, introShots, BLACK, LEGS, SPEED, GEARS, RPM, BREAK_SHORT, HOLD, MAX_STEER } from '../src/film/route.js'
 import { HOMESTEAD } from '../src/world/homestead.js'
+import { limiterWaves } from '../src/film/diesel.js'
 import { scrapeSamples } from '../src/film/scrape.js'
 import { rng } from '../src/world/geo.js'
 import video from '../cinematics/drive745/film.js'
@@ -42,7 +43,7 @@ describe('the film', () => {
   test('it sets off from rest and stops at the end, slower through the turns and on the gravel', () => {
     expect(D.v[0]).toBe(0); expect(D.v[D.v.length - 1]).toBeLessThan(.3)
     expect(Math.max(...D.v)).toBeLessThanOrEqual(SPEED.road + 1e-6)
-    for (const leg of LEGS.slice(0, 2)) expect(D.at(timeAt(D, sNear(R, leg.to))).v).toBeLessThan(6)
+    for (const leg of LEGS.slice(0, 2)) expect(D.at(timeAt(D, sNear(R, leg.to))).v).toBeLessThan(8)
     for (let i = 0; i < D.t.length; i++) if (routeAt(R, D.s[i]).gravel) expect(D.v[i]).toBeLessThanOrEqual(SPEED.gravel + 1e-6)
     // (the arc length only grows)
     for (let i = 1; i < D.s.length; i++) expect(D.s[i]).toBeGreaterThanOrEqual(D.s[i - 1])
@@ -123,8 +124,8 @@ describe('the film', () => {
       expect(Math.hypot(w.fx - w.rx, w.fz - w.rz)).toBeCloseTo(2.67, 2)
       expect(Math.abs(w.steer)).toBeLessThanOrEqual(MAX_STEER + 1e-9)
     }
-    // (in the sharp turn the rear axle is off the line, to the inside: the right, for a right turn)
-    const s = sNear(R, LEGS[1].turn.via[1]), w = T.at[Math.round(s / T.ds)], p = routeAt(R, s - 2.67)
+    // (in the turn onto Storkärrsvägen, not slid, the rear axle is off the line, to the inside: the right, for a right turn)
+    const s = sNear(R, LEGS[2].turn.via[2]), w = T.at[Math.round(s / T.ds)], p = routeAt(R, s - 2.67)
     inside = (w.rx - p.x) * -p.hz + (w.rz - p.z) * p.hx
     expect(inside).toBeGreaterThan(.2)
     // (turning right: the front wheels to the right of the car)
@@ -154,15 +155,25 @@ describe('the film', () => {
     expect(mid).toBeGreaterThan(.05)
     expect(tail).toBeLessThan(mid / 2)
   })
-  test("the rendered video's film (cinematics/drive745/film.js) is as long as the drive's shots, cut where they are", () => {
-    let t = 0
-    for (const S of shots) {
-      const [a, b] = video.shots[S.name]
-      expect(Math.abs(a - t)).toBeLessThan(.02)
-      t += S.time[1] - S.time[0]
-      expect(Math.abs(b - t)).toBeLessThan(.02)
-    }
-    expect(Math.abs(video.duration - t)).toBeLessThan(.02)
+  test("the intro shows the turn at the sign alone, then black; the rendered video's film (cinematics/drive745/film.js) matches", () => {
+    const I = introShots(R, D), len = I[0].time[1] - I[0].time[0]
+    expect(I.map(s => s.name)).toEqual(['turn1'])
+    expect(Math.abs(video.shots.turn1[1] - len)).toBeLessThan(.02)
+    expect(Math.abs(video.duration - len - BLACK)).toBeLessThan(.02)
+  })
+  test('the sharp turn is slid: the tail out through it, the front wheels on opposite lock, a flick back, and straight again', () => {
+    const T = wheelTracks(R, 2.67), c = R.cuts[0], at = s => T.at[Math.round(s / T.ds)], mid = at(c.s0 + (c.s1 - c.s0) * .7)
+    // (a right turn: the nose to the right of the way it goes, the wheels turned left)
+    expect(mid.slip).toBeGreaterThan(.4)
+    expect(mid.steer).toBeGreaterThan(.3)
+    const p = routeAt(R, mid.s)
+    expect(Math.asin(p.hx * mid.hz - p.hz * mid.hx)).toBeCloseTo(mid.slip, 1)
+    expect(Math.min(...T.at.map(w => w.slip))).toBeLessThan(-.04)
+    for (const s of [c.s0 - 20, c.s1 + 40]) expect(slipAt(R, s).slip).toBe(0)
+    // (no jerk: the car never turns more than a few degrees from one sample to the next)
+    for (let i = 1; i < T.at.length; i++) expect(Math.abs(T.at[i].slip - T.at[i - 1].slip)).toBeLessThan(.05)
+    // (faster than the other corners' grip would let it)
+    expect(D.at(timeAt(D, c.s0 + 8)).v).toBeGreaterThan(5)
   })
   test("the film's own small map (public/map/intro/, scripts/intromap.js) has the same drive as the main one, with room round it", () => {
     const N = JSON.parse(readFileSync(ROOT + 'public/map/intro/roads.json', 'utf8')), I = filmRoute(N)
@@ -185,5 +196,35 @@ describe('the film', () => {
       expect(out).toBeLessThanOrEqual(WING + 1e-9)
       expect(tuck(a)).toBeLessThan(.25)
     }
+  })
+  test('the slide is started where the clutch is kicked: nothing before it, then the tail coming round in one swing', () => {
+    const kick = slideAt(R), t = timeAt(D, kick)
+    expect(Math.abs(slipAt(R, D.at(t - .1).s).slip)).toBeLessThan(.03)
+    expect(slipAt(R, D.at(t + .4).s).slip).toBeGreaterThan(.08)
+    // (one smooth swing: the car's turning speeds up to one peak and slows down again, without a stop on the way)
+    const T = wheelTracks(R, 2.67), yaw = t => { const w = T.at[Math.round(D.at(t).s / T.ds)]; return Math.atan2(w.hz, w.hx) }, rate = []
+    for (let u = t + .1; u < t + 2.6; u += .1) rate.push(((yaw(u + .15) - yaw(u - .15) + 9.4248) % 6.2832 - 3.1416) / .3)
+    const top = rate.indexOf(Math.max(...rate))
+    expect(rate[top]).toBeLessThan(1.7)
+    for (let i = 1; i < rate.length; i++) expect((rate[i] - rate[i - 1]) * (i <= top ? 1 : -1)).toBeGreaterThan(-.12)
+  })
+  test('out of the corner the tail stays out down the straight, the engine on its limiter, before it all settles', () => {
+    const c = R.cuts[0], q = limiterAt(R), on = timeAt(D, q.to) - timeAt(D, q.at)
+    expect(on).toBeGreaterThan(.6)
+    expect(on).toBeLessThan(1.6)
+    for (let s = q.at + 3; s < q.to; s++) expect(slipAt(R, s).slip).toBeGreaterThan(.2)
+    // (straight there: the road hardly turns)
+    const a = routeAt(R, q.at + 3), b = routeAt(R, q.to + 6)
+    expect(a.hx * b.hx + a.hz * b.hz).toBeGreaterThan(.98)
+    expect(slipAt(R, c.s1 + 34).slip).toBe(0)
+    const { cut, sag } = limiterWaves(8000)
+    for (const w of [cut, sag]) { expect(Math.max(...w)).toBeLessThanOrEqual(0); expect(Math.min(...w)).toBeGreaterThanOrEqual(-1) }
+    // (eleven cuts in the second, and a pop as each ends)
+    let cuts = 0
+    for (let i = 1; i < cut.length; i++) if (cut[i] < -.4 && cut[i - 1] >= -.4) cuts++
+    expect(cuts).toBe(11)
+    const { pop } = limiterWaves(8000)
+    expect(Math.max(...pop.map(Math.abs))).toBeGreaterThan(.5)
+    expect(Math.max(...pop.map(Math.abs))).toBeLessThan(1.6)
   })
 })

@@ -41,12 +41,15 @@ export async function init({ width, height }) {
     async frame(t) {
       const dt = last == null || t <= last || t - last > .5 ? 1 / 30 : t - last
       last = t
-      view = scene.frame(t, dt).view
+      const now = scene.frame(t, dt)
+      view = now.view
       // (the waits not drawn: only the frame the capture takes)
       world.captureFrame(dt, false)
       for (let n = 0; world.waiting && n < 400; n++) { await sleep(15); world.captureFrame(0, false) }
       world.captureFrame(0)
       grab()
+      // (the fade up from black, and the black at the end)
+      if (now.fade) for (let i = 0; i < px.length; i++) if (i % 4 !== 3) px[i] *= 1 - now.fade
     },
     // the soundtrack, the length of the film (the engine bus's level in the game, sound.js MASTER)
     audio: () => renderSoundtrack(scene, { seconds: scene.end, fps: 30, gain: .55 }),
