@@ -285,6 +285,7 @@ const HALF = Math.PI / 2
 { // the aula
   put('aula', 'desk', 5, 17.6, 0, { w: 9, d: 1.1 })
   put('aula', 'deskback', 5, 21.4, 0, { w: 9, d: .5 })
+  put('aula', 'totem', 11.99, 20.2, -HALF, { w: 1.1, d: .16 })
   put('aula', 'gates', -4.4, 22.4, 0, { free: true })
   put('aula', 'sofa', -4.9, 17.2, HALF, { w: 4.6, d: 1.15 })
   put('aula', 'sofa', -1.4, 13.3, 0, { w: 3.4, d: 1.15 })
@@ -505,8 +506,8 @@ export function roomAt(x, z, y = 0) {
 const PI2 = Math.PI * 2
 // The height underfoot at (x, z) for somebody whose feet are at y: the highest floor they can step up to, or -Infinity
 // where there is none, or where something stands in the way (a stair's side, a step at head height)
-export function floorAt(x, z, y = 0) {
-  const top = y + BATHER.step
+export function floorAt(x, z, y = 0, low = 0, air = 0) {
+  const top = y + Math.max(BATHER.step, air + .2)
   let best = -Infinity, shut = false
   const on = h => { if (h <= top && h > best) best = h }
   for (const r of _all) {
@@ -516,17 +517,17 @@ export function floorAt(x, z, y = 0) {
     on(p ? r.y - depthIn(p, x, z) : r.y)
   }
   for (const p of PORTALS) if (!p.see && inBox(p.box, x, z)) on(p.floor)
-  for (const s of STAIRS) { const h = stairAt(s, x, z); if (h !== null) { if (h > top && y < h - .1) { if (!s.open || y + 1.8 > h - .5) shut = true } else on(h) } }
+  for (const s of STAIRS) { const h = stairAt(s, x, z); if (h !== null) { if (h > top && y < h - .1) { if (!s.open || y + 1.8 - low > h - .5) shut = true } else on(h) } }
   for (const d of DECKS) if (inBox(d.box, x, z)) {
     const p = poolAt(x, z, d.room, d.y)
-    if (p) { const h = d.y - depthIn(p, x, z); if (h > top && !(d.open && y + 1.75 < h - .2)) shut = true; else on(h); continue }
-    if (d.y > top && !(d.open && y + 1.75 < d.y - d.thick)) shut = true; else on(d.y) }
+    if (p) { const h = d.y - depthIn(p, x, z); if (h > top && !(d.open && y + 1.75 - low < h - .2)) shut = true; else on(h); continue }
+    if (d.y > top && !(d.open && y + 1.75 - low < d.y - d.thick)) shut = true; else on(d.y) }
   const S = SPIRAL, dx = x - S.x, dz = z - S.z, r2 = dx * dx + dz * dz
   if (r2 < S.r1 ** 2 && r2 > S.r0 ** 2) {
     const a = (Math.atan2(dz, dx) - S.a0 + PI2 * 2) % PI2
     for (let k = 0; a + k * PI2 <= S.turn; k++) {
       const h = S.y0 + Math.min(S.n, Math.floor((a + k * PI2) / S.turn * S.n) + 1) / S.n * (S.y1 - S.y0)
-      if (h > top && h - S.thick < y + 1.72) shut = true
+      if (h > top && h - S.thick < y + 1.72 - low) shut = true
       on(h)
     }
   }
@@ -547,7 +548,7 @@ export function stepBather(me, input, dt, env) {
   const f = input.f || 0, s = input.s || 0, len = Math.hypot(f, s)
   let event = null
   // (a diver lies flat: asked for by where the body is, not where the feet would stand)
-  const lie = me.dive * 1.1, legs = me.legs, y0 = me.y
+  const lie = me.dive * 1.1, legs = me.legs, y0 = me.y, air = !me.swim && !me.dive && legs.up ? legs.h : 0, low = legs.duck * LEGS.low
   if (len > 1e-4) {
     const sin = Math.sin(me.yaw), cos = Math.cos(me.yaw), wade = clamp(me.wade / 1.1, 0, 1)
     const land = input.run ? BATHER.run : BATHER.speed, wet = input.run ? BATHER.dash : BATHER.swim
@@ -557,7 +558,7 @@ export function stepBather(me, input, dt, env) {
     for (const turn of TURNS) {
       const c = Math.cos(turn), k = Math.sin(turn), d = go * (turn ? c * .9 : 1)
       grid.push(me.x + (vx * c - vz * k) * d, me.z + (vx * k + vz * c) * d, BATHER.r, _p)
-      const h = floorAt(_p.x, _p.z, me.y + lie)
+      const h = floorAt(_p.x, _p.z, me.y + lie, low, air)
       if (h === -Infinity) continue
       // (down: a step, or into the water; never off a terrace)
       if (me.y + lie - h > .75) { const w = wetAt(_p.x, _p.z, h); if (!w || w.y - me.y > 3 || me.y - w.y > .6) continue }
@@ -573,22 +574,23 @@ export function stepBather(me, input, dt, env) {
     env.solids[0].push(me.x - dz / l * go, me.z + dx / l * go, BATHER.r, _p)
     if (inPool(me.pool, _p.x, _p.z)) { me.x = _p.x; me.z = _p.z } else if (inPool(me.pool, _p.x, me.z)) me.x = _p.x; else if (inPool(me.pool, me.x, _p.z)) me.z = _p.z
   }
-  const floor = floorAt(me.x, me.z, me.y + lie), wet = wetAt(me.x, me.z, floor), level = wet ? wet.level : 0, depth = wet ? level - floor : 0
+  const f0 = floorAt(me.x, me.z, me.y + lie, low, air), floor = f0 === -Infinity ? me.y : f0, wet = wetAt(me.x, me.z, floor), level = wet ? wet.level : 0, depth = wet ? level - floor : 0
   const was = me.wade
   me.swim = depth > WATER - FLOAT - .02
   // C goes down and Space comes up; with neither, a diver stays at the depth they are at
   if (depth > .85) me.dive = clamp(me.dive + ((input.crouch ? .95 : 0) - (input.jump ? 1.25 : 0)) * dt, 0, 1)
   else me.dive = me.dive < .01 ? 0 : me.dive * Math.exp(-3 * dt)
   // (on the feet: a jump, or the knees bent; from the water's edge a jump lands in it)
-  if (me.swim || me.dive) { if (legs.up || legs.h) { legs.h = legs.v = 0; legs.up = false; event = 'splash' } legs.ready = false; legs.duck *= Math.exp(-9 * dt); me.lift = -legs.duck * LEGS.low }
+  if (me.swim || me.dive) { if (legs.up || legs.h) { legs.h = legs.arc = legs.v = legs.tuck = legs.duck0 = 0; legs.up = false; event = 'splash' } legs.ready = false; legs.duck *= Math.exp(-9 * dt); legs.tuck = legs.duck; me.lift = -legs.duck * LEGS.low }
   let want = floor
   const inAir = legs.up
   if (me.swim) want = level + FLOAT - WATER
   // (under water the eyes sink to half a metre over the bottom)
   if (me.dive > .01) want += (floor + .55 - BATHER.eye - want) * me.dive
-  if (want < me.y - .3 && !me.swim && !me.dive) { me.vy += 12 * dt; me.y = Math.max(want, me.y - me.vy * dt) } else { me.vy = 0; me.y += (want - me.y) * Math.min(1, dt * (me.swim ? 6 : 14)) }
+  if (inAir && !me.swim && !me.dive) { me.vy = 0; me.y = want; legsFloor(legs, me.y - y0) }
+  else if (want < me.y - .3 && !me.swim && !me.dive) { me.vy += 12 * dt; me.y = Math.max(want, me.y - me.vy * dt) }
+  else { me.vy = 0; me.y += (want - me.y) * Math.min(1, dt * (me.swim ? 6 : 14)) }
   if (!me.swim && !me.dive) {
-    if (inAir) { legsFloor(legs, me.y - y0) }
     me.lift = legsStep(legs, input, dt)
   }
   me.wade = wet ? Math.max(0, Math.min(depth, level - me.y)) : 0
@@ -670,7 +672,7 @@ function openingIn(p, m, eye) {
   _r[0] = x0; _r[1] = x1; _r[2] = y0; _r[3] = y1
   return true
 }
-const WAYS = Object.fromEntries(ROOM_IDS.map(id => [id, portalsOf(id)]))
+export const WAYS = Object.fromEntries(ROOM_IDS.map(id => [id, portalsOf(id)]))
 // (the lantern stands over the hole its stair comes up through)
 const HOLE = { box: [SPIRAL.x - 3.3, SPIRAL.x + 3.3, SPIRAL.z - 3.3, SPIRAL.z + 3.3], y: 5, h: .6, floor: 5, a: 'spiral', b: 'lykta' }
 WAYS.spiral.push(HOLE); WAYS.lykta.push(HOLE)

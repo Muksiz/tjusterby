@@ -122,7 +122,7 @@ export function createTripDrive(d) {
         },
         hit: (x, z, r) => onBoard(x, z) ? B.solids.hit(x, z, r) : T.solids.hit(x - ox, z - oz, r),
       }
-      env.water = (x, z) => onBoard(x, z) && !!B.water?.(x, z)
+      env.water = (x, z) => onBoard(x, z) ? !!B.water?.(x, z) : T.plan.land.isWater(x - ox, z - oz)
       // (out of a board only by the road: its edge is shut elsewhere, as it always was)
       env.bounds = { ...B.bounds, has: (x, z) => {
         if (inBoard(x, z)) return true

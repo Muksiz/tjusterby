@@ -5,10 +5,10 @@ import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { inflateSync } from 'node:zlib'
 import * as THREE from 'three/webgpu'
-import { ITEMS, POOLS, PORTALS, ROOMS, ROOM_IDS, SPAWN, SPOTS, UP, WATER, createBathEnv, createBather, floorAt, inPool, poolAt, roomAt, roomsSeen, stepBather, waterAt, wayOut } from '../src/world/bathplan.js'
-import { LAMPS, LIGHT_COUNT, LIGHT_ROOMS, PACKED, brightAt, unpackLight } from '../src/world/bathlight.js'
+import { ITEMS, POOLS, PORTALS, SPIRAL, depthIn, ROOMS, ROOM_IDS, SPAWN, SPOTS, UP, WATER, createBathEnv, createBather, floorAt, inPool, poolAt, roomAt, roomsSeen, stepBather, waterAt, wayOut } from '../src/world/bathplan.js'
+import { LAMPS, LIGHT_COUNT, LIGHT_ROOMS, PACKED, brightAt, eyeAdapt, eyeLight, unpackLight } from '../src/world/bathlight.js'
 import { bathDoor, bathEntryAt, bathExitPose } from '../src/world/bathentry.js'
-import { PLACES, placeAt, placeOpen } from '../src/world/fpplaces.js'
+import { PLACES, placeAt } from '../src/world/fpplaces.js'
 import { HANG, HIGH, SHEET, WIDE } from '../src/assets/bath/signlist.js'
 import { daylight } from '../src/world/sky.js'
 
@@ -16,14 +16,9 @@ const env = createBathEnv()
 const go = (me, input, secs, dt = 1 / 30) => { const seen = []; for (let t = 0; t < secs; t += dt) { const e = stepBather(me, input, dt, env); if (e) seen.push(e) } return seen }
 
 describe('the way in on the map', () => {
-  test('it is there once the waste heat warms the pools, and not before', () => {
+  test('it is there from the start, with nothing to buy first', () => {
     const [x, z] = bathDoor()
-    expect(placeAt(x, z)).toBe(null)
-    expect(placeAt(x, z, PLACES, { swim: false })).toBe(null)
-    expect(placeAt(x, z, PLACES, { swim: true })).toEqual({ id: 'simhall', near: true, enter: true })
-    expect(placeOpen('simhall', null)).toBe(false)
-    expect(placeOpen('home', null)).toBe(true)
-    expect(placeOpen('nowhere', { swim: true })).toBe(false)
+    expect(placeAt(x, z)).toEqual({ id: 'simhall', near: true, enter: true })
   })
   test('one comes out in front of the doors, not in again', () => {
     const p = bathExitPose()
@@ -129,7 +124,53 @@ describe('the light', () => {
   })
 })
 
+describe('from room to room', () => {
+  const light = unpackLight(new Uint8Array(inflateSync(readFileSync('public/bath/light.bin'))))
+  // (one was dazzled at every door: the eye got used to a room only once it was in it)
+  test('nobody is dazzled in a doorway, by day or by night, walking or running', () => {
+    const bad = [], dt = 1 / 60
+    for (const [day, lamps] of [[3, .35], [.05, 1]]) for (const p of PORTALS) if (!p.see) for (const [speed, most] of [[3.6, .4], [7, .65]]) for (const way of [1, -1]) {
+      let exposure = null, here = way > 0 ? p.low : p.high, glare = 0, step = 0
+      for (let t = -1.6; t < 1.6; t += dt) {
+        const s = (p.lo + p.hi) / 2 + way * speed * t, x = p.at === 'x' ? s : p.c, z = p.at === 'x' ? p.c : s, y = p.y + 1.62
+        here = roomAt(x, z, y - 1)?.id ?? here
+        if ((here !== p.a && here !== p.b) || Math.hypot(x - SPIRAL.x, z - SPIRAL.z) < 2) continue // (nobody walks through the stair's core)
+        const shine = eyeLight(light, x, y, z, day, lamps, here), was = exposure
+        exposure = eyeAdapt(exposure ?? 1, shine, exposure === null ? Infinity : dt)
+        if (was) step = Math.max(step, Math.abs(Math.log2(exposure / was)))
+        glare = Math.max(glare, Math.log2(exposure / eyeAdapt(1, shine, Infinity)))
+      }
+      if (!(glare < most) || !(step < 2.01 * dt)) bad.push(`${p.a}-${p.b} ${glare.toFixed(2)} ${step.toFixed(3)}`)
+    }
+    expect(bad).toEqual([])
+  })
+})
+
 describe('the model', () => {
+  // (the roof of the spiral stair's room lay across the stairwell, and over the pool of the room on top of it)
+  test('nothing of the outside is seen inside: not in a room, in its pools or down the stairwell', async () => {
+    const { createBathSurfaces } = await import('../src/assets/bath/surfaces.js'), { buildOutside } = await import('../src/assets/bath/outside.js')
+    const bad = new Set(), e = .06, S = createBathSurfaces({ size: 32 }), out = buildOutside(S, { low: true })
+    const air = ROOM_IDS.map(id => { const r = ROOMS[id]; return { id, y: r.y, b: r.box, top: id === 'grotta' ? 2.9 : id === 'lutande' ? 3 : r.y + r.h - e, low: r.y - 3 } })
+    const floor = (r, x, z) => { const p = poolAt(x, z, r.id, r.y); return p ? r.y - depthIn(p, x, z) : r.id === 'lykta' && Math.hypot(x - SPIRAL.x, z - SPIRAL.z) < SPIRAL.hole ? ROOMS.spiral.h : r.y }
+    out.group.traverse(o => {
+      if (!o.geometry || o.name === 'outside-card') return
+      const P = o.geometry.attributes.position.array, I = o.geometry.index.array, v = [0, 0, 0]
+      for (let t = 0; t < I.length; t += 3) {
+        const [i, j, k] = [I[t] * 3, I[t + 1] * 3, I[t + 2] * 3], lo = q => Math.min(P[i + q], P[j + q], P[k + q]), hi = q => Math.max(P[i + q], P[j + q], P[k + q])
+        for (const r of air) {
+          if (hi(0) < r.b[0] + e || lo(0) > r.b[1] - e || hi(2) < r.b[2] + e || lo(2) > r.b[3] - e || hi(1) < r.low || lo(1) > r.top) continue
+          // (as close as half a metre: a roof is a few great triangles)
+          const n = Math.min(80, Math.ceil(Math.max(hi(0) - lo(0), hi(1) - lo(1), hi(2) - lo(2)) * 2) + 1)
+          for (let a = 0; a <= n; a++) for (let b = 0; a + b <= n; b++) {
+            for (let q = 0; q < 3; q++) v[q] = P[i + q] + (P[j + q] - P[i + q]) * a / n + (P[k + q] - P[i + q]) * b / n
+            if (v[0] > r.b[0] + e && v[0] < r.b[1] - e && v[2] > r.b[2] + e && v[2] < r.b[3] - e && v[1] < r.top && v[1] > floor(r, v[0], v[2]) + e) bad.add(`${o.name} in ${r.id}`)
+          }
+        }
+      }
+    })
+    expect([...bad]).toEqual([])
+  }, 120000)
   test("the lake's litter and rock lie even, and repeat without a seam", async () => {
     const { wildMaps } = await import('../src/assets/bath/wilds.js'), n = 128, maps = wildMaps(n)
     expect(maps.length).toBe(n * n * 8)
@@ -183,7 +224,7 @@ describe('the simhall as a place (bathworld.js)', () => {
     const run = n => { for (let i = 0; i < n; i++) w.update(i / 30, 1 / 30, cam, cond) }
     run(3)
     expect(w.state().room).toBe('aula')
-    expect(states.at(-1).hint).toContain('WASD')
+    expect(states.at(-1).hint).toBe(null)
     const s = SPOTS.find(q => q.kind === 'locker')
     w.look(s.x, s.z, 0, 0, UP); run(3)
     expect(states.at(-1).prompt).toBe(s.label)

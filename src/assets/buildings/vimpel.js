@@ -19,7 +19,7 @@ function makeVimpelTexture(small) {
 }
 
 export function vimpel(h, small = false) {
-  // Flowing Finnish-Swedish vimpel ribbon (half the pole long, tapering cleanly toward the tail)
+  // Finnish-Swedish vimpel ribbon (half the pole long, tapering cleanly toward the tail)
   const L = h * .48, W = L / 9.5, N = small ? 14 : 40
   const clothGeo = new THREE.PlaneGeometry(1, 1, N, 2)
   const clothTex = makeVimpelTexture(small)
@@ -30,24 +30,21 @@ export function vimpel(h, small = false) {
   clothGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), L + W)
 
   const at = clothGeo.attributes.position
+  // Hanging down along the pole in a calm: a breath of wind lifts it a little now and then, and slow folds run down it
   function wave(t) {
-    let px = 0, py = -W / 2
-    const gust = 0.55 + 0.45 * Math.sin(t * 0.85 + 0.7) + 0.2 * Math.sin(t * 2.1)
+    let px = 0, py = -W / 2, pz = 0
+    const breath = .5 + .32 * Math.sin(t * .31 + .7) + .18 * Math.sin(t * .53 + 2)
     for (let i = 0; i <= N; i++) {
       const k = i / N
-      // Breezy lift with lively rippling waves travelling from hoist to tip!
-      const droop = -(.83 - .32 * gust) * Math.min(1, k * 4.5)
-      const tailLift = (.11 + .16 * gust) * k * k
-      const ripple = (0.14 + 0.12 * gust) * Math.sin(k * 9.5 - t * 4.4) * k
-      const a = droop + tailLift + ripple
-      if (i) {
-        px += (L / N) * Math.cos(a)
-        py += (L / N) * Math.sin(a)
-      }
-      const wide = (W / 2) * (1 - 0.68 * k)
-      const flutterZ = (0.18 + 0.14 * gust) * L * 0.42 * Math.sin(k * 10.5 - t * 5.1) * Math.pow(k, 0.85)
+      // (out from the pole at the hoist, over into its fall, the tail swaying furthest)
+      const fall = Math.min(1, k * 7), a = -(1.38 - .16 * breath) * fall * (2 - fall) + (.05 + .05 * breath) * Math.sin(k * 7 - t * .9) * k
+      if (i) { px += L / N * Math.cos(a); py += L / N * Math.sin(a) }
+      const wide = (W / 2) * (1 - .68 * k), fold = (.3 + .1 * breath) * W * Math.sin(k * 11 - t * 1.05) * Math.min(1, k * 4)
+      pz = fold + (.02 + .03 * breath) * L * Math.sin(t * .47 + k * 1.4) * k * k
+      // (gathered: the cloth hangs in a fold down its middle, not spread flat)
       for (let j = 0; j < 3; j++) {
-        at.setXYZ(j * (N + 1) + i, px - (1 - j) * wide * Math.sin(a), py + (1 - j) * wide * Math.cos(a), flutterZ)
+        const s = 1 - j
+        at.setXYZ(j * (N + 1) + i, px - s * wide * Math.sin(a) * (1 - .3 * fall), py + s * wide * Math.cos(a), pz + (j === 1 ? .3 : -.12) * wide * fall)
       }
     }
     at.needsUpdate = true

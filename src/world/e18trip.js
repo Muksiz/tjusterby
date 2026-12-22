@@ -117,6 +117,36 @@ export const cliffAt = (s, side) => { const c = sectionAt(s, side); return c.kin
 // how far out a field reaches, the forest's edge behind it
 const fieldTo = (s, side) => 96 + 34 * noise(s * .012, side, 6)
 
+// A river under the motorway. The dam stands across the narrow neck upstream. Both bends
+// disappear into wooded banks before the edge of the strip. Lowering the bed leaves the
+// road on a deck, with the same piers and abutments as the bridges on the boards.
+export const RIVER = 9800, DAM = 54, TAILWATER = roadY(RIVER) - 5.6, HEAD = 4.8
+const riverLevel = u => u < DAM ? TAILWATER : TAILWATER + HEAD
+function valley(s, u, land) {
+  const turn = 32 * smooth(20, 130, -u) - 24 * smooth(72, 150, u)
+  const width = 43 - 21 * smooth(23, DAM, u) + 10 * smooth(68, 105, u) - 13 * smooth(36, 112, -u)
+  const bank = Math.abs(s - RIVER - turn) - width + 1.8 * Math.sin(.16 * u)
+  // Build up the banks alongside the dam a little before the bed rises under it.
+  const y = TAILWATER + HEAD * smooth(DAM - 11, DAM, u)
+  // Low meadows beside the tailrace keep the turbine hall in view on both approaches.
+  const shore = y - 2.4 + 3.8 * smooth(-9, 6, bank) + 5 * smooth(119, 152, Math.abs(u))
+  return lerp(shore, land, smooth(6, 20 + 60 * smooth(9, 34, u), bank))
+}
+
+// The other landmarks sit across open fields. Their footprints keep trees and walkers clear.
+function landmarks(ground) {
+  return [
+    ['wind', 3150, -117, 6, 6],
+    ['silos', 6715, -81, 24, 10],
+    ['hydro', RIVER, DAM, 65, 15],
+    ['church', 13750, -94, 24, 12],
+    ['tower', 17230, 109, 8, 8],
+  ].map(([kind, s, u, w, d]) => {
+    const { x, z, dx, dz } = across(s, u)
+    return { kind, s, x, z, w, d, a: -Math.atan2(dz, dx), y: kind === 'hydro' ? TAILWATER : ground(x, z) }
+  })
+}
+
 // the land before the roads are laid on it, at (s, u)
 function open(s, u) {
   const side = u < 0 ? -1 : 1, d = Math.abs(u), c = sectionAt(s, side), y = roadY(s) - .12
@@ -137,6 +167,7 @@ function open(s, u) {
 export const bridgeY = (b, u) => Math.max(open(b, u) + .12, roadY(b) + DECK - .07 * Math.max(0, Math.abs(u) - 15))
 function natural(s, u) {
   let h = open(s, u)
+  if (Math.abs(s - RIVER) < 150) return valley(s, u, h)
   const d = Math.abs(u)
   // (the banks a flyover's road climbs on, one in two, short of the motorway)
   if (d > 13) for (const b of BRIDGES) {
@@ -235,7 +266,7 @@ export function rockFace(s0, s1, side) {
 
 // The corridor: mainEdge(x, z): the main map's ground as drawn, on its edge. Returns { N (its road network), land
 // (roadland.js, of that network), ground(x, z): as drawn, kindAt(x, z): the ground picture's alpha, for the trees,
-// picture(s, u): the kind it is painted as, houses, free(x, z, r), signs }
+// picture(s, u): the kind it is painted as, houses, sights, solids, free(x, z, r), signs }
 export function buildTrip(opts) { return finish(tripSteps(opts)) }
 // (the same a part at a time: slices.js)
 export function* tripSteps({ mainEdge }) {
@@ -258,14 +289,26 @@ export function* tripSteps({ mainEdge }) {
   const list = streets(net)
   yield
   // (the land is shaped to the roads already, rock walls and all: drawn as it is, with no banks laid over it)
-  const land = Object.assign(yield* roadLandSteps(net, list, { natural: raw, water: () => false }), { height: raw, groundY: raw })
+  const river = along(RIVER)
+  const submerged = (s, u) => Math.abs(s - RIVER) < 70 && Math.abs(u) < 152 && natural(s, u) < riverLevel(u)
+  const water = (x, z) => {
+    if (Math.abs(x - river.x) > 85) return false
+    const { s, u } = project(x, z, _p)
+    return submerged(s, u)
+  }
+  const land = Object.assign(yield* roadLandSteps(net, list, { natural: raw, water }), { height: raw, groundY: raw })
   yield
-  const houses = yield* farms(raw), grid = houseGrid(houses.map(h => ({ ...h, w: h.w + 6, d: h.d + 6 })))
+  const houses = yield* farms(raw), sights = landmarks(raw), solids = houses.concat(sights)
+  const grid = houseGrid(solids.map(h => ({ ...h, w: h.w + 6, d: h.d + 6 })))
   yield
   const signs = roadSigns()
   // what is painted at (s, u)
   const picture = (s, u) => {
     const side = u < 0 ? -1 : 1, d = Math.abs(u), c = sectionAt(s, side)
+    if (Math.abs(s - RIVER) < 120) {
+      if (d < 80) return KIND.meadow
+      return KIND.forest
+    }
     if (d < 12.5) return KIND.meadow
     if (cliffAt(s, side) > 1.5 && d < CLIFF_TOP + 3) return KIND.rock
     if (c.kind === 'field' && presence(c, s) > .35 && d < fieldTo(s, side)) return d < 17 ? KIND.meadow : c.crop
@@ -273,11 +316,12 @@ export function* tripSteps({ mainEdge }) {
   }
   const _k = {}
   return {
-    N: net, land, houses, ground: land.height,
+    N: net, land, houses, sights, solids, ground: land.height,
     picture,
     kindAt: (x, z) => {
       project(x, z, _k)
       if (Math.abs(_k.u) > HALF - 3 || onMain(x, z) || onLovisa(x, z)) return ALPHA.hard
+      if (Math.abs(_k.s - RIVER) < 120 && (Math.abs(_k.u) < 55 || submerged(_k.s, _k.u))) return ALPHA.hard
       if (BRIDGES.some(b => Math.abs(_k.s - b) < 9)) return ALPHA.hard
       return KIND_ALPHA[picture(_k.s, _k.u)]
     },
@@ -345,11 +389,19 @@ function roadSigns() {
     let s = at
     while ([-30, 0, 30].some(d => cliffAt(s + d, way) > 0)) s += 20 * way
     along(s, p)
-    const u = way * 13.2; out.push({ s, way, kind, text, x: p.x - p.dz * u, z: p.z + p.dx * u, y: roadY(s), dx: p.dx * way, dz: p.dz * way })
+    const u = way * 13.2
+    if (!text) text = (way > 0 ? 'Lovisa ' : 'Borgå ') + Math.round((way > 0 ? LEN - s : s) * KM)
+    out.push({ s, way, kind, text, x: p.x - p.dz * u, z: p.z + p.dx * u, y: roadY(s), dx: p.dx * way, dz: p.dz * way })
+    return s
   }
-  for (const s of [420, 3000, 5600, 7900, 10400, 12800, 15200, 17600]) { put(s, 1, 'e18', 'E18'); put(s + 70, 1, 'far', `Lovisa ${Math.round((LEN - s - 70) * KM)}`) }
+  // If a cutting pushes the shield along, move the distance board with it.
+  function pair(at, way) {
+    const s = put(at, way, 'e18', 'E18')
+    put(s + way * 70, way, 'far')
+  }
+  for (const s of [420, 3000, 5600, 7900, 10400, 12800, 15200, 17600]) pair(s, 1)
   put(LEN - 420, 1, 'far', 'Lovisa')
-  for (const s of [LEN - 500, 17000, 14400, 12000, 9500, 7000, 4400, 2100]) { put(s, -1, 'e18', 'E18'); put(s - 70, -1, 'far', `Borgå ${Math.round((s - 70) * KM)}`) }
+  for (const s of [LEN - 500, 17000, 14400, 12000, 9500, 7000, 4400, 2100]) pair(s, -1)
   put(400, -1, 'far', 'Borgå')
   return out
 }

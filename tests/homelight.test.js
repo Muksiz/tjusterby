@@ -92,12 +92,14 @@ describe('the rooms and the garden', () => {
     const out = new Set(), look = (p, o) => { if (p.y > roofOver(p.x) + .01) out.add(o.name || o.parent.name) }
     corners(places.interior.group, look)
     corners(places.arch.group.getObjectByName('home-rooms'), look)
+    // the windows' frames and panes: none of them past the roof's upper side
+    for (const n of ['home-shell', 'home-glass']) { const o = places.arch.group.getObjectByName(n); corners(o, (p, m) => { if (Math.abs(p.x) < 2.6 && p.y > 3 && p.y < 5 && Math.abs(Math.abs(p.z) - 5.7) < .25 && p.y > roofOver(p.x) + .01) out.add(m.name) }) }
     expect([...out]).toEqual([])
   })
   test('grass grows on the lawn, not on the paths, in the beds or under the houses', () => {
     expect(lawnAt(-8, 0)).toBe(1)
     const { beds, garage, greenhouse } = HOME_LAYOUT
-    for (const [x, z] of [[0, 0], [0, -7], [-1.9, -10.8], [beds[0].x, beds[0].z], [(garage.x0 + garage.x1) / 2, 2], [greenhouse.x0 + 1, greenhouse.z0 + 1], [9, 9]]) expect(lawnAt(x, z)).toBe(0)
+    for (const [x, z] of [[0, 0], [0, -7], [-1.9, -10.8], [beds[0].x, beds[0].z], [(garage.x0 + garage.x1) / 2, 2], [greenhouse.x0 + 1, greenhouse.z0 + 1], [9, 9], [HOME_LAYOUT.spa.tub.x, HOME_LAYOUT.spa.tub.z], [.05, -13.1]]) expect(lawnAt(x, z)).toBe(0)
   })
   test('the leaves and the crops go with the winter, blossom comes in spring and litter in autumn', () => {
     const { group, update } = places.yard, seen = climate => { update(1, { night: 0, winter: 0, autumn: 0, spring: 0, rain: 0, snow: 0, wet: 0, lamps: 0, ...climate }); return Object.fromEntries(['leaves', 'crops', 'blossom', 'litter', 'fruit'].map(k => [k, group.getObjectByName('yard-' + k).visible])) }

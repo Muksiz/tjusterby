@@ -245,6 +245,8 @@ export function createSurfaces({ size = 512, anisotropy = 4, light = null, paint
   // the light of each kind: the sky from above and what the ground throws back, the lamps, the fires
   const skyAbove = U(new THREE.Color(1, 1, 1)), skyBelow = U(new THREE.Color(.6, .55, .45)), lampLight = U(new THREE.Color(0, 0, 0)), fireLight = U(new THREE.Color(0, 0, 0))
   const shine = U(1)
+  // how much of its fire the wood stove has (0: out, summer), which is all the fire outside the sauna and its bathroom
+  const hearth = U(1)
 
   const axis = (p, stretches) => {
     const n = stretches.reduce((s, c) => s + c[2], 0)
@@ -261,7 +263,7 @@ export function createSurfaces({ size = 512, anisotropy = 4, light = null, paint
   const irradiance = Fn(() => {
     const n = normalWorld
     const day = falls(probe.sky, n, LIGHT_TOP.sky), up = n.y.mul(.5).add(.5)
-    return mix(skyBelow, skyAbove, up).mul(day).add(lampLight.mul(falls(probe.lamps, n, LIGHT_TOP.lamps))).add(fireLight.mul(probe.fire.pow(FALL).mul(LIGHT_TOP.fire)))
+    return mix(skyBelow, skyAbove, up).mul(day).add(lampLight.mul(falls(probe.lamps, n, LIGHT_TOP.lamps))).add(fireLight.mul(where.x.lessThan(-1.4).and(where.z.lessThan(-1.6)).select(1, hearth)).mul(probe.fire.pow(FALL).mul(LIGHT_TOP.fire)))
   })()
   const open = dir => falls(probe.sky, dir, LIGHT_TOP.sky).mul(1.6).add(.25).min(1).mul(shine)
 
@@ -269,7 +271,7 @@ export function createSurfaces({ size = 512, anisotropy = 4, light = null, paint
   const at = texture(tone, uv()).depth(which.x)
   const both = []
   const surface = {
-    uniforms: { skyAbove, skyBelow, lampLight, fireLight, shine },
+    uniforms: { skyAbove, skyBelow, lampLight, fireLight, shine, hearth },
     // env: the picture mirrored in what shines (setEnv): one node, so every material follows it
     env: null, garden: null, lights: null, probe, falls,
     setEnv(room, garden = room) {

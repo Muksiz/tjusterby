@@ -177,3 +177,21 @@ export function snapShadow(target, dir, texel, out) {
   out.z = a * rz + b * uz + c * dir.z
   return out
 }
+
+// A camera held still for pictures (index.js lookFrom, scripts/look.js): { x, y, z, yaw, pitch } (radians; yaw 0 looks
+// north, up is positive), lifted to keep `clear` over the ground. Returns { eye, target }: the target is what it looks at
+// on the ground, or a point on the way there when that is far off or it looks at the sky, since the detail, the shadows
+// and the haze are worked out round the target and by how far off it is. hit(eye, dir, max): the ground met, or null
+// With dist it stands that far back from (x, y, z) instead, looking at it.
+export function heldPose({ x, y, z, yaw, pitch, dist = 0 }, ground, hit, clear = .4) {
+  const c = Math.cos(pitch), dir = { x: -Math.sin(yaw) * c, y: Math.sin(pitch), z: -Math.cos(yaw) * c }
+  if (dist > 0) {
+    const eye = { x: x - dir.x * dist, y: y - dir.y * dist, z: z - dir.z * dist }
+    eye.y = Math.max(eye.y, ground(eye.x, eye.z) + clear)
+    return { eye, target: { x, y, z } }
+  }
+  const eye = { x, y: Math.max(y, ground(x, z) + clear), z }
+  const most = Math.max(40, (eye.y - ground(x, z)) * 4), h = hit(eye, dir, most)
+  const d = Math.max(8, h ? Math.hypot(h.x - x, h.y - eye.y, h.z - z) : most)
+  return { eye, target: { x: x + dir.x * d, y: eye.y + dir.y * d, z: z + dir.z * d } }
+}

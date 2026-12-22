@@ -701,3 +701,15 @@ body.jedpage .mapbox{left:min(440px,46vw)}
 .toolbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .jemode button[aria-pressed=true],#meadd[aria-pressed=true]{background:var(--acc-hi);outline:2px solid currentColor}
 .jemode button:disabled,.jed button:disabled{opacity:.5;cursor:default}
+
+/* the art catalogue at home (main.js openCatalog): beside the wall it changes, which stays in view */
+.artcat{width:min(430px,calc(100% - 24px));margin:12px auto 12px 12px}
+.artcat::backdrop{background:transparent}
+.arts{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:12px;align-items:start}
+.artpick{position:relative;display:grid;gap:5px;font-size:12px;line-height:1.25;cursor:pointer}
+.artpick input{position:absolute;opacity:0;pointer-events:none}
+.artpick img{width:100%;height:auto;display:block;border-radius:4px;border:3px solid var(--edge)}
+.artpick:hover img{border-color:var(--mut)}
+.artpick:has(input:checked) img{border-color:var(--acc)}
+.artpick:has(input:checked) span{color:var(--strong);font-weight:600}
+.artpick:has(input:focus-visible) img{outline:2px solid var(--strong);outline-offset:2px}

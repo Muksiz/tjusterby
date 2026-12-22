@@ -159,6 +159,10 @@ const FX = {
     noise({ type: 'bandpass', f: 3200, to: 1100, q: 0.7, a: 0.04, d: 1.45, vol: 0.24, t })
     noise({ type: 'highpass', f: 4800, a: 0.02, d: 0.65, vol: 0.12, t: t + 0.05 })
   },
+  // a wooden door on its hinges and into its frame; a blind running on its cords
+  doorOpen() { const t = now(); noise({ f: 1900, q: 3, d: .03, vol: .1, t }); tone(rand(230, 270), { type: 'sawtooth', to: 330, a: .06, d: .34, vol: .012, t: t + .05 }); noise({ type: 'lowpass', f: 500, a: .08, d: .4, vol: .07, t: t + .04 }) },
+  doorShut() { const t = now(); noise({ type: 'lowpass', f: 420, a: .1, d: .4, vol: .06, t }); tone(105, { to: 55, d: .16, vol: .34, t: t + .42 }); noise({ type: 'lowpass', f: 1300, d: .07, vol: .22, t: t + .42 }); noise({ f: 2300, q: 4, d: .03, vol: .1, t: t + .47 }) },
+  blinds() { const t = now(); for (let i = 0; i < 14; i++) noise({ f: rand(2600, 4200), q: 2.5, d: .025, vol: rand(.025, .06), t: t + i * .042 }); noise({ f: 1500, q: 2, d: .05, vol: .1, t: t + .62 }) },
   // ----- the swimming hall (world/bathworld.js): everything rings a little off its tiles -----
   splash() {
     const t = now()

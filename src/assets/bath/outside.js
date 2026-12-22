@@ -2,9 +2,10 @@
 // a wood far off, and the outsides of the rooms themselves. Lit by the open sky alone, no baked light.
 import * as THREE from 'three/webgpu'
 import { ROOMS, ROOM_IDS, PORTALS, ROTUNDA, UP, faceOf, portalsOf, sideOf } from '../../world/bathplan.js'
+import { rect } from '../../world/bathshapes.js'
 import { rng } from '../../world/geo.js'
 import { drum, pipe, soft } from '../home/pieces.js'
-import { Mesher, wall } from './kit.js'
+import { Mesher, tuck, wall } from './kit.js'
 import { Cards, grass, tree } from './greens.js'
 import { windowsOf } from './shell.js'
 
@@ -55,6 +56,8 @@ export function buildOutside(S, { winter = false, low = false } = {}) {
     if (R.crown && R.custom !== 'dome' ) continue
     const roof = [[b[0] - off.w, b[2] - off.n], [b[1] + off.e, b[2] - off.n], [b[1] + off.e, b[3] + off.s], [b[0] - off.w, b[3] + off.s]], holes = R.sky.map(([x0, x1, z0, z1]) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]])
     const D = ROTUNDA; if (id === 'dom') holes.push(Array.from({ length: 40 }, (_, i) => { const a = i / 40 * Math.PI * 2; return [D.x + Math.cos(a) * (D.r + .9), D.z + Math.sin(a) * (D.r + .9)] }))
+    // (no roof where another room stands on it: it would lie over that room's stairwell, and over the water in its pool)
+    if (id === 'spiral') holes.push(tuck(rect(...ROOMS.lykta.box), [b[0] - off.w, b[1] + off.e, b[2] - off.n, b[3] + off.s], .01))
     if (id === 'lutande') continue
     m.flat(roof, H - .16, { c: 0x8f948f, surf: 'stone', r: .95 }, { holes })
     if (id === 'dom') { const pr = []; for (let i = 0; i <= 14; i++) { const t = Math.acos(D.eye / (D.r + .9)) * i / 14; pr.push([(D.r + .9) * Math.cos(t), D.top + .7 + (D.crown - D.top) * Math.sin(t)]) } m.lathe(D.x, D.z, pr, { c: 0x8fc0a8, surf: 'plain', r: .5 }, { seg: 56 }) }

@@ -7,6 +7,7 @@ scripts/.osm-cache/
 scripts/.dem-cache/
 dist-preview
 dist-editor
+shots/
 .claude/
 
 test-results/

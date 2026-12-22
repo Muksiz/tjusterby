@@ -80,7 +80,7 @@ import { SITES, DC_SPOTS, TJ, oldAt, runwayLocal, fromRunway, sitePads, siteGrou
 import { createKeys, keyStep, keyTyping } from './keys.js'
 import { driveKey } from './m5drive.js'
 import { createFirstPerson, meshFootprints } from './firstperson.js'
-import { DEEP } from './walk.js'
+import { DEEP, rayGround } from './walk.js'
 import { KUNGS_FRONT, KUNGS_STORES } from '../assets/buildings/kungsporten.js'
 import { buildAirForest, buildBoats, buildCanoes, buildBeaches, buildGulls } from './nature.js'
 import { buildTanker } from './tanker.js'
@@ -92,8 +92,8 @@ import { jettyModel } from '../assets/buildings/refinerysite.js'
 import { seaSdf, harbour, fishSpot } from './sea.js'
 import { levelPads, padsOf } from './level.js'
 import { homesteadPads, paintHomestead } from './homestead.js'
-import { playerHomePads, paintPlayerHome, playerHomeSolids } from './playerhome.js'
-import { PLACES, placeAt, placeOfKind, placeOpen, createPlaceSwitch } from './fpplaces.js'
+import { withPlayerHomeDrive, playerHomePads, paintPlayerHome, playerHomeSolids } from './playerhome.js'
+import { PLACES, placeAt, placeOfKind, createPlaceSwitch } from './fpplaces.js'
 import { createMouseLock } from './mouselock.js'
 import { buildPlayerHomeExterior } from '../assets/buildings/playerHomeExterior.js'
 import { layAll, parksOn, onLots, tuckRingArms } from './lots.js'
@@ -116,7 +116,7 @@ import { autumn, spring, wet as wetGround } from './seasons.js'
 import { buildSky, daylight } from './sky.js'
 import { createCloudShade } from './cloudshade.js'
 import { createNightEvents } from './nightevents.js'
-import { homeView, followNext, boughtToFollow, nearestIndex, followDirIndex, followStep, dragLetsGo, CLICK_SLIP, ARROW_DIRS, groundCamera, steadyZoom, CAM_CLEARANCE, snapShadow } from './camera.js'
+import { homeView, followNext, boughtToFollow, nearestIndex, followDirIndex, followStep, dragLetsGo, CLICK_SLIP, ARROW_DIRS, groundCamera, steadyZoom, CAM_CLEARANCE, snapShadow, heldPose } from './camera.js'
 import { buildTable } from './table.js'
 import { buildBales } from './towns.js'
 import { buildTabletop } from './tabletop.js'
@@ -253,7 +253,8 @@ export async function createWorld(container, hooks, opts = {}) {
   // Sköldvik oil refinery (refinery.js): its footprints levelled to a graded industrial pad
   const refPlan = planRefinery()
   // (no lane or dirt track runs on across the refinery's paving)
-  lanes.splice(0, lanes.length, ...clipLanes(lanes, refPlan))
+  // (and the dirt road from the player's garage out to Tjusterbyvägen, playerhome.js)
+  lanes.splice(0, lanes.length, ...withPlayerHomeDrive(clipLanes(lanes, refPlan), N))
   const plot = levelPlot(ground0), refLevel = levelRefinery(plot.height, refPlan)
   let natural = refLevel.height
   // (the streets across it stay until its earthworks start, then are cut off, cuts.js: each piece on the plot a street
@@ -704,6 +705,8 @@ export async function createWorld(container, hooks, opts = {}) {
     controls.update()
   }
   let fly = null, follow = null, cine = null, shooting = false
+  // (a camera held for a picture, api.lookFrom: { eye, target }, or null)
+  let heldCam = null
   function flyTo(v, dur = 1.8) {
     if (reduce) { setView(v); return }
     follow = null
@@ -1088,8 +1091,10 @@ export async function createWorld(container, hooks, opts = {}) {
     const i = followDirIndex(list, at, ARROW_DIRS[code](theta))
     if (i >= 0) list[i].go()
   }
+  let catalogOpen = false
   addEventListener('keydown', e => {
     if (where === 'place') {
+      if (catalogOpen) return
       if (e.code === 'KeyE' && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) fpPlaces.place?.interact(); return }
       if (keys.legs(e, typing(e))) { e.preventDefault(); return }
       if (keys.down(e, typing(e)) && own(e)) e.preventDefault()
@@ -1122,8 +1127,10 @@ export async function createWorld(container, hooks, opts = {}) {
   addEventListener('pointercancel', () => { rightDrag = false })
   addEventListener('contextmenu', e => { if (rightDrag || performance.now() - rightUp < 100) e.preventDefault() }, true)
   addEventListener('contextmenu', e => { if (!e.defaultPrevented || e.shiftKey) keys.clear() })
-  el.addEventListener('pointerdown', e => { keys.syncShift(e); if (e.button === 2) rightDrag = true; down = { x: e.clientX, y: e.clientY, t: performance.now(), button: e.button, mod: e.ctrlKey || e.metaKey || e.shiftKey } })
-  el.addEventListener('pointermove', e => { keys.syncShift(e); mouse = { x: e.clientX, y: e.clientY }; overlay.moveTip(e.clientX, e.clientY)
+  el.addEventListener('pointerdown', e => { if (!mouseLock.locked) keys.syncShift(e); if (e.button === 2) rightDrag = true; down = { x: e.clientX, y: e.clientY, t: performance.now(), button: e.button, mod: e.ctrlKey || e.metaKey || e.shiftKey } })
+  el.addEventListener('pointermove', e => {
+    if (mouseLock.locked) return
+    mouse = { x: e.clientX, y: e.clientY }; overlay.moveTip(e.clientX, e.clientY)
     // (not while the road tools drag something, with the controls off)
     if (controls.enabled && following() && dragLetsGo(down, e)) letGo()
   })
@@ -1231,7 +1238,7 @@ export async function createWorld(container, hooks, opts = {}) {
     vehicles.update(clock, dt, reduce, night)
     sites.update(clock, dt, night, reduce, winterK, elapsed)
     bales.update(dt)
-    playerHomeExt.update(clock, dt, camera.position, reduce, winterK, night)
+    playerHomeExt.update(clock, dt, camera.position, reduce, winterK, night, winterK + autumn.value + spring.value < .5)
     hindharMan.update(clock, night, reduce)
     houseMesh.updateDetails(camera.position)
     waiting = terrain.update(camera.position)
@@ -1278,11 +1285,12 @@ export async function createWorld(container, hooks, opts = {}) {
     // (on foot on the main map: the ways into the first-person places)
     placeDoor(dt)
     // (first person poses the camera itself: firstperson.js)
-    const firstPerson = tripDrive.holding || fp.frame(dt), driving = fp.mode === 'drive' || fp.mode === 'crash'
+    const firstPerson = tripDrive.holding || fp.frame(dt) || !!heldCam?.eye, driving = fp.mode === 'drive' || fp.mode === 'crash'
     const simDt = dt * fp.timeScale
     vehicles.setPlayerCar(where === 'main' ? fp.visibleCar : null)
     lv?.vehicles.setPlayerCar(where === 'lovisa' ? fp.visibleCar : null)
     hooks.onDrive?.(fp.audibleCar, fp.cockpit, fp.engineDistance)
+    if (heldCam?.eye) { camera.position.copy(heldCam.eye); controls.target.copy(heldCam.target); camera.lookAt(controls.target) }
     if (firstPerson) { /* the map's camera stays as it is */ } else if (fly) {
       fly.t = Math.min(1, fly.t + dt / fly.dur)
       if (fly.follow) fly.follow.getWorldPosition(fly.to.target)
@@ -1796,6 +1804,9 @@ export async function createWorld(container, hooks, opts = {}) {
         onExit: () => leavePlace(true),
         onState: st => hooks.onPlaceState?.(st && { place: id, ...st }),
         onSound: name => hooks.onPlaceSound?.(name),
+        // (the home's art catalogue: the mouse is let go for it until api.closeCatalog)
+        art: opts.homeArt,
+        onCatalog: () => { catalogOpen = true; keys.clear(); mouseLock.want(false); hooks.onCatalog?.() },
       })
     },
     async prepare(p) {
@@ -1836,7 +1847,7 @@ export async function createWorld(container, hooks, opts = {}) {
     failed(err) { console.error(err); hooks.onPlaceError?.() },
   })
   function enterPlace(id) {
-    if (!id || !placeOpen(id, lastG) || travelling || (where !== 'main' && !fpPlaces.inside)) return Promise.resolve(false)
+    if (!PLACES[id] || travelling || (where !== 'main' && !fpPlaces.inside)) return Promise.resolve(false)
     return fpPlaces.enter(id)
   }
   const leavePlace = (walk = true) => fpPlaces.leave(walk)
@@ -1849,7 +1860,7 @@ export async function createWorld(container, hooks, opts = {}) {
   function placeDoor(dt) {
     if (where !== 'main' || !fp.active || fp.mode !== 'walk' || travelling || fpPlaces.busy) { promptPlace(null); return }
     if (placeCooldown > 0) placeCooldown = Math.max(0, placeCooldown - dt)
-    const at = placeAt(fp.body.x, fp.body.z, PLACES, lastG)
+    const at = placeAt(fp.body.x, fp.body.z)
     if (at?.enter && placeCooldown <= 0) { promptPlace(null); enterPlace(at.id) } else promptPlace(at?.near ? at.id : null)
   }
   // a frame in a place: the hour, the season and the weather go on outside, and light it
@@ -1864,6 +1875,7 @@ export async function createWorld(container, hooks, opts = {}) {
       tod, night, twilight: day.twilight, sun: day.dir, winterK, weather, snowFall: winter.fall,
       autumn: autumn.value, spring: spring.value, rare, lapse: starLapse(manualStart, tod, timeMode),
     })
+    if (heldCam?.up != null) camera.position.y = p.state().y + heldCam.up
     if (!api.noRender) { walkMatrices(p.scene); renderer.render(p.scene, camera); api.drawn++ }
     frames++
     const cpuNow = performance.now() - cpuAt
@@ -1941,7 +1953,7 @@ export async function createWorld(container, hooks, opts = {}) {
     get budget() { return { step: budget.step, fps: Math.round(budget.fps), on: budgetOn, ...budget.settings } },
     meta, N, L,
     get info() { return { calls: renderer.info.render.drawCalls ?? renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, waiting, trees: forest.count } },
-    debug: import.meta.env.DEV ? { weather, renderer, scene, camera, controls, terrain, roads, forest, yards, houses, houseMesh, sites, vehicles, infra, ways, pick, THREE, lovisa: () => lv, tabletop, watcher: hindharMan, signs } : null,
+    debug: import.meta.env.DEV ? { weather, renderer, scene, camera, controls, terrain, roads, forest, yards, houses, houseMesh, sites, vehicles, infra, ways, pick, THREE, lovisa: () => lv, place: () => fpPlaces.place, tabletop, watcher: hindharMan, signs } : null,
     setView,
     // first person (firstperson.js): 'walk', 'drive' or null; into it at (x, z) on the main map (as zooming in
     // does), into the car or out of it, and back to the map
@@ -1957,6 +1969,9 @@ export async function createWorld(container, hooks, opts = {}) {
     placeInteract: () => fpPlaces.place?.interact() ?? false,
     placeBack: () => { if (!fpPlaces.place?.standUp?.()) leavePlace(true) },
     placeState: () => fpPlaces.place?.state?.() ?? null,
+    // the home's art (homeart.js): another choice hung at once, and its catalogue closed again
+    setHomeArt: art => { opts.homeArt = art; fpPlaces.place?.setArt?.(art) },
+    closeCatalog: () => { if (!catalogOpen) return; catalogOpen = false; if (fpPlaces.inside) mouseLock.want(true) },
     // the car's speed in km/h while driving it, else null (main.js's speedometer)
     get driveSpeed() { return fp.speed },
     // Drivetrain readout for the driving HUD
@@ -2088,6 +2103,31 @@ export async function createWorld(container, hooks, opts = {}) {
       shooting = true; cover = {}; coverTo = {}; frameView()
       const half = Math.min(Math.tan(camera.fov * Math.PI / 360), Math.tan(camera.fov * Math.PI / 360) * camera.aspect)
       setView(view(x, z, Math.max(controls.minDistance, R / half), Math.max(controls.minPolarAngle, tilt), 0))
+    },
+    // ----- looking round (scripts/look.js): the camera held at { x, z, up (over the ground), yaw, pitch, fov (degrees),
+    // dist (0: stood there; else that far back from there, looking at it) } on the board on show until lookFrom(null). In a
+    // first-person place the walker is stood there instead ({ x, y (near which floor), z, yaw, pitch }, in its metres; what
+    // is left out stays), its eyes `up` over the floor and its lens fov if given (heldCam: { up })
+    lookFrom(p) {
+      const inside = fpPlaces.place
+      if (inside) {
+        if (p) {
+          const s = inside.state()
+          inside.look(p.x ?? s.x, p.z ?? s.z, p.yaw ?? s.yaw, p.pitch ?? s.pitch, p.y ?? s.y)
+          heldCam = p.up == null ? null : { up: p.up }
+          camera.fov = p.fov ?? inside.fov ?? 60; frameView()
+        }
+        return inside.state()
+      }
+      if (!p) { heldCam = null; return null }
+      if (fp.active) fp.leave(true)
+      follow = null; fly = null; autoFollow = false
+      shooting = true; cover = {}; coverTo = {}
+      camera.fov = p.fov ?? 60; frameView()
+      const ground = groundHere(p.x, p.z)
+      const at = heldPose({ ...p, y: ground + (p.up ?? 0) }, groundHere, (e, d, max) => rayGround(e, d, groundHere, max))
+      heldCam = { eye: new THREE.Vector3(at.eye.x, at.eye.y, at.eye.z), target: new THREE.Vector3(at.target.x, at.target.y, at.target.z) }
+      return { x: at.eye.x, y: at.eye.y, z: at.eye.z, ground }
     },
     // where (x, z) is on the picture, -1..1 each way (0, 0: the middle), and whether anything else has the camera
     shotCheck(x, z) {

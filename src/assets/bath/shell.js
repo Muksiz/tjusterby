@@ -208,7 +208,7 @@ function stairRails(m, s, sides) {
 
 function buildColumns(m, id) {
   for (const c of COLUMNS) if (c.room === id) {
-    const r = ROOMS[id], top = c.top ?? r.y + (id === 'aula' ? r.h : r.h), pool = POOLS.find(p => p.room === id && p.y === r.y && inside(p, c.x, c.z)), base = pool ? -(pool.slope ? 1.6 : pool.depth) - .02 : r.y
+    const r = ROOMS[id], top = c.core ? TOP : c.top ?? r.y + r.h, pool = POOLS.find(p => p.room === id && p.y === r.y && inside(p, c.x, c.z)), base = pool ? -(pool.slope ? 1.6 : pool.depth) - .02 : r.y
     const sk = SKINS[c.skin], skin = c.skin === 'steel' ? sk.basin : c.skin === 'pearl' ? { c: 0xf0ebdf, s: 5, r: .2, v: .12, k: 'penny' } : { ...sk.curb, r: .15 }
     const edge = pool ? pool.level : base
     if (c.w) { // square: rounded at its corners by a narrow bevel
@@ -478,7 +478,10 @@ export function buildShell(m, id) {
   else if (r.custom === 'cave') cave(m, r, K)
   else flatCeiling(m, r, K, rect(...r.box), id === 'spiral' ? [circle(SPIRAL.x, SPIRAL.z, SPIRAL.hole, 48)] : [])
   if (id === 'spiral') { m.band(circle(SPIRAL.x, SPIRAL.z, SPIRAL.hole, 48), r.h, TOP, K.trim, { flip: true, smooth: true }); spiralStair(m, K) }
-  if (id === 'lykta') holeRail(m)
+  if (id === 'lykta') { // (and the stair's core, which stands in both rooms, each part in its own room's light)
+    holeRail(m)
+    const c = COLUMNS.find(c => c.core); m.lathe(c.x, c.z, [[c.r, TOP], [c.r, c.top]], { ...SKINS[c.skin].curb, r: .15 }, { seg: 40 })
+  }
   if (id === 'aula') for (let x = x0 + 1.5; x < x1; x += 3) m.add(bevel(.12, .34, z1 - z0, .01), 0xd2a56f, { x, y: y + r.h - .34, z: (z0 + z1) / 2 }, 'wood', { grain: 'z', rough: .45 })
   buildColumns(m, id)
   for (const d of DECKS) if (d.room === id) buildDeck(m, d, K)

@@ -199,7 +199,7 @@ describe('the house as a place (homeworld.js)', () => {
     expect(place.fov).toBe(HOME_FOV)
     const st = states.at(-1)
     expect(st.sitting).toBe(null)
-    expect(st.hint).toContain('WASD')
+    expect(st.hint).toBe(null)
     expect(st.exit).toContain('Tjusterby')
     place.dispose()
   })
