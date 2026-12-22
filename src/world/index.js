@@ -13,7 +13,9 @@ import { held, freeSteps } from './unload.js'
 import { spread, createBreather } from './slices.js'
 import { ROAD_OUT, ROAD_IN } from './tripends.js'
 import { tuneNet, keyOf, moveNode, movedPlaces, nodeAt, junctionList } from './junctiontune.js'
-import { editNet, editHouses, editLanes, joinEdits, applyRoadEdit, nodeNear, roadNear, halfOf, pointsOn, dropPoint } from './mapedit.js'
+import { editNet, editHouses, editLanes, removeRoads, removesRoads, joinEdits, applyRoadEdit, nodeNear, roadNear, laneNear, bendLane, halfOf, freeOf as openPart, reachIn, pointsOn, dropPoint, netSnap, netDiff, putBack } from './mapedit.js'
+import { mapChunks, CHUNK } from './mapchunks.js'
+import { createMapMarks } from './mapmarks.js'
 import EDITS from './mapedits.json'
 import { clearOfMotorway, reroute, strandedLanes } from './roadclear.js'
 import { nameNodes } from '../debuglog.js'
@@ -32,14 +34,14 @@ import { sunFlare } from './glints.js'
 import { shoreLights, shipLights, waterEdge, buildWaterLights } from './waterlights.js'
 import { buildRoads } from './roads.js'
 import { groundOf, ringsOf } from './roadland.js'
-import { setRoadActions, actionsOf, replay, cloneNet, keepWhole, streetNet } from './roadgraph.js'
+import { setRoadActions, actionsOf, replay, cloneNet, keepWhole, streetNet, nearestOn, pointAt } from './roadgraph.js'
 import { applyLive, createRoadTool } from './roadtool.js'
 import { createForest, buildHouses, buildRocks } from './scenery.js'
 import { createMapDrag } from './mapdrag.js'
 import { planTown, dirtClear } from './townplan.js'
 import { plantChunk, houseGrid } from './forest.js'
 import { CHURCH_WALLS, oldTownLanes } from './oldstreets.js'
-import { laneList, laneIndex } from './lanes.js'
+import { laneList, laneIndex, squaresOf } from './lanes.js'
 import { buildLanes } from './lanemesh.js'
 import { asphaltOn } from './onasphalt.js'
 import { createPlants } from './plants.js'
@@ -222,15 +224,14 @@ export async function createWorld(container, hooks, opts = {}) {
   // (and the map editor's: roads dragged and houses moved by hand, mapedit.js; the file's, then those kept in the
   // browser since, opts.mapEdits, main.js)
   const mapEdits = joinEdits(EDITS, opts.mapEdits)
-  editNet(N, board, mapEdits)
-  editHouses(hlist, board, mapEdits)
+  const missedEdits = [...editNet(N, board, mapEdits), ...editHouses(hlist, board, mapEdits)]
   // (a road that loops round for nothing straightened, and the roads that run alongside the motorway too close kept clear
   // of it, roadclear.js)
   const rerouted = reroute(N)
   clearOfMotorway(N)
   // the small roads to and between the houses (lanes.js), less those the straightened roads left without one
   const allLanes = laneList(B.lanes)
-  editLanes(allLanes, board, mapEdits)
+  missedEdits.push(...editLanes(allLanes, board, mapEdits))
   const stranded = strandedLanes(allLanes, rerouted)
   const lanes = oldTownLanes(allLanes.filter(l => !stranded.includes(l)), CATHEDRAL_HILL)
   progress('Målar marken…', .34)
@@ -297,7 +298,8 @@ export async function createWorld(container, hooks, opts = {}) {
   keepWhole(N)
   // the player's roads (roadtool.js) replayed on the network as the map has it, its car parks' roads on it
   const roadEnv = { ground: natural, water, waterY }, roadActs = actionsOf(ROAD_BOARD)
-  const wholeNet = roadActs.length ? streetNet(N) : null, wholeWeight = wholeNet ? smallStreets(wholeNet.roads, N) : null
+  const wholeNet = roadActs.length || removesRoads(board, mapEdits) ? streetNet(N) : null, wholeWeight = wholeNet ? smallStreets(wholeNet.roads, N) : null
+  missedEdits.push(...removeRoads(N, board, mapEdits))
   replay(N, roadActs, roadEnv)
   progress('Lägger vägarna…', .48)
   await paint()
@@ -1483,7 +1485,8 @@ export async function createWorld(container, hooks, opts = {}) {
   // again with all the houses (buildHouses), and the trees and yards round where it was and where it went grown again,
   // none where it stands now. The edits made here are kept apart (local, for main.js to keep in the browser), each
   // with how to undo it.
-  const local = { main: { roads: [], houses: [] } }, undo = []
+  // (those kept in the browser since earlier first: they are saved together)
+  const kept = opts.mapEdits?.main, local = { main: { roads: [...(kept?.roads ?? [])], houses: [...(kept?.houses ?? [])], lanes: [...(kept?.lanes ?? [])] } }, undo = []
   // (the trees keep off where a house was moved to: green.free is what the forest asks)
   const placed = [], greenFree = green.free
   green.free = (x, z, r) => greenFree(x, z, r) && placed.every(([hx, hz, hr]) => Math.hypot(hx - x, hz - z) >= hr + r)
@@ -1493,7 +1496,8 @@ export async function createWorld(container, hooks, opts = {}) {
     const u = dx * c - dz * sn, v = dx * sn + dz * c
     return Math.abs(u) <= h.w / 2 + pad && Math.abs(v) <= h.d / 2 + pad
   }
-  const fast = sg => sg.type === 'motorvag' || sg.type === 'ramp'
+  // (a motorway is left alone, and a ramp's lane beside it)
+  const fast = (sg, s = null) => { const f = openPart(sg); return !f || (s != null && !(s > f[0] + 1 && s < f[1] - 1)) }
   // the kerb curves of the junctions near p: { nid, i, mid (the handle), V (where its two kerbs would meet), pts, f0 }
   function cornersNear(p, r) {
     const N = L.net.N, out = []
@@ -1525,17 +1529,17 @@ export async function createWorld(container, hooks, opts = {}) {
       const q = (N.points ?? []).find(o => Math.hypot(o[0] - p[0], o[1] - p[1]) < 2)
       if (q) {
         const hit = roadNear(N, q, 2)
-        if (hit && !fast(hit.seg)) {
+        if (hit && !fast(hit.seg, hit.s)) {
           // (its reach: to the points either side, as mapedit.js bends it)
           const pts = pointsOn(N, hit.seg), total = hit.seg.pts.reduce((l, v, k, P) => k ? l + Math.hypot(v[0] - P[k - 1][0], v[1] - P[k - 1][1]) : 0, 0)
           const prev = pts.filter(o => o.s < hit.s - 2).at(-1)?.s ?? 0, next = pts.find(o => o.s > hit.s + 2)?.s ?? total
-          return { kind: 'bend', at: [q[0], q[1]], sid: hit.seg.id, s: hit.s, reach: [Math.max(1, hit.s - prev), Math.max(1, next - hit.s)] }
+          return { kind: 'bend', at: [q[0], q[1]], sid: hit.seg.id, s: hit.s, reach: reachIn(hit.seg, hit.s, [Math.max(1, hit.s - prev), Math.max(1, next - hit.s)]) }
         }
       }
       const nd = nodeNear(N, p, 4)
       if (nd && Object.values(N.segs).some(sg => (sg.a === nd.id || sg.b === nd.id) && !fast(sg))) return { kind: 'node', at: [nd.x, nd.z], nid: nd.id }
       const hit = roadNear(N, p, halfOf)
-      if (hit && !fast(hit.seg)) {
+      if (hit && !fast(hit.seg, hit.s)) {
         const P = hit.seg.pts
         let acc = 0, q = P[0]
         for (let i = 1; i < P.length; i++) { const l = Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); if (acc + l >= hit.s) { const t = l ? (hit.s - acc) / l : 0; q = [P[i - 1][0] + (P[i][0] - P[i - 1][0]) * t, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * t]; break } acc += l }
@@ -1543,9 +1547,25 @@ export async function createWorld(container, hooks, opts = {}) {
         const pts = pointsOn(N, hit.seg)
         let reach
         if (pts.length) { const total = hit.seg.pts.reduce((l, v, k, P) => k ? l + Math.hypot(v[0] - P[k - 1][0], v[1] - P[k - 1][1]) : 0, 0); reach = [Math.max(1, hit.s - (pts.filter(o => o.s < hit.s).at(-1)?.s ?? 0)), Math.max(1, (pts.find(o => o.s > hit.s)?.s ?? total) - hit.s)] }
+        if (hit.seg.type === 'ramp') reach = reachIn(hit.seg, hit.s, reach ?? [60, 60])
         return { kind: 'bend', at: [q[0], q[1]], sid: hit.seg.id, s: hit.s, reach, grab: p }
       }
-      return null
+      const l = laneNear(lanes, p)
+      return l && { kind: 'lane', at: l.q, s: l.s, lane: lanes[l.i], pts: lanes[l.i].pts }
+    }
+    if (mode === 'height') {
+      const nd = nodeNear(N, p, 5), own = nd && Object.values(N.segs).filter(sg => sg.a === nd.id || sg.b === nd.id)
+      if (own?.length && nd.kind !== 'merge' && !own.some(sg => fast(sg))) return { kind: 'lift', at: [nd.x, nd.z], y: nd.y ?? 0 }
+      const hit = roadNear(N, p, halfOf)
+      if (!hit || fast(hit.seg, hit.s)) return null
+      const o = nearestOn(hit.seg.pts, p)
+      return { kind: 'lift', at: [o.q[0], o.q[1]], sid: hit.seg.id, s: hit.s, y: pointAt(hit.seg.pts, hit.s)[2] }
+    }
+    if (mode === 'remove') {
+      const hit = roadNear(N, p, halfOf)
+      if (hit) { const o = nearestOn(hit.seg.pts, p); return hit.seg.type === 'motorvag' ? null : { kind: 'gone', at: [o.q[0], o.q[1]], sid: hit.seg.id, pts: hit.seg.pts, w: halfOf(hit.seg) * 2 - 3 } }
+      const l = laneNear(lanes, p)
+      return l && { kind: 'gone', at: l.q, lane: lanes[l.i], pts: lanes[l.i].pts, w: 2.5 }
     }
     if (mode === 'houses') {
       const h = houses.find(o => inHouse(o, p))
@@ -1568,7 +1588,33 @@ export async function createWorld(container, hooks, opts = {}) {
     redrawHouses()
     growBack([was[0], to?.[0] ?? was[0]], [was[1], to?.[1] ?? was[1]])
   }
-  const roadEdit = e => applyRoad(N => applyRoadEdit(N, e) ?? { changed: [], nodes: [] })
+  // a road edit done live and kept, with the network's pieces it changed as they were, to be put back by undoing it;
+  // whether it found its road
+  function roadEdit(e) {
+    const N = L.net.N, was = netSnap(N), join = (a, b = []) => [...new Set([...a, ...b])]
+    let own = null
+    applyRoad(() => {
+      own = applyRoadEdit(N, e)
+      const c = netDiff(N, was).change
+      return own ? { ...c, changed: join(c.changed, own.changed).filter(id => N.segs[id]), nodes: join(c.nodes, own.nodes).filter(id => N.nodes[id]) } : { changed: [], nodes: [] }
+    })
+    if (!own) return false
+    // (as it is once drawn: that levels the junctions too)
+    const { back } = netDiff(N, was)
+    local.main.roads.push(e)
+    undo.push({ list: 'roads', back: () => applyRoad(() => { const c = putBack(N, back); return { ...c, changed: join(c.changed, own.changed).filter(id => N.segs[id]), nodes: join(c.nodes, own.nodes).filter(id => N.nodes[id]) } }) })
+    return true
+  }
+  // a small road (one of lanes) laid along pts instead, or taken away (null), or put back
+  function setLane(lane, pts) {
+    const i = lanes.indexOf(lane), keys = new Set(i < 0 ? [] : squaresOf([lane]).keys()), was = lane.pts
+    if (!pts) lanes.splice(i, 1)
+    else { if (i < 0) lanes.push(lane); lane.pts = pts; for (const k of squaresOf([lane]).keys()) keys.add(k) }
+    L.laneD = laneIndex(lanes).dist
+    laneMesh.redraw(keys)
+    const P = [...was, ...(pts ?? [])]
+    growBack(P.map(p => p[0]), P.map(p => p[1]))
+  }
   function mapDrop(t, to, a) {
     const r2 = v => Math.round(v * 100) / 100, pt = p => p && [r2(p[0]), r2(p[1])]
     if (t.kind === 'house') {
@@ -1579,21 +1625,24 @@ export async function createWorld(container, hooks, opts = {}) {
     } else if (t.kind === 'corner') {
       const nd = L.net.N.nodes[t.nid], f = r2(t.f0 * t.ratio(to)), e = { op: 'corner', at: pt([nd.x, nd.z]), i: t.i, f }
       roadEdit(e)
-      local.main.roads.push(e)
-      undo.push({ list: 'roads', back: () => roadEdit({ ...e, f: t.f0 }) })
+    } else if (t.lane) {
+      const was = t.pts, pts = to && bendLane(was, t.s, to[0] - t.at[0], to[1] - t.at[1]).map(pt)
+      setLane(t.lane, pts)
+      local.main.lanes.push(pts ? { at: pt(t.at), pts } : { at: pt(t.at), gone: true })
+      undo.push({ list: 'lanes', back: () => setLane(t.lane, was) })
+    } else if (t.kind === 'gone' || t.kind === 'lift') {
+      roadEdit(t.kind === 'gone' ? { op: 'remove', at: pt(t.at) } : { op: 'lift', at: pt(t.at), dy: a })
     } else {
       const e = { op: t.kind === 'node' ? 'move' : 'bend', at: pt(t.at), to: pt(to) }
       roadEdit(e)
-      local.main.roads.push(e)
-      undo.push({ list: 'roads', back: () => roadEdit({ op: e.op, at: e.to, to: e.at }) })
     }
     hooks.onMapEdit?.(local)
   }
-  let mapDrag = null
+  let mapDrag = null, mapMarksDrawn = null
   // a point put on the road under p (Shift+click or Lägg till punkt): whether there was one
   function mapAddPoint(p) {
     const N = L.net.N, hit = roadNear(N, p, halfOf)
-    if (!hit || fast(hit.seg)) return false
+    if (!hit || fast(hit.seg, hit.s)) return false
     const e = { op: 'point', at: [Math.round(p[0] * 100) / 100, Math.round(p[1] * 100) / 100] }
     applyRoadEdit(N, e)
     const q = N.points.at(-1)
@@ -2146,11 +2195,12 @@ export async function createWorld(container, hooks, opts = {}) {
       const proj = (x, z) => { v.set(x, groundHere(x, z), z).project(camera); return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h] }
       return plotSvg(L.net.N, L.net.shapes, [nd.x, nd.z], R, { proj, w, h, pick: nid, label: id => kOfNode(id) })
     },
-    // the map editor's mode ('roads', 'houses' or null: off), undoing its last edit, and the edits made since load
+    // the map editor's mode ('roads', 'houses', 'height', 'remove', 'mark' or null: off), undoing its last edit, and the edits made since load
     mapEditMode(m) {
       if (where !== 'main') return false
       mapDrag ??= createMapDrag({ el, controls, scene, ground: groundUnder, yAt: (x, z) => L.height(x, z), pick: mapPick, drop: mapDrop, net: () => L.net.N,
-        half: sg => halfOf(sg) - 1.5, marks: mapMarks, addPoint: mapAddPoint, onAdding: on => hooks.onMapAdding?.(on) })
+        half: sg => halfOf(sg) - 1.5, marks: mapMarks, addPoint: mapAddPoint, onAdding: on => hooks.onMapAdding?.(on),
+        lift: (dy, t) => hooks.onMapLift?.(dy, t), onMark: pts => hooks.onMapMark?.(pts.map(p => p.map(v => Math.round(v * 10) / 10))) })
       mapDrag.setMode(m || null)
       return true
     },
@@ -2165,6 +2215,28 @@ export async function createWorld(container, hooks, opts = {}) {
       return true
     },
     mapEditsLocal: () => local,
+    // (how many of the edits can be undone: those made since the page was loaded; and those that found nothing at load)
+    mapEditUndoable: () => undo.length,
+    mapEditsMissed: () => missedEdits.filter(e => JSON.stringify(local.main).includes(JSON.stringify(e))),
+    // ----- the map check (src/mapcheck.js): the map's squares (mapchunks.js), the view straight over one with its edge
+    // drawn, the marks put on the map, and what lies at a point: { k (the junction near it), street, type }
+    mapChunks: () => mapChunks(S, L.net.N),
+    mapSquare(c, now = false) {
+      mapMarksDrawn ??= createMapMarks(scene, (x, z) => L.height(x, z))
+      mapMarksDrawn.square(c)
+      if (!c) return
+      const half = Math.min(1, camera.aspect) * Math.tan(camera.fov * Math.PI / 360), v = view(c.x, c.z, CHUNK / 2 * 1.06 / half, controls.minPolarAngle, 0)
+      follow = null
+      if (now) { fly = null; setView(v) } else flyTo(v, .9)
+    },
+    mapMarks(list) { (mapMarksDrawn ??= createMapMarks(scene, (x, z) => L.height(x, z))).marks(list) },
+    mapFly([x, z], dist = 90) { flyTo(view(x, z, dist, .45, 0), .9) },
+    mapWhere(p) {
+      const N = L.net.N, hit = roadNear(N, p, 25), nd = nodeNear(N, p, 40)
+      return { k: (nd && kOfNode(nd.id)) || null, street: hit?.seg.street ?? null, type: hit?.seg.type ?? null }
+    },
+    mapTrees(on) { forest.group.visible = on },
+    mapRoads: () => Object.values(L.net.N.segs).map(s => ({ type: s.type, pts: s.pts })),
     // every kerb corner on the map still too tight, kinked or crossing another junction's, worst first
     junctionTight: () => tightCorners(L.net.N, L.net.shapes).map(r => { const nd = L.net.N.nodes[r.nid]; return { nid: r.nid, i: r.i, what: r.what, x: nd.x, z: nd.z, k: kOfNode(r.nid) } }),
     // the view onto a node, from above (then the junction nearest its middle, so this one, is the one the tools act on)

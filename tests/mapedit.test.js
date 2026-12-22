@@ -1,7 +1,7 @@
 // The map editor's changes (src/world/mapedit.js): roads dragged and bent, houses moved, turned and taken away, found
 // by where they stood, in order.
 import { describe, expect, test } from 'bun:test'
-import { curveThrough, editLanes, bendSeg, applyRoadEdit, editNet, editHouses, editsOf, joinEdits, roadNear, nodeNear, houseNear, pointsOn, dropPoint, halfOf } from '../src/world/mapedit.js'
+import { netSnap, netDiff, putBack, removeRoads, freeOf, bendLane, laneNear, curveThrough, editLanes, bendSeg, applyRoadEdit, editNet, editHouses, editsOf, joinEdits, roadNear, nodeNear, houseNear, pointsOn, dropPoint, halfOf } from '../src/world/mapedit.js'
 
 // (a T: a straight road west to east through j, and one south from it)
 const tee = () => ({
@@ -281,5 +281,62 @@ describe('roads laid anew', () => {
     expect(run({ at: [20, 0], cut: [[10, 0], [40, 0]] }).l.filter(l => l.kind === 0).length).toBe(1)
     expect(run({ at: [5, 20], pts: [[1, 1], [2, 2]] }).l[1].pts).toEqual([[1, 1], [2, 2]])
     expect(run({ at: [500, 20], gone: true }).missed.length).toBe(1)
+  })
+})
+
+describe('heights, ramps, roads taken away and undoing', () => {
+  const line = (n, f) => Array.from({ length: n }, (_, i) => f(i))
+  const road = () => ({ nodes: { a: { id: 'a', x: 0, z: 0, y: 1 }, b: { id: 'b', x: 200, z: 0, y: 1 }, c: { id: 'c', x: 200, z: 90, y: 1 } },
+    segs: { s1: { id: 's1', type: 'vag', a: 'a', b: 'b', pts: line(101, i => [i * 2, 0, 1]) }, s2: { id: 's2', type: 'vag', a: 'b', b: 'c', pts: line(46, i => [200, i * 2, 1]) } } })
+  test('a road lifted is a hump, its ends where they were; a junction lifted takes its roads with it', () => {
+    const N = road()
+    expect(applyRoadEdit(N, { op: 'lift', at: [100, 0], dy: 5 }).changed).toEqual(['s1'])
+    expect(near(N.segs.s1.pts, 100)[2]).toBeCloseTo(6, 5)
+    expect(N.segs.s1.pts[0][2]).toBe(1)
+    expect(N.segs.s1.pts.at(-1)[2]).toBe(1)
+    for (let i = 1; i < N.segs.s1.pts.length; i++) expect(Math.abs(N.segs.s1.pts[i][2] - N.segs.s1.pts[i - 1][2]) / 2).toBeLessThan(.17)
+    applyRoadEdit(N, { op: 'lift', at: [200, 0], dy: 2 })
+    expect([N.nodes.b.y, N.segs.s1.pts.at(-1)[2], N.segs.s2.pts[0][2]]).toEqual([3, 3, 3])
+    expect(N.segs.s2.pts.at(-1)[2]).toBe(1)
+  })
+  test('a ramp is bent past its lane beside the motorway only, the motorway never', () => {
+    const N = road(), P = N.segs.s1.pts
+    N.segs.s1.type = 'ramp'
+    for (let i = 0; i < 20; i++) P[i].push([[0, 0, 0], [0, 0, 0]])
+    const lane = JSON.stringify(P.slice(0, 20))
+    expect(freeOf(N.segs.s1)).toEqual([38, 200])
+    expect(applyRoadEdit(N, { op: 'bend', at: [20, 0], to: [20, 5] })).toBeNull()
+    expect(applyRoadEdit(N, { op: 'bend', at: [60, 0], to: [60, 12] })).not.toBeNull()
+    expect(JSON.stringify(N.segs.s1.pts.slice(0, 20))).toBe(lane)
+    // (a lane longer than half the ramp, at its other end)
+    const Q = { type: 'ramp', pts: line(41, i => i > 10 ? [i * 2, 0, 1, [[0, 0, 0], [0, 0, 0]]] : [i * 2, 0, 1]) }
+    expect(freeOf(Q)).toEqual([0, 22])
+    N.segs.s2.type = 'motorvag'
+    for (const op of ['bend', 'lift', 'remove']) expect(applyRoadEdit(N, { op, at: [200, 45], to: [205, 45], dy: 2 })).toBeNull()
+  })
+  test('every edit put back exactly as it was', () => {
+    const N = road(), before = JSON.stringify(N)
+    for (const e of [{ op: 'move', at: [200, 0], to: [205, 4] }, { op: 'bend', at: [100, 0], to: [100, 9] }, { op: 'lift', at: [100, 0], dy: -2 }, { op: 'point', at: [50, 0] }, { op: 'remove', at: [200, 45] }]) {
+      const was = netSnap(N)
+      expect(applyRoadEdit(N, e)).not.toBeNull()
+      const d = netDiff(N, was)
+      if (e.op === 'remove') expect(d.change).toMatchObject({ removed: ['s2'], nodes: ['b'] })
+      const c = putBack(N, d.back)
+      if (e.op === 'remove') expect(c.segs).toEqual(['s2'])
+      expect(JSON.parse(JSON.stringify(N))).toEqual(JSON.parse(before))
+    }
+  })
+  test('a road is taken away after the rest, by removeRoads', () => {
+    const N = road(), t = { main: { roads: [{ op: 'remove', at: [200, 45] }, { op: 'lift', at: [200, 80], dy: 1 }] } }
+    expect(editNet(N, 'main', t)).toEqual([])
+    expect(N.segs.s2).toBeDefined()
+    expect(removeRoads(N, 'main', t)).toEqual([])
+    expect(N.segs.s2).toBeUndefined()
+  })
+  test("a small road's end moved to meet another road, the far end left", () => {
+    const P = bendLane(line(21, i => [i * 2, 0]), 0, 0, 6)
+    expect(P[0]).toEqual([0, 6])
+    expect(P.at(-1)).toEqual([40, 0])
+    expect(laneNear([{ pts: P }], [40, 1]).s).toBeGreaterThan(38)
   })
 })

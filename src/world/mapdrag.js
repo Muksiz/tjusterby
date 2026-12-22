@@ -8,24 +8,35 @@
 //   anywhere else on a road, its sides too, bends it there. A road's two sides are drawn from its middle at its
 //   width, so they move together, parallel.
 // - Hus: a house dragged moves it; the wheel or Q/E while holding or over it turns it; Delete takes it away.
+// - Vägar takes the small roads too (lanes.js), where no road is under the pointer: their ends pulled to join another
+//   road, or anywhere along them.
+// - Höjd: a road or a junction pulled up or down on the screen is raised or lowered.
+// - Ta bort: a click on a road, or a small road, takes it away.
+// - Märk: a click puts a mark, a drag draws one (the map check's, src/mapcheck.js): onMark(points).
 // A press on nothing to edit is left to the camera, so the map still pans and turns as usual.
 import * as THREE from 'three/webgpu'
 import { moveNode } from './junctiontune.js'
-import { bendSeg } from './mapedit.js'
+import { bendSeg, bendLane, reachIn } from './mapedit.js'
+import { band } from './mapmarks.js'
 
 // a line moved sideways by h (left of its way for h > 0)
 const offset = (P, h) => P.map((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1; return [p[0] - dz / l * h, p[1] + dx / l * h] })
 
 const TURN = Math.PI / 12
+// (Höjd: units a pixel; Märk: how far the pointer goes for a drag to be a line, and between its points)
+const LIFT_PX = .04, SKETCH = 3, SKETCH_STEP = 2
 
 // ctx: { el (the canvas), controls, scene, ground(cx, cy) → [x, z] or null, yAt(x, z), pick(p, mode) → target or null,
 // drop(target, to, a) (to: [x, z] or null for taken away; a: the house's turn), net() → N, half(seg) → its half width,
+// lift(dy, target) (how far a road is being raised, or null), onMark(points),
 // marks(p) → { points, corners } (the handles near p, [x, z] each), addPoint(p) → whether one was put there }
 export function createMapDrag(ctx) {
   let mode = null, hover = null, drag = null, moved = false, adding = false, marked = null
   const mat = new THREE.LineBasicMaterial({ color: 0xff2bd6, depthTest: false, transparent: true })
   const hot = new THREE.LineBasicMaterial({ color: 0xffe14d, depthTest: false, transparent: true })
   const cyan = new THREE.LineBasicMaterial({ color: 0x38e0ff, depthTest: false, transparent: true })
+  const red = new THREE.MeshBasicMaterial({ color: 0xff3b2f, depthTest: false, transparent: true, opacity: .55, side: THREE.DoubleSide })
+  const pink = new THREE.MeshBasicMaterial({ color: 0xff2bd6, depthTest: false, transparent: true, side: THREE.DoubleSide })
   const group = new THREE.Group(), marks = new THREE.Group()
   ctx.scene.add(marks)
   group.renderOrder = 999
@@ -79,6 +90,22 @@ export function createMapDrag(ctx) {
       line(t.pts.map(p => [t.V[0] + (p[0] - t.V[0]) * k, t.V[1] + (p[1] - t.V[1]) * k]))
       if (drag) line(t.pts.map(p => [p[0], p[1]]), cyan)
       ring(to, 1, cyan)
+    } else if (t.kind === 'lane') {
+      line(offset(bendLane(t.pts, t.s, dx, dz), 1)); line(offset(bendLane(t.pts, t.s, dx, dz), -1))
+      ring(to, 1, hot)
+    } else if (t.kind === 'gone') {
+      group.add(band(t.pts, t.w, ctx.yAt, red))
+    } else if (t.kind === 'lift') {
+      const dy = drag?.dy ?? 0, up = (P, m) => { const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(P.map(p => new THREE.Vector3(p[0], p[2] + .6, p[1]))), m); l.renderOrder = 999; group.add(l) }
+      if (t.sid) {
+        const s = { pts: N.segs[t.sid].pts.map(p => [...p]) }, far = Math.max(20, Math.abs(dy) * 10)
+        up(s.pts, cyan)
+        bendSeg(s, t.s, 0, 0, reachIn(N.segs[t.sid], t.s, [far, far]) ?? [far, far], dy)
+        up(s.pts, mat)
+      }
+      up([[t.at[0], t.at[1], t.y], [t.at[0], t.at[1], t.y + dy]], hot)
+      const r = t.sid ? 1.5 : 4
+      up(Array.from({ length: 25 }, (_, i) => [t.at[0] + Math.cos(i / 12 * Math.PI) * r, t.at[1] + Math.sin(i / 12 * Math.PI) * r, t.y + dy]), hot)
     } else if (t.kind === 'house') {
       box(to, t.w, t.d, a, mat)
       if (drag) box(t.at, t.w, t.d, t.a0, hot)
@@ -94,19 +121,31 @@ export function createMapDrag(ctx) {
       adding = false; marked = null; showMarks(p); ctx.onAdding?.(false)
       return
     }
-    const t = p && ctx.pick(p, mode)
+    const t = p && (mode === 'mark' ? { kind: 'mark', at: p } : ctx.pick(p, mode))
     if (!t) return
     // (the camera leaves this press alone)
     e.stopImmediatePropagation(); e.preventDefault()
     ctx.controls.enabled = false
     ctx.el.setPointerCapture?.(e.pointerId)
-    drag = { t, to: t.at, a: t.a0 ?? 0, off: [t.at[0] - p[0], t.at[1] - p[1]] }
+    drag = { t, to: t.at, a: t.a0 ?? 0, off: [t.at[0] - p[0], t.at[1] - p[1]], y: e.clientY, dy: 0, line: [p] }
     moved = false
     ghost(t, drag.to, drag.a)
   }
   function move(e) {
     if (!mode) return
     const p = at(e)
+    if (drag?.t.kind === 'lift') {
+      drag.dy = Math.round((drag.y - e.clientY) * LIFT_PX * 10) / 10
+      moved = drag.dy !== 0
+      ctx.lift?.(drag.dy, drag.t); ghost(drag.t, drag.to, 0)
+      e.stopImmediatePropagation()
+      return
+    }
+    if (drag?.t.kind === 'mark') {
+      if (p && Math.hypot(p[0] - drag.line.at(-1)[0], p[1] - drag.line.at(-1)[1]) > (moved ? SKETCH_STEP : SKETCH)) { drag.line.push(p); moved = true; clear(); group.add(band(drag.line, 1.6, ctx.yAt, pink)) }
+      e.stopImmediatePropagation()
+      return
+    }
     if (drag) {
       if (!p) return
       drag.to = [p[0] + drag.off[0], p[1] + drag.off[1]]
@@ -118,6 +157,7 @@ export function createMapDrag(ctx) {
     showMarks(p)
     hover = p && ctx.pick(p, mode)
     ctx.el.style.cursor = adding ? 'copy' : hover ? 'grab' : ''
+    if (mode === 'mark') { hover = null; ctx.el.style.cursor = 'crosshair' }
     if (hover) ghost(hover, hover.at, hover.a0 ?? 0)
     else clear()
   }
@@ -129,7 +169,11 @@ export function createMapDrag(ctx) {
     ctx.controls.enabled = true
     clear()
     const turned = d.t.kind === 'house' && d.a !== d.t.a0
-    if (moved || turned) ctx.drop(d.t, d.to, d.a)
+    if (d.t.kind === 'mark') { moved = true; ctx.onMark?.(d.line) }
+    else if (d.t.kind === 'lift') { ctx.lift?.(null); if (d.dy) ctx.drop(d.t, d.to, d.dy) }
+    // (taken away by a click: a drag that began on it does nothing)
+    else if (d.t.kind === 'gone') { if (!moved) ctx.drop(d.t, null, 0); moved = true }
+    else if (moved || turned) ctx.drop(d.t, d.to, d.a)
     marked = null
   }
   // (the click after a drag is the drag's, not a pick of a vehicle or a junction's label)
@@ -171,7 +215,7 @@ export function createMapDrag(ctx) {
     setAdding(on) { adding = !!on && mode === 'roads'; ctx.el.style.cursor = adding ? 'copy' : '' },
     get adding() { return adding },
     dispose() {
-      clear(); showMarks(null); ctx.scene.remove(group, marks); mat.dispose(); hot.dispose(); cyan.dispose()
+      clear(); showMarks(null); ctx.scene.remove(group, marks); mat.dispose(); hot.dispose(); cyan.dispose(); red.dispose(); pink.dispose()
       ctx.el.removeEventListener('pointerdown', down, opts); ctx.el.removeEventListener('pointermove', move, opts)
       ctx.el.removeEventListener('pointerup', up, opts); ctx.el.removeEventListener('click', click, opts)
       ctx.el.removeEventListener('wheel', wheel, { capture: true }); window.removeEventListener('keydown', key, opts)

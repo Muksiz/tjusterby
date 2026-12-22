@@ -33,8 +33,8 @@ export function laneMaterial() {
 export function buildLanes(scene, lanes, { height, asphalt }) {
   const group = new THREE.Group()
   group.name = 'lanes'
-  const mat = laneMaterial(), squares = [], on = asphalt()
-  for (const [key, list] of squaresOf(lanes)) {
+  const mat = laneMaterial(), squares = []
+  function make(key, list, on) {
     const made = ribbons(list, height), { idx, lift } = made, pos = made.pos.slice(), uv = made.uv.slice()
     const under = Uint8Array.from(lift, (_, v) => on(pos[v * 3], pos[v * 3 + 2]) ? 1 : 0)
     toEdge(made, under, on, pos, uv)
@@ -53,11 +53,19 @@ export function buildLanes(scene, lanes, { height, asphalt }) {
     m.name = 'lanes ' + key
     group.add(m)
     g.computeBoundingBox()
-    squares.push({ g, made, idx, lift, under })
+    squares.push({ key, m, g, made, idx, lift, under })
   }
+  const at0 = asphalt()
+  for (const [key, list] of squaresOf(lanes)) make(key, list, at0)
   scene.add(group)
   return {
     group,
+    // the lanes changed themselves (the map editor): the squares keys (as squaresOf names them) built again
+    redraw(keys) {
+      const on = asphalt(), now = squaresOf(lanes)
+      for (let i = squares.length - 1; i >= 0; i--) if (keys.has(squares[i].key)) { group.remove(squares[i].m); squares[i].g.dispose(); squares.splice(i, 1) }
+      for (const key of keys) if (now.has(key)) make(key, now.get(key), on)
+    },
     // what lies in the box laid on the ground again, and kept off the roads as they are now (a road built, or Hammars
     // going under): only the vertices there
     refresh(x0, z0, x1, z1) {

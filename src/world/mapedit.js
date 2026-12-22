@@ -15,6 +15,10 @@
 //          { op: 'round', at, r }: the bend at the node at `at`, where just two roads meet end to end, rounded: each
 //            cut r along from it and a curve laid between (written by hand: K79, once its road to K196 was laid
 //            straight across the corner);
+//          { op: 'lift', at, dy }: the junction or the road at `at` dy higher (lower: under 0) there, eased out either way:
+//            well over the ground it is a bridge;
+//          { op: 'remove', at }: the road through `at` taken away as the player's bulldozer does it (roadgraph.js bulldoze),
+//            its street remembered whole for the game's vehicles: done by removeRoads, after keepWhole;
 //          { op: 'straight', at }: the road through `at` laid straight between its ends (written by hand in the file:
 //            K196's road to K79, once both junctions were moved).
 //   and, written by hand too, for junctions laid out anew:
@@ -36,6 +40,7 @@
 //   away, its stretch between the points nearest p and q taken out of it, laid through pts instead, or made another kind
 //   (KINDS' names).
 // Points are [x, z]. An edit that finds nothing is skipped and reported.
+// A motorway is never changed here, and a ramp only past its lane beside the motorway (freeOf).
 import EDITS from './mapedits.json'
 import { moveNode } from './junctiontune.js'
 import { TYPES, bulldoze, splitSeg, rampMerge, motorwayAt, nearestOn, segsAt } from './roadgraph.js'
@@ -78,7 +83,8 @@ export function roadNear(N, p, r = ROAD_NEAR, only = null) {
 // at s, none at the reach's ends), and none at the segment's own ends, which stay with their nodes. Points are added
 // every STEP over the stretch it bends, so a long straight with two points curves too. Returns the reach.
 // reach: a number, or [back, ahead] (how far it reaches towards the start and towards the end)
-export function bendSeg(seg, s, dx, dz, reach = Math.max(BEND_MIN, Math.hypot(dx, dz) * BEND_K)) {
+// (dy: its height changed too)
+export function bendSeg(seg, s, dx, dz, reach = Math.max(BEND_MIN, Math.hypot(dx, dz) * BEND_K), dy = 0) {
   const [back, ahead] = Array.isArray(reach) ? reach : [reach, reach], far = Math.max(back, ahead)
   const P = seg.pts, out = [P[0]]
   let at = 0
@@ -101,7 +107,7 @@ export function bendSeg(seg, s, dx, dz, reach = Math.max(BEND_MIN, Math.hypot(dx
     // (eased to nothing at the reach's ends, and at the segment's own ends)
     const end = Math.min(1, Math.min(si, total - si) / Math.min(far * .5, total / 4))
     const w = (1 + Math.cos(Math.PI * f)) / 2 * end * end * (3 - 2 * end)
-    out[i] = [out[i][0] + dx * w, out[i][1] + dz * w, out[i][2] ?? 0]
+    out[i] = [out[i][0] + dx * w, out[i][1] + dz * w, (out[i][2] ?? 0) + dy * w]
   }
   seg.pts = out
   return far
@@ -131,6 +137,49 @@ function keepPoints(N, ids, before) {
   for (const [k, sid, s] of before) if (ids.includes(sid) && N.segs[sid]) pointsOf(N)[k] = pointAlong(N.segs[sid], s)
 }
 const lenOf = seg => { let l = 0; for (let i = 1; i < seg.pts.length; i++) l += Math.hypot(seg.pts[i][0] - seg.pts[i - 1][0], seg.pts[i][1] - seg.pts[i - 1][1]); return l }
+
+// how much of segment seg may be changed, [from, to] along it: all of it, but on a ramp only what lies past its lane
+// beside the motorway (its points there carry the lane's edges as a fourth); null for a motorway
+export function freeOf(seg) {
+  if (seg.type === 'motorvag') return null
+  // (from either end, as far as the lane runs without a break)
+  const P = seg.pts, n = P.length, step = i => Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])
+  let lo = 0, hi = lenOf(seg)
+  for (let i = 1; i < n && P[i - 1][3] && P[i][3]; i++) lo += step(i)
+  for (let i = n - 1; i > 0 && P[i][3] && P[i - 1][3]; i--) hi -= step(i)
+  return hi - lo > 2 ? [lo, hi] : null
+}
+// a reach ([back, ahead] of s along seg) kept to what may be changed; null where s itself may not
+export function reachIn(seg, s, reach) {
+  const f = freeOf(seg)
+  return f && s > f[0] + 1 && s < f[1] - 1 ? [Math.min(reach[0], s - f[0]), Math.min(reach[1], f[1] - s)] : null
+}
+// the road at `at` lifted by dy (the 'lift' edit): the junction there with its roads eased to it, else the road alone.
+// LIFT_K: over how many times the lift it is eased out, so a bridge's ways up are never steeper than about 1 in 6
+const LIFT_MIN = 20, LIFT_K = 10
+function liftRoad(N, e) {
+  const far = Math.max(LIFT_MIN, Math.abs(e.dy) * LIFT_K), nd = nodeNear(N, e.at)
+  if (nd) {
+    const segs = segsAt(N, nd.id)
+    if (!segs.length || nd.kind === 'merge' || segs.some(s => !freeOf(s))) return null
+    nd.y = (nd.y ?? 0) + e.dy
+    for (const seg of segs) for (const atA of [true, false]) {
+      if ((atA ? seg.a : seg.b) !== nd.id) continue
+      const [lo, hi] = freeOf(seg), L = lenOf(seg), r = Math.min(far, atA ? hi : L - lo), P = seg.pts
+      let s = 0
+      P.forEach((p, i) => {
+        if (i) s += Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1])
+        const f = (atA ? s : L - s) / r
+        if (f < 1) p[2] = (p[2] ?? 0) + e.dy * (1 + Math.cos(Math.PI * f)) / 2
+      })
+    }
+    return { changed: segs.map(s => s.id), nodes: [nd.id] }
+  }
+  const hit = roadNear(N, e.at, halfOf), reach = hit && reachIn(hit.seg, hit.s, [far, far])
+  if (!reach) return null
+  bendSeg(hit.seg, hit.s, 0, 0, reach, e.dy)
+  return { changed: [hit.seg.id], nodes: [] }
+}
 
 // one road edit on network N: what it changed ({ changed: [segment ids], nodes: [node ids] }), or null if it found
 // nothing where it was made
@@ -170,6 +219,11 @@ export function applyRoadEdit(N, e) {
     const { nodes } = bulldoze(N, hit.seg.id)
     return { changed: [], nodes: nodes.filter(id => !weld(N, id)) }
   }
+  if (e.op === 'lift') return liftRoad(N, e)
+  if (e.op === 'remove') {
+    const hit = roadNear(N, e.at, halfOf)
+    return hit && hit.seg.type !== 'motorvag' ? bulldoze(N, hit.seg.id) : null
+  }
   if (e.op === 'merge') return mergeNodes(N, e)
   if (e.op === 'join') return joinRoad(N, e)
   if (e.op === 'lay') {
@@ -200,7 +254,8 @@ export function applyRoadEdit(N, e) {
     const s = mine ? mine.s : hit.s
     const prev = pts.filter(p => p.s < s - POINT_NEAR).at(-1)?.s ?? 0, next = pts.find(p => p.s > s + POINT_NEAR)?.s ?? total
     const free = Math.max(BEND_MIN, Math.hypot(dx, dz) * BEND_K)
-    const reach = pts.length ? [Math.max(1, s - prev), Math.max(1, next - s)] : [free, free]
+    const reach = reachIn(seg, s, pts.length ? [Math.max(1, s - prev), Math.max(1, next - s)] : [free, free])
+    if (!reach) return null
     const before = pts.filter(p => p !== mine).map(p => [p.k, seg.id, p.s])
     bendSeg(seg, s, dx, dz, reach)
     seg.pushed = true
@@ -382,8 +437,35 @@ export function dropPoint(N, p) {
 // every road edit of a board on N, in order: the ones not found
 export function editNet(N, board, table = EDITS) {
   const missed = []
-  for (const e of editsOf(board, table).roads) if (!applyRoadEdit(N, e)) missed.push(e)
+  for (const e of editsOf(board, table).roads) if (e.op !== 'remove' && !applyRoadEdit(N, e)) missed.push(e)
   return missed
+}
+// the roads taken away ('remove'), once every street is remembered whole (roadgraph.js keepWhole), so the vehicles that
+// drove there still find their way: the ones not found
+export const removeRoads = (N, board, table = EDITS) => editsOf(board, table).roads.filter(e => e.op === 'remove' && !applyRoadEdit(N, e))
+export const removesRoads = (board, table = EDITS) => editsOf(board, table).roads.some(e => e.op === 'remove')
+
+// ----- an edit taken back exactly -----
+// the network as text, piece by piece, to tell what a change did to it (netDiff) and to put it back (putBack)
+export const netSnap = N => ({ segs: textOf(N.segs), nodes: textOf(N.nodes), marks: JSON.stringify(N.marks ?? null), points: JSON.stringify(N.points ?? null) })
+const textOf = o => new Map(Object.entries(o).map(([id, v]) => [id, JSON.stringify(v)]))
+// what differs between network N and its snapshot was: { change (as roadgraph.js's changes: segs new, changed, removed,
+// nodes), back (what putBack needs: the pieces as they were, null for what was not there) }
+export function netDiff(N, was) {
+  const now = netSnap(N), back = { segs: {}, nodes: {}, marks: was.marks, points: was.points }, segs = [], changed = [], removed = [], nodes = new Set()
+  for (const [id, t] of now.segs) if (was.segs.get(id) !== t) { back.segs[id] = was.segs.get(id) ?? null; (was.segs.has(id) ? changed : segs).push(id) }
+  for (const [id, t] of was.segs) if (!now.segs.has(id)) { back.segs[id] = t; removed.push(id); const s = JSON.parse(t); nodes.add(s.a); nodes.add(s.b) }
+  for (const id of [...segs, ...changed]) { nodes.add(N.segs[id].a); nodes.add(N.segs[id].b) }
+  for (const [id, t] of now.nodes) if (was.nodes.get(id) !== t) { back.nodes[id] = was.nodes.get(id) ?? null; nodes.add(id) }
+  for (const [id, t] of was.nodes) if (!now.nodes.has(id)) back.nodes[id] = t
+  return { change: { segs, changed, removed, nodes: [...nodes].filter(id => N.nodes[id]) }, back }
+}
+// N as it was before the change back is of; returns the change that is
+export function putBack(N, back) {
+  const was = netSnap(N)
+  for (const k of ['segs', 'nodes']) for (const [id, t] of Object.entries(back[k])) { if (t == null) delete N[k][id]; else N[k][id] = JSON.parse(t) }
+  for (const k of ['marks', 'points']) { const v = JSON.parse(back[k]); if (v) N[k] = v; else delete N[k] }
+  return netDiff(N, was).change
 }
 
 // the house nearest p within r in a list of houses ({ x, z }): its index, or -1
@@ -408,6 +490,27 @@ export function editHouses(hlist, board, table = EDITS) {
   }
   for (let i = hlist.length - 1; i >= 0; i--) if (hlist[i].gone) hlist.splice(i, 1)
   return missed
+}
+
+// a small road's points P with the one at arc length s pulled by (dx, dz): its end moved, the rest eased after it, where
+// s is near an end (to join it to another road); else bent as a road is
+const LANE_END = 4
+export function bendLane(P, s, dx, dz) {
+  const L = lenOf({ pts: P }), first = s < Math.min(LANE_END, L / 2), last = !first && s > L - Math.min(LANE_END, L / 2)
+  if (!first && !last) { const seg = { pts: P.map(p => [p[0], p[1], 0]) }; bendSeg(seg, s, dx, dz); return seg.pts.map(p => [p[0], p[1]]) }
+  const far = Math.min(L, Math.max(10, Math.hypot(dx, dz) * BEND_K))
+  let at = 0
+  return P.map((p, i) => {
+    if (i) at += gap(p, P[i - 1])
+    const f = (first ? at : L - at) / far, w = f < 1 ? (1 + Math.cos(Math.PI * f)) / 2 : 0
+    return [p[0] + dx * w, p[1] + dz * w]
+  })
+}
+// the small road passing nearest p within r: { i (its index), s (how far along it), q (the point on it) }, or null
+export function laneNear(lanes, p, r = 3) {
+  let best = null, bd = r
+  lanes.forEach((l, i) => { const o = nearestOn(l.pts, p); if (o.d < bd) { bd = o.d; best = { i, s: o.s, q: [o.q[0], o.q[1]] } } })
+  return best
 }
 
 // a board's lane edits on its small roads (lanes.js laneList), in place: the edits not found

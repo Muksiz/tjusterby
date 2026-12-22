@@ -1,5 +1,6 @@
 import { debugOn, debugLines, debugFleet, HELD, stressOf } from './debug.js'
 import { junctionEditor, MAP_EDITS } from './junctionedit.js'
+import { mapCheck } from './mapcheck.js'
 import { TIME_MODES, nextMode, SEASONS, nextSeason, winterAt } from './world/daytime.js'
 import { WEATHER_MODES, nextWeather } from './world/weather.js'
 import '@fontsource/rubik/latin-400.css'
@@ -39,6 +40,8 @@ const DEV = new URLSearchParams(location.search).has('dev')
 const STORY = new URLSearchParams(location.search).has('story')
 const SAVE = (STORY ? 'tjusterby-story-idle' : 'tjusterby-idle') + (DEV ? '-dev' : '')
 const JED_PAGE = new URLSearchParams(location.search).get('korsningar')
+// (the map check's page, src/mapcheck.js: the map as it is, none of the player's roads on it, on a clear summer's day)
+const CHECK_PAGE = DEV && new URLSearchParams(location.search).has('karta')
 const load = () => { try { return JSON.parse(localStorage.getItem(SAVE)) } catch { return null } }
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)) } catch { /* private mode */ } }
 const newGame = () => Object.assign(fresh(), { paper: freshPaper() })
@@ -99,6 +102,8 @@ function mapCover() {
   const p = $('#panel')
   // (in first person the panel is put away: the map has the whole window)
   if ($('.game').classList.contains('walking')) return {}
+  // (nor is it there on the map tools' own pages)
+  if (CHECK_PAGE || JED_PAGE != null) return {}
   if (PHONE.matches) return { bottom: prefs.panel === false ? parseFloat($('.game').style.getPropertyValue('--peek')) || 64 : Math.max(0, innerHeight - p.offsetTop) }
   if (prefs.panel === false) return {}
   // the panel's right edge, and the same gap again beyond it
@@ -807,7 +812,7 @@ const cabinAudio = new URLSearchParams(location.search).has('cabinAudio')
 async function boot() {
   renderLoad(loadState.snapshot())
   // what the player has done to the roads (S.roads, a list of actions by board): replayed on each board as it is built
-  const plans = S.roads || {}
+  const plans = CHECK_PAGE ? {} : S.roads || {}
   try {
     // the world: the real map at about 1:6 (src/world/index.js), in a chunk of its own
     const worldCode = import('./world/index.js')
@@ -843,7 +848,9 @@ async function boot() {
       },
       // (the map editor, developer mode: its edits kept in the browser until saved to the file, junctionedit.js)
       onMapAdding: on => jed.mapAdding(on),
-      onMapEdit: local => { try { localStorage.setItem(MAP_EDITS, JSON.stringify(local)) } catch { /* full */ } jed.mapChanged() },
+      onMapLift: dy => mck.lift(dy),
+      onMapMark: pts => mck.marked(pts),
+      onMapEdit: local => { try { localStorage.setItem(MAP_EDITS, JSON.stringify(local)) } catch { /* full */ } jed.mapChanged(); mck.changed() },
       onRailDone: () => news('Östbanan är klar! 23 minuter till Helsingfors.'),
       // the train to Lovisa and back (click Borgå station, or Lovisa station to come home)
       // (byCar: the panel with the train may not be there yet, so it is told as news)
@@ -858,7 +865,7 @@ async function boot() {
         $('#golovisac').textContent = onMain ? 'Tåget från Borgå station' : 'Tåget från Lovisa station'
         if (m === 'lovisa' && !lovisaSeen) { lovisaSeen = true; news(byCar ? 'E18 går hela vägen till Lovisa. Skogen tar slut först när man nästan är framme.' : 'Östbanan går hela vägen till Lovisa. Tåget stannar mitt emot E18, och Lovisaborna vinkar från perrongen.') }
       },
-    }, { reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, forceWebGL: bootRenderer === 'webgl', time: prefs.time, season: prefs.season, weather: prefs.weather, carKind: prefs.car, homeArt: prefs.homeArt, cover: mapCover(), roads: plans, mapEdits: mapEditsKept(), onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)) })
+    }, { reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, forceWebGL: bootRenderer === 'webgl', time: CHECK_PAGE ? 'day' : prefs.time, season: CHECK_PAGE ? 'summer' : prefs.season, weather: CHECK_PAGE ? 'clear' : prefs.weather, carKind: prefs.car, homeArt: prefs.homeArt, cover: mapCover(), roads: plans, mapEdits: mapEditsKept(), onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)) })
     // (developer mode: shift-click a truck to send it to its depot, a bus to the bus station)
     world.setDev?.(DEV)
     setDebug()
@@ -888,6 +895,7 @@ async function boot() {
   hideLoader()
   // the junction editor's own page (index.html?dev&korsningar[=K12]): the editor beside the map, the game's panels hidden
   if (DEV && JED_PAGE != null) jed.page(JED_PAGE)
+  if (CHECK_PAGE) mck.page()
   // the controls hint goes away once the player has used the map
   const hint = $('.hint'), hide = () => hint.classList.add('gone'), cvs = $('#mapbox canvas')
   cvs.addEventListener('pointerdown', hide, { once: true })
@@ -1326,6 +1334,8 @@ $('#dbgunsum').addEventListener('click', () => { world?.debugUnsummon?.(); drawD
 // the junction editor (src/junctionedit.js): the junction the tools act on, drawn from above and tuned live
 const jed = junctionEditor({ $, world: () => world, dev: DEV })
 $('#dbgjed').addEventListener('click', () => jed.open())
+const mck = mapCheck({ $, world: () => world })
+$('#setmcheck').addEventListener('click', () => { const u = new URL(location.href); u.searchParams.set('dev', ''); u.searchParams.set('karta', ''); location.href = u.href })
 const junctionPage = () => { location.href = '?dev&korsningar' }
 $('#dbgjpage').addEventListener('click', junctionPage)
 $('#setjpage').addEventListener('click', junctionPage)

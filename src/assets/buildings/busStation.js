@@ -4,6 +4,7 @@
 import * as THREE from 'three/webgpu'
 import { standardMat } from '../../world/material.js'
 import { part, merge, box, cyl, ball, MAT, mesh, signMesh, signTexture } from '../../world/kit.js'
+import { bicycle } from '../vehicles/bicycle.js'
 
 const BLUE = 0x1d5fa8
 const STEEL = 0x3b4248
@@ -264,20 +265,13 @@ export function busBikeShelter() {
     part(box(2.3, .1, 3.0), ROOF, { x: 0, y: 2.15, z: 0, rz: -.15 }),
     // Bike rack rail & hoops
     part(box(.12, .12, 2.5), STEEL, { x: -.3, y: .12, z: 0 }),
-    ...[-.9, -.3, .3, .9].map(z => part(box(.65, .58, .06), STEEL, { x: -.1, y: .12, z })),
+    ...[-.9, -.3, .3, .9].flatMap(z => [
+      part(box(.05, .58, .05), STEEL, { x: -.4, y: .12, z }), part(box(.05, .58, .05), STEEL, { x: .2, y: .12, z }),
+      part(box(.65, .05, .05), STEEL, { x: -.1, y: .67, z }),
+    ]),
   ]
-  // Three simple parked bicycles in distinct frame colours
-  const bikes = [[-.6, 0xc9352b], [0, 0x2f6fb3], [.6, 0x3b8a4a]]
-  for (const [z, col] of bikes) {
-    parts.push(
-      part(cyl(.3, .3, .07, 10).rotateX(Math.PI / 2), 0x1e2022, { x: -.42, y: .42, z }),
-      part(cyl(.3, .3, .07, 10).rotateX(Math.PI / 2), 0x1e2022, { x: .48, y: .42, z }),
-      part(box(.9, .08, .07), col, { x: .03, y: .68, z }),
-      part(box(.08, .48, .07), col, { x: .35, y: .42, z }),
-      part(box(.07, .07, .42), STEEL, { x: .35, y: .9, z }), // handlebars
-      part(box(.2, .07, .12), 0x222222, { x: -.25, y: .8, z }), // saddle
-    )
-  }
+  // Three parked bicycles in distinct frame colours, on the pad between the hoops
+  for (const [z, col] of [[-.6, 0xc9352b], [0, 0x2f6fb3], [.6, 0x3b8a4a]]) parts.push(...bicycle(col).map(b => b.translate(0, .12, z)))
   g.add(mesh(merge(parts)))
   return g
 }

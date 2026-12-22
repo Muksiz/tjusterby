@@ -185,6 +185,20 @@ The map's roads come with the heights of the ground they were drawn on, so a roa
   again, `green.free` keeping trees off where a house went) and keeps an undo per edit (Ångra, Ctrl+Z). Edits not yet
   saved are kept in the browser (`localStorage` `tjusterby-mapedits`, joined after the file's: `joinEdits`); Spara kartan
   writes them into the file through the dev server (`vite.config.js mapEditSaver`, `/__mapedits`), or shows the JSON.
+  More kinds of road edit made with the mouse: `{op:'lift', at, dy}` (Höjd: a road or junction raised or lowered, eased
+  out over `LIFT_K` times that; well over the ground it is drawn as a bridge) and `{op:'remove', at}` (Ta bort: the
+  bulldozer's, done by `removeRoads` after `keepWhole` so the fleets' routes still find their streets). A ramp can be
+  changed past its lane beside the motorway (`freeOf`), the motorway not at all. Small roads (`lanes`) are dragged, by
+  an end to join it to a road, or taken away (`setLane`, `lanemesh.js redraw`). Every road edit is undone exactly
+  (`netSnap`, `netDiff`, `putBack`). Edits kept from earlier visits stay in `local`, so the next one adds to them.
+- **Map check (Kartgenomgång, `index.html?dev&karta`, or Verktyg in Inställningar in developer mode):** the main map
+  gone through by hand, `src/mapcheck.js`. `src/world/mapchunks.js` cuts it into squares of `CHUNK` units (tests:
+  `tests/mapchunks.test.js`); each is shown from straight above with its edge drawn (`world.mapSquare`) and ticked off
+  as fine or as having problems, with an overview to go anywhere. Problems are marked on the map (a pin, or a line drawn,
+  with a note: `src/world/mapmarks.js`, `world.mapMarks`), or put right with the map editor's modes. All of it is kept in
+  the browser (`tjusterby-kartgenomgang`; the edits as above) and copied out as one JSON text: `rutor` (each square's
+  state), `problem` (number, square, junction and street near, points, note) and `ändringar` (the edits, to join to
+  `mapedits.json`). The page shows the map without the player's roads, on a clear summer's day.
 - **Junction pictures (`scripts/junctionshot.cjs`, needs the dev server):** the camera set straight over a junction
   (`world.shotAt`: north up, the side panel's cover cleared so the view isn't offset, nothing followed or flying,
   auto-follow off), and a picture saved only once frames have been drawn since (`world.drawn`), two in a row nearly

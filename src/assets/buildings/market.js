@@ -21,6 +21,7 @@ import {
   marketPlan, catenary, MARKET_SEASONS, CAFE, KIOSK, FOUNTAIN_R, PLANTERS, BENCHES, LAMPS, FLAGS, XMAS_TREE, STALL, BINS, RACK,
 } from '../../world/marketplan.js'
 import { HUMAN_H } from '../people/person.js'
+import { bicycle } from '../vehicles/bicycle.js'
 
 const LIFT = .22
 const _c = new THREE.Color(), _d = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _q = new THREE.Quaternion(), _e = new THREE.Euler()
@@ -993,21 +994,9 @@ function snowman(D, x, y, z) {
   put(cyl(.21, .21, .03, 10), 0x2a2a2e, x, y + 1.48, z)
 }
 
-// a bike parked in a hoop (along x): two spoked-looking wheels, a frame, a saddle and bars
+// a bike parked in a hoop (along x)
 function bike(D, x, z, color) {
-  const { put, surf, bend, rod } = D, y = surf(x, z), r = .31
-  const back = [x - .5, y + r, z], front = [x + .52, y + r, z], crank = [x - .02, y + .3, z], seat = [x - .16, y + .9, z], head = [x + .38, y + .88, z]
-  for (const w of [back, front]) {
-    put(new THREE.TorusGeometry(r, .028, 4, 14), 0x1d1d1f, w[0], w[1], w[2])
-    put(cyl(.03, .03, .08, 6), 0x9aa0a4, w[0], w[1] - .04, w[2], { rx: Math.PI / 2 })
-  }
-  bend([back, seat, crank, back], .022, color, 4)
-  rod(seat, head, .022, .022, color, 4)
-  rod(crank, head, .026, .026, color, 4)
-  rod(head, front, .018, .018, 0x9aa0a4, 4)
-  rod(seat, [x - .18, y + 1.0, z], .015, .015, 0x9aa0a4, 4)
-  put(ball(.07, 0), 0x2a2622, x - .19, y + 1.02, z, { sx: 1.8, sy: .5 })
-  rod([head[0], head[1], z - .24], [head[0], head[1] + .1, z + .24], .014, .014, 0x2a2a2e, 4)
+  for (const g of bicycle(color)) D.parts.push(g.translate(x, D.surf(x, z), z))
 }
 
 function pigeon(D, x, z, ry) {

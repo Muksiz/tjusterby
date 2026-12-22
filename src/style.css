@@ -713,3 +713,24 @@ body.jedpage .mapbox{left:min(440px,46vw)}
 .artpick:has(input:checked) img{border-color:var(--acc)}
 .artpick:has(input:checked) span{color:var(--strong);font-weight:600}
 .artpick:has(input:focus-visible) img{outline:2px solid var(--strong);outline-offset:2px}
+/* the map check (src/mapcheck.js), a page of its own as the junction editor's */
+.mck h3{margin:10px 0 4px;font-size:13px}
+.mck #mckview{font-size:12px}
+.mck .jenav strong{flex:1;text-align:center}
+.mckmap svg{display:block;width:100%;height:auto;border-radius:8px;background:rgb(var(--hi) / .06)}
+.mckmap polyline{fill:none;stroke:var(--mut);stroke-width:7}
+.mckmap polyline.big{stroke-width:14}
+.mckmap rect{fill:rgb(var(--hi) / .04);stroke:var(--edge);stroke-width:4;cursor:pointer}
+.mckmap rect:hover{fill:rgb(var(--hi) / .18)}
+.mckmap rect.ok{fill:#3fae5a88}
+.mckmap rect.fel{fill:#e0503c99}
+.mckmap rect.at{stroke:var(--strong);stroke-width:16}
+.mckkey i{display:inline-block;width:10px;height:10px;margin:0 2px 0 6px;border:1px solid var(--edge);border-radius:2px}
+.mckkey i.ok{background:#3fae5a}
+.mckkey i.fel{background:#e0503c}
+.mck .jemode button[aria-pressed=true]{background:var(--acc-hi)}
+.mckmarks{list-style:none;margin:0;padding:0}
+.mckmarks li{padding:4px 0;border-top:1px solid var(--edge)}
+.mckmarks .jenote{flex:1}
+.mckmarks strong{min-width:20px;padding:2px 5px;border-radius:10px;background:#ff2bd6;color:#fff;text-align:center;font-size:12px}
+.mckmarks textarea{box-sizing:border-box;padding:6px;border:1px solid var(--edge);border-radius:8px;background:transparent;color:inherit;font:13px/1.35 Rubik,sans-serif}
