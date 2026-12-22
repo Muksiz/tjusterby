@@ -51,7 +51,7 @@ describe('water under a road', () => {
 describe('the main map', () => {
   // the junctions still lifted by a road bridge beside them, by where they are (at Kullo and Neste: where the ramps
   // meet the crossing road, out on its embankment)
-  const BY_BRIDGE = [[-131, 1471], [781, 874], [153, 1338], [174, 1374], [506, 1224], [500, 1176], [1644, 92], [1622, 58]]
+  const BY_BRIDGE = [[-131, 1471], [781, 874], [153, 1338], [174, 1374], [506, 1224], [500, 1176], [1648, 100], [1622, 58]]
   const { N, natural } = mainMap()
   const known = j => BY_BRIDGE.some(([x, z]) => Math.hypot(j.x - x, j.z - z) < 5)
 

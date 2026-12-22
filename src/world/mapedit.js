@@ -17,21 +17,37 @@
 //            straight across the corner);
 //          { op: 'straight', at }: the road through `at` laid straight between its ends (written by hand in the file:
 //            K196's road to K79, once both junctions were moved).
+//   and, written by hand too, for junctions laid out anew:
+//          { op: 'gone', at }: the road through `at` taken away, and a node it leaves with just two roads of one street
+//            welded: the two one road again;
+//          { op: 'merge', at, into }: the node at `at` moved onto the one at `into`, the road between them dropped and
+//            the others joined there (two junctions side by side made one);
+//          { op: 'join', at, end, to }: the road through `at` taken off the node at `end` and joined to the road at `to`
+//            instead, a new junction made there (one arm of a crowded junction moved along to one of its own);
+//          { op: 'lay', at, pts }: the road through `at` relaid as a smooth curve through pts ([x, z], or [x, z, y] with
+//            a height too), from its point nearest the first to its point nearest the last (from its end, where that is
+//            within a few units); the rest of it as it was;
+//          { op: 'ramp', at, from, pts, to }: the motorway ramp through `at` built again from where its lane starts beside
+//            the motorway (`from`), through pts, to the road at `to`, joined there (a junction made where there is none).
 // A road is its middle line: its two sides are drawn from it at its width (roadgeom.js), so they stay parallel
 // whichever is dragged.
 // - houses: { at, to?, a?, gone? }: the house standing at `at` moved to `to`, turned to `a` (radians), or taken away.
+// - lanes: { at, gone } | { at, cut: [p, q] } | { at, pts } | { at, kind }: the small road (lanes.js) nearest `at` taken
+//   away, its stretch between the points nearest p and q taken out of it, laid through pts instead, or made another kind
+//   (KINDS' names).
 // Points are [x, z]. An edit that finds nothing is skipped and reported.
 import EDITS from './mapedits.json'
 import { moveNode } from './junctiontune.js'
-import { TYPES } from './roadgraph.js'
+import { TYPES, bulldoze, splitSeg, rampMerge, motorwayAt, nearestOn, segsAt } from './roadgraph.js'
+import { KIND, KINDS } from './lanes.js'
 
-const NODE_NEAR = 3, ROAD_NEAR = 4, HOUSE_NEAR = 2, POINT_NEAR = 2
+const NODE_NEAR = 3, ROAD_NEAR = 4, HOUSE_NEAR = 2, POINT_NEAR = 2, LANE_NEAR = 2
 // (how far either side of its middle a road can be taken: anywhere on it, its sides too)
 export const halfOf = seg => (TYPES[seg.type]?.w ?? 6) / 2 + 1.5
 // (a bend reaches this far along the road each way at least, and this many times how far it was pulled)
 const BEND_MIN = 15, BEND_K = 2.5, STEP = 2
 
-export const editsOf = (board, table = EDITS) => ({ roads: table[board]?.roads ?? [], houses: table[board]?.houses ?? [] })
+export const editsOf = (board, table = EDITS) => ({ roads: table[board]?.roads ?? [], houses: table[board]?.houses ?? [], lanes: table[board]?.lanes ?? [] })
 
 // the node nearest p within r
 export function nodeNear(N, p, r = NODE_NEAR) {
@@ -148,6 +164,21 @@ export function applyRoadEdit(N, e) {
     nd.edited = true
     return { changed: segs.map(s => s.id), nodes: [nd.id] }
   }
+  if (e.op === 'gone') {
+    const hit = roadNear(N, e.at, halfOf)
+    if (!hit) return null
+    const { nodes } = bulldoze(N, hit.seg.id)
+    return { changed: [], nodes: nodes.filter(id => !weld(N, id)) }
+  }
+  if (e.op === 'merge') return mergeNodes(N, e)
+  if (e.op === 'join') return joinRoad(N, e)
+  if (e.op === 'lay') {
+    const hit = roadNear(N, e.at, halfOf)
+    if (!hit || !(e.pts?.length > 1)) return null
+    laySeg(N, hit.seg, e.pts)
+    return { changed: [hit.seg.id], nodes: [hit.seg.a, hit.seg.b] }
+  }
+  if (e.op === 'ramp') return layRamp(N, e)
   const dx = e.to[0] - e.at[0], dz = e.to[1] - e.at[1]
   if (e.op === 'move') {
     const nd = nodeNear(N, e.at)
@@ -181,6 +212,133 @@ export function applyRoadEdit(N, e) {
   }
   return null
 }
+// ----- roads laid anew -----
+const LAY_STEP = 1.5
+const gap = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1])
+// a smooth curve through the points P ([x, z, …], every number carried along), a point every LAY_STEP: a centripetal
+// Catmull-Rom spline (no loop or overshoot between points close together), leaving the first the way `before` runs to it
+// and reaching the last the way it runs on to `after` (none given: straight on)
+export function curveThrough(P, before = null, after = null) {
+  const n = P.length, ext = (a, b) => a.map((v, c) => 2 * v - b[c])
+  const Q = [before ?? ext(P[0], P[1]), ...P, after ?? ext(P[n - 1], P[n - 2])], out = [[...P[0]]]
+  for (let i = 1; i < n; i++) {
+    const [p0, p1, p2, p3] = [Q[i - 1], Q[i], Q[i + 1], Q[i + 2]]
+    const t1 = Math.sqrt(gap(p0, p1)) || 1, t2 = t1 + (Math.sqrt(gap(p1, p2)) || 1), t3 = t2 + (Math.sqrt(gap(p2, p3)) || 1)
+    const k = Math.max(1, Math.round(gap(p1, p2) / LAY_STEP))
+    for (let j = 1; j <= k; j++) {
+      const t = t1 + (t2 - t1) * j / k, mix = (a, b, ta, tb) => a.map((v, c) => (v * (tb - t) + b[c] * (t - ta)) / (tb - ta))
+      const a1 = mix(p0, p1, 0, t1), a2 = mix(p1, p2, t1, t2), a3 = mix(p2, p3, t2, t3)
+      out.push(j === k ? [...p2] : mix(mix(a1, a2, 0, t2), mix(a2, a3, t1, t3), t1, t2))
+    }
+  }
+  return out
+}
+// the point (height too) s along the line P
+const at3 = (P, s) => {
+  for (let i = 1; i < P.length; i++) {
+    const l = gap(P[i], P[i - 1])
+    if (s <= l || i === P.length - 1) { const t = l ? Math.max(0, Math.min(1, s / l)) : 0; return [0, 1, 2].map(c => (P[i - 1][c] ?? 0) + ((P[i][c] ?? 0) - (P[i - 1][c] ?? 0)) * t) }
+    s -= l
+  }
+}
+// heights for the points of pts that have none: spread by the distance along between those that do (the first and last do)
+function fillHeights(pts) {
+  const s = [0]
+  for (let i = 1; i < pts.length; i++) s.push(s[i - 1] + gap(pts[i], pts[i - 1]))
+  for (let a = 0; a < pts.length - 1;) {
+    let b = a + 1
+    while (pts[b][2] == null) b++
+    for (let i = a + 1; i < b; i++) pts[i][2] = pts[a][2] + (pts[b][2] - pts[a][2]) * (s[i] - s[a]) / (s[b] - s[a] || 1)
+    a = b
+  }
+  return pts
+}
+// segment seg relaid through pts (the 'lay' edit, above). NEAR_END: how near a road's end the first or last point means
+// the end itself; the curve joins what is left of the old road the way that ran there (LEAD of it either side)
+const NEAR_END = 4, LEAD = 5
+function laySeg(N, seg, pts) {
+  const L = lenOf(seg), old = seg.pts
+  const on = p => nearestOn(old, p).s
+  let Q = pts.map(p => [...p])
+  if (on(Q[0]) > on(Q.at(-1))) Q.reverse()
+  const ends = [N.nodes[seg.a], N.nodes[seg.b]].map(nd => [nd.x, nd.z, nd.y ?? 0])
+  const from = gap(Q[0], ends[0]) < NEAR_END ? 0 : on(Q[0]), to = gap(Q.at(-1), ends[1]) < NEAR_END ? L : on(Q.at(-1))
+  if (from === 0) Q[0] = ends[0]; else Q[0][2] ??= at3(old, from)[2]
+  if (to === L) Q[Q.length - 1] = ends[1]; else Q.at(-1)[2] ??= at3(old, to)[2]
+  // (heights not given: the old road's as far along it, so it follows the ground as that did)
+  const given = Q.some((p, i) => i && i < Q.length - 1 && p[2] != null)
+  if (given) fillHeights(Q)
+  else Q.forEach((p, i) => { if (i && i < Q.length - 1) p[2] = at3(old, on(p))[2] })
+  const curve = curveThrough(Q, from > 0 ? at3(old, Math.max(0, from - LEAD)) : null, to < L ? at3(old, Math.min(L, to + LEAD)) : null)
+  const keep = (a, b) => { let s = 0; return old.filter((p, i) => { if (i) s += gap(p, old[i - 1]); return s >= a && s <= b }) }
+  seg.pts = [...(from > 0 ? keep(0, from - LAY_STEP / 2) : []), ...curve, ...(to < L ? keep(to + LAY_STEP / 2, L) : [])]
+  seg.pushed = true
+}
+// two roads of one street and type that meet alone at node nid made one, the node gone; whether they were
+function weld(N, nid) {
+  const segs = segsAt(N, nid)
+  if (N.nodes[nid]?.kind !== 'plain' || segs.length !== 2) return false
+  const [s, t] = segs
+  if (s === t || s.type !== t.type || s.street !== t.street || s.a === s.b || t.a === t.b) return false
+  const P = s.b === nid ? s.pts : [...s.pts].reverse(), Q = t.a === nid ? t.pts : [...t.pts].reverse()
+  const a = s.b === nid ? s.a : s.b, b = t.a === nid ? t.b : t.a
+  Object.assign(s, { a, b, pts: [...P, ...Q.slice(1)] })
+  delete N.segs[t.id]; delete N.nodes[nid]
+  return true
+}
+function mergeNodes(N, e) {
+  const nd = nodeNear(N, e.at), to = nodeNear(N, e.into)
+  if (!nd || !to || nd === to) return null
+  for (const s of segsAt(N, nd.id)) if (s.a === to.id || s.b === to.id) delete N.segs[s.id]
+  moveNode(N, nd, to.x - nd.x, to.z - nd.z)
+  const mine = segsAt(N, nd.id)
+  for (const s of mine) {
+    if (s.a === nd.id) { s.a = to.id; s.pts[0] = [to.x, to.z, to.y ?? 0] }
+    if (s.b === nd.id) { s.b = to.id; s.pts[s.pts.length - 1] = [to.x, to.z, to.y ?? 0] }
+    s.pushed = true
+  }
+  delete N.nodes[nd.id]
+  to.from ??= [to.x, to.z]
+  return { changed: segsAt(N, to.id).map(s => s.id), nodes: [to.id] }
+}
+function joinRoad(N, e) {
+  const hit = roadNear(N, e.at, halfOf), nd = nodeNear(N, e.end)
+  if (!hit || !nd || (hit.seg.a !== nd.id && hit.seg.b !== nd.id)) return null
+  const seg = hit.seg, on = roadNear(N, e.to, s => s === seg ? 0 : halfOf(s))
+  if (!on) return null
+  const node = nodeNear(N, e.to) ?? splitSeg(N, on.seg.id, e.to), first = seg.a === nd.id, P = seg.pts
+  // (its end drawn to the new node, eased as a moved node's: on a node of its own meanwhile, so the others stay)
+  const own = { id: nd.id, x: nd.x, z: nd.z }
+  moveNode({ segs: { [seg.id]: seg } }, own, node.x - nd.x, node.z - nd.z)
+  P[first ? 0 : P.length - 1] = [node.x, node.z, node.y ?? 0]
+  seg[first ? 'a' : 'b'] = node.id
+  seg.pushed = true
+  node.from ??= [node.x, node.z]
+  const left = segsAt(N, nd.id).length ? [nd.id] : []
+  if (!left.length) delete N.nodes[nd.id]
+  return { changed: segsAt(N, node.id).map(s => s.id), nodes: [node.id, ...left.filter(id => !weld(N, id))] }
+}
+function layRamp(N, e) {
+  const hit = roadNear(N, e.at, halfOf), m = motorwayAt(N, e.from, 12)
+  if (!hit || hit.seg.type !== 'ramp' || !m) return null
+  const MG = rampMerge(N, { seg: m.seg.id, at: m.at }, e.pts[0]), old = hit.seg, street = old.street
+  const road = !MG.error && roadNear(N, e.to, seg => seg === old || seg.type === 'motorvag' ? 0 : halfOf(seg))
+  if (!road) return null
+  const { nodes } = bulldoze(N, old.id)
+  nodes.forEach(id => weld(N, id))
+  // (the junction where it meets the road: one there already, else the road split; found again, for the welding above)
+  const far = nodeNear(N, e.to) ?? splitSeg(N, roadNear(N, e.to, halfOf).seg.id, e.to)
+  const lane = MG.line.slice(0, MG.lane), last = lane.at(-1)
+  const Q = fillHeights([[last[0], last[1], last[2]], ...e.pts.map(p => [...p]), [far.x, far.z, far.y ?? 0]])
+  const curve = curveThrough(Q, lane.at(-4).slice(0, 3))
+  const id = 'n' + ++N.seq.n, [x, z, y] = lane[0]
+  N.nodes[id] = { id, x, z, y, kind: 'merge' }
+  const sid = 's' + ++N.seq.s
+  N.segs[sid] = { ...old, id: sid, a: id, b: far.id, pts: [...lane, ...curve.slice(1)], dir: MG.exit ? 1 : -1, pushed: true }
+  ;(N.marks ??= []).push(...MG.marks.map(k => ({ ...k, street: k.street ?? street, by: street })))
+  return { changed: [sid, m.seg.id], nodes: [far.id] }
+}
+
 // a bend where two roads meet end to end at node nd (segs, its only two) rounded: each road cut r along it from the
 // bend, and a curve laid between the cuts (a quadratic through the old corner, so it leaves either road along it), its
 // first half on the one road and the other on the other, the node moved to its middle. Whether there was room (each
@@ -252,6 +410,30 @@ export function editHouses(hlist, board, table = EDITS) {
   return missed
 }
 
+// a board's lane edits on its small roads (lanes.js laneList), in place: the edits not found
+export function editLanes(lanes, board, table = EDITS) {
+  const missed = []
+  for (const e of editsOf(board, table).lanes) {
+    let i = -1, bd = LANE_NEAR
+    lanes.forEach((l, k) => { const d = nearestOn(l.pts, e.at).d; if (d < bd) { bd = d; i = k } })
+    if (i < 0) { missed.push(e); continue }
+    const l = lanes[i]
+    if (e.gone) { lanes.splice(i, 1); continue }
+    if (e.pts) l.pts = e.pts.map(p => [p[0], p[1]])
+    if (e.kind) { l.kind = KIND[e.kind]; l.w = KINDS[l.kind].w }
+    if (e.cut) {
+      const [a, b] = e.cut.map(p => nearestOn(l.pts, p).s).sort((x, y) => x - y), L = lenOf(l), P = l.pts
+      const along = [0]
+      for (let k = 1; k < P.length; k++) along.push(along[k - 1] + gap(P[k], P[k - 1]))
+      const part = (s0, s1) => [pointAlong(l, s0), ...P.filter((_, k) => along[k] > s0 + .05 && along[k] < s1 - .05), pointAlong(l, s1)]
+      const parts = [[0, a], [b, L]].filter(([s0, s1]) => s1 - s0 > 1).map(([s0, s1]) => ({ ...l, pts: part(s0, s1) }))
+      lanes.splice(i, 1, ...parts)
+    }
+  }
+  return missed
+}
+
 // two tables of edits, one after the other (the file's, then the ones made since and kept in the browser)
 export const joinEdits = (a = {}, b = {}) => Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map(k => [k, {
-  roads: [...(a[k]?.roads ?? []), ...(b[k]?.roads ?? [])], houses: [...(a[k]?.houses ?? []), ...(b[k]?.houses ?? [])] }]))
+  roads: [...(a[k]?.roads ?? []), ...(b[k]?.roads ?? [])], houses: [...(a[k]?.houses ?? []), ...(b[k]?.houses ?? [])],
+  lanes: [...(a[k]?.lanes ?? []), ...(b[k]?.lanes ?? [])] }]))

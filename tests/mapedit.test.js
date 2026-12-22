@@ -1,7 +1,7 @@
 // The map editor's changes (src/world/mapedit.js): roads dragged and bent, houses moved, turned and taken away, found
 // by where they stood, in order.
 import { describe, expect, test } from 'bun:test'
-import { bendSeg, applyRoadEdit, editNet, editHouses, editsOf, joinEdits, roadNear, nodeNear, houseNear, pointsOn, dropPoint, halfOf } from '../src/world/mapedit.js'
+import { curveThrough, editLanes, bendSeg, applyRoadEdit, editNet, editHouses, editsOf, joinEdits, roadNear, nodeNear, houseNear, pointsOn, dropPoint, halfOf } from '../src/world/mapedit.js'
 
 // (a T: a straight road west to east through j, and one south from it)
 const tee = () => ({
@@ -188,14 +188,98 @@ describe('house edits', () => {
 describe('the edit tables', () => {
   test("the file's edits then the browser's, by board", () => {
     const j = joinEdits({ main: { roads: [1], houses: [] } }, { main: { roads: [2], houses: [3] }, lovisa: { roads: [4] } })
-    expect(j.main).toEqual({ roads: [1, 2], houses: [3] })
-    expect(j.lovisa).toEqual({ roads: [4], houses: [] })
+    expect(j.main).toEqual({ roads: [1, 2], houses: [3], lanes: [] })
+    expect(j.lovisa).toEqual({ roads: [4], houses: [], lanes: [] })
     expect(joinEdits(undefined, undefined)).toEqual({})
   })
   test('the map edits file reads as lists for the main map', () => {
     const e = editsOf('main')
     expect(Array.isArray(e.roads)).toBe(true)
     expect(Array.isArray(e.houses)).toBe(true)
-    expect(editsOf('nowhere')).toEqual({ roads: [], houses: [] })
+    expect(editsOf('nowhere')).toEqual({ roads: [], houses: [], lanes: [] })
+  })
+})
+
+describe('roads laid anew', () => {
+  const seg = (id, a, b, pts, more = {}) => ({ id, a, b, type: 'vag', street: id, pts, ...more })
+  const node = (id, x, z, kind = 'plain') => ({ id, x, z, y: 0, kind })
+  const net = (nodes, segs) => ({ seq: { n: 90, s: 90, v: 0 }, nodes: Object.fromEntries(nodes.map(n => [n.id, n])), segs: Object.fromEntries(segs.map(s => [s.id, s])) })
+  const cross = () => net([node('w', -100, 0), node('j', 0, 0), node('e', 100, 0), node('s', 0, 80)], [
+    seg('s1', 'w', 'j', [[-100, 0, 0], [0, 0, 0]], { street: 'A' }), seg('s2', 'e', 'j', [[100, 0, 4], [0, 0, 0]], { street: 'A' }), seg('s3', 'j', 's', [[0, 0, 0], [0, 80, 2]])])
+  test('a road taken away: its dead end goes, and the road it left is one again', () => {
+    const N = cross()
+    expect(applyRoadEdit(N, { op: 'gone', at: [0, 40] })).toBeTruthy()
+    expect(Object.keys(N.nodes).sort()).toEqual(['e', 'w'])
+    const [s] = Object.values(N.segs)
+    expect(Object.keys(N.segs).length).toBe(1)
+    expect([s.a, s.b]).toEqual(['w', 'e'])
+    expect(s.pts.map(p => p[0])).toEqual([-100, 0, 100])
+  })
+  test('a road left between two of different streets keeps its node', () => {
+    const N = cross()
+    N.segs.s2.street = 'B'
+    applyRoadEdit(N, { op: 'gone', at: [0, 40] })
+    expect(N.nodes.j).toBeTruthy()
+  })
+  test('two junctions side by side made one, the road between them gone', () => {
+    const N = cross()
+    Object.assign(N.nodes, { k: node('k', 0, 80), t: node('t', 60, 90) })
+    N.segs.s3.b = 'k'; delete N.nodes.s
+    N.segs.s4 = seg('s4', 't', 'k', [[60, 90, 1], [0, 80, 2]])
+    expect(applyRoadEdit(N, { op: 'merge', at: [0, 80], into: [0, 0] })).toBeTruthy()
+    expect(N.nodes.k).toBeUndefined()
+    expect(N.segs.s3).toBeUndefined()
+    expect(N.segs.s4.b).toBe('j')
+    expect(N.segs.s4.pts.at(-1).slice(0, 2)).toEqual([0, 0])
+  })
+  test('an arm taken off a junction joins another road further on, at a junction of its own', () => {
+    const N = cross()
+    expect(applyRoadEdit(N, { op: 'join', at: [0, 40], end: [0, 0], to: [50, 0] })).toBeTruthy()
+    const at = N.nodes[N.segs.s3.a]
+    expect([at.x, at.z]).toEqual([50, 0])
+    expect(N.segs.s3.pts[0].slice(0, 2)).toEqual([50, 0])
+    expect(N.segs.s3.pts.at(-1).slice(0, 2)).toEqual([0, 80])
+    expect(Object.values(N.segs).filter(s => s.a === at.id || s.b === at.id).length).toBe(3)
+    // (the road it left is whole again)
+    expect(N.nodes.j).toBeUndefined()
+  })
+  test('a stretch relaid goes through its points, smoothly, the rest as it was, whichever way it is given', () => {
+    for (const flip of [false, true]) {
+      const N = cross(), pts = [[-60, 0], [-30, 12], [0, 0]]
+      expect(applyRoadEdit(N, { op: 'lay', at: [-80, 0], pts: flip ? pts.reverse() : pts })).toBeTruthy()
+      const P = N.segs.s1.pts
+      expect(P[0].slice(0, 2)).toEqual([-100, 0])
+      expect(P.at(-1).slice(0, 2)).toEqual([0, 0])
+      expect(Math.min(...P.map(p => Math.hypot(p[0] + 30, p[1] - 12)))).toBeLessThan(.01)
+      for (let i = 2; i < P.length; i++) {
+        const a = Math.atan2(P[i][1] - P[i - 1][1], P[i][0] - P[i - 1][0]), b = Math.atan2(P[i - 1][1] - P[i - 2][1], P[i - 1][0] - P[i - 2][0])
+        expect(Math.abs(a - b)).toBeLessThan(.35)
+        expect(P[i][0]).toBeGreaterThan(P[i - 1][0])
+      }
+    }
+  })
+  test('heights: those given kept, those between spread', () => {
+    const N = cross()
+    applyRoadEdit(N, { op: 'lay', at: [0, 40], pts: [[0, 0], [0, 40, 9], [0, 80]] })
+    const P = N.segs.s3.pts, top = P.find(p => Math.abs(p[1] - 40) < .01)
+    expect(top[2]).toBeCloseTo(9)
+    expect(P[0][2]).toBe(0)
+    expect(Math.max(...P.map(p => p[2]))).toBeLessThan(10)
+  })
+  test('a curve through points close together does not loop', () => {
+    const C = curveThrough([[0, 0], [10, 0], [11, 1], [11, 12]])
+    for (let i = 1; i < C.length; i++) { expect(C[i][0]).toBeGreaterThan(C[i - 1][0] - .4); expect(C[i][1]).toBeGreaterThan(C[i - 1][1] - .4) }
+  })
+  test('an edit that finds nothing is reported', () => {
+    for (const e of [{ op: 'gone', at: [500, 500] }, { op: 'lay', at: [500, 500], pts: [[0, 0], [1, 1]] }, { op: 'merge', at: [500, 0], into: [0, 0] }, { op: 'ramp', at: [0, 40], from: [0, 0], pts: [[1, 1]], to: [5, 5] }]) expect(applyRoadEdit(cross(), e)).toBe(null)
+  })
+  test('small roads: taken away, cut, and laid elsewhere', () => {
+    const lanes = () => [{ kind: 0, w: 3, pts: [[0, 0], [40, 0]] }, { kind: 4, w: 2, pts: [[0, 20], [10, 20]] }]
+    const run = e => { const l = lanes(), missed = editLanes(l, 'main', { main: { lanes: [e] } }); return { l, missed } }
+    expect(run({ at: [20, 1], gone: true }).l.map(l => l.kind)).toEqual([4])
+    expect(run({ at: [20, 0], cut: [[30, 0], [10, 0]] }).l.filter(l => l.kind === 0).map(l => l.pts)).toEqual([[[0, 0], [10, 0]], [[30, 0], [40, 0]]])
+    expect(run({ at: [20, 0], cut: [[10, 0], [40, 0]] }).l.filter(l => l.kind === 0).length).toBe(1)
+    expect(run({ at: [5, 20], pts: [[1, 1], [2, 2]] }).l[1].pts).toEqual([[1, 1], [2, 2]])
+    expect(run({ at: [500, 20], gone: true }).missed.length).toBe(1)
   })
 })

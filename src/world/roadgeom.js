@@ -66,6 +66,7 @@ function flaws(N, corners) {
 }
 const worse = (f, base) => f[0] > base[0] || f[1] > base[1]
 // the steps a kerb corner's curve is drawn in (a tight one turns through as much as 150°)
+const UNDER = .4                 // how far a mouth's asphalt runs in under the road it opens on
 const CORNER_STEPS = 16
 // how far a kerb corner reaches round between two roads, by the road types that meet there (the larger of the two): a
 // truck's turn (corners.js TURN_R round its lane line) keeps on the asphalt round a country road's or a ramp's, a
@@ -338,14 +339,16 @@ function throughShape(out, nd, list, { p, q, ang }, N) {
     // the mouth: round both corners, and back along the through road's edge (by its mitre corner on this side, where
     // the corners are on its two segments); fanned from a point on the arm's middle line, which sees all of it
     // (along the edge itself, every 1.5 units: a road that curves there would leave a straight line between the two
-    // corners off its asphalt, a spike of the mouth's asphalt out over the verge)
+    // corners off its asphalt, a spike of the mouth's asphalt out over the verge. And UNDER in under that road, which is
+    // drawn over it: edge to edge a hairline of ground showed between them where the road bends, K7)
+    const tuck = p => [p[0] - nS[0] * UNDER, p[1] - nS[1] * UNDER, p[2]]
     const along = (x, from, to) => {
       const out = [], k = Math.max(1, Math.ceil(Math.abs(to - from) / 1.5))
-      for (let i = 1; i < k; i++) out.push(edgeAt(x.e.X, x.e.n, from + (to - from) * i / k).P)
+      for (let i = 1; i < k; i++) out.push(tuck(edgeAt(x.e.X, x.e.n, from + (to - from) * i / k).P))
       return out
     }
     const [hl, hr] = hits, pts = [...cl, ...[...cr].reverse()]
-    if (hl.e.X !== hr.e.X) pts.push(...along(hr, hr.sP, 0), [C[0] + nS[0] * m, C[1] + nS[1] * m, nd.y], ...along(hl, 0, hl.sP))
+    if (hl.e.X !== hr.e.X) pts.push(...along(hr, hr.sP, 0), tuck([C[0] + nS[0] * m, C[1] + nS[1] * m, nd.y]), ...along(hl, 0, hl.sP))
     else pts.push(...along(hr, hr.sP, hl.sP))
     const c = [C[0] + o.d[0] * trim * .5, C[1] + o.d[1] * trim * .5, nd.y]
     out.fills.push({ c, pts })

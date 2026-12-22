@@ -13,7 +13,7 @@ import { held, freeSteps } from './unload.js'
 import { spread, createBreather } from './slices.js'
 import { ROAD_OUT, ROAD_IN } from './tripends.js'
 import { tuneNet, keyOf, moveNode, movedPlaces, nodeAt, junctionList } from './junctiontune.js'
-import { editNet, editHouses, joinEdits, applyRoadEdit, nodeNear, roadNear, halfOf, pointsOn, dropPoint } from './mapedit.js'
+import { editNet, editHouses, editLanes, joinEdits, applyRoadEdit, nodeNear, roadNear, halfOf, pointsOn, dropPoint } from './mapedit.js'
 import EDITS from './mapedits.json'
 import { clearOfMotorway, reroute, strandedLanes } from './roadclear.js'
 import { nameNodes } from '../debuglog.js'
@@ -41,6 +41,7 @@ import { plantChunk, houseGrid } from './forest.js'
 import { CHURCH_WALLS, oldTownLanes } from './oldstreets.js'
 import { laneList, laneIndex } from './lanes.js'
 import { buildLanes } from './lanemesh.js'
+import { asphaltOn } from './onasphalt.js'
 import { createPlants } from './plants.js'
 import { createYards } from './yardmesh.js'
 import { growsAt, plantable } from './plantplan.js'
@@ -228,7 +229,9 @@ export async function createWorld(container, hooks, opts = {}) {
   const rerouted = reroute(N)
   clearOfMotorway(N)
   // the small roads to and between the houses (lanes.js), less those the straightened roads left without one
-  const allLanes = laneList(B.lanes), stranded = strandedLanes(allLanes, rerouted)
+  const allLanes = laneList(B.lanes)
+  editLanes(allLanes, board, mapEdits)
+  const stranded = strandedLanes(allLanes, rerouted)
   const lanes = oldTownLanes(allLanes.filter(l => !stranded.includes(l)), CATHEDRAL_HILL)
   progress('Målar marken…', .34)
   await paint()
@@ -322,7 +325,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const terrain = createTerrain(scene, { rect: S, tex: { image: cv, ...G }, yAt: floorY, low: curQuality === 'low', worker: chunkPool, stream })
   // (not drawn over the roads and roundabouts they run into)
   const rings = ringsOf(N)
-  const laneMesh = buildLanes(scene, lanes, { height: drawnY, on: (x, z) => L.roadD(x, z) < -.4 || rings.some(n => Math.abs(n.x - x) < 12 && Math.hypot(n.x - x, n.z - z) < n.ring.ro) })
+  const laneMesh = buildLanes(scene, lanes, { height: drawnY, asphalt: () => asphaltOn(L, rings) })
   buildWater(scene, B.wlev, meta.water, terrain.water.material, S)
   // the old board's water on the sea and the lakes (water.js dressWater: by depth, foam, ripples, the sky, the ice): how
   // deep the water stands over the ground as drawn (the sea at 0, a lake or river at its own level; Hammars' flood
