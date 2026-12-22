@@ -175,8 +175,8 @@ describe('the film', () => {
     // (faster than the other corners' grip would let it)
     expect(D.at(timeAt(D, c.s0 + 8)).v).toBeGreaterThan(5)
   })
-  test("the film's own small map (public/map/intro/, scripts/intromap.js) has the same drive as the main one, with room round it", () => {
-    const N = JSON.parse(readFileSync(ROOT + 'public/map/intro/roads.json', 'utf8')), I = filmRoute(N)
+  test("the film's own small map (cinematics/drive745/map/, scripts/intromap.js) has the same drive as the main one, with room round it", () => {
+    const N = JSON.parse(readFileSync(ROOT + 'cinematics/drive745/map/roads.json', 'utf8')), I = filmRoute(N)
     expect(I).toBeTruthy()
     expect(Math.abs(I.len - R.len)).toBeLessThan(.1)
     // (bun scripts/intromap.js bakes it again when the main map has changed)

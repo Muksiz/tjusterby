@@ -1,4 +1,4 @@
-// Bakes the intro film's own small map (public/map/intro/) from the main one: the strip from Hindhår to the farm at
+// Bakes the intro film's own small map (cinematics/drive745/map/) from the main one: the strip from Hindhår to the farm at
 // Storkärr that src/film/route.js drives through, with room round it for what its cameras see, as the game builds it
 // (its ground levelled, its junctions tuned, its houses moved), in the format of the other boards (src/world/board.js
 // loadBoard) and extras.json for what the game works out itself: the garages, the signs, the fields, the boulders, and
@@ -26,7 +26,7 @@ import { oldAt } from '../src/world/land.js'
 import { lotPoints } from '../src/world/lots.js'
 import { SIGNS, MAP_SIGNS } from '../src/data.js'
 
-const OUT = ROOT + 'public/map/intro/'
+const OUT = ROOT + 'cinematics/drive745/map/'
 const inside = (x, z, m = 0) => x > RECT.x0 - m && x < RECT.x1 + m && z > RECT.z0 - m && z < RECT.z1 + m
 const json = (name, v) => writeFileSync(OUT + name, JSON.stringify(v))
 mkdirSync(OUT, { recursive: true })

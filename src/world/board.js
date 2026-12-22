@@ -34,9 +34,9 @@ function inWorker(job) {
     w.postMessage(job)
   })
 }
-// (rect: the board's frame for a map that isn't one of MAPS, the intro film's strip of the main one: src/film/world.js)
-export async function loadBoard(id, onFile, { breathe = null, rect = null } = {}) {
-  const S = rect ?? MAPS[id], base = import.meta.env.BASE_URL + 'map/' + id + '/'
+// (rect, base: the board's frame and where its files are, for a map that isn't one of MAPS, the intro film's strip of the main one: src/film/world.js)
+export async function loadBoard(id, onFile, { breathe = null, rect = null, base = import.meta.env.BASE_URL + 'map/' + id + '/' } = {}) {
+  const S = rect ?? MAPS[id]
   async function file(name) {
     const response = await fetch(base + name)
     if (!response.ok) throw new Error(`Map file ${id}/${name} returned HTTP ${response.status}`)
