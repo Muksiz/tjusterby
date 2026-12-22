@@ -529,6 +529,7 @@ function tip(kind, h) {
   switch (kind) {
     case 'bale': return `<b>Höbal</b>Klicka för +${eur(clickValue(S))}`
     case 'golden': return '<b>Guldbal!</b>Klicka innan den försvinner'
+    case 'playerHome': return '<b>Ditt hus i Tjusterby</b>Klicka eller gå fram till dörren för att stiga in'
     case 'traktor': case 'lastbil': case 'buss': case 'tag': return `<b>${NAMES[kind]}</b>${own(kind)}<i>Klicka för att följa</i>`
     case 'sopbil': return `<b>Sopbil</b>Nylands sopor till Valkom · ${own('sopbil')}${S.sop.job ? `<br>${S.sop.job.n} kör åt ${S.sop.job.from}` : ''}<i>Klicka för att följa</i>`
     case 'ville': return `<b>Ville</b>${h?.obj?.userData.out ? 'På väg till Gupittaa med en portfölj i baksätet' : 'På väg hem från Gupittaa'} · ${S.villes} ${S.villes === 1 ? 'resa' : 'resor'} hittills<i>Klicka för att följa</i>`
@@ -633,7 +634,9 @@ function radioStep(dt) {
 $('#fprev').addEventListener('click', () => world?.followCycle(-1))
 $('#fnext').addEventListener('click', () => world?.followCycle(1))
 $('#fstop').addEventListener('click', () => { world?.stopFollow(); followChip(null) })
-addEventListener('keydown', e => { if (e.key === 'Escape') { if (paperAt != null) closePaper(); else if (world?.walking) world.leaveWalk(); else { world?.stopFollow(); followChip(null) } } })
+// (in first person the first Esc only frees the captured mouse, world/mouselock.js: the browser keeps that key, and the
+// one browsers hand on with it is passed by; the next Esc goes back)
+addEventListener('keydown', e => { if (e.key === 'Escape') { if (world?.mouseEscaping) return; if (paperAt != null) closePaper(); else if (world?.inPlace) world.placeBack(); else if (world?.walking) world.leaveWalk(); else { world?.stopFollow(); followChip(null) } } })
 // first person (world/firstperson.js): the car button on the right (F too) and the keys at the bottom; null: back on the map
 // (the panel is put away while walking or driving, whatever prefs.panel says, and back as it was on the map)
 function syncCarSelect(kind) {
@@ -642,12 +645,14 @@ function syncCarSelect(kind) {
 syncCarSelect(prefs.car)
 function walkUI(st) {
   const game = $('.game')
-  if (game.classList.contains('walking') !== !!st) {
-    if (st && $('#panel').contains(document.activeElement)) document.activeElement.blur()
-    game.classList.toggle('walking', !!st)
-    $('#panel').inert = !!st
+  const immersive = !!st || !!world?.inPlace
+  if (game.classList.contains('walking') !== immersive) {
+    if (immersive && $('#panel').contains(document.activeElement)) document.activeElement.blur()
+    game.classList.toggle('walking', immersive)
+    $('#panel').inert = immersive
     setMapCover(mapCover())
   }
+  if (world?.inPlace) return
   const crashed = st?.mode === 'crash'
   const carKind = st?.carKind ?? prefs.car
   $('#fpbar').hidden = $('#fphint').hidden = !st || crashed
@@ -659,10 +664,11 @@ function walkUI(st) {
   syncCarSelect(carKind)
   $('#fpcar').setAttribute('aria-pressed', String(drive))
   $('#fpcart').textContent = drive ? 'Gå till fots' : 'Kör bil'
-  const keys = drive ? 'W: gas · S: broms och back · A/D: styr · Shift: handbroms · Shift+W: startkontroll · C: byt vy · Esc: kartan' : 'WASD: gå · Shift: spring · Esc: kartan'
+  const esc = 'Esc: släpp musen, Esc igen: kartan'
+  const keys = drive ? `W: gas · S: broms och back · A/D: styr · Shift: handbroms · Shift+W: startkontroll · C: byt vy · ${esc}` : `WASD: gå · Shift: spring · ${esc}`
   const settings = 'R: automat/manuell · Q/E: farthållare −/+ el. växla · V: antisladd'
-  $('#fphint').innerHTML = st.cockpit ? `${settings} · C: byt vy · Esc: kartan`
-    : `<b>Håll musknappen nere</b> och dra för att se dig omkring · ${keys}${drive ? '<br>' + settings : ''}`
+  $('#fphint').innerHTML = st.cockpit ? `${settings} · C: byt vy · ${esc}`
+    : `<b>Musen</b>: se dig omkring · ${keys}${drive ? '<br>' + settings : ''}`
 }
 $('#fpcar').addEventListener('click', e => { world?.toggleCar(); e.currentTarget.blur() })
 $('#fpselect').addEventListener('click', e => {
@@ -674,6 +680,45 @@ $('#fpselect').addEventListener('click', e => {
   savePrefs()
   syncCarSelect(kind)
   btn.blur()
+})
+
+// A first-person place's HUD (world/fpplaces.js: the player's house, world/homeworld.js): what it says comes with its
+// state ({ prompt, hint, exit }), so a new place needs nothing here; null: back on the map
+function placeUI(st) {
+  const game = $('.game')
+  const inPlace = !!st
+  const immersive = inPlace || !!world?.walking
+  if (game.classList.contains('walking') !== immersive) {
+    if (immersive && $('#panel').contains(document.activeElement)) document.activeElement.blur()
+    game.classList.toggle('walking', immersive)
+    $('#panel').inert = immersive
+    setMapCover(mapCover())
+  }
+  $('#placeout').hidden = !inPlace
+  if (!inPlace) {
+    $('#placeprompt').hidden = true
+    if (!world?.walking) $('#fphint').hidden = true
+    return
+  }
+  $('#fpbar').hidden = true
+  $('#crashveil').hidden = true
+  if (st.exit) $('#placeout').textContent = st.exit
+  $('#fphint').hidden = !st.hint
+  if (st.hint) $('#fphint').innerHTML = st.hint
+  $('#placeprompt').hidden = !st.prompt
+  if (st.prompt) $('#placepromptt').textContent = st.prompt
+}
+// on foot on the map, by a place's way in: its prompt (null: none)
+function placePromptUI(text) {
+  if (world?.inPlace) return
+  $('#placeprompt').hidden = !text
+  if (text) $('#placepromptt').textContent = text
+}
+$('#placeout').addEventListener('click', e => { world?.leavePlace(true); e.currentTarget.blur() })
+$('#placeprompt').addEventListener('click', e => {
+  if (world?.inPlace) world.placeInteract()
+  else world?.enterPlace()
+  e.currentTarget.blur()
 })
 
 const loadState = createLoadState()
@@ -749,6 +794,12 @@ async function boot() {
       onGolden: () => { const v = bonus(S); note(S.paper, 'golden'); sfx('golden'); news(`Guldbal! Du säljer den till en samlare för ${eur(v)}.`); afterChange(); return `+${eur(v)}` },
       onFollow: followChip,
       onWalk: walkUI,
+      onPlaceState: placeUI,
+      // (the mouse wanted for first person but not captured: the note to click, world/mouselock.js)
+      onMouseLock: ({ wanted, locked }) => { $('#mousecap').hidden = !wanted || locked || !matchMedia('(any-pointer: fine)').matches },
+      onPlacePrompt: placePromptUI,
+      onPlaceSound: name => sfx(name),
+      onPlaceError: () => news('Det gick inte att gå in. Försök igen.'),
       onDrive: (car, cockpit, distance) => engine.update(car, cockpit || (cabinAudio && !distance), distance),
       onImpact: imp => sfx(imp.fatal ? 'carCrash' : 'carBump', imp.severity),
       // the raggare's meetup at Kungsporten (vehicles.js): only the news

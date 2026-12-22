@@ -143,7 +143,7 @@ export function buildWinter(scene, { water, boats, quality, reduce, roads = fals
   let on = false, k = 0, t = 0, first = true, fall = 0, roadShare = 1
   // the snow on the roads (roads: this board's; roadsnow.js), and how long since its texture was last sent
   // (all: since every row was last taken, at the level now; ALL: how often that is, to take in the rise)
-  let field = null, sent = 0, all = 0
+  let field = null, sent = 0, all = 0, resting = false
   const ALL = 8
   const bytes = roadTex.image.data
   const upload = () => {
@@ -167,6 +167,9 @@ export function buildWinter(scene, { water, boats, quality, reduce, roads = fals
     // the snow on the roads (roadsnow.js; null on a board without): the ploughs clear it
     get roadSnow() { if (roads) fieldFor(); return field },
     get on() { return on },
+    // the board unloaded (index.js unloadMain: the player in Lovisa or in a first-person place): the snow goes on
+    // settling on its roads, but the texture is not sent to the GPU until the board is loaded again, then all of it
+    set resting(v) { if (resting && !v) all = Infinity; resting = !!v },
     // how much of it shows (0..1): it thins out on the way to Lovisa, whose roads show none (e18trip.js roadSnowShare)
     set roadShare(v) { roadShare = v },
     // how hard it snows now, 0..1 (speeds.js snowFall: showers that come and go; the cars slow down in them)
@@ -184,7 +187,7 @@ export function buildWinter(scene, { water, boats, quality, reduce, roads = fals
         fieldFor()
         field.grow(dt, this.fall)
         // (renormalising moves every base: all rows then)
-        if ((sent += dt) > .25) { upload(); sent = 0 }
+        if ((sent += dt) > .25 && !resting) { upload(); sent = 0 }
         uRoadLevel.value = field.level
       }
       wm.color.copy(summer.color).lerp(ice, k)

@@ -309,9 +309,11 @@ test('zoom down into first person, walk, drive, walk and go back to the map', as
   await page.mouse.down()
   await page.mouse.move(mid.x + 120, mid.y, { steps: 6 })
   await page.mouse.up()
-  // (the lock only while the button is held, so the car's button can be clicked and Esc reaches the page)
+  // (the mouse stays captured where the browser gives the lock, world/mouselock.js; freed here as the first Esc frees it,
+  // so the car's button can be clicked, and a while later Esc reaches the page again)
   const locked = () => page.evaluate(() => !!document.pointerLockElement)
-  await expect.poll(locked).toBe(false)
+  const free = async () => { await page.evaluate(() => document.exitPointerLock?.()); await expect.poll(locked).toBe(false); await page.waitForTimeout(400) }
+  await free()
   expect(await walking()).toBe('walk')
   expect((await st()).me.yaw).not.toBeCloseTo(yaw0, 2)
   // W walks
@@ -371,6 +373,7 @@ test('zoom down into first person, walk, drive, walk and go back to the map', as
     for (const end = performance.now() + 1000; performance.now() < end;) await step()
     for (let i = 0; i < 30; i++) turn()
   }, { dy, esc, ...mid })
+  await free()
   await burst(-300, true)
   expect(await walking()).toBe(null)
   await expect(page.locator('#fpbar')).toBeHidden()
@@ -387,6 +390,7 @@ test('zoom down into first person, walk, drive, walk and go back to the map', as
   await page.waitForTimeout(3000)
   await burst(-300)
   expect(await walking()).toBe('walk')
+  await free()
   await page.keyboard.press('Escape')
   await expect.poll(walking).toBe(null)
 })

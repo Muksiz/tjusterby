@@ -17,6 +17,14 @@ export function sunAt(tod) {
   const night = 1 - smooth(-.245, .095, sinE)
   return { dir: [x / l, y / l, z / l], sinE, up: smooth(-.04, .16, sinE), night, dusk: (1 - Math.abs(smooth(-.1, .3, sinE) * 2 - 1)) * (1 - night * .6) }
 }
+// how much dusk there is (0..1): the sun low and not yet night
+const twilightOf = s => (1 - smooth(.08, .46, s.sinE)) * (1 - s.night)
+// the light outdoors at a time of day, with no sky to draw: the sun's direction, the night and the dusk (0..1), as
+// apply() works them out (index.js: a first-person place, places.js, lit by the hour outside)
+export function daylight(tod) {
+  const s = sunAt(tod)
+  return { dir: s.dir, night: s.night, twilight: twilightOf(s) }
+}
 
 // The direction to the moon, a full one: it rises in the east as the sun sets in the west, stands highest in the south at
 // midnight and sets in the west at dawn. Low in the sky like the drawn sun, so the map's camera can see it: its sine of
@@ -60,11 +68,12 @@ function starTrails(pos, col, angle, exposure, shown) {
   return lines
 }
 
+// air: the look of the open sky (atmosphere.js) where it isn't the map's own.
 // scene: the map's; lights: { hemi, sun } as index.js made them; bg: the scene's background colour (also the fog's)
 const fair = { rain: 0, cloud: 0, flash: 0 }
-export function buildSky(scene, _renderer, { hemi, sun, bg, quality = 'high', clouds = new THREE.Texture(), deck = new THREE.Texture(), moonMap = new THREE.Texture() }) {
+export function buildSky(scene, _renderer, { hemi, sun, bg, quality = 'high', clouds = new THREE.Texture(), deck = new THREE.Texture(), moonMap = new THREE.Texture(), air = {} }) {
   clouds.wrapS = deck.wrapS = THREE.RepeatWrapping
-  const dome = atmosphere(clouds, deck, moonMap, bg)
+  const dome = atmosphere(clouds, deck, moonMap, bg, air)
   scene.add(dome.mesh)
   let isLow = quality === 'low'
   const moon = new THREE.DirectionalLight(0x8fb0ff, 0)
@@ -81,7 +90,7 @@ export function buildSky(scene, _renderer, { hemi, sun, bg, quality = 'high', cl
   const moonAway = uniform(moonDir).setGroup(renderGroup), moonShown = uniform(0).setGroup(renderGroup)
   const behindMoon = (pos, turn) => float(1).sub(smoothstep(1 - MOON_RADIUS * MOON_RADIUS * .6, 1 - MOON_RADIUS * MOON_RADIUS * .4,
     starAt(pos, turn).normalize().dot(moonAway)).mul(moonShown))
-  const { stars, trails } = (() => {
+  const { stars, trails, starTex } = (() => {
     const n = 1600, r = rng(77), R = STAR_RADIUS
     const pos = new Float32Array(n * 3), col = new Float32Array(n * 3)
     for (let i = 0; i < n; i++) {
@@ -113,12 +122,14 @@ export function buildSky(scene, _renderer, { hemi, sun, bg, quality = 'high', cl
     scene.add(pts)
     const trails = starTrails(position, color, angle, exposure, behindMoon)
     pts.add(trails)
-    return { stars: pts, trails }
+    return { stars: pts, trails, starTex }
   })()
   return {
     moon, stars, dome: dome.mesh, disc: dome.sun, glow: dome.glow,
     // the light the particles take (smoke and the like darken at night)
     tint,
+    // These shader textures belong to the sky, independent of the supplied panoramas.
+    disposeTextures() { starTex.dispose(); dome.aurora.noise.dispose() },
     setQuality(q) {
       isLow = q === 'low'
       stars.count = isLow ? 400 : 1600
@@ -130,7 +141,7 @@ export function buildSky(scene, _renderer, { hemi, sun, bg, quality = 'high', cl
     apply(tod, { lapse = null, far = Infinity, deep = 0, blood = 0, aurora = 0, auroraFace = null, auroraLight = 1, meteors = 0, winter = 0, autumn = 0, spring = 0, weather = fair, clock = 0, at, eye, lit = [] }) {
       const s = sunAt(tod), night = s.night, dn = deep * night
       const dawn = s.dir[0] > 0, low = 1 - smooth(.08, .46, s.sinE), cloud = weather.cloud
-      const twilight = low * (1 - night)
+      const twilight = twilightOf(s)
       const dim = smooth(.1, .75, night), red = blood * dim
       // The northern lights breathe slowly; the shower's fireball lights the map as it burns.
       const curtains = aurora * dim * (1 - cloud), green = curtains * auroraLight, shooting = meteors * smooth(.5, .9, night)

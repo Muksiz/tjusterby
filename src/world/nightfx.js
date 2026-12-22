@@ -88,7 +88,7 @@ export function aurora(shown) {
   const mesh = hidden(new THREE.SphereGeometry(1, 96, 12, 0, TURN, 0, Math.PI / 2), mat, 'aurora')
   mesh.renderOrder = 101
   return {
-    mesh,
+    mesh, noise,
     // face: the way they are brightest ([x, z], a unit vector)
     set(a, clock, face = null) {
       amount.value = a
