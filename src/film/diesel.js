@@ -95,12 +95,51 @@ function lockBuffer(ctx) {
   return (lockBuf = b)
 }
 
+// The rev limiter: how many cuts a second, how much of the level goes at a cut, how much of the revs, how loud the
+// pops are, and how loud all of the engine is on it against off it. limiterWaves: a
+// second of it as three waves to loop. cut and sag are 0 on power and down to -1 at a cut: cut the level (gone in 5 ms,
+// back in 9), sag the revs (falling through the cut, climbing back until the next). pop is sound: the unburnt fuel going
+// off in the exhaust as it lights again, a short thump falling in pitch with a crack on it, and now and then a smaller
+// one in the middle of the cut
+const LIMIT = { rate: 11, cut: .6, sag: .1, pop: 1.6, level: .78 }, RPM_LIMIT = 4300
+export function limiterWaves(rate, seed = 7) {
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
+  const n = Math.round(rate), cut = new Float32Array(n), sag = new Float32Array(n), pop = new Float32Array(n), lens = Array.from({ length: LIMIT.rate }, () => .85 + .3 * rnd())
+  const sum = lens.reduce((a, b) => a + b, 0)
+  const bang = (start, size) => {
+    const f = 95 * (.85 + .3 * rnd()), crack = .75 + .5 * rnd()
+    let lo = 0, hi = 0
+    for (let i = 0; i < rate * .09; i++) {
+      const t = i / rate, white = rnd() * 2 - 1
+      // (the crack: noise between some 350 Hz and 2 kHz)
+      lo += (white - lo) * (1 - Math.exp(-2 * Math.PI * 350 / rate)); hi += (white - hi) * (1 - Math.exp(-2 * Math.PI * 2000 / rate))
+      const thump = Math.sin(2 * Math.PI * (f * t + f * 1.6 * .012 * (1 - Math.exp(-t / .012)))) * Math.exp(-t / .02)
+      // (looped: what runs past the end goes on at the start)
+      pop[(start + i) % n] += size * Math.tanh(1.7 * (thump + 2.6 * crack * (hi - lo) * Math.exp(-t / .009)) * Math.min(1, t / .0008))
+    }
+  }
+  let at = 0
+  for (const l of lens) {
+    const a = Math.round(at / sum * n), b = Math.round((at += l) / sum * n), off = (b - a) * (.36 + .1 * rnd()), deep = .8 + .2 * rnd()
+    bang(Math.round(a + off), .65 + .35 * rnd())
+    if (rnd() < .35) bang(Math.round(a + off * (.3 + .4 * rnd())), .2 + .15 * rnd())
+    for (let i = a; i < b; i++) {
+      const x = i - a, t = x / rate, back = (x - off) / rate
+      cut[i] = -deep * (back < 0 ? 1 - Math.exp(-t / .005) : Math.exp(-back / .009))
+      sag[i] = -deep * (back < 0 ? x / off : 1 - (x - off) / (b - a - off))
+    }
+  }
+  return { cut, sag, pop }
+}
+
 // now(): the time its changes are scheduled at; the context's own clock live, a film's clock when the trailer renders
 // the sound offline (cinematics/trailer/sound.js)
 export function createDiesel({ ctx, out, noise }, now = () => ctx.currentTime) {
   const master = ctx.createGain()
   master.gain.value = 0
-  master.connect(out)
+  // (all of the engine through the rev limiter's gain: limiter below)
+  const lim = ctx.createGain()
+  master.connect(lim).connect(out)
 
   const src = ctx.createBufferSource()
   src.buffer = engineLoop(ctx); src.loop = true; src.playbackRate.value = 750 / BASE
@@ -142,9 +181,29 @@ export function createDiesel({ ctx, out, noise }, now = () => ctx.currentTime) {
   const airGain = ctx.createGain(); airGain.gain.value = .02
   air.connect(airTone).connect(airGain).connect(master)
   src.start(); air.start()
+  // the rev limiter: the fuel cut and given back LIMIT.rate times a second, no two alike, as looped waves always
+  // running and let in by a gain each while it bounces: the level falling away at each cut, the revs dropping a little
+  // with it and climbing again, and a pop in the exhaust as it lights
+  const waves = limiterWaves(ctx.sampleRate), limits = []
+  for (const [wave, param] of [[waves.cut, lim.gain], [waves.sag, src.playbackRate], [waves.pop, out]]) {
+    const buf = ctx.createBuffer(1, wave.length, ctx.sampleRate), w = ctx.createBufferSource(), g = ctx.createGain()
+    buf.copyToChannel(wave, 0); w.buffer = buf; w.loop = true; g.gain.value = 0
+    w.connect(g).connect(param); w.start()
+    limits.push([g, w])
+  }
+  let limiting = false
   let dead = false
 
   return {
+    // on the rev limiter or off it
+    limiter(on) {
+      if (dead || on === limiting) return
+      limiting = on
+      lim.gain.setTargetAtTime(on ? LIMIT.level : 1, now(), .04)
+      limits[0][0].gain.setTargetAtTime(on ? LIMIT.cut * LIMIT.level : 0, now(), .008)
+      limits[1][0].gain.setTargetAtTime(on ? LIMIT.sag * RPM_LIMIT / BASE : 0, now(), .008)
+      limits[2][0].gain.setTargetAtTime(on ? LIMIT.pop * lastLevel : 0, now(), .008)
+    },
     // rpm, load (0..1: how hard it pulls), level (0..1: how loud, by the camera's distance)
     set(rpm, load, level) {
       if (dead) return
@@ -193,7 +252,7 @@ export function createDiesel({ ctx, out, noise }, now = () => ctx.currentTime) {
       const kn = ctx.createBufferSource(), kg = ctx.createGain()
       kn.buffer = lockBuffer(ctx); kg.gain.value = LOCK_GAIN * lastLevel
       kn.connect(kg).connect(out); kn.start(lock)
-      for (const s of [src, air, hiss]) s.stop(lock + .06)
+      for (const s of [src, air, hiss, ...limits.map(l => l[1])]) s.stop(lock + .06)
       return lock - t
     },
     stop() { if (!dead) { dead = true; master.gain.setTargetAtTime(0, now(), .1); src.stop(now() + .5); air.stop(now() + .5); hiss.stop(now() + .5) } },

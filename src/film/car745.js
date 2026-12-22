@@ -64,11 +64,12 @@ export function wheelsOf(car) {
   })
   return {
     wheels,
-    set(steer, roll) {
+    // (rear: how far the rear wheels have turned, when they are locked or spinning)
+    set(steer, roll, rear = roll) {
       for (let i = 0; i < 4; i++) {
         if (i < 2) { wheels[i].rotation.y = steer; wheels[i].position.z = WHEELS[i].side * (TRACK - tuck(steer)) }
         // (rolling forwards: the top of the wheel going forwards)
-        wheels[i].rotation.z = -roll / RADIUS
+        wheels[i].rotation.z = -(i < 2 ? roll : rear) / RADIUS
       }
     },
   }
