@@ -130,6 +130,13 @@ describe('the light', () => {
 })
 
 describe('the model', () => {
+  // (the saunas lie back to back: one's outer wall stood out through the other's inner one)
+  test('no room is seen through the wall of the one next door', async () => {
+    const { skinOut } = await import('../src/assets/bath/outside.js')
+    expect(skinOut('dBastu', 'w') + skinOut('hBastu', 'e')).toBeLessThanOrEqual(ROOMS.dBastu.box[0] - ROOMS.hBastu.box[1] + 1e-9)
+    expect(skinOut('hall', 'n')).toBeGreaterThan(.2)
+    for (const id of ROOM_IDS) for (const s of 'nsew') expect(skinOut(id, s)).toBeGreaterThan(0)
+  })
   test('every room is built whole: no thing without a model, no broken number, no sign off its sheet', async () => {
     const { createBathSurfaces } = await import('../src/assets/bath/surfaces.js'), { buildModel } = await import('../src/assets/bath/model.js')
     const { buildEffects } = await import('../src/assets/bath/effects.js'), { buildSpray } = await import('../src/assets/bath/spray.js'), { signSheet } = await import('../src/assets/bath/signs.js')

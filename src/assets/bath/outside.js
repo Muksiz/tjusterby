@@ -15,6 +15,16 @@ export function groundAt(x, z) {
   const street = (UP - .08 - LOW) * ease(28, 30.5, z) * ease(52, 45, x) * ease(-58, -50.5, x), d = Math.max(0, Math.hypot(x / 1.15, (z + 32) / .95) - 92)
   return LOW + street + Math.min(26, d * .07 + d * d * .0009) * (1 + .3 * Math.sin(x * .021 + 1) * Math.cos(z * .027)) + (d > 0 ? Math.sin(x * .07) * Math.cos(z * .06) * .3 : 0)
 }
+// how far out the outer skin of a room's side stands: a hand and a half, but never through the wall of the room next door
+export function skinOut(id, side) {
+  const R = ROOMS[id], [a, b, c, d] = R.box
+  let free = .72
+  for (const o of ROOM_IDS) if (o !== id && ROOMS[o].y < R.y + R.h && ROOMS[o].y + ROOMS[o].h > R.y) {
+    const [p, q, r, s] = ROOMS[o].box, x = p < b && q > a, z = r < d && s > c, gap = side === 'n' ? x && c - s : side === 's' ? x && r - d : side === 'w' ? z && a - q : z && p - b
+    if (gap !== false && gap >= 0) free = Math.min(free, gap)
+  }
+  return free / 2
+}
 export function buildOutside(S, { winter = false, low = false } = {}) {
   const group = new THREE.Group(), r = rng(1865), m = new Mesher('hall'), boxes = ROOM_IDS.map(id => ROOMS[id].box)
   // the ground in squares whose lines run along the rooms' walls, none under a room
@@ -36,13 +46,14 @@ export function buildOutside(S, { winter = false, low = false } = {}) {
   for (const id of ROOM_IDS) {
     const R = ROOMS[id], b = R.box, y = R.y, H = y + (R.custom === 'dome' ? 5 : R.h) + .55, skin = { c: { aula: 0xc49763, aero: 0xeef8fa, manet: 0x5d9cc0, gron: 0xa9c79b, lykta: 0xc49763 }[id] ?? 0xe9e4d8, surf: id === 'aula' || id === 'lykta' ? 'wood' : 'plaster', r: .85 }
     if (id === 'rosa') continue
+    const off = { n: skinOut(id, 'n'), s: skinOut(id, 's'), w: skinOut(id, 'w'), e: skinOut(id, 'e') }
     for (const side of 'nsew') {
-      const f = faceOf(R, side), out = { ...f, c: f.c + f.out * .36, a: f.a - .36, b: f.b + .36 }, doors = portalsOf(id).filter(p => sideOf(p, id) === side).map(p => ({ u0: p.c - p.w / 2, u1: p.c + p.w / 2, y0: Math.min(p.y, p.floor), y1: p.y + p.h, arch: p.arch }))
+      const f = faceOf(R, side), out = { ...f, c: f.c + f.out * off[side], a: f.a - off[f.at === 'x' ? 'n' : 'w'], b: f.b + off[f.at === 'x' ? 's' : 'e'] }, doors = portalsOf(id).filter(p => sideOf(p, id) === side).map(p => ({ u0: p.c - p.w / 2, u1: p.c + p.w / 2, y0: Math.min(p.y, p.floor), y1: p.y + p.h, arch: p.arch }))
       const mid = (b[2] + b[3]) / 2, gable = R.crown && f.at === 'x' && R.custom !== 'dome'
       wall(m, out, y - (y ? .5 : 3), gable ? u => y + R.h + .4 + (R.crown - R.h) * clamp(1 - Math.abs(u - mid) / (mid - b[2]), 0, 1) : R.custom === 'glasshouse' ? y + R.h : H, [{ to: 99, skin }], [...doors, ...windowsOf(R, side)], { flip: true, cuts: gable ? [mid] : [] })
     }
     if (R.crown && R.custom !== 'dome' ) continue
-    const roof = [[b[0] - .36, b[2] - .36], [b[1] + .36, b[2] - .36], [b[1] + .36, b[3] + .36], [b[0] - .36, b[3] + .36]], holes = R.sky.map(([x0, x1, z0, z1]) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]])
+    const roof = [[b[0] - off.w, b[2] - off.n], [b[1] + off.e, b[2] - off.n], [b[1] + off.e, b[3] + off.s], [b[0] - off.w, b[3] + off.s]], holes = R.sky.map(([x0, x1, z0, z1]) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]])
     const D = ROTUNDA; if (id === 'dom') holes.push(Array.from({ length: 40 }, (_, i) => { const a = i / 40 * Math.PI * 2; return [D.x + Math.cos(a) * (D.r + .9), D.z + Math.sin(a) * (D.r + .9)] }))
     if (id === 'lutande') continue
     m.flat(roof, H - .16, { c: 0x8f948f, surf: 'stone', r: .95 }, { holes })
