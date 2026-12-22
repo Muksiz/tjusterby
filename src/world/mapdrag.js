@@ -12,6 +12,8 @@
 //   road, or anywhere along them.
 // - Höjd: a road or a junction pulled up or down on the screen is raised or lowered.
 // - Ta bort: a click on a road, or a small road, takes it away.
+// - Ny väg: click after click a new road's points, a curve through them; a click on a road, a double click, Enter or
+//   Klar builds it, Backspace takes the last point off, Escape stops. The view still pans by dragging.
 // - Märk: a click puts a mark, a drag draws one (the map check's, src/mapcheck.js): onMark(points).
 // A press on nothing to edit is left to the camera, so the map still pans and turns as usual.
 import * as THREE from 'three/webgpu'
@@ -29,8 +31,12 @@ const LIFT_PX = .04, SKETCH = 3, SKETCH_STEP = 2
 // ctx: { el (the canvas), controls, scene, ground(cx, cy) → [x, z] or null, yAt(x, z), pick(p, mode) → target or null,
 // drop(target, to, a) (to: [x, z] or null for taken away; a: the house's turn), net() → N, half(seg) → its half width,
 // lift(dy, target) (how far a road is being raised, or null), onMark(points),
+// plan(kind, points, reach) → { line, w, error } (a new road as it would be), build(kind, points, reach) → null or why not,
+// meets(p, reach) (whether a road is there), one(kind) (built by its second click), reach() (how near a click snaps),
+// onDraw({ n (points so far), error, built }),
 // marks(p) → { points, corners } (the handles near p, [x, z] each), addPoint(p) → whether one was put there }
 export function createMapDrag(ctx) {
+  let kind = 'asfalt', pts = [], press = null
   let mode = null, hover = null, drag = null, moved = false, adding = false, marked = null
   const mat = new THREE.LineBasicMaterial({ color: 0xff2bd6, depthTest: false, transparent: true })
   const hot = new THREE.LineBasicMaterial({ color: 0xffe14d, depthTest: false, transparent: true })
@@ -112,8 +118,46 @@ export function createMapDrag(ctx) {
     }
   }
   const at = e => ctx.ground(e.clientX, e.clientY)
+  // ----- Ny väg -----
+  const green = new THREE.MeshBasicMaterial({ color: 0x38e0ff, depthTest: false, transparent: true, opacity: .55, side: THREE.DoubleSide })
+  function drawNew(p = null) {
+    clear()
+    const P = p ? [...pts, p] : pts
+    if (!P.length) return null
+    const plan = ctx.plan(kind, P, ctx.reach())
+    if (plan.line.length > 1) group.add(band(plan.line, plan.w, ctx.yAt, plan.error ? red : green))
+    else ring(plan.line[0], plan.w / 2 + .5, plan.error ? mat : cyan)
+    for (const q of pts) ring(q, 1, hot)
+    return plan
+  }
+  const told = (error = null, built = false) => ctx.onDraw?.({ n: pts.length, error, built })
+  function finish() {
+    if (pts.length < 2) return
+    const error = ctx.build(kind, pts, ctx.reach())
+    if (!error) pts = []
+    drawNew(); told(error, !error)
+  }
+  function addNew(p) {
+    if (!pts.length) {
+      const { error } = ctx.plan(kind, [p], ctx.reach())
+      if (error) { told(error); return }
+    }
+    // (a double click's second: the road is done)
+    else if (Math.hypot(p[0] - pts.at(-1)[0], p[1] - pts.at(-1)[1]) < ctx.reach() * .5) { finish(); return }
+    pts.push(p)
+    if (pts.length > 1 && (ctx.one(kind) || ctx.meets(p, ctx.reach()))) { finish(); if (pts.length && ctx.one(kind)) { pts.pop(); drawNew() } return }
+    drawNew(); told()
+  }
+  function draw(what) {
+    if (mode !== 'new') return
+    if (what === 'done') { finish(); return }
+    if (what === 'back') pts.pop()
+    else pts = []
+    drawNew(); told()
+  }
   function down(e) {
     if (!mode || e.button !== 0) return
+    if (mode === 'new') { press = [e.clientX, e.clientY]; return }
     const p = at(e)
     // (a point put on the road: Shift+click, or the next click after Lägg till punkt)
     if (p && mode === 'roads' && (adding || e.shiftKey) && ctx.addPoint(p)) {
@@ -134,6 +178,7 @@ export function createMapDrag(ctx) {
   function move(e) {
     if (!mode) return
     const p = at(e)
+    if (mode === 'new') { if (!e.buttons) drawNew(p); ctx.el.style.cursor = 'crosshair'; return }
     if (drag?.t.kind === 'lift') {
       drag.dy = Math.round((drag.y - e.clientY) * LIFT_PX * 10) / 10
       moved = drag.dy !== 0
@@ -177,7 +222,16 @@ export function createMapDrag(ctx) {
     marked = null
   }
   // (the click after a drag is the drag's, not a pick of a vehicle or a junction's label)
-  function click(e) { if (moved) { e.stopImmediatePropagation(); moved = false } }
+  function click(e) {
+    if (mode === 'new') {
+      e.stopImmediatePropagation()
+      const p = press && Math.hypot(e.clientX - press[0], e.clientY - press[1]) < 6 && at(e)
+      press = null
+      if (p) addNew(p)
+      return
+    }
+    if (moved) { e.stopImmediatePropagation(); moved = false }
+  }
   function wheel(e) {
     if (mode !== 'houses') return
     const t = drag?.t ?? hover
@@ -191,6 +245,11 @@ export function createMapDrag(ctx) {
     if (hover?.kind === 'house') { ctx.drop(hover, hover.at, (hover.a0 ?? 0) + da); hover = null; clear() }
   }
   function key(e) {
+    if (mode === 'new' && !e.target.closest?.('input, textarea, select, button')) {
+      const what = { Enter: 'done', Backspace: 'back', Escape: 'stop' }[e.key]
+      if (what && pts.length) { draw(what); e.preventDefault(); e.stopImmediatePropagation() }
+      return
+    }
     if (mode !== 'houses' || e.target.closest?.('input, textarea, select')) return
     if (e.key === 'q' || e.key === 'Q') turn(-TURN)
     else if (e.key === 'e' || e.key === 'E') turn(TURN)
@@ -210,12 +269,15 @@ export function createMapDrag(ctx) {
   window.addEventListener('keydown', key, opts)
   return {
     get mode() { return mode },
-    setMode(m) { mode = m; hover = null; drag = null; adding = false; marked = null; ctx.controls.enabled = true; ctx.el.style.cursor = ''; clear(); showMarks(null) },
+    setMode(m) { mode = m; pts = []; hover = null; drag = null; adding = false; marked = null; ctx.controls.enabled = true; ctx.el.style.cursor = ''; clear(); showMarks(null) },
+    // the kind of road Ny väg draws, and what is done to the one being drawn ('done', 'back', 'stop')
+    setKind(k) { kind = k; if (mode === 'new') { drawNew(); told() } },
+    draw,
     // the next click on a road puts a point there
     setAdding(on) { adding = !!on && mode === 'roads'; ctx.el.style.cursor = adding ? 'copy' : '' },
     get adding() { return adding },
     dispose() {
-      clear(); showMarks(null); ctx.scene.remove(group, marks); mat.dispose(); hot.dispose(); cyan.dispose(); red.dispose(); pink.dispose()
+      clear(); showMarks(null); ctx.scene.remove(group, marks); mat.dispose(); hot.dispose(); cyan.dispose(); red.dispose(); pink.dispose(); green.dispose()
       ctx.el.removeEventListener('pointerdown', down, opts); ctx.el.removeEventListener('pointermove', move, opts)
       ctx.el.removeEventListener('pointerup', up, opts); ctx.el.removeEventListener('click', click, opts)
       ctx.el.removeEventListener('wheel', wheel, { capture: true }); window.removeEventListener('keydown', key, opts)

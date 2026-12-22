@@ -412,7 +412,7 @@ export function smoothShoreHeights(data, grid, water = null, { passes = 6 } = {}
 // left out.
 export function roadBeds(...of) { return finish(roadBedSteps(...of)) }
 // (the same some streets at a time: slices.js)
-export function* roadBedSteps(streets, reach = 12, natural = null) {
+export function* roadBedSteps(streets, reach = REACH, natural = null) {
   const C = 8, cells = new Map(), key = (i, j) => i * 65536 + j
   let n = 0
   for (const r of streets) {
@@ -422,13 +422,15 @@ export function* roadBedSteps(streets, reach = 12, natural = null) {
       // (a street can be as long as the E18 to Lovisa)
       if (i % 100 === 99) yield
       const a = l[i], b = l[i + 1]
-      // (a bridge's deck, higher over the natural ground than the ground is ever raised, leaves the ground under it be)
-      if (natural && !r.disc && a.y - natural(a[0], a[1]) > FILL && b.y - natural(b[0], b[1]) > FILL) continue
+      // (how much of a bank it stands on at either end: all of one where it is low over the natural ground, none where it is
+      // high: a bridge, the ground under it left be; banked)
+      const fa = natural && !r.disc ? banked(a.y - natural(a[0], a[1]), a.w ?? r.w) : 1, fb = natural && !r.disc ? banked(b.y - natural(b[0], b[1]), b.w ?? r.w) : 1
+      if (!fa && !fb) continue
       const ax = a[0], az = a[1], ay = a.y, bx = b[0], bz = b[1], by = b.y
       const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz
       const w = Math.max(a.w ?? r.w, b.w ?? r.w), hw = w * .5
       const lim = reach + hw, lim2 = lim >= 0 ? (lim + 1e-9) * (lim + 1e-9) : -1
-      const piece = { ax, az, ay, dx, dz, by, l2, w, hw, lim2, disc: !!r.disc }
+      const piece = { ax, az, ay, dx, dz, by, l2, w, hw, lim2, fa, fb, disc: !!r.disc }
       // (in every cell within reach of its edge: a wide piece's, a roundabout's disc, reaches further from its line)
       const R = reach + hw
       for (let cj = Math.floor((Math.min(az, bz) - R) / C); cj <= Math.floor((Math.max(az, bz) + R) / C); cj++)
@@ -446,7 +448,7 @@ export function* roadBedSteps(streets, reach = 12, natural = null) {
     if (u < 0) u = 0
     else if (u > 1) u = 1
     const ex = px - p.dx * u, ez = pz - p.dz * u
-    return { d: Math.sqrt(ex * ex + ez * ez), y: lerp(p.ay, p.by, u), w: p.w }
+    return { d: Math.sqrt(ex * ex + ez * ez), y: lerp(p.ay, p.by, u), w: p.w, bank: lerp(p.fa, p.fb, u) }
   }
   return {
     near(x, z) {
@@ -494,13 +496,13 @@ export function* roadBedSteps(streets, reach = 12, natural = null) {
         // ring do; further out eased back to the ground the other roads give, below)
         if (p.disc) { if (edge < discE) { discE = edge; discY = by - ROAD_UP } continue }
         const top = by - ROAD_UP < natFill ? by - ROAD_UP : natFill
-        const delta = top - nat
-        const out = edge - 1.2
+        const delta = top > nat ? (top - nat) * (p.fa + (p.fb - p.fa) * u) : top - nat
+        const out = edge - SHELF
         if (out <= 0) {
           if (delta > up) up = delta
           if (delta < down) down = delta
         } else {
-          const ease = (delta < 0 ? -delta : delta) * BANK + 2
+          const ease = easeOf(delta)
           if (out < ease) {
             const k = out / ease
             const dy = delta * (1 - k * k * (3 - 2 * k))
@@ -516,9 +518,9 @@ export function* roadBedSteps(streets, reach = 12, natural = null) {
       let res = nat + up + down
       if (res > cap) res = cap
       if (discE === Infinity) return hit ? res : nat
-      const out = discE - 1.2
+      const out = discE - SHELF
       if (out <= 0) return discY
-      const dy = res - discY, ease = (dy < 0 ? -dy : dy) * BANK + 3
+      const dy = res - discY, ease = easeOf(dy)
       if (out >= ease) return res
       const k = out / ease, y = discY + dy * k * k * (3 - 2 * k)
       // (never over another road's bed: the cap the other roads give)
@@ -549,16 +551,25 @@ export function* roadBedSteps(streets, reach = 12, natural = null) {
 }
 
 export const ROAD_UP = .12 // a road's surface over the ground under it
-export const BANK = 2 // the ground eases back from a road's bed over 1 in BANK: as far out as the height it has to make up, twice over
-export const FILL = 2.4 // the most the ground is raised under a road: higher, it stands on a bridge (roadmesh.js draws one
-// where it is 1.4 over the ground)
-// The ground as drawn: natural at `nat`, cut down or filled up to a road's bed near it. Under a road and 1.2 units out
-// from its edge it lies ROAD_UP under the surface (raised by FILL at most); beyond it eases back to the natural ground
-// no steeper than 1 in BANK.
+// Beside a road the ground lies level with it for SHELF, then eases back to the natural ground over one or two lane widths
+// (EASE), further out the more height it has to make up (BANK times that), as far as REACH out from the road's edge
+export const REACH = 16, BANK = 3
+const SHELF = 1.2, EASE = 5
+const easeOf = d => Math.min(REACH - SHELF, (d < 0 ? -d : d) * BANK + EASE)
+export const FILL = 3.5 // the most the ground is raised under a road
+// How much of a bank a road rise over the natural ground stands on: whole up to BANKED[0], none from BANKED[1] on, where
+// it stands on a bridge instead (roadmesh.js draws one where it is 1.4 over the ground)
+export const BANKED = [1.5, 1.9]
+// (a dirt road, narrower than DIRT_W, keeps to the ground: the bank goes on up to FILL under it)
+const DIRT_W = 5, DIRT_BANKED = [3, 3.5]
+export const banked = (rise, w = Infinity) => { const [lo, hi] = w < DIRT_W ? DIRT_BANKED : BANKED, k = clamp((hi - rise) / (hi - lo), 0, 1); return k * k * (3 - 2 * k) }
+// The ground as drawn: natural at `nat`, cut down or filled up to a road's bed near it. Under a road and SHELF out from
+// its edge it lies ROAD_UP under the surface (raised by FILL at most, and by its bank, bed.bank, where it goes over to a
+// bridge); beyond it eases back to the natural ground (easeOf).
 export function groundY(nat, bed) {
   if (!bed) return nat
-  const top = Math.min(bed.y - ROAD_UP, nat + FILL), dy = top - nat
-  const out = Math.max(0, bed.d - bed.w / 2 - 1.2), ease = Math.abs(dy) * BANK + 2
+  const full = Math.min(bed.y - ROAD_UP, nat + FILL) - nat, dy = full > 0 ? full * (bed.bank ?? 1) : full, top = nat + dy
+  const out = Math.max(0, bed.d - bed.w / 2 - SHELF), ease = easeOf(dy)
   if (out >= ease) return nat
   const k = out / ease, t = k * k * (3 - 2 * k)
   return lerp(top, nat, t)

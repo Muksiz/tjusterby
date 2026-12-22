@@ -1,10 +1,10 @@
 // The map check (Kartgenomgång, index.html #mckdlg, its own page index.html?dev&karta): the main map gone through
 // square by square (world/mapchunks.js), each seen from straight above and ticked off as fine or as having problems.
 // What is wrong is either marked on the map, a pin or a drawn line with a note (Märk problem), or put right by hand with
-// the map editor's tools (world/mapdrag.js: Vägar, Höjd, Ta bort, Hus; its edits kept as the junction editor keeps them,
+// the map editor's tools (world/mapdrag.js: Vägar, Ny väg, Höjd, Ta bort, Hus; its edits kept as the junction editor keeps them,
 // junctionedit.js MAP_EDITS). It is all kept in the browser (KEPT) and exported as one text for whoever fixes the rest:
 // { rutor: { id: 'ok' | 'fel' }, problem: [{ nr, ruta, vid, punkter, text }], ändringar: the edits }.
-import { HELP } from './junctionedit.js'
+import { HELP, newRoadRow } from './junctionedit.js'
 import { chunkAt, nextChunk } from './world/mapchunks.js'
 
 const KEPT = 'tjusterby-kartgenomgang'
@@ -77,10 +77,13 @@ export function mapCheck({ $, world }) {
     if (next) go(next)
     else { show(); if (how) say('Alla rutor är kollade. Kopiera texten till Claude.') }
   }
+  const fresh = newRoadRow(world, t => say(t))
+  $('#mckhelp').before(fresh.row)
   function mode(m) {
     if (!world().mapEditMode(m)) return
     for (const b of dlg.querySelectorAll('[data-mc]')) b.setAttribute('aria-pressed', String(b.dataset.mc === m))
     $('#mckhelp').textContent = HELPS[m]
+    fresh.show(m === 'new')
   }
   const undo = () => { world()?.mapEditUndo?.(); show() }
   const text = () => JSON.stringify({ rutor: kept.done, problem: kept.marks.map(k => ({ nr: k.n, ruta: k.ruta, vid: k.vid, punkter: k.pts, text: k.text })), ändringar: world().mapEditsLocal() })
@@ -130,6 +133,7 @@ export function mapCheck({ $, world }) {
       keep(); drawMarks(n); show()
     },
     changed() { if (dlg.open) { show(); drawMap(); show() } },
+    drawn(s) { if (dlg.open) fresh.drawn(s) },
     lift(dy) { if (dlg.open) say(dy == null ? '' : `${dy > 0 ? '+' : ''}${(dy * METRE).toFixed(1).replace('.', ',')} m`) },
   }
 }

@@ -3,6 +3,8 @@
 // distance to the roads' edges (L.roadD) does not cover, so lanes ran on over a junction's mouth, and one road's verge
 // lay in a strip across another's asphalt.
 // No DOM, no three.js.
+import { roadBeds } from './ground.js'
+
 const CELL = 4
 const IN = .08                 // asphalt counts from this far in from its edge (what borders it is not on it)
 const LEVEL = 1.6              // ... and only at about the height asked about: not a bridge's deck over it
@@ -81,7 +83,12 @@ export function asphaltOn(L, rings) {
     if (q) { const l = Math.hypot(x - q[0], z - q[1]); ends.push([x, z, (x - q[0]) / l, (z - q[1]) / l]) }
   }
   const past = (x, z) => ends.some(([ex, ez, dx, dz]) => { const px = x - ex, pz = z - ez, u = px * dx + pz * dz; return u > 0 && u < 6 && Math.abs(px * dz - pz * dx) < 6 })
-  return (x, z) => (L.roadD(x, z) <= 0 && L.beds.distAt(x, z) <= 0 && !past(x, z)) || fills.at(x, z) || rings.some(n => Math.abs(n.x - x) < 12 && Math.hypot(n.x - x, n.z - z) < n.ring.ro)
+  const on = (x, z) => (L.roadD(x, z) <= 0 && L.beds.distAt(x, z) <= 0 && !past(x, z)) || fills.at(x, z) || rings.some(n => Math.abs(n.x - x) < 12 && Math.hypot(n.x - x, n.z - z) < n.ring.ro)
+  // whether the road nearest (x, z) has asphalt: a dirt road's edge has none to blend into
+  const bare = r => ['grus', 'sten'].includes(segs[r.segs?.[0]]?.type), some = b => roadBeds(L.roads.filter(r => bare(r) === b), 12)
+  let dirt = null, tar = null
+  on.paved = (x, z) => { dirt ??= some(true); tar ??= some(false); return tar.distAt(x, z) <= dirt.distAt(x, z) }
+  return on
 }
 
 // A mesh with what lies on the asphalt cut away, along its edge: attrs: [[array, size], …], the first the places; idx.

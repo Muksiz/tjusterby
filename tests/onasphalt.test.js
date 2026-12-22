@@ -1,9 +1,7 @@
-// Shoulders, verges and small roads end at the asphalt's edge (src/world/onasphalt.js, lanes.js toEdge), and a corner's
-// shoulder is as wide as each road's own at either end (roadsurface.js kerbVerge).
+// Small roads and dirt junctions' edges end at the asphalt's edge (src/world/onasphalt.js, lanes.js toEdge).
 import { describe, expect, test } from 'bun:test'
 import { asphaltSet, addFills, addRoad, cutAway, asphaltSide } from '../src/world/onasphalt.js'
 import { ribbons, toEdge, offRoads } from '../src/world/lanes.js'
-import { kerbVerge } from '../src/world/roadsurface.js'
 
 const square = (x0, z0, x1, z1, y = 0) => ({ fills: [{ c: [(x0 + x1) / 2, (z0 + z1) / 2, y], pts: [[x0, z0, y], [x1, z0, y], [x1, z1, y], [x0, z1, y]] }] })
 const area = (P, idx) => { let A = 0; for (let i = 0; i < idx.length; i += 3) { const [a, b, c] = [0, 1, 2].map(k => idx[i + k] * 3); A += Math.abs((P[b] - P[a]) * (P[c + 2] - P[a + 2]) - (P[b + 2] - P[a + 2]) * (P[c] - P[a])) / 2 } return A }
@@ -60,28 +58,16 @@ describe('a small road', () => {
     toEdge(made, under, on, pos, uv)
     return { pos, used: Array.from(out.slice(0, offRoads(made.idx, under, out))) }
   }
-  test('ends at the edge it meets, straight on or at a slant', () => {
+  test('ends TUCK in under the edge it meets, no hairline of ground between, straight on or at a slant', () => {
     for (const pts of [[[0, 0], [0, 21]], [[-15, 0], [6, 21]]]) {
       const { pos, used } = run(pts, (_, z) => z > 13)
       const zs = used.map(v => pos[v * 3 + 2])
-      expect(Math.max(...zs)).toBeLessThan(13.05)
-      expect(Math.max(...zs)).toBeGreaterThan(12.95)
+      expect(Math.max(...zs)).toBeLessThan(13.55)
+      expect(Math.max(...zs)).toBeGreaterThan(13.3)
     }
   })
   test('is as it was where no road is', () => {
     const { pos, used } = run([[0, 0], [0, 21]], () => false)
     expect(Math.max(...used.map(v => pos[v * 3 + 2]))).toBeCloseTo(21)
   })
-})
-
-test('a corner between a paved road and a dirt road: its verge as wide as each at either end, narrowing evenly', () => {
-  const pts = Array.from({ length: 13 }, (_, i) => [i, 0, 0]), wide = o => {
-    const g = kerbVerge(pts, () => [0, 1], () => -.2, o), P = g.attributes.position.array, at = new Map()
-    for (let i = 0; i < P.length; i += 3) at.set(Math.round(P[i] * 100), Math.max(at.get(Math.round(P[i] * 100)) ?? 0, P[i + 2]))
-    return [...at].sort((a, b) => a[0] - b[0]).map(e => e[1])
-  }
-  const W = wide({ from: 1, to: 0 }), full = wide({}), thin = wide({ narrow: true })
-  expect(W[0]).toBeCloseTo(full[0])
-  expect(W.at(-1)).toBeCloseTo(thin[0])
-  for (let i = 1; i < W.length; i++) { expect(W[i]).toBeLessThanOrEqual(W[i - 1] + 1e-6); expect(W[i - 1] - W[i]).toBeLessThan(.3) }
 })

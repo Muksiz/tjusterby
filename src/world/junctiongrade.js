@@ -12,7 +12,7 @@
 // is eased over a few units; more points are put in near junctions, where the platform's edge bends the road. Run on the network before it is read into streets
 // (roads.js buildRoads, tests/mainmap.js). No DOM, no three.js.
 import { segsAt, fromNode, pointAt, lenOf, TYPES } from './roadgraph.js'
-import { CURB, MAX_TRIM } from './roadgeom.js'
+import { curbOf, MAX_TRIM } from './roadgeom.js'
 import { FLARE_REACH } from './ringflare.js'
 
 export const FLAT = .015        // the steepest a road runs across a junction's platform
@@ -40,14 +40,14 @@ export function platformOf(N, nd) {
   if (nd.kind === 'ring' && nd.ring) return nd.ring.ro + FLARE_REACH + 2
   const arms = segsAt(N, nd.id).map(seg => {
     const P = fromNode(seg, nd.id), q = pointAt(P, Math.min(4, lenOf(P)))
-    return { a: Math.atan2(q[1] - nd.z, q[0] - nd.x), h: half(seg), curb: CURB[seg.type] ?? CURB.vag }
+    return { a: Math.atan2(q[1] - nd.z, q[0] - nd.x), h: half(seg), seg }
   }).sort((p, q) => p.a - q.a)
   let R = 0
   for (let i = 0; i < arms.length; i++) {
     const p = arms[i], q = arms[(i + 1) % arms.length]
     let th = q.a - p.a
     if (th <= 0) th += 2 * Math.PI
-    const h = Math.max(p.h, q.h), curb = Math.max(p.curb, q.curb)
+    const h = Math.max(p.h, q.h), curb = curbOf(p.seg, q.seg)
     R = Math.max(R, th >= Math.PI * .85 ? h + curb : Math.min(MAX_TRIM, h / Math.tan(th / 2) + curb))
   }
   return R + 3
@@ -121,6 +121,25 @@ function soften(f, s, moved) {
   return g
 }
 
+// heights f at distances s averaged over up to EVEN either way between the points kept (fixed), each counting for the
+// stretch of road it stands for; narrower near a kept point, so the road still runs into it
+const EVEN = 14
+function even(f, s, fixed) {
+  const m = f.length - 1, g = f.slice(), stretch = i => (s[Math.min(m, i + 1)] - s[Math.max(0, i - 1)]) / 2
+  let a = 0
+  for (let i = 1; i < m; i++) {
+    if (fixed[i]) { a = i; continue }
+    let b = i
+    while (!fixed[b]) b++
+    const r = Math.min(EVEN, s[i] - s[a], s[b] - s[i])
+    let sum = 0, wt = 0
+    for (let j = i; j >= a && s[i] - s[j] < r; j--) { const w = (r - (s[i] - s[j])) * stretch(j); sum += w * f[j]; wt += w }
+    for (let j = i + 1; j <= b && s[j] - s[i] < r; j++) { const w = (r - (s[j] - s[i])) * stretch(j); sum += w * f[j]; wt += w }
+    if (wt) g[i] = sum / wt
+  }
+  return g
+}
+
 // one road graded: Ra, Rb its platforms at its ends a and b (0 where they are no junction), kept its crossings' points
 function gradeSeg(seg, Ra, Rb, kept) {
   const P0 = seg.pts, s0 = [0]
@@ -145,8 +164,9 @@ function gradeSeg(seg, Ra, Rb, kept) {
   const cap = i => { const m = (s[i] + s[i - 1]) / 2; return (Ra && m < Ra) || (Rb && m > L - Rb) ? FLAT : STEEP }
   // the points it keeps: its ends, a merge lane's rows, and where it crosses another road
   const fixed = P.map((p, i) => i === 0 || i === n - 1 || !!p[3] || kept.has(p))
-  const y = P.map(p => p[2])
-  let changed = P.length !== P0.length
+  // (the whole road's heights evened out first: the map's follow every bump of the ground they were drawn on)
+  const y = even(P.map(p => p[2]), s, fixed)
+  let changed = P.length !== P0.length || y.some((v, i) => Math.abs(v - P[i][2]) > 1e-4)
   for (let a = 0; a < n - 1;) {
     let b = a + 1
     while (!fixed[b]) b++

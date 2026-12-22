@@ -849,6 +849,7 @@ async function boot() {
       // (the map editor, developer mode: its edits kept in the browser until saved to the file, junctionedit.js)
       onMapAdding: on => jed.mapAdding(on),
       onMapLift: dy => mck.lift(dy),
+      onMapDraw: s => { jed.mapDrawn(s); mck.drawn(s) },
       onMapMark: pts => mck.marked(pts),
       onMapEdit: local => { try { localStorage.setItem(MAP_EDITS, JSON.stringify(local)) } catch { /* full */ } jed.mapChanged(); mck.changed() },
       onRailDone: () => news('Östbanan är klar! 23 minuter till Helsingfors.'),

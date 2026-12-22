@@ -1,7 +1,7 @@
 // The map editor's changes (src/world/mapedit.js): roads dragged and bent, houses moved, turned and taken away, found
 // by where they stood, in order.
 import { describe, expect, test } from 'bun:test'
-import { netSnap, netDiff, putBack, removeRoads, freeOf, bendLane, laneNear, curveThrough, editLanes, bendSeg, applyRoadEdit, editNet, editHouses, editsOf, joinEdits, roadNear, nodeNear, houseNear, pointsOn, dropPoint, halfOf } from '../src/world/mapedit.js'
+import { netSnap, netDiff, putBack, lateRoads, isLate, freeOf, bendLane, laneNear, curveThrough, editLanes, bendSeg, applyRoadEdit, editNet, editHouses, editsOf, joinEdits, roadNear, nodeNear, houseNear, pointsOn, dropPoint, halfOf } from '../src/world/mapedit.js'
 
 // (a T: a straight road west to east through j, and one south from it)
 const tee = () => ({
@@ -326,12 +326,37 @@ describe('heights, ramps, roads taken away and undoing', () => {
       expect(JSON.parse(JSON.stringify(N))).toEqual(JSON.parse(before))
     }
   })
-  test('a road is taken away after the rest, by removeRoads', () => {
+  test('a road is taken away after the rest, by lateRoads', () => {
     const N = road(), t = { main: { roads: [{ op: 'remove', at: [200, 45] }, { op: 'lift', at: [200, 80], dy: 1 }] } }
     expect(editNet(N, 'main', t)).toEqual([])
     expect(N.segs.s2).toBeDefined()
-    expect(removeRoads(N, 'main', t)).toEqual([])
+    expect(lateRoads(N, 'main', t)).toEqual([])
     expect(N.segs.s2).toBeUndefined()
+  })
+  test('a new road is built after the rest, joined to the road it ends on, and what is done to it comes after that', () => {
+    const N = { ...road(), seq: { n: 100, s: 100, v: 1 } }, n = Object.keys(N.segs).length
+    // (from out in the open to the middle of the road at x 200)
+    const build = { op: 'build', type: 'vag', at: [260, 45], to: [200, 45], via: [[230, 48]] }, bend = { op: 'bend', at: [240, 47], to: [240, 52], late: true }
+    const t = { main: { roads: [build, bend] } }
+    expect(editNet(N, 'main', t)).toEqual([])
+    expect(Object.keys(N.segs).length).toBe(n)
+    expect(isLate(N, [200, 45])).toBe(false)
+    expect(lateRoads(N, 'main', t)).toEqual([])
+    expect(Object.keys(N.segs).length).toBe(n + 2)
+    const own = Object.values(N.segs).find(s => s.built), nd = nodeNear(N, [200, 45])
+    expect([own.a, own.b]).toContain(nd.id)
+    expect(Math.max(...own.pts.map(p => p[1]))).toBeGreaterThan(50)
+    expect(isLate(N, [240, 51])).toBe(true)
+    expect(isLate(N, [200, 45])).toBe(true)
+  })
+  test('one that cannot be built there is reported, not built', () => {
+    const N = { ...road(), seq: { n: 100, s: 100, v: 1 } }, e = { op: 'build', type: 'vag', at: [260, 45], to: [261, 45] }
+    expect(lateRoads(N, 'main', { main: { roads: [e] } })).toEqual([e])
+  })
+  test('a new small road is put with the others', () => {
+    const l = [], e = { at: [0, 0], add: true, kind: 'grus', pts: [[0, 0], [5, 5]] }
+    expect(editLanes(l, 'main', { main: { lanes: [e, { at: [5, 5], pts: [[0, 0], [9, 9]] }] } })).toEqual([])
+    expect(l).toEqual([{ kind: 3, w: 2.2, pts: [[0, 0], [9, 9]] }])
   })
   test("a small road's end moved to meet another road, the far end left", () => {
     const P = bendLane(line(21, i => [i * 2, 0]), 0, 0, 6)

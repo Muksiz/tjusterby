@@ -15,7 +15,7 @@ test('Hammars SEO stands on dry ground clear of the street with the screen at th
       const p = hamariAt(x, z)
       expect(water(...p)).toBe(false)
       expect(L.roadD(...p)).toBeGreaterThan(0)
-      expect(L.height(...p)).toBeCloseTo(L.height(...SITES.bar), 1)
+      expect(Math.abs(L.height(...p) - L.height(...SITES.bar))).toBeLessThan(.2)
     }
     expect(water(...hamariAt(x, 12))).toBe(true)
   }

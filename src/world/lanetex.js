@@ -1,5 +1,5 @@
 // The small roads' texture (lanes.js): three strips side by side, each a lane's whole width, repeating along it: worn
-// asphalt with gravel shoulders, a dirt road (two ruts and a grassy ridge) and Old Porvoo's cobbles. The alpha is how
+// asphalt with gravel shoulders, a dirt road and Old Porvoo's cobbles. The alpha is how
 // much snow lies there (the material is opaque): less where the wheels go. No DOM, no three.js.
 import { rng, smooth, lerp } from './geo.js'
 import { STRIPS } from './lanes.js'
@@ -17,7 +17,7 @@ export function laneTile() {
       return lerp(lerp(at(i, j), at(Math.min(nx, i + 1), j), t), lerp(at(i, j + 1), at(Math.min(nx, i + 1), j + 1), t), s)
     }
   }
-  const big = noise(5, 14), mid = noise(14, 48), edge = noise(2, 40)
+  const big = noise(5, 14), mid = noise(14, 48), edge = noise(2, 40), stones = noise(40, 160)
   const put = (x, y, strip, [cr, cg, cb], snow) => {
     const i = (y * width + strip * STRIP + x) * 4
     color[i] = cr; color[i + 1] = cg; color[i + 2] = cb; color[i + 3] = 255 * Math.max(0, Math.min(1, snow))
@@ -33,11 +33,8 @@ export function laneTile() {
     // asphalt, patched and worn, its shoulders gravel
     const tar = shade([104, 105, 107], tone + 9 * wheel)
     put(x, y, 0, mix(tar, shade([143, 133, 112], tone * 1.6), smooth(.74, .86, ragged)), .9 - .25 * wheel)
-    // dirt: brown ruts, a ridge of grass down the middle, the verges grown over
-    const earth = shade(mix([167, 141, 104], [128, 103, 74], wheel), tone * 1.8)
-    const grass = shade([124, 133, 78], tone * 2)
-    const ridge = (1 - smooth(.08, .26, out + .12 * grain)) * smooth(-.5, .2, soil + grain)
-    put(x, y, 1, mix(mix(earth, grass, ridge * .85), grass, smooth(.72, .94, ragged)), .95 - .55 * wheel)
+    // dirt: the dirt roads' own colour (gravel.js), even all over, no wheel tracks
+    put(x, y, 1, shade([164, 141, 110], tone * 1.3 + 7 * stones(u, v)), .62 + .1 * soil)
   }
   // cobbles: rows of granite setts in dark joints, every other row half a sett on
   const SW = 10, SH = 8

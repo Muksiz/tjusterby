@@ -286,8 +286,30 @@ function rampTooClose(N, line, from, upTo) {
   return false
 }
 
+export const LAY_STEP = 1.5
+// a smooth curve through the points P ([x, z, …], every number carried along), a point every LAY_STEP: a centripetal
+// Catmull-Rom spline (no loop or overshoot between points close together), leaving the first the way `before` runs to it
+// and reaching the last the way it runs on to `after` (none given: straight on)
+export function curveThrough(P, before = null, after = null) {
+  const n = P.length, ext = (a, b) => a.map((v, c) => 2 * v - b[c])
+  const Q = [before ?? ext(P[0], P[1]), ...P, after ?? ext(P[n - 1], P[n - 2])], out = [[...P[0]]]
+  for (let i = 1; i < n; i++) {
+    const [p0, p1, p2, p3] = [Q[i - 1], Q[i], Q[i + 1], Q[i + 2]]
+    const t1 = Math.sqrt(dist(p0, p1)) || 1, t2 = t1 + (Math.sqrt(dist(p1, p2)) || 1), t3 = t2 + (Math.sqrt(dist(p2, p3)) || 1)
+    const k = Math.max(1, Math.round(dist(p1, p2) / LAY_STEP))
+    for (let j = 1; j <= k; j++) {
+      const t = t1 + (t2 - t1) * j / k, mix = (a, b, ta, tb) => a.map((v, c) => (v * (tb - t) + b[c] * (t - ta)) / (tb - ta))
+      const a1 = mix(p0, p1, 0, t1), a2 = mix(p1, p2, t1, t2), a3 = mix(p2, p3, t2, t3)
+      out.push(j === k ? [...p2] : mix(mix(a1, a2, 0, t2), mix(a2, a3, t1, t3), t1, t2))
+    }
+  }
+  return out
+}
+
 // the line a road takes from a to b: straight, or curved through via (a quadratic Bézier), every 1.5 units
+// (via: a point the curve bends towards, or a list of points it runs through)
 export function pathLine(a, b, via = null) {
+  if (Array.isArray(via?.[0])) return resample(curveThrough([a, ...via, b].map(p => [p[0], p[1], 0])))
   if (!via) return resample([[a[0], a[1], 0], [b[0], b[1], 0]])
   const out = [], n = Math.max(8, Math.ceil((dist(a, via) + dist(via, b)) / .5))
   for (let k = 0; k <= n; k++) {

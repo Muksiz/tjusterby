@@ -81,7 +81,7 @@ function mapEditSaver() {
     (['move', 'bend'].includes(e.op) && pt(e.to)) ||
     e.op === 'point' || e.op === 'straight' || (e.op === 'round' && e.r > 0) ||
     (e.op === 'corner' && Number.isInteger(e.i) && e.i >= 0 && Number.isFinite(e.f) && e.f > 0)
-    || (e.op === 'gone') || e.op === 'remove' || (e.op === 'lift' && Number.isFinite(e.dy)) || (e.op === 'merge' && pt(e.into)) || (e.op === 'join' && pt(e.end) && pt(e.to)) || (e.op === 'lay' && line(e.pts)) ||
+    || (e.op === 'gone') || e.op === 'remove' || (e.op === 'build' && ['vag', 'grus', 'ramp'].includes(e.type) && pt(e.to) && (e.via === undefined || line(e.via, 1))) || (e.op === 'lift' && Number.isFinite(e.dy)) || (e.op === 'merge' && pt(e.into)) || (e.op === 'join' && pt(e.end) && pt(e.to)) || (e.op === 'lay' && line(e.pts)) ||
     (e.op === 'ramp' && pt(e.from) && pt(e.to) && line(e.pts, 1)))
   const lane = e => e && pt(e.at) && (e.gone === true || line(e.pts) || (Array.isArray(e.cut) && e.cut.length === 2 && e.cut.every(pt)) || typeof e.kind === 'string')
   const house = e => e && pt(e.at) && (e.gone === true || pt(e.to) || Number.isFinite(e.a))
