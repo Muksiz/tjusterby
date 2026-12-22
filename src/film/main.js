@@ -71,5 +71,5 @@ if (import.meta.env.DEV && new URLSearchParams(location.search).has('live')) {
 }
 
 // black before the film, ms
-const OPENING = 1500
+const OPENING = 3000
 setTimeout(() => film.then(m => { if (!gone) m.start() }, e => { console.error(e); titles() }), OPENING)
