@@ -831,7 +831,7 @@ async function boot() {
       // (the mouse wanted for first person but not captured: the note to click, world/mouselock.js)
       onMouseLock: ({ wanted, locked }) => { $('#mousecap').hidden = !wanted || locked || !matchMedia('(any-pointer: fine)').matches },
       onPlacePrompt: placePromptUI,
-      onPlaceSound: name => sfx(name),
+      onPlaceSound: (...a) => sfx(...a),
       onCatalog: openCatalog,
       onPlaceError: () => news('Det gick inte att gå in. Försök igen.'),
       onDrive: (car, cockpit, distance) => engine.update(car, cockpit || (cabinAudio && !distance), distance),

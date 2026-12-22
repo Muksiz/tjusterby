@@ -7,7 +7,7 @@ import { hill } from './oilground.js'
 const E = 0, N = Math.PI / 2, W = Math.PI, Sth = -Math.PI / 2
 // h: the way it points, as rotation.y with its nose at +x (0 east, a quarter turn north)
 export const VANS = [
-  { x: -178.5, z: 8.7, h: E, at: 'Porten' }, { x: -170.3, z: 70, h: Sth, at: 'Kontrollbyggnaden' }, { x: -170.2, z: 100, h: Sth, at: 'Huvudkontoret' },
+  { x: -178.5, z: 8.7, h: W, at: 'Porten' }, { x: -170.3, z: 70, h: Sth, at: 'Kontrollbyggnaden' }, { x: -170.2, z: 100, h: Sth, at: 'Huvudkontoret' },
   { x: -170.2, z: 181, h: Sth, at: 'Matsalen' }, { x: -170, z: 289, h: Sth, at: 'Verkstaden' }, { x: -178, z: 330.5, h: E, at: 'Laboratoriet' },
   { x: -100, z: 13, h: E, at: 'Lastningen' }, { x: 115, z: 57.4, h: W, at: 'Lastbilsparkeringen' }, { x: 268, z: -14, h: W, at: 'Kajen' },
   { x: -100.4, z: -180, h: N, at: 'Avsvavlingen' }, { x: 39.8, z: -110, h: N, at: 'Cisternparken' }, { x: 150, z: -204.6, h: W, at: 'Råoljecisternerna' },

@@ -13,6 +13,20 @@ export function bufGeometry(b) {
   g.computeBoundingSphere()
   return g
 }
+// the soft patches of a piece (oilkit.js soft, fade), or null where it has none
+export function softGeometry(softs) {
+  if (!softs?.length) return null
+  const P = [], A = [], K = [], I = []
+  for (const s of softs) {
+    const o = P.length / 3, grad = s.r < 0
+    s.at.forEach((c, i) => { P.push(...c); const x = i === 1 || i === 2 ? 1 : -1, y = i > 1 ? 1 : -1; if (grad) A.push(0, y > 0 ? 1 : 0, 1, 1); else A.push(x * s.w / 2, y * s.d / 2, s.w / 2, s.d / 2); K.push(s.k, s.r, s.light) })
+    I.push(o, o + 1, o + 2, o, o + 2, o + 3)
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('at', new THREE.BufferAttribute(new Float32Array(A), 4)); g.setAttribute('how', new THREE.BufferAttribute(new Float32Array(K), 3))
+  g.setIndex(I); g.computeBoundingSphere()
+  return g
+}
 // (srgb 0..1 of a linear colour)
 const srgb = v => 255 * Math.sqrt(Math.max(0, Math.min(1, v)))
 const LOOK = new Map([[MAT.lamp, [1, .93, .8, 1]], [MAT.ledLamp, [.9, .96, 1, 1]], [MAT.red, [1, .06, .03, .62]], [MAT.drl, [.9, .96, 1, .7]], [MAT.glass, [.03, .04, .05, 0]]])

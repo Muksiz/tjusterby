@@ -65,7 +65,7 @@ const switcher = createPlaceSwitch(PLACES, {
   mapOff() {},
   async build(id) {
     clearHud()
-    const make = await PLACES[id].load(), common = { el, keys, lock, renderer, quality, reduce, winter: false, progress: t => text($('#veilt'), t), onState: hud, onSound: n => sfx(n) }
+    const make = await PLACES[id].load(), common = { el, keys, lock, renderer, quality, reduce, winter: false, progress: t => text($('#veilt'), t), onState: hud, onSound: (...a) => sfx(...a) }
     if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: { ...homeArt(prefs.homeArt), prints: [] }, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown } })
     naste = createNaste(S.missions.naste, { onStep(step) { goal(); if (step === 'caught') $('#away').hidden = true; save(); if (LINES[step]) queued.push(LINES[step]); if (step === 'hall' && $('#note').hidden) closeQueued(); if (step === 'out' || step === 'hall') sfx('chime'); if (step === 'pump') sfx('sms') }, onClue() { goal(); save() } })
     naste.begin(); save()

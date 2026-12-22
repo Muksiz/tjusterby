@@ -38,7 +38,7 @@ export function createAir({ light, flares, low = false }) {
   const { w, h, d, box } = light, half = new Uint16Array(light.light.length)
   for (let i = 0; i < half.length; i++) { const v = light.light[i]; half[i] = v ? THREE.DataUtils.toHalfFloat(Math.min(v, 6e4)) : 0 }
   const lit = volume(half, w, h, d, THREE.HalfFloatType), way = volume(light.way, w, h, d, THREE.UnsignedByteType), noise = noisePicture()
-  const u = { time: uniform(0), fire: [uniform(1), uniform(1)], winter: uniform(0), wet: uniform(.6), gleam: uniform(1), px: uniform(.002), lamps: uniform(1) }
+  const u = { time: uniform(0), fire: [uniform(1), uniform(1)], winter: uniform(0), wet: uniform(.6), gleam: uniform(1), px: uniform(.002), lamps: uniform(1), beam: uniform(0), beamAt: uniform(new THREE.Vector3()), beamTo: uniform(new THREE.Vector3(1, 0, 0)) }
   const b0 = vec3(box.x0, box.y0, box.z0), bs = vec3(box.x1 - box.x0, box.y1 - box.y0, box.z1 - box.z0)
   const at = p => p.sub(b0).div(bs)
   const lampsAt = p => texture3D(lit, at(p)).rgb.mul(u.lamps), wayAt = p => texture3D(way, at(p))
@@ -59,6 +59,11 @@ export function createAir({ light, flares, low = false }) {
   // how much of the air one looks through; far: metres
   const veil = (col, p) => { const v = p.sub(cameraPosition), l = v.length(); return mix(haze(v.div(l)), col, exp(l.mul(-1 / 2900))) }
 
+  // the lamps of the car or the bicycle one rides: a flat cone ahead of it, brightest low down
+  const beam = (p, n) => {
+    const v = p.sub(u.beamAt), r2 = v.dot(v), D = v.div(r2.sqrt()), ahead = D.dot(u.beamTo), lie = D.y.sub(u.beamTo.y)
+    return vec3(1, .95, .84).mul(u.beam).mul(smoothstep(.8, .985, ahead)).mul(smoothstep(.09, -.03, lie).mul(.92).add(.08)).mul(max(n.dot(D).negate(), 0).mul(.8).add(.2)).mul(float(260).div(r2.add(34)))
+  }
   // the light on a surface: p, n in the world; albedo linear; gloss 0..1; glow 0..1; room 0..1
   const shade = ({ p, n, albedo, gloss = float(0), glow = float(0), room = float(0), wrap = .15, trace = false, thin = 0 }) => {
     const V = normalize(cameraPosition.sub(p)), q = p.add(n.mul(1.1)), L = lampsAt(q), W = wayAt(q), dir = W.xyz.mul(2).sub(1), one = W.w
@@ -72,6 +77,7 @@ export function createAir({ light, flares, low = false }) {
     // (the moon: cold and faint, but it draws the edge of everything the lamps leave out)
     E.addAssign(vec3(.125, .16, .215).mul(max(n.dot(MOON).add(wrap).div(1 + wrap), thin)).mul(out1))
     E.addAssign(vec3(.46, .42, .35).mul(room).mul(n.y.mul(.2).add(n.x.mul(.13)).add(n.z.mul(.07)).add(.76)))
+    E.addAssign(beam(p, n))
     const spec = vec3(0).toVar(), sharp = mix(float(7), float(110), gloss.mul(gloss)), bright = gloss.mul(gloss).mul(1.6)
     spec.addAssign(L.div(L.dot(vec3(.3, .6, .1)).mul(.3).add(1)).mul(one).mul(pow(max(n.dot(normalize(V.add(dir))), 0), sharp)))
     fires.forEach((f, i) => {
@@ -98,35 +104,88 @@ export function createAir({ light, flares, low = false }) {
     E.assign(E.div(E.dot(vec3(.3, .6, .1)).mul(.75).add(1)))
     E.addAssign(mix(vec3(.021, .019, .018), vec3(.038, .054, .08), n.y.mul(.5).add(.5)))
     E.addAssign(vec3(.125, .16, .215).mul(max(n.dot(MOON).add(wrap).div(1 + wrap), thin)))
+    E.addAssign(beam(p, n))
     fires.forEach((f, i) => { const v = f.sub(p), r2 = v.dot(v); E.addAssign(FLARE.mul(u.fire[i].mul(7600)).div(r2.add(900)).mul(max(n.dot(v.div(r2.sqrt())).add(wrap).div(1 + wrap), thin))) })
     return E
   })()
   const hazeV = p => Fn(() => { const v = p.sub(cameraPosition), l = v.length(); return vec4(haze(v.div(l)), exp(l.mul(-1 / 2900))) })()
 
-  // paint as the years leave it: grime in streaks down the walls, blotches of rust where there is any, snow on top
-  const weather = ({ p, n, albedo, rust = float(0), gloss, room = float(0) }) => {
+  // paint as the years leave it: grime in streaks down the walls, blotches of rust where there is any, snow on top. Indoors
+  // the same two looks at the noise give what a floor, a wall or a chair is made of its grain (tex: oilkit.js TEX)
+  const hash = v => fract(sin(v.dot(vec2(12.9898, 78.233))).mul(43758.5453))
+  const weather = ({ p, n, albedo, rust = float(0), gloss, room = float(0), tex = null }) => {
     const side = p.x.mul(n.z.abs()).add(p.z.mul(n.x.abs())), wallUv = vec2(side.mul(.23).add(p.x.add(p.z).mul(.03)), p.y.mul(.045)), flat = smoothstep(.6, .8, n.y.abs())
-    const a = texture(noise, mix(wallUv, p.xz.mul(.11), flat)), b = texture(noise, mix(vec2(side.mul(.61), p.y.mul(.57)), p.xz.mul(.53), flat))
+    const far = p.distance(cameraPosition), id = tex === null ? null : floor(tex.mul(25.5).add(.5)).toVar(), made = id === null ? null : id.lessThan(24.5).and(room.greaterThan(.4)), is = k => id.equal(k), on = mix(vec2(side, p.y), p.xz, flat)
+    let ua = mix(wallUv, p.xz.mul(.11), flat), ub = mix(vec2(side.mul(.61), p.y.mul(.57)), p.xz.mul(.53), flat)
+    if (made) {
+      // (along the grain of a board, or the grain of what is not wood)
+      const grainA = select(is(1), p.xz.mul(vec2(.16, 1.9)), select(is(2), p.zx.mul(vec2(.16, 1.9)), select(is(5), vec2(p.x.add(p.z.mul(.2)).mul(.45), p.z.sub(p.x.mul(.2)).add(p.y).mul(3.1)), select(is(13), on.mul(vec2(.3, 9)), select(is(6), on.mul(1.7), on.mul(.31))))))
+      const grainB = select(is(1).or(is(2)).or(is(5)), grainA.mul(vec2(2.3, 3.1)), select(is(6), on.mul(4.3), on.mul(3.7)))
+      ua = select(made, grainA, ua); ub = select(made, grainB, ub)
+    }
+    const a = texture(noise, ua), b = texture(noise, ub)
     const out1 = float(1).sub(room), dirt = smoothstep(.42, .78, a.x.mul(.7).add(b.x.mul(.3))).mul(mix(float(.5), float(.2), flat)).mul(out1)
     const spots = smoothstep(rust.oneMinus().mul(.62).add(.12), rust.oneMinus().mul(.62).add(.34), a.w.mul(.55).add(b.y.mul(.45))).mul(smoothstep(0, .1, rust))
     const iron = mix(vec3(.06, .031, .02), vec3(.36, .165, .07), b.x.mul(.75).add(a.x.mul(.35))).mul(b.z.mul(.5).add(.72))
-    const col = mix(albedo.mul(float(1).sub(dirt)), iron, spots).toVar(), snow = smoothstep(.5, .8, n.y.add(b.x.mul(.25).sub(.1))).mul(u.winter).mul(out1)
+    const col = mix(albedo.mul(float(1).sub(dirt)), iron, spots).toVar(), snow = smoothstep(.5, .8, n.y.add(b.x.mul(.25).sub(.1))).mul(u.winter).mul(out1), shiny = gloss.toVar()
     // (concrete is cast in slabs, floors indoors are laid with tiles: their joints)
-    const step = mix(float(4.5), float(1.2), room), j = fract(p.xz.div(step)).sub(.5).abs().mul(step), joint = smoothstep(float(.014).add(p.distance(cameraPosition).mul(u.px)), .004, step.mul(.5).sub(max(j.x, j.y))).mul(smoothstep(.95, .99, n.y)).mul(select(gloss.lessThan(.14).or(room.greaterThan(.5).and(gloss.greaterThan(.45))), .4, 0)).mul(smoothstep(50, 10, p.distance(cameraPosition)))
+    const plain = select(gloss.lessThan(.14).or(room.greaterThan(.5).and(gloss.greaterThan(.45))), .4, 0)
+    const step = mix(float(4.5), float(1.2), room), j = fract(p.xz.div(step)).sub(.5).abs().mul(step), joint = smoothstep(float(.014).add(far.mul(u.px)), .004, step.mul(.5).sub(max(j.x, j.y))).mul(smoothstep(.95, .99, n.y)).mul(made ? select(made, 0, plain) : plain).mul(smoothstep(50, 10, far))
     col.mulAssign(float(1).sub(joint))
+    if (made) {
+      const near = smoothstep(26, 5, far), px = far.mul(u.px)
+      // the seams of a pattern `w` wide: 1 in the seam, t half as wide as it is
+      const seam = (x, w, t) => smoothstep(float(t).add(px), float(t).mul(.4), float(w * .5).sub(fract(x.div(w)).sub(.5).abs().mul(w)))
+      If(made, () => {
+        If(is(1).or(is(2)), () => {
+          const q = select(is(1), p.xz, p.zx), row = floor(q.y.div(.145)), l = q.x.add(hash(vec2(row, 3)).mul(1.9)), one = hash(vec2(row, floor(l.div(1.9))))
+          col.mulAssign(one.mul(.34).add(.8).mul(a.x.mul(.34).add(b.z.mul(.2)).add(.72)).mul(float(1).sub(max(seam(q.y, .145, .0022), seam(l, 1.9, .002)).mul(.62).mul(near))))
+          shiny.mulAssign(a.x.mul(.35).add(.82))
+        }).ElseIf(is(3), () => {
+          const c = floor(p.xz.div(.5)), odd = fract(c.x.add(c.y).mul(.5)).mul(2)
+          col.mulAssign(odd.mul(.09).add(.9).mul(b.z.mul(.55).add(.72)).mul(sin(select(odd.greaterThan(.5), p.x, p.z).mul(420)).mul(.07).mul(smoothstep(7, 1.5, far)).add(1)))
+        }).ElseIf(is(4), () => {
+          const bar = max(seam(p.x, .6, .013), seam(p.z, .6, .013)), shade2 = max(seam(p.x, .6, .024), seam(p.z, .6, .024))
+          col.mulAssign(float(1).sub(shade2.mul(.24)).add(bar.mul(.3)).mul(float(1).sub(smoothstep(.62, .75, b.z).mul(.22).mul(smoothstep(9, 2, far)))).mul(b.x.mul(.08).add(.94)))
+        }).ElseIf(is(5), () => { col.mulAssign(a.x.mul(.55).add(b.z.mul(.16)).add(.62)); shiny.mulAssign(a.x.mul(.3).add(.84)) })
+          .ElseIf(is(6), () => {
+            const chip = smoothstep(.6, .66, a.z), chip2 = smoothstep(.63, .69, b.z), l = max(seam(p.x, 1.8, .004), seam(p.z, 1.8, .004))
+            col.assign(mix(mix(col.mul(b.y.mul(.12).add(.92)), col.mul(.48), chip.mul(.75)), vec3(.78, .72, .6), chip2.mul(.5)).mul(float(1).sub(l.mul(near).mul(.45))))
+          }).ElseIf(is(7), () => { col.mulAssign(a.x.mul(.12).add(b.z.mul(.07)).add(.905)) })
+          .ElseIf(is(8), () => {
+            const g = max(seam(on.x, .15, .0022), seam(on.y, .15, .0022)), one = hash(floor(on.div(.15)))
+            col.mulAssign(one.mul(.1).add(.93).mul(float(1).sub(g.mul(.4).mul(near)))); shiny.mulAssign(float(1).sub(g.mul(.8)))
+          }).ElseIf(is(9), () => { col.mulAssign(b.z.mul(.6).add(.68).mul(sin(on.x.mul(900)).mul(sin(on.y.mul(900))).mul(.16).mul(smoothstep(3, .6, far)).add(1))) })
+          .ElseIf(is(10), () => { const g = max(seam(p.x, 3, .004), seam(p.z, 3, .004)); col.mulAssign(a.x.mul(.3).add(b.x.mul(.14)).add(.76).mul(float(1).sub(g.mul(.5).mul(near)))); shiny.mulAssign(a.w.mul(.7).add(.55)) })
+          .ElseIf(is(11), () => {
+            const c = floor(p.xz.div(.6)), g = max(seam(p.x, .6, .003), seam(p.z, .6, .003)), air1 = smoothstep(.9, .91, hash(c)), d = fract(p.xz.div(.04)).sub(.5).length()
+            col.mulAssign(hash(c.add(7)).mul(.07).add(.94).mul(b.z.mul(.2).add(.88)).mul(float(1).sub(g.mul(.55).mul(near))).mul(float(1).sub(air1.mul(smoothstep(.34, .26, d)).mul(.8).mul(smoothstep(9, 3, far)))))
+          }).ElseIf(is(12), () => { const f = fract(side.div(.07)), k = smoothstep(0, .1, f).mul(smoothstep(.72, .62, f)), one = hash(vec2(floor(side.div(.07)), 1)); col.mulAssign(mix(k.mul(.82).add(.18).mul(one.mul(.3).add(.8)), float(.62), smoothstep(8, 22, far)).mul(a.x.mul(.3).add(.8))) })
+          .ElseIf(is(13), () => { col.mulAssign(a.z.mul(.3).add(.84)) })
+          .ElseIf(is(14), () => { col.mulAssign(b.z.mul(.3).add(.84)); shiny.mulAssign(b.z.mul(.6).add(.6)) })
+      })
+    }
     col.assign(mix(col, vec3(.7, .74, .8), snow))
-    return { col, gloss: gloss.mul(float(1).sub(spots.mul(.85))).mul(float(1).sub(dirt.mul(.5))).mul(float(1).sub(snow)) }
+    return { col, gloss: shiny.mul(float(1).sub(spots.mul(.85))).mul(float(1).sub(dirt.mul(.5))).mul(float(1).sub(snow)) }
   }
 
   const material = (side = THREE.FrontSide) => { const m = new THREE.MeshBasicNodeMaterial({ side }); m.fog = false; return m }
   const worldNormal = () => normalize(varying(modelWorldMatrix.mul(vec4(attribute('nrm', 'vec4').xyz, 0)).xyz))
-  const paints = () => { const c = varying(attribute('col', 'vec4')), a = varying(attribute('aux', 'vec4')); return { albedo: c.rgb.mul(c.rgb), gloss: c.a, glow: a.x, rust: a.y, room: a.z } }
+  const paints = () => { const c = varying(attribute('col', 'vec4')), a = varying(attribute('aux', 'vec4')); return { albedo: c.rgb.mul(c.rgb), gloss: c.a, glow: a.x, rust: a.y, room: a.z, tex: a.w } }
 
   // ----- steel, concrete, paint -----
   const solid = material()
   solid.colorNode = Fn(() => {
     const p = positionWorld, n = worldNormal(), k = paints(), w1 = weather({ p, n, ...k })
     return vec4(veil(shade({ p, n, albedo: w1.col, gloss: w1.gloss, glow: k.glow, room: k.room }), p), 1)
+  })()
+  // ----- the soft dark under things, and the light pools: patches laid on what is built (oilkit.js soft, fade) -----
+  const soft = material(THREE.DoubleSide); soft.transparent = true; soft.depthWrite = false; soft.polygonOffset = true; soft.polygonOffsetFactor = -1; soft.polygonOffsetUnits = -2; soft.premultipliedAlpha = true; soft.blending = THREE.CustomBlending; soft.blendSrc = THREE.OneFactor; soft.blendDst = THREE.OneMinusSrcAlphaFactor
+  soft.colorNode = Fn(() => {
+    const s = varying(attribute('at', 'vec4')), k = varying(attribute('how', 'vec3'))
+    const d = s.zw.sub(s.xy.abs()), e = max(k.y, .001), r = e.sub(d.x).max(0).mul(e.sub(d.x).max(0)).add(e.sub(d.y).max(0).mul(e.sub(d.y).max(0))).sqrt().div(e)
+    const patch = smoothstep(1, 0, r), up = s.y.oneMinus().mul(s.y.oneMinus()), a = select(k.y.lessThan(0), up, patch).mul(k.x)
+    return vec4(vec3(1, .86, .62).mul(a).mul(k.z), a.mul(select(k.z.greaterThan(0), 0, 1)))
   })()
   // ----- grating and mesh: seen through from near, closing up with the distance -----
   const grate = material(THREE.DoubleSide)
@@ -139,13 +198,13 @@ export function createAir({ light, flares, low = false }) {
     const dither = fract(sin(floor(p.x.div(wide.mul(2.4))).mul(12.9898).add(floor(p.z.div(wide.mul(2.4))).mul(78.233)).add(floor(p.y.div(wide.mul(2.4))).mul(37.7))).mul(43758.5453)), far = smoothstep(6, 15, l)
     const cover = select(flat, mix(deck, float(1), far), mix(net, select(dither.lessThan(.24), 1, 0), smoothstep(14, 22, l)))
     If(cover.lessThan(.5), () => { Discard() })
-    const w1 = weather({ p, n, ...k }), up = select(flat, vec3(0, n.y.sign(), 0), n)
+    const w1 = weather({ p, n, ...k, tex: null }), up = select(flat, vec3(0, n.y.sign(), 0), n)
     return vec4(veil(shade({ p, n: up, albedo: w1.col.mul(select(flat, mix(float(1), .55, far), 1)), gloss: w1.gloss, room: k.room }), p), 1)
   })()
 
   return {
-    u, noise, haze, veil, shade, leafLight, hazeV, weather, solid, grate, material, lampsAt, lampsAtV, wayAt, worldNormal, paints, fires, FLARE, low,
-    dispose() { lit.dispose(); way.dispose(); noise.dispose(); solid.dispose(); grate.dispose() },
+    u, noise, haze, veil, shade, leafLight, hazeV, weather, solid, grate, soft, material, lampsAt, lampsAtV, wayAt, worldNormal, paints, fires, FLARE, low,
+    dispose() { lit.dispose(); way.dispose(); noise.dispose(); solid.dispose(); grate.dispose(); soft.dispose() },
   }
 }
 // a turn about y, in a shader

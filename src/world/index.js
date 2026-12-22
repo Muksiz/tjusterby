@@ -1854,7 +1854,7 @@ export async function createWorld(container, hooks, opts = {}) {
         surroundings: surroundings(),
         onExit: () => leavePlace(true),
         onState: st => hooks.onPlaceState?.(st && { place: id, ...st }),
-        onSound: name => hooks.onPlaceSound?.(name),
+        onSound: (...a) => hooks.onPlaceSound?.(...a),
         // (the home's art catalogue: the mouse is let go for it until api.closeCatalog)
         art: opts.homeArt,
         onCatalog: () => { catalogOpen = true; keys.clear(); mouseLock.want(false); hooks.onCatalog?.() },

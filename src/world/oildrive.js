@@ -25,7 +25,7 @@ const GEARS = [0, 4.6, 8.6, 13.4, 18.5, 30]
 // indoors(x, z, y): is that inside a house (no place for a van). env: createEnv()'s, without the rides in it. movers: [{ push(x, z, y, r, o) }...] what else moves there (trucks, people)
 export function createRides({ env, movers = [], gate = GATE_AT.x + 3.4, indoors = () => false } = {}) {
   const list = [], _p = { x: 0, z: 0 }, _q = { x: 0, z: 0 }, _w = { x: 0, z: 0 }, was = {}
-  const add = (kind, s) => list.push({ id: list.length, kind, K: KINDS[kind], home: s, x: s.x, z: s.z, h: s.h, y: 0, v: 0, steer: 0, pitch: 0, roll: 0, lean: 0, spin: 0, dive: 0, diveV: 0, sway: 0, swayV: 0, lights: false, brake: false, horn: 0, gear: 1, rpm: 0, load: 0, crank: 0, bump: 0, moved: false, idle: 0, blocking: 0, ys: [0, 0, 0, 0] })
+  const add = (kind, s) => list.push({ id: list.length, kind, K: KINDS[kind], home: s, x: s.x, z: s.z, h: s.h, y: 0, v: 0, steer: 0, pitch: 0, roll: 0, lean: 0, spin: 0, dive: 0, diveV: 0, sway: 0, swayV: 0, lights: false, brake: false, horn: 0, gear: 1, rpm: 0, load: 0, crank: 0, bump: 0, moved: false, idle: 0, blocking: 0, ys: [0, 0, 0, 0], r: kind === 'van' ? 1.6 : .7 })
   for (const s of VANS) add('van', s)
   for (const s of BIKES) add('bike', s)
 

@@ -193,6 +193,12 @@ const FX = {
   chime() { const t = now(), l = lowpass(1500);[659, 523, 587, 392].forEach((f, i) => tone(f, { type: 'triangle', d: 1.1, vol: .13, t: t + i * .42, out: l })) },
   rise() { const t = now(); noise({ type: 'lowpass', f: 300, to: 900, a: .25, d: .9, vol: .5, t }); for (let i = 0; i < 90; i++) noise({ f: rand(900, 2300), q: 1.2, d: .035, vol: rand(.03, .09), t: t + 1.6 + i * .06 + Math.random() * .05 }) },
   truckHorn() { const t = now(); for (const f of [185, 233]) tone(f, { type: 'sawtooth', a: .03, d: .7, vol: .05, t }) },
+  // Näste's vans and bicycles: a door, a horn, the bell, a bump, a freewheel's tick
+  carDoor() { const t = now(); noise({ type: 'lowpass', f: 700, d: .05, vol: .16, t }); tone(88, { to: 58, d: .16, vol: .2, t: t + .16 }); noise({ type: 'lowpass', f: 420, d: .12, vol: .3, t: t + .16 }); noise({ f: 2400, q: 2, d: .03, vol: .06, t: t + .19 }) },
+  vanHorn() { const t = now(); for (const f of [392, 494]) tone(f, { type: 'square', a: .01, d: .42, vol: .028, t }) },
+  bell() { const t = now(); for (let i = 0; i < 7; i++) { tone(2210, { t: t + i * .055, d: .5, vol: .02 }); tone(3680, { t: t + i * .055, d: .3, vol: .012 }) } },
+  bump(k = 1) { const t = now(); noise({ type: 'lowpass', f: 380, d: .16, vol: .14 + .3 * k, t }); tone(70, { to: 40, d: .2, vol: .1 + .2 * k, t }); if (k > .3) noise({ f: 1700, q: .8, d: .12, vol: .16 * k, t }) },
+  tick() { noise({ f: 3900, q: 5, d: .012, vol: .03 }) },
   win() { const t = now();[523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, { type: 'triangle', t: t + i * .14, d: i === 5 ? 1.2 : .25, vol: .12 })) },
 }
 // n drops falling on water, over a second or so
@@ -372,6 +378,17 @@ export function ambient(st, dt) {
     B.hiss = bed(g => { loop(noiseBuf).connect(filter('highpass', 3200)).connect(gain(.6)).connect(g); loop(noiseBuf).connect(filter('bandpass', 1900, .8)).connect(gain(.3)).connect(g) })
   }
   if (B.plant) { set(B.plant, .075 * (S.plant || 0)); set(B.flare, .5 * (S.flare || 0)); set(B.hiss, .07 * (S.hiss || 0)) }
+  // the van one drives: a diesel's knock and drone, its pitch with the revs, the tyres under it; and a bicycle's tyres
+  if ((S.van || S.bike) && !B.motor) {
+    B.motor = bed(g => { const l = filter('lowpass', 300, .9), k = gain(.6); B.revs = { l: l.frequency, k: k.gain, o: [[1, .5, 'sawtooth'], [2, .3, 'square'], [4.02, .12, 'triangle'], [.5, .25, 'sine']].map(([m, v, type]) => { const o = ctx.createOscillator(); o.type = type; o.connect(gain(v)).connect(l); o.start(); return [m, o.frequency] }) }; loop(noiseBuf).connect(filter('bandpass', 900, .7)).connect(k).connect(l); l.connect(g) })
+    B.tyres = bed(g => { loop(brownBuf).connect(filter('lowpass', 420)).connect(gain(1)).connect(g); loop(noiseBuf).connect(filter('bandpass', 1300, .5)).connect(gain(.16)).connect(g) })
+  }
+  if (B.motor) {
+    const v = S.van, f = 20 + 58 * (v?.rpm ?? .17), t = ctx.currentTime
+    for (const [m, o] of B.revs.o) o.setTargetAtTime(f * m, t, .05)
+    B.revs.l.setTargetAtTime(170 + 340 * (v?.rpm ?? 0) + 420 * (v?.load ?? 0), t, .08); B.revs.k.setTargetAtTime(.12 + .3 * (v?.load ?? 0), t, .08)
+    set(B.motor, v ? .1 + .08 * v.load + .05 * v.rpm : 0); set(B.tyres, v ? .5 * Math.min(1, v.speed) : .16 * (S.bike || 0))
+  }
   // the sea freezes in winter
   set(B.sea, .12 * S.sea * summer, P.sea)
   set(B.gulls, Math.min(1, S.sea * 1.6) * day * summer, P.sea)
@@ -393,4 +410,4 @@ export function ambient(st, dt) {
 }
 
 // for checking the mix from the console on the dev server (window.__sound): each bed's gain right now
-export const bedLevels = () => B && Object.fromEntries(Object.entries(B).map(([k, b]) => [k, +b.g.gain.value.toFixed(4)]))
+export const bedLevels = () => B && Object.fromEntries(Object.entries(B).filter(([, b]) => b.g).map(([k, b]) => [k, +b.g.gain.value.toFixed(4)]))
