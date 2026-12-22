@@ -989,7 +989,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   for (let k = 0; k < 6; k++) { const p = person(k + 4, true); p.position.set(18 + (k % 3) * 2.4, 0, -6 + Math.floor(k / 3) * 2.6); p.rotation.y = -Math.PI / 2 + (k - 2.5) * .15; protest.add(p) }
   damm.add(protest)
   at(damm, ...SITES.damm, 0, 0); damm.visible = false
-  const swimObj = at(swimHall(), ...SITES.swim, .3); swimObj.visible = false
+  const swimObj = at(swimHall(), ...SITES.swim, .3) // (always there; it steams once the waste heat warms it: S.swim)
   const swimSteam = emit.add({ x: SITES.swim[0], y: L.height(...SITES.swim) + 11, z: SITES.swim[1], rate: 1.4, size: 4, grow: 14, life: 4, color: 0xffffff, rise: 4, drift: 1.5, alpha: .55, on: false })
   // the bus stop in Tjusterby (L.stops): the road wider on either side for a stretch, a bay for each way (asphalt from
   // the road's edge out to the bay's, a kerb along its back) and a shelter behind each; and Borgå busstation (shown with
@@ -1268,7 +1268,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
       damm.visible = !!S.damm
       schaktObj.visible = S.grav > 0; yard.set(Math.min(S.grav || 0, SCHAKT_MAX), S.kross)
       rinkObj.visible = !!S.rink
-      swimObj.visible = !!S.swim; swimSteam.on = !!S.swim
+      swimSteam.on = !!S.swim
       stops.forEach(s => { s.visible = !!S.busStops })
       const n = Math.min(people.length, Math.round(S.ang / 7))
       people.forEach((p, i) => { p.p.visible = i < n })

@@ -8,7 +8,7 @@ import * as THREE from 'three/webgpu'
 import { ITEMS, POOLS, PORTALS, ROOMS, ROOM_IDS, SPAWN, SPOTS, UP, WATER, createBathEnv, createBather, floorAt, inPool, poolAt, roomAt, roomsSeen, stepBather, waterAt, wayOut } from '../src/world/bathplan.js'
 import { LAMPS, LIGHT_COUNT, LIGHT_ROOMS, PACKED, brightAt, unpackLight } from '../src/world/bathlight.js'
 import { bathDoor, bathEntryAt, bathExitPose } from '../src/world/bathentry.js'
-import { PLACES, placeAt, placeOpen } from '../src/world/fpplaces.js'
+import { PLACES, placeAt } from '../src/world/fpplaces.js'
 import { HANG, HIGH, SHEET, WIDE } from '../src/assets/bath/signlist.js'
 import { daylight } from '../src/world/sky.js'
 
@@ -16,14 +16,9 @@ const env = createBathEnv()
 const go = (me, input, secs, dt = 1 / 30) => { const seen = []; for (let t = 0; t < secs; t += dt) { const e = stepBather(me, input, dt, env); if (e) seen.push(e) } return seen }
 
 describe('the way in on the map', () => {
-  test('it is there once the waste heat warms the pools, and not before', () => {
+  test('it is there from the start, with nothing to buy first', () => {
     const [x, z] = bathDoor()
-    expect(placeAt(x, z)).toBe(null)
-    expect(placeAt(x, z, PLACES, { swim: false })).toBe(null)
-    expect(placeAt(x, z, PLACES, { swim: true })).toEqual({ id: 'simhall', near: true, enter: true })
-    expect(placeOpen('simhall', null)).toBe(false)
-    expect(placeOpen('home', null)).toBe(true)
-    expect(placeOpen('nowhere', { swim: true })).toBe(false)
+    expect(placeAt(x, z)).toEqual({ id: 'simhall', near: true, enter: true })
   })
   test('one comes out in front of the doors, not in again', () => {
     const p = bathExitPose()
