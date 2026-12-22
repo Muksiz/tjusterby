@@ -31,7 +31,7 @@ const SCALE = 1.35 // (a tanker of the map's in metres)
 const LIT = { x0: -290, x1: 482, y0: -13, y1: 98, z0: -462, z1: 462 }
 const SAYS = {
   coffee: ['<b>Automatkaffe</b> · Kokt klockan tre, någon gång i veckan', '<b>Automatkaffe</b> · Smakar svagt av nafta', '<b>Automatkaffe</b> · Oktantal 95'],
-  model: ['<b>Modellen</b> · Hela raffinaderiet i skala 1:400. Någon har ställt en älg vid cisternparken'],
+  model: ['<b>Modellen</b> · Hela raffinaderiet i skala 1:130. Någon har ställt en älg vid cisternparken'],
   ship: ['<b>Eagle S</b> · 229 meter råoljetanker. Landgången är uppdragen och ankaret saknas', '<b>Eagle S</b> · Ingen ombord vill tala om sjökablar'],
   tower: ['<b>Näste 1</b> · Det första destillationstornet, 1965. Skala 1:20. Läcker i samma skala'],
   water: ['<b>Vattenautomaten</b> · Kallt, klart och bara lite skimrande'],
@@ -54,6 +54,18 @@ const SAYS = {
   noexit: ['<b>Tjänstebilen</b> · Dörren går inte upp här. Kör en bit till', '<b>Trångt</b> · Här kommer man varken ur eller av'],
   still: ['<b>Stanna först</b> · Skyddsombudet tittar'],
   gate: ['<b>Porten</b> · Nästes bilar och cyklar stannar innanför', '<b>Porten</b> · ”Fordon lämnar ej området. Olja gör.”'],
+  lathe: ['<b>Svarven</b> · Står aldrig still. Ingen minns vad den svarvar'],
+  lift: ['<b>Tjänstebil 7</b> · Droppar olja. Den ska göra det, säger Kalle', '<b>Tjänstebil 7</b> · Fjärde hjulet är på semester'],
+  fireengine: ['<b>Brandbilen</b> · 9 000 liter vatten, 1 000 liter skum, noll övningar i år'],
+  firepole: ['<b>Stången</b> · Leder upp till en våning som aldrig byggdes'],
+  forklift: ['<b>Trucken</b> · Tut', '<b>Trucken</b> · Tut tut'],
+  store: ['<b>Nummerlapp 4712</b> · Nu betjänas: 12', '<b>Nummerlapp 4713</b> · Lagerchefen har gått på rast. 1994'],
+  forge: ['<b>Klang</b> · Det hörs ända till Emsalö'],
+  switchgear: ['<b>Skåpen</b> · De brummar ”Finlandia”, lite falskt'],
+  norr: ['<b>Kontroll norr</b> · Allt grönt. Någon har målat lamporna'],
+  syd: ['<b>Kontroll syd</b> · Allt lugnt. Misstänkt lugnt'],
+  guard: ['<b>Vakten</b> · ”Jag har inte sett dig. Skriv här att jag inte har sett dig”'],
+  quayhut: ['<b>Skeppsloggen</b> · Eagle S: ”Ankare: 1. Ankare: 0. Ankare: vet ej”'],
   microscope: ['<b>Mikroskopet</b> · Något där nere tittar tillbaka'],
 }
 

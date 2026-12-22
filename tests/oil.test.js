@@ -1,6 +1,7 @@
 // Sköldvik's refinery from the inside (oilplan.js, oilwalk.js, oiltrucks.js, oillight.js): the way in and out, that every
 // floor laid can be climbed to and nobody gets out, off the edge or aboard Eagle S, that the bridges join what they were
 // drawn between, that the houses' rooms and the forest's trail can be walked, that the woods stand where the map has them, and that Näste's trucks keep coming.
+import { SHEDS, shedAt, shedDoor, shedOf } from '../src/world/oilsheds.js'
 import './canvas-stub.js'
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { BOX, DECK, FLARE_AT, GATE_AT, HOUSES, LOTS, PARK, ROAD_RECTS, SEA, SHIP_AT, SPAWN, X, Z, buildPlan, fromHarbour, ground, houseRect, inWild, indoorsAt, inside, lift, mapX, mapZ, whereAt, wooded } from '../src/world/oilplan.js'
@@ -131,6 +132,17 @@ describe('bridges, houses and the trail', () => {
     }
     const c = site.spots.find(s => s.id === 'coffee'), { at } = reach(env, { from: [c.x, c.y, c.z], area: [-210, 40, -168, 222] })
     for (const id of ['director', 'piano', 'lecture']) { const s = site.spots.find(q => q.id === id); expect(at(s.x, s.z, s.y)).toBe(true) }
+  }, 60000)
+  test('the working houses are open: every spot in them is walked to from outside their front door', () => {
+    expect(SHEDS.map(q => q.name)).toEqual(['Verkstaden', 'Brandstationen', 'Ställverket', 'Utrustningsförrådet', 'Smedjan', 'Norra kontrollen', 'Södra kontrollen', 'Ställverk 2'])
+    for (const q of SHEDS) {
+      const [x, z] = shedAt(q, shedDoor(q), q.d / 2 + 1.6), area = [q.x - q.w / 2 - 4, q.z - q.d / 2 - 4, q.x + q.w / 2 + 4, q.z + q.d / 2 + 4], { at } = reach(env, { from: [x, ground(x, z), z], area })
+      const spots = plan.site.spots.filter(s => shedOf(s.x, s.z) === q)
+      expect(spots.length).toBeGreaterThan(0)
+      expect(spots.filter(s => !at(s.x, s.z, s.y)).map(s => s.id)).toEqual([])
+      const y = lift(q.x, q.z); expect(whereAt(q.x, q.z, y + .2)).toBe(q.name); expect(indoorsAt(q.x, q.z, y + .2)).toBe(true); expect(indoorsAt(q.x, q.z, y + 20)).toBe(false)
+    }
+    const g = plan.site.spots.find(s => s.id === 'guard'), { at } = reach(env, { from: [g.x - 6, g.y, g.z], area: [g.x - 12, g.z - 8, g.x + 12, g.z + 8] }); expect(at(g.x, g.z, g.y)).toBe(true); expect(indoorsAt(g.x, g.z, g.y)).toBe(true)
   }, 60000)
   test('one is indoors in them, and not beside them or on their roofs', () => {
     for (const h of Object.values(HOUSES)) { const y = lift(h.x, h.z); expect(indoorsAt(h.x, h.z, y + .2)).toBe(true); expect(indoorsAt(h.x, h.z, y + 30)).toBe(false); expect(indoorsAt(h.x + h.w, h.z, y)).toBe(false) }
