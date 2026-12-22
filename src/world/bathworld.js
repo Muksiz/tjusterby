@@ -16,7 +16,7 @@ import { MURK } from '../assets/bath/skins.js'
 import { buildSky } from './sky.js'
 import { homeClimate } from './homeclimate.js'
 import { HALL_TURN } from './bathentry.js'
-import { brightAt, unpackLight } from './bathlight.js'
+import { eyeAdapt, eyeLight, unpackLight } from './bathlight.js'
 import { BATHER, POOLS, ROOMS, ROOM_IDS, SLIDE_LENGTH, SPAWN, UP, createBathEnv, createBather, floorAt, nearestSpot, roomAt, roomsSeen, slideAt, stepBather, waterAt, wayOut } from './bathplan.js'
 import { createRipples } from './ripples.js'
 import { CASTER_LAYER, walkMatrices } from './scenewalk.js'
@@ -216,14 +216,17 @@ export async function buildBathWorld({ el, keys, lock = null, renderer = null, s
   // near enough for its furniture to be made out
   const near = (id, eye) => { const b = ROOMS[id].box; return Math.hypot(Math.max(b[0] - eye.x, 0, eye.x - b[1]), Math.max(b[2] - eye.z, 0, eye.z - b[3])) < (low() ? 22 : 45) }
   const size2 = new THREE.Vector2(), seen = new Set(), all = new THREE.Matrix4()
-  // The room the eye has come into is pictured from its middle, a face a frame, and faded in: until then what shines there
-  // shows the baked light alone. Again when the light has changed
-  function drawRoom(id, bright, dt) {
+  // The room the eye has come into is pictured from its middle, a face a frame. The old picture fades out meanwhile, and the
+  // new one in (never at once: a whole wet floor would blink). Between them what shines shows the baked light alone. Again
+  // when the light has changed
+  // (strength: the hour's light, the same wherever in the room one stands)
+  function drawRoom(id, strength, dt) {
     if (!cube || !id) return
     const { pictured } = S.uniforms
-    if (id !== shot.room || Math.abs(bright - shot.light) > .25 * (shot.light + .1)) {
+    if (id !== shot.room || Math.abs(strength - shot.light) > .25 * (shot.light + .1)) {
       if (shot.wanted !== id) { shot.wanted = id; shot.face = 0 }
-    }
+    } else if (shot.wanted) { shot.wanted = null; shot.face = -1 } // (back again before it was done)
+    pictured.value = clamp(pictured.value + (shot.wanted && shot.wanted !== shot.room ? -dt : dt) * 2.5, 0, 1)
     if (shot.face >= 0 && shot.face < 6) {
       const b = ROOMS[shot.wanted].box, r = ROOMS[shot.wanted], y = r.y + Math.min(r.h * .5, 2.4)
       const spot = PICTURE_AT[shot.wanted] ?? [(b[0] + b[1]) / 2, y, (b[2] + b[3]) / 2], back = shots[1 - shot.taken]
@@ -237,18 +240,19 @@ export async function buildBathWorld({ el, keys, lock = null, renderer = null, s
       }
       renderer.setRenderTarget(null)
       for (const i of ROOM_IDS) rooms[i].group.visible = shown.includes(i)
-      if (shot.face === 6) {
-        shot.taken = 1 - shot.taken; shot.room = shot.wanted; shot.wanted = null; shot.light = bright; shot.face = -1
-        S.setRoom(back.texture); pictured.value = settled ? 0 : 1
-        const top = r.crown ?? r.h, { at, mid, half } = S.roomBox, low0 = POOLS.some(p => p.room === shot.room) ? r.y - 1 : r.y
-        at.value.copy(cube.position); mid.value.set((b[0] + b[1]) / 2, (low0 + r.y + top) / 2, (b[2] + b[3]) / 2); half.value.set((b[1] - b[0]) / 2 + .02, (r.y + top - low0) / 2 + .02, (b[3] - b[2]) / 2 + .02)
-      }
-    } else pictured.value = Math.min(1, pictured.value + dt * 2.5)
+    }
+    if (shot.face === 6 && (!settled || !shot.room || shot.wanted === shot.room || pictured.value === 0)) {
+      const b = ROOMS[shot.wanted].box, r = ROOMS[shot.wanted], again = shot.wanted === shot.room
+      shot.taken = 1 - shot.taken; shot.room = shot.wanted; shot.wanted = null; shot.light = strength; shot.face = -1
+      S.setRoom(shots[shot.taken].texture); if (!again) pictured.value = settled ? 0 : 1
+      const top = r.crown ?? r.h, { at, mid, half } = S.roomBox, low0 = POOLS.some(p => p.room === shot.room) ? r.y - 1 : r.y
+      at.value.copy(cube.position); mid.value.set((b[0] + b[1]) / 2, (low0 + r.y + top) / 2, (b[2] + b[3]) / 2); half.value.set((b[1] - b[0]) / 2 + .02, (r.y + top - low0) / 2 + .02, (b[3] - b[2]) / 2 + .02)
+    }
   }
 
   // ---------- the light ----------
   let lastSun = null, fitted = ''
-  const fit = new THREE.Box3(), corner = new THREE.Vector3(), bright = [0, 0], lamp = new THREE.Color(1.02, .97, .9)
+  const fit = new THREE.Box3(), corner = new THREE.Vector3(), lamp = new THREE.Color(1.02, .97, .9)
   // the shadow's square round the rooms on show
   function fitShadow() {
     const key = [...seen].sort().join()
@@ -324,16 +328,15 @@ export async function buildBathWorld({ el, keys, lock = null, renderer = null, s
     u.time.value = reduce ? clock * .35 : clock
     // the eye gets used to the room: by what falls on it there
     const here = roomAt(eyes.x, eyes.z, eyes.y - 1)?.id ?? shot.room ?? 'aula'
-    let shine = .5
-    if (light) { brightAt(light, here, eyes.x, Math.max(eyes.y, .4), eyes.z, bright); shine = bright[0] * (.05 + 4.2 * fill + 1.5 * direct) + bright[1] * 2.6 * Math.max(u.lamps.value, ROOMS[here].always) }
-    const wanted = clamp(1.24 / (.1 + shine) ** .72, .58, 3)
-    climate.exposure += (wanted - climate.exposure) * (settled ? 1 - Math.exp(-dt * 1.8) : 1)
+    // (and to the next one's on the way to its door: eyeLight)
+    const shine = light ? eyeLight(light, eyes.x, Math.max(eyes.y, .4), eyes.z, .05 + 4.2 * fill + 1.5 * direct, u.lamps.value, here) : .5
+    climate.exposure = eyeAdapt(climate.exposure, shine, settled ? dt : Infinity)
     if (renderer) renderer.toneMappingExposure = exposure0 * climate.exposure
     // (the pools' own lamps take over as the day goes)
     u.glow.value = clamp(1.05 - (fill * 1.6 + direct * 1.2), 0, 1) * (reduce ? .7 : 1)
     const damp = here === 'djungel' ? .0045 : here === 'dAnga' || here === 'hAnga' ? .05 : 0, sky1 = .05 + 4.2 * fill + 1.5 * direct
-    haze.value.w += (damp - haze.value.w) * (settled ? 1 - Math.exp(-dt * 2) : 1)
-    if (damp) { const k = here === 'djungel' ? sky1 * .16 + .025 : .3; haze.value.x = .74 * k; haze.value.y = .86 * k; haze.value.z = .7 * k }
+    if (damp) { const k = here === 'djungel' ? sky1 * .16 + .025 : .3, e = settled && haze.value.w > damp * .02 ? 1 - Math.exp(-dt * 1.5) : 1; haze.value.x += (.74 * k - haze.value.x) * e; haze.value.y += (.86 * k - haze.value.y) * e; haze.value.z += (.7 * k - haze.value.z) * e }
+    haze.value.w += (damp - haze.value.w) * (settled ? 1 - Math.exp(-dt * 1.5) : 1)
     // under the water
     const pool = me.pool?.murk ? me.pool : null, wet = pool && eyes.y < pool.level - .01
     u.under.value = wet ? 1 : 0
@@ -348,7 +351,7 @@ export async function buildBathWorld({ el, keys, lock = null, renderer = null, s
     outside.update(clock, c)
     if (renderer) {
       walkMatrices(scene)
-      drawRoom(here, shine, dt)
+      drawRoom(here, .05 + 4.2 * fill + 1.5 * direct + u.lamps.value, dt)
       drawMirror(camera)
     }
     settled = true
@@ -396,7 +399,7 @@ export async function buildBathWorld({ el, keys, lock = null, renderer = null, s
     // stand (or float) somewhere, looking some way (pictures and debugging). y: near which floor
     look(x, z, yaw = me.yaw, pitch = me.pitch, y = 0) {
       if (sitting) { sitting = null; saved = null }
-      slide = null; Object.assign(me, createBather({ x, z, y: floorAt(x, z, y), yaw, pitch }))
+      slide = null; const floor = floorAt(x, z, y); Object.assign(me, createBather({ x, z, y: Number.isFinite(floor) ? floor : y, yaw, pitch }))
       const p = waterAt(x, z, me.y); if (p) stepBather(me, {}, 1, env)
       shot.room = null; settled = false; effects.dry()
     },
