@@ -27,6 +27,16 @@ Not built: driving there (a fade instead), missions opening regions or vehicles,
 
 ## Välkommen till familjen
 
+### New direction (not built yet)
+
+The first level as built does not play well, and its premise (happy workers, and nobody ever quits) is to be dropped. The new direction:
+
+- The editor mails the player about the real 1975 arsenic scandal ([Vuoden 1975 arsenikkiskandaali](https://fi.wikipedia.org/wiki/Vuoden_1975_arsenikkiskandaali)): arsenic waste loaded at Sköldvik on the tanker Enskeri, to be sunk at sea.
+- She has heard from a whistleblower at Näste that they are doing it again, this time loading onto Eagle S.
+- The player goes to Sköldvik to snoop and find out.
+
+The 1975 events are real; the new plot is invented, and the game calls the company Näste. The rest of this section describes the level as it is built now.
+
 **The idea.** Nobody has resigned from Näste since 1965. Company onboarding and a cult use the same words, so nothing anyone says is ever clearly one or the other. Everybody is kind. Nobody chases, threatens or touches the player; the dread is that they have all been expecting you. (*Näste* also means nest.)
 
 **What is under it.** Something under the old corner of the refinery is kept alive by the pipes. The two flares are its breathing: they take turns. It is never shown, named or explained; the player only gets the shift log's rule, *never both at once, then she holds her breath*.
