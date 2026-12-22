@@ -7,12 +7,13 @@ import { features } from './features.js'
 
 const HULL = [0xb8322a, 0x2f6b4a, 0xd9a825, 0x2f5f8f]
 const L = 1.8, W = .48
+// the hull from above: widest in the middle, a smooth curve to a point at either end
 function outline(path, l, w) {
   path.moveTo(-l, 0)
-  path.quadraticCurveTo(-l * .5, -w * 1.5, 0, -w)
-  path.quadraticCurveTo(l * .5, -w * 1.5, l, 0)
-  path.quadraticCurveTo(l * .5, w * 1.5, 0, w)
-  path.quadraticCurveTo(-l * .5, w * 1.5, -l, 0)
+  path.quadraticCurveTo(-l * .55, -w, 0, -w)
+  path.quadraticCurveTo(l * .55, -w, l, 0)
+  path.quadraticCurveTo(l * .55, w, 0, w)
+  path.quadraticCurveTo(-l * .55, w, -l, 0)
   return path
 }
 const slab = (shape, depth, y, color) => part(new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 6 }).rotateX(-Math.PI / 2), color, { y })
