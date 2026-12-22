@@ -13,11 +13,13 @@
 // - zoomWheel(gate, ...): when zooming in on the map has gone far enough to step down into first person; leaveGate
 //   keeps it from happening again at once after Esc.
 import { finish } from './slices.js'
+import { LEGS, createLegs, legsStep, legsFloor, legsPace } from './legs.js'
 import { M5, SUPRA, drivetrain, pull, createBox, boxStep, cancelCruise, cruisePedal } from './m5drive.js'
 
 // The walker: eye height, body radius, speeds (units a second; a unit is about 1.35 m of the models), the steepest
 // grade climbed, the highest step up (a kerb, a deck's edge) and the deepest step down
-export const WALKER = { eye: 1.35, r: .35, speed: 3.2, run: 8, grade: 1.3, step: .5, drop: 2.5 }
+// (jump, gravity, low, slow: legs.js, in units; a little springier than in the house)
+export const WALKER = { jump: 2.9, gravity: 7.3, low: .52, slow: LEGS.slow, eye: 1.35, r: .35, speed: 3.2, run: 8, grade: 1.3, step: .5, drop: 2.5 }
 // km/h for a speed in units a second (a unit is about 1.35 m)
 export const KMH = 1.35 * 3.6
 // The car (an M5: m5drive.js has its gearbox and its pull): two circles of radius r, axle in front of and behind its
@@ -304,17 +306,17 @@ function stepTo(env, x, z, y0, h, ux, uz, spec, probe) {
 }
 
 // ---------- walking ----------
-export const createWalker = (x, z, y, yaw = 0, pitch = 0) => ({ x, y, z, yaw, pitch, eyeY: y + WALKER.eye, blocked: false })
+export const createWalker = (x, z, y, yaw = 0, pitch = 0) => ({ x, y, z, yaw, pitch, eyeY: y + WALKER.eye, blocked: false, legs: createLegs(), lift: 0 })
 
 // The way the walker faces: forward (-sin yaw, -cos yaw), as the map's camera (keys.js) and a three.js camera turned
 // yaw about y; right (cos yaw, -sin yaw)
 const _o = { x: 0, z: 0 }
-// one frame: input { f (1 forward, -1 back), s (1 right, -1 left), run }; returns whether it moved
+// one frame: input { f (1 forward, -1 back), s (1 right, -1 left), run, jump, crouch }; returns whether it moved
 export function walkStep(me, input, dt, env) {
-  const len = Math.hypot(input.f, input.s)
+  const len = Math.hypot(input.f, input.s), y0 = me.y, legs = me.legs ??= createLegs()
   me.blocked = false
   if (len > 0 && dt > 0) {
-    const v = (input.run ? WALKER.run : WALKER.speed) * dt / len
+    const v = (input.run ? WALKER.run : WALKER.speed) * legsPace(legs, WALKER) * dt / len
     const sin = Math.sin(me.yaw), cos = Math.cos(me.yaw)
     const dx = (-sin * input.f + cos * input.s) * v, dz = (-cos * input.f - sin * input.s) * v
     if (!moveBody(me, dx, dz, WALKER.r, WALKER, env)) me.blocked = true
@@ -330,8 +332,12 @@ export function walkStep(me, input, dt, env) {
     }
   }
   // (the eyes ease over a kerb or a step rather than jump)
+  // (in the air the ground may rise and fall under the feet: the eyes keep their own way)
+  let eye = me.eyeY - (me.lift ?? 0)
+  if (legs.up) { legsFloor(legs, me.y - y0); eye += me.y - y0 }
+  me.lift = legsStep(legs, input, dt, WALKER)
   const to = me.y + WALKER.eye
-  me.eyeY = dt > 0 && Math.abs(to - me.eyeY) < 2 ? me.eyeY + (to - me.eyeY) * (1 - Math.exp(-14 * dt)) : to
+  me.eyeY = me.lift + (dt > 0 && Math.abs(to - eye) < 2 ? eye + (to - eye) * (1 - Math.exp(-14 * dt)) : to)
   return !me.blocked
 }
 

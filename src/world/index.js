@@ -1088,17 +1088,18 @@ export async function createWorld(container, hooks, opts = {}) {
   addEventListener('keydown', e => {
     if (where === 'place') {
       if (e.code === 'KeyE' && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) fpPlaces.place?.interact(); return }
-      if (e.code === 'Space' && !typing(e)) { e.preventDefault(); return }
+      if (keys.legs(e, typing(e))) { e.preventDefault(); return }
       if (keys.down(e, typing(e)) && own(e)) e.preventDefault()
       return
     }
     if (fp.active) {
       // (first person: E goes into the first-person place whose way in is near, fpplaces.js; F gets into the car or out;
-      // Space skips crash camera)
+      // Space jumps and C crouches on foot, legs.js; Space skips the crash camera, C changes the view while driving)
       if (e.code === 'KeyE' && fp.mode === 'walk' && placePrompt && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) enterPlace(placePrompt); return }
       if (fp.driven && !mods(e) && !typing(e) && driveKey(fp.driven.box, e.code, e.repeat)) { e.preventDefault(); return }
       if (e.code === 'KeyC' && fp.mode === 'drive' && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) fp.toggleView(); return }
       if (e.code === 'KeyF' && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) fp.toggleCar(); return }
+      if (fp.mode === 'walk' && keys.legs(e, typing(e))) { e.preventDefault(); return }
       if (e.code === 'Space' && !typing(e)) { e.preventDefault(); if (!e.repeat && fp.mode === 'crash') fp.skipCrash(); return }
     }
     if (e.code === 'Space' && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) spaceTap(); return }
@@ -1106,7 +1107,7 @@ export async function createWorld(container, hooks, opts = {}) {
     if (keys.down(e, typing(e)) && own(e)) e.preventDefault()
   })
   addEventListener('keyup', e => {
-    if (e.code === 'Space' && !typing(e)) { e.preventDefault(); return } // (some browsers press a focused button on keyup)
+    if (e.code === 'Space' && !typing(e)) { keys.up(e); e.preventDefault(); return } // (some browsers press a focused button on keyup)
     if (keys.up(e) && own(e) && !typing(e)) e.preventDefault()
   })
   addEventListener('blur', () => { keys.clear(); rightDrag = false })

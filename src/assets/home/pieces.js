@@ -14,12 +14,12 @@ const luck = n => { const x = Math.sin(n * 91.17 + 4.7) * 43758.5453; return x -
 // (each builder starts counting afresh: the same house every time)
 export const startPieces = n => { count = n }
 
-// A primitive placed in the room. surf: its surface; rough, metal, relief: instead of the surface's own; own: keep the
+// A primitive placed in the room. surf: its surface (a name in SURF, or a surface's own { i, size, rough }); rough, metal, relief: instead of the surface's own; own: keep the
 // geometry's uv (leaves); grain: 'x', 'y' or 'z', the way the grain runs if not along the longest side; tint: a second
 // colour over its height [colour, from, to] in the piece's own space
 export function piece(geo, color, { x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1, q = null } = {},
   surf = 'plain', { rough, metal, relief = 1, own = false, grain = null, scale = 1, tint = null } = {}) {
-  const spec = SURF[surf], g = geo.index ? geo.toNonIndexed() : geo
+  const spec = typeof surf === 'string' ? SURF[surf] : surf, g = geo.index ? geo.toNonIndexed() : geo
   for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && !(own && k === 'uv')) g.deleteAttribute(k)
   const { position: P, normal: N } = g.attributes, n = P.count, id = count++
   _s.set(sx, sy, sz)

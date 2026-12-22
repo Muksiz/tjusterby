@@ -1,0 +1,387 @@
+// Borgå simhall from the inside (issue #427): a first-person place (fpplaces.js), built when the player walks in and
+// disposed of on the way out, while the map is unloaded. The plan, and how one walks and swims in it, is bathplan.js;
+// what it is made of is assets/bath/. This file runs it: the sun and the sky over it, which rooms are drawn, the mirrored
+// picture in the water, the rooms' pictures in what shines, the rings round a swimmer, and what one can do there.
+// 1 unit = 1 metre.
+import * as THREE from 'three/webgpu'
+import { cameraPosition, exp, float, fog, lights, max, positionWorld, select, vec4 } from 'three/tsl'
+import { paintSurfaces } from '../assets/home/surfaces.js'
+import { createBathSurfaces, FLOORS, WATERS } from '../assets/bath/surfaces.js'
+import { createWater } from '../assets/bath/water.js'
+import { buildModel } from '../assets/bath/model.js'
+import { buildOutside } from '../assets/bath/outside.js'
+import { buildSpray } from '../assets/bath/spray.js'
+import { MURK } from '../assets/bath/skins.js'
+import { buildSky } from './sky.js'
+import { homeClimate } from './homeclimate.js'
+import { HALL_TURN } from './bathentry.js'
+import { brightAt, unpackLight } from './bathlight.js'
+import { BATHER, POOLS, ROOMS, ROOM_IDS, SLIDE_LENGTH, SPAWN, UP, createBathEnv, createBather, floorAt, nearestSpot, roomAt, roomsSeen, slideAt, stepBather, waterAt, wayOut } from './bathplan.js'
+import { createRipples } from './ripples.js'
+import { CASTER_LAYER, walkMatrices } from './scenewalk.js'
+
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v
+const LOOK = .0024, PITCH_MAX = 1.5, FAR = 420
+export const BATH_FOV = 70
+const WHITE = new THREE.Color(1, 1, 1), LAWN = new THREE.Color(0x6d7f4a), SNOW = new THREE.Color(0xdfe9f7)
+const WALK = '<b>Musen</b>: se dig omkring · WASD: gå · Shift: spring · Mellanslag: hoppa · C: huka dig · E: använd · Esc: släpp musen, Esc igen: gå ut'
+const SWIM = 'WASD: simma · Shift: crawla · C: dyk · Mellanslag: flyt upp · E: kliv upp vid kanten'
+const EXIT = '← Gå ut till Borgå'
+
+async function loadLight(url) {
+  try {
+    const r = await fetch(url)
+    if (!r.ok) throw new Error(`${r.status}`)
+    return unpackLight(new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()))
+  } catch (err) { console.error('bath light', err); return null }
+}
+
+// A camera under a level surface at height y, looking up as the eye looks down (its picture is upside down: water.js
+// turns it back), with everything under the surface cut away: its near plane is laid along the water.
+const _q = new THREE.Vector4(), _plane = new THREE.Vector4(), _inv = new THREE.Matrix4()
+export function mirrorCamera(cam, from, y) {
+  cam.position.set(from.position.x, 2 * y - from.position.y, from.position.z)
+  cam.quaternion.set(-from.quaternion.x, from.quaternion.y, -from.quaternion.z, from.quaternion.w)
+  cam.updateMatrixWorld(true)
+  cam.coordinateSystem = from.coordinateSystem
+  if (from.reversedDepth !== undefined) cam._reversedDepth = from.reversedDepth
+  const P = cam.projectionMatrix.copy(from.projectionMatrix), e = P.elements
+  _plane.set(0, 1, 0, -(y - .02)).applyMatrix4(_inv.copy(cam.matrixWorld).transpose())
+  // (the corner of the far side opposite the plane keeps its depth)
+  const reversed = !!from.reversedDepth, gpu = from.coordinateSystem === THREE.WebGPUCoordinateSystem
+  _q.set(Math.sign(_plane.x), Math.sign(_plane.y), reversed ? 0 : 1, 1).applyMatrix4(_inv.copy(P).invert())
+  const a = -_q.z / _plane.dot(_q), k = reversed ? -a : gpu ? a : 2 * a, w = reversed ? 1 : gpu ? 0 : -1
+  e[2] = k * _plane.x; e[6] = k * _plane.y; e[10] = k * _plane.z - w; e[14] = k * _plane.w
+  cam.projectionMatrixInverse.copy(P).invert()
+  return cam
+}
+
+export async function buildBathWorld({ el, keys, lock = null, renderer = null, skyMaps = null, quality = 'high', reduce = false, winter = false, progress = () => {}, onExit, onState, onSound }) {
+  const breathe = () => new Promise(r => typeof requestAnimationFrame === 'undefined' ? r() : setTimeout(r))
+  progress('Fyller bassängerna…')
+  await breathe()
+  const scene = new THREE.Scene()
+  scene.background = new THREE.Color(0x9bc4e8)
+  const hemi = new THREE.HemisphereLight(0xd4eaff, 0x808e5c, .98), climate = { exposure: 1 }
+  scene.add(hemi)
+  const sun = new THREE.DirectionalLight(0xfff1d2, 2.45)
+  sun.castShadow = true; sun.shadow.autoUpdate = false
+  const low = () => quality === 'low'
+  let shadowBase = low() ? 2048 : 4096, shadowScale = 1
+  const sizeShadow = () => { const n = shadowBase * shadowScale; if (sun.shadow.mapSize.x !== n) { sun.shadow.mapSize.set(n, n); sun.shadow.needsUpdate = true } }
+  sizeShadow()
+  sun.shadow.bias = -.0004; sun.shadow.normalBias = .05; sun.shadow.radius = 2.2
+  sun.shadow.camera.layers.set(CASTER_LAYER)
+  if (renderer) renderer.shadowMap.enabled = true
+  scene.add(sun, sun.target)
+  const clouds = skyMaps?.clouds.clone() ?? new THREE.Texture(), deck = skyMaps?.deck.clone() ?? new THREE.Texture(), moonMap = skyMaps?.moonMap.clone() ?? new THREE.Texture()
+  const sky = buildSky(scene, renderer, { hemi, sun, bg: scene.background, quality, clouds, deck, moonMap, air: { rise: 3.6, zenith: 0x2a70bd } })
+  sky.dome.rotation.y = sky.stars.rotation.y = -HALL_TURN
+  const skyState = { eye: null, at: sun.target.position, far: FAR, weather: climate, lit: [] }, toHall = new THREE.Matrix4().makeRotationY(-HALL_TURN)
+
+  progress('Lägger kakel, ett i taget…')
+  const loading = typeof location === 'undefined' ? null : loadLight((import.meta.env?.BASE_URL ?? '/') + 'bath/light.bin')
+  const size = low() ? 256 : 512, painter = paintSurfaces(size)
+  let art = painter.next()
+  for (let t = performance.now(); !art.done; art = painter.next()) if (performance.now() - t > 40) { await breathe(); t = performance.now() }
+  const light = await loading
+  const S = createBathSurfaces({ size, painted: art.value, anisotropy: low() ? 4 : 8, light, quality })
+  S.lights = lights([sun])
+  sun.colorNode = S.sunNode
+
+  // the pictures: the water's mirror, and the room round the eye (one shown while the next is taken)
+  const mirror = renderer && new THREE.RenderTarget(16, 16, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, samples: 0 })
+  if (mirror) S.setMirror(mirror.texture)
+  const shots = renderer && !low() ? [0, 1].map(() => new THREE.CubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter })) : []
+  if (shots.length) S.room = shots[0].texture
+  const ripples = createRipples(), water = createWater(S, { ripples, mirror: mirror?.texture ?? null, bent: !low() })
+
+  // the rooms, one a turn
+  const maker = buildModel(S, { water, low: low() })
+  let made = maker.next()
+  for (let n = 0; !made.done; made = maker.next(), n++) { progress(`Bygger ${ROOMS[ROOM_IDS[Math.min(n + 1, ROOM_IDS.length - 1)]].name.toLowerCase()}…`); await breathe() }
+  const rooms = made.value, casters = new THREE.Group(), caster = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })
+  for (const r of Object.values(rooms)) {
+    scene.add(r.group)
+    // (what throws the sun's shadow: drawn into its map alone, whatever rooms are on show)
+    for (const k of ['wall', 'floor', 'thing', 'leaf', 'basin']) if (r.meshes[k]) { const m = new THREE.Mesh(r.meshes[k].geometry, caster); m.castShadow = true; m.layers.set(CASTER_LAYER); m.matrixAutoUpdate = false; casters.add(m) }
+  }
+  scene.add(casters)
+  progress('Tänder i manetlamporna…')
+  await breathe()
+  const outside = buildOutside(S, { winter, low: low() })
+  scene.add(outside.group)
+  const spray = buildSpray(S)
+  scene.add(spray.group)
+
+  // under the water everything fades into its colour
+  const { under, murk } = S.uniforms, level = S.uniforms.eyeLevel
+  const off = positionWorld.sub(cameraPosition), long = off.length(), wetWay = long.mul(select(positionWorld.y.greaterThan(level), level.sub(cameraPosition.y).div(max(positionWorld.y.sub(cameraPosition.y), .02)).clamp(0, 1), 1))
+  scene.fogNode = fog(vec4(murk.xyz, 1), float(1).sub(exp(wetWay.mul(murk.w).negate())).mul(under))
+
+  // ---------- the bather ----------
+  const env = createBathEnv(), me = createBather(), input = { f: 0, s: 0, run: false, jump: false, crouch: false }, out = {}
+  const exposure0 = renderer?.toneMappingExposure ?? 1
+  let sitting = null, saved = null, slide = null, exiting = false, hintKey = '', drag = null, showering = 0, loyly = 0, settled = false, stroke = 0
+  const eyes = new THREE.Vector3(), seat = new THREE.Vector3()
+  const onBlur = () => { drag = null }
+  const captured = () => !!lock?.locked
+  const onDown = e => { if (e.button === 0 && !captured()) drag = { x: e.clientX, y: e.clientY } }, onUp = () => { drag = null }
+  const onMove = e => {
+    let dx, dy
+    if (captured()) { dx = e.movementX || 0; dy = e.movementY || 0 } else if (drag && e.buttons) { dx = e.clientX - drag.x; dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY } else return
+    me.yaw -= dx * LOOK; me.pitch = clamp(me.pitch - dy * LOOK, -PITCH_MAX, PITCH_MAX)
+  }
+  el.addEventListener('pointerdown', onDown)
+  for (const [k, f] of [['pointerup', onUp], ['pointermove', onMove], ['blur', onBlur]]) addEventListener(k, f)
+
+  const landingPool = () => POOLS.find(p => p.id === 'manet')
+  function standUp() {
+    if (!sitting) return false
+    sitting = null
+    if (saved) { Object.assign(me, saved); saved = null }
+    say(true)
+    return true
+  }
+  function interact() {
+    if (exiting || slide) return false
+    if (sitting) return standUp()
+    const up = wayOut(me, out)
+    if (up) { me.x = up.x; me.z = up.z; me.y = up.y - .5; me.swim = false; onSound?.('drip'); say(true); return true }
+    const s = nearestSpot(me)
+    if (!s) return false
+    if (s.kind === 'sit') {
+      saved = { x: me.x, y: me.y, z: me.z }; sitting = s; seat.set(me.x, me.y + BATHER.eye, me.z)
+      me.yaw = s.yaw; me.pitch = s.pitch; say(true)
+    } else if (s.kind === 'loyly') { loyly = 1; onSound?.('loyly') }
+    else if (s.kind === 'shower') { showering = 7; spray.shower(s, UP); onSound?.('shower') }
+    else if (s.kind === 'locker') { rooms[s.room].extra.locker?.toggle(); onSound?.('locker') }
+    else if (s.kind === 'slide') { slide = { s: 0, v: 1.6 }; onSound?.('slide'); say(true) }
+    else if (s.kind === 'exit') { exiting = true; onExit?.() }
+    return true
+  }
+  function say(force = false) {
+    const near = sitting || slide ? null : nearestSpot(me), edge = !sitting && !slide && wayOut(me, out), here = roomAt(me.x, me.z, me.y + .6)?.name ?? ''
+    const key = `${sitting?.id ?? ''}|${edge ? 'up' : near?.id ?? ''}|${here}|${me.wade > .5}|${!!slide}`
+    if (!force && key === hintKey) return
+    hintKey = key
+    onState?.({
+      sitting: sitting?.id ?? null, exit: EXIT,
+      prompt: sitting ? 'Res dig' : slide ? null : edge ? 'Kliv upp' : near?.label ?? null, promptId: sitting ? 'stand' : edge ? 'up' : near?.id ?? null,
+      hint: sitting ? `<b>${sitting.text}</b> · Musen: se dig omkring · E: res dig` : slide ? '<b>Rutschkanan</b> · Håll i badbyxorna' : `<b>${here}</b> · ${me.wade > .5 ? SWIM : WALK}`,
+    })
+  }
+
+  // ---------- the pictures ----------
+  const mirrorEye = new THREE.PerspectiveCamera()
+  mirrorEye.matrixAutoUpdate = true
+  const cube = renderer && shots.length ? new THREE.CubeCamera(.1, 200, shots[0]) : null
+  if (cube) { cube.layers.enable(FLOORS); cube.coordinateSystem = renderer.coordinateSystem; cube.updateCoordinateSystem() }
+  const shot = { room: null, face: -1, wanted: null, light: 0, taken: 0 }
+  let mirrorShare = low() ? .3 : .5, mirrorPool = null
+  // the pool whose mirror matters most from here: big, near and in a room on show
+  function choosePool(eye) {
+    let best = null, most = .0004
+    for (const p of POOLS) {
+      if (!seen.has(p.room) || eye.y < p.level + .02) continue
+      const b = p.bounds, dx = Math.max(b.x0 - eye.x, 0, eye.x - b.x1), dz = Math.max(b.z0 - eye.z, 0, eye.z - b.z1), h = eye.y - p.level, d2 = dx * dx + dz * dz + h * h
+      const score = (b.x1 - b.x0) * (b.z1 - b.z0) / (d2 + 6) * (p === mirrorPool ? 1.35 : 1)
+      if (score > most) { most = score; best = p }
+    }
+    return best
+  }
+  function drawMirror(camera) {
+    const p = choosePool(camera.position)
+    mirrorPool = p
+    S.uniforms.mirror.value = p ? 1 : 0
+    if (!p) { S.uniforms.mirrorY.value = -99; return }
+    S.uniforms.mirrorY.value = p.level
+    renderer.getDrawingBufferSize(size2)
+    const w = Math.max(16, Math.round(size2.x * mirrorShare)), h = Math.max(16, Math.round(size2.y * mirrorShare))
+    if (mirror.width !== w || mirror.height !== h) mirror.setSize(w, h)
+    mirrorCamera(mirrorEye, camera, p.level)
+    renderer.setRenderTarget(mirror); renderer.render(scene, mirrorEye); renderer.setRenderTarget(null)
+  }
+  const size2 = new THREE.Vector2(), seen = new Set(), all = new THREE.Matrix4()
+  // The room the eye has come into is pictured from its middle, a face a frame, and faded in: until then what shines there
+  // shows the baked light alone. Again when the light has changed
+  function drawRoom(id, bright, dt) {
+    if (!cube || !id) return
+    const { pictured } = S.uniforms
+    if (id !== shot.room || Math.abs(bright - shot.light) > .25 * (shot.light + .1)) {
+      if (shot.wanted !== id) { shot.wanted = id; shot.face = 0 }
+    }
+    if (shot.face >= 0 && shot.face < 6) {
+      const b = ROOMS[shot.wanted].box, r = ROOMS[shot.wanted], y = r.y + Math.min(r.h * .5, 2.4)
+      const spot = PICTURE_AT[shot.wanted] ?? [(b[0] + b[1]) / 2, y, (b[2] + b[3]) / 2], back = shots[1 - shot.taken]
+      if (!shot.face) { cube.position.set(...spot); cube.updateMatrixWorld(true) }
+      const shown = ROOM_IDS.filter(i => rooms[i].group.visible)
+      for (const i of ROOM_IDS) rooms[i].group.visible = i === shot.wanted || NEXT[shot.wanted].includes(i)
+      for (let n = shot.room ? 1 : 6; n--;) {
+        const f = shot.face++
+        back.texture.mipmapsAutoUpdate = f === 5
+        renderer.setRenderTarget(back, f); renderer.render(scene, cube.children[f])
+      }
+      renderer.setRenderTarget(null)
+      for (const i of ROOM_IDS) rooms[i].group.visible = shown.includes(i)
+      if (shot.face === 6) {
+        shot.taken = 1 - shot.taken; shot.room = shot.wanted; shot.wanted = null; shot.light = bright; shot.face = -1
+        S.setRoom(back.texture); pictured.value = settled ? 0 : 1
+        const top = r.crown ?? r.h, { at, mid, half } = S.roomBox, low0 = POOLS.some(p => p.room === shot.room) ? r.y - 1 : r.y
+        at.value.copy(cube.position); mid.value.set((b[0] + b[1]) / 2, (low0 + r.y + top) / 2, (b[2] + b[3]) / 2); half.value.set((b[1] - b[0]) / 2 + .02, (r.y + top - low0) / 2 + .02, (b[3] - b[2]) / 2 + .02)
+      }
+    } else pictured.value = Math.min(1, pictured.value + dt * 2.5)
+  }
+
+  // ---------- the light ----------
+  let lastSun = null, fitted = ''
+  const fit = new THREE.Box3(), corner = new THREE.Vector3(), bright = [0, 0], lamp = new THREE.Color(1.02, .97, .9)
+  // the shadow's square round the rooms on show
+  function fitShadow() {
+    const key = [...seen].filter(id => ROOMS[id].windows.length + ROOMS[id].sky.length || ROOMS[id].custom).sort().join()
+    if (key === fitted) return
+    fitted = key
+    fit.makeEmpty()
+    for (const id of key ? key.split(',') : ['aula']) { const r = ROOMS[id], b = r.box; fit.expandByPoint(corner.set(b[0], r.y, b[2])); fit.expandByPoint(corner.set(b[1], r.y + (r.crown ?? r.h), b[3])) }
+    fit.getCenter(sun.target.position); sun.target.updateMatrixWorld()
+    const c = sun.shadow.camera, R = Math.min(96, fit.getSize(corner).length() / 2 + 1)
+    c.left = c.bottom = -R; c.right = c.top = R; c.near = 1; c.far = 320; c.updateProjectionMatrix()
+    lastSun = null
+  }
+
+  function update(clock, dt, camera, conditions = {}) {
+    const c = homeClimate(climate, conditions, reduce, HALL_TURN), u = S.uniforms
+    const k = keys.held
+    input.f = (k.has('fwd') ? 1 : 0) - (k.has('back') ? 1 : 0); input.s = (k.has('right') ? 1 : 0) - (k.has('left') ? 1 : 0); input.run = !!keys.fast; input.jump = !!keys.jump; input.crouch = !!keys.crouch
+    const wasDeep = me.wade
+    let bob = 0, roll = 0
+    if (slide) {
+      // down the tube: faster with the slope, slower round the bends, and out with a splash
+      slideAt(slide.s, out)
+      slide.v = clamp(slide.v + (-out.pitch * 11 - slide.v * .22) * dt, 1.4, 8.5); slide.s += slide.v * dt
+      const yaw = out.yaw; let turn = yaw - me.yaw; turn = Math.atan2(Math.sin(turn), Math.cos(turn))
+      if (slide.s < 1.2) me.yaw = yaw; else me.yaw += turn * Math.min(1, dt * 7)
+      me.pitch += (out.pitch * .8 - me.pitch) * Math.min(1, dt * 5); roll = clamp(turn * .35, -.3, .3)
+      eyes.set(out.x, out.y + .12, out.z)
+      if (slide.s >= SLIDE_LENGTH) { const p = landingPool(); Object.assign(me, { x: out.x, z: out.z, y: p.level - 1.9, vy: 0 }); slide = null; ripples.drop(me.x, me.z, 1.3, .5); onSound?.('splash'); say(true) }
+    } else if (sitting) { seat.lerp(corner.set(...sitting.at), Math.min(1, dt * 5)); eyes.copy(seat) }
+    else {
+      const x0 = me.x, z0 = me.z, event = stepBather(me, input, dt, env)
+      if (event === 'splash') { onSound?.('splash'); ripples.drop(me.x, me.z, .9, .3) }
+      if (event === 'exit' && !exiting) { exiting = true; onExit?.() }
+      const speed = Math.hypot(me.x - x0, me.z - z0) / Math.max(dt, .001)
+      if (me.pool && me.wade > .15) {
+        // strokes and strides send rings; a swimmer rises and falls with them
+        stroke += dt * (speed > .2 ? 1 + speed * .5 : .55)
+        if (stroke > .42) { stroke = 0; ripples.drop(me.x - Math.sin(me.yaw) * .35, me.z - Math.cos(me.yaw) * .35, .34, speed > .2 ? .05 + speed * .02 : .012); if (speed > .8 && !me.under) onSound?.(me.swim ? 'stroke' : 'wade') }
+        if (me.swim && !me.under && !reduce) { bob = Math.sin(clock * 1.7) * .02 + Math.sin(clock * 2.9 + 1) * .012 * (1 + speed * .4); roll = Math.sin(clock * 1.7) * .006 * (1 + speed) }
+      } else if (speed > .5) { const n = Math.floor(me.stride / 1.5); if (n !== stroke) { stroke = n; onSound?.(ROOMS.aula.box[2] < me.z && me.y > 4 ? 'step' : 'wetstep') } if (!reduce) bob = Math.abs(Math.sin(me.stride / 1.5 * Math.PI)) * .022 }
+      if (wasDeep > .3 && me.wade < .1) onSound?.('drip')
+      eyes.set(me.x, me.y + BATHER.eye + me.lift + bob, me.z)
+    }
+    camera.position.copy(eyes)
+    euler.set(me.pitch, me.yaw, roll, 'YXZ'); camera.quaternion.setFromEuler(euler)
+    camera.near = .07; camera.far = FAR; camera.updateProjectionMatrix(); camera.updateMatrixWorld()
+    camera.layers.enable(FLOORS); camera.layers.enable(WATERS)
+
+    // the sky and the sun, in the hall's own frame
+    skyState.eye = camera.position; skyState.clock = reduce ? 0 : clock; skyState.winter = c.winter; skyState.autumn = c.autumn; skyState.spring = c.spring
+    skyState.lapse = conditions.lapse; skyState.blood = conditions.rare?.blood; skyState.aurora = conditions.rare?.aurora; skyState.meteors = conditions.rare?.meteors
+    sky.apply(conditions.tod ?? .34, skyState)
+    if (conditions.sun) sky.disc.fromArray(conditions.sun)
+    all.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+    roomsSeen(camera.position, all.elements, seen)
+    for (const id of ROOM_IDS) rooms[id].group.visible = seen.has(id)
+    fitShadow()
+    sky.moon.position.sub(sky.moon.target.position).applyMatrix4(toHall).add(sky.moon.target.position)
+    corner.set(c.x, c.y, c.z)
+    sun.intensity = 4.6 * c.direct * (1 - c.winter * .22) * clamp(c.y * 5, 0, 1) + c.flash * 1.5
+    if (sky.moon.intensity > sun.intensity) { corner.copy(sky.moon.position).sub(sky.moon.target.position).normalize(); sun.color.copy(sky.moon.color); sun.intensity = sky.moon.intensity }
+    sun.position.copy(corner).multiplyScalar(150).add(sun.target.position)
+    u.sunLight.value.copy(sun.color).multiplyScalar(sun.intensity); u.sunWay.value.copy(corner); u.sunK.value = c.direct
+    if (!lastSun || lastSun.distanceToSquared(sun.position) > .5) { sun.shadow.needsUpdate = true; lastSun = (lastSun ?? new THREE.Vector3()).copy(sun.position) }
+    const { night, fill, direct, flash } = c
+    // (the baked sky is a white one of strength 1: here it gets the hour's. A little of the sun comes in with it, for what the
+    // sunlit floors throw back, which the bake leaves out)
+    u.skyLight.value.copy(hemi.color).lerp(WHITE, .6 * (1 - night)).multiplyScalar(.05 + 4.2 * fill + 1.5 * direct + flash * 2)
+    u.skyBelow.value.copy(LAWN).lerp(SNOW, c.winter).multiplyScalar(.05 + 1.1 * fill + .8 * direct + flash)
+    u.lampLight.value.copy(lamp).multiplyScalar(2.6); u.lamps.value = .32 + c.lamps * .68
+    u.time.value = reduce ? clock * .35 : clock
+    // the eye gets used to the room: by what falls on it there
+    const here = roomAt(eyes.x, eyes.z, eyes.y - 1)?.id ?? shot.room ?? 'aula'
+    let shine = .5
+    if (light) { brightAt(light, here, eyes.x, Math.max(eyes.y, .4), eyes.z, bright); shine = bright[0] * (.05 + 4.2 * fill + 1.5 * direct) + bright[1] * 2.6 * Math.max(u.lamps.value, ROOMS[here].always) }
+    const wanted = clamp(1.02 / (.1 + shine) ** .72, .5, 2.6)
+    climate.exposure += (wanted - climate.exposure) * (settled ? 1 - Math.exp(-dt * 1.8) : 1)
+    if (renderer) renderer.toneMappingExposure = exposure0 * climate.exposure
+    // under the water
+    const pool = me.pool?.murk ? me.pool : null, wet = pool && eyes.y < pool.level - .01
+    u.under.value = wet ? 1 : 0
+    if (pool) { const m = MURK[pool.murk]; u.eyeLevel.value = pool.level; murk.value.set(m[0] * m[0], m[1] * m[1], m[2] * m[2], 0).multiplyScalar(.2 + shine * .55); murk.value.w = m[3] * .85 }
+    ripples.follow(eyes.x, eyes.z)
+    for (const p of falls) if (seen.has('hall') && Math.hypot(p[0] - eyes.x, p[1] - eyes.z) < 9) ripples.drop(p[0] + (Math.random() - .5) * p[2], p[1] + (Math.random() - .5) * .3, .3, .03)
+    if (ripples.step(dt) || !settled) water.send()
+    showering = Math.max(0, showering - dt); loyly = Math.max(0, loyly - dt / 9)
+    spray.update(clock, dt, { showering, loyly, room: here, seen, eye: eyes, reduce })
+    for (const id of seen) rooms[id].extra.update?.(clock, dt, c)
+    outside.update(clock, c)
+    if (renderer) {
+      walkMatrices(scene)
+      drawRoom(here, shine, dt)
+      drawMirror(camera)
+    }
+    settled = true
+    say()
+  }
+  const euler = new THREE.Euler(0, 0, 0, 'YXZ')
+  const falls = [[-41, -26.8, 11], [-43.4, -49.4, 3.4]]
+
+  function dispose() {
+    el.removeEventListener('pointerdown', onDown)
+    for (const [k, f] of [['pointerup', onUp], ['pointermove', onMove], ['blur', onBlur]]) removeEventListener(k, f)
+    sky.disposeTextures(); clouds.dispose(); deck.dispose(); moonMap.dispose()
+    mirror?.dispose(); for (const s of shots) s.dispose()
+    for (const r of Object.values(rooms)) r.extra.dispose?.()
+    water.dispose(); S.dispose(); spray.dispose()
+    const geos = new Set(), mats = new Set()
+    scene.traverse(o => { if (o.geometry) geos.add(o.geometry); for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (m) mats.add(m) })
+    for (const g of geos) g.dispose()
+    for (const m of mats) m.dispose()
+    if (renderer) { renderer.toneMappingExposure = exposure0; renderer.shadowMap.enabled = !low() }
+    sun.shadow?.map?.dispose?.()
+    scene.clear()
+  }
+
+  // what is heard: the hall's own din is a bed of its own (main.js, sound.js pool); from outside a little weather
+  const scape = { sea: 0, leaves: 0, crickets: 0, road: 0, dc: 0, gulls: 0, birds: 0, owls: 0, pan: 0, night: 0, winter: 0, rain: 0, thunder: 0, autumn: 0, pool: 0, under: 0 }
+  function hear(eye, { night = 0, winter: w = 0, weather = null } = {}) {
+    const id = roomAt(eye.x, eye.z, eye.y - 1)?.id, r = ROOMS[id] ?? ROOMS.aula, wet = POOLS.some(p => p.room === r.id)
+    scape.pool = r.id === 'hall' ? 1 : wet ? .55 : /Bastu|Omk|gang/.test(r.id) ? .12 : .3
+    scape.under = me.under ? 1 : 0; scape.night = night; scape.winter = w
+    scape.rain = (weather?.rain ?? 0) * (r.custom === 'glasshouse' ? .8 : .3); scape.thunder = (weather?.thunder ?? 0) * .5; scape.birds = r.id === 'vinter' ? .4 : 0
+    return scape
+  }
+  // (a camera handed back to the map sees what it saw)
+  say(true)
+  return {
+    scene, fov: BATH_FOV, update, hear, interact, standUp,
+    leave(camera) { camera.layers.disable(FLOORS); camera.layers.disable(WATERS) },
+    setQuality(q) { quality = q; lastSun = null; if (renderer) renderer.shadowMap.enabled = true; sky.setQuality(q); shadowBase = q === 'low' ? 2048 : 4096; mirrorShare = q === 'low' ? .3 : .5; sizeShadow() },
+    setBudget(b) { shadowScale = b.shadowSize < 4096 ? .5 : 1; mirrorShare = (low() ? .3 : .5) * (b.shadowSize < 4096 ? .7 : 1); sizeShadow() },
+    get sitting() { return sitting?.id ?? null },
+    // stand (or float) somewhere, looking some way (pictures and debugging). y: near which floor
+    look(x, z, yaw = me.yaw, pitch = me.pitch, y = 0) {
+      if (sitting) { sitting = null; saved = null }
+      slide = null; Object.assign(me, createBather({ x, z, y: floorAt(x, z, y), yaw, pitch }))
+      const p = waterAt(x, z, me.y); if (p) stepBather(me, {}, 1, env)
+      shot.room = null; settled = false
+    },
+    sit(id) { const s = nearestSpot(me); if (s?.id === id) interact() },
+    state: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, sitting: sitting?.id ?? null, sliding: !!slide, room: roomAt(me.x, me.z, me.y + .6)?.id ?? null, wade: me.wade, under: me.under, seen: [...seen], pool: me.pool?.id ?? null, mirror: mirrorPool?.id ?? null }),
+    dispose,
+  }
+}
+// where a room's picture is taken from, if not its middle; and the rooms next door, seen in it through the doors
+const PICTURE_AT = { hall: [-7.5, 3.2, -33], spiral: [58, 2.2, -29], lykta: [58, 7.6, -29], trapp: [-70, 3.4, -76], aula: [18, 6.8, 13], vita: [2.75, 2.2, 12], kolonnad: [-69, 1.8, -17.5], blakalla: [-18, 2, 12.6] }
+const NEXT = Object.fromEntries(ROOM_IDS.map(id => [id, id === 'aula' || id === 'spiral' ? ['hall'] : []]))
+void SPAWN

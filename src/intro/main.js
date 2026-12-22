@@ -406,7 +406,7 @@ async function start() {
       } else {
         walkInput.f = fwd
         walkInput.s = side
-        walkInput.run = fast
+        walkInput.run = fast; walkInput.jump = held.has('Space'); walkInput.crouch = held.has('KeyC')
         const ox = walker.x, oz = walker.z
         walkStep(walker, walkInput, dt, env)
         const moved = Math.hypot(walker.x - ox, walker.z - oz)
@@ -572,7 +572,7 @@ async function start() {
     let hint = ''
     if (state.phase === 'forest' || state.phase === 'find_car') {
       hint = locked()
-        ? 'WASD Gå · Shift Snabbare · E Interagera'
+        ? 'WASD Gå · Shift Snabbare · Mellanslag Hoppa · C Huka dig · E Interagera'
         : 'Klicka för att se dig omkring · WASD Gå · E Interagera'
     } else if (state.phase === 'in_car_off') {
       hint = 'E Starta motorn · C Byt kamera'

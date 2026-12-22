@@ -665,7 +665,7 @@ function walkUI(st) {
   $('#fpcar').setAttribute('aria-pressed', String(drive))
   $('#fpcart').textContent = drive ? 'Gå till fots' : 'Kör bil'
   const esc = 'Esc: släpp musen, Esc igen: kartan'
-  const keys = drive ? `W: gas · S: broms och back · A/D: styr · Shift: handbroms · Shift+W: startkontroll · C: byt vy · ${esc}` : `WASD: gå · Shift: spring · ${esc}`
+  const keys = drive ? `W: gas · S: broms och back · A/D: styr · Shift: handbroms · Shift+W: startkontroll · C: byt vy · ${esc}` : `WASD: gå · Shift: spring · Mellanslag: hoppa · C: huka dig · ${esc}`
   const settings = 'R: automat/manuell · Q/E: farthållare −/+ el. växla · V: antisladd'
   $('#fphint').innerHTML = st.cockpit ? `${settings} · C: byt vy · ${esc}`
     : `<b>Musen</b>: se dig omkring · ${keys}${drive ? '<br>' + settings : ''}`

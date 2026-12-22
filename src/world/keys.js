@@ -36,14 +36,27 @@ export function keyTyping(e, el, byKey = false) {
   return e.code === 'Space' && byKey && (/^(BUTTON|A|SUMMARY)$/.test(el.tagName) || /^(button|link|checkbox|switch|tab|menuitem|option|radio)$/.test(el.getAttribute?.('role') ?? ''))
 }
 
+// On foot in first person (legs.js): Space jumps, C crouches (in water: up and down)
+export const LEG_KEYS = { Space: 'jump', KeyC: 'crouch' }
+
 export function createKeys() {
-  const codes = new Set(), held = new Set()
+  const codes = new Set(), held = new Set(), legs = new Set()
   const sync = () => {
     held.clear()
     for (const c of codes) { const a = KEY_ACTIONS[c]; if (a && a !== 'fast') held.add(a) }
   }
   return {
     held,
+    get jump() { return legs.has('jump') },
+    get crouch() { return legs.has('crouch') },
+    // a key for the legs pressed, by somebody on foot: whether it was one (let go of in up(), as the others)
+    legs(e, typing = false) {
+      if (typing || e.ctrlKey || e.metaKey || e.altKey || !(e.code in LEG_KEYS)) return false
+      legs.add(LEG_KEYS[e.code])
+      return true
+    },
+    // (into a car, say: nothing pressed on foot goes with it)
+    still() { legs.clear() },
     get fast() { return codes.has('ShiftLeft') || codes.has('ShiftRight') },
     down(e, typing = false) {
       if (e.shiftKey === false) { codes.delete('ShiftLeft'); codes.delete('ShiftRight'); sync() }
@@ -53,6 +66,7 @@ export function createKeys() {
     },
     // (a key let go is let go even with a modifier now held or a field now focused, or it would stick)
     up(e) {
+      if (e.code in LEG_KEYS) legs.delete(LEG_KEYS[e.code])
       if (e.shiftKey === false) { codes.delete('ShiftLeft'); codes.delete('ShiftRight') }
       if (!(e.code in KEY_ACTIONS)) { sync(); return false }
       codes.delete(e.code); sync()
@@ -65,7 +79,7 @@ export function createKeys() {
       }
     },
     // the window lost focus, hid, or opened a context menu: nothing is held any more (no keyup comes for keys let go elsewhere)
-    clear() { codes.clear(); held.clear() },
+    clear() { codes.clear(); held.clear(); legs.clear() },
     get active() { return held.size > 0 },
   }
 }
