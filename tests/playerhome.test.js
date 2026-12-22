@@ -122,6 +122,13 @@ describe('player starting house on the main map', () => {
     expect(M.L.laneD(...drive.pts[7])).toBeLessThan(.5)
     const stub = { kind: KIND.infart, w: 1.5, pts: [[925.3, 509.3], [927.7, 508]] }, other = { kind: KIND.infart, w: 1.5, pts: [[925.3, 509.3], [960, 508]] }
     expect(withPlayerHomeDrive([stub, other], M.N)).toEqual([other, drive])
+    // It stays where it is when the player has bulldozed the road there, or all of it
+    const segs = Object.entries(M.N.segs), near = p => Math.hypot(p[0] - end[0], p[1] - end[1]) < 6
+    for (const gone of [s => s.street === 'Tjusterbyvägen' && s.pts.some(near), s => s.street === 'Tjusterbyvägen']) {
+      const left = segs.filter(([, s]) => !gone(s))
+      expect(left.length).toBeLessThan(segs.length)
+      expect(playerHomeDrive({ ...M.N, segs: Object.fromEntries(left) })).toEqual(drive)
+    }
     // No random auto-garage spawned beside the player's home
     expect(T.garages.filter(g => !g.hall && Math.hypot(g.x - home.x, g.z - home.z) < 12)).toEqual([])
     // Plot pads all share one key and level the ground evenly

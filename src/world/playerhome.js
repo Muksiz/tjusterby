@@ -64,13 +64,16 @@ export function playerHomeHouse(h) {
   return { ...h, x, z, a, w, d, h: hh, wall, roof, style: 'aframe', playerHome: true }
 }
 
-// the point [x, z, height] of Tjusterbyvägen nearest to local (u, v)
+// the point [x, z, height] of Tjusterbyvägen nearest to local (u, v): of the road as the map has it, also when the
+// player has bulldozed some or all of it (roadgraph.js keepWhole)
 function roadPoint(N, u, v) {
   const [x, z] = homeLocalToWorld(u, v)
   let best = Infinity, at = null
-  for (const s of Object.values(N.segs)) {
-    if (s.street !== PLAYER_HOME_ROAD) continue
-    for (const p of s.pts) { const d = Math.hypot(p[0] - x, p[1] - z); if (d < best && p[2] != null) { best = d; at = p } }
+  const lines = N.whole
+    ? Object.entries(N.whole).filter(([id]) => id === PLAYER_HOME_ROAD || id.startsWith(PLAYER_HOME_ROAD + '.')).map(([, w]) => w.line)
+    : Object.values(N.segs).filter(s => s.street === PLAYER_HOME_ROAD).map(s => s.pts)
+  for (const pts of lines) {
+    for (const p of pts) { const d = Math.hypot(p[0] - x, p[1] - z); if (d < best && p[2] != null) { best = d; at = p } }
   }
   return at
 }
