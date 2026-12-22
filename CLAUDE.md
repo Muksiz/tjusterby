@@ -104,7 +104,7 @@ How to run and write them:
 - Keep tests fast and deterministic: pass a seeded `rnd` where the code takes one, and don't depend on timing.
 
 **Look at what you change.** `scripts/look.js` lets an agent stand anywhere in the 3D world, indoors too (the player's
-home and the simhall), and take pictures: use it as a feedback loop for anything that is seen. Take a picture, open the PNG
+home, the simhall and the refinery), and take pictures: use it as a feedback loop for anything that is seen. Take a picture, open the PNG
 with your image reading tool, change the code, take it again. It is not a Playwright test, so agents run it freely.
 
 - It needs no dev server: the first call starts its own from the checkout you are in, on a free port, and a headless
@@ -147,7 +147,7 @@ bun scripts/junctionreview.js [all]  # junction shape review table (docs/interse
 bun scripts/junctionplot.js K196 [radius] [out.svg]   # SVG plot of a junction; --tight [limit] lists tight kerb corners
 CHROMIUM=<path> node scripts/junctionshot.cjs K66 [--r 30] [--tilt 0] [--out shots] [--port 5173] [--phone]   # clean + debug-overlay pictures of a junction (dev server)
 bun scripts/look.js "Borgå" --stand --heading 200 --time evening   # look round the 3D world: a picture from anywhere (see Tests; --help)
-bun scripts/look.js --in home bed --around 4   # indoors: --in home or simhall, a spot or room by name; --in map goes out
+bun scripts/look.js --in home bed --around 4   # indoors: --in home, simhall or raffinaderi, a spot or room by name; --in map goes out
 bun run build                      # production build into dist/
 bun run build:editor               # static asset editor into dist-editor/ (scripts/pack-preview.js adds it as editor/)
 bun run preview                    # serve the build

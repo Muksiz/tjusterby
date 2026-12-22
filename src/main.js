@@ -553,6 +553,7 @@ function tip(kind, h) {
     case 'biltema': return `<b>Biltema</b>I Kungsporten. Dumperförarnas kaffe${shift()}`
     case 'schakt': return `<b>Box Schakt</b>${S.own.grav} grävmaskiner · +${eur(unitRate(S, 'grav') * incomeFactor(S))}/s var${S.done.p_kross ? '<br>Med egen bergkross' : ''}`
     case 'rink': return '<b>Hinthaaran Junnut</b>Hockeylaget med din logga på tröjan'
+    case 'refinery': return '<b>Sköldviks raffinaderi</b>Nattskiftet pågår, dygnet runt<i>Klicka eller gå fram till grinden för att stiga in</i>'
     case 'swim': return `<b>Simhallen</b>${S.done.p_varme ? '31 grader, uppvärmd av servrarna' : 'Borgå simhall, större än den ser ut'}<i>Klicka eller gå fram till dörren för att stiga in</i>`
     case 'football': return '<b>Tolkis bollplaner</b>På sommaren spelar byn fotboll här. På vintern ligger snön orörd'
     case 'station': return '<b>Tjusterby C</b>23 minuter till Helsingfors'

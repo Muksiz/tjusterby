@@ -1,0 +1,296 @@
+// Sköldvik refinery from the inside: the kit it is built with. One call draws a thing and says how one walks on it, so
+// what is seen and what is climbed can't drift apart. Meshes are plain arrays here (assets/oil/geometry.js makes three.js of
+// them) and the walkable parts plain lists (oilwalk.js walks them). No DOM, no three.js. 1 unit = 1 metre, y up.
+
+// ---------- paint ----------
+// c: its colour; gloss: how sharp its shine; rust 0..1; glow 0..1 (it shines by itself); room: lit as the inside of a house
+export const paint = (c, gloss = .35, { rust = 0, glow = 0, room = 0 } = {}) => ({ r: c >> 16 & 255, g: c >> 8 & 255, b: c & 255, gloss: gloss * 255 | 0, rust: rust * 255 | 0, glow: glow * 255 | 0, room: room * 255 | 0 })
+export const PAINT = {
+  steel: paint(0x8b9296, .45), dark: paint(0x4c5255, .4), red: paint(0x9c3527, .35), alu: paint(0xc6cbcb, .75), alu2: paint(0xaab1b1, .7),
+  white: paint(0xe4e2d8, .5), cream: paint(0xd6cfb8, .45), green: paint(0xa3b79a, .5), green2: paint(0x7f9a80, .5), yellow: paint(0xe2b526, .45), rail: paint(0xd9a91f, .4),
+  blue: paint(0x2f69a3, .5), conc: paint(0x99968c, .1), conc2: paint(0x7d7a72, .1), soot: paint(0x2a2826, .1), brick: paint(0x8d6f5c, .1),
+  naste: paint(0x1f7a46, .5), black: paint(0x17191b, .4), grate: paint(0x80878a, .4), sulfur: paint(0xe6cf2a, .1),
+  hot: paint(0xff7a1c, 0, { glow: 1 }), ember: paint(0xff4a0c, 0, { glow: .6 }), warm: paint(0xffd9a0, 0, { glow: .8 }), cool: paint(0xe4f4ff, 0, { glow: .8 }), window: paint(0xffc97a, 0, { glow: .32 }), beacon: paint(0xff2410, 0, { glow: 1 }),
+}
+const rusty = new Map()
+// a paint as decades out in the rain leave it
+export function rusted(p, k = 1) {
+  const key = p
+  let m = rusty.get(key)
+  if (!m) rusty.set(key, m = { ...p, rust: 255 * k * (p === PAINT.conc || p === PAINT.conc2 || p === PAINT.brick ? .3 : 1) | 0, gloss: p.gloss * .3 | 0, glow: 0 })
+  return m
+}
+
+// ---------- a mesh as it grows ----------
+export class Buf {
+  constructor() { this.n = 0; this.m = 0; this.pos = new Float32Array(3 * 1024); this.nrm = new Int8Array(4 * 1024); this.col = new Uint8Array(4 * 1024); this.aux = new Uint8Array(4 * 1024); this.idx = new Uint32Array(6 * 1024) }
+  v(x, y, z, nx, ny, nz, p) {
+    const i = this.n++
+    if (i * 3 + 3 > this.pos.length) for (const k of ['pos', 'nrm', 'col', 'aux']) { const a = this[k], b = new a.constructor(a.length * 2); b.set(a); this[k] = b }
+    const a = i * 3, b = i * 4
+    this.pos[a] = x; this.pos[a + 1] = y; this.pos[a + 2] = z
+    this.nrm[b] = nx * 127; this.nrm[b + 1] = ny * 127; this.nrm[b + 2] = nz * 127
+    this.col[b] = p.r; this.col[b + 1] = p.g; this.col[b + 2] = p.b; this.col[b + 3] = p.gloss
+    this.aux[b] = p.glow; this.aux[b + 1] = p.rust; this.aux[b + 2] = p.room; this.aux[b + 3] = 255
+    return i
+  }
+  // (the way round that faces where its corners' normals point)
+  t(a, b, c) {
+    const P = this.pos, N = this.nrm, i = a * 3, j = b * 3, k = c * 3, ux = P[j] - P[i], uy = P[j + 1] - P[i + 1], uz = P[j + 2] - P[i + 2], vx = P[k] - P[i], vy = P[k + 1] - P[i + 1], vz = P[k + 2] - P[i + 2]
+    const nx = N[a * 4] + N[b * 4] + N[c * 4], ny = N[a * 4 + 1] + N[b * 4 + 1] + N[c * 4 + 1], nz = N[a * 4 + 2] + N[b * 4 + 2] + N[c * 4 + 2]
+    if ((uy * vz - uz * vy) * nx + (uz * vx - ux * vz) * ny + (ux * vy - uy * vx) * nz < 0) { const q = b; b = c; c = q }
+    if (this.m + 3 > this.idx.length) { const b2 = new Uint32Array(this.idx.length * 2); b2.set(this.idx); this.idx = b2 }
+    this.idx[this.m++] = a; this.idx[this.m++] = b; this.idx[this.m++] = c
+  }
+  q(a, b, c, d) { this.t(a, b, c); this.t(a, c, d) }
+}
+
+const TAU = Math.PI * 2
+// how high a step up is taken as a stair rather than a ledge, and the walker's own size: oilwalk.js
+export const CELL = 6
+
+// ---------- the site ----------
+// at(x, y, z, a, fn): what fn builds stands there, turned by a quarter turns. chunk(name): what follows goes into that piece
+// of the site, each drawn (and left out) by itself: `main`, `fine` (rails, rungs, handles: only from near) and `grate`
+// (see-through steel floors and mesh)
+export function createSite() {
+  const chunks = new Map(), decks = [], ramps = [], helixes = [], solids = [], ladders = [], lamps = [], steams = [], spots = [], signs = [], flames = [], plants = [], fans = [], olds = [], panes = [], screens = [], people = []
+  let ch = null, ox = 0, oy = 0, oz = 0, q = 0, old = 0
+  const X = (x, z) => ox + (q === 0 ? x : q === 1 ? z : q === 2 ? -x : -z), Z = (x, z) => oz + (q === 0 ? z : q === 1 ? -x : q === 2 ? -z : x)
+  const DX = (x, z) => q === 0 ? x : q === 1 ? z : q === 2 ? -x : -z, DZ = (x, z) => q === 0 ? z : q === 1 ? -x : q === 2 ? -z : x
+  const P = p => old ? rusted(p) : p
+  const S = {
+    chunks, decks, ramps, helixes, solids, ladders, lamps, steams, spots, signs, flames, plants, fans, olds, panes, screens, people,
+    chunk(name) { ch = chunks.get(name); if (!ch) chunks.set(name, ch = { name, main: new Buf(), fine: new Buf(), grate: new Buf() }); return S },
+    // (rust: everything till the next call has stood unpainted for decades)
+    rust(on) { old = on ? 1 : 0; return S },
+    get rusty() { return !!old },
+    at(x, y, z, a, fn) {
+      const k = [ox, oy, oz, q], nx = X(x, z), nz = Z(x, z)
+      ox = nx; oy += y; oz = nz; q = (q + a) % 4
+      fn(S); [ox, oy, oz, q] = k
+      return S
+    },
+    world: (x, y, z) => [X(x, z), oy + y, Z(x, z)],
+    get turn() { return q },
+
+    // ----- shapes -----
+    // a box on y, w (x) by h by d (z) round (x, z)
+    box(x, y, z, w, h, d, p, { fine = false, solid = false } = {}) {
+      const b = fine ? ch.fine : ch.main, c = P(p), x0 = x - w / 2, x1 = x + w / 2, y0 = y + oy, y1 = y0 + h, z0 = z - d / 2, z1 = z + d / 2
+      const face = (nx, ny, nz, a, e, f, g) => { const n0 = DX(nx, nz), n2 = DZ(nx, nz), v = p => b.v(X(p[0], p[2]), p[1], Z(p[0], p[2]), n0, ny, n2, c); b.q(v(a), v(e), v(f), v(g)) }
+      face(0, 0, 1, [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1])
+      face(0, 0, -1, [x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0])
+      face(1, 0, 0, [x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1])
+      face(-1, 0, 0, [x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0])
+      face(0, 1, 0, [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0])
+      if (y0 > .3) face(0, -1, 0, [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1])
+      if (solid) S.wall(x, z, w, d, y, y + h)
+      return S
+    },
+    // a bar of w by h between two points, open at its ends
+    bar(x0, y0, z0, x1, y1, z1, w, p, { h = w, fine = false } = {}) {
+      const b = fine ? ch.fine : ch.main, c = P(p), ax = X(x0, z0), az = Z(x0, z0), bx = X(x1, z1), bz = Z(x1, z1), ay = y0 + oy, by = y1 + oy
+      let dx = bx - ax, dy = by - ay, dz = bz - az
+      const l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l
+      // (its side level, its other side up)
+      let sx = -dz, sz = dx, sl = Math.hypot(sx, sz)
+      if (sl < 1e-3) { sx = 1; sz = 0; sl = 1 }
+      sx /= sl; sz /= sl
+      const ux = -sz * dy, uy = sz * dx - sx * dz, uz = sx * dy, W = w / 2, H = h / 2
+      for (let k = 0; k < 4; k++) {
+        const a = k === 0 ? 1 : k === 2 ? -1 : 0, e = k === 1 ? 1 : k === 3 ? -1 : 0, nx = sx * a + ux * e, ny = uy * e, nz = sz * a + uz * e, tx = sx * -e + ux * a, ty = uy * a, tz = sz * -e + uz * a
+        const D = a ? W : H, T = a ? H : W, i = [[-1, 0], [1, 0], [1, 1], [-1, 1]].map(([t, end]) => b.v((end ? bx : ax) + nx * D + tx * T * t, (end ? by : ay) + ny * D + ty * T * t, (end ? bz : az) + nz * D + tz * T * t, nx, ny, nz, c))
+        b.q(i[0], i[3], i[2], i[1])
+      }
+      return S
+    },
+    // turned round an axis through (x, y, z): pts [[radius, along]...]; axis: 'y' up, 'x' or 'z' lying down
+    lathe(x, y, z, pts, p, { seg = 14, axis = 'y', fine = false, sharp = false } = {}) {
+      const b = fine ? ch.fine : ch.main, c = P(p), vert = (r, h, a, nr, nh) => {
+        const u = Math.cos(a), w = Math.sin(a), g = axis === 'y' ? [u * r, h, w * r, u * nr, nh, w * nr] : axis === 'x' ? [h, u * r, w * r, nh, u * nr, w * nr] : [w * r, u * r, h, w * nr, u * nr, nh]
+        return b.v(X(x + g[0], z + g[2]), y + oy + g[1], Z(x + g[0], z + g[2]), DX(g[3], g[5]), g[4], DZ(g[3], g[5]), c)
+      }
+      const nor = i => { const [r0, h0] = pts[i], [r1, h1] = pts[i + 1], l = Math.hypot(r1 - r0, h1 - h0) || 1; return [(h1 - h0) / l, -(r1 - r0) / l] }
+      const N = pts.length - 1, ns = Array.from({ length: N }, (_, i) => nor(i))
+      let last = null
+      for (let i = 0; i < N; i++) {
+        const mix = (a, e) => { if (!a || !e || sharp || a[0] * e[0] + a[1] * e[1] < .5) return null; const s = [a[0] + e[0], a[1] + e[1]], l = Math.hypot(...s) || 1; return [s[0] / l, s[1] / l] }
+        const n0 = mix(ns[i - 1], ns[i]) ?? ns[i], n1 = mix(ns[i], ns[i + 1]) ?? ns[i], ring = (pt, n) => Array.from({ length: seg + 1 }, (_, k) => vert(pt[0], pt[1], k / seg * TAU, n[0], n[1]))
+        const A = last && mix(ns[i - 1], ns[i]) ? last : ring(pts[i], n0), B = ring(pts[i + 1], n1)
+        for (let k = 0; k < seg; k++) b.q(A[k], A[k + 1], B[k + 1], B[k])
+        last = B
+      }
+      return S
+    },
+    cyl(x, y, z, r, h, p, { r1 = r, seg = 14, cap = true, fine = false, solid = false } = {}) {
+      S.lathe(x, y, z, cap ? [[r, 0], [r1, h], [0, h]] : [[r, 0], [r1, h]], p, { seg, fine, sharp: true })
+      if (solid) S.post(x, z, Math.max(r, r1), y, y + h)
+      return S
+    },
+    // a vessel lying along an axis, its ends domed; and standing
+    vessel(x, y, z, r, len, p, { axis = 'x', seg = 16 } = {}) {
+      const e = r * .5, L = len / 2, dome = s => [.0, .38, .71, .92].map(t => [r * Math.sqrt(1 - (1 - t) ** 2), s * (L - e * t)])
+      S.lathe(x, y, z, [...dome(-1), [r, -L + e], [r, L - e], ...dome(1).reverse()], p, { axis, seg })
+      for (const f of [-.62, .62]) S.lathe(x, y, z, [[r * 1.015, f * L - .12], [r * 1.015, f * L + .12]], PAINT.alu2, { axis, seg })
+      return S
+    },
+    // a pipe along points, its corners bent
+    pipe(pts, r, p, { seg = r > .3 ? 10 : r > .12 ? 7 : 5, bend = 1.9, fine = false } = {}) {
+      const W = pts.map(([x, y, z]) => [X(x, z), y + oy, Z(x, z)]), line = []
+      for (let i = 0; i < W.length; i++) {
+        const a = W[i - 1], b = W[i], e = W[i + 1]
+        if (!a || !e) { line.push(b); continue }
+        const u = b.map((v, k) => a[k] - v), w = b.map((v, k) => e[k] - v), lu = Math.hypot(...u), lw = Math.hypot(...w), R = Math.min(r * bend + .05, lu * .49, lw * .49), n = r > .12 ? 4 : 2
+        for (let k = 0; k <= n; k++) { const t = k / n, A = (1 - t) ** 2 * R / lu, B = t * t * R / lw; line.push(b.map((v, j) => v + u[j] * A + w[j] * B)) }
+      }
+      const b = fine ? ch.fine : ch.main, c = P(p)
+      let N = null, last = null
+      for (let i = 0; i < line.length; i++) {
+        const a = line[Math.max(0, i - 1)], e = line[Math.min(line.length - 1, i + 1)]
+        let d = e.map((v, k) => v - a[k]); const l = Math.hypot(...d) || 1; d = d.map(v => v / l)
+        if (!N) N = Math.abs(d[1]) > .9 ? [1, 0, 0] : [0, 1, 0]
+        const k = N[0] * d[0] + N[1] * d[1] + N[2] * d[2]; N = N.map((v, j) => v - d[j] * k); const nl = Math.hypot(...N) || 1; N = N.map(v => v / nl)
+        const B = [d[1] * N[2] - d[2] * N[1], d[2] * N[0] - d[0] * N[2], d[0] * N[1] - d[1] * N[0]], ring = []
+        for (let s = 0; s <= seg; s++) { const q2 = s / seg * TAU, u = Math.cos(q2), w = Math.sin(q2), n = [0, 1, 2].map(j => N[j] * u + B[j] * w); ring.push(b.v(line[i][0] + n[0] * r, line[i][1] + n[1] * r, line[i][2] + n[2] * r, n[0], n[1], n[2], c)) }
+        if (last) for (let s = 0; s < seg; s++) b.q(last[s], last[s + 1], ring[s + 1], ring[s])
+        last = ring
+      }
+      return S
+    },
+    // a flange where a pipe is bolted together, and a valve with its wheel. axis: the pipe's
+    flange(x, y, z, r, p, axis = 'x') { return S.lathe(x, y, z, [[r, -.09], [r * 1.5, -.09], [r * 1.5, .09], [r, .09]], p, { axis, seg: 10, fine: true, sharp: true }) },
+    valve(x, y, z, r, p, axis = 'x') {
+      S.lathe(x, y, z, [[r, -r * 1.7], [r * 1.5, -r * 1.7], [r * 1.5, -r * 1.3], [r * 1.25, 0], [r * 1.5, r * 1.3], [r * 1.5, r * 1.7], [r, r * 1.7]], p, { axis, seg: 9, sharp: true })
+      S.cyl(x, y + r, z, r * .3, r * 2.2, PAINT.dark, { seg: 6, fine: true })
+      return S.lathe(x, y + r * 3, z, [[r * 1.3, 0], [r * 1.45, .05], [r * 1.3, .1], [r * 1.15, .05], [r * 1.3, 0]], PAINT.red, { seg: 10, fine: true })
+    },
+    ring(x, y, z, r, w, p, { seg = 16, a0 = 0, a1 = TAU, fine = false } = {}) {
+      for (let k = 0; k < seg; k++) { const a = a0 + (a1 - a0) * k / seg, e = a0 + (a1 - a0) * (k + 1) / seg; S.bar(x + Math.cos(a) * r, y, z + Math.sin(a) * r, x + Math.cos(e) * r, y, z + Math.sin(e) * r, w, p, { fine }) }
+      return S
+    },
+
+    // ----- what one bumps into -----
+    wall(x, z, w, d, y0, y1) { const t = q & 1; solids.push({ x: X(x, z), z: Z(x, z), hw: (t ? d : w) / 2, hd: (t ? w : d) / 2, y0: y0 + oy, y1: y1 + oy }); return S },
+    post(x, z, r, y0, y1) { solids.push({ x: X(x, z), z: Z(x, z), r, y0: y0 + oy, y1: y1 + oy }); return S },
+    // a long thin wall at any angle
+    line(ax, az, bx, bz, y0, y1, r = .1) { solids.push({ ax: X(ax, az), az: Z(ax, az), bx: X(bx, bz), bz: Z(bx, bz), r, y0: y0 + oy, y1: y1 + oy }); return S },
+
+    // ----- what one stands on -----
+    // floor(x0, z0, x1, z1, y): a deck; see: steel grating (or a plate); rail: the sides with a railing: 'n', 's', 'e', 'w',
+    // each with the gaps left in it ({ n: [[from, to]...] } along x or z)
+    floor(x0, z0, x1, z1, y, { see = true, p = PAINT.grate, thick = .12, rail = null, edge = true, draw = true, name = '' } = {}) {
+      const ax = X(x0, z0), az = Z(x0, z0), bx = X(x1, z1), bz = Z(x1, z1)
+      decks.push({ x0: Math.min(ax, bx), x1: Math.max(ax, bx), z0: Math.min(az, bz), z1: Math.max(az, bz), y: y + oy, thick, name })
+      const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0
+      if (draw && see) {
+        const b = ch.grate, c = P(p), v = (x, z, n) => b.v(X(x, z), y + oy + (n > 0 ? 0 : -.05), Z(x, z), 0, n, 0, c)
+        b.q(v(x0, z1, 1), v(x1, z1, 1), v(x1, z0, 1), v(x0, z0, 1)); b.q(v(x0, z0, -1), v(x1, z0, -1), v(x1, z1, -1), v(x0, z1, -1))
+        if (edge) { for (const z of [z0, z1]) S.box(cx, y - .16, z, w, .16, .06, PAINT.steel); for (const x of [x0, x1]) S.box(x, y - .16, cz, .06, .16, d, PAINT.steel) }
+      } else if (draw) S.box(cx, y - thick, cz, w, thick, d, p)
+      if (rail) for (const k in rail) {
+        const along = k === 'n' || k === 's', a = along ? x0 : z0, e = along ? x1 : z1, c = k === 'n' ? z0 + .05 : k === 's' ? z1 - .05 : k === 'w' ? x0 + .05 : x1 - .05
+        let from = a
+        for (const [g0, g1] of [...(Array.isArray(rail[k]) ? [...rail[k]].sort((m, n) => m[0] - n[0]) : []), [e, e]]) {
+          if (g0 - from > .2) if (along) S.rail(from, c, g0, c, y); else S.rail(c, from, c, g0, y)
+          from = Math.max(from, g1)
+        }
+      }
+      return S
+    },
+    // a railing: a yellow top rail, a knee rail and a kick plate on posts
+    rail(x0, z0, x1, z1, y0, y1 = y0) {
+      const l = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(l / 1.8)), c = PAINT.rail
+      S.bar(x0, y0 + 1.08, z0, x1, y1 + 1.08, z1, .05, c); S.bar(x0, y0 + .56, z0, x1, y1 + .56, z1, .035, c, { fine: true }); S.bar(x0, y0 + .07, z0, x1, y1 + .07, z1, .02, c, { h: .13, fine: true })
+      for (let k = 0; k <= n; k++) { const t = k / n, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t, y = y0 + (y1 - y0) * t; S.bar(x, y, z, x, y + 1.08, z, .045, c, { fine: true }) }
+      return S
+    },
+    // a round gallery from r0 to r1; gaps: angles its railing is open round
+    gallery(x, z, r0, r1, y, { seg = 18, gaps = [], see = true, rail = true, name = '', cone = 0, draw = true } = {}) {
+      decks.push({ x: X(x, z), z: Z(x, z), r0, r1, y: y + oy, thick: .12, name, cone })
+      if (!draw) return S
+      const b = see ? ch.grate : ch.main, c = P(PAINT.grate), v = (a, r, n) => { const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; return b.v(X(px, pz), y + oy + (n > 0 ? 0 : -.05), Z(px, pz), 0, n, 0, c) }
+      for (let k = 0; k < seg; k++) { const a = k / seg * TAU, e = (k + 1) / seg * TAU; b.q(v(e, r0, 1), v(e, r1, 1), v(a, r1, 1), v(a, r0, 1)); b.q(v(a, r0, -1), v(a, r1, -1), v(e, r1, -1), v(e, r0, -1)) }
+      S.ring(x, y - .08, z, r1, .1, PAINT.steel, { seg })
+      for (let k = 0; k < Math.max(4, seg / 3 | 0); k++) { const a = (k + .5) / Math.max(4, seg / 3 | 0) * TAU, u = Math.cos(a), w = Math.sin(a); S.bar(x + u * r0, y - 1.1, z + w * r0, x + u * r1, y - .1, z + w * r1, .08, PAINT.steel, { fine: true }) }
+      if (rail) {
+        // (the railing in pieces between the gaps)
+        const R = r1 - .05, half = .5 / R, cuts = gaps.map(g => ((g % TAU) + TAU) % TAU).sort((m, n) => m - n)
+        const runs = cuts.length ? cuts.map((g, i) => [g + half, (cuts[i + 1] ?? cuts[0] + TAU) - half]) : [[0, TAU]]
+        for (const [a, e] of runs) {
+          const n = Math.max(2, Math.round((e - a) / TAU * seg))
+          for (let k = 0; k < n; k++) { const f = a + (e - a) * k / n, t = a + (e - a) * (k + 1) / n; S.rail2(x + Math.cos(f) * R, z + Math.sin(f) * R, x + Math.cos(t) * R, z + Math.sin(t) * R, y) }
+          S.bar(x + Math.cos(e) * R, y, z + Math.sin(e) * R, x + Math.cos(e) * R, y + 1.08, z + Math.sin(e) * R, .045, PAINT.rail, { fine: true })
+        }
+      }
+      return S
+    },
+    rail2(x0, z0, x1, z1, y) {
+      const c = PAINT.rail
+      S.bar(x0, y + 1.08, z0, x1, y + 1.08, z1, .05, c); S.bar(x0, y + .56, z0, x1, y + .56, z1, .035, c, { fine: true }); S.bar(x0, y, z0, x0, y + 1.08, z0, .045, c, { fine: true })
+      return S
+    },
+    // a flight of open steps, its middle line from (x0, z0) at y0 to (x1, z1) at y1, w wide; along x or z
+    stairs(x0, z0, x1, z1, y0, y1, w, { rails = 3, p = PAINT.steel, open = true } = {}) {
+      const ax = X(x0, z0), az = Z(x0, z0), bx = X(x1, z1), bz = Z(x1, z1)
+      ramps.push({ x0: ax, z0: az, x1: bx, z1: bz, w, y0: y0 + oy, y1: y1 + oy })
+      const l = Math.hypot(x1 - x0, z1 - z0), dx = (x1 - x0) / l, dz = (z1 - z0) / l, nx = -dz, nz = dx, n = Math.max(2, Math.round(Math.abs(y1 - y0) / .19)), W = w / 2, run = l / n
+      for (let k = 0; k < n; k++) { const t = (k + .5) / n, y = y0 + (y1 - y0) * (k + 1) / n, cx = x0 + (x1 - x0) * t, cz = z0 + (z1 - z0) * t, h = open ? .04 : (y1 - y0) / n + .02; S.box(cx, y - h, cz, dx ? run + .02 : w, h, dx ? w : run + .02, p, { fine: open }) }
+      for (const s of [-1, 1]) {
+        S.bar(x0 + nx * W * s, y0 - .02, z0 + nz * W * s, x1 + nx * W * s, y1 - .02, z1 + nz * W * s, .05, p, { h: .26 })
+        if (rails & (s < 0 ? 1 : 2)) S.rail(x0 + nx * W * s, z0 + nz * W * s, x1 + nx * W * s, z1 + nz * W * s, y0, y1)
+      }
+      return S
+    },
+    // steps winding round a tank: from angle a0, turning by `turn`, between r0 and r1
+    winding(x, z, r0, r1, a0, turn, y0, y1) {
+      // (the angle as the world has it: a quarter turn of the piece turns it too)
+      helixes.push({ x: X(x, z), z: Z(x, z), r0, r1, a0: a0 - q * Math.PI / 2, turn, y0: y0 + oy, y1: y1 + oy })
+      const n = Math.round((y1 - y0) / .2), c = PAINT.steel, at = (a, r) => [x + Math.cos(a) * r, z + Math.sin(a) * r]
+      for (let k = 0; k < n; k++) { const a = a0 + turn * (k + .5) / n, y = y0 + (y1 - y0) * (k + 1) / n, i = at(a, r0), o = at(a, r1); S.bar(i[0], y - .02, i[1], o[0], y - .02, o[1], Math.abs(turn) * r1 / n * 1.05, c, { h: .04, fine: true }) }
+      const m = Math.max(6, Math.ceil(Math.abs(turn) * 5))
+      for (let k = 0; k < m; k++) {
+        const a = a0 + turn * k / m, e = a0 + turn * (k + 1) / m, ya = y0 + (y1 - y0) * k / m, ye = y0 + (y1 - y0) * (k + 1) / m
+        const o = at(a, r1), f = at(e, r1), i = at(a, r0)
+        S.bar(o[0], ya, o[1], f[0], ye, f[1], .05, c, { h: .24 }); S.rail(o[0], o[1], f[0], f[1], ya, ye); S.bar(i[0], ya - .5, i[1], o[0], ya - .02, o[1], .06, c, { fine: true })
+      }
+      return S
+    },
+    // a ladder up from y0 to y1. (x, z): where the climber's body is; (fx, fz): the way they face (a unit vector towards
+    // the rungs, .42 away); off: where they step off at the top (as far ahead). cage: hoops behind the back
+    ladder(x, z, fx, fz, y0, y1, { off = 1.15, cage = true } = {}) {
+      const rx = x + fx * .42, rz = z + fz * .42, sx = -fz * .24, sz = fx * .24, c = PAINT.rail
+      for (const s of [-1, 1]) S.bar(rx + sx * s, y0, rz + sz * s, rx + sx * s, y1 + 1.1, rz + sz * s, .055, c)
+      for (let y = y0 + .3; y < y1 + .02; y += .3) S.bar(rx - sx, y, rz - sz, rx + sx, y, rz + sz, .032, c, { fine: true })
+      if (cage && y1 - y0 > 5) {
+        const pt = k => { const a = (k / 4 - .5) * Math.PI * 1.1; return [rx - fx * (.36 + Math.cos(a) * .4) + sx / .24 * Math.sin(a) * .4, rz - fz * (.36 + Math.cos(a) * .4) + sz / .24 * Math.sin(a) * .4] }
+        const P5 = [0, 1, 2, 3, 4].map(pt)
+        for (let y = y0 + 2.5; y < y1 + 1.1; y += 1.4) for (let k = 0; k < 4; k++) S.bar(P5[k][0], y, P5[k][1], P5[k + 1][0], y, P5[k + 1][1], .03, c, { fine: true, h: .06 })
+        for (const [a, e] of P5.slice(1, 4)) S.bar(a, y0 + 2.5, e, a, y1 + 1.05, e, .03, c, { fine: true })
+      }
+      ladders.push({ x: X(x, z), z: Z(x, z), fx: DX(fx, fz), fz: DZ(fx, fz), y0: y0 + oy, y1: y1 + oy, tx: X(x + fx * off, z + fz * off), tz: Z(x + fx * off, z + fz * off) })
+      return S
+    },
+
+    // ----- light, steam and the rest -----
+    // a lamp: kind 'sodium' (orange), 'cold' (white), 'green' (old mercury), 'warm', 'red' (warning); k: how strong; body: its fitting
+    lamp(x, y, z, kind = 'sodium', k = 1, { body = true, dark = false } = {}) {
+      if (old && !dark) return S
+      lamps.push({ x: X(x, z), y: y + oy, z: Z(x, z), kind, k })
+      if (body && kind !== 'red') S.box(x, y + .06, z, .34, .1, .34, PAINT.dark, { fine: true })
+      return S
+    },
+    steam(x, y, z, k = 1, { rise = 2.4, size = 1.5, tint = 0 } = {}) { if (!old) steams.push({ x: X(x, z), y: y + oy, z: Z(x, z), k, rise, size, tint }); return S },
+    sign(text, x, y, z, w, h, a = 0, style = {}) { signs.push({ text, x: X(x, z), y: y + oy, z: Z(x, z), w, h, a: a + q * Math.PI / 2, ...style }); return S },
+    // something to do there: { id, label, r }
+    spot(id, x, y, z, label, r = 1.5, more = {}) { spots.push({ id, x: X(x, z), y: y + oy, z: Z(x, z), label, r, ...more }); return S },
+    // a pane of glass, its corners in order; a screen or a painted panel w by h, its middle at (x, y, z), turned a and leaning back by lean
+    glass(...pts) { panes.push(pts.map(([x, y, z]) => [X(x, z), y + oy, Z(x, z)])); return S },
+    screen(kind, x, y, z, w, h, a = 0, lean = 0) { screens.push({ kind, x: X(x, z), y: y + oy, z: Z(x, z), w, h, a: a + q * Math.PI / 2, lean }); return S },
+    person(x, y, z, a, pose = 'stand') { people.push({ x: X(x, z), y: y + oy, z: Z(x, z), a: a + q * Math.PI / 2, pose }); return S },
+    fan(x, y, z, r) { fans.push({ x: X(x, z), y: y + oy, z: Z(x, z), r, still: !!old }); return S },
+    fire(x, y, z, s) { flames.push({ x: X(x, z), y: y + oy, z: Z(x, z), s }); return S },
+    plant(kind, x, y, z, s = 1, more = {}) { plants.push({ kind, x: X(x, z), y: y + oy, z: Z(x, z), s, ...more }); return S },
+  }
+  return S
+}

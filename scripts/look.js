@@ -6,7 +6,7 @@
 //   bun scripts/look.js stop                  close the browser (it also closes itself when left alone for 20 minutes)
 // <place>: x,z in the map's units (north is -z, east +x; a unit is about 1.35 m), a name ("Borgå", "Haxvägen", "refinery"), a vehicle or building by
 // its kind ("buss", "depot": find lists them), a junction (K66 or n155). In a first-person place: x,z or x,y,z in its metres.
-// Indoors (--in home, --in simhall): a spot or room by name ("bed", "sauna", "Kupolen", "hall-lagoon": find lists them)
+// Indoors (--in home, --in simhall, --in raffinaderi): a spot or room by name ("bed", "sauna", "Kupolen", "hall-lagoon": find lists them)
 // or coordinates; --turn, --forward and the rest walk on from there, --up is the eyes' height over the floor, and
 // walls don't stop you. --in map goes out again.
 //   from    --dist 60 --heading 0 --pitch -30   that far back, facing the heading (compass degrees), looking down at it
@@ -14,7 +14,7 @@
 //           --up n       that much over the ground   --fov degrees   --around n   n pictures round it on one sheet
 //   moves   --turn --tilt (degrees)  --forward --right --rise (units), from the last picture
 //   world   --time morning|day|evening|night|cycle|0..1   --season summer|autumn|winter|spring|cycle
-//           --weather clear|partly|overcast|mist|rain|storm|snow|auto   --board main|lovisa   --in home|simhall|map
+//           --weather clear|partly|overcast|mist|rain|storm|snow|auto   --board main|lovisa   --in home|simhall|raffinaderi|map
 //           --built (every building and full fleets; stays until stop)   (all of these are kept until changed)
 //   picture --size 1280x800   --out shots/look   --name file   --wait seconds (more, before it)
 //           --quality high|low   --renderer webgl|webgpu   --software (no GPU)   (these reload the game)

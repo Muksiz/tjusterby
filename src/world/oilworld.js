@@ -1,0 +1,247 @@
+// Sköldvik's refinery from the inside: a first-person place (fpplaces.js), built when the player walks in through the main
+// gate and disposed of on the way out, while the map is unloaded. Always night. The plan is oilplan.js, how one walks and
+// climbs there oilwalk.js, its light oillight.js, its trucks oiltrucks.js; what is drawn is assets/oil/. 1 unit = 1 metre.
+import * as THREE from 'three/webgpu'
+import { createAir } from '../assets/oil/air.js'
+import { bakeModel, bufGeometry } from '../assets/oil/geometry.js'
+import { buildSky } from '../assets/oil/sky.js'
+import { buildGround, buildVista, createLand } from '../assets/oil/land.js'
+import { buildCars, buildFires, buildGlows, buildHalos, buildPoints, buildSteam } from '../assets/oil/glows.js'
+import { buildPlants } from '../assets/oil/plants.js'
+import { buildGlass, buildScreens, buildSigns } from '../assets/oil/panels.js'
+import { buildFans, lowTruck } from '../assets/oil/things.js'
+import { workerParts, WORKER_H } from '../assets/people/worker.js'
+import { lastbil } from '../assets/vehicles/tanker.js'
+import { merge } from './kit.js'
+import { BARS, FLARE_AT, GATE_AT, HARBOUR, LOTS, SEA, SHIP_AT, SPAWN, X, Z, buildSteps, ground, inside, whereAt, wooded } from './oilplan.js'
+import { lightSteps } from './oillight.js'
+import { BODY, createClimber, createEnv, grab, stepClimber } from './oilwalk.js'
+import { PARKED, TRUCK, createTrucks } from './oiltrucks.js'
+import { walkMatrices } from './scenewalk.js'
+
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v
+const LOOK = .0024, PITCH_MAX = 1.5
+export const OIL_FOV = 68
+const EXIT = '← Gå ut till Sköldvik', EXPOSURE = 1.12
+const SCALE = 1.35 // (a tanker of the map's in metres)
+// what the volume of lamplight covers: the site, the trestle, the jetty and the ship
+const LIT = { x0: -290, x1: 482, y0: -13, y1: 98, z0: -462, z1: 462 }
+const SAYS = {
+  coffee: ['<b>Automatkaffe</b> · Kokt klockan tre, någon gång i veckan', '<b>Automatkaffe</b> · Smakar svagt av nafta', '<b>Automatkaffe</b> · Oktantal 95'],
+  model: ['<b>Modellen</b> · Hela raffinaderiet i skala 1:400. Någon har ställt en älg vid cisternparken'],
+  ship: ['<b>Eagle S</b> · 229 meter råoljetanker. Landgången är uppdragen och ankaret saknas', '<b>Eagle S</b> · Ingen ombord vill tala om sjökablar'],
+}
+
+export async function buildOilWorld({ el, keys, lock = null, renderer = null, quality = 'high', reduce = false, winter = false, progress = () => {}, surroundings = null, onExit, onState, onSound }) {
+  const breathe = () => new Promise(r => typeof requestAnimationFrame === 'undefined' ? r() : setTimeout(r))
+  // a generator run a slice at a time
+  const run = async (it, slice = 40) => { let t = performance.now(), s = it.next(); while (!s.done) { if (performance.now() - t > slice) { await breathe(); t = performance.now() } s = it.next() } return s.value }
+  const low = quality === 'low', scene = new THREE.Scene(), throws = []
+  scene.background = new THREE.Color(0x05080f)
+  progress('Svetsar ihop rören…'); await breathe()
+  const { site, harbour, ship } = await run(buildSteps())
+  // the jetty and the ship have frames of their own
+  const quay = new THREE.Group(); quay.position.set(HARBOUR.x, 0, HARBOUR.z); quay.rotation.y = HARBOUR.a
+  const eagle = new THREE.Group(); eagle.position.set(SHIP_AT.x, SEA, SHIP_AT.z); eagle.rotation.y = SHIP_AT.turn; quay.add(eagle); scene.add(quay)
+  scene.updateMatrixWorld(true)
+  const v = new THREE.Vector3(), out = (list, o, turn) => list.map(q => { v.set(q.x, q.y, q.z).applyMatrix4(o.matrixWorld); return { ...q, x: v.x, y: v.y, z: v.z, ...(q.a === undefined ? {} : { a: q.a + turn }) } })
+  const both = k => [...site[k], ...out(harbour[k], quay, HARBOUR.a), ...out(ship[k], eagle, HARBOUR.a + SHIP_AT.turn)]
+  const lamps = both('lamps')
+
+  progress('Tänder tvåtusen lampor…'); await breathe()
+  const light = await run(lightSteps(lamps.map(l => l.kind === 'red' ? { ...l, k: l.k * .5 } : l), LIT, low ? [5.5, 4.5] : [3.5, 3]))
+  await breathe()
+  const air = createAir({ light, flares: FLARE_AT, low }), { u } = air
+  throws.push(air)
+  const sky = buildSky(air); scene.add(sky.dome)
+
+  // ----- the plant, piece by piece -----
+  progress('Reser destillationskolonnerna…')
+  const pieces = []
+  const piece = async (chunks, parent) => {
+    for (const c of chunks.values()) {
+      const p = { ball: null, main: null, fine: null, grate: null }
+      for (const k of ['main', 'fine', 'grate']) if (c[k].m) { const m = new THREE.Mesh(bufGeometry(c[k]), k === 'grate' ? air.grate : air.solid); m.matrixAutoUpdate = false; m.updateMatrix(); parent.add(m); p[k] = m; if (!p.ball) p.ball = m.geometry.boundingSphere.clone() }
+      if (p.ball) { parent.updateMatrixWorld(true); p.ball.applyMatrix4(parent.matrixWorld); pieces.push(p) }
+      c.main = c.fine = c.grate = null
+      if (pieces.length % 12 === 0) await breathe()
+    }
+  }
+  await piece(site.chunks, scene); await piece(harbour.chunks, quay); await piece(ship.chunks, eagle)
+
+  progress('Målar in Sköldvik i horisonten…'); await breathe()
+  const land = createLand(surroundings), far = new THREE.Group(); scene.add(far)
+  throws.push(buildGround(air, land, site, far)); await breathe()
+  const vista = buildVista(air, land, surroundings, far, { low }); await breathe()
+
+  progress('Låter naturen ta tillbaka sitt…'); await breathe()
+  const plants = buildPlants(air, site.plants, { low }); scene.add(plants.group); throws.push(plants)
+  scene.add(buildGlows(air, lamps, vista.lights), buildSteam(air, both('steams'), { low }), buildFires(air, site.flames, FLARE_AT), buildHalos(air, FLARE_AT))
+  const cars = buildCars(air, vista.streets, { low }); scene.add(cars.mesh)
+  const signs = buildSigns(air, both('signs')), screens = buildScreens(air, both('screens')); scene.add(signs.mesh, screens.mesh, buildGlass(air, both('panes'))); throws.push(signs, screens)
+  scene.add(buildFans(air, both('fans')))
+
+  progress('Väcker nattskiftet…'); await breathe()
+  { // the night shift, in one mesh
+    const parts = both('people').flatMap((p, i) => workerParts(i, p.pose).map(g => g.scale(1.8 / WORKER_H, 1.8 / WORKER_H, 1.8 / WORKER_H).rotateY(p.a).translate(p.x, p.y, p.z)))
+    if (parts.length) { const crew = new THREE.Mesh(bakeModel(new THREE.Mesh(merge(parts), new THREE.MeshBasicMaterial({ vertexColors: true })), { gloss: .15 }), air.solid); crew.matrixAutoUpdate = false; scene.add(crew) }
+  }
+  // Näste's tankers: the map's own model, a plain one from afar
+  const model = lastbil(0), tail = model.userData.trailer, cabGeo = bakeModel(model, { skip: o => o === tail }), tankGeo = bakeModel(tail), plain = lowTruck()
+  const rig = () => { const g = new THREE.Group(), cab = new THREE.Mesh(cabGeo, air.solid), tank = new THREE.Mesh(tankGeo, air.solid), cab1 = new THREE.Mesh(plain.cab, air.solid), tank1 = new THREE.Mesh(plain.tank, air.solid), a = new THREE.Group(), b = new THREE.Group(); a.add(cab, cab1); b.add(tank, tank1); a.scale.setScalar(SCALE); b.scale.setScalar(SCALE); g.add(a, b); scene.add(g); return { g, a, b, near: [cab, tank], far: [cab1, tank1] } }
+  const place = (r, x, z, h, th) => { r.a.position.set(x, 0, z); r.a.rotation.y = h; r.b.position.set(x + Math.cos(h) * TRUCK.kingpin, 0, z - Math.sin(h) * TRUCK.kingpin); r.b.rotation.y = th }
+  // (Hamnvägen as the map has it, up to the gate)
+  const streetIn = () => {
+    const r = surroundings?.roads.find(q => q.name === 'Hamnvägen'); if (!r) return undefined
+    let L = r.line.map(([x, z]) => [X(x), Z(z)]); if (Math.hypot(L[0][0] - GATE_AT.x, L[0][1] - GATE_AT.z) < Math.hypot(L.at(-1)[0] - GATE_AT.x, L.at(-1)[1] - GATE_AT.z)) L = L.reverse()
+    const o = []; let left = 190; for (let i = L.length - 1; i > 0 && left > 0; i--) { if (!o.length || Math.hypot(L[i][0] - o[0][0], L[i][1] - o[0][1]) > 24) { if (o.length) left -= Math.hypot(L[i][0] - o[0][0], L[i][1] - o[0][1]); o.unshift(L[i]) } }
+    const near = o.filter(p => p[0] < GATE_AT.x - 18); return near.length > 2 ? [...near, [GATE_AT.x - 12, GATE_AT.z]] : undefined
+  }
+  const trucks = createTrucks({ road: streetIn(), count: low ? 4 : 6 }), movers = trucks.list.map(rig)
+  const parked = PARKED.map(i => { const r = rig(), l = LOTS[i]; place(r, l.x, (l.z0 + l.z1) / 2, -Math.PI / 2, -Math.PI / 2); return r })
+  const beams = buildPoints(air, trucks.list.length * 4); scene.add(beams.mesh)
+  const arms = BARS.map(b => { const m = new THREE.Mesh(plain.arm, air.solid); m.position.set(b.x, 1, b.z + b.side * 5.2); m.rotation.order = 'YXZ'; m.rotation.y = b.side > 0 ? Math.PI : 0; scene.add(m); return m })
+
+  // ---------- the visitor ----------
+  const env = createEnv(site, ground), input = { f: 0, s: 0, run: false, jump: false, crouch: false }, spot2 = { x: 0, z: 0 }
+  // (nobody walks through a truck)
+  const pushes = env.push
+  env.push = (x, z, y, o, r = BODY.r) => { pushes(x, z, y, o, r); if (trucks.push(o.x, o.z, y, r, spot2)) pushes(spot2.x, spot2.z, y, o, r); return o }
+  const me = createClimber(SPAWN), exposure0 = renderer?.toneMappingExposure ?? 1
+  let sitting = null, saved = null, exiting = false, hintKey = '', drag = null, surge = 0, told = null, toldFor = 0, honked = 0, fineFar = low ? 75 : 135, rigFar = low ? 28 : 55, eased = 0
+  const eyes = new THREE.Vector3(), euler = new THREE.Euler(0, 0, 0, 'YXZ'), player = { x: 0, y: 0, z: 0 }
+  const captured = () => !!lock?.locked
+  const onDown = e => { if (e.button === 0 && !captured()) drag = { x: e.clientX, y: e.clientY } }, onUp = () => { drag = null }
+  const onMove = e => {
+    let dx, dy
+    if (captured()) { dx = e.movementX || 0; dy = e.movementY || 0 } else if (drag && e.buttons) { dx = e.clientX - drag.x; dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY } else return
+    me.yaw -= dx * LOOK; me.pitch = clamp(me.pitch - dy * LOOK, -PITCH_MAX, PITCH_MAX)
+  }
+  el.addEventListener('pointerdown', onDown)
+  const listens = [['pointerup', onUp], ['pointermove', onMove], ['blur', onUp]]
+  for (const [k, f] of listens) addEventListener(k, f)
+
+  const nearSpot = () => { let best = null, bd = 1e9; for (const s of site.spots) { const d = Math.hypot(me.x - s.x, me.z - s.z); if (d < s.r && Math.abs(me.y - s.y) < 1.6 && d < bd) { bd = d; best = s } } return best }
+  const ladder = () => me.on || me.move ? null : env.ladderAt(me.x, me.z, me.y)
+  function standUp() { if (!sitting) return false; sitting = null; if (saved) { Object.assign(me, saved); saved = null } say(true); return true }
+  function interact() {
+    if (exiting || me.move) return false
+    if (sitting) return standUp()
+    if (me.on) { me.slide = true; return true }
+    const s = nearSpot(), l = ladder()
+    if (l && !(s && s.id !== 'exit')) { grab(me, l); onSound?.('rung'); say(true); return true }
+    if (!s) return false
+    if (s.id === 'exit') { exiting = true; onExit?.() }
+    else if (s.id === 'seat') { saved = { x: me.x, y: me.y, z: me.z }; sitting = s; me.yaw = s.yaw + CONTROL_TURN; me.pitch = s.pitch; say(true) }
+    else if (s.id === 'flare') { surge = 9; onSound?.('flareUp'); told = '<b>Facklorna</b> · Så där gör man inte. Men snyggt blev det'; toldFor = 6 }
+    else { const t = SAYS[s.id]; if (t) { told = t[Math.floor(Math.random() * t.length)]; toldFor = 7; if (s.id === 'coffee') onSound?.('coffee') } }
+    say(true)
+    return true
+  }
+  function say(force = false) {
+    const s = sitting ? null : nearSpot(), l = ladder(), here = whereAt(me.x, me.z, me.y), high = me.y > 9 ? Math.round(me.y) : 0
+    const key = `${sitting?.id ?? ''}|${s?.id ?? ''}|${l?.end ?? ''}|${me.on ? 1 : 0}|${here}|${high}|${told ?? ''}`
+    if (!force && key === hintKey) return
+    hintKey = key
+    const climb = l && !(s && s.id !== 'exit')
+    onState?.({
+      sitting: sitting?.id ?? null, exit: EXIT,
+      prompt: sitting ? 'Res dig' : climb ? l.end === 'foot' ? 'Klättra upp' : 'Klättra ner' : s?.label ?? null, promptId: sitting ? 'stand' : climb ? 'ladder' : s?.id ?? null,
+      hint: told ?? (sitting ? '<b>Skiftledarens plats</b> · Musen: se dig omkring · E: res dig' : me.on ? '<b>Stegen</b> · W: upp · S: ner · Shift: fortare · Mellanslag: glid ner' : `<b>${here}</b>${high ? ` · ${high} meter upp` : ''}`),
+    })
+  }
+  const CONTROL_TURN = 0
+
+  // ---------- a frame ----------
+  function update(clock, dt, camera, conditions = {}) {
+    const k = keys.held
+    input.f = (k.has('fwd') ? 1 : 0) - (k.has('back') ? 1 : 0); input.s = (k.has('right') ? 1 : 0) - (k.has('left') ? 1 : 0); input.run = !!keys.fast; input.jump = !!keys.jump; input.crouch = !!keys.crouch
+    let bob = 0
+    if (sitting) eyes.lerp(v.set(...(sitting.at ?? [me.x, me.y + 1.3, me.z])), Math.min(1, dt * 5))
+    else {
+      const ev = stepClimber(me, input, dt, env), high = me.y > ground(me.x, me.z) + .4
+      if (ev === 'step') onSound?.(high ? 'grating' : wooded(me.x, me.z) ? 'grass' : 'step'); else if (ev === 'rung' || ev === 'top' || ev === 'foot') onSound?.('rung'); else if (ev === 'land') onSound?.(high ? 'grating' : 'step')
+      // (a truck that comes up from behind nudges one aside)
+      if (!me.on && !me.move && trucks.push(me.x, me.z, me.y, BODY.r, spot2)) { env.push(spot2.x, spot2.z, me.y, spot2); const h = env.floorAt(spot2.x, spot2.z, me.y); if (h > -5 && Math.abs(h - me.y) < .7) { me.x = spot2.x; me.z = spot2.z } }
+      if (me.x < GATE_AT.x - 5 && me.y > -3 && !exiting) { exiting = true; onExit?.() }
+      if (!reduce && !me.legs.up && !me.on) bob = Math.abs(Math.sin(me.stride / 1.55 * Math.PI)) * .022
+      eyes.set(me.x, me.y + BODY.eye + me.lift + (me.smooth ?? 0) + bob, me.z)
+    }
+    camera.position.copy(eyes)
+    euler.set(me.pitch, me.yaw, 0); camera.quaternion.setFromEuler(euler)
+    camera.near = .08; camera.far = 9000; camera.updateProjectionMatrix(); camera.updateMatrixWorld()
+    u.px.value = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(200, el.clientHeight || 800)
+    u.time.value = reduce ? clock * .4 : clock
+    u.winter.value = conditions.winterK ?? (winter ? 1 : 0)
+    const rain = conditions.weather?.rain ?? 0; u.wet.value += (.7 + Math.min(1, rain) * .3 - u.wet.value) * Math.min(1, dt)
+    // the flares burn unevenly, each in its own time, and higher when somebody has pressed the button
+    surge = Math.max(0, surge - dt); eased += ((surge > 0 ? 1 : 0) - eased) * Math.min(1, dt * (surge > 0 ? 2.5 : .8))
+    const t = clock, calm = reduce ? .25 : 1
+    for (let i = 0; i < 2; i++) u.fire[i].value = (.95 + calm * (.09 * Math.sin(t * 2.3 + i * 4) + .07 * Math.sin(t * 5.1 + i) + .05 * Math.sin(t * 11.7 + i * 2)) + (i ? .15 : 0) * Math.sin(t * .13)) * (1 + eased * 1.5)
+    if (toldFor > 0 && (toldFor -= dt) <= 0) told = null
+
+    // the trucks
+    player.x = me.x; player.y = me.y; player.z = me.z
+    trucks.update(dt, player)
+    trucks.list.forEach((q, i) => {
+      const r = movers[i], on = !q.out; r.g.visible = on
+      const c = Math.cos(q.h), s = Math.sin(q.h), ct = Math.cos(q.th), st = Math.sin(q.th)
+      if (on) { place(r, q.x, q.z, q.h, q.th); lod(r, q.x, q.z) }
+      for (const e of [0, 1]) {
+        const w = e ? 1.05 : -1.05, front = (eyes.x - q.x) * c - (eyes.z - q.z) * s
+        beams.set(i * 4 + e, q.x + c * 9.35 + s * w, 1.05, q.z - s * 9.35 + c * w, on && front > 6 && !q.loading ? 2.1 : 0, 1.5, 1.4, 1.2)
+        beams.set(i * 4 + 2 + e, q.tx - ct * 2.2 + st * w, 1.1, q.tz + st * 2.2 + ct * w, on && front < 0 ? 1 : 0, q.brake || q.loading ? 2.4 : .9, .05, .03)
+      }
+      if (q.honk > 2.5 && clock - honked > 6) { honked = clock; onSound?.('truckHorn') }
+    })
+    beams.send()
+    parked.forEach((r, i) => lod(r, LOTS[PARKED[i]].x, LOTS[PARKED[i]].z0 + 12))
+    arms.forEach((m, i) => { m.rotation.x = -trucks.bars[i] * 1.35 })
+
+    for (const p of pieces) { const d = p.ball.center.distanceTo(eyes) - p.ball.radius; if (p.fine) p.fine.visible = d < fineFar; if (p.grate) p.grate.visible = d < 700 }
+    plants.update(eyes, u.winter.value); cars.update(dt, eyes, land.y); sky.follow(eyes)
+    // (the eye gets used to the lit rooms)
+    if (renderer) renderer.toneMappingExposure = exposure0 * EXPOSURE
+    walkMatrices(scene)
+    say()
+  }
+  function lod(r, x, z) { const near = Math.hypot(x - eyes.x, z - eyes.z) < rigFar; r.near[0].visible = r.near[1].visible = near; r.far[0].visible = r.far[1].visible = !near }
+
+  const scape = { sea: 0, forest: 0, field: 0, road: 0, dc: 0, near: 1, pan: {}, inside: 0, plant: 0, flare: 0, hiss: 0, rain: 0, thunder: 0, autumn: 0 }
+  function hear(eye, { weather = null } = {}) {
+    let f = 0, h = 0
+    for (const a of FLARE_AT) f = Math.max(f, 1 / (1 + (Math.hypot(a.x - eye.x, a.z - eye.z, (a.y - eye.y) * .8) / 55) ** 2))
+    for (const s of site.steams) { const d2 = (s.x - eye.x) ** 2 + (s.y - eye.y) ** 2 + (s.z - eye.z) ** 2; if (d2 < 400) h = Math.max(h, 1 / (1 + d2 / 14)) }
+    const here = whereAt(eye.x, eye.z, eye.y - 1.6), room = /Kontroll/.test(here), old = here === 'Gamla delen'
+    let near = 0; for (const c of UNIT_AT) near = Math.max(near, 1 / (1 + (Math.max(0, Math.hypot(c[0] - eye.x, c[1] - eye.z) - 22) / 45) ** 2))
+    scape.inside = room ? 1 : 0; scape.plant = room ? .22 : .25 + near * .75; scape.flare = (f + eased * .6) * (room ? .3 : 1); scape.hiss = room ? 0 : h
+    scape.sea = room ? 0 : clamp((eye.x - 230) / 130, 0, 1); scape.forest = room ? 0 : old ? .7 : wooded(eye.x, eye.z) ? .55 : .12; scape.rain = (weather?.rain ?? 0) * (room ? .25 : 1); scape.thunder = weather?.thunder ?? 0
+    return scape
+  }
+  const UNIT_AT = site.steams.length ? [...site.chunks.keys()].filter(k => /^unit\d+$/.test(k)).map(k => { const p = pieces[[...site.chunks.keys()].indexOf(k)]; return p ? [p.ball.center.x, p.ball.center.z] : [0, 0] }) : []
+
+  function dispose() {
+    el.removeEventListener('pointerdown', onDown)
+    for (const [k, f] of listens) removeEventListener(k, f)
+    for (const t of throws) t.dispose?.()
+    const geos = new Set([cabGeo, tankGeo, plain.cab, plain.tank, plain.arm]), mats = new Set()
+    scene.traverse(o => { if (o.geometry) geos.add(o.geometry); if (o.material) mats.add(o.material) })
+    for (const g of geos) g.dispose()
+    for (const m of mats) m.dispose()
+    if (renderer) renderer.toneMappingExposure = exposure0
+    scene.clear()
+  }
+  // (a seat's place is given in the building's frame)
+  for (const s of site.spots) if (s.sit) s.at = [s.x + (s.sit[0] - 10.7), s.y + 1.25, s.z + (s.sit[2] + 1.1)]
+  say(true)
+  return {
+    scene, fov: OIL_FOV, update, hear, interact, standUp, leave() {},
+    setQuality(q) { fineFar = q === 'low' ? 75 : 135; rigFar = q === 'low' ? 28 : 55 },
+    setBudget(b) { fineFar = b.shadowSize < 4096 || low ? 75 : 135 },
+    get sitting() { return sitting?.id ?? null },
+    look(x, z, yaw = me.yaw, pitch = me.pitch, y = 0) { sitting = null; saved = null; const h = env.floorAt(x, z, Math.max(y + .3, inside(x, z) ? ground(x, z) : y)); Object.assign(me, createClimber({ x, z, y: Number.isFinite(h) && h > -20 ? h : y, yaw, pitch })); me.smooth = 0 },
+    sit(id) { if (nearSpot()?.id === id) interact() },
+    state: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, sitting: sitting?.id ?? null, climbing: !!me.on, room: whereAt(me.x, me.z, me.y), houses: vista.houses ?? 0, trees: vista.trees ?? 0, trucks: trucks.list.filter(t => !t.out).length }),
+    dispose,
+  }
+}
