@@ -1,6 +1,6 @@
 // The bathroom and the sauna (issues #416, #425), added to the interior's lists (interior.js).
 import * as THREE from 'three/webgpu'
-import { bevel, cloth, drum, frame, leaf, orb, piece, pillow, pipe, ring, rod, slab, soft, turned } from './pieces.js'
+import { bevel, cloth, drum, leaf, orb, piece, pillow, pipe, ring, rod, slab, soft, turned } from './pieces.js'
 import { fern, herb } from './greenery.js'
 import { HOME_LAYOUT } from '../../world/homeplan.js'
 import { rng } from '../../world/geo.js'
@@ -32,9 +32,10 @@ export function furnishWetRooms(o) {
   add(drum(.188, .19, .016, 40), 0xfbfaf6, { x: tx, y: F + .42, z: wall - .185, sz: 1.2, rx: -HALF + .16 }, 'plain', gloss)
   add(drum(.055, .055, .002, 20), 0xa9c8cf, { x: tx, y: F + .232, z: wall - .39 }, 'plain', { rough: .04 })
   // paper on its holder, a spare tower, a brush
-  const px = -1.7, pz = wall - .5
-  add(rod([-1.49, F + .68, pz], [-1.62, F + .68, pz], .007, 10), CHROME, {}, 'brushed'); add(rod([-1.56, F + .68, pz - .075], [-1.56, F + .68, pz + .075], .006, 10), CHROME, {}, 'brushed')
-  add(new THREE.CylinderGeometry(.052, .052, .1, 24).rotateX(HALF), 0xfaf8f2, { x: -1.56, y: F + .655, z: pz }, 'plaster'); add(slab(.002, .1, .098), 0xfaf8f2, { x: -1.612, y: F + .56, z: pz }, 'plaster')
+  // (on the wall behind, within reach beside the seat)
+  const px = -1.7, hy = F + .68, hz2 = wall - .085
+  add(drum(.02, .02, .008, 18).rotateX(-HALF), CHROME, { x: px + .075, y: hy, z: wall }, 'brushed'); add(pipe([[px + .075, hy, wall], [px + .075, hy, hz2 + .012], [px + .066, hy, hz2], [px - .065, hy, hz2]], .006, 20, 8), CHROME, {}, 'brushed')
+  add(new THREE.CylinderGeometry(.052, .052, .1, 28).rotateZ(HALF), 0xfaf8f2, { x: px, y: hy - .014, z: hz2 }, 'plaster'); add(new THREE.CylinderGeometry(.018, .018, .102, 16).rotateZ(HALF), 0xb79f7e, { x: px, y: hy - .014, z: hz2 }, 'rough'); add(slab(.098, .1, .002), 0xfaf8f2, { x: px, y: hy - .114, z: hz2 - .051 }, 'plaster')
   for (let i = 0; i < 3; i++) add(turned([[.02, 0], [.052, 0], [.054, .006], [.054, .094], [.052, .1], [.02, .1]], 22), 0xfaf8f2, { x: px + .02, y: F + .012 + i * .101, z: wall - .1 }, 'plaster')
   add(turned([[0, 0], [.045, 0], [.05, .1], [.04, .11], [.012, .115], [.006, .32], [0, .33]], 18), 0x3b4246, { x: tx + .3, y: F + .012, z: wall - .1 }, 'plain', { rough: .4 })
 
@@ -82,13 +83,23 @@ export function furnishWetRooms(o) {
   }
   for (let i = 0; i < 3; i++) add(soft(w - .1, .075, .02, .008, 1), CEDAR, { x: cx, y: F + 1.2 + i * .11, z: -5.52 + i * .012 }, 'wood'); for (const x of [-4.1, -3, -1.95]) add(bevel(.04, .36, .03), CEDAR, { x, y: F + 1.18, z: -5.55 }, 'wood')
   o.lit(slab(w - .2, .012, .014), 0xffb357, { x: cx, y: F + .845, z: -4.86 })
-  // the stove: a cage of steel bars filled with stones, a rail round it
-  const { x: kx, z: kz } = sauna.kiuas
-  add(soft(.44, .4, .44, .02), 0x3a3d40, { x: kx, y: F + .06, z: kz }, 'sheet', { rough: .5 }); for (const a of [-1, 1]) for (const b of [-1, 1]) add(drum(.018, .018, .08, 8), IRON, { x: kx + a * .17, y: F, z: kz + b * .17 })
-  for (const y of [.47, .6, .74]) o.parts.push(...frame(.47, .47, .012, .012, 0x4a4e52, { x: kx, y: F + y, z: kz, rx: HALF }, 'brushed', { rough: .45 }))
-  for (let i = -5; i <= 5; i++) for (const s of [-1, 1]) { add(rod([kx + i * .044, F + .44, kz + s * .23], [kx + i * .044, F + .76, kz + s * .23], .0045, 6), 0x4a4e52, {}, 'brushed', { rough: .45 }); add(rod([kx + s * .23, F + .44, kz + i * .044], [kx + s * .23, F + .76, kz + i * .044], .0045, 6), 0x4a4e52, {}, 'brushed', { rough: .45 }) }
-  for (let k = 2; k < 6; k++) for (let i = k < 4 ? 8 : 0; i < 16; i++) { const a = i * 2.4 + k, q = .052 * Math.sqrt(i + .3) * (k === 5 ? .75 : 1), s = r.range(.8, 1.2); add(orb(.046, 1), [0x565b60, 0x44484c, 0x6a6c6c][(i + k) % 3], { x: kx + Math.cos(a) * q, y: F + .48 + k * .062, z: kz + Math.sin(a) * q, sx: s, sy: s * .72, sz: s * 1.1, ry: a, rz: r.range(-.5, .5) }, 'stone') }
-  o.lit(slab(.36, .01, .36), 0xff5a1f, { x: kx, y: F + .63, z: kz })
+  // the stove, a Harvia Cilindro: a tall round cage of polished steel, full of stones to above its brim, a rail round it
+  const { x: kx, z: kz } = sauna.kiuas, R = .185, H = .84, steel = { rough: .3 }
+  add(turned([[0, 0], [R + .012, 0], [R + .012, .045], [R - .01, .05], [R - .01, .085], [0, .085]], 40), CHROME, { x: kx, y: F, z: kz }, 'brushed', steel)
+  add(drum(R - .055, R - .055, H - .12, 20), 0x232527, { x: kx, y: F + .08, z: kz }, 'stone')
+  for (let i = 0; i < 30; i++) { const a = i * Math.PI / 15; add(bevel(.0045, H - .12, .0045, .001), CHROME, { x: kx + Math.cos(a) * R, y: F + .06, z: kz + Math.sin(a) * R, ry: -a }, 'brushed', steel) }
+  for (let i = 0; i < 7; i++) add(new THREE.CylinderGeometry(R + .003, R + .003, .012, 44, 1, true), CHROME, { x: kx, y: F + .1 + i * .102, z: kz }, 'brushed', steel)
+  // (the band at the top is solid, its name cut out of it: strokes of dark, towards the room)
+  for (const q of [R + .005, R - .006]) add(new THREE.CylinderGeometry(q, q, .085, 48, 1, true), 0xe2e6e8, { x: kx, y: F + H - .042, z: kz }, 'brushed', { rough: .16 }); add(ring(R, .006, 48, 8), 0xe2e6e8, { x: kx, y: F + H, z: kz }, 'brushed', { rough: .16 })
+  const GLYPHS = { H: [[0, 0, 0, 1], [1, 0, 1, 1], [0, .5, 1, .5]], A: [[0, 0, .5, 1], [1, 0, .5, 1], [.22, .38, .78, .38]], R: [[0, 0, 0, 1], [0, 1, .8, 1], [.8, 1, .8, .5], [.8, .5, 0, .5], [.35, .5, 1, 0]], V: [[0, 1, .5, 0], [1, 1, .5, 0]], I: [[.5, 0, .5, 1]] }
+  for (const [n, ch] of [...'HARVIA'].entries()) for (const [x0, y0, x1, y1] of GLYPHS[ch]) {
+    // (round the band: letters 24 mm wide, read from the door)
+    const on = (u, v) => { const a = .32 - ((n - 2.5) * .034 + (u - .5) * .023) / R; return [kx + Math.cos(a) * (R + .006), F + H - .062 + v * .038, kz + Math.sin(a) * (R + .006)] }
+    add(rod(on(x0, y0), on(x1, y1), .0026, 5), 0x17191a)
+  }
+  const stone = (x, y, z, q, i) => add(orb(q, 1), [0x565b60, 0x44484c, 0x6a6c6c, 0x7a7770][i % 4], { x, y, z, sx: r.range(.8, 1.2), sy: r.range(.62, .9), sz: r.range(.8, 1.2), ry: r.range(0, 6), rz: r.range(-.6, .6) }, 'stone')
+  for (let k = 0; k < 11; k++) for (let i = 0; i < 13; i++) { const a = (i + (k % 2) / 2) * Math.PI / 6.5; stone(kx + Math.cos(a) * (R - .036), F + .1 + k * .064 + r.range(-.008, .008), kz + Math.sin(a) * (R - .036), .04, i * 7 + k) }
+  for (let i = 0; i < 30; i++) { const a = i * 2.4, q = .0245 * Math.sqrt(i); stone(kx + Math.cos(a) * q, F + H - .03 + .075 * (1 - (q / R) ** 2), kz + Math.sin(a) * q, .045, i * 5) }
   for (const s of [0, 1]) { const at = s ? { x: kx + .36, z: kz + .02 } : { x: kx + .02, z: kz + .34 }; add(soft(s ? .035 : .74, .05, s ? .72 : .035, .012), ASPEN, { ...at, y: F + .74 }, 'wood') }
   for (const [x, z] of [[kx + .36, kz + .34], [kx + .36, kz - .3]]) add(bevel(.045, .79, .045, .008), 0xc99a62, { x, y: F + .01, z }, 'wood')
   // a coopered bucket with its ladle, a whisk of birch twigs, the thermometer, a cushion and a lantern shade

@@ -2,14 +2,16 @@
 // apple trees, the porch swing, the open garage with its workshop, the lawn's grass and the dog. Built from the home's
 // modelling kit (pieces.js); what follows the seasons is kept in meshes of its own.
 import * as THREE from 'three/webgpu'
-import { attribute, cameraPosition, cameraViewMatrix, float, Fn, mix, normalViewGeometry, positionLocal, positionWorld, renderGroup, sin, smoothstep, texture, uniform, vec2, vec3, vec4, vertexStage } from 'three/tsl'
+import { attribute, cameraPosition, cameraViewMatrix, float, Fn, mix, normalViewGeometry, positionLocal, positionWorld, renderGroup, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4, vertexStage } from 'three/tsl'
 import { contactShadows, buildShowers, outdoorFinish } from './finish.js'
 import { cut, fern, herb, set } from './greenery.js'
 import { bevel, cloth, drum, Foliage, join, leaf, orb, piece, pillow, pipe, pot, ring, rod, slab, soft, spread, startPieces, turned, within } from './pieces.js'
 import { createSurfaces } from './surfaces.js'
+import { createHomeDog } from './dog.js'
+import { buildSpa, buildSpaWater } from './spa.js'
 import { vimpel } from '../buildings/vimpel.js'
-import { HOME_LAYOUT } from '../../world/homeplan.js'
-import { box, cyl, cone, gable } from '../../world/kit.js'
+import { BARREL, HOME_LAYOUT } from '../../world/homeplan.js'
+import { box, cone, cyl, gable } from '../../world/kit.js'
 import { rng } from '../../world/geo.js'
 
 const HALF = Math.PI / 2, TAU = Math.PI * 2
@@ -19,20 +21,20 @@ const LEAF_A = 0x55853f, LEAF_B = 0x6f9f4c, LEAF_DARK = 0x3b6a35
 const RED = 0xcc332a, GOLD = 0xeeb83b, PINK = 0xe07b8e, SAGE = 0x6d8c72, CREAM = 0xefe7d4, TERRA = 0xc66947, POT = 0xc0704a
 const STEEL = 0xb9c1c7, IRON = 0x34383c, ZINC = 0xa9b6b4, BRASS = 0xcfa456
 
-const YARD = { x: 0, z: -2.75, w: 27, d: 29.5 }
+const YARD = { x: 0, z: -5.75, w: 27, d: 35.5 }
 const STONES = [
   [0, -9.2], [-.8, -10.1], [-1.9, -10.8], [-3.4, -11.4], [-4.8, -12.2], [-5.8, -13.0],
-  [1.2, -9.8], [2.6, -10.6], [4.0, -11.4], [5.1, -12.0], [-1.5, 8.55], [-1.5, 9.2], [-1.5, 9.9], [-1.5, 10.6],
+  [1.2, -9.8], [2.6, -10.6], [4.0, -11.4], [5.1, -12.0], [.05, -11.1], [-.05, -12.1], [.05, -13.1], [-.03, -14.1], [.1, -15.1], [.2, -16.1], [.28, -17.0], [-1.5, 8.55], [-1.5, 9.2], [-1.5, 9.9], [-1.5, 10.6],
 ]
 const BUSHES = [
   [-11.8, -10.2], [-11.8, -6.2], [-11.8, -2.8], [-11.8, 1.5], [-11.8, 6.2],
-  [-4.8, -16.1], [-1.2, -16.1], [2.8, -16.1], [7.2, -16.1], [11.6, -15.6], [11.8, -11.4], [11.8, -4.4],
+  [-11.8, -18.4], [-11.6, -21.6], [-8.6, -22.1], [-5.4, -22.1], [6.6, -22.1], [9.6, -22.1], [11.8, -20.4], [11.8, -11.4], [11.8, -4.4],
 ]
 
 // ---------- the lawn ----------
 // Where grass grows (0..1) at (x, z): not under the houses, the paths, the beds, the drive
 export function lawnAt(x, z) {
-  const { frontDeck, backDeck, garage, greenhouse, beds, trees, fence } = HOME_LAYOUT
+  const { frontDeck, backDeck, garage, greenhouse, beds, trees, fence, spa } = HOME_LAYOUT
   let k = 1
   const keep = d => { k = Math.min(k, Math.max(0, Math.min(1, d / .16))) }
   const rect = (x0, x1, z0, z1) => keep(Math.max(x0 - x, x - x1, z0 - z, z - z1))
@@ -40,6 +42,7 @@ export function lawnAt(x, z) {
   rect(-2.95, .15, 7.5, 8.35); rect(-1.85, 1.85, -8.95, -8.1)
   rect(garage.x0 - .62, garage.x1 + .1, garage.z0 - .1, 13)
   rect(greenhouse.x0 - .1, greenhouse.x1 + .1, greenhouse.z0 - .1, greenhouse.z1 + .1)
+  rect(spa.x0 - .06, spa.x1 + .06, spa.z0 - .06, spa.z1 + .06)
   for (const b of beds) rect(b.x - b.w / 2 - .05, b.x + b.w / 2 + .05, b.z - b.d / 2 - .05, b.z + b.d / 2 + .05)
   for (const [a, b] of STONES) keep(Math.hypot((x - a) / 1.12, z - b) - .4)
   for (const t of trees) keep(Math.hypot(x - t.x, z - t.z) - .34)
@@ -48,7 +51,7 @@ export function lawnAt(x, z) {
 }
 function buildLawn(S, low, reduce) {
   // the mask, a decimetre a texel: red where grass grows, green how lush it is there
-  const w = 270, d = 295, data = new Uint8Array(w * d * 4), r = rng(77)
+  const w = 270, d = 355, data = new Uint8Array(w * d * 4), r = rng(77)
   const waves = Array.from({ length: 7 }, () => [r.range(.2, 1.3), r.range(-1.1, 1.1), r.range(0, 6)])
   for (let j = 0, i = 0; j < d; j++) for (let k = 0; k < w; k++, i += 4) {
     const x = YARD.x - YARD.w / 2 + (k + .5) * .1, z = YARD.z - YARD.d / 2 + (j + .5) * .1
@@ -381,8 +384,8 @@ function buildPlanting(add, crops, leaves, blooms, fruit, blossom, litter, r) {
   }
   // daisies, campion and lupins under the back fence, down the sides
   for (let i = 0; i < 330; i++) {
-    const back = i < 230, x = back ? r.range(-12.3, 12.3) : -12.55 + r.range(0, .5), z = back ? fence.z0 + .35 + r() ** 1.5 * .95 : r.range(-15, 8.6), h = r.range(.2, .58), a = r.range(0, TAU), top = [x + Math.cos(a) * .05, h, z + Math.sin(a) * .05]
-    if (x < -10.2 && z < -15) continue
+    const back = i < 230, x = back ? r.range(-12.3, 12.3) : -12.55 + r.range(0, .5), z = back ? fence.z0 + .35 + r() ** 1.5 * .95 : r.range(-21.5, 8.6), h = r.range(.2, .58), a = r.range(0, TAU), top = [x + Math.cos(a) * .05, h, z + Math.sin(a) * .05]
+    if (x < -10.2 && Math.abs(z + 15.8) < 1) continue
     crops.push(piece(rod([x, 0, z], top, .0035, 4), LEAF_DARK, {}, 'leaf')); for (let k = 0; k < 5; k++) { const b = k * 2.4 + a; leaves.add(x, h * k / 7, z, Math.cos(b) * .7, .7, Math.sin(b) * .7, .17, .022, k % 2 ? LEAF_A : LEAF_B, 1, 0, 1, .2) }
     if (i % 9 === 0) for (let k = 0; k < 30; k++) { const t = k / 30, b = k * 2.4; blooms.add(x, h + t * .28, z, Math.cos(b) * .85, .4, Math.sin(b) * .85, .042 * (1.1 - t * .7), .03, i % 2 ? 0x7b6cc4 : 0xc77bb4, .8 + t * .3, Math.cos(b) * .6, .5, Math.sin(b) * .6) } else blossomAt(blooms, ...top, i % 3 ? .042 : .034, i % 3 ? 0xfffaf0 : PINK, r, i % 3 ? 11 : 5, .9, .35)
   }
@@ -401,8 +404,19 @@ function buildPatio(add, glow, crops, leaves, blooms, plantLeaves, plantParts, r
     for (const s of [-1, 1]) { add(bevel(.045, .43, .045), WOOD_DARK, { x: x - face * .22, y, z: tz + s * .24 }, 'rough'); add(bevel(.045, .64, .045), WOOD_DARK, { x: x + face * .22, y, z: tz + s * .24 }, 'rough'); add(bevel(.54, .03, .07), WOOD_WARM, { x: x - face * .02, y: y + .63, z: tz + s * .25 }, 'rough') }
     add(pillow(.44, .44, .09, 10, .04), face > 0 ? SAGE : TERRA, { x: x + face * .01, y: y + .43, z: tz }, 'weave')
   }
-  // the rain barrel under its downpipe, the compost in the corner
-  add(turned([[0, 0], [.27, 0], [.315, .28], [.325, .45], [.315, .62], [.28, .88], [.262, .88], [.29, .6], [.24, .8], [0, .8]], 26), 0x8b6848, { x: -5.25, z: -5.4 }, 'rough', { grain: 'y' }); for (const [q, h] of [[.304, .16], [.329, .45], [.304, .72]]) add(ring(q, .009, 36, 6), IRON, { x: -5.25, y: h, z: -5.4 }, 'sheet'); add(drum(.262, .262, .003, 26), 0x4c6a70, { x: -5.25, y: .8, z: -5.4 }, 'plain', { rough: .03, metal: .4 }); add(pipe([[-5.25, .14, -5.71], [-5.25, .14, -5.78], [-5.25, .1, -5.8]], .012, 8, 8), BRASS, {}, 'brushed')
+  // the rain barrel, half an oak cask, open under the spout of the gutter (architecture.js), a tap at its foot
+  {
+    const { x: bx, z: bz, r: R, top } = BARREL, n = 22, bulge = t => R * (.86 + .14 * Math.sin((.18 + t * .7) * Math.PI))
+    for (let i = 0; i < n; i++) {
+      const a = i * TAU / n, w = TAU / n * .97, stave = cloth(3, 5, (u, v) => { const q = bulge(v), b = a + (u - .5) * w; return [bx + Math.cos(b) * q, v * top, bz + Math.sin(b) * q] })
+      add(stave, [0x8b6848, 0x7d5c3f, 0x96724f][i * 5 % 3], {}, 'rough', { grain: 'y' })
+      add(cloth(3, 3, (u, v) => { const q = bulge(1) - .028, b = a - (u - .5) * w; return [bx + Math.cos(b) * q, top - v * .16, bz + Math.sin(b) * q] }), 0x5d452f, {}, 'rough', { grain: 'y' })
+    }
+    add(new THREE.RingGeometry(bulge(1) - .029, bulge(1), 44).rotateX(-HALF), 0x9a7752, { x: bx, y: top, z: bz }, 'rough')
+    for (const t of [.12, .5, .88]) add(new THREE.CylinderGeometry(bulge(t) + .004, bulge(t) + .004, .035, 44, 1, true), IRON, { x: bx, y: t * top, z: bz }, 'sheet')
+    add(pipe([[bx, .13, bz - R], [bx, .13, bz - R - .07], [bx, .09, bz - R - .09]], .012, 8, 8), BRASS, {}, 'brushed')
+  }
+  // the compost by the fence
   for (let k = 0; k < 6; k++) for (const s of [-1, 1]) { add(bevel(1.1, .1, .025), GREY_WOOD, { x: -11.9, y: .02 + k * .135, z: -15.8 + s * .53 }, 'rough'); add(bevel(.025, .1, 1.1), GREY_WOOD, { x: -11.9 + s * .53, y: .08 + k * .135, z: -15.8 }, 'rough') } add(new THREE.SphereGeometry(.62, 14, 6, 0, TAU, 0, HALF).scale(.8, .5, .8), 0x5a4330, { x: -11.9, y: .42, z: -15.8 }, 'soil', { relief: 2 })
   // posts and the festoon between them
   for (const x of [-4.5, 4.5]) add(bevel(.08, 2.56, .08, .01), WOOD_DARK, { x, y, z: -8.1 }, 'rough')
@@ -460,119 +474,32 @@ function buildSwing(S) {
   return { root, pivot }
 }
 
-// Detailed articulated golden-amber Nordic farm dog for the fenced backyard!
-export function createHomeDog(S = createSurfaces({ size: 16 })) {
-  const root = new THREE.Group()
-  root.name = 'home-dog'
-  const coat = 0xcf9148, coatDark = 0xab6c2b, cream = 0xefe0c0, nose = 0x1e1915, collar = 0xc73228, tag = 0xe8c456
-  const mat = S.both(true)
-  // short thick fur, and what isn't
-  const fur = (geo, color, xf) => piece(geo, color, xf, 'wool', { relief: .55, scale: .45 })
-  const bare = (geo, color, xf, rough = .3, metal = 0) => piece(geo, color, xf, 'plain', { rough, metal })
-
-  // Torso, chest fluff, collar & gold tag
-  const torsoMesh = new THREE.Mesh(join([
-    fur(orb(.19, 3), coat, { y: .46, z: -.025, sx: .95, sy: .91, sz: 2.03 }),
-    fur(orb(.16, 3), coatDark, { y: .405, z: -.206, sz: 1.08 }),
-    fur(orb(.128, 3), cream, { y: .356, z: .065, sy: .74, sz: 1.88 }),
-    fur(orb(0.18, 3), cream, { y: 0.44, z: 0.24 }), // fluffy chest
-    piece(cyl(.167, .179, .045, 24), collar, { y: .49, z: .262 }, 'weave'),
-    bare(cyl(0.026, 0.026, 0.008, 18), tag, { y: 0.45, z: 0.432, rx: Math.PI / 2 }, .25, .9),
-  ]), mat)
-  torsoMesh.castShadow = true; torsoMesh.receiveShadow = true
-  root.add(torsoMesh)
-
-  // Quilted teal winter jacket, ochre binding and a reflective safety band.
-  const fabric = [], quilt = (geo, color, xf) => piece(geo, color, xf, 'weave')
-  for (let i = 0; i < 7; i++) {
-    fabric.push(quilt(orb(.207, 3), i === 4 ? 0xf6d777 : i % 2 ? 0x226975 : 0x287a82,
-      { y: .47, z: -.29 + i * .079, sy: .93, sz: .44, sx: 1 - .025 * Math.abs(3 - i) }))
-  }
-  for (const z of [-.32, .21]) fabric.push(quilt(new THREE.TorusGeometry(.181, .021, 6, 20), 0xd89036, { y: .477, z }))
-  const jacket = new THREE.Mesh(join(fabric), mat)
-  jacket.receiveShadow = true
-  jacket.visible = false
-  root.add(jacket)
-
-  // Articulated head & snout & expressive ears pivot
-  const head = new THREE.Group()
-  head.position.set(0, 0.56, 0.33)
-  const headMesh = new THREE.Mesh(join([
-    fur(orb(.169, 3), coat, { y: .066, z: .091, sy: .94 }),
-    fur(orb(.109, 3), cream, { y: -.012, z: .245, sy: .72, sz: 1.1 }),
-    bare(orb(.045, 3), nose, { y: .013, z: .35, sy: .72, sz: .69 }),
-    fur(orb(.025, 3), cream, { y: .141, z: .231, sy: 2.45, sz: .66 }),
-    ...[-1, 1].flatMap(side => [
-      bare(orb(.029, 3), nose, { x: side * .082, y: .092, z: .232 }),
-      bare(orb(.0075, 1), 0xffffff, { x: side * .081, y: .102, z: .258 }),
-      fur(orb(.024, 3), cream, { x: side * .093, y: .14, z: .207, sy: .56, sx: 1.35 }),
-      fur(cone(.081, .173, 14), coatDark, { x: side * .103, y: .158, z: .064, rz: -side * .26, rx: .12 }),
-      fur(cone(.048, .11, 12), 0xc47b66, { x: side * .11, y: .177, z: .113, rz: -side * .26, rx: .03 }),
-      fur(orb(.078, 3), cream, { x: side * .084, y: -.002, z: .155, sy: .82 }),
-    ]),
-    // Happy pink tongue peeking slightly!
-    bare(orb(.032, 2), 0xe67c84, { y: -.082, z: .294, sz: 1.3, sy: .58 }),
-  ]), mat)
-  headMesh.castShadow = true
-  head.add(headMesh)
-  const lids = new THREE.Mesh(join([-1, 1].flatMap(side => [
-    fur(orb(.037, 3), coat, { x: side * .082, y: .092, z: .233 }),
-    bare(orb(.026, 3), nose, { x: side * .082, y: .086, z: .268, sy: .14, sz: .2 }),
-  ])), mat)
-  lids.visible = false
-  head.add(lids)
-  root.add(head)
-
-  // Fluffy curved wagging tail pivot
-  const tail = new THREE.Group()
-  tail.position.set(0, 0.52, -0.31)
-  const tailMesh = new THREE.Mesh(join([
-    fur(orb(.081, 3), coat, { y: .095, z: -.089, rx: -.7, sy: 1.91 }),
-    fur(orb(.087, 3), coat, { y: .213, z: -.144, sy: 1.4 }),
-    fur(orb(.07, 3), cream, { y: .308, z: -.095, rx: .88, sy: 1.46 }),
-  ]), mat)
-  tailMesh.castShadow = true
-  tail.add(tailMesh)
-  root.add(tail)
-
-  // 4 independently pivoted legs with cream paws
-  const legGeo = join([
-    fur(cyl(.068, .043, .295, 16), coat, { y: -.29 }),
-    fur(orb(.07, 3), coat, { y: -.027, sy: 1.6 }),
-    fur(orb(.059, 3), cream, { y: -.296, z: .021, sy: .76, sz: 1.27 }),
-  ])
-  const legPos = [[-0.11, 0.34, 0.23], [0.11, 0.34, 0.23], [-0.11, 0.34, -0.23], [0.11, 0.34, -0.23]]
-  const legs = legPos.map(([lx, ly, lz]) => {
-    const m = new THREE.Mesh(legGeo, mat)
-    m.position.set(lx, ly, lz)
-    m.castShadow = true
-    root.add(m)
-    return m
-  })
-
+// Rain off the roof: the stream from the gutter's spout down into the barrel, and the rings and splashes it makes there
+function buildRunoff(reduce) {
+  const { x, z, top } = BARREL, group = new THREE.Group(), from = .72, level = top - .07
+  const time = uniform(0).setGroup(renderGroup), flow = uniform(0).setGroup(renderGroup), dim = uniform(1).setGroup(renderGroup)
+  const pool = new THREE.MeshBasicNodeMaterial(), p = uv().sub(.5), away = p.length(), ringed = sin(away.mul(70).sub(time.mul(13))).mul(smoothstep(.5, .05, away)).mul(flow)
+  pool.colorNode = vec4(mix(vec3(.1, .15, .17), vec3(.62, .72, .78), ringed.mul(.4).add(.16).add(smoothstep(.12, .02, away).mul(flow).mul(.45))).mul(dim), 1)
+  const water = new THREE.Mesh(new THREE.CircleGeometry(.34, 32).rotateX(-HALF).translate(x, level, z), pool)
+  // (falling in an arc off the end of the spout, thinner as it falls, bright streaks running down it)
+  const at = t => [x + .005 * Math.sin(t * 9), from - (from - level) * t * t, z + .13 - .14 * t]
+  const fall = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }), run = uv()
+  const streak = sin(run.x.mul(19).sub(time.mul(26)).add(sin(run.y.mul(12.566)).mul(2))).mul(.5).add(.5)
+  fall.colorNode = vec4(mix(vec3(.55, .67, .75), vec3(.95, .98, 1), streak).mul(dim), 1)
+  fall.opacityNode = streak.mul(.4).add(.35).mul(flow)
+  const stream = new THREE.Mesh(pipe(Array.from({ length: 8 }, (_, i) => at(i / 7)), .017, 20, 8), fall)
+  stream.name = 'barrel-stream'
+  water.name = 'barrel-water'
+  group.add(water, stream)
   return {
-    root, head, tail, legs, jacket,
-    pose(st, winter = 0) {
-      const { rest, lap } = st
-      jacket.visible = winter > .5
-      lids.visible = rest > .65
-      root.position.set(st.x, st.y - rest * .258, st.z)
-      head.position.y = .56 - rest * .119 - lap * .137
-      head.position.z = .33 - rest * .047
-      torsoMesh.rotation.x = lap * .18
-      jacket.rotation.x = torsoMesh.rotation.x
-      tail.rotation.x = -rest * 1.68
-      root.rotation.y = st.yaw
-      head.rotation.x = st.headPitch
-      head.rotation.y = st.headYaw + rest * .52
-      tail.rotation.z = (1 - rest) * Math.sin(st.tailPhase) * (st.mode === 'run' || st.mode === 'glance' ? 0.58 : 0.36)
-      const amp = Math.min(1, st.speed / 2.2) * (st.mode === 'run' ? 0.72 : 0.48)
-      const a = Math.sin(st.phase) * amp
-      const b = Math.sin(st.phase + (st.mode === 'run' ? 0.6 : Math.PI)) * amp
-      legs[0].rotation.x = a - 1.43 * rest
-      legs[1].rotation.x = (st.mode === 'run' ? b : -a) - 1.43 * rest
-      legs[2].rotation.x = -a - 1.43 * rest
-      legs[3].rotation.x = (st.mode === 'run' ? -b : a) - 1.43 * rest
+    group,
+    update(clock, { rain, night, snow }) {
+      // (what falls as snow stays on the roof)
+      const k = rain > snow ? Math.min(1, rain * 1.6) : 0
+      flow.value = k
+      stream.visible = k > .02
+      dim.value = 1 - night * .75
+      if (!reduce) time.value = clock
     },
   }
 }
@@ -581,8 +508,8 @@ export function createHomeDog(S = createSurfaces({ size: 16 })) {
 function buildVimpelFlagpole(S, x, z, h = 9.5) {
   const root = new THREE.Group()
   root.position.set(x, 0, z)
-  // Orient into a breezy SW/W wind so the pennant streams cleanly across the sunlit backyard view
-  root.rotation.y = 0.55
+  // The pennant hangs with its broad side towards the house
+  root.rotation.y = -.6
 
   const poleParts = [
     piece(cyl(0.24, 0.3, 0.24, 24), PLINTH, { y: 0 }, 'stone'),
@@ -665,6 +592,7 @@ export function buildHomeBackyard(S = createSurfaces({ size: 16 }), winterK = 0,
   buildGreenhouse(add, glass, crops, leaves, fruit, r)
   buildPlanting(add, crops, leaves, blooms, fruit, blossom, litter, r)
   buildPatio(add, glow, crops, leaves, blooms, potted, parts, r)
+  buildSpa(add, glow, leaves)
 
   const group = new THREE.Group()
   group.name = 'home-backyard'
@@ -700,8 +628,8 @@ export function buildHomeBackyard(S = createSurfaces({ size: 16 }), winterK = 0,
   const fallen = put(litter.geometry(), leafMat(false, true), 'yard-litter', few), ripe = put(join(fruit), mainMat, 'yard-fruit', { cell: 5, cast: false, far: 10 })
 
   const small = [vegetables, flowers, spring, fallen, ripe]
-  const swing = buildSwing(S), dog = createHomeDog(S), flagpole = buildVimpelFlagpole(S, HOME_LAYOUT.flagpole.x, HOME_LAYOUT.flagpole.z, HOME_LAYOUT.flagpole.h), butterflies = buildGardenButterflies()
-  group.add(swing.root, dog.root, flagpole.root, butterflies.group)
+  const swing = buildSwing(S), dog = createHomeDog(S, low), spa = buildSpaWater(S, reduce), runoff = buildRunoff(reduce), flagpole = buildVimpelFlagpole(S, HOME_LAYOUT.flagpole.x, HOME_LAYOUT.flagpole.z, HOME_LAYOUT.flagpole.h), butterflies = buildGardenButterflies()
+  group.add(swing.root, dog.root, flagpole.root, butterflies.group, spa.group, runoff.group)
   const finish = outdoorFinish(mainMat), showers = reduce ? null : buildShowers()
   if (showers) group.add(showers.mesh)
 
@@ -710,6 +638,8 @@ export function buildHomeBackyard(S = createSurfaces({ size: 16 }), winterK = 0,
     const { night, winter, autumn, spring: buds, rain, snow, wet, lamps } = climate
     finish(climate)
     showers?.update(clock, climate)
+    spa.update(clock, climate)
+    runoff.update(clock, climate)
     lawn.tint.value.copy(summer).lerp(fresh, buds).lerp(late, autumn).multiplyScalar(1 - wet * .25)
     lawn.dry.value.copy(drySummer).lerp(fresh, buds).lerp(dryLate, autumn).multiplyScalar(1 - wet * .25)
     lawn.snow.value = winter

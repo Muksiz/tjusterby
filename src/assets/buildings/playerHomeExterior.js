@@ -173,7 +173,7 @@ function addGardenDetails(parts) {
   }
   // Berry bushes along back & left fence
   const bushes = [
-    [-8.2, -12.1], [-6.6, -12.2], [-3.8, -12.3], [0.2, -12.3], [3.6, -12.2], [7.8, -11.9], [8.3, -9.8], [-8.3, -2.5],
+    [-8.2, -15.9], [-6.2, -16.1], [-3.8, -16.1], [4.8, -16.1], [6.6, -16.0], [8.3, -15.2], [8.3, -9.8], [-8.3, -12.6], [-8.3, -2.5],
   ]
   for (let i = 0; i < bushes.length; i++) {
     const [u, v] = bushes[i]
@@ -192,7 +192,7 @@ function addGardenDetails(parts) {
   // Stepping stones from back deck to garden & swing, plus front path to gate
   const stones = [
     [-0.4, -4.4], [-0.8, -5.5], [-1.3, -6.6], [-2.5, -7.2], [-3.8, -8.0],
-    [0.8, -5.2], [2.1, -6.2], [3.4, -7.2],
+    [0.8, -5.2], [2.1, -6.2], [3.3, -7.3], [3.5, -8.9], [3.4, -10.5], [2.6, -12.0],
     [-1.05, 4.9], [-1.05, 5.8], [-1.05, 6.7],
   ]
   for (const [u, v] of stones) {
@@ -200,6 +200,17 @@ function addGardenDetails(parts) {
   }
   // Back patio wooden deck behind the A-frame
   parts.push(part(box(5.4, 0.26, 1.8), 0x8b7355, { x: 0, y: 0, z: -PLAYER_HOME.house.d / 2 - 0.85 }))
+  // The jacuzzi's deck, its tub in cedar with a slatted screen behind and two posts of a pergola, two loungers
+  const spa = PLAYER_HOME.spa, tu = spa.tub, back = spa.v - spa.d / 2
+  parts.push(part(box(spa.w, 0.16, spa.d), 0x8b7355, { x: spa.u, y: 0, z: spa.v }))
+  parts.push(part(box(1.75, 0.6, 1.75), 0x7a4f34, { x: tu, y: 0.14, z: spa.v }), part(box(1.86, 0.07, 1.86), 0x2e3236, { x: tu, y: 0.7, z: spa.v }))
+  parts.push(part(box(spa.w, 1.4, 0.07), 0x7a5a40, { x: spa.u, y: 0.1, z: back + 0.05 }))
+  for (const s of [-1, 1]) {
+    for (const v of [back + 0.1, spa.v + 1.3]) parts.push(part(box(0.1, 1.95, 0.1), WOOD_DARK, { x: tu + s * 1.2, y: 0.1, z: v }))
+    parts.push(part(box(0.09, 0.1, spa.d - 0.2), WOOD_DARK, { x: tu + s * 1.2, y: 2.0, z: spa.v - 0.05 }))
+    parts.push(part(box(0.46, 0.09, 1.35), CANOPY_CREAM, { x: tu + 2.15 + (s > 0 ? 0.42 : -0.28), y: 0.34, z: spa.v + 0.05 }))
+  }
+  for (let i = 0; i < 7; i++) parts.push(part(box(2.6, 0.08, 0.05), WOOD_WARM, { x: tu, y: 2.1, z: back + 0.2 + i * (spa.d - 0.6) / 6 }))
   // Little mailbox & wooden post beside the front gate
   parts.push(part(box(0.1, 1.05, 0.1), WOOD_DARK, { x: -2.4, y: 0, z: 5.55 }))
   parts.push(part(box(0.28, 0.24, 0.38), 0x2d4b3e, { x: -2.4, y: 1.02, z: 5.55 }))
@@ -306,6 +317,13 @@ export function buildPlayerHomeExterior(scene, height) {
   swingPivot.userData.kind = 'playerHome'
   group.add(swingPivot)
 
+  // The jacuzzi's water in summer, its taut plastic cover the rest of the year
+  const lid = (color, h, w) => new THREE.Mesh(part(box(w, h, w), color, {}), MAT.vc), spa = PLAYER_HOME.spa
+  const water = lid(0x58c4cf, 0.03, 1.5), cover = lid(0x3f4a52, 0.13, 1.84)
+  water.position.set(spa.tub, 0.75, spa.v); cover.position.set(spa.tub, 0.76, spa.v)
+  water.name = 'spa-water'; cover.name = 'spa-cover'
+  group.add(water, cover)
+
   // Invisible click-pickable hitbox wrapping the A-frame house so clicking the house on the map enters home
   const pickHit = new THREE.Mesh(
     box(PLAYER_HOME.house.w + 0.6, 5.6, PLAYER_HOME.house.d + 0.6),
@@ -330,7 +348,7 @@ export function buildPlayerHomeExterior(scene, height) {
   const pickTarget = () => {
     for (let k = 0; k < 8; k++) {
       const u = -7.2 + nextRand() * 14.4
-      const v = -11.5 + nextRand() * 6.8
+      const v = -12.2 + nextRand() * 7.5
       // Stay clear of greenhouse (-5.8, -9.6) and swing (5.0, -8.8)
       if (Math.hypot(u + 5.8, v + 9.6) < 2.9) continue
       if (Math.hypot(u - 5.0, v + 8.8) < 2.6) continue
@@ -343,7 +361,8 @@ export function buildPlayerHomeExterior(scene, height) {
   return {
     group,
     pickables: [pickHit, staticMesh],
-    update(clock, dt, eye, reduce, winter = 0, night = 0) {
+    update(clock, dt, eye, reduce, winter = 0, night = 0, summer = winter < .5) {
+      water.visible = summer; cover.visible = !summer
       dog.root.visible = night < .5
       dog.jacket.visible = winter > .5
       if (reduce) return

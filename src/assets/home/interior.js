@@ -1,14 +1,16 @@
-// The rooms of the player's A-frame, furnished piece by piece (issues #416, #425): the bedroom under the Supra
+// The rooms of the player's A-frame, furnished piece by piece (issues #416, #425): the bedroom under its oil
 // painting, the lounge with its wood stove, the hall, the kitchen and the table. wetrooms.js has the bathroom and the
-// sauna, greenery.js the plants. Everything solid is one mesh, everything that lets light through another.
+// sauna, greenery.js the plants. Everything solid is one mesh, everything that lets light through another; the
+// pictures on the walls follow the catalogue (world/homeart.js).
 import * as THREE from 'three/webgpu'
 import { Fn, mix, positionLocal, renderGroup, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
 import { contactShadows } from './finish.js'
 import { fern, fig, herb, branches, monstera, pothos, snake } from './greenery.js'
-import { bevel, cloth, drum, frame, join, orb, piece, pillow, pipe, ring, rod, slab, soft, spread, startPieces, turned, underRoof } from './pieces.js'
+import { bevel, cloth, drum, Foliage, frame, join, orb, piece, pillow, pipe, ring, rod, slab, soft, spread, startPieces, turned, underRoof } from './pieces.js'
 import { createSurfaces } from './surfaces.js'
 import { furnishWetRooms } from './wetrooms.js'
-import { HOME_LAYOUT } from '../../world/homeplan.js'
+import { HOME_LAYOUT, homeClockHour } from '../../world/homeplan.js'
+import { PAINTINGS, PRINTS, PRINT_SPOTS, homeArt } from '../../world/homeart.js'
 import { rng } from '../../world/geo.js'
 
 const OAK = 0xc4965f, OAK_DARK = 0x86603c, WALNUT = 0x6b4730
@@ -18,7 +20,7 @@ const IRON = 0x2b2d30, CHROME = 0xd3d8db, BRASS = 0xcfa456, COPPER = 0xc67a4e, C
 const BOOKS = [TERRA, 0x3b5c72, OCHRE, SAGE_DARK, 0x8a4236, CREAM, 0x4c6b58, 0x7a5a70, 0x2f3f52, 0xb9a27c]
 
 const F = HOME_LAYOUT.house.floorY
-const HALF = Math.PI / 2
+const HALF = Math.PI / 2, TAU = Math.PI * 2
 
 // the rows of things the rooms are made of
 function lists() {
@@ -105,8 +107,8 @@ function bedroom(o) {
     o.lit(turned([[.125, .19], [.085, .36]], 26), 0xffefd0, { x: x - s * .03, y, z: z - .06 })
     book(o, x + s * .02, F + .235, z, nw * .55, .03, .2, s < 0 ? 0x3b5870 : 0x8c3b2e, { ry: .1 })
     book(o, x + s * .02, F + .265, z, nw * .5, .022, .18, OCHRE, { ry: -.12 })
-    if (s < 0) o.pane(cupShape(.03, .1), 0xe4f2f5, { x: x - .09, y, z: z + .1 })
-    else { add(drum(.045, .045, .035, 20), BRASS, { x: x + .1, y: y + .012, z: z + .08, rx: HALF - .2 }, 'brushed'); add(drum(.038, .038, .002, 20), CREAM, { x: x + .1, y: y + .018, z: z + .116, rx: HALF - .2 }) }
+    // (the art catalogue on the left one: buildCatalog)
+    if (s > 0) { add(drum(.045, .045, .035, 20), BRASS, { x: x + .1, y: y + .012, z: z + .08, rx: HALF - .2 }, 'brushed'); add(drum(.038, .038, .002, 20), CREAM, { x: x + .1, y: y + .018, z: z + .116, rx: HALF - .2 }) }
   }
   // the dresser along the low wall: six drawers with shadow gaps
   const X = 4.27, Z = -2.25
@@ -124,7 +126,7 @@ function bedroom(o) {
   add(slab(.17, .23, .004), 0x8fa9b5, { x: X + .1, y: F + .83, z: Z + .3, ry: -HALF + .3 }, 'plain')
   add(vessel([[0, 0], [.07, .004], [.09, .022]], .003), BRASS, { x: X - .05, y: F + .81, z: Z + .02 }, 'brushed')
 
-  // the Supra painting in its stepped walnut and gilt frame, a brass light over it
+  // the painting's stepped walnut and gilt frame, a brass light over it
   const { x: px, y: py, z: pz, w: pw, h: ph } = painting
   for (const [grow, t, depth, color, surf, rough] of [[.17, .05, .034, WALNUT, 'wood', .35], [.09, .028, .05, 0x5a3a26, 'wood', .35], [.04, .022, .04, BRASS, 'brushed', .28]]) {
     o.parts.push(...frame(pw + grow, ph + grow, t, depth, color, { x: px, y: py, z: pz + depth / 2 - .02 }, surf, { rough }, .007))
@@ -133,13 +135,23 @@ function bedroom(o) {
   add(pipe([[px, py + ph / 2 + .06, pz], [px, py + ph / 2 + .19, pz + .05], [px, py + ph / 2 + .2, pz + .16], [px, py + ph / 2 + .135, pz + .21]], .007, 14, 8), BRASS, {}, 'brushed')
   o.lit(slab(.58, .006, .014), 0xffe9b5, { x: px, y: py + ph / 2 + .111, z: pz + .208 })
 
-  // the dog's bed: quilted, with a stuffed rim, and its bowl of water on a mat
-  const { x: dx, z: dz } = dogBed
-  add(soft(1.5, .11, .92, .05), 0x51716f, { x: dx, y: F, z: dz }, 'weave')
-  for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) add(pillow(.27, .24, .07, 6), 0x9bb3a8, { x: dx + (i - 2) * .248, y: F + .085, z: dz + (j - 1) * .225 }, 'wool', { relief: .8 })
-  const X1 = .69, Z1 = .4, rim = [[X1, -Z1], [X1, Z1], [-X1, Z1], [-X1, -Z1]].flatMap(([a, b]) => [[a - Math.sign(a) * .1, b], [a, b - Math.sign(b) * .1]])
-  const path = new THREE.CatmullRomCurve3([0, 1, 3, 2, 4, 5, 7, 6].map(i => new THREE.Vector3(dx + rim[i][0], F + .13, dz + rim[i][1])), true, 'catmullrom', .3)
-  add(new THREE.TubeGeometry(path, 60, .078, 12, true), 0x33585c, {}, 'weave')
+  // the dog's bed: round, a soft middle in a ring of long fluff, and its bowl of water on a mat
+  const { x: dx, z: dz, r: dr } = dogBed, fluff = new Foliage(), q = rng(57)
+  add(turned([[0, 0], [dr * .84, 0], [dr * .9, .03], [dr * .86, .07], [dr * .6, .085], [0, .075]], 40), 0xe0d1bb, { x: dx, y: F, z: dz }, 'wool', { relief: 1.6, scale: .6 })
+  add(new THREE.TorusGeometry(dr - .1, .082, 12, 44).rotateX(HALF), 0xe6d8c4, { x: dx, y: F + .085, z: dz }, 'wool', { relief: 2, scale: .6 })
+  for (let i = 0; i < 6400; i++) {
+    // (tufts standing out of the ring all round, and lying short over the middle)
+    const a = q.range(0, TAU), rim = i % 4, b = q.range(-.5, Math.PI + .25), ca = Math.cos(a), sa = Math.sin(a), out = Math.cos(b), up = Math.sin(b)
+    if (rim) {
+      const at = dr - .1 + out * .08, l = q.range(.035, .062), tx = q.range(-.45, .45), ty = q.range(-.4, .3)
+      const vx = ca * out - sa * tx, vz = sa * out + ca * tx, vy = up + ty, n = Math.hypot(vx, vy, vz) || 1
+      fluff.add(dx + ca * at, F + .085 + up * .078, dz + sa * at, vx / n, vy / n, vz / n, l, .013, [0xeee3d2, 0xe2d3bd, 0xf6eee2][i % 3], q.range(.78, 1.06), ca * out * .7, Math.max(.2, up), sa * out * .7)
+    } else {
+      const at = (dr - .16) * Math.sqrt(q()), c = q.range(0, TAU)
+      fluff.add(dx + ca * at, F + .078, dz + sa * at, Math.cos(c) * .8, .6, Math.sin(c) * .8, .03, .011, i % 8 ? 0xe9dcc8 : 0xdccbb2, q.range(.9, 1.1), 0, 1, 0)
+    }
+  }
+  o.leaves.push(fluff.geometry())
   add(soft(.6, .012, .5, .006), 0xb39468, { x: bowl.x, y: F, z: bowl.z }, 'wicker')
   add(turned([[0, 0], [.19, 0], [.2, .008], [.168, .088], [.158, .092], [.148, .084], [.135, .03], [0, .026]], 32), 0x2a6470, { x: bowl.x, y: F + .012, z: bowl.z }, 'plain', { rough: .22 })
   add(ring(.163, .006, 32, 8), CREAM, { x: bowl.x, y: F + .101, z: bowl.z }, 'plain', { rough: .25 })
@@ -205,6 +217,7 @@ function lounge(o) {
   add(soft(.24, .055, .42, .008), IRON, { x: cx, y: F + .345, z: cz - .08 }, 'plain', { rough: .3 }); add(soft(.03, .02, .012, .004), 0x9adcf0, { x: cx - .122, y: F + .36, z: cz + .02 }, 'plain')
   add(soft(.17, .013, .5, .005), 0x24272a, { x: cx, y: ct, z: cz }, 'brushed', { rough: .4 }); add(soft(.03, .1, .16, .01), 0x24272a, { x: cx + .03, y: ct, z: cz }, 'brushed', { rough: .4 })
   add(soft(.034, .775, 1.35, .009), 0x17191b, { x: cx + .01, y: ct + .075, z: cz }, 'plain', { rough: .3 })
+  add(slab(.002, .737, 1.31), 0x050506, { x: cx - .0085, y: ct + .0945, z: cz }, 'plain', { rough: .1 }) // (switched off)
   add(soft(.05, .4, .8, .02), 0x202326, { x: cx + .035, y: ct + .2, z: cz }, 'plain', { rough: .5 })
   for (const s of [-1, 1]) {
     const z = cz + s * .93, fx = cx - .115
@@ -234,14 +247,22 @@ function lounge(o) {
   // the stove: a drum of cast iron on a slate hearth, its door towards the room
   const kx = 3.9, kz = .35
   add(turned([[0, 0], [.66, 0], [.67, .008], [.665, .032], [.65, .038], [0, .038]], 40), 0x5a6168, { x: kx, y: F, z: kz }, 'slate')
-  add(turned([[0, .05], [.3, .05], [.32, .06], [.32, .2], [.335, .205], [.335, .225], [.32, .23], [.32, .9], [.35, .91], [.355, .93], [.35, .955], [.3, .965], [0, .965]], 44), IRON, { x: kx, y: F, z: kz }, 'stone', { rough: .5, metal: .4, relief: .25 })
+  // (cast in three: a foot, a top, and between them the firebox, open behind its glass towards the room)
+  const cast = { rough: .5, metal: .4, relief: .25 }, gap = .62
+  add(turned([[0, .05], [.3, .05], [.32, .06], [.32, .2], [.335, .205], [.335, .225], [.32, .23], [.32, .36], [0, .36]], 44), IRON, { x: kx, y: F, z: kz }, 'stone', cast)
+  add(turned([[0, .77], [.32, .77], [.32, .9], [.35, .91], [.355, .93], [.35, .955], [.3, .965], [0, .965]], 44), IRON, { x: kx, y: F, z: kz }, 'stone', cast)
+  const wrap = (q, h) => new THREE.CylinderGeometry(q, q, h, 38, 1, true, Math.PI * 1.5 + gap, TAU - gap * 2).translate(0, h / 2, 0)
+  add(wrap(.32, .41), IRON, { x: kx, y: F + .36, z: kz }, 'stone', cast); add(wrap(.275, .41), 0x6a574a, { x: kx, y: F + .36, z: kz }, 'brick', { rough: .95 })
+  add(drum(.275, .275, .014, 30), 0x8d8780, { x: kx, y: F + .36, z: kz }, 'soil', { relief: 1.4 })
   for (let i = 0; i < 3; i++) { const a = i * 2.1 + .5; add(drum(.022, .03, .05, 8), IRON, { x: kx + Math.cos(a) * .24, y: F + .03, z: kz + Math.sin(a) * .24 }, 'sheet') }
   add(ring(.12, .005, 28), 0x1c1d1f, { x: kx, y: F + .967, z: kz }, 'sheet')
   o.parts.push(...frame(.4, .44, .045, .035, 0x202225, { x: kx - .318, y: F + .56, z: kz, ry: HALF }, 'sheet', { rough: .45 }, .009))
-  add(slab(.012, .36, .32), 0x1a0d07, { x: kx - .3, y: F + .38, z: kz }, 'plain')
+  // (its glass is so clean that it isn't there: a pane before the flames would only grey them)
+  for (const s of [-1, 1]) add(slab(.05, .41, .06), IRON, { x: kx - .29, y: F + .36, z: kz + s * .19 }, 'stone', cast)
   add(rod([kx - .35, F + .6, kz + .19], [kx - .385, F + .6, kz + .19], .008, 8), CHROME, {}, 'brushed'); add(rod([kx - .385, F + .52, kz + .19], [kx - .385, F + .66, kz + .19], .011, 12), CHROME, {}, 'brushed')
   add(bevel(.06, .05, .3, .008), 0x202225, { x: kx - .325, y: F + .265, z: kz }, 'sheet')
-  for (const s of [-1, 1]) add(rod([kx - .32, F + .425 + (s > 0 ? .03 : 0), kz - .11 + (s > 0 ? .02 : 0)], [kx - .33, F + .43 + (s > 0 ? 0 : .035), kz + .11], .022, 9), 0x2a1a12, {}, 'bark')
+  // birch laid in a cross, charred underneath
+  for (const [x, y, a] of [[-.1, .4, .12], [.02, .4, -.2], [-.05, .455, .75]]) { const l = .15, c = Math.cos(a) * l, d = Math.sin(a) * l; add(rod([kx + x - d, F + y, kz - c], [kx + x + d, F + y + .015, kz + c], .03, 9), 0x59483a, {}, 'bark') }
   // a kettle keeping warm, logs in a basket, the fire irons
   add(vessel([[0, 0], [.09, 0], [.105, .03], [.095, .1], [.05, .135]], .003, 28), COPPER, { x: kx + .06, y: F + .966, z: kz + .1 }, 'brushed'); add(turned([[0, 0], [.05, 0], [.03, .016], [.006, .02], [.01, .032], [0, .036]], 20), COPPER, { x: kx + .06, y: F + 1.1, z: kz + .1 }, 'brushed')
   add(pipe([[kx + .06, F + 1.02, kz + .19], [kx + .06, F + 1.05, kz + .24], [kx + .06, F + 1.1, kz + .26]], .011, 10, 8), COPPER, {}, 'brushed'); add(pipe([[kx + .06, F + 1.09, kz + .04], [kx + .06, F + 1.2, kz + .05], [kx + .06, F + 1.2, kz + .15], [kx + .06, F + 1.09, kz + .16]], .006, 14, 6), 0x2a2523, {}, 'plain')
@@ -420,11 +441,11 @@ function hangings(o) {
   add(slab(1.04, 1.1, .012), 0xeadfca, { x, y: 1.29, z: z + .03 }, 'weave', { relief: 1.6, scale: 1.6 }); add(drum(.155, .155, .006, 48).rotateX(HALF), TERRA, { x: x + .2, y: 2.1, z: z + .036 }, 'wool')
   for (let k = 0; k < 4; k++) add(cloth(40, 1, (u, v) => { const h = [.62, .46, .31, .17][k] + .1 * Math.sin(u * (4 + k) + k * 2.1); return [x - .52 + u * 1.04, 1.29 + (1 - v) * h, z + .04 + k * .005] }), [0xa9b9ae, 0xd29c3e, 0x7f967f, 0x34565d][k], {}, 'wool', { relief: 1.2 })
   for (let i = 0; i < 52; i++) add(rod([x - .51 + i * .02, 1.29, z + .036], [x - .51 + i * .02 + .004 * Math.sin(i * 7), 1.2 - .02 * Math.abs(Math.sin(i * .3)), z + .036], .003, 4), 0xeadfca, {}, 'weave')
-  // the clock by the bathroom door
+  // the clock by the bathroom door (its hands: buildClock)
   const cx = -1.335, cy = F + 1.8, cz = -3.25
   add(turned([[0, 0], [.17, 0], [.178, .01], [.17, .032], [.158, .034], [.155, .022], [0, .022]], 44).rotateZ(-HALF), WALNUT, { x: cx, y: cy, z: cz }, 'wood'); add(drum(.153, .153, .002, 40).rotateZ(-HALF), CREAM, { x: cx + .022, y: cy, z: cz })
   for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; add(slab(.002, i % 3 ? .014 : .026, .004), IRON, { x: cx + .025, y: cy + Math.cos(a) * .125 - .008, z: cz + Math.sin(a) * .125, rx: a }) }
-  for (const [a, l, w] of [[-1.05, .075, .008], [.95, .112, .005]]) add(rod([cx + .028, cy, cz], [cx + .028, cy + Math.cos(a) * l, cz - Math.sin(a) * l], w / 2, 5), IRON); add(drum(.008, .008, .004, 12).rotateZ(-HALF), BRASS, { x: cx + .026, y: cy, z: cz }, 'brushed')
+  add(drum(.008, .008, .004, 12).rotateZ(-HALF), BRASS, { x: cx + .026, y: cy, z: cz }, 'brushed')
   // linen curtains: gathered beside the front window and the terrace doors
   const curtain = (xa, xb, y0, y1, cz, dir, color) => add(cloth(44, 8, (u, v) => { const f = Math.sin(u * Math.PI * 14), t = .5 + v * .5; return [xa + (xb - xa) * u + .008 * Math.sin(v * 4 + u * 30), y1 - (y1 - y0) * v, cz + dir * (.045 + f * .034 * t + .01 * Math.sin(u * 9 + v * 3))] }), color, {}, 'weave', { relief: 1.4 })
   const bar = (xa, xb, y, cz, dir) => { add(rod([xa, y, cz + dir * .045], [xb, y, cz + dir * .045], .011, 12), BRASS, {}, 'brushed'); for (const e of [xa, xb]) { add(orb(.02, 2), BRASS, { x: e, y, z: cz + dir * .045 }, 'brushed'); add(rod([e, y, cz], [e, y, cz + dir * .045], .007, 8), BRASS, {}, 'brushed') } }
@@ -437,7 +458,7 @@ function plants(o) {
   monstera(parts, leaves, -.4, F, 5.12, 1, 2)
   monstera(parts, leaves, 4.02, F, -1.12, .72, 5)
   monstera(parts, leaves, -1.72, F, -1.12, .9, 9)
-  snake(parts, leaves, .74, F, 1.72, 1.1, 3)
+  snake(parts, leaves, 4.34, F, 1.52, 1, 3)
   snake(parts, leaves, -3.72, F, 3.1, .85, 6)
   fern(parts, leaves, 4.3, F + .81, -1.72, .9, 4)
   for (const [x, y, z, drop, seed] of [[-1.65, 2.75, .2, .95, 1], [1.65, 2.95, 2.35, .8, 3], [1.65, 2.8, -2.55, 1.05, 4]]) pothos(parts, leaves, x, y, z, [x, 4.5, z], drop, 1.05, seed)
@@ -446,6 +467,36 @@ function plants(o) {
     o.add(bevel(.5, .14, .15, .01), WALNUT, { x, y: 3.16, z: 3.47 }, 'wood')
     for (const d of [-.14, .14]) pothos(parts, leaves, x + d, 3.16, 3.47, null, .6, .85, seed * 3 + (d > 0))
   }
+}
+
+// ---------- up on the loft ----------
+// A beanbag that has been sat in: full at the foot, its back drawn up behind whoever sits looking along `face` (a yaw)
+function beanbag(o, { x, z, face }, color, seed) {
+  const y = HOME_LAYOUT.loft.y, c = Math.cos(face), s = Math.sin(face)
+  const at = (u, v) => {
+    const a = u * TAU, p = v * Math.PI, back = Math.cos(a), wide = Math.pow(Math.sin(p), .62) * (.5 - .08 * v)
+    // (the crown lies towards the back; the seat sinks in front of it)
+    const crease = 1 + .025 * Math.sin(a * 6 + seed + v * 5) * Math.sin(p) + .012 * Math.sin(a * 13 + v * 17), high = (1 - Math.cos(p)) / 2
+    const lx = Math.sin(a) * wide * crease, lz = back * wide * crease + high * high * .1
+    const h = high * (.42 + .24 * (.5 + .5 * back) * Math.sin(p)) - .05 * Math.exp(-((lx * lx + (lz + .02) ** 2) / .035)) * high
+    return [x + lx * c + lz * s, y + .004 + h + .05 * high, z - lx * s + lz * c]
+  }
+  o.add(cloth(40, 22, (u, v) => at(1 - u, v)), color, {}, 'weave', { relief: 1.2 })
+  // (piping down its panels, and a loop to carry it by)
+  for (let i = 0; i < 6; i++) o.add(pipe(Array.from({ length: 9 }, (_, k) => at(i / 6, .12 + k * .1)), .0045, 24, 5), color, {}, 'weave')
+  const top = at(0, .99)
+  o.add(new THREE.TorusGeometry(.035, .007, 6, 16, Math.PI).rotateY(face), color, { x: top[0], y: top[1] - .01, z: top[2] }, 'weave')
+}
+function loft(o) {
+  const { beanbags, loft: { y } } = HOME_LAYOUT
+  beanbags.forEach((b, i) => beanbag(o, b, [TERRA, SAGE, OCHRE][i], i * 2))
+  // a round woven mat among them, a low stool with a mug and a book
+  o.add(turned([[0, 0], [.78, 0], [.8, .006], [.78, .012], [0, .012]], 48), 0xd9c8a8, { x: -.5, y, z: 4.5 }, 'wicker', { relief: 1.6 })
+  for (const q of [.3, .52, .74]) o.add(ring(q, .008, 48, 5), 0xa07d50, { x: -.5, y: y + .012, z: 4.5 }, 'wicker')
+  o.add(drum(.17, .17, .03, 28), OAK, { x: -.86, y: y + .26, z: 5.2 }, 'wood')
+  for (let i = 0; i < 3; i++) { const a = i * TAU / 3; o.add(rod([-.86 + Math.cos(a) * .15, y, 5.2 + Math.sin(a) * .15], [-.86 + Math.cos(a) * .1, y + .265, 5.2 + Math.sin(a) * .1], .012, 8), OAK_DARK, {}, 'wood') }
+  mug(o, -.92, y + .29, 5.16, CREAM, 2)
+  book(o, -.8, y + .29, 5.25, .13, .022, .18, 0x3b5c72, { ry: .5 })
 }
 
 // ---------- the hammock ----------
@@ -508,7 +559,7 @@ function buildFlames(spots) {
 export function buildHomeInterior(S = createSurfaces({ size: 16 })) {
   startPieces(2000)
   const { sauna, dogBed, bowl, bed, painting } = HOME_LAYOUT, o = lists(), disposables = []
-  bedroom(o); lounge(o); hall(o); kitchen(o); hangings(o); furnishWetRooms(o); plants(o)
+  bedroom(o); lounge(o); hall(o); kitchen(o); hangings(o); furnishWetRooms(o); plants(o); loft(o)
 
   const group = new THREE.Group()
   group.name = 'home-interior'
@@ -518,18 +569,8 @@ export function buildHomeInterior(S = createSurfaces({ size: 16 })) {
   const glowMat = S.glow(0xffc66e, { side: THREE.DoubleSide }), glow = new THREE.Mesh(join(o.glow), glowMat)
   group.add(solid, leaves, glass, glow)
 
-  // the painting (loaded in browsers only)
-  const { x: px, y: py, z: pz, w: pw, h: ph } = painting
-  const art = typeof document !== 'undefined' && typeof document.createElementNS === 'function'
-    ? new THREE.TextureLoader().load((import.meta.env?.BASE_URL ?? '/') + 'art/bluesupra.jpg') : new THREE.Texture()
-  art.colorSpace = THREE.SRGBColorSpace
-  art.anisotropy = 8
-  const canvas = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), S.light(S.plain({ map: art, roughness: .5 })))
-  canvas.position.set(px, py, pz + .016)
-  // the television's evening view
-  const tvTex = makeTvTexture(), tv = new THREE.Mesh(new THREE.PlaneGeometry(1.31, .737), S.light(S.plain({ color: 0x0a0a0a, emissiveMap: tvTex, emissive: 0xffffff, emissiveIntensity: .8, roughness: .12 })))
-  tv.position.set(4.0515, F + .5 + .075 + .388, 3.25)
-  tv.rotation.y = -HALF
+  // the painting over the bed, and the smaller pictures across from it (loaded in browsers only, each when it is hung)
+  const pictures = hangPictures(S, group, solidMat, painting), hands = buildClock(group, solidMat)
   // the rug: its pattern over the wool's own tufts, with a fringe
   const rugTex = makeNordicRugTexture(), rugMat = S.mat()
   rugMat.colorNode = vec4(rugMat.colorNode.rgb.mul(texture(rugTex, positionLocal.xz.sub(vec2(2.35, 3.25)).div(vec2(3.15, 2.75)).add(.5)).rgb), 1)
@@ -538,12 +579,12 @@ export function buildHomeInterior(S = createSurfaces({ size: 16 })) {
   for (let z = 1.9; z < 4.61; z += .021) for (const s of [-1, 1]) fringe.push(piece(slab(.075, .005, .008), 0xe6dcc8, { x: 2.35 + s * 1.61, y: F + .004, z: z + r.range(-.004, .004), ry: r.range(-.2, .2) }, 'wool'))
   const fringeMesh = new THREE.Mesh(join(fringe), solidMat)
   for (const m of [rug, fringeMesh]) m.receiveShadow = true
-  group.add(canvas, tv, rug, fringeMesh)
-  disposables.push(art, tvTex, rugTex)
+  group.add(rug, fringeMesh, buildCatalog(S, solidMat, disposables))
+  disposables.push(rugTex)
 
   const ground = F + .012
   group.add(contactShadows([
-    [dogBed.x, ground, dogBed.z, .95, .62, .5], [bowl.x, ground, bowl.z, .36, .3, .3], [bed.x, ground, bed.z, 1.2, 1.3, .5],
+    [dogBed.x, ground, dogBed.z, dogBed.r + .1, dogBed.r + .1, .45], [bowl.x, ground, bowl.z, .36, .3, .3], [bed.x, ground, bed.z, 1.2, 1.3, .5],
     [1.38, ground + .012, 3.25, .6, 1.3, .5], [2.7, ground + .012, 3.25, .46, .8, .25], [-2.12, ground, 1.48, .8, 1, .25],
     [4.06, ground, 3.25, .4, 1.3, .5], [3.9, ground, .35, .8, .8, .4], [-3.86, ground, 1.2, .34, 1.8, .5], [-.3, ground, .55, 1.1, .6, .22],
   ]))
@@ -551,9 +592,12 @@ export function buildHomeInterior(S = createSurfaces({ size: 16 })) {
   const hammock = buildHammock(S)
   group.add(hammock.root)
 
-  const flames = buildFlames([[3.594, F + .41, .35, .27, .3], [3.6, F + .41, .29, .17, .22], [3.6, F + .41, .42, .16, .19],
-    [2.78, F + .517, 2.97, .018, .04, 0], [2.78, F + .517, 2.97, .018, .04]])
-  group.add(flames.mesh)
+  // the fire in the stove, lit in winter only: flames behind the glass, embers under the logs; and the table's candle
+  const flames = buildFlames([[3.74, F + .4, .35, .3, .3], [3.8, F + .4, .27, .2, .25], [3.86, F + .4, .43, .2, .22]])
+  const candle = buildFlames([[2.78, F + .517, 2.97, .018, .04, 0], [2.78, F + .517, 2.97, .018, .04]])
+  const emberMat = S.glow(0xff4a12), embers = new THREE.Mesh(join(Array.from({ length: 26 }, (_, i) => { const a = i * 2.4, q = .034 * Math.sqrt(i); return piece(orb(.02, 0), i % 3 ? 0xd2451a : 0x3a2018, { x: 3.83 + Math.cos(a) * q, y: F + .382, z: .35 + Math.sin(a) * q, sy: .7, ry: a }) })), emberMat)
+  flames.mesh.name = 'stove-fire'
+  group.add(flames.mesh, candle.mesh, embers)
 
   // steam from the sauna's stones, when water is thrown on them
   const steamPuffs = []
@@ -572,12 +616,17 @@ export function buildHomeInterior(S = createSurfaces({ size: 16 })) {
       p.age = -i * .07
       p.life = 2.4 + (i % 3) * .5
       p.vx = Math.cos(a) * .16; p.vy = .46 + (i % 3) * .12; p.vz = Math.sin(a) * .16
-      p.mesh.position.set(sauna.kiuas.x + Math.cos(a) * .12, F + .95, sauna.kiuas.z + Math.sin(a) * .12)
+      p.mesh.position.set(sauna.kiuas.x + Math.cos(a) * .12, F + 1, sauna.kiuas.z + Math.sin(a) * .12)
     })
   }
 
-  function update(clock, dt, lampK) {
-    flames.time.value = clock
+  // climate: homeclimate.js's; tod: the time of day (daytime.js), for the clock on the wall
+  function update(clock, dt, lampK, climate = null, tod = .34) {
+    const burning = (climate?.winter ?? 1) > .5
+    flames.mesh.visible = embers.visible = burning
+    flames.time.value = candle.time.value = clock
+    emberMat.emissiveIntensity = 1.5 + Math.sin(clock * 2.3) * .35
+    hands.update(tod, dt)
     glowMat.emissiveIntensity = .5 + lampK * 1.5
     for (const p of steamPuffs) {
       if (p.age > p.life) { p.mesh.visible = false; continue }
@@ -591,46 +640,94 @@ export function buildHomeInterior(S = createSurfaces({ size: 16 })) {
     }
   }
 
-  return { group, hammock, triggerLoyly, update, dispose() { for (const d of disposables) d.dispose() } }
+  return { group, hammock, triggerLoyly, update, setArt: pictures.set, dispose() { pictures.dispose(); for (const d of disposables) d.dispose() } }
 }
 
-// Create a crisp procedural canvas texture for the TV screen (cozy twilight view of Borgå river & wooden houses)
-function makeTvTexture() {
-  const cv = document.createElement('canvas')
-  cv.width = 256; cv.height = 144
-  const c = cv.getContext('2d')
-  const sky = c.createLinearGradient(0, 0, 0, 96)
-  sky.addColorStop(0, '#1e3554')
-  sky.addColorStop(0.55, '#5b728e')
-  sky.addColorStop(1, '#e8a86b')
-  c.fillStyle = sky; c.fillRect(0, 0, 256, 96)
-  // Soft sunset disc
-  c.fillStyle = '#ffe6a8'
-  c.beginPath(); c.arc(178, 66, 13, 0, Math.PI * 2); c.fill()
-  // Distant forest silhouette
-  c.fillStyle = '#243a31'
-  c.beginPath(); c.moveTo(0, 92)
-  for (let x = 0; x <= 256; x += 12) c.lineTo(x, 76 + Math.sin(x * 0.09) * 6 - (x % 24 === 0 ? 7 : 0))
-  c.lineTo(256, 96); c.lineTo(0, 96); c.fill()
-  // Borgå red shore storehouses
-  const colors = ['#8c2a20', '#a33b2e', '#7c261d', '#983526']
-  for (let i = 0; i < 4; i++) {
-    c.fillStyle = colors[i]
-    c.fillRect(28 + i * 32, 68 - (i % 2) * 5, 28, 28 + (i % 2) * 5)
-    c.fillStyle = '#2d3033'
-    c.beginPath(); c.moveTo(26 + i * 32, 68 - (i % 2) * 5); c.lineTo(42 + i * 32, 56 - (i % 2) * 5); c.lineTo(58 + i * 32, 68 - (i % 2) * 5); c.fill()
-    c.fillStyle = '#ffd98a'
-    c.fillRect(36 + i * 32, 76, 6, 7)
+// ---------- the pictures, their catalogue and the clock ----------
+const BROWSER = typeof document !== 'undefined' && typeof document.createElementNS === 'function'
+// What hangs where, by the catalogue (world/homeart.js): only the pictures on show are fetched, a new one takes the old
+// one's place once it has come
+function hangPictures(S, group, frames, { x, y, z, w, h }) {
+  const base = import.meta.env?.BASE_URL ?? '/', shown = new Set()
+  let bed = null, gone = false
+  const picture = (w, h) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), S.light(S.plain({ map: new THREE.Texture(), roughness: .5 })))
+  const load = (mesh, file, done) => {
+    if (!BROWSER) return
+    new THREE.TextureLoader().load(base + file, tex => {
+      if (gone || !done()) { tex.dispose(); return }
+      tex.colorSpace = THREE.SRGBColorSpace
+      tex.anisotropy = 8
+      const old = mesh.material.map
+      mesh.material.map = tex
+      old.dispose()
+    })
   }
-  // Shimmering river reflection
-  const water = c.createLinearGradient(0, 96, 0, 144)
-  water.addColorStop(0, '#465e78'); water.addColorStop(1, '#1d2d40')
-  c.fillStyle = water; c.fillRect(0, 96, 256, 48)
-  c.fillStyle = 'rgba(255, 214, 138, 0.55)'
-  for (let y = 100; y < 140; y += 5) c.fillRect(156 + Math.sin(y) * 8, y, 36 - (y - 96) * 0.4, 2.5)
+  const canvas = picture(w, h)
+  canvas.name = 'painting'
+  canvas.position.set(x, y, z + .016)
+  group.add(canvas)
+  const prints = Object.fromEntries(PRINTS.map((p, i) => {
+    const spot = PRINT_SPOTS[p.id], root = new THREE.Group(), pw = spot.h * p.aspect, pic = picture(pw, spot.h)
+    root.name = 'print-' + p.id
+    root.add(new THREE.Mesh(join(frame(pw + .044, spot.h + .044, .024, .026, [0x2a2522, OAK_DARK, 0x2a2522, 0xb98654][i], {}, 'wood', { rough: .45 })), frames), pic)
+    pic.position.z = .004
+    root.position.set(-1.354, spot.y, spot.z)
+    root.rotation.y = HALF
+    root.visible = false
+    group.add(root)
+    return [p.id, { root, pic, file: p.file }]
+  }))
+  function set(choice) {
+    const art = homeArt(choice), p = PAINTINGS.find(p => p.id === art.bed)
+    if (bed !== p.id) { bed = p.id; load(canvas, p.file, () => bed === p.id) }
+    for (const id in prints) {
+      const one = prints[id]
+      one.root.visible = art.prints.includes(id)
+      if (one.root.visible && !shown.has(id)) { shown.add(id); load(one.pic, one.file, () => true) }
+    }
+  }
+  return { set, dispose() { gone = true; canvas.material.map.dispose(); for (const id in prints) prints[id].pic.material.map.dispose() } }
+}
+// the catalogue itself, on the nightstand
+function buildCatalog(S, mat, disposables) {
+  const { x, z } = HOME_LAYOUT.catalog, y = F + .545, root = new THREE.Group(), cv = document.createElement('canvas')
+  cv.width = 192; cv.height = 224
+  const c = cv.getContext('2d')
+  c.fillStyle = '#f1e8d6'; c.fillRect(0, 0, 192, 224)
+  const sky = c.createLinearGradient(0, 62, 0, 150)
+  sky.addColorStop(0, '#54718f'); sky.addColorStop(1, '#e9a765')
+  c.fillStyle = sky; c.fillRect(18, 62, 156, 104)
+  c.fillStyle = '#8c2a20'; for (let i = 0; i < 4; i++) c.fillRect(28 + i * 36, 118 - i % 2 * 8, 30, 26 + i % 2 * 8)
+  c.fillStyle = '#33506a'; c.fillRect(18, 144, 156, 22)
+  c.fillStyle = '#23201d'; c.font = '700 40px Georgia, serif'; c.textAlign = 'center'; c.fillText('KONST', 96, 46)
+  c.font = '15px Georgia, serif'; c.fillText('Katalog för hemmet', 96, 196)
   const tex = new THREE.CanvasTexture(cv)
   tex.colorSpace = THREE.SRGBColorSpace
-  return tex
+  tex.anisotropy = 4
+  disposables.push(tex)
+  const cover = new THREE.Mesh(new THREE.PlaneGeometry(.18, .21).rotateX(-HALF).translate(0, .0232, 0), S.light(S.plain({ map: tex, roughness: .35 })))
+  const pages = new THREE.Mesh(join([piece(slab(.178, .018, .206), 0xf6f1e6, { y: .002 }, 'rough', { relief: .3 }), piece(slab(.182, .002, .212), 0x8a3a2c, {}), piece(slab(.182, .002, .212), 0xf1e8d6, { y: .0205 })]), mat)
+  root.add(pages, cover)
+  root.name = 'art-catalog'
+  root.position.set(x, y, z)
+  root.rotation.y = .14
+  return root
+}
+// The hands of the wall clock: they stand at the part of the day's own hour, and run on to the next when it changes
+function buildClock(group, mat) {
+  const hands = [[.075, .008], [.112, .005]].map(([l, w]) => { const m = new THREE.Mesh(piece(rod([0, 0, 0], [0, l, 0], w / 2, 5), IRON), mat); m.position.set(-1.307, F + 1.8, -3.25); group.add(m); return m })
+  let hour = null
+  return {
+    update(tod, dt) {
+      const to = homeClockHour(tod)
+      if (hour === to) return
+      if (hour === null) hour = to
+      const left = (to - hour + 24) % 24
+      hour = left < .01 ? to : (hour + Math.min(left, dt * (.4 + left * 1.6))) % 24
+      hands[0].rotation.x = -hour / 12 * TAU
+      hands[1].rotation.x = -(hour % 1) * TAU
+    },
+  }
 }
 
 // Procedural woven Scandinavian geometric wool rug canvas texture

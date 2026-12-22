@@ -26,6 +26,7 @@ import { freshPaper, note, publish, moodClass } from './paper.js'
 import { sfx, ambient, setVolume, bedLevels, engineAudio } from './sound.js'
 import { createEngineSound } from './enginesound.js'
 import { radio, radioNews, radioListener, radioPoor, stationName, setStation } from './radio.js'
+import { PAINTINGS, PRINTS, homeArt, togglePrint } from './world/homeart.js'
 import { createLoadState, isMapLoading, previewFrame, paintPreview } from './loader.js'
 
 const $ = s => document.querySelector(s)
@@ -56,6 +57,7 @@ prefs.folded = prefs.folded && typeof prefs.folded === 'object' ? prefs.folded :
 prefs.quality = prefs.quality === 'low' ? 'low' : 'high'
 prefs.renderer = prefs.renderer === 'webgl' ? 'webgl' : 'webgpu'
 prefs.car = prefs.car === 'supra' ? 'supra' : 'm5'
+prefs.homeArt = homeArt(prefs.homeArt)
 // fixed time or the cycle (world/daytime.js); the cycle unless an older choice of night says otherwise
 if (!TIME_MODES.includes(prefs.time)) prefs.time = prefs.night ? 'night' : 'cycle'
 delete prefs.night
@@ -636,7 +638,7 @@ $('#fnext').addEventListener('click', () => world?.followCycle(1))
 $('#fstop').addEventListener('click', () => { world?.stopFollow(); followChip(null) })
 // (in first person the first Esc only frees the captured mouse, world/mouselock.js: the browser keeps that key, and the
 // one browsers hand on with it is passed by; the next Esc goes back)
-addEventListener('keydown', e => { if (e.key === 'Escape') { if (world?.mouseEscaping) return; if (paperAt != null) closePaper(); else if (world?.inPlace) world.placeBack(); else if (world?.walking) world.leaveWalk(); else { world?.stopFollow(); followChip(null) } } })
+addEventListener('keydown', e => { if (e.key === 'Escape') { if (world?.mouseEscaping || $('#artdlg').open) return; if (paperAt != null) closePaper(); else if (world?.inPlace) world.placeBack(); else if (world?.walking) world.leaveWalk(); else { world?.stopFollow(); followChip(null) } } })
 // first person (world/firstperson.js): the car button on the right (F too) and the keys at the bottom; null: back on the map
 // (the panel is put away while walking or driving, whatever prefs.panel says, and back as it was on the map)
 function syncCarSelect(kind) {
@@ -723,6 +725,27 @@ $('#placeprompt').addEventListener('click', e => {
   e.currentTarget.blur()
 })
 
+// The art catalogue by the bed at home (world/homeart.js): one painting over the bed, and any of the smaller pictures
+function openCatalog() {
+  const dlg = $('#artdlg'), base = import.meta.env.BASE_URL
+  // (its pictures are fetched the first time it is opened)
+  if (!$('#artbed').childElementCount) {
+    const row = (type, name) => p => `<label class="artpick"><input type="${type}" name="${name}" value="${p.id}"><img src="${base}${p.small}" alt="" loading="lazy" style="aspect-ratio:${p.aspect.toFixed(3)}"><span>${p.title}</span></label>`
+    $('#artbed').innerHTML = PAINTINGS.map(row('radio', 'artbed')).join('')
+    $('#artsmall').innerHTML = PRINTS.map(row('checkbox', 'artsmall')).join('')
+  }
+  for (const i of dlg.querySelectorAll('input')) i.checked = i.type === 'radio' ? i.value === prefs.homeArt.bed : prefs.homeArt.prints.includes(i.value)
+  if (!dlg.open) dlg.showModal()
+}
+$('#artdlg').addEventListener('change', e => {
+  const { type, value } = e.target
+  prefs.homeArt = type === 'radio' ? homeArt({ ...prefs.homeArt, bed: value }) : togglePrint(prefs.homeArt, value)
+  savePrefs()
+  world?.setHomeArt(prefs.homeArt)
+})
+$('#artdlg').addEventListener('close', () => world?.closeCatalog())
+$('#artdlg').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.close() })
+
 const loadState = createLoadState()
 const setLoading = on => $('.game').classList.toggle('loading', on)
 function renderLoad(snap) {
@@ -801,6 +824,7 @@ async function boot() {
       onMouseLock: ({ wanted, locked }) => { $('#mousecap').hidden = !wanted || locked || !matchMedia('(any-pointer: fine)').matches },
       onPlacePrompt: placePromptUI,
       onPlaceSound: name => sfx(name),
+      onCatalog: openCatalog,
       onPlaceError: () => news('Det gick inte att gå in. Försök igen.'),
       onDrive: (car, cockpit, distance) => engine.update(car, cockpit || (cabinAudio && !distance), distance),
       onImpact: imp => sfx(imp.fatal ? 'carCrash' : 'carBump', imp.severity),
@@ -831,7 +855,7 @@ async function boot() {
         $('#golovisac').textContent = onMain ? 'Tåget från Borgå station' : 'Tåget från Lovisa station'
         if (m === 'lovisa' && !lovisaSeen) { lovisaSeen = true; news(byCar ? 'E18 går hela vägen till Lovisa. Skogen tar slut först när man nästan är framme.' : 'Östbanan går hela vägen till Lovisa. Tåget stannar mitt emot E18, och Lovisaborna vinkar från perrongen.') }
       },
-    }, { reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, forceWebGL: bootRenderer === 'webgl', time: prefs.time, season: prefs.season, weather: prefs.weather, carKind: prefs.car, cover: mapCover(), roads: plans, mapEdits: mapEditsKept(), onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)) })
+    }, { reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, forceWebGL: bootRenderer === 'webgl', time: prefs.time, season: prefs.season, weather: prefs.weather, carKind: prefs.car, homeArt: prefs.homeArt, cover: mapCover(), roads: plans, mapEdits: mapEditsKept(), onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)) })
     // (developer mode: shift-click a truck to send it to its depot, a bus to the bus station)
     world.setDev?.(DEV)
     setDebug()

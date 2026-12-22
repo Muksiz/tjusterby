@@ -44,7 +44,7 @@ export function buildShowers() {
   const count = 3200, random = rng(420)
   const columns = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4)
   for (let i = 0; i < count; i++) {
-    const x = random.range(-19, 19), z = random.range(-22, 16)
+    const x = random.range(-19, 19), z = random.range(-26, 16)
     columns.setXYZW(i, x, shelterHeight(x, z), z, random.range(0, 1))
   }
   const geo = new THREE.InstancedBufferGeometry()

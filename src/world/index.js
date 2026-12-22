@@ -92,7 +92,7 @@ import { jettyModel } from '../assets/buildings/refinerysite.js'
 import { seaSdf, harbour, fishSpot } from './sea.js'
 import { levelPads, padsOf } from './level.js'
 import { homesteadPads, paintHomestead } from './homestead.js'
-import { playerHomePads, paintPlayerHome, playerHomeSolids } from './playerhome.js'
+import { withPlayerHomeDrive, playerHomePads, paintPlayerHome, playerHomeSolids } from './playerhome.js'
 import { PLACES, placeAt, placeOfKind, createPlaceSwitch } from './fpplaces.js'
 import { createMouseLock } from './mouselock.js'
 import { buildPlayerHomeExterior } from '../assets/buildings/playerHomeExterior.js'
@@ -253,7 +253,8 @@ export async function createWorld(container, hooks, opts = {}) {
   // Sköldvik oil refinery (refinery.js): its footprints levelled to a graded industrial pad
   const refPlan = planRefinery()
   // (no lane or dirt track runs on across the refinery's paving)
-  lanes.splice(0, lanes.length, ...clipLanes(lanes, refPlan))
+  // (and the dirt road from the player's garage out to Tjusterbyvägen, playerhome.js)
+  lanes.splice(0, lanes.length, ...withPlayerHomeDrive(clipLanes(lanes, refPlan), N))
   const plot = levelPlot(ground0), refLevel = levelRefinery(plot.height, refPlan)
   let natural = refLevel.height
   // (the streets across it stay until its earthworks start, then are cut off, cuts.js: each piece on the plot a street
@@ -1090,8 +1091,10 @@ export async function createWorld(container, hooks, opts = {}) {
     const i = followDirIndex(list, at, ARROW_DIRS[code](theta))
     if (i >= 0) list[i].go()
   }
+  let catalogOpen = false
   addEventListener('keydown', e => {
     if (where === 'place') {
+      if (catalogOpen) return
       if (e.code === 'KeyE' && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) fpPlaces.place?.interact(); return }
       if (keys.legs(e, typing(e))) { e.preventDefault(); return }
       if (keys.down(e, typing(e)) && own(e)) e.preventDefault()
@@ -1235,7 +1238,7 @@ export async function createWorld(container, hooks, opts = {}) {
     vehicles.update(clock, dt, reduce, night)
     sites.update(clock, dt, night, reduce, winterK, elapsed)
     bales.update(dt)
-    playerHomeExt.update(clock, dt, camera.position, reduce, winterK, night)
+    playerHomeExt.update(clock, dt, camera.position, reduce, winterK, night, winterK + autumn.value + spring.value < .5)
     hindharMan.update(clock, night, reduce)
     houseMesh.updateDetails(camera.position)
     waiting = terrain.update(camera.position)
@@ -1801,6 +1804,9 @@ export async function createWorld(container, hooks, opts = {}) {
         onExit: () => leavePlace(true),
         onState: st => hooks.onPlaceState?.(st && { place: id, ...st }),
         onSound: name => hooks.onPlaceSound?.(name),
+        // (the home's art catalogue: the mouse is let go for it until api.closeCatalog)
+        art: opts.homeArt,
+        onCatalog: () => { catalogOpen = true; keys.clear(); mouseLock.want(false); hooks.onCatalog?.() },
       })
     },
     async prepare(p) {
@@ -1963,6 +1969,9 @@ export async function createWorld(container, hooks, opts = {}) {
     placeInteract: () => fpPlaces.place?.interact() ?? false,
     placeBack: () => { if (!fpPlaces.place?.standUp?.()) leavePlace(true) },
     placeState: () => fpPlaces.place?.state?.() ?? null,
+    // the home's art (homeart.js): another choice hung at once, and its catalogue closed again
+    setHomeArt: art => { opts.homeArt = art; fpPlaces.place?.setArt?.(art) },
+    closeCatalog: () => { if (!catalogOpen) return; catalogOpen = false; if (fpPlaces.inside) mouseLock.want(true) },
     // the car's speed in km/h while driving it, else null (main.js's speedometer)
     get driveSpeed() { return fp.speed },
     // Drivetrain readout for the driving HUD

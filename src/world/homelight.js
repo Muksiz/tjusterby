@@ -10,7 +10,7 @@
 export const LIGHT_GRID = {
   x: [[-13.4, -5, 14], [-5, 5, 58], [5, 13, 20]],
   y: [[-.1, 3.1, 18], [3.1, 7.1, 14], [7.1, 9.1, 2]],
-  z: [[-17.4, -6, 20], [-6, 6, 68], [6, 10, 8]],
+  z: [[-23.4, -6, 30], [-6, 6, 68], [6, 10, 8]],
 }
 const cells = axis => axis.reduce((n, s) => n + s[2], 0)
 export const LIGHT_SIZE = [cells(LIGHT_GRID.x), cells(LIGHT_GRID.y), cells(LIGHT_GRID.z)]
@@ -55,7 +55,7 @@ export const HOME_LAMPS = [
   [1.4, 1.06, -5.36, .55, .1], [3.86, 1.06, -5.36, .55, .1], // the bedside lamps
   [2.42, 2.8, -5.42, .8, .2], // the painting's light
   [-3.55, 1.66, -1.9, .8, .2], // the bathroom's mirror
-  [0, 3.85, 3.45, .7, .5], // the loft's string of lights
+  [-.9, 3.85, 3.45, .7, .5], // the loft's string of lights
   [-1.58, 1.95, -6.1, .6, .08], [1.58, 1.95, -6.1, .6, .08], // the back door's lanterns
   [-2.62, 2.0, 6.1, .6, .08], [3.72, 2.0, 6.1, .6, .08], // the front door's
   [-3, 2.4, -8.1, .4, .3], [0, 2.35, -8.1, .4, .3], [3, 2.4, -8.1, .4, .3], [-7, 2.4, -7.95, .4, .3], [5.5, 2.4, -10.4, .4, .3], // festoon
