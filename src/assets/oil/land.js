@@ -4,7 +4,7 @@
 // than a pixel or so (glows.js). The sea lies under it, with the lamps' long reflections.
 import * as THREE from 'three/webgpu'
 import { Discard, Fn, If, attribute, cameraPosition, exp, float, floor, fract, mix, normalize, positionGeometry, positionWorld, select, sin, smoothstep, texture, varying, vec2, vec3, vec4 } from 'three/tsl'
-import { BOX, S, SEA, hill, inside, pave, wooded, mapX, mapZ, X, Z, onRoad } from '../../world/oilplan.js'
+import { BOX, GRID_N, S, SEA, CELL, gridX, gridZ, ground, inWild, inside, lift, pave, wildness, wooded, mapX, mapZ, X, Z, onRoad } from '../../world/oilplan.js'
 import { clamp, rng, smooth } from '../../world/geo.js'
 import { KIND, KINDS } from '../../world/paint.js'
 import { CHUNK } from '../../world/treechunks.js'
@@ -13,18 +13,18 @@ import { turned } from './air.js'
 
 export const PAD = 5.178, REACH = 3400
 const toY = h => (h - PAD) * S
-const LEAFY = [.022, .034, .014], FIELD = [.1, .1, .045], WILD = [.05, .062, .024], HARD = [.07, .066, .058], ROCK = [.13, .125, .115]
+const LEAFY = [.022, .034, .014], FIELD = [.1, .1, .045], WILD = [.05, .062, .024], HARD = [.07, .066, .058], ROCK = [.13, .125, .115], MOSS = [.075, .112, .03]
 const colourOf = kind => { const k = KINDS[kind] ?? 'meadow'; return /forest|wood|scrub|orchard/.test(k) ? LEAFY : k.startsWith('farm') ? FIELD : /industr|quarry|retail|commerc|parking|rail|resid|town|yard/.test(k) ? HARD : /beach|shore|rock/.test(k) ? ROCK : WILD }
 const axis = (a, b, step, reach) => { const out = [], n = Math.round((b - a) / step); for (let i = 0; i <= n; i++) out.push(a + (b - a) * i / n); let s = step, v = b; const far = []; while (v < b + reach) { s *= 1.075; v += s; far.push(v - b) } return [...far.map(d => a - d).reverse(), ...out, ...far.map(d => b + d)] }
 
 // map: index.js's surroundings (none in a test: flat land)
 export function createLand(map) {
-  const xs = axis(BOX.x0 - 24, BOX.x1 + 24, 4.8, REACH), zs = axis(BOX.z0 - 24, BOX.z1 + 24, 4.8, REACH), nx = xs.length, nz = zs.length, ys = new Float32Array(nx * nz)
+  const xs = axis(gridX(0), gridX(GRID_N[0] - 1), CELL, REACH), zs = axis(gridZ(0), gridZ(GRID_N[1] - 1), CELL, REACH), nx = xs.length, nz = zs.length, ys = new Float32Array(nx * nz)
   const G = map?.G, bx = v => G ? clamp(v, G.x0 + 2, G.x0 + G.w - 3) : v, bz = v => G ? clamp(v, G.z0 + 2, G.z0 + G.h - 3) : v
   const mapY = (x, z) => map ? toY(map.height(bx(mapX(x)), bz(mapZ(z)))) : 0
   const outOf = (x, z) => Math.hypot(Math.max(BOX.x0 - x, 0, x - BOX.x1), Math.max(BOX.z0 - z, 0, z - BOX.z1))
   // the site's own ground, easing into the map's within a few metres of the fence
-  const exact = (x, z) => { if (inside(x, z)) return hill(x, z); const m = mapY(x, z), k = smooth(2, 26, outOf(x, z)); return m < SEA + .6 ? m : m * k }
+  const exact = (x, z) => { if (inside(x, z)) return ground(x, z); const m = mapY(x, z), k = smooth(2, 26, outOf(x, z)); return m < SEA + .6 ? m : m * k + lift(x, z) * (1 - k) }
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) ys[j * nx + i] = exact(xs[i], zs[j])
   const find = (a, v) => { let l = 0, h = a.length - 2; while (l < h) { const m = l + h + 1 >> 1; if (a[m] <= v) l = m; else h = m - 1 } return l }
   // the sheet's own height, as drawn: what stands on it stands on this
@@ -38,8 +38,8 @@ export function buildGround(air, land, site, group) {
   const { xs, zs, ys, nx, nz, kindAt } = land, { noise, shade, veil, u } = air
   // what stands on it darkens it, a metre a pixel: soot and shadow round feet and under floors
   const W = 512, H = 1024, sx = (BOX.x1 - BOX.x0 + 8) / W, sz = (BOX.z1 - BOX.z0 + 8) / H, dark = new Float32Array(W * H), mark = (x0, x1, z0, z1, k) => { for (let j = Math.max(0, (z0 - BOX.z0 + 4) / sz | 0); j <= Math.min(H - 1, (z1 - BOX.z0 + 4) / sz | 0); j++) for (let i = Math.max(0, (x0 - BOX.x0 + 4) / sx | 0); i <= Math.min(W - 1, (x1 - BOX.x0 + 4) / sx | 0); i++) dark[j * W + i] = Math.max(dark[j * W + i], k) }
-  for (const o of site.solids) if (o.ax === undefined && o.y0 < 1.5) { const w = o.r ?? o.hw, d = o.r ?? o.hd; if (w > .2) mark(o.x - w - .4, o.x + w + .4, o.z - d - .4, o.z + d + .4, .85) }
-  for (const d of site.decks) if (d.y > 2 && d.y < 14) if (d.r1) mark(d.x - d.r1, d.x + d.r1, d.z - d.r1, d.z + d.r1, .35); else mark(d.x0, d.x1, d.z0, d.z1, .4)
+  for (const o of site.solids) if (o.ax === undefined && o.y0 - land.y(o.x, o.z) < 1.5) { const w = o.r ?? o.hw, d = o.r ?? o.hd; if (w > .2) mark(o.x - w - .4, o.x + w + .4, o.z - d - .4, o.z + d + .4, .85) }
+  for (const d of site.decks) { const up = d.y - land.y(d.x ?? (d.x0 + d.x1) / 2, d.z ?? (d.z0 + d.z1) / 2); if (up > 2 && up < 14) if (d.r1) mark(d.x - d.r1, d.x + d.r1, d.z - d.r1, d.z + d.r1, .35); else mark(d.x0, d.x1, d.z0, d.z1, .4) }
   for (let pass = 0; pass < 2; pass++) for (const step of [1, W]) { const src = dark.slice(); for (let i = step * 2; i < dark.length - step * 2; i++) dark[i] = (src[i - step * 2] + src[i - step] + src[i] + src[i + step] + src[i + step * 2]) / 5; }
   const soot = new THREE.DataTexture(Uint8Array.from(dark, v => 255 - v * 200), W, H, THREE.RedFormat); soot.minFilter = soot.magFilter = THREE.LinearFilter; soot.needsUpdate = true
 
@@ -47,9 +47,9 @@ export function buildGround(air, land, site, group) {
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const o = j * nx + i, x = xs[i], z = zs[j], y = ys[o], l = ys[o - (i ? 1 : 0)], r = ys[o + (i < nx - 1 ? 1 : 0)], n = ys[o - (j ? nx : 0)], f = ys[o + (j < nz - 1 ? nx : 0)], ax = -(r - l) / (xs[Math.min(nx - 1, i + 1)] - xs[Math.max(0, i - 1)]), az = -(f - n) / (zs[Math.min(nz - 1, j + 1)] - zs[Math.max(0, j - 1)]), m = Math.hypot(ax, 1, az)
     pos[o * 3] = x; pos[o * 3 + 1] = y; pos[o * 3 + 2] = z; nrm[o * 4] = ax / m * 127; nrm[o * 4 + 1] = 127 / m; nrm[o * 4 + 2] = az / m * 127
-    const here = inside(x, z), k = here ? -1 : kindAt(x, z), c = here ? wooded(x, z) ? LEAFY : WILD : k < 0 ? WILD : k === KIND.sea || k === KIND.water ? ROCK : colourOf(k)
+    const here = inside(x, z), k = here ? -1 : kindAt(x, z), c = here ? inWild(x, z) ? MOSS : wooded(x, z) ? LEAFY : WILD : k < 0 ? WILD : k === KIND.sea || k === KIND.water ? ROCK : colourOf(k)
     for (let q = 0; q < 3; q++) col[o * 4 + q] = Math.sqrt(c[q]) * 255
-    lay[o * 2] = here || (x > BOX.x0 - 24 && x < BOX.x1 && onRoad(x, z)) ? clamp(pave(x, z), -9, 9) : 9
+    lay[o * 2] = here || (x > BOX.x0 - 24 && x < BOX.x1 && onRoad(x, z)) ? clamp(Math.max(pave(x, z), here ? wildness(x, z) : -9), -9, 9) : 9
     // (far woods are raised to their tops: laid by the trees' own thickness)
     const away = Math.hypot(x, z); if (!here && c === LEAFY && away > 900) pos[o * 3 + 1] += 9 + 5 * Math.sin(x * .07) * Math.sin(z * .061)
     lay[o * 2 + 1] = c === LEAFY ? 1 : 0

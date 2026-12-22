@@ -90,6 +90,19 @@ export function createAir({ light, flares, low = false }) {
     return c.add(albedo.mul(glow.mul(glow)).mul(3.4))
   }
 
+  // the same light, without the shine, worked out in a vertex shader: for leaves, which lie dozens deep before the eye.
+  // What it falls on is multiplied by it; hazeV is the air before that: its colour, and how much comes through
+  const leafLight = ({ p, n, wrap = .7, thin = .22 }) => Fn(() => {
+    const q = p.add(n.mul(1.1)), L = lampsAtV(q), W = texture3D(way, at(q)).level(0), dir = W.xyz.mul(2).sub(1), nl = max(n.dot(dir), -.3).add(.3).div(1.3)
+    const E = L.mul(mix(float(.5), nl.mul(1.45).add(.05), W.w.mul(.85).add(.15))).toVar()
+    E.assign(E.div(E.dot(vec3(.3, .6, .1)).mul(.75).add(1)))
+    E.addAssign(mix(vec3(.021, .019, .018), vec3(.038, .054, .08), n.y.mul(.5).add(.5)))
+    E.addAssign(vec3(.125, .16, .215).mul(max(n.dot(MOON).add(wrap).div(1 + wrap), thin)))
+    fires.forEach((f, i) => { const v = f.sub(p), r2 = v.dot(v); E.addAssign(FLARE.mul(u.fire[i].mul(7600)).div(r2.add(900)).mul(max(n.dot(v.div(r2.sqrt())).add(wrap).div(1 + wrap), thin))) })
+    return E
+  })()
+  const hazeV = p => Fn(() => { const v = p.sub(cameraPosition), l = v.length(); return vec4(haze(v.div(l)), exp(l.mul(-1 / 2900))) })()
+
   // paint as the years leave it: grime in streaks down the walls, blotches of rust where there is any, snow on top
   const weather = ({ p, n, albedo, rust = float(0), gloss, room = float(0) }) => {
     const side = p.x.mul(n.z.abs()).add(p.z.mul(n.x.abs())), wallUv = vec2(side.mul(.23).add(p.x.add(p.z).mul(.03)), p.y.mul(.045)), flat = smoothstep(.6, .8, n.y.abs())
@@ -131,7 +144,7 @@ export function createAir({ light, flares, low = false }) {
   })()
 
   return {
-    u, noise, haze, veil, shade, weather, solid, grate, material, lampsAt, lampsAtV, wayAt, worldNormal, paints, fires, FLARE, low,
+    u, noise, haze, veil, shade, leafLight, hazeV, weather, solid, grate, material, lampsAt, lampsAtV, wayAt, worldNormal, paints, fires, FLARE, low,
     dispose() { lit.dispose(); way.dispose(); noise.dispose(); solid.dispose(); grate.dispose() },
   }
 }

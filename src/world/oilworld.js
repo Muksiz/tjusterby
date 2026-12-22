@@ -13,7 +13,7 @@ import { buildFans, lowTruck } from '../assets/oil/things.js'
 import { workerParts, WORKER_H } from '../assets/people/worker.js'
 import { lastbil } from '../assets/vehicles/tanker.js'
 import { merge } from './kit.js'
-import { BARS, FLARE_AT, GATE_AT, HARBOUR, LOTS, SEA, SHIP_AT, SPAWN, X, Z, buildSteps, ground, inside, whereAt, wooded } from './oilplan.js'
+import { BARS, FLARE_AT, GATE_AT, HARBOUR, LOTS, SEA, SHIP_AT, SPAWN, X, Z, buildSteps, ground, inWild, indoorsAt, inside, lift, whereAt, wooded } from './oilplan.js'
 import { lightSteps } from './oillight.js'
 import { BODY, createClimber, createEnv, grab, stepClimber } from './oilwalk.js'
 import { PARKED, TRUCK, createTrucks } from './oiltrucks.js'
@@ -30,6 +30,25 @@ const SAYS = {
   coffee: ['<b>Automatkaffe</b> · Kokt klockan tre, någon gång i veckan', '<b>Automatkaffe</b> · Smakar svagt av nafta', '<b>Automatkaffe</b> · Oktantal 95'],
   model: ['<b>Modellen</b> · Hela raffinaderiet i skala 1:400. Någon har ställt en älg vid cisternparken'],
   ship: ['<b>Eagle S</b> · 229 meter råoljetanker. Landgången är uppdragen och ankaret saknas', '<b>Eagle S</b> · Ingen ombord vill tala om sjökablar'],
+  tower: ['<b>Näste 1</b> · Det första destillationstornet, 1965. Skala 1:20. Läcker i samma skala'],
+  water: ['<b>Vattenautomaten</b> · Kallt, klart och bara lite skimrande'],
+  drawings: ['<b>Rörritningen</b> · Rör 4711 går från sig själv till sig självt. Ingen vågar stänga ventilen', '<b>Rörritningen</b> · Reviderad 43 gånger. Senast med kulspetspenna'],
+  server: ['<b>Servrarna</b> · De hummar i B-dur. En av dem bryter googol', '<b>Servrarna</b> · På en lapp: ”Stäng INTE av. Vet inte vad den gör. /Kaj, 2009”'],
+  meeting: ['<b>Dagordning</b> · 1. Mötets öppnande. 2. Nästa möte. 3. Mötets avslutande', '<b>Dagordning</b> · 1. Hållbarhet. 2. Bensinpriset. 3. Punkt 1 stryks'],
+  menu: ['<b>Dagens lunch</b> · Raffinerad ärtsoppa, oktan 95. Pannkaka till efterrätt', '<b>Dagens lunch</b> · Krackade nötter på en bädd av tung eldningsolja (vegetarisk)'],
+  kitchen: ['<b>Soppan</b> · Behöver salt. Och mindre fotogen'],
+  coldroom: ['<b>Kylrummet</b> · Fyrahundra liter ärtsoppa och en förvånad gädda'],
+  piano: ['<b>Pianot</b> · Ostämt sedan oljekrisen', '<b>Pianot</b> · Någon har lagt en skiftnyckel i det. Det låter bättre så'],
+  aulacoffee: ['<b>Kardemummabulle</b> · Från förra årsstämman. Knaprig'],
+  lecture: ['<b>Talarstolen</b> · ”Kära aktieägare, oljan tar aldrig slut. Tack.” Ingen applåderar', '<b>Talarstolen</b> · Mikrofonen är på. Det har den varit hela tiden'],
+  flask: ['<b>Provet</b> · Toner av tjära, våt björk och E18', '<b>Provet</b> · Årgång 1987, med lång eftersmak'],
+  pilot: ['<b>Försöksanläggningen</b> · Gör en liter diesel om dagen av två liter diesel'],
+  algae: ['<b>Algerna</b> · De vinkar inte tillbaka. Än', '<b>Algerna</b> · Framtidens bränsle, sedan 1974'],
+  pumphouse: ['<b>Pumpen</b> · Tyst sedan 1987. Något bor i den nu', '<b>Pumpen</b> · Den droppar fortfarande. Ingen vet vad'],
+  fallen: ['<b>Kolonn 7</b> · Föll en novembernatt. Skogen hörde det, men sa inget', '<b>Kolonn 7</b> · Man kan gå rakt igenom. Luktar bensin och kantarell'],
+  wagons: ['<b>Vagnen</b> · ”Töms senast 14.3.1989”'],
+  campfire: ['<b>Kokkaffe</b> · Smakar rök, tall och en aning diesel', '<b>Kokkaffe</b> · Bättre än automatens. Säg det inte till någon'],
+  microscope: ['<b>Mikroskopet</b> · Något där nere tittar tillbaka'],
 }
 
 export async function buildOilWorld({ el, keys, lock = null, renderer = null, quality = 'high', reduce = false, winter = false, progress = () => {}, surroundings = null, onExit, onState, onSound }) {
@@ -60,7 +79,7 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
   const pieces = []
   const piece = async (chunks, parent) => {
     for (const c of chunks.values()) {
-      const p = { ball: null, main: null, fine: null, grate: null }
+      const p = { ball: null, main: null, fine: null, grate: null, near: c.near }
       for (const k of ['main', 'fine', 'grate']) if (c[k].m) { const m = new THREE.Mesh(bufGeometry(c[k]), k === 'grate' ? air.grate : air.solid); m.matrixAutoUpdate = false; m.updateMatrix(); parent.add(m); p[k] = m; if (!p.ball) p.ball = m.geometry.boundingSphere.clone() }
       if (p.ball) { parent.updateMatrixWorld(true); p.ball.applyMatrix4(parent.matrixWorld); pieces.push(p) }
       c.main = c.fine = c.grate = null
@@ -132,14 +151,14 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
     if (l && !(s && s.id !== 'exit')) { grab(me, l); onSound?.('rung'); say(true); return true }
     if (!s) return false
     if (s.id === 'exit') { exiting = true; onExit?.() }
-    else if (s.id === 'seat') { saved = { x: me.x, y: me.y, z: me.z }; sitting = s; me.yaw = s.yaw + CONTROL_TURN; me.pitch = s.pitch; say(true) }
+    else if (s.sit) { saved = { x: me.x, y: me.y, z: me.z }; sitting = s; me.yaw = s.yaw + CONTROL_TURN; me.pitch = s.pitch; say(true) }
     else if (s.id === 'flare') { surge = 9; onSound?.('flareUp'); told = '<b>Facklorna</b> · Så där gör man inte. Men snyggt blev det'; toldFor = 6 }
     else { const t = SAYS[s.id]; if (t) { told = t[Math.floor(Math.random() * t.length)]; toldFor = 7; if (s.id === 'coffee') onSound?.('coffee') } }
     say(true)
     return true
   }
   function say(force = false) {
-    const s = sitting ? null : nearSpot(), l = ladder(), here = whereAt(me.x, me.z, me.y), high = me.y > 9 ? Math.round(me.y) : 0
+    const s = sitting ? null : nearSpot(), l = ladder(), here = whereAt(me.x, me.z, me.y), up = me.y - lift(me.x, me.z), high = up > 9 ? Math.round(up) : 0
     const key = `${sitting?.id ?? ''}|${s?.id ?? ''}|${l?.end ?? ''}|${me.on ? 1 : 0}|${here}|${high}|${told ?? ''}`
     if (!force && key === hintKey) return
     hintKey = key
@@ -147,7 +166,7 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
     onState?.({
       sitting: sitting?.id ?? null, exit: EXIT,
       prompt: sitting ? 'Res dig' : climb ? l.end === 'foot' ? 'Klättra upp' : 'Klättra ner' : s?.label ?? null, promptId: sitting ? 'stand' : climb ? 'ladder' : s?.id ?? null,
-      hint: told ?? (sitting ? '<b>Skiftledarens plats</b> · Musen: se dig omkring · E: res dig' : me.on ? '<b>Stegen</b> · W: upp · S: ner · Shift: fortare · Mellanslag: glid ner' : `<b>${here}</b>${high ? ` · ${high} meter upp` : ''}`),
+      hint: told ?? (sitting ? `<b>${sitting.seat ?? 'Skiftledarens plats'}</b> · Musen: se dig omkring · E: res dig` : me.on ? '<b>Stegen</b> · W: upp · S: ner · Shift: fortare · Mellanslag: glid ner' : `<b>${here}</b>${high ? ` · ${high} meter upp` : ''}`),
     })
   }
   const CONTROL_TURN = 0
@@ -160,7 +179,7 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
     if (sitting) eyes.lerp(v.set(...(sitting.at ?? [me.x, me.y + 1.3, me.z])), Math.min(1, dt * 5))
     else {
       const ev = stepClimber(me, input, dt, env), high = me.y > ground(me.x, me.z) + .4
-      if (ev === 'step') onSound?.(high ? 'grating' : wooded(me.x, me.z) ? 'grass' : 'step'); else if (ev === 'rung' || ev === 'top' || ev === 'foot') onSound?.('rung'); else if (ev === 'land') onSound?.(high ? 'grating' : 'step')
+      if (ev === 'step') onSound?.(high ? 'grating' : wooded(me.x, me.z) || inWild(me.x, me.z) ? 'grass' : 'step'); else if (ev === 'rung' || ev === 'top' || ev === 'foot') onSound?.('rung'); else if (ev === 'land') onSound?.(high ? 'grating' : 'step')
       // (a truck that comes up from behind nudges one aside)
       if (!me.on && !me.move && trucks.push(me.x, me.z, me.y, BODY.r, spot2)) { env.push(spot2.x, spot2.z, me.y, spot2); const h = env.floorAt(spot2.x, spot2.z, me.y); if (h > -5 && Math.abs(h - me.y) < .7) { me.x = spot2.x; me.z = spot2.z } }
       if (me.x < GATE_AT.x - 5 && me.y > -3 && !exiting) { exiting = true; onExit?.() }
@@ -198,7 +217,7 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
     parked.forEach((r, i) => lod(r, LOTS[PARKED[i]].x, LOTS[PARKED[i]].z0 + 12))
     arms.forEach((m, i) => { m.rotation.x = -trucks.bars[i] * 1.35 })
 
-    for (const p of pieces) { const d = p.ball.center.distanceTo(eyes) - p.ball.radius; if (p.fine) p.fine.visible = d < fineFar; if (p.grate) p.grate.visible = d < 700 }
+    for (const p of pieces) { const d = p.ball.center.distanceTo(eyes) - p.ball.radius; const on = !p.near || d < p.near; if (p.main) p.main.visible = on; if (p.fine) p.fine.visible = on && d < fineFar; if (p.grate) p.grate.visible = on && d < 700 }
     plants.update(eyes, u.winter.value); cars.update(dt, eyes, land.y); sky.follow(eyes)
     // (the eye gets used to the lit rooms)
     if (renderer) renderer.toneMappingExposure = exposure0 * EXPOSURE
@@ -212,7 +231,7 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
     let f = 0, h = 0
     for (const a of FLARE_AT) f = Math.max(f, 1 / (1 + (Math.hypot(a.x - eye.x, a.z - eye.z, (a.y - eye.y) * .8) / 55) ** 2))
     for (const s of site.steams) { const d2 = (s.x - eye.x) ** 2 + (s.y - eye.y) ** 2 + (s.z - eye.z) ** 2; if (d2 < 400) h = Math.max(h, 1 / (1 + d2 / 14)) }
-    const here = whereAt(eye.x, eye.z, eye.y - 1.6), room = /Kontroll/.test(here), old = here === 'Gamla delen'
+    const here = whereAt(eye.x, eye.z, eye.y - 1.6), room = indoorsAt(eye.x, eye.z, eye.y - 1.6), old = here === 'Gamla delen' || here === 'Urskogen'
     let near = 0; for (const c of UNIT_AT) near = Math.max(near, 1 / (1 + (Math.max(0, Math.hypot(c[0] - eye.x, c[1] - eye.z) - 22) / 45) ** 2))
     scape.inside = room ? 1 : 0; scape.plant = room ? .22 : .25 + near * .75; scape.flare = (f + eased * .6) * (room ? .3 : 1); scape.hiss = room ? 0 : h
     scape.sea = room ? 0 : clamp((eye.x - 230) / 130, 0, 1); scape.forest = room ? 0 : old ? .7 : wooded(eye.x, eye.z) ? .55 : .12; scape.rain = (weather?.rain ?? 0) * (room ? .25 : 1); scape.thunder = weather?.thunder ?? 0
@@ -232,7 +251,7 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
     scene.clear()
   }
   // (a seat's place is given in the building's frame)
-  for (const s of site.spots) if (s.sit) s.at = [s.x + (s.sit[0] - 10.7), s.y + 1.25, s.z + (s.sit[2] + 1.1)]
+  for (const s of site.spots) if (s.sit) s.at = s.seat ? [s.x + s.sit[0], s.y + s.sit[1], s.z + s.sit[2]] : [s.x + (s.sit[0] - 10.7), s.y + 1.25, s.z + (s.sit[2] + 1.1)]
   say(true)
   return {
     scene, fov: OIL_FOV, update, hear, interact, standUp, leave() {},

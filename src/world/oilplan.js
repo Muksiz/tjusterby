@@ -2,46 +2,24 @@
 // hills, refinerygreen.js), drawn S times bigger: 1 unit = 1 metre here, the site some 510 by 890 m. Origin in its middle,
 // +x east, +z south, its level ground y = 0, the sea SEA below. Always night. No DOM, no three.js.
 import {
-  GATE, GUARD, ROADS, TERMINAL, BAYS, BAY_X, CANOPY, BUNDS, TANKS, SPHERES, BULLETS, UNITS, OLD, COOLERS, STACKS, FLARES,
-  BUILDINGS, MASTS, fenceRuns, inFence, rackRuns,
+  GATE, GUARD, ROADS, TERMINAL, BAYS, BAY_X, CANOPY, BUNDS, TANKS, SPHERES, BULLETS, UNITS, COOLERS, STACKS, FLARES,
+  BUILDINGS, MASTS, fenceRuns, rackRuns,
 } from './refineryplan.js'
-import { hillAt, paveAt, noise, inOld } from './refinerygreen.js'
-import { rng, clamp, smooth } from './geo.js'
+import { rng } from './geo.js'
 import { createSite, PAINT as C, paint } from './oilkit.js'
 import { unit, tank, chimney, flareTower, mast, catwalk, stairTower, LEVELS, WALK, FLARE_TOP } from './oilunits.js'
 import { controlHouse, HOUSE } from './oilcontrol.js'
 import { buildShip, SHIP } from './oilship.js'
+import { avenues, grow, ruins } from './oilforest.js'
+import { houses } from './oilhouses.js'
+import { bridges, feeds, openings, rackDoors, twins } from './oillinks.js'
+import { details } from './oildetail.js'
+import {
+  S, X, Z, R, inR, SEA, PARK, LOTS, GATE_AT, CONTROL, HOUSES, OLD_AT, RACK_PATHS, ROAD_RECTS, TWINS, houseRect, inWild, inside, hill, lift, nearRack, onRoad, wooded,
+} from './oilground.js'
 
-export const S = 2.4, MID = [855, 1556]
-export const X = x => (x - MID[0]) * S, Z = z => (z - MID[1]) * S
-export const mapX = x => x / S + MID[0], mapZ = z => z / S + MID[1]
-const R = ([x0, z0, x1, z1]) => [X(x0), Z(z0), X(x1), Z(z1)]
-const inR = ([x0, z0, x1, z1], x, z, m = 0) => x > x0 - m && x < x1 + m && z > z0 - m && z < z1 + m
-export const SEA = -12.4
-export const BOX = { x0: X(764), x1: X(977), z0: Z(1371), z1: Z(1742) }
-
-// ---------- the ground ----------
-// the truck park, east of the loading terminal, bigger than the map's
-export const PARK = [32, 24, 100, 139]
-export const LOTS = [36, 94].flatMap(z => Array.from({ length: 11 }, (_, i) => ({ x: 38 + i * 5.6, z0: z, z1: z + 24 })))
-export const GATE_AT = { x: X(GATE.x), z: Z(GATE.z), z0: Z(GATE.z0), z1: Z(GATE.z1), lane: GATE.lane * S }
-export const CONTROL = { x: X(BUILDINGS[0].x), z: Z(BUILDINGS[0].z) }
-export const FLARE_AT = FLARES.map(([x, z]) => ({ x: X(x), y: FLARE_TOP, z: Z(z) }))
-export const OLD_AT = R(OLD)
-const ROAD_RECTS = ROADS.map(({ pts: [a, b], w }) => [Math.min(a[0], b[0]) - w / 2, Math.min(a[1], b[1]) - w / 2, Math.max(a[0], b[0]) + w / 2, Math.max(a[1], b[1]) + w / 2]).map(R)
-export const onRoad = (x, z, m = 0) => ROAD_RECTS.some(r => inR(r, x, z, m))
-// where the ground is kept level and paved besides what the map has: under the park, and by the way out on the jetty
-const FLAT = [PARK, [272, -44, 300, -4]]
-const rectOut = ([x0, z0, x1, z1], x, z) => Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1))
-const flatK = (x, z) => { let d = 99; for (const r of FLAT) d = Math.min(d, rectOut(r, x, z)); return smooth(2, 20, d) }
-// how high the green hills rise
-export const hill = (x, z) => hillAt(mapX(x), mapZ(z)) * 1.7 * flatK(x, z)
-// how far from the asphalt's edge (under 0: on it)
-export const pave = (x, z) => { let d = paveAt(mapX(x), mapZ(z)) * S; for (const r of FLAT) d = Math.min(d, rectOut(r, x, z) - 1); return d }
-export const inside = (x, z) => inFence(mapX(x), mapZ(z))
-const APRON = [GATE_AT.x - 44, GATE_AT.z0 - 2, GATE_AT.x + 1, GATE_AT.z1 + 2]
-export function ground(x, z) { return inside(x, z) ? hill(x, z) : inR(APRON, x, z) ? 0 : -30 }
-
+export * from './oilground.js'
+export const FLARE_AT = FLARES.map(([x, z]) => ({ x: X(x), y: FLARE_TOP + lift(X(x), Z(z)), z: Z(z) }))
 export const SPAWN = { x: GATE_AT.x + 9, y: 0, z: GATE_AT.z + 17.5, yaw: -Math.PI / 2 - .12, pitch: .1 }
 
 // ---------- the jetty's own frame: +x out to sea, the ship on its +z side ----------
@@ -53,12 +31,6 @@ export const SHIP_AT = { x: 58, z: 6.2 + SHIP.B / 2, turn: Math.PI } // (bow to 
 
 // ---------- the pipe racks ----------
 const SP = 818
-export const RACK_PATHS = [
-  { path: [[SP, 1410], [SP, 1534]], towers: [0, 1] },
-  { path: [[SP, 1457.5], [870, 1457.5], [870, 1462.5], [960, 1462.5]], towers: [1], from: 'joined' },
-  { path: [[936, 1515], [936, 1546], [972, 1546]], towers: [0] },
-  { path: [[819, 1617], [798, 1617], [798, 1672], [889, 1672]], towers: [0] },
-].map(r => ({ ...r, path: r.path.map(([x, z]) => [X(x), Z(z)]) }))
 const TIERS = [5.6, 8.3, 11], RW = 7.4
 function racks(site, doors) {
   const r = rng(91), paints = [C.green, C.green2, C.alu, C.alu, C.alu2, C.white, C.yellow, C.green]
@@ -102,6 +74,12 @@ function racks(site, doors) {
         for (const q of runs) for (let d = 6 + r() * 14; d < q.len - 5; d += r.range(16, 40)) { const i = runs.indexOf(q), x = q.from[0] + dirs[i][0] * d - dirs[i][1] * off, z = q.from[1] + dirs[i][1] * d + dirs[i][0] * off, ax = dirs[i][0] ? 'x' : 'z'; if (r() < .4 && rad > .12) site.valve(x, y + rad, z, rad, C.dark, ax); else site.flange(x, y + rad, z, rad, p, ax) }
       }
     })
+    // (where they go under ground: a culvert of concrete with a steel lip)
+    for (const [on, [cx, cz], d, s] of [[!from, path[0], dirs[0], -1], [true, path.at(-1), dirs.at(-1), 1]]) if (on) {
+      const x = cx + d[0] * s * 2.7, z = cz + d[1] * s * 2.7, w = d[0] ? 4.6 : RW + .6, l = d[0] ? RW + .6 : 4.6
+      if (onRoad(x, z, 2)) continue
+      site.box(x, -.4, z, w, 1.5, l, C.conc, { solid: true }); site.box(x, 1.1, z, w + .16, .1, l + .16, C.steel); for (const e of [-1, 1]) if (d[0]) site.box(x, .55, z + e * (l / 2 + .02), w, .16, .04, C.yellow); else site.box(x + e * (w / 2 + .02), .55, z, .04, .16, l, C.yellow)
+    }
     // the walkway over it all
     runs.forEach((run, k) => {
       const [ax, az] = run.from, [bx, bz] = run.to, dx = Math.sign(Math.round(bx - ax)), dz = Math.sign(Math.round(bz - az)), first = k === 0, last = k === runs.length - 1, h = .75
@@ -139,26 +117,25 @@ function racks(site, doors) {
 // ---------- the whole of it ----------
 // steps: a generator, so the place can be built a piece a turn: it returns { site, ship, harbour, env parts }
 export function* buildSteps() {
-  const site = createSite(), r = rng(4242)
+  const site = createSite({ lift }), r = rng(4242)
+  openings(site)
   // the units, each turned with its pipes to its rack
   const doors = []
   for (const [i, u] of UNITS.entries()) {
     const west = u.x < SP, north = u.z < 1553, q = north ? (west ? 1 : 3) : u.a ? 2 : 0, L = (north ? u.d : u.w) * S, D = (north ? u.w : u.d) * S
     const reach = (north ? Math.abs(SP - u.x) : 15) * S
     site.chunk(`unit${i}`).rust(u.old)
-    site.at(X(u.x), 0, Z(u.z), q, () => unit(site, u.kind, { L, D, rnd: rng(u.seed * 31 + 7), reach, ok: (x, z) => !onRoad(x, z, .6) && !(Math.abs(x - X(SP)) < 5 && north), old: u.old }))
-    // (where its bridge comes in to the walkway: the last deck laid whose end is there)
-    if (!u.old) for (const d of site.decks) if (d.y === WALK && !d.r1) {
-      const wx = X(SP), wz = Z(1672)
-      if (north) { if (west ? Math.abs(d.x1 - wx + .65) < .2 : Math.abs(d.x0 - wx - .65) < .2) if (d.z1 - d.z0 < 1.5) { const p = { x: wx + (west ? -.75 : .75), z: (d.z0 + d.z1) / 2 }; if (!doors.some(o => o.x === p.x && o.z === p.z)) doors.push(p) } } else if ((u.a ? Math.abs(d.z0 - wz - .65) : Math.abs(d.z1 - wz + .65)) < .2 && d.x1 - d.x0 < 1.5) { const p = { x: (d.x0 + d.x1) / 2, z: wz + (u.a ? .75 : -.75) }; if (!doors.some(o => o.x === p.x && o.z === p.z)) doors.push(p) }
-    }
+    site.at(X(u.x), 0, Z(u.z), q, () => unit(site, u.kind, { L, D, rnd: rng(u.seed * 31 + 7), reach, ok: (x, z) => !onRoad(x, z, .6) && !(Math.abs(x - X(SP)) < 5 && north), old: u.old, doors }))
     site.rust(false)
     yield 'unit'
   }
   // (the branch to the tank farm leaves the spine's walkway)
   doors.push({ x: X(SP) + .75, z: Z(1457.5) })
+  doors.push(...rackDoors())
   racks(site, doors)
   yield 'racks'
+  site.chunk('twins'); site.at(TWINS.x, 0, TWINS.z, 3, () => twins(site, rng(515))); bridges(site); feeds(site, rng(99))
+  yield 'bridges'
   // the tanks in their bunds
   let n = 0
   for (const [bi, b] of BUNDS.entries()) {
@@ -179,6 +156,8 @@ export function* buildSteps() {
   yield 'buildings'
   site.chunk('control'); site.at(CONTROL.x, 0, CONTROL.z, 0, () => controlHouse(site, rng(77)))
   yield 'control'
+  houses(site, rng(1964))
+  yield 'houses'
   terminal(site); gate(site); fence(site); roads(site); tracks(site)
   yield 'roads'
   const harbour = createSite()
@@ -186,6 +165,8 @@ export function* buildSteps() {
   const ship = createSite()
   buildShip(ship)
   yield 'ship'
+  ruins(site); details(site, rng(31)); avenues(site)
+  yield 'details'
   workers(site)
   grow(site)
   return { site, harbour, ship }
@@ -230,7 +211,7 @@ function cooler(s, w, d, h) {
 const WALLS = { office: 0xe4e1d8, canteen: 0xb98a5a, hall: 0xb7bdbf, workshop: 0xa9aeb0, fire: 0xd8d6d0, lab: 0xe6e5e0, substation: 0xb0ab9d, hut: 0x98a8b2 }
 function buildings(s) {
   BUILDINGS.forEach((b, i) => {
-    if (b.kind === 'control') return
+    if (b.kind === 'control' || Object.values(HOUSES).some(h => h.i === i)) return
     s.chunk(`house${i}`)
     s.at(X(b.x), 0, Z(b.z), Math.round((b.a ?? 0) / (Math.PI / 2)) % 4, () => {
       const w = b.w * S, d = b.d * S * .92, big = b.kind === 'hall' || b.kind === 'workshop' || b.kind === 'fire', h = big ? 9 : b.h > 6 ? 8 : 4.4, wall = paint(WALLS[b.kind], .15)
@@ -297,7 +278,7 @@ function fence(s) {
       const x0 = ax + ux * p, z0 = az + uz * p, x1 = ax + ux * q, z1 = az + uz * q, m = q - p, n = Math.max(1, Math.round(m / 3.2)), g = s.chunks.get('fence').grate
       if (m < .5) continue
       s.line(x0, z0, x1, z1, -3, 8, .12)
-      for (const sd of [1, -1]) { const v = (x, y, z) => g.v(x, y, z, -uz * sd, 0, ux * sd, MESH), A = v(x0, .05, z0), B = v(x1, .05, z1), E = v(x1, h - .3, z1), F = v(x0, h - .3, z0); g.q(A, B, E, F) }
+      for (const sd of [1, -1]) for (let k = 0; k < n; k++) { const at = t => [x0 + ux * m * t / n, z0 + uz * m * t / n], [ax2, az2] = at(k), [bx2, bz2] = at(k + 1), v = (x, y, z) => g.v(x, y, z, -uz * sd, 0, ux * sd, MESH), A = v(ax2, .05, az2), B = v(bx2, .05, bz2), E = v(bx2, h - .3, bz2), F = v(ax2, h - .3, az2); g.q(A, B, E, F) }
       for (let k = 0; k <= n; k++) { const x = x0 + ux * m * k / n, z = z0 + uz * m * k / n; s.bar(x, -.5, z, x, h - .3, z, .08, C.steel); s.bar(x, h - .3, z, x - uz * -.35, h + .15, z + ux * -.35, .05, C.steel, { fine: true }) }
       for (const [y, o] of [[h - .3, 0], [h - .1, .16], [h + .12, .34], [.1, 0]]) s.bar(x0 + uz * o, y, z0 - ux * o, x1 + uz * o, y, z1 - ux * o, .035, C.steel)
     }
@@ -380,60 +361,31 @@ function workers(s) {
   for (const [x, z, a, pose] of [[-196, 78, .4, 'stand'], [-198, 79.5, 2, 'stand'], [-60, 34, 3, 'work'], [-66, 66, 0, 'work'], [58, 63, 1, 'stand'], [-104, -140, -1.5, 'work'], [205, -20, 1.6, 'stand'], [-96, 190, 2, 'work'], [-206, 1, 1.57, 'stand']]) s.person(x, inside(x, z) ? hill(x, z) : 0, z, a, pose)
 }
 
-// ---------- what grows ----------
-// The woods on the site's hills, as thick as the map's, and the abandoned corner taken back by the forest: birches up through
-// the pads, ivy up the columns, ferns, grass and fireweed between
-const GREEN_ROOM = (x, z, r) => pave(x, z) > .6 + r * .5
-export const wooded = (x, z) => !inOld(mapX(x), mapZ(z)) && hillAt(mapX(x), mapZ(z)) > .5 && noise(mapX(x), mapZ(z), 17, 12) > .3 && flatK(x, z) > .6
-const nearRack = (x, z) => RACK_PATHS.some(({ path }) => path.some((p, i) => { const q = path[i + 1]; if (!q) return false; const lx = q[0] - p[0], lz = q[1] - p[1], t = clamp(((x - p[0]) * lx + (z - p[1]) * lz) / (lx * lx + lz * lz), 0, 1); return Math.hypot(x - p[0] - lx * t, z - p[1] - lz * t) < 5.4 }))
-function grow(s) {
-  const r = rng(2026)
-  // (what stands or is laid out there, a cell a metre and a half: nothing grows through it)
-  const taken = new Set(), K = (x, z) => Math.floor(x / 1.5) * 4096 + Math.floor(z / 1.5), mark = (x0, x1, z0, z1) => { for (let x = x0; x <= x1 + 1.5; x += 1.5) for (let z = z0; z <= z1 + 1.5; z += 1.5) taken.add(K(Math.min(x, x1), Math.min(z, z1))) }
-  for (const o of s.solids) if (o.y0 < 2 && o.ax === undefined) { const w = o.r ?? o.hw, d = o.r ?? o.hd; mark(o.x - w - .4, o.x + w + .4, o.z - d - .4, o.z + d + .4) }
-  for (const t of s.ramps) if (Math.min(t.y0, t.y1) < 3) mark(Math.min(t.x0, t.x1) - 1, Math.max(t.x0, t.x1) + 1, Math.min(t.z0, t.z1) - 1, Math.max(t.z0, t.z1) + 1)
-  for (const d of s.decks) if (d.y > .5 && !d.r1 && d.x1 - d.x0 < 3 || d.y > .5 && !d.r1 && d.z1 - d.z0 < 3) mark(d.x0, d.x1, d.z0, d.z1)
-  const free = (x, z) => !taken.has(K(x, z))
-  for (let x = BOX.x0; x < BOX.x1; x += 3.4) for (let z = BOX.z0; z < BOX.z1; z += 3.4) {
-    const px = x + r() * 3.2, pz = z + r() * 3.2, a = r(), b = r()
-    if (!inside(px, pz) || inOld(mapX(px), mapZ(pz), 1)) continue
-    if (wooded(px, pz) && GREEN_ROOM(px, pz, 2) && free(px, pz) && !nearRack(px, pz)) {
-      if (a < .72) { const kind = noise(mapX(px), mapZ(pz), 9, 21) > .56 ? 'birch' : b < .22 ? 'pine' : 'spruce', big = r.range(.75, 1.35); s.plant(kind, px, hill(px, pz) - .1, pz, big); s.solids.push({ x: px, z: pz, r: .16 * big, y0: -2, y1: 30 }) } else if (a < .9) s.plant(b < .5 ? 'fern' : 'bush', px, hill(px, pz), pz, r.range(.6, 1.2))
-    } else if (pave(px, pz) > 1 && free(px, pz) && !nearRack(px, pz)) {
-      if (a < .03) { s.plant('birch', px, hill(px, pz) - .1, pz, r.range(.5, .9)); s.solids.push({ x: px, z: pz, r: .12, y0: -2, y1: 30 }) } else if (a < .09) s.plant('bush', px, hill(px, pz), pz, r.range(.5, 1.1))
-    }
-  }
-  // the grass, thick by the woods' edges, thin on the open lawns
-  for (let x = BOX.x0; x < BOX.x1; x += 1.7) for (let z = BOX.z0; z < BOX.z1; z += 1.7) { const px = x + r() * 1.7, pz = z + r() * 1.7; if (r() < .25 + noise(mapX(px), mapZ(pz), 5, 33) && inside(px, pz) && !inOld(mapX(px), mapZ(pz), 1) && pave(px, pz) > .4 && free(px, pz)) s.plant('grass', px, hill(px, pz), pz, r.range(.5, 1.15)) }
-  // the old corner
-  const [x0, z0, x1, z1] = OLD_AT
-  for (let x = x0; x < x1; x += 1.25) for (let z = z0; z < z1; z += 1.25) {
-    const px = x + r() * 1.25, pz = z + r() * 1.25, a = r()
-    if (!free(px, pz)) continue
-    const wild = noise(mapX(px), mapZ(pz), 6, 8), y = Math.max(hill(px, pz), .06)
-    if (a < .34 * (.35 + wild)) s.plant('grass', px, y, pz, r.range(.7, 1.6)); else if (a < .42) s.plant('fern', px, y, pz, r.range(.7, 1.5)); else if (a < .42 + .1 * wild) s.plant('fireweed', px, y, pz, r.range(.8, 1.3)); else if (a > .975) s.plant('bush', px, y, pz, r.range(.8, 1.7)); else if (a > .957 && wild > .4) { const big = r.range(.55, 1.15); s.plant('birch', px, y - .1, pz, big); s.solids.push({ x: px, z: pz, r: .14 * big, y0: -1, y1: 20 }) }
-  }
-  // ivy up everything round that has stood still long enough, and moss and seedlings on the floors it reaches
-  for (const o of s.olds) { const top = Math.min(o.h * .8, 26), m = Math.round(o.r * top * 1.7); for (let k = 0; k < m; k++) { const a = r() * 6.283, u = r() ** 1.7, y = o.y + u * top, side = Math.sin(a * 2 + o.x) * .35 + .65; if (r() > side) continue; if (o.box) { const w = o.box[0] / 2 + .3, d = o.box[1] / 2 + .3, e = r() < .7, sg = r() < .5 ? -1 : 1, t = r.range(-1, 1); s.plant('ivy', o.x + (e ? t * w : sg * w), y, o.z + (e ? sg * d : t * d), r.range(.8, 1.7), { a: e ? (sg > 0 ? 0 : Math.PI) : sg * Math.PI / 2 }) } else s.plant('ivy', o.x + Math.cos(a) * (o.r + .06), y, o.z + Math.sin(a) * (o.r + .06), r.range(.7, 1.6), { a: Math.PI / 2 - a }) } }
-  const posts = s.solids.filter(o => o.r && o.r < .3 && o.y0 === 0 && o.y1 > 6 && inR(OLD_AT, o.x, o.z))
-  for (const o of posts) { const top = r.range(3, Math.min(o.y1, 15)); for (let y = .2; y < top; y += .45) for (const a of [r() * 6.28, r() * 6.28]) s.plant('ivy', o.x + Math.cos(a) * .24, y, o.z + Math.sin(a) * .24, r.range(.4, .95), { a: Math.PI / 2 - a }) }
-  for (const d of s.decks) if (!d.r1 && d.y > 3 && d.x1 - d.x0 > 6 && d.z1 - d.z0 > 6 && inR(OLD_AT, (d.x0 + d.x1) / 2, (d.z0 + d.z1) / 2)) {
-    for (let k = 0; k < 46 - d.y; k++) { const e = r() < .5, x = e ? r.range(d.x0, d.x1) : (r() < .5 ? d.x0 + .3 : d.x1 - .3), z = e ? (r() < .5 ? d.z0 + .3 : d.z1 - .3) : r.range(d.z0, d.z1); s.plant(r() < .7 ? 'grass' : 'fern', x, d.y, z, r.range(.4, .9)) }
-    for (let k = 0; k < 40; k++) { const e = r() < .5, sg = r() < .5, x = e ? r.range(d.x0, d.x1) : sg ? d.x0 - .05 : d.x1 + .05, z = e ? (sg ? d.z0 - .05 : d.z1 + .05) : r.range(d.z0, d.z1); s.plant('hang', x, d.y, z, r.range(.8, 2.2), { a: e ? (sg ? Math.PI : 0) : sg ? -Math.PI / 2 : Math.PI / 2 }) }
-  }
-}
 export { HOUSE, SHIP }
 
 // which part of the plant one is in, for the sign on the screen
 export function whereAt(x, z, y = 0) {
-  if (Math.abs(x - CONTROL.x) < 16 && Math.abs(z - CONTROL.z) < 16) return y > 8 ? 'Kontrollrummet' : 'Kontrollbyggnaden'
+  const up = y - lift(x, z), floor = Math.max(0, Math.floor((up + .6) / HOUSE.floor))
+  if (Math.abs(x - CONTROL.x) < 16 && Math.abs(z - CONTROL.z) < 16) return up > 8 ? 'Kontrollrummet' : 'Kontrollbyggnaden'
+  for (const k in HOUSES) if (inR(houseRect(HOUSES[k]), x, z)) return ROOMS[k][Math.min(ROOMS[k].length - 1, floor)]
+  if (x < -170 && x > -210 && up > 4 && up < 7 && z > 70 && z < 200) return 'Glasgången'
+  if (inWild(x, z)) return up > 5 ? 'Gamla delen' : 'Urskogen'
   if (inR(OLD_AT, x, z, 2)) return 'Gamla delen'
   if (x > X(976)) return 'Kajen'
   if (inR(PARK, x, z)) return 'Lastbilsparkeringen'
   if (inR(R(TERMINAL.rect), x, z)) return 'Nästes lastning'
-  if (y > WALK - 1 && nearRack(x, z)) return 'Rörbron'
+  if (up > WALK - 1 && nearRack(x, z)) return 'Rörbron'
   for (const f of FLARE_AT) if (Math.hypot(x - f.x, z - f.z) < 14) return 'Facklan'
+  if (Math.abs(x - TWINS.x) < TWINS.w / 2 && Math.abs(z - TWINS.z) < TWINS.d / 2) return 'Tvillingreaktorerna'
   for (const u of UNITS) if (inR(R([u.x - u.w / 2, u.z - u.d / 2, u.x + u.w / 2, u.z + u.d / 2]), x, z, 2)) return { cdu: 'Råoljedestillationen', frame: 'Destillationen', fcc: 'Krackern', reformer: 'Reformeringen', hydro: 'Avsvavlingen', sulfur: 'Svavelverket' }[u.kind]
   for (const b of BUNDS) if (inR(R(b.rect), x, z)) return 'Cisternparken'
   return wooded(x, z) ? 'Skogsbacken' : 'Sköldviks raffinaderi'
+}
+const ROOMS = { office: ['Huvudkontoret', 'Kontorslandskapet', 'Konstruktionsavdelningen', 'Konferensvåningen'], canteen: ['Matsalen', 'Lunchgalleriet'], hall: ['Aulan'], lab: ['Forskningslaboratoriet', 'Forskarvåningen'] }
+// is one under a roof there (for what is heard)
+export function indoorsAt(x, z, y = 0) {
+  const up = y - lift(x, z), w = HOUSE.w / 2
+  if (Math.abs(x - CONTROL.x) < w && Math.abs(z - CONTROL.z) < w) return up < HOUSE.floor * 3 - .5
+  for (const k in HOUSES) if (inR(houseRect(HOUSES[k]), x, z)) return up < HOUSE.floor * { office: 4, canteen: 2, hall: 2, lab: 2 }[k] - .5
+  return false
 }

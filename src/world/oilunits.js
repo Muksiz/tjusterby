@@ -52,7 +52,7 @@ export function frame(S, { nx = 3, nz = 2, bay = 7, levels = LEVELS.slice(0, 4),
     if (rnd) floorKit(S, { W, D, y, below, rnd, holes, side, last: k === levels.length - 1, zs })
     below = y
   })
-  S.at(side * (W + 1.37), 0, zs, 0, () => stairTower(S, levels, stair === 'w' ? 'e' : 'w'))
+  S.at(side * (W + 1.345), 0, zs, 0, () => stairTower(S, levels, stair === 'w' ? 'e' : 'w'))
 }
 const clearOf = (holes, x, z, r) => holes.every(h => Math.hypot(x - h[0], z - h[1]) > h[2] + r)
 
@@ -165,14 +165,20 @@ export function column(S, { h, r, r1 = r, rings, first = 0, turn = 1, bridges = 
 }
 const spotOf = S => { const [x, y, z] = S.world(0, 0, 0); return { x, y, z } }
 // a level bridge between two points along x or z, 1.3 wide, on trestles where ok(x, z) lets one stand
-export function catwalk(S, x0, z0, x1, z1, y, { w = 1.3, posts = 0, ok = () => true, lamp = null } = {}) {
+// (straight from end to end, whatever the ground does under it; y1: its height at the far end, where that is another)
+export function catwalk(S, x0, z0, x1, z1, y, { y1 = y, ...how } = {}) {
+  const [ax, , az] = S.world(x0, 0, z0), [bx, , bz] = S.world(x1, 0, z1)
+  S.span(ax, az, S.lift(ax, az), bx, bz, S.lift(bx, bz) + y1 - y, under => strip(S, x0, z0, x1, z1, y, how, under))
+}
+function strip(S, x0, z0, x1, z1, y, { w = 1.3, posts = 0, ok = () => true, lamp = null, p = C.steel }, under) {
   const lx = Math.abs(x1 - x0) > Math.abs(z1 - z0), h = w / 2
   if (lx) S.floor(Math.min(x0, x1), z0 - h, Math.max(x0, x1), z0 + h, y, { rail: { n: true, s: true } }); else S.floor(x0 - h, Math.min(z0, z1), x0 + h, Math.max(z0, z1), y, { rail: { e: true, w: true } })
   const l = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / l, uz = (z1 - z0) / l
-  for (const s of [-h, h]) S.bar(x0 - uz * s, y - .2, z0 + ux * s, x1 - uz * s, y - .2, z1 + ux * s, .1, C.steel, { h: .3 })
+  for (const s of [-h, h]) S.bar(x0 - uz * s, y - .2, z0 + ux * s, x1 - uz * s, y - .2, z1 + ux * s, .1, p, { h: .3 })
   if (posts) for (let d = posts * .6; d < l - 1; d += posts) {
     const x = x0 + ux * d, z = z0 + uz * d
-    if (ok(...S.world(x, 0, z))) for (const s of [-h, h]) { S.bar(x - uz * s, 0, z + ux * s, x - uz * s, y - .3, z + ux * s, .2, C.steel); S.post(x - uz * s, z + ux * s, .14, 0, y - .4) }
+    const [wx, , wz] = S.world(x, 0, z), g = under(wx, wz)
+    if (ok(wx, 0, wz)) { for (const s of [-h, h]) { S.bar(x - uz * s, g, z + ux * s, x - uz * s, y - .3, z + ux * s, .2, p); S.post(x - uz * s, z + ux * s, .14, g, y - .4) } for (const f of [.35, .7]) S.bar(x - uz * h, g + (y - g) * f, z + ux * h, x + uz * h, g + (y - g) * f, z - ux * h, .12, p) }
     if (lamp) { S.bar(x - uz * h, y, z + ux * h, x - uz * h, y + 2.6, z + ux * h, .06, C.steel, { fine: true }); S.lamp(x - uz * h, y + 2.6, z + ux * h, lamp, .7) }
   }
 }
@@ -242,14 +248,17 @@ export function airCooler(S, w, d, y) {
 }
 
 // ---------- the units ----------
+const MOSS = paint(0x4c5c2a, .03, { keep: true })
 // Each fills a pad L along its rack (x) by D deep (z), its rack beyond +z. reach: how far the rack's middle is from the
 // unit's (a bridge goes there); ok: may a trestle stand at (world x, z)
-export function unit(S, kind, { L, D, rnd, reach, ok, old = false }) {
+// doors: where its bridge comes in to the racks' walkway is added to them
+export function unit(S, kind, { L, D, rnd, reach, ok, old = false, doors = [] }) {
   const back = -D / 2 + 11, deep = D > 50, lamp = { cdu: 'sodium', frame: rnd() < .5 ? 'sodium' : 'cold', fcc: 'sodium', reformer: 'sodium', hydro: 'green', sulfur: 'cold' }[kind]
-  S.box(0, 0, 0, L, .1, D, C.conc2)
+  S.box(0, 0, 0, L, .1, D, old ? MOSS : C.conc2)
+  if (old) for (let k = 0; k < 26; k++) S.box((rnd() - .5) * (L - 8), .06, (rnd() - .5) * (D - 8), rnd.range(1, 4.5), .06 + rnd() * .06, rnd.range(1, 4), C.conc2)
   S.floor(-L / 2, -D / 2, L / 2, D / 2, .1, { draw: false })
   const up = deep ? D / 2 - 26 : back // (where the structure stands that the bridge goes from)
-  const link = (x, z) => { if (!old) catwalk(S, x, z, x, reach - .65, WALK, { posts: 9, ok, lamp }) }
+  const link = (x, z) => { if (old) return; catwalk(S, x, z, x, reach - .65, WALK, { posts: 9, ok: (wx, _, wz) => ok(wx, wz), lamp }); const [wx, , wz] = S.world(x, 0, reach - .75); doors.push({ x: wx, z: wz }) }
   if (kind === 'cdu') {
     chain(S, { x: -10.5, z: back, rnd, lamp, cols: [{ h: 63, r: 3 }, { h: 47, r: 1.9 }], bridgeAt: null })
     S.at(-2, 0, up + 2, 0, () => furnace(S, { w: 17, d: 8, h: 11, stack: 36, lamp }))

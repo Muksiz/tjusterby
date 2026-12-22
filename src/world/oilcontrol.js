@@ -5,13 +5,15 @@
 import { PAINT as C, paint } from './oilkit.js'
 import { stairTower } from './oilunits.js'
 
+// where the glazed bridge to the head office comes in, on the first floor's south side
+export const HATCH = 6
 export const HOUSE = { w: 28.8, floor: 4.6, floors: 3, lean: .28 }
 const R = (c, gloss = .2, glow = 0) => paint(c, gloss, { room: 1, glow })
-const I = {
+export const I = {
   wall: R(0xd9d6c8), low: R(0x8fa39a), floor: R(0x8d9089, .5), tile: R(0xb5b2a6, .5), ceil: R(0xe8e6de), lamp: R(0xfff4dc, 0, 1), wood: R(0xa87b4d, .4), dark: R(0x34393d, .4), grey: R(0x9aa0a2, .4), panel: R(0xc9c6b4, .3),
   blue: R(0x1f4b7a, .3), chair: R(0x24282c, .2), green: R(0x1f7a46, .3), red: R(0xb8291f, .4), white: R(0xf0eee6, .4), yellow: R(0xe2b526, .3), carpet: R(0x46525c, .05), plant: R(0x3f7a35, .1), steel: R(0x8b9296, .5),
 }
-const LED = [R(0xff3018, 0, .9), R(0x38ff6a, 0, .8), R(0xffc23a, 0, .9), R(0x9fd8ff, 0, .8)]
+export const LED = [R(0xff3018, 0, .9), R(0x38ff6a, 0, .8), R(0xffc23a, 0, .9), R(0x9fd8ff, 0, .8)]
 
 export function controlHouse(S, rnd) {
   const { w, floor: H, lean } = HOUSE, W = w / 2, out = Math.tan(lean) * (H - .95)
@@ -46,12 +48,17 @@ export function controlHouse(S, rnd) {
   for (const k of [1, 2]) {
     const b = y(k), sill = .55, top = b + H - .36
     slab(b, k === 1 ? .35 : out + .3, 'out', true)
-    for (const s of [-1, 1]) { S.box(0, b, s * (W - .1), w, sill, .2, C.cream); S.box(s * (W - .1), b, 0, .2, sill, w, C.cream); S.box(0, b, s * (W - .26), w - .4, sill, .1, I.low); S.box(s * (W - .26), b, 0, .1, sill, w - .4, I.low); S.wall(0, s * W, w, .5, b, b + H); S.wall(s * W, 0, .5, w, b, b + H) }
+    for (const s of [-1, 1]) {
+      const runs = k === 1 && s > 0 ? [[-W, HATCH - 1.4], [HATCH + 1.4, W]] : [[-W, W]]
+      for (const [u0, u1] of runs) { const m = (u0 + u1) / 2, l = u1 - u0; S.box(m, b, s * (W - .1), l, sill, .2, C.cream); S.box(m, b, s * (W - .26), l - .2, sill, .1, I.low); S.wall(m, s * W, l, .5, b, b + H) }
+      S.box(s * (W - .1), b, 0, .2, sill, w, C.cream); S.box(s * (W - .26), b, 0, .1, sill, w - .4, I.low); S.wall(s * W, 0, .5, w, b, b + H)
+    }
     const o = Math.tan(lean) * (top - b - sill), n = 14, P = (u, t, side) => { const q = W + o * t, v = u * q, yy = b + sill + (top - b - sill) * t; return side === 0 ? [v, yy, q] : side === 1 ? [q, yy, -v] : side === 2 ? [-v, yy, -q] : [-q, yy, v] }
     for (let side = 0; side < 4; side++) {
-      S.glass(P(-1, 0, side), P(1, 0, side), P(1, 1, side), P(-1, 1, side))
-      for (let i = 0; i <= n; i++) { const u = -1 + 2 * i / n, a = P(u, 0, side), e = P(u, 1, side); S.bar(...a, ...e, i % n ? .07 : .16, C.dark) }
-      S.bar(...P(-1, .99, side), ...P(1, .99, side), .12, C.dark); S.bar(...P(-1, 0, side), ...P(1, 0, side), .12, C.dark)
+      const gate = k === 1 && side === 0, g0 = (HATCH - 1.4) / W, g1 = (HATCH + 1.4) / W
+      if (gate) { S.glass(P(-1, 0, 0), P(g0, 0, 0), P(g0, 1, 0), P(-1, 1, 0)); S.glass(P(g1, 0, 0), P(1, 0, 0), P(1, 1, 0), P(g1, 1, 0)); S.glass(P(g0, .62, 0), P(g1, .62, 0), P(g1, 1, 0), P(g0, 1, 0)) } else S.glass(P(-1, 0, side), P(1, 0, side), P(1, 1, side), P(-1, 1, side))
+      for (let i = 0; i <= n; i++) { const u = -1 + 2 * i / n; if (gate && u > g0 && u < g1) continue; const a = P(u, 0, side), e = P(u, 1, side); S.bar(...a, ...e, i % n ? .07 : .16, C.dark) }
+      S.bar(...P(-1, .99, side), ...P(1, .99, side), .12, C.dark); if (gate) { S.bar(...P(-1, 0, 0), ...P(g0, 0, 0), .12, C.dark); S.bar(...P(g1, 0, 0), ...P(1, 0, 0), .12, C.dark); for (const u of [g0, g1]) S.bar(...P(u, 0, 0), ...P(u, 1, 0), .16, C.dark) } else S.bar(...P(-1, 0, side), ...P(1, 0, side), .12, C.dark)
     }
     // (lamps in the ceiling, in rows)
     for (let x = -9; x <= 12; x += 5.2) for (let z = -10.5; z <= 11; z += 5.2) S.box(x, top - (k === 2 ? .09 : .03), z, 2.6, .04, .5, I.lamp)
@@ -129,13 +136,13 @@ export function controlHouse(S, rnd) {
   for (const [x, z] of [[13, 12.6], [13, -12.6], [-12.6, 12.6]]) pot(S, x, c, z)
   S.person(cx + Math.cos(2.6) * 2.4, c, cz + Math.sin(2.6) * 2.4, Math.atan2(Math.cos(2.6), Math.sin(2.6)), 'work'); S.person(10.9, c, 7.2, Math.PI / 2, 'stand')
 }
-function chair(S, x, y, z, a) {
+export function chair(S, x, y, z, a) {
   // (a: the way it faces, as rotation.y; round, so it needs no quarter turn)
   S.lathe(x, y, z, [[.3, .02], [.05, .07], [.05, .42], [.27, .44], [.27, .5], [0, .51]], I.chair, { seg: 10 })
   const bx = -Math.sin(a) * .26, bz = -Math.cos(a) * .26, sx = Math.cos(a) * .24, sz = -Math.sin(a) * .24
   S.bar(x + bx - sx, y + .82, z + bz - sz, x + bx + sx, y + .82, z + bz + sz, .06, I.chair, { h: .5 })
 }
-function pot(S, x, y, z) {
+export function pot(S, x, y, z) {
   S.lathe(x, y, z, [[.24, 0], [.33, .5], [.28, .5], [0, .46]], I.white, { seg: 12 }); S.post(x, z, .32, y, y + 1)
   for (let k = 0; k < 9; k++) { const a = k * 2.4, l = .35 + k % 3 * .14; S.bar(x, y + .46, z, x + Math.cos(a) * l, y + 1.1 + k % 4 * .2, z + Math.sin(a) * l, .13, I.plant, { h: .02 }) }
 }

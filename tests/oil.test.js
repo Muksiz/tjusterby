@@ -1,10 +1,12 @@
 // Sköldvik's refinery from the inside (oilplan.js, oilwalk.js, oiltrucks.js, oillight.js): the way in and out, that every
-// floor laid can be climbed to and nobody gets out, off the edge or aboard Eagle S, that the woods stand where the map has
-// them, and that Näste's trucks keep coming.
+// floor laid can be climbed to and nobody gets out, off the edge or aboard Eagle S, that the bridges join what they were
+// drawn between, that the houses' rooms and the forest's trail can be walked, that the woods stand where the map has them, and that Näste's trucks keep coming.
 import './canvas-stub.js'
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
-import { BOX, DECK, FLARE_AT, GATE_AT, LOTS, PARK, SEA, SHIP_AT, SPAWN, X, Z, buildPlan, fromHarbour, ground, inside, mapX, mapZ, whereAt, wooded } from '../src/world/oilplan.js'
+import { BOX, DECK, FLARE_AT, GATE_AT, HOUSES, LOTS, PARK, ROAD_RECTS, SEA, SHIP_AT, SPAWN, X, Z, buildPlan, fromHarbour, ground, houseRect, inWild, indoorsAt, inside, lift, mapX, mapZ, whereAt, wooded } from '../src/world/oilplan.js'
 import { BODY, createClimber, createEnv, grab, stepClimber } from '../src/world/oilwalk.js'
+import { LINKS, unitAt } from '../src/world/oillinks.js'
+import { LAAVU, TRAIL } from '../src/world/oilforest.js'
 import { reach } from '../src/world/oilreach.js'
 import { PARKED, createTrucks } from '../src/world/oiltrucks.js'
 import { LAMPS, lightSteps, reachOf } from '../src/world/oillight.js'
@@ -58,11 +60,9 @@ describe('the way in and out', () => {
 describe('climbing', () => {
   test('every floor over the ground, and every ladder, can be reached', () => {
     const { met } = reach(env), { site } = plan
-    const lost = site.decks.filter(d => d.y > .5 && !met.decks.has(d))
+    const lost = site.decks.filter(d => d.y - lift(d.x ?? (d.x0 + d.x1) / 2, d.z ?? (d.z0 + d.z1) / 2) > .5 && !met.decks.has(d))
     expect(site.decks.length).toBeGreaterThan(600)
-    // (the odd tank's rim whose steps start on its bund's own floor, which the flood takes for open ground)
-    expect(lost.map(d => whereAt(d.x ?? d.x0, d.z ?? d.z0, d.y)).filter(n => n !== 'Cisternparken')).toEqual([])
-    expect(lost.length).toBeLessThan(4)
+    expect(lost.map(d => whereAt(d.x ?? d.x0, d.z ?? d.z0, d.y))).toEqual([])
     expect(site.ladders.filter(l => !met.ladders.has(l))).toEqual([])
     // the tops: every stack's and flare's galleries, the tall columns
     const tops = [...met.decks].map(d => d.y).sort((a, b) => b - a)
@@ -70,7 +70,7 @@ describe('climbing', () => {
     for (const f of FLARE_AT) expect([...met.decks].some(d => d.y > 55 && Math.hypot((d.x ?? (d.x0 + d.x1) / 2) - f.x, (d.z ?? (d.z0 + d.z1) / 2) - f.z) < 8)).toBe(true)
   }, 60000)
   test('up a ladder with forward, down with back, and off at both ends', () => {
-    const l = plan.site.ladders.find(q => q.y0 < .3 && q.y1 > 5), me = createClimber({ x: l.x, z: l.z, y: l.y0, yaw: Math.atan2(-l.fx, -l.fz) })
+    const l = plan.site.ladders.find(q => q.y0 - ground(q.x, q.z) < .3 && q.y1 - q.y0 > 5), me = createClimber({ x: l.x, z: l.z, y: l.y0, yaw: Math.atan2(-l.fx, -l.fz) })
     grab(me, { ladder: l, end: 'foot' })
     expect(walk(me, { f: 1 }, (l.y1 - l.y0) / BODY.climb + 2)).toBeTruthy()
     expect(me.on).toBe(null)
@@ -90,6 +90,62 @@ describe('climbing', () => {
     expect([...met.decks].some(d => Math.abs(d.y - id('seat').y) < .1 && id('seat').x > d.x0 && id('seat').x < d.x1 && id('seat').z > d.z0 && id('seat').z < d.z1)).toBe(true)
     expect(whereAt(id('seat').x, id('seat').z, id('seat').y)).toBe('Kontrollrummet')
   }, 30000)
+})
+
+describe('the lie of the land', () => {
+  test('climbs from the shore to the north, every pad level, the truckers\' roads flat', () => {
+    const at = UNITS.map(u => { const { x, z, q, L, D } = unitAt(u), w = (q & 1 ? D : L) / 2, d = (q & 1 ? L : D) / 2, h = [[-w, -d], [w, -d], [w, d], [-w, d], [0, 0]].map(([a, b]) => lift(x + a, z + b)); expect(Math.max(...h) - Math.min(...h)).toBeLessThan(.02); return h[4] })
+    expect(Math.max(...at) - Math.min(...at)).toBeGreaterThan(8)
+    for (const h of Object.values(HOUSES)) { const [x0, z0, x1, z1] = houseRect(h), l = [[x0, z0], [x1, z0], [x0, z1], [x1, z1]].map(p => lift(...p)); expect(Math.max(...l) - Math.min(...l)).toBeLessThan(.02) }
+    for (const t of createTrucks({ rnd: lcg(1) }).list) for (const [x, z] of t.route.p) if (inside(x, z)) expect(Math.abs(ground(x, z))).toBeLessThan(.05)
+  })
+  test('no road is steeper than one can drive', () => {
+    let worst = 0
+    for (const [x0, z0, x1, z1] of ROAD_RECTS) { const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, lx = x1 - x0 > z1 - z0, l = lx ? x1 - x0 : z1 - z0; for (let d = 0; d < l - 8; d += 4) { const p = lx ? [x0 + d, cz] : [cx, z0 + d], q = lx ? [x0 + d + 8, cz] : [cx, z0 + d + 8]; worst = Math.max(worst, Math.abs(lift(...p) - lift(...q)) / 8) } }
+    expect(worst).toBeLessThan(.22)
+  })
+})
+
+describe('bridges, houses and the trail', () => {
+  test('every bridge is come to at both its ends, and walked from one to the other', () => {
+    const { at } = reach(env)
+    expect(LINKS.filter(l => !l.tank).length).toBeGreaterThan(9)
+    expect(LINKS.filter(l => l.tank).length).toBeGreaterThan(5)
+    for (const { pts, y, y1 = y } of LINKS) {
+      const a = pts[0], b = pts.at(-1), ha = lift(...a) + y, hb = lift(...b) + y1
+      expect(at(a[0], a[1], ha) && at(b[0], b[1], hb)).toBe(true)
+      // (walked, corner to corner)
+      const me = createClimber({ x: a[0], z: a[1], y: ha })
+      for (const [x, z] of pts.slice(1)) for (let k = 0; k < 900 && Math.hypot(x - me.x, z - me.z) > .3; k++) { me.yaw = Math.atan2(me.x - x, me.z - z); stepClimber(me, { f: 1 }, 1 / 30, env) }
+      expect(Math.hypot(b[0] - me.x, b[1] - me.z)).toBeLessThan(.5)
+      expect(Math.abs(me.y - hb)).toBeLessThan(.6)
+    }
+  }, 60000)
+  test('every room\'s spots are walked to from the front door, and from the control room over the glass bridges', () => {
+    const { site } = plan
+    for (const [k, h] of Object.entries(HOUSES)) {
+      const area = houseRect(h, 6), door = { office: 0, canteen: 2, hall: -10, lab: 1 }[k], from = [h.x + h.w / 2 + 3, ground(h.x + h.w / 2 + 3, h.z + door), h.z + door], { at } = reach(env, { from, area })
+      const spots = site.spots.filter(s => s.x > area[0] && s.x < area[2] && s.z > area[1] && s.z < area[3])
+      expect(spots.length).toBeGreaterThan(2)
+      expect(spots.filter(s => !at(s.x, s.z, s.y)).map(s => s.id)).toEqual([])
+    }
+    const c = site.spots.find(s => s.id === 'coffee'), { at } = reach(env, { from: [c.x, c.y, c.z], area: [-210, 40, -168, 222] })
+    for (const id of ['director', 'piano', 'lecture']) { const s = site.spots.find(q => q.id === id); expect(at(s.x, s.z, s.y)).toBe(true) }
+  }, 60000)
+  test('one is indoors in them, and not beside them or on their roofs', () => {
+    for (const h of Object.values(HOUSES)) { const y = lift(h.x, h.z); expect(indoorsAt(h.x, h.z, y + .2)).toBe(true); expect(indoorsAt(h.x, h.z, y + 30)).toBe(false); expect(indoorsAt(h.x + h.w, h.z, y)).toBe(false) }
+  })
+  test('the trail through the deep forest is clear from end to end, to the lean-to and its fire', () => {
+    const [x, z] = TRAIL[0][0], { at } = reach(env, { from: [x, ground(x, z), z], area: [-214, 270, 14, 441] })
+    for (const p of TRAIL) for (const [a, b] of p) expect([a, b, at(a, b, ground(a, b))]).toEqual([a, b, true])
+    expect(at(LAAVU.x, LAAVU.z - 3, ground(LAAVU.x, LAAVU.z - 3))).toBe(true)
+    for (const s of plan.site.spots.filter(q => inWild(q.x, q.z))) expect([s.id, at(s.x, s.z, s.y)]).toEqual([s.id, true])
+  }, 60000)
+  test('the lindens along the roads stand clear of the trucks', () => {
+    const trees = plan.site.plants.filter(p => p.kind === 'linden')
+    expect(trees.length).toBeGreaterThan(40)
+    for (const t of createTrucks({ rnd: lcg(1) }).list) for (const [x, z] of t.route.p) for (const p of trees) if (Math.hypot(p.x - x, p.z - z) < 2.2) throw new Error(`a linden in the road at ${p.x},${p.z}`)
+  })
 })
 
 describe('Eagle S', () => {
@@ -114,14 +170,14 @@ describe('the layout is the map\'s', () => {
     expect(mapX(X(800))).toBeCloseTo(800); expect(mapZ(Z(1500))).toBeCloseTo(1500)
   })
   test('there is forest on the hills, none on the asphalt, and the old corner is overgrown', () => {
-    const trees = plan.site.plants.filter(p => /spruce|pine|birch/.test(p.kind)), at = p => whereAt(p.x, p.z)
+    const trees = plan.site.plants.filter(p => /spruce|pine|birch/.test(p.kind))
     expect(trees.length).toBeGreaterThan(1500)
     expect(trees.filter(p => wooded(p.x, p.z)).length).toBeGreaterThan(1200)
     for (const p of trees) expect(p.x > PARK[0] && p.x < PARK[2] && p.z > PARK[1] && p.z < PARK[3]).toBe(false)
-    const old = plan.site.plants.filter(p => at(p) === 'Gamla delen')
-    for (const k of ['ivy', 'fern', 'grass', 'fireweed', 'birch', 'hang']) expect(old.some(p => p.kind === k)).toBe(true)
-    // (nothing of it is lit)
-    expect(plan.site.lamps.filter(l => l.kind !== 'red' && at(l) === 'Gamla delen').length).toBeLessThan(12)
+    const old = plan.site.plants.filter(p => inWild(p.x, p.z))
+    for (const k of ['ivy', 'fern', 'grass', 'fireweed', 'birch', 'hang', 'spruce', 'pine', 'moss', 'berry', 'rock', 'log', 'stump', 'snag', 'reed']) expect(old.some(p => p.kind === k)).toBe(true)
+    // (none of it is lit, but for a mast by the fence, a fire and somebody's lanterns)
+    expect(plan.site.lamps.filter(l => !/red|warm|ember/.test(l.kind) && inWild(l.x, l.z)).length).toBeLessThan(12)
   })
   test('faces are wound the way their normals point', () => {
     for (const s of [plan.site, plan.harbour, plan.ship]) for (const c of s.chunks.values()) for (const k of ['main', 'fine', 'grate']) {
