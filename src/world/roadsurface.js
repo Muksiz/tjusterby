@@ -220,14 +220,16 @@ export function kerbVerge(pts, out, ground, { narrow = false, from = narrow ? 0 
   const dirt = !from && !to, ease = Math.min(s, NARROW) || 1
   const full = S.map(p => { const t = clamp01((from > to ? p.s - (s - ease) : p.s) / ease); return from + (to - from) * t * t * (3 - 2 * t) })
   const w = [[0, SHOULDER_W], [VERGE_NEAR * .6, SHOULDER_W + VERGE_NEAR], [VERGE_FAR * .6, SHOULDER_W + VERGE_FAR]]
+  // (and none where it stands on a bridge, as beside a road: over the motorway by K36 it hung in the air)
+  const on = S.map((p, i) => { const [nx, nz] = out(i), d = SHOULDER_W + VERGE_NEAR; return clamp01(1 - (p.y - Math.max(ground(p.x, p.z), ground(p.x + nx * d, p.z + nz * d)) - BRIDGE_UP) / .6) })
   const green = rgb(VERGE)
   const col = (wide, drop, tint) => ({
     at: i => {
-      const d = lerp(wide[0], wide[1], full[i]), dy = drop === null ? null : lerp(-.012, drop, full[i])
+      const d = lerp(wide[0], wide[1], full[i]) * on[i], dy = drop === null ? null : lerp(-.012, drop, full[i])
       const { x, z, y } = S[i], [nx, nz] = out(i), px = x + nx * d, pz = z + nz * d
       // (the gravel kept over the ground, which round a junction's corner can rise above the kerb: it lies beyond the
       // roads' own beds)
-      return [px, dy === null ? Math.max(ground(px, pz) + .13, y - BANK_DROP) : d > 0 ? Math.max(y + dy, ground(px, pz) + .06) : y + dy, pz]
+      return [px, !on[i] ? y - .012 : dy === null ? Math.max(ground(px, pz) + .13, y - BANK_DROP) : d > 0 ? Math.max(y + dy, ground(px, pz) + .06) : y + dy, pz]
     },
     col: i => rgb(tint).map((v, k) => lerp(green[k], v, full[i])),
     u: wide[1],
