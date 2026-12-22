@@ -54,6 +54,6 @@ export async function init({ width, height }) {
       if (now.fade) for (let i = 0; i < px.length; i++) if (i % 4 !== 3) px[i] *= 1 - now.fade
     },
     // the soundtrack, the length of the film (the engine bus's level in the game, sound.js MASTER)
-    audio: () => renderSoundtrack(scene, { seconds: scene.end, fps: 30, gain: .55 }),
+    audio: () => renderSoundtrack(scene, { seconds: scene.end, fps: 30, gain: .275 }),
   }
 }
