@@ -11,7 +11,7 @@ const ball = (r, c, o = {}) => part(new THREE.SphereGeometry(r, 9, 7), c, o)
 // (a little light of its own: it is looked at after sunset)
 let fur = null
 export function fox() {
-  fur ??= Object.assign(new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: .9 }), { emissiveNode: attribute('color', 'vec3').mul(.16) })
+  fur ??= Object.assign(new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: .9 }), { emissiveNode: attribute('color', 'vec3').mul(.3) })
   const mesh = geo => solid(geo, fur)
   const g = new THREE.Group(), body = new THREE.Group(), head = new THREE.Group(), tail = new THREE.Group(), curl = new THREE.Group()
   // standing: the body on four thin legs
