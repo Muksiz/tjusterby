@@ -313,6 +313,11 @@ and ffmpeg. In the browser, `capture.js` loads only the selected scene, then str
 `sheets.js` to compose review sheets and a JSON report. Outputs stay in each film's `out/`.
 The standalone intro also has a live player, its own assets and arm diagnostics. It remains separate from the game.
 
+[Trailer 2](../cinematics/trailer2/README.md) (being made) has fourteen new scenes from the first-person places. It uses the first
+trailer's `art/workshop.js` for its shapes and shares its grade, lettering and clean-up of sets in `lib/picture.js`. Each set
+returns `pose(cam, u, s)`, is lit by a picture of itself (`bounce` in `trailer2/main.js`) and has its surfaces worked out in
+GLSL (`trailer2/art/skin.js`). Three sets seen through water are ray traced in one shader each (`trailer2/art/rays.js`).
+
 The [summer trailer](../cinematics/trailer/README.md) shares the intro's sky, car, driver, post-processing,
 seeded noise and WAV encoder. `trailer/film.js` snaps picture cues to 24 fps on a 0.67645-second beat grid. `trailer/main.js` draws the opening credit and closing title, builds a sky reflection per set and applies
 depth of field and grading. `trailer/reels/index.js` dispatches each cut by name
