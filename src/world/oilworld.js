@@ -14,6 +14,7 @@ import { workerParts, WORKER_H } from '../assets/people/worker.js'
 import { lastbil } from '../assets/vehicles/tanker.js'
 import { merge } from './kit.js'
 import { BARS, BOX, CONTROL, FLARE_AT, GATE_AT, HARBOUR, HOUSES, LOTS, PARK, R, ROAD_RECTS, S, SEA, SHIP_AT, SPAWN, X, Z, buildSteps, ground, houseRect, inWild, indoorsAt, inside, lift, whereAt, wooded } from './oilplan.js'
+import { PIT, UNDER, cultGround } from './oilcult.js'
 import { lightSteps } from './oillight.js'
 import { BODY, createClimber, createEnv, grab, stepClimber } from './oilwalk.js'
 import { PARKED, TRUCK, createTrucks } from './oiltrucks.js'
@@ -72,7 +73,8 @@ const SAYS = {
 // mission: what a mission of the story's has going on here (story/nasteworld.js), or null: dress(site) lays out its things
 // before they are made into meshes; start({ scene, air, site }); off(spot): not to be used now; use(spot): true if it was
 // the mission's, or { sit, yaw, pitch } to sit down; leaving(): may one go out through the gate; push: its people's room;
-// spawn: where one starts (null: inside the gate); racks: bicycle racks of its own; breath(i, dt): how high flare i burns; update(dt, clock, eyes, camera, me); dispose()
+// spawn: where one starts (null: inside the gate); racks: bicycle racks of its own; breath(i, dt): how high flare i burns; update(dt, clock, eyes, camera, me); under: is one below
+// ground, where nothing of the refinery is seen; chant: how loud they sing there; dispose()
 export async function buildOilWorld({ el, keys, lock = null, renderer = null, quality = 'high', reduce = false, winter = false, progress = () => {}, surroundings = null, mission = null, onExit, onState, onSound }) {
   const breathe = () => new Promise(r => typeof requestAnimationFrame === 'undefined' ? r() : setTimeout(r))
   // a generator run a slice at a time
@@ -114,7 +116,7 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
 
   progress('Målar in Sköldvik i horisonten…'); await breathe()
   const land = createLand(surroundings), far = new THREE.Group(); scene.add(far)
-  throws.push(buildGround(air, land, site, far)); await breathe()
+  throws.push(buildGround(air, land, site, far, mission && PIT)); await breathe()
   const vista = buildVista(air, land, surroundings, far, { low }); await breathe()
 
   progress('Låter naturen ta tillbaka sitt…'); await breathe()
@@ -147,7 +149,7 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
 
   // Näste's own vans and bicycles, there to be taken (oildrive.js)
   progress('Tankar tjänstebilarna…'); await breathe()
-  const env = createEnv(site, ground), input = { f: 0, s: 0, run: false, jump: false, crouch: false }, spot2 = { x: 0, z: 0 }
+  const env = createEnv(site, mission ? cultGround : ground), input = { f: 0, s: 0, run: false, jump: false, crouch: false }, spot2 = { x: 0, z: 0 }
   // (nobody walks through a truck)
   const pushes = env.push
   env.push = (x, z, y, o, r = BODY.r) => { pushes(x, z, y, o, r); if (mission?.push(o.x, o.z, y, r, spot2)) pushes(spot2.x, spot2.z, y, o, r); if (trucks.push(o.x, o.z, y, r, spot2)) pushes(spot2.x, spot2.z, y, o, r); if (rides.push(o.x, o.z, y, r, spot3, rides.on)) pushes(spot3.x, spot3.z, y, o, r); return o }
@@ -165,11 +167,12 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
   const left = [], standsInWay = q => q.y < 3 && trucks.waits(q.x, q.z)
   const eyes = new THREE.Vector3(), euler = new THREE.Euler(0, 0, 0, 'YXZ'), player = { x: 0, y: 0, z: 0 }
   const captured = () => !!lock?.locked
+  let zoom = 1 // (the camera drawn in: the view turns as much slower)
   const onDown = e => { if (e.button === 0 && !captured()) drag = { x: e.clientX, y: e.clientY } }, onUp = () => { drag = null }
   const onMove = e => {
     let dx, dy
     if (captured()) { dx = e.movementX || 0; dy = e.movementY || 0 } else if (drag && e.buttons) { dx = e.clientX - drag.x; dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY } else return
-    unlooked = 0; me.yaw -= dx * LOOK; me.pitch = clamp(me.pitch - dy * LOOK, -PITCH_MAX, PITCH_MAX)
+    unlooked = 0; me.yaw -= dx * LOOK * zoom; me.pitch = clamp(me.pitch - dy * LOOK * zoom, -PITCH_MAX, PITCH_MAX)
   }
   el.addEventListener('pointerdown', onDown)
   const listens = [['pointerup', onUp], ['pointermove', onMove], ['blur', onUp]]
@@ -268,7 +271,7 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
     else if (sitting) eyes.lerp(v.set(...(sitting.at ?? [me.x, me.y + 1.3, me.z])), Math.min(1, dt * 5))
     else {
       const ev = stepClimber(me, input, dt, env), high = me.y > ground(me.x, me.z) + .4
-      if (ev === 'step') onSound?.(high ? 'grating' : wooded(me.x, me.z) || inWild(me.x, me.z) ? 'grass' : 'step'); else if (ev === 'rung' || ev === 'top' || ev === 'foot') onSound?.('rung'); else if (ev === 'land') onSound?.(high ? 'grating' : 'step')
+      if (ev === 'step') onSound?.(high ? 'grating' : me.y < UNDER ? 'step' : wooded(me.x, me.z) || inWild(me.x, me.z) ? 'grass' : 'step'); else if (ev === 'rung' || ev === 'top' || ev === 'foot') onSound?.('rung'); else if (ev === 'land') onSound?.(high ? 'grating' : 'step')
       // (a truck that comes up from behind nudges one aside)
       if (!me.on && !me.move && trucks.push(me.x, me.z, me.y, BODY.r, spot2)) { env.push(spot2.x, spot2.z, me.y, spot2); const h = env.floorAt(spot2.x, spot2.z, me.y); if (h > -5 && Math.abs(h - me.y) < .7) { me.x = spot2.x; me.z = spot2.z } }
       if (me.x < GATE_AT.x - 5 && me.y > -3 && !exiting) leave()
@@ -278,6 +281,7 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
     camera.position.copy(eyes)
     if (!rides.on) euler.set(me.pitch, me.yaw, 0)
     camera.quaternion.setFromEuler(euler)
+    zoom = camera.fov / OIL_FOV
     camera.near = .08; camera.far = 9000; camera.updateProjectionMatrix(); camera.updateMatrixWorld()
     u.px.value = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(200, el.clientHeight || 800)
     u.time.value = reduce ? clock * .4 : clock
@@ -309,7 +313,8 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
     parked.forEach((r, i) => lod(r, LOTS[PARKED[i]].x, LOTS[PARKED[i]].z0 + 12))
     arms.forEach((m, i) => { m.rotation.x = -trucks.bars[i] * 1.35 })
 
-    for (const p of pieces) { const d = p.ball.center.distanceTo(eyes) - p.ball.radius; const on = (!p.near || d < p.near) && !(p.room && otherStorey(p.room)); if (p.main) p.main.visible = on; if (p.fine) p.fine.visible = on && d < fineFar; if (p.grate) p.grate.visible = on && d < 700; if (p.soft) p.soft.visible = on && d < 60 }
+    const under = !!mission?.under
+    for (const p of pieces) { const d = p.ball.center.distanceTo(eyes) - p.ball.radius; const on = !under && (!p.near || d < p.near) && !(p.room && otherStorey(p.room)); if (p.main) p.main.visible = on; if (p.fine) p.fine.visible = on && d < fineFar; if (p.grate) p.grate.visible = on && d < 700; if (p.soft) p.soft.visible = on && d < 60 }
     plants.update(eyes, u.winter.value); cars.update(dt, eyes, land.y); sky.follow(eyes)
     // (the eye gets used to the lit rooms)
     if (renderer) renderer.toneMappingExposure = exposure0 * EXPOSURE
@@ -328,7 +333,7 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
     const here = whereAt(eye.x, eye.z, eye.y - 1.6), room = indoorsAt(eye.x, eye.z, eye.y - 1.6), old = here === 'Gamla delen' || here === 'Urskogen'
     let near = 0; for (const c of UNIT_AT) near = Math.max(near, 1 / (1 + (Math.max(0, Math.hypot(c[0] - eye.x, c[1] - eye.z) - 22) / 45) ** 2))
     scape.inside = room ? 1 : 0; scape.plant = room ? .22 : .25 + near * .75; scape.flare = (f + eased * .6) * (room ? .3 : 1); scape.hiss = room ? 0 : h
-    scape.sea = room ? 0 : clamp((eye.x - 230) / 130, 0, 1); scape.forest = room ? 0 : old ? .7 : wooded(eye.x, eye.z) ? .55 : .12; scape.rain = (weather?.rain ?? 0) * (room ? .25 : 1); scape.thunder = weather?.thunder ?? 0
+    scape.sea = room ? 0 : clamp((eye.x - 230) / 130, 0, 1); scape.forest = room ? 0 : old ? .7 : wooded(eye.x, eye.z) ? .55 : .12; scape.chant = mission?.chant ?? 0; if (mission?.under) scape.plant = scape.flare = 0; scape.rain = (weather?.rain ?? 0) * (room ? .25 : 1); scape.thunder = weather?.thunder ?? 0
     // (in the cab the plant is behind glass)
     const q = rides.on, cab = q?.kind === 'van'
     if (cab) { motor.rpm = q.rpm; motor.load = q.load; motor.speed = Math.abs(q.v) / 20; scape.plant *= .45; scape.flare *= .45; scape.hiss *= .3; scape.sea *= .4; scape.forest *= .3 }
@@ -358,7 +363,7 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
     setQuality(q) { fineFar = q === 'low' ? 75 : 135; rigFar = q === 'low' ? 28 : 55 },
     setBudget(b) { fineFar = b.shadowSize < 4096 || low ? 75 : 135 },
     get sitting() { return sitting?.id ?? null },
-    look(x, z, yaw = me.yaw, pitch = me.pitch, y = 0) { sitting = null; saved = null; if (rides.on) { rides.on.v = 0; rides.on = null; carts.ride(null) } const h = env.floorAt(x, z, Math.max(y + .3, inside(x, z) ? ground(x, z) : y)); Object.assign(me, createClimber({ x, z, y: Number.isFinite(h) && h > -20 ? h : y, yaw, pitch })); me.smooth = 0 },
+    look(x, z, yaw = me.yaw, pitch = me.pitch, y = 0) { sitting = null; saved = null; if (rides.on) { rides.on.v = 0; rides.on = null; carts.ride(null) } const h = env.floorAt(x, z, y < UNDER ? y + .3 : Math.max(y + .3, inside(x, z) ? ground(x, z) : y)); Object.assign(me, createClimber({ x, z, y: Number.isFinite(h) && h > -20 ? h : y, yaw, pitch })); me.smooth = 0 },
     // (for pictures and tests: into the nth van or on to the nth bicycle, where it stands or at a place given)
     ride(kind, n = 0, at = null) { if (sitting) return null; const q = rides.list.filter(o => o.kind === kind)[n]; if (!q) return null; if (rides.on) rides.on = null; if (at) { const home = q.home; q.home = at; rides.park(q); q.home = home } climbIn(q); return q },
     gaze(turn, pitch) { me.yaw += turn; me.pitch += pitch },

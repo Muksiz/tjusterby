@@ -35,6 +35,8 @@ kbd{font:700 13px/1 Rubik,sans-serif;background:var(--gold);color:var(--gold-ink
 .note span{display:block;margin-top:14px;font-size:14px;color:var(--mute)}
 .note:not([hidden])~.prompt,.hud:has(.note:not([hidden])) .prompt{display:none}
 .click.sat{display:none}
+/* (the lights gone, eyes shut) */
+.black{position:fixed;inset:0;pointer-events:none;opacity:0;background:#000}
 .flash{position:fixed;inset:0;pointer-events:none;opacity:0;background:#fff}
 .end{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:16px;text-align:center;padding:24px;background:#000}
 .end h1{font:400 clamp(30px,6vw,64px)/1.1 'Alfa Slab One',serif;text-wrap:balance}

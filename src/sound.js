@@ -183,6 +183,10 @@ const FX = {
   grating() { const t = now(), f = rand(330, 470); tone(f, { to: f * .8, d: .09, vol: .03, t }); tone(f * 2.76, { d: .13, vol: .014, t }); noise({ f: rand(2300, 3300), q: 2.4, d: .05, vol: .04, t }) },
   // (two steel doors, seven metres high, and the hall behind them)
   slam() { const t = now(); noise({ type: 'lowpass', f: 260, d: .5, vol: .8, t }); tone(52, { to: 30, d: .9, vol: .5, t }); noise({ f: 900, q: .7, d: .16, vol: .3, t }); for (let i = 1; i < 6; i++) { noise({ type: 'lowpass', f: 220, d: .5, vol: .34 * .62 ** i, t: t + i * .21 }); tone(140 - i * 6, { d: .5, vol: .05 * .7 ** i, t: t + i * .21 }) } },
+  // (stone on stone far below; every candle at once; and what stands a step nearer)
+  grind() { const t = now(); noise({ type: 'lowpass', f: 150, to: 95, q: 2, a: .5, d: 3.4, vol: .5, t }); noise({ f: 420, to: 260, q: 1.4, a: .4, d: 3, vol: .07, t: t + .1 }); tone(44, { to: 34, a: .2, d: 3, vol: .22, t }); tone(58, { to: 30, d: .5, vol: .4, t: t + 3.3 }) },
+  blowOut() { const t = now(); noise({ f: 900, to: 200, q: .5, a: .03, d: 1.1, vol: .3, t }); noise({ type: 'lowpass', f: 90, a: .1, d: 2.6, vol: .5, t: t + .2 }) },
+  nearer() { const t = now(); tone(41, { d: 1.2, vol: .5, t: t + .05 }); tone(43.5, { d: 1.2, vol: .4, t: t + .05 }); noise({ f: 1400, to: 3000, q: 1.8, a: .5, d: .7, vol: .035, t: t + .2 }); for (const f of [311, 329, 466]) tone(f, { type: 'sawtooth', a: .02, d: .5, vol: .02, t }) },
   rung() { const t = now(), f = rand(520, 700); tone(f, { d: .16, vol: .035, t }); tone(f * 2.4, { d: .1, vol: .014, t }); noise({ type: 'lowpass', f: 900, d: .05, vol: .06, t }) },
   grass() { const t = now(); noise({ f: rand(2600, 3800), q: .8, a: .02, d: .1, vol: .028, t }); noise({ type: 'lowpass', f: 320, d: .07, vol: .05, t }) },
   flareUp() { const t = now(); noise({ type: 'lowpass', f: 130, to: 700, q: .8, a: 1.1, d: 8, vol: .5, t }); noise({ f: 900, to: 1600, q: .5, a: .8, d: 6, vol: .1, t }); for (let i = 0; i < 6; i++) tone(i % 2 ? 620 : 830, { type: 'square', t: t + i * .28, d: .24, vol: .022 }) },
@@ -335,7 +339,7 @@ function car(out) {
 // scape (what the camera hears, from world.hear: near, sea, forest, field, road, dc and their pans; null without the map) }
 const NOTHING = { near: 0, sea: 0, forest: 0, field: 0, road: 0, dc: 0, pan: {} }
 let lastThunder = 0
-let gullIn = 3, birdIn = 1, owlIn = 6, carIn = 2, trainIn = 15, dripIn = 2
+let gullIn = 3, birdIn = 1, owlIn = 6, carIn = 2, trainIn = 15, dripIn = 2, chantIn = 4
 export function ambient(st, dt) {
   if (!ctx || vol.master <= 0 || document.hidden) return
   if (ctx.state !== 'running') return
@@ -380,6 +384,19 @@ export function ambient(st, dt) {
     B.hiss = bed(g => { loop(noiseBuf).connect(filter('highpass', 3200)).connect(gain(.6)).connect(g); loop(noiseBuf).connect(filter('bandpass', 1900, .8)).connect(gain(.3)).connect(g) })
   }
   if (B.plant) { set(B.plant, .075 * (S.plant || 0)); set(B.flare, .5 * (S.flare || 0)); set(B.hiss, .07 * (S.hiss || 0)) }
+  // men's voices far down under the ground, on one note and then the one below it
+  if (S.chant && !B.chant) {
+    B.chant = bed(g => {
+      const mouth = gain(1), hall = ctx.createDelay(1), back = gain(.55); hall.delayTime.value = .31; mouth.connect(g); mouth.connect(hall); hall.connect(back); back.connect(hall); back.connect(filter('lowpass', 900)).connect(g)
+      const vowel = [[320, 5, .9], [640, 7, .6], [2300, 9, .05]].map(([f, q, v]) => { const b = filter('bandpass', f, q); b.connect(gain(v)).connect(mouth); return b }), swell = gain(.6); wobble(swell.gain, .13, .3); for (const b of vowel) swell.connect(b)
+      wobble(vowel[0].frequency, .21, 60); wobble(vowel[1].frequency, .17, 170)
+      B.monks = [73.4, 73.9, 72.8, 110, 110.7, 146.8].map((f, i) => { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; const v = gain(i < 3 ? .5 : .3); o.connect(v).connect(swell); wobble(o.detune ?? o.frequency, 4.1 + i * .37, 9); o.start(); return [f, o] })
+    })
+  }
+  if (B.chant) {
+    set(B.chant, .34 * (S.chant || 0))
+    if (S.chant > .02 && (chantIn -= dt) <= 0) { chantIn = rand(3.4, 6); const k = [1, .891, 1, 1.059, .749][Math.random() * 5 | 0]; for (const [f, o] of B.monks) o.frequency.setTargetAtTime(f * k, ctx.currentTime, .22) }
+  }
   // the van one drives: a diesel's knock and drone, its pitch with the revs, the tyres under it; and a bicycle's tyres
   if ((S.van || S.bike) && !B.motor) {
     B.motor = bed(g => { const l = filter('lowpass', 300, .9), k = gain(.6); B.revs = { l: l.frequency, k: k.gain, o: [[1, .5, 'sawtooth'], [2, .3, 'square'], [4.02, .12, 'triangle'], [.5, .25, 'sine']].map(([m, v, type]) => { const o = ctx.createOscillator(); o.type = type; o.connect(gain(v)).connect(l); o.start(); return [m, o.frequency] }) }; loop(noiseBuf).connect(filter('bandpass', 900, .7)).connect(k).connect(l); l.connect(g) })

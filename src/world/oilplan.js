@@ -16,7 +16,8 @@ import { guards, quayhut, shedOf, sheds } from './oilsheds.js'
 import { bridges, feeds, openings, rackDoors, twins } from './oillinks.js'
 import { details } from './oildetail.js'
 import { stands } from './oilstands.js'
-import { HOLE, HOLE_PATH, STORY_RACK, inStore, storyOpenings, storySite } from './oilstory.js'
+import { HOLE, HOLE_PATH, STORY_RACK, inStore, shipLoad, storyOpenings, storySite } from './oilstory.js'
+import { PIT, UNDER, cultSite } from './oilcult.js'
 import {
   S, X, Z, R, inR, SEA, PARK, LOTS, GATE_AT, CONTROL, HOUSES, OLD_AT, RACK_PATHS, ROAD_RECTS, TWINS, houseRect, inWild, inside, hill, lift, nearRack, onRoad, storyGround, storyIs, wooded,
 } from './oilground.js'
@@ -153,22 +154,22 @@ export function* buildSteps({ story = false } = {}) {
   spheres(site)
   // stacks, flares, masts, the cooling tower
   STACKS.forEach(([x, z, h], i) => { site.chunk(`stack${i}`); site.at(X(x), 0, Z(z), i % 2 ? 2 : 0, () => { chimney(site, h * S, 2.5 + h * .03, i % 2 === 0); site.steam(0, h * S + 1.5, 0, i < 2 ? 3 : 1.6, { rise: 4, size: 3.2 }) }) })
-  FLARES.forEach(([x, z], i) => { site.chunk(`flare${i}`); site.at(X(x), 0, Z(z), i ? 2 : 0, () => flareTower(site)) })
+  FLARES.forEach(([x, z], i) => { site.chunk(`flare${i}`); site.at(X(x), 0, Z(z), i ? 2 : 0, () => flareTower(site, { foot: !(story && i) })) })
   for (const [x, z] of MASTS) if (!inR(PARK, X(x), Z(z), 2)) { site.chunk('masts'); site.at(X(x), hill(X(x), Z(z)), Z(z), 0, () => mast(site)) }
   site.chunk('coolers'); for (const c of COOLERS) site.at(X(c.x), 0, Z(c.z), 0, () => cooler(site, c.w * S, c.d * S, 14))
   yield 'stacks'
   sheds(site, rng(77))
   yield 'buildings'
-  site.chunk('control'); site.at(CONTROL.x, 0, CONTROL.z, 0, () => controlHouse(site, rng(77)))
+  site.chunk('control'); site.at(CONTROL.x, 0, CONTROL.z, 0, () => controlHouse(site, rng(77), story ? PIT.map((v, k) => v - (k % 2 ? CONTROL.z : CONTROL.x)) : null))
   yield 'control'
   houses(site, rng(1964))
   yield 'houses'
-  terminal(site); gate(site); fence(site, story ? [[HOLE.x, HOLE.z, HOLE.w]] : undefined); if (story) storySite(site); roads(site); tracks(site)
+  terminal(site); gate(site); fence(site, story ? [[HOLE.x, HOLE.z, HOLE.w]] : undefined); if (story) { storySite(site); cultSite(site) } roads(site); tracks(site)
   yield 'roads'
   const harbour = createSite()
   jetty(harbour); adopt(site, harbour)
   const ship = createSite()
-  buildShip(ship)
+  buildShip(ship); if (story) shipLoad(ship)
   yield 'ship'
   ruins(site); details(site, rng(31)); avenues(site); stands(site, story ? [STORY_RACK] : [])
   yield 'details'
@@ -352,6 +353,7 @@ export { HOUSE, SHIP }
 export function whereAt(x, z, y = 0) {
   const up = y - lift(x, z), floor = Math.max(0, Math.floor((up + .6) / HOUSE.floor))
   if (storyIs() && inStore(x, z)) return inStore(x, z, y) ? 'Lager 5' : 'Taket på lager 5'
+  if (storyIs() && y < UNDER) return 'Finns inte på ritningen'
   if (Math.abs(x - CONTROL.x) < 16 && Math.abs(z - CONTROL.z) < 16) return up > 8 ? 'Kontrollrummet' : 'Kontrollbyggnaden'
   for (const k in HOUSES) if (inR(houseRect(HOUSES[k]), x, z)) return ROOMS[k][Math.min(ROOMS[k].length - 1, floor)]
   const shed = shedOf(x, z); if (shed && up < shed.h) return shed.name
@@ -372,7 +374,7 @@ const ROOMS = { office: ['Huvudkontoret', 'Kontorslandskapet', 'Konstruktionsavd
 // is one under a roof there (for what is heard)
 export function indoorsAt(x, z, y = 0) {
   const up = y - lift(x, z), w = HOUSE.w / 2
-  if (storyIs() && inStore(x, z, y)) return true
+  if (storyIs() && (inStore(x, z, y) || y < UNDER && x < 0)) return true
   if (Math.abs(x - CONTROL.x) < w && Math.abs(z - CONTROL.z) < w) return up < HOUSE.floor * 3 - .5
   for (const k in HOUSES) if (inR(houseRect(HOUSES[k]), x, z)) return up < HOUSE.floor * { office: 4, canteen: 2, hall: 2, lab: 2 }[k] - .5
   const shed = shedOf(x, z); if (shed) return up < shed.h
