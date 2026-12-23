@@ -8,7 +8,7 @@
 import * as THREE from 'three/webgpu'
 import { paintSheet } from '../assets/datacenter/art.js'
 import { artRect } from '../assets/datacenter/artlist.js'
-import { airMaterials, blackWater, buildAir, buildMotes, buildRoom, dcMaterials, geometryOf, liveScreen, roomLight, screenSky } from '../assets/datacenter/draw.js'
+import { airMaterials, blackWater, buildAir, buildMotes, buildRoom, dcMaterials, depthFirst, geometryOf, liveScreen, roomLight, screenSky } from '../assets/datacenter/draw.js'
 import { dcPaintSteps, surfaceArrays } from '../assets/datacenter/surfaces.js'
 import { CAR, PITCH, ROOMS } from './dcrooms.js'
 import { lightSteps, planBricks } from './dclight.js'
@@ -19,6 +19,9 @@ import { WALK, createGround, createWalker, roomsSeen, stepWalk } from './dcwalk.
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 const LOOK = .0024, PITCH_MAX = 1.48, STEP = { grating: ['schakt', 'ror'], grass: ['falt', 'by', 'hack', 'skog', 'gem'], wetstep: ['kulvert', 'sjo'] }
 const stepOf = Object.fromEntries(Object.entries(STEP).flatMap(([s, l]) => l.map(id => [id, s])))
+// Rooms where a pixel is covered many times over: their depth is drawn first (draw.js depthFirst). It costs their triangles
+// and draw calls once more, so not where little is hidden, nor for the field's stalks on Låg, which are fewer
+const DEEP_ROOMS = new Set(['arkiv', 'skog'])
 export const DC_FOV = 68
 
 export async function buildDatacenterWorld({ el, keys, lock = null, renderer = null, quality = 'high', reduce = false, progress = () => {}, onExit, onState, onNote, onSound }) {
@@ -46,6 +49,7 @@ export async function buildDatacenterWorld({ el, keys, lock = null, renderer = n
     const halos = air.children.find(m => m.userData.face)
     R[r.id] = { r, ...b, halos, meshes: b.group.children.filter(m => m.isMesh) }
     if (low) for (const m of R[r.id].meshes) if (/stalk|reed|clip/.test(m.name) && m.count) m.count = Math.ceil(m.count * .5)
+    if (DEEP_ROOMS.has(r.id) || (r.id === 'falt' && !low)) for (const m of R[r.id].meshes) if (!m.material.transparent && !b.small.includes(m)) depthFirst(m, M)
     await breath()
   }
   // a thing that moves, made of one of the kit's models
@@ -252,6 +256,7 @@ export async function buildDatacenterWorld({ el, keys, lock = null, renderer = n
   return {
     scene, fov: DC_FOV, update, hear, interact, dispose, sitting: null, plan, lifts, me, trick: st,
     standUp: () => false,
+    // (nothing here follows the shadow map's steps: its shadow is drawn once a room. Only the resolution can give)
     setQuality() {}, setBudget() {},
     look(x, z, yaw = me.yaw, pitch = me.pitch, y = me.y) { const room = roomAt(x, z, y) ?? me.room; Object.assign(me, { x, z, y, yaw, pitch, room }); const f = G.floor(room, x, z, y, 1.6); if (f > -Infinity) me.y = f; st.found = true; look.room = ''; arrive() },
     state: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, sitting: null, room: plan.rooms[me.room].name }),
