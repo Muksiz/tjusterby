@@ -9,7 +9,7 @@ const NUMBERS = ['heading', 'pitch', 'dist', 'up', 'fov', 'turn', 'tilt', 'forwa
 const CHOICES = { season: SEASONS, weather: WEATHER_MODES, board: ['main', 'lovisa'], in: ['map', 'home', 'simhall', 'raffinaderi', 'emsalo', 'datacenter', 'simmaren'], quality: ['high', 'low'], renderer: ['webgl', 'webgpu'] }
 // the places only the story's page has (src/story/places.js)
 export const STORY = ['emsalo', 'datacenter', 'simmaren']
-const FLAGS = ['stand', 'built', 'software', 'help']
+const FLAGS = ['stand', 'built', 'software', 'fps', 'help']
 const TEXTS = ['time', 'size', 'out', 'name', 'ride']
 
 // argv → { command: 'shot', 'find', 'eval' or 'stop', target, opts }; throws on what it doesn't know

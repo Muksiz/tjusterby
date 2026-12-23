@@ -20,6 +20,8 @@ import { walkMatrices } from '../world/scenewalk.js'
 import { autumn } from '../world/seasons.js'
 import { daylight } from '../world/sky.js'
 import { createComputer, drawScreen } from './computer.js'
+import { showScenes, dropScenes } from '../entry.js'
+import '../entry.css'
 import { LINES, createNaste } from './naste.js'
 import { PLACES } from './places.js'
 import { createSwimHud } from './swimhud.js'
@@ -37,7 +39,7 @@ setVolume({ master: level(prefs.vol?.master), sfx: level(prefs.vol?.sfx), amb: l
 
 // ---------- what is on the screen ----------
 const veil = $('#veil'), text = (el, t) => { if (el.textContent !== t) el.textContent = t }
-const cover = async t => { text($('#veilt'), t); veil.classList.add('on'); if (!reduce) await wait(420) }
+const cover = async (t, to = 'home') => { text($('#veilt'), t); const shown = showScenes(veil, to); veil.classList.add('on'); await Promise.all([shown, !reduce && wait(420)]) }
 const wait = ms => new Promise(r => setTimeout(r, ms))
 function hud(st) {
   $('#click').classList.toggle('sat', st?.sitting === 'computer')
@@ -75,7 +77,7 @@ function conditions() { const tod = hour(); if (tod !== sky.tod) { const d = day
 
 const switcher = createPlaceSwitch(PLACES, {
   cover,
-  uncover: () => veil.classList.remove('on'),
+  uncover: () => { veil.classList.remove('on'); dropScenes(veil) },
   mapOff() {},
   async build(id) {
     clearHud()
@@ -135,7 +137,7 @@ async function startMission(id) {
   if (busy) return
   if (id === 'simmaren') return takeBag()
   S.missions.simmaren.out = false
-  await cover(PLACES.ute.entering)
+  await cover(PLACES.ute.entering, 'ute')
   leaveFor('ute')
 }
 const goHome = () => go('home')
@@ -145,7 +147,7 @@ const swimHud = createSwimHud({ cleared: () => S.missions.simmaren.cleared, sfx 
 async function takeBag() {
   if (busy) return
   S.missions.simmaren.out = true; S.tod = MORNING_T; save()
-  await cover('Nästa morgon, strax före sex…')
+  await cover('Nästa morgon, strax före sex…', 'ute')
   leaveFor('ute')
 }
 async function buildSwim() {
@@ -186,7 +188,8 @@ function frame(now) {
   if (!p || p.frame || pc.open || api.paused) return
   clock += dt
   p.update(clock, dt, camera, conditions())
-  walkMatrices(p.scene); renderer.render(p.scene, camera); frames++
+  // (api.noRender: scripts/look.js waiting, the place updating without being drawn)
+  if (!api.noRender) { walkMatrices(p.scene); renderer.render(p.scene, camera); frames++ }
   if (shot) { photo(shot.id); shot = null }
   if (settling && --settling.n <= 0) { settling.done(); settling = null }
   if (!HELD && budget.frame(gone * 1000, performance.now() - t0)) { const b = budget.settings; if (b.res !== res) { res = b.res; size() } p.setBudget?.(b) }
@@ -239,7 +242,7 @@ addEventListener('contextmenu', e => { if (e.target === el) e.preventDefault() }
 // ---------- the start ----------
 const pc = createComputer($('#pc'), { story: () => S, go: startMission, leave: standUp, changed: save, sfx, dev: DEV, reduce })
 // (hour: a time of day to hold instead of the story's, for pictures: scripts/look.js)
-const api = { S, pc, switcher, keys, sky, THREE, hour: null, paused: false, go, sitDown, get camera() { return camera }, get renderer() { return renderer }, get frames() { return frames }, get naste() { return naste }, get swim() { return swim }, get budget() { return budget } }
+const api = { S, pc, switcher, keys, sky, THREE, hour: null, paused: false, noRender: false, go, sitDown, get camera() { return camera }, get renderer() { return renderer }, get frames() { return frames }, get naste() { return naste }, get swim() { return swim }, get budget() { return budget } }
 async function boot() {
   try {
     ({ renderer } = await createWorldRenderer({ antialias: quality === 'high', forceWebGL: params.has('webgl') || prefs.renderer === 'webgl' }))
