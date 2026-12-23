@@ -2,7 +2,7 @@
 // wheel or in the saddle over the same floors and solids the walker has (oilwalk.js). A ride's own frame: +x ahead, +z to
 // its right, its heading h as rotation.y. What they look like is assets/oil/rides.js. No DOM, no three.js (tests/oilrides.test.js).
 import { BODY } from './oilwalk.js'
-import { BIKES, VANS } from './oilstands.js'
+import { BIKES, VANS, bikesIn } from './oilstands.js'
 import { GATE_AT, pave } from './oilground.js'
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, ease = (dt, k) => 1 - Math.exp(-dt * k)
@@ -22,12 +22,12 @@ export const WHEEL = { van: .355, bike: .345 }
 export const outOf = (q, lx, lz, o = { x: 0, z: 0 }) => { const c = Math.cos(q.h), s = Math.sin(q.h); o.x = q.x + lx * c + lz * s; o.z = q.z - lx * s + lz * c; return o }
 const GEARS = [0, 4.6, 8.6, 13.4, 18.5, 30]
 
-// indoors(x, z, y): is that inside a house (no place for a van). env: createEnv()'s, without the rides in it. movers: [{ push(x, z, y, r, o) }...] what else moves there (trucks, people)
-export function createRides({ env, movers = [], gate = GATE_AT.x + 3.4, indoors = () => false } = {}) {
+// indoors(x, z, y): is that inside a house (no place for a van). env: createEnv()'s, without the rides in it. movers: [{ push(x, z, y, r, o) }...] what else moves there (trucks, people). racks: bicycle racks besides oilstands.js's
+export function createRides({ env, movers = [], racks = [], gate = GATE_AT.x + 3.4, indoors = () => false } = {}) {
   const list = [], _p = { x: 0, z: 0 }, _q = { x: 0, z: 0 }, _w = { x: 0, z: 0 }, was = {}
   const add = (kind, s) => list.push({ id: list.length, kind, K: KINDS[kind], home: s, x: s.x, z: s.z, h: s.h, y: 0, v: 0, steer: 0, pitch: 0, roll: 0, lean: 0, spin: 0, dive: 0, diveV: 0, sway: 0, swayV: 0, lights: false, brake: false, horn: 0, gear: 1, rpm: 0, load: 0, crank: 0, bump: 0, moved: false, idle: 0, blocking: 0, ys: [0, 0, 0, 0], r: kind === 'van' ? 1.6 : .7 })
   for (const s of VANS) add('van', s)
-  for (const s of BIKES) add('bike', s)
+  for (const s of [...BIKES, ...bikesIn(racks)]) add('bike', s)
 
   // the wheels' floors at a pose, into ys; false if it can't stand there
   const ys = [0, 0, 0, 0]

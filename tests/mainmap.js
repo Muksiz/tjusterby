@@ -201,7 +201,7 @@ export function mainRoutes(M = mainMap()) {
   faceStreets(ways)
   // (the tips and haul tracks moved onto the map, on open ground off the streets and clear of the houses)
   const water = pictureWater(M.meta)
-  placeDirt(ways, dirtClear({ water, roadD: L.roadD, hg: town.freeOf([]) }), { line: L.railLine, railD: L.railD, station: SITES.station, onPlot: (x, z) => onPlot(x, z, 10) }, water)
+  placeDirt(ways, dirtClear({ water, roadD: L.roadD, laneD: L.laneD, hg: town.freeOf([]) }), { line: L.railLine, railD: L.railD, station: SITES.station, onPlot: (x, z) => onPlot(x, z, 10) }, water)
   L.stops = {}
   const st = placeStop(ways, new Map(fleetNet.roads.map(r => [r.id, r])))
   if (st) L.stops.busA = st

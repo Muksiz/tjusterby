@@ -125,9 +125,12 @@ export function offMovedRoads(houses, roadD, moved) {
 }
 
 // Open ground for the tips, piles, pits and haul tracks (fleet.js placeDirt's clear): no water within a couple of
-// units, the narrowest brook included, no road, and nothing of hg's (houseGrid: the houses and places) within 4
-export function dirtClear({ water, roadD, hg }) {
+// units, the narrowest brook included, no road or small road (laneD: lanes.js, the houses' lanes and driveways), and
+// nothing of hg's (houseGrid: the houses and places) within 4
+export function dirtClear({ water, roadD, laneD = () => 99, hg }) {
   const dry = (x, z) => ![[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([u, v]) => water(x + u, z + v))
-  // (roadD kept with it: how far the tips' patches keep from the roads, fleet.js placeDirt)
-  return Object.assign((x, z) => dry(x, z) && roadD(x, z) > 3 && hg.free(x, z, 4), { roadD })
+  // (with it, for fleet.js placeDirt: roadD and laneD, how far the patches keep from the roads; dirtD, from either, as
+  // index.js's L.dirtD; and track: the same ground with the small roads open, which a long haul track may cross)
+  const track = (x, z) => dry(x, z) && roadD(x, z) > 3 && hg.free(x, z, 4)
+  return Object.assign((x, z) => track(x, z) && laneD(x, z) > 3, { roadD, laneD, dirtD: (x, z) => Math.min(roadD(x, z), laneD(x, z)), track })
 }
