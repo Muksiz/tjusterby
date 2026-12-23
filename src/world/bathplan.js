@@ -582,7 +582,7 @@ export function stepBather(me, input, dt, env) {
   if (depth > .85) me.dive = clamp(me.dive + ((input.crouch ? .95 : 0) - (input.jump ? 1.25 : 0)) * dt, 0, 1)
   else me.dive = me.dive < .01 ? 0 : me.dive * Math.exp(-3 * dt)
   // (on the feet: a jump, or the knees bent; from the water's edge a jump lands in it)
-  if (me.swim || me.dive) { if (legs.up || legs.h) { legs.h = legs.arc = legs.v = legs.tuck = legs.duck0 = 0; legs.up = false; event = 'splash' } legs.ready = false; legs.duck *= Math.exp(-9 * dt); legs.tuck = legs.duck; me.lift = -legs.duck * LEGS.low }
+  if (me.swim || me.dive) { if (legs.up || legs.h) { legs.h = legs.arc = legs.v = legs.tuck = legs.duck0 = 0; legs.up = false; event = 'splash' } legs.duck *= Math.exp(-9 * dt); legs.tuck = legs.duck; me.lift = -legs.duck * LEGS.low }
   let want = floor
   const inAir = legs.up
   if (me.swim) want = level + FLOAT - WATER

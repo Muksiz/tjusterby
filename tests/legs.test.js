@@ -6,13 +6,34 @@ import { createWalker, walkStep, WALKER, solidGrid } from '../src/world/walk.js'
 import { createHomeEnv, HOME_SPAWN, stepHomeWalk } from '../src/world/homeplan.js'
 import { BATHER, createBathEnv, createBather, floorAt, POOLS, stepBather } from '../src/world/bathplan.js'
 
-const peak = fps => { const b = createLegs(); let top = 0; for (let t = 0; t < 2; t += 1 / fps) top = Math.max(top, legsStep(b, { jump: true }, 1 / fps)); return { top, b } }
+const peak = fps => { const b = createLegs(); let top = 0; for (let i = 0; i < fps * 2; i++) top = Math.max(top, legsStep(b, { jump: i === 0 }, 1 / fps)); return { top, b } }
 
-test('a jump is as high at any frame rate, one a press, and lands', () => {
+test('a jump is as high at any frame rate and lands once jump is released', () => {
   const high = LEGS.jump ** 2 / 2 / LEGS.gravity
   for (const fps of [30, 60, 144]) { const { top, b } = peak(fps); expect(Math.abs(top - high)).toBeLessThan(.03); expect(b.up).toBe(false); expect(b.h).toBe(0) }
   const { b } = peak(60)
-  legsStep(b, {}, 1 / 60); expect(legsStep(b, { jump: true }, 1 / 60)).toBeGreaterThan(0)
+  expect(legsStep(b, { jump: true }, 1 / 60)).toBeGreaterThan(0)
+})
+
+test('holding jump lands and automatically jumps again without gaining speed', () => {
+  const high = LEGS.jump ** 2 / 2 / LEGS.gravity
+  for (const fps of [30, 60, 144]) {
+    const b = createLegs()
+    let top = 0, lands = 0, hops = 0, wasUp = false
+    for (let i = 0; i < fps * 2; i++) {
+      top = Math.max(top, legsStep(b, { jump: true }, 1 / fps))
+      if (b.up && !wasUp) hops++
+      if (b.landed) lands++
+      wasUp = b.up
+      expect(legsPace(b)).toBe(1)
+    }
+    expect(Math.abs(top - high)).toBeLessThan(.03)
+    expect(lands).toBeGreaterThanOrEqual(2)
+    expect(hops).toBeGreaterThanOrEqual(3)
+    // Releasing jump mid-hop finishes that jump and stays grounded
+    for (let i = 0; i < fps * 2; i++) legsStep(b, { jump: false }, 1 / fps)
+    expect(b.up).toBe(false); expect(b.h).toBe(0)
+  }
 })
 
 test('Source-style crouch jump: tucks feet up by low at any frame rate, keeps air speed, and cannot be spammed', () => {
@@ -64,9 +85,14 @@ test('Space and C are for the legs only, and are let go of', () => {
 const flat = y => ({ solids: solidGrid([]), bounds: { x0: -99, x1: 99, z0: -99, z1: 99 }, surface: { at: typeof y === 'function' ? y : () => y }, water: () => false, level: -99 })
 test('on the map: up and down again, slower and lower crouched, steady over a kerb, and crouch-jumping clears a higher ledge', () => {
   const run = (input, env = flat(0), n = 60) => { const me = createWalker(0, 0, 0), ys = []; for (let i = 0; i < n; i++) { walkStep(me, { f: 1, s: 0, ...(typeof input === 'function' ? input(i) : input) }, 1 / 60, env); ys.push(me.eyeY) } return { me, ys } }
-  const jump = run({ jump: true }, flat(0), 90)
+  const jump = run(i => ({ jump: i === 0 }), flat(0), 90)
   expect(Math.max(...jump.ys) - WALKER.eye).toBeGreaterThan(.4)
   expect(jump.me.eyeY).toBeCloseTo(WALKER.eye, 3)
+  const hop = run({ jump: true }, flat(0), 150), walk = run({}, flat(0), 150)
+  let hopLands = 0
+  { const m = createWalker(0, 0, 0); for (let i = 0; i < 150; i++) { walkStep(m, { f: 1, s: 0, jump: true }, 1 / 60, flat(0)); if (m.legs.landed) hopLands++ } }
+  expect(hopLands).toBeGreaterThanOrEqual(2)
+  expect(hop.me.z).toBeCloseTo(walk.me.z, 5)
   const low = run({ crouch: true }), up = run({})
   expect(low.me.eyeY).toBeLessThan(WALKER.eye - .45)
   expect(Math.abs(low.me.z)).toBeLessThan(Math.abs(up.me.z) * .65)
