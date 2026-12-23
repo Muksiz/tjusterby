@@ -16,6 +16,7 @@ export function openOuting({ box, S, at, dev, progress, tell }) {
     }
     const place = {
       frame: true,
+      rest(on) { el.contentWindow?.postMessage({ story: on ? 'pause' : 'wake' }, location.origin) },
       focus() { el.focus(); el.contentWindow?.focus() },
       interact() {}, state: () => ({}),
       dispose() { clearTimeout(quiet); removeEventListener('message', hear); el.remove() },

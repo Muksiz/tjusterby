@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { gridAt, pack, unpack } from '../src/story/pack.js'
 import { REGIONS, RECT, explored, regionAt } from '../src/story/regions.js'
 import { createMapCam, MAX } from '../src/story/mapcam.js'
-import { MAILS, MISSIONS, TIP_AT, freshStory, inbox, missionsOf, readMail, restoreStory, tickStory, unread } from '../src/story/state.js'
+import { eraseStory, MAILS, MISSIONS, TIP_AT, freshStory, inbox, missionsOf, readMail, restoreStory, tickStory, unread } from '../src/story/state.js'
 import { LINES, STEPS, createNaste, freshNaste } from '../src/story/naste.js'
 import { FILM, FOX, HOLE as MAP_HOLE, SHOTS, SMOKERS, START, START_T, createOuting, filmAt, filmTod, foxAt, holeAt, turnTo } from '../src/story/drive.js'
 import { landView } from '../src/story/view.js'
@@ -302,4 +302,14 @@ test('the wardrobe at home stands there in the story only', () => {
   const { wardrobe: w } = HOME_LAYOUT, walk = env => { const me = { ...HOME_SPAWN, x: 2.6, z: w.z, yaw: -Math.PI / 2 }; for (let i = 0; i < 240; i++) stepHomeWalk(me, { f: 1, s: 0 }, 1 / 60, env); return me.x }
   expect(walk(createHomeEnv({ wardrobe: true }))).toBeLessThan(w.x - w.d / 2); expect(walk(createHomeEnv())).toBeGreaterThan(w.x)
   expect(nearestHomeInteractable(2.6, w.z, { yaw: -Math.PI / 2, y: .22 })?.id).toBe('wardrobe')
+})
+
+test('reset erases only this story, its embedded game and its endings', () => {
+  for (const dev of [false, true]) {
+    const keys = suffix => ['tjusterby-story' + suffix, 'tjusterby-story-idle' + suffix, 'tjusterby-story-idle' + suffix + '-endings']
+    const keep = ['tjusterby-idle', 'tjusterby-idle-endings', 'tjusterby-3d-prefs', ...keys(dev ? '' : '-dev')]
+    const saved = new Set([...keep, ...keys(dev ? '-dev' : '')])
+    eraseStory({ removeItem: key => saved.delete(key) }, dev)
+    expect([...saved]).toEqual(keep)
+  }
 })

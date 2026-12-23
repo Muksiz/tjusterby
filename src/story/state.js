@@ -98,3 +98,9 @@ export const unread = S => inbox(S).filter(m => !S.mails[m.id].read).length
 export function readMail(S, id) { if (!S.mails[id] || S.mails[id].read) return false; S.mails[id].read = true; return true }
 // the missions given so far: { id, state: 'new' | 'begun' | 'done', ... }
 export const missionsOf = S => [...Object.keys(MISSIONS).filter(id => MISSIONS[id].when?.(S)), ...inbox(S).filter(m => m.mission).map(m => m.mission)].map(id => ({ id, ...MISSIONS[id], state: S.missions[id].done ? 'done' : S.missions[id].begun ? 'begun' : 'new' }))
+
+// The embedded Tycoon has its own save and ending history. Keep standalone saves and preferences.
+export function eraseStory(storage, dev) {
+  const suffix = dev ? '-dev' : '', idle = SAVE + '-idle' + suffix
+  for (const key of [idle, idle + '-endings', SAVE + suffix]) storage.removeItem(key)
+}
