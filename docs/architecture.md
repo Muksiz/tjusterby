@@ -261,10 +261,16 @@ The map's roads come with the heights of the ground they were drawn on, so a roa
   along its edge (`onasphalt.js`: `asphaltSet` of the junctions' fills and the roads' rows, `cutAway`; `roadmesh.js
   offAsphalt`, for a gravel junction's fading edge). Which side of a corner its asphalt lies on comes from that set
   (`asphaltSide`). A mouth's asphalt runs a little way in under the road it opens on (`roadgeom.js UNDER`), so no ground
-  shows between them.
+  shows between them. `asphaltOn` (where small roads end) leaves out what lies past a junction's straight cut edge
+  (`cutCorners`): `L.roadD` reaches past it.
 - **Bridges:** `roadmesh.js bridges` gives a road, ramps included, a deck, parapets and piers wherever it stands 1.4 or
   more over the ground (two such stretches close together are one). The deck is no wider than the road and the parapets
   stand outside it, open where another road joins; bits of parapet a few units long are left out.
+  Round a raised junction's corners `cornerParapet` carries them on (`drawNode`), and the roads' own open at its mouths
+  (`bridges`' `mouth`). Where a road or the railway under a bridge keeps the outermost pier's abutment from the hill the
+  deck runs into, another abutment stands on the far side (`abutmentPast`, K108). A railway over the deck is not in the way.
+- **A paved road that ends in dirt roads** has its white edge lines carried round the junction's corners, up to the dirt
+  (`drawNode`'s `ending`, K119).
 - **Kept clear of the motorway (`roadclear.js`):** run after `tuneNet` (`index.js`, `tests/mainmap.js`).
   `reroute` replaces stretches of the import that wind round for nothing with one curve (`REROUTES`: Karleby gårds
   väg's loop under the E18 at K100); `strandedLanes` are the lanes left without a road by it, left out, and the houses at
