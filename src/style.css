@@ -294,7 +294,7 @@ body:not(.dbgmode) .dbgonly,body.dbgmode #shopsec,body.dbgmode #projsec{display:
 .travel{position:absolute;top:50px;left:calc(var(--inset) + 14px);z-index:2;background:var(--box);color:var(--text);border-radius:999px;padding:7px 14px;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
 .travel:hover{background:var(--box-hi);color:var(--strong)}
 .travel[hidden]{display:none}
-.mapfade{position:absolute;inset:0;z-index:3;display:grid;place-content:center;padding-left:var(--cover);background:var(--map);color:var(--tooltext);font-weight:600;opacity:0;pointer-events:none;transition:opacity .45s}
+.mapfade{position:absolute;inset:0;z-index:3;background:#0b0c14;opacity:0;pointer-events:none;transition:opacity .45s}
 .mapfade.on{opacity:1;pointer-events:auto}
 .follow{text-align:center;max-width:min(560px, calc(100% - var(--inset) - 140px))}
 .follow small{display:block;margin-top:2px;font-size:12px;font-weight:500;color:var(--gtext);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
