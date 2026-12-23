@@ -19,8 +19,18 @@ const CABIN = {
   veranda: [-1.9, -5.6, 285, -10], loft: [.6, .4, 80, -8, 2.72], attic: [-.6, 1.9, 265, -10, 2.72], terrace: [1, -6, 0, -4], shore: [2, -24, 0, 0], jetty: [2, -41, 180, 6], sauna: [10.6, -17.4, 20, -12], 'sauna benches': [12.4, -17.6, 40, -8],
   'wood shed': [-10, 9.6, 320, -4], greenhouse: [13.4, 12.6, 40, -4], garden: [9.6, 2.6, 110, -14], 'fire pit': [-4.6, -11.6, 315, -10], boathouse: [-9.5, -19.5, 320, -2], 'from the sea': [2, -43.6, 180, 4],
 }
+// the data center (src/world/dcrooms.js): the same
+const DC = {
+  entre: [0, 91, 0, 0], reception: [-2, 86, 40, -4], hall: [-10.5, 69, 0, 0], 'hall maze': [4.5, 43.5, 90, 0], gang: [-41.5, 60, 0, 0], drift: [-47.5, -40, 270, -2], schakt: [11.5, 12.5, 310, -6], 'schakt down': [10.6, 11, 316, -50],
+  kontor: [-20, 0, 270, -2, -12], 'kontor desk': [-38, 2, 230, -10, -12], vant: [20, 0, 90, 0, -12], 'vant tv': [36, 6, 40, 2, -12], arkiv: [0, -20, 0, 6, -12], 'arkiv middle': [2.4, -56, 20, 8, -12], papper: [-17.5, -29.5, 270, 0, -12], 'papper maze': [-34.5, -34.5, 0, 4, -12], trapp1: [-1.5, 19, 150, -28, -12],
+  skog: [-20, 0, 270, 4, -36], 'skog camp': [-56, 20, 235, -4, -36], 'skog middle': [-44, 4, 300, 6, -36], falt: [20, 2, 90, 4, -36], 'falt middle': [54, 0, 45, 6, -36], sjo: [0, -20, 0, -4, -36], 'sjo middle': [-4, -47, 30, -6, -36], krymp: [0, 19, 180, 0, -36], ror: [37.5, -63.5, 90, 0, -36], 'ror maze': [57, -60, 0, 0, -36], kulvert: [-52.5, -34, 0, 0, -36], 'kulvert maze': [-46.5, -45, 90, 0, -36],
+  kated: [0, -20, 0, 8, -72], altar: [0, -82, 0, 12, -72], by: [19.5, 0, 90, 2, -72], 'by square': [50, 2, 130, 2, -72], 'by church': [70, -6, 25, 12, -72], 'ditt hus': [26, -23, 0, 0, -72], 'ditt hus inne': [25.6, -26.5, 35, -8, -72], olad: [-19, 0, 270, 2, -72], 'olad middle': [-46, 2, 300, 0, -72], kontor2: [0, 60, 0, 6, -72], hack: [17.5, -59.5, 90, 0, -72], 'hack middle': [36, -61, 160, 8, -72],
+  gem: [-19.5, 0, 270, 0, -104], 'gem machine': [-42, 6, 295, 8, -104], kret: [19.5, 0, 90, 6, -104], 'kret coin': [50, 20, 170, 6, -104], rod: [0, -20, 0, 0, -104], glas: [7.5, -52.5, 90, 0, -104], 'glas maze': [24, -60, 45, 0, -104], trapp4: [-1.5, 19, 150, 0, -104], vit: [0, -5, 180, -2, -170],
+}
+const spots = o => Object.entries(o).map(([name, [x, z, heading, pitch, y]]) => s(name, x, z, heading, pitch, y))
 export const SPOTS = {
-  emsalo: Object.entries(CABIN).map(([name, [x, z, heading, pitch, y]]) => s(name, x, z, heading, pitch, y)),
+  datacenter: spots(DC),
+  emsalo: spots(CABIN),
   home: [
     s('door', -1.5, 4.35, 10, -3), s('living room', 3.8, 4.8, 325, -8), s('hammock', -2.6, 3, 140, -10), s('bed', .4, -2.2, 135, -15),
     s('painting', 2.4, -2.6, 0, 0), s('bathroom', -1.8, -2, 235, -15), s('sauna', -1.8, -4, 260, -15), s('back deck', 0, -7.6, 0, -5),

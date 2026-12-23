@@ -6,7 +6,9 @@ import { WEATHER_MODES } from '../src/world/weather.js'
 // the player's eyes over the ground, in the map's units (walk.js WALKER.eye)
 const EYE = 1.35
 const NUMBERS = ['heading', 'pitch', 'dist', 'up', 'fov', 'turn', 'tilt', 'forward', 'right', 'rise', 'around', 'wait']
-const CHOICES = { season: SEASONS, weather: WEATHER_MODES, board: ['main', 'lovisa'], in: ['map', 'home', 'simhall', 'raffinaderi', 'emsalo'], quality: ['high', 'low'], renderer: ['webgl', 'webgpu'] }
+const CHOICES = { season: SEASONS, weather: WEATHER_MODES, board: ['main', 'lovisa'], in: ['map', 'home', 'simhall', 'raffinaderi', 'emsalo', 'datacenter'], quality: ['high', 'low'], renderer: ['webgl', 'webgpu'] }
+// the places only the story's page has (src/story/places.js)
+export const STORY = ['emsalo', 'datacenter']
 const FLAGS = ['stand', 'built', 'software', 'help']
 const TEXTS = ['time', 'size', 'out', 'name', 'ride']
 

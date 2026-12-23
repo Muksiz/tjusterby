@@ -6,7 +6,7 @@
 //   bun scripts/look.js stop                  close the browser (it also closes itself when left alone for 20 minutes)
 // <place>: x,z in the map's units (north is -z, east +x; a unit is about 1.35 m), a name ("Borgå", "Haxvägen", "refinery"), a vehicle or building by
 // its kind ("buss", "depot": find lists them), a junction (K66 or n155). In a first-person place: x,z or x,y,z in its metres.
-// Indoors (--in home, --in simhall, --in raffinaderi, and --in emsalo, the story's cabin): a spot or room by name ("bed", "sauna", "Kupolen", "hall-lagoon": find lists them)
+// Indoors (--in home, --in simhall, --in raffinaderi, and the story's --in emsalo and --in datacenter): a spot or room by name ("bed", "sauna", "Kupolen", "hall-lagoon": find lists them)
 // or coordinates; --turn, --forward and the rest walk on from there, --up is the eyes' height over the floor, and
 // walls don't stop you. --in map goes out again.
 //   from    --dist 60 --heading 0 --pitch -30   that far back, facing the heading (compass degrees), looking down at it
@@ -29,7 +29,7 @@ import { homedir, tmpdir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { SPOTS } from './lookspots.js'
-import { parseArgs, namedPlaces, findPlaces, coords, nextPose, roundPoses, worldPose } from './lookplan.js'
+import { STORY, parseArgs, namedPlaces, findPlaces, coords, nextPose, roundPoses, worldPose } from './lookplan.js'
 
 const SELF = fileURLToPath(import.meta.url), ROOT = resolve(dirname(SELF), '..')
 const TAG = join(process.env.XDG_RUNTIME_DIR || tmpdir(), 'tjusterby-look-' + createHash('sha1').update(ROOT).digest('hex').slice(0, 10))
@@ -123,7 +123,7 @@ async function serve() {
   }
 
   async function open() {
-    const [w, h] = world.size.split('x').map(Number), kind = [world.quality, world.renderer, world.software, world.built, world.in === 'emsalo'].join()
+    const [w, h] = world.size.split('x').map(Number), kind = [world.quality, world.renderer, world.software, world.built, STORY.includes(world.in) && world.in].join()
     const changed = newest() > loadedAt
     if (page && !page.isClosed() && boot === kind && !changed) { await page.setViewportSize({ width: w, height: h }); return }
     const gpu = world.software ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] : ['--enable-gpu', '--ignore-gpu-blocklist', ...(process.platform === 'linux' ? ['--use-angle=vulkan', '--enable-features=Vulkan'] : []), '--enable-unsafe-swiftshader']
@@ -142,7 +142,7 @@ async function serve() {
     page.on('pageerror', e => note(`error: ${e.stack || e.message}`))
     page.on('console', m => { if (['error', 'warning'].includes(m.type()) && !m.text().includes('GL Driver Message')) note(`${m.type()}: ${m.text()}`) })
     await page.addInitScript(([quality, renderer]) => { localStorage.clear(); localStorage.setItem('tjusterby-3d-prefs', JSON.stringify({ debug: false, autoFollow: false, quality, renderer, time: 'day', season: 'summer', weather: 'clear' })) }, [world.quality, world.renderer])
-    const story = world.in === 'emsalo'
+    const story = STORY.includes(world.in)
     await page.goto(story ? `${base}story.html?dev&nobudget&place=${world.in}` : `${base}?dev&nobudget`)
     if (story) await page.evaluate(storyWorld)
     const t0 = Date.now()
@@ -191,7 +191,7 @@ async function serve() {
   }
 
   const drawn = () => page.evaluate(() => ({ n: window.__world.drawn, waiting: window.__world.info.waiting }))
-  const canvas = () => page.locator(world.in === 'emsalo' ? '#view canvas' : '#mapbox > canvas:not(.loadbg)')
+  const canvas = () => page.locator(STORY.includes(world.in) ? '#view canvas' : '#mapbox > canvas:not(.loadbg)')
   // once the ground round the camera is built and two pictures in a row nearly match (the traffic moves a little; water,
   // rain and snow close to the camera more, so after a few tries less will do)
   async function settled(ms) {
