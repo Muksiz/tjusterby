@@ -48,6 +48,9 @@ import { asphaltOn, fillsOf } from './onasphalt.js'
 import { createPlants } from './plants.js'
 import { createYards } from './yardmesh.js'
 import { growsAt, plantable } from './plantplan.js'
+import { createCrops } from './crops.js'
+import { MAP_CAP } from '../caps.js'
+import { tendedFields, onTended, paintField } from './cropplan.js'
 import { buildPlaces, buildRefinery, buildSigns, buildCones } from './places.js'
 import { planRocks, placeSigns, onMarket, CATHEDRAL_HILL } from './props.js'
 import { buildOldPorvooGroup } from '../assets/buildings/oldporvoo.js'
@@ -444,6 +447,14 @@ export async function createWorld(container, hooks, opts = {}) {
   await paint()
   // (the farm fields: where a golden bale may lie, and later the tractors work)
   L.fields = fieldsOf(S, { farm, ok: (x, z) => !water(x, z) && L.roadD(x, z) > 2 && L.laneD(x, z) > 1 && hg.free(x, z, 2) })
+  // (the ones the tractors work, cropplan.js: tilled on the ground's picture before it is first drawn)
+  L.tended = tendedFields(L.fields, TJ, MAP_CAP.traktor)
+  for (const { f } of L.tended) {
+    const r = Math.ceil(Math.hypot(f.w, f.d) / 2) + 1, i = Math.floor(f.x - G.x0) - r, j = Math.floor(f.z - G.z0) - r, im = B.cx.getImageData(i, j, 2 * r, 2 * r)
+    paintField(im.data, im.width, im.height, G.x0 + i, G.z0 + j, f)
+    B.cx.putImageData(im, i, j)
+  }
+  terrain.texture.needsUpdate = true
   L.airH = plot.airH
   // the road's surface (board.js)
   roadSurface(L)
@@ -554,15 +565,19 @@ export async function createWorld(container, hooks, opts = {}) {
   let felling = null
   // (the trees in Hammars go down with it, and are gone once the sea is in; whole-map LOD 2 super-chunks pre-built for rect S)
   const localTrees = (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: treeRoadD, water, houses: green, rect: S })
-    .filter(t => !(flood?.done && flood.wet(t.x, t.z)))
+    .filter(t => !(flood?.done && flood.wet(t.x, t.z)) && !onTended(L.tended, t.x, t.z, 2))
   const forest = createForest(scene, { yAt: drawnY, rect: S, low: curQuality === 'low', worker: chunkPool, stream, plant: localTrees })
   // standing grass and grain round the camera (world/plants.js), off the roads, the railway and everything built; none
   // where Hammars has sunk. ?noplants: none at all (to measure what they cost)
   const plantHere = plantable({ G, idx, wet, sites: SITES, flooded: (x, z) => flood?.on && flood.wet(x, z) }), canPlant = (x, z) => plantHere(x, z) && !fills.at(x, z)
-  const plants = typeof location !== 'undefined' && new URLSearchParams(location.search).has('noplants') ? null : createPlants(scene, {
-    yAt: drawnY, low: curQuality === 'low', stream,
+  const growFreely = (x, z) => L.roadD(x, z) > .8 && L.laneD(x, z) > .2 && L.railD(x, z) > 2.5 && green.free(x, z, .5) && (refPlan.inFence(x, z) || !L.keepOut(x, z, .5)) && canPlant(x, z)
+  const noPlants = typeof location !== 'undefined' && new URLSearchParams(location.search).has('noplants')
+  // (and the crops on the tractors' fields: crops.js)
+  const crops = noPlants ? null : createCrops(scene, L.tended, { yAt: drawnY, low: curQuality === 'low', free: growFreely })
+  const plants = noPlants ? null : createPlants(scene, {
+    yAt: drawnY, low: curQuality === 'low', stream, crops,
     grows: (x, z) => { const i = Math.floor(x - G.x0), j = Math.floor(z - G.z0); return i >= 0 && j >= 0 && i < G.w && j < G.h ? growsAt(idx[j * G.w + i]) : -1 },
-    free: (x, z) => L.roadD(x, z) > .8 && L.laneD(x, z) > .2 && L.railD(x, z) > 2.5 && green.free(x, z, .5) && (refPlan.inFence(x, z) || !L.keepOut(x, z, .5)) && canPlant(x, z),
+    free: (x, z) => !onTended(L.tended, x, z) && growFreely(x, z),
   })
   // the hedges, fences, apple trees and sheds round the houses near the camera (world/yardmesh.js). ?noyards: none
   const yards = typeof location !== 'undefined' && new URLSearchParams(location.search).has('noyards') ? null : createYards(scene, {
@@ -610,7 +625,7 @@ export async function createWorld(container, hooks, opts = {}) {
   for (const o of [sites.bar, sites.gupiLow]) if (o) flood.add(o)
   // the hay bales on the fields nearest Tjusterby (world/towns.js), a click each for a little money (main.js hay), as
   // far round as on the board
-  const bales = buildBales(Object.assign(Object.create(L), { height: drawnY }), scene, { reach: 170 * oldK })
+  const bales = buildBales(Object.assign(Object.create(L), { height: drawnY }), scene, { reach: 170 * oldK, taken: (x, z) => onTended(L.tended, x, z, 2) })
   // The player's starting house exterior ensemble in Tjusterby (separate open garage, fenced yard, greenhouse, swing, dog)
   const playerHomeExt = buildPlayerHomeExterior(scene, drawnY)
   // ---------- the board on its table (table.js), and what lies on it (world/tabletop.js) ----------
@@ -1266,6 +1281,7 @@ export async function createWorld(container, hooks, opts = {}) {
     houseMesh.updateDetails(camera.position)
     waiting = terrain.update(camera.position)
     forest.update(controls.target, dist, camera)
+    crops?.drive(vehicles.tractors.round, vehicles.tractors.starts)
     plants?.update(controls.target, dist, winterK > .5)
     yards?.update(camera.position)
   }
@@ -2504,7 +2520,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // forest and house chunks, the sea), about 1100 objects: the walk over the scene each frame (scenewalk.js) passes them
   // by, their matrices all the identity they start as. Every 2 s each is looked at again, and one where
   // something has been moved since is walked as before (checkStill).
-  const STILL = new Set(['roads', 'ground', 'forest', 'houses', 'lanes', 'sea', 'lakes and rivers', 'oldPorvoo', 'porvooBridges', 'bales', 'beach things', 'rocks'])
+  const STILL = new Set(['roads', 'ground', 'forest', 'houses', 'lanes', 'sea', 'lakes and rivers', 'oldPorvoo', 'porvooBridges', 'bales', 'crops', 'beach things', 'rocks'])
   const stills = scene.children.filter(o => STILL.has(o.name))
   const identity = m => { const e = m.elements; for (let i = 0; i < 16; i++) if (e[i] !== (i % 5 === 0 ? 1 : 0)) return false; return true }
   const unmoved = o => (o.matrixAutoUpdate || identity(o.matrix)) && o.position.x === 0 && o.position.y === 0 && o.position.z === 0 && o.quaternion.x === 0 && o.quaternion.y === 0 && o.quaternion.z === 0 && o.scale.x === 1 && o.scale.y === 1 && o.scale.z === 1 && !o.matrixWorldNeedsUpdate
