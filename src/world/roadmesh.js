@@ -16,12 +16,14 @@ import { CELLS, CL } from './roadsnow.js'
 import { finish } from './slices.js'
 import { BOARD, rng, lerp, clamp, dLine, smooth } from './geo.js'
 import { merge, box, cyl, MAT, instanced, clipRing, setLotAsphalt } from './kit.js'
-import { TYPES, segsAt, lenOf, nearestOn, parkingBays, openEdge, widthAlong } from './roadgraph.js'
+import { TYPES, segsAt, lenOf, nearestOn, parkingBays, openEdge, widthAlong, THIN_TAR } from './roadgraph.js'
 import { carParts } from '../assets/vehicles/car.js'
 import { CAR_SIZE } from './vehicles.js'
-import { nodeShape, segShape } from './roadgeom.js'
+import { nodeShape, segShape, nodeTriangles, fillY } from './roadgeom.js'
 import { ringMouths, FLARE_REACH } from './ringflare.js'
 import { createRoadFloor } from './roadfloor.js'
+import { islandMesh } from './islandmesh.js'
+import { wayAt } from './islands.js'
 
 // ---------- shared helpers (the railway draws with them too) ----------
 // samples along a 2D line with heights and right vectors (a road's points carry their own height, p.y)
@@ -575,6 +577,7 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
     return out
   }
   const lay = (id, g, shown) => { if (shown) floor.set(id, partsOf(g)); else floor.remove(id) }
+  const isles = want => Object.values(L.net.graph?.roads ?? {}).flatMap(r => r.isles ?? []).filter(want)
   const streetOf = sid => L.roads.find(r => r.segs?.includes(sid))?.id ?? N().segs[sid]?.street
 
   // a dirt edge with what lies on other roads' or junctions' asphalt cut away (onasphalt.js): that of the
@@ -762,7 +765,11 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
     const white = painter(M.white), yellow = painter(M.yellow), green = painter(M.median)
     if (seg.type === 'vag' || seg.type === 'ramp') {
       for (const sg of [-1, 1]) white.along(S, rows, sg, .3, .16, [...edge[sg], ...dashed[sg], ...mouth[sg]])
-      if (seg.type === 'vag') yellow.along(S, rows, 0, 0, .16, dashes(0, len, 2.25, 2.25))
+      // (no middle line where it narrows to a small road, roadends.js)
+      const [ta, tb] = widthAlong(N(), seg).thin
+      // (nor under a traffic island)
+      const under = isles(i => i.seg === sid).map(i => [i.from - 1, i.to + 1].map(u => sOf(wayAt(i, u).p).s).sort((a, b) => a - b))
+      if (seg.type === 'vag') yellow.along(S, rows, 0, 0, .16, dashes(ta ? THIN_TAR : 0, len - (tb ? THIN_TAR : 0), 2.25, 2.25).filter(([a, b]) => !under.some(([c, d]) => a < d && b > c)))
     } else if (seg.type === 'motorvag') {
       for (const sg of [-1, 1]) white.along(S, rows, sg, .44, .26, [...edge[sg], ...dashed[sg], ...mouth[sg]])
       // the lanes' dashes, and the median: a strip of grass between two white lines (the old road picture's, drawn)
@@ -871,16 +878,13 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
     else if (nd.kind === 'turn') drawTurn(nd, g)
     else if (sh.fills?.length) {
       const segs = segsAt(N(), nid), gravel = segs.every(s => s.type === 'grus'), cobble = segs.every(s => s.type === 'sten')
-      // the asphalt: each fill a fan from its middle round its edge, every triangle facing up
-      const pos = [], uv = [], idx = []
-      for (const { c, pts } of sh.fills) {
-        const o = pos.length / 3
-        for (const [x, z, y] of [c, ...pts]) { pos.push(x, y - .02, z); uv.push(x / 5, z / 24) }
-        for (let i = 0; i < pts.length; i++) {
-          const a = o + 1 + i, b = o + 1 + (i + 1) % pts.length, [ax, az] = pts[i], [bx, bz] = pts[(i + 1) % pts.length]
-          // (facing up: anticlockwise seen from above, with z down the screen that is a negative cross product)
-          idx.push(...((ax - c[0]) * (bz - c[1]) - (az - c[1]) * (bx - c[0]) > 0 ? [o, b, a] : [o, a, b]))
-        }
+      // the asphalt (roadgeom.js nodeTriangles), every triangle facing up
+      const pos = [], uv = [], idx = [], at = new Map()
+      const vert = p => { let i = at.get(p); if (i == null) { at.set(p, i = pos.length / 3); pos.push(p[0], p[2] - .02, p[1]); uv.push(p[0] / 5, p[1] / 24) } return i }
+      for (const [p, q, r] of nodeTriangles(sh)) {
+        // (facing up: anticlockwise seen from above, with z down the screen that is a negative cross product)
+        const [a, b, c] = [p, q, r].map(vert)
+        idx.push(...((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]) > 0 ? [a, c, b] : [a, b, c]))
       }
       const widest = segs.reduce((w, s) => TYPES[s.type].w > TYPES[w.type].w ? s : w, segs[0]), nk = widest.type === 'gata' ? 'gata' : widest.type === 'motorvag' ? 'e18' : 'road'
       const geo = new THREE.BufferGeometry()
@@ -918,6 +922,7 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
           if (k) { const a = o + (k - 1) * 2; li.push(a, a + 1, a + 2, a + 1, a + 3, a + 2) }
         })
       }
+      for (const isle of isles(i => i.nid === nid)) g.add(islandMesh(isle, white, (x, z) => fillY(sh, x, z) ?? L.net.surfaceY(streetOf(isle.seg), x, z)))
       const wm = white.mesh(); if (wm) g.add(wm)
       if (edges.length) {
         const geo = offAsphalt(edges.length > 1 ? merge(edges) : edges[0], paved)

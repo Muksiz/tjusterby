@@ -14,6 +14,7 @@
 // streets(net): the segments read back into whole roads (one per street, split where it is cut), and trafficGraph
 // the network as the cars see it.
 import { BOARD, clamp, lerp, smooth, crossings } from './geo.js'
+import { islandsOf } from './islands.js'
 
 // ---------- road types: each its own look (roadmesh.js) ----------
 // w: width; kind: how the traffic and the old code see it ('road', 'e18' for a motorway, 'ramp'); lane: how far out
@@ -183,12 +184,13 @@ export function splitSeg(N, sid, at) {
 // longest keeps its name, the others are name.2, name.3. A new road built on from the end of another new one (at a node
 // of two) is one street with it. Ramps are streets too (the old interchange's code finds them by name).
 // How wide segment seg is, s along it: its type's width, but a dirt road's dead end that a small road carries on from
-// (its node's thin: that road's width, roadends.js) narrows to that over its last THIN
-export const THIN = 12
+// (its node's thin: that road's width, roadends.js) narrows to that over its last THIN, a paved country road's over THIN_TAR
+export const THIN = 12, THIN_TAR = 9
+export const thinOver = type => type === 'grus' ? THIN : type === 'vag' ? THIN_TAR : 0
 export function widthAlong(N, seg) {
-  const w = TYPES[seg.type]?.w ?? 5, len = lenOf(seg.pts)
-  const [a, b] = [seg.a, seg.b].map(id => seg.type === 'grus' && N.nodes[id]?.thin && segsAt(N, id).length === 1 ? N.nodes[id].thin : 0)
-  const near = (thin, d) => thin ? lerp(thin, w, smooth(0, Math.min(THIN, len * (a && b ? .5 : .8)), d)) : w
+  const w = TYPES[seg.type]?.w ?? 5, len = lenOf(seg.pts), over = thinOver(seg.type)
+  const [a, b] = [seg.a, seg.b].map(id => over && N.nodes[id]?.thin && segsAt(N, id).length === 1 ? N.nodes[id].thin : 0)
+  const near = (thin, d) => thin ? lerp(thin, w, smooth(0, Math.min(over, len * (a && b ? .5 : .8)), d)) : w
   return Object.assign(s => a || b ? Math.min(near(a, s), near(b, len - s)) : w, { len, thin: [a, b] })
 }
 
@@ -842,10 +844,13 @@ export function streetNet(N, list = streets(N)) {
     }
   }
   net.graph = { nodes, roads: {} }
+  // (isles: the traffic islands on a road, islands.js, which its lanes swing out round)
+  const islands = islandsOf(N)
   for (const r of car) {
     const stops = []
     for (const node of nodes) for (const m of node.m) if (m.id === r.id) stops.push({ s: m.s, node })
-    net.graph.roads[r.id] = { id: r.id, kind: r.kind, lane: Math.max(...r.segs.map(id => TYPES[N.segs[id].type].lane)), line: r.line, s: r.s, len: r.len, stops: stops.sort((a, b) => a.s - b.s), ends: ends[r.id], ...(oneway[r.id] && { oneway: oneway[r.id] }) }
+    const isles = islands.filter(i => r.segs.includes(i.seg))
+    net.graph.roads[r.id] = { id: r.id, ...(isles.length && { isles }), kind: r.kind, lane: Math.max(...r.segs.map(id => TYPES[N.segs[id].type].lane)), line: r.line, s: r.s, len: r.len, stops: stops.sort((a, b) => a.s - b.s), ends: ends[r.id], ...(oneway[r.id] && { oneway: oneway[r.id] }) }
   }
   return net
 }

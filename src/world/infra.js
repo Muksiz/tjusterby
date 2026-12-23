@@ -11,6 +11,7 @@ import { BAY, haulEnd, tipEnd, TIP_R } from './land.js'
 import { kmh, VEHICLE_MAX } from './speeds.js'
 import { roundCorners } from './corners.js'
 import { WIRE, WIRE_ARM } from './rail.js'
+import { laneBy, nearIsle } from './islands.js'
 
 function ballastTexture() {
   const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128
@@ -73,7 +74,21 @@ export function routeKit(L, out) {
   }
   // the lane a road's traffic keeps to (roadgraph.js TYPES: the cars drive it in traffic.js): a piece given the ordinary
   // road lane (ROAD_LANE) drives its own road's, so the fleets share one line with the cars wherever they go
-  const ROAD_LANE = 1.3, laneOn = (id, ln) => ln === ROAD_LANE ? L.net?.graph?.roads?.[id]?.lane ?? ln : ln
+  const ROAD_LANE = 1.3, laneOn = (id, ln) => {
+    if (ln !== ROAD_LANE) return ln
+    const r = L.net?.graph?.roads?.[id], w = r?.lane ?? ln
+    // (and swings out round a traffic island with them: islands.js)
+    return r?.isles ? p => laneBy(r.isles, w, p[0], p[1]) : w
+  }
+  // a road's points with more of them past its traffic islands, where the lane swings out
+  const pastIsles = (id, P) => {
+    const isles = L.net?.graph?.roads?.[id]?.isles
+    return !isles ? P : P.flatMap((p, i) => {
+      const q = P[i + 1], n = q ? Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 1.2) : 1
+      if (n < 2 || !nearIsle(isles, p, q)) return [p]
+      return [p, ...Array.from({ length: n - 1 }, (_, k) => { const f = (k + 1) / n, m = [lerp(p[0], q[0], f), lerp(p[1], q[1], f)]; if (p.y != null && q.y != null) m.y = lerp(p.y, q.y, f); return m })]
+    })
+  }
   const route = (pieces) => {
     const pts = [], lane = [], ids = [], laidPts = new Set(), keptPts = new Set()
     // ln: the lane offset (or a function of the point: the buses into a stop's bay and out); from / to: a lane to ease in
@@ -82,7 +97,7 @@ export function routeKit(L, out) {
       const ln = id === 'e18' ? ln0 : laneOn(id, ln0)
       // 'field': a straight haul track from a to b, off the roads (to a building site)
       // a.pts: explicit points
-      let P = a?.pts ?? (id === 'field' ? track(a, b) : a ? slicePolyline(out[id], a, b) : out[id])
+      let P = a?.pts ?? (id === 'field' ? track(a, b) : pastIsles(id, a ? slicePolyline(out[id], a, b) : out[id]))
       // where one road's piece runs on past the start of the next (into a junction, beyond the other road's middle),
       // cut it back, and the next's start likewise, so the turn doesn't double back on itself in a little loop
       if (pts.length > 1 && P.length > 1) {

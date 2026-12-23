@@ -136,7 +136,8 @@ function frame(now) {
   if (!p || pc.open || api.paused) return
   clock += dt
   p.update(clock, dt, camera, conditions())
-  walkMatrices(p.scene); renderer.render(p.scene, camera); frames++
+  // (api.noRender: scripts/look.js waiting, the place updating without being drawn)
+  if (!api.noRender) { walkMatrices(p.scene); renderer.render(p.scene, camera); frames++ }
   if (shot) { photo(shot); shot = null }
   if (settling && --settling.n <= 0) { settling.done(); settling = null }
   if (!HELD && budget.frame(gone * 1000, performance.now() - t0)) { const b = budget.settings; if (b.res !== res) { res = b.res; size() } p.setBudget?.(b) }
@@ -187,7 +188,7 @@ addEventListener('contextmenu', e => { if (e.target === el) e.preventDefault() }
 // ---------- the start ----------
 const pc = createComputer($('#pc'), { story: () => S, go: startMission, leave: standUp, changed: save, sfx, dev: DEV, reduce })
 // (hour: a time of day to hold instead of the story's, for pictures: scripts/look.js)
-const api = { S, pc, switcher, keys, sky, THREE, hour: null, paused: false, go, sitDown, get camera() { return camera }, get renderer() { return renderer }, get frames() { return frames }, get naste() { return naste }, get budget() { return budget } }
+const api = { S, pc, switcher, keys, sky, THREE, hour: null, paused: false, noRender: false, go, sitDown, get camera() { return camera }, get renderer() { return renderer }, get frames() { return frames }, get naste() { return naste }, get budget() { return budget } }
 async function boot() {
   try {
     ({ renderer } = await createWorldRenderer({ antialias: quality === 'high', forceWebGL: params.has('webgl') || prefs.renderer === 'webgl' }))

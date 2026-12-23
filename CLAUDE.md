@@ -116,6 +116,9 @@ with your image reading tool, change the code, take it again. It is not a Playwr
 - `bun scripts/look.js --help` has every option. Without a place it goes on from the last picture (`--turn 90`,
   `--forward 5`, `--time night`), `--around 4` looks all the way round, `find <text>` lists places by name, and
   `eval '<js>'` runs code on the world (`W`).
+- Between calls the world stands still and draws nothing, so an open browser costs no GPU. Traffic and weather move on only
+  while a picture settles (`--wait 5` for more) or an `eval` runs; `--fps` measures the frame rate. Use `--size 640x400` when
+  a small picture will do, and don't leave long `eval`s running: they draw all the time.
 - It also prints console errors, draw calls and what is in the middle of the picture. Pictures go to `shots/look/`
   (git-ignored). Run `bun scripts/look.js stop` when you are done.
 
