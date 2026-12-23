@@ -29,12 +29,14 @@ export function createSwimHud({ cleared, sfx }) {
     count() { text($('#cardc'), `${cleared().length} av ${GAMES.length}`) },
     task(q) {
       task.hidden = !q
+      // (one who walks away from a question has not answered it)
+      if (asked && q?.id !== asked.at) { const { never } = asked; close(); never?.() }
       if (!q) { last = null; return }
       if (last !== q.id) { last = q.id; text($('#taskt'), q.name); text($('#taskh'), q.how) }
       text($('#tasks'), q.status); $('#tasks').hidden = !q.status; task.classList.toggle('done', q.done)
     },
     ask(question, answers, then, never) {
-      close(); asked = { answers, reply: then }
+      close(); asked = { answers, reply: then, never, at: last }
       text($('#askt'), question)
       $('#asks').replaceChildren(...answers.map((a, i) => { const b = document.createElement('button'), k = document.createElement('kbd'); b.type = 'button'; b.dataset.n = i; k.textContent = i + 1; b.append(k, a); return b }))
       ask.hidden = false; timer = setTimeout(() => { close(); never?.() }, 30e3)

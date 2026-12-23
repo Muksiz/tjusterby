@@ -1,41 +1,40 @@
 // Sista simmaren (docs/story-mode.md): the second mission, an ordinary morning swim that stops being one. Its steps, the
-// dives from pool to pool, the swim out of one's own body, and which of the rooms' games (swimgames.js) are on.
+// dives from pool to pool, the swim in the air over the great hall, and which of the rooms' games (swimgames.js) are on.
 // No DOM, no three.js (tests/swim.test.js); swimworld.js draws it and puts it into world/bathworld.js.
-import { PORTALS, ROOMS } from '../world/bathplan.js'
+import { BATHER, PORTALS, ROOMS, WATER, floorAt, poolAt } from '../world/bathplan.js'
 import { MORNING_T } from '../world/daytime.js'
 import { GAMES, clamp, gaze, near } from './swimgames.js'
 
-const { PI, sin, cos, hypot, atan2 } = Math
+const { PI, sin, cos, hypot, atan2, max } = Math, EYES = BATHER.eye
 
 // byt: open your locker; dusch; langder: four lengths; klocka: look what time it is; dyk: from pool to pool; fritt: the rooms, for
-// as long as one likes; uppe: out of the body, in the air over the hall; hem: awake, go home
-export const STEPS = ['byt', 'dusch', 'langder', 'klocka', 'dyk', 'fritt', 'uppe', 'hem']
-export const freshSwim = () => ({ begun: false, step: 'byt', laps: 0, dives: 0, cleared: [], games: {}, done: false, tint: null, who: 0 })
+// as long as one likes. How the level ends is not decided yet: it is left open
+export const STEPS = ['byt', 'dusch', 'langder', 'klocka', 'dyk', 'fritt']
+export const freshSwim = () => ({ begun: false, step: 'byt', laps: 0, dives: 0, cleared: [], games: {}, tint: null, who: 0 })
 export const LENGTHS = 4
 export const GOALS = {
   byt: 'Byt om vid ditt skåp', dusch: 'Duscha innan du badar', langder: 'Simma fyra längder i stora bassängen', klocka: 'Titta på klockan på väggen',
-  dyk: 'Dyk till ljuset på bassängens botten', fritt: 'Utforska rummen. Gå upp till Toppbassängen när du vill vakna', uppe: 'Simma tillbaka till dig själv', hem: 'Gå ut genom entrén och åk hem',
+  dyk: 'Dyk till ljuset på bassängens botten', fritt: 'Utforska simhallen',
 }
-// the clock over the race pool's far end, and the time it tells
+// the clock over the race pool's far end. It has stopped at TIME
 export const CLOCK = { x: 49.9, y: 7, z: -46.5, r: 1.5 }
-export const timeOf = step => step === 'hem' ? '06.11' : '06.10'
+export const TIME = '06.10'
 // the lights on the pools' floors: down into one, up from the next. The first five are the way into the dream
 export const DRAINS = [
-  { pool: 'tavling', x: 21, z: -46.5, y: -2 }, { pool: 'gron', x: 64.5, z: -54, y: -1.35 }, { pool: 'neon', x: 20, z: 14, y: -1.1 }, { pool: 'manet', x: 70, z: 12, y: -1.5 }, { pool: 'aero', x: 65, z: -76, y: -1.35 }, { pool: 'sjo', x: -107, z: -76.5, y: -1.38 },
+  { pool: 'tavling', x: 21, z: -45.1875, y: -2 }, { pool: 'gron', x: 64.5, z: -54, y: -1.35 }, { pool: 'neon', x: 20, z: 14, y: -1.1 }, { pool: 'manet', x: 70, z: 12, y: -1.5 }, { pool: 'aero', x: 65, z: -76, y: -1.35 }, { pool: 'sjo', x: -107, z: -76.5, y: -1.38 },
 ]
 const CALLS = [
   'God morgon. Kan den sista simmaren vänligen lämna vattnet.', 'Den sista simmaren ombeds lämna vattnet. Det är ingen brådska.', 'Vi upprepar: den sista simmaren. Det är bara en kvar.',
   'Den sista simmaren tittar just nu upp mot högtalaren.', 'Det är dig vi menar. Men stanna gärna.',
 ]
-const WHO = ['Du simmar där nere. Du hade rätt.', 'Någon simmar där nere. Vattnet har lånat dig.', 'Någon simmar där nere. Det är någon annan. Det är du.']
+// (the sauna asks who swims when one rests)
+const WHO = ['Luften bär. Du simmar själv, precis som du sa.', 'Luften bär. Det är vattnet som har lånat ut dig.', 'Luften bär. Någon annan får stå på golvet så länge.']
 // the doors from the hall to the pool rooms: shut until 06.11
 export const SHUTTERS = PORTALS.filter(p => p.a === 'hall' && p.y === 0 && !p.see)
-const dreaming = step => step === 'dyk' || step === 'fritt' || step === 'uppe'
+const dreaming = step => step === 'dyk' || step === 'fritt'
 export const shutAt = step => ['byt', 'dusch', 'langder', 'klocka'].includes(step)
 
-// the body left behind: calm lengths in lane five, there and back
-export const BODY_Z = -46.5
-export function bodyAt(t, out = {}) { const L = 44, k = t * 1.15 % (L * 2), back = k > L; out.x = back ? 44.5 - (k - L) : .5 + k; out.z = BODY_Z; out.y = -.16; out.ry = back ? -PI / 2 : PI / 2; out.stroke = t; return out }
+// from the high pool's edge one swims out into the air
 export const LEDGE = { x: -39.2, y: 9, z: -52 }
 
 // what a frame tells of the player. me: the bather (bathplan.js); input: the keys; eyes; room: its id
@@ -53,11 +52,9 @@ const REST = { roll: 0, eye: 1, mist: 0, dark: 0, night: 0, drift: 1, pace: 1, a
 // warp({ x, y, z, yaw, wet }), lift(dy), ride(points, then), void(), onStep(step), onClear(game), rnd()
 export function createSwim(kept, hooks) {
   const M = kept, fx = { ...REST }, on = new Map(), say = (text, who = 'Högtalarna') => hooks.say?.(who, text), rnd = hooks.rnd ?? Math.random
-  let t = 0, room = null, side = 0, look = 0, armed = true, calm = 0, stay = 0, fly = null, over = 0
+  let t = 0, room = null, side = 0, look = 0, armed = true, calm = 0, stay = 0, fly = null
   const go = step => { M.step = step; hooks.onStep?.(step) }
-  const body = bodyAt(0), stranger = { k: 'swimmer', x: 8, y: -.16, z: -44, c: 0x9fd0ff, s: 1, on: .05, ry: PI / 2, off: true }
-  const drains = DRAINS.map(d => ({ k: 'drain', x: d.x, y: d.y + .04, z: d.z, c: 0xfff0b8, s: 1, on: 1 })), me2 = { k: 'swimmer', c: 0xffffff, s: 1, on: .15, off: true, ...body }
-
+  const drains = DRAINS.map(d => ({ k: 'drain', x: d.x, y: d.y + .04, z: d.z, c: 0xfff0b8, s: 1, on: 1 }))
   function open(g) {
     if (on.has(g.id)) return on.get(g.id)
     const w = {
@@ -80,14 +77,11 @@ export function createSwim(kept, hooks) {
   return {
     fx, M,
     get step() { return M.step }, get flying() { return !!fly }, get games() { return on }, get room() { return room },
-    get goal() { return M.step === 'langder' ? `${GOALS.langder} (${M.laps} av ${LENGTHS})` : M.step === 'uppe' && !fly ? 'Titta ner från Toppbassängen' : GOALS[M.step] },
+    get goal() { return M.step === 'langder' ? `${GOALS.langder} (${M.laps} av ${LENGTHS})` : GOALS[M.step] },
     get hour() { return fx.hour ?? (dreaming(M.step) ? .17 : MORNING_T + .045) },
     get dream() { return dreaming(M.step) },
     begin() {
-      // (played again: straight into the rooms, as long as there is something left to do in them)
-      if (M.done) { const { cleared, games: g, tint, who } = M, left = cleared.length < GAMES.length; Object.assign(M, freshSwim(), { cleared, games: g, tint, who, step: left ? 'fritt' : 'byt', dives: left ? 5 : 0 }) }
       M.begun = true
-      if (M.step === 'uppe') M.step = 'fritt'
     },
     // the game told of on the screen: { name, how, status, done }. Of two in a room, the one nearer at hand
     task(p) {
@@ -100,14 +94,12 @@ export function createSwim(kept, hooks) {
     things(out = []) {
       out.length = 0
       if (dreaming(M.step)) for (const d of drains) out.push(d)
-      if (!me2.off) out.push(me2)
-      if (!stranger.off) out.push(stranger)
       for (const o of games()) for (const q of o.things) if (!q.off && !(o.g.far && q.room && q.room !== room)) out.push(q)
       return out
     },
     // what E does here, if it is the mission's
     spot(p) {
-      if (M.step === 'uppe' && !fly && over === 0 && near(p, LEDGE.x, LEDGE.z, 3.6) && p.y > 7.5) return { id: 'ut', label: 'Simma ut i luften', use() { fly = { x: p.ex, y: p.ey, z: p.ez }; hooks.sound?.('float') } }
+      if (M.step === 'fritt' && !fly && near(p, LEDGE.x, LEDGE.z, 3.6) && p.y > 7.5) return { id: 'ut', label: 'Simma ut i luften', use() { fly = { x: p.ex, y: p.ey, z: p.ez }; hooks.sound?.('float'); say(WHO[M.who] ?? WHO[0], 'Du') } }
       let best = null, bs = 1e9
       for (const o of games()) for (const s of o.spots ?? []) {
         if (s.off?.() || Math.abs(s.y - p.y) > 1.9) continue
@@ -127,7 +119,7 @@ export function createSwim(kept, hooks) {
     // a door shut before 06.11: is (x, z) in it?
     blocked(x, z, y) { return shutAt(M.step) && y < 3 && SHUTTERS.some(({ box: b }) => x > b[0] - .45 && x < b[1] + .45 && z > b[2] - .45 && z < b[3] + .45) },
     tick(dt, p) {
-      t += dt; bodyAt(t, body)
+      t += dt
       if (p.room && p.room !== room && !fly) enter(p.room)
       if (M.step === 'langder') {
         const end = p.pool !== 'tavling' ? 0 : p.x < -2.6 ? -1 : p.x > 44.6 ? 1 : 0
@@ -150,26 +142,20 @@ export function createSwim(kept, hooks) {
           }
         } else if (stay) { stay = 0; fx.dark = 0 }
       }
-      if (M.step === 'fritt') { if (room && !on.size) enter(room); if (p.pool === 'topp' || (p.y > 8.4 && p.room === 'hall' && !fly)) { for (const o of games()) shut(o.g); Object.assign(fx, REST); go('uppe'); say(WHO[M.who] ?? WHO[0], 'Du') } } else if (M.step === 'uppe' && !fly && over === 0 && p.y < 6) { go('fritt'); enter(room) }
-      if (M.step === 'fritt') for (const o of games()) o.tick?.(dt, p)
-      me2.off = M.step !== 'uppe'
-      if (!me2.off) Object.assign(me2, body)
-      if (over > 0) { over += dt; fx.white = clamp(over < 1.2 ? over / 1.2 : (3 - over) / 1.4, 0, 1); if (over > 1.4 && fly) { fly = null; hooks.warp?.({ x: 6, y: 0, z: BODY_Z, yaw: -PI / 2, wet: true }); go('hem') } if (over > 3) { over = 0; fx.white = 0; say('God morgon.', 'Främlingen i banan bredvid') } }
-      stranger.off = M.step !== 'hem'
-      if (!stranger.off) { stranger.x = Math.min(42, stranger.x + dt * .5); stranger.stroke = t }
+      if (M.step === 'fritt' && room && !on.size) enter(room)
+      if (M.step === 'fritt' && !fly) for (const o of games()) o.tick?.(dt, p)
     },
-    // out in the air: swum as in water, only there is no surface. at: the eyes, moved. Whether it did
+    // out in the air: swum as in water, only there is no surface. Down to the floor or a pool, one stands or swims there again.
+    // at: the eyes, moved. Whether it did
     drive(dt, p, at) {
       if (!fly) return false
       const v = (p.run ? 7 : 4) * dt, up = (p.jump ? 1 : 0) - (p.crouch ? 1 : 0), b = ROOMS.hall.box
-      if (over === 0) {
-        fly.x = clamp(fly.x + (p.dx * p.f - sin(p.yaw - PI / 2) * p.s) * v, b[0] + 1, b[1] - 1); fly.z = clamp(fly.z + (p.dz * p.f - cos(p.yaw - PI / 2) * p.s) * v, b[2] + 1, b[3] - 1); fly.y = clamp(fly.y + (p.dy * p.f + up * .8) * v + sin(t * 1.3) * dt * .08, .35, 13.5)
-        if (hypot(fly.x - body.x, (fly.y - .1) * .8, fly.z - body.z) < 1.8) { over = 1e-3; hooks.sound?.('choir') }
-      } else { fly.x += (body.x - fly.x) * dt * 2; fly.y += (.1 - fly.y) * dt * 2; fly.z += (body.z - fly.z) * dt * 2 }
+      fly.x = clamp(fly.x + (p.dx * p.f - sin(p.yaw - PI / 2) * p.s) * v, b[0] + 1, b[1] - 1); fly.z = clamp(fly.z + (p.dz * p.f - cos(p.yaw - PI / 2) * p.s) * v, b[2] + 1, b[3] - 1); fly.y = clamp(fly.y + (p.dy * p.f + up * .8) * v + sin(t * 1.3) * dt * .08, .3, 13.5)
+      const f = floorAt(fly.x, fly.z, max(0, fly.y - EYES))
+      // (over a pool's edge or a rail there is nowhere to come down: a little further)
+      if (Number.isFinite(f) && fly.y < max(f + EYES * .8, WATER + .5)) { hooks.sound?.(poolAt(fly.x, fly.z) ? 'splash' : 'drip'); hooks.warp?.({ x: fly.x, y: f, z: fly.z, yaw: p.yaw, wet: !!poolAt(fly.x, fly.z) }); fly = null; return true }
       at.x = fly.x; at.y = fly.y; at.z = fly.z
       return true
     },
-    // out through the entrance: over, if one is awake
-    leave() { if (M.step === 'hem') { M.done = true; return true } return false },
   }
 }

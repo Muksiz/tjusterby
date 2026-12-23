@@ -4,12 +4,12 @@
 // Every kind of thing is one instanced mesh, so a room full of them costs a few draw calls, and only the room the player
 // is in has any.
 import * as THREE from 'three/webgpu'
-import { attribute, float, normalWorld, texture, uniform, uv, vec3, vec4 } from 'three/tsl'
+import { attribute, float, normalView, normalWorld, positionLocal, texture, uniform, uv, vec3, vec4 } from 'three/tsl'
 import { box, cone, cyl, merge, part } from '../world/kit.js'
 import { BATHER, MAZE, ROOM_IDS, floorAt, stepBather } from '../world/bathplan.js'
 import { NIGHT_T } from '../world/daytime.js'
 import { daylight } from '../world/sky.js'
-import { CLOCK, SHUTTERS, createSwim, playerOf, shutAt, timeOf } from './swim.js'
+import { CLOCK, SHUTTERS, TIME, createSwim, playerOf, shutAt } from './swim.js'
 import { WRONG } from './swimgames.js'
 
 const { PI, sin, cos, abs, min, max, hypot, atan2 } = Math
@@ -25,6 +25,8 @@ export const KINDS = {
   star: () => [part(new THREE.OctahedronGeometry(.16), WHITE), part(new THREE.OctahedronGeometry(.1), WHITE, { sy: 3 }), part(new THREE.OctahedronGeometry(.1), WHITE, { sx: 3 }), part(new THREE.OctahedronGeometry(.1), WHITE, { sz: 3 })],
   line: () => [part(new THREE.CylinderGeometry(.018, .018, 1, 5).rotateX(PI / 2).translate(0, 0, .5), WHITE)],
   drain: () => [part(tube(.95, .05).rotateX(PI / 2), WHITE), part(new THREE.CircleGeometry(.9, 28).rotateX(-PI / 2), WHITE), ...[0, 1, 2, 3].map(i => part(box(1.7, .02, .07), 0xb8a878, { y: .01, ry: i * PI / 4 }))],
+  // the light that stands over a drain, up through the water
+  beam: () => [part(new THREE.CylinderGeometry(1.15, .85, 6, 24, 1, true).translate(0, 3, 0), WHITE)],
   hoop: () => [part(tube(1, .06), WHITE)],
   tube: () => [part(cyl(.11, .11, 3.2, 10), WHITE), part(cyl(.2, .2, .12, 10), 0x8890a0)],
   strip: () => [part(box(.18, .015, 4.3), WHITE)],
@@ -83,7 +85,7 @@ function plan(g, w, h, alone) {
     MAZE.a.forEach((r, j) => [...r].forEach((v, i) => wall(-122 + C * (i + 1), -62 + C * (j + .5), true, v === '1'))); MAZE.b.forEach((r, j) => [...r].forEach((v, i) => wall(-122 + C * (i + .5), -62 + C * (j + 1), false, v === '1')))
   }
   const x = alone ? w / 2 : X(WRONG.x), z = alone ? h / 2 : Z(WRONG.z)
-  g.fillStyle = '#d9392f'; g.beginPath(); g.arc(x, z, 15, 0, 7); g.fill(); g.font = `700 30px ${FONT}`; g.fillText('DU ÄR HÄR', x, z + 36)
+  g.fillStyle = '#d9392f'; g.beginPath(); g.arc(x, z, 15, 0, 7); g.fill(); g.font = `700 30px ${FONT}`; g.lineWidth = 9; g.strokeStyle = '#f7f2e5'; g.strokeText('DU ÄR HÄR', x, z + 38); g.fillText('DU ÄR HÄR', x, z + 38)
 }
 
 // ---------- the room on no map ----------
@@ -108,7 +110,7 @@ export function createSwimWorld(kept, hooks) {
     warp(at) { moved = at }, lift(dy) { lift += dy },
     ride(points, then) { const at = [0]; for (let i = 1; i < points.length; i++) at.push(at[i - 1] + hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1], points[i][2] - points[i - 1][2])); ride = { points, at, s: 0, v: 3, i: 0, over: then, long: at.at(-1) > 90 } },
     void() { inVoid = { x: 0, z: 1.6 }; ctx.me.yaw = 0; ctx.me.pitch = 0 },
-    onStep(step) { hooks.goal(); hooks.changed(); if (step === 'hem' || step === 'byt') clock() },
+    onStep() { hooks.goal(); hooks.changed() },
     onClear(g, n) { hooks.clear(g, n); hooks.changed() },
   })
   const amb = uniform(.7), one = attribute('shine', 'float'), lit = normalWorld.y.mul(.22).add(normalWorld.x.abs().mul(.07)).add(.72)
@@ -117,15 +119,17 @@ export function createSwimWorld(kept, hooks) {
   const solid = material(), clear = material({ transparent: true, depthWrite: false }), both = material({ side: THREE.DoubleSide })
   // (a bubble is seen at its rim)
   clear.opacityNode = float(1).sub(normalWorld.y.abs()).mul(.28).add(.2)
+  const beam = material({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })
+  beam.opacityNode = float(1).sub(positionLocal.y.div(6)).clamp(0, 1).pow(2).mul(normalView.z.abs().pow(1.5)).mul(.16)
   const paper = map => { const m = keep(new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide })); m.colorNode = vec4(texture(keep(map), uv()).rgb.mul(amb.mul(.75).add(.25)), 1); return m }
   let clockMap = null, clockCv = null, gates = null
-  function clock() { if (!clockCv) return; face(clockCv.getContext('2d'), clockCv.width, timeOf(kept.step)); clockMap.needsUpdate = true }
+  function clock() { if (!clockCv) return; face(clockCv.getContext('2d'), clockCv.width, TIME); clockMap.needsUpdate = true }
 
   function instance(kind) {
-    const geo = keep(kind === 'map' ? new THREE.PlaneGeometry(1.5, 1.5 * 760 / 700) : merge(KINDS[kind]())), mat = kind === 'map' ? paper(canvas(700, 760, (g, w, h) => plan(g, w, h, false))) : kind === 'bubble' ? clear : kind === 'drain' || kind === 'petal' ? both : solid
+    const geo = keep(kind === 'map' ? new THREE.PlaneGeometry(1.5, 1.5 * 760 / 700) : merge(KINDS[kind]())), mat = kind === 'map' ? paper(canvas(700, 760, (g, w, h) => plan(g, w, h, false))) : kind === 'bubble' ? clear : kind === 'beam' ? beam : kind === 'drain' || kind === 'petal' ? both : solid
     const m = new THREE.InstancedMesh(geo, mat, MOST)
     geo.setAttribute('shine', new THREE.InstancedBufferAttribute(new Float32Array(MOST), 1)); m.setColorAt(0, new THREE.Color(1, 1, 1)); m.setMatrixAt(0, _m.makeTranslation(0, -90, 0)); m.count = 1; m.frustumCulled = false; m.matrixAutoUpdate = false; m.name = `mission-${kind}`
-    if (kind === 'bubble') m.renderOrder = 8
+    if (kind === 'bubble' || kind === 'beam') m.renderOrder = 8
     group.add(m); meshes[kind] = m; m.n = 0
     return m
   }
@@ -142,6 +146,7 @@ export function createSwimWorld(kept, hooks) {
       if (q.k === 'line') { const a = q.to.x - q.x, b = q.to.y - q.y, c = q.to.z - q.z; put('line', q.x, q.y, q.z, 1, q.c, on, atan2(a, c), -atan2(b, hypot(a, c)), 0, hypot(a, b, c)); continue }
       if (q.k === 'hatch') { put('glow', q.x, q.y + .02, q.z, 1, q.c, on * 1.4); put('hatch', q.x, q.y + .04, q.z + .55, 1, q.c, .05, 0, -q.rx); continue }
       put(q.k, q.x, q.y, q.z, s, q.c, on, q.ry ?? 0, q.flat ? PI / 2 : q.rx ?? 0, q.rz ?? 0)
+      if (q.k === 'drain') put('beam', q.x, q.y, q.z, 1, 0xfff0b8, .5)
       // (front crawl, an arm after the other)
       if (q.k === 'swimmer') for (const e of [-1, 1]) { const a = q.ry, u = .19 * e, w = .5, turn = (q.stroke ?? 0) * 2.6 + (e > 0 ? PI : 0); put('arm', q.x + cos(a) * u + sin(a) * w, q.y + .03, q.z - sin(a) * u + cos(a) * w, 1, SKIN, on, a, -turn) }
     }
@@ -184,7 +189,6 @@ export function createSwimWorld(kept, hooks) {
     spot() { return inVoid ? inVoid.z > VOID.r - 1.5 ? back : null : ride ? null : swim.spot(p) },
     takes: s => swim.takes(s), used: s => swim.used(s),
     blocked: (x, z, y) => swim.blocked(x, z, y),
-    leaving: () => swim.leave(),
     // the hour of the dream, eased to
     conditions(c, dt) {
       const to = swim.fx.night > .5 ? NIGHT_T : swim.hour
@@ -255,7 +259,7 @@ export function createSwimWorld(kept, hooks) {
       if (swim.fx.night) u.lamps.value *= 1 - .8 * swim.fx.night
       if (!swim.dream) return
       const hue = kept.tint === null ? (max(0, ROOM_IDS.indexOf(room)) * .137 + t * .006) % 1 : [.58, .13, .92][kept.tint]
-      _c.setHSL(hue, .8, .62); const k = .34, m = u.lampLight.value, s = u.skyLight.value; m.r *= 1 - k + _c.r * k * 1.5; m.g *= 1 - k + _c.g * k * 1.5; m.b *= 1 - k + _c.b * k * 1.5; s.r *= 1.1; s.g *= 1.02; s.b *= .94
+      _c.setHSL(hue, .8, .62); const k = .46, m = u.lampLight.value, s = u.skyLight.value; m.r *= 1 - k + _c.r * k * 1.5; m.g *= 1 - k + _c.g * k * 1.5; m.b *= 1 - k + _c.b * k * 1.5; s.r *= 1.1; s.g *= 1.02; s.b *= .94
     },
     dispose() { group.removeFromParent(); for (const m of Object.values(meshes)) m.dispose(); for (const o of own) o.dispose(); hooks.overlay('0 0 0', 0); hooks.task(null) },
   }

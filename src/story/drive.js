@@ -18,7 +18,8 @@ export const isDark = tod => daylight(tod).night >= .5
 export const START = {
   hem: playerHomeExitPose(),
   hal: { x: HOLE.x, z: HOLE.z + 4.5, yaw: PI },
-  simhall: bathExitPose(),
+  // (the hall's place is known once the map is loaded)
+  get simhall() { return bathExitPose() },
 }
 
 // ---------- by the hole ----------
@@ -27,7 +28,7 @@ export const SEEN = 26
 // the smokers, shoulder to shoulder in front of it (the refinery is to the north): { x, z, r }
 export const SMOKERS = [[-.86, .95], [.02, .7], [.88, 1.05]].map(([x, z]) => ({ x: HOLE.x + x, z: HOLE.z + z, r: .5 }))
 export const holeAt = (x, z) => ({ near: hypot(x - HOLE.x, z - HOLE.z) < 3.4 && z > HOLE.z - 1, enter: Math.abs(x - HOLE.x) < HOLE.w / 2 + .1 && z < HOLE.z + .35 && z > HOLE.z - 2 })
-const POOL_DOOR = (([x, z]) => ({ x, z }))(bathDoor())
+const poolDoor = () => { const [x, z] = bathDoor(); return { x, z } }
 export const homeAt = [homeLocalToWorld(PLAYER_HOME.door.u, PLAYER_HOME.door.v), 12]
 
 // The player's time out there. tod: the hour it starts at; seen: whether the men have been seen before; job: whether the
@@ -64,7 +65,7 @@ export function createOuting({ tod = START_T, seen = false, job = true, swim = f
       return h && (h.near || h.enter) ? { id: 'raffinaderi', ...h } : null
     },
     // where the arrow points, or null
-    get target() { return swim ? POOL_DOOR : job && (dark || !seen) ? HOLE : null },
+    get target() { return swim ? poolDoor() : job && (dark || !seen) ? HOLE : null },
     get goal() { return swim ? 'Kör till Borgå simhall' : !job ? '' : dark ? 'Gå in genom hålet i staketet' : seen ? 'Vakterna röker vid hålet. Kom tillbaka när det är mörkt' : 'Kör till Sköldvik och leta efter hålet i staketet vid gamla delen' },
   }
   return o

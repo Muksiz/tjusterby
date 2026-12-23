@@ -52,7 +52,7 @@ export const HOME_LAYOUT = {
   // (only in the story: the desk against the bath's wall, its top over the floor, and the computer's screen facing +x)
   desk: { x: -1.02, z: -4.3, w: 1.5, d: .62, top: .74, screen: { x: -1.1, y: 1.3, w: .608, h: .38 } },
   // (only in the story: the swimming bag by the front door)
-  bag: { x: -2.75, z: 5.2 },
+  bag: { x: .3, z: 5 },
   exitZ: 10.6,
 }
 

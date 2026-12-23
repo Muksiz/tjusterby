@@ -25,7 +25,7 @@ const PALE = 0xdfe8ea, GOLD = 0xffc24a, RED = 0xff5a4a, PINK = 0xff7ec0, BLUE = 
 // ---------- upstairs ----------
 const LOST = [{ id: 'glasögon', k: 'goggles', x: -24, y: -1.5, z: -53, c: 0x1c4f8a, where: 'Simglasögonen ligger i lagunen' }, { id: 'anka', k: 'duck', x: 16, y: -.1, z: -22, c: 0xffd23a, where: 'Badankan är i barnbassängen' }, { id: 'ring', k: 'ring', x: -69, y: -1.2, z: -45, c: GOLD, where: 'Vigselringen ligger mitt i Kupolens bassäng' }]
 function hittegods(w) {
-  const have = new Set(w.kept.have ?? []), things = LOST.map(l => ({ ...l, on: .5, s: l.id === 'ring' ? 2 : 1.4, off: have.has(l.id) }))
+  const have = new Set(w.kept.have ?? []), things = LOST.map(l => ({ ...l, on: .8, s: l.id === 'anka' ? 1.4 : 2.4, off: have.has(l.id) }))
   return {
     things,
     spots: [{ id: 'hittegods', x: 5, y: UP, z: 16.4, r: 2.2, label: 'Fråga efter hittegodset', use() {
@@ -198,7 +198,7 @@ function kapp(w) {
   const you = { k: 'swimmer', x: -2, y: -.16, z: LANE_Z + 2.6, c: 0xffffff, s: 1, on: .1, ry: PI / 2, off: true }, best = () => w.kept.best ?? 19
   return {
     things: [you, { k: 'orb', x: -4.5, y: 1, z: LANE_Z, c: GOLD, s: .14, on: 1 }],
-    spots: [{ id: 'pall', x: -5.3, y: 0, z: LANE_Z, r: 1.5, label: 'Tävla mot dig själv', off: () => phase !== 'wait', use() { phase = 'ready'; t = 0; beep = 0; you.off = false; you.x = -2; w.say('På era platser. Bana fyra: du. Bana sex: också du.') } }],
+    spots: [{ id: 'pall', x: -5.3, y: 0, z: LANE_Z, r: 1.5, label: 'Tävla mot dig själv', off: () => phase !== 'wait', use() { phase = 'ready'; t = 0; beep = 0; you.off = false; you.x = -2; w.say('På era platser. Bana fyra: du. Bana fem: också du.') } }],
     tick(dt, p) {
       if (phase === 'wait') return
       t += dt
@@ -329,7 +329,7 @@ function trappan(w) {
   }
 }
 function fyren(w) {
-  const lamp = { k: 'star', x: 104, y: 12.5, z: -29, c: 0xfff0b0, s: 9, on: 0 }, here = { k: 'orb', x: 73.2, y: 7.4, z: -29, c: GOLD, s: .22, on: .1 }
+  const lamp = { k: 'star', x: 104, y: 12.5, z: -29, c: 0xfff0b0, s: 9, on: 0 }, here = { k: 'orb', x: 73.2, y: 7.4, z: -26.6, c: GOLD, s: .22, on: .1 }
   let want = 0, sent = 0, gap = 1, phase = 'show', mine = 0, idle = 0, n = 0, flash = 0
   const next = () => { want = 2 + floor(w.rnd() * 5); sent = 0; gap = 1.4; phase = 'show'; mine = 0; idle = 0 }
   next()
@@ -337,10 +337,10 @@ function fyren(w) {
     things: [lamp, here], get want() { return want }, get phase() { return phase },
     spots: [{ id: 'blinka', x: 71.4, y: 5.6, z: -29, r: 3.6, label: 'Blinka med lampan', off: () => phase !== 'answer', use() { mine++; idle = 0; flash = .3; w.sound('key') } }],
     tick(dt) {
-      flash = max(0, flash - dt); here.on = flash > 0 ? 1 : .1
-      if (phase === 'show') { gap -= dt; lamp.on = gap > 0 && gap < .32 && sent <= want ? 1 : 0; if (gap <= 0) { gap = .8; if (++sent > want) { phase = 'answer'; lamp.on = 0 } } } else { idle += dt; if (mine && idle > 1.5) { if (mine === want) { n++; if (n === 3) { w.say('Någon i Borgå blinkar tillbaka: god morgon.', 'Du'); w.win(); n = 0 } else w.sound('buy') } else w.say(`Det var ${want}. Inte ${mine}.`, 'Du'); next() } }
+      w.fx.night = .8; flash = max(0, flash - dt); here.on = flash > 0 ? 1 : .1
+      if (phase === 'show') { gap -= dt; lamp.on = gap > 0 && gap < .32 && sent <= want ? 1 : 0; lamp.off = !lamp.on; if (gap <= 0) { gap = .8; if (++sent > want) { phase = 'answer'; lamp.on = 0; lamp.off = true } } } else { idle += dt; if (mine && idle > 1.5) { if (mine === want) { n++; if (n === 3) { w.say('Någon i Borgå blinkar tillbaka: god morgon.', 'Du'); w.win(); n = 0 } else w.sound('buy') } else w.say(`Det var ${want}. Inte ${mine}.`, 'Du'); next() } }
     },
-    status: () => `${n} av 3 · ${phase === 'show' ? 'Räkna blinkningarna utanför fönstret i öster' : `Svara med lika många${mine ? `: ${mine}` : ''}`}`,
+    status: () => `${n} av 3 · ${phase === 'show' ? 'Räkna blinkningarna i mörkret utanför' : `Svara med lika många${mine ? `: ${mine}` : ''}`}`,
   }
 }
 export const CHOIR = [[73, 8.2, -7], [61, 8.4, 0], [70, 10.2, 4], [66, 9.6, 14], [78, 9.4, 15]]
@@ -390,7 +390,7 @@ function lyktor(w) {
 }
 function valen(w) {
   let t = 0, a = 0
-  const whale = { k: 'whale', x: -18, y: -1.1, z: 12, c: 0x3f7fb8, s: 1, on: .25, ry: 0, off: true }
+  const whale = { k: 'whale', x: -18, y: -1.1, z: 12, c: 0x1f4f86, s: 1, on: .25, ry: 0, off: true }
   return {
     things: [whale],
     tick(dt, p) {
@@ -447,7 +447,7 @@ function stirra(w) {
 }
 export const WRONG = { x: -107.5, z: -36 }
 function karta(w) {
-  const things = [[-104.6 - 5.8 * 2, -61.94, 0], [-121.94, -44.6, PI / 2], [-87.26, -53.3, -PI / 2], [-113.3, -27.26, PI]].map(([x, z, ry]) => ({ k: 'map', x, y: 1.75, z, c: 0xffffff, s: 1, on: .4, ry }))
+  const things = [[-113.3, -61.94, 0], [-121.94, -47.5, PI / 2], [-87.26, -53.3, -PI / 2], [-113.3, -27.26, PI]].map(([x, z, ry]) => ({ k: 'map', x, y: 1.75, z, c: 0xffffff, s: 1, on: .4, ry }))
   let away = true
   // (back in the maze one stands on the spot still: it is there again once one has left it)
   return { things, tick(dt, p) { if (!near(p, WRONG.x, WRONG.z, 2.2)) away = true; else if (away && near(p, WRONG.x, WRONG.z, 1.3)) { away = false; w.say('Kartan hade rätt.', 'Du'); w.void(); w.win() } }, status: () => 'Kartorna säger att du är någon annanstans. Gå dit' }
@@ -479,7 +479,7 @@ function fotspar(w) {
       if (n < 14 && near(p, PRINTS[n].x, PRINTS[n].z, .5)) { n++; t = 0; w.note(n % 8); if (n === 14) { w.say('Den som gick här före dig hade precis dina fötter.', 'Fotgången'); w.win(); n = 0 } }
       things.forEach((q, i) => { q.on = i === n ? 1 : i < n ? 0 : max(0, .5 - (i - n) * .18); q.off = q.on <= 0 })
     },
-    status: () => `${n} av 14 fotspår · Börja i söder och tappa inte takten`,
+    status: () => `${n} av 14 fotspår · Börja vid det som lyser och tappa inte takten`,
   }
 }
 export const HOOPS = row(8, i => ({ x: 4 + i * 5.4, z: -87.3 + [0, .8, -.6, .5, -.8, .7, -.3, 0][i] }))
@@ -493,11 +493,11 @@ function kanalen(w) {
       if (!on) { if (p.pool === 'kanal' && p.under && p.x < 3.4) { on = true; air = 14; got = new Set() } } else {
         air -= dt
         HOOPS.forEach((q, i) => { if (!got.has(i) && abs(p.x - q.x) < .6 && abs(p.z - q.z) < 1) { got.add(i); air = min(14, air + 3.5); w.note(got.size) } })
-        if (p.x > 44) { on = false; if (got.size >= 6) { w.say('En hel kanal i ett andetag.', 'Långa kanalen'); w.win() } else w.say(`Framme, men bara ${got.size} ringar.`, 'Långa kanalen') } else if (!p.under || air <= 0) { on = false; if (!said) w.say('Luft! Börja om i västra änden.', 'Långa kanalen'); said = 3 }
+        if (p.x > 44) { on = false; if (got.size >= 6) { w.say('En hel kanal i ett andetag.', 'Långa kanalen'); w.win() } else w.say(`Framme, men bara ${got.size} ringar.`, 'Långa kanalen') } else if (!p.under || air <= 0) { on = false; if (!said) w.say('Luft! Börja om vid första ringen.', 'Långa kanalen'); said = 3 }
       }
       things.forEach((q, i) => { q.on = on && got.has(i) ? .05 : .7 })
     },
-    status: () => on ? `${got.size} ringar · luft ${Math.ceil(air)} s` : 'Dyk i västra änden. Hela vägen under vattnet, minst sex ringar',
+    status: () => on ? `${got.size} ringar · luft ${Math.ceil(air)} s` : 'Dyk före första ringen. Hela vägen under vattnet, minst sex ringar',
   }
 }
 function strommen(w) {
@@ -543,7 +543,7 @@ function kallt(w) {
       if (p.pool === COLD[n][0] && p.wade > .4) { w.say(`${COLD[n][3]}.`, 'Kallkällan'); w.note(5 - n); if (++n === 3) { w.say('Nu känner du ingenting. Det är meningen.', 'Kallkällan'); w.win(); n = t = 0; w.fx.frost = 0 } }
       things.forEach((q, i) => { q.on = i === n ? 1 : .15 })
     },
-    status: () => n ? `${n} av 3 · ${Math.ceil(25 - t)} s` : 'Doppa dig i alla tre på 25 sekunder. Börja i öster',
+    status: () => n ? `${n} av 3 · ${Math.ceil(25 - t)} s` : 'Doppa dig i alla tre på 25 sekunder. Börja i den som lyser',
   }
 }
 

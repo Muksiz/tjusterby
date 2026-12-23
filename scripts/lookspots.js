@@ -39,6 +39,7 @@ export const SPOTS = {
     s('loft', .4, 4.0, 200, -30, 3.16), s('catalogue', .7, -4.6, 60, -30), s('small pictures', 1.2, -3.4, 285, 0), s('jacuzzi', .2, -14.6, 0, -8),
   ],
   simhall: [...views, ...rooms],
+  simmaren: [...views, ...rooms],
   raffinaderi: [
     s('gate', -209, 11, 97, 5), s('control', -168, 40, 235, 14), s('spine', -89, -40, 0, 8), s('unit', -112, -200, 330, 12), s('rack', -89, -120, 0, -6, 16),
     s('furnace', -120, -330, 280, 5), s('control room', -183, 60, 75, -4, 9.35), s('control hall', -179, 70, 300, -3), s('relay room', -196.3, 62, 325, -3), s('night shift', -186, 70, 320, -5, 4.8), s('vans', -168, 60, 0, 0), s('workshop', -174, 262, 300, -4), s('fire station', -182, 306, 290, -4), s('store', 117, -37, 120, -4), s('forge', 158, -35, 160, -5), s('switchgear', -65, -30, 100, -4), s('north control', 1, -30, 140, -4), s('guard house', -202, -6.6, 80, -4), s('park', 26, 80, 60, 3), s('terminal', -40, 100, 330, 6), s('tanks', 60, -190, 40, 8),

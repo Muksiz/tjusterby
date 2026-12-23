@@ -1,19 +1,23 @@
-// Sista simmaren (docs/story-mode.md): the morning swim played from the entrance to the way home, and every room's game won
+// Sista simmaren (docs/story-mode.md): the morning swim played from the entrance into the dream, and every room's game won
 // by a player who has nothing but the keys and the eyes, walking and swimming on the hall's own floors (world/bathplan.js).
-import { describe, expect, test } from 'bun:test'
+import { afterAll, describe, expect, test } from 'bun:test'
 import { BATHER, ROOMS, ROOM_IDS, SPAWN, SPIRAL, SPOTS, UP, createBathEnv, createBather, depthIn, POOL, floorAt, nearestSpot, roomAt, stepBather, wayOut } from '../src/world/bathplan.js'
-import { CLOCK, DRAINS, LEDGE, LENGTHS, SHUTTERS, createSwim, freshSwim, playerOf, timeOf } from '../src/story/swim.js'
+import { CLOCK, DRAINS, LEDGE, LENGTHS, SHUTTERS, createSwim, freshSwim, playerOf } from '../src/story/swim.js'
 import { CHOIR, COIL, COLD, POSTS, GAMES, HATCH, HOOPS, LANE_Z, NICHES, PRINTS, WRONG, gameOf } from '../src/story/swimgames.js'
 import { MISSIONS, freshStory, missionsOf, restoreStory } from '../src/story/state.js'
+import { START, createOuting } from '../src/story/drive.js'
+import { bathDoor, bathEntryAt } from '../src/world/bathentry.js'
+import { regionAt } from '../src/story/regions.js'
+import { mainMap, restoreMap } from './mainmap.js'
 import { mulberry } from './swimrnd.js'
 
-const env = createBathEnv(), DT = 1 / 30, { PI } = Math
+const LANE = -45.1875, env = createBathEnv(), DT = 1 / 30, { PI } = Math
 
 // the page round the mission, without the page (swimworld.js does the same with the real eyes)
 function play(kept = freshSwim(), seed = 7) {
   const g = { kept, me: createBather(), input: { f: 0, s: 0 }, eyes: { x: 0, y: 0, z: 0 }, p: {}, said: [], cards: [], sounds: [], rides: [], voids: 0, asked: null, sitting: null, moved: null }
   const swim = g.swim = createSwim(kept, {
-    say: (who, text) => g.said.push(text), sound: (...a) => g.sounds.push(a), card: (a, b) => g.cards.push([a, b]), ask: (q, answers, then) => { g.asked = { q, answers, then } }, warp: at => { g.moved = at },
+    say: (who, text) => g.said.push(text), sound: (...a) => g.sounds.push(a), card: (a, b) => g.cards.push([a, b]), ask: (q, answers, then) => { g.asked = { q, answers, reply: then } }, warp: at => { g.moved = at },
     lift: dy => { g.me.y += dy }, ride: (points, then) => { g.rides.push(points); g.over = then }, void: () => { g.voids++ }, rnd: mulberry(seed),
   })
   const see = () => { g.eyes.x = g.me.x; g.eyes.y = g.me.y + BATHER.eye + g.me.lift; g.eyes.z = g.me.z }
@@ -47,7 +51,7 @@ const inRooms = seed => play({ ...freshSwim(), begun: true, step: 'fritt', dives
 const stand = s => s.y + .1
 
 describe('the morning swim', () => {
-  test('from the locker to the entrance', () => {
+  test('from the locker into the dream', () => {
     const g = play(), { swim, kept } = g
     swim.begin(); g.step()
     expect(swim.goal).toContain('Byt om')
@@ -55,11 +59,10 @@ describe('the morning swim', () => {
     g.put(locker.x, ROOMS[locker.room].y, locker.z); g.use(); expect(kept.step).toBe('dusch')
     g.put(shower.x, ROOMS[shower.room].y, shower.z); g.use(); expect(kept.step).toBe('langder')
     // four lengths, swum
-    g.put(-3.2, 0, -46.5)
-    for (let i = 0; i < 6 && kept.step === 'langder'; i++) expect(g.to(i % 2 ? -4 : 46, -46.5, { run: true, until: () => kept.laps > i || kept.step !== 'langder' })).toBe(true)
+    g.put(-3.2, 0, LANE)
+    for (let i = 0; i < 6 && kept.step === 'langder'; i++) expect(g.to(i % 2 ? -4 : 46, LANE, { run: true, until: () => kept.laps > i || kept.step !== 'langder' })).toBe(true)
     expect(kept.laps).toBe(LENGTHS); expect(kept.step).toBe('klocka')
-    // the clock: it takes a look, and it has not moved
-    expect(timeOf(kept.step)).toBe('06.10')
+    // the clock: it takes a look
     g.look(CLOCK.x, CLOCK.y, CLOCK.z).wait(1.2)
     expect(kept.step).toBe('dyk')
     // down in one pool, up in the next
@@ -71,31 +74,43 @@ describe('the morning swim', () => {
       expect(g.warped).not.toBeNull(); expect(g.me.pool.id).toBe(DRAINS[i + 1].pool)
     }
     expect(kept.step).toBe('fritt'); expect(g.said.filter(t => /sista simmaren/i.test(t)).length).toBeGreaterThanOrEqual(3)
-    // up to the high pool, out into the air, and down to oneself
-    g.put(LEDGE.x, LEDGE.y, LEDGE.z)
-    if (kept.step !== 'uppe') g.wait(.5)
-    expect(kept.step).toBe('uppe')
-    expect(g.use()).toContain('Simma ut')
-    for (let k = 0; k < 60 / DT && kept.step === 'uppe'; k++) { const b = swim.things([]).find(q => q.k === 'swimmer'); if (b) g.look(b.x, b.y, b.z); g.step({ f: 1, run: true }) }
-    expect(kept.step).toBe('hem'); g.wait(3)
-    expect(timeOf(kept.step)).toBe('06.11'); expect(g.me.pool.id).toBe('tavling'); expect(g.said.at(-1)).toBe('God morgon.')
-    expect(kept.done).toBe(false); expect(swim.leave()).toBe(true); expect(kept.done).toBe(true)
+  })
+  // (up at the high pool one goes out into the air, and comes down where one likes)
+  test('swimming in the air over the great hall, into a pool and onto the floor', () => {
+    for (const [x, z, pool] of [[20, LANE, 'tavling'], [-8, -46, undefined]]) {
+      const g = inRooms(); g.put(LEDGE.x, LEDGE.y, LEDGE.z); expect(g.use()).toContain('Simma ut'); g.warped = null
+      g.wait(3); expect(g.swim.flying).toBe(true); expect(g.eyes.y).toBeGreaterThan(9)
+      for (let k = 0; k < 40 / DT && g.swim.flying; k++) g.look(x, 0, z).step({ f: 1, run: true })
+      expect(g.swim.flying).toBe(false); g.wait(.5)
+      expect(g.me.pool?.id).toBe(pool); expect(g.room).toBe('hall'); expect(g.kept.step).toBe('fritt')
+    }
   })
   test('the doors to the dream are shut until the clock has been looked at', () => {
     const doors = kept => SHUTTERS.map(q => { const g = play(kept()), X = q.at === 'x', mid = (q.lo + q.hi) / 2, hall = q.low === 'hall' ? -1 : 1, x = X ? mid + hall * 2 : q.c, z = X ? q.c : mid + hall * 2; g.put(x, 0, z); g.to(X ? mid - hall * 1.5 : x, X ? z : mid - hall * 1.5, { secs: 4 }); return X ? (g.me.x - mid) * hall < 0 : (g.me.z - mid) * hall < 0 })
     expect(doors(freshSwim).some(Boolean)).toBe(false)
     expect(doors(() => ({ ...freshSwim(), step: 'fritt' })).every(Boolean)).toBe(true)
   })
-  test('leaving before the end is no end, and the swim goes on where it was', () => {
-    const g = play({ ...freshSwim(), begun: true, step: 'langder', laps: 2 })
-    expect(g.swim.leave()).toBe(false); expect(g.kept.done).toBe(false); g.swim.begin(); expect(g.swim.goal).toContain('2 av 4')
-  })
-  test('played again it is straight into the rooms, with the stamps left on the pass', () => {
-    const g = play({ ...freshSwim(), step: 'hem', done: true, cleared: ['kapp'] }); g.swim.begin()
-    expect(g.kept.step).toBe('fritt'); expect(g.kept.cleared).toEqual(['kapp'])
+  test('come back another time the swim goes on where it was', () => {
+    const g = play({ ...freshSwim(), begun: true, step: 'langder', laps: 2 }); g.swim.begin(); expect(g.swim.goal).toContain('2 av 4')
+    const h = play({ ...freshSwim(), begun: true, step: 'fritt', cleared: ['kapp'] }); h.swim.begin(); expect(h.kept.step).toBe('fritt'); expect(h.kept.cleared).toEqual(['kapp'])
   })
   test('the lights lie on their pools’ floors, deep enough to dive to', () => {
     for (const d of DRAINS) expect(depthIn(POOL[d.pool], d.x, d.z)).toBeGreaterThan(.95)
+  })
+})
+
+describe('the way there', () => {
+  afterAll(restoreMap)
+  test('by car from home to the hall’s doors on the real map, and out in front of them again', () => {
+    mainMap()
+    const o = createOuting({ job: false, swim: true }), [x, z] = bathDoor(), at = MISSIONS.simmaren.at
+    expect(o.goal).toContain('simhall'); expect(o.target).toEqual({ x, z })
+    expect(o.placeAt(x, z)).toEqual({ id: 'simmaren', near: true, enter: true }); expect(o.placeAt(x + 60, z)).toBeNull(); expect(o.placeAt(START.hem.x, START.hem.z)?.id).not.toBe('simmaren')
+    expect(bathEntryAt(START.simhall.x, START.simhall.z).enter).toBe(false); expect(Math.hypot(START.simhall.x - x, START.simhall.z - z)).toBeLessThan(10)
+    // (the pin on the story's map, which knows nothing of the map's files)
+    expect(Math.hypot(at[0] - x, at[1] - z)).toBeLessThan(12); expect(regionAt(...at).id).toBe('borga')
+    // the errand of the first mission is another
+    expect(createOuting({ job: false }).placeAt(x, z)?.id).not.toBe('simmaren')
   })
 })
 
@@ -110,7 +125,7 @@ describe('the save', () => {
     const S = freshStory(); Object.assign(S.missions.simmaren, { begun: true, step: 'fritt', cleared: ['kapp', 'kapp', 'finns inte'], games: { kapp: { best: 15 } } })
     const m = restoreStory(JSON.parse(JSON.stringify(S))).missions.simmaren
     expect(m.step).toBe('fritt'); expect(m.cleared).toEqual(['kapp']); expect(m.games.kapp.best).toBe(15)
-    S.missions.simmaren.step = 'bastu'; expect(restoreStory(JSON.parse(JSON.stringify(S))).missions.simmaren.step).toBe('byt')
+    S.missions.simmaren.step = 'finns inte'; expect(restoreStory(JSON.parse(JSON.stringify(S))).missions.simmaren.step).toBe('byt')
   })
 })
 
@@ -122,9 +137,9 @@ const WIN = {
   gang(g) { for (let i = 0; i < 2; i++) { g.put(-8, UP, 25.75); g.to(-48, 25.75, { run: true }); g.wait(3) } g.to(-8, 25.75, { run: true, until: () => g.won('gang') }) },
   knack(g) { for (let i = 0; i < 3; i++) { const { target: t } = g.game('knack'); g.put(t.x + t.e * .55, UP, t.z); expect(g.game('knack').status()).toContain('precis'); g.use() } },
   memory(g) { const o = g.game('memory'); for (let v = 0; v < 4; v++) for (const c of o.cards.filter(q => q.v === v)) { g.put(c.x + c.e * .6, UP, c.z); g.use() } },
-  orgel(g) { const o = g.game('orgel'), X = [-20.2, -18.6, -17]; for (let i = 0; i < 40 && !g.won('orgel'); i++) { while (!o.listening) g.step(); for (const k of [...o.song]) { const s = SPOTS.filter(q => q.kind === 'shower' && q.room === 'dDusch').sort((a, b) => Math.abs(a.x - X[k]) - Math.abs(b.x - X[k]))[0]; g.put(s.x, UP, s.z); g.use() } } },
+  orgel(g) { const o = g.game('orgel'), X = [-20.2, -18.6, -17]; for (let i = 0; i < 40 && !g.won('orgel'); i++) { while (!o.listening) g.step(); for (const k of o.song) { const s = SPOTS.filter(q => q.kind === 'shower' && q.room === 'dDusch').sort((a, b) => Math.abs(a.x - X[k]) - Math.abs(b.x - X[k]))[0]; g.put(s.x, UP, s.z); g.use() } } },
   lagom(g) { const o = g.game('lagom'); g.put(-37.9, UP, 1.6); for (let i = 0; i < 3; i++) { while (Math.abs(o.heat() - 37) > 3) g.step(); g.use(); g.wait(.5) } },
-  bastu(g) { const s = SPOTS.find(q => q.kind === 'loyly' && q.room === 'dBastu'); g.put(s.x, UP, s.z); for (let i = 0; i < 3; i++) { g.use(); expect(g.asked.answers.length).toBeGreaterThan(1); g.asked.then(1) } expect(g.kept.tint).toBe(1) },
+  bastu(g) { const s = SPOTS.find(q => q.kind === 'loyly' && q.room === 'dBastu'); g.put(s.x, UP, s.z); for (let i = 0; i < 3; i++) { g.use(); expect(g.asked.answers.length).toBeGreaterThan(1); g.asked.reply(1) } expect(g.kept.tint).toBe(1) },
   still(g) { g.sitting = SPOTS.find(q => q.room === 'hBastu' && q.id.startsWith('hbastu')).id; g.wait(27) },
   flytt(g) { const o = g.game('flytt'); for (let i = 0; i < 3; i++) { while (!o.status().includes('Vilken')) g.step(); const q = o.things[o.moved]; g.look(q.x, q.y + .15, q.z).step(); expect(g.use()).toContain('ankan') } },
   andas(g) { expect(SPOTS.some(s => s.id === 'hanga')).toBe(true); g.sitting = 'hanga'; for (let i = 0; i < 30 / DT; i++) g.step({ jump: i * DT % 7 < 3.5 }) },

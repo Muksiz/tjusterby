@@ -46,6 +46,7 @@ kbd{font:700 13px/1 Rubik,sans-serif;background:var(--gold);color:var(--gold-ink
 .cardkey:hover{background:var(--pine)}
 .ask{left:50%;bottom:90px;transform:translateX(-50%);width:min(520px,calc(100vw - 36px));padding:20px 24px;pointer-events:auto}
 .ask h2{font:400 22px/1.25 'Alfa Slab One',serif;margin-bottom:14px;text-wrap:balance}
+body:has(#ask:not([hidden])) #prompt{display:none}
 .ask div{display:grid;gap:8px}
 .ask button{display:flex;gap:12px;align-items:center;padding:9px 12px;border-radius:8px;background:rgb(255 255 255 / .1);text-align:left}
 .ask button:hover{background:rgb(255 255 255 / .2)}

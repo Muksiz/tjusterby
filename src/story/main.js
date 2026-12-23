@@ -80,7 +80,7 @@ const switcher = createPlaceSwitch(PLACES, {
   async build(id) {
     clearHud()
     const make = await PLACES[id].load(), common = { el, keys, lock, renderer, quality, reduce, winter: false, progress: t => text($('#veilt'), t), onState: hud, onSound: (...a) => sfx(...a) }
-    if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: { ...homeArt(prefs.homeArt), prints: [] }, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown }, bag: S.missions.naste.done ? { towels: S.missions.simmaren.done ? 2 : 0, onTake: takeBag } : null, onExit: () => { S.missions.simmaren.out = false; leaveFor('ute') } })
+    if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: { ...homeArt(prefs.homeArt), prints: [] }, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown }, bag: S.missions.naste.done ? { onTake: takeBag } : null, onExit: () => { S.missions.simmaren.out = false; leaveFor('ute') } })
     if (id === 'ute') { film = false; out = null; await pc.turnOff(); pc.unload(); save(); return make({ box: $('#view'), S, at: outAt, dev: DEV, progress: p => text($('#veilt'), `${PLACES.ute.entering} ${Math.round(p * 100)} %`), tell: heardOutside }) }
     if (id === 'emsalo') return make({ ...common, skyMaps: skyMaps(), onExit: goHome })
     if (id === 'datacenter') return make({ ...common, onExit: goHome, onNote: note })
@@ -124,7 +124,6 @@ async function go(to) {
   if (ok) { const p = switcher.place; if (p.frame) { lock.want(false); p.focus() } else lock.want(true); goal() }
   if (ok && to === 'raffinaderi') line(LINES.in, 7)
   if (ok && to === 'home' && S.missions.naste.done && !S.missions.simmaren.begun) line(['Du', 'Stel i hela kroppen efter natten. Badväskan står vid dörren.'], 9)
-  if (ok && to === 'home' && S.missions.simmaren.done && !S.missions.simmaren.told) { S.missions.simmaren.told = true; line(['Du', 'Det ligger två våta handdukar i väskan.'], 9) }
   busy = false
 }
 function sitDown(rect) { keys.clear(); lock.want(false); hud(null); pc.turnOn(rect) }
@@ -160,7 +159,6 @@ async function buildSwim() {
   return swim
 }
 function leaveSwim() {
-  const over = swim.leaving(); if (over) S.missions.simmaren.out = false
   save(); leaveFor('ute', 'simhall')
 }
 // what the frame out there tells (outside.js)

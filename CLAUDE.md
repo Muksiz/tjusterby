@@ -154,6 +154,7 @@ bun scripts/look.js --in home bed --around 4   # indoors: --in home, simhall or 
 bun scripts/look.js --in raffinaderi --ride van:0   # at the wheel of a refinery van (or bike:0)
 bun scripts/look.js stuga --in emsalo   # the story's cabin on Emsalö (rooms and yard by name)
 bun scripts/look.js hall --in datacenter   # the story's data center (rooms by name)
+bun scripts/look.js Kupolen --in simmaren   # the simhall as the story's second mission has it
 bun run build                      # production build into dist/
 bun run build:editor               # static asset editor into dist-editor/ (scripts/pack-preview.js adds it as editor/)
 bun run preview                    # serve the build

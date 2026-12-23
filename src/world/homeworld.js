@@ -40,7 +40,7 @@ const EXIT = '← Gå ut till Tjusterby'
 // contract (fpplaces.js): { scene, fov, update, interact, standUp, sitting, hear, setQuality, setBudget, state, dispose }.
 // art: what hangs on the walls (homeart.js; setArt changes it), onCatalog(): its catalogue is to be opened;
 // computer (the story's, story/main.js): { draw(ctx, w, h): the picture on its screen, onOpen(rect): sat down at it, rect
-// where its screen is in the view, 0..1: { x, y, w, h } }; none: no desk; bag (the story's): { towels (wet ones on it), onTake() }, or none. onState: the HUD's { sitting, prompt, promptId, hint, exit }; onSound(name): a sound effect (main.js sfx)
+// where its screen is in the view, 0..1: { x, y, w, h } }; none: no desk; bag (the story's): { onTake() }, or none. onState: the HUD's { sitting, prompt, promptId, hint, exit }; onSound(name): a sound effect (main.js sfx)
 export async function buildHomeWorld({ el, keys, lock = null, renderer = null, skyMaps = null, surroundings = null, quality = 'high', reduce = false, winter = false, art: chosen = null, computer = null, bag = null, progress = () => {}, onExit, onCatalog, onState, onSound }) {
   progress('Bygger huset och takfönstren…')
   await new Promise(r => requestAnimationFrame(r))
@@ -145,7 +145,7 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
   const desk = computer && buildDesk(S, computer.draw)
   if (desk) scene.add(desk.group)
 
-  if (bag) scene.add(buildBag(S, bag.towels))
+  if (bag) scene.add(buildBag(S))
 
   const view = surroundings ? buildSurroundings(surroundings, quality === 'low') : null
   if (view) scene.add(view.group)

@@ -4,7 +4,6 @@ import { START_T } from './drive.js'
 import { STEPS, freshNaste } from './naste.js'
 import { STEPS as SWIM_STEPS, freshSwim } from './swim.js'
 import { gameOf } from './swimgames.js'
-import { SITES } from '../world/land.js'
 
 export const SAVE = 'tjusterby-story'
 export const TIP_AT = 14 // seconds at home before the first mission's mail comes
@@ -42,8 +41,9 @@ export const mailOf = id => MAILS.find(m => m.id === id)
 // at: the place on the map (world units) and its region
 export const MISSIONS = {
   naste: { title: 'Välkommen till familjen', place: 'Nästes raffinaderi, Sköldvik', at: [858, 1740], world: 'raffinaderi', blurb: 'Ska Eagle S dumpa arsenik i havet, som Enskeri 1975? Hitta hålet i staketet och ta bilder.' },
-  // (no mail gives it: it is the morning after the first, and there is a bag by the door)
-  simmaren: { title: 'Sista simmaren', place: 'Borgå simhall', at: SITES.swim, world: 'simmaren', blurb: 'Du är stel efter natten. Simhallen öppnar klockan sex.', when: S => S.missions.naste.done },
+  // (at: where the map's own files put the hall, which the story's page never loads.
+  // no mail gives it: it is the morning after the first, and there is a bag by the door)
+  simmaren: { title: 'Sista simmaren', place: 'Borgå simhall', at: [1818, 400], world: 'simmaren', blurb: 'Du är stel efter natten. Simhallen öppnar klockan sex.', when: S => S.missions.naste.done },
 }
 
 // tod: what time it is out there (world/daytime.js): it goes on only while the player is outside
@@ -66,7 +66,7 @@ export function restoreStory(kept) {
 function restoreSwim(k) {
   const fresh = { ...freshSwim(), out: false }, num = (v, d) => Number.isFinite(v) ? v : d
   if (!k || typeof k !== 'object' || !SWIM_STEPS.includes(k.step)) return fresh
-  return { begun: !!k.begun, step: k.step, laps: num(k.laps, 0), dives: num(k.dives, 0), cleared: Array.isArray(k.cleared) ? [...new Set(k.cleared)].filter(id => gameOf(id)) : [], games: k.games && typeof k.games === 'object' ? k.games : {}, done: !!k.done, tint: [0, 1, 2].includes(k.tint) ? k.tint : null, who: num(k.who, 0), out: !!k.out, ...(k.told ? { told: true } : {}) }
+  return { begun: !!k.begun, step: k.step, laps: num(k.laps, 0), dives: num(k.dives, 0), cleared: Array.isArray(k.cleared) ? [...new Set(k.cleared)].filter(id => gameOf(id)) : [], games: k.games && typeof k.games === 'object' ? k.games : {}, tint: [0, 1, 2].includes(k.tint) ? k.tint : null, who: num(k.who, 0), out: !!k.out }
 }
 
 // dt seconds at home: the mails that came meanwhile

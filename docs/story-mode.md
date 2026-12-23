@@ -11,7 +11,7 @@ The game is to stop being mainly an idle clicker. The story is built on a page o
 | Order | Mission | Place | Idea |
 |---|---|---|---|
 | 1 | *Välkommen till familjen* | Sköldvik | Find out whether Näste is about to dump arsenic at sea again, with Eagle S. Snoop round the refinery at night with a camera, without stealth mechanics. |
-| 2 | *Sista simmaren* | Simhall | A dreamlike mystery: a swimmer has gone missing in the pool rooms. Bright and warm, not horror. |
+| 2 | *Sista simmaren* | Simhall | A morning swim that turns into a dream: the clock stands still and the pools lead into each other. Bright and warm, not horror. |
 | 3 | *Det som blir kvar* | Emsalö | Clean out the house of the journalist's dead relative. No choosing what to keep. |
 | 4 | *Fråga mig vad som helst* | Googol data center | Explore the data center while GEM-1, a strange AI, talks to you. |
 
@@ -19,15 +19,16 @@ The game is to stop being mainly an idle clicker. The story is built on a page o
 
 - **The house** as on the main map, on an autumn evening, with a desk by the patio doors. The front door leads out on the map, by foot and by car.
 - **The computer.** E sits down; the view glides to the screen, which grows into the window. Three tabs, also on 1, 2 and 3: **Post** (missions come as mail from the editor, with *Gå ut till bilen*), **Karta** and **Tjusterby Tycoon**. A new mail chimes, shows on the screen in the room and pops up over any tab. Esc or *Res dig* gets up. While the Tycoon game has the keyboard, only the buttons change tabs.
-- **The map.** Drag, wheel, pinch, arrows, + and −. Four regions: *Tjusterby och Sköldvik* (open from the start: everything west of Borgå and Emsalö), *Borgå*, *Emsalö* and *Östra skärgården*. Nothing opens the other three yet.
+- **The map.** Drag, wheel, pinch, arrows, + and −. Four regions: *Tjusterby och Sköldvik* (open from the start: everything west of Borgå and Emsalö), *Borgå*, *Emsalö* and *Östra skärgården*. *Borgå* opens with the second mission; nothing opens the other two yet.
 - **Tjusterby Tycoon** is the real game, with a save of its own for the story. It keeps earning while other tabs are open or the player walks about the house, and is closed (saved) during a mission.
 - **Outside**, the real map in first person: the house, the car and the road to Sköldvik. The clock stands still indoors and goes on out there, to midnight, where it stays.
 - **The first mission**, from the editor's mail to the far side of the skybridge. See [Välkommen till familjen](#välkommen-till-familjen).
+- **The second mission**, all but its ending: a morning swim in Borgå simhall, with something to do in every room. See [Sista simmaren](#sista-simmaren).
 - **The cabin on Emsalö** (mission 3), the place only: no mission, and no way there in the story yet. See [Det som blir kvar](#det-som-blir-kvar).
 
 - **The data center** (mission 4), the place only: no mission, no building on the map and no way there in the story yet. See [Fråga mig vad som helst](#fråga-mig-vad-som-helst).
 
-Not built: missions opening regions or vehicles, and the map in sync with Tjusterby Tycoon.
+Not built: missions opening vehicles or the last two regions, and the map in sync with Tjusterby Tycoon.
 
 ## Det som blir kvar
 
@@ -60,6 +61,62 @@ It is not built by the player but always there: the plan is the old gravel pits 
 - **Rules.** No monsters, no chase, no way to fail or get stuck. Whatever moves never shuts the way.
 
 Not decided: what the player does here, what GEM-1 wants, and the outside.
+
+## Sista simmaren
+
+An ordinary morning swim that stops being one: bright, warm and odd, never threatening. Nobody explains anything. **How the level ends is not decided**, so it has no ending: one stays as long as one likes, leaves through the entrance and comes back to where one was. Open it at `/story.html?dev&place=simmaren`, or look round with `bun scripts/look.js Kupolen --in simmaren`.
+
+| Step | What happens |
+|---|---|
+| The bag | Once the first mission is done, a swimming bag stands by the front door at home. It has nothing to do with the paper. E takes it: it is the next morning, just before six, and the player drives to Borgå simhall. |
+| The swim | Change at the locker, shower, swim four lengths of the big pool. Everything is as it always is. The doors to the other rooms are shut, with a sign: *Öppnar 06.11*. |
+| The clock | It says 06.10. It said so when one came, and it goes on saying so. |
+| The dives | A light stands on the pool's floor. Down into it, one comes up in another pool, five times. The loudspeakers politely ask the last swimmer to leave the water; after a while they mean you. The shutters are up and the rooms' lamps take on colours. |
+| The rooms | Free to roam. Every room has something of its own to do, and each gives a stamp in the swim pass (B). |
+
+From the edge of the pool at the top of the great hall one can swim out into the air, over the whole hall, and come down where one likes.
+
+| Room | To do | How |
+|---|---|---|
+| Stora hallen | *Kapplöpningen* | Slå dig själv på femtio meter. |
+| Aulan | *Hittegods* | Leta upp det som saknas och lämna det i receptionen. |
+| Aulan | *Kafé Kallsupen* | Ät dig igenom menyn. Allt är redan beställt. |
+| Korridoren | *Spring inte* | Gå lugnt genom korridoren. Eller inte. |
+| Damernas omklädningsrum | *Knackningen* | Något knackar i ett skåp. Tätare ju närmare du är. |
+| Herrarnas omklädningsrum | *Skåpmemory* | Hitta skåpen som låter lika. |
+| Damernas duschar | *Duschorgeln* | Lyssna på duscharna och spela efter. |
+| Herrarnas duschar | *Lagom* | Stanna vattnet på 37 grader, tre gånger i rad. |
+| Bastun | *Bastun undrar* | Kasta bad och svara på det den frågar. |
+| Bastun | *Sist kvar* | Sitt på laven och rör inte ens på huvudet. |
+| Ångbastun | *Vem flyttade sig?* | Fem ankor i ångan. En av dem står inte still. |
+| Ångbastun | *Andas med rummet* | Håll mellanslag när ångan andas in, släpp när den andas ut. |
+| Kupolen | *Stjärnbilden* | Ligg i vattnet och följ stjärnorna med blicken. |
+| Solstegen | *Bär upp solen* | Solen följer med dig uppför trappan. |
+| Vinterträdgården | *Fyra årstider* | Varje längd är en årstid. |
+| Pelarsalen | *Kurragömma* | En stor anka gömmer sig bakom pelarna. |
+| Snedseglet | *Snett* | Besök alla fyra nischerna. |
+| Gröna salen | *Grodorna* | Fånga fem grodor. De hör snabba steg. |
+| Aerobadet | *Såpbubblor* | Spräck dem innan tiden är ute. |
+| Spiralen | *Trappan utan slut* | Gå upp till Lanternan, om du kan. |
+| Lanternan | *Fyren* | Någon i Borgå blinkar åt dig. Blinka tillbaka lika många gånger. |
+| Manetbadet | *Manetkören* | Maneterna sjunger när du simmar under dem. |
+| Manetbadet | *Det perfekta åket* | Åk rutschkanan fem gånger. |
+| Värmegrottan | *De fem lyktorna* | Få alla att brinna samtidigt. |
+| Blå källan | *Håll andan* | Under ytan finns någon som inte har bråttom. |
+| Vita trappan | *Den lilla dörren* | En av trapporna gör dig mindre. |
+| Rosa porten | *Ljusjakten* | Hinn fram till pelaren innan den slocknar. |
+| Rosa porten | *Efterbilden* | Stirra på pricken. |
+| Kakellabyrinten | *Fel karta* | ”Du är här” sitter på fel ställe. Lita på det. |
+| Regnskogssjön | *Sjön andas* | Det finns en lucka på botten, med ljus bakom. |
+| Fotgången | *Någons fotspår* | Kliv i spåren innan de torkar. |
+| Långa kanalen | *Ett andetag* | Simma hela kanalen under vattnet. |
+| Strömmen | *Följ strömmen* | Det enda sättet är att inte göra någonting. |
+| Skymningsbadet | *Sex ljus* | Bär eld till ljusen på vattnet. |
+| Kallkällan | *Kall, kallare, kallast* | Tre dopp i rätt ordning. |
+
+**Rules for the level.** Nobody else is there, no fail state and no way to get stuck; a game lost starts over by itself.
+
+Not decided: the ending, and what a full pass gives.
 
 ## Välkommen till familjen
 
