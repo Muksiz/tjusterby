@@ -27,7 +27,8 @@ const at = (r, s) => {
   const k = (s - S[i - 1]) / ((S[i] - S[i - 1]) || 1), a = l[i - 1], b = l[i]
   return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, (a.y ?? 0) + ((b.y ?? 0) - (a.y ?? 0)) * k]
 }
-const junctions = named.filter(n => !n.node.ring && n.node.m.reduce((a, m) => a + (m.end == null ? 2 : 1), 0) >= 3)
+// (not the motorway's merge lanes, node.side: a ramp runs in beside its lane there, which is no fault)
+const junctions = named.filter(n => !n.node.ring && !n.node.side && n.node.m.reduce((a, m) => a + (m.end == null ? 2 : 1), 0) >= 3)
 const out = []
 for (const J of junctions) {
   const N = J.node, arms = []

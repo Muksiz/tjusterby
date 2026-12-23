@@ -20,7 +20,7 @@
 // segShape(N, sid, shapes): the segment's samples { x, z, y, rx, rz, s } from one trim to the other, each with its
 // row of edges, the end rows the nodes' own.
 import { clamp, lerp } from './geo.js'
-import { TYPES, segsAt, fromNode, lenOf, pointAt, dist, unit, nearestOn } from './roadgraph.js'
+import { TYPES, segsAt, fromNode, lenOf, pointAt, dist, unit, nearestOn, widthAlong } from './roadgraph.js'
 
 export const MAX_TRIM = 22
 const STEP = 1.5
@@ -463,6 +463,13 @@ export function segShape(N, sid, shapes) {
   // (from a, the way out of a is the segment's own way: left and right as they are)
   if (ra && !P[0][3]) S[0].row = keep(ra)
   if (rb && !P[P.length - 1][3]) S[S.length - 1].row = flip(rb)
+  // (a paved road's dead end narrowed to the small road that carries on from it, roadends.js: its rows drawn in towards
+  // its middle. A dirt road's are its own, roadmesh.js drawSeg)
+  const wide = seg.type === 'vag' ? widthAlong(N, seg) : null
+  if (wide?.thin.some(Boolean)) for (const p of S) {
+    const k = wide(p.s + s0) / TYPES[seg.type].w
+    if (k < 1) p.row = p.row.map(q => [p.x + (q[0] - p.x) * k, q[1], p.z + (q[2] - p.z) * k])
+  }
   // (a mitred end row reaches further along on its outer side: the samples it reaches past are left out, or the edge
   // folds back on itself)
   const prune = (from, step) => {
@@ -480,9 +487,86 @@ export function segShape(N, sid, shapes) {
   return { seg, S, s0, s1, len: S[S.length - 1].s }
 }
 
-// the asphalt of a node as triangles: a fan from its middle round its outline ([[x, z, y] x 3], ...)
+// The asphalt of a node as triangles ([[x, z, y] x 3], ...): each fill a fan from its middle round its outline, or, where
+// the middle does not see all of the outline (a long kerb corner curving away down a sharp wedge: a fan laid asphalt
+// out over the grass outside the kerb there), a fan as far as it sees and the rest cut into triangles of its own.
 export function nodeTriangles(shape) {
-  const out = []
-  for (const { c, pts } of shape.fills ?? []) for (let i = 0; i < pts.length; i++) out.push([c, pts[i], pts[(i + 1) % pts.length]])
+  return (shape?.fills ?? []).flatMap(f => fillTriangles(f))
+}
+// how high a junction's asphalt lies at (x, z) (null outside it)
+export function fillY(shape, x, z) {
+  for (const [a, b, c] of nodeTriangles(shape)) {
+    const p = [x, z], w = area2(a, b, c), u = area2(p, b, c) / w, v = area2(a, p, c) / w
+    if (u >= 0 && v >= 0 && u + v <= 1) return u * a[2] + v * b[2] + (1 - u - v) * c[2]
+  }
+  return null
+}
+const area2 = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+// (how much of a fan's triangles may lie the wrong way round, a rounding's worth, units²)
+const FOLD = .02
+const made = new WeakMap()
+export function fillTriangles(f) {
+  let out = made.get(f)
+  if (out) return out
+  const { c, pts } = f, fan = pts.map((p, i) => [c, p, pts[(i + 1) % pts.length]])
+  const signed = fan.map(t => area2(...t)), hand = Math.sign(signed.reduce((a, b) => a + b, 0)) || 1
+  out = signed.reduce((a, v) => a + Math.max(0, -v * hand), 0) / 2 < FOLD ? fan : loopsOf(pts).flatMap(loop => seenFrom(c, loop) ?? cutEars(loop))
+  made.set(f, out)
+  return out
+}
+// an outline that crosses itself (a kerb that runs in over the road's edge and out again) cut at each crossing into loops
+// that don't
+function loopsOf(pts) {
+  const n = pts.length
+  for (let i = 0; i < n - 2; i++) for (let j = i + 2; j < n; j++) {
+    if (!i && j === n - 1) continue
+    const a = pts[i], b = pts[i + 1], c = pts[j], d = pts[(j + 1) % n], m = meet(a, [b[0] - a[0], b[1] - a[1]], c, [d[0] - c[0], d[1] - c[1]])
+    if (!m || m[0] <= 1e-6 || m[0] >= 1 - 1e-6 || m[1] <= 1e-6 || m[1] >= 1 - 1e-6) continue
+    const X = [0, 1, 2].map(k => lerp(a[k], b[k], m[0]))
+    return [...loopsOf([X, ...pts.slice(i + 1, j + 1)]), ...loopsOf([...pts.slice(0, i + 1), X, ...pts.slice(j + 1)])]
+  }
+  return [pts]
+}
+// a simple outline's triangles: a fan from c, a place inside it, to the points c sees, and what lies out of its sight
+// behind the line between two of them cut into ears. null where that doesn't come out as the outline (c outside it)
+function seenFrom(c, pts) {
+  const n = pts.length, area = T => T.reduce((s, t) => s + Math.abs(area2(...t)), 0), whole = Math.abs(pts.reduce((s, p, i) => s + cross2(p, pts[(i + 1) % n]), 0))
+  const hidden = p => pts.some((a, i) => {
+    const b = pts[(i + 1) % n]
+    if (a === p || b === p) return false
+    const m = meet(c, [p[0] - c[0], p[1] - c[1]], a, [b[0] - a[0], b[1] - a[1]])
+    return m && m[0] > 1e-9 && m[0] < 1 - 1e-9 && m[1] >= -1e-9 && m[1] <= 1 + 1e-9
+  })
+  const seen = pts.map((p, i) => i).filter(i => !hidden(pts[i])), out = []
+  if (seen.length < 3) return null
+  seen.forEach((i, k) => {
+    const j = seen[(k + 1) % seen.length], steps = (j - i + n) % n
+    out.push([c, pts[i], pts[j]])
+    if (steps > 1) out.push(...cutEars(Array.from({ length: steps + 1 }, (_, q) => pts[(i + q) % n])))
+  })
+  return Math.abs(area(out) - whole) < .02 ? out : null
+}
+// a simple outline's triangles, the roundest ear cut first each time
+function cutEars(pts) {
+  const P = pts.filter((p, i) => dist(p, pts[(i + 1) % pts.length]) > 1e-4), out = []
+  const hand = Math.sign(P.reduce((s, p, i) => s + cross2(p, P[(i + 1) % P.length]), 0)) || 1
+  if (P.length < 3) return out
+  const holds = (a, b, c, p) => p !== a && p !== b && p !== c && area2(a, b, p) * hand > 1e-9 && area2(b, c, p) * hand > 1e-9 && area2(c, a, p) * hand > 1e-9
+  while (P.length > 3) {
+    let best = -1, bq = -1
+    // (only a corner that turns the other way can lie inside an ear)
+    const dents = P.filter((p, i) => area2(P[(i + P.length - 1) % P.length], p, P[(i + 1) % P.length]) * hand < 0)
+    for (let i = 0; i < P.length; i++) {
+      const a = P[(i + P.length - 1) % P.length], b = P[i], c = P[(i + 1) % P.length], A = area2(a, b, c) * hand
+      if (A < -1e-9) continue
+      // (its shape: 1 at best, 0 for a sliver)
+      const q = Math.max(0, A) / (dist(a, b) ** 2 + dist(b, c) ** 2 + dist(c, a) ** 2)
+      if (q > bq && !dents.some(p => holds(a, b, c, p))) { best = i; bq = q }
+    }
+    if (best < 0) return out
+    out.push([P[(best + P.length - 1) % P.length], P[best], P[(best + 1) % P.length]])
+    P.splice(best, 1)
+  }
+  out.push(P)
   return out
 }
