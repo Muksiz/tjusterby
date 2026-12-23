@@ -207,6 +207,17 @@ export function placeDirt(P, clear, rail = null, wet = null) {
   // (the airport's stages share one track off the road: the plot itself is open, its houses gone)
   const airOpen = (x, z) => rail?.onPlot?.(x, z) || open(x, z)
   const air = haulTrack(P, [AIR.x, AIR.y], airOpen)
+  // (the cooling water's dig, bought once Googol's data centre stands: in front of the building, not under it)
+  {
+    const to = site.p_kylning, q = haulTrack(P, to, airOpen, { pad: SITE_PAD })?.[0] ?? P.snap(...to)?.p
+    if (q) {
+      const d = Math.hypot(q[0] - to[0], q[1] - to[1]) || 1, taken = Object.values(pads)
+      const pad = fitPad([to[0] + (q[0] - to[0]) / d * SITE_PAD, to[1] + (q[1] - to[1]) / d * SITE_PAD], (x, z) => ground(x, z) && taken.every(t => Math.hypot(t[0] - x, t[1] - z) > PAD * 2.4))
+      // (off a junction if it can be, as every track)
+      const way = pad && (haulTrack(P, pad, open, { pad: PAD, reach: 120 }) ?? haulTrack(P, pad, open, { pad: PAD, gap: 0, verge: 10 }))
+      if (way) { pads.p_kylning = pad; tracks.p_kylning = way }
+    }
+  }
   for (const [id, to] of Object.entries(site)) {
     let q, end
     // (from the street to the pad, and on HAUL_SHORT past it, where land.js haulEnd puts the pad back; with no open way
@@ -268,9 +279,9 @@ export function fitPad(want, ok, { far = 60, step = 2 } = {}) {
 }
 
 // A haul track to a building site at `to`: from the street point (P.roads, every `step` along each) nearest it whose
-// straight way there is open ground (ok), from a few units off the road (its verge) to `pad` short of the site (the dig
+// straight way there is open ground (ok), from `verge` off the road's middle to `pad` short of the site (the dig
 // itself is checked on its own), and none within gap of a junction. -> [the street point, to], or null when there is none within reach
-export function haulTrack(P, to, ok, { reach = 240, step = 3, pad = 0, gap = 30 } = {}) {
+export function haulTrack(P, to, ok, { reach = 240, step = 3, pad = 0, gap = 30, verge = 6 } = {}) {
   const cands = []
   // (not off a junction: a truck slowing to turn in would stand in it)
   for (const r of P.roads) for (let s = 0; s <= r.len; s += step) {
@@ -282,7 +293,7 @@ export function haulTrack(P, to, ok, { reach = 240, step = 3, pad = 0, gap = 30 
   for (const [d, q] of cands) {
     const u = [(to[0] - q[0]) / d, (to[1] - q[1]) / d]
     let fine = true
-    for (let k = 6; k <= d - pad && fine; k += 1.5) fine = ok(q[0] + u[0] * k, q[1] + u[1] * k)
+    for (let k = verge; k <= d - pad && fine; k += 1.5) fine = ok(q[0] + u[0] * k, q[1] + u[1] * k)
     if (fine) return [q, to]
   }
   return null

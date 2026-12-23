@@ -43,4 +43,11 @@ describe('the airport site', () => {
     expect(haulsShown(ids, ['p_air1', 'p_air2', 'p_kylning'])).toEqual(['p_air1', 'p_air2', 'p_kylning'])
     expect(haulsShown(ids, ['p_air1', 'p_air2', AIR_DONE, 'p_air4', 'p_kylning'])).toEqual(['p_kylning'])
   })
+  test("another project's dirt road and dig only while the trucks work at it, the airport's from stage to stage", () => {
+    const ids = ['p_air1', 'p_kylning', 'p_station'], done = ['p_air1', 'p_kylning', 'p_station']
+    expect(haulsShown(ids, done, id => id === 'p_station')).toEqual(['p_air1', 'p_station'])
+    expect(haulsShown(ids, done, () => false)).toEqual(['p_air1'])
+    // (nothing for one not bought)
+    expect(haulsShown(ids, [], () => true)).toEqual([])
+  })
 })

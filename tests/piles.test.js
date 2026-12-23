@@ -4,7 +4,7 @@
 import './canvas-stub.js'
 import { test, expect, describe, beforeAll, afterAll } from 'bun:test'
 import { mainMap, mainRoutes, mainTown, restoreMap } from './mainmap.js'
-import { TIPS, TIP_R, SNOW_PILES, GRAVEL_PITS, HAULS, tipEnd, haulEnd, SCHAKT_YARD, SCHAKT_HEAPS, SCHAKT_CRUSHER, SCHAKT_MACHINES, fromRunway } from '../src/world/land.js'
+import { DC_SPOTS, TIPS, TIP_R, SNOW_PILES, GRAVEL_PITS, HAULS, tipEnd, haulEnd, SCHAKT_YARD, SCHAKT_HEAPS, SCHAKT_CRUSHER, SCHAKT_MACHINES, fromRunway } from '../src/world/land.js'
 import { pitLayout, pitPatch, RAIL_DIGS, RAIL_CLEAR } from '../src/world/fleet.js'
 import { dirtClear } from '../src/world/townplan.js'
 import { logPiles, logDir, LOG } from '../src/world/nature.js'
@@ -23,12 +23,12 @@ describe('on the map', () => {
         const q = pitPatch(sp, dirtD, M.water, pit)
         return { name: (pit ? 'pit ' : 'pile ') + k, x: q.x, z: q.z, R: q.R * 1.12, parts: pitLayout(sp, tipEnd(sp), dirtD, M.water, pit).parts }
       })),
-      ...Object.keys(RAIL_DIGS).map(id => { const [x, z] = haulEnd(HAULS[id]); return { name: 'dig ' + id, x, z, R: TIP_R * 1.12, parts: [] } }),
+      ...[...Object.keys(RAIL_DIGS), 'p_kylning'].map(id => { const [x, z] = haulEnd(HAULS[id]); return { name: 'dig ' + id, x, z, R: TIP_R * 1.12, parts: [] } }),
     ]
   })
   afterAll(() => restoreMap())
   test('no patch or heap on a road, a small road, the railway, water or a house', () => {
-    expect(patches.length).toBe(10)
+    expect(patches.length).toBe(11)
     for (const p of patches) {
       for (const [x, z, r] of [[p.x, p.z, p.R], ...p.parts.map(q => [q.x, q.z, q.r])]) for (const f of [0, .5, 1]) for (let k = 0; k < 24; k++) {
         const a = k / 24 * Math.PI * 2, px = x + Math.cos(a) * r * f, pz = z + Math.sin(a) * r * f
@@ -39,6 +39,12 @@ describe('on the map', () => {
       }
       for (const h of houses) expect(Math.hypot(h.x - p.x, h.z - p.z) - Math.hypot(h.w, h.d) / 2, p.name).toBeGreaterThan(p.R)
     }
+  })
+  test("the cooling water's dig in front of Googol's data centre, not under it", () => {
+    const p = patches.find(q => q.name === 'dig p_kylning'), [x, z] = DC_SPOTS[0]
+    // (the building's corners are up to 25 from its middle: dataCentre.js)
+    expect(Math.hypot(p.x - x, p.z - z)).toBeGreaterThan(p.R + 25)
+    expect(Math.hypot(p.x - x, p.z - z)).toBeLessThan(80)
   })
   test('no patch on another', () => {
     for (const p of patches) for (const q of patches) if (p !== q) expect(Math.hypot(p.x - q.x, p.z - q.z), `${p.name}, ${q.name}`).toBeGreaterThan(p.R + q.R - 3)

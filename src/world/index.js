@@ -533,7 +533,7 @@ export async function createWorld(container, hooks, opts = {}) {
       if (changed.length) redrawSegs(changed)
       return changed
     },
-    haulRoads: done => dirt.haulRoads(done), tips: grey => dirt.tips(grey),
+    haulRoads: (done, working) => dirt.haulRoads(done, working), tips: grey => dirt.tips(grey),
     // the road tool changed the network (roadtool.js applyLive): its roads drawn again, and the ground shaped to the
     // streets as they are now (applyRoad draws the terrain and forest round the change again)
     refresh(change) {
@@ -867,6 +867,10 @@ export async function createWorld(container, hooks, opts = {}) {
   const airState = { level: 0, cut: false, air: null }
   let railAnim = null
   const railMid = railLine[railLine.length >> 1]
+  // the building sites' dirt roads and digs, there while the trucks work at them (infra.js haulsShown): seen to each second
+  let bought = [], haulsAt = 0
+  const working = id => vehicles.dumpers.atJob(infra.routes.jobs[id])
+  const showHauls = () => infra.haulRoads(bought, working)
   function sync(G) {
     if (G.rail && !railState.rail) {
       railState.rail = true
@@ -913,7 +917,7 @@ export async function createWorld(container, hooks, opts = {}) {
     vehicles.tractors.set(G.traktor); vehicles.tractors.setTurbo(!!G.turbo)
     vehicles.buses.set(G.buss); vehicles.ville.set(G.ville, G.villeTrip)
     vehicles.trucks.set(G.lastbil)
-    vehicles.hax.pave(G.haxPaved); infra.pave(G.haxPaved); infra.haulRoads(G.done || []); infra.tips(!!G.grus)
+    vehicles.hax.pave(G.haxPaved); infra.pave(G.haxPaved); bought = G.done || []; showHauls(); infra.tips(!!G.grus)
     // the streets across the airport's plot cut off once its earthworks start; Biltema's road only once it is built
     infra.cutRoad('plot', lev >= 1 || G.air === 'done')
     flattenPlot(lev >= 1 || G.air === 'done')
@@ -1274,6 +1278,7 @@ export async function createWorld(container, hooks, opts = {}) {
     // second: vehicles.js setFocus)
     vehicles.setFocus(controls.target.x, controls.target.z, 80 + dist * .15, budget.settings.think)
     vehicles.update(clock, dt, reduce, night)
+    if (clock - haulsAt > 1 || clock < haulsAt) { haulsAt = clock; showHauls() }
     sites.update(clock, dt, night, reduce, winterK, elapsed)
     bales.update(dt)
     playerHomeExt.update(clock, dt, camera.position, reduce, winterK, night, winterK + autumn.value + spring.value < .5)
@@ -2500,6 +2505,7 @@ export async function createWorld(container, hooks, opts = {}) {
       const job = infra.routes.jobs[id]
       if (job && id !== 'p_air3' && id !== 'p_air4') vehicles.dumpers.job(job, 480)
       if (id === 'p_air3') for (const k of ['p_air1', 'p_air2']) if (infra.routes.jobs[k]) vehicles.dumpers.endJob(infra.routes.jobs[k])
+      showHauls()
       const at = PROJECT_AT[id]?.()
       if (at) sites.beacon(at[0], at[1])
     },
