@@ -45,8 +45,8 @@ export function flame(p, x, y, z, w, h, { gain = 5, gas = false, seed = 0 } = {}
 }
 export function halo(p, color, x, y, z, r, gain = 0.4) {
   const U = { size: { value: new T.Vector2(2 * r, 2 * r) }, tint: { value: new T.Color(color) }, gain: { value: gain } }
-  card(p, U, `varying vec2 q;uniform vec3 tint;uniform float gain;void main(){float d=length(q-.5)*2.;float a=pow(max(0.,1.-d),3.);gl_FragColor=vec4(tint*gain*a,1.);}`, x, y - r, z)
-  return U.gain
+  const o = card(p, U, `varying vec2 q;uniform vec3 tint;uniform float gain;void main(){float d=length(q-.5)*2.;float a=pow(max(0.,1.-d),3.);gl_FragColor=vec4(tint*gain*a,1.);}`, x, y - r, z)
+  return Object.assign(U.gain, { at: ([a, b, c]) => o.position.set(a, b - r, c) })
 }
 // Steam or smoke off something small: a rising, thinning ribbon.
 export function steam(p, x, y, z, w, h, { gain = 0.12, color = 0xffffff, seed = 0, pace = 1 } = {}) {

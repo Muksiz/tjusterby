@@ -7,7 +7,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { buildPost } from '../intro/gfx/post.js'
 import { grade, lettering, release } from '../lib/picture.js'
 import { T } from '../trailer/art/workshop.js'
-import { CARDS, at, fade } from './film.js'
+import { CARDS, at, cuts, fade } from './film.js'
 import { audio } from './sound.js'
 import { ringen } from './sets/ringen.js'
 import { pelarsalen } from './sets/pelarsalen.js'
@@ -18,8 +18,13 @@ import { spegelytan } from './sets/spegelytan.js'
 import { strommen } from './sets/strommen.js'
 import { kontrollrummet } from './sets/kontrollrummet.js'
 import { aulan } from './sets/aulan.js'
+import { vinden } from './sets/vinden.js'
+import { bryggan } from './sets/bryggan.js'
+import { vantrummet } from './sets/vantrummet.js'
+import { minnet } from './sets/minnet.js'
+import { hissen } from './sets/hissen.js'
 
-const sets = { glaset, ringen, kontrollrummet, aulan, pelarsalen, spegelytan, strommen, stugan, gemet }
+const sets = { glaset, ringen, kontrollrummet, aulan, pelarsalen, spegelytan, strommen, stugan, vinden, bryggan, vantrummet, minnet, gemet, hissen }
 
 // The corners' own dark, worked out from the solid things only: glass, water, flames and haze throw none.
 class Corners extends GTAOPass {
@@ -109,6 +114,19 @@ export async function init({ width, height }) {
     if (current) release(current.scene)
     light?.dispose()
     current = sets[cut.id]()
+    // what a set wants to see of the others (`views`: which, how far into it): each is built, lit, photographed and let go
+    current.show?.(current.views.map(([other, u]) => {
+      const set = sets[other](), scene = cuts.find((c) => c.id === other), lamp = bounce(renderer, set, scene), eye = new T.PerspectiveCamera(33, 1.5, 0.02, 700)
+      set.pose(eye, u, u * (scene.end - scene.start))
+      const picture = new T.WebGLRenderTarget(1536, 1024, { type: T.HalfFloatType, samples: 4 })
+      renderer.setRenderTarget(picture)
+      renderer.clear()
+      renderer.render(set.scene, eye)
+      renderer.setRenderTarget(null)
+      release(set.scene)
+      lamp.dispose()
+      return picture.texture
+    }))
     id = cut.id
     shaded = null
     light = bounce(renderer, current, cut)

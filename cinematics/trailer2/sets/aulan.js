@@ -1,7 +1,7 @@
 // The refinery's lecture hall, full of white helmets seen from behind. One seat in front is free, and it has a sign on it.
 // As we come down the aisle they turn round, row by row.
 import { T, V, PI, sin, rng, range, slab, drum, rod, oval, tube, bitmap, finish, light, E, mix } from '../../trailer/art/workshop.js'
-import { stage, look, rail, hand, spot, glassOfWater, lathe, node, form } from '../art/stage.js'
+import { stage, look, rail, hand, spot, glassOfWater, lathe, form } from '../art/stage.js'
 import { skin, wood, cloth } from '../art/skin.js'
 import { mould } from '../art/many.js'
 import { crown, shell, overall } from './ringen.js'
@@ -132,13 +132,15 @@ export function aulan() {
   const top = floor(ROWS)
   const eye = rail([0, top + 1.45, rowZ(ROWS) + 0.5], [0, floor(6) + 1.4, rowZ(6)], [0, floor(3) + 1.38, rowZ(3)], [0.03, 1.5, rowZ(0) - 0.2], [-0.12, 1.42, rowZ(0) - 1.7])
   const way = (u) => mix(u, E(u, 0, 0.92), 0.7)
-  // when the camera is nearly at a row, it turns
+  // when the camera is nearly at a row, it turns (the last ones not until they have been seen from behind)
   const turnAt = range(ROWS, (j) => {
-    for (let k = 0; k <= 1; k += 0.004) if (eye(way(k))[2] < rowZ(j) + 4.1) return k * 6.75
+    for (let k = 0; k <= 1; k += 0.004) if (eye(way(k))[2] < rowZ(j) + 4.1) return Math.max(k * 6.75, 0.75 + 0.2 * (ROWS - 1 - j))
     return 6
   })
+  const near = light(p, 0xffdcb0, 1.1)
   set.pose = (cam, u, s) => {
     const k = way(u), from = eye(k)
+    near.position.set(from[0], from[1] + 0.25, from[2])
     const place = (n) => {
       const [i, j] = folk[n], [a, b] = each[n], x = seatX(i) + 0.02 * (a - 0.5), z = rowZ(j) + 0.06
       const t0 = turnAt[j] + 0.16 * a, go = E(s, t0, t0 + 0.42 + 0.12 * b)

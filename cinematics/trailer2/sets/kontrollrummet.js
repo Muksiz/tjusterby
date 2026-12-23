@@ -1,7 +1,7 @@
 // The refinery's old control room, at night, with nobody on duty. The pen keeps the shift's log by itself, In and Ut, in time
 // with the flares outside the window. Then they go out, both of them, and every needle on the wall passes the red.
-import { T, V, PI, tau, sin, cos, rng, range, slab, drum, rod, tube, hoop, instances, bitmap, finish, light, E, mix } from '../../trailer/art/workshop.js'
-import { stage, look, rail, hand, spot, glassOfWater, lathe, node, form, put } from '../art/stage.js'
+import { T, V, PI, sin, cos, rng, range, slab, drum, rod, tube, hoop, instances, bitmap, finish, light, E, mix } from '../../trailer/art/workshop.js'
+import { stage, look, rail, hand, spot, glassOfWater, lathe, node, form } from '../art/stage.js'
 import { skin, rusty } from '../art/skin.js'
 import { plant, dome, halo } from '../art/fire.js'
 
