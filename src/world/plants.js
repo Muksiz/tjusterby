@@ -42,8 +42,9 @@ export function clumpGeometry({ blades, height, width, spread, lean, ear = 0, se
   return g
 }
 
-// grows, free: plantplan.js plantTile's; yAt(x, z): the ground as drawn
-export function createPlants(scene, { grows, free, yAt, low = false, stream = null }) {
+// grows, free: plantplan.js plantTile's; yAt(x, z): the ground as drawn; crops: the tractors' fields (crops.js), kept up
+// with the rest
+export function createPlants(scene, { grows, free, yAt, low = false, stream = null, crops = null }) {
   // (with stream, a tile is built only when it is expected to fit in the frame's streaming time: world/stream.js)
   const tileCost = createCost(2)
   let quality = low ? 'low' : 'high'
@@ -133,6 +134,7 @@ export function createPlants(scene, { grows, free, yAt, low = false, stream = nu
     group, tiles,
     // every frame: target, where the camera looks; dist, how far off it is; hidden: winter. Builds at most one tile
     update(target, dist, hidden = false) {
+      crops?.update(target, dist, hidden)
       const { r, near, far } = REACH[quality]
       group.visible = !hidden && dist < far
       if (!group.visible) return
@@ -156,8 +158,10 @@ export function createPlants(scene, { grows, free, yAt, low = false, stream = nu
     refresh(x0 = -Infinity, z0 = -Infinity, x1 = Infinity, z1 = Infinity) {
       for (const [key, t] of tiles) if ((t.ti + 1) * TILE >= x0 && t.ti * TILE <= x1 && (t.tj + 1) * TILE >= z0 && t.tj * TILE <= z1) release(key)
       at = null
+      crops?.refresh(x0, z0, x1, z1)
     },
     setQuality(isLow) {
+      crops?.setQuality(isLow)
       const q = isLow ? 'low' : 'high'
       if (q === quality) return
       quality = q
