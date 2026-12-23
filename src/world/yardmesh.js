@@ -4,7 +4,7 @@
 import * as THREE from 'three/webgpu'
 import { standardMat } from './material.js'
 import { YARD_GEOS } from '../assets/nature/yard.js'
-import { planYard, yardGrid, THINGS } from './yards.js'
+import { yardPlans, THINGS } from './yards.js'
 import { createCost } from './stream.js'
 
 // how far from the camera they are drawn, how far it moves before they are gathered again, and the most of one kind
@@ -12,10 +12,10 @@ import { createCost } from './stream.js'
 export const YARD_REACH = { high: 170, low: 100 }
 const MOVE = 12, CAP = 2400
 
-// houses: those that may have a yard; all: whatever stands there (the garages too); free: yards.js planYard's; yAt: the
+// houses: those that may have a yard; all: whatever stands there (the garages too); free, juts: yards.js planYard's; yAt: the
 // ground as drawn
-export function createYards(scene, { houses, all = houses, free, yAt, low = false, stream = null }) {
-  const own = yardGrid(houses), every = yardGrid(all), plans = new Map(), cost = createCost(.3)
+export function createYards(scene, { houses, all = houses, free, juts, yAt, low = false, stream = null }) {
+  const yards = yardPlans(houses, { all, free, juts }), own = yards.own, plans = new Map(), cost = createCost(.3)
   const mat = standardMat({ vertexColors: true, roughness: .9, flatShading: true })
   const group = new THREE.Group()
   group.name = 'yards'
@@ -36,13 +36,13 @@ export function createYards(scene, { houses, all = houses, free, yAt, low = fals
   })
   scene.add(group)
   let reach = YARD_REACH[low ? 'low' : 'high'], stale = true, queue = []
-  const last = new THREE.Vector3(Infinity, Infinity, Infinity), near = [], about = []
+  const last = new THREE.Vector3(Infinity, Infinity, Infinity), near = []
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0)
 
   // a house's yard as matrices: one array a kind of thing, or null
   function plan(h) {
     const lists = THINGS.map(() => [])
-    for (const [t, x, z, a, size] of planYard(h, every.near(h.x, h.z, 34, about), free)) {
+    for (const [t, x, z, a, size] of yards.plan(h)) {
       // (a piece of edge is only stretched along itself)
       const whole = THINGS[t] === 'apple' || THINGS[t] === 'shed'
       _m.compose(_p.set(x, yAt(x, z), z), _q.setFromAxisAngle(UP, a), _s.set(size, whole ? size : 1, whole ? size : 1))
@@ -70,6 +70,8 @@ export function createYards(scene, { houses, all = houses, free, yAt, low = fals
   }
   return {
     group, meshes, plans,
+    // no hedge, fence, shed or trunk within pad of (x, z) (plants.js: the grass keeps off them)
+    clear: yards.free,
     // every frame: eye, the camera's place
     update(eye) {
       if (stale || eye.distanceToSquared(last) >= MOVE * MOVE) {
@@ -96,7 +98,7 @@ export function createYards(scene, { houses, all = houses, free, yAt, low = fals
     // the ground or what stands on it changed in (x0, z0)-(x1, z1): those yards worked out again
     refresh(x0 = -Infinity, z0 = -Infinity, x1 = Infinity, z1 = Infinity) {
       const pad = 16
-      for (const h of plans.keys()) if (h.x > x0 - pad && h.x < x1 + pad && h.z > z0 - pad && h.z < z1 + pad) plans.delete(h)
+      for (const h of yards.plans.keys()) if (h.x > x0 - pad && h.x < x1 + pad && h.z > z0 - pad && h.z < z1 + pad) { yards.forget(h); plans.delete(h) }
       stale = true
     },
     setQuality(isLow) { reach = YARD_REACH[isLow ? 'low' : 'high']; stale = true },

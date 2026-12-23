@@ -13,6 +13,7 @@ import { hasSmoker, balconyOf } from './balconies.js'
 import { hasFire } from './chimneys.js'
 import { standardMat } from './material.js'
 import { rockGeo, rockMat, ROCK } from '../assets/nature/rock.js'
+import { rectAt } from './stands.js'
 import { finish } from './slices.js'
 import { createCost } from './stream.js'
 import { CHUNK, SUPER, SUPER_CELLS, LOD_THRESH, superRange, treeChunkLod, packTreeChunk, prepareTreeInput, treeGeoFromBuffers } from './treechunks.js'
@@ -631,6 +632,11 @@ export function buildHouses(scene, houses, yAt, garages = []) {
   ch.forEach((h, i) => { if (hasFire(h)) g.smokers.push(smoker(stacks, i, [0, 1, 0])) })
   const homes = roofed.filter(h => (h.kind === 'house' || h.kind === 'red') && !(h.rh > 0))
   const porches = houseDetails(g, homes, bodyOf)
+  // (what stands out from a styled house's walls, for its yard to keep off: yards.js)
+  g.juts = h => (homeDetails.juts.get(h.style) ?? []).map(({ rect: [x0, x1, z0, z1], way }) => {
+    const { w, d } = HOME_STYLES[h.style], u = h.w / w, v = h.d / d
+    return Object.assign(rectAt(h.x, h.z, h.a, [x0 * u, x1 * u, z0 * v, z1 * v]), { way })
+  })
   g.updateDetails = eye => { porches(eye); homeDetails(eye) }
   scene.add(g)
   return g
@@ -641,7 +647,7 @@ export function buildHouses(scene, houses, yAt, garages = []) {
 // sinks with them in the flood). Also draws the garages beside some of them (world/garages.js). Fills `smokers` with
 // the chimneys that smoke in winter, and `balconies` with where someone smokes at night. Returns the trim's refresh, updateDetails(eye).
 function buildHomes(group, houses, garages, smokers, balconies) {
-  const mats = homeMats(), near = []
+  const mats = homeMats(), near = [], juts = new Map()
   // (the shut ones and the open ones, with their cars, are two models)
   // (the farmhouse's hall, homestead.js: a model of its own, at its own size)
   for (const hall of garages.filter(g => g.hall)) {
@@ -665,6 +671,7 @@ function buildHomes(group, houses, garages, smokers, balconies) {
   for (const [name, items] of Map.groupBy(houses, h => h.style)) {
     const spec = HOME_STYLES[name]
     const geos = homeModel(name, items)
+    juts.set(name, geos.juts)
     const places = items.map(h => ({ x: h.x, y: h.y, z: h.z, ry: h.a, sx: h.w / spec.w, sy: h.h / spec.h, sz: h.d / spec.d }))
     const body = instanced(geos.body, mats.body, places)
     const windows = instanced(geos.lit, mats.lit, places, { shadow: false })
@@ -686,7 +693,7 @@ function buildHomes(group, houses, garages, smokers, balconies) {
     near.push({ items, body, trim, version: -1 })
   }
   const last = new THREE.Vector3(Infinity, Infinity, Infinity), p = new THREE.Vector3(), m = new THREE.Matrix4()
-  return eye => {
+  return Object.assign(eye => {
     const moved = eye.distanceToSquared(last) >= 12 ** 2
     if (moved) last.copy(eye)
     for (const s of near) {
@@ -708,7 +715,7 @@ function buildHomes(group, houses, garages, smokers, balconies) {
         s.trim.instanceMatrix.needsUpdate = true
       }
     }
-  }
+  }, { juts })
 }
 
 // a chimney top that smokes: `local` on instance i of the mesh, where the instance stands now. One that has sunk (the
