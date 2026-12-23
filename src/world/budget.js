@@ -26,6 +26,9 @@ export const STEPS = [
   { shadowEvery: 2, think: 15, shadowSize: 2048, res: .7, gpu: true },
   { shadowEvery: 2, think: 15, shadowSize: 2048, res: .55, gpu: true },
 ]
+// For a place whose setBudget has nothing to give (story/main.js: a place's budgetSteps): the resolution at once. With STEPS
+// the first step would bring nothing there, and that pauses all the others.
+export const RES_STEPS = [1, .85, .7, .55].map(res => ({ shadowEvery: 1, think: 30, shadowSize: 4096, res, gpu: res < 1 }))
 // (frames longer than this are the tab coming back, a board built, a save: not counted)
 const SKIP_MS = 250
 

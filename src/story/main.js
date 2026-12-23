@@ -75,7 +75,7 @@ const switcher = createPlaceSwitch(PLACES, {
     return make({ ...common, naste, onExit: goHome, hooks: { line: (l, n) => { line(l, 5); if (n === 2) sfx('rise') }, note, goal, photo: c => { shot = c.id }, dark: k => { $('#black').style.opacity = k }, end: caught } })
   },
   async prepare(p) {
-    budget = createBudget(); res = 1; p.setBudget?.(budget.settings)
+    budget = createBudget({ steps: p.budgetSteps }); res = 1; p.setBudget?.(budget.settings)
     camera.fov = p.fov ?? 60; size(); walkMatrices(p.scene)
     const hidden = []; p.scene.traverse(o => { if (o.frustumCulled) { o.frustumCulled = false; hidden.push(o) } })
     try { await renderer.compileAsync(p.scene, camera) } catch { /* compiled when it is first drawn */ }
