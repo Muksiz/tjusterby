@@ -9,6 +9,8 @@ export const PLACES = {
     // (without the horizon rather than not at all)
     async load() { const [m, q, land] = await Promise.all([import('../world/oilworld.js'), import('./nasteworld.js'), loadLand().catch(err => { console.error(err); return null })]); return o => m.buildOilWorld({ ...o, surroundings: land && landView(land), mission: o.hooks.ready(q.createNasteWorld(o.naste, o.hooks)) }) },
   },
+  // the simhall in the morning, with what goes on there (swimworld.js)
+  simmaren: { entering: 'Du går in i Borgå simhall…', async load() { const [m, land] = await Promise.all([import('../world/bathworld.js'), loadLand().catch(err => { console.error(err); return null })]); return o => m.buildBathWorld({ ...o, surroundings: land && { ...landView(land), season: 'autumn' } }) } },
   // (the map in a frame: at: where one comes out)
   ute: { entering: 'Går ut…', async load() { const m = await import('./outing.js'); return o => m.openOuting(o) } },
   // (the place only: its mission, and the way there from the computer, are not made yet: story.html?dev&place=emsalo)

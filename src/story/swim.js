@@ -10,7 +10,7 @@ const { PI, sin, cos, hypot, atan2 } = Math
 // byt: open your locker; dusch; langder: four lengths; klocka: look what time it is; dyk: from pool to pool; fritt: the rooms, for
 // as long as one likes; uppe: out of the body, in the air over the hall; hem: awake, go home
 export const STEPS = ['byt', 'dusch', 'langder', 'klocka', 'dyk', 'fritt', 'uppe', 'hem']
-export const freshSwim = () => ({ begun: false, step: 'byt', laps: 0, dives: 0, cleared: [], games: {}, done: false, tint: 0, who: 0 })
+export const freshSwim = () => ({ begun: false, step: 'byt', laps: 0, dives: 0, cleared: [], games: {}, done: false, tint: null, who: 0 })
 export const LENGTHS = 4
 export const GOALS = {
   byt: 'Byt om vid ditt skåp', dusch: 'Duscha innan du badar', langder: 'Simma fyra längder i stora bassängen', klocka: 'Titta på klockan på väggen',
@@ -47,7 +47,7 @@ export function playerOf(p, me, input, eyes, room, sitting, dt) {
     f: input.f || 0, s: input.s || 0, run: !!input.run, jump: !!input.jump, crouch: !!input.crouch, swim: me.swim, under: me.under, wade: me.wade, dive: me.dive, pool: me.pool?.id ?? null, room, sitting,
   })
 }
-const REST = { roll: 0, eye: 1, mist: 0, dark: 0, night: 0, drift: 1, pace: 1, after: 0, hour: null, winter: null, breath: 0, frost: 0 }
+const REST = { roll: 0, eye: 1, mist: 0, dark: 0, night: 0, drift: 1, pace: 1, after: 0, hour: null, winter: null, breath: 0, frost: 0, white: 0 }
 
 // kept: the mission's saved part. hooks: say(who, text), sound(name, ...), card(title, text), ask(question, answers, then, never),
 // warp({ x, y, z, yaw, wet }), lift(dy), ride(points, then), void(), onStep(step), onClear(game), rnd()

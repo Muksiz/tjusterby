@@ -51,6 +51,8 @@ export const HOME_LAYOUT = {
   bowl: { x: 1.83, z: -1.14 },
   // (only in the story: the desk against the bath's wall, its top over the floor, and the computer's screen facing +x)
   desk: { x: -1.02, z: -4.3, w: 1.5, d: .62, top: .74, screen: { x: -1.1, y: 1.3, w: .608, h: .38 } },
+  // (only in the story: the swimming bag by the front door)
+  bag: { x: -2.75, z: 5.2 },
   exitZ: 10.6,
 }
 
@@ -74,6 +76,7 @@ export const HOME_INTERACTABLES = [
   { id: 'blinds', x: 1.85, z: 5.6, r: 1.8, aim: true, label: ['Dra upp persiennen', 'Fäll ner persiennen'] },
   { id: 'catalog', x: HOME_LAYOUT.catalog.x, z: HOME_LAYOUT.catalog.z, r: 1.45, aim: true, label: 'Bläddra i konstkatalogen' },
   { id: 'jacuzzi', x: HOME_LAYOUT.spa.tub.x, z: HOME_LAYOUT.spa.tub.z, r: 2.4, label: 'Kliv i jacuzzin' },
+  { id: 'bag', x: HOME_LAYOUT.bag.x, z: HOME_LAYOUT.bag.z, r: 1.5, label: 'Ta badväskan' },
   { id: 'computer', x: HOME_LAYOUT.desk.x, z: HOME_LAYOUT.desk.z, r: 1.7, aim: true, label: 'Sätt dig vid datorn' },
   ...HOME_LAYOUT.beanbags.map(b => ({ id: 'beanbag', x: b.x, z: b.z, r: 1.15, loft: true, bag: b, label: 'Sjunk ner i sittsäcken' })),
 ]

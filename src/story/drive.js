@@ -3,6 +3,7 @@
 // (index.html?story=ute). No DOM, and nothing drawn here (tests/story.test.js).
 import { daylight } from '../world/sky.js'
 import { DAY_T, NIGHT_T, stepTod } from '../world/daytime.js'
+import { bathDoor, bathEntryAt, bathExitPose } from '../world/bathentry.js'
 import { HOLE_ON_MAP as HOLE } from '../world/oilstory.js'
 import { PLAYER_HOME, homeEntryAt, homeLocalToWorld, playerHomeExitPose } from '../world/playerhome.js'
 
@@ -17,6 +18,7 @@ export const isDark = tod => daylight(tod).night >= .5
 export const START = {
   hem: playerHomeExitPose(),
   hal: { x: HOLE.x, z: HOLE.z + 4.5, yaw: PI },
+  simhall: bathExitPose(),
 }
 
 // ---------- by the hole ----------
@@ -25,11 +27,12 @@ export const SEEN = 26
 // the smokers, shoulder to shoulder in front of it (the refinery is to the north): { x, z, r }
 export const SMOKERS = [[-.86, .95], [.02, .7], [.88, 1.05]].map(([x, z]) => ({ x: HOLE.x + x, z: HOLE.z + z, r: .5 }))
 export const holeAt = (x, z) => ({ near: hypot(x - HOLE.x, z - HOLE.z) < 3.4 && z > HOLE.z - 1, enter: Math.abs(x - HOLE.x) < HOLE.w / 2 + .1 && z < HOLE.z + .35 && z > HOLE.z - 2 })
+const POOL_DOOR = (([x, z]) => ({ x, z }))(bathDoor())
 export const homeAt = [homeLocalToWorld(PLAYER_HOME.door.u, PLAYER_HOME.door.v), 12]
 
 // The player's time out there. tod: the hour it starts at; seen: whether the men have been seen before; job: whether the
-// editor's mail has come, so the hole is there to be used
-export function createOuting({ tod = START_T, seen = false, job = true } = {}) {
+// editor's mail has come, so the hole is there to be used; swim: on the way to a morning swim instead (swim.js)
+export function createOuting({ tod = START_T, seen = false, job = true, swim = false } = {}) {
   let was = null, film = null, dark = isDark(tod) || tod >= NIGHT_T
   const o = {
     get tod() { return tod }, get seen() { return seen }, get dark() { return dark }, get film() { return film },
@@ -55,10 +58,14 @@ export function createOuting({ tod = START_T, seen = false, job = true } = {}) {
     // the ways in from there (as fpplaces.js placeAt)
     placeAt(x, z) {
       if (hypot(x - homeAt[0][0], z - homeAt[0][1]) < homeAt[1]) { const e = homeEntryAt(x, z); return e.near || e.enter ? { id: 'home', near: e.near, enter: e.enter } : null }
+      const b = swim ? bathEntryAt(x, z) : null
+      if (b && (b.near || b.enter)) return { id: 'simmaren', ...b }
       const h = dark && job ? holeAt(x, z) : null
       return h && (h.near || h.enter) ? { id: 'raffinaderi', ...h } : null
     },
-    get goal() { return !job ? '' : dark ? 'Gå in genom hålet i staketet' : seen ? 'Vakterna röker vid hålet. Kom tillbaka när det är mörkt' : 'Kör till Sköldvik och leta efter hålet i staketet vid gamla delen' },
+    // where the arrow points, or null
+    get target() { return swim ? POOL_DOOR : job && (dark || !seen) ? HOLE : null },
+    get goal() { return swim ? 'Kör till Borgå simhall' : !job ? '' : dark ? 'Gå in genom hålet i staketet' : seen ? 'Vakterna röker vid hålet. Kom tillbaka när det är mörkt' : 'Kör till Sköldvik och leta efter hålet i staketet vid gamla delen' },
   }
   return o
 }
