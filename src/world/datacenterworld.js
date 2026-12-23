@@ -10,7 +10,7 @@ import { paintSheet } from '../assets/datacenter/art.js'
 import { artRect } from '../assets/datacenter/artlist.js'
 import { airMaterials, blackWater, buildAir, buildMotes, buildRoom, dcMaterials, depthFirst, geometryOf, liveScreen, roomLight, screenSky } from '../assets/datacenter/draw.js'
 import { dcPaintSteps, surfaceArrays } from '../assets/datacenter/surfaces.js'
-import { RES_STEPS } from './budget.js'
+import { FULL_RES } from './budget.js'
 import { CAR, PITCH, ROOMS } from './dcrooms.js'
 import { lightSteps, planBricks } from './dclight.js'
 import { MOOD, SPAWN, planSteps } from './dcplan.js'
@@ -257,8 +257,8 @@ export async function buildDatacenterWorld({ el, keys, lock = null, renderer = n
   return {
     scene, fov: DC_FOV, update, hear, interact, dispose, sitting: null, plan, lifts, me, trick: st,
     standUp: () => false,
-    // (nothing here follows the shadow map's steps: its shadow is drawn once a room. Only the resolution can give)
-    setQuality() {}, setBudget() {}, budgetSteps: RES_STEPS,
+    // (its shadow is drawn once a room, so the shadow map's steps bring nothing, and its resolution is never lowered)
+    setQuality() {}, setBudget() {}, budgetSteps: FULL_RES,
     look(x, z, yaw = me.yaw, pitch = me.pitch, y = me.y) { const room = roomAt(x, z, y) ?? me.room; Object.assign(me, { x, z, y, yaw, pitch, room }); const f = G.floor(room, x, z, y, 1.6); if (f > -Infinity) me.y = f; st.found = true; look.room = ''; arrive() },
     state: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, sitting: null, room: plan.rooms[me.room].name }),
   }
