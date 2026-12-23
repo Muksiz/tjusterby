@@ -92,8 +92,8 @@ export function buildRoom(r, kit, M, geos) {
   for (const [name, all] of Object.entries(r.put)) {
     const [model, tag] = name.split('@'), cells = new Map(), src = kit.models.get(model)
     // contact shadows are always poured: they lie flat, and are drawn in one go
-    if (src.buf.blob) for (const it of all) { const k = `blob|${Math.floor(it.m[3] / CELL)},${Math.floor(it.m[11] / CELL)}`; let b = poured.get(k); if (!b) poured.set(k, b = new Buf(256)); pour(b, src.buf.blob, it) }
-    for (const it of all) { const k = tag ? tag : `${Math.floor(it.m[3] / CELL)},${Math.floor(it.m[11] / CELL)}`; let l = cells.get(k); if (!l) cells.set(k, l = []); l.push(it) }
+    if (src.buf.blob) for (const it of all) { const k = `blob|${Math.floor(it.m[3] / CELL)},${Math.floor(it.m[7] / CELL)},${Math.floor(it.m[11] / CELL)}`; let b = poured.get(k); if (!b) poured.set(k, b = new Buf(256)); pour(b, src.buf.blob, it) }
+    for (const it of all) { const k = tag ? tag : `${Math.floor(it.m[3] / CELL)},${Math.floor(it.m[7] / CELL)},${Math.floor(it.m[11] / CELL)}`; let l = cells.get(k); if (!l) cells.set(k, l = []); l.push(it) }
     for (const [k, items] of cells) for (const list of Object.keys(src.buf)) {
       if (list === 'blob') continue
       if (!tag && !SWAY[model] && src.buf[list].m / 3 * items.length < POUR) { const q = `${list}|${k}`; let b = poured.get(q); if (!b) poured.set(q, b = new Buf(1024)); for (const it of items) pour(b, src.buf[list], it); continue }
@@ -185,4 +185,4 @@ export function blackWater(M) {
   return m
 }
 // a screen that shows a picture taken in the place itself
-export function liveScreen(map, M) { const m = new THREE.MeshBasicNodeMaterial({ fog: false }), line = sin(uv().y.mul(340)).mul(.06).add(.94), n = hash(floor(uv().mul(vec2(160, 100))).dot(vec2(1, 160)).add(floor(M.clock.mul(12)).mul(7))).mul(.09); m.colorNode = texture(map, uv()).rgb.mul(vec3(.8, 1, .95)).mul(1.5).mul(line).add(n); return m }
+export function liveScreen(map, M) { const m = new THREE.MeshBasicNodeMaterial({ fog: false }), line = sin(uv().y.mul(340)).mul(.06).add(.94), n = hash(floor(uv().mul(vec2(160, 100))).dot(vec2(1, 160)).add(floor(M.clock.mul(12)).mul(7))).mul(.022); m.colorNode = texture(map, vec2(uv().x, uv().y.oneMinus())).rgb.mul(vec3(.8, 1, .95)).mul(3).mul(line).add(n); return m }

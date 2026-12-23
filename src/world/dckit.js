@@ -85,7 +85,7 @@ export function createKit() {
     fine(fn) { const was = list; list = 'fine'; fn(K); list = was },
     glass(fn) { const was = list; list = 'glass'; fn(K); list = was },
     // a thing made once and set down many times: model(name, fn), then put(name, x, y, z, { ry, s, tint })
-    model(name, fn) { const was = [model, M, list]; model = { buf: {}, solids: [], floors: [], lamps: [] }; M = ID; list = 'solid'; fn(K); models.set(name, model); [model, M, list] = was },
+    model(name, fn) { if (models.has(name)) throw new Error(`two models ${name}`); const was = [model, M, list]; model = { buf: {}, solids: [], floors: [], lamps: [] }; M = ID; list = 'solid'; fn(K); models.set(name, model); [model, M, list] = was },
     put(name, x, y, z, o = {}) {
       const m = models.get(name)
       if (!m) throw new Error(`no model ${name}`)
@@ -133,8 +133,8 @@ export function createKit() {
       return K
     },
     // a box standing on y, middle at (x, z)
-    box(x, y, z, w, h, d, p, { solid = false, art = null, face = 'z+', bottom = true, dark = true } = {}) {
-      const x0 = x - w / 2, x1 = x + w / 2, y1 = y + h, z0 = z - d / 2, z1 = z + d / 2, q = (id, P, n) => K.quad(P, n, p, art && face.includes(id) ? art : null)
+    box(x, y, z, w, h, d, p, { solid = false, art = null, face = 'z+', bottom = true, dark = true, only = null } = {}) {
+      const x0 = x - w / 2, x1 = x + w / 2, y1 = y + h, z0 = z - d / 2, z1 = z + d / 2, q = (id, P, n) => { if (!only || only.includes(id)) K.quad(P, n, p, art && face.includes(id) ? art : null) }
       q('z+', [[x0, y, z1], [x1, y, z1], [x1, y1, z1], [x0, y1, z1]], [0, 0, 1]); q('z-', [[x1, y, z0], [x0, y, z0], [x0, y1, z0], [x1, y1, z0]], [0, 0, -1])
       q('x+', [[x1, y, z1], [x1, y, z0], [x1, y1, z0], [x1, y1, z1]], [1, 0, 0]); q('x-', [[x0, y, z0], [x0, y, z1], [x0, y1, z1], [x0, y1, z0]], [-1, 0, 0])
       q('y+', [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], [0, 1, 0]); if (bottom) q('y-', [[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]], [0, -1, 0])

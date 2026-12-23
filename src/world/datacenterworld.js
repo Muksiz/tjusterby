@@ -66,7 +66,7 @@ export async function buildDatacenterWorld({ el, keys, lock = null, renderer = n
   // ---------- what moves, or shows something ----------
   const G = createGround(plan), lifts = createLifts(plan, G), movers = createMovers(plan, G), rackOf = movers.all.map((_, n) => R.hall.moving[`m${n}`])
   const marks = id => plan.rooms[id].marks, say = display(160, 54), queue = display(512, 128)
-  for (const p of lifts.stops) { const t = marks(p.s.id).tal; flat(p.s.id, t.w, t.h, say.mat, t); p.leaves = [-1, 1].map(s => { const g = mover('dorrblad', p.s.room); g.rotation.y = p.s.ry; g.userData.side = s; g.userData.open = -1; return g }) }
+  for (const p of lifts.stops) { const t = marks(p.s.id).tal; flat(p.s.id, t.w, t.h, say.mat, t); p.leaves = [-1, 1, -1, 1].map((s, i) => { const g = mover('dorrblad', i < 2 ? p.s.room : p.s.id); g.rotation.y = p.s.ry; g.userData.side = s; g.userData.open = -1; g.userData.car = i > 1; return g }) }
   const setLeaves = p => { for (const g of p.leaves) { if (g.userData.open === p.open) continue; g.userData.open = p.open; const u = g.userData.side * (.325 + p.open * p.open * (3 - 2 * p.open) * .64), v = CAR.r + CAR.gap * .5, s = Math.sin(p.s.ry), c = Math.cos(p.s.ry); g.position.set(p.s.x + u * c + v * s, p.s.y, p.s.z - u * s + v * c) } }
   flat('vant', marks('vant').ko.w, marks('vant').ko.h, queue.mat, marks('vant').ko)
   const skyOf = (id, evening) => { const [x0, x1, z0, z1] = ROOMS[id].box, m = flat(id, x1 - x0, z1 - z0, screenSky(M, sheet, artRect('signal'), { evening }), { x: (x0 + x1) / 2, y: ROOMS[id].y + ROOMS[id].h - .02, z: (z0 + z1) / 2, rx: Math.PI / 2 }); m.name = `${id} sky` }
@@ -133,6 +133,8 @@ export async function buildDatacenterWorld({ el, keys, lock = null, renderer = n
       if (!on) continue
       for (const m of q.meshes) { const s = m.boundingSphere ?? m.geometry.boundingSphere; m.visible = eye.distanceTo(s.center) - s.radius < (q.small.includes(m) ? small : far) }
     }
+    // (a lift's doors belong to the room outside; the car has a pair of its own for when that isn't drawn)
+    for (const p of lifts.stops) for (const g of p.leaves) if (g.userData.car) g.visible = !seen.has(p.s.room)
     // (the chairs that have turned round)
     for (const m of R.vant.moving.fram) m.visible &&= !turned
     for (const m of R.vant.moving.bak) m.visible &&= turned

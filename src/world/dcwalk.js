@@ -85,6 +85,8 @@ function enter(plan, me) {
 // The rooms one sees from the eye: through the way out of the room, as large as it is on the screen (m: the camera's
 // projection × view, column by column), and through that room's in turn. open(link): whether a lift's doors are
 const win = [0, 0, 0, 0]
+// (from the shaft, the doors of the levels above and below are dark: a sliver of a room is not worth drawing it)
+const DEEP = 9
 function opening({ box: [x0, x1, z0, z1], y, h }, m, e) {
   if (e.x > x0 - .7 && e.x < x1 + .7 && e.z > z0 - .7 && e.z < z1 + .7 && e.y > y - .5 && e.y < y + h + .5) { win[0] = win[2] = -1; win[1] = win[3] = 1; return true }
   let a = 9, b = -9, c = 9, d = -9, front = 0
@@ -107,7 +109,7 @@ export function roomsSeen(plan, room, e, m, open = () => true, seen = new Set(),
     if (deep < 5) for (const l of plan.links[id] ?? []) {
       if (path.includes(l.to)) continue
       if (l.free) { seen.add(l.to); if (id !== room && plan.rooms[id].car) look(l.to, a, b, c, d, deep + 1); if (id === room && plan.rooms[id].car && open(l)) look(l.to, a, b, c, d, deep + 1); continue }
-      if (!open(l) || Math.hypot((l.box[0] + l.box[1]) / 2 - e.x, (l.box[2] + l.box[3]) / 2 - e.z) > far || !opening(l, m, e)) continue
+      if (!open(l) || Math.hypot((l.box[0] + l.box[1]) / 2 - e.x, (l.box[2] + l.box[3]) / 2 - e.z) > far || Math.abs(l.y - e.y) > DEEP || !opening(l, m, e)) continue
       const p = Math.max(a, win[0]), q = Math.min(b, win[1]), r = Math.max(c, win[2]), s = Math.min(d, win[3])
       if (p < q && r < s) look(l.to, p, q, r, s, deep + 1)
     }

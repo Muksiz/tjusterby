@@ -6,7 +6,7 @@ import { ODD, OSIZE } from './odd.js'
 import { SIZE } from './props.js'
 
 const OFFICE = ['monstera', 'vantstol', 'vattenautomat', 'arkivskap', 'fikus', 'skrivare', 'hylla', 'kaffehorna', 'papperskorg', 'yucca', 'vantstol1', 'kladhangare', 'brandslackare', 'dokument', 'kartonger', 'golvlampa']
-const SHOP = ['kartonger', 'brandslackare', 'kabelvinda', 'verktyg', 'vattenflaskor', 'pall', 'stadvagn', 'kon', 'vantstol1', 'flakt', 'halka', 'hink', 'skap', 'visnad']
+const SHOP = ['kartonger', 'brandslackare', 'kabelvinda', 'verktyg', 'vattenflaskor', 'pall', 'stadvagn', 'kon', 'vantstol1', 'bordsflakt', 'halka', 'hink', 'skap', 'visnad']
 // along: what stands along the walls, a gap of so many metres between; corners: what is in a maze's cells, and how often;
 // hung: what is on the walls; roof: what is on the ceiling; at: [thing, x, z, turned] set out by hand; wait: where the chair is
 export const DRESS = {
