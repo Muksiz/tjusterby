@@ -42,7 +42,7 @@ export function laneMaterial() {
 // lanes: lanes.js laneList; height(x, z): the ground as drawn; asphalt(): on(x, z), whether a road's or
 // a junction's asphalt is there as they are now (no lane drawn over it: it ends at the edge)
 // (on.paved(x, z): whether the road nearest there has asphalt; every one does where it says nothing)
-// drawn(l): a lane as it is drawn (roadends.js runUnder); as it is, when not given
+// drawn(lanes): the lanes as they are drawn (roadends.js drawnLanes); as they are, when not given
 export function buildLanes(scene, lanes, { height, asphalt, drawn = l => l }) {
   const isPaved = on => on.paved ?? (() => true)
   const group = new THREE.Group()
@@ -76,13 +76,13 @@ export function buildLanes(scene, lanes, { height, asphalt, drawn = l => l }) {
     squares.push({ key, m, g, made, idx, lift, under })
   }
   const at0 = asphalt()
-  for (const [key, list] of squaresOf(lanes.map(drawn))) make(key, list, at0)
+  for (const [key, list] of squaresOf(drawn(lanes))) make(key, list, at0)
   scene.add(group)
   return {
     group,
     // the lanes changed themselves (the map editor): the squares keys (as squaresOf names them) built again
     redraw(keys) {
-      const on = asphalt(), now = squaresOf(lanes.map(drawn))
+      const on = asphalt(), now = squaresOf(drawn(lanes))
       for (let i = squares.length - 1; i >= 0; i--) if (keys.has(squares[i].key)) { group.remove(squares[i].m); squares[i].g.dispose(); squares.splice(i, 1) }
       for (const key of keys) if (now.has(key)) make(key, now.get(key), on)
     },

@@ -161,6 +161,8 @@ export function offRoads(idx, under, out) {
 export const FEATHER = 4
 export function feather({ runs }, under, paved, pos, out) {
   out.fill(1)
+  // (one on the road itself, beside a side of the lane still off it where it meets the road at a slant, is all asphalt)
+  for (let v = 0; v < under.length; v++) if (under[v] && paved(pos[v * 3], pos[v * 3 + 2])) out[v] = 0
   for (const { base, n, s } of runs) for (let j = 0; j < n; j++) for (let i = 1; i < s.length; i++) {
     const a = base + (i - 1) * n + j, b = a + n
     if (under[a] === under[b]) continue
