@@ -79,7 +79,9 @@ function clear(P, h, g, near) {
 }
 
 const count = { curved: 0, line: 0, barn: 0, loose: 0 }, gone = new Set(), done = new Map()
-const drives = lanes.filter(l => file.includes(l) && !byHand.has(l) && (l.kind === KIND.infart || l.kind === KIND.uppfart) && !l.pts.some(inTown))
+// (one the straightened roads left without its road stays: roadclear.js strandedLanes hides it, and its house goes by it)
+const cutOff = new Set(M.stranded.map(l => JSON.stringify(l.pts)))
+const drives = lanes.filter(l => file.includes(l) && !byHand.has(l) && !cutOff.has(JSON.stringify(l.pts)) && (l.kind === KIND.infart || l.kind === KIND.uppfart) && !l.pts.some(inTown))
 const old = new Map(drives.map(l => [l, l.pts.map(p => [...p])]))
 function layAll() {
   const near = buildings()
