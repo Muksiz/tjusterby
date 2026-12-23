@@ -131,7 +131,7 @@ function cabinet(S) {
 // quarter round every time (first: the side the lowest is on, 0 +x, 1 +z, 2 -x, 3 -z). bridges: { ring index: [quarters] }
 // where a catwalk comes in. top: what it ends in
 export const GALLERY = 1.4
-export function column(S, { h, r, r1 = r, rings, first = 0, turn = 1, bridges = {}, p = C.alu, lamp = 'sodium', top = 'dome', bands = null, ladder = true, wide = GALLERY }) {
+export function column(S, { h, r, r1 = r, rings, first = 0, turn = 1, bridges = {}, p = C.alu, lamp = 'sodium', top = 'dome', bands = null, ladder = true, foot = true, wide = GALLERY }) {
   const at = y => r + (r1 - r) * Math.min(1, y / h), seg = r > 2 ? 24 : 18
   const profile = [[r * 1.12, 0], [r * 1.12, .5], [r, .5], [r1, h]]
   if (bands) { // (red and white rings, as what stands high is marked for aircraft)
@@ -144,10 +144,10 @@ export function column(S, { h, r, r1 = r, rings, first = 0, turn = 1, bridges = 
   { const cuts = [0, ...rings, h]; for (let k = 1; k < cuts.length; k++) S.post(0, 0, at(cuts[k - 1]) + .03, cuts[k - 1], cuts[k]) }
   rings.forEach((y, k) => {
     const R = at(y) + wide, q = (first + k * turn + 40) % 4, below = k ? rings[k - 1] : 0, next = k < rings.length - 1 ? (first + (k + 1) * turn + 40) % 4 : null
-    const gaps = [...(ladder ? [q] : []), ...(next !== null && ladder ? [next] : []), ...(bridges[k] ?? [])].map(g => g * Math.PI / 2)
+    const gaps = [...(ladder && (k || foot) ? [q] : []), ...(next !== null && ladder ? [next] : []), ...(bridges[k] ?? [])].map(g => g * Math.PI / 2)
     S.gallery(0, 0, at(y) - .02, R, y, { gaps, seg: r > 1.6 ? 20 : 16 })
     const u = [1, 0, -1, 0][q], w = [0, 1, 0, -1][q]
-    if (ladder) {
+    if (ladder && (k || foot)) {
       S.ladder(u * (R + .5), w * (R + .5), -u, -w, below, y)
       // (the pad on the gallery below that the ladder stands on)
       if (k) {
@@ -362,9 +362,10 @@ export function chimney(S, h, r, bands) {
 }
 export const FLARE_TOP = 78
 // the flare: a riser in a lattice tower, climbed to a gallery not far under the fire
-export function flareTower(S) {
+// foot: with the ladder up to its first ring from the ground
+export function flareTower(S, { foot = true } = {}) {
   const h = 62, half = y => 7.5 + (3.7 - 7.5) * y / h, rings = [9.5, 19, 28.5, 38, 47.5, 57]
-  column(S, { h: FLARE_TOP - 3, r: .8, rings, first: 0, turn: 2, p: C.steel, top: 'stack', wide: 1.7 })
+  column(S, { h: FLARE_TOP - 3, r: .8, rings, first: 0, turn: 2, p: C.steel, top: 'stack', foot, wide: 1.7 })
   S.lathe(0, FLARE_TOP - 3, 0, [[.8, 0], [1.3, .6], [1.3, 2.6], [1.1, 3]], C.soot, { seg: 14 })
   const N = 8
   for (let k = 0; k < N; k++) {

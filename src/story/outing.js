@@ -8,7 +8,7 @@ export function openOuting({ box, S, at, dev, progress, tell }) {
   el.src = `index.html?${q}`; el.title = 'Ute i Tjusterby'; el.allow = 'autoplay; fullscreen'
   return new Promise((done, fail) => {
     let quiet = 0
-    const wait = () => { clearTimeout(quiet); quiet = setTimeout(() => { place.dispose(); fail(new Error('the map did not load')) }, 90e3) }
+    const wait = () => { clearTimeout(quiet); quiet = setTimeout(() => { place.dispose(); fail(new Error('the map did not load')) }, 180e3) }
     const hear = e => {
       if (e.source !== el.contentWindow || e.origin !== location.origin || !e.data?.ute) return
       const m = e.data

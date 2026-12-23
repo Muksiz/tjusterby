@@ -102,7 +102,7 @@ export function filmAt(t, car, ground, reduce = false) {
     const q = near ? between(above(), orbit(), ease(k(SHOTS.plant - 4.5, SHOTS.plant + 3.5))) : shot === 'car' ? above() : orbit()
     return { shot, ...q }
   }
-  if (shot === 'fox') { const u = k(SHOTS.fox, SHOTS.village), y = ground(FOX.x, FOX.z), a = mix(.5, .05, ease(u)), r = mix(3.6, 2, ease(u)); return { shot, eye: [FOX.x + sin(a) * r, y + mix(1.15, .7, ease(u)), FOX.z + cos(a) * r], target: [FOX.x, y + .28, FOX.z] } }
+  if (shot === 'fox') { const u = k(SHOTS.fox, SHOTS.village), y = ground(FOX.x, FOX.z), a = mix(.5, .05, ease(u)), r = mix(2.9, 1.7, ease(u)); return { shot, eye: [FOX.x + sin(a) * r, y + mix(.8, .6, ease(u)), FOX.z + cos(a) * r], target: [FOX.x, y + .28, FOX.z] } }
   if (shot === 'village') { const u = k(SHOTS.village, SHOTS.back); return { shot, ...round(VILLAGE, ground(VILLAGE.x, VILLAGE.z), mix(-.55, .55, u), mix(210, 170, u), mix(52, 38, u), mix(34, 44, ease(u))) } }
   const u = 1 - ease(k(SHOTS.back, FILM))
   return { shot, ...over(car, 3.2 + 90 * u, 9 + 14 * u, .4 * u) }

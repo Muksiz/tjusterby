@@ -77,7 +77,8 @@ export const CELL = 6
 // (see-through steel floors and mesh)
 // lift(x, z): how much higher the ground lies there (oilground.js): everything is raised by it where it stands, floors and
 // pipes over a slope bending with it. Heights given to the calls below are over that ground
-export function createSite({ lift = null } = {}) {
+// deep: it lies under the ground, so the undersides of what stands low are seen too
+export function createSite({ lift = null, deep = false } = {}) {
   const L = lift && { f: lift }, up = (x, z) => L ? L.f(x, z) : 0, openings = []
   const chunks = new Map(), decks = [], ramps = [], helixes = [], solids = [], ladders = [], lamps = [], steams = [], spots = [], signs = [], flames = [], plants = [], fans = [], olds = [], panes = [], screens = [], people = []
   let ch = null, ox = 0, oy = 0, oz = 0, q = 0, old = 0, trim = PAINT.steel
@@ -127,7 +128,7 @@ export function createSite({ lift = null } = {}) {
       face(1, 0, 0, [x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1])
       face(-1, 0, 0, [x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0])
       face(0, 1, 0, [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0])
-      if (y0 > .3) face(0, -1, 0, [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1])
+      if (y0 > .3 || deep) face(0, -1, 0, [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1])
       if (solid) S.wall(x, z, w, d, y, y + h)
       return S
     },

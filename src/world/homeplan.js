@@ -53,6 +53,8 @@ export const HOME_LAYOUT = {
   desk: { x: -1.02, z: -4.3, w: 1.5, d: .62, top: .74, screen: { x: -1.1, y: 1.3, w: .608, h: .38 } },
   // (only in the story: the swimming bag by the front door)
   bag: { x: .3, z: 5 },
+  // (and the wardrobe between the bed and the stove, its doors towards the room)
+  wardrobe: { x: 3.62, z: -2.2, w: 1.12, d: .56, h: 1.62 },
   exitZ: 10.6,
 }
 
@@ -78,6 +80,7 @@ export const HOME_INTERACTABLES = [
   { id: 'jacuzzi', x: HOME_LAYOUT.spa.tub.x, z: HOME_LAYOUT.spa.tub.z, r: 2.4, label: 'Kliv i jacuzzin' },
   { id: 'bag', x: HOME_LAYOUT.bag.x, z: HOME_LAYOUT.bag.z, r: 1.5, label: 'Ta badväskan' },
   { id: 'computer', x: HOME_LAYOUT.desk.x, z: HOME_LAYOUT.desk.z, r: 1.7, aim: true, label: 'Sätt dig vid datorn' },
+  { id: 'wardrobe', x: HOME_LAYOUT.wardrobe.x - .3, z: HOME_LAYOUT.wardrobe.z, r: 1.7, aim: true, label: ['Öppna garderoben', 'Stäng garderoben'] },
   ...HOME_LAYOUT.beanbags.map(b => ({ id: 'beanbag', x: b.x, z: b.z, r: 1.15, loft: true, bag: b, label: 'Sjunk ner i sittsäcken' })),
 ]
 
@@ -242,12 +245,12 @@ function buildLoftSolids() {
 }
 
 // What the walker meets: the rooms' and the garden's solids, the loft's, and the doors, each shut (0) or open (1)
-// (desk: the story's computer desk stands there)
-export function createHomeEnv({ desk = false } = {}) {
+// (desk, wardrobe: the story's computer desk and wardrobe stand there)
+export function createHomeEnv({ desk = false, wardrobe = false } = {}) {
   const { doors, benches, sauna } = HOME_LAYOUT
   const one = (x0, x1, z0, z1) => solidGrid([{ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, a: 0 }], 6)
   return {
-    solids: solidGrid([...buildHomeSolids(), ...(desk ? [{ x: HOME_LAYOUT.desk.x + .1, z: HOME_LAYOUT.desk.z, w: HOME_LAYOUT.desk.d + .2, d: HOME_LAYOUT.desk.w, a: 0 }] : [])], 6),
+    solids: solidGrid([...buildHomeSolids(), ...(desk ? [{ x: HOME_LAYOUT.desk.x + .1, z: HOME_LAYOUT.desk.z, w: HOME_LAYOUT.desk.d + .2, d: HOME_LAYOUT.desk.w, a: 0 }] : []), ...(wardrobe ? [{ x: HOME_LAYOUT.wardrobe.x, z: HOME_LAYOUT.wardrobe.z, w: HOME_LAYOUT.wardrobe.d, d: HOME_LAYOUT.wardrobe.w, a: 0 }] : [])], 6),
     upstairs: solidGrid(buildLoftSolids(), 6),
     doors: Object.fromEntries(Object.entries(doors).map(([k, d]) => [k, { open: true, leaf: one(d.x0, d.x1, d.z - .04, d.z + .04) }])),
     benches: benches.map(b => ({ top: b.top, front: one(sauna.x0, sauna.x1 - .14, b.z0, b.z1) })),

@@ -22,6 +22,7 @@ import { daylight } from '../world/sky.js'
 import { createComputer, drawScreen } from './computer.js'
 import { showScenes, dropScenes } from '../entry.js'
 import '../entry.css'
+import { bookOf } from './side.js'
 import { LINES, createNaste } from './naste.js'
 import { PLACES } from './places.js'
 import { createSwimHud } from './swimhud.js'
@@ -49,23 +50,29 @@ function hud(st) {
 let lineFor = 0, noteFor = 0
 function line([who, said], secs = 7) { text($('#who'), who); text($('#said'), said); $('#line').hidden = false; clearTimeout(lineFor); lineFor = setTimeout(() => { $('#line').hidden = true }, secs * 1000) }
 function note(c) { text($('#notet'), c.title); text($('#noteb'), c.text); $('#note').hidden = false; clearTimeout(noteFor); noteFor = setTimeout(closeNote, 14e3) }
-function closeNote() { if ($('#note').hidden) return false; clearTimeout(noteFor); $('#note').hidden = true; for (const l of queued.splice(0)) line(l); return true }
+// a paper of the refinery's (papers.js), to be read as long as one likes
+let onClosed = null, papers = null
+async function paper(what) { papers ??= await import('./papers.js'); papers.drawPaper($('#paperc'), what); $('#paperc').setAttribute('aria-label', [what.head, ...what.body ?? []].join('. ')); $('#paper').hidden = false }
+function meter(m) { const e = $('#meter'); e.hidden = !m; if (!m) return; text($('#metert'), m.text); $('#meterk').style.scale = `${m.k ?? 0} 1`; e.classList.toggle('low', !!m.low) }
+// the notebook: what there is to do besides the mission
+function book(on = $('#book').hidden) { const list = on ? bookOf(S.missions.naste.side) : []; $('#book').hidden = !on; if (on) $('#bookl').replaceChildren(...(list.length ? list : [{ title: 'Tom', text: 'Det finns mer än Eagle S här inne. Se dig omkring.' }]).map(b => { const li = document.createElement('li'), t = document.createElement('b'), p = document.createElement('span'); t.textContent = b.title; p.textContent = b.text; li.classList.toggle('done', !!b.done); li.append(t, p); return li })) }
+function closeNote() { if (!$('#paper').hidden) { $('#paper').hidden = true; const f = onClosed; onClosed = null; f?.(); return true } if (!$('#book').hidden) { book(false); return true } if ($('#note').hidden) return false; clearTimeout(noteFor); $('#note').hidden = true; for (const l of queued.splice(0)) line(l); return true }
 const queued = []
 // (out on the map the frame says it, with the way there and how far: outing.js)
 let out = null, film = false
 const goal = () => {
-  const ute = switcher.id === 'ute', g = ute ? film ? '' : out?.goal : switcher.id === 'raffinaderi' ? naste?.goal : switcher.id === 'simmaren' ? swim?.goal : ''
+  const ute = switcher.id === 'ute', g = ute ? film ? '' : out?.goal : switcher.id === 'raffinaderi' && !nasteWorld?.cult.dark && !nasteWorld?.cult.kneeling ? naste?.goal : switcher.id === 'simmaren' ? swim?.goal : ''
   text($('#goalt'), g ?? ''); $('#goal').hidden = !g
   // (shut in, there is no going back to the car)
-  if (switcher.id === 'raffinaderi') $('#away').hidden = naste?.step === 'lager'
+  if (switcher.id === 'raffinaderi') { $('#away').hidden = !!nasteWorld?.shutIn; $('#shoot').hidden = !!nasteWorld?.cult.kneeling }
   const far = ute && out?.away > 40
   $('#way').hidden = !far
   if (far) { $('#wayi').style.rotate = `${out.turn}rad`; text($('#wayt'), out.away < 950 ? `${Math.round(out.away / 10) * 10} m` : `${(out.away / 1000).toFixed(1).replace('.', ',')} km`) }
 }
-function clearHud() { swimHud.show(false); hud(null); $('#line').hidden = $('#note').hidden = $('#goal').hidden = $('#away').hidden = $('#shoot').hidden = true; queued.length = 0; clearTimeout(lineFor); clearTimeout(noteFor) }
+function clearHud() { swimHud.show(false); hud(null); $('#line').hidden = $('#note').hidden = $('#goal').hidden = $('#away').hidden = $('#shoot').hidden = $('#bookb').hidden = $('#paper').hidden = $('#book').hidden = $('#meter').hidden = true; onClosed = null; $('#black').style.opacity = 0; zoomed = false; queued.length = 0; clearTimeout(lineFor); clearTimeout(noteFor) }
 
 // ---------- the renderer ----------
-let renderer, camera, el, lock, budget = null, swim = null, res = 1, clock = 0, last = 0, naste = null, nasteWorld = null, shot = null, settling = null, frames = 0, busy = false
+let renderer, camera, el, lock, budget = null, swim = null, res = 1, clock = 0, last = 0, naste = null, nasteWorld = null, shot = null, settling = null, frames = 0, busy = false, zoomed = false
 const keys = createKeys()
 const size = () => { const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio || 1, quality === 'high' ? 2 : 1) * res); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix() }
 const WEATHER = { mode: 'partly', cloud: .3, rain: 0, wet: 0, flash: 0, thunder: 0, mist: 0, snow: 0 }
@@ -82,19 +89,19 @@ const switcher = createPlaceSwitch(PLACES, {
   async build(id) {
     clearHud()
     const make = await PLACES[id].load(), common = { el, keys, lock, renderer, quality, reduce, winter: false, progress: t => text($('#veilt'), t), onState: hud, onSound: (...a) => sfx(...a) }
-    if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: { ...homeArt(prefs.homeArt), prints: [] }, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown }, bag: S.missions.naste.done ? { onTake: takeBag } : null, onExit: () => { S.missions.simmaren.out = false; leaveFor('ute') } })
+    if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: { ...homeArt(prefs.homeArt), prints: [] }, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown }, bag: S.missions.naste.done ? { onTake: takeBag } : null, wardrobe: { robe: S.missions.naste.end === 'kna', onOpen() { if (this.robe) line(['Du', 'Den där är inte min. Den passar precis.'], 7) } }, wake: waking, onExit: () => { S.missions.simmaren.out = false; leaveFor('ute') } })
     if (id === 'ute') { film = false; out = null; await pc.turnOff(); pc.unload(); save(); return make({ box: $('#view'), S, at: outAt, dev: DEV, progress: p => text($('#veilt'), `${PLACES.ute.entering} ${Math.round(p * 100)} %`), tell: heardOutside }) }
     if (id === 'emsalo') return make({ ...common, skyMaps: skyMaps(), onExit: goHome })
     if (id === 'datacenter') return make({ ...common, onExit: goHome, onNote: note })
     if (id === 'simmaren') return make({ ...common, skyMaps: skyMaps(), mission: await buildSwim(), onExit: leaveSwim })
     S.tod = NIGHT_T
     naste = createNaste(S.missions.naste, {
-      onStep(step) { goal(); save(); if (step === 'done') { queued.push(['Välkommen till familjen', 'Fortsättning följer.']); setTimeout(closeQueued, 6000) } else if (LINES[step]) line(LINES[step], 6) },
+      onStep(step) { goal(); save(); if (LINES[step]) line(LINES[step], 6) },
       onPhoto(what) { goal(); save(); if (LINES[what]) line(LINES[what], 6) },
     })
     naste.begin(); save()
     nasteWorld = null
-    return make({ ...common, naste, onExit: () => {}, hooks: { ready: w => nasteWorld = w, line, goal, photo: id => { shot = { id } }, out: () => leaveFor('ute', 'hal') } })
+    return make({ ...common, naste, onExit: () => {}, hooks: { ready: w => nasteWorld = w, line, goal, photo: (id, dark) => { shot = { id, dark } }, save, paper, meter, after: f => { onClosed = f }, dust: (c, ms, k = .75) => { const f = $('#flash'); f.style.background = c; f.animate([{ opacity: reduce ? k * .5 : k }, { opacity: 0 }], { duration: ms, easing: 'ease-in-out' }).finished.finally(() => { f.style.background = '' }) }, black: k => { $('#black').style.opacity = k }, out: how => { naste.leave(); after = how; leaveFor('ute', 'hal') }, wake: wakeAtHome } })
   },
   async prepare(p) {
     if (p.frame) return
@@ -104,14 +111,13 @@ const switcher = createPlaceSwitch(PLACES, {
     try { await renderer.compileAsync(p.scene, camera) } catch { /* compiled when it is first drawn */ }
     for (const o of hidden) o.frustumCulled = true
   },
-  show(p, id) { $('#away').hidden = id === 'home'; text($('#away'), id === 'raffinaderi' ? 'Till bilen' : 'Åk hem'); $('#shoot').hidden = id !== 'raffinaderi'; swimHud.show(id === 'simmaren') },
+  show(p, id) { $('#away').hidden = id === 'home'; text($('#away'), id === 'raffinaderi' ? 'Till bilen' : 'Åk hem'); $('#shoot').hidden = $('#bookb').hidden = id !== 'raffinaderi'; swimHud.show(id === 'simmaren') },
   hide() { hud(null) },
   mapOn() {},
   // (a few frames drawn behind the veil)
   settle: () => switcher.place?.frame ? null : new Promise(done => { settling = { n: 4, done }; setTimeout(done, 2500) }),
   failed(err) { console.error(err); text($('#veilt'), ''); $('#fail').hidden = false },
 })
-const closeQueued = () => { for (const l of queued.splice(0)) line(l, 9) }
 let maps = null
 function skyMaps() {
   if (!maps) { const load = f => new THREE.TextureLoader().load(import.meta.env.BASE_URL + f); maps = { clouds: load('clouds.webp'), deck: load('clouds-deck.webp'), moonMap: load('moon.webp') }; maps.moonMap.colorSpace = THREE.SRGBColorSpace }
@@ -125,7 +131,7 @@ async function go(to) {
   const ok = await switcher.enter(to)
   if (ok) { const p = switcher.place; if (p.frame) { lock.want(false); p.focus() } else lock.want(true); goal() }
   if (ok && to === 'raffinaderi') line(LINES.in, 7)
-  if (ok && to === 'home' && S.missions.naste.done && !S.missions.simmaren.begun) line(['Du', 'Stel i hela kroppen efter natten. Badväskan står vid dörren.'], 9)
+  if (ok) arrived(to)
   busy = false
 }
 function sitDown(rect) { keys.clear(); lock.want(false); hud(null); pc.turnOn(rect) }
@@ -141,13 +147,30 @@ async function startMission(id) {
   leaveFor('ute')
 }
 const goHome = () => go('home')
+// how one came out of the refinery ('hal', 'mork'), said once one is out; and home after kneeling: in bed, the next morning
+let after = null, waking = false
+function wakeAtHome() { naste.leave(); S.tod = MORNING_T; waking = true; save(); return go('home').finally(() => { waking = false }) }
+const OVER = 'Välkommen till familjen · Uppdraget är klart'
+function arrived(to) {
+  const woke = to === 'home' && waking, news = woke && !S.missions.naste.told
+  if (to === 'ute' && after) {
+    if (after === 'mork') line(['Du', 'Utanför staketet. Jag minns inte att jag gick hit. Och på kameran finns bara mörker.'], 9)
+    if (S.missions.naste.done && !S.missions.naste.told) { S.missions.naste.told = true; save(); setTimeout(() => line([OVER, 'Redaktören får sina bilder.'], 9), after === 'mork' ? 9500 : 1200) }
+    after = null
+  }
+  if (to === 'home' && waking) { $('#black').animate([{ opacity: 1 }, { opacity: .55, offset: .4 }, { opacity: .8, offset: .55 }, { opacity: 0 }], { duration: reduce ? 1 : 4200, easing: 'ease-in-out' }); line(['Du', 'Morgon. Vilken dröm.'], 7); if (!S.missions.naste.told) { S.missions.naste.told = true; save(); setTimeout(() => line([OVER, 'Någon har städat här i natt.'], 9), 9000) } }
+  // (the way to the second mission, once the first one's last words are said)
+  if (to === 'home' && S.missions.naste.done && !S.missions.simmaren.begun) setTimeout(() => { if (switcher.id === 'home' && !busy && !pc.open) line(['Du', 'Stel i hela kroppen efter natten. Badväskan står vid dörren.'], 9) }, news ? 18500 : woke ? 8000 : 0)
+}
 
 // ---------- the morning swim (swim.js) ----------
 const swimHud = createSwimHud({ cleared: () => S.missions.simmaren.cleared, sfx })
 async function takeBag() {
   if (busy) return
+  // (woken up at home it is morning already)
+  const said = S.tod === MORNING_T ? 'Strax före sex…' : 'Nästa morgon, strax före sex…'
   S.missions.simmaren.out = true; S.tod = MORNING_T; save()
-  await cover('Nästa morgon, strax före sex…', 'ute')
+  await cover(said, 'ute')
   leaveFor('ute')
 }
 async function buildSwim() {
@@ -172,12 +195,13 @@ function heardOutside(m) {
   // (asked for while the veil is still going up, it is done after)
   if (m.go) { save(); const off = () => { if (busy) setTimeout(off, 100); else go(m.go) }; off() } else goal()
 }
-$('#away').addEventListener('click', e => { e.currentTarget.blur(); if (switcher.id === 'raffinaderi') leaveFor('ute', 'hal'); else goHome() })
+$('#away').addEventListener('click', e => { e.currentTarget.blur(); if (switcher.id === 'raffinaderi') { after = 'hal'; leaveFor('ute', 'hal') } else goHome() })
 const shoot = () => { if (switcher.id === 'raffinaderi' && !busy) nasteWorld?.shoot() }
 $('#shoot').addEventListener('click', e => { e.currentTarget.blur(); shoot() })
 $('#again').addEventListener('click', () => location.reload())
 $('#prompt').addEventListener('click', e => { e.currentTarget.blur(); switcher.place?.interact() })
-$('#note').addEventListener('click', closeNote)
+for (const id of ['#note', '#paper']) $(id).addEventListener('click', closeNote)
+$('#bookb').addEventListener('click', e => { e.currentTarget.blur(); book() })
 
 // ---------- a frame ----------
 function frame(now) {
@@ -187,17 +211,20 @@ function frame(now) {
   // (behind the computer's window there is nothing to see: the room waits)
   if (!p || p.frame || pc.open || api.paused) return
   clock += dt
+  // (the camera drawn in, and out again)
+  { const f = p.fov ?? 60, to = zoomed && switcher.id === 'raffinaderi' ? 20 : f; if (camera.fov !== to) camera.fov = Math.abs(camera.fov - to) < .05 ? to : camera.fov + (to - camera.fov) * (reduce ? 1 : Math.min(1, dt * 9)) }
   p.update(clock, dt, camera, conditions())
   // (api.noRender: scripts/look.js waiting, the place updating without being drawn)
   if (!api.noRender) { walkMatrices(p.scene); renderer.render(p.scene, camera); frames++ }
-  if (shot) { photo(shot.id); shot = null }
+  if (shot) { photo(shot.id, shot.dark); shot = null }
   if (settling && --settling.n <= 0) { settling.done(); settling = null }
   if (!HELD && budget.frame(gone * 1000, performance.now() - t0)) { const b = budget.settings; if (b.res !== res) { res = b.res; size() } p.setBudget?.(b) }
 }
 // the picture just drawn, small, for the article (id: null for one not worth keeping)
-function photo(id) {
+function photo(id, dark = false) {
   sfx('shutter')
-  if (!reduce) $('#flash').animate([{ opacity: .85 }, { opacity: 0 }], { duration: 380, easing: 'ease-out' })
+  // (down in the dark the flash is in the place itself)
+  if (!reduce && !dark) $('#flash').animate([{ opacity: .85 }, { opacity: 0 }], { duration: 380, easing: 'ease-out' })
   if (!id) return
   const c = document.createElement('canvas'), w = c.width = 384, h = c.height = 256, W = el.width, H = el.height, k = Math.min(W / w, H / h)
   c.getContext('2d').drawImage(el, (W - w * k) / 2, (H - h * k) / 2, w * k, h * k, 0, 0, w, h)
@@ -228,11 +255,15 @@ addEventListener('keydown', e => {
   if (!p || p.frame || pc.open || busy) return
   if (e.code === 'KeyP' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) shoot(); return }
   if (e.code === 'KeyE' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat && !closeNote() && !swimHud.asking) p.interact(); return }
+  if (e.code === 'KeyZ' && switcher.id === 'raffinaderi' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { zoomed = true; return }
+  if (e.code === 'KeyN' && switcher.id === 'raffinaderi' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { if (!e.repeat) book(); return }
   if (e.key === 'Escape') { if (!lock.escaping) { if (!closeNote()) p.standUp?.() } return }
   if (keys.legs(e, typing(e)) || keys.down(e, typing(e))) e.preventDefault()
 })
-addEventListener('keyup', e => keys.up(e))
-addEventListener('blur', () => keys.clear())
+addEventListener('keyup', e => { if (e.code === 'KeyZ') zoomed = false; keys.up(e) })
+addEventListener('blur', () => { zoomed = false; keys.clear() })
+addEventListener('mousedown', e => { if (e.button === 2 && switcher.id === 'raffinaderi') zoomed = true })
+addEventListener('mouseup', e => { if (e.button === 2) zoomed = false })
 // (the view isn't turned blind behind the veil, nor by the jump some browsers tell of as the mouse is captured)
 let caughtAt = -1e9
 document.addEventListener('pointerlockchange', () => { caughtAt = performance.now() })

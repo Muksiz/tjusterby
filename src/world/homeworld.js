@@ -19,6 +19,7 @@ import { buildHomeInterior } from '../assets/home/interior.js'
 import { buildHomeBackyard } from '../assets/home/backyard.js'
 import { buildDesk } from '../assets/home/desk.js'
 import { buildBag } from '../assets/home/bag.js'
+import { buildWardrobe } from '../assets/home/wardrobe.js'
 
 // (where E does something else once it is done: open or shut, up or down)
 const DOORS = { frontdoor: 'front', saunadoor: 'sauna' }
@@ -32,6 +33,7 @@ const SEATED = {
   swing: { prompt: 'Kliv av gungan', hint: '<b>Trädgårdsgunga</b> · W/S eller Mellanslag: ta fart · Musen: se dig omkring · E: kliv av · Esc: släpp musen, Esc igen: kliv av' },
   hammock: { prompt: 'Res dig ur hängmattan', hint: '<b>Hängmatta</b> · A/D: gunga försiktigt · Musen: se upp genom takfönstren · E: res dig · Esc: släpp musen, Esc igen: res dig' },
   beanbag: { prompt: 'Res dig ur sittsäcken', hint: '<b>Sittsäck</b> · Musen: se ut över stugan · E: res dig · Esc: släpp musen, Esc igen: res dig' },
+  bed: { prompt: 'Stig upp', hint: '<b>Sängen</b> · E: stig upp' },
   jacuzzi: { prompt: 'Kliv ur jacuzzin', hint: '<b>Jacuzzi</b> · Musen: se dig omkring · E: kliv ur · Esc: släpp musen, Esc igen: kliv ur' },
 }
 const EXIT = '← Gå ut till Tjusterby'
@@ -40,8 +42,8 @@ const EXIT = '← Gå ut till Tjusterby'
 // contract (fpplaces.js): { scene, fov, update, interact, standUp, sitting, hear, setQuality, setBudget, state, dispose }.
 // art: what hangs on the walls (homeart.js; setArt changes it), onCatalog(): its catalogue is to be opened;
 // computer (the story's, story/main.js): { draw(ctx, w, h): the picture on its screen, onOpen(rect): sat down at it, rect
-// where its screen is in the view, 0..1: { x, y, w, h } }; none: no desk; bag (the story's): { onTake() }, or none. onState: the HUD's { sitting, prompt, promptId, hint, exit }; onSound(name): a sound effect (main.js sfx)
-export async function buildHomeWorld({ el, keys, lock = null, renderer = null, skyMaps = null, surroundings = null, quality = 'high', reduce = false, winter = false, art: chosen = null, computer = null, bag = null, progress = () => {}, onExit, onCatalog, onState, onSound }) {
+// where its screen is in the view, 0..1: { x, y, w, h } }; none: no desk; bag (the story's): { onTake() }, or none. wardrobe (the story's): { robe: Näste's hangs in it, onOpen() }; wake: one wakes up in bed. onState: the HUD's { sitting, prompt, promptId, hint, exit }; onSound(name): a sound effect (main.js sfx)
+export async function buildHomeWorld({ el, keys, lock = null, renderer = null, skyMaps = null, surroundings = null, quality = 'high', reduce = false, winter = false, art: chosen = null, computer = null, bag = null, wardrobe: clothes = null, wake = false, progress = () => {}, onExit, onCatalog, onState, onSound }) {
   progress('Bygger huset och takfönstren…')
   await new Promise(r => requestAnimationFrame(r))
 
@@ -151,7 +153,9 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
   if (view) scene.add(view.group)
 
   // Pure simulation state
-  const env = createHomeEnv({ desk: !!desk })
+  const wardrobe = clothes && buildWardrobe(S, clothes)
+  if (wardrobe) scene.add(wardrobe.group)
+  const env = createHomeEnv({ desk: !!desk, wardrobe: !!wardrobe })
   const me = { ...HOME_SPAWN }
   const swing = createSwingState()
   const hammock = createHammockState()
@@ -161,7 +165,7 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
   let sitting = null // null | 'swing' | 'hammock' | 'beanbag' | 'jacuzzi'
   const seat = { x: 0, y: 0, z: 0 } // the eyes of whoever sits in a beanbag or the jacuzzi
   let blinds = false, tub = false // the blinds let down; the jacuzzi open (summer)
-  const aim = { yaw: 0, y: 0, not: it => it.id === 'jacuzzi' && !tub || it.id === 'computer' && !desk || it.id === 'bag' && !bag || it.id === 'catalog' && !onCatalog || it.id === 'exit' && !onExit }
+  const aim = { yaw: 0, y: 0, not: it => it.id === 'jacuzzi' && !tub || it.id === 'computer' && !desk || it.id === 'bag' && !bag || it.id === 'wardrobe' && !wardrobe || it.id === 'catalog' && !onCatalog || it.id === 'exit' && !onExit }
   const nearest = () => { aim.yaw = me.yaw; aim.y = me.y; return nearestHomeInteractable(me.x, me.z, aim) }
   let savedPos = null
   let exiting = false
@@ -238,6 +242,7 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
       pushState(true)
       return true
     }
+    if (near.id === 'wardrobe') { wardrobe.open = !wardrobe.open; onSound?.(wardrobe.open ? 'doorOpen' : 'doorShut'); if (wardrobe.open) clothes.onOpen?.(); pushState(true); return true }
     if (near.id === 'catalog') { onSound?.('paper'); onCatalog?.(); return true }
     if (near.id === 'bag') { onSound?.('paper'); bag.onTake(); return true }
     if (near.id === 'computer') {
@@ -301,7 +306,7 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
 
   function pushState(force = false) {
     const near = sitting ? null : nearest(), door = near && DOORS[near.id]
-    const on = near && (door ? env.doors[door].open : near.id === 'blinds' && blinds)
+    const on = near && (door ? env.doors[door].open : near.id === 'wardrobe' ? wardrobe.open : near.id === 'blinds' && blinds)
     // (told apart without a string each frame)
     const key = sitting ?? near
     if (on !== lastOn) force = true
@@ -393,7 +398,7 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
     // hammock moves, every other frame; on Låg their shadows wait for the sun.
     const at = sun.position, moved = !lastSun || lastSun.distanceToSquared(at) > (quality === 'low' ? .3 : .08)
     const astir = quality !== 'low' && (dog.speed > .02 || Math.abs(swing.vel) + Math.abs(hammock.vel) > .02)
-    const swings = arch.step(dt)
+    const doors = wardrobe?.step(dt), swings = arch.step(dt) || doors
     if (moved || flash > 0 || swings || astir && shadowFrame++ % (shadowEvery * 2) === 0) {
       sun.shadow.needsUpdate = true
       lastSun = (lastSun ?? new THREE.Vector3()).copy(at)
@@ -484,6 +489,12 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
     return scape
   }
 
+  // (on one's back, the head on the pillow, looking up at the roof)
+  if (wake) {
+    const { bed, house } = HOME_LAYOUT
+    savedPos = { x: bed.x - bed.w / 2 - .45, y: house.floorY, z: bed.z + .5 }; sitting = 'bed'
+    Object.assign(seat, { x: bed.x - .4, y: house.floorY + .78, z: bed.z - bed.d / 2 + .42 }); me.yaw = Math.PI; me.pitch = .75
+  }
   pushState(true)
   return {
     scene,

@@ -1,11 +1,18 @@
 // Välkommen till familjen, as it is seen and walked: what moves in the refinery while the mission goes on there
-// (world/oilworld.js mission:): the warehouse's doors, the gate on the rack's stairs, and the camera. The rules are naste.js,
-// the place is world/oilstory.js. Loaded with the refinery, on the way there.
+// (world/oilworld.js mission:): the warehouse's doors, the gate on the rack's stairs, the camera, and the piece of floor in
+// the control building that isn't always there (cultworld.js: what is under it). The rules are naste.js and cult.js, the
+// place is world/oilstory.js and oilcult.js. Loaded with the refinery, on the way there.
 import * as THREE from 'three/webgpu'
 import { bufGeometry } from '../assets/oil/geometry.js'
 import { PAINT, createSite, paint } from '../world/oilkit.js'
 import { DOORWAY, HOLE_SPAWN, STORE, STORY_RACK, barred, inStore, rackStairs, shipShot } from '../world/oilstory.js'
 import { ground, lift } from '../world/oilground.js'
+import { HALL, KNEEL, PIT, UNDER } from '../world/oilcult.js'
+import { I } from '../world/oilfurniture.js'
+import { createCult } from './cult.js'
+import { createSideWorld } from './sideworld.js'
+import { buildCult } from './cultworld.js'
+import { LINES } from './naste.js'
 
 const SLAM = .3, WIDE = 1.75 // (seconds; how far open they stand)
 const DOOR = paint(0x4f6a5c, .35), RIB = paint(0x3d5348, .35)
@@ -31,17 +38,34 @@ const cage = s => {
   s.box(0, 1.05, 1.12, .12, .24, .2, PAINT.red)
 }
 
-// M: createNaste()'s; hooks: line([who, text]) said, goal() to be told again, photo(id or null) one taken, out() out through
-// the hole
+// the floor over the staircase, as the control building has it round it (oilcontrol.js, oilcontrolrooms.js)
+const lid = s => { const [x0, z0, x1, z1] = PIT, x = (x0 + x1) / 2, z = (z0 + z1) / 2; s.box(x, 0, z, x1 - x0, .151, z1 - z0, PAINT.conc); s.box(x, .151, z, x1 - x0, .012, z1 - z0, I.raised) }
+
+// M: createNaste()'s; hooks: line([who, text]) said, goal() to be told again, photo(id or null) one taken, out(what) out: by
+// the hole ('hal'), or as the lights have gone ('mork'); wake() at home in the morning; black(0..1): how dark it is before
+// the eyes; save()
 export function createNasteWorld(M, hooks) {
-  let ctx = null, leaves = [], gate = null, stairs = null, swung = 0, told = false, freed = 0
-  const eye = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }
+  let ctx = null, leaves = [], gate = null, stairs = null, swung = 0, told = false, freed = 0, floor = null, under = null, after = 0, blackWas = 0
+  let roared = 1
+  const pending = []
+  // what happens under the control building
+  const happens = {
+    tomt() { pending.push([2.2, () => ctx.sound('grind')]) },
+    mork() { ctx.sound('blowOut') }, flash() { ctx.sound('nearer') },
+    ute() { hooks.out('mork') }, hem() { hooks.wake() },
+    borta() { ctx.sound('grind') },
+  }
+  const cult = createCult(M.kept, what => { happens[what]?.(); if (LINES[what]) hooks.line(LINES[what], what === 'kna' ? 3 : 6); hooks.goal(); hooks.save() })
+  // what else there is to do here
+  const side = createSideWorld(M.kept.side, { ...hooks, line: (l, secs) => hooks.line(l, secs), topped: () => M.step === 'torn' || !!M.kept.photos.skepp }), look = { cam: null }
+  const eye = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }, feet = { x: 0, y: 0, z: 0, yaw: 0 }
   function pose() {
     // (they come round faster and faster, hit the frame and give a little)
     const k = swung < 1 ? swung * swung : 1 - .02 * Math.sin(Math.min(1, (swung - 1) * 3) * Math.PI), a = WIDE * (1 - k)
     leaves[0].rotation.y = -a; leaves[1].rotation.y = a
     gate.rotation.y = gate.shut - freed * 1.9
   }
+  const openFloor = () => { floor.visible = !cult.open; ctx.site.under.lid.y = cult.open ? -99 : .15 }
   return {
     spawn: { ...HOLE_SPAWN, y: ground(HOLE_SPAWN.x, HOLE_SPAWN.z) }, racks: [STORY_RACK],
     dress() {},
@@ -53,31 +77,57 @@ export function createNasteWorld(M, hooks) {
       stairs = rackStairs(c.site)
       gate = hung(c.air, cage); gate.shut = Math.atan2(-stairs.uz, stairs.ux)
       gate.position.set(stairs.x - stairs.ux * .3 + stairs.uz * .65, lift(stairs.x, stairs.z), stairs.z - stairs.uz * .3 - stairs.ux * .65); c.scene.add(gate)
+      floor = hung(c.air, lid); c.scene.add(floor); openFloor()
+      under = buildCult(c, cult)
+      side.start(c)
       pose()
     },
     // a spot that isn't to be used now: the way out through the gate, and the jokes on the jetty, which is shut
-    off: s => s.id === 'exit' || s.id === 'ship' || s.id === 'quayhut',
-    use(s) { if (s.id !== 'hal') return false; hooks.out(); return true },
+    off: s => s.id === 'exit' || s.id === 'ship' || s.id === 'quayhut' || s.id === 'kna' && !cult.may || side.off(s),
+    use(s) {
+      if (s.id === 'hal') { hooks.out('hal'); return true }
+      if (s.id === 'kna' && cult.kneel()) return { sit: [KNEEL.x, KNEEL.y + 1.02, KNEEL.z], yaw: Math.PI, pitch: .16 }
+      return side.use(s)
+    },
     leaving: () => false,
     // nobody walks through the shut doors, nor up behind the barred gate
     push(x, z, y, r, out) {
       out.x = x; out.z = z
       let hit = M.shut && y < STORE.door.h && barred(out, DOORWAY, -.3, .2, STORE.door.w / 2, r, x < DOORWAY.x ? -1 : 1)
       if (M.barred && stairs && y < 2.4 + lift(stairs.x, stairs.z)) hit = barred(out, stairs, -.35, 1.7, .72, r) || hit
+      hit = cult.push(out, y, r) || hit
+      hit = side.push(out, y, r) || hit
       return hit && out
     },
-    breath: () => 1,
-    seated: false,
+    breath: (i, dt) => i ? roared : (roared = side.breath(dt)),
+    // on the greased pipe, or bowling: the player's hands and eyes are the side mission's
+    control: (dt, input, eyes, view) => side.control(dt, input, eyes, view), get busy() { return side.busy }, press: () => side.press(), quit: () => side.quit(),
+    // (on one's knees there is no getting up)
+    get seated() { return cult.kneeling },
+    get under() { return eye.y < UNDER - 1.5 },
+    get chant() { return !cult.open || cult.dark || eye.y > .5 ? 0 : eye.y > UNDER ? .12 : Math.max(.2, Math.min(1, 1.25 - Math.hypot(eye.x - HALL.x, eye.z - HALL.z) / 34)) },
+    // may the camera go back to the car from here?
+    get shutIn() { return M.step === 'lager' || !!M.kept.photos.skepp || eye.y < UNDER },
+    cult,
     // a picture with the player's own camera, of what they are looking at
     shoot() {
-      const shows = inStore(eye.x, eye.z, eye.y) ? 'fat' : shipShot(eye), said = shows === 'good' ? 'skepp' : shows === 'none' ? null : shows, keep = M.shoot(said)
+      if (cult.kneeling) return null
+      if (cult.dark || cult.open && eye.y < HALL.eaves + 2) { if (cult.flash(feet)) { hooks.photo(null, true); return 'mote' } if (cult.dark) return null }
+      const shows = side.shoot(look.cam) ? 'none' : inStore(eye.x, eye.z, eye.y) ? 'fat' : shipShot(eye), said = shows === 'good' ? 'skepp' : shows === 'none' ? null : shows, keep = M.shoot(said)
       hooks.photo(keep ? said : null)
       return said
     },
-    update(dt, clock, eyes, camera, me) {
-      eye.x = eyes.x; eye.y = eyes.y; eye.z = eyes.z; eye.yaw = me.yaw; eye.pitch = me.pitch
+    update(dt, clock, eyes, camera, me, ride, keys) {
+      look.cam = camera; side.update(dt, clock, eyes, camera, me, ride, keys)
+      eye.x = eyes.x; eye.y = eyes.y; eye.z = eyes.z; eye.yaw = me.yaw; eye.pitch = me.pitch; feet.x = me.x; feet.y = me.y; feet.z = me.z; feet.yaw = me.yaw
       if (!told) { told = true; hooks.goal() }
       if (M.at(me.x, me.z, me.y)) hooks.goal()
+      if (M.step === 'torn' && M.kept.photos.skepp && (after += dt) > 5) cult.see()
+      cult.update(dt, feet)
+      if (floor.visible === cult.open) openFloor()
+      for (let i = pending.length; i--;) if ((pending[i][0] -= dt) <= 0) pending.splice(i, 1)[0][1]()
+      if (cult.black !== blackWas) hooks.black(blackWas = cult.black)
+      under.update(dt, clock, eyes, camera, this.under)
       const was = swung, free = freed
       if (M.shut && swung < 1.34) { swung = Math.min(1.34, swung + dt / SLAM); if (was < 1 && swung >= 1) ctx.sound('slam') }
       if (!M.barred && freed < 1) freed = Math.min(1, freed + dt)
@@ -85,6 +135,6 @@ export function createNasteWorld(M, hooks) {
       // (the blow is felt)
       if (swung >= 1 && swung < 1.34 && !ctx.reduce) me.pitch += Math.sin(swung * 90) * .006
     },
-    dispose() {},
+    dispose() { under?.dispose(); side.dispose() },
   }
 }

@@ -22,7 +22,7 @@ The game is to stop being mainly an idle clicker. The story is built on a page o
 - **The map.** Drag, wheel, pinch, arrows, + and −. Four regions: *Tjusterby och Sköldvik* (open from the start: everything west of Borgå and Emsalö), *Borgå*, *Emsalö* and *Östra skärgården*. *Borgå* opens with the second mission; nothing opens the other two yet.
 - **Tjusterby Tycoon** is the real game, with a save of its own for the story. It keeps earning while other tabs are open or the player walks about the house, and is closed (saved) during a mission.
 - **Outside**, the real map in first person: the house, the car and the road to Sköldvik. The clock stands still indoors and goes on out there, to midnight, where it stays.
-- **The first mission**, from the editor's mail to the far side of the skybridge. See [Välkommen till familjen](#välkommen-till-familjen).
+- **The first mission**, from the editor's mail to the way out with the pictures, or to the cult under the control building. See [Välkommen till familjen](#välkommen-till-familjen).
 - **The second mission**, all but its ending: a morning swim in Borgå simhall, with something to do in every room. See [Sista simmaren](#sista-simmaren).
 - **The cabin on Emsalö** (mission 3), the place only: no mission, and no way there in the story yet. See [Det som blir kvar](#det-som-blir-kvar).
 
@@ -135,20 +135,36 @@ Everything about today, Eagle S and *Näste* is invented. The game calls the com
 | The hole by day | Three men stand smoking in it. They look at the player, say nothing and cannot be passed. |
 | The film | The next time the player gets into the car, it goes to night (`drive.js` `SHOTS`, 48.5 s): up from the car, round the refinery and Eagle S, a fox curling up to sleep in the forest, round Tjusterby under turning stars, and down to the car. Space skips it. Who comes by night, or waits, gets no film. |
 | Inside | The hole leads to the refinery on foot, by the abandoned corner. A rack of bicycles stands just inside. |
-| The ship | P (or *Ta en bild*) takes a picture. Sheets of steel hide Eagle S from the ground, so nowhere on it gives a good one (`oilstory.js` `shipShot`), and the player is told why: hidden, too far off, or too low. |
+| The ship | P (or *Ta en bild*) takes a picture; holding Z or the right mouse button zooms in. Sheets of steel hide Eagle S from the ground, so nowhere on it gives a good one (`oilstory.js` `shipShot`), and the player is told why: hidden, too far off, or too low. |
 | Warehouse 5 | 48 by 45 m, 24 m high, with some 6,000 drums of arsenic and a loading list for Eagle S. Once inside, the doors slam. The only way out is the ladder in the far corner, to the roof. |
-| The roof | The first good view of the ship. |
+| The roof | The ship is in sight, but the warehouse's edge hides half her deck. |
 | The bridge | From the roof over the avenue to a stair tower and the pipe rack's walkway, and down its stairs: the gate at their foot opens from the inside only. |
+| The tower | From the rack a catwalk crosses the avenue to the flare's tower, which has no ladder from the ground. From 48 m up (`BEST`) the picture shows the drums on Eagle S's deck. A lower one only counts as half. |
+| The flickering | A few seconds after that picture, one floor of the control building starts to blink. It is seen from the tower. |
+| The way out | With the picture, the player crawls out through the hole they came in by, and the mission is done. The pictures are kept in the mail. |
 
-The part ends across the bridge with a picture of Eagle S kept, and says *Fortsättning följer*. The pictures are kept in the mail. The player leaves by the hole.
+**The cult, for who looks** (`cult.js`, `cultworld.js`, `oilcult.js`). The blinking floor is empty and goes dark as one gets there. On the way down, a staircase stands open in the ground floor that was not there before. It leads through a passage to a round hall under the ground, where eight robed figures stand round a drum of arsenic among candles, chanting *Oleum nostrum*. Their hoods are empty.
+
+- *Leave:* nothing happens. Once the player is outside, the floor is whole again.
+- *Kneel to the leader* (E before the leader): the lights go down, and the player wakes in bed the next morning. A Näste robe hangs in the wardrobe. The mission is done.
+- *Take a picture:* the flash puts out every candle. In the dark each new flash shows them nearer (P, or by itself after 7 s). After the last, the player stands outside the fence and the staircase is gone for good. The mission is done.
 
 **Rules for the level.** No stealth, no fail state, no way to get stuck.
 
-### Next (decided, not built)
+### Side missions
 
-- **The tower.** From the skybridge one spots stairs and a ladder up a tower, with a better picture of Eagle S. From up there something flickers inside the control building. With the pictures taken the player may leave the way they came, and the level is done.
-- **The cult, for who looks.** The floor with the flickering is empty. On the way down a staircase stands open that was not there before, to a complex under the ground where about eight robed figures without faces hold a meeting.
-  - *Leave:* nothing happens.
-  - *Kneel to the leader:* the player wakes at home in the morning, with a Näste robe in the wardrobe.
-  - *Take a picture:* the flash puts out every candle. Each new flash shows them nearer. After the last, the player stands outside the fence and the staircase is gone.
-- **Side missions:** the 1975 archive, the night shift's coffee, turning off the flare, a bicycle time trial, a pipe slide, barrel bowling, drumming a tune on the tanks, the lost cat Bensa, a secret sauna in an old tank, the safety inspection and bird watching.
+Eleven things to do in the refinery, in any order and all optional (`src/story/side.js`). The notebook (N or *Anteckningar*) lists those the player has come across and where to go next. Progress is saved.
+
+| Side mission | How it plays | Reward |
+|---|---|---|
+| **Arkivet 1975** | Eight boxes of papers are spread over the site. Each is one page to read. | Together they show that the eight robed figures were there in 1975, and where they meet. |
+| **Nattskiftets kaffe** | Göran, alone in Södra kontrollen, takes the player for the new guy and wants coffee from the control building, some 300 m away. Running, jumping, climbing and crashing spill it; under half a cup, and it's back for more. | A card for the staff lift in the flare's tower. It works once the player has been up the other way. |
+| **Släck facklan** | A note in the shelter in the forest asks for three valves in order: the one that sings, the one that weeps, the one that freezes. A wrong one makes the flare roar and starts it over. | The flame goes out and the refinery turns darker. Any valve lights it again. |
+| **Rörloppet** | A chalked bicycle course of 17 gates round the site. A lamp rides ahead at the pace of the best time. | The board: Siv 1:28,0, Göran 1:44,5, Kaj 2:26,2. |
+| **Genvägen ner** | 314 m of greased pipe from the top of the flare's tower down to a heap of sulphur. A and D lean away from 24 valves. | The fast way down. Without a knock in under 45 s for the tick. |
+| **Nattskiftets bowling** | Barrels down a ramp at ten traffic cones, five rounds of two throws. Mouse aims, A and D move, E rolls at the power shown. | The board: Siv 78, Göran 54, Kaj 9. |
+| **Cisternerna** | Six tanks ring at a note each. A loudspeaker plays the tune; a wrong tank takes one back to the start of the line. | The tanks play it by themselves. |
+| **Bensa** | Posters, paw prints and meows lead to the canteen's cat, who runs off twice and then wants the pike from the cold store. | She rides home in the bicycle's basket and sleeps in her bed. |
+| **Cistern 35** | An empty tank in the forest answers when one knocks. It wants to see a towel, a ladle and a birch whisk. | The night shift's secret sauna. Three throws of water make one a member. |
+| **Skyddsinspektören** | A vest and helmet on a post; ten absurd violations to photograph. | A diploma for having reported none of them. |
+| **Naturspalten** | Five owls and a sea eagle to photograph, with the zoom. They fly if one runs at them. | A mail from the editor. |
