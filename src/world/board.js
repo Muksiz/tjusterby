@@ -117,7 +117,10 @@ function boardGround({ G, idx, meta, wlev }, wetPx) {
 }
 
 // the houses as the import lists them
-export const houseList = hlist => hlist.map(([kind, x, z, w, d, h, a, wall, roof, rh, style]) => ({ kind, x, z, w, d, h, a, wall, roof, rh, style }))
+// (from: where a house the map editor moved stood on the file's map, mapedit.js editHouses: what is drawn by lot for it,
+// its garage, fence, shed and trees, is by that place, so it keeps them)
+export const houseList = hlist => hlist.map(row => { const [kind, x, z, w, d, h, a, wall, roof, rh, style] = row, o = { kind, x, z, w, d, h, a, wall, roof, rh, style }; if (row.from) o.from = row.from; return o })
+export const lotOf = h => h.from ?? [h.x, h.z]
 
 // L.roadY(x, z, id): street id's own surface at its point nearest (x, z) (its line carries one at every point: a street
 // is graded and bridged above the ground), else the ground's

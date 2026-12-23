@@ -3,6 +3,7 @@
 // follows the house's design, so a street, whose houses are mostly alike (scripts/worldmap/districts.js), has one kind.
 // No DOM, no three.js.
 import { rng } from './geo.js'
+import { lotOf } from './board.js'
 import { shapeD, rectAt } from './stands.js'
 
 // (a piece of edge is SEG long, along its local x)
@@ -52,9 +53,9 @@ const JUT_CLEAR = .4, CROWN = 1.15, EAVES = .6
 // out from a house's walls at the ground (porches, decks), as stands.js shapes, and the way in to each of its doors
 // (way: true), which only its own edge keeps open
 export function planYard(h, others, free, juts = NONE) {
-  const kind = edgeOf(h), out = []
+  const kind = edgeOf(h), out = [], lot = lotOf(h)
   if (!kind) return out
-  const r = rng(1 + (Math.imul(Math.round(h.x * 100), 73856093) ^ Math.imul(Math.round(h.z * 100), 19349663)) >>> 1)
+  const r = rng(1 + (Math.imul(Math.round(lot[0] * 100), 73856093) ^ Math.imul(Math.round(lot[1] * 100), 19349663)) >>> 1)
   r(); r()
   const about = others.filter(o => o !== h), yard = Math.hypot(h.w, h.d) / 2 + OPEN[2] + 2
   const jut = [...juts(h), ...about.flatMap(o => juts(o)).filter(j => !j.way)].filter(j => shapeD(j, h.x, h.z) < yard)
@@ -110,9 +111,11 @@ export function planYard(h, others, free, juts = NONE) {
 const LOT = 8
 const HALF = { hedge: [SEG / 2, .31], shed: [1.35, 1.25], apple: [.15, .15] }, FENCE = [SEG / 2, .06]
 export function yardPlans(houses, { all = houses, free, juts = NONE }) {
-  const own = yardGrid(houses), every = yardGrid(all), plans = new Map(), lots = new Map(), about = [], near = []
+  let own = yardGrid(houses), every = yardGrid(all)
+  const plans = new Map(), lots = new Map(), about = [], near = []
   // (as far as a yard reaches from the middle of the biggest house)
-  const reach = houses.reduce((m, h) => edgeOf(h) ? Math.max(m, Math.hypot(h.w / 2 + OPEN[0], h.d / 2 + OPEN[2])) : m, 0) + SEG
+  const reachOf = () => houses.reduce((m, h) => edgeOf(h) ? Math.max(m, Math.hypot(h.w / 2 + OPEN[0], h.d / 2 + OPEN[2])) : m, 0) + SEG
+  let reach = reachOf()
   const plan = h => {
     let p = plans.get(h)
     if (!p) plans.set(h, p = planYard(h, every.near(h.x, h.z, 34, about), free, juts))
@@ -132,12 +135,19 @@ export function yardPlans(houses, { all = houses, free, juts = NONE }) {
     return l
   }
   return {
-    own, plans, plan,
+    get own() { return own }, plans, plan,
     free(x, z, pad) {
       const l = lotAt(Math.floor(x / LOT), Math.floor(z / LOT))
       for (let i = 0; i < l.length; i++) if (shapeD(l[i], x, z) < pad) return false
       return true
     },
     forget(h) { plans.delete(h); lots.clear() },
+    // the houses moved, or others stand there (the same two lists, changed): the yards near them are left to forget
+    houses() {
+      own = yardGrid(houses); every = yardGrid(all); reach = reachOf()
+      const here = new Set(houses)
+      for (const h of plans.keys()) if (!here.has(h)) plans.delete(h)
+      lots.clear()
+    },
   }
 }
