@@ -6,17 +6,16 @@
 // createLegs(): { h (how high the feet are over the floor), v (speed up), arc (ballistic height before tuck), up (in the
 // air), duck (0 standing, 1 crouched), tuck (airborne leg tuck, 0..1), duck0 (duck at takeoff), airPace (takeoff pace),
 // landed (true the frame the feet are back) }. legsStep(b, input, dt, spec): one frame; input { jump, crouch }: the keys
-// held. One jump a press. Returns how far the eyes are from where they stand (above 0 up).
+// held. Holding jump launches again after landing (no speed gain). Returns how far the eyes are from where they stand (above 0 up).
 // The numbers are in metres; the map's unit is longer, and has its own (walk.js)
 export const LEGS = { jump: 3.1, gravity: 9.8, low: .68, slow: .5 }
-export const createLegs = () => ({ h: 0, v: 0, arc: 0, up: false, duck: 0, tuck: 0, duck0: 0, airPace: 1, landed: false, ready: true })
+export const createLegs = () => ({ h: 0, v: 0, arc: 0, up: false, duck: 0, tuck: 0, duck0: 0, airPace: 1, landed: false })
 
 export function legsStep(b, input, dt, spec = LEGS) {
   b.landed = false
-  if (!input.jump) b.ready = true
   if (dt > 0) {
-    if (input.jump && b.ready && !b.up) {
-      b.up = true; b.ready = false; b.v = spec.jump
+    if (input.jump && !b.up) {
+      b.up = true; b.v = spec.jump
       b.arc = 0; b.duck0 = b.duck; b.tuck = b.duck
       b.airPace = 1 - b.duck * (1 - spec.slow)
     }
