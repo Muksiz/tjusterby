@@ -20,6 +20,8 @@ const { IrradianceNode, LightingNode } = THREE
 const U = v => uniform(v).setGroup(renderGroup)
 // layers: 0 what every camera sees, 2 what only the eye and the rooms' pictures see (floors, pools: the mirrored camera
 // under the water would look at them from below), 3 the water itself, for the eye alone
+// (out of doors: the sky's share of the light, so much less than the sun's that shadows show through the glass)
+export const OUT = .27
 export const FLOORS = 2, WATERS = 3
 export const TILE = { grid: 16, bond: 17, hex: 18, penny: 19, scale: 20 }
 
@@ -226,7 +228,7 @@ export function createBathSurfaces({ size = 512, anisotropy = 4, light = null, p
     },
     // plants, cut out of the painted sheet (greens.js): two-sided, lit the way they say, a little of the light through them
     foliage({ outside = false } = {}) {
-      const m = new BathMaterial({ side: THREE.DoubleSide }), t = S.greens(), seen = texture(t, uv()), sway = fin.z.div(255), lit = outside ? mix(uniforms.skyBelow, uniforms.skyLight, normalWorld.y.mul(.5).add(.5)).mul(1.5) : irradiance
+      const m = new BathMaterial({ side: THREE.DoubleSide }), t = S.greens(), seen = texture(t, uv()), sway = fin.z.div(255), lit = outside ? mix(uniforms.skyBelow, uniforms.skyLight, normalWorld.y.mul(.5).add(.5)).mul(OUT) : irradiance
       const look = seen.rgb.mul(colour).toVar()
       m.colorNode = vec4(outside ? mix(look, vec3(.86, .91, .98), uniforms.snow.mul(.7)) : look, 1)
       m.maskNode = seen.a.greaterThan(.42)
@@ -262,7 +264,7 @@ export function createBathSurfaces({ size = 512, anisotropy = 4, light = null, p
     outdoor(opts = {}) {
       const m = new BathMaterial(opts), seen = texture(tone, uv()).depth(kind), up = normalWorld.y.mul(.5).add(.5)
       m.colorNode = vec4(mix(colour.mul(seen.rgb.mul(2)), vec3(.86, .91, .98), uniforms.snow.mul(smoothstep(.25, .7, normalWorld.y)).mul(.94)), 1); m.roughnessNode = float(.9); m.metalnessNode = float(0)
-      m.bath = { irradiance: mix(uniforms.skyBelow, uniforms.skyLight, up).mul(1.5), shiny: false }
+      m.bath = { irradiance: mix(uniforms.skyBelow, uniforms.skyLight, up).mul(OUT), shiny: false }
       m.lightsNode = S.lights
       return m
     },

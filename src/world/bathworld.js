@@ -10,19 +10,21 @@ import { createBathSurfaces, FLOORS, WATERS } from '../assets/bath/surfaces.js'
 import { createWater } from '../assets/bath/water.js'
 import { buildModel } from '../assets/bath/model.js'
 import { buildOutside } from '../assets/bath/outside.js'
+import { townSteps } from '../assets/bath/town.js'
 import { buildEffects } from '../assets/bath/effects.js'
 import { buildSpray } from '../assets/bath/spray.js'
 import { MURK } from '../assets/bath/skins.js'
 import { buildSky } from './sky.js'
 import { homeClimate } from './homeclimate.js'
 import { HALL_TURN } from './bathentry.js'
+import { LOOKS_OUT } from './bathtown.js'
 import { eyeAdapt, eyeLight, unpackLight } from './bathlight.js'
 import { BATHER, POOLS, ROOMS, ROOM_IDS, SLIDE_LENGTH, SPAWN, UP, createBathEnv, createBather, floorAt, nearestSpot, roomAt, roomsSeen, slideAt, stepBather, waterAt, wayOut } from './bathplan.js'
 import { createRipples } from './ripples.js'
 import { CASTER_LAYER, walkMatrices } from './scenewalk.js'
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
-const LOOK = .0024, PITCH_MAX = 1.5, FAR = 420
+const LOOK = .0024, PITCH_MAX = 1.5, FAR = 2600
 export const BATH_FOV = 70
 const WHITE = new THREE.Color(1, 1, 1), LAWN = new THREE.Color(0x6d7f4a), SNOW = new THREE.Color(0xdfe9f7)
 const SWIM = 'WASD: simma · Shift: crawla · C: dyk · Mellanslag: flyt upp · E: kliv upp vid kanten'
@@ -56,7 +58,7 @@ export function mirrorCamera(cam, from, y) {
   return cam
 }
 
-export async function buildBathWorld({ el, keys, lock = null, renderer = null, skyMaps = null, quality = 'high', reduce = false, winter = false, progress = () => {}, onExit, onState, onSound }) {
+export async function buildBathWorld({ el, keys, lock = null, renderer = null, skyMaps = null, quality = 'high', reduce = false, winter = false, surroundings = null, progress = () => {}, onExit, onState, onSound }) {
   const breathe = () => new Promise(r => typeof requestAnimationFrame === 'undefined' ? r() : setTimeout(r))
   progress('Fyller bassängerna…')
   await breathe()
@@ -112,6 +114,13 @@ export async function buildBathWorld({ el, keys, lock = null, renderer = null, s
   await breathe()
   const outside = buildOutside(S, { winter, low: low() })
   scene.add(outside.group)
+  // (Borgå itself, a piece a turn)
+  progress('Bygger upp Borgå utanför fönstren…')
+  const building = townSteps(S, surroundings, { low: low(), autumn: surroundings?.season === 'autumn' })
+  let town = building.next()
+  for (let t = performance.now(); !town.done; town = building.next()) if (performance.now() - t > 30) { await breathe(); t = performance.now() }
+  town = town.value
+  scene.add(town.group)
   const spray = buildSpray(S)
   scene.add(spray.group)
   const effects = buildEffects(S)
@@ -179,7 +188,7 @@ export async function buildBathWorld({ el, keys, lock = null, renderer = null, s
   // ---------- the pictures ----------
   const mirrorEye = new THREE.PerspectiveCamera()
   mirrorEye.matrixAutoUpdate = true
-  const cube = renderer && shots.length ? new THREE.CubeCamera(.1, 200, shots[0]) : null
+  const cube = renderer && shots.length ? new THREE.CubeCamera(.1, FAR, shots[0]) : null
   if (cube) { cube.layers.enable(FLOORS); cube.coordinateSystem = renderer.coordinateSystem; cube.updateCoordinateSystem() }
   const shot = { room: null, face: -1, wanted: null, light: 0, taken: 0 }
   let mirrorShare = low() ? .3 : .5, mirrorPool = null
@@ -208,7 +217,9 @@ export async function buildBathWorld({ el, keys, lock = null, renderer = null, s
     mirrorCamera(mirrorEye, camera, p.level)
     // (the furniture of the rooms beyond is not worth its triangles there)
     for (const id of seen) if (id !== p.room) things(id, false)
+    town.lean(true)
     renderer.setRenderTarget(mirror); renderer.render(scene, mirrorEye); renderer.setRenderTarget(null)
+    town.lean(false)
     for (const id of seen) if (id !== p.room) things(id, near(id, camera.position))
   }
   const things = (id, on) => { const { thing } = rooms[id].meshes; if (thing) thing.visible = on }
@@ -250,7 +261,8 @@ export async function buildBathWorld({ el, keys, lock = null, renderer = null, s
   }
 
   // ---------- the light ----------
-  let lastSun = null, fitted = ''
+  let lastSun = null, fitted = '', shaded = null
+  const townState = { winter: 0, lamps: 0, thick: 0, reduce }
   const fit = new THREE.Box3(), corner = new THREE.Vector3(), lamp = new THREE.Color(1.02, .97, .9)
   // the shadow's square round the rooms on show
   function fitShadow() {
@@ -348,6 +360,18 @@ export async function buildBathWorld({ el, keys, lock = null, renderer = null, s
     effects.update(dt, camera, { seen, under: !!wet, bright: shine, night, here, showering, sun: direct * clamp(c.y * 4, 0, 1) })
     for (const id of seen) rooms[id].extra.update?.(clock, dt, c)
     outside.update(clock, c)
+    // the town: only where a window shows it, in the hour's own light
+    town.group.visible = !wet && [...seen].some(id => LOOKS_OUT.has(id))
+    if (town.group.visible) {
+      const t = town.air.u
+      t.sun.value.copy(u.sunLight.value).multiplyScalar(.95); t.sunAt.value.copy(corner.copy(sun.position).sub(sun.target.position).normalize())
+      t.zenith.value.copy(scene.background).lerp(hemi.color, .35).multiplyScalar(.05 + .62 * fill + .25 * direct + flash)
+      town.tint.value.copy(scene.background).lerp(hemi.color, .6).multiplyScalar(.04 + .58 * fill + .24 * direct + flash)
+      t.px.value = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(200, el.clientHeight || 800)
+      townState.winter = c.winter; townState.lamps = c.lamps * .55 + night * .75; townState.thick = 1 / ((3400 - c.cloud * 1500) * (1 - c.mist) ** 2 + 60 * c.mist); townState.reduce = reduce
+      town.update(dt, eyes, townState)
+      if (renderer && (!shaded || shaded.distanceToSquared(t.sunAt.value) > 2e-5)) { shaded = (shaded ?? new THREE.Vector3()).copy(t.sunAt.value); town.shadows.draw(renderer, shaded) }
+    }
     if (renderer) {
       walkMatrices(scene)
       drawRoom(here, .05 + 4.2 * fill + 1.5 * direct + u.lamps.value, dt)
@@ -365,7 +389,7 @@ export async function buildBathWorld({ el, keys, lock = null, renderer = null, s
     sky.disposeTextures(); clouds.dispose(); deck.dispose(); moonMap.dispose()
     mirror?.dispose(); for (const s of shots) s.dispose()
     for (const r of Object.values(rooms)) r.extra.dispose?.()
-    water.dispose(); S.dispose(); spray.dispose(); effects.dispose()
+    town.dispose(); water.dispose(); S.dispose(); spray.dispose(); effects.dispose()
     const geos = new Set(), mats = new Set()
     scene.traverse(o => { if (o.geometry) geos.add(o.geometry); for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (m) mats.add(m) })
     for (const g of geos) g.dispose()
@@ -390,7 +414,7 @@ export async function buildBathWorld({ el, keys, lock = null, renderer = null, s
   // (a camera handed back to the map sees what it saw)
   say(true)
   return {
-    scene, fov: BATH_FOV, update, hear, interact, standUp,
+    scene, town, fov: BATH_FOV, update, hear, interact, standUp,
     leave(camera) { camera.layers.disable(FLOORS); camera.layers.disable(WATERS) },
     setQuality(q) { quality = q; lastSun = null; if (renderer) renderer.shadowMap.enabled = true; sky.setQuality(q); shadowBase = q === 'low' ? 2048 : 4096; mirrorShare = q === 'low' ? .3 : .5; sizeShadow() },
     setBudget(b) { shadowScale = b.shadowSize < 4096 ? .5 : 1; mirrorShare = (low() ? .3 : .5) * (b.shadowSize < 4096 ? .7 : 1); sizeShadow() },

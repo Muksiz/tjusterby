@@ -159,7 +159,7 @@ export function buildVista(air, land, map, group, { low = false } = {}) {
 }
 
 // Houses far off: H: [{ x, y, z, a, w, d, h, r (the roof's rise), walls, roof }]; lights: gets a lamp by most of them.
-// (air: createAir's, or the cabin's daylight, whose `lit` says how much their windows shine)
+// (air: createAir's, or the cabin's daylight, whose `lit` says how much their windows shine and `paint` how bright they are)
 export function farHouses(air, H, lights, r, group) {
   if (!H.length) return
   const { shade, veil } = air
@@ -178,12 +178,12 @@ export function farHouses(air, H, lights, r, group) {
   m.colorNode = Fn(() => {
     const along = select(ln.x.abs().greaterThan(.5), lo.z, lo.x), g = vec2(along.div(2.7), lo.y.sub(.9).div(2.9)), f2 = fract(g), cell = floor(g), on = fract(sin(cell.x.mul(12.9).add(cell.y.mul(78.2)).add(seed.mul(631)).add(ln.x.mul(7)).add(ln.z.mul(3))).mul(43758.5))
     const pane = select(f2.x.sub(.5).abs().lessThan(.2).and(f2.y.sub(.45).abs().lessThan(.26)).and(lo.y.lessThan(hi)).and(roof.lessThan(.5)), 1, 0), lit = pane.mul(select(on.greaterThan(.66), 1, 0))
-    const c = shade({ p, n, albedo: mix(A1, B1, roof).mul(.26).mul(mix(float(1), float(.12), pane)), gloss: float(.2) }).add(mix(vec3(1.5, .92, .42), vec3(.7, .85, 1.1), select(on.greaterThan(.96), 1, 0)).mul(lit).mul(.8).mul(air.lit ?? 1))
+    const c = shade({ p, n, albedo: mix(A1, B1, roof).mul(air.paint ?? .26).mul(mix(float(1), float(.12), pane)), gloss: float(.2) }).add(mix(vec3(1.5, .92, .42), vec3(.7, .85, 1.1), select(on.greaterThan(.96), 1, 0)).mul(lit).mul(.8).mul(air.lit ?? 1))
     return vec4(veil(c, p), 1)
   })()
   const q = new THREE.Mesh(many(shape, H.length, { iAt: [at, 4], iBig: [big, 4], iWall: [wc, 3], iRoof: [rc, 3] }), m); q.frustumCulled = false; q.matrixAutoUpdate = false; group.add(q)
 }
-// Trees far off: T: [{ x, z, kind (1: a pine, 2: a birch), s, a }], y(x, z): the ground; air.crown: the birches' colour
+// Trees far off: T: [{ x, z, kind (1: a pine, 2: a birch), s, a }], y(x, z): the ground; air.crown: the birches' colour, air.needles: the others'
 export function farWoods(air, T, y, r, group) {
   if (!T.length) return
   const { shade, veil, noise } = air
@@ -200,7 +200,7 @@ export function farWoods(air, T, y, r, group) {
   m.colorNode = Fn(() => {
     const t = texture(noise, vec2(p.x.add(p.z).mul(.12), p.y.mul(.16))), near1 = smoothstep(260, 60, p.distance(cameraPosition))
     If(t.x.add(hgt.mul(.08)).lessThan(near1.mul(.42)), () => { Discard() })
-    const c = mix(vec3(.016, .03, .016), air.crown ?? vec3(.05, .062, .02), select(kind.greaterThan(1.5), 1, 0)).mul(t.z.mul(.9).add(.4)).mul(hgt.mul(.8).add(.45)).mul(v.mul(.5).add(.75))
+    const c = mix(air.needles ?? vec3(.016, .03, .016), air.crown ?? vec3(.05, .062, .02), select(kind.greaterThan(1.5), 1, 0)).mul(t.z.mul(.9).add(.4)).mul(hgt.mul(.8).add(.45)).mul(v.mul(.5).add(.75))
     return vec4(veil(shade({ p, n: normalize(n.add(vec3(0, .35, 0))), albedo: mix(c, vec3(.4, .44, .5), air.u.winter.mul(smoothstep(.45, .75, t.w.add(hgt.mul(.2))))), wrap: .5, thin: .12 }), p), 1)
   })()
   const q = new THREE.Mesh(many(shape, T.length, { iAt: [at, 4], iSiz: [siz, 4] }), m); q.frustumCulled = false; q.matrixAutoUpdate = false; group.add(q)

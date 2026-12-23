@@ -36,12 +36,13 @@ export function createDaylight({ above, below, haze, time, clear }) {
 
 // The sea over the ground's own grid (ground.js landGrid), so it knows how deep it is everywhere: clear over the stones at
 // the shore, still water with a breeze across it farther out, the sun's road, and the far woods mirrored under their shores
-export function buildSea(air, land) {
-  const { xs, zs, ys, nx, nz, vista } = land, deep = new Float32Array(nx * nz), lee = new Float32Array(nx * nz), mirrored = leeOf(vista), pos = new Float32Array(nx * nz * 3), idx = []
+// (level: how high it stands; mirrored(x, z): how near under a wooded shore, 0..1)
+export function buildSea(air, land, { level = WATER, mirrored = leeOf(land.vista) } = {}) {
+  const { xs, zs, ys, nx, nz } = land, deep = new Float32Array(nx * nz), lee = new Float32Array(nx * nz), pos = new Float32Array(nx * nz * 3), idx = []
   for (let j = 0, i = 0; j < nz; j++) for (let k = 0; k < nx; k++, i++) {
-    const x = xs[k], z = zs[j]; pos.set([x, WATER, z], i * 3); deep[i] = Math.min(12, Math.max(-1, WATER - ys[i]))
+    const x = xs[k], z = zs[j]; pos.set([x, level, z], i * 3); deep[i] = Math.min(12, Math.max(-1, level - ys[i]))
     if (deep[i] > 0) lee[i] = mirrored(x, z)
-    if (k && j) { const q = [i - nx - 1, i - 1, i, i - nx]; if (q.some(v => ys[v] < WATER + .05)) idx.push(q[0], q[1], q[2], q[0], q[2], q[3]) }
+    if (k && j) { const q = [i - nx - 1, i - 1, i, i - nx]; if (q.some(v => ys[v] < level + .05)) idx.push(q[0], q[1], q[2], q[0], q[2], q[3]) }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('sea', new THREE.BufferAttribute(Float32Array.from({ length: nx * nz * 2 }, (_, i) => (i % 2 ? lee : deep)[i >> 1]), 2)); g.setIndex(idx)
   const { u, noise } = air, m = air.material(); m.transparent = true; m.depthWrite = false
