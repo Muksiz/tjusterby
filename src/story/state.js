@@ -3,6 +3,8 @@
 import { START_T } from './drive.js'
 import { STEPS, freshNaste } from './naste.js'
 import { ENDS, STAGES } from './cult.js'
+import { restoreSide } from './side.js'
+import { BIRDS } from '../world/oilside.js'
 
 export const SAVE = 'tjusterby-story'
 export const TIP_AT = 14 // seconds at home before the first mission's mail comes
@@ -34,6 +36,17 @@ export const MAILS = [
       'PS. Rör ingenting. Slicka inte på något heller.',
     ],
   },
+  {
+    id: 'faglar', from: 'Redaktören', address: 'redaktoren@gupibladet.fi', subject: 'Naturspalten!', when: S => S.missions.naste.side.birds.length === BIRDS.length,
+    body: [
+      'Hej!',
+      'Berguv, slaguggla, lappuggla, hornuggla, pärluggla och ett bebott havsörnsbo. I ett oljeraffinaderi. Jag tappade glasögonen i bubbelpoolen.',
+      'Det blir ett helt uppslag. Rubriken blir ”De ser dig också”. Borgåbladets naturspalt handlade i förra veckan om en gråsparv.',
+      'Arsenikhistorien får sidan tre.',
+      '/Redaktören',
+      'PS. Det är ett skämt. Den får sidan två.',
+    ],
+  },
 ]
 export const mailOf = id => MAILS.find(m => m.id === id)
 
@@ -55,7 +68,7 @@ export function restoreStory(kept) {
     mails: Object.fromEntries(MAILS.filter(m => kept.mails?.[m.id]).map(m => [m.id, { read: !!kept.mails[m.id].read }])),
     tod: kept.tod > 0 && kept.tod < 1 ? kept.tod : S.tod,
     // (a story from before the mission was made anew keeps none of its steps)
-    missions: { naste: STEPS.includes(o.step) ? { begun: !!o.begun, seen: !!o.seen, step: o.step, photos: { ...o.photos }, cult: STAGES.includes(o.cult) ? o.cult : null, end: ENDS.includes(o.end) ? o.end : null, done: !!o.done, told: !!o.told } : fresh },
+    missions: { naste: STEPS.includes(o.step) ? { begun: !!o.begun, seen: !!o.seen, step: o.step, photos: { ...o.photos }, cult: STAGES.includes(o.cult) ? o.cult : null, end: ENDS.includes(o.end) ? o.end : null, done: !!o.done, told: !!o.told, side: restoreSide(o.side) } : fresh },
   }
 }
 

@@ -190,6 +190,7 @@ export function grow(s, more = null) {
   for (const t of s.ramps) if (Math.min(t.y0, t.y1) - lift(t.x0, t.z0) < 3) mark(Math.min(t.x0, t.x1) - 1, Math.max(t.x0, t.x1) + 1, Math.min(t.z0, t.z1) - 1, Math.max(t.z0, t.z1) + 1)
   for (const d of s.decks) if (!d.r1 && d.y - lift(d.x0, d.z0) > .5 && Math.min(d.x1 - d.x0, d.z1 - d.z0) < 3) mark(d.x0, d.x1, d.z0, d.z1)
   mark(-134, -90, 428, 434); mark(-212, -167, 418.4, 421.6); mark(LAAVU.x - 4, LAAVU.x + 4.5, LAAVU.z - 5, LAAVU.z + 3.4)
+  for (const r of s.bare ?? []) mark(...r)
   const free = (x, z) => !taken.has(K(x, z)), tree = (kind, x, z, size, sunk = .1) => { s.plant(kind, x, hill(x, z) - sunk, z, size); s.solids.push({ x, z, r: .16 * size, y0: lift(x, z) - 2, y1: lift(x, z) + 30 }) }
   for (let x = BOX.x0; x < BOX.x1; x += 3.4) for (let z = BOX.z0; z < BOX.z1; z += 3.4) {
     const px = x + r() * 3.2, pz = z + r() * 3.2, a = r(), b = r()

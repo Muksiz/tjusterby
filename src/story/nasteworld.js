@@ -10,6 +10,7 @@ import { ground, lift } from '../world/oilground.js'
 import { HALL, KNEEL, PIT, UNDER } from '../world/oilcult.js'
 import { I } from '../world/oilfurniture.js'
 import { createCult } from './cult.js'
+import { createSideWorld } from './sideworld.js'
 import { buildCult } from './cultworld.js'
 import { LINES } from './naste.js'
 
@@ -45,6 +46,7 @@ const lid = s => { const [x0, z0, x1, z1] = PIT, x = (x0 + x1) / 2, z = (z0 + z1
 // the eyes; save()
 export function createNasteWorld(M, hooks) {
   let ctx = null, leaves = [], gate = null, stairs = null, swung = 0, told = false, freed = 0, floor = null, under = null, after = 0, blackWas = 0
+  let roared = 1
   const pending = []
   // what happens under the control building
   const happens = {
@@ -54,6 +56,8 @@ export function createNasteWorld(M, hooks) {
     borta() { ctx.sound('grind') },
   }
   const cult = createCult(M.kept, what => { happens[what]?.(); if (LINES[what]) hooks.line(LINES[what], what === 'kna' ? 3 : 6); hooks.goal(); hooks.save() })
+  // what else there is to do here
+  const side = createSideWorld(M.kept.side, { ...hooks, line: (l, secs) => hooks.line(l, secs), topped: () => M.step === 'torn' || !!M.kept.photos.skepp }), look = { cam: null }
   const eye = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }, feet = { x: 0, y: 0, z: 0, yaw: 0 }
   function pose() {
     // (they come round faster and faster, hit the frame and give a little)
@@ -75,14 +79,15 @@ export function createNasteWorld(M, hooks) {
       gate.position.set(stairs.x - stairs.ux * .3 + stairs.uz * .65, lift(stairs.x, stairs.z), stairs.z - stairs.uz * .3 - stairs.ux * .65); c.scene.add(gate)
       floor = hung(c.air, lid); c.scene.add(floor); openFloor()
       under = buildCult(c, cult)
+      side.start(c)
       pose()
     },
     // a spot that isn't to be used now: the way out through the gate, and the jokes on the jetty, which is shut
-    off: s => s.id === 'exit' || s.id === 'ship' || s.id === 'quayhut' || s.id === 'kna' && !cult.may,
+    off: s => s.id === 'exit' || s.id === 'ship' || s.id === 'quayhut' || s.id === 'kna' && !cult.may || side.off(s),
     use(s) {
       if (s.id === 'hal') { hooks.out('hal'); return true }
       if (s.id === 'kna' && cult.kneel()) return { sit: [KNEEL.x, KNEEL.y + 1.02, KNEEL.z], yaw: Math.PI, pitch: .16 }
-      return false
+      return side.use(s)
     },
     leaving: () => false,
     // nobody walks through the shut doors, nor up behind the barred gate
@@ -91,9 +96,12 @@ export function createNasteWorld(M, hooks) {
       let hit = M.shut && y < STORE.door.h && barred(out, DOORWAY, -.3, .2, STORE.door.w / 2, r, x < DOORWAY.x ? -1 : 1)
       if (M.barred && stairs && y < 2.4 + lift(stairs.x, stairs.z)) hit = barred(out, stairs, -.35, 1.7, .72, r) || hit
       hit = cult.push(out, y, r) || hit
+      hit = side.push(out, y, r) || hit
       return hit && out
     },
-    breath: () => 1,
+    breath: (i, dt) => i ? roared : (roared = side.breath(dt)),
+    // on the greased pipe, or bowling: the player's hands and eyes are the side mission's
+    control: (dt, input, eyes, view) => side.control(dt, input, eyes, view), get busy() { return side.busy }, press: () => side.press(), quit: () => side.quit(),
     // (on one's knees there is no getting up)
     get seated() { return cult.kneeling },
     get under() { return eye.y < UNDER - 1.5 },
@@ -105,11 +113,12 @@ export function createNasteWorld(M, hooks) {
     shoot() {
       if (cult.kneeling) return null
       if (cult.dark || cult.open && eye.y < HALL.eaves + 2) { if (cult.flash(feet)) { hooks.photo(null, true); return 'mote' } if (cult.dark) return null }
-      const shows = inStore(eye.x, eye.z, eye.y) ? 'fat' : shipShot(eye), said = shows === 'good' ? 'skepp' : shows === 'none' ? null : shows, keep = M.shoot(said)
+      const shows = side.shoot(look.cam) ? 'none' : inStore(eye.x, eye.z, eye.y) ? 'fat' : shipShot(eye), said = shows === 'good' ? 'skepp' : shows === 'none' ? null : shows, keep = M.shoot(said)
       hooks.photo(keep ? said : null)
       return said
     },
-    update(dt, clock, eyes, camera, me) {
+    update(dt, clock, eyes, camera, me, ride, keys) {
+      look.cam = camera; side.update(dt, clock, eyes, camera, me, ride, keys)
       eye.x = eyes.x; eye.y = eyes.y; eye.z = eyes.z; eye.yaw = me.yaw; eye.pitch = me.pitch; feet.x = me.x; feet.y = me.y; feet.z = me.z; feet.yaw = me.yaw
       if (!told) { told = true; hooks.goal() }
       if (M.at(me.x, me.z, me.y)) hooks.goal()
@@ -126,6 +135,6 @@ export function createNasteWorld(M, hooks) {
       // (the blow is felt)
       if (swung >= 1 && swung < 1.34 && !ctx.reduce) me.pitch += Math.sin(swung * 90) * .006
     },
-    dispose() { under?.dispose() },
+    dispose() { under?.dispose(); side.dispose() },
   }
 }

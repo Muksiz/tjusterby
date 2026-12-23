@@ -3,13 +3,14 @@
 // roof, over the bridge to the pipes and up in the flare's tower, where the picture is; and out through the hole again. What
 // blinks in the control building is cult.js. The way there is drive.js. No DOM, no three.js (tests/story.test.js);
 // nasteworld.js draws it, world/oilstory.js is the place.
+import { freshSide } from './side.js'
 import { STORE, inStore, inTower, isAcross } from '../world/oilstory.js'
 
 // in: over the site; lager: shut in the warehouse; tak: on its roof; bron: across the bridge; torn: up in the flare's tower
 export const STEPS = ['in', 'lager', 'tak', 'bron', 'torn']
 // seen: the men by the hole have been seen, so the next time the player gets into the car night falls (drive.js); cult, end:
 // how far it has gone in the control building, and how that ended (cult.js); told: that it is done has been said
-export const freshNaste = () => ({ begun: false, seen: false, step: 'in', photos: {}, cult: null, end: null, done: false, told: false })
+export const freshNaste = () => ({ begun: false, seen: false, step: 'in', photos: {}, cult: null, end: null, done: false, told: false, side: freshSide() })
 // the pictures there are to take
 export const PHOTOS = [{ id: 'skepp', title: 'Eagle S' }, { id: 'fat', title: 'Lager 5' }]
 

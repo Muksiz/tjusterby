@@ -18,6 +18,7 @@ import { details } from './oildetail.js'
 import { stands } from './oilstands.js'
 import { HOLE, HOLE_PATH, STORY_RACK, inStore, shipLoad, storyOpenings, storySite } from './oilstory.js'
 import { PIT, UNDER, cultSite } from './oilcult.js'
+import { inSauna, isSaunaTank, sideOpenings, sideSite } from './oilside.js'
 import {
   S, X, Z, R, inR, SEA, PARK, LOTS, GATE_AT, CONTROL, HOUSES, OLD_AT, RACK_PATHS, ROAD_RECTS, TWINS, houseRect, inWild, inside, hill, lift, nearRack, onRoad, storyGround, storyIs, wooded,
 } from './oilground.js'
@@ -124,7 +125,7 @@ function racks(site, doors) {
 export function* buildSteps({ story = false } = {}) {
   storyGround(story)
   const site = createSite({ lift }), r = rng(4242)
-  openings(site); if (story) storyOpenings(site)
+  openings(site); if (story) { storyOpenings(site); sideOpenings(site) }
   // the units, each turned with its pipes to its rack
   const doors = []
   for (const [i, u] of UNITS.entries()) {
@@ -147,7 +148,7 @@ export function* buildSteps({ story = false } = {}) {
   for (const [bi, b] of BUNDS.entries()) {
     site.chunk(`bund${bi}`).rust(b.old)
     bund(site, R(b.rect), r)
-    for (const t of TANKS) if (t.bund === bi) { n++; site.at(X(t.x), .05, Z(t.z), 0, () => tank(site, { r: t.r * S, h: t.h * S * (t.r < 4 ? .8 : 1), float: t.roof === 'float', a0: 1.2 + (n % 4) * .5, name: b.old || n % 3 ? '' : `T-${100 + n}` })) }
+    for (const t of TANKS) if (t.bund === bi && !(story && isSaunaTank(t))) { n++; site.at(X(t.x), .05, Z(t.z), 0, () => tank(site, { r: t.r * S, h: t.h * S * (t.r < 4 ? .8 : 1), float: t.roof === 'float', a0: 1.2 + (n % 4) * .5, name: b.old || n % 3 ? '' : `T-${100 + n}` })) }
     site.rust(false)
     yield 'tanks'
   }
@@ -164,7 +165,7 @@ export function* buildSteps({ story = false } = {}) {
   yield 'control'
   houses(site, rng(1964))
   yield 'houses'
-  terminal(site); gate(site); fence(site, story ? [[HOLE.x, HOLE.z, HOLE.w]] : undefined); if (story) { storySite(site); cultSite(site) } roads(site); tracks(site)
+  terminal(site); gate(site); fence(site, story ? [[HOLE.x, HOLE.z, HOLE.w]] : undefined); if (story) { storySite(site); cultSite(site); sideSite(site) } roads(site); tracks(site)
   yield 'roads'
   const harbour = createSite()
   jetty(harbour); adopt(site, harbour)
@@ -354,6 +355,7 @@ export function whereAt(x, z, y = 0) {
   const up = y - lift(x, z), floor = Math.max(0, Math.floor((up + .6) / HOUSE.floor))
   if (storyIs() && inStore(x, z)) return inStore(x, z, y) ? 'Lager 5' : 'Taket på lager 5'
   if (storyIs() && y < UNDER) return 'Finns inte på ritningen'
+  if (storyIs() && inSauna(x, z, y)) return 'Cistern 35'
   if (Math.abs(x - CONTROL.x) < 16 && Math.abs(z - CONTROL.z) < 16) return up > 8 ? 'Kontrollrummet' : 'Kontrollbyggnaden'
   for (const k in HOUSES) if (inR(houseRect(HOUSES[k]), x, z)) return ROOMS[k][Math.min(ROOMS[k].length - 1, floor)]
   const shed = shedOf(x, z); if (shed && up < shed.h) return shed.name
@@ -374,7 +376,7 @@ const ROOMS = { office: ['Huvudkontoret', 'Kontorslandskapet', 'Konstruktionsavd
 // is one under a roof there (for what is heard)
 export function indoorsAt(x, z, y = 0) {
   const up = y - lift(x, z), w = HOUSE.w / 2
-  if (storyIs() && (inStore(x, z, y) || y < UNDER && x < 0)) return true
+  if (storyIs() && (inStore(x, z, y) || inSauna(x, z, y) || y < UNDER && x < 0)) return true
   if (Math.abs(x - CONTROL.x) < w && Math.abs(z - CONTROL.z) < w) return up < HOUSE.floor * 3 - .5
   for (const k in HOUSES) if (inR(houseRect(HOUSES[k]), x, z)) return up < HOUSE.floor * { office: 4, canteen: 2, hall: 2, lab: 2 }[k] - .5
   const shed = shedOf(x, z); if (shed) return up < shed.h

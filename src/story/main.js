@@ -22,6 +22,7 @@ import { daylight } from '../world/sky.js'
 import { createComputer, drawScreen } from './computer.js'
 import { showScenes, dropScenes } from '../entry.js'
 import '../entry.css'
+import { bookOf } from './side.js'
 import { LINES, createNaste } from './naste.js'
 import { PLACES } from './places.js'
 import { SAVE, restoreStory, tickStory } from './state.js'
@@ -47,7 +48,13 @@ function hud(st) {
 let lineFor = 0, noteFor = 0
 function line([who, said], secs = 7) { text($('#who'), who); text($('#said'), said); $('#line').hidden = false; clearTimeout(lineFor); lineFor = setTimeout(() => { $('#line').hidden = true }, secs * 1000) }
 function note(c) { text($('#notet'), c.title); text($('#noteb'), c.text); $('#note').hidden = false; clearTimeout(noteFor); noteFor = setTimeout(closeNote, 14e3) }
-function closeNote() { if ($('#note').hidden) return false; clearTimeout(noteFor); $('#note').hidden = true; for (const l of queued.splice(0)) line(l); return true }
+// a paper of the refinery's (papers.js), to be read as long as one likes
+let onClosed = null, papers = null
+async function paper(what) { papers ??= await import('./papers.js'); papers.drawPaper($('#paperc'), what); $('#paperc').setAttribute('aria-label', [what.head, ...what.body ?? []].join('. ')); $('#paper').hidden = false }
+function meter(m) { const e = $('#meter'); e.hidden = !m; if (!m) return; text($('#metert'), m.text); $('#meterk').style.scale = `${m.k ?? 0} 1`; e.classList.toggle('low', !!m.low) }
+// the notebook: what there is to do besides the mission
+function book(on = $('#book').hidden) { const list = on ? bookOf(S.missions.naste.side) : []; $('#book').hidden = !on; if (on) $('#bookl').replaceChildren(...(list.length ? list : [{ title: 'Tom', text: 'Det finns mer än Eagle S här inne. Se dig omkring.' }]).map(b => { const li = document.createElement('li'), t = document.createElement('b'), p = document.createElement('span'); t.textContent = b.title; p.textContent = b.text; li.classList.toggle('done', !!b.done); li.append(t, p); return li })) }
+function closeNote() { if (!$('#paper').hidden) { $('#paper').hidden = true; const f = onClosed; onClosed = null; f?.(); return true } if (!$('#book').hidden) { book(false); return true } if ($('#note').hidden) return false; clearTimeout(noteFor); $('#note').hidden = true; for (const l of queued.splice(0)) line(l); return true }
 const queued = []
 // (out on the map the frame says it, with the way there and how far: outing.js)
 let out = null, film = false
@@ -60,7 +67,7 @@ const goal = () => {
   $('#way').hidden = !far
   if (far) { $('#wayi').style.rotate = `${out.turn}rad`; text($('#wayt'), out.away < 950 ? `${Math.round(out.away / 10) * 10} m` : `${(out.away / 1000).toFixed(1).replace('.', ',')} km`) }
 }
-function clearHud() { hud(null); $('#line').hidden = $('#note').hidden = $('#goal').hidden = $('#away').hidden = $('#shoot').hidden = true; $('#black').style.opacity = 0; zoomed = false; queued.length = 0; clearTimeout(lineFor); clearTimeout(noteFor) }
+function clearHud() { hud(null); $('#line').hidden = $('#note').hidden = $('#goal').hidden = $('#away').hidden = $('#shoot').hidden = $('#bookb').hidden = $('#paper').hidden = $('#book').hidden = $('#meter').hidden = true; onClosed = null; $('#black').style.opacity = 0; zoomed = false; queued.length = 0; clearTimeout(lineFor); clearTimeout(noteFor) }
 
 // ---------- the renderer ----------
 let renderer, camera, el, lock, budget = null, res = 1, clock = 0, last = 0, naste = null, nasteWorld = null, shot = null, settling = null, frames = 0, busy = false, zoomed = false
@@ -91,7 +98,7 @@ const switcher = createPlaceSwitch(PLACES, {
     })
     naste.begin(); save()
     nasteWorld = null
-    return make({ ...common, naste, onExit: () => {}, hooks: { ready: w => nasteWorld = w, line, goal, photo: (id, dark) => { shot = { id, dark } }, save, black: k => { $('#black').style.opacity = k }, out: how => { naste.leave(); after = how; leaveFor('ute', 'hal') }, wake: wakeAtHome } })
+    return make({ ...common, naste, onExit: () => {}, hooks: { ready: w => nasteWorld = w, line, goal, photo: (id, dark) => { shot = { id, dark } }, save, paper, meter, after: f => { onClosed = f }, dust: (c, ms, k = .75) => { const f = $('#flash'); f.style.background = c; f.animate([{ opacity: reduce ? k * .5 : k }, { opacity: 0 }], { duration: ms, easing: 'ease-in-out' }).finished.finally(() => { f.style.background = '' }) }, black: k => { $('#black').style.opacity = k }, out: how => { naste.leave(); after = how; leaveFor('ute', 'hal') }, wake: wakeAtHome } })
   },
   async prepare(p) {
     if (p.frame) return
@@ -101,7 +108,7 @@ const switcher = createPlaceSwitch(PLACES, {
     try { await renderer.compileAsync(p.scene, camera) } catch { /* compiled when it is first drawn */ }
     for (const o of hidden) o.frustumCulled = true
   },
-  show(p, id) { $('#away').hidden = id === 'home'; text($('#away'), id === 'raffinaderi' ? 'Till bilen' : 'Åk hem'); $('#shoot').hidden = id !== 'raffinaderi' },
+  show(p, id) { $('#away').hidden = id === 'home'; text($('#away'), id === 'raffinaderi' ? 'Till bilen' : 'Åk hem'); $('#shoot').hidden = $('#bookb').hidden = id !== 'raffinaderi' },
   hide() { hud(null) },
   mapOn() {},
   // (a few frames drawn behind the veil)
@@ -161,7 +168,8 @@ const shoot = () => { if (switcher.id === 'raffinaderi' && !busy) nasteWorld?.sh
 $('#shoot').addEventListener('click', e => { e.currentTarget.blur(); shoot() })
 $('#again').addEventListener('click', () => location.reload())
 $('#prompt').addEventListener('click', e => { e.currentTarget.blur(); switcher.place?.interact() })
-$('#note').addEventListener('click', closeNote)
+for (const id of ['#note', '#paper']) $(id).addEventListener('click', closeNote)
+$('#bookb').addEventListener('click', e => { e.currentTarget.blur(); book() })
 
 // ---------- a frame ----------
 function frame(now) {
@@ -216,6 +224,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyP' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) shoot(); return }
   if (e.code === 'KeyE' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat && !closeNote()) p.interact(); return }
   if (e.code === 'KeyZ' && switcher.id === 'raffinaderi' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { zoomed = true; return }
+  if (e.code === 'KeyN' && switcher.id === 'raffinaderi' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { if (!e.repeat) book(); return }
   if (e.key === 'Escape') { if (!lock.escaping) { if (!closeNote()) p.standUp?.() } return }
   if (keys.legs(e, typing(e)) || keys.down(e, typing(e))) e.preventDefault()
 })

@@ -82,7 +82,6 @@ Everything about today, Eagle S and *Näste* is invented. The game calls the com
 | Warehouse 5 | 48 by 45 m, 24 m high, with some 6,000 drums of arsenic and a loading list for Eagle S. Once inside, the doors slam. The only way out is the ladder in the far corner, to the roof. |
 | The roof | The ship is in sight, but the warehouse's edge hides half her deck. |
 | The bridge | From the roof over the avenue to a stair tower and the pipe rack's walkway, and down its stairs: the gate at their foot opens from the inside only. |
-
 | The tower | From the rack a catwalk crosses the avenue to the flare's tower, which has no ladder from the ground. From 48 m up (`BEST`) the picture shows the drums on Eagle S's deck. A lower one only counts as half. |
 | The flickering | A few seconds after that picture, one floor of the control building starts to blink. It is seen from the tower. |
 | The way out | With the picture, the player crawls out through the hole they came in by, and the mission is done. The pictures are kept in the mail. |
@@ -95,6 +94,20 @@ Everything about today, Eagle S and *Näste* is invented. The game calls the com
 
 **Rules for the level.** No stealth, no fail state, no way to get stuck.
 
-### Next (decided, not built)
+### Side missions
 
-- **Side missions:** the 1975 archive, the night shift's coffee, turning off the flare, a bicycle time trial, a pipe slide, barrel bowling, drumming a tune on the tanks, the lost cat Bensa, a secret sauna in an old tank, the safety inspection and bird watching.
+Eleven things to do in the refinery, in any order and all optional (`src/story/side.js`). The notebook (N or *Anteckningar*) lists those the player has come across and where to go next. Progress is saved.
+
+| Side mission | How it plays | Reward |
+|---|---|---|
+| **Arkivet 1975** | Eight boxes of papers are spread over the site. Each is one page to read. | Together they show that the eight robed figures were there in 1975, and where they meet. |
+| **Nattskiftets kaffe** | Göran, alone in Södra kontrollen, takes the player for the new guy and wants coffee from the control building, some 300 m away. Running, jumping, climbing and crashing spill it; under half a cup, and it's back for more. | A card for the staff lift in the flare's tower. It works once the player has been up the other way. |
+| **Släck facklan** | A note in the shelter in the forest asks for three valves in order: the one that sings, the one that weeps, the one that freezes. A wrong one makes the flare roar and starts it over. | The flame goes out and the refinery turns darker. Any valve lights it again. |
+| **Rörloppet** | A chalked bicycle course of 17 gates round the site. A lamp rides ahead at the pace of the best time. | The board: Siv 1:28,0, Göran 1:44,5, Kaj 2:26,2. |
+| **Genvägen ner** | 314 m of greased pipe from the top of the flare's tower down to a heap of sulphur. A and D lean away from 24 valves. | The fast way down. Without a knock in under 45 s for the tick. |
+| **Nattskiftets bowling** | Barrels down a ramp at ten traffic cones, five rounds of two throws. Mouse aims, A and D move, E rolls at the power shown. | The board: Siv 78, Göran 54, Kaj 9. |
+| **Cisternerna** | Six tanks ring at a note each. A loudspeaker plays the tune; a wrong tank takes one back to the start of the line. | The tanks play it by themselves. |
+| **Bensa** | Posters, paw prints and meows lead to the canteen's cat, who runs off twice and then wants the pike from the cold store. | She rides home in the bicycle's basket and sleeps in her bed. |
+| **Cistern 35** | An empty tank in the forest answers when one knocks. It wants to see a towel, a ladle and a birch whisk. | The night shift's secret sauna. Three throws of water make one a member. |
+| **Skyddsinspektören** | A vest and helmet on a post; ten absurd violations to photograph. | A diploma for having reported none of them. |
+| **Naturspalten** | Five owls and a sea eagle to photograph, with the zoom. They fly if one runs at them. | A mail from the editor. |
