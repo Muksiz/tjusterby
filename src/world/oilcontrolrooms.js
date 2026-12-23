@@ -11,14 +11,14 @@ import {
 const TAU = Math.PI * 2, W = 14.4, near = { fine: true }
 const SIGN = { bg: '#1f7a46', fg: '#ffffff', glow: .6, room: 1 }, BLUE = { bg: '#1f4b7a', fg: '#ffffff', glow: .7, room: 1 }
 
-// y(k): the storeys' floors
-export function controlRooms(S, rnd, y) {
+// y(k): the storeys' floors; beside(rect): a floor's rectangle in the pieces that leave what is open in it open
+export function controlRooms(S, rnd, y, beside = r => [r]) {
   const c = S.world(0, 0, 0), storey = k => S.chunk('control' + k, { near: 70, room: { x: c[0], z: c[2], w: 30, d: 30, y: y(k), stairs: [c[0] - 12, c[2] - 6.4] } })
-  storey(0); hall(S, y(0), rnd); storey(1); shift(S, y(1), rnd); storey(2); control(S, y(2), rnd)
+  storey(0); hall(S, y(0), rnd, beside); storey(1); shift(S, y(1), rnd); storey(2); control(S, y(2), rnd)
 }
 
 // ---------- the ground floor ----------
-function hall(S, g, rnd) {
+function hall(S, g, rnd, beside) {
   const top = g + 4.2
   // the porter's desk by the way in, with the cameras in front of them
   S.rbox(9.5, g, 2.4, 3.8, 1.04, .7, .04, I.slats, { n: 1 }); S.box(9.5, g + .07, 2.76, 3.7, .025, .012, I.glim); S.rbox(9.5, g + 1.04, 2.45, 4, .05, .9, .02, I.white, { n: 2 }); S.rbox(9.5, g + .72, 1.9, 3.7, .035, .6, .01, I.birch, { n: 1 }); S.wall(9.5, 2.3, 3.9, 1.1, g, g + 1.1); S.soft(9.5, g, 2.3, 4.3, 1.7, { k: .5, r: .35 }); S.soft(9.5, g, 3.2, 4, .9, { light: .4, k: 0, r: .4 })
@@ -40,7 +40,7 @@ function hall(S, g, rnd) {
   S.lathe(8.2, g, 11.4, [[1.15, .1], [1.2, .14], [1.2, .42], [1.16, .46], [.62, .46]], I.birch, { seg: 30 }); S.lathe(8.2, g, 11.4, [[1.05, 0], [1.05, .12]], I.black, { seg: 24 }); S.lathe(8.2, g, 11.4, [[.6, .4], [.62, .7], [.56, .7], [.54, .62], [0, .62]], I.clayware, { seg: 24 }); pot(S, 8.2, g, 11.4, 1, 1.4); S.post(8.2, 11.4, 1.15, g, g + 1.6); S.soft(8.2, g, 11.4, 3, 3, { k: .5, r: .6 })
   // ----- the relay room, on a floor of its own: racks to the ceiling, cables over them, batteries, and somebody's ladder -----
   S.box(-3, g, -3, .16, 4.2, 22, I.wall); S.wall(-3, -3, .2, 22, 0, 4.6); S.box(-3, g, 11.6, .16, 4.2, 5, I.wall); S.wall(-3, 11.6, .2, 5, 0, 4.6); S.box(-3, g + 2.25, 8.55, .16, 1.95, 1.1, I.wall); for (const z of [8.02, 9.08]) S.rbox(-3, g, z, .2, 2.25, .07, .01, I.white, { n: 1 }); S.box(-3, g + 2.19, 8.55, .2, .07, 1.1, I.white) // (a doorway at z 8 to 9.1)
-  S.box(-8.6, g + .001, 0, 11, .012, 28, I.raised)
+  for (const [x0, z0, x1, z1] of beside([-14.1, -14, -3.1, 14])) S.box((x0 + x1) / 2, g + .001, (z0 + z1) / 2, x1 - x0, .012, z1 - z0, I.raised)
   for (let i = 0; i < 2; i++) { const x = -7.7 + i * 3; S.rbox(x, g, -8.25, .9, 2.2, 6.6, .02, I.black, { n: 1 }); S.soft(x, g, -8.25, 1.4, 7, { k: .55, r: .25 }); for (let k = 0; k < 6; k++) { const z = -11 + k * 1.1; S.wall(x, z, .9, 1.06, g, g + 2.2); for (const e of [-1, 1]) S.screen('rack' + (k + i * 3 + (e > 0 ? 1 : 0)) % 4, x + e * .455, g + 1.12, z, .98, 1.98, e * Math.PI / 2) } S.box(x, g + 2.8, -4, .5, .05, 17, I.steel); for (let k = 0; k < 6; k++) S.bar(x - .2 + k * .08, g + 2.86, -12.4, x - .2 + k * .08, g + 2.86, 4.4, .035, [I.blue, I.yellow, I.black, I.red, I.green, I.grey][k]); for (let k = 0; k < 5; k++) { S.bar(x, g + 2.85, -12 + k * 4, x, top, -12 + k * 4, .02, I.dark); S.pipe([[x, g + 2.84, -11 + k * 1.1], [x + .3, g + 2.84, -11 + k * 1.1], [x + .3, g + 2.2, -11 + k * 1.1]], .025, I.black, near) } }
   for (let k = 0; k < 4; k++) { S.rbox(-13.6, g, 1.6 + k * 1.05, .7, 1.9, 1, .03, I.white, { n: 1 }); S.screen('gauges' + k % 3, -13.24, g + 1.55, 1.6 + k * 1.05, .8, .22, Math.PI / 2); for (let q = 0; q < 8; q++) S.box(-13.24, g + .3 + q * .1, 1.6 + k * 1.05, .012, .03, .75, I.dark, near); S.lathe(-13.24, g + 1.25, 1.35 + k * 1.05, [[.035, 0], [0, .012]], LED[k % 3], { axis: 'x', seg: 8 }) } S.wall(-13.6, 3.2, .7, 4.2, g, g + 1.9); S.soft(-13.5, g, 3.2, 1.3, 4.6, { k: .5, r: .3 }); S.sign('BATTERIER · RÖR EJ', -13.23, g + 1.78, 3.2, 1.6, .16, Math.PI / 2, { bg: '#e2b526', fg: '#16221d', room: 1 })
   table(S, -8.6, g, 13.2, 3.4, .8, I.birch); for (let k = 0; k < 11; k++) { const x = -10 + k * .28; S.bar(x, g + 1.4 + k % 3 * .1, 14.02, x, g + 1.15, 14.02, .03, [I.chrome, I.red, I.yellow][k % 3], near) } S.box(-8.6, g + 1.5, 14.05, 3.2, .9, .02, I.birch); lampOn(S, -9.9, g + .755, 13.2, .55); monitor(S, -7.4, g + .755, 13.3, Math.PI, 'text'); S.rbox(-8.9, g + .755, 13.1, .5, .16, .36, .02, I.blue, { n: 1 }); S.screen('trend', -8.9, g + .86, 12.915, .24, .1, Math.PI); mug(S, -8.2, g + .755, 13, 2); chair(S, -8.4, g, 12.4, .2, 'stool', CLOTH[3]); shelf(S, -5.2, g, 13.75, 2, 2.4, 2.2, rnd, false, I.grey)

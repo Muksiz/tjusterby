@@ -27,6 +27,7 @@ import {
 } from './game.js'
 import { freightShown } from './caps.js'
 import { ICONS } from './icons.js'
+import { SECRET_FILM, addEnding, allEndings, readEndings } from './endings.js'
 import { freshPaper, note, publish, moodClass } from './paper.js'
 import { sfx, ambient, setVolume, bedLevels, engineAudio } from './sound.js'
 import { createEngineSound } from './enginesound.js'
@@ -42,14 +43,24 @@ const PREFS = 'tjusterby-3d-prefs'
 const DEV = new URLSearchParams(location.search).has('dev')
 // ?story: run by the computer in the story (story.html, src/story/computer.js), in a frame, with a save of its own
 const STORY = new URLSearchParams(location.search).has('story')
+// (story=ute: the map the story's player goes out on, src/story/outside.js: only the world, in first person, no game played or saved)
+const OUT = new URLSearchParams(location.search).get('story') === 'ute'
+let outside = null
 const SAVE = (STORY ? 'tjusterby-story-idle' : 'tjusterby-idle') + (DEV ? '-dev' : '')
 const JED_PAGE = new URLSearchParams(location.search).get('korsningar')
 // (the map check's page, src/mapcheck.js: the map as it is, none of the player's roads on it, on a clear summer's day)
 const CHECK_PAGE = DEV && new URLSearchParams(location.search).has('karta')
 const load = () => { try { return JSON.parse(localStorage.getItem(SAVE)) } catch { return null } }
-const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)) } catch { /* private mode */ } }
+const save = () => { if (!OUT) try { localStorage.setItem(SAVE, JSON.stringify(S)) } catch { /* private mode */ } }
+// the endings reached over all games (src/endings.js), kept when a new game replaces the save
+const ENDS = SAVE + '-endings'
+let endings = (() => { try { return readEndings(JSON.parse(localStorage.getItem(ENDS))) } catch { return [] } })()
+function keepEnding() {
+  endings = addEnding(endings, S)
+  if (!OUT) try { localStorage.setItem(ENDS, JSON.stringify(endings)) } catch { /* private mode */ }
+}
 const newGame = () => Object.assign(fresh(), { paper: freshPaper() })
-let S = restore(newGame(), load())
+let S = OUT ? newGame() : restore(newGame(), load())
 // which board is on show, and the train home from Lovisa's map, once Östbanan goes there (by car one drives back)
 let onMain = true
 function travelButton() { $('#travel').hidden = onMain || !lovisaOpen(S) }
@@ -412,7 +423,7 @@ function update() {
   $('#suspbar').style.width = `${S.susp}%`
   $('#suspbar').classList.toggle('hot', S.susp >= SUSP_CLOSE)
   hidden($('#annons'), !dig || S.ads > 0)
-  if (dig && !S.ads) text($('#annonsc'), `${eur(adCost(S))} · granskningen −${SUSP_AD}, sedan växer den hälften så fort`)
+  if (dig && !S.ads) text($('#annonsc'), `${eur(adCost(S))} · granskningen −${SUSP_AD}, sedan växer den hälften så fort i fem minuter`)
   disabled($('#annons'), !canAd(S))
   // Strömsberg's fish ladder: the upkeep can be stopped and started again
   hidden($('#strom'), !S.done.p_strom)
@@ -651,7 +662,7 @@ $('#fnext').addEventListener('click', () => world?.followCycle(1))
 $('#fstop').addEventListener('click', () => { world?.stopFollow(); followChip(null) })
 // (in first person the first Esc only frees the captured mouse, world/mouselock.js: the browser keeps that key, and the
 // one browsers hand on with it is passed by; the next Esc goes back)
-addEventListener('keydown', e => { if (e.key === 'Escape') { if (world?.mouseEscaping || $('#artdlg').open) return; if (paperAt != null) closePaper(); else if (world?.inPlace) world.placeBack(); else if (world?.walking) world.leaveWalk(); else { world?.stopFollow(); followChip(null) } } })
+addEventListener('keydown', e => { if (e.key === 'Escape') { if (world?.mouseEscaping || $('#artdlg').open) return; if (paperAt != null) closePaper(); else if (world?.inPlace) world.placeBack(); else if (world?.walking) { if (!OUT) world.leaveWalk() } else { world?.stopFollow(); followChip(null) } } })
 // first person (world/firstperson.js): the car button on the right (F too) and the keys at the bottom; null: back on the map
 // (the panel is put away while walking or driving, whatever prefs.panel says, and back as it was on the map)
 function syncCarSelect(kind) {
@@ -681,7 +692,7 @@ function walkUI(st) {
   $('#fpcar').setAttribute('aria-pressed', String(drive))
   $('#fpcart').textContent = drive ? 'Gå till fots' : 'Kör bil'
   if (!drive) return
-  const esc = 'Esc: släpp musen, Esc igen: kartan'
+  const esc = OUT ? 'Esc: släpp musen' : 'Esc: släpp musen, Esc igen: kartan'
   const keys = `W: gas · S: broms och back · A/D: styr · Shift: handbroms · Shift+W: startkontroll · C: byt vy · ${esc}`
   const settings = 'R: automat/manuell · Q/E: farthållare −/+ el. växla · V: antisladd'
   $('#fphint').innerHTML = st.cockpit ? `${settings} · C: byt vy · ${esc}`
@@ -767,6 +778,7 @@ function renderLoad(snap) {
   const loader = $('#loader')
   if (!loader) return
   loader.classList.toggle('err', snap.error)
+  outside?.tellParent(snap.error ? { failed: true } : { progress: snap.pct / 100 })
   $('#loadmsg').textContent = snap.message
   const pct = $('#loadpct')
   if (pct) pct.textContent = `${snap.pct} %`
@@ -816,6 +828,7 @@ const engine = createEngineSound(engineAudio)
 const cabinAudio = new URLSearchParams(location.search).has('cabinAudio')
 
 async function boot() {
+  if (OUT) { document.body.classList.add('ute'); outside = await import('./story/outside.js') }
   renderLoad(loadState.snapshot())
   // what the player has done to the roads (S.roads, a list of actions by board): replayed on each board as it is built
   const plans = CHECK_PAGE ? {} : S.roads || {}
@@ -872,7 +885,7 @@ async function boot() {
         $('#golovisac').textContent = onMain ? 'Tåget från Borgå station' : 'Tåget från Lovisa station'
         if (m === 'lovisa' && !lovisaSeen) { lovisaSeen = true; news(byCar ? 'E18 går hela vägen till Lovisa. Skogen tar slut först när man nästan är framme.' : 'Östbanan går hela vägen till Lovisa. Tåget stannar mitt emot E18, och Lovisaborna vinkar från perrongen.') }
       },
-    }, { reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, forceWebGL: bootRenderer === 'webgl', time: CHECK_PAGE ? 'day' : prefs.time, season: CHECK_PAGE ? 'summer' : prefs.season, weather: CHECK_PAGE ? 'clear' : prefs.weather, carKind: prefs.car, homeArt: prefs.homeArt, cover: mapCover(), roads: plans, mapEdits: mapEditsKept(), onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)) })
+    }, { ...(OUT && { fenceHoles: [outside.HOLE] }), reduceMotion: reduce, autoFollow: prefs.autoFollow && !OUT, quality, forceWebGL: bootRenderer === 'webgl', time: CHECK_PAGE ? 'day' : OUT ? 'cycle' : prefs.time, season: CHECK_PAGE ? 'summer' : OUT ? 'autumn' : prefs.season, weather: CHECK_PAGE || OUT ? 'clear' : prefs.weather, carKind: prefs.car, homeArt: prefs.homeArt, cover: mapCover(), roads: plans, mapEdits: mapEditsKept(), onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)) })
     // (developer mode: shift-click a truck to send it to its depot, a bus to the bus station)
     world.setDev?.(DEV)
     setDebug()
@@ -887,6 +900,7 @@ async function boot() {
   }
   if (import.meta.env.DEV) { window.__world = world; window.__sound = bedLevels }
   drawWorld()
+  if (OUT) outside.goOutside(world, new URLSearchParams(location.search), { reduce, hint: s => { $('#fphint').hidden = !s; if (s) $('#fphint').textContent = s } })
   renderLoad(loadState.finish())
   // The whole gyroscope swings flat and points north during the fade, each part from its current angle.
   if (!reduce) {
@@ -900,6 +914,7 @@ async function boot() {
   await nextFrame()
   await nextFrame()
   hideLoader()
+  if (OUT) { outside.tellParent({ ready: true }); return }
   // the junction editor's own page (index.html?dev&korsningar[=K12]): the editor beside the map, the game's panels hidden
   if (DEV && JED_PAGE != null) jed.page(JED_PAGE)
   if (CHECK_PAGE) mck.page()
@@ -1078,19 +1093,25 @@ $('#fest').addEventListener('click', () => {
 $('#dinner').addEventListener('click', () => {
   if (dinner(S)) { note(S.paper, 'dinner'); sfx('dinner'); news(DINNER[(S.dinner - 1) % DINNER.length]); afterChange(); world?.dinner() }
 })
-let armed = false, armedT = 0
-const RESTART = 'Börja om från början'
-function disarm() { armed = false; clearTimeout(armedT); $('#restart').textContent = RESTART; $('#restart').classList.remove('armed') }
-$('#restart').addEventListener('click', () => {
-  if (armed) return restart()
-  armed = true; $('#restart').textContent = 'Säker? Klicka igen'; $('#restart').classList.add('armed')
+// a button that starts over asks once more: armed is the one waiting for its second click. #restart begins a new game;
+// #erase also forgets what is kept between games (its text doesn't say what that is: the endings are a secret)
+const DANGER = { restart: ['Börja om från början', () => restart()], erase: ['Radera all sparad data', () => { endings = []; try { localStorage.removeItem(ENDS) } catch { /* private mode */ } restart() }] }
+let armed = null, armedT = 0
+function disarm() {
+  clearTimeout(armedT); armed = null
+  for (const id in DANGER) { $(`#${id}`).textContent = DANGER[id][0]; $(`#${id}`).classList.remove('armed') }
+}
+for (const id in DANGER) $(`#${id}`).addEventListener('click', () => {
+  if (armed === id) { disarm(); return DANGER[id][1]() }
+  disarm()
+  armed = id; $(`#${id}`).textContent = 'Säker? Klicka igen'; $(`#${id}`).classList.add('armed')
   armedT = setTimeout(disarm, 3000)
 })
 function restart() {
   // a new game has the map's own roads: a board built from the player's roads is built again
   if (Object.keys(S.roads || {}).length) { S = newGame(); save(); location.reload(); return }
   world?.travel('main', true)
-  S = newGame(); armed = false; armedFork = null; airState = null; sig = ''; wasCouncil = false; boycott = false; digging = false; dumpWas = 'work'; laxWas = false; warned = false; jailing = false
+  S = newGame(); armedFork = null; airState = null; sig = ''; wasCouncil = false; boycott = false; digging = false; dumpWas = 'work'; laxWas = false; warned = false; jailing = false
   goldenIn = 75; riotWas = false; gupiWaiting = false; lovisaSeen = false
   $('#travelError').hidden = true
   disarm(); sheet.close(); $('#ov').hidden = true; paperAt = null; paperDot()
@@ -1446,6 +1467,7 @@ sheet.addEventListener('click', e => { if (e.target === sheet) sheet.close() })
 
 // ---------- the good ending ----------
 function win() {
+  keepEnding()
   airState = 'building'; drawWorld()
   const done = world ? world.buildAirport() : new Promise(r => setTimeout(r, 600))
   done.then(inGame(() => {
@@ -1455,7 +1477,24 @@ function win() {
     later(showWin, reduce || !world ? 300 : 11000)
   }))
 }
-const score = extra => `<div class="score"><div><b>${mmss(S.wonAt || S.t)}</b>speltid</div><div><b>${nf0.format(S.clicks)}</b>klick</div><div><b>${S.kuvert}</b>kuvert</div>${extra}</div>`
+const score = extra => `<div class="score"><div><b>${mmss(S.wonAt || S.t)}</b>speltid</div><div><b>${nf0.format(S.clicks)}</b>klick</div><div><b>${S.kuvert}</b>kuvert</div>${extra}</div>${secretRow()}`
+// once every ending has been reached: the secret film (nothing hints at it here before that)
+const secretRow = () => {
+  keepEnding() // (a game that ended before the endings were kept)
+  return SECRET_FILM && allEndings(endings) ? '<button class="btn secret" id="secret" type="button">Visa den hemliga filmen</button>' : ''
+}
+function showSecret() {
+  const v = document.createElement('video')
+  v.className = 'secretfilm'; v.src = import.meta.env.BASE_URL + SECRET_FILM; v.controls = true; v.playsInline = true
+  const back = document.activeElement
+  const close = () => { v.pause(); v.remove(); removeEventListener('keydown', esc, true); setVols(); back?.focus() }
+  const esc = e => { if (e.key === 'Escape') { e.stopPropagation(); close() } }
+  v.addEventListener('ended', close); v.addEventListener('error', close)
+  addEventListener('keydown', esc, true)
+  setVolume({ master: 0 })
+  document.body.append(v); v.focus()
+  v.play().catch(() => { /* its own controls start it */ })
+}
 function showWin() {
   $('#ov').innerHTML = `<div class="paper" role="dialog" aria-modal="true" aria-labelledby="wh">
     <div class="mast">Borgåbladet</div>
@@ -1471,6 +1510,7 @@ function showWin() {
 
 // ---------- Albert's ending: Lovisa's riots went on too long ----------
 function albert() {
+  keepEnding()
   S.wonAt = S.t
   sfx('crash'); later(() => sfx('siren'), reduce ? 0 : 900)
   news('Albert har tagit sig in på Hästholmen. Det brinner i kärnkraftverket och i ditt datacenter.')
@@ -1505,6 +1545,7 @@ let jailing = false
 function jail() {
   if (jailing) return
   jailing = true
+  keepEnding()
   S.wonAt = S.t
   news('Borgåbladet avslöjar kuverten igen. Åklagaren har allt hon behöver. Det knackar på dörren.')
   afterChange()
@@ -1557,6 +1598,7 @@ function showJail() {
 
 $('#ov').addEventListener('click', e => {
   if (e.target.id === 'again') restart()
+  if (e.target.id === 'secret') showSecret()
   if (e.target.id === 'stay') $('#ov').hidden = true
   if (e.target.id === 'pclose') closePaper()
   if (e.target.id === 'pprev') showPaper(paperAt - 1)
@@ -1625,12 +1667,13 @@ setInterval(() => {
     trains: S.route === 'ostbanan' && S.own.tag > 0,
   }, dt)
   radioStep(dt)
-  if (S.jailed) return
+  if (S.jailed || OUT) return
   // the reporter publishes the moment suspicion hits 100, before it has a chance to sink again
   // (debug mode: no bad ending, game.js S.noEnd)
   S.noEnd = debugOn(DEV, prefs)
-  const exposed = exposeDue(S)
+  const exposed = exposeDue(S), adOn = S.adT > 0
   tick(S, dt)
+  if (adOn && !S.adT) news('Annonsen i Borgåbladet är glömd. Nina Nyfiken gräver i full fart igen.')
   if (DEV) devFill(S)
   // Jokerit's dump trucks: Pedro sabotages one, and the club is gone
   const jc = jokeritStep(S, dt).crash
@@ -1758,7 +1801,7 @@ if (STORY) {
 // ---------- start ----------
 if (DEV) { devFill(S); document.title += ' · DEV' }
 update(); paperDot()
-if (!S.news?.length) news('Du har köpt en höpress i Tjusterby. Klicka på höbalen för att sälja hö.')
+if (!S.news?.length && !OUT) news('Du har köpt en höpress i Tjusterby. Klicka på höbalen för att sälja hö.')
 if (S.won) showWin()
 if (S.albert) showAlbert()
 else if (S.jailed) showJail()

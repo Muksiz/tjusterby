@@ -47,16 +47,24 @@ export function* fieldSteps(rect, { farm, ok, max = 600, seed = 11 }) {
   return fields
 }
 
+// How a tractor's round (fieldRows) is laid out on its field: n rows g apart, from -b to b across it, each `run` long
+// between U-turns of radius r, `turn` long as driven (a: how far along the field the turns reach). Null if the field is
+// too small for two rows
+export function rowPlan(f, { edge = 3, gap = 6, step = 1 } = {}) {
+  const a = f.w / 2 - edge, b = f.d / 2 - edge
+  let n = Math.max(2, Math.floor(2 * b / gap) + 1); if (n % 2) n++
+  const g = 2 * b / (n - 1), r = g / 2, k = Math.ceil(Math.PI * r / step)
+  return a - r < 4 || r < 1.5 ? null : { a, b, n, g, r, run: 2 * (a - r), turn: 2 * k * r * Math.sin(Math.PI / 2 / k) }
+}
 // A tractor's round on a field (f: fieldsOf's), as a closed loop of points [x, z]: up and down the field in rows along
 // its length (u), a U-turn on the headland at each end, an even number of rows so the last ends on the side the first
 // began, and back along the headland at that end to the first row. edge: how far in from the field's edge the headland
 // runs; gap: the most between two rows (they are spread evenly, the U-turns their half width round). Empty if the field
 // is too small for two rows.
 export function fieldRows(f, { edge = 3, gap = 6, step = 1 } = {}) {
-  const a = f.w / 2 - edge, b = f.d / 2 - edge
-  let n = Math.max(2, Math.floor(2 * b / gap) + 1); if (n % 2) n++
-  const g = 2 * b / (n - 1), r = g / 2
-  if (a - r < 4 || r < 1.5) return []
+  const R = rowPlan(f, { edge, gap, step })
+  if (!R) return []
+  const { a, b, n, g, r } = R
   const loc = []
   const line = (u0, u1, v) => { const k = Math.max(1, Math.ceil(Math.abs(u1 - u0) / step)); for (let i = 0; i <= k; i++) loc.push([u0 + (u1 - u0) * i / k, v]) }
   const arc = (uc, vc, side) => { const k = Math.ceil(Math.PI * r / step); for (let i = 1; i < k; i++) { const t = Math.PI * i / k; loc.push([uc + side * Math.sin(t) * r, vc - Math.cos(t) * r]) } }

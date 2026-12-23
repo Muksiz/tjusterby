@@ -27,7 +27,9 @@ import { cruiserBody, cruiserRoof, cruiserRest, CRUISER_PAINT, cruiserLamps, AMB
 import { raggCar } from '../assets/vehicles/raggare.js'
 import { airliner } from '../assets/vehicles/airliner.js'
 import { kmh, VEHICLE_MAX, villeSpeed, winterCap, dumperGear, dumperLoad, dumperCap } from './speeds.js'
-import { fieldRows } from './game.js'
+import { rowPlan } from './game.js'
+import { tendedFields, ROW_GAP } from './cropplan.js'
+import { header } from '../assets/vehicles/header.js'
 
 // articulate(o, on): steer an articulated truck (o.userData.trailer: a tractor and its semi-trailer) by its axles (or a
 // rigid one with o.userData.axles, the bus, by them: dragAxles), o
@@ -1566,6 +1568,9 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
       // a building site's job over now, if it is still on (the airport's once its terminal goes up): the trucks back to their
       // trips as at the end of its time
       endJob(P) { if (jobP && jobP === P) jobT = 0 },
+      // whether a building site is still worked at: its job on, the excavator or its trailer there, or a truck on its way
+      // there or back
+      atJob: P => !!P && (jobP === P || kit?.P === P || list.some(v => v.P === P || (!!P.hem && v.P === P.hem))),
       // the excavator is away at a building site (Box Schakt's yard shows one machine fewer); the trailer, while out
       kitAway: () => !!kit && kit.phase !== 'wait',
       // (the kit as it is, for the tests: its phase, the truck working for it, the ramps 0 up to 1 down)
@@ -1843,7 +1848,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
   }
   const _d0 = [0, 0], _d1 = [0, 0], _kv = new THREE.Vector3(), _kw = new THREE.Vector3()
   // a fleet with no route on this map (Lovisa has no depot, Box Schakt or bus line): never drives
-  const idle = kind => ({ kind, list: [], set() {}, update() {}, job() {}, mode() {}, loading: () => null, kitAway: () => false, trailer: () => null })
+  const idle = kind => ({ kind, list: [], set() {}, update() {}, job() {}, atJob: () => false, mode() {}, loading: () => null, kitAway: () => false, trailer: () => null })
   const trucks = infra.routes.lastbil ? shuttle('lastbil', infra.routes.lastbil, i => MODELS.lastbil(i), { speed: kmh(VEHICLE_MAX.lastbil), dwell: 3, park: 14, wb: 7, max: MAP_CAP.lastbil, pace: true }, infra.routes.lastbilHem) : idle('lastbil')
   // Näste's own tankers (the same model as the player's): one a bay of the refinery's truck terminal (fleet.js routes.naste), always out, loading at
   // their bay (park) and off the board with gasoline and diesel through the refinery's gate
@@ -1899,30 +1904,41 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
   const buses = infra.routes.buss ? shuttle('buss', infra.routes.buss, () => MODELS.buss(), { speed: kmh(VEHICLE_MAX.buss), dwell: 3, park: 6, wb: 6.6, max: infra.routes.buss.length }, infra.routes.bussHem) : idle('buss')
 
   // ----- tractors working the fields around Tjusterby (or round the map's home) -----
-  // each up and down its own field in rows, turning on the headland at each end (game.js fieldRows), at TRACTOR_V
-  const [hx0, hz0] = L.map.home
+  // each up and down its own field in rows, turning on the headland at each end (game.js fieldRows), at TRACTOR_V,
+  // cutting its crop with the header on its front (cropplan.js, crops.js)
   const TRACTOR_V = kmh(15)
-  const fields = L.fields.filter(f => f.w > 28 && f.d > 20).map(f => ({ f, P: fieldRows(f) })).filter(q => q.P.length > 8)
-    .sort((a, b) => Math.hypot(a.f.x - hx0, a.f.z - hz0) - Math.hypot(b.f.x - hx0, b.f.z - hz0))
-    .map(q => { const P = new Path([...q.P, q.P[0]], null); return { f: q.f, P } })
+  const fields = (L.tended ?? tendedFields(L.fields, L.map.home)).map(q => ({ f: q.f, P: new Path([...q.P, q.P[0]], null) }))
   const tractors = []
   let turbo = false
   const _tp = [0, 0, 0], _td = [0, 0]
   const tractorFleet = {
+    // for the crops: how far each has driven since the game began, and where each started ({ s0: where on its round, from:
+    // how far they had driven then })
+    round: 0, starts: [],
     set(n) {
       n = Math.min(n, MAP_CAP.traktor * stress, fields.length)
       while (tractors.length < n) {
         const i = tractors.length, { f, P } = fields[i], obj = MODELS.traktor()
         Object.assign(obj.userData, { kind: 'traktor', born: worldT })
+        const tool = header(), reel = tool.userData.reel
+        tool.scale.z = rowPlan(f).g / ROW_GAP
+        obj.add(tool)
         root.add(obj); all.push(obj)
-        tractors.push({ obj, f, P, s0: ((i * GOLD) % 1) * P.len, puff: 0 })
+        const s0 = ((i * GOLD) % 1) * P.len
+        tractors.push({ obj, P, tool, reel, s0, puff: 0 })
+        // (those there from the start have been round their fields already)
+        this.starts.push({ s0, from: worldT < 1 ? -P.len : worldT * TRACTOR_V })
       }
-      while (tractors.length > n) { const v = tractors.pop(); root.remove(v.obj); all.splice(all.indexOf(v.obj), 1) }
+      while (tractors.length > n) { const v = tractors.pop(); this.starts.pop(); root.remove(v.obj); all.splice(all.indexOf(v.obj), 1) }
     },
     update(t, still, dt) {
+      this.round = still ? 0 : t * TRACTOR_V
       for (const v of tractors) {
         if (v.stuck) continue
-        const P = v.P, s = (v.s0 + (still ? 0 : t * TRACTOR_V)) % P.len
+        const P = v.P, s = (v.s0 + this.round) % P.len
+        // (nothing to cut in winter)
+        v.tool.visible = winterNow < .5
+        v.reel.rotation.z = -this.round * .9 % (Math.PI * 2)
         P.at(s, _tp); const d = P.dir(s, 1.5, _td), x = _tp[0], z = _tp[2]
         const fx = d[0] * 1.6, fz = d[1] * 1.6
         const yf = L.height(x + fx, z + fz), yr = L.height(x - fx, z - fz)

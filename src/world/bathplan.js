@@ -543,7 +543,8 @@ export const createBather = (at = SPAWN) => ({ ...at, legs: createLegs(), lift: 
 const _p = { x: 0, z: 0 }, TURNS = [0, .6, -.6, 1.15, -1.15]
 const WET = { y: 0, level: WATER }
 const wetAt = (x, z, y) => waterAt(x, z, y) ?? (y < 0 && PORTALS.some(p => p.wet && inBox(p.box, x, z)) ? WET : null)
-// One frame. input: { f, s, run, dive }. Returns what happened: 'splash', 'exit', 'step' or null
+// One frame. input: { f, s, run, dive }; me.pace, me.drift: how many times as fast as usual they go, and a river carries (the
+// story's: story/swimworld.js). Returns what happened: 'splash', 'exit', 'step' or null
 export function stepBather(me, input, dt, env) {
   const f = input.f || 0, s = input.s || 0, len = Math.hypot(f, s)
   let event = null
@@ -552,7 +553,7 @@ export function stepBather(me, input, dt, env) {
   if (len > 1e-4) {
     const sin = Math.sin(me.yaw), cos = Math.cos(me.yaw), wade = clamp(me.wade / 1.1, 0, 1)
     const land = input.run ? BATHER.run : BATHER.speed, wet = input.run ? BATHER.dash : BATHER.swim
-    const go = (land + (wet - land) * wade) * (me.swim ? 1 : legsPace(legs)) * dt, vx = (-sin * f + cos * s) / len, vz = (-cos * f - sin * s) / len
+    const go = (land + (wet - land) * wade) * (me.swim ? 1 : legsPace(legs)) * (me.pace ?? 1) * dt, vx = (-sin * f + cos * s) / len, vz = (-cos * f - sin * s) / len
     const grid = env.solids[storeyAt(me.y)]
     // (straight on, or else the nearest way along what stops it: a pool's side, a stair's)
     for (const turn of TURNS) {
@@ -570,7 +571,7 @@ export function stepBather(me, input, dt, env) {
     }
   }
   if (me.pool?.flow && me.wade > .4) { // the river carries one round
-    const b = me.pool.bounds, dx = me.x - (b.x0 + b.x1) / 2, dz = (me.z - (b.z0 + b.z1) / 2) * 1.7, l = Math.hypot(dx, dz) || 1, go = me.pool.flow * dt
+    const b = me.pool.bounds, dx = me.x - (b.x0 + b.x1) / 2, dz = (me.z - (b.z0 + b.z1) / 2) * 1.7, l = Math.hypot(dx, dz) || 1, go = me.pool.flow * (me.drift ?? 1) * dt
     env.solids[0].push(me.x - dz / l * go, me.z + dx / l * go, BATHER.r, _p)
     if (inPool(me.pool, _p.x, _p.z)) { me.x = _p.x; me.z = _p.z } else if (inPool(me.pool, _p.x, me.z)) me.x = _p.x; else if (inPool(me.pool, me.x, _p.z)) me.z = _p.z
   }

@@ -1,10 +1,11 @@
 // The junctions laid out anew by hand in the map editor's file (src/world/mapedits.json) on the main map: every edit
-// finds what it changes, the roads left are whole, and the K108 ramp clears the road it goes over.
+// finds what it changes, the roads left are whole, the K108 ramp clears the road it goes over and the K154 one meets
+// its road level.
 import './canvas-stub.js'
 import { test, expect, describe, beforeAll, afterAll } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { buildMain, restoreMap } from './mainmap.js'
-import { cloneNet, segsAt } from '../src/world/roadgraph.js'
+import { cloneNet, nearestOn, segsAt, TYPES } from '../src/world/roadgraph.js'
 import { tuneNet } from '../src/world/junctiontune.js'
 import { editNet, editHouses, editLanes, nodeNear } from '../src/world/mapedit.js'
 import { segShape } from '../src/world/roadgeom.js'
@@ -43,12 +44,44 @@ describe('on the map as built', () => {
     for (let i = 0; i < P.length; i++) { const j = s.findIndex(v => v > s[i] + 6); if (j > 0) expect(Math.abs(P[j][2] - P[i][2]) / (s[j] - s[i])).toBeLessThan(.15) }
     expect(N.nodes[ramp.b].kind === 'merge' || N.nodes[ramp.a].kind === 'merge').toBe(true)
   })
+  test('K154: the ramp down from the E18 meets Lovisavägen level, with no step where their asphalts meet', () => {
+    const ramp = Object.values(N.segs).find(s => s.type === 'ramp' && s.pts.some(p => Math.hypot(p[0] - 2089, p[1] + 45.6) < 3))
+    expect(ramp).toBeDefined()
+    const roads = Object.values(N.segs).filter(s => s.street === 'Lovisavägen'), touch = (TYPES.ramp.w + TYPES.vag.w) / 2
+    let met = 0
+    for (const p of ramp.pts) {
+      const [o, s] = roads.map(s => [nearestOn(s.pts, p), s]).sort((a, b) => a[0].d - b[0].d)[0]
+      if (o.d > touch + 1) continue
+      met++
+      expect(Math.abs(p[2] - s.pts[o.i][2])).toBeLessThan(.5)
+    }
+    expect(met).toBeGreaterThan(3)
+    // (down to it no steeper than a ramp should be)
+    const P = ramp.pts
+    for (let i = 4; i < P.length; i++) expect(Math.abs(P[i][2] - P[i - 4][2]) / Math.hypot(P[i][0] - P[i - 4][0], P[i][1] - P[i - 4][1])).toBeLessThan(.1)
+  })
   test('K36 a crossing of four, Grönkullavägen at a junction of its own; K157 and K23 four roads in one', () => {
     expect(arms([-131.45, 1471.33])).toBe(4)
     expect(arms([-139.5, 1448])).toBe(3)
     expect(arms([1984.5, 1677.5])).toBe(4)
     expect(arms([2700.5, 527.8])).toBe(4)
     expect(arms([557.5, 317])).toBe(3)
+  })
+  test('the tight bends relaid: asphalt under the whole road through them, and no side line back across itself', () => {
+    const cross = (a, b, c, d) => { const r = (p, q, s) => (q[0] - p[0]) * (s[1] - p[1]) - (q[1] - p[1]) * (s[0] - p[0]); return r(a, b, c) * r(a, b, d) < 0 && r(c, d, a) * r(c, d, b) < 0 }
+    // (Kulloviksvägen, Humlavägen, Björkbrovägen, Pekemavägen, Gamla Helsingforsvägen: pinched, or cut straight across)
+    for (const [x, z] of [[678.5, 1383.8], [1997.6, 494.3], [2607.7, 988.1], [537.5, 1589.5], [1645.8, 309.9]]) {
+      const set = asphaltSet(), near = Object.values(N.segs).filter(s => s.pts.some(p => Math.hypot(p[0] - x, p[1] - z) < 3))
+      expect(near.length).toBeGreaterThan(0)
+      for (const id of new Set(near.flatMap(s => [s.a, s.b]))) addFills(set, L.net.shapes[id])
+      for (const s of near) {
+        const S = segShape(N, s.id, L.net.shapes).S.filter(p => Math.hypot(p.x - x, p.z - z) < 22)
+        addRoad(set, segShape(N, s.id, L.net.shapes).S)
+        for (const e of [0, 1]) for (let i = 1; i < S.length; i++) for (let j = i + 2; j < Math.min(S.length, i + 16); j++)
+          expect(cross(...[S[i - 1], S[i], S[j - 1], S[j]].map(p => [p.row[e][0], p.row[e][2]]))).toBe(false)
+      }
+      for (const s of near) for (const p of s.pts) if (Math.hypot(p[0] - x, p[1] - z) < 22) expect(set.any(p[0], p[1])).toBe(true)
+    }
   })
   test('small roads stop at the asphalt: it is found on a road and in a junction, not beside one nor under a bridge', () => {
     const on = asphaltOn(L, [])

@@ -353,15 +353,41 @@ function pierInTheWay(L, p, half, own) {
     const x = p.x + p.rx * half * .8 * k, z = p.z + p.rz * half * .8 * k
     // A rail pier sits on its own track axis. Check the road below it instead.
     if (own == null) return L.roadD(x, z) < 2
-    return L.railD(x, z) < 6.5 || nearRoads(L, x, z, own, 2.5).some(([, , y]) => y < p.y - 1.3)
+    return (L.railD(x, z) < 6.5 && !(L.railY?.(x, z) > p.y)) || nearRoads(L, x, z, own, 2.5).some(([, , y]) => y < p.y - 1.3)
   })
 }
 // does another street run within `reach` of (x, z) at about height y, so it joins this one there?
 const joins = (L, x, z, y, own, reach) => nearRoads(L, x, z, own, reach).some(([, , ry]) => Math.abs(ry - y) < 1.5)
 
+// Where on a bridge's samples (run) the abutment past a road under it starts: the first one free to stand on beyond those
+// that are not, going on by step from the outermost pier, if the deck is still over the ground there. free(k), over(k):
+// whether one may stand at the k-th, and how far the deck's underside is over the ground. -1: none
+export function abutmentPast(run, from, step, free, over) {
+  let k = from + step
+  while (run[k] && !free(k)) k += step
+  return run[k] && run[k + step] && over(k) > .05 ? k : -1
+}
+const WALL_LAP = 1.6
+// The parapets round a junction's corner that stands over the ground, as its roads' own on a bridge (bridges): pts, the
+// kerb's line [x, z, y]; out, the side away from the asphalt along its normal (1 or -1). → geometries, one a stretch
+export function cornerParapet(pts, out, height, parapet = 1.1) {
+  let s = 0
+  const S = pts.map(([x, z, y], k) => {
+    if (k) s += Math.hypot(x - pts[k - 1][0], z - pts[k - 1][1])
+    const n = normalAt(pts, k)
+    return { x, z, y, s, rx: n[0] * out, rz: n[1] * out }
+  }), over = S.map(p => p.y - height(p.x, p.z))
+  if (!over.some(d => d > 1.4)) return []
+  // (extrude faces outwards with the normal to the right of the way it runs)
+  if (out < 0) { S.reverse(); over.reverse() }
+  return runsOf(0, S.length, k => over[k] > .5).filter(([a, b]) => b - a > 1)
+    .map(([a, b]) => extrude(S.slice(a, b), [[.4, parapet], [.4, -1.32], [0, -1.32], [0, parapet], [.4, parapet]]))
+}
+
 // Deck, parapets and piers wherever the line runs above the ground. own: the street the road is on (none for the
 // railway), so its piers keep off the other roads and the rail, and its parapets open where another road joins it
-export function bridges(L, S, half, group, own = null, parapet = 1.1) {
+// (mouth(side, s): whether a junction's mouth is there, s along it; side 1 the right)
+export function bridges(L, S, half, group, own = null, parapet = 1.1, mouth = () => false) {
   const M = mats(), ramp = own != null && L.roads.some(r => r.id === own && r.kind === 'ramp')
   const over = S.map(p => p.y - L.height(p.x, p.z)), up = over.map(d => d > 1.4)
   // (one bridge, not two, where it only just comes down between them)
@@ -386,7 +412,7 @@ export function bridges(L, S, half, group, own = null, parapet = 1.1) {
       for (const side of [1, -1]) {
         const o = side * (half + .2)
         const at = p => [p.x + p.rx * o, p.z + p.rz * o]
-        const open = run.map(p => own != null && (joins(L, ...at(p), p.y, own, 1) || (own === 'e18' && nearRamp(L, ...at(p))) || (String(own).startsWith('ramp') && dLine(...at(p), L.e18Line) < RAMP_GAP)))
+        const open = run.map(p => own != null && (mouth(side, p.s) || joins(L, ...at(p), p.y, own, 1) || (own === 'e18' && nearRamp(L, ...at(p))) || (String(own).startsWith('ramp') && dLine(...at(p), L.e18Line) < RAMP_GAP)))
         for (const [k, jj] of runsOf(0, run.length, k => !open[k])) {
           // (short bits between a junction and the ground are left without, on a ramp above all)
           if (jj - k < (ramp ? 13 : 5)) continue
@@ -407,7 +433,6 @@ export function bridges(L, S, half, group, own = null, parapet = 1.1) {
       // at each end the outermost pier carried back under the deck to where it meets the ground: an abutment
       if (piers.length || over) {
         const idxOf = q => run.findIndex(p => p.x === q.x && p.z === q.z)
-        const w = half * .8
         let k0 = piers.length ? idxOf(piers[0]) : -1, k1 = piers.length ? idxOf(piers[piers.length - 1]) : -1
         const free = p => !pierInTheWay(L, p, half, own) && !(own == null && L.roadD(p.x, p.z) < 2) && !L.isWater(p.x, p.z) && L.riverD(p.x, p.z) > 6
         if (!piers.length) {
@@ -420,13 +445,25 @@ export function bridges(L, S, half, group, own = null, parapet = 1.1) {
             while (k1 < run.length - 1 && run.at(-1).s - run[k1].s > d + .01) k1++
           }
         }
-        for (const [from, to, step] of [[k0, 0, -1], [k1, run.length - 1, 1]]) {
-          if (from < 0) continue
+        const at = k => run[k].y - 1.3 - L.height(run[k].x, run[k].z)
+        // (until the ground meets the deck on both sides too: on a slope the middle does so first)
+        const met = k => [-half - .4, 0, half + .4].every(o => run[k].y - 1.3 - L.height(run[k].x + run[k].rx * o, run[k].z + run[k].rz * o) < .05)
+        const ends = [[k0, 0, -1, half * .8], [k1, run.length - 1, 1, half * .8]].filter(e => e[0] >= 0), far = []
+        // (a road or the railway under the bridge between the outermost pier and the hill it runs into: an abutment on the
+        // far side too, or the deck went into the hill with nothing under it, K108. As wide as the deck with its parapets:
+        // on the slope it stands in, the road's dark skirt showed beside a narrower one)
+        if (own != null && !over) for (const [from, to, step] of ends) {
+          let k = from
+          while (k !== to && free(run[k]) && !met(k)) k += step
+          const past = k !== to && pierInTheWay(L, run[k], half, own) ? abutmentPast(run, k, step, j => free(run[j]), at) : -1
+          if (past >= 0) far.push([past, to, step, half + .38])
+        }
+        for (const [from, to, step, w] of ends.concat(far)) {
           const seg = [run[from]]
           for (let k = from + step; step < 0 ? k >= to : k <= to; k += step) {
             if (!free(run[k])) break
             seg.push(run[k])
-            if (run[k].y - 1.3 - L.height(run[k].x, run[k].z) < .05) break
+            if (met(k)) break
           }
           if (seg.length < 2) continue
           if (step < 0) seg.reverse()
@@ -739,7 +776,9 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
     // Central Borgå bridges (Mannerheimgatan & Alexandersgatan) use detailed custom 3D structures (porvoobridges.js)
     const customBridge = seg.street === 'Alexandersgatan' || seg.street === 'Mannerheimgatan' || seg.street === 'Västra Mannerheimleden'
     // The E18 over the river to Lovisa already carries a steel rail. Give it a low concrete kerb.
-    if (!customBridge) bridges(L, S, h, g, own, T.kind === 'e18' && L.map.id === 'trip' ? .24 : 1.1)
+    if (!customBridge) bridges(L, S, h, g, own, T.kind === 'e18' && L.map.id === 'trip' ? .24 : 1.1,
+      // (a little on into a mouth, so that they meet those round its corners: cornerParapet)
+      (side, s) => isOpen(side, s - WALL_LAP) && isOpen(side, s + WALL_LAP))
     yield
     // a skirt down each edge, the asphalt's colour, into the ground (only down to a bridge deck's underside on a bridge;
     // none where the edge is open onto other asphalt, a merge lane's inner edge, and it lies on the ground)
@@ -900,13 +939,14 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
       // the edge lines round its corners, and the asphalt's lip down into the ground round them
       const white = painter(M.white), lp = [], li = [], edges = []
       const gnd = (x, z) => Math.max(L.height(x, z), L.groundY ? L.groundY(x, z) : -Infinity)
-      const paved = asphaltBy([nid])
+      const paved = asphaltBy([nid]), walls = [], ending = segs.length > 2 && segs.filter(s => s.type !== 'grus').length === 1
       for (const c of sh.corners) {
         const types = [c.from, c.to].map(id => N().segs[id]?.type)
         const inset = types.includes('motorvag') ? .44 : types.includes('gata') ? 1.35 : .3
         const nAt = k => normalAt(c.pts, k)
         const fc = sh.fills.find(f => f.pts.includes(c.pts[1]))?.c ?? [nd.x, nd.z], hand = asphaltSide(c.pts, paved, fc)
-        if (!types.includes('grus') && !types.includes('sten')) {
+        // (where a paved road ends in dirt roads its edge lines run on round the corners, up to the dirt: K119)
+        if (!types.includes('sten') && (!types.includes('grus') || (ending && types.some(t => t !== 'grus')))) {
           const P = c.pts.map(([x, z, y], k) => { const n = nAt(k); return [x + n[0] * inset * hand, z + n[1] * inset * hand, y] })
           white.through(P, .16)
         }
@@ -916,11 +956,17 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
           if (v) edges.push(v)
           continue
         }
+        walls.push(...cornerParapet(c.pts, -hand, L.height))
         const o = lp.length / 3
         c.pts.forEach(([x, z, y], k) => {
           lp.push(x, y - .03, z, x, Math.max(y - 1.3, Math.min(y - .45, L.height(x, z) - .1)), z)
           if (k) { const a = o + (k - 1) * 2; li.push(a, a + 1, a + 2, a + 1, a + 3, a + 2) }
         })
+      }
+      if (walls.length) {
+        const wall = new THREE.Mesh(walls.length > 1 ? merge(walls) : walls[0], M.bridge)
+        wall.name = 'corner parapets'; wall.castShadow = wall.receiveShadow = true
+        g.add(wall)
       }
       for (const isle of isles(i => i.nid === nid)) g.add(islandMesh(isle, white, (x, z) => fillY(sh, x, z) ?? L.net.surfaceY(streetOf(isle.seg), x, z)))
       const wm = white.mesh(); if (wm) g.add(wm)

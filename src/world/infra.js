@@ -288,9 +288,10 @@ export function routeKit(L, out) {
 // patch and pile (grey gravel while a väglag's order is driven: tips)
 // the airport's project once which its earthworks are over: no dirt roads, digs or dump trucks there any more
 export const AIR_DONE = 'p_air3'
-// the haul roads shown (of ids, by project), done: the projects bought: each once its own is, but none of the airport's
-// once AIR_DONE is
-export const haulsShown = (ids, done) => ids.filter(id => done.includes(id) && !(done.includes(AIR_DONE) && id.startsWith('p_air')))
+// the haul roads and digs shown (of ids, by project), done: the projects bought: each once its own is, for as long as
+// the trucks are at it (working(id): vehicles.js atJob), as what it builds stands then and the earth is cleared away; the
+// airport's stages are one site, whose earth stays from one to the next until AIR_DONE
+export const haulsShown = (ids, done, working = () => true) => ids.filter(id => done.includes(id) && (id.startsWith('p_air') ? !done.includes(AIR_DONE) : working(id)))
 export function dirtWorks(L, group, HAULS, TIPS, stopSpurs = []) {
   // their haul tracks off the road ('field' pieces): a dirt road laid on the ground from where it leaves the road to the
   // site, with two ruts (shown from when its project is bought: haulRoads)
@@ -395,11 +396,11 @@ export function dirtWorks(L, group, HAULS, TIPS, stopSpurs = []) {
   return {
     dirtRoad, piles, snowRoads,
     tips(grey) { for (const p of piles) p.traverse(m => { if (m.isMesh) m.material = grey ? gravelMat : earthMat }) },
-    // (each shown once its project is bought; the airport's all gone once its terminal stands, AIR_DONE: its dirt roads and
+    // (each shown while its project is being built: haulsShown; the airport's all gone once its terminal stands, AIR_DONE: its dirt roads and
     // its digs, the earthworks over)
-    haulRoads(done) {
+    haulRoads(done, working) {
       for (const g of haulG.values()) g.visible = false
-      for (const id of haulsShown(Object.keys(hauls), done)) hauls[id].visible = true
+      for (const id of haulsShown(Object.keys(hauls), done, working)) hauls[id].visible = true
     },
   }
 }

@@ -392,8 +392,15 @@ export function footprints() {
 }
 // is (x, z) inside the fence
 export const inFence = (x, z) => inPoly(x, z, FENCE)
-// the fence's runs: [a, b] each, the gate's gap left out
-export function fenceRuns() {
+// the fence's runs: [a, b] each, the gate's gap left out, and any holes in it ([{ x, z, w }]: the middle, on the fence, and
+// how wide)
+export function fenceRuns(holes = []) {
+  if (holes.length) return holes.reduce((runs, h) => runs.flatMap(([a, b]) => {
+    const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz), t = ((h.x - a[0]) * dx + (h.z - a[1]) * dz) / l, off = Math.abs((h.x - a[0]) * dz - (h.z - a[1]) * dx) / l
+    if (off > 1 || t < h.w / 2 || t > l - h.w / 2) return [[a, b]]
+    const at = d => [a[0] + dx * d / l, a[1] + dz * d / l]
+    return [[a, at(t - h.w / 2)], [at(t + h.w / 2), b]]
+  }), fenceRuns())
   const out = []
   FENCE.forEach((a, i) => {
     const b = FENCE[(i + 1) % FENCE.length]
