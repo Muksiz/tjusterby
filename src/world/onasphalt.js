@@ -104,9 +104,12 @@ function nearLines(list, P, x, z) {
 // a lane stopped a unit short of it). Each junction's asphalt is put together the first time it is asked for
 function cutCorners(L) {
   const { shapes, N } = L.net, C = 32, cells = new Map(), key = (i, j) => i * 100003 + j
+  const arms = {}
+  for (const s of Object.values(N.segs)) for (const id of [s.a, s.b]) arms[id] = (arms[id] ?? 0) + 1
   for (const [nid, sh] of Object.entries(shapes)) {
     const nd = N.nodes[nid]
-    if (!sh.fills?.length || nd?.kind !== 'plain' || nd.y - L.height(nd.x, nd.z) > 1.4) continue
+    // (not a bend of two roads: there the asphalt may cut across even the roads' middle, and the lanes keep to the roads)
+    if (!sh.fills?.length || !(arms[nid] > 2) || nd?.kind !== 'plain' || nd.y - L.height(nd.x, nd.z) > 1.4) continue
     const J = { nid, nd, r: Math.max(...sh.fills.flatMap(f => f.pts.map(([x, z]) => Math.hypot(x - nd.x, z - nd.z)))), set: null, by: null }
     for (let i = Math.floor((nd.x - J.r) / C); i <= Math.floor((nd.x + J.r) / C); i++) for (let j = Math.floor((nd.z - J.r) / C); j <= Math.floor((nd.z + J.r) / C); j++) {
       const k = key(i, j)
