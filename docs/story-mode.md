@@ -31,7 +31,8 @@ Not built: driving there (a fade instead), missions opening regions or vehicles,
 Only the place is built. Open it at `/story.html?dev&place=emsalo`, or look round with `bun scripts/look.js stuga --in emsalo`.
 
 - **The house.** A red log house by the sea, on an autumn evening with the lamps lit and fires burning. Downstairs: hall, corridor, kitchen with a pantry, the big room (open to the roof, with the fireplace), study, bedroom, bathroom and a glazed veranda. Upstairs: a loft for sewing and weaving, the children's room and the attic.
-- **The yard.** Porch and terrace, sauna, woodshed, outhouse, greenhouse and beds, well, swing, hammock, fire pit, beehives, clothes line, the car, and down by the shore a jetty, boats and a boathouse.
+- **The yard.** Porch and terrace, sauna, woodshed, outhouse, greenhouse and beds, well, swing, hammock, fire pit, beehives, clothes line, the car, and down by the shore a jetty, boats and a boathouse. One bumps into the trees.
+- **The view.** The cabin stands on Emsalö's real west shore. Behind it is a Finnish autumn wood, with moss, blueberry, bracken and windfalls under pines, spruces and yellow birches, and the road goes off through it. In front are skerries in the strait and, across it, Sköldvik: the refinery's stacks and its two flares, mirrored in the water at night. The place of the first mission is in sight from the third.
 - **The things.** Some 3,500 of them, of more than 150 small kinds, meant to be looked at close up. It is comfy, not sad: somebody lived here and has just gone out. The study's typewriter, tape recorder and pinboard leave room for the relative to have a story.
 
 Not decided: who the relative was, and what the player does with the things.

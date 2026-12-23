@@ -7,7 +7,7 @@ import { rng } from '../../world/geo.js'
 
 export const MOON_AT = new THREE.Vector3(.62, .46, .64).normalize()
 // four tiling noises in one small picture: soft, softer still, grain, and blotches
-function noisePicture(n = 256) {
+export function noisePicture(n = 256) {
   const r = rng(71), px = new Uint8Array(n * n * 4), val = (cells, oct) => {
     const out = new Float32Array(n * n)
     let amp = 1, sum = 0

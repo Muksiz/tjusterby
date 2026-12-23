@@ -112,7 +112,7 @@ export function groundAt(x, z) {
 }
 // the trodden ways, as lines of [x, z]: gravel from the road, a path to the water and to each house
 export const PATHS = [
-  { w: 2.9, gravel: true, pts: [[5.8, 30], [6.2, 22], [6, 15.5], [4, 11.4], [1.2, 9.4], [1, 7.6]] },
+  { w: 2.9, gravel: true, pts: [[34, 78], [19, 61], [9.5, 45], [5.8, 30], [6.2, 22], [6, 15.5], [4, 11.4], [1.2, 9.4], [1, 7.6]] },
   { w: 1.0, pts: [[1.5, -8.9], [1.4, -12], [2.6, -17], [1.8, -23], [2, -28.4]] },
   { w: .8, pts: [[2.4, -16], [6, -17.6], [7.8, -18.7]] }, { w: .75, pts: [[1.7, -22.6], [-5, -23.6], [-10.6, -24.4]] },
   { w: .9, pts: [[1.6, 9.2], [-5, 8.4], [-10.4, 5.8]] }, { w: .7, pts: [[-10.4, 5.8], [-11.8, 1], [-16, -4.2]] },
@@ -252,7 +252,8 @@ export function roomAt(x, z, y = 0) {
   return 'ute'
 }
 
-export const createEnv = () => ({ ground: solidGrid(groundSolids(), 4), upper: solidGrid(upperSolids(), 4) })
+// trunks: the trees one bumps into (cabinvista.js trunks)
+export const createEnv = (trunks = []) => ({ ground: solidGrid([...groundSolids(), ...trunks], 4), upper: solidGrid(upperSolids(), 4) })
 const _p = { x: 0, z: 0 }
 // where one may stand: not up a ledge, nor out in deep water
 const free = (x, z, feet) => { const y = floorAt(x, z, feet); return y - feet < WALKER.step && y > WATER - .35 }
