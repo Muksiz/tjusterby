@@ -255,7 +255,7 @@ export async function createWorld(container, hooks, opts = {}) {
   places.labels = [...places.labels.filter(l => l[0] !== 'Snäckviken'), ['Snäckviken', ...globeAt, 'part', 'middle', GLOBE_TOP + 5]]
   // the airport's plot (airport.js): level, open and clear of streets, houses and water from the start, as on the board;
   // Sköldvik oil refinery (refinery.js): its footprints levelled to a graded industrial pad
-  const refPlan = planRefinery()
+  const refPlan = planRefinery({ holes: opts.fenceHoles })
   // (no lane or dirt track runs on across the refinery's paving)
   // (and the dirt road from the player's garage out to Tjusterbyvägen, playerhome.js)
   lanes.splice(0, lanes.length, ...withPlayerHomeDrive(clipLanes(lanes, refPlan), N))
@@ -1016,6 +1016,10 @@ export async function createWorld(container, hooks, opts = {}) {
     ...meshFootprints([landmarks.catObj?.getObjectByName('bellTower')], drawnY),
     ...turned(places.sites?.kungsporten, KUNGS_STORES.map(([x, w, d]) => ({ x, z: KUNGS_FRONT - d / 2, w, d }))),
   ]
+  // a guest on the main map (api.host): the story's drive to the refinery (story/outside.js), which has the clock, its own
+  // ways in and now and then the camera. { tod (the hour, held by it), cam ({ eye, target }, or null), solids(), placeAt(x,
+  // z) and prompt(id) (as fpplaces.js's), go(id), skip(), update(dt, fp) }
+  let guest = null
   // what it needs of the board it is on: the main map's here, Lovisa's from lovisa.js
   const fpMain = {
     scene, emit,
@@ -1028,6 +1032,7 @@ export async function createWorld(container, hooks, opts = {}) {
       ...allHouses,
       ...playerHomeSolids(),
       ...refPlan.solids(),
+      ...(guest?.solids() ?? []),
       ...landmarkSolids(),
       ...meshFootprints([landmarks.manorObj, ...landmarks.sights, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.schaktObj, sites.stromObj, sites.biltemaObj, sites.benkkuObj, sites.gupiObj, sites.gupiLow, sites.snigelObj, sites.rinkObj, sites.swimObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup, airDone(), globe.group], drawnY),
     ],
@@ -1115,10 +1120,11 @@ export async function createWorld(container, hooks, opts = {}) {
       if (keys.down(e, typing(e)) && own(e)) e.preventDefault()
       return
     }
+    if (guest?.cam) { if (e.code === 'Space' && !e.repeat) guest.skip(); e.preventDefault(); return }
     if (fp.active) {
       // (first person: E goes into the first-person place whose way in is near, fpplaces.js; F gets into the car or out;
       // Space jumps and C crouches on foot, legs.js; Space skips the crash camera, C changes the view while driving)
-      if (e.code === 'KeyE' && fp.mode === 'walk' && placePrompt && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) enterPlace(placePrompt); return }
+      if (e.code === 'KeyE' && fp.mode === 'walk' && placePrompt && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) goIn(placePrompt); return }
       if (fp.driven && !mods(e) && !typing(e) && driveKey(fp.driven.box, e.code, e.repeat)) { e.preventDefault(); return }
       if (e.code === 'KeyC' && fp.mode === 'drive' && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) fp.toggleView(); return }
       if (e.code === 'KeyF' && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) fp.toggleCar(); return }
@@ -1235,7 +1241,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // and stacks), the sea (tanker, boats, gulls, anglers), the fleets, the terrain and the forest
   function animateMain(dt, dist, elapsed) {
     refinery.update(clock, night, reduce, vehicles.naste?.list)
-    tanker?.update(clock, reduce, winterK)
+    tanker?.update(guest ? 0 : clock, reduce, winterK) // (Eagle S lies at the jetty in the story)
     if (jetty && tanker) { const on = !!tanker.docked; jetty.arms.on.visible = on; jetty.arms.off.visible = !on }
     tendStreaks()
     if (!reduce) boats(clock)
@@ -1265,7 +1271,7 @@ export async function createWorld(container, hooks, opts = {}) {
     requestAnimationFrame(frame)
     cpuAt = performance.now()
     // (behind the veil, back on the map from a first-person place, the streaming has the frame: settle)
-    stream.begin(settling ? SETTLE_MS : fp.active ? STREAM_MS : MAP_MS)
+    stream.begin(settling ? SETTLE_MS : fp.active && !guest?.cam ? STREAM_MS : MAP_MS)
     // Construction follows game time even at low frame rates. Keep physics steps small.
     const elapsed = Math.max(0, Math.min(1, (now - last) / 1000))
     const dt = Math.min(.1, elapsed)
@@ -1274,7 +1280,8 @@ export async function createWorld(container, hooks, opts = {}) {
     if (api.paused) return
     if (!sameCover(cover, coverTo)) { cover = easeCover(cover, coverTo, dt, reduce).cover; frameView() }
     if (cruiseNight && performance.now() / 1000 > cruiseNight) cruiseNight = 0
-    const nextTime = stepTod(tod, timeMode, dt, { season, cruise: !!cruiseNight, reduce, manual: manualStart != null })
+    if (guest) { guest.update(dt, fp); if (guest.cam) keys.clear() }
+    const nextTime = guest ? { tod: guest.tod, to: null } : stepTod(tod, timeMode, dt, { season, cruise: !!cruiseNight, reduce, manual: manualStart != null })
     tod = nextTime.tod
     if (cruiseNight || reduce || tod === nextTime.to) manualStart = null
     { const to = cruiseNight ? 1 : 0; if (deep !== to) deep = reduce ? to : clamp(deep + Math.sign(to - deep) * dt * .35, 0, 1) }
@@ -1300,12 +1307,12 @@ export async function createWorld(container, hooks, opts = {}) {
     // (on foot on the main map: the ways into the first-person places)
     placeDoor(dt)
     // (first person poses the camera itself: firstperson.js)
-    const firstPerson = tripDrive.holding || fp.frame(dt) || !!heldCam?.eye, driving = fp.mode === 'drive' || fp.mode === 'crash'
+    const firstPerson = tripDrive.holding || fp.frame(dt) || !!heldCam?.eye, held = guest?.cam ?? (heldCam?.eye ? heldCam : null), driving = !held && (fp.mode === 'drive' || fp.mode === 'crash')
     const simDt = dt * fp.timeScale
     vehicles.setPlayerCar(where === 'main' ? fp.visibleCar : null)
     lv?.vehicles.setPlayerCar(where === 'lovisa' ? fp.visibleCar : null)
     hooks.onDrive?.(fp.audibleCar, fp.cockpit, fp.engineDistance)
-    if (heldCam?.eye) { camera.position.copy(heldCam.eye); controls.target.copy(heldCam.target); camera.lookAt(controls.target) }
+    if (held) { camera.position.copy(held.eye); controls.target.copy(held.target); camera.lookAt(controls.target) }
     if (firstPerson) { /* the map's camera stays as it is */ } else if (fly) {
       fly.t = Math.min(1, fly.t + dt / fly.dur)
       if (fly.follow) fly.follow.getWorldPosition(fly.to.target)
@@ -1337,7 +1344,7 @@ export async function createWorld(container, hooks, opts = {}) {
       if (camera.position.y < floor) { camera.position.y = floor; camera.lookAt(controls.target) }
     }
     const dist = off.subVectors(camera.position, controls.target).length()
-    camera.near = fp.cockpit ? .045 : clamp(dist / 200, .3, 30); camera.far = dist * 6 + 9000
+    camera.near = fp.cockpit && !held ? .045 : clamp(dist / 200, .3, 30); camera.far = dist * 6 + 9000
     camera.updateProjectionMatrix()
     const lapse = starLapse(manualStart, tod, timeMode)
     const lights = sky.apply(tod, { lapse, far: camera.far, deep, blood: rare.blood, aurora: rare.aurora, meteors: rare.meteors, winter: winterK, autumn: autumn.value, spring: spring.value, weather, clock: reduce ? 0 : clock, at: controls.target, eye: camera.position, lit })
@@ -2026,14 +2033,15 @@ export async function createWorld(container, hooks, opts = {}) {
   function promptPlace(id) {
     if (id === placePrompt) return
     placePrompt = id
-    hooks.onPlacePrompt?.(id ? PLACES[id].prompt : null)
+    hooks.onPlacePrompt?.(id ? guest?.prompt(id) ?? PLACES[id].prompt : null)
   }
+  const goIn = id => { if (!id) return; if (guest) { promptPlace(null); guest.go(id) } else return enterPlace(id) }
   // on foot on the main map: near a place's way in its prompt, on its step in (not for a while after coming out)
   function placeDoor(dt) {
     if (where !== 'main' || !fp.active || fp.mode !== 'walk' || travelling || fpPlaces.busy) { promptPlace(null); return }
     if (placeCooldown > 0) placeCooldown = Math.max(0, placeCooldown - dt)
-    const at = placeAt(fp.body.x, fp.body.z)
-    if (at?.enter && placeCooldown <= 0) { promptPlace(null); enterPlace(at.id) } else promptPlace(at?.near ? at.id : null)
+    const at = (guest?.placeAt ?? placeAt)(fp.body.x, fp.body.z)
+    if (at?.enter && placeCooldown <= 0) { promptPlace(null); goIn(at.id) } else promptPlace(at?.near ? at.id : null)
   }
   // a frame in a place: the hour, the season and the weather go on outside, and light it
   function placeFrame(now, dt, elapsed) {
@@ -2136,7 +2144,10 @@ export async function createWorld(container, hooks, opts = {}) {
     // the Esc just now freed the captured mouse (main.js): not one to go back by
     get mouseEscaping() { return mouseLock.escaping },
     get place() { return fpPlaces.id },
-    enterPlace: id => enterPlace(id ?? placePrompt),
+    enterPlace: id => goIn(id ?? placePrompt),
+    // make({ scene, emit, ground, renew }) → the guest (above): it holds the clock from now on. renew(): its solids have changed
+    host(make) { guest = make({ scene, emit, ground: drawnY, renew: () => fp.renew() }); manualStart = null; fp.renew() },
+    get guest() { return guest },
     leavePlace: (walk = true) => leavePlace(walk),
     placeInteract: () => fpPlaces.place?.interact() ?? false,
     placeBack: () => { if (!fpPlaces.place?.standUp?.()) leavePlace(true) },
@@ -2153,7 +2164,8 @@ export async function createWorld(container, hooks, opts = {}) {
     setCarKind: kind => fp.setCarKind(kind),
     // cumulative body damage (0..1) while driving
     get driveDamage() { return fp.driven?.damage.total ?? 0 },
-    enterWalk: (x, z) => !travelling && !cine && !roadEd && fp.enter(x, z),
+    // (yaw: the way to face; at once, without the dive from the map)
+    enterWalk: (x, z, yaw = null, instant = false) => !travelling && !cine && !roadEd && fp.enter(x, z, yaw, instant),
     toggleCar: () => fp.toggleCar(),
     toggleView: () => fp.toggleView(),
     leaveWalk: () => fp.leave(),

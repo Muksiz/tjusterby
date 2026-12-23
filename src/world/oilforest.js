@@ -14,7 +14,10 @@ export const TRAIL = [
   [[-146, 404], [-128, 407], [-108, 401], [-88, 405], [-71, 411], [-48, 408], [-34, 410], [-20, 404], [-8, 399], [-2.5, 390], [-2.5, 356], [-14, 349], [-40, 347], [-62.5, 345], [-62.5, 318], [-62.5, 291], [-60, 284]],
   [[-20, 404], [-14, 418], [-11, 427]], [[-166, 398], [-180, 402], [-192, 392], [-203, 385]], [[-62.5, 345], [-90, 349], [-125, 350], [-146, 350]], [[-108, 401], [-112, 414], [-110, 426]],
 ]
-const offTrail = (x, z) => { let d = 99; for (const p of TRAIL) for (let i = 1; i < p.length; i++) d = Math.min(d, dSeg(x, z, p[i - 1], p[i])); return d }
+// (path: one more, the story's: oilstory.js)
+let path = null
+const offPath = (x, z) => { let d = 99; if (path) for (let i = 1; i < path.length; i++) d = Math.min(d, dSeg(x, z, path[i - 1], path[i])); return d }
+const offTrail = (x, z) => { let d = offPath(x, z); for (const p of TRAIL) for (let i = 1; i < p.length; i++) d = Math.min(d, dSeg(x, z, p[i - 1], p[i])); return d }
 export const LAAVU = { x: -11, z: 431.5 }, POND = { x: -34, z: 424, w: 17, d: 13 }
 
 // ---------- what the plant left ----------
@@ -178,7 +181,8 @@ export function avenues(s) {
     n++
   }
 }
-export function grow(s) {
+export function grow(s, more = null) {
+  path = more
   const r = rng(2026)
   // (what stands or is laid out there, a cell a metre and a half: nothing grows through it)
   const taken = new Set(), K = (x, z) => Math.floor(x / 1.5) * 4096 + Math.floor(z / 1.5), mark = (x0, x1, z0, z1) => { for (let x = x0; x <= x1 + 1.5; x += 1.5) for (let z = z0; z <= z1 + 1.5; z += 1.5) taken.add(K(Math.min(x, x1), Math.min(z, z1))) }
@@ -189,7 +193,7 @@ export function grow(s) {
   const free = (x, z) => !taken.has(K(x, z)), tree = (kind, x, z, size, sunk = .1) => { s.plant(kind, x, hill(x, z) - sunk, z, size); s.solids.push({ x, z, r: .16 * size, y0: lift(x, z) - 2, y1: lift(x, z) + 30 }) }
   for (let x = BOX.x0; x < BOX.x1; x += 3.4) for (let z = BOX.z0; z < BOX.z1; z += 3.4) {
     const px = x + r() * 3.2, pz = z + r() * 3.2, a = r(), b = r()
-    if (!inside(px, pz) || inWild(px, pz, -1)) continue
+    if (!inside(px, pz) || inWild(px, pz, -1) || offPath(px, pz) < 2.2) continue
     if (wooded(px, pz) && GREEN_ROOM(px, pz, 2) && free(px, pz) && !nearRack(px, pz)) {
       if (a < .72) tree(noise(mapX(px), mapZ(pz), 9, 21) > .56 ? 'birch' : b < .22 ? 'pine' : 'spruce', px, pz, r.range(.75, 1.35)); else if (a < .9) s.plant(b < .4 ? 'fern' : b < .75 ? 'berry' : 'bush', px, hill(px, pz), pz, r.range(.6, 1.2)); else if (a < .94) s.plant('rock', px, hill(px, pz), pz, r.range(.3, .8))
     } else if (pave(px, pz) > 1 && free(px, pz) && !nearRack(px, pz)) {

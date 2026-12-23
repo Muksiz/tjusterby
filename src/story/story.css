@@ -9,6 +9,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 h1,h2,h3,p,ul{margin:0;padding:0}
 ul{list-style:none}
 kbd{font:700 13px/1 Rubik,sans-serif;background:var(--gold);color:var(--gold-ink);border-radius:5px;padding:4px 8px}
+#view iframe{position:fixed;inset:0;width:100%;height:100%;border:0;display:block;background:var(--deep)}
 #view,#view canvas{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none}
 .go{background:var(--gold);color:var(--gold-ink);font-weight:600;border-radius:8px;padding:10px 18px}
 .go:hover{background:#f0c676}
@@ -20,6 +21,10 @@ kbd{font:700 13px/1 Rubik,sans-serif;background:var(--gold);color:var(--gold-ink
 .goal b{font-weight:600}
 .away{top:18px;right:18px;padding:8px 14px;font-size:14px;pointer-events:auto}
 .away:hover{background:var(--pine)}
+.shoot{top:66px;display:flex;gap:8px;align-items:center}
+.goal em{display:flex;gap:8px;align-items:center;font-style:normal;color:#d5e2da}
+.goal svg{width:18px;height:18px;color:var(--gold)}
+.goal i{font-style:normal}
 .prompt{left:50%;bottom:96px;transform:translateX(-50%);padding:10px 18px;display:flex;gap:10px;align-items:center;font-weight:600;pointer-events:auto;white-space:nowrap}
 .hint{left:18px;bottom:18px;padding:6px 12px;font-size:13px;max-width:calc(100vw - 36px)}
 .click{left:50%;bottom:32px;transform:translateX(-50%);padding:9px 18px;font-weight:600;white-space:nowrap}
@@ -30,8 +35,7 @@ kbd{font:700 13px/1 Rubik,sans-serif;background:var(--gold);color:var(--gold-ink
 .note span{display:block;margin-top:14px;font-size:14px;color:var(--mute)}
 .note:not([hidden])~.prompt,.hud:has(.note:not([hidden])) .prompt{display:none}
 .click.sat{display:none}
-.flash,.black{position:fixed;inset:0;pointer-events:none;opacity:0;background:#fff}
-.black{background:#000}
+.flash{position:fixed;inset:0;pointer-events:none;opacity:0;background:#fff}
 .end{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:16px;text-align:center;padding:24px;background:#000}
 .end h1{font:400 clamp(30px,6vw,64px)/1.1 'Alfa Slab One',serif;text-wrap:balance}
 .end p{color:#b9c6bf;margin-bottom:12px}

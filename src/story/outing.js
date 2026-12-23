@@ -1,0 +1,25 @@
+// The story's page while the player is out on the map: the real game's world in a frame (index.html?story=ute, outside.js),
+// as one of the page's places. It has its own renderer, keys and sounds; what goes on there it tells in messages.
+
+// box: where the frame goes; S: the story; at: where one comes out ('hem', 'hal'); progress(0..1); tell(message)
+export function openOuting({ box, S, at, dev, progress, tell }) {
+  const el = document.createElement('iframe'), q = new URLSearchParams({ story: 'ute', tod: S.tod, at, seen: +S.missions.naste.seen, job: +!!S.mails.naste })
+  if (dev) q.set('dev', '')
+  el.src = `index.html?${q}`; el.title = 'Ute i Tjusterby'; el.allow = 'autoplay; fullscreen'
+  return new Promise((done, fail) => {
+    let quiet = 0
+    const wait = () => { clearTimeout(quiet); quiet = setTimeout(() => { place.dispose(); fail(new Error('the map did not load')) }, 90e3) }
+    const hear = e => {
+      if (e.source !== el.contentWindow || e.origin !== location.origin || !e.data?.ute) return
+      const m = e.data
+      if (m.progress !== undefined) { wait(); progress(m.progress) } else if (m.failed) { clearTimeout(quiet); place.dispose(); fail(new Error('the map could not be built')) } else if (m.ready) { clearTimeout(quiet); done(place) } else tell(m)
+    }
+    const place = {
+      frame: true,
+      focus() { el.focus(); el.contentWindow?.focus() },
+      interact() {}, state: () => ({}),
+      dispose() { clearTimeout(quiet); removeEventListener('message', hear); el.remove() },
+    }
+    addEventListener('message', hear); wait(); box.append(el)
+  })
+}

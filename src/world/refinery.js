@@ -31,7 +31,8 @@ function polyDist(x, z, P) {
 }
 
 // The refinery as the map has it.
-export function planRefinery() {
+// holes: gaps cut in its fence (refineryplan.js fenceRuns)
+export function planRefinery({ holes = [] } = {}) {
   const staff = [...STAFF]
   const staffRect = [staff[0] + STAFF_LOT[0], staff[1] + STAFF_LOT[2], staff[0] + STAFF_LOT[1], staff[1] + STAFF_LOT[3]]
   let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity
@@ -77,7 +78,7 @@ export function planRefinery() {
         out.push({ x: a[0] + (b[0] - a[0]) * u, z: a[1] + (b[1] - a[1]) * u, w: len / n + .2, d: t, a: ang })
       }
     }
-    for (const r of fenceRuns()) wall(r)
+    for (const r of fenceRuns(holes)) wall(r)
     // (the gate: the barriers down across both lanes)
     wall([[GATE.x + 4, GATE.z0], [GATE.x + 4, GATE.z1]])
     return out
@@ -85,7 +86,7 @@ export function planRefinery() {
   return {
     crude: CRUDE, product: PRODUCT, tanks: TANKS, bunds: BUNDS, spheres: SPHERES, bullets: BULLETS, units: UNITS,
     process: PROCESS, control: CONTROL, buildings: BUILDINGS, flare: FLARE, flares: FLARES, stacks: STACKS, racks: RACKS, masts: MASTS,
-    coolers: COOLERS, staff, staffRect, box, fence: FENCE, gate: GATE, houseClear: HOUSE_CLEAR,
+    coolers: COOLERS, staff, staffRect, box, fence: FENCE, holes, gate: GATE, houseClear: HOUSE_CLEAR,
     footprints: () => allFootprints,
     distToPlant, onRefinery, inFence, workers, clearances, solids,
   }

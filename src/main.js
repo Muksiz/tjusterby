@@ -41,14 +41,17 @@ const PREFS = 'tjusterby-3d-prefs'
 const DEV = new URLSearchParams(location.search).has('dev')
 // ?story: run by the computer in the story (story.html, src/story/computer.js), in a frame, with a save of its own
 const STORY = new URLSearchParams(location.search).has('story')
+// (story=ute: the map the story's player goes out on, src/story/outside.js: only the world, in first person, no game played or saved)
+const OUT = new URLSearchParams(location.search).get('story') === 'ute'
+let outside = null
 const SAVE = (STORY ? 'tjusterby-story-idle' : 'tjusterby-idle') + (DEV ? '-dev' : '')
 const JED_PAGE = new URLSearchParams(location.search).get('korsningar')
 // (the map check's page, src/mapcheck.js: the map as it is, none of the player's roads on it, on a clear summer's day)
 const CHECK_PAGE = DEV && new URLSearchParams(location.search).has('karta')
 const load = () => { try { return JSON.parse(localStorage.getItem(SAVE)) } catch { return null } }
-const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)) } catch { /* private mode */ } }
+const save = () => { if (!OUT) try { localStorage.setItem(SAVE, JSON.stringify(S)) } catch { /* private mode */ } }
 const newGame = () => Object.assign(fresh(), { paper: freshPaper() })
-let S = restore(newGame(), load())
+let S = OUT ? newGame() : restore(newGame(), load())
 // which board is on show, and the train home from Lovisa's map, once Östbanan goes there (by car one drives back)
 let onMain = true
 function travelButton() { $('#travel').hidden = onMain || !lovisaOpen(S) }
@@ -650,7 +653,7 @@ $('#fnext').addEventListener('click', () => world?.followCycle(1))
 $('#fstop').addEventListener('click', () => { world?.stopFollow(); followChip(null) })
 // (in first person the first Esc only frees the captured mouse, world/mouselock.js: the browser keeps that key, and the
 // one browsers hand on with it is passed by; the next Esc goes back)
-addEventListener('keydown', e => { if (e.key === 'Escape') { if (world?.mouseEscaping || $('#artdlg').open) return; if (paperAt != null) closePaper(); else if (world?.inPlace) world.placeBack(); else if (world?.walking) world.leaveWalk(); else { world?.stopFollow(); followChip(null) } } })
+addEventListener('keydown', e => { if (e.key === 'Escape') { if (world?.mouseEscaping || $('#artdlg').open) return; if (paperAt != null) closePaper(); else if (world?.inPlace) world.placeBack(); else if (world?.walking) { if (!OUT) world.leaveWalk() } else { world?.stopFollow(); followChip(null) } } })
 // first person (world/firstperson.js): the car button on the right (F too) and the keys at the bottom; null: back on the map
 // (the panel is put away while walking or driving, whatever prefs.panel says, and back as it was on the map)
 function syncCarSelect(kind) {
@@ -680,7 +683,7 @@ function walkUI(st) {
   $('#fpcar').setAttribute('aria-pressed', String(drive))
   $('#fpcart').textContent = drive ? 'Gå till fots' : 'Kör bil'
   if (!drive) return
-  const esc = 'Esc: släpp musen, Esc igen: kartan'
+  const esc = OUT ? 'Esc: släpp musen' : 'Esc: släpp musen, Esc igen: kartan'
   const keys = `W: gas · S: broms och back · A/D: styr · Shift: handbroms · Shift+W: startkontroll · C: byt vy · ${esc}`
   const settings = 'R: automat/manuell · Q/E: farthållare −/+ el. växla · V: antisladd'
   $('#fphint').innerHTML = st.cockpit ? `${settings} · C: byt vy · ${esc}`
@@ -766,6 +769,7 @@ function renderLoad(snap) {
   const loader = $('#loader')
   if (!loader) return
   loader.classList.toggle('err', snap.error)
+  outside?.tellParent(snap.error ? { failed: true } : { progress: snap.pct / 100 })
   $('#loadmsg').textContent = snap.message
   const pct = $('#loadpct')
   if (pct) pct.textContent = `${snap.pct} %`
@@ -815,6 +819,7 @@ const engine = createEngineSound(engineAudio)
 const cabinAudio = new URLSearchParams(location.search).has('cabinAudio')
 
 async function boot() {
+  if (OUT) { document.body.classList.add('ute'); outside = await import('./story/outside.js') }
   renderLoad(loadState.snapshot())
   // what the player has done to the roads (S.roads, a list of actions by board): replayed on each board as it is built
   const plans = CHECK_PAGE ? {} : S.roads || {}
@@ -871,7 +876,7 @@ async function boot() {
         $('#golovisac').textContent = onMain ? 'Tåget från Borgå station' : 'Tåget från Lovisa station'
         if (m === 'lovisa' && !lovisaSeen) { lovisaSeen = true; news(byCar ? 'E18 går hela vägen till Lovisa. Skogen tar slut först när man nästan är framme.' : 'Östbanan går hela vägen till Lovisa. Tåget stannar mitt emot E18, och Lovisaborna vinkar från perrongen.') }
       },
-    }, { reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, forceWebGL: bootRenderer === 'webgl', time: CHECK_PAGE ? 'day' : prefs.time, season: CHECK_PAGE ? 'summer' : prefs.season, weather: CHECK_PAGE ? 'clear' : prefs.weather, carKind: prefs.car, homeArt: prefs.homeArt, cover: mapCover(), roads: plans, mapEdits: mapEditsKept(), onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)) })
+    }, { ...(OUT && { fenceHoles: [outside.HOLE] }), reduceMotion: reduce, autoFollow: prefs.autoFollow && !OUT, quality, forceWebGL: bootRenderer === 'webgl', time: CHECK_PAGE ? 'day' : OUT ? 'cycle' : prefs.time, season: CHECK_PAGE ? 'summer' : OUT ? 'autumn' : prefs.season, weather: CHECK_PAGE || OUT ? 'clear' : prefs.weather, carKind: prefs.car, homeArt: prefs.homeArt, cover: mapCover(), roads: plans, mapEdits: mapEditsKept(), onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)) })
     // (developer mode: shift-click a truck to send it to its depot, a bus to the bus station)
     world.setDev?.(DEV)
     setDebug()
@@ -886,6 +891,7 @@ async function boot() {
   }
   if (import.meta.env.DEV) { window.__world = world; window.__sound = bedLevels }
   drawWorld()
+  if (OUT) outside.goOutside(world, new URLSearchParams(location.search), { reduce, hint: s => { $('#fphint').hidden = !s; if (s) $('#fphint').textContent = s } })
   renderLoad(loadState.finish())
   // The whole gyroscope swings flat and points north during the fade, each part from its current angle.
   if (!reduce) {
@@ -899,6 +905,7 @@ async function boot() {
   await nextFrame()
   await nextFrame()
   hideLoader()
+  if (OUT) { outside.tellParent({ ready: true }); return }
   // the junction editor's own page (index.html?dev&korsningar[=K12]): the editor beside the map, the game's panels hidden
   if (DEV && JED_PAGE != null) jed.page(JED_PAGE)
   if (CHECK_PAGE) mck.page()
@@ -1624,7 +1631,7 @@ setInterval(() => {
     trains: S.route === 'ostbanan' && S.own.tag > 0,
   }, dt)
   radioStep(dt)
-  if (S.jailed) return
+  if (S.jailed || OUT) return
   // the reporter publishes the moment suspicion hits 100, before it has a chance to sink again
   // (debug mode: no bad ending, game.js S.noEnd)
   S.noEnd = debugOn(DEV, prefs)
@@ -1757,7 +1764,7 @@ if (STORY) {
 // ---------- start ----------
 if (DEV) { devFill(S); document.title += ' · DEV' }
 update(); paperDot()
-if (!S.news?.length) news('Du har köpt en höpress i Tjusterby. Klicka på höbalen för att sälja hö.')
+if (!S.news?.length && !OUT) news('Du har köpt en höpress i Tjusterby. Klicka på höbalen för att sälja hö.')
 if (S.won) showWin()
 if (S.albert) showAlbert()
 else if (S.jailed) showJail()
