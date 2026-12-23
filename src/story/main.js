@@ -56,7 +56,7 @@ const size = () => { const w = Math.max(1, innerWidth), h = Math.max(1, innerHei
 const WEATHER = { mode: 'partly', cloud: .3, rain: 0, wet: 0, flash: 0, thunder: 0, mist: 0, snow: 0 }
 // autumn; the evening the tip comes, the refinery by night, the cabin in the last of the sun, and the morning after
 const CABIN_T = EVENING_T - .035
-const hour = () => api.hour ?? (switcher.id === 'raffinaderi' ? NIGHT_T : switcher.id === 'emsalo' ? CABIN_T : S.missions.naste.done ? MORNING_T + .05 : EVENING_T)
+const hour = () => api.hour ?? (switcher.id === 'raffinaderi' || switcher.id === 'datacenter' ? NIGHT_T : switcher.id === 'emsalo' ? CABIN_T : S.missions.naste.done ? MORNING_T + .05 : EVENING_T)
 const sky = { tod: 0, night: 0, twilight: 0, sun: null, winterK: 0, weather: WEATHER, snowFall: 0, autumn: 1, spring: 0, rare: null, lapse: null }
 function conditions() { const tod = hour(); if (tod !== sky.tod) { const d = daylight(tod); Object.assign(sky, { tod, night: d.night, twilight: d.twilight, sun: d.dir }) } return sky }
 
@@ -69,6 +69,7 @@ const switcher = createPlaceSwitch(PLACES, {
     const make = await PLACES[id].load(), common = { el, keys, lock, renderer, quality, reduce, winter: false, progress: t => text($('#veilt'), t), onState: hud, onSound: (...a) => sfx(...a) }
     if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: { ...homeArt(prefs.homeArt), prints: [] }, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown } })
     if (id === 'emsalo') return make({ ...common, skyMaps: skyMaps(), onExit: goHome })
+    if (id === 'datacenter') return make({ ...common, onExit: goHome, onNote: note })
     naste = createNaste(S.missions.naste, { onStep(step) { goal(); if (step === 'caught') $('#away').hidden = true; save(); if (LINES[step]) queued.push(LINES[step]); if (step === 'hall' && $('#note').hidden) closeQueued(); if (step === 'out' || step === 'hall') sfx('chime'); if (step === 'pump') sfx('sms') }, onClue() { goal(); save() } })
     naste.begin(); save()
     return make({ ...common, naste, onExit: goHome, hooks: { line: (l, n) => { line(l, 5); if (n === 2) sfx('rise') }, note, goal, photo: c => { shot = c.id }, dark: k => { $('#black').style.opacity = k }, end: caught } })

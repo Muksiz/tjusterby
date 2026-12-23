@@ -11,4 +11,6 @@ export const PLACES = {
   },
   // (the place only: its mission, and the way there from the computer, are not made yet: story.html?dev&place=emsalo)
   emsalo: { entering: 'Du kör ut till Emsalö…', async load() { const [m, land] = await Promise.all([import('../world/cabinworld.js'), loadLand().catch(err => { console.error(err); return null })]); return o => m.buildCabinWorld({ ...o, surroundings: land && landView(land) }) } },
+  // (the place only: story.html?dev&place=datacenter)
+  datacenter: { entering: 'Du kör ut till grusgroparna…', async load() { const m = await import('../world/datacenterworld.js'); return o => m.buildDatacenterWorld(o) } },
 }

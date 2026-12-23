@@ -24,6 +24,8 @@ The game is to stop being mainly an idle clicker. The story is built on a page o
 - **The first mission**, from the gate to the lecture hall, up to the undecided ending.
 - **The cabin on Emsalö** (mission 3), the place only: no mission, and no way there in the story yet. See [Det som blir kvar](#det-som-blir-kvar).
 
+- **The data center** (mission 4), the place only: no mission, no building on the map and no way there in the story yet. See [Fråga mig vad som helst](#fråga-mig-vad-som-helst).
+
 Not built: driving there (a fade instead), missions opening regions or vehicles, and the map in sync with Tjusterby Tycoon.
 
 ## Det som blir kvar
@@ -36,6 +38,27 @@ Only the place is built. Open it at `/story.html?dev&place=emsalo`, or look roun
 - **The things.** Some 3,500 of them, of more than 150 small kinds, meant to be looked at close up. It is comfy, not sad: somebody lived here and has just gone out. The study's typewriter, tape recorder and pinboard leave room for the relative to have a story.
 
 Not decided: who the relative was, and what the player does with the things.
+
+## Fråga mig vad som helst
+
+Only the place is built. Open it at `/story.html?dev&place=datacenter`, or look round with `bun scripts/look.js hall --in datacenter` (`find <text>` lists the rooms).
+
+It is not built by the player but always there: the plan is the old gravel pits south of Seitlax, with most of it under the ground. The top floor is a data center. Every floor below understands a little less of what one is. Six lifts and a shaft join them, and most rooms are mazes.
+
+| Floor | Rooms |
+|---|---|
+| 0 | Entrén, Serverhallen (a maze of racks; some move when nobody looks), Gång 13 (a corridor that brings one back), Driftrummet (a screen films you from behind) |
+| −1 | Kontoret, Väntrummet (every chair turns when one looks away), Arkivet, Papperslabyrinten, Trappan (down, and back at the top) |
+| −2 | Kabelskogen, Serveråkern, Kylsjön, Krympgången (one gets bigger, or it smaller), Rörlabyrinten, Kulverten |
+| −3 | Fläktkatedralen, *Tjusterby, ur minnet* with your own house, Den oladdade salen (the floor loads as one comes), Kontoret (upside down), Häcklabyrinten |
+| −4 | Gemet, Fel skala, Röda korridoren, Glaslabyrinten, Trappan again |
+| −∞ | Vita rummet: one old computer |
+
+- **What comes back.** A chair, a plant and a full glass of water wait somewhere in nearly every room. The text differs, the glass is always full.
+- **Strange scenes** in every room: a rack somebody lives in, a door to nowhere, a waiting chair four metres tall, the moon parked behind a house, an office rowing a boat, a heart as a pump. Some hang in the air and turn, some always face you, some are gone when you get there.
+- **Rules.** No monsters, no chase, no way to fail or get stuck. Whatever moves never shuts the way.
+
+Not decided: what the player does here, what GEM-1 wants, and the outside.
 
 ## Välkommen till familjen
 
