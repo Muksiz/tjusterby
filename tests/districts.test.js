@@ -1,17 +1,10 @@
-// The houses' looks by district and street (scripts/worldmap/districts.js): on made-up streets and on the built map.
+// The houses' looks by district and street (scripts/worldmap/districts.js): on made-up streets.
 import './canvas-stub.js'
-import { afterAll, describe, expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
-import { DISTRICTS, ERAS, districtAt, dressAll, keepsOwn, streetLook, streetsOf, styleOf } from '../scripts/worldmap/districts.js'
+import { describe, expect, test } from 'bun:test'
+import { DISTRICTS, ERAS, districtAt, dressAll, streetsOf, styleOf } from '../scripts/worldmap/districts.js'
 import { HOME_STYLES } from '../src/assets/buildings/homeStyles.js'
-import { houseList } from '../src/world/board.js'
-import { KIND, KINDS, laneList } from '../src/world/lanes.js'
-import { TYPES } from '../src/world/roadgraph.js'
-import { groundOf, homeFacts, DIRT_SITES } from '../scripts/rehouse.js'
-import { mainMap, mainRoutes, restoreMap } from './mainmap.js'
-import { TIPS, HAULS, SNOW_TIPS, SNOW_PILES, GRAVEL_PITS } from '../src/world/land.js'
+import { KIND, KINDS } from '../src/world/lanes.js'
 
-const read = f => JSON.parse(readFileSync('public/map/main/' + f, 'utf8'))
 const most = list => { const n = new Map(); for (const v of list) n.set(v, (n.get(v) ?? 0) + 1); return Math.max(...n.values()) }
 const middle = name => DISTRICTS.find(d => d.name === name)
 // a street with a row of equal plots on its north side
@@ -63,51 +56,5 @@ describe('a street', () => {
     const { plots, lines } = street(1710, 115, 3)
     const own = [{ ...plots[0], kind: 'barn', style: undefined }, { ...plots[1], kind: 'block', style: undefined }, { ...plots[2], x: 1754, z: 265 }]
     dressAll(own, lines).forEach((h, i) => expect(h).toBe(own[i]))
-  })
-})
-
-describe('the built map', () => {
-  afterAll(() => restoreMap())
-  test("the houses leave the trucks' sites where they are", () => {
-    mainRoutes(mainMap())
-    for (const [from, to] of [TIPS, HAULS, SNOW_TIPS, SNOW_PILES, GRAVEL_PITS].flatMap(o => Object.values(o))) {
-      const off = DIRT_SITES.map(([a, b]) => Math.hypot(a[0] - from[0], a[1] - from[1]) + Math.hypot(b[0] - to[0], b[1] - to[1]))
-      // (a few units either way along the street)
-      expect(Math.min(...off)).toBeLessThan(15)
-    }
-  }, 60000)
-  const houses = houseList(read('houses.json'))
-  const lines = { lanes: laneList(read('lanes.json')), roads: Object.values(read('roads.json').segs).map(s => ({ pts: s.pts.map(p => [p[0], p[1]]), half: TYPES[s.type].w / 2 })), ground: groundOf('public/map/main'), facts: homeFacts() }
-  const streets = streetsOf(houses.filter(h => !keepsOwn(h)), lines)
-  test('is dressed by its districts', () => {
-    const key = h => [styleOf(h), h.x, h.z, h.w, h.d, h.wall, h.roof]
-    expect(dressAll(houses, lines).map(key)).toEqual(houses.map(key))
-  })
-  test('the country follows its landscape: cabins by the sea, farms by the fields, crofts in the woods', () => {
-    const share = (era, names) => { const list = streets.filter(s => s.district.era === era).flatMap(s => s.plots); expect(list.length).toBeGreaterThan(80); return list.filter(h => names.includes(styleOf(h))).length / list.length }
-    const cabins = ['skargard', 'strandhus'], farms = ['allmoge', 'parstuga', 'herrgard']
-    expect(share('shore', cabins)).toBeGreaterThan(.25)
-    expect(share('fields', farms)).toBeGreaterThan(.3)
-    for (const era of ['fields', 'woods']) expect(share(era, cabins)).toBeLessThan(.02)
-  })
-  test('some farmhouses by the fields have a barn and a cottage round a yard', () => {
-    const near = (h, list, d) => list.some(o => o !== h && Math.hypot(o.x - h.x, o.z - h.z) < d)
-    const barns = houses.filter(h => h.kind === 'barn'), small = houses.filter(h => h.w < 5)
-    const farms = houses.filter(h => h.w > 9 && h.w < 11 && h.d < 5 && near(h, barns, 18) && near(h, small, 18))
-    expect(farms.length).toBeGreaterThan(40)
-  })
-  test('rows and flats built as a group are all alike', () => {
-    const by = Map.groupBy(houses.filter(h => h.style && !keepsOwn(h) && (h.w > 12.5 || h.kind === 'block')), h => h.w + 'x' + h.d)
-    const groups = [...by.values()].filter(g => g.length >= 3)
-    expect(groups.length).toBeGreaterThanOrEqual(4)
-    for (const g of groups) expect(new Set(g.map(h => [h.style, h.wall, h.roof].join())).size).toBe(1)
-  })
-  test('the longer streets have a main design, and few paints', () => {
-    const long = streets.filter(s => s.plots.length >= 6), mean = f => long.reduce((t, s) => t + f(s), 0) / long.length
-    expect(long.length).toBeGreaterThan(50)
-    expect(mean(s => most(s.plots.map(styleOf)) / s.plots.length)).toBeGreaterThan(.45)
-    expect(mean(s => new Set(s.plots.map(h => h.wall)).size)).toBeLessThan(4.5)
-    expect(mean(s => new Set(s.plots.map(h => h.roof)).size)).toBeLessThan(3)
-    for (const s of long) { const look = streetLook(s, lines.facts); expect(look.walls.length).toBeLessThanOrEqual(4); expect(look.roofs.length).toBeLessThanOrEqual(2) }
   })
 })

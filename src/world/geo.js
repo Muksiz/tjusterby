@@ -60,13 +60,26 @@ export function slicePolyline(P, a, b) {
   return i <= j ? P.slice(i, j + 1) : P.slice(j, i + 1).reverse()
 }
 
-// Points where two polylines cross.
+// Points where two polylines cross. (Most pairs asked for are nowhere near each other: A's pieces outside B's box, with
+// BOX_PAD to spare for rounding, are passed over, and so are B's pieces beside A's piece.)
+const BOX_PAD = 1e-3
 export function crossings(A, B) {
   const out = []
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity
+  for (let j = 0; j < B.length; j++) {
+    const x = B[j][0], z = B[j][1]
+    if (x < x0) x0 = x
+    if (x > x1) x1 = x
+    if (z < z0) z0 = z
+    if (z > z1) z1 = z
+  }
   for (let i = 1; i < A.length; i++) {
-    const [ax, az] = A[i - 1], [bx, bz] = A[i]
+    const ax = A[i - 1][0], az = A[i - 1][1], bx = A[i][0], bz = A[i][1]
+    const l = Math.min(ax, bx) - BOX_PAD, r = Math.max(ax, bx) + BOX_PAD, t0 = Math.min(az, bz) - BOX_PAD, b0 = Math.max(az, bz) + BOX_PAD
+    if (l > x1 || r < x0 || t0 > z1 || b0 < z0) continue
     for (let j = 1; j < B.length; j++) {
-      const [cx, cz] = B[j - 1], [dx, dz] = B[j]
+      const cx = B[j - 1][0], cz = B[j - 1][1], dx = B[j][0], dz = B[j][1]
+      if ((cx < l && dx < l) || (cx > r && dx > r) || (cz < t0 && dz < t0) || (cz > b0 && dz > b0)) continue
       const den = (bx - ax) * (dz - cz) - (bz - az) * (dx - cx)
       if (!den) continue
       const t = ((cx - ax) * (dz - cz) - (cz - az) * (dx - cx)) / den, u = ((cx - ax) * (bz - az) - (cz - az) * (bx - ax)) / den

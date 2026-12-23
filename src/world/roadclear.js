@@ -39,13 +39,22 @@ function crossings(P, at, M) {
   }
   return out
 }
-// how much and which way the point i of segment s must move to be clear of the motorway segments M: [dx, dz] or null
-function pushAt(s, i, M) {
+// how much and which way the point i of segment s must move to be clear of the motorway segments M (boxes: boxOf each):
+// [dx, dz] or null
+const boxOf = m => {
+  const b = [Infinity, -Infinity, Infinity, -Infinity]
+  for (const p of m.pts) { b[0] = Math.min(b[0], p[0]); b[1] = Math.max(b[1], p[0]); b[2] = Math.min(b[2], p[1]); b[3] = Math.max(b[3], p[1]) }
+  return b
+}
+function pushAt(s, i, M, boxes) {
   const p = s.pts[i], q = s.pts[Math.min(s.pts.length - 1, i + 1)], r = s.pts[Math.max(0, i - 1)]
   const v = [q[0] - r[0], q[1] - r[1]], lv = Math.hypot(v[0], v[1]) || 1
   let out = null
-  for (const m of M) {
-    const o = nearestOn(m.pts, p), need = half(m) + half(s) + GAP
+  for (let j = 0; j < M.length; j++) {
+    const m = M[j], need = half(m) + half(s) + GAP, box = boxes[j]
+    // (most roads are nowhere near the motorway)
+    if (p[0] < box[0] - need || p[0] > box[1] + need || p[1] < box[2] - need || p[1] > box[3] + need) continue
+    const o = nearestOn(m.pts, p)
     if (o.d >= need || o.d < 1e-3) continue
     const a = m.pts[o.i], b = m.pts[o.i + 1] ?? a, u = [b[0] - a[0], b[1] - a[1]], lu = Math.hypot(u[0], u[1]) || 1
     if (Math.abs(u[0] * v[0] + u[1] * v[1]) / (lu * lv) < PARALLEL) continue
@@ -129,6 +138,7 @@ export function clearOfMotorway(N) {
     }
     if (push) { moveNode(N, nd, push[0], push[1], JUNCTION_EASE); moved.push(nd.id) }
   }
+  const boxes = M.map(boxOf)
   for (const s of Object.values(N.segs)) {
     if (s.type === 'motorvag' || s.type === 'ramp' || s.pts.length < 3) continue
     // (twice: one push out from the nearest point may leave it a little short where the motorway bends)
@@ -137,7 +147,7 @@ export function clearOfMotorway(N) {
       const P = s.pts, n = P.length, at = new Float64Array(n)
       for (let i = 1; i < n; i++) at[i] = at[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])
       const need = []
-      for (let i = 1; i < n - 1; i++) { const d = pushAt(s, i, M); if (d) need.push({ i, d }) }
+      for (let i = 1; i < n - 1; i++) { const d = pushAt(s, i, M, boxes); if (d) need.push({ i, d }) }
       if (need.length) {
         const cross = crossings(P, at, M)
         for (let k = need.length - 1; k >= 0; k--) {

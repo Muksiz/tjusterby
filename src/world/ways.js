@@ -5,14 +5,18 @@ import { motorwayHops } from './motorway.js'
 
 // how far along a street (its line and the length at each point, s) its point nearest (x, z) is: { s, p, d }
 export function nearOn(r, x, z) {
-  let best = { s: 0, p: r.line[0], d: Infinity }
-  for (let i = 0; i < r.line.length - 1; i++) {
-    const a = r.line[i], b = r.line[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz
-    const u = l2 ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l2)) : 0
-    const px = a[0] + dx * u, pz = a[1] + dz * u, d = Math.hypot(x - px, z - pz)
-    if (d < best.d) best = { s: r.s[i] + (r.s[i + 1] - r.s[i]) * u, p: [px, pz], d }
+  // (as roadgraph.js nearestOn: Math.hypot only for a piece that may be the nearest)
+  const L = r.line, n = L.length - 1
+  let bi = -1, bu = 0, bd = Infinity, bx = 0, bz = 0, near = Infinity
+  for (let i = 0; i < n; i++) {
+    const a = L[i], b = L[i + 1], ax = a[0], az = a[1], dx = b[0] - ax, dz = b[1] - az, l2 = dx * dx + dz * dz
+    const u = l2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)) : 0
+    const px = ax + dx * u, pz = az + dz * u, ex = x - px, ez = z - pz
+    if (ex * ex + ez * ez > near) continue
+    const d = Math.hypot(ex, ez)
+    if (d < bd) { bi = i; bu = u; bd = d; bx = px; bz = pz; near = d * d * (1 + 1e-9) }
   }
-  return best
+  return bi < 0 ? { s: 0, p: L[0], d: Infinity } : { s: r.s[bi] + (r.s[bi + 1] - r.s[bi]) * bu, p: [bx, bz], d: bd }
 }
 // the point at s along a street
 export function pointOn(r, s) {

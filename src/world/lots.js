@@ -225,7 +225,13 @@ function lotFits(rect, roads, { ok, ground, clear, slope }) {
   const roadAt = (x, z, r) => {
     let best = -1, bd = Infinity
     for (let i = Math.floor((x - r - 8) / C); i <= Math.floor((x + r + 8) / C); i++) for (let j = Math.floor((z - r - 8) / C); j <= Math.floor((z + r + 8) / C); j++) {
-      for (const k of grid.get(key(i, j)) ?? []) { const p = roads[k], d = Math.hypot(p[0] - x, p[1] - z) - p[2]; if (d < r && d < bd) { bd = d; best = k } }
+      for (const k of grid.get(key(i, j)) ?? []) {
+        // (Math.hypot is slow: only for a point near enough along each axis)
+        const p = roads[k], dx = p[0] - x, dz = p[1] - z, far = Math.min(r, bd) + p[2]
+        if (Math.abs(dx) > far || Math.abs(dz) > far) continue
+        const d = Math.hypot(dx, dz) - p[2]
+        if (d < r && d < bd) { bd = d; best = k }
+      }
     }
     return best
   }
@@ -252,7 +258,7 @@ function lotFits(rect, roads, { ok, ground, clear, slope }) {
 export function fitSite({ x0, z0, a0, rect, end, out }, roads, { ok = () => true, ground = () => 0, clear = 3, slope = 4, reach = [8, 50], search = 90, step = 5, gap = JUNCTION_CLEAR, square = .6 } = {}) {
   const { lot, roadAt } = lotFits(rect, roads, { ok, ground, clear, slope })
   // (the streets' ends: junctions and roundabouts, whose rings are not among the points yet, and dead ends)
-  const ends = roads.filter(p => p[5] === 0), nearEnd = (x, z) => ends.some(p => Math.hypot(p[0] - x, p[1] - z) < gap)
+  const ends = roads.filter(p => p[5] === 0), nearEnd = (x, z) => ends.some(p => Math.abs(p[0] - x) < gap && Math.abs(p[1] - z) < gap && Math.hypot(p[0] - x, p[1] - z) < gap)
   const fits = (x, z, a) => {
     if (!lot(x, z, a)) return false
     // its road: straight out from its end, clear of every street until it meets one, square enough to it
