@@ -7,7 +7,7 @@ export const EVERY = 240, FIRST_AT = 150 // seconds of play between editions
 const KEEP = 8 // editions kept for leafing back
 
 const emptySince = () => ({ buy: {}, proj: [], flags: [], kuvert: 0, fest: 0, dinner: 0, golden: 0, annons: 0, gods: 0 })
-export const freshPaper = () => ({ no: 0, next: FIRST_AT, read: 0, list: [], used: [], since: emptySince() })
+export const freshPaper = () => ({ no: 0, next: FIRST_AT, read: 0, list: [], used: [], secret: false, since: emptySince() })
 
 // record something for the next edition
 export function note(P, kind, id) {
@@ -174,6 +174,10 @@ const LOUIS = { id: 'l_louis', t: 'Ärligt talat, jag tar en tupplur. Säg till.
 const ALPERTTI = { id: 'l_alpertti', t: 'Löysin ötökät.', s: 'Alpertti' }
 // a short news item that turns up a little more often than either of them
 const JYRKI = { h: 'Borgåbon Jyrki trillade naken i trapporna', t: 'Ingen kom till hjälp.' }
+// the only hint of the secret film that reaching every ending unlocks (src/endings.js): once a game, in the first regular
+// edition from number SECRET_NO on
+export const SECRET_NO = 3
+export const SECRET = { h: 'Spelare fann hemligt slut efter otaliga försök', t: 'En Borgåbo har spelat samma spel om och om igen i tre veckor. ”Först vann jag. Sedan förlorade jag. Sedan förlorade jag på ett helt annat sätt”, säger spelaren, som inte har sovit sedan i tisdags. ”Och då hände det något.” Vad som hände vill spelaren inte berätta. ”Ni skulle ändå inte tro mig.”' }
 // a Dane looking for his son, a little less often
 const DANSKEN = { h: 'Dansk man söker sin son', t: 'En man från Danmark har letat efter sin vuxne son från Kullo till Sköldvik. ”Han er ikke til nogen nytte, men han er min”, säger fadern. Sonen tros sova någonstans.' }
 
@@ -254,6 +258,7 @@ export function publish(S, P, extra = false) {
   // Jyrki: about one edition in five; the Dane about one in seven
   if (r() < .2) items.push({ ...JYRKI })
   if (r() < .15) items.push({ ...DANSKEN })
+  if (!extra && !P.secret && P.no + 1 >= SECRET_NO) { P.secret = true; items.push({ ...SECRET }) }
   const add = (h, t) => { if (items.length < 5) items.push({ h, t }) }
   // everything bought, in one line: "4 tåg och 2 bussar"
   const bought = Object.entries(s.buy).filter(([k, n]) => NOUN[k] && !(FIRST[k] && S.own[k] === n))
