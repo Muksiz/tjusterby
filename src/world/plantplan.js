@@ -17,6 +17,22 @@ export const STEPS = {
 // the most clumps a tile can hold at spacing [sx, sz]
 export const tileCells = ([sx, sz]) => Math.ceil(TILE / sx) * Math.ceil(TILE / sz)
 
+// how far a clump reaches out from its middle, the tips of its leaning blades included
+export const TUFT = .85
+// Is (x, z) clear of the roads and the railway for something that reaches `reach` out from there? roadD, laneD, railD: how
+// far off their edges; fill(x, z): a junction's asphalt, which roadD doesn't cover. A dirt road's edge fades out over the
+// ground (roadsurface.js DIRT_FADE), and a lane widens where it meets a road (lanes.js FLARE_W). The railway's bank
+// (infra.js, its foot BANK out) is higher than the ground the clumps stand on
+const FADE = .5, NEAR_ROAD = 4, MOUTH = 1
+export const BANK = 14
+export function offWays({ roadD, laneD, railD, fill }) {
+  return (x, z, reach = TUFT, bank = BANK) => {
+    const d = roadD(x, z)
+    if (d < reach + FADE || laneD(x, z) < reach + (d < NEAR_ROAD ? MOUTH : 0) || railD(x, z) < bank) return false
+    return d > 8 || !(fill(x, z) || fill(x + reach, z) || fill(x - reach, z) || fill(x, z + reach) || fill(x, z - reach))
+  }
+}
+
 function cells(ti, tj, [sx, sz], jitter, seed, grows, free, want) {
   const r = rng(1 + ((ti * 7919 + tj * 104729 + seed) >>> 0) % 2147483000)
   const nx = Math.ceil(TILE / sx), nz = Math.ceil(TILE / sz), wx = TILE / nx, wz = TILE / nz, out = []

@@ -612,7 +612,7 @@ export function homeGeos(name) {
 // paint or its own colour. Windows keep their night material and only nearby houses get their joinery.
 export function homeModel(name, items) {
   const k = styled(name)
-  const { wall, roof, fixed, lit, trim } = k.out
+  const { wall, roof, fixed, lit, trim } = k.out, juts = jutsOf(k, HOME_STYLES[name])
   const body = merge([wall, roof, fixed])
   const paint = new THREE.BufferAttribute(new Float32Array(body.attributes.position.count * 2), 2)
   const c = new THREE.Color()
@@ -626,8 +626,34 @@ export function homeModel(name, items) {
     body.setAttribute(part + 'Paint', tint)
   }
   body.setAttribute('homePaint', paint)
-  return { body, lit: merge(lit), trim: merge(trim), flues: k.stacks, balconies: k.balconies }
+  return { body, lit: merge(lit), trim: merge(trim), flues: k.stacks, balconies: k.balconies, juts }
 }
+
+// What stands out from the walls of a w by d house at the ground, higher than SILL and lower than a person: its porch,
+// deck, steps, bay or drive, as rectangles [x0, x1, z0, z1] in its own frame, those that touch taken together;
+// and the way in to each front door, out over its steps and the edge of the plot: { rect, way: true }
+const SILL = .1, OVERHEAD = 1.4, FLUSH = .25, WAY = [.6, 4]
+function jutsOf(k, { w, d }) {
+  const out = []
+  for (const g of [...k.out.wall, ...k.out.fixed]) {
+    g.computeBoundingBox()
+    const { min, max } = g.boundingBox
+    if (max.y < SILL || min.y > OVERHEAD) continue
+    if (min.x > -w / 2 - FLUSH && max.x < w / 2 + FLUSH && min.z > -d / 2 - FLUSH && max.z < d / 2 + FLUSH) continue
+    let r = [min.x, max.x, min.z, max.z]
+    // (only what is outside the walls)
+    if (r[2] > -d / 2 && r[3] > d / 2) r[2] = Math.max(r[2], d / 2)
+    for (let i = 0; i < out.length; i++) {
+      const o = out[i]
+      if (o[0] > r[1] || o[1] < r[0] || o[2] > r[3] || o[3] < r[2]) continue
+      r = [Math.min(o[0], r[0]), Math.max(o[1], r[1]), Math.min(o[2], r[2]), Math.max(o[3], r[3])]
+      out.splice(i, 1); i = -1
+    }
+    out.push(r)
+  }
+  return [...out.map(rect => ({ rect })), ...k.flights.map(f => ({ rect: [f.x - WAY[0], f.x + WAY[0], f.z0, f.z0 + WAY[1]], way: true }))]
+}
+export const homeJuts = name => jutsOf(styled(name), HOME_STYLES[name])
 
 function styled(name) {
   const k = kit(name)

@@ -47,7 +47,8 @@ import { buildLanes } from './lanemesh.js'
 import { asphaltOn, fillsOf } from './onasphalt.js'
 import { createPlants } from './plants.js'
 import { createYards } from './yardmesh.js'
-import { growsAt, plantable } from './plantplan.js'
+import { growsAt, plantable, offWays, TUFT } from './plantplan.js'
+import { standsGrid, siteShapes, rockShapes, baleShapes, rectAt, JETTY } from './stands.js'
 import { createCrops } from './crops.js'
 import { MAP_CAP } from '../caps.js'
 import { tendedFields, onTended, paintField } from './cropplan.js'
@@ -398,6 +399,10 @@ export async function createWorld(container, hooks, opts = {}) {
   const signs = [...placeSigns(SIGNS, L.roads, { at: oldAt, roadD: L.roadD, railD: L.railD, houses: allHouses }), ...MAP_SIGNS.map(([text, x, z, a, kind]) => ({ text, x, z, a, kind }))]
   buildSigns(scene, signs, L.height)
   let hg = freeOf([]), notHouses = null, green = null
+  // (what the lookups of houses and places miss, by its real outline: stands.js)
+  // (boulders: the trees and the grass keep off them; baled: the grass off the hay bales)
+  let stands = null
+  const boulders = standsGrid(), baled = standsGrid()
   {
     const sg = houseGrid(siteList)
     L.houses = allHouses.map(o => [o.x, o.z, Math.hypot(o.w, o.d) / 2])
@@ -436,7 +441,8 @@ export async function createWorld(container, hooks, opts = {}) {
     hg = freeOf(extra)
     // (for what grows: on the refinery's site and by its fence wherever it isn't paved)
     const open = freeOf(extra, true)
-    green = { free: (x, z, r) => refPlan.distToPlant(x, z) > 24 ? hg.free(x, z, r) : open.free(x, z, r) && growFree(x, z, r) }
+    stands = standsGrid(siteShapes(railLine))
+    green = { free: (x, z, r) => stands.free(x, z, r) && (refPlan.distToPlant(x, z) > 24 ? hg.free(x, z, r) : open.free(x, z, r) && growFree(x, z, r)) }
     // (the same without the houses, for what stands close up to them: the yards)
     notHouses = houseGrid(extra)
   }
@@ -563,14 +569,32 @@ export async function createWorld(container, hooks, opts = {}) {
   const offPlot = { haulD: () => 99, inField: () => false, keepOut: () => true, builtUp: () => false, nearSite: () => false, riverD: () => 99 }
   const airForest = buildAirForest(Object.assign(Object.create(L), offPlot), scene, airPlot, [plotPoly(airPlot)])
   let felling = null
+  // (how far from the shore each point is, as the board's modules ask: L.sdf)
+  L.sdf = seaSdf(water, S)
+  // the harbour on this coast: the pier out from the shore where the board has it, the tanker alongside, and its way
+  // out down the fjord as the board has it, on to beyond the south edge
+  const port = harbour(L.sdf, oldAt(368, 548), ROUTE.slice(2).map(p => oldAt(...p)))
+  if (port) stands.add(rectAt(port.pier.x, port.pier.z, port.pier.a, JETTY))
+  // (the bathing beaches; none in Hammars, which the sea takes)
+  const beaches = (places.beaches ?? []).filter(b => Math.hypot(b.x - hamC[0], b.z - hamC[1]) > 58 * oldK + 30)
+  // boulders along the shores and in the woods (props.js planRocks), off the roads, fields and places, and out of Hammars
+  // (the sea takes it); planned before the trees, which keep off them
+  const rocks = planRocks(S, {
+    sdf: L.sdf, roadD: L.roadD, railD: L.railD, field: farm,
+    free: (x, z) => hg.free(x, z, 3) && L.laneD(x, z) > 2 && !L.keepOut(x, z, 3) && !L.nearSite(x, z, 3) && Math.hypot(x - hamC[0], z - hamC[1]) > 58 * oldK + 10 && beaches.every(b => Math.hypot(b.x - x, b.z - z) > b.half + 4),
+  })
+  boulders.add(...rockShapes(rocks))
   // (the trees in Hammars go down with it, and are gone once the sea is in; whole-map LOD 2 super-chunks pre-built for rect S)
   const localTrees = (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: treeRoadD, water, houses: green, rect: S })
-    .filter(t => !(flood?.done && flood.wet(t.x, t.z)) && !onTended(L.tended, t.x, t.z, 2))
+    .filter(t => boulders.free(t.x, t.z, .8) && !(flood?.done && flood.wet(t.x, t.z)) && !onTended(L.tended, t.x, t.z, 2))
   const forest = createForest(scene, { yAt: drawnY, rect: S, low: curQuality === 'low', worker: chunkPool, stream, plant: localTrees })
   // standing grass and grain round the camera (world/plants.js), off the roads, the railway and everything built; none
   // where Hammars has sunk. ?noplants: none at all (to measure what they cost)
   const plantHere = plantable({ G, idx, wet, sites: SITES, flooded: (x, z) => flood?.on && flood.wet(x, z) }), canPlant = (x, z) => plantHere(x, z) && !fills.at(x, z)
-  const growFreely = (x, z) => L.roadD(x, z) > .8 && L.laneD(x, z) > .2 && L.railD(x, z) > 2.5 && green.free(x, z, .5) && (refPlan.inFence(x, z) || !L.keepOut(x, z, .5)) && canPlant(x, z)
+  const clearOfWays = offWays({ roadD: (x, z) => L.roadD(x, z), laneD: (x, z) => L.laneD(x, z), railD: (x, z) => L.railD(x, z), fill: (x, z) => fills.at(x, z) })
+  // (a clump keeps its blades off everything: TUFT is how far they reach. Asked only as they are planted, when yards,
+  // just below, is built)
+  const growFreely = (x, z) => clearOfWays(x, z) && green.free(x, z, TUFT + .3) && (refPlan.inFence(x, z) || !L.keepOut(x, z, TUFT)) && boulders.free(x, z, TUFT) && baled.free(x, z, TUFT) && canPlant(x, z) && (yards?.clear(x, z, TUFT) ?? true)
   const noPlants = typeof location !== 'undefined' && new URLSearchParams(location.search).has('noplants')
   // (and the crops on the tractors' fields: crops.js)
   const crops = noPlants ? null : createCrops(scene, L.tended, { yAt: drawnY, low: curQuality === 'low', free: growFreely })
@@ -582,7 +606,8 @@ export async function createWorld(container, hooks, opts = {}) {
   // the hedges, fences, apple trees and sheds round the houses near the camera (world/yardmesh.js). ?noyards: none
   const yards = typeof location !== 'undefined' && new URLSearchParams(location.search).has('noyards') ? null : createYards(scene, {
     houses, all: allHouses, yAt: drawnY, low: curQuality === 'low', stream,
-    free: (x, z) => L.roadD(x, z) > .6 && L.laneD(x, z) > .35 && L.railD(x, z) > 3 && notHouses.free(x, z, .5) && !L.keepOut(x, z, 1) && !L.nearSite(x, z, .5) && canPlant(x, z),
+    juts: h => houseMesh.juts(h),
+    free: (x, z) => clearOfWays(x, z, .5, 3) && notHouses.free(x, z, .5) && stands.free(x, z, .5) && boulders.free(x, z, .5) && !L.keepOut(x, z, 1) && !L.nearSite(x, z, .5) && canPlant(x, z),
   })
   // Hammars sinks (world/flood.js), after everything else is built: it collects what stands there. On this map it is
   // where the board has it, as far round as there (in this map's units) and up to a little under its hills; every road
@@ -626,6 +651,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // the hay bales on the fields nearest Tjusterby (world/towns.js), a click each for a little money (main.js hay), as
   // far round as on the board
   const bales = buildBales(Object.assign(Object.create(L), { height: drawnY }), scene, { reach: 170 * oldK, taken: (x, z) => onTended(L.tended, x, z, 2) })
+  baled.add(...baleShapes(bales.spots))
   // The player's starting house exterior ensemble in Tjusterby (separate open garage, fenced yard, greenhouse, swing, dog)
   const playerHomeExt = buildPlayerHomeExterior(scene, drawnY)
   // ---------- the board on its table (table.js), and what lies on it (world/tabletop.js) ----------
@@ -639,11 +665,6 @@ export async function createWorld(container, hooks, opts = {}) {
   const hindharMan = buildWatcher(watchLand, scene, treesIn(hindhar, localTrees), hindhar)
   if (sites.gupiObj) flood.island(sites.gupiObj, 0)
   // ---------- the sea (sea.js): the tanker at Sköldvik, the boats, the gulls and the fishing spot ----------
-  // (how far from the shore each point is, as the board's modules ask: L.sdf)
-  L.sdf = seaSdf(water, S)
-  // the harbour on this coast: the pier out from the shore where the board has it, the tanker alongside, and its way
-  // out down the fjord as the board has it, on to beyond the south edge
-  const port = harbour(L.sdf, oldAt(368, 548), ROUTE.slice(2).map(p => oldAt(...p)))
   let tanker = null, jetty = null
   if (port) {
     // (the jetty: its trestle, platform and marine loading arms, reaching to the ship while it lies at the berth)
@@ -652,15 +673,8 @@ export async function createWorld(container, hooks, opts = {}) {
     scene.add(jetty.group)
     tanker = buildTanker(scene, emit, { berth: port.berth, route: port.route, turn: port.turn, k: oldK })
   }
-  // boulders along the shores and in the woods (props.js planRocks), off the roads, fields and places, and out of Hammars
-  // (the sea takes it)
-  // (the bathing beaches; none in Hammars, which the sea takes)
-  const beaches = (places.beaches ?? []).filter(b => Math.hypot(b.x - hamC[0], b.z - hamC[1]) > 58 * oldK + 30)
   const beachDays = buildBeaches(L, scene, beaches, water)
-  buildRocks(scene, planRocks(S, {
-    sdf: L.sdf, roadD: L.roadD, railD: L.railD, field: farm,
-    free: (x, z) => hg.free(x, z, 3) && L.laneD(x, z) > 2 && !L.keepOut(x, z, 3) && !L.nearSite(x, z, 3) && Math.hypot(x - hamC[0], z - hamC[1]) > 58 * oldK + 10 && beaches.every(b => Math.hypot(b.x - x, b.z - z) > b.half + 4),
-  }), L.height)
+  buildRocks(scene, rocks, L.height)
   // the fishing spot: in the bay east of the berth, a little out from the shore
   { const p = fishSpot(L.sdf, oldAt(FISH_SPOT.x, FISH_SPOT.z)); if (p) { FISH_SPOT.x = p[0]; FISH_SPOT.z = p[1] } }
   const fishing = buildFishing(L, scene)
