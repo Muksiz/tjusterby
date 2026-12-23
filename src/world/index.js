@@ -18,6 +18,7 @@ import { mapChunks, CHUNK } from './mapchunks.js'
 import { createMapMarks } from './mapmarks.js'
 import EDITS from './mapedits.json'
 import { clearOfMotorway, reroute, strandedLanes } from './roadclear.js'
+import { easeKinks, followRoads } from './roadkinks.js'
 import { nameNodes } from '../debuglog.js'
 import { plotSvg, tightCorners } from './junctionplot.js'
 import { bends } from './roadgeom.js'
@@ -238,9 +239,12 @@ export async function createWorld(container, hooks, opts = {}) {
   // of it, roadclear.js)
   const rerouted = reroute(N)
   clearOfMotorway(N)
+  // (and the kinks too tight for a road's width eased, roadkinks.js)
+  const eased = easeKinks(N)
   // the small roads to and between the houses (lanes.js), less those the straightened roads left without one
   const allLanes = laneList(B.lanes)
   missedEdits.push(...editLanes(allLanes, board, mapEdits))
+  followRoads(allLanes, eased)
   const stranded = strandedLanes(allLanes, rerouted)
   const lanes = oldTownLanes(allLanes.filter(l => !stranded.includes(l)), CATHEDRAL_HILL)
   progress('Målar marken…', .34)
@@ -307,6 +311,8 @@ export async function createWorld(container, hooks, opts = {}) {
   const roadEnv = { ground: natural, water, waterY }, roadActs = actionsOf(ROAD_BOARD)
   // (the map editor's roads taken away and built: the map's own from here on, so the vehicles drive those)
   missedEdits.push(...lateRoads(N, board, mapEdits, roadEnv))
+  // (and the kinks those left)
+  followRoads(lanes, easeKinks(N))
   keepWhole(N)
   // the player's roads (roadtool.js) replayed on the network as the map has it, its car parks' roads on it
   const wholeNet = roadActs.length ? streetNet(N) : null, wholeWeight = wholeNet ? smallStreets(wholeNet.roads, N) : null
