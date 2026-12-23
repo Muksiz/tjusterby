@@ -99,7 +99,7 @@ The second board. It can always be reached by car along the E18 (below). Late on
 
 The Googol route has no ending of its own for now (kept open): only prison can end a game there.
 
-Every ending displays play time, clicks and envelopes. In developer debug mode (`S.noEnd`), losing endings are suppressed while the win remains reachable.
+Every ending displays play time, clicks and envelopes. Reaching all three, in any order and over several games, unlocks a secret film on the end screens. Nothing there hints at it before that; Borgåbladet does, once a game (`SECRET`, `src/paper.js`). The film itself is not made yet (`SECRET_FILM`), so for now nothing is shown. The Googol route is not needed. *Spela igen* and *Börja om från början* keep the endings reached; *Radera all sparad data* in the settings forgets them too. In developer debug mode (`S.noEnd`), losing endings are suppressed while the win remains reachable.
 
 After the first flight, players can continue viewing and interacting with the model. The win is final. Outstanding freight, gravel and rubbish jobs end without a further payout, freeing the vehicles. Suspicion can no longer trigger prison. Albert's ending only moves the camera to Lovisa if the player already visited it this session.
 
