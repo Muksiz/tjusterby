@@ -46,10 +46,12 @@ export function dcMaterials({ tone, relief, sheet, baked, low = false }) {
     return m
   }
   const made = new Map(), get = o => { const k = JSON.stringify(o); if (!made.has(k)) made.set(k, make(o)); return made.get(k) }
+  // the same shape with no colour, for depthFirst below: a hair further off, so that the two passes can't fight over a pixel
+  const depths = new Map(), depthOf = m => { let d = depths.get(m); if (!d) { d = new THREE.MeshBasicNodeMaterial({ fog: false, colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }); d.positionNode = m.positionNode; depths.set(m, d) } return d }
   // the soft dark under things
   const blob = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })
   blob.colorNode = vec3(0); blob.opacityNode = col.a.mul(pow(max(0, uv().dot(uv()).oneMinus()), 1.5))
-  return { get, blob, clock, wind, glowK, eye, textures: [light, way], cellOf, light, power, dispose() { for (const m of made.values()) m.dispose(); blob.dispose(); light.dispose(); way.dispose() } }
+  return { get, depthOf, blob, clock, wind, glowK, eye, textures: [light, way], cellOf, light, power, dispose() { for (const m of made.values()) m.dispose(); for (const m of depths.values()) m.dispose(); blob.dispose(); light.dispose(); way.dispose() } }
 }
 
 export function geometryOf(b) {
@@ -57,6 +59,13 @@ export function geometryOf(b) {
   set('position', b.pos.slice(0, b.n * 3), 3, false); set('normal', b.nrm.slice(0, b.n * 4), 4, true); set('color', b.col.slice(0, b.n * 4), 4, true); set('finish', b.fin.slice(0, b.n * 4), 4, true); set('uv', b.uv.slice(0, b.n * 2), 2, false)
   g.setIndex(new THREE.BufferAttribute(b.n < 65536 ? new Uint16Array(b.idx.subarray(0, b.m)) : b.idx.slice(0, b.m), 1)); g.computeBoundingSphere()
   return g
+}
+// Lays a mesh's depth down before anything is coloured, so that a pixel covered a dozen times (shelves, stalks, racks) is lit
+// once: the light is what costs here, not the triangles. A child of the mesh, so it is hidden, moved and left out with it.
+export function depthFirst(m, M) {
+  const d = m.isInstancedMesh ? new THREE.InstancedMesh(m.geometry, M.depthOf(m.material), m.count) : new THREE.Mesh(m.geometry, M.depthOf(m.material))
+  if (d.isInstancedMesh) { d.instanceMatrix = m.instanceMatrix; d.boundingSphere = m.boundingSphere }
+  d.name = `${m.name} depth`; d.renderOrder = -1; d.matrixAutoUpdate = false; d.userData.dc = m.userData.dc; m.add(d)
 }
 // a model set down at it.m written into b as if it had been built there: what there are few of costs no draw of its own
 const byte = new Uint8Array(256 * 256); for (let i = 0; i < 256; i++) for (let j = 0; j < 256; j++) byte[i * 256 + j] = Math.round(i * j / 255)

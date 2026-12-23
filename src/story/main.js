@@ -9,7 +9,7 @@ import '@fontsource/rubik/latin-700.css'
 import '@fontsource/alfa-slab-one/latin-400.css'
 import './story.css'
 import { ambient, setVolume, sfx } from '../sound.js'
-import { createBudget } from '../world/budget.js'
+import { RES_STEPS, createBudget } from '../world/budget.js'
 import { EVENING_T, MORNING_T, NIGHT_T } from '../world/daytime.js'
 import { createPlaceSwitch } from '../world/fpplaces.js'
 import { homeArt } from '../world/homeart.js'
@@ -98,7 +98,7 @@ const switcher = createPlaceSwitch(PLACES, {
   },
   async prepare(p) {
     if (p.frame) return
-    budget = createBudget(); res = 1; p.setBudget?.(budget.settings)
+    budget = createBudget({ steps: RES_STEPS }); res = 1; p.setBudget?.(budget.settings)
     camera.fov = p.fov ?? 60; size(); walkMatrices(p.scene)
     const hidden = []; p.scene.traverse(o => { if (o.frustumCulled) { o.frustumCulled = false; hidden.push(o) } })
     try { await renderer.compileAsync(p.scene, camera) } catch { /* compiled when it is first drawn */ }

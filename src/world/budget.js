@@ -2,7 +2,7 @@
 // and takes it back when there is room again. No DOM, no three.js: world/index.js feeds it each frame's length and the
 // main thread's time in it (cpuMs) and applies what it says (tests/budget.test.js).
 //
-// The steps, cheapest to see first:
+// The steps on the map on Hög, cheapest to see first (elsewhere RES_STEPS, below):
 //   1. the sun's shadow map drawn every second frame (on Hög a third of the frame's draw calls, CPU and GPU both)
 //   2. the background cars away from the camera look round themselves 15 times a second, not 30 (vehicles.js setFocus)
 //   3. the shadow map at 2048² instead of 4096² (a quarter of its texels to fill and read)
@@ -26,6 +26,19 @@ export const STEPS = [
   { shadowEvery: 2, think: 15, shadowSize: 2048, res: .7, gpu: true },
   { shadowEvery: 2, think: 15, shadowSize: 2048, res: .55, gpu: true },
 ]
+// Where the sun's shadow map is not drawn every frame (Låg has none on the map, and every first-person place draws its own
+// only when something has moved), STEPS' first step brings nothing, and that pauses all the others. There the resolution
+// goes first, and what the main thread can be spared comes last.
+export const RES_STEPS = [
+  { shadowEvery: 1, think: 30, shadowSize: 4096, res: 1 },
+  { shadowEvery: 1, think: 30, shadowSize: 4096, res: .85, gpu: true },
+  { shadowEvery: 1, think: 30, shadowSize: 2048, res: .7, gpu: true },
+  { shadowEvery: 1, think: 30, shadowSize: 2048, res: .55, gpu: true },
+  { shadowEvery: 1, think: 15, shadowSize: 2048, res: .55 },
+  { shadowEvery: 2, think: 15, shadowSize: 2048, res: .55 },
+]
+// the map's steps, by quality (a first-person place has RES_STEPS on both)
+export const mapSteps = quality => quality === 'low' ? RES_STEPS : STEPS
 // (frames longer than this are the tab coming back, a board built, a save: not counted)
 const SKIP_MS = 250
 

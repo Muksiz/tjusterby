@@ -1,8 +1,10 @@
 // The data center under the gravel pits: its mazes are whole wherever their walls stand, every room can be walked to and
 // back, its tricks take one where they should, and it stays within what a frame can carry.
 import { expect, test } from 'bun:test'
+import * as THREE from 'three/webgpu'
 import './canvas-stub.js'
 import { ART_IDS } from '../src/assets/datacenter/artlist.js'
+import { depthFirst } from '../src/assets/datacenter/draw.js'
 import { undrawn } from '../src/assets/datacenter/art.js'
 import { VOL, lightSteps, planBricks } from '../src/world/dclight.js'
 import { MOOD, SPAWN, planNow } from '../src/world/dcplan.js'
@@ -104,4 +106,16 @@ test('one sees the rooms the doors open to, and no others', () => {
   // (a camera at e that looks north: its view is only moved)
   for (let k = 0; k < 4; k++) view[12 + k] = m[k] * -e.x + m[4 + k] * -e.y + m[8 + k] * -e.z + m[12 + k]
   const s = roomsSeen(plan, 'hall', e, view); expect(s.has('schakt')).toBe(true); expect(s.has('entre')).toBe(false); expect(s.has('gang')).toBe(false)
+})
+test('a mesh laid down in depth first is the same shape in the same place, and hidden with it', () => {
+  const lit = new THREE.MeshStandardNodeMaterial(), dark = new THREE.MeshBasicNodeMaterial({ colorWrite: false }), M = { depthOf: m => m === lit ? dark : null }
+  const many = new THREE.InstancedMesh(new THREE.BoxGeometry(), lit, 40), one = new THREE.Mesh(new THREE.BoxGeometry(), lit)
+  many.count = 20; many.computeBoundingSphere(); many.castShadow = one.castShadow = true
+  for (const m of [many, one]) {
+    depthFirst(m, M); const d = m.children[0]
+    expect(d.geometry).toBe(m.geometry); expect(d.material).toBe(dark); expect(d.parent).toBe(m)
+    expect(d.renderOrder).toBeLessThan(m.renderOrder); expect(d.castShadow).toBe(false)
+  }
+  const d = many.children[0]
+  expect(d.count).toBe(20); expect(d.instanceMatrix).toBe(many.instanceMatrix); expect(d.boundingSphere).toBe(many.boundingSphere)
 })
