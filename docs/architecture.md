@@ -10,6 +10,7 @@ Data flows one way:
    - No DOM, no Three.js. State `S` is a plain JSON object (`fresh()`) mutated by functions like `tick`, `click`, `buy`, `project`, `bribe`, `party` and `aiStep`.
    - `scripts/sim.js` (the player in `scripts/simplayer.js`, `play()`) and `tests/` drive `src/game.js` directly, so game rules stay here. Random events draw through `luck(S, key)` (bags per kind in `S.luck`), so luck evens out over a game (`tests/balance.test.js`).
    - `BUILD` defines buildings, `PROJECTS` one-off upgrades (`when(S)` visibility, `fx` effects), and `COUNCIL` the five councillors. `SPEED` is the main pacing multiplier.
+   - `src/endings.js` says which ending a game came to and when all have been reached. `main.js` keeps the list in `localStorage` under the save's key plus `-endings`, so a new game doesn't lose it. `SECRET_FILM` is the unlocked film's path under `public/`, or null while there is none.
    - `src/paper.js` builds Borgåbladet editions from `S` and `S.paper.since` (`note()`, `publish()`).
 
 2. **`src/main.js` — UI, audio and persistence.**
