@@ -165,6 +165,7 @@ bun scripts/moon.js <jpg>          # bake public/moon.webp from NASA's lunar col
 bun scripts/storyview.js                   # bake what the story (story.html) shows of the map into public/story/ (after the map changes; starts look.js's browser)
 bun scripts/rehouse.js                     # lay out the main map's houses and small roads again (no elevation model needed)
 bun scripts/rehouse.js --styles            # dress the existing plots by district and street again (scripts/worldmap/districts.js)
+bun scripts/homefacts.js                   # look up the real homes' age, storeys, walls and roofs again (scripts/worldmap/homefacts.json; downloads about 110 MB once, needs FFmpeg), then rehouse.js --styles
 bun scripts/reramp.js [main]               # rebuild only the motorway's ramps in public/map/<board>/roads.json
 bun scripts/homelight.js [rays]             # bake the home's indirect light into public/home/light.bin (about 1.5 min; after moving walls, windows, lamps or big furniture)
 bun scripts/bathlight.js [rays]             # bake the simhall's light into public/bath/light.bin (96 rays about 2.5 min; after changing its rooms, windows, lamps or big furniture)

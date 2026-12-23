@@ -7,6 +7,7 @@
 ## Höjdpunkter
 
 - **Levande 3D-diorama:** Byggt i Three.js utifrån OpenStreetMap-data och höjddata från Lantmäteriverket: den verkliga trakten runt Tjusterby i ungefär skala 1:12 000, där vägar, hus och träd står i spelets storlek. Pendlarna kör till jobbet på dagen och hem igen på kvällen.
+- **Borgås hus och sevärdheter:** Husens stil, våningar och färger följer de verkliga husen i kvarteret, och nio sevärdheter står med egna modeller: Runebergs hem, Konstfabriken, biblioteket, vattentornen och fler. Håll pekaren över dem.
 - **Tid, årstid och väder:** De tre översta kartknapparna växlar mellan morgon, dag, kväll och natt, mellan sommar, höst, vinter och vår och mellan olika väder. Håll pekaren över en knapp eller tryck på den för att välja direkt. Välj Dygn, Årstider och Auto för att låta allt växla av sig självt.
 - **Kameran:** Dra eller WASD (och piltangenterna) för att flytta, högerdra eller Q/E för att vrida, mushjulet för att zooma, R för att höja kameran och F för att sänka den. Håll ner Shift för att flyga snabbare. Tryck på mellanslag för att följa fordonet närmast mitten (eller sluta följa); medan du följer ett byter piltangenterna till nästa fordon åt det hållet. Det du följer hålls mitt i bilden: högerdra (eller dra med fingret på mobilen) vrider kameran runt det, och vänsterdra släpper det. Tangenterna läses efter var de sitter, så WASD fungerar även med Dvorak, AZERTY och andra layouter.
 - **Till fots och med bil:** Fortsätt rulla hjulet inåt när kameran redan är så nära den kommer, så kliver du ner på marken där du zoomade: WASD för att gå, Shift för att springa och musen för att se dig omkring (klicka på kartan så tar spelet musen; dra fungerar också). Knappen *Kör bil* nere till höger (eller F) sätter dig i en bil, som du kör med WASD: W gasar, E ger mjuk gas, S bromsar och backar, A och D styr. V växlar mellan Komfort, Sport och Sport Plus. T växlar mellan antisladd på, M Dynamic och antisladd av. G slår på eller av krypkörning med automatlådan. M växlar mellan automat och manuell låda. Z växlar ner och X växlar upp. C växlar mellan förarplatsen och kameran bakom bilen. För startkontroll, håll ner Shift och W när bilen står stilla och släpp Shift när LAUNCH visas i förarvyn. Håll ner Shift i en sväng för att dra åt handbromsen. Släpp den och styr emot för att häva sladden. Däcken tappar greppet tidigare i regn och ännu tidigare på snö. Samma knapp (eller F) tar dig ut igen. Esc tar dig tillbaka upp till kartan. Varken du eller bilen går igenom hus eller upp för branter, och djupt vatten tar stopp; broarna kan du köra över. Panelen göms så länge du är nere på marken.
@@ -143,3 +144,11 @@ tjusterby/
 ---
 
 Mer teknisk dokumentation finns i [`docs/game-design.md`](docs/game-design.md) och [`docs/architecture.md`](docs/architecture.md).
+
+---
+
+## Kartdata
+
+- © [OpenStreetMaps bidragsgivare](https://www.openstreetmap.org/copyright) ([ODbL](https://opendatacommons.org/licenses/odbl/1-0/)): vägar, hus, vatten och mark.
+- Lantmäteriverket ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.sv)): höjdmodellen, och takens färger ur ortofoton 12/2026.
+- Finlands miljöcentral, Ryhti ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.sv)): bostadshusens byggår, våningar och material 12/2026 (bearbetat).

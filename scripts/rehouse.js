@@ -21,10 +21,12 @@ import { siteGround, SITES, SNOW_TIPS, SNOW_PILES, GRAVEL_PITS, TIPS, HAULS } fr
 import { RAIL } from '../src/data.js'
 import { pointGrid } from '../src/world/rail.js'
 import { KINDS, laneList } from '../src/world/lanes.js'
+import { SIGHTS } from '../src/world/sights.js'
 import { KIND_ALPHA } from '../src/world/paint.js'
 import { ALPHA } from '../src/map/style.js'
 import { decodePNG } from './worldmap/png.js'
 import { dressAll } from './worldmap/districts.js'
+import { realHomes } from './worldmap/realhomes.js'
 import { houseList } from '../src/world/board.js'
 import { settle } from './worldmap/settle.js'
 import { resample } from './worldmap/geom.js'
@@ -43,12 +45,15 @@ export function groundOf(dir) {
   }
 }
 
-// Dress the plots by district and street (districts.js) and write them. lanes: as in lanes.json
+// what the real homes are like (scripts/homefacts.js)
+export const homeFacts = () => realHomes(JSON.parse(readFileSync(join(import.meta.dir, 'worldmap', 'homefacts.json'), 'utf8')))
+
+// Dress the plots by district, street and the real homes there (districts.js) and write them. lanes: as in lanes.json
 function writeHomes(dir, plots, lanes, ground = groundOf(dir)) {
   const net = JSON.parse(readFileSync(join(dir, 'roads.json'), 'utf8'))
   const roads = Object.values(net.segs).map(s => ({ pts: s.pts.map(p => [p[0], p[1]]), half: TYPES[s.type].w / 2 }))
   // (the sizes as the file has them, so that dressing the written board again gives the same)
-  const houses = dressAll(plots.map(h => ({ ...h, w: r2(h.w), d: r2(h.d) })), { lanes: laneList(lanes), roads, ground })
+  const houses = dressAll(plots.map(h => ({ ...h, w: r2(h.w), d: r2(h.d) })), { lanes: laneList(lanes), roads, ground, facts: homeFacts() })
   writeFileSync(join(dir, 'houses.json'), JSON.stringify(houses.map(h => [h.kind, h.x, h.z, h.w, h.d, r2(h.h), h.a, h.wall, h.roof ?? -1, h.rh ?? -1, ...(h.style ? [h.style] : [])])))
   return houses
 }
@@ -110,6 +115,8 @@ export function rehouse(dir = MAIN) {
     ...(biltema ? [{ x: biltema[0], z: biltema[1], r: 65 }] : []),
     // (Old Porvoo's chapel, Lilla kyrkan, goes here: props.js planOldPorvoo)
     { x: chapel[0], z: chapel[1], r: 10 },
+    // (Borgå's sights: sights.js)
+    ...SIGHTS.map(s => ({ x: s.x, z: s.z, r: Math.hypot(s.w, s.d) / 2 })),
     // (the refinery's sign is 18 wide)
     ...(places.game?.refSign ? [{ x: places.game.refSign[0], z: places.game.refSign[1], r: 11 }] : []),
     ...(places.beaches ?? []).map(b => ({ x: b.x, z: b.z, r: (b.half ?? 8) + 4 })),
