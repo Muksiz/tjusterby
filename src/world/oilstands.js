@@ -22,7 +22,8 @@ export const RACKS = [
 ]
 const GAP = .78
 // every bicycle's own place, side by side in its rack
-export const BIKES = RACKS.flatMap(r => Array.from({ length: r.n }, (_, i) => { const o = (i - (r.n - 1) / 2) * GAP; return { x: r.x + Math.sin(r.h) * o, z: r.z + Math.cos(r.h) * o, h: r.h, at: r.at } }))
+export const bikesIn = racks => racks.flatMap(r => Array.from({ length: r.n }, (_, i) => { const o = (i - (r.n - 1) / 2) * GAP; return { x: r.x + Math.sin(r.h) * o, z: r.z + Math.cos(r.h) * o, h: r.h, at: r.at } }))
+export const BIKES = bikesIn(RACKS)
 // the patches they take up: [x, z, half x, half z]
 export const PATCHES = [
   ...VANS.map(v => { const lx = Math.abs(Math.cos(v.h)) > .5; return [v.x, v.z, lx ? 3.3 : 1.7, lx ? 1.7 : 3.3] }),
@@ -31,7 +32,8 @@ export const PATCHES = [
 export const onStand = (x, z, m = 0) => PATCHES.some(([a, b, w, d]) => Math.abs(x - a) < w + m && Math.abs(z - b) < d + m)
 
 const MARK = paint(0xe9e6da, .1), SLAB = paint(0x4b4e4f, .12), GREEN = paint(0x1f7a46, .3), SIGN = { bg: '#1f7a46', fg: '#ffffff', glow: .8 }
-export function stands(s) {
+// more: racks besides these (the story's, oilstory.js)
+export function stands(s, more = []) {
   s.chunk('stands', { near: 260 })
   const quarter = h => ((Math.round(h / (Math.PI / 2)) % 4) + 4) % 4
   for (const v of VANS) s.at(v.x, hill(v.x, v.z), v.z, quarter(v.h), () => {
@@ -44,7 +46,7 @@ export function stands(s) {
     s.sign('TJÄNSTEBILAR', -3.2, 2.32, -1.5, 1.35, .24, 0, { ...SIGN, double: true }); s.sign('Nycklarna sitter i', -3.2, 2.12, -1.5, 1.35, .15, 0, { bg: '#f2efe2', fg: '#16221d', glow: .3, double: true })
     s.lamp(-3.2, 2.75, -1.55, 'warm', .8)
   })
-  for (const r of RACKS) s.at(r.x, hill(r.x, r.z), r.z, quarter(r.h), () => {
+  for (const r of [...RACKS, ...more]) s.at(r.x, hill(r.x, r.z), r.z, quarter(r.h), () => {
     const l = r.n * GAP
     // the bicycles' front wheels in hoops, a glass roof on two posts, a pump and the sign
     s.box(0, -.3, 0, 2.6, .325, l + .9, SLAB)

@@ -29,7 +29,9 @@ describe('the excavator to a building site and back', () => {
 
   test('out as the tractor towing the trailer, unloaded down the ramps, fetched home', () => {
     const P = Object.values(B.infra.routes.jobs)[0]
+    expect(D.atJob(P)).toBe(false); expect(D.atJob(undefined)).toBe(false)
     D.job(P, 480)
+    expect(D.atJob(P)).toBe(true)
     const K = () => D.kitState()
     // out: a truck goes as the tractor, its dump truck hidden, the trailer hitched behind it
     expect(until(() => K()?.phase === 'out')).toBe(true)
@@ -42,6 +44,7 @@ describe('the excavator to a building site and back', () => {
     expect(until(() => K().ramp === 1, 80)).toBe(true)
     expect(until(() => K().phase === 'work')).toBe(true)
     expect(until(() => K().ramp === 0, 80)).toBe(true)
+    expect(D.atJob(P)).toBe(true)
     // the job over: fetched by a tractor, the excavator back up the ramps, hitched and home
     expect(until(() => K()?.phase === 'fetch' || K()?.phase === 'load')).toBe(true)
     expect(K().v.rig).toBeTruthy()
@@ -50,6 +53,8 @@ describe('the excavator to a building site and back', () => {
     step(5)
     expect(w.rig.userData.trailer).toBe(K().trailer)
     expect(until(() => !K())).toBe(true)
+    // (its earth cleared away once the last truck is off it: infra.js haulsShown)
+    expect(until(() => !D.atJob(P))).toBe(true)
     // home: the dump trucks again, no tractor left
     step(20)
     expect(D.list.every(u => !u.rig && u.obj.visible)).toBe(true)

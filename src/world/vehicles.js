@@ -1568,6 +1568,9 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
       // a building site's job over now, if it is still on (the airport's once its terminal goes up): the trucks back to their
       // trips as at the end of its time
       endJob(P) { if (jobP && jobP === P) jobT = 0 },
+      // whether a building site is still worked at: its job on, the excavator or its trailer there, or a truck on its way
+      // there or back
+      atJob: P => !!P && (jobP === P || kit?.P === P || list.some(v => v.P === P || (!!P.hem && v.P === P.hem))),
       // the excavator is away at a building site (Box Schakt's yard shows one machine fewer); the trailer, while out
       kitAway: () => !!kit && kit.phase !== 'wait',
       // (the kit as it is, for the tests: its phase, the truck working for it, the ramps 0 up to 1 down)
@@ -1845,7 +1848,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
   }
   const _d0 = [0, 0], _d1 = [0, 0], _kv = new THREE.Vector3(), _kw = new THREE.Vector3()
   // a fleet with no route on this map (Lovisa has no depot, Box Schakt or bus line): never drives
-  const idle = kind => ({ kind, list: [], set() {}, update() {}, job() {}, mode() {}, loading: () => null, kitAway: () => false, trailer: () => null })
+  const idle = kind => ({ kind, list: [], set() {}, update() {}, job() {}, atJob: () => false, mode() {}, loading: () => null, kitAway: () => false, trailer: () => null })
   const trucks = infra.routes.lastbil ? shuttle('lastbil', infra.routes.lastbil, i => MODELS.lastbil(i), { speed: kmh(VEHICLE_MAX.lastbil), dwell: 3, park: 14, wb: 7, max: MAP_CAP.lastbil, pace: true }, infra.routes.lastbilHem) : idle('lastbil')
   // Näste's own tankers (the same model as the player's): one a bay of the refinery's truck terminal (fleet.js routes.naste), always out, loading at
   // their bay (park) and off the board with gasoline and diesel through the refinery's gate

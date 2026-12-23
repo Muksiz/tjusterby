@@ -34,7 +34,8 @@ export function createLand(map) {
 }
 export const isForest = kind => colourOf(kind) === LEAFY
 
-export function buildGround(air, land, site, group) {
+// hole: [x0, z0, x1, z1] left out of it (a staircase down), or null
+export function buildGround(air, land, site, group, hole = null) {
   const { xs, zs, ys, nx, nz, kindAt } = land, { noise, shade, veil, u } = air
   // what stands on it darkens it, a metre a pixel: soot and shadow round feet and under floors
   const W = 512, H = 1024, sx = (BOX.x1 - BOX.x0 + 8) / W, sz = (BOX.z1 - BOX.z0 + 8) / H, dark = new Float32Array(W * H), mark = (x0, x1, z0, z1, k) => { for (let j = Math.max(0, (z0 - BOX.z0 + 4) / sz | 0); j <= Math.min(H - 1, (z1 - BOX.z0 + 4) / sz | 0); j++) for (let i = Math.max(0, (x0 - BOX.x0 + 4) / sx | 0); i <= Math.min(W - 1, (x1 - BOX.x0 + 4) / sx | 0); i++) dark[j * W + i] = Math.max(dark[j * W + i], k) }
@@ -59,6 +60,7 @@ export function buildGround(air, land, site, group) {
   m.colorNode = Fn(() => {
     const p = positionWorld, l = varying(attribute('lay', 'vec2')), base = varying(attribute('col', 'vec4')).rgb
     If(p.y.lessThan(SEA - .35), () => { Discard() })
+    if (hole) If(p.x.greaterThan(hole[0]).and(p.x.lessThan(hole[2])).and(p.z.greaterThan(hole[1])).and(p.z.lessThan(hole[3])), () => { Discard() })
     const n0 = normalize(varying(attribute('nrm', 'vec4')).xyz), a = texture(noise, p.xz.mul(.021)), b = texture(noise, p.xz.mul(.17)), c = texture(noise, p.xz.mul(1.3)), near = smoothstep(90, 12, p.distance(cameraPosition))
     const edge = l.x.add(b.x.sub(.5).mul(1.5)), hard = smoothstep(.35, -.05, edge), kerb = smoothstep(1.7, .3, edge).mul(hard.oneMinus())
     const dirt = texture(soot, p.xz.sub(vec2(BOX.x0 - 4, BOX.z0 - 4)).div(vec2(BOX.x1 - BOX.x0 + 8, BOX.z1 - BOX.z0 + 8))).r

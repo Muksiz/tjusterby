@@ -107,7 +107,7 @@ export function buildRefinery(scene, plan, heightAt, emit, { sign = null } = {})
   const y = heightAt(gx, gz)
   g.add(sitePaving(ROADS, y, heightAt))
   // the fence: its steel in the big merge below, its mesh see-through
-  const fence = fenceParts(fenceRuns(), y)
+  const fence = fenceParts(fenceRuns(plan.holes), y)
   g.add(mesh(fence.fabric, fenceFabricMat(), { shadow: false }))
   const gate = gateModel(y), terminal = terminalModel(y)
   g.add(gate.group, terminal.group)
