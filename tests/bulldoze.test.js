@@ -156,13 +156,13 @@ describe('the main map with the vehicles\' roads gone', () => {
 
   test('main: cruise cars over a bulldozed gap are hidden in their instanced meshes and reappear past it', () => {
     const B = mainBoard()
-    // split Kreppelbyvägen (the cruise's road) in the middle so bulldozing one half leaves part of the cruise on a gap
+    // split the cruise's road in the middle so bulldozing one half leaves part of the cruise on a gap
     // and part on intact road
-    const kv = B.L.net.roads.find(r => r.id === 'Kreppelbyvägen'), mi = Math.floor(kv.line.length / 2)
+    const at = mainRoutes().cruise.at(100), kv = B.L.net.roads.map(r => ({ r, d: nearestOn(r.line, [at[0], at[2]]).d })).sort((a, b) => a.d - b.d)[0].r, mi = Math.floor(kv.line.length / 2)
     const mid = kv.line[mi], nxt = kv.line[mi + 1]
     const dx = nxt[0] - mid[0], dz = nxt[1] - mid[1], dl = Math.hypot(dx, dz)
     applyLive(B, { op: 'build', type: 'vag', a: [mid[0], mid[1]], b: [mid[0] + dz / dl * 35, mid[1] - dx / dl * 35] })
-    const seg = segsOf(B.L.net.N, 'Kreppelbyvägen')[0]
+    const seg = segsOf(B.L.net.N, kv.name)[0]
     applyLive(B, { op: 'bulldoze', at: segMid(B.L.net.N, seg.id) })
     const origNow = performance.now
     let now = 20000

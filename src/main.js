@@ -1,5 +1,7 @@
 import { debugOn, debugLines, debugFleet, HELD, stressOf } from './debug.js'
 import { junctionEditor, MAP_EDITS } from './junctionedit.js'
+import { lessTaken } from './world/taken.js'
+import TAKEN from './world/taken.json'
 import { mapCheck } from './mapcheck.js'
 import { TIME_MODES, nextMode, SEASONS, nextSeason, winterAt } from './world/daytime.js'
 import { WEATHER_MODES, nextWeather } from './world/weather.js'
@@ -802,7 +804,8 @@ function hideLoader() {
 // the map editor's edits not yet saved to src/world/mapedits.json (developer mode only)
 function mapEditsKept() {
   if (!DEV) return {}
-  try { return JSON.parse(localStorage.getItem(MAP_EDITS) || '{}') || {} } catch { return {} }
+  // (less those in the file since: taken.js)
+  try { return lessTaken(JSON.parse(localStorage.getItem(MAP_EDITS) || '{}') || {}, TAKEN) } catch { return {} }
 }
 const nextFrame = () => new Promise(r => requestAnimationFrame(r))
 

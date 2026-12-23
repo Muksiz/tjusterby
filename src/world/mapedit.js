@@ -18,10 +18,12 @@
 //          { op: 'lift', at, dy }: the junction or the road at `at` dy higher (lower: under 0) there, eased out either way:
 //            well over the ground it is a bridge;
 //          { op: 'remove', at }: the road through `at` taken away as the player's bulldozer does it (roadgraph.js bulldoze),
-//            its street remembered whole for the game's vehicles: done by lateRoads, after keepWhole;
+//            and gone from the vehicles' network too: done by lateRoads;
 //          { op: 'build', type, at, to, via? }: a new road of a type (roadgraph.js TYPES) from `at` through the points via to
-//            `to`, joined to the roads it starts, ends or crosses at as the player's road tool does it (buildRoad): by
-//            lateRoads too, and so is every edit made to one, or to a road it was joined to (late: true, isLate);
+//            `to`, joined to the roads it starts, ends or crosses at as the player's road tool does it (buildRoad), and with handles
+//            put on it at via (pts: true): by lateRoads too, and so is every edit made to one, or to a road it was joined to (late: true, isLate);
+//          { op: 'type', at, type, all? }: the road through `at` made another type (roadgraph.js TYPES), as far as the
+//            junctions either side, or its whole street (all: true);
 //          { op: 'straight', at }: the road through `at` laid straight between its ends (written by hand in the file:
 //            K196's road to K79, once both junctions were moved).
 //   and, written by hand too, for junctions laid out anew:
@@ -189,8 +191,12 @@ function liftRoad(N, e) {
 export function applyRoadEdit(N, e, env = {}) {
   if (e.op === 'build') {
     try {
-      const c = buildRoad(N, e.type, snapAt(N, e.at), snapAt(N, e.to), e.via ?? null, env)
+      const c = buildRoad(N, e.type, snapAt(N, e.at), snapAt(N, e.to), e.via ?? null, { ...env, free: true })
       for (const id of c.segs) N.segs[id].built = true
+      if (e.pts) for (const p of e.via ?? []) {
+        const hit = roadNear(N, p, s => c.segs.includes(s.id) ? 2 : 0)
+        if (hit && reachIn(hit.seg, hit.s, [9, 9])) pointsOf(N).push(pointAlong(hit.seg, hit.s))
+      }
       return { ...c, changed: c.changed ?? [] }
     } catch (err) { if (err instanceof RoadError) return null; throw err }
   }
@@ -200,6 +206,13 @@ export function applyRoadEdit(N, e, env = {}) {
     nd.tune ??= { round: 1, corners: {} }
     nd.tune.corners = { ...nd.tune.corners, [e.i]: e.f }
     return { changed: [], nodes: [nd.id] }
+  }
+  if (e.op === 'type') {
+    const hit = roadNear(N, e.at, halfOf), T = TYPES[e.type]
+    if (!hit || T?.kind !== 'road' || TYPES[hit.seg.type].kind !== 'road') return null
+    const segs = e.all && hit.seg.street ? Object.values(N.segs).filter(s => s.street === hit.seg.street && s.type === hit.seg.type) : [hit.seg]
+    for (const s of segs) { s.type = e.type; delete s.w }
+    return { changed: segs.map(s => s.id), nodes: [...new Set(segs.flatMap(s => [s.a, s.b]))] }
   }
   if (e.op === 'point') {
     const hit = roadNear(N, e.at, halfOf)
@@ -433,10 +446,10 @@ export function editNet(N, board, table = EDITS) {
   return missed
 }
 const late = e => e.op === 'remove' || e.op === 'build' || e.late === true
-// the roads taken away and the new ones built, once every street is remembered whole (roadgraph.js keepWhole), so the
-// vehicles that drove there still find their way, and what was done to the new ones, in order: the ones not found
+// the roads taken away and the new ones built, once the lots' roads are laid but before the streets are remembered whole
+// (roadgraph.js keepWhole), so the vehicles take the new ones; and what was done to the new ones, in order: the ones not
+// found
 export const lateRoads = (N, board, table = EDITS, env = {}) => editsOf(board, table).roads.filter(e => late(e) && !applyRoadEdit(N, e, env))
-export const hasLate = (board, table = EDITS) => editsOf(board, table).roads.some(late)
 // whether an edit made at p is to a road built here, or one joined to it: marked late, it is done after the building
 export function isLate(N, p) {
   const own = s => s.built || [s.a, s.b].some(id => segsAt(N, id).some(t => t.built)), nd = nodeNear(N, p)

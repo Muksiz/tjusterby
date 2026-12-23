@@ -28,11 +28,11 @@ export function laneMaterial() {
   // stones as a dirt road's is (roadmesh.js approach)
   const own = materialColor.rgb, share = smoothstep(.08, .92, attribute('feather', 'float').add(materialColor.r.sub(.35).mul(.22)))
   m.colorNode = mix(texture(asphaltMaps().map, positionWorld.xz.mul(UV)).rgb.mul(vec3(...asphaltTone())), own, share)
-  // its sides fade into the ground, whatever its colour (the cobbles, the last strip, keep their kerb)
+  // its sides fade into the ground, whatever its colour (the cobbles, the last strip, keep their kerb), and its own ends
   const across = uv().x.mul(STRIPS), out = abs(fract(across).sub(.5)).mul(2)
   m.transparent = true
   m.depthWrite = false
-  m.opacityNode = smoothstep(1, .74, out.add(materialColor.r.sub(.3).mul(.25))).max(step(STRIPS - 1, across))
+  m.opacityNode = smoothstep(1, .74, out.add(materialColor.r.sub(.3).mul(.25))).max(step(STRIPS - 1, across)).mul(attribute('tip', 'float'))
   m.userData.snowMask = true
   // (the meshes stand at the origin, so their own frame is the world's)
   m.positionNode = positionLocal.add(cameraPosition.sub(positionLocal).mul(PULL))
@@ -42,19 +42,21 @@ export function laneMaterial() {
 // lanes: lanes.js laneList; height(x, z): the ground as drawn; asphalt(): on(x, z), whether a road's or
 // a junction's asphalt is there as they are now (no lane drawn over it: it ends at the edge)
 // (on.paved(x, z): whether the road nearest there has asphalt; every one does where it says nothing)
-export function buildLanes(scene, lanes, { height, asphalt }) {
+// drawn(l): a lane as it is drawn (roadends.js runUnder); as it is, when not given
+export function buildLanes(scene, lanes, { height, asphalt, drawn = l => l }) {
   const isPaved = on => on.paved ?? (() => true)
   const group = new THREE.Group()
   group.name = 'lanes'
   const mat = laneMaterial(), squares = []
   function make(key, list, on) {
-    const made = ribbons(list, height), { idx, lift } = made, pos = made.pos.slice(), uv = made.uv.slice()
+    const made = ribbons(list, height, on), { idx, lift } = made, pos = made.pos.slice(), uv = made.uv.slice()
     const under = Uint8Array.from(lift, (_, v) => on(pos[v * 3], pos[v * 3 + 2]) ? 1 : 0)
     toEdge(made, under, on, pos, uv)
     for (let v = 0; v < lift.length; v++) if (under[v]) pos[v * 3 + 1] = height(pos[v * 3], pos[v * 3 + 2]) + lift[v]
     const soft = new Float32Array(lift.length)
     feather(made, under, isPaved(on), pos, soft)
     const g = new THREE.BufferGeometry()
+    g.setAttribute('tip', new THREE.BufferAttribute(made.tip, 1))
     g.setAttribute('feather', new THREE.BufferAttribute(soft, 1))
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
@@ -74,13 +76,13 @@ export function buildLanes(scene, lanes, { height, asphalt }) {
     squares.push({ key, m, g, made, idx, lift, under })
   }
   const at0 = asphalt()
-  for (const [key, list] of squaresOf(lanes)) make(key, list, at0)
+  for (const [key, list] of squaresOf(lanes.map(drawn))) make(key, list, at0)
   scene.add(group)
   return {
     group,
     // the lanes changed themselves (the map editor): the squares keys (as squaresOf names them) built again
     redraw(keys) {
-      const on = asphalt(), now = squaresOf(lanes)
+      const on = asphalt(), now = squaresOf(lanes.map(drawn))
       for (let i = squares.length - 1; i >= 0; i--) if (keys.has(squares[i].key)) { group.remove(squares[i].m); squares[i].g.dispose(); squares.splice(i, 1) }
       for (const key of keys) if (now.has(key)) make(key, now.get(key), on)
     },

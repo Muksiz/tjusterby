@@ -25,7 +25,7 @@ import { layAll, parksOn, tuckRingArms } from '../src/world/lots.js'
 import { roadLand } from '../src/world/roadland.js'
 import { levelJunctions } from '../src/world/junctiongrade.js'
 import { tuneNet, movedPlaces } from '../src/world/junctiontune.js'
-import { editNet, editHouses, editLanes, lateRoads, hasLate } from '../src/world/mapedit.js'
+import { editNet, editHouses, editLanes, lateRoads } from '../src/world/mapedit.js'
 import { clearOfMotorway, reroute, strandedLanes } from '../src/world/roadclear.js'
 import { levelPads, padsOf } from '../src/world/level.js'
 import { homesteadPads } from '../src/world/homestead.js'
@@ -114,11 +114,12 @@ export function buildMain({ actions = [] } = {}) {
   const laid = layAll(N, { rect: S, natural, water, game: places.game, again: fitted })
   // (the ground levelled under Snigel's lot, where the lots put it: land.js sitePads)
   N.pads = sitePads(natural, snigelY)
-  keepWhole(N)
   const env = { ground: natural, water, waterY: () => 0 }
-  const wholeNet = actions.length || hasLate('main') ? streetNet(N) : null, wholeWeight = wholeNet ? smallStreets(wholeNet.roads, N) : null
-  // (as index.js: the streets across the airport's plot and in the flood's way marked, the fleets' routes keep off them)
+  // (as index.js: the map editor's roads taken away and built)
   lateRoads(N, 'main', undefined, env)
+  keepWhole(N)
+  const wholeNet = actions.length ? streetNet(N) : null, wholeWeight = wholeNet ? smallStreets(wholeNet.roads, N) : null
+  // (as index.js: the streets across the airport's plot and in the flood's way marked, the fleets' routes keep off them)
   replay(N, actions, env)
   // (as roads.js buildRoads: every junction levelled before the streets are read)
   levelJunctions(N)

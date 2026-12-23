@@ -16,7 +16,7 @@ import { CELLS, CL } from './roadsnow.js'
 import { finish } from './slices.js'
 import { BOARD, rng, lerp, clamp, dLine, smooth } from './geo.js'
 import { merge, box, cyl, MAT, instanced, clipRing, setLotAsphalt } from './kit.js'
-import { TYPES, segsAt, lenOf, nearestOn, parkingBays, openEdge } from './roadgraph.js'
+import { TYPES, segsAt, lenOf, nearestOn, parkingBays, openEdge, widthAlong } from './roadgraph.js'
 import { carParts } from '../assets/vehicles/car.js'
 import { CAR_SIZE } from './vehicles.js'
 import { nodeShape, segShape } from './roadgeom.js'
@@ -656,6 +656,10 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
     // the surface
     if (seg.type === 'grus') {
       // sampled for humps and potholes
+      // (its two ends across as the junction has them, mitred with the road that runs on: square to its own way a bend
+      // there left a wedge of ground open between the two)
+      // (and lapped a little over what they meet, a junction or the next road)
+      S = lapped(S, [seg.a, seg.b].map(nid => N().nodes[nid]?.kind === 'plain' && segsAt(N(), nid).length > 1)).map((p, i) => i && i < S.length - 1 ? p : { ...p, rx: (p.row[1][0] - p.row[0][0]) / (2 * h), rz: (p.row[1][2] - p.row[0][2]) / (2 * h) })
       const F = []
       for (let i = 0; i < S.length; i++) {
         if (i) { const q = S[i - 1], p = S[i], n = Math.ceil(Math.hypot(p.x - q.x, p.z - q.z) / 1.5); for (let k = 1; k < n; k++) { const t = k / n; F.push({ x: lerp(q.x, p.x, t), z: lerp(q.z, p.z, t), y: lerp(q.y, p.y, t), rx: lerp(q.rx, p.rx, t), rz: lerp(q.rz, p.rz, t), s: lerp(q.s, p.s, t) }) } }
@@ -670,13 +674,21 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
       const fade = Math.min(7, len / (start && end ? 2 : 1))
       // (a dead end fades out into the ground too)
       const [stopA, stopB] = [0, 1].map(e => segsAt(N(), e ? seg.b : seg.a).length === 1 && N().nodes[e ? seg.b : seg.a]?.kind !== 'turn' && !openEdge(N(), sid, e))
-      const endAt = s => Math.min(1, stopA ? s / 1.5 : 1, stopB ? (len - s) / 1.5 : 1)
+      // (one a small road carries on from, narrowed to it: over as much as the small road runs on under it, roadends.js)
+      const wide = widthAlong(N(), seg), [lapA, lapB] = [seg.a, seg.b].map(id => N().nodes[id]?.over ?? 1.5)
+      const endAt = s => Math.min(1, stopA ? s / lapA : 1, stopB ? (len - s) / lapB : 1)
+      const narrow = s => h - wide(s + shape.s0) / 2
       const mixAt = s => smooth(0, fade, Math.min(start ? s : len, end ? len - s : len))
       const bumpy = new THREE.Mesh(extrude(F, prof, 24, (p, o) => {
         // (the loose edge dips off the road, but not across a mouth where another road joins: it runs on level there)
         const dy = Math.abs(o) > h && isOpen(Math.sign(o), p.s) ? .02 : dyOf.get(o), y = p.y + dy + haxBump(p.s, o) + .06, x = p.x + p.rx * o, z = p.z + p.rz * o
         return Math.max(y, gnd(x, z) + (Math.abs(o) > h ? .04 : .16)) - p.y - dy
       }), start || end ? M.approach : M.gravel)
+      if (wide.thin.some(Boolean)) {
+        const pos = bumpy.geometry.attributes.position
+        F.forEach((p, i) => { const by = narrow(p.s); if (by > 0) prof.forEach(([o], j) => { const k = i * prof.length + j, d = Math.sign(o) * by; pos.setX(k, pos.getX(k) - p.rx * d); pos.setZ(k, pos.getZ(k) - p.rz * d) }) })
+        bumpy.geometry.computeVertexNormals()
+      }
       bumpy.renderOrder = EDGE_ORDER
       bumpy.geometry.setAttribute('soft', new THREE.BufferAttribute(Float32Array.from({ length: F.length * prof.length }, (_, k) => k % prof.length % (prof.length - 1) ? endAt(F[Math.floor(k / prof.length)].s) : 0), 1))
       if (start || end) {
@@ -700,7 +712,7 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
       bumpy.receiveShadow = true; bumpy.castShadow = false
       g.add(bumpy)
       const rs = rng(45 + sid.length * 7 + sid.charCodeAt(sid.length - 1)), stones = []
-      for (const p of F) if (rs() < .25 && mixAt(p.s) > .65) {
+      for (const p of F) if (rs() < .25 && mixAt(p.s) > .65 && !(narrow(p.s) > .2)) {
         const o = rs.pick([-h - .2, -h + .3, 0, h - .3, h + .2]) + rs.range(-.3, .3), sz = rs.range(.18, .42)
         stones.push({ x: p.x + p.rx * o, y: p.y + haxBump(p.s, o) + .05, z: p.z + p.rz * o, sx: sz, sy: sz * .6, sz: sz * rs.range(.8, 1.3), ry: rs() * 3, color: rs.pick([0x8f8a82, 0x77726b, 0xa7a196, 0x6b655d]) })
       }

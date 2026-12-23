@@ -187,14 +187,27 @@ The map's roads come with the heights of the ground they were drawn on, so a roa
   writes them into the file through the dev server (`vite.config.js mapEditSaver`, `/__mapedits`), or shows the JSON.
   More kinds of road edit made with the mouse: `{op:'lift', at, dy}` (Höjd: a road or junction raised or lowered, eased
   out over `LIFT_K` times that; well over the ground it is drawn as a bridge) and `{op:'remove', at}` (Ta bort: the
-  bulldozer's, done by `lateRoads` after `keepWhole` so the fleets' routes still find their streets).
+  bulldozer's, done by `lateRoads` before `keepWhole`, so the vehicles drive the roads as edited).
   Ny väg draws a new road click by click, a curve through the points (`mapdrag.js` mode `new`, `index.js planNew`,
   `buildNew`): `{op:'build', type, at, to, via}` through `roadgraph.js buildRoad`, joined to what it starts, ends or
   crosses at, by `lateRoads` too, as is every edit to such a road or one it joined (`late: true`, `isLate`); a small road
-  is a `lanes` edit `{at, add: true, kind, pts}`. A ramp can be
+  is a `lanes` edit `{at, add: true, kind, pts}`. A ramp is drawn the same way, from the motorway or to it: its lane
+  beside the motorway comes first (`rampMerge`), then the curve through the points, on a bridge over whatever it crosses.
+  `pts: true` puts a handle at each point, to shape it by after. Vägtyp makes a road another type (`{op:'type', at,
+  type, all?}`, `all` for its whole street) or a small road another kind (`{at, kind}`); between the two it is taken away
+  and laid again, one undo for both (`index.js changeType`). A ramp can be
   changed past its lane beside the motorway (`freeOf`), the motorway not at all. Small roads (`lanes`) are dragged, by
   an end to join it to a road, or taken away (`setLane`, `lanemesh.js redraw`). Every road edit is undone exactly
   (`netSnap`, `netDiff`, `putBack`). Edits kept from earlier visits stay in `local`, so the next one adds to them.
+- **A map check's text taken in:** `bun scripts/takeedits.js text.json` puts the edits in `src/world/mapedits.json` (a
+  house's or small road's many edits made one) and a stamp of the text in `src/world/taken.json`, by which the browser it
+  came from drops the same edits and marks at the next load (`taken.js`).
+- **Ground under houses and small roads:** `settle.js settleGround`, laid over the roads' ground: a level plot under
+  each house, a bed smoothed along and level across each small road, eased back round them, nothing by a bigger road's
+  edge. Kept up as houses, small roads and roads change (`beds` in `index.js`).
+- **Wide dirt road into a small one:** `roadends.js thinEnds` marks the dead ends a small road meets (`node.thin`,
+  `node.over`); the road narrows to it over its last `THIN` (`roadgraph.js widthAlong`) and fades out over the small road,
+  which is drawn a little way in under it (`runUnder`). Small roads widen at their mouths (`lanes.js FLARE`).
 - **Map check (Kartgenomgång, `index.html?dev&karta`, or Verktyg in Inställningar in developer mode):** the main map
   gone through by hand, `src/mapcheck.js`. `src/world/mapchunks.js` cuts it into squares of `CHUNK` units (tests:
   `tests/mapchunks.test.js`); each is shown from straight above with its edge drawn (`world.mapSquare`) and ticked off

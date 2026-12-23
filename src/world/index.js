@@ -13,7 +13,7 @@ import { held, freeSteps } from './unload.js'
 import { spread, createBreather } from './slices.js'
 import { ROAD_OUT, ROAD_IN } from './tripends.js'
 import { tuneNet, keyOf, moveNode, movedPlaces, nodeAt, junctionList } from './junctiontune.js'
-import { editNet, editHouses, editLanes, lateRoads, hasLate, isLate, joinEdits, applyRoadEdit, nodeNear, roadNear, laneNear, bendLane, halfOf, freeOf as openPart, reachIn, pointsOn, dropPoint, netSnap, netDiff, putBack, curveThrough } from './mapedit.js'
+import { editNet, editHouses, editLanes, lateRoads, isLate, joinEdits, applyRoadEdit, nodeNear, roadNear, laneNear, bendLane, halfOf, freeOf as openPart, reachIn, pointsOn, dropPoint, netSnap, netDiff, putBack, curveThrough } from './mapedit.js'
 import { mapChunks, CHUNK } from './mapchunks.js'
 import { createMapMarks } from './mapmarks.js'
 import EDITS from './mapedits.json'
@@ -93,6 +93,8 @@ import { FISH_SPOT } from './fishspot.js'
 import { jettyModel } from '../assets/buildings/refinerysite.js'
 import { seaSdf, harbour, fishSpot } from './sea.js'
 import { levelPads, padsOf } from './level.js'
+import { settleGround } from './settle.js'
+import { thinEnds, runUnder } from './roadends.js'
 import { homesteadPads, paintHomestead } from './homestead.js'
 import { withPlayerHomeDrive, playerHomePads, paintPlayerHome, playerHomeSolids } from './playerhome.js'
 import { PLACES, placeAt, placeOfKind, createPlaceSwitch } from './fpplaces.js'
@@ -295,12 +297,15 @@ export async function createWorld(container, hooks, opts = {}) {
   const laidLots = layAll(N, { rect: S, natural, water, game: places.game, again: fitted })
   // (the ground levelled under Snigel's lot, where the lots put it: land.js sitePads)
   N.pads = sitePads(natural, snigelY)
+  const roadEnv = { ground: natural, water, waterY }, roadActs = actionsOf(ROAD_BOARD)
+  // (the map editor's roads taken away and built: the map's own from here on, so the vehicles drive those)
+  missedEdits.push(...lateRoads(N, board, mapEdits, roadEnv))
   keepWhole(N)
   // the player's roads (roadtool.js) replayed on the network as the map has it, its car parks' roads on it
-  const roadEnv = { ground: natural, water, waterY }, roadActs = actionsOf(ROAD_BOARD)
-  const wholeNet = roadActs.length || hasLate(board, mapEdits) ? streetNet(N) : null, wholeWeight = wholeNet ? smallStreets(wholeNet.roads, N) : null
-  missedEdits.push(...lateRoads(N, board, mapEdits, roadEnv))
+  const wholeNet = roadActs.length ? streetNet(N) : null, wholeWeight = wholeNet ? smallStreets(wholeNet.roads, N) : null
   replay(N, roadActs, roadEnv)
+  // (the wide dirt roads that go over into a small road narrowed to it: roadends.js)
+  thinEnds(N, lanes)
   progress('Lägger vägarna…', .48)
   await paint()
   const roads = buildRoads(scene, N, { natural, water, wet })
@@ -326,9 +331,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // (the terrain's points kept under the roads round them, as far as its triangles reach: roadfloor.js)
   const floorY = (x, z, q) => { const y = drawnY(x, z), f = roads.layer.floor.at(x, z, q); return f < y ? f : y }
   const terrain = createTerrain(scene, { rect: S, tex: { image: cv, ...G }, yAt: floorY, low: curQuality === 'low', worker: chunkPool, stream })
-  // (not drawn over the roads and roundabouts they run into)
   const rings = ringsOf(N)
-  const laneMesh = buildLanes(scene, lanes, { height: drawnY, asphalt: () => asphaltOn(L, rings) })
   buildWater(scene, B.wlev, meta.water, terrain.water.material, S)
   // the old board's water on the sea and the lakes (water.js dressWater: by depth, foam, ripples, the sky, the ice): how
   // deep the water stands over the ground as drawn (the sea at 0, a lake or river at its own level; Hammars' flood
@@ -360,6 +363,14 @@ export async function createWorld(container, hooks, opts = {}) {
   await paint()
   // the houses that stay and the game's own, and the places' ground (townplan.js)
   const { houses, oldPorvooHouses, garages, allHouses, siteList, freeOf, refSignA } = planTown({ places, hlist, water, L, laidLots, refPlan, globeAt, moved: movedPlaces(N), stranded })
+  // (each house on a level plot and each small road on a smooth bed, as the bigger roads have: settle.js; the ground is
+  // drawn from L.height chunk by chunk later, so it shows)
+  const beds = settleGround(L.height, { roadD: L.roadD, wet })
+  for (const h of allHouses) beds.house(h)
+  for (const l of lanes) beds.lane(l)
+  L.height = L.groundY = beds.height
+  // (the small roads, not drawn over the roads and roundabouts they run into)
+  const laneMesh = buildLanes(scene, lanes, { height: drawnY, asphalt: () => asphaltOn(L, rings), drawn: l => runUnder(L.net.N, l) })
   if (oldPorvooHouses.length) scene.add(buildOldPorvooGroup(oldPorvooHouses, L.height))
   // (the bridge lamps, for their streaks on the river)
   const bridgeLamps = []
@@ -510,7 +521,8 @@ export async function createWorld(container, hooks, opts = {}) {
     refresh(change) {
       roads.refresh(change)
       const G = groundOf(L.roads, { natural, wet, rings: ringsOf(L.net.N), pads: L.net.N?.pads ?? [] })
-      L.height = L.groundY = dirtLevel(G.height, (x, z) => Math.min(G.roadD(x, z), L.laneD(x, z)), L.isWater); L.roadD = G.roadD; L.beds = G.beds
+      beds.rebase(G.height, G.roadD)
+      L.height = L.groundY = dirtLevel(beds.height, (x, z) => Math.min(G.roadD(x, z), L.laneD(x, z)), L.isWater); L.roadD = G.roadD; L.beds = G.beds
     },
   }
   const vehicles = buildVehicles(L, scene, infra, rail, emit, {
@@ -1567,21 +1579,34 @@ export async function createWorld(container, hooks, opts = {}) {
       const l = laneNear(lanes, p)
       return l && { kind: 'gone', at: l.q, lane: lanes[l.i], pts: lanes[l.i].pts, w: 2.5 }
     }
+    if (mode === 'type') {
+      // (a road, or its whole street; a small road)
+      const hit = roadNear(N, p, halfOf)
+      if (hit) {
+        const o = nearestOn(hit.seg.pts, p), sg = hit.seg
+        if (TYPES[sg.type].kind !== 'road') return null
+        const all = typeAll && NEW[typeTo].type && sg.street ? Object.values(N.segs).filter(t => t.street === sg.street && t.type === sg.type) : [sg]
+        return { kind: 'type', at: [o.q[0], o.q[1]], sid: sg.id, pts: sg.pts, lines: all.map(t => t.pts), w: halfOf(sg) * 2 - 3 }
+      }
+      const l = laneNear(lanes, p)
+      return l && { kind: 'type', at: l.q, lane: lanes[l.i], pts: lanes[l.i].pts, lines: [lanes[l.i].pts], w: 2.5 }
+    }
     if (mode === 'houses') {
       const h = houses.find(o => inHouse(o, p))
       return h ? { kind: 'house', at: [h.x, h.z], h, w: h.w, d: h.d, a0: h.a } : null
     }
     return null
   }
-  const growBack = (xs, zs) => { const x0 = Math.min(...xs) - 30, z0 = Math.min(...zs) - 30, x1 = Math.max(...xs) + 30, z1 = Math.max(...zs) + 30; forest.refresh(x0, z0, x1, z1); yards?.refresh(x0, z0, x1, z1) }
+  const growBack = (xs, zs) => { const x0 = Math.min(...xs) - 30, z0 = Math.min(...zs) - 30, x1 = Math.max(...xs) + 30, z1 = Math.max(...zs) + 30; forest.refresh(x0, z0, x1, z1); yards?.refresh(x0, z0, x1, z1); terrain.refresh(x0, z0, x1, z1); plants?.refresh(x0, z0, x1, z1); laneMesh.refresh(x0, z0, x1, z1) }
   const redrawHouses = () => { scene.remove(houseMesh); houseMesh = buildHouses(scene, houses, L.height, garages) }
   // a house as an edit leaves it: moved to `to` (null: taken away) and turned to a
   function setHouse(h, to, a) {
     const was = [h.x, h.z]
-    if (!to) { houses.splice(houses.indexOf(h), 1); const i = allHouses.indexOf(h); if (i >= 0) allHouses.splice(i, 1) }
+    if (!to) { beds.drop(h); houses.splice(houses.indexOf(h), 1); const i = allHouses.indexOf(h); if (i >= 0) allHouses.splice(i, 1) }
     else {
       if (!houses.includes(h)) { houses.push(h); allHouses.push(h) }
       h.x = to[0]; h.z = to[1]; h.a = a
+      beds.house(h)
       placed.push([h.x, h.z, Math.hypot(h.w, h.d) / 2])
     }
     L.houses = allHouses.map(o => [o.x, o.z, Math.hypot(o.w, o.d) / 2])
@@ -1596,6 +1621,7 @@ export async function createWorld(container, hooks, opts = {}) {
     let own = null
     applyRoad(() => {
       own = applyRoadEdit(N, e, env)
+      if (own) thinEnds(N, lanes)
       const c = netDiff(N, was).change
       return own ? { ...c, changed: join(c.changed, own.changed).filter(id => N.segs[id]), nodes: join(c.nodes, own.nodes).filter(id => N.nodes[id]) } : { changed: [], nodes: [] }
     })
@@ -1603,21 +1629,62 @@ export async function createWorld(container, hooks, opts = {}) {
     // (as it is once drawn: that levels the junctions too)
     const { back } = netDiff(N, was)
     local.main.roads.push(e)
-    undo.push({ list: 'roads', back: () => applyRoad(() => { const c = putBack(N, back); return { ...c, changed: join(c.changed, own.changed).filter(id => N.segs[id]), nodes: join(c.nodes, own.nodes).filter(id => N.nodes[id]) } }) })
+    undo.push({ list: 'roads', back: () => applyRoad(() => { const c = putBack(N, back); c.changed.push(...thinEnds(N, lanes)); return { ...c, changed: join(c.changed, own.changed).filter(id => N.segs[id]), nodes: join(c.nodes, own.nodes).filter(id => N.nodes[id]) } }) })
     return true
   }
   // a small road (one of lanes) laid along pts instead, or taken away (null), or put back
   function setLane(lane, pts) {
     const i = lanes.indexOf(lane), keys = new Set(i < 0 ? [] : squaresOf([lane]).keys()), was = lane.pts
-    if (!pts) lanes.splice(i, 1)
-    else { if (i < 0) lanes.push(lane); lane.pts = pts; for (const k of squaresOf([lane]).keys()) keys.add(k) }
+    if (!pts) { lanes.splice(i, 1); beds.drop(lane) }
+    else { if (i < 0) lanes.push(lane); lane.pts = pts; beds.lane(lane); for (const k of squaresOf([lane]).keys()) keys.add(k) }
     L.laneD = laneIndex(lanes).dist
     laneMesh.redraw(keys)
+    const ends = thinEnds(L.net.N, lanes)
+    if (ends.length) applyRoad(() => ({ changed: ends, nodes: [] }))
     const P = [...was, ...(pts ?? [])]
     growBack(P.map(p => p[0]), P.map(p => p[1]))
   }
+  // Vägtyp: the kind roads clicked become (NEW's), and whether their whole street does
+  let typeTo = 'grusvag', typeAll = false
+  // the road or small road t made that kind: null, or why not. Between the network's roads and the small ones it is
+  // taken away and laid again as the other, one undo for both
+  function changeType(t, pt) {
+    const k = NEW[typeTo], M = local.main
+    if (k.type === 'ramp') return 'En väg kan inte bli en ramp.'
+    const both = (first, then) => {
+      const n = undo.length, lists = ['roads', 'houses', 'lanes'].map(l => [l, M[l].length]), error = first() ?? then()
+      const did = undo.splice(n), back = () => { for (const u of did.reverse()) u.back() }
+      if (error) { back(); for (const [l, m] of lists) M[l].length = m; return error }
+      undo.push({ lists: did.map(u => u.list), back })
+      return null
+    }
+    const newLane = pts => { const i = LANE[k.lane], lane = { kind: i, w: LANES[i].w, pts }; setLane(lane, pts); M.lanes.push({ at: pts[0], add: true, kind: k.lane, pts }); undo.push({ list: 'lanes', back: () => setLane(lane, null) }) }
+    const noLane = lane => { const was = lane.pts; setLane(lane, null); M.lanes.push({ at: pt(t.at), gone: true }); undo.push({ list: 'lanes', back: () => setLane(lane, was) }) }
+    if (t.lane) {
+      if (k.lane) {
+        const l = t.lane, was = l.kind, kind = LANE[k.lane], set = v => { l.kind = v; l.w = LANES[v].w; setLane(l, l.pts) }
+        if (was === kind) return null
+        set(kind)
+        M.lanes.push({ at: pt(t.at), kind: k.lane })
+        undo.push({ list: 'lanes', back: () => set(was) })
+        return null
+      }
+      // (through points on it far enough apart for the wider road's curves)
+      const P = t.lane.pts, L0 = lenOf(P), n = Math.max(1, Math.round(L0 / 12)), Q = Array.from({ length: n + 1 }, (_, i) => pointAt(P, L0 * i / n)).map(q => [q[0], q[1]])
+      return both(() => { noLane(t.lane); return null }, () => buildNew(typeTo, Q, 1.5))
+    }
+    const sg = L.net.N.segs[t.sid]
+    if (k.type) return sg.type === k.type && !typeAll ? null : roadEdit({ op: 'type', at: pt(t.at), type: k.type, ...(typeAll && { all: true }) }, undefined) ? null : 'Den vägen går inte att ändra.'
+    const pts = sg.pts.filter((_, i, A) => i % 2 === 0 || i === A.length - 1).map(pt)
+    return both(() => roadEdit({ op: 'remove', at: pt(t.at) }) ? null : 'Den vägen går inte att ändra.', () => { newLane(pts); return null })
+  }
   function mapDrop(t, to, a) {
     const r2 = v => Math.round(v * 100) / 100, pt = p => p && [r2(p[0]), r2(p[1])]
+    if (t.kind === 'type') {
+      hooks.onMapDraw?.({ n: 0, error: changeType(t, pt) })
+      hooks.onMapEdit?.(local)
+      return
+    }
     if (t.kind === 'house') {
       const h = t.h, e = to ? { at: pt(t.at), ...(to[0] !== t.at[0] || to[1] !== t.at[1] ? { to: pt(to) } : {}), a: r2(a) } : { at: pt(t.at), gone: true }
       setHouse(h, to && [e.to?.[0] ?? h.x, e.to?.[1] ?? h.z], to ? e.a : h.a)
@@ -1644,7 +1711,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const NEW = { vag: { type: 'vag' }, grusvag: { type: 'grus' }, ramp: { type: 'ramp' }, asfalt: { lane: 'asfalt' }, grus: { lane: 'grus' }, infart: { lane: 'infart' }, uppfart: { lane: 'uppfart' } }
   const SNAP_LANE = 2.5
   // (houses and plots are no hindrance here, as they are to the player's roads: they can be moved after)
-  const newEnv = () => ({ ...liveEnv(L), blocked: null })
+  const newEnv = () => ({ ...liveEnv(L), blocked: null, free: true })
   function planNew(kind, P, r) {
     const N = L.net.N, k = NEW[kind], first = P[0], last = P.at(-1)
     if (k.lane) {
@@ -1653,11 +1720,13 @@ export async function createWorld(container, hooks, opts = {}) {
       const error = line.length > 1 && line.some(p => L.railD && L.railD(p[0], p[1]) < 3) ? 'Järnvägen är i vägen.' : null
       return { line, w: LANES[LANE[k.lane]].w, error }
     }
-    const w = TYPES[k.type].w, on = k.type === 'ramp' ? motorwayAt(N, first, TYPES.motorvag.w / 2 + r) : null
-    if (k.type === 'ramp' && !on) return { line: [first], w, error: 'En ramp börjar på motorvägen.' }
+    // (a ramp has one end on the motorway, the first or the last)
+    const w = TYPES[k.type].w, ramp = k.type === 'ramp', fastAt = p => ramp ? motorwayAt(N, p, TYPES.motorvag.w / 2 + r + 2) : null, on = fastAt(first)
     const a = on ? { seg: on.seg.id, at: on.at } : snapAt(N, first, r)
     if (P.length < 2) return { line: [a.at], w, error: null }
-    const b = snapAt(N, last, r), plan = planRoad(N, k.type, a, b, P.length > 2 ? P.slice(1, -1) : null, newEnv())
+    const off = on ? null : fastAt(last)
+    if (ramp && !on && !off) return { line: curveThrough(P.map(p => [p[0], p[1]])), w, error: 'En ramp har ena änden på motorvägen.', open: true }
+    const b = off ? { seg: off.seg.id, at: off.at } : snapAt(N, last, r), plan = planRoad(N, k.type, a, b, P.length > 2 ? P.slice(1, -1) : null, newEnv())
     return { line: plan.line, w, error: plan.error, a, b }
   }
   // (a small road's end: on the middle of a road under the pointer, or on another small road)
@@ -1667,7 +1736,13 @@ export async function createWorld(container, hooks, opts = {}) {
     return laneNear(lanes, p, Math.max(SNAP_LANE, r))?.q ?? p
   }
   // whether p is on a road or a small road: a new road ends there
-  const meetsRoad = (p, r) => !!roadNear(L.net.N, p, s => halfOf(s) + r / 2) || !!laneNear(lanes, p, SNAP_LANE)
+  // (a ramp at the road it goes to, or, from there, at the motorway)
+  function meetsRoad(p, r, kind, first) {
+    const N = L.net.N, reach = s => halfOf(s) + r / 2
+    if (NEW[kind].type !== 'ramp') return !!roadNear(N, p, reach) || !!laneNear(lanes, p, SNAP_LANE)
+    if (!motorwayAt(N, first, TYPES.motorvag.w / 2 + r + 2)) return !!motorwayAt(N, p, TYPES.motorvag.w / 2 + r + 2)
+    return !!roadNear(N, p, s => TYPES[s.type].kind === 'road' ? reach(s) : 0)
+  }
   // it built, live and kept: null, or why not
   function buildNew(kind, P, r) {
     const plan = planNew(kind, P, r), k = NEW[kind], pt = p => [Math.round(p[0] * 100) / 100, Math.round(p[1] * 100) / 100]
@@ -1678,7 +1753,7 @@ export async function createWorld(container, hooks, opts = {}) {
       setLane(lane, pts)
       local.main.lanes.push({ at: pts[0], add: true, kind: k.lane, pts })
       undo.push({ list: 'lanes', back: () => setLane(lane, null) })
-    } else if (!roadEdit({ op: 'build', type: k.type, at: pt(plan.a.at), to: pt(plan.b.at), ...(P.length > 2 && k.type !== 'ramp' && { via: P.slice(1, -1).map(pt) }) }, newEnv())) return 'Vägen går inte att bygga där.'
+    } else if (!roadEdit({ op: 'build', type: k.type, at: pt(plan.a.at), to: pt(plan.b.at), ...(P.length > 2 && { via: P.slice(1, -1).map(pt), pts: true }) }, newEnv())) return 'Vägen går inte att bygga där.'
     hooks.onMapEdit?.(local)
     return null
   }
@@ -2240,12 +2315,12 @@ export async function createWorld(container, hooks, opts = {}) {
       const proj = (x, z) => { v.set(x, groundHere(x, z), z).project(camera); return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h] }
       return plotSvg(L.net.N, L.net.shapes, [nd.x, nd.z], R, { proj, w, h, pick: nid, label: id => kOfNode(id) })
     },
-    // the map editor's mode ('roads', 'new', 'houses', 'height', 'remove', 'mark' or null: off), undoing its last edit, and the edits made since load
+    // the map editor's mode ('roads', 'new', 'type', 'houses', 'height', 'remove', 'mark' or null: off), undoing its last edit, and the edits made since load
     mapEditMode(m) {
       if (where !== 'main') return false
       mapDrag ??= createMapDrag({ el, controls, scene, ground: groundUnder, yAt: (x, z) => L.height(x, z), pick: mapPick, drop: mapDrop, net: () => L.net.N,
         half: sg => halfOf(sg) - 1.5, marks: mapMarks, addPoint: mapAddPoint, onAdding: on => hooks.onMapAdding?.(on),
-        lift: (dy, t) => hooks.onMapLift?.(dy, t), plan: planNew, build: buildNew, meets: meetsRoad, reach: () => Math.max(1.5, camera.position.distanceTo(controls.target) * .012), one: kind => NEW[kind].type === 'ramp', onDraw: s => hooks.onMapDraw?.(s), onMark: pts => hooks.onMapMark?.(pts.map(p => p.map(v => Math.round(v * 10) / 10))) })
+        lift: (dy, t) => hooks.onMapLift?.(dy, t), plan: planNew, build: buildNew, meets: meetsRoad, reach: () => Math.max(1.5, camera.position.distanceTo(controls.target) * .012), onDraw: s => hooks.onMapDraw?.(s), onMark: pts => hooks.onMapMark?.(pts.map(p => p.map(v => Math.round(v * 10) / 10))) })
       mapDrag.setMode(m || null)
       return true
     },
@@ -2255,11 +2330,13 @@ export async function createWorld(container, hooks, opts = {}) {
     // off, 'stop': none of it)
     mapNewKind(k) { if (NEW[k]) mapDrag?.setKind(k) },
     mapDraw(what) { mapDrag?.draw(what) },
+    // Vägtyp: the kind a road clicked becomes (NEW), and whether its whole street does
+    mapTypeTo(k, all) { if (NEW[k]) { typeTo = k; typeAll = !!all } },
     mapEditUndo() {
       const u = undo.pop()
       if (!u) return false
       u.back()
-      local.main[u.list].pop()
+      for (const l of u.lists ?? [u.list]) local.main[l].pop()
       hooks.onMapEdit?.(local)
       return true
     },

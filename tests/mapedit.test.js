@@ -2,6 +2,7 @@
 // by where they stood, in order.
 import { describe, expect, test } from 'bun:test'
 import { netSnap, netDiff, putBack, lateRoads, isLate, freeOf, bendLane, laneNear, curveThrough, editLanes, bendSeg, applyRoadEdit, editNet, editHouses, editsOf, joinEdits, roadNear, nodeNear, houseNear, pointsOn, dropPoint, halfOf } from '../src/world/mapedit.js'
+import { nearestOn } from '../src/world/roadgraph.js'
 
 // (a T: a straight road west to east through j, and one south from it)
 const tee = () => ({
@@ -352,6 +353,27 @@ describe('heights, ramps, roads taken away and undoing', () => {
   test('one that cannot be built there is reported, not built', () => {
     const N = { ...road(), seq: { n: 100, s: 100, v: 1 } }, e = { op: 'build', type: 'vag', at: [260, 45], to: [261, 45] }
     expect(lateRoads(N, 'main', { main: { roads: [e] } })).toEqual([e])
+  })
+  test("a road's type changed, or its whole street's", () => {
+    const N = road(), at = [200, 45], sg = roadNear(N, at).seg, was = sg.type, to = was === 'grus' ? 'vag' : 'grus'
+    expect(applyRoadEdit(N, { op: 'type', at, type: to }).changed).toEqual([sg.id])
+    expect(sg.type).toBe(to)
+    expect(applyRoadEdit(N, { op: 'type', at, type: was, all: true }).changed).toContain(sg.id)
+    expect(applyRoadEdit(N, { op: 'type', at, type: 'motorvag' })).toBe(null)
+  })
+  test('a ramp drawn through points runs through them, over what it crosses, with a handle on each', () => {
+    const line = (z, y = 2) => Array.from({ length: 41 }, (_, i) => [i * 10, z, y])
+    const N = { seq: { n: 9, s: 9, v: 1 }, nodes: Object.fromEntries([['a', 0, 0], ['b', 400, 0], ['c', 0, 60], ['d', 400, 60]].map(([id, x, z]) => [id, { id, x, z, y: 2, kind: 'edge' }])),
+      segs: { m: { id: 'm', a: 'a', b: 'b', type: 'motorvag', street: 'E18', pts: line(0) }, r: { id: 'r', a: 'c', b: 'd', type: 'vag', street: 'R', pts: line(60) } } }
+    const via = [[150, 20], [190, 30], [190, -20], [140, -40], [80, -10], [80, 30]]
+    const c = applyRoadEdit(N, { op: 'build', type: 'ramp', at: [100, 0], to: [60, 60], via, pts: true }, { ground: () => 1.5 })
+    expect(c).not.toBe(null)
+    const ramp = Object.values(N.segs).find(s => s.type === 'ramp')
+    for (const p of via) expect(nearestOn(ramp.pts, p).d).toBeLessThan(.5)
+    expect(N.points.length).toBeGreaterThan(4)
+    // (over the motorway on a bridge)
+    const over = ramp.pts.filter(p => p[0] > 180 && Math.abs(p[1]) < 3)
+    expect(Math.min(...over.map(p => p[2]))).toBeGreaterThan(7)
   })
   test('a new small road is put with the others', () => {
     const l = [], e = { at: [0, 0], add: true, kind: 'grus', pts: [[0, 0], [5, 5]] }

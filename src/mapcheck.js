@@ -1,11 +1,13 @@
 // The map check (Kartgenomgång, index.html #mckdlg, its own page index.html?dev&karta): the main map gone through
 // square by square (world/mapchunks.js), each seen from straight above and ticked off as fine or as having problems.
 // What is wrong is either marked on the map, a pin or a drawn line with a note (Märk problem), or put right by hand with
-// the map editor's tools (world/mapdrag.js: Vägar, Ny väg, Höjd, Ta bort, Hus; its edits kept as the junction editor keeps them,
+// the map editor's tools (world/mapdrag.js: Vägar, Ny väg, Vägtyp, Höjd, Ta bort, Hus; its edits kept as the junction editor keeps them,
 // junctionedit.js MAP_EDITS). It is all kept in the browser (KEPT) and exported as one text for whoever fixes the rest:
 // { rutor: { id: 'ok' | 'fel' }, problem: [{ nr, ruta, vid, punkter, text }], ändringar: the edits }.
-import { HELP, newRoadRow } from './junctionedit.js'
+import { HELP, newRoadRow, roadTypeRow } from './junctionedit.js'
 import { chunkAt, nextChunk } from './world/mapchunks.js'
+import { marksLeft } from './world/taken.js'
+import TAKEN from './world/taken.json'
 
 const KEPT = 'tjusterby-kartgenomgang'
 const METRE = 1.35   // a map unit in metres
@@ -16,6 +18,8 @@ export function mapCheck({ $, world }) {
   const dlg = $('#mckdlg')
   let kept = { at: null, done: {}, marks: [] }, chunks = [], at = null
   try { kept = { ...kept, ...JSON.parse(localStorage.getItem(KEPT) || '{}') } } catch { /* nothing kept */ }
+  // (the problems put right since)
+  kept.marks = marksLeft(kept.marks, TAKEN)
   const say = t => { $('#mckmsg').textContent = t }
   const keep = () => { try { localStorage.setItem(KEPT, JSON.stringify(kept)) } catch { say('Webbläsaren kunde inte spara. Kopiera texten innan du stänger sidan.') } }
   const el = (tag, props = {}, ...kids) => { const o = Object.assign(document.createElement(tag), props); o.append(...kids); return o }
@@ -78,12 +82,13 @@ export function mapCheck({ $, world }) {
     else { show(); if (how) say('Alla rutor är kollade. Kopiera texten till Claude.') }
   }
   const fresh = newRoadRow(world, t => say(t))
-  $('#mckhelp').before(fresh.row)
+  const types = roadTypeRow(world)
+  $('#mckhelp').before(fresh.row, types.row)
   function mode(m) {
     if (!world().mapEditMode(m)) return
     for (const b of dlg.querySelectorAll('[data-mc]')) b.setAttribute('aria-pressed', String(b.dataset.mc === m))
     $('#mckhelp').textContent = HELPS[m]
-    fresh.show(m === 'new')
+    fresh.show(m === 'new'); types.show(m === 'type')
   }
   const undo = () => { world()?.mapEditUndo?.(); show() }
   const text = () => JSON.stringify({ rutor: kept.done, problem: kept.marks.map(k => ({ nr: k.n, ruta: k.ruta, vid: k.vid, punkter: k.pts, text: k.text })), ändringar: world().mapEditsLocal() })

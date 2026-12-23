@@ -13,7 +13,9 @@
 // - Höjd: a road or a junction pulled up or down on the screen is raised or lowered.
 // - Ta bort: a click on a road, or a small road, takes it away.
 // - Ny väg: click after click a new road's points, a curve through them; a click on a road, a double click, Enter or
-//   Klar builds it, Backspace takes the last point off, Escape stops. The view still pans by dragging.
+//   Klar builds it, Backspace takes the last point off, Escape stops. The view still pans by dragging. A ramp the same
+//   way, from the motorway or to it.
+// - Vägtyp: a click on a road, or a small road, makes it the kind chosen.
 // - Märk: a click puts a mark, a drag draws one (the map check's, src/mapcheck.js): onMark(points).
 // A press on nothing to edit is left to the camera, so the map still pans and turns as usual.
 import * as THREE from 'three/webgpu'
@@ -32,7 +34,7 @@ const LIFT_PX = .04, SKETCH = 3, SKETCH_STEP = 2
 // drop(target, to, a) (to: [x, z] or null for taken away; a: the house's turn), net() → N, half(seg) → its half width,
 // lift(dy, target) (how far a road is being raised, or null), onMark(points),
 // plan(kind, points, reach) → { line, w, error } (a new road as it would be), build(kind, points, reach) → null or why not,
-// meets(p, reach) (whether a road is there), one(kind) (built by its second click), reach() (how near a click snaps),
+// meets(p, reach, kind, first) (whether a road is there, that a road begun at first ends on), reach() (how near a click snaps),
 // onDraw({ n (points so far), error, built }),
 // marks(p) → { points, corners } (the handles near p, [x, z] each), addPoint(p) → whether one was put there }
 export function createMapDrag(ctx) {
@@ -99,6 +101,8 @@ export function createMapDrag(ctx) {
     } else if (t.kind === 'lane') {
       line(offset(bendLane(t.pts, t.s, dx, dz), 1)); line(offset(bendLane(t.pts, t.s, dx, dz), -1))
       ring(to, 1, hot)
+    } else if (t.kind === 'type') {
+      for (const P of t.lines) group.add(band(P, t.w, ctx.yAt, green))
     } else if (t.kind === 'gone') {
       group.add(band(t.pts, t.w, ctx.yAt, red))
     } else if (t.kind === 'lift') {
@@ -125,7 +129,7 @@ export function createMapDrag(ctx) {
     const P = p ? [...pts, p] : pts
     if (!P.length) return null
     const plan = ctx.plan(kind, P, ctx.reach())
-    if (plan.line.length > 1) group.add(band(plan.line, plan.w, ctx.yAt, plan.error ? red : green))
+    if (plan.line.length > 1) group.add(band(plan.line, plan.w, ctx.yAt, plan.error && !plan.open ? red : green))
     else ring(plan.line[0], plan.w / 2 + .5, plan.error ? mat : cyan)
     for (const q of pts) ring(q, 1, hot)
     return plan
@@ -145,7 +149,7 @@ export function createMapDrag(ctx) {
     // (a double click's second: the road is done)
     else if (Math.hypot(p[0] - pts.at(-1)[0], p[1] - pts.at(-1)[1]) < ctx.reach() * .5) { finish(); return }
     pts.push(p)
-    if (pts.length > 1 && (ctx.one(kind) || ctx.meets(p, ctx.reach()))) { finish(); if (pts.length && ctx.one(kind)) { pts.pop(); drawNew() } return }
+    if (pts.length > 1 && ctx.meets(p, ctx.reach(), kind, pts[0])) { finish(); return }
     drawNew(); told()
   }
   function draw(what) {
@@ -217,7 +221,7 @@ export function createMapDrag(ctx) {
     if (d.t.kind === 'mark') { moved = true; ctx.onMark?.(d.line) }
     else if (d.t.kind === 'lift') { ctx.lift?.(null); if (d.dy) ctx.drop(d.t, d.to, d.dy) }
     // (taken away by a click: a drag that began on it does nothing)
-    else if (d.t.kind === 'gone') { if (!moved) ctx.drop(d.t, null, 0); moved = true }
+    else if (d.t.kind === 'gone' || d.t.kind === 'type') { if (!moved) ctx.drop(d.t, null, 0); moved = true }
     else if (moved || turned) ctx.drop(d.t, d.to, d.a)
     marked = null
   }
