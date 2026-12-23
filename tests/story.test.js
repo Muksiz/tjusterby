@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { gridAt, pack, unpack } from '../src/story/pack.js'
 import { REGIONS, RECT, explored, regionAt } from '../src/story/regions.js'
 import { createMapCam, MAX } from '../src/story/mapcam.js'
-import { MAILS, MISSIONS, TIP_AT, freshStory, inbox, missionsOf, readMail, restoreStory, tickStory, unread } from '../src/story/state.js'
+import { eraseStory, MAILS, MISSIONS, TIP_AT, freshStory, inbox, missionsOf, readMail, restoreStory, tickStory, unread } from '../src/story/state.js'
 import { LINES, STEPS, createNaste, freshNaste } from '../src/story/naste.js'
 import { FILM, FOX, HOLE as MAP_HOLE, SHOTS, SMOKERS, START, START_T, createOuting, filmAt, filmTod, foxAt, holeAt, turnTo } from '../src/story/drive.js'
 import { landView } from '../src/story/view.js'
@@ -118,6 +118,11 @@ describe('the desk at home', () => {
     expect(deskSeat(from, 0)).toEqual(from)
     const p = deskSeat(from, 1)
     expect(p.y).toBeCloseTo(desk.screen.y, 6); expect(p.z).toBeCloseTo(desk.z, 6); expect(Math.cos(p.yaw - Math.PI / 2)).toBeCloseTo(1, 6); expect(Math.abs(p.yaw - from.yaw)).toBeLessThanOrEqual(Math.PI)
+  })
+  test('the art catalogue on the nightstand stays reachable beside the desk', () => {
+    const env = createHomeEnv({ desk: true }), me = { ...HOME_SPAWN, x: 1.0, z: -4.4, yaw: -.4 }
+    stepHomeWalk(me, { f: 0, s: 0 }, 1 / 60, env)
+    expect(nearestHomeInteractable(me.x, me.z, { yaw: me.yaw, y: me.y })?.id).toBe('catalog')
   })
 })
 
@@ -302,4 +307,14 @@ test('the wardrobe at home stands there in the story only', () => {
   const { wardrobe: w } = HOME_LAYOUT, walk = env => { const me = { ...HOME_SPAWN, x: 2.6, z: w.z, yaw: -Math.PI / 2 }; for (let i = 0; i < 240; i++) stepHomeWalk(me, { f: 1, s: 0 }, 1 / 60, env); return me.x }
   expect(walk(createHomeEnv({ wardrobe: true }))).toBeLessThan(w.x - w.d / 2); expect(walk(createHomeEnv())).toBeGreaterThan(w.x)
   expect(nearestHomeInteractable(2.6, w.z, { yaw: -Math.PI / 2, y: .22 })?.id).toBe('wardrobe')
+})
+
+test('reset erases only this story, its embedded game and its endings', () => {
+  for (const dev of [false, true]) {
+    const keys = suffix => ['tjusterby-story' + suffix, 'tjusterby-story-idle' + suffix, 'tjusterby-story-idle' + suffix + '-endings']
+    const keep = ['tjusterby-idle', 'tjusterby-idle-endings', 'tjusterby-3d-prefs', ...keys(dev ? '' : '-dev')]
+    const saved = new Set([...keep, ...keys(dev ? '-dev' : '')])
+    eraseStory({ removeItem: key => saved.delete(key) }, dev)
+    expect([...saved]).toEqual(keep)
+  }
 })

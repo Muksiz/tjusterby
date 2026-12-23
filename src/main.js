@@ -29,7 +29,8 @@ import { freightShown } from './caps.js'
 import { ICONS } from './icons.js'
 import { SECRET_FILM, addEnding, allEndings, readEndings } from './endings.js'
 import { freshPaper, note, publish, moodClass } from './paper.js'
-import { sfx, ambient, setVolume, bedLevels, engineAudio } from './sound.js'
+import { storyTimers } from './story/timers.js'
+import { sfx, ambient, pauseAudio, setVolume, bedLevels, engineAudio } from './sound.js'
 import { createEngineSound } from './enginesound.js'
 import { radio, radioNews, radioListener, radioPoor, stationName, setStation } from './radio.js'
 import { PAINTINGS, PRINTS, homeArt, togglePrint } from './world/homeart.js'
@@ -45,7 +46,7 @@ const DEV = new URLSearchParams(location.search).has('dev')
 const STORY = new URLSearchParams(location.search).has('story')
 // (story=ute: the map the story's player goes out on, src/story/outside.js: only the world, in first person, no game played or saved)
 const OUT = new URLSearchParams(location.search).get('story') === 'ute'
-let outside = null
+let outside = null, outsideLocked = false
 const SAVE = (STORY ? 'tjusterby-story-idle' : 'tjusterby-idle') + (DEV ? '-dev' : '')
 const JED_PAGE = new URLSearchParams(location.search).get('korsningar')
 // (the map check's page, src/mapcheck.js: the map as it is, none of the player's roads on it, on a clear summer's day)
@@ -69,7 +70,9 @@ function inGame(fn) {
   const game = S
   return (...args) => { if (S === game) return fn(...args) }
 }
-const later = (fn, delay) => setTimeout(inGame(fn), delay)
+const storyDelays = STORY ? storyTimers() : null
+let storyPaused = false, resting = false
+const later = (fn, delay) => storyDelays ? storyDelays.after(inGame(fn), delay) : setTimeout(inGame(fn), delay)
 const prefs = Object.assign({ autoFollow: true, theme: 'green', quality: 'high', renderer: 'webgpu', car: 'm5', vol: { master: 100, sfx: 100, amb: 100, radio: 70 }, folded: {} },
   (() => { try { return JSON.parse(localStorage.getItem(PREFS)) } catch { return null } })() || {})
 prefs.vol.radio ??= 70
@@ -662,7 +665,7 @@ $('#fnext').addEventListener('click', () => world?.followCycle(1))
 $('#fstop').addEventListener('click', () => { world?.stopFollow(); followChip(null) })
 // (in first person the first Esc only frees the captured mouse, world/mouselock.js: the browser keeps that key, and the
 // one browsers hand on with it is passed by; the next Esc goes back)
-addEventListener('keydown', e => { if (e.key === 'Escape') { if (world?.mouseEscaping || $('#artdlg').open) return; if (paperAt != null) closePaper(); else if (world?.inPlace) world.placeBack(); else if (world?.walking) { if (!OUT) world.leaveWalk() } else { world?.stopFollow(); followChip(null) } } })
+addEventListener('keydown', e => { if (e.key === 'Escape') { if (world?.mouseEscaping || $('#artdlg').open) return; if (OUT && !e.repeat) outside?.tellParent({ pause: true }); else if (paperAt != null) closePaper(); else if (world?.inPlace) world.placeBack(); else if (world?.walking) { if (!OUT) world.leaveWalk() } else { world?.stopFollow(); followChip(null) } } })
 // first person (world/firstperson.js): the car button on the right (F too) and the keys at the bottom; null: back on the map
 // (the panel is put away while walking or driving, whatever prefs.panel says, and back as it was on the map)
 function syncCarSelect(kind) {
@@ -692,7 +695,7 @@ function walkUI(st) {
   $('#fpcar').setAttribute('aria-pressed', String(drive))
   $('#fpcart').textContent = drive ? 'Gå till fots' : 'Kör bil'
   if (!drive) return
-  const esc = OUT ? 'Esc: släpp musen' : 'Esc: släpp musen, Esc igen: kartan'
+  const esc = OUT ? 'Esc: paus' : 'Esc: släpp musen, Esc igen: kartan'
   const keys = `W: gas · S: broms och back · A/D: styr · Shift: handbroms · Shift+W: startkontroll · C: byt vy · ${esc}`
   const settings = 'R: automat/manuell · Q/E: farthållare −/+ el. växla · V: antisladd'
   $('#fphint').innerHTML = st.cockpit ? `${settings} · C: byt vy · ${esc}`
@@ -848,7 +851,10 @@ async function boot() {
       onWalk: walkUI,
       onPlaceState: placeUI,
       // (the mouse wanted for first person but not captured: the note to click, world/mouselock.js)
-      onMouseLock: ({ wanted, locked }) => { $('#mousecap').hidden = !wanted || locked || !matchMedia('(any-pointer: fine)').matches },
+      onMouseLock: ({ wanted, locked }) => {
+        if (OUT && outsideLocked && wanted && !locked) outside.tellParent({ pause: true })
+        outsideLocked = locked
+        $('#mousecap').hidden = !wanted || locked || !matchMedia('(any-pointer: fine)').matches },
       onPlacePrompt: placePromptUI,
       onPlaceSound: (...a) => sfx(...a),
       onCatalog: openCatalog,
@@ -889,6 +895,7 @@ async function boot() {
     // (developer mode: shift-click a truck to send it to its depot, a bus to the bus station)
     world.setDev?.(DEV)
     setDebug()
+    if (resting) world.paused = true
     setMapCover = (c, now) => world.setCover(c, now)
   } catch (err) {
     console.error(err)
@@ -955,7 +962,8 @@ document.addEventListener('click', e => {
     // choosing a route takes two clicks: there is no way back
     if (pr.fork && armedFork !== id) {
       armedFork = id; update()
-      clearTimeout(forkTimer); forkTimer = later(() => { armedFork = null; update() }, 4000)
+      if (storyDelays) storyDelays.cancel(forkTimer); else clearTimeout(forkTimer)
+      forkTimer = later(() => { armedFork = null; update() }, 4000)
       return
     }
     if (project(S, id)) {
@@ -1660,6 +1668,8 @@ let digging = S.susp >= SUSP_DIG, dumpWas = dumpState(S), laxWas = laxFestDue(S)
 setInterval(() => {
   const now = performance.now(), dt = Math.min(1, (now - last) / 1000)
   last = now
+  if (storyPaused) return
+  storyDelays?.step(dt * 1000)
   // the soundscape follows the camera (world.hear); without the map there is only the wind
   const scape = booted ? world.hear(S.route === 'googol' ? S.own.dc : 0) : null
   ambient({
@@ -1789,11 +1799,27 @@ document.addEventListener('visibilitychange', () => { last = performance.now(); 
 // In the story's computer the game rests while another tab is looked at or the player is up and about: nothing is drawn or
 // heard, but the business goes on
 if (STORY) {
-  let resting = false
+  // Settings changed by the parent while this frame was asleep.
+  addEventListener('storage', e => {
+    if (e.key !== PREFS || !e.newValue) return
+    const next = JSON.parse(e.newValue)
+    if (next.vol?.master != null) prefs.vol.master = next.vol.master
+    if (next.renderer) prefs.renderer = next.renderer
+    if (next.quality && next.quality !== prefs.quality) { prefs.quality = next.quality; world?.setQuality(prefs.quality) }
+    if (!resting) setVols()
+  })
   const rest = () => { if (world) world.paused = resting; if (resting) { setVolume({ master: 0 }); save() } else setVols() }
   addEventListener('message', e => {
-    if (e.origin !== location.origin || e.source !== parent || !['rest', 'wake'].includes(e.data?.story)) return
-    resting = e.data.story === 'rest'; rest()
+    if (e.origin !== location.origin || e.source !== parent || !['pause', 'rest', 'wake'].includes(e.data?.story)) return
+    // Rest keeps the business earning. Pause stops the simulation and its delayed events.
+    const paused = e.data.story === 'pause'
+    if (paused !== storyPaused) {
+      storyPaused = paused
+      last = performance.now()
+      pauseAudio(paused)
+    }
+    resting = e.data.story !== 'wake'; rest()
+    if (OUT) world?.storyRest(resting)
   })
   addEventListener('pagehide', save)
 }
