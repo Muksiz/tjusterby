@@ -23,6 +23,12 @@ export class Buf {
     this.uv[i * 2] = u; this.uv[i * 2 + 1] = w
     return i
   }
+  // place for n more corners and m more of the triangles' numbers
+  room(n, m) {
+    const grow = (k, need) => { if (this[k].length < need) { const b = new this[k].constructor(Math.max(need, this[k].length * 2)); b.set(this[k]); this[k] = b } }
+    const v = this.n + n; if (v * 3 > this.pos.length) { grow('pos', v * 3); const c = this.pos.length / 3 | 0; grow('nrm', c * 4); grow('col', c * 4); grow('fin', c * 4); grow('uv', c * 2) }
+    grow('idx', this.m + m)
+  }
   // (the way round that faces where its corners' normals point)
   t(a, b, c) {
     const P = this.pos, N = this.nrm, i = a * 3, j = b * 3, k = c * 3, ux = P[j] - P[i], uy = P[j + 1] - P[i + 1], uz = P[j + 2] - P[i + 2], vx = P[k] - P[i], vy = P[k + 1] - P[i + 1], vz = P[k + 2] - P[i + 2]
@@ -34,7 +40,7 @@ export class Buf {
   q(a, b, c, d) { this.t(a, b, c); this.t(a, c, d) }
 }
 
-const mul = (a, b) => { const o = new Array(12); for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) o[r * 4 + c] = a[r * 4] * b[c] + a[r * 4 + 1] * b[4 + c] + a[r * 4 + 2] * b[8 + c] + (c === 3 ? a[r * 4 + 3] : 0); return o }
+const mul = (a, b) => { const o = Array.from({ length: 12 }, () => 0); for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) o[r * 4 + c] = a[r * 4] * b[c] + a[r * 4 + 1] * b[4 + c] + a[r * 4 + 2] * b[8 + c] + (c === 3 ? a[r * 4 + 3] : 0); return o }
 const ID = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]
 // moved to (x, y, z), turned ry about y, then tipped rx and rz, scaled (sy may be negative: upside down)
 export function frame(x, y, z, { ry = 0, rx = 0, rz = 0, s = 1, sx = s, sy = s, sz = s } = {}) {
@@ -112,7 +118,7 @@ export function createKit() {
     shaft(x, y, z, dx, dy, dz, r0, r1, c = 0xffffff, k = .2) { const [a, b, d] = K.world(x, y, z), [e, f, g] = K.world(x + dx, y + dy, z + dz); R.shafts.push([a, b, d, e, f, g, r0, r1, c, k]) },
     // the soft dark under something
     blob(x, y, z, w, d = w, k = .55) {
-      const b = R.buf.blob ??= new Buf(256), p = paint(0, 'plain', { glow: k }), c = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => vert(b, p, x + i * w / 2, y + .012, z + j * d / 2, 0, 1, 0, i, j))
+      const b = model ? model.buf.blob ??= new Buf(64) : R.buf.blob ??= new Buf(256), p = paint(0, 'plain', { glow: k }), c = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => vert(b, p, x + i * w / 2, y + .012, z + j * d / 2, 0, 1, 0, i, j))
       b.q(...c)
     },
     // ----- shapes -----
@@ -137,6 +143,8 @@ export function createKit() {
     },
     // a picture w × h, its middle at (x, y, z), turned ry (0: facing +z)
     card(x, y, z, w, h, ry, art, { glow = 0, rough = .7, beat = 0, c = 0xffffff, rx = 0 } = {}) { K.at(x, y, z, { ry, rx }, () => K.quad([[-w / 2, -h / 2, 0], [w / 2, -h / 2, 0], [w / 2, h / 2, 0], [-w / 2, h / 2, 0]], [0, 0, 1], paint(c, 'plain', { glow, rough, beat }), art)); return K },
+    // a round picture, r wide from its middle, turned as a card is
+    disc(x, y, z, r, ry, art, { glow = 0, rough = .7, c = 0xffffff, rx = 0, n = 28 } = {}) { K.at(x, y, z, { ry, rx }, () => { const b = buf(), p = { ...paint(c, 'plain', { glow, rough }), s: ART }, [u0, v0, u1, v1] = artUv(art), at = (e, f) => vert(b, p, e * r, f * r, 0, 0, 0, 1, u0 + (u1 - u0) * (e * .49 + .5), v0 + (v1 - v0) * (f * .49 + .5)), m = at(0, 0), L = Array.from({ length: n + 1 }, (_, i) => at(Math.cos(i / n * TAU), Math.sin(i / n * TAU))); for (let i = 0; i < n; i++) b.t(m, L[i], L[i + 1]) }); return K },
     // round, standing on y: r at its foot, r2 at its top
     cyl(x, y, z, r, h, p, { r2 = r, n = 14, caps = true, solid = false, a0 = 0, a1 = TAU, inside = false } = {}) {
       p = asPaint(p); const b = buf(), sl = (r - r2) / (h || 1), k = inside ? -1 : 1, L = []

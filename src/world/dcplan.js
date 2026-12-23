@@ -4,8 +4,11 @@ import { entre, hall, gang, drift, schakt, kontor, kontor2, vant, arkiv, papper,
 import { fieldModels, falt, krymp, kulvert, lakeModels, ror, sjo, skog } from '../assets/datacenter/wilds.js'
 import { by, deepModels, gem, glas, hack, kated, kret, olad, rod, vit } from '../assets/datacenter/deep.js'
 import { liftCar, models } from '../assets/datacenter/things.js'
+import { dress } from '../assets/datacenter/dress.js'
+import { oddities } from '../assets/datacenter/odd.js'
+import { props } from '../assets/datacenter/props.js'
 import { createKit, dice, passage } from './dckit.js'
-import { CAR, LIFTS, PITCH, ROOMS, WAYS, carve, doorsOf, pickMovers, roomGrid } from './dcrooms.js'
+import { CAR, LEVELS, LIFTS, PITCH, ROOMS, WAYS, carve, doorsOf, pickMovers, roomGrid } from './dcrooms.js'
 
 export const SPAWN = { room: 'entre', x: 0, y: 0, z: 91, yaw: 0, pitch: 0 }
 const BUILD = { entre, hall, gang, drift, schakt, kontor, vant, arkiv, papper, trapp1: trapp, skog, falt, sjo, krymp, ror, kulvert, kated, by, olad, kontor2, hack, gem, kret, rod, glas, trapp4: trapp, vit }
@@ -34,18 +37,18 @@ export const MOOD = {
   olad: { fog: [0xd4d9de, 10, 46], ambient: [0xffffff, .22], bright: .95, motes: { c: 0x60ff90, s: .03, k: .5, share: .1, v: [0, .5, 0], twinkle: 1 }, key: { at: [-40, 13.4, 8], to: [-48, 0, 0], c: 0xffffff, i: 700, angle: 1.2 }, hum: 0 },
   kontor2: { fog: [0x5f6f66, 9, 48], ambient: [0xc8e8d4, .07], bright: 1.05, motes: { s: .006, k: .25, share: .4, v: [0, .1, 0] }, hum: .1, dips: 14 },
   hack: { fog: [0x0b1226, 6, 40], ambient: [0x6f8cff, .07], bright: 1.5, motes: { c: 0xffe89a, s: .03, k: .9, share: .08, v: [.05, .03, 0], twinkle: 1 }, key: { at: [36, 6.3, -57], to: [36, 0, -58], c: 0xa9c4ff, i: 260, angle: 1.4 }, hum: 0, wind: .5 },
-  gem: { fog: [0x3a2c22, 14, 78], ambient: [0xffd8b0, .06], bright: 1.05, motes: { c: 0xffe8c8, s: .008, k: .35, share: .5 }, key: { at: [-30, 19, -20], to: [-50, 0, 4], c: 0xffe2bc, i: 3200, angle: 1 }, hum: .5 },
+  gem: { fog: [0x2c2f33, 14, 78], ambient: [0xffeedd, .06], bright: 1.05, motes: { c: 0xffe8c8, s: .008, k: .35, share: .5 }, key: { at: [-30, 19, -20], to: [-50, 0, 4], c: 0xffe2bc, i: 3200, angle: 1 }, hum: .5 },
   kret: { fog: [0x27323c, 24, 120], ambient: [0xa8c0dc, .07], bright: 1.05, motes: { c: 0xffffff, s: .05, k: .25, share: .3, v: [.05, -.04, .03] }, key: { at: [66, 23, 6], to: [54, 0, 0], c: 0xffeccc, i: 4200, angle: 1.12 }, hum: .7 },
   rod: { fog: [0x2a0408, 4, 34], ambient: [0xff5a48, .04], bright: 1.2, motes: { c: 0xffa080, s: .008, k: .4, share: .5 }, hum: .02, dips: 21 },
   glas: { fog: [0x06060e, 5, 34], ambient: [0x8a7cff, .04], bright: 1.35, motes: { c: 0xd8b0ff, s: .009, k: .5, share: .4 }, wander: [0xff5ab0, 30], hum: .1 },
   trapp4: { fog: [0x33302a, 7, 26], ambient: [0xffe8cc, .06], bright: 1.1, motes: { s: .006, k: .2, share: .3, v: [0, .12, 0] }, hum: .25 },
-  vit: { fog: [0xffffff, 3, 17], ambient: [0xffffff, .75], bright: 1, motes: { k: 0, share: 0 }, key: { at: [2, 9, 9], to: [0, 0, 5], c: 0xffffff, i: 130, angle: .7 }, hum: 0 },
+  vit: { fog: [0xffffff, 7, 19], ambient: [0xffffff, .75], bright: 1, haze: 4, motes: { k: 0, share: 0 }, key: { at: [2, 9, 9], to: [0, 0, 5], c: 0xffffff, i: 130, angle: .7 }, hum: 0 },
 }
 export const carId = (l, n) => `hiss ${l.id}${n}`
 
 // steps(): hands over after every room; returns the kit: rooms (dckit.js), links between them, and where the lifts are
 export function* planSteps() {
-  const K = createKit(); models(K); fieldModels(K); lakeModels(K); deepModels(K)
+  const K = createKit(); models(K); fieldModels(K); lakeModels(K); deepModels(K); props(K); oddities(K)
   const links = {}, link = (a, b, way) => { (links[a] ??= []).push({ to: b, ...way }); (links[b] ??= []).push({ to: a, ...way }) }
   for (const id in ROOMS) {
     const spec = ROOMS[id], mood = MOOD[id]
@@ -56,7 +59,7 @@ export function* planSteps() {
       r.movers = spec.maze.movers ? pickMovers(r.walls, spec.maze.movers, rnd) : []
     }
     // (each is laid out as if its floor were at 0; the shaft goes through them all)
-    if (id === 'schakt') BUILD[id](K, r, doors); else { const y = r.y; r.y = 0; K.at(0, y, 0, 0, () => BUILD[id](K, r, doors)); r.y = y }
+    if (id === 'schakt') { BUILD[id](K, r, doors); const h = r.h; for (const y of LEVELS) { r.y = 0; r.h = 9; K.at(0, y, 0, 0, () => dress(K, r, doors.filter(d => Math.abs(d.y + ROOMS.schakt.y - y) < .1))) } r.y = ROOMS.schakt.y; r.h = h } else { const y = r.y; r.y = 0; K.at(0, y, 0, 0, () => { BUILD[id](K, r, doors); dress(K, r, doors) }); r.y = y }
     // (where the ground has a shape of its own there is no floor under it)
     if (r.ground) r.floors = r.floors.filter(f => !(f.y0 === r.y && f.x0 === r.box[0] && f.x1 === r.box[1] && f.z0 === r.box[2]))
     yield id

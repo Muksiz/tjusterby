@@ -141,7 +141,7 @@ export async function buildDatacenterWorld({ el, keys, lock = null, renderer = n
   function arrive(now) {
     if (me.room === look.room) return
     const mood = MOOD[plan.rooms[me.room].car ? plan.lifts.flatMap(l => l.stops).find(s => s.id === me.room).room : me.room], first = !look.room
-    look.room = me.room; look.mood = mood; look.want.set(mood.fog[0])
+    look.room = me.room; look.mood = mood; look.want.set(mood.fog[0]).multiplyScalar(mood.haze ?? 1)
     if (first || now) { look.fog.copy(look.want); look.near = mood.fog[1]; look.far = mood.fog[2]; look.bright = mood.bright }
     motes.userData.set(mood.motes)
     const k = mood.key, y = (ROOMS[me.room] ?? ROOMS.schakt).y

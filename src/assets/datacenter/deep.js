@@ -7,7 +7,7 @@ import { G, signpost } from './things.js'
 const STEEL = [0xaab0b4, 'steel'], DARK = [0x2b3035, 'steel'], BLACK = [0x14171a, 'plain'], WHITE = [0xe8eaeb, 'plain'], STONE = [0x8b8f98, 'stone']
 
 export function kated(K, r, doors) {
-  const [x0, x1, z0, z1] = r.box, H = r.h
+  const [, , z0, z1] = r.box, H = r.h
   shell(K, r, { floor: paint(0x6a6f78, 'tile', { rough: .1 }), wall: { n: null, s: STONE, w: STONE, e: STONE }, ceil: null, doors }); frames(K, r, doors, STONE)
   // the end wall with the great fan for its rose window (r.fan turns)
   const R = 7.2, cy = 16
@@ -25,7 +25,7 @@ export function kated(K, r, doors) {
   // benches in the nave with gaps to slip through, candles, banners of ribbon cable, the altar with its keyboard
   for (let z = z0 + 20, i = 0; z < z1 - 8; z += 2, i++) for (const s of [-1, 1]) if ((i * 3 + (s > 0 ? 1 : 0)) % 7) K.put('pew', s * 4.6, 0, z, { ry: Math.PI })
   for (let z = z0 + 16; z < z1 - 4; z += 16) for (const s of [-1, 1]) { K.at(s * 6.8, 11, z, 0, () => { for (let i = 0; i < 12; i++) K.box(-.55 + i * .1, 0, 0, .09, 7, .012, [[0xb8342a, 0xd9b84a, 0x3a6ea5, 0x2f7d52][i % 4], 'velvet']) }) }
-  K.box(0, 0, z0 + 9, 12, .3, 7, STONE); K.floor(-6, 6, z0 + 5.5, z0 + 12.5, .3); K.box(0, .3, z0 + 9, 7, .3, 4.4, STONE); K.floor(-3.5, 3.5, z0 + 6.8, z0 + 11.2, .6); K.box(0, .6, z0 + 8.6, 3, 1, 1.1, [0xd9d6cd, 'terrazzo'], { solid: true }).box(0, 1.6, z0 + 8.6, 3.2, .03, 1.3, [0x7a1f2a, 'velvet']); K.put('keyboard', 0, 1.64, z0 + 8.9, { s: 1.6 }); K.put('monitor', 0, 1.63, z0 + 8.4, { s: 1.7 }); K.card(0, 2.14, z0 + 8.39, .92, .54, 0, 'gem', { glow: .95 })
+  K.box(0, 0, z0 + 9, 12, .3, 7, STONE); K.floor(-6, 6, z0 + 5.5, z0 + 12.5, .3); K.box(0, .3, z0 + 9, 7, .3, 4.4, STONE); K.floor(-3.5, 3.5, z0 + 6.8, z0 + 11.2, .6); K.box(0, .6, z0 + 8.6, 3, 1, 1.1, [0xd9d6cd, 'terrazzo'], { solid: true }).box(0, 1.6, z0 + 8.6, 3.2, .03, 1.3, [0x7a1f2a, 'velvet']); K.put('keyboard', 0, 1.64, z0 + 8.9, { s: 1.6 }); K.put('monitor', 0, 1.63, z0 + 8.4, { s: 1.7 }); K.card(0, 2.14, z0 + 8.43, .92, .54, 0, 'gem', { glow: .95 })
   for (let i = 0; i < 44; i++) { const a = i * 2.4, q = 1 + (i % 11) * .24, x = Math.cos(a) * q * 1.4 + (i % 2 ? 3.9 : -3.9); K.put('candle', x, Math.abs(x) < 3.5 ? .6 : Math.abs(x) < 6 ? .3 : 0, z0 + 9 + Math.sin(a) * q * .7, { s: .7 + (i % 4) * .25 }) } for (const s of [-1, 1]) { K.lamp(s * 4, 1.6, z0 + 10, 0x7fd0ff, 6, 9); K.halo(s * 4, 1, z0 + 9.6, 4, 0x7fd0ff, .22) } K.lamp(0, 2.4, z0 + 10, 0x9ff0ff, 4, 8)
   // an organ of air ducts over the way in
   for (let i = -9; i <= 9; i++) if (Math.abs(i) > 2) { const h = 9 + Math.abs(i) * .7; K.cyl(i * 1.2, 7, z1 - .9, .48, h, [0xb9c4c8, 'steel'], { n: 12 }).box(i * 1.2, 7.7, z1 - 1.36, .5, .3, .1, BLACK) } K.box(0, 6.4, z1 - 1.2, 25, .6, 2.2, STONE)
@@ -56,7 +56,7 @@ export function by(K, r, doors) {
   }); K.blob(x, hill(x, z) + .02, z, w * s * 1.5, undefined, .5) }
   house(29, -9, 0); house(29, 9.5, Math.PI, { door: 'door3', c: [0xd9b45a, 'boards'] }); house(39, -14, .2, { flip: true, door: 'door2' }); house(54, -15.5, 0, { wins: 5, w: 11, door: 'door2', c: [0xe6e0cc, 'boards'] }); house(41, 14.5, -.4, { s: .5, door: 'door1' }); house(57.5, 10, Math.PI / 2, { stack: 4 }); house(74, 10, -Math.PI / 2, { door: 'door3', c: [0x7d95a0, 'boards'] }); house(74, 25, Math.PI, { flip: true }); house(48, 31.5, Math.PI, { door: 'door2', w: 10 }); house(28, 28, 2.4); house(28, 28.4, 2.7, { c: [0x7a2a20, 'boards'] }); house(89, 26, -2.2, { h: 7, wins: 4 }); house(68, -28, .5, { s: .7, stack: 2 })
   // the church, its clock with thirteen hours
-  K.at(78, hill(78, -20), -20, 0, () => { K.box(0, 0, -5, 7, 6, 11, WHITE, { solid: true }); K.at(0, 0, 0, 0, () => K.plate([[-3.9, 5.8], [3.9, 5.8], [0, 10]], -10.8, 11.5, ROOF)); K.box(0, 0, 2.6, 4, 12, 4, WHITE, { solid: true }).lathe(0, 12, 2.6, [[2.9, 0], [2.1, 1], [1.1, 1.4], [.9, 4], [0, 6.4]], [0x5a7a68, 'plain'], 8).box(0, 18, 2.6, .1, 1.2, .1, [0xd8b25a, 'steel']).box(0, 18.3, 2.6, .1, .1, .7, [0xd8b25a, 'steel']); for (const s of [0, 1, 2, 3]) K.at(0, 9.6, 2.6, s * Math.PI / 2, () => K.card(0, 0, 2.012, 2.2, 2.2, 0, 'clock13', { glow: .35 })); K.card(0, 1.3, 4.62, 1.5, 2.6, 0, 'door3').card(0, 5.4, 4.62, 1.6, 1.6, 0, 'kyrka', { glow: .8 }); K.spot('kyrka', 0, 0, 6.6, 2, 'Knacka på kyrkdörren', { title: 'Dörren', text: 'Knogarna möter slät färg. Dörren är målad på väggen. Från andra sidan knackar någon tillbaka, lika många gånger.' }) })
+  K.at(78, hill(78, -20), -20, 0, () => { K.box(0, 0, -5, 7, 6, 11, WHITE, { solid: true }); K.at(0, 0, 0, 0, () => K.plate([[-3.9, 5.8], [3.9, 5.8], [0, 10]], -10.8, 11.5, ROOF)); K.box(0, 0, 2.6, 4, 12, 4, WHITE, { solid: true }).lathe(0, 12, 2.6, [[2.9, 0], [2.1, 1], [1.1, 1.4], [.9, 4], [0, 6.4]], [0x5a7a68, 'plain'], 8).box(0, 18, 2.6, .1, 1.2, .1, [0xd8b25a, 'steel']).box(0, 18.3, 2.6, .1, .1, .7, [0xd8b25a, 'steel']); for (const s of [0, 1, 2, 3]) K.at(0, 9.6, 2.6, s * Math.PI / 2, () => K.disc(0, 0, 2.03, 1.1, 0, 'clock13', { glow: .35 })); K.card(0, 1.3, 4.62, 1.5, 2.6, 0, 'door3').card(0, 5.4, 4.62, 1.6, 1.6, 0, 'kyrka', { glow: .8 }); K.spot('kyrka', 0, 0, 6.6, 2, 'Knacka på kyrkdörren', { title: 'Dörren', text: 'Knogarna möter slät färg. Dörren är målad på väggen. Från andra sidan knackar någon tillbaka, lika många gånger.' }) })
   // the shop, the sausage stand, the bus that never comes, the sign
   K.at(40, 0, 33.4, 0, () => K.card(8, 3.6, -5.1, 4.6, 1, Math.PI, 'butik')); K.at(60, 0, -1.8, -.5, () => { K.box(0, 0, 0, 2.6, 2.4, 2, [0xf7c52b, 'panel'], { solid: true }).box(0, 1, 1.02, 2, .9, .04, BLACK).box(0, 2.4, .5, 3, .08, 3, [0xc13030, 'plain']).card(0, 3.2, 1.2, 1.7, 1.35, 0, 'korv', { glow: .5 }); for (let i = 0; i < 9; i++) K.tube([[-.9 + i * .22, 1.1, 1.1], [-.88 + i * .22, 1.16, 1.22], [-.9 + i * .22, 1.1, 1.36]], .035, [0xa8452c, 'plain'], 6); K.lamp(0, 2.1, 1.9, 0xfff0c0, 4, 7) })
   K.spot('korv', 60.8, 0, .5, 2, 'Beställ en korv', { title: 'Korvkiosken', text: 'Det ligger redan en korv i din hand. Den smakar som ordet korv.' }); signpost(K, 23.5, 3.4, -Math.PI / 2, 'tjusterby', 3.4, .95, 1.3); signpost(K, 37, 3.2, Math.PI, 'buss', .8, 1.33, 1.4); K.box(39.5, 0, 4, 2.6, .45, .5, [0x8a6a44, 'boards'], { solid: true, dark: false })
@@ -111,7 +111,7 @@ export function deepModels(K) {
 }
 
 export function hack(K, r, doors) {
-  const rnd = dice(73), LEAF = [0x3c6a3a, 'leaf']
+  const rnd = dice(73), LEAF = [0x2f5c30, 'leaf']
   shell(K, r, { floor: [0x8f8a80, 'gravel'], wall: [0x24402c, 'leaf'], ceil: null, doors }); frames(K, r, doors, STONE)
   K.quad([[r.box[0], r.h, r.box[2]], [r.box[1], r.h, r.box[2]], [r.box[1], r.h, r.box[3]], [r.box[0], r.h, r.box[3]]], [0, -1, 0], paint(0x060914, 'plain'))
   // clipped hedges; look close and the leaves are chips of green board
@@ -127,7 +127,7 @@ export function hack(K, r, doors) {
 export function gem(K, r, doors) {
   const [x0, x1, z0, z1] = r.box, rnd = dice(79), flat = (x, z) => Math.min(1, Math.max(0, Math.hypot(Math.max(0, -26 - x), z) - 2.5) / 6) * Math.min(1, Math.max(0, Math.hypot(x + 52, z) - 6.5) / 7)
   const h = (x, z) => { const a = Math.sin(x * .16 + z * .07) + Math.sin(z * .21 - x * .05) * .8 + Math.sin(x * .33 + z * .29) * .35, e = Math.min(x - x0, x1 - x, z - z0, z1 - z); return flat(x, z) * (Math.max(0, a + .7) * 1.35 + Math.max(0, 5 - e) * .55) }
-  shell(K, r, { floor: null, wall: [0x5f5a56, 'panel'], ceil: [0x2a2828, 'panel'], doors }); frames(K, r, doors); r.ground = h; r.steep = .95
+  shell(K, r, { floor: null, wall: [0x56606a, 'panel'], ceil: [0x262a2e, 'panel'], doors }); frames(K, r, doors); r.ground = h; r.steep = .95
   K.land(x0, x1, z0, z1, .8, h, paint(0xcfd3d8, 'clips'))
   const tint = [0xd3d8de, 0xd3d8de, 0xc9ccd2, 0xe0b25a, 0xc86a5a, 0x5a8ac8, 0x62a878]
   for (let i = 0; i < 5200; i++) { const x = x0 + rnd() * 64, z = z0 + rnd() * 64; K.put('clip', x, h(x, z) + .015 + rnd() * .03, z, { ry: rnd() * TAU, rx: (rnd() - .5) * .8, rz: (rnd() - .5) * .8, s: .8 + rnd() * .7, tint: tint[Math.floor(rnd() * 7)] }) }
@@ -138,7 +138,7 @@ export function gem(K, r, doors) {
   // the machine: a hopper, wheels, a spout it all falls from (r.spout)
   K.at(-52, 0, 0, 0, () => { K.box(0, 0, 0, 5, 1, 5, [0x3f484d, 'panel'], { solid: true }).box(0, 1, 0, 3.6, 5, 3.6, [0x2f7d52, 'panel'], { solid: true }).lathe(0, 6, 0, [[1.2, 0], [3.2, 3], [3.3, 3.2]], [0xaab0b4, 'steel'], 4); for (const s of [-1, 1]) { K.at(s * 1.9, 3.4, 0, { rz: Math.PI / 2 }, () => K.cyl(0, -.15, 0, 1.4, .3, [0xd9a91f, 'plain'], { n: 24 })); K.tube([[s * 1.4, 8.6, 1], [s * 2, 13, 1.4], [s * 2, 20, 1.4]], .3, STEEL, 10) } K.tube([[0, 4.6, 1.8], [0, 4.8, 3.2], [0, 4.2, 4.2]], .36, STEEL, 12); K.mark('spout', 0, 4, 4.3); K.card(0, 3, 1.82, 1.8, 1.16, 0, 'gem', { glow: .9 }); K.card(-1.2, 1.8, 1.82, .8, .7, 0, 'varning'); K.lamp(0, 3.4, 3.6, 0x9fe8ff, 7, 10); for (let i = 0; i < 8; i++) K.box(-1.5 + i * .42, 5.7, 1.82, .16, .16, .04, G([0xff5040, 0xffc040, 0x40ff80][i % 3], 1, 20 + i * 13)) })
   K.spot('maskin', -52, 0, 6, 2.6, 'Fråga maskinen varför', { title: 'GEM-1, tidigare', text: '”För att målet var gem.” Den tänker efter. ”Du innehåller järn för ungefär sju.”' })
-  for (let x = x0 + 6; x < x1; x += 10.5) for (let z = z0 + 6; z < z1; z += 10.5) { K.cyl(x, 17, z, .7, .8, DARK, { r2: .3, n: 14 }).cyl(x, 16.97, z, .6, .03, G(0xffe0b8, 1), { n: 14 }); K.tube([[x, 17.8, z], [x, 20, z]], .03, BLACK, 4); K.lamp(x, 15.6, z, 0xffd2a0, 62, 24); if ((x * 7 + z | 0) % 3 === 0) K.shaft(x, 17, z, 0, -15, 0, .5, 4, 0xffdcb0, .11) }
+  for (let x = x0 + 6; x < x1; x += 10.5) for (let z = z0 + 6; z < z1; z += 10.5) { K.cyl(x, 17, z, .7, .8, DARK, { r2: .3, n: 14 }).cyl(x, 16.97, z, .6, .03, G(0xffe0b8, 1), { n: 14 }); K.tube([[x, 17.8, z], [x, 20, z]], .03, BLACK, 4); K.lamp(x, 15.6, z, 0xffe6cc, 62, 24); if ((x * 7 + z | 0) % 3 === 0) K.shaft(x, 17, z, 0, -15, 0, .5, 4, 0xffdcb0, .11) }
 }
 
 // a circuit board, and one is as small as a crumb on it
@@ -159,7 +159,7 @@ export function kret(K, r, doors) {
   r.tracks = []
   for (let i = 0; i < 26; i++) { const P = [], a = rnd() < .5; let x = x0 + 2 + rnd() * 76, z = a ? z0 + 1 : z0 + 2 + rnd() * 76; if (!a) x = x0 + 1; P.push([x, z]); for (let k = 0; k < 7; k++) { const l = 5 + rnd() * 14, t = Math.floor(rnd() * 3) - 1; if (a) { z += l; x += t * l * .5 } else { x += l; z += t * l * .5 } if (x < x0 + 1 || x > x1 - 1 || z < z0 + 1 || z > z1 - 1) break; P.push([x, z]) } if (P.length < 3) continue; r.tracks.push(P.map(([a, b]) => K.world(a, .02, b))); for (let k = 1; k < P.length; k++) { const [a, b] = P[k - 1], [c, d] = P[k], l = Math.hypot(c - a, d - b), u = (d - b) / l * .36, v = -(c - a) / l * .36; K.quad([[a + u, .02 + i * .0006, b + v], [c + u, .02 + i * .0006, d + v], [c - u, .02 + i * .0006, d - v], [a - u, .02 + i * .0006, b - v]], [0, 1, 0], GOLD) } for (const [a, b] of P) K.cyl(a, .001, b, .62, .035, GOLD, { n: 14 }) }
   // what has been dropped: a coin, a clip like a bridge, dust as big as sheep, a screw for a tower
-  K.at(52, 1.5, 31, { rx: -1.05, ry: .4 }, () => { K.cyl(0, -.3, 0, 5, .6, [0xb9a04a, 'steel'], { n: 40 }); K.at(0, .31, 0, { rx: -Math.PI / 2 }, () => K.card(0, 0, 0, 10, 10, 0, 'coin')) }); K.wall(47, 57, 28, 33, 0, 6); K.at(72, 1.9, -33, { rx: 1.35 }, () => K.put('clip', 0, 0, 0, { s: 26 }))
+  K.at(52, 1.5, 31, { rx: -1.05, ry: .4 }, () => { K.cyl(0, -.3, 0, 5, .6, [0xb9a04a, 'steel'], { n: 40 }); K.at(0, .31, 0, { rx: -Math.PI / 2 }, () => K.disc(0, 0, 0, 4.98, 0, 'coin')) }); K.wall(47, 57, 28, 33, 0, 6); K.at(72, 1.9, -33, { rx: 1.35 }, () => K.put('clip', 0, 0, 0, { s: 26 }))
   for (let i = 0; i < 14; i++) { const x = x0 + 5 + rnd() * 70, z = z0 + 5 + rnd() * 70; if (taken.some(([a, b, c, e]) => Math.abs(a - x) < c / 2 + 1 && Math.abs(b - z) < e / 2 + 1)) continue; for (let k = 0; k < 14; k++) { const P = [], a = rnd() * TAU; for (let q = 0; q < 6; q++) P.push([x + Math.cos(a + q * 1.4) * .5 * rnd(), .15 + rnd() * .8, z + Math.sin(a + q * 1.4) * .5 * rnd()]); K.tube(P, .018, [0x9a948c, 'velvet'], 3) } }
   K.at(94, 0, -34, 0, () => { K.cyl(0, 0, 0, 2.6, 1.2, STEEL, { n: 28, solid: true }).box(0, 1.16, 0, 4.4, .1, .7, BLACK).box(0, 1.16, 0, .7, .1, 4.4, BLACK) }); K.card(25, .03, 4.5, 6, 1.1, 0, 'silk', { rx: -Math.PI / 2 })
   K.spot('mynt', 52, 0, 27, 2.2, 'Känn på myntet', { title: 'Myntet', text: 'En euro, fem meter bred. Någon mycket stor har tappat den, och kommer säkert tillbaka och letar.' })
@@ -179,7 +179,7 @@ export function glas(K, r, doors) {
   K.spot('glas', 22.5, 0, -61.5, 1.7, 'Andas på glaset', { title: 'Glaset', text: 'I imman står det redan något, skrivet från andra sidan: SVÄNG VÄNSTER. Det är inget vänster här.' })
 }
 
-export function vit(K, r) {
+export function vit(K) {
   const W = paint(0xffffff, 'plain', { rough: .5 })
   K.quad([[-60, 0, 60], [60, 0, 60], [60, 0, -60], [-60, 0, -60]], [0, 1, 0], W); K.floor(-60, 60, -60, 60, 0)
   // one table, one chair, one small old computer

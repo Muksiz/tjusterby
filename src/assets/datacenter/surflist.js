@@ -23,7 +23,7 @@ export const DSURF = {
   brick: { size: [.52, .52], depth: .011, rough: .9 },
   paper: { size: [.32, .32], depth: .004, rough: .92 }, // the edges of a stack
   velvet: { size: [.4, .4], depth: .003, rough: .95 },
-  leaf: { size: [.7, .7], depth: .03, rough: .7 },
+  leaf: { size: [.5, .5], depth: .012, rough: .7 },
   tile: { size: [.4, .4], depth: .003, rough: .16 },
   rust: { size: [1.2, 1.2], depth: .006, rough: .8, metal: .3 },
 }

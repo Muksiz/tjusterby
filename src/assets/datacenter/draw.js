@@ -1,8 +1,9 @@
 // What the data center's plan (world/dcplan.js) looks like: its meshes, and the few materials everything shares. Every pixel
 // takes the light baked for its room (world/dclight.js) from one volume texture, twice for what shines, and on top of it
 // comes three.js's own: a shadow-casting lamp in the room one is in, a few that move, and the room's picture in what is polished.
-import { attribute, cameraPosition, clamp, cos, dot, float, floor, fract, hash, instanceIndex, max, min, mix, mx_noise_float, normalMap, normalView, normalWorld, positionGeometry, positionLocal, positionViewDirection, positionWorld, pow, reflect, renderGroup, select, sin, smoothstep, step, texture, texture3D, uniform, uv, varying, vec2, vec3, vec4 } from 'three/tsl'
+import { Fn, atan, attribute, cameraPosition, clamp, cos, dot, float, floor, fract, hash, instanceIndex, max, min, mix, mx_noise_float, normalLocal, normalMap, normalView, normalWorld, positionGeometry, positionLocal, positionViewDirection, positionWorld, pow, reflect, renderGroup, select, sin, smoothstep, step, texture, texture3D, uniform, uv, varying, vec2, vec3, vec4 } from 'three/tsl'
 import * as THREE from 'three/webgpu'
+import { Buf } from '../../world/dckit.js'
 import { SHEET } from './artlist.js'
 
 const NONE = { b0: new THREE.Vector3(), sc: new THREE.Vector3(1, 1, 1), n: new THREE.Vector3(1, 1, 1), row: 0, power: { v: 1 }, flip: new THREE.Vector2(0, 0) }
@@ -39,7 +40,8 @@ export function dcMaterials({ tone, relief, sheet, baked, low = false }) {
     m.envMapIntensity = .5
     if (sway) { const k = positionGeometry.y.max(0), p = positionWorld.xz, g = sin(clock.mul(1.7).add(p.x.mul(.35)).add(p.y.mul(.22))).add(sin(clock.mul(3.1).add(p.x.mul(1.3)).sub(p.y.mul(.9))).mul(.35)); m.positionNode = positionLocal.add(vec3(wind.x, 0, wind.y).mul(g.mul(.5).add(.5)).mul(k.mul(k)).mul(sway)) }
     // what is only there when one comes near: a floor that rises, things that take the place of a grey block
-    if (grow) { const o = attribute('org', 'vec3'), k = smoothstep(grow === 'golv' ? 13 : 9, grow === 'golv' ? 8 : 6.5, o.distance(eye)), q = grow === 'kub' ? k.oneMinus() : k; m.positionNode = o.add(positionLocal.sub(o).mul(q)).add(vec3(0, grow === 'golv' ? k.oneMinus().mul(-2.4) : 0, 0)) }
+    // what hangs in the air and turns; what always has its face to whoever looks (the way it is lit turns with it)
+    if (grow === 'svavar' || grow === 'foljer') { const o = attribute('org', 'vec3'), f = o.x.mul(1.7).add(o.z.mul(2.3)), a = grow === 'svavar' ? sin(clock.mul(.23).add(f)).mul(1.1) : atan(eye.x.sub(o.x), eye.z.sub(o.z)), c = cos(a), s = sin(a), turn = v => vec3(v.x.mul(c).add(v.z.mul(s)), v.y, v.z.mul(c).sub(v.x.mul(s))); m.positionNode = Fn(() => { normalLocal.assign(turn(normalLocal)); return o.add(turn(positionLocal.sub(o))).add(vec3(0, grow === 'svavar' ? sin(clock.mul(.6).add(f)).mul(.12) : 0, 0)) })() } else if (grow) { const o = attribute('org', 'vec3'), k = smoothstep(grow === 'golv' ? 13 : 9, grow === 'golv' ? 8 : 6.5, o.distance(eye)), q = grow === 'kub' ? k.oneMinus() : k; m.positionNode = o.add(positionLocal.sub(o).mul(q)).add(vec3(0, grow === 'golv' ? k.oneMinus().mul(-2.4) : 0, 0)) }
     if (glass) { m.transparent = true; m.depthWrite = false; m.side = THREE.DoubleSide; m.forceSinglePass = true; m.opacityNode = clamp(pow(facing.abs().oneMinus(), 3).mul(.55).add(.1).add(col.a), 0, .95) }
     return m
   }
@@ -56,8 +58,26 @@ export function geometryOf(b) {
   g.setIndex(new THREE.BufferAttribute(b.n < 65536 ? new Uint16Array(b.idx.subarray(0, b.m)) : b.idx.slice(0, b.m), 1)); g.computeBoundingSphere()
   return g
 }
+// a model set down at it.m written into b as if it had been built there: what there are few of costs no draw of its own
+const byte = new Uint8Array(256 * 256); for (let i = 0; i < 256; i++) for (let j = 0; j < 256; j++) byte[i * 256 + j] = Math.round(i * j / 255)
+function pour(b, src, { m, tint }) {
+  const at = b.n, l = [0, 1, 2].map(i => m[i] ** 2 + m[i + 4] ** 2 + m[i + 8] ** 2), T = [tint >> 16 & 255, tint >> 8 & 255, tint & 255]
+  b.room(src.n, src.m)
+  for (let i = 0; i < src.n; i++) {
+    const p = i * 3, q = i * 4, x = src.pos[p], y = src.pos[p + 1], z = src.pos[p + 2], e = src.nrm[q] / l[0], f = src.nrm[q + 1] / l[1], g = src.nrm[q + 2] / l[2], o = (at + i) * 3, u = (at + i) * 4
+    for (let k = 0; k < 3; k++) b.pos[o + k] = m[k * 4] * x + m[k * 4 + 1] * y + m[k * 4 + 2] * z + m[k * 4 + 3]
+    const nx = m[0] * e + m[1] * f + m[2] * g, ny = m[4] * e + m[5] * f + m[6] * g, nz = m[8] * e + m[9] * f + m[10] * g, n = 127 / (Math.hypot(nx, ny, nz) || 1)
+    b.nrm[u] = nx * n; b.nrm[u + 1] = ny * n; b.nrm[u + 2] = nz * n
+    for (let k = 0; k < 3; k++) b.col[u + k] = byte[src.col[q + k] * 256 + T[k]]
+    b.col[u + 3] = src.col[q + 3]; b.fin.set(src.fin.subarray(q, q + 4), u); b.uv[(at + i) * 2] = src.uv[i * 2]; b.uv[(at + i) * 2 + 1] = src.uv[i * 2 + 1]
+  }
+  // (mirrored: the other way round)
+  const turned = m[0] * (m[5] * m[10] - m[6] * m[9]) - m[1] * (m[4] * m[10] - m[6] * m[8]) + m[2] * (m[4] * m[9] - m[5] * m[8]) < 0
+  for (let i = 0; i < src.m; i += 3) { b.idx[b.m + i] = at + src.idx[i]; b.idx[b.m + i + 1] = at + src.idx[i + (turned ? 2 : 1)]; b.idx[b.m + i + 2] = at + src.idx[i + (turned ? 1 : 2)] }
+  b.n += src.n; b.m += src.m
+}
 // A room's meshes: its own walls and things, and what stands in it many times over, in squares of 24 m. small: what is left out from further off
-const SWAY = { stalk: .035, reed: .06 }, GROW = ['golv', 'sak', 'kub'], CELL = 24, _m = new THREE.Matrix4(), _c = new THREE.Color()
+const SWAY = { stalk: .035, reed: .06 }, GROW = ['golv', 'sak', 'kub', 'svavar', 'foljer'], CELL = 24, POUR = 9000, _m = new THREE.Matrix4(), _c = new THREE.Color()
 export function buildRoom(r, kit, M, geos) {
   const group = new THREE.Group(), small = [], moving = {}
   group.name = r.id
@@ -68,10 +88,15 @@ export function buildRoom(r, kit, M, geos) {
     m.receiveShadow = list === 'solid'; m.castShadow = list === 'solid'; if (list === 'blob') m.renderOrder = 1; if (list === 'glass') m.renderOrder = 3
     if (list === 'fine') small.push(m)
   }
+  const poured = new Map()
   for (const [name, all] of Object.entries(r.put)) {
     const [model, tag] = name.split('@'), cells = new Map(), src = kit.models.get(model)
+    // contact shadows are always poured: they lie flat, and are drawn in one go
+    if (src.buf.blob) for (const it of all) { const k = `blob|${Math.floor(it.m[3] / CELL)},${Math.floor(it.m[11] / CELL)}`; let b = poured.get(k); if (!b) poured.set(k, b = new Buf(256)); pour(b, src.buf.blob, it) }
     for (const it of all) { const k = tag ? tag : `${Math.floor(it.m[3] / CELL)},${Math.floor(it.m[11] / CELL)}`; let l = cells.get(k); if (!l) cells.set(k, l = []); l.push(it) }
-    for (const items of cells.values()) for (const list of Object.keys(src.buf)) {
+    for (const [k, items] of cells) for (const list of Object.keys(src.buf)) {
+      if (list === 'blob') continue
+      if (!tag && !SWAY[model] && src.buf[list].m / 3 * items.length < POUR) { const q = `${list}|${k}`; let b = poured.get(q); if (!b) poured.set(q, b = new Buf(1024)); for (const it of items) pour(b, src.buf[list], it); continue }
       let base = geos.get(`${model}|${list}`)
       if (!base) geos.set(`${model}|${list}`, base = geometryOf(src.buf[list]))
       const g = new THREE.BufferGeometry(); for (const k in base.attributes) g.setAttribute(k, base.attributes[k]); g.setIndex(base.index); g.boundingSphere = base.boundingSphere
@@ -83,6 +108,11 @@ export function buildRoom(r, kit, M, geos) {
       if (list === 'fine') small.push(m)
       if (tag) (moving[tag] ??= []).push(m)
     }
+  }
+  for (const [k, b] of poured) {
+    const list = k.split('|')[0], m = add(new THREE.Mesh(geometryOf(b), list === 'blob' ? M.blob : M.get({ glass: list === 'glass' })), `${r.id} things ${list}`)
+    m.receiveShadow = m.castShadow = list === 'solid'; if (list === 'blob') m.renderOrder = 1; if (list === 'glass') m.renderOrder = 3
+    if (list === 'fine') small.push(m)
   }
   return { group, small, moving }
 }
