@@ -22,7 +22,10 @@ export async function audio() {
   const out = ctx.createDynamicsCompressor()
   out.threshold.value = -16
   out.ratio.value = 3
-  out.connect(ctx.destination)
+  // (room over the loudest beats)
+  const master = ctx.createGain()
+  master.gain.value = 0.75
+  out.connect(master).connect(ctx.destination)
   const hiss = ctx.createBuffer(1, 5 * rate, rate), raw = hiss.getChannelData(0)
   for (let i = 0; i < raw.length; i++) raw[i] = rand() * 2 - 1
   // a big tiled room, and a small wooden one
