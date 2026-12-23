@@ -6,7 +6,7 @@
 // the settings. Nothing plays until the player has clicked or pressed a key (browsers require that), and
 // nothing at all while master volume is zero.
 let ctx = null, master = null, sfxBus = null, ambBus = null, ambDuck = null, radioBus = null, noiseBuf = null, brownBuf = null
-let engineBus = null
+let engineBus = null, paused = false
 const vol = { master: 1, sfx: 1, amb: 1, radio: .7 }
 const MASTER = .55
 // sliders are linear, ears are not
@@ -39,10 +39,10 @@ function init() {
   return true
 }
 // the first click or key press unlocks audio
-const unlock = () => { if (init() && ctx.state === 'suspended') ctx.resume() }
+const unlock = () => { if (!paused && init() && ctx.state === 'suspended') ctx.resume() }
 addEventListener('pointerdown', unlock, { capture: true })
 addEventListener('keydown', unlock, { capture: true })
-document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend(); else if (vol.master > 0) ctx.resume() })
+document.addEventListener('visibilitychange', () => { if (!ctx) return; if (paused || document.hidden) ctx.suspend(); else if (vol.master > 0) ctx.resume() })
 
 // v: any of { master, sfx, amb, radio }, each 0 to 1
 export function setVolume(v) {
@@ -52,9 +52,16 @@ export function setVolume(v) {
   sfxBus.gain.setTargetAtTime(curve(vol.sfx), now(), .05)
   ambBus.gain.setTargetAtTime(curve(vol.amb), now(), .05)
   radioBus.gain.setTargetAtTime(curve(vol.radio), now(), .05)
-  if (vol.master > 0 && ctx.state === 'suspended' && !document.hidden) ctx.resume()
+  if (!paused && vol.master > 0 && ctx.state === 'suspended' && !document.hidden) ctx.resume()
 }
-const ready = () => vol.master > 0 && ctx && ctx.state === 'running'
+// Freeze the audio clock too, so scheduled effects continue at the same point.
+export function pauseAudio(on) {
+  paused = on
+  if (!ctx) return
+  if (on) ctx.suspend()
+  else if (!document.hidden && vol.master > 0) ctx.resume()
+}
+const ready = () => !paused && vol.master > 0 && ctx && ctx.state === 'running'
 // for the radio (radio.js): the context, its bus and white noise while sound can play, else null; how loud the radio is
 // overall (for the newsreader's voice, which does not go through Web Audio); and the ambience ducked or not
 export const audio = () => ready() ? { ctx, out: radioBus, noise: noiseBuf } : null

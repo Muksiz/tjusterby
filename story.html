@@ -53,6 +53,50 @@
   <button type="button" id="toast" class="toast" hidden></button>
 </section>
 
+<dialog id="pause" aria-labelledby="pauseTitle">
+  <aside>
+    <h1 id="pauseTitle">Paus</h1>
+    <nav aria-label="Pausmeny">
+      <button autofocus data-panel="pauseMap"><svg viewBox="0 0 24 24"><path d="M3 5l6-2 6 3 6-2v15l-6 2-6-3-6 2zM9 3v15m6-12v15"/></svg>Karta</button>
+      <button id="journalTab" data-panel="journal"><svg viewBox="0 0 24 24"><path d="M5 18V5q0-2 2-2h12v18H7a2 2 0 0 1 0-4h12M9 3v14"/></svg>Dagbok</button>
+      <button id="optionsTab" data-panel="options"><svg viewBox="0 0 24 24"><path d="M3 7h3m6 0h9M3 17h9m6 0h3"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg>Inställningar</button>
+    </nav>
+    <small><kbd>Esc</kbd> Fortsätt</small>
+  </aside>
+  <section id="pauseMap" aria-label="Karta"></section>
+  <section id="journal" aria-labelledby="journalTab" hidden></section>
+  <section id="options" aria-labelledby="optionsTab" hidden>
+    <div class="graphics">
+      <h3><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v4m-5 0h10"/></svg>Grafik</h3>
+      <fieldset><legend>Kvalitet</legend>
+        <div class="choices">
+          <label><input type="radio" name="quality" value="low"><span>Låg</span></label>
+          <label><input type="radio" name="quality" value="high"><span>Hög</span></label>
+        </div>
+      </fieldset>
+      <fieldset><legend>Grafikmotor</legend>
+        <div class="choices">
+          <label><input type="radio" name="renderer" value="webgpu"><span>WebGPU</span></label>
+          <label><input type="radio" name="renderer" value="webgl"><span>WebGL 2</span></label>
+        </div>
+      </fieldset>
+      <div id="restartNotice" hidden>Ladda om för att byta grafikmotor eller kantutjämning. Du börjar hemma igen. <button id="reloadStory">Ladda om</button></div>
+    </div>
+    <div class="sound">
+      <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3zM16 9a5 5 0 0 1 0 6m3-9a9 9 0 0 1 0 12"/></svg>Ljud</h3>
+      <label class="volume">Volym <input type="range" id="volume" min="0" max="100"><output for="volume"></output></label>
+    </div>
+    <div class="reset">
+      <button id="resetStory"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg>Återställ spelet</button>
+      <div id="confirmReset" hidden>
+        <p>Radera alla framsteg i berättelsen, även spelet på datorn hemma?</p>
+        <button id="cancelReset">Avbryt</button><button id="eraseStory">Ja, radera allt</button>
+      </div>
+    </div>
+    <p id="settingsError" role="alert"></p>
+  </section>
+</dialog>
+
 <dialog class="artcat" id="artdlg" aria-labelledby="arth">
   <form method="dialog">
     <header><h2 id="arth">Konstkatalogen</h2><button class="x" type="submit" aria-label="Stäng"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></header>

@@ -33,15 +33,17 @@ export function createComputer(root, { story, go, leave, changed, sfx, dev = fal
 
   // ---------- the map ----------
   function card(id) {
-    const q = missionsOf(story()).find(m => m.id === id), c = $('#mapcard')
+    const q = missionsOf(story()).find(m => m.id === id), c = panes.map.querySelector('#mapcard')
     c.hidden = !q
     if (!q) return
     c.innerHTML = `<b>${esc(q.title)}</b><span>${esc(q.place)}</span><p>${esc(MISSIONS[id].blurb)}</p><button type="button" class="go" data-go="${id}">${BUTTON[q.state]}</button>`
+    c.querySelector("button").hidden = !open
     map.look(q.at[0], q.at[1], Math.max(map.cam.to.s, 1.1))
   }
 
   // ---------- the game ----------
-  const rest = on => frame?.contentWindow?.postMessage({ story: on ? 'rest' : 'wake' }, location.origin)
+  let paused = false
+  const rest = on => frame?.contentWindow?.postMessage({ story: paused ? 'pause' : on ? 'rest' : 'wake' }, location.origin)
   function startGame() {
     if (!frame) {
       frame = document.createElement('iframe')
@@ -68,11 +70,16 @@ export function createComputer(root, { story, go, leave, changed, sfx, dev = fal
     clearTimeout(toastFor); toastFor = setTimeout(() => { t.hidden = true }, 9000)
   }
 
+  panes.map.addEventListener('click', e => {
+    const b = e.target.closest('button')
+    if (b?.dataset.zoom) map.zoom(+b.dataset.zoom)
+    else if (b?.id === 'maphome') map.home()
+  })
   root.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return
     const d = b.dataset
     if (d.tab) { sfx('key'); pick(d.tab) } else if (d.mail) { sfx('key'); $('#toast').hidden = true; if (tab !== 'post') { mail = d.mail; pick('post') } else show(d.mail) } else if (d.find) { pick('map'); card(d.find) } else if (d.go) go(d.go)
-    else if (d.zoom) map.zoom(+d.zoom); else if (b.id === 'maphome') map.home(); else if (b.id === 'pcoff') leave()
+    else if (b.id === 'pcoff') leave()
   })
   addEventListener('keydown', e => {
     if (!open || e.ctrlKey || e.metaKey || e.altKey) return
@@ -91,6 +98,16 @@ export function createComputer(root, { story, go, leave, changed, sfx, dev = fal
   let from = null
   return {
     get open() { return open }, get tab() { return tab }, map, pick, show,
+    pauseGame(on) { paused = on; rest(true) },
+    // Lend the same map and camera to the pause menu while the computer is off.
+    pauseMap(host) {
+      panes.map.querySelector('#mapcard').hidden = true
+      if (host) host.append(panes.map)
+      else root.insertBefore(panes.map, panes.game)
+      panes.map.hidden = !host
+      map.show(!!host)
+      if (host) map.refresh()
+    },
     turnOn(rect) { closing?.cancel(); open = true; from = rect; root.hidden = false; badge(); pick(tab === 'post' || unread(story()) ? 'post' : tab); const a = grow(rect, false); if (tab !== 'game') $(`[data-tab=${tab}]`).focus({ preventScroll: true }); return a?.finished },
     // (the frame stays, asleep: the game in it goes on earning)
     async turnOff() { if (!open) return; open = false; map.show(false); rest(true); $('#toast').hidden = true; const a = closing = grow(from, true); await a?.finished.catch(() => {}); if (!open) root.hidden = true },
