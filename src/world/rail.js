@@ -18,6 +18,13 @@ export function pointGrid(pts, C = 8) {
   }
 }
 
+// the line P with a point at least every step along it
+export const spaced = (P, step) => P.flatMap((p, i) => {
+  if (!i) return [p]
+  const a = P[i - 1], n = Math.max(1, Math.ceil(Math.hypot(p[0] - a[0], p[1] - a[1]) / step))
+  return Array.from({ length: n }, (_, k) => k === n - 1 ? p : [a[0] + (p[0] - a[0]) * (k + 1) / n, a[1] + (p[1] - a[1]) * (k + 1) / n])
+})
+
 // line: the railway's points ([x, z], evenly spaced); ground(x, z): the ground's height (under the water its bed);
 // roadAt(x, z): the road there, { y: its surface's height, big: whether the line bridges it }, or null off the roads;
 // water(x, z): whether it is water.

@@ -23,7 +23,7 @@ export const HELP = {
   new: 'Ny väg: välj sort och klicka ut vägen, punkt för punkt; den blir en mjuk kurva genom punkterna. Den blir klar när du klickar på en annan väg, dubbelklickar eller trycker Enter. Backsteg tar bort sista punkten, Esc avbryter. En ramp ritas likadant, från motorvägen eller till den, och går på bro över vägar den korsar. Efteråt formar du vägen med de gula punkterna under Vägar. Ctrl+Z ångrar en byggd väg.',
   type: 'Vägtyp: välj sort och klicka på en väg för att göra om den, biten mellan två korsningar eller hela vägen. Det går också att göra en småväg till en stor väg och tvärtom. Ctrl+Z ångrar.',
   remove: 'Ta bort: klicka på en väg eller småväg för att ta bort den. Ctrl+Z ångrar.',
-  roads: 'Vägar: dra en korsning eller ett vägslut för att flytta den. Dra en kurvas cyan punkt i en korsning för att runda den mer eller mindre. Dra en gul punkt för att forma vägen mellan punkterna bredvid, eller dra var som helst på vägen, även dess kant, för att böja den: båda kanterna följer med. Småvägar går också att dra, och deras ändar att flytta fram till en annan väg. Ctrl+Z ångrar.',
+  roads: 'Vägar: dra en korsning eller ett vägslut för att flytta den. Dra en kurvas cyan punkt i en korsning för att runda den mer eller mindre. Dra en gul punkt för att forma vägen mellan punkterna bredvid, eller dra var som helst på vägen, även dess kant, för att böja den: båda kanterna följer med. Dra den orange punkten vid en vägs ände runt änden för att ändra vinkeln där: den blir blå när vägen går rakt fram eller i rät vinkel. Småvägar går också att dra, och deras ändar att flytta fram till en annan väg. Ctrl+Z ångrar.',
   houses: 'Hus: håll och dra ett hus för att flytta det. Hjulet eller Q/E vrider det, Delete tar bort det. Ctrl+Z ångrar.',
 }
 
@@ -38,9 +38,9 @@ export function newRoadRow(world, say) {
   const done = button('Klar', 'done'), back = button('Ta bort punkt', 'back'), stop = button('Avbryt', 'stop')
   const row = el('div', { className: 'jerow', hidden: true }, kind, done, back, stop)
   kind.addEventListener('change', () => world()?.mapNewKind?.(kind.value))
-  const drawn = ({ n, error = null, built = false }) => {
+  const drawn = ({ n, error = null, built = false, over = false }) => {
     done.disabled = n < 2; back.disabled = stop.disabled = !n
-    say(error ?? (built ? 'Vägen är byggd.' : ''))
+    say(error ?? (built ? over ? 'Vägen är byggd. Östbanan går över den på en bro (syns när kartan laddats om).' : 'Vägen är byggd.' : ''))
   }
   return { row, drawn, show(on) { row.hidden = !on; drawn({ n: 0 }); if (on) world()?.mapNewKind?.(kind.value) } }
 }

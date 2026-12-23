@@ -1,7 +1,7 @@
 // The map editor's changes (src/world/mapedit.js): roads dragged and bent, houses moved, turned and taken away, found
 // by where they stood, in order.
 import { describe, expect, test } from 'bun:test'
-import { netSnap, netDiff, putBack, lateRoads, isLate, freeOf, bendLane, laneNear, curveThrough, editLanes, bendSeg, applyRoadEdit, editNet, editHouses, editsOf, joinEdits, roadNear, nodeNear, houseNear, pointsOn, dropPoint, halfOf } from '../src/world/mapedit.js'
+import { netSnap, netDiff, putBack, lateRoads, turnEnd, turnsWith, endHeading, freeOf, bendLane, laneNear, curveThrough, editLanes, bendSeg, applyRoadEdit, editNet, editHouses, editsOf, joinEdits, roadNear, nodeNear, houseNear, pointsOn, dropPoint, halfOf } from '../src/world/mapedit.js'
 import { nearestOn } from '../src/world/roadgraph.js'
 
 // (a T: a straight road west to east through j, and one south from it)
@@ -341,14 +341,20 @@ describe('heights, ramps, roads taken away and undoing', () => {
     const t = { main: { roads: [build, bend] } }
     expect(editNet(N, 'main', t)).toEqual([])
     expect(Object.keys(N.segs).length).toBe(n)
-    expect(isLate(N, [200, 45])).toBe(false)
     expect(lateRoads(N, 'main', t)).toEqual([])
     expect(Object.keys(N.segs).length).toBe(n + 2)
     const own = Object.values(N.segs).find(s => s.built), nd = nodeNear(N, [200, 45])
     expect([own.a, own.b]).toContain(nd.id)
     expect(Math.max(...own.pts.map(p => p[1]))).toBeGreaterThan(50)
-    expect(isLate(N, [240, 51])).toBe(true)
-    expect(isLate(N, [200, 45])).toBe(true)
+  })
+  test('an edit to a road that was not there yet is tried again last', () => {
+    const N = road(), kept = N.segs.s2, t = { main: { roads: [{ op: 'bend', at: [200, 45], to: [204, 45] }] } }
+    delete N.segs.s2
+    const missed = editNet(N, 'main', t)
+    expect(missed).toHaveLength(1)
+    N.segs.s2 = kept
+    expect(lateRoads(N, 'main', t, {}, missed)).toEqual([])
+    expect(Math.max(...N.segs.s2.pts.map(p => Math.abs(p[0] - 200)))).toBeGreaterThan(3)
   })
   test('one that cannot be built there is reported, not built', () => {
     const N = { ...road(), seq: { n: 100, s: 100, v: 1 } }, e = { op: 'build', type: 'vag', at: [260, 45], to: [261, 45] }
@@ -385,5 +391,47 @@ describe('heights, ramps, roads taken away and undoing', () => {
     expect(P[0]).toEqual([0, 6])
     expect(P.at(-1)).toEqual([40, 0])
     expect(laneNear([{ pts: P }], [40, 1]).s).toBeGreaterThan(38)
+  })
+})
+
+describe('the angle a road ends at', () => {
+  const P = Array.from({ length: 41 }, (_, i) => [i * 2, 0, i * .1])
+  test('it leaves its end turned, and is back on its line further on', () => {
+    for (const a of [.5, -.5, 1.2]) {
+      const Q = turnEnd(P, true, a)
+      expect(Q[0]).toEqual(P[0])
+      expect(Q.at(-1)).toEqual(P.at(-1))
+      expect(endHeading(Q, true) / a).toBeGreaterThan(.8)
+      expect(Q.filter(p => p[0] > 70).every(p => Math.abs(p[1]) < .01)).toBe(true)
+      // (no kink on the way)
+      for (let i = 2; i < Q.length; i++) {
+        const h = k => Math.atan2(Q[k][1] - Q[k - 1][1], Q[k][0] - Q[k - 1][0])
+        expect(Math.abs(h(i) - h(i - 1))).toBeLessThan(.35)
+      }
+    }
+    expect(turnEnd(P, true, 0).every(p => p[1] === 0)).toBe(true)
+  })
+  test('the other end the same, and a short one keeps both ends', () => {
+    const Q = turnEnd(P, false, .5)
+    expect(Q.at(-1)).toEqual(P.at(-1))
+    expect(Q[0]).toEqual(P[0])
+    expect(Math.abs(Q.at(-3)[1])).toBeGreaterThan(.5)
+    const S = turnEnd([[0, 0], [9, 0]], true, .6)
+    expect([S[0], S.at(-1)]).toEqual([[0, 0], [9, 0]])
+    expect(S.length).toBeGreaterThan(4)
+  })
+  test('a road straight through a junction turns on both sides, one that only meets it alone', () => {
+    const seg = (id, a, b, pts) => ({ id, a, b, type: 'vag', pts })
+    const N = { nodes: { m: { id: 'm', x: 0, z: 0 }, w: { id: 'w', x: -60, z: 0 }, e: { id: 'e', x: 60, z: 0 }, s: { id: 's', x: 20, z: 60 } }, segs: {
+      a: seg('a', 'w', 'm', [[-60, 0, 0], [0, 0, 0]]), b: seg('b', 'm', 'e', [[0, 0, 0], [60, 0, 0]]), c: seg('c', 'm', 's', [[0, 0, 0], [20, 60, 0]]) } }
+    expect(turnsWith(N, N.segs.a, 'm').map(o => o.seg.id)).toEqual(['a', 'b'])
+    expect(turnsWith(N, N.segs.c, 'm').map(o => o.seg.id)).toEqual(['c'])
+    const was = JSON.stringify([N.segs.a, N.segs.b])
+    const c = applyRoadEdit(N, { op: 'angle', at: [2, 6], end: [0, 0], a: .3 })
+    expect(c.changed).toEqual(['c'])
+    expect(JSON.stringify([N.segs.a, N.segs.b])).toBe(was)
+    expect(applyRoadEdit(N, { op: 'angle', at: [5, 0], end: [0, 0], a: .2 }).changed.sort()).toEqual(['a', 'b'])
+    expect(Math.abs(Math.cos(endHeading(N.segs.a.pts, false) - endHeading(N.segs.b.pts, true)) + 1)).toBeLessThan(.01)
+    expect(applyRoadEdit(N, { op: 'angle', at: [5, 0], end: [300, 0], a: .2 })).toBe(null)
   })
 })

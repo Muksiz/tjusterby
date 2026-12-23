@@ -13,7 +13,7 @@ import { held, freeSteps } from './unload.js'
 import { spread, createBreather } from './slices.js'
 import { ROAD_OUT, ROAD_IN } from './tripends.js'
 import { tuneNet, keyOf, moveNode, movedPlaces, nodeAt, junctionList } from './junctiontune.js'
-import { editNet, editHouses, editLanes, lateRoads, isLate, joinEdits, applyRoadEdit, nodeNear, roadNear, laneNear, bendLane, halfOf, freeOf as openPart, reachIn, pointsOn, dropPoint, netSnap, netDiff, putBack, curveThrough } from './mapedit.js'
+import { underRail, ANGLE_OUT, endHeading, turnEnd, turnsWith, editNet, editHouses, editLanes, lateRoads, joinEdits, applyRoadEdit, nodeNear, roadNear, laneNear, bendLane, halfOf, freeOf as openPart, reachIn, pointsOn, dropPoint, netSnap, netDiff, putBack, curveThrough } from './mapedit.js'
 import { mapChunks, CHUNK } from './mapchunks.js'
 import { createMapMarks } from './mapmarks.js'
 import EDITS from './mapedits.json'
@@ -234,7 +234,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // (and the map editor's: roads dragged and houses moved by hand, mapedit.js; the file's, then those kept in the
   // browser since, opts.mapEdits, main.js)
   const mapEdits = joinEdits(EDITS, opts.mapEdits)
-  const missedEdits = [...editNet(N, board, mapEdits), ...editHouses(hlist, board, mapEdits)]
+  const missedRoads = editNet(N, board, mapEdits), missedEdits = editHouses(hlist, board, mapEdits)
   // (a road that loops round for nothing straightened, and the roads that run alongside the motorway too close kept clear
   // of it, roadclear.js)
   const rerouted = reroute(N)
@@ -307,7 +307,7 @@ export async function createWorld(container, hooks, opts = {}) {
   N.pads = sitePads(natural, snigelY)
   const roadEnv = { ground: natural, water, waterY }, roadActs = actionsOf(ROAD_BOARD)
   // (the map editor's roads taken away and built: the map's own from here on, so the vehicles drive those)
-  missedEdits.push(...lateRoads(N, board, mapEdits, roadEnv))
+  missedEdits.push(...lateRoads(N, board, mapEdits, roadEnv, missedRoads))
   keepWhole(N)
   // the player's roads (roadtool.js) replayed on the network as the map has it, its car parks' roads on it
   const wholeNet = roadActs.length ? streetNet(N) : null, wholeWeight = wholeNet ? smallStreets(wholeNet.roads, N) : null
@@ -357,7 +357,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // the roads over it (its mouths kept off the streets), up another; there the line keeps to the ground, no viaduct or
   // embankment, and the land's tunnel lookups are the ones the board's rail builder draws its walls and headwalls from
   const tun = tunnelOn(railLine, sampleCurve(RAIL, 1.5), (x, z) => fromOld(S, x, z), TUNNEL, L.roads.map(r => r.line))
-  const railR = railOn(L, N, railLine, water, { keep: tun?.span })
+  const railR = railOn(L, N, railLine, water, { keep: tun?.span, lanes: drawnLanes(N, lanes) })
   const railBank = tun ? (x, z, half) => tun.span(x, z) ? null : railR.bankAt(x, z, half) : railR.bankAt
   if (tun) {
     Object.assign(L, { tunnel: tun.tunnel, tunnelAt: tun.at, tunnelDrop: tun.drop, inTunnel: tun.inside })
@@ -1580,6 +1580,44 @@ export async function createWorld(container, hooks, opts = {}) {
     }
     return out
   }
+  // Vägar's angle handles near p: out from each road's end, on the way it leaves it (dragged round the end, it turns the
+  // road there: mapedit.js turnEnd). ends: what turns ({ pts, atA, far, w }); snaps: the ways it catches on: straight on
+  // from and square to the roads it meets, and square to a house it leads up to
+  const QUARTERS = [0, 1, 2, 3].map(k => k * Math.PI / 2)
+  function angleHandles(p, r = 40) {
+    const N = L.net.N, out = [], close = q => Math.hypot(q[0] - p[0], q[1] - p[1]) < r
+    const add = (end, h, len, o) => { const d = Math.min(ANGLE_OUT, len * .6); out.push({ kind: 'angle', end, h, d, at: [end[0] + Math.cos(h) * d, end[1] + Math.sin(h) * d], ...o }) }
+    for (const nd of Object.values(N.nodes)) {
+      if (!close([nd.x, nd.z])) continue
+      const all = Object.values(N.segs).filter(s => s.a === nd.id || s.b === nd.id)
+      const seen = new Set()
+      for (const sg of all) {
+        const ends = !seen.has(sg.id) && sg.a !== sg.b && turnsWith(N, sg, nd.id)
+        if (!ends) continue
+        // (one handle where two pieces of one road meet)
+        for (const e of ends) seen.add(e.seg.id)
+        const len = lenOf(sg.pts), own = new Set(ends.map(e => e.seg))
+        add([nd.x, nd.z], endHeading(sg.pts, sg.a === nd.id), len, { on: pointAt(sg.pts, sg.a === nd.id ? Math.min(5, len / 2) : len - Math.min(5, len / 2)), ends: ends.map(e => ({ pts: e.seg.pts, atA: e.atA, far: e.far, w: halfOf(e.seg) - 1.5 })), snaps: all.filter(s => !own.has(s)).flatMap(s => QUARTERS.map(q => q + endHeading(s.pts, s.a === nd.id))) })
+      }
+    }
+    for (const lane of lanes) for (const atA of [true, false]) {
+      const end = atA ? lane.pts[0] : lane.pts.at(-1), len = lenOf(lane.pts)
+      if (len < 3 || !close(end)) continue
+      const met = roadNear(N, end, halfOf), h = houses.find(o => Math.hypot(o.x - end[0], o.z - end[1]) < Math.hypot(o.w, o.d) / 2 + 5)
+      const to = met && nearestOn(met.seg.pts, end).s, a = met && pointAt(met.seg.pts, Math.max(0, to - 1)), b = met && pointAt(met.seg.pts, to + 1)
+      const other = !met && lanes.map(l => l !== lane && nearestOn(l.pts, end).d < 1.5 ? l : null).find(Boolean), s = other && nearestOn(other.pts, end).s
+      const c = other && pointAt(other.pts, Math.max(0, s - 1)), d = other && pointAt(other.pts, Math.min(lenOf(other.pts), s + 1))
+      const base = met ? Math.atan2(b[1] - a[1], b[0] - a[0]) : other ? Math.atan2(d[1] - c[1], d[0] - c[0]) : h ? -h.a : null
+      add([end[0], end[1]], endHeading(lane.pts, atA), len, { lane, on: pointAt(lane.pts, len / 2), ends: [{ pts: lane.pts, atA, far: Infinity, w: lane.w / 2 }], snaps: base == null ? [] : QUARTERS.map(q => q + base) })
+    }
+    return out
+  }
+  // how far handle t is turned with the pointer at `to`: { a, caught (on one of its snaps) }
+  function angleOf(t, to) {
+    const h = Math.atan2(to[1] - t.end[1], to[0] - t.end[0]), turn = v => Math.atan2(Math.sin(v), Math.cos(v))
+    const snap = t.snaps.map(s => turn(s - h)).sort((a, b) => Math.abs(a) - Math.abs(b))[0], caught = Math.abs(snap ?? 9) < .06
+    return { a: Math.max(-1.9, Math.min(1.9, turn(h + (caught ? snap : 0) - t.h))), caught }
+  }
   function mapPick(p, mode) {
     const N = L.net.N
     if (mode === 'roads') {
@@ -1600,6 +1638,8 @@ export async function createWorld(container, hooks, opts = {}) {
           return { kind: 'bend', at: [q[0], q[1]], sid: hit.seg.id, s: hit.s, reach: reachIn(hit.seg, hit.s, [Math.max(1, hit.s - prev), Math.max(1, next - hit.s)]) }
         }
       }
+      const turn = angleHandles(p, ANGLE_OUT + 4).map(o => ({ o, d: Math.hypot(o.at[0] - p[0], o.at[1] - p[1]) })).filter(o => o.d < 1.8).sort((a, b) => a.d - b.d)[0]?.o
+      if (turn) return { ...turn, turned: to => angleOf(turn, to) }
       const nd = nodeNear(N, p, 4)
       if (nd && Object.values(N.segs).some(sg => (sg.a === nd.id || sg.b === nd.id) && !fast(sg))) return { kind: 'node', at: [nd.x, nd.z], nid: nd.id }
       const hit = roadNear(N, p, halfOf)
@@ -1691,7 +1731,8 @@ export async function createWorld(container, hooks, opts = {}) {
   // a road edit done live and kept, with the network's pieces it changed as they were, to be put back by undoing it;
   // whether it found its road
   function roadEdit(e, env = undefined) {
-    if (e.op !== 'remove' && e.op !== 'build' && isLate(L.net.N, e.at)) e.late = true
+    // (done last when the map loads, on the network as it stands now: mapedit.js lateRoads)
+    if (e.op !== 'remove' && e.op !== 'build') e.late = true
     const N = L.net.N, was = netSnap(N), join = (a, b = []) => [...new Set([...a, ...b])]
     let own = null
     applyRoad(() => {
@@ -1771,6 +1812,15 @@ export async function createWorld(container, hooks, opts = {}) {
     } else if (t.kind === 'corner') {
       const nd = L.net.N.nodes[t.nid], f = r2(t.f0 * t.ratio(to)), e = { op: 'corner', at: pt([nd.x, nd.z]), i: t.i, f }
       roadEdit(e)
+    } else if (t.kind === 'angle') {
+      const { a: turn } = t.turned(to), a = Math.round(turn * 1e4) / 1e4
+      if (!a) return
+      if (t.lane) {
+        const was = t.lane.pts, [o] = t.ends, pts = turnEnd(was, o.atA, a, o.far).map(pt)
+        setLane(t.lane, pts)
+        local.main.lanes.push({ at: pt(t.on), pts })
+        undo.push({ list: 'lanes', back: () => setLane(t.lane, was) })
+      } else roadEdit({ op: 'angle', at: pt(t.on), end: pt(t.end), a })
     } else if (t.lane) {
       const was = t.pts, pts = to && bendLane(was, t.s, to[0] - t.at[0], to[1] - t.at[1]).map(pt)
       setLane(t.lane, pts)
@@ -1789,14 +1839,16 @@ export async function createWorld(container, hooks, opts = {}) {
   const NEW = { vag: { type: 'vag' }, grusvag: { type: 'grus' }, ramp: { type: 'ramp' }, asfalt: { lane: 'asfalt' }, grus: { lane: 'grus' }, infart: { lane: 'infart' }, uppfart: { lane: 'uppfart' } }
   const SNAP_LANE = 2.5
   // (houses and plots are no hindrance here, as they are to the player's roads: they can be moved after)
-  const newEnv = () => ({ ...liveEnv(L), blocked: null, free: true })
+  // (nor is Östbanan: it goes over what is drawn here on a bridge, board.js railOn, worked out as the map loads)
+  const newEnv = () => ({ ...liveEnv(L), blocked: null, rail: null, free: true })
+  const byRail = (line, w) => underRail(line, w, { railD: L.railD, dug: (x, z) => { const t = L.tunnelAt?.(x, z); return !!t && t.d < 8 && !L.inTunnel(t.s) && L.tunnelDrop(t.s) > .02 } })
   function planNew(kind, P, r) {
     const N = L.net.N, k = NEW[kind], first = P[0], last = P.at(-1)
     if (k.lane) {
       const S = P.map((p, i) => i && i < P.length - 1 ? p : snapLane(p, r))
       const line = S.length < 2 ? S : curveThrough(S.map(p => [p[0], p[1]]))
-      const error = line.length > 1 && line.some(p => L.railD && L.railD(p[0], p[1]) < 3) ? 'Järnvägen är i vägen.' : null
-      return { line, w: LANES[LANE[k.lane]].w, error }
+      const w = LANES[LANE[k.lane]].w
+      return { line, w, ...line.length > 1 ? byRail(line, w) : { error: null } }
     }
     // (a ramp has one end on the motorway, the first or the last)
     const w = TYPES[k.type].w, ramp = k.type === 'ramp', fastAt = p => ramp ? motorwayAt(N, p, TYPES.motorvag.w / 2 + r + 2) : null, on = fastAt(first)
@@ -1805,7 +1857,8 @@ export async function createWorld(container, hooks, opts = {}) {
     const off = on ? null : fastAt(last)
     if (ramp && !on && !off) return { line: curveThrough(P.map(p => [p[0], p[1]])), w, error: 'En ramp har ena änden på motorvägen.', open: true }
     const b = off ? { seg: off.seg.id, at: off.at } : snapAt(N, last, r), plan = planRoad(N, k.type, a, b, P.length > 2 ? P.slice(1, -1) : null, newEnv())
-    return { line: plan.line, w, error: plan.error, a, b }
+    const rail = byRail(plan.line, w)
+    return { line: plan.line, w, a, b, over: rail.over, error: plan.error ?? rail.error }
   }
   // (a small road's end: on the middle of a road under the pointer, or on another small road)
   function snapLane(p, r) {
@@ -1840,8 +1893,7 @@ export async function createWorld(container, hooks, opts = {}) {
   function mapAddPoint(p) {
     const N = L.net.N, hit = roadNear(N, p, halfOf)
     if (!hit || fast(hit.seg, hit.s)) return false
-    const e = { op: 'point', at: [Math.round(p[0] * 100) / 100, Math.round(p[1] * 100) / 100] }
-    if (isLate(N, e.at)) e.late = true
+    const e = { op: 'point', at: [Math.round(p[0] * 100) / 100, Math.round(p[1] * 100) / 100], late: true }
     applyRoadEdit(N, e)
     const q = N.points.at(-1)
     local.main.roads.push(e)
@@ -1849,7 +1901,7 @@ export async function createWorld(container, hooks, opts = {}) {
     hooks.onMapEdit?.(local)
     return true
   }
-  const mapMarks = p => ({ points: (L.net.N.points ?? []).filter(q => Math.abs(q[0] - p[0]) < 80 && Math.abs(q[1] - p[1]) < 80), corners: cornersNear(p, 60).map(c => c.mid) })
+  const mapMarks = p => ({ points: (L.net.N.points ?? []).filter(q => Math.abs(q[0] - p[0]) < 80 && Math.abs(q[1] - p[1]) < 80), corners: cornersNear(p, 60).map(c => c.mid), angles: angleHandles(p) })
 
   // ---------- travel between the boards ----------
   // The lights, the moon and the stars go with the player to the scene on show; the camera keeps a view for each board.

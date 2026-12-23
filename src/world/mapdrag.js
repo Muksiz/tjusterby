@@ -7,6 +7,7 @@
 //   (Shift+click, or Lägg till punkt, puts one there) dragged shapes the road between the points either side;
 //   anywhere else on a road, its sides too, bends it there. A road's two sides are drawn from its middle at its
 //   width, so they move together, parallel.
+//   The orange handle out from a road's end, dragged round it, turns the road there: its angle to what it meets.
 // - Hus: a house dragged moves it; the wheel or Q/E while holding or over it turns it; Delete takes it away.
 // - Vägar takes the small roads too (lanes.js), where no road is under the pointer: their ends pulled to join another
 //   road, or anywhere along them.
@@ -20,7 +21,7 @@
 // A press on nothing to edit is left to the camera, so the map still pans and turns as usual.
 import * as THREE from 'three/webgpu'
 import { moveNode } from './junctiontune.js'
-import { bendSeg, bendLane, reachIn } from './mapedit.js'
+import { bendSeg, bendLane, reachIn, turnEnd } from './mapedit.js'
 import { band } from './mapmarks.js'
 
 // a line moved sideways by h (left of its way for h > 0)
@@ -36,13 +37,14 @@ const LIFT_PX = .04, SKETCH = 3, SKETCH_STEP = 2
 // plan(kind, points, reach) → { line, w, error } (a new road as it would be), build(kind, points, reach) → null or why not,
 // meets(p, reach, kind, first) (whether a road is there, that a road begun at first ends on), reach() (how near a click snaps),
 // onDraw({ n (points so far), error, built }),
-// marks(p) → { points, corners } (the handles near p, [x, z] each), addPoint(p) → whether one was put there }
+// marks(p) → { points, corners, angles } (the handles near p: [x, z] each, an angle's { end, at }), addPoint(p) → whether one was put there }
 export function createMapDrag(ctx) {
   let kind = 'asfalt', pts = [], press = null
   let mode = null, hover = null, drag = null, moved = false, adding = false, marked = null
   const mat = new THREE.LineBasicMaterial({ color: 0xff2bd6, depthTest: false, transparent: true })
   const hot = new THREE.LineBasicMaterial({ color: 0xffe14d, depthTest: false, transparent: true })
   const cyan = new THREE.LineBasicMaterial({ color: 0x38e0ff, depthTest: false, transparent: true })
+  const orange = new THREE.LineBasicMaterial({ color: 0xff9a2e, depthTest: false, transparent: true })
   const red = new THREE.MeshBasicMaterial({ color: 0xff3b2f, depthTest: false, transparent: true, opacity: .55, side: THREE.DoubleSide })
   const pink = new THREE.MeshBasicMaterial({ color: 0xff2bd6, depthTest: false, transparent: true, side: THREE.DoubleSide })
   const group = new THREE.Group(), marks = new THREE.Group()
@@ -69,6 +71,7 @@ export function createMapDrag(ctx) {
     const m = ctx.marks(p), into = group
     for (const q of m.points) { ring(q, 1.2, hot); marks.add(into.children.at(-1)) }
     for (const q of m.corners) { ring(q, 1, cyan); marks.add(into.children.at(-1)) }
+    for (const q of m.angles ?? []) { line([q.end, q.at], orange); marks.add(into.children.at(-1)); ring(q.at, .8, orange); marks.add(into.children.at(-1)) }
   }
   const ring = (c, r, m) => line(Array.from({ length: 24 }, (_, i) => [c[0] + Math.cos(i / 24 * Math.PI * 2) * r, c[1] + Math.sin(i / 24 * Math.PI * 2) * r]), m, true)
   const box = (c, w, d, a, m) => {
@@ -98,6 +101,11 @@ export function createMapDrag(ctx) {
       line(t.pts.map(p => [t.V[0] + (p[0] - t.V[0]) * k, t.V[1] + (p[1] - t.V[1]) * k]))
       if (drag) line(t.pts.map(p => [p[0], p[1]]), cyan)
       ring(to, 1, cyan)
+    } else if (t.kind === 'angle') {
+      // (blue once it catches: straight on, or square to what it meets)
+      const { a, caught } = drag ? t.turned(to) : { a: 0, caught: false }, h = t.h + a, tip = [t.end[0] + Math.cos(h) * t.d, t.end[1] + Math.sin(h) * t.d], m = caught ? cyan : hot
+      for (const o of t.ends) { const Q = turnEnd(o.pts, o.atA, a, o.far); line(offset(Q, o.w), caught ? cyan : mat); line(offset(Q, -o.w), caught ? cyan : mat) }
+      line([t.end, tip], m); ring(tip, 1.2, m)
     } else if (t.kind === 'lane') {
       line(offset(bendLane(t.pts, t.s, dx, dz), 1)); line(offset(bendLane(t.pts, t.s, dx, dz), -1))
       ring(to, 1, hot)
@@ -134,12 +142,13 @@ export function createMapDrag(ctx) {
     for (const q of pts) ring(q, 1, hot)
     return plan
   }
-  const told = (error = null, built = false) => ctx.onDraw?.({ n: pts.length, error, built })
+  const told = (error = null, built = false, over = false) => ctx.onDraw?.({ n: pts.length, error, built, over })
   function finish() {
     if (pts.length < 2) return
-    const error = ctx.build(kind, pts, ctx.reach())
+    // (over: the railway goes over it on a bridge)
+    const over = !!ctx.plan(kind, pts, ctx.reach()).over, error = ctx.build(kind, pts, ctx.reach())
     if (!error) pts = []
-    drawNew(); told(error, !error)
+    drawNew(); told(error, !error, over)
   }
   function addNew(p) {
     if (!pts.length) {

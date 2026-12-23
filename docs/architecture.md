@@ -211,9 +211,13 @@ The map's roads come with the heights of the ground they were drawn on, so a roa
   More kinds of road edit made with the mouse: `{op:'lift', at, dy}` (Höjd: a road or junction raised or lowered, eased
   out over `LIFT_K` times that; well over the ground it is drawn as a bridge) and `{op:'remove', at}` (Ta bort: the
   bulldozer's, done by `lateRoads` before `keepWhole`, so the vehicles drive the roads as edited).
+  `{op:'angle', at, end, a}` turns a road where it ends (the orange handle out from the end, `index.js angleHandles`,
+  `mapedit.js turnEnd`), eased back to its line further on; it catches on straight on and right angles to what it meets,
+  and square to a house. A small road's is kept as its new points.
   Ny väg draws a new road click by click, a curve through the points (`mapdrag.js` mode `new`, `index.js planNew`,
   `buildNew`): `{op:'build', type, at, to, via}` through `roadgraph.js buildRoad`, joined to what it starts, ends or
-  crosses at, by `lateRoads` too, as is every edit to such a road or one it joined (`late: true`, `isLate`); a small road
+  crosses at, by `lateRoads` too, as is every edit made with the mouse (`late: true`), on the network as it was drawn; an edit `editNet`
+  finds nothing for (a lot's road, laid after it) is tried again there; a small road
   is a `lanes` edit `{at, add: true, kind, pts}`. A ramp is drawn the same way, from the motorway or to it: its lane
   beside the motorway comes first (`rampMerge`), then the curve through the points, on a bridge over whatever it crosses.
   `pts: true` puts a handle at each point, to shape it by after. Vägtyp makes a road another type (`{op:'type', at,
@@ -222,6 +226,9 @@ The map's roads come with the heights of the ground they were drawn on, so a roa
   changed past its lane beside the motorway (`freeOf`), the motorway not at all. Small roads (`lanes`) are dragged, by
   an end to join it to a road, or taken away (`setLane`, `lanemesh.js redraw`). Every road edit is undone exactly
   (`netSnap`, `netDiff`, `putBack`). Edits kept from earlier visits stay in `local`, so the next one adds to them.
+  What is drawn here may cross Östbanan (`mapedit.js underRail` says no only in a cutting, or where the road follows the
+  line for long): the road keeps to the ground and the railway goes over it on a viaduct, small roads too (`board.js`
+  `railOn`), worked out as the map loads.
 - **What goes with a house:** its garage (`garages.js`), its fence, hedge, shed and apple trees (`yards.js`) are worked
   out from the houses, not stored. After every edit `index.js` `rehouse` plans the garages again (`townplan.js`
   `garagesNow`) and tells the yards the houses changed (`yardmesh.js` `houses()`), so the map looks at once as after a

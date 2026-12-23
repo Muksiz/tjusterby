@@ -352,7 +352,7 @@ function pierInTheWay(L, p, half, own) {
   return [-1, 0, 1].some(k => {
     const x = p.x + p.rx * half * .8 * k, z = p.z + p.rz * half * .8 * k
     // A rail pier sits on its own track axis. Check the road below it instead.
-    if (own == null) return L.roadD(x, z) < 2
+    if (own == null) return L.roadD(x, z) < 2 || L.laneD?.(x, z) < 1
     return (L.railD(x, z) < 6.5 && !(L.railY?.(x, z) > p.y)) || nearRoads(L, x, z, own, 2.5).some(([, , y]) => y < p.y - 1.3)
   })
 }
