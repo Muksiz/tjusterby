@@ -86,6 +86,7 @@ export class WorldStandardMaterial extends THREE.MeshStandardNodeMaterial {
     if (this.fx.sway) foliage()
     if (this.fx.terrain || this.fx.roadSnow || this.userData.snowMask) seasonalGround(!!this.fx.terrain)
     // (standing grass turns and darkens with the ground it grows on)
+    this.fx.plants?.tint?.(builder)
     if (this.fx.plants) seasonalGround(true)
     this.fx.water?.diffuse?.(builder, st)
     this.fx.snow?.apply?.(builder, st)
