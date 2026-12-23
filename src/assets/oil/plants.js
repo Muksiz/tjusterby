@@ -7,8 +7,8 @@ import { rng } from '../../world/geo.js'
 import { many } from './geometry.js'
 import { turned } from './air.js'
 
-const CELLS = ['spruce', 'pine', 'birch', 'ivy', 'fern', 'grass', 'fireweed', 'bark', 'linden', 'moss', 'berry', 'rock', 'reed', 'wood'], AT = Object.fromEntries(CELLS.map((k, i) => [k, i]))
-function paintLeaves(n = 256) {
+const CELLS = ['spruce', 'pine', 'birch', 'ivy', 'fern', 'grass', 'fireweed', 'bark', 'linden', 'moss', 'berry', 'rock', 'reed', 'wood', 'flake'], AT = Object.fromEntries(CELLS.map((k, i) => [k, i]))
+function paintLeaves(n = 256, autumn = false) {
   const cv = document.createElement('canvas'); cv.width = n * 4; cv.height = n * 4
   const g = cv.getContext('2d'), r = rng(9)
   const cell = (k, fn) => { const i = AT[k]; g.save(); g.beginPath(); g.rect((i % 4) * n + 2, (i >> 2) * n + 2, n - 4, n - 4); g.clip(); g.translate((i % 4) * n, (i >> 2) * n); g.scale(n / 100, n / 100); fn(); g.restore() }
@@ -18,17 +18,19 @@ function paintLeaves(n = 256) {
   // (a branch: its root at the left, its tip at the right)
   cell('spruce', () => { stroke('#4a3626', 2.2, 0, 50, 96, 54); for (let k = 0; k < 13; k++) { const x = 5 + k * 7, l = (1 - x / 118) * 42; for (const s of [-1, 1]) { const ex = x + l * .62, ey = 50 + s * l; stroke('#46402c', 1, x, 50, ex, ey); for (let q = 0; q < 30; q++) { const t = q / 30, px = x + (ex - x) * t, py = 50 + (ey - 50) * t; for (const e of [-1, 1]) stroke(tone(118, 30, 30), 1, px, py, px + 4 + r() * 2, py + e * (4.5 + r() * 2)) } } } for (let q = 0; q < 70; q++) { const x = q / 70 * 98; for (const e of [-1, 1]) stroke(tone(115, 30, 34), 1, x, 50, x + 5, 50 + e * 6) } })
   cell('pine', () => { stroke('#7a4d2e', 2.4, 0, 52, 60, 50); for (const [x, y] of [[34, 34], [38, 66], [62, 50], [70, 30], [72, 70], [86, 50]]) { stroke('#6d472c', 1.4, 24, 51, x, y); for (let q = 0; q < 95; q++) { const a = r() * 6.28, l = 9 + r() * 9; stroke(tone(128, 24, 36), .9, x, y, x + Math.cos(a) * l, y + Math.sin(a) * l) } } })
-  cell('birch', () => { for (let k = 0; k < 7; k++) { const x = 8 + k * 14; stroke('#4d3c30', .9, 50, 0, x + r.range(-5, 5), 40, x, 96) } for (let q = 0; q < 210; q++) { const x = r.range(4, 96), y = r.range(4, 96), d = Math.hypot(x - 50, y - 50); if (d < 46) leaf(x, y, r.range(6, 9.5), 3.4, r.range(-1, 1), tone(82, 44, 40)) } })
+  cell('birch', () => { for (let k = 0; k < 7; k++) { const x = 8 + k * 14; stroke('#4d3c30', .9, 50, 0, x + r.range(-5, 5), 40, x, 96) } for (let q = 0; q < 210; q++) { const x = r.range(4, 96), y = r.range(4, 96), d = Math.hypot(x - 50, y - 50); if (d < 46) leaf(x, y, r.range(6, 9.5), 3.4, r.range(-1, 1), autumn ? tone(q % 7 ? 46 : q % 2 ? 30 : 66, 68, 50) : tone(82, 44, 40)) } })
   cell('ivy', () => { for (let k = 0; k < 5; k++) stroke('#3c3322', 1.1, 10 + k * 20, 0, 30 + r() * 40, 50, 10 + k * 20, 100); for (let q = 0; q < 85; q++) { const x = r.range(8, 92), y = r.range(8, 92), a = r() * 6.28, l = r.range(8, 13), c = tone(108, 38, 28); if (Math.hypot(x - 50, y - 50) > 47) continue; for (const e of [-.9, 0, .9]) leaf(x, y, l * (e ? .8 : 1), l * .42, a + e, c); stroke('hsl(95 30% 48%)', .5, x, y, x - Math.sin(a) * l * .8, y + Math.cos(a) * l * .8) } })
-  cell('fern', () => { g.lineJoin = 'round'; stroke('#5b6b2c', 1.6, 50, 100, 50, 2); for (let k = 0; k < 22; k++) { const y = 92 - k * 4.1, l = Math.sin(Math.min(1, k / 7) * 1.57) * (1 - k / 23) * 46; for (const s of [-1, 1]) for (let q = 0; q < 12; q++) { const t = q / 12, x = 50 + s * l * t, yy = y - l * t * .32; leaf(x, yy, (1 - t) * 5 + 1.5, 1.5, s * -1.2 + (q % 2 ? 2.2 : 0), tone(96, 45, 38)) } } })
+  cell('fern', () => { g.lineJoin = 'round'; stroke('#5b6b2c', 1.6, 50, 100, 50, 2); for (let k = 0; k < 22; k++) { const y = 92 - k * 4.1, l = Math.sin(Math.min(1, k / 7) * 1.57) * (1 - k / 23) * 46; for (const s of [-1, 1]) for (let q = 0; q < 12; q++) { const t = q / 12, x = 50 + s * l * t, yy = y - l * t * .32; leaf(x, yy, (1 - t) * 5 + 1.5, 1.5, s * -1.2 + (q % 2 ? 2.2 : 0), autumn ? tone(36, 58, 40) : tone(96, 45, 38)) } } })
   cell('grass', () => { for (let q = 0; q < 46; q++) { const x = r.range(18, 82), t = x + r.range(-26, 26), h = r.range(4, 60), w = r.range(1.5, 3); g.fillStyle = tone(q % 5 ? 84 : 48, 38, 40); g.beginPath(); g.moveTo(x - w, 100); g.quadraticCurveTo(x, (100 + h) / 2, t, h); g.quadraticCurveTo(x + w * .6, (100 + h) / 2 + 4, x + w, 100); g.fill() } })
   cell('fireweed', () => { for (const [x, h] of [[30, 10], [52, 2], [72, 16]]) { stroke('#6b4a35', 1.4, 50, 100, x, 60, x, h); for (let q = 0; q < 16; q++) { const y = 92 - q * 2.8, s = q % 2 ? 1 : -1, px = 50 + (x - 50) * Math.min(1, (100 - y) / 50); leaf(px, y, 14, 2, s * -1.3, tone(100, 36, 36)) } for (let q = 0; q < 34; q++) { const y = h + q * 1.15; g.fillStyle = tone(318, 62, 56); g.beginPath(); g.arc(x + r.range(-1, 1) * (2 + q * .17), y, 1.3 + q * .035, 0, 7); g.fill() } } })
   cell('bark', () => { g.fillStyle = '#cfcac0'; g.fillRect(0, 0, 100, 100); for (let q = 0; q < 60; q++) { g.fillStyle = `rgba(40,34,30,${r.range(.3, .9)})`; g.fillRect(r() * 100 - 8, r() * 100, r.range(5, 28), r.range(.6, 2.6)) } })
   cell('linden', () => { for (let k = 0; k < 6; k++) stroke('#4a3a28', 1, 50, 96, 50, 60, 10 + k * 16, 14); for (let q = 0; q < 170; q++) { const x = r.range(5, 95), y = r.range(5, 95); if (Math.hypot(x - 50, y - 50) < 46) { const a = r() * 6.28, l = r.range(8, 12), c = tone(96, 46, 34); leaf(x, y, l, l * .62, a, c); stroke('hsl(92 36% 52%)', .4, x, y, x - Math.sin(a) * l * .8, y + Math.cos(a) * l * .8) } } })
   cell('moss', () => { g.fillStyle = '#3f5a1e'; g.fillRect(0, 0, 100, 100); for (let q = 0; q < 1500; q++) { g.fillStyle = tone(82, 48, 16 + r() * 28); g.fillRect(r() * 100, r() * 100, r.range(.8, 2.4), r.range(.8, 2.4)) } })
-  cell('berry', () => { for (let k = 0; k < 15; k++) { const x = r.range(26, 74), t = x + r.range(-24, 24), h = r.range(6, 40); stroke('#4c5a2a', .9, x, 100, x, 60, t, h); for (let q = 0; q < 11; q++) { const f = q / 11, px = x + (t - x) * f * f, y = 100 + (h - 100) * f; leaf(px, y, r.range(6, 9), 2.6, r() * 6.28, tone(q % 6 ? 104 : 20, 42, 34)); if (r() < .16) { g.fillStyle = '#39487e'; g.beginPath(); g.arc(px + 3, y + 3, 2, 0, 7); g.fill() } } } })
+  cell('berry', () => { for (let k = 0; k < 15; k++) { const x = r.range(26, 74), t = x + r.range(-24, 24), h = r.range(6, 40); stroke('#4c5a2a', .9, x, 100, x, 60, t, h); for (let q = 0; q < 11; q++) { const f = q / 11, px = x + (t - x) * f * f, y = 100 + (h - 100) * f; leaf(px, y, r.range(6, 9), 2.6, r() * 6.28, tone(q % (autumn ? 3 : 6) ? (autumn ? 88 : 104) : autumn ? 8 : 20, 42, 34)); if (r() < .16) { g.fillStyle = '#39487e'; g.beginPath(); g.arc(px + 3, y + 3, 2, 0, 7); g.fill() } } } })
   cell('rock', () => { g.fillStyle = '#77756e'; g.fillRect(0, 0, 100, 100); for (let q = 0; q < 900; q++) { g.fillStyle = `hsl(40 6% ${r.range(26, 58)}%)`; g.fillRect(r() * 100, r() * 100, r.range(.6, 3), r.range(.6, 2)) } for (let q = 0; q < 1500; q++) { const y = 100 * r() ** 2; g.fillStyle = tone(84, 45, 18 + r() * 24); g.fillRect(r() * 100, y * .62, r.range(1, 3.4), r.range(1, 2.6)) } })
   cell('reed', () => { for (let q = 0; q < 26; q++) { const x = r.range(12, 88), t = x + r.range(-14, 14), h = r.range(4, 44); stroke(tone(q % 4 ? 78 : 46, 34, 40), 1.6, x, 100, x, 50, t, h); if (q % 5 === 0) stroke('#4a2f1c', 4, t, h, t, h + 12) } })
+  // (a Scots pine's bark high up: thin, orange, flaking)
+  cell('flake', () => { g.fillStyle = '#b8703f'; g.fillRect(0, 0, 100, 100); for (let q = 0; q < 420; q++) { g.fillStyle = `hsl(${r.range(16, 28)} ${r.range(38, 58)}% ${r.range(34, 56)}%)`; g.beginPath(); g.ellipse(r() * 100, r() * 100, r.range(1.5, 6), r.range(1, 3.4), r.range(-.5, .5), 0, 7); g.fill() } })
   cell('wood', () => { g.fillStyle = '#5d4a37'; g.fillRect(0, 0, 100, 100); for (let q = 0; q < 220; q++) { g.fillStyle = `hsl(28 22% ${r.range(12, 40)}%)`; g.fillRect(r() * 100, r() * 100, r.range(.5, 1.6), r.range(6, 34)) } for (let q = 0; q < 500; q++) { g.fillStyle = tone(82, 44, 18 + r() * 20); g.fillRect(r() * 100, r() * 100, r.range(1, 3), r.range(1, 3)) } })
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.generateMipmaps = true
   return t
@@ -65,6 +67,26 @@ function conifer(kind, rough) {
   }
   return s.done()
 }
+// a Scots pine as it grows by the sea: a bare, crooked stem, grey below and orange above, dead twigs on it, and a few heavy
+// boughs that carry the needles in clouds
+function scots(rough) {
+  const s = new Shape(), r = rng(23), H = 13, T = t => [Math.sin(t * 2.3) * .55, H * t, Math.sin(t * 1.6 + .8) * .4 - .29], cuts = rough ? [0, .4, .95] : [0, .14, .28, .42, .56, .7, .84, .97]
+  for (let i = 1; i < cuts.length; i++) s.tube(T(cuts[i - 1]), T(cuts[i]), .21 * (1 - cuts[i - 1] * .8), .21 * (1 - cuts[i] * .8), cuts[i] > .41 ? 'flake' : 'wood', rough ? 4 : 8, cuts[i] > .41 ? -.8 : -.75)
+  if (!rough) for (let k = 0; k < 7; k++) { const p = T(.26 + k * .045), a = k * 2.4; s.tube(p, [p[0] + Math.cos(a) * .9, p[1] - .12, p[2] + Math.sin(a) * .9], .022, .008, 'wood', 3, -.6) }
+  const boughs = rough ? 9 : 13
+  for (let k = 0; k < boughs; k++) {
+    const t = .5 + (k / (boughs - 1)) ** .85 * .48, a = k * 2.4 + r() * .7, p = T(t), l = (k === boughs - 1 ? .2 : 2.7 * Math.sqrt(1.1 - t) + .35) * r.range(.75, 1.2), e = [p[0] + Math.cos(a) * l, p[1] + l * r.range(.12, .45), p[2] + Math.sin(a) * l]
+    if (!rough) s.tube(p, e, .055 * (1.3 - t * .7), .02, 'flake', 4, -.75)
+    const cards = rough ? 3 : 9, w0 = (rough ? 2.7 : 1.45) * (1.15 - t * .25)
+    for (let q = 0; q < cards; q++) {
+      const u = rough ? .8 : r.range(.55, 1.12), o = rough ? .35 : .75, x = p[0] + (e[0] - p[0]) * u + r.range(-o, o), y = p[1] + (e[1] - p[1]) * u + r.range(-.2, .4), z = p[2] + (e[2] - p[2]) * u + r.range(-o, o), w = w0 * r.range(.8, 1.2), b = r() * 6.283, c = Math.cos(b) * w / 2, d = Math.sin(b) * w / 2
+      // (some lie, some stand, so a cloud is thick from the side and from below)
+      const lie = q % 3 ? r.range(.3, .55) : .95, up = w * .5 * Math.sqrt(1 - lie * lie), ox = -Math.sin(b) * w / 2 * lie, oz = Math.cos(b) * w / 2 * lie
+      s.quad('pine', [[x - c - ox, y - up, z - d - oz], [x + c - ox, y - up, z + d - oz], [x + c + ox, y + up, z + d + oz], [x - c + ox, y + up, z - d + oz]], [Math.cos(a) * .4, .85, Math.sin(a) * .4], [.5, .7, .8, .6])
+    }
+  }
+  return s.done()
+}
 function birch(rough) {
   const s = new Shape(), r = rng(7), H = 12
   s.trunk(.15, .03, H * .95, 'bark', rough ? 4 : 7, 1, rough ? 1 : 6)
@@ -94,14 +116,16 @@ const cross = (cell, w, h, n = 3, lean = 0) => { const s = new Shape(); for (let
 function bush() { const s = new Shape(), r = rng(12); for (let k = 0; k < 13; k++) { const a = k * 2.4, d = .75 * Math.sqrt(r()), x = Math.cos(a) * d, z = Math.sin(a) * d, y = r.range(.3, 1.15), w = 1.05, c = Math.cos(a * 1.7) * w / 2, e = Math.sin(a * 1.7) * w / 2; s.quad('birch', [[x - c, y - .5, z - e], [x + c, y - .5, z + e], [x + c, y + .5, z + e], [x - c, y + .5, z - e]], [x, .8, z], [.3, .3, .6, .6]) } return s.done() }
 function wall(hang) { const s = new Shape(); if (hang) s.quad('ivy', [[-.45, -1.5, .04], [.45, -1.5, .04], [.45, .05, .02], [-.45, .05, .02]], [0, .4, .9], [1, 1, 0, 0]); else { s.quad('ivy', [[-.6, -.6, .03], [.6, -.6, .09], [.6, .6, .03], [-.6, .6, .09]], [0, .35, .93], [.15, .15, .15, .15]); s.quad('ivy', [[-.4, -.42, .16], [.42, -.4, .1], [.4, .42, .16], [-.42, .4, .2]], [.2, .5, .8], [.3, .3, .3, .3]) } return s.done() }
 
-export function buildPlants(air, plants, { low = false } = {}) {
-  const group = new THREE.Group(), pic = paintLeaves(low ? 128 : 256), { u, leafLight, hazeV, noise } = air
-  const m = air.material(THREE.DoubleSide), at = attribute('iAt', 'vec4'), how = attribute('iHow', 'vec2'), sw = attribute('sway', 'float'), give = sw.max(0)
+// plants: [{ kind, x, y, z, s, a, sun }] (sun: how much of it reaches there, for an air that asks); autumn: the birches
+// yellow, the bracken brown; shadows: the near trees cast them
+export function buildPlants(air, plants, { low = false, autumn = false, shadows = false } = {}) {
+  const group = new THREE.Group(), pic = paintLeaves(low ? 128 : 256, autumn), { u, leafLight, hazeV, noise } = air
+  const m = air.material(THREE.DoubleSide), at = attribute('iAt', 'vec4'), how = attribute('iHow', 'vec3'), sw = attribute('sway', 'float'), give = sw.max(0)
   const big = positionGeometry.mul(at.w), blow = sin(u.time.mul(1.3).add(at.x.mul(.21)).add(at.z.mul(.17)).add(big.y.mul(.25))).mul(.6).add(sin(u.time.mul(3.7).add(at.x).add(big.x.mul(1.4))).mul(.25)).mul(give).mul(.055).mul(at.w.min(1.4)), w1 = turned(big, how.x).add(at.xyz).add(vec3(blow, blow.mul(.2), blow.mul(-.7)))
   m.positionNode = w1
   // (lit at the corners, not in every pixel: in the deep forest a pixel is a dozen leaves behind one another)
   const n1 = turned(attribute('normal', 'vec3'), how.x), grit = texture(noise, w1.xz.mul(.05)).level(0).x.add(.5), trunk1 = smoothstep(-.001, -.01, sw)
-  const E = varying(leafLight({ p: w1, n: normalize(n1) })), air1 = varying(hazeV(w1)), trunk = varying(trunk1), l = varying(w1.distance(cameraPosition)), tone = varying(mix(how.y.mul(.4).add(.32).mul(grit), sw.negate(), trunk1))
+  const E = varying(leafLight({ p: w1, n: normalize(n1), sun: how.z.mul(mix(float(.45), 1, smoothstep(1, 9, big.y))) })), air1 = varying(hazeV(w1)), trunk = varying(trunk1), l = varying(w1.distance(cameraPosition)), tone = varying(mix(how.y.mul(.4).add(.32).mul(grit), sw.negate(), trunk1))
   const snow = varying(u.winter.mul(smoothstep(.35, .8, n1.y.add(texture(noise, w1.xz.mul(.7)).level(0).x.sub(.5)))).mul(trunk1.oneMinus()).mul(.6))
   m.colorNode = Fn(() => {
     const t = texture(pic, uv())
@@ -109,19 +133,19 @@ export function buildPlants(air, plants, { low = false } = {}) {
     If(t.a.lessThan(mix(float(.5), float(.28), smoothstep(8, 60, l)).add(smoothstep(2.1, .7, l).mul(trunk.oneMinus()).mul(.6))), () => { Discard() })
     return vec4(mix(air1.rgb, mix(t.rgb.mul(tone), vec3(.62, .67, .74), snow).mul(E), air1.w), 1)
   })()
-  const SHAPES = { spruce: [conifer('spruce'), conifer('spruce', true)], pine: [conifer('pine'), conifer('pine', true)], birch: [birch(), birch(true)], bush: [bush()], fern: [cross('fern', .8, .95, 5, .55)], grass: [cross('grass', 1.25, .6, 3, .2)], fireweed: [cross('fireweed', .75, 1.5, 2)], ivy: [wall()], hang: [wall(true)],
+  const SHAPES = { spruce: [conifer('spruce'), conifer('spruce', true)], pine: [conifer('pine'), conifer('pine', true)], birch: [birch(), birch(true)], scots: [scots(), scots(true)], bush: [bush()], fern: [cross('fern', .8, .95, 5, .55)], grass: [cross('grass', 1.25, .6, 3, .2)], fireweed: [cross('fireweed', .75, 1.5, 2)], ivy: [wall()], hang: [wall(true)],
     linden: [linden(), linden(true)], berry: [cross('berry', .85, .42, 4, .22)], reed: [cross('reed', 1.1, 1.7, 3, .12)], moss: [lumps([[.75, .16, 'moss', .22, 10, 3]], 4)], rock: [lumps([[1, .85, 'rock', .16, 10, 5]], 8)], log: [log()], stump: [stump()], snag: [snag()] }
   // how far each is seen, and where a tree gets rough
-  const FAR = { spruce: 900, pine: 900, birch: 900, bush: 190, fern: 85, grass: 62, fireweed: 120, ivy: 230, hang: 170, linden: 900, berry: 60, reed: 130, moss: 75, rock: 260, log: 200, stump: 90, snag: 500 }, NEAR = low ? 26 : 60, SQ = 48, k0 = low ? .6 : 1
+  const FAR = { spruce: 900, pine: 900, birch: 900, scots: 900, bush: 190, fern: 85, grass: 62, fireweed: 120, ivy: 230, hang: 170, linden: 900, berry: 60, reed: 130, moss: 75, rock: 260, log: 200, stump: 90, snag: 500 }, NEAR = low ? 26 : 60, SQ = 48, k0 = low ? .6 : 1
   const cells = new Map(), r = rng(55)
   for (const q of plants) { const k = `${q.kind}|${Math.floor(q.x / SQ)}|${Math.floor(q.z / SQ)}`; let c = cells.get(k); if (!c) cells.set(k, c = []); c.push(q) }
   const list = []
   for (const [key, c] of cells) {
-    const kind = key.split('|')[0], A = new Float32Array(c.length * 4), B = new Float32Array(c.length * 2), box = new THREE.Box3(), v = new THREE.Vector3()
-    c.forEach((q, i) => { A.set([q.x, q.y, q.z, q.s], i * 4); B.set([q.a ?? r() * 6.283, r()], i * 2); box.expandByPoint(v.set(q.x, q.y, q.z)) })
+    const kind = key.split('|')[0], A = new Float32Array(c.length * 4), B = new Float32Array(c.length * 3), box = new THREE.Box3(), v = new THREE.Vector3()
+    c.forEach((q, i) => { A.set([q.x, q.y, q.z, q.s], i * 4); B.set([q.a ?? r() * 6.283, r(), q.sun ?? 1], i * 3); box.expandByPoint(v.set(q.x, q.y, q.z)) })
     const ball = box.getBoundingSphere(new THREE.Sphere()), tree = SHAPES[kind].length > 1; ball.radius += tree ? 18 : 3; if (tree) ball.center.y += 6
-    const attrs = { iAt: new THREE.InstancedBufferAttribute(A, 4), iHow: new THREE.InstancedBufferAttribute(B, 2) }
-    const mesh = SHAPES[kind].map(shape => { const g = many(shape, c.length, {}, ball); g.setAttribute('iAt', attrs.iAt); g.setAttribute('iHow', attrs.iHow); const q = new THREE.Mesh(g, m); q.matrixAutoUpdate = false; group.add(q); return q })
+    const attrs = { iAt: new THREE.InstancedBufferAttribute(A, 4), iHow: new THREE.InstancedBufferAttribute(B, 3) }
+    const mesh = SHAPES[kind].map(shape => { const g = many(shape, c.length, {}, ball); g.setAttribute('iAt', attrs.iAt); g.setAttribute('iHow', attrs.iHow); const q = new THREE.Mesh(g, m); q.matrixAutoUpdate = false; q.castShadow = shadows && tree; group.add(q); return q })
     list.push({ mesh, ball, far: FAR[kind] * (tree ? 1 : k0), winter: kind === 'fireweed' || kind === 'fern' || kind === 'grass' || kind === 'berry' })
   }
   return {

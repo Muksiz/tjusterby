@@ -32,6 +32,25 @@ export function createEnv(site, ground) {
   }
   for (const l of site.ladders) file('ladders', l, l.x - 2.4, l.x + 2.4, l.z - 2.4, l.z + 2.4)
 
+  // a circle at o moved out of one solid; true if it was in it
+  const out = { x: 0, z: 0 }
+  function clear(s, o, r) {
+    let dx, dz, reach = r
+    if (s.ax !== undefined) {
+      const ex = s.bx - s.ax, ez = s.bz - s.az, t = clamp(((o.x - s.ax) * ex + (o.z - s.az) * ez) / (ex * ex + ez * ez || 1), 0, 1)
+      dx = o.x - s.ax - ex * t; dz = o.z - s.az - ez * t; reach += s.r
+    } else if (s.r) { dx = o.x - s.x; dz = o.z - s.z; reach += s.r } else {
+      const lx = o.x - s.x, lz = o.z - s.z
+      dx = lx - clamp(lx, -s.hw, s.hw); dz = lz - clamp(lz, -s.hd, s.hd)
+      if (!dx && !dz) { if (s.hw - Math.abs(lx) < s.hd - Math.abs(lz)) o.x = s.x + Math.sign(lx || 1) * (s.hw + r); else o.z = s.z + Math.sign(lz || 1) * (s.hd + r); return true }
+    }
+    const d2 = dx * dx + dz * dz
+    if (d2 >= reach * reach) return false
+    const d = Math.sqrt(d2) || 1e-6
+    o.x += dx / d * (reach - d); o.z += dz / d * (reach - d)
+    return true
+  }
+
   const env = {
     site, ground, cellAt,
     // the floor underfoot for somebody whose feet are at y: the highest they can step up to, or -Infinity where something
@@ -58,19 +77,23 @@ export function createEnv(site, ground) {
         let moved = false
         for (const s of c.solids) {
           if (s.y1 <= y + BODY.step || s.y0 >= y + BODY.head) continue
-          let dx, dz, reach = r
-          if (s.ax !== undefined) {
-            const ex = s.bx - s.ax, ez = s.bz - s.az, t = clamp(((x - s.ax) * ex + (z - s.az) * ez) / (ex * ex + ez * ez || 1), 0, 1)
-            dx = x - s.ax - ex * t; dz = z - s.az - ez * t; reach += s.r
-          } else if (s.r) { dx = x - s.x; dz = z - s.z; reach += s.r } else {
-            const lx = x - s.x, lz = z - s.z, qx = clamp(lx, -s.hw, s.hw), qz = clamp(lz, -s.hd, s.hd)
-            dx = lx - qx; dz = lz - qz
-            if (!dx && !dz) { const px = s.hw - Math.abs(lx), pz = s.hd - Math.abs(lz); if (px < pz) x = s.x + Math.sign(lx || 1) * (s.hw + r); else z = s.z + Math.sign(lz || 1) * (s.hd + r); moved = true; continue }
-          }
-          const d2 = dx * dx + dz * dz
-          if (d2 >= reach * reach) continue
-          const d = Math.sqrt(d2) || 1e-6
-          x += dx / d * (reach - d); z += dz / d * (reach - d); moved = true
+          out.x = x; out.z = z
+          if (clear(s, out, r)) { x = out.x; z = out.z; moved = true }
+        }
+        if (!moved) break
+      }
+      o.x = x; o.z = z
+      return o
+    },
+    // the same for something wider than a walker (a car): looks in every cell it touches, at what stands between lo and hi
+    pushWide(x, z, lo, hi, o, r) {
+      const m = Math.max(0, r - R)
+      for (let pass = 0; pass < 3; pass++) {
+        let moved = false
+        const i1 = Math.floor((x + m) / CELL), j1 = Math.floor((z + m) / CELL)
+        for (let i = Math.floor((x - m) / CELL); i <= i1; i++) for (let j = Math.floor((z - m) / CELL); j <= j1; j++) {
+          const c = cells.get(key(i + 2048, j + 2048))
+          if (c) for (const s of c.solids) if (s.y1 > lo && s.y0 < hi) { out.x = x; out.z = z; if (clear(s, out, r)) { x = out.x; z = out.z; moved = true } }
         }
         if (!moved) break
       }

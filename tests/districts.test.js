@@ -7,7 +7,7 @@ import { HOME_STYLES } from '../src/assets/buildings/homeStyles.js'
 import { houseList } from '../src/world/board.js'
 import { KIND, KINDS, laneList } from '../src/world/lanes.js'
 import { TYPES } from '../src/world/roadgraph.js'
-import { groundOf, DIRT_SITES } from '../scripts/rehouse.js'
+import { groundOf, homeFacts, DIRT_SITES } from '../scripts/rehouse.js'
 import { mainMap, mainRoutes, restoreMap } from './mainmap.js'
 import { TIPS, HAULS, SNOW_TIPS, SNOW_PILES, GRAVEL_PITS } from '../src/world/land.js'
 
@@ -77,7 +77,7 @@ describe('the built map', () => {
     }
   }, 60000)
   const houses = houseList(read('houses.json'))
-  const lines = { lanes: laneList(read('lanes.json')), roads: Object.values(read('roads.json').segs).map(s => ({ pts: s.pts.map(p => [p[0], p[1]]), half: TYPES[s.type].w / 2 })), ground: groundOf('public/map/main') }
+  const lines = { lanes: laneList(read('lanes.json')), roads: Object.values(read('roads.json').segs).map(s => ({ pts: s.pts.map(p => [p[0], p[1]]), half: TYPES[s.type].w / 2 })), ground: groundOf('public/map/main'), facts: homeFacts() }
   const streets = streetsOf(houses.filter(h => !keepsOwn(h)), lines)
   test('is dressed by its districts', () => {
     const key = h => [styleOf(h), h.x, h.z, h.w, h.d, h.wall, h.roof]
@@ -108,6 +108,6 @@ describe('the built map', () => {
     expect(mean(s => most(s.plots.map(styleOf)) / s.plots.length)).toBeGreaterThan(.45)
     expect(mean(s => new Set(s.plots.map(h => h.wall)).size)).toBeLessThan(4.5)
     expect(mean(s => new Set(s.plots.map(h => h.roof)).size)).toBeLessThan(3)
-    for (const s of long) { const look = streetLook(s); expect(look.walls.length).toBeLessThanOrEqual(4); expect(look.roofs.length).toBeLessThanOrEqual(2) }
+    for (const s of long) { const look = streetLook(s, lines.facts); expect(look.walls.length).toBeLessThanOrEqual(4); expect(look.roofs.length).toBeLessThanOrEqual(2) }
   })
 })

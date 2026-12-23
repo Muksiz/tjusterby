@@ -3,8 +3,10 @@
 // them) and the walkable parts plain lists (oilwalk.js walks them). No DOM, no three.js. 1 unit = 1 metre, y up.
 
 // ---------- paint ----------
-// keep: stays as it is where the rest has rusted. c: its colour; gloss: how sharp its shine; rust 0..1; glow 0..1 (it shines by itself); room: lit as the inside of a house
-export const paint = (c, gloss = .35, { rust = 0, glow = 0, room = 0, keep = false } = {}) => ({ keep, r: c >> 16 & 255, g: c >> 8 & 255, b: c & 255, gloss: gloss * 255 | 0, rust: rust * 255 | 0, glow: glow * 255 | 0, room: room * 255 | 0 })
+// keep: stays as it is where the rest has rusted. c: its colour; gloss: how sharp its shine; rust 0..1; glow 0..1 (it shines by itself); room: lit as the inside of a house;
+// tex: what it is made of, indoors (assets/oil/air.js draws it)
+export const TEX = { plank: 1, plankz: 2, carpet: 3, ceiling: 4, wood: 5, terrazzo: 6, plaster: 7, tile: 8, fabric: 9, concrete: 10, raised: 11, slats: 12, brushed: 13, leather: 14 }
+export const paint = (c, gloss = .35, { rust = 0, glow = 0, room = 0, keep = false, tex = null } = {}) => ({ keep, tex: tex ? TEX[tex] * 10 : 255, r: c >> 16 & 255, g: c >> 8 & 255, b: c & 255, gloss: gloss * 255 | 0, rust: rust * 255 | 0, glow: glow * 255 | 0, room: room * 255 | 0 })
 export const PAINT = {
   steel: paint(0x8b9296, .45), dark: paint(0x4c5255, .4), red: paint(0x9c3527, .35), alu: paint(0xc6cbcb, .75), alu2: paint(0xaab1b1, .7),
   white: paint(0xe4e2d8, .5), cream: paint(0xd6cfb8, .45), green: paint(0xa3b79a, .5), green2: paint(0x7f9a80, .5), yellow: paint(0xe2b526, .45), rail: paint(0xd9a91f, .4),
@@ -32,7 +34,7 @@ export class Buf {
     this.pos[a] = x; this.pos[a + 1] = this.lift ? y + this.lift.f(x, z) : y; this.pos[a + 2] = z
     this.nrm[b] = nx * 127; this.nrm[b + 1] = ny * 127; this.nrm[b + 2] = nz * 127
     this.col[b] = p.r; this.col[b + 1] = p.g; this.col[b + 2] = p.b; this.col[b + 3] = p.gloss
-    this.aux[b] = p.glow; this.aux[b + 1] = p.rust; this.aux[b + 2] = p.room; this.aux[b + 3] = 255
+    this.aux[b] = p.glow; this.aux[b + 1] = p.rust; this.aux[b + 2] = p.room; this.aux[b + 3] = p.tex ?? 255
     return i
   }
   // (the way round that faces where its corners' normals point)
@@ -45,6 +47,25 @@ export class Buf {
   }
   q(a, b, c, d) { this.t(a, b, c); this.t(a, c, d) }
 }
+// the corners of a box with rounded edges: v(x, y, z, nx, ny, nz) makes one, q(a, b, c, d) joins four. r: how round, n: in
+// how many steps, puff: how much its faces swell (a cushion)
+export function roundBox(w, h, d, r, n, puff, v, q) {
+  const H = [w / 2, h / 2, d / 2]; r = Math.min(r, ...H)
+  // (a face's lines: its middle, and round each edge as far as the next face's own, 45 degrees)
+  const steps = i => { const o = [], t = k => Math.tan(k / n * Math.PI / 4); for (let k = n; k >= 0; k--) o.push([-(H[i] - r), -t(k)]); if (puff) o.push([0, 0]); for (let k = 0; k <= n; k++) o.push([H[i] - r, t(k)]); return o }
+  for (let a = 0; a < 3; a++) for (const s of [-1, 1]) {
+    const b = (a + 1) % 3, c = (a + 2) % 3, U = steps(b), V = steps(c), grid = U.map(([cu, au]) => V.map(([cv, av]) => {
+      const l = Math.hypot(1, au, av), N = [0, 0, 0], P = [0, 0, 0]
+      N[a] = s / l; N[b] = au / l; N[c] = av / l
+      const e = puff ? puff * (1 - Math.min(1, (cu / Math.max(1e-6, H[b] - r)) ** 2)) * (1 - Math.min(1, (cv / Math.max(1e-6, H[c] - r)) ** 2)) : 0
+      P[a] = s * (H[a] - r + e) + N[a] * r; P[b] = cu + N[b] * r; P[c] = cv + N[c] * r
+      return v(P[0], P[1], P[2], N[0], N[1], N[2])
+    }))
+    for (let i = 0; i + 1 < U.length; i++) for (let j = 0; j + 1 < V.length; j++) q(grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1])
+  }
+}
+// a thing made once and set down many times, at any angle (S.stamp): fn(site) builds it round the origin
+export function createModel(fn) { const s = createSite(); s.chunk('m'); fn(s); const c = s.chunks.get('m'); return { main: c.main, fine: c.fine, softs: c.softs, solids: s.solids } }
 
 const TAU = Math.PI * 2
 // how high a step up is taken as a stair rather than a ledge, and the walker's own size: oilwalk.js
@@ -68,7 +89,8 @@ export function createSite({ lift = null } = {}) {
   const S = {
     chunks, decks, ramps, helixes, solids, ladders, lamps, steams, spots, signs, flames, plants, fans, olds, panes, screens, people,
     // (near: all of it is drawn only from within so many metres: what is inside a house)
-    chunk(name, { near = 0 } = {}) { ch = chunks.get(name); if (!ch) chunks.set(name, ch = { name, near, main: new Buf(L), fine: new Buf(L), grate: new Buf(L) }); return S },
+    // room: the storey of a house it is in ({ x, z, w, d, y, stairs: [x, z] }): from another storey of it none of it is drawn
+    chunk(name, { near = 0, room = null } = {}) { ch = chunks.get(name); if (!ch) chunks.set(name, ch = { name, near, room, main: new Buf(L), fine: new Buf(L), grate: new Buf(L), softs: [] }); return S },
     // what the edges and brackets of floors are painted in
     trim(p = PAINT.steel) { trim = p; return S },
     // a railing or gallery that passes (x, z) in the world, at y, is left open there: where a bridge will come in
@@ -108,6 +130,42 @@ export function createSite({ lift = null } = {}) {
       if (y0 > .3) face(0, -1, 0, [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1])
       if (solid) S.wall(x, z, w, d, y, y + h)
       return S
+    },
+    // the same with rounded edges: r how round, puff how much its faces swell; lean: tipped back about its bottom, along x
+    rbox(x, y, z, w, h, d, r, p, { n = 2, puff = 0, lean = 0, turn = 0, fine = false, solid = false } = {}) {
+      const b = fine ? ch.fine : ch.main, c = P(p), cs = Math.cos(lean), sn = Math.sin(lean), ct = Math.cos(turn), st = Math.sin(turn)
+      roundBox(w, h, d, r, n, puff, (a, e, f, na, ne, nf) => { e += h / 2; const u = a * cs - e * sn, v = a * sn + e * cs, nu = na * cs - ne * sn, nv = na * sn + ne * cs, lx = x + u * ct + f * st, lz = z - u * st + f * ct, nx = nu * ct + nf * st, nz = -nu * st + nf * ct; return b.v(X(lx, lz), y + oy + v, Z(lx, lz), DX(nx, nz), nv, DZ(nx, nz), c) }, (i, j, k, l) => b.q(i, j, k, l))
+      if (solid) S.wall(x, z, w, d, y, y + h)
+      return S
+    },
+    // a model (createModel) set down at (x, y, z), turned a (any angle), k times its size. solid: with what one bumps into
+    stamp(model, x, y, z, a = 0, { k = 1, solid = true, tint = null } = {}) {
+      const c = Math.cos(a), s = Math.sin(a), put = (lx, lz) => [x + (lx * c + lz * s) * k, z + (lz * c - lx * s) * k]
+      for (const w of ['main', 'fine']) {
+        const m = model[w], b = ch[w], o = b.n, p = { r: 0, g: 0, b: 0, gloss: 0, glow: 0, rust: 0, room: 0, tex: 255 }
+        for (let i = 0; i < m.n; i++) {
+          const [lx, lz] = put(m.pos[i * 3], m.pos[i * 3 + 2]), nx = m.nrm[i * 4] / 127, nz = m.nrm[i * 4 + 2] / 127, wx = nx * c + nz * s, wz = nz * c - nx * s
+          p.r = m.col[i * 4]; p.g = m.col[i * 4 + 1]; p.b = m.col[i * 4 + 2]; p.gloss = m.col[i * 4 + 3]; p.glow = m.aux[i * 4]; p.rust = m.aux[i * 4 + 1]; p.room = m.aux[i * 4 + 2]; p.tex = m.aux[i * 4 + 3]
+          // (what is painted pure magenta in the model takes the tint)
+          if (tint && p.r === 255 && p.g === 0 && p.b === 255) { p.r = tint.r; p.g = tint.g; p.b = tint.b }
+          b.v(X(lx, lz), y + oy + m.pos[i * 3 + 1] * k, Z(lx, lz), DX(wx, wz), m.nrm[i * 4 + 1] / 127, DZ(wx, wz), p)
+        }
+        for (let i = 0; i < m.m; i += 3) b.t(o + m.idx[i], o + m.idx[i + 1], o + m.idx[i + 2])
+      }
+      for (const q2 of model.softs) ch.softs.push({ ...q2, at: q2.at.map(([lx, ly, lz]) => { const [px, pz] = put(lx, lz); return [X(px, pz), y + oy + ly * k + up(X(px, pz), Z(px, pz)), Z(px, pz)] }) })
+      if (solid) for (const o of model.solids) { const [px, pz] = put(o.x ?? 0, o.z ?? 0); if (o.r) S.post(px, pz, o.r * k, y + o.y0 * k, y + o.y1 * k); else if (o.hw) { const t = Math.abs(c) * o.hw + Math.abs(s) * o.hd, e = Math.abs(s) * o.hw + Math.abs(c) * o.hd; S.wall(px, pz, t * 2 * k, e * 2 * k, y + o.y0 * k, y + o.y1 * k) } }
+      return S
+    },
+    // the soft dark there is under a table or where a wall meets the floor (light: a pool of light instead): a patch w by d
+    // on a floor at y, its edges fading over r. k: how dark
+    soft(x, y, z, w, d, { k = .5, r = .25, light = 0, down = false } = {}) {
+      const c = (a, e) => { const lx = x + a * w / 2, lz = z + e * d / 2, wx = X(lx, lz), wz = Z(lx, lz); return [wx, y + oy + up(wx, wz) + (down ? -.006 : .006), wz] }
+      ch.softs.push({ at: [c(-1, -1), c(1, -1), c(1, 1), c(-1, 1)], w, d, r, k, light }); return S
+    },
+    // the same up a wall: from (x0, z0) to (x1, z1), dark at height y and faded out h over it (h under 0: under it)
+    fade(x0, z0, x1, z1, y, h, k = .35) {
+      const c = (x, z, e) => { const wx = X(x, z), wz = Z(x, z); return [wx, y + oy + e + up(wx, wz), wz] }
+      ch.softs.push({ at: [c(x0, z0, 0), c(x1, z1, 0), c(x1, z1, h), c(x0, z0, h)], w: 1, d: 1, r: -1, k, light: 0 }); return S
     },
     // a bar of w by h between two points, open at its ends
     bar(x0, y0, z0, x1, y1, z1, w, p, { h = w, fine = false } = {}) {
@@ -178,6 +236,20 @@ export function createSite({ lift = null } = {}) {
         for (let s = 0; s <= seg; s++) { const q2 = s / seg * TAU, u = Math.cos(q2), w = Math.sin(q2), n = [0, 1, 2].map(j => N[j] * u + B[j] * w); ring.push(b.v(line[i][0] + n[0] * r, line[i][1] + n[1] * r, line[i][2] + n[2] * r, n[0], n[1], n[2], c)) }
         if (last) for (let s = 0; s < seg; s++) b.q(last[s], last[s + 1], ring[s + 1], ring[s])
         last = ring
+      }
+      return S
+    },
+    // a leaf from its foot at (x, y, z): the way it points (a, as an angle in x and z), how steeply up it goes (e), its length
+    // and breadth and how much it hangs; both its sides are drawn
+    leaf(x, y, z, a, e, l, w, p, { droop = .5, fine = false } = {}) {
+      const b = fine ? ch.fine : ch.main, c = P(p), ca = Math.cos(a), sa = Math.sin(a), rows = [[0, .1], [.38, 1], [.75, .7], [1, 0]]
+      let px = 0, py = 0, was = null, ang = e, t0 = 0
+      for (const [t, k] of rows) {
+        const d = (t - t0) * l; ang = e - droop * t * 1.6; px += Math.cos(ang) * d; py += Math.sin(ang) * d; t0 = t
+        const lx = x + ca * px, lz = z + sa * px, u = -Math.sin(ang), n = [u * ca, Math.cos(ang), u * sa], h = k * w / 2, row = []
+        for (const s of [1, -1]) for (const q2 of [-1, 1]) { const wx = lx - sa * h * q2, wz = lz + ca * h * q2; row.push(b.v(X(wx, wz), y + oy + py, Z(wx, wz), DX(n[0], n[2]) * s, n[1] * s, DZ(n[0], n[2]) * s, c)) }
+        if (was) { b.q(was[0], was[1], row[1], row[0]); b.q(was[2], was[3], row[3], row[2]) }
+        was = row
       }
       return S
     },

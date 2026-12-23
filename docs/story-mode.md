@@ -22,10 +22,34 @@ The game is to stop being mainly an idle clicker. The story is built on a page o
 - **The map.** Drag, wheel, pinch, arrows, + and −. Four regions: *Tjusterby och Sköldvik* (open from the start: everything west of Borgå and Emsalö), *Borgå*, *Emsalö* and *Östra skärgården*. Nothing opens the other three yet.
 - **Tjusterby Tycoon** is the real game, with a save of its own for the story. It keeps earning while other tabs are open or the player walks about the house, and is closed (saved) during a mission.
 - **The first mission**, from the gate to the lecture hall, up to the undecided ending.
+- **The cabin on Emsalö** (mission 3), the place only: no mission, and no way there in the story yet. See [Det som blir kvar](#det-som-blir-kvar).
 
 Not built: driving there (a fade instead), missions opening regions or vehicles, and the map in sync with Tjusterby Tycoon.
 
+## Det som blir kvar
+
+Only the place is built. Open it at `/story.html?dev&place=emsalo`, or look round with `bun scripts/look.js stuga --in emsalo`.
+
+- **The house.** A red log house by the sea, on an autumn evening with the lamps lit and fires burning. Downstairs: hall, corridor, kitchen with a pantry, the big room (open to the roof, with the fireplace), study, bedroom, bathroom and a glazed veranda. Upstairs: a loft for sewing and weaving, the children's room and the attic.
+- **The yard.** Porch and terrace, sauna, woodshed, outhouse, greenhouse and beds, well, swing, hammock, fire pit, beehives, clothes line, the car, and down by the shore a jetty, boats and a boathouse. One bumps into the trees.
+- **The view.** The cabin stands on Emsalö's real west shore. Behind it is a Finnish autumn wood, with moss, blueberry, bracken and windfalls under pines, spruces and yellow birches, and the road goes off through it. In front are skerries in the strait and, across it, Sköldvik: the refinery's stacks and its two flares, mirrored in the water at night. The place of the first mission is in sight from the third.
+- **The things.** Some 3,500 of them, of more than 150 small kinds, meant to be looked at close up. It is comfy, not sad: somebody lived here and has just gone out. The study's typewriter, tape recorder and pinboard leave room for the relative to have a story.
+
+Not decided: who the relative was, and what the player does with the things.
+
 ## Välkommen till familjen
+
+### New direction (not built yet)
+
+The first level as built does not play well, and its premise (happy workers, and nobody ever quits) is to be dropped. The new direction:
+
+- The editor mails the player about the real 1975 arsenic scandal ([Vuoden 1975 arsenikkiskandaali](https://fi.wikipedia.org/wiki/Vuoden_1975_arsenikkiskandaali)): arsenic waste loaded at Sköldvik on the tanker Enskeri, to be sunk at sea.
+- She has heard from a whistleblower at Näste that they are doing it again, this time loading onto Eagle S.
+- The player goes to Sköldvik to snoop and find out.
+- The way in is a pretty big hole in the fence at the old corner. By day, workers stand outside it smoking, and the player cannot walk through them. The player gets in at night.
+- Finding the way inside, without arrows or markers (ideas, not decided). Suggested together: Eagle S's lights and cranes above the tanks as a compass, drums clanging louder the closer one gets, and a forklift's orange beacon to follow at a distance, past the storage hall where the drums come from. Others: the whistleblower's chalk crosses on the pipes, spilled powder and tyre tracks towards the jetty, a hand-drawn map left just inside the hole.
+
+The 1975 events are real; the new plot is invented, and the game calls the company Näste. The rest of this section describes the level as it is built now.
 
 **The idea.** Nobody has resigned from Näste since 1965. Company onboarding and a cult use the same words, so nothing anyone says is ever clearly one or the other. Everybody is kind. Nobody chases, threatens or touches the player; the dread is that they have all been expecting you. (*Näste* also means nest.)
 

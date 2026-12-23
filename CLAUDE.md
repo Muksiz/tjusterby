@@ -149,6 +149,8 @@ bun scripts/junctionplot.js K196 [radius] [out.svg]   # SVG plot of a junction; 
 CHROMIUM=<path> node scripts/junctionshot.cjs K66 [--r 30] [--tilt 0] [--out shots] [--port 5173] [--phone]   # clean + debug-overlay pictures of a junction (dev server)
 bun scripts/look.js "Borgå" --stand --heading 200 --time evening   # look round the 3D world: a picture from anywhere (see Tests; --help)
 bun scripts/look.js --in home bed --around 4   # indoors: --in home, simhall or raffinaderi, a spot or room by name; --in map goes out
+bun scripts/look.js --in raffinaderi --ride van:0   # at the wheel of a refinery van (or bike:0)
+bun scripts/look.js stuga --in emsalo   # the story's cabin on Emsalö (rooms and yard by name)
 bun run build                      # production build into dist/
 bun run build:editor               # static asset editor into dist-editor/ (scripts/pack-preview.js adds it as editor/)
 bun run preview                    # serve the build
@@ -164,9 +166,11 @@ bun scripts/moon.js <jpg>          # bake public/moon.webp from NASA's lunar col
 bun scripts/storyview.js                   # bake what the story (story.html) shows of the map into public/story/ (after the map changes; starts look.js's browser)
 bun scripts/rehouse.js                     # lay out the main map's houses and small roads again (no elevation model needed)
 bun scripts/rehouse.js --styles            # dress the existing plots by district and street again (scripts/worldmap/districts.js)
+bun scripts/homefacts.js                   # look up the real homes' age, storeys, walls and roofs again (scripts/worldmap/homefacts.json; downloads about 110 MB once, needs FFmpeg), then rehouse.js --styles
 bun scripts/reramp.js [main]               # rebuild only the motorway's ramps in public/map/<board>/roads.json
 bun scripts/homelight.js [rays]             # bake the home's indirect light into public/home/light.bin (about 1.5 min; after moving walls, windows, lamps or big furniture)
 bun scripts/bathlight.js [rays]             # bake the simhall's light into public/bath/light.bin (96 rays about 2.5 min; after changing its rooms, windows, lamps or big furniture)
+bun scripts/cabinlight.js [rays]            # bake the Emsalö cabin's light into public/cabin/light.bin (64 rays about 2.5 min; after moving its walls, windows, lamps or big furniture)
 CHROMIUM=<path> bun scripts/bathreview.js [view or room...] [--gl] [--low] [--port 5173]   # pictures of the simhall's rooms, measured and laid on sheets in shots/bath (dev server)
 bun scripts/tripedge.js                    # bake Lovisa's edge heights for the E18 from the main map (after worldmap.js lovisa)
 bun scripts/model-import.js <obj> <mtl> --name <n> --length <units>   # Tinkercad model into src/assets/vehicles (its README)

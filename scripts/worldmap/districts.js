@@ -1,11 +1,14 @@
 // What the houses look like, place by place: every district has an era, every street in it a main design and a few
 // paints, and each house mostly follows its street. Only a plot's place, size and family (one-family house or apartment
-// house) are read, never the design it has now, so dressing an already dressed board changes nothing. No IO.
+// house) are read, never the design it has now, so dressing an already dressed board changes nothing. Given what the real
+// homes there are like (realhomes.js), a street leans to the designs of the years they were built, to their storeys and
+// to their walls and roofs. No IO.
 import { rng } from '../../src/world/geo.js'
 import { KIND, KINDS } from '../../src/world/lanes.js'
 import { HOME_STYLES } from '../../src/assets/buildings/homeStyles.js'
 import { OLD_PORVOO_ZONE } from '../../src/world/props.js'
 import { dist, lenOf, lineGrid } from './geom.js'
+import { likeness, mixOf, roofLikeness, wallLikeness } from './realhomes.js'
 
 // The plain red cottage (house.js) is a design like the others here
 const RED = { kind: 'red', w: 7.2, d: 4.9, h: 3.25, walls: [0xffffff], roofs: [0x2f2b2a, 0x3d2622, 0x4a4645] }
@@ -186,26 +189,28 @@ export function streetsOf(plots, { lanes, roads, ground = () => 'meadow' }) {
 }
 
 // A street's look: its era's designs in the street's own order of preference, and its few paints
-export function streetLook(street) {
+// facts: realhomes.js realHomes, if known
+export function streetLook(street, facts = null) {
+  const real = facts?.round(street.plots) ?? null
   const r = draws(street.x, street.z)
   // (a design that fits more of its plots is likelier to lead)
   const share = name => street.plots.filter(h => fits(spec(name), h)).length / street.plots.length
-  const order = Object.entries(ERAS[street.district.era]).map(([name, k]) => ({ name, key: -Math.log(r()) / (k * (.1 + share(name)) ** 2) })).sort((a, b) => a.key - b.key).map(o => o.name)
-  const shuffled = list => [...new Set(list)].map(c => ({ c, key: r() })).sort((a, b) => a.key - b.key).map(o => o.c)
+  const order = Object.entries(mixOf(ERAS, street.district.era, real)).map(([name, k]) => ({ name, key: -Math.log(r()) / (k * (real ? likeness(real, spec(name)) : 1) * (.1 + share(name)) ** 2) })).sort((a, b) => a.key - b.key).map(o => o.name)
+  const shuffled = (list, like) => [...new Set(list)].map(c => ({ c, key: real ? -Math.log(r()) / like(real, c) : r() })).sort((a, b) => a.key - b.key).map(o => o.c)
   // (the paints of the designs most of the street will have)
   const count = new Map()
   for (const h of street.plots) { const name = order.find(n => fits(spec(n), h)); if (name) count.set(name, (count.get(name) ?? 0) + 1) }
   const mains = [...count].sort((a, b) => b[1] - a[1]).map(([n]) => n)
-  const paints = (of, most) => {
+  const paints = (of, most, like) => {
     const out = []
     for (const n of mains) {
-      const mine = shuffled(spec(n)[of]), want = n === mains[0] ? most - 1 : 1
+      const mine = shuffled(spec(n)[of], like), want = n === mains[0] ? most - 1 : 1
       let have = mine.filter(c => out.includes(c)).length
       for (const c of mine) if (have < want && out.length < most && !out.includes(c)) { out.push(c); have++ }
     }
     return out
   }
-  return { order, walls: paints('walls', 4), roofs: paints('roofs', 2) }
+  return { order, walls: paints('walls', 4, wallLikeness), roofs: paints('roofs', 2, roofLikeness) }
 }
 
 // One plot dressed as its street has it. Big plain blocks, barns and Old Porvoo (props.js dresses it) are left alone.
@@ -224,11 +229,11 @@ function dress(h, look) {
   return { ...plot, kind: s.kind, ...(name === 'red' ? {} : { style: name }), h: s.h * r.range(.95, 1.06), wall: paint(s.walls, look.walls), roof: paint(s.roofs, look.roofs) }
 }
 
-// → the plots in the same order, dressed
+// → the plots in the same order, dressed (lines: streetsOf's, and facts: realhomes.js realHomes)
 export function dressAll(plots, lines) {
   const out = new Map()
   for (const street of streetsOf(plots.filter(h => !keepsOwn(h)), lines)) {
-    const look = streetLook(street)
+    const look = streetLook(street, lines.facts)
     for (const h of street.plots) out.set(h, dress(h, look))
   }
   return plots.map(h => out.get(h) ?? h)

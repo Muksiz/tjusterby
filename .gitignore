@@ -5,6 +5,7 @@ dist
 scripts/.osm-cache*.json
 scripts/.osm-cache/
 scripts/.dem-cache/
+scripts/.facts-cache/
 dist-preview
 dist-editor
 shots/

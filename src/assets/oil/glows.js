@@ -12,13 +12,14 @@ const TINT = Object.fromEntries(Object.entries(LAMPS).map(([k, l]) => [k, l.c]))
 const SIZE = { sodium: 1.9, cold: 1.8, green: 1.8, warm: 1.2, ember: .7, red: 2 }
 
 // lamps: the site's ({ x, y, z, kind, k }); lights: the far ones ({ x, y, z, c, s, k, blink })
-export function buildGlows(air, lamps, lights) {
+// sea: the level they are mirrored in
+export function buildGlows(air, lamps, lights, sea = SEA) {
   const group = new THREE.Group(), { u } = air
   const all = [...lamps.filter(l => l.kind !== 'ember').map(l => ({ x: l.x, y: l.y, z: l.z, c: TINT[l.kind], s: SIZE[l.kind] * (.75 + .25 * l.k), k: l.kind === 'red' ? 1.7 : .8 + .2 * l.k, blink: l.kind === 'red' ? .35 + (l.x * 7 + l.z * 3) % 5 * .02 : 0, wet: l.x > 40 || l.y > 25 })), ...lights.map(l => ({ blink: 0, wet: Math.hypot(l.x, l.z) < 1900, ...l }))]
   const pack = L => { const at = new Float32Array(L.length * 4), c = new Float32Array(L.length * 4); L.forEach((l, i) => { at.set([l.x, l.y, l.z, l.s], i * 4); c.set([l.c[0] * l.k, l.c[1] * l.k, l.c[2] * l.k, l.blink], i * 4) }); return { iAt: [at, 4], iCol: [c, 4] } }
   const material = mirrored => {
     const m = air.material(); m.transparent = true; m.depthWrite = false; m.blending = THREE.AdditiveBlending
-    const at = attribute('iAt', 'vec4'), P = positionGeometry, y = mirrored ? float(SEA * 2).sub(at.y) : at.y, v0 = cameraViewMatrix.mul(vec4(at.x, y, at.z, 1)).xyz, d = v0.length()
+    const at = attribute('iAt', 'vec4'), P = positionGeometry, y = mirrored ? float(sea * 2).sub(at.y) : at.y, v0 = cameraViewMatrix.mul(vec4(at.x, y, at.z, 1)).xyz, d = v0.length()
     // (at least so many pixels wide, and then so much the fainter)
     const least = d.mul(u.px).mul(mirrored ? 2.6 : 3.4), size = max(at.w, least), faint = pow(at.w.div(size), .8)
     const pull = v0.sub(normalize(v0).mul(mirrored ? 0 : .35))
@@ -28,7 +29,7 @@ export function buildGlows(air, lamps, lights) {
       const q = uv().sub(.5).mul(2), r = q.length(), blink = select(c.a.greaterThan(.01), smoothstep(.15, .6, sin(u.time.mul(c.a.mul(6.28)))), 1)
       if (mirrored) {
         const t = texture(air.noise, vec2(x.mul(.013), q.y.mul(.8).add(u.time.mul(.05)))).x, broken = smoothstep(.38, .62, t)
-        return vec4(c.rgb.mul(exp(q.x.mul(q.x).mul(-7))).mul(exp(q.y.mul(q.y).mul(-3.5))).mul(broken).mul(dim).mul(blink).mul(.34).mul(smoothstep(1, .8, q.y.abs())).mul(float(1).sub(u.winter.mul(.8))), 1)
+        return vec4(c.rgb.mul(exp(q.x.mul(q.x).mul(-7))).mul(exp(q.y.mul(q.y).mul(-3.5))).mul(broken).mul(dim).mul(blink).mul(.34).mul(u.lamps).mul(smoothstep(1, .8, q.y.abs())).mul(float(1).sub(u.winter.mul(.8))), 1)
       }
       const core = smoothstep(.15, .04, r).mul(2.4), halo = max(exp(r.mul(-4.2)).sub(.015), 0).mul(.75)
       return vec4(c.rgb.mul(core.add(halo)).mul(dim).mul(blink).mul(u.lamps), 1)

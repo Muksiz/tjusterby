@@ -83,8 +83,10 @@ export function createTrucks({ road, rnd = Math.random, count = 6 } = {}) {
   }
   return {
     list, bars, routes: R,
-    // player: { x, z, y } or null
-    update(dt, player = null) {
+    // is something at (x, z) in a tanker's way, so near that it waits for it
+    waits: (x, z, r = 1.2) => list.some(t => !t.out && t.v < .4 && !t.loading && blocked(t, x, z, r, 9)),
+    // player: { x, z, y, r } or null; others: more that stands about, the same (cars somebody has left)
+    update(dt, player = null, others = []) {
       dt = Math.min(dt, .1)
       const up = bars.map(() => false)
       for (const t of list) {
@@ -104,7 +106,7 @@ export function createTrucks({ road, rnd = Math.random, count = 6 } = {}) {
         const reach = 7 + t.v * 1.6
         let by = false
         for (const q of list) if (q !== t && !q.out && !(t.stuck > 14 && t.id < q.id)) { const c = Math.cos(q.h), s = Math.sin(q.h), ct = Math.cos(q.th), st = Math.sin(q.th); if (blocked(t, q.x + c * 8, q.z - s * 8, 1.2, reach) || blocked(t, q.x + c * 2, q.z - s * 2, 1.2, reach) || blocked(t, q.tx + ct * 6, q.tz - st * 6, 1.2, reach) || blocked(t, q.tx - ct * 1, q.tz + st * 1, 1.2, reach)) { by = true; break } }
-        const me = !!player && player.y < 3 && blocked(t, player.x, player.z, .7, reach)
+        const me = !!player && player.y < 3 && blocked(t, player.x, player.z, player.r ?? .7, reach) || others.some(o2 => o2.y < 3 && blocked(t, o2.x, o2.z, o2.r, reach))
         if (by || me) want = 0
         t.stuck = by && !t.loading ? t.stuck + dt : 0
         t.honk = me && t.v < .3 ? (t.honk ?? 0) + dt : 0

@@ -23,7 +23,7 @@ import { LINES, createNaste } from './naste.js'
 import { PLACES } from './places.js'
 import { SAVE, restoreStory, tickStory } from './state.js'
 
-const $ = s => document.querySelector(s), params = new URLSearchParams(location.search), DEV = params.has('dev')
+const $ = s => document.querySelector(s), params = new URLSearchParams(location.search), DEV = params.has('dev'), HELD = DEV && params.has('nobudget')
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
 const read = k => { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } }
 const KEY = SAVE + (DEV ? '-dev' : ''), S = restoreStory(read(KEY)), save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)) } catch { /* private mode, or full */ } }
@@ -54,8 +54,9 @@ let renderer, camera, el, lock, budget = null, res = 1, clock = 0, last = 0, nas
 const keys = createKeys()
 const size = () => { const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio || 1, quality === 'high' ? 2 : 1) * res); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix() }
 const WEATHER = { mode: 'partly', cloud: .3, rain: 0, wet: 0, flash: 0, thunder: 0, mist: 0, snow: 0 }
-// autumn; the evening the tip comes, the refinery by night, and the morning after
-const hour = () => switcher.id === 'raffinaderi' ? NIGHT_T : S.missions.naste.done ? MORNING_T + .05 : EVENING_T
+// autumn; the evening the tip comes, the refinery by night, the cabin in the last of the sun, and the morning after
+const CABIN_T = EVENING_T - .035
+const hour = () => api.hour ?? (switcher.id === 'raffinaderi' ? NIGHT_T : switcher.id === 'emsalo' ? CABIN_T : S.missions.naste.done ? MORNING_T + .05 : EVENING_T)
 const sky = { tod: 0, night: 0, twilight: 0, sun: null, winterK: 0, weather: WEATHER, snowFall: 0, autumn: 1, spring: 0, rare: null, lapse: null }
 function conditions() { const tod = hour(); if (tod !== sky.tod) { const d = daylight(tod); Object.assign(sky, { tod, night: d.night, twilight: d.twilight, sun: d.dir }) } return sky }
 
@@ -65,8 +66,9 @@ const switcher = createPlaceSwitch(PLACES, {
   mapOff() {},
   async build(id) {
     clearHud()
-    const make = await PLACES[id].load(), common = { el, keys, lock, renderer, quality, reduce, winter: false, progress: t => text($('#veilt'), t), onState: hud, onSound: n => sfx(n) }
+    const make = await PLACES[id].load(), common = { el, keys, lock, renderer, quality, reduce, winter: false, progress: t => text($('#veilt'), t), onState: hud, onSound: (...a) => sfx(...a) }
     if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: { ...homeArt(prefs.homeArt), prints: [] }, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown } })
+    if (id === 'emsalo') return make({ ...common, skyMaps: skyMaps(), onExit: goHome })
     naste = createNaste(S.missions.naste, { onStep(step) { goal(); if (step === 'caught') $('#away').hidden = true; save(); if (LINES[step]) queued.push(LINES[step]); if (step === 'hall' && $('#note').hidden) closeQueued(); if (step === 'out' || step === 'hall') sfx('chime'); if (step === 'pump') sfx('sms') }, onClue() { goal(); save() } })
     naste.begin(); save()
     return make({ ...common, naste, onExit: goHome, hooks: { line: (l, n) => { line(l, 5); if (n === 2) sfx('rise') }, note, goal, photo: c => { shot = c.id }, dark: k => { $('#black').style.opacity = k }, end: caught } })
@@ -134,7 +136,7 @@ function frame(now) {
   walkMatrices(p.scene); renderer.render(p.scene, camera); frames++
   if (shot) { photo(shot); shot = null }
   if (settling && --settling.n <= 0) { settling.done(); settling = null }
-  if (budget.frame(gone * 1000, performance.now() - t0)) { const b = budget.settings; if (b.res !== res) { res = b.res; size() } p.setBudget?.(b) }
+  if (!HELD && budget.frame(gone * 1000, performance.now() - t0)) { const b = budget.settings; if (b.res !== res) { res = b.res; size() } p.setBudget?.(b) }
 }
 // the picture just drawn, small, for the article
 function photo(id) {
@@ -181,7 +183,8 @@ addEventListener('contextmenu', e => { if (e.target === el) e.preventDefault() }
 
 // ---------- the start ----------
 const pc = createComputer($('#pc'), { story: () => S, go: startMission, leave: standUp, changed: save, sfx, dev: DEV, reduce })
-const api = { S, pc, switcher, keys, paused: false, go, sitDown, get camera() { return camera }, get renderer() { return renderer }, get frames() { return frames }, get naste() { return naste }, get budget() { return budget } }
+// (hour: a time of day to hold instead of the story's, for pictures: scripts/look.js)
+const api = { S, pc, switcher, keys, sky, THREE, hour: null, paused: false, go, sitDown, get camera() { return camera }, get renderer() { return renderer }, get frames() { return frames }, get naste() { return naste }, get budget() { return budget } }
 async function boot() {
   try {
     ({ renderer } = await createWorldRenderer({ antialias: quality === 'high', forceWebGL: params.has('webgl') || prefs.renderer === 'webgl' }))
@@ -196,7 +199,8 @@ async function boot() {
   if (DEV || import.meta.env.DEV) window.__story = api
   // (a mission left half way is taken up again from the computer)
   // (the texts drawn on the computer's screen wait for their letters)
-  await Promise.all([go('home'), document.fonts.load('600 20px Rubik').catch(() => {})])
+  const at = DEV && Object.hasOwn(PLACES, params.get('place')) ? params.get('place') : 'home'
+  await Promise.all([go(at), document.fonts.load('600 20px Rubik').catch(() => {})])
   switcher.place?.refreshScreen?.()
 }
 boot()

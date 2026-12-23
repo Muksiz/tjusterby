@@ -3,7 +3,7 @@
 // +x east, +z south, its level ground y = 0, the sea SEA below. Always night. No DOM, no three.js.
 import {
   GATE, GUARD, ROADS, TERMINAL, BAYS, BAY_X, CANOPY, BUNDS, TANKS, SPHERES, BULLETS, UNITS, COOLERS, STACKS, FLARES,
-  BUILDINGS, MASTS, fenceRuns, rackRuns,
+  MASTS, fenceRuns, rackRuns,
 } from './refineryplan.js'
 import { rng } from './geo.js'
 import { createSite, PAINT as C, paint } from './oilkit.js'
@@ -12,8 +12,10 @@ import { controlHouse, HOUSE } from './oilcontrol.js'
 import { buildShip, SHIP } from './oilship.js'
 import { avenues, grow, ruins } from './oilforest.js'
 import { houses } from './oilhouses.js'
+import { guards, quayhut, shedOf, sheds } from './oilsheds.js'
 import { bridges, feeds, openings, rackDoors, twins } from './oillinks.js'
 import { details } from './oildetail.js'
+import { stands } from './oilstands.js'
 import {
   S, X, Z, R, inR, SEA, PARK, LOTS, GATE_AT, CONTROL, HOUSES, OLD_AT, RACK_PATHS, ROAD_RECTS, TWINS, houseRect, inWild, inside, hill, lift, nearRack, onRoad, wooded,
 } from './oilground.js'
@@ -152,7 +154,7 @@ export function* buildSteps() {
   for (const [x, z] of MASTS) if (!inR(PARK, X(x), Z(z), 2)) { site.chunk('masts'); site.at(X(x), hill(X(x), Z(z)), Z(z), 0, () => mast(site)) }
   site.chunk('coolers'); for (const c of COOLERS) site.at(X(c.x), 0, Z(c.z), 0, () => cooler(site, c.w * S, c.d * S, 14))
   yield 'stacks'
-  buildings(site)
+  sheds(site, rng(77))
   yield 'buildings'
   site.chunk('control'); site.at(CONTROL.x, 0, CONTROL.z, 0, () => controlHouse(site, rng(77)))
   yield 'control'
@@ -165,7 +167,7 @@ export function* buildSteps() {
   const ship = createSite()
   buildShip(ship)
   yield 'ship'
-  ruins(site); details(site, rng(31)); avenues(site)
+  ruins(site); details(site, rng(31)); avenues(site); stands(site)
   yield 'details'
   workers(site)
   grow(site)
@@ -208,26 +210,6 @@ function cooler(s, w, d, h) {
   for (let k = 0; k < 4; k++) { const x = -w / 2 + (k + .5) * w / 4, q = d * .33; s.lathe(x, h, 0, [[q * 1.12, 0], [q * .96, 1.6], [q * 1.05, 3.4], [q * .98, 3.4], [q * .9, 1.6], [q * 1.05, 0]], C.white, { seg: 28 }); s.post(x, 0, q * 1.1, h, h + 3.4); s.fan(x, h + 1.7, 0, q * .86); s.steam(x, h + 3.8, 0, 2.6, { rise: 3, size: 4.4 }); s.lamp(x + w / 8, h + 2.8, d / 2 - .4, 'cold', 1.6) }
   for (const e of [-1, 1]) for (let k = -1; k < 2; k++) s.lamp(k * w * .3, 5, e * (d / 2 + 2.2), 'green', 1.6)
 }
-const WALLS = { office: 0xe4e1d8, canteen: 0xb98a5a, hall: 0xb7bdbf, workshop: 0xa9aeb0, fire: 0xd8d6d0, lab: 0xe6e5e0, substation: 0xb0ab9d, hut: 0x98a8b2 }
-function buildings(s) {
-  BUILDINGS.forEach((b, i) => {
-    if (b.kind === 'control' || Object.values(HOUSES).some(h => h.i === i)) return
-    s.chunk(`house${i}`)
-    s.at(X(b.x), 0, Z(b.z), Math.round((b.a ?? 0) / (Math.PI / 2)) % 4, () => {
-      const w = b.w * S, d = b.d * S * .92, big = b.kind === 'hall' || b.kind === 'workshop' || b.kind === 'fire', h = big ? 9 : b.h > 6 ? 8 : 4.4, wall = paint(WALLS[b.kind], .15)
-      s.box(0, 0, 0, w + .8, .15, d + .8, C.conc); s.box(0, .15, 0, w, h, d, wall); s.wall(0, 0, w, d, 0, h + 3)
-      if (big) for (const e of [-1, 1]) { for (let x = -w / 2 + .7; x < w / 2; x += 1.1) s.box(x, .3, e * (d / 2 + .04), .12, h - .5, .08, C.alu2, { fine: true }); s.bar(-w / 2 - .4, h + 1.1, e * d * .26, w / 2 + .4, h + 1.1, e * d * .26, d * .53, C.dark, { h: .2 }) } else { for (const e of [-1, 1]) { s.box(0, h + .15, e * (d / 2 - .15), w, .5, .3, wall); s.box(e * (w / 2 - .15), h + .15, 0, .3, .5, d, wall) } s.box(-w * .2, h + .15, 0, 3, 1.6, 2.2, C.alu2); s.fan(-w * .2, h + 1.85, 0, .8) }
-      const floors = big ? 1 : h > 6 ? 2 : 1
-      for (let f = 0; f < floors; f++) for (let x = -w / 2 + 1.8; x < w / 2 - 1.4; x += 2.7) for (const e of [-1, 1]) if (!(e > 0 && Math.abs(x - w / 2 + 3) < 2)) s.box(x, (big ? h - 1.9 : 1.4) + f * 3.7, e * (d / 2 + .02), 1.7, big ? .9 : 1.4, .06, (x * 3 + f * 7 + i * 5 + e) % 4 > 1.4 ? C.window : C.black)
-      if (big) { const c = b.kind === 'fire' ? C.red : b.kind === 'workshop' ? paint(0xd6802a, .3) : C.alu2, m = b.kind === 'fire' ? 3 : 2; for (let k = 0; k < m; k++) { const x = -w / 2 + (k + .5) * w / m; s.box(x, .15, d / 2 + .05, 5.4, 5.4, .1, c); for (let y = .9; y < 5.4; y += .7) s.box(x, y, d / 2 + .11, 5.4, .06, .04, C.dark, { fine: true }); s.box(x, 5.9, d / 2 + .5, .6, .14, .9, C.dark); s.lamp(x, 5.8, d / 2 + .9, 'sodium', 2) } }
-      s.box(w / 2 - 3, .15, d / 2 + .04, 1.3, 2.3, .08, paint(0x3b4f63, .4)); s.box(w / 2 - 3, 2.9, d / 2 + .9, 2.8, .14, 1.8, C.steel); s.lamp(w / 2 - 3, 2.8, d / 2 + 1, 'warm', 1.3)
-      if (b.kind === 'fire') { s.box(w / 2 - 3.4, 0, -d / 2 + 3.4, 5.6, 21, 5.6, wall); s.box(w / 2 - 3.4, 21, -d / 2 + 3.4, 6, .8, 6, C.red) ; s.lamp(w / 2 - 3.4, 22.6, -d / 2 + 3.4, 'red', 1.2) }
-      if (b.kind === 'substation') for (let k = 0; k < 2; k++) { const x = -4 + k * 7; s.box(x, 0, d / 2 + 3.4, 3.6, 2.8, 2.4, C.green2, { solid: true }); for (let q = 0; q < 6; q++) s.box(x - 1.5 + q * .6, .4, d / 2 + 4.8, .1, 2, .5, C.green2); for (let q = 0; q < 3; q++) s.lathe(x - 1 + q, 2.8, d / 2 + 3.4, [[.16, 0], [.26, .1], [.16, .2], [.26, .3], [.16, .4], [.26, .5], [.1, .6], [.1, 1.4]], C.cream, { seg: 8 }) }
-      for (const e of [-1, 1]) s.lamp(e * (w / 2 + .5), h - .6, 0, 'sodium', 1.4)
-      if (b.name) s.sign(b.name, big ? 0 : -w * .12, h - .75, d / 2 + .14, Math.min(w * .6, b.name.length * .62), .82, 0, { bg: '#1f7a46', fg: '#ffffff', glow: .55 })
-    })
-  })
-}
 function terminal(s) {
   const [x0, z0, x1, z1] = R(CANOPY), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, h = 7.4
   s.chunk('terminal')
@@ -256,7 +238,7 @@ function gate(s) {
   const { x, z, z0, z1 } = GATE_AT, gx = X(GUARD.x)
   s.chunk('gate')
   s.box(gx - 2, 0, z, 26, .2, 6, C.conc); s.floor(gx - 15, z - 3, gx + 11, z + 3, .2, { draw: false })
-  s.box(gx, .2, z, 9, 3.1, 4.4, C.cream); s.box(gx, 1.3, z, 9.1, 1.2, 4.5, C.window); for (let e = -4.5; e <= 4.5; e += 1.5) s.box(gx + e, 1.2, z, .1, 1.4, 4.6, C.dark); s.box(gx, 3.3, z, 10, .3, 5.4, C.naste); s.wall(gx, z, 9, 4.4, 0, 4)
+  guards(s, gx, .2, z, rng(78)); s.chunk('gate')
   // the canopy over both lanes with the name on it
   const h = 7.6, d = z1 - z0 - 6; s.box(gx - 2, h, z, 14, .9, d, C.white); for (const e of [-9.05, 5.05]) s.sign('NÄSTE  SKÖLDVIK', gx + e, h + .45, z, 22, .85, e < 0 ? -Math.PI / 2 : Math.PI / 2, { bg: '#1f7a46', fg: '#ffffff', glow: 1 })
   for (const e of [-7.5, 3.5]) for (const q of [-d / 2 + 1, d / 2 - 1, -2.6, 2.6]) { s.bar(gx + e, 0, z + q, gx + e, h, z + q, .4, C.steel); s.post(gx + e, z + q, .28, 0, h) }
@@ -325,7 +307,7 @@ function jetty(s) {
   // the loading arms reaching over to her manifold
   for (let k = 0; k < 4; k++) { const x = 52 + k * 4; s.lathe(x, y, 1, [[.9, 0], [.9, .3], [.42, .3], [.42, 9]], C.white, { seg: 14, sharp: true }); s.post(x, 1, .5, y, y + 9); s.pipe([[x, y + 9, 1], [x, y + 18, 6.4], [x, y + 13, 9.2], [x, y + 9.4, 9.6]], .26, k % 2 ? C.yellow : C.green); s.pipe([[x + .5, y + 9, 1], [x + .5, y + 17, 5.8]], .1, C.steel); s.box(x, y + 7.4, -1.2, 1.6, 2.2, 1.6, C.conc2); s.valve(x, y + 1.6, -.6, .3, C.dark, 'z'); s.pipe([[x, y + .75, -2.2 + k * .3], [x, y + 1.6, -1.6], [x, y + 1.6, 1]], .26, C.green) }
   // its control hut, fire monitors on towers, and the gangway tower
-  s.box(74, y, -9, 9, 3.4, 5, C.cream, { solid: true }); s.box(74, y + 1.2, -9, 9.1, 1.2, 5.1, C.window); s.box(74, y + 3.4, -9, 10, .25, 6, C.naste); s.sign('KAJ 1  ·  EAGLE S', 74, y + 3, -6.44, 5, .6, 0, { bg: '#1f7a46', fg: '#ffffff', glow: .7 })
+  quayhut(s, 74, y, -9, rng(79)); s.chunk('jetty'); s.sign('KAJ 1  ·  EAGLE S', 74, y + 3, -6.44, 5, .6, 0, { bg: '#1f7a46', fg: '#ffffff', glow: .7 })
   s.at(42, y, -7.5, 0, () => { stairTower(s, [6, 12], 'e'); s.floor(1.35, -3.8, 6.5, .5, 12, { rail: { n: true, e: true, s: true, w: [[-3.75, -2.3]] } }); s.floor(1.35, -3.8, 6.5, .5, 6, { rail: { n: true, e: true, s: true, w: [[-3.75, -2.3]] } }); for (const [x, z] of [[1.6, .3], [6.3, .3], [6.3, -3.6]]) s.bar(x, 0, z, x, 12, z, .3, C.steel); s.lathe(5.2, 12, -2.6, [[.3, 0], [.2, 1.3], [.45, 1.5], [0, 1.9]], C.red, { seg: 10 }); s.bar(5.2, 13.5, -2.6, 6.6, 14.3, -.6, .25, C.red); s.lamp(3, 15, -3.7, 'cold', 3); s.bar(3, 12, -3.75, 3, 15, -3.75, .1, C.steel) })
   // dolphins with their fenders, their catwalks, and the mooring lines out to her
   const bow = SHIP_AT.x - SHIP.L / 2, stern = SHIP_AT.x + SHIP.L / 2
@@ -368,6 +350,7 @@ export function whereAt(x, z, y = 0) {
   const up = y - lift(x, z), floor = Math.max(0, Math.floor((up + .6) / HOUSE.floor))
   if (Math.abs(x - CONTROL.x) < 16 && Math.abs(z - CONTROL.z) < 16) return up > 8 ? 'Kontrollrummet' : 'Kontrollbyggnaden'
   for (const k in HOUSES) if (inR(houseRect(HOUSES[k]), x, z)) return ROOMS[k][Math.min(ROOMS[k].length - 1, floor)]
+  const shed = shedOf(x, z); if (shed && up < shed.h) return shed.name
   if (x < -170 && x > -210 && up > 4 && up < 7 && z > 70 && z < 200) return 'Glasgången'
   if (inWild(x, z)) return up > 5 ? 'Gamla delen' : 'Urskogen'
   if (inR(OLD_AT, x, z, 2)) return 'Gamla delen'
@@ -387,5 +370,6 @@ export function indoorsAt(x, z, y = 0) {
   const up = y - lift(x, z), w = HOUSE.w / 2
   if (Math.abs(x - CONTROL.x) < w && Math.abs(z - CONTROL.z) < w) return up < HOUSE.floor * 3 - .5
   for (const k in HOUSES) if (inR(houseRect(HOUSES[k]), x, z)) return up < HOUSE.floor * { office: 4, canteen: 2, hall: 2, lab: 2 }[k] - .5
-  return false
+  const shed = shedOf(x, z); if (shed) return up < shed.h
+  return Math.abs(x - X(GUARD.x)) < 4.5 && Math.abs(z - GATE_AT.z) < 2.2 && up < 3.3
 }

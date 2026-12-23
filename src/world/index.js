@@ -39,6 +39,7 @@ import { applyLive, createRoadTool, roadEnv as liveEnv } from './roadtool.js'
 import { createForest, buildHouses, buildRocks } from './scenery.js'
 import { createMapDrag } from './mapdrag.js'
 import { planTown, dirtClear } from './townplan.js'
+import { SIGHTS } from './sights.js'
 import { plantChunk, houseGrid } from './forest.js'
 import { CHURCH_WALLS, oldTownLanes } from './oldstreets.js'
 import { laneList, laneIndex, squaresOf, KIND as LANE, KINDS as LANES } from './lanes.js'
@@ -366,7 +367,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // (each house on a level plot and each small road on a smooth bed, as the bigger roads have: settle.js; the ground is
   // drawn from L.height chunk by chunk later, so it shows)
   const beds = settleGround(L.height, { roadD: L.roadD, wet })
-  for (const h of allHouses) beds.house(h)
+  for (const h of [...allHouses, ...SIGHTS]) beds.house(h)
   for (const l of lanes) beds.lane(l)
   L.height = L.groundY = beds.height
   // (the small roads, not drawn over the roads and roundabouts they run into)
@@ -939,7 +940,7 @@ export async function createWorld(container, hooks, opts = {}) {
   for (const [obj, kind] of [[sites.depotObj, 'depot'], [sites.schaktObj, 'schakt'], [sites.stromObj, 'strom'], [sites.biltemaObj, 'biltema'], [sites.benkkuObj, 'benkku'], [sites.gupiObj, 'gupi'], [sites.gupiLow, 'gupi'], [sites.snigelObj, 'snigel'], [sites.rinkObj, 'rink'], [sites.swimObj, 'swim'], [refinery.gate.group, 'refinery'], [sites.footballObj, 'football'], [sites.stationGroup, 'station'], [sites.borgaStGroup, 'borgaSt'], [sites.krepStGroup, 'krepSt'], [landmarks.marketObj, 'market'], [landmarks.kungsObj, 'kungsporten'], [globe.group, 'globe']]) if (obj) obj.userData.kind = kind
   // (the airport once it is open: its finished buildings, sites.js airport.done, named 'airport' in pick)
   const airDone = () => sites.airport?.sock?.visible && sites.airport.group.visible ? sites.airport.done : null
-  const pickables = () => [bales.mesh, sites.golden, ...playerHomeExt.pickables, ...followable, ...vessels, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.schaktObj, sites.stromObj, sites.biltemaObj, sites.benkkuObj, sites.gupiObj, sites.gupiLow, sites.snigelObj, sites.rinkObj, sites.swimObj, refinery.gate.group, sites.footballObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup, airDone(), landmarks.marketObj, landmarks.kungsObj, globe.group].filter(o => o && o.visible !== false)
+  const pickables = () => [bales.mesh, sites.golden, ...playerHomeExt.pickables, ...followable, ...vessels, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.schaktObj, sites.stromObj, sites.biltemaObj, sites.benkkuObj, sites.gupiObj, sites.gupiLow, sites.snigelObj, sites.rinkObj, sites.swimObj, refinery.gate.group, sites.footballObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup, airDone(), landmarks.marketObj, landmarks.kungsObj, ...landmarks.sights, globe.group].filter(o => o && o.visible !== false)
   const pickHere = () => where === 'lovisa' ? lv.pickables() : pickables()
   // (the canvas's place on the page, kept from the last resize and pointer entering it: the hover picks several times a
   // second, and reading it fresh after the labels were moved would lay the page out again each time)
@@ -1028,7 +1029,7 @@ export async function createWorld(container, hooks, opts = {}) {
       ...playerHomeSolids(),
       ...refPlan.solids(),
       ...landmarkSolids(),
-      ...meshFootprints([landmarks.manorObj, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.schaktObj, sites.stromObj, sites.biltemaObj, sites.benkkuObj, sites.gupiObj, sites.gupiLow, sites.snigelObj, sites.rinkObj, sites.swimObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup, airDone(), globe.group], drawnY),
+      ...meshFootprints([landmarks.manorObj, ...landmarks.sights, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.schaktObj, sites.stromObj, sites.biltemaObj, sites.benkkuObj, sites.gupiObj, sites.gupiLow, sites.snigelObj, sites.rinkObj, sites.swimObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup, airDone(), globe.group], drawnY),
     ],
     vehicles: (x, z, y, r, out) => vehicles.nearVehicles(x, z, y, r, out),
     onVehicleHit: (obs, nx, nz, kmh) => vehicles.hitVehicle(obs, nx, nz, kmh),
@@ -1934,7 +1935,7 @@ export async function createWorld(container, hooks, opts = {}) {
   }
   // what a place shows of the map round it (scripts/storyview.js keeps it in files for the story's page)
   const surroundings = () => ({
-    height: drawnY, houses, garages, roads: L.roads, lanes, cv, G, idx, plant: localTrees,
+    height: drawnY, houses, garages, oldTown: oldPorvooHouses, church: places.sites?.cathedral ?? null, season, roads: L.roads, lanes, cv, G, idx, plant: localTrees,
     free: (x, z) => treeRoadD(x, z) > 1.99 && green.free(x, z, .5) && canPlant(x, z),
   })
   const fpPlaces = createPlaceSwitch(PLACES, {
@@ -1974,7 +1975,7 @@ export async function createWorld(container, hooks, opts = {}) {
         surroundings: surroundings(),
         onExit: () => leavePlace(true),
         onState: st => hooks.onPlaceState?.(st && { place: id, ...st }),
-        onSound: name => hooks.onPlaceSound?.(name),
+        onSound: (...a) => hooks.onPlaceSound?.(...a),
         // (the home's art catalogue: the mouse is let go for it until api.closeCatalog)
         art: opts.homeArt,
         onCatalog: () => { catalogOpen = true; keys.clear(); mouseLock.want(false); hooks.onCatalog?.() },

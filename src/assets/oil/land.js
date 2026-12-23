@@ -145,53 +145,63 @@ export function buildVista(air, land, map, group, { low = false } = {}) {
   }
   for (const h of map.houses) if (!h.playerHome) house(h, h.w, h.d, h.h, h.rh > 0 ? h.rh : h.d * .4, h.wall ?? 0xb5a58c, h.roof ?? 0x4a3a33)
   for (const h of map.garages) house(h, h.w ?? 4, h.d ?? 5, h.h ?? 2.4, 1, h.wall ?? 0x8c5a48, h.roof ?? 0x3f3a38)
-  if (H.length) {
-    // (y 0..1 the walls, 1..2 the roof)
-    const P = [], N = [], I = [], f = (n, ...c) => { const o = P.length / 3; for (const v of c) { P.push(...v); N.push(n[0] * 127, n[1] * 127, n[2] * 127, 0) } for (let k = 2; k < c.length; k++) I.push(o, o + k - 1, o + k) }
-    f([0, 0, 1], [-.5, 0, .5], [.5, 0, .5], [.5, 1, .5], [-.5, 1, .5]); f([0, 0, -1], [.5, 0, -.5], [-.5, 0, -.5], [-.5, 1, -.5], [.5, 1, -.5])
-    f([1, 0, 0], [.5, 0, .5], [.5, 0, -.5], [.5, 1, -.5], [.5, 2, 0], [.5, 1, .5]); f([-1, 0, 0], [-.5, 0, -.5], [-.5, 0, .5], [-.5, 1, .5], [-.5, 2, 0], [-.5, 1, -.5])
-    f([0, .8, .6], [-.54, .95, .55], [.54, .95, .55], [.54, 2, 0], [-.54, 2, 0]); f([0, .8, -.6], [.54, .95, -.55], [-.54, .95, -.55], [-.54, 2, 0], [.54, 2, 0])
-    const shape = new THREE.BufferGeometry(); shape.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); shape.setAttribute('nrm', new THREE.BufferAttribute(new Int8Array(N), 4, true)); shape.setIndex(I)
-    const at = new Float32Array(H.length * 4), big = new Float32Array(H.length * 4), wc = new Float32Array(H.length * 3), rc = new Float32Array(H.length * 3), c = new THREE.Color()
-    H.forEach((h, i) => { at.set([h.x, h.y - .5, h.z, h.a], i * 4); big.set([h.w, h.h + .5, h.d, h.r], i * 4); c.setHex(h.walls).toArray(wc, i * 3); c.setHex(h.roof).toArray(rc, i * 3); if (r() < .75) lights.push({ x: h.x + r.range(-1, 1) * h.w * .5, y: h.y + r.range(2, 4), z: h.z + r.range(-1, 1) * h.d * .5, c: r() < .85 ? [1, .72, .38] : [.75, .88, 1], s: .5, k: .55 }) })
-    const m = air.material(), iAt = attribute('iAt', 'vec4'), iBig = attribute('iBig', 'vec4'), P0 = positionGeometry
-    const loc = vec3(P0.x.mul(iBig.x), select(P0.y.greaterThan(1), iBig.y.add(P0.y.sub(1).mul(iBig.w)), P0.y.mul(iBig.y)), P0.z.mul(iBig.z))
-    m.positionNode = turned(loc, iAt.w).add(iAt.xyz)
-    const n = normalize(varying(turned(attribute('nrm', 'vec4').xyz, iAt.w))), p = varying(turned(loc, iAt.w).add(iAt.xyz)), lo = varying(loc), ln = varying(attribute('nrm', 'vec4').xyz), hi = varying(iBig.y), roof = varying(select(P0.y.greaterThan(.9).and(attribute('nrm', 'vec4').y.greaterThan(.3)), 1, 0)), seed = varying(fract(iAt.x.mul(.137).add(iAt.z.mul(.071)))), A1 = varying(attribute('iWall', 'vec3')), B1 = varying(attribute('iRoof', 'vec3'))
-    m.colorNode = Fn(() => {
-      const along = select(ln.x.abs().greaterThan(.5), lo.z, lo.x), g = vec2(along.div(2.7), lo.y.sub(.9).div(2.9)), f2 = fract(g), cell = floor(g), on = fract(sin(cell.x.mul(12.9).add(cell.y.mul(78.2)).add(seed.mul(631)).add(ln.x.mul(7)).add(ln.z.mul(3))).mul(43758.5))
-      const pane = select(f2.x.sub(.5).abs().lessThan(.2).and(f2.y.sub(.45).abs().lessThan(.26)).and(lo.y.lessThan(hi)).and(roof.lessThan(.5)), 1, 0), lit = pane.mul(select(on.greaterThan(.66), 1, 0))
-      const c = shade({ p, n, albedo: mix(A1, B1, roof).mul(.26).mul(mix(float(1), float(.12), pane)), gloss: float(.2) }).add(mix(vec3(1.5, .92, .42), vec3(.7, .85, 1.1), select(on.greaterThan(.96), 1, 0)).mul(lit).mul(.8))
-      return vec4(veil(c, p), 1)
-    })()
-    const q = new THREE.Mesh(many(shape, H.length, { iAt: [at, 4], iBig: [big, 4], iWall: [wc, 3], iRoof: [rc, 3] }), m); q.frustumCulled = false; q.matrixAutoUpdate = false; group.add(q)
-  }
+  farHouses(air, H, lights, r, group)
   // ----- the woods: every tree of the map's round the site, as two rough cones or a crown -----
   const T = [], cap = low ? 9000 : 26000, R1 = low ? 700 : 1150
   for (let ci = Math.floor(mapX(-R1) / CHUNK); ci <= Math.floor(mapX(R1) / CHUNK); ci++) for (let cj = Math.floor(mapZ(-R1) / CHUNK); cj <= Math.floor(mapZ(R1) / CHUNK); cj++) for (const t of map.plant(ci, cj)) { const x = X(t.x), z = Z(t.z), d = Math.hypot(x, z); if (d < R1 && outside(x, z, 5) && land.y(x, z) > SEA + .5) T.push({ x, z, kind: t.kind, s: t.s, a: t.a, d }) }
   T.sort((a, b) => a.d - b.d); T.length = Math.min(T.length, cap)
-  if (T.length) {
-    const cone = [], ring = (y, rad, n, o = 0) => Array.from({ length: n }, (_, i) => [Math.cos(i / n * 6.283 + o) * rad, y, Math.sin(i / n * 6.283 + o) * rad]), tri = (a, b, c) => cone.push(...a, ...b, ...c)
-    for (const [y0, y1, r0] of [[.08, .55, .24], [.32, .8, .17], [.6, 1, .1]]) { const b = ring(y0, r0, 6, y0 * 9); for (let i = 0; i < 6; i++) tri(b[i], [0, y1, 0], b[(i + 1) % 6]) }
-    const shape = new THREE.BufferGeometry(); shape.setAttribute('position', new THREE.BufferAttribute(new Float32Array(cone), 3)); shape.computeVertexNormals()
-    const at = new Float32Array(T.length * 4), siz = new Float32Array(T.length * 4)
-    T.forEach((t, i) => { const h = (t.kind === 2 ? 11 : 14.5) * t.s, w = t.kind === 2 ? 1.5 : t.kind === 1 ? 1.15 : 1; at.set([t.x, land.y(t.x, t.z) - .3, t.z, t.a], i * 4); siz.set([h * w * 1.05, h, t.kind, r()], i * 4) })
-    const m = air.material(THREE.DoubleSide), a = attribute('iAt', 'vec4'), z = attribute('iSiz', 'vec4'), P0 = positionGeometry
-    // (a birch: its cone swollen into a crown)
-    const fat = select(z.z.greaterThan(1.5), sin(P0.y.mul(3.0)).mul(1.25).add(.3), 1), w1 = turned(vec3(P0.x.mul(z.x).mul(fat), P0.y.mul(z.y), P0.z.mul(z.x).mul(fat)), a.w).add(a.xyz)
-    m.positionNode = w1
-    const p = varying(w1), hgt = varying(P0.y), kind = varying(z.z), v = varying(z.w), n = varying(turned(attribute('normal', 'vec3'), a.w))
-    m.colorNode = Fn(() => {
-      const t = texture(noise, vec2(p.x.add(p.z).mul(.12), p.y.mul(.16))), near1 = smoothstep(260, 60, p.distance(cameraPosition))
-      If(t.x.add(hgt.mul(.08)).lessThan(near1.mul(.42)), () => { Discard() })
-      const c = mix(vec3(.016, .03, .016), vec3(.05, .062, .02), select(kind.greaterThan(1.5), 1, 0)).mul(t.z.mul(.9).add(.4)).mul(hgt.mul(.8).add(.45)).mul(v.mul(.5).add(.75))
-      return vec4(veil(shade({ p, n: normalize(n.add(vec3(0, .35, 0))), albedo: mix(c, vec3(.4, .44, .5), air.u.winter.mul(smoothstep(.45, .75, t.w.add(hgt.mul(.2))))), wrap: .5, thin: .12 }), p), 1)
-    })()
-    const q = new THREE.Mesh(many(shape, T.length, { iAt: [at, 4], iSiz: [siz, 4] }), m); q.frustumCulled = false; q.matrixAutoUpdate = false; group.add(q)
-  }
+  farWoods(air, T, land.y, r, group)
   // the towers and lights of the towns far off over the edge of the map
   for (let k = 0; k < (low ? 160 : 420); k++) { const a = r() * 6.283, d = r.range(1500, 3300), x = Math.cos(a) * d, z = Math.sin(a) * d, y = land.y(x, z), kd = land.kindAt(x, z); if (y < SEA + 1 || isForest(kd)) continue; lights.push({ x, y: y + r.range(4, 11), z, c: r() < .7 ? [1, .6, .25] : [.85, .92, 1], s: .8, k: .7 }) }
   // (two masts with their red lamps, as every horizon here has)
   for (const [x, z, h] of [[-1500, -1200, 150], [900, -1900, 120], [-1900, 700, 110]]) { const y = Math.max(land.y(x, z), 0); for (let k = 1; k < 4; k++) lights.push({ x, y: y + h * k / 3, z, c: [1, .05, .02], s: 1.6, k: 1.6, blink: k === 3 ? .4 : 0 }) }
   return { lights, streets, houses: H.length, trees: T.length, dispose() {} }
+}
+
+// Houses far off: H: [{ x, y, z, a, w, d, h, r (the roof's rise), walls, roof }]; lights: gets a lamp by most of them.
+// (air: createAir's, or the cabin's daylight, whose `lit` says how much their windows shine and `paint` how bright they are)
+export function farHouses(air, H, lights, r, group) {
+  if (!H.length) return
+  const { shade, veil } = air
+  // (y 0..1 the walls, 1..2 the roof)
+  const P = [], N = [], I = [], f = (n, ...c) => { const o = P.length / 3; for (const v of c) { P.push(...v); N.push(n[0] * 127, n[1] * 127, n[2] * 127, 0) } for (let k = 2; k < c.length; k++) I.push(o, o + k - 1, o + k) }
+  f([0, 0, 1], [-.5, 0, .5], [.5, 0, .5], [.5, 1, .5], [-.5, 1, .5]); f([0, 0, -1], [.5, 0, -.5], [-.5, 0, -.5], [-.5, 1, -.5], [.5, 1, -.5])
+  f([1, 0, 0], [.5, 0, .5], [.5, 0, -.5], [.5, 1, -.5], [.5, 2, 0], [.5, 1, .5]); f([-1, 0, 0], [-.5, 0, -.5], [-.5, 0, .5], [-.5, 1, .5], [-.5, 2, 0], [-.5, 1, -.5])
+  f([0, .8, .6], [-.54, .95, .55], [.54, .95, .55], [.54, 2, 0], [-.54, 2, 0]); f([0, .8, -.6], [.54, .95, -.55], [-.54, .95, -.55], [-.54, 2, 0], [.54, 2, 0])
+  const shape = new THREE.BufferGeometry(); shape.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); shape.setAttribute('nrm', new THREE.BufferAttribute(new Int8Array(N), 4, true)); shape.setIndex(I)
+  const at = new Float32Array(H.length * 4), big = new Float32Array(H.length * 4), wc = new Float32Array(H.length * 3), rc = new Float32Array(H.length * 3), c = new THREE.Color()
+  H.forEach((h, i) => { at.set([h.x, h.y - .5, h.z, h.a], i * 4); big.set([h.w, h.h + .5, h.d, h.r], i * 4); c.setHex(h.walls).toArray(wc, i * 3); c.setHex(h.roof).toArray(rc, i * 3); if (r() < .75) lights.push({ x: h.x + r.range(-1, 1) * h.w * .5, y: h.y + r.range(2, 4), z: h.z + r.range(-1, 1) * h.d * .5, c: r() < .85 ? [1, .72, .38] : [.75, .88, 1], s: .5, k: .55 }) })
+  const m = air.material(), iAt = attribute('iAt', 'vec4'), iBig = attribute('iBig', 'vec4'), P0 = positionGeometry
+  const loc = vec3(P0.x.mul(iBig.x), select(P0.y.greaterThan(1), iBig.y.add(P0.y.sub(1).mul(iBig.w)), P0.y.mul(iBig.y)), P0.z.mul(iBig.z))
+  m.positionNode = turned(loc, iAt.w).add(iAt.xyz)
+  const n = normalize(varying(turned(attribute('nrm', 'vec4').xyz, iAt.w))), p = varying(turned(loc, iAt.w).add(iAt.xyz)), lo = varying(loc), ln = varying(attribute('nrm', 'vec4').xyz), hi = varying(iBig.y), roof = varying(select(P0.y.greaterThan(.9).and(attribute('nrm', 'vec4').y.greaterThan(.3)), 1, 0)), seed = varying(fract(iAt.x.mul(.137).add(iAt.z.mul(.071)))), A1 = varying(attribute('iWall', 'vec3')), B1 = varying(attribute('iRoof', 'vec3'))
+  m.colorNode = Fn(() => {
+    const along = select(ln.x.abs().greaterThan(.5), lo.z, lo.x), g = vec2(along.div(2.7), lo.y.sub(.9).div(2.9)), f2 = fract(g), cell = floor(g), on = fract(sin(cell.x.mul(12.9).add(cell.y.mul(78.2)).add(seed.mul(631)).add(ln.x.mul(7)).add(ln.z.mul(3))).mul(43758.5))
+    const pane = select(f2.x.sub(.5).abs().lessThan(.2).and(f2.y.sub(.45).abs().lessThan(.26)).and(lo.y.lessThan(hi)).and(roof.lessThan(.5)), 1, 0), lit = pane.mul(select(on.greaterThan(.66), 1, 0))
+    const c = shade({ p, n, albedo: mix(A1, B1, roof).mul(air.paint ?? .26).mul(mix(float(1), float(.12), pane)), gloss: float(.2) }).add(mix(vec3(1.5, .92, .42), vec3(.7, .85, 1.1), select(on.greaterThan(.96), 1, 0)).mul(lit).mul(.8).mul(air.lit ?? 1))
+    return vec4(veil(c, p), 1)
+  })()
+  const q = new THREE.Mesh(many(shape, H.length, { iAt: [at, 4], iBig: [big, 4], iWall: [wc, 3], iRoof: [rc, 3] }), m); q.frustumCulled = false; q.matrixAutoUpdate = false; group.add(q)
+}
+// Trees far off: T: [{ x, z, kind (1: a pine, 2: a birch), s, a }], y(x, z): the ground; air.crown: the birches' colour, air.needles: the others'
+export function farWoods(air, T, y, r, group) {
+  if (!T.length) return
+  const { shade, veil, noise } = air
+  const cone = [], ring = (y, rad, n, o = 0) => Array.from({ length: n }, (_, i) => [Math.cos(i / n * 6.283 + o) * rad, y, Math.sin(i / n * 6.283 + o) * rad]), tri = (a, b, c) => cone.push(...a, ...b, ...c)
+  for (const [y0, y1, r0] of [[.08, .55, .24], [.32, .8, .17], [.6, 1, .1]]) { const b = ring(y0, r0, 6, y0 * 9); for (let i = 0; i < 6; i++) tri(b[i], [0, y1, 0], b[(i + 1) % 6]) }
+  const shape = new THREE.BufferGeometry(); shape.setAttribute('position', new THREE.BufferAttribute(new Float32Array(cone), 3)); shape.computeVertexNormals()
+  const at = new Float32Array(T.length * 4), siz = new Float32Array(T.length * 4)
+  T.forEach((t, i) => { const h = (t.kind === 2 ? 11 : 14.5) * t.s, w = t.kind === 2 ? 1.5 : t.kind === 1 ? 1.15 : 1; at.set([t.x, y(t.x, t.z) - .3, t.z, t.a], i * 4); siz.set([h * w * 1.05, h, t.kind, r()], i * 4) })
+  const m = air.material(THREE.DoubleSide), a = attribute('iAt', 'vec4'), z = attribute('iSiz', 'vec4'), P0 = positionGeometry
+  // (a birch: its cone swollen into a crown)
+  const fat = select(z.z.greaterThan(1.5), sin(P0.y.mul(3.0)).mul(1.25).add(.3), 1), w1 = turned(vec3(P0.x.mul(z.x).mul(fat), P0.y.mul(z.y), P0.z.mul(z.x).mul(fat)), a.w).add(a.xyz)
+  m.positionNode = w1
+  const p = varying(w1), hgt = varying(P0.y), kind = varying(z.z), v = varying(z.w), n = varying(turned(attribute('normal', 'vec3'), a.w))
+  m.colorNode = Fn(() => {
+    const t = texture(noise, vec2(p.x.add(p.z).mul(.12), p.y.mul(.16))), near1 = smoothstep(260, 60, p.distance(cameraPosition))
+    If(t.x.add(hgt.mul(.08)).lessThan(near1.mul(.42)), () => { Discard() })
+    const c = mix(air.needles ?? vec3(.016, .03, .016), air.crown ?? vec3(.05, .062, .02), select(kind.greaterThan(1.5), 1, 0)).mul(t.z.mul(.9).add(.4)).mul(hgt.mul(.8).add(.45)).mul(v.mul(.5).add(.75))
+    return vec4(veil(shade({ p, n: normalize(n.add(vec3(0, .35, 0))), albedo: mix(c, vec3(.4, .44, .5), air.u.winter.mul(smoothstep(.45, .75, t.w.add(hgt.mul(.2))))), wrap: .5, thin: .12 }), p), 1)
+  })()
+  const q = new THREE.Mesh(many(shape, T.length, { iAt: [at, 4], iSiz: [siz, 4] }), m); q.frustumCulled = false; q.matrixAutoUpdate = false; group.add(q)
 }
