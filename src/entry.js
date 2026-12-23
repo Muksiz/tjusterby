@@ -38,7 +38,7 @@ function remember(scene) {
 const WAIT_MS = 1200, FADE_MS = 600
 const timers = new WeakMap()
 
-// The scenes behind the text in box, on the way to a place. Done when the first can be drawn, or after WAIT_MS: what is
+// The scenes in box, on the way to a place. Done when the first can be drawn, or after WAIT_MS: what is
 // loaded next may hold up the page. The next one is laid over it, clear until its time, once it is here and not before,
 // so a page that is held up keeps the picture it has.
 export function showScenes(box, to, base = import.meta.env.BASE_URL) {
