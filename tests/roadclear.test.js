@@ -2,6 +2,8 @@
 // on the main map (Helsingforsvägen, which ran on the E18's asphalt, and the junction it leaves the E18's side at).
 import './canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
+import { readFileSync } from 'node:fs'
+import { laneList } from '../src/world/lanes.js'
 import { clearOfMotorway, GAP, JUNCTION_GAP, reroute, strandedLanes } from '../src/world/roadclear.js'
 import { nearestOn, TYPES } from '../src/world/roadgraph.js'
 import { mainMap, mainTown } from './mainmap.js'
@@ -120,7 +122,10 @@ describe('main map: K100', () => {
     expect(P.some(p => Math.hypot(p[0] - 943, p[1] - 784) < 6)).toBe(false)
   })
   test('the house the loop went past, and its drive, are gone', () => {
-    expect(M.stranded.length).toBe(1)
+    // (the drive is off the map itself, scripts/redrive.js: none left for strandedLanes to find)
+    expect(M.stranded).toEqual([])
+    const lanes = laneList(JSON.parse(readFileSync('public/map/main/lanes.json', 'utf8')))
+    expect(lanes.some(l => l.pts.some(p => Math.hypot(p[0] - 933, p[1] - 772) < 3))).toBe(false)
     const houses = mainTown(M).houses
     expect(houses.some(o => Math.hypot(o.x - 932.1, o.z - 769.6) < 1)).toBe(false)
     expect(houses.some(o => Math.hypot(o.x - 938.1, o.z - 813.7) < 1)).toBe(true)

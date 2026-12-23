@@ -15,7 +15,8 @@ const MOVE = 12, CAP = 2400
 // houses: those that may have a yard; all: whatever stands there (the garages too); free: yards.js planYard's; yAt: the
 // ground as drawn
 export function createYards(scene, { houses, all = houses, free, yAt, low = false, stream = null }) {
-  const own = yardGrid(houses), every = yardGrid(all), plans = new Map(), cost = createCost(.3)
+  let own = yardGrid(houses), every = yardGrid(all)
+  const plans = new Map(), cost = createCost(.3)
   const mat = standardMat({ vertexColors: true, roughness: .9, flatShading: true })
   const group = new THREE.Group()
   group.name = 'yards'
@@ -92,6 +93,13 @@ export function createYards(scene, { houses, all = houses, free, yAt, low = fals
       }
       // (shown when all are ready: one upload, not one a frame)
       if (!queue.length) gather()
+    },
+    // the houses moved, or others stand there (the same two lists, changed): the yards near them are left to refresh
+    houses() {
+      own = yardGrid(houses); every = yardGrid(all)
+      const here = new Set(houses)
+      for (const h of plans.keys()) if (!here.has(h)) plans.delete(h)
+      stale = true
     },
     // the ground or what stands on it changed in (x0, z0)-(x1, z1): those yards worked out again
     refresh(x0 = -Infinity, z0 = -Infinity, x1 = Infinity, z1 = Infinity) {

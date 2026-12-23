@@ -215,6 +215,15 @@ The map's roads come with the heights of the ground they were drawn on, so a roa
   changed past its lane beside the motorway (`freeOf`), the motorway not at all. Small roads (`lanes`) are dragged, by
   an end to join it to a road, or taken away (`setLane`, `lanemesh.js redraw`). Every road edit is undone exactly
   (`netSnap`, `netDiff`, `putBack`). Edits kept from earlier visits stay in `local`, so the next one adds to them.
+- **What goes with a house:** its garage (`garages.js`), its fence, hedge, shed and apple trees (`yards.js`) are worked
+  out from the houses, not stored. After every edit `index.js` `rehouse` plans the garages again (`townplan.js`
+  `garagesNow`) and tells the yards the houses changed (`yardmesh.js` `houses()`), so the map looks at once as after a
+  reload. What is drawn by lot goes by where the house first stood (`board.js` `lotOf`), so a moved house keeps it. A
+  house taken away takes its own drive too (`drives.js` `drivesOf`), one undo for both. A garage keeps clear of the small
+  roads except the one that leads up to its door.
+- **The driveways out of town** are laid by `bun scripts/redrive.js` (writes `public/map/main/lanes.json`; run it after a
+  new map import): small gravel roads straight out from the front door's steps, or the garage's door, then curved to the
+  road. It removes those that lead to no building and leaves the ones edited by hand.
 - **A map check's text taken in:** `bun scripts/takeedits.js text.json` puts the edits in `src/world/mapedits.json` (a
   house's or small road's many edits made one) and a stamp of the text in `src/world/taken.json`, by which the browser it
   came from drops the same edits and marks at the next load (`taken.js`).

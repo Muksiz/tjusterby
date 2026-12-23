@@ -3,6 +3,7 @@
 // follows the house's design, so a street, whose houses are mostly alike (scripts/worldmap/districts.js), has one kind.
 // No DOM, no three.js.
 import { rng } from './geo.js'
+import { lotOf } from './board.js'
 
 // (a piece of edge is SEG long, along its local x)
 export const SEG = 2
@@ -46,9 +47,9 @@ export function yardGrid(houses, C = 32) {
 // What stands round house h: a flat list of [thing (its place in THINGS), x, z, turn, size]. others: the houses about it
 // (itself among them or not); free(x, z): no road, lane, water or anything else but houses there
 export function planYard(h, others, free) {
-  const kind = edgeOf(h), out = []
+  const kind = edgeOf(h), out = [], lot = lotOf(h)
   if (!kind) return out
-  const r = rng(1 + (Math.imul(Math.round(h.x * 100), 73856093) ^ Math.imul(Math.round(h.z * 100), 19349663)) >>> 1)
+  const r = rng(1 + (Math.imul(Math.round(lot[0] * 100), 73856093) ^ Math.imul(Math.round(lot[1] * 100), 19349663)) >>> 1)
   r(); r()
   const about = others.filter(o => o !== h)
   const alone = about.every(o => Math.hypot(o.x - h.x, o.z - h.z) > ALONE)

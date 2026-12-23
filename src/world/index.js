@@ -95,6 +95,7 @@ import { jettyModel } from '../assets/buildings/refinerysite.js'
 import { seaSdf, harbour, fishSpot } from './sea.js'
 import { levelPads, padsOf } from './level.js'
 import { settleGround } from './settle.js'
+import { drivesOf } from './drives.js'
 import { thinEnds, drawnLanes } from './roadends.js'
 import { homesteadPads, paintHomestead } from './homestead.js'
 import { withPlayerHomeDrive, playerHomePads, paintPlayerHome, playerHomeSolids } from './playerhome.js'
@@ -365,7 +366,7 @@ export async function createWorld(container, hooks, opts = {}) {
   progress('Bygger husen…', .74)
   await paint()
   // the houses that stay and the game's own, and the places' ground (townplan.js)
-  const { houses, oldPorvooHouses, garages, allHouses, siteList, freeOf, refSignA } = planTown({ places, hlist, water, L, laidLots, refPlan, globeAt, moved: movedPlaces(N), stranded })
+  const { houses, oldPorvooHouses, garages, garagesNow, allHouses, siteList, freeOf, refSignA } = planTown({ places, hlist, water, L, laidLots, refPlan, globeAt, moved: movedPlaces(N), stranded })
   // (each house on a level plot and each small road on a smooth bed, as the bigger roads have: settle.js; the ground is
   // drawn from L.height chunk by chunk later, so it shows)
   const beds = settleGround(L.height, { roadD: L.roadD, wet })
@@ -1603,20 +1604,43 @@ export async function createWorld(container, hooks, opts = {}) {
     return null
   }
   const growBack = (xs, zs) => { const x0 = Math.min(...xs) - 30, z0 = Math.min(...zs) - 30, x1 = Math.max(...xs) + 30, z1 = Math.max(...zs) + 30; forest.refresh(x0, z0, x1, z1); yards?.refresh(x0, z0, x1, z1); terrain.refresh(x0, z0, x1, z1); plants?.refresh(x0, z0, x1, z1); laneMesh.refresh(x0, z0, x1, z1) }
-  const redrawHouses = () => { scene.remove(houseMesh); houseMesh = buildHouses(scene, houses, L.height, garages) }
+  // (the chimneys that smoke and the balconies someone smokes on, the houses' as drawn: the lists their smoke goes by)
+  const smokers = houseMesh.smokers, balconies = houseMesh.balconies
+  function redrawHouses() {
+    scene.remove(houseMesh)
+    houseMesh = buildHouses(scene, houses, L.height, garages)
+    smokers.splice(0, smokers.length, ...houseMesh.smokers); balconies.splice(0, balconies.length, ...houseMesh.balconies)
+    houseMesh.smokers = smokers; houseMesh.balconies = balconies
+  }
+  // The garages planned again after an edit (garages.js), so that one goes with its house, or with the road drawn over it:
+  // the corners of the ones that came or went, [] when none did
+  function regarage() {
+    const id = g => [g.x, g.z, g.a, g.open].join(), now = garagesNow(), had = new Set(garages.map(id)), has = new Set(now.map(id))
+    const gone = garages.filter(g => !has.has(id(g))), come = now.filter(g => !had.has(id(g)))
+    if (!gone.length && !come.length) return []
+    for (const g of gone) { beds.drop(g); garages.splice(garages.indexOf(g), 1); allHouses.splice(allHouses.indexOf(g), 1) }
+    for (const g of come) { beds.house(g); garages.push(g); allHouses.push(g) }
+    return [...gone, ...come].map(g => [g.x, g.z])
+  }
+  // what stands by the houses after an edit round the points pts: their garages, yards and smoke
+  function rehouse(pts, redraw = false) {
+    const g = regarage()
+    if (redraw || g.length) { L.houses = allHouses.map(o => [o.x, o.z, Math.hypot(o.w, o.d) / 2]); redrawHouses(); yards?.houses() }
+    const P = [...pts, ...g]
+    if (P.length) growBack(P.map(p => p[0]), P.map(p => p[1]))
+  }
   // a house as an edit leaves it: moved to `to` (null: taken away) and turned to a
   function setHouse(h, to, a) {
     const was = [h.x, h.z]
     if (!to) { beds.drop(h); houses.splice(houses.indexOf(h), 1); const i = allHouses.indexOf(h); if (i >= 0) allHouses.splice(i, 1) }
     else {
       if (!houses.includes(h)) { houses.push(h); allHouses.push(h) }
+      h.from ??= was
       h.x = to[0]; h.z = to[1]; h.a = a
       beds.house(h)
       placed.push([h.x, h.z, Math.hypot(h.w, h.d) / 2])
     }
-    L.houses = allHouses.map(o => [o.x, o.z, Math.hypot(o.w, o.d) / 2])
-    redrawHouses()
-    growBack([was[0], to?.[0] ?? was[0]], [was[1], to?.[1] ?? was[1]])
+    rehouse([was, to ?? was], true)
   }
   // a road edit done live and kept, with the network's pieces it changed as they were, to be put back by undoing it;
   // whether it found its road
@@ -1631,6 +1655,7 @@ export async function createWorld(container, hooks, opts = {}) {
       return own ? { ...c, changed: join(c.changed, own.changed).filter(id => N.segs[id]), nodes: join(c.nodes, own.nodes).filter(id => N.nodes[id]) } : { changed: [], nodes: [] }
     })
     if (!own) return false
+    rehouse([])
     // (as it is once drawn: that levels the junctions too)
     const { back } = netDiff(N, was)
     local.main.roads.push(e)
@@ -1646,8 +1671,7 @@ export async function createWorld(container, hooks, opts = {}) {
     L.laneD = laneIndex(drawnLanes(L.net.N, lanes)).dist
     laneMesh.redraw(keys)
     if (ends.length) applyRoad(() => ({ changed: ends, nodes: [] }))
-    const P = [...was, ...(pts ?? [])]
-    growBack(P.map(p => p[0]), P.map(p => p[1]))
+    rehouse([...was, ...(pts ?? [])])
   }
   // Vägtyp: the kind roads clicked become (NEW's), and whether their whole street does
   let typeTo = 'grusvag', typeAll = false
@@ -1692,9 +1716,12 @@ export async function createWorld(container, hooks, opts = {}) {
     }
     if (t.kind === 'house') {
       const h = t.h, e = to ? { at: pt(t.at), ...(to[0] !== t.at[0] || to[1] !== t.at[1] ? { to: pt(to) } : {}), a: r2(a) } : { at: pt(t.at), gone: true }
+      // (taken away, its own drive goes with it, one undo for both)
+      const own = to ? [] : drivesOf(h, houses, lanes, L.net.N).map(lane => ({ lane, pts: lane.pts, at: pt(pointAt(lane.pts, lenOf(lane.pts) / 2)) }))
+      for (const o of own) { local.main.lanes.push({ at: o.at, gone: true }); setLane(o.lane, null) }
       setHouse(h, to && [e.to?.[0] ?? h.x, e.to?.[1] ?? h.z], to ? e.a : h.a)
       local.main.houses.push(e)
-      undo.push({ list: 'houses', back: () => setHouse(h, t.at, t.a0) })
+      undo.push({ lists: ['houses', ...own.map(() => 'lanes')], back() { setHouse(h, t.at, t.a0); for (const o of [...own].reverse()) setLane(o.lane, o.pts) } })
     } else if (t.kind === 'corner') {
       const nd = L.net.N.nodes[t.nid], f = r2(t.f0 * t.ratio(to)), e = { op: 'corner', at: pt([nd.x, nd.z]), i: t.i, f }
       roadEdit(e)
@@ -2342,6 +2369,8 @@ export async function createWorld(container, hooks, opts = {}) {
       const u = undo.pop()
       if (!u) return false
       u.back()
+      // (a road put back may be in a garage's way, or no longer)
+      rehouse([])
       for (const l of u.lists ?? [u.list]) local.main[l].pop()
       hooks.onMapEdit?.(local)
       return true

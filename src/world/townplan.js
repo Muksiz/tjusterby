@@ -21,7 +21,7 @@ import { overlaps } from './footprint.js'
 // hlist: the map's houses; L: the land (roadD, laneD, railD, height, roads); laidLots: lots.js layAll's;
 // refPlan: refinery.js planRefinery's; globeAt: the snow globe's place; moved: where roads moved off the import's
 // places stand now ([x, z]: junctiontune.js movedPlaces), the houses round them stepped off the roads (offMovedRoads).
-// Returns { houses (the map's that stay), oldPorvooHouses, garages, allHouses (all three), siteList (the places no
+// Returns { houses (the map's that stay), oldPorvooHouses, garages, garagesNow() (planned again), allHouses (all three), siteList (the places no
 // house or road goes on, as houses for houseGrid), freeOf(extra) (houseGrid of all of them, the airport's plot, the car
 // parks and extra), refSignA (the refinery sign's turn) }
 export function planTown({ places, hlist, water, L, laidLots, refPlan, globeAt, moved = [], stranded = [] }) {
@@ -71,14 +71,19 @@ export function planTown({ places, hlist, water, L, laidLots, refPlan, globeAt, 
     ...playerHomeClear()]
   const reserved = houseGrid([...oldPorvooHouses, ...plotPts, ...lotPoints(), ...siteList])
   const home = houses.find(h => h.homestead)
-  const garages = planGarages(houses.filter(h => !h.homestead && !h.playerHome), { height: L.height, roadD: (x, z) => Math.min(L.roadD(x, z), L.laneD(x, z)), railD: L.railD, water, free: reserved.free, town: places.sites?.cathedral })
-  // (the farmhouse's hall in place of a garage, homestead.js)
-  if (home) garages.push(homesteadHall(home, L.height))
+  // (as the houses, roads and small roads are now: again when the map editor changes them)
+  const garagesNow = () => {
+    const list = planGarages(houses.filter(h => !h.homestead && !h.playerHome), { height: L.height, roadD: L.roadD, laneD: L.laneD, railD: L.railD, water, free: reserved.free, town: places.sites?.cathedral })
+    // (the farmhouse's hall in place of a garage, homestead.js)
+    if (home) list.push(homesteadHall(home, L.height))
+    return list
+  }
+  const garages = garagesNow()
   const allHouses = [...houses, ...oldPorvooHouses, ...garages]
   // (the houses and places as a lookup, with whatever else is to be kept off)
   // (green: for what grows, without the refinery's squares, whose own ground says where: refinerygreen.js growFree)
   const freeOf = (extra, green = false) => houseGrid([...extra, ...plotPts, ...lotPoints(), ...allHouses, ...(green ? siteList.filter(s => !s.refinery) : siteList)])
-  return { houses, oldPorvooHouses, garages, allHouses, siteList, freeOf, refSignA }
+  return { houses, oldPorvooHouses, garages, garagesNow, allHouses, siteList, freeOf, refSignA }
 }
 
 // whether house o stands at one of the lanes (lanes.js laneList's) left without a road: a point of one within its

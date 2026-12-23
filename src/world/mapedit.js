@@ -495,7 +495,7 @@ export function editHouses(hlist, board, table = EDITS) {
     if (i < 0) { missed.push(e); continue }
     const r = hlist[i]
     if (e.gone) { r.gone = true; at[i] = { x: NaN, z: NaN }; continue }
-    if (e.to) { r[1] = e.to[0]; r[2] = e.to[1]; at[i] = { x: e.to[0], z: e.to[1] } }
+    if (e.to) { r.from ??= [r[1], r[2]]; r[1] = e.to[0]; r[2] = e.to[1]; at[i] = { x: e.to[0], z: e.to[1] } }
     if (Number.isFinite(e.a)) r[6] = e.a
     r.edited = true
   }
