@@ -53,6 +53,13 @@
   <button type="button" id="toast" class="toast" hidden></button>
 </section>
 
+<dialog class="artcat" id="artdlg" aria-labelledby="arth">
+  <form method="dialog">
+    <header><h2 id="arth">Konstkatalogen</h2><button class="x" type="submit" aria-label="Stäng"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></header>
+    <fieldset><legend>Över sängen</legend><div class="arts" id="artbed"></div></fieldset>
+  </form>
+</dialog>
+
 <div id="veil" class="veil on"><p id="veilt" class="entrysay" role="status">Hemma i Tjusterby…</p></div>
 <section id="fail" class="end" hidden><h1>Det gick inte att ladda</h1><p>Uppdraget och posten är sparade.</p><button id="again" type="button" class="go">Försök igen</button></section>
 <script type="module" src="/src/story/main.js"></script>
