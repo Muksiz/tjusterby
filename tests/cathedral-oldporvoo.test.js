@@ -1,22 +1,13 @@
 // Headless tests for the enlarged detailed Borgå Cathedral & bell tower (src/assets/buildings/cathedral.js),
 // Old Porvoo historic buildings (src/assets/buildings/oldporvoo.js), and hilltop placement / Old Porvoo layout
 // (src/world/props.js, src/world/places.js).
-import { describe, test, expect, afterAll } from 'bun:test'
-import { readFileSync, existsSync } from 'node:fs'
+import { describe, test, expect } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { cathedral, BELL_TOWER_POS, cathedralGlassMat } from '../src/assets/buildings/cathedral.js'
 import { oldPorvooGeos, buildOldPorvooGroup, oldPorvooMats, oldHouseSeed, OLD_PORVOO_WALLS } from '../src/assets/buildings/oldporvoo.js'
-import { CATHEDRAL_HILL, BELL_TOWER_OFFSET, OLD_PORVOO_ZONE, localToWorld, cathedralClearances, planOldPorvoo } from '../src/world/props.js'
+import { CATHEDRAL_HILL, BELL_TOWER_OFFSET, localToWorld, cathedralClearances, planOldPorvoo } from '../src/world/props.js'
 import { buildPlaces } from '../src/world/places.js'
 import { NIGHT_MATS } from '../src/world/kit.js'
-import { houseList } from '../src/world/board.js'
-import { gameFootprints } from '../src/world/game.js'
-import { overlaps, toWorld } from '../src/world/footprint.js'
-import { CHURCH_WALLS, OLD_STREETS } from '../src/world/oldstreets.js'
-import { buildMain, mainTown, restoreMap, ROOT } from './mainmap.js'
-
-// (buildMain moves the shared tables, SITES, OLD_AT and the rest, onto the real map: put them back for the files after)
-afterAll(restoreMap)
 
 const boxOf = obj => { obj.updateMatrixWorld(true); return new THREE.Box3().setFromObject(obj) }
 
@@ -130,75 +121,6 @@ describe('Old Porvoo hilltop placement and historic quarter planner (props.js)',
     for (const h of res.oldHouses) {
       const rad = Math.hypot(h.w, h.d) / 2
       for (const c of clears) expect(Math.hypot(h.x - c.x, h.z - c.z)).toBeGreaterThanOrEqual(c.r + rad)
-    }
-  })
-
-  const MAIN_HOUSES = ROOT + '/public/map/main/houses.json'
-  test.skipIf(!existsSync(MAIN_HOUSES))('places hilltop cathedral, Lilla kyrkan, and historic houses cleanly on the real main map', () => {
-    const M = buildMain()
-    const { oldPorvooHouses: quarter } = mainTown(M)
-    const stores = quarter.filter(b => b.style === 'storehouse')
-    expect(stores.length).toBeGreaterThanOrEqual(12)
-    expect(stores.filter(b => b.z < 330).length).toBeGreaterThanOrEqual(8)
-    expect(stores.filter(b => b.z > 335).length).toBeGreaterThanOrEqual(4)
-    for (const b of stores) {
-      expect(b.kind).toBe('red')
-      expect(M.water(...toWorld(b, -b.w / 2 - 3, 0))).toBe(true)
-    }
-    expect(quarter.filter(b => b.style === 'hall')).toHaveLength(1)
-    expect(quarter.filter(b => b.style === 'chapel')).toHaveLength(1)
-    expect(quarter.filter(b => b.z < 190).length).toBeGreaterThan(10)
-    expect(OLD_STREETS.filter(l => l.w < 2.5).length).toBeGreaterThan(5)
-    expect(quarter.filter(b => b.street).length).toBeGreaterThan(50)
-    for (const wall of CHURCH_WALLS) {
-      const [x, z] = localToWorld(CATHEDRAL_HILL, wall.x, wall.z)
-      const b = { ...wall, x, z, a: CATHEDRAL_HILL[2] }
-      expect(quarter.some(o => overlaps(o, b))).toBe(false)
-      for (let i = -16; i <= 16; i++) {
-        const p = toWorld(b, wall.w > wall.d ? wall.w * i / 32 : 0, wall.w > wall.d ? 0 : wall.d * i / 32)
-        expect(M.L.laneD(...p)).toBeGreaterThan(.4)
-      }
-    }
-    for (const b of quarter) {
-      expect(quarter.some(o => o !== b && overlaps(o, b, .2))).toBe(false)
-      if (b.street) expect(M.L.laneD(...toWorld(b, 0, b.d / 2))).toBeLessThan(1.2)
-      for (const u of [-.5, 0, .5]) for (const v of [-.5, 0, .5]) {
-        const p = toWorld(b, u * b.w, v * b.d)
-        expect(M.L.laneD(...p)).toBeGreaterThan(0)
-        expect(M.L.roadD(...p)).toBeGreaterThan(0)
-      }
-    }
-    const group = buildOldPorvooGroup(quarter, M.L.height)
-    expect(group.children).toHaveLength(3)
-    const tris = group.children.reduce((sum, mesh) => sum + mesh.geometry.attributes.position.count / 3, 0)
-    expect(tris).toBeLessThan(75000)
-    const houses = houseList(JSON.parse(readFileSync(MAIN_HOUSES, 'utf8')))
-    const foot = gameFootprints(M.places.game, M.places.rooms)
-    const ok = (x, z, r) => !foot.some(f => Math.hypot(f.x - x, f.z - z) < f.r + r)
-
-    const res = planOldPorvoo({
-      site: CATHEDRAL_HILL,
-      houses,
-      water: M.water,
-      roadD: M.L.roadD,
-      railD: M.L.railD,
-      ok,
-    })
-
-    // Hilltop cathedral sits well above river and clear of roads
-    expect(M.L.height(CATHEDRAL_HILL[0], CATHEDRAL_HILL[1])).toBeGreaterThan(8.5)
-    expect(M.L.roadD(CATHEDRAL_HILL[0], CATHEDRAL_HILL[1])).toBeGreaterThan(25)
-    // Every modern block inside Old Porvoo is replaced by a historic Old Porvoo mansion
-    const remainingOldBlocks = houses.filter((h, i) => !res.gone.has(i) && h.kind === 'block' &&
-      Math.hypot(h.x - OLD_PORVOO_ZONE.x, h.z - OLD_PORVOO_ZONE.z) <= OLD_PORVOO_ZONE.r)
-    expect(remainingOldBlocks.length).toBe(0)
-    expect(res.oldHouses.filter(h => h.style === 'mansion').length).toBeGreaterThanOrEqual(4)
-    expect(res.oldHouses.filter(h => h.style === 'chapel').length).toBe(1)
-    expect(res.oldHouses.length).toBeGreaterThan(30)
-    // None of the added/converted Old Porvoo houses stand in water or on roads
-    for (const h of res.oldHouses) {
-      expect(M.water(h.x, h.z)).toBe(false)
-      expect(M.L.roadD(h.x, h.z)).toBeGreaterThan(2)
     }
   })
 })

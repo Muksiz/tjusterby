@@ -93,15 +93,17 @@ Who runs them:
 
 How to run and write them:
 
-- Run the full headless suite in parallel by file. Adjust `TEST_WORKERS` (default 4) to the number of workers the available CPU
-  and memory can support. Start with a few workers and reduce the count if tests time out, memory is tight or the machine
-  is shared. Each map-heavy file loads its own data. Keep tests within a file sequential because some share map state.
+- Run the full headless suite in parallel by file, on all the threads available to you but two: `$(($(nproc) - 2))` workers.
+  Use fewer only if tests time out or memory is tight. Each map-heavy file loads its own data. Keep tests within a file
+  sequential because some share map state.
   If Bun's parallel workers stall in a sandbox, use
-  `printf '%s\n' tests/*.test.js | xargs -P "${TEST_WORKERS:-4}" -n 1 bun test --timeout 120000`.
+  `printf '%s\n' tests/*.test.js | xargs -P "$(($(nproc) - 2))" -n 1 bun test --timeout 120000`.
 - Test logic directly in the modules with no DOM or three.js (`src/game.js`, `src/paper.js`, most of `src/world/`:
   see `docs/architecture.md`). `tests/mainmap.js` builds the real map from `public/map/main/` as the game does. If
   your logic can't be tested that way, move it into a module that can be, and keep the drawing separate.
 - Cover the purpose, the edge cases and the features the change touches. A bug fix gets a test that fails without it.
+- The main map's and Lovisa's layout (ground, trees, where houses and places stand) is finished: don't write tests that
+  only check it. Test the code that runs on it.
 - Keep tests fast and deterministic: pass a seeded `rnd` where the code takes one, and don't depend on timing.
 
 **Look at what you change.** `scripts/look.js` lets an agent stand anywhere in the 3D world, indoors too (the player's
@@ -156,7 +158,7 @@ bun run build                      # production build into dist/
 bun run build:editor               # static asset editor into dist-editor/ (scripts/pack-preview.js adds it as editor/)
 bun run preview                    # serve the build
 bun run sim [clicks/s] [ostbanan|googol]   # headless playthrough, prints a timeline of purchases
-bun run test --parallel="${TEST_WORKERS:-4}" --timeout 120000  # parallel by file
+bun run test --parallel="$(($(nproc) - 2))" --timeout 120000  # parallel by file, on all threads but two
 bun run lint                       # Oxlint; warnings fail it
 bun scripts/worldmap.js [main|lovisa]      # build the map into public/map/<board>/ from scripts/osm-tiles/ and the git-ignored scripts/.osm-cache/ (missing in a new checkout: run osm-import.js first); downloads elevation data that isn't cached
 bun scripts/intromap.js                    # cut the intro film's small map (cinematics/drive745/map/) out of the main one again (after the map or the route changes)

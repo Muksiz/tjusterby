@@ -1,18 +1,11 @@
 // The town laid out along its streets and the small roads to the houses in the country (scripts/worldmap/settle.js,
-// src/world/lanes.js, lanetex.js, issue #297): the rules on a made-up place, and the built map's houses.json and
-// lanes.json.
+// src/world/lanes.js, lanetex.js, issue #297): the rules on a made-up place.
 import { test, expect, describe } from 'bun:test'
-import { readFileSync, readdirSync } from 'node:fs'
 import { settle, townArea, overlaps, toWorld, CENTRE } from '../scripts/worldmap/settle.js'
-import { footprint, BIG, SKIP } from '../scripts/worldmap/houses.js'
+import { footprint } from '../scripts/worldmap/houses.js'
 import { KIND, KINDS, laneList, laneIndex, squaresOf, ribbons, offRoads, SQUARE } from '../src/world/lanes.js'
-import { TYPES } from '../src/world/roadgraph.js'
 import { laneTile, STRIP } from '../src/world/lanetex.js'
-import { decodeTile } from '../src/map/tilefmt.js'
 import { encodePNG, decodePNG } from '../scripts/worldmap/png.js'
-
-const ROOT = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')
-const read = f => JSON.parse(readFileSync(ROOT + 'public/map/main/' + f, 'utf8'))
 
 const overlapping = houses => {
   const out = []
@@ -94,46 +87,6 @@ describe('a made-up place', () => {
       expect(h.z).toBeLessThan(cz + 2)
       expect(Math.hypot(h.x - cx, h.z - cz)).toBeGreaterThan(40)
     }
-  })
-})
-
-describe('the built map', () => {
-  const houses = read('houses.json').map(([kind, x, z, w, d, h, a, , , , style]) => ({ kind, x, z, w, d, h, a, style }))
-  const lanes = laneList(read('lanes.json'))
-  const tiles = ROOT + 'scripts/osm-tiles/main/'
-  const real = readdirSync(tiles).filter(f => /^t_.*\.json$/.test(f)).flatMap(f => decodeTile(JSON.parse(readFileSync(tiles + f, 'utf8'))).buildings)
-    .filter(b => !SKIP.has(b.kind)).map(b => { const fp = footprint(b.pts); return fp && { ...fp, big: BIG.has(b.kind) } }).filter(Boolean)
-  const inTown = townArea(real)
-  const net = read('roads.json')
-  const roadIdx = laneIndex(Object.values(net.segs).map(s => ({ pts: s.pts.map(p => [p[0], p[1]]), w: TYPES[s.type]?.w ?? 5 })))
-  const onRoad = (x, z) => roadIdx.dist(x, z) < .5 || Object.values(net.nodes).some(n => n.kind === 'ring' && Math.hypot(n.x - x, n.z - z) < 13)
-
-  test('meta.json names the lanes', () => expect(read('meta.json').lanes).toBe('lanes.json'))
-  test('no two houses overlap', () => expect(overlapping(houses)).toEqual([]))
-  test('no house stands on a small road', () => {
-    const index = laneIndex(lanes)
-    const on = houses.filter(h => [-.35, 0, .35].some(u => [-.35, 0, .35].some(v => index.dist(...toWorld(h, u * h.w, v * h.d)) < -.2)))
-    expect(on).toEqual([])
-  })
-  test('every house outside Borgå has a small road to its door', () => {
-    const index = laneIndex(lanes)
-    const without = houses.filter(h => {
-      if (inTown(h.x, h.z)) return false
-      const door = toWorld(h, 0, h.d / 2 + .3)
-      // (or the road itself at its door)
-      return index.dist(...door) > .2 && roadIdx.dist(...door) > 1.5
-    })
-    expect(without).toEqual([])
-  })
-  test('the small roads are all joined to the roads', () => {
-    // (but the odd short stub, where the game's road was nudged off the real one)
-    expect(joined(lanes, onRoad).length).toBeLessThan(lanes.length * .01)
-  }, 30000)
-  test('the centre is mostly apartment blocks, the rest of Borgå mostly one-family houses', () => {
-    const centre = houses.filter(h => Math.hypot(h.x - CENTRE[0], h.z - CENTRE[1]) < 110)
-    expect(centre.filter(h => h.kind === 'block').length / centre.length).toBeGreaterThan(.6)
-    const outer = houses.filter(h => inTown(h.x, h.z) && Math.hypot(h.x - CENTRE[0], h.z - CENTRE[1]) > 200)
-    expect(outer.filter(h => h.kind !== 'block' && !['parhus', 'tradgard', 'radhus', 'kedja'].includes(h.style)).length / outer.length).toBeGreaterThan(.6)
   })
 })
 

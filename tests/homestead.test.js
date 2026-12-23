@@ -1,13 +1,10 @@
 // The farmhouse in the middle of Tjusterby (world/homestead.js): moved over Storkärrsvägen, facing east over its
 // yard, its hall in place of a garage, its drive laid out to the road, the plot levelled.
 import './canvas-stub.js'
-import { afterAll, describe, expect, test } from 'bun:test'
+import { describe, expect, test } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { HOMESTEAD, HOMESTEAD_FROM, homesteadHouse, homesteadPads, paintHomestead } from '../src/world/homestead.js'
 import { hallGeos } from '../src/assets/buildings/homes.js'
-import { mainMap, mainTown, restoreMap } from './mainmap.js'
-
-afterAll(restoreMap)
 
 describe('the plan', () => {
   test('only the one house moves, keeping its size, paint and style', () => {
@@ -46,47 +43,5 @@ describe('the plan', () => {
     expect(size.x).toBeGreaterThan(6.8); expect(size.x).toBeLessThan(7.8)
     expect(size.z).toBeGreaterThan(9.73); expect(box.max.y).toBeCloseTo(4.6 + 2.3, 0)
     expect(Object.keys(parts)).toContain('fixed')
-  })
-})
-
-describe('on the map', () => {
-  const M = mainMap(), T = mainTown(M)
-  const home = T.houses.find(h => h.homestead), hall = T.garages.find(g => g.hall)
-  test('the house stands south of Storkärrsvägen, facing east, with its hall and no garage', () => {
-    expect(home).toBeTruthy()
-    expect([home.x, home.z]).toEqual([HOMESTEAD.house.x, HOMESTEAD.house.z])
-    // (its front, the model's +z, turned by a: east)
-    expect(Math.sin(home.a)).toBeCloseTo(1)
-    expect(T.houses.some(h => Math.hypot(h.x - HOMESTEAD_FROM[0], h.z - HOMESTEAD_FROM[1]) < 1)).toBe(false)
-    expect(hall).toBeTruthy()
-    expect(hall.d).toBe(home.w); expect(hall.w).toBeGreaterThan(home.d)
-    expect(T.garages.filter(g => !g.hall && Math.hypot(g.x - home.x, g.z - home.z) < 12)).toEqual([])
-    // (the road between where it stood and where it stands now)
-    const road = M.L.roads.find(r => r.name === 'Storkärrsvägen')
-    expect(road).toBeTruthy()
-    expect(M.L.roadD(home.x, home.z)).toBeGreaterThan(3)
-  })
-  test('its drive runs from the yard out to Storkärrsvägen', () => {
-    const drive = M.laid.find(l => l.name === 'Storkärrs gård')
-    expect(drive).toBeTruthy()
-    const [ex, ez] = HOMESTEAD.drive.end
-    expect(drive.line.some(([x, z]) => Math.hypot(x - ex, z - ez) < 1.5)).toBe(true)
-    const len = drive.line.slice(1).reduce((t, p, i) => t + Math.hypot(p[0] - drive.line[i][0], p[1] - drive.line[i][1]), 0)
-    expect(len).toBeLessThan(25)
-  })
-  test('the plot is level, the drive gentle, and no house stands on it', () => {
-    const [x0, x1, z0, z1] = HOMESTEAD.plot, ys = []
-    for (let x = x0 + 2; x <= x1 - 2; x += 1.5) for (let z = z0 + 2; z <= z1 - 2; z += 1.5) if (M.L.roadD(x, z) > 1) ys.push(M.natural(x, z))
-    expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(.3)
-    const drive = M.laid.find(l => l.name === 'Storkärrs gård').line
-    // (the drive level with the lot where it comes onto it, and with the road where it leaves: no bank, no cutting)
-    expect(Math.abs(M.L.height(...HOMESTEAD.drive.end) - M.natural(HOMESTEAD.house.x, HOMESTEAD.house.z))).toBeLessThan(.25)
-    expect(Math.abs(M.L.height(...drive[0]) - M.natural(HOMESTEAD.house.x, HOMESTEAD.house.z))).toBeLessThan(.35)
-    for (let i = 1; i < drive.length; i++) {
-      const [a, b] = [drive[i - 1], drive[i]], run = Math.hypot(b[0] - a[0], b[1] - a[1])
-      if (run > .5) expect(Math.abs(M.L.height(...b) - M.L.height(...a)) / run).toBeLessThan(.12)
-    }
-    const others = T.houses.filter(h => !h.homestead && h.x > x0 && h.x < x1 && h.z > z0 && h.z < z1)
-    expect(others).toEqual([])
   })
 })

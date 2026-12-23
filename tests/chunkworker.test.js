@@ -162,56 +162,61 @@ describe('createTerrain with Web Worker', () => {
   const tex = { image: {}, x0: 0, z0: 0, w: 512, h: 512 }
 
   test('splits super-chunk asynchronously with zero holes and discards stale results on refresh', () => {
-    const fake = makeFakeWorkerFactory()
-    const pool = createChunkPool({ size: 2, createWorker: fake.createWorker })
-    let heightVal = 2
-    const scene = new THREE.Scene()
-    const terrain = createTerrain(scene, { rect, tex, yAt: () => heightVal, low: true, worker: pool })
+    // (the clock stopped: what an update gets done within its time budget must not depend on how busy the computer is)
+    const realNow = performance.now
+    performance.now = () => 0
+    try {
+      const fake = makeFakeWorkerFactory()
+      const pool = createChunkPool({ size: 2, createWorker: fake.createWorker })
+      let heightVal = 2
+      const scene = new THREE.Scene()
+      const terrain = createTerrain(scene, { rect, tex, yAt: () => heightVal, low: true, worker: pool })
 
-    // Initially coarse super-chunk is visible
-    expect(terrain.supers.get('0,0').split).toBe(false)
+      // Initially coarse super-chunk is visible
+      expect(terrain.supers.get('0,0').split).toBe(false)
 
-    // Move camera close: queues 16 child chunks, dispatches up to MAX_INFLIGHT (4)
-    const cam = { x: 100, y: 40, z: 100 }
-    let rem = terrain.update(cam)
-    expect(rem).toBeGreaterThan(0)
-    expect(fake.queue.length).toBeGreaterThan(0)
-    expect(fake.queue.length).toBeLessThanOrEqual(4)
+      // Move camera close: queues 16 child chunks, dispatches up to MAX_INFLIGHT (4)
+      const cam = { x: 100, y: 40, z: 100 }
+      let rem = terrain.update(cam)
+      expect(rem).toBeGreaterThan(0)
+      expect(fake.queue.length).toBeGreaterThan(0)
+      expect(fake.queue.length).toBeLessThanOrEqual(4)
 
-    // Repeated update while jobs are in flight does not duplicate work
-    const qBefore = fake.queue.length
-    terrain.update(cam)
-    expect(fake.queue.length).toBe(qBefore)
+      // Repeated update while jobs are in flight does not duplicate work
+      const qBefore = fake.queue.length
+      terrain.update(cam)
+      expect(fake.queue.length).toBe(qBefore)
 
-    // Trigger refresh while jobs are in flight with new height: stale jobs must be ignored
-    heightVal = 9
-    terrain.refresh(0, 0, 512, 512)
-    fake.flushAll() // flushes cancelled jobs from before refresh
+      // Trigger refresh while jobs are in flight with new height: stale jobs must be ignored
+      heightVal = 9
+      terrain.refresh(0, 0, 512, 512)
+      fake.flushAll() // flushes cancelled jobs from before refresh
 
-    // Pump updates + worker flushes until super-chunk finishes splitting
-    for (let step = 0; step < 20; step++) {
-      rem = terrain.update(cam)
-      if (!rem) break
-      fake.flushAll()
-    }
-    expect(rem).toBe(0)
-    expect(terrain.supers.get('0,0').split).toBe(true)
-    expect(terrain.group.children.length).toBe(16)
-    // Every built child must reflect the refreshed height (9), not the stale pre-refresh height (2)
-    for (const m of terrain.group.children) {
-      expect(m.geometry.attributes.position.getY(0)).toBeCloseTo(9, 4)
-    }
+      // Pump updates + worker flushes until super-chunk finishes splitting
+      for (let step = 0; step < 20; step++) {
+        rem = terrain.update(cam)
+        if (!rem) break
+        fake.flushAll()
+      }
+      expect(rem).toBe(0)
+      expect(terrain.supers.get('0,0').split).toBe(true)
+      expect(terrain.group.children.length).toBe(16)
+      // Every built child must reflect the refreshed height (9), not the stale pre-refresh height (2)
+      for (const m of terrain.group.children) {
+        expect(m.geometry.attributes.position.getY(0)).toBeCloseTo(9, 4)
+      }
 
-    // Quality toggle cancels in-flight and rebuilds cleanly
-    terrain.setQuality('high')
-    for (let step = 0; step < 20; step++) {
-      rem = terrain.update(cam)
-      if (!rem) break
-      fake.flushAll()
-    }
-    expect(rem).toBe(0)
-    expect(terrain.supers.get('0,0').split).toBe(true)
-    pool.dispose()
+      // Quality toggle cancels in-flight and rebuilds cleanly
+      terrain.setQuality('high')
+      for (let step = 0; step < 20; step++) {
+        rem = terrain.update(cam)
+        if (!rem) break
+        fake.flushAll()
+      }
+      expect(rem).toBe(0)
+      expect(terrain.supers.get('0,0').split).toBe(true)
+      pool.dispose()
+    } finally { performance.now = realNow }
   })
 
   test('a fine chunk\'s heights are sampled a few rows a frame, not all in one (no dropped frame at speed)', () => {
