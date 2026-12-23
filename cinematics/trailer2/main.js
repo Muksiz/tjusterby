@@ -13,15 +13,20 @@ import { ringen } from './sets/ringen.js'
 import { pelarsalen } from './sets/pelarsalen.js'
 import { loadPictures, stugan } from './sets/stugan.js'
 import { gemet } from './sets/gemet.js'
+import { glaset } from './sets/glaset.js'
+import { spegelytan } from './sets/spegelytan.js'
+import { strommen } from './sets/strommen.js'
+import { kontrollrummet } from './sets/kontrollrummet.js'
+import { aulan } from './sets/aulan.js'
 
-const sets = { ringen, pelarsalen, stugan, gemet }
+const sets = { glaset, ringen, kontrollrummet, aulan, pelarsalen, spegelytan, strommen, stugan, gemet }
 
 // The corners' own dark, worked out from the solid things only: glass, water, flames and haze throw none.
 class Corners extends GTAOPass {
   _overrideVisibility() {
     this.scene.traverse((o) => {
       const see = o.isMesh && (o.isReflector || [o.material].flat().some((m) => m.transparent || m.blending === T.AdditiveBlending))
-      if ((see || o.isPoints || o.isLine || o.isSprite || o.userData.unshaded) && o.visible) {
+      if ((see || o.isPoints || o.isLine || o.isSprite || o.userData.unshaded || o.userData.surround) && o.visible) {
         o.visible = false
         this._visibilityCache.push(o)
       }

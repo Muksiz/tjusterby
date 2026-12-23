@@ -1,19 +1,29 @@
-// Trailer 2: the four places one walks about in, one scene in each so far (README.md has the storyboard and what is left).
-// Every scene is announced by its mission's name on black.
+// Trailer 2: the four places one walks about in, a few scenes in each (README.md has the storyboard).
+// Every place is announced by its mission's name on black.
 const fps = 24
 const list = [
   [0, 'presents'],
-  [3.5, 'familjen'],
-  [5.25, 'ringen', 0.02, 0.2, 0.36, 0.5, 0.62, 0.8, 0.97],
-  [17.25, 'simmaren'],
-  [19, 'pelarsalen', 0.02, 0.2, 0.4, 0.6, 0.8, 0.97],
-  [30, 'kvar'],
-  [31.75, 'stugan', 0.02, 0.2, 0.4, 0.6, 0.8, 0.97],
-  [42.75, 'fraga'],
-  [44.75, 'gemet', 0.02, 0.2, 0.4, 0.6, 0.8, 0.97],
-  [57.25, 'title'],
+  [3.5, 'glaset', 0.03, 0.12, 0.33, 0.5, 0.7, 0.9],
+  [10, 'familjen'],
+  [11.75, 'ringen', 0.02, 0.2, 0.36, 0.5, 0.62, 0.8, 0.97],
+  [23.75, 'kontrollrummet', 0.05, 0.3, 0.5, 0.65, 0.95],
+  [30.25, 'aulan', 0.05, 0.3, 0.5, 0.7, 0.95],
+  [37, 'simmaren'],
+  [38.75, 'pelarsalen', 0.02, 0.2, 0.4, 0.6, 0.8, 0.97],
+  [49.75, 'spegelytan', 0.05, 0.25, 0.45, 0.6, 0.7, 0.95],
+  [57, 'strommen', 0.05, 0.3, 0.5, 0.7, 0.95],
+  [63.75, 'kvar'],
+  [65.5, 'stugan', 0.02, 0.2, 0.4, 0.6, 0.8, 0.97],
+  [76.5, 'vinden', 0.05, 0.3, 0.5, 0.7, 0.95],
+  [83.5, 'bryggan', 0.05, 0.4, 0.7, 0.95],
+  [90, 'fraga'],
+  [92, 'vantrummet', 0.05, 0.4, 0.6, 0.95],
+  [98.5, 'minnet', 0.05, 0.35, 0.65, 0.95],
+  [105.5, 'gemet', 0.02, 0.2, 0.4, 0.6, 0.8, 0.97],
+  [118, 'hissen', 0.05, 0.3, 0.42, 0.52, 0.62, 0.72, 0.9],
+  [126.75, 'title'],
 ]
-export const duration = 62
+export const duration = 131.5
 export const CARDS = {
   presents: 'GUPI GAMES PRESENTS',
   familjen: 'VÄLKOMMEN TILL FAMILJEN',

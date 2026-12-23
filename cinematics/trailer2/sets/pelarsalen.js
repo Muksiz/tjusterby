@@ -154,6 +154,22 @@ function arcade(p, m, width, height, holes, thick) {
   return form(p, new T.ExtrudeGeometry(s, { depth: thick, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 4, curveSegments: 48 }), m)
 }
 
+export function goggles(p) {
+  const g = node(p)
+  const rubber = finish(0x14202c, 0.55), pane = new T.MeshPhysicalMaterial({ color: 0x2f7fa0, roughness: 0.05, transparent: true, opacity: 0.62, envMapIntensity: 2 })
+  for (const s of [-1, 1]) {
+    const cup = form(g, new T.TorusGeometry(0.026, 0.0062, 16, 48), rubber, s * 0.036, 0.012, 0)
+    cup.scale.set(1.18, 0.86, 1.5)
+    cup.rotation.x = -0.9
+    const glass = form(g, new T.SphereGeometry(0.026, 32, 16, 0, tau, 0, PI / 2), pane, s * 0.036, 0.014, 0)
+    glass.scale.set(1.18, 0.35, 0.95)
+    glass.rotation.x = 0.65
+    tube(g, rubber, 0.0032, [s * 0.066, 0.01, 0], [s * 0.1, 0.004, -0.03], [s * 0.09, 0.003, -0.085], [s * 0.03, 0.003, -0.1], [0, 0.003, -0.098])
+  }
+  tube(g, rubber, 0.004, [-0.01, 0.013, 0.002], [0, 0.017, 0.004], [0.01, 0.013, 0.002])
+  return g
+}
+
 export function pelarsalen() {
   const set = stage(0xe9e2cf, 0.004)
   const { world: p } = set
@@ -276,19 +292,9 @@ export function pelarsalen() {
     o.material.side = T.DoubleSide
     for (const s of [-1, 1]) slab(things, fold, s * 0.283 + 0.004 * i, 0.021 + 0.044 * i, 0, 0.012, 0.03, 0.32, 0.005)
   }
-  const goggles = node(things, 0.05, 0.142, 0.03)
-  goggles.rotation.y = 0.35
-  const rubber = finish(0x14202c, 0.55), pane = new T.MeshPhysicalMaterial({ color: 0x2f7fa0, roughness: 0.05, transparent: true, opacity: 0.62, envMapIntensity: 2 })
-  for (const s of [-1, 1]) {
-    const cup = form(goggles, new T.TorusGeometry(0.026, 0.0062, 16, 48), rubber, s * 0.036, 0.012, 0)
-    cup.scale.set(1.18, 0.86, 1.5)
-    cup.rotation.x = -0.9
-    const glass = form(goggles, new T.SphereGeometry(0.026, 32, 16, 0, tau, 0, PI / 2), pane, s * 0.036, 0.014, 0)
-    glass.scale.set(1.18, 0.35, 0.95)
-    glass.rotation.x = 0.65
-    tube(goggles, rubber, 0.0032, [s * 0.066, 0.01, 0], [s * 0.1, 0.004, -0.03], [s * 0.09, 0.003, -0.085], [s * 0.03, 0.003, -0.1], [0, 0.003, -0.098])
-  }
-  tube(goggles, rubber, 0.004, [-0.01, 0.013, 0.002], [0, 0.017, 0.004], [0.01, 0.013, 0.002])
+  const pair = goggles(things)
+  pair.position.set(0.05, 0.142, 0.03)
+  pair.rotation.y = 0.35
   glassOfWater(p, -2.13, 0, -0.17)
 
   // the footprints: thin water, darkening the tiles and shining. They dry a little from the edges in.

@@ -15,7 +15,7 @@ const lie = (x, z) => {
   return k * (0.22 * noise2(x * 0.35, z * 0.35, 3) + 0.09 * noise2(x * 1.3, z * 1.3, 5)) + 0.02 * noise2(x * 3, z * 3, 8) - 0.01
 }
 
-const shell = (color, worn) =>
+export const shell = (color, worn) =>
   skin({
     color, rough: 0.28, own: true, fine: 0.0012, side: T.DoubleSide,
     high: 'float high(vec3 p,vec2 q){return .00025*fb(p*60.)-.0005*smoothstep(.985,1.,vn(vec3(p.x*400.,p.y*30.,p.z*60.)));}',
@@ -24,7 +24,7 @@ const shell = (color, worn) =>
  float moss=smoothstep(.56,.72,fb(p*17.+4.))*smoothstep(.07,.0,p.y)*${worn.toFixed(2)};c=mix(c,vec3(.05,.085,.02),moss);r=mix(r,.85,max(dirt*.7,moss));`,
   })
 // A site helmet, .29 long: a ribbed crown, a peak in front (+z), the harness inside.
-const crown = surface(96, 56, (u, v) => {
+export const crown = surface(96, 56, (u, v) => {
   const a = u * tau, s = sin(a), c = cos(a)
   const up = Math.min(1, v / 0.86), w = (up * PI) / 2
   let r = sin(w) ** 0.84, y = 0.142 * cos(w) ** 0.92
@@ -290,7 +290,7 @@ function wood(p) {
 }
 
 // ---- the night shift: overalls, a reflecting band, a white helmet, a small light in both hands
-const overall = skin({ color: 0x1b3a78, rough: 0.92, own: true, fine: 0.01, high: 'float high(vec3 p,vec2 q){return .012*fb(vec3(p.x*7.,p.y*4.5,p.z*7.));}', paint: 'c*=.6+.7*fb(p*5.);' })
+export const overall = skin({ color: 0x1b3a78, rough: 0.92, own: true, fine: 0.01, high: 'float high(vec3 p,vec2 q){return .012*fb(vec3(p.x*7.,p.y*4.5,p.z*7.));}', paint: 'c*=.6+.7*fb(p*5.);' })
 const band = finish(0xd9d6a0, 0.35, 0.1), face = finish(0xa98068, 0.75), white = finish(0xe9e7de, 0.3), boot = finish(0x121212, 0.6)
 function worker(p, x, z, tall) {
   const g = node(p, x, lie(x, z), z)
