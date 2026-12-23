@@ -40,17 +40,17 @@ export function kungsportenLot({ up = ROAD_UP, depth = 1.6 } = {}) {
 }
 
 // ---------- silage bales near Tjusterby: clickable ----------
-// reach: how far from Tjusterby the fields with bales may be
-export function buildBales(L, scene, { reach = 170 } = {}) {
+// reach: how far from Tjusterby the fields with bales may be; taken(x, z): no bale there (the fields the tractors work)
+export function buildBales(L, scene, { reach = 170, taken = () => false } = {}) {
   const r = rng(8), spots = []
   const dist = f => Math.hypot(f.x - TJ[0], f.z - TJ[1])
-  const near = L.fields.filter(f => dist(f) < reach).sort((a, b) => dist(a) - dist(b)).slice(0, 7)
+  const near = L.fields.filter(f => dist(f) < reach && !taken(f.x, f.z)).sort((a, b) => dist(a) - dist(b)).slice(0, 7)
   for (const f of near) {
     const n = r.int(3, 5), c = Math.cos(f.a), s = Math.sin(f.a)
     for (let k = 0; k < n; k++) {
       const u = r.range(-f.w / 2 + 4, f.w / 2 - 4), v = r.range(-f.d / 2 + 4, f.d / 2 - 4)
       const x = f.x + u * c - v * s, z = f.z + u * s + v * c
-      if (spots.some(p => Math.hypot(p.x - x, p.z - z) < 4)) continue
+      if (taken(x, z) || spots.some(p => Math.hypot(p.x - x, p.z - z) < 4)) continue
       spots.push({ x, z, a: r() * 3, y: L.height(x, z) })
     }
   }
