@@ -10,23 +10,24 @@ The game is to stop being mainly an idle clicker. The story is built on a page o
 
 | Order | Mission | Place | Idea |
 |---|---|---|---|
-| 1 | *Välkommen till familjen* | Sköldvik | Snoop around the refinery at night, without stealth mechanics, until the Näste cult catches you. The ending is undecided. |
+| 1 | *Välkommen till familjen* | Sköldvik | Find out whether Näste is about to dump arsenic at sea again, with Eagle S. Snoop round the refinery at night with a camera, without stealth mechanics. |
 | 2 | *Sista simmaren* | Simhall | A dreamlike mystery: a swimmer has gone missing in the pool rooms. Bright and warm, not horror. |
 | 3 | *Det som blir kvar* | Emsalö | Clean out the house of the journalist's dead relative. No choosing what to keep. |
 | 4 | *Fråga mig vad som helst* | Googol data center | Explore the data center while GEM-1, a strange AI, talks to you. |
 
 ## What exists now
 
-- **The house** as on the main map, on an autumn evening, with a desk by the patio doors. No going out through the front door yet.
-- **The computer.** E sits down; the view glides to the screen, which grows into the window. Three tabs, also on 1, 2 and 3: **Post** (missions come as mail from the editor, with *Åk dit*), **Karta** and **Tjusterby Tycoon**. A new mail chimes, shows on the screen in the room and pops up over any tab. Esc or *Res dig* gets up. While the Tycoon game has the keyboard, only the buttons change tabs.
+- **The house** as on the main map, on an autumn evening, with a desk by the patio doors. The front door leads out on the map, by foot and by car.
+- **The computer.** E sits down; the view glides to the screen, which grows into the window. Three tabs, also on 1, 2 and 3: **Post** (missions come as mail from the editor, with *Gå ut till bilen*), **Karta** and **Tjusterby Tycoon**. A new mail chimes, shows on the screen in the room and pops up over any tab. Esc or *Res dig* gets up. While the Tycoon game has the keyboard, only the buttons change tabs.
 - **The map.** Drag, wheel, pinch, arrows, + and −. Four regions: *Tjusterby och Sköldvik* (open from the start: everything west of Borgå and Emsalö), *Borgå*, *Emsalö* and *Östra skärgården*. Nothing opens the other three yet.
 - **Tjusterby Tycoon** is the real game, with a save of its own for the story. It keeps earning while other tabs are open or the player walks about the house, and is closed (saved) during a mission.
-- **The first mission**, from the gate to the lecture hall, up to the undecided ending.
+- **Outside**, the real map in first person: the house, the car and the road to Sköldvik. The clock stands still indoors and goes on out there, to midnight, where it stays.
+- **The first mission**, from the editor's mail to the way out with the pictures, or to the cult under the control building. See [Välkommen till familjen](#välkommen-till-familjen).
 - **The cabin on Emsalö** (mission 3), the place only: no mission, and no way there in the story yet. See [Det som blir kvar](#det-som-blir-kvar).
 
 - **The data center** (mission 4), the place only: no mission, no building on the map and no way there in the story yet. See [Fråga mig vad som helst](#fråga-mig-vad-som-helst).
 
-Not built: driving there (a fade instead), missions opening regions or vehicles, and the map in sync with Tjusterby Tycoon.
+Not built: missions opening regions or vehicles, and the map in sync with Tjusterby Tycoon.
 
 ## Det som blir kvar
 
@@ -62,36 +63,51 @@ Not decided: what the player does here, what GEM-1 wants, and the outside.
 
 ## Välkommen till familjen
 
-### New direction (not built yet)
+### What is true
 
-The first level as built does not play well, and its premise (happy workers, and nobody ever quits) is to be dropped. The new direction:
+In March 1975 some 690 drums of arsenic waste from Neste's refinery were loaded on the tanker Enskeri in Sköldvik, to be dumped in the South Atlantic. A harbour worker tipped off the press, the government stopped it in an emergency session, and it came out that about 400 drums had been dumped off Africa a few years before. The cargo came back to Finland, and its disposal began in 2009. Sources: [Yle 2024](https://yle.fi/a/20-112869), [Yle](https://yle.fi/a/3-5945607), [Apu](https://www.apu.fi/artikkelit/suomalainen-myrkkytankkeri-yritettiin-pysayttaa-jopa-pommiuhkauksella), [Neste](https://neste.com/news/arsenic-waste-from-neste-oil-to-be-sent-to-ekokem-for-final-disposal).
 
-- The editor mails the player about the real 1975 arsenic scandal ([Vuoden 1975 arsenikkiskandaali](https://fi.wikipedia.org/wiki/Vuoden_1975_arsenikkiskandaali)): arsenic waste loaded at Sköldvik on the tanker Enskeri, to be sunk at sea.
-- She has heard from a whistleblower at Näste that they are doing it again, this time loading onto Eagle S.
-- The player goes to Sköldvik to snoop and find out.
-- The way in is a pretty big hole in the fence at the old corner. By day, workers stand outside it smoking, and the player cannot walk through them. The player gets in at night.
-- Finding the way inside, without arrows or markers (ideas, not decided). Suggested together: Eagle S's lights and cranes above the tanks as a compass, drums clanging louder the closer one gets, and a forklift's orange beacon to follow at a distance, past the storage hall where the drums come from. Others: the whistleblower's chalk crosses on the pipes, spilled powder and tyre tracks towards the jetty, a hand-drawn map left just inside the hole.
+Everything about today, Eagle S and *Näste* is invented. The game calls the company Näste.
 
-The 1975 events are real; the new plot is invented, and the game calls the company Näste. The rest of this section describes the level as it is built now.
-
-**The idea.** Nobody has resigned from Näste since 1965. Company onboarding and a cult use the same words, so nothing anyone says is ever clearly one or the other. Everybody is kind. Nobody chases, threatens or touches the player; the dread is that they have all been expecting you. (*Näste* also means nest.)
-
-**What is under it.** Something under the old corner of the refinery is kept alive by the pipes. The two flares are its breathing: they take turns. It is never shown, named or explained; the player only gets the shift log's rule, *never both at once, then she holds her breath*.
-
-**Rules for the level.** No stealth, no fail state, no enemy. The night shift never moves while looked at: whoever is outside the view turns to face the player, and there are more of them at each step. The jokes stay dry and stop at the pump house.
+### As built
 
 | Step | What happens |
 |---|---|
-| The mail | A tip about Näste, signed by the editor. The address ends in *gupibladet.fi.naste.fi*. |
-| The gate | A visitor's badge is ready. Time in: now. Time out: a printed dash. |
-| Three clues, any order | The canteen: the table is laid, with a name card for Gupibladet. The head office: no resignations, and your contract, signed, dated tomorrow. The control room: the shift log, *in, out, in, out* since 1965. Each is photographed, and the pictures are kept in the computer. |
-| The pump house | The real editor texts: *I never sent you a mail about Näste.* In the old forest a pump that was shut off in 1987 is running, in front of it a ring of helmets, one of them in your size. |
-| The way out | The loudspeakers call all staff to the evening meeting. The gate is shut until 06.00. The night shift forms a lane of lanterns to the lecture hall. |
-| The hall | Every seat is taken but one, reserved. You sit down. Point three on the agenda: a new colleague. They rise and turn to you. *Välkommen till familjen.* |
-| Home | Thursday morning. The editor asks where you have been: your article about Näste was in the letterbox, finished, very good. Who sent you there? |
+| The mail | The editor writes about *Vuoden 1975 arsenikkiskandaali*. A whistleblower at Näste says it is to happen again, with Eagle S. Take pictures of her and of anything that proves it. There is a hole in the fence at the refinery's old part, where the gravel road ends. |
+| The drive | Out through the front door (or *Gå ut till bilen* in the mail), and by car to Sköldvik. The goal says how far it is, with an arrow. |
+| The hole by day | Three men stand smoking in it. They look at the player, say nothing and cannot be passed. |
+| The film | The next time the player gets into the car, it goes to night (`drive.js` `SHOTS`, 48.5 s): up from the car, round the refinery and Eagle S, a fox curling up to sleep in the forest, round Tjusterby under turning stars, and down to the car. Space skips it. Who comes by night, or waits, gets no film. |
+| Inside | The hole leads to the refinery on foot, by the abandoned corner. A rack of bicycles stands just inside. |
+| The ship | P (or *Ta en bild*) takes a picture; holding Z or the right mouse button zooms in. Sheets of steel hide Eagle S from the ground, so nowhere on it gives a good one (`oilstory.js` `shipShot`), and the player is told why: hidden, too far off, or too low. |
+| Warehouse 5 | 48 by 45 m, 24 m high, with some 6,000 drums of arsenic and a loading list for Eagle S. Once inside, the doors slam. The only way out is the ladder in the far corner, to the roof. |
+| The roof | The ship is in sight, but the warehouse's edge hides half her deck. |
+| The bridge | From the roof over the avenue to a stair tower and the pipe rack's walkway, and down its stairs: the gate at their foot opens from the inside only. |
+| The tower | From the rack a catwalk crosses the avenue to the flare's tower, which has no ladder from the ground. From 48 m up (`BEST`) the picture shows the drums on Eagle S's deck. A lower one only counts as half. |
+| The flickering | A few seconds after that picture, one floor of the control building starts to blink. It is seen from the tower. |
+| The way out | With the picture, the player crawls out through the hole they came in by, and the mission is done. The pictures are kept in the mail. |
 
-**The ending is undecided.** Now it goes dark, says *Fortsättning följer* and the player wakes at home. Ways to go on from the seat:
+**The cult, for who looks** (`cult.js`, `cultworld.js`, `oilcult.js`). The blinking floor is empty and goes dark as one gets there. On the way down, a staircase stands open in the ground floor that was not there before. It leads through a passage to a round hall under the ground, where eight robed figures stand round a drum of arsenic among candles, chanting *Oleum nostrum*. Their hoods are empty.
 
-1. **The article (recommended).** You are let go at 06.00, unharmed. The article that runs is theirs, under your name. Small signs follow you through the other missions: a helmet in the hall, a pay slip. It fits "nobody ever quits" and lets the game go on.
-2. **The night shift.** You play one short shift, reading gauges and saying "in" and "out", until you find you have done it for years. Strongest on its own, but harder to go on from.
-3. **The held breath.** You go back to the control room and press the red button, so both flares burn at once. The only one where the player acts, but it needs an answer to what happens then.
+- *Leave:* nothing happens. Once the player is outside, the floor is whole again.
+- *Kneel to the leader* (E before the leader): the lights go down, and the player wakes in bed the next morning. A Näste robe hangs in the wardrobe. The mission is done.
+- *Take a picture:* the flash puts out every candle. In the dark each new flash shows them nearer (P, or by itself after 7 s). After the last, the player stands outside the fence and the staircase is gone for good. The mission is done.
+
+**Rules for the level.** No stealth, no fail state, no way to get stuck.
+
+### Side missions
+
+Eleven things to do in the refinery, in any order and all optional (`src/story/side.js`). The notebook (N or *Anteckningar*) lists those the player has come across and where to go next. Progress is saved.
+
+| Side mission | How it plays | Reward |
+|---|---|---|
+| **Arkivet 1975** | Eight boxes of papers are spread over the site. Each is one page to read. | Together they show that the eight robed figures were there in 1975, and where they meet. |
+| **Nattskiftets kaffe** | Göran, alone in Södra kontrollen, takes the player for the new guy and wants coffee from the control building, some 300 m away. Running, jumping, climbing and crashing spill it; under half a cup, and it's back for more. | A card for the staff lift in the flare's tower. It works once the player has been up the other way. |
+| **Släck facklan** | A note in the shelter in the forest asks for three valves in order: the one that sings, the one that weeps, the one that freezes. A wrong one makes the flare roar and starts it over. | The flame goes out and the refinery turns darker. Any valve lights it again. |
+| **Rörloppet** | A chalked bicycle course of 17 gates round the site. A lamp rides ahead at the pace of the best time. | The board: Siv 1:28,0, Göran 1:44,5, Kaj 2:26,2. |
+| **Genvägen ner** | 314 m of greased pipe from the top of the flare's tower down to a heap of sulphur. A and D lean away from 24 valves. | The fast way down. Without a knock in under 45 s for the tick. |
+| **Nattskiftets bowling** | Barrels down a ramp at ten traffic cones, five rounds of two throws. Mouse aims, A and D move, E rolls at the power shown. | The board: Siv 78, Göran 54, Kaj 9. |
+| **Cisternerna** | Six tanks ring at a note each. A loudspeaker plays the tune; a wrong tank takes one back to the start of the line. | The tanks play it by themselves. |
+| **Bensa** | Posters, paw prints and meows lead to the canteen's cat, who runs off twice and then wants the pike from the cold store. | She rides home in the bicycle's basket and sleeps in her bed. |
+| **Cistern 35** | An empty tank in the forest answers when one knocks. It wants to see a towel, a ladle and a birch whisk. | The night shift's secret sauna. Three throws of water make one a member. |
+| **Skyddsinspektören** | A vest and helmet on a post; ten absurd violations to photograph. | A diploma for having reported none of them. |
+| **Naturspalten** | Five owls and a sea eagle to photograph, with the zoom. They fly if one runs at them. | A mail from the editor. |

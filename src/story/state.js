@@ -1,6 +1,10 @@
 // The story's rules (docs/story-mode.md): the mail that comes to the player's computer, the missions and what of the map is
 // explored. A plain JSON object, kept by main.js. No DOM, no three.js (tests/story.test.js).
-import { freshNaste } from './naste.js'
+import { START_T } from './drive.js'
+import { STEPS, freshNaste } from './naste.js'
+import { ENDS, STAGES } from './cult.js'
+import { restoreSide } from './side.js'
+import { BIRDS } from '../world/oilside.js'
 
 export const SAVE = 'tjusterby-story'
 export const TIP_AT = 14 // seconds at home before the first mission's mail comes
@@ -13,31 +17,34 @@ export const MAILS = [
       'Hej!',
       'Grattis till jobbet. Du är nu Gupibladets hela nyhetsredaktion. Borgåbladet har fjorton journalister och en kaffeautomat. Vi har dig.',
       'Uppdragen kommer hit till datorn. På kartan ser du vart du ska. Det mörka har du inte varit i än, så där vet vi ingenting. Det brukar inte hindra Borgåbladet, men vi har principer.',
-      'Jag är på spa i Haiko till torsdag och läser ingen post.',
+      'Jag är på spa i Haiko till torsdag. Posten läser jag i bubbelpoolen.',
       '/Redaktören',
       'PS. Tjusterby Tycoon följde med datorn. Spela inte på arbetstid.',
     ],
   },
   {
-    // (the address gives it away, to whoever looks: the editor never wrote it)
-    id: 'naste', from: 'Redaktören', address: 'redaktoren@gupibladet.fi.naste.fi', subject: 'Tips: ingen slutar på Näste', mission: 'naste', when: S => S.t >= TIP_AT,
+    // (what it says of 1975 is true: docs/story-mode.md has the sources)
+    id: 'naste', from: 'Redaktören', address: 'redaktoren@gupibladet.fi', subject: 'Vuoden 1975 arsenikkiskandaali', mission: 'naste', when: S => S.t >= TIP_AT,
     body: [
       'Hej!',
-      'Jag har fått ett tips om Nästes raffinaderi i Sköldvik. Ingen har sagt upp sig där sedan 1965. Inte en enda. Folk börjar, men ingen slutar.',
-      'Åk dit i kväll och se dig omkring. Porten brukar stå öppen vid skiftbytet. Ta bilder på allt som verkar konstigt.',
-      'Skynda dig, innan Borgåbladet får nys om det.',
+      'Har du hört talas om ”vuoden 1975 arsenikkiskandaali”? I mars 1975 lastade Näste nästan 700 fat med arsenikavfall på sin tanker Enskeri i Sköldvik. De skulle dumpas i Sydatlanten. En hamnarbetare tipsade pressen, det blev ett ramaskri och regeringen satte stopp. Då kröp det fram att Näste redan hade tippat omkring 400 fat i havet utanför Afrika.',
+      'I morse ringde en visselblåsare som jobbar på Näste. De tänker göra om det. Den här gången är det Eagle S som ska lasta.',
+      'Åk till raffinaderiet i Sköldvik och snoka. Jag vill ha bilder på Eagle S, och på allt som tyder på att det stämmer.',
+      'Porten kan du glömma. Men visselblåsaren säger att det finns ett hål i staketet vid raffinaderiets gamla del, på södra sidan, där grusvägen tar slut.',
+      'Bilen är din. Skynda dig, innan Borgåbladet får nys om det.',
       '/Redaktören',
-      'PS. Ät ingenting innan. De bjuder säkert.',
+      'PS. Rör ingenting. Slicka inte på något heller.',
     ],
   },
   {
-    id: 'torsdag', from: 'Redaktören', address: 'redaktoren@gupibladet.fi', subject: 'Var har du varit?', when: S => S.missions.naste.done,
+    id: 'faglar', from: 'Redaktören', address: 'redaktoren@gupibladet.fi', subject: 'Naturspalten!', when: S => S.missions.naste.side.birds.length === BIRDS.length,
     body: [
       'Hej!',
-      'Det är torsdag. Jag är tillbaka från spaet och du har inte svarat på tre dagar.',
-      'Din artikel låg i brevlådan i morse, färdig och korrekturläst: ”Näste – en arbetsplats man aldrig lämnar”. Fyra sidor. Den är väldigt bra. Det är det som oroar mig.',
-      'Jag har förresten aldrig skickat dig till Sköldvik. Vem gjorde det?',
+      'Berguv, slaguggla, lappuggla, hornuggla, pärluggla och ett bebott havsörnsbo. I ett oljeraffinaderi. Jag tappade glasögonen i bubbelpoolen.',
+      'Det blir ett helt uppslag. Rubriken blir ”De ser dig också”. Borgåbladets naturspalt handlade i förra veckan om en gråsparv.',
+      'Arsenikhistorien får sidan tre.',
       '/Redaktören',
+      'PS. Det är ett skämt. Den får sidan två.',
     ],
   },
 ]
@@ -45,20 +52,23 @@ export const mailOf = id => MAILS.find(m => m.id === id)
 
 // at: the place on the map (world units) and its region
 export const MISSIONS = {
-  naste: { title: 'Välkommen till familjen', place: 'Nästes raffinaderi, Sköldvik', at: [784, 1556], world: 'raffinaderi', blurb: 'Ingen har slutat på Näste sedan 1965. Ta reda på varför.' },
+  naste: { title: 'Välkommen till familjen', place: 'Nästes raffinaderi, Sköldvik', at: [858, 1740], world: 'raffinaderi', blurb: 'Ska Eagle S dumpa arsenik i havet, som Enskeri 1975? Hitta hålet i staketet och ta bilder.' },
 }
 
-export const freshStory = () => ({ v: 1, t: 0, mails: {}, open: ['vast'], missions: { naste: freshNaste() } })
+// tod: what time it is out there (world/daytime.js): it goes on only while the player is outside
+export const freshStory = () => ({ v: 1, t: 0, tod: START_T, mails: {}, open: ['vast'], missions: { naste: freshNaste() } })
 
 // a kept story made whole (a broken one: a new one)
 export function restoreStory(kept) {
   const S = freshStory()
   if (!kept || typeof kept !== 'object' || kept.v !== S.v) return S
-  const n = kept.missions?.naste
+  const n = kept.missions?.naste, o = n && typeof n === 'object' ? n : {}, fresh = S.missions.naste
   return {
     ...S, t: +kept.t || 0, open: [...new Set(['vast', ...(Array.isArray(kept.open) ? kept.open : [])])],
     mails: Object.fromEntries(MAILS.filter(m => kept.mails?.[m.id]).map(m => [m.id, { read: !!kept.mails[m.id].read }])),
-    missions: { naste: { ...S.missions.naste, ...(n && typeof n === 'object' ? n : {}), photos: { ...n?.photos }, clues: Array.isArray(n?.clues) ? n.clues : [] } },
+    tod: kept.tod > 0 && kept.tod < 1 ? kept.tod : S.tod,
+    // (a story from before the mission was made anew keeps none of its steps)
+    missions: { naste: STEPS.includes(o.step) ? { begun: !!o.begun, seen: !!o.seen, step: o.step, photos: { ...o.photos }, cult: STAGES.includes(o.cult) ? o.cult : null, end: ENDS.includes(o.end) ? o.end : null, done: !!o.done, told: !!o.told, side: restoreSide(o.side) } : fresh },
   }
 }
 

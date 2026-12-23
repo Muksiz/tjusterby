@@ -9,6 +9,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 h1,h2,h3,p,ul{margin:0;padding:0}
 ul{list-style:none}
 kbd{font:700 13px/1 Rubik,sans-serif;background:var(--gold);color:var(--gold-ink);border-radius:5px;padding:4px 8px}
+#view iframe{position:fixed;inset:0;width:100%;height:100%;border:0;display:block;background:var(--deep)}
 #view,#view canvas{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none}
 .go{background:var(--gold);color:var(--gold-ink);font-weight:600;border-radius:8px;padding:10px 18px}
 .go:hover{background:#f0c676}
@@ -20,6 +21,10 @@ kbd{font:700 13px/1 Rubik,sans-serif;background:var(--gold);color:var(--gold-ink
 .goal b{font-weight:600}
 .away{top:18px;right:18px;padding:8px 14px;font-size:14px;pointer-events:auto}
 .away:hover{background:var(--pine)}
+.shoot{top:66px;display:flex;gap:8px;align-items:center}
+.goal em{display:flex;gap:8px;align-items:center;font-style:normal;color:#d5e2da}
+.goal svg{width:18px;height:18px;color:var(--gold)}
+.goal i{font-style:normal}
 .prompt{left:50%;bottom:96px;transform:translateX(-50%);padding:10px 18px;display:flex;gap:10px;align-items:center;font-weight:600;pointer-events:auto;white-space:nowrap}
 .hint{left:18px;bottom:18px;padding:6px 12px;font-size:13px;max-width:calc(100vw - 36px)}
 .click{left:50%;bottom:32px;transform:translateX(-50%);padding:9px 18px;font-weight:600;white-space:nowrap}
@@ -30,8 +35,24 @@ kbd{font:700 13px/1 Rubik,sans-serif;background:var(--gold);color:var(--gold-ink
 .note span{display:block;margin-top:14px;font-size:14px;color:var(--mute)}
 .note:not([hidden])~.prompt,.hud:has(.note:not([hidden])) .prompt{display:none}
 .click.sat{display:none}
-.flash,.black{position:fixed;inset:0;pointer-events:none;opacity:0;background:#fff}
-.black{background:#000}
+.bookb{top:114px}
+.meter{left:50%;top:18px;transform:translateX(-50%);padding:9px 16px 11px;min-width:220px;text-align:center}
+.meter b{display:block;font-weight:600;font-variant-numeric:tabular-nums}
+.meter i{display:block;height:6px;border-radius:3px;background:rgb(255 255 255 / .18);margin-top:8px;overflow:hidden}
+.meter u{display:block;height:100%;background:var(--gold);transform-origin:0 0;scale:0 1}
+.meter.low u{background:#e2674a}
+.book{position:fixed;right:18px;top:166px;width:min(340px,calc(100vw - 36px));max-height:calc(100dvh - 190px);overflow-y:auto;background:var(--paper);color:var(--ink);padding:18px 20px;border-radius:6px;box-shadow:0 14px 40px rgb(0 0 0 / .4)}
+.book h2{font:400 20px/1.2 'Alfa Slab One',serif;margin-bottom:10px}
+.book ul{list-style:none;padding:0;margin:0;display:grid;gap:12px}
+.book b,.book span{display:block}
+.book span{font-size:14px;line-height:1.4;color:var(--mute)}
+.book .done b::after{content:' ✓';color:#1f7a46}
+.paper{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;background:rgb(6 12 10 / .55);cursor:pointer}
+.paper canvas{width:auto;height:min(76dvh,760px);max-width:calc(100vw - 32px);object-fit:contain;rotate:-1.2deg;box-shadow:0 20px 60px rgb(0 0 0 / .6)}
+.paper span{color:#fff;font-size:15px}
+/* (the lights gone, eyes shut) */
+.black{position:fixed;inset:0;pointer-events:none;opacity:0;background:#000}
+.flash{position:fixed;inset:0;pointer-events:none;opacity:0;background:#fff}
 .end{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:16px;text-align:center;padding:24px;background:#000}
 .end h1{font:400 clamp(30px,6vw,64px)/1.1 'Alfa Slab One',serif;text-wrap:balance}
 .end p{color:#b9c6bf;margin-bottom:12px}

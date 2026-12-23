@@ -11,12 +11,13 @@ import { stairTower } from './oilunits.js'
 export const HATCH = 6
 export const HOUSE = { w: 28.8, floor: 4.6, floors: 3, lean: .28 }
 const DEEP = { ...I.carpet, r: 74, g: 86, b: 100 }
-export function controlHouse(S, rnd) {
+// pit: [x0, z0, x1, z1] in its own frame, left open in the ground floor (the story's: oilcult.js), or null
+export const beside = ([x0, z0, x1, z1], pit) => !pit ? [[x0, z0, x1, z1]] : [[x0, z0, pit[0], z1], [pit[2], z0, x1, z1], [pit[0], z0, pit[2], pit[1]], [pit[0], pit[3], pit[2], z1]]
+export function controlHouse(S, rnd, pit = null) {
   const { w, floor: H, lean } = HOUSE, W = w / 2, out = Math.tan(lean) * (H - .95)
   const y = k => .15 + k * H, stairs = { x0: -13.7, x1: -10.3, z0: -10, z1: -2.8 }
   // ----- the shell -----
-  S.box(0, 0, 0, w + 1.6, .15, w + 1.6, C.conc)
-  S.floor(-W - .8, -W - .8, W + .8, W + .8, .15, { draw: false })
+  for (const [x0, z0, x1, z1] of beside([-W - .8, -W - .8, W + .8, W + .8], pit)) { S.box((x0 + x1) / 2, 0, (z0 + z1) / 2, x1 - x0, .15, z1 - z0, C.conc); S.floor(x0, z0, x1, z1, .15, { draw: false }) }
   // the ground floor's walls, a door in the east side (to the road) and one in the south
   const door = 2.4, dh = 2.5, wallRun = (side, gaps) => {
     let from = -W
@@ -40,7 +41,7 @@ export function controlHouse(S, rnd) {
     const h = stairs, parts = hole ? [[-W - e, h.x0, -W - e, W + e], [h.x1, W + e, -W - e, W + e], [h.x0, h.x1, -W - e, h.z0], [h.x0, h.x1, h.z1, W + e]] : [[-W - e, W + e, -W - e, W + e]]
     for (const [a, b, c, d] of parts) { S.box((a + b) / 2, yy - .3, (c + d) / 2, b - a, .24, d - c, p === 'out' ? C.cream : p); S.box((a + b) / 2, yy - .36, (c + d) / 2, b - a, .06, d - c, I.ceil); S.box((Math.max(a, -W) + Math.min(b, W)) / 2, yy - .06, (Math.max(c, -W) + Math.min(d, W)) / 2, Math.min(b, W) - Math.max(a, -W), .06, Math.min(d, W) - Math.max(c, -W), yy > 8 ? DEEP : I.oak); if (hole) S.floor(a, c, b, d, yy, { draw: false, thick: .36 }) }
   }
-  S.box(0, .151, 0, w - .6, .01, w - .6, I.floor)
+  for (const [x0, z0, x1, z1] of beside([.3 - W, .3 - W, W - .3, W - .3], pit)) S.box((x0 + x1) / 2, .151, (z0 + z1) / 2, x1 - x0, .01, z1 - z0, I.floor)
   for (const k of [1, 2]) {
     const b = y(k), sill = .55, top = b + H - .36
     slab(b, k === 1 ? .35 : out + .3, 'out', true)
@@ -77,5 +78,5 @@ export function controlHouse(S, rnd) {
   for (const k of [1, 2]) { S.rail(-10.3, -9.95, -10.3, -2.8, y(k)); S.wall(-10.3, -6.4, .1, 7.1, y(k), y(k) + 1.1) }
   S.rail(-13.7, -2.75, -12.0, -2.75, y(2)); S.wall(-12.85, -2.75, 1.7, .1, y(2), y(2) + 1.1)
 
-  controlRooms(S, rnd, k => y(k))
+  controlRooms(S, rnd, k => y(k), r => beside(r, pit))
 }
