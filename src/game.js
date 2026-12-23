@@ -46,18 +46,18 @@ export const PROJECTS = [
   // Radio Gupi (either route): a mast on Teleberget, Hammars' highest point, and a station that plays your press releases
   // as news; it stays on the air when Hammars sinks (Teleberget is an island then)
   { id: 'p_gupi', n: 'Radio Gupi på Teleberget', d: 'En radiomast på Teleberget, Hammars högsta punkt. Radio Gupi, ”your local gupi dealer”, spelar dansband dygnet runt och läser upp dina pressmeddelanden som nyheter. All inkomst +4 %', m: 40000, when: S => S.earned >= 60000, fx: { all: 1.04, susp: -15 } },
-  { id: 'p_benkku', n: 'Benkku-statyn i Vårberga', d: 'En tio meter hög guldstaty av Benkku mitt i Vårberga. Tel Aviv blir imponerat, och turisterna ger en miljon i minuten så länge den står', m: 1e6, useless: true, when: S => S.earned >= 1.5e6, fx: { ang: 45 } },
+  { id: 'p_benkku', n: 'Benkku-statyn i Vårberga', d: 'En tio meter hög guldstaty av Benkku mitt i Vårberga. Tel Aviv blir imponerat, och turisterna ger en miljon i minuten så länge den står', m: 1e6, i: 15, useless: true, when: S => S.earned >= 1.5e6, fx: { ang: 45 } },
   { id: 'p_kross', n: 'Bergkross i Box', d: 'Box Schakt krossar sitt eget grus. Grävmaskiner ger tre gånger så mycket', m: 6000, when: S => S.own.grav >= 5, fx: { mul: ['grav', 3], ang: 4 } },
   { id: 'p_plog', n: 'Plogavtal med kommunen', d: 'Lastbilar ger dubbelt, även på vintern', m: 14000, when: S => S.own.lastbil >= 8, fx: { mul: ['lastbil', 2], mood: 5 } },
   { id: 'p_kaffe', n: 'Gratis kaffe på bussen', d: 'Bussar ger dubbelt', m: 7000, when: S => S.own.buss >= 4, fx: { mul: ['buss', 2], ang: -10 } },
 
   // the side quest, on either route: a new headquarters in Kreppelby, and then the metropolis, one skyscraper at a time
   // every building has room for more staff, so each one brings in more than the last
-  { id: 'p_hk', n: 'Nytt huvudkontor i Kreppelby', d: 'Tjusterby Hö flyttar huvudkontoret till en åker vid Jackarbyvägen och anställer 20 personer. All inkomst +2 %. Låser upp skyskraporna', m: 3000, when: S => !!S.done.p_buss && S.earned >= 30000, fx: { all: 1.02 } },
-  { id: 'p_krep1', krep: 1, n: 'Kreppelby Tower', d: '22 våningar vid huvudkontoret, plats för 200 nya anställda. All inkomst +5 %', m: 15000, when: S => !!S.done.p_hk, fx: { all: 1.05, ang: 3 } },
-  { id: 'p_krep2', krep: 2, n: 'Jackarby Trade Center', d: 'Två torn, ett för varje fil på Jackarbyvägen, och 600 skrivbord till. All inkomst +8 %', m: 90000, when: S => !!S.done.p_krep1, fx: { all: 1.08, ang: 3 } },
-  { id: 'p_krep3', krep: 3, n: 'Kreppelby Heights', d: 'Lyxlägenheter åt 1 500 nya anställda, med utsikt över E18. All inkomst +12 %', m: 600000, when: S => !!S.done.p_krep2, fx: { all: 1.12, ang: 3 } },
-  { id: 'p_krep4', krep: 4, n: 'Burj Kreppelby', d: 'Nordens högsta hus. 4 000 anställda, och hela Kreppelby jobbar åt dig. All inkomst +15 %', m: 4e6, when: S => !!S.done.p_krep3, fx: { all: 1.15, ang: 5 } },
+  { id: 'p_hk', n: 'Nytt huvudkontor i Kreppelby', d: 'Tjusterby Hö flyttar huvudkontoret till en åker vid Jackarbyvägen och anställer 20 personer. All inkomst +4 %. Låser upp skyskraporna', m: 3000, when: S => !!S.done.p_buss && S.earned >= 30000, fx: { all: 1.04 } },
+  { id: 'p_krep1', krep: 1, n: 'Kreppelby Tower', d: '22 våningar vid huvudkontoret, plats för 200 nya anställda. All inkomst +10 %', m: 15000, when: S => !!S.done.p_hk, fx: { all: 1.1, ang: 3 } },
+  { id: 'p_krep2', krep: 2, n: 'Jackarby Trade Center', d: 'Två torn, ett för varje fil på Jackarbyvägen, och 600 skrivbord till. All inkomst +16 %', m: 90000, when: S => !!S.done.p_krep1, fx: { all: 1.16, ang: 3 } },
+  { id: 'p_krep3', krep: 3, n: 'Kreppelby Heights', d: 'Lyxlägenheter åt 1 500 nya anställda, med utsikt över E18. All inkomst +24 %', m: 600000, when: S => !!S.done.p_krep2, fx: { all: 1.24, ang: 3 } },
+  { id: 'p_krep4', krep: 4, n: 'Burj Kreppelby', d: 'Nordens högsta hus. 4 000 anställda, och hela Kreppelby jobbar åt dig. All inkomst +30 %', m: 4e6, when: S => !!S.done.p_krep3, fx: { all: 1.3, ang: 5 } },
   // Östbanan stops in Kreppelby: the staff come by train
   { id: 'p_krepst', n: 'Kreppelby station', d: 'Östbanan stannar i Kreppelby. Personalen kommer med tåg i stället för på Jackarbyvägen. All inkomst +8 %', m: 400000, when: S => O(S) && krepBuilt(S) >= 2 && S.own.tag >= 6, fx: { all: 1.08 } },
 
@@ -73,7 +73,7 @@ export const PROJECTS = [
   // Östbanan: the good ending
   { id: 'p_pendel', n: 'Pendeltåg till Helsingfors', d: 'Tåg ger dubbelt', m: 26000, when: S => O(S) && S.own.tag >= 3, fx: { mul: ['tag', 2] } },
   { id: 'p_station', n: 'Tjusterby C', d: 'Egen station. Tåg ger dubbelt', m: 160000, dig: 6, haul: 3, when: S => O(S) && S.own.tag >= 6, fx: { mul: ['tag', 2], ang: -15 } },
-  { id: 'p_arskort', n: 'Gratis årskort åt fullmäktige', d: 'Första klass till Helsingfors. Fullmäktiges humör sjunker inte längre av sig självt', m: 90000, when: S => O(S) && S.own.tag >= 5, fx: { moodRate: 0.05, susp: 10 } },
+  { id: 'p_arskort', n: 'Gratis årskort åt fullmäktige', d: 'Första klass till Helsingfors. Fullmäktiges humör sjunker långsammare av sig självt', m: 90000, when: S => O(S) && S.own.tag >= 5, fx: { moodRate: 0.02, susp: 10 } },
   { id: 'p_kiosk', n: 'Hökiosk på perrongen', d: 'Varje klick ger också 3 % av €/s', m: 300000, when: S => O(S) && !!S.done.p_station, fx: { clickPct: 0.03 } },
   { id: 'p_godstag', n: 'Godståg från Sköldvik', d: 'Tåg ger dubbelt', m: 800000, when: S => O(S) && S.own.tag >= 10, fx: { mul: ['tag', 2], ang: 10 } },
   { id: 'p_dubbel', n: 'Dubbelspår till Kervo', d: 'Tåg ger dubbelt', m: 3.5e6, i: 15, dig: 10, haul: 5, when: S => O(S) && S.own.tag >= 14, fx: { mul: ['tag', 2] } },
@@ -135,12 +135,15 @@ const MOOD_DECAY = 0.05 // per second
 // Borgåbladet's reporter digs into the bribes: suspicion (S.susp, 0–100) rises with every envelope, dinner
 // and shady project and sinks slowly by itself. From SUSP_DIG she is on the story and the paper hints at
 // it; at 100 the paper runs the exposé (anger before the election, every councillor's mood after it).
-// A full-page ad in Borgåbladet, bought once, buys her editor's patience: SUSP_AD off at once, and from then on
-// suspicion rises half as fast (SUSP_AD_SLOW).
-export const SUSP_KUVERT = 6, SUSP_DINNER = 4, SUSP_DIG = 35, SUSP_CLOSE = 70, SUSP_AD = 40, SUSP_AD_SLOW = 0.5
+// A full-page ad in Borgåbladet, bought once, buys her editor's patience: SUSP_AD off at once, and for SUSP_AD_TIME
+// seconds (S.adT counts down) suspicion rises half as fast (SUSP_AD_SLOW).
+export const SUSP_KUVERT = 6, SUSP_DINNER = 4, SUSP_DIG = 35, SUSP_CLOSE = 70, SUSP_AD = 40, SUSP_AD_SLOW = 0.5, SUSP_AD_TIME = 300
 export const EXPOSE_ANG = 30, EXPOSE_MOOD = 20
 // the second exposé is one too many: the prosecutor takes over, and the game ends in Kervo prison
 export const EXPOSE_JAIL = 2
+// but not at once: the paper needs EXPOSE_GAP seconds after an exposé before it can run another (S.exposeT counts down),
+// so a burst of envelopes can't land the player in prison before the warning has been read
+export const EXPOSE_GAP = 180
 
 // the villagers block the E18 with their tractors from this much anger (main.js and the map)
 export const BLOCKADE = 30
@@ -369,7 +372,7 @@ export const busyTrains = S => S.contract ? S.contract.n : 0
 
 export const fresh = () => ({
   money: 0, earned: 0, clicks: 0, infl: 0, ang: 0, council: false, cm: COUNCIL.map(() => MOOD_START), kuvert: 0, fest: 0, dinner: 0, golden: 0, t: 0, won: false,
-  susp: 0, ads: 0, exposed: 0, jailed: false, // jailed: the game is over (prison, or Albert in Lovisa: albert)
+  susp: 0, ads: 0, adT: 0, exposed: 0, exposeT: 0, jailed: false, // jailed: the game is over (prison, or Albert in Lovisa: albert)
   closeNews: false, // closeNews: the ticker has said the story is nearly done (once a game)
   offer: null, contract: null, offerIn: 45, contracts: 0,
   route: null,
@@ -477,7 +480,7 @@ const addAnger = (S, v, src) => {
   if (councilOn(S)) S.cm = S.cm.map((m, i) => clampMood(m - v * ANGER_TO_MOOD * touch(i, src)))
   else S.ang = Math.max(0, Math.min(100, S.ang + (v > 0 && grudge(S) ? v * ANGER_PRE : v)))
 }
-const addSusp = (S, v) => { S.susp = Math.max(0, Math.min(100, S.susp + (v > 0 && S.ads ? v * SUSP_AD_SLOW : v))) }
+const addSusp = (S, v) => { S.susp = Math.max(0, Math.min(100, S.susp + (v > 0 && S.adT > 0 ? v * SUSP_AD_SLOW : v))) }
 
 // ---------- Benkku ----------
 // p_benkku (useless: the simulator never buys it) costs a million and enrages everyone, but while it stands Tel Aviv loves
@@ -568,6 +571,8 @@ export function tick(S, dt) {
   S.t += dt
   earn(S, rate(S) * dt)
   if (S.cruiseT > 0) S.cruiseT -= dt
+  if (S.adT > 0) S.adT = Math.max(0, S.adT - dt)
+  if (S.exposeT > 0) S.exposeT = Math.max(0, S.exposeT - dt)
   if (S.gupiLate > 0) S.gupiLate = Math.max(0, S.gupiLate - dt)
   const lr = lovisaRise(S)
   if (lr) S.lang = Math.min(100, S.lang + lr * dt)
@@ -583,8 +588,8 @@ export function tick(S, dt) {
 // the reporter has the whole story: Borgåbladet runs it. Returns true when it happens (main.js prints it).
 // The second time the prosecutor reads it too: S.jailed, and the game is over (not with S.noEnd: see devFill).
 export function exposeDue(S) {
-  if (S.won || S.jailed || S.susp < 100) return false
-  S.susp = 0; S.exposed++
+  if (S.won || S.jailed || S.susp < 100 || S.exposeT > 0) return false
+  S.susp = 0; S.exposed++; S.exposeT = EXPOSE_GAP
   if (S.exposed >= EXPOSE_JAIL && !S.noEnd) { S.jailed = true; return true }
   if (councilOn(S)) addMood(S, -EXPOSE_MOOD); else S.ang = Math.min(100, S.ang + EXPOSE_ANG)
   return true
@@ -660,11 +665,11 @@ export function bribe(S, i = 0) {
   addSusp(S, SUSP_KUVERT * (councilOn(S) ? COUNCIL[i].susp || 1 : 1))
   return g
 }
-// a full-page ad in Borgåbladet, once: the editor reins the reporter in for good
+// a full-page ad in Borgåbladet, once: the editor reins the reporter in for a while
 export const canAd = S => !S.jailed && !S.ads && S.susp >= SUSP_DIG && S.money >= adCost(S)
 export function advertise(S) {
   if (!canAd(S)) return false
-  S.money -= adCost(S); addSusp(S, -adEffect(S)); S.ads++
+  S.money -= adCost(S); addSusp(S, -adEffect(S)); S.ads++; S.adT = SUSP_AD_TIME
   return true
 }
 export function party(S) {

@@ -420,7 +420,7 @@ function update() {
   $('#suspbar').style.width = `${S.susp}%`
   $('#suspbar').classList.toggle('hot', S.susp >= SUSP_CLOSE)
   hidden($('#annons'), !dig || S.ads > 0)
-  if (dig && !S.ads) text($('#annonsc'), `${eur(adCost(S))} · granskningen −${SUSP_AD}, sedan växer den hälften så fort`)
+  if (dig && !S.ads) text($('#annonsc'), `${eur(adCost(S))} · granskningen −${SUSP_AD}, sedan växer den hälften så fort i fem minuter`)
   disabled($('#annons'), !canAd(S))
   // Strömsberg's fish ladder: the upkeep can be stopped and started again
   hidden($('#strom'), !S.done.p_strom)
@@ -1664,8 +1664,9 @@ setInterval(() => {
   // the reporter publishes the moment suspicion hits 100, before it has a chance to sink again
   // (debug mode: no bad ending, game.js S.noEnd)
   S.noEnd = debugOn(DEV, prefs)
-  const exposed = exposeDue(S)
+  const exposed = exposeDue(S), adOn = S.adT > 0
   tick(S, dt)
+  if (adOn && !S.adT) news('Annonsen i Borgåbladet är glömd. Nina Nyfiken gräver i full fart igen.')
   if (DEV) devFill(S)
   // Jokerit's dump trucks: Pedro sabotages one, and the club is gone
   const jc = jokeritStep(S, dt).crash

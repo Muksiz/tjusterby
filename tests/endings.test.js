@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'bun:test'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { fresh, project, exposeDue, albertStep, EXPOSE_JAIL, ALBERT_T, PROJECTS } from '../src/game.js'
+import { fresh, project, exposeDue, albertStep, EXPOSE_JAIL, EXPOSE_GAP, tick, ALBERT_T, PROJECTS } from '../src/game.js'
 import { freshPaper, publish, SECRET, SECRET_NO } from '../src/paper.js'
 import { ENDINGS, SECRET_FILM, endingOf, readEndings, addEnding, allEndings } from '../src/endings.js'
 
@@ -15,7 +15,7 @@ const won = () => {
 }
 const jailed = () => {
   const S = fresh()
-  for (let i = 0; i < EXPOSE_JAIL; i++) { S.susp = 100; expect(exposeDue(S)).toBe(true) }
+  for (let i = 0; i < EXPOSE_JAIL; i++) { S.susp = 100; expect(exposeDue(S)).toBe(true); tick(S, EXPOSE_GAP) }
   return S
 }
 const sabotaged = () => {
