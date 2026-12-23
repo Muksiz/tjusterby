@@ -1399,8 +1399,7 @@ export async function createWorld(container, hooks, opts = {}) {
       waiting = lv.update(clock, simDt, night, reduce, { eye: camera.position, at: controls.target, dist, camera })
       lv.overlay.update(camera, VW, VH, dt)
       drawTrip(simDt, dist)
-      walkMatrices(lv.scene)
-      renderer.render(lv.scene, camera)
+      if (!api.noRender) { walkMatrices(lv.scene); renderer.render(lv.scene, camera); api.drawn++ }
       frames++
       const cpuNow = performance.now() - cpuAt
       cpuSum += cpuNow
@@ -1438,7 +1437,7 @@ export async function createWorld(container, hooks, opts = {}) {
     dm.update(clock, dt)
     overlay.update(camera, VW, VH, dt)
     if (checkStill && now - stillAt > 2000) { stillAt = now; checkStill() }
-    // (api.noRender: the dev tools' fast-forward, the world updating without being drawn)
+    // (api.noRender: the dev tools' fast-forward and look.js's waits, the world updating without being drawn)
     if (!api.noRender) { walkMatrices(scene); renderer.render(scene, camera); api.drawn++ }
     frames++
     settled(waiting)
