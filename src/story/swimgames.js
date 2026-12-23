@@ -10,7 +10,7 @@
 //   w: { say(text, who), sound(name, ...), note(i) (a tone, 0 the lowest), win(), ask(question, answers, then), note card(title,
 //        text), warp(at), lift(dy), ride(points, then), rnd(), kept (the game's own, saved), all (the mission's), fx }
 //   fx, what the game does to the world: { roll, eye (the eyes' height, 1 as usual), mist, dark, night, drift, pace, after, hour, winter }
-import { MAZE, SLIDE_LINE, SPIRAL, UP } from '../world/bathplan.js'
+import { MAZE, SLIDE_LINE, SPIRAL, UP, poolAt } from '../world/bathplan.js'
 
 const { PI, sin, cos, hypot, abs, min, max, atan2, floor } = Math
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, mix = (a, b, t) => a + (b - a) * t
@@ -302,7 +302,7 @@ function grodor(w) {
 }
 function bubblor(w) {
   let n = 0, t = 0
-  const spot = b => { b.x = 57 + w.rnd() * 26; b.z = -88 + w.rnd() * 17; b.y = .5 + w.rnd() * .9; b.p = w.rnd() * 9 }
+  const spot = b => { do { b.x = 57 + w.rnd() * 27; b.z = -89 + w.rnd() * 18 } while (poolAt(b.x, b.z)?.id !== 'aero'); b.y = .5 + w.rnd() * .9; b.p = w.rnd() * 9 }
   const things = row(18, i => { const b = { k: 'bubble', c: [0x9be8ff, 0xc8ffb0, 0xffd0f0][i % 3], s: .75, on: .5 }; spot(b); return b })
   return {
     things,
@@ -320,7 +320,7 @@ function trappan(w) {
   return {
     things: [],
     tick(dt, p) {
-      if (!near(p, SPIRAL.x, SPIRAL.z, SPIRAL.r1 + .2)) { if (p.y > 5.3 && loops) { loops = 0; w.say('Så där. Den som backar kommer fram.', 'Spiralen'); w.win() } return }
+      if (p.y > 5.3 || !near(p, SPIRAL.x, SPIRAL.z, SPIRAL.r1 + .2)) { if (p.y > 5.3 && loops) { loops = 0; w.say('Så där. Den som backar kommer fram.', 'Spiralen'); w.win() } else if (p.y < 1) loops = 0; return }
       if (w.done || loops < 0 || p.y < SPIRAL.y0 + COIL + .12 || p.y > 5.3) return
       // (one whole turn down: the stair looks the same there)
       if (p.f >= 0 && p.speed > .1) { w.lift(-COIL); loops++; if (loops === 2) w.say('Den här trappan tar inte emot folk som ser vart de går.', 'Spiralen') } else if (!loops) loops = 1
@@ -448,7 +448,9 @@ function stirra(w) {
 export const WRONG = { x: -107.5, z: -36 }
 function karta(w) {
   const things = [[-104.6 - 5.8 * 2, -61.94, 0], [-121.94, -44.6, PI / 2], [-87.26, -53.3, -PI / 2], [-113.3, -27.26, PI]].map(([x, z, ry]) => ({ k: 'map', x, y: 1.75, z, c: 0xffffff, s: 1, on: .4, ry }))
-  return { things, tick(dt, p) { if (near(p, WRONG.x, WRONG.z, 1.3)) { w.say('Kartan hade rätt.', 'Du'); w.void(); w.win() } }, status: () => 'Kartorna säger att du är någon annanstans. Gå dit' }
+  let away = true
+  // (back in the maze one stands on the spot still: it is there again once one has left it)
+  return { things, tick(dt, p) { if (!near(p, WRONG.x, WRONG.z, 2.2)) away = true; else if (away && near(p, WRONG.x, WRONG.z, 1.3)) { away = false; w.say('Kartan hade rätt.', 'Du'); w.void(); w.win() } }, status: () => 'Kartorna säger att du är någon annanstans. Gå dit' }
 }
 export const HATCH = { x: -102.5, y: -1.72, z: -84.6 }
 function sjon(w) {
@@ -566,7 +568,7 @@ export const GAMES = [
   G('lutning', 'lutande', 'Snett', 'Besök alla fyra nischerna.', lutning),
   G('grodor', 'gron', 'Grodorna', 'Fånga fem grodor. De hör snabba steg.', grodor),
   G('bubblor', 'aero', 'Såpbubblor', 'Spräck dem innan tiden är ute.', bubblor),
-  G('trappan', 'spiral', 'Trappan utan slut', 'Gå upp till Lanternan, om du kan.', trappan),
+  G('trappan', 'spiral', 'Trappan utan slut', 'Gå upp till Lanternan, om du kan.', trappan, true),
   G('fyren', 'lykta', 'Fyren', 'Någon i Borgå blinkar åt dig. Blinka tillbaka lika många gånger.', fyren),
   G('koren', 'manet', 'Manetkören', 'Maneterna sjunger när du simmar under dem.', koren),
   G('aket', 'manet', 'Det perfekta åket', 'Åk rutschkanan fem gånger.', aket),
