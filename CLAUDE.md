@@ -116,6 +116,9 @@ with your image reading tool, change the code, take it again. It is not a Playwr
 - `bun scripts/look.js --help` has every option. Without a place it goes on from the last picture (`--turn 90`,
   `--forward 5`, `--time night`), `--around 4` looks all the way round, `find <text>` lists places by name, and
   `eval '<js>'` runs code on the world (`W`).
+- Between calls the world stands still and draws nothing, so an open browser costs no GPU. Traffic and weather move on only
+  while a picture settles (`--wait 5` for more) or an `eval` runs; `--fps` measures the frame rate. Use `--size 640x400` when
+  a small picture will do, and don't leave long `eval`s running: they draw all the time.
 - It also prints console errors, draw calls and what is in the middle of the picture. Pictures go to `shots/look/`
   (git-ignored). Run `bun scripts/look.js stop` when you are done.
 
@@ -166,6 +169,7 @@ bun scripts/osm-import.js [main|lovisa] [--refetch]   # rebuild scripts/osm-tile
 python3 scripts/m5audio.py ~/Downloads/bmw_m5_sound.m4a  # rebuild M5 audio with NumPy and FFmpeg
 python3 scripts/supraaudio.py ~/Downloads/supra_sound.m4a  # rebuild GR Supra audio with NumPy and FFmpeg
 bun scripts/moon.js <jpg>          # bake public/moon.webp from NASA's lunar colour map (docs/architecture.md)
+bun scripts/entryart.js [scene...] [--paint]   # take and paint the loading screens' pictures into public/entry/ (docs/architecture.md, Loading screens); --paint: from the last ones taken
 bun scripts/storyview.js                   # bake what the story (story.html) shows of the map into public/story/ (after the map changes; starts look.js's browser)
 bun scripts/rehouse.js                     # lay out the main map's houses and small roads again (no elevation model needed)
 bun scripts/rehouse.js --styles            # dress the existing plots by district and street again (scripts/worldmap/districts.js)

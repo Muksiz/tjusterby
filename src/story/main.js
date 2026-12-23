@@ -19,6 +19,8 @@ import { walkMatrices } from '../world/scenewalk.js'
 import { autumn } from '../world/seasons.js'
 import { daylight } from '../world/sky.js'
 import { createComputer, drawScreen } from './computer.js'
+import { showScenes, dropScenes } from '../entry.js'
+import '../entry.css'
 import { LINES, createNaste } from './naste.js'
 import { PLACES } from './places.js'
 import { SAVE, restoreStory, tickStory } from './state.js'
@@ -34,7 +36,7 @@ setVolume({ master: level(prefs.vol?.master), sfx: level(prefs.vol?.sfx), amb: l
 
 // ---------- what is on the screen ----------
 const veil = $('#veil'), text = (el, t) => { if (el.textContent !== t) el.textContent = t }
-const cover = async t => { text($('#veilt'), t); veil.classList.add('on'); if (!reduce) await wait(420) }
+const cover = async (t, to = 'home') => { text($('#veilt'), t); const shown = showScenes(veil, to); veil.classList.add('on'); await Promise.all([shown, !reduce && wait(420)]) }
 const wait = ms => new Promise(r => setTimeout(r, ms))
 function hud(st) {
   $('#click').classList.toggle('sat', st?.sitting === 'computer')
@@ -62,7 +64,7 @@ function conditions() { const tod = hour(); if (tod !== sky.tod) { const d = day
 
 const switcher = createPlaceSwitch(PLACES, {
   cover,
-  uncover: () => veil.classList.remove('on'),
+  uncover: () => { veil.classList.remove('on'); dropScenes(veil) },
   mapOff() {},
   async build(id) {
     clearHud()
@@ -108,7 +110,7 @@ function sitDown(rect) { keys.clear(); lock.want(false); hud(null); pc.turnOn(re
 async function standUp() { if (!pc.open) return; const p = pc.turnOff(); switcher.place?.refreshScreen?.(); lock.want(true); await p; switcher.place?.standUp() }
 async function startMission() {
   if (busy) return
-  await cover(PLACES.raffinaderi.entering)
+  await cover(PLACES.raffinaderi.entering, 'raffinaderi')
   await pc.turnOff(); pc.unload()
   go('raffinaderi')
 }
@@ -134,7 +136,8 @@ function frame(now) {
   if (!p || pc.open || api.paused) return
   clock += dt
   p.update(clock, dt, camera, conditions())
-  walkMatrices(p.scene); renderer.render(p.scene, camera); frames++
+  // (api.noRender: scripts/look.js waiting, the place updating without being drawn)
+  if (!api.noRender) { walkMatrices(p.scene); renderer.render(p.scene, camera); frames++ }
   if (shot) { photo(shot); shot = null }
   if (settling && --settling.n <= 0) { settling.done(); settling = null }
   if (!HELD && budget.frame(gone * 1000, performance.now() - t0)) { const b = budget.settings; if (b.res !== res) { res = b.res; size() } p.setBudget?.(b) }
@@ -185,7 +188,7 @@ addEventListener('contextmenu', e => { if (e.target === el) e.preventDefault() }
 // ---------- the start ----------
 const pc = createComputer($('#pc'), { story: () => S, go: startMission, leave: standUp, changed: save, sfx, dev: DEV, reduce })
 // (hour: a time of day to hold instead of the story's, for pictures: scripts/look.js)
-const api = { S, pc, switcher, keys, sky, THREE, hour: null, paused: false, go, sitDown, get camera() { return camera }, get renderer() { return renderer }, get frames() { return frames }, get naste() { return naste }, get budget() { return budget } }
+const api = { S, pc, switcher, keys, sky, THREE, hour: null, paused: false, noRender: false, go, sitDown, get camera() { return camera }, get renderer() { return renderer }, get frames() { return frames }, get naste() { return naste }, get budget() { return budget } }
 async function boot() {
   try {
     ({ renderer } = await createWorldRenderer({ antialias: quality === 'high', forceWebGL: params.has('webgl') || prefs.renderer === 'webgl' }))

@@ -13,6 +13,7 @@ import '@fontsource/rubik/latin-700.css'
 import '@fontsource/rubik/latin-800.css'
 import '@fontsource/rubik/latin-500-italic.css'
 import '@fontsource/alfa-slab-one/latin-400.css'
+import './entry.css'
 import './style.css'
 import {
   BUILD, PROJECTS, POLITICIANS, fresh, restore, tick, click, buy, project, bribe, party, dinner, bonus,
