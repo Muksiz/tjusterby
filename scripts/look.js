@@ -6,7 +6,7 @@
 //   bun scripts/look.js stop                  close the browser (it also closes itself when left alone for 20 minutes)
 // <place>: x,z in the map's units (north is -z, east +x; a unit is about 1.35 m), a name ("Borgå", "Haxvägen", "refinery"), a vehicle or building by
 // its kind ("buss", "depot": find lists them), a junction (K66 or n155). In a first-person place: x,z or x,y,z in its metres.
-// Indoors (--in home, --in simhall, --in raffinaderi): a spot or room by name ("bed", "sauna", "Kupolen", "hall-lagoon": find lists them)
+// Indoors (--in home, --in simhall, --in raffinaderi, and --in emsalo, the story's cabin): a spot or room by name ("bed", "sauna", "Kupolen", "hall-lagoon": find lists them)
 // or coordinates; --turn, --forward and the rest walk on from there, --up is the eyes' height over the floor, and
 // walls don't stop you. --in map goes out again.
 //   from    --dist 60 --heading 0 --pitch -30   that far back, facing the heading (compass degrees), looking down at it
@@ -68,6 +68,25 @@ async function ask() {
   if (r.error) { console.error(`look: ${r.error}`); process.exit(1) }
 }
 
+// (in the page) the story's page made to answer as the map's does (index.js api), for the places only it has
+function storyWorld() {
+  let up = null, held = null, last = 0, fps = 0, was = 0, drawn = null
+  const st = () => window.__story, place = () => st().switcher.place
+  // (three sets its counts back before the next frame: they are read as each picture is done)
+  const count = () => { const r = st().renderer, f = r.render; if (drawn) return; drawn = { calls: 0, tris: 0 }; r.render = function (...a) { const out = f.apply(this, a), i = r.info.render; if (i.drawCalls > 1) drawn = { calls: i.drawCalls, tris: i.triangles }; return out } }
+  const hold = p => { if (held === p) return; count(); held = p; const f = p.update; p.update = (c, dt, cam, sky) => { f(c, dt, cam, sky); if (up !== null) cam.position.y = p.state().y + up } }
+  window.__world = {
+    get ready() { return !!st()?.switcher.place && !document.querySelector('#veil').classList.contains('on') }, get place() { return st().switcher.id }, where: 'main', get drawn() { return st().frames },
+    get fps() { const n = performance.now(); if (n - last > 300) { fps = Math.round((st().frames - was) * 1000 / (n - last)); last = n; was = st().frames } return fps },
+    get info() { return { calls: drawn?.calls ?? 0, tris: drawn?.tris ?? 0, waiting: 0 } },
+    get debug() { return { renderer: st().renderer, camera: st().camera, THREE: st().THREE, place } },
+    lookFrom(p) { const P = place(); if (p) { const s = P.state(); hold(P); P.look(p.x ?? s.x, p.z ?? s.z, p.yaw ?? s.yaw, p.pitch ?? s.pitch, p.y ?? s.y); up = p.up ?? null; const c = st().camera; c.fov = p.fov ?? P.fov; c.updateProjectionMatrix() } return P.state() },
+    leavePlace: async () => {}, enterPlace: id => st().go(id), travel: async () => {}, setTime() {}, setTimeOfDay(t) { st().hour = t },
+    setSeason(s) { Object.assign(st().sky, { autumn: +(s === 'autumn'), winterK: +(s === 'winter'), spring: +(s === 'spring') }) },
+    setWeather(w) { Object.assign(st().sky.weather, { mode: w, cloud: { clear: 0, partly: .3, cloudy: .8, rain: .95, thunder: 1, snow: .9, fog: .6 }[w] ?? .3, mist: +(w === 'fog'), rain: +(w === 'rain' || w === 'thunder') }) },
+  }
+}
+
 // ---------- the browser, kept open ----------
 // (the browser Playwright wants, or else the newest one it has downloaded: any will do here)
 function browserPath() {
@@ -104,7 +123,7 @@ async function serve() {
   }
 
   async function open() {
-    const [w, h] = world.size.split('x').map(Number), kind = [world.quality, world.renderer, world.software, world.built].join()
+    const [w, h] = world.size.split('x').map(Number), kind = [world.quality, world.renderer, world.software, world.built, world.in === 'emsalo'].join()
     const changed = newest() > loadedAt
     if (page && !page.isClosed() && boot === kind && !changed) { await page.setViewportSize({ width: w, height: h }); return }
     const gpu = world.software ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] : ['--enable-gpu', '--ignore-gpu-blocklist', ...(process.platform === 'linux' ? ['--use-angle=vulkan', '--enable-features=Vulkan'] : []), '--enable-unsafe-swiftshader']
@@ -123,19 +142,21 @@ async function serve() {
     page.on('pageerror', e => note(`error: ${e.stack || e.message}`))
     page.on('console', m => { if (['error', 'warning'].includes(m.type()) && !m.text().includes('GL Driver Message')) note(`${m.type()}: ${m.text()}`) })
     await page.addInitScript(([quality, renderer]) => { localStorage.clear(); localStorage.setItem('tjusterby-3d-prefs', JSON.stringify({ debug: false, autoFollow: false, quality, renderer, time: 'day', season: 'summer', weather: 'clear' })) }, [world.quality, world.renderer])
-    await page.goto(`${base}?dev&nobudget`)
+    const story = world.in === 'emsalo'
+    await page.goto(story ? `${base}story.html?dev&nobudget&place=${world.in}` : `${base}?dev&nobudget`)
+    if (story) await page.evaluate(storyWorld)
     const t0 = Date.now()
     let stage = '', moved = t0
-    while (!(await page.evaluate(() => !!window.__world?.lookFrom && !!document.querySelector('#loader')?.hidden).catch(() => false))) {
+    while (!(await page.evaluate(() => !!window.__world?.lookFrom && (document.querySelector('#loader')?.hidden || window.__world.ready)).catch(() => false))) {
       // (a busy machine loads slowly: it is given up only when it stands still)
       if (Date.now() - moved > (world.software ? 300e3 : 90e3)) throw new Error('the game never finished loading')
       if ([...messages.keys()].some(k => k.startsWith('error: SyntaxError') || k.includes('500 (Internal'))) throw new Error('the game does not load')
-      const now = await page.evaluate(() => document.querySelector('#loader')?.innerText.replace(/\s+/g, ' ')).catch(() => '')
+      const now = await page.evaluate(() => document.querySelector('#loader, #veilt')?.innerText.replace(/\s+/g, ' ')).catch(() => '')
       if (now !== stage) { moved = Date.now(); console.log(`${moved - t0} ms: ${stage = now}`) }
       await sleep(200)
     }
     // (the map only: every panel, chip and label hidden)
-    await page.addStyleTag({ content: 'body>*:not(main),main>*:not(.mapbox),.mapbox>*:not(canvas:not(.loadbg)){display:none!important}' })
+    await page.addStyleTag({ content: story ? 'body *:not(#view):not(#view *){visibility:hidden!important}' : 'body>*:not(main),main>*:not(.mapbox),.mapbox>*:not(canvas:not(.loadbg)){display:none!important}' })
     // (every building bought and full fleets: what debug mode shows, without its marks and panels)
     if (world.built) await page.evaluate(async () => { const { debugFleet } = await import('/src/debug.js'), W = window.__world, sync = W.sync; W.sync = G => sync(debugFleet(G))
       // (the debug switch, left off, makes the game draw its world again)
@@ -170,7 +191,7 @@ async function serve() {
   }
 
   const drawn = () => page.evaluate(() => ({ n: window.__world.drawn, waiting: window.__world.info.waiting }))
-  const canvas = () => page.locator('#mapbox > canvas:not(.loadbg)')
+  const canvas = () => page.locator(world.in === 'emsalo' ? '#view canvas' : '#mapbox > canvas:not(.loadbg)')
   // once the ground round the camera is built and two pictures in a row nearly match (the traffic moves a little; water,
   // rain and snow close to the camera more, so after a few tries less will do)
   async function settled(ms) {
@@ -307,6 +328,8 @@ async function serve() {
     const was = { ...world }
     there = false
     for (const k in world) if (opts[k] !== undefined) world[k] = opts[k]
+    // (the story's own hour there, unless asked for another)
+    if (opts.in === 'emsalo' && was.in !== 'emsalo') { world.time = opts.time ?? '0.652'; world.season = opts.season ?? 'autumn'; world.weather = opts.weather ?? 'partly' }
     // (a place is on the main map; asking for the other board means leaving it)
     if (opts.board && opts.in === undefined) world.in = 'map'
     if (world.in !== 'map') world.board = 'main'

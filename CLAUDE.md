@@ -150,6 +150,7 @@ CHROMIUM=<path> node scripts/junctionshot.cjs K66 [--r 30] [--tilt 0] [--out sho
 bun scripts/look.js "Borgå" --stand --heading 200 --time evening   # look round the 3D world: a picture from anywhere (see Tests; --help)
 bun scripts/look.js --in home bed --around 4   # indoors: --in home, simhall or raffinaderi, a spot or room by name; --in map goes out
 bun scripts/look.js --in raffinaderi --ride van:0   # at the wheel of a refinery van (or bike:0)
+bun scripts/look.js stuga --in emsalo   # the story's cabin on Emsalö (rooms and yard by name)
 bun run build                      # production build into dist/
 bun run build:editor               # static asset editor into dist-editor/ (scripts/pack-preview.js adds it as editor/)
 bun run preview                    # serve the build
@@ -169,6 +170,7 @@ bun scripts/homefacts.js                   # look up the real homes' age, storey
 bun scripts/reramp.js [main]               # rebuild only the motorway's ramps in public/map/<board>/roads.json
 bun scripts/homelight.js [rays]             # bake the home's indirect light into public/home/light.bin (about 1.5 min; after moving walls, windows, lamps or big furniture)
 bun scripts/bathlight.js [rays]             # bake the simhall's light into public/bath/light.bin (96 rays about 2.5 min; after changing its rooms, windows, lamps or big furniture)
+bun scripts/cabinlight.js [rays]            # bake the Emsalö cabin's light into public/cabin/light.bin (64 rays about 2.5 min; after moving its walls, windows, lamps or big furniture)
 CHROMIUM=<path> bun scripts/bathreview.js [view or room...] [--gl] [--low] [--port 5173]   # pictures of the simhall's rooms, measured and laid on sheets in shots/bath (dev server)
 bun scripts/tripedge.js                    # bake Lovisa's edge heights for the E18 from the main map (after worldmap.js lovisa)
 bun scripts/model-import.js <obj> <mtl> --name <n> --length <units>   # Tinkercad model into src/assets/vehicles (its README)

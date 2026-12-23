@@ -22,8 +22,19 @@ The game is to stop being mainly an idle clicker. The story is built on a page o
 - **The map.** Drag, wheel, pinch, arrows, + and −. Four regions: *Tjusterby och Sköldvik* (open from the start: everything west of Borgå and Emsalö), *Borgå*, *Emsalö* and *Östra skärgården*. Nothing opens the other three yet.
 - **Tjusterby Tycoon** is the real game, with a save of its own for the story. It keeps earning while other tabs are open or the player walks about the house, and is closed (saved) during a mission.
 - **The first mission**, from the gate to the lecture hall, up to the undecided ending.
+- **The cabin on Emsalö** (mission 3), the place only: no mission, and no way there in the story yet. See [Det som blir kvar](#det-som-blir-kvar).
 
 Not built: driving there (a fade instead), missions opening regions or vehicles, and the map in sync with Tjusterby Tycoon.
+
+## Det som blir kvar
+
+Only the place is built. Open it at `/story.html?dev&place=emsalo`, or look round with `bun scripts/look.js stuga --in emsalo`.
+
+- **The house.** A red log house by the sea, on an autumn evening with the lamps lit and fires burning. Downstairs: hall, corridor, kitchen with a pantry, the big room (open to the roof, with the fireplace), study, bedroom, bathroom and a glazed veranda. Upstairs: a loft for sewing and weaving, the children's room and the attic.
+- **The yard.** Porch and terrace, sauna, woodshed, outhouse, greenhouse and beds, well, swing, hammock, fire pit, beehives, clothes line, the car, and down by the shore a jetty, boats and a boathouse.
+- **The things.** Some 3,500 of them, of more than 150 small kinds, meant to be looked at close up. It is comfy, not sad: somebody lived here and has just gone out. The study's typewriter, tape recorder and pinboard leave room for the relative to have a story.
+
+Not decided: who the relative was, and what the player does with the things.
 
 ## Välkommen till familjen
 

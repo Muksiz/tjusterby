@@ -12,7 +12,15 @@ const rooms = Object.entries(ROOMS).flatMap(([id, r]) => {
   return [...new Set([id, r.name])].map(name => ({ ...v, name, room: id, what: 'room' }))
 })
 
+// the cabin: x, z, heading, pitch, near which floor
+const CABIN = {
+  yard: [1, 14.5, 0, 4], porch: [1, 9.5, 0, 0], hall: [.9, 4.2, 15, -8], corridor: [.6, .4, 90, -6], stuga: [-1, .5, 290, -6], fireplace: [-4.6, -2, 180, -4], 'dining table': [-3.2, -1.2, 50, -14], piano: [-2.6, -1.6, 100, -6],
+  kitchen: [-2.4, 2, 235, -10], 'kitchen counter': [-3.6, 3.2, 200, -14], range: [-4.6, 3.4, 0, -10], pantry: [-1.25, 1.75, 110, -6], study: [2.4, -1, 320, -10], bedroom: [3.8, -1, 60, -12], bathroom: [2.9, 1.7, 160, -14], nursery: [5, .4, 150, -14],
+  veranda: [-1.9, -5.6, 285, -10], loft: [.6, .4, 80, -8, 2.72], attic: [-.6, 1.9, 265, -10, 2.72], terrace: [1, -6, 0, -4], shore: [2, -24, 0, 0], jetty: [2, -41, 180, 6], sauna: [10.6, -17.4, 20, -12], 'sauna benches': [12.4, -17.6, 40, -8],
+  'wood shed': [-10, 9.6, 320, -4], greenhouse: [13.4, 12.6, 40, -4], garden: [9.6, 2.6, 110, -14], 'fire pit': [-4.6, -11.6, 315, -10], boathouse: [-9.5, -19.5, 320, -2], 'from the sea': [2, -43.6, 180, 4],
+}
 export const SPOTS = {
+  emsalo: Object.entries(CABIN).map(([name, [x, z, heading, pitch, y]]) => s(name, x, z, heading, pitch, y)),
   home: [
     s('door', -1.5, 4.35, 10, -3), s('living room', 3.8, 4.8, 325, -8), s('hammock', -2.6, 3, 140, -10), s('bed', .4, -2.2, 135, -15),
     s('painting', 2.4, -2.6, 0, 0), s('bathroom', -1.8, -2, 235, -15), s('sauna', -1.8, -4, 260, -15), s('back deck', 0, -7.6, 0, -5),

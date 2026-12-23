@@ -30,20 +30,21 @@ export function probeAt(axis, i) {
 export const LIGHT_TOP = { sky: 1, lamps: 1.2, fire: 1.2 }
 
 // Smooth from probe to probe: the difference to the one before packs far better (scripts/homelight.js, board.js alike)
-export function packLight(raw) {
+// (count: how many probes: the home's, or the cabin's, cabinlight.js)
+export function packLight(raw, count = LIGHT_COUNT) {
   const out = new Uint8Array(raw.length)
   for (let c = 0, o = 0; c < LIGHT_BYTES; c++) {
-    for (let i = 0, last = 0; i < LIGHT_COUNT; i++, o++) { const v = raw[i * LIGHT_BYTES + c]; out[o] = v - last; last = v }
+    for (let i = 0, last = 0; i < count; i++, o++) { const v = raw[i * LIGHT_BYTES + c]; out[o] = v - last; last = v }
   }
   return out
 }
 // into the textures' own arrays: { sky, lamps: rgba, fire: r }
-export function unpackLight(packed) {
-  if (packed.length !== LIGHT_COUNT * LIGHT_BYTES) throw new Error('the home light does not fit its grid')
-  const sky = new Uint8Array(LIGHT_COUNT * 4), lamps = new Uint8Array(LIGHT_COUNT * 4), fire = new Uint8Array(LIGHT_COUNT)
+export function unpackLight(packed, count = LIGHT_COUNT) {
+  if (packed.length !== count * LIGHT_BYTES) throw new Error('the baked light does not fit its grid')
+  const sky = new Uint8Array(count * 4), lamps = new Uint8Array(count * 4), fire = new Uint8Array(count)
   for (let c = 0, o = 0; c < LIGHT_BYTES; c++) {
     const to = c < 4 ? sky : c < 8 ? lamps : fire, step = c < 8 ? 4 : 1, at = c < 8 ? c % 4 : 0
-    for (let i = 0, last = 0; i < LIGHT_COUNT; i++, o++) to[i * step + at] = last = last + packed[o] & 255
+    for (let i = 0, last = 0; i < count; i++, o++) to[i * step + at] = last = last + packed[o] & 255
   }
   return { sky, lamps, fire }
 }

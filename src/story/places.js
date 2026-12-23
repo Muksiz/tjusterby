@@ -9,4 +9,6 @@ export const PLACES = {
     // (without the horizon rather than not at all)
     async load() { const [m, q, land] = await Promise.all([import('../world/oilworld.js'), import('./nasteworld.js'), loadLand().catch(err => { console.error(err); return null })]); return o => m.buildOilWorld({ ...o, surroundings: land && landView(land), mission: q.createNasteWorld(o.naste, o.hooks) }) },
   },
+  // (the place only: its mission, and the way there from the computer, are not made yet: story.html?dev&place=emsalo)
+  emsalo: { entering: 'Du kör ut till Emsalö…', async load() { const m = await import('../world/cabinworld.js'); return o => m.buildCabinWorld(o) } },
 }

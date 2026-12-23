@@ -31,13 +31,12 @@ export const SURF = {
   slate: { i: 14, size: [.9, .9], depth: .004, rough: .42 },
   sheet: { i: 15, size: [2.2, 2.2], depth: .003, rough: .42, metal: .12 },
 }
-const LAYERS = 16
 
 // A lattice of random numbers that repeats, read smoothly between its points
 const TABLE = new Float32Array(65536)
 { let s = 20425; for (let i = 0; i < TABLE.length; i++) { s = Math.imul(s, 1664525) + 1013904223 >>> 0; TABLE[i] = s / 4294967296 } }
-const at = (x, y, seed) => TABLE[(x * 157 + y * 8513 + seed * 3571) & 65535]
-function noise(u, v, nx, ny, seed) {
+export const at = (x, y, seed) => TABLE[(x * 157 + y * 8513 + seed * 3571) & 65535]
+export function noise(u, v, nx, ny, seed) {
   const x = u * nx, y = v * ny, x0 = Math.floor(x), y0 = Math.floor(y)
   let a = x - x0, b = y - y0
   a *= a * (3 - 2 * a); b *= b * (3 - 2 * b)
@@ -45,11 +44,11 @@ function noise(u, v, nx, ny, seed) {
   const p = at(xa, ya, seed), q = at(xa, yb, seed)
   return (p + (at(xb, ya, seed) - p) * a) * (1 - b) + (q + (at(xb, yb, seed) - q) * a) * b
 }
-const cloud = (u, v, n, seed) => noise(u, v, n, n, seed) * .55 + noise(u, v, n * 2, n * 2, seed + 1) * .3 + noise(u, v, n * 5, n * 5, seed + 2) * .15
-const fr = x => x - Math.floor(x)
-const step = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
+export const cloud = (u, v, n, seed) => noise(u, v, n, n, seed) * .55 + noise(u, v, n * 2, n * 2, seed + 1) * .3 + noise(u, v, n * 5, n * 5, seed + 2) * .15
+export const fr = x => x - Math.floor(x)
+export const step = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
 // how far (0..1) from the nearest of a sprinkling of points, and which
-function cellsAt(u, v, n, seed, out) {
+export function cellsAt(u, v, n, seed, out) {
   const x = u * n, y = v * n, x0 = Math.floor(x), y0 = Math.floor(y)
   let best = 9, second = 9, id = 0
   for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) {
@@ -62,7 +61,7 @@ function cellsAt(u, v, n, seed, out) {
 const cell = { d: 0, edge: 0, id: 0 }
 
 // Each surface: (u, v, o) sets o.h, its height 0..1; o.t, its tone round 1; o.w, warmer (+) or cooler; o.r, rougher
-const PAINT = [
+export const PAINT = [
   (u, v, o) => { const n = cloud(u, v, 24, 3); o.h = n; o.t = .985 + n * .03 },
   // planed pine and oak: arched growth rings, long streaks, short pores
   (u, v, o) => {
@@ -158,12 +157,13 @@ const PAINT = [
 ]
 
 // tone and roughness in one array, relief as normals in the other. A generator: each surface painted in its own turn
-export function* paintSurfaces(size) {
-  const tone = new Uint8Array(size * size * 4 * LAYERS), relief = new Uint8Array(size * size * 4 * LAYERS)
-  const h = new Float32Array(size * size), specs = Object.values(SURF), o = {}
+// (surf, painters: another place's own, cabin/surfaces.js)
+export function* paintSurfaces(size, surf = SURF, painters = PAINT) {
+  const LAYERS = painters.length, tone = new Uint8Array(size * size * 4 * LAYERS), relief = new Uint8Array(size * size * 4 * LAYERS)
+  const h = new Float32Array(size * size), specs = Object.values(surf), o = {}
   const byte = x => Math.max(0, Math.min(255, Math.round(x)))
   for (let l = 0; l < LAYERS; l++) {
-    const paint = PAINT[l], base = l * size * size * 4, [su, sv] = specs[l].size, { depth } = specs[l]
+    const paint = painters[l], base = l * size * size * 4, [su, sv] = specs[l].size, { depth } = specs[l]
     for (let y = 0, i = 0; y < size; y++) for (let x = 0; x < size; x++, i++) {
       o.h = .5; o.t = 1; o.w = o.r = 0
       paint((x + .5) / size, (y + .5) / size, o)
@@ -184,7 +184,7 @@ export function* paintSurfaces(size) {
   return { tone, relief }
 }
 function layers(data, size, anisotropy) {
-  const t = new THREE.DataArrayTexture(data, size, size, LAYERS)
+  const t = new THREE.DataArrayTexture(data, size, size, data.length / (size * size * 4))
   t.format = THREE.RGBAFormat
   t.wrapS = t.wrapT = THREE.RepeatWrapping
   t.magFilter = THREE.LinearFilter
@@ -194,8 +194,8 @@ function layers(data, size, anisotropy) {
   t.needsUpdate = true
   return t
 }
-function volume(data, format) {
-  const t = new THREE.Data3DTexture(data, ...LIGHT_SIZE)
+function volume(data, format, size) {
+  const t = new THREE.Data3DTexture(data, ...size)
   t.format = format
   t.minFilter = t.magFilter = THREE.LinearFilter
   t.unpackAlignment = 1
@@ -213,12 +213,12 @@ export const ROOM = { at: [.2, 2.9, .6], size: [9.4, 5.6, 11.4] }
 // for its shine, dimmed where the probes say little light comes from.
 class Shine extends LightingNode {
   static get type() { return 'HomeShine' }
-  constructor({ env, open, room }) { super(); this.env = env; this.open = open; this.room = room }
+  constructor({ env, open, room, box }) { super(); this.env = env; this.open = open; this.room = room; this.box = box }
   setup(builder) {
     const r = positionViewDirection.negate().reflect(normalView)
     const dir = roughness.pow(4).mix(r, normalView).normalize().transformDirection(cameraWorldMatrix)
     // (indoors the picture is of a room this size round the point it was taken from: near walls slide as they should)
-    const at = this.room ? getParallaxCorrectNormal(dir, vec3(...ROOM.size), vec3(...ROOM.at)) : dir
+    const at = this.room ? getParallaxCorrectNormal(dir, this.box.size, this.box.at) : dir
     const seen = this.env.context({ getUV: () => at, getTextureLevel: () => roughness })
     // (what is as rough as cloth or plaster mirrors nothing one could make out: most of every picture is spared the look-up)
     If(roughness.lessThan(.7), () => { builder.context.radiance.addAssign(isolate(seen).mul(this.open(dir)).mul(smoothstep(.7, .5, roughness))) })
@@ -235,12 +235,15 @@ export class HomeMaterial extends WorldStandardMaterial {
 const U = v => uniform(v).setGroup(renderGroup)
 // Everything the home's materials share: the painted surfaces, the probes and the strength of each kind of light.
 // light: the unpacked probes (homelight.js unpackLight), or null: evenly lit, as the tests and the bake itself have it.
-export function createSurfaces({ size = 512, anisotropy = 4, light = null, painted = null } = {}) {
+// Another place than the home (cabin/surfaces.js) gives its own: grid: its probes' LIGHT_GRID and their numbers; box: the room
+// mirrored, { at, size } as nodes; warmed(where): the node that says how strong the fires' light is there; packed: its
+// meshes keep `finish` in bytes; atlas: a picture of all that is printed, that the pieces' `art` coordinates point into
+export function createSurfaces({ size = 512, anisotropy = 4, light = null, painted = null, grid: GRID = LIGHT_GRID, gridSize = LIGHT_SIZE, box = { at: vec3(...ROOM.at), size: vec3(...ROOM.size) }, warmed = null, packed = false, atlas = null } = {}) {
   let art = painted
   if (!art) { const g = paintSurfaces(size); let s; do s = g.next(); while (!s.done); art = s.value }
   const tone = layers(art.tone, size, anisotropy), relief = layers(art.relief, size, anisotropy)
-  const sky = light && volume(light.sky, THREE.RGBAFormat), lamps = light && volume(light.lamps, THREE.RGBAFormat), fire = light && volume(light.fire, THREE.RedFormat)
-  const own = [tone, relief, sky, lamps, fire].filter(Boolean)
+  const sky = light && volume(light.sky, THREE.RGBAFormat, gridSize), lamps = light && volume(light.lamps, THREE.RGBAFormat, gridSize), fire = light && volume(light.fire, THREE.RedFormat, gridSize)
+  const own = [tone, relief, sky, lamps, fire, atlas].filter(Boolean)
 
   // the light of each kind: the sky from above and what the ground throws back, the lamps, the fires
   const skyAbove = U(new THREE.Color(1, 1, 1)), skyBelow = U(new THREE.Color(.6, .55, .45)), lampLight = U(new THREE.Color(0, 0, 0)), fireLight = U(new THREE.Color(0, 0, 0))
@@ -254,7 +257,7 @@ export function createSurfaces({ size = 512, anisotropy = 4, light = null, paint
   }
   // (a hand's length off the surface: the probe behind the wall is not to be asked)
   const where = varying(positionWorld.add(normalWorldGeometry.mul(.16)))
-  const grid = vec3(axis(where.x, LIGHT_GRID.x), axis(where.y, LIGHT_GRID.y), axis(where.z, LIGHT_GRID.z))
+  const grid = vec3(axis(where.x, GRID.x), axis(where.y, GRID.y), axis(where.z, GRID.z))
   const probe = { sky: light ? texture3D(sky, grid).toVar() : vec4(.5, .5, .5, 1), lamps: light ? texture3D(lamps, grid).toVar() : vec4(.5, .5, .5, 0), fire: light ? texture3D(fire, grid).r : float(0) }
   // (stored as a square root; raised a little less than back again, for the light sun and sky throw about that the bake leaves out)
   const FALL = 1.55
@@ -263,17 +266,19 @@ export function createSurfaces({ size = 512, anisotropy = 4, light = null, paint
   const irradiance = Fn(() => {
     const n = normalWorld
     const day = falls(probe.sky, n, LIGHT_TOP.sky), up = n.y.mul(.5).add(.5)
-    return mix(skyBelow, skyAbove, up).mul(day).add(lampLight.mul(falls(probe.lamps, n, LIGHT_TOP.lamps))).add(fireLight.mul(where.x.lessThan(-1.4).and(where.z.lessThan(-1.6)).select(1, hearth)).mul(probe.fire.pow(FALL).mul(LIGHT_TOP.fire)))
+    return mix(skyBelow, skyAbove, up).mul(day).add(lampLight.mul(falls(probe.lamps, n, LIGHT_TOP.lamps))).add(fireLight.mul(warmed ? warmed(where) : where.x.lessThan(-1.4).and(where.z.lessThan(-1.6)).select(1, hearth)).mul(probe.fire.pow(FALL).mul(LIGHT_TOP.fire)))
   })()
   const open = dir => falls(probe.sky, dir, LIGHT_TOP.sky).mul(1.6).add(.25).min(1).mul(shine)
 
-  const which = attribute('finish', 'vec4')
+  const which = packed ? attribute('finish', 'vec4').mul(vec4(255, 1, 1, 2.55)) : attribute('finish', 'vec4')
   const at = texture(tone, uv()).depth(which.x)
   const both = []
   const surface = {
     uniforms: { skyAbove, skyBelow, lampLight, fireLight, shine, hearth },
     // env: the picture mirrored in what shines (setEnv): one node, so every material follows it
     env: null, garden: null, lights: null, probe, falls,
+    // (the painted layers themselves, for a material that mixes several: the cabin's ground)
+    tone, raised: relief,
     setEnv(room, garden = room) {
       if (this.env) { this.env.value = room; this.garden.value = garden } else { this.env = pmremTexture(room); this.garden = pmremTexture(garden) }
     },
@@ -282,7 +287,7 @@ export function createSurfaces({ size = 512, anisotropy = 4, light = null, paint
     // outside: mirrors the garden, not the rooms
     mat({ leafy = false, relief: raised = true, outside = false, ...opts } = {}) {
       const m = new HomeMaterial({ vertexColors: true, ...opts })
-      m.colorNode = vec4(at.rgb.mul(2), 1)
+      m.colorNode = vec4(atlas ? at.rgb.mul(2).mul(texture(atlas, attribute('art', 'vec2')).rgb) : at.rgb.mul(2), 1)
       m.surfaceRough = which.y.add(at.a.sub(.5)).clamp(.05, 1)
       m.roughnessNode = m.surfaceRough
       m.metalnessNode = which.z
@@ -294,7 +299,7 @@ export function createSurfaces({ size = 512, anisotropy = 4, light = null, paint
     both(outside = false) { return both[+outside] ??= this.mat({ leafy: true, outside }) },
     // let any of the scene's own standard materials (a picture, a screen, the lawn) take the home's light
     light(m, outside = false) {
-      m.home = { irradiance, open, env: outside ? this.garden : this.env, room: !outside }
+      m.home = { irradiance, open, env: outside ? this.garden : this.env, room: !outside, box }
       m.lightsNode = this.lights
       return m
     },
@@ -308,11 +313,11 @@ export function createSurfaces({ size = 512, anisotropy = 4, light = null, paint
 }
 
 // The probes, baked by scripts/homelight.js. Without them the home is evenly lit
-export async function loadLight(url) {
+export async function loadLight(url, count) {
   try {
     const r = await fetch(url)
     if (!r.ok) throw new Error(`${r.status}`)
     const raw = await new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()
-    return unpackLight(new Uint8Array(raw))
+    return unpackLight(new Uint8Array(raw), count)
   } catch (err) { console.error('home light', err); return null }
 }
