@@ -67,6 +67,22 @@ describe('on the map as built', () => {
     expect(arms([2700.5, 527.8])).toBe(4)
     expect(arms([557.5, 317])).toBe(3)
   })
+  test('the tight bends relaid: asphalt under the whole road through them, and no side line back across itself', () => {
+    const cross = (a, b, c, d) => { const r = (p, q, s) => (q[0] - p[0]) * (s[1] - p[1]) - (q[1] - p[1]) * (s[0] - p[0]); return r(a, b, c) * r(a, b, d) < 0 && r(c, d, a) * r(c, d, b) < 0 }
+    // (Kulloviksvägen, Humlavägen, Björkbrovägen, Pekemavägen, Gamla Helsingforsvägen: pinched, or cut straight across)
+    for (const [x, z] of [[678.5, 1383.8], [1997.6, 494.3], [2607.7, 988.1], [537.5, 1589.5], [1645.8, 309.9]]) {
+      const set = asphaltSet(), near = Object.values(N.segs).filter(s => s.pts.some(p => Math.hypot(p[0] - x, p[1] - z) < 3))
+      expect(near.length).toBeGreaterThan(0)
+      for (const id of new Set(near.flatMap(s => [s.a, s.b]))) addFills(set, L.net.shapes[id])
+      for (const s of near) {
+        const S = segShape(N, s.id, L.net.shapes).S.filter(p => Math.hypot(p.x - x, p.z - z) < 22)
+        addRoad(set, segShape(N, s.id, L.net.shapes).S)
+        for (const e of [0, 1]) for (let i = 1; i < S.length; i++) for (let j = i + 2; j < Math.min(S.length, i + 16); j++)
+          expect(cross(...[S[i - 1], S[i], S[j - 1], S[j]].map(p => [p.row[e][0], p.row[e][2]]))).toBe(false)
+      }
+      for (const s of near) for (const p of s.pts) if (Math.hypot(p[0] - x, p[1] - z) < 22) expect(set.any(p[0], p[1])).toBe(true)
+    }
+  })
   test('small roads stop at the asphalt: it is found on a road and in a junction, not beside one nor under a bridge', () => {
     const on = asphaltOn(L, [])
     // (a lane's end by K55, two units off the road's middle)
