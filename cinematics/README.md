@@ -65,8 +65,8 @@ bun run inspect drift --film trailer --every 0.33
 
 ## Trailer 2
 
-[Trailer 2](trailer2/README.md) is being made: 62 seconds, one new scene from each of the refinery, the simhall, the cabin on
-Emsalö and the data center. Its README has the storyboard and ideas for the scenes that are left. It needs no song.
+[Trailer 2](trailer2/README.md) is being made: just over two minutes, fourteen new scenes from the refinery, the simhall, the
+cabin on Emsalö and the data center. Its README has the storyboard and what is undecided. It needs no song.
 
 ```sh
 bun run render-film --film trailer2
