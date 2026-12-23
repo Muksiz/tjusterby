@@ -18,6 +18,7 @@ import { buildHomeArchitecture } from '../assets/home/architecture.js'
 import { buildHomeInterior } from '../assets/home/interior.js'
 import { buildHomeBackyard } from '../assets/home/backyard.js'
 import { buildDesk } from '../assets/home/desk.js'
+import { buildBag } from '../assets/home/bag.js'
 import { buildWardrobe } from '../assets/home/wardrobe.js'
 
 // (where E does something else once it is done: open or shut, up or down)
@@ -41,8 +42,8 @@ const EXIT = '← Gå ut till Tjusterby'
 // contract (fpplaces.js): { scene, fov, update, interact, standUp, sitting, hear, setQuality, setBudget, state, dispose }.
 // art: what hangs on the walls (homeart.js; setArt changes it), onCatalog(): its catalogue is to be opened;
 // computer (the story's, story/main.js): { draw(ctx, w, h): the picture on its screen, onOpen(rect): sat down at it, rect
-// where its screen is in the view, 0..1: { x, y, w, h } }; none: no desk. wardrobe (the story's): { robe: Näste's hangs in it, onOpen() }; wake: one wakes up in bed. onState: the HUD's { sitting, prompt, promptId, hint, exit }; onSound(name): a sound effect (main.js sfx)
-export async function buildHomeWorld({ el, keys, lock = null, renderer = null, skyMaps = null, surroundings = null, quality = 'high', reduce = false, winter = false, art: chosen = null, computer = null, wardrobe: clothes = null, wake = false, progress = () => {}, onExit, onCatalog, onState, onSound }) {
+// where its screen is in the view, 0..1: { x, y, w, h } }; none: no desk; bag (the story's): { onTake() }, or none. wardrobe (the story's): { robe: Näste's hangs in it, onOpen() }; wake: one wakes up in bed. onState: the HUD's { sitting, prompt, promptId, hint, exit }; onSound(name): a sound effect (main.js sfx)
+export async function buildHomeWorld({ el, keys, lock = null, renderer = null, skyMaps = null, surroundings = null, quality = 'high', reduce = false, winter = false, art: chosen = null, computer = null, bag = null, wardrobe: clothes = null, wake = false, progress = () => {}, onExit, onCatalog, onState, onSound }) {
   progress('Bygger huset och takfönstren…')
   await new Promise(r => requestAnimationFrame(r))
 
@@ -146,6 +147,8 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
   const desk = computer && buildDesk(S, computer.draw)
   if (desk) scene.add(desk.group)
 
+  if (bag) scene.add(buildBag(S))
+
   const view = surroundings ? buildSurroundings(surroundings, quality === 'low') : null
   if (view) scene.add(view.group)
 
@@ -162,7 +165,7 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
   let sitting = null // null | 'swing' | 'hammock' | 'beanbag' | 'jacuzzi'
   const seat = { x: 0, y: 0, z: 0 } // the eyes of whoever sits in a beanbag or the jacuzzi
   let blinds = false, tub = false // the blinds let down; the jacuzzi open (summer)
-  const aim = { yaw: 0, y: 0, not: it => it.id === 'jacuzzi' && !tub || it.id === 'computer' && !desk || it.id === 'wardrobe' && !wardrobe || it.id === 'catalog' && !onCatalog || it.id === 'exit' && !onExit }
+  const aim = { yaw: 0, y: 0, not: it => it.id === 'jacuzzi' && !tub || it.id === 'computer' && !desk || it.id === 'bag' && !bag || it.id === 'wardrobe' && !wardrobe || it.id === 'catalog' && !onCatalog || it.id === 'exit' && !onExit }
   const nearest = () => { aim.yaw = me.yaw; aim.y = me.y; return nearestHomeInteractable(me.x, me.z, aim) }
   let savedPos = null
   let exiting = false
@@ -241,6 +244,7 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
     }
     if (near.id === 'wardrobe') { wardrobe.open = !wardrobe.open; onSound?.(wardrobe.open ? 'doorOpen' : 'doorShut'); if (wardrobe.open) clothes.onOpen?.(); pushState(true); return true }
     if (near.id === 'catalog') { onSound?.('paper'); onCatalog?.(); return true }
+    if (near.id === 'bag') { onSound?.('paper'); bag.onTake(); return true }
     if (near.id === 'computer') {
       sitting = 'computer'
       Object.assign(glide, { at: reduce ? 1 : 0, dir: 1, told: false }); Object.assign(glide.from, { x: me.x, y: me.y + HOME_WALKER.eye + me.lift, z: me.z, yaw: me.yaw, pitch: me.pitch })

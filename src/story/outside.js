@@ -15,7 +15,7 @@ export const tellParent = m => { if (parent !== window) parent.postMessage({ ute
 // world: createWorld()'s, just built; params: tod, at (START), seen, job; film: play it at once (dev). hint(text or null)
 export function goOutside(world, params, { reduce = false, hint = () => {} } = {}) {
   const num = +params.get('tod'), start = START[params.get('at')] ?? START.hem
-  const out = createOuting({ tod: num > 0 && num < 1 ? num : START_T, seen: params.get('seen') === '1', job: params.get('job') !== '0' })
+  const out = createOuting({ tod: num > 0 && num < 1 ? num : START_T, seen: params.get('seen') === '1', job: params.get('job') !== '0', swim: params.get('swim') === '1' })
   let guest = null, gone = false, told = 0, was = null, lost = 0
   const me = { x: start.x, z: start.z }
   world.host(({ scene, emit, ground, renew }) => {
@@ -52,7 +52,7 @@ export function goOutside(world, params, { reduce = false, hint = () => {} } = {
       // the men, and the way they bar
       solids: () => out.dark ? [] : [...SMOKERS, { x: HOLE.x, z: HOLE.z, w: HOLE.w + .4, d: .4, a: 0 }],
       placeAt: (x, z) => gone ? null : out.placeAt(x, z),
-      prompt: id => id === 'home' ? 'Gå in' : 'Kryp in genom hålet',
+      prompt: id => id === 'home' ? 'Gå in' : id === 'simmaren' ? 'Gå in i simhallen' : 'Kryp in genom hålet',
       go(id) { if (gone) return; gone = true; tellParent({ go: id, tod: out.tod, seen: out.seen }) },
       skip: () => out.skip(),
       update(dt, fp) {
@@ -74,9 +74,9 @@ export function goOutside(world, params, { reduce = false, hint = () => {} } = {
       },
     }
     function tell(fp) {
-      const s = fp.state(), drive = s.mode === 'drive', to = out.dark || !out.seen ? HOLE : null
+      const s = fp.state(), drive = s.mode === 'drive', to = out.target
       const yaw = drive ? s.car.h - Math.PI / 2 : s.me?.yaw ?? 0
-      const m = { tod: out.tod, seen: out.seen, goal: out.goal, away: to && out.goal ? Math.round(Math.hypot(HOLE.x - me.x, HOLE.z - me.z) * 1.35) : null, turn: to ? +turnTo(me.x, me.z, yaw, HOLE.x, HOLE.z).toFixed(2) : 0 }
+      const m = { tod: out.tod, seen: out.seen, goal: out.goal, away: to && out.goal ? Math.round(Math.hypot(to.x - me.x, to.z - me.z) * 1.35) : null, turn: to ? +turnTo(me.x, me.z, yaw, to.x, to.z).toFixed(2) : 0 }
       const key = JSON.stringify(m)
       if (key !== was) { was = key; tellParent(m) }
     }

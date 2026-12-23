@@ -10,7 +10,7 @@ export const ANYWHERE = [
 ]
 // a place's own (the ids of fpplaces.js and the story's places.js, and the boards'): only on the way there
 export const OWN = {
-  home: ['hem', 'hem-vinter'], simhall: ['simhall'], raffinaderi: ['raffinaderi', 'raffinaderi-topp'], emsalo: ['emsalo'], datacenter: ['datacenter'],
+  home: ['hem', 'hem-vinter'], simhall: ['simhall'], simmaren: ['simhall'], raffinaderi: ['raffinaderi', 'raffinaderi-topp'], emsalo: ['emsalo'], datacenter: ['datacenter'],
   lovisa: ['lovisa'],
 }
 

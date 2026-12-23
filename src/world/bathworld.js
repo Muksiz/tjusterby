@@ -58,7 +58,8 @@ export function mirrorCamera(cam, from, y) {
   return cam
 }
 
-export async function buildBathWorld({ el, keys, lock = null, renderer = null, skyMaps = null, quality = 'high', reduce = false, winter = false, surroundings = null, progress = () => {}, onExit, onState, onSound }) {
+// mission: the story's (story/swimworld.js), which puts things in here, has spots of its own and may take the eyes over
+export async function buildBathWorld({ el, keys, lock = null, renderer = null, skyMaps = null, quality = 'high', reduce = false, winter = false, surroundings = null, mission = null, progress = () => {}, onExit, onState, onSound }) {
   const breathe = () => new Promise(r => typeof requestAnimationFrame === 'undefined' ? r() : setTimeout(r))
   progress('Fyller bassängerna…')
   await breathe()
@@ -136,6 +137,7 @@ export async function buildBathWorld({ el, keys, lock = null, renderer = null, s
   const env = createBathEnv(), me = createBather(), input = { f: 0, s: 0, run: false, jump: false, crouch: false }, out = {}
   const exposure0 = renderer?.toneMappingExposure ?? 1
   let sitting = null, saved = null, slide = null, exiting = false, hintKey = '', drag = null, showering = 0, loyly = 0, settled = false, stroke = 0
+  mission?.start({ scene, me, env, drop: (x, z, size, deep) => ripples.drop(x, z, size, deep) })
   const eyes = new THREE.Vector3(), seat = new THREE.Vector3()
   const onBlur = () => { drag = null }
   const captured = () => !!lock?.locked
@@ -159,10 +161,14 @@ export async function buildBathWorld({ el, keys, lock = null, renderer = null, s
   function interact() {
     if (exiting || slide) return false
     if (sitting) return standUp()
+    const own = mission?.spot()
+    if (own) { own.use(); say(true); return true }
+    if (mission?.driving) return false
     const up = wayOut(me, out)
     if (up) { me.x = up.x; me.z = up.z; me.y = up.y - .5; me.swim = false; onSound?.('drip'); say(true); return true }
     const s = nearestSpot(me)
     if (!s) return false
+    if (mission?.takes(s)) { say(true); return true }
     if (s.kind === 'sit') {
       saved = { x: me.x, y: me.y, z: me.z }; sitting = s; seat.set(me.x, me.y + BATHER.eye, me.z)
       me.yaw = s.yaw; me.pitch = s.pitch; say(true)
@@ -171,11 +177,12 @@ export async function buildBathWorld({ el, keys, lock = null, renderer = null, s
     else if (s.kind === 'locker') { rooms[s.room].extra.locker?.toggle(); onSound?.('locker') }
     else if (s.kind === 'slide') { slide = { s: 0, v: 1.6 }; onSound?.('slide'); say(true) }
     else if (s.kind === 'exit') { exiting = true; onExit?.() }
+    mission?.used(s)
     return true
   }
   function say(force = false) {
-    const near = sitting || slide ? null : nearestSpot(me), edge = !sitting && !slide && wayOut(me, out), here = roomAt(me.x, me.z, me.y + .6)?.name ?? ''
-    const key = `${sitting?.id ?? ''}|${edge ? 'up' : near?.id ?? ''}|${here}|${me.wade > .5}|${!!slide}`
+    const free = !sitting && !slide, own = free && mission?.spot(), away = own || mission?.driving, near = free ? own || (away ? null : nearestSpot(me)) : null, edge = free && !away && wayOut(me, out), here = roomAt(me.x, me.z, me.y + .6)?.name ?? ''
+    const key = `${sitting?.id ?? ''}|${edge ? 'up' : near?.id ?? ''}|${near?.label ?? ''}|${here}|${me.wade > .5}|${!!slide}`
     if (!force && key === hintKey) return
     hintKey = key
     onState?.({
@@ -267,7 +274,7 @@ export async function buildBathWorld({ el, keys, lock = null, renderer = null, s
   // the shadow's square round the rooms on show
   function fitShadow() {
     const key = [...seen].sort().join()
-    if (key === fitted) return
+    if (key === fitted || !key) return
     fitted = key
     fit.makeEmpty()
     for (const id of key.split(',')) { const r = ROOMS[id], b = r.box; fit.expandByPoint(corner.set(b[0], r.y, b[2])); fit.expandByPoint(corner.set(b[1], r.y + (r.crown ?? r.h), b[3])) }
@@ -278,12 +285,14 @@ export async function buildBathWorld({ el, keys, lock = null, renderer = null, s
   }
 
   function update(clock, dt, camera, conditions = {}) {
+    if (mission) conditions = mission.conditions(conditions, dt)
     const c = homeClimate(climate, conditions, reduce, HALL_TURN), u = S.uniforms
     const k = keys.held
     input.f = (k.has('fwd') ? 1 : 0) - (k.has('back') ? 1 : 0); input.s = (k.has('right') ? 1 : 0) - (k.has('left') ? 1 : 0); input.run = !!keys.fast; input.jump = !!keys.jump; input.crouch = !!keys.crouch
     const wasDeep = me.wade
     let bob = 0, roll = 0
-    if (slide) {
+    const driven = !slide && !sitting && !!mission?.drive(dt, input, eyes)
+    if (driven) { /* (the story has the eyes) */ } else if (slide) {
       // down the tube: faster with the slope, slower round the bends, and out with a splash
       slideAt(slide.s, out)
       slide.v = clamp(slide.v + (-out.pitch * 11 - slide.v * .22) * dt, 1.4, 8.5); slide.s += slide.v * dt
@@ -295,6 +304,7 @@ export async function buildBathWorld({ el, keys, lock = null, renderer = null, s
     } else if (sitting) { seat.lerp(corner.set(...sitting.at), Math.min(1, dt * 5)); eyes.copy(seat) }
     else {
       const x0 = me.x, z0 = me.z, event = stepBather(me, input, dt, env)
+      if (mission?.blocked(me.x, me.z, me.y)) { me.x = x0; me.z = z0 }
       if (event === 'splash') { onSound?.('splash'); ripples.drop(me.x, me.z, .9, .3) }
       if (event === 'exit' && !exiting) { exiting = true; onExit?.() }
       const speed = Math.hypot(me.x - x0, me.z - z0) / Math.max(dt, .001)
@@ -307,6 +317,7 @@ export async function buildBathWorld({ el, keys, lock = null, renderer = null, s
       if (wasDeep > .3 && me.wade < .1) onSound?.('drip')
       eyes.set(me.x, me.y + BATHER.eye + me.lift + bob, me.z)
     }
+    if (mission) { mission.tick(dt, input, eyes, roomAt(eyes.x, eyes.z, eyes.y - 1)?.id ?? null, sitting?.id ?? null); roll += mission.roll }
     camera.position.copy(eyes)
     euler.set(me.pitch, me.yaw, roll, 'YXZ'); camera.quaternion.setFromEuler(euler)
     camera.near = .07; camera.far = FAR; camera.updateProjectionMatrix(); camera.updateMatrixWorld()
@@ -318,9 +329,10 @@ export async function buildBathWorld({ el, keys, lock = null, renderer = null, s
     sky.apply(conditions.tod ?? .34, skyState)
     if (conditions.sun) sky.disc.fromArray(conditions.sun)
     all.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
-    roomsSeen(camera.position, all.elements, seen)
+    // (carried through a wall one sees what one saw)
+    if (mission?.alone) seen.clear(); else if (!driven || !settled || roomAt(eyes.x, eyes.z, eyes.y - 1)) roomsSeen(camera.position, all.elements, seen)
     // (a diver sees the room overhead through the water's round window, and no other)
-    if (me.under && me.pool) { seen.clear(); seen.add(me.pool.room) }
+    if (!driven && me.under && me.pool) { seen.clear(); seen.add(me.pool.room) }
     for (const id of ROOM_IDS) { rooms[id].group.visible = seen.has(id); if (seen.has(id)) things(id, near(id, camera.position)) }
     fitShadow()
     sky.moon.position.sub(sky.moon.target.position).applyMatrix4(toHall).add(sky.moon.target.position)
@@ -342,6 +354,7 @@ export async function buildBathWorld({ el, keys, lock = null, renderer = null, s
     // (and to the next one's on the way to its door: eyeLight)
     const shine = light ? eyeLight(light, eyes.x, Math.max(eyes.y, .4), eyes.z, .05 + 4.2 * fill + 1.5 * direct, u.lamps.value, here) : .5
     climate.exposure = eyeAdapt(climate.exposure, shine, settled ? dt : Infinity)
+    mission?.light(u, shine, here)
     if (renderer) renderer.toneMappingExposure = exposure0 * climate.exposure
     // (the pools' own lamps take over as the day goes)
     u.glow.value = clamp(1.05 - (fill * 1.6 + direct * 1.2), 0, 1) * (reduce ? .7 : 1)
@@ -349,7 +362,7 @@ export async function buildBathWorld({ el, keys, lock = null, renderer = null, s
     if (damp) { const k = here === 'djungel' ? sky1 * .16 + .025 : .3, e = settled && haze.value.w > damp * .02 ? 1 - Math.exp(-dt * 1.5) : 1; haze.value.x += (.74 * k - haze.value.x) * e; haze.value.y += (.86 * k - haze.value.y) * e; haze.value.z += (.7 * k - haze.value.z) * e }
     haze.value.w += (damp - haze.value.w) * (settled ? 1 - Math.exp(-dt * 1.5) : 1)
     // under the water
-    const pool = me.pool?.murk ? me.pool : null, wet = pool && eyes.y < pool.level - .01
+    const pool = !driven && me.pool?.murk ? me.pool : null, wet = pool && eyes.y < pool.level - .01
     u.under.value = wet ? 1 : 0
     if (pool) { const m = MURK[pool.murk]; u.eyeLevel.value = pool.level; murk.value.set(m[0] * m[0], m[1] * m[1], m[2] * m[2], 0).multiplyScalar(.2 + shine * .55); murk.value.w = m[3] * .85 }
     ripples.follow(eyes.x, eyes.z)
@@ -384,6 +397,7 @@ export async function buildBathWorld({ el, keys, lock = null, renderer = null, s
   const falls = [['hall', -41, -26.8, 11], ['hall', -43.4, -49.4, 3.4], ['djungel', -105, -87.6, 3.4]]
 
   function dispose() {
+    mission?.dispose()
     el.removeEventListener('pointerdown', onDown)
     for (const [k, f] of [['pointerup', onUp], ['pointermove', onMove], ['blur', onBlur]]) removeEventListener(k, f)
     sky.disposeTextures(); clouds.dispose(); deck.dispose(); moonMap.dispose()

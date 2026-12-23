@@ -2,6 +2,8 @@
 // explored. A plain JSON object, kept by main.js. No DOM, no three.js (tests/story.test.js).
 import { START_T } from './drive.js'
 import { STEPS, freshNaste } from './naste.js'
+import { STEPS as SWIM_STEPS, freshSwim } from './swim.js'
+import { gameOf } from './swimgames.js'
 import { ENDS, STAGES } from './cult.js'
 import { restoreSide } from './side.js'
 import { BIRDS } from '../world/oilside.js'
@@ -53,10 +55,13 @@ export const mailOf = id => MAILS.find(m => m.id === id)
 // at: the place on the map (world units) and its region
 export const MISSIONS = {
   naste: { title: 'Välkommen till familjen', place: 'Nästes raffinaderi, Sköldvik', at: [858, 1740], world: 'raffinaderi', blurb: 'Ska Eagle S dumpa arsenik i havet, som Enskeri 1975? Hitta hålet i staketet och ta bilder.' },
+  // (at: where the map's own files put the hall, which the story's page never loads.
+  // no mail gives it: it is the morning after the first, and there is a bag by the door)
+  simmaren: { title: 'Sista simmaren', place: 'Borgå simhall', at: [1818, 400], world: 'simmaren', blurb: 'Du är stel efter natten. Simhallen öppnar klockan sex.', when: S => S.missions.naste.done },
 }
 
 // tod: what time it is out there (world/daytime.js): it goes on only while the player is outside
-export const freshStory = () => ({ v: 1, t: 0, tod: START_T, mails: {}, open: ['vast'], missions: { naste: freshNaste() } })
+export const freshStory = () => ({ v: 1, t: 0, tod: START_T, mails: {}, open: ['vast'], missions: { naste: freshNaste(), simmaren: { ...freshSwim(), out: false } } })
 
 // a kept story made whole (a broken one: a new one)
 export function restoreStory(kept) {
@@ -68,13 +73,21 @@ export function restoreStory(kept) {
     mails: Object.fromEntries(MAILS.filter(m => kept.mails?.[m.id]).map(m => [m.id, { read: !!kept.mails[m.id].read }])),
     tod: kept.tod > 0 && kept.tod < 1 ? kept.tod : S.tod,
     // (a story from before the mission was made anew keeps none of its steps)
-    missions: { naste: STEPS.includes(o.step) ? { begun: !!o.begun, seen: !!o.seen, step: o.step, photos: { ...o.photos }, cult: STAGES.includes(o.cult) ? o.cult : null, end: ENDS.includes(o.end) ? o.end : null, done: !!o.done, told: !!o.told, side: restoreSide(o.side) } : fresh },
+    missions: { naste: STEPS.includes(o.step) ? { begun: !!o.begun, seen: !!o.seen, step: o.step, photos: { ...o.photos }, cult: STAGES.includes(o.cult) ? o.cult : null, end: ENDS.includes(o.end) ? o.end : null, done: !!o.done, told: !!o.told, side: restoreSide(o.side) } : fresh, simmaren: restoreSwim(kept.missions?.simmaren) },
   }
+}
+
+function restoreSwim(k) {
+  const fresh = { ...freshSwim(), out: false }, num = (v, d) => Number.isFinite(v) ? v : d
+  if (!k || typeof k !== 'object' || !SWIM_STEPS.includes(k.step)) return fresh
+  return { begun: !!k.begun, step: k.step, laps: num(k.laps, 0), dives: num(k.dives, 0), cleared: Array.isArray(k.cleared) ? [...new Set(k.cleared)].filter(id => gameOf(id)) : [], games: k.games && typeof k.games === 'object' ? k.games : {}, tint: [0, 1, 2].includes(k.tint) ? k.tint : null, who: num(k.who, 0), out: !!k.out }
 }
 
 // dt seconds at home: the mails that came meanwhile
 export function tickStory(S, dt) {
   S.t += dt
+  // (the way to the simhall is known once one is to go there)
+  if (MISSIONS.simmaren.when(S) && !S.open.includes('borga')) S.open.push('borga')
   const came = MAILS.filter(m => !S.mails[m.id] && m.when(S))
   for (const m of came) S.mails[m.id] = { read: false }
   return came
@@ -84,4 +97,4 @@ export const inbox = S => MAILS.filter(m => S.mails[m.id]).reverse()
 export const unread = S => inbox(S).filter(m => !S.mails[m.id].read).length
 export function readMail(S, id) { if (!S.mails[id] || S.mails[id].read) return false; S.mails[id].read = true; return true }
 // the missions given so far: { id, state: 'new' | 'begun' | 'done', ... }
-export const missionsOf = S => inbox(S).filter(m => m.mission).map(({ mission: id }) => ({ id, ...MISSIONS[id], state: S.missions[id].done ? 'done' : S.missions[id].begun ? 'begun' : 'new' }))
+export const missionsOf = S => [...Object.keys(MISSIONS).filter(id => MISSIONS[id].when?.(S)), ...inbox(S).filter(m => m.mission).map(m => m.mission)].map(id => ({ id, ...MISSIONS[id], state: S.missions[id].done ? 'done' : S.missions[id].begun ? 'begun' : 'new' }))

@@ -3,7 +3,7 @@
 
 // box: where the frame goes; S: the story; at: where one comes out ('hem', 'hal'); progress(0..1); tell(message)
 export function openOuting({ box, S, at, dev, progress, tell }) {
-  const el = document.createElement('iframe'), q = new URLSearchParams({ story: 'ute', tod: S.tod, at, seen: +S.missions.naste.seen, job: +!!S.mails.naste })
+  const el = document.createElement('iframe'), q = new URLSearchParams({ story: 'ute', tod: S.tod, at, seen: +S.missions.naste.seen, job: +(!!S.mails.naste && !S.missions.simmaren.out), swim: +S.missions.simmaren.out })
   if (dev) q.set('dev', '')
   el.src = `index.html?${q}`; el.title = 'Ute i Tjusterby'; el.allow = 'autoplay; fullscreen'
   return new Promise((done, fail) => {

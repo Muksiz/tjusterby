@@ -198,6 +198,19 @@ const FX = {
   shutter() { const t = now(); noise({ f: 3400, q: 1.5, d: .03, vol: .22, t }); noise({ f: 1900, q: 1.5, d: .05, vol: .18, t: t + .09 }) },
   chime() { const t = now(), l = lowpass(1500);[659, 523, 587, 392].forEach((f, i) => tone(f, { type: 'triangle', d: 1.1, vol: .13, t: t + i * .42, out: l })) },
   rise() { const t = now(); noise({ type: 'lowpass', f: 300, to: 900, a: .25, d: .9, vol: .5, t }); for (let i = 0; i < 90; i++) noise({ f: rand(900, 2300), q: 1.2, d: .035, vol: rand(.03, .09), t: t + 1.6 + i * .06 + Math.random() * .05 }) },
+  // ----- Sista simmaren (story/swimgames.js): a note of the scale (0 the lowest), voices of jellyfish, ducks, frogs and a whale -----
+  swimNote(i = 0) { const f = degree(i), t = now(); tone(f, { type: 'triangle', d: .9, vol: .11, t }); tone(f * 2, { d: 1.3, vol: .035, t }) },
+  hum(i = 0) { const f = degree(i) / 2, t = now(), l = lowpass(1200); for (const k of [-6, 6]) tone(f, { type: 'triangle', a: .18, d: 1.5, vol: .09, detune: k, t, out: l }); tone(f * 2, { a: .3, d: 1.5, vol: .03, t }) },
+  choir() { const t = now(), l = lowpass(1500);[0, 2, 4, 7, 9].forEach((k, i) => { for (const q of [-7, 7]) tone(degree(k) / 2, { type: 'triangle', a: .9, d: 4.6, vol: .045, detune: q, t: t + i * .3, out: l }) }) },
+  pling() { const t = now(), l = lowpass(1800); tone(659, { type: 'triangle', d: .7, vol: .08, t, out: l }); tone(523, { type: 'triangle', d: 1, vol: .08, t: t + .26, out: l }) },
+  knock(k = 1) { const t = now(); noise({ type: 'lowpass', f: 700, d: .05, vol: .34 * k, t }); tone(240, { to: 150, d: .07, vol: .16 * k, t }) },
+  quack() { const t = now(), l = lowpass(2100); for (const k of [0, .17]) tone(430, { type: 'sawtooth', to: 260, a: .01, d: .11, vol: .1, t: t + k, out: l }) },
+  croak() { const t = now(), l = lowpass(1300); for (let i = 0; i < 7; i++) tone(rand(170, 200), { type: 'square', d: .025, vol: .06, t: t + i * .035, out: l }) },
+  whale() { const t = now(); tone(92, { to: 210, glide: 1.6, a: .5, d: 2.1, vol: .2, t }); tone(210, { to: 78, glide: 2, a: .4, d: 2.4, vol: .16, t: t + 1.9 }) },
+  sighOut() { noise({ type: 'lowpass', f: 900, to: 260, a: .7, d: 2.6, vol: .16 }) },
+  sighIn() { noise({ type: 'lowpass', f: 260, to: 900, a: 2, d: .9, vol: .12 }) },
+  flame() { noise({ f: 1500, to: 500, q: .7, a: .03, d: .5, vol: .16 }) },
+  float() { const t = now(), l = lowpass(1600);[0, 4, 7, 11].forEach((k, i) => tone(degree(k), { a: .4, d: 2.6, vol: .045, t: t + i * .16, out: l })) },
   truckHorn() { const t = now(); for (const f of [185, 233]) tone(f, { type: 'sawtooth', a: .03, d: .7, vol: .05, t }) },
   // the refinery's side missions (story/sideworld.js): paper, a lift, a valve, a pipe to slide on, barrels and cones
   page() { const t = now(); noise({ f: 3200, q: .7, d: .09, vol: .09, t }); noise({ f: 4600, q: .8, d: .12, vol: .07, t: t + .08 }) },
@@ -233,6 +246,8 @@ const FX = {
   tick() { noise({ f: 3900, q: 5, d: .012, vol: .03 }) },
   win() { const t = now();[523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, { type: 'triangle', t: t + i * .14, d: i === 5 ? 1.2 : .25, vol: .12 })) },
 }
+// the i:th note of a calm scale (five to the octave) from C
+const degree = i => 261.6 * 2 ** ((Math.floor(i / 5) * 12 + [0, 2, 4, 7, 9][(i % 5 + 5) % 5]) / 12)
 // n drops falling on water, over a second or so
 function drops(t, n, vol) { for (let i = 0; i < n; i++) { const f = rand(620, 1500); tone(f, { t: t + Math.random() * .12 * n, a: .003, d: .07, vol: vol * rand(.4, 1), to: f * 1.7, glide: .05 }) } }
 export function sfx(name, ...args) { if (ready() && FX[name]) FX[name](...args) }
