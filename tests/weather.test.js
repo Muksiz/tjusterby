@@ -2,7 +2,7 @@ import { describe, test, expect } from 'bun:test'
 import { Mesh, PerspectiveCamera, Scene, Vector3 } from 'three/webgpu'
 import { CYCLE, stepTod } from '../src/world/daytime.js'
 import { rng } from '../src/world/geo.js'
-import { WEATHER_MODES, nextWeather, createWeather, mistBanks } from '../src/world/weather.js'
+import { WEATHER_MODES, nextWeather, createWeather, mistBanks, MIST_DRIFT } from '../src/world/weather.js'
 import { buildWinter } from '../src/world/winter.js'
 import { standardMat } from '../src/world/material.js'
 import { rainField, mistField } from '../src/world/precipitation.js'
@@ -94,6 +94,21 @@ test('mist is local to low ground, repeatable within a morning and moves between
   expect(Math.min(size.x, size.y, size.z)).toBeGreaterThan(0)
   fog.update(1, .5, true)
   expect(fog.mesh.geometry.instanceCount).toBeLessThan(banks.length)
+})
+
+test('the mist keeps off the places it is told to, and the rest of it stays as it was', () => {
+  const flat = () => 2, all = mistBanks(rect, flat, 1)
+  const hit = all[Math.floor(all.length / 2)], clear = [{ x: hit.x, z: hit.z, r: 30 }]
+  const banks = mistBanks(rect, flat, 1, clear)
+  expect(banks.length).toBeLessThan(all.length)
+  expect(banks.length).toBeGreaterThan(all.length / 2)
+  expect(all).toEqual(expect.arrayContaining(banks))
+  // (how thick a wisp is over a point, as precipitation.js draws it, wherever the breeze has it)
+  const thick = (b, x, z) => Math.max(0, 1 - ((x - b.x) / (b.width / 2)) ** 2 - ((z - b.z) / (b.height * 2)) ** 2) ** 4
+  for (const b of banks) for (const k of [-1, 0, 1]) for (let i = 0; i < 24; i++) {
+    const a = i / 24 * Math.PI * 2, moved = { ...b, x: b.x + k * MIST_DRIFT[0], z: b.z + k * MIST_DRIFT[1] }
+    expect(thick(moved, hit.x + Math.cos(a) * 30, hit.z + Math.sin(a) * 30)).toBeLessThan(.02)
+  }
 })
 
 test('drops follow the surface and replant only on landing', () => {

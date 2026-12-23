@@ -81,7 +81,10 @@ export function createWeather(random = Math.random) {
 
 // Low pockets of mist. Each bank starts in a hollow, off high, steep ground.
 // Seeded separately, so a change of board or quality can't change the forecast.
-export function mistBanks(rect, height, morning) {
+// clear: circles { x, z, r } no wisp reaches into (the game's places: their big flat walls and roofs would cut a hard
+// edge through it)
+export const MIST_DRIFT = [6, 1.7] // (how far the breeze carries a wisp, along x and z)
+export function mistBanks(rect, height, morning, clear = []) {
   const rand = rng(95531 + morning * 1777), banks = []
   for (let i = 0; i < 360; i++) {
     const x = rand.range(rect.x0 + 80, rect.x1 - 80), z = rand.range(rect.z0 + 80, rect.z1 - 80)
@@ -90,8 +93,11 @@ export function mistBanks(rect, height, morning) {
     const width = rand.range(85, 235)
     for (let j = 0; j < 5; j++) {
       const px = x + rand.range(-.4, .4) * width, pz = z + rand.range(-39, 39)
-      banks.push({ x: px, z: pz, y: clamp(height(px, pz), 0, y + 1.5) + rand.range(.8, 3),
-        width: width * rand.range(.65, 1.3), height: rand.range(9, 18) })
+      const b = { x: px, z: pz, y: clamp(height(px, pz), 0, y + 1.5) + rand.range(.8, 3),
+        width: width * rand.range(.65, 1.3), height: rand.range(9, 18) }
+      // (its footprint, as precipitation.js draws it: width / 2 along x, height * 2 along z)
+      const rx = b.width / 2 + MIST_DRIFT[0], rz = b.height * 2 + MIST_DRIFT[1]
+      if (!clear.some(c => ((px - c.x) / (rx + c.r)) ** 2 + ((pz - c.z) / (rz + c.r)) ** 2 < 1)) banks.push(b)
     }
   }
   return banks

@@ -2,6 +2,7 @@ import './canvas-stub.js'
 import { describe, test, expect } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { excavator, excavatorStatic, excavatorLoader, armIK, BOOM, STICK, BUCKET } from '../src/assets/vehicles/excavator.js'
+import { MAT, NIGHT_MATS } from '../src/world/kit.js'
 import { JOINTS } from '../src/assets/vehicles/excavator-joints.js'
 
 const deg = Math.PI / 180
@@ -65,8 +66,16 @@ describe('the excavator (excavator.js)', () => {
     const b = new THREE.Box3().setFromObject(excavatorStatic())
     expect(b.min.y).toBeGreaterThan(-.05)
   })
-  test('the baked one is three meshes; the working one reaches out and tips its bucket', () => {
-    expect(excavatorStatic(.2, .8, 1).children.length).toBeLessThanOrEqual(3)
+  test('it has no headlights: no beam, no glare, and nothing on it that lights up white at night', () => {
+    const lit = NIGHT_MATS.map(q => q[0]).filter(m => m !== MAT.red)
+    for (const g of [excavator(), excavatorStatic(), excavatorLoader(1).g]) g.traverse(o => {
+      expect(o.isSprite).toBeFalsy()
+      expect(o.userData.beam).toBeUndefined()
+      if (o.isMesh) { expect(lit.includes(o.material)).toBe(false); expect(o.material.blending).not.toBe(THREE.AdditiveBlending) }
+    })
+  })
+  test('the baked one is two meshes; the working one reaches out and tips its bucket', () => {
+    expect(excavatorStatic(.2, .8, 1).children.length).toBeLessThanOrEqual(2)
     const ld = excavatorLoader(1), lip = new THREE.Vector3(), ud = ld.upper.parent.parent.userData
     ld.reach(0, 6, 1, .3); ld.g.updateMatrixWorld(true); ld.lip(lip)
     expect(lip.x).toBeGreaterThan(5)
@@ -77,13 +86,13 @@ describe('the excavator (excavator.js)', () => {
 })
 
 describe('the loader at work (sites.js loaderArm)', () => {
-  test('runs frame after frame, waiting at its heap and filling a truck, by day and at night', async () => {
+  test('runs frame after frame, waiting at its heap and filling a truck', async () => {
     const { loaderArm } = await import('../src/world/sites.js')
     const ld = excavatorLoader(.7), root = new THREE.Group(); root.add(ld.g)
     const truck = new THREE.Group(), load = new THREE.Mesh(new THREE.BoxGeometry(3, .5, 1.6)); load.position.set(0, 1.8, 0); truck.add(load); truck.userData.load = load
     truck.position.set(5.5, 0, 1); root.add(truck); root.updateMatrixWorld(true)
     const arm = loaderArm(ld, [6.5, .5]), emit = { burst() {} }
-    for (let i = 0; i <= 60; i++) arm(.1, i < 10 ? null : { obj: truck, f: (i - 10) / 50 }, emit, true, i % 2)
+    for (let i = 0; i <= 60; i++) arm(.1, i < 10 ? null : { obj: truck, f: (i - 10) / 50 }, emit, true)
     expect(Number.isFinite(ld.upper.rotation.y)).toBe(true)
   })
 })
