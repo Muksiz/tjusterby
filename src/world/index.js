@@ -1860,7 +1860,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const fade = document.createElement('div')
   fade.className = 'mapfade'
   fade.innerHTML = '<p class="entrysay" role="status"></p>'
-  // (painted scenes behind its text, on the way to a place, a board or, null, out on the map: src/entry.js)
+  // (painted scenes, on the way to a place, a board or, null, out on the map: src/entry.js)
   const say = t => { fade.lastChild.textContent = t }
   const veilUp = to => { const shown = showScenes(fade, to); fade.classList.add('on'); return shown }
   const veilDown = () => { fade.classList.remove('on'); dropScenes(fade) }
