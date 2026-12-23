@@ -5,7 +5,7 @@ import * as THREE from 'three/webgpu'
 import { MapControls } from 'three/addons/controls/MapControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { createWorldRenderer } from './material.js'
-import { createBudget } from './budget.js'
+import { RES_STEPS, createBudget, mapSteps } from './budget.js'
 import { walkMatrices, markCasters, CASTER_LAYER } from './scenewalk.js'
 import { createTripDrive } from './tripdrive.js'
 import { createRest } from './rest.js'
@@ -161,7 +161,8 @@ export async function createWorld(container, hooks, opts = {}) {
   const { renderer, backend } = await createWorldRenderer({ antialias: curQuality === 'high', forceWebGL })
   // the frame budget (budget.js): when the frame rate stays low, the shadow map every second frame, the far cars looking
   // round themselves less often, then fewer pixels; given back when there is room. ?nobudget: none of it
-  const budget = createBudget(), budgetOn = !(typeof location !== 'undefined' && new URLSearchParams(location.search).has('nobudget'))
+  let budget = createBudget({ steps: mapSteps(curQuality) })
+  const budgetOn = !(typeof location !== 'undefined' && new URLSearchParams(location.search).has('nobudget'))
   // (in a first-person place, fpplaces.js, a budget of its own, new each time: it starts from all of it, whatever the map
   // had come down to, and the map's is kept for the way back)
   let placeBudget = null
@@ -1985,7 +1986,7 @@ export async function createWorld(container, hooks, opts = {}) {
     },
     async prepare(p) {
       // (a budget of its own, all of it to start with, and the place's lens)
-      placeBudget = createBudget(); placeRes = 1
+      placeBudget = createBudget({ steps: RES_STEPS }); placeRes = 1
       p.setBudget?.(placeBudget.settings)
       camera.fov = p.fov ?? 60
       renderer.setPixelRatio(pixelRatio())
@@ -2430,7 +2431,10 @@ export async function createWorld(container, hooks, opts = {}) {
     backend,
     setQuality(q) {
       const low = q === 'low'
+      // (each quality has steps of its own: it starts again from all of it)
+      if (low !== (curQuality === 'low')) budget = createBudget({ steps: mapSteps(q) })
       curQuality = low ? 'low' : 'high'
+      applyBudget()
       renderer.setPixelRatio(pixelRatio())
       resize()
       const shadowOn = !low
