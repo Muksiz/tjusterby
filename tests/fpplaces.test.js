@@ -86,12 +86,12 @@ describe('the switch between the map and a place (fpplaces.js)', () => {
     expect(state.map).toBe(false)
   })
 
-  test('the veil is told where the player is going, for its scene: into a place, or out of one', async () => {
+  test('the veil is told where the player is going, for its scenes: into a place, or out to the map', async () => {
     const told = [], none = () => {}
     const sw = createPlaceSwitch({ a: fakePlace('a') }, { cover: async (...a) => { told.push(a) }, uncover: none, mapOff: none, build: () => ({ dispose: none }), prepare: none, show: none, hide: none, mapOn: none, settle: none })
     await sw.enter('a')
     await sw.leave(true)
-    expect(told).toEqual([['in a', 'a'], ['out a', null, 'a']])
+    expect(told).toEqual([['in a', 'a'], ['out a', null]])
   })
 
   test('the same place asked for twice is built once', async () => {

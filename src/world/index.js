@@ -124,7 +124,7 @@ import { createNightEvents } from './nightevents.js'
 import { homeView, followNext, boughtToFollow, nearestIndex, followDirIndex, followStep, dragLetsGo, CLICK_SLIP, ARROW_DIRS, groundCamera, steadyZoom, CAM_CLEARANCE, snapShadow, heldPose } from './camera.js'
 import { buildTable } from './table.js'
 import { buildBales } from './towns.js'
-import { showScene, dropScene, sceneInto, sceneOutOf } from '../entry.js'
+import { showScenes, dropScenes } from '../entry.js'
 import { buildTabletop } from './tabletop.js'
 import { buildWatcher } from './watcher.js'
 import { hindharForest, treesIn } from './watch.js'
@@ -1784,10 +1784,10 @@ export async function createWorld(container, hooks, opts = {}) {
   const fade = document.createElement('div')
   fade.className = 'mapfade'
   fade.innerHTML = '<p class="entrysay" role="status"></p>'
-  // (a painted scene behind its text, of where the player is going: src/entry.js)
+  // (painted scenes behind its text, on the way to a place, a board or, null, out on the map: src/entry.js)
   const say = t => { fade.lastChild.textContent = t }
-  const veilUp = scene => { const shown = showScene(fade, scene); fade.classList.add('on'); return shown }
-  const veilDown = () => { fade.classList.remove('on'); dropScene(fade) }
+  const veilUp = to => { const shown = showScenes(fade, to); fade.classList.add('on'); return shown }
+  const veilDown = () => { fade.classList.remove('on'); dropScenes(fade) }
   container.append(fade)
   // Only the board the player is on is kept on the GPU, and on the E18 the one ahead as well (tripdrive.js). Lovisa goes
   // altogether and is built again the next time. The main map keeps its plan, its fleets and its buildings, which the game
@@ -1870,7 +1870,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // the fade's colour over everything at once, clearing again
   function curtain() {
     if (reduce) return
-    say(''); dropScene(fade, true)
+    say(''); dropScenes(fade, true)
     fade.style.transition = 'none'; fade.classList.add('on'); void fade.offsetWidth
     fade.style.transition = ''; fade.classList.remove('on')
   }
@@ -1904,7 +1904,7 @@ export async function createWorld(container, hooks, opts = {}) {
     shift: (dx, dz) => { fp.shift(dx, dz); sun.target.position.x += dx; sun.target.position.z += dz; sun.target.updateMatrixWorld() },
     renew: () => fp.renew(),
     rest: (board, on) => (board === 'lovisa' ? lv?.rest : mainRest)?.set(on),
-    hold(on, to) { if (!on) return veilDown(); say(to === 'lovisa' ? 'Lovisa laddas…' : 'Borgå laddas…'); veilUp(sceneInto(to)) },
+    hold(on, to) { if (!on) return veilDown(); say(to === 'lovisa' ? 'Lovisa laddas…' : 'Borgå laddas…'); veilUp(to) },
     failed() { fp.leave(true); hooks.onTravelError?.(true, true) },
     arrived: to => hooks.onMap?.(to, true),
   })
@@ -1943,9 +1943,9 @@ export async function createWorld(container, hooks, opts = {}) {
     free: (x, z) => treeRoadD(x, z) > 1.99 && green.free(x, z, .5) && canPlant(x, z),
   })
   const fpPlaces = createPlaceSwitch(PLACES, {
-    async cover(text, to, from) {
+    async cover(text, to) {
       say(text)
-      await Promise.all([veilUp(to ? sceneInto(to) : sceneOutOf(from)), !reduce && new Promise(r => setTimeout(r, 450))])
+      await Promise.all([veilUp(to), !reduce && new Promise(r => setTimeout(r, 450))])
     },
     uncover: veilDown,
     async mapOff() {
@@ -2078,7 +2078,7 @@ export async function createWorld(container, hooks, opts = {}) {
     travelling = (async () => {
       say(to === 'lovisa' ? 'Tåget går till Lovisa…' : 'Tåget går till Borgå…')
       if (!now) hooks.onTravel?.(to)
-      const shown = veilUp(sceneInto(to))
+      const shown = veilUp(to)
       if (!now) await Promise.all([shown, !reduce && new Promise(r => setTimeout(r, 450))])
       await (to === 'lovisa' ? loadLovisa(say) : loadMain())
       closeRoads()

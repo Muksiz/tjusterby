@@ -1,62 +1,71 @@
-// Headless tests for the loading screens' scenes (src/entry.js, scripts/entryart.js): run with `bun test`.
+// Headless tests for the loading screens on the way somewhere (src/entry.js, scripts/entryart.js): run with `bun test`.
 import { describe, expect, test } from 'bun:test'
-import { existsSync, readFileSync, statSync } from 'fs'
-import { SIDES, START, sceneInto, sceneOutOf } from '../src/entry.js'
+import { readFileSync, readdirSync, statSync } from 'fs'
+import { ANYWHERE, OWN, scenesTo } from '../src/entry.js'
 import { PLACES } from '../src/world/fpplaces.js'
 import { PLACES as STORY } from '../src/story/places.js'
 import { SCENES } from '../scripts/entryscenes.js'
-import { FIGURES, figureSvg } from '../scripts/entryfigures.js'
 
 const file = f => new URL(`../${f}`, import.meta.url)
-const html = readFileSync(file('index.html'), 'utf8'), css = readFileSync(file('src/entry.css'), 'utf8').replace(/\/\*[^]*?\*\//g, '')
+// (a seeded generator: mulberry32)
+const seeded = a => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }
+const all = [...ANYWHERE, ...Object.values(OWN).flat()]
 
-describe('the scenes', () => {
-  test('each has its picture, small enough to come before the game, and its character', () => {
-    expect(Object.keys(SIDES).sort()).toEqual(Object.keys(SCENES).sort())
-    for (const id in SIDES) {
-      expect(existsSync(file(`public/entry/${id}.webp`))).toBe(true)
-      expect(statSync(file(`public/entry/${id}.webp`)).size).toBeLessThan(260e3)
-      expect(readFileSync(file(`public/entry/${id}-who.svg`), 'utf8')).toBe(figureSvg(SCENES[id].who, SCENES[id].rim))
-    }
+describe('the pictures', () => {
+  test('each scene has one, small enough to come fast, and nothing else is there', () => {
+    expect([...all].sort()).toEqual(Object.keys(SCENES).sort())
+    expect(new Set(all).size).toBe(all.length)
+    expect(readdirSync(file('public/entry')).sort()).toEqual(all.map(s => `${s}.webp`).sort())
+    for (const s of all) expect(statSync(file(`public/entry/${s}.webp`)).size).toBeLessThan(260e3)
   })
-  test('every place, both boards and the way out of each place have one', () => {
-    for (const id of [...Object.keys(PLACES), ...Object.keys(STORY)]) {
-      expect(SIDES[sceneInto(id)]).toBeDefined()
-      expect(sceneInto(id)).not.toBe(START[0]) // (the one for a place without its own)
-    }
-    for (const id in PLACES) expect(START).toContain(sceneOutOf(id))
-    expect(sceneInto('lovisa')).toBe('lovisa')
-    expect(START).toContain(sceneInto('main'))
+  test('both cars and every season are among those shown on any way', () => {
+    const cars = new Set(ANYWHERE.map(s => SCENES[s].car?.kind)), look = ANYWHERE.map(s => SCENES[s].look.join(' '))
+    expect(cars.has('m5') && cars.has('supra')).toBe(true)
+    for (const season of ['spring', 'summer', 'autumn', 'winter']) expect(look.some(l => l.includes(`--season ${season}`))).toBe(true)
   })
-  test('Lovisa is not fetched at the start', () => {
-    expect(START).not.toContain('lovisa')
-    expect(html).not.toMatch(/entry\/lovisa|'lovisa'/)
+  test('the house and every level have a scene of their own', () => {
+    for (const id of [...Object.keys(PLACES), ...Object.keys(STORY)]) expect(OWN[id].length).toBeGreaterThan(0)
+  })
+  test('the game itself starts with its compass, not with these', () => {
+    const html = readFileSync(file('index.html'), 'utf8')
+    expect(html).toContain('class="compass"')
+    expect(html).not.toContain('entry/')
   })
 })
 
-describe('the start', () => {
-  test('the page has the same scenes as the game, with the same sides', () => {
-    const [, list] = html.match(/const scenes = (\[\[.*\]\])/)
-    expect(JSON.parse(list.replaceAll("'", '"'))).toEqual(START.map(id => [id, SIDES[id]]))
-    expect(html.indexOf('const scenes')).toBeLessThan(html.indexOf('src="/src/main.js"'))
+describe('the scenes on the way', () => {
+  const ways = [null, 'main', ...Object.keys(OWN)]
+  test('come one after the other, none twice', () => {
+    const rnd = seeded(1)
+    for (const to of ways) for (let i = 0; i < 200; i++) {
+      const s = scenesTo(to, rnd, [])
+      expect(s).toHaveLength(4)
+      expect(new Set(s).size).toBe(4)
+      for (const id of s) expect(SCENES[id]).toBeDefined()
+    }
   })
-  test('each scene has an equal share of the round, one after the other', () => {
-    const [round, step] = css.match(/animation:entryslide (\d+)s linear calc\(var\(--i\) \* (\d+)s\) infinite/).slice(1).map(Number)
-    expect(round).toBe(step * START.length)
-    // (it starts to go as the next one comes)
-    expect(css).toMatch(new RegExp(`@keyframes entryslide\\{0%\\{opacity:0\\}[^}]*\\}${100 / START.length}%\\{opacity:1\\}`))
+  test("another place's own never shows, nor Lovisa on any other way: its picture is not fetched", () => {
+    const rnd = seeded(2)
+    for (const to of ways) for (let i = 0; i < 200; i++) for (const id of scenesTo(to, rnd, [])) expect([...ANYWHERE, ...(OWN[to] ?? [])]).toContain(id)
   })
-  test('only moves what the compositor can while the map blocks the page', () => {
-    const frames = [...css.matchAll(/@keyframes \w+\{((?:[^{}]*\{[^}]*\})+)\}/g)]
-    expect(frames).toHaveLength(5)
-    for (const [, body] of frames) for (const [, prop] of body.matchAll(/[{;]([a-z-]+):/g)) expect(['transform', 'opacity']).toContain(prop)
+  test("the place's own comes first now and then, the cars and seasons the other times", () => {
+    const rnd = seeded(3), first = Array.from({ length: 1000 }, () => scenesTo('simhall', rnd, [])[0]), own = first.filter(s => s === 'simhall').length
+    expect(own).toBeGreaterThan(300); expect(own).toBeLessThan(500)
   })
-  test('stands still on the first scene for those who want less motion', () => {
-    const still = css.slice(css.indexOf('prefers-reduced-motion'))
-    expect(still).toMatch(/\.slide:first-child\{opacity:1\}/)
+  test('the last ones shown wait their turn', () => {
+    const rnd = seeded(4), seen = ANYWHERE.slice(0, 8)
+    for (let i = 0; i < 300; i++) for (const id of scenesTo(null, rnd, seen)) expect(seen).not.toContain(id)
+    // (the only one of its own not twice in a row)
+    for (let i = 0; i < 300; i++) expect(scenesTo('emsalo', rnd, ['emsalo'])).not.toContain('emsalo')
+    // (all of them seen: still four)
+    expect(new Set(scenesTo(null, rnd, ANYWHERE)).size).toBe(4)
   })
 })
 
-test('the characters are drawn without a broken number', () => {
-  for (const name in FIGURES) expect(figureSvg(name, '#ffffff')).not.toMatch(/NaN|undefined|Infinity/)
+test('only moves what the compositor can while the build blocks the page, and stands still for those who want less motion', () => {
+  const css = readFileSync(file('src/entry.css'), 'utf8')
+  const frames = [...css.matchAll(/@keyframes \w+\{((?:[^{}]*\{[^}]*\})+)\}/g)]
+  expect(frames).toHaveLength(2)
+  for (const [, body] of frames) for (const [, prop] of body.matchAll(/[{;]([a-z-]+):/g)) expect(['transform', 'opacity']).toContain(prop)
+  expect(css.slice(css.indexOf('prefers-reduced-motion'))).toContain('animation:none')
 })

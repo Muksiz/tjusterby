@@ -1,48 +1,72 @@
-// The loading screens, after Grand Theft Auto's "entry screens": a painted scene from the game with a character in front
-// of it, each drifting its own way. While the game starts, the START scenes follow each other (index.html shows them
-// before any script of the game is here); on the way to a place, Lovisa or a mission there is one, of where one is going.
-// The pictures are public/entry/<scene>.webp and <scene>-who.svg, made by scripts/entryart.js. A character is any picture
-// on a transparent ground, 7:10 and cut at the bottom, so one of the game's own people can take a silhouette's place.
+// The loading screens on the way somewhere, after Grand Theft Auto's "entry screens": painted scenes from the game, one
+// after the other, each sliding slowly by. Shown over the map's fade (world/index.js: in and out of the house and the
+// levels, and to Lovisa and back) and the story's veil. The game's own start keeps its compass (loader.js). The pictures
+// are public/entry/<scene>.webp, made by scripts/entryart.js.
 
-// where each scene's character stands
-export const SIDES = {
-  marknad: 'right', station: 'right', aker: 'left', skog: 'left', skoldvik: 'right',
-  lovisa: 'right', hem: 'right', simhall: 'left', raffinaderi: 'right', emsalo: 'right', datacenter: 'left',
+// the cars one can drive, and the map in all seasons: shown on the way to anywhere
+export const ANYWHERE = [
+  'm5-borga', 'm5-host', 'm5-vinter', 'supra-e18', 'supra-vinter', 'supra-var',
+  'marknad', 'station', 'aker', 'skog', 'skoldvik', 'borga-vinter', 'tjusterby-host', 'aker-var', 'skoldvik-vinter',
+]
+// a place's own (the ids of fpplaces.js and the story's places.js, and the boards'): only on the way there
+export const OWN = {
+  home: ['hem', 'hem-vinter'], simhall: ['simhall'], raffinaderi: ['raffinaderi', 'raffinaderi-topp'], emsalo: ['emsalo'], datacenter: ['datacenter'],
+  lovisa: ['lovisa'],
 }
-export const START = ['marknad', 'station', 'aker', 'skog', 'skoldvik']
 
-// the scene on the way into a place (the ids of fpplaces.js and the story's places.js) or to a board, and out of a place
-const INTO = { home: 'hem', simhall: 'simhall', raffinaderi: 'raffinaderi', emsalo: 'emsalo', datacenter: 'datacenter', lovisa: 'lovisa', main: 'station' }
-const OUT_OF = { home: 'aker', simhall: 'marknad', raffinaderi: 'skoldvik' }
-export const sceneInto = id => INTO[id] ?? START[0]
-export const sceneOutOf = id => OUT_OF[id] ?? START[0]
+// How often the first scene is one of the place's own; how many scenes a wait has at most, and for how long each is alone
+const OWN_FIRST = .4, SCENES = 4, EACH_MS = 7000
+// (the last ones shown, which wait their turn before they come back)
+const recent = [], REMEMBER = 8
+
+// The scenes on the way to a place (its id, or null: out on the map), in the order they come
+export function scenesTo(to, rnd = Math.random, seen = recent) {
+  const draw = (from, not) => {
+    const fresh = from.filter(s => !not.includes(s) && !seen.includes(s)), left = fresh.length ? fresh : from.filter(s => !not.includes(s))
+    return left[Math.floor(rnd() * left.length)]
+  }
+  const own = (OWN[to] ?? []).filter(s => s !== seen.at(-1)), out = []
+  if (own.length && rnd() < OWN_FIRST) out.push(draw(own, out))
+  while (out.length < SCENES) out.push(draw(ANYWHERE, out))
+  return out
+}
+function remember(scene) {
+  recent.push(scene)
+  if (recent.length > REMEMBER) recent.shift()
+}
 
 const WAIT_MS = 1200, FADE_MS = 600
 const timers = new WeakMap()
 
-// The scene behind the text in box (the map's fade, the story's veil). Done when its pictures can be drawn, or after
-// WAIT_MS: what is loaded next may hold up the page, and the drift goes on without it only once they are there.
-export function showScene(box, id, base = import.meta.env.BASE_URL) {
+// The scenes behind the text in box, on the way to a place. Done when the first can be drawn, or after WAIT_MS: what is
+// loaded next may hold up the page. The next one is laid over it, clear until its time, once it is here and not before,
+// so a page that is held up keeps the picture it has.
+export function showScenes(box, to, base = import.meta.env.BASE_URL) {
   clearTimeout(timers.get(box))
-  let entry = box.querySelector(':scope > .entry')
-  if (entry?.dataset.scene === id) return entry.shown
-  entry?.remove()
-  entry = Object.assign(document.createElement('div'), { className: 'entry one' })
-  entry.dataset.scene = id
+  const up = box.querySelector(':scope > .entry')
+  // (asked for again on the same way: the ones up go on)
+  if (up?.way === (to ?? '') && !up.going) return up.shown
+  up?.remove()
+  const entry = Object.assign(document.createElement('div'), { className: 'entry', way: to ?? '', going: false }), t0 = performance.now()
   entry.setAttribute('aria-hidden', 'true')
-  const slide = Object.assign(document.createElement('div'), { className: `slide ${SIDES[id]}` })
-  const pictures = [['place', '.webp'], ['who', '-who.svg']].map(([className, end]) => Object.assign(new Image(), { className, alt: '', src: `${base}entry/${id}${end}` }))
-  slide.append(...pictures); entry.append(slide); box.prepend(entry)
-  // (a picture that doesn't come leaves the plain dark ground)
-  entry.shown = Promise.race([
-    Promise.all(pictures.map(p => p.decode().then(() => p.classList.add('in'), () => {}))),
-    new Promise(r => setTimeout(r, WAIT_MS)),
-  ])
-  return entry.shown
+  box.prepend(entry)
+  const add = async (scene, i) => {
+    const img = Object.assign(new Image(), { alt: '', src: `${base}entry/${scene}.webp` })
+    try { await img.decode() } catch { return } // (a picture that doesn't come is passed over)
+    if (!entry.isConnected) return
+    img.className = i % 2 ? 'back' : ''
+    img.style.setProperty('--wait', `${Math.max(0, i * EACH_MS - (performance.now() - t0))}ms`)
+    entry.append(img)
+    remember(scene)
+  }
+  const [first, ...rest] = scenesTo(to), shown = add(first, 0)
+  shown.then(async () => { for (const [i, scene] of rest.entries()) { if (!entry.isConnected) return; await add(scene, i + 1) } })
+  return entry.shown = Promise.race([shown, new Promise(r => setTimeout(r, WAIT_MS))])
 }
-// gone once the fade over it is: at rest nothing of it is drawn or kept. now: at once
-export function dropScene(box, now = false) {
+// gone once the fade over them is: at rest nothing of them is drawn or kept. now: at once
+export function dropScenes(box, now = false) {
   clearTimeout(timers.get(box))
-  const drop = () => box.querySelector(':scope > .entry')?.remove()
+  const entry = box.querySelector(':scope > .entry'), drop = () => entry?.remove()
+  if (entry) entry.going = true
   if (now) drop(); else timers.set(box, setTimeout(drop, FADE_MS))
 }

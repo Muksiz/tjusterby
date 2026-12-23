@@ -33,7 +33,7 @@ const R = +opt('r', 30), tilt = +opt('tilt', 0), out = opt('out', 'shots'), port
   await p.goto(`http://localhost:${port}/?dev`)
   await p.waitForFunction(() => window.__world?.shotAt && document.querySelector('#loader')?.hidden, null, { timeout: 240000 })
   // (the map only: every panel, chip and label hidden)
-  await p.addStyleTag({ content: 'body>*:not(main):not(#shotov),main>*:not(.mapbox),.mapbox>*:not(canvas){display:none!important}' })
+  await p.addStyleTag({ content: 'body>*:not(main):not(#shotov),main>*:not(.mapbox),.mapbox>*:not(canvas:not(.loadbg)){display:none!important}' })
   const place = await p.evaluate(t => {
     const W = __world
     const list = W.junctionList()
@@ -47,7 +47,7 @@ const R = +opt('r', 30), tilt = +opt('tilt', 0), out = opt('out', 'shots'), port
   const drawn0 = await p.evaluate(([x, z, R, tilt]) => { __world.shotAt(x, z, R, tilt * Math.PI / 180); return __world.drawn }, [place.x, place.z, R, tilt])
 
   // wait for two matching frames a second apart (a mean colour difference under 1.5 of 255)
-  const canvas = p.locator('#mapbox > canvas')
+  const canvas = p.locator('#mapbox > canvas:not(.loadbg)')
   const diff = (a, c) => p.evaluate(async ([a, c]) => {
     const px = async s => { const im = new Image(); im.src = 'data:image/png;base64,' + s; await im.decode(); const cv = new OffscreenCanvas(160, 120), g = cv.getContext('2d'); g.drawImage(im, 0, 0, 160, 120); return g.getImageData(0, 0, 160, 120).data }
     const [A, C] = [await px(a), await px(c)]
