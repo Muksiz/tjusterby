@@ -17,7 +17,7 @@ The game is to stop being mainly an idle clicker. The story is built on a page o
 
 ## What exists now
 
-- **The house** as on the main map, on an autumn evening, with a desk by the patio doors. The front door leads out on the map, by foot and by car.
+- **The house** as on the main map, on an autumn evening, with a desk by the patio doors. The art catalogue on the nightstand changes the painting over the bed (shared with Tjusterby Tycoon). The front door leads out on the map, by foot and by car.
 - **The computer.** E sits down; the view glides to the screen, which grows into the window. Three tabs, also on 1, 2 and 3: **Post** (missions come as mail from the editor, with *Gå ut till bilen*), **Karta** and **Tjusterby Tycoon**. A new mail chimes, shows on the screen in the room and pops up over any tab. Esc or *Res dig* gets up. While the Tycoon game has the keyboard, only the buttons change tabs.
 - **The map.** Drag, wheel, pinch, arrows, + and −. Four regions: *Tjusterby och Sköldvik* (open from the start: everything west of Borgå and Emsalö), *Borgå*, *Emsalö* and *Östra skärgården*. *Borgå* opens with the second mission; nothing opens the other two yet.
 - **Tjusterby Tycoon** is the real game, with a save of its own for the story. It keeps earning while other tabs are open or the player walks about the house, and is closed (saved) during a mission.

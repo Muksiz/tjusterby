@@ -12,7 +12,7 @@ import { ambient, setVolume, sfx } from '../sound.js'
 import { RES_STEPS, createBudget } from '../world/budget.js'
 import { EVENING_T, MORNING_T, NIGHT_T } from '../world/daytime.js'
 import { createPlaceSwitch } from '../world/fpplaces.js'
-import { homeArt } from '../world/homeart.js'
+import { PAINTINGS, homeArt } from '../world/homeart.js'
 import { createKeys, keyTyping } from '../world/keys.js'
 import { createWorldRenderer } from '../world/material.js'
 import { createMouseLock } from '../world/mouselock.js'
@@ -33,8 +33,15 @@ const $ = s => document.querySelector(s), params = new URLSearchParams(location.
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
 const read = k => { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } }
 const KEY = SAVE + (DEV ? '-dev' : ''), S = restoreStory(read(KEY)), save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)) } catch { /* private mode, or full */ } }
-// (the graphics, the sound and what hangs over the bed are those chosen in Tjusterby Tycoon)
-const prefs = read('tjusterby-3d-prefs') ?? {}, quality = prefs.quality === 'low' ? 'low' : 'high'
+// (the graphics, the sound and what hangs over the bed are shared with Tjusterby Tycoon)
+const PREFS = 'tjusterby-3d-prefs', prefs = read(PREFS) ?? {}, quality = prefs.quality === 'low' ? 'low' : 'high'
+const artNow = () => homeArt((read(PREFS) ?? prefs).homeArt)
+function saveBedArt(bed) {
+  const cur = read(PREFS) ?? { ...prefs }
+  cur.homeArt = prefs.homeArt = homeArt({ ...cur.homeArt, bed })
+  try { localStorage.setItem(PREFS, JSON.stringify(cur)) } catch { /* private mode, or full */ }
+  return cur.homeArt
+}
 const level = v => (v ?? 100) / 100
 setVolume({ master: level(prefs.vol?.master), sfx: level(prefs.vol?.sfx), amb: level(prefs.vol?.amb) })
 
@@ -69,7 +76,7 @@ const goal = () => {
   $('#way').hidden = !far
   if (far) { $('#wayi').style.rotate = `${out.turn}rad`; text($('#wayt'), out.away < 950 ? `${Math.round(out.away / 10) * 10} m` : `${(out.away / 1000).toFixed(1).replace('.', ',')} km`) }
 }
-function clearHud() { swimHud.show(false); hud(null); $('#line').hidden = $('#note').hidden = $('#goal').hidden = $('#away').hidden = $('#shoot').hidden = $('#bookb').hidden = $('#paper').hidden = $('#book').hidden = $('#meter').hidden = true; onClosed = null; $('#black').style.opacity = 0; zoomed = false; queued.length = 0; clearTimeout(lineFor); clearTimeout(noteFor) }
+function clearHud() { if ($('#artdlg')?.open) $('#artdlg').close(); swimHud.show(false); hud(null); $('#line').hidden = $('#note').hidden = $('#goal').hidden = $('#away').hidden = $('#shoot').hidden = $('#bookb').hidden = $('#paper').hidden = $('#book').hidden = $('#meter').hidden = true; onClosed = null; $('#black').style.opacity = 0; zoomed = false; queued.length = 0; clearTimeout(lineFor); clearTimeout(noteFor) }
 
 // ---------- the renderer ----------
 let renderer, camera, el, lock, budget = null, swim = null, res = 1, clock = 0, last = 0, naste = null, nasteWorld = null, shot = null, settling = null, frames = 0, busy = false, zoomed = false
@@ -89,7 +96,7 @@ const switcher = createPlaceSwitch(PLACES, {
   async build(id) {
     clearHud()
     const make = await PLACES[id].load(), common = { el, keys, lock, renderer, quality, reduce, winter: false, progress: t => text($('#veilt'), t), onState: hud, onSound: (...a) => sfx(...a) }
-    if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: { ...homeArt(prefs.homeArt), prints: [] }, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown }, bag: S.missions.naste.done ? { onTake: takeBag } : null, wardrobe: { robe: S.missions.naste.end === 'kna', onOpen() { if (this.robe) line(['Du', 'Den där är inte min. Den passar precis.'], 7) } }, wake: waking, onExit: () => { S.missions.simmaren.out = false; leaveFor('ute') } })
+    if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: { ...artNow(), prints: [] }, onCatalog: openCatalog, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown }, bag: S.missions.naste.done ? { onTake: takeBag } : null, wardrobe: { robe: S.missions.naste.end === 'kna', onOpen() { if (this.robe) line(['Du', 'Den där är inte min. Den passar precis.'], 7) } }, wake: waking, onExit: () => { S.missions.simmaren.out = false; leaveFor('ute') } })
     if (id === 'ute') { film = false; out = null; await pc.turnOff(); pc.unload(); save(); return make({ box: $('#view'), S, at: outAt, dev: DEV, progress: p => text($('#veilt'), `${PLACES.ute.entering} ${Math.round(p * 100)} %`), tell: heardOutside }) }
     if (id === 'emsalo') return make({ ...common, skyMaps: skyMaps(), onExit: goHome })
     if (id === 'datacenter') return make({ ...common, onExit: goHome, onNote: note })
@@ -135,7 +142,7 @@ async function go(to) {
   busy = false
 }
 function sitDown(rect) { keys.clear(); lock.want(false); hud(null); pc.turnOn(rect) }
-async function standUp() { if (!pc.open) return; const p = pc.turnOff(); switcher.place?.refreshScreen?.(); lock.want(true); await p; switcher.place?.standUp() }
+async function standUp() { if (!pc.open) return; const p = pc.turnOff(); switcher.place?.refreshScreen?.(); switcher.place?.setArt?.({ ...artNow(), prints: [] }); lock.want(true); await p; switcher.place?.standUp() }
 // out on the map: before the house, or outside the hole in the refinery's fence
 let outAt = 'hem'
 function leaveFor(to, at = 'hem') { outAt = at; return go(to) }
@@ -203,6 +210,25 @@ $('#prompt').addEventListener('click', e => { e.currentTarget.blur(); switcher.p
 for (const id of ['#note', '#paper']) $(id).addEventListener('click', closeNote)
 $('#bookb').addEventListener('click', e => { e.currentTarget.blur(); book() })
 
+// The art catalogue by the bed at home (world/homeart.js): the painting over the bed (the desk stands in front of the
+// opposite wall here, so the smaller prints are kept in prefs without hanging)
+function openCatalog() {
+  keys.clear(); lock.want(false)
+  const dlg = $('#artdlg'), base = import.meta.env.BASE_URL
+  if (!$('#artbed').childElementCount) {
+    $('#artbed').innerHTML = PAINTINGS.map(p => `<label class="artpick"><input type="radio" name="artbed" value="${p.id}"><img src="${base}${p.small}" alt="" loading="lazy" style="aspect-ratio:${p.aspect.toFixed(3)}"><span>${p.title}</span></label>`).join('')
+  }
+  const bed = artNow().bed
+  for (const i of dlg.querySelectorAll('input')) i.checked = i.value === bed
+  if (!dlg.open) dlg.showModal()
+}
+$('#artdlg').addEventListener('change', e => {
+  const art = saveBedArt(e.target.value)
+  switcher.place?.setArt?.({ ...art, prints: [] })
+})
+$('#artdlg').addEventListener('close', () => { if (switcher.id === 'home' && !pc.open && !busy) lock.want(true) })
+$('#artdlg').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.close() })
+
 // ---------- a frame ----------
 function frame(now) {
   requestAnimationFrame(frame)
@@ -252,7 +278,7 @@ document.addEventListener('visibilitychange', () => { tick = last = performance.
 const typing = e => keyTyping(e, document.activeElement, !!document.activeElement?.matches?.(':focus-visible'))
 addEventListener('keydown', e => {
   const p = switcher.place
-  if (!p || p.frame || pc.open || busy) return
+  if (!p || p.frame || pc.open || busy || $('#artdlg').open) return
   if (e.code === 'KeyP' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) shoot(); return }
   if (e.code === 'KeyE' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat && !closeNote() && !swimHud.asking) p.interact(); return }
   if (e.code === 'KeyZ' && switcher.id === 'raffinaderi' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { zoomed = true; return }
