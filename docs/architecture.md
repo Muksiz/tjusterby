@@ -280,6 +280,10 @@ The map's roads come with the heights of the ground they were drawn on, so a roa
   deck runs into, another abutment stands on the far side (`abutmentPast`, K108). A railway over the deck is not in the way.
 - **A paved road that ends in dirt roads** has its white edge lines carried round the junction's corners, up to the dirt
   (`drawNode`'s `ending`, K119).
+- **Kinks eased (`roadkinks.js`):** a road whose middle turns tighter than about half its width had its inner side line
+  cross itself (Kulloviksvägen, Emsalövägen's bridge). `easeKinks` smooths just those stretches at load, after
+  `clearOfMotorway` and again after `lateRoads` (`index.js`, `tests/mainmap.js`), and `followRoads` leads the small
+  roads that ended there on to the road. The motorway, ramps and the player's own roads are left alone.
 - **Kept clear of the motorway (`roadclear.js`):** run after `tuneNet` (`index.js`, `tests/mainmap.js`).
   `reroute` replaces stretches of the import that wind round for nothing with one curve (`REROUTES`: Karleby gårds
   väg's loop under the E18 at K100); `strandedLanes` are the lanes left without a road by it, left out, and the houses at

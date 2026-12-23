@@ -27,6 +27,7 @@ import { levelJunctions } from '../src/world/junctiongrade.js'
 import { tuneNet, movedPlaces } from '../src/world/junctiontune.js'
 import { editNet, editHouses, editLanes, lateRoads } from '../src/world/mapedit.js'
 import { clearOfMotorway, reroute, strandedLanes } from '../src/world/roadclear.js'
+import { easeKinks, followRoads } from '../src/world/roadkinks.js'
 import { levelPads, padsOf } from '../src/world/level.js'
 import { homesteadPads } from '../src/world/homestead.js'
 import { playerHomePads, withPlayerHomeDrive } from '../src/world/playerhome.js'
@@ -98,6 +99,7 @@ export function buildMain({ actions = [] } = {}) {
   editNet(N, 'main')
   const rerouted = reroute(N)
   clearOfMotorway(N)
+  const eased = easeKinks(N)
   // (as index.js: the streets across the airport's plot and in the flood's way marked, the fleets' routes keep off them)
   const hamC = oldAt(...HAMMARS), oldK = Math.hypot(oldAt(100, 0)[0] - oldAt(0, 0)[0], oldAt(100, 0)[1] - oldAt(0, 0)[1]) / 100
   const cuts = [cutOut(N, s => s.pts.some(p => onPlot(p[0], p[1], 6)), 'flygplatsen'), cutOut(N, sinks(hamC, 58 * oldK), 'under vattnet')]
@@ -117,6 +119,7 @@ export function buildMain({ actions = [] } = {}) {
   const env = { ground: natural, water, waterY: () => 0 }
   // (as index.js: the map editor's roads taken away and built)
   lateRoads(N, 'main', undefined, env)
+  eased.push(...easeKinks(N))
   keepWhole(N)
   const wholeNet = actions.length ? streetNet(N) : null, wholeWeight = wholeNet ? smallStreets(wholeNet.roads, N) : null
   // (as index.js: the streets across the airport's plot and in the flood's way marked, the fleets' routes keep off them)
@@ -137,6 +140,7 @@ export function buildMain({ actions = [] } = {}) {
   const cutIds = new Set(L.roads.filter(r => cutNames.has(r.name)).map(r => r.id))
   const allLanes = laneList(file(meta.lanes, f => JSON.parse(readFileSync(f, 'utf8'))))
   editLanes(allLanes, 'main')
+  followRoads(allLanes, eased)
   const stranded = strandedLanes(allLanes, rerouted)
   const lanes = allLanes.filter(l => !stranded.includes(l))
   L.laneD = laneIndex(withPlayerHomeDrive(clipLanes(oldTownLanes(lanes, CATHEDRAL_HILL)), N)).dist
