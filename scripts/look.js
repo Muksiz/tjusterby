@@ -156,7 +156,7 @@ async function serve() {
       await sleep(200)
     }
     // (the map only: every panel, chip and label hidden)
-    await page.addStyleTag({ content: story ? 'body *:not(#view):not(#view *){visibility:hidden!important}' : 'body>*:not(main),main>*:not(.mapbox),.mapbox>*:not(canvas:not(.loadbg)){display:none!important}' })
+    await page.addStyleTag({ content: story ? 'body *:not(#view):not(#view *){visibility:hidden!important}' : 'body>*:not(main),main>*:not(.mapbox),.mapbox>*:not(canvas){display:none!important}' })
     // (every building bought and full fleets: what debug mode shows, without its marks and panels)
     if (world.built) await page.evaluate(async () => { const { debugFleet } = await import('/src/debug.js'), W = window.__world, sync = W.sync; W.sync = G => sync(debugFleet(G))
       // (the debug switch, left off, makes the game draw its world again)
@@ -191,7 +191,7 @@ async function serve() {
   }
 
   const drawn = () => page.evaluate(() => ({ n: window.__world.drawn, waiting: window.__world.info.waiting }))
-  const canvas = () => page.locator(STORY.includes(world.in) ? '#view canvas' : '#mapbox > canvas:not(.loadbg)')
+  const canvas = () => page.locator(STORY.includes(world.in) ? '#view canvas' : '#mapbox > canvas')
   // once the ground round the camera is built and two pictures in a row nearly match (the traffic moves a little; water,
   // rain and snow close to the camera more, so after a few tries less will do)
   async function settled(ms) {

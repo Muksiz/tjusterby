@@ -3,7 +3,7 @@ import { junctionEditor, MAP_EDITS } from './junctionedit.js'
 import { lessTaken } from './world/taken.js'
 import TAKEN from './world/taken.json'
 import { mapCheck } from './mapcheck.js'
-import { TIME_MODES, nextMode, SEASONS, nextSeason, winterAt } from './world/daytime.js'
+import { TIME_MODES, nextMode, SEASONS, nextSeason } from './world/daytime.js'
 import { WEATHER_MODES, nextWeather } from './world/weather.js'
 import { sightOf } from './world/sights.js'
 import '@fontsource/rubik/latin-400.css'
@@ -13,6 +13,7 @@ import '@fontsource/rubik/latin-700.css'
 import '@fontsource/rubik/latin-800.css'
 import '@fontsource/rubik/latin-500-italic.css'
 import '@fontsource/alfa-slab-one/latin-400.css'
+import './entry.css'
 import './style.css'
 import {
   BUILD, PROJECTS, POLITICIANS, fresh, restore, tick, click, buy, project, bribe, party, dinner, bonus,
@@ -31,7 +32,7 @@ import { sfx, ambient, setVolume, bedLevels, engineAudio } from './sound.js'
 import { createEngineSound } from './enginesound.js'
 import { radio, radioNews, radioListener, radioPoor, stationName, setStation } from './radio.js'
 import { PAINTINGS, PRINTS, homeArt, togglePrint } from './world/homeart.js'
-import { createLoadState, isMapLoading, previewFrame, paintPreview } from './loader.js'
+import { createLoadState, isMapLoading } from './loader.js'
 
 const $ = s => document.querySelector(s)
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -771,26 +772,7 @@ function renderLoad(snap) {
   if (pct) pct.textContent = `${snap.pct} %`
   const bar = $('#loadbar')
   if (bar) bar.setAttribute('aria-valuenow', String(snap.pct))
-}
-// The map fades in behind the compass as soon as its ground picture is here (src/loader.js), long before the world is.
-// (index.html preloads the picture, and the world reads the same file later.) Without it the loading screen stays plain
-async function showPreview() {
-  const loader = $('#loader'), bg = $('#loadbg'), src = new Image()
-  src.src = import.meta.env.BASE_URL + 'map/main/ground.png'
-  await src.decode()
-  const r = loader.getBoundingClientRect()
-  const f = previewFrame(src.naturalWidth, src.naturalHeight, r.width || innerWidth, r.height || innerHeight)
-  bg.width = f.w; bg.height = f.h
-  const ctx = bg.getContext('2d', { willReadFrequently: true })
-  ctx.imageSmoothingEnabled = false
-  ctx.drawImage(src, f.sx, f.sy, f.sw, f.sh, 0, 0, f.w, f.h)
-  const img = ctx.getImageData(0, 0, f.w, f.h), winter = winterAt(prefs.season, 0)
-  paintPreview(img.data, f, winter, prefs.season === 'autumn', prefs.season === 'spring')
-  ctx.putImageData(img, 0, 0)
-  loader.classList.toggle('winter', winter)
-  loader.classList.add('hasbg')
-  // (two frames, so the fade is under way before the world's work holds up the page: it runs on without it)
-  await nextFrame(); await nextFrame()
+  $('#loadfill').style.transform = `scaleX(${snap.progress})`
 }
 function hideLoader() {
   setLoading(false)
@@ -822,8 +804,8 @@ async function boot() {
     // the world: the real map at about 1:6 (src/world/index.js), in a chunk of its own
     const worldCode = import('./world/index.js')
     worldCode.catch(() => {}) // (reported below, where it is awaited)
-    // (the background first, but never waiting long for it)
-    await Promise.race([showPreview().catch(err => console.warn('loading background:', err)), new Promise(r => setTimeout(r, 1000))])
+    // (two frames, so the scenes are on the move before the world's work holds up the page: they go on without it)
+    await nextFrame(); await nextFrame()
     const { createWorld } = await worldCode
     world = await createWorld($('#mapbox'), {
       tripText,
@@ -887,13 +869,6 @@ async function boot() {
   if (import.meta.env.DEV) { window.__world = world; window.__sound = bedLevels }
   drawWorld()
   renderLoad(loadState.finish())
-  // The whole gyroscope swings flat and points north during the fade, each part from its current angle.
-  if (!reduce) {
-    for (const part of document.querySelectorAll('.gimbal, .dial, .rose, .needle')) {
-      part.animate([{ transform: getComputedStyle(part).transform }, { transform: 'none' }],
-        { duration: 420, easing: 'ease-out', fill: 'forwards' })
-    }
-  }
   booted = true
   // wait two animation frames so initial LOD chunks, forest and shaders have rendered before lifting the veil
   await nextFrame()
@@ -1198,7 +1173,7 @@ $('#rreset').addEventListener('click', () => {
   if (!confirm('Riva allt du byggt och återställa kartans egna vägar? Kartan laddas om.')) return
   S.roads = { ...S.roads }; delete S.roads[roadEd.board]; save()
   renderLoad(loadState.reset('Återställer vägarna'))
-  $('#loader').classList.remove('out', 'err', 'hasbg')
+  $('#loader').classList.remove('out', 'err')
   $('#loader').hidden = false
   location.reload()
 })

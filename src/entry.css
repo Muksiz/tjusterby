@@ -1,0 +1,32 @@
+/* The loading screens' scenes (src/entry.js): a painted place and a character in front of it, sliding slowly past each
+   other. Only transform and opacity move, which the compositor goes on with while the map's build holds up the page. */
+.entry{position:absolute;inset:0;overflow:hidden;background:#0b0c14;pointer-events:none}
+.entry::after{content:"";position:absolute;inset:auto 0 0;height:34%;background:linear-gradient(transparent,rgb(8 8 16 / .82))}
+.slide{--d:1;position:absolute;inset:0;opacity:0;animation:entryslide 40s linear calc(var(--i) * 8s) infinite backwards}
+.slide.left{--d:-1}
+.slide img{position:absolute;display:block;max-width:none;opacity:0;transition:opacity .5s}
+.slide img.in{opacity:1}
+.slide .place{inset:0;width:100%;height:100%;object-fit:cover;animation:entryplace 40s linear calc(var(--i) * 8s) infinite backwards}
+.slide .who{bottom:-4%;height:98%;width:auto;aspect-ratio:7/10;right:5%;animation:entrywho 40s linear calc(var(--i) * 8s) infinite backwards}
+.slide.left .who{right:auto;left:calc(var(--cover,0px) + 5%)}
+/* (five scenes of 8 s: each is on show for its fifth of the 40) */
+@keyframes entryslide{0%{opacity:0}1.6%{opacity:1}20%{opacity:1}21.6%{opacity:0}100%{opacity:0}}
+@keyframes entryplace{0%{transform:scale(1.09) translateX(calc(var(--d) * -2.6%))}21.6%,100%{transform:scale(1.09) translateX(calc(var(--d) * 2.6%))}}
+@keyframes entrywho{0%{transform:translateX(calc(var(--d) * 9%))}21.6%,100%{transform:translateX(calc(var(--d) * -5%))}}
+/* one scene alone: it slides in and slows down, for as long as it takes */
+.entry.one .slide{opacity:1;animation:none}
+.entry.one .place{animation:entryplaceone 16s cubic-bezier(.2,.5,.4,1) both}
+.entry.one .who{animation:entrywhoone 16s cubic-bezier(.12,.6,.3,1) both}
+@keyframes entryplaceone{0%{transform:scale(1.09) translateX(calc(var(--d) * -3.4%))}100%{transform:scale(1.09) translateX(calc(var(--d) * 3.4%))}}
+@keyframes entrywhoone{0%{transform:translateX(calc(var(--d) * 14%))}100%{transform:translateX(calc(var(--d) * -5%))}}
+/* what is loading, over the scene, in the corner */
+.entrysay{position:absolute;right:max(32px,env(safe-area-inset-right));bottom:calc(52px + env(safe-area-inset-bottom));margin:0;color:#fff;font:600 18px/1.3 Rubik,sans-serif;text-align:right;text-shadow:0 1px 3px rgb(0 0 0 / .8)}
+@media(max-aspect-ratio:4/5){
+  .slide .who,.slide.left .who{left:0;right:0;margin-inline:auto;height:min(76%,128vw);bottom:0}
+  .entry::after{height:42%}
+  .entrysay{right:20px;left:20px;text-align:center}
+}
+@media(prefers-reduced-motion:reduce){
+  .slide,.slide *{animation:none!important;transition:none!important}
+  .slide:first-child{opacity:1}
+}

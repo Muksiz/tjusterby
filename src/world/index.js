@@ -124,6 +124,7 @@ import { createNightEvents } from './nightevents.js'
 import { homeView, followNext, boughtToFollow, nearestIndex, followDirIndex, followStep, dragLetsGo, CLICK_SLIP, ARROW_DIRS, groundCamera, steadyZoom, CAM_CLEARANCE, snapShadow, heldPose } from './camera.js'
 import { buildTable } from './table.js'
 import { buildBales } from './towns.js'
+import { showScene, dropScene, sceneInto, sceneOutOf } from '../entry.js'
 import { buildTabletop } from './tabletop.js'
 import { buildWatcher } from './watcher.js'
 import { hindharForest, treesIn } from './watch.js'
@@ -1782,7 +1783,11 @@ export async function createWorld(container, hooks, opts = {}) {
   const views = {}
   const fade = document.createElement('div')
   fade.className = 'mapfade'
-  fade.innerHTML = '<p role="status"></p>'
+  fade.innerHTML = '<p class="entrysay" role="status"></p>'
+  // (a painted scene behind its text, of where the player is going: src/entry.js)
+  const say = t => { fade.lastChild.textContent = t }
+  const veilUp = scene => { const shown = showScene(fade, scene); fade.classList.add('on'); return shown }
+  const veilDown = () => { fade.classList.remove('on'); dropScene(fade) }
   container.append(fade)
   // Only the board the player is on is kept on the GPU, and on the E18 the one ahead as well (tripdrive.js). Lovisa goes
   // altogether and is built again the next time. The main map keeps its plan, its fleets and its buildings, which the game
@@ -1865,7 +1870,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // the fade's colour over everything at once, clearing again
   function curtain() {
     if (reduce) return
-    fade.firstChild.textContent = ''
+    say(''); dropScene(fade, true)
     fade.style.transition = 'none'; fade.classList.add('on'); void fade.offsetWidth
     fade.style.transition = ''; fade.classList.remove('on')
   }
@@ -1899,7 +1904,7 @@ export async function createWorld(container, hooks, opts = {}) {
     shift: (dx, dz) => { fp.shift(dx, dz); sun.target.position.x += dx; sun.target.position.z += dz; sun.target.updateMatrixWorld() },
     renew: () => fp.renew(),
     rest: (board, on) => (board === 'lovisa' ? lv?.rest : mainRest)?.set(on),
-    hold(on, to) { fade.firstChild.textContent = to === 'lovisa' ? 'Lovisa laddas…' : 'Borgå laddas…'; fade.classList.toggle('on', on) },
+    hold(on, to) { if (!on) return veilDown(); say(to === 'lovisa' ? 'Lovisa laddas…' : 'Borgå laddas…'); veilUp(sceneInto(to)) },
     failed() { fp.leave(true); hooks.onTravelError?.(true, true) },
     arrived: to => hooks.onMap?.(to, true),
   })
@@ -1919,7 +1924,6 @@ export async function createWorld(container, hooks, opts = {}) {
   let mapView = null, mapFov = 36, placePrompt = null, placeCooldown = 0, settling = null
   // (SETTLE_MS: the streaming's share of a frame behind the veil; PLACE_FREE_MS: of letting the map go)
   const SETTLE_FRAMES = 3, SETTLE_MS = 30, PLACE_FREE_MS = 24
-  const say = t => { fade.firstChild.textContent = t }
   // (held up until the world on show has drawn SETTLE_FRAMES and, on the map, nothing waits to be built round the
   // camera; at most ms, a timer too, should the frames stop: a hidden tab, the dev tools' pause)
   function settle(kind) {
@@ -1939,12 +1943,11 @@ export async function createWorld(container, hooks, opts = {}) {
     free: (x, z) => treeRoadD(x, z) > 1.99 && green.free(x, z, .5) && canPlant(x, z),
   })
   const fpPlaces = createPlaceSwitch(PLACES, {
-    async cover(text) {
+    async cover(text, to, from) {
       say(text)
-      fade.classList.add('on')
-      if (!reduce) await new Promise(r => setTimeout(r, 450))
+      await Promise.all([veilUp(to ? sceneInto(to) : sceneOutOf(from)), !reduce && new Promise(r => setTimeout(r, 450))])
     },
-    uncover: () => fade.classList.remove('on'),
+    uncover: veilDown,
     async mapOff() {
       closeRoads()
       // (the mouse stays captured on the way in: a click or key so long before would not be enough to take it again)
@@ -2073,11 +2076,10 @@ export async function createWorld(container, hooks, opts = {}) {
     fp.leave(true)
     hooks.onTravelError?.(false)
     travelling = (async () => {
-      const say = t => { fade.firstChild.textContent = t }
       say(to === 'lovisa' ? 'Tåget går till Lovisa…' : 'Tåget går till Borgå…')
       if (!now) hooks.onTravel?.(to)
-      fade.classList.add('on')
-      if (!reduce && !now) await new Promise(r => setTimeout(r, 450))
+      const shown = veilUp(sceneInto(to))
+      if (!now) await Promise.all([shown, !reduce && new Promise(r => setTimeout(r, 450))])
       await (to === 'lovisa' ? loadLovisa(say) : loadMain())
       closeRoads()
       views[where] = { target: controls.target.clone(), pos: camera.position.clone() }
@@ -2095,7 +2097,7 @@ export async function createWorld(container, hooks, opts = {}) {
       console.error(err)
       hooks.onTravelError?.(true)
     }).finally(() => {
-      fade.classList.remove('on')
+      veilDown()
       travelling = null
     })
     return travelling

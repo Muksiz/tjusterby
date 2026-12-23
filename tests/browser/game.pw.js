@@ -21,31 +21,15 @@ test.beforeEach(({ page, baseURL }) => {
 })
 test.afterEach(() => expect(failures).toEqual([]))
 
-test('the spinning needle stays pinned to the centre of the dial', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'no-preference' })
+test('the first scene is up, its character in front, while the map waits', async ({ page }) => {
   const gate = Promise.withResolvers()
-  await page.route('**/map/main/meta.json', async route => {
-    await gate.promise
-    await route.continue()
-  })
+  await page.route('**/map/main/meta.json', async route => { await gate.promise; await route.continue() })
   try {
     await start(page)
-    const offsets = await page.locator('.compass').evaluate(compass => {
-      const needle = compass.querySelector('.needle')
-      const pin = needle.querySelector('circle')
-      // hold the rings and the dial flat, so only the needle turns
-      for (const part of compass.querySelectorAll('.gimbal, .dial')) part.style.animation = part.style.transform = 'none'
-      const [spin] = needle.getAnimations()
-      spin.pause()
-      const face = compass.getBoundingClientRect()
-      return [0, .25, .5, .75].map(turn => {
-        spin.currentTime = turn * spin.effect.getTiming().duration
-        const rect = pin.getBoundingClientRect()
-        return Math.hypot(rect.x + rect.width / 2 - face.x - face.width / 2,
-          rect.y + rect.height / 2 - face.y - face.height / 2)
-      })
-    })
-    expect(Math.max(...offsets)).toBeLessThan(1)
+    const first = page.locator('#entry .slide').first()
+    await expect(first.locator('.place.in')).toBeVisible()
+    await expect(first.locator('.who.in')).toBeVisible()
+    await expect(page.locator('#entry .slide')).toHaveCount(5)
   } finally {
     gate.resolve()
   }
@@ -105,7 +89,7 @@ test('sell a bale on the map, buy and follow a tractor, move the camera and chan
   await expect(page.locator('#follow')).toBeVisible()
   // the right button turns the view round what is followed, the left one lets go of it
   const drag = async button => {
-    const { x, y } = await page.evaluate(() => { const r = document.querySelector('#mapbox canvas:not(#loadbg)').getBoundingClientRect(); return { x: r.left + r.width * .6, y: r.top + r.height * .5 } })
+    const { x, y } = await page.evaluate(() => { const r = document.querySelector('#mapbox canvas').getBoundingClientRect(); return { x: r.left + r.width * .6, y: r.top + r.height * .5 } })
     await page.mouse.move(x, y)
     await page.mouse.down({ button })
     await page.mouse.move(x + 60, y, { steps: 5 })
@@ -282,7 +266,7 @@ test('zoom down into first person, walk, drive, walk and go back to the map', as
   await ready(page)
   const st = () => page.evaluate(() => window.__world.walkState())
   const walking = () => page.evaluate(() => window.__world.walking)
-  const box = await page.locator('#mapbox canvas:not(#loadbg)').boundingBox()
+  const box = await page.locator('#mapbox canvas').boundingBox()
   const mid = { x: box.x + box.width * .62, y: box.y + box.height * .55 }
   await page.mouse.move(mid.x, mid.y)
   // the wheel in until the map is at its closest, and on: first person at the spot zoomed towards
@@ -365,7 +349,7 @@ test('zoom down into first person, walk, drive, walk and go back to the map', as
   // Esc, with the wheel still turning in (as a trackpad's swipe goes on) through the way back up and after it: back on
   // the map, the controls back, the car put away, the panel back, zoomed all the way in and still not in first person
   const burst = (dy, esc = false) => page.evaluate(async ({ dy, esc, x, y }) => {
-    const c = document.querySelector('#mapbox canvas:not(#loadbg)')
+    const c = document.querySelector('#mapbox canvas')
     const turn = () => c.dispatchEvent(new WheelEvent('wheel', { deltaY: dy, clientX: x, clientY: y, bubbles: true, cancelable: true }))
     if (!esc) { for (let i = 0; i < 30; i++) turn(); return }
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }))

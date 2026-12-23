@@ -19,6 +19,8 @@ import { walkMatrices } from '../world/scenewalk.js'
 import { autumn } from '../world/seasons.js'
 import { daylight } from '../world/sky.js'
 import { createComputer, drawScreen } from './computer.js'
+import { showScene, dropScene, sceneInto } from '../entry.js'
+import '../entry.css'
 import { LINES, createNaste } from './naste.js'
 import { PLACES } from './places.js'
 import { SAVE, restoreStory, tickStory } from './state.js'
@@ -34,7 +36,7 @@ setVolume({ master: level(prefs.vol?.master), sfx: level(prefs.vol?.sfx), amb: l
 
 // ---------- what is on the screen ----------
 const veil = $('#veil'), text = (el, t) => { if (el.textContent !== t) el.textContent = t }
-const cover = async t => { text($('#veilt'), t); veil.classList.add('on'); if (!reduce) await wait(420) }
+const cover = async (t, to = 'home') => { text($('#veilt'), t); const shown = showScene(veil, sceneInto(to)); veil.classList.add('on'); await Promise.all([shown, !reduce && wait(420)]) }
 const wait = ms => new Promise(r => setTimeout(r, ms))
 function hud(st) {
   $('#click').classList.toggle('sat', st?.sitting === 'computer')
@@ -62,7 +64,7 @@ function conditions() { const tod = hour(); if (tod !== sky.tod) { const d = day
 
 const switcher = createPlaceSwitch(PLACES, {
   cover,
-  uncover: () => veil.classList.remove('on'),
+  uncover: () => { veil.classList.remove('on'); dropScene(veil) },
   mapOff() {},
   async build(id) {
     clearHud()
@@ -108,7 +110,7 @@ function sitDown(rect) { keys.clear(); lock.want(false); hud(null); pc.turnOn(re
 async function standUp() { if (!pc.open) return; const p = pc.turnOff(); switcher.place?.refreshScreen?.(); lock.want(true); await p; switcher.place?.standUp() }
 async function startMission() {
   if (busy) return
-  await cover(PLACES.raffinaderi.entering)
+  await cover(PLACES.raffinaderi.entering, 'raffinaderi')
   await pc.turnOff(); pc.unload()
   go('raffinaderi')
 }
