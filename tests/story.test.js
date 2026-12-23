@@ -119,6 +119,11 @@ describe('the desk at home', () => {
     const p = deskSeat(from, 1)
     expect(p.y).toBeCloseTo(desk.screen.y, 6); expect(p.z).toBeCloseTo(desk.z, 6); expect(Math.cos(p.yaw - Math.PI / 2)).toBeCloseTo(1, 6); expect(Math.abs(p.yaw - from.yaw)).toBeLessThanOrEqual(Math.PI)
   })
+  test('the art catalogue on the nightstand stays reachable beside the desk', () => {
+    const env = createHomeEnv({ desk: true }), me = { ...HOME_SPAWN, x: 1.0, z: -4.4, yaw: -.4 }
+    stepHomeWalk(me, { f: 0, s: 0 }, 1 / 60, env)
+    expect(nearestHomeInteractable(me.x, me.z, { yaw: me.yaw, y: me.y })?.id).toBe('catalog')
+  })
 })
 
 describe('the drive to the refinery', () => {
