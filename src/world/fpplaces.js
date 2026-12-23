@@ -72,7 +72,7 @@ export function placeOfKind(kind, places = PLACES) {
 // anything to be updated or drawn: in between the veil is up and the frame loop idles, so the build has the machine.
 //
 // steps (index.js), each may return a promise:
-//   cover(text)        the veil up (opaque when it resolves), with text on it
+//   cover(text, to)    the veil up (opaque when it resolves), with text on it, on the way into to (null: out to the map)
 //   uncover()          the veil down
 //   mapOff()           the map put to rest: its camera, controls and sounds stopped, what it holds on the GPU let go of
 //   build(id)          the place's module imported and built: resolves to the place
@@ -123,7 +123,7 @@ export function createPlaceSwitch(places, steps) {
         if (phase === 'place' && id === to) return false
         const from = phase
         phase = 'entering'
-        await steps.cover(places[to].entering)
+        await steps.cover(places[to].entering, to)
         try {
           if (from === 'place') drop(); else await steps.mapOff()
           const built = await steps.build(to)
@@ -147,7 +147,7 @@ export function createPlaceSwitch(places, steps) {
         if (phase !== 'place') return false
         const from = id
         phase = 'leaving'
-        await steps.cover(places[from].leaving)
+        await steps.cover(places[from].leaving, null)
         try {
           drop()
           await steps.mapOn(walk ? from : null)
