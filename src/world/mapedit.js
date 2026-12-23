@@ -21,7 +21,7 @@
 //            road eased back to its old line further on (turnEnd); one that runs straight on through the node turns on both sides;
 //          { op: 'remove', at }: the road through `at` taken away as the player's bulldozer does it (roadgraph.js bulldoze),
 //            and gone from the vehicles' network too: done by lateRoads;
-//          { op: 'build', type, at, to, via? }: a new road of a type (roadgraph.js TYPES) from `at` through the points via to
+//          { op: 'build', type, at, to, via?, on? }: a new road of a type (roadgraph.js TYPES) from `at` through the points via to
 //            `to`, joined to the roads it starts, ends or crosses at as the player's road tool does it (buildRoad), and with handles
 //            put on it at via (pts: true): by lateRoads too, and so is every other edit made with the mouse (late: true), on the network as it was drawn;
 //          { op: 'type', at, type, all? }: the road through `at` made another type (roadgraph.js TYPES), as far as the
@@ -150,13 +150,14 @@ export function turnEnd(P, atA, a, far = Infinity) {
 }
 // the ends that turn with segment seg's at node nid: [{ seg, atA, far }], the other's too where the road runs
 // straight on through the node, so it gets no kink; null for the motorway, a ramp's end beside it, and a stub
-export function turnsWith(N, seg, nid) {
+// (all: the segments at the node, when known)
+export function turnsWith(N, seg, nid, all = segsAt(N, nid)) {
   const free = (s, atA) => { const f = freeOf(s), L = f && lenOf(s); return f && L > TURN_MIN && (atA ? f[0] < .01 : L - f[1] < .01) ? { seg: s, atA, far: atA ? f[1] : L - f[0] } : null }
   const me = free(seg, seg.a === nid)
   if (!me || N.nodes[nid].kind === 'merge') return null
   // (the one it runs straight on in, within about 20 degrees)
   const h = endHeading(seg.pts, me.atA), off = s => Math.cos(h - endHeading(s.pts, s.a === nid)) + 1
-  const on = segsAt(N, nid).filter(s => s !== seg && s.a !== s.b && off(s) < .06).sort((p, q) => off(p) - off(q))[0]
+  const on = all.filter(s => s !== seg && s.a !== s.b && off(s) < .06).sort((p, q) => off(p) - off(q))[0]
   if (!on) return [me]
   const other = free(on, on.a === nid)
   return other && [me, other]
@@ -242,12 +243,26 @@ function liftRoad(N, e) {
   return { changed: [hit.seg.id], nodes: [] }
 }
 
+// a road built as drawn (the 'build' edit). An end drawn onto a road (on: [the first, the last]; a ramp's always) is
+// joined to it though it lies a little off by now: roads are eased, and edited, between the drawing and the next load
+const JOINS = [undefined, 1.5, 3, 5, 7]
+function buildJoined(N, e, env) {
+  const env1 = { ...env, free: true }, met = [e.at, e.to].map((p, i) => e.type === 'ramp' ? !motorwayAt(N, p, TYPES.motorvag.w / 2 + 3) : !!e.on?.[i])
+  const open = s => !s.node && !s.seg
+  for (const r of JOINS) {
+    const [a, b] = [e.at, e.to].map((p, i) => snapAt(N, p, met[i] ? r : undefined))
+    if ((met[0] && open(a)) || (met[1] && open(b))) continue
+    try { return buildRoad(N, e.type, a, b, e.via ?? null, env1) } catch (err) { if (!(err instanceof RoadError)) throw err }
+  }
+  return buildRoad(N, e.type, snapAt(N, e.at), snapAt(N, e.to), e.via ?? null, env1)
+}
+
 // one road edit on network N: what it changed ({ changed: [segment ids], nodes: [node ids] }), or null if it found
 // nothing where it was made (env: what a new road is planned in, roadgraph.js planRoad)
 export function applyRoadEdit(N, e, env = {}) {
   if (e.op === 'build') {
     try {
-      const c = buildRoad(N, e.type, snapAt(N, e.at), snapAt(N, e.to), e.via ?? null, { ...env, free: true })
+      const c = buildJoined(N, e, env)
       for (const id of c.segs) N.segs[id].built = true
       if (e.pts) for (const p of e.via ?? []) {
         const hit = roadNear(N, p, s => c.segs.includes(s.id) ? 2 : 0)

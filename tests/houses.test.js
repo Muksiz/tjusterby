@@ -51,3 +51,19 @@ test('nearby homes share two detail batches aligned with the footprint and roof'
     windowMats.length = before
   }
 })
+
+test('built again (the map editor), the houses use on their materials, and the blocks while none has changed', () => {
+  const base = { kind: 'house', x: 0, z: 0, w: 6, d: 5, h: 3, a: 0, roof: 0, wall: 0xffffff, rh: -1 }
+  const houses = [base, { ...base, x: 40, kind: 'block', roof: -1 }], kept = {}, before = windowMats.length
+  const build = () => buildHouses(new THREE.Scene(), houses, () => 0, [], kept)
+  const parts = g => ({ wall: g.getObjectByName('houses-house').material[0], blocks: g.getObjectByName('blocks') })
+  const a = parts(build()), many = windowMats.length
+  base.x = 5
+  const b = parts(build())
+  expect(b.wall).toBe(a.wall)
+  expect(b.blocks).toBe(a.blocks)
+  expect(windowMats.length).toBe(many)
+  houses[1].x = 60
+  expect(parts(build()).blocks).not.toBe(a.blocks)
+  windowMats.length = before
+})

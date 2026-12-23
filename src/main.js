@@ -1236,7 +1236,7 @@ $('#rreset').addEventListener('click', () => {
 // ---------- frame rate ----------
 // always on, in or out of developer mode (the map counts it once a second: world/index.js api.fps)
 setInterval(() => {
-  if (!world?.fps) return
+  if (!world?.fps || CHECK_PAGE) return
   $('#fps').textContent = `${world.fps} fps`
   $('#fps').hidden = false
 }, 500)
@@ -1668,7 +1668,8 @@ let digging = S.susp >= SUSP_DIG, dumpWas = dumpState(S), laxWas = laxFestDue(S)
 setInterval(() => {
   const now = performance.now(), dt = Math.min(1, (now - last) / 1000)
   last = now
-  if (storyPaused) return
+  // (nor does the game go on, or sound, on the map check's page)
+  if (storyPaused || CHECK_PAGE) return
   storyDelays?.step(dt * 1000)
   // the soundscape follows the camera (world.hear); without the map there is only the wind
   const scape = booted ? world.hear(S.route === 'googol' ? S.own.dc : 0) : null

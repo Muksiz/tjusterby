@@ -400,7 +400,8 @@ export async function createWorld(container, hooks, opts = {}) {
     lot.position.set(x, L.height(x, z), z); lot.rotation.y = a
     scene.add(lot)
   }
-  let houseMesh = buildHouses(scene, houses, L.height, garages)
+  const houseKept = {}
+  let houseMesh = buildHouses(scene, houses, L.height, garages, houseKept)
   // the road signs: the E18's shields and the places' (props.js placeSigns, beside the roads where the board has them)
   // (and the small ones set by hand on this map: data.js MAP_SIGNS)
   const signs = [...placeSigns(SIGNS, L.roads, { at: oldAt, roadD: L.roadD, railD: L.railD, houses: allHouses }), ...MAP_SIGNS.map(([text, x, z, a, kind]) => ({ text, x, z, a, kind }))]
@@ -1317,8 +1318,23 @@ export async function createWorld(container, hooks, opts = {}) {
     plants?.update(controls.target, dist, winterK > .5)
     yards?.update(camera.position)
   }
+  // The map check's page (api.mapStill): the map alone, to edit. No traffic, nothing that moves, no clock; and it is drawn
+  // only while something changes: for STILL_MS after the mouse or a key, while the camera glides or something is being
+  // built. A look at it otherwise costs nothing
+  const STILL_MS = 700, seenFrom = new THREE.Matrix4()
+  let still = false, awakeTo = 0
+  const wake = (ms = STILL_MS) => { awakeTo = Math.max(awakeTo, performance.now() + ms) }
+  function stillFrame() {
+    houseMesh.updateDetails(camera.position)
+    waiting = terrain.update(camera.position)
+    forest.update(controls.target, off.subVectors(camera.position, controls.target).length(), camera)
+    plants?.update(controls.target, off.length(), false)
+    yards?.update(camera.position)
+    if (waiting) wake()
+  }
   function frame(now) {
     requestAnimationFrame(frame)
+    if (still && !fly && performance.now() > awakeTo) { last = now; return }
     cpuAt = performance.now()
     // (behind the veil, back on the map from a first-person place, the streaming has the frame: settle)
     stream.begin(settling ? SETTLE_MS : fp.active && !guest?.cam ? STREAM_MS : MAP_MS)
@@ -1436,7 +1452,7 @@ export async function createWorld(container, hooks, opts = {}) {
       sun.position.copy(controls.target).addScaledVector(sunDir, 1200)
     }
     emit.setLight(sky.tint)
-    clock += simDt
+    if (!still) clock += simDt
     const windy = !reduce && curQuality === 'high'
     if (windy) wind.value = clock
     updateBreeze(wind.value, autumn.value, winterK, windy)
@@ -1460,6 +1476,14 @@ export async function createWorld(container, hooks, opts = {}) {
       cpuSum += cpuNow
       if (budgetOn && budget.frame(elapsed * 1000, cpuNow)) applyBudget()
       if (now - fpsAt > 1000) { api.fps = Math.round(frames * 1000 / (now - fpsAt)); api.cpuMs = +(cpuSum / frames).toFixed(2); frames = 0; fpsAt = now; cpuSum = 0 }
+      return
+    }
+    if (still) {
+      stillFrame()
+      // (the camera still gliding: on until it stands)
+      if (!seenFrom.equals(camera.matrixWorld)) { seenFrom.copy(camera.matrixWorld); wake() }
+      if (!api.noRender) { walkMatrices(scene); renderer.render(scene, camera); api.drawn++ }
+      settled(waiting)
       return
     }
     lv?.winter.update(dt, camera, dist, pxScale, night, weather.snow)
@@ -1525,13 +1549,15 @@ export async function createWorld(container, hooks, opts = {}) {
   // (bd: the board's { scene, L, infra, vehicles }, and the terrain and forest drawn again)
   const applyOn = (bd, terrain, forest) => act => {
     const L = bd.L, was = { ...L.net.N.segs }
-    const change = applyLive(bd, act), segs = L.net.N.segs
+    // (no traffic to tell about it in the map check)
+    const change = applyLive(still ? { ...bd, vehicles: null } : bd, act), segs = L.net.N.segs
     if (bd.scene === scene) fills.changed()
     const box = [Infinity, Infinity, -Infinity, -Infinity], grow = P => { for (const p of P) { box[0] = Math.min(box[0], p[0] - 16); box[1] = Math.min(box[1], p[1] - 16); box[2] = Math.max(box[2], p[0] + 16); box[3] = Math.max(box[3], p[1] + 16) } }
     for (const id of [...(change.segs ?? []), ...(change.changed ?? [])]) if (segs[id]) grow(segs[id].pts)
     for (const id of change.removed ?? []) if (was[id]) grow(was[id].pts)
     for (const nid of change.nodes ?? []) { const n = L.net.N.nodes[nid]; if (n) grow([[n.x, n.z]]) }
-    if (box[0] < box[2]) { const [x0, z0, x1, z1] = box; terrain.refresh(x0, z0, x1, z1); forest.refresh(x0, z0, x1, z1); if (bd.scene === scene) { plants?.refresh(x0, z0, x1, z1); yards?.refresh(x0, z0, x1, z1); laneMesh.refresh(x0, z0, x1, z1) } }
+    if (box[0] < box[2] && bd.scene === scene && mapDrag?.mode) growLater(box)
+    else if (box[0] < box[2]) { const [x0, z0, x1, z1] = box; terrain.refresh(x0, z0, x1, z1); forest.refresh(x0, z0, x1, z1); if (bd.scene === scene) { plants?.refresh(x0, z0, x1, z1); yards?.refresh(x0, z0, x1, z1); laneMesh.refresh(x0, z0, x1, z1) } }
     snowifyScene(bd.scene)
     return change
   }
@@ -1558,8 +1584,8 @@ export async function createWorld(container, hooks, opts = {}) {
   // (those kept in the browser since earlier first: they are saved together)
   const kept = opts.mapEdits?.main, local = { main: { roads: [...(kept?.roads ?? [])], houses: [...(kept?.houses ?? [])], lanes: [...(kept?.lanes ?? [])] } }, undo = []
   // (the trees keep off where a house was moved to: green.free is what the forest asks)
-  const placed = [], greenFree = green.free
-  green.free = (x, z, r) => greenFree(x, z, r) && placed.every(([hx, hz, hr]) => Math.hypot(hx - x, hz - z) >= hr + r)
+  const placed = new Set(), greenFree = green.free
+  green.free = (x, z, r) => { for (const h of placed) if (Math.abs(h.x - x) < 40 && Math.hypot(h.x - x, h.z - z) < Math.hypot(h.w, h.d) / 2 + r) return false; return greenFree(x, z, r) }
   const inHouse = (h, p, pad = 1) => {
     const c = Math.cos(h.a), sn = Math.sin(h.a), dx = p[0] - h.x, dz = p[1] - h.z
     // (the inverse of scenery.js's turn)
@@ -1587,36 +1613,41 @@ export async function createWorld(container, hooks, opts = {}) {
     return out
   }
   // Vägar's angle handles near p: out from each road's end, on the way it leaves it (dragged round the end, it turns the
-  // road there: mapedit.js turnEnd). ends: what turns ({ pts, atA, far, w }); snaps: the ways it catches on: straight on
+  // road there: mapedit.js turnEnd). ends: what turns ({ pts, atA, far, w }); meets(): the ways of what it meets there, for it to catch on: straight on
   // from and square to the roads it meets, and square to a house it leads up to
   const QUARTERS = [0, 1, 2, 3].map(k => k * Math.PI / 2)
   function angleHandles(p, r = 40) {
-    const N = L.net.N, out = [], close = q => Math.hypot(q[0] - p[0], q[1] - p[1]) < r
+    const N = L.net.N, out = [], close = q => Math.abs(q[0] - p[0]) < r && Math.hypot(q[0] - p[0], q[1] - p[1]) < r
     const add = (end, h, len, o) => { const d = Math.min(ANGLE_OUT, len * .6); out.push({ kind: 'angle', end, h, d, at: [end[0] + Math.cos(h) * d, end[1] + Math.sin(h) * d], ...o }) }
-    for (const nd of Object.values(N.nodes)) {
-      if (!close([nd.x, nd.z])) continue
-      const all = Object.values(N.segs).filter(s => s.a === nd.id || s.b === nd.id)
-      const seen = new Set()
+    const at = new Map()
+    for (const nd of Object.values(N.nodes)) if (close([nd.x, nd.z])) at.set(nd.id, [])
+    for (const s of Object.values(N.segs)) { at.get(s.a)?.push(s); if (s.b !== s.a) at.get(s.b)?.push(s) }
+    for (const [nid, all] of at) {
+      const nd = N.nodes[nid], seen = new Set()
       for (const sg of all) {
-        const ends = !seen.has(sg.id) && sg.a !== sg.b && turnsWith(N, sg, nd.id)
+        const ends = !seen.has(sg.id) && sg.a !== sg.b && turnsWith(N, sg, nid, all)
         if (!ends) continue
-        // (one handle where two pieces of one road meet)
+        // (one handle where a road runs straight on)
         for (const e of ends) seen.add(e.seg.id)
-        const len = lenOf(sg.pts), own = new Set(ends.map(e => e.seg))
-        add([nd.x, nd.z], endHeading(sg.pts, sg.a === nd.id), len, { on: pointAt(sg.pts, sg.a === nd.id ? Math.min(5, len / 2) : len - Math.min(5, len / 2)), ends: ends.map(e => ({ pts: e.seg.pts, atA: e.atA, far: e.far, w: halfOf(e.seg) - 1.5 })), snaps: all.filter(s => !own.has(s)).flatMap(s => QUARTERS.map(q => q + endHeading(s.pts, s.a === nd.id))) })
+        const len = lenOf(sg.pts), own = new Set(ends.map(e => e.seg)), out5 = Math.min(5, len / 2)
+        add([nd.x, nd.z], endHeading(sg.pts, sg.a === nid), len, { on: pointAt(sg.pts, sg.a === nid ? out5 : len - out5), ends: ends.map(e => ({ pts: e.seg.pts, atA: e.atA, far: e.far, w: halfOf(e.seg) - 1.5 })), meets: () => all.filter(s => !own.has(s)).map(s => endHeading(s.pts, s.a === nid)) })
       }
     }
     for (const lane of lanes) for (const atA of [true, false]) {
-      const end = atA ? lane.pts[0] : lane.pts.at(-1), len = lenOf(lane.pts)
-      if (len < 3 || !close(end)) continue
-      const met = roadNear(N, end, halfOf), h = houses.find(o => Math.hypot(o.x - end[0], o.z - end[1]) < Math.hypot(o.w, o.d) / 2 + 5)
-      const to = met && nearestOn(met.seg.pts, end).s, a = met && pointAt(met.seg.pts, Math.max(0, to - 1)), b = met && pointAt(met.seg.pts, to + 1)
-      const other = !met && lanes.map(l => l !== lane && nearestOn(l.pts, end).d < 1.5 ? l : null).find(Boolean), s = other && nearestOn(other.pts, end).s
-      const c = other && pointAt(other.pts, Math.max(0, s - 1)), d = other && pointAt(other.pts, Math.min(lenOf(other.pts), s + 1))
-      const base = met ? Math.atan2(b[1] - a[1], b[0] - a[0]) : other ? Math.atan2(d[1] - c[1], d[0] - c[0]) : h ? -h.a : null
-      add([end[0], end[1]], endHeading(lane.pts, atA), len, { lane, on: pointAt(lane.pts, len / 2), ends: [{ pts: lane.pts, atA, far: Infinity, w: lane.w / 2 }], snaps: base == null ? [] : QUARTERS.map(q => q + base) })
+      const end = atA ? lane.pts[0] : lane.pts.at(-1)
+      if (!close(end)) continue
+      const len = lenOf(lane.pts)
+      if (len < 3) continue
+      add([end[0], end[1]], endHeading(lane.pts, atA), len, { lane, on: pointAt(lane.pts, len / 2), ends: [{ pts: lane.pts, atA, far: Infinity, w: lane.w / 2 }], meets: () => laneMeets(lane, end) })
     }
     return out
+  }
+  // the way of what small road lane meets at its end: the road there, or another small one, or the house it leads up to
+  function laneMeets(lane, end) {
+    const P = roadNear(L.net.N, end, halfOf)?.seg.pts ?? lanes.find(l => l !== lane && nearestOn(l.pts, end).d < 1.5)?.pts
+    if (P) { const s = nearestOn(P, end).s, a = pointAt(P, Math.max(0, s - 1)), b = pointAt(P, Math.min(lenOf(P), s + 1)); return [Math.atan2(b[1] - a[1], b[0] - a[0])] }
+    const h = houses.find(o => Math.hypot(o.x - end[0], o.z - end[1]) < Math.hypot(o.w, o.d) / 2 + 5)
+    return h ? [-h.a] : []
   }
   // how far handle t is turned with the pointer at `to`: { a, caught (on one of its snaps) }
   function angleOf(t, to) {
@@ -1644,8 +1675,8 @@ export async function createWorld(container, hooks, opts = {}) {
           return { kind: 'bend', at: [q[0], q[1]], sid: hit.seg.id, s: hit.s, reach: reachIn(hit.seg, hit.s, [Math.max(1, hit.s - prev), Math.max(1, next - hit.s)]) }
         }
       }
-      const turn = angleHandles(p, ANGLE_OUT + 4).map(o => ({ o, d: Math.hypot(o.at[0] - p[0], o.at[1] - p[1]) })).filter(o => o.d < 1.8).sort((a, b) => a.d - b.d)[0]?.o
-      if (turn) return { ...turn, turned: to => angleOf(turn, to) }
+      const turn = angleHandles(p, ANGLE_OUT + 3).map(o => ({ o, d: Math.hypot(o.at[0] - p[0], o.at[1] - p[1]) })).filter(o => o.d < 1.8).sort((a, b) => a.d - b.d)[0]?.o
+      if (turn) { let snaps = null; return { ...turn, turned: to => { snaps ??= turn.meets().flatMap(h => QUARTERS.map(q => q + h)); return angleOf({ ...turn, snaps }, to) } } }
       const nd = nodeNear(N, p, 4)
       if (nd && Object.values(N.segs).some(sg => (sg.a === nd.id || sg.b === nd.id) && !fast(sg))) return { kind: 'node', at: [nd.x, nd.z], nid: nd.id }
       const hit = roadNear(N, p, halfOf)
@@ -1695,12 +1726,42 @@ export async function createWorld(container, hooks, opts = {}) {
     }
     return null
   }
-  const growBack = (xs, zs) => { const x0 = Math.min(...xs) - 30, z0 = Math.min(...zs) - 30, x1 = Math.max(...xs) + 30, z1 = Math.max(...zs) + 30; forest.refresh(x0, z0, x1, z1); yards?.refresh(x0, z0, x1, z1); terrain.refresh(x0, z0, x1, z1); plants?.refresh(x0, z0, x1, z1); laneMesh.refresh(x0, z0, x1, z1) }
+  const growBack = (xs, zs) => growLater([Math.min(...xs) - 30, Math.min(...zs) - 30, Math.max(...xs) + 30, Math.max(...zs) + 30])
+  // What stands round an edit drawn again over its box, a step at a time so the page never stops for long: the ground and
+  // the small roads on it at once, then the yards, the grass and the forest, once nothing has been edited for a while
+  // (one box for the edits made there meanwhile). GROW: the steps, and how long each waits after the last edit
+  const GROW = [[terrain, 0], [laneMesh, 0], [yards, 250], [plants, 250], [forest, 700]].filter(([o]) => o)
+  const growing = GROW.map(() => [])
+  let growTimer = 0, grownAt = 0
+  function growLater(box) {
+    grownAt = performance.now()
+    for (const list of growing) {
+      let b = box
+      // (with those it touches)
+      for (let i = list.length - 1; i >= 0; i--) { const o = list[i]; if (o[0] <= b[2] && o[2] >= b[0] && o[1] <= b[3] && o[3] >= b[1]) { b = [Math.min(o[0], b[0]), Math.min(o[1], b[1]), Math.max(o[2], b[2]), Math.max(o[3], b[3])]; list.splice(i, 1) } }
+      list.push(b)
+    }
+    growTimer ||= setTimeout(growStep, 0)
+  }
+  function growStep() {
+    growTimer = 0
+    const k = growing.findIndex(l => l.length)
+    if (k < 0) return
+    const wait = GROW[k][1] - (performance.now() - grownAt)
+    if (wait > 0 || (mapDrag?.dragging && GROW[k][1])) { growTimer = setTimeout(growStep, Math.max(100, wait)); return }
+    GROW[k][0].refresh(...growing[k].shift())
+    wake(1500)
+    growTimer = setTimeout(growStep, 20)
+  }
   // (the chimneys that smoke and the balconies someone smokes on, the houses' as drawn: the lists their smoke goes by)
   const smokers = houseMesh.smokers, balconies = houseMesh.balconies
   function redrawHouses() {
-    scene.remove(houseMesh)
-    houseMesh = buildHouses(scene, houses, L.height, garages)
+    const old = houseMesh, used = new Set()
+    scene.remove(old)
+    houseMesh = buildHouses(scene, houses, L.height, garages, houseKept)
+    // (the old ones off the graphics card, but for what the new ones use on)
+    houseMesh.traverse(o => used.add(o).add(o.geometry))
+    old.traverse(o => { if (o.geometry && !used.has(o.geometry)) o.geometry.dispose(); if (o.isInstancedMesh && !used.has(o)) o.dispose() })
     smokers.splice(0, smokers.length, ...houseMesh.smokers); balconies.splice(0, balconies.length, ...houseMesh.balconies)
     houseMesh.smokers = smokers; houseMesh.balconies = balconies
   }
@@ -1724,13 +1785,13 @@ export async function createWorld(container, hooks, opts = {}) {
   // a house as an edit leaves it: moved to `to` (null: taken away) and turned to a
   function setHouse(h, to, a) {
     const was = [h.x, h.z]
-    if (!to) { beds.drop(h); houses.splice(houses.indexOf(h), 1); const i = allHouses.indexOf(h); if (i >= 0) allHouses.splice(i, 1) }
+    if (!to) { placed.delete(h); beds.drop(h); houses.splice(houses.indexOf(h), 1); const i = allHouses.indexOf(h); if (i >= 0) allHouses.splice(i, 1) }
     else {
       if (!houses.includes(h)) { houses.push(h); allHouses.push(h) }
-      h.from ??= was
+      h.from ??= h.map ?? was
       h.x = to[0]; h.z = to[1]; h.a = a
       beds.house(h)
-      placed.push([h.x, h.z, Math.hypot(h.w, h.d) / 2])
+      placed.add(h)
     }
     rehouse([was, to ?? was], true)
   }
@@ -1808,13 +1869,14 @@ export async function createWorld(container, hooks, opts = {}) {
       return
     }
     if (t.kind === 'house') {
-      const h = t.h, e = to ? { at: pt(t.at), ...(to[0] !== t.at[0] || to[1] !== t.at[1] ? { to: pt(to) } : {}), a: r2(a) } : { at: pt(t.at), gone: true }
+      const h = t.h, map = h.map, at = pt(map ?? t.at), e = to ? { at, ...(map || to[0] !== t.at[0] || to[1] !== t.at[1] ? { to: pt(to) } : {}), a: r2(a) } : { at, gone: true }
+      delete h.map
       // (taken away, its own drive goes with it, one undo for both)
       const own = to ? [] : drivesOf(h, houses, lanes, L.net.N).map(lane => ({ lane, pts: lane.pts, at: pt(pointAt(lane.pts, lenOf(lane.pts) / 2)) }))
       for (const o of own) { local.main.lanes.push({ at: o.at, gone: true }); setLane(o.lane, null) }
       setHouse(h, to && [e.to?.[0] ?? h.x, e.to?.[1] ?? h.z], to ? e.a : h.a)
       local.main.houses.push(e)
-      undo.push({ lists: ['houses', ...own.map(() => 'lanes')], back() { setHouse(h, t.at, t.a0); for (const o of [...own].reverse()) setLane(o.lane, o.pts) } })
+      undo.push({ lists: ['houses', ...own.map(() => 'lanes')], back() { setHouse(h, t.at, t.a0); if (map) h.map = map; for (const o of [...own].reverse()) setLane(o.lane, o.pts) } })
     } else if (t.kind === 'corner') {
       const nd = L.net.N.nodes[t.nid], f = r2(t.f0 * t.ratio(to)), e = { op: 'corner', at: pt([nd.x, nd.z]), i: t.i, f }
       roadEdit(e)
@@ -1890,7 +1952,7 @@ export async function createWorld(container, hooks, opts = {}) {
       setLane(lane, pts)
       local.main.lanes.push({ at: pts[0], add: true, kind: k.lane, pts })
       undo.push({ list: 'lanes', back: () => setLane(lane, null) })
-    } else if (!roadEdit({ op: 'build', type: k.type, at: pt(plan.a.at), to: pt(plan.b.at), ...(P.length > 2 && { via: P.slice(1, -1).map(pt), pts: true }) }, newEnv())) return 'Vägen går inte att bygga där.'
+    } else if (!roadEdit({ op: 'build', type: k.type, at: pt(plan.a.at), to: pt(plan.b.at), on: [plan.a, plan.b].map(s => +!!(s.node || s.seg)), ...(P.length > 2 && { via: P.slice(1, -1).map(pt), pts: true }) }, newEnv())) return 'Vägen går inte att bygga där.'
     hooks.onMapEdit?.(local)
     return null
   }
@@ -2423,6 +2485,7 @@ export async function createWorld(container, hooks, opts = {}) {
     // first-person place the walker is stood there instead ({ x, y (near which floor), z, yaw, pitch }, in its metres; what
     // is left out stays), its eyes `up` over the floor and its lens fov if given (heldCam: { up })
     lookFrom(p) {
+      wake(4000)
       const inside = fpPlaces.place
       if (inside) {
         if (p) {
@@ -2493,6 +2556,7 @@ export async function createWorld(container, hooks, opts = {}) {
     // drawn, the marks put on the map, and what lies at a point: { k (the junction near it), street, type }
     mapChunks: () => mapChunks(S, L.net.N),
     mapSquare(c, now = false) {
+      wake(2000)
       mapMarksDrawn ??= createMapMarks(scene, (x, z) => L.height(x, z))
       mapMarksDrawn.square(c)
       if (!c) return
@@ -2506,7 +2570,15 @@ export async function createWorld(container, hooks, opts = {}) {
       const N = L.net.N, hit = roadNear(N, p, 25), nd = nodeNear(N, p, 40)
       return { k: (nd && kOfNode(nd.id)) || null, street: hit?.seg.street ?? null, type: hit?.seg.type ?? null }
     },
-    mapTrees(on) { forest.group.visible = on },
+    mapTrees(on) { forest.group.visible = on; wake() },
+    // the map check's page: the map alone, no traffic, drawn only when something changes (still)
+    mapStill() {
+      if (still) return
+      still = true
+      vehicles.root.visible = false
+      for (const t of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'keydown', 'click', 'input', 'resize']) window.addEventListener(t, () => wake(), { capture: true, passive: true })
+      wake(8000)
+    },
     mapRoads: () => Object.values(L.net.N.segs).map(s => ({ type: s.type, pts: s.pts })),
     // every kerb corner on the map still too tight, kinked or crossing another junction's, worst first
     junctionTight: () => tightCorners(L.net.N, L.net.shapes).map(r => { const nd = L.net.N.nodes[r.nid]; return { nid: r.nid, i: r.i, what: r.what, x: nd.x, z: nd.z, k: kOfNode(r.nid) } }),

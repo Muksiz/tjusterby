@@ -356,6 +356,14 @@ describe('heights, ramps, roads taken away and undoing', () => {
     expect(lateRoads(N, 'main', t, {}, missed)).toEqual([])
     expect(Math.max(...N.segs.s2.pts.map(p => Math.abs(p[0] - 200)))).toBeGreaterThan(3)
   })
+  test('a road drawn onto another is joined to it though that lies a little off by now', () => {
+    for (const [on, want] of [[[0, 1], 2], [undefined, 1]]) {
+      const N = { ...road(), seq: { n: 100, s: 100, v: 1 } }, n = Object.keys(N.segs).length
+      const e = { op: 'build', type: 'vag', at: [260, 45], to: [202.5, 45], ...(on && { on }) }
+      expect(lateRoads(N, 'main', { main: { roads: [e] } })).toEqual([])
+      expect(Object.keys(N.segs).length).toBe(n + want)
+    }
+  })
   test('one that cannot be built there is reported, not built', () => {
     const N = { ...road(), seq: { n: 100, s: 100, v: 1 } }, e = { op: 'build', type: 'vag', at: [260, 45], to: [261, 45] }
     expect(lateRoads(N, 'main', { main: { roads: [e] } })).toEqual([e])

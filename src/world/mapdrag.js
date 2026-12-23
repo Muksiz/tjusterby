@@ -169,6 +169,7 @@ export function createMapDrag(ctx) {
     drawNew(); told()
   }
   function down(e) {
+    flush()
     if (!mode || e.button !== 0) return
     if (mode === 'new') { press = [e.clientX, e.clientY]; return }
     const p = at(e)
@@ -188,20 +189,34 @@ export function createMapDrag(ctx) {
     moved = false
     ghost(t, drag.to, drag.a)
   }
+  // (a mouse moves many times a frame: only where it is by the next one counts, and nothing is looked for while the view
+  // is being moved)
+  let last = null, frame = 0
+  const soon = globalThis.requestAnimationFrame ?? (f => { f(); return 0 })
   function move(e) {
     if (!mode) return
+    if (drag) e.stopImmediatePropagation()
+    else if (e.buttons) { last = null; return }
+    last = { clientX: e.clientX, clientY: e.clientY }
+    frame ||= soon(flush)
+  }
+  function flush() {
+    frame = 0
+    const e = last
+    last = null
+    if (e && mode) moveTo(e)
+  }
+  function moveTo(e) {
     const p = at(e)
-    if (mode === 'new') { if (!e.buttons) drawNew(p); ctx.el.style.cursor = 'crosshair'; return }
+    if (mode === 'new') { drawNew(p); ctx.el.style.cursor = 'crosshair'; return }
     if (drag?.t.kind === 'lift') {
       drag.dy = Math.round((drag.y - e.clientY) * LIFT_PX * 10) / 10
       moved = drag.dy !== 0
       ctx.lift?.(drag.dy, drag.t); ghost(drag.t, drag.to, 0)
-      e.stopImmediatePropagation()
       return
     }
     if (drag?.t.kind === 'mark') {
       if (p && Math.hypot(p[0] - drag.line.at(-1)[0], p[1] - drag.line.at(-1)[1]) > (moved ? SKETCH_STEP : SKETCH)) { drag.line.push(p); moved = true; clear(); group.add(band(drag.line, 1.6, ctx.yAt, pink)) }
-      e.stopImmediatePropagation()
       return
     }
     if (drag) {
@@ -209,7 +224,6 @@ export function createMapDrag(ctx) {
       drag.to = [p[0] + drag.off[0], p[1] + drag.off[1]]
       moved ||= Math.hypot(drag.to[0] - drag.t.at[0], drag.to[1] - drag.t.at[1]) > .3
       ghost(drag.t, drag.to, drag.a)
-      e.stopImmediatePropagation()
       return
     }
     showMarks(p)
@@ -220,6 +234,7 @@ export function createMapDrag(ctx) {
     else clear()
   }
   function up(e) {
+    flush()
     if (!drag) return
     e.stopImmediatePropagation()
     const d = drag
@@ -246,6 +261,7 @@ export function createMapDrag(ctx) {
     if (moved) { e.stopImmediatePropagation(); moved = false }
   }
   function wheel(e) {
+    flush()
     if (mode !== 'houses') return
     const t = drag?.t ?? hover
     if (!t) return
@@ -258,6 +274,7 @@ export function createMapDrag(ctx) {
     if (hover?.kind === 'house') { ctx.drop(hover, hover.at, (hover.a0 ?? 0) + da); hover = null; clear() }
   }
   function key(e) {
+    flush()
     if (mode === 'new' && !e.target.closest?.('input, textarea, select, button')) {
       const what = { Enter: 'done', Backspace: 'back', Escape: 'stop' }[e.key]
       if (what && pts.length) { draw(what); e.preventDefault(); e.stopImmediatePropagation() }
@@ -282,6 +299,7 @@ export function createMapDrag(ctx) {
   window.addEventListener('keydown', key, opts)
   return {
     get mode() { return mode },
+    get dragging() { return !!drag },
     setMode(m) { mode = m; pts = []; hover = null; drag = null; adding = false; marked = null; ctx.controls.enabled = true; ctx.el.style.cursor = ''; clear(); showMarks(null) },
     // the kind of road Ny väg draws, and what is done to the one being drawn ('done', 'back', 'stop')
     setKind(k) { kind = k; if (mode === 'new') { drawNew(); told() } },

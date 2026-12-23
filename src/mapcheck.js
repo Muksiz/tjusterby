@@ -123,6 +123,7 @@ export function mapCheck({ $, world }) {
   return {
     page() {
       document.body.classList.add('jedpage')
+      world().mapStill()
       chunks = world().mapChunks()
       dlg.show()
       drawMap(); drawMarks(); mode('')

@@ -229,6 +229,11 @@ The map's roads come with the heights of the ground they were drawn on, so a roa
   What is drawn here may cross Östbanan (`mapedit.js underRail` says no only in a cutting, or where the road follows the
   line for long): the road keeps to the ground and the railway goes over it on a viaduct, small roads too (`board.js`
   `railOn`), worked out as the map loads.
+- **The editor kept quick:** the map check's page (`index.js mapStill`) has no traffic, clock or sound, and is drawn only
+  while something changes (`wake`). The mouse is looked at once a frame (`mapdrag.js flush`). After an edit the road,
+  house or lane itself is drawn at once; what stands round it (`growLater`, `GROW`) follows a step at a time, the forest
+  last, once no edit has been made for a moment. Houses built again reuse their materials and blocks
+  (`scenery.js buildHouses` `kept`) and the old meshes are disposed of.
 - **What goes with a house:** its garage (`garages.js`), its fence, hedge, shed and apple trees (`yards.js`) are worked
   out from the houses, not stored. After every edit `index.js` `rehouse` plans the garages again (`townplan.js`
   `garagesNow`) and tells the yards the houses changed (`yardmesh.js` `houses()`), so the map looks at once as after a

@@ -131,20 +131,22 @@ export function* forestSteps(scene, { yAt, plant, rect = null, low = false, work
     return mesh
   }
 
-  function gatherSuperTrees(si, sj) {
+  // (lists: a super-chunk's squares as they were last planted, kept once it is planted again, refresh)
+  function gatherSuperTrees(si, sj, lists = null) {
     const all = []
     for (let dj = 0; dj < SUPER_CELLS; dj++) for (let di = 0; di < SUPER_CELLS; di++) {
       const ci = si * SUPER_CELLS + di, cj = sj * SUPER_CELLS + dj
       if (!inBounds(ci, cj)) continue
       const ck = ci + ',' + cj
-      const list = treeCache.has(ck) ? treeCache.get(ck) : plant(ci, cj)
+      const list = treeCache.get(ck) ?? lists?.get(ck) ?? plant(ci, cj)
+      lists?.set(ck, list)
       for (let i = 0; i < list.length; i++) all.push(list[i])
     }
     return all
   }
 
-  function buildSuperMesh(si, sj) {
-    return attachSuperGeo(si, sj, packTreeChunk(gatherSuperTrees(si, sj), yAt, 2))
+  function buildSuperMesh(si, sj, lists) {
+    return attachSuperGeo(si, sj, packTreeChunk(gatherSuperTrees(si, sj, lists), yAt, 2))
   }
 
   // Pre-build whole-map 512x512 LOD 2 super-chunks when board rect is provided
@@ -347,6 +349,7 @@ export function* forestSteps(scene, { yAt, plant, rect = null, low = false, work
       for (let cj = cj0; cj <= cj1; cj++) for (let ci = ci0; ci <= ci1; ci++) {
         const ck = ci + ',' + cj
         treeCache.delete(ck)
+        superChunks.get(Math.floor(ci / SUPER_CELLS) + ',' + Math.floor(cj / SUPER_CELLS))?.lists?.delete(ck)
         const ch = activeChunks.get(ck)
         if (ch) { dropMesh(ch.mesh); activeChunks.delete(ck) }
         for (let l = 0; l < 3; l++) {
@@ -365,7 +368,7 @@ export function* forestSteps(scene, { yAt, plant, rect = null, low = false, work
           sc.superMesh.geometry.dispose()
           sc.superMesh = null
         }
-        sc.superMesh = buildSuperMesh(si, sj)
+        sc.superMesh = buildSuperMesh(si, sj, sc.lists ??= new Map())
         sc.built = true
       }
       queue = []
@@ -590,8 +593,10 @@ export function* forestSteps(scene, { yAt, plant, rect = null, low = false, work
 // The houses ([{ kind, x, z, w, d, h, a, wall, roof, rh }], the import's houses.json): bodies by kind of wall, gable
 // roofs on those with a roof colour, a chimney on some. Apartment and commercial blocks (kind === 'block') are built
 // with full 3D architectural detail (src/assets/buildings/block.js) and merged into a handful of static meshes.
-export function buildHouses(scene, houses, yAt, garages = []) {
-  const { walls, flatRoof } = houseMats(), unit = bodyGeo(), home = bodyGeo(true), g = new THREE.Group()
+// kept: an object the same for every time these houses are built again (the map editor): what of the last ones is used
+// on, their materials and the blocks as long as none has changed
+export function buildHouses(scene, houses, yAt, garages = [], kept = {}) {
+  const { walls, flatRoof } = kept.mats ??= houseMats(), unit = bodyGeo(), home = bodyGeo(true), g = new THREE.Group()
   g.name = 'houses'
   for (const h of houses) h.y = yAt(h.x, h.z)
   // (a house with a style of its own has its own model, buildHomes; the rest are drawn by kind)
@@ -603,7 +608,9 @@ export function buildHouses(scene, houses, yAt, garages = []) {
     if (!items.length) { forgetWindows(new Set([mat].flat())); continue }
     if (k === 'block') {
       forgetWindows(new Set([mat].flat())) // (they have materials of their own)
-      const blocks = buildBlockGroup(items)
+      const as = JSON.stringify(items.map(h => [h.x, h.y, h.z, h.a]))
+      const blocks = kept.as === as ? kept.blocks : buildBlockGroup(items)
+      Object.assign(kept, { as, blocks })
       g.add(blocks)
       const all = Map.groupBy(blocks.userData.balconies, b => b.of)
       for (const [h, list] of all) if (hasSmoker(h)) {
@@ -619,11 +626,11 @@ export function buildHouses(scene, houses, yAt, garages = []) {
     }
   }
   const roofed = plain.filter(h => h.roof >= 0)
-  const roofMesh = instanced(roofGeo(), roofMat(), roofed.map(h => ({ x: h.x, y: h.y + h.h, z: h.z, ry: h.a, sx: h.w, sy: h.rh > 0 ? h.rh : h.d * .55, sz: h.d, color: h.roof })))
+  const roofMesh = instanced(roofGeo(), kept.roof ??= roofMat(), roofed.map(h => ({ x: h.x, y: h.y + h.h, z: h.z, ry: h.a, sx: h.w, sy: h.rh > 0 ? h.rh : h.d * .55, sz: h.d, color: h.roof })))
   roofMesh.name = 'house-roofs'
   g.add(roofMesh)
   const ch = roofed.filter((h, i) => h.kind !== 'barn' && i % 3 === 0)
-  const stacks = instanced(chimneyGeo(), chimneyMat(), ch.map(h => {
+  const stacks = instanced(chimneyGeo(), kept.chimney ??= chimneyMat(), ch.map(h => {
     const c = Math.cos(h.a), s = Math.sin(h.a), u = h.w * .25, v = h.d * .18
     return { x: h.x + u * c + v * s, y: h.y + h.h + .14, z: h.z - u * s + v * c, ry: h.a, sx: .63, sy: (h.rh > 0 ? h.rh : h.d * .55) * .9 + .42, sz: .63 }
   }))
@@ -631,7 +638,7 @@ export function buildHouses(scene, houses, yAt, garages = []) {
   g.add(stacks)
   ch.forEach((h, i) => { if (hasFire(h)) g.smokers.push(smoker(stacks, i, [0, 1, 0])) })
   const homes = roofed.filter(h => (h.kind === 'house' || h.kind === 'red') && !(h.rh > 0))
-  const porches = houseDetails(g, homes, bodyOf)
+  const porches = houseDetails(g, homes, bodyOf, kept)
   // (what stands out from a styled house's walls, for its yard to keep off: yards.js)
   g.juts = h => (homeDetails.juts.get(h.style) ?? []).map(({ rect: [x0, x1, z0, z1], way }) => {
     const { w, d } = HOME_STYLES[h.style], u = h.w / w, v = h.d / d
@@ -743,8 +750,8 @@ function balcony(mesh, i, spot) {
 // one material and refresh only after the camera has moved a few house lengths, or when a house's body moves (bodyOf:
 // house -> [its instanced body, index]: the flood sinks it, and its porch and gable trim go down with it, gone once it
 // is under)
-function houseDetails(group, homes, bodyOf = new Map()) {
-  const mat = standardMat({ vertexColors: true, roughness: .85 })
+function houseDetails(group, homes, bodyOf = new Map(), kept = {}) {
+  const mat = kept.detail ??= standardMat({ vertexColors: true, roughness: .85 })
   function batch(geo) {
     const mesh = new THREE.InstancedMesh(geo, mat, homes.length)
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
