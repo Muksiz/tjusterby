@@ -1,6 +1,7 @@
 // Looking round the world for agents (scripts/look.js): the command line, places by name, the moves and the held camera.
 import { test, expect, describe } from 'bun:test'
 import { parseArgs, namedPlaces, findPlaces, coords, nextPose, roundPoses, worldPose } from '../scripts/lookplan.js'
+import { frameGate } from '../scripts/lookframes.js'
 import { SPOTS } from '../scripts/lookspots.js'
 import { HOME_BOUNDS } from '../src/world/homeplan.js'
 import { ROOMS, roomAt } from '../src/world/bathplan.js'
@@ -100,5 +101,57 @@ describe('indoors', () => {
   test('a view faces the way the simhall review has it', () => {
     const p = findPlaces(SPOTS.simhall, 'gang')[0]
     expect(p.heading).toBeCloseTo(270, 5)
+  })
+})
+
+describe('the frames held between pictures (lookframes.js)', () => {
+  // (a page with a loop as the game's, its screen's frames given by hand)
+  const page = () => {
+    const asked = [], errors = [], win = { requestAnimationFrame: f => asked.push(f), cancelAnimationFrame() {}, reportError: e => errors.push(e.message) }
+    frameGate(win)
+    const p = { win, errors, drawn: 0, screen(n = 1) { for (; n; n--) for (const f of asked.splice(0)) f(0) }, get asked() { return asked.length } }
+    const loop = () => { win.requestAnimationFrame(loop); p.drawn++ }
+    win.requestAnimationFrame(loop)
+    return p
+  }
+  test('runs as any page until held, then asks the browser for nothing', () => {
+    const p = page()
+    p.screen(5); expect(p.drawn).toBe(5)
+    p.win.__frames.hold(); p.screen(5)
+    expect(p.drawn).toBe(5); expect(p.asked).toBe(0)
+    p.win.__frames.run(); p.screen(3)
+    expect(p.drawn).toBe(8)
+  })
+  test('steps that many frames and stands still again', async () => {
+    const p = page()
+    p.win.__frames.hold(); p.screen()
+    let done = false
+    const s = p.win.__frames.step(3).then(() => { done = true })
+    p.screen(2); await Promise.resolve(); expect(done).toBe(false)
+    p.screen(10); await s
+    expect(p.drawn).toBe(3); expect(p.asked).toBe(0)
+  })
+  test('held and let go within a frame: still one frame at a time', () => {
+    const p = page()
+    p.win.__frames.hold(); p.win.__frames.run(); p.win.__frames.hold(); p.win.__frames.run()
+    p.screen(4); expect(p.drawn).toBe(4)
+  })
+  test('a step is over when the page is held or run instead, and with nothing to draw', async () => {
+    const p = page()
+    const a = p.win.__frames.step(9); p.win.__frames.hold(); await a
+    const b = p.win.__frames.step(9); p.win.__frames.run(); await b
+    const asked = [], win = { requestAnimationFrame: f => asked.push(f) }
+    frameGate(win)
+    const c = win.__frames.step(2)
+    for (let i = 0; i < 2; i++) for (const f of asked.splice(0)) f(0)
+    await c
+  })
+  test('a cancelled callback is not called, and one that throws stops no other', () => {
+    const p = page(), said = []
+    p.win.requestAnimationFrame(() => { p.win.cancelAnimationFrame(k); throw new Error('oh') })
+    const k = p.win.requestAnimationFrame(() => said.push('cancelled'))
+    p.win.requestAnimationFrame(() => said.push('last'))
+    p.screen()
+    expect(said).toEqual(['last']); expect(p.errors).toEqual(['oh'])
   })
 })
