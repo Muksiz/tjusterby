@@ -1,7 +1,7 @@
 // The frame budget (world/budget.js): steps down when the frame rate stays low, the resolution only when the GPU is
 // what is slow, back up when there is room, not again and again, and gives back a step that brings nothing.
 import { test, expect, describe } from 'bun:test'
-import { createBudget, RES_STEPS, STEPS, HOLD, WAIT, CHECK, MAX_WAIT } from '../src/world/budget.js'
+import { createBudget, FULL_RES, STEPS, HOLD, WAIT, CHECK, MAX_WAIT } from '../src/world/budget.js'
 
 // frames of ms each (the main thread's share cpu), for secs seconds; returns the steps it went through
 function feed(b, ms, cpu, secs) {
@@ -135,22 +135,11 @@ describe('frame budget', () => {
     expect(b.step).toBe(0)
   })
 
-  // a slow GPU in a place where only the resolution brings anything: the frame is as long as its pixels are many
-  function slowPlace(steps, cpu = 4) {
-    const b = createBudget({ steps })
-    for (let t = 0, ms; t < 40; t += ms / 1000) { ms = Math.max(16.7, 45 * b.settings.res ** 2); b.frame(ms, cpu) }
-    return b
-  }
-
-  test('a place that has only its resolution to give gets it lowered (budgetSteps)', () => {
-    // (with the map's steps the first, which brings nothing there, pauses the rest)
-    expect(slowPlace(STEPS).settings.res).toBe(1)
-    const b = slowPlace(RES_STEPS)
-    expect(b.settings.res).toBeLessThan(.75)
-    expect(b.fps).toBeGreaterThan(45)
-  })
-
-  test('the resolution stays when it is the main thread that is slow', () => {
-    expect(slowPlace(RES_STEPS, 40).step).toBe(0)
+  test('a place that is always drawn at its full resolution never gives it up, however slow (budgetSteps)', () => {
+    for (const ms of [20, 45, 120]) for (const cpu of [4, ms]) {
+      const b = createBudget({ steps: FULL_RES })
+      expect(feed(b, ms, cpu, 200)).toEqual([])
+      expect(b.settings).toEqual(STEPS[0])
+    }
   })
 })
