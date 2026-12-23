@@ -2,7 +2,7 @@
 // (roadends.js), and the map check's text taken in once (taken.js). Run with `bun test`.
 import { describe, test, expect } from 'bun:test'
 import { settleGround } from '../src/world/settle.js'
-import { thinEnds, runUnder } from '../src/world/roadends.js'
+import { thinEnds, runUnder, drawnLanes } from '../src/world/roadends.js'
 import { widthAlong, streets } from '../src/world/roadgraph.js'
 import { stampOf, lessTaken, marksLeft } from '../src/world/taken.js'
 
@@ -66,6 +66,44 @@ describe('a wide dirt road that ends in a small one', () => {
     const other = { ...on, pts: [[20, 30], [40, 30]] }
     expect(runUnder(N, other)).toBe(other)
   })
+})
+
+describe('a paved road that ends where a small one carries on', () => {
+  const net = () => ({ nodes: { a: { id: 'a', x: 0, z: 0, kind: 'plain' }, b: { id: 'b', x: 60, z: 0, kind: 'plain' } }, segs: { s: { id: 's', a: 'a', b: 'b', type: 'vag', street: 'v1', pts: [[0, 0, 1], [30, 0, 1], [60, 0, 1]] } } })
+  // (the import leaves the small one off half the road's width from its end)
+  const on = { kind: 3, w: 2.2, pts: [[63.5, .5], [75, 4], [90, 4]] }
+  test('narrows to its mouth and the small one starts from its end', () => {
+    const N = net()
+    expect(thinEnds(N, [on])).toEqual(['s'])
+    const w = widthAlong(N, N.segs.s)
+    expect(w(0)).toBe(7)
+    expect(w(40)).toBeCloseTo(7, 5)
+    expect(w(60)).toBeLessThan(5)
+    expect(w(60)).toBeGreaterThan(on.w)
+    for (const l of [on, { ...on, pts: [...on.pts].reverse() }]) {
+      const pts = runUnder(N, l).pts, near = Math.min(...pts.map(p => Math.hypot(p[0] - 60, p[1])))
+      expect(near).toBeLessThan(.1)
+      for (let i = 1; i < pts.length; i++) expect((pts[i][0] - pts[i - 1][0]) * (l === on ? 1 : -1)).toBeGreaterThan(0)
+    }
+    expect(thinEnds(N, [])).toEqual(['s'])
+    expect(w(60) === 7 || widthAlong(N, N.segs.s)(60) === 7).toBe(true)
+  })
+  test('not for one that comes to its side from behind the end, or lies further off', () => {
+    for (const pts of [[[59, 3.6], [45, 12]], [[66, 0], [80, 0]]]) {
+      const N = net(), l = { ...on, pts }
+      expect(thinEnds(N, [l])).toEqual([])
+      expect(runUnder(N, l)).toBe(l)
+    }
+  })
+})
+
+test('two small roads that meet end to end are drawn on over each other, others as they are', () => {
+  const N = { nodes: {}, segs: {} }, l = pts => ({ kind: 3, w: 2.2, pts })
+  const a = l([[0, 0], [20, 0]]), b = l([[21, 0], [40, 0]]), back = l([[21, 3], [0, 3]])
+  const [A, B, C] = drawnLanes(N, [a, b, back])
+  expect(A.pts.at(-1)[0]).toBeGreaterThan(21)
+  expect(B.pts[0][0]).toBeLessThan(20)
+  expect(C).toBe(back)
 })
 
 test('a text taken in is dropped from the browser it came from, what was done since kept', () => {

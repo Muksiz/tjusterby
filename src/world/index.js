@@ -44,7 +44,7 @@ import { plantChunk, houseGrid } from './forest.js'
 import { CHURCH_WALLS, oldTownLanes } from './oldstreets.js'
 import { laneList, laneIndex, squaresOf, KIND as LANE, KINDS as LANES } from './lanes.js'
 import { buildLanes } from './lanemesh.js'
-import { asphaltOn } from './onasphalt.js'
+import { asphaltOn, fillsOf } from './onasphalt.js'
 import { createPlants } from './plants.js'
 import { createYards } from './yardmesh.js'
 import { growsAt, plantable } from './plantplan.js'
@@ -95,7 +95,7 @@ import { jettyModel } from '../assets/buildings/refinerysite.js'
 import { seaSdf, harbour, fishSpot } from './sea.js'
 import { levelPads, padsOf } from './level.js'
 import { settleGround } from './settle.js'
-import { thinEnds, runUnder } from './roadends.js'
+import { thinEnds, drawnLanes } from './roadends.js'
 import { homesteadPads, paintHomestead } from './homestead.js'
 import { withPlayerHomeDrive, playerHomePads, paintPlayerHome, playerHomeSolids } from './playerhome.js'
 import { PLACES, placeAt, placeOfKind, createPlaceSwitch } from './fpplaces.js'
@@ -313,7 +313,7 @@ export async function createWorld(container, hooks, opts = {}) {
   roads.setQuality(curQuality === 'low')
   const L = roads.L
   // (how far (x, z) is from the nearest small road's edge: nothing grows or is built on one)
-  L.laneD = laneIndex(lanes).dist
+  L.laneD = laneIndex(drawnLanes(N, lanes)).dist
   // the cut pieces' streets (cuts above), by their names
   for (const c of Object.values(cuts)) c.streets = L.roads.filter(r => c.names.includes(r.name)).map(r => r.id)
   const cutIds = new Set(Object.values(cuts).flatMap(c => c.streets))
@@ -371,7 +371,7 @@ export async function createWorld(container, hooks, opts = {}) {
   for (const l of lanes) beds.lane(l)
   L.height = L.groundY = beds.height
   // (the small roads, not drawn over the roads and roundabouts they run into)
-  const laneMesh = buildLanes(scene, lanes, { height: drawnY, asphalt: () => asphaltOn(L, rings), drawn: l => runUnder(L.net.N, l) })
+  const laneMesh = buildLanes(scene, lanes, { height: drawnY, asphalt: () => asphaltOn(L, rings), drawn: list => drawnLanes(L.net.N, list) })
   if (oldPorvooHouses.length) scene.add(buildOldPorvooGroup(oldPorvooHouses, L.height))
   // (the bridge lamps, for their streaks on the river)
   const bridgeLamps = []
@@ -536,7 +536,9 @@ export async function createWorld(container, hooks, opts = {}) {
   vehicles.stops = infra.routes.stops
   const sites = buildSites(L, scene, rail, emit, vehicles)
   // (trees stand a little nearer a small road than one of the game's)
-  const treeRoadD = (x, z) => Math.min(L.roadD(x, z), L.laneD(x, z) + 1.8)
+  // (nothing grows on a junction's asphalt either: L.roadD is only the roads' own)
+  const fills = fillsOf(L)
+  const treeRoadD = (x, z) => fills.at(x, z) ? 0 : Math.min(L.roadD(x, z), L.laneD(x, z) + 1.8)
   // the forest on the airport's plot (world/nature.js), felled by the first airport step (p_air0)
   // (only its trees on the plot: the outline given is the plot's own, a little inside it)
   const airPlot = { u0: -AIR.len / 2 - 10, u1: AIR.len / 2 + 10, v0: -82, v1: 22, local: runwayLocal, at: fromRunway }
@@ -550,7 +552,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const forest = createForest(scene, { yAt: drawnY, rect: S, low: curQuality === 'low', worker: chunkPool, stream, plant: localTrees })
   // standing grass and grain round the camera (world/plants.js), off the roads, the railway and everything built; none
   // where Hammars has sunk. ?noplants: none at all (to measure what they cost)
-  const canPlant = plantable({ G, idx, wet, sites: SITES, flooded: (x, z) => flood?.on && flood.wet(x, z) })
+  const plantHere = plantable({ G, idx, wet, sites: SITES, flooded: (x, z) => flood?.on && flood.wet(x, z) }), canPlant = (x, z) => plantHere(x, z) && !fills.at(x, z)
   const plants = typeof location !== 'undefined' && new URLSearchParams(location.search).has('noplants') ? null : createPlants(scene, {
     yAt: drawnY, low: curQuality === 'low', stream,
     grows: (x, z) => { const i = Math.floor(x - G.x0), j = Math.floor(z - G.z0); return i >= 0 && j >= 0 && i < G.w && j < G.h ? growsAt(idx[j * G.w + i]) : -1 },
@@ -1469,6 +1471,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const applyOn = (bd, terrain, forest) => act => {
     const L = bd.L, was = { ...L.net.N.segs }
     const change = applyLive(bd, act), segs = L.net.N.segs
+    if (bd.scene === scene) fills.changed()
     const box = [Infinity, Infinity, -Infinity, -Infinity], grow = P => { for (const p of P) { box[0] = Math.min(box[0], p[0] - 16); box[1] = Math.min(box[1], p[1] - 16); box[2] = Math.max(box[2], p[0] + 16); box[3] = Math.max(box[3], p[1] + 16) } }
     for (const id of [...(change.segs ?? []), ...(change.changed ?? [])]) if (segs[id]) grow(segs[id].pts)
     for (const id of change.removed ?? []) if (was[id]) grow(was[id].pts)
@@ -1637,9 +1640,9 @@ export async function createWorld(container, hooks, opts = {}) {
     const i = lanes.indexOf(lane), keys = new Set(i < 0 ? [] : squaresOf([lane]).keys()), was = lane.pts
     if (!pts) { lanes.splice(i, 1); beds.drop(lane) }
     else { if (i < 0) lanes.push(lane); lane.pts = pts; beds.lane(lane); for (const k of squaresOf([lane]).keys()) keys.add(k) }
-    L.laneD = laneIndex(lanes).dist
-    laneMesh.redraw(keys)
     const ends = thinEnds(L.net.N, lanes)
+    L.laneD = laneIndex(drawnLanes(L.net.N, lanes)).dist
+    laneMesh.redraw(keys)
     if (ends.length) applyRoad(() => ({ changed: ends, nodes: [] }))
     const P = [...was, ...(pts ?? [])]
     growBack(P.map(p => p[0]), P.map(p => p[1]))
