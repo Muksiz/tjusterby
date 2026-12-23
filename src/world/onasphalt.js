@@ -5,7 +5,7 @@
 // No DOM, no three.js.
 import { roadBeds } from './ground.js'
 import { nearestOn, TYPES } from './roadgraph.js'
-import { nodeTriangles } from './roadgeom.js'
+import { nodeTriangles, segShape } from './roadgeom.js'
 
 const CELL = 4
 const IN = .08                 // asphalt counts from this far in from its edge (what borders it is not on it)
@@ -99,6 +99,44 @@ function nearLines(list, P, x, z) {
   return out
 }
 
+// Whether (x, z) lies by a junction on the ground, within its roads' widths but outside the asphalt drawn there: the
+// distances go round each road's end at the node, where the junction's edge runs straight from one road to the next (K119:
+// a lane stopped a unit short of it). Each junction's asphalt is put together the first time it is asked for
+function cutCorners(L) {
+  const { shapes, N } = L.net, C = 32, cells = new Map(), key = (i, j) => i * 100003 + j
+  for (const [nid, sh] of Object.entries(shapes)) {
+    const nd = N.nodes[nid]
+    if (!sh.fills?.length || nd?.kind !== 'plain' || nd.y - L.height(nd.x, nd.z) > 1.4) continue
+    const J = { nid, nd, r: Math.max(...sh.fills.flatMap(f => f.pts.map(([x, z]) => Math.hypot(x - nd.x, z - nd.z)))), set: null, by: null }
+    for (let i = Math.floor((nd.x - J.r) / C); i <= Math.floor((nd.x + J.r) / C); i++) for (let j = Math.floor((nd.z - J.r) / C); j <= Math.floor((nd.z + J.r) / C); j++) {
+      const k = key(i, j)
+      if (!cells.has(k)) cells.set(k, [])
+      cells.get(k).push(J)
+    }
+  }
+  let boxes = null
+  const lay = J => {
+    boxes ??= Object.values(N.segs).map(s => { const X = s.pts.map(p => p[0]), Z = s.pts.map(p => p[1]); return [s, Math.min(...X), Math.max(...X), Math.min(...Z), Math.max(...Z)] })
+    const { x, z } = J.nd, far = J.r + 12
+    J.set = asphaltSet(); J.by = []
+    addFills(J.set, shapes[J.nid])
+    for (const [s, x0, x1, z0, z1] of boxes) {
+      if (x < x0 - far || x > x1 + far || z < z0 - far || z > z1 + far) continue
+      if (s.a === J.nid || s.b === J.nid) addRoad(J.set, segShape(N, s.id, shapes).S, [[x, z]], J.r + 6)
+      // (another road close by has asphalt of its own there)
+      else if (s.pts.some(p => Math.hypot(p[0] - x, p[1] - z) < far)) J.by.push({ pts: s.pts, w: TYPES[s.type]?.w ?? 5 })
+    }
+  }
+  return (x, z) => {
+    for (const J of cells.get(key(Math.floor(x / C), Math.floor(z / C))) ?? []) {
+      if (Math.hypot(x - J.nd.x, z - J.nd.z) > J.r) continue
+      if (!J.set) lay(J)
+      if (!J.set.any(x, z) && !J.by.some(b => nearestOn(b.pts, [x, z]).d < b.w / 2)) return true
+    }
+    return false
+  }
+}
+
 // whether any asphalt lies at (x, z), as the roads are now (L: roads.js; rings: the roundabouts' nodes): for the small
 // roads, which end at its edge (lanemesh.js). L.roadD is 0 all over a road and never less, and counts bridges' decks too;
 // L.beds has only the roads on the ground, so a lane under a bridge is left whole
@@ -116,7 +154,8 @@ export function asphaltOn(L, rings) {
   const past = (x, z) => ends.some(([ex, ez, dx, dz, by]) => { const px = x - ex, pz = z - ez, u = px * dx + pz * dz; return u > 0 && u < 6 && Math.abs(px * dz - pz * dx) < 6 && !by.some(b => nearestOn(b.pts, [x, z]).d < b.w / 2) })
   // (a small road that a dirt road's end narrows to runs on under the end, which fades out over it: roadends.js)
   const tips = Object.values(nodes).filter(nd => nd.over), tip = (x, z) => tips.some(nd => Math.hypot(nd.x - x, nd.z - z) < nd.over + .5)
-  const on = (x, z) => (L.roadD(x, z) <= 0 && L.beds.distAt(x, z) <= 0 && !past(x, z) && !tip(x, z)) || fills.at(x, z) || rings.some(n => Math.abs(n.x - x) < 12 && Math.hypot(n.x - x, n.z - z) < n.ring.ro)
+  const cut = cutCorners(L)
+  const on = (x, z) => (L.roadD(x, z) <= 0 && L.beds.distAt(x, z) <= 0 && !past(x, z) && !tip(x, z) && !cut(x, z)) || fills.at(x, z) || rings.some(n => Math.abs(n.x - x) < 12 && Math.hypot(n.x - x, n.z - z) < n.ring.ro)
   // whether the road nearest (x, z) has asphalt: a dirt road's edge has none to blend into
   const bare = r => ['grus', 'sten'].includes(segs[r.segs?.[0]]?.type), some = b => roadBeds(L.roads.filter(r => bare(r) === b), 12)
   let dirt = null, tar = null
