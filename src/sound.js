@@ -181,6 +181,8 @@ const FX = {
   locker() { const t = now(); noise({ type: 'lowpass', f: 1500, d: .06, vol: .16, t }); for (const [f, v] of [[420, .05], [910, .03], [1630, .02]]) tone(f, { t, d: .22, vol: v }); noise({ f: 3900, q: 4, d: .03, vol: .05, t: t + .1 }) },
   // ----- the refinery (world/oilworld.js): shoes on steel grating, hands on rungs, a flare let loose, a truck's patience -----
   grating() { const t = now(), f = rand(330, 470); tone(f, { to: f * .8, d: .09, vol: .03, t }); tone(f * 2.76, { d: .13, vol: .014, t }); noise({ f: rand(2300, 3300), q: 2.4, d: .05, vol: .04, t }) },
+  // (two steel doors, seven metres high, and the hall behind them)
+  slam() { const t = now(); noise({ type: 'lowpass', f: 260, d: .5, vol: .8, t }); tone(52, { to: 30, d: .9, vol: .5, t }); noise({ f: 900, q: .7, d: .16, vol: .3, t }); for (let i = 1; i < 6; i++) { noise({ type: 'lowpass', f: 220, d: .5, vol: .34 * .62 ** i, t: t + i * .21 }); tone(140 - i * 6, { d: .5, vol: .05 * .7 ** i, t: t + i * .21 }) } },
   rung() { const t = now(), f = rand(520, 700); tone(f, { d: .16, vol: .035, t }); tone(f * 2.4, { d: .1, vol: .014, t }); noise({ type: 'lowpass', f: 900, d: .05, vol: .06, t }) },
   grass() { const t = now(); noise({ f: rand(2600, 3800), q: .8, a: .02, d: .1, vol: .028, t }); noise({ type: 'lowpass', f: 320, d: .07, vol: .05, t }) },
   flareUp() { const t = now(); noise({ type: 'lowpass', f: 130, to: 700, q: .8, a: 1.1, d: 8, vol: .5, t }); noise({ f: 900, to: 1600, q: .5, a: .8, d: 6, vol: .1, t }); for (let i = 0; i < 6; i++) tone(i % 2 ? 620 : 830, { type: 'square', t: t + i * .28, d: .24, vol: .022 }) },

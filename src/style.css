@@ -688,6 +688,8 @@ body:not(.dbgmode) .dbgonly,body.dbgmode #shopsec,body.dbgmode #projsec{display:
 .jepage{font-size:12px;color:inherit}
 /* the junction editor's own page (index.html?dev&korsningar): the editor a side panel by the map, the game's panels hidden;
    on a phone the map on top and the editor below it */
+/* out on the map in the story (story.html): only the world and first person's own controls */
+body.ute .game>:not(.mapbox),body.ute .tools,body.ute .hint,body.ute .follow,body.ute .travel,body.ute .toast,body.ute .fps:not(.speed){display:none!important}
 body.jedpage .panel,body.jedpage .mapbox>:not(canvas):not(.loader),body.jedpage .fps{display:none!important}
 body.jedpage .jed{top:0;left:0;bottom:0;width:min(440px,46vw);height:100dvh;max-height:none;border-radius:0}
 body.jedpage .mapbox{left:min(440px,46vw)}

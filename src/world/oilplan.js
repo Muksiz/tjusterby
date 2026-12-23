@@ -16,8 +16,9 @@ import { guards, quayhut, shedOf, sheds } from './oilsheds.js'
 import { bridges, feeds, openings, rackDoors, twins } from './oillinks.js'
 import { details } from './oildetail.js'
 import { stands } from './oilstands.js'
+import { HOLE, HOLE_PATH, STORY_RACK, inStore, storyOpenings, storySite } from './oilstory.js'
 import {
-  S, X, Z, R, inR, SEA, PARK, LOTS, GATE_AT, CONTROL, HOUSES, OLD_AT, RACK_PATHS, ROAD_RECTS, TWINS, houseRect, inWild, inside, hill, lift, nearRack, onRoad, wooded,
+  S, X, Z, R, inR, SEA, PARK, LOTS, GATE_AT, CONTROL, HOUSES, OLD_AT, RACK_PATHS, ROAD_RECTS, TWINS, houseRect, inWild, inside, hill, lift, nearRack, onRoad, storyGround, storyIs, wooded,
 } from './oilground.js'
 
 export * from './oilground.js'
@@ -118,9 +119,11 @@ function racks(site, doors) {
 
 // ---------- the whole of it ----------
 // steps: a generator, so the place can be built a piece a turn: it returns { site, ship, harbour, env parts }
-export function* buildSteps() {
+// story: with what only the story has there (oilstory.js)
+export function* buildSteps({ story = false } = {}) {
+  storyGround(story)
   const site = createSite({ lift }), r = rng(4242)
-  openings(site)
+  openings(site); if (story) storyOpenings(site)
   // the units, each turned with its pipes to its rack
   const doors = []
   for (const [i, u] of UNITS.entries()) {
@@ -160,20 +163,20 @@ export function* buildSteps() {
   yield 'control'
   houses(site, rng(1964))
   yield 'houses'
-  terminal(site); gate(site); fence(site); roads(site); tracks(site)
+  terminal(site); gate(site); fence(site, story ? [[HOLE.x, HOLE.z, HOLE.w]] : undefined); if (story) storySite(site); roads(site); tracks(site)
   yield 'roads'
   const harbour = createSite()
   jetty(harbour); adopt(site, harbour)
   const ship = createSite()
   buildShip(ship)
   yield 'ship'
-  ruins(site); details(site, rng(31)); avenues(site); stands(site)
+  ruins(site); details(site, rng(31)); avenues(site); stands(site, story ? [STORY_RACK] : [])
   yield 'details'
   workers(site)
-  grow(site)
+  grow(site, story ? HOLE_PATH : null)
   return { site, harbour, ship }
 }
-export function buildPlan() { const it = buildSteps(); let s = it.next(); while (!s.done) s = it.next(); return s.value }
+export function buildPlan(how) { const it = buildSteps(how); let s = it.next(); while (!s.done) s = it.next(); return s.value }
 
 function bund(s, [x0, z0, x1, z1], r) {
   const h = 1.15, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, gravel = paint(0x7b776c, .05)
@@ -248,12 +251,12 @@ function gate(s) {
   s.spot('exit', x - 2, 0, z + 17, 'Gå ut till Sköldvik', 6)
 }
 const MESH = paint(0x8c9498, .5)
-function fence(s) {
+// gaps: [x, z, how wide] each: the way out on the jetty, unless told otherwise
+function fence(s, gaps = [[X(977), Z(1545.5), 9]]) {
   s.chunk('fence')
-  const h = 3, gaps = [[X(977), Z(1545.5), 9]]
+  const h = 3
   for (const [a, b] of fenceRuns()) {
     const ax = X(a[0]), az = Z(a[1]), bx = X(b[0]), bz = Z(b[1]), l = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / l, uz = (bz - az) / l
-    // (the way out on the jetty)
     let pieces = [[0, l]]
     for (const [gx, gz, w] of gaps) { const t = (gx - ax) * ux + (gz - az) * uz, d = Math.hypot(gx - ax - ux * t, gz - az - uz * t); if (t > 0 && t < l && d < 3) pieces = [[0, t - w / 2], [t + w / 2, l]] }
     for (const [p, q] of pieces) {
@@ -348,6 +351,7 @@ export { HOUSE, SHIP }
 // which part of the plant one is in, for the sign on the screen
 export function whereAt(x, z, y = 0) {
   const up = y - lift(x, z), floor = Math.max(0, Math.floor((up + .6) / HOUSE.floor))
+  if (storyIs() && inStore(x, z)) return inStore(x, z, y) ? 'Lager 5' : 'Taket på lager 5'
   if (Math.abs(x - CONTROL.x) < 16 && Math.abs(z - CONTROL.z) < 16) return up > 8 ? 'Kontrollrummet' : 'Kontrollbyggnaden'
   for (const k in HOUSES) if (inR(houseRect(HOUSES[k]), x, z)) return ROOMS[k][Math.min(ROOMS[k].length - 1, floor)]
   const shed = shedOf(x, z); if (shed && up < shed.h) return shed.name
@@ -368,6 +372,7 @@ const ROOMS = { office: ['Huvudkontoret', 'Kontorslandskapet', 'Konstruktionsavd
 // is one under a roof there (for what is heard)
 export function indoorsAt(x, z, y = 0) {
   const up = y - lift(x, z), w = HOUSE.w / 2
+  if (storyIs() && inStore(x, z, y)) return true
   if (Math.abs(x - CONTROL.x) < w && Math.abs(z - CONTROL.z) < w) return up < HOUSE.floor * 3 - .5
   for (const k in HOUSES) if (inR(houseRect(HOUSES[k]), x, z)) return up < HOUSE.floor * { office: 4, canteen: 2, hall: 2, lab: 2 }[k] - .5
   const shed = shedOf(x, z); if (shed) return up < shed.h

@@ -72,7 +72,7 @@ const SAYS = {
 // mission: what a mission of the story's has going on here (story/nasteworld.js), or null: dress(site) lays out its things
 // before they are made into meshes; start({ scene, air, site }); off(spot): not to be used now; use(spot): true if it was
 // the mission's, or { sit, yaw, pitch } to sit down; leaving(): may one go out through the gate; push: its people's room;
-// breath(i, dt): how high flare i burns; update(dt, clock, eyes, camera, me); dispose()
+// spawn: where one starts (null: inside the gate); racks: bicycle racks of its own; breath(i, dt): how high flare i burns; update(dt, clock, eyes, camera, me); dispose()
 export async function buildOilWorld({ el, keys, lock = null, renderer = null, quality = 'high', reduce = false, winter = false, progress = () => {}, surroundings = null, mission = null, onExit, onState, onSound }) {
   const breathe = () => new Promise(r => typeof requestAnimationFrame === 'undefined' ? r() : setTimeout(r))
   // a generator run a slice at a time
@@ -80,7 +80,7 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
   const low = quality === 'low', scene = new THREE.Scene(), throws = []
   scene.background = new THREE.Color(0x05080f)
   progress('Svetsar ihop rören…'); await breathe()
-  const { site, harbour, ship } = await run(buildSteps())
+  const { site, harbour, ship } = await run(buildSteps({ story: !!mission }))
   mission?.dress(site)
   // the jetty and the ship have frames of their own
   const quay = new THREE.Group(); quay.position.set(HARBOUR.x, 0, HARBOUR.z); quay.rotation.y = HARBOUR.a
@@ -151,7 +151,7 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
   // (nobody walks through a truck)
   const pushes = env.push
   env.push = (x, z, y, o, r = BODY.r) => { pushes(x, z, y, o, r); if (mission?.push(o.x, o.z, y, r, spot2)) pushes(spot2.x, spot2.z, y, o, r); if (trucks.push(o.x, o.z, y, r, spot2)) pushes(spot2.x, spot2.z, y, o, r); if (rides.push(o.x, o.z, y, r, spot3, rides.on)) pushes(spot3.x, spot3.z, y, o, r); return o }
-  const spot3 = { x: 0, z: 0 }, rides = createRides({ env, indoors: indoorsAt, movers: [trucks, ...(mission ? [{ push: (x, z, y, r, o) => { const p = mission.push(x, z, y, r, o); o.x = p ? p.x : x; o.z = p ? p.z : z; return !!p } }] : [])] })
+  const spot3 = { x: 0, z: 0 }, rides = createRides({ env, indoors: indoorsAt, racks: mission?.racks, movers: [trucks, ...(mission ? [{ push: (x, z, y, r, o) => { const p = mission.push(x, z, y, r, o); o.x = p ? p.x : x; o.z = p ? p.z : z; return !!p } }] : [])] })
   const rect = b => R([b.x - b.w / 2, b.z - b.d / 2, b.x + b.w / 2, b.z + b.d / 2]), carts = buildRides(air, rides.list, {
     box: BOX, roads: ROAD_RECTS, blocks: [PARK, R(TERMINAL.rect), ...UNITS.map(rect)], houses: [...Object.values(HOUSES).map(h => houseRect(h)), ...BUILDINGS.filter((_, i) => !Object.values(HOUSES).some(h => h.i === i)).map(rect)], tanks: TANKS.map(t => [X(t.x), Z(t.z), t.r * S]),
     names: [['Kontroll', CONTROL.x, CONTROL.z], ['Kontor', HOUSES.office.x, HOUSES.office.z], ['Matsal', HOUSES.canteen.x, HOUSES.canteen.z], ['Aula', HOUSES.hall.x, HOUSES.hall.z], ['Labb', HOUSES.lab.x, HOUSES.lab.z], ['Parkering', (PARK[0] + PARK[2]) / 2, (PARK[1] + PARK[3]) / 2], ['Lastning', X(833), Z(1590)], ['Porten', GATE_AT.x + 16, GATE_AT.z], ['Kajen', 262, -28]],
@@ -160,7 +160,7 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
   scene.add(carts.group); throws.push(carts)
 
   // ---------- the visitor ----------
-  const me = createClimber(SPAWN), exposure0 = renderer?.toneMappingExposure ?? 1
+  const me = createClimber(mission?.spawn ?? SPAWN), exposure0 = renderer?.toneMappingExposure ?? 1
   let sitting = null, saved = null, exiting = false, hintKey = '', drag = null, surge = 0, told = null, toldFor = 0, honked = 0, fineFar = low ? 75 : 135, rigFar = low ? 28 : 55, eased = 0, unlooked = 9, rode = 0, wasF = false, wasQ = false, ticked = 0
   const left = [], standsInWay = q => q.y < 3 && trucks.waits(q.x, q.z)
   const eyes = new THREE.Vector3(), euler = new THREE.Euler(0, 0, 0, 'YXZ'), player = { x: 0, y: 0, z: 0 }
@@ -181,7 +181,7 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
   const ladder = () => me.on || me.move ? null : env.ladderAt(me.x, me.z, me.y)
   function standUp() { if (!sitting || mission?.seated) return false; sitting = null; if (saved) { Object.assign(me, saved); saved = null } say(true); return true }
   // out through the gate, unless a mission keeps it shut
-  function leave() { if (mission && !mission.leaving()) { me.x = Math.max(me.x, GATE_AT.x - 4.5); told = '<b>Porten</b> · Öppnar klockan 06.00'; toldFor = 5; return } exiting = true; onExit?.() }
+  function leave() { if (mission && !mission.leaving()) { me.x = Math.max(me.x, GATE_AT.x - 4.5); told = '<b>Porten</b> · Låst för natten. Hålet i staketet är kvar'; toldFor = 5; return } exiting = true; onExit?.() }
   function interact() {
     if (exiting || me.move || mission?.seated) return false
     if (sitting) return standUp()
@@ -350,7 +350,7 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
     scene.clear()
   }
   // (a seat's place is given in the building's frame)
-  mission?.start({ scene, air, site })
+  mission?.start({ scene, air, site, reduce, sound: (...a) => onSound?.(...a) })
   for (const s of site.spots) if (s.sit) s.at = s.seat ? [s.x + s.sit[0], s.y + s.sit[1], s.z + s.sit[2]] : [s.x + (s.sit[0] - 10.7), s.y + 1.25, s.z + (s.sit[2] + 1.1)]
   say(true)
   return {

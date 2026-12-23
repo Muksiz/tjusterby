@@ -2,11 +2,11 @@
 // (index.html?story, with a save of its own) in a frame that stays loaded, and rests while it isn't looked at.
 import { createMapView } from './mapview.js'
 import { MISSIONS, inbox, mailOf, missionsOf, readMail, unread } from './state.js'
-import { CLUES } from './naste.js'
+import { PHOTOS } from './naste.js'
 
 const TABS = ['post', 'map', 'game']
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
-const BUTTON = { new: 'Åk dit', begun: 'Fortsätt uppdraget', done: 'Spela igen' }
+const BUTTON = { new: 'Gå ut till bilen', begun: 'Gå ut till bilen', done: 'Åk dit igen' }
 
 // story: () => S; hooks: go(mission), leave(), changed() (something was read), dev, reduce, sfx(name)
 export function createComputer(root, { story, go, leave, changed, sfx, dev = false, reduce = false }) {
@@ -25,7 +25,7 @@ export function createComputer(root, { story, go, leave, changed, sfx, dev = fal
     at.scrollTop = 0
   }
   function photos(S) {
-    const P = S.missions.naste.photos, have = CLUES.filter(c => P[c.id])
+    const P = S.missions.naste.photos, have = PHOTOS.filter(c => P[c.id])
     return have.length ? `<h3>Dina bilder</h3><ul class="shots">${have.map(c => `<li><img src="${esc(P[c.id])}" alt=""><span>${esc(c.title)}</span></li>`).join('')}</ul>` : ''
   }
   function show(id) { mail = id; if (readMail(story(), id)) changed(); drawPost(); badge() }

@@ -10,8 +10,9 @@
 <main id="view"></main>
 
 <div class="hud">
-  <div id="goal" class="goal" hidden><span>Uppdrag</span><b id="goalt"></b></div>
-  <button id="away" class="away" type="button" hidden>Avbryt och åk hem</button>
+  <div id="goal" class="goal" hidden><span>Uppdrag</span><b id="goalt"></b><em id="way" hidden><svg id="wayi" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2l6 15-6-3.4L4 17z" fill="currentColor"/></svg><i id="wayt"></i></em></div>
+  <button id="away" class="away" type="button" hidden>Åk hem</button>
+  <button id="shoot" class="away shoot" type="button" hidden><kbd>P</kbd>Ta en bild</button>
   <button id="prompt" class="prompt" type="button" hidden><kbd>E</kbd><span id="promptt"></span></button>
   <p id="hint" class="hint" role="status" hidden></p>
   <p id="click" class="click" role="status" hidden>Klicka för att styra med musen</p>
@@ -19,8 +20,6 @@
   <div id="note" class="note" role="status" hidden><h2 id="notet"></h2><p id="noteb"></p><span><kbd>E</kbd> Vidare</span></div>
 </div>
 <div id="flash" class="flash"></div>
-<div id="black" class="black"></div>
-<section id="end" class="end" hidden><h1>Välkommen till familjen</h1><p>Fortsättning följer.</p><button id="wake" type="button" class="go">Vakna</button></section>
 
 <section id="pc" class="pc" aria-label="Datorn" hidden>
   <header>
