@@ -1935,7 +1935,7 @@ export async function createWorld(container, hooks, opts = {}) {
   }
   // what a place shows of the map round it (scripts/storyview.js keeps it in files for the story's page)
   const surroundings = () => ({
-    height: drawnY, houses, garages, roads: L.roads, lanes, cv, G, idx, plant: localTrees,
+    height: drawnY, houses, garages, oldTown: oldPorvooHouses, church: places.sites?.cathedral ?? null, season, roads: L.roads, lanes, cv, G, idx, plant: localTrees,
     free: (x, z) => treeRoadD(x, z) > 1.99 && green.free(x, z, .5) && canPlant(x, z),
   })
   const fpPlaces = createPlaceSwitch(PLACES, {

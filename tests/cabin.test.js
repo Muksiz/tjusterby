@@ -6,12 +6,13 @@ import { inflateSync } from 'node:zlib'
 import './canvas-stub.js'
 import { CABIN_COUNT } from '../src/world/cabinlight.js'
 import { BOUNDS, FIRES, HOUSE, JETTY, LAMPS, OPENINGS, ROOMS, SPAWN, STAIR, THINGS, WATER, YARD, boxOf, createEnv, floorAt, groundAt, lamp, roofAt, roomAt, stepWalk } from '../src/world/cabinplan.js'
+import { trunks } from '../src/world/cabinvista.js'
 import { unpackLight } from '../src/world/homelight.js'
 
 const DT = 1 / 20
 // everywhere one gets to on foot from the car: a flood of steps a quarter of a metre apart, over floors of their own
 function reached() {
-  const env = createEnv(), G = .25, key = (x, y, z) => `${Math.round(x / G)},${Math.round(y / 1.2)},${Math.round(z / G)}`, start = { ...SPAWN, y: groundAt(SPAWN.x, SPAWN.z) }, seen = new Map([[key(start.x, start.y, start.z), start]]), queue = [start]
+  const env = createEnv(trunks()), G = .25, key = (x, y, z) => `${Math.round(x / G)},${Math.round(y / 1.2)},${Math.round(z / G)}`, start = { ...SPAWN, y: groundAt(SPAWN.x, SPAWN.z) }, seen = new Map([[key(start.x, start.y, start.z), start]]), queue = [start]
   for (let i = 0; i < queue.length; i++) {
     const p = queue[i]
     for (let k = 0; k < 8; k++) {
@@ -44,7 +45,7 @@ test('nobody walks through the walls, off the upper floor or into the sea', () =
 }, 60000)
 
 test('the stairs climb evenly from the hall to the loft', () => {
-  const x = (STAIR.x0 + STAIR.x1) / 2, env = createEnv(), me = { x, y: 0, z: 4.5, yaw: 0, pitch: 0 }
+  const x = (STAIR.x0 + STAIR.x1) / 2, env = createEnv(trunks()), me = { x, y: 0, z: 4.5, yaw: 0, pitch: 0 }
   expect(floorAt(x, STAIR.foot - .01, 0)).toBeLessThan(.05)
   let last = 0
   for (let i = 0; i < 200 && me.z > .8; i++) { stepWalk(me, { f: 1, s: 0 }, DT, env); expect(me.y - last).toBeLessThan(.4); last = me.y }

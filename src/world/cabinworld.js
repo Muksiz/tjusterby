@@ -5,42 +5,49 @@
 // How it holds so many things: they are packed into one mesh a room for each kind of material (cabin/kit.js), all of them
 // share one set of surfaces and one sheet of prints, nothing in them moves, their shadows are drawn once, and only the
 // rooms that can be seen from where one stands are drawn, the small things in them only from near by.
-import { cameraPosition, fog, lights, max, min, positionWorld, renderGroup, smoothstep, step, uniform, vec2 } from 'three/tsl'
+import { cameraPosition, exp, fog, lights, max, min, positionWorld, renderGroup, step, uniform, vec2 } from 'three/tsl'
 import * as THREE from 'three/webgpu'
 import { buildCabinShell } from '../assets/cabin/architecture.js'
 import { paintArt } from '../assets/cabin/art.js'
 import { buildDust, buildFlames, buildSmoke } from '../assets/cabin/fire.js'
-import { buildGrass, buildGround, buildSea, buildTrees } from '../assets/cabin/ground.js'
+import { buildGrass, groundSteps, landGrid } from '../assets/cabin/ground.js'
 import { FURNISH } from '../assets/cabin/furnish.js'
 import { Builder } from '../assets/cabin/kit.js'
 import { cabinMaterials } from '../assets/cabin/materials.js'
 import { createCabinSurfaces, paintSteps } from '../assets/cabin/surfaces.js'
+import { buildSea, buildVista, createDaylight } from '../assets/cabin/vista.js'
 import { contactShadows } from '../assets/home/finish.js'
 import { loadLight } from '../assets/home/surfaces.js'
 import { CABIN_COUNT } from './cabinlight.js'
 import { CHIMNEY, HEARTH, HOUSE, ROOMS, SAUNA, SPAWN, WALKER, YARD, createEnv, floorAt, roomAt, stepWalk } from './cabinplan.js'
+import { createVista, trunks } from './cabinvista.js'
 import { homeClimate } from './homeclimate.js'
 import { buildSky } from './sky.js'
-import { waterGlow, waterSky, waterSun, waterTime } from './watershader.js'
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 const LOOK = .0024, PITCH_MAX = 1.48, WHITE = new THREE.Color(1, 1, 1)
 export const CABIN_FOV = 66
+// how far one sees: over the strait and the hills behind Sköldvik (cabinvista.js REACH)
+const FAR = 3900
 // how far from a room its small things are still drawn, by quality
 const SMALL = { high: 11, low: 5 }
 
-export async function buildCabinWorld({ el, keys, lock = null, renderer = null, skyMaps = null, quality = 'high', reduce = false, progress = () => {}, onExit, onState }) {
+export async function buildCabinWorld({ el, keys, lock = null, renderer = null, skyMaps = null, quality = 'high', reduce = false, progress = () => {}, surroundings = null, onExit, onState }) {
   const low = quality === 'low', breath = () => new Promise(r => setTimeout(r))
   // (a generator run in slices, so the page lives on behind the veil)
   const spread = async g => { let s, t = performance.now(); do { s = g.next(); if (performance.now() - t > 40) { await breath(); t = performance.now() } } while (!s.done); return s.value }
   progress('Letar efter nyckeln…'); await breath()
 
   const scene = new THREE.Scene()
-  scene.background = new THREE.Color(0x9bc4e8); scene.fog = new THREE.Fog(0xb9d6ec, 40, 330)
+  scene.background = new THREE.Color(0x9bc4e8); scene.fog = new THREE.Fog(0xb9d6ec, 40, 3400)
   // the haze is outdoors only: the part of the line of sight inside the house gathers none
-  const U = v => uniform(v).setGroup(renderGroup), range = U(new THREE.Vector2()), tint = U(scene.fog.color), half = vec2(7.2, 5), ray = positionWorld.sub(cameraPosition), delta = ray.xz.abs().max(.00001).mul(step(0, ray.xz).mul(2).sub(1))
-  const a = half.negate().sub(cameraPosition.xz).div(delta), b = half.sub(cameraPosition.xz).div(delta), enter = min(a, b), exit = max(a, b), indoors = min(1, min(exit.x, exit.y)).sub(max(0, max(enter.x, enter.y))).max(0)
-  scene.fogNode = fog(tint, smoothstep(range.x, range.y, ray.length().mul(indoors.oneMinus())))
+  const U = v => uniform(v).setGroup(renderGroup), thick = U(1 / 2600), tint = U(scene.fog.color), half = vec2(7.2, 5)
+  const clear = p => {
+    const ray = p.sub(cameraPosition), delta = ray.xz.abs().max(.00001).mul(step(0, ray.xz).mul(2).sub(1)), a = half.negate().sub(cameraPosition.xz).div(delta), b = half.sub(cameraPosition.xz).div(delta), enter = min(a, b), exit = max(a, b)
+    const indoors = min(1, min(exit.x, exit.y)).sub(max(0, max(enter.x, enter.y))).max(0)
+    return exp(ray.length().mul(indoors.oneMinus()).mul(thick).negate())
+  }
+  scene.fogNode = fog(tint, clear(positionWorld).oneMinus())
 
   const climate = { exposure: 1 }, ground = new THREE.Color(0x8a6f48)
   const hemi = new THREE.HemisphereLight(0xd4eaff, 0x808e5c, .98), sun = new THREE.DirectionalLight(0xfff1d2, 2.4)
@@ -52,7 +59,7 @@ export async function buildCabinWorld({ el, keys, lock = null, renderer = null, 
   const copy = k => skyMaps?.[k].clone() ?? new THREE.Texture(), clouds = copy('clouds'), deck = copy('deck'), moonMap = copy('moonMap')
   const sky = buildSky(scene, renderer, { hemi, sun, bg: scene.background, quality, clouds, deck, moonMap, air: { rise: 3.6, zenith: 0x2a70bd } })
   sky.dome.rotation.y = sky.stars.rotation.y = -HOUSE.turn
-  const skyState = { eye: null, at: sun.target.position, far: 420, weather: climate, lit: [] }, toHouse = new THREE.Matrix4().makeRotationY(-HOUSE.turn)
+  const skyState = { eye: null, at: sun.target.position, far: FAR, weather: climate, lit: [] }, toHouse = new THREE.Matrix4().makeRotationY(-HOUSE.turn)
 
   progress('Bilar timret och väver mattorna…')
   const light = typeof location === 'undefined' ? null : loadLight((import.meta.env?.BASE_URL ?? '/') + 'cabin/light.bin', CABIN_COUNT)
@@ -87,15 +94,18 @@ export async function buildCabinWorld({ el, keys, lock = null, renderer = null, 
 
   progress('Krattar löv…'); await breath()
   const out = new THREE.Group(); out.name = 'outside'; scene.add(out)
-  const grass = buildGrass(S, low, reduce, time), sea = buildSea(M.trees)
-  out.add(buildGround(S, low)); await breath(); out.add(grass, buildTrees(M.trees, low), sea.group)
+  const vista = createVista(surroundings), land = await spread(landGrid(vista, low)), air = createDaylight({ above: S.uniforms.skyAbove, below: S.uniforms.skyBelow, haze: tint, time, clear }), { u } = air
+  const grass = buildGrass(S, low, reduce, time); await breath()
+  out.add(await spread(groundSteps(S, land)), grass, buildSea(air, land)); await breath()
+  progress('Tittar ut över fjärden…'); await breath()
+  const view = buildVista(air, vista, { low }); out.add(view.group); await breath()
   const smoke = buildSmoke([[(HEARTH.x0 + HEARTH.x1) / 2 - .28, HEARTH.top + .3, 1.05, 1.9, 5.5, .3], [(HEARTH.x0 + HEARTH.x1) / 2 + .28, HEARTH.top + .3, 1.05, 1.5, 4.6, .22], [CHIMNEY.x - .15, 7.7, CHIMNEY.z, 1.4, 4.2, .2], [SAUNA.x0 + 4.1, 3.0, -17.6, 1.5, 4.4, .24], ...B.steam ?? []], time)
   const flames = buildFlames(B.flames, time), dust = buildDust([[-6.8, -2, .4, 2.6, -4.4, 0], [-6.8, -3.4, 1, 2.3, 2, 4], [4.6, 6.9, .8, 2.2, -.2, 3], [3.6, 6.9, 3.2, 5.6, -2, 2]], time)
   flames.renderOrder = 4; smoke.renderOrder = 5; scene.add(flames, smoke, dust); dust.visible = !reduce
   for (const g of [out, ...[...rooms.values()].map(r => r.group)]) g.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false })
 
   // ---------- the walker ----------
-  const env = createEnv(), me = { ...SPAWN }, input = { f: 0, s: 0, run: false, jump: false, crouch: false }, euler = new THREE.Euler(0, 0, 0, 'YXZ')
+  const env = createEnv(trunks()), me = { ...SPAWN }, input = { f: 0, s: 0, run: false, jump: false, crouch: false }, euler = new THREE.Euler(0, 0, 0, 'YXZ')
   const exposure0 = renderer?.toneMappingExposure ?? 1
   let drag = null, near = null, told, exiting = false, here = '', lastSun = null, settled = false, pictured = 0
   const captured = () => !!lock?.locked, onBlur = () => { drag = null }, onDown = e => { if (e.button === 0 && !captured()) drag = { x: e.clientX, y: e.clientY } }, onUp = () => { drag = null }
@@ -121,6 +131,8 @@ export async function buildCabinWorld({ el, keys, lock = null, renderer = null, 
       r.group.visible = on && (all || d < 45)
       for (const m of r.small) m.visible = all || (r.box ? d < far : m.geometry.boundingSphere.center.distanceTo(eye) - m.geometry.boundingSphere.radius < (low ? 14 : 24))
     }
+    // (always autumn here: nothing in the yard knows snow)
+    view.update(eye, 0)
     for (const m of grass.children) m.visible = m.boundingSphere.center.distanceTo(eye) < (low ? 15 : room === 'ute' ? 26 : 19)
   }
   // what shines mirrors the room it is in: a picture of each, taken on arrival
@@ -128,7 +140,7 @@ export async function buildCabinWorld({ el, keys, lock = null, renderer = null, 
   function takePictures() {
     const was = renderer.toneMappingExposure, take = (id, room, at, far) => { sight(room, at); pictures[id]?.dispose(); pictures[id] = pmrem.fromScene(scene, .012, .1, far, { size: 128, position: at }) }
     sky.stars.visible = false; scene.updateMatrixWorld()
-    take('ute', 'ute', new THREE.Vector3(1, 1.4, 11), 300)
+    take('ute', 'ute', new THREE.Vector3(1, 1.4, 11), FAR)
     for (const id of low ? ['stuga'] : Object.keys(ROOMS)) take(id, id, middle(id), 60)
     sky.stars.visible = true; renderer.toneMappingExposure = was
     here = ''
@@ -146,9 +158,9 @@ export async function buildCabinWorld({ el, keys, lock = null, renderer = null, 
     input.f = (k.has('fwd') ? 1 : 0) - (k.has('back') ? 1 : 0); input.s = (k.has('right') ? 1 : 0) - (k.has('left') ? 1 : 0); input.run = !!keys.fast; input.jump = !!keys.jump; input.crouch = !!keys.crouch
     stepWalk(me, input, dt, env)
     camera.position.set(me.x, me.y + WALKER.eye + me.lift, me.z); camera.quaternion.setFromEuler(euler.set(me.pitch, me.yaw, 0, 'YXZ'))
-    camera.near = .05; camera.far = 420; camera.updateProjectionMatrix()
+    camera.near = .05; camera.far = FAR; camera.updateProjectionMatrix()
     const eye = camera.position, room = roomAt(me.x, me.z, me.y)
-    time.value = reduce ? 0 : clock; waterTime.value = reduce ? 0 : clock; if (!reduce) sea.update(clock)
+    time.value = reduce ? 0 : clock;
 
     Object.assign(skyState, { eye, clock: reduce ? 0 : clock, winter: climate.winter, autumn: climate.autumn, spring: climate.spring, lapse: conditions.lapse, blood: conditions.rare?.blood, aurora: conditions.rare?.aurora, meteors: conditions.rare?.meteors })
     sky.apply(conditions.tod ?? .34, skyState)
@@ -156,7 +168,10 @@ export async function buildCabinWorld({ el, keys, lock = null, renderer = null, 
     sky.moon.position.sub(sky.moon.target.position).applyMatrix4(toHouse).add(sky.moon.target.position)
     sun.position.set(x, y, z).multiplyScalar(60).add(sun.target.position); sun.intensity = 3.6 * direct + flash * 1.5
     if (sky.moon.intensity > sun.intensity) { sun.position.copy(sky.moon.position).sub(sky.moon.target.position).setLength(60).add(sun.target.position); sun.color.copy(sky.moon.color); sun.intensity = sky.moon.intensity }
-    waterSun.value.set(x, y, z); waterGlow.value.copy(sun.color).multiplyScalar(5 * direct); waterSky.value.copy(scene.background).lerp(hemi.color, .5).multiplyScalar(hemi.intensity * .9)
+    // (what sees no shadows, the woods and the sea, is lit by whichever shines, sun or moon)
+    u.sunAt.value.copy(sun.position).sub(sun.target.position).normalize(); u.sun.value.copy(sun.color).multiplyScalar(sun.intensity); u.zenith.value.copy(scene.background).lerp(hemi.color, .5).multiplyScalar(hemi.intensity * .8)
+    u.lamps.value = .3 + lamps * .8 + night * 1.8; u.px.value = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(200, el.clientHeight || 800)
+    if (!reduce) { u.fire[0].value = .9 + Math.sin(clock * 5.3) * .12 + Math.sin(clock * 11.9) * .06; u.fire[1].value = .5 + Math.sin(clock * 4.1 + 2) * .1 }
 
     const { skyAbove, skyBelow, lampLight, fireLight, shine } = S.uniforms, storm = flash * 2
     skyAbove.value.copy(hemi.color).lerp(WHITE, .45 * (1 - night)).multiplyScalar(.2 + 2.35 * fill + storm)
@@ -170,7 +185,7 @@ export async function buildCabinWorld({ el, keys, lock = null, renderer = null, 
     const wanted = room === 'ute' ? 1.18 : room === 'veranda' ? 1.2 : 1.55 - night * .3
     climate.exposure += (wanted - climate.exposure) * (settled ? 1 - Math.exp(-dt * 2.2) : 1); settled = true
     if (renderer) renderer.toneMappingExposure = exposure0 * climate.exposure
-    scene.fog.near = (40 - cloud * 20) * (1 - mist) + 2 * mist; scene.fog.far = (400 - cloud * 120) * (1 - mist) + 34 * mist; range.value.set(scene.fog.near, scene.fog.far)
+thick.value = 1 / ((2600 - cloud * 1100) * (1 - mist) ** 2 + 24 * mist)
 
     // Its shadows are drawn when the light has moved, with everything in place; then nothing out of sight is
     const moved = !lastSun || lastSun.distanceToSquared(sun.position) > .4
@@ -189,7 +204,7 @@ export async function buildCabinWorld({ el, keys, lock = null, renderer = null, 
   }
   function dispose() {
     el.removeEventListener('pointerdown', onDown); removeEventListener('pointerup', onUp); removeEventListener('pointermove', onMove); removeEventListener('blur', onBlur)
-    sky.disposeTextures(); sea.dispose(); clouds.dispose(); deck.dispose(); moonMap.dispose()
+    sky.disposeTextures(); view.dispose(); air.dispose(); clouds.dispose(); deck.dispose(); moonMap.dispose()
     for (const p of Object.values(pictures)) p.dispose()
     pmrem?.dispose(); S.dispose()
     const geos = new Set(), mats = new Set()
