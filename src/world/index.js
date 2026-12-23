@@ -77,7 +77,7 @@ import { mapLimits, townAt, HEAVY, winterCap, KMH as UNITS } from './speeds.js'
 import { faceStreets, gateTracks, placeDirt, dirtLevel, pitPatch, fleetRoutes, junctionRoutes } from './fleet.js'
 import { placeStop, busRoutes } from './buses.js'
 import { BAY } from './land.js'
-import { TIPS, HAULS, TUNNEL, SNOW_TIPS, SNOW_PILES, GRAVEL_PITS, snowEnd, tipEnd } from './land.js'
+import { TIPS, HAULS, TUNNEL, SNOW_TIPS, SNOW_PILES, GRAVEL_PITS, TIP_R, snowEnd, tipEnd, haulEnd } from './land.js'
 import { clipToBoard } from './geo.js'
 import { SITES, DC_SPOTS, TJ, oldAt, runwayLocal, fromRunway, sitePads, siteGround, snigelLevel } from './land.js'
 import { createKeys, keyStep, keyTyping } from './keys.js'
@@ -412,7 +412,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const fleetTime = byLimit(fleetNet.roads, L.speedLimit, HEAVY, fleetNet === wholeNet ? wholeWeight : L.roadWeight)
   const ways = planner(fleetNet.graph, { weight: fleetTime.weight, rates: fleetTime.rates, ok: r => r.kind !== 'e18' && !cutIds.has(r.id), motorway: motorwayOf(fleetNet.roads) })
   faceStreets(ways)
-  placeDirt(ways, dirtClear({ water, roadD: L.roadD, hg }), { line: railLine, railD: L.railD, station: SITES.station, onPlot: (x, z) => onPlot(x, z, 10) }, water)
+  placeDirt(ways, dirtClear({ water, roadD: L.roadD, laneD: L.laneD, hg }), { line: railLine, railD: L.railD, station: SITES.station, onPlot: (x, z) => onPlot(x, z, 10) }, water)
   // (the tips', piles' and pits' patches levelled, so a truck stands level on them: fleet.js dirtLevel; the ground is
   // drawn from L.height chunk by chunk later, so it shows)
   L.dirtD = (x, z) => Math.min(L.roadD(x, z), L.laneD(x, z))
@@ -422,7 +422,11 @@ export async function createWorld(container, hooks, opts = {}) {
   { const st = placeStop(ways, new Map(fleetNet.roads.map(r => [r.id, r]))); if (st) L.stops.busA = st }
   {
     const along = ([a, b], w) => { const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4)); return Array.from({ length: n + 1 }, (_, i) => ({ x: a[0] + (b[0] - a[0]) * i / n, z: a[1] + (b[1] - a[1]) * i / n, w, d: w })) }
-    const extra = [...Object.values(TIPS).flatMap(t => along(t, 9)), ...[...Object.values(SNOW_TIPS), ...Object.values(SNOW_PILES), ...Object.values(GRAVEL_PITS)].flatMap(t => along(t, 30)), ...Object.values(HAULS).flatMap(h => along(h, 9)), ...gateTracks(ways).flatMap(t => along(t, 8)),
+    const extra = [...Object.values(TIPS).flatMap(t => along(t, 9)), ...[...Object.values(SNOW_TIPS), ...Object.values(SNOW_PILES), ...Object.values(GRAVEL_PITS)].flatMap(t => along(t, 30)),
+      // (and all of the round of earth at a tip's and a haul track's end: infra.js dirtWorks, up to 12 % out)
+      ...[...Object.values(TIPS).map(tipEnd), ...Object.values(HAULS).map(haulEnd)].map(([x, z]) => ({ x, z, w: TIP_R * 1.12 * Math.SQRT2, d: TIP_R * 1.12 * Math.SQRT2 })),
+      // (all of a pile's or pit's patch, however far to the side its heaps lie: fleet.js pitPatch)
+      ...[...Object.values(SNOW_PILES).map(sp => [sp, false]), ...Object.values(GRAVEL_PITS).map(sp => [sp, true])].map(([sp, pit]) => { const q = pitPatch(sp, L.dirtD, water, pit); return { x: q.x, z: q.z, w: q.R * Math.SQRT2, d: q.R * Math.SQRT2 } }), ...Object.values(HAULS).flatMap(h => along(h, 9)), ...gateTracks(ways).flatMap(t => along(t, 8)),
       ...railLine.filter((p, i) => i % 3 === 0 && !underground(p[0], p[1])).map(p => ({ x: p[0], z: p[1], w: 16, d: 16 })),
       ...signs.map(s => s.kind === 'small' ? { x: s.x, z: s.z, w: 4, d: 4 } : { x: s.x, z: s.z, w: 12, d: 12 }),
       ...(L.stops.busA ? Array.from({ length: 13 }, (_, k) => { const st = L.stops.busA, p = st.at((k - 6) * (BAY.L + BAY.T) / 6); return { x: p[0], z: p[1], w: (st.hw + BAY.W + 5) * 2, d: (st.hw + BAY.W + 5) * 2 } }) : [])]

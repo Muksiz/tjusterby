@@ -211,6 +211,17 @@ export function sitePads(natural, level = null) {
 // home along z = cross to the aisle (x = aisle), down it and nose east into the bay (to x = bayX), `bays` of them `w`
 // apart down z from z0
 export const SCHAKT_YARD = { slab: [-17, 29.5, -13, 22.5], home: [2, 6], gate: 2, loader: [-3.5, 4], heap: [-10, 4.5], cross: 10.5, aisle: 14.5, bayX: 22.5, bays: 10, w: 3.3, z0: 19, dock: [[9.5, 14.5], 20] }
+// What stands in the yard: its heaps (a cone each: r round, h high; the loader's own at SCHAKT_YARD.heap; kross: the
+// crusher's, there once it is), the crusher's box [x0, x1, z0, z1], and the machines after the loader [x, z, the way it
+// faces, its pose (excavator.js excavatorStatic)]: the heaps inside the fence and clear of the crusher's box, and no
+// machine's tracks on a heap (tests/piles.test.js)
+export const SCHAKT_HEAPS = [
+  { x: -11.2, z: -7.4, r: 4.8, h: 4.3, n: 9, color: 0xa08960 }, { x: -4.7, z: -9.2, r: 3.2, h: 2.9, n: 8, color: 0x8f8a7a },
+  { x: SCHAKT_YARD.heap[0], z: SCHAKT_YARD.heap[1], r: 4.4, h: 4, n: 9, color: 0xa08960 },
+  { x: -12, z: -1, r: 4, h: 3.6, n: 9, color: 0x9a9a92, kross: true },
+]
+export const SCHAKT_CRUSHER = [-1, 5, -10.5, -5.5]
+export const SCHAKT_MACHINES = [[11.5, 6, 2.15, [0, 0, 0, 0]], [6.5, -3.5, .15, [.4, .9, 1.4, .6]], [-12, 12.5, .3, [0, 0, 0, 0]], [-5, -2.6, 2.5, [-.2, 1.5, .8, -.3]], [10.2, -9.5, Math.PI, [.2, .5, .3, 0]]]
 export const schaktAt = (lx, lz) => {
   const [x, z] = SITES.schakt, c = Math.cos(SITES.schaktA), s = Math.sin(SITES.schaktA)
   return [x + lx * c + lz * s, z - lx * s + lz * c]

@@ -149,10 +149,14 @@ const PIT_GAP = 6
 // (how far from where each is wanted it may end up for that: the nearest that fits)
 const NEAR = 150, NEAR_OUT = 320
 const ringFar = (roadD, x, z, R, gap = DIRT_GAP) => { for (let k = 0; k < 32; k++) { const a = k / 32 * Math.PI * 2; if (roadD(x + Math.cos(a) * R, z + Math.sin(a) * R) <= gap) return false } return true }
+// (all of a patch, R round, open ground: no house, water, road or small road under it)
+const discOpen = (ok, x, z, R) => ok(x, z) && [1 / 3, 2 / 3, 1].every(f => { for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2; if (!ok(x + Math.cos(a) * R * f, z + Math.sin(a) * R * f)) return false } return true })
 export function placeDirt(P, clear, rail = null, wet = null) {
-  const roadD = clear.roadD
+  const roadD = clear.roadD, railD = rail?.railD ?? (() => 99)
+  // (the ground a patch may lie on: open, and off the railway's embankment)
+  const ground = (x, z) => clear(x, z) && railD(x, z) > RAIL_CLEAR
   // (the patch drawn a little wobbly round its R: infra.js dirtWorks, up to 12 % out)
-  const tipFar = roadD ? sp => ringFar(roadD, sp[1][0], sp[1][1], TIP_R * 1.12) : null
+  const tipFar = roadD ? sp => ringFar(roadD, sp[1][0], sp[1][1], TIP_R * 1.12) && discOpen(ground, ...tipEnd(sp), TIP_R * 1.12) : null
   for (const [k, [, at, to, len]] of Object.entries(TIP_SPEC)) {
     const o = { to: oldAt(...to), clear, room: TIP_R + 1 }
     const sp = (tipFar && spurClosest(P, TIP_AT[k] ?? oldAt(...at), NEAR, ...[len + 10, len + 14, len + 6].map(l => ({ ...o, len: l, ok: tipFar })))) ||
@@ -172,7 +176,8 @@ export function placeDirt(P, clear, rail = null, wet = null) {
     const taken = () => [...Object.values(TIPS), ...Object.values(SNOW_PILES), ...Object.values(GRAVEL_PITS)].map(t => t[1])
     const apart = (x, z) => clear(x, z) && taken().every(t => Math.hypot(t[0] - x, t[1] - z) > 40)
     for (const [k, at] of Object.entries(spec)) {
-      const far = gap => sp => { const q = pitPatch(sp, roadD, wet ?? (() => false), T === GRAVEL_PITS); return ringFar(roadD, q.x, q.z, Math.max(q.R, T === GRAVEL_PITS ? DIRT_R.pit : DIRT_R.pile) * 1.12, gap) }
+      // (the layout as it is drawn: sites.js stopSite and index.js ask with the small roads too)
+      const far = gap => sp => { const q = pitPatch(sp, clear.dirtD ?? roadD, wet ?? (() => false), T === GRAVEL_PITS); return ringFar(roadD, q.x, q.z, Math.max(q.R, T === GRAVEL_PITS ? DIRT_R.pit : DIRT_R.pile) * 1.12, gap) && discOpen(ground, q.x, q.z, q.R * 1.12) }
       // (near where it is wanted, with the gap or a smaller one, before going further afield as it did)
       const sp = (roadD && (spurClosest(P, at, NEAR, ...[30, 36, 42, 26].map(len => ({ len, clear: apart, room: 16, ok: far(PIT_GAP) }))) ||
         spurClosest(P, at, NEAR, ...[30, 36, 26].map(len => ({ len, clear: apart, room: 12, ok: far(3) }))) ||
@@ -182,20 +187,21 @@ export function placeDirt(P, clear, rail = null, wet = null) {
       if (sp) T[k] = sp
     }
   }
-  const railD = rail?.railD ?? (() => 99)
   // (the ground a haul track crosses: open, and off the railway's embankment)
-  const open = (x, z) => clear(x, z) && railD(x, z) > RAIL_CLEAR
+  const track = clear.track ?? clear, open = (x, z) => track(x, z) && railD(x, z) > RAIL_CLEAR
   const RAIL = oldAt(282, 246)
   const site = { p_air1: [AIR.x, AIR.y], p_air2: [AIR.x, AIR.y], p_air3: [AIR.x, AIR.y - 58], p_air4: [AIR.x + 58, AIR.y - 64], p_kylning: DC_SPOTS[0].slice(0, 2), p_ostbanan: RAIL, p_station: RAIL, p_dubbel: RAIL }
   // the railway's digs: beside the line, clear of it, each its own (the dig's patch round its pad, HAUL_SHORT short of
   // the track's end)
-  const pads = {}
+  // (on the station's side of the line if a street reaches it there without crossing the line, else on the other)
+  const pads = {}, tracks = {}
   if (rail?.line?.length > 1 && rail.station) {
-    for (const [id, along] of Object.entries(RAIL_DIGS)) {
-      const want = besideLine(rail.line, rail.station, along, RAIL_OFF)
+    for (const [id, along] of Object.entries(RAIL_DIGS)) for (const off of [RAIL_OFF, -RAIL_OFF]) {
+      const want = besideLine(rail.line, rail.station, along, off)
       const taken = Object.values(pads)
-      const pad = want && fitPad(want, (x, z) => open(x, z) && taken.every(t => Math.hypot(t[0] - x, t[1] - z) > PAD * 2.4) && railD(x, z) > PAD + RAIL_CLEAR)
-      if (pad) pads[id] = pad
+      const pad = want && fitPad(want, (x, z) => ground(x, z) && taken.every(t => Math.hypot(t[0] - x, t[1] - z) > PAD * 2.4) && railD(x, z) > PAD + RAIL_CLEAR)
+      const way = pad && haulTrack(P, pad, open, { pad: PAD })
+      if (way) { pads[id] = pad; tracks[id] = way; break }
     }
   }
   // (the airport's stages share one track off the road: the plot itself is open, its houses gone)
@@ -205,7 +211,7 @@ export function placeDirt(P, clear, rail = null, wet = null) {
     let q, end
     // (from the street to the pad, and on HAUL_SHORT past it, where land.js haulEnd puts the pad back; with no open way
     // to it, as the old board has it)
-    const t = pads[id] && haulTrack(P, pads[id], open, { pad: PAD })
+    const t = tracks[id]
     if (t) {
       q = t[0]
       const d = Math.hypot(pads[id][0] - q[0], pads[id][1] - q[1]) || 1

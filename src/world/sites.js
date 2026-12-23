@@ -9,7 +9,7 @@ import { TYPES } from './roadgraph.js'
 import { hamari } from '../assets/buildings/hamari.js'
 import { HAMARI_YAW, summerBoats } from './hamari.js'
 import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh, signTexture, twoSided, lotMesh, asphaltLot } from './kit.js'
-import { BAY, DC_SPOTS, SITES, SNOW_BACK, TJ, oldAt, fromRunway, DEPOT_LOT, depotAt, SCHAKT_YARD, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, SNIGEL_MEET, SNIGEL_YARD, HAX_GARAGE, snigelAt, BUS_ST, busStAt, ROAD_UP } from './land.js'
+import { BAY, DC_SPOTS, SITES, SNOW_BACK, TJ, oldAt, fromRunway, DEPOT_LOT, depotAt, SCHAKT_YARD, SCHAKT_HEAPS, SCHAKT_MACHINES, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, SNIGEL_MEET, SNIGEL_YARD, HAX_GARAGE, snigelAt, BUS_ST, busStAt, ROAD_UP } from './land.js'
 import { MODELS, BIG_SIZE, CAR_SIZE } from './vehicles.js'
 import { pitLayout } from './fleet.js'
 import { airliner } from '../assets/vehicles/airliner.js'
@@ -438,14 +438,13 @@ const LOADER_SIZE = BIG_SIZE
 function schakt(L) {
   const g = new THREE.Group(), Y = SCHAKT_YARD, [x0, x1, z0, z1] = Y.slab, GRAV = 0xb59a6a, FENCE = 0xd9573f
   const fr = [schaktAt, SITES.schakt], y0 = L.height(...SITES.schakt), gy = (x, z) => L.height(...schaktAt(x, z)) - y0
-  const bz = Array.from({ length: Y.bays }, (_, i) => Y.z0 - i * Y.w)
+  const bz = Array.from({ length: Y.bays }, (_, i) => Y.z0 - i * Y.w), heap = h => part(cone(h.r, h.h, h.n), h.color, { x: h.x, z: h.z })
   const fence = (ax, az, bx, bz_) => { const l = Math.hypot(bx - ax, bz_ - az); return part(box(l, 1.4, .3), FENCE, { x: (ax + bx) / 2, y: gy((ax + bx) / 2, (az + bz_) / 2), z: (az + bz_) / 2, ry: -Math.atan2(bz_ - az, bx - ax) }) }
   g.add(mesh(merge([
     // the gravel, and the drive out to r0 (both on the ground, clear of the road)
     drape(L, Y.slab, GRAV, .5, .12, fr), drape(L, [Y.gate - 4.5, Y.gate + 4.5, z1 - .5, 34], GRAV, .5, .12, fr),
     // heaps, the site hut by the gate and the fence round the yard, open at the gate
-    part(cone(5, 4.5, 9), 0xa08960, { x: -11, z: -8 }), part(cone(3.6, 3.2, 8), 0x8f8a7a, { x: -4, z: -10 }),
-    part(cone(4.4, 4, 9), 0xa08960, { x: Y.heap[0], z: Y.heap[1] }),
+    ...SCHAKT_HEAPS.filter(h => !h.kross).map(heap),
     part(box(7, 3, 3.4), 0xf2b630, { x: -11, z: 17 }), part(box(7.4, .3, 3.8), 0x5d6468, { x: -11, y: 3, z: 17 }),
     fence(x0, z0, x1, z0), fence(x0, z0, x0, z1), fence(x1, z0, x1, z1), fence(x0, z1, Y.gate - 5, z1), fence(Y.gate + 5, z1, x1, z1),
     // the parking bays: a concrete strip with a white line between each two
@@ -458,14 +457,14 @@ function schakt(L) {
   sign.position.set(-11, 4.6, 18.8)
   g.add(sign)
   const ld = excavatorLoader(LOADER_SIZE); ld.g.position.set(Y.loader[0], gy(...Y.loader) + .1, Y.loader[1]); g.add(ld.g)
-  const machines = [ld.g, ...[[11.5, 6, 2.15, [0, 0, 0, 0]], [6.5, -3.5, .15, [.4, .9, 1.4, .6]], [-12, 12.5, .3, [0, 0, 0, 0]], [-6, -5, -2.2, [-.2, 1.5, .8, -.3]], [-15, -3, 1.4, [.2, .5, .3, 0]]].map(([x, z, a, p]) => {
+  const machines = [ld.g, ...SCHAKT_MACHINES.map(([x, z, a, p]) => {
     const e = excavatorStatic(...p); e.position.set(x, gy(x, z) + .2, z); e.rotation.y = a; e.scale.setScalar(BIG_SIZE); g.add(e); return e
   })]
   machines.forEach(m => { m.visible = false })
   let shown = 0, away = false
   const crusher = mesh(merge([
     part(box(6, 5, 5), 0x5d6468, { x: 2, z: -8 }), part(cone(3, 3, 4), 0x777777, { x: 2, y: 5, z: -8, ry: Math.PI / 4 }),
-    part(box(12, .5, 1.4), 0x333333, { x: -6, y: 4, z: -8, rz: -.35 }), part(cone(4, 3.6, 9), 0x9a9a92, { x: -12, z: -1 }),
+    part(box(12, .5, 1.4), 0x333333, { x: -6, y: 4, z: -8, rz: -.35 }), ...SCHAKT_HEAPS.filter(h => h.kross).map(heap),
   ]))
   crusher.visible = false
   g.add(crusher)

@@ -30,6 +30,27 @@ function spacing(gap = TREE_GAP) {
 
 const _o = new THREE.Object3D(), _c = new THREE.Color()
 
+// Where the felled forest's log piles lie on the plot (at(u, v): its world point, within u0..u1, v0..v1): up to n of them,
+// [x, z, a] (the logs lie along logDir(a)), each all its length clear of the roads, the
+// small roads and the water, and none on another. r: the random numbers
+export const LOG = { len: 7, half: 1.35, gap: 2.5 }
+// (as an instance turned rx PI / 2, rz PI / 2 - a points: instanced's logs below)
+export const logDir = a => [-Math.cos(a), Math.sin(a)]
+export function logPiles(L, plot, r, n = 14) {
+  const out = []
+  for (let i = 0; i < n * 20 && out.length < n; i++) {
+    const [x, z] = plot.at(r.range(plot.u0 + 10, plot.u1 - 10), r.range(plot.v0 + 10, plot.v1 - 10)), a = r() * 3, [dx, dz] = logDir(a)
+    if (out.some(p => Math.hypot(p[0] - x, p[1] - z) < LOG.len + 3)) continue
+    let ok = true
+    for (let t = -LOG.len / 2; t <= LOG.len / 2 && ok; t++) {
+      const px = x + dx * t, pz = z + dz * t
+      ok = Math.min(L.roadD(px, pz), L.laneD?.(px, pz) ?? 99) > LOG.half + LOG.gap && !L.isWater(px, pz)
+    }
+    if (ok) out.push([x, z, a])
+  }
+  return out
+}
+
 // The forest round Hindhår, and on the airport plot (where L.builtUp keeps the ordinary forest out) standing until
 // the first airport step (p_air0) fells it. setCut(p): p from 0 (standing) to 1 (all felled), each tree in turn tips over and
 // is gone, leaving a stump; the stumps and log piles stay until the earthworks (hide()).
@@ -62,14 +83,18 @@ export function buildAirForest(L, scene, plot, polys, others = []) {
   trees.forEach((t, i) => trunks.setColorAt(i, _c.setHex(BARK[t.kind])))
   trunks.castShadow = true; g.add(trunks)
   // stumps, and log piles here and there
-  const stumps = [], logs = []
-  for (const t of trees) if (t.order < 9) stumps.push({ x: t.x, y: t.y + .1, z: t.z, sx: trunkR[t.kind] * t.s * 1.3, sy: .7, sz: trunkR[t.kind] * t.s * 1.3, color: 0xb08a5c })
-  for (let i = 0; i < 14; i++) {
-    const [x, z] = plot.at(r.range(plot.u0 + 10, plot.u1 - 10), r.range(plot.v0 + 10, plot.v1 - 10)), y = L.height(x, z), a = r() * 3
-    for (let k = 0; k < 6; k++) logs.push({ x: x + Math.cos(a + 1.57) * ((k % 3) - 1) * .9, y: y + .45 + Math.floor(k / 3) * .8, z: z + Math.sin(a + 1.57) * ((k % 3) - 1) * .9, rx: Math.PI / 2, rz: -a + Math.PI / 2, sx: .45, sy: 7, sz: .45, color: r.pick([0x8a6a48, 0x9b7650, 0x7a5c3e]) })
+  const stumps = [], logs = [], piles = logPiles(L, plot, r)
+  // (no stump sticks up through a pile)
+  const under = t => piles.some(([x, z, a]) => { const [dx, dz] = logDir(a), u = t.x - x, v = t.z - z; return Math.abs(u * dx + v * dz) < LOG.len / 2 + .5 && Math.abs(u * dz - v * dx) < LOG.half + .5 })
+  for (const t of trees) if (t.order < 9 && !under(t)) stumps.push({ x: t.x, y: t.y + .1, z: t.z, sx: trunkR[t.kind] * t.s * 1.3, sy: .7, sz: trunkR[t.kind] * t.s * 1.3, color: 0xb08a5c })
+  for (const [x, z, a] of piles) {
+    // (side by side, square to the way they lie)
+    const y = L.height(x, z), [dx, dz] = logDir(a)
+    for (let k = 0; k < 6; k++) logs.push({ x: x + dz * ((k % 3) - 1) * .9, y: y + .45 + Math.floor(k / 3) * .8, z: z - dx * ((k % 3) - 1) * .9, rx: Math.PI / 2, rz: -a + Math.PI / 2, sx: .45, sy: 7, sz: .45, color: r.pick([0x8a6a48, 0x9b7650, 0x7a5c3e]) })
   }
   const rest = new THREE.Group()
-  rest.add(instanced(cyl(1, 1, 1, 7), standardMat({ roughness: 1 }), stumps), instanced(new THREE.CylinderGeometry(1, 1, 1, 7), standardMat({ roughness: 1 }), logs))
+  const logM = instanced(new THREE.CylinderGeometry(1, 1, 1, 7), standardMat({ roughness: 1 }), logs)
+  rest.add(instanced(cyl(1, 1, 1, 7), standardMat({ roughness: 1 }), stumps), logM)
   rest.visible = false
   scene.add(g, rest)
   const idx = byKind.map(list => list.map(t => trees.indexOf(t)))
@@ -91,6 +116,8 @@ export function buildAirForest(L, scene, plot, polys, others = []) {
     ims.forEach(im => { im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere() })
     trunks.instanceMatrix.needsUpdate = true; trunks.computeBoundingSphere()
     rest.visible = p > 0
+    // (the logs piled once every tree is down: they would lie across the ones still standing)
+    logM.visible = p >= 1
   }
   setCut(0)
   // hide: the earthworks have begun (the felled trees are long gone, the stumps and log piles too)
