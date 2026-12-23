@@ -233,8 +233,8 @@ The map's roads come with the heights of the ground they were drawn on, so a roa
   (`net.graph.roads[id].isles`), and the lanes swing out round them (`laneBy`: `traffic.js stretch`, `infra.js` for the
   trucks and buses). `islandmesh.js` draws them with their junction (`roadmesh.js drawNode`).
   `tests/islands.test.js` checks that what drives there clears their kerbs.
-- **A junction's asphalt** is a fan of triangles from its middle, or, where the middle doesn't see its whole outline, the
-  outline cut into triangles (`roadgeom.js nodeTriangles`), for drawing and for the ground's lookups alike. Trees, fields
+- **A junction's asphalt** is a fan of triangles from its middle, or, where the middle does not see its whole outline,
+  a fan as far as it sees and the rest cut into triangles (`roadgeom.js nodeTriangles`), for drawing and for the ground's lookups alike. Trees, fields
   and yards ask `onasphalt.js fillsOf` to keep off it: `L.roadD` doesn't cover a wide mouth's middle.
 - **Map check (Kartgenomgång, `index.html?dev&karta`, or Verktyg in Inställningar in developer mode):** the main map
   gone through by hand, `src/mapcheck.js`. `src/world/mapchunks.js` cuts it into squares of `CHUNK` units (tests:

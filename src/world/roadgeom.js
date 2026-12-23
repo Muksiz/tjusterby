@@ -489,7 +489,7 @@ export function segShape(N, sid, shapes) {
 
 // The asphalt of a node as triangles ([[x, z, y] x 3], ...): each fill a fan from its middle round its outline, or, where
 // the middle does not see all of the outline (a long kerb corner curving away down a sharp wedge: a fan laid asphalt
-// out over the grass outside the kerb there), the outline cut into triangles of its own.
+// out over the grass outside the kerb there), a fan as far as it sees and the rest cut into triangles of its own.
 export function nodeTriangles(shape) {
   return (shape?.fills ?? []).flatMap(f => fillTriangles(f))
 }
@@ -510,7 +510,7 @@ export function fillTriangles(f) {
   if (out) return out
   const { c, pts } = f, fan = pts.map((p, i) => [c, p, pts[(i + 1) % pts.length]])
   const signed = fan.map(t => area2(...t)), hand = Math.sign(signed.reduce((a, b) => a + b, 0)) || 1
-  out = signed.reduce((a, v) => a + Math.max(0, -v * hand), 0) / 2 < FOLD ? fan : loopsOf(pts).flatMap(cutEars)
+  out = signed.reduce((a, v) => a + Math.max(0, -v * hand), 0) / 2 < FOLD ? fan : loopsOf(pts).flatMap(loop => seenFrom(c, loop) ?? cutEars(loop))
   made.set(f, out)
   return out
 }
@@ -526,6 +526,25 @@ function loopsOf(pts) {
     return [...loopsOf([X, ...pts.slice(i + 1, j + 1)]), ...loopsOf([...pts.slice(0, i + 1), X, ...pts.slice(j + 1)])]
   }
   return [pts]
+}
+// a simple outline's triangles: a fan from c, a place inside it, to the points c sees, and what lies out of its sight
+// behind the line between two of them cut into ears. null where that doesn't come out as the outline (c outside it)
+function seenFrom(c, pts) {
+  const n = pts.length, area = T => T.reduce((s, t) => s + Math.abs(area2(...t)), 0), whole = Math.abs(pts.reduce((s, p, i) => s + cross2(p, pts[(i + 1) % n]), 0))
+  const hidden = p => pts.some((a, i) => {
+    const b = pts[(i + 1) % n]
+    if (a === p || b === p) return false
+    const m = meet(c, [p[0] - c[0], p[1] - c[1]], a, [b[0] - a[0], b[1] - a[1]])
+    return m && m[0] > 1e-9 && m[0] < 1 - 1e-9 && m[1] >= -1e-9 && m[1] <= 1 + 1e-9
+  })
+  const seen = pts.map((p, i) => i).filter(i => !hidden(pts[i])), out = []
+  if (seen.length < 3) return null
+  seen.forEach((i, k) => {
+    const j = seen[(k + 1) % seen.length], steps = (j - i + n) % n
+    out.push([c, pts[i], pts[j]])
+    if (steps > 1) out.push(...cutEars(Array.from({ length: steps + 1 }, (_, q) => pts[(i + q) % n])))
+  })
+  return Math.abs(area(out) - whole) < .02 ? out : null
 }
 // a simple outline's triangles, the roundest ear cut first each time
 function cutEars(pts) {
