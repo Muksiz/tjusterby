@@ -18,10 +18,12 @@
 //           --weather clear|partly|overcast|mist|rain|storm|snow|auto   --board main|lovisa   --in home|simhall|raffinaderi|map
 //           --built (every building and full fleets; stays until stop)   (all of these are kept until changed)
 //   picture --size 1280x800   --out shots/look   --name file   --wait seconds (more, before it)
+//           --fps   also let it run for two seconds and print the frame rate
 //           --quality high|low   --renderer webgl|webgpu   --software (no GPU)   (these reload the game)
 // The first call starts a dev server of its own (this checkout's code, a free port) and a headless Chromium, and leaves
 // them running for the next ones. Before each picture the page is loaded again if a source file has changed. Errors and
-// warnings in the console since the last call are printed. CHROMIUM=<path>: another browser.
+// warnings in the console since the last call are printed. Between calls the world stands still and nothing is drawn, so an
+// open browser costs no GPU; it moves on while a picture settles (mostly undrawn) and while eval's code runs. CHROMIUM=<path>: another browser.
 import { chromium } from '@playwright/test'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
@@ -29,6 +31,7 @@ import { homedir, tmpdir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { SPOTS } from './lookspots.js'
+import { frameGate } from './lookframes.js'
 import { STORY, parseArgs, namedPlaces, findPlaces, coords, nextPose, roundPoses, worldPose } from './lookplan.js'
 
 const SELF = fileURLToPath(import.meta.url), ROOT = resolve(dirname(SELF), '..')
@@ -36,7 +39,7 @@ const TAG = join(process.env.XDG_RUNTIME_DIR || tmpdir(), 'tjusterby-look-' + cr
 const SOCK = TAG + '.sock', LOG = TAG + '.log'
 const IDLE = 20 * 60e3
 // (the tool itself changed: a running one is replaced)
-const VERSION = ['look.js', 'lookplan.js', 'lookspots.js', 'bathviews.js'].map(f => statSync(join(ROOT, 'scripts', f)).mtimeMs).join()
+const VERSION = ['look.js', 'lookplan.js', 'lookframes.js', 'lookspots.js', 'bathviews.js'].map(f => statSync(join(ROOT, 'scripts', f)).mtimeMs).join()
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 
 if (process.argv[2] === '--serve') await serve()
@@ -70,14 +73,14 @@ async function ask() {
 
 // (in the page) the story's page made to answer as the map's does (index.js api), for the places only it has
 function storyWorld() {
-  let up = null, held = null, last = 0, fps = 0, was = 0, drawn = null
+  let up = null, held = null, drawn = null
   const st = () => window.__story, place = () => st().switcher.place
   // (three sets its counts back before the next frame: they are read as each picture is done)
   const count = () => { const r = st().renderer, f = r.render; if (drawn) return; drawn = { calls: 0, tris: 0 }; r.render = function (...a) { const out = f.apply(this, a), i = r.info.render; if (i.drawCalls > 1) drawn = { calls: i.drawCalls, tris: i.triangles }; return out } }
   const hold = p => { if (held === p) return; count(); held = p; const f = p.update; p.update = (c, dt, cam, sky) => { f(c, dt, cam, sky); if (up !== null) cam.position.y = p.state().y + up } }
   window.__world = {
     get ready() { return !!st()?.switcher.place && !document.querySelector('#veil').classList.contains('on') }, get place() { return st().switcher.id }, where: 'main', get drawn() { return st().frames },
-    get fps() { const n = performance.now(); if (n - last > 300) { fps = Math.round((st().frames - was) * 1000 / (n - last)); last = n; was = st().frames } return fps },
+    get noRender() { return st().noRender }, set noRender(v) { st().noRender = v },
     get info() { return { calls: drawn?.calls ?? 0, tris: drawn?.tris ?? 0, waiting: 0 } },
     get debug() { return { renderer: st().renderer, camera: st().camera, THREE: st().THREE, place } },
     lookFrom(p) { const P = place(); if (p) { const s = P.state(); hold(P); P.look(p.x ?? s.x, p.z ?? s.z, p.yaw ?? s.yaw, p.pitch ?? s.pitch, p.y ?? s.y); up = p.up ?? null; const c = st().camera; c.fov = p.fov ?? P.fov; c.updateProjectionMatrix() } return P.state() },
@@ -142,12 +145,15 @@ async function serve() {
     page.on('pageerror', e => note(`error: ${e.stack || e.message}`))
     page.on('console', m => { if (['error', 'warning'].includes(m.type()) && !m.text().includes('GL Driver Message')) note(`${m.type()}: ${m.text()}`) })
     await page.addInitScript(([quality, renderer]) => { localStorage.clear(); localStorage.setItem('tjusterby-3d-prefs', JSON.stringify({ debug: false, autoFollow: false, quality, renderer, time: 'day', season: 'summer', weather: 'clear' })) }, [world.quality, world.renderer])
+    await page.addInitScript(frameGate)
     const story = STORY.includes(world.in)
     await page.goto(story ? `${base}story.html?dev&nobudget&place=${world.in}` : `${base}?dev&nobudget`)
     if (story) await page.evaluate(storyWorld)
+    // (nothing more is drawn once the loading screen fades)
+    const loaded = () => { const W = window.__world, l = document.querySelector('#loader'); if (!W?.lookFrom) return false; if (l?.classList.contains('out')) W.noRender = true; return l?.hidden || W.ready }
     const t0 = Date.now()
     let stage = '', moved = t0
-    while (!(await page.evaluate(() => !!window.__world?.lookFrom && (document.querySelector('#loader')?.hidden || window.__world.ready)).catch(() => false))) {
+    while (!(await page.evaluate(loaded).catch(() => false))) {
       // (a busy machine loads slowly: it is given up only when it stands still)
       if (Date.now() - moved > (world.software ? 300e3 : 90e3)) throw new Error('the game never finished loading')
       if ([...messages.keys()].some(k => k.startsWith('error: SyntaxError') || k.includes('500 (Internal'))) throw new Error('the game does not load')
@@ -170,6 +176,8 @@ async function serve() {
     const key = [world.season, world.weather, world.time].join(), moved = await page.evaluate(async ({ board, place }) => {
       const W = window.__world, now = W.place ?? 'map'
       if (now === place && (place !== 'map' || W.where === board)) return false
+      // (the way there waits for frames of its own: they need not be drawn)
+      W.noRender = true; window.__frames.run()
       if (now !== 'map') await W.leavePlace(false)
       const to = place === 'map' ? board : 'main'
       if (W.where !== to) await W.travel(to)
@@ -190,17 +198,23 @@ async function serve() {
     return moved || fresh ? 3500 : 0
   }
 
-  const drawn = () => page.evaluate(() => ({ n: window.__world.drawn, waiting: window.__world.info.waiting }))
+  // the world's frames (lookframes.js): held between commands; n of them, drawn or only worked out; or running
+  const hold = () => page.evaluate(() => window.__frames.hold())
+  const step = (n, draw) => page.evaluate(([n, draw]) => { window.__world.noRender = !draw; return window.__frames.step(n) }, [n, draw])
+  const go = draw => page.evaluate(draw => { window.__world.noRender = !draw; window.__frames.run() }, draw)
+  const waiting = () => page.evaluate(() => window.__world.info.waiting)
   const canvas = () => page.locator(STORY.includes(world.in) ? '#view canvas' : '#mapbox > canvas:not(.loadbg)')
   // once the ground round the camera is built and two pictures in a row nearly match (the traffic moves a little; water,
-  // rain and snow close to the camera more, so after a few tries less will do)
+  // rain and snow close to the camera more, so after a few tries less will do). Only the frames a picture is taken of are
+  // drawn: the world moves on undrawn before them, and stands still while the picture is taken and compared
   async function settled(ms) {
-    if (ms) await page.waitForTimeout(ms)
+    if (ms) { await go(false); await page.waitForTimeout(ms) }
     const t0 = Date.now(), most = world.software ? 90e3 : 15e3
     let was = null
     for (let tries = 0; ; tries++) {
-      await page.evaluate(() => new Promise(r => { let n = 6; const f = () => --n ? requestAnimationFrame(f) : r(); f() }))
-      const png = await canvas().screenshot({ timeout: 90e3 }), busy = world.in === 'map' && (await drawn()).waiting > 0
+      await step(24, false)
+      await step(3, true)
+      const png = await canvas().screenshot({ timeout: 90e3 }), busy = world.in === 'map' && await waiting() > 0
       const d = was ? await page.evaluate(async two => {
         const [a, b] = await Promise.all(two.map(async s => { const im = new Image(); im.src = 'data:image/png;base64,' + s; await im.decode(); const g = new OffscreenCanvas(160, 100).getContext('2d'); g.drawImage(im, 0, 0, 160, 100); return g.getImageData(0, 0, 160, 100).data }))
         let s = 0
@@ -215,7 +229,7 @@ async function serve() {
 
   // what is in the middle of the picture, and how the frame was drawn
   const seen = () => page.evaluate(() => {
-    const W = window.__world, D = W.debug, out = { calls: W.info.calls, tris: W.info.tris, fps: W.fps, by: D.renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL 2' }
+    const W = window.__world, D = W.debug, out = { calls: W.info.calls, tris: W.info.tris, by: D.renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL 2' }
     const { THREE, camera } = D, ray = new THREE.Raycaster(), hits = [], v = camera.view
     // (the camera's own middle: the canvas's, the panel's cover cleared)
     ray.setFromCamera(new THREE.Vector2(0, 0), camera); ray.far = v ? camera.far : Infinity
@@ -228,6 +242,14 @@ async function serve() {
     for (let o = h.object; o && o !== root; o = o.parent) { const n = o.userData.kind || o.name; if (n && !names.includes(n)) names.unshift(n) }
     return { ...out, middle: { what: names.join(' / ') || 'something unnamed', away: h.distance, at: h.point.toArray() } }
   })
+
+  // how many pictures a second it draws when let run (--fps)
+  const rate = async () => {
+    await go(true)
+    const fps = await page.evaluate(async () => { const W = window.__world, n = W.drawn, t = performance.now(); await new Promise(r => setTimeout(r, 2000)); return Math.round((W.drawn - n) * 1000 / (performance.now() - t)) })
+    await hold()
+    return fps
+  }
 
   const boardPlaces = board => { const f = n => JSON.parse(readFileSync(join(ROOT, 'public/map', board, n), 'utf8')); return namedPlaces(f('places.json'), f('roads.json')) }
   // the vehicles and buildings on show, by kind
@@ -306,7 +328,7 @@ async function serve() {
       wait = 0; still &&= r.still
       shots.push({ png: r.png, text: `${Math.round(p.heading)}° ${compass(p.heading)}` })
     }
-    const info = await seen(), dir = opts.out ?? join(ROOT, 'shots/look')
+    const info = await seen(), fps = opts.fps ? await rate() : null, dir = opts.out ?? join(ROOT, 'shots/look')
     mkdirSync(dir, { recursive: true })
     let file
     if (opts.name) file = join(dir, opts.name.replace(/\.png$/, '') + '.png')
@@ -317,7 +339,7 @@ async function serve() {
       `picture  ${isAbsolute(rel) || rel.startsWith('..') ? file : rel}`,
       `camera   x ${n1(eye.x)}, z ${n1(eye.z)}, ${inside ? `floor ${n1(eye.y)}${eye.room ? `, room ${eye.room}` : ''}` : `${n1(eye.y - eye.ground)} over the ground`}, heading ${Math.round(next.heading)}° ${compass(next.heading)}, pitch ${Math.round(next.pitch)}°${at?.name && !coords(target) ? `, for ${at.name}` : ''}${!inside && next.dist ? ` at ${n1(next.x)},${n1(next.z)}, ${n1(next.dist)} off` : ''}`,
       `world    ${inside ? world.in : world.board}, ${world.time}, ${world.season}, ${world.weather}${world.built ? ', built' : ''}`,
-      `drawn    ${info.calls} calls, ${Math.round(info.tris / 1000)}k triangles, ${info.fps} fps, ${info.by}`,
+      `drawn    ${info.calls} calls, ${Math.round(info.tris / 1000)}k triangles, ${fps === null ? '' : `${fps} fps, `}${info.by}`,
     ]
     if (info.middle && shots.length === 1) lines.push(`middle   ${info.middle.what}, ${n1(info.middle.away)} away at ${n1(info.middle.at[0])},${n1(info.middle.at[2])} (y ${n1(info.middle.at[1])})${info.middle.away < 2 ? ': right in front of the camera' : ''}`)
     if (!still) lines.push('note     still changing when the picture was taken')
@@ -339,6 +361,8 @@ async function serve() {
       if (was.in !== world.in) lens = {}
       if (command === 'eval') {
         await conditions()
+        // (the code may wait for things to happen: the game runs, drawn, until it is done)
+        await go(true)
         const v = await page.evaluate(async src => {
           const AsyncFunction = (async () => {}).constructor, W = window.__world
           let f
@@ -350,11 +374,14 @@ async function serve() {
       }
       if (command === 'find') {
         await conditions()
+        await step(6, false)
         const list = findPlaces(world.in === 'map' ? [...boardPlaces(world.board), ...await things()] : SPOTS[world.in], target ?? ''), most = 80
         return [...list.slice(0, most).map(p => `${p.name}  ${n1(p.x)},${n1(p.z)}  ${p.what}`), ...(list.length > most ? [`and ${list.length - most} more`] : []), ...(list.length ? [] : ['nothing by that name'])].join('\n')
       }
       return await shoot({ target, opts })
     } catch (e) { if (!there) Object.assign(world, { board: was.board, in: was.in }); throw e }
+    // (whatever happened, nothing is drawn until the next command)
+    finally { if (page && !page.isClosed()) await hold().catch(() => {}) }
   }
 
   let queue = Promise.resolve()

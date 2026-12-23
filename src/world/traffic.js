@@ -18,6 +18,7 @@
 import { Path, clamp, lerp } from './geo.js'
 import { kmh, VEHICLE_MAX } from './speeds.js'
 import { TYPES, wayOk } from './roadgraph.js'
+import { laneBy, nearIsle } from './islands.js'
 
 const LANE = { e18: TYPES.motorvag.fast, road: TYPES.vag.lane }
 // (each street's speed, opts.limit: speeds.js; without it, the E18's and the rest's)
@@ -207,10 +208,17 @@ export function traffic(net, closed = new Set(), parks = [], taken = () => new M
     }
     const mid = []
     for (let k = 0; k < S.length; k++) if ((S[k] - s0) * dir > .4 && (s1 - S[k]) * dir > .4) mid.push([l[k][0], l[k][1], k, 0])
-    const P = [at(s0), ...(dir > 0 ? mid : mid.reverse()), at(s1)]
+    let P = [at(s0), ...(dir > 0 ? mid : mid.reverse()), at(s1)]
+    // (past a traffic island a point every unit or so: the lane swings out round it)
+    if (r.isles) P = P.flatMap((p, k) => {
+      const q = P[k + 1], n = q ? Math.ceil(dist(p, q) / 1.2) : 1
+      if (n < 2 || !nearIsle(r.isles, p, q)) return [p]
+      const a = S[p[2]] + (S[Math.min(p[2] + 1, S.length - 1)] - S[p[2]]) * p[3], b = S[q[2]] + (S[Math.min(q[2] + 1, S.length - 1)] - S[q[2]]) * q[3]
+      return [p, ...Array.from({ length: n - 1 }, (_, i) => at(lerp(a, b, (i + 1) / n)))]
+    })
     return P.map((p, k) => {
       const a = P[Math.max(0, k - 1)], b = P[Math.min(P.length - 1, k + 1)], dx = b[0] - a[0], dz = b[1] - a[1], d = Math.hypot(dx, dz) || 1
-      const x = p[0] - dz / d * lane, z = p[1] + dx / d * lane
+      const off = r.isles ? laneBy(r.isles, lane, p[0], p[1]) : lane, x = p[0] - dz / d * off, z = p[1] + dx / d * off
       return [x, z, net.surfaceAt ? net.surfaceAt(id, p[2], p[3], x, z) : net.surfaceY(id, x, z)]
     })
   }

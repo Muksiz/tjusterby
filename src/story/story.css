@@ -39,9 +39,8 @@ kbd{font:700 13px/1 Rubik,sans-serif;background:var(--gold);color:var(--gold-ink
 .end{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:16px;text-align:center;padding:24px;background:#000}
 .end h1{font:400 clamp(30px,6vw,64px)/1.1 'Alfa Slab One',serif;text-wrap:balance}
 .end p{color:#b9c6bf;margin-bottom:12px}
-.veil{position:fixed;inset:0;display:grid;place-content:center;background:var(--deep);opacity:0;pointer-events:none;transition:opacity .4s}
+.veil{position:fixed;inset:0;background:#0b0c14;opacity:0;pointer-events:none;transition:opacity .4s}
 .veil.on{opacity:1;pointer-events:auto}
-.veil p{font-size:18px}
 
 /* the computer */
 .pc{position:fixed;inset:0;display:grid;grid-template-rows:48px 1fr;background:var(--news);color:var(--ink);transform-origin:0 0;overflow:hidden;will-change:transform}

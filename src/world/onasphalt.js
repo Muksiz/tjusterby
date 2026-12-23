@@ -5,6 +5,7 @@
 // No DOM, no three.js.
 import { roadBeds } from './ground.js'
 import { nearestOn, TYPES } from './roadgraph.js'
+import { nodeTriangles } from './roadgeom.js'
 
 const CELL = 4
 const IN = .08                 // asphalt counts from this far in from its edge (what borders it is not on it)
@@ -12,7 +13,7 @@ const LEVEL = 1.6              // ... and only at about the height asked about: 
 const key = (i, j) => i * 100003 + j
 
 // a set of triangles of asphalt: { add(a, b, c) with corners [x, z, y], at(x, z, y?): whether (x, z) lies on it (y: at
-// about that height), near(x0, z0, x1, z1): whether any of it may lie in that box }
+// about that height), any(x, z): the same, right out to its edge, near(x0, z0, x1, z1): whether any of it may lie in that box }
 export function asphaltSet() {
   const cells = new Map()
   const hit = (x, z, y) => {
@@ -35,15 +36,29 @@ export function asphaltSet() {
         }
     },
     at: (x, z, y) => hit(x, z, y) && hit(x - IN, z, y) && hit(x + IN, z, y) && hit(x, z - IN, y) && hit(x, z + IN, y),
+    any: hit,
     near(x0, z0, x1, z1) {
       for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++) for (let j = Math.floor(z0 / CELL); j <= Math.floor(z1 / CELL); j++) if (cells.has(key(i, j))) return true
       return false
     },
   }
 }
-// a junction's asphalt (roadgeom.js nodeShape) put in a set: each fill a fan round its middle
+// a junction's asphalt (roadgeom.js nodeShape) put in a set
 export function addFills(set, shape) {
-  for (const { c, pts } of shape?.fills ?? []) pts.forEach((p, i) => set.add(c, p, pts[(i + 1) % pts.length]))
+  for (const t of nodeTriangles(shape)) set.add(...t)
+}
+// whether a junction's asphalt lies at (x, z), as the roads are now (L: roads.js): for what grows and lies on the ground,
+// kept off the roads by the distance to their edges, which does not cover a wide mouth's middle (K42: grain grew there).
+// changed(): the roads have
+export function fillsOf(L) {
+  let set = null
+  return {
+    at(x, z) {
+      if (!set) { set = asphaltSet(); for (const sh of Object.values(L.net.shapes)) addFills(set, sh) }
+      return set.near(x, z, x, z) && set.any(x, z)
+    },
+    changed() { set = null },
+  }
 }
 // a road's, by its samples (roadgeom.js segShape S): those within `within` units of any of the places (all: none given)
 export function addRoad(set, S, places = null, within = 30) {
