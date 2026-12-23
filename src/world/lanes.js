@@ -55,7 +55,8 @@ export function laneIndex(lanes, far = 99) {
 
 // ---------- geometry ----------
 export const SQUARE = 512 // the meshes' squares, units
-const STEP = 2.2 // between a ribbon's cross-sections
+const STEP = 1.2 // between a ribbon's cross-sections
+const TUCK = .5
 const TILE = 12 // the texture's length along a lane
 export const LIFT = .09
 
@@ -64,16 +65,17 @@ export const LIFT = .09
 export function squaresOf(lanes, size = SQUARE) {
   const out = new Map()
   const at = (x, z) => Math.floor(x / size) + ',' + Math.floor(z / size)
-  const add = (k, kind, pts) => { if (pts.length < 2) return; if (!out.has(k)) out.set(k, []); out.get(k).push({ kind, pts }) }
+  // (ends: whether each end is the lane's own, not a cut)
+  const add = (k, kind, pts, ends) => { if (pts.length < 2) return; if (!out.has(k)) out.set(k, []); out.get(k).push({ kind, pts, ends }) }
   for (const { kind, pts } of lanes) {
-    let run = [pts[0]], cur = null
+    let run = [pts[0]], cur = null, first = true
     for (let i = 1; i < pts.length; i++) {
       const a = pts[i - 1], b = pts[i], k = at((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
-      if (cur != null && k !== cur) { add(cur, kind, run); run = [a] }
+      if (cur != null && k !== cur) { add(cur, kind, run, [first, false]); run = [a]; first = false }
       cur = k
       run.push(b)
     }
-    if (cur != null) add(cur, kind, run)
+    if (cur != null) add(cur, kind, run, [first, true])
   }
   return out
 }
@@ -96,29 +98,50 @@ function sections(pts) {
 }
 
 // The ribbons of one square's lanes over the ground height(x, z): { pos, uv, idx, lift } (idx: every quad, two
-// triangles each; lift: how far over the ground each vertex lies, to lay it again. All normals are up: the ribbons lie
-// on gentle ground and are lit as flat)
-export function ribbons(list, height) {
-  const pos = [], uv = [], idx = [], lifts = []
-  for (const { kind, pts } of list) {
+// triangles each; lift: how far over the ground each vertex lies, to lay it again; runs: each ribbon's { base, n, s }: its
+// first vertex, how many across, and how far along it each cross-section lies. All normals are up: the ribbons lie
+// on gentle ground and are lit as flat. tip: 0 at a dirt or asphalt lane's own end to 1 from TIP_FADE in, where it fades
+// out. on(x, z), when given: whether a road is there; the lane widens towards one it meets, by FLARE_W either side over
+// the last FLARE, so its mouth has no square corners)
+export const FLARE = 3.5, FLARE_W = 1, TIP_FADE = 1.4
+export function ribbons(list, height, on = null) {
+  const pos = [], uv = [], idx = [], lifts = [], runs = [], tip = []
+  for (const { kind, pts, ends = [false, false] } of list) {
     const { w, tex } = KINDS[kind], S = sections(pts)
     if (S.length < 2) continue
     // (the middle vertex keeps a wide lane from cutting through a crown in the ground; a driveway needs none)
     const across = w > 2 ? [-.5, 0, .5] : [-.5, .5], n = across.length, base = pos.length / 3
     // (the wider lane lies a hair over the narrower, so where two cross they don't flicker)
     const lift = LIFT + w * .006
-    for (const c of S) for (const o of across) {
-      const x = c.x - c.tz * o * w, z = c.z + c.tx * o * w
+    const widen = on ? flares(S, on) : null, len = S[S.length - 1].s
+    S.forEach((c, i) => { for (const o of across) {
+      const ww = w + (widen ? widen[i] * 2 * w / 2.2 : 0), x = c.x - c.tz * o * ww, z = c.z + c.tx * o * ww
       pos.push(x, height(x, z) + lift, z)
       uv.push((tex + .5 + o * .97) / STRIPS, c.s / TILE)
       lifts.push(lift)
-    }
+      tip.push(tex === 2 ? 1 : Math.min(1, ends[0] ? c.s / TIP_FADE : 1, ends[1] ? (len - c.s) / TIP_FADE : 1))
+    } })
+    runs.push({ base, n, s: S.map(c => c.s) })
     for (let i = 0; i < S.length - 1; i++) for (let j = 0; j < n - 1; j++) {
       const a = base + i * n + j, b = a + n
       idx.push(a, a + 1, b, a + 1, b + 1, b)
     }
   }
-  return { pos: new Float32Array(pos), uv: new Float32Array(uv), idx: new Uint32Array(idx), lift: new Float32Array(lifts) }
+  return { pos: new Float32Array(pos), uv: new Float32Array(uv), idx: new Uint32Array(idx), lift: new Float32Array(lifts), tip: new Float32Array(tip), runs }
+}
+// how much wider each side a lane is at each of its cross-sections, for the roads it runs onto
+function flares(S, on) {
+  const at = S.map(c => !!on(c.x, c.z)), out = new Float32Array(S.length)
+  for (let i = 1; i < S.length; i++) {
+    if (at[i] === at[i - 1]) continue
+    // (where between the two the road's edge is)
+    const [a, b] = at[i] ? [S[i - 1], S[i]] : [S[i], S[i - 1]]
+    let lo = 0, hi = 1
+    for (let k = 0; k < 6; k++) { const m = (lo + hi) / 2; if (on(a.x + (b.x - a.x) * m, a.z + (b.z - a.z) * m)) hi = m; else lo = m }
+    const edge = a.s + (b.s - a.s) * hi
+    S.forEach((c, k) => { const d = Math.abs(c.s - edge); if (d < FLARE) { const u = at[k] ? 1 : 1 - d / FLARE; out[k] = Math.max(out[k], FLARE_W * u * u) } })
+  }
+  return out
 }
 
 // The quads of idx (ribbons) not on a road of the game's (under: a flag a vertex, set where one is), written into out:
@@ -130,6 +153,27 @@ export function offRoads(idx, under, out) {
     for (let m = 0; m < 6; m++) out[n++] = idx[k + m]
   }
   return n
+}
+
+// How near each vertex is, along its lane, to a road with asphalt it ends on (paved(x, z)): 0 at the road's edge, 1 from
+// FEATHER on, where the lane is all its own surface (lanemesh.js blends the asphalt out over it). Written into out;
+// after toEdge, which puts the ends at the edge (pos).
+export const FEATHER = 4
+export function feather({ runs }, under, paved, pos, out) {
+  out.fill(1)
+  for (const { base, n, s } of runs) for (let j = 0; j < n; j++) for (let i = 1; i < s.length; i++) {
+    const a = base + (i - 1) * n + j, b = a + n
+    if (under[a] === under[b]) continue
+    const [on, off, dir] = under[a] ? [a, b, 1] : [b, a, -1], x = pos[on * 3], z = pos[on * 3 + 2]
+    if (!paved(x, z)) continue
+    out[on] = 0
+    let d = 0, px = x, pz = z
+    for (let v = off, k = under[a] ? i : i - 1; k >= 0 && k < s.length && !under[v]; k += dir, v += dir * n) {
+      d += Math.hypot(pos[v * 3] - px, pos[v * 3 + 2] - pz); px = pos[v * 3]; pz = pos[v * 3 + 2]
+      out[v] = Math.min(out[v], d / FEATHER)
+      if (d >= FEATHER) break
+    }
+  }
 }
 
 // Ribbons ended at the asphalt's edge: a vertex on a road (under) next to one that is not, along the lane, is moved back
@@ -147,15 +191,21 @@ export function toEdge({ pos: pos0, uv: uv0, idx }, under, on, pos, uv) {
     const at = t => [0, 2].map(c => pos0[o * 3 + c] + (pos0[v * 3 + c] - pos0[o * 3 + c]) * t)
     let lo = 0, hi = 1
     for (let k = 0; k < 8; k++) { const m = (lo + hi) / 2; if (on(...at(m))) hi = m; else lo = m }
+    // (and a little in under the road, which is drawn over it: no gap at the edge)
+    hi = Math.min(1, hi + TUCK / (Math.hypot(pos0[v * 3] - pos0[o * 3], pos0[v * 3 + 2] - pos0[o * 3 + 2]) || 1))
     const [x, z] = at(hi)
     pos[v * 3] = x; pos[v * 3 + 2] = z
     uv[v * 2 + 1] = uv0[o * 2 + 1] + (uv0[v * 2 + 1] - uv0[o * 2 + 1]) * hi
     moved[v] = 1
   }
-  // (one further in, beside a lane's other side still off the road where it meets it at a slant: at the same place)
-  for (let v = 0; v < n; v++) if (under[v] && !moved[v]) {
-    const o = ends[v].find(e => moved[e])
-    if (o === undefined) continue
+  // (those further in, beside a lane's other side still off the road where it meets it at a slant: at the same place, or
+  // a corner of the lane lay on the road)
+  const at = []
+  for (let v = 0; v < n; v++) if (moved[v]) at.push(v)
+  for (let k = 0; k < at.length; k++) for (const v of ends[at[k]]) if (under[v] && !moved[v]) {
+    const o = at[k]
     pos[v * 3] = pos[o * 3]; pos[v * 3 + 2] = pos[o * 3 + 2]; uv[v * 2 + 1] = uv[o * 2 + 1]
+    moved[v] = 1
+    at.push(v)
   }
 }

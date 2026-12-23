@@ -3,6 +3,9 @@
 // distance to the roads' edges (L.roadD) does not cover, so lanes ran on over a junction's mouth, and one road's verge
 // lay in a strip across another's asphalt.
 // No DOM, no three.js.
+import { roadBeds } from './ground.js'
+import { nearestOn, TYPES } from './roadgraph.js'
+
 const CELL = 4
 const IN = .08                 // asphalt counts from this far in from its edge (what borders it is not on it)
 const LEVEL = 1.6              // ... and only at about the height asked about: not a bridge's deck over it
@@ -66,6 +69,21 @@ export function asphaltSide(pts, set, middle) {
   return Math.sign(sum) || ((middle[0] - pts[m][0]) * n[0] + (middle[1] - pts[m][1]) * n[1] < 0 ? -1 : 1)
 }
 
+// the roads by a dead end at (x, z) (list: every segment; P: its own points from the end): { pts, w } each, its own from
+// OWN on, where it may come round again
+const OWN = 10
+function nearLines(list, P, x, z) {
+  const near = pts => pts.some(p => Math.hypot(p[0] - x, p[1] - z) < 20), out = []
+  for (const s of list) {
+    const w = TYPES[s.type]?.w ?? 5
+    if (s.pts[0] !== P[0] && s.pts[s.pts.length - 1] !== P[0]) { if (near(s.pts)) out.push({ pts: s.pts, w }); continue }
+    let at = 0
+    const rest = P.filter((p, i) => { if (i) at += Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]); return at > OWN })
+    if (rest.length > 1 && near(rest)) out.push({ pts: rest, w })
+  }
+  return out
+}
+
 // whether any asphalt lies at (x, z), as the roads are now (L: roads.js; rings: the roundabouts' nodes): for the small
 // roads, which end at its edge (lanemesh.js). L.roadD is 0 all over a road and never less, and counts bridges' decks too;
 // L.beds has only the roads on the ground, so a lane under a bridge is left whole
@@ -73,15 +91,22 @@ export function asphaltOn(L, rings) {
   const fills = asphaltSet(), { shapes, N: { segs, nodes } } = L.net, at = new Map()
   for (const sh of Object.values(shapes)) addFills(fills, sh)
   // (a dead end is cut square, where the distances above go round it: a lane that carries straight on from one starts
-  // at the road, not half its width off, K97. Its place, and the way on past it)
+  // at the road, not half its width off, K97; not where another road lies there. Its place, and the way on past it)
   for (const s of Object.values(segs)) for (const [nid, P] of [[s.a, s.pts], [s.b, [...s.pts].reverse()]]) at.set(nid, at.has(nid) ? null : P)
-  const ends = []
+  const ends = [], list = Object.values(segs)
   for (const [nid, P] of at) if (P && ['end', 'plain'].includes(nodes[nid]?.kind)) {
     const [x, z] = P[0], q = P.find(p => Math.hypot(p[0] - x, p[1] - z) > .5)
-    if (q) { const l = Math.hypot(x - q[0], z - q[1]); ends.push([x, z, (x - q[0]) / l, (z - q[1]) / l]) }
+    if (q) { const l = Math.hypot(x - q[0], z - q[1]); ends.push([x, z, (x - q[0]) / l, (z - q[1]) / l, nearLines(list, P, x, z)]) }
   }
-  const past = (x, z) => ends.some(([ex, ez, dx, dz]) => { const px = x - ex, pz = z - ez, u = px * dx + pz * dz; return u > 0 && u < 6 && Math.abs(px * dz - pz * dx) < 6 })
-  return (x, z) => (L.roadD(x, z) <= 0 && L.beds.distAt(x, z) <= 0 && !past(x, z)) || fills.at(x, z) || rings.some(n => Math.abs(n.x - x) < 12 && Math.hypot(n.x - x, n.z - z) < n.ring.ro)
+  const past = (x, z) => ends.some(([ex, ez, dx, dz, by]) => { const px = x - ex, pz = z - ez, u = px * dx + pz * dz; return u > 0 && u < 6 && Math.abs(px * dz - pz * dx) < 6 && !by.some(b => nearestOn(b.pts, [x, z]).d < b.w / 2) })
+  // (a small road that a dirt road's end narrows to runs on under the end, which fades out over it: roadends.js)
+  const tips = Object.values(nodes).filter(nd => nd.over), tip = (x, z) => tips.some(nd => Math.hypot(nd.x - x, nd.z - z) < nd.over + .5)
+  const on = (x, z) => (L.roadD(x, z) <= 0 && L.beds.distAt(x, z) <= 0 && !past(x, z) && !tip(x, z)) || fills.at(x, z) || rings.some(n => Math.abs(n.x - x) < 12 && Math.hypot(n.x - x, n.z - z) < n.ring.ro)
+  // whether the road nearest (x, z) has asphalt: a dirt road's edge has none to blend into
+  const bare = r => ['grus', 'sten'].includes(segs[r.segs?.[0]]?.type), some = b => roadBeds(L.roads.filter(r => bare(r) === b), 12)
+  let dirt = null, tar = null
+  on.paved = (x, z) => { dirt ??= some(true); tar ??= some(false); return tar.distAt(x, z) <= dirt.distAt(x, z) }
+  return on
 }
 
 // A mesh with what lies on the asphalt cut away, along its edge: attrs: [[array, size], …], the first the places; idx.

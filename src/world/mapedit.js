@@ -18,7 +18,12 @@
 //          { op: 'lift', at, dy }: the junction or the road at `at` dy higher (lower: under 0) there, eased out either way:
 //            well over the ground it is a bridge;
 //          { op: 'remove', at }: the road through `at` taken away as the player's bulldozer does it (roadgraph.js bulldoze),
-//            its street remembered whole for the game's vehicles: done by removeRoads, after keepWhole;
+//            and gone from the vehicles' network too: done by lateRoads;
+//          { op: 'build', type, at, to, via? }: a new road of a type (roadgraph.js TYPES) from `at` through the points via to
+//            `to`, joined to the roads it starts, ends or crosses at as the player's road tool does it (buildRoad), and with handles
+//            put on it at via (pts: true): by lateRoads too, and so is every edit made to one, or to a road it was joined to (late: true, isLate);
+//          { op: 'type', at, type, all? }: the road through `at` made another type (roadgraph.js TYPES), as far as the
+//            junctions either side, or its whole street (all: true);
 //          { op: 'straight', at }: the road through `at` laid straight between its ends (written by hand in the file:
 //            K196's road to K79, once both junctions were moved).
 //   and, written by hand too, for junctions laid out anew:
@@ -36,14 +41,14 @@
 // A road is its middle line: its two sides are drawn from it at its width (roadgeom.js), so they stay parallel
 // whichever is dragged.
 // - houses: { at, to?, a?, gone? }: the house standing at `at` moved to `to`, turned to `a` (radians), or taken away.
-// - lanes: { at, gone } | { at, cut: [p, q] } | { at, pts } | { at, kind }: the small road (lanes.js) nearest `at` taken
+// - lanes: { at, add: true, kind, pts }: a new small road; and { at, gone } | { at, cut: [p, q] } | { at, pts } | { at, kind }: the small road (lanes.js) nearest `at` taken
 //   away, its stretch between the points nearest p and q taken out of it, laid through pts instead, or made another kind
 //   (KINDS' names).
 // Points are [x, z]. An edit that finds nothing is skipped and reported.
 // A motorway is never changed here, and a ramp only past its lane beside the motorway (freeOf).
 import EDITS from './mapedits.json'
 import { moveNode } from './junctiontune.js'
-import { TYPES, bulldoze, splitSeg, rampMerge, motorwayAt, nearestOn, segsAt } from './roadgraph.js'
+import { TYPES, bulldoze, splitSeg, rampMerge, motorwayAt, nearestOn, segsAt, snapAt, buildRoad, curveThrough, LAY_STEP, RoadError } from './roadgraph.js'
 import { KIND, KINDS } from './lanes.js'
 
 const NODE_NEAR = 3, ROAD_NEAR = 4, HOUSE_NEAR = 2, POINT_NEAR = 2, LANE_NEAR = 2
@@ -182,14 +187,32 @@ function liftRoad(N, e) {
 }
 
 // one road edit on network N: what it changed ({ changed: [segment ids], nodes: [node ids] }), or null if it found
-// nothing where it was made
-export function applyRoadEdit(N, e) {
+// nothing where it was made (env: what a new road is planned in, roadgraph.js planRoad)
+export function applyRoadEdit(N, e, env = {}) {
+  if (e.op === 'build') {
+    try {
+      const c = buildRoad(N, e.type, snapAt(N, e.at), snapAt(N, e.to), e.via ?? null, { ...env, free: true })
+      for (const id of c.segs) N.segs[id].built = true
+      if (e.pts) for (const p of e.via ?? []) {
+        const hit = roadNear(N, p, s => c.segs.includes(s.id) ? 2 : 0)
+        if (hit && reachIn(hit.seg, hit.s, [9, 9])) pointsOf(N).push(pointAlong(hit.seg, hit.s))
+      }
+      return { ...c, changed: c.changed ?? [] }
+    } catch (err) { if (err instanceof RoadError) return null; throw err }
+  }
   if (e.op === 'corner') {
     const nd = nodeNear(N, e.at)
     if (!nd || !Number.isInteger(e.i) || !(e.f > 0)) return null
     nd.tune ??= { round: 1, corners: {} }
     nd.tune.corners = { ...nd.tune.corners, [e.i]: e.f }
     return { changed: [], nodes: [nd.id] }
+  }
+  if (e.op === 'type') {
+    const hit = roadNear(N, e.at, halfOf), T = TYPES[e.type]
+    if (!hit || T?.kind !== 'road' || TYPES[hit.seg.type].kind !== 'road') return null
+    const segs = e.all && hit.seg.street ? Object.values(N.segs).filter(s => s.street === hit.seg.street && s.type === hit.seg.type) : [hit.seg]
+    for (const s of segs) { s.type = e.type; delete s.w }
+    return { changed: segs.map(s => s.id), nodes: [...new Set(segs.flatMap(s => [s.a, s.b]))] }
   }
   if (e.op === 'point') {
     const hit = roadNear(N, e.at, halfOf)
@@ -268,26 +291,8 @@ export function applyRoadEdit(N, e) {
   return null
 }
 // ----- roads laid anew -----
-const LAY_STEP = 1.5
 const gap = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1])
-// a smooth curve through the points P ([x, z, …], every number carried along), a point every LAY_STEP: a centripetal
-// Catmull-Rom spline (no loop or overshoot between points close together), leaving the first the way `before` runs to it
-// and reaching the last the way it runs on to `after` (none given: straight on)
-export function curveThrough(P, before = null, after = null) {
-  const n = P.length, ext = (a, b) => a.map((v, c) => 2 * v - b[c])
-  const Q = [before ?? ext(P[0], P[1]), ...P, after ?? ext(P[n - 1], P[n - 2])], out = [[...P[0]]]
-  for (let i = 1; i < n; i++) {
-    const [p0, p1, p2, p3] = [Q[i - 1], Q[i], Q[i + 1], Q[i + 2]]
-    const t1 = Math.sqrt(gap(p0, p1)) || 1, t2 = t1 + (Math.sqrt(gap(p1, p2)) || 1), t3 = t2 + (Math.sqrt(gap(p2, p3)) || 1)
-    const k = Math.max(1, Math.round(gap(p1, p2) / LAY_STEP))
-    for (let j = 1; j <= k; j++) {
-      const t = t1 + (t2 - t1) * j / k, mix = (a, b, ta, tb) => a.map((v, c) => (v * (tb - t) + b[c] * (t - ta)) / (tb - ta))
-      const a1 = mix(p0, p1, 0, t1), a2 = mix(p1, p2, t1, t2), a3 = mix(p2, p3, t2, t3)
-      out.push(j === k ? [...p2] : mix(mix(a1, a2, 0, t2), mix(a2, a3, t1, t3), t1, t2))
-    }
-  }
-  return out
-}
+export { curveThrough }
 // the point (height too) s along the line P
 const at3 = (P, s) => {
   for (let i = 1; i < P.length; i++) {
@@ -437,13 +442,19 @@ export function dropPoint(N, p) {
 // every road edit of a board on N, in order: the ones not found
 export function editNet(N, board, table = EDITS) {
   const missed = []
-  for (const e of editsOf(board, table).roads) if (e.op !== 'remove' && !applyRoadEdit(N, e)) missed.push(e)
+  for (const e of editsOf(board, table).roads) if (!late(e) && !applyRoadEdit(N, e)) missed.push(e)
   return missed
 }
-// the roads taken away ('remove'), once every street is remembered whole (roadgraph.js keepWhole), so the vehicles that
-// drove there still find their way: the ones not found
-export const removeRoads = (N, board, table = EDITS) => editsOf(board, table).roads.filter(e => e.op === 'remove' && !applyRoadEdit(N, e))
-export const removesRoads = (board, table = EDITS) => editsOf(board, table).roads.some(e => e.op === 'remove')
+const late = e => e.op === 'remove' || e.op === 'build' || e.late === true
+// the roads taken away and the new ones built, once the lots' roads are laid but before the streets are remembered whole
+// (roadgraph.js keepWhole), so the vehicles take the new ones; and what was done to the new ones, in order: the ones not
+// found
+export const lateRoads = (N, board, table = EDITS, env = {}) => editsOf(board, table).roads.filter(e => late(e) && !applyRoadEdit(N, e, env))
+// whether an edit made at p is to a road built here, or one joined to it: marked late, it is done after the building
+export function isLate(N, p) {
+  const own = s => s.built || [s.a, s.b].some(id => segsAt(N, id).some(t => t.built)), nd = nodeNear(N, p)
+  return nd ? segsAt(N, nd.id).some(own) : !!roadNear(N, p, s => own(s) ? halfOf(s) : 0)
+}
 
 // ----- an edit taken back exactly -----
 // the network as text, piece by piece, to tell what a change did to it (netDiff) and to put it back (putBack)
@@ -517,6 +528,7 @@ export function laneNear(lanes, p, r = 3) {
 export function editLanes(lanes, board, table = EDITS) {
   const missed = []
   for (const e of editsOf(board, table).lanes) {
+    if (e.add) { const kind = KIND[e.kind]; lanes.push({ kind, w: KINDS[kind].w, pts: e.pts.map(p => [p[0], p[1]]) }); continue }
     let i = -1, bd = LANE_NEAR
     lanes.forEach((l, k) => { const d = nearestOn(l.pts, e.at).d; if (d < bd) { bd = d; i = k } })
     if (i < 0) { missed.push(e); continue }

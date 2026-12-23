@@ -72,7 +72,9 @@ const CORNER_STEPS = 16
 // truck's turn (corners.js TURN_R round its lane line) keeps on the asphalt round a country road's or a ramp's, a
 // street's in town is tighter
 export const CURB = { vag: 7, ramp: 7, motorvag: 8, grus: 5, sten: 4, gata: 5 }
-const curbOf = (...segs) => Math.max(...segs.map(s => CURB[s.type] ?? CURB.vag))
+// a ramp where it meets an ordinary road: a small corner, not the wide sweep of a road into a road
+export const RAMP_CURB = 1
+export const curbOf = (...segs) => segs.some(s => s.type === 'ramp') && segs.some(s => s.type !== 'ramp') && !segs.some(s => s.type === 'motorvag') ? RAMP_CURB : Math.max(...segs.map(s => CURB[s.type] ?? CURB.vag))
 // a junction's own tuning (junctiontune.js, set in the junction editor): `round` scales how far all its kerb corners
 // reach round, `corners[i]` its i-th corner's (in the order of the shape's corners) on top of that
 export const reachOf = (nd, i) => (nd.tune?.round ?? 1) * (i == null ? 1 : nd.tune?.corners?.[i] ?? 1)
@@ -136,6 +138,7 @@ export function nodeShape(N, nid) {
   if (thru) return throughShape(out, nd, list, thru, N)
   // (widened where a corner comes out too tight, as throughShape's arms are: the best of WIDEN tried kept, of those no
   // worse by flaws)
+  if (list.some((o, i) => curbOf(o.seg, list[(i + 1) % k].seg) === RAMP_CURB)) { plainShape(out, nd, list, 1); return out }
   let best = null, base = null
   for (const boost of WIDEN) {
     plainShape(out, nd, list, boost)
@@ -186,9 +189,13 @@ function plainShape(out, nd, list, boost) {
   const ring = [], corners = []
   // (each pair: from o's right edge, the side towards q, to q's left edge)
   pairs.forEach(pr => {
-    const [oL, oR] = out.rows[pr.o.seg.id], [qL] = out.rows[pr.q.seg.id]
-    ring.push(oL, oR)
-    const di = outDir(pr.o.seg, nid, out.trims[pr.o.seg.id]), dq = outDir(pr.q.seg, nid, out.trims[pr.q.seg.id])
+    const small = !pr.straight && pr.span < Math.PI * .75 && curbOf(pr.o.seg, pr.q.seg) === RAMP_CURB, own = (o, t) => small ? Math.min(out.trims[o.seg.id], t + RAMP_CURB) : out.trims[o.seg.id]
+    const to = own(pr.o, pr.ti), tq = own(pr.q, pr.tq)
+    // (a ramp's small corner stands where the two edges meet; from there the kerb follows each road's edge out)
+    const before = edgeFrom(pr.o.seg, nid, to, out.trims[pr.o.seg.id], 1).reverse(), after = edgeFrom(pr.q.seg, nid, tq, out.trims[pr.q.seg.id], 0)
+    const oL = out.rows[pr.o.seg.id][0], oR = small ? rowAt(pr.o.seg, nid, to)[1] : out.rows[pr.o.seg.id][1], qL = small ? rowAt(pr.q.seg, nid, tq)[0] : out.rows[pr.q.seg.id][0]
+    ring.push(oL, ...before, oR)
+    const di = outDir(pr.o.seg, nid, to), dq = outDir(pr.q.seg, nid, tq)
     const m = pr.straight ? null : meet([oR[0], oR[1]], di, [qL[0], qL[1]], dq)
     // (a cubic, its control points on the two edges back towards the node: the kerb leaves o's edge and runs into q's
     // along them. Where the edges meet behind both ends, at the meeting point's distance (a quadratic's one control point
@@ -218,8 +225,8 @@ function plainShape(out, nd, list, boost) {
       const z = A ? a * oR[1] + b * A[1] + c * B[1] + d * qL[1] : lerp(oR[1], qL[1], t)
       curve.push([x, z, lerp(oR[2], qL[2], t)])
     }
-    ring.push(...curve)
-    corners.push({ from: pr.o.seg.id, to: pr.q.seg.id, pts: [oR, ...curve, qL], straight: pr.straight })
+    ring.push(...curve, ...(after.length ? [qL, ...after.slice(0, -1)] : []))
+    corners.push({ from: pr.o.seg.id, to: pr.q.seg.id, pts: [...before, oR, ...curve, qL, ...after], straight: pr.straight })
   })
   out.outline = ring
   out.corners = corners
@@ -294,7 +301,10 @@ function throughShape(out, nd, list, { p, q, ang }, N) {
       // (a through segment that ends at another junction close by is shared with it: the corner keeps to this node's
       // half of it, else the two junctions' corners run into each other on it, K196 and K245 14.5 apart on Tolkisvägen)
       const far = X.seg.a === nd.id ? X.seg.b : X.seg.a, shared = isJunctionAt(N, far) ? Math.max(lenOf(X.seg.pts) / 2, v + .5) : Infinity
-      const Q = row[x.sg < 0 ? 0 : 1], qd = outDir(o.seg, nd.id, Math.max(0, trim - 1.5)), end = Math.min(lenOf(lineOf(X)) - .5, shared), own = Math.min(lenOf(X.seg.pts) - .5, shared)
+      // (a ramp's small corner stands where the edges meet on its own side: from there its kerb follows the ramp's edge
+      // out to the trim, which a slanting ramp's other side needs further out; else that side was one wide sweep)
+      const small = curbOf(o.seg, p.seg, q.seg) === RAMP_CURB, to = small ? Math.min(trim, Math.max(0, x.u) + fi) : trim, sd = x.sg < 0 ? 0 : 1
+      const Q = to < trim ? rowAt(o.seg, nd.id, to)[sd] : row[sd], qd = outDir(o.seg, nd.id, Math.max(0, to - 1.5)), end = Math.min(lenOf(lineOf(X)) - .5, shared), own = Math.min(lenOf(X.seg.pts) - .5, shared)
       let sP = Math.min(v + fi, end), { P, dP } = edgeAt(X, n, sP)
       // (the control point where the through road's edge, as it runs at P, meets the arm's edge: on a road that curves
       // away from the node a straight line from the node would put it off the asphalt, and the corner would spike out.
@@ -330,7 +340,7 @@ function throughShape(out, nd, list, { p, q, ang }, N) {
         const f = s / CORNER_STEPS, g = 1 - f, a = g * g * g, b = 3 * g * g * f, c = 3 * g * f * f, d = f * f * f
         pts.push([a * P[0] + b * A[0] + c * B[0] + d * Q[0], a * P[1] + b * A[1] + c * B[1] + d * Q[1], lerp(P[2], Q[2], f)])
       }
-      pts.push(Q)
+      pts.push(Q, ...edgeFrom(o.seg, nd.id, to, trim, sd))
       return pts
     }
     const [cl, cr] = [corner(hits[0], reach[0]), corner(hits[1], reach[1])]
@@ -361,6 +371,8 @@ function throughShape(out, nd, list, { p, q, ang }, N) {
   // (an arm whose corner comes out tighter than TIGHT is widened: its corners reach further round, up to WIDEN's last;
   // the best of those tried kept, of those no worse by flaws)
   for (const o of arms) {
+    // (a ramp's corners stay small)
+    if (curbOf(o.seg, p.seg, q.seg) === RAMP_CURB) { armShape(o, 1); continue }
     const save = [out.corners.length, out.fills.length, out.gaps.length, ring.length], back = () => { out.corners.length = save[0]; out.fills.length = save[1]; out.gaps.length = save[2]; ring.length = save[3] }
     let best = null, base = null
     for (const boost of WIDEN) {
@@ -377,6 +389,13 @@ function throughShape(out, nd, list, { p, q, ang }, N) {
   }
   out.outline = ring
   return out
+}
+
+// segment seg's edge (side 0 left, 1 right of the way out of node nid) from just past `from` out to `to`, a point every
+// 1.5 or so, the last one at `to`; none where that is no way at all
+function edgeFrom(seg, nid, from, to, side) {
+  const n = to - from > .05 ? Math.ceil((to - from) / 1.5) : 0
+  return Array.from({ length: n }, (_, i) => rowAt(seg, nid, i === n - 1 ? to : from + (to - from) * (i + 1) / n)[side])
 }
 
 // segment seg's row (its left and right edge, left and right of the way out of node nid) at `trim` from that node

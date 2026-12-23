@@ -7,7 +7,7 @@
 import { TYPES, nearestOn } from './roadgraph.js'
 import { moveNode } from './junctiontune.js'
 
-export const GAP = 6           // between the two asphalts' edges: a shoulder and verge each (roadsurface.js vergeWidth), and
+export const GAP = 6           // between the two asphalts' edges: a strip of ground, and
                                // a strip of grass between
 export const JUNCTION_GAP = 14  // a junction's further: its kerb corners flare out past its roads' edges
 const JUNCTION_EASE = 60       // a moved junction's roads bent along with it over this much of each (junctiontune.js moveNode)

@@ -279,8 +279,8 @@ export const haulsShown = (ids, done) => ids.filter(id => done.includes(id) && !
 export function dirtWorks(L, group, HAULS, TIPS, stopSpurs = []) {
   // their haul tracks off the road ('field' pieces): a dirt road laid on the ground from where it leaves the road to the
   // site, with two ruts (shown from when its project is bought: haulRoads)
-  const dirtMat = standardMat({ color: 0x8b7553, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
-  const rutMat = standardMat({ color: 0x6c5a3f, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })
+  const dirtMat = standardMat({ color: 0x8b7553, roughness: 1, polygonOffset: true, polygonOffsetFactor: -.5, polygonOffsetUnits: -.5 })
+  const rutMat = standardMat({ color: 0x6c5a3f, roughness: 1, polygonOffset: true, polygonOffsetFactor: -.8, polygonOffsetUnits: -.8 })
   // (the ground's highest round (x, z): the terrain's triangles lie over the heights between its vertices, so a thing laid
   // on the ground at a point's own height dips under it nearby)
   const gndMax = (x, z, d = .8) => Math.max(...[[0, 0], [d, 0], [-d, 0], [0, d], [0, -d], [d * .7, d * .7], [-d * .7, -d * .7], [d * .7, -d * .7], [-d * .7, d * .7]].map(([u, v]) => Math.max(L.height(x + u, z + v), L.groundY ? L.groundY(x + u, z + v) : -Infinity)))

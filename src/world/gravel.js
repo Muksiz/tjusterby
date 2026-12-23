@@ -14,29 +14,24 @@ function noise(r, nx, ny) {
 export function gravelTile() {
   const width = 256, height = 1024, size = width * height
   const color = new Uint8ClampedArray(size * 4), normal = new Uint8ClampedArray(size * 4), relief = new Float32Array(size)
-  const r = rng(44), earth = noise(r, 7, 24), wear = noise(r, 40, 16), grit = noise(r, 82, 328)
+  const r = rng(44), earth = noise(r, 4, 16), wear = noise(r, 13, 52), grit = noise(r, 82, 328)
   for (let y = 0; y < height; y++) {
-    const v = y / height, drift = .018 * earth(0, v)
+    const v = y / height
     for (let x = 0; x < width; x++) {
       const u = x / width, i = y * width + x
-      const soil = earth(u, v), streak = wear(u, v), grain = grit(u, v), dust = r.range(-1, 1)
-      // The grooves in the mesh are 1.35 units either side of centre on a 5.2-unit strip.
-      const d = Math.abs(Math.abs(u - .5 - drift) - .26) + .014 * streak + .008 * grain
-      const rut = 1 - smooth(.025, .112, d), shoulder = smooth(.37, .49, Math.abs(u - .5))
-      const mud = rut * smooth(.32, .82, soil + .16 * streak + .07 * grain)
-      const loose = 1 - .55 * rut
-      const tone = 10 * soil + 6 * streak + loose * (11 * grain + 10 * dust) - 25 * rut - 24 * shoulder - 35 * mud
-      color[4 * i] = 173 + tone
-      color[4 * i + 1] = 149 + tone - 3 * rut
-      color[4 * i + 2] = 116 + tone + 6 * rut
-      // Opaque material: store snow coverage in alpha. Tyres clear the ruts, loose snow gathers at the edges.
-      const snow = .72 + .19 * shoulder - .57 * rut + .13 * soil + .09 * grain + .06 * streak
-      color[4 * i + 3] = 255 * snow
-      relief[i] = loose * (.36 * grain + .13 * dust) + .35 * streak - 2 * rut - 2.8 * mud - 2 * shoulder
+      const soil = earth(u, v), patch = wear(u, v), grain = grit(u, v), dust = r.range(-1, 1)
+      // (even all over: no wheel tracks, which could not follow each way a junction splits)
+      const tone = 10 * soil + 5 * patch + 11 * grain + 10 * dust
+      color[4 * i] = 168 + tone
+      color[4 * i + 1] = 144 + tone
+      color[4 * i + 2] = 113 + tone
+      // Opaque material: store snow coverage in alpha.
+      color[4 * i + 3] = 255 * (.62 + .13 * soil + .09 * grain + .06 * patch)
+      relief[i] = .36 * grain + .13 * dust + .3 * patch
     }
   }
 
-  // Rounded chips with a shallow contact shadow, pressed flatter in the wheel paths.
+  // Rounded chips with a shallow contact shadow, pressed into the earth.
   for (let k = 0; k < 5200; k++) {
     const cx = r() * width, cy = r() * height, rx = r.range(.65, 2.3), ry = rx * r.range(.65, 1.35)
     const stone = r.range(100, 218)

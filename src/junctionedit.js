@@ -20,9 +20,40 @@ export const MAP_EDITS = 'tjusterby-mapedits'
 export const HELP = {
   '': 'Kamera: kartan rör sig som vanligt.',
   height: 'Höjd: dra en väg eller korsning uppåt eller nedåt på skärmen. Högt över marken blir vägen en bro. Luta vyn med höger musknapp för att se höjden. Ctrl+Z ångrar.',
+  new: 'Ny väg: välj sort och klicka ut vägen, punkt för punkt; den blir en mjuk kurva genom punkterna. Den blir klar när du klickar på en annan väg, dubbelklickar eller trycker Enter. Backsteg tar bort sista punkten, Esc avbryter. En ramp ritas likadant, från motorvägen eller till den, och går på bro över vägar den korsar. Efteråt formar du vägen med de gula punkterna under Vägar. Ctrl+Z ångrar en byggd väg.',
+  type: 'Vägtyp: välj sort och klicka på en väg för att göra om den, biten mellan två korsningar eller hela vägen. Det går också att göra en småväg till en stor väg och tvärtom. Ctrl+Z ångrar.',
   remove: 'Ta bort: klicka på en väg eller småväg för att ta bort den. Ctrl+Z ångrar.',
   roads: 'Vägar: dra en korsning eller ett vägslut för att flytta den. Dra en kurvas cyan punkt i en korsning för att runda den mer eller mindre. Dra en gul punkt för att forma vägen mellan punkterna bredvid, eller dra var som helst på vägen, även dess kant, för att böja den: båda kanterna följer med. Småvägar går också att dra, och deras ändar att flytta fram till en annan väg. Ctrl+Z ångrar.',
   houses: 'Hus: håll och dra ett hus för att flytta det. Hjulet eller Q/E vrider det, Delete tar bort det. Ctrl+Z ångrar.',
+}
+
+// Ny väg's row of the panel: the kind of road, and the buttons for the one being drawn. { row (to put in the panel),
+// show(on), drawn(state) (mapdrag.js onDraw's: the points so far, why it can't be built) }
+const NEW_KINDS = { asfalt: 'Liten asfaltväg', grus: 'Liten grusväg', infart: 'Infart (grus)', uppfart: 'Infart (asfalt)', vag: 'Landsväg', grusvag: 'Bred grusväg', ramp: 'Ramp till motorvägen' }
+export function newRoadRow(world, say) {
+  const el = (tag, props, ...kids) => { const o = Object.assign(document.createElement(tag), props); o.append(...kids); return o }
+  const kind = el('select', {}, ...Object.entries(NEW_KINDS).map(([value, textContent]) => el('option', { value, textContent })))
+  kind.setAttribute('aria-label', 'Sorts väg')
+  const button = (textContent, what) => { const b = el('button', { type: 'button', textContent, disabled: true }); b.addEventListener('click', () => world()?.mapDraw?.(what)); return b }
+  const done = button('Klar', 'done'), back = button('Ta bort punkt', 'back'), stop = button('Avbryt', 'stop')
+  const row = el('div', { className: 'jerow', hidden: true }, kind, done, back, stop)
+  kind.addEventListener('change', () => world()?.mapNewKind?.(kind.value))
+  const drawn = ({ n, error = null, built = false }) => {
+    done.disabled = n < 2; back.disabled = stop.disabled = !n
+    say(error ?? (built ? 'Vägen är byggd.' : ''))
+  }
+  return { row, drawn, show(on) { row.hidden = !on; drawn({ n: 0 }); if (on) world()?.mapNewKind?.(kind.value) } }
+}
+
+// Vägtyp's row: the kind a road clicked becomes, and whether its whole street does. { row, show(on) }
+export function roadTypeRow(world) {
+  const el = (tag, props, ...kids) => { const o = Object.assign(document.createElement(tag), props); o.append(...kids); return o }
+  const kind = el('select', { value: 'grusvag' }, ...Object.entries(NEW_KINDS).filter(([k]) => k !== 'ramp').map(([value, textContent]) => el('option', { value, textContent, selected: value === 'grusvag' })))
+  kind.setAttribute('aria-label', 'Vägen blir')
+  const all = el('input', { type: 'checkbox' }), row = el('div', { className: 'jerow', hidden: true }, kind, el('label', {}, all, ' Hela vägen'))
+  const tell = () => world()?.mapTypeTo?.(kind.value, all.checked)
+  kind.addEventListener('change', tell); all.addEventListener('change', tell)
+  return { row, show(on) { row.hidden = !on; if (on) tell() } }
 }
 
 export function junctionEditor({ $, world, dev }) {
@@ -143,11 +174,15 @@ export function junctionEditor({ $, world, dev }) {
     $('#mesave').disabled = !n
     $('#meundo').disabled = !world()?.mapEditUndoable?.()
   }
+  const fresh = newRoadRow(world, say)
+  const types = roadTypeRow(world)
+  $('#mehelp').before(fresh.row, types.row)
   function mapMode(m) {
     if (!world()?.mapEditMode?.(m)) { say('Kartredigeraren finns bara på huvudkartan.'); return }
     for (const b of dlg.querySelectorAll('[data-me]')) b.setAttribute('aria-pressed', String(b.dataset.me === m))
     $('#mehelp').textContent = HELP[m]
     $('#meroadrow').hidden = m !== 'roads'
+    fresh.show(m === 'new'); types.show(m === 'type')
     adding(false)
   }
   const adding = on => $('#meadd').setAttribute('aria-pressed', String(!!on))
@@ -177,6 +212,8 @@ export function junctionEditor({ $, world, dev }) {
     mapChanged() { mapCount() },
     // (the world: Lägg till punkt done or off)
     mapAdding(on) { adding(on) },
+    // (and of the new road being drawn)
+    mapDrawn(s) { if (dlg.open) fresh.drawn(s) },
     open() { if (!dev) return; say(''); fillList(); load(); listTight(); mapCount(); dlg.show() },
     // its own page: the first junction (or the one the URL names, korsningar=K12), the dialog the page's panel
     page(k) {

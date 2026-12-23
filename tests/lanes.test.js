@@ -175,16 +175,15 @@ describe('drawing the small roads', () => {
     expect(n).toBeLessThan(idx.length)
     expect(offRoads(idx, new Uint8Array(lift.length), out)).toBe(idx.length)
   })
-  test('the texture has asphalt, dirt and cobbles side by side, snow lying thinner in the wheel tracks', () => {
+  test('the texture has asphalt, dirt and cobbles side by side, the dirt without wheel tracks', () => {
     const { width, height, color } = laneTile()
     expect(width).toBe(STRIP * 3)
     expect(color.length).toBe(width * height * 4)
     const at = (strip, u, c) => { let s = 0; for (let y = 0; y < height; y++) s += color[(y * width + strip * STRIP + Math.floor(u * STRIP)) * 4 + c]; return s / height }
-    // (the dirt road is browner than the asphalt, with grass down its middle)
+    // (the dirt road is browner than the asphalt, and the same all the way across)
     expect(at(1, .25, 0) - at(1, .25, 2)).toBeGreaterThan(30)
     expect(at(0, .25, 0) - at(0, .25, 2)).toBeLessThan(10)
-    expect(at(1, .5, 1) - at(1, .5, 0)).toBeGreaterThan(at(1, .25, 1) - at(1, .25, 0) + 15)
-    expect(at(1, .25, 3)).toBeLessThan(at(1, .5, 3))
+    for (const c of [0, 1, 2, 3]) expect(Math.abs(at(1, .5, c) - at(1, .25, c))).toBeLessThan(16)
   })
   test('the ground picture reads back as written', () => {
     const px = Uint8Array.from({ length: 5 * 4 * 4 }, (_, i) => (i * 37) % 251)
