@@ -1,9 +1,8 @@
 // The road's surface (src/world/roadsurface.js): the carriageway lies flat between the segment's own rows, faces up and
-// carries the tints in its vertex colours; the shoulder and verge beside it follow the ground, lie down on a bridge and
-// draw in where the segment meets a junction. And the asphalt picture it is drawn over (asphalt.js).
+// carries the tints in its vertex colours, with nothing beside it; a dirt junction's edge fades out (dirtEdge). And the asphalt picture it is drawn over (asphalt.js).
 import { test, expect, describe } from 'bun:test'
 import * as THREE from 'three/webgpu'
-import { roadSurface, kerbVerge, SURFACED, asphaltLook, UV } from '../src/world/roadsurface.js'
+import { roadSurface, dirtEdge, vergeWidth, DIRT_FADE, SURFACED, asphaltLook, UV } from '../src/world/roadsurface.js'
 import { asphalt, normalOf } from '../src/world/asphalt.js'
 
 // a straight road along +x from (0, 0) to (len, 0), w wide, samples every 1.5; the right-hand side is +z
@@ -23,7 +22,7 @@ describe('the carriageway', () => {
   test('is for the country roads, the ramps and the motorway', () => { expect([...SURFACED].sort()).toEqual(['motorvag', 'ramp', 'vag']) })
 
   test('lies flat between the segment rows, as wide as the road is', () => {
-    const { road: g } = roadSurface(road(), 'vag', { ground: () => 10, thinned: false })
+    const g = roadSurface(road(), 'vag', { thinned: false })
     const P = pos(g)
     let lo = Infinity, hi = -Infinity, y0 = Infinity, y1 = -Infinity
     for (let i = 0; i < P.count; i++) { lo = Math.min(lo, P.getZ(i)); hi = Math.max(hi, P.getZ(i)); y0 = Math.min(y0, P.getY(i)); y1 = Math.max(y1, P.getY(i)) }
@@ -31,8 +30,8 @@ describe('the carriageway', () => {
   })
 
   test('every triangle faces up, and the normals say so', () => {
-    const { road: g, edge } = roadSurface(road(), 'vag', { ground: () => 9.9, taper: [false, false], thinned: false })
-    for (const geo of [g, edge]) {
+    const g = roadSurface(road(), 'vag', { taper: [false, false], thinned: false })
+    for (const geo of [g]) {
       for (let t = 0; t < geo.index.count / 3; t++) expect(up(geo, t)).toBeGreaterThan(0)
       for (let i = 0; i < geo.attributes.normal.count; i++) expect(geo.attributes.normal.getY(i)).toBeGreaterThan(.9)
     }
@@ -40,7 +39,7 @@ describe('the carriageway', () => {
 
   test('follows a row that is not straight across (a junction end, a merge lane)', () => {
     const S = road(); S[0].row = [[0, 10, -4], [0, 10, 1.5]]
-    const { road: g } = roadSurface(S, 'vag', { ground: () => 10, thinned: false })
+    const g = roadSurface(S, 'vag', { thinned: false })
     let lo = Infinity
     for (let i = 0; i < pos(g).count; i++) if (pos(g).getX(i) === 0) lo = Math.min(lo, pos(g).getZ(i))
     expect(lo).toBeCloseTo(-4, 5)
@@ -49,14 +48,14 @@ describe('the carriageway', () => {
   test('the vertex colours tint it: darker on the motorway, and patches of repair now and then', () => {
     const lum = (g, i) => g.attributes.color.getX(i)
     // (with no junction at either end: there the tones even out to the junction's, below)
-    const a = roadSurface(road(), 'vag', { ground: () => 10, taper: [false, false], thinned: false }).road, b = roadSurface(road(), 'motorvag', { ground: () => 10, taper: [false, false], thinned: false }).road
+    const a = roadSurface(road(), 'vag', { taper: [false, false], thinned: false }), b = roadSurface(road(), 'motorvag', { taper: [false, false], thinned: false })
     expect(lum(b, 20)).toBeLessThan(lum(a, 20))
     // (the first samples are in a patch, a column is 7 vertices)
     expect(lum(a, 3)).toBeLessThan(lum(a, 7 * 5 + 3))
   })
 
   test('the texture is laid by the world\'s x and z at one density, as a junction\'s asphalt is, so it runs on across the seam', () => {
-    const { road: g } = roadSurface(road(), 'vag', { ground: () => 10, thinned: false })
+    const g = roadSurface(road(), 'vag', { thinned: false })
     const uv = g.attributes.uv, P = g.attributes.position
     for (let i = 0; i < uv.count; i++) { expect(uv.getX(i)).toBeCloseTo(P.getX(i) * UV, 5); expect(uv.getY(i)).toBeCloseTo(P.getZ(i) * UV, 5) }
     expect(UV).toBeCloseTo(.42, 5)
@@ -64,8 +63,8 @@ describe('the carriageway', () => {
 
   test('its tones (lighter edges, darker wheel tracks, patches) even out to a junction\'s own towards an end that meets one', () => {
     const tone = Array.from({ length: 3 }, (_, c) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 0, 1], 3)); asphaltLook(g); return g.attributes.color.array[c] })
-    const met = roadSurface(road(), 'vag', { ground: () => 10, taper: [true, false], thinned: false }).road.attributes.color.array
-    const free = roadSurface(road(), 'vag', { ground: () => 10, taper: [false, false], thinned: false }).road.attributes.color.array
+    const met = roadSurface(road(), 'vag', { taper: [true, false], thinned: false }).attributes.color.array
+    const free = roadSurface(road(), 'vag', { taper: [false, false], thinned: false }).attributes.color.array
     const col = (a, i, k) => [0, 1, 2].map(c => a[(i * 7 + k) * 3 + c])
     // (at the end: every column the junction's tone, the patch of repair there too)
     for (let k = 0; k < 7; k++) col(met, 0, k).forEach((v, c) => expect(v).toBeCloseTo(tone[c], 5))
@@ -76,7 +75,7 @@ describe('the carriageway', () => {
 
   test('beside an opening onto a junction\'s asphalt, its edge columns even out to the junction\'s tone', () => {
     const tone = (() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 0, 1], 3)); asphaltLook(g); return g.attributes.color.array[0] })()
-    const a = roadSurface(road(), 'vag', { ground: () => 10, taper: [false, false], open: { [-1]: [], 1: [[24, 36]] }, thinned: false }).road.attributes.color.array
+    const a = roadSurface(road(), 'vag', { taper: [false, false], open: { [-1]: [], 1: [[24, 36]] }, thinned: false }).attributes.color.array
     const at = (i, k) => a[(i * 7 + k) * 3]
     // (sample 20, s 30, in the opening: the right edge evened out, the left as it was)
     expect(at(20, 6)).toBeCloseTo(tone, 5)
@@ -84,70 +83,23 @@ describe('the carriageway', () => {
   })
 })
 
-describe('the shoulder and the verge', () => {
-  const spread = g => { let lo = Infinity, hi = -Infinity; for (let i = 0; i < pos(g).count; i++) { lo = Math.min(lo, pos(g).getZ(i)); hi = Math.max(hi, pos(g).getZ(i)) } return [lo, hi] }
-  const at = (g, x) => { const out = []; for (let i = 0; i < pos(g).count; i++) if (Math.abs(pos(g).getX(i) - x) < 1e-4) out.push([pos(g).getZ(i), pos(g).getY(i)]); return out }
+test('nothing is drawn beside the asphalt: its surface ends at its edges', () => {
+  const P = pos(roadSurface(road(), 'vag', { thinned: false }))
+  for (let i = 0; i < P.count; i++) expect(Math.abs(P.getZ(i))).toBeLessThanOrEqual(2.5 + 1e-6)
+  expect(vergeWidth('vag')).toBe(0)
+})
 
-  test('reach 2.1 beyond each edge of a road lying on the ground', () => {
-    const { edge } = roadSurface(road(), 'vag', { ground: () => 10, thinned: false })
-    const [lo, hi] = spread(edge)
-    expect(lo).toBeCloseTo(-2.5 - 2.1, 5); expect(hi).toBeCloseTo(2.5 + 2.1, 5)
+describe('the fading edge round a dirt junction\'s corner', () => {
+  const pts = Array.from({ length: 21 }, (_, i) => [i, 0, 10])
+  test('whole at the kerb, gone DIRT_FADE out, in the ground\'s own colour there: only see-through', () => {
+    const g = dirtEdge(pts, () => [0, 1], () => 9.88), P = pos(g), soft = g.attributes.soft
+    for (let i = 0; i < P.count; i++) {
+      expect(P.getZ(i)).toBeCloseTo(soft.getX(i) ? 0 : DIRT_FADE, 5)
+      for (let c = 0; c < 3; c++) expect(g.attributes.color.array[i * 3 + c]).toBe(1)
+    }
   })
-
-  test('follow the ground, a hair above it: up a bank, down a low embankment', () => {
-    const bank = roadSurface(road(), 'vag', { ground: (x, z) => 10 + Math.abs(z) * .5, thinned: false }).edge
-    const low = roadSurface(road(), 'vag', { ground: () => 9.5, thinned: false }).edge
-    expect(Math.max(...at(bank, 30).map(p => p[1]))).toBeGreaterThan(10.5)
-    expect(Math.min(...at(low, 30).map(p => p[1]))).toBeCloseTo(9.63, 5)
-  })
-
-  test('run on along an embankment, down to the ground beside it: no stretch of bare edge at a ramp\'s foot', () => {
-    const p = at(roadSurface(road(), 'vag', { ground: () => 8.7, thinned: false }).edge, 30)
-    expect(Math.max(...p.map(q => q[0]))).toBeCloseTo(4.6, 5)
-    expect(Math.min(...p.map(q => q[1]))).toBeCloseTo(8.83, 5)
-  })
-
-  test('whole right up to an opening that starts a hair before a sample (K199: a notch of bare ground there)', () => {
-    const { edge } = roadSurface(road(), 'vag', { ground: () => 10, taper: [false, false], open: { [-1]: [], 1: [[23.9988, 35.3]] }, thinned: false })
-    const P = edge.attributes.position, far = []
-    for (let i = 0; i < P.count; i++) if (P.getX(i) > 22 && P.getX(i) < 24 && P.getZ(i) > 4.5) far.push(P.getX(i))
-    expect(Math.max(...far)).toBeCloseTo(23.9988, 3)
-  })
-
-  test('lie down on a bridge: nothing hangs beside the deck', () => {
-    const { edge } = roadSurface(road(), 'vag', { ground: () => 5, thinned: false })   // the ground 5 under a deck at 10
-    const [lo, hi] = spread(edge)
-    expect(lo).toBeCloseTo(-2.5, 5); expect(hi).toBeCloseTo(2.5, 5)
-  })
-
-  test('nor beside a junction\'s corner on a bridge, and whole beside it on the ground (K36, over the motorway)', () => {
-    const pts = Array.from({ length: 21 }, (_, i) => [i, 0, 10]), P = kerbVerge(pts, () => [0, 1], x => x < 10 ? 10 : 4).attributes.position
-    const reach = ok => Math.max(...Array.from({ length: P.count }, (_, i) => i).filter(i => ok(P.getX(i))).map(i => P.getZ(i)))
-    expect(reach(x => x < 9.5)).toBeCloseTo(2.1, 5)
-    expect(reach(x => x > 10.5)).toBeCloseTo(0, 5)
-  })
-
-  test('draw in where the segment meets a junction, and only there', () => {
-    const { edge } = roadSurface(road(), 'vag', { ground: () => 10, taper: [true, false], thinned: false })
-    const reach = x => Math.max(...at(edge, x).map(p => Math.abs(p[0])))
-    expect(reach(0)).toBeCloseTo(2.5, 5)
-    expect(reach(1.5)).toBeLessThan(reach(30))
-    expect(reach(30)).toBeCloseTo(4.6, 5); expect(reach(60)).toBeCloseTo(4.6, 5)
-  })
-
-  test('none where an edge opens onto a junction\'s asphalt beside it, stopped square at its ends, the other edge as it was', () => {
-    // (the right edge open from 24.7 to 35.3, between samples: a slip road's mouth. Its corners' own shoulders take over
-    // at its ends: drawn in between samples there, the verge left a triangle of bare ground)
-    const { edge } = roadSurface(road(), 'vag', { ground: () => 10, taper: [false, false], open: { [-1]: [], 1: [[24.7, 35.3]] }, thinned: false })
-    const right = x => Math.max(...at(edge, x).map(p => p[0])), left = x => Math.min(...at(edge, x).map(p => p[0]))
-    for (const x of [24.72, 25.5, 30, 34.5, 35.28]) expect(right(x)).toBeCloseTo(2.5, 5)
-    for (const x of [15, 24, 24.7, 35.3, 36, 45]) expect(right(x)).toBeCloseTo(4.6, 5)
-    for (const x of [15, 30, 45]) expect(left(x)).toBeCloseTo(-4.6, 5)
-  })
-  test('run on whole to an end that runs into a junction\'s kerb corner, which has its own', () => {
-    const { edge } = roadSurface(road(), 'vag', { ground: () => 10, taper: [true, false], joined: [true, false], thinned: false })
-    const reach = x => Math.max(...at(edge, x).map(p => Math.abs(p[0])))
-    for (const x of [0, 1.5, 3]) expect(reach(x)).toBeCloseTo(4.6, 5)
+  test('faces up whichever way the corner runs', () => {
+    for (const Q of [pts, [...pts].reverse()]) expect(dirtEdge(Q, () => [0, 1], () => 9.88).attributes.normal.getY(5)).toBeGreaterThan(.9)
   })
 })
 
@@ -160,7 +112,7 @@ describe('a junction\'s asphalt', () => {
     const geo = new THREE.BufferGeometry()
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx)
     asphaltLook(geo)
-    const plain = roadSurface(road(), 'vag', { ground: () => 10, thinned: false }).road, mid = 5 * 7 + 3   // (the middle column, a sample off the patches of repair)
+    const plain = roadSurface(road(), 'vag', { thinned: false }), mid = 5 * 7 + 3   // (the middle column, a sample off the patches of repair)
     expect(geo.attributes.uv.getX(0)).toBeCloseTo(100 * UV, 4); expect(geo.attributes.uv.getY(0)).toBeCloseTo(200 * UV, 4)
     for (let c = 0; c < 3; c++) expect(geo.attributes.color.array[c]).toBeCloseTo(plain.attributes.color.array[mid * 3 + c], 5)
     // (the normal leans back down the slope, as the road's do on a hill)
@@ -175,11 +127,11 @@ describe('thinning', () => {
   const rows = g => g.attributes.position.count / 7
   test('a straight road of one slope and one colour is a few rows, not one a sample', () => {
     const S = road(300)
-    const full = roadSurface(S, 'vag', { ground: () => 10, thinned: false, taper: [false, false] }), thin = roadSurface(S, 'vag', { ground: () => 10, taper: [false, false] })
-    expect(rows(full.road)).toBe(S.length)
+    const full = roadSurface(S, 'vag', { thinned: false, taper: [false, false] }), thin = roadSurface(S, 'vag', { taper: [false, false] })
+    expect(rows(full)).toBe(S.length)
     // (and the patches of repair keep their rows: three samples in thirty-seven)
-    expect(rows(thin.road)).toBeLessThan(S.length / 6)
-    expect(thin.road.index.count).toBeLessThan(full.road.index.count / 6)
+    expect(rows(thin)).toBeLessThan(S.length / 6)
+    expect(thin.index.count).toBeLessThan(full.index.count / 6)
   })
   test('the thinned surface is within a few centimetres of the full one everywhere', () => {
     // a bend, a slope that changes and a bank to one side
@@ -188,18 +140,11 @@ describe('thinning', () => {
       const s = i * 1.5, a = Math.sin(s / 25) * .6, x = s * Math.cos(a / 2), z = Math.sin(s / 17) * 9, y = 10 + Math.sin(s / 40) * 2
       S.push({ x, z, y, s, rx: 0, rz: 1, row: [[x, y, z - 2.5], [x, y, z + 2.5]] })
     }
-    const ground = (x, z) => 9.8 + Math.max(0, z) * .3
-    const full = roadSurface(S, 'vag', { ground, thinned: false }), thin = roadSurface(S, 'vag', { ground })
-    expect(thin.edge.attributes.position.count).toBeLessThan(full.edge.attributes.position.count)
+    const full = roadSurface(S, 'vag', { thinned: false }), thin = roadSurface(S, 'vag')
+    expect(thin.attributes.position.count).toBeLessThan(full.attributes.position.count)
     // (every full vertex lies near the thinned surface: its column's polyline through the kept rows)
-    const cols = (g, n, from = 0, to = g.attributes.position.count) => { const P = g.attributes.position, out = Array.from({ length: n }, () => []); for (let i = from; i < to; i++) out[(i - from) % n].push([P.getX(i), P.getY(i), P.getZ(i)]); return out }
-    // (the left side's rows, then the right's, which may keep more or fewer: from where they start over at the road's start)
-    const half = g => { const P = g.attributes.position; for (let i = 4; i < P.count; i += 4) if (P.getX(i) < P.getX(i - 4) - 50) return i }
-    for (const [F, T] of [
-      [cols(full.road, 7), cols(thin.road, 7)],
-      [cols(full.edge, 4, 0, half(full.edge)), cols(thin.edge, 4, 0, half(thin.edge))],
-      [cols(full.edge, 4, half(full.edge)), cols(thin.edge, 4, half(thin.edge))],
-    ]) {
+    const cols = (g, n) => { const P = g.attributes.position, out = Array.from({ length: n }, () => []); for (let i = 0; i < P.count; i++) out[i % n].push([P.getX(i), P.getY(i), P.getZ(i)]); return out }
+    for (const [F, T] of [[cols(full, 7), cols(thin, 7)]]) {
       F.forEach((col, k) => col.forEach(p => {
         let best = Infinity
         for (let j = 0; j < T[k].length - 1; j++) {

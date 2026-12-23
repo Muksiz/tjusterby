@@ -95,14 +95,15 @@ export function busRoutes(L, kit, P, stop) {
     const near = P.snap(...SITES.busSt)
     // (laid: it meets the road in its lane, infra.js route)
     const lot = lps => ['lot', { pts: loopY({ id: near?.id }, sampleCurve(lps.map(p => busStAt(...p)), 1)), laid: true }, null, 0]
-    const inRoad = busStAt(...BUS_ST.inn[0]), outRoad = busStAt(...BUS_ST.outt.at(-1)), outRoadE = busStAt(...BUS_ST.outE.at(-1))
+    const inRoad = busStAt(...BUS_ST.inn[0]), inRoadE = busStAt(...BUS_ST.inE[0]), outRoad = busStAt(...BUS_ST.outt.at(-1)), outRoadE = busStAt(...BUS_ST.outE.at(-1))
     // (the way out the other way along the street, laid into its lane as the way in is)
     const lotE = lot(BUS_ST.outE)
     // the tightest radius on the first stretch out of the lot (a U-turn back along the street: under one)
-    const tightest = Q => {
-      const end = Q.s[Q.ids.lastIndexOf('lot')], pts = Array.from({ length: Q.n }, (_, i) => [Q.x[i], Q.z[i]])
+    // (inn: or the last into it)
+    const tightest = (Q, inn = false) => {
+      const end = inn ? Q.s[Q.ids.indexOf('lot')] : Q.s[Q.ids.lastIndexOf('lot')], pts = Array.from({ length: Q.n }, (_, i) => [Q.x[i], Q.z[i]])
       let r = Infinity
-      for (let i = 0; i < Q.n; i++) if (Q.s[i] > end - 10 && Q.s[i] < end + 40) r = Math.min(r, radiusAt(pts, i) - Math.abs(Q.lane[i]))
+      for (let i = 0; i < Q.n; i++) if (Q.s[i] > end - (inn ? 40 : 10) && Q.s[i] < end + (inn ? 30 : 40)) r = Math.min(r, radiusAt(pts, i) - Math.abs(Q.lane[i]))
       return r
     }
     const edges = pickEdges(edgeEnds(P), LINES.map(([, at]) => oldAt(...at())))
@@ -121,19 +122,25 @@ export function busRoutes(L, kit, P, stop) {
         const there = stops ? viaStop(from, edge) : null, out = there?.pieces ?? cat(streets(from, edge))
         return out && { Q: busWays(route([start, ...out]), there ? [there.at] : []), from }
       }
-      const back = stops ? viaStop(edge, inRoad) : null, home = back?.pieces ?? cat(streets(edge, inRoad))
+      // (home by whichever of the two ways into it the line comes from)
+      const homeBy = (to, lps) => {
+        const back = stops ? viaStop(edge, to) : null, home = back?.pieces ?? cat(streets(edge, to))
+        return home && { Q: busWays(route([...home, lot(lps)]), back ? [back.at] : []), to }
+      }
+      const homes = [homeBy(inRoad, BUS_ST.inn), homeBy(inRoadE, BUS_ST.inE)].filter(Boolean)
       const ways = [outBy(lot(BUS_ST.outt), outRoad), outBy(lotE, outRoadE)].filter(Boolean)
       // (right out of the ordinary way out, left out of the other)
-      if (!ways.length || !home) return
+      if (!ways.length || !homes.length) return
+      const came = homes.reduce((a, b) => tightest(b.Q, true) > tightest(a.Q, true) + .5 ? b : a)
       const best = ways.reduce((a, b) => tightest(b.Q) > tightest(a.Q) + .5 ? b : a)
       const Q = Object.assign(best.Q, { edgeOut: true, line: name })
-      const B = Object.assign(busWays(route([...home, lot(BUS_ST.inn)]), back ? [back.at] : []), { edgeIn: true, line: name })
+      const B = Object.assign(came.Q, { edgeIn: true, line: name })
       // (indicators off each roundabout, out of the station and into it; giving way on the way out and in; two at a
       // time at the platform, as on the board)
       const lotOut = Q.s[Q.ids.lastIndexOf('lot')], lotIn = B.s[B.ids.indexOf('lot')]
       ringBlink(Q); ringBlink(B)
-      Q.blink.push([lotOut - 16, lotOut + 3, best.from === outRoad ? 1 : -1]); B.blink.push([lotIn - 30, lotIn + 8, -1])
-      Q.giveWay = [[lotOut - 5, ...best.from]]; B.giveWay = [[lotIn - 1, ...inRoad]]
+      Q.blink.push([lotOut - 16, lotOut + 3, best.from === outRoad ? 1 : -1]); B.blink.push([lotIn - 30, lotIn + 8, came.to === inRoad ? -1 : 1])
+      Q.giveWay = [[lotOut - 5, ...best.from]]; B.giveWay = [[lotIn - 1, ...came.to]]
       B.zone = B.len - 14; B.zoneRoom = 2; Q.zoneEnd = 12
       Q.goal = `Linje ${name}, av kartan`; Q.goalBack = 'Borgå busstation'; Q.routeId = `BUS:${name}`
       B.goal = 'Borgå busstation'; B.routeId = `BUS:${name}:hem`

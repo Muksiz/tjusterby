@@ -142,6 +142,9 @@ export const BUS_ST = {
   // along the way in, this far either side of it, from where it leaves the road (inn[APRON] on)
   inn: [[-21.9, 28.2], [-19.2, 25], [-16.8, 21], [-14.6, 16.4], [-12.7, 12], [-11, 7.6], [-9.2, 3.8], [-7.2, 1.2], [-4.5, .1], [5, 0]],
   apron: 4.5, APRON: 3,
+  // inE: the same, for a line that comes along the street the other way (-x): off its own lane, the near one, past the
+  // pylon and round over the slab, not on past the way in and back in a U-turn
+  inE: [[14, 12.7], [7, 12.7], [1, 12.6], [-4.5, 12.4], [-7.6, 11.6], [-9.9, 9.3], [-10.7, 6.2], [-9.9, 3.1], [-7.6, 0.8], [-4.5, 0], [0, 0], [5, 0]],
   // out: on from the stop past the platform's end and round to the right, out by the lot's far end onto Lovisavägen
   stop: [5, 0],
   outt: [[5, 0], [9, 0], [12.5, .1], [15.6, 1], [17.9, 3], [19, 5.6], [19, 8.2], [17.9, 10.6], [15.6, 12.2], [12.5, 12.8], [9, 12.9]],

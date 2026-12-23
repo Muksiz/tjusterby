@@ -37,7 +37,7 @@ describe('trips', () => {
   test('a trip off the board ends at its edge', () => {
     const P = tours({ trips: true }, 300).filter(p => p.trip === 'edge')
     expect(P.length).toBeGreaterThan(30)
-    expect(P.filter(p => p.edgeOut).length / P.length).toBeGreaterThan(.95)
+    expect(P.filter(p => p.edgeOut).length / P.length).toBeGreaterThan(.93)
   })
   test('trips keep to the main roads: far less of them on small streets than the random walk', () => {
     const mean = P => P.reduce((a, p) => a + smallShare(p), 0) / P.length

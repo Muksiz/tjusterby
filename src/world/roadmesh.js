@@ -9,20 +9,19 @@ import { attribute, dot, materialColor, max, min, mix, positionWorld, smoothstep
 import { gravelTile } from './gravel.js'
 import { asphalt as drawAsphalt, normalOf } from './asphalt.js'
 import { asphaltSet, addFills, addRoad, cutAway, asphaltSide, normalAt } from './onasphalt.js'
-import { roadSurface, kerbVerge, SURFACED, asphaltLook, asphaltTone, UV } from './roadsurface.js'
+import { roadSurface, dirtEdge, DIRT_FADE, SURFACED, asphaltLook, asphaltTone, UV } from './roadsurface.js'
 import { standardMat } from './material.js'
 import { roadSnowify } from './winter.js'
 import { CELLS, CL } from './roadsnow.js'
 import { finish } from './slices.js'
 import { BOARD, rng, lerp, clamp, dLine, smooth } from './geo.js'
 import { merge, box, cyl, MAT, instanced, clipRing, setLotAsphalt } from './kit.js'
-import { TYPES, segsAt, lenOf, nearestOn, parkingBays, openEdge } from './roadgraph.js'
+import { TYPES, segsAt, lenOf, nearestOn, parkingBays, openEdge, widthAlong } from './roadgraph.js'
 import { carParts } from '../assets/vehicles/car.js'
 import { CAR_SIZE } from './vehicles.js'
 import { nodeShape, segShape } from './roadgeom.js'
 import { ringMouths, FLARE_REACH } from './ringflare.js'
 import { createRoadFloor } from './roadfloor.js'
-import { onLots } from './lots.js'
 
 // ---------- shared helpers (the railway draws with them too) ----------
 // samples along a 2D line with heights and right vectors (a road's points carry their own height, p.y)
@@ -132,23 +131,6 @@ export function extrude(S, profile, vRepeat = 10, dyAt = null) {
   g.userData.perSample = (np - 1) * 6
   return g
 }
-// a gravel road's strip: its profile from one loose edge to the other (the gravel texture's width across)
-const GRAVEL_W = 5.6
-// the way the road runs through junction nid (segs: the segments at it): the unit [x, z] between the two of them that
-// leave it most nearly opposite, or null when none do (a bend, or no two)
-function throughDir(nid, segs) {
-  const outs = segs.map(sg => {
-    const P = sg.pts, at = sg.a === nid ? 0 : P.length - 1, q = P[Math.min(P.length - 1, Math.max(0, at + (at ? -3 : 3)))]
-    const dx = q[0] - P[at][0], dz = q[1] - P[at][1], l = Math.hypot(dx, dz) || 1
-    return [dx / l, dz / l]
-  })
-  let best = null, cos = -.7
-  for (let i = 0; i < outs.length; i++) for (let j = i + 1; j < outs.length; j++) {
-    const c = outs[i][0] * outs[j][0] + outs[i][1] * outs[j][1]
-    if (c < cos) { cos = c; const dx = outs[i][0] - outs[j][0], dz = outs[i][1] - outs[j][1], l = Math.hypot(dx, dz); best = [dx / l, dz / l] }
-  }
-  return best
-}
 // runs of samples in [a, b) where ok(k) holds: [[from, to], ...] with `to` exclusive
 export function runsOf(a, b, ok) {
   const out = []
@@ -174,7 +156,7 @@ export function roadTexture(kind) {
 }
 // the worn asphalt of roadsurface.js: its texture and the normal map of its height (the vertex colours tint it)
 let ASPHALT_MAPS = null
-const asphaltMaps = () => ASPHALT_MAPS ??= drawMaps()
+export const asphaltMaps = () => ASPHALT_MAPS ??= drawMaps()
 function drawMaps() {
   const n = 256, a = drawAsphalt(n), data = (rgb, srgb) => {
     const rgba = new Uint8Array(n * n * 4)
@@ -190,6 +172,25 @@ function drawMaps() {
 export function wornAsphalt(offset, extra = {}) {
   const m = standardMat({ ...asphaltMaps(), vertexColors: true, roughness: .95, polygonOffset: true, polygonOffsetFactor: offset, polygonOffsetUnits: offset, ...extra })
   m.userData.snowMask = true
+  return m
+}
+// a material that fades into the ground at a road's edge (the vertex attribute soft: 1 to 0). Drawn before everything
+// else that is see-through (the headlights' beams), and after the small roads (lanemesh.js), which it covers
+export const EDGE_ORDER = -1
+function fading(m) {
+  m.transparent = true
+  // (no depth of its own: a road's faded edge would else hide the junction's gravel under it)
+  m.depthWrite = false
+  m.opacityNode = attribute('soft', 'float')
+  m.userData.fading = true
+  return m
+}
+// a mesh of a fading material: soft 1 where its geometry says nothing
+function edged(geo, mat) {
+  if (!geo.attributes.soft) geo.setAttribute('soft', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count).fill(1), 1))
+  const m = new THREE.Mesh(geo, mat)
+  m.renderOrder = EDGE_ORDER
+  m.receiveShadow = true
   return m
 }
 export function gravelMaterial() {
@@ -208,7 +209,9 @@ export function gravelMaterial() {
   map.colorSpace = THREE.SRGBColorSpace
   const m = standardMat({ map, normalMap: texture(normal), color: 0xf2f2f2, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
   m.userData.snowMask = true
-  return m
+  // (opaque but for its loose edge, the attribute soft: the picture's alpha is the snow's)
+  m.colorNode = materialColor.rgb
+  return fading(m)
 }
 // a cobbled street (kullersten): rows of grey granite setts, each a little different, in dark joints, and a band of
 // long kerb stones down each edge (plain: none, for a junction). Each row is offset half a sett from the one before
@@ -243,7 +246,7 @@ export function haxBump(s, o) {
 
 // ---------- materials (shared: one of each, so lot clipping and snow apply once) ----------
 // (drawn over each other where they meet by their polygon offsets, nearer the more negative: the small lanes (-1), the
-// gravel, the cobbles and the dirt (-2) under a junction's asphalt (-3) under the asphalt roads and the rings (-4), the
+// dirt roads and the cobbles (-2) under a junction's asphalt (-3) under the asphalt roads and the rings (-4), the
 // rings' paint (-5) and the lines (-6, -8) over all: asphalt always over gravel and cobbles where they meet)
 let MATS = null
 function mats() {
@@ -253,8 +256,8 @@ function mats() {
   const paint = color => paved(standardMat({ color, roughness: .75, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }))
   const maps = asphaltMaps(), worn = (roughness, offset, extra = {}) => standardMat({ ...maps, normalScale: new THREE.Vector2(1, 1), vertexColors: true, roughness, polygonOffset: true, polygonOffsetFactor: offset, polygonOffsetUnits: offset, ...extra })
   MATS = {
-    // (the roads' carriageway, and the shoulder and verge beside it, roadsurface.js; a street's own is still its picture's)
-    carriage: paved(worn(.9, -4)), verge: worn(.95, -2),
+    // (the roads' carriageway, roadsurface.js; a street's own is still its picture's)
+    carriage: paved(worn(.9, -4)), 
     surface: { gata: asphalt('gata') },
     cobble: paved(standardMat({ map: cobbleTexture(), roughness: .95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),
     cobbleNode: paved(standardMat({ map: cobbleTexture(true), roughness: .95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })),
@@ -283,11 +286,12 @@ function mats() {
   MATS.ringTop.userData.noLotClip = true
   MATS.ringPaint.userData.noLotClip = true
   // Use the same world-space asphalt as the junction (roadsurface.js asphaltLook). The gravel texel
-  // breaks up the fade so the boundary follows the stones and wheel tracks.
+  // breaks up the fade so the boundary follows the stones.
   const approach = MATS.gravel.clone()
   const t = attribute('gravelShare', 'float')
   const share = smoothstep(.08, .92, t.add(materialColor.r.sub(.35).mul(.22)))
-  approach.colorNode = mix(texture(MATS.junction.map, positionWorld.xz.mul(UV)).mul(vec3(...asphaltTone())), materialColor, share)
+  approach.colorNode = mix(texture(MATS.junction.map, positionWorld.xz.mul(UV)).rgb.mul(vec3(...asphaltTone())), materialColor.rgb, share)
+  fading(approach)
   MATS.approach = approach
   // (the car parks: their asphalt-grey parts in the carriageway's own picture and tone, laid by the world's x and z as a
   // junction's is, so a road runs into one with no change of surface; their lines, kerbs and grass as they were. A lot
@@ -301,7 +305,7 @@ function mats() {
     m.needsUpdate = true
   })
   // (the surfaces a road lays, the ground as drawn kept under them: roadfloor.js)
-  for (const m of [MATS.carriage, MATS.verge, MATS.cobble, MATS.cobbleNode, MATS.gravel, MATS.approach, MATS.ringTop, MATS.junction, ...Object.values(MATS.surface), ...Object.values(MATS.node)]) m.userData.surface = true
+  for (const m of [MATS.carriage, MATS.cobble, MATS.cobbleNode, MATS.gravel, MATS.approach, MATS.ringTop, MATS.junction, ...Object.values(MATS.surface), ...Object.values(MATS.node)]) m.userData.surface = true
   return MATS
 }
 
@@ -356,8 +360,13 @@ const joins = (L, x, z, y, own, reach) => nearRoads(L, x, z, own, reach).some(([
 // Deck, parapets and piers wherever the line runs above the ground. own: the street the road is on (none for the
 // railway), so its piers keep off the other roads and the rail, and its parapets open where another road joins it
 export function bridges(L, S, half, group, own = null, parapet = 1.1) {
-  const M = mats()
-  const up = S.map(p => p.y - L.height(p.x, p.z) > 1.4)
+  const M = mats(), ramp = own != null && L.roads.some(r => r.id === own && r.kind === 'ramp')
+  const over = S.map(p => p.y - L.height(p.x, p.z)), up = over.map(d => d > 1.4)
+  // (one bridge, not two, where it only just comes down between them)
+  for (const [a, b] of runsOf(0, S.length, k => !up[k])) if (a > 0 && b < S.length && S[b].s - S[a].s < 24 && over.slice(a, b).every(d => d > .5)) up.fill(true, a, b)
+  // (the deck no wider than the road, its parapets outside it: where there is none, at a ramp's mouth, nothing sticks out.
+  // The railway's runs out under its ballast)
+  const deck = own == null ? half + .6 : half - .04
   let i = 0
   while (i < S.length) {
     if (!up[i]) { i++; continue }
@@ -369,16 +378,17 @@ export function bridges(L, S, half, group, own = null, parapet = 1.1) {
     while (b < S.length && b - j < 3 && !inJunction(b)) b++
     const run = S.slice(a, b)
     if (run.length > 2) {
-      const slab = new THREE.Mesh(extrude(run, [[half + .6, -.15], [half + .6, -1.3], [-half - .6, -1.3], [-half - .6, -.15], [half + .6, -.15]]), M.bridge)
+      const slab = new THREE.Mesh(extrude(run, [[deck, -.15], [deck, -1.3], [-deck, -1.3], [-deck, -.15], [deck, -.15]]), M.bridge)
       slab.castShadow = slab.receiveShadow = true
       group.add(slab)
       for (const side of [1, -1]) {
-        const o = side * (half + .4)
+        const o = side * (half + .2)
         const at = p => [p.x + p.rx * o, p.z + p.rz * o]
         const open = run.map(p => own != null && (joins(L, ...at(p), p.y, own, 1) || (own === 'e18' && nearRamp(L, ...at(p))) || (String(own).startsWith('ramp') && dLine(...at(p), L.e18Line) < RAMP_GAP)))
         for (const [k, jj] of runsOf(0, run.length, k => !open[k])) {
-          if (jj - k < 2) continue
-          const wall = new THREE.Mesh(extrude(run.slice(k, jj), [[o + .2, parapet], [o + .2, -.15], [o - .2, -.15], [o - .2, parapet], [o + .2, parapet]]), M.bridge)
+          // (short bits between a junction and the ground are left without, on a ramp above all)
+          if (jj - k < (ramp ? 13 : 5)) continue
+          const wall = new THREE.Mesh(extrude(run.slice(k, jj), [[o + .2, parapet], [o + .2, -1.32], [o - .2, -1.32], [o - .2, parapet], [o + .2, parapet]]), M.bridge)
           wall.castShadow = wall.receiveShadow = true
           group.add(wall)
         }
@@ -485,6 +495,20 @@ function* trimSteps(group) {
   }
 }
 
+// a segment's samples run on LAP past the ends asked for ([first, last]), over the junction's own asphalt: edge to edge
+// a hairline of what lies under them showed between the two
+const LAP = .3
+function lapped(S, ends) {
+  const past = (p, q) => {
+    const d = Math.hypot(p.x - q.x, p.z - q.z) || 1, dx = (p.x - q.x) / d * LAP, dy = clamp((p.y - q.y) / d, -.2, .2) * LAP, dz = (p.z - q.z) / d * LAP
+    return { ...p, x: p.x + dx, y: p.y + dy, z: p.z + dz, row: p.row.map(([x, y, z]) => [x + dx, y + dy, z + dz]) }
+  }
+  const n = S.length, out = [...S]
+  if (ends[0]) out.unshift({ ...past(S[0], S[1]), s: S[0].s - LAP })
+  if (ends[1]) out.push({ ...past(S[n - 1], S[n - 2]), s: S[n - 1].s + LAP })
+  return out
+}
+
 // ---------- the layer ----------
 // L: the land (L.net.N the network, L.net.shapes its nodes' shapes, L.roads its streets); parent: the group to draw in
 // The snow on the roads (roadsnow.js, winter.js roadSnowify): each mesh of a segment or junction drawn with a paved
@@ -553,7 +577,7 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
   const lay = (id, g, shown) => { if (shown) floor.set(id, partsOf(g)); else floor.remove(id) }
   const streetOf = sid => L.roads.find(r => r.segs?.includes(sid))?.id ?? N().segs[sid]?.street
 
-  // a shoulder and verge with what lies on other roads' or junctions' asphalt cut away (onasphalt.js): that of the
+  // a dirt edge with what lies on other roads' or junctions' asphalt cut away (onasphalt.js): that of the
   // junctions nids, those a short road away from them, and the roads meeting there (own: the road it lies beside)
   function asphaltBy(nids, own = null) {
     const at = new Set(nids), segs = new Set(), set = asphaltSet()
@@ -564,7 +588,7 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
     return set
   }
   function offAsphalt(geo, set) {
-    const names = ['position', 'color', 'uv', 'normal'], cut = cutAway(names.map(n => [geo.attributes[n].array, geo.attributes[n].itemSize]), geo.index.array, set)
+    const names = ['position', 'color', 'uv', 'normal', 'soft'].filter(n => geo.attributes[n]), cut = cutAway(names.map(n => [geo.attributes[n].array, geo.attributes[n].itemSize]), geo.index.array, set)
     if (!cut) return geo
     names.forEach((n, i) => geo.setAttribute(n, new THREE.BufferAttribute(cut.arrays[i], geo.attributes[n].itemSize)))
     geo.setIndex(cut.idx)
@@ -631,24 +655,42 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
     const isOpen = (sg, s) => open[sg].some(([a, c]) => s > a && s < c)
     // the surface
     if (seg.type === 'grus') {
-      // sampled for humps and potholes; a crown in the middle and two sunken wheel tracks
+      // sampled for humps and potholes
+      // (its two ends across as the junction has them, mitred with the road that runs on: square to its own way a bend
+      // there left a wedge of ground open between the two)
+      // (and lapped a little over what they meet, a junction or the next road)
+      S = lapped(S, [seg.a, seg.b].map(nid => N().nodes[nid]?.kind === 'plain' && segsAt(N(), nid).length > 1)).map((p, i) => i && i < S.length - 1 ? p : { ...p, rx: (p.row[1][0] - p.row[0][0]) / (2 * h), rz: (p.row[1][2] - p.row[0][2]) / (2 * h) })
       const F = []
       for (let i = 0; i < S.length; i++) {
         if (i) { const q = S[i - 1], p = S[i], n = Math.ceil(Math.hypot(p.x - q.x, p.z - q.z) / 1.5); for (let k = 1; k < n; k++) { const t = k / n; F.push({ x: lerp(q.x, p.x, t), z: lerp(q.z, p.z, t), y: lerp(q.y, p.y, t), rx: lerp(q.rx, p.rx, t), rz: lerp(q.rz, p.rz, t), s: lerp(q.s, p.s, t) }) } }
         F.push(S[i])
       }
-      const prof = [[-h - .4, -.14], [-h, .02], [-1.35, -.06], [0, .06], [1.35, -.06], [h, .02], [h + .4, -.14]].map(([o, dy]) => [clamp(o, -h - .4, h + .4), dy])
-      const dyOf = new Map(prof.map(([o, dy]) => [o, dy]))
+      // (a low crown, its loose edges down into the ground, fading into it: soft)
+      const prof = [[-h - DIRT_FADE, -.1], [-h + .15, .01], [0, .06], [h - .15, .01], [h + DIRT_FADE, -.1]]
+      const dyOf = new Map(prof)
       const gnd = (x, z) => Math.max(L.height(x, z), L.groundY ? L.groundY(x, z) : -Infinity)
       const pavedEnd = nid => segsAt(N(), nid).some(other => other.type !== 'grus' && other.type !== 'sten')
       const start = pavedEnd(seg.a), end = pavedEnd(seg.b)
       const fade = Math.min(7, len / (start && end ? 2 : 1))
+      // (a dead end fades out into the ground too)
+      const [stopA, stopB] = [0, 1].map(e => segsAt(N(), e ? seg.b : seg.a).length === 1 && N().nodes[e ? seg.b : seg.a]?.kind !== 'turn' && !openEdge(N(), sid, e))
+      // (one a small road carries on from, narrowed to it: over as much as the small road runs on under it, roadends.js)
+      const wide = widthAlong(N(), seg), [lapA, lapB] = [seg.a, seg.b].map(id => N().nodes[id]?.over ?? 1.5)
+      const endAt = s => Math.min(1, stopA ? s / lapA : 1, stopB ? (len - s) / lapB : 1)
+      const narrow = s => h - wide(s + shape.s0) / 2
       const mixAt = s => smooth(0, fade, Math.min(start ? s : len, end ? len - s : len))
       const bumpy = new THREE.Mesh(extrude(F, prof, 24, (p, o) => {
         // (the loose edge dips off the road, but not across a mouth where another road joins: it runs on level there)
         const dy = Math.abs(o) > h && isOpen(Math.sign(o), p.s) ? .02 : dyOf.get(o), y = p.y + dy + haxBump(p.s, o) + .06, x = p.x + p.rx * o, z = p.z + p.rz * o
         return Math.max(y, gnd(x, z) + (Math.abs(o) > h ? .04 : .16)) - p.y - dy
       }), start || end ? M.approach : M.gravel)
+      if (wide.thin.some(Boolean)) {
+        const pos = bumpy.geometry.attributes.position
+        F.forEach((p, i) => { const by = narrow(p.s); if (by > 0) prof.forEach(([o], j) => { const k = i * prof.length + j, d = Math.sign(o) * by; pos.setX(k, pos.getX(k) - p.rx * d); pos.setZ(k, pos.getZ(k) - p.rz * d) }) })
+        bumpy.geometry.computeVertexNormals()
+      }
+      bumpy.renderOrder = EDGE_ORDER
+      bumpy.geometry.setAttribute('soft', new THREE.BufferAttribute(Float32Array.from({ length: F.length * prof.length }, (_, k) => k % prof.length % (prof.length - 1) ? endAt(F[Math.floor(k / prof.length)].s) : 0), 1))
       if (start || end) {
         const geo = bumpy.geometry, pos = geo.attributes.position, share = new Float32Array(pos.count)
         F.forEach((p, i) => {
@@ -669,16 +711,8 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
       }
       bumpy.receiveShadow = true; bumpy.castShadow = false
       g.add(bumpy)
-      // a narrow verge each side, as the paved roads have a wider one (roadsurface.js kerbVerge), broken where another
-      // road joins this one (open: the junction's mouth), so no dark strip runs across it
-      const sides = [-1, 1].flatMap(sg => runsOf(0, F.length, k => !isOpen(sg, F[k].s)).map(([k0, k1]) => {
-        if (k1 - k0 < 2) return null
-        const run = F.slice(k0, k1), edge = run.map(p => { const o = sg * (h + .4 * mixAt(p.s)), x = p.x + p.rx * o, z = p.z + p.rz * o; return [x, z, Math.max(p.y - .14 * mixAt(p.s), gnd(x, z) + .04)] })
-        return kerbVerge(edge, k => [run[k].rx * sg, run[k].rz * sg], gnd, { narrow: true })
-      })).filter(Boolean)
-      if (sides.length) { const vm = new THREE.Mesh(offAsphalt(merge(sides), asphaltBy([seg.a, seg.b, ...beyond], sid)), M.verge); vm.receiveShadow = true; g.add(vm) }
       const rs = rng(45 + sid.length * 7 + sid.charCodeAt(sid.length - 1)), stones = []
-      for (const p of F) if (rs() < .25 && mixAt(p.s) > .65) {
+      for (const p of F) if (rs() < .25 && mixAt(p.s) > .65 && !(narrow(p.s) > .2)) {
         const o = rs.pick([-h - .2, -h + .3, 0, h - .3, h + .2]) + rs.range(-.3, .3), sz = rs.range(.18, .42)
         stones.push({ x: p.x + p.rx * o, y: p.y + haxBump(p.s, o) + .05, z: p.z + p.rz * o, sx: sz, sy: sz * .6, sz: sz * rs.range(.8, 1.3), ry: rs() * 3, color: rs.pick([0x8f8a82, 0x77726b, 0xa7a196, 0x6b655d]) })
       }
@@ -689,21 +723,10 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
         g.add(pebbles)
       }
     } else if (SURFACED.has(seg.type)) {
-      // (the shoulder and verge draw in where the segment meets a junction, which lays its own asphalt there)
-      const gnd = (x, z) => Math.max(L.height(x, z), L.groundY ? L.groundY(x, z) : -Infinity)
-      // (and where its edge opens onto a junction's asphalt beside it, a merge or a slip road's mouth: the gaps above)
-      // (drawn in at an end trimmed back to a junction's asphalt, or at a roundabout: not where it runs on through one,
-      // whose asphalt only opens one side, the gaps; and none where it runs onto a lot, which is laid over its end)
       const taper = [seg.a, seg.b].map(nid => segsAt(N(), nid).length > 2 && (N().nodes[nid]?.kind !== 'plain' || (L.net.shapes[nid]?.trims?.[sid] ?? 1) > .01))
-      const lotted = runsOf(0, S.length, k => onLots(S[k].x, S[k].z, 1)).map(([k, j]) => [S[k].s - .5, S[Math.max(k, j - 1)].s + .5])
-      const opened = lotted.length ? { [-1]: [...open[-1], ...lotted], 1: [...open[1], ...lotted] } : open
-      // (an end whose junction has a kerb corner on it: that corner's own shoulder and verge carry them on, drawNode)
-      const joined = [seg.a, seg.b].map(nid => N().nodes[nid]?.kind === 'plain' && !!L.net.shapes[nid]?.corners?.some(c => c.from === sid || c.to === sid))
-      const { road, edge } = roadSurface(S, seg.type, { ground: gnd, taper, joined, open: opened })
-      const m = new THREE.Mesh(road, M.carriage)
+      const m = new THREE.Mesh(roadSurface(lapped(S, [seg.a, seg.b].map(nid => N().nodes[nid]?.kind === 'plain' && (L.net.shapes[nid]?.trims?.[sid] ?? 0) > .01)), seg.type, { taper, open }), M.carriage)
       m.receiveShadow = true
       g.add(m)
-      if (edge) { const e = new THREE.Mesh(offAsphalt(edge, asphaltBy([seg.a, seg.b, ...beyond], sid)), M.verge); e.receiveShadow = true; g.add(e) }
       yield
     } else {
       const m = new THREE.Mesh(ribbon(S, rows, T.kind === 'e18' ? 40 : 24), seg.type === 'sten' ? M.cobble : M.surface[seg.type] ?? M.surface.gata)
@@ -713,7 +736,7 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
     // Central Borgå bridges (Mannerheimgatan & Alexandersgatan) use detailed custom 3D structures (porvoobridges.js)
     const customBridge = seg.street === 'Alexandersgatan' || seg.street === 'Mannerheimgatan' || seg.street === 'Västra Mannerheimleden'
     // The E18 over the river to Lovisa already carries a steel rail. Give it a low concrete kerb.
-    if (T.kind !== 'ramp' && !customBridge) bridges(L, S, h, g, own, T.kind === 'e18' && L.map.id === 'trip' ? .24 : 1.1)
+    if (!customBridge) bridges(L, S, h, g, own, T.kind === 'e18' && L.map.id === 'trip' ? .24 : 1.1)
     yield
     // a skirt down each edge, the asphalt's colour, into the ground (only down to a bridge deck's underside on a bridge;
     // none where the edge is open onto other asphalt, a merge lane's inner edge, and it lies on the ground)
@@ -722,6 +745,9 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
       const lp = [], idx = []
       rows.forEach((row, i) => {
         const [x, y, z] = row[side], hh = L.height(x, z), up = y - hh
+        // (a dirt road lies on the ground, fading into it: a skirt only where it stands clear of it; and none across a mouth,
+        // where the junction's asphalt runs on under the road)
+        if ((seg.type === 'grus' && up < .5) || isOpen(sg, S[i].s)) { lp.push(x, y - .2, z, x, y - .2, z); if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2) } return }
         const bot = up > 1.4 ? y - 1.3 : !has(S[i].s) && up < .5 ? y - .02 : Math.min(y - .45, hh - .4)
         lp.push(x, y - .02, z, x, bot, z)
         if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2) }
@@ -810,7 +836,8 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
         const o = sg * (h + .5)
         const open = []
         for (const p of S) {
-          open.push(joins(L, p.x + p.rx * o, p.z + p.rz * o, p.y, own, 1.5) || nearRamp(L, p.x + p.rx * o, p.z + p.rz * o))
+          // (none on a bridge, which has its parapets)
+          open.push(p.y - L.height(p.x, p.z) > 1.4 || joins(L, p.x + p.rx * o, p.z + p.rz * o, p.y, own, 1.5) || nearRamp(L, p.x + p.rx * o, p.z + p.rz * o))
           if (open.length % 40 === 0) yield
         }
         for (let k = 0; k < S.length; k += 3) {
@@ -845,12 +872,10 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
     else if (sh.fills?.length) {
       const segs = segsAt(N(), nid), gravel = segs.every(s => s.type === 'grus'), cobble = segs.every(s => s.type === 'sten')
       // the asphalt: each fill a fan from its middle round its edge, every triangle facing up
-      const pos = [], uv = [], idx = [], thru = gravel ? throughDir(nid, segs) : null
+      const pos = [], uv = [], idx = []
       for (const { c, pts } of sh.fills) {
         const o = pos.length / 3
-        // (a gravel junction: mapped as the road running through it, its ruts carried on across, so it reads as that road
-        // with the other joining it, not as a patch; others: world-mapped)
-        for (const [x, z, y] of [c, ...pts]) { pos.push(x, y - .02, z); if (thru) uv.push(.5 + ((x - nd.x) * thru[1] - (z - nd.z) * thru[0]) / GRAVEL_W, ((x - nd.x) * thru[0] + (z - nd.z) * thru[1]) / 24); else uv.push(x / 5, z / 24) }
+        for (const [x, z, y] of [c, ...pts]) { pos.push(x, y - .02, z); uv.push(x / 5, z / 24) }
         for (let i = 0; i < pts.length; i++) {
           const a = o + 1 + i, b = o + 1 + (i + 1) % pts.length, [ax, az] = pts[i], [bx, bz] = pts[(i + 1) % pts.length]
           // (facing up: anticlockwise seen from above, with z down the screen that is a negative cross product)
@@ -866,10 +891,10 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
       const plain = !gravel && !cobble && nk !== 'gata'
       if (plain) asphaltLook(geo, nk === 'e18')
       else geo.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => i % 3 === 1 ? 1 : 0), 3))
-      const m = new THREE.Mesh(geo, gravel ? M.gravel : cobble ? M.cobbleNode : plain ? M.junction : M.node[nk]); m.receiveShadow = true
+      const m = gravel ? edged(geo, M.gravel) : new THREE.Mesh(geo, cobble ? M.cobbleNode : plain ? M.junction : M.node[nk]); m.receiveShadow = true
       g.add(m)
       // the edge lines round its corners, and the asphalt's lip down into the ground round them
-      const white = painter(M.white), lp = [], li = [], verges = []
+      const white = painter(M.white), lp = [], li = [], edges = []
       const gnd = (x, z) => Math.max(L.height(x, z), L.groundY ? L.groundY(x, z) : -Infinity)
       const paved = asphaltBy([nid])
       for (const c of sh.corners) {
@@ -881,10 +906,11 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
           const P = c.pts.map(([x, z, y], k) => { const n = nAt(k); return [x + n[0] * inset * hand, z + n[1] * inset * hand, y] })
           white.through(P, .16)
         }
-        // the shoulder and verge outside it, as along the roads (a dirt road's narrower), away from the fill
-        if (c.pts.length > 1) {
-          const v = kerbVerge(c.pts, k => { const n = nAt(k); return [-n[0] * hand, -n[1] * hand] }, gnd, { from: types[0] === 'grus' ? 0 : 1, to: types[1] === 'grus' ? 0 : 1 })
-          if (v) verges.push(v)
+        // (a dirt junction's edge fades into the ground, as its roads' do)
+        if (gravel) {
+          const v = dirtEdge(c.pts, k => { const n = nAt(k); return [-n[0] * hand, -n[1] * hand] }, gnd)
+          if (v) edges.push(v)
+          continue
         }
         const o = lp.length / 3
         c.pts.forEach(([x, z, y], k) => {
@@ -893,7 +919,13 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
         })
       }
       const wm = white.mesh(); if (wm) g.add(wm)
-      if (verges.length) { const vm = new THREE.Mesh(offAsphalt(verges.length > 1 ? merge(verges) : verges[0], paved), M.verge); vm.receiveShadow = true; g.add(vm) }
+      if (edges.length) {
+        const geo = offAsphalt(edges.length > 1 ? merge(edges) : edges[0], paved)
+        // (its own gravel, laid as the junction's)
+        const p = geo.attributes.position, u = geo.attributes.uv
+        for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i) / 5, p.getZ(i) / 24)
+        g.add(edged(geo, M.gravel))
+      }
       // a road here that comes and goes (hideable): while it is away, the edge line runs on across its mouth
       for (const s of segs) {
         const st = streetOf(s.id)
@@ -969,21 +1001,6 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
     }
     // (round the ring between a road's way in and where its flare meets the ring, no edge line: the mouth is open there)
     const dA = (x, y) => Math.abs(Math.atan2(Math.sin(x - y), Math.cos(x - y)))
-    // the shoulder and verge round the outside (roadsurface.js kerbVerge): out from each flare's kerb arc (away from the
-    // asphalt: towards the arc's middle, f), and round the ring's edge between the mouths
-    {
-      const gnd = (x, z) => Math.max(L.height(x, z), L.groundY ? L.groundY(x, z) : -Infinity), parts = []
-      for (const m of mouths) for (const sd of m.sides) parts.push(kerbVerge(sd.arc, i => { const p = sd.arc[i], dx = sd.f[0] - p[0], dz = sd.f[1] - p[1], l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l] }, gnd))
-      const open = w => mouths.some(m => dA(w, m.a) < Math.max(...m.sides.map(sd => dA(sd.aRing, m.a))))
-      const K = 120, run = []
-      const flush = () => { if (run.length > 1) parts.push(kerbVerge(run.map(w => [cx + Math.cos(w) * ro, cz + Math.sin(w) * ro, y0]), i => [Math.cos(run[i]), Math.sin(run[i])], gnd)); run.length = 0 }
-      // (from a mouth round, so no run is split where the angles wrap)
-      const start = mouths.length ? mouths[0].a : 0
-      for (let i = 0; i <= K; i++) { const w = start + i / K * Math.PI * 2; if (open(w)) flush(); else run.push(w) }
-      flush()
-      const got = parts.filter(Boolean)
-      if (got.length) { const vm = new THREE.Mesh(merge(got), M.verge); vm.receiveShadow = true; g.add(vm) }
-    }
     const inMouth = w => mouths.some(m => m.sides.some(sd => dA(w, m.a) < dA(sd.aRing, m.a) - .01 && dA(w, sd.aRing) < dA(sd.aRing, m.a)))
     const outer = ro - .45, dash = [], fills = {}
     // the segment that comes in at angle a round the ring, if one does

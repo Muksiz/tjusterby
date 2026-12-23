@@ -1,6 +1,7 @@
 // No house or tree overlaps a road (its footprint, as scenery.js draws it: w along its own x, d along z, turned by a
 // about y, kept outside the road's edge): covering main houses.json, runtime-placed town houses/Old Porvoo/garages,
 // Lovisa's houses.json, and forest trees planted beside roads.
+import { editHouses } from '../src/world/mapedit.js'
 import { test, expect, describe, afterAll } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { mainMap, mainTown, restoreMap } from './mainmap.js'
@@ -47,7 +48,9 @@ describe('houses, trees, and widened roads', () => {
     // (the file's houses near a road the game moves off the import's line, roadclear.js, are stepped off it as the game
     // lays them out, townplan.js offMovedRoads: checked with the town's below)
     const moved = movedPlaces(M.N), byMoved = h => moved.some(([x, z]) => Math.hypot(h.x - x, h.z - z) < MOVED_NEAR)
-    expect(check(H.map(([kind, x, z, w, d, , a]) => ({ kind, x, z, w, d, a })).filter(h => !byMoved(h)), 'file')).toEqual([])
+    const rows = H.map(r => [...r])
+    editHouses(rows, 'main')
+    expect(check(rows.map(([kind, x, z, w, d, , a]) => ({ kind, x, z, w, d, a })).filter(h => !byMoved(h)), 'file')).toEqual([])
     const town = mainTown(M)
     expect(check(town.houses, 'town')).toEqual([])
     expect(check(town.oldPorvooHouses, 'oldPorvoo')).toEqual([])

@@ -3,7 +3,7 @@
 // network read into streets. No DOM, no three.js.
 import { streetNet, TYPES } from './roadgraph.js'
 import { shapesOf } from './roadgeom.js'
-import { roadBedSteps } from './ground.js'
+import { roadBedSteps, REACH } from './ground.js'
 import { FLARE_REACH } from './ringflare.js'
 import { finish } from './slices.js'
 import { isJunction, platformOf } from './junctiongrade.js'
@@ -40,7 +40,7 @@ export const ringsOf = N => Object.values(N?.nodes ?? {}).filter(nd => nd?.kind 
 
 // the network's junctions that are not roundabouts (junctiongrade.js isJunction), each a level disc at its height as far
 // out as its platform reaches (platformOf), as groundOf's pads take them; not one on a bridge or by the motorway
-const ON_DECK = 2
+const ON_DECK = 1.5
 export function platformsOf(N, natural) {
   if (!N?.nodes) return []
   // (read with an index of each node's roads, as junctiongrade.js levelJunctions does, unless it has one)
@@ -78,7 +78,7 @@ function* groundSteps(list, { natural, wet = () => 0, rings = [], pads = [] }) {
     const w = nd.ring.ro * 2, a = Object.assign([nd.x, nd.z], { y: nd.y, w }), b = Object.assign([nd.x + .01, nd.z], { y: nd.y, w })
     return { line: [a, b], w, disc: true }
   })
-  const beds = yield* roadBedSteps([...list, ...discs, ...pads], 12, natural)
+  const beds = yield* roadBedSteps([...list, ...discs, ...pads], REACH, natural)
   yield
   const all = yield* roadBedSteps([...list, ...ringRoad], 12)
   // (in a lake or river the ground is not raised: under a bridge the water runs on, beside a road its bank stays; eased
