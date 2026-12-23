@@ -67,7 +67,7 @@ describe('the map', () => {
     expect(REGIONS.reduce((s, r) => s + area(r.poly), 0) / board).toBeCloseTo(1, 6)
     for (let x = RECT.x0 + 7; x < RECT.x1; x += 61) for (let z = RECT.z0 + 7; z < RECT.z1; z += 61) expect(regionAt(x, z)).not.toBeNull()
   })
-  test('missions lie where the player may go', () => { for (const m of Object.values(MISSIONS)) expect(explored(open, ...m.at)).toBe(true) })
+  test('missions lie where the player may go by the time they are there', () => { for (const m of Object.values(MISSIONS)) { const S = freshStory(); S.missions.naste.done = !!m.when; tickStory(S, .1); expect(explored(S.open, ...m.at)).toBe(true) } })
   test('a zoom keeps what is under the pointer there, all the way', () => {
     const c = createMapCam(RECT, { w: 1200, h: 800 }); c.look(900, 900, 1, true)
     const p = c.toMap(300, 200); c.zoom(3, 300, 200)
