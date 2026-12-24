@@ -12,7 +12,8 @@ import { TYCOON_SAVE, editions } from '../tycoon/bladet.js'
 import { climateOf } from '../climate.js'
 import { storyTimers } from './timers.js'
 import { ambient, pauseAudio, setVolume, sfx } from '../audio/sound.js'
-import { RES_STEPS, createBudget } from '../world/budget.js'
+import { RES_STEPS, createBudget, stepsFor } from '../world/budget.js'
+import { PREFS, prefsOf } from '../prefs.js'
 import { createPlaceSwitch } from '../world/fpplaces.js'
 import { PAINTINGS, PRINTS, homeArt, togglePrint } from '../world/home/homeart.js'
 import { createKeys, keyTyping } from '../world/keys.js'
@@ -46,9 +47,9 @@ const read = k => { try { return JSON.parse(localStorage.getItem(k)) } catch { r
 let resetting = false
 const KEY = SAVE + (DEV ? '-dev' : ''), S = restoreStory(read(KEY)), save = () => { if (resetting) return; try { localStorage.setItem(KEY, JSON.stringify(S)) } catch { /* private mode, or full */ } }
 // (the graphics, the sound and what hangs on the walls at home are shared with Tjusterby Tycoon)
-const PREFS = 'tjusterby-3d-prefs', prefs = read(PREFS) ?? {}
-const initialQuality = prefs.quality === 'low' ? 'low' : 'high'
-const initialRenderer = params.has('webgl') || prefs.renderer === 'webgl' ? 'webgl' : 'webgpu'
+const prefs = prefsOf(read(PREFS))
+const initialQuality = prefs.quality
+const initialRenderer = params.has('webgl') ? 'webgl' : prefs.renderer
 // (noGpu: neither the browser nor the computer can do WebGPU: it runs on WebGL 2 whatever is chosen, and the choice is kept)
 let quality = initialQuality, engine = initialRenderer, noGpu = false
 const artNow = () => homeArt((read(PREFS) ?? prefs).homeArt)
@@ -58,7 +59,7 @@ function saveArt(art) {
   try { localStorage.setItem(PREFS, JSON.stringify(cur)) } catch { /* private mode, or full */ }
 }
 const level = v => (v ?? 100) / 100
-setVolume({ master: level(prefs.vol?.master) })
+setVolume({ master: level(prefs.vol.master) })
 
 // ---------- what is on the screen ----------
 const veil = $('#veil'), text = (el, t) => { if (el.textContent !== t) el.textContent = t }
@@ -147,7 +148,7 @@ const switcher = createPlaceSwitch(PLACES, {
   },
   async prepare(p) {
     if (p.frame) return
-    budget = createBudget({ steps: RES_STEPS }); res = 1; p.setBudget?.(budget.settings)
+    freshBudget(p)
     camera.fov = p.fov ?? 60; size(); walkMatrices(p.scene)
     const hidden = []; p.scene.traverse(o => { if (o.frustumCulled) { o.frustumCulled = false; hidden.push(o) } })
     try { await renderer.compileAsync(p.scene, camera) } catch { /* compiled when it is first drawn */ }
@@ -301,6 +302,8 @@ function countFrame(now, p) {
 }
 
 // ---------- a frame ----------
+// a place's frame budget, from the start: all of the resolution, and whether it may be lowered (the caller sets the size)
+function freshBudget(p) { budget = createBudget({ steps: stepsFor(RES_STEPS, prefs.dynamicRes) }); res = 1; p.setBudget?.(budget.settings) }
 function frame(now) {
   requestAnimationFrame(frame)
   const t0 = performance.now(), gone = Math.max(0, Math.min(1, (now - last) / 1000)), dt = Math.min(.1, gone); last = now
@@ -391,7 +394,7 @@ function resume() {
   frozenEffects = []
   if (resizePending) { size(); resizePending = false }
   last = tick = performance.now()
-  setVolume({ master: level(prefs.vol?.master) })
+  setVolume({ master: level(prefs.vol.master) })
   pauseAudio(false)
   const p = switcher.place
   if (p.frame) { p.focus(); p.rest(false, escAt) }
@@ -434,13 +437,17 @@ const pc = createComputer($('#pc'), { story: () => S, issues: () => editions(rea
 const menu = createPause(pause, {
   showMap, journal: () => journalOf(S), resume, // (the frame's Esc handed on to this page: not a second one)
   escaping: () => lock.escaping || switcher.place?.frame && performance.now() - pausedAt < 300,
-  settings: () => ({ quality, renderer: noGpu ? 'webgl' : engine, storyFps: prefs.storyFps === 'off' ? 'off' : 'on', autoFollow: prefs.autoFollow === false ? 'off' : 'on', dev: DEV ? 'on' : 'off', debug: prefs.debug ? 'on' : 'off', stress: String(prefs.debugStress ?? 1), noGpu, master: prefs.vol?.master ?? 100, restart: quality !== initialQuality || engine !== initialRenderer }),
+  settings: () => ({ quality, renderer: noGpu ? 'webgl' : engine, dynamicRes: prefs.dynamicRes ? 'on' : 'off', storyFps: prefs.storyFps, autoFollow: prefs.autoFollow ? 'on' : 'off', dev: DEV ? 'on' : 'off', debug: prefs.debug ? 'on' : 'off', stress: String(prefs.debugStress ?? 1), noGpu, master: prefs.vol.master, restart: quality !== initialQuality || engine !== initialRenderer }),
   change(name, value) {
     if (name === 'dev') { switchDev(value === 'on'); return true }
     const next = read(PREFS) ?? {}
     if (name === 'master') prefs.vol = next.vol = { master: value }
     // (whether Tycoon's camera goes to what happens: the frame hears of it from the storage)
     else if (name === 'autoFollow') prefs.autoFollow = next.autoFollow = value === 'on'
+    else if (name === 'dynamicRes') {
+      prefs.dynamicRes = next.dynamicRes = value === 'on'
+      if (!switcher.place.frame) { freshBudget(switcher.place); resizePending = true }
+    }
     else if (name === 'debug') prefs.debug = next.debug = value === 'on'
     else if (name === 'stress') prefs.debugStress = next.debugStress = +value
     else {
