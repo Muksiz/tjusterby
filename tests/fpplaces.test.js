@@ -270,6 +270,25 @@ describe('the house as a place (homeworld.js)', () => {
     expect(place.scene.children).toHaveLength(0)
   })
 
+  test('in the hammock: no keys told, the way out of it after 7 seconds, and Esc leaves one lying there', async () => {
+    const { place, states } = await build()
+    const camera = new THREE.PerspectiveCamera(), lie = secs => { for (let t = 0; t < secs; t += .05) place.update(t, .05, camera, { sun: [0, .84, .54] }) }
+    for (let visit = 0; visit < 2; visit++) {
+      place.look(HOME_LAYOUT.hammock.x, HOME_LAYOUT.hammock.z)
+      expect(place.resting).toBe(false)
+      expect(place.interact()).toBe(true)
+      expect(place.resting).toBe(true)
+      lie(6.8)
+      expect(states.at(-1)).toMatchObject({ sitting: 'hammock', prompt: null, hint: null })
+      lie(.4)
+      expect(states.at(-1)).toMatchObject({ sitting: 'hammock', prompt: 'Res dig ur hängmattan', hint: null })
+      expect(place.interact()).toBe(true)
+      expect(place.sitting).toBe(null)
+      lie(.1)
+    }
+    place.dispose()
+  })
+
   test('its sun shadow follows the frame budget and the quality', async () => {
     const { place } = await build()
     const casters = place.scene.children.filter(o => o.isDirectionalLight && o.castShadow)

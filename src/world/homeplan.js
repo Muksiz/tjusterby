@@ -365,22 +365,44 @@ export function stepSwing(sw, input, dt, clock = 0) {
   }
 }
 
-// ---------- Interactive indoor hammock (hängmatta) gentle sway ----------
+// ---------- Interactive indoor hammock (hängmatta) ----------
+// A pendulum hung from its two ends. Whoever lies in it can only shove off and lean along with the swing (A/D), never
+// hold it out to one side: a held key pushes while it swings that way and lets it fall back, so it rocks. The cloth
+// takes up more the higher it goes, which keeps it well short of tipping over.
+const HAMMOCK = { hang: 1.3, eye: .91, lean: .42, shove: 1.4, shoveFor: .3, rest: 2 }
+
 export function createHammockState() {
-  return { angle: 0, vel: 0, seated: false }
+  // (key: the way A/D is held; to: the way that swings it; shove: seconds left of the shove off; rest: until the next one)
+  return { angle: 0, vel: 0, seated: false, key: 0, to: 1, shove: 0, rest: 0 }
 }
 
-export function stepHammock(hm, input, dt, clock = 0) {
-  const drive = hm.seated ? clamp((input.s || 0) + (input.f || 0) * 0.5, -1, 1) * 1.6 : 0
-  const target = hm.seated ? 0 : Math.sin(clock * 1.1) * 0.03
-  const accel = -4.5 * (hm.angle - target) - 1.2 * hm.vel + drive
+// yaw: the way the eyes look: D is always to their right, whichever end the head is at. A positive angle swings the
+// cloth towards the hammock's own -z.
+export function stepHammock(hm, input, dt, clock = 0, yaw = null) {
+  const { x, z, ry, pivotY } = HOME_LAYOUT.hammock
+  const g = 9.81 / HAMMOCK.hang, key = hm.seated ? Math.sign(input.s || 0) : 0
+  if (key && key !== hm.key) {
+    hm.to = yaw !== null && Math.sin(yaw - ry) < 0 ? -key : key
+    if (hm.rest <= 0) { hm.shove = HAMMOCK.shoveFor; hm.rest = HAMMOCK.rest }
+  }
+  hm.key = key
+  hm.rest = Math.max(0, hm.rest - dt)
+  let accel
+  if (hm.seated) {
+    accel = -g * Math.sin(hm.angle) - (.5 + 6 * hm.angle * hm.angle) * hm.vel
+    if (key) accel += hm.to * HAMMOCK.lean * clamp(hm.vel * hm.to / .12, 0, 1)
+    if (hm.shove > 0) { accel += hm.to * HAMMOCK.shove; hm.shove -= dt }
+  } else {
+    hm.shove = 0
+    accel = -g * Math.sin(hm.angle - Math.sin(clock * 1.1) * .02) - 1.2 * hm.vel
+  }
   hm.vel += accel * dt
-  hm.angle = clamp(hm.angle + hm.vel * dt, -0.26, 0.26)
-  const { x, z, ry, seatY } = HOME_LAYOUT.hammock
-  const sway = Math.sin(hm.angle) * 0.45
+  hm.angle += hm.vel * dt
+  // (the eyes hang under the ropes too, and swing with the cloth)
+  const out = Math.sin(hm.angle) * HAMMOCK.eye
   return {
     angle: hm.angle,
-    eye: { x: x + sway * Math.cos(ry), y: seatY + 0.42, z: z - sway * Math.sin(ry) },
+    eye: { x: x - out * Math.sin(ry), y: pivotY - Math.cos(hm.angle) * HAMMOCK.eye, z: z - out * Math.cos(ry) },
   }
 }
 

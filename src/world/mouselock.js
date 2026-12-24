@@ -6,7 +6,7 @@
 // (a phone) it is never asked for, and dragging looks round instead. No three.js (tests/mouselock.test.js).
 //
 // el: the canvas; doc: its document; fine: a mouse is there to capture; log(err): a refused request (dev).
-// onChange({ wanted, locked }): the lock taken or let go, or the wish changed (main.js: the "click" note).
+// onChange({ wanted, locked }): the lock taken or let go, or the wish changed.
 export function createMouseLock(el, {
   doc = globalThis.document,
   fine = () => globalThis.matchMedia?.('(any-pointer: fine)').matches ?? true,
