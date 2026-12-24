@@ -21,9 +21,11 @@ export const comeHome = S => { recall(S, 'm5') }
 // on the gravel at home, noses towards the road: the two side by
 // side before the garage, clear of its walls and of the fence
 const { garage, drive } = PLAYER_HOME, h = carHeading(playerHomeExitPose().yaw)
-const slot = u => { const [x, z] = homeLocalToWorld(u, drive.v0 + 3.4); return { x, z, h, board: 'main' } }
+const slot = (u, v = drive.v0 + 3.4) => { const [x, z] = homeLocalToWorld(u, v); return { x, z, h, board: 'main' } }
 export const HOME_SLOTS = { m5: slot(garage.u - .7), supra: slot(garage.u + 1.35) }
+// and one just driven off: a little way down the dirt road, so that the camera behind it is out of the garage
+export const DRIVEN_OFF = slot(garage.u + 1.65, drive.v0 + 7.6)
 
 // what stands out on the map as the player comes out. driving: the car driven off from home, or null (a Supra at home is in the
 // garage: not out there)
-export const carsOut = (S, driving = null) => ({ m5: S.cars.m5 ?? HOME_SLOTS.m5, supra: S.cars.supra ?? (driving === 'supra' ? HOME_SLOTS.supra : null) })
+export const carsOut = (S, driving = null) => ({ m5: S.cars.m5 ?? (driving === 'm5' ? DRIVEN_OFF : HOME_SLOTS.m5), supra: S.cars.supra ?? (driving === 'supra' ? DRIVEN_OFF : null) })
