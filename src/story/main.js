@@ -58,7 +58,6 @@ const veil = $('#veil'), text = (el, t) => { if (el.textContent !== t) el.textCo
 const cover = async (t, to = 'home') => { text($('#veilt'), t); const shown = showScenes(veil, to); veil.classList.add('on'); await Promise.all([shown, !reduce && wait(420)]) }
 const wait = ms => new Promise(r => setTimeout(r, ms))
 function hud(st) {
-  $('#click').classList.toggle('sat', st?.sitting === 'computer')
   $('#prompt').hidden = !st?.prompt; if (st?.prompt) text($('#promptt'), st.prompt)
   $('#hint').hidden = !st?.hint; if (st?.hint && $('#hint').innerHTML !== st.hint) $('#hint').innerHTML = st.hint
 }
@@ -127,7 +126,7 @@ const switcher = createPlaceSwitch(PLACES, {
     try { await renderer.compileAsync(p.scene, camera) } catch { /* compiled when it is first drawn */ }
     for (const o of hidden) o.frustumCulled = true
   },
-  show(p, id) { $('#away').hidden = id === 'home' || (id === 'ute' && !walking); text($('#away'), id === 'raffinaderi' ? 'Till bilen' : 'Åk hem'); $('#shoot').hidden = $('#bookb').hidden = id !== 'raffinaderi'; swimHud.show(id === 'simmaren') },
+  show(p, id) { for (const h of document.querySelectorAll('.hud')) h.dataset.theme = id; $('#away').hidden = id === 'home' || (id === 'ute' && !walking); text($('#away'), id === 'raffinaderi' ? 'Till bilen' : 'Åk hem'); $('#shoot').hidden = $('#bookb').hidden = id !== 'raffinaderi'; swimHud.show(id === 'simmaren') },
   hide() { hud(null) },
   mapOn() {},
   // (a few frames drawn behind the veil)
@@ -340,7 +339,10 @@ function resume() {
 }
 function escapeStory() {
   if (!$('#card').hidden) { $('#card').hidden = true; return }
-  if (!closeNote() && !switcher.place?.standUp?.()) openPause()
+  if (closeNote()) return
+  // (lying in the hammock one stays there while the game is paused)
+  const p = switcher.place
+  if (p?.resting || !p?.standUp?.()) openPause()
 }
 // ---------- the keys ----------
 const typing = e => keyTyping(e, document.activeElement, !!document.activeElement?.matches?.(':focus-visible'))
@@ -412,7 +414,7 @@ async function boot() {
   renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05
   el = renderer.domElement; el.tabIndex = 0; el.setAttribute('aria-label', 'Spelet i första person'); $('#view').append(el)
   camera = new THREE.PerspectiveCamera(66, 1, .06, 9000)
-  lock = createMouseLock(el, { onChange: ({ wanted, locked }) => { $('#click').hidden = !wanted || locked || !matchMedia('(any-pointer: fine)').matches } })
+  lock = createMouseLock(el)
   autumn.value = 1
   addEventListener('resize', () => { if (pause.open) resizePending = true; else size() }); size()
   last = performance.now(); requestAnimationFrame(frame)

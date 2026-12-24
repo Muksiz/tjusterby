@@ -26,14 +26,18 @@ const DOORS = { frontdoor: 'front', saunadoor: 'sauna' }
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 const LOOK = 0.0024
 const PITCH_MAX = 1.48
+// the hammock's length, which it swings round
+const ALONG = new THREE.Vector3(Math.cos(HOME_LAYOUT.hammock.ry), 0, -Math.sin(HOME_LAYOUT.hammock.ry))
 const WHITE = new THREE.Color(1, 1, 1), ROOM_EYE = new THREE.Vector3(...ROOM.at), GARDEN_EYE = new THREE.Vector3(-1, 1.7, -10.6)
 export const HOME_FOV = 66
+// how long one lies in the hammock before the way out of it is told, in seconds (E works from the start)
+const REST = 7
 // how far one sees: over the valley to the hills behind it (homevista.js REACH)
 const FAR = 3600
 // what the HUD says (main.js placeUI): seated, and on foot
 const SEATED = {
   swing: { prompt: 'Kliv av gungan', hint: '<b>Trädgårdsgunga</b> · W/S eller Mellanslag: ta fart · Musen: se dig omkring · E: kliv av · Esc: släpp musen, Esc igen: kliv av' },
-  hammock: { prompt: 'Res dig ur hängmattan', hint: '<b>Hängmatta</b> · A/D: gunga försiktigt · Musen: se upp genom takfönstren · E: res dig · Esc: släpp musen, Esc igen: res dig' },
+  hammock: { prompt: 'Res dig ur hängmattan' },
   beanbag: { prompt: 'Res dig ur sittsäcken', hint: '<b>Sittsäck</b> · Musen: se ut över stugan · E: res dig · Esc: släpp musen, Esc igen: res dig' },
   bed: { prompt: 'Stig upp', hint: '<b>Sängen</b> · E: stig upp' },
   jacuzzi: { prompt: 'Kliv ur jacuzzin', hint: '<b>Jacuzzi</b> · Musen: se dig omkring · E: kliv ur · Esc: släpp musen, Esc igen: kliv ur' },
@@ -178,6 +182,7 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
   let pictured = 0, picturedLamps = 0, settled = false, lastSun = null
   const exposure0 = renderer?.toneMappingExposure ?? 1
   let sitting = null // null | 'swing' | 'hammock' | 'beanbag' | 'jacuzzi'
+  let rested = 0 // seconds in the hammock
   const seat = { x: 0, y: 0, z: 0 } // the eyes of whoever sits in a beanbag or the jacuzzi
   let blinds = false, tub = false // the blinds let down; the jacuzzi open (summer)
   const aim = { yaw: 0, y: 0, not: it => it.id === 'jacuzzi' && !tub || it.id === 'computer' && !desk || it.id === 'bag' && !bag || it.id === 'wardrobe' && !wardrobe || it.id === 'catalog' && !onCatalog || it.id === 'exit' && !onExit }
@@ -190,7 +195,7 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
   const onBlur = () => { drag = null }
   addEventListener('blur', onBlur)
 
-  const euler = new THREE.Euler(0, 0, 0, 'YXZ')
+  const euler = new THREE.Euler(0, 0, 0, 'YXZ'), tilt = new THREE.Quaternion()
   const walkInput = { f: 0, s: 0, run: false, pump: false, jump: false, crouch: false }
   // Mouse look: the mouse captured (lock: mouselock.js, wanted by index.js for as long as the place is on show), or a
   // drag where it is not (a touch screen, or before the click that captures it)
@@ -330,7 +335,7 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
     lastHintKey = key
     onState?.({
       sitting,
-      prompt: sitting ? SEATED[sitting]?.prompt ?? null : near ? Array.isArray(near.label) ? near.label[near.id === 'blinds' ? +!blinds : +on] : near.label : null,
+      prompt: sitting === 'hammock' && rested < REST ? null : sitting ? SEATED[sitting]?.prompt ?? null : near ? Array.isArray(near.label) ? near.label[near.id === 'blinds' ? +!blinds : +on] : near.label : null,
       promptId: sitting ? 'stand' : near ? near.id : null,
       hint: sitting ? SEATED[sitting]?.hint ?? null : null,
       exit: EXIT,
@@ -352,8 +357,10 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
     const swPose = stepSwing(swing, walkInput, dt, clock)
     backyard.swing.pivot.rotation.x = -swPose.angle
 
-    const hmPose = stepHammock(hammock, walkInput, dt, clock)
+    const hmPose = stepHammock(hammock, walkInput, dt, clock, me.yaw)
     interior.hammock.swing.rotation.x = hmPose.angle
+    if (sitting !== 'hammock') rested = 0
+    else if (rested < REST && (rested += dt) >= REST) pushState(true)
 
     stepDog(dog, dt, env.solids, me, Math.random, night)
     backyard.dog.pose(dog, winter)
@@ -379,8 +386,10 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
       }
     }
 
-    euler.set(me.pitch, me.yaw, sitting === 'hammock' ? hmPose.angle * 0.35 : 0, 'YXZ')
+    euler.set(me.pitch, me.yaw, 0, 'YXZ')
     camera.quaternion.setFromEuler(euler)
+    // (the head goes half the way round with the cloth, the eyes make up for the rest)
+    if (sitting === 'hammock') camera.quaternion.premultiply(tilt.setFromAxisAngle(ALONG, hmPose.angle * .5))
     camera.near = 0.06
     camera.far = FAR
     camera.updateProjectionMatrix()
@@ -527,6 +536,8 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
     interact,
     standUp,
     get sitting() { return sitting },
+    // Esc doesn't get one up out of the hammock (E does): it pauses, where there is a pause menu
+    get resting() { return sitting === 'hammock' },
     setArt: art => interior.setArt(art),
     // the computer's screen drawn again
     refreshScreen: () => desk?.refresh(),
