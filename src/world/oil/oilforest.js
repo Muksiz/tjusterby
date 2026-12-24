@@ -29,7 +29,7 @@ export function ruins(s) {
   const u = UNITS[12], bx = X(u.x) + 7, z0 = Z(u.z) + 17.6
   s.chunk('lookout').trim(C.steel).open(bx, z0 - .05, LEVELS[0])
   const zt = 352.4
-  s.at(bx, 0, zt, 2, () => stairTower(s, [LEVELS[0], 12.6], 'w'))
+  s.at(bx, 0, zt, 2, () => stairTower(s, [LEVELS[0], 12.6], 'e'))
   s.floor(bx - 6.2, zt + 2.35, bx - 1.35, zt + 7, 12.6, { rail: { n: true, s: true, w: true, e: [[zt + 2.4, zt + 3.75]] } })
   for (const [x, z] of [[-6, 2.5], [-6, 6.8], [-1.5, 6.8]]) { s.bar(bx + x, 0, zt + z, bx + x, 12.5, zt + z, .24, C.steel); s.post(bx + x, zt + z, .18, 0, 12) }
   // (from the tower's lower landing round its open side and in to the frame)

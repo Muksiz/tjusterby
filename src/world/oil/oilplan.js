@@ -80,7 +80,7 @@ function racks(site, doors) {
       }
     })
     // (the lesser ones lie so close that one walks over them all)
-    for (const [i, q] of runs.entries()) for (const y of TIERS) site.line(...q.from, ...q.to, y - .1, y + .34, RW / 2 - .3, 6)
+    for (const q of runs) for (const y of TIERS) site.line(...q.from, ...q.to, y - .1, y + .34, RW / 2 - .3, 6)
     // (where they go under ground: a culvert of concrete with a steel lip)
     for (const [on, [cx, cz], d, s] of [[!from, path[0], dirs[0], -1], [true, path.at(-1), dirs.at(-1), 1]]) if (on) {
       const x = cx + d[0] * s * 2.7, z = cz + d[1] * s * 2.7, w = d[0] ? 4.6 : RW + .6, l = d[0] ? RW + .6 : 4.6

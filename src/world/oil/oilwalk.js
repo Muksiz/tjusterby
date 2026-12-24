@@ -242,7 +242,7 @@ export function stepClimber(me, input, dt, env) {
   const go = (x, z) => {
     const up = legs.up, feet = me.y + legs.h, h = env.standAt(x, z, me.y, low, up ? legs.h : 0), loose = env.loose
     if (h < JUMP.none || !up && !me.loose && me.y - h > BODY.drop) return false
-    if ((up || me.loose) && env.railed(me.x, me.z, x, z, feet)) return false
+    if (env.railed(me.x, me.z, x, z, feet)) return false
     me.x = x; me.z = z
     if (!up && me.y - h > BODY.drop) legsFall(legs, LEGS)
     if (legs.up) { legsFloor(legs, h - me.y); me.y = h; if (legs.landed) down = true } else if (h > me.y) me.y = h

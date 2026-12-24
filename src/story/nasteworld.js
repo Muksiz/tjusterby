@@ -90,11 +90,15 @@ export function createNasteWorld(M, hooks) {
       return side.use(s)
     },
     leaving: () => false,
+    // where the barred flight is (tests: start needs a scene)
+    gateAt(s) { stairs = s },
     // nobody walks through the shut doors, nor up behind the barred gate
     push(x, z, y, r, out) {
       out.x = x; out.z = z
       let hit = M.shut && y < STORE.door.h && barred(out, DOORWAY, -.3, .2, STORE.door.w / 2, r, x < DOORWAY.x ? -1 : 1)
-      if (M.barred && stairs && y < 2.4 + lift(stairs.x, stairs.z)) hit = barred(out, stairs, -.35, 1.7, .72, r) || hit
+      // (nor does anybody come down on the flight behind it, jumping from the walkway over there)
+      const up = M.barred && stairs ? y - lift(stairs.x, stairs.z) : 9
+      if (up < 5.5) hit = barred(out, stairs, -.35, up < 2.4 ? 1.7 : 8, up < 2.4 ? .72 : 2.2, r) || hit
       hit = cult.push(out, y, r) || hit
       hit = side.push(out, y, r) || hit
       return hit && out

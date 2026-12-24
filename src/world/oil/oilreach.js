@@ -36,7 +36,7 @@ export function reach(env, { limit = 3e6, from = null, area = null } = {}) {
       env.push(nx, nz, y, p)
       if (Math.hypot(p.x - nx, p.z - nz) > STEP * .9) continue
       const h = env.floorAt(p.x, p.z, y)
-      if (h === -Infinity || y - h > BODY.drop) continue
+      if (h === -Infinity || y - h > BODY.drop || env.railed(x, z, p.x, p.z, y)) continue
       // (the open ground needs no looking at: only what stands on it)
       if (!from && Math.abs(h - ground(p.x, p.z)) < .3 && y - base(p.x, p.z) < 1) continue
       add(p.x, h, p.z)
