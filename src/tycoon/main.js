@@ -50,8 +50,8 @@ const OUT = new URLSearchParams(location.search).get('story') === 'ute'
 // the levels finished in the story, given by its page (story/outing.js). Until the first one is, there is nothing to build: the
 // panel starts out hidden and says so
 const LOCKED = OUT && new URLSearchParams(location.search).get('done') !== '1'
-// (the regions of the map found so far, story/regions.js: the rest is black. null: nothing is, as in developer mode)
-const FOUND = OUT ? window.frameElement?.dataset.open?.split(',') ?? null : null
+// (the regions of the map that are open, story/regions.js: the rest is black. null: nothing is, as in developer mode)
+const OPEN = OUT ? window.frameElement?.dataset.open?.split(',') ?? null : null
 let outside = null, outing = null, outsideLocked = false
 const SAVE = TYCOON_SAVE + (DEV ? '-dev' : '')
 const JED_PAGE = new URLSearchParams(location.search).get('korsningar')
@@ -761,7 +761,7 @@ async function boot() {
     await Promise.race([showPreview().catch(err => console.warn('loading background:', err)), new Promise(r => setTimeout(r, 1000))])
     const { createWorld } = await worldCode
     world = await createWorld($('#mapbox'), {
-      dark: FOUND && darkness(FOUND), tripText,
+      dark: OPEN && darkness(OPEN), tripText,
       tip,
       onBale: () => hay(),
       onGolden: () => { const v = bonus(S); note(S.paper, 'golden'); sfx('golden'); news(`Guldbal! Du säljer den till en samlare för ${eur(v)}.`); afterChange(); return `+${eur(v)}` },
@@ -820,7 +820,7 @@ async function boot() {
   }
   if (import.meta.env.DEV) { window.__world = world; window.__sound = bedLevels }
   drawWorld()
-  if (OUT) outing = outside.goOutside(world, new URLSearchParams(location.search), { reduce, open: FOUND, found: open => world.setDark(darkness(open)) })
+  if (OUT) outing = outside.goOutside(world, new URLSearchParams(location.search), { reduce })
   renderLoad(loadState.finish())
   // The whole gyroscope swings flat and points north during the fade, each part from its current angle.
   if (!reduce) {
