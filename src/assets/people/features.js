@@ -1,16 +1,22 @@
 // Board-scale equivalents of the intro driver's face and hands. All parts go
-// into the caller's vertex-colour batch, including the thin spectacle rims.
+// into the caller's vertex-colour batch, including the thin spectacle rims of
+// the few who wear glasses (wearsGlasses).
 import * as THREE from 'three/webgpu'
 import { part } from '../../world/kit.js'
 
 const ink = 0x231e1d
 const ball = () => new THREE.SphereGeometry(1, 6, 4)
-export function features(skin, y, radius, yaw = 0, surprised = false, glasses = true) {
+// whether the i:th of a kind of people wears glasses: about one in four, on no beat with skin, hair or shirts
+export const wearsGlasses = i => [1, 4, 8].includes(i % 11)
+export const HAIR = [0x6b4a2a, 0xc9a25a, 0x2e2420, 0x9a4f26, 0x8d8a86]
+
+export function features(skin, y, radius, yaw = 0, surprised = false, glasses = false) {
   const parts = [
     part(ball(), skin, { y: -.12, z: .97, sx: .15, sy: .13, sz: .19 }),
-    part(new THREE.BoxGeometry(.24, .047, .05), ink, { y: .12, z: 1.08 }),
     part(ball(), 0x75392e, { y: -.45, z: .9, sx: .23, sy: surprised ? .21 : .045, sz: .055 }),
   ]
+  // (the bridge over the nose)
+  if (glasses) parts.push(part(new THREE.BoxGeometry(.24, .047, .05), ink, { y: .12, z: 1.08 }))
   for (const s of [-1, 1]) {
     const x = s * .37
     parts.push(

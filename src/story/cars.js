@@ -1,6 +1,6 @@
 // Where the player's car is (docs/story-mode.md): at home, or where it was left on the map. No DOM, no three.js
 // (tests/cars.test.js). There is one for now, the Supra; the map can hold more (world/firstperson.js), so all is by kind.
-// The story has them as S.cars: null is at home, else { x, z, h, board } (h: the car's heading, walk.js; board: 'main'
+// The story has them as S.cars: null is at home, else { x, z, h, board, sunk } (sunk: true on the bottom of a lake or the sea, world/sink.js; h: the car's heading, walk.js; board: 'main'
 // or 'lovisa'). A story begun again, as every time the page is loaded, has it at home.
 import { PLAYER_HOME, homeLocalToWorld, playerHomeExitPose } from '../world/playerhome.js'
 import { carHeading } from '../world/walk.js'
@@ -16,7 +16,7 @@ export const carHome = (S, kind = CAR) => !S.cars[kind]
 export function place(S, kind, at) {
   if (!CARS.includes(kind)) return
   const s = HOME_SLOTS[kind], out = at && !(at.board !== 'lovisa' && Math.hypot(at.x - s.x, at.z - s.z) < 9)
-  S.cars[kind] = out && [at.x, at.z, at.h].every(Number.isFinite) ? { x: at.x, z: at.z, h: at.h, board: at.board === 'lovisa' ? 'lovisa' : 'main' } : null
+  S.cars[kind] = out && [at.x, at.z, at.h].every(Number.isFinite) ? { x: at.x, z: at.z, h: at.h, board: at.board === 'lovisa' ? 'lovisa' : 'main', ...at.sunk && { sunk: true } } : null
 }
 // home with it; whether it was away. (The button in the garage; and whoever sets off from home, or is taken home from a
 // level, has the car with them: so the player is never without one)
