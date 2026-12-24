@@ -5,9 +5,10 @@ import { describe, expect, test } from 'bun:test'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gridAt, pack, unpack } from '../src/story/pack.js'
+import { GAMES } from '../src/story/swimgames.js'
 import { REGIONS, RECT, explored, regionAt } from '../src/story/regions.js'
 import { createMapCam, MAX } from '../src/story/mapcam.js'
-import { eraseAll, MAILS, MISSIONS, TIP_AT, explore, freshStory, inbox, journalOf, missionsOf, readMail, restoreStory, tickStory, unread } from '../src/story/state.js'
+import { eraseAll, MAILS, MISSIONS, TIP_AT, freshStory, inbox, journalOf, missionsOf, openOf, readMail, restoreStory, tickStory, unread } from '../src/story/state.js'
 import { LINES, STEPS, createNaste, freshNaste } from '../src/story/naste.js'
 import { FILM, FOX, HOLE as MAP_HOLE, SHOTS, SMOKERS, START, START_T, createOuting, filmAt, filmTod, foxAt, holeAt, turnTo } from '../src/story/drive.js'
 import { landView } from '../src/story/view.js'
@@ -47,7 +48,7 @@ describe('the mail', () => {
     for (const word of ['1975', 'Eagle S', 'visselblåsar', 'hål i staketet', 'gamla del', 'bilder']) expect(body).toContain(word)
   })
   test('a kept story comes back whole, a broken one starts over', () => {
-    const S = freshStory(); tickStory(S, TIP_AT); readMail(S, 'jobbet'); Object.assign(S.missions.naste, { begun: true, seen: true, step: 'tak', photos: { fat: 'data:x' }, cult: 'mote' }); explore(S, ...MISSIONS.naste.at)
+    const S = freshStory(); tickStory(S, TIP_AT); readMail(S, 'jobbet'); Object.assign(S.missions.naste, { begun: true, seen: true, step: 'tak', photos: { fat: 'data:x' }, cult: 'mote' })
     expect(restoreStory(JSON.parse(JSON.stringify(S)))).toEqual(S)
     // (the game starts at home, where it is the game's own hour whatever a level had made of it)
     expect(restoreStory({ ...S, tod: NIGHT_T }).tod).toBeNull()
@@ -73,7 +74,7 @@ describe('the journal', () => {
 })
 
 describe('the map', () => {
-  const { open } = freshStory()
+  const open = openOf(freshStory())
   test('only Tjusterby is open from the start, the rest is black', () => {
     for (const [x, z] of [[936.7, 505.7], [469.9, 969], [874.8, 1010.9], [0, 0], [1000, 100]]) expect(explored(open, x, z)).toBe(true)
     for (const [x, z] of [[646.9, 1465.6], [858, 1740], [784, 1556], [-126, 1471], [100, 2400], [1560, 480], [1367, 100], [1400, 1700], [2800, 1500], [3000, 100]]) expect(explored(open, x, z)).toBe(false)
@@ -84,21 +85,22 @@ describe('the map', () => {
     expect(REGIONS.reduce((s, r) => s + area(r.poly), 0) / board).toBeCloseTo(1, 6)
     for (let x = RECT.x0 + 7; x < RECT.x1; x += 61) for (let z = RECT.z0 + 7; z < RECT.z1; z += 61) expect(regionAt(x, z)).not.toBeNull()
   })
-  test('Sköldvik stays black until the player has been there, its pin there all the same', () => {
-    const S = freshStory(), at = MISSIONS.naste.at; tickStory(S, TIP_AT)
-    expect(missionsOf(S).map(m => m.id)).toEqual(['naste']); expect(explored(S.open, ...at)).toBe(false)
-    expect(explore(S, 936, 505)).toBeNull(); expect(S.open).toEqual(['vast'])
-    expect(explore(S, ...at)).toBe('skoldvik'); expect(explore(S, ...at)).toBeNull(); expect(S.open).toEqual(['vast', 'skoldvik'])
-    // (for good; and the next mission's place is dark until one goes there)
-    expect(restoreStory(JSON.parse(JSON.stringify(S))).open).toEqual(['vast', 'skoldvik'])
-    expect(explored(S.open, ...MISSIONS.simmaren.at)).toBe(false)
-    expect(explore(S, -9999, 0)).toBeNull()
+  test('each mission done lights up its corner of the map, and nothing else does', () => {
+    const S = freshStory(), { naste, simmaren } = S.missions; tickStory(S, TIP_AT)
+    // (its pin there all the same)
+    expect(missionsOf(S).map(m => m.id)).toEqual(['naste']); expect(explored(openOf(S), ...MISSIONS.naste.at)).toBe(false)
+    naste.begun = naste.seen = true; expect(openOf(S)).toEqual(['vast'])
+    naste.done = true; expect(openOf(S)).toEqual(['vast', 'skoldvik']); expect(explored(openOf(S), 100, 2400)).toBe(true)
+    expect(explored(openOf(S), ...MISSIONS.simmaren.at)).toBe(false)
+    simmaren.begun = true; simmaren.cleared = GAMES.slice(1).map(g => g.id); expect(openOf(S)).toHaveLength(2)
+    simmaren.cleared.push(GAMES[0].id); expect(openOf(S)).toEqual(['vast', 'skoldvik', 'borga'])
+    for (const at of [MISSIONS.simmaren.at, [3100, -200]]) expect(explored(openOf(S), ...at)).toBe(true)
+    expect(explored(openOf(S), 3100, 2400)).toBe(false)
+    S.missions.emsalo = { done: true }; expect(REGIONS.every(r => openOf(S).includes(r.id))).toBe(true)
   })
-  test('a story kept from before has the places of the missions begun', () => {
-    const S = freshStory(); S.missions.naste.begun = true
-    expect(restoreStory(JSON.parse(JSON.stringify(S))).open).toEqual(['vast', 'skoldvik'])
-    S.open = ['vast', 'borga']; S.missions.naste.done = true
-    expect(restoreStory(JSON.parse(JSON.stringify(S))).open).toEqual(['vast', 'borga', 'skoldvik'])
+  test('a story kept from when regions were found by going there goes by its missions', () => {
+    const kept = JSON.parse(JSON.stringify(freshStory())); kept.open = ['vast', 'borga', 'emsalo']
+    expect(openOf(restoreStory(kept))).toEqual(['vast'])
   })
   test('a zoom keeps what is under the pointer there, all the way', () => {
     const c = createMapCam(RECT, { w: 1200, h: 800 }); c.look(900, 900, 1, true)

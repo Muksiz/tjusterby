@@ -205,8 +205,10 @@ export function detailed(mat, mapTex, tex, uDetail, uCam, at = positionWorld) {
 // rect: the board; tex: { image, x0, z0, w, h } the ground picture; yAt(x, z, q): the ground as drawn, with points q apart
 export function createTerrain(scene, opts) { return finish(terrainSteps(scene, opts)) }
 // (the same a coarse square at a time: slices.js)
-export function* terrainSteps(scene, { rect, tex, yAt, low = false, worker = null, stream = null }) {
+export function* terrainSteps(scene, { rect, tex, yAt, low = false, worker = null, stream = null, unseen = null }) {
   let isLow = !!low
+  // (unseen(x0, z0, x1, z1): all black now, unseen.js. No detail there)
+  const lodAt = (ci, cj, cam, low) => unseen?.(ci * CHUNK, cj * CHUNK, (ci + 1) * CHUNK, (cj + 1) * CHUNK) ? 8 : chunkLod(ci, cj, cam, low)
   const rectBox = { x0: rect.x0, x1: rect.x1, z0: rect.z0, z1: rect.z1 }
   const texBox = { x0: tex.x0, z0: tex.z0, w: tex.w, h: tex.h }
   const t = new THREE.Texture(tex.image)
@@ -334,13 +336,13 @@ export function* terrainSteps(scene, { rect, tex, yAt, low = false, worker = nul
         inflight.delete(gk)
         if (gen !== refreshGen) return
         if (err || !buf) {
-          if (s.wantSplit && (!last || chunkLod(ci, cj, last, isLow) === q)) showChild(ci, cj, q, s)
+          if (s.wantSplit && (!last || lodAt(ci, cj, last, isLow) === q)) showChild(ci, cj, q, s)
           return
         }
         const g = regionGeoFromBuffers(buf)
         if (geoms.has(gk)) g.dispose()
         else geoms.set(gk, g)
-        if (s.wantSplit && (!last || chunkLod(ci, cj, last, isLow) === q)) showChild(ci, cj, q, s)
+        if (s.wantSplit && (!last || lodAt(ci, cj, last, isLow) === q)) showChild(ci, cj, q, s)
       },
     )
     if (jobId) { if (!done) inflight.set(gk, { jobId, gen }) }
@@ -393,6 +395,8 @@ export function* terrainSteps(scene, { rect, tex, yAt, low = false, worker = nul
     },
     // call every frame with the camera's place: super-chunks stay coarse when all children want q = 8, and split
     // into fine base chunks within a per-frame time budget when closer
+    // what is black has changed: all of it is looked at again
+    relook() { last = null },
     update(cam) {
       uCam.value.set(cam.x, cam.y, cam.z)
       if (!last || Math.hypot(cam.x - last.x, cam.y - last.y, cam.z - last.z) > 12) {
@@ -402,7 +406,7 @@ export function* terrainSteps(scene, { rect, tex, yAt, low = false, worker = nul
           let needSplit = false
           for (let cj = s.b0; cj <= s.b1 && !needSplit; cj++)
             for (let ci = s.a0; ci <= s.a1; ci++)
-              if (chunkLod(ci, cj, cam, isLow) < 8) { needSplit = true; break }
+              if (lodAt(ci, cj, cam, isLow) < 8) { needSplit = true; break }
           s.wantSplit = needSplit
           if (!needSplit) {
             if (s.split) unsplitSuper(s)
@@ -412,7 +416,7 @@ export function* terrainSteps(scene, { rect, tex, yAt, low = false, worker = nul
           const sBoxDist = Math.hypot(Math.max(sx0 - cam.x, 0, cam.x - sx1), Math.max(sz0 - cam.z, 0, cam.z - sz1))
           const sd = Math.hypot((sx0 + sx1) * .5 - cam.x, (sz0 + sz1) * .5 - cam.z)
           for (let cj = s.b0; cj <= s.b1; cj++) for (let ci = s.a0; ci <= s.a1; ci++) {
-            const q = chunkLod(ci, cj, cam, isLow), c = chunks.get(ci + ',' + cj)
+            const q = lodAt(ci, cj, cam, isLow), c = chunks.get(ci + ',' + cj)
             if (!c || c.q !== q) {
               const d = Math.hypot((ci + .5) * CHUNK - cam.x, (cj + .5) * CHUNK - cam.z)
               queue.push({ ci, cj, q, s, prio: s.split ? d : sBoxDist, sd, d })
@@ -449,7 +453,7 @@ export function* terrainSteps(scene, { rect, tex, yAt, low = false, worker = nul
         if (sampling) {
           const S = sampling
           // (passed by before it was done: no longer wanted at this detail)
-          if (!S.s.wantSplit || (last && chunkLod(S.ci, S.cj, last, isLow) !== S.q)) { sampling = null; continue }
+          if (!S.s.wantSplit || (last && lodAt(S.ci, S.cj, last, isLow) !== S.q)) { sampling = null; continue }
           while (S.row < S.rows) {
             if (stream ? !stream.can('terrain', rowCost.ms) : performance.now() - t0 > SAMPLE_MS) break
             const ts = performance.now(), j1 = Math.min(S.rows, S.row + 8)

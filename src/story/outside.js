@@ -7,7 +7,6 @@ import { part, merge, mesh } from '../world/kit.js'
 import { walkerYaw } from '../world/walk.js'
 import { MOUTH } from '../world/balconies.js'
 import { CARS, HOME_SLOTS } from './cars.js'
-import { regionAt } from './regions.js'
 import { FILM, FOX, HOLE, SEEN, SMOKERS, START, START_T, createOuting, filmAt, foxAt, homeAt, turnTo } from './drive.js'
 
 export { HOLE }
@@ -16,8 +15,7 @@ const SMOKE = { rate: 1.1, size: .3, grow: .8, life: 2.6, color: 0xc4c9cf, rise:
 export const tellParent = m => { if (parent !== window) parent.postMessage({ ute: true, ...m }, location.origin) }
 
 // world: createWorld()'s, just built; params: tod, at (START), seen, job, done, swim, cars (cars.js carsOut), drive (one of CARS: at its wheel); film: play it at once (dev).
-// open: the regions of the map found so far (null: nothing is dark); found(open): there was one more
-export function goOutside(world, params, { reduce = false, open = null, found = () => {} } = {}) {
+export function goOutside(world, params, { reduce = false } = {}) {
   const num = +params.get('tod'), start = START[params.get('at')] ?? START.hem
   const out = createOuting({ tod: num > 0 && num < 1 ? num : START_T, seen: params.get('seen') === '1', job: params.get('job') !== '0', done: params.get('done') === '1', swim: params.get('swim') === '1' })
   let guest = null, gone = false, told = 0, was = null
@@ -86,8 +84,6 @@ export function goOutside(world, params, { reduce = false, open = null, found = 
       },
     }
     function tell(fp) {
-      const region = open && fp.body && me.board === 'main' && regionAt(me.x, me.z)?.id
-      if (region && !open.includes(region)) { open.push(region); found(open); tellParent({ found: region }) }
       const s = fp.state(), drive = s.mode === 'drive', to = out.target
       const yaw = drive ? walkerYaw(s.car.h) : s.me?.yaw ?? 0
       if (fp.body) me.yaw = yaw

@@ -9,11 +9,11 @@ const TABS = ['post', 'map', 'bladet']
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
 const BUTTON = { new: 'Gå ut till bilen', begun: 'Gå ut till bilen', done: 'Åk dit igen' }
 
-// story: () => S; issues: () => Borgåbladet's editions, the newest first (bladet.js); hooks: go(mission), leave(), open() → the ids of the map's regions found, you() and onYou() (mapview.js), changed() (something was read), reduce, sfx(name)
-export function createComputer(root, { story, issues, open: found, go, leave, you, onYou, changed, sfx, reduce = false }) {
+// story: () => S; issues: () => Borgåbladet's editions, the newest first (bladet.js); hooks: go(mission), leave(), open() → the ids of the map's regions that are open, you() and onYou() (mapview.js), changed() (something was read), reduce, sfx(name)
+export function createComputer(root, { story, issues, open: lit, go, leave, you, onYou, changed, sfx, reduce = false }) {
   const $ = s => root.querySelector(s), panes = { post: $('#post'), map: $('#map'), bladet: $('#bladet') }
   let tab = 'post', open = false, mail = null, closing = null
-  const map = createMapView($('#mapbox'), { pins: () => missionsOf(story()), open: found, onPin: id => card(id), you, onYou, reduce })
+  const map = createMapView($('#mapbox'), { pins: () => missionsOf(story()), open: lit, onPin: id => card(id), you, onYou, reduce })
 
   // ---------- the post ----------
   function drawPost() {
