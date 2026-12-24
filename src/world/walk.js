@@ -3,7 +3,8 @@
 //
 // - solidGrid(list): what neither the walker nor the car goes through (the houses, the landmarks' and sites' parts),
 //   oriented boxes ({ x, z, w, d, a }: w along the box's own x, d along its z, turned a about y as three.js turns an
-//   object) and circles ({ x, z, r }), in a grid. push(x, z, r, out) slides a circle out of them; hit(x, z, r).
+//   object) and circles ({ x, z, r }), in a grid. push(x, z, r, out) slides a circle out of them; hit(x, z, r). One with a
+//   top is only as high as that: push with a feet height passes over it, over(x, z, ...) is the top one stands on.
 // - createSurface({ ground, roads }): the height underfoot: the ground, or a road's surface on it, a bridge's deck over
 //   the water or another road (the highest one no higher than the one asking can step up to, so a car under a bridge
 //   stays under it).
@@ -149,8 +150,8 @@ export function solidGrid(list, C = 16) {
   for (const o of list) {
     const circle = o.r != null && o.w == null
     const it = circle
-      ? { x: o.x, z: o.z, r: o.r, c: 1, s: 0, hw: 0, hd: 0 }
-      : { x: o.x, z: o.z, r: 0, c: Math.cos(o.a ?? 0), s: Math.sin(o.a ?? 0), hw: o.w / 2, hd: o.d / 2 }
+      ? { x: o.x, z: o.z, r: o.r, c: 1, s: 0, hw: 0, hd: 0, top: o.top ?? Infinity }
+      : { x: o.x, z: o.z, r: 0, c: Math.cos(o.a ?? 0), s: Math.sin(o.a ?? 0), hw: o.w / 2, hd: o.d / 2, top: o.top ?? Infinity }
     if (!(it.r > 0) && !(it.hw > 0 && it.hd > 0)) continue
     items.push(it)
     const R = (circle ? it.r : Math.hypot(it.hw, it.hd)) + MAX_R
@@ -194,14 +195,14 @@ export function solidGrid(list, C = 16) {
   return {
     count: items.length,
     // slides the circle (x, z, r) out of every solid it is in (twice round, for corners): the place into o ({ x, z });
-    // returns how many it touched
-    push(x, z, r, o) {
+    // returns how many it touched. feet: those whose top is no higher are not in the way
+    push(x, z, r, o, feet = -Infinity) {
       let n = 0
       for (let pass = 0; pass < 2; pass++) {
         const cell = cells.get(key(Math.floor(x / C), Math.floor(z / C)))
         if (!cell) break
         let moved = false
-        for (let i = 0; i < cell.length; i++) if (out(cell[i], x, z, r)) { x += _p.x; z += _p.z; n++; moved = true }
+        for (let i = 0; i < cell.length; i++) if (cell[i].top > feet && out(cell[i], x, z, r)) { x += _p.x; z += _p.z; n++; moved = true }
         if (!moved) break
       }
       o.x = x; o.z = z
@@ -211,6 +212,13 @@ export function solidGrid(list, C = 16) {
       const cell = cells.get(key(Math.floor(x / C), Math.floor(z / C)))
       if (cell) for (let i = 0; i < cell.length; i++) if (out(cell[i], x, z, r)) return true
       return false
+    },
+    // the highest top, no higher than feet, of what the circle (x, z, r) is over: -Infinity if there is none
+    over(x, z, r, feet) {
+      const cell = cells.get(key(Math.floor(x / C), Math.floor(z / C)))
+      let best = -Infinity
+      if (cell) for (let i = 0; i < cell.length; i++) { const t = cell[i].top; if (t <= feet && t > best && out(cell[i], x, z, r)) best = t }
+      return best
     },
   }
 }

@@ -101,7 +101,7 @@ export function createPause(dialog, { showMap, journal, resume, escaping, settin
     for (const t of dev.trafficTools) button('#traffic', t.name, () => { resume(); dev.use(t.id) })
   }
   return {
-    // place: where the player is: its colours (placethemes.css); up: Tycoon, the map seen from above, can be entered from here (at home and out on the map, not in the middle of a level)
+    // place: where the player is: its colours (placethemes.css); up: Tycoon, the map seen from above, can be entered from here (only in first person out on the map)
     show(place, up = false) { dialog.dataset.theme = place; $('#above').hidden = !up; for (const [id, b] of jumps) b.disabled = id === place; sync(); drawJournal(); dialog.showModal(); select(buttons[0]) },
     close() {
       if (panel === map) showMap(null)

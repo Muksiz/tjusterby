@@ -639,7 +639,8 @@ $('#fnext').addEventListener('click', () => world?.followCycle(1))
 $('#fstop').addEventListener('click', () => { world?.stopFollow(); followChip(null) })
 // Out on the map Esc pauses the game (index.html's menu), on foot and in the car as over the map. The browser can consume
 // Esc to release pointer lock: that release is the Esc. Ignore any duplicate key event (world/mouselock.js).
-const outsideEscape = () => outside?.tellParent({ pause: true, you: outing?.you() })
+// (freed: known only by the mouse let go, which leaving the window does too: story/main.js tells them apart)
+const outsideEscape = (freed = false) => outside?.tellParent({ pause: true, freed, you: outing?.you() })
 addEventListener('keydown', e => {
   if (e.key !== 'Escape' || world?.mouseEscaping || (OUT && e.repeat)) return
   if (paperOpen) closePaper()
@@ -775,7 +776,7 @@ async function boot() {
       onFollow: followChip,
       onWalk: walkUI,
       onMouseLock: ({ wanted, locked }) => {
-        if (OUT && outsideLocked && wanted && !locked) outsideEscape()
+        if (OUT && outsideLocked && wanted && !locked) outsideEscape(true)
         outsideLocked = locked },
       onDoor: doorUI,
       onRecover: recoverUI,
