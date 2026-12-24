@@ -1,6 +1,6 @@
 // The hedges, fences, apple trees and sheds round the houses: where they stand (world/yards.js) and the meshes round the
 // camera (world/yardmesh.js).
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { planYard, edgeOf, yardGrid, THINGS } from '../src/world/yards.js'

@@ -1,9 +1,9 @@
 // The excavator's trips (vehicles.js roam's kit): Box Schakt's Skaanja tractor unit (tanker.js dragbil) in place of the
 // dump truck sent, towing the low-loader (lavett.js) with the excavator on it to a building site; the ramps go down for
 // it to drive off and back on; then fetched home the same way.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { test, expect, describe, beforeAll, afterAll } from 'bun:test'
-import { mainBoard, restoreMap } from './mainmap.js'
+import { mainBoard, restoreMap } from '../scripts/lib/mainmap.js'
 import { lavett, RAMP_DOWN, DECK_Y } from '../src/assets/vehicles/lavett.js'
 import { dragbil, hitch, KINGPIN } from '../src/assets/vehicles/tanker.js'
 

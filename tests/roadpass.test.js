@@ -1,10 +1,10 @@
 // Passing on an ordinary road (vehicles.js roadPass, the tours' pass in traffic.js): a car held up behind a much slower
 // one on a long straight stretch with no junction pulls out into the oncoming lane, indicating, passes and comes back
 // in; with something coming the other way it waits behind; and it never pulls out with a junction within the stretch
-// it needs. On the main map (tests/mainmap.js), on the straight part of Helsingforsvägen.
-import './canvas-stub.js'
+// it needs. On the main map (scripts/lib/mainmap.js), on the straight part of Helsingforsvägen.
+import '../scripts/lib/canvas-stub.js'
 import { test, expect, describe, beforeAll, afterAll } from 'bun:test'
-import { mainBoard, restoreMap } from './mainmap.js'
+import { mainBoard, restoreMap } from '../scripts/lib/mainmap.js'
 
 const ROAD = 'Helsingforsvägen', AT = 1420
 describe('passing on an ordinary road', () => {

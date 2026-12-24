@@ -1,9 +1,9 @@
 // What stands right outside the simhall's windows (issue #427): the outsides of the rooms themselves, the paving, tall grass
 // by the glass (the hedge is town.js's). Lit by the open sky alone, no baked light. The ground and the town beyond are town.js's.
 import * as THREE from 'three/webgpu'
-import { ROOMS, ROOM_IDS, PORTALS, ROTUNDA, UP, faceOf, portalsOf, sideOf } from '../../world/bathplan.js'
-import { rect } from '../../world/bathshapes.js'
-import { lotY } from '../../world/bathtown.js'
+import { ROOMS, ROOM_IDS, PORTALS, ROTUNDA, UP, faceOf, portalsOf, sideOf } from '../../world/bath/bathplan.js'
+import { rect } from '../../world/bath/bathshapes.js'
+import { lotY } from '../../world/bath/bathtown.js'
 import { rng } from '../../world/geo.js'
 import { drum, pipe } from '../home/pieces.js'
 import { Mesher, tuck, wall } from './kit.js'

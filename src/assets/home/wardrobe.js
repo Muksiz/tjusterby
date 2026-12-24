@@ -1,7 +1,7 @@
 // The player's wardrobe at home, in the garage: its
 // two doors opened on the clothes there. robe: what hangs there after a night at Näste's (docs/story-mode.md).
 import * as THREE from 'three/webgpu'
-import { HOME_LAYOUT } from '../../world/homeplan.js'
+import { HOME_LAYOUT } from '../../world/home/homeplan.js'
 import { bevel, drum, join, orb, piece, rod, slab, soft, turned } from './pieces.js'
 
 const OAK = 0xb98a56, OAK2 = 0xcfa26a, IN = 0x8a6238, BRASS = 0xb08d4f, HALF = Math.PI / 2

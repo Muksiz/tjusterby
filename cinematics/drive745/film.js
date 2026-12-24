@@ -1,6 +1,6 @@
-// The game's intro film (src/film/) for the renderer: README.md here. Its length follows
-// src/film/route.js introShots and BLACK (tests/film.test.js checks they still match).
-import { TITLE_TOTAL, titleFrame } from '../../src/film/titles.js'
+// The game's intro film (cinematics/drive745/film/) for the renderer: README.md here. Its length follows
+// cinematics/drive745/film/route.js introShots and BLACK (tests/film.test.js checks they still match).
+import { TITLE_TOTAL, titleFrame } from './film/titles.js'
 
 // (the drive, its last BLACK seconds black; then the title cards)
 export const DRIVE = 10.16

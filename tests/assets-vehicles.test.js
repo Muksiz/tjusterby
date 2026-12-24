@@ -1,6 +1,6 @@
 // The vehicle models (src/assets/vehicles/): every kind builds on its own, at its own size, facing +x on the ground,
 // with the lamps and parts the world drives; the world's MODELS are the same models sized for the board.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { describe, test, expect } from 'bun:test'
 import * as THREE from 'three'
 import { MODELS as ASSETS } from '../src/assets/vehicles/models.js'

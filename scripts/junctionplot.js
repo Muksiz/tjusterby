@@ -6,8 +6,8 @@
 //   bun scripts/junctionplot.js n242 [radius] [out.svg]   (a node id) or 1640,385 (a place)
 //   bun scripts/junctionplot.js --tight [radius limit]    (every junction, worst first, as a markdown table)
 import { writeFileSync } from 'fs'
-import { mainMap } from '../tests/mainmap.js'
-import { nameNodes } from '../src/debuglog.js'
+import { mainMap } from './lib/mainmap.js'
+import { nameNodes } from '../src/devtools/debuglog.js'
 import { plotSvg, tightCorners } from '../src/world/junctionplot.js'
 
 const { L } = mainMap(), N = L.net.N, shapes = L.net.shapes

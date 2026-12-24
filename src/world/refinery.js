@@ -117,7 +117,7 @@ export function levelRefinery(natural, plan = planRefinery()) {
 }
 
 // Hamnvägen ends at the refinery's gate: the network N's segment of it split just outside the gate (GATE.end) and the
-// part inside the fence taken out, before the network is read (world/index.js, tests/mainmap.js). Returns the ids
+// part inside the fence taken out, before the network is read (world/index.js, scripts/lib/mainmap.js). Returns the ids
 // taken out (none if the map has no such road).
 export function closeRefineryRoad(N) {
   const [ex, ez] = GATE.end

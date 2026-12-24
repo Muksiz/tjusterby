@@ -6,7 +6,7 @@
 // paved ones, Borgå's, and those changed by hand in the map editor stay. Writes public/map/main/lanes.json.
 // Run it again after a new map import; a second run on the same map changes nothing.
 import { readFileSync, writeFileSync } from 'node:fs'
-import { mainMap, mainTown } from '../tests/mainmap.js'
+import { mainMap, mainTown } from './lib/mainmap.js'
 import { laneList, laneIndex, KIND } from '../src/world/lanes.js'
 import { editLanes } from '../src/world/mapedit.js'
 import { nearestOn, pointAt, lenOf } from '../src/world/roadgraph.js'

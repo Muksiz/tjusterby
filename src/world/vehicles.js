@@ -9,7 +9,7 @@ import { fromRunway, SITES, KUNGS_MEET, SNIGEL_MEET, oldAt } from './land.js'
 import { traffic, BOX as JBOX } from './traffic.js'
 import { pointOn } from './ways.js'
 import { TYPES } from './roadgraph.js'
-import { MAP_CAP, STRESS_MAX } from '../caps.js'
+import { MAP_CAP, STRESS_MAX } from '../tycoon/caps.js'
 import { buildLights } from './lights.js'
 import { moverTakes, carTakes, oncomingMutual, ONCOMING, nextLight, linkClear, SHORT_LINK, bendWait } from './signal.js'
 import { TONE, OLD_SHARE, parkFade } from './beam.js'
@@ -351,7 +351,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
     }
     return true
   }
-  // (debug mode's log, src/debuglog.js: who gave up waiting and drove through (ghost), who took the way (boss); index.js
+  // (debug mode's log, src/devtools/debuglog.js: who gave up waiting and drove through (ghost), who took the way (boss); index.js
   // drains it)
   const dbgEvents = []
   let dbgOn = false
@@ -1094,7 +1094,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
         for (const it of items) {
           const v = it.v
           // how fast its clock may run: slower as it closes on something in its way, a red light or a place taken
-          // (rs: why it is held, for debug mode: the reason codes in src/debug.js)
+          // (rs: why it is held, for debug mode: the reason codes in src/devtools/debug.js)
           let f = 1, why = false, by = null, rs = null
           if (!it.moving) v.jNext = null
           if (it.moving && !still) {
@@ -1993,7 +1993,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
   // The commuters: a car for each staff bay of a car park (lot.staff, kept out of lot.free) and one more, each driving
   // in from home to work by day (TR.toLot, into a staff bay that is free), standing there WORK_T s and driving home
   // again, where it stays HOME_T s. Home is for now the nearest edge of the board (toLot's way out); once the map has
-  // yards, see docs/architecture.md ("Commuters and yards"). They don't set off at night (nightK), and are out at night
+  // yards, see docs/architecture/traffic.md. They don't set off at night (nightK), and are out at night
   // too (k 0), so a car parked at work stays there.
   const WORK_T = [240, 480], HOME_T = [40, 120]
   const rc = rng(103)
@@ -2498,7 +2498,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
       if (jf < free) { free = jf; by = cars.length; c.heldBy = null } // (waiting for the junction)
       c.root = atGate || c.lit
       c.by = by
-      // (why it is held, for debug mode: the reason codes in src/debug.js)
+      // (why it is held, for debug mode: the reason codes in src/devtools/debug.js)
       c.why = atGate ? 'blockade' : by === cars.length ? (c.lit ? 'light' : 'j:' + (c.jwhy ?? 'turn')) : by >= 0 ? 'car' : by === -2 ? 'mover' : null
       // parking (a tour into a car park, P.park): it stops in its bay and stands there T seconds (c.pt), then backs out
       const pk = c.P.park
@@ -3101,7 +3101,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
       boxGeo.attributes.position.needsUpdate = true; boxGeo.attributes.color.needsUpdate = true
     }
   }
-  // ---------- debug mode (src/debug.js; world index.js, debugview.js) ----------
+  // ---------- debug mode (src/devtools/debug.js; world index.js, debugview.js) ----------
   // what one vehicle is doing: one of the player's fleets (by its model) or a background car (by its stand-in in
   // index.js, userData.car). { kind, name, state, why, wt (s held), goal, roads (the roads ahead, in order), way: { P, s,
   // dir } (where it is on its path, for drawing the rest of it), ghost, boss }; null if it is not on the road

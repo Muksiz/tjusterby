@@ -2,9 +2,9 @@
 // followed by the camera keeps an even speed, with no step from one frame to the next where nothing holds it up (no
 // staircase at a new speed limit, no crawl where a road's lane meets a roundabout's ring), and the speed it shows
 // (userData.mv, the debug panel's km/h) reads true when the frames come unevenly. Run with `bun test`.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test, afterAll } from 'bun:test'
-import { mainBoard, restoreMap } from './mainmap.js'
+import { mainBoard, restoreMap } from '../scripts/lib/mainmap.js'
 import { KMH } from '../src/world/speeds.js'
 
 afterAll(restoreMap)

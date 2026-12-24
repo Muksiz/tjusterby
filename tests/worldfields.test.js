@@ -1,9 +1,9 @@
 // Headless tests on the main map for the tractors on their fields (vehicles.js tractorFleet, game.js fieldRows), the
 // tankers' ways in and out of Snigel (fleet.js, land.js SNIGEL_TANK), and the ground lying flush with the roundabouts
 // and Snigel's lot (roadland.js groundOf rings and pads). Run with `bun test`.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test, afterAll } from 'bun:test'
-import { mainMap, mainRoutes, mainBoard, restoreMap } from './mainmap.js'
+import { mainMap, mainRoutes, mainBoard, restoreMap } from '../scripts/lib/mainmap.js'
 import { ringsOf } from '../src/world/roadland.js'
 import { SITES, SNIGEL_TANK, snigelAt } from '../src/world/land.js'
 import { radiusAt } from '../src/world/corners.js'

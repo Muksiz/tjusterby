@@ -17,7 +17,7 @@
 //   Klar builds it, Backspace takes the last point off, Escape stops. The view still pans by dragging. A ramp the same
 //   way, from the motorway or to it.
 // - Vägtyp: a click on a road, or a small road, makes it the kind chosen.
-// - Märk: a click puts a mark, a drag draws one (the map check's, src/mapcheck.js): onMark(points).
+// - Märk: a click puts a mark, a drag draws one (the map check's, src/devtools/mapcheck.js): onMark(points).
 // A press on nothing to edit is left to the camera, so the map still pans and turns as usual.
 import * as THREE from 'three/webgpu'
 import { moveNode } from './junctiontune.js'

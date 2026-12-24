@@ -1,7 +1,7 @@
 // The man in the forest round Hindhår on the map (world/watcher.js, sighting.js): the forest's outline
 // moved over from the old board, and its trees as this map plants them (forest.js plantChunk), for him to sit in a gap
 // between. No DOM, no three.js.
-import { HINDHAR_FOREST } from '../data.js'
+import { HINDHAR_FOREST } from './data.js'
 import { inPoly } from './geo.js'
 import { CHUNK } from './lod.js'
 import { fromOld } from './scale.js'

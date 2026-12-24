@@ -1,8 +1,8 @@
-// Headless tests for the rules in src/game.js and the paper in src/paper.js: run with `bun test`.
+// Headless tests for the rules in src/tycoon/game.js and the paper in src/tycoon/paper.js: run with `bun test`.
 // An example to copy: import the module, set up a state with fresh(), act, and check the result.
 import { describe, expect, test } from 'bun:test'
-import { fresh, tick, click, buy, buildCost } from '../src/game.js'
-import { freshPaper, note, publish } from '../src/paper.js'
+import { fresh, tick, click, buy, buildCost } from '../src/tycoon/game.js'
+import { freshPaper, note, publish } from '../src/tycoon/paper.js'
 
 describe('game rules', () => {
   test('a new game starts with nothing', () => {

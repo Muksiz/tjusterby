@@ -3,7 +3,7 @@
 // light. They stand still: no beams, flames or steering. One that is away (story/cars.js) is hidden.
 import * as THREE from 'three/webgpu'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { HOME_LAYOUT } from '../../world/homeplan.js'
+import { HOME_LAYOUT } from '../../world/home/homeplan.js'
 import { playerCar } from '../vehicles/m5.js'
 import { contactShadows } from './finish.js'
 import { supraCar } from '../vehicles/supra.js'

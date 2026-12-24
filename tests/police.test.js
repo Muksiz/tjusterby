@@ -1,5 +1,5 @@
 // The police van (src/assets/vehicles/police.js): its light bar split out of the model, and its blue lamps flashing in turn
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { expect, test } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { policeVan, blueLights } from '../src/assets/vehicles/police.js'

@@ -3,11 +3,11 @@
 import { expect, test } from 'bun:test'
 import { existsSync, readFileSync } from 'node:fs'
 import { inflateSync } from 'node:zlib'
-import './canvas-stub.js'
-import { CABIN_COUNT } from '../src/world/cabinlight.js'
-import { BOUNDS, FIRES, HOUSE, JETTY, LAMPS, OPENINGS, ROOMS, SPAWN, STAIR, THINGS, WATER, YARD, boxOf, createEnv, floorAt, groundAt, lamp, roofAt, roomAt, stepWalk } from '../src/world/cabinplan.js'
-import { trunks } from '../src/world/cabinvista.js'
-import { unpackLight } from '../src/world/homelight.js'
+import '../scripts/lib/canvas-stub.js'
+import { CABIN_COUNT } from '../src/world/cabin/cabinlight.js'
+import { BOUNDS, FIRES, HOUSE, JETTY, LAMPS, OPENINGS, ROOMS, SPAWN, STAIR, THINGS, WATER, YARD, boxOf, createEnv, floorAt, groundAt, lamp, roofAt, roomAt, stepWalk } from '../src/world/cabin/cabinplan.js'
+import { trunks } from '../src/world/cabin/cabinvista.js'
+import { unpackLight } from '../src/world/home/homelight.js'
 
 const DT = 1 / 20
 // everywhere one gets to on foot from the car: a flood of steps a quarter of a metre apart, over floors of their own

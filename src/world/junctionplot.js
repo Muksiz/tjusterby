@@ -3,7 +3,7 @@
 // with the shoulder outside them, and the gaps in the edge lines across their mouths; ids on the segments and the nodes,
 // a grid every 10 units. A corner tighter than roadgeom.js TIGHT, or with a kink of over 30°, is drawn thick and
 // magenta. tightCorners lists every such corner on the map. For scripts/junctionplot.js and the junction editor
-// (src/junctionedit.js). No DOM, no three.js scene.
+// (src/devtools/junctionedit.js). No DOM, no three.js scene.
 import { segShape, bends, TIGHT } from './roadgeom.js'
 import { vergeWidth } from './roadsurface.js'
 

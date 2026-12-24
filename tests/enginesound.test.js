@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
-import { createEngineSound } from '../src/enginesound.js'
+import { createEngineSound } from '../src/audio/enginesound.js'
 import { createCar, KMH } from '../src/world/walk.js'
-import layout from '../src/m5bank.json'
+import layout from '../src/audio/m5bank.json'
 import { boxStep } from '../src/world/m5drive.js'
 
 const layers = [layout.idle, ...layout.power, ...layout.coast]

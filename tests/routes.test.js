@@ -1,8 +1,8 @@
 // The fleets' routes on the main map (fleet.js, buses.js, through infra.js routeKit): on the roads they keep to the
 // same lane as the cars, through the junctions too, and the bus station takes two buses at a time
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { test, expect, describe, beforeAll, afterAll } from 'bun:test'
-import { mainMap, mainRoutes, restoreMap } from './mainmap.js'
+import { mainMap, mainRoutes, restoreMap } from '../scripts/lib/mainmap.js'
 
 let R, paths
 beforeAll(() => {

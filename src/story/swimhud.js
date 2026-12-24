@@ -1,7 +1,7 @@
 // What Sista simmaren says over the picture (index.html #swim): the game of the room one is in, a question from the sauna, the
 // swim pass with a stamp for every game, and a colour laid over it all (steam, dark, the light one wakes to).
 import { GAMES } from './swimgames.js'
-import { ROOMS } from '../world/bathplan.js'
+import { ROOMS } from '../world/bath/bathplan.js'
 
 // cleared(): the ids of the games done; sfx(name)
 export function createSwimHud({ cleared, sfx, timers }) {

@@ -1,13 +1,13 @@
 // The trucks and buses on the motorway (src/world/motorway.js, ways.js planner's motorway, fleet.js streetWays and
 // turned): the ramps read from the streets, the ways over them on a small made-up map, the main map's routes, and the
 // vehicles driving there. Run with `bun test`.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { describe, test, expect, beforeAll, afterAll } from 'bun:test'
 import { motorwayOf, motorwayHops, hopPieces, LANE } from '../src/world/motorway.js'
 import { planner, byLimit } from '../src/world/ways.js'
 import { turned } from '../src/world/fleet.js'
 import { VEHICLE_MAX, HEAVY } from '../src/world/speeds.js'
-import { mainMap, mainRoutes, mainBoard, restoreMap } from './mainmap.js'
+import { mainMap, mainRoutes, mainBoard, restoreMap } from '../scripts/lib/mainmap.js'
 
 afterAll(restoreMap)
 

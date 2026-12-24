@@ -2,10 +2,10 @@
 // from every probe of cabinlight.js through the cabin's own geometry, one amount and direction for the open sky's light,
 // one for the lamps', and an amount for the fires'. Run again when walls, windows, lamps or big furniture move.
 //   bun scripts/cabinlight.js [rays a probe, 64]
-import '../tests/canvas-stub.js'
-import { LEAF, bakeProbes } from './probelight.js'
-import { CABIN_GRID, CABIN_SIZE } from '../src/world/cabinlight.js'
-import { FIRES, LAMPS, groundAt } from '../src/world/cabinplan.js'
+import './lib/canvas-stub.js'
+import { LEAF, bakeProbes } from './lib/probelight.js'
+import { CABIN_GRID, CABIN_SIZE } from '../src/world/cabin/cabinlight.js'
+import { FIRES, LAMPS, groundAt } from '../src/world/cabin/cabinplan.js'
 
 // ---------- the cabin as triangles for probelight.js ----------
 async function geometry() {

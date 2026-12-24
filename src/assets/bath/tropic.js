@@ -1,6 +1,6 @@
 // The simhall's green things (issue #427): palms in pots, the winter garden's beds, flowers that hang from its roof, ferns
 // among the stones. Built of cards cut from the painted sheet of leaves (greens.js), which sway in the air.
-import { ITEMS, ROOMS } from '../../world/bathplan.js'
+import { ITEMS, ROOMS } from '../../world/bath/bathplan.js'
 import { rng } from '../../world/geo.js'
 import { drum, piece, pipe, soft, turned } from '../home/pieces.js'
 import { Cards, banana, broad, bush, fern, grass, hang, palm, tree } from './greens.js'

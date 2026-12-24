@@ -8,7 +8,7 @@ import {
 import { nodeShape, segShape, shapesOf } from '../src/world/roadgeom.js'
 import { roadEnv, snapPoint } from '../src/world/roadtool.js'
 import { traffic } from '../src/world/traffic.js'
-import { mainMap, buildMain, openGround, restoreMap, S } from './mainmap.js'
+import { mainMap, buildMain, openGround, restoreMap, S } from '../scripts/lib/mainmap.js'
 
 afterAll(restoreMap)
 const M = mainMap(), L = M.L

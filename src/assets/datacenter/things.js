@@ -1,5 +1,5 @@
 // The data center's things made once and set down many times (dckit.js model, put). No three.js.
-import { TAU, paint } from '../../world/dckit.js'
+import { TAU, paint } from '../../world/datacenter/dckit.js'
 
 export const G = (c, k = 1, beat = 0) => paint(c, 'plain', { glow: k, beat })
 const BLACK = [0x14171a, 'plain'], STEEL = [0xaab0b4, 'steel'], DARK = [0x33393e, 'steel'], WHITE = [0xe8eaeb, 'plain']

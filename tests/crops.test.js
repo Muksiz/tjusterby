@@ -1,9 +1,9 @@
 // Headless tests for the tractors' own fields: which they are and when each plant is cut (world/cropplan.js), the
 // tractors that cut them (vehicles.js tractors) and the crops' meshes (world/crops.js). Run with `bun test`.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { afterAll, describe, expect, test } from 'bun:test'
 import * as THREE from 'three/webgpu'
-import { mainMap, mainBoard, restoreMap } from './mainmap.js'
+import { mainMap, mainBoard, restoreMap } from '../scripts/lib/mainmap.js'
 import { fieldsOf, fieldRows, rowPlan } from '../src/world/game.js'
 import { tendedFields, onTended, overlap, plantField, growth, paintField, CROPS, CUT_AHEAD, GROW } from '../src/world/cropplan.js'
 import { createCrops, roundOf, CROP_REACH } from '../src/world/crops.js'

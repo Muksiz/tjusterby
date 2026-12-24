@@ -1,10 +1,10 @@
 // Looking round the world for agents (scripts/look.js): the command line, places by name, the moves and the held camera.
 import { test, expect, describe } from 'bun:test'
-import { parseArgs, namedPlaces, findPlaces, coords, nextPose, roundPoses, worldPose } from '../scripts/lookplan.js'
-import { frameGate } from '../scripts/lookframes.js'
-import { SPOTS } from '../scripts/lookspots.js'
-import { HOME_BOUNDS } from '../src/world/homeplan.js'
-import { ROOMS, roomAt } from '../src/world/bathplan.js'
+import { parseArgs, namedPlaces, findPlaces, coords, nextPose, roundPoses, worldPose } from '../scripts/lib/lookplan.js'
+import { frameGate } from '../scripts/lib/lookframes.js'
+import { SPOTS } from '../scripts/lib/lookspots.js'
+import { HOME_BOUNDS } from '../src/world/home/homeplan.js'
+import { ROOMS, roomAt } from '../src/world/bath/bathplan.js'
 import { heldPose } from '../src/world/camera.js'
 import { rayGround, WALKER } from '../src/world/walk.js'
 

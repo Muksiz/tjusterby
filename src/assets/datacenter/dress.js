@@ -1,7 +1,7 @@
 // The small things of every room, set out along its walls, in the corners of its mazes and on its ceiling, where there is
 // room for them: nothing is put in a doorway, in another thing or where one could no longer get by. No three.js.
-import { dice } from '../../world/dckit.js'
-import { roomGrid } from '../../world/dcrooms.js'
+import { dice } from '../../world/datacenter/dckit.js'
+import { roomGrid } from '../../world/datacenter/dcrooms.js'
 import { ODD, OSIZE } from './odd.js'
 import { SIZE } from './props.js'
 

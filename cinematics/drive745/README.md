@@ -2,9 +2,9 @@
 
 Renders the film the game starts with (`src/story/intro.js`: the 745 sliding through the turn at Tjusterby's sign on a winter night) to
 the video the page plays, `public/intro/intro745.mp4`: the film's small map (`map/`, baked by `bun scripts/intromap.js`)
-built for capture (`src/film/world.js createFilmWorld` with `capture`: WebGL, one pixel a pixel, drawn one frame at a
-time), the picture from `src/film/scene.js` and the sound from `src/film/soundtrack.js`, rendered offline on the film's
-clock. The fades, the black and the two title cards (`src/film/titles.js titleFrame`) are all in the video.
+built for capture (`cinematics/drive745/film/world.js createFilmWorld` with `capture`: WebGL, one pixel a pixel, drawn one frame at a
+time), the picture from `cinematics/drive745/film/scene.js` and the sound from `cinematics/drive745/film/soundtrack.js`, rendered offline on the film's
+clock. The fades, the black and the two title cards (`cinematics/drive745/film/titles.js titleFrame`) are all in the video.
 
 To tweak the film, look at it with `bun run storyboard --film drive745` or `bun run preview-film --film drive745`. Then render it again, on a computer with a GPU:
 
@@ -21,5 +21,5 @@ quick; without one (`--gl swiftshader`) a frame takes several seconds.
 for checking shots.
 
 Each frame is drawn once the ground and the trees round the camera are all built (the world's `waiting`); the frames in
-between are updated but not drawn. `film.js` holds the film's length and shots, which follow `src/film/route.js`
+between are updated but not drawn. `film.js` holds the film's length and shots, which follow `cinematics/drive745/film/route.js`
 (`tests/film.test.js` checks they still match).

@@ -1,11 +1,11 @@
 // The airport's building site (issue #345): the ground under it flat once its earthworks start, its excavators clear of
 // where the runway, taxiway and apron go, and its dirt roads and digs gone, with the dump trucks, once the terminal stands.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { describe, test, expect } from 'bun:test'
 import * as THREE from 'three'
 import { flatPlot, plotD, FLAT, PLOT } from '../src/world/airport.js'
 import { fromRunway } from '../src/world/land.js'
-import { AIR } from '../src/data.js'
+import { AIR } from '../src/world/data.js'
 import { haulsShown, AIR_DONE } from '../src/world/infra.js'
 import { AIR_DIGGERS } from '../src/world/sites.js'
 import { BIG_SIZE } from '../src/world/vehicles.js'

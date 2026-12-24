@@ -1,5 +1,5 @@
 // The anglers' rowboats (assets/nature/rowboat.js): their shape, and that a followed boat is in the chip's order.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { expect, test } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { rowboat, LIVERIES } from '../src/assets/nature/rowboat.js'

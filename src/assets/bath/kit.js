@@ -4,9 +4,9 @@
 import * as THREE from 'three/webgpu'
 import { piece } from '../home/pieces.js'
 import { SURF } from '../home/surfaces.js'
-import { grow } from '../../world/bathshapes.js'
-import { LIGHT_ROOMS, probeAt } from '../../world/bathlight.js'
-import { ROOMS } from '../../world/bathplan.js'
+import { grow } from '../../world/bath/bathshapes.js'
+import { LIGHT_ROOMS, probeAt } from '../../world/bath/bathlight.js'
+import { ROOMS } from '../../world/bath/bathplan.js'
 import { FLOORS, TILE } from './surfaces.js'
 import { MURK } from './skins.js'
 

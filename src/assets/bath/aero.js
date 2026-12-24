@@ -2,7 +2,7 @@
 // summer sky, soap bubbles that hang in the air, tropical fish in columns of water, ribbons of colour through the room.
 import * as THREE from 'three/webgpu'
 import { positionViewDirection, normalView, normalWorld, positionWorld, cameraPosition, vec3, vec4, sin, uv, texture } from 'three/tsl'
-import { ROOMS } from '../../world/bathplan.js'
+import { ROOMS } from '../../world/bath/bathplan.js'
 import { rng } from '../../world/geo.js'
 import { bevel, cloth, drum, orb, pipe, soft, turned } from '../home/pieces.js'
 import { Mesher, probeCoords } from './kit.js'

@@ -1,20 +1,20 @@
 // The refinery's side missions (docs/story-mode.md, Side missions): their rules (story/side.js), whether everything they
 // ask for can be come to, and a whole evening of them played without drawing a thing (story/sideworld.js)
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { uniform } from 'three/tsl'
-import { BIRDS, BUMPS, DOCS_AT, DRUMS_AT, FAULTS, GORAN, LANE, LIFT, RACE, SAUNA, SAUNA_THINGS, VALVES, slideCurve } from '../src/world/oilside.js'
+import { BIRDS, BUMPS, DOCS_AT, DRUMS_AT, FAULTS, GORAN, LANE, LIFT, RACE, SAUNA, SAUNA_THINGS, VALVES, slideCurve } from '../src/world/oil/oilside.js'
 import { ARCHIVE_DONE, BIRD_SAYS, BOWLERS, DOCS, ENOUGH, FAULT_SAYS, NOTES, RIDERS, ROUNDS, TUNE, bookOf, bowlTable, clock, createBowling, createCup, createDrums, createRace, createSlide, freshSide, paceAt, raceTable, restoreSide, shows, turnValve } from '../src/story/side.js'
 import { createSideWorld } from '../src/story/sideworld.js'
 import { freshStory, restoreStory, tickStory } from '../src/story/state.js'
-import { BRIDGE, STORE, STORY_RACK } from '../src/world/oilstory.js'
-import { cultGround } from '../src/world/oilcult.js'
-import { hill, lift } from '../src/world/oilground.js'
-import { buildPlan, indoorsAt } from '../src/world/oilplan.js'
-import { createEnv } from '../src/world/oilwalk.js'
-import { createRides } from '../src/world/oildrive.js'
-import { reach } from '../src/world/oilreach.js'
+import { BRIDGE, STORE, STORY_RACK } from '../src/world/oil/oilstory.js'
+import { cultGround } from '../src/world/oil/oilcult.js'
+import { hill, lift } from '../src/world/oil/oilground.js'
+import { buildPlan, indoorsAt } from '../src/world/oil/oilplan.js'
+import { createEnv } from '../src/world/oil/oilwalk.js'
+import { createRides } from '../src/world/oil/oildrive.js'
+import { reach } from '../src/world/oil/oilreach.js'
 
 const { site } = buildPlan({ story: true }), env = createEnv(site, cultGround)
 const IDS = ['dok', 'hiss', 'goran', 'lapp', 'ventil', 'rutsch', 'bowla', 'cistern', 'hogtalare', 'katt', 'korg', 'affisch', 'loyly', 'bastu', 'vast', 'rapport'], ofSide = site.spots.filter(s => IDS.includes(s.id))

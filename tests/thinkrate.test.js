@@ -1,10 +1,10 @@
 // The background cars away from where the camera looks look round themselves THINK_HZ times a second (vehicles.js
 // setFocus, updateCars), and between their looks drive on no faster than lets them stop short of where they last saw
-// their way end. Stepped at 120 frames a second over the main map (tests/mainmap.js), a queue let go at a lit junction
+// their way end. Stepped at 120 frames a second over the main map (scripts/lib/mainmap.js), a queue let go at a lit junction
 // keeps its gaps and gets through as well as when every car looks every frame, and no more cars end up in each other.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { test, expect, describe, afterAll } from 'bun:test'
-import { mainBoard, restoreMap } from './mainmap.js'
+import { mainBoard, restoreMap } from '../scripts/lib/mainmap.js'
 
 const DT = 1 / 120, SECS = 18
 

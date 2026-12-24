@@ -1,6 +1,6 @@
 // The sheet of everything printed or shown on a screen in the data center (artlist.js), drawn at load.
 import * as THREE from 'three/webgpu'
-import { dice } from '../../world/dckit.js'
+import { dice } from '../../world/datacenter/dckit.js'
 import { ART_IDS, SHEET, artRect } from './artlist.js'
 
 const F = (g, px, weight = 600, fam = 'Rubik, sans-serif') => { g.font = `${weight} ${px}px ${fam}` }

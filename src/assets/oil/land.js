@@ -4,7 +4,7 @@
 // than a pixel or so (glows.js). The sea lies under it, with the lamps' long reflections.
 import * as THREE from 'three/webgpu'
 import { Discard, Fn, If, attribute, cameraPosition, exp, float, floor, fract, mix, normalize, positionGeometry, positionWorld, select, sin, smoothstep, texture, varying, vec2, vec3, vec4 } from 'three/tsl'
-import { BOX, GRID_N, S, SEA, CELL, gridX, gridZ, ground, inWild, inside, lift, pave, wildness, wooded, mapX, mapZ, X, Z, onRoad } from '../../world/oilplan.js'
+import { BOX, GRID_N, S, SEA, CELL, gridX, gridZ, ground, inWild, inside, lift, pave, wildness, wooded, mapX, mapZ, X, Z, onRoad } from '../../world/oil/oilplan.js'
 import { clamp, rng, smooth } from '../../world/geo.js'
 import { KIND, KINDS } from '../../world/paint.js'
 import { CHUNK } from '../../world/treechunks.js'

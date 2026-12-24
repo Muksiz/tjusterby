@@ -1,9 +1,9 @@
 // Snäckviken's snow globe (issue #222): where it stands on the real map, what keeps off it, and that everything inside
 // stays under the glass and clear of each other, the falling snow too.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { describe, test, expect, beforeAll, afterAll } from 'bun:test'
 import * as THREE from 'three/webgpu'
-import { mainMap, mainSea, restoreMap, S } from './mainmap.js'
+import { mainMap, mainSea, restoreMap, S } from '../scripts/lib/mainmap.js'
 import {
   GLOBE, GLOBE_AT, GLOBE_TOP, FLOOR_R, FLAKE_R, POND, MOOSE, HUNTERS, XMAS, LAAVU, FIRE, TRACKS,
   glassR, edgeR, groundIn, plantGlobe, globeKeepOut, flakeSeeds, flakeColumn, along, emberLight,

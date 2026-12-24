@@ -2,7 +2,7 @@
 // could throw away was put.
 import * as THREE from 'three/webgpu'
 import { rng } from '../../world/geo.js'
-import { HOUSE, boxOf, lamp, roofAt } from '../../world/cabinplan.js'
+import { HOUSE, boxOf, lamp, roofAt } from '../../world/cabin/cabinplan.js'
 import { bevel, cloth, drum, orb, pillow, pipe, ring, rod, slab, soft, turned } from '../home/pieces.js'
 import { fern } from '../home/greenery.js'
 import { BRASS, IRON, STEEL } from './architecture.js'

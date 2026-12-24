@@ -1,6 +1,6 @@
 // The building, machine and people models (src/assets/buildings/, machines/, people/): each builds on its own,
 // at the origin, standing on the ground.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { describe, test, expect } from 'bun:test'
 import * as THREE from 'three'
 import { dataCentre } from '../src/assets/buildings/dataCentre.js'

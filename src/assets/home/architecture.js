@@ -1,4 +1,4 @@
-// Detailed 1:1 metre A-frame house architecture for the player's starting home (world/homeworld.js):
+// Detailed 1:1 metre A-frame house architecture for the player's starting home (world/home/homeworld.js):
 // charcoal board-and-batten exterior, steep brown standing-seam roof with cut-out skylights, glazed gables, a boarded
 // ceiling on real rafters, loft, wide-plank floor, tiled bathroom and aspen sauna. The shell (roof and outside) and the
 // rooms are two meshes: the rooms are cut along the roof (pieces.js underRoof), so nothing in them shows outside.
@@ -7,7 +7,7 @@ import { materialOpacity, smoothstep, uv } from 'three/tsl'
 import { outdoorFinish, rainGlass } from './finish.js'
 import { createSurfaces } from './surfaces.js'
 import { bevel, drum, frame, join, orb, piece, pipe, ring, rod, ROOF_SLOPE, ROOF_THICK, roofUnder, slab, soft, spread, startPieces, underRoof } from './pieces.js'
-import { BARREL, HOME_LAYOUT } from '../../world/homeplan.js'
+import { BARREL, HOME_LAYOUT } from '../../world/home/homeplan.js'
 
 const CHARCOAL = 0x51575b, CHARCOAL_TRIM = 0x34393c
 const ROOF_BROWN = 0x6a4335

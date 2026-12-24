@@ -5,7 +5,7 @@ import { daylight } from '../world/sky.js'
 import { climateOf } from '../climate.js'
 import { NIGHT_T, stepTod } from '../world/daytime.js'
 import { bathDoor, bathEntryAt, bathExitPose } from '../world/bathentry.js'
-import { HOLE_ON_MAP as HOLE } from '../world/oilstory.js'
+import { HOLE_ON_MAP as HOLE } from '../world/oil/oilstory.js'
 import { PLAYER_HOME, homeEntryAt, homeLocalToWorld, playerHomeExitPose } from '../world/playerhome.js'
 
 export { HOLE }

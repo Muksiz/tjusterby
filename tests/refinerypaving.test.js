@@ -1,6 +1,6 @@
 // Headless tests for the refinery's ground (src/world/refinerygreen.js, refinerypaving.js): old asphalt only where the
 // plant needs it, green hills with trees between, the overgrown abandoned corner, the markings and the crumbling edge.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
 import { FENCE, ROADS, BUILDINGS, BUNDS, GATE, GUARD, PARKING, OLD, UNITS, TANKS, TERMINAL, footprints, inFence } from '../src/world/refineryplan.js'
 import { pavingSurface, pavingFringe, siteMarkings, groundTint, LIFT, FRINGE, ZEBRAS } from '../src/world/refinerypaving.js'
@@ -8,7 +8,7 @@ import { paveAt, hillAt, growFree, greenSite, oldBushes, inOld, roadRect, WILD }
 import { KIND } from '../src/world/paint.js'
 import { plantChunk } from '../src/world/forest.js'
 import { CHUNK } from '../src/world/lod.js'
-import { pictureKinds, mainMap, mainRoutes } from './mainmap.js'
+import { pictureKinds, mainMap, mainRoutes } from '../scripts/lib/mainmap.js'
 import { dSeg } from '../src/world/geo.js'
 
 const Y = 5, S = pavingSurface(ROADS, Y), marks = siteMarkings(ROADS)

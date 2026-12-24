@@ -2,10 +2,10 @@
 // land, Hamnvägen ending at its gate (no car drives in), no houses in or near it, the ground levelled under it, the
 // trees and the road tool kept off it, the entrance sign, and buildRefinery's day / night lifecycle with the gate's
 // barriers lifting and the terminal's arms coming down for the Näste trucks.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
 import * as THREE from 'three'
-import { mainMap, mainSea, mainTown, mainRoutes } from './mainmap.js'
+import { mainMap, mainSea, mainTown, mainRoutes } from '../scripts/lib/mainmap.js'
 import { houseGrid } from '../src/world/forest.js'
 import { streets } from '../src/world/roadgraph.js'
 import { planRefinery, levelRefinery, closeRefineryRoad, clipLanes, signAngle, REF_PAD, REF_BLEND } from '../src/world/refinery.js'

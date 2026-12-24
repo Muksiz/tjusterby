@@ -1,6 +1,6 @@
 // The smokers on the balconies at night (world/balconies.js): who has one, when they are out and how many, and that
 // they stand on a balcony.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { buildBalconySmokers, hasSmoker, balconyOf, POOL, NIGHT, SMOKER_SHARE } from '../src/world/balconies.js'

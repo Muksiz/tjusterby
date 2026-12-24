@@ -1,9 +1,9 @@
-// Luck in the rules (src/game.js luck): the random events draw from a bag per kind, so luck evens out over a game and
+// Luck in the rules (src/tycoon/game.js luck): the random events draw from a bag per kind, so luck evens out over a game and
 // one playthrough takes about as long as the next. Checked with seeded playthroughs of the simulated player
-// (scripts/simplayer.js, as `bun run sim`).
+// (scripts/lib/simplayer.js, as `bun run sim`).
 import { describe, expect, test, beforeEach, afterEach } from 'bun:test'
-import { fresh, luck, buy, jokeritStep, LUCK_N, JOK_TRIP, JOK_CRASH, HAX_BREAK } from '../src/game.js'
-import { play } from '../scripts/simplayer.js'
+import { fresh, luck, buy, jokeritStep, LUCK_N, JOK_TRIP, JOK_CRASH, HAX_BREAK } from '../src/tycoon/game.js'
+import { play } from '../scripts/lib/simplayer.js'
 
 // Math.random seeded (a Park–Miller generator), restored after each test
 let rnd

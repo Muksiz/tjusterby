@@ -1,5 +1,5 @@
 // Chimney smoke: only some houses, only in winter, only near the camera, and none from a house that has sunk.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { test, expect } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { buildChimneySmoke, hasFire, LIT_SHARE } from '../src/world/chimneys.js'

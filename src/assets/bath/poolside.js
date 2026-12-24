@@ -1,7 +1,7 @@
 // What stands by the pools of the simhall (issue #427), each in its own space (furniture.js furnish). The water a thing
 // belongs to lies towards -z.
 import * as THREE from 'three/webgpu'
-import { SLIDE_LINE } from '../../world/bathplan.js'
+import { SLIDE_LINE } from '../../world/bath/bathplan.js'
 import { rng } from '../../world/geo.js'
 import { ROOM_SKINS } from './skins.js'
 import { bevel, cloth, drum, orb, pipe, ring, rod, slab, smooth, soft, turned } from '../home/pieces.js'

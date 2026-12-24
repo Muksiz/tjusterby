@@ -1,6 +1,6 @@
 // The data center's third level, where it has begun to grow: the forest of cables, the field of glass fibre, the cooling
 // lake, the maze of pipes, the flooded culvert and the corridor that shrinks. No three.js.
-import { TAU, dice, paint, shell } from '../../world/dckit.js'
+import { TAU, dice, paint, shell } from '../../world/datacenter/dckit.js'
 import { cells, frames, layMaze } from './upper.js'
 import { G } from './things.js'
 

@@ -7,7 +7,7 @@ import { roadIndex } from '../scripts/worldmap/houses.js'
 import { fitSite, placeGame, gamePlaces, REACH } from '../scripts/worldmap/gamesites.js'
 import { useGamePlaces, fieldsOf, fieldRows, gameFootprints, PART_R } from '../src/world/game.js'
 import { SITES, DC_SPOTS, TJ, oldAt, OLD_AT } from '../src/world/land.js'
-import { AIR, KREPPELBY } from '../src/data.js'
+import { AIR, KREPPELBY } from '../src/world/data.js'
 
 describe('the old board on the new map', () => {
   test('the old board\'s origin is where its projection has it', () => {

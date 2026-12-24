@@ -1,15 +1,15 @@
 // The heaps of earth, gravel and snow, the dirt patches under them and the log piles (fleet.js placeDirt and pitLayout,
 // land.js SCHAKT_HEAPS, nature.js logPiles): none on a road, a small road, the railway, a house, water or each other's
 // site, and in Box Schakt's yard none through the fence, the crusher or a machine.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { test, expect, describe, beforeAll, afterAll } from 'bun:test'
-import { mainMap, mainRoutes, mainTown, restoreMap } from './mainmap.js'
+import { mainMap, mainRoutes, mainTown, restoreMap } from '../scripts/lib/mainmap.js'
 import { DC_SPOTS, TIPS, TIP_R, SNOW_PILES, GRAVEL_PITS, HAULS, tipEnd, haulEnd, SCHAKT_YARD, SCHAKT_HEAPS, SCHAKT_CRUSHER, SCHAKT_MACHINES, fromRunway } from '../src/world/land.js'
 import { pitLayout, pitPatch, RAIL_DIGS, RAIL_CLEAR } from '../src/world/fleet.js'
 import { dirtClear } from '../src/world/townplan.js'
 import { logPiles, logDir, LOG } from '../src/world/nature.js'
 import { rng } from '../src/world/geo.js'
-import { AIR } from '../src/data.js'
+import { AIR } from '../src/world/data.js'
 
 describe('on the map', () => {
   let M, L, houses, patches

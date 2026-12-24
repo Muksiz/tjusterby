@@ -1,10 +1,10 @@
-// The endings reached over all games, and what unlocks the secret film (src/endings.js)
+// The endings reached over all games, and what unlocks the secret film (src/tycoon/endings.js)
 import { describe, expect, test } from 'bun:test'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { fresh, project, exposeDue, albertStep, EXPOSE_JAIL, EXPOSE_GAP, tick, ALBERT_T, PROJECTS } from '../src/game.js'
-import { freshPaper, publish, SECRET, SECRET_NO } from '../src/paper.js'
-import { ENDINGS, SECRET_FILM, endingOf, readEndings, addEnding, allEndings } from '../src/endings.js'
+import { fresh, project, exposeDue, albertStep, EXPOSE_JAIL, EXPOSE_GAP, tick, ALBERT_T, PROJECTS } from '../src/tycoon/game.js'
+import { freshPaper, publish, SECRET, SECRET_NO } from '../src/tycoon/paper.js'
+import { ENDINGS, SECRET_FILM, endingOf, readEndings, addEnding, allEndings } from '../src/tycoon/endings.js'
 
 // a game brought to each ending by the rules themselves
 const won = () => {

@@ -2,7 +2,7 @@
 // lamps. Each is built where it stands (kit.js Builder); the small things on them are items.js.
 import * as THREE from 'three/webgpu'
 import { rng } from '../../world/geo.js'
-import { lamp, opening } from '../../world/cabinplan.js'
+import { lamp, opening } from '../../world/cabin/cabinplan.js'
 import { bevel, cloth, drum, orb, pillow, pipe, ring, rod, slab, soft, turned } from '../home/pieces.js'
 import { BRASS, IRON, WHITE } from './architecture.js'
 import { H, printed, put } from './items.js'

@@ -1,12 +1,12 @@
-// Draws Borgå round the simhall (world/bathtown.js says where it all is): the map's own models of its houses, the cathedral,
+// Draws Borgå round the simhall (world/bath/bathtown.js says where it all is): the map's own models of its houses, the cathedral,
 // the square and the bridges, made into one mesh a sixth of the horizon and one of their joinery, which only shows near by;
 // the refinery's far houses and woods behind them; the river; the streets painted from above into one picture that lies over
 // the land. The shadows are one picture too, drawn from above when the sun has moved. Everything stands in the hall's metres.
 import * as THREE from 'three/webgpu'
 import { Fn, attribute, cameraPosition, exp, max, mix, normalize, positionWorld, pow, smoothstep, texture, uniform, varying, vec2, vec3, vec4 } from 'three/tsl'
 import { HALL_TURN } from '../../world/bathentry.js'
-import { H0, MID, PARK, PER, RIVER, ROOM_BOXES, TORG, TRIM, bankShade, createTown, greenery, hOf, lawnGrass, lotD, lotY, occupied, streetLamps, streets, toHere, toMap, townGrid, townHouses, treetops, yOf } from '../../world/bathtown.js'
-import { ROOMS, ROOM_IDS, faceOf, portalsOf, sideOf } from '../../world/bathplan.js'
+import { H0, MID, PARK, PER, RIVER, ROOM_BOXES, TORG, TRIM, bankShade, createTown, greenery, hOf, lawnGrass, lotD, lotY, occupied, streetLamps, streets, toHere, toMap, townGrid, townHouses, treetops, yOf } from '../../world/bath/bathtown.js'
+import { ROOMS, ROOM_IDS, faceOf, portalsOf, sideOf } from '../../world/bath/bathplan.js'
 import { rng } from '../../world/geo.js'
 import { KINDS as LANES } from '../../world/lanes.js'
 import { PLANTERS } from '../../world/marketplan.js'

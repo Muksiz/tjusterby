@@ -1,10 +1,10 @@
 // Box Schakt's dump trucks in winter (speeds.js dumperGear/dumperLoad/dumperCap, vehicles.js roam): plough and salt
 // spreader fitted at the yard, snow from the building sites and sanding gravel from the yard, ploughing at 50 at most.
-// The fleet runs on the main map (tests/mainmap.js); sendHome puts a truck just short of the yard so a refit takes
+// The fleet runs on the main map (scripts/lib/mainmap.js); sendHome puts a truck just short of the yard so a refit takes
 // seconds of sim time, not a whole trip.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { test, expect, describe, beforeAll, afterAll } from 'bun:test'
-import { mainBoard, restoreMap } from './mainmap.js'
+import { mainBoard, restoreMap } from '../scripts/lib/mainmap.js'
 import { dumperGear, dumperLoad, dumperCap, PLOUGH_KMH, WINTER_CAP, SNOW_CAP } from '../src/world/speeds.js'
 import { roadSnowField, laneCells, LEFT } from '../src/world/roadsnow.js'
 

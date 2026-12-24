@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test'
 import { readFileSync, readdirSync, statSync } from 'fs'
 import { ANYWHERE, OWN, scenesTo } from '../src/entry.js'
 import { PLACES } from '../src/story/places.js'
-import { SCENES } from '../scripts/entryscenes.js'
+import { SCENES } from '../scripts/lib/entryscenes.js'
 
 const file = f => new URL(`../${f}`, import.meta.url)
 // (a seeded generator: mulberry32)

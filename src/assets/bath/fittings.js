@@ -1,9 +1,9 @@
-// The simhall's lamps (issue #427): the things world/bathlight.js LAMPS shine from. Their light in the rooms is baked;
+// The simhall's lamps (issue #427): the things world/bath/bathlight.js LAMPS shine from. Their light in the rooms is baked;
 // here they are made, and glow. One kind of lamp to a place: bowls in the great hall, globes in the aula, tubes, jellyfish.
 import * as THREE from 'three/webgpu'
-import { LAMPS } from '../../world/bathlight.js'
-import { POOLS, ROOMS } from '../../world/bathplan.js'
-import { nearestOn } from '../../world/bathshapes.js'
+import { LAMPS } from '../../world/bath/bathlight.js'
+import { POOLS, ROOMS } from '../../world/bath/bathplan.js'
+import { nearestOn } from '../../world/bath/bathshapes.js'
 import { bevel, cloth, drum, orb, piece, pipe, ring, rod, slab, turned } from '../home/pieces.js'
 
 const HALF = Math.PI / 2, BRASS = 0xc9a15c, CHROME = 0xd6dbde, WHITE = 0xf5f3ec

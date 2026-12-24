@@ -1,10 +1,10 @@
 // Box Schakt's dump trucks going for coffee (vehicles.js roam, reroute): when the break starts, or the drivers give up
 // for the day, a truck on its way out drives on to the end of its way and turns round there, and one on its way home
 // goes home first: none turns round in the middle of the road. They still get to their bays at Biltema. On the main
-// map (tests/mainmap.js), stepped at 10 a second.
-import './canvas-stub.js'
+// map (scripts/lib/mainmap.js), stepped at 10 a second.
+import '../scripts/lib/canvas-stub.js'
 import { test, expect, describe, beforeAll, afterAll } from 'bun:test'
-import { mainBoard, restoreMap } from './mainmap.js'
+import { mainBoard, restoreMap } from '../scripts/lib/mainmap.js'
 
 describe('the dump trucks\' coffee break', () => {
   let B, D, rnd

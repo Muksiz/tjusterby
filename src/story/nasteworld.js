@@ -1,14 +1,14 @@
 // Välkommen till familjen, as it is seen and walked: what moves in the refinery while the mission goes on there
-// (world/oilworld.js mission:): the warehouse's doors, the gate on the rack's stairs, the camera, and the piece of floor in
+// (world/oil/oilworld.js mission:): the warehouse's doors, the gate on the rack's stairs, the camera, and the piece of floor in
 // the control building that isn't always there (cultworld.js: what is under it). The rules are naste.js and cult.js, the
-// place is world/oilstory.js and oilcult.js. Loaded with the refinery, on the way there.
+// place is world/oil/oilstory.js and oilcult.js. Loaded with the refinery, on the way there.
 import * as THREE from 'three/webgpu'
 import { bufGeometry } from '../assets/oil/geometry.js'
-import { PAINT, createSite, paint } from '../world/oilkit.js'
-import { DOORWAY, HOLE_SPAWN, STORE, STORY_RACK, barred, inStore, rackStairs, shipShot } from '../world/oilstory.js'
-import { ground, lift } from '../world/oilground.js'
-import { HALL, KNEEL, PIT, UNDER } from '../world/oilcult.js'
-import { I } from '../world/oilfurniture.js'
+import { PAINT, createSite, paint } from '../world/oil/oilkit.js'
+import { DOORWAY, HOLE_SPAWN, STORE, STORY_RACK, barred, inStore, rackStairs, shipShot } from '../world/oil/oilstory.js'
+import { ground, lift } from '../world/oil/oilground.js'
+import { HALL, KNEEL, PIT, UNDER } from '../world/oil/oilcult.js'
+import { I } from '../world/oil/oilfurniture.js'
 import { createCult } from './cult.js'
 import { createSideWorld } from './sideworld.js'
 import { buildCult } from './cultworld.js'

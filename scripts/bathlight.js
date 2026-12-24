@@ -1,14 +1,14 @@
-// Bake the simhall's light into public/bath/light.bin (issue #427): paths traced from every probe of world/bathlight.js
+// Bake the simhall's light into public/bath/light.bin (issue #427): paths traced from every probe of world/bath/bathlight.js
 // through the halls as they are built, in colour: how much of the open sky's light comes there and from where, and of the
 // lamps'. Run again when walls, windows, lamps, pools or big furniture move.
 //   bun scripts/bathlight.js [rays a probe, 96]
-import '../tests/canvas-stub.js'
+import './lib/canvas-stub.js'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { deflateSync } from 'node:zlib'
-import { tracer, tree } from './lighttrace.js'
-import { LAMPS, LIGHT_BYTES, LIGHT_COUNT, LIGHT_ROOMS, LIGHT_TOP, packLight, probeIndex, probeSpot } from '../src/world/bathlight.js'
-import { ROOMS, ROOM_IDS, ROTUNDA, portalsOf, roomAt } from '../src/world/bathplan.js'
+import { tracer, tree } from './lib/lighttrace.js'
+import { LAMPS, LIGHT_BYTES, LIGHT_COUNT, LIGHT_ROOMS, LIGHT_TOP, packLight, probeIndex, probeSpot } from '../src/world/bath/bathlight.js'
+import { ROOMS, ROOM_IDS, ROTUNDA, portalsOf, roomAt } from '../src/world/bath/bathplan.js'
 
 const N = 14 // sky: r g b, x y z amount; the same for the lamps
 async function geometry() {

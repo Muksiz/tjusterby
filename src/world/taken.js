@@ -1,4 +1,4 @@
-// The map check's text (src/mapcheck.js), once its edits are in the map editor's file (scripts/takeedits.js): the same
+// The map check's text (src/devtools/mapcheck.js), once its edits are in the map editor's file (scripts/takeedits.js): the same
 // edits still lie in the browser they were made in, and must not be made twice. taken.json holds a stamp of each text
 // taken in: how many edits of each kind it had, their sum, and its marks'. A browser whose edits begin with those drops
 // them, and keeps what was done since. No DOM.

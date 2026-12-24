@@ -1,8 +1,8 @@
-// What stands in the simhall (issue #427): each kind of thing in the plan's list (world/bathplan.js ITEMS) built in its own
+// What stands in the simhall (issue #427): each kind of thing in the plan's list (world/bath/bathplan.js ITEMS) built in its own
 // space, its front towards +z unless its function says otherwise. This file: the aula, the locker rooms, the showers and
 // the saunas; poolside.js has what stands by the pools.
 import * as THREE from 'three/webgpu'
-import { ITEMS, ROOMS } from '../../world/bathplan.js'
+import { ITEMS, ROOMS } from '../../world/bath/bathplan.js'
 import { rng } from '../../world/geo.js'
 import { Mesher } from './kit.js'
 import { bevel, cloth, drum, orb, pillow, pipe, pot, ring, rod, slab, soft, turned } from '../home/pieces.js'

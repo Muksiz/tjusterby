@@ -1,16 +1,16 @@
 // Sköldvik's refinery from the inside (oilplan.js, oilwalk.js, oiltrucks.js, oillight.js): the way in and out, that every
 // floor laid can be climbed to and nobody gets out, off the edge or aboard Eagle S, that the bridges join what they were
 // drawn between, that the houses' rooms and the forest's trail can be walked, that the woods stand where the map has them, and that Näste's trucks keep coming.
-import { SHEDS, shedAt, shedDoor, shedOf } from '../src/world/oilsheds.js'
-import './canvas-stub.js'
+import { SHEDS, shedAt, shedDoor, shedOf } from '../src/world/oil/oilsheds.js'
+import '../scripts/lib/canvas-stub.js'
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
-import { BOX, DECK, FLARE_AT, GATE_AT, HOUSES, LOTS, PARK, ROAD_RECTS, SEA, SHIP_AT, SPAWN, X, Z, buildPlan, fromHarbour, ground, houseRect, inWild, indoorsAt, inside, lift, mapX, mapZ, whereAt, wooded } from '../src/world/oilplan.js'
-import { BODY, createClimber, createEnv, grab, stepClimber } from '../src/world/oilwalk.js'
-import { LINKS, unitAt } from '../src/world/oillinks.js'
-import { LAAVU, TRAIL } from '../src/world/oilforest.js'
-import { reach } from '../src/world/oilreach.js'
-import { PARKED, createTrucks } from '../src/world/oiltrucks.js'
-import { LAMPS, lightSteps, reachOf } from '../src/world/oillight.js'
+import { BOX, DECK, FLARE_AT, GATE_AT, HOUSES, LOTS, PARK, ROAD_RECTS, SEA, SHIP_AT, SPAWN, X, Z, buildPlan, fromHarbour, ground, houseRect, inWild, indoorsAt, inside, lift, mapX, mapZ, whereAt, wooded } from '../src/world/oil/oilplan.js'
+import { BODY, createClimber, createEnv, grab, stepClimber } from '../src/world/oil/oilwalk.js'
+import { LINKS, unitAt } from '../src/world/oil/oillinks.js'
+import { LAAVU, TRAIL } from '../src/world/oil/oilforest.js'
+import { reach } from '../src/world/oil/oilreach.js'
+import { PARKED, createTrucks } from '../src/world/oil/oiltrucks.js'
+import { LAMPS, lightSteps, reachOf } from '../src/world/oil/oillight.js'
 import { oilDoor, oilEntryAt, oilExitPose } from '../src/world/oilentry.js'
 import { FLARES, GATE, STACKS, TANKS, UNITS } from '../src/world/refineryplan.js'
 

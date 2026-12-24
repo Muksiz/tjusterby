@@ -4,7 +4,7 @@ import { describe, expect, test, afterAll } from 'bun:test'
 import { KUNGS_LOT } from '../src/world/land.js'
 import { traffic } from '../src/world/traffic.js'
 import { rng } from '../src/world/geo.js'
-import { mainMap, restoreMap } from './mainmap.js'
+import { mainMap, restoreMap } from '../scripts/lib/mainmap.js'
 
 afterAll(restoreMap)
 const L = mainMap().L

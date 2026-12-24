@@ -1,6 +1,6 @@
 // The corridor of E18 between the main map and Lovisa (src/world/e18trip.js): it meets both boards, rides gently,
 // varies, and changes board in the middle without flipping back and forth.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { test, expect, describe, beforeAll } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { buildTrip, LEN, HALF, EXIT, ENTRY, OFFSET, BRIDGES, RIVER, DAM, HEAD, TAILWATER, KM, CLIFF_TOP, MIDDLE, TURN, WAIT_AT, sections, sectionAt, cliffAt, along, across, project, roadY, boardFor, inCorridor, onMain, onLovisa, roadSnowShare } from '../src/world/e18trip.js'

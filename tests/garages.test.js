@@ -1,6 +1,6 @@
 // Garages beside some of the bigger one-family houses (world/garages.js): which houses get one, where it may stand,
 // and its model.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { readFileSync } from 'node:fs'

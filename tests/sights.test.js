@@ -1,5 +1,5 @@
 // Borgå's sights (src/world/sights.js): their models.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
 import * as THREE from 'three'
 import { SIGHTS } from '../src/world/sights.js'

@@ -1,14 +1,14 @@
 // Näste's vans and bicycles at the refinery (oilstands.js, oildrive.js): that they all stand free, on level ground and out of
 // the tankers' way, can be come to and driven off, keep to where there is room, and are got out of again.
-import { SHEDS } from '../src/world/oilsheds.js'
-import './canvas-stub.js'
+import { SHEDS } from '../src/world/oil/oilsheds.js'
+import '../scripts/lib/canvas-stub.js'
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
-import { GATE_AT, ROAD_RECTS, buildPlan, ground, inWild, indoorsAt, inside, onRoad, pave } from '../src/world/oilplan.js'
-import { BODY, createEnv } from '../src/world/oilwalk.js'
-import { BIKES, RACKS, VANS } from '../src/world/oilstands.js'
-import { KINDS, createRides, outOf } from '../src/world/oildrive.js'
-import { reach } from '../src/world/oilreach.js'
-import { createTrucks } from '../src/world/oiltrucks.js'
+import { GATE_AT, ROAD_RECTS, buildPlan, ground, inWild, indoorsAt, inside, onRoad, pave } from '../src/world/oil/oilplan.js'
+import { BODY, createEnv } from '../src/world/oil/oilwalk.js'
+import { BIKES, RACKS, VANS } from '../src/world/oil/oilstands.js'
+import { KINDS, createRides, outOf } from '../src/world/oil/oildrive.js'
+import { reach } from '../src/world/oil/oilreach.js'
+import { createTrucks } from '../src/world/oil/oiltrucks.js'
 
 let plan, env
 beforeAll(() => { plan = buildPlan(); env = createEnv(plan.site, ground) })

@@ -1,6 +1,6 @@
 // The rare sighting in the Hindhår forest: when he is there (src/world/sighting.js) and his model
 // (src/assets/people/watcher.js); where he may sit on the main map is in worldtable.test.js. Run with `bun test`.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
 import * as THREE from 'three'
 import { rng } from '../src/world/geo.js'

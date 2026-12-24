@@ -3,7 +3,7 @@
 // the hockey rink, the swimming hall, bus stops, protesters, sausage parties, envelopes, golden bales.
 import * as THREE from 'three/webgpu'
 import { standardMat } from './material.js'
-import { AIR, KREPPELBY } from '../data.js'
+import { AIR, KREPPELBY } from './data.js'
 import { rng, clamp, smooth, lerp, dLine, BOARD } from './geo.js'
 import { TYPES } from './roadgraph.js'
 import { hamari } from '../assets/buildings/hamari.js'

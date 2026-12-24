@@ -10,7 +10,7 @@
 //   w: { say(text, who), sound(name, ...), note(i) (a tone, 0 the lowest), win(), ask(question, answers, then), note card(title,
 //        text), warp(at), lift(dy), ride(points, then), rnd(), kept (the game's own, saved), all (the mission's), fx }
 //   fx, what the game does to the world: { roll, eye (the eyes' height, 1 as usual), mist, dark, night, drift, pace, after, hour, winter }
-import { MAZE, SLIDE_LINE, SPIRAL, UP, poolAt } from '../world/bathplan.js'
+import { MAZE, SLIDE_LINE, SPIRAL, UP, poolAt } from '../world/bath/bathplan.js'
 
 const { PI, sin, cos, hypot, abs, min, max, atan2, floor } = Math
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, mix = (a, b, t) => a + (b - a) * t

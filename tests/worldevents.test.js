@@ -3,7 +3,7 @@
 import { test, expect, describe } from 'bun:test'
 import * as THREE from 'three'
 import { PLOT, plotD, onPlot, levelPlot, plotPoly } from '../src/world/airport.js'
-import { AIR } from '../src/data.js'
+import { AIR } from '../src/world/data.js'
 import { fromRunway } from '../src/world/land.js'
 import { buildFlood, rowingLoop, BOAT_DEEP } from '../src/world/flood.js'
 

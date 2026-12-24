@@ -1,5 +1,5 @@
 // The drawn surface along a strip of the map, for something that drives on what is drawn rather than on the road
-// network's lines (the intro film's car, src/film/): every upward-facing triangle of a group's meshes (the roads', with
+// network's lines (the intro film's car, cinematics/drive745/film/): every upward-facing triangle of a group's meshes (the roads', with
 // their verges and lots) near the strip, in a grid of cells, and the height of the surface at a point. Built once,
 // on demand, a slice at a time (a generator: it yields now and then, so it can be spread over frames), and not for
 // every frame of the game.

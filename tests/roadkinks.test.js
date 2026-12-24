@@ -1,10 +1,10 @@
 // Kinks too tight for a road's width eased, and the small roads that ended there led on to it (src/world/roadkinks.js).
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { test, expect, describe, afterAll } from 'bun:test'
 import { easeKinks, easeLine, followRoads, kinks } from '../src/world/roadkinks.js'
 import { nearestOn } from '../src/world/roadgraph.js'
 import { segShape } from '../src/world/roadgeom.js'
-import { mainMap, restoreMap } from './mainmap.js'
+import { mainMap, restoreMap } from '../scripts/lib/mainmap.js'
 
 // a line through corners, a point every 1.5 units, at height 2
 const line = (...C) => C.slice(1).flatMap(([x, z], k) => {

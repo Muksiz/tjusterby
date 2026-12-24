@@ -1,5 +1,5 @@
 // Which of the map's houses the game keeps, what it adds of its own, the ground the places take, and what ground is
-// open for the dump trucks' dirt (fleet.js placeDirt). index.js builds from these, and tests/mainmap.js checks the dirt
+// open for the dump trucks' dirt (fleet.js placeDirt). index.js builds from these, and scripts/lib/mainmap.js checks the dirt
 // against the same. No DOM or three.js.
 import { houseList } from './board.js'
 import { houseGrid } from './forest.js'
@@ -11,7 +11,7 @@ import { planGarages } from './garages.js'
 import { signAngle } from './refinery.js'
 import { globeKeepOut } from './globeplan.js'
 import { SITES, fromRunway } from './land.js'
-import { AIR } from '../data.js'
+import { AIR } from './data.js'
 import { homesteadHouse, homesteadHall, homesteadClear } from './homestead.js'
 import { playerHomeHouse, playerHomeClear } from './playerhome.js'
 import { SIGHTS, sightCells } from './sights.js'

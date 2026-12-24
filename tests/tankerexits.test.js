@@ -1,9 +1,9 @@
 // Kullo åkeri's tankers that are not for Snigel each have a destination of their own off the board (fleet.js
 // fleetRoutes exits): the first two by the street ends beside where the E18 leaves the board, the rest at other main
-// roads' ends, and each one's way home starts where its way out ended. Over the main map (tests/mainmap.js).
-import './canvas-stub.js'
+// roads' ends, and each one's way home starts where its way out ended. Over the main map (scripts/lib/mainmap.js).
+import '../scripts/lib/canvas-stub.js'
 import { test, expect, describe, beforeAll, afterAll } from 'bun:test'
-import { mainBoard, restoreMap } from './mainmap.js'
+import { mainBoard, restoreMap } from '../scripts/lib/mainmap.js'
 import { LANE } from '../src/world/motorway.js'
 
 describe('tanker exits', () => {

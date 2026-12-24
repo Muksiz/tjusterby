@@ -1,9 +1,9 @@
 // The simhall's shells (issue #427): floors, walls, ceilings, windows, the ways between the rooms, the pools and their
-// curbs, stairs, terraces and columns, all from the plan (world/bathplan.js) and clad as skins.js says.
+// curbs, stairs, terraces and columns, all from the plan (world/bath/bathplan.js) and clad as skins.js says.
 import * as THREE from 'three/webgpu'
-import { COLUMNS, DECKS, PORTALS, POOLS, ROOMS, ROTUNDA, SPIRAL, STAIRS, TOP, UP, faceOf, portalsOf, sideOf } from '../../world/bathplan.js'
-import { circle, grow, rect } from '../../world/bathshapes.js'
-import { LAMPS } from '../../world/bathlight.js'
+import { COLUMNS, DECKS, PORTALS, POOLS, ROOMS, ROTUNDA, SPIRAL, STAIRS, TOP, UP, faceOf, portalsOf, sideOf } from '../../world/bath/bathplan.js'
+import { circle, grow, rect } from '../../world/bath/bathshapes.js'
+import { LAMPS } from '../../world/bath/bathlight.js'
 import { bevel, drum, pipe, ring, rod, slab } from '../home/pieces.js'
 import { archCuts, archTop, reveal, rim, triangulate, tuck, wall } from './kit.js'
 import { ROOM_SKINS, SKINS } from './skins.js'

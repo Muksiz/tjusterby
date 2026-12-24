@@ -1,14 +1,14 @@
 // Sista simmaren (docs/story-mode.md): the morning swim played from the entrance into the dream, and every room's game won
-// by a player who has nothing but the keys and the eyes, walking and swimming on the hall's own floors (world/bathplan.js).
+// by a player who has nothing but the keys and the eyes, walking and swimming on the hall's own floors (world/bath/bathplan.js).
 import { afterAll, describe, expect, test } from 'bun:test'
-import { BATHER, ROOMS, ROOM_IDS, SPAWN, SPIRAL, SPOTS, UP, createBathEnv, createBather, depthIn, POOL, floorAt, nearestSpot, roomAt, stepBather, wayOut } from '../src/world/bathplan.js'
+import { BATHER, ROOMS, ROOM_IDS, SPAWN, SPIRAL, SPOTS, UP, createBathEnv, createBather, depthIn, POOL, floorAt, nearestSpot, roomAt, stepBather, wayOut } from '../src/world/bath/bathplan.js'
 import { CLOCK, DRAINS, LEDGE, LENGTHS, SHUTTERS, createSwim, freshSwim, playerOf } from '../src/story/swim.js'
 import { CHOIR, COIL, COLD, POSTS, GAMES, HATCH, HOOPS, LANE_Z, NICHES, PRINTS, WRONG, gameOf } from '../src/story/swimgames.js'
 import { MISSIONS, freshStory, missionsOf, restoreStory } from '../src/story/state.js'
 import { START, createOuting } from '../src/story/drive.js'
 import { bathDoor, bathEntryAt } from '../src/world/bathentry.js'
 import { regionAt } from '../src/story/regions.js'
-import { mainMap, restoreMap } from './mainmap.js'
+import { mainMap, restoreMap } from '../scripts/lib/mainmap.js'
 import { mulberry } from './swimrnd.js'
 
 const LANE = -45.1875, env = createBathEnv(), DT = 1 / 30, { PI } = Math

@@ -1,4 +1,4 @@
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { expect, test } from 'bun:test'
 import { features, hand } from '../src/assets/people/features.js'
 import { person } from '../src/assets/people/person.js'

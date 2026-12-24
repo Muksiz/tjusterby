@@ -1,4 +1,4 @@
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { expect, test } from 'bun:test'
 import { completedRegions, freshStory, restoreStory } from '../src/story/state.js'
 import { tycoonOpen } from '../src/story/regions.js'

@@ -4,7 +4,7 @@ import { readFileSync } from 'fs'
 import { TYPES, TYPE_ORDER, cloneNet, streetNet, applyAction, replay, readActions, RoadError } from '../src/world/roadgraph.js'
 import { roadEnv } from '../src/world/roadtool.js'
 import { traffic } from '../src/world/traffic.js'
-import { mainMap, buildMain, openGround, restoreMap } from './mainmap.js'
+import { mainMap, buildMain, openGround, restoreMap } from '../scripts/lib/mainmap.js'
 
 afterAll(restoreMap)
 const M = mainMap(), L = M.L

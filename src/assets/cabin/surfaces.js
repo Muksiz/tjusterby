@@ -2,7 +2,7 @@
 // kind of texture array, so everything solid in the house is one material. pieces.js piece() takes these specs as they are.
 import { uniform, renderGroup } from 'three/tsl'
 import * as THREE from 'three/webgpu'
-import { CABIN_GRID, CABIN_SIZE } from '../../world/cabinlight.js'
+import { CABIN_GRID, CABIN_SIZE } from '../../world/cabin/cabinlight.js'
 import { PAINT, SURF, at, cellsAt, cloud, createSurfaces, fr, noise, paintSurfaces, step } from '../home/surfaces.js'
 
 const n = Object.keys(SURF).length

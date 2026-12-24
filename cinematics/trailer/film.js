@@ -74,7 +74,7 @@ export const ease = (x, a = 0, b = 1) => {
 }
 export const fade = (t) => {
   const { id, start, end } = at(t)
-  // (the card fades in and out over 0.65 s, src/film/titles.js titleFrame, and leaves a beat of black after it)
+  // (the card fades in and out over 0.65 s, cinematics/drive745/film/titles.js titleFrame, and leaves a beat of black after it)
   if (id === 'presents') return ease(Math.min(t - start, CARD_END - t), 0, 0.65)
   if (id === 'title') return ease(t - start, 0, 0.45) * ease(end - t, 0, 1.1)
   if (id === 'aurora') return ease(end - t, 0, 1.25)

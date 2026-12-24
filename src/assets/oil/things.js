@@ -1,7 +1,7 @@
 // Odds and ends of the refinery: the coolers' turning fans, a plain tanker for the ones far off, and the gate's arms.
 import * as THREE from 'three/webgpu'
 import { Fn, attribute, normalize, positionGeometry, varying, vec3, vec4, float } from 'three/tsl'
-import { PAINT as C, createSite } from '../../world/oilkit.js'
+import { PAINT as C, createSite } from '../../world/oil/oilkit.js'
 import { bufGeometry, many } from './geometry.js'
 import { turned } from './air.js'
 

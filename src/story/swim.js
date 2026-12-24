@@ -1,7 +1,7 @@
 // Sista simmaren (docs/story-mode.md): the second mission, an ordinary morning swim that stops being one. Its steps, the
 // dives from pool to pool, the swim in the air over the great hall, and which of the rooms' games (swimgames.js) are on.
-// No DOM, no three.js (tests/swim.test.js); swimworld.js draws it and puts it into world/bathworld.js.
-import { BATHER, PORTALS, ROOMS, WATER, floorAt, poolAt } from '../world/bathplan.js'
+// No DOM, no three.js (tests/swim.test.js); swimworld.js draws it and puts it into world/bath/bathworld.js.
+import { BATHER, PORTALS, ROOMS, WATER, floorAt, poolAt } from '../world/bath/bathplan.js'
 import { MORNING_T } from '../world/daytime.js'
 import { GAMES, clamp, gaze, near } from './swimgames.js'
 

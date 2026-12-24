@@ -1,11 +1,11 @@
 // A car off an entrance ramp on to the E18 (vehicles.js junction, J.merge; mergeClear): it waits short of the lane's end
 // for a car in the lane coming up to where it joins, and goes when the lane is clear, without the E18's traffic braking
-// for it. Built over the main map (tests/mainmap.js): one car on the entrance ramp at Kullo, one on Riksväg 7 D behind where the ramp
+// for it. Built over the main map (scripts/lib/mainmap.js): one car on the entrance ramp at Kullo, one on Riksväg 7 D behind where the ramp
 // joins, both at speed. The E18 bends there: a car 90 back in the lane is 7 off a straight line from the merge, and was
 // missed (the check follows its path now). A truck queued on the ramp behind the car is not E18 traffic either.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { test, expect, describe, beforeAll, afterAll } from 'bun:test'
-import { mainBoard, restoreMap } from './mainmap.js'
+import { mainBoard, restoreMap } from '../scripts/lib/mainmap.js'
 
 describe('E18 merge', () => {
   let B, rnd

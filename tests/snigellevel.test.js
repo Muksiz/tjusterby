@@ -1,8 +1,8 @@
 // Snigel (issue #316): the lot levelled at its roundabout's height, so Snigels infart runs level from the ring to the lot;
 // the price sign wholly on the lot's green island; its asphalt reaching right to the rectangle that clips the infart
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { describe, test, expect, beforeAll } from 'bun:test'
-import { buildMain } from './mainmap.js'
+import { buildMain } from '../scripts/lib/mainmap.js'
 import { SNIGEL_YARD, SNIGEL_TANK, ROAD_UP, snigelLevel } from '../src/world/land.js'
 import { SIGN, snigel } from '../src/world/sites.js'
 

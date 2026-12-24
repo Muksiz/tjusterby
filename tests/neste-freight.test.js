@@ -1,10 +1,10 @@
 // Neste's contracts on the map: as many trains run as freight as the contract lends (game.js busyTrains), each its own
 // Lok pulling the freight car with a pantograph and freight wagons (train.js freightKind)
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { describe, test, expect, beforeAll, afterAll } from 'bun:test'
-import { mainBoard, restoreMap } from './mainmap.js'
-import { fresh, busyTrains } from '../src/game.js'
-import { freightShown, MAP_CAP } from '../src/caps.js'
+import { mainBoard, restoreMap } from '../scripts/lib/mainmap.js'
+import { fresh, busyTrains } from '../src/tycoon/game.js'
+import { freightShown, MAP_CAP } from '../src/tycoon/caps.js'
 import { Path } from '../src/world/geo.js'
 
 describe("Neste's freight trains on the map", () => {
@@ -56,7 +56,7 @@ describe("Neste's freight trains on the map", () => {
     expect(freightShown(4, 10)).toBe(MAP_CAP.tag - 1); expect(freightShown(6, 10)).toBe(MAP_CAP.tag - 1)
     expect(freightShown(0, 5)).toBe(0)
     // (main.js tells the map just that: the old mapping showed 1 for any contract of 5 trains or fewer)
-    const src = await Bun.file(new URL('../src/main.js', import.meta.url)).text()
+    const src = await Bun.file(new URL('../src/tycoon/main.js', import.meta.url)).text()
     expect(src).toMatch(/freight: freightShown\(busyTrains\(S\), S\.own\.tag\)/)
   })
 })

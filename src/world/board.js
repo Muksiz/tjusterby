@@ -34,7 +34,7 @@ function inWorker(job) {
     w.postMessage(job)
   })
 }
-// (rect, base: the board's frame and where its files are, for a map that isn't one of MAPS, the intro film's strip of the main one: src/film/world.js)
+// (rect, base: the board's frame and where its files are, for a map that isn't one of MAPS, the intro film's strip of the main one: cinematics/drive745/film/world.js)
 export async function loadBoard(id, onFile, { breathe = null, rect = null, base = import.meta.env.BASE_URL + 'map/' + id + '/' } = {}) {
   const S = rect ?? MAPS[id]
   async function file(name) {

@@ -1,5 +1,5 @@
 // Scenery let go of (src/world/unload.js), and Lovisa built again after it has been (src/world/lovisa.js).
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { test, expect } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { held, freeSteps, dropMesh } from '../src/world/unload.js'

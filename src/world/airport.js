@@ -5,7 +5,7 @@
 // it, its streets taken off it (as the board's own roads through it are cut once the earthworks start), and kept
 // clear of houses. No DOM, no three.js.
 import { runwayLocal, fromRunway } from './land.js'
-import { AIR } from '../data.js'
+import { AIR } from './data.js'
 import { lerp, smooth } from './geo.js'
 
 // the plot in runway coordinates (u along the runway, v across it; as world/land.js levels it on the board)

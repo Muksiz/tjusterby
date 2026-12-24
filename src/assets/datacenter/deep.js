@@ -1,6 +1,6 @@
 // The data center's two lowest levels and what is under them: the cathedral of fans, the village it remembers, the hall that
 // isn't loaded, the hedges; the paperclips, the circuit board, the red corridor, the maze of glass; the white room. No three.js.
-import { TAU, dice, doorframe, paint, shell } from '../../world/dckit.js'
+import { TAU, dice, doorframe, paint, shell } from '../../world/datacenter/dckit.js'
 import { cells, frames, layMaze } from './upper.js'
 import { G, signpost } from './things.js'
 

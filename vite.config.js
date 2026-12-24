@@ -36,7 +36,7 @@ function assetEditor() {
   }
 }
 
-// The junction editor (src/junctionedit.js, on the dev server only): a junction's tuning written into
+// The junction editor (src/devtools/junctionedit.js, on the dev server only): a junction's tuning written into
 // src/world/junctiontune.json ({ board, key, tune }, tune null to take it out), kept sorted so a diff shows one line. The
 // file is not watched: the editor has already applied the tuning live, and a reload would lose the view
 const TUNES = resolve('src/world/junctiontune.json')
@@ -69,7 +69,7 @@ function junctionSaver() {
   }
 }
 
-// The map editor (src/junctionedit.js Vägar and Hus, on the dev server only): the whole table of map edits written into
+// The map editor (src/devtools/junctionedit.js Vägar and Hus, on the dev server only): the whole table of map edits written into
 // src/world/mapedits.json ({ board: { roads: [], houses: [] } }), checked: points as [x, z], one edit per line
 const MAP_EDITS = resolve('src/world/mapedits.json')
 function mapEditSaver() {

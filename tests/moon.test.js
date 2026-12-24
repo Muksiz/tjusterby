@@ -2,7 +2,7 @@ import { describe, test, expect } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { moonAt, sunAt, buildSky, MOON_LOW, MOON_RISE } from '../src/world/sky.js'
 import { DAY_T, NIGHT_T } from '../src/world/daytime.js'
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 
 describe('the moon\'s path', () => {
   test('rises in the east, stands highest in the south at midnight, sets in the west', () => {

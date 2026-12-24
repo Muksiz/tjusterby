@@ -6,7 +6,7 @@ import { planRocks, shoreStores, placeSigns, STORE } from '../src/world/props.js
 import { oldPorvooGeos, buildOldPorvooGroup, oldPorvooMats } from '../src/assets/buildings/oldporvoo.js'
 import { MAPS, fromOld } from '../src/world/scale.js'
 import { streets } from '../src/world/roadgraph.js'
-import { SIGNS } from '../src/data.js'
+import { SIGNS } from '../src/world/data.js'
 
 const ROOT = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')
 

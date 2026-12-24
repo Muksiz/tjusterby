@@ -4,12 +4,12 @@
 // don't, the climb is spread rather than piled into a kink. On the main map: the junctions' roads come in gently, their
 // asphalt lies flat enough, their kerb corners are wide enough for a truck (roadgeom.js CURB), and a truck's sides
 // stay on the asphalt through them.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { test, expect, describe, afterAll } from 'bun:test'
 import { levelJunctions, rampSeams, platformOf, FLAT, STEEP } from '../src/world/junctiongrade.js'
 import { nodeShape, nodeTriangles } from '../src/world/roadgeom.js'
 import { segsAt, fromNode, nearestOn, TYPES } from '../src/world/roadgraph.js'
-import { mainMap, mainRoutes, restoreMap } from './mainmap.js'
+import { mainMap, mainRoutes, restoreMap } from '../scripts/lib/mainmap.js'
 
 // a network: nodes { id: [x, z, y, kind] }, segs [id, a, b, pts [[x, z, y, row?]], type]
 const net = (nodes, segs) => ({
