@@ -22,7 +22,7 @@ import {
 import {
   HOME_LAYOUT, HOME_SPAWN, HOME_INTERACTABLES, DOG_ZONE,
   createHomeEnv, homeFloorAt, nearestHomeInteractable, stepHomeWalk, createHomeEdge,
-  createSwingState, stepSwing, createHammockState, stepHammock,
+  createSwingState, stepSwing, createHammockState, stepHammock, hammockSide, besideHammock,
   createDogState, stepDog, pushSwing, seatOf, homeCeilingAt, homeClockHour, spaOpen, spaSeat, BARREL,
 } from '../src/world/home/homeplan.js'
 import { vimpel } from '../src/assets/buildings/vimpel.js'
@@ -493,6 +493,18 @@ describe('detailed house interior & backyard simulation (homeplan.js)', () => {
   })
 
   describe('the hammock', () => {
+    test('one gets up on the side one looks towards, where there is free floor', () => {
+      const { x, z, ry } = HOME_LAYOUT.hammock, env = createHomeEnv()
+      for (const off of [0, 1.4, -1.4, 1.8, Math.PI, -1.8]) {
+        const yaw = ry + off, at = besideHammock(hammockSide(yaw)), me = { ...at, y: HOME_LAYOUT.house.floorY, yaw, pitch: 0 }
+        expect(-Math.sin(yaw) * (at.x - x) - Math.cos(yaw) * (at.z - z)).toBeGreaterThan(0)
+        // (a step on the spot: nothing pushes one aside)
+        stepHomeWalk(me, { f: 1, s: 0 }, 1e-5, env)
+        expect(Math.hypot(me.x - at.x, me.z - at.z)).toBeLessThan(.001)
+        expect(me.y).toBeCloseTo(HOME_LAYOUT.house.floorY, 3)
+      }
+    })
+
     // rocks for secs with press(hm, t) → the A/D held (-1, 0, 1); the angles it went through
     const rock = (press, { secs = 30, dt = 1 / 60, yaw = null, hm = Object.assign(createHammockState(), { seated: true }) } = {}) => {
       const angles = []
