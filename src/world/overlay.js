@@ -4,6 +4,7 @@ import { inViewZ } from './material.js'
 
 const _v = new THREE.Vector3()
 
+// L.dark(x, z): a part of the map not found yet: nothing is written there
 export function buildOverlay(root, L) {
   const layer = document.createElement('div')
   layer.className = 'ovl'
@@ -69,6 +70,7 @@ export function buildOverlay(root, L) {
       })
     },
     pop(pos, text, cls = '') {
+      if (L.dark?.(pos.x, pos.z)) return
       const el = document.createElement('div')
       el.className = 'pop3 ' + cls
       el.textContent = text
@@ -97,7 +99,7 @@ export function buildOverlay(root, L) {
         _v.copy(l.pos).project(camera)
         const d = camPos.distanceTo(l.pos)
         const far = l.cls === 'v' || l.cls === 'part' ? 760 : l.cls === 'isl' ? 620 : l.cls === 'sea' ? 1500 : 4000
-        const show = inViewZ(_v.z, camera) && Math.abs(_v.x) < 1.1 && Math.abs(_v.y) < 1.1 && d < far
+        const show = inViewZ(_v.z, camera) && Math.abs(_v.x) < 1.1 && Math.abs(_v.y) < 1.1 && d < far && !L.dark?.(l.pos.x, l.pos.z)
         if (show !== l.shown) { l.el.style.display = show ? '' : 'none'; l.shown = show }
         if (!show) continue
         const x = (_v.x * .5 + .5) * w, y = (-_v.y * .5 + .5) * h

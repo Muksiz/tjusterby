@@ -1313,8 +1313,9 @@ export function buildSites(L, scene, rail, emit, vehicles) {
         flights.push({ m, a, b, t: 0, dur: 2.4, res })
       })
     },
-    spawnGolden() {
-      const r = Math.random, cand = L.fields.filter(f => f.x > BOARD.x0 + 120 && f.x < BOARD.x1 - 160 && f.z > BOARD.z0 + 60 && f.z < BOARD.z1 - 180)
+    // (free(x, z): whether it may lie there)
+    spawnGolden(free = () => true) {
+      const r = Math.random, cand = L.fields.filter(f => f.x > BOARD.x0 + 120 && f.x < BOARD.x1 - 160 && f.z > BOARD.z0 + 60 && f.z < BOARD.z1 - 180 && free(f.x, f.z))
       const f = cand[Math.floor(r() * cand.length)]
       const g = new THREE.Group()
       const bale = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 2.8, 4, 24).rotateX(Math.PI / 2), goldMat)

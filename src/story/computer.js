@@ -9,11 +9,11 @@ const TABS = ['post', 'map', 'bladet']
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
 const BUTTON = { new: 'Gå ut till bilen', begun: 'Gå ut till bilen', done: 'Åk dit igen' }
 
-// story: () => S; issues: () => Borgåbladet's editions, the newest first (bladet.js); hooks: go(mission), leave(), you() and onYou() (mapview.js), changed() (something was read), reduce, sfx(name)
-export function createComputer(root, { story, issues, go, leave, you, onYou, changed, sfx, reduce = false }) {
+// story: () => S; issues: () => Borgåbladet's editions, the newest first (bladet.js); hooks: go(mission), leave(), open() → the ids of the map's regions found, you() and onYou() (mapview.js), changed() (something was read), reduce, sfx(name)
+export function createComputer(root, { story, issues, open: found, go, leave, you, onYou, changed, sfx, reduce = false }) {
   const $ = s => root.querySelector(s), panes = { post: $('#post'), map: $('#map'), bladet: $('#bladet') }
   let tab = 'post', open = false, mail = null, closing = null
-  const map = createMapView($('#mapbox'), { pins: () => missionsOf(story()), open: () => story().open, onPin: id => card(id), you, onYou, reduce })
+  const map = createMapView($('#mapbox'), { pins: () => missionsOf(story()), open: found, onPin: id => card(id), you, onYou, reduce })
 
   // ---------- the post ----------
   function drawPost() {
@@ -22,7 +22,7 @@ export function createComputer(root, { story, issues, go, leave, you, onYou, cha
     const m = mail && mailOf(mail), at = $('#letter')
     if (!m) { at.innerHTML = '<p class="none">Välj ett mejl.</p>'; return }
     const q = m.mission && missionsOf(S).find(x => x.id === m.mission), shots = q ? photos(S) : ''
-    at.innerHTML = `<h2>${esc(m.subject)}</h2><p class="who"><b>${esc(m.from)}</b> <span>&lt;${esc(m.address)}&gt;</span></p>${m.body.map(p => `<p>${esc(p)}</p>`).join('')}${q ? `<div class="job"><p><b>${esc(q.title)}</b><span>${esc(q.place)}</span></p><button type="button" class="sec" data-find="${q.id}">Visa på kartan</button><button type="button" class="go" data-go="${q.id}">${BUTTON[q.state]}</button></div>` : ''}${shots}`
+    at.innerHTML = `<h2>${esc(m.subject)}</h2><p class="who"><b>${esc(m.from)}</b> <span>&lt;${esc(m.address)}&gt;</span></p>${m.body.map(p => `<p>${esc(p)}</p>`).join('')}${q ? `<div class="job"><p><b>${esc(q.title)}</b>${q.place ? `<span>${esc(q.place)}</span>` : ''}</p><button type="button" class="sec" data-find="${q.id}">Visa på kartan</button><button type="button" class="go" data-go="${q.id}">${BUTTON[q.state]}</button></div>` : ''}${shots}`
     at.scrollTop = 0
   }
   function photos(S) {
@@ -48,7 +48,7 @@ export function createComputer(root, { story, issues, go, leave, you, onYou, cha
     const q = missionsOf(story()).find(m => m.id === id), c = panes.map.querySelector('#mapcard')
     c.hidden = !q
     if (!q) return
-    c.innerHTML = `<b>${esc(q.title)}</b><span>${esc(q.place)}</span><p>${esc(MISSIONS[id].blurb)}</p><button type="button" class="go" data-go="${id}">${BUTTON[q.state]}</button>`
+    c.innerHTML = `<b>${esc(q.title)}</b>${q.place ? `<span>${esc(q.place)}</span>` : ''}<p>${esc(MISSIONS[id].blurb)}</p><button type="button" class="go" data-go="${id}">${BUTTON[q.state]}</button>`
     c.querySelector("button").hidden = !open
     map.look(q.at[0], q.at[1], Math.max(map.cam.to.s, 1.1))
   }
