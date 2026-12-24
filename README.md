@@ -69,7 +69,7 @@ tjusterby/
 │   │   ├── oil/                    # Sköldviks raffinaderi inifrån: ljus, himmel, omgivning och växter
 │   │   ├── lovisa/                 # Landmärken i Lovisa
 │   │   └── tabletop/               # Tärningar, spelpengar och reservhus
-│   ├── story/                      # Berättelsen (story.html): hemmets dator, kartan och uppdragen (docs/story-mode.md)
+│   ├── story/                      # Spelets sida (story.html): huset, hemmets dator, kartan och uppdragen (docs/story-mode.md)
 │   ├── editor/                     # Modellredigeraren (editor.html, bara på utvecklingsservern)
 │   ├── map/                        # Kartimportens format och mark (delas av skripten och spelet)
 │   └── world/                      # Världen: den verkliga trakten i ungefär 1:6 mot modellerna, i Three.js
