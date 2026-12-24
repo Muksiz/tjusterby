@@ -5,6 +5,9 @@
 // metres per map unit, as when walking and driving on the map
 export const HOME_SCALE = 1.35
 
+// The cars the player has, each with its place in the layout (one at a time for now)
+export const CARS = ['supra']
+
 // House & yard metric layout (1 unit = 1 metre)
 // +Z faces front (Tjusterbyvägen), -Z faces fenced backyard, +X is right (separate open garage), -X is left (skylights)
 export const HOME_LAYOUT = {
@@ -12,11 +15,13 @@ export const HOME_LAYOUT = {
   frontDeck: { x0: -4.8, x1: 4.8, z0: 5.8, z1: 7.6, y: 0.22 },
   backDeck: { x0: -4.8, x1: 4.8, z0: -8.2, z1: -5.8, y: 0.22 },
   fence: { x0: -13.0, x1: 13.0, z0: -23.0, z1: 9.6, gateX0: -2.6, gateX1: -0.4, driveX0: 5.4 },
-  garage: { x0: 6.4, x1: 12.0, z0: -1.2, z1: 6.0, h: 3.1, rise: 1.3 },
+  // (window: the one in its left slope, t from the eave, 0, to the ridge, 1)
+  garage: { x0: 6.4, x1: 12.0, z0: -1.2, z1: 6.0, h: 3.1, rise: 1.3, window: { t0: .3, t1: .76, z0: 1.55, z1: 4.45 } },
   greenhouse: { x0: -11.4, x1: -6.6, z0: -15.2, z1: -11.4, doorZ0: -13.9, doorZ1: -12.5 },
   swing: { x: 6.4, z: -12.8, ry: -0.35, pivotY: 2.38, chainL: 1.66, width: 2.25 },
   hammock: { x: -0.35, z: 0.55, ry: 0.42, pivotY: 2.05 },
-  bed: { x: 2.6, z: -4.5, w: 1.95, d: 2.15 },
+  bed: { x: 2.42, z: -4.5, w: 1.95, d: 2.15 },
+  nightstand: { x: 3.77, z: -5.36, w: .54, d: .36, h: .545 },
   painting: { x: 2.42, y: 2.13, z: -5.66, w: 1.66, h: 1.1 },
   sauna: { x0: -4.65, x1: -1.35, z0: -5.65, z1: -3.6, kiuas: { x: -4.05, z: -3.98 } },
   bathroom: { x0: -4.65, x1: -1.35, z0: -3.6, z1: -1.55 },
@@ -50,7 +55,8 @@ export const HOME_LAYOUT = {
   doors: { front: { x0: -2.25, x1: -.75, z: 5.69 }, sauna: { x0: -2.45, x1: -1.5, z: -3.6 } },
   screen: { x0: -4.55, x1: -3.24, z: -2.76 },
   window: { x0: .45, x1: 3.25, y0: .52, y1: 2.62 },
-  catalog: { x: 1.36, z: -5.27 },
+  // (the art catalogue on the nightstand, beside its lamp)
+  catalog: { x: 3.635, z: -5.33 },
   // The jacuzzi on its deck at the far end of the garden: the tub's middle, half its width, its rim and its water
   spa: { x0: -2.6, x1: 4.4, z0: -21.8, z1: -17.3, y: .18, tub: { x: .3, z: -19.7, half: 1.15, rim: .94, water: .82 } },
   bowl: { x: 1.83, z: -1.14 },
@@ -61,10 +67,10 @@ export const HOME_LAYOUT = {
   // (the wardrobe in the garage, against its right wall between the workbench and the winter tyres, its doors towards
   // the car's place; y: the slab it stands on)
   wardrobe: { x: 11.44, z: .84, w: 1.12, d: .56, h: 1.9, y: .07 },
-  // (the Supra in the garage, its nose towards the drive; w: across, d: along)
-  supra: { x: 9.15, y: .07, z: 3.15, w: 1.86, d: 4.36 },
-  // (and the BMW on the gravel, to the side so that the Supra gets out)
-  m5: { x: 6.85, y: 0, z: 9.35, w: 1.95, d: 5.08 },
+  // (the lawn mower along the garage's left wall, between the shelves and the opening)
+  mower: { x: 7.02, z: 4.98, w: .62, d: 1.5 },
+  // (the Supra on the gravel before the garage, its nose towards the road; w: across, d: along)
+  supra: { x: 9.15, y: .02, z: 8.95, w: 1.86, d: 4.36 },
   // (the button on the garage's right wall that brings the Supra back, by the opening)
   recall: { x: 11.72, y: 1.3, z: 5.45 },
   // (the firewood in its lean-to against the garage's left wall, and how far outside the fence one can walk before the map

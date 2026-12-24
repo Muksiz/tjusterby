@@ -121,6 +121,15 @@ export function rod(a, b, r, seg = 8, r2 = r) {
 }
 export const pipe = (pts, r, seg = 24, sides = 8) =>
   new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)), false, 'centripetal'), seg, r, sides)
+// Capitals drawn with rods, for a maker's name on metal: the strokes of each on a unit square, [x, y, x, y]
+const STROKES = {
+  A: [[0, 0, .5, 1], [1, 0, .5, 1], [.22, .38, .78, .38]], C: [[1, .85, .7, 1], [.7, 1, .3, 1], [.3, 1, 0, .7], [0, .7, 0, .3], [0, .3, .3, 0], [.3, 0, .7, 0], [.7, 0, 1, .15]],
+  E: [[0, 0, 0, 1], [0, 1, .9, 1], [0, .5, .75, .5], [0, 0, .9, 0]], H: [[0, 0, 0, 1], [1, 0, 1, 1], [0, .5, 1, .5]], I: [[.5, 0, .5, 1]], M: [[0, 0, 0, 1], [0, 1, .5, .35], [.5, .35, 1, 1], [1, 1, 1, 0]],
+  O: [[.3, 0, .7, 0], [.7, 0, 1, .3], [1, .3, 1, .7], [1, .7, .7, 1], [.7, 1, .3, 1], [.3, 1, 0, .7], [0, .7, 0, .3], [0, .3, .3, 0]], R: [[0, 0, 0, 1], [0, 1, .8, 1], [.8, 1, .8, .5], [.8, .5, 0, .5], [.35, .5, 1, 0]],
+  S: [[1, .85, .7, 1], [.7, 1, .25, 1], [.25, 1, 0, .75], [0, .75, .25, .52], [.25, .52, .75, .48], [.75, .48, 1, .25], [1, .25, .75, 0], [.75, 0, .3, 0], [.3, 0, 0, .15]], T: [[0, 1, 1, 1], [.5, 0, .5, 1]], V: [[0, 1, .5, 0], [1, 1, .5, 0]],
+}
+// on(n, x, y): where the point (x, y) of the n:th letter lies; r: half a stroke's width
+export const lettering = (text, on, r) => [...text].flatMap((ch, n) => STROKES[ch].map(([a, b, c, d]) => rod(on(n, a, b), on(n, c, d), r, 5)))
 // A stuffed cushion lying down: full in the middle, pinched at the seam, its corners drawn out a little
 export function pillow(w, d, h, seg = 10, sag = .12) {
   const pos = [], at = (i, j, s) => {

@@ -53,14 +53,13 @@ export function unpackLight(packed, count = LIGHT_COUNT) {
 export const HOME_LAMPS = [
   [-2.12, 2.42, 1.48, 1.5, .16], // the rattan pendant over the table
   [1.05, 1.86, 4.72, 1.3, .16], // the floor lamp
-  [1.4, 1.06, -5.36, .55, .1], [3.86, 1.06, -5.36, .55, .1], // the bedside lamps
+  [3.91, 1.06, -5.39, .55, .1], // the bedside lamp
   [2.42, 2.8, -5.42, .8, .2], // the painting's light
   [-3.55, 1.66, -1.9, .8, .2], // the bathroom's mirror
   [-.9, 3.85, 3.45, .7, .5], // the loft's string of lights
   [-1.58, 1.95, -6.1, .6, .08], [1.58, 1.95, -6.1, .6, .08], // the back door's lanterns
   [-2.62, 2.0, 6.1, .6, .08], [3.72, 2.0, 6.1, .6, .08], // the front door's
   [-3, 2.4, -8.1, .4, .3], [0, 2.35, -8.1, .4, .3], [3, 2.4, -8.1, .4, .3], [-7, 2.4, -7.95, .4, .3], [5.5, 2.4, -10.4, .4, .3], // festoon
-  [9.2, 2.82, 2.7, 2.1, .5], // the garage's tube
 ]
 export const HOME_FIRES = [
   [3.42, .82, .35, 1.5, .12], // the wood stove's window
