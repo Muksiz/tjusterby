@@ -199,8 +199,12 @@ function gable(shell, rooms, glass, zPos, front, leaf, leafGlass) {
     for (const x of [-2.27, -.73]) shell.push(piece(bevel(.11, 2.26, t + .1, .01), CHARCOAL_TRIM, { x, y: floorY, z: zPos }, 'wood'))
     shell.push(piece(bevel(1.68, .12, t + .1, .01), CHARCOAL_TRIM, { x: -1.5, y: 2.4, z: zPos }, 'wood'))
     shell.push(piece(bevel(1.44, .03, .3), 0x77736b, { x: -1.5, y: floorY - .008, z: zPos }, 'stone'))
+    // (the stops the leaf shuts against, outside it: nothing shows between it and the casing)
+    const stop = zPos - .11 + .045, deep = zPos + t / 2 + .04 - stop
+    for (const x of [-2.19, -.81]) shell.push(piece(slab(.08, 2.2, deep), CHARCOAL_TRIM, { x, y: floorY, z: stop + deep / 2 }, 'wood'))
+    shell.push(piece(slab(1.4, .07, deep), CHARCOAL_TRIM, { x: -1.5, y: 2.35, z: stop + deep / 2 }, 'wood'))
     const leafX = -2.17, z = zPos - .8
-    leaf.push(piece(bevel(.052, 2.14, 1.38, .006), 0x4b3527, { x: leafX, y: floorY + .02, z }, 'wood', { grain: 'y' }))
+    leaf.push(piece(bevel(.052, 2.15, 1.405, .006), 0x4b3527, { x: leafX, y: floorY + .02, z: z + .0125 }, 'wood', { grain: 'y' }))
     for (const s of [-1, 1]) {
       for (let i = 0; i < 6; i++) if (i !== 4) leaf.push(piece(bevel(.014, 2.0, .19, .005), 0x54392a, { x: leafX + s * .03, y: floorY + .09, z: z - .57 + i * .222 }, 'wood'))
       leaf.push(piece(rod([leafX + s * .035, floorY + 1.04, z - .6], [leafX + s * .08, floorY + 1.04, z - .6], .011), 0xc9ced1, {}, 'brushed'))

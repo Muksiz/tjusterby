@@ -57,6 +57,8 @@ export const HOME_LAYOUT = {
   benches: [{ z0: -4.81, z1: -4.34, top: .71 }, { z0: -5.56, z1: -4.81, top: 1.17 }],
   // The doorways that can be shut, and the glass screen of the shower
   doors: { front: { x0: -2.25, x1: -.75, z: 5.69 }, sauna: { x0: -2.45, x1: -1.5, z: -3.6 } },
+  // (the double doors to the back deck, always open)
+  backDoor: { x0: -1.15, x1: 1.15 },
   screen: { x0: -4.55, x1: -3.24, z: -2.76 },
   window: { x0: .45, x1: 3.25, y0: .52, y1: 2.62 },
   // (the art catalogue on the nightstand, beside its lamp)
