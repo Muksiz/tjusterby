@@ -112,11 +112,11 @@ describe('when it plays', () => {
 describe('the pages', () => {
   test('the game\'s page has the film alone in front, with no button, and only the line about its sound, hidden until it is needed', () => {
     const box = read('index.html').match(/<div id="intro">(.*?)<\/div>/s)[1]
-    expect(box).toMatch(/^<video [^>]*><\/video><p id=\"introsound\" hidden>Klicka på videon för ljud<\/p>$/); expect(box).not.toMatch(/controls|title=/)
+    expect(box).toMatch(/^<video [^>]*><\/video><p id="introsound" hidden>Klicka på videon för ljud<\/p>$/); expect(box).not.toMatch(/controls|title=/)
     // (the film is rendered for production, not kept in git: named in the page it would stop the build)
     expect(box).not.toMatch(/src=/)
     expect(read('src/story/intro.js')).toContain(`'${film.ship.replace('public/', '')}'`)
-    expect(read('index.html')).not.toMatch(/Hoppa över|för ljud/)
+    expect(read('index.html')).not.toMatch(/Hoppa över/)
   })
   // (the scripts in the pages' heads that send one on: where they go for an address, or null)
   const goes = (page, start, search, framed = false) => {
