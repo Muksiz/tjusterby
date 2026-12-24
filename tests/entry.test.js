@@ -29,10 +29,10 @@ describe('the pictures', () => {
   })
   test('each is 1920 x 1080, as the films are', () => {
     for (const s of all) {
-      // (a lossy WebP: its size is in the VP8 frame header, 14 bits each)
+      // (as Chromium writes WebP: its size less one is in the VP8X header, three bytes each)
       const b = readFileSync(file(`public/entry/${s}.webp`))
-      expect(b.toString('latin1', 12, 16)).toBe('VP8 ')
-      expect([b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff]).toEqual([1920, 1080])
+      expect(b.toString('latin1', 12, 16)).toBe('VP8X')
+      expect([b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1]).toEqual([1920, 1080])
     }
   })
   test('the game starts with them too, before three.js is there', () => {
