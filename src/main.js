@@ -1237,6 +1237,10 @@ $('#rreset').addEventListener('click', () => {
 // always on, in or out of developer mode (the map counts it once a second: world/index.js api.fps)
 setInterval(() => {
   if (!world?.fps || CHECK_PAGE) return
+  // (out on the map in the story: its page shows it)
+  if (OUT) { outside?.tellParent({ fps: world.fps }); return }
+  // (on the story's computer: as the story's settings say)
+  if (STORY && prefs.storyFps === 'off') { $('#fps').hidden = true; return }
   $('#fps').textContent = `${world.fps} fps`
   $('#fps').hidden = false
 }, 500)
@@ -1806,11 +1810,13 @@ if (STORY) {
     const next = JSON.parse(e.newValue)
     if (next.vol?.master != null) prefs.vol.master = next.vol.master
     if (next.renderer) prefs.renderer = next.renderer
+    if (next.storyFps) prefs.storyFps = next.storyFps
     if (next.quality && next.quality !== prefs.quality) { prefs.quality = next.quality; world?.setQuality(prefs.quality) }
     if (!resting) setVols()
   })
   const rest = () => { if (world) world.paused = resting; if (resting) { setVolume({ master: 0 }); save() } else setVols() }
   addEventListener('message', e => {
+    if (e.origin === location.origin && e.source === parent && e.data?.story === 'escup') { world?.storyEscUp(); return }
     if (e.origin !== location.origin || e.source !== parent || !['pause', 'rest', 'wake'].includes(e.data?.story)) return
     // Rest keeps the business earning. Pause stops the simulation and its delayed events.
     const paused = e.data.story === 'pause'
@@ -1820,7 +1826,7 @@ if (STORY) {
       pauseAudio(paused)
     }
     resting = e.data.story !== 'wake'; rest()
-    if (OUT) world?.storyRest(resting)
+    if (OUT) world?.storyRest(resting, e.data.esc)
   })
   addEventListener('pagehide', save)
 }

@@ -68,13 +68,19 @@ export function restoreStory(kept) {
   const S = freshStory()
   if (!kept || typeof kept !== 'object' || kept.v !== S.v) return S
   const n = kept.missions?.naste, o = n && typeof n === 'object' ? n : {}, fresh = S.missions.naste
-  return {
+  return openRegions({
     ...S, t: +kept.t || 0, open: [...new Set(['vast', ...(Array.isArray(kept.open) ? kept.open : [])])],
     mails: Object.fromEntries(MAILS.filter(m => kept.mails?.[m.id]).map(m => [m.id, { read: !!kept.mails[m.id].read }])),
     tod: kept.tod > 0 && kept.tod < 1 ? kept.tod : S.tod,
     // (a story from before the mission was made anew keeps none of its steps)
     missions: { naste: STEPS.includes(o.step) ? { begun: !!o.begun, seen: !!o.seen, step: o.step, photos: { ...o.photos }, cult: STAGES.includes(o.cult) ? o.cult : null, end: ENDS.includes(o.end) ? o.end : null, done: !!o.done, told: !!o.told, side: restoreSide(o.side) } : fresh, simmaren: restoreSwim(kept.missions?.simmaren) },
-  }
+  })
+}
+
+// what the missions open of the map: with the first one done Sköldvik, and Borgå, where the way to the simhall is known
+export function openRegions(S) {
+  if (S.missions.naste.done) for (const id of ['skoldvik', 'borga']) if (!S.open.includes(id)) S.open.push(id)
+  return S
 }
 
 function restoreSwim(k) {
@@ -86,8 +92,7 @@ function restoreSwim(k) {
 // dt seconds at home: the mails that came meanwhile
 export function tickStory(S, dt) {
   S.t += dt
-  // (the way to the simhall is known once one is to go there)
-  if (MISSIONS.simmaren.when(S) && !S.open.includes('borga')) S.open.push('borga')
+  openRegions(S)
   const came = MAILS.filter(m => !S.mails[m.id] && m.when(S))
   for (const m of came) S.mails[m.id] = { read: false }
   return came
@@ -98,6 +103,12 @@ export const unread = S => inbox(S).filter(m => !S.mails[m.id].read).length
 export function readMail(S, id) { if (!S.mails[id] || S.mails[id].read) return false; S.mails[id].read = true; return true }
 // the missions given so far: { id, state: 'new' | 'begun' | 'done', ... }
 export const missionsOf = S => [...Object.keys(MISSIONS).filter(id => MISSIONS[id].when?.(S)), ...inbox(S).filter(m => m.mission).map(m => m.mission)].map(id => ({ id, ...MISSIONS[id], state: S.missions[id].done ? 'done' : S.missions[id].begun ? 'begun' : 'new' }))
+
+// the journal in the pause menu, which is what drives the story: a section for each mission told of, with what there is to do in it.
+// (only the first one so far)
+export function journalOf(S) {
+  return S.mails.naste ? [{ id: 'naste', title: MISSIONS.naste.title, items: [{ text: 'Öppna e-posten', done: S.mails.naste.read }] }] : []
+}
 
 // The embedded Tycoon has its own save and ending history. Keep standalone saves and preferences.
 export function eraseStory(storage, dev) {

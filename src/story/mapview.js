@@ -17,7 +17,7 @@ export function createMapView(box, { pins, onPin, open, reduce = false }) {
   marks.className = 'marks'; box.append(cv, marks)
   const size = { w: 1, h: 1 }, cam = createMapCam(RECT, size)
   let img = null, land = null, paths = null, dim = null, dirty = true, shown = false, raf = 0, last = 0, dpr = 1, fitted = false, loading = null
-  const say = document.createElement('p'); say.className = 'mapsay'; say.setAttribute('role', 'status'); say.textContent = 'Vecklar ut kartan…'; box.append(say)
+  const say = document.createElement('p'); say.className = 'mapsay'; say.setAttribute('role', 'status'); say.textContent = 'Laddar...'; box.append(say)
 
   function load() {
     return loading ??= (async () => {
@@ -34,7 +34,7 @@ export function createMapView(box, { pins, onPin, open, reduce = false }) {
       shade()
       say.hidden = true
       dirty = true; wake()
-    })().catch(err => { loading = null; console.error(err); say.textContent = 'Kartan kunde inte laddas. Öppna den igen för att försöka på nytt.' })
+    })().catch(err => { loading = null; console.error(err); say.textContent = 'Kartan kunde inte laddas.' })
   }
   // the unexplored, on a small canvas: stretched over the map its edges go soft
   function shade() {
@@ -51,7 +51,7 @@ export function createMapView(box, { pins, onPin, open, reduce = false }) {
 
   function draw() {
     const { x, z, s } = cam.at, px = s * dpr
-    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#1b5265'; ctx.fillRect(0, 0, cv.width, cv.height)
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = img ? '#1b5265' : '#000'; ctx.fillRect(0, 0, cv.width, cv.height)
     if (!img) return
     const ox = cv.width / 2 - (x - RECT.x0) * px, oz = cv.height / 2 - (z - RECT.z0) * px
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'medium'

@@ -29,7 +29,8 @@ import { PLACES } from './places.js'
 import { createSwimHud } from './swimhud.js'
 import { GAMES } from './swimgames.js'
 import { createPause } from './pause.js'
-import { SAVE, eraseStory, restoreStory, tickStory } from './state.js'
+import { createFps } from './fps.js'
+import { SAVE, eraseStory, journalOf, openRegions, restoreStory, tickStory } from './state.js'
 
 const $ = s => document.querySelector(s), params = new URLSearchParams(location.search), DEV = params.has('dev'), HELD = DEV && params.has('nobudget')
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -40,7 +41,8 @@ const KEY = SAVE + (DEV ? '-dev' : ''), S = restoreStory(read(KEY)), save = () =
 const PREFS = 'tjusterby-3d-prefs', prefs = read(PREFS) ?? {}
 const initialQuality = prefs.quality === 'low' ? 'low' : 'high'
 const initialRenderer = params.has('webgl') || prefs.renderer === 'webgl' ? 'webgl' : 'webgpu'
-let quality = initialQuality, engine = initialRenderer
+// (noGpu: neither the browser nor the computer can do WebGPU: it runs on WebGL 2 whatever is chosen, and the choice is kept)
+let quality = initialQuality, engine = initialRenderer, noGpu = false
 const artNow = () => homeArt((read(PREFS) ?? prefs).homeArt)
 function saveBedArt(bed) {
   const cur = read(PREFS) ?? { ...prefs }
@@ -110,7 +112,7 @@ const switcher = createPlaceSwitch(PLACES, {
     if (id === 'simmaren') return make({ ...common, skyMaps: skyMaps(), mission: await buildSwim(), onExit: leaveSwim })
     S.tod = NIGHT_T
     naste = createNaste(S.missions.naste, {
-      onStep(step) { goal(); save(); if (LINES[step]) line(LINES[step], 6) },
+      onStep(step) { openRegions(S); goal(); save(); if (LINES[step]) line(LINES[step], 6) },
       onPhoto(what) { goal(); save(); if (LINES[what]) line(LINES[what], 6) },
     })
     naste.begin(); save()
@@ -204,6 +206,7 @@ function leaveSwim() {
 function heardOutside(m) {
   if (switcher.id !== 'ute') return
   if (m.pause) return openPause()
+  if (m.fps !== undefined) return text(fpsBox, `${m.fps} fps`)
   if (m.film !== undefined) { film = m.film; $('#away').hidden = film; if (!film) line(['Du', 'Nu är det mörkt. De borde ha gått hem.'], 6) }
   if (m.tod !== undefined) { S.tod = m.tod; if (m.seen && !S.missions.naste.seen) { S.missions.naste.seen = true; save() } }
   if (m.goal !== undefined) out = m
@@ -237,11 +240,26 @@ $('#artdlg').addEventListener('change', e => {
 $('#artdlg').addEventListener('close', () => { if (switcher.id === 'home' && !pc.open && !busy) lock.want(true) })
 $('#artdlg').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.close() })
 
+// ---------- the frame rate ----------
+// in the corner unless the settings say no, but not in the films or the pause menu (story.css hides it there); out on
+// the map the frame tells it its own, and Tycoon on the computer shows one itself
+const fps = createFps(), fpsBox = $('#fps')
+let fpsLook = ''
+function countFrame(now, p) {
+  const out = p?.frame, tab = pc.open ? pc.tab : ''
+  const look = prefs.storyFps === 'off' || !p || busy || out && film || tab === 'game' || switcher.id === 'raffinaderi' && nasteWorld?.cult.kneeling ? 'off' : tab === 'post' ? 'over ink' : tab ? 'over' : 'on'
+  if (look !== fpsLook) { fpsLook = look; fpsBox.hidden = look === 'off'; fpsBox.className = `fps ${look}`; if (busy) fpsBox.textContent = '' }
+  if (look === 'off' || out || pause.open) { fps.reset(); return }
+  const v = fps.frame(now)
+  if (v !== null) text(fpsBox, `${v} fps`)
+}
+
 // ---------- a frame ----------
 function frame(now) {
   requestAnimationFrame(frame)
   const t0 = performance.now(), gone = Math.max(0, Math.min(1, (now - last) / 1000)), dt = Math.min(.1, gone); last = now
   const p = switcher.place
+  countFrame(now, p)
   // (behind the computer's window there is nothing to see: the room waits)
   if (!p || p.frame || pc.open || api.paused || pause.open) return
   clock += dt
@@ -274,7 +292,7 @@ setInterval(() => {
   timers.step(dt * 1000)
   if (switcher.id === 'home' && !document.hidden) {
     const came = tickStory(S, dt)
-    if (came.length) { save(); pc.arrived(came); switcher.place.refreshScreen?.(); if (S.t > 2) { sfx('mail'); if (!pc.open) line(['Datorn', 'Ett nytt mejl har kommit.']) } }
+    if (came.length) { save(); pc.arrived(); switcher.place.refreshScreen?.(); if (S.t > 2) sfx('mail') }
   }
   if (pc.open || p.frame) return
   const scape = p.hear?.(camera.position, sky)
@@ -285,7 +303,11 @@ document.addEventListener('visibilitychange', () => { tick = last = performance.
 
 // ---------- the pause menu ----------
 const pause = $('#pause')
-let frozenEffects = [], resizePending = false
+let frozenEffects = [], resizePending = false, pausedAt = -1e9
+// Esc held since (0: not): the frame out on the map must not take the mouse before it is up, and never saw it go down
+let escAt = 0
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.repeat) escAt = Date.now() }, true)
+document.addEventListener('keyup', e => { if (e.key === 'Escape') { escAt = 0; switcher.place?.escUp?.() } }, true)
 function openPause() {
   const { place } = switcher
   if (!place || busy || pc.open || pause.open || $('#artdlg').open || veil.classList.contains('on')) return
@@ -297,7 +319,8 @@ function openPause() {
   // Let the loading veil finish fading even if Esc arrives on the first playable frame.
   frozenEffects = [$('#black'), $('#flash')].flatMap(el => el.getAnimations()).filter(a => a.playState === 'running')
   for (const effect of frozenEffects) effect.pause()
-  menu.show()
+  pausedAt = performance.now()
+  menu.show(switcher.id)
 }
 function resume() {
   menu.close()
@@ -309,7 +332,7 @@ function resume() {
   setVolume({ master: level(prefs.vol?.master) })
   pauseAudio(false)
   const p = switcher.place
-  if (p.frame) { p.focus(); p.rest(false) }
+  if (p.frame) { p.focus(); p.rest(false, escAt) }
   else { el.focus(); lock.want(true) }
 }
 function escapeStory() {
@@ -345,14 +368,16 @@ addEventListener('contextmenu', e => { if (e.target === el) e.preventDefault() }
 // ---------- the start ----------
 const pc = createComputer($('#pc'), { story: () => S, go: startMission, leave: standUp, changed: save, sfx, dev: DEV, reduce })
 const menu = createPause(pause, {
-  pc, resume, escaping: () => lock.escaping,
-  settings: () => ({ quality, renderer: engine, master: prefs.vol?.master ?? 100, restart: quality !== initialQuality || engine !== initialRenderer }),
+  pc, journal: () => journalOf(S), resume, // (the frame's Esc handed on to this page: not a second one)
+  escaping: () => lock.escaping || switcher.place?.frame && performance.now() - pausedAt < 300,
+  settings: () => ({ quality, renderer: noGpu ? 'webgl' : engine, storyFps: prefs.storyFps === 'off' ? 'off' : 'on', noGpu, master: prefs.vol?.master ?? 100, restart: quality !== initialQuality || engine !== initialRenderer }),
   change(name, value) {
     const next = read(PREFS) ?? {}
     if (name === 'master') prefs.vol = next.vol = { sfx: 100, amb: 100, radio: 70, ...next.vol, master: value }
     else {
       next[name] = value
       if (name === 'quality') { quality = value; switcher.place.setQuality?.(value); resizePending = true }
+      else if (name === 'storyFps') prefs.storyFps = value
       else engine = value
     }
     try { localStorage.setItem(PREFS, JSON.stringify(next)); return true } catch { return false }
@@ -374,7 +399,11 @@ const menu = createPause(pause, {
 const api = { S, pc, switcher, keys, sky, THREE, hour: null, paused: false, noRender: false, go, sitDown, get camera() { return camera }, get renderer() { return renderer }, get frames() { return frames }, get naste() { return naste }, get swim() { return swim }, get budget() { return budget } }
 async function boot() {
   try {
-    ({ renderer } = await createWorldRenderer({ antialias: quality === 'high', forceWebGL: params.has('webgl') || prefs.renderer === 'webgl' }))
+    const made = await createWorldRenderer({ antialias: quality === 'high', forceWebGL: initialRenderer === 'webgl' })
+    renderer = made.renderer
+    if (initialRenderer === 'webgpu') noGpu = made.backend !== 'webgpu'
+    // (on WebGL 2 by choice: asked, so the menu doesn't offer what isn't there)
+    else Promise.resolve(navigator.gpu?.requestAdapter()).catch(() => null).then(a => { noGpu = !a })
   } catch (err) { console.error(err); $('#fail').hidden = false; return }
   renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05
   el = renderer.domElement; el.tabIndex = 0; el.setAttribute('aria-label', 'Spelet i första person'); $('#view').append(el)

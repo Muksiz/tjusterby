@@ -16,7 +16,9 @@ export function openOuting({ box, S, at, dev, progress, tell }) {
     }
     const place = {
       frame: true,
-      rest(on) { el.contentWindow?.postMessage({ story: on ? 'pause' : 'wake' }, location.origin) },
+      // (esc: when the Esc that ended the pause went down, while it is held; escUp: it came up on this page)
+      rest(on, esc = 0) { el.contentWindow?.postMessage({ story: on ? 'pause' : 'wake', esc }, location.origin) },
+      escUp() { el.contentWindow?.postMessage({ story: 'escup' }, location.origin) },
       focus() { el.focus(); el.contentWindow?.focus() },
       interact() {}, state: () => ({}),
       dispose() { clearTimeout(quiet); removeEventListener('message', hear); el.remove() },
