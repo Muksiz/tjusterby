@@ -11,7 +11,7 @@ import { homeClimate } from './homeclimate.js'
 import * as THREE from 'three/webgpu'
 import {
   CARS, HOME_LAYOUT, HOME_SPAWN, HOME_WALKER, createHomeEnv, nearestHomeInteractable,
-  stepHomeWalk, createHomeEdge, createSwingState, stepSwing, createHammockState, stepHammock,
+  stepHomeWalk, createHomeEdge, createSwingState, stepSwing, createHammockState, stepHammock, hammockRise, hammockSide, besideHammock, RISE_TIME,
   createDogState, stepDog, spaOpen, spaSeat, deskSeat, pushSwing, seatOf,
 } from './homeplan.js'
 import { buildHomeArchitecture } from '../../assets/home/architecture.js'
@@ -228,12 +228,23 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
     const [x0, y0] = at(screen.w / 2, screen.h / 2), [x1, y1] = at(-screen.w / 2, -screen.h / 2)
     return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }
   }
-  function standUp() {
+  // getting up out of the hammock: seconds on the way (-1: not), the side, how one looked when it began, the eyes now
+  const rise = { t: -1, side: 1, from: { yaw: 0, pitch: 0 }, now: { yaw: 0, pitch: 0, roll: 0, tilt: 1 } }
+  // now: at once, with nothing of the way up shown
+  function standUp(now = reduce) {
     if (!sitting) return false
     // (the eyes glide back first: update)
     if (sitting === 'computer') { if (glide.dir > 0) { glide.dir = -1; pushState(true) } return true }
     if (sitting === 'swing') swing.seated = false
-    if (sitting === 'hammock') hammock.seated = false
+    if (sitting === 'hammock') {
+      if (rise.t < 0) { rise.side = hammockSide(me.yaw); rise.from.yaw = rise.now.yaw = me.yaw; rise.from.pitch = rise.now.pitch = me.pitch }
+      // (update takes it from here)
+      if (!now) { if (rise.t < 0) { rise.t = 0; pushState(true) } return true }
+      hammock.seated = false; hammock.pull = 0
+      rise.t = -1
+      besideHammock(rise.side, me)
+      me.y = env.floorAt(me.x, me.z, me.y)
+    }
     sitting = null
     if (savedPos) { me.x = savedPos.x; me.z = savedPos.z; me.y = env.floorAt(me.x, me.z, savedPos.y); savedPos = null }
     pushState(true)
@@ -242,7 +253,6 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
 
   // into the hammock, on one's back, looking up at the roof
   function lieDown() {
-    savedPos = { x: me.x, z: me.z }
     sitting = 'hammock'
     hammock.seated = true
     hammock.vel = 0.25
@@ -345,7 +355,7 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
     lastHintKey = key
     onState?.({
       sitting,
-      prompt: sitting ? sitting === 'hammock' && rested >= REST ? UP : null : near ? Array.isArray(near.label) ? near.label[near.id === 'blinds' ? +!blinds : +on] : near.label : null,
+      prompt: sitting ? sitting === 'hammock' && rested >= REST && rise.t < 0 ? UP : null : near ? Array.isArray(near.label) ? near.label[near.id === 'blinds' ? +!blinds : +on] : near.label : null,
       promptId: sitting ? 'stand' : near ? near.id : null,
     })
   }
@@ -374,6 +384,12 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
 
     if (sitting === 'swing') {
       camera.position.set(swPose.eye.x, swPose.eye.y, swPose.eye.z)
+    } else if (sitting === 'hammock' && rise.t >= 0) {
+      const { yaw, pitch } = rise.now, p = hammockRise(hammock, rise.t += dt, rise.side, rise.from, hmPose.eye, rise.now)
+      camera.position.set(p.x, p.y, p.z)
+      // (turned by as much as the way up turns, so that one can look about meanwhile)
+      me.yaw += p.yaw - yaw; me.pitch = clamp(me.pitch + p.pitch - pitch, -PITCH_MAX, PITCH_MAX)
+      if (rise.t >= RISE_TIME) standUp(true)
     } else if (sitting === 'hammock') {
       camera.position.set(hmPose.eye.x, hmPose.eye.y, hmPose.eye.z)
     } else if (sitting === 'computer') {
@@ -394,10 +410,11 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
 
     backyard.swing.pivot.rotation.x = -swing.angle
 
-    euler.set(me.pitch, me.yaw, 0, 'YXZ')
+    const rising = sitting === 'hammock' && rise.t >= 0
+    euler.set(me.pitch, me.yaw, rising ? rise.now.roll : 0, 'YXZ')
     camera.quaternion.setFromEuler(euler)
     // (the head goes half the way round with the cloth, the eyes make up for the rest)
-    if (sitting === 'hammock') camera.quaternion.premultiply(tilt.setFromAxisAngle(ALONG, hmPose.angle * .5))
+    if (sitting === 'hammock') camera.quaternion.premultiply(tilt.setFromAxisAngle(ALONG, hmPose.angle * .5 * (rising ? rise.now.tilt : 1)))
     camera.near = 0.06
     camera.far = FAR
     camera.updateProjectionMatrix()
@@ -534,7 +551,7 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
     Object.assign(seat, { x: bed.x - .4, y: house.floorY + .78, z: bed.z - bed.d / 2 + .42 }); me.yaw = Math.PI; me.pitch = .75
   }
   if (start === 'hammock') {
-    // (getting up, one stands beside it)
+    // (where the walker is meanwhile: beside it)
     Object.assign(me, { x: HOME_LAYOUT.hammock.x - .75, z: HOME_LAYOUT.hammock.z + 1.35 })
     lieDown()
   }
@@ -548,7 +565,7 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
     setQuality(q) { quality = q; lastSun = null; if (renderer) renderer.shadowMap.enabled = true; sky.setQuality(q); shadowBase = q === 'low' ? 1024 : 2048; sizeShadow() },
     setBudget(b) { shadowEvery = b.shadowEvery; shadowScale = b.shadowSize < 4096 ? 0.5 : 1; sizeShadow() },
     interact,
-    standUp,
+    standUp: () => standUp(),
     get sitting() { return sitting },
     setArt: art => interior.setArt(art),
     // the computer's screen drawn again
@@ -556,7 +573,7 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
     // stand the walker somewhere, looking some way (pictures and debugging)
     // (y: how high the feet are, for the loft and the benches)
     look(x, z, yaw = me.yaw, pitch = me.pitch, y = 0) {
-      standUp()
+      standUp(true)
       Object.assign(me, { x, z, y: env.floorAt(x, z, y), yaw, pitch })
     },
     state: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, sitting, dog: { x: dog.x, z: dog.z, mode: dog.mode }, swingAngle: swing.angle, haze: thick.value }),

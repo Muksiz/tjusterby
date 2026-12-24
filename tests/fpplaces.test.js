@@ -223,6 +223,7 @@ describe('the house as a place (homeworld.js)', () => {
     expect(Math.hypot(camera.position.x - hammock.x, camera.position.z - hammock.z)).toBeLessThan(.6)
     expect(camera.getWorldDirection(new THREE.Vector3()).y).toBeGreaterThan(.7)
     place.standUp()
+    for (let i = 0; i < 200; i++) place.update(i * .016, .016, camera, { night, twilight, tod: .7, sun: dir, winterK: 0, weather: { mode: 'clear' } })
     const at = place.state()
     expect(at.sitting).toBe(null); expect(at.y).toBeCloseTo(house.floorY, 2)
     expect(Math.hypot(at.x - hammock.x, at.z - hammock.z)).toBeLessThan(1.85)
@@ -365,9 +366,41 @@ describe('the house as a place (homeworld.js)', () => {
       lie(.4)
       expect(states.at(-1)).toMatchObject({ sitting: 'hammock', prompt: 'Res dig ur hängmattan' })
       expect(place.interact()).toBe(true)
+      expect(states.at(-1).prompt).toBe(null)
+      lie(3.1)
       expect(place.sitting).toBe(null)
-      lie(.1)
     }
+    place.dispose()
+  })
+
+  test('getting up from the hammock is seen: the eyes go smoothly from the cloth to standing, and E or keys meanwhile change nothing', async () => {
+    const held = new Set(), { place } = await build({ start: 'hammock', keys: { held, fast: false } }), camera = new THREE.PerspectiveCamera(), { floorY } = HOME_LAYOUT.house
+    const step = () => place.update(0, 1 / 60, camera, { sun: [0, .84, .54] }), was = new THREE.Vector3(), turn = new THREE.Quaternion()
+    step()
+    expect(place.interact()).toBe(true)
+    held.add('fwd')
+    let secs = 0, low = Infinity
+    while (place.sitting && secs < 5) {
+      was.copy(camera.position); turn.copy(camera.quaternion)
+      if (secs > 1 && secs < 1.02) expect(place.interact()).toBe(true)
+      step(); secs += 1 / 60
+      expect(camera.position.distanceTo(was)).toBeLessThan(.04)
+      expect(camera.quaternion.angleTo(turn)).toBeLessThan(.06)
+      low = Math.min(low, camera.getWorldDirection(new THREE.Vector3()).y)
+    }
+    expect(secs).toBeGreaterThan(2); expect(secs).toBeLessThan(3.5)
+    expect(low).toBeLessThan(-.4) // (a look at the floor on the way)
+    held.clear(); was.copy(camera.position); step()
+    // (no jump as the walker takes over)
+    expect(camera.position.distanceTo(was)).toBeLessThan(.02)
+    expect(camera.position.y).toBeCloseTo(floorY + 1.62, 1)
+    place.dispose()
+  })
+
+  test('with reduced motion one stands beside the hammock at once', async () => {
+    const { place } = await build({ start: 'hammock', reduce: true })
+    expect(place.interact()).toBe(true)
+    expect(place.sitting).toBe(null)
     place.dispose()
   })
 
