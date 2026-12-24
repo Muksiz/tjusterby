@@ -2,8 +2,9 @@
 // the lawn mower, and the firewood and the climbers on its outside. Put into the garden's meshes by backyard.js; where it
 // stands and where the window is: HOME_LAYOUT.garage. The light that falls in through the window: architecture.js.
 import * as THREE from 'three/webgpu'
+import { bicycle } from './bicycle.js'
 import { blossomAt } from './greenery.js'
-import { bevel, cloth, drum, orb, piece, pillow, pipe, ring, rod, slab, soft, turned } from './pieces.js'
+import { bevel, cloth, drum, orb, piece, pipe, ring, rod, slab, soft, turned } from './pieces.js'
 import { HOME_LAYOUT } from '../../world/home/homeplan.js'
 import { garageSlope } from '../../world/home/homeclimate.js'
 
@@ -75,7 +76,7 @@ export function buildGarage(add, glass, leaves, blooms, r) {
   const { recall: b } = HOME_LAYOUT
   add(soft(.05, .2, .14, .012), GOLD, { x: b.x, y: b.y - .1, z: b.z }, 'plain', { rough: .4 }); add(drum(.036, .036, .018, 24).rotateZ(HALF), STEEL, { x: b.x - .032, y: b.y, z: b.z }, 'brushed'); add(drum(.028, .034, .03, 24).rotateZ(HALF), RED, { x: b.x - .052, y: b.y, z: b.z }, 'plain', { rough: .3 }); add(rod([b.x + .01, b.y + .1, b.z], [b.x + .01, g.h, b.z], .009, 8), STEEL, {}, 'brushed')
   // the bicycle against the wall
-  bicycle(add, g.x1 - .5, cz + 1.0, .07)
+  bicycle(add, HOME_LAYOUT.bicycle, .07)
   mower(add, HOME_LAYOUT.mower, .07)
   // birch logs in the lean-to, end on
   const fx = g.x0 - .3, fz = cz - .5
@@ -178,23 +179,7 @@ function ledBatten(add, glass, x, y, z) {
   add(rod([wall, y + .16, tie], [wall, 1.36, tie], .0045, 7), 0xe4e6e4, {}, 'plain', white); add(soft(.03, .085, .085, .006), 0xf1f2f0, { x: wall + .008, y: 1.28, z: tie }, 'plain', white); add(soft(.012, .05, .036, .003), 0xfafaf7, { x: wall - .01, y: 1.297, z: tie, rz: .08 }, 'plain', { rough: .25 })
 }
 
-// ---------- the bicycle and the mower ----------
-function bicycle(add, x, z, y0) {
-  // side on along z, leaning a little to the wall
-  const R = .33, front = z + .54, back = z - .5, hub = y0 + R + .02, crank = [x, hub - .05, z - .06], seat = [x + .055, hub + .5, z - .2], head = [x + .05, hub + .48, z + .37], teal = 0x2f7a68, tube = { rough: .25 }
-  const bar = (a, b, q, c = teal, surf = 'plain', o = tube) => add(rod(a, b, q, 10), c, {}, surf, o)
-  for (const wz of [front, back]) {
-    add(new THREE.TorusGeometry(R, .017, 10, 44).rotateY(HALF), 0x222427, { x: x + .01, y: hub, z: wz }, 'plain', { rough: .85 }); add(new THREE.TorusGeometry(R - .02, .008, 8, 44).rotateY(HALF), STEEL, { x: x + .01, y: hub, z: wz }, 'brushed'); bar([x - .04, hub, wz], [x + .06, hub, wz], .016, STEEL, 'brushed')
-    for (let i = 0; i < 28; i++) { const a = i * TAU / 28, b = a + (i % 2 ? .5 : -.5); add(rod([x + .01 + (i % 4 < 2 ? .025 : -.025), hub + Math.sin(b) * .018, wz + Math.cos(b) * .018], [x + .01, hub + Math.sin(a) * (R - .02), wz + Math.cos(a) * (R - .02)], .0011, 3), 0xd5dade, {}, 'brushed') }
-    add(pipe([.25, .8, 1.4, 2, 2.6].map(a => [x + .012, hub + Math.sin(a) * (R + .03), wz + Math.cos(a) * (R + .03)]), .012, 20, 6), teal, {}, 'plain', tube)
-  }
-  bar(crank, seat, .014); bar(crank, [head[0], head[1] - .1, head[2] + .02], .016); bar([seat[0], seat[1] - .06, seat[2] + .01], head, .014); for (const s of [-.035, .035]) { bar([x + s, hub, back], crank, .008); bar([x + s, hub, back], [seat[0], seat[1] - .05, seat[2]], .007); bar([x + s, hub, front], [head[0], head[1] - .12, head[2] + .03], .01) }
-  bar([head[0], head[1] - .12, head[2] + .03], [head[0], head[1] + .12, head[2] - .03], .017); bar(seat, [seat[0] + .01, seat[1] + .12, seat[2] - .03], .011, STEEL, 'brushed')
-  add(pillow(.15, .26, .06, 8), 0x5a3826, { x: seat[0] + .01, y: seat[1] + .11, z: seat[2] - .04 }, 'plain', { rough: .5 })
-  const hy = head[1] + .2, hz = head[2] - .05; bar([head[0], head[1] + .1, head[2] - .03], [head[0], hy, hz], .012, STEEL, 'brushed'); add(pipe([[head[0] - .27, hy + .05, hz - .16], [head[0] - .22, hy + .05, hz - .02], [head[0], hy, hz + .03], [head[0] + .12, hy + .05, hz - .02], [head[0] + .16, hy + .05, hz - .16]], .011, 26, 8), STEEL, {}, 'brushed'); for (const s of [-.27, .16]) add(rod([head[0] + s, hy + .05, hz - .16], [head[0] + s, hy + .048, hz - .28], .016, 10), 0x5a3826)
-  add(ring(.09, .006, 30, 6).rotateZ(HALF), STEEL, { x: x - .045, y: crank[1], z: crank[2] }, 'brushed'); bar([x - .06, crank[1], crank[2]], [x - .06, crank[1] - .15, crank[2] + .06], .008, STEEL, 'brushed'); add(soft(.09, .02, .06, .006), 0x222427, { x: x - .1, y: crank[1] - .165, z: crank[2] + .06 }); for (const s of [-1, 1]) bar([x - .045, crank[1] + s * .088, crank[2]], [x - .03, hub + s * .03, back], .0035, 0x55595c, 'brushed')
-  add(turned([[0, 0], [.13, 0], [.17, .2], [.16, .2], [.122, .01], [0, .01]], 22), 0xb58d58, { x: head[0] - .02, y: hy - .16, z: hz + .22, sz: .8 }, 'wicker'); add(new THREE.CylinderGeometry(.03, .035, .06, 14).rotateX(HALF), STEEL, { x: head[0], y: head[1] + .02, z: head[2] + .1 }, 'brushed')
-}
+// ---------- the mower ----------
 // A petrol mower, its nose towards +z: a pressed steel deck on four wheels, the engine with its cowl, starter and silencer,
 // the folding handle with its bail and cables, and the grass bag. place: HOME_LAYOUT.mower, the floor it takes up
 function mower(add, { x, z: middle, d }, y0) {

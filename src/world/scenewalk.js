@@ -14,6 +14,7 @@
 // It also keeps every walked object's caster layer in step with its castShadow: shadow casters are on CASTER_LAYER as
 // well as layer 0, and the sun's shadow camera sees only that layer, so three's shadow pass passes the rest (most of the
 // scene: terrain, roads, small props) by at a bit test instead of a frustum test and a place in its render list.
+// (inDark: taken off both by darkcull.js, as nothing of it is seen)
 // markCasters does the same for a whole subtree, hidden and frozen parts too (index.js, every 2 s and on a quality change).
 import { Object3D } from 'three/webgpu'
 
@@ -21,7 +22,7 @@ const BASE = Object3D.prototype.updateMatrixWorld
 export const CASTER_LAYER = 1
 const CAST = 1 << CASTER_LAYER
 function castLayer(o) {
-  const L = o.layers, m = o.castShadow ? L.mask | CAST : L.mask & ~CAST
+  const L = o.layers, m = o.castShadow && !o.inDark ? L.mask | CAST : L.mask & ~CAST
   if (m !== L.mask) L.mask = m
 }
 export function markCasters(root) { root.traverse(castLayer) }

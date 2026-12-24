@@ -1,5 +1,5 @@
 // The map on the player's computer: the board from above, drawn on a canvas only when something has changed. What isn't
-// found yet is black, but for the missions' dots (regions.js). Drag, wheel, pinch, the arrows and + and - move it (mapcam.js).
+// open yet is black, but for the missions' dots (regions.js). Drag, wheel, pinch, the arrows and + and - move it (mapcam.js).
 import { homeLocalToWorld } from '../world/playerhome.js'
 import { createMapCam } from './mapcam.js'
 import { RECT, darkness, explored } from './regions.js'
@@ -37,7 +37,7 @@ export function createMapView(box, { pins, onPin, open, you = () => null, onYou,
       dirty = true; wake()
     })().catch(err => { loading = null; console.error(err); say.textContent = 'Kartan kunde inte laddas.' })
   }
-  // what isn't found, a pixel for each square of it: stretched over the map
+  // what isn't open, a pixel for each square of it: stretched over the map
   function shade() {
     const now = open().join()
     if (now === dimOf) return

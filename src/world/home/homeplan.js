@@ -127,7 +127,7 @@ function carSolids(kind) {
 // major furniture, greenhouse walls (with open doorway), open garage walls (no front gate!), fence, and garden beds.
 // What has a top (metres over the ground, the house's floor at floorY) can be jumped up on.
 export function buildHomeSolids() {
-  const { house, fence, garage, greenhouse, swing, bed, nightstand, mower, sauna, bathroom, beds, trees, desk, wardrobe, woodpile, frontDeck, benches } = HOME_LAYOUT
+  const { house, fence, garage, greenhouse, swing, bed, nightstand, mower, sauna, bathroom, beds, trees, desk, wardrobe, woodpile, frontDeck, benches, railing, bicycle } = HOME_LAYOUT
   const list = [], F = house.floorY
   const rect = (x0, x1, z0, z1, top) => {
     const w = x1 - x0, d = z1 - z0
@@ -191,6 +191,8 @@ export function buildHomeSolids() {
   rect(wardrobe.x - wardrobe.d / 2, wardrobe.x + wardrobe.d / 2, wardrobe.z - wardrobe.w / 2, wardrobe.z + wardrobe.w / 2)
   rect(mower.x - mower.w / 2, mower.x + mower.w / 2, mower.z - mower.d / 2, mower.z + mower.d / 2)
 
+  rect(bicycle.x - .12, garage.x1 - .25, bicycle.z - bicycle.d / 2, bicycle.z + bicycle.d / 2)
+
   // the firewood against its outer wall, with room to get past between it and the house
   rect(woodpile.x0, woodpile.x1, woodpile.z0, woodpile.z1)
 
@@ -198,6 +200,8 @@ export function buildHomeSolids() {
   rect(-3.53, -2.67, -7.48, -6.62, F + .71)
   for (const x of DECK_CHAIRS) rect(x - .27, x + .27, -7.32, -6.78, F + .5)
   rect(1.2, 3.3, frontDeck.z0 + .49, frontDeck.z0 + .95, F + .47)
+  // the back deck's railing, open where the steps are
+  for (const [a, b] of railing.runs) rect(a - .05, b + .05, railing.z - .065, railing.z + .065, F + railing.h)
 
   // --- Walk-in greenhouse (open doorway on +X wall at z∈[-13.9, -12.5]) ---
   rect(greenhouse.x0, greenhouse.x1, greenhouse.z0, greenhouse.z0 + 0.18) // back

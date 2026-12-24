@@ -34,7 +34,9 @@ function makeFrustum(camera) {
 // (reach: without a rect, how far round the camera it grows)
 export function createForest(scene, opts) { return finish(forestSteps(scene, opts)) }
 // (the same a square at a time: slices.js)
-export function* forestSteps(scene, { yAt, plant, rect = null, low = false, worker = null, stream = null, reach = 1500 }) {
+export function* forestSteps(scene, { yAt, plant, rect = null, low = false, worker = null, stream = null, reach = 1500, unseen = null }) {
+  // (unseen(x0, z0, x1, z1): all black now, unseen.js. No detail there)
+  const lodAt = (ci, cj, ...o) => unseen?.(ci * CHUNK, cj * CHUNK, (ci + 1) * CHUNK, (cj + 1) * CHUNK) ? 2 : treeChunkLod(ci, cj, ...o)
   // (with stream, the frame's streaming time shared with the rest: world/stream.js; what a job is expected to take)
   const jobCost = createCost(1)
   let isLow = !!low
@@ -209,7 +211,7 @@ export function* forestSteps(scene, { yAt, plant, rect = null, low = false, work
     for (let dj = 0; dj < SUPER_CELLS; dj++) for (let di = 0; di < SUPER_CELLS; di++) {
       const ci = sc.si * SUPER_CELLS + di, cj = sc.sj * SUPER_CELLS + dj
       if (!inBounds(ci, cj)) continue
-      const want = treeChunkLod(ci, cj, target, dist, isLow)
+      const want = lodAt(ci, cj, target, dist, isLow)
       const ck = ci + ',' + cj
       const entry = geoCaches[want].get(ck)
       if (!entry) return false
@@ -280,7 +282,7 @@ export function* forestSteps(scene, { yAt, plant, rect = null, low = false, work
         for (let dj = 0; dj < SUPER_CELLS && !wantSplit; dj++) for (let di = 0; di < SUPER_CELLS; di++) {
           const ci = sc.si * SUPER_CELLS + di, cj = sc.sj * SUPER_CELLS + dj
           if (!inBounds(ci, cj)) continue
-          if (treeChunkLod(ci, cj, target, dist, isLow) < 2) { wantSplit = true; break }
+          if (lodAt(ci, cj, target, dist, isLow) < 2) { wantSplit = true; break }
         }
       }
       sc.wantSplit = wantSplit
@@ -296,7 +298,7 @@ export function* forestSteps(scene, { yAt, plant, rect = null, low = false, work
         for (let dj = 0; dj < SUPER_CELLS; dj++) for (let di = 0; di < SUPER_CELLS; di++) {
           const ci = sc.si * SUPER_CELLS + di, cj = sc.sj * SUPER_CELLS + dj
           if (!inBounds(ci, cj)) continue
-          const want = treeChunkLod(ci, cj, target, dist, isLow)
+          const want = lodAt(ci, cj, target, dist, isLow)
           const ck = ci + ',' + cj
           // Keep cached siblings recent until all children are ready to replace the distant mesh.
           if (touchGeo(want, ck)) continue
@@ -308,7 +310,7 @@ export function* forestSteps(scene, { yAt, plant, rect = null, low = false, work
         for (let dj = 0; dj < SUPER_CELLS; dj++) for (let di = 0; di < SUPER_CELLS; di++) {
           const ci = sc.si * SUPER_CELLS + di, cj = sc.sj * SUPER_CELLS + dj
           if (!inBounds(ci, cj)) continue
-          const want = treeChunkLod(ci, cj, target, dist, isLow)
+          const want = lodAt(ci, cj, target, dist, isLow)
           const ck = ci + ',' + cj
           const active = activeChunks.get(ck)
           const childDist = Math.hypot((ci + .5) * CHUNK - target.x, (cj + .5) * CHUNK - target.z)
@@ -419,6 +421,8 @@ export function* forestSteps(scene, { yAt, plant, rect = null, low = false, work
       last = null
       dirty = true
     },
+    // what is black has changed: all of it is looked at again
+    relook() { dirty = true },
     // target: the point looked at, dist: camera distance from it, camera: optional camera for frustum priority
     update(target, dist, camera = null) {
       const cut = (isLow ? LOD_THRESH.low : LOD_THRESH.high).dMax
@@ -459,7 +463,7 @@ export function* forestSteps(scene, { yAt, plant, rect = null, low = false, work
             continue
           }
           if (!sc.wantSplit) continue
-          const want = treeChunkLod(job.ci, job.cj, last, last.dist, isLow)
+          const want = lodAt(job.ci, job.cj, last, last.dist, isLow)
           if (want !== job.lod) continue
           const entry = buildChildGeo(job.ci, job.cj, want)
           built++
@@ -518,7 +522,7 @@ export function* forestSteps(scene, { yAt, plant, rect = null, low = false, work
           continue
         }
         if (!sc.wantSplit) { queue.shift(); continue }
-        const want = treeChunkLod(job.ci, job.cj, last, last.dist, isLow)
+        const want = lodAt(job.ci, job.cj, last, last.dist, isLow)
         if (want !== job.lod) { queue.shift(); continue }
         const ck = job.ci + ',' + job.cj
         const cached = touchGeo(want, ck)
@@ -565,7 +569,7 @@ export function* forestSteps(scene, { yAt, plant, rect = null, low = false, work
               }
               entry = geoCaches[want].get(ck)
             }
-            if (sc.wantSplit && last && treeChunkLod(job.ci, job.cj, last, last.dist, isLow) === want) {
+            if (sc.wantSplit && last && lodAt(job.ci, job.cj, last, last.dist, isLow) === want) {
               if (sc.split) applyChild(job.ci, job.cj, job.sk, want, entry, last)
               else trySplitSuper(sc, last, last.dist)
             }

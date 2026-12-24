@@ -1982,14 +1982,14 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
     const every = L.map.carEvery, perRoad = o => every ? Math.round(o.len / every / 2) * 2 : Math.ceil(Math.max(2, o.len / 200) / 2) * 2
     const road = Object.values(L.net.graph.roads).filter(o => o.kind !== 'e18').reduce((a, o) => a + perRoad(o), 0)
     const e18 = L.net.graph.roads.e18 || every && Object.values(L.net.graph.roads).some(o => o.kind === 'e18') ? 14 : 0
-    for (let i = 0; i < e18 + road; i++) cars.push({ kind: i < e18 ? 'e18' : 'road', vf: .9 + r() * .2, k: 0, v: 0, s: 0, P: null, fade: 0, on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, wait: 0, ghost: 0, ni: 0, mine: [], by: -1, lampAt: -1, hid: false, td: 0, slot: -1, think: true, tP: null, freeS: 1e9, ahead: null, abox: null })
+    for (let i = 0; i < e18 + road; i++) cars.push({ kind: i < e18 ? 'e18' : 'road', vf: .9 + r() * .2, k: 0, v: 0, s: 0, P: null, fade: 0, on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, wait: 0, ghost: 0, ni: 0, mine: [], by: -1, hid: false, td: 0, slot: -1, think: true, tP: null, freeS: 1e9, ahead: null, abox: null })
   }
   // The raggare (RAGG_KINDS, a car each, main board only): idle until a meetup (meetStep), when each drives in from an
   // edge of the board to Kungsporten by the shortest way (TR.toLot), cruising slowly (vf), parks in a meet bay of its own
   // (KUNGS_MEET) for the meetup, and leaves the nearest way. They are cars like the others (out at night too, k 0), each
   // drawn as a model of its own (c.model, raggCar) in place of its instance
   const RAGG_KINDS = L.map.id === 'main' ? ['yank', 'golf', 'volvo', 'lada', 'corolla'] : []
-  for (const kind of RAGG_KINDS) cars.push({ kind: 'road', ragg: kind, vf: .62 + r() * .1, k: 0, v: 0, s: 0, P: null, meetP: null, fade: 0, on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, wait: 0, ghost: 0, ni: 0, mine: [], by: -1, lampAt: -1, hid: false, td: 0, slot: -1, think: true, tP: null, freeS: 1e9, ahead: null, abox: null })
+  for (const kind of RAGG_KINDS) cars.push({ kind: 'road', ragg: kind, vf: .62 + r() * .1, k: 0, v: 0, s: 0, P: null, meetP: null, fade: 0, on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, wait: 0, ghost: 0, ni: 0, mine: [], by: -1, hid: false, td: 0, slot: -1, think: true, tP: null, freeS: 1e9, ahead: null, abox: null })
   // The commuters: a car for each staff bay of a car park (lot.staff, kept out of lot.free) and one more, each driving
   // in from home to work by day (TR.toLot, into a staff bay that is free), standing there WORK_T s and driving home
   // again, where it stays HOME_T s. Home is for now the nearest edge of the board (toLot's way out); once the map has
@@ -1998,13 +1998,13 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
   const WORK_T = [240, 480], HOME_T = [40, 120]
   const rc = rng(103)
   for (const lot of L.map.parks ?? []) for (let k = 0; k <= (lot.staff?.length ?? -1); k++) {
-    cars.push({ kind: 'road', job: lot, vf: .9 + rc() * .2, k: 0, v: 0, s: 0, P: null, fade: 0, on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, wait: 2 + cars.length % 7 * 6 + rc() * 4, ghost: 0, ni: 0, mine: [], by: -1, lampAt: -1, hid: false, td: 0, slot: -1, think: true, tP: null, freeS: 1e9, ahead: null, abox: null })
+    cars.push({ kind: 'road', job: lot, vf: .9 + rc() * .2, k: 0, v: 0, s: 0, P: null, fade: 0, on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, wait: 2 + cars.length % 7 * 6 + rc() * 4, ghost: 0, ni: 0, mine: [], by: -1, hid: false, td: 0, slot: -1, think: true, tP: null, freeS: 1e9, ahead: null, abox: null })
   }
   // debug mode's stress test: STRESS_MAX - 1 more of each road car, each on the road only while stress is at least its
   // spare (2, 3, …); off the board otherwise
   {
     const base = cars.filter(c => !c.ragg && !c.job)
-    for (let sp = 2; sp <= STRESS_MAX; sp++) for (const c of base) cars.push({ kind: c.kind, spare: sp, vf: .9 + rc() * .2, k: 0, v: 0, s: 0, P: null, fade: 0, on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, wait: 0, ghost: 0, ni: 0, mine: [], by: -1, lampAt: -1, hid: false, td: 0, slot: -1, think: true, tP: null, freeS: 1e9, ahead: null, abox: null })
+    for (let sp = 2; sp <= STRESS_MAX; sp++) for (const c of base) cars.push({ kind: c.kind, spare: sp, vf: .9 + rc() * .2, k: 0, v: 0, s: 0, P: null, fade: 0, on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, wait: 0, ghost: 0, ni: 0, mine: [], by: -1, hid: false, td: 0, slot: -1, think: true, tP: null, freeS: 1e9, ahead: null, abox: null })
   }
   // at night only the cars with k below the night's share drive (see updateCars)
   const rk = rng(101)
@@ -2014,41 +2014,34 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
   for (const c of cars) c.old = !!c.ragg || (c.spare || c.job ? rc() : ro()) < OLD_SHARE
   // The models (car.js ROAD_MODELS): the old cars, with warm halogen lamps, the Oktania or the Baris, the modern ones,
   // with white LEDs, the Bassat, the Busaru or the Baris (c.mi, picked once: roadModel; c.li its front lamps, lampSet). Each model's paint (tinted per car), rest (in its own colours)
-  // and tail lamps stand on one matrix buffer of its own, with the other models' cars kept at zero in it: a car is the one
-  // model all its life. The beams and the wet streaks stand on one buffer for all (carBeam's)
+  // and tail lamps stand on one matrix buffer of its own, holding only the cars of that model that are on show, one after
+  // another (packCars): what isn't there costs the GPU nothing. The beams and the wet streaks stand on one buffer for all
+  // (carBeam's), a place for each car, at zero while it is off the road
   const rm = rng(103)
   for (const c of cars) { c.mi = roadModel(c.old, c.spare || c.job ? rc() : rm()); c.li = c.ragg ? 0 : lampSet(c.mi, c.old) }
   const ZERO = new THREE.Matrix4().makeScale(0, 0, 0)
   const BLINK_HZ = 1.5, BLINK_MAT = standardMat({ color: 0xffa020, emissive: 0xff8a00, emissiveIntensity: 3, roughness: .4, side: THREE.DoubleSide })
-  const MODS = ROAD_MODELS.map(({ M }) => {
-    const paint = new THREE.InstancedMesh(M.paint, MAT.vcShiny, cars.length)
-    const rest = new THREE.InstancedMesh(M.rest, MAT.vcShiny, cars.length), rear = new THREE.InstancedMesh(M.lamps.rear, MAT.red, cars.length)
-    for (let i = 0; i < cars.length; i++) paint.setMatrixAt(i, ZERO)
+  // (packed: as many as shown; at least one, at zero, so its shaders are ready before the first car)
+  const packed = (geo, mat, n) => { const m = new THREE.InstancedMesh(geo, mat, Math.max(1, n)); m.setMatrixAt(0, ZERO); m.count = 1; m.frustumCulled = false; m.userData.dynamic = true; return m }
+  const MODS = ROAD_MODELS.map(({ M }, mi) => {
+    const n = cars.filter(c => c.mi === mi && !c.ragg).length
+    const paint = packed(M.paint, MAT.vcShiny, n), rest = packed(M.rest, MAT.vcShiny, n), rear = packed(M.lamps.rear, MAT.red, n)
     rest.instanceMatrix = rear.instanceMatrix = paint.instanceMatrix
     paint.castShadow = true; rest.castShadow = false
-    // (these move every frame, and compileAsync runs before updateCars, which would otherwise freeze an origin
-    // boundingSphere; nothing else, the flood in Hammars, should touch their instances)
-    for (const m of [paint, rest, rear]) { m.frustumCulled = false; m.userData.dynamic = true }
-    // its indicators (the right's; mirrored for the left), hidden at zero but while lit
-    const blink = new THREE.InstancedMesh(M.blink, BLINK_MAT, cars.length)
-    for (let i = 0; i < cars.length; i++) blink.setMatrixAt(i, ZERO)
-    blink.frustumCulled = false; blink.userData.dynamic = true; blink.raycast = noPick
-    return { M, paint, rest, rear, blink, front: M.head.x, lamp: [M.head.x, M.head.y] }
+    paint.setColorAt(0, new THREE.Color())
+    // its indicators (the right's; mirrored for the left), while lit
+    const blink = packed(M.blink, BLINK_MAT, n)
+    blink.raycast = noPick
+    // (who: the car in each place, for its paint)
+    return { M, paint, rest, rear, blink, n: 0, lit: 0, who: [], front: M.head.x, lamp: [M.head.x, M.head.y] }
   })
   yield
   const modOf = c => MODS[c.mi]
   // the front lamps: each model's, warm for the old cars and white for the modern ones (car.js LAMP_SETS), each car in
   // one and hidden in the others, and each dimmed to parking lights (a car standing in its bay, c.pk past half: PARK)
   const NM = LAMP_SETS.length
-  const carLampMs = [false, true].flatMap(park => LAMP_SETS.map(([mi, old]) => new THREE.InstancedMesh(ROAD_MODELS[mi].M.lamps.front, lampMat(old, park), cars.length)))
-  // (each car's matrix in the one it shows (c.lampAt), the others' kept at zero: written again only when it changes)
-  const carLampF = { setMatrixAt: (i, m) => {
-    const c = cars[i], at = (c.pk > .5 ? NM : 0) + c.li
-    if (c.lampAt !== at) { if (c.lampAt >= 0) carLampMs[c.lampAt].setMatrixAt(i, ZERO); c.lampAt = at }
-    carLampMs[at].setMatrixAt(i, m)
-  } }
-  for (const l of carLampMs) for (let i = 0; i < cars.length; i++) l.setMatrixAt(i, ZERO)
-  for (const l of carLampMs) { l.frustumCulled = false; l.userData.dynamic = true } // (each holds hidden instances at the origin)
+  const carLampMs = [false, true].flatMap(park => LAMP_SETS.map(([mi, old], li) => packed(ROAD_MODELS[mi].M.lamps.front, lampMat(old, park), cars.filter(c => c.li === li).length)))
+  const lampN = carLampMs.map(() => 0)
   // (the beams: as the Bassat's lamps lie, near enough for all)
   const HEAD = carModel(false).head
   const carBeamMat = beamMat(), carBeam = new THREE.InstancedMesh(beamInstanced(beamPair(HEAD.x, HEAD.z), carBeamMat, cars.length), carBeamMat, cars.length); carBeam.raycast = noPick; carBeam.visible = false; carBeam.frustumCulled = false
@@ -2056,15 +2049,38 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
   const _tone = new THREE.Color(), beamTone = c => _tone.set(c.old ? TONE.old.beam : TONE.modern.beam).multiplyScalar(1 - (c.pk || 0))
   yield
   const palette = [0xc8312a, 0xf4f4f2, 0x2f6fb3, 0x1d1f21, 0x9aa3a8, 0xe4b45c, 0x3d7a4d, 0x7a2f5a, 0xdfe4e6]
-  cars.forEach((c, i) => { const col = new THREE.Color((c.spare || c.job ? rc : r).pick(palette)); for (const m of MODS) m.paint.setColorAt(i, col); carBeam.setColorAt(i, beamTone(c)) })
+  cars.forEach((c, i) => { c.col = new THREE.Color((c.spare || c.job ? rc : r).pick(palette)); carBeam.setColorAt(i, beamTone(c)) })
   carBeam.userData.dynamic = true
   // their lights' streaks on a wet road at night (glints.js), standing where the cars do
   const carWet = new THREE.InstancedMesh(carStreaks(), carStreakMat(), cars.length)
   carWet.instanceMatrix = carBeam.instanceMatrix; carWet.visible = false; carWet.frustumCulled = false
   carWet.userData.dynamic = true; carWet.raycast = noPick
   root.add(...MODS.flatMap(m => [m.paint, m.rest, m.rear, m.blink]), ...carLampMs, carBeam, carWet)
-  // a car where it stands, in its model's meshes and the beams' buffer
-  const carAt = (c, i, m) => { modOf(c).paint.setMatrixAt(i, m); carBeam.setMatrixAt(i, m) }
+  // the cars on show, from the beams' buffer into their models' (dark(x, z): not where the map is black, unseen.js)
+  const copyCar = (to, n, from, i, side = 1) => {
+    const a = to.instanceMatrix.array, b = from.instanceMatrix.array
+    for (let k = 0, p = n * 16, q = i * 16; k < 16; k++) a[p + k] = b[q + k]
+    if (side < 0) for (let k = 8; k < 11; k++) a[n * 16 + k] = -a[n * 16 + k] // (mirrored across the car)
+  }
+  const filled = (mesh, n) => { if (!n) mesh.setMatrixAt(0, ZERO); mesh.count = n || 1; mesh.instanceMatrix.needsUpdate = true }
+  function packCars() {
+    for (const m of MODS) m.n = m.lit = 0
+    lampN.fill(0)
+    const at = carBeam.instanceMatrix.array
+    for (let i = 0; i < cars.length; i++) {
+      const c = cars[i]
+      if (c.hid || c.model || L.dark?.(c.x, c.z)) continue
+      // (not there yet, or gone: at no size)
+      if (!at[i * 16] && !at[i * 16 + 2]) continue
+      const m = modOf(c), n = m.n++, l = (c.pk > .5 ? NM : 0) + c.li
+      copyCar(m.paint, n, carBeam, i)
+      if (m.who[n] !== c) { m.who[n] = c; m.paint.setColorAt(n, c.col); m.paint.instanceColor.needsUpdate = true }
+      copyCar(carLampMs[l], lampN[l]++, carBeam, i)
+      if (c.blOn) copyCar(m.blink, m.lit++, carBeam, i, c.blOn)
+    }
+    for (const m of MODS) { filled(m.paint, m.n); m.rest.count = m.rear.count = m.paint.count; filled(m.blink, m.lit) }
+    carLampMs.forEach((l, k) => filled(l, lampN[k]))
+  }
   for (const c of cars) if (c.ragg) { c.model = raggCar(c.ragg, r); c.model.visible = false; root.add(c.model) }
   yield
   const dummy = new THREE.Object3D(); dummy.rotation.order = 'YZX'
@@ -2534,7 +2550,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
     // (one already hidden is not written again: c.hid)
     let gP = null, gS = 0
     const groundAhead = gd => gP.at(gS + gd, _g)[1]
-    const hide = (c, i) => { if (c.blOn) { modOf(c).blink.setMatrixAt(i, ZERO); c.blOn = false } if (c.hid) { if (c.model) c.model.visible = false; return } c.hid = true; dummy.scale.setScalar(0); dummy.updateMatrix(); carAt(c, i, dummy.matrix); carLampF.setMatrixAt(i, dummy.matrix); if (c.model) c.model.visible = false }
+    const hide = (c, i) => { c.blOn = 0; if (c.hid) { if (c.model) c.model.visible = false; return } c.hid = true; dummy.scale.setScalar(0); dummy.updateMatrix(); carBeam.setMatrixAt(i, dummy.matrix); if (c.model) c.model.visible = false }
     cars.forEach((c, i) => {
       if (c.stuck) return
       if (!c.P && !c.meetP && !(c.wait > 0)) return hide(c, i)
@@ -2629,16 +2645,12 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
       dummy.updateMatrix()
       const mod = modOf(c)
       if (nightK > .05) beamRows(carBeam, i, dummy.matrix.elements, mod.front + .2, BEAM_L, BEAM_LIFT, mod.lamp, ground)
-      carAt(c, i, dummy.matrix); carLampF.setMatrixAt(i, dummy.matrix); c.hid = false
+      carBeam.setMatrixAt(i, dummy.matrix); c.hid = false
       // its indicators: a lane change's, else a turn's or a ramp's ahead (blinker.js), lit half of each beat
       const side = size > 0 && laid ? c.bl || blinkSide(turnsCached(P), s, 1) : 0
-      if (side && (clock * BLINK_HZ + i * .13) % 1 < .5) {
-        if (side < 0) { dummy.scale.z = -dummy.scale.z; dummy.updateMatrix() }
-        mod.blink.setMatrixAt(i, dummy.matrix); c.blOn = true
-      } else if (c.blOn) { mod.blink.setMatrixAt(i, ZERO); c.blOn = false }
+      c.blOn = side && (clock * BLINK_HZ + i * .13) % 1 < .5 ? side : 0
     })
-    for (const m of MODS) { m.blink.instanceMatrix.needsUpdate = true; m.paint.instanceMatrix.needsUpdate = true }
-    for (const l of carLampMs) l.instanceMatrix.needsUpdate = true
+    packCars()
     carBeam.instanceMatrix.needsUpdate = true
     beamNight(carBeam, nightK)
     if (nightK > .05) beamRowsDone(carBeam)

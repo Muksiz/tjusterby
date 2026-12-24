@@ -270,8 +270,8 @@ export function buildHomeArchitecture(S = createSurfaces({ size: 16 })) {
   }
   shell.push(piece(bevel(1.55, .06, .035), 0x7a583a, { x: 2.25, y: floorY + .16, z: frontDeck.z0 + .72 }, 'rough'))
   // the back deck's railing: posts with caps, a flat handrail, balusters
-  for (const [a, b] of [[-4.75, -1.75], [1.75, 4.75]]) {
-    const w = b - a, x = (a + b) / 2, z = backDeck.z0 + .08
+  for (const [a, b] of HOME_LAYOUT.railing.runs) {
+    const w = b - a, x = (a + b) / 2, { z } = HOME_LAYOUT.railing
     shell.push(piece(bevel(w + .1, .04, .13, .012), 0x7d5d40, { x, y: floorY + .88, z }, 'rough'))
     for (const y of [.12, .76]) shell.push(piece(bevel(w, .07, .035), 0x6b5039, { x, y: floorY + y, z }, 'rough'))
     for (const px of [a + .05, x, b - .05]) shell.push(piece(bevel(.095, .89, .095, .01), 0x5f4531, { x: px, y: floorY, z }, 'rough'))
@@ -408,7 +408,8 @@ export function buildHomeArchitecture(S = createSurfaces({ size: 16 })) {
   for (const y of [.35, 1.8]) saunaLeaf.push(piece(bevel(.03, .07, .06), 0x9aa0a4, { x: -2.455, y: floorY + y, z: sauna.z1 + .055 }, 'brushed'))
 
   // ---------- outside: lanterns, chimney, downpipes ----------
-  for (const s of [-1, 1]) { lantern(shell, glow, s * 1.58, 1.95, z0 - .24, -1); lantern(shell, glow, s === 1 ? 3.72 : -2.62, 2.0, z1 + .24, 1) }
+  for (const s of [-1, 1]) lantern(shell, glow, s * 1.58, 1.95, z0 - .24, -1)
+  lantern(shell, glow, 3.72, 2.0, z1 + .24, 1)
   // (top: where its bricks end, a good metre over the roof on the side towards the ridge)
   const top = 5.05
   shell.push(piece(slab(.66, top - 2.65, .66), 0x9d5a45, { x: 3.15, y: 2.62, z: .35 }, 'brick'))

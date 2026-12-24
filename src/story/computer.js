@@ -10,11 +10,11 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 // a paragraph of a mail, its addresses as links that open in a new tab
 const linked = p => esc(p).replace(/https:\/\/[^\s<]+/g, u => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`)
 
-// story: () => S; issues: () => Borgåbladet's editions, the newest first (bladet.js); hooks: leave(), open() → the ids of the map's regions found, you() and onYou() (mapview.js), changed() (something was read), reduce, sfx(name)
-export function createComputer(root, { story, issues, open: found, leave, you, onYou, changed, sfx, reduce = false }) {
+// story: () => S; issues: () => Borgåbladet's editions, the newest first (bladet.js); hooks: leave(), open() → the ids of the map's regions that are open, you() and onYou() (mapview.js), changed() (something was read), reduce, sfx(name)
+export function createComputer(root, { story, issues, open: lit, leave, you, onYou, changed, sfx, reduce = false }) {
   const $ = s => root.querySelector(s), panes = { post: $('#post'), map: $('#map'), bladet: $('#bladet') }
   let tab = 'post', open = false, mail = null, closing = null
-  const map = createMapView($('#mapbox'), { pins: () => missionsOf(story()), open: found, onPin: id => card(id), you, onYou, reduce })
+  const map = createMapView($('#mapbox'), { pins: () => missionsOf(story()), open: lit, onPin: id => card(id), you, onYou, reduce })
 
   // ---------- the post ----------
   function drawPost() {
