@@ -1425,8 +1425,9 @@ export async function createWorld(container, hooks, opts = {}) {
     if (off.y > Math.hypot(off.x, off.z) * ((1 + proj[9]) / proj[5] + .04)) sky.dome.visible = false
     // Aerial perspective at low sun, with the foreground kept clear even in the overhead view.
     const haze = Math.max(lights.twilight * .82, weather.cloud, weather.mist)
-    // (whoever is out there sees where they are)
-    if (unseen.show(where === 'main' && !fp.active && !guest?.cam && !tripDrive.holding)) { terrain.relook(); forest.relook(); sun.shadow.needsUpdate = true }
+    // (whoever is out there sees where they are, and no place names in the air)
+    const fromAbove = !fp.active && !guest?.cam && !tripDrive.holding
+    if (unseen.show(where === 'main' && fromAbove)) { terrain.relook(); forest.relook(); sun.shadow.needsUpdate = true }
     scene.fog.near = dist * .81 + 330 * (1 - haze)
     scene.fog.far = dist * 1.42 + 4300 - 3440 * haze
     // what the water reflects at low angles: the sky, as bright as it is; its ripples and foam on the clock (watershader.js)
@@ -1476,7 +1477,7 @@ export async function createWorld(container, hooks, opts = {}) {
       lv.emit.setLight(sky.tint)
       lv.scene.environmentIntensity = scene.environmentIntensity
       waiting = lv.update(clock, simDt, night, reduce, { eye: camera.position, at: controls.target, dist, camera })
-      lv.overlay.update(camera, VW, VH, dt)
+      lv.overlay.update(camera, VW, VH, dt, fromAbove)
       markYou()
       drawTrip(simDt, dist)
       if (!api.noRender) { walkMatrices(lv.scene); renderer.render(lv.scene, camera); api.drawn++ }
@@ -1522,7 +1523,7 @@ export async function createWorld(container, hooks, opts = {}) {
     else waiting = 0
     // debug mode: the followed vehicle's state, its way ahead, the marks, the log
     dm.update(clock, dt)
-    overlay.update(camera, VW, VH, dt)
+    overlay.update(camera, VW, VH, dt, fromAbove)
     markYou()
     if (checkStill && now - stillAt > 2000) { stillAt = now; checkStill() }
     // (api.noRender: the dev tools' fast-forward and look.js's waits, the world updating without being drawn)
