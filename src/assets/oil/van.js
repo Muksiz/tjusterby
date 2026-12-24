@@ -3,9 +3,9 @@
 // it. No DOM, no three.js.
 import { Buf, PAINT as C, createSite, paint } from '../../world/oilkit.js'
 import { both, box2, disc, poly, rounded, skin } from './skin.js'
+import { smooth } from '../../world/geo.js'
 
 export const VAN = { front: 1.72, back: -1.5, track: .84, r: .355, eye: [.44, 1.62, -.43], wheel: [1.06, 1.17, -.43], lean: .5, screen: [1.262, 1.2, .02, .27, .17], plates: { map: [1.2766, 1.2016, .065, .27, .17, .12], dials: [1.2245, 1.2447, -.43, .36, .112, .3] }, lamps: [2.6, .8, .74], tails: [-2.64, 1.12, .93], beacon: [.35, 2.42] }
-const clamp = (v, a, b) => v < a ? a : v > b ? b : v, smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }
 const W = 1.0, R = .1, FLAT = W - R, Q = FLAT + R * Math.PI / 2
 // its outline from the side, round from under the front bumper over the roof to under the back one
 const SIDE = [[2.42, .24, 0], [2.6, .27, .1], [2.665, .5, .16], [2.655, .8, .2], [2.56, 1.02, .2], [1.98, 1.235, .16], [1.16, 2.13, .3], [.5, 2.29, .5], [-1.2, 2.33, .6], [-2.54, 2.29, .2], [-2.635, 1.3, .5], [-2.665, .42, .12], [-2.55, .27, .1], [-2.4, .25, 0]]
@@ -216,4 +216,4 @@ export function buildSleeve() {
   s.lathe(0, 0, 0, [[0, -.58], [.045, -.56], [.055, -.5], [.05, -.3], [.043, -.12], [.041, -.03], [.036, 0]], cloth, { axis: 'x', seg: 14 }); s.lathe(0, 0, 0, [[.0485, -.18], [.0455, -.13]], band, { axis: 'x', seg: 14 })
   return s.chunks.get('s').main
 }
-export { M as VAN_PAINT, flank as vanFlank }
+export { flank as vanFlank }

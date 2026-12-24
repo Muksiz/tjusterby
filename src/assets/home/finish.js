@@ -1,17 +1,8 @@
 import * as THREE from 'three/webgpu'
 import { texture, attribute, cameraWorldMatrix, float, fract, positionGeometry, sin, uv, mix, diffuseColor, normalWorldGeometry, positionWorld, renderGroup, smoothstep, uniform, vec3 } from 'three/tsl'
-import { part, cyl } from '../../world/kit.js'
 import { HOME_LAYOUT } from '../../world/homeplan.js'
 import { rng } from '../../world/geo.js'
 import { shelterHeight } from '../../world/homeclimate.js'
-
-// Cylinders in the modelling kit start at the origin. Aim their local Y along the span.
-export function spanPart(a, b, radius, color) {
-  const v = new THREE.Vector3(...b).sub(new THREE.Vector3(...a))
-  const g = cyl(radius, radius, v.length(), 6)
-  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize()))
-  return part(g.translate(...a), color)
-}
 
 // Screen out the rooms beneath the roof and the open garage. Snow settles on the upper
 // faces of the standing seams, garden furniture, rails and branches, leaving the glass clear.

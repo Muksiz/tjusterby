@@ -7,7 +7,7 @@ import { standardMat } from '../../world/material.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 // kinds by index: 0 spruce, 1 pine, 2 birch
-export const SPRUCE = 0, PINE = 1, BIRCH = 2
+export const PINE = 1, BIRCH = 2 // (0: a spruce)
 
 // open-ended cone (no bottom cap) standing on y = 0
 const openCone = (r, h, seg) => new THREE.ConeGeometry(r, h, seg, 1, true).translate(0, h / 2, 0)
@@ -143,5 +143,3 @@ export function chunkTreeMat({ sway = true } = {}) {
   return mat
 }
 
-// how far each kind's crown reaches from its trunk, at scale 1 (to keep buildings out from under them)
-export const CROWN_R = [2.7, 2.6, 2.3]

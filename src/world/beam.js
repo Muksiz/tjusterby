@@ -1,13 +1,13 @@
 // The headlights' pattern on the road and their two tones, with no three.js or DOM (tested in tests/beam.test.js).
 // vehicles.js draws one quad a vehicle ahead of its front lamps, BEAM_W times the lamps' distance from the middle wide,
 // with beamAlpha as its texture.
+import { smooth } from './geo.js'
 
 // across the quad, where the two lamps sit (v from -1, the left edge, to 1, the right; the model's +z is its right)
 export const LAMP_V = .28
 // the quad's width over a lamp's distance from the middle: the lamps sit at ±LAMP_V of its half-width
 export const BEAM_W = 2 / LAMP_V
 
-const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
 
 // how lit the road is at u along the quad (0 at the lamps, 1 at its far end) and v across it, 0..1. The light fills a
 // fan, narrow at the car and widening ahead, with a rounded far end (no rectangle shows). Inside it each lamp throws a

@@ -36,7 +36,6 @@ export function createGround(plan) {
   }
 }
 export const createWalker = at => ({ x: at.x, y: at.y, z: at.z, yaw: at.yaw ?? 0, pitch: at.pitch ?? 0, room: at.room, lift: 0, legs: createLegs(), pace: 0, gone: 0 })
-const DT = 1 / 60
 // input: { f, s, run, jump, crouch }; push: [x, z] metres a second of wind
 export function stepWalk(plan, G, me, input, dt, push = null) {
   // (one ducks of oneself where it is low, a step before)
@@ -54,7 +53,6 @@ export function stepWalk(plan, G, me, input, dt, push = null) {
   enter(plan, me)
   return me
 }
-export const stepWalkNow = (plan, G, me, input, secs) => { for (let t = 0; t < secs; t += DT) stepWalk(plan, G, me, input, DT) }
 function move(plan, G, me, dx, dz) {
   if (!dx && !dz) return
   let x = me.x + dx, z = me.z + dz, bad = false

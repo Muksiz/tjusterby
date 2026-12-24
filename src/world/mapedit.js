@@ -52,7 +52,7 @@
 // A motorway is never changed here, and a ramp only past its lane beside the motorway (freeOf).
 import EDITS from './mapedits.json'
 import { moveNode } from './junctiontune.js'
-import { TYPES, bulldoze, splitSeg, rampMerge, motorwayAt, nearestOn, segsAt, snapAt, buildRoad, curveThrough, LAY_STEP, RoadError } from './roadgraph.js'
+import { TYPES, bulldoze, splitSeg, rampMerge, motorwayAt, nearestOn, segsAt, snapAt, buildRoad, curveThrough, LAY_STEP, RoadError, lenOf } from './roadgraph.js'
 import { KIND, KINDS } from './lanes.js'
 import { spaced } from './rail.js'
 
@@ -135,7 +135,7 @@ export function endHeading(P, atA) {
 // the line P turned by a where it ends, about that end, so it leaves it a radians round, and bends back to where it ran:
 // every point turned by a share of it, eased so the bend back is a third as sharp. far: how much of it may be changed.
 export function turnEnd(P, atA, a, far = Infinity) {
-  const Q = atA ? P : [...P].reverse(), e = Q[0], total = lenOf({ pts: Q }), R = Math.min(far, total, turnReach(a))
+  const Q = atA ? P : [...P].reverse(), e = Q[0], total = lenOf(Q), R = Math.min(far, total, turnReach(a))
   const out = [e]
   let at = 0
   for (let i = 1; i < Q.length; i++) {
@@ -154,7 +154,7 @@ export function turnEnd(P, atA, a, far = Infinity) {
 // straight on through the node, so it gets no kink; null for the motorway, a ramp's end beside it, and a stub
 // (all: the segments at the node, when known)
 export function turnsWith(N, seg, nid, all = segsAt(N, nid)) {
-  const free = (s, atA) => { const f = freeOf(s), L = f && lenOf(s); return f && L > TURN_MIN && (atA ? f[0] < .01 : L - f[1] < .01) ? { seg: s, atA, far: atA ? f[1] : L - f[0] } : null }
+  const free = (s, atA) => { const f = freeOf(s), L = f && lenOf(s.pts); return f && L > TURN_MIN && (atA ? f[0] < .01 : L - f[1] < .01) ? { seg: s, atA, far: atA ? f[1] : L - f[0] } : null }
   const me = free(seg, seg.a === nid)
   if (!me || N.nodes[nid].kind === 'merge') return null
   // (the one it runs straight on in, within about 20 degrees)
@@ -200,7 +200,6 @@ export function pointAlong(seg, s) {
 function keepPoints(N, ids, before) {
   for (const [k, sid, s] of before) if (ids.includes(sid) && N.segs[sid]) pointsOf(N)[k] = pointAlong(N.segs[sid], s)
 }
-const lenOf = seg => { let l = 0; for (let i = 1; i < seg.pts.length; i++) l += Math.hypot(seg.pts[i][0] - seg.pts[i - 1][0], seg.pts[i][1] - seg.pts[i - 1][1]); return l }
 
 // how much of segment seg may be changed, [from, to] along it: all of it, but on a ramp only what lies past its lane
 // beside the motorway (its points there carry the lane's edges as a fourth); null for a motorway
@@ -208,7 +207,7 @@ export function freeOf(seg) {
   if (seg.type === 'motorvag') return null
   // (from either end, as far as the lane runs without a break)
   const P = seg.pts, n = P.length, step = i => Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])
-  let lo = 0, hi = lenOf(seg)
+  let lo = 0, hi = lenOf(seg.pts)
   for (let i = 1; i < n && P[i - 1][3] && P[i][3]; i++) lo += step(i)
   for (let i = n - 1; i > 0 && P[i][3] && P[i - 1][3]; i--) hi -= step(i)
   return hi - lo > 2 ? [lo, hi] : null
@@ -229,7 +228,7 @@ function liftRoad(N, e) {
     nd.y = (nd.y ?? 0) + e.dy
     for (const seg of segs) for (const atA of [true, false]) {
       if ((atA ? seg.a : seg.b) !== nd.id) continue
-      const [lo, hi] = freeOf(seg), L = lenOf(seg), r = Math.min(far, atA ? hi : L - lo), P = seg.pts
+      const [lo, hi] = freeOf(seg), L = lenOf(seg.pts), r = Math.min(far, atA ? hi : L - lo), P = seg.pts
       let s = 0
       P.forEach((p, i) => {
         if (i) s += Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1])
@@ -253,7 +252,7 @@ const M_FAR = 16
 function liftMotorway(N, { seg, s }, e) {
   const flat = e.flat ?? 0, far = e.far ?? Math.max(40, Math.abs(e.dy) * M_FAR)
   const f = at => { const d = (Math.abs(at - s) - flat) / far; return d <= 0 ? 1 : d < 1 ? (1 + Math.cos(Math.PI * d)) / 2 : 0 }
-  const L = lenOf(seg)
+  const L = lenOf(seg.pts)
   if (s - flat - far < 0 || s + flat + far > L) return null
   let at = 0
   const line = seg.pts.map(p => [...p]), changed = [seg.id], nodes = []
@@ -261,7 +260,7 @@ function liftMotorway(N, { seg, s }, e) {
   for (const r of Object.values(N.segs)) {
     const m = r.type === 'ramp' && [r.a, r.b].find(id => N.nodes[id].kind === 'merge')
     if (!m || nearestOn(line, r.pts[r.a === m ? 0 : r.pts.length - 1]).d > TYPES.motorvag.w) continue
-    const P = r.a === m ? r.pts : [...r.pts].reverse(), up = p => e.dy * f(nearestOn(line, p).s), len = lenOf(r)
+    const P = r.a === m ? r.pts : [...r.pts].reverse(), up = p => e.dy * f(nearestOn(line, p).s), len = lenOf(r.pts)
     let d = 0, k = P.findIndex(p => !p[3])
     if (k < 1) k = 1
     const dy = up(P[k - 1]), out = Math.min(len * .9, Math.max(LIFT_MIN, Math.abs(dy) * LIFT_K))
@@ -378,7 +377,7 @@ export function applyRoadEdit(N, e, env = {}) {
   if (e.op === 'bend') {
     const hit = roadNear(N, e.at, halfOf)
     if (!hit) return null
-    const seg = hit.seg, pts = pointsOn(N, seg), total = lenOf(seg)
+    const seg = hit.seg, pts = pointsOn(N, seg), total = lenOf(seg.pts)
     // (a point taken is dragged itself; the bend reaches to the points either side of it, or the road's ends)
     const mine = pts.find(p => Math.abs(p.s - hit.s) < POINT_NEAR)
     const s = mine ? mine.s : hit.s
@@ -390,7 +389,7 @@ export function applyRoadEdit(N, e, env = {}) {
     bendSeg(seg, s, dx, dz, reach)
     seg.pushed = true
     // (the others stay where they were along it, the one dragged where it went)
-    const after = before.map(([k, id, s0]) => [k, id, s0 + (lenOf(seg) - total) * (s0 > s ? 1 : 0)])
+    const after = before.map(([k, id, s0]) => [k, id, s0 + (lenOf(seg.pts) - total) * (s0 > s ? 1 : 0)])
     keepPoints(N, [seg.id], after)
     if (mine) pointsOf(N)[mine.k] = pointAlong(seg, roadNear(N, [pointsOf(N)[mine.k][0] + dx, pointsOf(N)[mine.k][1] + dz], 99, seg).s)
     return { changed: [seg.id], nodes: [seg.a, seg.b] }
@@ -424,7 +423,7 @@ function fillHeights(pts) {
 // the end itself; the curve joins what is left of the old road the way that ran there (LEAD of it either side)
 const NEAR_END = 4, LEAD = 5
 function laySeg(N, seg, pts) {
-  const L = lenOf(seg), old = seg.pts
+  const L = lenOf(seg.pts), old = seg.pts
   const on = p => nearestOn(old, p).s
   let Q = pts.map(p => [...p])
   if (on(Q[0]) > on(Q.at(-1))) Q.reverse()
@@ -514,7 +513,7 @@ const ROUND_STEP = 2
 function roundBend(nd, segs, r) {
   // (each road's points from the bend out)
   const outs = segs.map(s => s.a === nd.id ? s.pts : [...s.pts].reverse())
-  if (outs.some(P => lenOf({ pts: P }) < r * 1.5)) return false
+  if (outs.some(P => lenOf(P) < r * 1.5)) return false
   const cuts = outs.map(P => {
     let at = 0
     for (let i = 1; i < P.length; i++) {
@@ -623,7 +622,7 @@ export function editHouses(hlist, board, table = EDITS) {
 // s is near an end (to join it to another road); else bent as a road is
 const LANE_END = 4
 export function bendLane(P, s, dx, dz) {
-  const L = lenOf({ pts: P }), first = s < Math.min(LANE_END, L / 2), last = !first && s > L - Math.min(LANE_END, L / 2)
+  const L = lenOf(P), first = s < Math.min(LANE_END, L / 2), last = !first && s > L - Math.min(LANE_END, L / 2)
   if (!first && !last) { const seg = { pts: P.map(p => [p[0], p[1], 0]) }; bendSeg(seg, s, dx, dz); return seg.pts.map(p => [p[0], p[1]]) }
   const far = Math.min(L, Math.max(10, Math.hypot(dx, dz) * BEND_K))
   let at = 0
@@ -653,7 +652,7 @@ export function editLanes(lanes, board, table = EDITS) {
     if (e.pts) l.pts = e.pts.map(p => [p[0], p[1]])
     if (e.kind) { l.kind = KIND[e.kind]; l.w = KINDS[l.kind].w }
     if (e.cut) {
-      const [a, b] = e.cut.map(p => nearestOn(l.pts, p).s).sort((x, y) => x - y), L = lenOf(l), P = l.pts
+      const [a, b] = e.cut.map(p => nearestOn(l.pts, p).s).sort((x, y) => x - y), L = lenOf(l.pts), P = l.pts
       const along = [0]
       for (let k = 1; k < P.length; k++) along.push(along[k - 1] + gap(P[k], P[k - 1]))
       const part = (s0, s1) => [pointAlong(l, s0), ...P.filter((_, k) => along[k] > s0 + .05 && along[k] < s1 - .05), pointAlong(l, s1)]

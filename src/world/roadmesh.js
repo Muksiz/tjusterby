@@ -16,7 +16,7 @@ import { CELLS, CL } from './roadsnow.js'
 import { finish } from './slices.js'
 import { BOARD, rng, lerp, clamp, smooth } from './geo.js'
 import { merge, box, cyl, MAT, instanced, clipRing, setLotAsphalt } from './kit.js'
-import { TYPES, segsAt, lenOf, nearestOn, parkingBays, openEdge, widthAlong, THIN_TAR } from './roadgraph.js'
+import { TYPES, segsAt, lenOf, parkingBays, openEdge, widthAlong, THIN_TAR } from './roadgraph.js'
 import { carParts } from '../assets/vehicles/car.js'
 import { CAR_SIZE } from './vehicles.js'
 import { nodeShape, segShape, nodeTriangles, fillY } from './roadgeom.js'
@@ -1216,13 +1216,4 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
   }
 }
 
-// the segment nearest (x, z) within its own width (+ more): { seg, d } (the road tool's picking)
-export function segAt(N, x, z, more = 1.5) {
-  let best = null
-  for (const seg of Object.values(N.segs)) {
-    const o = nearestOn(seg.pts, [x, z]), w = TYPES[seg.type]?.w ?? 5
-    if (o.d < w / 2 + more && (!best || o.d - w / 2 < best.d)) best = { seg, d: o.d - w / 2 }
-  }
-  return best
-}
 export { lenOf }

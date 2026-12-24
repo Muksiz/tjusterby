@@ -18,7 +18,7 @@ import { TANKER_PAINT } from '../vehicles/tanker.js'
 import { FENCE_H, ARM, GATE, GUARD, BAYS, BAY_X, CANOPY, PARKING, CDU_K, FLOOR_H, CONTROL_FLOORS, SPHERE_LEG } from '../../world/refineryplan.js'
 
 // the Näste green and the site's concrete and paint
-export const NASTE = 0x1f7a46, NASTE_DARK = 0x175c35
+export const NASTE = 0x1f7a46
 const CONCRETE = 0x8f8c84, YELLOW = 0xe3b52a, DARK = 0x2f3335, GLASS_FRAME = 0x3b4248
 
 // a seeded random source (the units' look, each its own)

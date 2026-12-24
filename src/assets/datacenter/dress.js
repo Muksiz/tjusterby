@@ -29,7 +29,7 @@ export const DRESS = {
   kated: { lean: 1, along: ['blommor', 'urna', 'vantstol', 'monstera', 'blommor', 'golvlampa', 'vattenautomat', 'urna', 'fikus', 'kladhangare'], gap: 1.6, hung: ['psalmtavla', 'lapp1'], scatter: [['blommor', 14]], wait: [12.4, -30, -1.2] },
   by: { scatter: [['brevlada', 9], ['cykel', 6], ['skottkarra', 4], ['bank', 7], ['tomte', 14], ['urna', 9], ['hobal', 6], ['vattenautomat', 4], ['monstera', 5], ['vantstol', 3], ['hink', 4], ['vaska', 2]], wait: [53, 3.4, 2.4] },
   olad: { scatter: [['vantstol1', 6], ['monstera', 8], ['vattenautomat', 5], ['kontorslada', 0], ['fikus', 5], ['kon', 8], ['cykel', 2]], wait: [-30, -9, 1] },
-  kontor2: { lean: 1, scatter: [['monstera', 5], ['vattenautomat', 2], ['skor', 3], ['papperskorg', 4]], roofless: 1, wait: [11.6, 58, -2] },
+  kontor2: { lean: 1, scatter: [['monstera', 5], ['vattenautomat', 2], ['skor', 3], ['papperskorg', 4]], wait: [11.6, 58, -2] },
   hack: { corners: ['bank', 'urna', 'tomte', 'vantstol1', 'skottkarra', 'fontan', 'blommor', 'hink', 'monstera'], share: .3, wait: [22.5, -45.4, 0] },
   gem: { scatter: [['vantstol1', 6], ['monstera', 7], ['vattenautomat', 4], ['skrivare', 3], ['papperskorg', 5], ['kartonger', 5], ['skor', 2], ['fikus', 3], ['kon', 4]], sunk: 1, wait: [-38, 5, 1.4] },
   kret: { scatter: [['skor', 1], ['vantstol1', 2]], wait: [31, 6.5, 2.6] },

@@ -1,9 +1,9 @@
 // Plane geometry for the map's import (issue #136): lines as arrays of [x, z]. No IO.
 
-export const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
-export const lenOf = P => { let s = 0; for (let i = 1; i < P.length; i++) s += dist(P[i - 1], P[i]); return s }
+import { dist, lenOf, unit } from '../../src/world/roadgraph.js'
+
+export { dist, lenOf, unit }
 export const mid = (a, b, t = .5) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
-export const unit = (x, z) => { const l = Math.hypot(x, z) || 1; return [x / l, z / l] }
 
 // the point at arc length s
 export function pointAt(P, s) {

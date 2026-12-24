@@ -4,9 +4,9 @@
 // No DOM, no three.js (tests/cabin.test.js). The models are in src/assets/cabin/, the scene is cabinworld.js.
 import { createLegs, legsFloor, legsPace, legsStep } from './legs.js'
 import { solidGrid } from './walk.js'
+import { smooth } from './geo.js'
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
-const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }
 
 // ---------- the house ----------
 // box: its logs' outside; eave: the roof's lining at the long walls' inside; loft: the upper floor, ceil: the rooms' ceiling under it

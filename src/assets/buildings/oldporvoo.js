@@ -7,6 +7,7 @@ import { standardMat } from '../../world/material.js'
 import { NIGHT_MATS } from '../../world/kit.js'
 import { sunGlass } from '../../world/glints.js'
 import { rng } from '../../world/geo.js'
+import { shade, createBuf, bufToGeo, pushTri, pushBox, pushBoxRx, pushQuad, pushHipRoof, pushGableEnds } from './meshbuf.js'
 
 const SKIRT = 2.4
 
@@ -30,128 +31,12 @@ export const OLD_PORVOO_ROOFS = [
   0x485e55, // aged verdigris copper-grey
 ]
 
-const _c = new THREE.Color(), _c2 = new THREE.Color()
-function shade(hex, mul, mixHex = null, mixK = 0) {
-  _c.set(hex)
-  if (mixHex != null) _c.lerp(_c2.set(mixHex), mixK)
-  _c.multiplyScalar(mul)
-  return _c.getHex()
-}
-
+const _c = new THREE.Color()
 export function oldHouseSeed(b) {
   const x = Math.round((b.x ?? 0) * 17), z = Math.round((b.z ?? 0) * 23)
   const w = Math.round((b.w ?? 7) * 13), d = Math.round((b.d ?? 5) * 19)
   const s = (x * 73856093 ^ z * 19349663 ^ w * 83492791 ^ d * 2971215073) >>> 0
   return (s % 2147483646) + 1
-}
-
-function createBuf(colored) {
-  return { pos: [], norm: [], col: colored ? [] : null }
-}
-
-function bufToGeo(buf) {
-  if (!buf.pos.length) return null
-  const g = new THREE.BufferGeometry()
-  g.setAttribute('position', new THREE.Float32BufferAttribute(buf.pos, 3))
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(buf.norm, 3))
-  if (buf.col) g.setAttribute('color', new THREE.Float32BufferAttribute(buf.col, 3))
-  return g
-}
-
-function pushTri(buf, ax, ay, az, bx, by, bz, cx, cy, cz, cr, cg, cb, world) {
-  const ux = bx - ax, uy = by - ay, uz = bz - az
-  const vx = cx - ax, vy = cy - ay, vz = cz - az
-  let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx
-  const l = Math.hypot(nx, ny, nz) || 1
-  nx /= l; ny /= l; nz /= l
-  const { pos, norm, col } = buf
-  if (world) {
-    const { x, y, z, c, s } = world
-    const wnx = nx * c + nz * s, wnz = -nx * s + nz * c
-    pos.push(
-      x + ax * c + az * s, y + ay, z - ax * s + az * c,
-      x + bx * c + bz * s, y + by, z - bx * s + bz * c,
-      x + cx * c + cz * s, y + cy, z - cx * s + cz * c,
-    )
-    norm.push(wnx, ny, wnz, wnx, ny, wnz, wnx, ny, wnz)
-  } else {
-    pos.push(ax, ay, az, bx, by, bz, cx, cy, cz)
-    norm.push(nx, ny, nz, nx, ny, nz, nx, ny, nz)
-  }
-  if (col) col.push(cr, cg, cb, cr, cg, cb, cr, cg, cb)
-}
-
-function pushBox(buf, w, h, d, hex, x, y, z, world) {
-  _c.set(hex)
-  const cr = _c.r, cg = _c.g, cb = _c.b
-  const x0 = x - w / 2, x1 = x + w / 2, y0 = y, y1 = y + h, z0 = z - d / 2, z1 = z + d / 2
-  pushTri(buf, x0, y0, z1, x1, y0, z1, x1, y1, z1, cr, cg, cb, world)
-  pushTri(buf, x0, y0, z1, x1, y1, z1, x0, y1, z1, cr, cg, cb, world)
-  pushTri(buf, x1, y0, z0, x0, y0, z0, x0, y1, z0, cr, cg, cb, world)
-  pushTri(buf, x1, y0, z0, x0, y1, z0, x1, y1, z0, cr, cg, cb, world)
-  pushTri(buf, x1, y0, z1, x1, y0, z0, x1, y1, z0, cr, cg, cb, world)
-  pushTri(buf, x1, y0, z1, x1, y1, z0, x1, y1, z1, cr, cg, cb, world)
-  pushTri(buf, x0, y0, z0, x0, y0, z1, x0, y1, z1, cr, cg, cb, world)
-  pushTri(buf, x0, y0, z0, x0, y1, z1, x0, y1, z0, cr, cg, cb, world)
-  pushTri(buf, x0, y1, z1, x1, y1, z1, x1, y1, z0, cr, cg, cb, world)
-  pushTri(buf, x0, y1, z1, x1, y1, z0, x0, y1, z0, cr, cg, cb, world)
-  pushTri(buf, x0, y0, z0, x1, y0, z0, x1, y0, z1, cr, cg, cb, world)
-  pushTri(buf, x0, y0, z0, x1, y0, z1, x0, y0, z1, cr, cg, cb, world)
-}
-
-function pushBoxRx(buf, w, h, d, hex, x, cy, z, rx, world) {
-  _c.set(hex)
-  const cr = _c.r, cg = _c.g, cb = _c.b
-  const co = Math.cos(rx), si = Math.sin(rx)
-  const hw = w / 2, hh = h / 2, hd = d / 2
-  const pt = (lx, ly, lz) => [x + lx, cy + ly * co - lz * si, z + ly * si + lz * co]
-  const v000 = pt(-hw, -hh, -hd), v100 = pt(hw, -hh, -hd), v110 = pt(hw, hh, -hd), v010 = pt(-hw, hh, -hd)
-  const v001 = pt(-hw, -hh, hd), v101 = pt(hw, -hh, hd), v111 = pt(hw, hh, hd), v011 = pt(-hw, hh, hd)
-  const quad = (a, b, c, dd) => {
-    pushTri(buf, a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], cr, cg, cb, world)
-    pushTri(buf, a[0], a[1], a[2], c[0], c[1], c[2], dd[0], dd[1], dd[2], cr, cg, cb, world)
-  }
-  quad(v001, v101, v111, v011)
-  quad(v100, v000, v010, v110)
-  quad(v101, v100, v110, v111)
-  quad(v000, v001, v011, v010)
-  quad(v011, v111, v110, v010)
-  quad(v000, v100, v101, v001)
-}
-
-function pushQuad(buf, w, h, hex, x, y, z, ry, world) {
-  let cr = 1, cg = 1, cb = 1
-  if (buf.col) { _c.set(hex); cr = _c.r; cg = _c.g; cb = _c.b }
-  const tx = Math.cos(ry) * (w / 2), tz = -Math.sin(ry) * (w / 2), hh = h / 2
-  const ax = x - tx, az = z - tz, bx = x + tx, bz = z + tz
-  pushTri(buf, ax, y - hh, az, bx, y - hh, bz, bx, y + hh, bz, cr, cg, cb, world)
-  pushTri(buf, ax, y - hh, az, bx, y + hh, bz, ax, y + hh, az, cr, cg, cb, world)
-}
-
-function pushGableEnds(buf, w, d, h, hex, y, world) {
-  _c.set(hex)
-  const cr = _c.r, cg = _c.g, cb = _c.b
-  const W = w / 2, D = d / 2
-  pushTri(buf, W, y, D, W, y, -D, W, y + h, 0, cr, cg, cb, world)
-  pushTri(buf, -W, y, -D, -W, y, D, -W, y + h, 0, cr, cg, cb, world)
-}
-
-function pushHipRoof(buf, w, d, h, over, hex, x, y, z, world, ridgeRatio = .62) {
-  _c.set(hex)
-  const cr = _c.r, cg = _c.g, cb = _c.b
-  const W = w / 2 + over, D = d / 2 + over
-  const R = Math.max(.35, W - D * ridgeRatio)
-  const fl = [x - W, y, z + D], fr = [x + W, y, z + D]
-  const br = [x + W, y, z - D], bl = [x - W, y, z - D]
-  const rl = [x - R, y + h, z], rr = [x + R, y + h, z]
-  pushTri(buf, fl[0], fl[1], fl[2], fr[0], fr[1], fr[2], rr[0], rr[1], rr[2], cr, cg, cb, world)
-  pushTri(buf, fl[0], fl[1], fl[2], rr[0], rr[1], rr[2], rl[0], rl[1], rl[2], cr, cg, cb, world)
-  pushTri(buf, br[0], br[1], br[2], bl[0], bl[1], bl[2], rl[0], rl[1], rl[2], cr, cg, cb, world)
-  pushTri(buf, br[0], br[1], br[2], rl[0], rl[1], rl[2], rr[0], rr[1], rr[2], cr, cg, cb, world)
-  pushTri(buf, fr[0], fr[1], fr[2], br[0], br[1], br[2], rr[0], rr[1], rr[2], cr, cg, cb, world)
-  pushTri(buf, bl[0], bl[1], bl[2], fl[0], fl[1], fl[2], rl[0], rl[1], rl[2], cr, cg, cb, world)
-  pushTri(buf, fl[0], fl[1], fl[2], bl[0], bl[1], bl[2], br[0], br[1], br[2], cr, cg, cb, world)
-  pushTri(buf, fl[0], fl[1], fl[2], br[0], br[1], br[2], fr[0], fr[1], fr[2], cr, cg, cb, world)
 }
 
 // Steep traditional Old Porvoo mansard / gambrel-hipped roof (two-slope 18th-century Swedish roof)

@@ -3,36 +3,12 @@
 // nose and tail rounded in plan (round), and all four wheels share one geometry.
 import * as THREE from 'three/webgpu'
 import { roundel } from './roundel.js'
-import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js'
-import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
-import { MAT, part, merge, mesh } from '../../world/kit.js'
-import { standardMat } from '../../world/material.js'
-import { addBeams } from './lights.js'
-import { createBackfire } from './backfire.js'
+import { part, merge } from '../../world/kit.js'
+import { assembleCar, ball, block, carMaterials, disc, panel, plate } from './playercar.js'
 
 const green = 0x087663, black = 0x0b0e12, gloss = 0x151a21, carbon = 0x22262e
 const metal = 0xc3ccd6, glass = 0x203443, tyre = 0x141518, gold = 0xc89a3a
 const radius = .36, frontAxle = 1.6, rearAxle = -1.406, END = 2.548
-
-const block = (c, x, y, z, w, h, d, rz = 0, rx = 0, ry = 0) =>
-  part(new THREE.BoxGeometry(w, h, d), c, { x, y, z, rz, rx, ry })
-const disc = (c, x, y, z, r, depth, ry = 0) =>
-  part(new THREE.CylinderGeometry(r, r, depth, 24).rotateX(Math.PI / 2), c, { x, y, z, ry })
-const ball = (c, x, y, z, sx, sy, sz) =>
-  part(new THREE.SphereGeometry(1, 16, 10), c, { x, y, z, sx, sy, sz })
-
-// A polygon (a fan from its first point), mirrored onto the left with its winding reversed.
-function panel(c, s, ...points) {
-  const vertices = []
-  if (s < 0) points.reverse()
-  for (let i = 2; i < points.length; i++) {
-    for (const [x, y, z] of [points[0], points[i - 1], points[i]]) vertices.push(x, y, s * z)
-  }
-  const geo = new THREE.BufferGeometry()
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3))
-  geo.computeVertexNormals()
-  return part(geo, c)
-}
 
 // the nose and the tail drawn back towards the corners, so neither is a flat wall seen from above; the middle stays put
 export function round(x, y, z) {
@@ -236,73 +212,6 @@ function caliperGeometry() {
   return merge(parts)
 }
 
-// Reflective plates reading TJ-255, at the back and the front. Strokes share the trim's draw call.
-function plate(parts, x, y, dir) {
-  const segments = [[0, 1, 4, 1], [0, 0, 4, 1], [0, -1, 4, 1], [1, .5, 1, 3], [1, -.5, 1, 3], [0, 0, 1, 5], [-1, .5, 1, 3], [-1, -.5, 1, 3]]
-  const two = [0, 1, 2, 3, 7], five = [0, 1, 2, 4, 6]
-  const glyphs = [[0, 5], [2, 3, 4], [1], two, five, five]
-  parts.push(block(0xe2e6df, x, y, 0, .008, .122, .5),
-    block(0x1548a8, x + dir * .003, y, dir * .225, .008, .122, .05))
-  glyphs.forEach((glyph, i) => {
-    for (const index of glyph) {
-      const [u, v, w, h] = segments[index]
-      // (dir 1 faces forward, where the text reads towards -z)
-      parts.push(block(black, x + dir * .007, y + .03 * v, -dir * (-.165 + .065 * i + .018 * u), .004, .015 * h, .01 * w))
-    }
-  })
-}
-
-// parts → one geometry: the normals smoothed across the panels but not over a sharp edge, then cut fine enough to bend,
-// and the nose and tail rounded, each normal turned as its surface was (smoothing after the cutting would ripple)
-function body(parts) {
-  const geo = new TessellateModifier(.18, 8).modify(toCreasedNormals(merge(parts), Math.PI / 4.5))
-  const p = geo.attributes.position, n = geo.attributes.normal, e = 1e-3, v = new THREE.Vector3()
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), at = round(x, y, z)
-    const a = (round(x + e, y, z) - at) / e, b = (round(x, y + e, z) - at) / e, c = (round(x, y, z + e) - at) / e
-    const nx = n.getX(i) / a
-    v.set(nx, n.getY(i) - b * nx, n.getZ(i) - c * nx).normalize()
-    n.setXYZ(i, v.x, v.y, v.z)
-    p.setX(i, at)
-  }
-  return geo
-}
-
-// What the paint and the glass reflect: a sky over a dark ground with a bright horizon and a few lamps of a studio, in
-// a small picture of its own, so it shines alike at every quality
-function reflections() {
-  const W = 128, H = 64, data = new Uint8Array(W * H * 4)
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
-    // (row 0 is straight down)
-    const v = j / (H - 1), sky = v > .5
-    let k = sky ? 225 - (v - .5) * 220 : 40 + v * 90
-    k += 76 * Math.exp(-(((v - .54) / .035) ** 2))
-    if (v > .66 && v < .82 && (i + 8) % 32 < 7) k = 255
-    const o = (j * W + i) * 4
-    data[o] = Math.min(255, k * .96); data[o + 1] = Math.min(255, k); data[o + 2] = Math.min(255, sky ? k * 1.08 : k * .9); data[o + 3] = 255
-  }
-  const map = new THREE.DataTexture(data, W, H)
-  map.mapping = THREE.EquirectangularReflectionMapping
-  map.colorSpace = THREE.SRGBColorSpace
-  map.magFilter = map.minFilter = THREE.LinearFilter
-  map.needsUpdate = true
-  return map
-}
-
-// the car's own materials: it is always out driving, so no snow settles on it
-let _mats = null
-function materials() {
-  if (_mats) return _mats
-  const envMap = reflections()
-  const mat = (roughness, metalness, envMapIntensity) => {
-    const m = standardMat({ vertexColors: true, roughness, metalness, envMap, envMapIntensity })
-    m.userData.noSnow = true
-    m.userData.shine = envMapIntensity
-    return m
-  }
-  return _mats = { paint: mat(.245, .67, 1.05), trim: mat(.24, .4, .8), wheel: mat(.34, .55, .7) }
-}
-
 // Slanted M stripes and the two small chrome letters, facing outwards.
 function badge(x, y, z, dir) {
   const parts = [0x4aa8e0, 0x1d3f8f, 0xc9252d].map((c, i) =>
@@ -318,10 +227,12 @@ function badge(x, y, z, dir) {
   return parts
 }
 
+// (what plate() needs: reading TJ-255)
+const PLATE = { h: .122, w: .5, band: .05, at: .225, row: .03, line: .015, first: -.165, step: .065, col: .018 }
+let _mats = null
+
 export function playerCar() {
-  const car = new THREE.Group(), exterior = new THREE.Group(), parts = [], lamps = [], lights = [], revLights = [], wheels = []
-  car.rotation.order = 'YZX'
-  parts.push(block(black, 0, .48, 0, 4.7, .56, 1.24),
+  const parts = [block(black, 0, .48, 0, 4.7, .56, 1.24),
     // roundels at both ends, and the roof's aerial fin
     roundel(-2.537, 1.036, 0, .051, -Math.PI / 2),
     ...badge(-2.537, 1.023, .485, 1),
@@ -330,161 +241,13 @@ export function playerCar() {
     ...badge(2.546, .665, -.17, -1),
     // the charge flap, on the left front wing
     block(black, 1.04, .84, -.955, .15, .13, .006),
-    block(green, 1.04, .84, -.959, .132, .112, .006))
-  plate(parts, -2.536, .72, -1)
-  plate(parts, 2.538, .415, 1)
-  const M = materials(), wheel = wheelGeometry(), caliper = caliperGeometry()
-  for (const s of [-1, 1]) {
-    shell(parts, s)
-    cabin(parts, s)
-    nose(parts, lamps, s)
-    tail(parts, lights, revLights, s)
-    for (const x of [frontAxle, rearAxle]) {
-      const pivot = new THREE.Group(), spin = new THREE.Group()
-      const rim = mesh(wheel, M.wheel, { shadow: false }), grip = mesh(caliper, M.wheel, { shadow: false })
-      pivot.position.set(x, radius, s * .835)
-      if (s < 0) rim.rotation.y = grip.rotation.y = Math.PI
-      spin.add(rim)
-      pivot.add(spin, grip)
-      pivot.userData.spin = spin
-      exterior.add(pivot)
-      wheels.push(pivot)
-    }
-  }
-  const rear = MAT.red.clone()
-  rear.userData.noSnow = true
-  const reverse = standardMat({ color: 0xdce6f0, emissive: 0xffffff, emissiveIntensity: 0, roughness: .22 })
-  reverse.userData.noSnow = true
-  const painted = c => Math.abs(c.getAttribute('color').getX(0) - GREEN.r) < 1e-3 && Math.abs(c.getAttribute('color').getY(0) - GREEN.g) < 1e-3
-  const fire = createBackfire([-1, 1].flatMap(s => TIPS.map(z => [round(-2.545, TIP_Y, z), TIP_Y, s * z])))
-  car.add(...fire.glow)
-  const paintMesh = mesh(body(parts.filter(painted)), M.paint)
-  const trimMesh = mesh(body(parts.filter(g => !painted(g))), M.trim)
-  const rearMesh = new THREE.Mesh(body(lights), rear)
-  const revMesh = new THREE.Mesh(body(revLights), reverse)
-  const front = new THREE.Mesh(body(lamps), MAT.ledLamp)
-  exterior.add(paintMesh, trimMesh, rearMesh, revMesh)
-  car.add(front)
-  car.add(exterior, fire.mesh)
-  Object.assign(car.userData, {
-    exterior, rear, reverse, wheels, fire, flames: fire.mesh, glow: fire.glow, materials: M, reflective: Object.values(M),
-    damageMeshes: [paintMesh, trimMesh, rearMesh, revMesh, front], damaged: false, brokenFront: false, brokenRear: false,
+    block(green, 1.04, .84, -.959, .132, .112, .006)]
+  plate(parts, -2.536, .72, -1, '255', PLATE)
+  plate(parts, 2.538, .415, 1, '255', PLATE)
+  return assembleCar({
+    parts, paint: green, round, cut: .18, M: _mats ??= carMaterials(), wheel: wheelGeometry(), caliper: caliperGeometry(),
+    sides(parts, lamps, lights, revLights, s) { shell(parts, s); cabin(parts, s); nose(parts, lamps, s); tail(parts, lights, revLights, s) },
+    radius, axles: [[frontAxle, .835], [rearAxle, .835]], tips: { at: TIPS, x: -2.545, y: TIP_Y },
+    beams: [2.348, .66, .775, false, 2.54, true], halfLen: 2.55, roofY: 1.24,
   })
-  addBeams(car, 2.348, .66, .775, false, 2.54, true)
-  // Lamp glare faces outside. Keep only the road illumination in the cabin.
-  exterior.add(front, ...car.userData.flare)
-  return car
-}
-const GREEN = new THREE.Color(green)
-
-// Snapshot rest geometry once before first crumple, so zero cost until a collision happens.
-function ensureRest(car) {
-  const meshes = car.userData.damageMeshes
-  if (!meshes || car.userData.restGeo) return
-  car.userData.restGeo = meshes.map(m => {
-    const g = m.geometry
-    return {
-      pos: new Float32Array(g.attributes.position.array),
-      norm: g.attributes.normal ? new Float32Array(g.attributes.normal.array) : null,
-      col: g.attributes.color ? new Float32Array(g.attributes.color.array) : null,
-    }
-  })
-}
-
-// Crumple the M5's exterior panels around an impact point (lx, lz in world car units), skewing the nearest wheel
-// and darkening scuffed paint. Runs only on impact events, never per frame.
-export function damageM5(car, impact, damageState) {
-  if (!car?.userData?.damageMeshes || !impact) return
-  ensureRest(car)
-  const sev = Math.min(1, Math.max(.12, impact.severity ?? .5))
-  const halfLen = car.userData.halfLen ?? 2.55
-  const roofY = car.userData.roofY ?? 1.24
-  // Model space (+X forward, +Z right; car is scaled by CAR_SIZE = 0.9)
-  const mx = Math.max(-halfLen, Math.min(halfLen, (impact.lx ?? 2.0) / .9))
-  const mz = Math.max(-.98, Math.min(.98, (impact.lz ?? 0) / .9))
-  const R = .85 + sev * 1.05, R2 = R * R
-  const depth = .14 + sev * .44
-  for (const m of car.userData.damageMeshes) {
-    const g = m.geometry, pos = g.attributes.position, col = g.attributes.color
-    let dirty = false
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i)
-      // Protect cabin roof/glass slightly unless extreme crash
-      if (y > roofY && sev < .75) continue
-      const dx = x - mx, dy = (y - .68) * .8, dz = z - mz
-      const d2 = dx * dx + dy * dy + dz * dz
-      if (d2 >= R2) continue
-      dirty = true
-      const f = (1 - Math.sqrt(d2) / R) ** 1.55
-      const w = Math.sin(x * 11.3 + z * 7.7) * .5 + Math.cos(y * 14.9 - x * 8.3) * .5
-      const push = f * depth * (.68 + .32 * Math.abs(w))
-      // Push inward toward car core, with bonnet/boot buckling slightly upward
-      const nx = x - Math.sign(x || mx) * push * (Math.abs(mx) > 1.0 ? 1.0 : .42)
-      const nz = z - Math.sign(z || mz) * push * (Math.abs(mz) > .45 ? .9 : .36)
-      const buckle = (x > .95 || x < -1.15) && y > .68 ? f * depth * .32 * (.55 + .45 * w) : -f * depth * .08 * w
-      const ny = Math.max(.14, y + buckle)
-      pos.setXYZ(i, nx, ny, nz)
-      if (col && f > .22) {
-        const scuff = 1 - Math.min(.62, f * (.42 + .35 * sev))
-        col.setXYZ(i, col.getX(i) * scuff, col.getY(i) * scuff, col.getZ(i) * scuff)
-      }
-    }
-    if (dirty) {
-      pos.needsUpdate = true
-      if (col) col.needsUpdate = true
-      g.computeVertexNormals()
-    }
-  }
-  // Skew nearest wheel on heavy impact
-  if (sev > .35) {
-    let best = null, bestD = Infinity
-    for (const wheel of car.userData.wheels) {
-      const d = Math.hypot(wheel.position.x - mx, wheel.position.z - mz)
-      if (d < bestD) { bestD = d; best = wheel }
-    }
-    if (best && bestD < 2.2) {
-      const side = Math.sign(best.position.z) || 1
-      best.rotation.x = Math.max(-.32, Math.min(.32, best.rotation.x + side * sev * .24))
-      best.rotation.z = Math.max(-.18, Math.min(.18, best.rotation.z + (best.position.x > 0 ? 1 : -1) * sev * .14))
-    }
-  }
-  car.userData.damaged = true
-  if (damageState) {
-    car.userData.brokenFront = damageState.front > .45
-    car.userData.brokenRear = damageState.rear > .45
-  }
-}
-
-export function resetM5Damage(car) {
-  if (!car?.userData?.damaged) return
-  const meshes = car.userData.damageMeshes, rest = car.userData.restGeo
-  if (meshes && rest) {
-    for (let i = 0; i < meshes.length; i++) {
-      const g = meshes[i].geometry, r = rest[i]
-      g.attributes.position.array.set(r.pos)
-      g.attributes.position.needsUpdate = true
-      if (r.norm && g.attributes.normal) { g.attributes.normal.array.set(r.norm); g.attributes.normal.needsUpdate = true }
-      if (r.col && g.attributes.color) { g.attributes.color.array.set(r.col); g.attributes.color.needsUpdate = true }
-    }
-  }
-  for (const wheel of car.userData.wheels) wheel.rotation.x = wheel.rotation.z = 0
-  car.userData.damaged = false
-  car.userData.brokenFront = false
-  car.userData.brokenRear = false
-}
-
-// distance: front wheel roll (model units); rearDistance: rear wheel roll (differs during RWD/AWD wheelspin);
-// box: the gearbox while driven (its last backfire and gear); night: 0..1
-export function poseM5(car, distance, steer, braking, box = null, night = 0, rearDistance = distance) {
-  const { rear, reverse, wheels, fire, brokenRear, wheelRadius = radius } = car.userData
-  rear.emissiveIntensity = brokenRear ? 0 : (braking ? 4 : MAT.red.emissiveIntensity)
-  if (reverse) reverse.emissiveIntensity = brokenRear ? 0 : (box?.gear < 0 ? 4.5 : 0)
-  for (const wheel of wheels) {
-    const isFront = wheel.position.x > 0
-    if (isFront) wheel.rotation.y = steer
-    wheel.userData.spin.rotation.z -= (isFront ? distance : rearDistance) / wheelRadius
-  }
-  fire.burn(box?.bangs ? box.bangAge : 1, box?.bangs ?? 0, night, box?.intensity)
-  // (less to reflect after dark)
-  for (const m of car.userData.reflective) m.envMapIntensity = m.userData.shine * (1 - .82 * night)
 }

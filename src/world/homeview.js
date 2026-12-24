@@ -1,9 +1,8 @@
-// The same metres per map unit as walking and driving. Keep all scenery in board
-// coordinates until the final transform, including the relief and road widths.
+// The land seen from the player's garden. Keep all scenery in board coordinates until the final transform (HOME_SCALE),
+// including the relief and road widths.
 import { PLAYER_HOME, homeWorldToLocal } from './playerhome.js'
-import { HOME_LAYOUT } from './homeplan.js'
+import { HOME_LAYOUT, HOME_SCALE } from './homelayout.js'
 
-export const HOME_SCALE = 1.35
 export const VIEW_RADIUS = 128
 const home = PLAYER_HOME.house
 
@@ -11,7 +10,7 @@ export function nearHome(x, z, radius = VIEW_RADIUS) {
   return (x - home.x) ** 2 + (z - home.z) ** 2 < radius ** 2
 }
 
-// Blend the map's graded plot into the slightly larger, level walkable garden.
+// Blend the map's graded plot into the level walkable garden.
 export function gardenEdge(x, z) {
   const [u, v] = homeWorldToLocal(x, z)
   const { x0, x1, z0, z1 } = HOME_LAYOUT.fence

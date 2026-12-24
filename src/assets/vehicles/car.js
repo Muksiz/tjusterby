@@ -69,7 +69,7 @@ export const carModel = old => old ? CARS.oktania : CARS.bassat
 
 // (the Oktania's, by their old names: the editor, the tests)
 export const carGeo = CARS.oktania.paint, carRestGeo = CARS.oktania.rest, carParkedGeo = CARS.oktania.parked
-export const carLamps = CARS.oktania.lamps, carBlinkGeo = CARS.oktania.blink, CAR_HEAD = CARS.oktania.head, CAR_AXLES = CARS.oktania.axles
+export const carLamps = CARS.oktania.lamps, carBlinkGeo = CARS.oktania.blink, CAR_HEAD = CARS.oktania.head
 
 // the share of the parked cars that are the old model (as in the traffic: beam.js OLD_SHARE); each picked by where it
 // stands, so the same car is always the same

@@ -81,7 +81,6 @@ export function paintGreens(cell = 512) {
   CELLS.forEach((name, i) => { g.save(); g.setTransform(k, 0, 0, k, (i % COLS) * cell, Math.floor(i / COLS) * cell); g.beginPath(); g.rect(0, 0, 512, 512); g.clip(); g.translate(8, 8); g.scale(496 / 512, 496 / 512); PAINT[name](g, rng(i * 97 + 5)); g.restore() })
   return sheet = { canvas: cv, cell }
 }
-export const dropGreens = () => { sheet = null }
 // as a texture: what lies outside the leaves gets their cell's own colour, so no dark rim shows as they shrink
 export function greensTexture(cell, anisotropy = 4) {
   const { canvas } = paintGreens(cell), W = canvas.width, H = canvas.height, src = canvas.getContext('2d').getImageData(0, 0, W, H).data, out = new Uint8Array(W * H * 4)

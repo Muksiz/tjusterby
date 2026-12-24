@@ -25,7 +25,6 @@ export const DECK_Y = 1.38, DECK_X = -2.4 - K
 RAMP.computeBoundingBox()
 const RAMP_LEN = RAMP.boundingBox.max.y
 export const RAMP_FOOT = PIVOT[0] - Math.sin(RAMP_DOWN) * RAMP_LEN
-export const LAVETT_AXLE = T.axle
 
 export const lavett = () => {
   const g = trailerUnit(T)

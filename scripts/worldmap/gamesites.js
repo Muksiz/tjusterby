@@ -1,7 +1,7 @@
 // The game's own places on the map (issue #139): every spot the old board's world uses (src/world/land.js
 // SITES, DC_SPOTS, TJ; src/data.js AIR, KREPPELBY) moved to the new map and fitted to its ground and roads. No IO.
 //
-// The old board is a plain projection of the real map (scripts/osm-import.py `P`: 44 units a km round LAT0, LON0,
+// The old board is a plain projection of the real map (44 units a km round LAT0, LON0,
 // shifted by OX, OZ), so an old point turns back into latitude and longitude exactly (oldToLatLon) and onto the new
 // frame from there. What OpenStreetMap knows by name (the station, the swimming hall, the petrol station, Biltema) goes
 // to its real spot instead; the rest are where the old board's maker put them, moved to the nearest ground that suits

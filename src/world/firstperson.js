@@ -12,7 +12,8 @@
 import * as THREE from 'three/webgpu'
 import { createBox } from './m5drive.js'
 import { createCockpit } from '../assets/vehicles/cockpit.js'
-import { playerCar, poseM5, damageM5, resetM5Damage } from '../assets/vehicles/m5.js'
+import { playerCar } from '../assets/vehicles/m5.js'
+import { poseCar, damageCar, resetCarDamage } from '../assets/vehicles/playercar.js'
 import { supraCar } from '../assets/vehicles/supra.js'
 import { createDebris } from './debris.js'
 import { createSkidMarks } from './skidmarks.js'
@@ -25,8 +26,8 @@ import {
   WALKER, CRASH, solidGrid, createSurface, createWalker, walkStep, freeSpot, createCar, driveStep, walkerYaw,
   exitSpot, createChase, chaseStep, createCrashCam, crashCamStep, mapViewFrom, KMH,
 } from './walk.js'
+import { easeInOut } from './geo.js'
 
-const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 // the mouse: radians a pixel; how far up and down the walker looks; the follow camera's tilt
 const LOOK = .0024, PITCH = 1.45, TILT = [-.15, .9]
@@ -202,7 +203,7 @@ export function createFirstPerson(o) {
     on = false; mode = null
     timeScale = 1; crashCam = null; shake = 0
     lens(mapFov, 1)
-    if (car && carModel) { parkCar(); poseM5(carModel, 0, 0, false, null, 0, 0); headlights(carModel, 0, 0, 0, beamHeight) }
+    if (car && carModel) { parkCar(); poseCar(carModel, 0, 0, false, null, 0, 0); headlights(carModel, 0, 0, 0, beamHeight) }
     // (one left standing between the boards has gone home)
     for (const k of KINDS) if (own[k] && own[k].board === board() && o.between?.(own[k].x, own[k].z)) { if (own[k] === car) car = null; own[k] = null }
     showCars()
@@ -270,7 +271,7 @@ export function createFirstPerson(o) {
       const p = at[k]
       if (mode === 'drive' && car === own[k]) continue
       own[k] = p ? createCar(p.x, p.z, 0, p.h, k) : null
-      if (own[k]) { own[k].board = p.board ?? board(); if (models[k]) resetM5Damage(models[k]) }
+      if (own[k]) { own[k].board = p.board ?? board(); if (models[k]) resetCarDamage(models[k]) }
       if (car?.kind === k) { car = own[k]; if (car) use(car) }
     }
     showCars()
@@ -347,7 +348,7 @@ export function createFirstPerson(o) {
     next.board = car.board
     own[car.kind] = next
     use(next)
-    resetM5Damage(carModel)
+    resetCarDamage(carModel)
     carModel.position.set(next.x, next.y, next.z); carModel.rotation.set(0, next.h, 0)
     crashCam = null; timeScale = 1; shake = 0; recovering = false
     if (on && mode !== 'leave') mode = 'drive'
@@ -447,7 +448,7 @@ export function createFirstPerson(o) {
     if (!imp || imp.speed < 6) return
     const now = performance.now()
     if (!o.reduce) shake = Math.max(shake, Math.min(1, imp.severity * (imp.fatal ? 1.2 : .85)))
-    if (imp.speed >= CRASH.minKmh && carModel) damageM5(carModel, imp, car.damage)
+    if (imp.speed >= CRASH.minKmh && carModel) damageCar(carModel, imp, car.damage)
     emitImpact(imp, imp.fatal)
     if (imp.fatal || now - lastHitSfx > 160) {
       lastHitSfx = now
@@ -648,7 +649,7 @@ export function createFirstPerson(o) {
       const roadDist = car.v * simDt / CAR_SIZE
       const spinDist = (car.v < 0 ? car.v : car.wheelKmh / KMH) * simDt / CAR_SIZE
       const frontDist = car.kind === 'supra' ? roadDist : roadDist + (spinDist - roadDist) * .28
-      poseM5(carModel, frontDist, car.steer, braking, mode === 'drive' ? car.box : null, o.night(), spinDist)
+      poseCar(carModel, frontDist, car.steer, braking, mode === 'drive' ? car.box : null, o.night(), spinDist)
       if (!o.reduce && mode === 'drive' && !car.crashed) {
         if (!skids && ((car.spin || 0) > .12 || Math.abs(car.slip || 0) > .12 || (braking && car.abs))) skids = createSkidMarks(o.scene)
         skids?.record(car, env.surface, braking)

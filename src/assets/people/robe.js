@@ -2,9 +2,10 @@
 // and a hood with nothing to be seen in it. Made for the refinery's kind of material: position, nrm, col and aux
 // (assets/oil/geometry.js). Their feet are at the origin, they look along +z, and are 1.85 m tall.
 import * as THREE from 'three/webgpu'
+import { smooth } from '../../world/geo.js'
 
 const { sin, cos, PI, hypot, min, max, sqrt, exp } = Math, TAU = PI * 2
-const mix = (a, b, k) => a + (b - a) * k, step = (a, b, v) => { const t = min(1, max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t) }
+const mix = (a, b, k) => a + (b - a) * k
 // a sheet of nu by nv, at(u, v) -> [x, y, z], paint(u, v) -> [r, g, b, gloss, glow]; its normals worked out from its neighbours
 function sheet(out, nu, nv, at, paint) {
   const o = out.pos.length / 3, e = 1e-3
@@ -17,13 +18,13 @@ function sheet(out, nu, nv, at, paint) {
 }
 // how wide the robe is at height y (m), and where it hangs in folds
 const WIDE = [[0, .43], [.05, .42], [.5, .33], [.95, .255], [1.2, .245], [1.38, .235], [1.47, .17], [1.52, .125]]
-const wideAt = y => { for (let i = 1; i < WIDE.length; i++) if (y <= WIDE[i][0]) { const [a, r] = WIDE[i - 1], [b, q] = WIDE[i]; return mix(r, q, step(a, b, y)) } return .12 }
+const wideAt = y => { for (let i = 1; i < WIDE.length; i++) if (y <= WIDE[i][0]) { const [a, r] = WIDE[i - 1], [b, q] = WIDE[i]; return mix(r, q, smooth(a, b, y)) } return .12 }
 export function robeGeometry({ leader = false } = {}) {
   const out = { pos: [], nrm: [], col: [], aux: [], idx: [] }, cloth = leader ? [15, 36, 25] : [26, 27, 29], hem = leader ? [190, 148, 62] : [24, 74, 47], void_ = [2, 2, 3]
   // the robe (u round it from the back, so its front is u = .5)
   sheet(out, 56, 30, (u, v) => {
-    const y = v * 1.52, a = u * TAU - PI, fall = 1 - step(.7, 1.4, y), f = 1 + fall * (.075 * cos(a * 11 + sin(y * 2.1) * .5) + .045 * cos(a * 7 + 1.3)), r = wideAt(y) * f, deep = mix(.86, .66, step(.9, 1.4, y))
-    return [sin(a) * r * (1 + .22 * step(1.1, 1.36, y) * (1 - step(1.42, 1.52, y))), y, cos(a) * r * deep]
+    const y = v * 1.52, a = u * TAU - PI, fall = 1 - smooth(.7, 1.4, y), f = 1 + fall * (.075 * cos(a * 11 + sin(y * 2.1) * .5) + .045 * cos(a * 7 + 1.3)), r = wideAt(y) * f, deep = mix(.86, .66, smooth(.9, 1.4, y))
+    return [sin(a) * r * (1 + .22 * smooth(1.1, 1.36, y) * (1 - smooth(1.42, 1.52, y))), y, cos(a) * r * deep]
   }, (u, v) => { const front = Math.abs(u - .5) < .012 || v < .025; return [...(front ? hem : cloth), .12] })
   // the hood: over the head and forward past it; within its edge there is only dark
   sheet(out, 56, 26, (u, v) => {
@@ -37,7 +38,7 @@ export function robeGeometry({ leader = false } = {}) {
     const on = t => { const q = min(2.999, max(0, t * 3)), i = q | 0, f = q - i, s = f * f * (3 - 2 * f); return [0, 1, 2].map(k => mix(path[i][k], path[i + 1][k], mix(f, s, .5))) }
     sheet(out, 18, 14, (u, v) => {
       const p = on(v), a = on(min(1, v + .02)), b = on(max(0, v - .02)); let d = a.map((q, k) => q - b[k]); const l = hypot(...d) || 1; d = d.map(q => q / l)
-      const sx = hypot(d[2], d[0]) || 1, s = [d[2] / sx, 0, -d[0] / sx], w = [d[1] * s[2] - d[2] * s[1], d[2] * s[0] - d[0] * s[2], d[0] * s[1] - d[1] * s[0]], q = min(2.999, v * 3), r = mix(rad[q | 0], rad[(q | 0) + 1], q % 1) * (1 + .06 * cos(u * TAU * 5 + v * 4)), ang = -u * TAU * e, c = cos(ang) * r, h = sin(ang) * r * (1 + .5 * step(.6, 1, v) * (sin(ang) < 0 ? 1 : 0))
+      const sx = hypot(d[2], d[0]) || 1, s = [d[2] / sx, 0, -d[0] / sx], w = [d[1] * s[2] - d[2] * s[1], d[2] * s[0] - d[0] * s[2], d[0] * s[1] - d[1] * s[0]], q = min(2.999, v * 3), r = mix(rad[q | 0], rad[(q | 0) + 1], q % 1) * (1 + .06 * cos(u * TAU * 5 + v * 4)), ang = -u * TAU * e, c = cos(ang) * r, h = sin(ang) * r * (1 + .5 * smooth(.6, 1, v) * (sin(ang) < 0 ? 1 : 0))
       return [(p[0] + s[0] * c + w[0] * h) * e, p[1] + s[1] * c + w[1] * h, p[2] + s[2] * c + w[2] * h]
     }, (u, v) => [...(v > .94 ? hem : cloth), .12])
   }

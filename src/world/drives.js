@@ -2,17 +2,12 @@
 // No DOM or three.js.
 import { KIND } from './lanes.js'
 import { nearestOn } from './roadgraph.js'
+import { offWalls } from './geo.js'
 
 // how near a house's walls its driveway ends (the garage beside it, garages.js, reckoned in), and how near a small road
 // another one's end is when it leads out of it
 const AT = 4.5, JOINS = 1.6
 const OWN = new Set([KIND.grus, KIND.infart, KIND.uppfart])
-
-// how far (x, z) is from house h's walls, 0 inside
-export function offWalls(h, x, z) {
-  const c = Math.cos(h.a), s = Math.sin(h.a), dx = x - h.x, dz = z - h.z
-  return Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - h.w / 2), Math.max(0, Math.abs(dx * s + dz * c) - h.d / 2))
-}
 
 // the lanes (lanes.js) that lead only to house h: one end by it and by no other house nearer, the other end by none,
 // and no other small road leading out of them on the way

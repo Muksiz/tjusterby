@@ -501,8 +501,7 @@ export function fleetRoutes(L, kit, P = planner(L.net.graph)) {
     return pts
   }
   const yardZ = p => { const [ox, oz] = SITES.schakt, c = Math.cos(SITES.schaktA), s = Math.sin(SITES.schaktA); return (p[0] - ox) * s + (p[1] - oz) * c }
-  const smoothK = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t) }
-  const laneOut = p => 1.6 * smoothK(Y.home[1], Y.home[1] + 6, yardZ(p))
+  const laneOut = p => 1.6 * smooth(Y.home[1], Y.home[1] + 6, yardZ(p))
   const gateL = schaktAt(Y.gate, 28)
   const yardOut = ['field', { pts: yardPts([Y.home, [Y.gate, 28]]) }, null, laneOut], yardIn = ['field', { pts: yardPts([Y.home, [Y.gate, 28]]).reverse() }, null, laneOut]
   // (from the gate to a point, and back from it to the gate. The track from the gate out to the street has two lanes as

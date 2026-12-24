@@ -3,12 +3,11 @@
 // from the lawn's edge to the far shore. No DOM, no three.js (tests/cabinvista.test.js); drawn by assets/cabin/vista.js
 // and ground.js. map: story/view.js landView's (none: the yard's own ground goes on, and the skerries are all there is).
 import { DECK, HOUSE, PORCH, SAUNA, WATER, YARD, groundAt, pathAt, shoreAt } from './cabinplan.js'
-import { rng } from './geo.js'
+import { rng, smooth, lump } from './geo.js'
 import { KINDS } from './paint.js'
 import { COOLERS, FLARES, SPHERES, STACKS, TANKS, UNITS } from './refineryplan.js'
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
-const sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }
 
 // ---------- the map's frame ----------
 // Metres to one of the map's units (as the refinery's own level has it), which way the cabin looks on it (out over the
@@ -20,14 +19,13 @@ export const toHere = (mx, mz) => { const u = (mx - AT.x) * PER, v = (mz - AT.z)
 export const REACH = 2600
 
 // ---------- the ground's cover in the yard ----------
-const lump = (x, z) => Math.sin(x * .71 + z * .43) * .5 + Math.sin(x * .33 - z * .87 + 2) * .5
 // is (x, z) under a building, or where no grass can grow?
 export const BOXED = [[HOUSE.x0 - .5, HOUSE.x1 + .5, HOUSE.z0 - .4, HOUSE.z1 + .4], [-6.7, -1, -8.3, -5], [DECK.x0, DECK.x1, DECK.z0 - 1, DECK.z1], [PORCH.x0, PORCH.x1, PORCH.z0, PORCH.z1 + 1], [SAUNA.x0 - 1.8, SAUNA.x1 + .3, SAUNA.z0 - .3, SAUNA.z1 + .3],
   ...['vedbod', 'dass', 'bathus', 'vaxthus'].map(k => { const p = YARD[k]; return [p.x - p.w / 2 - .2, p.x + p.w / 2 + .2, p.z - p.d / 2 - .2, p.z + p.d / 2 + .2] }), ...YARD.land.map(([x, z]) => [x - 1.15, x + 1.15, z - .65, z + .65])]
 export const covered = (x, z, e = 0) => BOXED.some(([a, b, c, d]) => x > a - e && x < b + e && z > c - e && z < d + e)
 // how much bare granite shows, how much lawn there is (the rest is the wood's floor)
-export function rockAt(x, z) { const d = z - shoreAt(x); return Math.max(1 - sm(3, 8.5, d + lump(x * 1.7, z * 1.7) * 2.6), sm(.5, .75, lump(x * .6 + 3, z * .6)) * sm(-7, -12, z) * .9) }
-export const lawnAt = (x, z) => (1 - sm(15, 21, Math.hypot(x, (z - 1) * 1.05) + lump(x, z) * 2)) * (1 - rockAt(x, z))
+export function rockAt(x, z) { const d = z - shoreAt(x); return Math.max(1 - smooth(3, 8.5, d + lump(x * 1.7, z * 1.7) * 2.6), smooth(.5, .75, lump(x * .6 + 3, z * .6)) * smooth(-7, -12, z) * .9) }
+export const lawnAt = (x, z) => (1 - smooth(15, 21, Math.hypot(x, (z - 1) * 1.05) + lump(x, z) * 2)) * (1 - rockAt(x, z))
 
 // ---------- the land ----------
 // Backs of granite in the strait: { x, z, w, h } (half as wide as long, h over the water)
@@ -44,13 +42,13 @@ export function createVista(map = null) {
   function farY(x, z) {
     const [a, b] = toMap(x, z), h = map.height(clamp(a, G.x0 + 2, G.x0 + G.w - 6), clamp(b, G.z0 + 2, G.z0 + G.h - 6))
     // (the map's grid is some ten metres wide here: what lies between its points is made up)
-    const rough = (Math.sin(x * .11 + z * .05) * Math.sin(z * .083 - x * .031) + Math.sin(x * .047 - z * .071 + 1.3) * .8) * sm(.1, 1.6, h)
+    const rough = (Math.sin(x * .11 + z * .05) * Math.sin(z * .083 - x * .031) + Math.sin(x * .047 - z * .071 + 1.3) * .8) * smooth(.1, 1.6, h)
     return WATER + (h < 0 ? Math.max(h * PER * 2, -14) : h * PER + rough)
   }
   // the ground's height anywhere
   function y(x, z) {
     const out = outOf(x, z), near = out < 95 || !map ? Math.max(groundAt(x, z), WATER - 14) : 0
-    let v = out <= 0 ? near : !map ? near : near + (farY(x, z) - near) * sm(0, 95, out)
+    let v = out <= 0 ? near : !map ? near : near + (farY(x, z) - near) * smooth(0, 95, out)
     if (out > 0) for (const k of SKERRIES) {
       const u = (x - k.x) / k.w, w = (z - k.z) / (k.w * .5), a = Math.atan2(w, u), q = Math.hypot(u, w) * (1 + Math.sin(a * 3 + k.x) * .13 + Math.sin(a * 5 + k.z) * .08)
       if (q < 1.6) v = Math.max(v, WATER + k.h * (1 - q * q) * (1 + Math.sin(x * .5 + k.z) * Math.sin(z * .43) * .14))
@@ -81,7 +79,7 @@ export function nearTrees() {
     const x = r.range(-42, 42), z = r.range(-26, 38), d = Math.hypot(x * .95, z - 1)
     if (d < 15.5 || z < -9 && Math.abs(x) < 8 || !clear(x, z) || Object.values(YARD).some(p => p.x !== undefined && Math.hypot(x - p.x, z - p.z) < 3.2) || x < -9 && d < 19 && z > -6 && z < 9 || Math.hypot(x - 13.5, z - 7) < 7.5) continue
     // (the wood closes in away from the yard and the shore)
-    const shore = z - shoreAt(x), apart = 2 + 2.6 * (1 - sm(17, 30, d)) + 1.6 * (1 - sm(5, 14, shore))
+    const shore = z - shoreAt(x), apart = 2 + 2.6 * (1 - smooth(17, 30, d)) + 1.6 * (1 - smooth(5, 14, shore))
     if (out.some(t => Math.hypot(t.x - x, t.z - z) < apart)) continue
     const b = r(), kind = shore < 11 ? (b < .16 ? 'birch' : 'scots') : b < .27 ? 'birch' : b < .74 ? 'spruce' : 'scots'
     out.push({ x, z, kind, s: r.range(.7, 1.15) * (shore < 9 ? .66 : 1), a: r() * 6.28 })
@@ -94,7 +92,7 @@ export const trunks = () => nearTrees().filter(t => Math.abs(t.x) < 25 && t.z < 
 // The wood as one sees it from the yard: whole trees, and what grows, lies and stands under them. sun: how much of it
 // reaches there. low: fewer
 export function woods(vista, { low = false } = {}) {
-  const r = rng(77), out = [], { y, wooded } = vista, shade = (x, z) => 1 - .72 * (1 - lawnAt(x, z)) * sm(14, 24, Math.hypot(x, z - 1))
+  const r = rng(77), out = [], { y, wooded } = vista, shade = (x, z) => 1 - .72 * (1 - lawnAt(x, z)) * smooth(14, 24, Math.hypot(x, z - 1))
   const put = (kind, x, z, s, sunk = 0, more = null) => out.push({ kind, x, y: y(x, z) - sunk, z, s, a: r() * 6.283, sun: shade(x, z), ...more })
   for (const t of nearTrees()) out.push({ ...t, y: y(t.x, t.z) - .12, sun: 1 })
   const bare = (x, z) => covered(x, z, .5) || pathAt(x, z) > .02 || pathAt(x, z, true) > .02 || Object.values(YARD).some(p => p.x !== undefined && Math.hypot(x - p.x, z - p.z) < 1.9) || Math.hypot(x - 13.5, z - 6) < 6.5
@@ -103,7 +101,7 @@ export function woods(vista, { low = false } = {}) {
   for (let x = -R; x < R; x += step) for (let z = -R; z < R; z += step) {
     const px = x + r() * step, pz = z + r() * step, a = r(), b = r(), d = Math.hypot(px, pz)
     if (Math.abs(px) < 42 && pz > -26 && pz < 38 || d > R || a > .84 || vista.onSkerry(px, pz) || !wooded(px, pz)) continue
-    const low1 = sm(1.1, 4, y(px, pz) - WATER)
+    const low1 = smooth(1.1, 4, y(px, pz) - WATER)
     if (pathAt(px, pz, true) > 0) continue
     put(low1 < .5 ? (b < .8 ? 'scots' : 'birch') : b < .24 ? 'birch' : b < .7 ? 'spruce' : 'scots', px, pz, r.range(.7, 1.3) * (.7 + .3 * low1), .15, { sun: 1 })
   }
@@ -178,7 +176,7 @@ export function lee(vista) {
 export function canopy(vista, x, z) {
   const d = Math.hypot(x, z)
   if (d < 230 || !vista.wooded(x, z)) return 0
-  return sm(230, 340, d) * sm(2, 6.5, vista.y(x, z) - WATER) * (8.5 + 2 * Math.sin(x * .07) * Math.sin(z * .061))
+  return smooth(230, 340, d) * smooth(2, 6.5, vista.y(x, z) - WATER) * (8.5 + 2 * Math.sin(x * .07) * Math.sin(z * .061))
 }
 
 // The houses along the shores, as assets/oil/land.js farHouses draws them

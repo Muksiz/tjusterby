@@ -1,12 +1,10 @@
 // Geometry helpers shared by the 3D world: map units are used directly as world units,
 // map x -> world x, map y -> world z (north is -z), heights in world y.
 
-export const BOARD = { x0: -80, x1: 1120, z0: -80, z1: 880 } // must match scripts/osm-import.py
+export const BOARD = { x0: -80, x1: 1120, z0: -80, z1: 880 } // the old board's (scale.js)
 // The map (index.js, issue #136) is a bigger board than the old one the game's data is written for: it sets the board's
-// rectangle once, before anything is built. BW, BD and CENTER below stay the old board's.
+// rectangle once, before anything is built.
 export function setBoard(r) { Object.assign(BOARD, { x0: r.x0, x1: r.x1, z0: r.z0, z1: r.z1 }) }
-export const BW = BOARD.x1 - BOARD.x0, BD = BOARD.z1 - BOARD.z0
-export const CENTER = [(BOARD.x0 + BOARD.x1) / 2, (BOARD.z0 + BOARD.z1) / 2]
 
 export function rng(seed) {
   let s = seed % 2147483647
@@ -21,6 +19,14 @@ export function rng(seed) {
 export const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 export const lerp = (a, b, t) => a + (b - a) * t
 export const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }
+export const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
+// the small rise and fall of rough ground at (x, z), about -1..1
+export const lump = (x, z) => Math.sin(x * .71 + z * .43) * .5 + Math.sin(x * .33 - z * .87 + 2) * .5
+// how far (x, z) is from the walls of house h ({ x, z, w, d, a }), 0 inside
+export function offWalls(h, x, z) {
+  const c = Math.cos(h.a), s = Math.sin(h.a), dx = x - h.x, dz = z - h.z
+  return Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - h.w / 2), Math.max(0, Math.abs(dx * s + dz * c) - h.d / 2))
+}
 
 // ---------- curves ----------
 // Uniform Catmull-Rom through the points (same curve as the old SVG map), sampled about every `step` units.

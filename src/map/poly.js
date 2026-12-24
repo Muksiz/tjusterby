@@ -19,7 +19,6 @@ export function bounds(P) {
   for (const [x, z] of P) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z }
   return { x0, z0, x1, z1 }
 }
-export const lineLength = P => { let l = 0; for (let i = 1; i < P.length; i++) l += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); return l }
 
 // even-odd point in a polygon given as rings (an outer ring and its holes, or islands inside a sea)
 export function inRings(rings, x, z) {

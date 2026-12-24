@@ -16,10 +16,8 @@ export const ART_IDS = Object.keys(A)
 const PLACED = (() => {
   const out = {}; let x = 4, y = 4, row = 0
   for (const id of [...ART_IDS].sort((a, b) => A[b][1] - A[a][1])) { const [w, h] = A[id]; if (x + w + 4 > SHEET) { x = 4; y += row + 6; row = 0 } out[id] = { x, y, w, h }; x += w + 6; row = Math.max(row, h) }
-  out.height = y + row + 4
   return out
 })()
-export const ART_HEIGHT = PLACED.height
 export const artRect = id => { const r = PLACED[id]; if (!r) throw new Error(`no art ${id}`); return r }
 // [u0, v0, u1, v1], v up
 export const artUv = id => { const r = artRect(id); return [r.x / SHEET, 1 - (r.y + r.h) / SHEET, (r.x + r.w) / SHEET, 1 - r.y / SHEET] }

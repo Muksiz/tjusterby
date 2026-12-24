@@ -1,58 +1,24 @@
-// Geography in map units (x east, z south, about 44 units per km). The coast, lakes, farmland, rivers,
-// town areas and roads come from OpenStreetMap through scripts/osm-import.py (src/mapdata.js);
-// what the game adds (Östbanan, the airport, the labels) is placed by hand here.
-import { WATER as OSM_WATER, FARM, BORGA, REF, OSM_ROADS } from './mapdata.js'
-export { FARM, BORGA, REF }
-// water left out of the OSM extract: the two little reedy ponds south of Tolkis bollplan (one polygon, every point
-// inside this box), so the ground there is dry
-const DROP_WATER = [[396, 358, 426, 390]]
-export const WATER = OSM_WATER.filter(R => !DROP_WATER.some(([x0, z0, x1, z1]) =>
-  R.every((v, i) => i % 2 ? v >= z0 && v <= z1 : v >= x0 && v <= x1)))
+// What the game places by hand (Östbanan, the airport, the labels, the signs), in the old board's map units (x east, z south,
+// about 44 units per km): world/scale.js and the map's import carry it onto the map, whose own geography is public/map/.
 
-export const E18 = OSM_ROADS.e18
-// r0: old Helsinki road (170) into Borgå, r1: Tjusterbyvägen, carried on as Kungsvägen to Borgå (OSM's r5 east of
-// Tjusterby, so the two make one road that bends round), r2: Sköldvik road (148), r3: Pellingevägen, r4: Lovisavägen,
-// r6: Mäntsälävägen, r7: Tolkisvägen, carried on over the bridge as Emsalövägen (OSM's r8, which overlaps r7's last
-// stretch, so the two would lie on top of each other), r9: Västra Mannerheimleden (55) from Kungsporten under the E18
-// into Borgå, r10: Hindhårsvägen (OSM's r5 on west of Tjusterby, the 1531, past Hindhår to Hagalund),
-// r11: Jackarbyvägen (road 1571, from Borgå east past Kreppelby and Jackarby), r12: the road from Hax to Mäntsälävägen
-// Jackarbyvägen is not in the OpenStreetMap extract: traced from a map, so it is approximate
-export const JACKARBY = [[686, 74], [712, 64], [740, 62], [772, 74], [790, 96], [800, 120], [816, 133], [840, 138], [864, 135], [882, 121],
-  [896, 100], [906, 78], [914, 56], [924, 36], [936, 16], [952, 2], [968, -8], [982, -12], [1000, -12], [1018, -11], [1042, -8], [1066, -6], [1092, -2], [1116, 2], [1140, 5]]
+// A few roads of the old board, in its frame: which way each leaves it (world/buses.js LINES) and where the tips' spurs were
+// off them (world/land.js TIP_SPEC). The map's own streets are public/map/main/. All but r18 are from OpenStreetMap
+// (© OpenStreetMap contributors, ODbL). r0: the old Helsinki road (170) into Borgå, r1: Tjusterbyvägen on as
+// Kungsvägen to Borgå, r2: Sköldvik road (148), r3: Pellingevägen, r6: Mäntsälävägen, r7: Tolkisvägen on over the bridge
+// as Emsalövägen, r10: Hindhårsvägen west of Tjusterby (the 1531), r18: from the 1551 past Seitlax towards Gäddrag
+const TO_BORGA = [[482,123.5],[452,132],[435,135],[421,131.5],[384.5,150],[367.5,139],[345,146.5],[331.5,143.5],[312,120.5],[280,110.5],[260.5,98],[176,87],[148.5,104.5],[120,106.5],[103.5,112],[61,112],[36.5,123],[-17.5,168.5],[-30.5,174],[-48,174],[-75,195.5],[-104,205.5]]
+export const E18 = [[1002,-104],[984,-85],[960,-72.5],[918,-67],[802.5,-30],[755.5,-19.5],[707,-1],[670.5,4.5],[617,6.5],[585,18],[546,58.5],[501,139],[483.5,161],[448.5,189.5],[381.5,227],[355,248.5],[327,279.5],[279.5,308.5],[266.5,324.5],[243.5,369.5],[217,397],[188.5,416.5],[147,435.5],[104,462],[47.5,480],[-39,519],[-70.5,543],[-89.5,569.5],[-104,582]]
 export const ROADS = {
   // bent a little north at Ölstens, clear of Östbanan's tunnel mouth
-  r0: OSM_ROADS.r0.flatMap(p => p[0] === 358 && p[1] === 241.5 ? [[430, 217], p] : [p]),
+  r0: [[662.5,91.5],[578,131.5],[547,135],[506.5,183.5],[450,214.5],[358,241.5],[305.5,288.5],[279.5,305.5],[232,326],[174.5,366.5],[152.5,377],[125.5,402],[-23.5,500.5],[-104,567.5]].flatMap(p => p[0] === 358 && p[1] === 241.5 ? [[430, 217], p] : [p]),
   // (its end at Kungsporten into the roundabout from the west)
-  r1: [...OSM_ROADS.r1.slice(0, -1), ...OSM_ROADS.r5.filter(([x]) => x > 340 && x < 440).reverse(), [446, 129.5], [453, 126.5], [458.5, 126.5]],
-  r2: OSM_ROADS.r2, r3: OSM_ROADS.r3, r4: OSM_ROADS.r4,
-  r6: OSM_ROADS.r6, r7: [...OSM_ROADS.r7.slice(0, -1), ...OSM_ROADS.r8.slice(1)], r9: OSM_ROADS.r9,
-  r10: OSM_ROADS.r5.filter(([x]) => x <= 343), r11: JACKARBY,
-  // r12: the road from Hax east to Mäntsälävägen (placed from a map; land.js carries its end on to meet r6)
-  r12: [[364, 30], [384, 34], [402, 37], [417, 38]],
-  // r13: the way in to Biltema (SITES.biltema), off the way in to Kungsporten's car park (r14) between the roundabout
-  // and the car park: south, then west between the car park and the E18, and up into the lane in front of Biltema's
-  // bays (only there once Biltema is built)
-  r13: [[467.1, 143.6], [467.5, 151], [464, 160], [457, 166], [447, 175.5], [439.5, 181.5], [433.5, 183.5], [430.5, 181], [427.5, 177.5]],
-  // placed from a map: r15: the 1541 from the old Helsinki road
-  // (leaving it a little west of Ölstens) south past Tolkkinen to Tolkisvägen; r16: the 1551 south from Pellingevägen past Hummelsund and Vessölandet to
-  // Sondby; r17: Kråkövägen, out to Kråkö and round the island; r18: from the 1551 past Seitlax, Barnens by, Fagersta
-  // and Strandby towards Voolahti and Gäddrag
-  r15: [[402.1, 225.4], [403, 238], [406.5, 252], [411.5, 265], [423.5, 280], [434, 296.5], [443.5, 310], [455, 324]],
-  r16: [[769, 266], [781.5, 282.5], [781.5, 305.5], [781.5, 331], [790.5, 356.5], [785.5, 383], [776, 400.5], [759.5, 413], [756, 430.5], [763.5, 453.5], [758.5, 477.5], [754, 504], [756.5, 527], [773, 543.5], [780, 568], [781.5, 593.5], [794, 621], [818, 642], [841, 660], [857.5, 678], [872.5, 694], [889.5, 717.5], [899, 740], [917, 746], [935.5, 742], [959, 745], [984.5, 753.5], [1011, 754.5], [1032, 754.5], [1044, 757]],
-  r17: [[759.5, 413], [738, 398.5], [714, 388.5], [689.5, 371.5], [664.5, 360], [646, 356.5], [638, 339], [627, 324], [604, 309], [583, 311], [570.5, 327.5], [574.5, 347], [563.5, 365], [570.5, 384], [589, 391], [615, 392], [632, 378.5], [640.5, 364], [646, 356.5]],
+  r1: [[342,256],[335.5,215],[336.5,195],[324,167.5], ...TO_BORGA.filter(([x]) => x > 340 && x < 440).reverse(), [446, 129.5], [453, 126.5], [458.5, 126.5]],
+  r2: [[-104,263],[-82.5,272],[-49.5,295.5],[3.5,310.5],[58.5,348.5],[120.5,359.5],[166.5,384],[176,399],[183.5,467],[191.5,480.5],[216.5,494.5],[224,503],[229,522.5]],
+  r3: [[1144,631],[1131,607.5],[1132.5,587],[1126.5,557.5],[1132.5,528.5],[1112.5,522],[1106.5,511.5],[1105.5,494.5],[1086.5,468],[1092,447],[1093,418.5],[1081.5,402],[1076.5,386.5],[1066.5,345.5],[1056,337],[1025.5,336.5],[1002,323.5],[984,300.5],[972,293.5],[937.5,300],[924,311.5],[908.5,308],[880,287],[845.5,289.5],[820.5,270],[786,279],[765.5,262.5],[754,250],[734,236.5],[714.5,210.5],[690.5,195],[685,182.5],[667.5,176],[636,148.5],[619,112]],
+  r6: [[481.5,120],[463,100.5],[422.5,34],[414,-4],[414.5,-43],[403,-76],[411,-104]],
+  r7: [[576.5,132],[519,222],[496,267],[447,336],[420.5,382],[420.5,397],[434,414.5],[429,464.5],[423.5,483.5],[429.5,499.5],[430.5,515], [440.5,536],[442.5,554],[467.5,572],[460.5,598],[477.5,626],[491.5,640],[495.5,661.5],[508.5,674.5],[510,708],[518.5,719.5],[540.5,738],[552.5,757.5],[558,771.5],[559.5,795.5],[571,807.5],[570,834.5],[576,860],[578.5,886],[572.5,904]],
+  r10: TO_BORGA.filter(([x]) => x <= 343),
   r18: [[776, 400.5], [791, 405], [801, 421], [824.5, 434.5], [845, 455], [865, 474], [876.5, 495.5], [885.5, 515], [905.5, 540.5], [928, 559.5], [944, 578.5], [953.5, 594.5], [960, 610.5], [980.5, 618.5], [999.5, 624], [1011, 640], [1030.5, 646], [1056, 635], [1073, 621.5], [1096, 616.5], [1112, 614], [1126, 612]],
-  // Borgnäsvägen (1492), north-west from Hindhår through the forest to the board's edge (traced from a map): r19 the
-  // bit at Hindhår, r20 the rest, which the airport's earthworks take away (infra cutRoad: cones close what is left)
-  r19: [[141.5, 53.5], [148, 57.5], [155, 60.5], [161, 66.5], [164, 74], [164.5, 82.5], [165, 86.5]],
-  r20: [[46, -86], [48.5, -79], [50.5, -74.5], [57, -67.5], [60, -63.5], [62, -59], [64.5, -54.5], [68.5, -45.5], [72.5, -36], [75, -26.5], [79.5, -18], [85, -10.5], [92, -4.5], [96.5, 3.5], [101, 11.5], [109, 14], [116.5, 14.5], [124.5, 15.5], [131.5, 20.5], [136, 27.5], [138, 36.5], [138, 45.5], [141.5, 53.5]],
-  // the road down to the bar in Hammars (from a sketch), ending in its car park: r21 the bit at the Gammelbacka road, r22 the rest, which goes
-  // under the water when Hammars floods (infra cutRoad: cones close what is left)
-  r21: [[525.5, 211.5], [529.5, 216], [534, 218], [538.5, 220.5]],
-  r22: [[538.5, 220.5], [543.5, 222.5], [548, 225], [552.5, 228], [556.5, 232.5], [558.5, 237.5], [558.5, 242.5], [559, 247.5], [560, 252.5], [560.5, 257.5], [559, 262], [557.5, 266.5], [556.5, 271.5], [557, 276.5], [557, 279.4]],
-  // Kungsporten's roundabout: r14 the way in to the car park, off it into the car park's east end;
-  // r23 the way in to the Snigel petrol station (SITES.snigel), off it to the north-east
-  r14: [[461.8, 148.8], [466.8, 138.2]],
-  r23: [[487.92, 100.12], [485.9, 105.8], [484.5, 110.5], [482, 115.5]],
 }
 // the forest round Hindhår, north of Hindhårsvägen (drawn by hand): its part on the airport plot is felled for the
 // airport (p_air0, world/nature.js buildAirForest), the rest stays
@@ -62,8 +28,6 @@ export const HINDHAR_FOREST = [
 ]
 // Kreppelby, by Jackarbyvägen: where the skyscrapers of the metropolis go (the side quest)
 export const KREPPELBY = [972, -42]
-// farms along Hindhårsvägen between Tjusterby and Hindhår, and west of Hindhår
-export const HAMLETS = [[242, 120], [214, 70], [122, 120], [80, 92]]
 // Östbanan (planned, not built): from Helsingfors past Tjusterby, under the E18, through Borgå, then north of the
 // bay along Jackarbyvägen past Kreppelby, on to Kotka
 export const RAIL = [[-95, 236], [0, 242], [100, 248], [200, 249], [270, 245], [320, 240], [372, 234], [420, 229], [470, 222],

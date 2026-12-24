@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import * as THREE from 'three/webgpu'
 import { MAT } from '../src/world/kit.js'
 import { headlights } from '../src/assets/vehicles/lights.js'
-import { poseM5, damageM5, resetM5Damage } from '../src/assets/vehicles/m5.js'
+import { poseCar, damageCar, resetCarDamage } from '../src/assets/vehicles/playercar.js'
 import { supraCar } from '../src/assets/vehicles/supra.js'
 import { createCockpit } from '../src/assets/vehicles/cockpit.js'
 import { SUPRA, SUPRA_RATIOS, createBox, driveKey, rpmAt } from '../src/world/m5drive.js'
@@ -44,7 +44,7 @@ describe('Toyota GR Supra (A90) 3D model', () => {
     const car = supraCar()
     const { wheels, rear, flames, glow } = car.userData
     const running = rear.emissiveIntensity
-    poseM5(car, 1, .2, true, { bangs: 2, bangAge: .04, intensity: 1 }, 1)
+    poseCar(car, 1, .2, true, { bangs: 2, bangAge: .04, intensity: 1 }, 1)
     expect(rear.emissiveIntensity).toBeGreaterThan(running)
     for (const w of wheels) {
       expect(w.rotation.y).toBe(w.position.x > 0 ? .2 : 0)
@@ -59,10 +59,10 @@ describe('Toyota GR Supra (A90) 3D model', () => {
     expect(car.userData.beam[0].visible).toBe(true)
     headlights(car, 0)
     expect(car.userData.beam[0].visible).toBe(false)
-    damageM5(car, { lx: 1.8, lz: .1, severity: .8 }, { front: .85, rear: 0, left: 0, right: 0, total: .85 })
+    damageCar(car, { lx: 1.8, lz: .1, severity: .8 }, { front: .85, rear: 0, left: 0, right: 0, total: .85 })
     expect(car.userData.damaged).toBe(true)
     expect(car.userData.brokenFront).toBe(true)
-    resetM5Damage(car)
+    resetCarDamage(car)
     expect(car.userData.damaged).toBe(false)
     expect(car.userData.brokenFront).toBe(false)
   })

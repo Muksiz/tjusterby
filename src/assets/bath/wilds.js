@@ -1,10 +1,9 @@
 // What lies on the ground by the jungle lake (issue #427), worked out in code: a litter of fallen leaves, and weathered
 // rock with its cracks. Two square tiles that repeat, as layers: how light (r), its slopes (g, b), and what it is made of
 // (a: litter, dry leaf to green; rock, lichen). surfaces.js (wild) lays and colours them. No three.js.
-import { rng } from '../../world/geo.js'
+import { rng, smooth } from '../../world/geo.js'
 
 const clamp = v => v < 0 ? 0 : v > 1 ? 1 : v
-const ease = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t) }
 // smooth noise that repeats after n cells, octave by octave
 function noise(size, n, octaves, r) {
   const out = new Float32Array(size * size)
@@ -12,8 +11,8 @@ function noise(size, n, octaves, r) {
   for (let o = 0; o < octaves; o++, n *= 2, k *= .5) {
     const g = Float32Array.from({ length: n * n }, () => r())
     for (let y = 0, i = 0; y < size; y++) {
-      const v = y / size * n, j = Math.floor(v), q = ease(0, 1, v - j), a = j * n, b = (j + 1) % n * n
-      for (let x = 0; x < size; x++, i++) { const u = x / size * n, c = Math.floor(u), d = (c + 1) % n, p = ease(0, 1, u - c); out[i] += k * ((g[a + c] * (1 - p) + g[a + d] * p) * (1 - q) + (g[b + c] * (1 - p) + g[b + d] * p) * q) }
+      const v = y / size * n, j = Math.floor(v), q = smooth(0, 1, v - j), a = j * n, b = (j + 1) % n * n
+      for (let x = 0; x < size; x++, i++) { const u = x / size * n, c = Math.floor(u), d = (c + 1) % n, p = smooth(0, 1, u - c); out[i] += k * ((g[a + c] * (1 - p) + g[a + d] * p) * (1 - q) + (g[b + c] * (1 - p) + g[b + d] * p) * q) }
     }
   }
   return out
@@ -36,8 +35,8 @@ export function wildMaps(size = 512) {
         const u = (x * c + y * s) / L, v = (-x * s + y * c) / W; if (Math.abs(u) > 1.02) continue
         const half = (1 - u * u) ** .8 * (1 - .22 * u), e = Math.abs(v) / Math.max(.02, half), i = (Math.round(Y + y) & m) * size + (Math.round(X + x) & m)
         if (e < 1) {
-          const rib = ease(.13, 0, Math.abs(v)), vein = .5 + .5 * Math.sin((u - Math.abs(v) * .5) * 26)
-          tone[i] = lit * (.82 + .1 * vein + .25 * rib + .12 * (v > 0 ? 1 : -1) - .25 * ease(.75, 1, e)) * (.75 + .5 * grain[i]); made[i] = of
+          const rib = smooth(.13, 0, Math.abs(v)), vein = .5 + .5 * Math.sin((u - Math.abs(v) * .5) * 26)
+          tone[i] = lit * (.82 + .1 * vein + .25 * rib + .12 * (v > 0 ? 1 : -1) - .25 * smooth(.75, 1, e)) * (.75 + .5 * grain[i]); made[i] = of
           high[i] = .8 + age * .7 + tilt * u + curl * Math.abs(v) - .1 * rib + vein * .02
         } else if (e < 1.5) tone[i] *= .72 + .28 * (e - 1) * 2
       }
@@ -50,7 +49,7 @@ export function wildMaps(size = 512) {
     for (let y = 0, i = 0; y < size; y++) for (let x = 0; x < size; x++, i++) {
       const X = x + (bend[i] - .5) * size * .34, Y = y + (bend2[i] - .5) * size * .34; let a = 1e9, b = 1e9
       for (const p of pts) { const dx = wrap((X - p[0]) % size), dy = wrap((Y - p[1]) % size), d = dx * dx + dy * dy; if (d < a) { b = a; a = d } else if (d < b) b = d }
-      const crack = ease(size * .022, 0, Math.sqrt(b) - Math.sqrt(a)) * ease(.36, .55, soft[i]), pit = ease(.6, .72, grain[i]), lichen = ease(.54, .6, spots[i])
+      const crack = smooth(size * .022, 0, Math.sqrt(b) - Math.sqrt(a)) * smooth(.36, .55, soft[i]), pit = smooth(.6, .72, grain[i]), lichen = smooth(.54, .6, spots[i])
       high[i] = soft[i] * 2.6 + grain[i] * .55 - crack * .55 - pit * .22 + lichen * .05
       tone[i] = (.3 + .55 * soft[i] + .3 * grain[i]) * (1 - .62 * crack) * (1 - .28 * pit); made[i] = lichen * (.6 + .4 * grain[i])
     }
