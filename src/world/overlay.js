@@ -1,4 +1,4 @@
-// HTML on top of the canvas: place names, money pops, the hover tooltip.
+// HTML on top of the canvas: place names (only seen from above), money pops, the hover tooltip.
 import * as THREE from 'three/webgpu'
 import { inViewZ } from './material.js'
 
@@ -93,9 +93,11 @@ export function buildOverlay(root, L) {
       if (!tipAt) requestAnimationFrame(() => { placeTip(tipAt.x, tipAt.y); tipAt = null })
       tipAt = { x, y }
     },
-    update(camera, w, h, dt) {
+    // names: false in first person, where no place name hangs in the air (debug mode's junction ids, dbgk, still do)
+    update(camera, w, h, dt, names = true) {
       const camPos = camera.position
       for (const l of labels) {
+        if (!names && l.cls !== 'dbgk') { if (l.shown !== false) { l.el.style.display = 'none'; l.shown = false } continue }
         _v.copy(l.pos).project(camera)
         const d = camPos.distanceTo(l.pos)
         const far = l.cls === 'v' || l.cls === 'part' ? 760 : l.cls === 'isl' ? 620 : l.cls === 'sea' ? 1500 : 4000
