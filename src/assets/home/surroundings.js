@@ -133,9 +133,9 @@ export function* surroundingsSteps(map, { above, below, haze, clear, low = false
   const whole = low ? WHOLE.low : WHOLE.high
   buildWoods(air, trees.filter(t => t.d >= whole), vista.y, r, group)
   for (const t of trees) if (t.d < whole) green.push({ kind: ['spruce', 'scots', 'birch'][t.kind], x: t.x, y: vista.y(t.x, t.z) - .15, z: t.z, s: t.s * .95, a: t.a, sun: 1, far: true })
-  const plants = buildPlants(air, green, { low }); plants.group.name = 'greenery'; group.add(plants.group)
+  const plants = buildPlants(air, green, { low, square: 90 }); plants.group.name = 'greenery'; group.add(plants.group)
   const field = new THREE.Group(), toned = rows.map(q => { const k = r.range(.72, 1.15); return { ...q, c: (CROPS[q.crop] ?? CROPS[1]).map(v => v * k) } }), green1 = c => mix(c, vec3(.16, .26, .06), u.fresh)
-  field.add(buildTufts(air, toned.filter(q => q.fine), { blades: 8, height: .84, width: .015, spread: .4, lean: .18, ear: .15 }, { shadows, tint: green1, name: 'grain' }).group, buildTufts(air, toned.filter(q => !q.fine), { blades: 5, height: .84, width: .045, spread: .5, lean: .14, ear: .14 }, { shadows, tint: green1, name: 'grain' }).group); group.add(field)
+  field.add(buildTufts(air, toned.filter(q => q.fine), { blades: 8, height: .84, width: .015, spread: .4, lean: .18, ear: .15 }, { shadows, tint: green1, name: 'grain', square: 60 }).group, buildTufts(air, toned.filter(q => !q.fine), { blades: 5, height: .84, width: .045, spread: .5, lean: .14, ear: .14 }, { shadows, tint: green1, name: 'grain', square: 60 }).group); group.add(field)
   const WIDE = { linden: [3.4, 9], birch: [2.5, 12], scots: [2.4, 13], spruce: [2.3, 14], bush: [1, 1.6] }
   for (const t of green) if (WIDE[t.kind] && !t.far) crowns.push({ x: t.x, z: t.z, r: WIDE[t.kind][0] * t.s, h: WIDE[t.kind][1] * t.s })
   for (const t of trees) if (t.d < SHADE * 1.25) crowns.push({ x: t.x, z: t.z, r: 2.8 * t.s, h: 13 * t.s })

@@ -117,8 +117,9 @@ function bush() { const s = new Shape(), r = rng(12); for (let k = 0; k < 13; k+
 function wall(hang) { const s = new Shape(); if (hang) s.quad('ivy', [[-.45, -1.5, .04], [.45, -1.5, .04], [.45, .05, .02], [-.45, .05, .02]], [0, .4, .9], [1, 1, 0, 0]); else { s.quad('ivy', [[-.6, -.6, .03], [.6, -.6, .09], [.6, .6, .03], [-.6, .6, .09]], [0, .35, .93], [.15, .15, .15, .15]); s.quad('ivy', [[-.4, -.42, .16], [.42, -.4, .1], [.4, .42, .16], [-.42, .4, .2]], [.2, .5, .8], [.3, .3, .3, .3]) } return s.done() }
 
 // plants: [{ kind, x, y, z, s, a, sun }] (sun: how much of it reaches there, for an air that asks); autumn: the birches
-// yellow, the bracken brown; shadows: the near trees cast them. air.turn: autumn as a uniform instead; air.laden: how much snow lies on them (1)
-export function buildPlants(air, plants, { low = false, autumn = false, shadows = false } = {}) {
+// yellow, the bracken brown; shadows: the near trees cast them; square: how
+// wide a square of the ground is that is one mesh a kind. air.turn: autumn as a uniform instead; air.laden: how much snow lies on them (1)
+export function buildPlants(air, plants, { low = false, autumn = false, shadows = false, square = 48 } = {}) {
   const group = new THREE.Group(), pic = paintLeaves(low ? 128 : 256, autumn), { u, leafLight, hazeV, noise } = air
   const m = air.material(THREE.DoubleSide), at = attribute('iAt', 'vec4'), how = attribute('iHow', 'vec3'), sw = attribute('sway', 'float'), give = sw.max(0)
   const big = positionGeometry.mul(at.w), blow = sin(u.time.mul(1.3).add(at.x.mul(.21)).add(at.z.mul(.17)).add(big.y.mul(.25))).mul(.6).add(sin(u.time.mul(3.7).add(at.x).add(big.x.mul(1.4))).mul(.25)).mul(give).mul(.055).mul(at.w.min(1.4)), w1 = turned(big, how.x).add(at.xyz).add(vec3(blow, blow.mul(.2), blow.mul(-.7)))
@@ -143,9 +144,9 @@ export function buildPlants(air, plants, { low = false, autumn = false, shadows 
   const SHAPES = { spruce: [conifer('spruce'), conifer('spruce', true)], pine: [conifer('pine'), conifer('pine', true)], birch: [birch(), birch(true)], scots: [scots(), scots(true)], bush: [bush()], fern: [cross('fern', .8, .95, 5, .55)], grass: [cross('grass', 1.25, .6, 3, .2)], fireweed: [cross('fireweed', .75, 1.5, 2)], ivy: [wall()], hang: [wall(true)],
     linden: [linden(), linden(true)], berry: [cross('berry', .85, .42, 4, .22)], reed: [cross('reed', 1.1, 1.7, 3, .12)], moss: [lumps([[.75, .16, 'moss', .22, 10, 3]], 4)], rock: [lumps([[1, .85, 'rock', .16, 10, 5]], 8)], log: [log()], stump: [stump()], snag: [snag()] }
   // how far each is seen, and where a tree gets rough
-  const FAR = { spruce: 900, pine: 900, birch: 900, scots: 900, bush: 190, fern: 85, grass: 62, fireweed: 120, ivy: 230, hang: 170, linden: 900, berry: 60, reed: 130, moss: 75, rock: 260, log: 200, stump: 90, snag: 500 }, NEAR = low ? 26 : 60, SQ = 48, k0 = low ? .6 : 1
+  const FAR = { spruce: 900, pine: 900, birch: 900, scots: 900, bush: 190, fern: 85, grass: 62, fireweed: 120, ivy: 230, hang: 170, linden: 900, berry: 60, reed: 130, moss: 75, rock: 260, log: 200, stump: 90, snag: 500 }, NEAR = low ? 26 : 60, k0 = low ? .6 : 1
   const cells = new Map(), r = rng(55)
-  for (const q of plants) { const k = `${q.kind}|${Math.floor(q.x / SQ)}|${Math.floor(q.z / SQ)}`; let c = cells.get(k); if (!c) cells.set(k, c = []); c.push(q) }
+  for (const q of plants) { const k = `${q.kind}|${Math.floor(q.x / square)}|${Math.floor(q.z / square)}`; let c = cells.get(k); if (!c) cells.set(k, c = []); c.push(q) }
   const list = []
   for (const [key, c] of cells) {
     const kind = key.split('|')[0], A = new Float32Array(c.length * 4), B = new Float32Array(c.length * 3), box = new THREE.Box3(), v = new THREE.Vector3()

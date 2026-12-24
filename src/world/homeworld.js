@@ -536,7 +536,7 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
       standUp()
       Object.assign(me, { x, z, y: env.floorAt(x, z, y), yaw, pitch })
     },
-    state: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, sitting, dog: { x: dog.x, z: dog.z, mode: dog.mode }, swingAngle: swing.angle }),
+    state: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, sitting, dog: { x: dog.x, z: dog.z, mode: dog.mode }, swingAngle: swing.angle, haze: thick.value }),
     dispose,
   }
 }
