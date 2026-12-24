@@ -62,7 +62,7 @@ tjusterby/
 │   ├── editor/                 # Modellredigeraren
 │   └── map/                    # Kartfilernas format (delas av skripten och spelet)
 ├── public/                     # Kartan, ljuden, bilderna och det bakade ljuset
-├── cinematics/                 # Filmerna, renderade för sig: drive745 är spelets intro (cinematics/README.md)
+├── cinematics/                 # Filmerna, renderade för sig: drive745 är spelets intro, nightfall när natten faller (cinematics/README.md)
 ├── scripts/                    # Kommandon: kartimport, simulator, ljusbakning m.m. Det de delar med testerna ligger i lib/
 ├── docs/                       # Dokumentation
 └── tests/                      # Headless-tester som körs med bun run test

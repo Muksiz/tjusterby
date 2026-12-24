@@ -6,7 +6,7 @@ import { FILM, PLANT, SHOTS, fadeAt, filmTod } from './plan.js'
 
 const RATE = 48000, STEP = 1 / 10
 // louder than the game has it, where it lies under all the rest
-const GAIN = 2.2
+const GAIN = 5
 const near = (d, r) => 1 / (1 + (d / r) ** 2)
 
 // hear(t): what the world's camera hears t seconds in (world/index.js hear), with its eye

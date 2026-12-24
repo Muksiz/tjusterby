@@ -28,7 +28,7 @@ final render. All default output stays in the film's ignored `out/` directory.
 
 ## Standard for films in the game
 
-New films are 2560 × 1440 at 60 frames a second: `size: [2560, 1440], fps: 60` in `film.js`, and `ship: 'public/…mp4'` for the
+The [intro](drive745/README.md) and the film in which [night falls](nightfall/README.md) are 1920 × 1080 at 30 frames a second. New films are 2560 × 1440 at 60 frames a second unless asked otherwise: `size: [2560, 1440], fps: 60` in `film.js`, and `ship: 'public/…mp4'` for the
 video the game plays. `bun cinematics/render.js --film <folder>` then renders the master and makes the game's copy, at most some
 12 Mbit/s. Add the film to `films` in `package.json`.
 
@@ -43,7 +43,7 @@ bun run build     # dist/ now has them; publish dist/
 ```
 
 A build made without them works: the game skips a film that isn't there and goes straight on to what comes after it (the intro:
-to the hammock at home). Code that plays a film must do the same (`src/story/intro.js` does), and must name the file in
+to the hammock at home; the film of nightfall: to the car, by night). Code that plays a film must do the same (`src/story/intro.js` `showFilm` does, and other films use it), and must name the file in
 JavaScript, not in the HTML, where Vite stops the build at a missing file. Render again after changing a film's code; an old
 video in `public/` is otherwise built in as it is.
 

@@ -34,6 +34,12 @@ The revs follow the gears (`gearbox`: road speed through each gear's ratio, fall
 
 After a few seconds it cuts to the game (`map.html`) and its own loading screen; "Hoppa över" (or Esc) goes there at once. `bun cinematics/render.js --film drive745 --still 2,4` takes stills. The film keeps the map it was rendered from: the map check has since made the farm's drive at Storkärr a small gravel road, so its route no longer runs on the main map, and `scripts/intromap.js` leaves the film's map alone until the route's last leg (`cinematics/drive745/film/route.js`) is given another way in.
 
+## The film in which night falls (`src/story/nightfall.js`, `cinematics/nightfall/`)
+
+Played once in a game ([story-mode.md](../story-mode.md)), as the intro is and by the same code (`intro.js` `showFilm`, `playIntro`; its box is `.cinema` in `index.html`). `drive.js` `createOuting` says when: `film` (the page goes black over the frame, and `missions.naste.nightfall` is saved at once), then `night`, `FADE` s later (the clock out there is at midnight, the frame is paused as by the pause menu, and `public/story/nightfall.mp4` plays). When it is over, skipped or not there, the frame goes on by night. The video is fetched from when the men have been seen. `filming()` in `main.js` is true during either film.
+
+It is rendered from the game's whole map (`createWorld`), not a map of its own as the intro: `cinematics/nightfall/main.js` takes `requestAnimationFrame` over and hands the world its frames on the film's clock, as the world's guest (`world.host`), whose `cam` holds the camera. The sound is `src/audio/sound.js` itself in an `OfflineAudioContext`. `cinematics/lib/readback.js` (the frame read back, chance seeded) is shared with the intro.
+
 ## Cinematics (`cinematics/`)
 
 The [shared review tools](../../cinematics/README.md) select a folder with `--film` (default `intro`).

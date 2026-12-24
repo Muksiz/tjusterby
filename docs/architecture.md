@@ -29,7 +29,7 @@ Read the page your task touches, not all of them:
 | `src/editor/` | the asset editor (`editor.html`) |
 | `src/map/` | the map files' format |
 | `src/*.js`, `src/*.css` | only what both pages share: `climate.js`, `entry.js` (loading screens), `placethemes.css` |
-| `cinematics/` | the films; the intro's is `cinematics/drive745/` |
+| `cinematics/` | the films; the game plays `cinematics/drive745/` (the intro) and `cinematics/nightfall/` |
 | `scripts/` | commands to run; what they and the tests share is in `scripts/lib/` |
 | `tests/` | headless tests; `tests/browser/` is Playwright's |
 
