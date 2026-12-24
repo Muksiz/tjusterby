@@ -1,6 +1,7 @@
 // The story (story.html, docs/story-mode.md): the player's house, the computer in it, the way out on the
 // real map and the missions. A renderer and a frame
-// loop of its own for the first-person places (world/fpplaces.js), without the map: Tjusterby Tycoon runs in the computer.
+// loop of its own for the first-person places (world/fpplaces.js), without the map: that one, with Tycoon, is a page in a
+// frame while the player is out (outing.js).
 import * as THREE from 'three/webgpu'
 import '@fontsource/rubik/latin-400.css'
 import '@fontsource/rubik/latin-500.css'
@@ -105,7 +106,7 @@ const switcher = createPlaceSwitch(PLACES, {
     clearHud()
     const make = await PLACES[id].load(), common = { el, keys, lock, renderer, quality, reduce, winter: false, progress: t => text($('#veilt'), t), onState: hud, onSound: (...a) => sfx(...a) }
     if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: { ...artNow(), prints: [] }, onCatalog: openCatalog, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown }, bag: S.missions.naste.done ? { onTake: takeBag } : null, wardrobe: { robe: S.missions.naste.end === 'kna', onOpen() { if (this.robe) line(['Du', 'Den där är inte min. Den passar precis.'], 7) } }, wake: waking, start: starting ? 'hammock' : null, onExit: () => { S.missions.simmaren.out = false; leaveFor('ute') } })
-    if (id === 'ute') { film = walking = false; out = null; await pc.turnOff(); pc.unload(); save(); return make({ box: $('#view'), S, at: outAt, dev: DEV, progress: p => text($('#veilt'), `${PLACES.ute.entering} ${Math.round(p * 100)} %`), tell: heardOutside }) }
+    if (id === 'ute') { film = walking = false; out = null; await pc.turnOff(); save(); return make({ box: $('#view'), S, at: outAt, dev: DEV, progress: p => text($('#veilt'), `${PLACES.ute.entering} ${Math.round(p * 100)} %`), tell: heardOutside }) }
     if (id === 'emsalo') return make({ ...common, skyMaps: skyMaps(), onExit: goHome })
     if (id === 'datacenter') return make({ ...common, onExit: goHome, onNote: note })
     if (id === 'simmaren') return make({ ...common, skyMaps: skyMaps(), mission: await buildSwim(), onExit: leaveSwim })
@@ -246,12 +247,12 @@ $('#artdlg').addEventListener('click', e => { if (e.target === e.currentTarget) 
 
 // ---------- the frame rate ----------
 // in the corner unless the settings say no, but not in the films or the pause menu (story.css hides it there); out on
-// the map the frame tells it its own, and Tycoon on the computer shows one itself
+// the map the frame tells it its own
 const fps = createFps(), fpsBox = $('#fps')
 let fpsLook = ''
 function countFrame(now, p) {
   const out = p?.frame, tab = pc.open ? pc.tab : ''
-  const look = prefs.storyFps === 'off' || !p || busy || out && film || tab === 'game' || switcher.id === 'raffinaderi' && nasteWorld?.cult.kneeling ? 'off' : tab === 'post' ? 'over ink' : tab ? 'over' : 'on'
+  const look = prefs.storyFps === 'off' || !p || busy || out && film || switcher.id === 'raffinaderi' && nasteWorld?.cult.kneeling ? 'off' : tab === 'post' ? 'over ink' : tab ? 'over' : 'on'
   if (look !== fpsLook) { fpsLook = look; fpsBox.hidden = look === 'off'; fpsBox.className = `fps ${look}`; if (busy) fpsBox.textContent = '' }
   if (look === 'off' || out || pause.open) { fps.reset(); return }
   const v = fps.frame(now)
@@ -320,7 +321,6 @@ function openPause() {
   keys.clear(); zoomed = false
   if (place.frame) place.rest(true)
   else lock.want(false)
-  pc.pauseGame(true)
   pauseAudio(true)
   // Let the loading veil finish fading even if Esc arrives on the first playable frame.
   frozenEffects = [$('#black'), $('#flash')].flatMap(el => el.getAnimations()).filter(a => a.playState === 'running')
@@ -332,7 +332,6 @@ function resume() {
   menu.close()
   for (const effect of frozenEffects) effect.play()
   frozenEffects = []
-  pc.pauseGame(false)
   if (resizePending) { size(); resizePending = false }
   last = tick = performance.now()
   setVolume({ master: level(prefs.vol?.master) })
@@ -344,9 +343,8 @@ function resume() {
 function escapeStory() {
   if (!$('#card').hidden) { $('#card').hidden = true; return }
   if (closeNote()) return
-  // (lying in the hammock one stays there while the game is paused)
-  const p = switcher.place
-  if (p?.resting || !p?.standUp?.()) openPause()
+  // (whatever one is doing, seated too: E is what gets one up)
+  openPause()
 }
 // ---------- the keys ----------
 const typing = e => keyTyping(e, document.activeElement, !!document.activeElement?.matches?.(':focus-visible'))
@@ -375,7 +373,7 @@ for (const type of ['mousemove', 'pointermove']) addEventListener(type, e => { i
 addEventListener('contextmenu', e => { if (e.target === el) e.preventDefault() })
 
 // ---------- the start ----------
-const pc = createComputer($('#pc'), { story: () => S, go: startMission, leave: standUp, changed: save, sfx, dev: DEV, reduce })
+const pc = createComputer($('#pc'), { story: () => S, go: startMission, leave: standUp, changed: save, sfx, reduce })
 const menu = createPause(pause, {
   pc, journal: () => journalOf(S), resume, // (the frame's Esc handed on to this page: not a second one)
   escaping: () => lock.escaping || switcher.place?.frame && performance.now() - pausedAt < 300,
@@ -398,7 +396,6 @@ const menu = createPause(pause, {
     location.replace(url.href)
   },
   reset() {
-    pc.unload()
     if (switcher.place?.frame) switcher.place.dispose()
     eraseStory(localStorage, DEV)
     resetting = true

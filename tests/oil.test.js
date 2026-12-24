@@ -12,7 +12,6 @@ import { reach } from '../src/world/oilreach.js'
 import { PARKED, createTrucks } from '../src/world/oiltrucks.js'
 import { LAMPS, lightSteps, reachOf } from '../src/world/oillight.js'
 import { oilDoor, oilEntryAt, oilExitPose } from '../src/world/oilentry.js'
-import { PLACES, placeAt, placeOfKind } from '../src/world/fpplaces.js'
 import { FLARES, GATE, STACKS, TANKS, UNITS } from '../src/world/refineryplan.js'
 
 let plan, env
@@ -22,19 +21,19 @@ const lcg = s => () => (s = s * 16807 % 2147483647) / 2147483647
 const walk = (me, input, secs, dt = 1 / 30) => { let ev = null; for (let t = 0; t < secs; t += dt) ev = stepClimber(me, input, dt, env) ?? ev; return ev }
 
 describe('the way in and out', () => {
-  test('the main gate takes the player in, on foot and by a click', () => {
+  test('the main gate takes the player in, on foot', () => {
     const [x, z] = oilDoor()
-    expect(placeAt(x, z)).toEqual({ id: 'raffinaderi', near: true, enter: true })
+    expect(oilEntryAt(x, z)).toEqual({ near: true, enter: true })
     expect(oilEntryAt(x - 10, z)).toEqual({ near: true, enter: false })
     expect(oilEntryAt(x - 40, z).near).toBe(false)
-    expect(placeOfKind('refinery')).toBe('raffinaderi')
   })
   test('one comes out before the gate, not in it, facing away', () => {
     const p = oilExitPose()
     expect(oilEntryAt(p.x, p.z).enter).toBe(false)
     expect(p.x).toBeLessThan(GATE.x)
     expect(-Math.sin(p.yaw)).toBeLessThan(-.9)
-    expect(Math.hypot(p.x - PLACES.raffinaderi.at[0], p.z - PLACES.raffinaderi.at[1])).toBeLessThan(PLACES.raffinaderi.reach)
+    const [x, z] = oilDoor()
+    expect(Math.hypot(p.x - x, p.z - z)).toBeLessThan(20)
   })
   test('one starts on the ground inside, free to walk on', () => {
     const me = createClimber(SPAWN)

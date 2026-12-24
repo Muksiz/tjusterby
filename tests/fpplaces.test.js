@@ -3,7 +3,10 @@
 // side of the contract (world/homeworld.js): its HUD texts, its sounds, its shadows following the frame budget.
 import './canvas-stub.js'
 import { beforeAll, describe, expect, test } from 'bun:test'
-import { PLACES, placeAt, placeOfKind, createPlaceSwitch } from '../src/world/fpplaces.js'
+import { readFileSync } from 'node:fs'
+import { createPlaceSwitch } from '../src/world/fpplaces.js'
+import { createOuting } from '../src/story/drive.js'
+import { PLACES } from '../src/story/places.js'
 import { homeEntryAt, playerHomeExitPose, homeLocalToWorld, PLAYER_HOME } from '../src/world/playerhome.js'
 import { HOME_LAYOUT, HOME_SPAWN } from '../src/world/homeplan.js'
 import { daylight, sunAt } from '../src/world/sky.js'
@@ -146,12 +149,11 @@ describe('the switch between the map and a place (fpplaces.js)', () => {
   })
 })
 
-describe('the places on the main map', () => {
+describe('the ways in from the map', () => {
+  const { placeAt, doorOf } = createOuting()
   test('the house: its way in found where homeEntryAt sees it, and nowhere else', () => {
-    expect(placeOfKind('playerHome')).toBe('home')
-    expect(placeOfKind('bale')).toBe(null)
-    const [x0, z0] = PLACES.home.at
-    // (the reach's quick check never cuts off part of the way in)
+    const [x0, z0] = homeLocalToWorld(PLAYER_HOME.door.u, PLAYER_HOME.door.v)
+    // (the quick check of how far off it is never cuts off part of the way in)
     let near = 0
     for (let dx = -20; dx <= 20; dx += .5) for (let dz = -20; dz <= 20; dz += .5) {
       const x = x0 + dx, z = z0 + dz, e = homeEntryAt(x, z), at = placeAt(x, z)
@@ -166,14 +168,19 @@ describe('the places on the main map', () => {
     expect(placeAt(x0 + 200, z0)).toBe(null)
   })
 
-  test('every place has what the switch needs', () => {
-    for (const p of Object.values(PLACES)) {
-      expect(typeof p.entryAt).toBe('function')
-      expect(typeof p.exitPose).toBe('function')
-      expect(typeof p.load).toBe('function')
-      expect(p.reach).toBeGreaterThan(0)
-      for (const t of [p.prompt, p.entering, p.leaving]) expect(t.length).toBeGreaterThan(0)
-    }
+  test('a click on the house leads home, to the one there is; on the levels nowhere', () => {
+    expect(doorOf('playerHome')).toBe('home')
+    for (const kind of ['refinery', 'swim', 'bale', undefined]) expect(doorOf(kind)).toBe(null)
+  })
+
+  test('the map builds no places of its own: its click hands over to the game\'s page, and only there are they built', () => {
+    const src = f => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8')
+    for (const f of ['world/index.js', 'main.js']) expect(src(f)).not.toMatch(/homeworld|bathworld|oilworld|cabinworld|datacenterworld|createPlaceSwitch/)
+    expect(src('world/index.js')).toMatch(/guest\?\.doorOf\(h\.kind\)\) guest\.go\(/)
+  })
+
+  test('every place says where one is going, and can be loaded', () => {
+    for (const p of Object.values(PLACES)) { expect(typeof p.load).toBe('function'); expect(p.entering.length).toBeGreaterThan(0) }
   })
 
   test('daylight gives the night and dusk the sky would, with no sky to draw', () => {
@@ -201,8 +208,7 @@ describe('the house as a place (homeworld.js)', () => {
     return { place, states, sounds }
   }
 
-  test('it is loaded by its entry, and its lens and HUD texts come with it', async () => {
-    expect(await PLACES.home.load()).toBe(buildHomeWorld)
+  test('its lens and HUD texts come with it', async () => {
     const { place, states } = await build()
     expect(place.fov).toBe(HOME_FOV)
     const st = states.at(-1)
@@ -270,14 +276,12 @@ describe('the house as a place (homeworld.js)', () => {
     expect(place.scene.children).toHaveLength(0)
   })
 
-  test('in the hammock: no keys told, the way out of it after 7 seconds, and Esc leaves one lying there', async () => {
+  test('in the hammock: no keys told, the way out of it after 7 seconds', async () => {
     const { place, states } = await build()
     const camera = new THREE.PerspectiveCamera(), lie = secs => { for (let t = 0; t < secs; t += .05) place.update(t, .05, camera, { sun: [0, .84, .54] }) }
     for (let visit = 0; visit < 2; visit++) {
       place.look(HOME_LAYOUT.hammock.x, HOME_LAYOUT.hammock.z)
-      expect(place.resting).toBe(false)
       expect(place.interact()).toBe(true)
-      expect(place.resting).toBe(true)
       lie(6.8)
       expect(states.at(-1)).toMatchObject({ sitting: 'hammock', prompt: null, hint: null })
       lie(.4)
@@ -286,6 +290,25 @@ describe('the house as a place (homeworld.js)', () => {
       expect(place.sitting).toBe(null)
       lie(.1)
     }
+    place.dispose()
+  })
+
+  test('what opens and shuts says which of the two E does now, and no more', async () => {
+    const { place, states } = await build(), { doors, hammock } = HOME_LAYOUT
+    // (each looked at from a step inside)
+    for (const [id, x, z, yaw, first] of [['frontdoor', -1.5, doors.front.z - 1, Math.PI, null], ['blinds', 1.85, 4.6, Math.PI, 'Stäng']]) {
+      place.look(x, z, yaw)
+      place.update(1, .05, new THREE.PerspectiveCamera(), { sun: [0, .84, .54] })
+      expect(states.at(-1).promptId).toBe(id)
+      const was = states.at(-1).prompt
+      if (first) expect(was).toBe(first)
+      expect(['Öppna', 'Stäng']).toContain(was)
+      place.interact()
+      expect(states.at(-1).prompt).toBe(was === 'Stäng' ? 'Öppna' : 'Stäng')
+    }
+    place.look(hammock.x, hammock.z)
+    place.update(1, .05, new THREE.PerspectiveCamera(), { sun: [0, .84, .54] })
+    expect(states.at(-1).prompt).toBe('Hängmatta')
     place.dispose()
   })
 

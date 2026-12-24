@@ -101,7 +101,7 @@ body:has(#ask:not([hidden])) #prompt{display:none}
 .pc nav i{font:700 12px/1 Rubik,sans-serif;background:var(--gold);color:var(--gold-ink);border-radius:9px;padding:4px 7px}
 .off{padding:0 14px;white-space:nowrap}
 .off:hover{background:rgb(255 255 255 / .1)}
-.post,.map,.game{min-height:0;min-width:0;position:relative;overflow:hidden}
+.post,.map{min-height:0;min-width:0;position:relative;overflow:hidden}
 .post{display:grid;grid-template-columns:minmax(220px,320px) 1fr}
 #mails{border-right:1px solid var(--line);overflow-y:auto}
 #mails button{width:100%;text-align:left;padding:14px 18px;display:grid;border-bottom:1px solid var(--line);line-height:1.4}
@@ -153,8 +153,6 @@ button.mark i,button.mark b{pointer-events:auto}
 .mapcard b{font:400 20px/1.2 'Alfa Slab One',serif}
 .mapcard span{font-size:14px;color:var(--mute)}
 .mapcard p{margin:8px 0 12px}
-.game{background:#0d3226}
-.game iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 /* the art catalogue at home (main.js openCatalog): beside the wall it changes, which stays in view */
 .artcat{width:min(430px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;margin:12px auto 12px 12px;padding:0;border:1px solid var(--line);border-radius:18px;background:var(--paper);color:var(--ink);box-shadow:0 14px 40px rgb(0 0 0 / .45)}
 .artcat::backdrop{background:transparent}
@@ -180,24 +178,7 @@ body:has(#artdlg[open]) #prompt{display:none}
 @media (prefers-reduced-motion:reduce){.veil{transition:none}}
 
 /* Pause menu. Keep the computer map’s own palette. */
-/* A real editor theme for each place, its colours as published (data-theme: places.js's ids; gruvbox where there is none),
-   but the ground: black, only just tinted, or light, never between; the brighter the place, the denser. The words are the same in all of them
-   (the light one: gruvbox's own light colours): a theme changes the icons, the highlights and the volume. text, sub, soft: words;
-   wash: the tint of fields and edges; base: under the chosen panel; on: words on a filled colour; then a colour for each thing
-   (done: the theme's green, over what is done in the journal; Rosé Pine has none, so one as soft as its other colours).
-   the hint boxes over the view (.hud) take the same colours, from the same place.
-   tests/storythemes.test.js: every one can be read, and tells its settings apart */
-#pause,.hud{--text:#f9f5e6;--sub:#d5c4a1;--soft:#d6d1c5;--wash:#ebdbb2;--panel:#13100ec9;--side:#0003;--base:#171411;--on:#171411;--map:#b8bb26;--diary:#d3869b;--opts:#fe8019;--grafik:#8ec07c;--quality:#b8bb26;--fps:#8ec07c;--engine:#83a598;--sound:#f4a47d;--vol0:#fe8019;--vol1:#fb4934;--danger:#fb4934;--warn:#ffa595;--done:#b8bb26;}
-/* Everforest (github.com/sainnhe/everforest): out on the map: spruce, stubble fields and birches in autumn */
-:is(#pause,.hud)[data-theme=ute]{--wash:#d3c6aa;--panel:#0e1210ed;--side:#0003;--base:#0e1210;--map:#a7c080;--diary:#7fbbb3;--opts:#e69875;--quality:#a7c080;--fps:#dbbc7f;--engine:#7fbbb3;--vol0:#dbbc7f;--vol1:#e67e80;--danger:#e67e80;--done:#a7c080;}
-/* Tokyo Night (github.com/folke/tokyonight.nvim): the refinery at night: indigo sky, lamps and pipes */
-:is(#pause,.hud)[data-theme=raffinaderi]{--wash:#c0caf5;--panel:#0d0e15db;--side:#0003;--base:#0d0e15;--map:#7dcfff;--diary:#bb9af7;--opts:#ff9e64;--quality:#e0af68;--fps:#73daca;--engine:#bb9af7;--vol0:#e0af68;--vol1:#f7768e;--danger:#f7768e;--done:#9ece6a;}
-/* Catppuccin Latte (github.com/catppuccin/palette): the simhall in the morning, the one light theme */
-:is(#pause,.hud)[data-theme=simmaren]{--text:#282828;--sub:#665c54;--soft:#504945;--grafik:#427b58;--sound:#af3a03;--warn:#9d0006;--wash:#4c4f69;--panel:#eff1f5e6;--side:#e6e9ef99;--base:#dce0e8;--map:#179299;--diary:#8839ef;--opts:#e64553;--quality:#179299;--fps:#ea76cb;--engine:#04a5e5;--vol0:#df8e1d;--vol1:#e64553;--danger:#e64553;--done:#40a02b;}
-/* Rosé Pine Moon (github.com/rose-pine/neovim): the cabin at dusk: pink and lilac sky, birches and lamplight */
-:is(#pause,.hud)[data-theme=emsalo]{--wash:#e0def4;--panel:#120f18e3;--side:#0003;--base:#120f18;--map:#f6c177;--diary:#c4a7e7;--opts:#eb6f92;--quality:#f6c177;--fps:#ea9a97;--engine:#c4a7e7;--vol0:#f6c177;--vol1:#eb6f92;--danger:#eb6f92;--done:#a3cd98;}
-/* Nord (github.com/nordtheme/nord): the data center: cold halls, green lamps, yellow signs */
-:is(#pause,.hud)[data-theme=datacenter]{--wash:#d8dee9;--panel:#0c0e12eb;--side:#0003;--base:#0c0e12;--map:#88c0d0;--diary:#b48ead;--opts:#a3be8c;--quality:#a3be8c;--fps:#ebcb8b;--engine:#81a1c1;--vol0:#88c0d0;--vol1:#5e81ac;--danger:#bf616a;--done:#a3be8c;}
+/* (its colours, a theme for each place: ../placethemes.css) */
 #pause{
   --pad:clamp(22px,4vw,60px);padding:0;width:min(1120px,93vw);height:min(740px,89dvh);max-width:none;max-height:none;border:1px solid color-mix(in srgb,var(--wash) 20%,transparent);border-radius:8px;background:var(--panel);color:var(--text);box-shadow:0 24px 80px #0007;overflow:hidden}
 #pause[open]{display:grid;grid-template-columns:clamp(230px,26vw,310px) 1fr}

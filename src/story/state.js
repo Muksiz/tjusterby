@@ -21,7 +21,6 @@ export const MAILS = [
       'Uppdragen kommer hit till datorn. På kartan ser du vart du ska. Det mörka har du inte varit i än, så där vet vi ingenting. Det brukar inte hindra Borgåbladet, men vi har principer.',
       'Jag är på spa i Haiko till torsdag. Posten läser jag i bubbelpoolen.',
       '/Redaktören',
-      'PS. Tjusterby Tycoon följde med datorn. Spela inte på arbetstid.',
     ],
   },
   {
@@ -110,7 +109,7 @@ export function journalOf(S) {
   return S.mails.naste ? [{ id: 'naste', title: MISSIONS.naste.title, items: [{ text: 'Öppna e-posten', done: S.mails.naste.read }] }] : []
 }
 
-// The embedded Tycoon has its own save and ending history. Keep standalone saves and preferences.
+// The whole game: the story, and Tycoon out on the map with the endings reached in it (main.js SAVE). The settings stay.
 export function eraseStory(storage, dev) {
   const suffix = dev ? '-dev' : '', idle = SAVE + '-idle' + suffix
   for (const key of [idle, idle + '-endings', SAVE + suffix]) storage.removeItem(key)
