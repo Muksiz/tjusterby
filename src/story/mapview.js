@@ -44,7 +44,6 @@ export function createMapView(box, { pins, onPin, open, you = () => null, onYou,
     dimOf = now
     const dark = darkness(open())
     dim = dark && document.createElement('canvas')
-    box.classList.toggle('whole', !dark)
     if (!dark) return
     dim.width = dark.w; dim.height = dark.h
     const g = dim.getContext('2d'), im = g.createImageData(dark.w, dark.h)
@@ -137,11 +136,10 @@ export function createMapView(box, { pins, onPin, open, you = () => null, onYou,
   }).observe(box)
 
   return {
-    cam, zoom,
+    cam,
     show(on) { shown = on; if (on) { load(); if (land) shade(); setPins(); dirty = true; touch() } },
     refresh() { if (land) shade(); setPins() },
     look(x, z, s) { cam.look(x, z, s, reduce); dirty = true; touch() },
-    home() { cam.look(HOME[0], HOME[1], 1.6, reduce); dirty = true; touch() },
     get drawn() { return !!img },
   }
 }

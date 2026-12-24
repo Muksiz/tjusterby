@@ -7,10 +7,11 @@ import { PHOTOS } from './naste.js'
 
 const TABS = ['post', 'map', 'bladet']
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
-const BUTTON = { new: 'Gå ut till bilen', begun: 'Gå ut till bilen', done: 'Åk dit igen' }
+// a paragraph of a mail, its addresses as links that open in a new tab
+const linked = p => esc(p).replace(/https:\/\/[^\s<]+/g, u => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`)
 
-// story: () => S; issues: () => Borgåbladet's editions, the newest first (bladet.js); hooks: go(mission), leave(), open() → the ids of the map's regions found, you() and onYou() (mapview.js), changed() (something was read), reduce, sfx(name)
-export function createComputer(root, { story, issues, open: found, go, leave, you, onYou, changed, sfx, reduce = false }) {
+// story: () => S; issues: () => Borgåbladet's editions, the newest first (bladet.js); hooks: leave(), open() → the ids of the map's regions found, you() and onYou() (mapview.js), changed() (something was read), reduce, sfx(name)
+export function createComputer(root, { story, issues, open: found, leave, you, onYou, changed, sfx, reduce = false }) {
   const $ = s => root.querySelector(s), panes = { post: $('#post'), map: $('#map'), bladet: $('#bladet') }
   let tab = 'post', open = false, mail = null, closing = null
   const map = createMapView($('#mapbox'), { pins: () => missionsOf(story()), open: found, onPin: id => card(id), you, onYou, reduce })
@@ -20,9 +21,9 @@ export function createComputer(root, { story, issues, open: found, go, leave, yo
     const S = story(), list = inbox(S)
     $('#mails').innerHTML = list.map(m => `<li><button type="button" data-mail="${m.id}" class="${S.mails[m.id].read ? '' : 'new'}"${m.id === mail ? ' aria-current="true"' : ''}><b>${esc(m.subject)}</b><span>${esc(m.from)}</span></button></li>`).join('')
     const m = mail && mailOf(mail), at = $('#letter')
-    if (!m) { at.innerHTML = '<p class="none">Välj ett mejl.</p>'; return }
-    const q = m.mission && missionsOf(S).find(x => x.id === m.mission), shots = q ? photos(S) : ''
-    at.innerHTML = `<h2>${esc(m.subject)}</h2><p class="who"><b>${esc(m.from)}</b> <span>&lt;${esc(m.address)}&gt;</span></p>${m.body.map(p => `<p>${esc(p)}</p>`).join('')}${q ? `<div class="job"><p><b>${esc(q.title)}</b>${q.place ? `<span>${esc(q.place)}</span>` : ''}</p><button type="button" class="sec" data-find="${q.id}">Visa på kartan</button><button type="button" class="go" data-go="${q.id}">${BUTTON[q.state]}</button></div>` : ''}${shots}`
+    if (!m) { at.innerHTML = list.length ? '<p class="none">Välj ett mejl.</p>' : ''; return }
+    const shots = m.mission === 'naste' ? photos(S) : ''
+    at.innerHTML = `<h2>${esc(m.subject)}</h2><p class="who"><b>${esc(m.from)}</b> <span>&lt;${esc(m.address)}&gt;</span></p>${m.body.map(p => `<p>${linked(p)}</p>`).join('')}${shots}`
     at.scrollTop = 0
   }
   function photos(S) {
@@ -38,7 +39,7 @@ export function createComputer(root, { story, issues, open: found, go, leave, yo
     const ed = editions.find(e => e.no === issue) ?? editions[0], at = $('#issue')
     issue = ed?.no ?? null
     $('#issues').innerHTML = editions.map(e => `<li><button type="button" data-issue="${e.no}"${e === ed ? ' aria-current="true"' : ''}><b>${esc(e.head)}</b><span>${esc(issueName(e))}</span></button></li>`).join('')
-    at.innerHTML = ed ? paperPage(ed) : '<p class="none">Inget nummer har kommit ut än.</p>'
+    at.innerHTML = ed ? paperPage(ed) : ''
     at.scrollTop = 0
   }
   const read = no => { issue = no; drawIssue() }
@@ -48,10 +49,12 @@ export function createComputer(root, { story, issues, open: found, go, leave, yo
     const q = missionsOf(story()).find(m => m.id === id), c = panes.map.querySelector('#mapcard')
     c.hidden = !q
     if (!q) return
-    c.innerHTML = `<b>${esc(q.title)}</b>${q.place ? `<span>${esc(q.place)}</span>` : ''}<p>${esc(MISSIONS[id].blurb)}</p><button type="button" class="go" data-go="${id}">${BUTTON[q.state]}</button>`
-    c.querySelector("button").hidden = !open
+    c.innerHTML = `<b>${esc(q.title)}</b>${q.place ? `<span>${esc(q.place)}</span>` : ''}<p>${esc(MISSIONS[id].blurb)}</p>`
     map.look(q.at[0], q.at[1], Math.max(map.cam.to.s, 1.1))
   }
+
+  // (a press on the map itself, not on a dot or the card, puts the card away)
+  panes.map.querySelector('canvas').addEventListener('pointerdown', () => { panes.map.querySelector('#mapcard').hidden = true })
 
   function pick(to) {
     tab = to
@@ -63,20 +66,14 @@ export function createComputer(root, { story, issues, open: found, go, leave, yo
     if (to === 'bladet') { editions = issues(); read(null) }
   }
 
-  panes.map.addEventListener('click', e => {
-    const b = e.target.closest('button')
-    if (b?.dataset.zoom) map.zoom(+b.dataset.zoom)
-    else if (b?.id === 'maphome') map.home()
-  })
   root.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return
     const d = b.dataset
-    if (d.tab) { sfx('key'); pick(d.tab) } else if (d.mail) { sfx('key'); show(d.mail) } else if (d.issue) { sfx('page'); read(+d.issue) } else if (d.find) { pick('map'); card(d.find) } else if (d.go) go(d.go)
-    else if (b.id === 'pcoff') leave()
+    if (d.tab) { sfx('key'); pick(d.tab) } else if (d.mail) { sfx('key'); show(d.mail) } else if (d.issue) { sfx('page'); read(+d.issue) }
   })
   addEventListener('keydown', e => {
     if (!open || e.ctrlKey || e.metaKey || e.altKey) return
-    if (e.key === 'Escape') { e.preventDefault(); if (!$('#mapcard').hidden && tab === 'map') $('#mapcard').hidden = true; else leave() } else if ('123'.includes(e.key) && e.key) { sfx('key'); pick(TABS[e.key - 1]) } else if (tab === 'post' && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+    if (e.key === 'Escape') { e.preventDefault(); leave() } else if ('123'.includes(e.key) && e.key) { sfx('key'); pick(TABS[e.key - 1]) } else if (tab === 'post' && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
       const list = inbox(story()), i = list.findIndex(m => m.id === mail) + (e.key === 'ArrowDown' ? 1 : -1)
       if (list[i]) { e.preventDefault(); show(list[i].id) }
     } else if (tab === 'bladet' && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
@@ -113,7 +110,7 @@ export function createComputer(root, { story, issues, open: found, go, leave, yo
 // the picture on the computer's screen as it stands on the desk: S the story
 export function drawScreen(g, w, h, S) {
   const n = unread(S), list = inbox(S), f = (px, b = 500) => { g.font = `${b} ${px}px Rubik, sans-serif` }
-  g.fillStyle = '#e9ede9'; g.fillRect(0, 0, w, h); g.fillStyle = '#17362b'; g.fillRect(0, 0, w, h * .1)
+  g.fillStyle = '#e9ede9'; g.fillRect(0, 0, w, h); g.fillStyle = '#000'; g.fillRect(0, 0, w, h * .1)
   g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = '#fff'; f(26, 600)
   ;['Post', 'Karta', 'Borgåbladet'].reduce((x, t, i) => { g.globalAlpha = i ? .6 : 1; g.fillText(t, x, h * .052); return x + g.measureText(t).width + 44 }, 28); g.globalAlpha = 1
   g.fillStyle = '#fff'; g.fillRect(w * .32, h * .1, w * .68, h * .9)

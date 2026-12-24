@@ -29,25 +29,24 @@ const file = f => new Uint8Array(readFileSync(join(import.meta.dir, '../public/s
 const inflate = async f => new Uint8Array(await new Response(new Blob([file(f)]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer())
 
 describe('the mail', () => {
-  test('the welcome is there at once, the tip a little later, once each', () => {
+  test('the tip is the first mail, a little after the start, once', () => {
     const S = freshStory()
-    expect(tickStory(S, .1).map(m => m.id)).toEqual(['jobbet'])
     expect(tickStory(S, .1)).toEqual([])
-    expect(missionsOf(S)).toEqual([])
+    expect(inbox(S)).toEqual([]); expect(missionsOf(S)).toEqual([])
     expect(tickStory(S, TIP_AT).map(m => m.id)).toEqual(['naste'])
-    expect(unread(S)).toBe(2)
-    expect(inbox(S)[0].id).toBe('naste')
-    expect(readMail(S, 'naste')).toBe(true); expect(readMail(S, 'naste')).toBe(false); expect(readMail(S, 'finns-inte')).toBe(false)
+    expect(tickStory(S, .1)).toEqual([])
     expect(unread(S)).toBe(1)
+    expect(readMail(S, 'naste')).toBe(true); expect(readMail(S, 'naste')).toBe(false); expect(readMail(S, 'finns-inte')).toBe(false)
+    expect(unread(S)).toBe(0)
     expect(missionsOf(S)[0]).toMatchObject({ id: 'naste', state: 'new' })
   })
   test('the tip is the editor\'s, on 1975, Eagle S and the hole in the fence', () => {
     const m = MAILS.find(q => q.id === 'naste'), body = m.body.join(' ')
-    expect(m.from).toBe('Redaktören'); expect(m.subject).toBe('Vuoden 1975 arsenikkiskandaali')
-    for (const word of ['1975', 'Eagle S', 'visselblåsar', 'hål i staketet', 'gamla del', 'bilder']) expect(body).toContain(word)
+    expect(m.from).toBe('Redaktören'); expect(m.subject).toBe('Hot tip')
+    for (const word of ['1975', 'Eagle S', 'visselblåsar', 'hål i staketet', 'gamla del', 'bilder', 'https://fi.wikipedia.org/wiki/Vuoden_1975_arsenikkiskandaali']) expect(body).toContain(word)
   })
   test('a kept story comes back whole, a broken one starts over', () => {
-    const S = freshStory(); tickStory(S, TIP_AT); readMail(S, 'jobbet'); Object.assign(S.missions.naste, { begun: true, seen: true, step: 'tak', photos: { fat: 'data:x' }, cult: 'mote' }); explore(S, ...MISSIONS.naste.at)
+    const S = freshStory(); tickStory(S, TIP_AT); readMail(S, 'naste'); Object.assign(S.missions.naste, { begun: true, seen: true, step: 'tak', photos: { fat: 'data:x' }, cult: 'mote' }); explore(S, ...MISSIONS.naste.at)
     expect(restoreStory(JSON.parse(JSON.stringify(S)))).toEqual(S)
     // (the game starts at home, where it is the game's own hour whatever a level had made of it)
     expect(restoreStory({ ...S, tod: NIGHT_T }).tod).toBeNull()
@@ -56,7 +55,7 @@ describe('the mail', () => {
   })
   test('a story from before the mission was made anew keeps its mail, not its steps', () => {
     const S = restoreStory({ v: 1, t: 90, mails: { jobbet: { t: 0, read: true }, naste: { t: 40, read: true }, torsdag: { t: 80, read: false } }, missions: { naste: { begun: true, step: 'clues', clues: ['bricka'], photos: { bricka: 'data:x' }, done: false } } })
-    expect(S.missions.naste).toEqual(freshNaste()); expect(inbox(S).map(m => m.id)).toEqual(['naste', 'jobbet']); expect(S.tod).toBeNull()
+    expect(S.missions.naste).toEqual(freshNaste()); expect(inbox(S).map(m => m.id)).toEqual(['naste']); expect(S.tod).toBeNull()
   })
   test('every mission a mail gives exists', () => { for (const m of MAILS) if (m.mission) expect(MISSIONS[m.mission]).toBeDefined() })
 })
@@ -65,7 +64,7 @@ describe('the journal', () => {
   test('the first mission comes with its mail, and its mail read is struck off', () => {
     const S = freshStory(), item = done => [{ id: 'naste', title: 'Välkommen till familjen', items: [{ text: 'Öppna e-posten', done }] }]
     expect(journalOf(S)).toEqual([])
-    tickStory(S, .1); readMail(S, 'jobbet'); expect(journalOf(S)).toEqual([])
+    tickStory(S, .1); expect(journalOf(S)).toEqual([])
     tickStory(S, TIP_AT); expect(journalOf(S)).toEqual(item(false))
     readMail(S, 'naste'); expect(journalOf(S)).toEqual(item(true))
     expect(journalOf(restoreStory(JSON.parse(JSON.stringify(S))))).toEqual(item(true))
