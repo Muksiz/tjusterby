@@ -6,11 +6,13 @@
 //
 //   bun scripts/intromap.js
 //
-// Run it again when the main map, its places, src/world/homestead.js or the route change.
+// Run it again when the main map, its places, src/world/homestead.js or the route change. It writes nothing when the route
+// can no longer be driven on the main map.
 import '../tests/canvas-stub.js'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { deflateSync, inflateSync, crc32 } from 'node:zlib'
 import { mainMap, mainTown, mainSea, pictureKinds, restoreMap, DIR, ROOT, S } from '../tests/mainmap.js'
+import { filmRoute } from '../src/film/route.js'
 import { INTRO_RECT as RECT } from '../src/film/rect.js'
 import { packHeights } from '../src/world/ground.js'
 import { KINDS } from '../src/world/paint.js'
@@ -31,7 +33,11 @@ const inside = (x, z, m = 0) => x > RECT.x0 - m && x < RECT.x1 + m && z > RECT.z
 const json = (name, v) => writeFileSync(OUT + name, JSON.stringify(v))
 mkdirSync(OUT, { recursive: true })
 
-const M = mainMap(), { meta, N, natural, places, L } = M, KIND = Object.fromEntries(KINDS.map((k, i) => [k, i]))
+const M = mainMap()
+// (the map check has since made the farm's drive a small gravel road: the film keeps the map it was rendered from until
+// its last leg is given another way in)
+if (!filmRoute(M.N)) { console.log('The film\'s route (src/film/route.js LEGS) is not on the main map any more: its own map is left as it is.'); process.exit(0) }
+const { meta, N, natural, places, L } = M, KIND = Object.fromEntries(KINDS.map((k, i) => [k, i]))
 const { idx, G } = pictureKinds(meta)
 visitPlot(G, 0, k => { idx[k] = KIND.meadow })
 paintHomestead(idx, G, KIND.quarry)

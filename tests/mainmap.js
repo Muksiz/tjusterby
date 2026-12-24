@@ -120,6 +120,7 @@ export function buildMain({ actions = [] } = {}) {
   // (as index.js: the map editor's roads taken away and built)
   lateRoads(N, 'main', undefined, env, missedRoads)
   eased.push(...easeKinks(N))
+  tuckRingArms(N)
   keepWhole(N)
   const wholeNet = actions.length ? streetNet(N) : null, wholeWeight = wholeNet ? smallStreets(wholeNet.roads, N) : null
   // (as index.js: the streets across the airport's plot and in the flood's way marked, the fleets' routes keep off them)

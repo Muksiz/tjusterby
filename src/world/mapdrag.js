@@ -116,7 +116,7 @@ export function createMapDrag(ctx) {
     } else if (t.kind === 'lift') {
       const dy = drag?.dy ?? 0, up = (P, m) => { const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(P.map(p => new THREE.Vector3(p[0], p[2] + .6, p[1]))), m); l.renderOrder = 999; group.add(l) }
       if (t.sid) {
-        const s = { pts: N.segs[t.sid].pts.map(p => [...p]) }, far = Math.max(20, Math.abs(dy) * 10)
+        const s = { pts: N.segs[t.sid].pts.map(p => [...p]) }, far = N.segs[t.sid].type === 'motorvag' ? Math.max(40, Math.abs(dy) * 16) : Math.max(20, Math.abs(dy) * 10)
         up(s.pts, cyan)
         bendSeg(s, t.s, 0, 0, reachIn(N.segs[t.sid], t.s, [far, far]) ?? [far, far], dy)
         up(s.pts, mat)

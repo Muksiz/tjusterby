@@ -314,6 +314,8 @@ export async function createWorld(container, hooks, opts = {}) {
   missedEdits.push(...lateRoads(N, board, mapEdits, roadEnv, missedRoads))
   // (and the kinks those left)
   followRoads(lanes, easeKinks(N))
+  // (and the roads those moved at a roundabout level with its ring again)
+  tuckRingArms(N)
   keepWhole(N)
   // the player's roads (roadtool.js) replayed on the network as the map has it, its car parks' roads on it
   const wholeNet = roadActs.length ? streetNet(N) : null, wholeWeight = wholeNet ? smallStreets(wholeNet.roads, N) : null
@@ -1698,7 +1700,7 @@ export async function createWorld(container, hooks, opts = {}) {
       const nd = nodeNear(N, p, 5), own = nd && Object.values(N.segs).filter(sg => sg.a === nd.id || sg.b === nd.id)
       if (own?.length && nd.kind !== 'merge' && !own.some(sg => fast(sg))) return { kind: 'lift', at: [nd.x, nd.z], y: nd.y ?? 0 }
       const hit = roadNear(N, p, halfOf)
-      if (!hit || fast(hit.seg, hit.s)) return null
+      if (!hit || (hit.seg.type !== 'motorvag' && fast(hit.seg, hit.s))) return null
       const o = nearestOn(hit.seg.pts, p)
       return { kind: 'lift', at: [o.q[0], o.q[1]], sid: hit.seg.id, s: hit.s, y: pointAt(hit.seg.pts, hit.s)[2] }
     }
@@ -1908,7 +1910,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const SNAP_LANE = 2.5
   // (houses and plots are no hindrance here, as they are to the player's roads: they can be moved after)
   // (nor is Östbanan: it goes over what is drawn here on a bridge, board.js railOn, worked out as the map loads)
-  const newEnv = () => ({ ...liveEnv(L), blocked: null, rail: null, free: true })
+  const newEnv = () => ({ ...liveEnv(L), blocked: null, rail: null, free: true, under: true })
   const byRail = (line, w) => underRail(line, w, { railD: L.railD, dug: (x, z) => { const t = L.tunnelAt?.(x, z); return !!t && t.d < 8 && !L.inTunnel(t.s) && L.tunnelDrop(t.s) > .02 } })
   function planNew(kind, P, r) {
     const N = L.net.N, k = NEW[kind], first = P[0], last = P.at(-1)
@@ -1952,7 +1954,7 @@ export async function createWorld(container, hooks, opts = {}) {
       setLane(lane, pts)
       local.main.lanes.push({ at: pts[0], add: true, kind: k.lane, pts })
       undo.push({ list: 'lanes', back: () => setLane(lane, null) })
-    } else if (!roadEdit({ op: 'build', type: k.type, at: pt(plan.a.at), to: pt(plan.b.at), on: [plan.a, plan.b].map(s => +!!(s.node || s.seg)), ...(P.length > 2 && { via: P.slice(1, -1).map(pt), pts: true }) }, newEnv())) return 'Vägen går inte att bygga där.'
+    } else if (!roadEdit({ op: 'build', type: k.type, at: pt(plan.a.at), to: pt(plan.b.at), on: [plan.a, plan.b].map(s => +!!(s.node || s.seg)), under: 1, ...(P.length > 2 && { via: P.slice(1, -1).map(pt), pts: true }) }, newEnv())) return 'Vägen går inte att bygga där.'
     hooks.onMapEdit?.(local)
     return null
   }

@@ -19,9 +19,11 @@
 //            well over the ground it is a bridge;
 //          { op: 'angle', at, end, a }: the road through `at` turned by a (radians) where it ends at the node by `end`, the
 //            road eased back to its old line further on (turnEnd); one that runs straight on through the node turns on both sides;
+//          { op: 'lift', at, dy, flat?, far? } on the motorway: raised, level for flat either side and eased out over far,
+//            its ramps' lanes with it;
 //          { op: 'remove', at }: the road through `at` taken away as the player's bulldozer does it (roadgraph.js bulldoze),
 //            and gone from the vehicles' network too: done by lateRoads;
-//          { op: 'build', type, at, to, via?, on? }: a new road of a type (roadgraph.js TYPES) from `at` through the points via to
+//          { op: 'build', type, at, to, via?, on?, under? (beneath a bridge it crosses, not over it) }: a new road of a type (roadgraph.js TYPES) from `at` through the points via to
 //            `to`, joined to the roads it starts, ends or crosses at as the player's road tool does it (buildRoad), and with handles
 //            put on it at via (pts: true): by lateRoads too, and so is every other edit made with the mouse (late: true), on the network as it was drawn;
 //          { op: 'type', at, type, all? }: the road through `at` made another type (roadgraph.js TYPES), as far as the
@@ -237,17 +239,50 @@ function liftRoad(N, e) {
     }
     return { changed: segs.map(s => s.id), nodes: [nd.id] }
   }
-  const hit = roadNear(N, e.at, halfOf), reach = hit && reachIn(hit.seg, hit.s, [far, far])
+  const hit = roadNear(N, e.at, halfOf)
+  if (hit?.seg.type === 'motorvag') return liftMotorway(N, hit, e)
+  const reach = hit && reachIn(hit.seg, hit.s, [far, far])
   if (!reach) return null
   bendSeg(hit.seg, hit.s, 0, 0, reach, e.dy)
   return { changed: [hit.seg.id], nodes: [] }
+}
+
+// The motorway raised by e.dy round s: level with that for flat either side, eased out over far more. The lanes its ramps
+// run along it on stay level with it, and each ramp is eased from there to its own height
+const M_FAR = 16
+function liftMotorway(N, { seg, s }, e) {
+  const flat = e.flat ?? 0, far = e.far ?? Math.max(40, Math.abs(e.dy) * M_FAR)
+  const f = at => { const d = (Math.abs(at - s) - flat) / far; return d <= 0 ? 1 : d < 1 ? (1 + Math.cos(Math.PI * d)) / 2 : 0 }
+  const L = lenOf(seg)
+  if (s - flat - far < 0 || s + flat + far > L) return null
+  let at = 0
+  const line = seg.pts.map(p => [...p]), changed = [seg.id], nodes = []
+  seg.pts.forEach((p, i) => { if (i) at += gap(p, line[i - 1]); p[2] += e.dy * f(at) })
+  for (const r of Object.values(N.segs)) {
+    const m = r.type === 'ramp' && [r.a, r.b].find(id => N.nodes[id].kind === 'merge')
+    if (!m || nearestOn(line, r.pts[r.a === m ? 0 : r.pts.length - 1]).d > TYPES.motorvag.w) continue
+    const P = r.a === m ? r.pts : [...r.pts].reverse(), up = p => e.dy * f(nearestOn(line, p).s), len = lenOf(r)
+    let d = 0, k = P.findIndex(p => !p[3])
+    if (k < 1) k = 1
+    const dy = up(P[k - 1]), out = Math.min(len * .9, Math.max(LIFT_MIN, Math.abs(dy) * LIFT_K))
+    if (!P.slice(0, k).some(p => Math.abs(up(p)) > .01)) continue
+    let lane = 0
+    P.forEach((p, i) => {
+      if (i) d += gap(p, P[i - 1])
+      if (i < k) { lane = d; const v = up(p); p[2] += v; p[3]?.forEach(q => { q[2] += v }) }
+      else { const t = (d - lane) / Math.min(out, len - lane); if (t < 1) p[2] += dy * (1 + Math.cos(Math.PI * t)) / 2 }
+    })
+    N.nodes[m].y = P[0][2]
+    changed.push(r.id); nodes.push(m)
+  }
+  return { changed, nodes }
 }
 
 // a road built as drawn (the 'build' edit). An end drawn onto a road (on: [the first, the last]; a ramp's always) is
 // joined to it though it lies a little off by now: roads are eased, and edited, between the drawing and the next load
 const JOINS = [undefined, 1.5, 3, 5, 7]
 function buildJoined(N, e, env) {
-  const env1 = { ...env, free: true }, met = [e.at, e.to].map((p, i) => e.type === 'ramp' ? !motorwayAt(N, p, TYPES.motorvag.w / 2 + 3) : !!e.on?.[i])
+  const env1 = { ...env, free: true, under: !!e.under }, met = [e.at, e.to].map((p, i) => e.type === 'ramp' ? !motorwayAt(N, p, TYPES.motorvag.w / 2 + 3) : !!e.on?.[i])
   const open = s => !s.node && !s.seg
   for (const r of JOINS) {
     const [a, b] = [e.at, e.to].map((p, i) => snapAt(N, p, met[i] ? r : undefined))

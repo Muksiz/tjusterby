@@ -52,9 +52,16 @@ export function motorwayOf(roads, edge = () => true) {
     lines.push({ line, s, len: s.at(-1) })
   }
   const streets = roads.filter(r => r.kind === 'road').map(r => ({ id: r.id, line: r.line, s: measure(r.line) })), ramps = []
-  for (const r of roads) {
-    if (r.kind !== 'ramp') continue
-    for (const pts of [r.line, [...r.line].reverse()]) {
+  const slips = roads.filter(r => r.kind === 'ramp')
+  // (a ramp that joins another one: its line on along that one, to each end of it)
+  const on = r => slips.filter(o => o !== r).flatMap(o => [0, -1].flatMap(e => {
+    const q = nearest(o.line, measure(o.line), r.line.at(e)), i = q.d < 1 ? measure(o.line).findIndex(v => v > q.s) : -1
+    if (i < 1 || dist(r.line.at(e), o.line[0]) < 1 || dist(r.line.at(e), o.line.at(-1)) < 1) return []
+    const own = e ? r.line : [...r.line].reverse()
+    return [[...own, ...o.line.slice(i)], [...own, ...o.line.slice(0, i).reverse()]].map(l => [...l].reverse())
+  }))
+  for (const r of slips) {
+    for (const pts of [r.line, [...r.line].reverse(), ...on(r)]) {
       // (from its tip beside the motorway to its foot on a street: none for one that leads nowhere)
       const tip = pts[0], end = pts.at(-1)
       const [M, q] = lines.map(M => [M, nearest(M.line, M.s, tip)]).sort((a, b) => a[1].d - b[1].d)[0] ?? []
