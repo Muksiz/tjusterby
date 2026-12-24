@@ -220,7 +220,7 @@ export function* createTripSteps({ mainEdge, low = false, worker = null, rnd = M
   }
   yield
   const eyeHere = new THREE.Vector3(), lookHere = new THREE.Vector3(), at = {}, here = {}
-  const surface = yield* surfaceSteps({ ground, roads: land.roads, segments: plan.N.segs })
+  const surface = yield* surfaceSteps({ ground, roads: land.roads, segments: plan.N.segs, shapes: land.net.shapes })
   const solids = solidGrid(plan.solids)
 
   return {
