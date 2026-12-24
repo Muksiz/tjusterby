@@ -30,52 +30,53 @@ const EXIT = '← Gå ut till Sköldvik', EXPOSURE = 1.12
 const SCALE = 1.35 // (a tanker of the map's in metres)
 // what the volume of lamplight covers: the site, the trestle, the jetty and the ship
 const LIT = { x0: -290, x1: 482, y0: -13, y1: 98, z0: -462, z1: 462 }
+// what is said about a thing when E is pressed at it: [what or who, the words], one of them
 const SAYS = {
-  coffee: ['<b>Automatkaffe</b> · Kokt klockan tre, någon gång i veckan', '<b>Automatkaffe</b> · Smakar svagt av nafta', '<b>Automatkaffe</b> · Oktantal 95'],
-  model: ['<b>Modellen</b> · Hela raffinaderiet i skala 1:130. Någon har ställt en älg vid cisternparken'],
-  ship: ['<b>Eagle S</b> · 229 meter råoljetanker. Landgången är uppdragen och ankaret saknas', '<b>Eagle S</b> · Ingen ombord vill tala om sjökablar'],
-  tower: ['<b>Näste 1</b> · Det första destillationstornet, 1965. Skala 1:20. Läcker i samma skala'],
-  water: ['<b>Vattenautomaten</b> · Kallt, klart och bara lite skimrande'],
-  drawings: ['<b>Rörritningen</b> · Rör 4711 går från sig själv till sig självt. Ingen vågar stänga ventilen', '<b>Rörritningen</b> · Reviderad 43 gånger. Senast med kulspetspenna'],
-  server: ['<b>Servrarna</b> · De hummar i B-dur. En av dem bryter googol', '<b>Servrarna</b> · På en lapp: ”Stäng INTE av. Vet inte vad den gör. /Kaj, 2009”'],
-  meeting: ['<b>Dagordning</b> · 1. Mötets öppnande. 2. Nästa möte. 3. Mötets avslutande', '<b>Dagordning</b> · 1. Hållbarhet. 2. Bensinpriset. 3. Punkt 1 stryks'],
-  menu: ['<b>Dagens lunch</b> · Raffinerad ärtsoppa, oktan 95. Pannkaka till efterrätt', '<b>Dagens lunch</b> · Krackade nötter på en bädd av tung eldningsolja (vegetarisk)'],
-  kitchen: ['<b>Soppan</b> · Behöver salt. Och mindre fotogen'],
-  coldroom: ['<b>Kylrummet</b> · Fyrahundra liter ärtsoppa och en förvånad gädda'],
-  piano: ['<b>Pianot</b> · Ostämt sedan oljekrisen', '<b>Pianot</b> · Någon har lagt en skiftnyckel i det. Det låter bättre så'],
-  aulacoffee: ['<b>Kardemummabulle</b> · Från förra årsstämman. Knaprig'],
-  lecture: ['<b>Talarstolen</b> · ”Kära aktieägare, oljan tar aldrig slut. Tack.” Ingen applåderar', '<b>Talarstolen</b> · Mikrofonen är på. Det har den varit hela tiden'],
-  flask: ['<b>Provet</b> · Toner av tjära, våt björk och E18', '<b>Provet</b> · Årgång 1987, med lång eftersmak'],
-  pilot: ['<b>Försöksanläggningen</b> · Gör en liter diesel om dagen av två liter diesel'],
-  algae: ['<b>Algerna</b> · De vinkar inte tillbaka. Än', '<b>Algerna</b> · Framtidens bränsle, sedan 1974'],
-  pumphouse: ['<b>Pumpen</b> · Tyst sedan 1987. Något bor i den nu', '<b>Pumpen</b> · Den droppar fortfarande. Ingen vet vad'],
-  fallen: ['<b>Kolonn 7</b> · Föll en novembernatt. Skogen hörde det, men sa inget', '<b>Kolonn 7</b> · Man kan gå rakt igenom. Luktar bensin och kantarell'],
-  wagons: ['<b>Vagnen</b> · ”Töms senast 14.3.1989”'],
-  campfire: ['<b>Kokkaffe</b> · Smakar rök, tall och en aning diesel', '<b>Kokkaffe</b> · Bättre än automatens. Säg det inte till någon'],
-  noexit: ['<b>Tjänstebilen</b> · Dörren går inte upp här. Kör en bit till', '<b>Trångt</b> · Här kommer man varken ur eller av'],
-  still: ['<b>Stanna först</b> · Skyddsombudet tittar'],
-  gate: ['<b>Porten</b> · Nästes bilar och cyklar stannar innanför', '<b>Porten</b> · ”Fordon lämnar ej området. Olja gör.”'],
-  lathe: ['<b>Svarven</b> · Står aldrig still. Ingen minns vad den svarvar'],
-  lift: ['<b>Tjänstebil 7</b> · Droppar olja. Den ska göra det, säger Kalle', '<b>Tjänstebil 7</b> · Fjärde hjulet är på semester'],
-  fireengine: ['<b>Brandbilen</b> · 9 000 liter vatten, 1 000 liter skum, noll övningar i år'],
-  firepole: ['<b>Stången</b> · Leder upp till en våning som aldrig byggdes'],
-  forklift: ['<b>Trucken</b> · Tut', '<b>Trucken</b> · Tut tut'],
-  store: ['<b>Nummerlapp 4712</b> · Nu betjänas: 12', '<b>Nummerlapp 4713</b> · Lagerchefen har gått på rast. 1994'],
-  forge: ['<b>Klang</b> · Det hörs ända till Emsalö'],
-  switchgear: ['<b>Skåpen</b> · De brummar ”Finlandia”, lite falskt'],
-  norr: ['<b>Kontroll norr</b> · Allt grönt. Någon har målat lamporna'],
-  syd: ['<b>Kontroll syd</b> · Allt lugnt. Misstänkt lugnt'],
-  guard: ['<b>Vakten</b> · ”Jag har inte sett dig. Skriv här att jag inte har sett dig”'],
-  quayhut: ['<b>Skeppsloggen</b> · Eagle S: ”Ankare: 1. Ankare: 0. Ankare: vet ej”'],
-  microscope: ['<b>Mikroskopet</b> · Något där nere tittar tillbaka'],
+  coffee: [['Automatkaffe', 'Kokt klockan tre, någon gång i veckan'], ['Automatkaffe', 'Smakar svagt av nafta'], ['Automatkaffe', 'Oktantal 95']],
+  model: [['Modellen', 'Hela raffinaderiet i skala 1:130. Någon har ställt en älg vid cisternparken']],
+  ship: [['Eagle S', '229 meter råoljetanker. Landgången är uppdragen och ankaret saknas'], ['Eagle S', 'Ingen ombord vill tala om sjökablar']],
+  tower: [['Näste 1', 'Det första destillationstornet, 1965. Skala 1:20. Läcker i samma skala']],
+  water: [['Vattenautomaten', 'Kallt, klart och bara lite skimrande']],
+  drawings: [['Rörritningen', 'Rör 4711 går från sig själv till sig självt. Ingen vågar stänga ventilen'], ['Rörritningen', 'Reviderad 43 gånger. Senast med kulspetspenna']],
+  server: [['Servrarna', 'De hummar i B-dur. En av dem bryter googol'], ['Servrarna', 'På en lapp: ”Stäng INTE av. Vet inte vad den gör. /Kaj, 2009”']],
+  meeting: [['Dagordning', '1. Mötets öppnande. 2. Nästa möte. 3. Mötets avslutande'], ['Dagordning', '1. Hållbarhet. 2. Bensinpriset. 3. Punkt 1 stryks']],
+  menu: [['Dagens lunch', 'Raffinerad ärtsoppa, oktan 95. Pannkaka till efterrätt'], ['Dagens lunch', 'Krackade nötter på en bädd av tung eldningsolja (vegetarisk)']],
+  kitchen: [['Soppan', 'Behöver salt. Och mindre fotogen']],
+  coldroom: [['Kylrummet', 'Fyrahundra liter ärtsoppa och en förvånad gädda']],
+  piano: [['Pianot', 'Ostämt sedan oljekrisen'], ['Pianot', 'Någon har lagt en skiftnyckel i det. Det låter bättre så']],
+  aulacoffee: [['Kardemummabulle', 'Från förra årsstämman. Knaprig']],
+  lecture: [['Talarstolen', '”Kära aktieägare, oljan tar aldrig slut. Tack.” Ingen applåderar'], ['Talarstolen', 'Mikrofonen är på. Det har den varit hela tiden']],
+  flask: [['Provet', 'Toner av tjära, våt björk och E18'], ['Provet', 'Årgång 1987, med lång eftersmak']],
+  pilot: [['Försöksanläggningen', 'Gör en liter diesel om dagen av två liter diesel']],
+  algae: [['Algerna', 'De vinkar inte tillbaka. Än'], ['Algerna', 'Framtidens bränsle, sedan 1974']],
+  pumphouse: [['Pumpen', 'Tyst sedan 1987. Något bor i den nu'], ['Pumpen', 'Den droppar fortfarande. Ingen vet vad']],
+  fallen: [['Kolonn 7', 'Föll en novembernatt. Skogen hörde det, men sa inget'], ['Kolonn 7', 'Man kan gå rakt igenom. Luktar bensin och kantarell']],
+  wagons: [['Vagnen', '”Töms senast 14.3.1989”']],
+  campfire: [['Kokkaffe', 'Smakar rök, tall och en aning diesel'], ['Kokkaffe', 'Bättre än automatens. Säg det inte till någon']],
+  noexit: [['Tjänstebilen', 'Dörren går inte upp här. Kör en bit till'], ['Trångt', 'Här kommer man varken ur eller av']],
+  still: [['Stanna först', 'Skyddsombudet tittar']],
+  gate: [['Porten', 'Nästes bilar och cyklar stannar innanför'], ['Porten', '”Fordon lämnar ej området. Olja gör.”']],
+  lathe: [['Svarven', 'Står aldrig still. Ingen minns vad den svarvar']],
+  lift: [['Tjänstebil 7', 'Droppar olja. Den ska göra det, säger Kalle'], ['Tjänstebil 7', 'Fjärde hjulet är på semester']],
+  fireengine: [['Brandbilen', '9 000 liter vatten, 1 000 liter skum, noll övningar i år']],
+  firepole: [['Stången', 'Leder upp till en våning som aldrig byggdes']],
+  forklift: [['Trucken', 'Tut'], ['Trucken', 'Tut tut']],
+  store: [['Nummerlapp 4712', 'Nu betjänas: 12'], ['Nummerlapp 4713', 'Lagerchefen har gått på rast. 1994']],
+  forge: [['Klang', 'Det hörs ända till Emsalö']],
+  switchgear: [['Skåpen', 'De brummar ”Finlandia”, lite falskt']],
+  norr: [['Kontroll norr', 'Allt grönt. Någon har målat lamporna']],
+  syd: [['Kontroll syd', 'Allt lugnt. Misstänkt lugnt']],
+  guard: [['Vakten', '”Jag har inte sett dig. Skriv här att jag inte har sett dig”']],
+  quayhut: [['Skeppsloggen', 'Eagle S: ”Ankare: 1. Ankare: 0. Ankare: vet ej”']],
+  microscope: [['Mikroskopet', 'Något där nere tittar tillbaka']],
 }
 
 // mission: what a mission of the story's has going on here (story/nasteworld.js), or null: dress(site) lays out its things
 // before they are made into meshes; start({ scene, air, site }); off(spot): not to be used now; use(spot): true if it was
 // the mission's, or { sit, yaw, pitch } to sit down; leaving(): may one go out through the gate; push: its people's room;
-// spawn: where one starts (null: inside the gate); racks: bicycle racks of its own; breath(i, dt): how high flare i burns; update(dt, clock, eyes, camera, me); control(dt, input, eyes, view): true while it has the player's hands (it sets eyes and me; view: a little turn on top), and then busy { prompt, hint }, press() (E), quit(); under: is one below
+// spawn: where one starts (null: inside the gate); racks: bicycle racks of its own; breath(i, dt): how high flare i burns; update(dt, clock, eyes, camera, me); control(dt, input, eyes, view): true while it has the player's hands (it sets eyes and me; view: a little turn on top), and then busy { prompt }, press() (E), quit(); under: is one below
 // ground, where nothing of the refinery is seen; chant: how loud they sing there; dispose()
-export async function buildOilWorld({ el, keys, lock = null, renderer = null, quality = 'high', reduce = false, winter = false, progress = () => {}, surroundings = null, mission = null, onExit, onState, onSound }) {
+export async function buildOilWorld({ el, keys, lock = null, renderer = null, quality = 'high', reduce = false, winter = false, progress = () => {}, surroundings = null, mission = null, onExit, onState, onLine, onSound }) {
   const breathe = () => new Promise(r => typeof requestAnimationFrame === 'undefined' ? r() : setTimeout(r))
   // a generator run a slice at a time
   const run = async (it, slice = 40) => { let t = performance.now(), s = it.next(); while (!s.done) { if (performance.now() - t > slice) { await breathe(); t = performance.now() } s = it.next() } return s.value }
@@ -163,7 +164,7 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
 
   // ---------- the visitor ----------
   const me = createClimber(mission?.spawn ?? SPAWN), exposure0 = renderer?.toneMappingExposure ?? 1
-  let sitting = null, saved = null, exiting = false, hintKey = '', drag = null, surge = 0, told = null, toldFor = 0, honked = 0, fineFar = low ? 75 : 135, rigFar = low ? 28 : 55, eased = 0, unlooked = 9, rode = 0, wasF = false, wasQ = false, ticked = 0
+  let sitting = null, saved = null, exiting = false, hintKey = '', drag = null, surge = 0, toldFor = 0, honked = 0, fineFar = low ? 75 : 135, rigFar = low ? 28 : 55, eased = 0, unlooked = 9, wasF = false, wasQ = false, ticked = 0
   const left = [], standsInWay = q => q.y < 3 && trucks.waits(q.x, q.z)
   const eyes = new THREE.Vector3(), euler = new THREE.Euler(0, 0, 0, 'YXZ'), player = { x: 0, y: 0, z: 0 }
   const captured = () => !!lock?.locked
@@ -185,7 +186,7 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
   const ladder = () => me.on || me.move ? null : env.ladderAt(me.x, me.z, me.y)
   function standUp() { if (mission?.busy) return mission.quit(); if (!sitting || mission?.seated) return false; sitting = null; if (saved) { Object.assign(me, saved); saved = null } say(true); return true }
   // out through the gate, unless a mission keeps it shut
-  function leave() { if (mission && !mission.leaving()) { me.x = Math.max(me.x, GATE_AT.x - 4.5); told = '<b>Porten</b> · Låst för natten. Hålet i staketet är kvar'; toldFor = 5; return } exiting = true; onExit?.() }
+  function leave() { if (mission && !mission.leaving()) { me.x = Math.max(me.x, GATE_AT.x - 4.5); told(['Porten', 'Låst för natten. Hålet i staketet är kvar'], 5); return } exiting = true; onExit?.() }
   function interact() {
     if (exiting || me.move || mission?.seated) return false
     if (mission?.busy) return mission.press()
@@ -197,18 +198,19 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
     if (l && !(s && s.id !== 'exit')) { grab(me, l); onSound?.('rung'); say(true); return true }
     if (!s) return false
     const done = mission?.use(s)
-    if (done?.sit) { saved = { x: me.x, y: me.y, z: me.z }; sitting = { id: s.id, at: done.sit, seat: 'Din plats' }; me.yaw = done.yaw; me.pitch = done.pitch }
+    if (done?.sit) { saved = { x: me.x, y: me.y, z: me.z }; sitting = { id: s.id, at: done.sit }; me.yaw = done.yaw; me.pitch = done.pitch }
     else if (done) { /* the mission's */ }
     else if (s.id === 'exit') leave()
     else if (s.sit) { saved = { x: me.x, y: me.y, z: me.z }; sitting = s; me.yaw = s.yaw + CONTROL_TURN; me.pitch = s.pitch; say(true) }
-    else if (s.id === 'flare') { surge = 9; onSound?.('flareUp'); told = '<b>Facklorna</b> · Så där gör man inte. Men snyggt blev det'; toldFor = 6 }
-    else { const t = SAYS[s.id]; if (t) { told = t[Math.floor(Math.random() * t.length)]; toldFor = 7; if (s.id === 'coffee') onSound?.('coffee') } }
+    else if (s.id === 'flare') { surge = 9; onSound?.('flareUp'); told(['Facklorna', 'Så där gör man inte. Men snyggt blev det'], 6) }
+    else if (SAYS[s.id]) { joke(s.id, 7); if (s.id === 'coffee') onSound?.('coffee') }
     say(true)
     return true
   }
-  const joke = (id, secs = 5) => { const t = SAYS[id]; told = t[Math.floor(Math.random() * t.length)]; toldFor = secs }
+  const told = (words, secs) => { toldFor = secs; onLine?.(words, secs) }
+  const joke = (id, secs = 5) => { const t = SAYS[id]; told(t[Math.floor(Math.random() * t.length)], secs) }
   function climbIn(q) {
-    rides.enter(q); carts.ride(q); rode = 0; unlooked = 9; me.on = me.move = null; Object.assign(me, { x: q.x, z: q.z, y: q.y, yaw: q.h - Math.PI / 2, pitch: q.kind === 'van' ? -.05 : -.16 })
+    rides.enter(q); carts.ride(q); unlooked = 9; me.on = me.move = null; Object.assign(me, { x: q.x, z: q.z, y: q.y, yaw: q.h - Math.PI / 2, pitch: q.kind === 'van' ? -.05 : -.16 })
     onSound?.(q.kind === 'van' ? 'carDoor' : 'tick'); say(true)
   }
   function climbOut() {
@@ -222,24 +224,16 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
   }
   function say(force = false) {
     const b = mission?.busy
-    if (b) { const key = `busy|${b.prompt}|${b.hint}`; if (!force && key === hintKey) return; hintKey = key; onState?.({ sitting: null, exit: EXIT, prompt: b.prompt, promptId: 'sida', hint: b.hint }); return }
-    const on = rides.on
-    if (on) {
-      const van = on.kind === 'van', here = whereAt(on.x, on.z, on.y), first = rode < 9, key = `ride|${van}|${first}|${here}|${told ?? ''}`
-      if (!force && key === hintKey) return
-      hintKey = key
-      onState?.({ sitting: null, exit: EXIT, prompt: van ? 'Kliv ur' : 'Kliv av', promptId: 'ride', hint: told ?? (first ? van ? '<b>Nästes tjänstebil</b> · WASD: kör · Mellanslag: handbroms · F: ljus · Q: tuta · E: kliv ur' : '<b>Nästecykeln</b> · W: trampa · Shift: fortare · S: bromsa · F: ljus · Q: pling · E: kliv av' : `<b>${here}</b> · E: ${van ? 'kliv ur' : 'kliv av'}`) })
-      return
-    }
-    const s = sitting ? null : nearSpot(), l = ladder(), ride = sitting || s && s.id !== 'exit' || me.on ? null : rides.near(me.x, me.z, me.y), here = whereAt(me.x, me.z, me.y), up = me.y - lift(me.x, me.z), high = up > 9 ? Math.round(up) : 0
-    const key = `${sitting?.id ?? ''}|${s?.id ?? ''}${s?.n ?? ''}|${l?.end ?? ''}|${me.on ? 1 : 0}|${ride?.kind ?? ''}|${here}|${high}|${told ?? ''}`
+    if (b) { const key = `busy|${b.prompt}`; if (!force && key === hintKey) return; hintKey = key; onState?.({ sitting: null, exit: EXIT, prompt: b.prompt, promptId: 'sida' }); return }
+    // (getting off, out or up is by E, as getting on was: nothing says so)
+    const on = rides.on || sitting, s = on ? null : nearSpot(), l = on ? null : ladder(), ride = on || s && s.id !== 'exit' || me.on ? null : rides.near(me.x, me.z, me.y)
+    const key = `${sitting?.id ?? ''}|${rides.on ? 1 : 0}|${s?.id ?? ''}${s?.n ?? ''}|${l?.end ?? ''}|${ride?.kind ?? ''}`
     if (!force && key === hintKey) return
     hintKey = key
     const climb = l && !(s && s.id !== 'exit')
     onState?.({
       sitting: sitting?.id ?? null, exit: EXIT,
-      prompt: mission?.seated ? null : sitting ? 'Res dig' : ride ? ride.kind === 'van' ? 'Kör tjänstebilen' : 'Ta cykeln' : climb ? l.end === 'foot' ? 'Klättra upp' : 'Klättra ner' : s?.label ?? null, promptId: sitting ? 'stand' : ride ? 'ride' : climb ? 'ladder' : s?.id ?? null,
-      hint: mission?.seated ? null : told ?? (sitting ? `<b>${sitting.seat ?? 'Skiftledarens plats'}</b> · Musen: se dig omkring · E: res dig` : me.on ? '<b>Stegen</b> · W: upp · S: ner · Shift: fortare · Mellanslag: glid ner' : `<b>${here}</b>${high ? ` · ${high} meter upp` : ''}`),
+      prompt: ride ? ride.kind === 'van' ? 'Kör' : 'Cykla' : climb ? l.end === 'foot' ? 'Klättra upp' : 'Klättra ner' : s?.label ?? null, promptId: sitting ? 'stand' : rides.on || ride ? 'ride' : climb ? 'ladder' : s?.id ?? null,
     })
   }
   const CONTROL_TURN = 0
@@ -247,11 +241,11 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
   // at the wheel, or in the saddle
   function riding(clock, dt) {
     const q = rides.on, van = q.kind === 'van', k = keys.held, h0 = q.h, f = k.has('down'), horn = k.has('turnL')
-    rode += dt; unlooked += dt
+    unlooked += dt
     if (mission?.seated) input.f = input.s = 0
     const e = rides.drive(input, dt)
     if (e.hit) onSound?.('bump', Math.min(1, e.hit / 9))
-    if (e.gate && told === null) joke('gate')
+    if (e.gate && toldFor <= 0) joke('gate')
     if (f && !wasF) { q.lights = !q.lights; onSound?.('tick') }
     if (horn && !wasQ) { q.horn = .5; onSound?.(van ? 'vanHorn' : 'bell') }
     wasF = f; wasQ = horn
@@ -298,7 +292,7 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
     mission?.update(dt, clock, eyes, camera, me, rides.on, { back: k.has('back') })
     const t = clock, calm = reduce ? .25 : 1
     for (let i = 0; i < 2; i++) u.fire[i].value = (.95 + calm * (.09 * Math.sin(t * 2.3 + i * 4) + .07 * Math.sin(t * 5.1 + i) + .05 * Math.sin(t * 11.7 + i * 2)) + (i ? .15 : 0) * Math.sin(t * .13)) * (1 + eased * 1.5) * (mission ? mission.breath(i, dt) : 1)
-    if (toldFor > 0 && (toldFor -= dt) <= 0) told = null
+    toldFor = Math.max(0, toldFor - dt)
 
     // the trucks
     player.x = me.x; player.y = me.y; player.z = me.z; player.r = rides.on?.kind === 'van' ? 1.7 : .7

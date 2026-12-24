@@ -28,26 +28,31 @@ export const HOME_WALKER = { eye: 1.62, r: 0.26, speed: 3.4, run: 5.8 }
 const HOME_LEGS = { ...LEGS, jump: 3.8 }
 
 // Interactive hotspots inside the house & backyard. aim: only when looked at (doors, blinds and the like, which stand
-// close to other things); loft: up there; x0, x1: it is as long as that along x; label: what E does, or [when it is shut,
-// when it is open]
+// close to other things); loft: up there; x0, x1, z0, z1: it is as long as that; in: the room one has to be in, or it is
+// reached through a wall or a door; label: what E does, or [when it is shut, when it is open]
 const OPEN_SHUT = ['Öppna', 'Stäng']
 // The table's three chairs (assets/home/interior.js kitchen), the last with a sheepskin on, and the two loungers by the
 // jacuzzi (spa.js): their middles along x
 const CHAIRS = [{ x: -1.5, z: 1.15 }, { x: -1.52, z: 1.82 }, { x: -2.74, z: 1.5 }], STOOL = CHAIRS[2], LOUNGERS = [2.675, 3.825]
+// (the two chairs at the table behind the house, along x; the one by the door is sat on)
+const DECK_CHAIRS = [-3.92, -2.28]
 export const HOME_INTERACTABLES = [
   { id: 'swing', x: HOME_LAYOUT.swing.x, z: HOME_LAYOUT.swing.z, r: 2.4, label: 'Sätt dig' },
   { id: 'hammock', x: HOME_LAYOUT.hammock.x, z: HOME_LAYOUT.hammock.z, r: 1.85, label: 'Hängmatta' },
-  { id: 'sauna', x: HOME_LAYOUT.sauna.kiuas.x + 0.55, z: HOME_LAYOUT.sauna.kiuas.z - 0.1, r: 1.75, label: 'Basta' },
-  { id: 'bench', x: -2.9, x0: -3.5, x1: -2.3, z: -4.85, r: 1.4, aim: true, label: 'Sätt dig' },
+  { id: 'sauna', x: HOME_LAYOUT.sauna.kiuas.x + 0.55, z: HOME_LAYOUT.sauna.kiuas.z - 0.1, r: 1.75, in: HOME_LAYOUT.sauna, label: 'Basta' },
+  { id: 'bench', x: -2.9, x0: -3.5, x1: -2.3, z: -4.85, r: 1.4, aim: true, in: HOME_LAYOUT.sauna, label: 'Sätt dig' },
   { id: 'stool', x: STOOL.x, z: STOOL.z, r: 1.2, aim: true, label: 'Sätt dig' },
+  { id: 'sofa', x: 1.4, z: 3.25, z0: 2.6, z1: 3.9, r: 1.3, aim: true, label: 'Sätt dig' },
+  { id: 'toilet', x: -2.2, z: -2.1, r: 1.2, aim: true, in: HOME_LAYOUT.bathroom, label: 'Sätt dig' },
+  { id: 'deckchair', x: DECK_CHAIRS[1], z: -7.05, r: 1.3, aim: true, label: 'Sätt dig' },
   { id: 'lounger', x: LOUNGERS[0], z: -19.6, r: 1.5, aim: true, label: 'Ligg ner' },
   { id: 'frontdoor', x: -1.5, z: HOME_LAYOUT.doors.front.z, r: 2.3, aim: true, label: OPEN_SHUT },
   { id: 'saunadoor', x: -1.97, z: HOME_LAYOUT.doors.sauna.z, r: 1.5, aim: true, label: OPEN_SHUT },
   { id: 'blinds', x: 1.85, z: 5.6, r: 1.8, aim: true, label: OPEN_SHUT },
   { id: 'catalog', x: HOME_LAYOUT.catalog.x, z: HOME_LAYOUT.catalog.z, r: 1.45, aim: true, label: 'Bläddra' },
   { id: 'jacuzzi', x: HOME_LAYOUT.spa.tub.x, z: HOME_LAYOUT.spa.tub.z, r: 2.4, label: 'Kliv i' },
-  { id: 'bag', x: HOME_LAYOUT.bag.x, z: HOME_LAYOUT.bag.z, r: 1.5, label: 'Ta badväskan' },
-  { id: 'computer', x: HOME_LAYOUT.desk.x, z: HOME_LAYOUT.desk.z, r: 1.7, aim: true, label: 'Sätt dig vid datorn' },
+  { id: 'bag', x: HOME_LAYOUT.bag.x, z: HOME_LAYOUT.bag.z, r: 1.5, label: 'Ta väskan' },
+  { id: 'computer', x: HOME_LAYOUT.desk.x, z: HOME_LAYOUT.desk.z, r: 1.7, aim: true, label: 'Sätt dig' },
   { id: 'wardrobe', x: HOME_LAYOUT.wardrobe.x - .3, z: HOME_LAYOUT.wardrobe.z, r: 1.7, aim: true, label: OPEN_SHUT },
   { id: 'supra', x: HOME_LAYOUT.supra.x, z: HOME_LAYOUT.supra.z, r: 2.4, aim: true, label: 'Kör' },
   { id: 'recall', x: HOME_LAYOUT.recall.x, z: HOME_LAYOUT.recall.z, r: 1.6, aim: true, label: 'Hämta Supran' },
@@ -191,7 +196,7 @@ export function buildHomeSolids() {
 
   // --- On the decks: the table with its two chairs behind the house, the bench before it ---
   rect(-3.53, -2.67, -7.48, -6.62, F + .71)
-  for (const x of [-3.92, -2.28]) rect(x - .27, x + .27, -7.32, -6.78, F + .5)
+  for (const x of DECK_CHAIRS) rect(x - .27, x + .27, -7.32, -6.78, F + .5)
   rect(1.2, 3.3, frontDeck.z0 + .49, frontDeck.z0 + .95, F + .47)
 
   // --- Walk-in greenhouse (open doorway on +X wall at z∈[-13.9, -12.5]) ---
@@ -284,13 +289,15 @@ function clearOf(env, x, z, feet) {
   if (n) env.solids.push(_push.x, _push.z, r, _push, high)
 }
 
+const within = (room, x, z) => x > room.x0 && x < room.x1 && z > room.z0 && z < room.z1
+
 // Find the interactable within reach of (x, z) that is meant: the nearest, and with a yaw the one looked at. y: the
 // floor stood on; not(it): one that can't be used now
 export function nearestHomeInteractable(x, z, { yaw = null, y = 0, not = null } = {}) {
   let best = null, bestD = Infinity
   for (const it of HOME_INTERACTABLES) {
-    if (!!it.loft !== y > UPSTAIRS || not?.(it)) continue
-    const dx = (it.x0 === undefined ? it.x : clamp(x, it.x0, it.x1)) - x, dz = it.z - z, d = Math.hypot(dx, dz)
+    if (!!it.loft !== y > UPSTAIRS || it.in && !within(it.in, x, z) || not?.(it)) continue
+    const dx = (it.x0 === undefined ? it.x : clamp(x, it.x0, it.x1)) - x, dz = (it.z0 === undefined ? it.z : clamp(z, it.z0, it.z1)) - z, d = Math.hypot(dx, dz)
     if (d > it.r) continue
     let score = d
     if (yaw !== null) {
@@ -420,6 +427,11 @@ export function seatOf(it, me, out = {}) {
   if (it.id === 'beanbag') return at(it.bag.x - Math.sin(it.bag.face) * .06, me.y + .84, it.bag.z - Math.cos(it.bag.face) * .06, it.bag.face, -.08)
   // (at the table)
   if (it.id === 'stool') return at(STOOL.x + .04, F + 1.24, STOOL.z, -Math.PI / 2, -.12)
+  // (on the sofa's cushion one stands by, towards the television)
+  if (it.id === 'sofa') return at(1.5, F + 1.2, clamp(me.z, it.z0, it.z1), -Math.PI / 2, -.08)
+  // (across the table on the deck, a little out over the garden)
+  if (it.id === 'deckchair') return at(it.x + .04, F + 1.22, it.z, 1.15, -.1)
+  if (it.id === 'toilet') return at(it.x, F + 1.18, it.z - .06, 0, -.1)
   // (on one's back, the head on the raised end, the feet towards the house)
   if (it.id === 'lounger') return at(it.x, spa.y + .84, -20.12, Math.PI, .12)
   // (from the floor on the lower bench, from up on it on the upper one)

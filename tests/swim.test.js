@@ -133,7 +133,7 @@ describe('the save', () => {
 const WIN = {
   kapp(g) { g.kept.games.kapp = { best: 22 }; g.put(-5.3, 0, LANE_Z); expect(g.use()).toContain('Tävla'); g.wait(2.5); g.to(-4.6, LANE_Z + 1.35); g.to(-3, LANE_Z + 1.3); g.to(46, LANE_Z + 1.3, { run: true, until: () => g.won('kapp') }) },
   hittegods(g) { for (const q of g.game('hittegods').things) { g.put(q.x, 0, q.z); g.wait(.2) } g.put(5, UP, 16.4); g.use() },
-  kafe(g) { g.put(33.6, UP, 19.6); for (let i = 0; i < 5; i++) { expect(g.use()).toContain('beställning'); g.wait(2) } expect(g.cards.length).toBe(5) },
+  kafe(g) { g.put(33.6, UP, 19.6); for (let i = 0; i < 5; i++) { expect(g.use()).toContain('Hämta'); g.wait(2) } expect(g.cards.length).toBe(5) },
   gang(g) { for (let i = 0; i < 2; i++) { g.put(-8, UP, 25.75); g.to(-48, 25.75, { run: true }); g.wait(3) } g.to(-8, 25.75, { run: true, until: () => g.won('gang') }) },
   knack(g) { for (let i = 0; i < 3; i++) { const { target: t } = g.game('knack'); g.put(t.x + t.e * .55, UP, t.z); expect(g.game('knack').status()).toContain('precis'); g.use() } },
   memory(g) { const o = g.game('memory'); for (let v = 0; v < 4; v++) for (const c of o.cards.filter(q => q.v === v)) { g.put(c.x + c.e * .6, UP, c.z); g.use() } },
@@ -164,7 +164,7 @@ const WIN = {
   valen(g) { g.put(-18, 0, 12.6); g.step({ crouch: true }, 60); expect(g.me.under).toBe(true); g.wait(20) },
   litet(g) {
     const o = g.game('litet'); g.put(-1.5, 0, 17.5); g.to(-1.5, 23.6); expect(o.size).toBeLessThan(.45)
-    for (const k of o.things.slice(1)) { g.put(k.x, 2, k.z); g.step() } g.put(2.75, 2, 26); expect(g.use()).toContain('lilla dörren')
+    for (const k of o.things.slice(1)) { g.put(k.x, 2, k.z); g.step() } g.put(2.75, 2, 26); expect(g.use()).toContain('Knacka')
   },
   neon(g) { g.put(20, 0, 14); const o = g.game('neon'); for (let i = 0; i < 30 && !g.won('neon'); i++) { const q = o.at; g.to(q.x, q.z, { run: true, secs: 9, until: () => o.at !== q || g.won('neon') }) } },
   stirra(g) { g.look(20, 1.5, 27.2).wait(16) },

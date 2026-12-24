@@ -118,7 +118,7 @@ export async function buildCabinWorld({ el, keys, lock = null, renderer = null, 
   function tell(force = false) {
     near = onExit && Math.hypot(me.x - YARD.bil.x, me.z - YARD.bil.z) < 3.1 ? 'exit' : null
     if (!force && near === told) return
-    told = near; onState?.({ sitting: null, prompt: near && 'Kör hem', promptId: near, hint: null, exit: '← Kör hem' })
+    told = near; onState?.({ sitting: null, prompt: near && 'Kör hem', promptId: near, exit: '← Kör hem' })
   }
   function interact() { if (!near || exiting) return false; exiting = true; onExit(); return true }
 

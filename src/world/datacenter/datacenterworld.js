@@ -111,11 +111,11 @@ export async function buildDatacenterWorld({ el, keys, lock = null, renderer = n
   function tell(force = false) {
     near = null
     const p = lifts.aboard(me)
-    if (p) near = { id: p.s.id, lift: true, prompt: 'Tryck på knappen' }
+    if (p) near = { id: p.s.id, lift: true, prompt: 'Tryck' }
     else if (!lifts.ride) { let best = 9; for (const s of plan.rooms[me.room].spots) { const d = Math.hypot(me.x - s.x, me.z - s.z); if (d < s.r && Math.abs(me.y - s.y) < 1.6 && d < best) { best = d; near = s } } }
     const k = near ? `${me.room} ${near.id}` : ''
     if (!force && k === told) return
-    told = k; onState?.({ sitting: null, prompt: near?.prompt ?? null, promptId: near?.id ?? null, hint: null, exit: '← Kör hem' })
+    told = k; onState?.({ sitting: null, prompt: near?.prompt ?? null, promptId: near?.id ?? null, exit: '← Kör hem' })
   }
   function interact() {
     if (!near || leaving) return false

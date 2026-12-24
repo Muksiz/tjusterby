@@ -260,13 +260,13 @@ export function createSideWorld(K, hooks) {
     }
     return false
   }
-  const busy = { prompt: null, hint: null }
+  const busy = { prompt: null }
   const world = {
     start, off, use, control, shoot,
     // what the prompt says while it lasts, or null
     get busy() {
-      if (slide.on) { busy.prompt = null; busy.hint = '<b>Röret</b> · A och D: luta dig undan ventilerna'; return busy }
-      if (bowl.playing) { busy.prompt = bowl.phase === 'sikta' ? 'Rulla fatet' : null; busy.hint = '<b>Bowling</b> · Musen: sikta · A och D: flytta fatet · E: rulla · S: sluta'; return busy }
+      if (slide.on) { busy.prompt = null; return busy }
+      if (bowl.playing) { busy.prompt = bowl.phase === 'sikta' ? 'Rulla' : null; return busy }
       return null
     },
     press() { if (bowl.phase === 'sikta') bowl.roll(); return true },

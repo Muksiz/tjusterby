@@ -1,10 +1,10 @@
-/* The colours of the pause menu and of the hint boxes, for index.html and map.html both. */
+/* The colours of the pause menu and of the notices over the view, for index.html and map.html both. */
 /* A real editor theme for each place, its colours as published (data-theme: places.js's ids; gruvbox where there is none),
    but the ground: black, only just tinted, or light, never between; the brighter the place, the denser. The words are the same in all of them
    (the light one: gruvbox's own light colours): a theme changes the icons, the highlights and the volume. text, sub, soft: words;
    wash: the tint of fields and edges; base: under the chosen panel; on: words on a filled colour; then a colour for each thing
    (done: the theme's green, over what is done in the journal; Rosé Pine has none, so one as soft as its other colours).
-   the hint boxes over the view take the same colours, from the same place: .hud in index.html, .placehud in map.html.
+   the notices over the view take their one colour from it, from the same place: .hud in index.html, .placehud in map.html (below).
    tests/storythemes.test.js: every one can be read, and tells its settings apart */
 #pause,.hud,.placehud,.artcat{--text:#f9f5e6;--sub:#d5c4a1;--soft:#d6d1c5;--wash:#ebdbb2;--panel:#13100ec9;--side:#0003;--base:#171411;--on:#171411;--map:#b8bb26;--diary:#d3869b;--opts:#fe8019;--grafik:#8ec07c;--quality:#b8bb26;--fps:#8ec07c;--engine:#83a598;--sound:#f4a47d;--vol0:#fe8019;--vol1:#fb4934;--danger:#fb4934;--warn:#ffa595;--done:#b8bb26;}
 /* Everforest (github.com/sainnhe/everforest): out on the map: spruce, stubble fields and birches in autumn */
@@ -17,3 +17,7 @@
 :is(#pause,.hud,.placehud)[data-theme=emsalo]{--wash:#e0def4;--panel:#120f18e3;--side:#0003;--base:#120f18;--map:#f6c177;--diary:#c4a7e7;--opts:#eb6f92;--quality:#f6c177;--fps:#ea9a97;--engine:#c4a7e7;--vol0:#f6c177;--vol1:#eb6f92;--danger:#eb6f92;--done:#a3cd98;}
 /* Nord (github.com/nordtheme/nord): the data center: cold halls, green lamps, yellow signs */
 :is(#pause,.hud,.placehud)[data-theme=datacenter]{--wash:#d8dee9;--panel:#0c0e12eb;--side:#0003;--base:#0c0e12;--map:#88c0d0;--diary:#b48ead;--opts:#a3be8c;--quality:#a3be8c;--fps:#ebcb8b;--engine:#81a1c1;--vol0:#88c0d0;--vol1:#5e81ac;--danger:#bf616a;--done:#a3be8c;}
+/* The notices over the view: only words, with no box. White in every place, light theme or not, with a shadow that holds on
+   snow and on night alike; tint: the place's own colour, light enough to be read the same way; ring: round a key */
+.hud,.placehud{--say:#fff;--say-soft:#e9ede8;--tint:color-mix(in srgb,var(--quality) 55%,#fff);--shade:0 0 2px rgb(0 0 0 / .9),0 1px 3px rgb(0 0 0 / .85),0 0 16px rgb(0 0 0 / .7);--ring:0 0 8px rgb(0 0 0 / .5),inset 0 0 0 20px rgb(0 0 0 / .28)}
+:is(.hud,.placehud) kbd{display:inline-grid;place-items:center;flex:none;min-width:25px;height:25px;padding:0;border:1.5px solid;border-radius:50%;background:none;color:var(--say);font:600 12.5px/1 Rubik,sans-serif;text-shadow:var(--shade);box-shadow:var(--ring)}

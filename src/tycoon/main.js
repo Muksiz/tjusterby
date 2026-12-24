@@ -668,19 +668,12 @@ function walkUI(st) {
   const drive = st?.mode === 'drive'
   // (on foot only beside a car of one's own)
   $('#fpbar').hidden = !drive && !st?.near
-  $('#fphint').hidden = !drive
   $('#crashveil').hidden = !crashed
   if (crashed) $('#crashsub').textContent = st.carKind === 'supra' ? 'Supran bärgas till vägen' : 'M5:an bärgas till vägen'
   if (!st || crashed) return
   $('#fpcar').setAttribute('aria-pressed', String(drive))
   $('#fpcart').textContent = drive ? 'Kliv ur' : 'Kör'
   $('#fpcark').textContent = drive ? 'F' : 'E'
-  if (!drive) return
-  const esc = OUT ? 'Esc: paus' : 'Esc: släpp musen, Esc igen: kartan'
-  const keys = `W: gas · S: broms och back · A/D: styr · Shift: handbroms · Shift+W: startkontroll · C: byt vy · ${esc}`
-  const settings = 'R: automat/manuell · Q/E: farthållare −/+ el. växla · V: antisladd'
-  $('#fphint').innerHTML = st.cockpit ? `${settings} · C: byt vy · ${esc}`
-    : `<b>Musen</b>: se dig omkring · ${keys}<br>${settings}`
 }
 $('#fpcar').addEventListener('click', e => { world?.toggleCar(); e.currentTarget.blur() })
 // a car wrecked or stuck: black for a moment, in which it is stood on the road again (then), and light
@@ -828,7 +821,7 @@ async function boot() {
   }
   if (import.meta.env.DEV) { window.__world = world; window.__sound = bedLevels }
   drawWorld()
-  if (OUT) outing = outside.goOutside(world, new URLSearchParams(location.search), { reduce, hint: s => { $('#fphint').hidden = !s; if (s) $('#fphint').textContent = s } })
+  if (OUT) outing = outside.goOutside(world, new URLSearchParams(location.search), { reduce })
   renderLoad(loadState.finish())
   // The whole gyroscope swings flat and points north during the fade, each part from its current angle.
   if (!reduce) {

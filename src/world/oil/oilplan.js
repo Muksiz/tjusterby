@@ -250,7 +250,7 @@ function gate(s) {
   for (const q of [-1, 1]) for (const e of [-6, 0, 3]) { s.box(gx + e, h - .1, z + q * GATE_AT.lane, 1.6, .1, .5, C.cool); s.lamp(gx + e, h - .4, z + q * GATE_AT.lane, 'cold', 1.8, { body: false }) }
   for (const b of BARS) { s.box(b.x, 0, b.z + b.side * -5.2 * -1, .7, 1.2, .7, C.yellow, { solid: true }); }
   s.sign('STOPP\nVISA PASSERKORT', x + 7.6, 2.3, z1 - 3.5, 2.4, 1.2, -Math.PI / 2, { bg: '#b8291f', fg: '#ffffff', glow: .6 }); s.bar(x + 7.7, 0, z1 - 3.5, x + 7.7, 2.9, z1 - 3.5, .1, C.steel)
-  s.spot('exit', x - 2, 0, z + 17, 'Gå ut till Sköldvik', 6)
+  s.spot('exit', x - 2, 0, z + 17, 'Gå ut', 6)
 }
 const MESH = paint(0x8c9498, .5)
 // gaps: [x, z, how wide] each: the way out on the jetty, unless told otherwise
@@ -322,7 +322,7 @@ function jetty(s) {
   const line = (x0, y0, z0, x1, y1, z1) => { const n = 8; for (let k = 0; k < n; k++) { const f = t => [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t - Math.sin(t * Math.PI) * 1.6, z0 + (z1 - z0) * t]; s.bar(...f(k / n), ...f((k + 1) / n), .11, C.cream) } }
   const top = SEA + SHIP.D
   line(bow + 9, top + 2, SHIP_AT.z - 8, -40, y + .6, 3.4); line(bow + 16, top + 2, SHIP_AT.z - 12, -12, y + .6, 3.4); line(stern - 5, top, SHIP_AT.z - 13, 136, y + 1, 1); line(stern - 9, top, SHIP_AT.z - 14, 112, y + 1, 1); line(bow + 22, top + 2, SHIP_AT.z - 14.6, 30, y + .6, 3.4)
-  s.spot('ship', 46, y, 2.4, 'Titta på Eagle S', 7)
+  s.spot('ship', 46, y, 2.4, 'Titta', 7)
 }
 // what is walked on and bumped into on the jetty, in the site's own coordinates; and the trestle down to it
 function adopt(s, j) {
