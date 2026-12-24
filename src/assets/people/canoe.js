@@ -3,7 +3,7 @@
 import * as THREE from 'three/webgpu'
 import { part, merge, box, cyl, mesh } from '../../world/kit.js'
 import { skin, shirts } from './person.js'
-import { features } from './features.js'
+import { features, wearsGlasses, HAIR } from './features.js'
 
 const HULL = [0xb8322a, 0x2f6b4a, 0xd9a825, 0x2f5f8f]
 const L = 1.8, W = .48
@@ -24,8 +24,8 @@ function sitter(i, x) {
   return [
     part(cyl(.17, .2, .55, 8), shirt, { x, y: .24 }),
     part(new THREE.SphereGeometry(head, 10, 8), skin[i % 3], { x, y }),
-    ...features(skin[i % 3], y, head, Math.PI / 2).map(g => g.translate(x, 0, 0)),
-    part(new THREE.SphereGeometry(head * 1.05, 10, 6, 0, 6.3, 0, 1.3), i % 2 ? 0x6b4a2a : 0xc41e2a, { x, y: y + .02 }),
+    ...features(skin[i % 3], y, head, Math.PI / 2, false, wearsGlasses(i)).map(g => g.translate(x, 0, 0)),
+    part(new THREE.SphereGeometry(head * 1.05, 10, 6, 0, 6.3, 0, 1.3), i % 2 ? HAIR[(i >> 1) % HAIR.length] : 0xc41e2a, { x, y: y + .02 }),
     ...[-1, 1].map(s => part(box(.4, .09, .09), shirt, { x: x + .2, y: .6, z: s * .15 })),
   ]
 }
