@@ -15,10 +15,10 @@ import { pavingSurface, pavingFringe } from '../../world/refinerypaving.js'
 import { pipeMaze } from '../../world/pipemaze.js'
 import { RED, PIPE, PIPE2, ALU, WHITE, STEEL, CONC, SOOT, COLUMNS, pipeParts, frameParts, columnParts, processParts } from './refinery.js'
 import { TANKER_PAINT } from '../vehicles/tanker.js'
-import { FENCE_H, ARM, GATE, LEAF, GUARD, BAYS, BAY_X, CANOPY, PARKING, CDU_K, FLOOR_H, CONTROL_FLOORS, SPHERE_LEG } from '../../world/refineryplan.js'
+import { FENCE_H, ARM, GATE, LEAF, GUARD, BAYS, BAY_X, CANOPY, PARKING, CDU_K, FLOOR_H, CONTROL_FLOORS, SPHERE_LEG, NASTE_BLUE, NASTE_CSS } from '../../world/refineryplan.js'
 
-// the Näste green and the site's concrete and paint
-export const NASTE = 0x1f7a46
+// Näste's blue and the site's concrete and paint
+export const NASTE = NASTE_BLUE
 const CONCRETE = 0x8f8c84, YELLOW = 0xe3b52a, DARK = 0x2f3335, GLASS_FRAME = 0x3b4248
 
 // a seeded random source (the units' look, each its own)
@@ -133,7 +133,7 @@ export function gateModel(y) {
   p.push(part(box(cw, .9, cd), 0xf0f0ec, { x: cx, z: gz, y: y + ch }), part(box(cw + .05, .5, cd + .05), NASTE, { x: cx, z: gz, y: y + ch + .25 }))
   for (const sz of [-1, 1]) for (let k = 0; k < 3; k++) lamp.push(part(box(1.4, .08, .4), 0xffffff, { x: cx - 4 + k * 4, z: gz + sz * lane, y: y + ch - .08 }))
   for (const sx of [-1, 1]) {
-    const s = signMesh('NÄSTE', cd * .7, .8, { w: 256, h: 30, bg: '#1f7a46', fg: '#fff', font: '800 26px Rubik, sans-serif' })
+    const s = signMesh('NÄSTE', cd * .7, .8, { w: 256, h: 30, bg: NASTE_CSS, fg: '#fff', font: '800 26px Rubik, sans-serif' })
     s.position.set(cx + sx * (cw / 2 + .04), y + ch + .45, gz); s.rotation.y = sx * Math.PI / 2
     g.add(s)
   }
@@ -219,7 +219,7 @@ export function terminalModel(y) {
   p.push(part(box(cx1 - cx0, .7, cz1 - cz0), 0xf0f0ec, { x: cx, z: cz, y: y + H }), part(box(cx1 - cx0 + .05, .55, cz1 - cz0 + .05), NASTE, { x: cx, z: cz, y: y + H + .1 }))
   for (const z of BAYS) for (const x of [cx - 6, cx + 6]) lamp.push(part(box(2, .08, .5), 0xffffff, { x, z, y: y + H - .08 }))
   for (const s of [-1, 1]) {
-    const sg = signMesh('NÄSTE  ·  LASTNING', (cz1 - cz0) * .7, .55, { w: 512, h: 26, bg: '#1f7a46', fg: '#fff', font: '800 22px Rubik, sans-serif' })
+    const sg = signMesh('NÄSTE  ·  LASTNING', (cz1 - cz0) * .7, .55, { w: 512, h: 26, bg: NASTE_CSS, fg: '#fff', font: '800 22px Rubik, sans-serif' })
     sg.position.set(cx + s * ((cx1 - cx0) / 2 + .04), y + H + .38, cz); sg.rotation.y = s * Math.PI / 2
     g.add(sg)
   }
@@ -667,8 +667,8 @@ export function lightPools(list, y) {
 
 // ---------- the staff car park's own lot is world/sites.js's (NESTE_LOT) ----------
 
-// the names on the buildings: one sign each, its text in Näste's colours (the control house's blue)
+// the names on the buildings: one sign each, its text in Näste's colours (the fire station's red)
 export function nameSign(text, w, kind) {
-  const bg = kind === 'control' ? '#1f4b7a' : kind === 'fire' ? '#c8261c' : '#1f7a46'
+  const bg = kind === 'fire' ? '#c8261c' : NASTE_CSS
   return signMesh(text, w, .55, { w: 512, h: 56, bg, fg: '#fff', font: '700 34px Rubik, sans-serif' })
 }

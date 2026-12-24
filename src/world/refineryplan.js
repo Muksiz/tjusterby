@@ -11,6 +11,11 @@
 // along the south-east shore and a row of small tanks at the bottom. Everything smaller than the old plant, and more of it.
 import { inPoly } from './geo.js'
 
+// Näste's own blue, on its signs, roofs, clothes and vehicles (as CSS for what is painted on a canvas), and a deeper one for
+// large painted metal. Its tankers have their own colours (assets/vehicles/tanker.js, assets/oil/things.js)
+export const NASTE_BLUE = 0x1f4f9c, NASTE_DEEP = 0x173f86
+export const NASTE_CSS = '#1f4f9c', NASTE_DEEP_CSS = '#173f86'
+
 // ---------- the site ----------
 // the fence, round the whole site (a closed polygon of [x, z], clockwise on the map). The gate is a gap in its west side.
 export const FENCE = [

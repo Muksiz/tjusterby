@@ -1,6 +1,7 @@
 // Where Näste's own vans and bicycles stand at the refinery: painted bays with a sign by the houses, the units, the tanks and
 // the quay, and racks of works bicycles. Whoever finds one may take it (oildrive.js). Nothing of the plant's, no tree and no
 // tanker's way comes over them (tests/oilrides.test.js). No DOM, no three.js.
+import { NASTE_BLUE, NASTE_CSS } from '../refineryplan.js'
 import { PAINT as C, paint } from './oilkit.js'
 import { hill } from './oilground.js'
 
@@ -25,7 +26,7 @@ const GAP = .78
 export const bikesIn = racks => racks.flatMap(r => Array.from({ length: r.n }, (_, i) => { const o = (i - (r.n - 1) / 2) * GAP; return { x: r.x + Math.sin(r.h) * o, z: r.z + Math.cos(r.h) * o, h: r.h, at: r.at } }))
 export const BIKES = bikesIn(RACKS)
 
-const MARK = paint(0xe9e6da, .1), SLAB = paint(0x4b4e4f, .12), GREEN = paint(0x1f7a46, .3), SIGN = { bg: '#1f7a46', fg: '#ffffff', glow: .8 }
+const MARK = paint(0xe9e6da, .1), SLAB = paint(0x4b4e4f, .12), BLUE = paint(NASTE_BLUE, .3), SIGN = { bg: NASTE_CSS, fg: '#ffffff', glow: .8 }
 // more: racks besides these (the story's, oilstory.js)
 export function stands(s, more = []) {
   s.chunk('stands', { near: 260 })
@@ -35,7 +36,7 @@ export function stands(s, more = []) {
     s.box(0, -.3, 0, 6.6, .325, 3.2, SLAB)
     for (const e of [-1.45, 1.45]) s.box(0, .025, e, 6.2, .008, .1, MARK)
     s.box(-3.1, .025, 0, .1, .008, 3, MARK)
-    for (let k = 0; k < 6; k++) s.box(-2.2 + k * .9, .025, 1.68, .45, .008, .14, k % 2 ? MARK : GREEN)
+    for (let k = 0; k < 6; k++) s.box(-2.2 + k * .9, .025, 1.68, .45, .008, .14, k % 2 ? MARK : BLUE)
     s.bar(-3.2, 0, -1.55, -3.2, 2.5, -1.55, .07, C.steel); s.post(-3.2, -1.55, .06, 0, 2.5)
     s.sign('TJÄNSTEBILAR', -3.2, 2.32, -1.5, 1.35, .24, 0, { ...SIGN, double: true }); s.sign('Nycklarna sitter i', -3.2, 2.12, -1.5, 1.35, .15, 0, { bg: '#f2efe2', fg: '#16221d', glow: .3, double: true })
     s.lamp(-3.2, 2.75, -1.55, 'warm', .8)

@@ -1,7 +1,7 @@
 // Sköldvik refinery from the inside: its working houses, open to walk into. The workshop, the fire station, the stores,
 // the forge, the switchgear houses, the two outlying control rooms, the guards' house in the gate and the hut out on the
 // jetty. Each is a hollow box (hull) with its front to its own +z. No DOM, no three.js.
-import { BUILDINGS } from '../refineryplan.js'
+import { BUILDINGS, NASTE_CSS } from '../refineryplan.js'
 import { HOUSES, S as SCALE, X, Z } from './oilground.js'
 import { Buf, PAINT as C, paint } from './oilkit.js'
 import { buildVan, buildWheel } from '../../assets/oil/van.js'
@@ -10,7 +10,7 @@ import { CLOTH, I, LED, bins, board, cabinet, chair, clock, coats, coffee, exit,
 
 const TAU = Math.PI * 2, near = { fine: true }
 const WALLS = { hall: 0xb7bdbf, workshop: 0xa9aeb0, fire: 0xd8d6d0, substation: 0xb0ab9d, hut: 0x98a8b2 }
-const TAG = { bg: '#1f7a46', fg: '#ffffff', glow: .6, room: 1 }, WARN = { bg: '#e2b526', fg: '#16221d', glow: .4, room: 1 }
+const TAG = { bg: NASTE_CSS, fg: '#ffffff', glow: .6, room: 1 }, WARN = { bg: '#e2b526', fg: '#16221d', glow: .4, room: 1 }
 const NAMES = { 4: 'Verkstaden', 5: 'Brandstationen', 7: 'Ställverket', 8: 'Utrustningsförrådet', 9: 'Smedjan', 10: 'Norra kontrollen', 11: 'Södra kontrollen', 12: 'Ställverk 2' }
 const big = b => b.kind === 'hall' || b.kind === 'workshop' || b.kind === 'fire'
 // where they stand: { i, name, x, z, w (along x), d (along z), h (to the ceiling), flip: its front to the north }
@@ -52,7 +52,7 @@ function hull(s, q, { gates = [], inner = I.wall, floor = I.conc, low = null }) 
   }
   s.box(door, y + 2.6, D + .85, 2.4, .12, 1.7, C.steel); s.lamp(door, y + 2.5, D + .9, 'warm', 1.3); exit(s, door, y + 2.62, D - .28, Math.PI); s.rbox(door, y + .008, D - 1.1, 1.5, .012, 1.1, .004, I.dark, { n: 1 }); s.box(door + .82, y, D + .6, .06, 2.2, 1.1, paint(0x3b4f63, .4))
   if (tall) for (const e of [-1, 1]) { for (let x = -W + .7; x < W; x += 1.1) if (e < 0 || !gates.some(([g]) => Math.abs(x - g) < 2.9) && Math.abs(x - door) > .95) { s.box(x, .3, e * (D + .04), .12, band[0] - .4, .08, C.alu2, near); s.box(x, band[1] + .1, e * (D + .04), .12, .8, .08, C.alu2, near) } s.bar(-W - .4, h + 1.1, e * d * .26, W + .4, h + 1.1, e * d * .26, d * .53, C.dark, { h: .2 }) } else { for (const e of [-1, 1]) { s.box(0, top, e * (D - .15), w, .5, .3, wall); s.box(e * (W - .15), top, 0, .3, .5, d, wall) } s.box(-w * .2, top, 0, 3, 1.6, 2.2, C.alu2); s.fan(-w * .2, top + 1.7, 0, .8) }
-  if (q.sign) s.sign(q.sign, tall ? 0 : -w * .12, h - (tall ? .75 : .45), D + .14, Math.min(w * .6, q.sign.length * .62), .82, 0, { bg: '#1f7a46', fg: '#ffffff', glow: .55 })
+  if (q.sign) s.sign(q.sign, tall ? 0 : -w * .12, h - (tall ? .75 : .45), D + .14, Math.min(w * .6, q.sign.length * .62), .82, 0, { bg: NASTE_CSS, fg: '#ffffff', glow: .55 })
   for (const e of [-1, 1]) s.lamp(e * (W + .5), h - .6, 0, 'sodium', 1.4)
   // the ceiling: sheet steel on trusses with bells of light in the tall ones, panels in the low
   s.box(0, top, 0, w, .12, d, tall ? { ...I.white, tex: 255 } : I.ceil)
@@ -109,7 +109,7 @@ function lift(s, x, z) {
   })
 }
 // a big pump on its bed, its motor and coupling, half taken down
-function pump(s, x, z, a, p = I.green) {
+function pump(s, x, z, a, p = C.naste) {
   s.at(x, .15, z, a, () => {
     s.rbox(0, 0, 0, 3, .3, 1.2, .02, I.conc, { n: 1 }); s.rbox(0, .3, 0, 2.8, .12, .9, .01, I.dark, { n: 1 }); s.lathe(.75, .95, 0, [[0, -.75], [.25, -.75], [.42, -.68], [.44, -.6], [.44, .45], [.36, .6], [.12, .66], [.08, .8], [0, .8]].map(([r, t]) => [r, -t]).reverse(), I.blue, { axis: 'x', seg: 22 }); for (let k = 0; k < 14; k++) { const t = k / 14 * TAU; s.bar(.35, .95 + Math.cos(t) * .45, Math.sin(t) * .45, 1.25, .95 + Math.cos(t) * .45, Math.sin(t) * .45, .02, I.blue, { h: .05, fine: true }) } s.box(.8, 1.36, 0, .4, .22, .34, I.blue)
     s.lathe(-.3, .95, 0, [[0, -.25], [.07, -.25], [.07, -.1], [.18, -.1], [.18, .1], [.07, .1], [.07, .25], [0, .25]], I.chrome, { axis: 'x', seg: 16 }); s.lathe(-.95, .95, 0, [[0, -.36], [.3, -.36], [.52, -.22], [.55, 0], [.5, .22], [.2, .36], [.1, .46], [0, .46]], p, { axis: 'x', seg: 24 }); s.lathe(-1, 1.35, 0, [[.2, 0], [.2, .4], [.34, .4], [.34, .48], [.17, .48], [.17, .3], [0, .3]], p, { seg: 18 }); for (let k = 0; k < 8; k++) s.lathe(-1 + Math.cos(k * TAU / 8) * .28, 1.83, Math.sin(k * TAU / 8) * .28, [[.025, 0], [.025, .03], [0, .03]], I.chrome, { seg: 6, fine: true })
@@ -200,8 +200,8 @@ function outpost(s, q, rnd, id) {
   const W = q.w / 2, D = q.d / 2, y = .15, z = -D + 1
   s.box(0, y + .001, 0, q.w - .5, .012, q.d - .5, { ...I.carpet, r: 60, g: 74, b: 84 })
   const n = 5; for (let k = 0; k < n; k++) { const x = -W + 2.4 + k * 2.42; s.rbox(x, y, z - .2, 2.4, 2.7, .6, .03, I.panel, { n: 1 }); s.screen('mimic' + (k + (id === 'norr' ? 0 : 3)) % 7, x, y + 1.75, z + .11, 2.26, 1.3, 0); s.screen('gauges' + k % 3, x, y + .95, z + .115, 2.26, .24, 0); s.bar(x - 1.1, y + 2.6, z + .3, x + 1.1, y + 2.6, z + .3, .07, I.black, { h: .05 }); s.bar(x - 1.06, y + 2.573, z + .3, x + 1.06, y + 2.573, z + .3, .05, I.lamp, { h: .01 }) } s.wall(-W + 7.24, z - .2, 12.1, .6, y, y + 2.7); s.soft(-W + 7.24, y + .013, z, 12.6, 1.5, { k: .5, r: .35 })
-  for (let k = 0; k < 3; k++) { const x = -W + 3.4 + k * 3.7; table(s, x, y, z + 2.4, 2.4, .85, I.birch); for (const e of [-.62, 0, .62]) monitor(s, x + e, y + .755, z + 2.22, -e * .35, ['flow', 'trend', 'alarm', 'cam', 'text'][(k * 2 + Math.round(e * 2) + 2) % 5], { w: .58, h: .35 }); typing(s, x - .05, y + .755, z + 2.6, 0); mug(s, x + .85, y + .755, z + 2.6, k); chair(s, x + .1, y, z + 3.35, Math.PI + (k - 1) * .3, 'boss'); hang(s, x, y + 2.5, z + 2.5, { p: I.forest, r: .26, drop: 1.85, pool: y + .76 }) }
-  pantry(s, W - .7, y, -D + 4.4, 3, 2.8, { p: I.sage, top: I.birch, back: I.tiles }); rug(s, -W + 3.6, y + .013, D - 2, 3.6, 2.6, I.forest, I.sand); sofa(s, -W + 3.4, y, D - 1, 2, 2.6, CLOTH[1], CLOTH[4]); lowTable(s, -W + 3.5, y, D - 2.4, .45, I.walnut); floorLamp(s, -W + 1.4, y, D - 1); shelf(s, 0, y, D - .7, 2, 2.2, 1.1, rnd, false, I.birch); board(s, 'schedule', -W + .31, y + 1.8, .4, Math.PI / 2, 2, 1.3); clock(s, W - .31, y + 2.8, D - 2.4, -Math.PI / 2); coats(s, W - .4, y, D - 2.2, 3, 1.8, rnd); pot(s, -W + 1, y, D - 3.2, 1); pot(s, 2.2, y, D - 1, 0); s.person(-W + 11, y, z + 3.4, Math.PI, 'work'); s.spot(id, -W + 5.2, y, z + 3.4, 'Kolla läget', 1.6)
+  for (let k = 0; k < 3; k++) { const x = -W + 3.4 + k * 3.7; table(s, x, y, z + 2.4, 2.4, .85, I.birch); for (const e of [-.62, 0, .62]) monitor(s, x + e, y + .755, z + 2.22, -e * .35, ['flow', 'trend', 'alarm', 'cam', 'text'][(k * 2 + Math.round(e * 2) + 2) % 5], { w: .58, h: .35 }); typing(s, x - .05, y + .755, z + 2.6, 0); mug(s, x + .85, y + .755, z + 2.6, k); chair(s, x + .1, y, z + 3.35, Math.PI + (k - 1) * .3, 'boss'); hang(s, x, y + 2.5, z + 2.5, { p: I.naste, r: .26, drop: 1.85, pool: y + .76 }) }
+  pantry(s, W - .7, y, -D + 4.4, 3, 2.8, { p: I.sage, top: I.birch, back: I.tiles }); rug(s, -W + 3.6, y + .013, D - 2, 3.6, 2.6, I.naste, I.sand); sofa(s, -W + 3.4, y, D - 1, 2, 2.6, CLOTH[1], CLOTH[4]); lowTable(s, -W + 3.5, y, D - 2.4, .45, I.walnut); floorLamp(s, -W + 1.4, y, D - 1); shelf(s, 0, y, D - .7, 2, 2.2, 1.1, rnd, false, I.birch); board(s, 'schedule', -W + .31, y + 1.8, .4, Math.PI / 2, 2, 1.3); clock(s, W - .31, y + 2.8, D - 2.4, -Math.PI / 2); coats(s, W - .4, y, D - 2.2, 3, 1.8, rnd); pot(s, -W + 1, y, D - 3.2, 1); pot(s, 2.2, y, D - 1, 0); s.person(-W + 11, y, z + 3.4, Math.PI, 'work'); s.spot(id, -W + 5.2, y, z + 3.4, 'Kolla läget', 1.6)
 }
 
 const GATES = { 4: [[-9, true], [9, false]], 5: [[-11.2, false], [-3, false], [5.4, true]], 8: [[-13.2, true], [13.2, false]], 9: [[-7.2, true], [4.4, false]] }
