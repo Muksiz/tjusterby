@@ -3,7 +3,7 @@
 //   separate open garage, big fenced yard, greenhouse, swing, entry/exit triggers.
 // - Detailed 1:1 metre interior & backyard simulation (world/home/homeplan.js): walkable doorways/garage/greenhouse/sauna,
 //   interactive multi-person backyard swing & sunlit hammock physics, aimless fenced backyard dog AI.
-//   doors and blinds to shut, the stair and the loft, the sauna's benches, the jacuzzi, the clock.
+//   doors and blinds to shut, the stair and the loft, the jacuzzi, the clock, what is jumped up on, pushed and sat on.
 // - What hangs on the walls (world/home/homeart.js), 3D builders.
 import '../scripts/lib/canvas-stub.js'
 import { rng } from '../src/world/geo.js'
@@ -23,7 +23,7 @@ import {
   HOME_LAYOUT, HOME_SPAWN, HOME_INTERACTABLES, DOG_ZONE,
   createHomeEnv, homeFloorAt, nearestHomeInteractable, stepHomeWalk,
   createSwingState, stepSwing, createHammockState, stepHammock,
-  createDogState, stepDog, homeCeilingAt, homeClockHour, spaOpen, spaSeat, BARREL,
+  createDogState, stepDog, pushSwing, seatOf, homeCeilingAt, homeClockHour, spaOpen, spaSeat, BARREL,
 } from '../src/world/home/homeplan.js'
 import { vimpel } from '../src/assets/buildings/vimpel.js'
 import { buildPlayerHomeExterior } from '../src/assets/buildings/playerHomeExterior.js'
@@ -164,7 +164,7 @@ describe('detailed house interior & backyard simulation (homeplan.js)', () => {
       [0, -7.2], // back patio deck
       [-1.35, -2.25], // bathroom doorway
       [-1.95, -3.6], // sauna glass doorway
-      [-2.1, -4.1], // standing inside sauna
+      [-2.1, -4.05], // standing inside sauna
       [9.2, 6.1], // open garage front entrance (no gate!), between the two cars
       [10.5, 2.4], // inside open garage bay, beside the car
       [-6.6, -13.2], // greenhouse open door
@@ -180,19 +180,54 @@ describe('detailed house interior & backyard simulation (homeplan.js)', () => {
     expect(env.solids.hit(4.8, 0, 0.26)).toBe(true)
   })
 
-  test('walking out through the front gate triggers exit back to Tjusterby', () => {
+  test('walking out through the front gate and on down the road triggers exit back to Tjusterby', () => {
     const me = { x: -1.5, z: 9.2, y: 0, yaw: Math.PI } // yaw=PI walks toward +Z
     let exited = false
-    for (let i = 0; i < 40 && !exited; i++) {
+    for (let i = 0; i < 80 && !exited; i++) {
       exited = stepHomeWalk(me, { f: 1, s: 0, run: false }, 0.05, env)
     }
     expect(exited).toBe(true)
-    expect(me.z).toBeGreaterThanOrEqual(HOME_LAYOUT.exitZ)
+    expect(me.z).toBeGreaterThan(HOME_LAYOUT.fence.z1 + HOME_LAYOUT.roam)
   })
 
-  test('interactive hotspots include backyard swing, indoor hammock, sauna stove, and front exit', () => {
+  test('one can walk all the way round outside the fence, a few metres off, but not through it', () => {
+    const { fence: f } = HOME_LAYOUT, me = { x: -1.5, z: 8.4, y: 0, yaw: Math.PI }, off = 3
+    for (const [x, z] of [[-1.5, f.z1 + off], [f.x0 - off, f.z1 + off], [f.x0 - off, f.z0 - off], [f.x1 + off, f.z0 - off], [f.x1 + off, f.z1 + off]]) {
+      let near = false
+      for (let i = 0; i < 900 && !near; i++) {
+        me.yaw = Math.atan2(me.x - x, me.z - z)
+        expect(stepHomeWalk(me, { f: 1, s: 0 }, .05, env)).toBe(false)
+        near = Math.hypot(me.x - x, me.z - z) < .3
+      }
+      expect(near).toBe(true)
+    }
+    // back in towards the garden from each side: the fence is in the way
+    for (const [x, z, yaw] of [[f.x0 - 2, -10, -Math.PI / 2], [f.x1 + 2, -10, Math.PI / 2], [3, f.z0 - 2, Math.PI]]) {
+      const you = { x, z, y: 0, yaw }
+      for (let i = 0; i < 80; i++) stepHomeWalk(you, { f: 1, s: 0, jump: i % 3 === 0 }, .05, env)
+      expect(you.x < f.x0 || you.x > f.x1 || you.z < f.z0).toBe(true)
+    }
+    // and out on every side the map takes over in the end
+    for (const [x, z, yaw] of [[f.x0 - 2, -10, Math.PI / 2], [f.x1 + 2, -10, -Math.PI / 2], [3, f.z0 - 2, 0]]) {
+      const you = { x, z, y: 0, yaw }; let gone = false
+      for (let i = 0; i < 80 && !gone; i++) gone = stepHomeWalk(you, { f: 1, s: 0 }, .05, env)
+      expect(gone).toBe(true)
+    }
+  })
+
+  test('outside the fence one walks on the land as it lies, and along the water rather than into it', () => {
+    const x0 = HOME_LAYOUT.fence.x1, world = createHomeEnv({ land: x => Math.max(0, x - x0 - 1) * .1, wet: x => x > x0 + 3 })
+    const me = { x: x0 + 1, z: -10, y: 0, yaw: -Math.PI / 4 }
+    for (let i = 0; i < 60; i++) expect(stepHomeWalk(me, { f: 1, s: 0 }, .05, world)).toBe(false)
+    expect(me.x).toBeLessThanOrEqual(x0 + 3); expect(me.x).toBeGreaterThan(x0 + 2.5)
+    expect(me.y).toBeCloseTo((me.x - x0 - 1) * .1, 1)
+    expect(me.z).toBeLessThan(-14) // (on along it)
+  })
+
+  test('interactive hotspots include backyard swing, indoor hammock, sauna stove, and what one sits on', () => {
     const ids = new Set(HOME_INTERACTABLES.map(i => i.id))
-    for (const id of ['swing', 'hammock', 'sauna', 'exit', 'frontdoor', 'saunadoor', 'blinds', 'catalog', 'jacuzzi', 'beanbag']) expect(ids.has(id)).toBe(true)
+    for (const id of ['swing', 'hammock', 'sauna', 'frontdoor', 'saunadoor', 'blinds', 'catalog', 'jacuzzi', 'beanbag', 'stool', 'bench', 'lounger']) expect(ids.has(id)).toBe(true)
+    expect(ids.has('exit')).toBe(false) // (one just walks out)
     expect(nearestHomeInteractable(HOME_LAYOUT.swing.x, HOME_LAYOUT.swing.z)?.id).toBe('swing')
     expect(nearestHomeInteractable(HOME_LAYOUT.hammock.x, HOME_LAYOUT.hammock.z)?.id).toBe('hammock')
     expect(nearestHomeInteractable(HOME_LAYOUT.sauna.kiuas.x + 0.5, HOME_LAYOUT.sauna.kiuas.z)?.id).toBe('sauna')
@@ -246,6 +281,115 @@ describe('detailed house interior & backyard simulation (homeplan.js)', () => {
     me.yaw = SOUTH
     go(me, { f: 1 }, 1)
     expect(me.y).toBeCloseTo(.22, 1)
+  })
+
+  // from (x, z) on `y`, jumping forward along yaw: how high up one then stands
+  const { bed, desk, beds, supra } = HOME_LAYOUT, F = HOME_LAYOUT.house.floorY, EAST = -Math.PI / 2, WEST = Math.PI / 2
+  const leap = (x, z, y, yaw, { crouch = false, jump = true, secs = .35, dt = 1 / 60 } = {}, world = env) => {
+    const me = { x, z, y, yaw }
+    for (let t = 0; t < secs; t += dt) stepHomeWalk(me, { f: 1, s: 0, jump: jump && t < .1, crouch }, dt, world)
+    for (let t = 0; t < 1; t += dt) stepHomeWalk(me, { f: 0, s: 0 }, dt, world)
+    return me
+  }
+  const PLAIN = [
+    ['kitchen table', -2.1, 2.7, F, NORTH, F + .75], ['stool', -3.35, 1.5, F, EAST, F + .47], ['sofa', 2.15, 3.25, F, WEST, F + .47], ['coffee table', 2.7, 4.2, F, NORTH, F + .43],
+    ['bed', bed.x, bed.z + bed.d / 2 + .4, F, NORTH, F + .5], ['desk', desk.x, desk.z + desk.w / 2 + .4, F, NORTH, F + desk.top],
+    ['toilet', -2.2, -2.7, F, SOUTH, F + .43], ['basin from the toilet', -2.3, -2.05, F + .43, WEST, F + .8],
+    ['garden table', -3.1, -6.2, F, NORTH, F + .71], ['garden chair', -1.6, -7.05, F, WEST, F + .5], ['bench before the house', 2.2, 7.3, F, NORTH, F + .47, .25],
+    ['raised bed', beds[0].x, beds[0].z + 1, 0, NORTH, .36], ['rain barrel', BARREL.x, BARREL.z - .85, 0, SOUTH, BARREL.top],
+    ['lounger', 2.675, -18.35, .18, NORTH, .54], ['the other lounger', 3.825, -18.35, .18, NORTH, .54],
+  ]
+  const CROUCHED = [['kitchen sink', -3.4, 1.32, F, WEST, F + .92], ['greenhouse box, back', -9, -13.6, 0, NORTH, .95], ['greenhouse box, front', -9, -13, 0, SOUTH, .95]]
+  test('furniture and boxes are jumped up on, some only with the knees tucked up, and none is walked up on or through', () => {
+    for (const dt of [1 / 30, 1 / 60, 1 / 144]) {
+      for (const [name, x, z, y, yaw, top, secs] of PLAIN) {
+        expect([name, +leap(x, z, y, yaw, { dt, secs }).y.toFixed(2)]).toEqual([name, +top.toFixed(2)])
+        expect(leap(x, z, y, yaw, { dt, jump: false }).y).toBeLessThan(y + .01)
+      }
+      for (const [name, x, z, y, yaw, top] of CROUCHED) {
+        expect([name, +leap(x, z, y, yaw, { dt }).y.toFixed(2)]).toEqual([name, +y.toFixed(2)])
+        expect([name, +leap(x, z, y, yaw, { dt, crouch: true }).y.toFixed(2)]).toEqual([name, +top.toFixed(2)])
+      }
+    }
+  })
+
+  test('the car is climbed over its bonnet and up its windscreen to the roof', () => {
+    const me = leap(supra.x, supra.z + supra.d / 2 + .5, supra.y, NORTH, { secs: .4 })
+    expect(me.y).toBeGreaterThan(supra.y + .65); expect(me.y).toBeLessThan(supra.y + .95)
+    let top = 0; for (let i = 0; i < 60; i++) { go(me, { f: 1 }, .02); top = Math.max(top, me.y) }
+    expect(top).toBeGreaterThan(supra.y + 1.2)
+    // (away on a drive it holds nobody up)
+    const gone = createHomeEnv({ cars: { m5: false, supra: false } })
+    expect(gone.floorAt(supra.x, supra.z, 1.3)).toBeLessThan(.1)
+  })
+
+  test('off an edge one falls, a little each frame, and lands on the floor', () => {
+    const me = { x: -2.1, z: 1.2, y: F + .75, yaw: NORTH }
+    stepHomeWalk(me, { f: 0, s: 0 }, 1 / 60, env)
+    let last = me.y + 1.62 + me.lift, low = last
+    for (let i = 0; i < 120; i++) {
+      stepHomeWalk(me, { f: i < 25 ? 1 : 0, s: 0 }, 1 / 60, env)
+      const eye = me.y + 1.62 + me.lift
+      expect(Math.abs(eye - last)).toBeLessThan(.1); last = eye; low = Math.min(low, eye)
+    }
+    expect(me.y).toBeCloseTo(F, 2); expect(low).toBeGreaterThan(F + 1.55)
+  })
+
+  test('jumping about, nobody gets through a wall, up through the loft or stuck in anything', () => {
+    const { house, stair } = HOME_LAYOUT, r = rng(41), walls = createHomeEnv()
+    for (const [x, z, y] of [[-3.3, 3.6, F], [1.6, 3.2, F + .47], [2.6, -2.9, F], [-2.0, -2.6, F], [-9, -13.3, 0], [supra.x, supra.z + supra.d / 2 + .6, 0]]) {
+      const me = { x, z, y, yaw: 0 }, indoors = Math.abs(x) < 4.8 && Math.abs(z) < 5.8; let input = {}
+      walls.doors.front.open = false
+      for (let i = 0; i < 6000; i++) {
+        if (i % 20 === 0) { me.yaw = r() * 6.28; input = { f: 1, s: 0, run: r() < .5, jump: r() < .6, crouch: r() < .5 } }
+        const px = me.x, pz = me.z
+        if (stepHomeWalk(me, input, 1 / 60, walls)) { Object.assign(me, { x, z, y }); continue }
+        expect(Math.hypot(me.x - px, me.z - pz)).toBeLessThan(.5)
+        // (the only ways out of the house are its doors, the only way up the stair)
+        if (indoors && (Math.abs(me.x) > house.x1 || me.z > house.z1)) expect(Math.abs(px) < 4 && pz < -5.5 || Math.abs(px) > 4.8 || Math.abs(pz) > 5.7).toBe(true)
+        if (me.y > 2.4) { expect(me.x > stair.x0 - .3 && me.x < stair.x1 + .3 || me.z > HOME_LAYOUT.loft.z0).toBe(true); expect(pz).toBeGreaterThan(stair.z0) }
+        expect(Number.isFinite(me.x + me.z + me.y + me.lift)).toBe(true)
+      }
+    }
+  })
+
+  test('the firewood is not walked through, but there is room between it and the house', () => {
+    const w = HOME_LAYOUT.woodpile, me = go({ x: 5.4, z: 1.9, y: 0, yaw: EAST }, { f: 1 }, 1)
+    expect(me.x).toBeLessThan(w.x0)
+    for (const [z, yaw] of [[5, NORTH], [-1, SOUTH]]) {
+      const you = go({ x: 5.3, z, y: 0, yaw }, { f: 1 }, 1.8)
+      expect(Math.abs(you.z - z)).toBeGreaterThan(5)
+    }
+  })
+
+  test('the garden swing is shoved before whoever walks into it, from either side, and never lets them through', () => {
+    const { x, z, ry } = HOME_LAYOUT.swing, c = Math.cos(ry), s = Math.sin(ry)
+    for (const side of [-1, 1]) for (const run of [false, true]) for (const dt of [1 / 144, 1 / 60, .05]) {
+      const sw = createSwingState(), me = { x: x + s * side * 2, z: z + c * side * 2, y: 0, yaw: Math.atan2(s * side, c * side) }
+      let most = 0
+      for (let t = 0; t < 4; t += dt) {
+        stepSwing(sw, {}, dt, 0); stepHomeWalk(me, { f: 1, s: 0, run }, dt, env); pushSwing(sw, me, dt)
+        most = Math.max(most, -side * sw.angle)
+        expect(((me.x - x) * s + (me.z - z) * c) * side).toBeGreaterThan(-.4)
+      }
+      expect(most).toBeGreaterThan(.3); expect(most).toBeLessThan(.9)
+      // (and hangs still again when left alone)
+      Object.assign(me, { x: 0, z: -10 })
+      for (let t = 0; t < 12; t += dt) { stepSwing(sw, {}, dt, 0); pushSwing(sw, me, dt) }
+      expect(Math.abs(sw.angle)).toBeLessThan(.05)
+    }
+  })
+
+  test('sitting and lying down: on the sauna bench one stands by, at the table, by the jacuzzi', () => {
+    const at = (x, z, yaw, y) => nearestHomeInteractable(x, z, { yaw, y }), [low, high] = HOME_LAYOUT.benches
+    const bench = at(-2.4, -4.0, NORTH, F)
+    expect(bench.id).toBe('bench'); expect(at(-2.6, -4.0, WEST, F).id).toBe('sauna')
+    expect(seatOf(bench, { x: -2.4, y: F }).y).toBeCloseTo(low.top + .76); expect(seatOf(bench, { x: -2.4, y: F }).x).toBe(-2.4)
+    expect(seatOf(bench, { x: -2.4, y: low.top }).y).toBeCloseTo(high.top + .76)
+    const stool = at(-3.35, 1.5, EAST, F), lounger = at(2.675, -18.4, NORTH, .18)
+    expect(stool.id).toBe('stool'); expect(lounger.id).toBe('lounger'); expect(lounger.label).toBe('Ligg ner')
+    for (const [it, x, z] of [[bench, -2.4, -4.0], [stool, -3.35, 1.5], [lounger, 2.675, -18.4]]) { const e = seatOf(it, { x, y: F }); expect(Math.hypot(e.x - x, e.z - z)).toBeLessThan(2); expect(e.y).toBeLessThan(homeCeilingAt(e.x, e.z, F)) }
+    for (const id of ['swing', 'beanbag', 'stool', 'bench']) expect(HOME_INTERACTABLES.find(i => i.id === id).label).toBe('Sätt dig')
   })
 
   test('the stair leads up to the loft and down again, and nobody falls off either', () => {

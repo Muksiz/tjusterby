@@ -208,7 +208,8 @@ describe('the house as a place (homeworld.js)', () => {
     const st = states.at(-1)
     expect(st.sitting).toBe(null)
     expect(st.hint).toBe(null)
-    expect(st.exit).toContain('Tjusterby')
+    // (nothing says that one can go out: one walks off the plot)
+    expect(st.exit).toBeUndefined()
     place.dispose()
   })
 
