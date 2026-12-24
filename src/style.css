@@ -311,15 +311,7 @@ body:not(.dbgmode) .dbgonly,body.dbgmode #shopsec,body.dbgmode #projsec{display:
 /* first person (world/firstperson.js): the car button on the right, the keys along the bottom; the map's hint and
    follow chip make way */
 .fpbar{position:absolute;right:12px;bottom:calc(48px + env(safe-area-inset-bottom));z-index:2;display:flex;align-items:center;gap:8px}
-.fpbar[hidden],.fphint[hidden],.fpselect[hidden]{display:none}
-.fpselect{display:flex;gap:3px;padding:3px;border:1px solid var(--hb-edge);background:var(--hb);border-radius:2px}
-.fpopt{display:flex;align-items:center;gap:6px;border:0;background:transparent;color:var(--hb-soft);border-radius:2px;padding:4px 10px;font:inherit;font-size:13px;font-weight:500;cursor:pointer}
-.fpopt:hover{color:var(--hb-text);background:var(--hb-hi)}
-.fpopt:focus-visible{outline:2px solid var(--gold)}
-.fpopt[aria-pressed=true]{background:var(--hb-key);color:var(--hb-ink)}
-.fpd{width:9px;height:9px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 1px rgb(255 255 255 / .45)}
-.fpd.m5{background:#0b8f77}
-.fpd.supra{background:#72c5f4}
+.fpbar[hidden],.fphint[hidden]{display:none}
 .fpcar{display:flex;align-items:center;gap:8px;border:1px solid var(--hb-edge);background:var(--hb);color:var(--hb-text);border-radius:2px;padding:6px 11px;font:inherit;font-size:14px;font-weight:500;cursor:pointer}
 .fpcar:hover{background:var(--hb-hi)}
 .fpcar:focus-visible{outline:2px solid var(--gold)}
@@ -342,6 +334,9 @@ body:not(.dbgmode) .dbgonly,body.dbgmode #shopsec,body.dbgmode #projsec{display:
 @media (prefers-reduced-motion:no-preference){.youmark i::after{content:'';position:absolute;inset:-3px;border-radius:50%;border:2px solid var(--map);animation:youhere 2.4s ease-out infinite}@keyframes youhere{to{transform:scale(2.6);opacity:0}}}
 .placeprompt:hover{background:var(--hb-hi)}
 /* GTA-style crash banner: solid alpha surfaces, transform/opacity only (no backdrop-filter) */
+/* a wrecked or stuck car stood on the road again (main.js recoverUI) */
+.carblack{position:absolute;inset:0;z-index:4;pointer-events:none;background:#000;opacity:0;transition:opacity .35s}
+.carblack.on{opacity:1}
 .crashveil{position:absolute;inset:0;z-index:3;display:grid;place-items:center;pointer-events:none;background:radial-gradient(circle at 50% 50%,rgb(18 10 10 / 0) 38%,rgb(16 4 6 / .62) 100%);animation:crashFade .45s ease-out both}
 .crashveil[hidden]{display:none}
 .crashbox{width:100%;padding:20px 24px;text-align:center;background:rgb(12 13 17 / .78);border-top:2px solid rgb(228 59 68 / .72);border-bottom:2px solid rgb(228 59 68 / .72);animation:crashPop .5s cubic-bezier(.2,.9,.3,1) both}

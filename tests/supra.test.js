@@ -211,7 +211,7 @@ describe('Supra cockpit & first-person car selector', () => {
     expect(labels.has('Snow')).toBe(true)
   })
 
-  test('car selector switches between M5 and Supra only while on foot', async () => {
+  test('both cars stand there to be driven, one at a time', async () => {
     const { createFirstPerson } = await import('../src/world/firstperson.js')
     const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera()
     const keys = { held: new Set(), clear() {} }, roads = []
@@ -228,29 +228,22 @@ describe('Supra cockpit & first-person car selector', () => {
     } finally {
       document.addEventListener = old
     }
-    fp.enter(0, 0)
-    expect(fp.carKind).toBe('m5')
-    expect(fp.setCarKind('supra')).toBe(true)
-    expect(fp.carKind).toBe('supra')
-    fp.toggleCar()
+    fp.setCars({ m5: { x: 2.5, z: 0, h: Math.PI / 2 }, supra: { x: -2.5, z: 0, h: Math.PI / 2 } })
+    expect(fp.drive('supra', true)).toBe(true)
     fp.frame(.016)
-    expect(fp.driven.kind).toBe('supra')
-    // Cannot switch while driving
-    expect(fp.setCarKind('m5')).toBe(false)
-    expect(fp.carKind).toBe('supra')
+    expect(fp.driven.kind).toBe('supra'); expect(fp.carKind).toBe('supra')
     // Cockpit view builds Supra interior
     fp.toggleView()
     fp.frame(.016)
     expect(fp.cockpit).toBe(true)
-    // Exit back on foot, then switch to M5: parked Supra disappears and next toggleCar enters M5
+    // Out on foot it idles there; from the other's side one gets into the M5, and the Supra still stands
     fp.toggleCar()
-    expect(fp.mode).toBe('walk')
+    expect(fp.mode).toBe('walk'); expect(fp.near).toBe('supra')
     expect(fp.audibleCar.kind).toBe('supra')
-    expect(fp.setCarKind('m5')).toBe(true)
-    expect(fp.audibleCar).toBeNull()
-    fp.toggleCar()
+    fp.leave(true)
+    expect(fp.drive('m5', true)).toBe(true)
     fp.frame(.016)
-    expect(fp.driven.kind).toBe('m5')
+    expect(fp.driven.kind).toBe('m5'); expect(fp.cars().supra.x).toBe(-2.5)
     fp.leave(true)
   })
 })

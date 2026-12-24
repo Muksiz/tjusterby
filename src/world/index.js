@@ -1117,7 +1117,7 @@ export async function createWorld(container, hooks, opts = {}) {
   })
   const fp = createFirstPerson({
     camera, controls, el, keys, reduce, hooks, lock: mouseLock,
-    carKind: opts.carKind,
+    board: () => where, between: (x, z) => !!tripDrive?.between(x, z), fade: hooks.onRecover,
     get scene() { return fpBoard().scene },
     get emit() { return fpBoard().emit },
     ground: (x, z) => { const t = tripDrive?.trip; return t && tripDrive.between(x, z) ? t.plan.ground(x - t.off[0], z - t.off[1]) : fpBoard().ground(x, z) },
@@ -1166,9 +1166,10 @@ export async function createWorld(container, hooks, opts = {}) {
   addEventListener('keydown', e => {
     if (guest?.cam) { if (e.code === 'Space' && !e.repeat) guest.skip(); e.preventDefault(); return }
     if (fp.active) {
-      // (first person: E goes in where a way in is near (the guest's); F gets into the car or out;
+      // (first person: E goes in where a way in is near (the guest's), or into a car that is; F gets into the car or out;
       // Space jumps and C crouches on foot, legs.js; Space skips the crash camera, C changes the view while driving)
       if (e.code === 'KeyE' && fp.mode === 'walk' && doorPrompt && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) goIn(doorPrompt); return }
+      if (e.code === 'KeyE' && fp.near && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) fp.toggleCar(); return }
       if (fp.driven && !mods(e) && !typing(e) && driveKey(fp.driven.box, e.code, e.repeat)) { e.preventDefault(); return }
       if (e.code === 'KeyC' && fp.mode === 'drive' && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) fp.toggleView(); return }
       if (e.code === 'KeyF' && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) fp.toggleCar(); return }
@@ -1227,7 +1228,9 @@ export async function createWorld(container, hooks, opts = {}) {
       const pos = sites.takeGolden(), text = hooks.onGolden?.()
       if (pos && text) overlay.pop(pos, text, 'big gold')
     }
-    // (nobody travels by clicking on the map: the marker for where the player is, youmark.js, is the way back down)
+    // (the player's own house: home. Nobody travels anywhere else by clicking on the map: the marker for where the player is,
+    // youmark.js, is the way back down)
+    else if (h.kind === 'playerHome') guest?.go('home')
     else if (NO_CLICK.has(h.kind)) return
     else if (followNow().includes(h.obj)) startFollow(h.obj)
     else { const p = focusOf(h.obj); flyTo(view(p.x, p.z, h.kind === 'market' ? 30 : 150, .85, 0), 2.4) }
@@ -1244,7 +1247,8 @@ export async function createWorld(container, hooks, opts = {}) {
   // (developer mode: B shows or hides the collision boxes, but not while typing in a field)
   let dev = false
   addEventListener('keydown', e => { if (dev && (e.key === 'b' || e.key === 'B') && !e.ctrlKey && !e.metaKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '')) vehicles.showBoxes() })
-  const NO_CLICK = new Set(['playerHome', 'refinery', 'swim', 'borgaSt', 'lovisaSt'])
+  const NO_CARS = []
+  const NO_CLICK = new Set(['refinery', 'swim', 'borgaSt', 'lovisaSt'])
   function updateHover() {
     if (!mouse) return
     if (fp.active) { if (el.style.cursor) el.style.cursor = ''; overlay.tip(null); return }
@@ -1364,8 +1368,8 @@ export async function createWorld(container, hooks, opts = {}) {
     // (first person poses the camera itself: firstperson.js)
     const firstPerson = tripDrive.holding || fp.frame(dt) || !!heldCam?.eye, held = guest?.cam ?? (heldCam?.eye ? heldCam : null), driving = !held && (fp.mode === 'drive' || fp.mode === 'crash')
     const simDt = dt * fp.timeScale
-    vehicles.setPlayerCar(where === 'main' ? fp.visibleCar : null)
-    lv?.vehicles.setPlayerCar(where === 'lovisa' ? fp.visibleCar : null)
+    vehicles.setPlayerCars(where === 'main' ? fp.carsHere : NO_CARS)
+    lv?.vehicles.setPlayerCars(where === 'lovisa' ? fp.carsHere : NO_CARS)
     hooks.onDrive?.(fp.audibleCar, fp.cockpit, fp.engineDistance)
     if (held) { camera.position.copy(held.eye); controls.target.copy(held.target); camera.lookAt(controls.target) }
     if (firstPerson) { /* the map's camera stays as it is */ } else if (fly) {
@@ -2203,9 +2207,10 @@ export async function createWorld(container, hooks, opts = {}) {
     get driveSpeed() { return fp.speed },
     // Drivetrain readout for the driving HUD
     get driveBox() { return fp.driven?.box ?? null },
-    // active car model id ('m5' or 'supra')
-    get carKind() { return fp.carKind },
-    setCarKind: kind => fp.setCarKind(kind),
+    // the player's cars out on the map: { m5, supra }, each { x, z, h, board } or null; and into one of them from the map
+    setCars: at => fp.setCars(at),
+    cars: () => fp.cars(),
+    driveCar: (kind, instant = false) => !travelling && !cine && !roadEd && fp.drive(kind, instant),
     // cumulative body damage (0..1) while driving
     get driveDamage() { return fp.driven?.damage.total ?? 0 },
     // (yaw: the way to face; at once, without the dive from the map)

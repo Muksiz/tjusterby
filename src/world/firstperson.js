@@ -2,7 +2,11 @@
 // (moving, the solids, the ground, the follow camera, the zoom that steps down into it) are walk.js's; this is the
 // three.js side: the camera, the car's model, the mouse, and what blocks the way, gathered when first person starts.
 //
-// createFirstPerson(o) → { active, mode, speed (km/h while driving), wheel(e), enter(x, z), toggleCar(), leave(instant), frame(dt), state() }.
+// The player's cars stand where they were left (setCars, cars()): one gets into one that is near, and none comes from nowhere. One that
+// is wrecked or stuck is stood on the nearest road again, behind a short fade (recover).
+//
+// createFirstPerson(o) → { active, mode, speed (km/h while driving), wheel(e), enter(x, z), setCars(at), cars(), near, toggleCar(),
+// drive(kind), leave(instant), frame(dt), state() }.
 // While it is active, frame(dt) poses the camera (and controls.target a little ahead of it, for the LOD, the shadows and
 // the traffic's focus) and index.js leaves the map's camera alone. Nothing is built until it is first used.
 import * as THREE from 'three/webgpu'
@@ -13,11 +17,12 @@ import { supraCar } from '../assets/vehicles/supra.js'
 import { createDebris } from './debris.js'
 import { createSkidMarks } from './skidmarks.js'
 import { createSnowTracks } from './snowtracks.js'
+import { createStuck, roadSpot } from './rescue.js'
 import { createWindscreen } from '../assets/vehicles/windscreen.js'
 import { brakeReflection, headlights } from '../assets/vehicles/lights.js'
 import { CAR_SIZE } from './vehicles.js'
 import {
-  WALKER, CRASH, carSpec, solidGrid, createSurface, createWalker, walkStep, freeSpot, createCar, driveStep, carHeading, walkerYaw,
+  WALKER, CRASH, solidGrid, createSurface, createWalker, walkStep, freeSpot, createCar, driveStep, walkerYaw,
   exitSpot, createChase, chaseStep, createCrashCam, crashCamStep, createGate, zoomWheel, leaveGate, holdGate, wheelPx,
   rayGround, mapViewFrom, KMH,
 } from './walk.js'
@@ -30,8 +35,8 @@ const LOOK = .0024, PITCH = 1.45, TILT = [-.15, .9]
 const DIVE = 1.4, SWAP = .7, RISE = 1.2
 // how far ahead of the camera controls.target is put (for what the frame does round it)
 const AHEAD = 8
-// a parked car further than this from the walker is brought to them
-const NEAR_CAR = 14
+// how near a parked car (its middle) one gets into it, and how far off one still goes along when the board changes
+const NEAR_CAR = 4, ALONG = 400
 // the lens (vertical, degrees): the map's is narrow, a person's and a driver's wider, crash camera slightly tighter
 export const FOV = { walk: 62, drive: 58, cockpit: 72, crash: 52 }
 
@@ -61,7 +66,7 @@ export function meshFootprints(roots, ground) {
 }
 
 // o: { scene, camera, controls, el, keys, reduce, hooks (onWalk(state), onFollow), ground(x, z) (as drawn), winter() and snowFall() (0..1), roadSnow() (roadsnow.js, or null), water(x, z)
-// (deep), roads() (the streets now), bounds, solids() (boxes and circles: walk.js solidGrid's), night(), letGo() (stop
+// (deep), board() ('main' or 'lovisa': the one on show), between(x, z) (out on the road between them), fade(then) (black, then() and light again), roads() (the streets now), bounds, solids() (boxes and circles: walk.js solidGrid's), night(), letGo() (stop
 // following and flights), rect() (the canvas's rect), fov(deg) (sets the camera's lens and frames the view again) }
 export function createFirstPerson(o) {
   const { camera, controls, el, keys } = o
@@ -71,11 +76,15 @@ export function createFirstPerson(o) {
   function beamHeight(d) {
     return beamY = env.surface.at(car.x + d * Math.cos(car.h), car.z - d * Math.sin(car.h), beamY + 1.5)
   }
-  let carKind = o.carKind === 'supra' ? 'supra' : 'm5'
+  // the cars there are, each with the board it stands on; car: the one driven, or last driven
+  const own = { m5: null, supra: null }, KINDS = ['m5', 'supra'], board = () => o.board?.() ?? 'main'
+  const stuck = createStuck()
+  let near = null, recovering = false
+  const out = []
   const models = { m5: null, supra: null }, interiors = { m5: null, supra: null }
   let env = null, envRoads = null, me = null, car = null, carModel = null, chase = null, crashCam = null, debris = null, skids = null, tracks = null, lookAt = new THREE.Vector3()
   let reflection = null, interior = null, inside = false, timeScale = 1, shake = 0, smokeAcc = 0, snowAcc = 0, wetAcc = 0, lastHitSfx = -1e9
-  const parkedBox = { x: 0, y: 0, z: 0, hx: 1, hz: 0, half: 2.3, hw: .95, vx: 0, vz: 0, mass: 1.5, kind: 'car', ref: null }
+  const box = () => ({ x: 0, y: 0, z: 0, hx: 1, hz: 0, half: 2.3, hw: .95, vx: 0, vz: 0, mass: 1.5, kind: 'car', ref: null }), boxes = { m5: box(), supra: box() }
   const crashInput = { f: 0, s: 0, handbrake: false }
   const gate = createGate()
   // the camera's move from where it was (a dive, a swap or the rise): from pos and quat over dur s
@@ -90,6 +99,17 @@ export function createFirstPerson(o) {
 
   // what blocks the way, and the ground underfoot: built when first person starts (again only if the roads changed)
   const base = { surface: null, water: null, bounds: null }
+  // the vehicles in the way: the board's, and the player's own that nobody drives
+  function vehicles(x, z, y, r, out) {
+    o.vehicles?.(x, z, y, r, out)
+    for (const k of KINDS) {
+      const c = own[k]
+      if (!c || c.board !== board() || c === car && mode !== 'walk' && on || Math.abs(c.y - y) > 2.6 || Math.abs(c.x - x) > 8 || Math.abs(c.z - z) > 8) continue
+      const b = boxes[k]
+      b.x = c.x; b.y = c.y; b.z = c.z; b.hx = Math.cos(c.h); b.hz = -Math.sin(c.h)
+      out.push(b)
+    }
+  }
   function envNow() {
     const roads = o.roads()
     if (!env || envRoads !== roads || env.roadsN !== roads.length) {
@@ -98,9 +118,8 @@ export function createFirstPerson(o) {
         surface: createSurface({ ground: o.ground, roads, segments: o.segments() }),
         water: o.water,
         bounds: o.bounds,
-        vehicles: o.vehicles ?? null,
+        vehicles,
         onVehicleHit: o.onVehicleHit ?? null,
-        parkedCar: null,
         roadsN: roads.length,
       }
       envRoads = roads
@@ -108,13 +127,12 @@ export function createFirstPerson(o) {
     } else {
       env.surface = base.surface; env.water = base.water; env.bounds = base.bounds
       env.solids = solidGrid(o.solids())
-      env.vehicles = o.vehicles ?? null
       env.onVehicleHit = o.onVehicleHit ?? null
     }
     // (the E18's corridor joined to the board: tripdrive.js)
     return env = o.join?.(env) ?? env
   }
-  const tell = () => o.hooks.onWalk?.(on && mode !== 'leave' ? { mode, cockpit: inside, locked: locked(), damage: car?.damage.total ?? 0, carKind } : null)
+  const tell = () => o.hooks.onWalk?.(on && mode !== 'leave' ? { mode, cockpit: inside, locked: locked(), damage: car?.damage.total ?? 0, carKind: car?.kind ?? null, near } : null)
   // (the mouse captured for as long as first person is on: mouselock.js, shared with the first-person places)
   const locked = () => !!o.lock?.locked
 
@@ -153,6 +171,8 @@ export function createFirstPerson(o) {
     const yaw = yawOverride != null ? yawOverride : Math.atan2(-_v.x, -_v.z)
     me = createWalker(at.x, at.z, E.surface.at(at.x, at.z), yaw, -.08)
     on = true; mode = 'walk'
+    showCars(E)
+    near = nearCar()?.kind ?? null
     o.lock?.want(true)
     tracks?.show(true)
     controls.enabled = false
@@ -166,13 +186,17 @@ export function createFirstPerson(o) {
   function leave(instant = false, keepMouse = false) {
     if (!on) return
     if (mode === 'leave' && !instant) return
-    const at = mode === 'drive' || mode === 'crash' ? car : me
+    // (a wreck is not left lying)
+    if (mode === 'crash' || recovering) putOnRoad()
+    const at = mode === 'drive' ? car : me
     // (out between the boards there is no map to rise to: straight to the view o gives, and the car stays behind)
     const away = mode !== 'leave' && o.awayView?.(at.x, at.z)
-    const yaw = mode === 'drive' || mode === 'crash' ? walkerYaw(car.h) : me.yaw
+    // (a car driven out there waits at that end of the road)
+    if (away && mode === 'drive') { car.x = away.target.x; car.z = away.target.z; putOnRoad() }
+    const yaw = mode === 'drive' ? walkerYaw(car.h) : me.yaw
     const v = mapViewFrom(at.x, at.y, at.z, yaw, 45, .95)
     toMap.target.set(v.tx, v.ty, v.tz); toMap.pos.set(v.x, v.y, v.z)
-    if (mode === 'drive' || mode === 'crash') { me.x = car.x; me.z = car.z; me.y = car.y }
+    if (mode === 'drive') { me.x = car.x; me.z = car.z; me.y = car.y }
     if (inside) toggleView()
     mode = 'leave'
     timeScale = 1
@@ -185,8 +209,6 @@ export function createFirstPerson(o) {
     if (away) {
       toMap.target.copy(away.target); toMap.pos.copy(away.pos)
       finish()
-      if (carModel) resetM5Damage(carModel)
-      car = null
       return
     }
     if (instant || o.reduce) { finish(); return }
@@ -200,12 +222,11 @@ export function createFirstPerson(o) {
     on = false; mode = null
     timeScale = 1; crashCam = null; shake = 0
     lens(mapFov, 1)
-    if (carModel) {
-      if (car?.crashed) { resetM5Damage(carModel); car = null }
-      else if (car) parkCar()
-      carModel.visible = false
-      if (reflection) reflection.visible = false
-    }
+    if (car && carModel) { parkCar(); poseM5(carModel, 0, 0, false, null, 0, 0); headlights(carModel, 0, 0, 0, beamHeight) }
+    // (one left standing between the boards has gone home)
+    for (const k of KINDS) if (own[k] && own[k].board === board() && o.between?.(own[k].x, own[k].z)) { if (own[k] === car) car = null; own[k] = null }
+    showCars()
+    if (reflection) reflection.visible = false
     debris?.clear()
     skids?.clear()
     tracks?.lift()
@@ -225,7 +246,10 @@ export function createFirstPerson(o) {
   const left = new Map()
   let inScene = o.scene
   function shift(dx, dz) {
-    for (const b of [me, car, chase, crashCam]) if (b) { b.x += dx; b.z += dz; if (b.tx != null) { b.tx += dx; b.tz += dz } }
+    // (board() is the new one already. A car goes along if one is near it, and else stays on the board it stands on)
+    const at = mode === 'drive' || mode === 'crash' ? car : me, along = []
+    if (dx || dz) for (const k of KINDS) { const c = own[k]; if (c && c.board !== board() && (c === at || at && Math.hypot(c.x - at.x, c.z - at.z) < ALONG)) { c.board = board(); along.push(c) } }
+    for (const b of [me, ...along, chase, crashCam]) if (b) { b.x += dx; b.z += dz; if (b.tx != null) { b.tx += dx; b.tz += dz } }
     for (const v of [blend.pos, toMap.pos, toMap.target, lookAt, eyes.pos, camera.position, controls.target]) { v.x += dx; v.z += dz }
     debris?.clear(); skids?.clear(); tracks?.lift(); tracks?.show(false)
     left.set(inScene, { debris, skids, tracks })
@@ -233,20 +257,19 @@ export function createFirstPerson(o) {
     ({ debris, skids, tracks } = left.get(inScene) ?? { debris: null, skids: null, tracks: null })
     tracks?.clear(); tracks?.show(on)
     for (const m of [models.m5, models.supra, reflection]) if (m) inScene.add(m)
+    showCars()
     renew()
   }
-  // to the other board by train (off one's feet): the car stays behind
+  // to the other board by train (off one's feet): the cars stay behind
   function travelled() {
-    if (car && carModel) { resetM5Damage(carModel); carModel.visible = false }
     if (reflection) reflection.visible = false
-    car = null
     shift(0, 0)
   }
   // what is round gathered again (the corridor has come, or the board is another)
   function renew() { env = null; if (on) envNow() }
 
   // ---------- the car ----------
-  function model(kind = carKind) {
+  function model(kind) {
     if (!models[kind]) {
       const m = kind === 'supra' ? supraCar() : playerCar()
       m.scale.setScalar(CAR_SIZE)
@@ -255,23 +278,43 @@ export function createFirstPerson(o) {
       o.scene.add(m)
       models[kind] = m
     }
-    carModel = models[kind]
-    interior = interiors[kind]
-    return carModel
+    return models[kind]
   }
-  // Switch between M5 and Supra only when on foot (or before entering first person).
-  function setCarKind(kind) {
-    const next = kind === 'supra' ? 'supra' : 'm5'
-    if (mode === 'drive' || mode === 'crash') return false
-    if (next === carKind) return true
-    carKind = next
-    if (car && car.kind !== carKind) {
-      if (carModel) { resetM5Damage(carModel); carModel.visible = false }
-      if (reflection) reflection.visible = false
-      car = null
+  // the one driven from now on
+  function use(c) {
+    car = c; carModel = model(c.kind); interior = interiors[c.kind]
+  }
+  // where the cars stand: at { m5, supra }: { x, z, h, board }, or null for one that isn't out
+  function setCars(at) {
+    for (const k of KINDS) {
+      const p = at[k]
+      if (mode === 'drive' && car === own[k]) continue
+      own[k] = p ? createCar(p.x, p.z, 0, p.h, k) : null
+      if (own[k]) { own[k].board = p.board ?? board(); if (models[k]) resetM5Damage(models[k]) }
+      if (car?.kind === k) { car = own[k]; if (car) use(car) }
     }
-    if (on) tell()
-    return true
+    showCars()
+  }
+  const cars = () => Object.fromEntries(KINDS.map(k => [k, own[k] && { x: own[k].x, z: own[k].z, h: own[k].h, board: own[k].board }]))
+  // those on this board drawn where they stand (E: the ground with its roads, once there is one)
+  function showCars(E = null) {
+    for (const k of KINDS) {
+      const c = own[k], here = !!c && c.board === board()
+      if (here && !(c === car && (mode === 'drive' || mode === 'crash'))) c.y = (E?.surface ?? env?.surface)?.at(c.x, c.z) ?? o.ground(c.x, c.z)
+      if (!here && !models[k]) continue
+      const m = model(k)
+      m.visible = here
+      if (here) { m.position.set(c.x, c.y, c.z); m.rotation.set(-c.roll, c.h, c.pitch) }
+    }
+  }
+  // the car one can get into from here, or null
+  function nearCar() {
+    let best = null, d = NEAR_CAR
+    if (me) for (const k of KINDS) {
+      const c = own[k], e = c && c.board === board() && Math.abs(c.y - me.y) < 3 ? Math.hypot(c.x - me.x, c.z - me.z) : Infinity
+      if (e < d) { d = e; best = c }
+    }
+    return best
   }
   // Keep the engine warm and idling, without a stored shift, launch or pop.
   function parkCar() {
@@ -283,26 +326,17 @@ export function createFirstPerson(o) {
     skids?.breakTrails()
     tracks?.lift()
   }
-  // in (the car near the walker, or one brought beside them) or out (by the driver's door)
-  function toggleCar() {
-    if (!on || mode === 'leave' || mode === 'crash') return
+  // in (a car near the walker, or the one given) or out (by the driver's door)
+  function toggleCar(into = nearCar()) {
+    if (!on || mode === 'leave' || mode === 'crash' || recovering) return
     const E = envNow()
     if (mode === 'walk') {
-      let c = car && !car.crashed && car.kind === carKind && Math.hypot(car.x - me.x, car.z - me.z) < NEAR_CAR ? car : null
-      if (!c) {
-        const fx = -Math.sin(me.yaw), fz = -Math.cos(me.yaw)
-        // (just ahead, else wherever there's room nearby)
-        const at = freeSpot(E, me.x + fx * 2.8, me.z + fz * 2.8, 2.4, 30)
-        if (!at) return
-        if (carModel) { resetM5Damage(carModel); carModel.visible = false }
-        c = createCar(at.x, at.z, E.surface.at(at.x, at.z, me.y + 1), carHeading(me.yaw), carKind)
-        car = c
-        const m = model(carKind)
-        resetM5Damage(m)
-      }
+      if (!into) return
+      use(into)
       chase = createChase()
+      stuck.reset(car)
       mode = 'drive'
-      model(car.kind).visible = true
+      carModel.visible = true
     } else {
       const at = exitSpot(car, E)
       if (!at) return
@@ -311,16 +345,55 @@ export function createFirstPerson(o) {
       me.x = at.x; me.z = at.z; me.y = E.surface.at(at.x, at.z, car.y + 1); me.eyeY = me.y + WALKER.eye
       me.yaw = walkerYaw(car.h); me.pitch = -.05
       mode = 'walk'
+      near = nearCar()?.kind ?? null
     }
     startBlend(SWAP)
     tell()
+  }
+  // from the map straight to the wheel of that car, where it stands. Whether it could be done
+  function drive(kind, instant = false) {
+    const c = own[kind]
+    if (!c || c.board !== board() || !enter(c.x, c.z, walkerYaw(c.h), instant)) return false
+    toggleCar(c)
+    return true
+  }
+  // the wreck, or the car that got stuck, whole again on the nearest road
+  function putOnRoad(min = 0) {
+    const E = envNow(), h = car.wreckH ?? car.h, c = Math.cos(h), s = -Math.sin(h)
+    const free = (x, z) => [-1.5, 0, 1.5].every(k => freeSpot(E, x + c * k, z + s * k, 1.1, 0))
+    // (with no road to be had: where it is, or beside it)
+    const at = roadSpot(o.roads(), car.x, car.z, h, free, min) ?? { ...(freeSpot(E, car.x, car.z, 2.4, 30) ?? { x: car.x, z: car.z }), h }
+    const next = createCar(at.x, at.z, at.y ?? E.surface.at(at.x, at.z), at.h, car.kind)
+    next.board = car.board
+    own[car.kind] = next
+    use(next)
+    resetM5Damage(carModel)
+    carModel.position.set(next.x, next.y, next.z); carModel.rotation.set(0, next.h, 0)
+    crashCam = null; timeScale = 1; shake = 0; recovering = false
+    if (on && mode !== 'leave') mode = 'drive'
+  }
+  // the same as the player sees it: black for a moment, and there it stands
+  function recover(min = 0) {
+    if (recovering) return
+    recovering = true
+    const then = () => {
+      if (!recovering || !on || mode === 'leave') return
+      if (inside) toggleView()
+      putOnRoad(min)
+      chase = createChase()
+      stuck.reset(car)
+      blend.t = 1
+      skids?.breakTrails(); debris?.clear(); keys.clear()
+      tell()
+    }
+    if (o.fade) o.fade(then); else then()
   }
 
   // Cut directly between views so the camera never travels through the
   // opaque rear glass. Lights stay on the car while the shell is hidden.
   function toggleView() {
     if (mode !== 'drive') return
-    const kind = car?.kind ?? carKind
+    const kind = car.kind
     if (!interiors[kind]) {
       interiors[kind] = createCockpit(kind)
       carModel.add(interiors[kind].group)
@@ -352,7 +425,7 @@ export function createFirstPerson(o) {
   // the click that captures it)
   el.addEventListener('pointerdown', e => {
     if (!on || mode === 'leave') return
-    if (mode === 'crash') { if (crashCam && crashCam.t >= CRASH.skipAfter) leave(); return }
+    if (mode === 'crash') { if (crashCam && crashCam.t >= CRASH.skipAfter) recover(); return }
     drag = { x: e.clientX, y: e.clientY }
   })
   addEventListener('pointermove', e => {
@@ -387,7 +460,7 @@ export function createFirstPerson(o) {
     }
     if (!o.reduce && (heavy || imp.speed >= CRASH.minKmh + 8)) {
       if (!debris) debris = createDebris(o.scene)
-      debris.burst(imp.x, imp.y, imp.z, imp.nx, imp.nz, heavy ? 22 : Math.round(4 + sev * 10), heavy ? 11 : 5 + sev * 5, car?.kind ?? carKind)
+      debris.burst(imp.x, imp.y, imp.z, imp.nx, imp.nz, heavy ? 22 : Math.round(4 + sev * 10), heavy ? 11 : 5 + sev * 5, car?.kind)
     }
   }
   function handleImpact(imp) {
@@ -404,9 +477,9 @@ export function createFirstPerson(o) {
       if (inside) toggleView()
       crashCam = createCrashCam(car, imp, o.reduce)
       mode = 'crash'
+      car.wreckH = car.h
       timeScale = crashCam.timeScale
       blend.t = 1
-      o.lock?.want(false)
       keys.clear()
       tell()
     }
@@ -524,27 +597,22 @@ export function createFirstPerson(o) {
     input.f = (held.has('fwd') ? 1 : 0) - (held.has('back') ? 1 : 0)
     input.s = (held.has('right') ? 1 : 0) - (held.has('left') ? 1 : 0)
     input.run = keys.fast; input.jump = !!keys.jump; input.crouch = !!keys.crouch
-    // Keep the player's parked car solid while walking on foot
-    if (mode === 'walk' && car && carModel?.visible) {
-      const C = carSpec(car)
-      parkedBox.x = car.x; parkedBox.y = car.y; parkedBox.z = car.z
-      parkedBox.hx = Math.cos(car.h); parkedBox.hz = -Math.sin(car.h)
-      parkedBox.half = C.axle + C.r; parkedBox.hw = C.r
-      env.parkedCar = parkedBox
-    } else env.parkedCar = null
-
     let simDt = dt
     if (mode === 'walk') {
       walkStep(me, input, dt, env)
+      const by = nearCar()?.kind ?? null
+      if (by !== near) { near = by; tell() }
       camera.position.set(me.x, me.eyeY, me.z)
       euler.set(me.pitch, me.yaw, 0)
       camera.quaternion.setFromEuler(euler)
     } else if (mode === 'drive') {
       input.handbrake = keys.fast
+      if (recovering) input.f = input.s = 0
       env.wet = o.weather.wet
       env.winter = Math.max(o.winter(), o.weather.snow ?? 0)
       driveStep(car, input, dt, env)
       if (car.impact) handleImpact(car.impact)
+      if (mode === 'drive' && stuck.step(dt, car, input.f, input.handbrake)) { stuck.reset(car); recover(5) }
       if (mode === 'drive') {
         // (the camera swings back behind the car a while after the mouse let go of it, once it moves)
         if (performance.now() - mouseAt > 1500 && Math.abs(car.v) > 2) {
@@ -663,24 +731,31 @@ export function createFirstPerson(o) {
     camera.getWorldDirection(_v)
     lookAt.copy(camera.position).addScaledVector(_v, AHEAD)
     controls.target.copy(lookAt)
-    if (mode === 'crash' && crashCam?.done) leave()
+    if (mode === 'crash' && crashCam?.done) recover()
     return true
   }
 
   return {
     get cockpit() { return inside },
-    get carKind() { return carKind },
-    setCarKind,
+    get carKind() { return car?.kind ?? null },
+    setCars, cars, drive,
+    // the car one can get into ('m5', 'supra'), on foot, or null
+    get near() { return on && mode === 'walk' ? near : null },
     toggleView,
     get active() { return on },
     get mode() { return on ? mode : null },
     get timeScale() { return on && mode === 'crash' ? timeScale : 1 },
     // (Road speed stays stable during wheelspin)
     get speed() { return on && mode === 'drive' ? Math.abs(car.v) * KMH : null },
-    get audibleCar() { return on && mode !== 'leave' && mode !== 'crash' && carModel?.visible && !car?.crashed ? car : null },
-    get visibleCar() { return on && car && carModel?.visible ? car : null },
+    get audibleCar() { return on && mode !== 'leave' && mode !== 'crash' && car && carModel?.visible && !car.crashed ? car : null },
+    // the player's cars on this board, for the traffic to mind (looked at from above it goes on past them)
+    get carsHere() {
+      out.length = 0
+      if (on) for (const k of KINDS) if (own[k]?.board === board()) out.push(own[k])
+      return out
+    },
     get engineDistance() {
-      return mode === 'walk' && carModel?.visible ? Math.hypot(car.x - me.x, car.z - me.z) : 0
+      return mode === 'walk' && car && carModel?.visible ? Math.hypot(car.x - me.x, car.z - me.z) : 0
     },
     get driven() { return on && mode === 'drive' ? car : null },
     // where the player is (the car, driving), or null; as a body: { x, y, z, h, v, driving }
@@ -695,15 +770,15 @@ export function createFirstPerson(o) {
     // a scene that is gone, with what was left lying in it
     forget(scene) { left.delete(scene) },
     renew,
-    skipCrash() { if (on && mode === 'crash' && crashCam && crashCam.t >= CRASH.skipAfter) leave() },
+    skipCrash() { if (on && mode === 'crash' && crashCam && crashCam.t >= CRASH.skipAfter) recover() },
     wheel,
     enter,
     leave,
-    toggleCar,
+    toggleCar: () => toggleCar(),
     frame,
     // for the tests and the dev tools: where the walker and the car are
     state: () => ({
-      on, mode, cockpit: inside, carKind, locked: locked(), blending: on && blend.t < 1, timeScale: on && mode === 'crash' ? timeScale : 1,
+      on, mode, cockpit: inside, carKind: car?.kind ?? null, near, locked: locked(), blending: on && blend.t < 1, timeScale: on && mode === 'crash' ? timeScale : 1,
       me: me && { x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, blocked: me.blocked },
       car: car && { kind: car.kind, x: car.x, y: car.y, z: car.z, h: car.h, v: car.v, slip: car.slip, surface: car.surface, grip: car.grip, blocked: car.blocked, shown: !!carModel?.visible, crashed: car.crashed, damage: car.damage.total },
       solids: env?.solids.count ?? 0,

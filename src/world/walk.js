@@ -60,6 +60,7 @@ export const CRASH = {
   minKmh: 12,
   fatalKmh: 65,
   wallFatalKmh: 55,
+  bumpKmh: 30, // slower than this never wrecks it, however battered it is
   scaleKmh: 85,
   hitstop: .065,
   slowMo: .18,
@@ -519,7 +520,7 @@ function applyImpact(car, env, v, fx, fz, vx, vz, nx, nz, cx, cz, obs) {
     car.damage[zone] = Math.min(1, car.damage[zone] + dmg)
     car.damage.total = Math.min(1, car.damage.total + dmg * .85)
     const fatalThresh = (!obs || mass >= 3) ? CRASH.wallFatalKmh : CRASH.fatalKmh
-    if (!car.crashed && (closingKmh >= fatalThresh || car.damage.total >= 1)) {
+    if (!car.crashed && (closingKmh >= fatalThresh || car.damage.total >= 1 && closingKmh >= CRASH.bumpKmh)) {
       fatal = true
       car.crashed = true
       car.damage[zone] = Math.max(car.damage[zone], Math.min(1, .55 + closingKmh / 160))
