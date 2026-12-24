@@ -201,19 +201,4 @@ export function buildSteering() {
   s.rbox(.03, -.062, 0, .05, .124, .15, .028, M.dash, { puff: .008 }); s.lathe(.0, 0, 0, [[.0, -.007], [.022, -.006], [.026, .004]], M.green, { axis: 'x', seg: 20 })
   return s.chunks.get('s').main
 }
-// a gloved fist closed round something that runs along z at the origin, thumb inwards; the arm goes out along -x and down.
-// sleeve: only that, from its wrist at the origin out along -x, a metre of it
-export function buildHand(side) {
-  const s = createSite(); s.chunk('h')
-  const glove = paint(0x3a4245, .12, { room: .3 }), palm = paint(0x1f7a46, .15, { room: .3 })
-  s.rbox(-.035, -.045, 0, .075, .06, .095, .024, glove); for (let k = 0; k < 4; k++) { const z = -.036 + k * .024; s.pipe([[-.02, .008, z], [.012, .026, z], [.032, .008, z], [.026, -.02, z], [.004, -.024, z]], .0115, k % 2 ? glove : palm, { seg: 7 }) }
-  s.pipe([[-.045, .0, side * .04], [-.02, .024, side * .056], [.012, .022, side * .058]], .013, palm, { seg: 7 }); s.rbox(-.085, -.05, 0, .05, .055, .075, .022, palm)
-  return s.chunks.get('h').main
-}
-export function buildSleeve() {
-  const s = createSite(); s.chunk('s')
-  const cloth = paint(0x1c5f39, .06, { room: .3 }), band = paint(0xdfe3dc, .5, { room: .3, glow: .12 })
-  s.lathe(0, 0, 0, [[0, -.58], [.045, -.56], [.055, -.5], [.05, -.3], [.043, -.12], [.041, -.03], [.036, 0]], cloth, { axis: 'x', seg: 14 }); s.lathe(0, 0, 0, [[.0485, -.18], [.0455, -.13]], band, { axis: 'x', seg: 14 })
-  return s.chunks.get('s').main
-}
 export { flank as vanFlank }
