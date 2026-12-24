@@ -9,9 +9,9 @@ import { buildGround, buildVista, createLand } from '../../assets/oil/land.js'
 import { buildCars, buildFires, buildGlows, buildHalos, buildPoints, buildSteam } from '../../assets/oil/glows.js'
 import { buildPlants } from '../../assets/oil/plants.js'
 import { buildGlass, buildScreens, buildSigns } from '../../assets/oil/panels.js'
-import { buildFans, lowTruck } from '../../assets/oil/things.js'
+import { buildFans, gateArm } from '../../assets/oil/things.js'
+import { buildTankers } from '../../assets/oil/tankers.js'
 import { workerParts, WORKER_H } from '../../assets/people/worker.js'
-import { lastbil } from '../../assets/vehicles/tanker.js'
 import { merge } from '../kit.js'
 import { BARS, BOX, CONTROL, FLARE_AT, GATE_AT, HARBOUR, HOUSES, LOTS, PARK, R, ROAD_RECTS, S, SEA, SHIP_AT, SPAWN, X, Z, buildSteps, ground, houseRect, inWild, indoorsAt, inside, lift, whereAt, wooded } from './oilplan.js'
 import { PIT, UNDER, cultGround } from './oilcult.js'
@@ -27,7 +27,6 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 const LOOK = .0024, PITCH_MAX = 1.5
 export const OIL_FOV = 68
 const EXIT = '← Gå ut till Sköldvik', EXPOSURE = 1.12
-const SCALE = 1.35 // (a tanker of the map's in metres)
 // what the volume of lamplight covers: the site, the trestle, the jetty and the ship
 const LIT = { x0: -290, x1: 482, y0: -13, y1: 98, z0: -462, z1: 462 }
 // what is said about a thing when E is pressed at it: [what or who, the words], one of them
@@ -132,9 +131,9 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
     const parts = (mission ? [] : both('people')).flatMap((p, i) => workerParts(i, p.pose).map(g => g.scale(1.8 / WORKER_H, 1.8 / WORKER_H, 1.8 / WORKER_H).rotateY(p.a).translate(p.x, p.y, p.z)))
     if (parts.length) { const crew = new THREE.Mesh(bakeModel(new THREE.Mesh(merge(parts), new THREE.MeshBasicMaterial({ vertexColors: true })), { gloss: .15 }), air.solid); crew.matrixAutoUpdate = false; scene.add(crew) }
   }
-  // Näste's tankers: the map's own model, a plain one from afar
-  const model = lastbil(0), tail = model.userData.trailer, cabGeo = bakeModel(model, { skip: o => o === tail }), tankGeo = bakeModel(tail), plain = lowTruck()
-  const rig = () => { const g = new THREE.Group(), cab = new THREE.Mesh(cabGeo, air.solid), tank = new THREE.Mesh(tankGeo, air.solid), cab1 = new THREE.Mesh(plain.cab, air.solid), tank1 = new THREE.Mesh(plain.tank, air.solid), a = new THREE.Group(), b = new THREE.Group(); a.add(cab, cab1); b.add(tank, tank1); a.scale.setScalar(SCALE); b.scale.setScalar(SCALE); g.add(a, b); scene.add(g); return { g, a, b, near: [cab, tank], far: [cab1, tank1] } }
+  // Näste's tankers: the map's own model, near and far
+  await breathe()
+  const tankers = await buildTankers(air); throws.push(tankers); await breathe()
   const place = (r, x, z, h, th) => { r.a.position.set(x, 0, z); r.a.rotation.y = h; r.b.position.set(x + Math.cos(h) * TRUCK.kingpin, 0, z - Math.sin(h) * TRUCK.kingpin); r.b.rotation.y = th }
   // (Hamnvägen as the map has it, up to the gate)
   const streetIn = () => {
@@ -143,10 +142,10 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
     const o = []; let left = 190; for (let i = L.length - 1; i > 0 && left > 0; i--) { if (!o.length || Math.hypot(L[i][0] - o[0][0], L[i][1] - o[0][1]) > 24) { if (o.length) left -= Math.hypot(L[i][0] - o[0][0], L[i][1] - o[0][1]); o.unshift(L[i]) } }
     const near = o.filter(p => p[0] < GATE_AT.x - 18); return near.length > 2 ? [...near, [GATE_AT.x - 12, GATE_AT.z]] : undefined
   }
-  const trucks = createTrucks({ road: streetIn(), count: low ? 4 : 6 }), movers = trucks.list.map(rig)
-  const parked = PARKED.map(i => { const r = rig(), l = LOTS[i]; place(r, l.x, (l.z0 + l.z1) / 2, -Math.PI / 2, -Math.PI / 2); return r })
+  const trucks = createTrucks({ road: streetIn(), count: low ? 4 : 6 }), movers = trucks.list.map(() => { const r = tankers.driving(); scene.add(r.g); return r })
+  const parked = PARKED.map(i => { const r = tankers.parked(), l = LOTS[i]; r.g.position.set(l.x, 0, (l.z0 + l.z1) / 2); r.g.rotation.y = -Math.PI / 2; scene.add(r.g); return r })
   const beams = buildPoints(air, trucks.list.length * 4); scene.add(beams.mesh)
-  const arms = BARS.map(b => { const m = new THREE.Mesh(plain.arm, air.solid); m.position.set(b.x, 1, b.z + b.side * 5.2); m.rotation.order = 'YXZ'; m.rotation.y = b.side > 0 ? Math.PI : 0; scene.add(m); return m })
+  const armGeo = gateArm(), arms = BARS.map(b => { const m = new THREE.Mesh(armGeo, air.solid); m.position.set(b.x, 1, b.z + b.side * 5.2); m.rotation.order = 'YXZ'; m.rotation.y = b.side > 0 ? Math.PI : 0; scene.add(m); return m })
 
   // Näste's own vans and bicycles, there to be taken (oildrive.js)
   progress('Tankar tjänstebilarna…'); await breathe()
@@ -164,7 +163,7 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
 
   // ---------- the visitor ----------
   const me = createClimber(mission?.spawn ?? SPAWN), exposure0 = renderer?.toneMappingExposure ?? 1
-  let sitting = null, saved = null, exiting = false, hintKey = '', drag = null, surge = 0, toldFor = 0, honked = 0, fineFar = low ? 75 : 135, rigFar = low ? 28 : 55, eased = 0, unlooked = 9, wasF = false, wasQ = false, ticked = 0
+  let sitting = null, saved = null, exiting = false, hintKey = '', drag = null, surge = 0, toldFor = 0, honked = 0, fineFar = low ? 75 : 135, rigSeen = low ? 1 : .5, eased = 0, unlooked = 9, wasF = false, wasQ = false, ticked = 0
   const left = [], standsInWay = q => q.y < 3 && trucks.waits(q.x, q.z)
   const eyes = new THREE.Vector3(), euler = new THREE.Euler(0, 0, 0, 'YXZ'), player = { x: 0, y: 0, z: 0 }
   const captured = () => !!lock?.locked
@@ -306,10 +305,11 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
     player.x = me.x; player.y = me.y; player.z = me.z; player.r = rides.on?.kind === 'van' ? 1.7 : .7
     left.length = 0; for (const q of rides.list) if (q.moved && q !== rides.on) left.push(q)
     trucks.update(dt, player, left); rides.update(dt, me, standsInWay); carts.update(eyes, clock)
+    const under = !!mission?.under
     trucks.list.forEach((q, i) => {
-      const r = movers[i], on = !q.out; r.g.visible = on
+      const r = movers[i], on = !q.out; r.g.visible = on && !under
       const c = Math.cos(q.h), s = Math.sin(q.h), ct = Math.cos(q.th), st = Math.sin(q.th)
-      if (on) { place(r, q.x, q.z, q.h, q.th); lod(r, q.x, q.z) }
+      if (on) { place(r, q.x, q.z, q.h, q.th); tankers.detail(r, Math.hypot(q.x - eyes.x, q.z - eyes.z), rigSeen * u.px.value) }
       for (const e of [0, 1]) {
         const w = e ? 1.05 : -1.05, front = (eyes.x - q.x) * c - (eyes.z - q.z) * s
         beams.set(i * 4 + e, q.x + c * 9.35 + s * w, 1.05, q.z - s * 9.35 + c * w, on && front > 6 && !q.loading ? 2.1 : 0, 1.5, 1.4, 1.2)
@@ -318,10 +318,9 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
       if (q.honk > 2.5 && clock - honked > 6) { honked = clock; onSound?.('truckHorn') }
     })
     beams.send()
-    parked.forEach((r, i) => lod(r, LOTS[PARKED[i]].x, LOTS[PARKED[i]].z0 + 12))
+    for (const r of parked) { r.g.visible = !under; tankers.detail(r, Math.hypot(r.g.position.x - eyes.x, r.g.position.z - eyes.z), rigSeen * u.px.value) }
     arms.forEach((m, i) => { m.rotation.x = -trucks.bars[i] * 1.35 })
 
-    const under = !!mission?.under
     for (const p of pieces) { const d = p.ball.center.distanceTo(eyes) - p.ball.radius; const on = !under && (!p.near || d < p.near) && !(p.room && otherStorey(p.room)); if (p.main) p.main.visible = on; if (p.fine) p.fine.visible = on && d < fineFar; if (p.grate) p.grate.visible = on && d < 700; if (p.soft) p.soft.visible = on && d < 60 }
     plants.update(eyes, u.winter.value); cars.update(dt, eyes, land.y); sky.follow(eyes)
     // (the eye gets used to the lit rooms)
@@ -331,7 +330,6 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
   }
   // (indoors only one's own storey is drawn, and by the stairs the ones they lead to)
   function otherStorey(r) { return Math.abs(eyes.x - r.x) < r.w / 2 - .4 && Math.abs(eyes.z - r.z) < r.d / 2 - .4 && (eyes.y < r.y - .4 || eyes.y > r.y + 4.9) && !(r.stairs && Math.hypot(eyes.x - r.stairs[0], eyes.z - r.stairs[1]) < 6.5) }
-  function lod(r, x, z) { const near = Math.hypot(x - eyes.x, z - eyes.z) < rigFar; r.near[0].visible = r.near[1].visible = near; r.far[0].visible = r.far[1].visible = !near }
 
   const scape = { sea: 0, forest: 0, field: 0, road: 0, dc: 0, near: 1, pan: {}, inside: 0, plant: 0, flare: 0, hiss: 0, rain: 0, thunder: 0, autumn: 0, van: null, bike: 0 }, motor = { rpm: 0, load: 0, speed: 0 }
   function hear(eye, { weather = null } = {}) {
@@ -355,7 +353,7 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
     for (const [k, f] of listens) removeEventListener(k, f)
     mission?.dispose()
     for (const t of throws) t.dispose?.()
-    const geos = new Set([cabGeo, tankGeo, plain.cab, plain.tank, plain.arm]), mats = new Set()
+    const geos = new Set(), mats = new Set()
     scene.traverse(o => { if (o.geometry) geos.add(o.geometry); if (o.material) mats.add(o.material) })
     for (const g of geos) g.dispose()
     for (const m of mats) m.dispose()
@@ -368,7 +366,7 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
   say(true)
   return {
     scene, fov: OIL_FOV, update, hear, interact, getOut, standUp, leave() {},
-    setQuality(q) { fineFar = q === 'low' ? 75 : 135; rigFar = q === 'low' ? 28 : 55 },
+    setQuality(q) { fineFar = q === 'low' ? 75 : 135; rigSeen = q === 'low' ? 1 : .5 },
     setBudget(b) { fineFar = b.shadowSize < 4096 || low ? 75 : 135 },
     get sitting() { return sitting?.id ?? null },
     look(x, z, yaw = me.yaw, pitch = me.pitch, y = 0) { sitting = null; saved = null; if (rides.on) { rides.on.v = 0; rides.on = null; carts.ride(null) } const h = env.floorAt(x, z, y < UNDER ? y + .3 : Math.max(y + .3, inside(x, z) ? ground(x, z) : y)); Object.assign(me, createClimber({ x, z, y: Number.isFinite(h) && h > -20 ? h : y, yaw, pitch })); me.smooth = 0 },
