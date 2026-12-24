@@ -37,6 +37,7 @@ import { createPause } from './pause.js'
 import { createLeave } from './leave.js'
 import { createLevelMap } from './levelmap.js'
 import { visit } from './mapsheet.js'
+import { REGIONS } from './regions.js'
 import { MAP_TOOLS, TELEPORTS, TOOLS, TRAFFIC_TOOLS, devQuery } from './devtools.js'
 import { createFps } from './fps.js'
 import { intro, skipOnce } from './intro.js'
@@ -141,10 +142,10 @@ const switcher = createPlaceSwitch(PLACES, {
     if (id === 'simmaren') return make({ ...common, skyMaps: skyMaps(), mission: await buildSwim(), onExit: leaveSwim })
     S.tod = climateOf('raffinaderi').tod
     naste = createNaste(S.missions.naste, {
-      onStep(step) { openRegions(S); goal(); save(); if (LINES[step]) line(LINES[step], 6) },
+      onStep(step) { goal(); save(); if (LINES[step]) line(LINES[step], 6) },
       onPhoto(what) { goal(); save(); if (LINES[what]) line(LINES[what], 6) },
     })
-    naste.begin(); save()
+    naste.begin(); openRegions(S); save()
     nasteWorld = null
     return make({ ...common, naste, onExit: () => {}, hooks: { ready: w => nasteWorld = w, line, goal, photo: (id, dark) => { shot = { id, dark } }, save, paper, meter, after: f => { onClosed = f }, dust: (c, ms, k = .75) => { const f = $('#flash'); f.style.background = c; f.animate([{ opacity: reduce ? k * .5 : k }, { opacity: 0 }], { duration: ms, easing: 'ease-in-out' }).finished.finally(() => { f.style.background = '' }) }, black: k => { $('#black').style.opacity = k }, out: how => { naste.leave(); after = how; leaveFor('ute', 'hal') }, wake: wakeAtHome } })
   },
@@ -241,7 +242,7 @@ async function buildSwim() {
     reduce, line: l => line(l, 6), note, sound: (...a) => sfx(...a), goal, changed: save, task: q => swimHud.task(q), ask: (...a) => swimHud.ask(...a), overlay: (...a) => swimHud.overlay(...a),
     clear(g, n) { swimHud.count(); note({ title: g.name, text: `En stämpel i badkortet: ${n} av ${GAMES.length}.` }) },
   })
-  swim.swim.begin(); save()
+  swim.swim.begin(); openRegions(S); save()
   return swim
 }
 function leaveSwim() {
@@ -251,6 +252,8 @@ function leaveSwim() {
 function heardOutside(m) {
   // The initial walk state can arrive while the frame is still loading.
   if (m.walking !== undefined) walking = m.walking
+  // (a part of the map found)
+  if (m.found && !S.open.includes(m.found)) { S.open.push(m.found); save() }
   if (switcher.id !== 'ute') return
   if (m.pause) { outYou = m.you ?? null; return m.freed ? mouseFreed(openPause) : openPause() }
   if (m.fps !== undefined) return text(fpsBox, `${m.fps} fps`)
@@ -481,7 +484,7 @@ for (const type of ['mousemove', 'pointermove']) addEventListener(type, e => { i
 addEventListener('contextmenu', e => { if (e.target === el) e.preventDefault() })
 
 // ---------- the start ----------
-const pc = createComputer($('#pc'), { story: () => S, issues: () => editions(read(TYCOON_SAVE + (DEV ? '-dev' : ''))), go: startMission, leave: standUp, you: youAt, onYou: backDown, changed: save, sfx, reduce })
+const pc = createComputer($('#pc'), { story: () => S, open: () => DEV ? REGIONS.map(r => r.id) : S.open, issues: () => editions(read(TYCOON_SAVE + (DEV ? '-dev' : ''))), go: startMission, leave: standUp, you: youAt, onYou: backDown, changed: save, sfx, reduce })
 const menu = createPause(pause, {
   showMap, journal: () => journalOf(S), resume, // (the frame's Esc handed on to this page: not a second one)
   escaping: () => lock.escaping || switcher.place?.frame && performance.now() - pausedAt < 300,

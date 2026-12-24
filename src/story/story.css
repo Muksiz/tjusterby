@@ -154,7 +154,8 @@ button.mark:focus-visible i{outline:3px solid #fff;outline-offset:2px}
 .mapkeys button{min-width:42px;height:42px;font-weight:600;padding:0 12px}
 .mapkeys button:hover{background:#fff}
 .legend{position:absolute;left:16px;bottom:16px;padding:7px 12px;font-size:14px;display:flex;gap:8px;align-items:center}
-.legend i{width:16px;height:16px;border-radius:4px;background:#26343a}
+.mapbox.whole~.legend{display:none}
+.legend i{width:16px;height:16px;border-radius:4px;background:#000}
 .mapcard{position:absolute;left:16px;top:16px;width:min(300px,calc(100% - 32px));padding:18px;display:grid;gap:4px;justify-items:start}
 .mapcard b{font:400 20px/1.2 'Alfa Slab One',serif}
 .mapcard span{font-size:14px;color:var(--mute)}
