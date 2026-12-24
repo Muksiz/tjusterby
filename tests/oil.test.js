@@ -8,6 +8,8 @@ import { BOX, DECK, FLARE_AT, GATE_AT, HOUSES, LOTS, PARK, ROAD_RECTS, SEA, SHIP
 import { BODY, createClimber, createEnv, grab, stepClimber } from '../src/world/oil/oilwalk.js'
 import { LINKS, unitAt } from '../src/world/oil/oillinks.js'
 import { LAAVU, TRAIL } from '../src/world/oil/oilforest.js'
+import { createSite } from '../src/world/oil/oilkit.js'
+import { fireEngine, letterEngine } from '../src/assets/oil/fireengine.js'
 import { reach } from '../src/world/oil/oilreach.js'
 import { PARKED, createTrucks } from '../src/world/oil/oiltrucks.js'
 import { LAMPS, lightSteps, reachOf } from '../src/world/oil/oillight.js'
@@ -19,6 +21,24 @@ beforeAll(() => { plan = buildPlan(); env = createEnv(plan.site, ground) })
 afterAll(() => { plan = env = null })
 const lcg = s => () => (s = s * 16807 % 2147483647) / 2147483647
 const walk = (me, input, secs, dt = 1 / 30) => { let ev = null; for (let t = 0; t < secs; t += dt) ev = stepClimber(me, input, dt, env) ?? ev; return ev }
+
+describe('the fire engine (assets/oil/fireengine.js)', () => {
+  test('stands on its wheels, its nose to +z, inside what one bumps into but for its mirrors and rear step', () => {
+    const { main, solids } = fireEngine(), lo = [9, 9, 9], hi = [-9, -9, -9]
+    for (let i = 0; i < main.n * 3; i++) { const v = main.pos[i]; expect(Number.isFinite(v)).toBe(true); lo[i % 3] = Math.min(lo[i % 3], v); hi[i % 3] = Math.max(hi[i % 3], v) }
+    expect(Math.abs(lo[1])).toBeLessThan(.03)
+    expect(hi[1]).toBeLessThan(4)
+    expect(hi[0]).toBeLessThan(1.6); expect(-lo[0]).toBeLessThan(1.6)
+    expect(solids).toHaveLength(1)
+    expect(hi[2] - (solids[0].z + solids[0].hd)).toBeLessThan(.3)
+  })
+  test('each of the two in the station has its own number on it', () => {
+    const s = createSite(); s.chunk('x')
+    letterEngine(s, 0, 0, 0, 'SK 11')
+    expect(s.signs.filter(q => q.text === 'SK 11')).toHaveLength(3)
+    expect(s.signs.some(q => q.text === 'BRANDKÅR')).toBe(true)
+  })
+})
 
 describe('the way in and out', () => {
   test('the main gate takes the player in, on foot', () => {

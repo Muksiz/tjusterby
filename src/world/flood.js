@@ -258,7 +258,7 @@ function rower() {
     part(cyl(.52, .56, .14, 8), 0x1d3f8f, { y: .24 }),
     part(cyl(.3, .36, .1, 8), 0xf2f0e8, { y: 1.47 }),
     part(new THREE.SphereGeometry(.42, 10, 8), SKIN, { y: 1.85 }),
-    ...features(SKIN, 1.85, .42, Math.PI / 2, false, false),
+    ...features(SKIN, 1.85, .42, Math.PI / 2),
     ...mullet(),
     ...[-1, 1].flatMap(side => [
       part(cyl(.115, .14, .72, 6), JERSEY, { y: 1.21, z: side * .4, rz: -1.88, ry: side * .45 }),

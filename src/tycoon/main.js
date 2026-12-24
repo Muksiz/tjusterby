@@ -37,7 +37,8 @@ import { storyTimers } from '../story/timers.js'
 import { sfx, ambient, pauseAudio, setVolume, bedLevels, engineAudio } from '../audio/sound.js'
 import { createEngineSound } from '../audio/enginesound.js'
 import { radio, radioNews, radioListener, radioPoor, stationName, setStation } from '../audio/radio.js'
-import { createLoadState, isMapLoading, previewFrame, paintPreview } from './loader.js'
+import { createLoadState, isMapLoading } from './loader.js'
+import { showScenes, dropScenes } from '../entry.js'
 
 const $ = s => document.querySelector(s)
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -50,8 +51,8 @@ const OUT = new URLSearchParams(location.search).get('story') === 'ute'
 // the levels finished in the story, given by its page (story/outing.js). Until the first one is, there is nothing to build: the
 // panel starts out hidden and says so
 const LOCKED = OUT && new URLSearchParams(location.search).get('done') !== '1'
-// (the regions of the map found so far, story/regions.js: the rest is black. null: nothing is, as in developer mode)
-const FOUND = OUT ? window.frameElement?.dataset.open?.split(',') ?? null : null
+// (the regions of the map that are open, story/regions.js: the rest is black. null: nothing is, as in developer mode)
+const OPEN = OUT ? window.frameElement?.dataset.open?.split(',') ?? null : null
 let outside = null, outing = null, outsideLocked = false
 const SAVE = TYCOON_SAVE + (DEV ? '-dev' : '')
 const JED_PAGE = new URLSearchParams(location.search).get('korsningar')
@@ -531,7 +532,7 @@ function tip(kind, h) {
   switch (kind) {
     case 'bale': return `<b>Höbal</b>Klicka för +${eur(clickValue(S))}`
     case 'golden': return '<b>Guldbal!</b>Klicka innan den försvinner'
-    case 'playerHome': return '<b>Ditt hus i Tjusterby</b>Det med hängmattan'
+    case 'playerHome': return '<b>Ditt hus</b>'
     case 'traktor': case 'lastbil': case 'buss': case 'tag': return `<b>${NAMES[kind]}</b>${own(kind)}<i>Klicka för att följa</i>`
     case 'sopbil': return `<b>Sopbil</b>Nylands sopor till Valkom · ${own('sopbil')}${S.sop.job ? `<br>${S.sop.job.n} kör åt ${S.sop.job.from}` : ''}<i>Klicka för att följa</i>`
     case 'ville': return `<b>Ville</b>${h?.obj?.userData.out ? 'På väg till Gupittaa med en portfölj i baksätet' : 'På väg hem från Gupittaa'} · ${S.villes} ${S.villes === 1 ? 'resa' : 'resor'} hittills<i>Klicka för att följa</i>`
@@ -656,7 +657,7 @@ function walkUI(st) {
   const immersive = !!st
   if (OUT) {
     document.body.classList.toggle('ute', immersive)
-    outside?.tellParent({ walking: !!st })
+    outside?.tellParent({ walking: !!st, car: st?.mode === 'drive' ? st.carKind : null })
   }
   if (game.classList.contains('walking') !== immersive) {
     if (immersive && $('#panel').contains(document.activeElement)) document.activeElement.blur()
@@ -668,19 +669,12 @@ function walkUI(st) {
   const drive = st?.mode === 'drive'
   // (on foot only beside a car of one's own)
   $('#fpbar').hidden = !drive && !st?.near
-  $('#fphint').hidden = !drive
   $('#crashveil').hidden = !crashed
   if (crashed) $('#crashsub').textContent = st.carKind === 'supra' ? 'Supran bärgas till vägen' : 'M5:an bärgas till vägen'
   if (!st || crashed) return
   $('#fpcar').setAttribute('aria-pressed', String(drive))
   $('#fpcart').textContent = drive ? 'Kliv ur' : 'Kör'
   $('#fpcark').textContent = drive ? 'F' : 'E'
-  if (!drive) return
-  const esc = OUT ? 'Esc: paus' : 'Esc: släpp musen, Esc igen: kartan'
-  const keys = `W: gas · S: broms och back · A/D: styr · Shift: handbroms · Shift+W: startkontroll · C: byt vy · ${esc}`
-  const settings = 'R: automat/manuell · Q/E: farthållare −/+ el. växla · V: antisladd'
-  $('#fphint').innerHTML = st.cockpit ? `${settings} · C: byt vy · ${esc}`
-    : `<b>Musen</b>: se dig omkring · ${keys}<br>${settings}`
 }
 $('#fpcar').addEventListener('click', e => { world?.toggleCar(); e.currentTarget.blur() })
 // a car wrecked or stuck: black for a moment, in which it is stood on the road again (then), and light
@@ -713,34 +707,15 @@ function renderLoad(snap) {
   const bar = $('#loadbar')
   if (bar) bar.setAttribute('aria-valuenow', String(snap.pct))
 }
-// The map fades in behind the compass as soon as its ground picture is here (src/tycoon/loader.js), long before the world is.
-// (map.html preloads the picture, and the world reads the same file later.) Without it the loading screen stays plain
-async function showPreview() {
-  const loader = $('#loader'), bg = $('#loadbg'), src = new Image()
-  src.src = import.meta.env.BASE_URL + 'map/main/ground.png'
-  await src.decode()
-  const r = loader.getBoundingClientRect()
-  const f = previewFrame(src.naturalWidth, src.naturalHeight, r.width || innerWidth, r.height || innerHeight)
-  bg.width = f.w; bg.height = f.h
-  const ctx = bg.getContext('2d', { willReadFrequently: true })
-  ctx.imageSmoothingEnabled = false
-  ctx.drawImage(src, f.sx, f.sy, f.sw, f.sh, 0, 0, f.w, f.h)
-  const img = ctx.getImageData(0, 0, f.w, f.h), { season } = PINNED
-  paintPreview(img.data, f, season === 'winter', season === 'autumn', season === 'spring')
-  ctx.putImageData(img, 0, 0)
-  loader.classList.toggle('winter', season === 'winter')
-  loader.classList.add('hasbg')
-  // (two frames, so the fade is under way before the world's work holds up the page: it runs on without it)
-  await nextFrame(); await nextFrame()
-}
 function hideLoader() {
   setLoading(false)
   const loader = $('#loader')
   if (!loader || loader.hidden) return
-  if (reduce) { loader.hidden = true; return }
+  // (in the game's frame the page round it has the pictures up, and takes them away: nothing of this one is to be seen)
+  if (reduce || OUT) { loader.hidden = true; dropScenes(loader, true); return }
   loader.classList.add('out')
   let done = false
-  const finish = () => { if (done) return; done = true; loader.hidden = true }
+  const finish = () => { if (done) return; done = true; loader.hidden = true; dropScenes(loader, true) }
   loader.addEventListener('transitionend', e => { if (e.target === loader) finish() }, { once: true })
   setTimeout(finish, 700)
 }
@@ -764,11 +739,12 @@ async function boot() {
     // the world: the real map at about 1:6 (src/world/index.js), in a chunk of its own
     const worldCode = import('../world/index.js')
     worldCode.catch(() => {}) // (reported below, where it is awaited)
-    // (the background first, but never waiting long for it)
-    await Promise.race([showPreview().catch(err => console.warn('loading background:', err)), new Promise(r => setTimeout(r, 1000))])
+    // (the first picture, but never waiting long for it, and two frames, so it comes up before the world's work holds up the page.
+    // In the game's frame they are up already, on the page round it: story/main.js)
+    if (!OUT) { await showScenes($('#loader')); await nextFrame(); await nextFrame() }
     const { createWorld } = await worldCode
     world = await createWorld($('#mapbox'), {
-      dark: FOUND && darkness(FOUND), tripText,
+      dark: OPEN && darkness(OPEN), tripText,
       tip,
       onBale: () => hay(),
       onGolden: () => { const v = bonus(S); note(S.paper, 'golden'); sfx('golden'); news(`Guldbal! Du säljer den till en samlare för ${eur(v)}.`); afterChange(); return `+${eur(v)}` },
@@ -781,6 +757,7 @@ async function boot() {
       onRecover: recoverUI,
       onDrive: (car, cockpit, distance) => engine.update(car, cockpit || (cabinAudio && !distance), distance),
       onImpact: imp => sfx(imp.fatal ? 'carCrash' : 'carBump', imp.severity),
+      onSplash: k => sfx('carSplash', k),
       // the raggare's meetup at Kungsporten (vehicles.js): only the news
       onMeet: place => { const N = MEET_NEWS[place] ?? MEET_NEWS.kungsporten; news(N[Math.floor(Math.random() * N.length)]) },
       // Ville's taxi overtook blind and a car coming the other way ended in the ditch (vehicles.js): the toll, and the paper
@@ -821,21 +798,15 @@ async function boot() {
     console.error(err)
     // A renderer or network failure says nothing about either board's saved edits.
     renderLoad(loadState.fail('Kartan kunde inte laddas. Du kan fortsätta spela i panelen.'))
+    dropScenes($('#loader'), true)
     $('#fallback').hidden = false
     $('#golovisa').disabled = true
     return
   }
   if (import.meta.env.DEV) { window.__world = world; window.__sound = bedLevels }
   drawWorld()
-  if (OUT) outing = outside.goOutside(world, new URLSearchParams(location.search), { reduce, open: FOUND, found: open => world.setDark(darkness(open)), hint: s => { $('#fphint').hidden = !s; if (s) $('#fphint').textContent = s } })
+  if (OUT) outing = outside.goOutside(world, new URLSearchParams(location.search))
   renderLoad(loadState.finish())
-  // The whole gyroscope swings flat and points north during the fade, each part from its current angle.
-  if (!reduce) {
-    for (const part of document.querySelectorAll('.gimbal, .dial, .rose, .needle')) {
-      part.animate([{ transform: getComputedStyle(part).transform }, { transform: 'none' }],
-        { duration: 420, easing: 'ease-out', fill: 'forwards' })
-    }
-  }
   booted = true
   // wait two animation frames so initial LOD chunks, forest and shaders have rendered before lifting the veil
   await nextFrame()
@@ -1091,7 +1062,7 @@ $('#rreset').addEventListener('click', () => {
   if (!confirm('Riva allt du byggt och återställa kartans egna vägar? Kartan laddas om.')) return
   S.roads = { ...S.roads }; delete S.roads[roadEd.board]; save()
   renderLoad(loadState.reset('Återställer vägarna'))
-  $('#loader').classList.remove('out', 'err', 'hasbg')
+  $('#loader').classList.remove('out', 'err')
   $('#loader').hidden = false
   location.reload()
 })
@@ -1108,24 +1079,22 @@ setInterval(() => {
 }, 500)
 
 // ---------- speedometer ----------
-// while driving in first person, above the frame rate in the same look (world/index.js api.driveSpeed, km/h); the text
-// only written when it changes
-let shown = ''
+// while driving in first person, words alone like the other notices (world/index.js api.driveSpeed, km/h): the speed, and
+// under it the gear and what is switched on (never the damage: the car itself shows that). Only written when it changes
 setInterval(() => {
   const v = world?.driveSpeed, el = $('#speed')
-  if (v == null) { if (!el.hidden) { el.hidden = true; shown = '' } return }
-  const kmh = Math.round(Math.abs(v)), box = world.driveBox, g = box.gear, dmg = Math.round((world.driveDamage || 0) * 100)
+  if (v == null) { hidden(el, true); return }
+  const kmh = Math.round(Math.abs(v)), box = world.driveBox, g = box.gear
   const isSupra = box.spec === 'supra'
   const gear = box.launch ? 'Startklar' : g < 0 ? 'R' : (box.manual ? 'M' : 'D') + g
   const mode = box.manual ? 'Manuell' : box.cruise > 0 ? `Farthållare ${box.cruise}` : 'Automat'
   const dsc = isSupra ? (box.dsc ? 'VSC av' : 'VSC på') : (box.dsc ? 'DSC av' : 'DSC på')
   const rpmText = box.manual ? ` · ${Math.round(box.rpm / 100) * 100} varv/min` : ''
   const extra = isSupra && box.boost > .05 ? ` · ${(box.boost * 1.4).toFixed(1)} bar` : ''
-  const text = `${gear} · ${kmh} km/h${rpmText}${dmg > 0 ? ` · Skada ${dmg} %` : ''}\n${mode} · ${dsc}${extra}`
-  if (text !== shown) { shown = text; el.textContent = text }
-  el.classList.toggle('dmg-warn', dmg >= 35 && dmg < 70)
-  el.classList.toggle('dmg-crit', dmg >= 70)
-  if (el.hidden) el.hidden = false
+  text($('#speedv'), String(kmh))
+  text($('#speedg'), `${gear}${rpmText}${extra}`)
+  text($('#speedm'), `${mode} · ${dsc}`)
+  hidden(el, false)
 }, 100)
 
 // ---------- debug mode ----------

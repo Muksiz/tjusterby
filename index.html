@@ -7,21 +7,20 @@
 <!-- the tools on the map (Utvecklarverktyg, src/story/devtools.js) are on its page -->
 <script>if (/[?&]dev\b/.test(location.search) && /[?&](karta|korsningar)\b/.test(location.search)) location.replace('map.html' + location.search)</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23f4f0e2'/%3E%3Cpath d='M7 8h18M7 13h8M7 17h8M7 21h8M18 13h7v8h-7z' stroke='%2317362b' stroke-width='2.4' fill='none'/%3E%3C/svg%3E">
-<!-- the film the game starts with (src/story/intro.js): up before anything else has loaded -->
-<style>#intro{position:fixed;inset:0;z-index:10;background:#000;cursor:none}#intro p{position:absolute;top:22px;right:26px;margin:0;color:#fff;font:400 16px/1.4 Rubik,sans-serif;text-shadow:0 0 4px #000c,0 1px 2px #000a;pointer-events:none;user-select:none}#intro:has(p:not([hidden])){cursor:auto}#intro video{width:100%;height:100%;object-fit:cover;pointer-events:none}@media(max-aspect-ratio:4/3){#intro video{object-fit:contain}}</style>
+<!-- the film the game starts with (src/story/intro.js): up before anything else has loaded. (.cinema: the film of nightfall too, nightfall.js) -->
+<style>.cinema{position:fixed;inset:0;z-index:10;background:#000;cursor:none}.cinema p{position:absolute;top:22px;right:26px;margin:0;color:#fff;font:400 16px/1.4 Rubik,sans-serif;text-shadow:0 0 4px #000c,0 1px 2px #000a;pointer-events:none;user-select:none}.cinema:has(p:not([hidden])){cursor:auto}.cinema video{width:100%;height:100%;object-fit:cover;pointer-events:none}@media(max-aspect-ratio:4/3){.cinema video{object-fit:contain}}</style>
 </head>
 <body>
-<div id="intro"><video preload="auto" playsinline disablepictureinpicture aria-label="Introfilm"></video><p id="introsound" hidden>Klicka på videon för ljud</p></div>
+<div id="intro" class="cinema"><video preload="auto" playsinline disablepictureinpicture aria-label="Introfilm"></video><p id="introsound" hidden>Klicka på videon för ljud</p></div>
 <main id="view"></main>
 
 <div class="hud">
-  <div id="goal" class="goal" hidden><span>Uppdrag</span><b id="goalt"></b><em id="way" hidden><svg id="wayi" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2l6 15-6-3.4L4 17z" fill="currentColor"/></svg><i id="wayt"></i></em></div>
+  <div id="goal" class="goal" hidden><b id="goalt"></b><em id="way" hidden><svg id="wayi" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2l6 15-6-3.4L4 17z" fill="currentColor"/></svg><i id="wayt"></i></em></div>
   <button id="away" class="away" type="button" hidden>Åk hem</button>
   <button id="shoot" class="away shoot" type="button" hidden><kbd>P</kbd>Ta en bild</button>
   <button id="bookb" class="away shoot bookb" type="button" hidden><kbd>N</kbd>Anteckningar</button>
   <div id="meter" class="meter" hidden><b id="metert"></b><i><u id="meterk"></u></i></div>
   <button id="prompt" class="prompt" type="button" hidden><kbd>E</kbd><span id="promptt"></span></button>
-  <p id="hint" class="hint" role="status" hidden></p>
   <div id="line" class="line" role="status" hidden><b id="who"></b><span id="said"></span></div>
   <div id="note" class="note" role="status" hidden><h2 id="notet"></h2><p id="noteb"></p><span><kbd>E</kbd> Vidare</span></div>
 </div>
@@ -45,13 +44,10 @@
       <button type="button" role="tab" data-tab="map" aria-selected="false">Karta</button>
       <button type="button" role="tab" data-tab="bladet" aria-selected="false">Borgåbladet</button>
     </nav>
-    <button type="button" id="pcoff" class="off">Res dig</button>
   </header>
   <div id="post" class="post" role="tabpanel"><ul id="mails" class="list"></ul><article id="letter"></article></div>
   <div id="map" class="map" role="tabpanel" hidden>
     <div id="mapbox" class="mapbox"></div>
-    <div class="mapkeys"><button type="button" data-zoom="1.6" aria-label="Zooma in">+</button><button type="button" data-zoom=".625" aria-label="Zooma ut">−</button><button type="button" id="maphome">Hem</button></div>
-    <p class="legend"><i></i>Inte utforskat än</p>
     <aside id="mapcard" class="mapcard" hidden></aside>
   </div>
   <div id="bladet" class="post" role="tabpanel" hidden><ul id="issues" class="list"></ul><article id="issue" class="bladet"></article></div>
@@ -161,6 +157,14 @@
   <div tabindex="-1" autofocus>
     <h2 id="leavet">Lämna huset?</h2>
     <p><button type="button" value="yes">Ja</button><button type="button" value="no">Nej</button></p>
+  </div>
+</dialog>
+
+<dialog id="carbox" class="askbox carbox placehud" data-theme="ute" aria-labelledby="carboxt">
+  <div tabindex="-1" autofocus>
+    <h2 id="carboxt"></h2>
+    <div id="carboxl" class="carkeys"></div>
+    <footer><p>Blir du av med bilen? Tryck på den röda knappen i garaget.</p><button type="button">Kör</button></footer>
   </div>
 </dialog>
 

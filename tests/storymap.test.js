@@ -1,16 +1,17 @@
-// The dark over the parts of the map not found yet: where it is (src/story/regions.js) and how Tycoon's map wears it
+// The dark over the parts of the map not open yet: where it is (src/story/regions.js) and how Tycoon's map wears it
 // (src/world/unseen.js); and how one comes out on that map (src/story/outside.js)
 import '../scripts/lib/canvas-stub.js'
 import { expect, test } from 'bun:test'
 import * as THREE from 'three/webgpu'
-import { REGIONS, RECT, darkAt, darkness, regionAt } from '../src/story/regions.js'
+import { REGIONS, RECT, allDark, darkAt, darkness, regionAt } from '../src/story/regions.js'
+import { CASTER_LAYER, walkMatrices } from '../src/world/scenewalk.js'
 import { createUnseen, lit } from '../src/world/unseen.js'
 import { PLACES } from '../src/story/places.js'
 import { goOutside } from '../src/story/outside.js'
 
 const HOME = PLACES.home.at, NASTE = PLACES.raffinaderi.at, HALL = PLACES.simmaren.at
 
-test('what is not found is all black, what is found is clear, with a soft edge between', () => {
+test('what is not open is all black, what is open is clear, with a soft edge between', () => {
   const d = darkness(['vast']), seen = new Set()
   expect(darkAt(d, ...HOME)).toBe(0)
   for (const at of [NASTE, HALL, PLACES.emsalo.at, [3000, 100]]) expect(darkAt(d, ...at)).toBe(1)
@@ -27,47 +28,65 @@ test('what is not found is all black, what is found is clear, with a soft edge b
   expect(darkAt(d, 9999, 500)).toBe(1); expect(darkAt(d, -9999, 0)).toBe(0)
 })
 
-test('a region found is clear, and with all of them found nothing is dark', () => {
+test('an open region is clear, and with all of them open nothing is dark', () => {
   const d = darkness(['vast', 'skoldvik'])
   expect(darkAt(d, ...NASTE)).toBe(0); expect(darkAt(d, ...HALL)).toBe(1)
-  // (no seam between two that are found)
+  // (no seam between two that are open)
   expect(darkAt(d, 400, 1252)).toBe(0)
   expect(darkness(REGIONS.map(r => r.id))).toBeNull(); expect(darkAt(null, ...HALL)).toBe(0)
 })
 
-test('the 3D map is dark only from above, and lights up as regions are found', () => {
+test('a box is all dark only when every bit of it is', () => {
+  const d = darkness(['vast']), all = allDark(d)
+  expect(all(2000, 600, 2500, 1200)).toBe(true); expect(all(800, 400, 1000, 600)).toBe(false)
+  for (let x = 1000; x < 1400; x += 17) for (const w of [5, 60, 300]) if (all(x, 480, x + w, 540)) for (let u = 0; u <= w; u += 5) for (const z of [480, 510, 540]) expect(darkAt(d, x + u, z)).toBe(1)
+  expect(all(1100, 480, 3000, 540)).toBe(false)
+  expect(all(5000, 500, 6000, 600)).toBe(true); expect(allDark(null)(2000, 600, 2500, 1200)).toBe(false)
+})
+
+// a scene with a thing at each place, as index.js has it: { mesh, turn(n frames) }
+function dim(...places) {
   const scene = new THREE.Scene(); scene.fog = new THREE.Fog(0xffffff, 10, 100)
   const unseen = createUnseen(scene, darkness(['vast']))
-  expect(scene.fogNode).toBeTruthy()
-  expect(unseen.at(...HALL)).toBe(false)
-  unseen.show(true); expect(unseen.at(...HALL)).toBe(true); expect(unseen.at(...HOME)).toBe(false)
-  unseen.show(false); expect(unseen.at(...HALL)).toBe(false)
-  unseen.show(true); unseen.set(darkness(['vast', 'borga'])); expect(unseen.at(...HALL)).toBe(false); expect(unseen.at(...NASTE)).toBe(true)
-  unseen.set(null); expect(unseen.at(...NASTE)).toBe(false)
+  const things = places.map(([x, z]) => { const m = new THREE.Mesh(new THREE.BoxGeometry(4, 4, 4)); m.position.set(x, 0, z); m.castShadow = true; scene.add(m); return m })
+  const turn = (on, n = 3) => { let t = false; while (n--) { walkMatrices(scene); t = unseen.show(on) || t } return t }
+  return { scene, unseen, things, turn }
+}
+const drawn = m => m.layers.test(new THREE.Layers()), casts = m => !!(m.layers.mask & 1 << CASTER_LAYER)
+
+test('the 3D map is dark only from above', () => {
+  const { scene, unseen, turn } = dim()
+  expect(scene.fogNode).toBeTruthy(); expect(unseen.at(...HALL)).toBe(false)
+  expect(turn(true)).toBe(true); expect(turn(true)).toBe(false)
+  expect(unseen.at(...HALL)).toBe(true); expect(unseen.black(...HALL)).toBe(true); expect(unseen.at(...HOME)).toBe(false)
+  expect(unseen.all(2000, 600, 2500, 1200)).toBe(true)
+  expect(turn(false)).toBe(true); expect(unseen.at(...HALL)).toBe(false); expect(unseen.all(2000, 600, 2500, 1200)).toBe(false)
   expect(lit().isNode).toBe(true)
+})
+
+test('what stands in the dark is not drawn and casts no shadow, and is all back in first person', () => {
+  const { things: [home, hall], turn } = dim(HOME, HALL)
+  turn(true)
+  expect([drawn(home), casts(home), drawn(hall), casts(hall)]).toEqual([true, true, false, false])
+  expect(hall.visible).toBe(true) // (its owner's to say)
+  // it drives out into the light, and the other one in
+  hall.position.set(HOME[0], 0, HOME[1]); home.position.set(HALL[0], 0, HALL[1]); turn(true)
+  expect([drawn(home), drawn(hall), casts(hall)]).toEqual([false, true, true])
+  turn(false, 1)
+  expect([drawn(home), casts(home)]).toEqual([true, true])
+})
+
+test('instances are judged together, and what is drawn wherever it is stays', () => {
+  const { scene, turn } = dim(), at = (...ps) => { const m = new THREE.InstancedMesh(new THREE.BoxGeometry(2, 2, 2), new THREE.MeshBasicMaterial(), ps.length); ps.forEach(([x, z], i) => m.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, 0, z))); scene.add(m); return m }
+  const dark = at(HALL, [1900, 500]), both = at(HALL, HOME), cars = at(HALL); cars.frustumCulled = false
+  turn(true)
+  expect([dark, both, cars].map(drawn)).toEqual([false, true, true])
 })
 
 test('developer mode and the tools have no dark, and no shader for it', () => {
   const scene = new THREE.Scene(); scene.fog = new THREE.Fog(0xffffff, 10, 100)
   const unseen = createUnseen(scene, null)
   unseen.show(true); expect(unseen.at(...HALL)).toBe(false); expect(scene.fogNode ?? null).toBeNull()
-})
-
-test('driving into a region finds it, once', () => {
-  const was = [globalThis.parent, globalThis.window, globalThis.location], told = []
-  globalThis.window = {}; globalThis.location = { origin: '' }; globalThis.parent = { postMessage: m => told.push(m) }
-  try {
-    let guest = null
-    const nothing = () => {}, world = { host(make) { guest = make({ scene: new THREE.Scene(), emit: { add: q => q }, ground: () => 0, board: () => 'main', renew: nothing }) }, setCars: nothing, enterWalk: nothing, cars: () => ({}) }
-    const open = ['vast'], found = []
-    goOutside(world, new URLSearchParams('at=hem'), { open, found: list => found.push([...list]) })
-    const body = { x: HOME[0], y: 0, z: HOME[1], h: 0 }, fp = { body, mode: 'walk', state: () => ({ mode: 'walk', me: { yaw: 0 } }) }
-    const go = at => { [body.x, body.z] = at; for (let i = 0; i < 6; i++) guest.update(.1, fp) }
-    go(HOME); expect(found).toEqual([])
-    go([1500, 480]); go([1520, 480]); go(HOME)
-    expect(found).toEqual([['vast', 'borga']])
-    expect(told.filter(m => m.found).map(m => m.found)).toEqual(['borga'])
-  } finally { [globalThis.parent, globalThis.window, globalThis.location] = was }
 })
 
 test('the house opens the map and the refinery returns to its door', () => {

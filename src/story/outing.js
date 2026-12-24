@@ -3,13 +3,14 @@
 
 import { climateOf } from '../climate.js'
 import { carsOut } from './cars.js'
+import { openOf } from './state.js'
 
 // box: where the frame goes; S: the story; at: where one comes out (drive.js START); drive: the car driven off from home, or null; progress(0..1); tell(message)
 export function openOuting({ box, S, at, drive = null, dev, progress, tell }) {
-  const el = document.createElement('iframe'), q = new URLSearchParams({ story: 'ute', tod: climateOf('ute', S.tod).tod, at, seen: +(S.missions.naste.seen && !S.missions.naste.done), done: +S.missions.naste.done, job: +(!!S.mails.naste && !S.missions.simmaren.out), swim: +S.missions.simmaren.out, cars: JSON.stringify(carsOut(S, drive)), ...(drive && { drive }) })
+  const el = document.createElement('iframe'), q = new URLSearchParams({ story: 'ute', tod: climateOf('ute', S.tod).tod, at, seen: +(S.missions.naste.seen && !S.missions.naste.done), done: +S.missions.naste.done, nightfall: +S.missions.naste.nightfall, job: +(!!S.mails.naste && !S.missions.simmaren.out), swim: +S.missions.simmaren.out, cars: JSON.stringify(carsOut(S, drive)), ...(drive && { drive }) })
   if (dev) q.set('dev', '')
-  // (the regions found: the rest of the map is black, but not in developer mode)
-  if (!dev) el.dataset.open = S.open.join(',')
+  // (the regions open: the rest of the map is black, but not in developer mode)
+  if (!dev) el.dataset.open = openOf(S).join(',')
   el.src = `map.html?${q}`; el.title = 'Ute i Tjusterby'; el.allow = 'autoplay; fullscreen'
   return new Promise((done, fail) => {
     let quiet = 0

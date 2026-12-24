@@ -209,7 +209,7 @@ describe('the house as a place (homeworld.js)', () => {
     expect(place.fov).toBe(HOME_FOV)
     const st = states.at(-1)
     expect(st.sitting).toBe(null)
-    expect(st.hint).toBe(null)
+    expect(st.hint).toBeUndefined()
     // (nothing says that one can go out: one walks off the plot)
     expect(st.exit).toBeUndefined()
     place.dispose()
@@ -223,6 +223,7 @@ describe('the house as a place (homeworld.js)', () => {
     expect(Math.hypot(camera.position.x - hammock.x, camera.position.z - hammock.z)).toBeLessThan(.6)
     expect(camera.getWorldDirection(new THREE.Vector3()).y).toBeGreaterThan(.7)
     place.standUp()
+    for (let i = 0; i < 200; i++) place.update(i * .016, .016, camera, { night, twilight, tod: .7, sun: dir, winterK: 0, weather: { mode: 'clear' } })
     const at = place.state()
     expect(at.sitting).toBe(null); expect(at.y).toBeCloseTo(house.floorY, 2)
     expect(Math.hypot(at.x - hammock.x, at.z - hammock.z)).toBeLessThan(1.85)
@@ -354,20 +355,94 @@ describe('the house as a place (homeworld.js)', () => {
     expect(place.scene.children).toHaveLength(0)
   })
 
-  test('in the hammock: no keys told, the way out of it after 7 seconds', async () => {
+  test('in the hammock: no keys told, the way out of it after 10 seconds', async () => {
     const { place, states } = await build()
     const camera = new THREE.PerspectiveCamera(), lie = secs => { for (let t = 0; t < secs; t += .05) place.update(t, .05, camera, { sun: [0, .84, .54] }) }
     for (let visit = 0; visit < 2; visit++) {
       place.look(HOME_LAYOUT.hammock.x, HOME_LAYOUT.hammock.z)
       expect(place.interact()).toBe(true)
-      lie(6.8)
-      expect(states.at(-1)).toMatchObject({ sitting: 'hammock', prompt: null, hint: null })
+      lie(9.8)
+      expect(states.at(-1)).toMatchObject({ sitting: 'hammock', prompt: null })
       lie(.4)
-      expect(states.at(-1)).toMatchObject({ sitting: 'hammock', prompt: 'Res dig ur hängmattan', hint: null })
+      expect(states.at(-1)).toMatchObject({ sitting: 'hammock', prompt: 'Res dig ur hängmattan' })
       expect(place.interact()).toBe(true)
+      expect(states.at(-1).prompt).toBe(null)
+      lie(3.1)
       expect(place.sitting).toBe(null)
-      lie(.1)
     }
+    place.dispose()
+  })
+
+  test('getting up from the hammock is seen: the eyes go smoothly from the cloth to standing, and E or keys meanwhile change nothing', async () => {
+    const held = new Set(), { place } = await build({ start: 'hammock', keys: { held, fast: false } }), camera = new THREE.PerspectiveCamera(), { floorY } = HOME_LAYOUT.house
+    const step = () => place.update(0, 1 / 60, camera, { sun: [0, .84, .54] }), was = new THREE.Vector3(), turn = new THREE.Quaternion()
+    step()
+    expect(place.interact()).toBe(true)
+    held.add('fwd')
+    let secs = 0, low = Infinity
+    while (place.sitting && secs < 5) {
+      was.copy(camera.position); turn.copy(camera.quaternion)
+      if (secs > 1 && secs < 1.02) expect(place.interact()).toBe(true)
+      step(); secs += 1 / 60
+      expect(camera.position.distanceTo(was)).toBeLessThan(.04)
+      expect(camera.quaternion.angleTo(turn)).toBeLessThan(.06)
+      low = Math.min(low, camera.getWorldDirection(new THREE.Vector3()).y)
+    }
+    expect(secs).toBeGreaterThan(1.5); expect(secs).toBeLessThan(2.5)
+    expect(low).toBeLessThan(-.4) // (a look at the floor on the way)
+    held.clear(); was.copy(camera.position); step()
+    // (no jump as the walker takes over)
+    expect(camera.position.distanceTo(was)).toBeLessThan(.02)
+    expect(camera.position.y).toBeCloseTo(floorY + 1.62, 1)
+    place.dispose()
+  })
+
+  test('with reduced motion one stands beside the hammock at once', async () => {
+    const { place } = await build({ start: 'hammock', reduce: true })
+    expect(place.interact()).toBe(true)
+    expect(place.sitting).toBe(null)
+    place.dispose()
+  })
+
+  test('what one sits down on says so, and nothing says how to get up again: E does it', async () => {
+    const { place, states } = await build(), camera = new THREE.PerspectiveCamera(), { swing, beanbags, loft, house: { floorY: F } } = HOME_LAYOUT
+    const [bag] = beanbags
+    for (const [id, x, z, yaw, y] of [['sofa', 2.1, 3, Math.PI / 2, F], ['toilet', -2.2, -2.75, Math.PI, F], ['bench', -2.4, -4, 0, F], ['stool', -3.35, 1.5, -Math.PI / 2, F], ['deckchair', -1.4, -7.05, Math.PI / 2, F], ['swing', swing.x, swing.z + 1.2, 0, 0], ['beanbag', bag.x + .7, bag.z, Math.PI / 2, loft.y]]) {
+      const wait = () => { for (let t = 0; t < 12; t += .1) place.update(t, .1, camera, { sun: [0, .84, .54] }) }
+      place.look(x, z, yaw, 0, y)
+      place.update(1, .05, camera, { sun: [0, .84, .54] })
+      expect(states.at(-1)).toMatchObject({ prompt: 'Sätt dig', promptId: id })
+      const from = place.state()
+      expect(place.interact()).toBe(true); wait()
+      expect(states.at(-1)).toEqual({ sitting: id, prompt: null, promptId: 'stand' })
+      expect(place.interact()).toBe(true)
+      const at = place.state()
+      expect(at.sitting).toBe(null); expect(Math.hypot(at.x - from.x, at.z - from.z)).toBeLessThan(.05); expect(at.y).toBeCloseTo(from.y, 1)
+    }
+    place.dispose()
+  })
+
+  test('water is thrown on the sauna stove from inside the sauna only', async () => {
+    const { place, sounds, states } = await build(), camera = new THREE.PerspectiveCamera(), { sauna, floorY = HOME_LAYOUT.house.floorY } = HOME_LAYOUT
+    const { x, z } = sauna.kiuas, look = (at, to) => { place.look(at, to, Math.atan2(at - x, to - z), 0, floorY); place.update(1, .05, camera, { sun: [0, .84, .54] }) }
+    // (in the bathroom, by the glass and in the doorway)
+    for (const [at, to] of [[x, sauna.z1 + .4], [-3.2, sauna.z1 + .35], [-2.6, sauna.z1 + .1]]) {
+      look(at, to)
+      expect(states.at(-1).promptId).not.toBe('sauna'); place.interact(); place.standUp()
+    }
+    expect(sounds).not.toContain('loyly')
+    look(-3.2, -4)
+    expect(states.at(-1)).toMatchObject({ prompt: 'Basta', promptId: 'sauna' }); place.interact()
+    expect(sounds).toContain('loyly')
+    place.dispose()
+  })
+
+  test('the chimney ends well below the ridge, and over the roof it comes through', async () => {
+    const { place } = await build(), { ridgeY } = HOME_LAYOUT.house, solid = []
+    place.scene.updateMatrixWorld(true)
+    place.scene.traverse(o => { if (o.isMesh && !o.material.transparent && o.castShadow) solid.push(o) })
+    const top = new THREE.Raycaster(new THREE.Vector3(3.15, 12, .35), new THREE.Vector3(0, -1, 0)).intersectObjects(solid, false)[0].point.y
+    expect(top).toBeLessThan(ridgeY - 1.5); expect(top).toBeGreaterThan(roofOver(3.15) + 1)
     place.dispose()
   })
 

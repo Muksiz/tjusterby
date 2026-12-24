@@ -1,9 +1,8 @@
 // The story's rules (docs/story-mode.md): the mail that comes to the player's computer, the missions and what of the map is
 // explored. A plain JSON object, kept by main.js. No DOM, no three.js (tests/story.test.js).
 import { STEPS, freshNaste } from './naste.js'
-import { regionAt } from './regions.js'
 import { STEPS as SWIM_STEPS, freshSwim } from './swim.js'
-import { gameOf } from './swimgames.js'
+import { GAMES, gameOf } from './swimgames.js'
 import { ENDS, STAGES } from './cult.js'
 import { freshCars } from './cars.js'
 import { freshMaps, restoreMaps } from './mapsheet.js'
@@ -16,25 +15,16 @@ export const TIP_AT = 14 // seconds at home before the first mission's mail come
 // Each mail: when(S) it comes; from, address, subject, body (paragraphs); mission: the mission it gives
 export const MAILS = [
   {
-    id: 'jobbet', from: 'Redaktören', address: 'redaktoren@gupibladet.fi', subject: 'Välkommen till Gupibladet', when: () => true,
-    body: [
-      'Hej!',
-      'Grattis till jobbet. Du är nu Gupibladets hela nyhetsredaktion. Borgåbladet har fjorton journalister och en kaffeautomat. Vi har dig.',
-      'Uppdragen kommer hit till datorn. På kartan ser du vart du ska. Det mörka har du inte varit i än, så där vet vi ingenting. Det brukar inte hindra Borgåbladet, men vi har principer.',
-      'Jag är på spa i Haiko till torsdag. Posten läser jag i bubbelpoolen.',
-      '/Redaktören',
-    ],
-  },
-  {
     // (what it says of 1975 is true: docs/story-mode.md has the sources)
-    id: 'naste', from: 'Redaktören', address: 'redaktoren@gupibladet.fi', subject: 'Vuoden 1975 arsenikkiskandaali', mission: 'naste', when: S => S.t >= TIP_AT,
+    id: 'naste', from: 'Redaktören', address: 'redaktoren@gupibladet.fi', subject: 'Hot tip', mission: 'naste', when: S => S.t >= TIP_AT,
     body: [
       'Hej!',
-      'Har du hört talas om ”vuoden 1975 arsenikkiskandaali”? I mars 1975 lastade Näste nästan 700 fat med arsenikavfall på sin tanker Enskeri i Sköldvik. De skulle dumpas i Sydatlanten. En hamnarbetare tipsade pressen, det blev ett ramaskri och regeringen satte stopp. Då kröp det fram att Näste redan hade tippat omkring 400 fat i havet utanför Afrika.',
-      'I morse ringde en visselblåsare som jobbar på Näste. De tänker göra om det. Den här gången är det Eagle S som ska lasta.',
-      'Åk till raffinaderiet i Sköldvik och snoka. Jag vill ha bilder på Eagle S, och på allt som tyder på att det stämmer.',
-      'Porten kan du glömma. Men visselblåsaren säger att det finns ett hål i staketet vid raffinaderiets gamla del, på södra sidan, där grusvägen tar slut.',
-      'Bilen är din. Skynda dig, innan Borgåbladet får nys om det.',
+      'Har du hört talas om arsenikskandalen 1975? Näste höll på att lasta 690 tunnor arsenikavfall ombord på sin tanker i Sköldvik. Lasten skulle dumpas i Sydatlanten. En hamnarbetare tipsade pressen, det blev rabalder och regeringen ingrep. Då kom det fram att Näste redan dumpat 400 tunnor i havet utanför Afrika.',
+      'https://fi.wikipedia.org/wiki/Vuoden_1975_arsenikkiskandaali',
+      'I morse ringde en visselblåsare på Näste. De tänker göra det igen. Den här gången är det Eagle S som ska lastas.',
+      'Åk ut till raffinaderiet för att snoka. Jag vill ha bilder på Eagle S och på allt som tyder på att tipset stämmer.',
+      'Huvudporten kan du glömma. Enligt visselblåsaren finns det ett hål i staketet på södra sidan vid raffinaderiets gamla del.',
+      'Skynda dig innan Borgåbladet får nys om det här.',
       '/Redaktören',
       'PS. Rör ingenting. Slicka inte på något heller.',
     ],
@@ -62,34 +52,31 @@ export const MISSIONS = {
 }
 
 // tod: the hour a level has set out on the map, or null for the game's own (climate.js). It goes when the player comes
-// home, so it is never taken up from a save: the game starts there
-export const freshStory = () => ({ v: 1, t: 0, tod: null, mails: {}, open: ['vast'], cars: freshCars(), maps: freshMaps(), missions: { naste: freshNaste(), simmaren: { ...freshSwim(), out: false } } })
+// home, so it is never taken up from a save: the game starts there. carTold: the car's keys have been shown (carbox.js)
+export const freshStory = () => ({ v: 1, t: 0, tod: null, mails: {}, cars: freshCars(), carTold: false, maps: freshMaps(), missions: { naste: freshNaste(), simmaren: { ...freshSwim(), out: false } } })
 
 // a kept story made whole (a broken one: a new one). The game starts at home, and so do the cars
 export function restoreStory(kept) {
   const S = freshStory()
   if (!kept || typeof kept !== 'object' || kept.v !== S.v) return S
   const n = kept.missions?.naste, o = n && typeof n === 'object' ? n : {}, fresh = S.missions.naste
-  return openRegions({
-    ...S, t: +kept.t || 0, open: [...new Set(['vast', ...(Array.isArray(kept.open) ? kept.open : [])])],
-    maps: restoreMaps(kept.maps),
+  return {
+    ...S, t: +kept.t || 0,
+    maps: restoreMaps(kept.maps), carTold: kept.carTold === true,
     mails: Object.fromEntries(MAILS.filter(m => kept.mails?.[m.id]).map(m => [m.id, { read: !!kept.mails[m.id].read }])),
     // (a story from before the mission was made anew keeps none of its steps)
-    missions: { naste: STEPS.includes(o.step) ? { begun: !!o.begun, seen: !!o.seen, step: o.step, photos: { ...o.photos }, cult: STAGES.includes(o.cult) ? o.cult : null, end: ENDS.includes(o.end) ? o.end : null, done: !!o.done, told: !!o.told, side: restoreSide(o.side) } : fresh, simmaren: restoreSwim(kept.missions?.simmaren) },
-  })
+    missions: { naste: STEPS.includes(o.step) ? { begun: !!o.begun, seen: !!o.seen, nightfall: !!o.nightfall, step: o.step, photos: { ...o.photos }, cult: STAGES.includes(o.cult) ? o.cult : null, end: ENDS.includes(o.end) ? o.end : null, done: !!o.done, told: !!o.told, side: restoreSide(o.side) } : fresh, simmaren: restoreSwim(kept.missions?.simmaren) },
+  }
 }
 
-// The player is at (x, z) on the map: that region is found, for good. Returns its id if it was new
-export function explore(S, x, z) {
-  const id = regionAt(x, z)?.id
-  if (!id || S.open.includes(id)) return null
-  S.open.push(id)
-  return id
-}
-// whoever has begun a mission has been where it is (a story kept from before regions were found by going there)
-export function openRegions(S) {
-  for (const [id, m] of Object.entries(MISSIONS)) if (S.missions[id].begun || S.missions[id].done) explore(S, ...m.at)
-  return S
+// The regions of the map (regions.js) that are open: each mission done lights up its corner, and with the third all of it is.
+// Until the swim has an ending, a full swim pass is its last objective; the third mission isn't made yet
+export function openOf({ missions: { naste, simmaren, emsalo } }) {
+  const open = ['vast']
+  if (naste.done) open.push('skoldvik')
+  if (GAMES.every(g => simmaren.cleared.includes(g.id))) open.push('borga')
+  if (emsalo?.done) open.push('emsalo')
+  return open
 }
 
 function restoreSwim(k) {

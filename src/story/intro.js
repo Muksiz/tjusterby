@@ -63,25 +63,33 @@ export function wantsIntro(params, dev, session) {
 }
 export const skipOnce = session => { try { session.setItem(ONCE, '1') } catch { /* no storage */ } }
 
-function start() {
-  const box = document.querySelector('#intro'), params = new URLSearchParams(location.search)
-  if (!wantsIntro(params, params.has('dev'), sessionStorage)) { box.remove(); return { on: false, escAt: 0, over: Promise.resolve('none') } }
-  const video = box.querySelector('video')
-  // (named here and not in the page: the build would stop at a file that isn't there)
-  video.src = import.meta.env.BASE_URL + 'intro/intro745.mp4'
-  let master = 100
-  try { master = JSON.parse(localStorage.getItem('tjusterby-3d-prefs'))?.vol?.master ?? 100 } catch { /* as it is */ }
-  const film = playIntro(video, { volume: Math.max(0, Math.min(1, master / 100)), silent: on => { box.querySelector('#introsound').hidden = !on }, focus: gameFocus })
+// A film over the whole window, in box (.cinema in index.html: a video and the line that a click gives sound), the picture
+// gone the way it ended: file (under public/), volume 0..1. Returns what playIntro does. Used by nightfall.js too
+export function showFilm(box, file, volume) {
+  const video = box.querySelector('video'), line = box.querySelector('p')
+  // (named by who shows it and not in the page: the build would stop at a file that isn't there. Fetched already: left alone)
+  const src = import.meta.env.BASE_URL + file
+  if (video.getAttribute('src') !== src) video.src = src
+  const film = playIntro(video, { volume, silent: on => { line.hidden = !on }, focus: gameFocus })
   frost(gameFocus.away)
   gameFocus.on(away => { if (film.on) frost(away) })
   film.over.then(() => frost(false))
-  // (black already as the film ends: that black goes, and what is behind it comes up)
-  film.over.then(how => {
-    // (no film: straight to what comes after it)
-    if (how === 'failed') { box.remove(); return }
-    const gone = () => box.remove()
-    box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 900, easing: 'ease-in-out', fill: 'forwards' }).finished.then(gone, gone)
-  })
+  return film
+}
+// the black the film ends in goes, and what is behind it comes up
+export function lift(box) {
+  const gone = () => box.remove()
+  return box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 900, easing: 'ease-in-out', fill: 'forwards' }).finished.then(gone, gone)
+}
+
+function start() {
+  const box = document.querySelector('#intro'), params = new URLSearchParams(location.search)
+  if (!wantsIntro(params, params.has('dev'), sessionStorage)) { box.remove(); return { on: false, escAt: 0, over: Promise.resolve('none') } }
+  let master = 100
+  try { master = JSON.parse(localStorage.getItem('tjusterby-3d-prefs'))?.vol?.master ?? 100 } catch { /* as it is */ }
+  const film = showFilm(box, 'intro/intro745.mp4', Math.max(0, Math.min(1, master / 100)))
+  // (no film: straight to what comes after it)
+  film.over.then(how => { if (how === 'failed') box.remove(); else lift(box) })
   return film
 }
 export const intro = globalThis.document?.querySelector?.('#intro') ? start() : { on: false, escAt: 0, over: Promise.resolve('none') }

@@ -11,6 +11,7 @@ import { CARS, HOME_LAYOUT } from './homelayout.js'
 export { CARS, HOME_LAYOUT }
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
+const smooth = k => k * k * (3 - 2 * k)
 
 // How far (x, z) is outside the fence (negative inside it). One can walk HOME_LAYOUT.roam out from it, all the way round:
 // farther off the map takes over
@@ -28,26 +29,31 @@ export const HOME_WALKER = { eye: 1.62, r: 0.26, speed: 3.4, run: 5.8 }
 const HOME_LEGS = { ...LEGS, jump: 3.8 }
 
 // Interactive hotspots inside the house & backyard. aim: only when looked at (doors, blinds and the like, which stand
-// close to other things); loft: up there; x0, x1: it is as long as that along x; label: what E does, or [when it is shut,
-// when it is open]
+// close to other things); loft: up there; x0, x1, z0, z1: it is as long as that; in: the room one has to be in, or it is
+// reached through a wall or a door; label: what E does, or [when it is shut, when it is open]
 const OPEN_SHUT = ['Öppna', 'Stäng']
 // The table's three chairs (assets/home/interior.js kitchen), the last with a sheepskin on, and the two loungers by the
 // jacuzzi (spa.js): their middles along x
 const CHAIRS = [{ x: -1.5, z: 1.15 }, { x: -1.52, z: 1.82 }, { x: -2.74, z: 1.5 }], STOOL = CHAIRS[2], LOUNGERS = [2.675, 3.825]
+// (the two chairs at the table behind the house, along x; the one by the door is sat on)
+const DECK_CHAIRS = [-3.92, -2.28]
 export const HOME_INTERACTABLES = [
   { id: 'swing', x: HOME_LAYOUT.swing.x, z: HOME_LAYOUT.swing.z, r: 2.4, label: 'Sätt dig' },
   { id: 'hammock', x: HOME_LAYOUT.hammock.x, z: HOME_LAYOUT.hammock.z, r: 1.85, label: 'Hängmatta' },
-  { id: 'sauna', x: HOME_LAYOUT.sauna.kiuas.x + 0.55, z: HOME_LAYOUT.sauna.kiuas.z - 0.1, r: 1.75, label: 'Basta' },
-  { id: 'bench', x: -2.9, x0: -3.5, x1: -2.3, z: -4.85, r: 1.4, aim: true, label: 'Sätt dig' },
+  { id: 'sauna', x: HOME_LAYOUT.sauna.kiuas.x + 0.55, z: HOME_LAYOUT.sauna.kiuas.z - 0.1, r: 1.75, in: HOME_LAYOUT.sauna, label: 'Basta' },
+  { id: 'bench', x: -2.9, x0: -3.5, x1: -2.3, z: -4.85, r: 1.4, aim: true, in: HOME_LAYOUT.sauna, label: 'Sätt dig' },
   { id: 'stool', x: STOOL.x, z: STOOL.z, r: 1.2, aim: true, label: 'Sätt dig' },
+  { id: 'sofa', x: 1.4, z: 3.25, z0: 2.6, z1: 3.9, r: 1.3, aim: true, label: 'Sätt dig' },
+  { id: 'toilet', x: -2.2, z: -2.1, r: 1.2, aim: true, in: HOME_LAYOUT.bathroom, label: 'Sätt dig' },
+  { id: 'deckchair', x: DECK_CHAIRS[1], z: -7.05, r: 1.3, aim: true, label: 'Sätt dig' },
   { id: 'lounger', x: LOUNGERS[0], z: -19.6, r: 1.5, aim: true, label: 'Ligg ner' },
   { id: 'frontdoor', x: -1.5, z: HOME_LAYOUT.doors.front.z, r: 2.3, aim: true, label: OPEN_SHUT },
   { id: 'saunadoor', x: -1.97, z: HOME_LAYOUT.doors.sauna.z, r: 1.5, aim: true, label: OPEN_SHUT },
   { id: 'blinds', x: 1.85, z: 5.6, r: 1.8, aim: true, label: OPEN_SHUT },
   { id: 'catalog', x: HOME_LAYOUT.catalog.x, z: HOME_LAYOUT.catalog.z, r: 1.45, aim: true, label: 'Bläddra' },
   { id: 'jacuzzi', x: HOME_LAYOUT.spa.tub.x, z: HOME_LAYOUT.spa.tub.z, r: 2.4, label: 'Kliv i' },
-  { id: 'bag', x: HOME_LAYOUT.bag.x, z: HOME_LAYOUT.bag.z, r: 1.5, label: 'Ta badväskan' },
-  { id: 'computer', x: HOME_LAYOUT.desk.x, z: HOME_LAYOUT.desk.z, r: 1.7, aim: true, label: 'Sätt dig vid datorn' },
+  { id: 'bag', x: HOME_LAYOUT.bag.x, z: HOME_LAYOUT.bag.z, r: 1.5, label: 'Ta väskan' },
+  { id: 'computer', x: HOME_LAYOUT.desk.x, z: HOME_LAYOUT.desk.z, r: 1.7, aim: true, label: 'Sätt dig' },
   { id: 'wardrobe', x: HOME_LAYOUT.wardrobe.x - .3, z: HOME_LAYOUT.wardrobe.z, r: 1.7, aim: true, label: OPEN_SHUT },
   { id: 'supra', x: HOME_LAYOUT.supra.x, z: HOME_LAYOUT.supra.z, r: 2.4, aim: true, label: 'Kör' },
   { id: 'recall', x: HOME_LAYOUT.recall.x, z: HOME_LAYOUT.recall.z, r: 1.6, aim: true, label: 'Hämta Supran' },
@@ -122,7 +128,7 @@ function carSolids(kind) {
 // major furniture, greenhouse walls (with open doorway), open garage walls (no front gate!), fence, and garden beds.
 // What has a top (metres over the ground, the house's floor at floorY) can be jumped up on.
 export function buildHomeSolids() {
-  const { house, fence, garage, greenhouse, swing, bed, nightstand, mower, sauna, bathroom, beds, trees, desk, wardrobe, woodpile, frontDeck, benches } = HOME_LAYOUT
+  const { house, fence, garage, greenhouse, swing, bed, nightstand, mower, sauna, bathroom, beds, trees, desk, wardrobe, woodpile, frontDeck, benches, railing, bicycle } = HOME_LAYOUT
   const list = [], F = house.floorY
   const rect = (x0, x1, z0, z1, top) => {
     const w = x1 - x0, d = z1 - z0
@@ -186,13 +192,17 @@ export function buildHomeSolids() {
   rect(wardrobe.x - wardrobe.d / 2, wardrobe.x + wardrobe.d / 2, wardrobe.z - wardrobe.w / 2, wardrobe.z + wardrobe.w / 2)
   rect(mower.x - mower.w / 2, mower.x + mower.w / 2, mower.z - mower.d / 2, mower.z + mower.d / 2)
 
+  rect(bicycle.x - .12, garage.x1 - .25, bicycle.z - bicycle.d / 2, bicycle.z + bicycle.d / 2)
+
   // the firewood against its outer wall, with room to get past between it and the house
   rect(woodpile.x0, woodpile.x1, woodpile.z0, woodpile.z1)
 
   // --- On the decks: the table with its two chairs behind the house, the bench before it ---
   rect(-3.53, -2.67, -7.48, -6.62, F + .71)
-  for (const x of [-3.92, -2.28]) rect(x - .27, x + .27, -7.32, -6.78, F + .5)
+  for (const x of DECK_CHAIRS) rect(x - .27, x + .27, -7.32, -6.78, F + .5)
   rect(1.2, 3.3, frontDeck.z0 + .49, frontDeck.z0 + .95, F + .47)
+  // the back deck's railing, open where the steps are
+  for (const [a, b] of railing.runs) rect(a - .05, b + .05, railing.z - .065, railing.z + .065, F + railing.h)
 
   // --- Walk-in greenhouse (open doorway on +X wall at z∈[-13.9, -12.5]) ---
   rect(greenhouse.x0, greenhouse.x1, greenhouse.z0, greenhouse.z0 + 0.18) // back
@@ -284,13 +294,15 @@ function clearOf(env, x, z, feet) {
   if (n) env.solids.push(_push.x, _push.z, r, _push, high)
 }
 
+const within = (room, x, z) => x > room.x0 && x < room.x1 && z > room.z0 && z < room.z1
+
 // Find the interactable within reach of (x, z) that is meant: the nearest, and with a yaw the one looked at. y: the
 // floor stood on; not(it): one that can't be used now
 export function nearestHomeInteractable(x, z, { yaw = null, y = 0, not = null } = {}) {
   let best = null, bestD = Infinity
   for (const it of HOME_INTERACTABLES) {
-    if (!!it.loft !== y > UPSTAIRS || not?.(it)) continue
-    const dx = (it.x0 === undefined ? it.x : clamp(x, it.x0, it.x1)) - x, dz = it.z - z, d = Math.hypot(dx, dz)
+    if (!!it.loft !== y > UPSTAIRS || it.in && !within(it.in, x, z) || not?.(it)) continue
+    const dx = (it.x0 === undefined ? it.x : clamp(x, it.x0, it.x1)) - x, dz = (it.z0 === undefined ? it.z : clamp(z, it.z0, it.z1)) - z, d = Math.hypot(dx, dz)
     if (d > it.r) continue
     let score = d
     if (yaw !== null) {
@@ -436,6 +448,11 @@ export function seatOf(it, me, out = {}) {
   if (it.id === 'beanbag') return at(it.bag.x - Math.sin(it.bag.face) * .06, me.y + .84, it.bag.z - Math.cos(it.bag.face) * .06, it.bag.face, -.08)
   // (at the table)
   if (it.id === 'stool') return at(STOOL.x + .04, F + 1.24, STOOL.z, -Math.PI / 2, -.12)
+  // (on the sofa's cushion one stands by, towards the television)
+  if (it.id === 'sofa') return at(1.5, F + 1.2, clamp(me.z, it.z0, it.z1), -Math.PI / 2, -.08)
+  // (across the table on the deck, a little out over the garden)
+  if (it.id === 'deckchair') return at(it.x + .04, F + 1.22, it.z, 1.15, -.1)
+  if (it.id === 'toilet') return at(it.x, F + 1.18, it.z - .06, 0, -.1)
   // (on one's back, the head on the raised end, the feet towards the house)
   if (it.id === 'lounger') return at(it.x, spa.y + .84, -20.12, Math.PI, .12)
   // (from the floor on the lower bench, from up on it on the upper one)
@@ -450,8 +467,9 @@ export function seatOf(it, me, out = {}) {
 const HAMMOCK = { hang: 1.3, eye: .91, lean: .42, shove: 1.4, shoveFor: .3, rest: 2 }
 
 export function createHammockState() {
-  // (key: the way A/D is held; to: the way that swings it; shove: seconds left of the shove off; rest: until the next one)
-  return { angle: 0, vel: 0, seated: false, key: 0, to: 1, shove: 0, rest: 0 }
+  // (key: the way A/D is held; to: the way that swings it; shove: seconds left of the shove off; rest: until the next one;
+  // pull: the angle that somebody sitting on its edge draws it out to)
+  return { angle: 0, vel: 0, seated: false, pull: 0, key: 0, to: 1, shove: 0, rest: 0 }
 }
 
 // yaw: the way the eyes look: D is always to their right, whichever end the head is at. A positive angle swings the
@@ -466,7 +484,10 @@ export function stepHammock(hm, input, dt, clock = 0, yaw = null) {
   hm.key = key
   hm.rest = Math.max(0, hm.rest - dt)
   let accel
-  if (hm.seated) {
+  if (hm.seated && hm.pull) {
+    hm.shove = 0
+    accel = -g * Math.sin(hm.angle - hm.pull) - 3.5 * hm.vel
+  } else if (hm.seated) {
     accel = -g * Math.sin(hm.angle) - (.5 + 6 * hm.angle * hm.angle) * hm.vel
     if (key) accel += hm.to * HAMMOCK.lean * clamp(hm.vel * hm.to / .12, 0, 1)
     if (hm.shove > 0) { accel += hm.to * HAMMOCK.shove; hm.shove -= dt }
@@ -482,6 +503,60 @@ export function stepHammock(hm, input, dt, clock = 0, yaw = null) {
     angle: hm.angle,
     eye: { x: x - out * Math.sin(ry), y: pivotY - Math.cos(hm.angle) * HAMMOCK.eye, z: z - out * Math.cos(ry) },
   }
+}
+
+// Getting up out of it, over the edge on the side one looks towards. The eyes at each moment: [seconds, how far out from
+// its middle, height over the floor, how much of the turn to face outwards, pitch, roll]
+const RISE = [
+  [0, 0, .92, 0, 0, 0],
+  [.25, 0, .96, 0, -.04, .02], // (the head off the pillow)
+  [.75, .06, 1.25, .3, -.22, .05], // sat up
+  [1.2, .32, 1.2, .88, -.62, -.035], // the legs over the edge, a look at the floor
+  [1.5, .6, 1.13, 1, -.5, -.01], // leaning forward, the weight on the feet
+  [2.1, .85, HOME_WALKER.eye, 1, -.03, 0],
+]
+export const RISE_TIME = RISE.at(-1)[0]
+// (out of the hammock's own swing and into the way up; how long one sits on the edge; how far that draws the cloth out)
+const FREE = .8, EDGE = [.6, 1.65], DRAWN = .3
+const _rise = [0, 0, 0, 0, 0, 0]
+
+// Every column of RISE at t, eased through the rows with no overshoot (monotone cubic)
+function riseAt(t) {
+  let i = 0
+  while (i < RISE.length - 2 && t > RISE[i + 1][0]) i++
+  const a = RISE[i], b = RISE[i + 1], h = b[0] - a[0], u = clamp((t - a[0]) / h, 0, 1), v = 1 - u
+  const slope = (j, c) => {
+    if (j === 0 || j === RISE.length - 1) return 0
+    const p = RISE[j - 1], q = RISE[j], r = RISE[j + 1], d0 = (q[c] - p[c]) / (q[0] - p[0]), d1 = (r[c] - q[c]) / (r[0] - q[0])
+    return d0 * d1 <= 0 ? 0 : 2 * d0 * d1 / (d0 + d1)
+  }
+  for (let c = 1; c < 6; c++) _rise[c] = a[c] * v * v * (1 + 2 * u) + b[c] * u * u * (3 - 2 * u) + h * u * v * (slope(i, c) * v - slope(i + 1, c) * u)
+  return _rise
+}
+
+// Which side one gets up on: 1, the hammock's own +z, or -1; and where one then stands
+export const hammockSide = yaw => Math.cos(yaw - HOME_LAYOUT.hammock.ry) > 0 ? -1 : 1
+export function besideHammock(side, out = {}) {
+  const { x, z, ry } = HOME_LAYOUT.hammock, d = side * RISE.at(-1)[1]
+  out.x = x + Math.sin(ry) * d; out.z = z + Math.cos(ry) * d
+  return out
+}
+
+// t: seconds since one began; from: { yaw, pitch } then; lying: the eyes as they would swing if one stayed (stepHammock).
+// tilt: how much of the lying head's own tilt is left, 1..0. Draws the cloth along (hm.pull).
+export function hammockRise(hm, t, side, from, lying, out = {}) {
+  const { x, z, ry } = HOME_LAYOUT.hammock, r = riseAt(t), e = smooth(clamp(t / FREE, 0, 1)), d = side * r[1]
+  const face = side < 0 ? ry : ry + Math.PI, turn = Math.atan2(Math.sin(face - from.yaw), Math.cos(face - from.yaw))
+  hm.pull = t > EDGE[0] && t < EDGE[1] ? -side * DRAWN : 0
+  if (t >= EDGE[1]) hm.seated = false
+  out.x = lying.x + (x + Math.sin(ry) * d - lying.x) * e
+  out.y = lying.y + (HOME_LAYOUT.house.floorY + r[2] - lying.y) * e
+  out.z = lying.z + (z + Math.cos(ry) * d - lying.z) * e
+  out.yaw = from.yaw + turn * r[3]
+  out.pitch = from.pitch * (1 - e) + r[4]
+  out.roll = -side * r[5]
+  out.tilt = 1 - e
+  return out
 }
 
 // ---------- The computer (index.html) ----------

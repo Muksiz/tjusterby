@@ -97,6 +97,9 @@ matter: on a fast GPU most frames are limited by the main thread, and the traffi
   model placed many times, each a group of a few meshes, adds up: the traffic lights were 39 posts of 4 meshes, 156
   draw calls and 10 % of the wide view's frame; as instanced meshes they are 5 (`lights.js postMeshes`). A part that
   switches look (a lamp lit or dark) is an instance moved between two instanced meshes, not a material per copy.
+- **Keep hidden instances out of `count`.** An instance scaled to zero still runs its whole model through the vertex
+  shader. The background cars had 449 places in the meshes of all five models, most of them empty: 10 of the 16 million
+  triangles in a frame. `packCars` (`vehicles.js`) now copies those on show to the front of their own model's buffer.
 - **Shadow casters are drawn twice.** `castShadow` only on things big enough to see a shadow of; small props, lamps,
   glass and particles don't cast. Every caster is in the shadow pass, which runs every frame (every second frame on a
   tight budget). The rest are passed by there at a bit test: casters are also on `CASTER_LAYER`, the only layer the sun's

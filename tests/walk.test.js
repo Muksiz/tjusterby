@@ -6,6 +6,7 @@ import {
   walkerYaw, steerMax, carAccel, exitSpot, createChase, chaseStep, rayGround,
   mapViewFrom, KMH,
 } from '../src/world/walk.js'
+import { nodeTriangles } from '../src/world/roadgeom.js'
 import { mainMap, mainTown, restoreMap } from '../scripts/lib/mainmap.js'
 
 afterAll(restoreMap)
@@ -62,6 +63,23 @@ describe('the road\'s surface at speed (issue #323)', () => {
     const s = createSurface({ ground: () => 0, roads: [deck, below] })
     expect(s.at(51, -3, 9)).toBe(8)
     expect(s.at(51, -3, 2)).toBe(0)
+  })
+  test('a junction\'s asphalt on a bridge is underfoot past the roads\' own widths, but not for one under it', () => {
+    const over = [-20, 20].map(x => Object.assign([x, 0], { y: 6 }))
+    const shapes = { n: { trims: { a: 0 }, fills: [{ c: [0, 0, 6], pts: [[-9, -9, 6], [9, -9, 6], [9, 9, 6], [-9, 9, 6]] }] } }, o = {}
+    const s = createSurface({ ground: flat, roads: [{ line: over, w: 6 }], shapes })
+    expect(s.at(7, 7, 6.4, o)).toBeCloseTo(6)
+    expect(o.surface).toBe('asphalt')
+    expect(s.at(7, 7, 1)).toBe(0)
+    expect(s.at(12, 7, 6.4)).toBe(0)
+    createSurface({ ground: flat, roads: [{ line: over, w: 6 }], shapes, segments: { a: { type: 'grus' } } }).at(7, 7, 6.4, o)
+    expect(o.surface).toBe('gravel')
+  })
+  test('a road in a cutting is underfoot, not the ground it is cut through; one far under the ground is not', () => {
+    const road = y => ({ line: [Object.assign([-20, 0], { y }), Object.assign([20, 0], { y })], w: 6 })
+    expect(createSurface({ ground: () => 5, roads: [road(3.6)] }).at(0, 0, 4)).toBeCloseTo(3.6)
+    expect(createSurface({ ground: () => 5, roads: [road(3.6)] }).at(0, 5, 4)).toBe(5)
+    expect(createSurface({ ground: () => 5, roads: [road(0)] }).at(0, 0, 4)).toBe(5)
   })
   test('over a change of grade at 200 km/h the car rises smoothly and the camera more smoothly still', () => {
     // flat, then 12 % up from x 100: a corner in the road's line, as where the motorway goes onto a bridge
@@ -222,7 +240,7 @@ describe('driving', () => {
     expect(car.x).toBeLessThan(27 - CAR.axle)
     expect(car.v).toBeLessThanOrEqual(0)
   })
-  test('the car doesn\'t climb a slope too steep, drive into deep water or off a bridge', () => {
+  test('the car doesn\'t climb a slope too steep, drive onto ice or off a bridge', () => {
     const wall = x => x < 20 ? 0 : (x - 20) * 1.5
     const env = envOf({ ground: wall }), car = createCar(0, 0, 0, 0)
     run(600, () => driveStep(car, { f: 1, s: 0 }, DT, env))
@@ -232,7 +250,7 @@ describe('driving', () => {
     run(600, () => driveStep(up, { f: 1, s: 0 }, DT, env2))
     expect(up.x).toBeGreaterThan(60)
     expect(up.y).toBeCloseTo(gentle(up.x), 0)
-    const lake = envOf({ water: x => x > 20 }), wet = createCar(0, 0, 0, 0)
+    const lake = { ...envOf({ water: x => x > 20 }), ice: true }, wet = createCar(0, 0, 0, 0)
     run(600, () => driveStep(wet, { f: 1, s: 0 }, DT, lake))
     expect(wet.x + CAR.wheelbase / 2).toBeLessThanOrEqual(20)
     // a bridge over the lake: across it on its deck, at its height, and never off its side
@@ -246,6 +264,12 @@ describe('driving', () => {
     run(300, () => driveStep(off, { f: 1, s: 0 }, DT, br))
     expect(Math.abs(off.z)).toBeLessThan(3 + CAR.axle)
     expect(off.y).toBeCloseTo(4, 1)
+  })
+  test('a short kink too steep for the open ground is climbed on a road', () => {
+    const kink = x => x < 0 ? 0 : Math.min(2.3, x * .9), pts = [-20, 0, 2.3 / .9, 30].map(x => Object.assign([x, 0], { y: kink(x) }))
+    const go = e => { const car = createCar(-6, 0, 0, 0); for (let i = 0; i < 240; i++) driveStep(car, { f: car.v < 5 ? 1 : 0, s: 0 }, DT, e); return car.x }
+    expect(go(envOf({ ground: (x, z) => Math.abs(z) < 3 ? kink(x) - .1 : 0, roads: [{ line: pts, w: 7 }] }))).toBeGreaterThan(5)
+    expect(go(envOf({ ground: kink, roads: [] }))).toBeLessThan(2)
   })
   test('the walker gets out by the driver\'s door (the left), or the right if that is blocked', () => {
     const env = envOf(), car = createCar(0, 0, 0, 0)
@@ -348,7 +372,7 @@ describe('on the real map', () => {
   beforeAll(() => {
     M = mainMap(); town = mainTown(M); L = M.L
     solids = solidGrid(town.allHouses)
-    surface = createSurface({ ground: L.height, roads: L.roads })
+    surface = createSurface({ ground: L.height, roads: L.roads, segments: M.N.segs, shapes: L.net.shapes })
     env = { solids, surface, water: (x, z) => M.water(x, z) && -L.height(x, z) > .5, bounds: { x0: M.S.x0 + 4, z0: M.S.z0 + 4, x1: M.S.x1 - 4, z1: M.S.z1 - 4 } }
     // houses with open ground round them, to walk and drive into
     open = town.houses.filter(h => h.w > 6 && h.d > 6 && !env.water(h.x, h.z)).slice(0, 40)
@@ -382,6 +406,28 @@ describe('on the real map', () => {
       driveStep(car, { f: 1, s: 0 }, DT, env)
       expect(car.y).toBeGreaterThanOrEqual(L.height(car.x, car.z) - .3)
     }
+  })
+  test('every junction\'s asphalt is underfoot, on the bridges too', () => {
+    const holes = []
+    for (const [id, sh] of Object.entries(L.net.shapes)) for (const [a, b, c] of nodeTriangles(sh)) for (const [u, v] of [[1 / 3, 1 / 3], [.8, .1], [.1, .8], [.1, .1]]) {
+      const [x, z, y] = [0, 1, 2].map(k => a[k] * u + b[k] * v + c[k] * (1 - u - v))
+      if (Math.abs(surface.at(x, z, y + .05) - y) > .1 && surface.at(x, z, y + .05) < y) holes.push([id, x, z])
+    }
+    expect(holes).toEqual([])
+  })
+  // (it stopped as at a cliff's edge at the inner corner, where the asphalt reaches past both roads' widths)
+  test('the car turns off Helsingforsvägen into Åminsbyvägen up on the bridge over the motorway, cutting the corner', () => {
+    const car = createCar(794, 863.5, 8, Math.atan2(-6.2, -4.3)), way = [[792.8, 870], [792.5, 873], [793.8, 876], [797, 881]]
+    let k = 0, stops = 0
+    for (let i = 0; i < 900 && k < way.length; i++) {
+      const [x, z] = way[k], want = Math.atan2(-(z - car.z), x - car.x) - car.h
+      driveStep(car, { f: car.v < 3 ? 1 : 0, s: Math.max(-1, Math.min(1, -4 * Math.atan2(Math.sin(want), Math.cos(want)))) }, DT, env)
+      if (car.blocked) stops++
+      if (Math.hypot(x - car.x, z - car.z) < 1.8) k++
+    }
+    expect(stops).toBe(0)
+    expect(k).toBe(way.length)
+    expect(car.y).toBeGreaterThan(7)
   })
   // (whether (x, z) is inside house h)
   function inside(h, x, z) {

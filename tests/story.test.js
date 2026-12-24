@@ -5,11 +5,12 @@ import { describe, expect, test } from 'bun:test'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gridAt, pack, unpack } from '../src/story/pack.js'
+import { GAMES } from '../src/story/swimgames.js'
 import { REGIONS, RECT, explored, regionAt } from '../src/story/regions.js'
 import { createMapCam, MAX } from '../src/story/mapcam.js'
-import { eraseAll, MAILS, MISSIONS, TIP_AT, explore, freshStory, inbox, journalOf, missionsOf, readMail, restoreStory, tickStory, unread } from '../src/story/state.js'
+import { eraseAll, MAILS, MISSIONS, TIP_AT, freshStory, inbox, journalOf, missionsOf, openOf, readMail, restoreStory, tickStory, unread } from '../src/story/state.js'
 import { LINES, STEPS, createNaste, freshNaste } from '../src/story/naste.js'
-import { FILM, FOX, HOLE as MAP_HOLE, SHOTS, SMOKERS, START, START_T, createOuting, filmAt, filmTod, foxAt, holeAt, turnTo } from '../src/story/drive.js'
+import { FADE, HOLE as MAP_HOLE, SMOKERS, START, START_T, createOuting, holeAt, turnTo } from '../src/story/drive.js'
 import { landView } from '../src/story/view.js'
 import { ground, storyGround } from '../src/world/oil/oilground.js'
 import { buildPlan } from '../src/world/oil/oilplan.js'
@@ -19,6 +20,8 @@ import { blinkAt } from '../src/story/cultworld.js'
 import { CONTROL } from '../src/world/oil/oilground.js'
 import { BRIDGE, DRUMS, FLARE_TOWER, HOLE, HOLE_SPAWN, STORE, STORY_RACK, inStore, isAcross, onShip, shipShot } from '../src/world/oil/oilstory.js'
 import { FENCE, fenceRuns } from '../src/world/refineryplan.js'
+import { planRefinery } from '../src/world/refinery.js'
+import { createSurface, createWalker, solidGrid, walkStep } from '../src/world/walk.js'
 import { MORNING_T, NIGHT_T } from '../src/world/daytime.js'
 import { createEnv } from '../src/world/oil/oilwalk.js'
 import { reach } from '../src/world/oil/oilreach.js'
@@ -29,25 +32,24 @@ const file = f => new Uint8Array(readFileSync(join(import.meta.dir, '../public/s
 const inflate = async f => new Uint8Array(await new Response(new Blob([file(f)]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer())
 
 describe('the mail', () => {
-  test('the welcome is there at once, the tip a little later, once each', () => {
+  test('the tip is the first mail, a little after the start, once', () => {
     const S = freshStory()
-    expect(tickStory(S, .1).map(m => m.id)).toEqual(['jobbet'])
     expect(tickStory(S, .1)).toEqual([])
-    expect(missionsOf(S)).toEqual([])
+    expect(inbox(S)).toEqual([]); expect(missionsOf(S)).toEqual([])
     expect(tickStory(S, TIP_AT).map(m => m.id)).toEqual(['naste'])
-    expect(unread(S)).toBe(2)
-    expect(inbox(S)[0].id).toBe('naste')
-    expect(readMail(S, 'naste')).toBe(true); expect(readMail(S, 'naste')).toBe(false); expect(readMail(S, 'finns-inte')).toBe(false)
+    expect(tickStory(S, .1)).toEqual([])
     expect(unread(S)).toBe(1)
+    expect(readMail(S, 'naste')).toBe(true); expect(readMail(S, 'naste')).toBe(false); expect(readMail(S, 'finns-inte')).toBe(false)
+    expect(unread(S)).toBe(0)
     expect(missionsOf(S)[0]).toMatchObject({ id: 'naste', state: 'new' })
   })
   test('the tip is the editor\'s, on 1975, Eagle S and the hole in the fence', () => {
     const m = MAILS.find(q => q.id === 'naste'), body = m.body.join(' ')
-    expect(m.from).toBe('Redaktören'); expect(m.subject).toBe('Vuoden 1975 arsenikkiskandaali')
-    for (const word of ['1975', 'Eagle S', 'visselblåsar', 'hål i staketet', 'gamla del', 'bilder']) expect(body).toContain(word)
+    expect(m.from).toBe('Redaktören'); expect(m.subject).toBe('Hot tip')
+    for (const word of ['1975', 'Eagle S', 'visselblåsar', 'hål i staketet', 'gamla del', 'bilder', '690 tunnor', 'https://fi.wikipedia.org/wiki/Vuoden_1975_arsenikkiskandaali']) expect(body).toContain(word)
   })
   test('a kept story comes back whole, a broken one starts over', () => {
-    const S = freshStory(); tickStory(S, TIP_AT); readMail(S, 'jobbet'); Object.assign(S.missions.naste, { begun: true, seen: true, step: 'tak', photos: { fat: 'data:x' }, cult: 'mote' }); explore(S, ...MISSIONS.naste.at)
+    const S = freshStory(); tickStory(S, TIP_AT); readMail(S, 'naste'); Object.assign(S.missions.naste, { begun: true, seen: true, step: 'tak', photos: { fat: 'data:x' }, cult: 'mote' })
     expect(restoreStory(JSON.parse(JSON.stringify(S)))).toEqual(S)
     // (the game starts at home, where it is the game's own hour whatever a level had made of it)
     expect(restoreStory({ ...S, tod: NIGHT_T }).tod).toBeNull()
@@ -56,7 +58,7 @@ describe('the mail', () => {
   })
   test('a story from before the mission was made anew keeps its mail, not its steps', () => {
     const S = restoreStory({ v: 1, t: 90, mails: { jobbet: { t: 0, read: true }, naste: { t: 40, read: true }, torsdag: { t: 80, read: false } }, missions: { naste: { begun: true, step: 'clues', clues: ['bricka'], photos: { bricka: 'data:x' }, done: false } } })
-    expect(S.missions.naste).toEqual(freshNaste()); expect(inbox(S).map(m => m.id)).toEqual(['naste', 'jobbet']); expect(S.tod).toBeNull()
+    expect(S.missions.naste).toEqual(freshNaste()); expect(inbox(S).map(m => m.id)).toEqual(['naste']); expect(S.tod).toBeNull()
   })
   test('every mission a mail gives exists', () => { for (const m of MAILS) if (m.mission) expect(MISSIONS[m.mission]).toBeDefined() })
 })
@@ -65,7 +67,7 @@ describe('the journal', () => {
   test('the first mission comes with its mail, and its mail read is struck off', () => {
     const S = freshStory(), item = done => [{ id: 'naste', title: 'Välkommen till familjen', items: [{ text: 'Öppna e-posten', done }] }]
     expect(journalOf(S)).toEqual([])
-    tickStory(S, .1); readMail(S, 'jobbet'); expect(journalOf(S)).toEqual([])
+    tickStory(S, .1); expect(journalOf(S)).toEqual([])
     tickStory(S, TIP_AT); expect(journalOf(S)).toEqual(item(false))
     readMail(S, 'naste'); expect(journalOf(S)).toEqual(item(true))
     expect(journalOf(restoreStory(JSON.parse(JSON.stringify(S))))).toEqual(item(true))
@@ -73,7 +75,7 @@ describe('the journal', () => {
 })
 
 describe('the map', () => {
-  const { open } = freshStory()
+  const open = openOf(freshStory())
   test('only Tjusterby is open from the start, the rest is black', () => {
     for (const [x, z] of [[936.7, 505.7], [469.9, 969], [874.8, 1010.9], [0, 0], [1000, 100]]) expect(explored(open, x, z)).toBe(true)
     for (const [x, z] of [[646.9, 1465.6], [858, 1740], [784, 1556], [-126, 1471], [100, 2400], [1560, 480], [1367, 100], [1400, 1700], [2800, 1500], [3000, 100]]) expect(explored(open, x, z)).toBe(false)
@@ -84,21 +86,22 @@ describe('the map', () => {
     expect(REGIONS.reduce((s, r) => s + area(r.poly), 0) / board).toBeCloseTo(1, 6)
     for (let x = RECT.x0 + 7; x < RECT.x1; x += 61) for (let z = RECT.z0 + 7; z < RECT.z1; z += 61) expect(regionAt(x, z)).not.toBeNull()
   })
-  test('Sköldvik stays black until the player has been there, its pin there all the same', () => {
-    const S = freshStory(), at = MISSIONS.naste.at; tickStory(S, TIP_AT)
-    expect(missionsOf(S).map(m => m.id)).toEqual(['naste']); expect(explored(S.open, ...at)).toBe(false)
-    expect(explore(S, 936, 505)).toBeNull(); expect(S.open).toEqual(['vast'])
-    expect(explore(S, ...at)).toBe('skoldvik'); expect(explore(S, ...at)).toBeNull(); expect(S.open).toEqual(['vast', 'skoldvik'])
-    // (for good; and the next mission's place is dark until one goes there)
-    expect(restoreStory(JSON.parse(JSON.stringify(S))).open).toEqual(['vast', 'skoldvik'])
-    expect(explored(S.open, ...MISSIONS.simmaren.at)).toBe(false)
-    expect(explore(S, -9999, 0)).toBeNull()
+  test('each mission done lights up its corner of the map, and nothing else does', () => {
+    const S = freshStory(), { naste, simmaren } = S.missions; tickStory(S, TIP_AT)
+    // (its pin there all the same)
+    expect(missionsOf(S).map(m => m.id)).toEqual(['naste']); expect(explored(openOf(S), ...MISSIONS.naste.at)).toBe(false)
+    naste.begun = naste.seen = true; expect(openOf(S)).toEqual(['vast'])
+    naste.done = true; expect(openOf(S)).toEqual(['vast', 'skoldvik']); expect(explored(openOf(S), 100, 2400)).toBe(true)
+    expect(explored(openOf(S), ...MISSIONS.simmaren.at)).toBe(false)
+    simmaren.begun = true; simmaren.cleared = GAMES.slice(1).map(g => g.id); expect(openOf(S)).toHaveLength(2)
+    simmaren.cleared.push(GAMES[0].id); expect(openOf(S)).toEqual(['vast', 'skoldvik', 'borga'])
+    for (const at of [MISSIONS.simmaren.at, [3100, -200]]) expect(explored(openOf(S), ...at)).toBe(true)
+    expect(explored(openOf(S), 3100, 2400)).toBe(false)
+    S.missions.emsalo = { done: true }; expect(REGIONS.every(r => openOf(S).includes(r.id))).toBe(true)
   })
-  test('a story kept from before has the places of the missions begun', () => {
-    const S = freshStory(); S.missions.naste.begun = true
-    expect(restoreStory(JSON.parse(JSON.stringify(S))).open).toEqual(['vast', 'skoldvik'])
-    S.open = ['vast', 'borga']; S.missions.naste.done = true
-    expect(restoreStory(JSON.parse(JSON.stringify(S))).open).toEqual(['vast', 'borga', 'skoldvik'])
+  test('a story kept from when regions were found by going there goes by its missions', () => {
+    const kept = JSON.parse(JSON.stringify(freshStory())); kept.open = ['vast', 'borga', 'emsalo']
+    expect(openOf(restoreStory(kept))).toEqual(['vast'])
   })
   test('a zoom keeps what is under the pointer there, all the way', () => {
     const c = createMapCam(RECT, { w: 1200, h: 800 }); c.look(900, 900, 1, true)
@@ -155,23 +158,35 @@ describe('the desk at home', () => {
 })
 
 describe('the drive to the refinery', () => {
-  const by = { x: MAP_HOLE.x, z: MAP_HOLE.z + 8 }, far = { x: START.hem.x, z: START.hem.z }, flat = () => 5
+  const by = { x: MAP_HOLE.x, z: MAP_HOLE.z + 8 }, far = { x: START.hem.x, z: START.hem.z }
   const run = (o, s, me, mode) => { const out = []; for (let t = 0; t < s; t += .05) out.push(...o.step(.05, me, mode)); return out }
-  test('by day the men stand there; back in the car night falls, and they are gone', () => {
+  test('by day the men stand there; back in the car night falls, once the view is black for the film, and they are gone', () => {
     const o = createOuting()
     expect(run(o, 1, far, 'walk')).toEqual([]); expect(run(o, 1, far, 'drive')).toEqual([]) // (nothing to see yet: no film)
-    expect(run(o, 1, by, 'drive')).toEqual(['seen']); expect(o.film).toBeNull()
+    expect(run(o, 1, by, 'drive')).toEqual(['seen']); expect(o.nightfall).toBe(false)
     expect(run(o, 1, by, 'walk')).toEqual([]); expect(o.placeAt(MAP_HOLE.x, MAP_HOLE.z)).toBeNull()
-    expect(run(o, .05, by, 'drive')).toEqual(['film'])
-    const rest = run(o, FILM + 1, by, 'drive')
-    expect(rest).toEqual(['dark', 'over']); expect(o.dark).toBe(true); expect(o.tod).toBe(NIGHT_T)
+    const day = o.tod
+    expect(run(o, .05, by, 'drive')).toEqual(['film']); expect(o.nightfall).toBe(true)
+    run(o, FADE - .1, by, 'drive'); expect(o.tod).toBeCloseTo(day, 3); expect(o.open).toBe(false)
+    expect(run(o, 1, by, 'drive')).toEqual(['night', 'open']); expect(o.open).toBe(true); expect(o.tod).toBe(NIGHT_T)
     expect(o.placeAt(MAP_HOLE.x, MAP_HOLE.z)).toMatchObject({ id: 'raffinaderi', enter: true })
     run(o, 5, by, 'walk'); expect(run(o, 5, by, 'drive')).toEqual([]); expect(o.tod).toBe(NIGHT_T)
   })
+  test('the film comes once in a game: from then on no car and no waiting turns day into night, and the hole is open by day', () => {
+    for (const done of [false, true]) {
+      const o = createOuting({ seen: true, nightfall: true, done })
+      expect([...run(o, 60, by, 'walk'), ...run(o, 5, by, 'drive'), ...run(o, 5, by, 'walk'), ...run(o, 5, far, 'drive')]).toEqual([])
+      expect(o.tod).toBe(START_T); expect(o.open).toBe(true); expect(o.placeAt(MAP_HOLE.x, MAP_HOLE.z).id).toBe('raffinaderi')
+    }
+    // (kept in the save; one from before has it still to come)
+    const S = freshStory(); S.missions.naste.seen = S.missions.naste.nightfall = true
+    expect(restoreStory(JSON.parse(JSON.stringify(S))).missions.naste.nightfall).toBe(true)
+    delete S.missions.naste.nightfall; expect(restoreStory(S).missions.naste).toMatchObject({ seen: true, nightfall: false })
+  })
   test('whoever comes by night, or waits for it, gets in without the film', () => {
     const n = createOuting({ tod: NIGHT_T }); expect([...run(n, 1, by, 'walk'), ...run(n, 1, by, 'drive')]).toEqual([]); expect(n.placeAt(MAP_HOLE.x, MAP_HOLE.z).id).toBe('raffinaderi')
-    const w = createOuting({ seen: true }), out = []; for (let i = 0; i < 4000 && !w.dark; i++) out.push(...w.step(.5, by, 'walk'))
-    expect(out).toEqual(['dark'])
+    const w = createOuting({ seen: true }), out = []; for (let i = 0; i < 4000 && !w.open; i++) out.push(...w.step(.5, by, 'walk'))
+    expect(out).toEqual(['open'])
   })
   test('the clock stands still for everyone else: at the start, on the way, and away from the hole', () => {
     const o = createOuting(); run(o, 900, far, 'drive'); expect(o.tod).toBe(START_T)
@@ -181,13 +196,9 @@ describe('the drive to the refinery', () => {
   })
   test('with the mission done it stays day without a film or a goal, but waiting by the hole still opens it', () => {
     const o = createOuting({ done: true }); expect([...run(o, 1, far, 'walk'), ...run(o, 1, far, 'drive')]).toEqual([]); expect(o.goal).toBe(''); expect(o.target).toBeNull()
-    run(o, 1, by, 'walk'); expect(o.goal).toContain('Vänta'); expect(run(o, 5, far, 'drive')).toEqual([]); expect(o.dark).toBe(false); expect(o.goal).toBe('')
-    let s = 0; while (!o.dark && s < 400) { o.step(.5, by, 'walk'); s += .5 }
+    run(o, 1, by, 'walk'); expect(o.goal).toContain('Vänta'); expect(run(o, 5, far, 'drive')).toEqual([]); expect(o.open).toBe(false); expect(o.goal).toBe('')
+    let s = 0; while (!o.open && s < 400) { o.step(.5, by, 'walk'); s += .5 }
     expect(s).toBeLessThan(120); expect(o.placeAt(MAP_HOLE.x, MAP_HOLE.z).id).toBe('raffinaderi')
-  })
-  test('it can be skipped, not by the key press that began it', () => {
-    const o = createOuting({ seen: true }); run(o, .1, by, 'walk'); run(o, .05, by, 'drive'); o.skip(); expect(o.step(.05, by, 'drive')).toEqual([])
-    run(o, 2, by, 'drive'); o.skip(); expect(o.step(.05, by, 'drive')).toContain('over'); expect(o.dark).toBe(true)
   })
   test('before the mail has come there is nothing by the hole', () => {
     const o = createOuting({ tod: NIGHT_T, job: false }); expect(run(o, 1, by, 'walk')).toEqual([]); expect(o.goal).toBe(''); expect(o.placeAt(MAP_HOLE.x, MAP_HOLE.z)).toBeNull()
@@ -198,29 +209,28 @@ describe('the drive to the refinery', () => {
     for (let i = 0; i < gaps.length; i += 2) expect(gaps[i + 1] - gaps[i]).toBeLessThan(.7)
     expect(holeAt(START.hal.x, START.hal.z).enter).toBe(false)
   })
-  test('the film: the clock only goes on, to midnight, and the camera stays over the ground', () => {
-    const car = { x: by.x, y: 5, z: by.z, h: 1 }; let was = START_T
-    for (let t = 0; t <= FILM; t += .1) {
-      const T = filmTod(START_T, t), q = filmAt(t, car, flat)
-      expect(T).toBeGreaterThanOrEqual(was); was = T
-      expect([...q.eye, ...q.target].every(Number.isFinite)).toBe(true); expect(q.eye[1]).toBeGreaterThan(5.5)
-    }
-    expect(was).toBeCloseTo(NIGHT_T, 6)
-    expect(filmTod(.7, 0)).toBeGreaterThanOrEqual(.7) // (begun late in the evening, it does not go back)
-  })
-  test('its shots: up from the car without a jump, the fox asleep before they leave it, still pictures for who wants them', () => {
-    const car = { x: by.x, y: 5, z: by.z, h: 1 }
-    for (let t = .05; t < SHOTS.fox - .1; t += .05) { const a = filmAt(t, car, flat).eye, b = filmAt(t + .05, car, flat).eye; expect(Math.hypot(...a.map((v, i) => v - b[i]))).toBeLessThan(6) }
-    expect(foxAt(SHOTS.fox)).toEqual({ down: 0, eyes: 1 }); expect(foxAt(SHOTS.village - .1)).toEqual({ down: 1, eyes: 0 })
-    expect(filmAt(SHOTS.fox + 1, car, flat).target[0]).toBeCloseTo(FOX.x, 6)
-    expect(filmAt(SHOTS.village + 1, car, flat, true)).toEqual(filmAt(SHOTS.back - 1, car, flat, true))
-  })
   test('the arrow: straight on is 0, to the right over 0', () => {
     expect(turnTo(0, 0, 0, 0, -10)).toBeCloseTo(0, 6); expect(turnTo(0, 0, 0, 10, 0)).toBeCloseTo(Math.PI / 2, 6); expect(turnTo(0, 0, Math.PI / 2, 0, -10)).toBeCloseTo(Math.PI / 2, 6)
   })
   test('a hole in the fence is a gap in it there and nowhere else', () => {
     const len = R => R.reduce((s, [a, b]) => s + Math.hypot(b[0] - a[0], b[1] - a[1]), 0), hole = MAP_HOLE
     expect(FENCE.length).toBeGreaterThan(3); expect(len(fenceRuns()) - len(fenceRuns([hole]))).toBeCloseTo(hole.w, 1); expect(fenceRuns([hole]).length).toBe(fenceRuns().length + 1)
+  })
+
+  test('on foot into the hole in the map\'s own fence: whenever the men are gone, by day too, and never past them', () => {
+    const plan = planRefinery({ holes: [MAP_HOLE] })
+    const gets = o => {
+      const env = { solids: solidGrid([...plan.solids(), ...o.solids]), surface: createSurface({ ground: () => 0 }), bounds: { x0: 0, z0: 0, x1: 2000, z1: 2000, shut: plan.shut } }
+      const me = createWalker(MAP_HOLE.x, MAP_HOLE.z + 4, 0, 0)
+      for (let k = 0; k < 90; k++) { walkStep(me, { f: 1, s: 0 }, 1 / 30, env); if (o.placeAt(me.x, me.z)?.enter) return true }
+      return false
+    }
+    expect(gets(createOuting())).toBe(false)
+    expect(gets(createOuting({ seen: true }))).toBe(false)
+    expect(gets(createOuting({ tod: NIGHT_T }))).toBe(true)
+    // (after the film, home and out again: it is day, and the clock stands still)
+    for (const done of [false, true]) expect(gets(createOuting({ seen: true, nightfall: true, done }))).toBe(true)
+    expect(gets(createOuting({ nightfall: true, job: false }))).toBe(false)
   })
 })
 

@@ -122,7 +122,7 @@ function archive(s) {
   for (const d of DOCS_AT) {
     const y = d.y === null ? ground(d.x, d.z) + .02 : d.y - lift(d.x, d.z)
     s.at(d.x, y, d.z, 0, () => { s.box(0, 0, 0, .46, .3, .34, CARD); s.box(0, .3, 0, .5, .05, .38, CARD); s.box(.06, .32, .02, .3, .1, .24, PAPER); s.sign('1975', 0, .17, .175, .3, .12, 0, NOTE); s.lamp(0, .8, .3, 'warm', .3, { body: false }) })
-    s.spot('dok', d.x, y, d.z, 'Läs i arkivlådan', 1.7, { clue: true, n: d.id })
+    s.spot('dok', d.x, y, d.z, 'Läs', 1.7, { clue: true, n: d.id })
   }
 }
 function tower(s) {
@@ -139,13 +139,13 @@ function tower(s) {
 function coffee(s) { s.chunk('goran', { near: 60 }); s.spot('goran', GORAN.x, .1, GORAN.z, 'Prata med Göran', 2.3, { clue: true }) }
 function valves(s) {
   s.chunk('valves', { near: 200 })
-  { const { x, z } = NOTE_AT, y = ground(x, z); s.bar(x, y - .3, z, x, y + 1.5, z, .09, DARKWOOD); s.box(x, y + 1.05, z + .05, .62, .5, .03, WOOD); s.sign('TILL DEN SOM\nKAN STÄNGA\nDEN SATANS\nFACKLAN', x, y + 1.3, z + .08, .5, .42, 0, NOTE); s.lamp(x, y + 1.75, z + .4, 'warm', .4, { body: false }); s.spot('lapp', x, y, z + .3, 'Läs lappen', 1.7, { clue: true }) }
+  { const { x, z } = NOTE_AT, y = ground(x, z); s.bar(x, y - .3, z, x, y + 1.5, z, .09, DARKWOOD); s.box(x, y + 1.05, z + .05, .62, .5, .03, WOOD); s.sign('TILL DEN SOM\nKAN STÄNGA\nDEN SATANS\nFACKLAN', x, y + 1.3, z + .08, .5, .42, 0, NOTE); s.lamp(x, y + 1.75, z + .4, 'warm', .4, { body: false }); s.spot('lapp', x, y, z + .3, 'Läs', 1.7, { clue: true }) }
   for (const v of VALVES) s.at(v.x, ground(v.x, v.z), v.z, 0, () => {
     s.box(0, 0, 0, 2.6, .18, 1.6, C.conc); s.pipe([[-1, 0, 0], [-1, 1.05, 0], [1, 1.05, 0], [1, 0, 0]], .2, v.id === 'fryser' ? C.white : C.green); s.cyl(0, .8, 0, .32, .5, C.dark, { seg: 14 }); s.post(0, 0, .5, 0, 1.5)
     for (const e of [-1, 1]) s.flange(e * .55, 1.05, 0, .2, C.steel)
     s.sign({ sjunger: 'V-1', grater: 'V-2', fryser: 'V-3' }[v.id], 0, .45, .81, .5, .22, 0, YELLOW); s.lamp(0, 2.3, .6, 'cold', .8, { body: false }); s.bar(1.2, 0, .7, 1.2, 2.4, .7, .05, C.steel); s.bar(1.2, 2.4, .7, 0, 2.4, .7, .05, C.steel)
     if (v.id === 'sjunger') s.steam(.9, 1.3, 0, .5, { rise: 3, size: .5 }); if (v.id === 'grater') s.cyl(-.6, .18, .5, .3, .03, paint(0x22333c, 1), { seg: 16 }); if (v.id === 'fryser') { for (let k = 0; k < 7; k++) s.lathe(-.8 + k * .27, .84, .1 * (k % 2), [[.03, 0], [0, -.22 - .08 * (k % 3)]], paint(0xd8eef6, .9), { seg: 6 }); s.box(0, .18, .3, 2.2, .04, .9, paint(0xe4f0f4, .3)) }
-    s.spot('ventil', 0, 0, .6, 'Vrid på ventilen', 1.9, { clue: true, n: v.id })
+    s.spot('ventil', 0, 0, .6, 'Vrid', 1.9, { clue: true, n: v.id })
   })
 }
 function race(s) {
@@ -195,15 +195,15 @@ function bowling(s) {
 }
 function drums(s) {
   s.chunk('drumsigns', { near: 200 })
-  DRUMS_AT.forEach((t, i) => { const y = .05; s.sign(['DO', 'RE', 'MI', 'FA', 'SO', 'LA'][i], t.x, y + 3.2, t.z + t.r + .06, 1.5, .8, 0, YELLOW); s.spot('cistern', t.x, 0, t.z, 'Slå på cisternen', t.r + 1.9, { clue: true, n: i }) })
-  const { x, z } = SPEAKER, y = ground(x, z); s.lathe(x, y, z, [[.1, 0], [.07, 5]], C.steel, { seg: 8 }); s.post(x, z, .14, y, y + 5); for (const a of [0, 1, 2, 3]) s.at(x, y + 4.6, z, a, () => s.lathe(.3, 0, 0, [[.05, -.2], [.12, 0], [.34, .3]], C.alu, { seg: 14, axis: 'x' })); s.lamp(x, y + 3.6, z + .3, 'warm', .8); s.sign('HÖGTALARE 4\nTRYCK FÖR MUSIK', x, y + 1.5, z + .13, .8, .4, 0, GREEN); s.spot('hogtalare', x, y, z + .5, 'Lyssna på högtalaren', 1.7, { clue: true })
+  DRUMS_AT.forEach((t, i) => { const y = .05; s.sign(['DO', 'RE', 'MI', 'FA', 'SO', 'LA'][i], t.x, y + 3.2, t.z + t.r + .06, 1.5, .8, 0, YELLOW); s.spot('cistern', t.x, 0, t.z, 'Slå', t.r + 1.9, { clue: true, n: i }) })
+  const { x, z } = SPEAKER, y = ground(x, z); s.lathe(x, y, z, [[.1, 0], [.07, 5]], C.steel, { seg: 8 }); s.post(x, z, .14, y, y + 5); for (const a of [0, 1, 2, 3]) s.at(x, y + 4.6, z, a, () => s.lathe(.3, 0, 0, [[.05, -.2], [.12, 0], [.34, .3]], C.alu, { seg: 14, axis: 'x' })); s.lamp(x, y + 3.6, z + .3, 'warm', .8); s.sign('HÖGTALARE 4\nTRYCK FÖR MUSIK', x, y + 1.5, z + .13, .8, .4, 0, GREEN); s.spot('hogtalare', x, y, z + .5, 'Lyssna', 1.7, { clue: true })
 }
 function cat(s) {
   s.chunk('cat', { near: 160 })
   // what she lies on: a warm pipe box, a stack of pallets, a transformer that hums
   HIDES.forEach((h, i) => { const y = ground(h.x, h.z); s.box(h.x, y, h.z, 1.5, h.y, 1, i === 1 ? WOOD : i ? C.green2 : C.alu2, { solid: true }); if (i === 1) for (let k = 1; k < 6; k++) s.box(h.x, y + k * .21, h.z, 1.54, .04, 1.04, DARKWOOD); s.lamp(h.x + .4, y + 2.6, h.z + .8, 'warm', .8); s.bar(h.x + .9, y, h.z + .8, h.x + .9, y + 2.6, h.z + .8, .05, C.steel); s.spot('katt', h.x, y, h.z, 'Locka på Bensa', 2.2, { clue: true, n: i }) })
-  const { x, z } = CAT_BED, y = ground(x, z); s.lathe(x, y + .02, z, [[0, .06], [.3, .06], [.36, .2], [.44, .2], [.46, 0]], WOOD, { seg: 18 }); s.lathe(x, y + .02, z, [[.36, .2], [.34, .04], [0, .04]], WOOD, { seg: 18 }); s.lathe(x, y + .06, z, [[0, .05], [.28, .05], [.32, 0]], C.red, { seg: 16 }); s.sign('BENSA', x, y + .5, z - .5, .6, .2, 0, NOTE); s.bar(x, y, z - .52, x, y + .5, z - .52, .04, WOOD); s.lamp(x, y + 2, z, 'warm', .6, { body: false }); s.spot('korg', x, y, z, 'Lägg Bensa i korgen', 2, {})
-  for (const p of POSTERS) { const g = ground(p.x, p.z); s.bar(p.x, g, p.z, p.x, g + 1.9, p.z, .07, DARKWOOD); s.spot('affisch', p.x + sin(p.a) * .5, g, p.z + cos(p.a) * .5, 'Läs affischen', 1.8, { clue: true }) }
+  const { x, z } = CAT_BED, y = ground(x, z); s.lathe(x, y + .02, z, [[0, .06], [.3, .06], [.36, .2], [.44, .2], [.46, 0]], WOOD, { seg: 18 }); s.lathe(x, y + .02, z, [[.36, .2], [.34, .04], [0, .04]], WOOD, { seg: 18 }); s.lathe(x, y + .06, z, [[0, .05], [.28, .05], [.32, 0]], C.red, { seg: 16 }); s.sign('BENSA', x, y + .5, z - .5, .6, .2, 0, NOTE); s.bar(x, y, z - .52, x, y + .5, z - .52, .04, WOOD); s.lamp(x, y + 2, z, 'warm', .6, { body: false }); s.spot('korg', x, y, z, 'Lägg ner Bensa', 2, {})
+  for (const p of POSTERS) { const g = ground(p.x, p.z); s.bar(p.x, g, p.z, p.x, g + 1.9, p.z, .07, DARKWOOD); s.spot('affisch', p.x + sin(p.a) * .5, g, p.z + cos(p.a) * .5, 'Läs', 1.8, { clue: true }) }
 }
 // the tank with the sauna in it, in place of the plain one
 function sauna(s) {
@@ -223,7 +223,7 @@ function sauna(s) {
   s.lathe(x + 2.3, .06, z + 1.7, [[.18, 0], [.22, .34], [.2, .34], [.17, .03], [0, .03]], WOOD, { seg: 14 }); s.steam(x + 3.4, 1.4, z + 1.6, .25, { rise: .5, size: .5 })
   s.sign('BADA LUGNT', x, 2.2, z - r + .4, 2.2, .36, 0, NOTE)
   s.box(x + .95, 1.9, z + r + .16, .1, .1, .3, C.steel); s.lamp(x, 2.9, z + r + .6, 'ember', 1.6); s.sign('CISTERN 35\nTOM. VERKLIGEN.', x + 2.2, 1.7, z + r - .1, 1.5, .5, .32, RED); s.line(x - 1, z + r + .12, x + 1, z + r + .12, 40, 41)
-  s.spot('bastu', x, 0, z + r + .7, 'Knacka på cisternen', 1.7, { clue: true }); s.spot('loyly', x + 2.6, .06, z + 1.9, 'Kasta bad', 1.6, { clue: true })
+  s.spot('bastu', x, 0, z + r + .7, 'Knacka', 1.7, { clue: true }); s.spot('loyly', x + 2.6, .06, z + 1.9, 'Basta', 1.6, { clue: true })
 }
 export function saunaThing(s, id) {
   if (id === 'handduk') { s.box(0, .9, 0, .5, .05, .06, WOOD); s.box(0, .35, .03, .42, .58, .03, TOWEL); for (const y of [.45, .52]) s.box(0, y, .047, .42, .03, .004, C.naste); for (const e of [-.24, .24]) s.bar(e, 0, 0, e, .95, 0, .03, WOOD) }
@@ -232,7 +232,7 @@ export function saunaThing(s, id) {
 }
 function safety(s) {
   s.chunk('safety', { near: 200 })
-  { const { x, z } = VEST, y = ground(x, z); s.bar(x, y, z, x, y + 1.9, z, .08, DARKWOOD); s.sign('SKYDDSINSPEKTÖR SÖKES', x, y + 2.05, z + .06, 1.5, .28, 0, YELLOW); s.lamp(x, y + 2.5, z + .5, 'warm', .8, { body: false }); s.spot('vast', x, y, z + .4, 'Ta på väst och hjälm', 1.7, { clue: true }) }
+  { const { x, z } = VEST, y = ground(x, z); s.bar(x, y, z, x, y + 1.9, z, .08, DARKWOOD); s.sign('SKYDDSINSPEKTÖR SÖKES', x, y + 2.05, z + .06, 1.5, .28, 0, YELLOW); s.lamp(x, y + 2.5, z + .5, 'warm', .8, { body: false }); s.spot('vast', x, y, z + .4, 'Ta på västen', 1.7, { clue: true }) }
   { const { x, z } = REPORT, y = ground(x, z); s.box(x, y + .9, z, .5, .6, .4, C.red); s.bar(x, y, z, x, y + .9, z, .1, C.dark); s.post(x, z, .25, y, y + 1.5); s.sign('AVVIKELSER', x, y + 1.35, z + .21, .46, .12, 0, NOTE); s.box(x, y + 1.2, z + .205, .3, .03, .01, C.black); s.lamp(x, y + 2.3, z + .5, 'warm', .8, { body: false }); s.spot('rapport', x, y, z + .4, 'Lämna in rapporten', 1.7, { clue: true }) }
   const F = {
     // a fire extinguisher as a doorstop's work: holding up a door by itself

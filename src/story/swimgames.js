@@ -28,7 +28,7 @@ function hittegods(w) {
   const have = new Set(w.kept.have ?? []), things = LOST.map(l => ({ ...l, on: .8, s: l.id === 'anka' ? 1.4 : 2.4, off: have.has(l.id) }))
   return {
     things,
-    spots: [{ id: 'hittegods', x: 5, y: UP, z: 16.4, r: 2.2, label: 'Fråga efter hittegodset', use() {
+    spots: [{ id: 'hittegods', x: 5, y: UP, z: 16.4, r: 2.2, label: 'Fråga', use() {
       if (have.size === LOST.length) { w.say('Tack så mycket. Strax tillbaka.', 'Receptionen'); have.clear(); w.kept.have = []; for (const t of things) t.off = false; w.win() } else w.card('Hittegods', `Efterlyses: ${LOST.filter(l => !have.has(l.id)).map(l => l.where).join('. ')}. Lämnas här. Ägaren är underrättad och är du.`)
     } }],
     tick(dt, p) { for (const t of things) { t.ry = (t.ry ?? 0) + dt; if (!t.off && near(p, t.x, t.z, 1.5) && p.y < 1) { t.off = true; have.add(t.id); w.kept.have = [...have]; w.sound('golden'); w.say(`${LOST.find(l => l.id === t.id).id === 'anka' ? 'Du har en badanka.' : t.id === 'ring' ? 'En vigselring. Den passar.' : 'Ett par simglasögon. De är inställda för ditt huvud.'}`, 'Du') } } },
@@ -44,7 +44,7 @@ function kafe(w) {
   const plate = { k: 'plate', x: 33.6, y: UP + 1.08, z: 20.9, c: 0xffffff, s: 1, on: .3 }, food = { k: 'orb', x: 33.6, y: UP + 1.2, z: 20.9, c: 0xc98a4a, s: .16, on: .2 }
   return {
     things: [plate, food],
-    spots: [{ id: 'bestall', x: 33.6, y: UP, z: 19.9, r: 3, label: 'Ta din beställning', off: () => wait > 0, use() {
+    spots: [{ id: 'bestall', x: 33.6, y: UP, z: 19.9, r: 3, label: 'Hämta', off: () => wait > 0, use() {
       const [name, text, fx] = MENU[n % MENU.length]
       w.sound('dinner'); w.card(name, text); Object.assign(w.fx, fx); n++; wait = 1.6
       if (n === MENU.length) { w.say('Notan är 0,00. Du betalade i går.', 'Kafé Kallsupen'); w.win() }
@@ -75,7 +75,7 @@ function knack(w) {
   return {
     things: [lamp],
     get target() { return target },
-    spots: doors.map((q, i) => ({ id: `knack${i}`, x: q.x + q.e * .3, y: UP, z: q.z, r: 1, label: 'Öppna skåpet', use() {
+    spots: doors.map((q, i) => ({ id: `knack${i}`, x: q.x + q.e * .3, y: UP, z: q.z, r: 1, label: 'Öppna', use() {
       w.sound('locker')
       if (q !== target) { w.say('Tomt. Någon knackar på ett annat ställe.', 'Skåpet'); return }
       Object.assign(lamp, { x: q.x, z: q.z, off: false })
@@ -92,7 +92,7 @@ function memory(w) {
   const show = () => cards.forEach((c, i) => { const on = c.up || c.done; things[i].c = on ? TINT[c.v] : PALE; things[i].on = on ? 1 : .15 })
   return {
     things, cards,
-    spots: cards.map((c, i) => ({ id: `par${i}`, x: c.x + c.e * .3, y: UP, z: c.z, r: 1.05, label: 'Öppna skåpet', off: () => c.up || c.done || shut > 0, use() {
+    spots: cards.map((c, i) => ({ id: `par${i}`, x: c.x + c.e * .3, y: UP, z: c.z, r: 1.05, label: 'Öppna', off: () => c.up || c.done || shut > 0, use() {
       c.up = true; open.push(c); w.sound('locker'); w.note(c.v * 2)
       if (open.length === 2) { if (open[0].v === open[1].v) { for (const q of open) { q.done = true; q.up = false } open = []; w.sound('buy'); if (cards.every(q => q.done)) { w.say('Alla nycklar är hemma.', 'Skåpen'); w.win() } } else shut = 1.1 }
       show()
@@ -126,7 +126,7 @@ function lagom(w) {
   const RATE = [.9, 1.15, 1.4], heat = () => 37 + 25 * sin(t), orb = { k: 'orb', x: -37.9, y: UP + 2.45, z: .9, c: BLUE, s: .18, on: .8 }
   return {
     things: [orb], heat,
-    spots: [{ id: 'lagom', x: -37.9, y: UP, z: 1.2, r: 1.4, label: 'Stanna temperaturen', use() {
+    spots: [{ id: 'lagom', x: -37.9, y: UP, z: 1.2, r: 1.4, label: 'Stanna', use() {
       const h = Math.round(heat())
       if (abs(heat() - 37) < 5) { n++; w.sound('buy'); if (n === 3) { w.say('Trettiosju. Du känner inte längre var du slutar och vattnet börjar.', 'Du'); w.win(); n = 0 } } else { n = 0; w.sound('shower'); w.say(h > 37 ? `${h} grader. Aj.` : `${h} grader. Huj.`, 'Du') }
     } }],
@@ -144,7 +144,7 @@ const bastu = w => {
   return {
     things: [],
     used(s) { if (s.kind !== 'loyly' || hot > 0) return; hot = 1; const [q, a, does, then] = ASKED[n]; w.ask(q, a, i => { does(w, i); hot = 0; n = (n + 1) % ASKED.length; w.say(then, 'Bastun'); if (!n) w.win() }, () => { hot = 0 }) },
-    status: () => n ? `${n} av 3 frågor` : 'Kasta bad',
+    status: () => n ? `${n} av 3 frågor` : 'Basta',
   }
 }
 function still(w) {
@@ -159,7 +159,7 @@ function still(w) {
       if (n < 3 && t > (n + 1) * 7) w.say(GONE[n++], 'Laven')
       if (t > 26) { w.say('Sist kvar. Det var aldrig någon annan här.', 'Laven'); w.win(); t = n = 0 }
     },
-    status: () => t ? `${Math.round(85 + t)}° · sitt stilla` : 'Sätt dig på laven',
+    status: () => t ? `${Math.round(85 + t)}° · sitt stilla` : 'Sätt dig',
   }
 }
 function flytt(w) {
@@ -187,7 +187,7 @@ function andas(w) {
       const was = floor(t / 7); t += dt; w.fx.mist = .35 - .35 * cos(t / 7 * PI * 2)
       if (floor(t / 7) > was) { if (good > 5.2) { n++; if (n === 4) { w.say('Nu andas rummet själv.', 'Ångan'); w.win(); n = 0 } } else w.say('I otakt. Följ ångan.', 'Ångan'); good = 0 }
     },
-    status: () => t ? `${n} av 4 · ${t % 7 < 3.5 ? 'Andas in: håll mellanslag' : 'Andas ut: släpp'}` : 'Sätt dig i ångan',
+    status: () => t ? `${n} av 4 · ${t % 7 < 3.5 ? 'Andas in: håll mellanslag' : 'Andas ut: släpp'}` : 'Sätt dig',
   }
 }
 
@@ -198,7 +198,7 @@ function kapp(w) {
   const you = { k: 'swimmer', x: -2, y: -.16, z: LANE_Z + 2.6, c: 0xffffff, s: 1, on: .1, ry: PI / 2, off: true }, best = () => w.kept.best ?? 19
   return {
     things: [you, { k: 'orb', x: -4.5, y: 1, z: LANE_Z, c: GOLD, s: .14, on: 1 }],
-    spots: [{ id: 'pall', x: -5.3, y: 0, z: LANE_Z, r: 1.5, label: 'Tävla mot dig själv', off: () => phase !== 'wait', use() { phase = 'ready'; t = 0; beep = 0; you.off = false; you.x = -2; w.say('På era platser. Bana fyra: du. Bana fem: också du.') } }],
+    spots: [{ id: 'pall', x: -5.3, y: 0, z: LANE_Z, r: 1.5, label: 'Tävla', off: () => phase !== 'wait', use() { phase = 'ready'; t = 0; beep = 0; you.off = false; you.x = -2; w.say('På era platser. Bana fyra: du. Bana fem: också du.') } }],
     tick(dt, p) {
       if (phase === 'wait') return
       t += dt
@@ -335,7 +335,7 @@ function fyren(w) {
   next()
   return {
     things: [lamp, here], get want() { return want }, get phase() { return phase },
-    spots: [{ id: 'blinka', x: 71.4, y: 5.6, z: -29, r: 3.6, label: 'Blinka med lampan', off: () => phase !== 'answer', use() { mine++; idle = 0; flash = .3; w.sound('key') } }],
+    spots: [{ id: 'blinka', x: 71.4, y: 5.6, z: -29, r: 3.6, label: 'Blinka', off: () => phase !== 'answer', use() { mine++; idle = 0; flash = .3; w.sound('key') } }],
     tick(dt) {
       w.fx.night = .8; flash = max(0, flash - dt); here.on = flash > 0 ? 1 : .1
       if (phase === 'show') { gap -= dt; lamp.on = gap > 0 && gap < .32 && sent <= want ? 1 : 0; lamp.off = !lamp.on; if (gap <= 0) { gap = .8; if (++sent > want) { phase = 'answer'; lamp.on = 0; lamp.off = true } } } else { idle += dt; if (mine && idle > 1.5) { if (mine === want) { n++; if (n === 3) { w.say('Någon i Borgå blinkar tillbaka: god morgon.', 'Du'); w.win(); n = 0 } else w.sound('buy') } else w.say(`Det var ${want}. Inte ${mine}.`, 'Du'); next() } }
@@ -384,7 +384,7 @@ function lyktor(w) {
   show()
   return {
     things, lit: () => on,
-    spots: FLAMES.map(([x, z], i) => ({ id: `lykta${i}`, x, y: 0, z, r: 1.7, label: 'Rör vid lyktan', use() { press(i); w.note(i); show(); if (on.every(Boolean)) { w.say('Alla fem. Servrarna i väggen drar en suck av lättnad.', 'Värmegrottan'); w.win() } } })),
+    spots: FLAMES.map(([x, z], i) => ({ id: `lykta${i}`, x, y: 0, z, r: 1.7, label: 'Rör', use() { press(i); w.note(i); show(); if (on.every(Boolean)) { w.say('Alla fem. Servrarna i väggen drar en suck av lättnad.', 'Värmegrottan'); w.win() } } })),
     status: () => `${on.filter(Boolean).length} av 5 lyktor brinner · Varje lykta ändrar sina grannar`,
   }
 }
@@ -407,7 +407,7 @@ function litet(w) {
   const door = { k: 'door', x: 2.75, y: 2, z: 26.8, c: 0xf28a3c, s: .3, on: .3, ry: PI }, kids = [[-2.4, 23.35], [3.4, 23.3], [8.8, 24.6]].map(([x, z], i) => ({ k: 'duck', x, y: 2, z, c: 0xffd23a, s: .32, on: .3, ry: i }))
   return {
     things: [door, ...kids], get size() { return size },
-    spots: [{ id: 'dorr', x: 2.75, y: 2, z: 26.3, r: 1.3, label: 'Knacka på den lilla dörren', off: () => size > .45, use() { if (n < 3) w.say('Är alla ungarna med?', 'Bakom dörren'); else { w.say('Kom in. Vi har väntat med frukosten.', 'Bakom dörren'); w.win(); n = 0; for (const k of kids) k.off = false } } }],
+    spots: [{ id: 'dorr', x: 2.75, y: 2, z: 26.3, r: 1.3, label: 'Knacka', off: () => size > .45, use() { if (n < 3) w.say('Är alla ungarna med?', 'Bakom dörren'); else { w.say('Kom in. Vi har väntat med frukosten.', 'Bakom dörren'); w.win(); n = 0; for (const k of kids) k.off = false } } }],
     tick(dt, p) {
       const on = p.z > 19 && p.z < 23.05 ? p.x < .4 ? 'v' : p.x > 5.1 ? 'h' : null : null
       if (on !== side) { from = size; side = on; if (on) this.low = p.y < 1 }

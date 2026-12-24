@@ -1,4 +1,4 @@
-/* The colours of the pause menu and of the hint boxes, for index.html and map.html both. */
+/* The colours of the pause menu and of the notices over the view, for index.html and map.html both. */
 /* A real editor theme for each place, its colours as published (data-theme: places.js's ids; gruvbox where there is none),
    but the ground: black, only just tinted, or light, never between; the brighter the place, the denser. The words are the same in all of them
    (the light one: gruvbox's own light colours): a theme changes the icons, the highlights and the volume. text, sub, soft: words;
@@ -6,7 +6,7 @@
    map, diary, opts: the menu's choices; quality to stress: a row of buttons each in the settings and developer mode's tools, no two alike;
    vol0 to vol4: the volume's bars from the quietest to the loudest
    (done: the theme's green, over what is done in the journal; Rosé Pine has none, so one as soft as its other colours).
-   the hint boxes over the view take the same colours, from the same place: .hud in index.html, .placehud in map.html.
+   the notices over the view take their one colour from it, from the same place: .hud in index.html, .placehud in map.html (below).
    tests/storythemes.test.js: every one can be read, and tells its settings apart */
 #pause,.hud,.placehud,.artcat,.askbox{--text:#f9f5e6;--sub:#d5c4a1;--soft:#d6d1c5;--wash:#ebdbb2;--panel:#13100ec9;--side:#0003;--base:#171411;--on:#171411;--map:#b8bb26;--diary:#d3869b;--opts:#fe8019;--grafik:#8ec07c;--quality:#b8bb26;--dynamic:#83a598;--fps:#fabd2f;--engine:#d3869b;--camera:#8ec07c;--dev:#fe8019;--debug:#fb4934;--stress:#d79921;--vol0:#8ec07c;--vol1:#b8bb26;--vol2:#fabd2f;--vol3:#fe8019;--vol4:#fb4934;--sound:#f4a47d;--danger:#fb4934;--warn:#ffa595;--done:#b8bb26;}
 /* Everforest (github.com/sainnhe/everforest): out on the map: spruce, stubble fields and birches in autumn */
@@ -19,3 +19,7 @@
 :is(#pause,.hud,.placehud)[data-theme=emsalo]{--wash:#e0def4;--panel:#120f18e3;--side:#0003;--base:#120f18;--map:#f6c177;--diary:#c4a7e7;--opts:#eb6f92;--quality:#f6c177;--dynamic:#9ccfd8;--fps:#ea9a97;--engine:#c4a7e7;--camera:#3e8fb0;--dev:#eb6f92;--debug:#ea9d34;--stress:#907aa9;--vol0:#3e8fb0;--vol1:#c4a7e7;--vol2:#eb6f92;--vol3:#ea9a97;--vol4:#f6c177;--danger:#eb6f92;--done:#a3cd98;}
 /* Nord (github.com/nordtheme/nord): the data center: cold halls, green lamps, yellow signs */
 :is(#pause,.hud,.placehud)[data-theme=datacenter]{--wash:#d8dee9;--panel:#0c0e12eb;--side:#0003;--base:#0c0e12;--map:#88c0d0;--diary:#b48ead;--opts:#a3be8c;--quality:#a3be8c;--dynamic:#88c0d0;--fps:#ebcb8b;--engine:#b48ead;--camera:#d08770;--dev:#5e81ac;--debug:#bf616a;--stress:#81a1c1;--vol0:#5e81ac;--vol1:#88c0d0;--vol2:#a3be8c;--vol3:#ebcb8b;--vol4:#d08770;--danger:#bf616a;--done:#a3be8c;}
+/* The notices over the view: only words, with no box. White in every place, light theme or not, with a shadow that holds on
+   snow and on night alike; tint: the place's own colour, light enough to be read the same way; ring: round a key */
+.hud,.placehud{--say:#fff;--say-soft:#e9ede8;--tint:color-mix(in srgb,var(--quality) 55%,#fff);--shade:0 0 2px rgb(0 0 0 / .9),0 1px 3px rgb(0 0 0 / .85),0 0 16px rgb(0 0 0 / .7);--ring:0 0 8px rgb(0 0 0 / .5),inset 0 0 0 20px rgb(0 0 0 / .28)}
+:is(.hud,.placehud) kbd{display:inline-grid;place-items:center;flex:none;min-width:20px;height:20px;padding:0;border:1.25px solid;border-radius:50%;background:none;color:var(--say);font:600 10.5px/1 Rubik,sans-serif;text-shadow:var(--shade);box-shadow:var(--ring)}

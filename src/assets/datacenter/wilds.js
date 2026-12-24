@@ -58,7 +58,7 @@ export function falt(K, r, doors) {
   cells(r, (x, z, i, j) => { if ((i + j) % 2 === 0) K.lamp(x, 11, z, 0xffe2b0, 30, 17); if ((i * 5 + j * 3) % 7 === 0) K.lamp(x, 1.9, z, 0xffd873, 1.8, 6) })
   // what stands in it: somebody made of a coat and a computer, a harvester that has stopped, a barn door with nothing behind
   for (const [n, i, j] of [[0, 8, 9], [1, 13, 4], [2, 4, 14]]) { const x = x0 + (i + .5) * p, z = z0 + (j + .5) * p + .9; K.at(x, 0, z, 0, () => { const o = { group: `krake${n}`, solid: false }; K.put('scarecrow', 0, 0, 0, o) }); r.crows = [...r.crows ?? [], K.world(x, 0, z)] ; K.wall(x - .15, x + .15, z - .15, z + .15, 0, 2, false) }
-  K.spot('krake', x0 + 8.5 * p, 0, z0 + 9.5 * p, 1.9, 'Känn i rockens ficka', { title: 'Fågelskrämman', text: 'Ett presskort från Gupibladet. Bilden är bortklippt. Den vänder sig bara när du inte tittar.' })
+  K.spot('krake', x0 + 8.5 * p, 0, z0 + 9.5 * p, 1.9, 'Känn i fickan', { title: 'Fågelskrämman', text: 'Ett presskort från Gupibladet. Bilden är bortklippt. Den vänder sig bara när du inte tittar.' })
 }
 export function fieldModels(K) {
   K.model('scarecrow', k => { k.box(0, 0, 0, .09, 2.1, .09, [0x6a4a30, 'boards']).box(0, 1.5, 0, 1.7, .08, .08, [0x6a4a30, 'boards']); k.box(0, .75, .02, .5, .85, .24, [0xc9b27a, 'velvet']).box(.52, 1.36, .02, .6, .2, .18, [0xc9b27a, 'velvet']).box(-.52, 1.36, .02, .6, .2, .18, [0xc9b27a, 'velvet']).box(0, 1.75, .04, .44, .36, .36, [0xcfc8b0, 'plain']).card(0, 1.93, .223, .36, .28, 0, 'gem', { glow: .8 }); k.lathe(0, 2.1, .04, [[.36, 0], [.34, .02], [.17, .04], [.14, .2], [0, .23]], [0x4a3a28, 'velvet'], 12); for (const s of [-1, 1]) for (let i = 0; i < 5; i++) k.sag([s * .8, 1.45, .02], [s * (.9 + i * .03), 1.1 - i * .04, .1 * i - .2], .05, .01, [CABLES[i], 'cable'], 4, 4) })
@@ -79,7 +79,7 @@ export function sjo(K, r, doors) {
   for (const [x, z] of [[-7, -30], [10, -44], [2, -60], [-6, -78], [22, -64], [-20, -47]]) { K.lamp(x, 7.6, z, 0xbfeaff, 26, 14); K.shaft(x, 9, z, 0, -9.3, 0, .2, 2.4, 0xbfeaff, .16); K.cyl(x, 8.6, z, .3, .4, DARK, { n: 12 }).cyl(x, 8.58, z, .25, .02, G(0xe6f8ff, 1), { n: 12 }) }
   // a rowing boat with a machine for its passenger
   K.at(-19, -.42, -24.4, { ry: .7, rz: .03 }, () => { for (const s of [-1, 1]) K.tube([[-1.6, .42, 0], [-.8, .34, s * .55], [.5, .32, s * .62], [1.5, .4, s * .3]], .05, [0x8a3a2a, 'boards'], 6); K.lathe(0, 0, 0, [[.3, 0], [.6, .16], [.68, .36]], [0x7a5030, 'boards'], 12).box(0, .3, 0, .3, .04, 1.2, [0x9a7048, 'boards']).box(.1, .34, 0, .5, .62, .4, BLACK).card(.1, .66, .205, .44, .3, 0, 'code', { glow: .9 }) })
-  K.spot('vatten', 0, 0, -47, 1.8, 'Titta ner i vattnet', { title: 'Kylsjön', text: 'Vattnet är alldeles stilla. Droppar lossnar från ytan och faller uppåt. Din spegelbild är lite sen.' })
+  K.spot('vatten', 0, 0, -47, 1.8, 'Titta ner', { title: 'Kylsjön', text: 'Vattnet är alldeles stilla. Droppar lossnar från ytan och faller uppåt. Din spegelbild är lite sen.' })
 }
 export function lakeModels(K) { K.model('float', k => { k.box(0, -.16, 0, 1.2, .16, 1.2, [0x596268, 'steel']).box(0, 0, 0, 1.2, .02, 1.2, [0xdbe0e2, 'raised']); for (const s of [-1, 1]) k.box(s * .45, -.3, 0, .2, .15, 1.1, BLACK) }) }
 
@@ -91,7 +91,7 @@ export function ror(K, r, doors) {
   layMaze(K, r, (k, n, p) => { let y = .1; const e = p / 2 + .32; for (let i = 0; y < 3.7; i++) { const R = [.38, .26, .44, .2][Math.floor(rnd() * 4)], c = C[Math.floor(rnd() * 6)]; k.at(0, y + R, (rnd() - .5) * .16, { rz: Math.PI / 2 }, () => { k.cyl(0, -e, 0, R, e * 2, c, { n: 14, caps: true }); for (const s of [-.9, .1, 1.05]) if (rnd() < .6) k.cyl(0, s, 0, R + .05, .09, DARK, { n: 14 }) }); if (rnd() < .13) { const x = rnd() * 2 - 1; k.at(x, y + R, R + .2, 0, () => { k.tube(Array.from({ length: 13 }, (_, i) => [Math.cos(i / 12 * TAU) * .2, Math.sin(i / 12 * TAU) * .2, 0]), .025, [0xc13030, 'plain'], 6).box(0, -.02, -.1, .04, .04, .24, STEEL).box(0, -.2, 0, .03, .4, .02, [0xc13030, 'plain']).box(0, -.015, 0, .4, .03, .02, [0xc13030, 'plain']) }) } y += R * 2 + .04 } k.wall(-e, e, -.45, .45, 0, 4); k.blob(0, 0, 0, p + .8, 1.5, .6) })
   cells(r, (x, z, i, j) => { const hot = Math.sin(i * .5) + Math.cos(j * .45) > .4; if ((i + j) % 2 === 0) { K.box(x, 4.5, z, .3, .16, .3, DARK).box(x, 4.47, z, .22, .03, .22, G(hot ? 0xffa050 : 0x9fdcff, 1)); K.lamp(x, 4.1, z, hot ? 0xff8a3c : 0x86d0ff, 6.4, 7.5); K.halo(x, 4.4, z, 1.5, hot ? 0xff8a3c : 0x86d0ff, .3); K.shaft(x, 4.4, z, 0, -4.2, 0, .16, 1.1, hot ? 0xff9a50 : 0x9fdcff, .1) } if ((i * 3 + j * 7) % 13 === 0) K.shaft(x + .8, .1, z, 0, 3, 0, .06, .5, 0xffffff, .22) })
   for (let i = 0; i < 15; i += 2) K.tube([[r.box[0], 4.75, r.box[2] + i * 3 + 1], [r.box[1], 4.75, r.box[2] + i * 3 + 1]], .12, [[0xb8342a, 0x3a6ea5, 0xd9b84a][i % 3], 'plain'], 8)
-  K.spot('puls', 58.5, 0, -60.5, 1.7, 'Lägg handen på röret', { title: 'Röret', text: 'Det är varmt och slår långsamt. Efter en stund märker du att det slår i takt med dig. Sedan att du slår i takt med det.' })
+  K.spot('puls', 58.5, 0, -60.5, 1.7, 'Känn', { title: 'Röret', text: 'Det är varmt och slår långsamt. Efter en stund märker du att det slår i takt med dig. Sedan att du slår i takt med det.' })
 }
 export function kulvert(K, r, doors) {
   const rnd = dice(59)
@@ -99,7 +99,7 @@ export function kulvert(K, r, doors) {
   layMaze(K, r, (k, n, p) => { k.box(0, 0, 0, p + .5, 3, .5, [n % 3 ? 0x6d7068 : 0x5c6660, 'concrete']); k.wall(-p / 2 - .25, p / 2 + .25, -.25, .25, 0, 3); for (const s of [-1, 1]) { for (const y of [1.2, 1.7, 2.2]) if (rnd() < .75) { k.box(0, y, s * .36, p, .02, .24, DARK); for (let i = 0; i < 4; i++) k.tube([[-p / 2, y + .04, s * (.28 + i * .05)], [0, y + .05, s * (.28 + i * .05)], [p / 2, y + .04, s * (.28 + i * .05)]], .02, [CABLES[(i + n) % 7], 'cable'], 4) } if (rnd() < .4) for (let i = 0; i < 3; i++) { const x = (rnd() - .5) * p * .7; k.tube([[x, 2.98, s * .29], [x + .02, 1.5 + rnd(), s * .3], [x + .1, .03, s * .34], [x + .5, .02, s * .5]], .018, [CABLES[(i + n) % 7], 'cable'], 4) } } })
   K.glass(() => K.quad([[r.box[0], .07, r.box[3]], [r.box[1], .07, r.box[3]], [r.box[1], .07, r.box[2]], [r.box[0], .07, r.box[2]]], [0, 1, 0], paint(0x24453f, 'plain', { rough: .02, glow: .02 })))
   cells(r, (x, z, i, j) => { if ((i * 2 + j) % 5 === 0) { K.box(x, 2.9, z, .24, .1, .24, DARK).ball(x, 2.84, z, .08, G(0xff3a22, 1, (i + j) % 4 ? 0 : 60), 6); K.lamp(x, 2.5, z, 0xff4a2c, 5, 7.5); K.halo(x, 2.8, z, 1.6, 0xff4a2c, .4) } else if ((i + j * 3) % 7 === 0) { K.lamp(x, .5, z, 0x3cffb0, 1.6, 5); K.box(x + .9, .1, z + .9, .14, .05, .14, G(0x3cffb0, .9)) } })
-  K.spot('kulvert', -49.5, 0, -48.5, 1.6, 'Lys på väggen', { title: 'Kulverten', text: 'Någon har ritat en pil med krita. Och en till. Det är din handstil, och alla pilar pekar på varandra.' })
+  K.spot('kulvert', -49.5, 0, -48.5, 1.6, 'Lys', { title: 'Kulverten', text: 'Någon har ritat en pil med krita. Och en till. Det är din handstil, och alla pilar pekar på varandra.' })
 }
 
 // it is as long as it looks, but not as big: everything in it gets smaller on the way

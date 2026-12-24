@@ -5,14 +5,16 @@
 //   oriented boxes ({ x, z, w, d, a }: w along the box's own x, d along its z, turned a about y as three.js turns an
 //   object) and circles ({ x, z, r }), in a grid. push(x, z, r, out) slides a circle out of them; hit(x, z, r). One with a
 //   top is only as high as that: push with a feet height passes over it, over(x, z, ...) is the top one stands on.
-// - createSurface({ ground, roads }): the height underfoot: the ground, or a road's surface on it, a bridge's deck over
-//   the water or another road (the highest one no higher than the one asking can step up to, so a car under a bridge
+// - createSurface({ ground, roads, shapes }): the height underfoot: the ground, or a road's or a junction's surface on it,
+//   a bridge's deck over the water or another road (the highest one no higher than the one asking can step up to, so a car under a bridge
 //   stays under it).
-// - walkStep(me, input, dt, env), driveStep(car, input, dt, env): one frame of each, kept out of the solids, the deep
-//   water, off slopes too steep to climb and drops too deep to step down, and on the board (env: walkEnv's shape).
+// - walkStep(me, input, dt, env), driveStep(car, input, dt, env): one frame of each, kept out of the solids, off slopes
+//   too steep to climb and drops too deep to step down, and on the board (env: walkEnv's shape). The walker stays out of
+//   deep water; the car goes in, though not off a bridge or on to ice, and there sink.js has it.
 // - chaseStep(cam, car, dt, env): the follow camera close behind the car, pulled in front of a wall or a hill between.
 import { finish } from './slices.js'
 import { LEGS, createLegs, legsStep, legsFloor, legsPace } from './legs.js'
+import { nodeTriangles } from './roadgeom.js'
 import { M5, SUPRA, drivetrain, pull, createBox, boxStep, cancelCruise, cruisePedal } from './m5drive.js'
 
 // The walker: eye height, body radius, speeds (units a second; a unit is about 1.35 m of the models), the steepest
@@ -48,10 +50,11 @@ export const carSpec = car => CAR_SPECS[typeof car === 'string' ? car : car?.kin
 // whatever the speed or the frame rate. Its height rides on a softer spring of its own (ride, rad/s) over the car's,
 // following how fast the car climbs eased at rise (1/s): steady up a grade, it rounds off the jolts the car takes where
 // the road's line has corners.
-export const CHASE = { back: 6.2, far: .2, up: 2.4, look: 1.3, ahead: 2.5, turn: 5, out: 1.5, clear: .45, r: .3, rise: 12, ride: 8 }
+// (low: its height over a car on the bottom, so that it goes under with it)
+export const CHASE = { back: 6.2, far: .2, up: 2.4, low: 1.3, look: 1.3, ahead: 2.5, turn: 5, out: 1.5, clear: .45, r: .3, rise: 12, ride: 8 }
 // the speed (km/h) from which it sits no further back
 const FAR_AT = 200
-// Deep water: the walker and the car go no deeper than this
+// Deep water: the walker goes no deeper than this, and a car stalls and sinks (sink.js)
 export const DEEP = .5
 
 // Collision damage and GTA/Burnout-style slow-motion crash camera tuning
@@ -224,13 +227,16 @@ export function solidGrid(list, C = 16) {
 }
 
 // ---------- the ground underfoot ----------
-// ground(x, z): the ground as drawn; roads: the streets (roadgraph.js: each { line: [[x, z] with .y and maybe .w], w }).
+const CUT = 2.5
+// ground(x, z): the ground as drawn; roads: the streets (roadgraph.js: each { line: [[x, z] with .y and maybe .w], w });
+// shapes: the junctions' (roadgeom.js nodeShape, L.net.shapes), whose asphalt reaches out past the roads' own widths round
+// its corners: without it there was a hole down to the ground there in a junction on a bridge, which stopped the car.
 // at(x, z, top): the highest of the ground and the road surfaces there that is no higher than top (the ground counts
 // whatever its height: a hill is climbed or not by the grade); deck(y, x, z): whether y is a road's deck over the ground
 export function createSurface(opts) { return finish(surfaceSteps(opts)) }
 // (the same a part at a time: slices.js)
-export function* surfaceSteps({ ground, roads = [], segments, C = 8 }) {
-  const cells = new Map(), key = (i, j) => i * 131071 + j
+export function* surfaceSteps({ ground, roads = [], segments, shapes = {}, C = 8 }) {
+  const cells = new Map(), fills = new Map(), key = (i, j) => i * 131071 + j
   let stamp = 0
   for (const r of roads) {
     const l = r.line, road = { stamp: 0, beside: 0, ends: 0 }
@@ -251,52 +257,77 @@ export function* surfaceSteps({ ground, roads = [], segments, C = 8 }) {
         }
     }
   }
+  // the junctions' asphalt: each triangle as its corner c, the two weights' slopes from there, and the heights
+  let n = 0
+  for (const sh of Object.values(shapes)) {
+    if (!sh?.fills?.length) continue
+    if (++n % 50 === 0) yield
+    const ids = Object.keys(sh.trims ?? {}), gravel = ids.length > 0 && ids.every(id => segments?.[id]?.type === 'grus')
+    for (const [a, b, c] of nodeTriangles(sh)) {
+      const den = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1])
+      if (Math.abs(den) < 1e-9) continue
+      const t = { x: c[0], z: c[1], y: c[2], ux: (b[1] - c[1]) / den, uz: (c[0] - b[0]) / den, vx: (c[1] - a[1]) / den, vz: (a[0] - c[0]) / den, ya: a[2] - c[2], yb: b[2] - c[2], gravel }
+      for (let ci = Math.floor(Math.min(a[0], b[0], c[0]) / C); ci <= Math.floor(Math.max(a[0], b[0], c[0]) / C); ci++)
+        for (let cj = Math.floor(Math.min(a[1], b[1], c[1]) / C); cj <= Math.floor(Math.max(a[1], b[1], c[1]) / C); cj++) {
+          const k = key(ci, cj), cell = fills.get(k)
+          if (cell) cell.push(t); else fills.set(k, [t])
+        }
+    }
+  }
   return {
     ground,
     // (each road's height there: a segment's where the point is beside it, between its ends; the rounded ends of its
     // segments only where none of them is beside the point, on the outside of a bend. With the ends always counted, the
     // segment ahead, its end higher on a climb, won wherever segments are shorter than the road is wide: the motorway's
     // surface was a staircase, a jolt every 1.5 units under a car at speed)
+    // The drawn ground is kept under the roads (roadfloor.js), so a road that lies a little under the ground, in a cutting
+    // or on a hillside, is what is underfoot there (CUT: at most this far under)
     at(x, z, top = Infinity, contact = null) {
       // A bare height field (no road network) is a uniform test track.
-      if (contact) contact.surface = roads.length ? 'ground' : 'asphalt'
-      let best = ground(x, z), roadY = -Infinity
-      const cell = cells.get(key(Math.floor(x / C), Math.floor(z / C)))
-      if (!cell) return best
-      const now = ++stamp
-      for (let i = 0; i < cell.length; i++) {
-        const p = cell[i], px = x - p.ax, pz = z - p.az
-        const t = p.l2 ? (px * p.dx + pz * p.dz) / p.l2 : 0
-        const u = t < 0 ? 0 : t > 1 ? 1 : t
-        const ex = px - p.dx * u, ez = pz - p.dz * u
-        if (ex * ex + ez * ez > p.hw2) continue
-        const y = p.ay + (p.by - p.ay) * u
-        if (y > top) continue
-        const r = p.road
-        if (r.stamp !== now) { r.stamp = now; r.beside = -Infinity; r.ends = -Infinity }
-        if (u === t) {
-          if (y > r.beside) { r.beside = y; r.gravel = p.gravel }
-        } else if (y > r.ends) { r.ends = y; r.endGravel = p.gravel }
+      if (contact) { contact.surface = roads.length ? 'ground' : 'asphalt'; contact.road = false }
+      const g = ground(x, z), k = key(Math.floor(x / C), Math.floor(z / C)), cell = cells.get(k), fill = fills.get(k)
+      let best = -Infinity, gravel = false
+      if (fill) for (let i = 0; i < fill.length; i++) {
+        const t = fill[i], px = x - t.x, pz = z - t.z, u = px * t.ux + pz * t.uz, v = px * t.vx + pz * t.vz
+        if (u < -1e-6 || v < -1e-6 || u + v > 1 + 1e-6) continue
+        const y = t.y + u * t.ya + v * t.yb
+        if (y <= top && y > best) { best = y; gravel = t.gravel }
       }
-      for (let i = 0; i < cell.length; i++) {
-        const r = cell[i].road
-        if (r.stamp !== now) continue
-        const y = r.beside > -Infinity ? r.beside : r.ends
-        if (contact && y >= best - .08 && y >= roadY) {
-          roadY = y
-          contact.surface = (r.beside > -Infinity ? r.gravel : r.endGravel) ? 'gravel' : 'asphalt'
+      if (cell) {
+        const now = ++stamp
+        for (let i = 0; i < cell.length; i++) {
+          const p = cell[i], px = x - p.ax, pz = z - p.az
+          const t = p.l2 ? (px * p.dx + pz * p.dz) / p.l2 : 0
+          const u = t < 0 ? 0 : t > 1 ? 1 : t
+          const ex = px - p.dx * u, ez = pz - p.dz * u
+          if (ex * ex + ez * ez > p.hw2) continue
+          const y = p.ay + (p.by - p.ay) * u
+          if (y > top) continue
+          const r = p.road
+          if (r.stamp !== now) { r.stamp = now; r.beside = -Infinity; r.ends = -Infinity }
+          if (u === t) {
+            if (y > r.beside) { r.beside = y; r.gravel = p.gravel }
+          } else if (y > r.ends) { r.ends = y; r.endGravel = p.gravel }
         }
-        if (y > best) best = y
+        for (let i = 0; i < cell.length; i++) {
+          const r = cell[i].road
+          if (r.stamp !== now) continue
+          const on = r.beside > -Infinity, y = on ? r.beside : r.ends
+          if (y > best) { best = y; gravel = on ? r.gravel : r.endGravel }
+        }
       }
+      if (best < g - CUT) return g
+      if (contact) { contact.surface = gravel ? 'gravel' : 'asphalt'; contact.road = true }
       return best
     },
     deck: (y, x, z) => y > ground(x, z) + .3,
   }
 }
 
-// env: { surface (createSurface's), solids (solidGrid's), water(x, z) (deep water there), bounds: { x0, z0, x1, z1 } }
+// env: { surface (createSurface's), solids (solidGrid's), water(x, z) (deep water there), level(x, z) (its surface,
+// or -Infinity on land), ice (true: frozen over), bounds: { x0, z0, x1, z1 } }
 // (bounds.has(x, z): any shape of ground, the main map with the E18's corridor: tripdrive.js)
-const inBounds = (b, x, z) => !b || (b.has ? b.has(x, z) : x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1)
+export const inBounds = (b, x, z) => !b || (b.has ? b.has(x, z) : x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1)
 // whether a body may stand at (x, z) at height y (deep water only under a deck)
 const dry = (env, x, z, y) => !env.water?.(x, z) || env.surface.deck(y, x, z)
 
@@ -731,7 +762,7 @@ function moveStep(car, input, dt, env) {
       const pl = Math.hypot(px, pz) || 1
       v = applyImpact(car, env, v, fx, fz, vx, vz, px / pl, pz / pl, hitCx, hitCz, hitObs)
     } else {
-      // (a slope too steep, deep water, a drop or the board's edge: it stops, turning on the spot only if that's clear)
+      // (a slope too steep, ice, a drop or the board's edge: it stops, turning on the spot only if that's clear)
       car.hit = Math.max(car.hit, Math.min(1, Math.abs(v) / 10))
       v = Math.abs(v) > 3 ? -v * C.bounce : 0
     }
@@ -746,24 +777,27 @@ function moveStep(car, input, dt, env) {
 }
 
 // whether the car with its middle at (x, z), heading (fx, fz), is in a solid or another vehicle
-const solidAt = (env, x, z, fx, fz, y = 0, C = CAR) =>
+export const solidAt = (env, x, z, fx, fz, y = 0, C = CAR) =>
   env.solids.hit(x + fx * C.axle, z + fz * C.axle, C.r * .9) ||
   env.solids.hit(x - fx * C.axle, z - fz * C.axle, C.r * .9) ||
   (!!env.vehicles && (hitVehicles(env, x + fx * C.axle, z + fz * C.axle, y, C.r * .88, false) ||
     hitVehicles(env, x - fx * C.axle, z - fz * C.axle, y, C.r * .88, false)))
 
 // whether its wheels can stand at (x, z), moved h from where they are going at speed v: no step, drop or slope too
-// steep at either axle, no deep water, and not climbing a grade too steep the way it goes
+// steep at either axle, no ice, no water off a bridge, and not climbing a grade too steep the way it goes
+const PAVED = 1, _front = {}, _back = {}
 function groundOk(car, env, x, z, fx, fz, v, h, C = CAR) {
   const ax = C.wheelbase / 2, top = car.y + C.step + C.grade * (h + ax)
-  const yf = env.surface.at(x + fx * ax, z + fz * ax, top), yb = env.surface.at(x - fx * ax, z - fz * ax, top)
+  const yf = env.surface.at(x + fx * ax, z + fz * ax, top, _front), yb = env.surface.at(x - fx * ax, z - fz * ax, top, _back)
   const y = (yf + yb) / 2
-  if (y - car.y > C.step + C.grade * h || car.y - y > C.drop + C.grade * h) return false
+  // (into deep water it may go, down off a quay too, but not over the side of a bridge)
+  const wet = !dry(env, x + fx * ax, z + fz * ax, yf) || !dry(env, x - fx * ax, z - fz * ax, yb)
+  if (wet && (env.ice || env.surface.deck(env.surface.at(car.x, car.z, car.y + C.step), car.x, car.z))) return false
+  if (y - car.y > C.step + C.grade * h || !wet && car.y - y > C.drop + C.grade * h) return false
   // (up the way it goes: the wheels ahead higher than those behind by more than the grade)
   const up = (yf - yb) / C.wheelbase * (v < 0 ? -1 : 1)
-  if (h > 0 && up > C.grade) return false
-  if (!dry(env, x + fx * ax, z + fz * ax, yf) || !dry(env, x - fx * ax, z - fz * ax, yb)) return false
-  return true
+  // (on a road it climbs a little steeper: some ramps end in a short kink up to the road they meet)
+  return !(h > 0 && up > (_front.road && _back.road ? PAVED : C.grade))
 }
 
 // The car's springs: how stiff (rad/s; critically damped, so it settles without bouncing) for its height and for its
@@ -771,12 +805,13 @@ function groundOk(car, env, x, z, fx, fz, v, h, C = CAR) {
 export const RIDE = { y: 14, tilt: 12 }
 
 // A critically damped spring at x (speed v) after a target now at to, moving at tv: dt later. Exact for any dt, so it
-// never overshoots or blows up on a long frame. Returns the new place; the new speed in _sp.v
+// never overshoots or blows up on a long frame. Returns the new place; the new speed in _sp.v, and in o[key] if given
 const _sp = { v: 0 }
-export function spring(x, v, to, tv, w, dt) {
+export function spring(x, v, to, tv, w, dt, o = null, key = '') {
   // (the error from where the target was at the frame's start, and its rate; e'' = -w² e - 2w e')
   const e0 = x - (to - tv * dt), ev0 = v - tv, c = ev0 + w * e0, k = Math.exp(-w * dt)
   _sp.v = tv + (ev0 - w * c * dt) * k
+  if (o) o[key] = _sp.v
   return to + (e0 + c * dt) * k
 }
 
@@ -872,7 +907,8 @@ export function chaseStep(cam, car, dt, env) {
   const sp = Math.min(1, Math.abs(car.v) * KMH / FAR_AT)
   const gPull = car.crashed ? 0 : clamp((car.gSmooth || 0) / CAR.grip, -.25, 1) * .32
   const dist = CHASE.back * (1 + CHASE.far * sp * sp) + gPull
-  const back = dist * Math.cos(cam.tilt), up = CHASE.up + dist * Math.sin(cam.tilt)
+  const high = car.sunk ? CHASE.up + (CHASE.low - CHASE.up) * Math.min(1, car.sunk.t / 4) : CHASE.up
+  const back = dist * Math.cos(cam.tilt), up = high + dist * Math.sin(cam.tilt)
   const px = car.x, py = cam.base + CHASE.look, pz = car.z
   _l.px = px; _l.py = py; _l.pz = pz; _l.dx = bx * back; _l.dy = up - CHASE.look; _l.dz = bz * back; _l.env = env
   // in front of a wall or a hill between it and the car: along the line from the car, stop where it would go in (the

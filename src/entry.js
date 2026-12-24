@@ -1,7 +1,7 @@
-// The loading screens on the way somewhere, after Grand Theft Auto's "entry screens": painted scenes from the game, one
-// after the other, each sliding slowly by. Shown over the map's fade (world/index.js: on
-// the way to Lovisa and back) and the game's veil (index.html: in and out of the house and the levels). The game's own start keeps its compass (loader.js). The pictures
-// are public/entry/<scene>.webp, made by scripts/entryart.js.
+// The game's loading screens, after Grand Theft Auto's "entry screens": painted scenes from the game, one after the other,
+// each sliding slowly by. The only ones there are: shown on the game's veil (index.html: from its start, in and out of the
+// house and the levels, and out on the map), over the map's fade (world/index.js: on the way to Lovisa and back) and while the
+// map loads by itself (map.html, for tools). The pictures are public/entry/<scene>.webp, made by scripts/entryart.js.
 
 // the cars one can drive, and the map in all seasons: shown on the way to anywhere
 export const ANYWHERE = [
@@ -54,8 +54,10 @@ export function showScenes(box, to, base = import.meta.env.BASE_URL) {
     const img = Object.assign(new Image(), { alt: '', src: `${base}entry/${scene}.webp` })
     try { await img.decode() } catch { return } // (a picture that doesn't come is passed over)
     if (!entry.isConnected) return
-    img.className = i % 2 ? 'back' : ''
+    img.className = i ? i % 2 ? 'back' : '' : 'first'
     img.style.setProperty('--wait', `${Math.max(0, i * EACH_MS - (performance.now() - t0))}ms`)
+    // (the ones under it let go of once it covers them: they are big, and never seen again)
+    img.addEventListener('animationend', e => { if (e.animationName === 'entryfade') while (img.previousSibling) img.previousSibling.remove() })
     entry.append(img)
     remember(scene)
   }

@@ -22,8 +22,7 @@ test.beforeEach(({ page, baseURL }) => {
 })
 test.afterEach(() => expect(failures).toEqual([]))
 
-test('the spinning needle stays pinned to the centre of the dial', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'no-preference' })
+test('painted scenes are up while the map loads, and gone after', async ({ page }) => {
   const gate = Promise.withResolvers()
   await page.route('**/map/main/meta.json', async route => {
     await gate.promise
@@ -31,25 +30,12 @@ test('the spinning needle stays pinned to the centre of the dial', async ({ page
   })
   try {
     await start(page)
-    const offsets = await page.locator('.compass').evaluate(compass => {
-      const needle = compass.querySelector('.needle')
-      const pin = needle.querySelector('circle')
-      // hold the rings and the dial flat, so only the needle turns
-      for (const part of compass.querySelectorAll('.gimbal, .dial')) part.style.animation = part.style.transform = 'none'
-      const [spin] = needle.getAnimations()
-      spin.pause()
-      const face = compass.getBoundingClientRect()
-      return [0, .25, .5, .75].map(turn => {
-        spin.currentTime = turn * spin.effect.getTiming().duration
-        const rect = pin.getBoundingClientRect()
-        return Math.hypot(rect.x + rect.width / 2 - face.x - face.width / 2,
-          rect.y + rect.height / 2 - face.y - face.height / 2)
-      })
-    })
-    expect(Math.max(...offsets)).toBeLessThan(1)
+    await expect(page.locator('#loader .entry img').first()).toBeVisible()
   } finally {
     gate.resolve()
   }
+  await ready(page)
+  await expect(page.locator('#loader .entry')).toHaveCount(0)
 })
 
 test('a map outage preserves both road plans and the panel can fund a tractor', async ({ page }) => {
@@ -106,7 +92,7 @@ test('sell a bale on the map, buy and follow a tractor, and move the camera', as
   await expect(page.locator('#follow')).toBeVisible()
   // the right button turns the view round what is followed, the left one lets go of it
   const drag = async button => {
-    const { x, y } = await page.evaluate(() => { const r = document.querySelector('#mapbox canvas:not(#loadbg)').getBoundingClientRect(); return { x: r.left + r.width * .6, y: r.top + r.height * .5 } })
+    const { x, y } = await page.evaluate(() => { const r = document.querySelector('#mapbox canvas').getBoundingClientRect(); return { x: r.left + r.width * .6, y: r.top + r.height * .5 } })
     await page.mouse.move(x, y)
     await page.mouse.down({ button })
     await page.mouse.move(x + 60, y, { steps: 5 })
@@ -209,7 +195,7 @@ test('step down into first person, walk, drive, walk and go back to the map', as
   await ready(page)
   const st = () => page.evaluate(() => window.__world.walkState())
   const walking = () => page.evaluate(() => window.__world.walking)
-  const box = await page.locator('#mapbox canvas:not(#loadbg)').boundingBox()
+  const box = await page.locator('#mapbox canvas').boundingBox()
   const mid = { x: box.x + box.width * .62, y: box.y + box.height * .55 }
   await page.mouse.move(mid.x, mid.y)
   // the wheel all the way in, and on: still the map
@@ -218,8 +204,7 @@ test('step down into first person, walk, drive, walk and go back to the map', as
   const target0 = await page.evaluate(() => { const w = window.__world, t = w.debug.controls.target.toArray(); w.enterWalk(t[0], t[2]); return t })
   expect(await walking()).toBe('walk')
   await expect(page.locator('#fpbar')).toBeVisible()
-  await expect(page.locator('#fpcar')).toHaveText(/Kör bil/)
-  await expect(page.locator('#fphint')).toBeHidden()
+  await expect(page.locator('#fpcar')).toHaveText(/Kör/)
   // (the panel is put away, and the map has the whole window)
   await expect(page.locator('#panel')).toBeHidden()
   await expect(page.locator('#showp')).toBeHidden()
@@ -252,8 +237,7 @@ test('step down into first person, walk, drive, walk and go back to the map', as
   // the button: into a car, driven on W and steered on A
   await page.locator('#fpcar').click()
   await expect.poll(walking).toBe('drive')
-  await expect(page.locator('#fpcar')).toHaveText(/Gå till fots/)
-  await expect(page.locator('#fphint')).toBeVisible()
+  await expect(page.locator('#fpcar')).toHaveText(/Kliv ur/)
   await expect(page.locator('#panel')).toBeHidden()
   expect((await st()).car.shown).toBe(true)
   const hud = page.locator('#speed')
@@ -272,15 +256,15 @@ test('step down into first person, walk, drive, walk and go back to the map', as
   await page.keyboard.down('s')
   await expect.poll(async () => (await st()).car.v, { timeout: 20000 }).toBeLessThan(0)
   await page.keyboard.up('s')
-  // the follow camera behind the car, above the ground
-  const cam = await page.evaluate(() => { const w = window.__world, c = w.debug.camera.position, s = w.walkState().car; return { d: Math.hypot(c.x - s.x, c.z - s.z), up: c.y - w.L.height(c.x, c.z) } })
-  expect(cam.d).toBeLessThan(12)
-  expect(cam.up).toBeGreaterThan(.3)
-  await page.keyboard.press('c')
-  await expect.poll(async () => (await st()).cockpit).toBe(true)
+  // one gets in to the driver's view; C to the follow camera behind the car, above the ground
+  expect((await st()).cockpit).toBe(true)
   await expect.poll(() => page.evaluate(() => window.__world.debug.camera.near)).toBeLessThan(.1)
   await page.keyboard.press('c')
   await expect.poll(async () => (await st()).cockpit).toBe(false)
+  await page.waitForTimeout(300)
+  const cam = await page.evaluate(() => { const w = window.__world, c = w.debug.camera.position, s = w.walkState().car; return { d: Math.hypot(c.x - s.x, c.z - s.z), up: c.y - w.L.height(c.x, c.z) } })
+  expect(cam.d).toBeLessThan(12)
+  expect(cam.up).toBeGreaterThan(.3)
   await page.keyboard.press('c')
   await expect.poll(async () => (await st()).cockpit).toBe(true)
   // F gets out again, by the car, which stays parked

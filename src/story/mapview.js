@@ -1,5 +1,5 @@
 // The map on the player's computer: the board from above, drawn on a canvas only when something has changed. What isn't
-// found yet is black, but for the missions' dots (regions.js). Drag, wheel, pinch, the arrows and + and - move it (mapcam.js).
+// open yet is black, but for the missions' dots (regions.js). Drag, wheel, pinch, the arrows and + and - move it (mapcam.js).
 import { homeLocalToWorld } from '../world/playerhome.js'
 import { createMapCam } from './mapcam.js'
 import { RECT, darkness, explored } from './regions.js'
@@ -37,14 +37,13 @@ export function createMapView(box, { pins, onPin, open, you = () => null, onYou,
       dirty = true; wake()
     })().catch(err => { loading = null; console.error(err); say.textContent = 'Kartan kunde inte laddas.' })
   }
-  // what isn't found, a pixel for each square of it: stretched over the map
+  // what isn't open, a pixel for each square of it: stretched over the map
   function shade() {
     const now = open().join()
     if (now === dimOf) return
     dimOf = now
     const dark = darkness(open())
     dim = dark && document.createElement('canvas')
-    box.classList.toggle('whole', !dark)
     if (!dark) return
     dim.width = dark.w; dim.height = dark.h
     const g = dim.getContext('2d'), im = g.createImageData(dark.w, dark.h)
@@ -137,11 +136,10 @@ export function createMapView(box, { pins, onPin, open, you = () => null, onYou,
   }).observe(box)
 
   return {
-    cam, zoom,
+    cam,
     show(on) { shown = on; if (on) { load(); if (land) shade(); setPins(); dirty = true; touch() } },
     refresh() { if (land) shade(); setPins() },
     look(x, z, s) { cam.look(x, z, s, reduce); dirty = true; touch() },
-    home() { cam.look(HOME[0], HOME[1], 1.6, reduce); dirty = true; touch() },
     get drawn() { return !!img },
   }
 }

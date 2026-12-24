@@ -1,5 +1,6 @@
-// Both cruising boats face +x. Follow the same outline up from the keel so the painted
-// bands wrap around the bow and transom without overlapping the hull.
+// What the boats' hulls are built with. All face +x. hull() is the yacht's (sailboat.js): it follows one outline up from the
+// keel, so that the painted bands wrap round the bow and transom without overlapping. shell(), deck() and block() shape
+// finer ones from their own lines: the motor boat's (motorboat.js) and Lovisa's cargo ship's (assets/lovisa/ship.js).
 import * as THREE from 'three/webgpu'
 import { part, box, cyl } from '../../world/kit.js'
 
@@ -15,6 +16,52 @@ export function rod(a, b, radius, color) {
   const geo = cyl(radius, radius, delta.length(), 5)
   geo.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), delta.normalize()))
   return part(geo, color, start)
+}
+
+// The faces of a grid of points (rows of as many each), smooth within it, its edges sharp; flip turns them the other way.
+// (Where two of its points are one, as at a stem, only the half of the face that is there.)
+export function sheet(rows, color, flip = false) {
+  const n = rows[0].length, all = rows.flat(), geo = new THREE.BufferGeometry(), index = []
+  const same = (i, j) => all[i].every((v, k) => Math.abs(v - all[j][k]) < 1e-6), tri = (i, j, k) => { if (!same(i, j) && !same(j, k) && !same(i, k)) index.push(...(flip ? [i, k, j] : [i, j, k])) }
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(all.flat(), 3))
+  for (let j = 0; j + 1 < rows.length; j++) for (let i = 0; i + 1 < n; i++) {
+    const a = j * n + i, b = a + 1, c = b + n, d = a + n
+    tri(a, b, c); tri(a, c, d)
+  }
+  geo.setIndex(index)
+  geo.computeVertexNormals()
+  return part(geo, color)
+}
+const port = row => row.map(([x, y, z]) => [x, y, -z])
+
+// A hull from its starboard lines, lowest first, each as many points [x, y, z] from the stern to the stem: a band of
+// colors[i] between line i and the next, on both sides and across the transom.
+export function shell(lines, colors) {
+  return colors.flatMap((color, i) => {
+    const a = lines[i], b = lines[i + 1]
+    return [sheet([a, b], color), sheet([port(a), port(b)], color, true), sheet([[port(a)[0], a[0]], [port(b)[0], b[0]]], color)]
+  })
+}
+
+// What closes a line across the hull, facing up: a deck (or facing down, a bottom: under). from, to: the points it covers.
+export function deck(line, color, { from = 0, to = line.length - 1, under = false } = {}) {
+  const l = line.slice(from, to + 1)
+  return sheet([l, port(l)], color, under)
+}
+
+// A solid from its side view, points [x, y] against the clock seen from starboard, half(x, y) wide to either side: a
+// cabin whose walls lean in, a cowling, a wedge.
+export function block(profile, half, color) {
+  const w = typeof half === 'number' ? () => half : half, side = profile.map(([x, y]) => [x, y, w(x, y)]), faces = []
+  for (let i = 1; i + 1 < side.length; i++) {
+    faces.push(...side[0], ...side[i], ...side[i + 1])
+    faces.push(...port([side[0], side[i + 1], side[i]]).flat())
+  }
+  side.forEach((a, i) => {
+    const b = side[(i + 1) % side.length], [A, B] = port([a, b])
+    faces.push(...a, ...A, ...B, ...a, ...B, ...b)
+  })
+  return panels(faces, color)
 }
 
 export function hull(stern, bow, paint, trim) {
