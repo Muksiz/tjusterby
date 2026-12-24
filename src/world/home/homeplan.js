@@ -3,7 +3,7 @@
 // (multi-person backyard porch swing, sunlit indoor hammock, sauna stove löyly, doors, blinds, art catalogue, the
 // jacuzzi, what one sits and lies on), and the dog’s yard and indoor routines.
 // No DOM, no three.js — directly unit-testable.
-import { LEGS, createLegs, legsStep, legsFloor, legsPace } from '../legs.js'
+import { HIGH_LEGS, createLegs, legsStep, legsFloor, legsPace } from '../legs.js'
 import { DAY_T, EVENING_T, MORNING_T, NIGHT_T } from '../daytime.js'
 import { solidGrid } from '../walk.js'
 import { CARS, HOME_LAYOUT } from './homelayout.js'
@@ -26,7 +26,7 @@ export const HOME_SPAWN = { x: -1.5, z: 4.35, y: 0.22, yaw: -0.18, pitch: -0.05 
 export const HOME_WALKER = { eye: 1.62, r: 0.26, speed: 3.4, run: 5.8 }
 // The jump at home: up on a table, a sofa or the car's bonnet, while the worktop and the greenhouse's boxes take a
 // crouch in the air as well
-const HOME_LEGS = { ...LEGS, jump: 3.8 }
+const HOME_LEGS = HIGH_LEGS
 
 // Interactive hotspots inside the house & backyard. aim: only when looked at (doors, blinds and the like, which stand
 // close to other things); loft: up there; x0, x1, z0, z1: it is as long as that; in: the room one has to be in, or it is

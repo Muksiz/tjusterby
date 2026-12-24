@@ -87,7 +87,7 @@ export function createSideWorld(K, hooks) {
   const slide = createSlide((what, t, hits) => {
     if (what === 'small') { sound('bump', 1); sound('dong', 180, .5) } else if (what === 'forbi') sound('whoosh', clamp(slide.v / 14, .2, 1)); else {
       const best = !K.slide || t < K.slide; if (best) K.slide = Math.round(t * 10) / 10; if (!hits && t < 45) K.clean = true; kept(); hooks.dust('#e6cf2a', 1500); sound('thud'); sound(hits ? 'chime' : 'win')
-      Object.assign(me, { x: HEAP.x - HEAP.r * .82, z: HEAP.z, y: y0(HEAP.x - HEAP.r, HEAP.z), pitch: 0, smooth: 0 }); me.yaw = PI / 2; say('Du', `${clock(t)}, ${hits ? `${hits} ${hits === 1 ? 'ventil' : 'ventiler'} i baken` : t < 45 ? 'inte en enda ventil' : 'hängande på sidan hela vägen'}. Svavel i skorna.`, 7); points.off()
+      Object.assign(me, { x: HEAP.x - HEAP.r * 1.08, z: HEAP.z, y: y0(HEAP.x - HEAP.r, HEAP.z), pitch: 0, smooth: 0 }); me.yaw = PI / 2; say('Du', `${clock(t)}, ${hits ? `${hits} ${hits === 1 ? 'ventil' : 'ventiler'} i baken` : t < 45 ? 'inte en enda ventil' : 'hängande på sidan hela vägen'}. Svavel i skorna.`, 7); points.off()
     }
   })
 

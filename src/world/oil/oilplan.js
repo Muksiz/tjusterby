@@ -74,11 +74,13 @@ function racks(site, doors) {
         if (!from) pts.unshift([pa[0] - d0[0] * out, -.2, pa[2] - d0[1] * out], [pa[0] - d0[0] * out, y + rad, pa[2] - d0[1] * out])
         pts.push([pb[0] + d1[0] * out, y + rad, pb[2] + d1[1] * out], [pb[0] + d1[0] * out, -.2, pb[2] + d1[1] * out])
         const p = paints[r() * paints.length | 0]
-        site.pipe(pts, rad, p, { seg: rad > .28 ? 10 : 7 })
+        site.pipe(pts, rad, p, { seg: rad > .28 ? 10 : 7, solid: rad > .28 })
         // (what is bolted to it on the way)
         for (const q of runs) for (let d = 6 + r() * 14; d < q.len - 5; d += r.range(16, 40)) { const i = runs.indexOf(q), x = q.from[0] + dirs[i][0] * d - dirs[i][1] * off, z = q.from[1] + dirs[i][1] * d + dirs[i][0] * off, ax = dirs[i][0] ? 'x' : 'z'; if (r() < .4 && rad > .12) site.valve(x, y + rad, z, rad, C.dark, ax); else site.flange(x, y + rad, z, rad, p, ax) }
       }
     })
+    // (the lesser ones lie so close that one walks over them all)
+    for (const q of runs) for (const y of TIERS) site.line(...q.from, ...q.to, y - .1, y + .34, RW / 2 - .3, 6)
     // (where they go under ground: a culvert of concrete with a steel lip)
     for (const [on, [cx, cz], d, s] of [[!from, path[0], dirs[0], -1], [true, path.at(-1), dirs.at(-1), 1]]) if (on) {
       const x = cx + d[0] * s * 2.7, z = cz + d[1] * s * 2.7, w = d[0] ? 4.6 : RW + .6, l = d[0] ? RW + .6 : 4.6
@@ -189,7 +191,7 @@ function bund(s, [x0, z0, x1, z1], r) {
   const step = (x, z, q) => s.at(x, 0, z, q, () => { s.stairs(0, -2.4, 0, -.7, 0, 1.3, 1.2); s.floor(-.6, -.7, .6, .7, 1.3, { rail: { e: true, w: true } }); s.stairs(0, 2.4, 0, .7, .05, 1.3, 1.2) })
   step(cx + 3, z0, 0); step(cx - 3, z1, 2); step(x0, cz + 2, 1); step(x1, cz - 2, 3)
   // the farm's own pipes, low on sleepers along one side
-  for (let k = 0; k < 4; k++) s.pipe([[x0 + 1 + k * .5, 0, z1 - 1.2 - k * .5], [x0 + 1 + k * .5, .5, z1 - 1.2 - k * .5], [x1 - 1 - k * .5, .5, z1 - 1.2 - k * .5], [x1 - 1 - k * .5, 0, z1 - 1.2 - k * .5]], r.range(.12, .22), [C.alu, C.green, C.alu2, C.alu][k])
+  for (let k = 0; k < 4; k++) s.pipe([[x0 + 1 + k * .5, 0, z1 - 1.2 - k * .5], [x0 + 1 + k * .5, .5, z1 - 1.2 - k * .5], [x1 - 1 - k * .5, .5, z1 - 1.2 - k * .5], [x1 - 1 - k * .5, 0, z1 - 1.2 - k * .5]], r.range(.12, .22), [C.alu, C.green, C.alu2, C.alu][k], { solid: true })
   for (let x = x0 + 4; x < x1 - 3; x += 5) s.box(x, 0, z1 - 1.95, .3, .32, 2.4, C.conc)
 }
 function spheres(s) {
@@ -197,7 +199,7 @@ function spheres(s) {
   const zs = Z(SPHERES[0].z), y = 1.8 * S + 2 * SPHERES[0].r * S
   for (const p of SPHERES) {
     const x = X(p.x), rad = p.r * S, cy = y - rad
-    s.lathe(x, cy, zs, Array.from({ length: 13 }, (_, i) => { const a = -Math.PI / 2 + i / 12 * Math.PI; return [rad * Math.cos(a), rad * Math.sin(a)] }), C.white, { seg: 32 }); s.post(x, zs, rad * .75, 5, y - 1.5)
+    s.lathe(x, cy, zs, Array.from({ length: 13 }, (_, i) => { const a = -Math.PI / 2 + i / 12 * Math.PI; return [rad * Math.cos(a), rad * Math.sin(a)] }), C.white, { seg: 32 }); s.post(x, zs, rad * .96, cy - rad * .5, y, { dome: rad })
     for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283 + .39, u = Math.cos(a) * rad * .96, w = Math.sin(a) * rad * .96; s.lathe(x + u, 0, zs + w, [[.36, 0], [.3, cy]], C.white, { seg: 8 }); s.post(x + u, zs + w, .36, 0, cy); const e = a + .785; s.bar(x + u, 1, zs + w, x + Math.cos(e) * rad * .96, cy - 2, zs + Math.sin(e) * rad * .96, .08, C.steel) }
     s.floor(x - 1.8, zs - 1.8, x + 1.8, zs + 1.8, y + .3, { rail: { n: true, s: true, e: [[zs - .65, zs + .65]], w: [[zs - .65, zs + .65]] } }); s.cyl(x, y + .3, zs, .35, 1, C.red, { seg: 10 }); s.lamp(x + 1.5, y + 3, zs + 1.5, 'cold', 1.6); s.bar(x + 1.7, y + .3, zs + 1.7, x + 1.7, y + 3, zs + 1.7, .06, C.steel); s.steam(x, y + 1.5, zs, .3, { rise: 1, size: .7 })
     s.pipe([[x, 1, zs], [x, 2, zs], [x, 2, zs + rad + 2], [x, 0, zs + rad + 2]], .3, C.green); s.lamp(x, 3.8, zs, 'green', 1.6)
@@ -205,20 +207,20 @@ function spheres(s) {
   for (let i = 0; i < SPHERES.length - 1; i++) catwalk(s, X(SPHERES[i].x) + 1.75, zs, X(SPHERES[i + 1].x) - 1.75, zs, y + .3)
   const x0 = X(SPHERES[0].x)
   s.at(x0 - 13.4, 0, zs + 3.075, 0, () => stairTower(s, [LEVELS[0], LEVELS[1], y + .3], 'e')); catwalk(s, x0 - 12.1, zs, x0 - 1.75, zs, y + .3)
-  s.chunk('bullets'); for (const b of BULLETS) { const x = X(b.x), z = Z(b.z); s.vessel(x, 4.4, z, b.r * S, b.len * S, C.white); for (const e of [-9, 9]) s.box(x + e, 0, z, 1, 2, 5, C.conc); s.wall(x, z, b.len * S, b.r * 2 * S - 1, 0, 8); for (const e of [-8, 0, 8]) { s.lamp(x + e, 8.6, z, 'cold', 1); s.pipe([[x + e, 7.6, z], [x + e, 9, z], [x + e + 1.4, 9, z], [x + e + 1.4, 0, z]], .14, C.yellow) } }
+  s.chunk('bullets'); for (const b of BULLETS) { const x = X(b.x), z = Z(b.z); s.vessel(x, 4.4, z, b.r * S, b.len * S, C.white); for (const e of [-9, 9]) s.box(x + e, 0, z, 1, 2, 5, C.conc); s.wall(x, z, b.len * S, b.r * 2 * S, 0, 4.4 + b.r * S, { along: 'x' }); for (const e of [-8, 0, 8]) { s.lamp(x + e, 8.6, z, 'cold', 1); s.pipe([[x + e, 7.6, z], [x + e, 9, z], [x + e + 1.4, 9, z], [x + e + 1.4, 0, z]], .14, C.yellow) } }
 }
 function cooler(s, w, d, h) {
-  s.box(0, 0, 0, w + 2, 1, d + 2, C.conc); s.box(0, 1, 0, w, h - 1, d, C.green2); s.wall(0, 0, w + 2, d + 2, 0, h - .1)
+  s.box(0, 0, 0, w + 2, 1, d + 2, C.conc); s.box(0, 1, 0, w, h - 1, d, C.green2); s.wall(0, 0, w + 2, d + 2, 0, 1); s.wall(0, 0, w, d, 0, h - .1)
   for (let y = 1.6; y < h - 2; y += .7) for (const e of [-1, 1]) s.bar(-w / 2, y, e * (d / 2 + .15), w / 2, y, e * (d / 2 + .15), .5, C.conc2, { h: .07 })
   s.floor(-w / 2, -d / 2, w / 2, d / 2, h, { see: false, p: C.conc, thick: .3, rail: { n: true, s: true, e: true, w: [[-d / 2 + .1, -d / 2 + 1.5]] } })
   s.at(-w / 2 - 2.4, 0, -d / 2 + 3.85, 0, () => stairTower(s, [LEVELS[0], h], 'e')); s.floor(-w / 2 - 1.1, -d / 2 + .05, -w / 2 + .05, -d / 2 + 1.5, h)
-  for (let k = 0; k < 4; k++) { const x = -w / 2 + (k + .5) * w / 4, q = d * .33; s.lathe(x, h, 0, [[q * 1.12, 0], [q * .96, 1.6], [q * 1.05, 3.4], [q * .98, 3.4], [q * .9, 1.6], [q * 1.05, 0]], C.white, { seg: 28 }); s.post(x, 0, q * 1.1, h, h + 3.4); s.fan(x, h + 1.7, 0, q * .86); s.steam(x, h + 3.8, 0, 2.6, { rise: 3, size: 4.4 }); s.lamp(x + w / 8, h + 2.8, d / 2 - .4, 'cold', 1.6) }
+  for (let k = 0; k < 4; k++) { const x = -w / 2 + (k + .5) * w / 4, q = d * .33; s.lathe(x, h, 0, [[q * 1.12, 0], [q * .96, 1.6], [q * 1.05, 3.4], [q * .98, 3.4], [q * .9, 1.6], [q * 1.05, 0]], C.white, { seg: 28 }); s.post(x, 0, q * 1.1, h, h + 3.4); for (let i = -3; i < 4; i++) { const u = i * q * .27, l = Math.sqrt(q * q - u * u); s.bar(x + u, h + 3.36, -l, x + u, h + 3.36, l, .05, C.dark, { fine: true }); s.bar(x - l, h + 3.36, u, x + l, h + 3.36, u, .05, C.dark, { fine: true }) } s.fan(x, h + 1.7, 0, q * .86); s.steam(x, h + 3.8, 0, 2.6, { rise: 3, size: 4.4 }); s.lamp(x + w / 8, h + 2.8, d / 2 - .4, 'cold', 1.6) }
   for (const e of [-1, 1]) for (let k = -1; k < 2; k++) s.lamp(k * w * .3, 5, e * (d / 2 + 2.2), 'green', 1.6)
 }
 function terminal(s) {
   const [x0, z0, x1, z1] = R(CANOPY), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, h = 7.4
   s.chunk('terminal')
-  s.box(cx, h, cz, x1 - x0, .9, z1 - z0, C.white); s.box(cx, h - .12, cz, x1 - x0 - 1, .12, z1 - z0 - 1, C.alu2)
+  s.box(cx, h, cz, x1 - x0, .9, z1 - z0, C.white, { solid: true }); s.box(cx, h - .12, cz, x1 - x0 - 1, .12, z1 - z0 - 1, C.alu2)
   for (const e of [x0, x1]) { s.box(e, h, cz, .2, .95, z1 - z0 + .2, C.naste); s.sign('NÄSTE  ·  LASTNING', e + Math.sign(e - cx) * .14, h + .48, cz, 26, .85, e > cx ? Math.PI / 2 : -Math.PI / 2, { bg: NASTE_CSS, fg: '#ffffff', glow: .8 }) }
   for (const e of [z0, z1]) s.box(cx, h, e, x1 - x0 + .2, .95, .2, C.naste)
   BAYS.forEach((b, i) => {
@@ -245,7 +247,7 @@ function gate(s) {
   s.box(gx - 2, 0, z, 26, .2, 6, C.conc); s.floor(gx - 15, z - 3, gx + 11, z + 3, .2, { draw: false })
   guards(s, gx, .2, z, rng(78)); s.chunk('gate')
   // the canopy over both lanes with the name on it
-  const h = 7.6, d = z1 - z0 - 6; s.box(gx - 2, h, z, 14, .9, d, C.white); for (const e of [-9.05, 5.05]) s.sign('NÄSTE  SKÖLDVIK', gx + e, h + .45, z, 22, .85, e < 0 ? -Math.PI / 2 : Math.PI / 2, { bg: NASTE_CSS, fg: '#ffffff', glow: 1 })
+  const h = 7.6, d = z1 - z0 - 6; s.box(gx - 2, h, z, 14, .9, d, C.white, { solid: true }); for (const e of [-9.05, 5.05]) s.sign('NÄSTE  SKÖLDVIK', gx + e, h + .45, z, 22, .85, e < 0 ? -Math.PI / 2 : Math.PI / 2, { bg: NASTE_CSS, fg: '#ffffff', glow: 1 })
   for (const e of [-7.5, 3.5]) for (const q of [-d / 2 + 1, d / 2 - 1, -2.6, 2.6]) { s.bar(gx + e, 0, z + q, gx + e, h, z + q, .4, C.steel); s.post(gx + e, z + q, .28, 0, h) }
   for (const q of [-1, 1]) for (const e of [-6, 0, 3]) { s.box(gx + e, h - .1, z + q * GATE_AT.lane, 1.6, .1, .5, C.cool); s.lamp(gx + e, h - .4, z + q * GATE_AT.lane, 'cold', 1.8, { body: false }) }
   for (const b of BARS) { s.box(b.x, 0, b.z + b.side * -5.2 * -1, .7, 1.2, .7, C.yellow, { solid: true }); }
@@ -264,7 +266,7 @@ function fence(s, gaps = [[X(977), Z(1545.5), 9]]) {
     for (const [p, q] of pieces) {
       const x0 = ax + ux * p, z0 = az + uz * p, x1 = ax + ux * q, z1 = az + uz * q, m = q - p, n = Math.max(1, Math.round(m / 3.2)), g = s.chunks.get('fence').grate
       if (m < .5) continue
-      s.line(x0, z0, x1, z1, -3, 8, .12)
+      s.line(x0, z0, x1, z1, -3, 300, .12) // (however high somebody comes from, nobody comes over it)
       for (const sd of [1, -1]) for (let k = 0; k < n; k++) { const at = t => [x0 + ux * m * t / n, z0 + uz * m * t / n], [ax2, az2] = at(k), [bx2, bz2] = at(k + 1), v = (x, y, z) => g.v(x, y, z, -uz * sd, 0, ux * sd, MESH), A = v(ax2, .05, az2), B = v(bx2, .05, bz2), E = v(bx2, h - .3, bz2), F = v(ax2, h - .3, az2); g.q(A, B, E, F) }
       for (let k = 0; k <= n; k++) { const x = x0 + ux * m * k / n, z = z0 + uz * m * k / n; s.bar(x, -.5, z, x, h - .3, z, .08, C.steel); s.bar(x, h - .3, z, x - uz * -.35, h + .15, z + ux * -.35, .05, C.steel, { fine: true }) }
       for (const [y, o] of [[h - .3, 0], [h - .1, .16], [h + .12, .34], [.1, 0]]) s.bar(x0 + uz * o, y, z0 - ux * o, x1 + uz * o, y, z1 - ux * o, .035, C.steel)
@@ -296,7 +298,7 @@ function tracks(s) {
       const pts = [], up = (x, z) => Math.max(hill(x, z), 0) + .75
       for (let j = 0; j < P.length - 1; j++) { const a = P[j], b = P[j + 1], n = Math.ceil(Math.hypot(b[0] - a[0], b[2] - a[2]) / 6); for (let q = j ? 1 : 0; q <= n; q++) { const x = a[0] + (b[0] - a[0]) * q / n, z = a[2] + (b[2] - a[2]) * q / n; pts.push([x, up(x, z), z]); if (k === 1 && q < n) s.box(x, up(x, z) - 1.1, z, 1.9, .92, 1.9 * .2, C.conc) } }
       pts.unshift([pts[0][0], pts[0][1] - 1.2, pts[0][2]]); pts.push([pts.at(-1)[0], pts.at(-1)[1] - 1.2, pts.at(-1)[2]])
-      s.pipe(pts, r.range(.16, .28), C.alu) }
+      s.pipe(pts, r.range(.16, .28), C.alu, { solid: true }) }
   })
 }
 // the way out: a sloping trestle from the site, then the jetty beside the ship, its loading arms and dolphins

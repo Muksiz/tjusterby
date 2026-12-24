@@ -156,7 +156,7 @@ Everything about today, Eagle S and *Näste* is invented. The game calls the com
 | The ship | P (or *Ta en bild*) takes a picture; holding Z or the right mouse button zooms in. Sheets of steel hide Eagle S from the ground, so nowhere on it gives a good one (`oilstory.js` `shipShot`), and the player is told why: hidden, too far off, or too low. |
 | Warehouse 5 | 48 by 45 m, 24 m high, with some 6,000 drums of arsenic and a loading list for Eagle S. Once inside, the doors slam. The only way out is the ladder in the far corner, to the roof. |
 | The roof | The ship is in sight, but the warehouse's edge hides half her deck. |
-| The bridge | From the roof over the avenue to a stair tower and the pipe rack's walkway, and down its stairs: the gate at their foot opens from the inside only. |
+| The bridge | From the roof over the avenue to a stair tower and the pipe rack's walkway, and down its stairs: the gate at their foot opens from the inside only, and until then nobody can jump down on to the flight behind it either. |
 | The tower | From the rack a catwalk crosses the avenue to the flare's tower, which has no ladder from the ground. From 48 m up (`BEST`) the picture shows the drums on Eagle S's deck. A lower one only counts as half. |
 | The flickering | A few seconds after that picture, one floor of the control building starts to blink. It is seen from the tower. |
 | The way out | With the picture, the player crawls out through the hole they came in by, and the mission is done. The pictures are kept in the mail. |
