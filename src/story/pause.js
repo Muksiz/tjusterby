@@ -78,7 +78,8 @@ export function createPause(dialog, { pc, resume, escaping, settings, change, re
     try { reset() } catch { $('#settingsError').textContent = 'Spelet kunde inte återställas.' }
   }
   return {
-    show() { sync(); dialog.showModal(); select(buttons[0]) },
+    // place: where the player is: its colours (story.css)
+    show(place) { dialog.dataset.theme = place; sync(); dialog.showModal(); select(buttons[0]) },
     close() {
       if (panel === map) pc.pauseMap(null)
       panel.hidden = true

@@ -303,7 +303,11 @@ document.addEventListener('visibilitychange', () => { tick = last = performance.
 
 // ---------- the pause menu ----------
 const pause = $('#pause')
-let frozenEffects = [], resizePending = false
+let frozenEffects = [], resizePending = false, pausedAt = -1e9
+// Esc held since (0: not): the frame out on the map must not take the mouse before it is up, and never saw it go down
+let escAt = 0
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.repeat) escAt = Date.now() }, true)
+document.addEventListener('keyup', e => { if (e.key === 'Escape') { escAt = 0; switcher.place?.escUp?.() } }, true)
 function openPause() {
   const { place } = switcher
   if (!place || busy || pc.open || pause.open || $('#artdlg').open || veil.classList.contains('on')) return
@@ -315,7 +319,8 @@ function openPause() {
   // Let the loading veil finish fading even if Esc arrives on the first playable frame.
   frozenEffects = [$('#black'), $('#flash')].flatMap(el => el.getAnimations()).filter(a => a.playState === 'running')
   for (const effect of frozenEffects) effect.pause()
-  menu.show()
+  pausedAt = performance.now()
+  menu.show(switcher.id)
 }
 function resume() {
   menu.close()
@@ -327,7 +332,7 @@ function resume() {
   setVolume({ master: level(prefs.vol?.master) })
   pauseAudio(false)
   const p = switcher.place
-  if (p.frame) { p.focus(); p.rest(false) }
+  if (p.frame) { p.focus(); p.rest(false, escAt) }
   else { el.focus(); lock.want(true) }
 }
 function escapeStory() {
@@ -363,7 +368,8 @@ addEventListener('contextmenu', e => { if (e.target === el) e.preventDefault() }
 // ---------- the start ----------
 const pc = createComputer($('#pc'), { story: () => S, go: startMission, leave: standUp, changed: save, sfx, dev: DEV, reduce })
 const menu = createPause(pause, {
-  pc, resume, escaping: () => lock.escaping,
+  pc, resume, // (the frame's Esc handed on to this page: not a second one)
+  escaping: () => lock.escaping || switcher.place?.frame && performance.now() - pausedAt < 300,
   settings: () => ({ quality, renderer: noGpu ? 'webgl' : engine, storyFps: prefs.storyFps === 'off' ? 'off' : 'on', noGpu, master: prefs.vol?.master ?? 100, restart: quality !== initialQuality || engine !== initialRenderer }),
   change(name, value) {
     const next = read(PREFS) ?? {}

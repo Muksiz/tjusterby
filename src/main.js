@@ -1816,6 +1816,7 @@ if (STORY) {
   })
   const rest = () => { if (world) world.paused = resting; if (resting) { setVolume({ master: 0 }); save() } else setVols() }
   addEventListener('message', e => {
+    if (e.origin === location.origin && e.source === parent && e.data?.story === 'escup') { world?.storyEscUp(); return }
     if (e.origin !== location.origin || e.source !== parent || !['pause', 'rest', 'wake'].includes(e.data?.story)) return
     // Rest keeps the business earning. Pause stops the simulation and its delayed events.
     const paused = e.data.story === 'pause'
@@ -1825,7 +1826,7 @@ if (STORY) {
       pauseAudio(paused)
     }
     resting = e.data.story !== 'wake'; rest()
-    if (OUT) world?.storyRest(resting)
+    if (OUT) world?.storyRest(resting, e.data.esc)
   })
   addEventListener('pagehide', save)
 }

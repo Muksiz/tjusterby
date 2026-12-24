@@ -18,7 +18,7 @@ function rig({ refuse = false, fine = true } = {}) {
     return Promise.resolve()
   }
   doc.exitPointerLock = () => change(null)
-  const lock = createMouseLock(el, { doc, fine: () => fine, now: () => t, log: e => logged.push(e.message), onChange: s => changes.push(s) })
+  const lock = createMouseLock(el, { doc, fine: () => fine, now: () => t, clock: () => t, log: e => logged.push(e.message), onChange: s => changes.push(s) })
   const press = (pointerType = 'mouse') => { const e = new Event('pointerdown'); e.pointerType = pointerType; el.dispatchEvent(e) }
   // (the player's Esc: the browser lets the lock go itself)
   const esc = () => change(null)
@@ -119,6 +119,25 @@ describe('the mouse captured in first person (mouselock.js)', () => {
     r.key('keydown')
     r.lock.want(true)
     r.press()
+    expect(r.lock.locked).toBe(true)
+  })
+
+  test('Esc went down in the page round the frame: the mouse waits until it is up, here or there', () => {
+    for (const up of [r => r.key('keyup'), r => r.lock.escUp()]) {
+      const r = rig()
+      r.at(1000); r.lock.escHeld(990)
+      r.lock.want(true)
+      expect(r.asked).toHaveLength(0)
+      up(r)
+      expect(r.lock.locked).toBe(true)
+    }
+  })
+
+  test('that Esc already up here when the page tells of it: the mouse taken at once', () => {
+    const r = rig()
+    r.at(1000); r.key('keyup')
+    r.at(1010); r.lock.escHeld(950)
+    r.lock.want(true)
     expect(r.lock.locked).toBe(true)
   })
 

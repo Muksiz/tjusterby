@@ -11,12 +11,13 @@ export function createMouseLock(el, {
   doc = globalThis.document,
   fine = () => globalThis.matchMedia?.('(any-pointer: fine)').matches ?? true,
   now = () => performance.now(),
+  clock = () => Date.now(),
   log = null,
   onChange = () => {},
 } = {}) {
   // (ours: the lock is being let go by us, not by the player; freedAt: when the player last freed it)
   // (escDown: Esc is held; owed: the lock to be asked for once it is up)
-  let wanted = false, ours = false, freedAt = -Infinity, escDown = false, owed = false
+  let wanted = false, ours = false, freedAt = -Infinity, escDown = false, owed = false, upAt = -Infinity
   const locked = () => !!doc && doc.pointerLockElement === el
   const tell = () => onChange({ wanted, locked: locked() })
   function grab() {
@@ -31,7 +32,8 @@ export function createMouseLock(el, {
     } catch (err) { log?.(err) }
   }
   doc?.addEventListener('keydown', e => { escDown = e.key === 'Escape' }, true)
-  doc?.addEventListener('keyup', e => { if (e.key !== 'Escape') return; escDown = false; if (owed) grab() }, true)
+  function escUp() { escDown = false; upAt = clock(); if (owed) grab() }
+  doc?.addEventListener('keyup', e => { if (e.key === 'Escape') escUp() }, true)
   // (the key let go in another window or frame: a click takes the mouse then)
   doc?.defaultView?.addEventListener('blur', () => { escDown = owed = false })
   el.addEventListener('pointerdown', e => { escDown = false; if (wanted && e.pointerType === 'mouse' && !locked()) grab() })
@@ -48,6 +50,10 @@ export function createMouseLock(el, {
     get wanted() { return wanted },
     // the Esc that freed the mouse (some browsers hand the key on too, just before or after): not a second Esc
     get escaping() { return locked() || now() - freedAt < 300 },
+    // Esc went down at t (clock's time) in the page round this frame, which has the key's first half: held, unless it
+    // has come up here since; escUp: it came up out there
+    escHeld(t) { if (upAt < t) escDown = true },
+    escUp,
     // on: the mouse wanted for a view (asked for now); off: let go
     want(on) {
       on = !!on
