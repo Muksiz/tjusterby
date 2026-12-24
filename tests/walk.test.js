@@ -240,7 +240,7 @@ describe('driving', () => {
     expect(car.x).toBeLessThan(27 - CAR.axle)
     expect(car.v).toBeLessThanOrEqual(0)
   })
-  test('the car doesn\'t climb a slope too steep, drive into deep water or off a bridge', () => {
+  test('the car doesn\'t climb a slope too steep, drive onto ice or off a bridge', () => {
     const wall = x => x < 20 ? 0 : (x - 20) * 1.5
     const env = envOf({ ground: wall }), car = createCar(0, 0, 0, 0)
     run(600, () => driveStep(car, { f: 1, s: 0 }, DT, env))
@@ -250,7 +250,7 @@ describe('driving', () => {
     run(600, () => driveStep(up, { f: 1, s: 0 }, DT, env2))
     expect(up.x).toBeGreaterThan(60)
     expect(up.y).toBeCloseTo(gentle(up.x), 0)
-    const lake = envOf({ water: x => x > 20 }), wet = createCar(0, 0, 0, 0)
+    const lake = { ...envOf({ water: x => x > 20 }), ice: true }, wet = createCar(0, 0, 0, 0)
     run(600, () => driveStep(wet, { f: 1, s: 0 }, DT, lake))
     expect(wet.x + CAR.wheelbase / 2).toBeLessThanOrEqual(20)
     // a bridge over the lake: across it on its deck, at its height, and never off its side

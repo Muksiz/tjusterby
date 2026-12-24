@@ -317,6 +317,8 @@ export function* tripSteps({ mainEdge }) {
   const _k = {}
   return {
     N: net, land, houses, sights, solids, ground: land.height,
+    // the river's surface at (x, z), -Infinity on land
+    level: (x, z) => water(x, z) ? riverLevel(_p.u) : -Infinity,
     picture,
     kindAt: (x, z) => {
       project(x, z, _k)
