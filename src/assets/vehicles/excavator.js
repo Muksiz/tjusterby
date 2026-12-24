@@ -1,16 +1,15 @@
 // The excavator: drawn in Tinkercad in its transport pose (boom down, stick and bucket tucked in), a file a part, and
 // imported together with scripts/model-import.js --part (excavator-*.js; excavator-joints.js says where each part turns).
 // Tracks, an upper house that slews on them, the boom, the stick and the bucket, the bucket's two links, and the three
-// hydraulic cylinders (two side by side on the boom), which follow the arm. Work lamps on the cab (front and back, lit as
-// headlights, the front pair casting a beam: headlights(userData.upper, night)) and dim red tail lights.
+// hydraulic cylinders (two side by side on the boom), which follow the arm. Its work lamps are plain white
+// glass, never lit (it has no headlights), and its tail lights are dim red.
 // userData.pose(boom, stick, bucket): each in radians from the transport pose, clamped to its range (BOOM, STICK,
 // BUCKET): the boom up (+) or down (-), the stick out (+), the bucket out (+, opening). userData.upper: the house,
 // turned (rotation.y) to slew. Its origin is the middle of its tracks, on the ground.
-// excavatorStatic(…): one posed once and baked into three meshes (body, lamps, tail lights), for the idle ones.
+// excavatorStatic(…): one posed once and baked into two meshes (body, tail lights), for the idle ones.
 // excavatorLoader(scale): one at work filling the trucks (sites.js loaderArm): reach(yaw, d, h, curl), lip(v), lump
 import * as THREE from 'three/webgpu'
 import { mesh, MAT, merge, part, cone } from '../../world/kit.js'
-import { addBeams } from './lights.js'
 import { JOINTS } from './excavator-joints.js'
 import * as under from './excavator-under.js'
 import * as cab from './excavator-cab.js'
@@ -71,30 +70,16 @@ const hinge = (parent, from, at, M) => {
 const UC = (under.rest.computeBoundingBox(), under.rest.boundingBox.getCenter(new THREE.Vector3()))
 let HOUSE = null
 
-// the front work lamps: the frontmost of the cab's white lamps, where they shine from: x, height, and each lamp's z (both
-// on the left of the roof, not a pair about the middle as a car's): the beam between them, a glare on each
-const WORK = (() => { const p = cab.front.attributes.position, v = []
-  for (let i = 0; i < p.count; i++) v.push([p.getX(i), p.getY(i), p.getZ(i)])
-  const x = Math.max(...v.map(q => q[0])), F = v.filter(q => q[0] > x - .3), mz = F.reduce((a, q) => a + q[2], 0) / F.length
-  const zOf = L => L.reduce((a, q) => a + q[2], 0) / L.length - SLEW[2]
-  const z = [zOf(F.filter(q => q[2] < mz)), zOf(F.filter(q => q[2] >= mz))]
-  return { x, y: F.reduce((a, q) => a + q[1], 0) / F.length, z, mid: (z[0] + z[1]) / 2, half: Math.abs(z[1] - z[0]) / 2 } })()
-
-export const excavator = ({ beams = true } = {}) => {
+export const excavator = () => {
   const g = new THREE.Group(), m = new THREE.Group(); m.position.set(-UC.x, 0, -UC.z); g.add(m)
   m.add(mesh(under.rest, MAT.vcShiny))
   // the house, slewing about the ring's axis (its middle, x and z)
   const upper = new THREE.Group(); upper.position.set(SLEW[0], 0, SLEW[2]); m.add(upper)
-  HOUSE ??= ['rest', 'front', 'rear'].map(k => cab[k].clone().translate(-SLEW[0], 0, -SLEW[2]))
+  // (the lamps' glass is part of the body: unlit)
+  HOUSE ??= [merge([cab.rest, cab.front]), cab.rear.clone()].map(q => q.translate(-SLEW[0], 0, -SLEW[2]))
   upper.add(mesh(HOUSE[0], MAT.vcShiny))
-  const lamps = new THREE.Mesh(HOUSE[1], MAT.ledLamp), tail = new THREE.Mesh(HOUSE[2], MAT.red)
-  upper.add(lamps, tail)
-  // the front work lamps (on the cab's roof) light the ground ahead of the house as it slews: headlights(upper, night)
-  if (beams) {
-    addBeams(upper, WORK.x - SLEW[0], Math.max(WORK.half, .9), WORK.y)
-    upper.userData.beam[0].position.z = WORK.mid
-    upper.userData.flare.forEach((q, i) => { q.position.z = WORK.z[i] })
-  }
+  const tail = new THREE.Mesh(HOUSE[1], MAT.red)
+  upper.add(tail)
   // (the house's own frame has its origin at the ring, in z too: the arm's parts are moved back by SLEW's z)
   const arm = new THREE.Group(); arm.position.z = -SLEW[2]; upper.add(arm)
   const O = [SLEW[0], 0]
@@ -123,7 +108,7 @@ export const excavator = ({ beams = true } = {}) => {
     cylinder(bucketBar, bucketRd, BUCKET_CYL, JOINT, C, TIP)
     Object.assign(g.userData.at, { boom: a, stick: b, bucket: c })
   }
-  Object.assign(g.userData, { upper, boom, stick, bucket, lamps, tail, pose, at: {}, beams, parts: { boomBar, boomRd, stickBar, stickRd, bucketBar, bucketRd, rocker, bone } })
+  Object.assign(g.userData, { upper, boom, stick, bucket, tail, pose, at: {}, parts: { boomBar, boomRd, stickBar, stickRd, bucketBar, bucketRd, rocker, bone } })
   pose(0, 0, 0)
   g.rotation.order = 'YZX'
   return g
@@ -131,7 +116,7 @@ export const excavator = ({ beams = true } = {}) => {
 
 // one posed once (boom, stick, bucket as for pose; slew: the house's turn) and baked: a mesh a material
 export const excavatorStatic = (a = 0, b = 0, c = 0, slew = 0) => {
-  const e = excavator({ beams: false }); e.userData.pose(a, b, c); e.userData.upper.rotation.y = slew; e.updateMatrixWorld(true)
+  const e = excavator(); e.userData.pose(a, b, c); e.userData.upper.rotation.y = slew; e.updateMatrixWorld(true)
   const by = new Map()
   e.traverse(o => { if (o.isMesh) { if (!by.has(o.material)) by.set(o.material, []); by.get(o.material).push(o.geometry.clone().applyMatrix4(o.matrixWorld)) } })
   const g = new THREE.Group()

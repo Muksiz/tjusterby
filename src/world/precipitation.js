@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu'
 import { uniform, renderGroup, attribute, float, vec3, uv, positionGeometry, varying,
   fract, smoothstep, sin, cameraPosition, distance, max, dot } from 'three/tsl'
 import { rng, clamp } from './geo.js'
-import { mistBanks } from './weather.js'
+import { mistBanks, MIST_DRIFT } from './weather.js'
 
 const U = v => uniform(v).setGroup(renderGroup)
 function instances(points, shape, side = THREE.DoubleSide) {
@@ -72,8 +72,8 @@ export function rainField() {
   return { drops: drops.mesh, update }
 }
 
-export function mistField(rect, ground, morning) {
-  const banks = mistBanks(rect, ground, morning)
+export function mistField(rect, ground, morning, clear) {
+  const banks = mistBanks(rect, ground, morning, clear)
   const origins = new THREE.InstancedBufferAttribute(new Float32Array(banks.length * 4), 4)
   const heights = new THREE.InstancedBufferAttribute(new Float32Array(banks.length), 1)
   banks.forEach((b, i) => { origins.setXYZW(i, b.x, b.y, b.z, b.width); heights.setX(i, b.height) })
@@ -83,8 +83,8 @@ export function mistField(rect, ground, morning) {
   mesh.geometry.setAttribute('thickness', heights)
   const time = U(0), amount = U(0), height = attribute('thickness')
   const radii = vec3(p.w.mul(.5), height.mul(.5), height.mul(2))
-  const drift = sin(time.mul(.17).add(p.x)).mul(6)
-  const centre = p.xyz.add(vec3(drift, 0, drift.mul(.28)))
+  const drift = sin(time.mul(.17).add(p.x)).mul(MIST_DRIFT[0])
+  const centre = p.xyz.add(vec3(drift, 0, drift.mul(MIST_DRIFT[1] / MIST_DRIFT[0])))
   mat.positionNode = centre.add(positionGeometry.mul(radii))
 
   // In unit-sphere space the closest approach of the sight line to the
@@ -108,7 +108,7 @@ export function mistField(rect, ground, morning) {
 
 export function precipitation(group) {
   let rain, fog, lastMorning, lastBoard
-  return (weather, dt, clock, eye, at, dist, rect, ground, night, low, reduce) => {
+  return (weather, dt, clock, eye, at, dist, rect, ground, night, low, reduce, clear) => {
     const raining = !reduce && weather.rain > .001
     if (raining && !rain) {
       rain = rainField()
@@ -126,7 +126,7 @@ export function precipitation(group) {
       }
       lastMorning = weather.morning
       lastBoard = rect
-      fog = mistField(rect, ground, lastMorning)
+      fog = mistField(rect, ground, lastMorning, clear)
       group.add(fog.mesh)
     }
     if (fog) {

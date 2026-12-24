@@ -49,7 +49,7 @@ import { asphaltOn, fillsOf } from './onasphalt.js'
 import { createPlants } from './plants.js'
 import { createYards } from './yardmesh.js'
 import { growsAt, plantable, offWays, TUFT } from './plantplan.js'
-import { standsGrid, siteShapes, rockShapes, baleShapes, rectAt, JETTY } from './stands.js'
+import { standsGrid, siteShapes, placeCircles, rockShapes, baleShapes, rectAt, JETTY } from './stands.js'
 import { createCrops } from './crops.js'
 import { MAP_CAP } from '../caps.js'
 import { tendedFields, onTended, paintField } from './cropplan.js'
@@ -849,6 +849,8 @@ export async function createWorld(container, hooks, opts = {}) {
   let rare = nightEvents(0, 0)
   const auroraWater = new THREE.Color(0x1fae7c)
   const weather = createWeather(), air = new THREE.Group(), drawWeather = precipitation(air)
+  // (the morning mist keeps off the game's places, Kullo åkeri's lot too: weather.js mistBanks)
+  const mistClear = placeCircles(places.game, places.rooms)
   weather.setMode(opts.weather)
   scene.add(air)
   const surface = (x, z) => Math.max(waterY(x, z), drawnY(x, z))
@@ -1434,7 +1436,7 @@ export async function createWorld(container, hooks, opts = {}) {
     night = lights.night
     streaks.update(night, winterK, reduce ? 0 : clock)
     drawWeather(weather, dt, reduce ? 0 : clock, camera.position, controls.target, dist,
-      here()?.S ?? S, tripDrive.s != null ? tripGround : here()?.surface ?? surface, night, curQuality === 'low', reduce)
+      here()?.S ?? S, tripDrive.s != null ? tripGround : here()?.surface ?? surface, night, curQuality === 'low', reduce, here() ? undefined : mistClear)
     sunDir.set(...lights.dir)
     cloudShade.update(reduce ? 0 : clock, weather, sunDir.y)
     if (sun.castShadow) {

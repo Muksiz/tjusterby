@@ -1,7 +1,8 @@
 // What stands or lies on the ground that the houses' lookup (forest.js houseGrid) misses or only covers roughly, by its
 // real outline: the haulage lots, the stations, boulders, hay bales. For what grows (trees, grass, hedges) to keep off.
 // No DOM, no three.js.
-import { SITES, DC_SPOTS, DEPOT_LOT, SCHAKT_YARD, TIPS, HAULS, TIP_R, tipEnd, haulEnd } from './land.js'
+import { gameFootprints } from './game.js'
+import { SITES, DC_SPOTS, DEPOT_LOT, depotAt, SCHAKT_YARD, TIPS, HAULS, TIP_R, tipEnd, haulEnd } from './land.js'
 
 // how far (x, z) is from shape s: a circle { x, z, r }, or a rectangle { x, z, w, d, a } turned as a house is
 // (footprint.js toWorld); 0 inside
@@ -67,6 +68,13 @@ export function siteShapes(railLine) {
     ...[...Object.values(TIPS).map(tipEnd), ...Object.values(HAULS).map(haulEnd)].map(([x, z]) => ({ x, z, r: TIP_R * 1.12 })),
     ...(railLine.length > 1 ? [SITES.station, SITES.borgaSt, SITES.krepSt].map(station) : []),
   ]
+}
+
+// every one of the game's places as circles { x, z, r } (game, rooms: places.json's), Kullo åkeri's lot and the landmarks
+// too, for the morning mist to keep off (weather.js mistBanks). Once the places have been fitted and turned
+export function placeCircles(game, rooms) {
+  const [x0, x1, z0, z1] = DEPOT_LOT.slab, [x, z] = depotAt((x0 + x1) / 2, (z0 + z1) / 2)
+  return [...gameFootprints(game, rooms, []), { x, z, r: Math.hypot(x1 - x0, z1 - z0) / 2 }]
 }
 
 // boulders (props.js planRocks) and hay bales (towns.js buildBales) as shapes

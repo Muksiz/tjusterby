@@ -74,12 +74,32 @@ export function pitPatch(sp, roadD, wet, pit) {
   return { x, z, R: Math.max(...pts.map(q => Math.hypot(q.x - x, q.z - z) + q.r + 1.5)) }
 }
 
-// The dirt patches levelled (the tips', the snow piles' and the gravel pits'): height(x, z) the ground as it is, roadD
+// Kullo åkeri's lot (land.js DEPOT_LOT) levelled at the depot's own ground: level.js levels a circle round the depot, which
+// the lot's far corners reach out of. Flat LOT_EDGE out past the asphalt (the terrain is drawn as triangles between
+// points some way apart), then eased back as a patch is. Once faceStreets has turned the depot
+export const LOT_EDGE = 4
+function lotLevel(height, roadD) {
+  const [x0, x1, z0, z1] = DEPOT_LOT.slab, [px, pz] = SITES.depot, c = Math.cos(SITES.depotA), s = Math.sin(SITES.depotA)
+  const y = height(px, pz), E = LOT_EDGE
+  let dev = 0
+  for (let u = x0 - E; u <= x1 + E; u += 2) for (let v = z0 - E; v <= z1 + E; v += 2) dev = Math.max(dev, Math.abs(height(...depotAt(u, v)) - y))
+  const W = dev * 2 + 4, [mx, mz] = depotAt((x0 + x1) / 2, (z0 + z1) / 2), far = Math.hypot(x1 - x0, z1 - z0) / 2 + E + W
+  return (x, z) => {
+    const h = height(x, z)
+    if (Math.abs(x - mx) > far || Math.abs(z - mz) > far) return h
+    const dx = x - px, dz = z - pz, u = dx * c - dz * s, v = dx * s + dz * c
+    const d = Math.hypot(Math.max(0, x0 - u, u - x1), Math.max(0, z0 - v, v - z1)) - E
+    return d >= W ? h : lerp(h, y, (1 - smooth(0, W, d)) * smooth(1, 5, roadD(x, z)))
+  }
+}
+
+// The dirt patches levelled, and Kullo åkeri's lot (lotLevel) (the tips', the snow piles' and the gravel pits'): height(x, z) the ground as it is, roadD
 // how far from a road's or a lane's edge (lanes.js: the lanes are drawn on the ground as it was, so it stays under them). Each patch flat at the mean of the ground under it (R round where the trucks stand, the
 // tips' less), eased back to the ground round it over as far as it had to move, and never near a road (the roads keep
 // their beds). A height function like the one given; cheap away from the patches (a box test each)
 export const DIRT_R = { tip: 8, pile: 16, pit: 16 }
-export function dirtLevel(height, roadD, wet = () => false) {
+export function dirtLevel(ground, roadD, wet = () => false) {
+  const height = lotLevel(ground, roadD)
   const spots = [
     // (a tip's between its spur's end and the pile beyond it, away from the street: its bus stop, in Tjusterby, keeps its ground)
     ...Object.values(TIPS).map(sp => { const [, b] = sp, e = tipEnd(sp); return { x: (e[0] + b[0]) / 2, z: (e[1] + b[1]) / 2, R: DIRT_R.tip, a: sp[0] } }),
