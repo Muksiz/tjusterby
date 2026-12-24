@@ -10,14 +10,15 @@ const root = f => join(import.meta.dir, '..', f), read = f => readFileSync(root(
 const tick = () => new Promise(r => setTimeout(r, 0))
 
 // a page and a video that starts as the browser allows: 'sound', 'silent' (only without sound) or 'never'
-function rig(allows = 'sound', away = false) {
+function rig(allows = 'sound', away = false, volume = .4) {
   const page = new EventTarget(), video = new EventTarget(), clock = { t: 0, run: null, stopped: false }
   const focus = { away, told: [], on(f) { this.told.push(f) }, go(to) { this.away = to; for (const f of this.told) f(to) } }
   Object.assign(video, { currentTime: 0, plays: 0, paused: true, play() { this.plays++; if (allows === 'never' || allows === 'silent' && !this.muted) return Promise.reject(new Error('NotAllowedError')); this.paused = false; return Promise.resolve() }, pause() { if (this.paused) return; this.paused = true; this.dispatchEvent(new Event('pause')) } })
-  const film = playIntro(video, { page, volume: .4, focus, now: () => clock.t, after: f => { clock.run = f; return 1 }, stop: () => { clock.stopped = true } })
+  const said = []
+  const film = playIntro(video, { page, volume, silent: on => { if (on !== (said.at(-1) ?? false)) said.push(on) }, focus, now: () => clock.t, after: f => { clock.run = f; return 1 }, stop: () => { clock.stopped = true } })
   const key = k => { const e = Object.assign(new Event('keydown', { cancelable: true }), { key: k }); page.dispatchEvent(e); return e }
   const pass = (ms, plays = 0) => { for (let i = 0; i < ms; i += 500) { clock.t += 500; video.currentTime += plays; clock.run() } }
-  return { page, video, film, clock, focus, key, pass }
+  return { page, said, video, film, clock, focus, key, pass }
 }
 
 describe('the film at the start', () => {
@@ -37,6 +38,16 @@ describe('the film at the start', () => {
       wake(r)
       expect([r.video.muted, r.film.on]).toEqual([false, true])
     }
+  })
+  test('it says that a click gives sound only while the browser keeps it silent', async () => {
+    const loud = rig(); await tick(); await tick(); expect(loud.said).toEqual([])
+    const r = rig('silent'); await tick(); await tick(); expect(r.said).toEqual([true])
+    r.page.dispatchEvent(new Event('pointerdown')); expect(r.said).toEqual([true, false])
+    // (a key that wasn't enough for the browser: silent again)
+    r.video.pause(); await tick(); await tick(); expect(r.said).toEqual([true, false, true])
+    r.key('Escape'); expect(r.said.at(-1)).toBe(false)
+    // (the volume at nothing: a click would give none)
+    const off = rig('silent', false, 0); await tick(); await tick(); expect(off.video.muted).toBe(true); expect(off.said).toEqual([])
   })
   test('Esc ends it, and the game hears neither that nor any other key until it is over', async () => {
     const r = rig(), heard = []
@@ -99,13 +110,13 @@ describe('when it plays', () => {
 })
 
 describe('the pages', () => {
-  test('the game\'s page has the film alone in front, with no button or word on it', () => {
+  test('the game\'s page has the film alone in front, with no button, and only the line about its sound, hidden until it is needed', () => {
     const box = read('index.html').match(/<div id="intro">(.*?)<\/div>/s)[1]
-    expect(box).toMatch(/^<video [^>]*><\/video>$/); expect(box).not.toMatch(/controls|title=/)
+    expect(box).toMatch(/^<video [^>]*><\/video><p id="introsound" hidden>Klicka på videon för ljud<\/p>$/); expect(box).not.toMatch(/controls|title=/)
     // (the film is rendered for production, not kept in git: named in the page it would stop the build)
     expect(box).not.toMatch(/src=/)
     expect(read('src/story/intro.js')).toContain(`'${film.ship.replace('public/', '')}'`)
-    expect(read('index.html')).not.toMatch(/Hoppa över|för ljud/)
+    expect(read('index.html')).not.toMatch(/Hoppa över/)
   })
   // (the scripts in the pages' heads that send one on: where they go for an address, or null)
   const goes = (page, start, search, framed = false) => {

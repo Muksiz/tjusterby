@@ -187,8 +187,8 @@ body:has(#artdlg[open])>.hud{visibility:hidden}
 #pause{
   --pad:clamp(22px,4vw,60px);padding:0;width:min(1120px,93vw);height:min(740px,89dvh);max-width:none;max-height:none;border:1px solid color-mix(in srgb,var(--wash) 20%,transparent);border-radius:8px;background:var(--panel);color:var(--text);box-shadow:0 24px 80px #0007;overflow:hidden}
 #pause[open]{display:grid;grid-template-columns:clamp(230px,26vw,310px) 1fr}
-#pause::backdrop{background:rgb(0 0 0 / .19);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
-body:has(#pause[open])>:is(.hud,.fps){visibility:hidden}
+#pause::backdrop,.askbox::backdrop{background:rgb(0 0 0 / .19);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+body:has(:is(#pause,#leave)[open])>:is(.hud,.fps){visibility:hidden}
 #pause>aside{padding:clamp(20px,5vh,48px) 18px 26px;background:var(--side);display:flex;flex-direction:column;gap:clamp(16px,5vh,44px);overflow:auto}
 #pause h1{font-size:clamp(30px,3vw,40px);font-weight:500;line-height:1.15;padding-left:17px;letter-spacing:-.04em}
 #pause :focus-visible{outline-color:var(--text)}
@@ -205,6 +205,15 @@ body:has(#pause[open])>:is(.hud,.fps){visibility:hidden}
 #pause nav button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 32%,var(--base))}
 #pause nav button[aria-pressed=true]:focus-visible{outline:none}
 #pause>section{min-width:0;min-height:0;padding:var(--pad);overflow:auto}
+/* a question in the middle of the view, the pause menu made small (leave.js) */
+.askbox{width:min(400px,calc(100vw - 32px));max-width:none;padding:0;border:1px solid color-mix(in srgb,var(--wash) 20%,transparent);border-radius:8px;background:var(--panel);color:var(--text);box-shadow:0 24px 80px #0007;overflow:hidden}
+.askbox>div{padding:28px 30px 30px;outline:none}
+.askbox h2{font-size:clamp(25px,2.4vw,30px);font-weight:500;line-height:1.2;letter-spacing:-.03em;margin-bottom:24px}
+.askbox p{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.askbox button{--accent:var(--map);min-height:50px;padding:11px 17px;border-radius:2px;font-size:18px;background:color-mix(in srgb,var(--wash) 8%,transparent)}
+.askbox button+button{--accent:var(--opts)}
+.askbox button:is(:hover,:focus-visible){background:color-mix(in srgb,var(--accent) 32%,var(--base))}
+.askbox :focus-visible{outline-color:var(--text)}
 #pause #pauseMap{padding:0;display:grid;color:var(--ink)}
 #pauseMap .mapkeys,#pauseMap .legend{display:none}
 #pauseMap .mapcard{max-height:80%;overflow:auto}
@@ -236,11 +245,13 @@ body:has(#pause[open])>:is(.hud,.fps){visibility:hidden}
 .settings fieldset{margin:0;padding:0;min-width:0;border:0;display:grid;grid-template-columns:37% 1fr;align-items:center}
 .settings fieldset+fieldset{margin-top:14px}
 /* (a colour of its own for each thing to set) */
-#options .dynamic{--choice:var(--sound)}
+#options .dynamic{--choice:var(--dynamic)}
 #options .fpsrow{--choice:var(--fps)}
 #options .engine{--choice:var(--engine)}
-#options .camera{--choice:var(--quality)}
-#options .dev{--choice:var(--fps)}
+#options .camera{--choice:var(--camera)}
+#options .dev{--choice:var(--dev)}
+#devtools .debug{--choice:var(--debug)}
+#devtools .stress{--choice:var(--stress)}
 .settings legend{float:left;padding:0}
 .choices{display:flex;gap:3px;--selected:var(--choice,var(--quality))}
 .choices label{flex:1;position:relative;cursor:pointer}
@@ -256,7 +267,8 @@ body:has(#pause[open])>:is(.hud,.fps){visibility:hidden}
 .slide{position:relative;display:block;height:40px;border-radius:4px}
 #volumeBars{position:absolute;inset:0;display:flex;justify-content:space-between;align-items:center}
 #volumeBars i{width:6px;border-radius:3px;background:color-mix(in srgb,var(--wash) 15%,transparent)}
-#volumeBars .on{background:color-mix(in oklab,var(--vol1) calc(var(--i)*5%),var(--vol0))}
+/* (through the theme's five, each a quarter of the way after the last) */
+#volumeBars .on{--k:calc(var(--i)*20%);background:color-mix(in oklab,var(--vol4) clamp(0%,var(--k) - 300%,100%),color-mix(in oklab,var(--vol3) clamp(0%,var(--k) - 200%,100%),color-mix(in oklab,var(--vol2) clamp(0%,var(--k) - 100%,100%),color-mix(in oklab,var(--vol1) clamp(0%,var(--k),100%),var(--vol0)))))}
 #volumeBars .at{background:var(--text)}
 .slide:hover .at{box-shadow:0 0 0 3px color-mix(in srgb,var(--text) 15%,transparent)}
 .slide:has(:focus-visible){outline:2px solid var(--text);outline-offset:5px}
@@ -272,7 +284,6 @@ body:has(#pause[open])>:is(.hud,.fps){visibility:hidden}
 .graphics:has(#noGpu:not([hidden])){padding-bottom:14px}
 #reloadStory:hover{background:color-mix(in srgb,var(--grafik) 25%,transparent)}
 #devtools h3{color:var(--fps)}
-#devtools{--choice:var(--fps)}
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:3px}
 .tiles button{padding:10px 14px;text-align:left;font-size:15px;color:var(--text);background:color-mix(in srgb,var(--wash) 8%,transparent);border-radius:2px}
 .tiles button:hover{background:color-mix(in srgb,var(--fps) 32%,var(--base))}
@@ -301,8 +312,8 @@ body:has(#pause[open])>:is(.hud,.fps){visibility:hidden}
   #pause nav button{flex:1;font-size:clamp(11px,3vw,15px);gap:4px;flex-direction:column;justify-content:center;min-height:44px;padding:7px 3px}
 }
 @media(prefers-reduced-motion:no-preference){
-  #pause[open]{animation:pauseIn .28s cubic-bezier(.2,.8,.2,1)}
-  #pause[open]::backdrop{animation:dimIn .24s ease}
+  :is(#pause,.askbox)[open]{animation:pauseIn .28s cubic-bezier(.2,.8,.2,1)}
+  :is(#pause,.askbox)[open]::backdrop{animation:dimIn .24s ease}
   /* the panels only fade in, the settings one group just after the other; the volume comes bar by bar */
   #pauseMap :is(.mapbox,.levelmap),#journal{animation:dimIn .22s ease-out}
   .settings>div{animation:dimIn .26s ease-out backwards}

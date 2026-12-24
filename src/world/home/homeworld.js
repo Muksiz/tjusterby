@@ -11,7 +11,7 @@ import { homeClimate } from './homeclimate.js'
 import * as THREE from 'three/webgpu'
 import {
   CARS, HOME_LAYOUT, HOME_SPAWN, HOME_WALKER, createHomeEnv, nearestHomeInteractable,
-  stepHomeWalk, createSwingState, stepSwing, createHammockState, stepHammock,
+  stepHomeWalk, createHomeEdge, createSwingState, stepSwing, createHammockState, stepHammock,
   createDogState, stepDog, spaOpen, spaSeat, deskSeat, pushSwing, seatOf,
 } from './homeplan.js'
 import { buildHomeArchitecture } from '../../assets/home/architecture.js'
@@ -203,6 +203,7 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
   addEventListener('blur', onBlur)
 
   const euler = new THREE.Euler(0, 0, 0, 'YXZ'), tilt = new THREE.Quaternion()
+  const edge = createHomeEdge()
   const walkInput = { f: 0, s: 0, run: false, pump: false, jump: false, crouch: false }
   // Mouse look: the mouse captured (lock: mouselock.js, wanted by index.js for as long as the place is on show), or a
   // drag where it is not (a touch screen, or before the click that captures it)
@@ -394,13 +395,11 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
       if (sitting === 'jacuzzi') { spaSeat(reduce ? 0 : clock, seat); if (!tub) standUp() }
       camera.position.set(seat.x, seat.y, seat.z)
     } else {
-      const hitExit = stepHomeWalk(me, walkInput, dt, env)
+      const { x, z } = me, leaving = edge.step(stepHomeWalk(me, walkInput, dt, env), me, x, z, walkInput)
       pushSwing(swing, me, dt)
       camera.position.set(me.x, me.y + HOME_WALKER.eye + me.lift, me.z)
-      if (hitExit && !exiting && onExit) {
-        exiting = true
-        onExit?.()
-      }
+      // (asked first: main.js askLeave)
+      if (leaving && !exiting) onExit?.()
     }
 
     backyard.swing.pivot.rotation.x = -swing.angle

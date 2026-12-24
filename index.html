@@ -8,10 +8,10 @@
 <script>if (/[?&]dev\b/.test(location.search) && /[?&](karta|korsningar)\b/.test(location.search)) location.replace('map.html' + location.search)</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23f4f0e2'/%3E%3Cpath d='M7 8h18M7 13h8M7 17h8M7 21h8M18 13h7v8h-7z' stroke='%2317362b' stroke-width='2.4' fill='none'/%3E%3C/svg%3E">
 <!-- the film the game starts with (src/story/intro.js): up before anything else has loaded -->
-<style>#intro{position:fixed;inset:0;z-index:10;background:#000;cursor:none}#intro video{width:100%;height:100%;object-fit:cover;pointer-events:none}@media(max-aspect-ratio:4/3){#intro video{object-fit:contain}}</style>
+<style>#intro{position:fixed;inset:0;z-index:10;background:#000;cursor:none}#intro p{position:absolute;top:22px;right:26px;margin:0;color:#fff;font:400 16px/1.4 Rubik,sans-serif;text-shadow:0 0 4px #000c,0 1px 2px #000a;pointer-events:none;user-select:none}#intro:has(p:not([hidden])){cursor:auto}#intro video{width:100%;height:100%;object-fit:cover;pointer-events:none}@media(max-aspect-ratio:4/3){#intro video{object-fit:contain}}</style>
 </head>
 <body>
-<div id="intro"><video preload="auto" playsinline disablepictureinpicture aria-label="Introfilm"></video></div>
+<div id="intro"><video preload="auto" playsinline disablepictureinpicture aria-label="Introfilm"></video><p id="introsound" hidden>Klicka på videon för ljud</p></div>
 <main id="view"></main>
 
 <div class="hud">
@@ -139,13 +139,13 @@
     </div>
     <div>
       <h3>Trafik på kartan</h3>
-      <fieldset><legend>Felsökningsläge</legend>
+      <fieldset class="debug"><legend>Felsökningsläge</legend>
         <div class="choices">
           <label><input type="radio" name="debug" value="off"><span>Av</span></label>
           <label><input type="radio" name="debug" value="on"><span>På</span></label>
         </div>
       </fieldset>
-      <fieldset><legend>Stresstest</legend>
+      <fieldset class="stress"><legend>Stresstest</legend>
         <div class="choices">
           <label><input type="radio" name="stress" value="1"><span>1×</span></label>
           <label><input type="radio" name="stress" value="2"><span>2×</span></label>
@@ -155,6 +155,13 @@
       <div id="traffic" class="tiles" hidden></div>
     </div>
   </section>
+</dialog>
+
+<dialog id="leave" class="askbox" aria-labelledby="leavet">
+  <div tabindex="-1" autofocus>
+    <h2 id="leavet">Lämna huset?</h2>
+    <p><button type="button" value="yes">Ja</button><button type="button" value="no">Nej</button></p>
+  </div>
 </dialog>
 
 <dialog id="artdlg" class="artcat" aria-label="Konstkatalog">
