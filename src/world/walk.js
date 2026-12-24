@@ -326,8 +326,9 @@ export function* surfaceSteps({ ground, roads = [], segments, shapes = {}, C = 8
 
 // env: { surface (createSurface's), solids (solidGrid's), water(x, z) (deep water there), level(x, z) (its surface,
 // or -Infinity on land), ice (true: frozen over), bounds: { x0, z0, x1, z1 } }
-// (bounds.has(x, z): any shape of ground, the main map with the E18's corridor: tripdrive.js)
-export const inBounds = (b, x, z) => !b || (b.has ? b.has(x, z) : x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1)
+// (bounds.has(x, z): any shape of ground, the main map with the E18's corridor: tripdrive.js; bounds.shut(x, z): ground
+// within them that nobody comes onto, the refinery's: refinery.js)
+export const inBounds = (b, x, z) => !b || !b.shut?.(x, z) && (b.has ? b.has(x, z) : x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1)
 // whether a body may stand at (x, z) at height y (deep water only under a deck)
 const dry = (env, x, z, y) => !env.water?.(x, z) || env.surface.deck(y, x, z)
 

@@ -4,7 +4,7 @@
 // stands within HOUSE_CLEAR of the fence; and it gives the clearance boxes for the trees, the houses and the road tool,
 // and Neste's staff car park outside the gate. No DOM, no three.js.
 import {
-  FENCE, GATE, HOUSE_CLEAR, STAFF, CRUDE, PRODUCT, TANKS, BUNDS, SPHERES, BULLETS, UNITS, PROCESS, CONTROL, BUILDINGS,
+  FENCE, GATE, HOUSE_CLEAR, STAFF, CRUDE, PRODUCT, TANKS, BUNDS, SPHERES, BULLETS, UNITS, PROCESS, CONTROL, BUILDINGS, LEAF,
   FLARE, FLARES, STACKS, RACKS, RACK_W, MASTS, COOLERS, footprints as planFootprints, rackRuns, workerSpots, inFence, fenceRuns,
 } from './refineryplan.js'
 import { hillAt } from './refinerygreen.js'
@@ -65,8 +65,11 @@ export function planRefinery({ holes = [] } = {}) {
     }
     return out
   }
-  // what blocks the way in first person: everything standing, and the fence (in short pieces) with the gate's barriers
-  // and guard house across its gap
+  // Nobody comes in here in first person, on foot or driving, whatever pushes them: walk.js asks it of every step, as of the
+  // map's edge. (What the refinery is like inside is a level of its own, entered by the hole in the fence: story/drive.js)
+  const shut = (x, z) => x > x0 && x < x1 && z > z0 && z < z1 && inFence(x, z)
+  // what blocks the way in first person: everything standing, and the fence (in short pieces) with the sliding gates
+  // across its gap. A hole is shut a little way in, so that one can step into it and no further
   function solids() {
     const out = allFootprints.filter(f => f.kind !== 'staff').map(f => f.rect
       ? { x: (f.rect[0] + f.rect[2]) / 2, z: (f.rect[1] + f.rect[3]) / 2, w: f.rect[2] - f.rect[0], d: f.rect[3] - f.rect[1], a: 0 }
@@ -79,8 +82,15 @@ export function planRefinery({ holes = [] } = {}) {
       }
     }
     for (const r of fenceRuns(holes)) wall(r)
-    // (the gate: the barriers down across both lanes)
-    wall([[GATE.x + 4, GATE.z0], [GATE.x + 4, GATE.z1]])
+    // (on their rail, and past the ends of the fence behind it)
+    wall([[GATE.x - LEAF.out, GATE.z0 - 1], [GATE.x - LEAF.out, GATE.z1 + 1]])
+    for (const h of holes) {
+      const [a, b] = FENCE.map((p, i) => [p, FENCE[(i + 1) % FENCE.length]]).reduce((m, e) => polyDist(h.x, h.z, e) < polyDist(h.x, h.z, m) ? e : m)
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l, w = h.w / 2 + .4
+      // (in is to the right of the way round the fence)
+      const x = h.x - uz * .5, z = h.z + ux * .5
+      wall([[x - ux * w, z - uz * w], [x + ux * w, z + uz * w]])
+    }
     return out
   }
   return {
@@ -88,7 +98,7 @@ export function planRefinery({ holes = [] } = {}) {
     process: PROCESS, control: CONTROL, buildings: BUILDINGS, flare: FLARE, flares: FLARES, stacks: STACKS, racks: RACKS, masts: MASTS,
     coolers: COOLERS, staff, staffRect, box, fence: FENCE, holes, gate: GATE, houseClear: HOUSE_CLEAR,
     footprints: () => allFootprints,
-    distToPlant, onRefinery, inFence, workers, clearances, solids,
+    distToPlant, onRefinery, inFence, shut, workers, clearances, solids,
   }
 }
 

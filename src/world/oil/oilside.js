@@ -4,13 +4,13 @@
 // ring, the cat's hiding places, the sauna in an old tank, the safety inspector's findings and the birds' perches. Built by
 // oilplan.js buildSteps({ story: true }) only. No DOM, no three.js (tests/side.test.js).
 import { PAINT as C, paint } from './oilkit.js'
-import { FLARES, TANKS } from '../refineryplan.js'
+import { FLARES, TANKS, NASTE_CSS } from '../refineryplan.js'
 import { X, Z, hill, lift } from './oilground.js'
 import { buildGrill } from './oilgrill.js'
 
 const { sin, cos, PI, hypot, atan2, max, min, abs } = Math, TAU = PI * 2
 const CARD = paint(0xb08a58, .1), PAPER = paint(0xf1ead6, .1), CHALK = paint(0xe9e4d4, .1), WOOD = paint(0x9a7248, .15), DARKWOOD = paint(0x6b4a2e, .15), CONE = paint(0xe8622a, .3), GOLD = paint(0xe2b526, .4), TOWEL = paint(0xd9e4ea, .1), BIRCH = paint(0x5f8a3a, .1), SULFUR = paint(0xe6cf2a, .05), GREASE = paint(0xc9ced0, .95), PLASTIC = paint(0xf0f0ea, .4)
-const NOTE = { bg: '#f4f0e2', fg: '#2a2620', glow: .35 }, YELLOW = { bg: '#e2b526', fg: '#16221d', glow: .4 }, GREEN = { bg: '#1f7a46', fg: '#ffffff', glow: .7 }, RED = { bg: '#b8291f', fg: '#ffffff', glow: .5 }
+const NOTE = { bg: '#f4f0e2', fg: '#2a2620', glow: .35 }, YELLOW = { bg: '#e2b526', fg: '#16221d', glow: .4 }, NASTE = { bg: NASTE_CSS, fg: '#ffffff', glow: .7 }, RED = { bg: '#b8291f', fg: '#ffffff', glow: .5 }
 const ground = (x, z) => hill(x, z)
 const FLARE_TOWER = { x: X(FLARES[1][0]), z: Z(FLARES[1][1]) } // (oilstory.js has it too)
 
@@ -133,7 +133,7 @@ function tower(s) {
   for (let y = 4; y < top + 3; y += 4.35) { for (const e of [-1, 1]) s.bar(x + e * h, y, z - h, x + e * h, y, z + h, .07, C.yellow); s.bar(x - h, y, z + h, x + h, y, z + h, .07, C.yellow) }
   s.box(x, top + 3, z, 1.9, .5, 1.9, C.dark); s.lamp(x, top + 2.8, z, 'green', 1.4); s.lamp(x, 2.9, z + h, 'green', 1.2)
   for (const e of [-1, 1]) s.wall(x + e * (h + .05), z, .1, h * 2, -1, top + 3); s.wall(x, z + h + .05, h * 2, .1, 2.4, top + 3)
-  s.sign('PERSONALHISS\nENDAST MED KORT', x + h + .5, 1.6, z + h + .1, .9, .45, 0, { ...GREEN, double: true }); s.bar(x + h + .5, 0, z + h + .08, x + h + .5, 1.5, z + h + .08, .06, C.dark)
+  s.sign('PERSONALHISS\nENDAST MED KORT', x + h + .5, 1.6, z + h + .1, .9, .45, 0, { ...NASTE, double: true }); s.bar(x + h + .5, 0, z + h + .08, x + h + .5, 1.5, z + h + .08, .06, C.dark)
   s.decks.push(s.cage = { x0: x - h, z0: z - h, x1: x + h, z1: z + h, y: up + .06, thick: .1, y0: up + .06, y1: up + top })
   s.spot('hiss', x, 0, z + .5, 'Åk hissen', 1.5); s.spot('hiss', x, top, z - .6, 'Åk hissen', 1.4, { up: true })
 }
@@ -191,13 +191,13 @@ function bowling(s) {
   // the barrels that wait, and the wall at the end with the scores
   for (let k = 0; k < 6; k++) s.lathe(x - 5 + (k % 3) * .7, y + h + (k > 2 ? .62 : 0) + .3, z - w + .5, [[0, -.44], [.3, -.44], [.3, .44], [0, .44]], [C.red, C.blue, C.green2][k % 3], { seg: 12, axis: 'z' })
   s.box(x + l + 1.2, y, z, .4, 5, 9, paint(0x54605a, .2), { solid: true }); s.box(x + l + .4, y, z, .5, .9, w * 2, C.black); for (const e of [-3.6, 3.6]) s.lamp(x + l, y + 5.2, z + e, 'cold', 2); for (const e of [6, 14, 22]) { s.bar(x + e, y, z - 3.4, x + e, y + 4, z - 3.4, .08, C.steel); s.bar(x + e, y + 4, z - 3.4, x + e, y + 4, z - 1, .06, C.steel); s.lamp(x + e, y + 3.9, z - 1, 'sodium', 1.8) }
-  s.sign('NATTSKIFTETS BOWLING', x - 3.6, y + h + 2.6, z - w - .1, 3.4, .5, 0, { ...GREEN, double: true }); for (const e of [-5.3, -1.9]) s.bar(x + e, y + h, z - w - .1, x + e, y + h + 2.9, z - w - .1, .07, C.steel)
+  s.sign('NATTSKIFTETS BOWLING', x - 3.6, y + h + 2.6, z - w - .1, 3.4, .5, 0, { ...NASTE, double: true }); for (const e of [-5.3, -1.9]) s.bar(x + e, y + h, z - w - .1, x + e, y + h + 2.9, z - w - .1, .07, C.steel)
   s.spot('bowla', x + stand - .2, y + h, z, 'Rulla ett fat', 1.6)
 }
 function drums(s) {
   s.chunk('drumsigns', { near: 200 })
   DRUMS_AT.forEach((t, i) => { const y = .05; s.sign(['DO', 'RE', 'MI', 'FA', 'SO', 'LA'][i], t.x, y + 3.2, t.z + t.r + .06, 1.5, .8, 0, YELLOW); s.spot('cistern', t.x, 0, t.z, 'Slå', t.r + 1.9, { clue: true, n: i }) })
-  const { x, z } = SPEAKER, y = ground(x, z); s.lathe(x, y, z, [[.1, 0], [.07, 5]], C.steel, { seg: 8 }); s.post(x, z, .14, y, y + 5); for (const a of [0, 1, 2, 3]) s.at(x, y + 4.6, z, a, () => s.lathe(.3, 0, 0, [[.05, -.2], [.12, 0], [.34, .3]], C.alu, { seg: 14, axis: 'x' })); s.lamp(x, y + 3.6, z + .3, 'warm', .8); s.sign('HÖGTALARE 4\nTRYCK FÖR MUSIK', x, y + 1.5, z + .13, .8, .4, 0, GREEN); s.spot('hogtalare', x, y, z + .5, 'Lyssna', 1.7, { clue: true })
+  const { x, z } = SPEAKER, y = ground(x, z); s.lathe(x, y, z, [[.1, 0], [.07, 5]], C.steel, { seg: 8 }); s.post(x, z, .14, y, y + 5); for (const a of [0, 1, 2, 3]) s.at(x, y + 4.6, z, a, () => s.lathe(.3, 0, 0, [[.05, -.2], [.12, 0], [.34, .3]], C.alu, { seg: 14, axis: 'x' })); s.lamp(x, y + 3.6, z + .3, 'warm', .8); s.sign('HÖGTALARE 4\nTRYCK FÖR MUSIK', x, y + 1.5, z + .13, .8, .4, 0, NASTE); s.spot('hogtalare', x, y, z + .5, 'Lyssna', 1.7, { clue: true })
 }
 function cat(s) {
   s.chunk('cat', { near: 160 })
@@ -239,7 +239,7 @@ function safety(s) {
     // a fire extinguisher as a doorstop's work: holding up a door by itself
     slackare() { s.box(0, 0, 0, 1, 2.1, .06, C.green); s.bar(-.55, 0, 0, -.55, 2.2, 0, .08, C.dark); s.lathe(.55, 0, .28, [[.09, 0], [.09, .5], [.03, .56], [.03, .62], [0, .62]], C.red, { seg: 12 }); s.wall(0, 0, 1.1, .16, 0, 2.1); s.sign('BRANDDÖRR\nHÅLLS STÄNGD', 0, 1.5, .045, .7, .3, 0, RED) },
     // an emergency exit painted on a wall that goes nowhere
-    nodutgang() { s.box(0, 0, 0, 3, 2.8, .3, C.brick, { solid: true }); s.sign('NÖDUTGÅNG', 0, 2.4, .17, 1.5, .34, 0, { ...GREEN, glow: 1 }); s.sign(' ', 0, 1.05, .17, .95, 2, 0, { bg: '#d9d4c2', fg: '#000', glow: .2 }); s.sign('◦', .3, 1.05, .18, .15, .15, 0, NOTE) },
+    nodutgang() { s.box(0, 0, 0, 3, 2.8, .3, C.brick, { solid: true }); s.sign('NÖDUTGÅNG', 0, 2.4, .17, 1.5, .34, 0, { ...NASTE, bg: '#1a7f45', glow: 1 }); s.sign(' ', 0, 1.05, .17, .95, 2, 0, { bg: '#d9d4c2', fg: '#000', glow: .2 }); s.sign('◦', .3, 1.05, .18, .15, .15, 0, NOTE) },
     grill() { buildGrill(s) },
     studsmatta() { s.lathe(0, .7, 0, [[1.5, 0], [0, 0]], C.black, { seg: 24 }); s.ring(0, .7, 0, 1.55, .12, C.blue, { seg: 24 }); for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; s.bar(cos(a) * 1.5, 0, sin(a) * 1.5, cos(a) * 1.5, .7, sin(a) * 1.5, .05, C.alu2) } s.post(0, 0, 1.6, 0, .8); s.sign('FALLSKYDD', 0, 1.7, -1.8, 1.3, .35, 0, { ...YELLOW, double: true }); s.bar(0, 0, -1.8, 0, 1.6, -1.8, .06, C.dark) },
     // a ladder on a chair on a cart
@@ -248,7 +248,7 @@ function safety(s) {
     // a toaster on a gas pipe, its lead in a puddle
     brodrost() { s.pipe([[-1.2, 0, 0], [-1.2, .8, 0], [1.2, .8, 0], [1.2, 0, 0]], .13, C.yellow); s.rbox(0, .93, 0, .36, .22, .2, .05, C.alu); for (const e of [-.05, .05]) s.box(0, 1.12, e, .22, .1, .02, WOOD); s.bar(.18, .98, 0, .5, .02, .5, .02, C.black); s.lathe(.6, .02, .7, [[0, 0], [.6, 0]], paint(0x26343c, 1), { seg: 16 }); s.box(.6, .03, .7, .3, .05, .12, PLASTIC); s.sign('GAS', -.7, .8, .15, .4, .16, 0, RED); s.wall(0, 0, 2.6, .3, 0, 1) },
     hangmatta() { for (const e of [-1.7, 1.7]) { s.lathe(e, 0, 0, [[.12, 0], [.12, 2]], C.red, { seg: 10 }); s.post(e, 0, .14, 0, 2); s.valve(e, 1.8, 0, .12, C.dark, 'y') } for (let k = 0; k < 12; k++) { const f = t => [-1.6 + 3.2 * t, 1.5 - sin(t * PI) * .7, 0]; s.bar(...f(k / 12), ...f((k + 1) / 12), k > 1 && k < 10 ? .75 : .1, k % 2 ? C.naste : C.white, { h: .04 }) } s.sign('SJÄLVSTÄNGANDE VENTIL', 0, 2, 0, 1.6, .24, 0, { ...NOTE, double: true }) },
-    dagar() { for (const e of [-1.2, 1.2]) s.bar(e, 0, 0, e, 2.6, 0, .1, C.steel); s.box(0, 1, 0, 2.6, 1.6, .08, C.naste, { solid: true }); s.sign('DAGAR UTAN OLYCKA', 0, 2.3, .05, 2.3, .3, 0, GREEN); s.sign('0', 0, 1.65, .05, 1, .9, 0, { ...NOTE, glow: .8 }); s.sign('REKORD: 1', 0, 1.14, .05, 1, .2, 0, GREEN); s.bar(.6, 0, .5, 1.1, 2, .1, .06, WOOD) },
+    dagar() { for (const e of [-1.2, 1.2]) s.bar(e, 0, 0, e, 2.6, 0, .1, C.steel); s.box(0, 1, 0, 2.6, 1.6, .08, C.naste, { solid: true }); s.sign('DAGAR UTAN OLYCKA', 0, 2.3, .05, 2.3, .3, 0, NASTE); s.sign('0', 0, 1.65, .05, 1, .9, 0, { ...NOTE, glow: .8 }); s.sign('REKORD: 1', 0, 1.14, .05, 1, .2, 0, NASTE); s.bar(.6, 0, .5, 1.1, 2, .1, .06, WOOD) },
     // drums stood on end like dominoes, and a chair on top
     domino() { for (let k = 0; k < 5; k++) for (let y = 0; y < (k === 2 ? 3 : 1 + (k % 2)); y++) s.lathe((k - 2) * .72 + y * .07 * (k % 2 ? 1 : -1), y * .9, y * .05, [[.29, 0], [.29, .88], [0, .85]], [C.red, C.blue, C.iron][(k + y) % 3], { seg: 12 }); s.box(-.05, 2.7 + .42, .1, .42, .04, .42, WOOD); for (const [a, b] of [[-.2, -.1], [.12, -.1], [-.2, .28], [.12, .28]]) s.bar(a, 2.68, b, a, 3.12, b, .04, WOOD); s.box(-.05, 3.14, -.1, .42, .45, .04, WOOD); s.wall(0, 0, 3.6, .7, 0, 2); s.sign('RASTPLATS', 0, .5, .62, .9, .25, 0, NOTE) },
   }
