@@ -302,7 +302,7 @@ function buildJoined(N, e, env) {
 function even(N, { at, to }) {
   const hit = roadNear(N, at, halfOf)
   if (!hit) return null
-  if (hit.seg.type === 'ramp') {
+  if (hit.seg.type === 'ramp' && !to) {
     const P = N.nodes[hit.seg.a].kind === 'merge' ? hit.seg.pts : [...hit.seg.pts].reverse(), k = P.findLastIndex(p => p[3])
     if (k < 1) return null
     const S = P.map((_, i) => lenTo(P, i) - lenTo(P, k)), L = S[P.length - 1], y0 = P[k][2], y1 = P[P.length - 1][2], m1 = (y1 - y0) / L
@@ -310,7 +310,7 @@ function even(N, { at, to }) {
     P.forEach((p, i) => { if (i <= k) return; const s = S[i], t = Math.min(1, s / 24); p[2] = y0 + m1 * s + (m0 - m1) * s * (1 - t) ** 2 })
     return { changed: [hit.seg.id], nodes: [] }
   }
-  const end = roadNear(N, to, halfOf)
+  const end = to && roadNear(N, to, halfOf)
   if (!end) return null
   // (the pieces of the street from one to the other, the fewest)
   let way = null

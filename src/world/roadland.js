@@ -41,6 +41,20 @@ export const ringsOf = N => Object.values(N?.nodes ?? {}).filter(nd => nd?.kind 
 // the network's junctions that are not roundabouts (junctiongrade.js isJunction), each a level disc at its height as far
 // out as its platform reaches (platformOf), as groundOf's pads take them; not one on a bridge or by the motorway
 const ON_DECK = 1.5
+// (no further out than its roads stay near its height: where one slopes on through it, its own bed lies there, or the
+// bank under it was cut down to the junction's height and the road's edge hung in the air)
+const OFF_LEVEL = .35, LEAST = 5
+function levelOut(nd, segs, r) {
+  for (const sg of segs) {
+    const P = sg.a === nd.id ? sg.pts : [...sg.pts].reverse()
+    let s = 0
+    for (let i = 1; i < P.length && s < r; i++) {
+      s += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])
+      if (Math.abs(P[i][2] - nd.y) > OFF_LEVEL) r = Math.max(LEAST, Math.min(r, s))
+    }
+  }
+  return r
+}
 export function platformsOf(N, natural) {
   if (!N?.nodes) return []
   // (read with an index of each node's roads, as junctiongrade.js levelJunctions does, unless it has one)
@@ -55,7 +69,7 @@ export function platformsOf(N, natural) {
       if (nd?.kind !== 'plain' || nd.y == null || !isJunction(N, nd)) continue
       if (natural && nd.y - natural(nd.x, nd.z) > ON_DECK) continue
       if (N.at.get(nd.id).some(sg => TYPES[sg.type]?.kind === 'e18')) continue
-      const w = platformOf(N, nd) * 2, a = Object.assign([nd.x, nd.z], { y: nd.y, w }), b = Object.assign([nd.x + .01, nd.z], { y: nd.y, w })
+      const w = levelOut(nd, N.at.get(nd.id), platformOf(N, nd)) * 2, a = Object.assign([nd.x, nd.z], { y: nd.y, w }), b = Object.assign([nd.x + .01, nd.z], { y: nd.y, w })
       out.push({ line: [a, b], w, disc: true })
     }
     return out
