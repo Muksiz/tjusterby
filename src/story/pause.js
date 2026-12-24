@@ -61,7 +61,7 @@ export function createPause(dialog, { pc, resume, escaping, settings, change, re
     volume.value = master
     drawVolume(master)
     $('output').value = master + ' %'
-    $('#restartNotice').hidden = !restart
+    $('#reloadStory').hidden = !restart
   }
   function update(name, value) {
     $('#settingsError').textContent = change(name, value) ? '' : 'Inställningarna kunde inte sparas.'

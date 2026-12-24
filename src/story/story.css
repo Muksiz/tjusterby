@@ -226,8 +226,10 @@ body:has(#pause[open])>.hud{visibility:hidden}
 #volume::-webkit-slider-thumb{-webkit-appearance:none;width:6px;height:48px}
 #volume::-moz-range-thumb{width:6px;height:48px;border:0}
 .sound:not([data-level=off]) .mute,.sound[data-level=off] :is(.near,.far),.sound[data-level=low] .far{opacity:0}
-#restartNotice{margin-top:14px;font-size:14px;color:var(--sand)}
-#reloadStory{color:var(--sage);font-weight:500;background:#8ec07c22;padding:5px 10px;border-radius:2px}
+/* (on the heading's row, out of the flow: nothing moves when it comes) */
+.graphics{position:relative}
+#reloadStory{position:absolute;right:0;top:-4px;height:34px;padding:0 14px;color:var(--sage);font-size:15px;font-weight:500;background:#8ec07c22;border-radius:2px}
+#reloadStory:hover{background:#8ec07c40}
 .reset button{padding:9px 14px;background:#ebdbb215;border-radius:2px;font-size:15px}
 
 #resetStory{display:inline-flex;align-items:center;gap:9px}
@@ -255,6 +257,7 @@ body:has(#pause[open])>.hud{visibility:hidden}
   #options>div{animation:dimIn .26s ease-out backwards}
   #options>.sound{animation-delay:.05s}
   #options>.reset{animation-delay:.1s}
+  #reloadStory{animation:dimIn .22s ease-out;transition:background .18s}
   #volumeBars i{transition:height .24s cubic-bezier(.3,1.7,.5,1),background .16s;animation:barIn .4s calc(.16s + var(--i)*14ms) cubic-bezier(.3,1.7,.5,1) backwards}
   #options .sound path{transition:opacity .18s}
   #pause nav button,#options span,.reset button{transition:background .18s,box-shadow .18s,color .18s,transform .18s}
