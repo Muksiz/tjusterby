@@ -1,6 +1,7 @@
 // What the first-person places show of the map round them (world/homeworld.js, world/oilworld.js: surroundings), from the
 // files scripts/storyview.js baked, so the story never has to build the board.
 import { CHUNK } from '../world/treechunks.js'
+import { KINDS as LANES } from '../world/lanes.js'
 import { gridAt, loadPack } from './pack.js'
 
 const base = import.meta.env?.BASE_URL ?? '/'
@@ -26,6 +27,13 @@ export function landView({ meta, arrays }) {
   const box = ([x, z, w, d, h, rh, a, wall, roof]) => ({ x, z, w, d, h, rh, a, wall, roof })
   return { height: gridAt(meta.height, arrays.height, .01), houses: meta.houses.map(box), garages: meta.garages.map(box), roads: meta.roads, lanes: [], G, idx, plant: treesOf(arrays.trees), free: () => true, cv: null }
 }
+// the same for where one looks out on more than the woods, the player's house and the simhall: the houses' own sorts, the old
+// town, the cathedral, the small roads, and the ground's picture. cv: map.webp, or none
+export function townView(pack, cv = null) {
+  const v = landView(pack), { town: t, lanes } = pack.meta, gravel = LANES.findIndex(k => k.tex === 1), paved = LANES.findIndex(k => k.tex === 0)
+  if (t) v.houses.forEach((h, i) => { const [kind, style] = t.sorts[t.sort[i]]; if (kind) h.kind = kind; if (style) h.style = style })
+  return { ...v, cv, oldTown: t?.old ?? [], church: t?.church ?? null, lanes: lanes.map(l => ({ w: l.w, kind: l.gravel ? gravel : paved, pts: l.line })) }
+}
 
 const canvas = (rgb, w, h) => {
   const c = document.createElement('canvas'), g = c.getContext('2d'), im = g.createImageData(c.width = w, c.height = h)
@@ -34,6 +42,11 @@ const canvas = (rgb, w, h) => {
   return c
 }
 let land = null
-export const loadHome = () => loadPack(base + 'story/home.bin').then(p => homeView(p, canvas))
-// (kept: the computer's map and the refinery both read it)
+// (kept: the computer's map and the places all read it)
 export const loadLand = () => land ??= loadPack(base + 'story/land.bin').catch(err => { land = null; throw err })
+// (without what fails to come rather than not at all)
+const orNone = p => p.catch(err => { console.error(err); return null })
+const loadPicture = async () => { const im = new Image(); im.src = base + 'story/map.webp'; await im.decode(); return im }
+export const loadTown = async () => { const [p, cv] = await Promise.all([orNone(loadLand()), orNone(loadPicture())]); return p && townView(p, cv) }
+// the land round the house, and the rest of the board beyond it (world/homevista.js map.far)
+export const loadHome = async () => { const [p, far] = await Promise.all([loadPack(base + 'story/home.bin'), loadTown()]), v = homeView(p, canvas); return far ? { ...v, far } : v }
