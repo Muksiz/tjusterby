@@ -1,6 +1,6 @@
 /* The story's page (index.html): the texts over the first-person view, and the computer's window. Pine green, manila and
    newsprint, as Tjusterby Tycoon; blur is limited to the frozen scene behind the pause menu, or while the player is in another window. */
-:root{--pine:#17362b;--deep:#0c211a;--ink:#16221d;--mute:#53635b;--paper:#fbfaf5;--news:#efece1;--line:#d9d8cb;--gold:#e4b45c;--gold-ink:#33230a;--box:rgb(10 26 20 / .84);color-scheme:light}
+:root{--pine:#17362b;--deep:#0c211a;--ink:#16221d;--mute:#53635b;--paper:#fbfaf5;--news:#efece1;--line:#d9d8cb;--gold:#e4b45c;--gold-ink:#33230a;color-scheme:light}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--deep);color:#fff;font:400 16px/1.5 Rubik,sans-serif}
 [hidden]{display:none!important}
@@ -17,28 +17,31 @@ kbd{font:700 13px/1 Rubik,sans-serif;background:var(--gold);color:var(--gold-ink
 .go:hover{background:#f0c676}
 
 .hud{position:fixed;inset:0;pointer-events:none}
-.hud>*{position:absolute;background:var(--box);border-radius:10px}
-.goal{top:18px;left:18px;padding:10px 16px;max-width:min(380px,calc(100vw - 36px));display:grid;line-height:1.35}
-.goal span{font-size:13px;color:var(--gold)}
-.goal b{font-weight:600}
-/* the hint boxes: small, square and in the colours of the pause menu, which follow the place (its themes are below) */
-.hud>:is(.prompt,.hint,.away,.cardkey){padding:6px 11px;border:1px solid color-mix(in srgb,var(--wash) 20%,transparent);border-radius:2px;background:var(--panel);color:var(--text);font-size:14px;font-weight:500;line-height:1.35}
-.hud>:is(.prompt,.away,.cardkey){pointer-events:auto}
-.hud>:is(.prompt,.away,.cardkey):hover{background:color-mix(in srgb,var(--wash) 15%,var(--base))}
-.hud>:is(.prompt,.away,.cardkey) kbd{font-size:12px;padding:3px 6px;border-radius:2px;background:var(--quality);color:var(--on)}
-.away{top:18px;right:18px}
-.shoot{top:66px;display:flex;gap:8px;align-items:center}
-.goal em{display:flex;gap:8px;align-items:center;font-style:normal;color:#d5e2da}
-.goal svg{width:18px;height:18px;color:var(--gold)}
+/* the notices: words alone on the view (their colours and shadow: placethemes.css) */
+.hud>*{position:absolute;color:var(--say);text-shadow:var(--shade)}
+.goal{top:22px;left:26px;max-width:min(420px,calc(100vw - 52px));display:grid;line-height:1.35}
+.goal span{font-size:14px;color:var(--tint)}
+.goal b{font-size:20px;font-weight:500}
+.hud>:is(.prompt,.away,.cardkey){display:flex;align-items:center;gap:10px;padding:4px;font-size:15px;font-weight:500;line-height:1.35;pointer-events:auto}
+.hud>:is(.prompt,.away,.cardkey):hover{color:var(--tint)}
+.hud>:is(.away,.cardkey){top:18px;right:22px}
+.hud>:is(.away,.cardkey) kbd{order:1}
+.hud>:is(.shoot,.cardkey){top:54px}
+.goal em{display:flex;gap:8px;align-items:center;font-style:normal;color:var(--say-soft)}
+.goal svg{width:18px;height:18px;color:var(--tint);filter:drop-shadow(0 0 3px rgb(0 0 0 / .8))}
 .goal i{font-style:normal}
-.prompt{left:50%;bottom:96px;transform:translateX(-50%);display:flex;gap:9px;align-items:center;white-space:nowrap}
-.hud>.hint{left:18px;bottom:18px;padding:5px 10px;font-size:13px;font-weight:400;color:var(--soft);max-width:calc(100vw - 36px)}
-.hint b{color:var(--text);font-weight:500}
-.line{left:50%;top:15%;transform:translateX(-50%);padding:12px 20px;width:max-content;max-width:min(560px,calc(100vw - 36px));display:grid;text-align:center;font-size:18px;line-height:1.4}
-.line b{font-size:13px;font-weight:600;color:var(--gold)}
-.note{left:50%;bottom:90px;transform:translateX(-50%);width:min(520px,calc(100vw - 36px));background:var(--paper);color:var(--ink);padding:20px 24px;pointer-events:auto;cursor:pointer;box-shadow:0 14px 40px rgb(0 0 0 / .45)}
-.note h2{font:400 22px/1.2 'Alfa Slab One',serif;margin-bottom:8px}
-.note span{display:block;margin-top:14px;font-size:14px;color:var(--mute)}
+.hud>.prompt{left:50%;bottom:88px;transform:translateX(-50%);gap:11px;font-size:18px;white-space:nowrap}
+/* (what is said stands low, as a film's subtitles; over a note or a question it moves up) */
+.line{left:50%;bottom:150px;transform:translateX(-50%);width:max-content;max-width:min(640px,calc(100vw - 36px));display:grid;text-align:center;font-size:21px;line-height:1.35}
+.line b{font-size:15px;font-weight:500;color:var(--tint)}
+body:has(:is(#note,#ask):not([hidden])) .line{top:15%;bottom:auto}
+.note,.ask{left:50%;bottom:80px;transform:translateX(-50%);width:min(600px,calc(100vw - 36px));text-align:center;pointer-events:auto}
+.note{cursor:pointer;font-size:18px}
+/* (longer words need a darker view behind them) */
+:is(.note,.ask)::before{content:'';position:absolute;inset:-60px -160px -90px;z-index:-1;background:radial-gradient(closest-side,rgb(0 0 0 / .66),transparent);pointer-events:none}
+:is(.note,.ask) h2{font-size:24px;font-weight:500;line-height:1.25;margin-bottom:8px;text-wrap:balance}
+.note p{text-wrap:pretty}
+.note span{display:flex;gap:9px;align-items:center;justify-content:center;margin-top:14px;font-size:15px;color:var(--say-soft)}
 .note:not([hidden])~.prompt,.hud:has(.note:not([hidden])) .prompt{display:none}
 /* the frame rate: over the computer's window too, dark on its white post */
 .fps{position:fixed;right:7px;bottom:calc(6px + env(safe-area-inset-bottom));font-size:10px;font-weight:500;line-height:1;font-variant-numeric:tabular-nums;opacity:.6;text-shadow:0 0 3px rgb(0 0 0 / .75),0 1px 2px rgb(0 0 0 / .6);pointer-events:none}
@@ -46,19 +49,16 @@ kbd{font:700 13px/1 Rubik,sans-serif;background:var(--gold);color:var(--gold-ink
 .fps.ink{color:var(--ink);text-shadow:none}
 /* the swimming hall (swimhud.js) */
 .film{position:fixed;inset:0;pointer-events:none;opacity:0}
-.task{top:104px;left:18px;padding:12px 16px;width:min(300px,calc(100vw - 36px));display:grid;gap:2px;line-height:1.35}
-.task b{font-weight:600}
-.task span{font-size:14px;color:#d5e2da}
-.task em{font-style:normal;font-weight:600;color:var(--gold);margin-top:6px;font-variant-numeric:tabular-nums}
-.task.done b:after{content:' ✓';color:var(--gold)}
-.cardkey{top:66px;right:18px;display:flex;gap:8px;align-items:center}
-.ask{left:50%;bottom:90px;transform:translateX(-50%);width:min(520px,calc(100vw - 36px));padding:20px 24px;pointer-events:auto}
-.ask h2{font:400 22px/1.25 'Alfa Slab One',serif;margin-bottom:14px;text-wrap:balance}
+.task{top:108px;left:26px;width:min(320px,calc(100vw - 52px));display:grid;gap:2px;line-height:1.35}
+.task b{font-size:18px;font-weight:500}
+.task span{color:var(--say-soft)}
+.task em{font-style:normal;font-size:17px;font-weight:600;color:var(--tint);margin-top:4px;font-variant-numeric:tabular-nums}
+.task.done b:after{content:' ✓';color:var(--tint)}
 body:has(#ask:not([hidden])) #prompt{display:none}
-.ask div{display:grid;gap:8px}
-.ask button{display:flex;gap:12px;align-items:center;padding:9px 12px;border-radius:8px;background:rgb(255 255 255 / .1);text-align:left}
-.ask button:hover{background:rgb(255 255 255 / .2)}
-.hud>.card{left:50%;top:50%;transform:translate(-50%,-50%);width:min(860px,calc(100vw - 36px));max-height:calc(100vh - 36px);overflow:auto;padding:24px 28px;background:#e8f3f1;color:var(--ink);box-shadow:0 14px 40px rgb(0 0 0 / .45);pointer-events:auto;cursor:pointer}
+.ask div{display:grid;gap:4px;justify-items:center}
+.ask button{display:flex;gap:11px;align-items:center;padding:6px 10px;font-size:18px;text-shadow:inherit}
+.ask button:hover{color:var(--tint)}
+.hud>.card{border-radius:10px;text-shadow:none;left:50%;top:50%;transform:translate(-50%,-50%);width:min(860px,calc(100vw - 36px));max-height:calc(100vh - 36px);overflow:auto;padding:24px 28px;background:#e8f3f1;color:var(--ink);box-shadow:0 14px 40px rgb(0 0 0 / .45);pointer-events:auto;cursor:pointer}
 .hud>.card.full{background:#f6e3b0}
 .card h2{font:400 28px/1.2 'Alfa Slab One',serif}
 .card p{color:var(--mute);margin:2px 0 16px}
@@ -68,12 +68,12 @@ body:has(#ask:not([hidden])) #prompt{display:none}
 .card li span{font-size:12.5px;color:#cfe5df}
 .card li.done{background:var(--pine);border-color:var(--pine)}
 .card li.done b{color:#fff;font-weight:600}
-.bookb{top:114px}
-.meter{left:50%;top:18px;transform:translateX(-50%);padding:9px 16px 11px;min-width:220px;text-align:center}
+.hud>.bookb{top:90px}
+.meter{left:50%;top:18px;transform:translateX(-50%);min-width:220px;text-align:center}
 .meter b{display:block;font-weight:600;font-variant-numeric:tabular-nums}
-.meter i{display:block;height:6px;border-radius:3px;background:rgb(255 255 255 / .18);margin-top:8px;overflow:hidden}
-.meter u{display:block;height:100%;background:var(--gold);transform-origin:0 0;scale:0 1}
-.meter.low u{background:#e2674a}
+.meter i{display:block;height:4px;border-radius:2px;background:rgb(255 255 255 / .4);box-shadow:0 0 6px rgb(0 0 0 / .6);margin-top:8px;overflow:hidden}
+.meter u{display:block;height:100%;background:var(--tint);transform-origin:0 0;scale:0 1}
+.meter.low u{background:#ff8a6b}
 .book{position:fixed;right:18px;top:166px;width:min(340px,calc(100vw - 36px));max-height:calc(100dvh - 190px);overflow-y:auto;background:var(--paper);color:var(--ink);padding:18px 20px;border-radius:6px;box-shadow:0 14px 40px rgb(0 0 0 / .4)}
 .book h2{font:400 20px/1.2 'Alfa Slab One',serif;margin-bottom:10px}
 .book ul{list-style:none;padding:0;margin:0;display:grid;gap:12px}
@@ -160,7 +160,7 @@ button.mark:focus-visible i{outline:3px solid #fff;outline-offset:2px}
 .mapcard b{font:400 20px/1.2 'Alfa Slab One',serif}
 .mapcard span{font-size:14px;color:var(--mute)}
 .mapcard p{margin:8px 0 12px}
-@media (max-width:700px){.task{top:auto;bottom:150px}.post{grid-template-columns:1fr;grid-template-rows:auto 1fr}.list{border-right:0;max-height:32vh}.pc nav button{padding:0 12px}#letter,#issue{padding-top:22px}.goal{top:62px}}
+@media (max-width:700px){.task{top:auto;bottom:150px}.line{top:24%;bottom:auto}.post{grid-template-columns:1fr;grid-template-rows:auto 1fr}.list{border-right:0;max-height:32vh}.pc nav button{padding:0 12px}#letter,#issue{padding-top:22px}.goal{top:62px}}
 @media (prefers-reduced-motion:reduce){.veil{transition:none}}
 
 /* Pause menu. Keep the computer map’s own palette. */

@@ -248,23 +248,16 @@ body.dbgmode #shopsec,body.dbgmode #projsec{display:none}
 .follow .farr:hover{color:var(--gold);background:rgb(var(--hi) / .07)}
 .follow .farr:focus-visible{outline:2px solid var(--gold)}
 #followt[hidden],#fstop[hidden]{display:none}
-/* the boxes that hint at keys, as the pause menu: small, flat and square, in the colours of the place (placethemes.css) */
-.placehud{--hb:var(--panel);--hb-hi:color-mix(in srgb,var(--wash) 15%,var(--base));--hb-edge:color-mix(in srgb,var(--wash) 20%,transparent);--hb-text:var(--text);--hb-soft:var(--soft);--hb-key:var(--quality);--hb-ink:var(--on)}
-/* first person (world/firstperson.js): the car button on the right, the keys along the bottom; the map's hint and
-   follow chip make way */
-.fpbar{position:absolute;right:12px;bottom:calc(48px + env(safe-area-inset-bottom));z-index:2;display:flex;align-items:center;gap:8px}
-.fpbar[hidden],.fphint[hidden]{display:none}
-.fpcar{display:flex;align-items:center;gap:8px;border:1px solid var(--hb-edge);background:var(--hb);color:var(--hb-text);border-radius:2px;padding:6px 11px;font:inherit;font-size:14px;font-weight:500;cursor:pointer}
-.fpcar:hover{background:var(--hb-hi)}
+/* first person (world/firstperson.js): the car button on the right, and what E does; words alone, as in the story
+   (placethemes.css) */
+.fpbar{position:absolute;right:22px;bottom:calc(48px + env(safe-area-inset-bottom));z-index:2}
+.fpbar[hidden]{display:none}
+.fpcar,.placeprompt{display:flex;align-items:center;gap:10px;padding:4px;border:0;background:none;color:var(--say);font:inherit;font-size:16px;font-weight:500;text-shadow:var(--shade);cursor:pointer}
+:is(.fpcar,.placeprompt):hover{color:var(--tint)}
 .fpcar:focus-visible{outline:2px solid var(--gold)}
-.fpcar svg{width:19px;height:19px}
-.fpcar kbd,.placeprompt kbd{font:700 12px/1 Rubik,sans-serif;background:var(--hb-key);color:var(--hb-ink);border-radius:2px;padding:3px 6px}
-.fpcar[aria-pressed=true]{background:var(--hb-key);color:var(--hb-ink)}
-.fpcar[aria-pressed=true] kbd{background:var(--hb-ink);color:var(--hb-key)}
-.fphint{position:absolute;bottom:calc(14px + env(safe-area-inset-bottom));left:calc(var(--cover) + 14px);z-index:2;margin:0;font-size:13px;color:var(--hb-soft);background:var(--hb);border:1px solid var(--hb-edge);border-radius:2px;padding:5px 10px;pointer-events:none;max-width:calc(100% - var(--cover) - 268px)}
-.fphint b{color:var(--hb-text);font-weight:500}
+.fpcar svg{width:21px;height:21px;filter:drop-shadow(0 0 3px rgb(0 0 0 / .8))}
 .placeprompt[hidden]{display:none}
-.placeprompt{position:absolute;left:50%;bottom:calc(68px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2;display:flex;align-items:center;gap:9px;border:1px solid var(--hb-edge);border-radius:2px;padding:6px 11px;background:var(--hb);color:var(--hb-text);font:inherit;font-size:14px;font-weight:500;cursor:pointer}
+.placeprompt{position:absolute;left:50%;bottom:calc(68px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2;gap:11px;font-size:18px;white-space:nowrap}
 /* where the player is, on the map seen from above (world/youmark.js) */
 .youmark{position:absolute;left:0;top:0;z-index:2;padding:0;border:0;background:none;font:inherit;cursor:pointer}
 .youmark[hidden]{display:none}
@@ -275,7 +268,6 @@ body.dbgmode #shopsec,body.dbgmode #projsec{display:none}
 .youmark:focus-visible{outline:none}
 .youmark:focus-visible i{outline:2px solid var(--text);outline-offset:3px}
 @media (prefers-reduced-motion:no-preference){.youmark i::after{content:'';position:absolute;inset:-3px;border-radius:50%;border:2px solid var(--map);animation:youhere 2.4s ease-out infinite}@keyframes youhere{to{transform:scale(2.6);opacity:0}}}
-.placeprompt:hover{background:var(--hb-hi)}
 /* GTA-style crash banner: solid alpha surfaces, transform/opacity only (no backdrop-filter) */
 /* a wrecked or stuck car stood on the road again (main.js recoverUI) */
 .carblack{position:absolute;inset:0;z-index:4;pointer-events:none;background:#000;opacity:0;transition:opacity .35s}

@@ -406,7 +406,14 @@ describe('detailed house interior & backyard simulation (homeplan.js)', () => {
     const stool = at(-3.35, 1.5, EAST, F), lounger = at(2.675, -18.4, NORTH, .18)
     expect(stool.id).toBe('stool'); expect(lounger.id).toBe('lounger'); expect(lounger.label).toBe('Ligg ner')
     for (const [it, x, z] of [[bench, -2.4, -4.0], [stool, -3.35, 1.5], [lounger, 2.675, -18.4]]) { const e = seatOf(it, { x, y: F }); expect(Math.hypot(e.x - x, e.z - z)).toBeLessThan(2); expect(e.y).toBeLessThan(homeCeilingAt(e.x, e.z, F)) }
-    for (const id of ['swing', 'beanbag', 'stool', 'bench']) expect(HOME_INTERACTABLES.find(i => i.id === id).label).toBe('Sätt dig')
+    // the sofa: on the cushion one stands by, facing the television; the toilet, not through the kitchen's wall behind it
+    const sofa = at(2.1, 2.7, WEST, F), toilet = at(-2.2, -2.75, SOUTH, F)
+    expect(sofa.id).toBe('sofa'); expect(toilet.id).toBe('toilet'); expect(at(-2.2, -1.25, NORTH, F)?.id).not.toBe('toilet')
+    expect(seatOf(sofa, { x: 2.1, y: F, z: 2.7 })).toMatchObject({ z: 2.7, yaw: EAST }); expect(seatOf(sofa, { x: 1, y: F, z: 5 }).z).toBeLessThan(4)
+    expect(Math.abs(seatOf(toilet, { x: -2.2, y: F, z: -2.75 }).yaw)).toBe(0)
+    // (the bench in the sauna, not through its glass)
+    expect(at(-2.9, -3.5, NORTH, F)?.id).not.toBe('bench')
+    for (const id of ['swing', 'beanbag', 'stool', 'bench', 'sofa', 'toilet', 'deckchair', 'computer']) expect(HOME_INTERACTABLES.find(i => i.id === id).label).toBe('Sätt dig')
   })
 
   test('the stair leads up to the loft and down again, and nobody falls off either', () => {

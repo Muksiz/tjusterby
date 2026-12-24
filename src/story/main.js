@@ -70,11 +70,12 @@ const cover = async (t, to = 'home') => { text($('#veilt'), t); const shown = sh
 const wait = ms => new Promise(r => setTimeout(r, ms))
 function hud(st) {
   $('#prompt').hidden = !st?.prompt; if (st?.prompt) text($('#promptt'), st.prompt)
-  $('#hint').hidden = !st?.hint; if (st?.hint && $('#hint').innerHTML !== st.hint) $('#hint').innerHTML = st.hint
 }
 const timers = storyTimers()
-let lineFor = 0, noteFor = 0
-function line([who, said], secs = 7) { text($('#who'), who); text($('#said'), said); $('#line').hidden = false; timers.cancel(lineFor); lineFor = timers.after(() => { $('#line').hidden = true }, secs * 1000) }
+let lineFor = 0, noteFor = 0, asides = false
+function line([who, said], secs = 7) { asides = false; text($('#who'), who); text($('#said'), said); $('#line').hidden = false; timers.cancel(lineFor); lineFor = timers.after(() => { $('#line').hidden = true }, secs * 1000) }
+// what a thing in the place answers when E is pressed at it: never over what somebody says in the story
+function aside(words, secs) { if (!$('#line').hidden && !asides) return; line(words, secs); asides = true }
 function note(c) { text($('#notet'), c.title); text($('#noteb'), c.text); $('#note').hidden = false; timers.cancel(noteFor); noteFor = timers.after(closeNote, 14e3) }
 // a paper of the refinery's (papers.js), to be read as long as one likes
 let onClosed = null, papers = null
@@ -133,7 +134,7 @@ const switcher = createPlaceSwitch(PLACES, {
     if (id === 'home') S.tod = null
     const make = await PLACES[id].load()
     atlas = PLACES[id].map ? await PLACES[id].map() : null
-    const common = { el, keys, lock, renderer, quality, reduce, winter: false, progress: t => text($('#veilt'), t), onState: hud, onSound: (...a) => sfx(...a) }
+    const common = { el, keys, lock, renderer, quality, reduce, winter: false, progress: t => text($('#veilt'), t), onState: hud, onLine: aside, onSound: (...a) => sfx(...a) }
     if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: artNow(), onCatalog: openCatalog, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown }, bag: S.missions.naste.done ? { onTake: takeBag } : null, wardrobe: { robe: S.missions.naste.end === 'kna', onOpen() { if (this.robe) line(['Du', 'Den där är inte min. Den passar precis.'], 7) } }, cars: { supra: carHome(S, 'supra') }, onRecall: kind => { const away = recall(S, kind); save(); return away }, onDrive: driveOff, wake: waking, start: starting ? 'hammock' : null, onExit: askLeave })
     if (id === 'ute') { film = walking = false; out = null; await pc.turnOff(); save(); return make({ box: $('#view'), S, at: outAt, drive: driving, dev: DEV, progress: p => text($('#veilt'), `${PLACES.ute.entering} ${Math.round(p * 100)} %`), tell: heardOutside }) }
     if (id === 'emsalo') return make({ ...common, skyMaps: skyMaps(), onExit: goHome })

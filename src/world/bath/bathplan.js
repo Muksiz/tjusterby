@@ -415,33 +415,33 @@ const HALF = Math.PI / 2
 
 // ---------- what one can do ----------
 // at: where the eyes go; yaw: what they look at (atan2 of the way away from it, as the walker's)
-const SIT = [], sit = (id, room, x, z, at, yaw, label, text, r = 1.35, pitch = -.04) => SIT.push({ id, kind: 'sit', room, x, z, at, yaw, pitch, label, text, r })
-sit('soffa', 'aula', -4.4, 17.2, [-4.7, UP + 1.2, 17.6], -HALF - .5, 'Sätt dig och vänta', 'Soffan vid omklädningsrummen: någon tar alltid längre tid på sig', 1.8)
-sit('soffa2', 'aula', -1.4, 13.8, [-1.4, UP + 1.2, 13.4], Math.PI + .2, 'Sätt dig i soffan', 'Soffan vid omklädningsrummen', 1.5)
-sit('utsikt', 'aula', 7, 2.9, [7, UP + 1.25, 2.4], 0, 'Sätt dig vid fönstret', 'Utsikt över Stora hallen', 1.4, -.22)
-sit('kafe', 'aula', 29.5, 4.05, [29.5, UP + 1.22, 4.05], .12, 'Slå dig ner i kaféet', 'Kafé Kallsupen: munk och kaffe 4,50 €', 1.5, -.14)
-sit('laktare', 'hall', 21, -30.2, [21, 1.75, -31.6], 0, 'Sätt dig på läktaren', 'Läktaren', 2.2, -.12)
-sit('bubbel', 'hall', 40.5, -25.2, [40.5, 3.36, -27.6], Math.PI, 'Sätt dig i bubblet', 'Bubbelpoolen: 36 grader', 2.8, -.05)
+const SIT = [], sit = (id, room, x, z, at, yaw, label, r = 1.35, pitch = -.04) => SIT.push({ id, kind: 'sit', room, x, z, at, yaw, pitch, label, r })
+sit('soffa', 'aula', -4.4, 17.2, [-4.7, UP + 1.2, 17.6], -HALF - .5, 'Sätt dig', 1.8)
+sit('soffa2', 'aula', -1.4, 13.8, [-1.4, UP + 1.2, 13.4], Math.PI + .2, 'Sätt dig', 1.5)
+sit('utsikt', 'aula', 7, 2.9, [7, UP + 1.25, 2.4], 0, 'Sätt dig', 1.4, -.22)
+sit('kafe', 'aula', 29.5, 4.05, [29.5, UP + 1.22, 4.05], .12, 'Sätt dig', 1.5, -.14)
+sit('laktare', 'hall', 21, -30.2, [21, 1.75, -31.6], 0, 'Sätt dig', 2.2, -.12)
+sit('bubbel', 'hall', 40.5, -25.2, [40.5, 3.36, -27.6], Math.PI, 'Kliv i', 2.8, -.05)
 for (const [id, room, X, s] of [['dbastu', 'dBastu', -27.6, 1], ['hbastu', 'hBastu', -28.9, -1]]) {
-  sit(id, room, X + s * 1.25, 8.4, [X - s * .1, UP + 1.68, 8.4], -s * HALF, 'Sätt dig på laven', 'Bastun: 85 grader', .9, -.1)
-  for (const [k, z, a] of [['n', 6.75, Math.PI], ['s', 10.05, 0]]) sit(id + k, room, X + s * 2.9, z, [X + s * 2.9, UP + 1.68, k === 'n' ? 5.8 : 11], a, 'Sätt dig på laven', 'Bastun: 85 grader', .7, -.1)
+  sit(id, room, X + s * 1.25, 8.4, [X - s * .1, UP + 1.68, 8.4], -s * HALF, 'Sätt dig', .9, -.1)
+  for (const [k, z, a] of [['n', 6.75, Math.PI], ['s', 10.05, 0]]) sit(id + k, room, X + s * 2.9, z, [X + s * 2.9, UP + 1.68, k === 'n' ? 5.8 : 11], a, 'Sätt dig', .7, -.1)
 }
-sit('danga', 'dAnga', -26, 2.7, [-26.7, UP + 1.3, 2.7], -HALF, 'Sätt dig i ångan', 'Ångbastun: 45 grader och hundra procents luftfuktighet', 1.6)
-sit('hanga', 'hAnga', -30.5, 2.7, [-29.8, UP + 1.3, 2.7], HALF, 'Sätt dig i ångan', 'Ångbastun: 45 grader och hundra procents luftfuktighet', 1.6)
-sit('grotta', 'grotta', -39.6, 11.2, [-45.4, .2, 11.2], -HALF, 'Sjunk ner i värmen', 'Värmegrottan: 38 grader, uppvärmd av servrarna', 3.4, .03)
+sit('danga', 'dAnga', -26, 2.7, [-26.7, UP + 1.3, 2.7], -HALF, 'Sätt dig', 1.6)
+sit('hanga', 'hAnga', -30.5, 2.7, [-29.8, UP + 1.3, 2.7], HALF, 'Sätt dig', 1.6)
+sit('grotta', 'grotta', -39.6, 11.2, [-45.4, .2, 11.2], -HALF, 'Kliv i', 3.4, .03)
 for (const it of ITEMS) if (it.kind.endsWith('lounger')) {
   const y = it.y ?? 0, s = Math.sin(it.ry), c = Math.cos(it.ry)
-  sit(`vila${SIT.length}`, it.room, it.x, it.z, [it.x + s * .42, y + .95, it.z + c * .42], it.ry, 'Lägg dig i solstolen', 'Solstolen: ingen har lagt sin handduk här', 1.25, .06)
+  sit(`vila${SIT.length}`, it.room, it.x, it.z, [it.x + s * .42, y + .95, it.z + c * .42], it.ry, 'Ligg ner', 1.25, .06)
 }
 export const SPOTS = [
   ...SIT,
-  { id: 'dloyly', kind: 'loyly', room: 'dBastu', x: -23.2, z: 8.6, r: 1.15, label: 'Kasta bad' },
-  { id: 'hloyly', kind: 'loyly', room: 'hBastu', x: -33.3, z: 8.6, r: 1.15, label: 'Kasta bad' },
+  { id: 'dloyly', kind: 'loyly', room: 'dBastu', x: -23.2, z: 8.6, r: 1.15, label: 'Basta' },
+  { id: 'hloyly', kind: 'loyly', room: 'hBastu', x: -33.3, z: 8.6, r: 1.15, label: 'Basta' },
   { id: 'dskap', kind: 'locker', room: 'dOmk', x: -19, z: 16.6, r: 1.1, label: 'Ditt skåp' },
   { id: 'hskap', kind: 'locker', room: 'hOmk', x: -37.5, z: 17, r: 1.1, label: 'Ditt skåp' },
-  { id: 'rutsch', kind: 'slide', room: 'manet', x: 84.6, z: 6.7, y: 7.6, r: 1.5, label: 'Åk rutschkanan' },
+  { id: 'rutsch', kind: 'slide', room: 'manet', x: 84.6, z: 6.7, y: 7.6, r: 1.5, label: 'Åk' },
   ...ITEMS.filter(i => i.kind === 'shower').map((s, i) => ({ id: `dusch${i}`, kind: 'shower', room: s.room, x: s.x + Math.sin(s.ry) * .55, z: s.z + Math.cos(s.ry) * .55, hx: s.x + Math.sin(s.ry) * .36, hz: s.z + Math.cos(s.ry) * .36, r: .75, label: 'Duscha' })),
-  { id: 'exit', kind: 'exit', room: 'aula', x: 17, z: 27.2, r: 2.3, label: 'Gå ut till Borgå' },
+  { id: 'exit', kind: 'exit', room: 'aula', x: 17, z: 27.2, r: 2.3, label: 'Gå ut' },
 ]
 export const SPAWN = { x: 17, y: UP, z: 25.2, yaw: 0, pitch: -.05 }
 

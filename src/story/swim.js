@@ -99,7 +99,7 @@ export function createSwim(kept, hooks) {
     },
     // what E does here, if it is the mission's
     spot(p) {
-      if (M.step === 'fritt' && !fly && near(p, LEDGE.x, LEDGE.z, 3.6) && p.y > 7.5) return { id: 'ut', label: 'Simma ut i luften', use() { fly = { x: p.ex, y: p.ey, z: p.ez }; hooks.sound?.('float'); say(WHO[M.who] ?? WHO[0], 'Du') } }
+      if (M.step === 'fritt' && !fly && near(p, LEDGE.x, LEDGE.z, 3.6) && p.y > 7.5) return { id: 'ut', label: 'Simma ut', use() { fly = { x: p.ex, y: p.ey, z: p.ez }; hooks.sound?.('float'); say(WHO[M.who] ?? WHO[0], 'Du') } }
       let best = null, bs = 1e9
       for (const o of games()) for (const s of o.spots ?? []) {
         if (s.off?.() || Math.abs(s.y - p.y) > 1.9) continue

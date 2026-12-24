@@ -15,9 +15,9 @@ const SMOKE = { rate: 1.1, size: .3, grow: .8, life: 2.6, color: 0xc4c9cf, rise:
 // what the page tells its parent
 export const tellParent = m => { if (parent !== window) parent.postMessage({ ute: true, ...m }, location.origin) }
 
-// world: createWorld()'s, just built; params: tod, at (START), seen, job, done, swim, cars (cars.js carsOut), drive (one of CARS: at its wheel); film: play it at once (dev). hint(text or null)
+// world: createWorld()'s, just built; params: tod, at (START), seen, job, done, swim, cars (cars.js carsOut), drive (one of CARS: at its wheel); film: play it at once (dev).
 // open: the regions of the map found so far (null: nothing is dark); found(open): there was one more
-export function goOutside(world, params, { reduce = false, hint = () => {}, open = null, found = () => {} } = {}) {
+export function goOutside(world, params, { reduce = false, open = null, found = () => {} } = {}) {
   const num = +params.get('tod'), start = START[params.get('at')] ?? START.hem
   const out = createOuting({ tod: num > 0 && num < 1 ? num : START_T, seen: params.get('seen') === '1', job: params.get('job') !== '0', done: params.get('done') === '1', swim: params.get('swim') === '1' })
   let guest = null, gone = false, told = 0, was = null
@@ -46,8 +46,8 @@ export function goOutside(world, params, { reduce = false, hint = () => {}, open
     }
     smokersOut()
     const happen = (e, body) => {
-      if (e === 'film') { car.x = body.x; car.y = body.y; car.z = body.z; car.h = body.h; hint('Mellanslag: hoppa över'); tellParent({ film: true }) }
-      if (e === 'over') { guest.cam = null; den.visible = false; hint(null); tellParent({ film: false }) }
+      if (e === 'film') { car.x = body.x; car.y = body.y; car.z = body.z; car.h = body.h; tellParent({ film: true }) }
+      if (e === 'over') { guest.cam = null; den.visible = false; tellParent({ film: false }) }
       if (e === 'dark' || e === 'over') { smokersOut(); renew() }
     }
     return guest = {
@@ -57,7 +57,7 @@ export function goOutside(world, params, { reduce = false, hint = () => {}, open
       // the men, and the way they bar
       solids: () => out.dark ? [] : [...SMOKERS, { x: HOLE.x, z: HOLE.z, w: HOLE.w + .4, d: .4, a: 0 }],
       placeAt: (x, z) => gone ? null : out.placeAt(x, z),
-      prompt: id => id === 'home' ? 'Gå in' : id === 'simmaren' ? 'Gå in i simhallen' : 'Kryp in genom hålet',
+      prompt: id => id === 'home' || id === 'simmaren' ? 'Gå in' : 'Kryp in',
       go(id) { if (gone) return; gone = true; tellParent({ go: id, tod: out.tod, seen: out.seen, cars: world.cars() }) },
       skip: () => out.skip(),
       // where the player is, for the marker on the map

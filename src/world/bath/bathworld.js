@@ -27,7 +27,6 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 const LOOK = .0024, PITCH_MAX = 1.5, FAR = 2600
 export const BATH_FOV = 70
 const WHITE = new THREE.Color(1, 1, 1), LAWN = new THREE.Color(0x6d7f4a), SNOW = new THREE.Color(0xdfe9f7)
-const SWIM = 'WASD: simma · Shift: crawla · C: dyk · Mellanslag: flyt upp · E: kliv upp vid kanten'
 const EXIT = '← Gå ut till Borgå'
 
 async function loadLight(url) {
@@ -181,14 +180,13 @@ export async function buildBathWorld({ el, keys, lock = null, renderer = null, s
     return true
   }
   function say(force = false) {
-    const free = !sitting && !slide, own = free && mission?.spot(), away = own || mission?.driving, near = free ? own || (away ? null : nearestSpot(me)) : null, edge = free && !away && wayOut(me, out), here = roomAt(me.x, me.z, me.y + .6)?.name ?? ''
-    const key = `${sitting?.id ?? ''}|${edge ? 'up' : near?.id ?? ''}|${near?.label ?? ''}|${here}|${me.wade > .5}|${!!slide}`
+    const free = !sitting && !slide, own = free && mission?.spot(), away = own || mission?.driving, near = free ? own || (away ? null : nearestSpot(me)) : null, edge = free && !away && wayOut(me, out)
+    const key = `${sitting?.id ?? ''}|${edge ? 'up' : near?.id ?? ''}|${near?.label ?? ''}|${!!slide}`
     if (!force && key === hintKey) return
     hintKey = key
     onState?.({
       sitting: sitting?.id ?? null, exit: EXIT,
-      prompt: sitting ? 'Res dig' : slide ? null : edge ? 'Kliv upp' : near?.label ?? null, promptId: sitting ? 'stand' : edge ? 'up' : near?.id ?? null,
-      hint: sitting ? `<b>${sitting.text}</b> · Musen: se dig omkring · E: res dig` : slide ? '<b>Rutschkanan</b> · Håll i badbyxorna' : me.wade > .5 ? `<b>${here}</b> · ${SWIM}` : null,
+      prompt: sitting || slide ? null : edge ? 'Kliv upp' : near?.label ?? null, promptId: sitting ? 'stand' : edge ? 'up' : near?.id ?? null,
     })
   }
 
