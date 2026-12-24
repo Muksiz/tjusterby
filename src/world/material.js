@@ -138,3 +138,11 @@ export async function createWorldRenderer({ antialias = true, forceWebGL = false
   const backend = renderer.backend?.isWebGPUBackend ? 'webgpu' : 'webgl2'
   return { renderer, backend }
 }
+
+// Let go of all the renderer remembers of a world that has been disposed of and is not drawn again. three keeps one
+// record for each mesh and pass drawn, with its scene, until the material is disposed of; the materials a world shares or
+// makes for its shadows never are, and one such record held the whole world in memory. What is drawn next is recorded again
+export function forgetDrawn(renderer) {
+  renderer._objects?.dispose()
+  renderer._renderLists?.dispose()
+}

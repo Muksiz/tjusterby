@@ -1100,7 +1100,7 @@ export function marketSquare(w, d, groundY = () => 0, { season = 'summer', crown
     if (!MARKET_SEASONS.includes(s) || s === shown) return
     if (!layers[s]) { layers[s] = seasonLayer(marketPlan(s), groundY, crowns); group.add(layers[s].group) }
     for (const [k, l] of Object.entries(layers)) l.group.visible = k === s
-    shown = s
+    group.season = shown = s   // (a plain value: a getter here would keep a whole world in memory)
     uMoss.value = MOSS[s]
     layers[s].pools.userData.setNight(night)
   }
@@ -1112,7 +1112,6 @@ export function marketSquare(w, d, groundY = () => 0, { season = 'summer', crown
     if (n !== night) { night = n; layers[shown]?.pools.userData.setNight(n) }
   }
   group.layer = s => layers[s] ?? null
-  Object.defineProperty(group, 'season', { get: () => shown })
   group.setSeason(season)
   return group
 }
