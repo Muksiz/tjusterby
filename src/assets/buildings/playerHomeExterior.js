@@ -55,7 +55,7 @@ function addFenceRun(parts, u0, v0, u1, v1, h = 1.15) {
 
 // Separate always-open garage (no gate/door!) matching the A-frame's charcoal walls & brown roof
 function addOpenGarage(parts) {
-  const { u, v, w, d, h, rise } = PLAYER_HOME.garage
+  const { u, v, w, d, h, rise, window: win } = PLAYER_HOME.garage
   const t = 0.22
   // Concrete slab & skirt into ground
   parts.push(part(box(w + 0.2, 0.85, d + 0.2), PLINTH, { x: u, y: -0.75, z: v }))
@@ -72,6 +72,10 @@ function addOpenGarage(parts) {
   // Pitched gable roof (ridge along depth d)
   parts.push(part(gable(d + 0.3, w + 0.55, rise, 0.15), ROOF_BROWN, { x: u, y: h, z: v, ry: Math.PI / 2 }))
   parts.push(part(box(0.14, 0.12, d + 0.65), 0x2f2d2c, { x: u, y: h + rise - 0.03, z: v }))
+  // Its roof window on the slope towards the house: a pale frame with dark glass in it
+  const run = (w + 0.55) / 2 + 0.15, tilt = Math.atan2(rise, run), up = (win.t0 + win.t1) / 2, across = (win.t1 - win.t0) * Math.hypot(run, rise), along = win.z1 - win.z0
+  for (const [grow, color, lift] of [[0.12, 0xf0ead8, 0.02], [0, 0x587584, 0.05]])
+    parts.push(part(box(across + grow, 0.06, along + grow).center(), color, { x: u - run * (1 - up) - Math.sin(tilt) * lift, y: h + rise * up + Math.cos(tilt) * lift, z: (win.z0 + win.z1) / 2, rz: tilt }))
   // Visible workshop interior inside the open garage: workbench, red toolbox, stacked spare tires, shelf
   parts.push(part(box(w - 0.9, 0.09, 0.72), WOOD_LIGHT, { x: u, y: 0.85, z: v - d / 2 + 0.62 }))
   for (const sx of [-1.2, 1.2]) {

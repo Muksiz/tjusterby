@@ -3,6 +3,8 @@
 import { drum, leaf, orb, piece, pipe, pot, rod, turned } from './pieces.js'
 import { rng } from '../../world/geo.js'
 
+const TAU = Math.PI * 2
+const GOLD = 0xeeb83b
 const STEM = 0x55743a, DEEP = 0x2f6438, MID = 0x457f42, BRIGHT = 0x6da04c, SOIL = 0x3b2a20
 const TERRA = 0xb9673f, CREAM = 0xe9e0d0, BASKET = 0xc59f68
 
@@ -110,4 +112,14 @@ export function branches(parts, leaves, x, y, z, h, seed = 1, color = 0x8a9c6a) 
     parts.push(piece(pipe([0, .4, .7, 1].map(line), .0024, 8, 4), 0x6d5a3d, {}, 'bark'))
     for (let k = 0; k < 11; k++) set(leaves, cut('euca', () => leaf('oval', .04, .036, { fold: .08, droop: .3, seg: 3 })), k % 3 ? color : 0xa9b78a, line(.3 + k / 11 * .7), a + (k % 2 ? 1.3 : -1.3), r.range(-.1, .6), r.range(.8, 1.3))
   }
+}
+
+// A flower of `n` petals facing (0, up, out): added to blooms (a Foliage)
+export function blossomAt(blooms, x, y, z, s, color, r, n = 7, up = 1, out = 0) {
+  const spin = r.range(0, 6), l = Math.hypot(up, out)
+  for (let i = 0; i < n; i++) {
+    const a = spin + i * TAU / n, c = Math.cos(a), d = Math.sin(a)
+    blooms.add(x, y, z, c * .96, (d * out / l) * .96 + up / l * .28, (d * up / l) * .96 + out / l * .28, s, s * .62, color, r.range(.9, 1.1), c * .3, .35 + up / l * .7, out / l * .8)
+  }
+  for (let i = 0; i < 3; i++) { const a = i * 2.1; blooms.add(x - Math.cos(a) * s * .12, y + up / l * s * .14, z + out / l * s * .14 - Math.sin(a) * s * .12 * up / l, Math.cos(a), 0, Math.sin(a) * up / l, s * .28, s * .24, GOLD, 1, 0, up / l + .3, out / l) }
 }

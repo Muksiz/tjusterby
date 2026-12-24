@@ -242,7 +242,7 @@ describe('detailed house interior & backyard simulation (homeplan.js)', () => {
     expect(at(-1.5, 4.4, NORTH)).not.toBe('frontdoor')
     expect(at(-1.95, -2.7, NORTH)).toBe('saunadoor')
     expect(at(1.85, 4.9, SOUTH)).toBe('blinds')
-    expect(at(1.0, -4.4, -.4)).toBe('catalog')
+    expect(at(3.77, -4.6, 0)).toBe('catalog')
     expect(at(-1.0, 4.2, SOUTH, 3.16)).toBe('beanbag')
     expect(at(-1.0, 4.2, SOUTH)).not.toBe('beanbag')
     expect(at(.3, -17.9, NORTH)).toBe('jacuzzi')
@@ -294,7 +294,7 @@ describe('detailed house interior & backyard simulation (homeplan.js)', () => {
   const PLAIN = [
     ['kitchen table', -2.1, 2.7, F, NORTH, F + .75], ['stool', -3.35, 1.5, F, EAST, F + .47], ['sofa', 2.15, 3.25, F, WEST, F + .47], ['coffee table', 2.7, 4.2, F, NORTH, F + .43],
     ['bed', bed.x, bed.z + bed.d / 2 + .4, F, NORTH, F + .5], ['desk', desk.x, desk.z + desk.w / 2 + .4, F, NORTH, F + desk.top],
-    ['toilet', -2.2, -2.7, F, SOUTH, F + .43], ['basin from the toilet', -2.3, -2.05, F + .43, WEST, F + .8],
+    ['toilet', -2.2, -2.7, F, SOUTH, F + .45], ['basin from the toilet', -2.3, -2.05, F + .45, WEST, F + .8],
     ['garden table', -3.1, -6.2, F, NORTH, F + .71], ['garden chair', -1.6, -7.05, F, WEST, F + .5], ['bench before the house', 2.2, 7.3, F, NORTH, F + .47, .25],
     ['raised bed', beds[0].x, beds[0].z + 1, 0, NORTH, .36], ['rain barrel', BARREL.x, BARREL.z - .85, 0, SOUTH, BARREL.top],
     ['lounger', 2.675, -18.35, .18, NORTH, .54], ['the other lounger', 3.825, -18.35, .18, NORTH, .54],
@@ -313,13 +313,19 @@ describe('detailed house interior & backyard simulation (homeplan.js)', () => {
     }
   })
 
+  test('the lawn mower by the garage wall is in the way, and leaves room to walk past it', () => {
+    const { mower: m, garage: g } = HOME_LAYOUT
+    expect(env.solids.hit(m.x, m.z, .2)).toBe(true); expect(env.solids.hit((g.x0 + g.x1) / 2, m.z, .26)).toBe(false)
+    expect(m.x - m.w / 2).toBeGreaterThan(g.x0 + .24); expect(m.z + m.d / 2).toBeLessThan(g.z1)
+  })
+
   test('the car is climbed over its bonnet and up its windscreen to the roof', () => {
     const me = leap(supra.x, supra.z + supra.d / 2 + .5, supra.y, NORTH, { secs: .4 })
     expect(me.y).toBeGreaterThan(supra.y + .65); expect(me.y).toBeLessThan(supra.y + .95)
     let top = 0; for (let i = 0; i < 60; i++) { go(me, { f: 1 }, .02); top = Math.max(top, me.y) }
     expect(top).toBeGreaterThan(supra.y + 1.2)
     // (away on a drive it holds nobody up)
-    const gone = createHomeEnv({ cars: { m5: false, supra: false } })
+    const gone = createHomeEnv({ cars: { supra: false } })
     expect(gone.floorAt(supra.x, supra.z, 1.3)).toBeLessThan(.1)
   })
 

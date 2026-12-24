@@ -29,7 +29,7 @@ import '../entry.css'
 import '../tycoon/bladet.css'
 import { bookOf } from './side.js'
 import { LINES, createNaste } from './naste.js'
-import { carHome, comeHome, place, recall } from './cars.js'
+import { CAR, carHome, place, recall } from './cars.js'
 import { PLACES } from './places.js'
 import { createSwimHud } from './swimhud.js'
 import { GAMES } from './swimgames.js'
@@ -132,8 +132,7 @@ const switcher = createPlaceSwitch(PLACES, {
     const make = await PLACES[id].load()
     atlas = PLACES[id].map ? await PLACES[id].map() : null
     const common = { el, keys, lock, renderer, quality, reduce, winter: false, progress: t => text($('#veilt'), t), onState: hud, onSound: (...a) => sfx(...a) }
-    if (id === 'home') comeHome(S)
-    if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: artNow(), onCatalog: openCatalog, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown }, bag: S.missions.naste.done ? { onTake: takeBag } : null, wardrobe: { robe: S.missions.naste.end === 'kna', onOpen() { if (this.robe) line(['Du', 'Den där är inte min. Den passar precis.'], 7) } }, cars: { m5: true, supra: carHome(S, 'supra') }, onRecall: kind => { const away = recall(S, kind); save(); return away }, onDrive: driveOff, wake: waking, start: starting ? 'hammock' : null, onExit: outTheDoor })
+    if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: artNow(), onCatalog: openCatalog, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown }, bag: S.missions.naste.done ? { onTake: takeBag } : null, wardrobe: { robe: S.missions.naste.end === 'kna', onOpen() { if (this.robe) line(['Du', 'Den där är inte min. Den passar precis.'], 7) } }, cars: { supra: carHome(S, 'supra') }, onRecall: kind => { const away = recall(S, kind); save(); return away }, onDrive: driveOff, wake: waking, start: starting ? 'hammock' : null, onExit: outTheDoor })
     if (id === 'ute') { film = walking = false; out = null; await pc.turnOff(); save(); return make({ box: $('#view'), S, at: outAt, drive: driving, dev: DEV, progress: p => text($('#veilt'), `${PLACES.ute.entering} ${Math.round(p * 100)} %`), tell: heardOutside }) }
     if (id === 'emsalo') return make({ ...common, skyMaps: skyMaps(), onExit: goHome })
     if (id === 'datacenter') return make({ ...common, onExit: goHome, onNote: note })
@@ -178,9 +177,10 @@ function backDown() {
   resume()
   if (switcher.id === 'ute' && !walking) switcher.place.back()
 }
-// into one of the cars at home ('m5', 'supra'), and off
-function driveOff(kind) {
-  return leaveFor('ute', 'hem', carHome(S, kind) ? kind : 'm5')
+// into the car at home, and off (wherever it was left: whoever sets out from home has it)
+function driveOff(kind = CAR) {
+  recall(S, kind)
+  return leaveFor('ute', 'hem', kind)
 }
 async function go(to) {
   if (busy) return
@@ -202,14 +202,15 @@ async function startMission(id) {
   if (id === 'simmaren') return takeBag()
   S.missions.simmaren.out = false
   await cover(PLACES.ute.entering, 'ute')
-  driveOff('m5')
+  driveOff()
 }
-const goHome = () => go('home')
+// home from a level, by car
+const goHome = () => { recall(S); return go('home') }
 // how one came out of the refinery ('hal', 'mork'), said once one is out; and home after kneeling: in bed, the next morning
 let after = null, waking = false
 // (the game just started: the player lies in the hammock)
 let starting = true
-function wakeAtHome() { naste.leave(); waking = true; save(); return go('home').finally(() => { waking = false }) }
+function wakeAtHome() { naste.leave(); recall(S); waking = true; save(); return go('home').finally(() => { waking = false }) }
 const OVER = 'Välkommen till familjen · Uppdraget är klart'
 function arrived(to) {
   const woke = to === 'home' && waking, news = woke && !S.missions.naste.told
@@ -229,7 +230,7 @@ async function takeBag() {
   if (busy) return
   S.missions.simmaren.out = true; S.tod = climateOf('simmaren').tod; save()
   await cover('Nästa morgon, strax före sex…', 'ute')
-  driveOff('m5')
+  driveOff()
 }
 async function buildSwim() {
   const { createSwimWorld } = await import('./swimworld.js'), kept = S.missions.simmaren

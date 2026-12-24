@@ -25,7 +25,7 @@ export const PLAYER_HOME = {
   house: { x: 906.6, z: 506.6, a: 1.85, w: per(H.house.x1 - H.house.x0), d: per(H.house.z1 - H.house.z0), h: per(H.house.ridgeY) / RIDGE, wall: 0x3c4042, roof: 0x5d3a2e },
   backDeck: block(H.backDeck),
   // Separate always-open garage (no gate/door), in local (u, v) coordinates
-  garage: { ...block(H.garage), h: per(H.garage.h), rise: per(H.garage.rise) },
+  garage: { ...block(H.garage), h: per(H.garage.h), rise: per(H.garage.rise), window: { ...H.garage.window, z0: per(H.garage.window.z0), z1: per(H.garage.window.z1) } },
   // Fenced yard rectangle in local (u, v), its gate and where its front ends for the garage's drive
   yard: { u0: per(FENCE.x0), u1: per(FENCE.x1), v0: per(FENCE.z0), v1: per(FENCE.z1), gate0: per(FENCE.gateX0), gate1: per(FENCE.gateX1), drive0: per(FENCE.driveX0) },
   greenhouse: { ...block(H.greenhouse), h: 2.2 },
@@ -41,9 +41,9 @@ export const PLAYER_HOME = {
   door: { u: per(DOOR.x0 + DOOR.x1) / 2, v: per(H.house.z1) },
   gate: { u: per(FENCE.gateX0 + FENCE.gateX1) / 2, v: per(FENCE.z1) },
   // The gravel in front of the open garage, where the dirt road from Tjusterbyvägen ends
-  drive: { u0: per(FENCE.driveX0) - .2, u1: per(FENCE.x1), v0: per(H.garage.z1) - .3, v1: per(H.m5.z + H.m5.d / 2) + .4 },
-  // Where the BMW stands on it
-  m5: spot(H.m5),
+  drive: { u0: per(FENCE.driveX0) - .2, u1: per(FENCE.x1), v0: per(H.garage.z1) - .3, v1: per(FENCE.z1 + 2.29) + .4 },
+  // Where the car stands on it
+  car: spot(H.supra),
   // Overall levelled & cleared plot in local (u, v)
   plot: { u0: per(FENCE.x0) - 1.2, u1: per(FENCE.x1) + 1.2, v0: per(FENCE.z0) - 1.2, v1: per(FENCE.z1) + 2.2 },
 }

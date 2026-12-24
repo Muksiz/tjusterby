@@ -6,9 +6,9 @@
 import { LEGS, createLegs, legsStep, legsFloor, legsPace } from '../legs.js'
 import { DAY_T, EVENING_T, MORNING_T, NIGHT_T } from '../daytime.js'
 import { solidGrid } from '../walk.js'
-import { HOME_LAYOUT } from './homelayout.js'
+import { CARS, HOME_LAYOUT } from './homelayout.js'
 
-export { HOME_LAYOUT }
+export { CARS, HOME_LAYOUT }
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 
@@ -49,7 +49,6 @@ export const HOME_INTERACTABLES = [
   { id: 'bag', x: HOME_LAYOUT.bag.x, z: HOME_LAYOUT.bag.z, r: 1.5, label: 'Ta badväskan' },
   { id: 'computer', x: HOME_LAYOUT.desk.x, z: HOME_LAYOUT.desk.z, r: 1.7, aim: true, label: 'Sätt dig vid datorn' },
   { id: 'wardrobe', x: HOME_LAYOUT.wardrobe.x - .3, z: HOME_LAYOUT.wardrobe.z, r: 1.7, aim: true, label: OPEN_SHUT },
-  { id: 'm5', x: HOME_LAYOUT.m5.x, z: HOME_LAYOUT.m5.z, r: 2.8, aim: true, label: 'Kör' },
   { id: 'supra', x: HOME_LAYOUT.supra.x, z: HOME_LAYOUT.supra.z, r: 2.4, aim: true, label: 'Kör' },
   { id: 'recall', x: HOME_LAYOUT.recall.x, z: HOME_LAYOUT.recall.z, r: 1.6, aim: true, label: 'Hämta Supran' },
   ...HOME_LAYOUT.beanbags.map(b => ({ id: 'beanbag', x: b.x, z: b.z, r: 1.15, loft: true, bag: b, label: 'Sätt dig' })),
@@ -123,7 +122,7 @@ function carSolids(kind) {
 // major furniture, greenhouse walls (with open doorway), open garage walls (no front gate!), fence, and garden beds.
 // What has a top (metres over the ground, the house's floor at floorY) can be jumped up on.
 export function buildHomeSolids() {
-  const { house, fence, garage, greenhouse, swing, bed, sauna, bathroom, beds, trees, desk, wardrobe, woodpile, frontDeck, benches } = HOME_LAYOUT
+  const { house, fence, garage, greenhouse, swing, bed, nightstand, mower, sauna, bathroom, beds, trees, desk, wardrobe, woodpile, frontDeck, benches } = HOME_LAYOUT
   const list = [], F = house.floorY
   const rect = (x0, x1, z0, z1, top) => {
     const w = x1 - x0, d = z1 - z0
@@ -160,16 +159,15 @@ export function buildHomeSolids() {
   rect(2.35, 3.05, 2.6, 3.85, F + .43) // coffee table
   rect(3.72, 4.65, 1.9, 5.0) // TV console and records
   list.push({ x: 3.9, z: 0.35, r: 0.55 }) // wood stove
-  // Wide comfy king bed & nightstands
+  // Wide comfy king bed & its nightstand
   rect(bed.x - bed.w / 2, bed.x + bed.w / 2, bed.z - bed.d / 2, bed.z + bed.d / 2, F + .5)
-  rect(bed.x - bed.w / 2 - 0.4, bed.x - bed.w / 2, -5.55, -5.0)
-  rect(bed.x + bed.w / 2, bed.x + bed.w / 2 + 0.55, -5.55, -4.9)
+  rect(nightstand.x - nightstand.w / 2, nightstand.x + nightstand.w / 2, house.z0 + t, nightstand.z + nightstand.d / 2)
   // The computer's desk against the bath's wall, and its chair
   rect(desk.x - desk.d / 2, desk.x + desk.d / 2, desk.z - desk.w / 2, desk.z + desk.w / 2, F + desk.top)
   rect(desk.x + desk.d / 2 + .08, desk.x + desk.d / 2 + .4, desk.z - .22, desk.z + .22, F + .46)
   // Bathroom fixtures & sauna benches/kiuas
   rect(-4.05, -3.05, -2.2, -1.65, F + .8) // vanity
-  rect(-2.4, -2.0, -2.3, -1.85, F + .43) // toilet, and its cistern
+  rect(-2.4, -2.0, -2.35, -1.85, F + .45) // toilet, its lid shut, and its cistern
   rect(-2.4, -2.0, -1.85, -1.65, F + .8)
   for (const b of benches) rect(sauna.x0, sauna.x1 - .14, b.z0, b.z1, b.top)
   // the shower's glass screen
@@ -186,6 +184,7 @@ export function buildHomeSolids() {
   rect(garage.x1 - 0.25, garage.x1, garage.z0, garage.z1) // right wall
   rect(garage.x0 + 0.35, garage.x1 - 0.35, garage.z0 + 0.25, garage.z0 + 1.1) // workbench
   rect(wardrobe.x - wardrobe.d / 2, wardrobe.x + wardrobe.d / 2, wardrobe.z - wardrobe.w / 2, wardrobe.z + wardrobe.w / 2)
+  rect(mower.x - mower.w / 2, mower.x + mower.w / 2, mower.z - mower.d / 2, mower.z + mower.d / 2)
 
   // the firewood against its outer wall, with room to get past between it and the house
   rect(woodpile.x0, woodpile.x1, woodpile.z0, woodpile.z1)
@@ -253,8 +252,7 @@ function buildLoftSolids() {
 // cars: which of them stand at home; one that is away is not in the way. floorAt(x, z, feet): what one stands on there, the
 // floor or the highest top within reach of the feet. land(x, z), wet(x, z): outside the fence, how high the ground lies and
 // whether there is water, which one doesn't walk out into
-export const CARS = ['m5', 'supra']
-export function createHomeEnv({ cars = { m5: true, supra: true }, land = null, wet = null } = {}) {
+export function createHomeEnv({ cars = { supra: true }, land = null, wet = null } = {}) {
   const { doors } = HOME_LAYOUT
   const one = (x0, x1, z0, z1) => solidGrid([{ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, a: 0 }], 6)
   const env = {

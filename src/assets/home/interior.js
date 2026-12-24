@@ -8,6 +8,7 @@ import { contactShadows } from './finish.js'
 import { fern, fig, herb, branches, monstera, pothos, snake } from './greenery.js'
 import { bevel, cloth, drum, Foliage, frame, join, orb, piece, pillow, pipe, ring, rod, slab, soft, spread, startPieces, turned, underRoof } from './pieces.js'
 import { createSurfaces } from './surfaces.js'
+import { moccamaster } from './moccamaster.js'
 import { furnishWetRooms } from './wetrooms.js'
 import { HOME_LAYOUT, homeClockHour } from '../../world/home/homeplan.js'
 import { PAINTINGS, PRINTS, PRINT_SPOTS, homeArt } from '../../world/home/homeart.js'
@@ -58,7 +59,7 @@ function shelfOfBooks(o, x, y, za, zb, dir, seed, tall = .24) {
 
 // ---------- the bedroom ----------
 function bedroom(o) {
-  const { bed, painting, dogBed, bowl } = HOME_LAYOUT, { add } = o, { x: bx, z: bz, w, d } = bed, r = rng(31)
+  const { bed, nightstand, painting, dogBed, bowl } = HOME_LAYOUT, { add } = o, { x: bx, z: bz, w, d } = bed, r = rng(31)
   // a sheepskin by the bed: a ragged outline, higher in the middle
   add(cloth(14, 20, (u, v) => {
     const a = u * 2 - 1, b = v * 2 - 1, wide = .36 * (1 + .12 * Math.sin(b * 5) - .3 * b * b * b * b) + .02 * Math.sin(b * 31)
@@ -93,22 +94,20 @@ function bedroom(o) {
     add(pillow(.68, .44, .19, 12), s < 0 ? LINEN : 0xf8f5ee, { x: bx + s * .44, y: top + .05, z: bz - .66, rx: .8, ry: s * .08 }, 'weave', { relief: .6 })
   }
   add(pillow(.52, .32, .16, 12), 0x8a5a44, { x: bx + .03, y: top + .04, z: bz - .42, rx: .95, ry: -.1 }, 'wool', { relief: .9 })
-  // nightstands: a drawer over an open shelf
-  for (const s of [-1, 1]) {
-    const x = s < 0 ? 1.4 : 3.86, z = -5.36, nw = s < 0 ? .34 : .42
-    for (const y of [0, .16, .47]) add(bevel(nw, .025, .36), OAK, { x, y: F + .05 + y, z }, 'wood', { grain: 'x' })
-    for (const k of [-1, 1]) add(bevel(.022, .44, .36), OAK, { x: x + k * (nw / 2 - .011), y: F + .06, z }, 'wood')
+  // the nightstand on the wall's side: a drawer over an open shelf, a lamp, and the art catalogue (buildCatalog)
+  {
+    const { x, z, w: nw, d: nd } = nightstand
+    for (const y of [0, .16, .47]) add(bevel(nw, .025, nd), OAK, { x, y: F + .05 + y, z }, 'wood', { grain: 'x' })
+    for (const k of [-1, 1]) add(bevel(.022, .44, nd), OAK, { x: x + k * (nw / 2 - .011), y: F + .06, z }, 'wood')
     for (const k of [-1, 1]) for (const l of [-1, 1]) add(drum(.014, .01, .07, 8), OAK_DARK, { x: x + k * (nw / 2 - .04), y: F, z: z + l * .14 }, 'wood')
     add(bevel(nw - .055, .14, .02, .005), 0xcfa26a, { x, y: F + .355, z: z + .175 }, 'wood', { grain: 'x' })
     add(slab(nw - .05, .15, .01), 0x4a3524, { x, y: F + .35, z: z + .16 }, 'plain')
     add(orb(.011, 2), BRASS, { x, y: F + .425, z: z + .195 }, 'brushed')
-    const y = F + .545
-    add(turned([[0, 0], [.05, 0], [.055, .01], [.07, .06], [.062, .12], [.02, .17], [.012, .2], [0, .2]], 26), s < 0 ? 0xe4d6bd : SAGE_DARK, { x: x - s * .03, y, z: z - .06 }, 'plain', { rough: .3 })
-    o.lit(turned([[.125, .19], [.085, .36]], 26), 0xffefd0, { x: x - s * .03, y, z: z - .06 })
-    book(o, x + s * .02, F + .235, z, nw * .55, .03, .2, s < 0 ? 0x3b5870 : 0x8c3b2e, { ry: .1 })
-    book(o, x + s * .02, F + .265, z, nw * .5, .022, .18, OCHRE, { ry: -.12 })
-    // (the art catalogue on the left one: buildCatalog)
-    if (s > 0) { add(drum(.045, .045, .035, 20), BRASS, { x: x + .1, y: y + .012, z: z + .08, rx: HALF - .2 }, 'brushed'); add(drum(.038, .038, .002, 20), CREAM, { x: x + .1, y: y + .018, z: z + .116, rx: HALF - .2 }) }
+    const y = F + nightstand.h, lx = x + .14, lz = z - .03
+    add(turned([[0, 0], [.05, 0], [.055, .01], [.07, .06], [.062, .12], [.02, .17], [.012, .2], [0, .2]], 26), SAGE_DARK, { x: lx, y, z: lz }, 'plain', { rough: .3 })
+    o.lit(turned([[.125, .19], [.085, .36]], 26), 0xffefd0, { x: lx, y, z: lz })
+    book(o, x + .02, F + .235, z, .23, .03, .2, 0x8c3b2e, { ry: .1 })
+    book(o, x + .02, F + .265, z, .21, .022, .18, OCHRE, { ry: -.12 })
   }
   // the dresser along the low wall: six drawers with shadow gaps
   const X = 4.27, Z = -2.25
@@ -199,7 +198,6 @@ function lounge(o) {
   book(o, tx - .03, top, tz + .34, .23, .035, .31, 0x35566d, { ry: .15 })
   book(o, tx - .02, top + .035, tz + .34, .2, .028, .27, 0xb45a3c, { ry: -.1 })
   add(turned([[0, 0], [.13, 0], [.15, .016], [.146, .02], [.125, .008], [0, .008]], 32), 0x8a6240, { x: tx + .04, y: top, z: tz - .3 }, 'wood', { rough: .4 })
-  mug(o, tx - .16, top, tz - .02, 0xe8e2d6, 2.4)
   add(drum(.026, .026, .075, 18), 0xf5ecd8, { x: tx + .08, y: top + .012, z: tz - .28 }, 'plain', { rough: .5 })
   o.pane(cupShape(.04, .1), 0xf3f8f8, { x: tx + .08, y: top + .01, z: tz - .28 })
   herb(o.parts, o.leaves, tx - .02, top + .008, tz - .34, .8, 3, 0x6a9468, CREAM)
@@ -374,10 +372,8 @@ function kitchen(o) {
   add(soft(.5, .008, .58, .004), 0x111214, { x: kx + .04, y: ty, z: hz }, 'plain', { rough: .05 }); for (const [a, b, q] of [[-.11, -.14, .09], [-.11, .15, .07], [.12, -.14, .07], [.12, .15, .1]]) add(ring(q, .0008, 32, 4), 0x9aa0a4, { x: kx + .04 + a, y: ty + .008, z: hz + b })
   add(vessel([[0, 0], [.088, 0], [.092, .006], [.092, .11], [.096, .112]], .003, 32), CHROME, { x: kx - .07, y: ty + .008, z: hz - .14 }, 'brushed'); add(turned([[0, .018], [.05, .013], [.095, 0]], 32), CHROME, { x: kx - .07, y: ty + .12, z: hz - .14 }, 'brushed'); add(orb(.013, 2), IRON, { x: kx - .07, y: ty + .148, z: hz - .14 }); for (const s of [-1, 1]) add(new THREE.TorusGeometry(.022, .004, 6, 12, Math.PI).rotateX(HALF).rotateY(s * HALF), IRON, { x: kx - .07, y: ty + .09, z: hz - .14 + s * .092 })
   add(vessel([[0, 0], [.1, 0], [.125, .04]], .005, 32), 0x1d1e20, { x: kx + .16, y: ty + .008, z: hz + .15 }, 'stone', { rough: .55, relief: .2 }); add(rod([kx + .27, ty + .04, hz + .19], [kx + .4, ty + .055, hz + .28], .009, 8, .012), 0x1d1e20, {}, 'plain')
-  // coffee, bread, knives, wooden spoons, oil
-  const cz = 2.5
-  add(soft(.2, .03, .27, .01), IRON, { x: kx - .06, y: ty, z: cz }, 'brushed'); add(soft(.09, .3, .11, .01), 0xc3c9cc, { x: kx - .1, y: ty + .03, z: cz - .075 }, 'brushed'); add(soft(.13, .045, .26, .01), IRON, { x: kx - .06, y: ty + .28, z: cz }, 'plain', { rough: .35 })
-  o.pane(vessel([[0, 0], [.055, 0], [.066, .05], [.045, .12]], .003), 0xe5efef, { x: kx - .05, y: ty + .032, z: cz + .055 }); add(drum(.06, .052, .05, 20), 0x2b150b, { x: kx - .05, y: ty + .036, z: cz + .055 }, 'plain', { rough: .1 }); add(turned([[.03, 0], [.062, .07]], 22), IRON, { x: kx - .05, y: ty + .2, z: cz + .055 })
+  // the coffee maker, bread, knives, wooden spoons, oil
+  moccamaster(o, kx - .03, ty, 2.59)
   add(soft(.25, .022, .4, .01), 0x9a6d42, { x: kx + .08, y: ty, z: 2.0 }, 'wood'); add(new THREE.CapsuleGeometry(.05, .17, 6, 18).rotateX(HALF).scale(1, .82, 1), 0xb97a3c, { x: kx + .06, y: ty + .062, z: 1.96, ry: .12 }, 'stone', { rough: .8, scale: .4 }); for (let i = 0; i < 4; i++) add(soft(.07, .004, .012, .002), 0xe9c994, { x: kx + .06, y: ty + .101, z: 1.89 + i * .045, ry: .5 }, 'soil'); add(drum(.043, .043, .014, 18).rotateX(HALF), 0xe8cf9f, { x: kx + .07, y: ty + .05, z: 2.13, rx: -.9 }, 'soil', { relief: .5 })
   add(soft(.006, .002, .16, .001), 0xd3d8db, { x: kx + .18, y: ty + .025, z: 1.96, ry: .1 }, 'brushed'); add(soft(.018, .014, .1, .006), 0x3a2519, { x: kx + .187, y: ty + .021, z: 2.09, ry: .1 }, 'wood')
   add(vessel([[0, 0], [.055, 0], [.062, .14]], .005), 0xe6dcc8, { x: -4.38, y: ty, z: .98 }, 'plain', { rough: .3 }); for (let i = 0; i < 5; i++) { const a = i * 1.3, x = -4.38 + Math.cos(a) * .06, z = .98 + Math.sin(a) * .06, y = ty + .25 + (i % 3) * .02; add(rod([-4.38, ty + .02, .98], [x, y, z], .005, 6), i % 2 ? OAK : OAK_DARK, {}, 'wood'); add(orb(.022, 2), i % 2 ? OAK : OAK_DARK, { x, y: y + .015, z, sx: .4, sy: 1.4 }, 'wood') }
@@ -406,13 +402,6 @@ function kitchen(o) {
     add(kind === 1 ? orb(.038, 3) : turned([[0, .006], [.012, 0], [.031, .012], [.039, .036], [.033, .06], [.014, .071], [0, .062]], 20).translate(0, -.034, 0), [0xb8322a, 0xe08a2c, 0x9db648][kind], { x: tx + Math.cos(a) * q, y, z: tz + Math.sin(a) * q, rx: a % 1, rz: (a * 3) % 1 }, kind === 1 ? 'soil' : 'plain', { rough: .32, relief: kind === 1 ? .12 : 1 })
     if (kind !== 1) add(rod([tx + Math.cos(a) * q, y + .028, tz + Math.sin(a) * q], [tx + Math.cos(a) * q + .004, y + .046, tz + Math.sin(a) * q], .0014, 4), 0x4a3524, {}, 'bark')
   }
-  for (const s of [-1, 1]) {
-    const x = tx + s * .29, z = tz + s * .27, y = tt + .001
-    add(vessel([[0, 0], [.075, 0], [.085, .006], [.128, .018]], .004, 36), 0xf1ede3, { x, y, z }, 'plain', { rough: .22 }); add(ring(.127, .0018, 40, 5), 0x37536b, { x, y: y + .0185, z }, 'plain', { rough: .25 })
-    add(pillow(.13, .13, .012, 6), 0x9fb0a2, { x: x - s * .01, y: y + .007, z, ry: .78 }, 'weave')
-    mug(o, x + s * .02, y, z + .22, SAGE_DARK, s > 0 ? .4 : 2.6); o.pane(cupShape(.033, .105), 0xeaf4f6, { x: x - s * .13, y, z: z - .16 })
-    for (const k of [0, 1]) { add(soft(.13, .003, .007, .0014), CHROME, { x: x + s * .02, y, z: z - .155 - k * .022 }, 'brushed'); add(soft(.05, .003, k ? .02 : .014, .0014), CHROME, { x: x - s * .065, y: y + .001, z: z - .155 - k * .022 }, 'brushed') }
-  }
   for (const s of [-1, 1]) { add(turned([[0, 0], [.036, 0], [.034, .008], [.009, .016], [.009, .07], [.017, .078], [.017, .09]], 20), BRASS, { x: tx + .01, y: tt + .004, z: tz + s * .3 }, 'brushed'); add(drum(.0085, .01, s > 0 ? .15 : .12, 12), 0xf5ecd8, { x: tx + .01, y: tt + .088, z: tz + s * .3 }, 'plain', { rough: .5 }) }
   // spindle-backed chairs, a sheepskin on one
   for (const [i, [cx, z, a]] of [[tx + .62, tz - .33, -HALF], [tx + .6, tz + .34, -HALF - .1], [tx - .62, tz + .02, HALF + .06]].entries()) {
@@ -439,7 +428,7 @@ function hangings(o) {
   // a woven picture on the bathroom's wall: hills under a low sun
   add(rod([x - .62, 2.4, z + .03], [x + .62, 2.4, z + .03], .014, 12), WALNUT, {}, 'wood'); add(pipe([[x - .55, 2.41, z + .03], [x, 2.62, z + .01], [x + .55, 2.41, z + .03]], .003, 12, 4), LINEN, {}, 'weave')
   add(slab(1.04, 1.1, .012), 0xeadfca, { x, y: 1.29, z: z + .03 }, 'weave', { relief: 1.6, scale: 1.6 }); add(drum(.155, .155, .006, 48).rotateX(HALF), TERRA, { x: x + .2, y: 2.1, z: z + .036 }, 'wool')
-  for (let k = 0; k < 4; k++) add(cloth(40, 1, (u, v) => { const h = [.62, .46, .31, .17][k] + .1 * Math.sin(u * (4 + k) + k * 2.1); return [x - .52 + u * 1.04, 1.29 + (1 - v) * h, z + .04 + k * .005] }), [0xa9b9ae, 0xd29c3e, 0x7f967f, 0x34565d][k], {}, 'wool', { relief: 1.2 })
+  for (let k = 0; k < 4; k++) add(cloth(40, 1, (u, v) => { const h = [.62, .46, .31, .17][k] + .1 * Math.sin(u * (4 + k) + k * 2.1); return [x - .52 + u * 1.04, 1.29 + (1 - v) * h, z + .046 + k * .005] }), [0xa9b9ae, 0xd29c3e, 0x7f967f, 0x34565d][k], {}, 'wool', { relief: 1.2 })
   for (let i = 0; i < 52; i++) add(rod([x - .51 + i * .02, 1.29, z + .036], [x - .51 + i * .02 + .004 * Math.sin(i * 7), 1.2 - .02 * Math.abs(Math.sin(i * .3)), z + .036], .003, 4), 0xeadfca, {}, 'weave')
   // the clock by the bathroom door (its hands: buildClock)
   const cx = -1.335, cy = F + 1.8, cz = -3.25
@@ -490,13 +479,12 @@ function beanbag(o, { x, z, face }, color, seed) {
 function loft(o) {
   const { beanbags, loft: { y } } = HOME_LAYOUT
   beanbags.forEach((b, i) => beanbag(o, b, [TERRA, SAGE, OCHRE][i], i * 2))
-  // a round woven mat among them, a low stool with a mug and a book
+  // a round woven mat among them, a low stool with a mug
   o.add(turned([[0, 0], [.78, 0], [.8, .006], [.78, .012], [0, .012]], 48), 0xd9c8a8, { x: -.5, y, z: 4.5 }, 'wicker', { relief: 1.6 })
   for (const q of [.3, .52, .74]) o.add(ring(q, .008, 48, 5), 0xa07d50, { x: -.5, y: y + .012, z: 4.5 }, 'wicker')
   o.add(drum(.17, .17, .03, 28), OAK, { x: -.86, y: y + .26, z: 5.2 }, 'wood')
   for (let i = 0; i < 3; i++) { const a = i * TAU / 3; o.add(rod([-.86 + Math.cos(a) * .15, y, 5.2 + Math.sin(a) * .15], [-.86 + Math.cos(a) * .1, y + .265, 5.2 + Math.sin(a) * .1], .012, 8), OAK_DARK, {}, 'wood') }
-  mug(o, -.92, y + .29, 5.16, CREAM, 2)
-  book(o, -.8, y + .29, 5.25, .13, .022, .18, 0x3b5c72, { ry: .5 })
+  mug(o, -.86, y + .29, 5.2, CREAM, 2)
 }
 
 // ---------- the hammock ----------
@@ -522,7 +510,8 @@ function buildHammock(S) {
   for (let i = 0; i < 32; i++) hung.push(piece(cloth(1, 18, (u, v) => bed((i + u) / 32, v)), stripes[i % 8], {}, 'weave', { relief: 1.6, scale: 1.4 }))
   for (const e of [0, 1]) for (let i = 0; i < 60; i++) { const p = bed(.06 + i * .0149, e); hung.push(piece(rod(p, [p[0] + r.range(-.01, .01), p[1] - .09, p[2] + (e ? -.012 : .012)], .0022, 3), CREAM, {}, 'weave')) }
   hung.push(piece(pillow(.34, .56, .15, 12), TERRA, { x: -.66, y: barY - .335, z: 0, rz: -.42 }, 'weave'))
-  hung.push(piece(cloth(8, 22, (u, v) => { const p = bed(.62 + u * .17, v); return [p[0], p[1] + .012 + .004 * Math.sin(v * 30 + u * 9), p[2] * 1.02] }, .008), OCHRE, {}, 'wool', { relief: 1.4 }))
+  // (the blanket has its corners over the cloth's own, stripes 20 to 25: laid in other squares the two would cut through each other)
+  hung.push(piece(cloth(5, 18, (u, v) => { const p = bed((20 + u * 5) / 32, v); return [p[0], p[1] + .016 + .003 * Math.sin(v * 30 + u * 9), p[2]] }, .008), OCHRE, {}, 'wool', { relief: 1.4 }))
   const mat = S.both(), post = new THREE.Mesh(join(fixed), mat), cloths = new THREE.Mesh(join(hung), mat), swing = new THREE.Group()
   for (const m of [post, cloths]) m.castShadow = m.receiveShadow = true
   swing.add(cloths)
