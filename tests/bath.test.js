@@ -8,7 +8,6 @@ import * as THREE from 'three/webgpu'
 import { ITEMS, POOLS, PORTALS, SPIRAL, depthIn, ROOMS, ROOM_IDS, SPAWN, SPOTS, UP, WATER, createBathEnv, createBather, floorAt, inPool, poolAt, roomAt, roomsSeen, stepBather, waterAt, wayOut } from '../src/world/bathplan.js'
 import { LAMPS, LIGHT_COUNT, LIGHT_ROOMS, PACKED, brightAt, eyeAdapt, eyeLight, unpackLight } from '../src/world/bathlight.js'
 import { bathDoor, bathEntryAt, bathExitPose } from '../src/world/bathentry.js'
-import { PLACES, placeAt } from '../src/world/fpplaces.js'
 import { HANG, HIGH, SHEET, WIDE } from '../src/assets/bath/signlist.js'
 import { daylight } from '../src/world/sky.js'
 
@@ -18,7 +17,7 @@ const go = (me, input, secs, dt = 1 / 30) => { const seen = []; for (let t = 0; 
 describe('the way in on the map', () => {
   test('it is there from the start, with nothing to buy first', () => {
     const [x, z] = bathDoor()
-    expect(placeAt(x, z)).toEqual({ id: 'simhall', near: true, enter: true })
+    expect(bathEntryAt(x, z)).toMatchObject({ near: true, enter: true })
   })
   test('one comes out in front of the doors, not in again', () => {
     const p = bathExitPose()

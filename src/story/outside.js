@@ -52,6 +52,7 @@ export function goOutside(world, params, { reduce = false, hint = () => {} } = {
       // the men, and the way they bar
       solids: () => out.dark ? [] : [...SMOKERS, { x: HOLE.x, z: HOLE.z, w: HOLE.w + .4, d: .4, a: 0 }],
       placeAt: (x, z) => gone ? null : out.placeAt(x, z),
+      doorOf: out.doorOf,
       prompt: id => id === 'home' ? 'Gå in' : id === 'simmaren' ? 'Gå in i simhallen' : 'Kryp in genom hålet',
       go(id) { if (gone) return; gone = true; tellParent({ go: id, tod: out.tod, seen: out.seen }) },
       skip: () => out.skip(),

@@ -82,11 +82,12 @@ describe('the pages', () => {
     expect(read('src/story/intro.js')).toContain(`'${film.ship.replace('public/', '')}'`)
     for (const f of ['story.html', 'intro.html']) expect(read(f)).not.toMatch(/Hoppa över|för ljud/)
   })
-  test('the start page leads to it, but not the game on the computer in the house, nor one asked for by a query', () => {
+  test('the start page leads to it whatever it is asked, but not the map in its frame, nor the tools'', () => {
     const js = read('index.html').match(/<script>(if \(self === top[^<]*)<\/script>/)[1]
     const goes = (search, framed = false) => { let to = null; const w = {}; new Function('self', 'top', 'location', js)(w, framed ? {} : w, { search, hash: '', replace: u => { to = u } }); return to }
-    expect(goes('')).toBe('story.html')
-    for (const q of ['?tycoon', '?dev', '?bench']) expect(goes(q)).toBe(null)
-    expect(goes('', true)).toBe(null); expect(goes('?story', true)).toBe(null)
+    // (there is one game: the old addresses of Tycoon by itself lead to it too)
+    for (const q of ['', '?tycoon', '?story', '?story=ute', '?webgl', '?tycoon=dev']) expect(goes(q)).toBe('story.html' + q)
+    for (const q of ['?dev', '?bench', '?nobudget', '?bench&webgl', '?webgl&dev']) expect(goes(q)).toBe(null)
+    expect(goes('?story=ute&tod=.3', true)).toBe(null)
   })
 })

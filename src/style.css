@@ -331,9 +331,7 @@ body.ute{--hb:#0e1210ed;--hb-hi:#2c2f29;--hb-edge:rgb(211 198 170 / .2);--hb-tex
 .fpcar[aria-pressed=true] kbd{background:var(--hb-ink);color:var(--hb-key)}
 .fphint{position:absolute;bottom:calc(14px + env(safe-area-inset-bottom));left:calc(var(--cover) + 14px);z-index:2;margin:0;font-size:13px;color:var(--hb-soft);background:var(--hb);border:1px solid var(--hb-edge);border-radius:2px;padding:5px 10px;pointer-events:none;max-width:calc(100% - var(--cover) - 268px)}
 .fphint b{color:var(--hb-text);font-weight:500}
-.placeout{position:absolute;top:14px;left:14px;z-index:2;border:1px solid var(--hb-edge);border-radius:2px;padding:6px 11px;background:var(--hb);color:var(--hb-text);font:inherit;font-size:13px;font-weight:500;cursor:pointer}
-.placeout:hover{background:var(--hb-hi)}
-.placeout[hidden],.placeprompt[hidden]{display:none}
+.placeprompt[hidden]{display:none}
 .placeprompt{position:absolute;left:50%;bottom:calc(68px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2;display:flex;align-items:center;gap:9px;border:1px solid var(--hb-edge);border-radius:2px;padding:6px 11px;background:var(--hb);color:var(--hb-text);font:inherit;font-size:14px;font-weight:500;cursor:pointer}
 .placeprompt:hover{background:var(--hb-hi)}
 /* GTA-style crash banner: solid alpha surfaces, transform/opacity only (no backdrop-filter) */
@@ -707,17 +705,6 @@ body.jedpage .mapbox{left:min(440px,46vw)}
 .jemode button[aria-pressed=true],#meadd[aria-pressed=true]{background:var(--acc-hi);outline:2px solid currentColor}
 .jemode button:disabled,.jed button:disabled{opacity:.5;cursor:default}
 
-/* the art catalogue at home (main.js openCatalog): beside the wall it changes, which stays in view */
-.artcat{width:min(430px,calc(100% - 24px));margin:12px auto 12px 12px}
-.artcat::backdrop{background:transparent}
-.arts{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:12px;align-items:start}
-.artpick{position:relative;display:grid;gap:5px;font-size:12px;line-height:1.25;cursor:pointer}
-.artpick input{position:absolute;opacity:0;pointer-events:none}
-.artpick img{width:100%;height:auto;display:block;border-radius:4px;border:3px solid var(--edge)}
-.artpick:hover img{border-color:var(--mut)}
-.artpick:has(input:checked) img{border-color:var(--acc)}
-.artpick:has(input:checked) span{color:var(--strong);font-weight:600}
-.artpick:has(input:focus-visible) img{outline:2px solid var(--strong);outline-offset:2px}
 /* the map check (src/mapcheck.js), a page of its own as the junction editor's */
 .mck h3{margin:10px 0 4px;font-size:13px}
 .mck #mckview{font-size:12px}

@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tjusterby Tycoon</title>
-<!-- the game starts in the player's house (story.html), where this one is on the computer. By itself it is index.html?tycoon (or with any other query, ?dev and the like) -->
-<script>if (self === top && !location.search && !location.hash) location.replace('story.html')</script>
+<!-- the game is story.html, which runs this page, the map with Tycoon, in a frame (?story=ute). By itself it is only for tools: ?dev, ?bench, ?nobudget -->
+<script>if (self === top && !/[?&](dev|bench|nobudget)\b/.test(location.search)) location.replace('story.html' + location.search)</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230d3226'/%3E%3Crect x='6' y='9' width='20' height='14' rx='2' fill='%23e4b45c'/%3E%3Cpath d='M6 10l10 8 10-8' fill='none' stroke='%23b8862e' stroke-width='2'/%3E%3C/svg%3E">
 <!-- the colour theme and quality mode are set before the page is drawn, so light/OLED or low-quality players never see a flash -->
 <script>try { const p = JSON.parse(localStorage.getItem('tjusterby-3d-prefs')); if (p.theme === 'light' || p.theme === 'oled') document.documentElement.dataset.theme = p.theme; if (p.quality === 'low') document.documentElement.dataset.quality = 'low' } catch {}</script>
@@ -256,7 +256,6 @@
       </div>
     </section>
     <button class="travel" id="travel" type="button" hidden>← Tåget tillbaka till Borgå</button>
-    <button class="placeout" id="placeout" type="button" hidden>← Gå ut till Tjusterby</button>
     <button class="placeprompt" id="placeprompt" type="button" hidden><kbd>E</kbd><span id="placepromptt">Gå in i huset</span></button>
     <div class="fpbar" id="fpbar" hidden>
       <div class="fpselect" id="fpselect" role="radiogroup" aria-label="Välj bil">
@@ -332,13 +331,6 @@
     <div class="dbgdbtns"><button class="sbtn plain" type="button" id="dbgshare" hidden>Dela</button><button class="sbtn plain" type="button" id="dbgimgdl" hidden>Ladda ner bild</button></div>
     <div class="dbgdbtns"><button class="sbtn plain" type="button" id="dbgdone">Klar</button><button class="sbtn plain" type="button" id="dbgdl">Ladda ner</button><button class="sbtn" type="button" id="dbgcopy">Kopiera</button></div>
   </div>
-</dialog>
-<dialog class="sheet artcat" id="artdlg" aria-labelledby="arth">
-  <form method="dialog">
-    <header><h2 id="arth">Konstkatalogen</h2><button class="x" type="submit" aria-label="Stäng"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></header>
-    <fieldset><legend>Över sängen</legend><div class="arts" id="artbed"></div></fieldset>
-    <fieldset><legend>Mindre tavlor på väggen mittemot</legend><div class="arts" id="artsmall"></div></fieldset>
-  </form>
 </dialog>
 <dialog class="sheet" id="settings" aria-labelledby="seth">
   <form method="dialog">

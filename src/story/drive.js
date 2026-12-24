@@ -56,7 +56,7 @@ export function createOuting({ tod = START_T, seen = false, job = true, swim = f
       return out
     },
     skip() { if (film && film.t > 1.5) film.t = FILM },
-    // the ways in from there (as fpplaces.js placeAt)
+    // the ways in from there ({ id, near: show its prompt, enter: walked in }, or null)
     placeAt(x, z) {
       if (hypot(x - homeAt[0][0], z - homeAt[0][1]) < homeAt[1]) { const e = homeEntryAt(x, z); return e.near || e.enter ? { id: 'home', near: e.near, enter: e.enter } : null }
       const b = swim ? bathEntryAt(x, z) : null
@@ -64,6 +64,8 @@ export function createOuting({ tod = START_T, seen = false, job = true, swim = f
       const h = dark && job ? holeAt(x, z) : null
       return h && (h.near || h.enter) ? { id: 'raffinaderi', ...h } : null
     },
+    // what a click on the map (its pick kind) leads into, or null: only the house. The levels are gone to through their missions
+    doorOf: kind => kind === 'playerHome' ? 'home' : null,
     // where the arrow points, or null
     get target() { return swim ? poolDoor() : job && (dark || !seen) ? HOLE : null },
     get goal() { return swim ? 'Kör till Borgå simhall' : !job ? '' : dark ? 'Gå in genom hålet i staketet' : seen ? 'Vakterna röker vid hålet. Kom tillbaka när det är mörkt' : 'Kör till Sköldvik och leta efter hålet i staketet vid gamla delen' },
