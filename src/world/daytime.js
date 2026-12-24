@@ -1,14 +1,12 @@
 // The time of day (no three.js: world/index.js draws it). tod runs 0..1 round the clock: .34 is midday, .85 midnight,
 // the sun is up until .7. Fixed times ease forward around the clock. A night cruise in Kreppelby
-// holds it at night whatever the mode, then it returns to the player's choice.
+// holds it at night whatever the mode, then it returns to the mode (not in the story's game, whose hour is climate.js's).
 export const MORNING_T = .032, DAY_T = .34, EVENING_T = .687, NIGHT_T = .85
 export const CYCLE = 20 * 60
 const DAYLIGHT_MINUTES = { spring: 12, summer: 15, autumn: 10, winter: 7 }
 const DUSK = .7
 export const EASE = .28
 export const TIME_MODES = ['morning', 'day', 'evening', 'night', 'cycle']
-// the mode the button goes to next
-export const nextMode = mode => TIME_MODES[(TIME_MODES.indexOf(mode) + 1) % TIME_MODES.length]
 // where the clock is headed in mode (null: on round, the cycle)
 export const targetOf = (mode, cruise = false) => cruise || mode === 'night' ? NIGHT_T : mode === 'morning' ? MORNING_T :
   mode === 'day' ? DAY_T : mode === 'evening' ? EVENING_T : null
@@ -46,10 +44,8 @@ export function starLapse(start, tod, mode) {
   return { angle: sweep * (progress - (dusk ? 1 : 0)), trail: sweep * Math.min(progress, 2 * (1 - progress), .5) }
 }
 
-// Automatic seasons run independently of the day/night button.
+// Automatic seasons run independently of the time of day.
 const YEAR = ['summer', 'autumn', 'winter', 'spring']
 export const SEASONS = [...YEAR, 'cycle']
 export const SEASON_DAYS = 2
-export const nextSeason = mode => SEASONS[(SEASONS.indexOf(mode) + 1) % SEASONS.length]
 export const seasonAt = (mode, t = 0) => mode === 'cycle' ? YEAR[Math.floor(t / (SEASON_DAYS * CYCLE)) % YEAR.length] : mode
-export const winterAt = (mode, t) => seasonAt(mode, t) === 'winter'

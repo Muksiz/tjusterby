@@ -28,7 +28,7 @@ const R = +opt('r', 30), tilt = +opt('tilt', 0), out = opt('out', 'shots'), port
   const p = await ctx.newPage()
   const errs = []; p.on('pageerror', e => errs.push(e.message))
   await p.addInitScript(() => {
-    localStorage.setItem('tjusterby-3d-prefs', JSON.stringify({ debug: false, autoFollow: false, quality: 'high', renderer: 'webgl', time: 'day', season: 'summer', weather: 'clear' }))
+    localStorage.setItem('tjusterby-3d-prefs', JSON.stringify({ debug: false, autoFollow: false, quality: 'high', renderer: 'webgl' }))
   })
   await p.goto(`http://localhost:${port}/?dev`)
   await p.waitForFunction(() => window.__world?.shotAt && document.querySelector('#loader')?.hidden, null, { timeout: 240000 })
@@ -44,6 +44,7 @@ const R = +opt('r', 30), tilt = +opt('tilt', 0), out = opt('out', 'shots'), port
     return m ? { x: +m[1], z: +m[2], nid: null, name: `at-${Math.round(m[1])}-${Math.round(m[2])}`, title: t } : null
   }, target)
   if (!place) { console.error(`no junction or place ${target}`); await b.close(); process.exit(1) }
+  await p.evaluate(() => __world.setWeather('clear'))
   const drawn0 = await p.evaluate(([x, z, R, tilt]) => { __world.shotAt(x, z, R, tilt * Math.PI / 180); return __world.drawn }, [place.x, place.z, R, tilt])
 
   // wait for two matching frames a second apart (a mean colour difference under 1.5 of 255)

@@ -3,8 +3,7 @@ import { junctionEditor, MAP_EDITS } from './junctionedit.js'
 import { lessTaken } from './world/taken.js'
 import TAKEN from './world/taken.json'
 import { mapCheck } from './mapcheck.js'
-import { TIME_MODES, nextMode, SEASONS, nextSeason, winterAt } from './world/daytime.js'
-import { WEATHER_MODES, nextWeather } from './world/weather.js'
+import { PINNED } from './climate.js'
 import { sightOf } from './world/sights.js'
 import '@fontsource/rubik/latin-400.css'
 import '@fontsource/rubik/latin-500.css'
@@ -81,13 +80,8 @@ prefs.folded = prefs.folded && typeof prefs.folded === 'object' ? prefs.folded :
 prefs.quality = prefs.quality === 'low' ? 'low' : 'high'
 prefs.renderer = prefs.renderer === 'webgl' ? 'webgl' : 'webgpu'
 delete prefs.car
-// fixed time or the cycle (world/daytime.js); the cycle unless an older choice of night says otherwise
-if (!TIME_MODES.includes(prefs.time)) prefs.time = prefs.night ? 'night' : 'cycle'
-delete prefs.night
-// summer, autumn, winter, spring or the seasons' cycle, likewise
-if (!SEASONS.includes(prefs.season)) prefs.season = prefs.winter ? 'winter' : 'cycle'
-delete prefs.winter
-if (!WEATHER_MODES.includes(prefs.weather)) prefs.weather = 'auto'
+// (the time, season and weather an older version let the player choose: climate.js has them now)
+for (const k of ['time', 'season', 'weather', 'night', 'winter']) delete prefs[k]
 delete prefs.dev
 delete prefs.sound
 const savePrefs = () => { try { localStorage.setItem(PREFS, JSON.stringify(prefs)) } catch { /* private mode */ } }
@@ -750,8 +744,8 @@ async function showPreview() {
   const ctx = bg.getContext('2d', { willReadFrequently: true })
   ctx.imageSmoothingEnabled = false
   ctx.drawImage(src, f.sx, f.sy, f.sw, f.sh, 0, 0, f.w, f.h)
-  const img = ctx.getImageData(0, 0, f.w, f.h), winter = winterAt(prefs.season, 0)
-  paintPreview(img.data, f, winter, prefs.season === 'autumn', prefs.season === 'spring')
+  const img = ctx.getImageData(0, 0, f.w, f.h), { season } = PINNED
+  paintPreview(img.data, f, season === 'winter', season === 'autumn', season === 'spring')
   ctx.putImageData(img, 0, 0)
   loader.classList.toggle('winter', winter)
   loader.classList.add('hasbg')
@@ -838,7 +832,7 @@ async function boot() {
         $('#golovisac').textContent = onMain ? 'Tåget från Borgå station' : 'Tåget från Lovisa station'
         if (m === 'lovisa' && !lovisaSeen) { lovisaSeen = true; news(byCar ? 'E18 går hela vägen till Lovisa. Skogen tar slut först när man nästan är framme.' : 'Östbanan går hela vägen till Lovisa. Tåget stannar mitt emot E18, och Lovisaborna vinkar från perrongen.') }
       },
-    }, { ...(OUT && { fenceHoles: [outside.HOLE] }), reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, forceWebGL: bootRenderer === 'webgl', time: CHECK_PAGE ? 'day' : prefs.time, season: CHECK_PAGE ? 'summer' : prefs.season, weather: CHECK_PAGE ? 'clear' : prefs.weather, cover: mapCover(), roads: plans, mapEdits: mapEditsKept(), onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)) })
+    }, { ...(OUT && { fenceHoles: [outside.HOLE] }), reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, forceWebGL: bootRenderer === 'webgl', ...PINNED, ...(CHECK_PAGE && { time: 'day', season: 'summer', weather: 'clear' }), cover: mapCover(), roads: plans, mapEdits: mapEditsKept(), onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)) })
     // (developer mode: shift-click a truck to send it to its depot, a bus to the bus station)
     world.setDev?.(DEV)
     setDebug()
@@ -1077,42 +1071,6 @@ function restart() {
 function afterChange() { update(); drawWorld(); save() }
 
 // ---------- map tools ----------
-// The compact buttons cycle on click. Each flyout also offers every choice directly.
-// Take the current icon and both accessible names from the same labelled options.
-function mapTool(id, key, next, apply) {
-  const button = $(id), menu = button.previousElementSibling
-  const options = new Map()
-  for (const option of menu.querySelectorAll('.topt')) {
-    const mode = option.dataset[key]
-    options.set(mode, option)
-    option.addEventListener('click', e => {
-      select(mode)
-      if (e.detail > 0) option.blur()
-    })
-  }
-  function show() {
-    const mode = prefs[key], current = options.get(mode)
-    for (const [value, option] of options) option.setAttribute('aria-pressed', String(mode === value))
-    button.replaceChildren(current.querySelector('svg').cloneNode(true))
-    button.setAttribute('aria-label', menu.getAttribute('aria-label') + ', ' + current.textContent +
-      '. Byt till ' + options.get(next(mode)).textContent.toLowerCase())
-  }
-  function select(mode) {
-    prefs[key] = mode
-    savePrefs()
-    apply(mode)
-    show()
-  }
-  button.addEventListener('click', e => {
-    select(next(prefs[key]))
-    if (e.pointerType === 'touch' || matchMedia('(hover: none)').matches) button.focus({ preventScroll: true })
-    else if (e.detail > 0) button.blur()
-  })
-  show()
-}
-mapTool('#vday', 'time', nextMode, mode => world?.setTime(mode))
-mapTool('#vwinter', 'season', nextSeason, mode => world?.setSeason(mode))
-mapTool('#vweather', 'weather', nextWeather, mode => world?.setWeather(mode))
 $('#travel').addEventListener('click', () => world?.travel('main'))
 
 // ---------- ledger: sticky compact bank & collapsible sections ----------
@@ -1623,7 +1581,7 @@ setInterval(() => {
   // the soundscape follows the camera (world.hear); without the map there is only the wind
   const scape = booted ? world.hear(S.route === 'googol' ? S.own.dc : 0) : null
   ambient({
-    night: scape ? scape.night : +(prefs.time === 'night'), winter: scape ? scape.winter : +(prefs.season === 'winter'), scape,
+    night: scape ? scape.night : +(PINNED.time === 'night'), winter: scape ? scape.winter : +(PINNED.season === 'winter'), scape,
     trains: S.route === 'ostbanan' && S.own.tag > 0,
   }, dt)
   radioStep(dt)

@@ -1343,7 +1343,7 @@ export async function createWorld(container, hooks, opts = {}) {
     if (!sameCover(cover, coverTo)) { cover = easeCover(cover, coverTo, dt, reduce).cover; frameView() }
     if (cruiseNight && performance.now() / 1000 > cruiseNight) cruiseNight = 0
     if (guest) { guest.update(dt, fp); if (guest.cam) keys.clear() }
-    const nextTime = guest && fp.active ? { tod: guest.tod, to: null } : stepTod(tod, timeMode, dt, { season, cruise: !!cruiseNight, reduce, manual: manualStart != null })
+    const nextTime = guest ? { tod: guest.tod, to: null } : stepTod(tod, timeMode, dt, { season, cruise: !!cruiseNight, reduce, manual: manualStart != null })
     tod = nextTime.tod
     if (cruiseNight || reduce || tod === nextTime.to) manualStart = null
     { const to = cruiseNight ? 1 : 0; if (deep !== to) deep = reduce ? to : clamp(deep + Math.sign(to - deep) * dt * .35, 0, 1) }
@@ -2446,7 +2446,8 @@ export async function createWorld(container, hooks, opts = {}) {
       if (!infra.routes.cruise) return
       vehicles.cruise.go(dur)
       snowifyScene(scene)
-      cruiseNight = performance.now() / 1000 + dur
+      // (in the story's game the hour is the story's: they cruise by day too)
+      if (!guest) cruiseNight = performance.now() / 1000 + dur
       sites.beacon(...KREPPELBY, 0xff5fa8)
       if (autoFollow) eventAt(vehicles.cruise.list[0], 70)
       else if (!reduce) flyTo(view(KREPPELBY[0], KREPPELBY[1], 120, .95, .45), 2.5)

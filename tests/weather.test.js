@@ -2,7 +2,7 @@ import { describe, test, expect } from 'bun:test'
 import { Mesh, PerspectiveCamera, Scene, Vector3 } from 'three/webgpu'
 import { CYCLE, stepTod } from '../src/world/daytime.js'
 import { rng } from '../src/world/geo.js'
-import { WEATHER_MODES, nextWeather, createWeather, mistBanks, MIST_DRIFT } from '../src/world/weather.js'
+import { WEATHER_MODES, createWeather, mistBanks, MIST_DRIFT } from '../src/world/weather.js'
 import { buildWinter } from '../src/world/winter.js'
 import { standardMat } from '../src/world/material.js'
 import { rainField, mistField } from '../src/world/precipitation.js'
@@ -132,11 +132,11 @@ test('drops follow the surface and replant only on landing', () => {
 })
 
 describe('weather controls', () => {
-  test('all choices are reachable from auto and invalid preferences leave the last choice alone', () => {
+  test('every mode can be set and an unknown one leaves the last alone', () => {
     const w = createWeather(() => .5)
     expect(w.mode).toBe('auto')
     for (const mode of WEATHER_MODES) {
-      w.setMode(nextWeather(w.mode))
+      w.setMode(mode)
       w.setMode('invalid')
       expect(w.mode).toBe(mode)
     }

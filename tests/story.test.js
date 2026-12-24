@@ -19,7 +19,7 @@ import { blinkAt } from '../src/story/cultworld.js'
 import { CONTROL } from '../src/world/oilground.js'
 import { BRIDGE, DRUMS, FLARE_TOWER, HOLE, HOLE_SPAWN, STORE, STORY_RACK, inStore, isAcross, onShip, shipShot } from '../src/world/oilstory.js'
 import { FENCE, fenceRuns } from '../src/world/refineryplan.js'
-import { NIGHT_T } from '../src/world/daytime.js'
+import { MORNING_T, NIGHT_T } from '../src/world/daytime.js'
 import { createEnv } from '../src/world/oilwalk.js'
 import { reach } from '../src/world/oilreach.js'
 import { HOME_LAYOUT, HOME_SPAWN, createHomeEnv, deskSeat, nearestHomeInteractable, stepHomeWalk } from '../src/world/homeplan.js'
@@ -47,14 +47,16 @@ describe('the mail', () => {
     for (const word of ['1975', 'Eagle S', 'visselblåsar', 'hål i staketet', 'gamla del', 'bilder']) expect(body).toContain(word)
   })
   test('a kept story comes back whole, a broken one starts over', () => {
-    const S = freshStory(); tickStory(S, TIP_AT); readMail(S, 'jobbet'); S.tod = .6; Object.assign(S.missions.naste, { begun: true, seen: true, step: 'tak', photos: { fat: 'data:x' }, cult: 'mote' })
+    const S = freshStory(); tickStory(S, TIP_AT); readMail(S, 'jobbet'); Object.assign(S.missions.naste, { begun: true, seen: true, step: 'tak', photos: { fat: 'data:x' }, cult: 'mote' })
     expect(restoreStory(JSON.parse(JSON.stringify(S)))).toEqual(S)
+    // (the game starts at home, where it is the game's own hour whatever a level had made of it)
+    expect(restoreStory({ ...S, tod: NIGHT_T }).tod).toBeNull()
     for (const bad of [null, 7, 'x', {}, { v: 0 }]) expect(restoreStory(bad)).toEqual(freshStory())
     expect(restoreStory({ v: 1, mails: { gone: {} }, missions: { naste: 3 }, tod: 'x' })).toEqual(freshStory())
   })
   test('a story from before the mission was made anew keeps its mail, not its steps', () => {
     const S = restoreStory({ v: 1, t: 90, mails: { jobbet: { t: 0, read: true }, naste: { t: 40, read: true }, torsdag: { t: 80, read: false } }, missions: { naste: { begun: true, step: 'clues', clues: ['bricka'], photos: { bricka: 'data:x' }, done: false } } })
-    expect(S.missions.naste).toEqual(freshNaste()); expect(inbox(S).map(m => m.id)).toEqual(['naste', 'jobbet']); expect(S.tod).toBe(START_T)
+    expect(S.missions.naste).toEqual(freshNaste()); expect(inbox(S).map(m => m.id)).toEqual(['naste', 'jobbet']); expect(S.tod).toBeNull()
   })
   test('every mission a mail gives exists', () => { for (const m of MAILS) if (m.mission) expect(MISSIONS[m.mission]).toBeDefined() })
 })
@@ -165,6 +167,18 @@ describe('the drive to the refinery', () => {
     const n = createOuting({ tod: NIGHT_T }); expect([...run(n, 1, by, 'walk'), ...run(n, 1, by, 'drive')]).toEqual([]); expect(n.placeAt(MAP_HOLE.x, MAP_HOLE.z).id).toBe('raffinaderi')
     const w = createOuting({ seen: true }), out = []; for (let i = 0; i < 4000 && !w.dark; i++) out.push(...w.step(.5, by, 'walk'))
     expect(out).toEqual(['dark'])
+  })
+  test('the clock stands still for everyone else: at the start, on the way, and away from the hole', () => {
+    const o = createOuting(); run(o, 900, far, 'drive'); expect(o.tod).toBe(START_T)
+    expect(run(o, 1, by, 'drive')).toEqual(['seen']); const t = o.tod
+    run(o, 900, far, 'drive'); expect(o.tod).toBe(t); o.step(1, null, null); expect(o.tod).toBe(t)
+    const s = createOuting({ tod: MORNING_T, job: false, swim: true, seen: true }); expect([...run(s, 5, far, 'walk'), ...run(s, 60, by, 'drive')]).toEqual([]); expect(s.tod).toBe(MORNING_T)
+  })
+  test('with the mission done it stays day without a film or a goal, but waiting by the hole still opens it', () => {
+    const o = createOuting({ done: true }); expect([...run(o, 1, far, 'walk'), ...run(o, 1, far, 'drive')]).toEqual([]); expect(o.goal).toBe(''); expect(o.target).toBeNull()
+    run(o, 1, by, 'walk'); expect(o.goal).toContain('Vänta'); expect(run(o, 5, far, 'drive')).toEqual([]); expect(o.dark).toBe(false); expect(o.goal).toBe('')
+    let s = 0; while (!o.dark && s < 400) { o.step(.5, by, 'walk'); s += .5 }
+    expect(s).toBeLessThan(120); expect(o.placeAt(MAP_HOLE.x, MAP_HOLE.z).id).toBe('raffinaderi')
   })
   test('it can be skipped, not by the key press that began it', () => {
     const o = createOuting({ seen: true }); run(o, .1, by, 'walk'); run(o, .05, by, 'drive'); o.skip(); expect(o.step(.05, by, 'drive')).toEqual([])

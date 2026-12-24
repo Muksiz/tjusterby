@@ -1,6 +1,7 @@
 // The story's first-person places (docs/story-mode.md), for world/fpplaces.js's switch: the player's house, the hub, and one
 // for each mission; and the real map outside (outing.js), driven through. Each brings its surroundings from the baked files.
 // at: where it is on the map [x, z], for the marker that shows where the player is (none: not on the map yet)
+import { climateOf } from '../climate.js'
 import { homeLocalToWorld } from '../world/playerhome.js'
 import { HOLE_ON_MAP } from '../world/oilstory.js'
 import { MISSIONS } from './state.js'
@@ -15,7 +16,7 @@ export const PLACES = {
     async load() { const [m, q, land] = await Promise.all([import('../world/oilworld.js'), import('./nasteworld.js'), loadLand().catch(err => { console.error(err); return null })]); return o => m.buildOilWorld({ ...o, surroundings: land && landView(land), mission: o.hooks.ready(q.createNasteWorld(o.naste, o.hooks)) }) },
   },
   // the simhall in the morning, with what goes on there (swimworld.js)
-  simmaren: { at: MISSIONS.simmaren.at, entering: 'Du går in i Borgå simhall…', async load() { const [m, land] = await Promise.all([import('../world/bathworld.js'), loadTown()]); return o => m.buildBathWorld({ ...o, surroundings: land && { ...land, season: 'autumn' } }) } },
+  simmaren: { at: MISSIONS.simmaren.at, entering: 'Du går in i Borgå simhall…', async load() { const [m, land] = await Promise.all([import('../world/bathworld.js'), loadTown()]); return o => m.buildBathWorld({ ...o, surroundings: land && { ...land, season: climateOf('simmaren').season } }) } },
   // (the map in a frame: at: where one comes out)
   ute: { entering: 'Går ut…', async load() { const m = await import('./outing.js'); return o => m.openOuting(o) } },
   // (the place only: its mission, and the way there from the computer, are not made yet: story.html?dev&place=emsalo)
