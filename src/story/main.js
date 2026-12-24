@@ -105,7 +105,7 @@ const switcher = createPlaceSwitch(PLACES, {
   async build(id) {
     clearHud()
     const make = await PLACES[id].load(), common = { el, keys, lock, renderer, quality, reduce, winter: false, progress: t => text($('#veilt'), t), onState: hud, onSound: (...a) => sfx(...a) }
-    if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: { ...artNow(), prints: [] }, onCatalog: openCatalog, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown }, bag: S.missions.naste.done ? { onTake: takeBag } : null, wardrobe: { robe: S.missions.naste.end === 'kna', onOpen() { if (this.robe) line(['Du', 'Den där är inte min. Den passar precis.'], 7) } }, wake: waking, start: starting ? 'hammock' : null, onExit: () => { S.missions.simmaren.out = false; leaveFor('ute') } })
+    if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: { ...artNow(), prints: [] }, onCatalog: openCatalog, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown }, bag: S.missions.naste.done ? { onTake: takeBag } : null, wardrobe: { robe: S.missions.naste.end === 'kna', onOpen() { if (this.robe) line(['Du', 'Den där är inte min. Den passar precis.'], 7) } }, onDrive: driveOff, wake: waking, start: starting ? 'hammock' : null, onExit: () => { S.missions.simmaren.out = false; leaveFor('ute') } })
     if (id === 'ute') { film = walking = false; out = null; await pc.turnOff(); save(); return make({ box: $('#view'), S, at: outAt, dev: DEV, progress: p => text($('#veilt'), `${PLACES.ute.entering} ${Math.round(p * 100)} %`), tell: heardOutside }) }
     if (id === 'emsalo') return make({ ...common, skyMaps: skyMaps(), onExit: goHome })
     if (id === 'datacenter') return make({ ...common, onExit: goHome, onNote: note })
@@ -141,6 +141,22 @@ function skyMaps() {
 }
 
 // ---------- going places ----------
+// where the player is on the map (places.js; out there, what the frame said last), and back into first person from its marker
+let outYou = null
+const youAt = () => switcher.id === 'ute' ? outYou?.board === 'main' ? [outYou.x, outYou.z] : null : PLACES[switcher.id]?.at ?? null
+function backDown() {
+  if (pc.open) return standUp()
+  if (!pause.open) return
+  resume()
+  if (switcher.id === 'ute' && !walking) switcher.place.back()
+}
+// into one of the cars at home ('m5', 'supra'), and off
+function driveOff(kind) {
+  const next = read(PREFS) ?? {}
+  prefs.car = next.car = kind === 'supra' ? 'supra' : 'm5'
+  try { localStorage.setItem(PREFS, JSON.stringify(next)) } catch { /* private mode, or full */ }
+  return leaveFor('ute', 'bil')
+}
 async function go(to) {
   if (busy) return
   busy = true; keys.clear()
@@ -160,7 +176,7 @@ async function startMission(id) {
   if (id === 'simmaren') return takeBag()
   S.missions.simmaren.out = false
   await cover(PLACES.ute.entering, 'ute')
-  leaveFor('ute')
+  leaveFor('ute', 'bil')
 }
 const goHome = () => go('home')
 // how one came out of the refinery ('hal', 'mork'), said once one is out; and home after kneeling: in bed, the next morning
@@ -189,7 +205,7 @@ async function takeBag() {
   const said = S.tod === MORNING_T ? 'Strax före sex…' : 'Nästa morgon, strax före sex…'
   S.missions.simmaren.out = true; S.tod = MORNING_T; save()
   await cover(said, 'ute')
-  leaveFor('ute')
+  leaveFor('ute', 'bil')
 }
 async function buildSwim() {
   const { createSwimWorld } = await import('./swimworld.js'), kept = S.missions.simmaren
@@ -209,7 +225,7 @@ function heardOutside(m) {
   // The initial walk state can arrive while the frame is still loading.
   if (m.walking !== undefined) walking = m.walking
   if (switcher.id !== 'ute') return
-  if (m.pause) return openPause()
+  if (m.pause) { outYou = m.you ?? null; return openPause() }
   if (m.fps !== undefined) return text(fpsBox, `${m.fps} fps`)
   if (m.film !== undefined) { film = m.film; if (!film) line(['Du', 'Nu är det mörkt. De borde ha gått hem.'], 6) }
   $('#away').hidden = film || !walking
@@ -326,7 +342,7 @@ function openPause() {
   frozenEffects = [$('#black'), $('#flash')].flatMap(el => el.getAnimations()).filter(a => a.playState === 'running')
   for (const effect of frozenEffects) effect.pause()
   pausedAt = performance.now()
-  menu.show(switcher.id)
+  menu.show(switcher.id, switcher.id === 'ute' && walking)
 }
 function resume() {
   menu.close()
@@ -373,7 +389,7 @@ for (const type of ['mousemove', 'pointermove']) addEventListener(type, e => { i
 addEventListener('contextmenu', e => { if (e.target === el) e.preventDefault() })
 
 // ---------- the start ----------
-const pc = createComputer($('#pc'), { story: () => S, go: startMission, leave: standUp, changed: save, sfx, reduce })
+const pc = createComputer($('#pc'), { story: () => S, go: startMission, leave: standUp, you: youAt, onYou: backDown, changed: save, sfx, reduce })
 const menu = createPause(pause, {
   pc, journal: () => journalOf(S), resume, // (the frame's Esc handed on to this page: not a second one)
   escaping: () => lock.escaping || switcher.place?.frame && performance.now() - pausedAt < 300,
@@ -389,6 +405,7 @@ const menu = createPause(pause, {
     }
     try { localStorage.setItem(PREFS, JSON.stringify(next)); return true } catch { return false }
   },
+  above: () => switcher.place?.above?.(),
   reload() {
     save(); skipOnce(sessionStorage)
     const url = new URL(location.href)
@@ -403,7 +420,7 @@ const menu = createPause(pause, {
   },
 })
 // (hour: a time of day to hold instead of the story's, for pictures: scripts/look.js)
-const api = { S, pc, switcher, keys, sky, THREE, hour: null, paused: false, noRender: false, go, sitDown, get camera() { return camera }, get renderer() { return renderer }, get frames() { return frames }, get naste() { return naste }, get swim() { return swim }, get budget() { return budget } }
+const api = { S, pc, switcher, keys, sky, THREE, hour: null, paused: false, noRender: false, go, driveOff, sitDown, get camera() { return camera }, get renderer() { return renderer }, get frames() { return frames }, get naste() { return naste }, get swim() { return swim }, get budget() { return budget } }
 async function boot() {
   try {
     const made = await createWorldRenderer({ antialias: quality === 'high', forceWebGL: initialRenderer === 'webgl' })

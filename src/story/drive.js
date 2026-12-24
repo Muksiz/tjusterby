@@ -17,6 +17,8 @@ export const isDark = tod => daylight(tod).night >= .5
 // where one stands coming out: before the house, or outside the hole
 export const START = {
   hem: playerHomeExitPose(),
+  // in the car, on the gravel before the garage
+  bil: (() => { const { garage, drive } = PLAYER_HOME, [x, z] = homeLocalToWorld(garage.u, drive.v0 + 2); return { x, z, yaw: playerHomeExitPose().yaw, drive: true } })(),
   hal: { x: HOLE.x, z: HOLE.z + 4.5, yaw: PI },
   // (the hall's place is known once the map is loaded)
   get simhall() { return bathExitPose() },
@@ -64,8 +66,6 @@ export function createOuting({ tod = START_T, seen = false, job = true, swim = f
       const h = dark && job ? holeAt(x, z) : null
       return h && (h.near || h.enter) ? { id: 'raffinaderi', ...h } : null
     },
-    // what a click on the map (its pick kind) leads into, or null: only the house. The levels are gone to through their missions
-    doorOf: kind => kind === 'playerHome' ? 'home' : null,
     // where the arrow points, or null
     get target() { return swim ? poolDoor() : job && (dark || !seen) ? HOLE : null },
     get goal() { return swim ? 'Kör till Borgå simhall' : !job ? '' : dark ? 'Gå in genom hålet i staketet' : seen ? 'Vakterna röker vid hålet. Kom tillbaka när det är mörkt' : 'Kör till Sköldvik och leta efter hålet i staketet vid gamla delen' },
