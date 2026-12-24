@@ -40,7 +40,7 @@ export function settleGround(base, { roadD = () => 99, wet = () => 0, water = nu
     // (as scenery.js turns a house)
     for (const u of [-1, 0, 1]) for (const v of [-1, 0, 1]) { const x = h.x + u * hw * c + v * hd * s, z = h.z - u * hw * s + v * hd * c; if (wet(x, z) < .1) ys.push(base(x, z)) }
     if (!ys.length) return
-    const y = ys.reduce((a, b) => a + b) / ys.length, r = Math.hypot(hw, hd) + PLOT + EASE
+    const y = h.level ?? ys.reduce((a, b) => a + b) / ys.length, r = Math.hypot(hw, hd) + PLOT + EASE
     put(h, { house: true, x: h.x, z: h.z, c, s, hw: hw + PLOT, hd: hd + PLOT, y }, h.x - r, h.z - r, h.x + r, h.z + r)
   }
   function lane(l) {

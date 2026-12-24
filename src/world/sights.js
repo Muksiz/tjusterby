@@ -12,6 +12,9 @@ export const SIGHTS = [
   { id: 'staty', name: 'J. L. Runebergs staty', tip: 'Skalden i brons, gjord av sonen Walter 1885', x: 1742.7, z: 335.2, a: 2.068, w: 5, d: 5 },
   { id: 'ortodox', name: 'Kristi förklarings kyrka', tip: 'Borgås ortodoxa kyrka, i tegel från 1989', x: 1614.6, z: 362.6, a: -2.581, w: 7.5, d: 16 },
   { id: 'konst', name: 'Konstfabriken', tip: 'Gammal fabrik i rött tegel. Tillverkar numera kultur', x: 1697.6, z: 373.6, a: -1.124, w: 22, d: 14 },
+  // Kullo's restaurants (diners.js), each with its forecourt; level: the height its ground is laid at, by its road's
+  { id: 'ebin', name: 'Restaurang Ebin', tip: 'Pizza, kebab och oljebyte medan du väntar. Fråga vad som är i såsen', x: 484, z: 1059.4, a: -2.719, w: 17, d: 12, level: 2.12 },
+  { id: 'gupitupa', name: 'Kullo Gupi-tupa', tip: 'Lunch vid E18 sedan urminnes tider. Ärtsoppan är från samma kastrull', x: 497.7, z: 1235.1, a: 1.7, w: 12.4, d: 9.8, level: 7.15 },
 ]
 export const sightOf = id => SIGHTS.find(s => s.id === id)
 
