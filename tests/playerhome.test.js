@@ -7,7 +7,7 @@
 // - What hangs on the walls (world/homeart.js), 3D builders.
 import './canvas-stub.js'
 import { rng } from '../src/world/geo.js'
-import { buildSurroundings } from '../src/assets/home/surroundings.js'
+import { createHomeVista, toHere } from '../src/world/homevista.js'
 import { HOME_SCALE } from '../src/world/homeview.js'
 import { homeClimate, shelterHeight } from '../src/world/homeclimate.js'
 import { createWeather } from '../src/world/weather.js'
@@ -96,19 +96,12 @@ describe('player starting house on the main map', () => {
     const M = mainMap(), T = mainTown(M)
     const home = T.houses.find(h => h.playerHome)
     expect(home).toBeTruthy()
-    const map = { ...T, height: M.L.height, roads: M.L.roads, lanes: [], G: M.meta.ground,
-      cv: document.createElement('canvas'), idx: new Uint8Array(0), plant: () => [], free: () => false }
-    const view = buildSurroundings(map, false)
-    const here = view.group.localToWorld(new THREE.Vector3(home.x, map.height(home.x, home.z), home.z))
-    expect(here.length()).toBeLessThan(.001)
     const farm = T.houses.find(h => h.style === 'parstuga' && Math.hypot(h.x - home.x, h.z - home.z) < 70)
-    const [u, v] = homeWorldToLocal(farm.x, farm.z)
-    const there = view.group.localToWorld(new THREE.Vector3(farm.x, map.height(farm.x, farm.z), farm.z))
-    expect(there.x).toBeCloseTo(u * HOME_SCALE)
-    expect(there.z).toBeCloseTo(v * HOME_SCALE)
-    expect(there.y).toBeGreaterThan(1)
-    expect(view.group.children.length).toBeGreaterThan(3)
-    view.dispose()
+    const [u, v] = homeWorldToLocal(farm.x, farm.z), there = toHere(farm.x, farm.z)
+    expect(there[0]).toBeCloseTo(u * HOME_SCALE); expect(there[1]).toBeCloseTo(v * HOME_SCALE)
+    // (the farm stands higher than the garden, as on the map)
+    const vista = createHomeVista({ ...T, height: M.L.height, roads: M.L.roads, lanes: [], G: M.meta.ground, idx: new Uint8Array(0), plant: () => [] })
+    expect(vista.y(...there)).toBeGreaterThan(1)
     // Pushed further back from Tjusterbyvägen than original 5.23 roadD, and turned a little from it
     expect(M.L.roadD(home.x, home.z)).toBeGreaterThan(14)
     expect(Math.abs(home.a - 2.05)).toBeGreaterThan(.1)
