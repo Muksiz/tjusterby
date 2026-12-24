@@ -33,9 +33,9 @@ describe('Borgåbladet on the computer at home', () => {
   })
   test('is read at home only, and road building is not in the Tycoon panel', () => {
     const page = f => readFileSync(join(import.meta.dir, '..', f), 'utf8')
-    expect(page('index.html')).not.toMatch(/id="v(paper|roads)"/)
-    expect(page('index.html')).toContain('id="roadbox"')
-    expect(page('story.html')).toContain('data-tab="bladet"')
+    expect(page('map.html')).not.toMatch(/id="v(paper|roads)"/)
+    expect(page('map.html')).toContain('id="roadbox"')
+    expect(page('index.html')).toContain('data-tab="bladet"')
     expect(page('src/main.js')).toContain('openRoads()')
   })
 })

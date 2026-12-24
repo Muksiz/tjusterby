@@ -1,11 +1,11 @@
-// The opening drive as the game's intro film has it (src/film/main.js, intro.html), worked out from what
+// The opening drive as the game's intro film has it (src/film/), worked out from what
 // bake/night745.js took from the map: the title cards, then the 745's shots one after another, where the car is and
 // where the camera looks at any moment. Pure numbers (no three.js), so the picture (reels/night745.js) and the
 // sound (sound.js) follow the same drive.
 import data from './night745.json'
 
 export const NIGHT = data
-// The card on black: only Gupi Games Presents, as the game's first (src/intro/state.js), since the trailer ends on
+// The card on black: only Gupi Games Presents, as the game's first (src/film/titles.js), since the trailer ends on
 // Tjusterby Tycoon; then the game's beat of black after its cards, and the drive, from the frame (24 fps) nearest
 export const CARD_END = data.cards.ends[0]
 export const CARDS = Math.round((CARD_END + data.cards.total - data.cards.ends[1]) * 24) / 24
@@ -102,7 +102,7 @@ function sample(key, t) {
   return a[i] + (a[j] - a[i]) * (k - i)
 }
 export const driveAt = (t) => ({ s: sample('s', t), v: sample('v', t), rpm: sample('rpm', t) })
-// how hard the engine pulls (0 to 1), from how much faster it goes 0.2 s on (src/film/main.js)
+// how hard the engine pulls (0 to 1), from how much faster it goes 0.2 s on (src/film/scene.js)
 export function loadAt(t) {
   const v = sample('v', t), ahead = sample('v', t + 0.2)
   return Math.max(0, Math.min(1, 0.3 + ((ahead - v) / 0.2 / drive.accel) * 0.7))

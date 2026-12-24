@@ -1,4 +1,4 @@
-// The intro film's 745 (src/film/main.js) with wheels that turn: the raggare's Volvo (raggare.js, volvo.js), its four
+// The intro film's 745 (src/film/scene.js) with wheels that turn: the raggare's Volvo (raggare.js, volvo.js), its four
 // wheels taken out of the body (they are merged into it) and put back each on a pivot of its own, at its hub, so the
 // front pair can steer and all four roll. Also where its wheels are (AXLES, TRACK) for setting it on the road.
 import * as THREE from 'three/webgpu'

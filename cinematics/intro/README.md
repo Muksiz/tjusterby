@@ -26,11 +26,10 @@ The titles are dark matte letters with a soft bevel whose edges catch the light 
 ## Watch it
 
 ```sh
-bun run dev        # then open /cinematics/intro/index.html
+bun run preview-film   # a low-resolution video with sound; --song <file> for the song
 ```
 
-Click "Spela intro" to play. The song is not in the repository: choose a local audio file on the start screen and it
-starts when the driver taps play. `?t=20` starts at 20 seconds.
+The song is not in the repository: name a local audio file and it starts when the driver taps play.
 
 ## Render a video
 

@@ -27,7 +27,7 @@ for (const quality of ['high', 'low']) for (const webgl of [false, true]) {
       if (/^https?:/.test(r.url()) && new URL(r.url()).origin !== baseURL) errors.push(r.url())
     })
     await page.addInitScript(q => { localStorage['tjusterby-3d-prefs'] = JSON.stringify({ quality: q }) }, quality)
-    await page.goto((webgl ? '/?bench&webgl' : '/?bench') + EXTRA)
+    await page.goto((webgl ? '/map.html?bench&webgl' : '/map.html?bench') + EXTRA)
     await expect(page.locator('#loader')).toBeHidden({ timeout: 90000 })
     const start = await page.evaluate(() => ({
       backend: window.__world.backend,
@@ -75,7 +75,7 @@ test('production frame times with 3× debug traffic', async ({ page, browserName
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
   await page.addInitScript(() => { localStorage['tjusterby-3d-prefs'] = JSON.stringify({ quality: 'high', debug: true, debugStress: 3 }) })
-  await page.goto('/?bench&dev' + EXTRA)
+  await page.goto('/map.html?bench&dev' + EXTRA)
   await expect(page.locator('#loader')).toBeHidden({ timeout: 90000 })
   const rows = []
   for (const v of VIEWS.slice(0, 2)) {

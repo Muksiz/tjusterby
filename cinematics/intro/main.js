@@ -1,5 +1,5 @@
-// The intro cinematic: builds the scene, then plays it live (with sound) or, with ?render, renders it frame by frame
-// for render.js, which turns the frames and the soundtrack into a video.
+// The intro cinematic: builds the scene, and renders it frame by frame for render.js, which
+// turns the frames and the soundtrack into a video.
 import '@fontsource/alfa-slab-one'
 import '@fontsource/rubik/400.css'
 import '@fontsource/rubik/600.css'
@@ -19,7 +19,7 @@ import { buildSnow } from './gfx/snow.js'
 import { buildPost, titleTexture } from './gfx/post.js'
 import { glowTexture } from './gfx/textures.js'
 import { inspectPose, recordReach } from './gfx/review.js'
-import { buildGraph, engineBuffer, renderOffline } from './audio.js'
+import { renderOffline } from './audio.js'
 
 const Q = new URLSearchParams(location.search)
 const RENDER = Q.has('render')
@@ -244,34 +244,3 @@ export async function init({ width: W = +(Q.get('w') ?? 1920), height: H = +(Q.g
   return { frame, renderer, road, cam, audio: song => renderOffline(road, song) }
 }
 
-// ---- live
-async function live() {
-  const msg = document.getElementById('msg'), btn = document.getElementById('play')
-  const app = await init()
-  let songBuf = null, songFile = null
-  document.getElementById('song').addEventListener('change', e => {
-    songFile = e.target.files[0]
-    document.getElementById('songname').textContent = songFile ? songFile.name : ''
-  })
-  const start = +(Q.get('t') ?? 0)
-  app.frame(start)
-  msg.textContent = 'Klicka för att spela. Ljud på!'
-  btn.disabled = false
-  btn.onclick = async () => {
-    document.getElementById('start').style.display = 'none'
-    const ctx = new AudioContext({ sampleRate: 48000 })
-    const eng = engineBuffer(ctx, app.road)
-    if (songFile) songBuf = await ctx.decodeAudioData(await songFile.arrayBuffer())
-    const t0 = ctx.currentTime + .15
-    let graph = buildGraph(ctx, eng, songBuf, t0, start)
-    const loop = () => {
-      const t = start + ctx.currentTime - t0
-      if (t > T.end) { graph.stop(); return }
-      app.frame(Math.max(start, t))
-      requestAnimationFrame(loop)
-    }
-    loop()
-  }
-}
-
-if (!RENDER) live().catch(e => { console.error(e); status('Fel: ' + e.message) })

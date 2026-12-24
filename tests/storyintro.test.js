@@ -1,7 +1,7 @@
-// The film the game starts with (src/story/intro.js, story.html): on every start, nothing on the screen but the film,
+// The film the game starts with (src/story/intro.js, index.html): on every start, nothing on the screen but the film,
 // over by itself or by Esc, its sound on as soon as the browser lets it, and never in the way of the game.
 import { describe, expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import film from '../cinematics/drive745/film.js'
 import { ONCE, STUCK, playIntro, skipOnce, wantsIntro } from '../src/story/intro.js'
@@ -75,19 +75,31 @@ describe('when it plays', () => {
 
 describe('the pages', () => {
   test('the game\'s page has the film alone in front, with no button or word on it', () => {
-    const box = read('story.html').match(/<div id="intro">(.*?)<\/div>/s)[1]
+    const box = read('index.html').match(/<div id="intro">(.*?)<\/div>/s)[1]
     expect(box).toMatch(/^<video [^>]*><\/video>$/); expect(box).not.toMatch(/controls|title=/)
     // (the film is rendered for production, not kept in git: named in the page it would stop the build)
     expect(box).not.toMatch(/src=/)
     expect(read('src/story/intro.js')).toContain(`'${film.ship.replace('public/', '')}'`)
-    for (const f of ['story.html', 'intro.html']) expect(read(f)).not.toMatch(/Hoppa över|för ljud/)
+    expect(read('index.html')).not.toMatch(/Hoppa över|för ljud/)
   })
-  test('the start page leads to it whatever it is asked, but not the map in its frame, nor to the tools', () => {
-    const js = read('index.html').match(/<script>(if \(self === top[^<]*)<\/script>/)[1]
-    const goes = (search, framed = false) => { let to = null; const w = {}; new Function('self', 'top', 'location', js)(w, framed ? {} : w, { search, hash: '', replace: u => { to = u } }); return to }
-    // (there is one game: the old addresses of Tycoon by itself lead to it too)
-    for (const q of ['', '?tycoon', '?story', '?story=ute', '?webgl', '?tycoon=dev']) expect(goes(q)).toBe('story.html' + q)
-    for (const q of ['?dev', '?bench', '?nobudget', '?bench&webgl', '?webgl&dev']) expect(goes(q)).toBe(null)
-    expect(goes('?story=ute&tod=.3', true)).toBe(null)
+  // (the scripts in the pages' heads that send one on: where they go for an address, or null)
+  const goes = (page, start, search, framed = false) => {
+    const js = read(page).match(new RegExp(`<script>(${start}[^<]*)</script>`))[1], w = {}
+    let to = null; new Function('self', 'top', 'location', js)(w, framed ? {} : w, { search, replace: u => { to = u } }); return to
+  }
+  test('the map by itself leads to the game, but not in its frame, nor for the tools', () => {
+    const map = (q, framed) => goes('map.html', 'if \\(self === top', q, framed)
+    for (const q of ['', '?tycoon', '?story', '?story=ute', '?webgl', '?tycoon=dev']) expect(map(q)).toBe('./')
+    for (const q of ['?dev', '?bench', '?nobudget', '?bench&webgl', '?webgl&dev']) expect(map(q)).toBe(null)
+    expect(map('?story=ute&tod=.3', true)).toBe(null)
+  })
+  test('the game sends only developer mode\'s map tools on to the map\'s page', () => {
+    const game = q => goes('index.html', 'if \\(/\\[\\?&\\]dev', q)
+    for (const q of ['?dev&karta', '?dev&korsningar', '?dev&korsningar=K12']) expect(game(q)).toBe('map.html' + q)
+    for (const q of ['', '?dev', '?dev&place=ute', '?karta', '?korsningar=K12', '?tycoon']) expect(game(q)).toBe(null)
+  })
+  test('there is no other way in: the game, its map and the asset editor are the only pages', () => {
+    expect(readdirSync(new URL('..', import.meta.url)).filter(f => f.endsWith('.html')).sort()).toEqual(['editor.html', 'index.html', 'map.html'])
+    expect(read('src/story/outing.js')).toContain('`map.html?')
   })
 })

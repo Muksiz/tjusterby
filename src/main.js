@@ -44,8 +44,8 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
 // URL, which the pause menu's Utvecklarläge adds and removes (story/main.js)
 const PREFS = 'tjusterby-3d-prefs'
 const DEV = new URLSearchParams(location.search).has('dev')
-// The map is a part of the game's page (story.html): it runs there in a frame (?story=ute, src/story/outing.js) while the
-// player is out. By itself (OUT false) only for tools: ?dev, ?bench and ?nobudget (index.html's head)
+// The map is a part of the game's page (index.html): it runs there in a frame (?story=ute, src/story/outing.js) while the
+// player is out. By itself (OUT false) only for tools: ?dev, ?bench and ?nobudget (map.html's head)
 const OUT = new URLSearchParams(location.search).get('story') === 'ute'
 // the levels finished in the story, given by its page (story/outing.js). Until the first one is, there is nothing to build: the
 // panel starts out hidden and says so
@@ -649,7 +649,7 @@ function radioStep(dt) {
 $('#fprev').addEventListener('click', () => world?.followCycle(-1))
 $('#fnext').addEventListener('click', () => world?.followCycle(1))
 $('#fstop').addEventListener('click', () => { world?.stopFollow(); followChip(null) })
-// Out on the map Esc pauses the game (story.html's menu), on foot and in the car as over the map. The browser can consume
+// Out on the map Esc pauses the game (index.html's menu), on foot and in the car as over the map. The browser can consume
 // Esc to release pointer lock: that release is the Esc. Ignore any duplicate key event (world/mouselock.js).
 const outsideEscape = () => outside?.tellParent({ pause: true, you: outing?.you() })
 addEventListener('keydown', e => {
@@ -725,7 +725,7 @@ function renderLoad(snap) {
   if (bar) bar.setAttribute('aria-valuenow', String(snap.pct))
 }
 // The map fades in behind the compass as soon as its ground picture is here (src/loader.js), long before the world is.
-// (index.html preloads the picture, and the world reads the same file later.) Without it the loading screen stays plain
+// (map.html preloads the picture, and the world reads the same file later.) Without it the loading screen stays plain
 async function showPreview() {
   const loader = $('#loader'), bg = $('#loadbg'), src = new Image()
   src.src = import.meta.env.BASE_URL + 'map/main/ground.png'
@@ -854,7 +854,7 @@ async function boot() {
   await nextFrame()
   hideLoader()
   if (OUT) outside.tellParent({ ready: true })
-  // the junction editor's own page (index.html?dev&korsningar[=K12]): the editor beside the map, the game's panels hidden
+  // the junction editor's own page (map.html?dev&korsningar[=K12]): the editor beside the map, the game's panels hidden
   if (DEV && JED_PAGE != null) jed.page(JED_PAGE)
   if (CHECK_PAGE) mck.page()
 }

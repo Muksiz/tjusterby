@@ -1,4 +1,4 @@
-// Where the simhall is looked at from (bathreview.js): at least one place in every room, as somebody walking there sees it.
+// Where the simhall is looked at from (look.js --in simhall, lookspots.js): at least one place in every room, as somebody walking there sees it.
 // x, z, y (near which floor), yaw (0: north, PI / 2: west), pitch, tod (0..1, .5 noon), under: dived, sit: a seat's id
 const N = 0, W = Math.PI / 2, S = Math.PI, E = -Math.PI / 2, UP = 4.8
 export const VIEWS = {

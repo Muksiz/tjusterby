@@ -1,4 +1,4 @@
-// Out on the real map in the story (index.html?story=ute, in a frame of the story's page: outing.js): the main game's world,
+// Out on the real map in the story (map.html?story=ute, in a frame of the story's page: outing.js): the main game's world,
 // with what drive.js says goes on there. Loaded by main.js in that mode only.
 import * as THREE from 'three/webgpu'
 import { smoker } from '../assets/people/smoker.js'

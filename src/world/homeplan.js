@@ -423,7 +423,7 @@ export function stepHammock(hm, input, dt, clock = 0, yaw = null) {
   }
 }
 
-// ---------- The computer (story.html) ----------
+// ---------- The computer (index.html) ----------
 // The eyes of whoever sits at it: k 0..1 from where they stood (from: { x, y, z, yaw, pitch }) to right before the screen
 export function deskSeat(from, k, out = {}) {
   const { screen, z } = HOME_LAYOUT.desk, e = k * k * (3 - 2 * k), turn = Math.atan2(Math.sin(Math.PI / 2 - from.yaw), Math.cos(Math.PI / 2 - from.yaw))

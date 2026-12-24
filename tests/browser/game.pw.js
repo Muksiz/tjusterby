@@ -7,8 +7,8 @@ async function start(page, state = {}) {
     localStorage[key] ??= JSON.stringify(state)
     localStorage['tjusterby-3d-prefs'] ??= JSON.stringify({ quality: 'low' })
   }, { state, key: saveKey })
-  // (the map by itself, as tools have it: without a query the page leads to the game, story.html)
-  await page.goto('/?nobudget')
+  // (the map by itself, as tools have it: without a query the page leads to the game, index.html)
+  await page.goto('/map.html?nobudget')
 }
 const ready = page => expect(page.locator('#loader')).toBeHidden({ timeout: 90000 })
 
@@ -161,7 +161,7 @@ test.describe('graphics settings', () => {
 
   test('Låg and Hög change the resolution, the shadows and the detail drawn', async ({ page }) => {
     await page.addInitScript(() => { localStorage['tjusterby-3d-prefs'] ??= JSON.stringify({ quality: 'high' }) })
-    await page.goto('/?nobudget')
+    await page.goto('/map.html?nobudget')
     await ready(page)
     const high = await look(page)
     await quality(page, 'low')
@@ -179,7 +179,7 @@ test.describe('graphics settings', () => {
 
   test('MSAA follows the quality at load: off on Låg, on on Hög after a reload', async ({ page }) => {
     await page.addInitScript(() => { localStorage['tjusterby-3d-prefs'] ??= JSON.stringify({ quality: 'low' }) })
-    await page.goto('/?nobudget')
+    await page.goto('/map.html?nobudget')
     await ready(page)
     expect((await look(page)).samples).toBe(0)
     await reload(page, { quality: 'high' })
@@ -188,7 +188,7 @@ test.describe('graphics settings', () => {
 
   test('the engine setting changes the backend after a reload', async ({ page }) => {
     await page.addInitScript(() => { localStorage['tjusterby-3d-prefs'] ??= JSON.stringify({ quality: 'low', renderer: 'webgpu' }) })
-    await page.goto('/?nobudget')
+    await page.goto('/map.html?nobudget')
     await ready(page)
     // (WebGPU where the browser has an adapter for it; without one the map falls back to WebGL 2 and says so)
     const gpu = await page.evaluate(async () => Boolean(await navigator.gpu?.requestAdapter?.().catch(() => null)))

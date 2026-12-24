@@ -12,7 +12,7 @@ Keep the recording and scored exports outside Git.
 
 ## Edit
 
-The trailer opens as the game does (intro.html): *Gupi Games Presents* on black (*Tjusterby Tycoon* is kept for the end), then the
+The trailer opens as the game does (`cinematics/drive745/`): *Gupi Games Presents* on black (*Tjusterby Tycoon* is kept for the end), then the
 game's intro film rebuilt as a set of the trailer's own (`night745`). The old maroon Volvo 745 drives from Hindhår along
 Kungsvägen, past the Tjusterby sign and into the farm's drive on a winter night, where its engine seizes. The cut to the
 model comes as the smoke rises, and from there on the music plays alone. At 0:38.50, `sound.js` starts the recording at its first note and
@@ -25,7 +25,7 @@ to the nearest frame. Times below are elapsed film times in seconds.
 
 | Start | Sections | Action |
 | ---: | --- | --- |
-| 0.00 | presents | Gupi Games Presents, the first of intro.html's cards, then a beat of black |
+| 0.00 | presents | Gupi Games Presents, the first of its cards, then a beat of black |
 | 4.46 | night745 | The 745 from Hindhår to Storkärr in the game's five shots, trimmed, its engine seizing in the farm's drive |
 | 38.50 | diorama | A flight across the model, with the game's tanker and Sköldvik, on the opening hi-hat |
 | 47.67 | greenm5 … pendolino | Six paintings of the game through the seasons, one per eighth note, ending on the train |

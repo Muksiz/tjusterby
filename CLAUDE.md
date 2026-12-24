@@ -4,7 +4,9 @@ Guidance for AI coding agents. AGENTS.md is a
 symlink to this file: edit CLAUDE.md.
 
 Tjusterby Tycoon: a parody game in Swedish: a first-person story and an incremental tycoon game in one, with a three.js map of the real place.
-The game is `story.html`; `index.html` is its map, in a frame there, and by itself (`?dev`, `?bench`) a page for tools. Plain
+People open only two addresses, `/` (the game, `index.html`) and `/?dev` (developer mode, with its own save); every developer tool is
+in Utvecklarverktyg in its pause menu. Agents and scripts may also use the addresses in
+[docs/architecture.md](docs/architecture.md#addresses). `map.html` is the game's map, in a frame there; never send anyone to it. Plain
 JavaScript (ES modules) built with Vite. README.md describes the game and the file layout. The old
 board (before the map at 1:6) is in git history.
 
@@ -16,7 +18,7 @@ Read the parts your task touches before you start:
   `src/world/` (map), the game state, and how the map, roads and traffic are drawn. Update it when the code's
   structure changes.
 - [docs/game-design.md](docs/game-design.md): how the game plays. Update it when gameplay changes.
-- [docs/story-mode.md](docs/story-mode.md): the story on `/story.html`: its plan, what is built and the first mission. Update it when the story changes.
+- [docs/story-mode.md](docs/story-mode.md): the story: its plan, what is built and the first mission. Update it when the story changes.
 - [docs/optimisations_tricks.md](docs/optimisations_tricks.md): how to keep the frame rate up (main thread, three.js,
   GPU, data), and how to measure it. Read it before writing code that runs every frame or adds things to draw.
 
@@ -157,7 +159,7 @@ bun scripts/junctionreview.js [all]  # junction shape review table (docs/interse
 bun scripts/junctionplot.js K196 [radius] [out.svg]   # SVG plot of a junction; --tight [limit] lists tight kerb corners
 CHROMIUM=<path> node scripts/junctionshot.cjs K66 [--r 30] [--tilt 0] [--out shots] [--port 5173] [--phone]   # clean + debug-overlay pictures of a junction (dev server)
 bun scripts/look.js "Borgå" --stand --heading 200 --time evening   # look round the 3D world: a picture from anywhere (see Tests; --help)
-bun scripts/look.js --in home bed --around 4   # indoors (story.html's places): --in home, simhall or raffinaderi, a spot or room by name; --in map goes out
+bun scripts/look.js --in home bed --around 4   # indoors (the game's places): --in home, simhall or raffinaderi, a spot or room by name; --in map goes out
 bun scripts/look.js --in raffinaderi --ride van:0   # at the wheel of a refinery van (or bike:0)
 bun scripts/look.js stuga --in emsalo   # the story's cabin on Emsalö (rooms and yard by name)
 bun scripts/look.js hall --in datacenter   # the story's data center (rooms by name)
@@ -176,7 +178,7 @@ python3 scripts/m5audio.py ~/Downloads/bmw_m5_sound.m4a  # rebuild M5 audio with
 python3 scripts/supraaudio.py ~/Downloads/supra_sound.m4a  # rebuild GR Supra audio with NumPy and FFmpeg
 bun scripts/moon.js <jpg>          # bake public/moon.webp from NASA's lunar colour map (docs/architecture.md)
 bun scripts/entryart.js [scene...] [--paint]   # take and paint the loading screens' pictures into public/entry/ (docs/architecture.md, Loading screens); --paint: from the last ones taken
-bun scripts/storyview.js                   # bake what the story (story.html) shows of the map into public/story/ (after the map changes; starts look.js's browser)
+bun scripts/storyview.js                   # bake what the story shows of the map into public/story/ (after the map changes; starts look.js's browser)
 bun scripts/rehouse.js                     # lay out the main map's houses and small roads again (no elevation model needed)
 bun scripts/rehouse.js --styles            # dress the existing plots by district and street again (scripts/worldmap/districts.js)
 bun scripts/homefacts.js                   # look up the real homes' age, storeys, walls and roofs again (scripts/worldmap/homefacts.json; downloads about 110 MB once, needs FFmpeg), then rehouse.js --styles
@@ -184,7 +186,6 @@ bun scripts/reramp.js [main]               # rebuild only the motorway's ramps i
 bun scripts/homelight.js [rays]             # bake the home's indirect light into public/home/light.bin (about 1.5 min; after moving walls, windows, lamps or big furniture)
 bun scripts/bathlight.js [rays]             # bake the simhall's light into public/bath/light.bin (96 rays about 2.5 min; after changing its rooms, windows, lamps or big furniture)
 bun scripts/cabinlight.js [rays]            # bake the Emsalö cabin's light into public/cabin/light.bin (64 rays about 2.5 min; after moving its walls, windows, lamps or big furniture)
-CHROMIUM=<path> bun scripts/bathreview.js [view or room...] [--gl] [--low] [--port 5173]   # pictures of the simhall's rooms, measured and laid on sheets in shots/bath (dev server)
 bun scripts/tripedge.js                    # bake Lovisa's edge heights for the E18 from the main map (after worldmap.js lovisa)
 bun scripts/model-import.js <obj> <mtl> --name <n> --length <units>   # Tinkercad model into src/assets/vehicles (its README)
 # Shared film commands accept --film <folder> (default intro). See cinematics/README.md for new films.

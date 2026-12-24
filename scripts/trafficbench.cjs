@@ -21,7 +21,7 @@ const seeds = seedsArg.split(',').map(Number)
       window.__startPaused = true
       localStorage.setItem('tjusterby-3d-prefs', JSON.stringify({ debug: true, debugStress: +stress, quality: 'low' }))
     }, [seed, stress])
-    await p.goto(`http://localhost:${port}/?dev`)
+    await p.goto(`http://localhost:${port}/map.html?dev`)
     await p.waitForFunction(() => window.__world?.debugLights, null, { timeout: 180000 })
     const r = await p.evaluate(secs => {
       const W = __world; W.noRender = true; W.paused = true

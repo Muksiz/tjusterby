@@ -8,7 +8,7 @@ import { limiterWaves } from '../src/film/diesel.js'
 import { scrapeSamples } from '../src/film/scrape.js'
 import { rng } from '../src/world/geo.js'
 import video, { DRIVE } from '../cinematics/drive745/film.js'
-import { TITLE_TOTAL } from '../src/intro/state.js'
+import { TITLE_CARDS, TITLE_ENDS, TITLE_TOTAL, titleFrame } from '../src/film/titles.js'
 import { CURTAINS, LENGTH, POINTS, foldedLine } from '../src/film/aurora.js'
 import { readFileSync } from 'node:fs'
 import { ROOT } from './mainmap.js'
@@ -251,5 +251,41 @@ describe('the film', () => {
     const { pop } = limiterWaves(8000)
     expect(Math.max(...pop.map(Math.abs))).toBeGreaterThan(.5)
     expect(Math.max(...pop.map(Math.abs))).toBeLessThan(1.6)
+  })
+})
+
+describe('trailer title sequence timing', () => {
+  test('matches cinematics/trailer cards ("Gupi Games Presents" -> "Tjusterby Tycoon") and fades to black', () => {
+    expect(TITLE_CARDS).toEqual(['Gupi Games Presents', 'Tjusterby Tycoon'])
+    expect(TITLE_ENDS[0]).toBeCloseTo(3.625, 3)
+    expect(TITLE_ENDS[1]).toBeCloseTo(8.7083, 3)
+
+    // Starts at 0 opacity on black
+    expect(titleFrame(0).text).toBe('Gupi Games Presents')
+    expect(titleFrame(0).opacity).toBe(0)
+
+    // Full opacity in middle of first card
+    const mid1 = titleFrame(1.8)
+    expect(mid1.text).toBe('Gupi Games Presents')
+    expect(mid1.opacity).toBeCloseTo(1, 5)
+
+    // Fades to 0 at boundary between cards
+    expect(titleFrame(TITLE_ENDS[0] - .001).opacity).toBeLessThan(.01)
+    expect(titleFrame(TITLE_ENDS[0] + .001).text).toBe('Tjusterby Tycoon')
+    expect(titleFrame(TITLE_ENDS[0] + .001).opacity).toBeLessThan(.01)
+
+    // Full opacity in middle of second card
+    const mid2 = titleFrame(6.0)
+    expect(mid2.text).toBe('Tjusterby Tycoon')
+    expect(mid2.opacity).toBeCloseTo(1, 5)
+
+    // Brief pure black hold after second card fades out
+    const hold = titleFrame(TITLE_ENDS[1] + .2)
+    expect(hold.active).toBe(true)
+    expect(hold.opacity).toBe(0)
+    expect(hold.text).toBe('')
+
+    // Ends after TITLE_TOTAL
+    expect(titleFrame(TITLE_TOTAL + .05).active).toBe(false)
   })
 })

@@ -60,7 +60,7 @@ describe('loading screen state', () => {
 })
 
 describe('loading screen layout', () => {
-  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
+  const html = readFileSync(new URL('../map.html', import.meta.url), 'utf8')
   const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8')
 
   test('progress starts at 0 before any script runs, and only the text shows it', () => {

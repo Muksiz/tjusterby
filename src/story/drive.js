@@ -1,6 +1,6 @@
 // The drive to the refinery on the real map, for Välkommen till familjen (docs/story-mode.md): how the day goes, the men who
 // smoke by the hole in the fence until it is dark, and the film in which night falls. outside.js draws it on the map
-// (index.html?story=ute). No DOM, and nothing drawn here (tests/story.test.js).
+// (map.html?story=ute). No DOM, and nothing drawn here (tests/story.test.js).
 import { daylight } from '../world/sky.js'
 import { climateOf } from '../climate.js'
 import { NIGHT_T, stepTod } from '../world/daytime.js'

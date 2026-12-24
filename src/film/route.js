@@ -1,4 +1,4 @@
-// The intro film's drive (intro.html, src/film/main.js): the 745's way from Hindhår along Kungsvägen, right onto
+// The intro film's drive (src/film/): the 745's way from Hindhår along Kungsvägen, right onto
 // Tjusterbyvägen, right onto Storkärrsvägen and into the farm's drive (world/homestead.js), as one smoothed line on the
 // map's road network; how fast it goes along it (slower through the turns, to a stop on the drive), in which gear, and
 // when it shifts. No DOM, no three.js: tests/film.test.js drives it on the real map.

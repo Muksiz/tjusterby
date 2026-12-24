@@ -1,4 +1,4 @@
-// The story's page while the player is out on the map: the real game's world in a frame (index.html?story=ute, outside.js),
+// The story's page while the player is out on the map: the real game's world in a frame (map.html?story=ute, outside.js),
 // as one of the page's places. It has its own renderer, keys and sounds; what goes on there it tells in messages.
 
 import { climateOf } from '../climate.js'
@@ -10,7 +10,7 @@ export function openOuting({ box, S, at, drive = null, dev, progress, tell }) {
   const el = document.createElement('iframe'), q = new URLSearchParams({ story: 'ute', tod: climateOf('ute', S.tod).tod, at, seen: +(S.missions.naste.seen && !S.missions.naste.done), done: +S.missions.naste.done, job: +(!!S.mails.naste && !S.missions.simmaren.out), swim: +S.missions.simmaren.out, cars: JSON.stringify(carsOut(S, drive)), ...(drive && { drive }) })
   if (dev) q.set('dev', '')
   el.dataset.completed = completedRegions(S).join(',')
-  el.src = `index.html?${q}`; el.title = 'Ute i Tjusterby'; el.allow = 'autoplay; fullscreen'
+  el.src = `map.html?${q}`; el.title = 'Ute i Tjusterby'; el.allow = 'autoplay; fullscreen'
   return new Promise((done, fail) => {
     let quiet = 0
     const wait = () => { clearTimeout(quiet); quiet = setTimeout(() => { place.dispose(); fail(new Error('the map did not load')) }, 180e3) }

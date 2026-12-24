@@ -26,7 +26,7 @@ describe('the cobblestone type', () => {
     expect(TYPE_ORDER.indexOf('sten')).toBe(TYPE_ORDER.indexOf('grus') + 1)
   })
   test('every road type has a button in the road tools', () => {
-    const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
+    const html = readFileSync(new URL('../map.html', import.meta.url), 'utf8')
     for (const t of TYPE_ORDER) expect(html).toContain(`data-type="${t}"`)
   })
   test('can be built on open ground, and the traffic drives it in its lanes', () => {

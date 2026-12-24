@@ -1,4 +1,4 @@
-/* The story's page (story.html): the texts over the first-person view, and the computer's window. Pine green, manila and
+/* The story's page (index.html): the texts over the first-person view, and the computer's window. Pine green, manila and
    newsprint, as Tjusterby Tycoon; blur is limited to the frozen scene behind the pause menu. */
 :root{--pine:#17362b;--deep:#0c211a;--ink:#16221d;--mute:#53635b;--paper:#fbfaf5;--news:#efece1;--line:#d9d8cb;--gold:#e4b45c;--gold-ink:#33230a;--box:rgb(10 26 20 / .84);color-scheme:light}
 *{box-sizing:border-box}

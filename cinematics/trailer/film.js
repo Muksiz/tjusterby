@@ -1,4 +1,4 @@
-// The game's intro first (intro.html: its first title card, then the 745's winter night, art/night745.js); the song comes in
+// The game's intro first (its first title card, then the 745's winter night, art/night745.js); the song comes in
 // on the cut after the engine has died. The Boys of Summer plays uncut from its first note, so the picture follows the
 // recording's own beats.
 import { CARD_END, CARDS, DRIVE } from './art/night745.js'
@@ -74,7 +74,7 @@ export const ease = (x, a = 0, b = 1) => {
 }
 export const fade = (t) => {
   const { id, start, end } = at(t)
-  // (the card fades in and out over 0.65 s, src/intro/state.js titleFrame, and leaves a beat of black after it)
+  // (the card fades in and out over 0.65 s, src/film/titles.js titleFrame, and leaves a beat of black after it)
   if (id === 'presents') return ease(Math.min(t - start, CARD_END - t), 0, 0.65)
   if (id === 'title') return ease(t - start, 0, 0.45) * ease(end - t, 0, 1.1)
   if (id === 'aurora') return ease(end - t, 0, 1.25)

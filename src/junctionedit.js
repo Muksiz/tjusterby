@@ -1,4 +1,4 @@
-// The junction editor (Korsningsverktyg, index.html #jedlg): in developer mode's debug tools, for the junction they
+// The junction editor (Korsningsverktyg, map.html #jedlg): in developer mode's debug tools, for the junction they
 // act on (the one followed, else the one nearest the middle of the view). It shows the junction from above as
 // world/junctionplot.js draws it (asphalt, shoulders, kerb corners; the too tight ones magenta) and tunes it live
 // (world.tuneJunction): how far its kerb corners reach round, all and each, and where it stands (moved a unit at a
@@ -6,7 +6,7 @@
 // (vite.config.js junctionSaver), where the game and the tests read it at load; elsewhere it shows the JSON to copy
 // in by hand. A list of every corner still too tight on the map flies the view to each.
 // ‹ › and the list step through every junction in K order (world.junctionList), the view flown to each; one picked
-// that way stays the one edited until Hämta vald korsning. On its own page (index.html?dev&korsningar, main.js) it
+// that way stays the one edited until Hämta vald korsning. On its own page (map.html?dev&korsningar, main.js) it
 // fills the screen beside the map, for going through the junctions one by one on a phone too.
 // Vägar and Hus (the map editor: world/mapdrag.js, mapedit.js) let the mouse drag roads and houses on the map, live;
 // the edits are kept in the browser (MAP_EDITS, applied at every load) until Spara kartan writes them, with the file's,

@@ -1,6 +1,6 @@
 // The loading screens on the way somewhere, after Grand Theft Auto's "entry screens": painted scenes from the game, one
 // after the other, each sliding slowly by. Shown over the map's fade (world/index.js: on
-// the way to Lovisa and back) and the game's veil (story.html: in and out of the house and the levels). The game's own start keeps its compass (loader.js). The pictures
+// the way to Lovisa and back) and the game's veil (index.html: in and out of the house and the levels). The game's own start keeps its compass (loader.js). The pictures
 // are public/entry/<scene>.webp, made by scripts/entryart.js.
 
 // the cars one can drive, and the map in all seasons: shown on the way to anywhere

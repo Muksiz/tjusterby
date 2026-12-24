@@ -1,5 +1,5 @@
 // Where scripts/look.js can stand in the first-person places, by name: { name, x, z, y (near which floor), heading, pitch
-// (degrees), what }. In their own metres, north -z, as the map. The simhall's are bathreview.js's views, and each room by
+// (degrees), what }. In their own metres, north -z, as the map. The simhall's are bathviews.js's, and each room by
 // its id and its name on the plan.
 import { VIEWS } from './bathviews.js'
 import { ROOMS } from '../src/world/bathplan.js'

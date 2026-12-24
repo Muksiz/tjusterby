@@ -1,11 +1,11 @@
-// Headless test for the `hidden` attribute in index.html and src/style.css: run with `bun test`.
+// Headless test for the `hidden` attribute in map.html and src/style.css: run with `bun test`.
 // A class rule that sets display (flex, grid…) beats the browser's own [hidden]{display:none}, so an element hidden in
 // the markup would show anyway (the debug panel did, in normal play). Every element hidden there must stay hidden.
 import { expect, test } from 'bun:test'
 import { readFileSync } from 'fs'
 
 const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8').replace(/\/\*[^]*?\*\//g, '')
-const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
+const html = readFileSync(new URL('../map.html', import.meta.url), 'utf8')
 
 // the display set by a top-level rule whose selector list holds exactly sel
 const displays = sel => [...css.matchAll(/(?<=^|[}\n])\s*([^{}@]+)\{([^}]*)\}/g)]

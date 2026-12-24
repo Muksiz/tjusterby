@@ -2100,7 +2100,7 @@ export async function createWorld(container, hooks, opts = {}) {
   }
 
   // what the first-person places show of the map round them: scripts/storyview.js keeps it in files for the game's page
-  // (story.html), which has the places
+  // (index.html), which has the places
   const surroundings = () => ({
     height: drawnY, houses, garages, oldTown: oldPorvooHouses, church: places.sites?.cathedral ?? null, season, roads: L.roads, lanes, cv, G, idx, plant: localTrees,
     free: (x, z) => treeRoadD(x, z) > 1.99 && green.free(x, z, .5) && canPlant(x, z),
@@ -2115,7 +2115,7 @@ export async function createWorld(container, hooks, opts = {}) {
   }
 
   // ---------- the ways in from the map ----------
-  // the house and the levels are the page's own (story.html): out here there are only their doors, which the guest knows
+  // the house and the levels are the page's own (index.html): out here there are only their doors, which the guest knows
   let doorPrompt = null
   function promptDoor(id) {
     if (id === doorPrompt) return
