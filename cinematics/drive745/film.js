@@ -6,8 +6,8 @@ import { TITLE_TOTAL, titleFrame } from './film/titles.js'
 export const DRIVE = 10.16
 export default {
   duration: DRIVE + TITLE_TOTAL,
-  fps: 60,
-  size: [2560, 1440],
+  fps: 30,
+  size: [1920, 1080],
   // (the video the game plays)
   ship: 'public/intro/intro745.mp4',
   shots: { turn1: [0, 8.76], titles: [DRIVE, DRIVE + TITLE_TOTAL] },

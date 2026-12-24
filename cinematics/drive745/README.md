@@ -12,7 +12,7 @@ To tweak the film, look at it with `bun run storyboard --film drive745` or `bun 
 bun cinematics/render.js --film drive745
 ```
 
-It renders 2560 × 1440 at 60 frames a second to `cinematics/drive745/out/drive745.mp4` (CRF 14, git-ignored) and from that
+It renders 1920 × 1080 at 30 frames a second to `cinematics/drive745/out/drive745.mp4` (CRF 14, git-ignored) and from that
 makes the copy the game ships, `public/intro/intro745.mp4` (at most some 12 Mbit/s). Neither is kept in git: it is rendered for
 production (`bun run films`, [Films and production](../README.md#films-and-production)). It needs a GPU to be
 quick; without one (`--gl swiftshader`) a frame takes several seconds.
