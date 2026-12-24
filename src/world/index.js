@@ -1091,6 +1091,7 @@ export async function createWorld(container, hooks, opts = {}) {
     level: (x, z) => water(x, z) ? waterY(x, z) : flood?.on && flood.wet(x, z) ? 0 : -Infinity,
     roads: () => L.roads,
     segments: () => L.net.N.segs,
+    shapes: () => L.net.shapes,
     roadSnow: () => winter.on ? winter.roadSnow : null,
     solids: () => [
       ...allHouses,
@@ -1110,6 +1111,7 @@ export async function createWorld(container, hooks, opts = {}) {
     water: lv.water, level: lv.level,
     roads: () => lv.L.roads,
     segments: () => lv.L.net.N.segs,
+    shapes: () => lv.L.net.shapes,
     roadSnow: () => null,
     solids: lv.solids,
     vehicles: (x, z, y, r, out) => lv.vehicles.nearVehicles(x, z, y, r, out),
@@ -1137,6 +1139,7 @@ export async function createWorld(container, hooks, opts = {}) {
     get level() { return fpBoard().level },
     roads: () => fpBoard().roads(),
     segments: () => fpBoard().segments(),
+    shapes: () => fpBoard().shapes(),
     solids: () => fpBoard().solids(),
     roadSnow: () => fpBoard().roadSnow(),
     get vehicles() { return fpBoard().vehicles },

@@ -11,6 +11,7 @@ import { CARS, HOME_LAYOUT } from './homelayout.js'
 export { CARS, HOME_LAYOUT }
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
+const smooth = k => k * k * (3 - 2 * k)
 
 // How far (x, z) is outside the fence (negative inside it). One can walk HOME_LAYOUT.roam out from it, all the way round:
 // farther off the map takes over
@@ -466,8 +467,9 @@ export function seatOf(it, me, out = {}) {
 const HAMMOCK = { hang: 1.3, eye: .91, lean: .42, shove: 1.4, shoveFor: .3, rest: 2 }
 
 export function createHammockState() {
-  // (key: the way A/D is held; to: the way that swings it; shove: seconds left of the shove off; rest: until the next one)
-  return { angle: 0, vel: 0, seated: false, key: 0, to: 1, shove: 0, rest: 0 }
+  // (key: the way A/D is held; to: the way that swings it; shove: seconds left of the shove off; rest: until the next one;
+  // pull: the angle that somebody sitting on its edge draws it out to)
+  return { angle: 0, vel: 0, seated: false, pull: 0, key: 0, to: 1, shove: 0, rest: 0 }
 }
 
 // yaw: the way the eyes look: D is always to their right, whichever end the head is at. A positive angle swings the
@@ -482,7 +484,10 @@ export function stepHammock(hm, input, dt, clock = 0, yaw = null) {
   hm.key = key
   hm.rest = Math.max(0, hm.rest - dt)
   let accel
-  if (hm.seated) {
+  if (hm.seated && hm.pull) {
+    hm.shove = 0
+    accel = -g * Math.sin(hm.angle - hm.pull) - 3.5 * hm.vel
+  } else if (hm.seated) {
     accel = -g * Math.sin(hm.angle) - (.5 + 6 * hm.angle * hm.angle) * hm.vel
     if (key) accel += hm.to * HAMMOCK.lean * clamp(hm.vel * hm.to / .12, 0, 1)
     if (hm.shove > 0) { accel += hm.to * HAMMOCK.shove; hm.shove -= dt }
@@ -498,6 +503,60 @@ export function stepHammock(hm, input, dt, clock = 0, yaw = null) {
     angle: hm.angle,
     eye: { x: x - out * Math.sin(ry), y: pivotY - Math.cos(hm.angle) * HAMMOCK.eye, z: z - out * Math.cos(ry) },
   }
+}
+
+// Getting up out of it, over the edge on the side one looks towards. The eyes at each moment: [seconds, how far out from
+// its middle, height over the floor, how much of the turn to face outwards, pitch, roll]
+const RISE = [
+  [0, 0, .92, 0, 0, 0],
+  [.25, 0, .96, 0, -.04, .02], // (the head off the pillow)
+  [.75, .06, 1.25, .3, -.22, .05], // sat up
+  [1.2, .32, 1.2, .88, -.62, -.035], // the legs over the edge, a look at the floor
+  [1.5, .6, 1.13, 1, -.5, -.01], // leaning forward, the weight on the feet
+  [2.1, .85, HOME_WALKER.eye, 1, -.03, 0],
+]
+export const RISE_TIME = RISE.at(-1)[0]
+// (out of the hammock's own swing and into the way up; how long one sits on the edge; how far that draws the cloth out)
+const FREE = .8, EDGE = [.6, 1.65], DRAWN = .3
+const _rise = [0, 0, 0, 0, 0, 0]
+
+// Every column of RISE at t, eased through the rows with no overshoot (monotone cubic)
+function riseAt(t) {
+  let i = 0
+  while (i < RISE.length - 2 && t > RISE[i + 1][0]) i++
+  const a = RISE[i], b = RISE[i + 1], h = b[0] - a[0], u = clamp((t - a[0]) / h, 0, 1), v = 1 - u
+  const slope = (j, c) => {
+    if (j === 0 || j === RISE.length - 1) return 0
+    const p = RISE[j - 1], q = RISE[j], r = RISE[j + 1], d0 = (q[c] - p[c]) / (q[0] - p[0]), d1 = (r[c] - q[c]) / (r[0] - q[0])
+    return d0 * d1 <= 0 ? 0 : 2 * d0 * d1 / (d0 + d1)
+  }
+  for (let c = 1; c < 6; c++) _rise[c] = a[c] * v * v * (1 + 2 * u) + b[c] * u * u * (3 - 2 * u) + h * u * v * (slope(i, c) * v - slope(i + 1, c) * u)
+  return _rise
+}
+
+// Which side one gets up on: 1, the hammock's own +z, or -1; and where one then stands
+export const hammockSide = yaw => Math.cos(yaw - HOME_LAYOUT.hammock.ry) > 0 ? -1 : 1
+export function besideHammock(side, out = {}) {
+  const { x, z, ry } = HOME_LAYOUT.hammock, d = side * RISE.at(-1)[1]
+  out.x = x + Math.sin(ry) * d; out.z = z + Math.cos(ry) * d
+  return out
+}
+
+// t: seconds since one began; from: { yaw, pitch } then; lying: the eyes as they would swing if one stayed (stepHammock).
+// tilt: how much of the lying head's own tilt is left, 1..0. Draws the cloth along (hm.pull).
+export function hammockRise(hm, t, side, from, lying, out = {}) {
+  const { x, z, ry } = HOME_LAYOUT.hammock, r = riseAt(t), e = smooth(clamp(t / FREE, 0, 1)), d = side * r[1]
+  const face = side < 0 ? ry : ry + Math.PI, turn = Math.atan2(Math.sin(face - from.yaw), Math.cos(face - from.yaw))
+  hm.pull = t > EDGE[0] && t < EDGE[1] ? -side * DRAWN : 0
+  if (t >= EDGE[1]) hm.seated = false
+  out.x = lying.x + (x + Math.sin(ry) * d - lying.x) * e
+  out.y = lying.y + (HOME_LAYOUT.house.floorY + r[2] - lying.y) * e
+  out.z = lying.z + (z + Math.cos(ry) * d - lying.z) * e
+  out.yaw = from.yaw + turn * r[3]
+  out.pitch = from.pitch * (1 - e) + r[4]
+  out.roll = -side * r[5]
+  out.tilt = 1 - e
+  return out
 }
 
 // ---------- The computer (index.html) ----------
