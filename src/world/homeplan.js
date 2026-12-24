@@ -87,7 +87,7 @@ export const HOME_INTERACTABLES = [
   { id: 'bag', x: HOME_LAYOUT.bag.x, z: HOME_LAYOUT.bag.z, r: 1.5, label: 'Ta badväskan' },
   { id: 'computer', x: HOME_LAYOUT.desk.x, z: HOME_LAYOUT.desk.z, r: 1.7, aim: true, label: 'Sätt dig vid datorn' },
   { id: 'wardrobe', x: HOME_LAYOUT.wardrobe.x - .3, z: HOME_LAYOUT.wardrobe.z, r: 1.7, aim: true, label: OPEN_SHUT },
-  { id: 'm5', x: HOME_LAYOUT.m5.x, z: HOME_LAYOUT.m5.z, r: 2.3, aim: true, label: 'Kör' },
+  { id: 'm5', x: HOME_LAYOUT.m5.x, z: HOME_LAYOUT.m5.z, r: 2.8, aim: true, label: 'Kör' },
   ...HOME_LAYOUT.beanbags.map(b => ({ id: 'beanbag', x: b.x, z: b.z, r: 1.15, loft: true, bag: b, label: 'Sjunk ner i sittsäcken' })),
 ]
 
