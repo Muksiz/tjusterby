@@ -3,7 +3,7 @@
 // whoever stands on the ground, and warehouse 5, full of arsenic, with a ladder to its roof and a bridge from there to the
 // pipe rack by the quay. And what a picture of the ship shows, from where it is taken. Built by oilplan.js buildSteps({ story:
 // true }) only: the refinery one walks into from the map has none of it. No DOM, no three.js (tests/story.test.js).
-import { fenceRuns } from '../refineryplan.js'
+import { fenceRuns, NASTE_CSS } from '../refineryplan.js'
 import { dSeg } from '../geo.js'
 import { PAINT as C, once, paint } from './oilkit.js'
 import { stairTower, catwalk, WALK } from './oilunits.js'
@@ -44,7 +44,7 @@ const RISE = { z: 20, run: 6.2, rest: 1.5 }
 export const inTower = (x, z, y) => hypot(x - FLARE_TOWER.x, z - FLARE_TOWER.z) < 5 && y > FLARE_TOWER.ring - 1
 
 const RUST = paint(0x6f4a35, .15), DRUM = [paint(0x35506b, .35), paint(0x566a4a, .3), paint(0x6d6f70, .3), RUST], PLANK = paint(0x8a7350, .1), BAND = paint(0xd8b32a, .3)
-const CLAD = paint(0x7f8c8b, .35), CLAD2 = paint(0x6c7978, .35), IN = paint(0x5d6462, .1), FLOOR = paint(0x57564f, .35), SCREEN = paint(0x8f9a96, .4), POISON = { bg: '#e2b526', fg: '#16221d', glow: .35 }, NASTE = { bg: '#1f7a46', fg: '#ffffff', glow: .7 }
+const CLAD = paint(0x7f8c8b, .35), CLAD2 = paint(0x6c7978, .35), IN = paint(0x5d6462, .1), FLOOR = paint(0x57564f, .35), SCREEN = paint(0x8f9a96, .4), POISON = { bg: '#e2b526', fg: '#16221d', glow: .35 }, NASTE = { bg: NASTE_CSS, fg: '#ffffff', glow: .7 }
 // four drums on a pallet
 const pallet = DRUM.map((p, k) => once(s => {
   for (const e of [-.45, 0, .45]) s.box(0, 0, e, 1.24, .1, .12, PLANK, { fine: true })

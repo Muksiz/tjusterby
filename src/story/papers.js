@@ -1,5 +1,6 @@
 // The papers of the refinery's side missions as pictures: the archive from 1975, the diploma, the posters and the boards.
 // Drawn on a canvas, in what a typewriter and a felt pen would have made of them (sideworld.js, main.js).
+import { NASTE_CSS } from '../world/refineryplan.js'
 const INK = '#2a2620', { PI } = Math
 
 // a drawing for each paper, in a box of 300 by 190 round the middle
@@ -36,7 +37,7 @@ function wrap(g, text, w) { const o = []; let l = ''; for (const s of text.split
 export function drawPaper(c, { head, body = [], art, kind = 'papper' }) {
   const W = c.width = 720, H = c.height = 760, g = c.getContext('2d'), fine = kind === 'diplom'
   const b = g.createRadialGradient(W / 2, H / 2, 100, W / 2, H / 2, 560); b.addColorStop(0, fine ? '#fbf6e4' : '#f3ebd3'); b.addColorStop(1, fine ? '#e9deb8' : '#d6c69d'); g.fillStyle = b; g.fillRect(0, 0, W, H)
-  if (fine) { g.strokeStyle = '#1f7a46'; g.lineWidth = 12; g.strokeRect(24, 24, W - 48, H - 48); g.strokeStyle = '#c79b45'; g.lineWidth = 3; g.strokeRect(38, 38, W - 76, H - 76) } else {
+  if (fine) { g.strokeStyle = NASTE_CSS; g.lineWidth = 12; g.strokeRect(24, 24, W - 48, H - 48); g.strokeStyle = '#c79b45'; g.lineWidth = 3; g.strokeRect(38, 38, W - 76, H - 76) } else {
     g.strokeStyle = 'rgba(120,90,40,.16)'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, H / 2); g.lineTo(W, H / 2 + 2); g.stroke(); g.lineWidth = 13; g.strokeStyle = 'rgba(110,70,30,.13)'; g.beginPath(); g.arc(W - 120, H - 110, 62, .3, 5.9); g.stroke(); g.fillStyle = '#3d3528'; for (const y of [H * .3, H * .7]) { g.beginPath(); g.arc(22, y, 9, 0, 7); g.fill() }
   }
   g.fillStyle = INK; g.textAlign = 'center'; g.font = fine ? '400 46px "Alfa Slab One", Georgia, serif' : '700 38px "Courier New", monospace'
