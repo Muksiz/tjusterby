@@ -103,22 +103,24 @@ body:has(#ask:not([hidden])) #prompt{display:none}
 .off:hover{background:rgb(255 255 255 / .1)}
 .post,.map{min-height:0;min-width:0;position:relative;overflow:hidden}
 .post{display:grid;grid-template-columns:minmax(220px,320px) 1fr}
-#mails{border-right:1px solid var(--line);overflow-y:auto}
-#mails button{width:100%;text-align:left;padding:14px 18px;display:grid;border-bottom:1px solid var(--line);line-height:1.4}
-#mails button:hover{background:#e6e3d5}
-#mails [aria-current]{background:var(--paper)}
-#mails b{font-weight:500}
-#mails .new b{font-weight:700}
-#mails .new b:after{content:'';display:inline-block;width:9px;height:9px;border-radius:50%;background:#c98a1b;margin-left:8px}
-#mails span{font-size:14px;color:var(--mute)}
-#mails button:focus-visible{outline-offset:-3px}
-#letter{background:var(--paper);overflow-y:auto;padding:36px clamp(20px,5vw,64px) 60px}
+/* (the lists on the left: the mails, and Borgåbladet's numbers) */
+.list{border-right:1px solid var(--line);overflow-y:auto}
+.list button{width:100%;text-align:left;padding:14px 18px;display:grid;border-bottom:1px solid var(--line);line-height:1.4}
+.list button:hover{background:#e6e3d5}
+.list [aria-current]{background:var(--paper)}
+.list b{font-weight:500}
+.list .new b{font-weight:700}
+.list .new b:after{content:'';display:inline-block;width:9px;height:9px;border-radius:50%;background:#c98a1b;margin-left:8px}
+.list span{font-size:14px;color:var(--mute)}
+.list button:focus-visible{outline-offset:-3px}
+#letter,#issue{background:var(--paper);overflow-y:auto;padding:36px clamp(20px,5vw,64px) 60px}
 #letter>*{max-width:62ch}
+#issue{padding-inline:max(20px,calc(50% - 340px))}
 #letter h2{font:400 clamp(24px,3vw,32px)/1.2 'Alfa Slab One',serif;text-wrap:balance}
 #letter h3{font-size:16px;margin:32px 0 10px}
 #letter p+p{margin-top:12px}
 #letter .who{margin:8px 0 24px;color:var(--mute);font-size:14px;overflow-wrap:anywhere}
-#letter .none{color:var(--mute)}
+#letter .none,#issue>.none{color:var(--mute)}
 .job{margin-top:28px;padding:16px 18px;background:var(--news);border-radius:10px;display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .job p{flex:1 1 200px;display:grid;line-height:1.35}
 .job span{font-size:14px;color:var(--mute)}
@@ -156,7 +158,7 @@ button.mark i,button.mark b{pointer-events:auto}
 .mapcard b{font:400 20px/1.2 'Alfa Slab One',serif}
 .mapcard span{font-size:14px;color:var(--mute)}
 .mapcard p{margin:8px 0 12px}
-@media (max-width:700px){.task{top:auto;bottom:150px}.post{grid-template-columns:1fr;grid-template-rows:auto 1fr}#mails{border-right:0;max-height:32vh}.pc nav button{padding:0 12px}#letter{padding-top:22px}.goal{top:62px}}
+@media (max-width:700px){.task{top:auto;bottom:150px}.post{grid-template-columns:1fr;grid-template-rows:auto 1fr}.list{border-right:0;max-height:32vh}.pc nav button{padding:0 12px}#letter,#issue{padding-top:22px}.goal{top:62px}}
 @media (prefers-reduced-motion:reduce){.veil{transition:none}}
 
 /* Pause menu. Keep the computer map’s own palette. */

@@ -1,15 +1,17 @@
-// The computer at home: one window with two tabs, Post and Karta.
+// The computer at home: one window with three tabs: Post, Karta and Borgåbladet, the paper Tycoon fills
+// (its editions are read out of that game's save: the map it runs on is not loaded at home).
+import { issueName, paperPage } from '../bladet.js'
 import { createMapView } from './mapview.js'
 import { MISSIONS, inbox, mailOf, missionsOf, readMail, unread } from './state.js'
 import { PHOTOS } from './naste.js'
 
-const TABS = ['post', 'map']
+const TABS = ['post', 'map', 'bladet']
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
 const BUTTON = { new: 'Gå ut till bilen', begun: 'Gå ut till bilen', done: 'Åk dit igen' }
 
-// story: () => S; hooks: go(mission), leave(), you() and onYou() (mapview.js), changed() (something was read), reduce, sfx(name)
-export function createComputer(root, { story, go, leave, you, onYou, changed, sfx, reduce = false }) {
-  const $ = s => root.querySelector(s), panes = { post: $('#post'), map: $('#map') }
+// story: () => S; issues: () => Borgåbladet's editions, the newest first (bladet.js); hooks: go(mission), leave(), you() and onYou() (mapview.js), changed() (something was read), reduce, sfx(name)
+export function createComputer(root, { story, issues, go, leave, you, onYou, changed, sfx, reduce = false }) {
+  const $ = s => root.querySelector(s), panes = { post: $('#post'), map: $('#map'), bladet: $('#bladet') }
   let tab = 'post', open = false, mail = null, closing = null
   const map = createMapView($('#mapbox'), { pins: () => missionsOf(story()), open: () => story().open, onPin: id => card(id), you, onYou, reduce })
 
@@ -30,6 +32,17 @@ export function createComputer(root, { story, go, leave, you, onYou, changed, sf
   function show(id) { mail = id; if (readMail(story(), id)) changed(); drawPost(); badge() }
   function badge() { const n = unread(story()), b = $('#unread'); b.hidden = !n; b.textContent = n; $('[data-tab=post]').setAttribute('aria-label', n ? `Post, ${n} olästa` : 'Post') }
 
+  // ---------- Borgåbladet ----------
+  let editions = [], issue = null // the number (ed.no) of the one being read
+  function drawIssue() {
+    const ed = editions.find(e => e.no === issue) ?? editions[0], at = $('#issue')
+    issue = ed?.no ?? null
+    $('#issues').innerHTML = editions.map(e => `<li><button type="button" data-issue="${e.no}"${e === ed ? ' aria-current="true"' : ''}><b>${esc(e.head)}</b><span>${esc(issueName(e))}</span></button></li>`).join('')
+    at.innerHTML = ed ? paperPage(ed) : '<p class="none">Inget nummer har kommit ut än.</p>'
+    at.scrollTop = 0
+  }
+  const read = no => { issue = no; drawIssue() }
+
   // ---------- the map ----------
   function card(id) {
     const q = missionsOf(story()).find(m => m.id === id), c = panes.map.querySelector('#mapcard')
@@ -47,6 +60,7 @@ export function createComputer(root, { story, go, leave, you, onYou, changed, sf
     map.show(open && to === 'map')
     if (to === 'post') { if (!mail) mail = inbox(story()).find(m => !story().mails[m.id].read)?.id ?? inbox(story())[0]?.id ?? null; if (mail && open) show(mail); else drawPost() }
     if (to === 'map') $('#mapcard').hidden = true
+    if (to === 'bladet') { editions = issues(); read(null) }
   }
 
   panes.map.addEventListener('click', e => {
@@ -57,14 +71,17 @@ export function createComputer(root, { story, go, leave, you, onYou, changed, sf
   root.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return
     const d = b.dataset
-    if (d.tab) { sfx('key'); pick(d.tab) } else if (d.mail) { sfx('key'); show(d.mail) } else if (d.find) { pick('map'); card(d.find) } else if (d.go) go(d.go)
+    if (d.tab) { sfx('key'); pick(d.tab) } else if (d.mail) { sfx('key'); show(d.mail) } else if (d.issue) { sfx('page'); read(+d.issue) } else if (d.find) { pick('map'); card(d.find) } else if (d.go) go(d.go)
     else if (b.id === 'pcoff') leave()
   })
   addEventListener('keydown', e => {
     if (!open || e.ctrlKey || e.metaKey || e.altKey) return
-    if (e.key === 'Escape') { e.preventDefault(); if (!$('#mapcard').hidden && tab === 'map') $('#mapcard').hidden = true; else leave() } else if ('12'.includes(e.key) && e.key) { sfx('key'); pick(TABS[e.key - 1]) } else if (tab === 'post' && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+    if (e.key === 'Escape') { e.preventDefault(); if (!$('#mapcard').hidden && tab === 'map') $('#mapcard').hidden = true; else leave() } else if ('123'.includes(e.key) && e.key) { sfx('key'); pick(TABS[e.key - 1]) } else if (tab === 'post' && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
       const list = inbox(story()), i = list.findIndex(m => m.id === mail) + (e.key === 'ArrowDown' ? 1 : -1)
       if (list[i]) { e.preventDefault(); show(list[i].id) }
+    } else if (tab === 'bladet' && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      const next = editions[editions.findIndex(x => x.no === issue) + (e.key === 'ArrowDown' ? 1 : -1)]
+      if (next) { e.preventDefault(); read(next.no) }
     }
   })
 
@@ -98,7 +115,7 @@ export function drawScreen(g, w, h, S) {
   const n = unread(S), list = inbox(S), f = (px, b = 500) => { g.font = `${b} ${px}px Rubik, sans-serif` }
   g.fillStyle = '#e9ede9'; g.fillRect(0, 0, w, h); g.fillStyle = '#17362b'; g.fillRect(0, 0, w, h * .1)
   g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = '#fff'; f(26, 600)
-  ;['Post', 'Karta'].reduce((x, t, i) => { g.globalAlpha = i ? .6 : 1; g.fillText(t, x, h * .052); return x + g.measureText(t).width + 44 }, 28); g.globalAlpha = 1
+  ;['Post', 'Karta', 'Borgåbladet'].reduce((x, t, i) => { g.globalAlpha = i ? .6 : 1; g.fillText(t, x, h * .052); return x + g.measureText(t).width + 44 }, 28); g.globalAlpha = 1
   g.fillStyle = '#fff'; g.fillRect(w * .32, h * .1, w * .68, h * .9)
   list.slice(0, 5).forEach((m, i) => { const y = h * .1 + i * 84, fresh = !S.mails[m.id].read; if (fresh) { g.fillStyle = '#f7dfae'; g.fillRect(0, y, w * .32, 84) } g.fillStyle = '#16221d'; f(20, fresh ? 700 : 500); g.fillText(m.subject.slice(0, 28), 24, y + 30); g.fillStyle = '#5c6b64'; f(18, 400); g.fillText(m.from, 24, y + 58) })
   g.fillStyle = '#16221d'; f(n ? 46 : 38, 700); g.fillText(n ? `${n} ${n > 1 ? 'nya mejl' : 'nytt mejl'}` : 'Inga nya mejl', w * .37, h * .24)

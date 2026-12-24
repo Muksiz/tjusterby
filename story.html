@@ -41,16 +41,18 @@
     <nav role="tablist" aria-label="Program">
       <button type="button" role="tab" data-tab="post" aria-selected="true">Post<i id="unread" hidden></i></button>
       <button type="button" role="tab" data-tab="map" aria-selected="false">Karta</button>
+      <button type="button" role="tab" data-tab="bladet" aria-selected="false">Borgåbladet</button>
     </nav>
     <button type="button" id="pcoff" class="off">Res dig</button>
   </header>
-  <div id="post" class="post" role="tabpanel"><ul id="mails"></ul><article id="letter"></article></div>
+  <div id="post" class="post" role="tabpanel"><ul id="mails" class="list"></ul><article id="letter"></article></div>
   <div id="map" class="map" role="tabpanel" hidden>
     <div id="mapbox" class="mapbox"></div>
     <div class="mapkeys"><button type="button" data-zoom="1.6" aria-label="Zooma in">+</button><button type="button" data-zoom=".625" aria-label="Zooma ut">−</button><button type="button" id="maphome">Hem</button></div>
     <p class="legend"><i></i>Inte utforskat än</p>
     <aside id="mapcard" class="mapcard" hidden></aside>
   </div>
+  <div id="bladet" class="post" role="tabpanel" hidden><ul id="issues" class="list"></ul><article id="issue" class="bladet"></article></div>
 </section>
 
 <dialog id="pause" aria-labelledby="pauseTitle">

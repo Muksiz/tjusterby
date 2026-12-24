@@ -1,6 +1,7 @@
 // Borgåbladet: the newspaper. Every few minutes an edition is put together from what happened since the
 // last one (P.since) and the state of the game: a headline, short news, letters from the villagers, a word
 // from a councillor and an ad. No DOM here; main.js records the events, publishes and draws the paper.
+import { moodClass } from './bladet.js'
 import { POLITICIANS, councilOn, moodAvg, flooded, SUSP_DIG, SUSP_CLOSE } from './game.js'
 
 export const EVERY = 240, FIRST_AT = 150 // seconds of play between editions
@@ -16,8 +17,6 @@ export function note(P, kind, id) {
   else if (kind === 'proj' || kind === 'flags') s[kind].push(id)
   else s[kind] = (s[kind] || 0) + (id ?? 1)
 }
-
-export const moodClass = m => m >= 60 ? 'nöjd' : m >= 30 ? 'avvaktande' : 'sur'
 
 // ---------- copy ----------
 // headline and lead for each project
