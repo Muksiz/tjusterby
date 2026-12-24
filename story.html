@@ -104,11 +104,11 @@
   </section>
 </dialog>
 
-<dialog class="artcat" id="artdlg" aria-labelledby="arth">
-  <form method="dialog">
-    <header><h2 id="arth">Konstkatalogen</h2><button class="x" type="submit" aria-label="Stäng"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></header>
-    <fieldset><legend>Över sängen</legend><div class="arts" id="artbed"></div></fieldset>
-  </form>
+<dialog id="artdlg" class="artcat" aria-label="Konstkatalog">
+  <div tabindex="-1" autofocus>
+    <fieldset><legend>Över sängen</legend><div id="artbed" class="paintings"></div></fieldset>
+    <fieldset><legend>Över skrivbordet</legend><div id="artsmall" class="prints"></div></fieldset>
+  </div>
 </dialog>
 
 <div id="veil" class="veil on"><p id="veilt" class="entrysay" role="status">Hemma i Tjusterby…</p></div>

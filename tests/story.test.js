@@ -127,10 +127,10 @@ describe('the baked files', () => {
 
 describe('the desk at home', () => {
   const { desk } = HOME_LAYOUT
-  test('it is in the way only in the story, and can be reached there', () => {
+  test('it is in the way, and can be reached', () => {
     // (walked at from the bed's side, with the real steps)
     const walk = env => { const me = { ...HOME_SPAWN, x: .3, z: desk.z, yaw: Math.PI / 2 }; for (let i = 0; i < 240; i++) stepHomeWalk(me, { f: 1, s: 0 }, 1 / 60, env); return me.x }
-    expect(walk(createHomeEnv({ desk: true }))).toBeGreaterThan(desk.x + desk.d / 2); expect(walk(createHomeEnv())).toBeLessThan(desk.x + desk.d / 2)
+    expect(walk(createHomeEnv())).toBeGreaterThan(desk.x + desk.d / 2)
     expect(nearestHomeInteractable(.1, desk.z, { yaw: Math.PI / 2, y: 0 })?.id).toBe('computer')
     expect(nearestHomeInteractable(.1, desk.z, { yaw: Math.PI / 2, y: 0, not: it => it.id === 'computer' })?.id).not.toBe('computer')
   })
@@ -141,7 +141,7 @@ describe('the desk at home', () => {
     expect(p.y).toBeCloseTo(desk.screen.y, 6); expect(p.z).toBeCloseTo(desk.z, 6); expect(Math.cos(p.yaw - Math.PI / 2)).toBeCloseTo(1, 6); expect(Math.abs(p.yaw - from.yaw)).toBeLessThanOrEqual(Math.PI)
   })
   test('the art catalogue on the nightstand stays reachable beside the desk', () => {
-    const env = createHomeEnv({ desk: true }), me = { ...HOME_SPAWN, x: 1.0, z: -4.4, yaw: -.4 }
+    const env = createHomeEnv(), me = { ...HOME_SPAWN, x: 1.0, z: -4.4, yaw: -.4 }
     stepHomeWalk(me, { f: 0, s: 0 }, 1 / 60, env)
     expect(nearestHomeInteractable(me.x, me.z, { yaw: me.yaw, y: me.y })?.id).toBe('catalog')
   })
@@ -324,10 +324,23 @@ describe('under the control building', () => {
   })
 })
 
-test('the wardrobe at home stands there in the story only', () => {
-  const { wardrobe: w } = HOME_LAYOUT, walk = env => { const me = { ...HOME_SPAWN, x: 2.6, z: w.z, yaw: -Math.PI / 2 }; for (let i = 0; i < 240; i++) stepHomeWalk(me, { f: 1, s: 0 }, 1 / 60, env); return me.x }
-  expect(walk(createHomeEnv({ wardrobe: true }))).toBeLessThan(w.x - w.d / 2); expect(walk(createHomeEnv())).toBeGreaterThan(w.x)
-  expect(nearestHomeInteractable(2.6, w.z, { yaw: -Math.PI / 2, y: .22 })?.id).toBe('wardrobe')
+test('the Supra stands in the garage, clear of the workbench and the wardrobe, and is not walked through', () => {
+  const { supra: c, wardrobe: w, garage: g } = HOME_LAYOUT, env = createHomeEnv()
+  expect(c.z + c.d / 2).toBeLessThan(g.z1); expect(c.z - c.d / 2 - (g.z0 + 1.1)).toBeGreaterThan(.7)
+  // (its doors swing out about half its width)
+  expect(w.x - w.d / 2 - w.w / 2 - (c.x + c.w / 2)).toBeGreaterThan(.4)
+  expect(env.solids.hit(c.x, c.z, .26)).toBe(true); expect(env.solids.hit(c.x, g.z1 - .2, .26)).toBe(false)
+})
+
+test('the wardrobe stands in the garage, is walked up to and opened there, and leaves the chest of drawers by the bed free', () => {
+  const { wardrobe: w, garage: g } = HOME_LAYOUT, env = createHomeEnv()
+  expect(w.x + w.d / 2).toBeLessThan(g.x1 - .24); expect(w.y + w.h).toBeLessThan(g.h)
+  // (in from the drive, past the car, and on towards it)
+  const me = { ...HOME_SPAWN, x: 10.5, z: 6.5, y: 0, yaw: 0 }, go = (yaw, done) => { me.yaw = yaw; for (let i = 0; i < 240 && !done(); i++) stepHomeWalk(me, { f: 1, s: 0 }, 1 / 60, env) }
+  go(0, () => me.z < w.z); go(-Math.PI / 2, () => false)
+  expect(me.x).toBeLessThan(w.x - w.d / 2); expect(me.x).toBeGreaterThan(w.x - w.d / 2 - .4)
+  expect(nearestHomeInteractable(me.x, me.z, { yaw: me.yaw, y: me.y })?.id).toBe('wardrobe')
+  expect(env.solids.hit(3.4, -2.2, .26)).toBe(false); expect(nearestHomeInteractable(2.9, -2.2, { yaw: -Math.PI / 2, y: .22 })?.id).not.toBe('wardrobe')
 })
 
 test('reset erases only this story, its embedded game and its endings', () => {

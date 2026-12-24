@@ -12,7 +12,7 @@ import { ambient, pauseAudio, setVolume, sfx } from '../sound.js'
 import { RES_STEPS, createBudget } from '../world/budget.js'
 import { EVENING_T, MORNING_T, NIGHT_T } from '../world/daytime.js'
 import { createPlaceSwitch } from '../world/fpplaces.js'
-import { PAINTINGS, homeArt } from '../world/homeart.js'
+import { PAINTINGS, PRINTS, homeArt, togglePrint } from '../world/homeart.js'
 import { createKeys, keyTyping } from '../world/keys.js'
 import { createWorldRenderer } from '../world/material.js'
 import { createMouseLock } from '../world/mouselock.js'
@@ -37,18 +37,17 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
 const read = k => { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } }
 let resetting = false
 const KEY = SAVE + (DEV ? '-dev' : ''), S = restoreStory(read(KEY)), save = () => { if (resetting) return; try { localStorage.setItem(KEY, JSON.stringify(S)) } catch { /* private mode, or full */ } }
-// (the graphics, the sound and what hangs over the bed are shared with Tjusterby Tycoon)
+// (the graphics, the sound and what hangs on the walls at home are shared with Tjusterby Tycoon)
 const PREFS = 'tjusterby-3d-prefs', prefs = read(PREFS) ?? {}
 const initialQuality = prefs.quality === 'low' ? 'low' : 'high'
 const initialRenderer = params.has('webgl') || prefs.renderer === 'webgl' ? 'webgl' : 'webgpu'
 // (noGpu: neither the browser nor the computer can do WebGPU: it runs on WebGL 2 whatever is chosen, and the choice is kept)
 let quality = initialQuality, engine = initialRenderer, noGpu = false
 const artNow = () => homeArt((read(PREFS) ?? prefs).homeArt)
-function saveBedArt(bed) {
+function saveArt(art) {
   const cur = read(PREFS) ?? { ...prefs }
-  cur.homeArt = prefs.homeArt = homeArt({ ...cur.homeArt, bed })
+  cur.homeArt = prefs.homeArt = art
   try { localStorage.setItem(PREFS, JSON.stringify(cur)) } catch { /* private mode, or full */ }
-  return cur.homeArt
 }
 const level = v => (v ?? 100) / 100
 setVolume({ master: level(prefs.vol?.master), sfx: level(prefs.vol?.sfx), amb: level(prefs.vol?.amb) })
@@ -104,7 +103,7 @@ const switcher = createPlaceSwitch(PLACES, {
   async build(id) {
     clearHud()
     const make = await PLACES[id].load(), common = { el, keys, lock, renderer, quality, reduce, winter: false, progress: t => text($('#veilt'), t), onState: hud, onSound: (...a) => sfx(...a) }
-    if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: { ...artNow(), prints: [] }, onCatalog: openCatalog, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown }, bag: S.missions.naste.done ? { onTake: takeBag } : null, wardrobe: { robe: S.missions.naste.end === 'kna', onOpen() { if (this.robe) line(['Du', 'Den där är inte min. Den passar precis.'], 7) } }, wake: waking, start: starting ? 'hammock' : null, onExit: () => { S.missions.simmaren.out = false; leaveFor('ute') } })
+    if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: artNow(), onCatalog: openCatalog, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown }, bag: S.missions.naste.done ? { onTake: takeBag } : null, wardrobe: { robe: S.missions.naste.end === 'kna', onOpen() { if (this.robe) line(['Du', 'Den där är inte min. Den passar precis.'], 7) } }, wake: waking, start: starting ? 'hammock' : null, onExit: () => { S.missions.simmaren.out = false; leaveFor('ute') } })
     if (id === 'ute') { film = walking = false; out = null; await pc.turnOff(); pc.unload(); save(); return make({ box: $('#view'), S, at: outAt, dev: DEV, progress: p => text($('#veilt'), `${PLACES.ute.entering} ${Math.round(p * 100)} %`), tell: heardOutside }) }
     if (id === 'emsalo') return make({ ...common, skyMaps: skyMaps(), onExit: goHome })
     if (id === 'datacenter') return make({ ...common, onExit: goHome, onNote: note })
@@ -150,7 +149,7 @@ async function go(to) {
   busy = false
 }
 function sitDown(rect) { keys.clear(); lock.want(false); hud(null); pc.turnOn(rect) }
-async function standUp() { if (!pc.open) return; const p = pc.turnOff(); switcher.place?.refreshScreen?.(); switcher.place?.setArt?.({ ...artNow(), prints: [] }); lock.want(true); await p; switcher.place?.standUp() }
+async function standUp() { if (!pc.open) return; const p = pc.turnOff(); switcher.place?.refreshScreen?.(); switcher.place?.setArt?.(artNow()); lock.want(true); await p; switcher.place?.standUp() }
 // out on the map: before the house, or outside the hole in the refinery's fence
 let outAt = 'hem'
 function leaveFor(to, at = 'hem') { outAt = at; return go(to) }
@@ -225,21 +224,25 @@ $('#prompt').addEventListener('click', e => { e.currentTarget.blur(); switcher.p
 for (const id of ['#note', '#paper']) $(id).addEventListener('click', closeNote)
 $('#bookb').addEventListener('click', e => { e.currentTarget.blur(); book() })
 
-// The art catalogue by the bed at home (world/homeart.js): the painting over the bed (the desk stands in front of the
-// opposite wall here, so the smaller prints are kept in prefs without hanging)
+// The art catalogue by the bed at home (world/homeart.js): one painting over the bed, and any of the smaller pictures
+// over the desk. Pictures only, in the pause menu's look (story.css); Esc closes it, as the browser does any dialog
 function openCatalog() {
   keys.clear(); lock.want(false)
   const dlg = $('#artdlg'), base = import.meta.env.BASE_URL
+  // (its pictures are fetched the first time it is opened)
   if (!$('#artbed').childElementCount) {
-    $('#artbed').innerHTML = PAINTINGS.map(p => `<label class="artpick"><input type="radio" name="artbed" value="${p.id}"><img src="${base}${p.small}" alt="" loading="lazy" style="aspect-ratio:${p.aspect.toFixed(3)}"><span>${p.title}</span></label>`).join('')
+    const row = (type, name) => p => `<label style="--a:${p.aspect.toFixed(3)}"><input type="${type}" name="${name}" value="${p.id}"><img src="${base}${p.small}" alt="${p.title}"></label>`
+    $('#artbed').innerHTML = PAINTINGS.map(row('radio', 'artbed')).join('')
+    $('#artsmall').innerHTML = PRINTS.map(row('checkbox', 'artsmall')).join('')
   }
-  const bed = artNow().bed
-  for (const i of dlg.querySelectorAll('input')) i.checked = i.value === bed
+  const art = artNow()
+  for (const i of dlg.querySelectorAll('input')) i.checked = i.type === 'radio' ? i.value === art.bed : art.prints.includes(i.value)
   if (!dlg.open) dlg.showModal()
 }
 $('#artdlg').addEventListener('change', e => {
-  const art = saveBedArt(e.target.value)
-  switcher.place?.setArt?.({ ...art, prints: [] })
+  const { type, value } = e.target, art = type === 'radio' ? homeArt({ ...artNow(), bed: value }) : togglePrint(artNow(), value)
+  saveArt(art)
+  switcher.place?.setArt?.(art)
 })
 $('#artdlg').addEventListener('close', () => { if (switcher.id === 'home' && !pc.open && !busy) lock.want(true) })
 $('#artdlg').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.close() })

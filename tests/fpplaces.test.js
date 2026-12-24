@@ -229,6 +229,19 @@ describe('the house as a place (homeworld.js)', () => {
     place.dispose()
   })
 
+  test('the front door is shut when one comes in, and E opens and shuts it', async () => {
+    const { place, sounds } = await build(), door = place.scene.getObjectByName('home-door-front'), camera = new THREE.PerspectiveCamera(), { night, twilight, dir } = daylight(.34)
+    const wait = () => { for (let i = 0; i < 60; i++) place.update(i / 60, 1 / 60, camera, { night, twilight, tod: .34, sun: dir, winterK: 0, weather: { mode: 'clear' } }) }
+    const shut = door.rotation.y
+    expect(Math.abs(shut)).toBeCloseTo(Math.PI / 2, 5)
+    place.look(-1.5, 4.4, Math.PI)
+    expect(place.interact()).toBe(true); wait()
+    expect(door.rotation.y).toBeCloseTo(0, 5)
+    place.interact(); wait()
+    expect(door.rotation.y).toBeCloseTo(shut, 5); expect(sounds).toEqual(['doorOpen', 'doorShut'])
+    place.dispose()
+  })
+
   test('the garden is heard, muffled indoors, with the hour and the weather outside', async () => {
     const { place } = await build()
     const out = { ...place.hear({ x: 0, z: -12 }, { night: .3, winter: 0, weather: { rain: .5, thunder: 0 }, autumn: 0 }) }

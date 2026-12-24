@@ -153,7 +153,7 @@ describe('detailed house interior & backyard simulation (homeplan.js)', () => {
       [-1.95, -3.6], // sauna glass doorway
       [-2.1, -4.1], // standing inside sauna
       [9.2, 6.0], // open garage front entrance (no gate!)
-      [9.2, 2.4], // inside open garage bay
+      [10.5, 2.4], // inside open garage bay, beside the car
       [-6.6, -13.2], // greenhouse open door
       [-9.0, -13.2], // inside greenhouse aisle
       [-1.5, 9.6], // front garden gate
@@ -205,10 +205,11 @@ describe('detailed house interior & backyard simulation (homeplan.js)', () => {
   test('a shut door stops the walker, an open one lets them through', () => {
     const world = createHomeEnv()
     const out = () => go({ x: -1.5, z: 4.6, y: .22, yaw: SOUTH }, { f: 1 }, 1.5, world).z, steam = () => go({ x: -1.97, z: -2.9, y: .22, yaw: NORTH }, { f: 1 }, 1, world).z
-    expect(out()).toBeGreaterThan(6.2)
-    expect(steam()).toBeLessThan(-3.9)
-    world.doors.front.open = world.doors.sauna.open = false
+    // (the front door is shut to begin with, the sauna's open)
     expect(out()).toBeLessThan(5.6)
+    expect(steam()).toBeLessThan(-3.9)
+    world.doors.front.open = true; world.doors.sauna.open = false
+    expect(out()).toBeGreaterThan(6.2)
     expect(steam()).toBeGreaterThan(-3.6)
   })
 
@@ -401,6 +402,8 @@ describe('the art on the walls, and the 3D assets', () => {
       // on the wall between its corner and the bathroom's door, and clear of the others
       expect(a.z - a.w / 2).toBeGreaterThan(HOME_LAYOUT.house.z0 + .24)
       expect(a.z + a.w / 2).toBeLessThan(-3.45)
+      // and over the computer's screen
+      expect(a.y - a.h / 2 - .022).toBeGreaterThan(HOME_LAYOUT.desk.screen.y + HOME_LAYOUT.desk.screen.h / 2)
       for (const b of spots.slice(i + 1)) expect(Math.abs(a.y - b.y) > (a.h + b.h) / 2 || Math.abs(a.z - b.z) > (a.w + b.w) / 2).toBe(true)
     }
   })
