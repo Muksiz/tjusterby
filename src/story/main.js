@@ -29,6 +29,7 @@ import { PLACES } from './places.js'
 import { createSwimHud } from './swimhud.js'
 import { GAMES } from './swimgames.js'
 import { createPause } from './pause.js'
+import { createFps } from './fps.js'
 import { SAVE, eraseStory, openRegions, restoreStory, tickStory } from './state.js'
 
 const $ = s => document.querySelector(s), params = new URLSearchParams(location.search), DEV = params.has('dev'), HELD = DEV && params.has('nobudget')
@@ -205,6 +206,7 @@ function leaveSwim() {
 function heardOutside(m) {
   if (switcher.id !== 'ute') return
   if (m.pause) return openPause()
+  if (m.fps !== undefined) return text(fpsBox, `${m.fps} fps`)
   if (m.film !== undefined) { film = m.film; $('#away').hidden = film; if (!film) line(['Du', 'Nu är det mörkt. De borde ha gått hem.'], 6) }
   if (m.tod !== undefined) { S.tod = m.tod; if (m.seen && !S.missions.naste.seen) { S.missions.naste.seen = true; save() } }
   if (m.goal !== undefined) out = m
@@ -238,11 +240,26 @@ $('#artdlg').addEventListener('change', e => {
 $('#artdlg').addEventListener('close', () => { if (switcher.id === 'home' && !pc.open && !busy) lock.want(true) })
 $('#artdlg').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.close() })
 
+// ---------- the frame rate ----------
+// in the corner unless the settings say no, but not in the films or the pause menu (story.css hides it there); out on
+// the map the frame tells it its own, and Tycoon on the computer shows one itself
+const fps = createFps(), fpsBox = $('#fps')
+let fpsLook = ''
+function countFrame(now, p) {
+  const out = p?.frame, tab = pc.open ? pc.tab : ''
+  const look = prefs.storyFps === 'off' || !p || busy || out && film || tab === 'game' || switcher.id === 'raffinaderi' && nasteWorld?.cult.kneeling ? 'off' : tab === 'post' ? 'over ink' : tab ? 'over' : 'on'
+  if (look !== fpsLook) { fpsLook = look; fpsBox.hidden = look === 'off'; fpsBox.className = `fps ${look}`; if (busy) fpsBox.textContent = '' }
+  if (look === 'off' || out || pause.open) { fps.reset(); return }
+  const v = fps.frame(now)
+  if (v !== null) text(fpsBox, `${v} fps`)
+}
+
 // ---------- a frame ----------
 function frame(now) {
   requestAnimationFrame(frame)
   const t0 = performance.now(), gone = Math.max(0, Math.min(1, (now - last) / 1000)), dt = Math.min(.1, gone); last = now
   const p = switcher.place
+  countFrame(now, p)
   // (behind the computer's window there is nothing to see: the room waits)
   if (!p || p.frame || pc.open || api.paused || pause.open) return
   clock += dt
@@ -347,13 +364,14 @@ addEventListener('contextmenu', e => { if (e.target === el) e.preventDefault() }
 const pc = createComputer($('#pc'), { story: () => S, go: startMission, leave: standUp, changed: save, sfx, dev: DEV, reduce })
 const menu = createPause(pause, {
   pc, resume, escaping: () => lock.escaping,
-  settings: () => ({ quality, renderer: noGpu ? 'webgl' : engine, noGpu, master: prefs.vol?.master ?? 100, restart: quality !== initialQuality || engine !== initialRenderer }),
+  settings: () => ({ quality, renderer: noGpu ? 'webgl' : engine, storyFps: prefs.storyFps === 'off' ? 'off' : 'on', noGpu, master: prefs.vol?.master ?? 100, restart: quality !== initialQuality || engine !== initialRenderer }),
   change(name, value) {
     const next = read(PREFS) ?? {}
     if (name === 'master') prefs.vol = next.vol = { sfx: 100, amb: 100, radio: 70, ...next.vol, master: value }
     else {
       next[name] = value
       if (name === 'quality') { quality = value; switcher.place.setQuality?.(value); resizePending = true }
+      else if (name === 'storyFps') prefs.storyFps = value
       else engine = value
     }
     try { localStorage.setItem(PREFS, JSON.stringify(next)); return true } catch { return false }

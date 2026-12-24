@@ -30,6 +30,7 @@
 </section>
 <aside id="book" class="book" aria-label="Anteckningar" hidden><h2>Anteckningar</h2><ul id="bookl"></ul></aside>
 <div id="paper" class="paper" hidden><canvas id="paperc" width="720" height="760" role="img"></canvas><span><kbd>E</kbd> Vidare</span></div>
+<div id="fps" class="fps" aria-hidden="true" hidden></div>
 <div id="black" class="black"></div>
 <div id="flash" class="flash"></div>
 
@@ -73,7 +74,13 @@
           <label><input type="radio" name="quality" value="high"><span>Hög</span></label>
         </div>
       </fieldset>
-      <fieldset><legend>Grafikmotor</legend>
+      <fieldset class="fpsrow"><legend>Fps-räknare</legend>
+        <div class="choices">
+          <label><input type="radio" name="storyFps" value="off"><span>Av</span></label>
+          <label><input type="radio" name="storyFps" value="on"><span>På</span></label>
+        </div>
+      </fieldset>
+      <fieldset class="engine"><legend>Grafikmotor</legend>
         <div class="choices">
           <label><input type="radio" name="renderer" value="webgl"><span>WebGL 2</span></label>
           <label><input type="radio" name="renderer" value="webgpu" aria-describedby="noGpu"><span>WebGPU</span></label>
