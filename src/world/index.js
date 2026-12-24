@@ -1144,7 +1144,7 @@ export async function createWorld(container, hooks, opts = {}) {
     roadSnow: () => fpBoard().roadSnow(),
     get vehicles() { return fpBoard().vehicles },
     get onVehicleHit() { return fpBoard().onVehicleHit },
-    bounds: { x0: S.x0 + 4, z0: S.z0 + 4, x1: S.x1 - 4, z1: S.z1 - 4 },
+    bounds: { x0: S.x0 + 4, z0: S.z0 + 4, x1: S.x1 - 4, z1: S.z1 - 4, shut: (x, z) => where !== 'lovisa' && refPlan.shut(x, z) },
     weather, winter: () => winterK, snowFall: () => (here()?.winter ?? winter).fall,
     night: () => night,
     join: env => tripDrive ? tripDrive.join(env) : env,
@@ -2231,6 +2231,8 @@ export async function createWorld(container, hooks, opts = {}) {
     get driveSpeed() { return fp.speed },
     // Drivetrain readout for the driving HUD
     get driveBox() { return fp.driven?.box ?? null },
+    // (the car driven is seen from its driver's seat)
+    get cockpit() { return fp.cockpit },
     // the player's cars out on the map: { m5, supra }, each { x, z, h, board } or null; and into one of them from the map
     setCars: at => fp.setCars(at),
     cars: () => fp.cars(),

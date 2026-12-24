@@ -1,6 +1,7 @@
 // Sköldvik refinery from the inside: what its houses are furnished with. Chairs, desks, sofas, plants, lamps, shelves and
 // what hangs on the walls, built with oilkit.js. What there are many of is a model made once and set down (S.stamp). A
 // piece's own front is +z. No DOM, no three.js.
+import { NASTE_BLUE } from '../refineryplan.js'
 import { once, paint } from './oilkit.js'
 
 const R = (c, gloss = .2, tex = null, glow = 0) => paint(c, gloss, { room: 1, glow, tex }), TAU = Math.PI * 2
@@ -10,7 +11,7 @@ export const I = {
   carpet: R(0x4d5a66, .04, 'carpet'), carpet2: R(0x5a6a58, .04, 'carpet'), carpet3: R(0x6b5a4c, .04, 'carpet'), raised: R(0xb9bcb8, .4, 'raised'), conc: R(0x8d8f8c, .3, 'concrete'), tiles: R(0xeeeee8, .7, 'tile'), tilesg: R(0x5f9c80, .7, 'tile'), tilesd: R(0x4a5256, .6, 'tile'),
   ceil: R(0xeceae2, .1, 'ceiling'), lamp: R(0xfff4dc, 0, null, 1), glim: R(0xffd9a0, 0, null, .85), slats: R(0xa9713f, .3, 'slats'),
   wood: R(0xa87b4d, .4, 'wood'), walnut: R(0x6b452a, .45, 'wood'), birch: R(0xd3b487, .4, 'wood'), dark: R(0x2f3438, .4), black: R(0x15181b, .5), grey: R(0x9aa0a2, .4), panel: R(0xc9c6b4, .3),
-  blue: R(0x1f4b7a, .3), chair: R(0x24282c, .2, 'fabric'), green: R(0x1f7a46, .3), red: R(0xb8291f, .4), white: R(0xf0eee6, .4), yellow: R(0xe2b526, .3), orange: R(0xd9702a, .3), steel: R(0x9ba3a7, .65, 'brushed'), chrome: R(0xcdd3d6, .95), brass: R(0xc29a4a, .8), paper: R(0xf6f4ec, .1), soil: R(0x3a2a1e, .05),
+  blue: R(0x1f4b7a, .3), chair: R(0x24282c, .2, 'fabric'), naste: R(NASTE_BLUE, .16, 'plaster'), green: R(0x1f7a46, .3), red: R(0xb8291f, .4), white: R(0xf0eee6, .4), yellow: R(0xe2b526, .3), orange: R(0xd9702a, .3), steel: R(0x9ba3a7, .65, 'brushed'), chrome: R(0xcdd3d6, .95), brass: R(0xc29a4a, .8), paper: R(0xf6f4ec, .1), soil: R(0x3a2a1e, .05),
   plant: R(0x3f7a35, .3), plant2: R(0x2f6a3a, .35), plant3: R(0x7f9a4a, .3), clayware: R(0xb5674a, .15), cloth: R(0x4a6a80, .05, 'fabric'), leather: R(0x2a2320, .5, 'leather'), tan: R(0x8a5530, .5, 'leather'),
 }
 export const LED = [R(0xff3018, 0, null, .9), R(0x38ff6a, 0, null, .8), R(0xffc23a, 0, null, .9), R(0x9fd8ff, 0, null, .8)]

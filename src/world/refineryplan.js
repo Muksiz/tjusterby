@@ -11,6 +11,11 @@
 // along the south-east shore and a row of small tanks at the bottom. Everything smaller than the old plant, and more of it.
 import { inPoly } from './geo.js'
 
+// Näste's own blue, on its signs, roofs, clothes and vehicles (as CSS for what is painted on a canvas), and a deeper one for
+// large painted metal. Its tankers have their own colours (assets/vehicles/tanker.js, assets/oil/things.js)
+export const NASTE_BLUE = 0x1f4f9c, NASTE_DEEP = 0x173f86
+export const NASTE_CSS = '#1f4f9c', NASTE_DEEP_CSS = '#173f86'
+
 // ---------- the site ----------
 // the fence, round the whole site (a closed polygon of [x, z], clockwise on the map). The gate is a gap in its west side.
 export const FENCE = [
@@ -28,6 +33,9 @@ export const GATE = { x: 764, z: 1553.5, z0: 1542, z1: 1565, lane: 3.6, end: [75
 export const GUARD = { x: 772, z: 1553.5, w: 4.2, d: 2.4, h: 3 }
 // the barrier: its arm across its lane, ARM long, raised (up to 1) when a truck comes within BAR_NEAR of it
 export const ARM = 4.4, BAR_NEAR = 16
+// the sliding gates in the fence's gap, one across each half of it, on a rail OUT outside the fence's line: shut but for a
+// truck within NEAR of them in their half
+export const LEAF = { out: .5, h: 2.4, near: 30 }
 // how far round the site no house stands (townplan.js), and no tree or road within the fence (refinery.js)
 export const HOUSE_CLEAR = 50
 
@@ -246,6 +254,8 @@ export function flareTurn(t, n = FLARES.length) {
 // a barrier's arm (0 down, 1 up), eased towards up while a truck is within BAR_NEAR of it, down again after: from up,
 // the arm now, and dt
 export const barStep = (arm, up, dt) => Math.max(0, Math.min(1, arm + (up ? 1.4 : -.8) * dt))
+// a sliding gate (0 shut, 1 open), the same, slower
+export const leafStep = (leaf, open, dt) => Math.max(0, Math.min(1, leaf + (open ? .7 : -.35) * dt))
 
 // the workers, in blue and yellow (assets/people/worker.js), each a pose and a turn (a: rotation.y; facing +z at 0) and
 // where they stand: on the ground; on a crude tank's floating roof or in a bund (i: in CRUDE or TANKS, dx, dz from its

@@ -3,7 +3,7 @@
 // +x east, +z south, its level ground y = 0, the sea SEA below. Always night. No DOM, no three.js.
 import {
   GATE, GUARD, ROADS, TERMINAL, BAYS, BAY_X, CANOPY, BUNDS, TANKS, SPHERES, BULLETS, UNITS, COOLERS, STACKS, FLARES,
-  MASTS, fenceRuns, rackRuns,
+  MASTS, fenceRuns, rackRuns, NASTE_CSS
 } from '../refineryplan.js'
 import { rng } from '../geo.js'
 import { createSite, PAINT as C, paint } from './oilkit.js'
@@ -221,7 +221,7 @@ function terminal(s) {
   const [x0, z0, x1, z1] = R(CANOPY), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, h = 7.4
   s.chunk('terminal')
   s.box(cx, h, cz, x1 - x0, .9, z1 - z0, C.white, { solid: true }); s.box(cx, h - .12, cz, x1 - x0 - 1, .12, z1 - z0 - 1, C.alu2)
-  for (const e of [x0, x1]) { s.box(e, h, cz, .2, .95, z1 - z0 + .2, C.naste); s.sign('NÄSTE  ·  LASTNING', e + Math.sign(e - cx) * .14, h + .48, cz, 26, .85, e > cx ? Math.PI / 2 : -Math.PI / 2, { bg: '#1f7a46', fg: '#ffffff', glow: .8 }) }
+  for (const e of [x0, x1]) { s.box(e, h, cz, .2, .95, z1 - z0 + .2, C.naste); s.sign('NÄSTE  ·  LASTNING', e + Math.sign(e - cx) * .14, h + .48, cz, 26, .85, e > cx ? Math.PI / 2 : -Math.PI / 2, { bg: NASTE_CSS, fg: '#ffffff', glow: .8 }) }
   for (const e of [z0, z1]) s.box(cx, h, e, x1 - x0 + .2, .95, .2, C.naste)
   BAYS.forEach((b, i) => {
     // an island on each lane's north side: its columns, loading arms, a meter stand and bollards
@@ -237,7 +237,7 @@ function terminal(s) {
   // the truck park: its lamps on tall posts down the middle
   s.chunk('park')
   for (let x = PARK[0] + 4; x < PARK[2]; x += 15) for (const z of [31, 83, 132]) { s.lathe(x, 0, z, [[.18, 0], [.1, 11]], C.alu2, { seg: 8 }); s.post(x, z, .24, 0, 8); s.bar(x - 1.4, 11, z, x + 1.4, 11, z, .12, C.alu2); for (const e of [-1.4, 1.4]) s.lamp(x + e, 10.9, z, 'sodium', 3.4) }
-  s.sign('NÄSTE  ·  LASTBILSPARKERING', PARK[0] + 13, 5.2, PARK[1] + 1, 11, 1.2, Math.PI, { bg: '#1f7a46', fg: '#ffffff', glow: .8, double: true }); for (const e of [8, 18]) { s.bar(PARK[0] + e, 0, PARK[1] + 1.1, PARK[0] + e, 5.8, PARK[1] + 1.1, .14, C.steel); s.post(PARK[0] + e, PARK[1] + 1.1, .16, 0, 4) }
+  s.sign('NÄSTE  ·  LASTBILSPARKERING', PARK[0] + 13, 5.2, PARK[1] + 1, 11, 1.2, Math.PI, { bg: NASTE_CSS, fg: '#ffffff', glow: .8, double: true }); for (const e of [8, 18]) { s.bar(PARK[0] + e, 0, PARK[1] + 1.1, PARK[0] + e, 5.8, PARK[1] + 1.1, .14, C.steel); s.post(PARK[0] + e, PARK[1] + 1.1, .16, 0, 4) }
 }
 // the lanes' barriers, where a truck waits for them ({ x, z, hinge: which way the arm reaches })
 export const BARS = [{ x: GATE_AT.x + 9, z: GATE_AT.z + GATE_AT.lane, side: -1 }, { x: X(GATE.bar.out) - 3, z: GATE_AT.z - GATE_AT.lane, side: 1 }]
@@ -247,7 +247,7 @@ function gate(s) {
   s.box(gx - 2, 0, z, 26, .2, 6, C.conc); s.floor(gx - 15, z - 3, gx + 11, z + 3, .2, { draw: false })
   guards(s, gx, .2, z, rng(78)); s.chunk('gate')
   // the canopy over both lanes with the name on it
-  const h = 7.6, d = z1 - z0 - 6; s.box(gx - 2, h, z, 14, .9, d, C.white, { solid: true }); for (const e of [-9.05, 5.05]) s.sign('NÄSTE  SKÖLDVIK', gx + e, h + .45, z, 22, .85, e < 0 ? -Math.PI / 2 : Math.PI / 2, { bg: '#1f7a46', fg: '#ffffff', glow: 1 })
+  const h = 7.6, d = z1 - z0 - 6; s.box(gx - 2, h, z, 14, .9, d, C.white, { solid: true }); for (const e of [-9.05, 5.05]) s.sign('NÄSTE  SKÖLDVIK', gx + e, h + .45, z, 22, .85, e < 0 ? -Math.PI / 2 : Math.PI / 2, { bg: NASTE_CSS, fg: '#ffffff', glow: 1 })
   for (const e of [-7.5, 3.5]) for (const q of [-d / 2 + 1, d / 2 - 1, -2.6, 2.6]) { s.bar(gx + e, 0, z + q, gx + e, h, z + q, .4, C.steel); s.post(gx + e, z + q, .28, 0, h) }
   for (const q of [-1, 1]) for (const e of [-6, 0, 3]) { s.box(gx + e, h - .1, z + q * GATE_AT.lane, 1.6, .1, .5, C.cool); s.lamp(gx + e, h - .4, z + q * GATE_AT.lane, 'cold', 1.8, { body: false }) }
   for (const b of BARS) { s.box(b.x, 0, b.z + b.side * -5.2 * -1, .7, 1.2, .7, C.yellow, { solid: true }); }
@@ -314,7 +314,7 @@ function jetty(s) {
   // the loading arms reaching over to her manifold
   for (let k = 0; k < 4; k++) { const x = 52 + k * 4; s.lathe(x, y, 1, [[.9, 0], [.9, .3], [.42, .3], [.42, 9]], C.white, { seg: 14, sharp: true }); s.post(x, 1, .5, y, y + 9); s.pipe([[x, y + 9, 1], [x, y + 18, 6.4], [x, y + 13, 9.2], [x, y + 9.4, 9.6]], .26, k % 2 ? C.yellow : C.green); s.pipe([[x + .5, y + 9, 1], [x + .5, y + 17, 5.8]], .1, C.steel); s.box(x, y + 7.4, -1.2, 1.6, 2.2, 1.6, C.conc2); s.valve(x, y + 1.6, -.6, .3, C.dark, 'z'); s.pipe([[x, y + .75, -2.2 + k * .3], [x, y + 1.6, -1.6], [x, y + 1.6, 1]], .26, C.green) }
   // its control hut, fire monitors on towers, and the gangway tower
-  quayhut(s, 74, y, -9, rng(79)); s.chunk('jetty'); s.sign('KAJ 1  ·  EAGLE S', 74, y + 3, -6.44, 5, .6, 0, { bg: '#1f7a46', fg: '#ffffff', glow: .7 })
+  quayhut(s, 74, y, -9, rng(79)); s.chunk('jetty'); s.sign('KAJ 1  ·  EAGLE S', 74, y + 3, -6.44, 5, .6, 0, { bg: NASTE_CSS, fg: '#ffffff', glow: .7 })
   s.at(42, y, -7.5, 0, () => { stairTower(s, [6, 12], 'e'); s.floor(1.35, -3.8, 6.5, .5, 12, { rail: { n: true, e: true, s: true, w: [[-3.75, -2.3]] } }); s.floor(1.35, -3.8, 6.5, .5, 6, { rail: { n: true, e: true, s: true, w: [[-3.75, -2.3]] } }); for (const [x, z] of [[1.6, .3], [6.3, .3], [6.3, -3.6]]) s.bar(x, 0, z, x, 12, z, .3, C.steel); s.lathe(5.2, 12, -2.6, [[.3, 0], [.2, 1.3], [.45, 1.5], [0, 1.9]], C.red, { seg: 10 }); s.bar(5.2, 13.5, -2.6, 6.6, 14.3, -.6, .25, C.red); s.lamp(3, 15, -3.7, 'cold', 3); s.bar(3, 12, -3.75, 3, 15, -3.75, .1, C.steel) })
   // dolphins with their fenders, their catwalks, and the mooring lines out to her
   const bow = SHIP_AT.x - SHIP.L / 2, stern = SHIP_AT.x + SHIP.L / 2

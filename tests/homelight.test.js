@@ -96,6 +96,28 @@ describe('the rooms and the garden', () => {
     for (const n of ['home-shell', 'home-glass']) { const o = places.arch.group.getObjectByName(n); corners(o, (p, m) => { if (Math.abs(p.x) < 2.6 && p.y > 3 && p.y < 5 && Math.abs(Math.abs(p.z) - 5.7) < .25 && p.y > roofOver(p.x) + .01) out.add(m.name) }) }
     expect([...out]).toEqual([])
   })
+  test("round the bathroom's door no two faces lie in one plane, and the floor reaches the wall", () => {
+    const rooms = places.arch.group.getObjectByName('home-rooms'), { bathroom, house } = HOME_LAYOUT, ray = new THREE.Raycaster()
+    places.arch.group.updateMatrixWorld(true)
+    // how far off what is seen from a point that way is, nearest first
+    const seen = (from, way) => { ray.set(new THREE.Vector3(...from), new THREE.Vector3(...way)); return ray.intersectObject(rooms, true).map(h => h.distance) }
+    const wall = bathroom.x1 - .07, bad = []
+    // up at the frame's top piece, all over its underside: nothing in it at the same height
+    for (let z = -2.68; z < -1.8; z += .083) for (const dx of [-.043, -.01, .037]) {
+      const [a, b = Infinity] = seen([wall + dx, house.floorY + 1.5, z], [0, 1, 0])
+      if (Math.abs(a - .6) > .012 || b - a < .005) bad.push(`top ${z.toFixed(2)}: ${a}, ${b}`)
+    }
+    // at the wall by the corner, from the living room: flat all the way out, nothing of the wall across it or its tiles
+    const flat = new Set()
+    for (let x = -1.6; x < -1.38; x += .0113) flat.add(seen([x, house.floorY + 1.4, -1], [0, 0, -1])[0].toFixed(3))
+    if (flat.size > 1) bad.push(`corner ${[...flat]}`)
+    // down along the wall's foot: boards, not the dark under them
+    for (let z = -2.9; z > -5.4; z -= .21) for (const x of [-1.33, -1.3, -1.27]) {
+      const d = seen([x, house.floorY + .3, z], [0, -1, 0])[0] ?? Infinity
+      if (d > .31) bad.push(`floor ${x},${z.toFixed(2)}: ${d}`)
+    }
+    expect(bad).toEqual([])
+  })
   test('grass grows on the lawn, not on the paths, in the beds or under the houses', () => {
     expect(lawnAt(-8, 0)).toBe(1)
     const { beds, garage, greenhouse } = HOME_LAYOUT

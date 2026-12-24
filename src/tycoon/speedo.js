@@ -1,0 +1,15 @@
+// What the words at the bottom right say of the car while driving (main.js, map.html #speed). Only for whoever sees the
+// car from outside: from inside it is all on the dashboard (assets/vehicles/cockpit.js). Nothing of the damage, which
+// shows on the car, nor of the turbo; whether the gears are changed by hand is in the gear's letter. No DOM (tests/speedo.test.js).
+
+// kmh: the speed, or null when nobody drives; box: the car's drivetrain (world/m5drive.js); inside: seen by its driver.
+// Returns { speed, gear, systems }, or null for nothing at all
+export function speedo(kmh, box, inside) {
+  if (kmh == null || !box || inside) return null
+  const gear = box.launch ? 'Startklar' : box.gear < 0 ? 'R' : (box.manual ? 'M' : 'D') + box.gear
+  return {
+    speed: String(Math.round(Math.abs(kmh))),
+    gear: box.manual ? `${gear} · ${Math.round(box.rpm / 100) * 100} varv/min` : gear,
+    systems: `${!box.manual && box.cruise > 0 ? `Farthållare ${box.cruise} · ` : ''}${box.spec === 'supra' ? 'VSC' : 'DSC'} ${box.dsc ? 'av' : 'på'}`,
+  }
+}

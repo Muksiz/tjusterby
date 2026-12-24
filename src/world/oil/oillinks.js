@@ -1,7 +1,7 @@
 // Sköldvik refinery from the inside: what ties it together. Skybridges between units that stand near one another, from
 // tank to tank and out to the pipe racks, pipes slung under them; the bundles of pipe that cross from each unit to its
 // rack; and the reactor pair with its regenerators, ducts and beds of silver pipe. No DOM, no three.js.
-import { BUNDS, TANKS, UNITS } from '../refineryplan.js'
+import { BUNDS, TANKS, UNITS, NASTE_CSS } from '../refineryplan.js'
 import { PAINT as C } from './oilkit.js'
 import { catwalk, stairTower, LEVELS, WALK } from './oilunits.js'
 import { S as K, X, Z, lift, onRoad } from './oilground.js'
@@ -111,7 +111,7 @@ export function duct(s, pts, r, p = C.worn2) {
     for (let d = r * 1.8; d < l - r * 1.5; d += 1.9) { const c = [...a]; c[k] += g * d; s.lathe(...c, [[r, -.09], [r + .09, -.09], [r + .09, .09], [r, .09]], C.iron, { axis: 'xyz'[k], seg: 18, sharp: true, fine: true }) }
   }
 }
-// w (x) by d (z) of low silver pipes on green posts, crossing over and under one another, with their valves
+// w (x) by d (z) of low silver pipes on blue posts, crossing over and under one another, with their valves
 export function pipeBed(s, w, d, r) {
   const W = w / 2, D = d / 2
   for (let x = -W; x <= W + .1; x += w / Math.max(1, Math.round(w / 3.4))) { for (const z of [-D, D]) s.bar(x, 0, z, x, 2.3, z, .16, C.beam); for (const y of [.62, 1.42, 2.22]) s.bar(x, y, -D, x, y, D, .12, C.beam) }
@@ -166,7 +166,7 @@ export function twins(s, r) {
   duct(s, [[12, 12.4, 21], [12, 16, 21], [20.4, 16, 21], [20.4, 1, 21], [20.4, 1, 6]], .9); s.post(20.4, 21, 1, 0, 16); s.wall(20.4, 13, 1.8, 15, 0, 1.9, { along: 'z' }); s.steam(12, 13.4, 21, 1.8, { rise: 2, size: 2.6 })
   s.at(-9, .1, 20.5, 0, () => pipeBed(s, 17, 3.4, r)); s.at(-9, .1, 27, 0, () => pipeBed(s, 24, 3, r)); s.at(-18.5, .1, -14, 1, () => pipeBed(s, 18, 3, r))
   for (const [x, z] of [[-21, 15], [21.5, -8], [-14, -24], [15, -27], [-21, 29]]) { s.bar(x, 0, z, x, 7, z, .12, C.steel); s.bar(x, 7, z, x + (x > 0 ? -1 : 1), 7.4, z, .09, C.steel); s.lamp(x + (x > 0 ? -1 : 1), 7.2, z, 'sodium', 2.4); s.post(x, z, .12, 0, 4) }
-  s.sign('KRACKER 2  ·  TVILLINGARNA', 0, 5.4, 30.6, 9, .9, 0, { bg: '#1f7a46', fg: '#ffffff', glow: .7, double: true }); for (const e of [-4, 4]) s.bar(e, 0, 30.5, e, 5.9, 30.5, .14, C.beam)
+  s.sign('KRACKER 2  ·  TVILLINGARNA', 0, 5.4, 30.6, 9, .9, 0, { bg: NASTE_CSS, fg: '#ffffff', glow: .7, double: true }); for (const e of [-4, 4]) s.bar(e, 0, 30.5, e, 5.9, 30.5, .14, C.beam)
   s.trim()
 }
 
