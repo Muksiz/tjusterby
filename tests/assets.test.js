@@ -6,6 +6,7 @@ import { crownGeos, LEAVES, TRUNK_H, TRUNK_R, BARK, trunkGeo, crownMat, wind } f
 import { rockGeo, ROCK } from '../src/assets/nature/rock.js'
 import { sailboat, HULLS } from '../src/assets/nature/sailboat.js'
 import { motorboat } from '../src/assets/nature/motorboat.js'
+import { deck, shell } from '../src/assets/nature/hull.js'
 import { gull } from '../src/assets/nature/gull.js'
 import { bodyGeo, bodyMats, roofGeo, chimneyGeo, HOUSE_KINDS } from '../src/assets/buildings/house.js'
 import { cathedral, BELL_TOWER_POS } from '../src/assets/buildings/cathedral.js'
@@ -56,6 +57,15 @@ describe('boat assets', () => {
     const m = boxOf(motorboat())
     expect(m.max.y).toBeLessThan(3)
     expect(m.max.x).toBeGreaterThan(-m.min.x)
+  })
+  test('a hull shaped from its lines faces outwards on both sides, its deck up and its bottom down', () => {
+    const at = (y, w) => [[-2, y, w], [0, y, w], [2, y, 0]], facing = (g, f) => {
+      const p = g.attributes.position, n = g.attributes.normal
+      for (let i = 0; i < p.count; i++) expect(f([p.getX(i), p.getY(i), p.getZ(i)], [n.getX(i), n.getY(i), n.getZ(i)])).toBeGreaterThan(0)
+    }
+    const [right, left, stern] = shell([at(0, 1), at(1, 1.2)], [0xffffff])
+    facing(right, (_, n) => n[2]); facing(left, (_, n) => -n[2]); facing(stern, (_, n) => -n[0])
+    facing(deck(at(1, 1), 0xffffff), (_, n) => n[1]); facing(deck(at(0, 1), 0xffffff, { under: true }), (_, n) => -n[1])
   })
   test('the decks taper towards the bow and the curved sails share one mesh', () => {
     const yacht = sailboat(HULLS[0]), cruiser = motorboat()

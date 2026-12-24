@@ -3,8 +3,9 @@
 // jetty. Each is a hollow box (hull) with its front to its own +z. No DOM, no three.js.
 import { BUILDINGS } from '../refineryplan.js'
 import { HOUSES, S as SCALE, X, Z } from './oilground.js'
-import { Buf, PAINT as C, once, paint } from './oilkit.js'
+import { Buf, PAINT as C, paint } from './oilkit.js'
 import { buildVan, buildWheel } from '../../assets/oil/van.js'
+import { fireEngine, letterEngine } from '../../assets/oil/fireengine.js'
 import { CLOTH, I, LED, bins, board, cabinet, chair, clock, coats, coffee, exit, extinguisher, floorLamp, hang, hose, lampOn, lockers, lowTable, monitor, mug, panelLamp, pantry, part, pot, rug, shelf, sofa, table, typing } from './oilrooms.js'
 
 const TAU = Math.PI * 2, near = { fine: true }
@@ -139,23 +140,11 @@ function workshop(s, q, rnd) {
   s.person(-8, y, -2.6, Math.PI, 'work'); s.person(9.4, y, 3.6, 0, 'work'); s.spot('lift', -5.4, y, 1.4, 'Titta', 1.7)
 }
 
-// the fire engine: 8.4 m long, its nose to +z
-const ENGINE = once(s => {
-  const R = { ...I.red, gloss: 220 }, y = .42
-  s.rbox(0, y, 2.9, 2.44, 2.1, 2.3, .16, R, { n: 3 }); s.rbox(0, y + 2.08, 2.75, 2.3, .22, 1.9, .08, I.white, { n: 1 }); s.rbox(0, y - .02, -.9, 2.46, 2.45, 5.3, .06, R, { n: 1 }); s.rbox(0, y - .1, 0, 2.2, .2, 8, .03, I.black, { n: 1 })
-  s.rbox(0, y + .98, 4.04, 2.1, .85, .05, .06, I.black, { n: 1 }); for (const e of [-1, 1]) { s.rbox(e * 1.215, y + .98, 3.2, .04, .8, 1, .05, I.black, { n: 1 }); s.rbox(e * 1.23, y + .68, 3.6, .03, .05, .2, .01, I.chrome, { n: 1 }); s.box(e * 1.225, y + .5, 2.9, .02, .16, 2.2, I.yellow); s.box(e * 1.235, y + .16, -.9, .02, .16, 5.2, I.yellow); s.rbox(e * 1.42, y + 1.05, 4.05, .2, .42, .1, .03, I.black, { n: 1 }); s.bar(e * 1.2, y + 1.5, 4, e * 1.42, y + 1.42, 4.05, .03, I.black)
-    for (let k = 0; k < 3; k++) { const z = -2.7 + k * 1.72; s.box(e * 1.235, y + .45, z, .02, 1.75, 1.56, I.steel); for (let v = .55; v < 2.15; v += .1) s.box(e * 1.248, y + v, z, .008, .012, 1.54, I.dark, near); s.box(e * 1.26, y + .5, z, .03, .04, .5, I.black) } s.lathe(e * .82, y + .35, 4.05, [[.15, 0], [.16, .03], [.13, .04], [0, .02]], I.lamp, { axis: 'z', seg: 18 }); s.rbox(e * .82, y + 2.27, 2.9, .5, .16, .3, .05, { ...LED[3], r: 40, g: 110, b: 255 }, { n: 1 }); s.box(e * 1, y + .4, -3.56, .22, .5, .02, LED[0])
-    for (const z of [2.75, -1.7]) { s.lathe(e * 1.02, .52, z, [[.26, -.17], [.48, -.17], [.52, -.12], [.52, .12], [.48, .17], [.3, .17], [.27, .08], [0, .1]], I.black, { axis: 'x', seg: 26 }); s.lathe(e * 1.2, .52, z, e > 0 ? [[.28, 0], [.12, .02], [.1, .06], [0, .07]] : [[0, -.07], [.1, -.06], [.12, -.02], [.28, 0]], I.chrome, { axis: 'x', seg: 20 }) } }
-  s.rbox(0, y + .12, 4.08, 2.3, .4, .1, .04, I.white, { n: 1 }); s.box(0, y + .55, 4.06, 1.3, .3, .02, I.black); s.sign('BRANDKÅR', 0, y + 1.98, 4.09, 1.3, .22, 0, { bg: null, fg: '#ffffff', glow: .5, room: 1 })
-  // on its roof: the ladder, the monitor
-  for (const e of [-.3, .3]) { s.bar(e - .3, y + 2.62, -3.6, e - .3, y + 2.62, 1.6, .05, I.chrome, { h: .09 }) } for (let k = 0; k < 17; k++) s.bar(-.6, y + 2.62, -3.5 + k * .31, 0, y + 2.62, -3.5 + k * .31, .03, I.chrome); s.lathe(.7, y + 2.42, .6, [[.2, 0], [.12, .1], [.12, .4], [0, .42]], I.red, { seg: 14 }); s.bar(.7, y + 2.85, .5, .7, y + 3.05, 1.6, .13, I.red); s.lathe(.7, y + 2.5, -2, [[0, -.9], [.24, -.9], [.24, .9], [0, .9]], I.sand, { axis: 'z', seg: 16 })
-  s.rbox(0, y + .4, -3.58, 1.5, 1.7, .04, .02, I.steel, { n: 1 }); for (let k = 0; k < 4; k++) s.lathe(-.5 + k * .33, y + .3, -3.6, [[0, -.12], [.07, -.12], [.09, -.05], [.09, 0]], [I.brass, I.chrome][k % 2], { axis: 'z', seg: 14 }); s.soft(0, 0, .2, 3.1, 8.9, { k: .6, r: .6 }); s.wall(0, .2, 2.6, 8.2, 0, 3.2)
-})
 function fire(s, q, rnd) {
   const { w, d } = q, W = w / 2, D = d / 2, y = .15, wall = paint(WALLS.fire, .15)
   s.box(W - 3.4, 0, -D + 3.4, 5.6, 21, 5.6, wall); s.wall(W - 3.4, -D + 3.4, 5.6, 5.6, 0, 21); s.box(W - 3.4, 21, -D + 3.4, 6, .8, 6, C.red); s.lamp(W - 3.4, 22.6, -D + 3.4, 'red', 1.2); s.box(W - 3.4, y, -D + 3.4, 5.66, 8.9, 5.66, I.sand); s.sign('SLANGTORN', W - 3.4, y + 3, -D + 6.26, 2.2, .4, 0, TAG); s.rbox(W - 3.4, y, -D + 6.23, 1, 2.2, .06, .01, I.red, { n: 1 })
   // two engines at their gates, a smaller one's empty place with a football goal in it
-  for (const x of [-11.2, -3]) { s.stamp(ENGINE(), x, y, 1.6, 0); for (const e of [-1.9, 1.9]) s.box(x + e, y + .009, 1.6, .1, .004, 10, I.yellow) } for (const e of [-1.9, 1.9]) s.box(5.4 + e, y + .009, 1.6, .1, .004, 10, I.yellow); s.spot('fireengine', -7.1, y, 3.4, 'Klappa', 1.8)
+  for (const [x, no] of [[-11.2, 'SK 13'], [-3, 'SK 11']]) { s.stamp(fireEngine(), x, y, 1.6, 0); letterEngine(s, x, y, 1.6, no); for (const e of [-1.9, 1.9]) s.box(x + e, y + .009, 1.6, .1, .004, 10, I.yellow) } for (const e of [-1.9, 1.9]) s.box(5.4 + e, y + .009, 1.6, .1, .004, 10, I.yellow); s.spot('fireengine', -7.1, y, 3.4, 'Klappa', 1.8)
   for (const [a, b] of [[4, -3.2], [6.8, -3.2]]) s.lathe(a, y, b, [[.04, 0], [.04, 1.9]], I.white, { seg: 10 }); s.bar(4, y + 1.9, -3.2, 6.8, y + 1.9, -3.2, .08, I.white); for (let k = 0; k <= 12; k++) s.bar(4 + k * 2.8 / 12, y, -4, 4 + k * 2.8 / 12, y + 1.9, -3.2, .01, I.paper, near); for (let k = 0; k < 9; k++) s.bar(4, y + k * .21, -4 + k * .088, 6.8, y + k * .21, -4 + k * .088, .01, I.paper, near); s.lathe(5.7, y + .11, -.4, [[0, -.11], [.078, -.078], [.11, 0], [.078, .078], [0, .11]], I.white, { seg: 14 }); s.line(4, -3.6, 6.8, -3.6, y, y + 1.9)
   // turnout gear on its rail: trousers in their boots, coats, helmets; hoses rolled up
   s.at(-7.6, y, -D + .75, 0, () => { s.rbox(0, 1.95, 0, 14, .05, .5, .01, I.birch, { n: 1 }); for (let k = 0; k < 14; k++) { const u = -6.5 + k; if (k === 9) continue; s.rbox(u, .85, 0, .5, .95, .22, .09, I.navy, { puff: .02 }); for (const v of [.98, 1.35]) s.rbox(u, v, 0, .52, .05, .24, .02, I.yellow, { n: 1 }); s.lathe(u, 2, 0, [[.19, 0], [.17, .02], [.14, .14], [.06, .2], [0, .21]], [I.yellow, I.red, I.white][k % 5 ? 0 : k % 3], { seg: 16 }); for (const e of [-.11, .11]) { s.rbox(u + e, 0, .32, .13, .3, .15, .04, I.black, { n: 1 }); s.rbox(u + e, 0, .4, .13, .12, .32, .05, I.black, { n: 1 }); s.rbox(u + e, .26, .32, .17, .22, .19, .06, I.navy, { n: 1, puff: .01 }) } s.box(u, 1.86, .26, .4, .08, .01, I.paper, near); s.box(u + .5, 0, 0, .03, 1.95, .5, I.birch) } s.wall(0, 0, 14, .6, 0, 2.2); s.soft(0, 0, .15, 14.4, 1.3, { k: .5, r: .3 }) })

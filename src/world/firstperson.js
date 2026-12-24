@@ -122,7 +122,7 @@ export function createFirstPerson(o) {
     if (!env || envRoads !== roads || env.roadsN !== roads.length) {
       env = {
         solids: solidGrid(o.solids()),
-        surface: createSurface({ ground: o.ground, roads, segments: o.segments() }),
+        surface: createSurface({ ground: o.ground, roads, segments: o.segments(), shapes: o.shapes?.() }),
         water: o.water,
         level: o.level ?? NO_WATER,
         bounds: o.bounds,

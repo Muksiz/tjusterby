@@ -210,7 +210,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
     }
   }
   const deck = bags(60, 9, 71, 2.6)
-  deck.scale.set(1.6, 1, .9); deck.position.set(0, 1.2, 0)
+  deck.scale.set(1.5, 1, .58); deck.position.set(3.4, 2, 0) // (on the hatches)
   deck.visible = false
   boat.add(deck)
   // the data centre on the plant's power (p_karn), and its burnt shell after Albert
@@ -364,6 +364,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
       // what the player owns here, Lovisa's anger, and Albert
       const lv = G.lovisa || {}
       dump.visible = deck.visible = !!lv.sophamn
+      boat.userData.timber.visible = !lv.sophamn
       dcObj.visible = !!lv.karn && !lv.albert; dcBurnt.visible = !!lv.albert
       vehicles.sopbil.set(lv.albert ? 0 : lv.sopbil || 0)
       if (vehicles.all.length > had) snowifyScene(scene)
