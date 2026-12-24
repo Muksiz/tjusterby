@@ -73,7 +73,7 @@ h1,h2,p{margin:0}
 .lockedt{display:none;font:400 22px/1.45 "Alfa Slab One",Georgia,serif;color:var(--strong)}
 /* before the story's first level is finished (main.js LOCKED): the ledger is only its top row, saying so */
 .game.locked .panel{bottom:auto;overflow:hidden;padding-bottom:16px}
-.game.locked .panel>:not(.bank,#devsec),.game.locked .bank>:not(.head),.game.locked :is(.money,.rate){display:none!important}
+.game.locked .panel>:not(.bank),.game.locked .bank>:not(.head),.game.locked :is(.money,.rate){display:none!important}
 .game.locked .lockedt{display:block}
 .link{background:none;border:0;padding:6px 0;font-size:13px;color:var(--mut);text-decoration:underline;text-underline-offset:3px}
 .bank{position:sticky;top:0;z-index:2;background:linear-gradient(var(--ctl-a),var(--ctl-b));border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--ctl-rim),0 4px 14px rgb(0 0 0 / .1);border-radius:18px;padding:14px 16px;transition:padding .18s ease,background .18s ease,box-shadow .18s ease}
@@ -528,7 +528,7 @@ body:not(.dbgmode) .dbgonly,body.dbgmode #shopsec,body.dbgmode #projsec{display:
 .gods .gnote{font-size:13px;color:var(--mut)}
 
 
-/* the debug log's dialog, and developer mode's section in the panel */
+/* the debug log's dialog */
 .sheet{width:min(460px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;padding:0;border-radius:24px;color:var(--text)}
 .sheet[open]{animation:appear .25s ease-out}
 .sheet::backdrop{background:rgba(4,20,14,.35)}
@@ -538,19 +538,8 @@ body:not(.dbgmode) .dbgonly,body.dbgmode #shopsec,body.dbgmode #projsec{display:
 .sheet .x{width:36px;height:36px;border-radius:11px;border:1px solid var(--edge);background:linear-gradient(var(--ctl-a),var(--ctl-b));box-shadow:inset 0 1px 0 var(--ctl-rim);display:grid;place-items:center;padding:0}
 .sheet .x svg{width:18px;height:18px}
 .sheet .x:hover{background:rgb(var(--hi) / .12)}
-#devsec fieldset{border:0;margin:0;padding:0}
-#devsec legend{float:left;width:100%;font-weight:600;font-size:14px;line-height:1.2;color:var(--mut);padding:0;margin-bottom:10px}
-#devsec legend+*{clear:both}
-#devsec fieldset+*{margin-top:14px}
 .snote{font-size:13px;color:var(--mut);margin-top:10px;line-height:1.4}
 .snote:empty{display:none}
-.segs{display:grid;grid-template-columns:repeat(var(--n, 3),1fr);border:1px solid var(--edge);border-radius:14px;padding:3px;gap:3px;background:rgb(var(--hi) / .05);box-shadow:inset 0 1px 2px rgb(0 0 0 / .12)}
-.segs.two{--n:2}
-.segs label{position:relative;display:grid;place-items:center;min-height:38px;border-radius:9px;font-size:14px;font-weight:600;cursor:pointer;color:var(--mut)}
-.segs label:hover{color:var(--text)}
-.segs input{position:absolute;opacity:0;pointer-events:none}
-.segs label:has(input:checked){background:var(--acc-glass);color:var(--acc-ink);box-shadow:var(--acc-rim)}
-.segs label:has(input:focus-visible){outline:3px solid var(--focus);outline-offset:1px}
 .sbtn{width:100%;min-height:44px;margin-top:10px;font-size:15px;font-weight:600;background:linear-gradient(var(--ctl-a),var(--ctl-b));border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--ctl-rim);border-radius:14px}
 .sbtn.plain:hover{background:rgb(var(--hi) / .13)}
 /* Lovisa: the town's own anger, and the complaint's quote */
@@ -619,7 +608,6 @@ body.jedpage .mapbox{left:min(440px,46vw)}
   body.jedpage .jenav select{padding:9px;font-size:14px}
   body.jedpage .jed input[type=range]{min-height:28px}
 }
-.toolbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .jemode button[aria-pressed=true],#meadd[aria-pressed=true]{background:var(--acc-hi);outline:2px solid currentColor}
 .jemode button:disabled,.jed button:disabled{opacity:.5;cursor:default}
 

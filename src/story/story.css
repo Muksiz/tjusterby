@@ -193,6 +193,7 @@ body:has(#pause[open])>:is(.hud,.fps){visibility:hidden}
 #pause [data-panel=pauseMap]{--accent:var(--map)}
 #pause [data-panel=journal]{--accent:var(--diary)}
 #pause [data-panel=options]{--accent:var(--opts)}
+#pause [data-panel=devtools]{--accent:var(--fps)}
 #pause nav{display:grid;gap:6px}
 #pause .above{margin-top:auto}
 #pause .above:is(:hover,:focus-visible){background:color-mix(in srgb,var(--map) 32%,var(--base))}
@@ -209,18 +210,18 @@ body:has(#pause[open])>:is(.hud,.fps){visibility:hidden}
 #journal h2{font-size:clamp(21px,2vw,26px);font-weight:500;line-height:1.3;text-wrap:balance;margin-bottom:14px}
 #journal li{font-size:17px;padding:5px 0 5px 18px;color:var(--soft)}
 #journal s{color:color-mix(in srgb,var(--text) 50%,transparent);text-decoration:line-through 2px var(--done)}
-#pause #options{container-type:inline-size;display:grid;grid-template-columns:minmax(0,480px);justify-content:center;align-content:safe center;gap:clamp(26px,4.4vh,44px);padding:clamp(22px,4vh,44px) clamp(22px,4vw,48px)}
-#options h3{display:flex;align-items:center;gap:11px;font-size:20px;font-weight:500;line-height:1.3;color:var(--grafik);margin:0 0 16px}
+#pause .settings{container-type:inline-size;display:grid;grid-template-columns:minmax(0,480px);justify-content:center;align-content:safe center;gap:clamp(26px,4.4vh,44px);padding:clamp(22px,4vh,44px) clamp(22px,4vw,48px)}
+.settings h3{display:flex;align-items:center;gap:11px;font-size:20px;font-weight:500;line-height:1.3;color:var(--grafik);margin:0 0 16px}
 #options .sound h3{color:var(--sound)}
 #options .play h3{color:var(--diary)}
-#options fieldset{margin:0;padding:0;min-width:0;border:0;display:grid;grid-template-columns:37% 1fr;align-items:center}
-#options fieldset+fieldset{margin-top:14px}
+.settings fieldset{margin:0;padding:0;min-width:0;border:0;display:grid;grid-template-columns:37% 1fr;align-items:center}
+.settings fieldset+fieldset{margin-top:14px}
 /* (a colour of its own for each thing to set) */
 #options .fpsrow{--choice:var(--fps)}
 #options .engine{--choice:var(--engine)}
 #options .camera{--choice:var(--quality)}
 #options .dev{--choice:var(--fps)}
-#options legend{float:left;padding:0}
+.settings legend{float:left;padding:0}
 .choices{display:flex;gap:3px;--selected:var(--choice,var(--quality))}
 .choices label{flex:1;position:relative;cursor:pointer}
 .choices input{position:absolute;opacity:0}
@@ -250,6 +251,14 @@ body:has(#pause[open])>:is(.hud,.fps){visibility:hidden}
 #noGpu{position:absolute;left:37%;right:0;top:100%;margin:9px 0 0;font-size:12.5px;line-height:1.2;color:var(--sub)}
 .graphics:has(#noGpu:not([hidden])){padding-bottom:14px}
 #reloadStory:hover{background:color-mix(in srgb,var(--grafik) 25%,transparent)}
+#devtools h3{color:var(--fps)}
+#devtools{--choice:var(--fps)}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:3px}
+.tiles button{padding:10px 14px;text-align:left;font-size:15px;color:var(--text);background:color-mix(in srgb,var(--wash) 8%,transparent);border-radius:2px}
+.tiles button:hover{background:color-mix(in srgb,var(--fps) 32%,var(--base))}
+.tiles button:disabled{opacity:.45;background:none;cursor:default}
+#toolError{margin-top:10px;font-size:14px;color:var(--warn)}
+#toolError:empty{display:none}
 .reset button{padding:9px 14px;background:color-mix(in srgb,var(--wash) 8%,transparent);border-radius:2px;font-size:15px}
 
 #resetStory{color:var(--sub);display:inline-flex;align-items:center;gap:9px}
@@ -260,7 +269,7 @@ body:has(#pause[open])>:is(.hud,.fps){visibility:hidden}
 #eraseStory{margin-left:8px;color:var(--warn);background:color-mix(in srgb,var(--danger) 12%,transparent)}
 #settingsError:empty{display:none}
 @container (max-width:380px){
-  #options fieldset{grid-template-columns:1fr;gap:6px}
+  .settings fieldset{grid-template-columns:1fr;gap:6px}
   #noGpu{left:0}
   .volume{grid-template-columns:auto 1fr auto;gap:14px}
 }
@@ -276,7 +285,7 @@ body:has(#pause[open])>:is(.hud,.fps){visibility:hidden}
   #pause[open]::backdrop{animation:dimIn .24s ease}
   /* the panels only fade in, the settings one group just after the other; the volume comes bar by bar */
   #pauseMap .mapbox,#journal{animation:dimIn .22s ease-out}
-  #options>div{animation:dimIn .26s ease-out backwards}
+  .settings>div{animation:dimIn .26s ease-out backwards}
   #options>.sound{animation-delay:.05s}
   #options>.play{animation-delay:.1s}
   #options>.reset{animation-delay:.15s}

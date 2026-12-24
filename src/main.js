@@ -1167,8 +1167,8 @@ setInterval(() => {
 }, 100)
 
 // ---------- debug mode ----------
-// Felsökningsläge (src/debug.js): only in developer mode, whose own section in the panel (#devsec) has its switch, the
-// stress test and the tools' pages; saved in prefs.debug. The collision boxes on the map and a
+// Felsökningsläge (src/debug.js): only in developer mode, whose tools in the pause menu (story/devtools.js) have its
+// switch and the stress test; saved in prefs.debug. The collision boxes on the map and a
 // readout in the corner (#dbg), refreshed twice a second while it is on
 // (the readout folds away with its header's button, #dbgfold; prefs.debugFold keeps that)
 let dbgTimer = 0
@@ -1278,10 +1278,7 @@ $('#dbgjed').addEventListener('click', () => jed.open())
 const mck = mapCheck({ $, world: () => world })
 // (the tools are pages of their own, never in the game's frame)
 const toolPage = url => { top.location.href = url }
-$('#setmcheck').addEventListener('click', () => toolPage('index.html?dev&karta'))
-const junctionPage = () => toolPage('index.html?dev&korsningar')
-$('#dbgjpage').addEventListener('click', junctionPage)
-$('#setjpage').addEventListener('click', junctionPage)
+$('#dbgjpage').addEventListener('click', () => toolPage('./?dev&korsningar'))
 // the asset editor: on the dev server /editor.html; in the preview its own build (bun run build:editor) under editor/,
 // where a build without it says so
 // (say: where to tell that this build has none)
@@ -1291,16 +1288,6 @@ async function assetEditor(say) {
   say.textContent = 'Modellredigeraren finns inte i den här versionen'
 }
 $('#dbgasset').addEventListener('click', () => assetEditor($('#dbgsel')))
-$('#setasset').addEventListener('click', () => assetEditor($('#toolnote')))
-$('#devsec').hidden = !DEV
-$('#devsec').querySelector(`input[name=debug][value="${prefs.debug ? 'on' : 'off'}"]`).checked = true
-$('#devsec').querySelector(`input[name=stress][value="${stressOf(prefs)}"]`).checked = true
-$('#devsec').addEventListener('change', e => {
-  const { name, value } = e.target
-  if (name === 'debug') prefs.debug = value === 'on'
-  if (name === 'stress') prefs.debugStress = +value
-  savePrefs(); setDebug()
-})
 
 // ---------- the good ending ----------
 function win() {
@@ -1633,10 +1620,11 @@ if (OUT) {
     if (e.key !== PREFS || !e.newValue) return
     const next = JSON.parse(e.newValue)
     // (all of it taken over, so the frame never writes an older choice back)
-    const { quality: q, autoFollow } = prefs
+    const { quality: q, autoFollow, debug, debugStress } = prefs
     Object.assign(prefs, next)
     if (prefs.quality !== q) world?.setQuality(prefs.quality)
     if (prefs.autoFollow !== autoFollow) world?.setAutoFollow(prefs.autoFollow)
+    if (prefs.debug !== debug || prefs.debugStress !== debugStress) setDebug()
     if (!paused) setVols()
   })
   addEventListener('message', e => {
@@ -1644,6 +1632,8 @@ if (OUT) {
     if (e.data?.story === 'escup') { world?.storyEscUp(); return }
     // (chosen in the pause menu: the map from above, and back down from there)
     if (e.data?.story === 'above') { world?.leaveWalk(); return }
+    // (the road tools, from developer mode's menu)
+    if (e.data?.story === 'roads') { openRoads(); return }
     if (e.data?.story === 'back') { outing?.back(); return }
     if (!['pause', 'wake'].includes(e.data?.story)) return
     const on = e.data.story === 'pause'
