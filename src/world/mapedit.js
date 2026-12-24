@@ -23,6 +23,7 @@
 //            its ramps' lanes with it;
 //          { op: 'remove', at }: the road through `at` taken away as the player's bulldozer does it (roadgraph.js bulldoze),
 //            and gone from the vehicles' network too: done by lateRoads;
+//          { op: 'fork', at }: the junction where a road ends in two ramps: each goes on from its own half of the road
 //          { op: 'build', type, at, to, via?, on?, under? (beneath a bridge it crosses, not over it), over? (over every road it crosses, no junctions) }: a new road of a type (roadgraph.js TYPES) from `at` through the points via to
 //            `to`, joined to the roads it starts, ends or crosses at as the player's road tool does it (buildRoad), and with handles
 //            put on it at via (pts: true): by lateRoads too, and so is every other edit made with the mouse (late: true), on the network as it was drawn;
@@ -52,7 +53,7 @@
 // A motorway is never changed here, and a ramp only past its lane beside the motorway (freeOf).
 import EDITS from './mapedits.json'
 import { moveNode } from './junctiontune.js'
-import { TYPES, bulldoze, splitSeg, rampMerge, motorwayAt, nearestOn, segsAt, snapAt, buildRoad, curveThrough, LAY_STEP, RoadError, lenOf } from './roadgraph.js'
+import { TYPES, bulldoze, fromNode, splitSeg, rampMerge, motorwayAt, nearestOn, segsAt, snapAt, buildRoad, curveThrough, LAY_STEP, RoadError, lenOf } from './roadgraph.js'
 import { KIND, KINDS } from './lanes.js'
 import { spaced } from './rail.js'
 
@@ -291,6 +292,27 @@ function buildJoined(N, e, env) {
   return buildRoad(N, e.type, snapAt(N, e.at), snapAt(N, e.to), e.via ?? null, env1)
 }
 
+// The road that ends at the junction at `at`, where two ramps begin, split in two there (the 'fork' edit): each ramp starts
+// beside the road's middle, in its own lane, the way the road runs, and comes over to its own line within FORK. The
+// ramps' own first points lie beside the node then (roadgeom.js nodeShape draws nothing between them)
+const FORK = 16, FORK_OUT = 1.65
+function fork(N, at) {
+  const nd = nodeNear(N, at, 2), segs = nd ? segsAt(N, nd.id) : [], ramps = segs.filter(s => s.type === 'ramp'), road = segs.find(s => s.type !== 'ramp')
+  if (segs.length !== 3 || ramps.length !== 2) return null
+  const R = fromNode(road, nd.id), q = pointAlongLine(R, 4), l = gap([nd.x, nd.z], q) || 1, d = [(nd.x - q[0]) / l, (nd.z - q[1]) / l], n = [-d[1], d[0]]
+  const out = s => { const p = pointAlongLine(fromNode(s, nd.id), FORK); return (p[0] - nd.x) * n[0] + (p[1] - nd.z) * n[1] }
+  ramps.sort((a, b) => out(a) - out(b)).forEach((s, i) => {
+    const P = fromNode(s, nd.id), side = i ? FORK_OUT : -FORK_OUT, k = P.findIndex((p, j) => lenTo(P, j) > FORK)
+    const start = [nd.x + n[0] * side, nd.z + n[1] * side, nd.y], on = [start[0] + d[0] * 3, start[1] + d[1] * 3, pointAlongLine(P, 3)[2]]
+    const line = [...curveThrough([start, on, P[k].slice(0, 3)], [start[0] - d[0], start[1] - d[1], nd.y], P[k + 1].slice(0, 3)), ...P.slice(k + 1)]
+    s.pts = s.a === nd.id ? line : line.reverse()
+  })
+  nd.fork = true
+  return { changed: segs.map(s => s.id), nodes: [nd.id] }
+}
+const lenTo = (P, j) => { let s = 0; for (let i = 1; i <= j; i++) s += gap(P[i], P[i - 1]); return s }
+const pointAlongLine = (P, s) => { let at = 0; for (let i = 1; i < P.length; i++) { const l = gap(P[i], P[i - 1]); if (at + l >= s) { const t = (s - at) / l; return P[i].slice(0, 3).map((v, c) => P[i - 1][c] + (v - P[i - 1][c]) * t) } at += l } return P[P.length - 1] }
+
 // one road edit on network N: what it changed ({ changed: [segment ids], nodes: [node ids] }), or null if it found
 // nothing where it was made (env: what a new road is planned in, roadgraph.js planRoad)
 export function applyRoadEdit(N, e, env = {}) {
@@ -305,6 +327,7 @@ export function applyRoadEdit(N, e, env = {}) {
       return { ...c, changed: c.changed ?? [] }
     } catch (err) { if (err instanceof RoadError) return null; throw err }
   }
+  if (e.op === 'fork') return fork(N, e.at)
   if (e.op === 'corner') {
     const nd = nodeNear(N, e.at)
     if (!nd || !Number.isInteger(e.i) || !(e.f > 0)) return null

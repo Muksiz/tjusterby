@@ -115,6 +115,11 @@ export function nodeShape(N, nid) {
     for (const o of list) out.rows[o.seg.id] = rowAt(o.seg, nid, 0)
     return out
   }
+  // (a road that ends in two ramps, each carrying straight on from its own half: mapedit.js fork. Nothing between them)
+  if (nd.fork) {
+    for (const o of list) out.rows[o.seg.id] = rowAt(o.seg, nid, 0)
+    return out
+  }
   // the road through: the two of the same width nearest in line (a bend of up to 52°, 63° when they are alone)
   let thru = null
   for (let i = 0; i < k; i++) for (let j = i + 1; j < k; j++) {
