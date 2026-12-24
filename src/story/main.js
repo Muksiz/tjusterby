@@ -35,6 +35,7 @@ import { createSwimHud } from './swimhud.js'
 import { GAMES } from './swimgames.js'
 import { createPause } from './pause.js'
 import { createLeave } from './leave.js'
+import { createCarBox } from './carbox.js'
 import { createLevelMap } from './levelmap.js'
 import { visit } from './mapsheet.js'
 import { REGIONS } from './regions.js'
@@ -87,7 +88,8 @@ function book(on = $('#book').hidden) { const list = on ? bookOf(S.missions.nast
 function closeNote() { if (!$('#paper').hidden) { $('#paper').hidden = true; const f = onClosed; onClosed = null; f?.(); return true } if (!$('#book').hidden) { book(false); return true } if ($('#note').hidden) return false; timers.cancel(noteFor); $('#note').hidden = true; for (const l of queued.splice(0)) line(l); return true }
 const queued = []
 // (out on the map the frame says it, with the way there and how far: outing.js)
-let out = null, film = false, walking = false
+// (atWheel: the car driven out there, or null)
+let out = null, film = false, walking = false, atWheel = null
 const goal = () => {
   const ute = switcher.id === 'ute', g = ute ? film || !walking ? '' : out?.goal : switcher.id === 'raffinaderi' && !nasteWorld?.cult.dark && !nasteWorld?.cult.kneeling ? naste?.goal : switcher.id === 'simmaren' ? swim?.goal : ''
   text($('#goalt'), g ?? ''); $('#goal').hidden = !g
@@ -138,7 +140,7 @@ const switcher = createPlaceSwitch(PLACES, {
     atlas = PLACES[id].map ? await PLACES[id].map() : null
     const common = { el, keys, lock, renderer, quality, reduce, winter: false, progress: t => text($('#veilt'), t), onState: hud, onLine: aside, onSound: (...a) => sfx(...a) }
     if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: artNow(), onCatalog: openCatalog, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown }, bag: S.missions.naste.done ? { onTake: takeBag } : null, wardrobe: { robe: S.missions.naste.end === 'kna', onOpen() { if (this.robe) line(['Du', 'Den där är inte min. Den passar precis.'], 7) } }, cars: { supra: carHome(S, 'supra') }, onRecall: kind => { const away = recall(S, kind); save(); return away }, onDrive: driveOff, wake: waking, start: starting ? 'hammock' : null, onExit: askLeave })
-    if (id === 'ute') { film = walking = false; out = null; await pc.turnOff(); save(); return make({ box: $('#view'), S, at: outAt, drive: driving, dev: DEV, progress: p => text($('#veilt'), `${PLACES.ute.entering} ${Math.round(p * 100)} %`), tell: heardOutside }) }
+    if (id === 'ute') { film = walking = false; out = atWheel = null; await pc.turnOff(); save(); return make({ box: $('#view'), S, at: outAt, drive: driving, dev: DEV, progress: p => text($('#veilt'), `${PLACES.ute.entering} ${Math.round(p * 100)} %`), tell: heardOutside }) }
     if (id === 'emsalo') return make({ ...common, skyMaps: skyMaps(), onExit: goHome })
     if (id === 'datacenter') return make({ ...common, onExit: goHome, onNote: note })
     if (id === 'simmaren') return make({ ...common, skyMaps: skyMaps(), mission: await buildSwim(), onExit: leaveSwim })
@@ -254,7 +256,7 @@ const filming = () => intro.on || nightfall.on
 // what the frame out there tells (outside.js)
 function heardOutside(m) {
   // The initial walk state can arrive while the frame is still loading.
-  if (m.walking !== undefined) walking = m.walking
+  if (m.walking !== undefined) { walking = m.walking; atWheel = m.car }
   if (switcher.id !== 'ute') return
   if (m.pause) { outYou = m.you ?? null; return m.freed ? mouseFreed(openPause) : openPause() }
   if (m.fps !== undefined) return text(fpsBox, `${m.fps} fps`)
@@ -351,6 +353,7 @@ setInterval(() => {
   const now = performance.now(), dt = Math.min(1, (now - tick) / 1000); tick = now
   const p = switcher.place
   if (focus.away) freeze()
+  else if (atWheel && !S.carTold) tellCar()
   if (!p || still() || filming()) return
   timers.step(dt * 1000)
   if (switcher.id === 'home' && !document.hidden) {
@@ -382,8 +385,8 @@ function showMap(box) {
 
 // ---------- the pause menu ----------
 const pause = $('#pause')
-// the pause menu or the question at the edge of the garden is up; the game stands still, behind one of them or because the player is away
-const menuUp = () => pause.open || leave.open, still = () => menuUp() || frozen
+// the pause menu, the question at the edge of the garden or the car's keys are up; the game stands still, behind one of them or because the player is away
+const menuUp = () => pause.open || leave.open || carBox.open, still = () => menuUp() || frozen
 let frozenEffects = [], resizePending = false, pausedAt = -1e9
 // Esc held since (0: not): the frame out on the map must not take the mouse before it is up, and never saw it go down
 let escAt = 0
@@ -428,6 +431,15 @@ function askLeave() {
   lock.want(false)
   hold()
   leave.ask()
+}
+// The first time at the wheel out on the map: what the car's keys do, once there is nothing in the way of it
+// (?nobudget: not in scripts and measurements)
+const carBox = createCarBox($('#carbox'), { closed: goOn })
+function tellCar() {
+  if (HELD || switcher.id !== 'ute' || busy || film || still() || filming() || veil.classList.contains('on')) return
+  S.carTold = true; save()
+  hold()
+  carBox.show(atWheel)
 }
 // The player looks at another window or tab (focus.js): everything stands still under a blur until they are back. What is
 // being loaded goes on, and is frozen once it is there (the timer above asks again); the pause menu stands still already.

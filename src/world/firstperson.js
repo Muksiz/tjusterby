@@ -83,7 +83,8 @@ export function createFirstPerson(o) {
   const out = []
   const models = { m5: null, supra: null }, interiors = { m5: null, supra: null }
   let env = null, envRoads = null, me = null, car = null, carModel = null, chase = null, crashCam = null, debris = null, skids = null, tracks = null, lookAt = new THREE.Vector3()
-  let reflection = null, interior = null, inside = false, timeScale = 1, shake = 0, smokeAcc = 0, snowAcc = 0, wetAcc = 0, lastHitSfx = -1e9
+  // (inside: the driver's own view, which is where one starts; seat: it was so before the crash, and is again after it)
+  let reflection = null, interior = null, inside = false, seat = false, timeScale = 1, shake = 0, smokeAcc = 0, snowAcc = 0, wetAcc = 0, lastHitSfx = -1e9
   const box = () => ({ x: 0, y: 0, z: 0, hx: 1, hz: 0, half: 2.3, hw: .95, vx: 0, vz: 0, mass: 1.5, kind: 'car', ref: null }), boxes = { m5: box(), supra: box() }
   const crashInput = { f: 0, s: 0, handbrake: false }
   // the camera's move from where it was (a dive, a swap or the rise): from pos and quat over dur s
@@ -317,7 +318,11 @@ export function createFirstPerson(o) {
       chase = createChase()
       stuck.reset(car)
       mode = 'drive'
+      seat = false
       carModel.visible = true
+      // (every time from inside; a cut, as when the view is changed: tells)
+      toggleView()
+      return
     } else {
       const at = exitSpot(car, E)
       if (!at) return
@@ -359,13 +364,15 @@ export function createFirstPerson(o) {
     recovering = true
     const then = () => {
       if (!recovering || !on || mode === 'leave') return
+      const back = inside || seat
       if (inside) toggleView()
+      seat = false
       putOnRoad(min)
       chase = createChase()
       stuck.reset(car)
       blend.t = 1
       skids?.breakTrails(); debris?.clear(); keys.clear()
-      tell()
+      if (back) toggleView(); else tell()
     }
     if (o.fade) o.fade(then); else then()
   }
@@ -455,6 +462,7 @@ export function createFirstPerson(o) {
       o.hooks.onImpact?.(imp)
     }
     if (imp.fatal && mode === 'drive') {
+      seat = inside
       if (inside) toggleView()
       crashCam = createCrashCam(car, imp, o.reduce)
       mode = 'crash'
