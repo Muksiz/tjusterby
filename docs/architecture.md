@@ -234,7 +234,7 @@ The map's roads come with the heights of the ground they were drawn on, so a roa
   house or lane itself is drawn at once; what stands round it (`growLater`, `GROW`) follows a step at a time, the forest
   last, once no edit has been made for a moment. Houses built again reuse their materials and blocks
   (`scenery.js buildHouses` `kept`) and the old meshes are disposed of.
-- **Ramps drawn by hand:** a ramp may end on another ramp, which it slides into side by side the way that one's traffic The one drawn first runs through and the one joined to it is the side that merges, its mouth dashed: at Kungsporten the loop goes on to the E18 and the short ramp from Mannerheimleden joins it.
+- **Ramps drawn by hand:** a ramp may end on another ramp, which it slides into side by side the way that one's traffic The one drawn first runs through and the one joined to it is the side that merges, its mouth dashed: at Kungsporten the loop goes on to the E18 and the short ramp from Mannerheimleden joins it. Where the two lie side by side the joining one is laid level with the other (`junctiongrade.js rampSeams`).
   goes (`roadgraph.js joinRamp`); it has no merge lane of its own, and `streetNet` and `motorway.js` take it on through the
   other. What is drawn beneath a road with room under it stays on the ground (`env.under`, `HEADROOM`). Höjd lifts the
   motorway too (`mapedit.js liftMotorway`), its ramps' lanes with it.

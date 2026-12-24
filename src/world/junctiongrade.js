@@ -11,7 +11,7 @@
 // in proportion to them (evenly, the further beyond them) rather than piled into a kink. Where a limit set in, the bend
 // is eased over a few units; more points are put in near junctions, where the platform's edge bends the road. Run on the network before it is read into streets
 // (roads.js buildRoads, tests/mainmap.js). No DOM, no three.js.
-import { segsAt, fromNode, pointAt, lenOf, TYPES } from './roadgraph.js'
+import { segsAt, fromNode, pointAt, nearestOn, lenOf, TYPES } from './roadgraph.js'
 import { curbOf, MAX_TRIM } from './roadgeom.js'
 import { FLARE_REACH } from './ringflare.js'
 
@@ -98,6 +98,38 @@ function grade(N) {
   for (const seg of Object.values(N.segs)) {
     if (seg.type === 'motorvag' || seg.a === seg.b || seg.pts.length < 2) continue
     if (gradeSeg(seg, platform(N.nodes[seg.a]), platform(N.nodes[seg.b]), kept.get(seg))) changed++
+  }
+  changed += rampSeams(N)
+  return changed
+}
+
+// Where a ramp joins another (roadgraph.js joinRamp) the two lie side by side for a good way before they are one: there
+// the one that joins is level with the one that runs through, whatever its own grade had it at (a step ran along the seam
+// between them), then eased back to its own over at least SEAM_EASE, longer where the two differ more. In place;
+// returns how many it changed.
+const SEAM = .8, SEAM_EASE = 20, SEAM_K = 22
+export function rampSeams(N) {
+  let changed = 0
+  for (const nd of Object.values(N.nodes)) {
+    if (nd.kind !== 'plain') continue
+    const at = segsAt(N, nd.id)
+    if (at.length !== 3 || at.some(s => s.type !== 'ramp')) continue
+    const arm = at.find(s => at.filter(o => o.street === s.street).length === 1), on = at.filter(s => s !== arm)
+    if (!arm || on[0].street !== on[1].street) continue
+    const P = fromNode(arm, nd.id), L = lenOf(P), reach = TYPES.ramp.w + SEAM
+    let d = 0, last = 0, by = 0
+    const rows = P.map((p, i) => {
+      if (i) d += Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1])
+      const near = on.map(seg => ({ seg, ...nearestOn(seg.pts, p) })).sort((a, b) => a.d - b.d)[0]
+      return { d, gap: near.d, y: pointAt(near.seg.pts, near.s)[2] }
+    })
+    let k = 0
+    while (k < P.length - 1 && !P[k][3] && rows[k].gap < reach) { last = rows[k].d; by = rows[k].y - P[k][2]; k++ }
+    const ease = Math.min(L - last, Math.max(SEAM_EASE, Math.abs(by) * SEAM_K))
+    const to = P.map((p, i) => i < k ? rows[i].y : p[3] || ease <= 0 || rows[i].d >= last + ease ? p[2] : p[2] + by * (1 + Math.cos(Math.PI * (rows[i].d - last) / ease)) / 2)
+    if (to.every((y, i) => Math.abs(y - P[i][2]) < 1e-4)) continue
+    P.forEach((p, i) => { p[2] = to[i] })
+    changed++
   }
   return changed
 }
