@@ -165,7 +165,7 @@ button.mark:focus-visible i{outline:3px solid #fff;outline-offset:2px}
 /* Pause menu. Keep the computer map’s own palette. */
 /* the art catalogue at home (main.js openCatalog), in the pause menu's look: beside the wall it changes, which stays in
    view. The pictures (--h: a painting's height) are as large as all of them fit in the window at once: nothing scrolls */
-.artcat{--cols:3;--rows:5;--gap:8px;--pad:24px;--h:min((100dvh - 210px)/(var(--rows) + .8),(min(100vw,900px) - 90px)/(var(--cols)*1.5),130px);width:calc(var(--h)*1.5*var(--cols) + var(--gap)*(var(--cols) - 1) + var(--pad)*2 + 2px);max-width:none;max-height:none;margin:auto auto auto 24px;padding:0;border:1px solid color-mix(in srgb,var(--wash) 20%,transparent);border-radius:8px;background:var(--panel);color:var(--text);box-shadow:0 24px 80px #0007;overflow:hidden}
+.artcat{--cols:2;--rows:1;--gap:8px;--pad:24px;--h:min((100dvh - 210px)/(var(--rows) + .8),(min(100vw,900px) - 90px)/(var(--cols)*1.5),190px);width:calc(var(--h)*1.5*var(--cols) + var(--gap)*(var(--cols) - 1) + var(--pad)*2 + 2px);max-width:none;max-height:none;margin:auto auto auto 24px;padding:0;border:1px solid color-mix(in srgb,var(--wash) 20%,transparent);border-radius:8px;background:var(--panel);color:var(--text);box-shadow:0 24px 80px #0007;overflow:hidden}
 .artcat::backdrop{background:transparent}
 .artcat>div{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;padding:var(--pad);outline:none}
 .artcat fieldset{min-width:0;margin:0;padding:0;border:0}
@@ -180,7 +180,7 @@ button.mark:focus-visible i{outline:3px solid #fff;outline-offset:2px}
 .artcat input:checked+img{outline:3px solid var(--quality)}
 .artcat input:focus-visible+img{outline:3px solid var(--text)}
 body:has(#artdlg[open])>.hud{visibility:hidden}
-@media(max-height:560px){.artcat{--cols:5;--rows:3;--pad:14px;--h:min((100dvh - 150px)/(var(--rows) + .8),(min(100vw,900px) - 90px)/(var(--cols)*1.5))}.artcat>div{gap:14px}.artcat legend{margin-bottom:6px;font-size:14px}}
+@media(max-height:560px){.artcat{--pad:14px;--h:min((100dvh - 150px)/(var(--rows) + .8),(min(100vw,900px) - 90px)/(var(--cols)*1.5))}.artcat>div{gap:14px}.artcat legend{margin-bottom:6px;font-size:14px}}
 @media(max-width:560px){.artcat{margin:auto}}
 @media(prefers-reduced-motion:no-preference){.artcat[open]{animation:pauseIn .28s cubic-bezier(.2,.8,.2,1)}}
 /* (its colours, a theme for each place: ../placethemes.css) */

@@ -2,21 +2,10 @@
 // of the smaller pictures on the wall across from it. The choice is kept in main.js's prefs. No DOM, no three.js.
 //
 // Each has its full picture (file) and a small one for the catalogue (small), under public/art/; aspect: width / height.
-const painting = (id, title, file = `home/${id}.webp`) => ({ id, title, file: 'art/' + file, small: `art/home/${id}-s.webp`, aspect: 1.5 })
+const painting = (id, title) => ({ id, title, file: `art/home/${id}.webp`, small: `art/home/${id}-s.webp`, aspect: 1.5 })
+// (the first one hangs there until another is chosen, and in place of one that is no longer listed)
 export const PAINTINGS = [
-  painting('supra', 'Supra i höstregn', 'bluesupra.jpg'),
   painting('gamlaborga', 'Strandbodarna i Borgå'),
-  painting('m5', 'M5 i soluppgången'),
-  painting('yank', 'Jänkare vid grillen'),
-  painting('volvo', 'Volvo vid båthuset'),
-  painting('golf', 'Golf på vinterväg'),
-  painting('lada', 'Lada bland syrenerna'),
-  painting('busaru', 'Busaru i höstleran'),
-  painting('bassat', 'Bassat på motorvägen'),
-  painting('oktania', 'Oktania i Gamla stan'),
-  painting('dumper', 'Gruslass i oktober'),
-  painting('harvest', 'Höbalar i Tjusterby'),
-  painting('refinery', 'Sköldvik i skymningen'),
   painting('aurora', 'Norrsken över ån'),
 ]
 const print = (id, title, aspect) => ({ id, title, file: `art/home/${id}.webp`, small: `art/home/${id}-s.webp`, aspect })
