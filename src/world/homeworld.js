@@ -546,8 +546,6 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
     interact,
     standUp,
     get sitting() { return sitting },
-    // Esc doesn't get one up out of the hammock (E does): it pauses, where there is a pause menu
-    get resting() { return sitting === 'hammock' },
     setArt: art => interior.setArt(art),
     // the computer's screen drawn again
     refreshScreen: () => desk?.refresh(),

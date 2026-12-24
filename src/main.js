@@ -29,11 +29,11 @@ import { freightShown } from './caps.js'
 import { ICONS } from './icons.js'
 import { SECRET_FILM, addEnding, allEndings, readEndings } from './endings.js'
 import { freshPaper, note, publish, moodClass } from './paper.js'
+import { tycoonOpen } from './story/regions.js'
 import { storyTimers } from './story/timers.js'
 import { sfx, ambient, pauseAudio, setVolume, bedLevels, engineAudio } from './sound.js'
 import { createEngineSound } from './enginesound.js'
 import { radio, radioNews, radioListener, radioPoor, stationName, setStation } from './radio.js'
-import { PAINTINGS, PRINTS, homeArt, togglePrint } from './world/homeart.js'
 import { createLoadState, isMapLoading, previewFrame, paintPreview } from './loader.js'
 
 const $ = s => document.querySelector(s)
@@ -42,12 +42,16 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
 // URL (the Utvecklarläge switch in Inställningar adds or removes ?dev and reloads into the other save)
 const PREFS = 'tjusterby-3d-prefs'
 const DEV = new URLSearchParams(location.search).has('dev')
-// ?story: run by the computer in the story (story.html, src/story/computer.js), in a frame, with a save of its own
-const STORY = new URLSearchParams(location.search).has('story')
-// (story=ute: the map the story's player goes out on, src/story/outside.js: the same game and save with story destinations)
+// The map is a part of the game's page (story.html): it runs there in a frame (?story=ute, src/story/outing.js) while the
+// player is out. By itself (OUT false) only for tools: ?dev, ?bench and ?nobudget (index.html's head)
 const OUT = new URLSearchParams(location.search).get('story') === 'ute'
-let shade = null, outside = null, outsideLocked = false
-const SAVE = (STORY ? 'tjusterby-story-idle' : 'tjusterby-idle') + (DEV ? '-dev' : '')
+// the levels finished in the story, given by its page (story/outing.js). Until the first one is, there is nothing to build: the
+// panel starts out hidden and says so
+const COMPLETED = OUT ? window.frameElement?.dataset.completed : undefined
+const LOCKED = OUT && !tycoonOpen((COMPLETED ?? '').split(','))
+let shade = null, outside = null, outing = null, outsideLocked = false
+// (the one Tycoon there is; 'tjusterby-idle', from when it was a game of its own, is left as it was and never read)
+const SAVE = 'tjusterby-story-idle' + (DEV ? '-dev' : '')
 const JED_PAGE = new URLSearchParams(location.search).get('korsningar')
 // (the map check's page, src/mapcheck.js: the map as it is, none of the player's roads on it, on a clear summer's day)
 const CHECK_PAGE = DEV && new URLSearchParams(location.search).has('karta')
@@ -70,9 +74,10 @@ function inGame(fn) {
   const game = S
   return (...args) => { if (S === game) return fn(...args) }
 }
-const storyDelays = STORY ? storyTimers() : null
-let storyPaused = false, resting = false
-const later = (fn, delay) => storyDelays ? storyDelays.after(inGame(fn), delay) : setTimeout(inGame(fn), delay)
+// (paused: the page's pause menu is up. The game stands still, its delayed events too)
+const delays = storyTimers()
+let paused = false
+const later = (fn, delay) => delays.after(inGame(fn), delay)
 const prefs = Object.assign({ autoFollow: true, theme: 'green', quality: 'high', renderer: 'webgpu', car: 'm5', vol: { master: 100, sfx: 100, amb: 100, radio: 70 }, folded: {} },
   (() => { try { return JSON.parse(localStorage.getItem(PREFS)) } catch { return null } })() || {})
 prefs.vol.radio ??= 70
@@ -80,21 +85,21 @@ prefs.folded = prefs.folded && typeof prefs.folded === 'object' ? prefs.folded :
 prefs.quality = prefs.quality === 'low' ? 'low' : 'high'
 prefs.renderer = prefs.renderer === 'webgl' ? 'webgl' : 'webgpu'
 prefs.car = prefs.car === 'supra' ? 'supra' : 'm5'
-prefs.homeArt = homeArt(prefs.homeArt)
 // (the time, season and weather an older version let the player choose: climate.js has them now)
 for (const k of ['time', 'season', 'weather', 'night', 'winter']) delete prefs[k]
 delete prefs.dev
 delete prefs.sound
 const savePrefs = () => { try { localStorage.setItem(PREFS, JSON.stringify(prefs)) } catch { /* private mode */ } }
-// the panel is hidden with the arrow by its title (#hidep) and brought back from the screen's left edge (#showp). The edge
-// works both ways: with the panel out, hovering it lights the edge (no tab: the arrow by the title is the panel's own button)
+// the panel is hidden with the arrow at its top (#hidep) and brought back from the screen's left edge (#showp). The edge
+// works both ways: with the panel out, hovering it lights the edge (no tab: that arrow is the panel's own button)
 // and a click there hides the panel too. (Then the edge is left out of the tab order: #hidep does the same for the keyboard.)
-// On a phone the panel is a sheet over the bottom of the map: the same arrow folds it down to its title bar (--peek)
+// On a phone the panel is a sheet over the bottom of the map: the same arrow folds it down to its top row, the money (--peek)
 // and opens it again, as does a tap on the bar.
+let panelShown = false
 const setPanel = (shown, focus) => {
-  prefs.panel = shown
+  panelShown = shown
   const p = $('#panel'), head = p.querySelector('.head')
-  if (PHONE.matches && !shown) { p.scrollTop = 0; $('.game').style.setProperty('--peek', `${head.offsetTop + head.offsetHeight + 14}px`) }
+  if (PHONE.matches && !shown) { p.scrollTop = 0; $('.game').style.setProperty('--peek', `${p.querySelector('.bank').offsetTop + head.offsetTop + head.offsetHeight + 14}px`) }
   $('.game').classList.toggle('nopanel', !shown)
   $('#hidep').setAttribute('aria-expanded', String(shown))
   const edge = $('#showp'), label = shown ? 'Göm panelen' : 'Visa panelen'
@@ -117,18 +122,21 @@ function mapCover() {
   if ($('.game').classList.contains('walking')) return {}
   // (nor is it there on the map tools' own pages)
   if (CHECK_PAGE || JED_PAGE != null) return {}
-  if (PHONE.matches) return { bottom: prefs.panel === false ? parseFloat($('.game').style.getPropertyValue('--peek')) || 64 : Math.max(0, innerHeight - p.offsetTop) }
-  if (prefs.panel === false) return {}
+  if (PHONE.matches) return { bottom: !panelShown ? parseFloat($('.game').style.getPropertyValue('--peek')) || 64 : Math.max(0, innerHeight - p.offsetTop) }
+  if (!panelShown) return {}
   // the panel's right edge, and the same gap again beyond it
   return { left: p.offsetLeft * 2 + p.offsetWidth }
 }
 addEventListener('resize', () => setMapCover(mapCover(), true))
-$('#hidep').addEventListener('click', () => { setPanel(PHONE.matches && prefs.panel === false, true); savePrefs() })
-// (on a phone, a tap on the folded sheet's title bar opens it)
-$('#panel .head').addEventListener('click', e => { if (PHONE.matches && prefs.panel === false && !e.target.closest('#hidep')) { setPanel(true); savePrefs() } })
-PHONE.addEventListener('change', () => setPanel(prefs.panel !== false))
-$('#showp').addEventListener('click', () => { const show = prefs.panel === false; setPanel(show, show); savePrefs() })
-setPanel(prefs.panel !== false)
+// (while it is locked, how it stands is not the player's choice for later)
+const keepPanel = () => { if (!LOCKED) { prefs.panel = panelShown; savePrefs() } }
+$('#hidep').addEventListener('click', () => { setPanel(PHONE.matches && !panelShown, true); keepPanel() })
+// (on a phone, a tap on the folded sheet's top row opens it)
+$('#panel .head').addEventListener('click', e => { if (PHONE.matches && !panelShown && !e.target.closest('#hidep')) { setPanel(true); keepPanel() } })
+PHONE.addEventListener('change', () => setPanel(panelShown))
+$('#showp').addEventListener('click', () => { const show = !panelShown; setPanel(show, show); keepPanel() })
+$('.game').classList.toggle('locked', LOCKED)
+setPanel(!LOCKED && prefs.panel !== false)
 // graphics quality: 'high' by default, or 'low'; the world is built at the quality it has at load
 const quality = prefs.quality
 const urlWebGL = new URLSearchParams(location.search).has('webgl')
@@ -251,18 +259,12 @@ function faces() {
   facesSig = sig
   $('#faces').innerHTML = moods.map((m, i) => face(m, POLITICIANS[i])).join('')
 }
-function goalSteps() {
-  if (S.route === 'ostbanan') return [['traktor', 1], ['lastbil', S.done.p_lastbil], ['buss', S.done.p_buss], ['tag', 1], ['flyg', S.won]]
-  if (S.route === 'googol') return [['traktor', 1], ['lastbil', S.done.p_lastbil], ['buss', S.done.p_buss], ['dc', 1], ['flyg', 0]]
-  return [['traktor', 1], ['lastbil', S.done.p_lastbil], ['buss', S.done.p_buss], ['fork', 0], ['flyg', 0]]
-}
 let sig = '', armedFork = null, cfaces = []
 function structure() {
   const vis = visibleProjects(S), forks = vis.filter(p => p.fork), plain = vis.filter(p => !p.fork)
   const s = JSON.stringify([vis.map(p => p.id), BUILD.map(b => unlocked(S, b.id) + stopped(S, b.id)), S.earned >= 40 || S.kuvert > 0, S.won, S.route, councilOn(S), armedFork, contractsOpen(S), !!S.offer, !!S.contract, gravelOpen(S), !!S.gravel.offer, !!S.gravel.job, !!S.done.p_haxvag, lovisaOpen(S), !!lovisaRise(S), klagOpen(S), !!S.klag.offer, sopOpen(S), !!S.sop.offer, !!S.sop.job, S.own.sopbil > 0])
   if (s === sig) return
   sig = s
-  $('#title').textContent = 'Tjusterby Tycoon' + (DEV ? ' · DEV' : '')
 
   // the fork
   $('#forksec').hidden = !forks.length
@@ -339,13 +341,6 @@ function structure() {
       <button class="kbtn" data-k="${i}" type="button"${c.kuvert ? '' : ' disabled'} aria-label="Ge ${POLITICIANS[i]} ett kuvert">Kuvert<span id="ck${i}">${c.kuvert ? '' : 'nej tack'}</span></button></div>`).join('') : ''
   cfaces = []
   $('#dcnote').hidden = S.route !== 'googol'
-
-  // goal
-  const steps = goalSteps()
-  // only the round indicators: no label and no "next step" hint (#107); the name is for screen readers
-  $('#goal').setAttribute('aria-label', 'Vägen till flygplatsen')
-  $('#goal').innerHTML = `<span class="steps">` + steps.map(([k, on], i) =>
-    `${i ? '<i class="ln"></i>' : ''}<span class="gs${on ? ' on' : ''}${i === steps.length - 1 ? ' end' : ''}${k === 'fork' ? ' q' : ''}"${k === 'fork' ? ' title="Vägskäl: Östbanan eller Googol"' : ''}>${ICONS[k]}</span>`).join('') + '</span>'
 }
 // The panel ticks ten times a second. Avoid replacing unchanged text nodes and attributes.
 function text(el, value) { if (el.textContent !== value) el.textContent = value }
@@ -551,7 +546,7 @@ function tip(kind, h) {
   switch (kind) {
     case 'bale': return `<b>Höbal</b>Klicka för +${eur(clickValue(S))}`
     case 'golden': return '<b>Guldbal!</b>Klicka innan den försvinner'
-    case 'playerHome': return '<b>Ditt hus i Tjusterby</b>Klicka eller gå fram till dörren för att stiga in'
+    case 'playerHome': return '<b>Ditt hus i Tjusterby</b>Det med hängmattan'
     case 'traktor': case 'lastbil': case 'buss': case 'tag': return `<b>${NAMES[kind]}</b>${own(kind)}<i>Klicka för att följa</i>`
     case 'sopbil': return `<b>Sopbil</b>Nylands sopor till Valkom · ${own('sopbil')}${S.sop.job ? `<br>${S.sop.job.n} kör åt ${S.sop.job.from}` : ''}<i>Klicka för att följa</i>`
     case 'ville': return `<b>Ville</b>${h?.obj?.userData.out ? 'På väg till Gupittaa med en portfölj i baksätet' : 'På väg hem från Gupittaa'} · ${S.villes} ${S.villes === 1 ? 'resa' : 'resor'} hittills<i>Klicka för att följa</i>`
@@ -573,8 +568,8 @@ function tip(kind, h) {
     case 'biltema': return `<b>Biltema</b>I Kungsporten. Dumperförarnas kaffe${shift()}`
     case 'schakt': return `<b>Box Schakt</b>${S.own.grav} grävmaskiner · +${eur(unitRate(S, 'grav') * incomeFactor(S))}/s var${S.done.p_kross ? '<br>Med egen bergkross' : ''}`
     case 'rink': return '<b>Hinthaaran Junnut</b>Hockeylaget med din logga på tröjan'
-    case 'refinery': return '<b>Sköldviks raffinaderi</b>Nattskiftet pågår, dygnet runt<i>Klicka eller gå fram till grinden för att stiga in</i>'
-    case 'swim': return `<b>Simhallen</b>${S.done.p_varme ? '31 grader, uppvärmd av servrarna' : 'Borgå simhall, större än den ser ut'}<i>Klicka eller gå fram till dörren för att stiga in</i>`
+    case 'refinery': return '<b>Sköldviks raffinaderi</b>Nattskiftet pågår, dygnet runt'
+    case 'swim': return `<b>Simhallen</b>${S.done.p_varme ? '31 grader, uppvärmd av servrarna' : 'Borgå simhall, större än den ser ut'}`
     case 'football': return '<b>Tolkis bollplaner</b>På sommaren spelar byn fotboll här. På vintern ligger snön orörd'
     case 'station': return '<b>Tjusterby C</b>23 minuter till Helsingfors'
     case 'snigel': return '<b>Snigel</b>Bensinstationen vid E18. Kaffe, korv och diesel dygnet runt'
@@ -586,9 +581,9 @@ function tip(kind, h) {
     case 'hq': return '<b>Tjusterby Hö</b>Huvudkontoret i Kreppelby. Glasfasad, höbal i receptionen'
     case 'krep': return `<b>Kreppelby</b>${krepBuilt(S)} av 4 skyskrapor${krepBuilt(S) >= 4 ? ' · metropol' : ''} · all inkomst +${Math.round((allMul(S) - 1) * 100)} %`
     case 'krepSt': return '<b>Kreppelby station</b>Östbanan stannar vid skyskraporna'
-    case 'borgaSt': return `<b>Borgå station</b>Östbanan mot Helsingfors, Lovisa och Kotka${lovisaOpen(S) ? '<i>Klicka för att åka till Lovisa</i>' : S.route === 'ostbanan' ? '<br>Lovisa: tågen går dit när Östbanan förlängs, efter godstågen från Sköldvik' : ''}`
+    case 'borgaSt': return `<b>Borgå station</b>Östbanan mot Helsingfors, Lovisa och Kotka${lovisaOpen(S) ? '' : S.route === 'ostbanan' ? '<br>Lovisa: tågen går dit när Östbanan förlängs, efter godstågen från Sköldvik' : ''}`
     // Lovisa (the second board)
-    case 'lovisaSt': return '<b>Lovisa station</b>Östbanan mot Borgå och Kotka<i>Klicka för att åka tillbaka till Borgå</i>'
+    case 'lovisaSt': return '<b>Lovisa station</b>Östbanan mot Borgå och Kotka'
     case 'lovisaKyrka': return '<b>Lovisa kyrka</b>Rött tegel och ett grönt torn, syns ända från E18'
     case 'lovisaRadhus': return '<b>Lovisa rådhus</b>Vid torget. Här har ingen fått något kuvert, ännu'
     case 'valkom': return S.done.p_sophamn ? `<b>Sophamnen i Valkom</b>Hela Nylands sopor går ut härifrån. Det märks på lukten${S.klag.ignored ? `<br>${S.klag.ignored} obesvarade klagomål` : ''}` : '<b>Valkom hamn</b>Sågat virke ut, och dit går den gamla banan från Lahtis'
@@ -658,19 +653,17 @@ function radioStep(dt) {
 $('#fprev').addEventListener('click', () => world?.followCycle(-1))
 $('#fnext').addEventListener('click', () => world?.followCycle(1))
 $('#fstop').addEventListener('click', () => { world?.stopFollow(); followChip(null) })
-// The browser can consume Esc to release pointer lock. In the outdoor story frame that
-// release also exits first person. Ignore any duplicate key event (world/mouselock.js).
-function outsideEscape() {
-  if (world?.walking && !world.guest?.cam) world.leaveWalk()
-  else outside?.tellParent({ pause: true })
-}
+// Out on the map Esc pauses the game (story.html's menu), on foot and in the car as over the map. The browser can consume
+// Esc to release pointer lock: that release is the Esc. Ignore any duplicate key event (world/mouselock.js).
+const outsideEscape = () => outside?.tellParent({ pause: true, you: outing?.you() })
 addEventListener('keydown', e => {
-  if (e.key !== 'Escape' || world?.mouseEscaping || $('#artdlg').open || (OUT && e.repeat)) return
+  if (e.key !== 'Escape' || world?.mouseEscaping || (OUT && e.repeat)) return
   if (paperAt != null) closePaper()
-  else if (world?.inPlace) world.placeBack()
   else if (OUT && !followKind && !roadEd && !$('dialog[open]')) outsideEscape()
   else if (world?.walking) world.leaveWalk()
-  else { world?.stopFollow(); followChip(null) }
+  else if (followKind || OUT) { world?.stopFollow(); followChip(null) }
+  // (the map by itself, for development: its settings have no button)
+  else if (!roadEd && $('#ov').hidden && !$('dialog[open]')) { e.preventDefault(); openSettings() }
 })
 // first person (world/firstperson.js): the car button on the right (F too) and the keys at the bottom; null: back on the map
 // (the panel is put away while walking or driving, whatever prefs.panel says, and back as it was on the map)
@@ -680,7 +673,7 @@ function syncCarSelect(kind) {
 syncCarSelect(prefs.car)
 function walkUI(st) {
   const game = $('.game')
-  const immersive = !!st || !!world?.inPlace
+  const immersive = !!st
   if (shade) shade.visible = !immersive
   if (OUT) {
     document.body.classList.toggle('ute', immersive)
@@ -692,7 +685,6 @@ function walkUI(st) {
     $('#panel').inert = immersive
     setMapCover(mapCover())
   }
-  if (world?.inPlace) return
   const crashed = st?.mode === 'crash'
   const carKind = st?.carKind ?? prefs.car
   const drive = st?.mode === 'drive'
@@ -706,7 +698,7 @@ function walkUI(st) {
   $('#fpcar').setAttribute('aria-pressed', String(drive))
   $('#fpcart').textContent = drive ? 'Gå till fots' : 'Kör bil'
   if (!drive) return
-  const esc = OUT ? 'Esc: kartan' : 'Esc: släpp musen, Esc igen: kartan'
+  const esc = OUT ? 'Esc: paus' : 'Esc: släpp musen, Esc igen: kartan'
   const keys = `W: gas · S: broms och back · A/D: styr · Shift: handbroms · Shift+W: startkontroll · C: byt vy · ${esc}`
   const settings = 'R: automat/manuell · Q/E: farthållare −/+ el. växla · V: antisladd'
   $('#fphint').innerHTML = st.cockpit ? `${settings} · C: byt vy · ${esc}`
@@ -724,65 +716,12 @@ $('#fpselect').addEventListener('click', e => {
   btn.blur()
 })
 
-// A first-person place's HUD (world/fpplaces.js: the player's house, world/homeworld.js): what it says comes with its
-// state ({ prompt, hint, exit }), so a new place needs nothing here; null: back on the map
-function placeUI(st) {
-  const game = $('.game')
-  const inPlace = !!st
-  const immersive = inPlace || !!world?.walking
-  if (game.classList.contains('walking') !== immersive) {
-    if (immersive && $('#panel').contains(document.activeElement)) document.activeElement.blur()
-    game.classList.toggle('walking', immersive)
-    $('#panel').inert = immersive
-    setMapCover(mapCover())
-  }
-  $('#placeout').hidden = !inPlace
-  if (!inPlace) {
-    $('#placeprompt').hidden = true
-    if (!world?.walking) $('#fphint').hidden = true
-    return
-  }
-  $('#fpbar').hidden = true
-  $('#crashveil').hidden = true
-  if (st.exit) $('#placeout').textContent = st.exit
-  $('#fphint').hidden = !st.hint
-  if (st.hint) $('#fphint').innerHTML = st.hint
-  $('#placeprompt').hidden = !st.prompt
-  if (st.prompt) $('#placepromptt').textContent = st.prompt
-}
-// on foot on the map, by a place's way in: its prompt (null: none)
-function placePromptUI(text) {
-  if (world?.inPlace) return
+// on foot on the map, by a way in: its prompt (null: none)
+function doorUI(text) {
   $('#placeprompt').hidden = !text
   if (text) $('#placepromptt').textContent = text
 }
-$('#placeout').addEventListener('click', e => { world?.leavePlace(true); e.currentTarget.blur() })
-$('#placeprompt').addEventListener('click', e => {
-  if (world?.inPlace) world.placeInteract()
-  else world?.enterPlace()
-  e.currentTarget.blur()
-})
-
-// The art catalogue by the bed at home (world/homeart.js): one painting over the bed, and any of the smaller pictures
-function openCatalog() {
-  const dlg = $('#artdlg'), base = import.meta.env.BASE_URL
-  // (its pictures are fetched the first time it is opened)
-  if (!$('#artbed').childElementCount) {
-    const row = (type, name) => p => `<label class="artpick"><input type="${type}" name="${name}" value="${p.id}"><img src="${base}${p.small}" alt="" loading="lazy" style="aspect-ratio:${p.aspect.toFixed(3)}"><span>${p.title}</span></label>`
-    $('#artbed').innerHTML = PAINTINGS.map(row('radio', 'artbed')).join('')
-    $('#artsmall').innerHTML = PRINTS.map(row('checkbox', 'artsmall')).join('')
-  }
-  for (const i of dlg.querySelectorAll('input')) i.checked = i.type === 'radio' ? i.value === prefs.homeArt.bed : prefs.homeArt.prints.includes(i.value)
-  if (!dlg.open) dlg.showModal()
-}
-$('#artdlg').addEventListener('change', e => {
-  const { type, value } = e.target
-  prefs.homeArt = type === 'radio' ? homeArt({ ...prefs.homeArt, bed: value }) : togglePrint(prefs.homeArt, value)
-  savePrefs()
-  world?.setHomeArt(prefs.homeArt)
-})
-$('#artdlg').addEventListener('close', () => world?.closeCatalog())
-$('#artdlg').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.close() })
+$('#placeprompt').addEventListener('click', e => { world?.goIn(); e.currentTarget.blur() })
 
 const loadState = createLoadState()
 const setLoading = on => $('.game').classList.toggle('loading', on)
@@ -814,7 +753,7 @@ async function showPreview() {
   const img = ctx.getImageData(0, 0, f.w, f.h), { season } = PINNED
   paintPreview(img.data, f, season === 'winter', season === 'autumn', season === 'spring')
   ctx.putImageData(img, 0, 0)
-  loader.classList.toggle('winter', winter)
+  loader.classList.toggle('winter', season === 'winter')
   loader.classList.add('hasbg')
   // (two frames, so the fade is under way before the world's work holds up the page: it runs on without it)
   await nextFrame(); await nextFrame()
@@ -843,8 +782,7 @@ const cabinAudio = new URLSearchParams(location.search).has('cabinAudio')
 
 async function boot() {
   if (OUT) outside = await import('./story/outside.js')
-  const completed = STORY && window.frameElement?.dataset.completed
-  if (typeof completed === 'string') shade = (await import('./story/shade.js')).storyShade(completed.split(','))
+  if (typeof COMPLETED === 'string') shade = (await import('./story/shade.js')).storyShade(COMPLETED.split(','))
   renderLoad(loadState.snapshot())
   // what the player has done to the roads (S.roads, a list of actions by board): replayed on each board as it is built
   const plans = CHECK_PAGE ? {} : S.roads || {}
@@ -862,14 +800,10 @@ async function boot() {
       onGolden: () => { const v = bonus(S); note(S.paper, 'golden'); sfx('golden'); news(`Guldbal! Du säljer den till en samlare för ${eur(v)}.`); afterChange(); return `+${eur(v)}` },
       onFollow: followChip,
       onWalk: walkUI,
-      onPlaceState: placeUI,
       onMouseLock: ({ wanted, locked }) => {
         if (OUT && outsideLocked && wanted && !locked) outsideEscape()
         outsideLocked = locked },
-      onPlacePrompt: placePromptUI,
-      onPlaceSound: (...a) => sfx(...a),
-      onCatalog: openCatalog,
-      onPlaceError: () => news('Det gick inte att gå in. Försök igen.'),
+      onDoor: doorUI,
       onDrive: (car, cockpit, distance) => engine.update(car, cockpit || (cabinAudio && !distance), distance),
       onImpact: imp => sfx(imp.fatal ? 'carCrash' : 'carBump', imp.severity),
       // the raggare's meetup at Kungsporten (vehicles.js): only the news
@@ -902,11 +836,11 @@ async function boot() {
         $('#golovisac').textContent = onMain ? 'Tåget från Borgå station' : 'Tåget från Lovisa station'
         if (m === 'lovisa' && !lovisaSeen) { lovisaSeen = true; news(byCar ? 'E18 går hela vägen till Lovisa. Skogen tar slut först när man nästan är framme.' : 'Östbanan går hela vägen till Lovisa. Tåget stannar mitt emot E18, och Lovisaborna vinkar från perrongen.') }
       },
-    }, { ...(OUT && { fenceHoles: [outside.HOLE] }), reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, forceWebGL: bootRenderer === 'webgl', ...PINNED, ...(CHECK_PAGE && { time: 'day', season: 'summer', weather: 'clear' }), carKind: prefs.car, homeArt: prefs.homeArt, cover: mapCover(), roads: plans, mapEdits: mapEditsKept(), onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)) })
+    }, { ...(OUT && { fenceHoles: [outside.HOLE] }), reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, forceWebGL: bootRenderer === 'webgl', ...PINNED, ...(CHECK_PAGE && { time: 'day', season: 'summer', weather: 'clear' }), carKind: prefs.car, cover: mapCover(), roads: plans, mapEdits: mapEditsKept(), onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)) })
     // (developer mode: shift-click a truck to send it to its depot, a bus to the bus station)
     world.setDev?.(DEV)
     setDebug()
-    if (resting) world.paused = true
+    if (paused) world.paused = true
     setMapCover = (c, now) => world.setCover(c, now)
   } catch (err) {
     console.error(err)
@@ -918,7 +852,7 @@ async function boot() {
   }
   if (import.meta.env.DEV) { window.__world = world; window.__sound = bedLevels }
   drawWorld()
-  if (OUT) outside.goOutside(world, new URLSearchParams(location.search), { reduce, hint: s => { $('#fphint').hidden = !s; if (s) $('#fphint').textContent = s } })
+  if (OUT) outing = outside.goOutside(world, new URLSearchParams(location.search), { reduce, hint: s => { $('#fphint').hidden = !s; if (s) $('#fphint').textContent = s } })
   renderLoad(loadState.finish())
   // The whole gyroscope swings flat and points north during the fade, each part from its current angle.
   if (!reduce) {
@@ -936,11 +870,6 @@ async function boot() {
   // the junction editor's own page (index.html?dev&korsningar[=K12]): the editor beside the map, the game's panels hidden
   if (DEV && JED_PAGE != null) jed.page(JED_PAGE)
   if (CHECK_PAGE) mck.page()
-  // the controls hint goes away once the player has used the map
-  const hint = $('.hint'), hide = () => hint.classList.add('gone'), cvs = $('#mapbox canvas')
-  cvs.addEventListener('pointerdown', hide, { once: true })
-  cvs.addEventListener('wheel', hide, { once: true, passive: true })
-  setTimeout(hide, 15000)
 }
 
 // ---------- actions ----------
@@ -973,7 +902,7 @@ document.addEventListener('click', e => {
     // choosing a route takes two clicks: there is no way back
     if (pr.fork && armedFork !== id) {
       armedFork = id; update()
-      if (storyDelays) storyDelays.cancel(forkTimer); else clearTimeout(forkTimer)
+      delays.cancel(forkTimer)
       forkTimer = later(() => { armedFork = null; update() }, 4000)
       return
     }
@@ -1209,15 +1138,14 @@ $('#rreset').addEventListener('click', () => {
 })
 
 // ---------- frame rate ----------
-// always on, in or out of developer mode (the map counts it once a second: world/index.js api.fps)
+// (the map counts it once a second: world/index.js api.fps)
 setInterval(() => {
   if (!world?.fps || CHECK_PAGE) return
   // (out on the map in the story: its page shows it)
   if (OUT) { outside?.tellParent({ fps: world.fps }); return }
-  // (on the story's computer: as the story's settings say)
-  if (STORY && prefs.storyFps === 'off') { $('#fps').hidden = true; return }
+  // (the map by itself, for development: the same counter, from the same setting)
+  $('#fps').hidden = prefs.storyFps === 'off'
   $('#fps').textContent = `${world.fps} fps`
-  $('#fps').hidden = false
 }, 500)
 
 // ---------- speedometer ----------
@@ -1394,7 +1322,7 @@ function rendererNote() {
   $('#greload').hidden = !changed
 }
 function showVol(input) { input.nextElementSibling.value = `${input.value} %` }
-$('#vset').addEventListener('click', () => {
+function openSettings() {
   sheet.querySelector(`input[name=theme][value="${prefs.theme}"]`).checked = true
   sheet.querySelector(`input[name=quality][value="${prefs.quality}"]`).checked = true
   sheet.querySelector(`input[name=renderer][value="${prefs.renderer}"]`).checked = true
@@ -1409,7 +1337,7 @@ $('#vset').addEventListener('click', () => {
   qualityNote(); rendererNote(); disarm()
   sheet.showModal()
   sheet.querySelector('input[name=theme]:checked').focus()
-})
+}
 sheet.addEventListener('change', e => {
   const { name, value } = e.target
   if (name === 'theme') setTheme(value)
@@ -1603,7 +1531,7 @@ function newEdition(extra) {
 }
 // an extra edition, unless a regular one has carried the story already
 function extraEdition(pending) { if (pending(S.paper.since)) newEdition(true) }
-// the paper's button on the map, once there is an edition to read (no dot for a new one: #106)
+// the paper's button in the panel, once there is an edition to read (no dot for a new one: #106)
 function paperDot() {
   $('#vpaper').hidden = !S.paper.list.length
 }
@@ -1648,8 +1576,8 @@ setInterval(() => {
   const now = performance.now(), dt = Math.min(1, (now - last) / 1000)
   last = now
   // (nor does the game go on, or sound, on the map check's page)
-  if (storyPaused || CHECK_PAGE) return
-  storyDelays?.step(dt * 1000)
+  if (paused || CHECK_PAGE) return
+  delays.step(dt * 1000)
   // the soundscape follows the camera (world.hear); without the map there is only the wind
   const scape = booted ? world.hear(S.route === 'googol' ? S.own.dc : 0) : null
   ambient({
@@ -1776,32 +1704,28 @@ setInterval(() => {
 setInterval(save, 2000)
 document.addEventListener('visibilitychange', () => { last = performance.now(); if (document.hidden) save() })
 
-// In the story's computer the game rests while another tab is looked at or the player is up and about: nothing is drawn or
-// heard, but the business goes on
-if (STORY) {
-  // Settings changed by the parent while this frame was asleep.
+// In the game's page: its pause menu stops the business, the map, their sounds and what was to come later, and changes the
+// settings meanwhile
+if (OUT) {
   addEventListener('storage', e => {
     if (e.key !== PREFS || !e.newValue) return
     const next = JSON.parse(e.newValue)
     if (next.vol?.master != null) prefs.vol.master = next.vol.master
     if (next.renderer) prefs.renderer = next.renderer
-    if (next.storyFps) prefs.storyFps = next.storyFps
     if (next.quality && next.quality !== prefs.quality) { prefs.quality = next.quality; world?.setQuality(prefs.quality) }
-    if (!resting) setVols()
+    if (!paused) setVols()
   })
-  const rest = () => { if (world) world.paused = resting; if (resting) { setVolume({ master: 0 }); save() } else setVols() }
   addEventListener('message', e => {
-    if (e.origin === location.origin && e.source === parent && e.data?.story === 'escup') { world?.storyEscUp(); return }
-    if (e.origin !== location.origin || e.source !== parent || !['pause', 'rest', 'wake'].includes(e.data?.story)) return
-    // Rest keeps the business earning. Pause stops the simulation and its delayed events.
-    const paused = e.data.story === 'pause'
-    if (paused !== storyPaused) {
-      storyPaused = paused
-      last = performance.now()
-      pauseAudio(paused)
-    }
-    resting = e.data.story !== 'wake'; rest()
-    if (OUT) world?.storyRest(resting, e.data.esc)
+    if (e.origin !== location.origin || e.source !== parent) return
+    if (e.data?.story === 'escup') { world?.storyEscUp(); return }
+    // (chosen in the pause menu: the map from above, and back down from there)
+    if (e.data?.story === 'above') { world?.leaveWalk(); return }
+    if (e.data?.story === 'back') { outing?.back(); return }
+    if (!['pause', 'wake'].includes(e.data?.story)) return
+    const on = e.data.story === 'pause'
+    if (on !== paused) { paused = on; last = performance.now(); pauseAudio(on) }
+    if (world) { world.paused = on; world.storyRest(on, e.data.esc) }
+    if (on) { setVolume({ master: 0 }); save() } else setVols()
   })
   addEventListener('pagehide', save)
 }

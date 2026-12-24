@@ -1,9 +1,9 @@
 // First person (issue #308): walking and driving on the map, kept out of buildings and off terrain it can't cross;
-// the follow camera; and the zoom that steps down into it from the map (src/world/walk.js).
+// and the follow camera (src/world/walk.js).
 import { test, expect, describe, beforeAll, afterAll } from 'bun:test'
 import {
-  WALKER, CAR, CHASE, ZOOM, solidGrid, createSurface, createWalker, walkStep, freeSpot, createCar, driveStep, carHeading,
-  walkerYaw, steerMax, carAccel, exitSpot, createChase, chaseStep, createGate, zoomWheel, leaveGate, holdGate, wheelPx, rayGround,
+  WALKER, CAR, CHASE, solidGrid, createSurface, createWalker, walkStep, freeSpot, createCar, driveStep, carHeading,
+  walkerYaw, steerMax, carAccel, exitSpot, createChase, chaseStep, rayGround,
   mapViewFrom, KMH,
 } from '../src/world/walk.js'
 import { mainMap, mainTown, restoreMap } from './mainmap.js'
@@ -329,59 +329,8 @@ describe('the follow camera', () => {
   })
 })
 
-describe('the zoom into first person', () => {
-  const MIN = 8
-  test('wheeling in at the closest zoom steps down after about three notches, not before, nor zooming out', () => {
-    const g = createGate()
-    expect(zoomWheel(g, -100, 30, MIN, 0)).toBe(false)
-    expect(zoomWheel(g, -100, MIN, MIN, .1)).toBe(false)
-    expect(zoomWheel(g, -100, MIN, MIN, .2)).toBe(false)
-    expect(zoomWheel(g, 100, MIN, MIN, .3)).toBe(false)
-    expect(zoomWheel(g, -100, MIN, MIN, .4)).toBe(false)
-    expect(zoomWheel(g, -100, MIN, MIN, .5)).toBe(false)
-    expect(zoomWheel(g, -100, MIN, MIN, .6)).toBe(true)
-    // (a trackpad: many small steps)
-    const t = createGate()
-    let on = false, i = 0
-    for (; i < 100 && !on; i++) on = zoomWheel(t, -12, MIN, MIN, i * .016)
-    expect(on).toBe(true); expect(i).toBeGreaterThan(20)
-  })
-  test('after Esc it doesn\'t come straight back: the wheel must rest and the camera be further out first', () => {
-    const g = createGate()
-    leaveGate(g, 10)
-    // the rest of the swipe, at the closest zoom and further out: nothing
-    for (let i = 0; i < 40; i++) expect(zoomWheel(g, -100, i < 20 ? MIN : 40, MIN, 10 + i * .05)).toBe(false)
-    // still at the closest after a rest: nothing either
-    expect(zoomWheel(g, -100, MIN, MIN, 20)).toBe(false)
-    expect(zoomWheel(g, -100, MIN, MIN, 20.1)).toBe(false)
-    expect(zoomWheel(g, -100, MIN, MIN, 20.2)).toBe(false)
-    expect(zoomWheel(g, -100, MIN, MIN, 20.3)).toBe(false)
-    // out, a rest, and in again: yes
-    expect(zoomWheel(g, -100, 40, MIN, 22)).toBe(false)
-    let on = false
-    for (let i = 1; i < 10 && !on; i++) on = zoomWheel(g, -100, MIN, MIN, 22 + i * .1)
-    expect(on).toBe(true)
-  })
-  test('a slow frame is no rest: the gate stays shut until frames go by with no wheel, not only time', () => {
-    const g = createGate()
-    leaveGate(g, 10, 100)
-    // on the way back up: the wheel keeps it shut
-    for (let f = 101; f < 104; f++) holdGate(g, 10 + (f - 100) * .6, f)
-    // a frame of 0.6 s each, with the swipe's events queued in each: never quiet, whatever the time between them
-    let on = false
-    for (let f = 104; f < 120; f++) for (let k = 0; k < 4; k++) on ||= zoomWheel(g, -100, k ? MIN : 40, MIN, 10 + (f - 100) * .6 + k * .001, f)
-    expect(on).toBe(false)
-    // a real rest (time and frames), out, and in again: yes
-    expect(zoomWheel(g, -100, 40, MIN, 30, 200)).toBe(false)
-    for (let i = 1; i < 10 && !on; i++) on = zoomWheel(g, -100, MIN, MIN, 30 + i * .1, 200 + i)
-    expect(on).toBe(true)
-  })
-  test('wheel deltas in lines and pages count as pixels', () => {
-    expect(wheelPx({ deltaY: -3, deltaMode: 1 })).toBe(-120)
-    expect(wheelPx({ deltaY: -100, deltaMode: 0 })).toBe(-100)
-    expect(ZOOM.PUSH).toBeGreaterThan(100)
-  })
-  test('the spot zoomed towards: where the ray meets the ground', () => {
+describe('between the map and first person', () => {
+  test('where a ray meets the ground', () => {
     const hit = rayGround({ x: 0, y: 10, z: 0 }, { x: 1, y: -1, z: 0 }, () => 2)
     expect(hit.x).toBeCloseTo(8, 3); expect(hit.y).toBe(2)
     expect(rayGround({ x: 0, y: 10, z: 0 }, { x: 0, y: 1, z: 0 }, () => 0, 100)).toBeNull()

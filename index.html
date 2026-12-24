@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tjusterby Tycoon</title>
-<!-- the game starts in the player's house (story.html), where this one is on the computer. By itself it is index.html?tycoon (or with any other query, ?dev and the like) -->
-<script>if (self === top && !location.search && !location.hash) location.replace('story.html')</script>
+<!-- the game is story.html, which runs this page, the map with Tycoon, in a frame (?story=ute). By itself it is only for tools: ?dev, ?bench, ?nobudget -->
+<script>if (self === top && !/[?&](dev|bench|nobudget)\b/.test(location.search)) location.replace('story.html' + location.search)</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230d3226'/%3E%3Crect x='6' y='9' width='20' height='14' rx='2' fill='%23e4b45c'/%3E%3Cpath d='M6 10l10 8 10-8' fill='none' stroke='%23b8862e' stroke-width='2'/%3E%3C/svg%3E">
 <!-- the colour theme and quality mode are set before the page is drawn, so light/OLED or low-quality players never see a flash -->
 <script>try { const p = JSON.parse(localStorage.getItem('tjusterby-3d-prefs')); if (p.theme === 'light' || p.theme === 'oled') document.documentElement.dataset.theme = p.theme; if (p.quality === 'low') document.documentElement.dataset.quality = 'low' } catch {}</script>
@@ -16,16 +16,16 @@
 </head>
 <body>
 <main class="game loading">
-  <aside class="panel" id="panel">
-    <header class="head">
-      <h1 id="title">Tjusterby Tycoon</h1>
-      <button class="hidep" id="hidep" type="button" aria-label="Göm panelen" title="Göm panelen" aria-controls="panel" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-    </header>
-    <div class="goal" id="goal" aria-label="Vägen till flygplatsen"></div>
-
+  <aside class="panel" id="panel" aria-label="Bygg och politik">
     <section class="bank">
-      <div class="money" id="money">0 €</div>
-      <div class="rate" id="rate">0 € per sekund</div>
+      <div class="head">
+        <div>
+          <div class="money" id="money">0 €</div>
+          <div class="rate" id="rate">0 € per sekund</div>
+          <p class="lockedt">Första nivån först</p>
+        </div>
+        <button class="hidep" id="hidep" type="button" aria-label="Göm panelen" title="Göm panelen" aria-controls="panel" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </div>
       <div id="fallback" hidden>
         <button class="btn" type="button" id="sellHay">Sälj hö</button>
         <button class="btn ghost" type="button" id="retryMap">Försök igen med kartan</button>
@@ -108,6 +108,11 @@
       <h2><button class="sech" type="button" aria-expanded="true"><span>Bygg</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></h2>
       <div id="shop"></div>
     </section>
+
+    <div class="two">
+      <button class="act off" id="vroads" type="button" aria-expanded="false" aria-controls="roadbox"><b>Vägbygge</b><span>Bygg, bygg om och riv vägar</span></button>
+      <button class="act off" id="vpaper" type="button" hidden><b>Borgåbladet</b><span>Läs senaste numret</span></button>
+    </div>
   </aside>
 
   <button class="showp" id="showp" type="button" aria-label="Visa panelen" title="Visa panelen" aria-controls="panel"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>
@@ -189,11 +194,6 @@
         <span class="loadpct" id="loadpct" aria-hidden="true">0 %</span>
       </div>
     </div>
-    <div class="tools">
-      <button class="tool" id="vroads" type="button" aria-label="Bygg vägar" aria-expanded="false" aria-controls="roadbox"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3L5 21M15 3l4 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M12 4v3M12 10.5v3M12 17v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
-      <button class="tool" id="vpaper" type="button" aria-label="Läs Borgåbladet" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h14v13.5A1.5 1.5 0 0 0 18.5 20H5a2 2 0 0 1-2-2z" fill="currentColor"/><path d="M17 9h3.2v9.5a1.5 1.5 0 0 1-3 0" fill="none" stroke="currentColor" stroke-width="1.8"/><path class="cut" d="M6 8.5h8M6 11.5h8M6 14.5h5" stroke="#0d3226" stroke-width="1.6"/></svg></button>
-      <button class="tool" id="vset" type="button" aria-label="Inställningar" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" d="M10.16 4.63 10.32 1.94 13.68 1.94 13.84 4.63 15.91 5.49 17.92 3.7 20.3 6.08 18.51 8.09 19.37 10.16 22.06 10.32 22.06 13.68 19.37 13.84 18.51 15.91 20.3 17.92 17.92 20.3 15.91 18.51 13.84 19.37 13.68 22.06 10.32 22.06 10.16 19.37 8.09 18.51 6.08 20.3 3.7 17.92 5.49 15.91 4.63 13.84 1.94 13.68 1.94 10.32 4.63 10.16 5.49 8.09 3.7 6.08 6.08 3.7 8.09 5.49ZM12 8.3a3.7 3.7 0 1 0 0 7.4a3.7 3.7 0 1 0 0 -7.4Z" fill="currentColor"/></svg></button>
-    </div>
     <section class="dbg" id="dbg" aria-label="Felsökning" hidden>
       <button class="dbgh" id="dbgfold" type="button" aria-expanded="true" aria-controls="dbgtext">Felsökning<span class="dbgfh" id="dbgfh">Dölj</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <pre id="dbgtext"></pre>
@@ -223,7 +223,6 @@
       </div>
     </section>
     <button class="travel" id="travel" type="button" hidden>← Tåget tillbaka till Borgå</button>
-    <button class="placeout placehud" data-theme="ute" id="placeout" type="button" hidden>← Gå ut till Tjusterby</button>
     <button class="placeprompt placehud" data-theme="ute" id="placeprompt" type="button" hidden><kbd>E</kbd><span id="placepromptt">Gå in i huset</span></button>
     <div class="fpbar placehud" data-theme="ute" id="fpbar" hidden>
       <div class="fpselect" id="fpselect" role="radiogroup" aria-label="Välj bil">
@@ -239,10 +238,9 @@
         <div class="crashsub" id="crashsub">M5:an behöver bogseras</div>
       </div>
     </div>
-    <p class="hint">Hjulet ända in: gå omkring · Dra eller WASD: flytta · Högerdra eller Q/E: vrid · Hjul: zooma · R: upp · F: ner · Shift: snabbare · Mellanslag: följ närmaste fordon, pilar: byt · Klicka på balar, fordon och byggen</p>
   </section>
 </main>
-<div class="fps speed" id="speed" aria-hidden="true" hidden></div>
+<div class="speed" id="speed" aria-hidden="true" hidden></div>
 <div class="fps" id="fps" aria-hidden="true" hidden></div>
 <div class="ov" id="ov" hidden></div>
 <!-- the map check (src/mapcheck.js): its own page in developer mode, index.html?dev&karta -->
@@ -299,13 +297,6 @@
     <div class="dbgdbtns"><button class="sbtn plain" type="button" id="dbgshare" hidden>Dela</button><button class="sbtn plain" type="button" id="dbgimgdl" hidden>Ladda ner bild</button></div>
     <div class="dbgdbtns"><button class="sbtn plain" type="button" id="dbgdone">Klar</button><button class="sbtn plain" type="button" id="dbgdl">Ladda ner</button><button class="sbtn" type="button" id="dbgcopy">Kopiera</button></div>
   </div>
-</dialog>
-<dialog class="sheet artcat" id="artdlg" aria-labelledby="arth">
-  <form method="dialog">
-    <header><h2 id="arth">Konstkatalogen</h2><button class="x" type="submit" aria-label="Stäng"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></header>
-    <fieldset><legend>Över sängen</legend><div class="arts" id="artbed"></div></fieldset>
-    <fieldset><legend>Mindre tavlor på väggen mittemot</legend><div class="arts" id="artsmall"></div></fieldset>
-  </form>
 </dialog>
 <dialog class="sheet" id="settings" aria-labelledby="seth">
   <form method="dialog">

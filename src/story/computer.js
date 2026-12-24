@@ -1,18 +1,17 @@
-// The computer at home: one window with three tabs, Post, Karta and Tjusterby Tycoon. The game in it is the real one
-// (index.html?story, with a save of its own) in a frame that stays loaded, and rests while it isn't looked at.
+// The computer at home: one window with two tabs, Post and Karta.
 import { createMapView } from './mapview.js'
-import { completedRegions, MISSIONS, inbox, mailOf, missionsOf, readMail, unread } from './state.js'
+import { MISSIONS, inbox, mailOf, missionsOf, readMail, unread } from './state.js'
 import { PHOTOS } from './naste.js'
 
-const TABS = ['post', 'map', 'game']
+const TABS = ['post', 'map']
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
 const BUTTON = { new: 'Gå ut till bilen', begun: 'Gå ut till bilen', done: 'Åk dit igen' }
 
-// story: () => S; hooks: go(mission), leave(), changed() (something was read), dev, reduce, sfx(name)
-export function createComputer(root, { story, go, leave, changed, sfx, dev = false, reduce = false }) {
-  const $ = s => root.querySelector(s), panes = { post: $('#post'), map: $('#map'), game: $('#game') }
-  let tab = 'post', open = false, mail = null, frame = null, closing = null
-  const map = createMapView($('#mapbox'), { pins: () => missionsOf(story()), open: () => story().open, onPin: id => card(id), reduce })
+// story: () => S; hooks: go(mission), leave(), you() and onYou() (mapview.js), changed() (something was read), reduce, sfx(name)
+export function createComputer(root, { story, go, leave, you, onYou, changed, sfx, reduce = false }) {
+  const $ = s => root.querySelector(s), panes = { post: $('#post'), map: $('#map') }
+  let tab = 'post', open = false, mail = null, closing = null
+  const map = createMapView($('#mapbox'), { pins: () => missionsOf(story()), open: () => story().open, onPin: id => card(id), you, onYou, reduce })
 
   // ---------- the post ----------
   function drawPost() {
@@ -41,27 +40,11 @@ export function createComputer(root, { story, go, leave, changed, sfx, dev = fal
     map.look(q.at[0], q.at[1], Math.max(map.cam.to.s, 1.1))
   }
 
-  // ---------- the game ----------
-  let paused = false
-  const rest = on => frame?.contentWindow?.postMessage({ story: paused ? 'pause' : on ? 'rest' : 'wake' }, location.origin)
-  function startGame() {
-    if (!frame) {
-      frame = document.createElement('iframe')
-      frame.dataset.completed = completedRegions(story()).join(',')
-      frame.src = `index.html?story${dev ? '&dev' : ''}`; frame.title = 'Tjusterby Tycoon'; frame.allow = 'autoplay; fullscreen'
-      frame.addEventListener('load', () => rest(!(open && tab === 'game')))
-      panes.game.append(frame)
-    }
-    rest(false)
-    frame.focus()
-  }
-
   function pick(to) {
     tab = to
     if (document.activeElement?.dataset?.tab) $(`[data-tab=${to}]`).focus({ preventScroll: true })
     for (const t of TABS) { panes[t].hidden = t !== to; $(`[data-tab=${t}]`).setAttribute('aria-selected', String(t === to)) }
     map.show(open && to === 'map')
-    if (to === 'game') { if (open) startGame() } else rest(true)
     if (to === 'post') { if (!mail) mail = inbox(story()).find(m => !story().mails[m.id].read)?.id ?? inbox(story())[0]?.id ?? null; if (mail && open) show(mail); else drawPost() }
     if (to === 'map') $('#mapcard').hidden = true
   }
@@ -79,7 +62,7 @@ export function createComputer(root, { story, go, leave, changed, sfx, dev = fal
   })
   addEventListener('keydown', e => {
     if (!open || e.ctrlKey || e.metaKey || e.altKey) return
-    if (e.key === 'Escape') { e.preventDefault(); if (!$('#mapcard').hidden && tab === 'map') $('#mapcard').hidden = true; else leave() } else if ('123'.includes(e.key) && e.key) { sfx('key'); pick(TABS[e.key - 1]) } else if (tab === 'post' && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+    if (e.key === 'Escape') { e.preventDefault(); if (!$('#mapcard').hidden && tab === 'map') $('#mapcard').hidden = true; else leave() } else if ('12'.includes(e.key) && e.key) { sfx('key'); pick(TABS[e.key - 1]) } else if (tab === 'post' && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
       const list = inbox(story()), i = list.findIndex(m => m.id === mail) + (e.key === 'ArrowDown' ? 1 : -1)
       if (list[i]) { e.preventDefault(); show(list[i].id) }
     }
@@ -94,21 +77,17 @@ export function createComputer(root, { story, go, leave, changed, sfx, dev = fal
   let from = null
   return {
     get open() { return open }, get tab() { return tab }, map, pick, show,
-    pauseGame(on) { paused = on; rest(true) },
     // Lend the same map and camera to the pause menu while the computer is off.
     pauseMap(host) {
       panes.map.querySelector('#mapcard').hidden = true
       if (host) host.append(panes.map)
-      else root.insertBefore(panes.map, panes.game)
+      else root.append(panes.map)
       panes.map.hidden = !host
       map.show(!!host)
       if (host) map.refresh()
     },
-    turnOn(rect) { closing?.cancel(); open = true; from = rect; root.hidden = false; badge(); pick(tab === 'post' || unread(story()) ? 'post' : tab); const a = grow(rect, false); if (tab !== 'game') $(`[data-tab=${tab}]`).focus({ preventScroll: true }); return a?.finished },
-    // (the frame stays, asleep: the game in it goes on earning)
-    async turnOff() { if (!open) return; open = false; map.show(false); rest(true); const a = closing = grow(from, true); await a?.finished.catch(() => {}); if (!open) root.hidden = true },
-    // the game shut down and its memory given back: before a mission. (It saves as its page goes)
-    unload() { frame?.remove(); frame = null },
+    turnOn(rect) { closing?.cancel(); open = true; from = rect; root.hidden = false; badge(); pick(tab === 'post' || unread(story()) ? 'post' : tab); const a = grow(rect, false); $(`[data-tab=${tab}]`).focus({ preventScroll: true }); return a?.finished },
+    async turnOff() { if (!open) return; open = false; map.show(false); const a = closing = grow(from, true); await a?.finished.catch(() => {}); if (!open) root.hidden = true },
     arrived() { badge(); if (!open) return; map.refresh(); if (tab === 'post') drawPost() },
     refresh() { badge(); drawPost(); map.refresh() },
   }
@@ -119,7 +98,7 @@ export function drawScreen(g, w, h, S) {
   const n = unread(S), list = inbox(S), f = (px, b = 500) => { g.font = `${b} ${px}px Rubik, sans-serif` }
   g.fillStyle = '#e9ede9'; g.fillRect(0, 0, w, h); g.fillStyle = '#17362b'; g.fillRect(0, 0, w, h * .1)
   g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = '#fff'; f(26, 600)
-  ;['Post', 'Karta', 'Tjusterby Tycoon'].reduce((x, t, i) => { g.globalAlpha = i ? .6 : 1; g.fillText(t, x, h * .052); return x + g.measureText(t).width + 44 }, 28); g.globalAlpha = 1
+  ;['Post', 'Karta'].reduce((x, t, i) => { g.globalAlpha = i ? .6 : 1; g.fillText(t, x, h * .052); return x + g.measureText(t).width + 44 }, 28); g.globalAlpha = 1
   g.fillStyle = '#fff'; g.fillRect(w * .32, h * .1, w * .68, h * .9)
   list.slice(0, 5).forEach((m, i) => { const y = h * .1 + i * 84, fresh = !S.mails[m.id].read; if (fresh) { g.fillStyle = '#f7dfae'; g.fillRect(0, y, w * .32, 84) } g.fillStyle = '#16221d'; f(20, fresh ? 700 : 500); g.fillText(m.subject.slice(0, 28), 24, y + 30); g.fillStyle = '#5c6b64'; f(18, 400); g.fillText(m.from, 24, y + 58) })
   g.fillStyle = '#16221d'; f(n ? 46 : 38, 700); g.fillText(n ? `${n} ${n > 1 ? 'nya mejl' : 'nytt mejl'}` : 'Inga nya mejl', w * .37, h * .24)

@@ -20,3 +20,5 @@ export const RECT = { x0, z0, x1, z1 }
 const within = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if (P[i][1] > z !== P[j][1] > z && x < (P[j][0] - P[i][0]) * (z - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c }
 export const regionAt = (x, z) => REGIONS.find(r => within(r.poly, x, z)) ?? null
 export const explored = (open, x, z) => open.includes(regionAt(x, z)?.id)
+// what the levels finished (state.js completedRegions) open of Tjusterby Tycoon: there is something to build once the first one is
+export const tycoonOpen = clear => clear.includes('skoldvik')
