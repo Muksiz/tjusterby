@@ -30,7 +30,7 @@ import { createSwimHud } from './swimhud.js'
 import { GAMES } from './swimgames.js'
 import { createPause } from './pause.js'
 import { createFps } from './fps.js'
-import { SAVE, eraseStory, openRegions, restoreStory, tickStory } from './state.js'
+import { SAVE, eraseStory, journalOf, openRegions, restoreStory, tickStory } from './state.js'
 
 const $ = s => document.querySelector(s), params = new URLSearchParams(location.search), DEV = params.has('dev'), HELD = DEV && params.has('nobudget')
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -292,7 +292,7 @@ setInterval(() => {
   timers.step(dt * 1000)
   if (switcher.id === 'home' && !document.hidden) {
     const came = tickStory(S, dt)
-    if (came.length) { save(); pc.arrived(came); switcher.place.refreshScreen?.(); if (S.t > 2) { sfx('mail'); if (!pc.open) line(['Datorn', 'Ett nytt mejl har kommit.']) } }
+    if (came.length) { save(); pc.arrived(); switcher.place.refreshScreen?.(); if (S.t > 2) sfx('mail') }
   }
   if (pc.open || p.frame) return
   const scape = p.hear?.(camera.position, sky)
@@ -368,7 +368,7 @@ addEventListener('contextmenu', e => { if (e.target === el) e.preventDefault() }
 // ---------- the start ----------
 const pc = createComputer($('#pc'), { story: () => S, go: startMission, leave: standUp, changed: save, sfx, dev: DEV, reduce })
 const menu = createPause(pause, {
-  pc, resume, // (the frame's Esc handed on to this page: not a second one)
+  pc, journal: () => journalOf(S), resume, // (the frame's Esc handed on to this page: not a second one)
   escaping: () => lock.escaping || switcher.place?.frame && performance.now() - pausedAt < 300,
   settings: () => ({ quality, renderer: noGpu ? 'webgl' : engine, storyFps: prefs.storyFps === 'off' ? 'off' : 'on', noGpu, master: prefs.vol?.master ?? 100, restart: quality !== initialQuality || engine !== initialRenderer }),
   change(name, value) {

@@ -104,6 +104,12 @@ export function readMail(S, id) { if (!S.mails[id] || S.mails[id].read) return f
 // the missions given so far: { id, state: 'new' | 'begun' | 'done', ... }
 export const missionsOf = S => [...Object.keys(MISSIONS).filter(id => MISSIONS[id].when?.(S)), ...inbox(S).filter(m => m.mission).map(m => m.mission)].map(id => ({ id, ...MISSIONS[id], state: S.missions[id].done ? 'done' : S.missions[id].begun ? 'begun' : 'new' }))
 
+// the journal in the pause menu, which is what drives the story: a section for each mission told of, with what there is to do in it.
+// (only the first one so far)
+export function journalOf(S) {
+  return S.mails.naste ? [{ id: 'naste', title: MISSIONS.naste.title, items: [{ text: 'Öppna e-posten', done: S.mails.naste.read }] }] : []
+}
+
 // The embedded Tycoon has its own save and ending history. Keep standalone saves and preferences.
 export function eraseStory(storage, dev) {
   const suffix = dev ? '-dev' : '', idle = SAVE + '-idle' + suffix

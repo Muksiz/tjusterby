@@ -1,5 +1,5 @@
 // The computer and the pause menu share one map, including its camera and explored regions.
-export function createPause(dialog, { pc, resume, escaping, settings, change, reload, reset }) {
+export function createPause(dialog, { pc, journal, resume, escaping, settings, change, reload, reset }) {
   const $ = s => dialog.querySelector(s), buttons = [...dialog.querySelectorAll('nav button')]
   const map = $('#pauseMap'), volume = $('#volume')
   // the volume as a row of bars, one for every 5 %, under a see-through slider
@@ -14,6 +14,16 @@ export function createPause(dialog, { pc, resume, escaping, settings, change, re
       b.classList.toggle('at', i === Math.round(at))
     })
     dialog.querySelector('.sound').dataset.level = v === 0 ? 'off' : v < 50 ? 'low' : 'high'
+  }
+  // a section for each mission, what is done in it struck through
+  function drawJournal() {
+    $('#journal').replaceChildren(...journal().map(({ title, items }) => {
+      const section = document.createElement('section'), h = document.createElement('h2'), ul = document.createElement('ul')
+      h.textContent = title
+      ul.append(...items.map(({ text, done }) => { const li = document.createElement('li'), t = document.createElement(done ? 's' : 'span'); t.textContent = text; li.append(t); return li }))
+      section.append(h, ul)
+      return section
+    }))
   }
   let panel = null
   function confirm(on) {
@@ -79,7 +89,7 @@ export function createPause(dialog, { pc, resume, escaping, settings, change, re
   }
   return {
     // place: where the player is: its colours (story.css)
-    show(place) { dialog.dataset.theme = place; sync(); dialog.showModal(); select(buttons[0]) },
+    show(place) { dialog.dataset.theme = place; sync(); drawJournal(); dialog.showModal(); select(buttons[0]) },
     close() {
       if (panel === map) pc.pauseMap(null)
       panel.hidden = true
