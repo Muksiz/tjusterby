@@ -1,51 +1,65 @@
 // Pure simulation and floorplan for the detailed player house & fenced backyard scene (1 unit = 1 metre).
-// Holds exact room/yard dimensions, collision solids, walkable heights, interactive furniture (multi-person
-// backyard porch swing, sunlit indoor hammock, sauna stove löyly, doors, blinds, art catalogue, the loft's beanbags, the
-// jacuzzi, front exit gate), and the dog’s yard and indoor routines.
+// Holds exact room/yard dimensions, collision solids, walkable heights, what can be jumped up on, interactive furniture
+// (multi-person backyard porch swing, sunlit indoor hammock, sauna stove löyly, doors, blinds, art catalogue, the
+// jacuzzi, what one sits and lies on), and the dog’s yard and indoor routines.
 // No DOM, no three.js — directly unit-testable.
-import { createLegs, legsStep, legsFloor, legsPace } from '../legs.js'
+import { LEGS, createLegs, legsStep, legsFloor, legsPace } from '../legs.js'
 import { DAY_T, EVENING_T, MORNING_T, NIGHT_T } from '../daytime.js'
 import { solidGrid } from '../walk.js'
-import { HOME_LAYOUT } from './homelayout.js'
+import { CARS, HOME_LAYOUT } from './homelayout.js'
 
-export { HOME_LAYOUT }
+export { CARS, HOME_LAYOUT }
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 
-export const HOME_BOUNDS = { x0: -12.5, x1: 12.5, z0: -22.5, z1: 11.4 }
+// How far (x, z) is outside the fence (negative inside it). One can walk HOME_LAYOUT.roam out from it, all the way round:
+// farther off the map takes over
+const outside = (x, z) => { const { fence: f } = HOME_LAYOUT; return Math.max(f.x0 - x, x - f.x1, f.z0 - z, z - f.z1) }
+const OUT = HOME_LAYOUT.roam + .6
+export const HOME_BOUNDS = { x0: HOME_LAYOUT.fence.x0 - OUT, x1: HOME_LAYOUT.fence.x1 + OUT, z0: HOME_LAYOUT.fence.z0 - OUT, z1: HOME_LAYOUT.fence.z1 + OUT }
 
 // Spawn just inside the front door looking across the sunlit living room, hammock, bed & Supra painting, and backyard
 export const HOME_SPAWN = { x: -1.5, z: 4.35, y: 0.22, yaw: -0.18, pitch: -0.05 }
 
 // First-person walker metrics in 1:1 metre scale
 export const HOME_WALKER = { eye: 1.62, r: 0.26, speed: 3.4, run: 5.8 }
+// The jump at home: up on a table, a sofa or the car's bonnet, while the worktop and the greenhouse's boxes take a
+// crouch in the air as well
+const HOME_LEGS = { ...LEGS, jump: 3.8 }
 
 // Interactive hotspots inside the house & backyard. aim: only when looked at (doors, blinds and the like, which stand
-// close to other things); loft: up there; label: what E does, or [when it is shut, when it is open]
+// close to other things); loft: up there; x0, x1: it is as long as that along x; label: what E does, or [when it is shut,
+// when it is open]
 const OPEN_SHUT = ['Öppna', 'Stäng']
+// The table's three chairs (assets/home/interior.js kitchen), the last with a sheepskin on, and the two loungers by the
+// jacuzzi (spa.js): their middles along x
+const CHAIRS = [{ x: -1.5, z: 1.15 }, { x: -1.52, z: 1.82 }, { x: -2.74, z: 1.5 }], STOOL = CHAIRS[2], LOUNGERS = [2.675, 3.825]
 export const HOME_INTERACTABLES = [
-  { id: 'swing', x: HOME_LAYOUT.swing.x, z: HOME_LAYOUT.swing.z, r: 2.4, label: 'Gunga i trädgårdsgungan' },
+  { id: 'swing', x: HOME_LAYOUT.swing.x, z: HOME_LAYOUT.swing.z, r: 2.4, label: 'Sätt dig' },
   { id: 'hammock', x: HOME_LAYOUT.hammock.x, z: HOME_LAYOUT.hammock.z, r: 1.85, label: 'Hängmatta' },
-  { id: 'sauna', x: HOME_LAYOUT.sauna.kiuas.x + 0.55, z: HOME_LAYOUT.sauna.kiuas.z - 0.1, r: 1.75, label: 'Kasta bad på bastuaggregatet' },
-  { id: 'exit', x: -1.5, z: HOME_LAYOUT.fence.z1 + 0.35, r: 2.1, label: 'Gå ut till Tjusterby' },
+  { id: 'sauna', x: HOME_LAYOUT.sauna.kiuas.x + 0.55, z: HOME_LAYOUT.sauna.kiuas.z - 0.1, r: 1.75, label: 'Basta' },
+  { id: 'bench', x: -2.9, x0: -3.5, x1: -2.3, z: -4.85, r: 1.4, aim: true, label: 'Sätt dig' },
+  { id: 'stool', x: STOOL.x, z: STOOL.z, r: 1.2, aim: true, label: 'Sätt dig' },
+  { id: 'lounger', x: LOUNGERS[0], z: -19.6, r: 1.5, aim: true, label: 'Ligg ner' },
   { id: 'frontdoor', x: -1.5, z: HOME_LAYOUT.doors.front.z, r: 2.3, aim: true, label: OPEN_SHUT },
   { id: 'saunadoor', x: -1.97, z: HOME_LAYOUT.doors.sauna.z, r: 1.5, aim: true, label: OPEN_SHUT },
   { id: 'blinds', x: 1.85, z: 5.6, r: 1.8, aim: true, label: OPEN_SHUT },
   { id: 'catalog', x: HOME_LAYOUT.catalog.x, z: HOME_LAYOUT.catalog.z, r: 1.45, aim: true, label: 'Bläddra' },
-  { id: 'jacuzzi', x: HOME_LAYOUT.spa.tub.x, z: HOME_LAYOUT.spa.tub.z, r: 2.4, label: 'Kliv i jacuzzin' },
+  { id: 'jacuzzi', x: HOME_LAYOUT.spa.tub.x, z: HOME_LAYOUT.spa.tub.z, r: 2.4, label: 'Kliv i' },
   { id: 'bag', x: HOME_LAYOUT.bag.x, z: HOME_LAYOUT.bag.z, r: 1.5, label: 'Ta badväskan' },
   { id: 'computer', x: HOME_LAYOUT.desk.x, z: HOME_LAYOUT.desk.z, r: 1.7, aim: true, label: 'Sätt dig vid datorn' },
   { id: 'wardrobe', x: HOME_LAYOUT.wardrobe.x - .3, z: HOME_LAYOUT.wardrobe.z, r: 1.7, aim: true, label: OPEN_SHUT },
-  { id: 'm5', x: HOME_LAYOUT.m5.x, z: HOME_LAYOUT.m5.z, r: 2.8, aim: true, label: 'Kör' },
   { id: 'supra', x: HOME_LAYOUT.supra.x, z: HOME_LAYOUT.supra.z, r: 2.4, aim: true, label: 'Kör' },
   { id: 'recall', x: HOME_LAYOUT.recall.x, z: HOME_LAYOUT.recall.z, r: 1.6, aim: true, label: 'Hämta Supran' },
-  ...HOME_LAYOUT.beanbags.map(b => ({ id: 'beanbag', x: b.x, z: b.z, r: 1.15, loft: true, bag: b, label: 'Sjunk ner i sittsäcken' })),
+  ...HOME_LAYOUT.beanbags.map(b => ({ id: 'beanbag', x: b.x, z: b.z, r: 1.15, loft: true, bag: b, label: 'Sätt dig' })),
 ]
 
-// How high a jump's feet may miss a bench's top by, and how much of the stair is climbed at once
-const STEP_UP = .12, CLIMB = .8
+// How high a jump's feet may miss a top by, how far outside its edge one still stands on it, how far down one falls rather
+// than steps, and how much of the stair is climbed at once
+const STEP_UP = .14, LEDGE = .2, FALL = .3, CLIMB = .8
 // (over this height the loft's walls and rails are what stops you, under it the rooms')
 const UPSTAIRS = 2.4
+const aloft = (x, z, feet) => feet > UPSTAIRS && Math.abs(x) < 3 && z > HOME_LAYOUT.stair.z0 && z < HOME_LAYOUT.house.z1
 const stairAt = z => {
   const { stair, house, loft } = HOME_LAYOUT
   return house.floorY + (loft.y - house.floorY) * clamp((z - stair.z0) / (stair.z1 - stair.z0), 0, 1)
@@ -53,14 +67,11 @@ const stairAt = z => {
 export const onStair = (x, z) => { const { stair } = HOME_LAYOUT; return x > stair.x0 && x < stair.x1 && z > stair.z0 && z < stair.z1 }
 
 // Floor / deck / ground height at (x, z) in metres (smooth step onto front & back decks and inside house). feet: how high
-// the walker's are: what lies over them (the loft, a bench) is not a floor to them
+// the walker's are: what lies over them (the loft) is not a floor to them. (what is jumped up on: createHomeEnv's floorAt)
 export function homeFloorAt(x, z, feet = 0) {
-  const { house, frontDeck, backDeck, garage, loft, benches, sauna, spa } = HOME_LAYOUT
+  const { house, frontDeck, backDeck, garage, loft, spa } = HOME_LAYOUT
   if (feet > UPSTAIRS && z >= loft.z0 && z < house.z1 && Math.abs(x) < 3) return loft.y
   if (onStair(x, z) && stairAt(z) <= feet + CLIMB) return stairAt(z)
-  if (x > sauna.x0 && x < sauna.x1 && feet > house.floorY + .1) {
-    for (let i = benches.length - 1; i >= 0; i--) if (z > benches[i].z0 && z <= benches[i].z1 && benches[i].top <= feet + STEP_UP) return benches[i].top
-  }
   if (x >= house.x0 - 0.05 && x <= house.x1 + 0.05 && z >= backDeck.z0 && z <= frontDeck.z1) return house.floorY
   // Smooth front steps (z = 7.6..8.3)
   if (x >= -2.9 && x <= 0.1 && z > frontDeck.z1 && z <= frontDeck.z1 + 0.7) {
@@ -77,12 +88,17 @@ export function homeFloorAt(x, z, feet = 0) {
   return 0
 }
 
-// The highest the eyes can be at (x, z): under the roof's lining, the loft's boards or the sauna's ceiling
+// The highest the eyes can be at (x, z): under the roof's lining, the loft's boards, the sauna's ceiling,
+// the lamp over the kitchen table or the greenhouse's glass
 export function homeCeilingAt(x, z, feet = 0) {
-  const { house, loft, sauna, bathroom } = HOME_LAYOUT
+  const { house, loft, sauna, bathroom, greenhouse: g } = HOME_LAYOUT
+  if (x > g.x0 && x < g.x1 && z > g.z0 && z < g.z1) return 2.08 + 1.05 * (1 - Math.abs(2 * z - g.z0 - g.z1) / (g.z1 - g.z0))
   if (Math.abs(x) > house.x1 || Math.abs(z) > house.z1) return Infinity
   const roof = house.ridgeY - .5 - Math.abs(x) * (house.ridgeY - house.kneeY) / house.x1
   if (x < sauna.x1 && z < bathroom.z1) return Math.min(roof, house.floorY + 2.5)
+  // (up on the kitchen table one stoops under its lamp)
+  const lamp = Math.hypot(x + 2.12, z - 1.48)
+  if (lamp < .7) return Math.min(roof, house.floorY + 1.95 + Math.max(0, lamp - .36) * 1.5)
   if (z > loft.z0 && feet < UPSTAIRS && Math.abs(x) < 3) return Math.min(roof, loft.y - .28)
   return roof
 }
@@ -90,14 +106,27 @@ export function homeCeilingAt(x, z, feet = 0) {
 // The rain barrel stands clear of the house's back corner, under the spout of its gutter (the eave is low: half a cask)
 export const BARREL = { x: -5.355, z: -6.76, r: .4, top: .52 }
 
+// The Supra's outline from the side: how far behind its nose, and how high its sheet metal is there
+const SUPRA_SIDE = [[0, .62], [.3, .7], [.55, .8], [.8, .85], [1.55, .86], [1.85, 1.02], [2.1, 1.16], [2.35, 1.23], [2.85, 1.29], [3.3, 1.25], [3.8, 1.13], [4.1, 1.02], [4.4, .99]]
+// A parked car as what stops the walker and what one stands on: thin slices along it, so that one walks up its windscreen
+function carSolids(kind) {
+  const c = HOME_LAYOUT[kind], N = 36, d = c.d / N
+  if (kind !== 'supra') return [{ x: c.x, z: c.z, w: c.w, d: c.d }]
+  return Array.from({ length: N }, (_, i) => {
+    const at = (i + .5) * d, k = Math.max(1, SUPRA_SIDE.findIndex(p => p[0] >= at)), [a, ya] = SUPRA_SIDE[k - 1], [b, yb] = SUPRA_SIDE[k]
+    return { x: c.x, z: c.z + c.d / 2 - at, w: c.w, d, top: c.y + ya + (yb - ya) * (at - a) / (b - a) }
+  })
+}
+
 // Solid collision boxes & circles for walk.js solidGrid: walls (leaving every doorway/gate open),
 // major furniture, greenhouse walls (with open doorway), open garage walls (no front gate!), fence, and garden beds.
+// What has a top (metres over the ground, the house's floor at floorY) can be jumped up on.
 export function buildHomeSolids() {
-  const { house, fence, garage, greenhouse, swing, bed, sauna, bathroom, beds, trees, desk, wardrobe } = HOME_LAYOUT
-  const list = []
-  const rect = (x0, x1, z0, z1) => {
+  const { house, fence, garage, greenhouse, swing, bed, nightstand, mower, sauna, bathroom, beds, trees, desk, wardrobe, woodpile, frontDeck, benches } = HOME_LAYOUT
+  const list = [], F = house.floorY
+  const rect = (x0, x1, z0, z1, top) => {
     const w = x1 - x0, d = z1 - z0
-    if (w > 0.02 && d > 0.02) list.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w, d, a: 0 })
+    if (w > 0.02 && d > 0.02) list.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w, d, a: 0, top })
   }
   const t = 0.24 // exterior wall thickness
 
@@ -117,26 +146,31 @@ export function buildHomeSolids() {
 
   // --- Major interior furniture ---
   // Kitchen counter run & retro fridge (left side)
-  rect(-4.65, -3.55, -.4, 2.85)
+  rect(-4.65, -3.75, -.4, 2.85, F + .92)
   rect(-4.65, -3.35, -1.5, -.42) // the fridge stands out from the slope
   rect(-4.65, -3.95, 3.15, 4.4) // bookcase
-  // Dining table (kept compact so you can walk all around it)
-  rect(-2.55, -1.65, 0.8, 2.15)
+  // Dining table (kept compact so you can walk all around it) and its chairs
+  rect(-2.55, -1.65, 0.8, 2.15, F + .75)
+  for (const c of CHAIRS) list.push({ ...c, r: .2, top: F + .47 })
   // Living room sofa, coffee table, TV console & wood stove
-  rect(0.95, 1.85, 2.15, 4.45) // sofa
-  rect(2.35, 3.05, 2.6, 3.85) // coffee table
+  rect(1.12, 1.85, 2.15, 4.35, F + .47) // the sofa's seat, back and arms
+  rect(.94, 1.12, 2.1, 4.4, F + .82)
+  for (const z of [2.18, 4.32]) rect(1.12, 1.82, z - .08, z + .08, F + .6)
+  rect(2.35, 3.05, 2.6, 3.85, F + .43) // coffee table
   rect(3.72, 4.65, 1.9, 5.0) // TV console and records
   list.push({ x: 3.9, z: 0.35, r: 0.55 }) // wood stove
-  // Wide comfy king bed & nightstands
-  rect(bed.x - bed.w / 2, bed.x + bed.w / 2, bed.z - bed.d / 2, bed.z + bed.d / 2)
-  rect(bed.x - bed.w / 2 - 0.4, bed.x - bed.w / 2, -5.55, -5.0)
-  rect(bed.x + bed.w / 2, bed.x + bed.w / 2 + 0.55, -5.55, -4.9)
+  // Wide comfy king bed & its nightstand
+  rect(bed.x - bed.w / 2, bed.x + bed.w / 2, bed.z - bed.d / 2, bed.z + bed.d / 2, F + .5)
+  rect(nightstand.x - nightstand.w / 2, nightstand.x + nightstand.w / 2, house.z0 + t, nightstand.z + nightstand.d / 2)
   // The computer's desk against the bath's wall, and its chair
-  rect(desk.x - desk.d / 2, desk.x + desk.d / 2 + .2, desk.z - desk.w / 2, desk.z + desk.w / 2)
+  rect(desk.x - desk.d / 2, desk.x + desk.d / 2, desk.z - desk.w / 2, desk.z + desk.w / 2, F + desk.top)
+  rect(desk.x + desk.d / 2 + .08, desk.x + desk.d / 2 + .4, desk.z - .22, desk.z + .22, F + .46)
   // Bathroom fixtures & sauna benches/kiuas
-  rect(-4.05, -3.05, -2.2, -1.65) // vanity
-  rect(-2.55, -1.85, -2.2, -1.65) // toilet
-  // the shower's glass screen (the benches are jumped up on: HOME_LAYOUT.benches)
+  rect(-4.05, -3.05, -2.2, -1.65, F + .8) // vanity
+  rect(-2.4, -2.0, -2.35, -1.85, F + .45) // toilet, its lid shut, and its cistern
+  rect(-2.4, -2.0, -1.85, -1.65, F + .8)
+  for (const b of benches) rect(sauna.x0, sauna.x1 - .14, b.z0, b.z1, b.top)
+  // the shower's glass screen
   rect(HOME_LAYOUT.screen.x0, HOME_LAYOUT.screen.x1, HOME_LAYOUT.screen.z - .025, HOME_LAYOUT.screen.z + .025)
   // The loft stair: its two sides, and what is under its upper end
   const { stair, spa } = HOME_LAYOUT
@@ -150,6 +184,15 @@ export function buildHomeSolids() {
   rect(garage.x1 - 0.25, garage.x1, garage.z0, garage.z1) // right wall
   rect(garage.x0 + 0.35, garage.x1 - 0.35, garage.z0 + 0.25, garage.z0 + 1.1) // workbench
   rect(wardrobe.x - wardrobe.d / 2, wardrobe.x + wardrobe.d / 2, wardrobe.z - wardrobe.w / 2, wardrobe.z + wardrobe.w / 2)
+  rect(mower.x - mower.w / 2, mower.x + mower.w / 2, mower.z - mower.d / 2, mower.z + mower.d / 2)
+
+  // the firewood against its outer wall, with room to get past between it and the house
+  rect(woodpile.x0, woodpile.x1, woodpile.z0, woodpile.z1)
+
+  // --- On the decks: the table with its two chairs behind the house, the bench before it ---
+  rect(-3.53, -2.67, -7.48, -6.62, F + .71)
+  for (const x of [-3.92, -2.28]) rect(x - .27, x + .27, -7.32, -6.78, F + .5)
+  rect(1.2, 3.3, frontDeck.z0 + .49, frontDeck.z0 + .95, F + .47)
 
   // --- Walk-in greenhouse (open doorway on +X wall at z∈[-13.9, -12.5]) ---
   rect(greenhouse.x0, greenhouse.x1, greenhouse.z0, greenhouse.z0 + 0.18) // back
@@ -158,8 +201,8 @@ export function buildHomeSolids() {
   rect(greenhouse.x1 - 0.18, greenhouse.x1, greenhouse.z0, greenhouse.doorZ0) // right-back
   rect(greenhouse.x1 - 0.18, greenhouse.x1, greenhouse.doorZ1, greenhouse.z1) // right-front
   // Greenhouse side potting benches (wide central aisle remains walkable)
-  rect(greenhouse.x0 + 0.22, greenhouse.x1 - 0.45, greenhouse.z0 + 0.2, greenhouse.z0 + 0.95)
-  rect(greenhouse.x0 + 0.22, greenhouse.x1 - 0.45, greenhouse.z1 - 0.95, greenhouse.z1 - 0.2)
+  rect(greenhouse.x0 + 0.22, greenhouse.x1 - 0.45, greenhouse.z0 + 0.2, greenhouse.z0 + 0.95, .95)
+  rect(greenhouse.x0 + 0.22, greenhouse.x1 - 0.45, greenhouse.z1 - 0.95, greenhouse.z1 - 0.2, .95)
 
   // --- Perimeter wooden fence (with open front gate x∈[-2.6,-0.4] and open garage drive x>5.4) ---
   rect(fence.x0, fence.x1, fence.z0 - 0.2, fence.z0 + 0.2) // back fence
@@ -168,7 +211,7 @@ export function buildHomeSolids() {
   rect(fence.x0, fence.gateX0, fence.z1 - 0.2, fence.z1 + 0.2) // front left
   rect(fence.gateX1, fence.driveX0, fence.z1 - 0.2, fence.z1 + 0.2) // front middle
 
-  // --- Backyard swing A-frame end posts (leave the front seat approach open for sitting!) ---
+  // --- Backyard swing A-frame end posts (its bench is pushed: pushSwing) ---
   const sc = Math.cos(swing.ry), ss = Math.sin(swing.ry)
   for (const sx of [-1.45, 1.45]) {
     list.push({ x: swing.x + sx * sc, z: swing.z - sx * ss, r: 0.42 })
@@ -179,13 +222,13 @@ export function buildHomeSolids() {
   rect(tx - th, tx + th, tz - th, tz + th)
   rect(spa.x0, spa.x1, spa.z0, spa.z0 + .16)
   for (const x of [tx - 1.6, tx + 1.6]) list.push({ x, z: tz + 1.75, r: .09 })
-  rect(2.35, 3.0, -20.6, -18.75)
-  rect(3.5, 4.15, -20.6, -18.75)
+  for (const x of LOUNGERS) for (const [z0, z1, top] of [[-19.97, -18.75, .36], [-20.28, -19.97, .52], [-20.6, -20.28, .7]]) rect(x - .325, x + .325, z0, z1, spa.y + top)
+  list.push({ x: 3.25, z: -19.75, r: .19, top: spa.y + .43 })
   // the rain barrel at the back corner
-  list.push({ x: BARREL.x, z: BARREL.z, r: BARREL.r })
+  list.push({ x: BARREL.x, z: BARREL.z, r: BARREL.r, top: BARREL.top })
 
   // --- Raised vegetable garden beds, apple tree trunks & flagpole base ---
-  for (const b of beds) rect(b.x - b.w / 2, b.x + b.w / 2, b.z - b.d / 2, b.z + b.d / 2)
+  for (const b of beds) rect(b.x - b.w / 2, b.x + b.w / 2, b.z - b.d / 2, b.z + b.d / 2, .36)
   for (const tr of trees) list.push({ x: tr.x, z: tr.z, r: tr.r })
   list.push({ x: HOME_LAYOUT.flagpole.x, z: HOME_LAYOUT.flagpole.z, r: 0.32 })
 
@@ -206,32 +249,39 @@ function buildLoftSolids() {
 }
 
 // What the walker meets: the rooms' and the garden's solids, the loft's, and the doors: the front one shut to begin with.
-// cars: which of them stand at home; one that is away is not in the way
-export const CARS = ['m5', 'supra']
-export function createHomeEnv({ cars = { m5: true, supra: true } } = {}) {
-  const { doors, benches, sauna } = HOME_LAYOUT
+// cars: which of them stand at home; one that is away is not in the way. floorAt(x, z, feet): what one stands on there, the
+// floor or the highest top within reach of the feet. land(x, z), wet(x, z): outside the fence, how high the ground lies and
+// whether there is water, which one doesn't walk out into
+export function createHomeEnv({ cars = { supra: true }, land = null, wet = null } = {}) {
+  const { doors } = HOME_LAYOUT
   const one = (x0, x1, z0, z1) => solidGrid([{ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, a: 0 }], 6)
-  return {
+  const env = {
     solids: solidGrid(buildHomeSolids(), 6),
     upstairs: solidGrid(buildLoftSolids(), 6),
     doors: Object.fromEntries(Object.entries(doors).map(([k, d]) => [k, { open: k !== 'front', leaf: one(d.x0, d.x1, d.z - .04, d.z + .04) }])),
-    cars: Object.fromEntries(CARS.map(k => { const c = HOME_LAYOUT[k]; return [k, { home: !!cars[k], body: one(c.x - c.w / 2, c.x + c.w / 2, c.z - c.d / 2, c.z + c.d / 2) }] })),
-    benches: benches.map(b => ({ top: b.top, front: one(sauna.x0, sauna.x1 - .14, b.z0, b.z1) })),
+    cars: Object.fromEntries(CARS.map(k => [k, { home: !!cars[k], body: solidGrid(carSolids(k), 6) }])),
     bounds: HOME_BOUNDS,
-    floorAt: homeFloorAt,
+    wet: (x, z) => !!wet && outside(x, z) > 0 && wet(x, z),
+    floorAt(x, z, feet = 0) {
+      let y = land && outside(x, z) > .5 ? land(x, z) : homeFloorAt(x, z, feet)
+      if (aloft(x, z, feet)) return y
+      y = Math.max(y, env.solids.over(x, z, LEDGE, feet + STEP_UP))
+      for (const k in env.cars) if (env.cars[k].home) y = Math.max(y, env.cars[k].body.over(x, z, LEDGE, feet + STEP_UP))
+      return y
+    },
   }
+  return env
 }
 
 // Move the walker (x, z, feet high) out of whatever stands in its way: into _push
 function clearOf(env, x, z, feet) {
-  const r = HOME_WALKER.r
-  if (feet > UPSTAIRS && env.upstairs) return env.upstairs.push(x, z, r, _push)
-  env.solids.push(x, z, r, _push)
+  const r = HOME_WALKER.r, high = feet + STEP_UP
+  if (aloft(x, z, feet)) return env.upstairs.push(x, z, r, _push)
+  env.solids.push(x, z, r, _push, high)
   let n = 0
   for (const k in env.doors) if (!env.doors[k].open) n += env.doors[k].leaf.push(_push.x, _push.z, r, _push)
-  for (const k in env.cars) if (env.cars[k].home) n += env.cars[k].body.push(_push.x, _push.z, r, _push)
-  if (env.benches) for (let i = 0; i < env.benches.length; i++) if (feet < env.benches[i].top - STEP_UP) n += env.benches[i].front.push(_push.x, _push.z, r, _push)
-  if (n) env.solids.push(_push.x, _push.z, r, _push)
+  for (const k in env.cars) if (env.cars[k].home) n += env.cars[k].body.push(_push.x, _push.z, r, _push, high)
+  if (n) env.solids.push(_push.x, _push.z, r, _push, high)
 }
 
 // Find the interactable within reach of (x, z) that is meant: the nearest, and with a yaw the one looked at. y: the
@@ -240,7 +290,7 @@ export function nearestHomeInteractable(x, z, { yaw = null, y = 0, not = null } 
   let best = null, bestD = Infinity
   for (const it of HOME_INTERACTABLES) {
     if (!!it.loft !== y > UPSTAIRS || not?.(it)) continue
-    const dx = it.x - x, dz = it.z - z, d = Math.hypot(dx, dz)
+    const dx = (it.x0 === undefined ? it.x : clamp(x, it.x0, it.x1)) - x, dz = it.z - z, d = Math.hypot(dx, dz)
     if (d > it.r) continue
     let score = d
     if (yaw !== null) {
@@ -261,12 +311,12 @@ export function homeClockHour(tod) {
   return best[1]
 }
 
-// Step first-person walking inside the house & backyard (1:1 metre scale)
+// Step first-person walking inside the house & backyard (1:1 metre scale). Returns whether one has walked off, out on the map
 const _push = { x: 0, z: 0 }
 // (me.lift: how far the eyes are off their standing height, jumping or crouched: legs.js)
 export function stepHomeWalk(me, input, dt, env) {
   const legs = me.legs ??= createLegs(), y0 = me.y
-  const spd = (input.run ? HOME_WALKER.run : HOME_WALKER.speed) * legsPace(legs) * (onStair(me.x, me.z) ? .38 : 1), feet = me.y + legs.h
+  const spd = (input.run ? HOME_WALKER.run : HOME_WALKER.speed) * legsPace(legs, HOME_LEGS) * (onStair(me.x, me.z) ? .38 : 1), feet = me.y + legs.h
   const f = input.f || 0, s = input.s || 0
   const len = Math.hypot(f, s)
   if (len > 1e-4) {
@@ -277,18 +327,50 @@ export function stepHomeWalk(me, input, dt, env) {
     const nx = clamp(me.x + vx * dt, env.bounds.x0 + HOME_WALKER.r, env.bounds.x1 - HOME_WALKER.r)
     const nz = clamp(me.z + vz * dt, env.bounds.z0 + HOME_WALKER.r, env.bounds.z1 - HOME_WALKER.r)
     clearOf(env, nx, nz, feet)
-    me.x = clamp(_push.x, env.bounds.x0 + HOME_WALKER.r, env.bounds.x1 - HOME_WALKER.r)
-    me.z = clamp(_push.z, env.bounds.z0 + HOME_WALKER.r, env.bounds.z1 - HOME_WALKER.r)
+    const x = clamp(_push.x, env.bounds.x0 + HOME_WALKER.r, env.bounds.x1 - HOME_WALKER.r)
+    const z = clamp(_push.z, env.bounds.z0 + HOME_WALKER.r, env.bounds.z1 - HOME_WALKER.r)
+    // (along the water's edge)
+    if (!env.wet(x, z)) { me.x = x; me.z = z } else if (!env.wet(x, me.z)) me.x = x; else if (!env.wet(me.x, z)) me.z = z
   }
   const targetY = env.floorAt(me.x, me.z, feet)
-  if (legs.up) { me.y = targetY; legsFloor(legs, me.y - y0) } else me.y += (targetY - me.y) * Math.min(1, dt * 18)
-  me.lift = Math.min(legsStep(legs, input, dt), homeCeilingAt(me.x, me.z, me.y) - me.y - HOME_WALKER.eye)
-  return me.z >= HOME_LAYOUT.exitZ
+  if (legs.up) {
+    me.y = targetY; legsFloor(legs, me.y - y0)
+    // (just short of a top one landed on: the rest of the way up is eased, as over a step)
+    if (!legs.up) me.y = Math.min(targetY, feet)
+  } else if (me.y - targetY > FALL && !onStair(me.x, me.z)) {
+    // (off an edge)
+    legs.h = legs.arc = me.y - targetY; legs.v = 0; legs.up = true
+    legs.tuck = legs.duck0 = legs.duck; legs.airPace = 1 - legs.duck * (1 - HOME_LEGS.slow)
+    me.y = targetY
+  } else me.y += (targetY - me.y) * Math.min(1, dt * 18)
+  const lift = legsStep(legs, input, dt, HOME_LEGS), ceiling = homeCeilingAt(me.x, me.z, me.y)
+  // (no higher than the head goes, knees bent)
+  const over = legs.h - Math.max(0, ceiling - me.y - HOME_WALKER.eye + HOME_LEGS.low)
+  if (legs.up && over > 0) { legs.h -= over; legs.arc -= over; legs.v = Math.min(0, legs.v) }
+  me.lift = Math.min(lift, ceiling - me.y - HOME_WALKER.eye)
+  return outside(me.x, me.z) > HOME_LAYOUT.roam
+}
+
+// The edge of where one can walk: a step over it is not taken, and asks whether to leave (true) instead. Once for each time
+// one sets off: whoever stays home and still holds the key down is not asked again.
+export function createHomeEdge() {
+  let asked = false
+  return {
+    // out: stepHomeWalk's answer; x, z: where me was before that step
+    step(out, me, x, z, input) {
+      if (!input.f && !input.s) asked = false
+      if (!out || outside(me.x, me.z) <= outside(x, z)) return false
+      me.x = x; me.z = z
+      if (asked) return false
+      return asked = true
+    },
+  }
 }
 
 // ---------- Interactive multi-person backyard porch swing physics ----------
 export function createSwingState() {
-  return { angle: 0, vel: 0, seated: false }
+  // (lz: how far before its beam the walker was a moment ago, pushSwing)
+  return { angle: 0, vel: 0, seated: false, lz: 0 }
 }
 
 // Damped pendulum with natural pumping from forward/back/space input while seated, or soft breeze while empty
@@ -327,6 +409,38 @@ export function stepSwing(sw, input, dt, clock = 0) {
     seat: { x: x + lz * s, y: ly, z: z + lz * c },
     eye: { x: x + ez * s, y: ey, z: z + ez * c },
   }
+}
+
+// The walker and the empty bench: whoever walks into it shoves it before them, forward or back, as far as it goes, and is
+// never let through. half: its length, deep: from its middle to its edge, far: the farthest it is shoved
+const SWING = { half: HOME_LAYOUT.swing.width / 2, deep: .4, far: .5 }
+export function pushSwing(sw, me, dt) {
+  const { x, z, ry, chainL } = HOME_LAYOUT.swing, c = Math.cos(ry), s = Math.sin(ry), dx = me.x - x, dz = me.z - z
+  const lx = dx * c - dz * s, lz = dx * s + dz * c, walked = dt > 0 ? clamp((lz - sw.lz) / dt, -8, 8) : 0, reach = SWING.deep + HOME_WALKER.r
+  sw.lz = lz
+  const at = Math.sin(sw.angle) * chainL, side = lz < at ? -1 : 1
+  if (sw.seated || Math.abs(lx) > SWING.half + HOME_WALKER.r || Math.abs(lz - at) >= reach) return false
+  sw.angle = clamp(Math.asin(clamp((lz - side * reach) / chainL, -1, 1)), -SWING.far, SWING.far)
+  // (off at the walker's pace; swinging back against them it only bumps)
+  sw.vel = -side * Math.max(-side * walked / chainL, sw.vel * side * .25, -side * sw.vel, 0)
+  const out = Math.sin(sw.angle) * chainL + side * reach
+  if ((out - lz) * side > 1e-9) { me.x = x + lx * c + out * s; me.z = z - lx * s + out * c; sw.lz = out }
+  return true
+}
+
+// ---------- Sitting and lying down ----------
+// Where the eyes are, and which way they look, of whoever sits down on `it` (HOME_INTERACTABLES) from where me stands
+export function seatOf(it, me, out = {}) {
+  const { house: { floorY: F }, benches, spa } = HOME_LAYOUT, at = (x, y, z, yaw, pitch) => Object.assign(out, { x, y, z, yaw, pitch })
+  // (looking out over the rail and down the house)
+  if (it.id === 'beanbag') return at(it.bag.x - Math.sin(it.bag.face) * .06, me.y + .84, it.bag.z - Math.cos(it.bag.face) * .06, it.bag.face, -.08)
+  // (at the table)
+  if (it.id === 'stool') return at(STOOL.x + .04, F + 1.24, STOOL.z, -Math.PI / 2, -.12)
+  // (on one's back, the head on the raised end, the feet towards the house)
+  if (it.id === 'lounger') return at(it.x, spa.y + .84, -20.12, Math.PI, .12)
+  // (from the floor on the lower bench, from up on it on the upper one)
+  const b = benches[me.y > F + .3 ? 1 : 0]
+  return at(clamp(me.x, it.x0, it.x1), b.top + .76, (b.z0 + b.z1) / 2, Math.PI, -.08)
 }
 
 // ---------- Interactive indoor hammock (hängmatta) ----------

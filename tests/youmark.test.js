@@ -81,7 +81,7 @@ describe('out on the map (src/story/outside.js)', () => {
     try {
       expect(t.asked).toEqual([['car', 'supra', true]]); expect(t.world.stand).toEqual(HOME_SLOTS)
       t.step('drive', 700, 900); t.step('leave'); t.step(null); t.asked.length = 0
-      t.world.stand = { m5: null, supra: { x: 703, z: 900, h: 1, board: 'main' } }
+      t.world.stand = { supra: { x: 703, z: 900, h: 1, board: 'main' } }
       expect(t.o.you()).toEqual({ x: 703, z: 900, board: 'main' })
       t.o.back(); expect(t.asked).toEqual([['car', 'supra']])
       t.step('walk', 710, 905); t.step(null); t.asked.length = 0

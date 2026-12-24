@@ -12,7 +12,8 @@ import { TYCOON_SAVE, editions } from '../tycoon/bladet.js'
 import { climateOf } from '../climate.js'
 import { storyTimers } from './timers.js'
 import { ambient, pauseAudio, setVolume, sfx } from '../audio/sound.js'
-import { RES_STEPS, createBudget } from '../world/budget.js'
+import { RES_STEPS, createBudget, stepsFor } from '../world/budget.js'
+import { PREFS, prefsOf } from '../prefs.js'
 import { createPlaceSwitch } from '../world/fpplaces.js'
 import { PAINTINGS, PRINTS, homeArt, togglePrint } from '../world/home/homeart.js'
 import { createKeys, keyTyping } from '../world/keys.js'
@@ -28,14 +29,19 @@ import '../entry.css'
 import '../tycoon/bladet.css'
 import { bookOf } from './side.js'
 import { LINES, createNaste } from './naste.js'
-import { carHome, comeHome, place, recall } from './cars.js'
+import { CAR, carHome, place, recall } from './cars.js'
 import { PLACES } from './places.js'
 import { createSwimHud } from './swimhud.js'
 import { GAMES } from './swimgames.js'
 import { createPause } from './pause.js'
+import { createLeave } from './leave.js'
+import { createLevelMap } from './levelmap.js'
+import { visit } from './mapsheet.js'
+import { REGIONS } from './regions.js'
 import { MAP_TOOLS, TELEPORTS, TOOLS, TRAFFIC_TOOLS, devQuery } from './devtools.js'
 import { createFps } from './fps.js'
 import { intro, skipOnce } from './intro.js'
+import { focus, frost } from './focus.js'
 import { SAVE, eraseAll, journalOf, openRegions, restoreStory, tickStory } from './state.js'
 
 const $ = s => document.querySelector(s), params = new URLSearchParams(location.search), DEV = params.has('dev'), HELD = DEV && params.has('nobudget')
@@ -44,9 +50,9 @@ const read = k => { try { return JSON.parse(localStorage.getItem(k)) } catch { r
 let resetting = false
 const KEY = SAVE + (DEV ? '-dev' : ''), S = restoreStory(read(KEY)), save = () => { if (resetting) return; try { localStorage.setItem(KEY, JSON.stringify(S)) } catch { /* private mode, or full */ } }
 // (the graphics, the sound and what hangs on the walls at home are shared with Tjusterby Tycoon)
-const PREFS = 'tjusterby-3d-prefs', prefs = read(PREFS) ?? {}
-const initialQuality = prefs.quality === 'low' ? 'low' : 'high'
-const initialRenderer = params.has('webgl') || prefs.renderer === 'webgl' ? 'webgl' : 'webgpu'
+const prefs = prefsOf(read(PREFS))
+const initialQuality = prefs.quality
+const initialRenderer = params.has('webgl') ? 'webgl' : prefs.renderer
 // (noGpu: neither the browser nor the computer can do WebGPU: it runs on WebGL 2 whatever is chosen, and the choice is kept)
 let quality = initialQuality, engine = initialRenderer, noGpu = false
 const artNow = () => homeArt((read(PREFS) ?? prefs).homeArt)
@@ -56,7 +62,7 @@ function saveArt(art) {
   try { localStorage.setItem(PREFS, JSON.stringify(cur)) } catch { /* private mode, or full */ }
 }
 const level = v => (v ?? 100) / 100
-setVolume({ master: level(prefs.vol?.master) })
+setVolume({ master: level(prefs.vol.master) })
 
 // ---------- what is on the screen ----------
 const veil = $('#veil'), text = (el, t) => { if (el.textContent !== t) el.textContent = t }
@@ -122,28 +128,29 @@ const switcher = createPlaceSwitch(PLACES, {
   async build(id) {
     clearHud()
     // (the place left is gone: nothing here holds on to it either. Only the world the player is in is kept loaded)
-    naste = nasteWorld = swim = null; forgetDrawn(renderer)
+    naste = nasteWorld = swim = atlas = null; forgetDrawn(renderer)
     // (at home it is the game's own hour again, whatever a level made of it)
     if (id === 'home') S.tod = null
-    const make = await PLACES[id].load(), common = { el, keys, lock, renderer, quality, reduce, winter: false, progress: t => text($('#veilt'), t), onState: hud, onSound: (...a) => sfx(...a) }
-    if (id === 'home') comeHome(S)
-    if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: artNow(), onCatalog: openCatalog, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown }, bag: S.missions.naste.done ? { onTake: takeBag } : null, wardrobe: { robe: S.missions.naste.end === 'kna', onOpen() { if (this.robe) line(['Du', 'Den där är inte min. Den passar precis.'], 7) } }, cars: { m5: true, supra: carHome(S, 'supra') }, onRecall: kind => { const away = recall(S, kind); save(); return away }, onDrive: driveOff, wake: waking, start: starting ? 'hammock' : null, onExit: outTheDoor })
+    const make = await PLACES[id].load()
+    atlas = PLACES[id].map ? await PLACES[id].map() : null
+    const common = { el, keys, lock, renderer, quality, reduce, winter: false, progress: t => text($('#veilt'), t), onState: hud, onSound: (...a) => sfx(...a) }
+    if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: artNow(), onCatalog: openCatalog, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown }, bag: S.missions.naste.done ? { onTake: takeBag } : null, wardrobe: { robe: S.missions.naste.end === 'kna', onOpen() { if (this.robe) line(['Du', 'Den där är inte min. Den passar precis.'], 7) } }, cars: { supra: carHome(S, 'supra') }, onRecall: kind => { const away = recall(S, kind); save(); return away }, onDrive: driveOff, wake: waking, start: starting ? 'hammock' : null, onExit: askLeave })
     if (id === 'ute') { film = walking = false; out = null; await pc.turnOff(); save(); return make({ box: $('#view'), S, at: outAt, drive: driving, dev: DEV, progress: p => text($('#veilt'), `${PLACES.ute.entering} ${Math.round(p * 100)} %`), tell: heardOutside }) }
     if (id === 'emsalo') return make({ ...common, skyMaps: skyMaps(), onExit: goHome })
     if (id === 'datacenter') return make({ ...common, onExit: goHome, onNote: note })
     if (id === 'simmaren') return make({ ...common, skyMaps: skyMaps(), mission: await buildSwim(), onExit: leaveSwim })
     S.tod = climateOf('raffinaderi').tod
     naste = createNaste(S.missions.naste, {
-      onStep(step) { openRegions(S); goal(); save(); if (LINES[step]) line(LINES[step], 6) },
+      onStep(step) { goal(); save(); if (LINES[step]) line(LINES[step], 6) },
       onPhoto(what) { goal(); save(); if (LINES[what]) line(LINES[what], 6) },
     })
-    naste.begin(); save()
+    naste.begin(); openRegions(S); save()
     nasteWorld = null
     return make({ ...common, naste, onExit: () => {}, hooks: { ready: w => nasteWorld = w, line, goal, photo: (id, dark) => { shot = { id, dark } }, save, paper, meter, after: f => { onClosed = f }, dust: (c, ms, k = .75) => { const f = $('#flash'); f.style.background = c; f.animate([{ opacity: reduce ? k * .5 : k }, { opacity: 0 }], { duration: ms, easing: 'ease-in-out' }).finished.finally(() => { f.style.background = '' }) }, black: k => { $('#black').style.opacity = k }, out: how => { naste.leave(); after = how; leaveFor('ute', 'hal') }, wake: wakeAtHome } })
   },
   async prepare(p) {
     if (p.frame) return
-    budget = createBudget({ steps: RES_STEPS }); res = 1; p.setBudget?.(budget.settings)
+    freshBudget(p)
     camera.fov = p.fov ?? 60; size(); walkMatrices(p.scene)
     const hidden = []; p.scene.traverse(o => { if (o.frustumCulled) { o.frustumCulled = false; hidden.push(o) } })
     try { await renderer.compileAsync(p.scene, camera) } catch { /* compiled when it is first drawn */ }
@@ -172,9 +179,10 @@ function backDown() {
   resume()
   if (switcher.id === 'ute' && !walking) switcher.place.back()
 }
-// into one of the cars at home ('m5', 'supra'), and off
-function driveOff(kind) {
-  return leaveFor('ute', 'hem', carHome(S, kind) ? kind : 'm5')
+// into the car at home, and off (wherever it was left: whoever sets out from home has it)
+function driveOff(kind = CAR) {
+  recall(S, kind)
+  return leaveFor('ute', 'hem', kind)
 }
 async function go(to) {
   if (busy) return
@@ -196,14 +204,15 @@ async function startMission(id) {
   if (id === 'simmaren') return takeBag()
   S.missions.simmaren.out = false
   await cover(PLACES.ute.entering, 'ute')
-  driveOff('m5')
+  driveOff()
 }
-const goHome = () => go('home')
+// home from a level, by car
+const goHome = () => { recall(S); return go('home') }
 // how one came out of the refinery ('hal', 'mork'), said once one is out; and home after kneeling: in bed, the next morning
 let after = null, waking = false
 // (the game just started: the player lies in the hammock)
 let starting = true
-function wakeAtHome() { naste.leave(); waking = true; save(); return go('home').finally(() => { waking = false }) }
+function wakeAtHome() { naste.leave(); recall(S); waking = true; save(); return go('home').finally(() => { waking = false }) }
 const OVER = 'Välkommen till familjen · Uppdraget är klart'
 function arrived(to) {
   const woke = to === 'home' && waking, news = woke && !S.missions.naste.told
@@ -223,7 +232,7 @@ async function takeBag() {
   if (busy) return
   S.missions.simmaren.out = true; S.tod = climateOf('simmaren').tod; save()
   await cover('Nästa morgon, strax före sex…', 'ute')
-  driveOff('m5')
+  driveOff()
 }
 async function buildSwim() {
   const { createSwimWorld } = await import('./swimworld.js'), kept = S.missions.simmaren
@@ -232,7 +241,7 @@ async function buildSwim() {
     reduce, line: l => line(l, 6), note, sound: (...a) => sfx(...a), goal, changed: save, task: q => swimHud.task(q), ask: (...a) => swimHud.ask(...a), overlay: (...a) => swimHud.overlay(...a),
     clear(g, n) { swimHud.count(); note({ title: g.name, text: `En stämpel i badkortet: ${n} av ${GAMES.length}.` }) },
   })
-  swim.swim.begin(); save()
+  swim.swim.begin(); openRegions(S); save()
   return swim
 }
 function leaveSwim() {
@@ -242,8 +251,10 @@ function leaveSwim() {
 function heardOutside(m) {
   // The initial walk state can arrive while the frame is still loading.
   if (m.walking !== undefined) walking = m.walking
+  // (a part of the map found)
+  if (m.found && !S.open.includes(m.found)) { S.open.push(m.found); save() }
   if (switcher.id !== 'ute') return
-  if (m.pause) { outYou = m.you ?? null; return openPause() }
+  if (m.pause) { outYou = m.you ?? null; return m.freed ? mouseFreed(openPause) : openPause() }
   if (m.fps !== undefined) return text(fpsBox, `${m.fps} fps`)
   if (m.film !== undefined) { film = m.film; if (!film) line(['Du', 'Nu är det mörkt. De borde ha gått hem.'], 6) }
   if (m.tod !== undefined) { S.tod = m.tod; if (m.seen && !S.missions.naste.seen) { S.missions.naste.seen = true; save() } }
@@ -291,12 +302,14 @@ function countFrame(now, p) {
   const out = p?.frame, tab = pc.open ? pc.tab : ''
   const look = prefs.storyFps === 'off' || !p || busy || out && film || switcher.id === 'raffinaderi' && nasteWorld?.cult.kneeling ? 'off' : tab && tab !== 'map' ? 'over ink' : tab ? 'over' : 'on'
   if (look !== fpsLook) { fpsLook = look; fpsBox.hidden = look === 'off'; fpsBox.className = `fps ${look}`; if (busy) fpsBox.textContent = '' }
-  if (look === 'off' || out || pause.open) { fps.reset(); return }
+  if (look === 'off' || out || still()) { fps.reset(); return }
   const v = fps.frame(now)
   if (v !== null) text(fpsBox, `${v} fps`)
 }
 
 // ---------- a frame ----------
+// a place's frame budget, from the start: all of the resolution, and whether it may be lowered (the caller sets the size)
+function freshBudget(p) { budget = createBudget({ steps: stepsFor(RES_STEPS, prefs.dynamicRes) }); res = 1; p.setBudget?.(budget.settings) }
 function frame(now) {
   requestAnimationFrame(frame)
   const t0 = performance.now(), gone = Math.max(0, Math.min(1, (now - last) / 1000)), dt = Math.min(.1, gone); last = now
@@ -305,7 +318,7 @@ function frame(now) {
   // (the room built behind the film waits for it to end, once its first frames are drawn)
   if (intro.on && !settling) return
   // (behind the computer's window there is nothing to see: the room waits)
-  if (!p || p.frame || pc.open || api.paused || pause.open) return
+  if (!p || p.frame || pc.open || api.paused || still()) return
   clock += dt
   // (the camera drawn in, and out again)
   { const f = p.fov ?? 60, to = zoomed && switcher.id === 'raffinaderi' ? 20 : f; if (camera.fov !== to) camera.fov = Math.abs(camera.fov - to) < .05 ? to : camera.fov + (to - camera.fov) * (reduce ? 1 : Math.min(1, dt * 9)) }
@@ -332,21 +345,40 @@ let tick = performance.now()
 setInterval(() => {
   const now = performance.now(), dt = Math.min(1, (now - tick) / 1000); tick = now
   const p = switcher.place
-  if (!p || pause.open || intro.on) return
+  if (focus.away) freeze()
+  if (!p || still() || intro.on) return
   timers.step(dt * 1000)
   if (switcher.id === 'home' && !document.hidden) {
     const came = tickStory(S, dt)
     if (came.length) { save(); pc.arrived(); switcher.place.refreshScreen?.(); if (S.t > 2) sfx('mail') }
   }
   if (pc.open || p.frame) return
+  lookRound()
   const scape = p.hear?.(camera.position, sky)
   if (scape) ambient({ night: sky.night, winter: sky.winterK, scape, trains: false }, dt)
 }, 100)
 setInterval(save, 5000)
 document.addEventListener('visibilitychange', () => { tick = last = performance.now(); if (document.hidden) { keys.clear(); save() } })
 
+// ---------- the levels' own maps ----------
+// (atlas: the map of the level one is in: places.js map; what has been visited of it is on it, and kept in the save)
+let atlas = null
+const levelMap = createLevelMap({ onYou: () => backDown(), reduce })
+function lookRound() { const at = atlas?.where(switcher.place.state()); if (at && visit(S.maps, switcher.id, at.id)) save() }
+function showMap(box) {
+  levelMap.hide()
+  if (!atlas) return pc.pauseMap(box)
+  if (!box) return
+  lookRound()
+  const look = S.maps.looks, id = switcher.id
+  if (atlas.lies) { S.maps.looks++; save() }
+  levelMap.show(box, floor => atlas.sheet({ seen: S.maps.seen[id] ?? [], st: switcher.place.state(), look, floor, cleared: S.missions.simmaren.cleared }))
+}
+
 // ---------- the pause menu ----------
 const pause = $('#pause')
+// the pause menu or the question at the edge of the garden is up; the game stands still, behind one of them or because the player is away
+const menuUp = () => pause.open || leave.open, still = () => menuUp() || frozen
 let frozenEffects = [], resizePending = false, pausedAt = -1e9
 // Esc held since (0: not): the frame out on the map must not take the mouse before it is up, and never saw it go down
 let escAt = 0
@@ -354,28 +386,69 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.repeat)
 document.addEventListener('keyup', e => { if (e.key === 'Escape') { escAt = 0; switcher.place?.escUp?.() } }, true)
 function openPause() {
   const { place } = switcher
-  if (!place || busy || intro.on || pc.open || pause.open || $('#artdlg').open || veil.classList.contains('on')) return
+  if (!place || busy || still() || intro.on || pc.open || $('#artdlg').open || veil.classList.contains('on')) return
+  if (!place.frame) lock.want(false)
+  hold()
+  pausedAt = performance.now()
+  menu.show(switcher.id, switcher.id === 'ute' && walking)
+}
+// the scene, its sounds and its effects stop (the frame loop and the timers look at still()), and go on
+function hold() {
   keys.clear(); zoomed = false
-  if (place.frame) place.rest(true)
-  else lock.want(false)
+  if (switcher.place.frame) switcher.place.rest(true)
   pauseAudio(true)
   // Let the loading veil finish fading even if Esc arrives on the first playable frame.
   frozenEffects = [$('#black'), $('#flash')].flatMap(el => el.getAnimations()).filter(a => a.playState === 'running')
   for (const effect of frozenEffects) effect.pause()
-  pausedAt = performance.now()
-  menu.show(switcher.id, switcher.id === 'home' || switcher.id === 'ute' && walking)
 }
-function resume() {
-  menu.close()
+function release() {
   for (const effect of frozenEffects) effect.play()
   frozenEffects = []
   if (resizePending) { size(); resizePending = false }
   last = tick = performance.now()
-  setVolume({ master: level(prefs.vol?.master) })
   pauseAudio(false)
+}
+function resume() { menu.close(); goOn() }
+function goOn() {
+  setVolume({ master: level(prefs.vol.master) })
+  release()
   const p = switcher.place
   if (p.frame) { p.focus(); p.rest(false, escAt) }
   else { el.focus(); lock.want(true) }
+}
+// Off the edge of the garden at home: whether to leave the house. Yes: out on the map; no: the player stands where they were
+const leave = createLeave($('#leave'), { escaping: () => lock.escaping, answer(yes) { goOn(); if (yes) outTheDoor() } })
+function askLeave() {
+  if (busy || still() || veil.classList.contains('on')) return
+  lock.want(false)
+  hold()
+  leave.ask()
+}
+// The player looks at another window or tab (focus.js): everything stands still under a blur until they are back. What is
+// being loaded goes on, and is frozen once it is there (the timer above asks again); the pause menu stands still already.
+// (?nobudget: scripts and measurements, in windows nobody has clicked)
+let frozen = false
+function freeze() {
+  if (frozen || HELD || !switcher.place || busy || intro.on || menuUp() || veil.classList.contains('on')) return
+  frozen = true
+  hold(); frost(true)
+}
+function thaw() {
+  if (!frozen) return
+  frozen = false
+  frost(false); release()
+  const p = switcher.place
+  if (p?.frame) { p.focus(); p.rest(false) }
+  // (going away freed the mouse. A browser that wants a click for it gets one on the view: mouselock.js)
+  else if (lock.wanted) lock.want(true)
+}
+focus.on(away => away ? freeze() : thaw())
+// The mouse let go by the browser: the player's Esc, or the window left, which is told a moment before or after it
+function mouseFreed(esc) {
+  const times = focus.times
+  focus.check()
+  if (focus.away) return
+  setTimeout(() => { focus.check(); if (!focus.away && focus.times === times) esc() }, 100)
 }
 function escapeStory() {
   if (!$('#card').hidden) { $('#card').hidden = true; return }
@@ -387,7 +460,7 @@ function escapeStory() {
 const typing = e => keyTyping(e, document.activeElement, !!document.activeElement?.matches?.(':focus-visible'))
 addEventListener('keydown', e => {
   const p = switcher.place
-  if (!p || p.frame || pc.open || busy || pause.open || $('#artdlg').open) return
+  if (!p || p.frame || pc.open || busy || menuUp() || $('#artdlg').open) return
   if (e.code === 'KeyP' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) shoot(); return }
   if (e.code === 'KeyE' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat && !closeNote() && !swimHud.asking) p.interact(); return }
   if (e.code === 'KeyZ' && switcher.id === 'raffinaderi' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { zoomed = true; return }
@@ -397,30 +470,34 @@ addEventListener('keydown', e => {
 })
 addEventListener('keyup', e => { if (e.code === 'KeyZ') zoomed = false; keys.up(e) })
 addEventListener('blur', () => { zoomed = false; keys.clear() })
-addEventListener('mousedown', e => { if (!pause.open && e.button === 2 && switcher.id === 'raffinaderi') zoomed = true })
+addEventListener('mousedown', e => { if (!menuUp() && e.button === 2 && switcher.id === 'raffinaderi') zoomed = true })
 addEventListener('mouseup', e => { if (e.button === 2) zoomed = false })
 // (the view isn't turned blind behind the veil, nor by the jump some browsers tell of as the mouse is captured)
 let caughtAt = -1e9
 // Browsers can consume Esc to release pointer lock without sending a keydown.
 document.addEventListener('pointerlockchange', () => {
   caughtAt = performance.now()
-  if (lock.wanted && !lock.locked && !busy && !pc.open && !pause.open) escapeStory()
+  if (lock.wanted && !lock.locked && !busy && !pc.open && !menuUp()) mouseFreed(() => { if (lock.wanted && !lock.locked) escapeStory() })
 })
 for (const type of ['mousemove', 'pointermove']) addEventListener(type, e => { if (e.target === el && (busy || performance.now() - caughtAt < 150)) e.stopImmediatePropagation() }, true)
 addEventListener('contextmenu', e => { if (e.target === el) e.preventDefault() })
 
 // ---------- the start ----------
-const pc = createComputer($('#pc'), { story: () => S, issues: () => editions(read(TYCOON_SAVE + (DEV ? '-dev' : ''))), go: startMission, leave: standUp, you: youAt, onYou: backDown, changed: save, sfx, reduce })
+const pc = createComputer($('#pc'), { story: () => S, open: () => DEV ? REGIONS.map(r => r.id) : S.open, issues: () => editions(read(TYCOON_SAVE + (DEV ? '-dev' : ''))), go: startMission, leave: standUp, you: youAt, onYou: backDown, changed: save, sfx, reduce })
 const menu = createPause(pause, {
-  pc, journal: () => journalOf(S), resume, // (the frame's Esc handed on to this page: not a second one)
+  showMap, journal: () => journalOf(S), resume, // (the frame's Esc handed on to this page: not a second one)
   escaping: () => lock.escaping || switcher.place?.frame && performance.now() - pausedAt < 300,
-  settings: () => ({ quality, renderer: noGpu ? 'webgl' : engine, storyFps: prefs.storyFps === 'off' ? 'off' : 'on', autoFollow: prefs.autoFollow === false ? 'off' : 'on', dev: DEV ? 'on' : 'off', debug: prefs.debug ? 'on' : 'off', stress: String(prefs.debugStress ?? 1), noGpu, master: prefs.vol?.master ?? 100, restart: quality !== initialQuality || engine !== initialRenderer }),
+  settings: () => ({ quality, renderer: noGpu ? 'webgl' : engine, dynamicRes: prefs.dynamicRes ? 'on' : 'off', storyFps: prefs.storyFps, autoFollow: prefs.autoFollow ? 'on' : 'off', dev: DEV ? 'on' : 'off', debug: prefs.debug ? 'on' : 'off', stress: String(prefs.debugStress ?? 1), noGpu, master: prefs.vol.master, restart: quality !== initialQuality || engine !== initialRenderer }),
   change(name, value) {
     if (name === 'dev') { switchDev(value === 'on'); return true }
     const next = read(PREFS) ?? {}
     if (name === 'master') prefs.vol = next.vol = { master: value }
     // (whether Tycoon's camera goes to what happens: the frame hears of it from the storage)
     else if (name === 'autoFollow') prefs.autoFollow = next.autoFollow = value === 'on'
+    else if (name === 'dynamicRes') {
+      prefs.dynamicRes = next.dynamicRes = value === 'on'
+      if (!switcher.place.frame) { freshBudget(switcher.place); resizePending = true }
+    }
     else if (name === 'debug') prefs.debug = next.debug = value === 'on'
     else if (name === 'stress') prefs.debugStress = next.debugStress = +value
     else {
@@ -431,8 +508,7 @@ const menu = createPause(pause, {
     }
     try { localStorage.setItem(PREFS, JSON.stringify(next)); return true } catch { return false }
   },
-  // (at home as out through the front door)
-  above: () => switcher.id === 'home' ? outTheDoor() : switcher.place?.above?.(),
+  above: () => switcher.place?.above?.(),
   dev: DEV && {
     teleports: TELEPORTS, tools: TOOLS, mapTools: MAP_TOOLS, trafficTools: TRAFFIC_TOOLS,
     go: id => id === 'ute' ? outTheDoor() : go(id),
@@ -479,7 +555,7 @@ async function boot() {
   el = renderer.domElement; el.tabIndex = 0; el.setAttribute('aria-label', 'Spelet i första person'); $('#view').append(el)
   camera = new THREE.PerspectiveCamera(66, 1, .06, 9000)
   lock = createMouseLock(el)
-  addEventListener('resize', () => { if (pause.open) resizePending = true; else size() }); size()
+  addEventListener('resize', () => { if (still()) resizePending = true; else size() }); size()
   last = performance.now(); requestAnimationFrame(frame)
   if (DEV || import.meta.env.DEV) window.__story = api
   // (a mission left half way is taken up again from the computer)
@@ -492,6 +568,6 @@ async function boot() {
 intro.over.then(() => {
   last = tick = performance.now()
   if (intro.escAt) lock?.escHeld(intro.escAt)
-  if (!busy && !pc.open && !pause.open && switcher.place && !switcher.place.frame) lock.want(true)
+  if (!busy && !pc.open && !menuUp() && switcher.place && !switcher.place.frame) lock.want(true)
 })
 boot()

@@ -1,5 +1,5 @@
-// The computer and the pause menu share one map, including its camera and explored regions.
-export function createPause(dialog, { pc, journal, resume, escaping, settings, change, reload, reset, above, dev = null }) {
+// The pause menu. showMap(box, or null when it is put away): the map of where the player is, a level's own or the computer's (main.js).
+export function createPause(dialog, { showMap, journal, resume, escaping, settings, change, reload, reset, above, dev = null }) {
   const $ = s => dialog.querySelector(s)
   if (!dev) { $('#devTab').remove(); $('#devtools').remove() }
   const buttons = [...dialog.querySelectorAll('nav button')]
@@ -36,13 +36,13 @@ export function createPause(dialog, { pc, journal, resume, escaping, settings, c
   function select(button) {
     const next = $('#' + button.dataset.panel)
     if (next === panel) return
-    if (panel === map) pc.pauseMap(null)
+    if (panel === map) showMap(null)
     if (panel) panel.hidden = true
     confirm(false)
     panel = next
     panel.hidden = false
     for (const b of buttons) b.setAttribute('aria-pressed', String(b === button))
-    if (panel === map) pc.pauseMap(map)
+    if (panel === map) showMap(map)
   }
   for (const button of buttons) {
     button.onpointerenter = e => {
@@ -101,10 +101,10 @@ export function createPause(dialog, { pc, journal, resume, escaping, settings, c
     for (const t of dev.trafficTools) button('#traffic', t.name, () => { resume(); dev.use(t.id) })
   }
   return {
-    // place: where the player is: its colours (placethemes.css); up: Tycoon, the map seen from above, can be entered from here (at home and out on the map, not in the middle of a level)
+    // place: where the player is: its colours (placethemes.css); up: Tycoon, the map seen from above, can be entered from here (only in first person out on the map)
     show(place, up = false) { dialog.dataset.theme = place; $('#above').hidden = !up; for (const [id, b] of jumps) b.disabled = id === place; sync(); drawJournal(); dialog.showModal(); select(buttons[0]) },
     close() {
-      if (panel === map) pc.pauseMap(null)
+      if (panel === map) showMap(null)
       panel.hidden = true
       panel = null
       dialog.close()

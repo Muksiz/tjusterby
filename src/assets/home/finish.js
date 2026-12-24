@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu'
 import { texture, attribute, cameraWorldMatrix, float, fract, positionGeometry, sin, uv, mix, diffuseColor, normalWorldGeometry, positionWorld, renderGroup, smoothstep, uniform, vec3 } from 'three/tsl'
 import { HOME_LAYOUT } from '../../world/home/homeplan.js'
 import { rng } from '../../world/geo.js'
-import { shelterHeight } from '../../world/home/homeclimate.js'
+import { garageSlope, shelterHeight } from '../../world/home/homeclimate.js'
 
 // Screen out the rooms beneath the roof and the open garage. Snow settles on the upper
 // faces of the standing seams, garden furniture, rails and branches, leaving the glass clear.
@@ -13,7 +13,7 @@ export function outdoorFinish(material, house = false) {
   const outside = b => p.x.lessThan(b.x0).or(p.x.greaterThan(b.x1)).or(p.z.lessThan(b.z0)).or(p.z.greaterThan(b.z1))
   const exposed = house
     ? p.z.abs().greaterThan(roof.z1 + .46).or(p.y.add(p.x.abs().mul((roof.ridgeY - roof.kneeY) / roof.x1)).greaterThan(roof.ridgeY - .02))
-    : outside(garage).or(p.y.greaterThan(garage.h - .01)).and(outside(greenhouse))
+    : outside(garage).or(p.y.add(p.x.sub((garage.x0 + garage.x1) / 2).abs().mul(garage.rise / garageSlope().E)).greaterThan(garage.h + garage.rise - .06)).and(outside(greenhouse))
   const top = smoothstep(.34, .78, normalWorldGeometry.y).mul(exposed.select(1, 0))
   material.fx.snow = {
     key: house ? 'homeRoof' : 'homeYard',

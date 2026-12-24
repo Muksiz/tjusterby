@@ -4,6 +4,7 @@ import { lessTaken } from '../world/taken.js'
 import TAKEN from '../world/taken.json'
 import { mapCheck } from '../devtools/mapcheck.js'
 import { PINNED } from '../climate.js'
+import { PREFS, prefsOf } from '../prefs.js'
 import { sightOf } from '../world/sights.js'
 import '@fontsource/rubik/latin-400.css'
 import '@fontsource/rubik/latin-500.css'
@@ -31,7 +32,7 @@ import { ICONS } from './icons.js'
 import { SECRET_FILM, addEnding, allEndings, readEndings } from './endings.js'
 import { freshPaper, note, publish } from './paper.js'
 import { TYCOON_SAVE, face, paperPage } from './bladet.js'
-import { tycoonOpen } from '../story/regions.js'
+import { darkness } from '../story/regions.js'
 import { storyTimers } from '../story/timers.js'
 import { sfx, ambient, pauseAudio, setVolume, bedLevels, engineAudio } from '../audio/sound.js'
 import { createEngineSound } from '../audio/enginesound.js'
@@ -42,16 +43,16 @@ const $ = s => document.querySelector(s)
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
 // developer mode: endless resources (devFill), saved apart from the real game, which it leaves alone. On with ?dev in the
 // URL, which the pause menu's Utvecklarläge adds and removes (story/main.js)
-const PREFS = 'tjusterby-3d-prefs'
 const DEV = new URLSearchParams(location.search).has('dev')
 // The map is a part of the game's page (index.html): it runs there in a frame (?story=ute, src/story/outing.js) while the
 // player is out. By itself (OUT false) only for tools: ?dev, ?bench and ?nobudget (map.html's head)
 const OUT = new URLSearchParams(location.search).get('story') === 'ute'
 // the levels finished in the story, given by its page (story/outing.js). Until the first one is, there is nothing to build: the
 // panel starts out hidden and says so
-const COMPLETED = OUT ? window.frameElement?.dataset.completed : undefined
-const LOCKED = OUT && !tycoonOpen((COMPLETED ?? '').split(','))
-let shade = null, outside = null, outing = null, outsideLocked = false
+const LOCKED = OUT && new URLSearchParams(location.search).get('done') !== '1'
+// (the regions of the map found so far, story/regions.js: the rest is black. null: nothing is, as in developer mode)
+const FOUND = OUT ? window.frameElement?.dataset.open?.split(',') ?? null : null
+let outside = null, outing = null, outsideLocked = false
 const SAVE = TYCOON_SAVE + (DEV ? '-dev' : '')
 const JED_PAGE = new URLSearchParams(location.search).get('korsningar')
 // (the map check's page, src/devtools/mapcheck.js: the map as it is, none of the player's roads on it, on a clear summer's day)
@@ -79,13 +80,8 @@ function inGame(fn) {
 const delays = storyTimers()
 let paused = false
 const later = (fn, delay) => delays.after(inGame(fn), delay)
-const prefs = Object.assign({ autoFollow: true, quality: 'high', renderer: 'webgpu', folded: {} },
-  (() => { try { return JSON.parse(localStorage.getItem(PREFS)) } catch { return null } })() || {})
-// (one volume for everything: sound.js has how loud the kinds of sound are to each other)
-prefs.vol = { master: prefs.vol?.master ?? 100 }
+const prefs = prefsOf((() => { try { return JSON.parse(localStorage.getItem(PREFS)) } catch { return null } })())
 prefs.folded = prefs.folded && typeof prefs.folded === 'object' ? prefs.folded : {}
-prefs.quality = prefs.quality === 'low' ? 'low' : 'high'
-prefs.renderer = prefs.renderer === 'webgl' ? 'webgl' : 'webgpu'
 const savePrefs = () => { try { localStorage.setItem(PREFS, JSON.stringify(prefs)) } catch { /* private mode */ } }
 // the panel is hidden with the arrow at its top (#hidep) and brought back from the screen's left edge (#showp). The edge
 // works both ways: with the panel out, hovering it lights the edge (no tab: that arrow is the panel's own button)
@@ -644,7 +640,8 @@ $('#fnext').addEventListener('click', () => world?.followCycle(1))
 $('#fstop').addEventListener('click', () => { world?.stopFollow(); followChip(null) })
 // Out on the map Esc pauses the game (index.html's menu), on foot and in the car as over the map. The browser can consume
 // Esc to release pointer lock: that release is the Esc. Ignore any duplicate key event (world/mouselock.js).
-const outsideEscape = () => outside?.tellParent({ pause: true, you: outing?.you() })
+// (freed: known only by the mouse let go, which leaving the window does too: story/main.js tells them apart)
+const outsideEscape = (freed = false) => outside?.tellParent({ pause: true, freed, you: outing?.you() })
 addEventListener('keydown', e => {
   if (e.key !== 'Escape' || world?.mouseEscaping || (OUT && e.repeat)) return
   if (paperOpen) closePaper()
@@ -657,7 +654,6 @@ addEventListener('keydown', e => {
 function walkUI(st) {
   const game = $('.game')
   const immersive = !!st
-  if (shade) shade.visible = !immersive
   if (OUT) {
     document.body.classList.toggle('ute', immersive)
     outside?.tellParent({ walking: !!st })
@@ -761,7 +757,6 @@ const cabinAudio = new URLSearchParams(location.search).has('cabinAudio')
 
 async function boot() {
   if (OUT) outside = await import('../story/outside.js')
-  if (typeof COMPLETED === 'string') shade = (await import('../story/shade.js')).storyShade(COMPLETED.split(','))
   renderLoad(loadState.snapshot())
   // what the player has done to the roads (S.roads, a list of actions by board): replayed on each board as it is built
   const plans = CHECK_PAGE ? {} : S.roads || {}
@@ -773,14 +768,14 @@ async function boot() {
     await Promise.race([showPreview().catch(err => console.warn('loading background:', err)), new Promise(r => setTimeout(r, 1000))])
     const { createWorld } = await worldCode
     world = await createWorld($('#mapbox'), {
-      shade, tripText,
+      dark: FOUND && darkness(FOUND), tripText,
       tip,
       onBale: () => hay(),
       onGolden: () => { const v = bonus(S); note(S.paper, 'golden'); sfx('golden'); news(`Guldbal! Du säljer den till en samlare för ${eur(v)}.`); afterChange(); return `+${eur(v)}` },
       onFollow: followChip,
       onWalk: walkUI,
       onMouseLock: ({ wanted, locked }) => {
-        if (OUT && outsideLocked && wanted && !locked) outsideEscape()
+        if (OUT && outsideLocked && wanted && !locked) outsideEscape(true)
         outsideLocked = locked },
       onDoor: doorUI,
       onRecover: recoverUI,
@@ -816,7 +811,7 @@ async function boot() {
         $('#golovisac').textContent = onMain ? 'Tåget från Borgå station' : 'Tåget från Lovisa station'
         if (m === 'lovisa' && !lovisaSeen) { lovisaSeen = true; news(byCar ? 'E18 går hela vägen till Lovisa. Skogen tar slut först när man nästan är framme.' : 'Östbanan går hela vägen till Lovisa. Tåget stannar mitt emot E18, och Lovisaborna vinkar från perrongen.') }
       },
-    }, { ...(OUT && { fenceHoles: [outside.HOLE] }), reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, forceWebGL: bootRenderer === 'webgl', ...PINNED, ...(CHECK_PAGE && { time: 'day', season: 'summer', weather: 'clear' }), cover: mapCover(), roads: plans, mapEdits: mapEditsKept(), onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)) })
+    }, { ...(OUT && { fenceHoles: [outside.HOLE] }), reduceMotion: reduce, autoFollow: prefs.autoFollow, dynamicRes: prefs.dynamicRes, quality, forceWebGL: bootRenderer === 'webgl', ...PINNED, ...(CHECK_PAGE && { time: 'day', season: 'summer', weather: 'clear' }), cover: mapCover(), roads: plans, mapEdits: mapEditsKept(), onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)) })
     // (developer mode: shift-click a truck to send it to its depot, a bus to the bus station)
     world.setDev?.(DEV)
     setDebug()
@@ -832,7 +827,7 @@ async function boot() {
   }
   if (import.meta.env.DEV) { window.__world = world; window.__sound = bedLevels }
   drawWorld()
-  if (OUT) outing = outside.goOutside(world, new URLSearchParams(location.search), { reduce, hint: s => { $('#fphint').hidden = !s; if (s) $('#fphint').textContent = s } })
+  if (OUT) outing = outside.goOutside(world, new URLSearchParams(location.search), { reduce, open: FOUND, found: open => world.setDark(darkness(open)), hint: s => { $('#fphint').hidden = !s; if (s) $('#fphint').textContent = s } })
   renderLoad(loadState.finish())
   // The whole gyroscope swings flat and points north during the fade, each part from its current angle.
   if (!reduce) {
@@ -1554,9 +1549,10 @@ if (OUT) {
     if (e.key !== PREFS || !e.newValue) return
     const next = JSON.parse(e.newValue)
     // (all of it taken over, so the frame never writes an older choice back)
-    const { quality: q, autoFollow, debug, debugStress } = prefs
+    const { quality: q, dynamicRes, autoFollow, debug, debugStress } = prefs
     Object.assign(prefs, next)
     if (prefs.quality !== q) world?.setQuality(prefs.quality)
+    if (prefs.dynamicRes !== dynamicRes) world?.setDynamicRes(prefs.dynamicRes)
     if (prefs.autoFollow !== autoFollow) world?.setAutoFollow(prefs.autoFollow)
     if (prefs.debug !== debug || prefs.debugStress !== debugStress) setDebug()
     if (!paused) setVols()

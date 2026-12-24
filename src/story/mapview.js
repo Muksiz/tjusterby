@@ -1,8 +1,8 @@
 // The map on the player's computer: the board from above, drawn on a canvas only when something has changed. What isn't
-// explored yet is dimmed (regions.js). Drag, wheel, pinch, the arrows and + and - move it (mapcam.js).
+// found yet is black, but for the missions' dots (regions.js). Drag, wheel, pinch, the arrows and + and - move it (mapcam.js).
 import { homeLocalToWorld } from '../world/playerhome.js'
 import { createMapCam } from './mapcam.js'
-import { RECT, REGIONS, explored } from './regions.js'
+import { RECT, darkness, explored } from './regions.js'
 import { loadLand } from './view.js'
 
 const HOME = homeLocalToWorld(0, 0), W = RECT.x1 - RECT.x0, H = RECT.z1 - RECT.z0
@@ -17,7 +17,7 @@ export function createMapView(box, { pins, onPin, open, you = () => null, onYou,
   cv.tabIndex = 0; cv.setAttribute('role', 'application'); cv.setAttribute('aria-label', 'Karta över Tjusterby, Borgå och Sköldvik. Dra för att flytta, scrolla för att zooma.')
   marks.className = 'marks'; box.append(cv, marks)
   const size = { w: 1, h: 1 }, cam = createMapCam(RECT, size)
-  let img = null, land = null, paths = null, dim = null, dirty = true, shown = false, raf = 0, last = 0, dpr = 1, fitted = false, loading = null
+  let img = null, land = null, paths = null, dim = null, dimOf = null, dirty = true, shown = false, raf = 0, last = 0, dpr = 1, fitted = false, loading = null
   const say = document.createElement('p'); say.className = 'mapsay'; say.setAttribute('role', 'status'); say.textContent = 'Laddar...'; box.append(say)
 
   function load() {
@@ -37,17 +37,19 @@ export function createMapView(box, { pins, onPin, open, you = () => null, onYou,
       dirty = true; wake()
     })().catch(err => { loading = null; console.error(err); say.textContent = 'Kartan kunde inte laddas.' })
   }
-  // the unexplored, on a small canvas: stretched over the map its edges go soft
+  // what isn't found, a pixel for each square of it: stretched over the map
   function shade() {
-    const k = 1 / 14, c = dim ?? document.createElement('canvas'), g = c.getContext('2d')
-    c.width = Math.round(W * k); c.height = Math.round(H * k)
-    g.setTransform(k, 0, 0, k, -RECT.x0 * k, -RECT.z0 * k); g.fillStyle = '#070d12'
-    g.fillRect(RECT.x0, RECT.z0, W, H)
-    g.globalCompositeOperation = 'destination-out'
-    for (const r of REGIONS) if (open().includes(r.id)) { g.beginPath(); r.poly.forEach(([x, z], i) => i ? g.lineTo(x, z) : g.moveTo(x, z)); g.closePath(); g.fill(); g.lineWidth = 6; g.stroke() }
-    // (where the board ends there is nothing to be dark about)
-    g.globalCompositeOperation = 'source-over'
-    dim = c
+    const now = open().join()
+    if (now === dimOf) return
+    dimOf = now
+    const dark = darkness(open())
+    dim = dark && document.createElement('canvas')
+    box.classList.toggle('whole', !dark)
+    if (!dark) return
+    dim.width = dark.w; dim.height = dark.h
+    const g = dim.getContext('2d'), im = g.createImageData(dark.w, dark.h)
+    dark.data.forEach((v, i) => { im.data[i * 4 + 3] = v })
+    g.putImageData(im, 0, 0)
   }
 
   function draw() {
@@ -62,15 +64,15 @@ export function createMapView(box, { pins, onPin, open, you = () => null, onYou,
     if (s > 1.1) { ctx.globalAlpha = Math.min(1, (s - 1.1) * 2); ctx.strokeStyle = '#cdb98d'; ctx.lineWidth = Math.max(1.3, 1.1 / s); ctx.stroke(paths.lanes); ctx.globalAlpha = 1 }
     for (const edge of [1, 0]) for (const [k, dark, light, from] of ROADS) if (s >= from) for (const p of paths[k]) { const w = Math.max(p.w, (k === 'e18' ? 4 : k === 'road' ? 1.9 : 1.4) / s); ctx.strokeStyle = edge ? dark : light; ctx.lineWidth = edge ? w + 1.6 / s : w; ctx.stroke(p.path) }
     if (s > .8) { ctx.globalAlpha = Math.min(1, (s - .8) * 2.5); for (const r of paths.roofs) { ctx.fillStyle = r.color; ctx.fill(r.path) } ctx.globalAlpha = 1 }
-    ctx.globalAlpha = .7; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(dim, RECT.x0, RECT.z0, W, H); ctx.globalAlpha = 1
+    if (dim) { ctx.imageSmoothingQuality = 'high'; ctx.drawImage(dim, RECT.x0, RECT.z0, W, H) }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
     const [hx, hy] = cam.toScreen(...HOME)
     for (const [text, lx, lz, cls] of land.labels) {
       const L = LABEL[cls]; if (!L || s < L[2]) continue
-      const known = explored(open(), lx, lz); if (!known && cls !== 'big') continue
+      if (!explored(open(), lx, lz)) continue
       let [sx, sy] = cam.toScreen(lx, lz); if (sx < -80 || sy < -20 || sx > size.w + 80 || sy > size.h + 20) continue
       if (Math.abs(sx - hx) < 60 && Math.abs(sy - hy) < 20) sy = hy - 22 // (over the mark, not under it)
-      ctx.font = `${L[1]} ${L[0]}px Rubik, sans-serif`; ctx.lineWidth = 4; ctx.strokeStyle = known ? 'rgb(18 34 28 / .82)' : 'rgb(7 13 18 / .6)'; ctx.fillStyle = known ? '#fff' : '#8fa3ad'
+      ctx.font = `${L[1]} ${L[0]}px Rubik, sans-serif`; ctx.lineWidth = 4; ctx.strokeStyle = 'rgb(18 34 28 / .82)'; ctx.fillStyle = '#fff'
       ctx.strokeText(text, sx, sy); ctx.fillText(text, sx, sy)
     }
     for (const m of marks.children) { const [sx, sy] = cam.toScreen(+m.dataset.x, +m.dataset.z); m.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px)` }
@@ -84,14 +86,15 @@ export function createMapView(box, { pins, onPin, open, you = () => null, onYou,
   const wake = () => { if (!raf && shown) { raf = requestAnimationFrame(frame) } }
   const touch = () => { if (!raf) last = performance.now(); wake() }
 
+  // dots without words: what a mission is called is in the card its dot opens
   function setPins() {
     marks.replaceChildren()
     const mark = (cls, at, html, label, fn) => { const b = document.createElement(fn ? 'button' : 'span'); b.className = 'mark ' + cls; b.dataset.x = at[0]; b.dataset.z = at[1]; b.innerHTML = html; if (fn) { b.type = 'button'; b.setAttribute('aria-label', label); b.addEventListener('click', fn) } marks.append(b) }
-    mark('home', HOME, '<i></i><b>Hemma</b>')
-    for (const p of pins()) mark(`pin ${p.state}`, p.at, `<i></i><b>${p.title}</b>`, `Uppdrag: ${p.title}`, () => onPin(p.id))
+    mark('home', HOME, '<i></i>')
+    for (const p of pins()) mark(`pin ${p.state}`, p.at, '<i></i>', `Uppdrag: ${p.title}`, () => onPin(p.id))
     // (last, over the rest)
     const at = you()
-    if (at) mark('you', at, '<i></i><b>Du är här</b>', 'Du är här. Tillbaka till första person', onYou)
+    if (at) mark('you', at, '<i></i>', 'Du är här. Tillbaka till första person', onYou)
     dirty = true; touch()
   }
 
@@ -135,7 +138,7 @@ export function createMapView(box, { pins, onPin, open, you = () => null, onYou,
 
   return {
     cam, zoom,
-    show(on) { shown = on; if (on) { load(); setPins(); dirty = true; touch() } },
+    show(on) { shown = on; if (on) { load(); if (land) shade(); setPins(); dirty = true; touch() } },
     refresh() { if (land) shade(); setPins() },
     look(x, z, s) { cam.look(x, z, s, reduce); dirty = true; touch() },
     home() { cam.look(HOME[0], HOME[1], 1.6, reduce); dirty = true; touch() },

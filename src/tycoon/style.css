@@ -269,10 +269,11 @@ body.dbgmode #shopsec,body.dbgmode #projsec{display:none}
 .youmark{position:absolute;left:0;top:0;z-index:2;padding:0;border:0;background:none;font:inherit;cursor:pointer}
 .youmark[hidden]{display:none}
 .youmark i{position:absolute;width:18px;height:18px;margin:-9px;border-radius:50%;background:var(--map);border:3px solid #fff;box-shadow:0 1px 6px rgb(0 0 0 / .6)}
-.youmark b{position:absolute;left:0;bottom:16px;transform:translateX(-50%);white-space:nowrap;padding:5px 10px;border-radius:2px;background:var(--panel);color:var(--text);font-size:13px;font-weight:500}
-.youmark:hover b{background:var(--base)}
+/* (easier to hit than it is big) */
+.youmark i::before{content:'';position:absolute;inset:-14px;border-radius:50%}
+.youmark:hover i{background:color-mix(in srgb,var(--map) 65%,#fff)}
 .youmark:focus-visible{outline:none}
-.youmark:focus-visible b{outline:2px solid var(--text)}
+.youmark:focus-visible i{outline:2px solid var(--text);outline-offset:3px}
 @media (prefers-reduced-motion:no-preference){.youmark i::after{content:'';position:absolute;inset:-3px;border-radius:50%;border:2px solid var(--map);animation:youhere 2.4s ease-out infinite}@keyframes youhere{to{transform:scale(2.6);opacity:0}}}
 .placeprompt:hover{background:var(--hb-hi)}
 /* GTA-style crash banner: solid alpha surfaces, transform/opacity only (no backdrop-filter) */

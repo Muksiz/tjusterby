@@ -9,6 +9,8 @@ import { createOuting } from '../src/story/drive.js'
 import { PLACES } from '../src/story/places.js'
 import { homeEntryAt, playerHomeExitPose, homeLocalToWorld, PLAYER_HOME } from '../src/world/playerhome.js'
 import { HOME_LAYOUT, HOME_SPAWN } from '../src/world/home/homeplan.js'
+import { roofOver } from '../src/assets/home/pieces.js'
+import { garageSlope } from '../src/world/home/homeclimate.js'
 import { daylight, sunAt } from '../src/world/sky.js'
 import * as THREE from 'three/webgpu'
 
@@ -208,7 +210,8 @@ describe('the house as a place (homeworld.js)', () => {
     const st = states.at(-1)
     expect(st.sitting).toBe(null)
     expect(st.hint).toBe(null)
-    expect(st.exit).toContain('Tjusterby')
+    // (nothing says that one can go out: one walks off the plot)
+    expect(st.exit).toBeUndefined()
     place.dispose()
   })
 
@@ -242,19 +245,62 @@ describe('the house as a place (homeworld.js)', () => {
     place.dispose()
   })
 
-  test('E at a car at home drives it off, once', async () => {
-    for (const k of ['m5', 'supra']) {
-      const driven = [], { place } = await build({ onDrive: k => driven.push(k) }), at = HOME_LAYOUT[k]
-      expect(place.scene.getObjectByName('home-' + k).visible).toBe(true)
-      place.look(at.x + 1.4, at.z, Math.PI / 2)
-      expect(place.interact()).toBe(true); expect(place.interact()).toBe(false)
-      expect(driven).toEqual([k])
-      place.dispose()
+  test('E at the car at home drives it off, once', async () => {
+    const driven = [], { place } = await build({ onDrive: k => driven.push(k) }), at = HOME_LAYOUT.supra
+    expect(place.scene.getObjectByName('home-supra').visible).toBe(true)
+    expect(place.scene.getObjectByName('home-m5')).toBeUndefined()
+    place.look(at.x + 1.4, at.z, Math.PI / 2)
+    expect(place.interact()).toBe(true); expect(place.interact()).toBe(false)
+    expect(driven).toEqual(['supra'])
+    place.dispose()
+  })
+
+  test('nothing of the side walls sticks out through the roof', async () => {
+    const { place } = await build(), { house: h } = HOME_LAYOUT, solid = []
+    place.scene.updateMatrixWorld(true)
+    place.scene.traverse(o => { if (o.isMesh && !o.material.transparent && o.castShadow) solid.push(o) })
+    for (const side of [-1, 1]) for (const x of [h.x1 - .005, h.x1 + .015]) for (let z = h.z0 + .15; z < h.z1 - .1; z += .07) {
+      const hit = new THREE.Raycaster(new THREE.Vector3(side * x, 4, z), new THREE.Vector3(0, -1, 0), 0, 4).intersectObjects(solid, false)[0]
+      // (the roof's sheets there, or a seam on them)
+      expect(hit.point.y).toBeLessThan(roofOver(x) + .08)
+      expect(hit.point.y).toBeGreaterThan(roofOver(x) - .02)
     }
+    place.dispose()
+  })
+
+  test('the blanket lies on top of the hammock, with no stripe of its cloth poking through', async () => {
+    const { place } = await build(), { x, z, ry } = HOME_LAYOUT.hammock
+    place.scene.updateMatrixWorld(true)
+    const cloths = []; place.scene.traverse(o => { if (o.isMesh && o.geometry.attributes.color && Math.hypot(o.getWorldPosition(new THREE.Vector3()).x - x, o.getWorldPosition(new THREE.Vector3()).z - z) < .01) cloths.push(o) })
+    const seen = new Set()
+    for (let i = 0; i <= 30; i++) for (let j = 0; j <= 60; j++) {
+      const u = (20.3 + 4.4 * i / 30) / 32 * 2 - 1, w = (j / 30 - 1) * .5, at = new THREE.Vector3(u * 1.02, 0, w).applyAxisAngle(new THREE.Vector3(0, 1, 0), ry)
+      const h = new THREE.Raycaster(new THREE.Vector3(x + at.x, 2.2, z + at.z), new THREE.Vector3(0, -1, 0), 0, 3).intersectObjects(cloths, false)[0]
+      seen.add(h ? new THREE.Color().fromBufferAttribute(h.object.geometry.attributes.color, h.face.a).getHexString() : 'nothing')
+    }
+    expect([...seen]).toHaveLength(1); expect(seen.has('nothing')).toBe(false)
+    place.dispose()
+  })
+
+  test('the sun shines into the garage through its roof window, and only there', async () => {
+    const { place } = await build(), { garage: g } = HOME_LAYOUT, { t0, t1, z0, z1 } = g.window, { E, L, a } = garageSlope()
+    place.scene.updateMatrixWorld(true)
+    const up = new THREE.Vector3(0, 1, 0), mid = (g.x0 + g.x1) / 2
+    const solid = []; place.scene.traverse(o => { if (o.isMesh && !o.material.transparent && o.castShadow) solid.push(o) })
+    // (from the beams' height straight up: is there anything solid?)
+    const roofed = (x, z) => new THREE.Raycaster(new THREE.Vector3(x, g.h + .12, z), up, 0, 4).intersectObjects(solid, false).length > 0
+    const at = t => mid - E + t * L * Math.cos(a)
+    let open = 0, n = 0
+    for (let i = 1; i < 6; i++) for (let j = 1; j < 6; j++) { n++; if (!roofed(at(t0 + (t1 - t0) * i / 6), z0 + (z1 - z0) * j / 6)) open++ }
+    // (the trusses cross it)
+    expect(open / n).toBeGreaterThan(.6)
+    for (const z of [z0 - .6, z1 + .6]) expect(roofed(at((t0 + t1) / 2), z)).toBe(true)
+    expect(roofed(2 * mid - at((t0 + t1) / 2), (z0 + z1) / 2)).toBe(true)
+    place.dispose()
   })
 
   test('a car that is away is not there; the button in the garage brings the Supra back', async () => {
-    const calls = [], { place, states } = await build({ cars: { m5: true, supra: false }, onDrive: k => calls.push(k), onRecall: k => calls.push('recall ' + k) }), { supra, recall } = HOME_LAYOUT, car = place.scene.getObjectByName('home-supra')
+    const calls = [], { place, states } = await build({ cars: { supra: false }, onDrive: k => calls.push(k), onRecall: k => calls.push('recall ' + k) }), { supra, recall } = HOME_LAYOUT, car = place.scene.getObjectByName('home-supra')
     expect(car.visible).toBe(false)
     place.look(supra.x + 1.4, supra.z, Math.PI / 2)
     expect(place.interact()).toBe(false)

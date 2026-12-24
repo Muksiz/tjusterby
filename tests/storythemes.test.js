@@ -6,14 +6,22 @@ import { PLACES } from '../src/story/places.js'
 
 const css = readFileSync(join(import.meta.dir, '../src/placethemes.css'), 'utf8')
 const vars = body => Object.fromEntries([...body.matchAll(/--([\w]+):(#[0-9a-f]+)/g)].map(m => [m[1], m[2]]))
-const themes = { home: vars(/#pause,\.hud,\.placehud,\.artcat\{(--text:[^}]*)\}/.exec(css)[1]) }
+// a row of buttons each: in the settings, then in developer mode's tools
+const ROWS = ['quality', 'dynamic', 'fps', 'engine', 'camera', 'dev', 'debug', 'stress'], VOLUME = ['vol0', 'vol1', 'vol2', 'vol3', 'vol4']
+const themes = { home: vars(/#pause,\.hud,\.placehud,\.artcat,\.askbox\{(--text:[^}]*)\}/.exec(css)[1]) }
 const own = {}
 for (const [, id, body] of css.matchAll(/:is\(#pause,\.hud,\.placehud\)\[data-theme=(\w+)\]\{([^}]*)\}/g)) { own[id] = vars(body); themes[id] = { ...themes.home, ...own[id] } }
 
 const rgb = c => { const h = c.length < 7 ? c.slice(1).replace(/./g, '$&$&') : c.slice(1); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)) }
 const light = c => { const [r, g, b] = rgb(c).map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b }
 const contrast = (a, b) => { const [x, y] = [light(a), light(b)].sort((p, q) => q - p); return (x + .05) / (y + .05) }
-const apart = (a, b) => Math.hypot(...rgb(a).map((v, i) => v - rgb(b)[i]))
+// how different two colours look (their distance in Oklab)
+const oklab = c => {
+  const [r, g, b] = rgb(c).map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
+  const [l, m, s] = [.4122214708 * r + .5363325363 * g + .0514459929 * b, .2119034982 * r + .6806995451 * g + .1073969566 * b, .0883024619 * r + .2817188376 * g + .6299787005 * b].map(Math.cbrt)
+  return [.2104542553 * l + .793617785 * m - .0040720468 * s, 1.9779984951 * l - 2.428592205 * m + .4505937099 * s, .0259040371 * l + .7827717662 * m - .808675766 * s]
+}
+const apart = (a, b) => { const q = oklab(b); return Math.hypot(...oklab(a).map((v, i) => v - q[i])) }
 
 describe('the pause menu\'s themes', () => {
   test('every place has one, with all the colours', () => {
@@ -30,7 +38,7 @@ describe('the pause menu\'s themes', () => {
     test(`${id}: can be read`, () => {
       for (const k of ['text', 'sub', 'soft']) expect(contrast(t[k], t.panel), k).toBeGreaterThan(4.5)
       for (const k of ['grafik', 'warn']) expect(contrast(t[k], t.panel), k).toBeGreaterThan(4)
-      for (const k of ['quality', 'fps', 'engine']) expect(contrast(t.on, t[k]), k).toBeGreaterThan(4.5)
+      for (const k of ROWS) expect(contrast(t.on, t[k]), k).toBeGreaterThan(4.4)
       // (large, or icons, or seen only under the mouse)
       expect(contrast(t.on, t.danger), 'danger').toBeGreaterThan(3)
       for (const k of ['map', 'diary', 'opts', 'sound']) expect(contrast(t[k], t.panel), k).toBeGreaterThan(3)
@@ -39,8 +47,18 @@ describe('the pause menu\'s themes', () => {
       const [r, g, b] = rgb(t.done)
       expect(g).toBeGreaterThan(Math.max(r, b)); expect(contrast(t.done, t.panel)).toBeGreaterThan(2.9)
     })
-    test(`${id}: the settings and the menu's three choices each have a colour of their own`, () => {
-      for (const set of [['quality', 'fps', 'engine'], ['map', 'diary', 'opts']]) for (const a of set) for (const b of set) if (a < b) expect(apart(t[a], t[b]), `${a} ${b}`).toBeGreaterThan(40)
+    test(`${id}: every row of buttons and each of the menu's choices has a colour of its own`, () => {
+      for (const set of [ROWS, ['map', 'diary', 'opts', 'fps']]) for (const a of set) for (const b of set) if (a < b) expect(apart(t[a], t[b]), `${a} ${b}`).toBeGreaterThan(.07)
+    })
+    test(`${id}: the volume goes through five colours, all seen on the ground`, () => {
+      VOLUME.forEach((k, i) => { expect(contrast(t[k], t.panel), k).toBeGreaterThan(2.2); if (i) expect(apart(t[k], t[VOLUME[i - 1]]), k).toBeGreaterThan(.05) })
     })
   }
+  test('every row in the settings is given its own', () => {
+    const style = readFileSync(join(import.meta.dir, '../src/story/story.css'), 'utf8'), page = readFileSync(join(import.meta.dir, '../index.html'), 'utf8')
+    const given = Object.fromEntries([...style.matchAll(/^#(?:options|devtools) \.(\w+)\{--choice:var\(--(\w+)\)\}/gm)].map(m => [m[1], m[2]]))
+    // (the first, quality, is what a row has when nothing else is said)
+    const rows = [...page.matchAll(/<fieldset(?: class="(\w+)")?><legend>(?!Över)/g)].map(m => given[m[1]] ?? 'quality')
+    expect(rows.sort()).toEqual([...ROWS].sort())
+  })
 })

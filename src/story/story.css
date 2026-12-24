@@ -1,5 +1,5 @@
 /* The story's page (index.html): the texts over the first-person view, and the computer's window. Pine green, manila and
-   newsprint, as Tjusterby Tycoon; blur is limited to the frozen scene behind the pause menu. */
+   newsprint, as Tjusterby Tycoon; blur is limited to the frozen scene behind the pause menu, or while the player is in another window. */
 :root{--pine:#17362b;--deep:#0c211a;--ink:#16221d;--mute:#53635b;--paper:#fbfaf5;--news:#efece1;--line:#d9d8cb;--gold:#e4b45c;--gold-ink:#33230a;--box:rgb(10 26 20 / .84);color-scheme:light}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--deep);color:#fff;font:400 16px/1.5 Rubik,sans-serif}
@@ -9,6 +9,8 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 h1,h2,h3,p,ul{margin:0;padding:0}
 ul{list-style:none}
 kbd{font:700 13px/1 Rubik,sans-serif;background:var(--gold);color:var(--gold-ink);border-radius:5px;padding:4px 8px}
+/* over everything, open dialogs too, while the player is in another window (focus.js) */
+#frost{width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:rgb(0 0 0 / .1);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 #view iframe{position:fixed;inset:0;width:100%;height:100%;border:0;display:block;background:var(--deep)}
 #view,#view canvas{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none}
 .go{background:var(--gold);color:var(--gold-ink);font-weight:600;border-radius:8px;padding:10px 18px}
@@ -138,22 +140,22 @@ body:has(#ask:not([hidden])) #prompt{display:none}
 .marks{position:absolute;inset:0;pointer-events:none}
 .mark{position:absolute;left:0;top:0;padding:0;pointer-events:none}
 .mark i{position:absolute;width:16px;height:16px;margin:-8px;border-radius:50%;background:#fff;border:4px solid var(--pine);box-shadow:0 1px 5px rgb(0 0 0 / .5)}
-.mark b{position:absolute;left:14px;top:-15px;white-space:nowrap;font-size:14px;font-weight:600;line-height:22px;padding:4px 10px;border-radius:7px;background:var(--pine);color:#fff}
-.mark.home b{display:none}
-/* (where the player is: under its place, so a mission's name there is read too) */
 .mark.you i{background:var(--gold);border-color:#fff}
-.mark.you b{left:0;top:14px;transform:translateX(-50%);background:var(--ink);color:#fff;font-size:13px}
-button.mark i,button.mark b{pointer-events:auto}
+button.mark i{pointer-events:auto}
+button.mark:hover i{box-shadow:0 0 0 4px rgb(255 255 255 / .35)}
+button.mark:focus-visible{outline:none}
+button.mark:focus-visible i{outline:3px solid #fff;outline-offset:2px}
 .pin i{width:24px;height:24px;margin:-12px;background:var(--gold);border-color:var(--gold-ink)}
-.pin b{left:18px;background:var(--gold);color:var(--gold-ink)}
+/* (easier to hit than it is big, also with the player's own dot on top of it) */
+.pin i::before{content:'';position:absolute;inset:-14px;border-radius:50%}
 .pin.done i{background:#dfe6e1;border-color:var(--pine)}
-.pin.done b{background:#dfe6e1;color:var(--ink)}
 .mapkeys{position:absolute;right:16px;bottom:16px;display:grid;gap:6px;justify-items:end}
 .mapkeys button,.legend,.mapcard{background:var(--paper);border-radius:8px;box-shadow:0 2px 10px rgb(0 0 0 / .3)}
 .mapkeys button{min-width:42px;height:42px;font-weight:600;padding:0 12px}
 .mapkeys button:hover{background:#fff}
 .legend{position:absolute;left:16px;bottom:16px;padding:7px 12px;font-size:14px;display:flex;gap:8px;align-items:center}
-.legend i{width:16px;height:16px;border-radius:4px;background:#26343a}
+.mapbox.whole~.legend{display:none}
+.legend i{width:16px;height:16px;border-radius:4px;background:#000}
 .mapcard{position:absolute;left:16px;top:16px;width:min(300px,calc(100% - 32px));padding:18px;display:grid;gap:4px;justify-items:start}
 .mapcard b{font:400 20px/1.2 'Alfa Slab One',serif}
 .mapcard span{font-size:14px;color:var(--mute)}
@@ -164,7 +166,7 @@ button.mark i,button.mark b{pointer-events:auto}
 /* Pause menu. Keep the computer map’s own palette. */
 /* the art catalogue at home (main.js openCatalog), in the pause menu's look: beside the wall it changes, which stays in
    view. The pictures (--h: a painting's height) are as large as all of them fit in the window at once: nothing scrolls */
-.artcat{--cols:3;--rows:5;--gap:8px;--pad:24px;--h:min((100dvh - 210px)/(var(--rows) + .8),(min(100vw,900px) - 90px)/(var(--cols)*1.5),130px);width:calc(var(--h)*1.5*var(--cols) + var(--gap)*(var(--cols) - 1) + var(--pad)*2 + 2px);max-width:none;max-height:none;margin:auto auto auto 24px;padding:0;border:1px solid color-mix(in srgb,var(--wash) 20%,transparent);border-radius:8px;background:var(--panel);color:var(--text);box-shadow:0 24px 80px #0007;overflow:hidden}
+.artcat{--cols:2;--rows:1;--gap:8px;--pad:24px;--h:min((100dvh - 210px)/(var(--rows) + .8),(min(100vw,900px) - 90px)/(var(--cols)*1.5),190px);width:calc(var(--h)*1.5*var(--cols) + var(--gap)*(var(--cols) - 1) + var(--pad)*2 + 2px);max-width:none;max-height:none;margin:auto auto auto 24px;padding:0;border:1px solid color-mix(in srgb,var(--wash) 20%,transparent);border-radius:8px;background:var(--panel);color:var(--text);box-shadow:0 24px 80px #0007;overflow:hidden}
 .artcat::backdrop{background:transparent}
 .artcat>div{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;padding:var(--pad);outline:none}
 .artcat fieldset{min-width:0;margin:0;padding:0;border:0}
@@ -179,15 +181,15 @@ button.mark i,button.mark b{pointer-events:auto}
 .artcat input:checked+img{outline:3px solid var(--quality)}
 .artcat input:focus-visible+img{outline:3px solid var(--text)}
 body:has(#artdlg[open])>.hud{visibility:hidden}
-@media(max-height:560px){.artcat{--cols:5;--rows:3;--pad:14px;--h:min((100dvh - 150px)/(var(--rows) + .8),(min(100vw,900px) - 90px)/(var(--cols)*1.5))}.artcat>div{gap:14px}.artcat legend{margin-bottom:6px;font-size:14px}}
+@media(max-height:560px){.artcat{--pad:14px;--h:min((100dvh - 150px)/(var(--rows) + .8),(min(100vw,900px) - 90px)/(var(--cols)*1.5))}.artcat>div{gap:14px}.artcat legend{margin-bottom:6px;font-size:14px}}
 @media(max-width:560px){.artcat{margin:auto}}
 @media(prefers-reduced-motion:no-preference){.artcat[open]{animation:pauseIn .28s cubic-bezier(.2,.8,.2,1)}}
 /* (its colours, a theme for each place: ../placethemes.css) */
 #pause{
   --pad:clamp(22px,4vw,60px);padding:0;width:min(1120px,93vw);height:min(740px,89dvh);max-width:none;max-height:none;border:1px solid color-mix(in srgb,var(--wash) 20%,transparent);border-radius:8px;background:var(--panel);color:var(--text);box-shadow:0 24px 80px #0007;overflow:hidden}
 #pause[open]{display:grid;grid-template-columns:clamp(230px,26vw,310px) 1fr}
-#pause::backdrop{background:rgb(0 0 0 / .19);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
-body:has(#pause[open])>:is(.hud,.fps){visibility:hidden}
+#pause::backdrop,.askbox::backdrop{background:rgb(0 0 0 / .19);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+body:has(:is(#pause,#leave)[open])>:is(.hud,.fps){visibility:hidden}
 #pause>aside{padding:clamp(20px,5vh,48px) 18px 26px;background:var(--side);display:flex;flex-direction:column;gap:clamp(16px,5vh,44px);overflow:auto}
 #pause h1{font-size:clamp(30px,3vw,40px);font-weight:500;line-height:1.15;padding-left:17px;letter-spacing:-.04em}
 #pause :focus-visible{outline-color:var(--text)}
@@ -204,9 +206,35 @@ body:has(#pause[open])>:is(.hud,.fps){visibility:hidden}
 #pause nav button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 32%,var(--base))}
 #pause nav button[aria-pressed=true]:focus-visible{outline:none}
 #pause>section{min-width:0;min-height:0;padding:var(--pad);overflow:auto}
+/* a question in the middle of the view, the pause menu made small (leave.js) */
+.askbox{width:min(400px,calc(100vw - 32px));max-width:none;padding:0;border:1px solid color-mix(in srgb,var(--wash) 20%,transparent);border-radius:8px;background:var(--panel);color:var(--text);box-shadow:0 24px 80px #0007;overflow:hidden}
+.askbox>div{padding:28px 30px 30px;outline:none}
+.askbox h2{font-size:clamp(25px,2.4vw,30px);font-weight:500;line-height:1.2;letter-spacing:-.03em;margin-bottom:24px}
+.askbox p{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.askbox button{--accent:var(--map);min-height:50px;padding:11px 17px;border-radius:2px;font-size:18px;background:color-mix(in srgb,var(--wash) 8%,transparent)}
+.askbox button+button{--accent:var(--opts)}
+.askbox button:is(:hover,:focus-visible){background:color-mix(in srgb,var(--accent) 32%,var(--base))}
+.askbox :focus-visible{outline-color:var(--text)}
 #pause #pauseMap{padding:0;display:grid;color:var(--ink)}
 #pauseMap .mapkeys,#pauseMap .legend{display:none}
 #pauseMap .mapcard{max-height:80%;overflow:auto}
+/* (a level's own map, levelmap.js, in the theme's colours) */
+.levelmap{position:relative;min-width:0;min-height:0;overflow:hidden;color:var(--text)}
+.levelmap canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
+.levelmap canvas.held{cursor:grabbing}
+.levelmap canvas:focus-visible{outline-offset:-4px}
+.levelmap h2{position:absolute;left:26px;top:20px;max-width:calc(100% - 120px);font-size:clamp(18px,1.7vw,22px);font-weight:500;line-height:1.3;pointer-events:none}
+.levelmap .you{position:absolute;left:0;top:0;padding:0}
+.levelmap .you i{position:absolute;width:16px;height:16px;margin:-8px;border-radius:50%;background:var(--opts);border:3px solid var(--text);box-shadow:0 0 0 2px var(--base)}
+/* (easier to press than it looks) */
+.levelmap .you::before{content:'';position:absolute;width:40px;height:40px;margin:-20px;border-radius:50%}
+.levelmap .floors{position:absolute;right:18px;top:18px;display:grid;gap:3px}
+.levelmap .floors button{position:relative;min-width:48px;height:40px;border-radius:2px;color:var(--text);font-size:16px;font-variant-numeric:tabular-nums;background:color-mix(in srgb,var(--wash) 14%,var(--base))}
+.levelmap .floors button:hover{background:color-mix(in srgb,var(--wash) 26%,var(--base))}
+.levelmap .floors [aria-pressed=true]{background:color-mix(in srgb,var(--map) 42%,var(--base))}
+.levelmap .floors .mine::before{content:'';position:absolute;left:6px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:var(--opts)}
+/* (the last floor: a white page and a dot) */
+.levelmap.blank .you i{background:#000;border:0;box-shadow:none;width:12px;height:12px;margin:-6px}
 #journal section+section{margin-top:clamp(28px,5vh,44px)}
 #journal h2{font-size:clamp(21px,2vw,26px);font-weight:500;line-height:1.3;text-wrap:balance;margin-bottom:14px}
 #journal li{font-size:17px;padding:5px 0 5px 18px;color:var(--soft)}
@@ -218,10 +246,13 @@ body:has(#pause[open])>:is(.hud,.fps){visibility:hidden}
 .settings fieldset{margin:0;padding:0;min-width:0;border:0;display:grid;grid-template-columns:37% 1fr;align-items:center}
 .settings fieldset+fieldset{margin-top:14px}
 /* (a colour of its own for each thing to set) */
+#options .dynamic{--choice:var(--dynamic)}
 #options .fpsrow{--choice:var(--fps)}
 #options .engine{--choice:var(--engine)}
-#options .camera{--choice:var(--quality)}
-#options .dev{--choice:var(--fps)}
+#options .camera{--choice:var(--camera)}
+#options .dev{--choice:var(--dev)}
+#devtools .debug{--choice:var(--debug)}
+#devtools .stress{--choice:var(--stress)}
 .settings legend{float:left;padding:0}
 .choices{display:flex;gap:3px;--selected:var(--choice,var(--quality))}
 .choices label{flex:1;position:relative;cursor:pointer}
@@ -237,7 +268,8 @@ body:has(#pause[open])>:is(.hud,.fps){visibility:hidden}
 .slide{position:relative;display:block;height:40px;border-radius:4px}
 #volumeBars{position:absolute;inset:0;display:flex;justify-content:space-between;align-items:center}
 #volumeBars i{width:6px;border-radius:3px;background:color-mix(in srgb,var(--wash) 15%,transparent)}
-#volumeBars .on{background:color-mix(in oklab,var(--vol1) calc(var(--i)*5%),var(--vol0))}
+/* (through the theme's five, each a quarter of the way after the last) */
+#volumeBars .on{--k:calc(var(--i)*20%);background:color-mix(in oklab,var(--vol4) clamp(0%,var(--k) - 300%,100%),color-mix(in oklab,var(--vol3) clamp(0%,var(--k) - 200%,100%),color-mix(in oklab,var(--vol2) clamp(0%,var(--k) - 100%,100%),color-mix(in oklab,var(--vol1) clamp(0%,var(--k),100%),var(--vol0)))))}
 #volumeBars .at{background:var(--text)}
 .slide:hover .at{box-shadow:0 0 0 3px color-mix(in srgb,var(--text) 15%,transparent)}
 .slide:has(:focus-visible){outline:2px solid var(--text);outline-offset:5px}
@@ -253,7 +285,6 @@ body:has(#pause[open])>:is(.hud,.fps){visibility:hidden}
 .graphics:has(#noGpu:not([hidden])){padding-bottom:14px}
 #reloadStory:hover{background:color-mix(in srgb,var(--grafik) 25%,transparent)}
 #devtools h3{color:var(--fps)}
-#devtools{--choice:var(--fps)}
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:3px}
 .tiles button{padding:10px 14px;text-align:left;font-size:15px;color:var(--text);background:color-mix(in srgb,var(--wash) 8%,transparent);border-radius:2px}
 .tiles button:hover{background:color-mix(in srgb,var(--fps) 32%,var(--base))}
@@ -267,7 +298,6 @@ body:has(#pause[open])>:is(.hud,.fps){visibility:hidden}
 #resetStory svg{width:17px;height:17px}
 #resetStory:hover{background:var(--danger);color:var(--on);box-shadow:none}
 .reset button:hover{box-shadow:inset 0 0 0 50px color-mix(in srgb,var(--wash) 9%,transparent)}
-#confirmReset p{margin-bottom:12px;font-size:15px;color:var(--sub);text-wrap:pretty}
 #eraseStory{margin-left:8px;color:var(--warn);background:color-mix(in srgb,var(--danger) 12%,transparent)}
 #settingsError:empty{display:none}
 @container (max-width:380px){
@@ -283,10 +313,10 @@ body:has(#pause[open])>:is(.hud,.fps){visibility:hidden}
   #pause nav button{flex:1;font-size:clamp(11px,3vw,15px);gap:4px;flex-direction:column;justify-content:center;min-height:44px;padding:7px 3px}
 }
 @media(prefers-reduced-motion:no-preference){
-  #pause[open]{animation:pauseIn .28s cubic-bezier(.2,.8,.2,1)}
-  #pause[open]::backdrop{animation:dimIn .24s ease}
+  :is(#pause,.askbox)[open]{animation:pauseIn .28s cubic-bezier(.2,.8,.2,1)}
+  :is(#pause,.askbox)[open]::backdrop{animation:dimIn .24s ease}
   /* the panels only fade in, the settings one group just after the other; the volume comes bar by bar */
-  #pauseMap .mapbox,#journal{animation:dimIn .22s ease-out}
+  #pauseMap :is(.mapbox,.levelmap),#journal{animation:dimIn .22s ease-out}
   .settings>div{animation:dimIn .26s ease-out backwards}
   #options>.sound{animation-delay:.05s}
   #options>.play{animation-delay:.1s}

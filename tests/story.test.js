@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { gridAt, pack, unpack } from '../src/story/pack.js'
 import { REGIONS, RECT, explored, regionAt } from '../src/story/regions.js'
 import { createMapCam, MAX } from '../src/story/mapcam.js'
-import { eraseAll, MAILS, MISSIONS, TIP_AT, freshStory, inbox, journalOf, missionsOf, openRegions, readMail, restoreStory, tickStory, unread } from '../src/story/state.js'
+import { eraseAll, MAILS, MISSIONS, TIP_AT, explore, freshStory, inbox, journalOf, missionsOf, readMail, restoreStory, tickStory, unread } from '../src/story/state.js'
 import { LINES, STEPS, createNaste, freshNaste } from '../src/story/naste.js'
 import { FILM, FOX, HOLE as MAP_HOLE, SHOTS, SMOKERS, START, START_T, createOuting, filmAt, filmTod, foxAt, holeAt, turnTo } from '../src/story/drive.js'
 import { landView } from '../src/story/view.js'
@@ -47,7 +47,7 @@ describe('the mail', () => {
     for (const word of ['1975', 'Eagle S', 'visselblåsar', 'hål i staketet', 'gamla del', 'bilder']) expect(body).toContain(word)
   })
   test('a kept story comes back whole, a broken one starts over', () => {
-    const S = freshStory(); tickStory(S, TIP_AT); readMail(S, 'jobbet'); Object.assign(S.missions.naste, { begun: true, seen: true, step: 'tak', photos: { fat: 'data:x' }, cult: 'mote' })
+    const S = freshStory(); tickStory(S, TIP_AT); readMail(S, 'jobbet'); Object.assign(S.missions.naste, { begun: true, seen: true, step: 'tak', photos: { fat: 'data:x' }, cult: 'mote' }); explore(S, ...MISSIONS.naste.at)
     expect(restoreStory(JSON.parse(JSON.stringify(S)))).toEqual(S)
     // (the game starts at home, where it is the game's own hour whatever a level had made of it)
     expect(restoreStory({ ...S, tod: NIGHT_T }).tod).toBeNull()
@@ -74,7 +74,7 @@ describe('the journal', () => {
 
 describe('the map', () => {
   const { open } = freshStory()
-  test('only Tjusterby is open from the start, the rest is dim', () => {
+  test('only Tjusterby is open from the start, the rest is black', () => {
     for (const [x, z] of [[936.7, 505.7], [469.9, 969], [874.8, 1010.9], [0, 0], [1000, 100]]) expect(explored(open, x, z)).toBe(true)
     for (const [x, z] of [[646.9, 1465.6], [858, 1740], [784, 1556], [-126, 1471], [100, 2400], [1560, 480], [1367, 100], [1400, 1700], [2800, 1500], [3000, 100]]) expect(explored(open, x, z)).toBe(false)
   })
@@ -84,15 +84,20 @@ describe('the map', () => {
     expect(REGIONS.reduce((s, r) => s + area(r.poly), 0) / board).toBeCloseTo(1, 6)
     for (let x = RECT.x0 + 7; x < RECT.x1; x += 61) for (let z = RECT.z0 + 7; z < RECT.z1; z += 61) expect(regionAt(x, z)).not.toBeNull()
   })
-  test('Sköldvik stays dim until the first mission is done, its pin there all the same', () => {
+  test('Sköldvik stays black until the player has been there, its pin there all the same', () => {
     const S = freshStory(), at = MISSIONS.naste.at; tickStory(S, TIP_AT)
     expect(missionsOf(S).map(m => m.id)).toEqual(['naste']); expect(explored(S.open, ...at)).toBe(false)
-    S.missions.naste.begun = true; openRegions(S); expect(S.open).toEqual(['vast'])
-    S.missions.naste.done = true; openRegions(S); openRegions(S); expect(S.open).toEqual(['vast', 'skoldvik', 'borga'])
-    for (const m of Object.values(MISSIONS)) expect(explored(S.open, ...m.at)).toBe(true)
+    expect(explore(S, 936, 505)).toBeNull(); expect(S.open).toEqual(['vast'])
+    expect(explore(S, ...at)).toBe('skoldvik'); expect(explore(S, ...at)).toBeNull(); expect(S.open).toEqual(['vast', 'skoldvik'])
+    // (for good; and the next mission's place is dark until one goes there)
+    expect(restoreStory(JSON.parse(JSON.stringify(S))).open).toEqual(['vast', 'skoldvik'])
+    expect(explored(S.open, ...MISSIONS.simmaren.at)).toBe(false)
+    expect(explore(S, -9999, 0)).toBeNull()
   })
-  test('a story kept from before Sköldvik was a region of its own has it open if the mission was done', () => {
-    const S = freshStory(); S.open = ['vast', 'borga']; S.missions.naste.done = true
+  test('a story kept from before has the places of the missions begun', () => {
+    const S = freshStory(); S.missions.naste.begun = true
+    expect(restoreStory(JSON.parse(JSON.stringify(S))).open).toEqual(['vast', 'skoldvik'])
+    S.open = ['vast', 'borga']; S.missions.naste.done = true
     expect(restoreStory(JSON.parse(JSON.stringify(S))).open).toEqual(['vast', 'borga', 'skoldvik'])
   })
   test('a zoom keeps what is under the pointer there, all the way', () => {
@@ -142,8 +147,8 @@ describe('the desk at home', () => {
     const p = deskSeat(from, 1)
     expect(p.y).toBeCloseTo(desk.screen.y, 6); expect(p.z).toBeCloseTo(desk.z, 6); expect(Math.cos(p.yaw - Math.PI / 2)).toBeCloseTo(1, 6); expect(Math.abs(p.yaw - from.yaw)).toBeLessThanOrEqual(Math.PI)
   })
-  test('the art catalogue on the nightstand stays reachable beside the desk', () => {
-    const env = createHomeEnv(), me = { ...HOME_SPAWN, x: 1.0, z: -4.4, yaw: -.4 }
+  test('the art catalogue on the nightstand is reached beside the bed', () => {
+    const env = createHomeEnv(), me = { ...HOME_SPAWN, x: 3.77, z: -4.6, yaw: 0 }
     stepHomeWalk(me, { f: 0, s: 0 }, 1 / 60, env)
     expect(nearestHomeInteractable(me.x, me.z, { yaw: me.yaw, y: me.y })?.id).toBe('catalog')
   })
@@ -338,16 +343,13 @@ describe('under the control building', () => {
   })
 })
 
-test('the cars at home stand clear of what is round them, the Supra with its way out free, and stop the walker only when there', () => {
-  const { supra: c, m5, wardrobe: w, garage: g, fence } = HOME_LAYOUT
-  expect(c.z + c.d / 2).toBeLessThan(g.z1); expect(c.z - c.d / 2 - (g.z0 + 1.1)).toBeGreaterThan(.7)
-  // (its doors swing out about half its width)
-  expect(w.x - w.d / 2 - w.w / 2 - (c.x + c.w / 2)).toBeGreaterThan(.4)
-  expect(c.x - c.w / 2 - (m5.x + m5.w / 2)).toBeGreaterThan(.3); expect(m5.z - m5.d / 2).toBeGreaterThan(g.z1); expect(m5.x - m5.w / 2).toBeGreaterThan(fence.driveX0)
-  for (const k of ['m5', 'supra']) for (const home of [true, false]) {
-    const at = HOME_LAYOUT[k], env = createHomeEnv({ cars: { m5: true, supra: true, [k]: home } }), me = { ...HOME_SPAWN, x: at.x + 1.6, z: at.z, y: 0, yaw: Math.PI / 2 }
+test('the car at home stands on the drive, clear of the garage and the fence, and stops the walker only when there', () => {
+  const { supra: c, garage: g, fence } = HOME_LAYOUT
+  expect(c.z - c.d / 2).toBeGreaterThan(g.z1 + .5); expect(c.x - c.w / 2).toBeGreaterThan(fence.driveX0)
+  for (const home of [true, false]) {
+    const env = createHomeEnv({ cars: { supra: home } }), me = { ...HOME_SPAWN, x: c.x + 1.6, z: c.z, y: 0, yaw: Math.PI / 2 }
     for (let i = 0; i < 20; i++) stepHomeWalk(me, { f: 1, s: 0 }, 1 / 60, env)
-    if (home) expect(me.x).toBeGreaterThan(at.x + at.w / 2); else expect(me.x).toBeLessThan(at.x + at.w / 2)
+    if (home) expect(me.x).toBeGreaterThan(c.x + c.w / 2); else expect(me.x).toBeLessThan(c.x + c.w / 2)
   }
 })
 

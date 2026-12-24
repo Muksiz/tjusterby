@@ -1,18 +1,16 @@
-// The player's cars parked at home, their noses towards the road: the Supra in the garage and the BMW on the drive. The
-// map's own models (assets/vehicles/), the many parts of each made two meshes, the paint and the rest, in the home's
-// light. They stand still: no beams, flames or steering. One that is away (story/cars.js) is hidden.
+// The player's car parked at home, on the gravel before the garage, its nose towards the road. The map's own model (assets/vehicles/), its many parts made two meshes, the paint and the rest, in the home's
+// light. It stands still: no beams, flames or steering. When it is away (story/cars.js) it is hidden.
 import * as THREE from 'three/webgpu'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { HOME_LAYOUT } from '../../world/home/homeplan.js'
-import { playerCar } from '../vehicles/m5.js'
 import { contactShadows } from './finish.js'
 import { supraCar } from '../vehicles/supra.js'
 
 const RED = new THREE.Color(0x8a1018), CLEAR = new THREE.Color(0xd5dde4)
 
-const MODELS = { supra: supraCar, m5: playerCar }
+const MODELS = { supra: supraCar }
 
-// kind: 'supra' or 'm5'
+// kind: one of homeplan.js CARS
 export function buildParkedCar(S, kind) {
   const { x, y, z, w, d } = HOME_LAYOUT[kind], car = MODELS[kind](), { exterior, materials, rear } = car.userData
   car.position.set(x, y, z); car.rotation.y = -Math.PI / 2; car.updateMatrixWorld(true)

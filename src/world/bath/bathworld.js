@@ -441,7 +441,7 @@ export async function buildBathWorld({ el, keys, lock = null, renderer = null, s
       shot.room = null; settled = false; effects.dry()
     },
     sit(id) { const s = nearestSpot(me); if (s?.id === id) interact() },
-    state: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, sitting: sitting?.id ?? null, sliding: !!slide, room: roomAt(me.x, me.z, me.y + .6)?.id ?? null, wade: me.wade, under: me.under, seen: [...seen], pool: me.pool?.id ?? null, mirror: mirrorPool?.id ?? null }),
+    state: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, sitting: sitting?.id ?? null, sliding: !!slide, room: roomAt(me.x, me.z, me.y + .6)?.id ?? null, wade: me.wade, under: me.under, seen: [...seen], pool: me.pool?.id ?? null, mirror: mirrorPool?.id ?? null, lost: !!mission?.lost }),
     dispose,
   }
 }

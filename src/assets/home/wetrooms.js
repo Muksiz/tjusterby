@@ -1,6 +1,6 @@
 // The bathroom and the sauna (issues #416, #425), added to the interior's lists (interior.js).
 import * as THREE from 'three/webgpu'
-import { bevel, cloth, drum, leaf, orb, piece, pillow, pipe, ring, rod, slab, soft, turned } from './pieces.js'
+import { bevel, cloth, drum, leaf, lettering, orb, piece, pillow, pipe, ring, rod, slab, soft, turned } from './pieces.js'
 import { fern, herb } from './greenery.js'
 import { HOME_LAYOUT } from '../../world/home/homeplan.js'
 import { rng } from '../../world/geo.js'
@@ -26,11 +26,13 @@ export function furnishWetRooms(o) {
   const tx = -2.2, gloss = { rough: .12 }
   add(soft(.36, .36, .16, .035, 4), CERAMIC, { x: tx, y: F + .4, z: wall - .09 }, 'plain', gloss); add(soft(.385, .035, .185, .014), CERAMIC, { x: tx, y: F + .76, z: wall - .09 }, 'plain', gloss)
   add(drum(.026, .026, .007, 24), CHROME, { x: tx, y: F + .795, z: wall - .09 }, 'brushed')
-  add(turned([[0, 0], [.115, 0], [.12, .015], [.098, .1], [.11, .2], [.165, .31], [.186, .37], [.186, .395], [.15, .395], [.135, .34], [.07, .24], [0, .21]], 40), CERAMIC, { x: tx, y: F, z: wall - .38, sz: 1.24 }, 'plain', gloss)
-  add(soft(.22, .36, .22, .05), CERAMIC, { x: tx, y: F + .02, z: wall - .2 }, 'plain', gloss)
-  add(turned([[.115, 0], [.19, 0], [.197, .008], [.19, .02], [.125, .022], [.115, .012]], 40), 0xfbfaf6, { x: tx, y: F + .396, z: wall - .38, sz: 1.24 }, 'plain', gloss)
-  add(drum(.188, .19, .016, 40), 0xfbfaf6, { x: tx, y: F + .42, z: wall - .185, sz: 1.2, rx: -HALF + .16 }, 'plain', gloss)
-  add(drum(.055, .055, .002, 20), 0xa9c8cf, { x: tx, y: F + .232, z: wall - .39 }, 'plain', { rough: .04 })
+  // (the bowl clear of the cistern, the seat on its rim, and the lid down over it on two hinges)
+  const tz = wall - .43
+  add(turned([[0, 0], [.115, 0], [.12, .015], [.098, .1], [.11, .2], [.165, .31], [.186, .37], [.186, .395], [.15, .395], [.135, .34], [.07, .24], [0, .21]], 40), CERAMIC, { x: tx, y: F, z: tz, sz: 1.24 }, 'plain', gloss)
+  add(soft(.22, .38, .27, .05), CERAMIC, { x: tx, y: F + .02, z: wall - .23 }, 'plain', gloss)
+  add(turned([[.115, 0], [.19, 0], [.197, .008], [.19, .02], [.125, .022], [.115, .012]], 40), 0xfbfaf6, { x: tx, y: F + .396, z: tz, sz: 1.24 }, 'plain', gloss)
+  add(turned([[0, 0], [.19, 0], [.199, .007], [.196, .016], [.176, .025], [.1, .03], [0, .031]], 44), 0xfbfaf6, { x: tx, y: F + .4205, z: tz, sz: 1.24 }, 'plain', gloss)
+  for (const s of [-1, 1]) { add(soft(.036, .05, .04, .01), 0xfbfaf6, { x: tx + s * .075, y: F + .398, z: wall - .2 }, 'plain', gloss); add(drum(.011, .011, .05, 14).rotateZ(HALF), CHROME, { x: tx + s * .075 + .025, y: F + .44, z: wall - .2 }, 'brushed') }
   // paper on its holder, a spare tower, a brush
   // (on the wall behind, within reach beside the seat)
   const px = -1.7, hy = F + .68, hz2 = wall - .085
@@ -91,12 +93,9 @@ export function furnishWetRooms(o) {
   for (let i = 0; i < 7; i++) add(new THREE.CylinderGeometry(R + .003, R + .003, .012, 44, 1, true), CHROME, { x: kx, y: F + .1 + i * .102, z: kz }, 'brushed', steel)
   // (the band at the top is solid, its name cut out of it: strokes of dark, towards the room)
   for (const q of [R + .005, R - .006]) add(new THREE.CylinderGeometry(q, q, .085, 48, 1, true), 0xe2e6e8, { x: kx, y: F + H - .042, z: kz }, 'brushed', { rough: .16 }); add(ring(R, .006, 48, 8), 0xe2e6e8, { x: kx, y: F + H, z: kz }, 'brushed', { rough: .16 })
-  const GLYPHS = { H: [[0, 0, 0, 1], [1, 0, 1, 1], [0, .5, 1, .5]], A: [[0, 0, .5, 1], [1, 0, .5, 1], [.22, .38, .78, .38]], R: [[0, 0, 0, 1], [0, 1, .8, 1], [.8, 1, .8, .5], [.8, .5, 0, .5], [.35, .5, 1, 0]], V: [[0, 1, .5, 0], [1, 1, .5, 0]], I: [[.5, 0, .5, 1]] }
-  for (const [n, ch] of [...'HARVIA'].entries()) for (const [x0, y0, x1, y1] of GLYPHS[ch]) {
-    // (round the band: letters 24 mm wide, read from the door)
-    const on = (u, v) => { const a = .32 - ((n - 2.5) * .034 + (u - .5) * .023) / R; return [kx + Math.cos(a) * (R + .006), F + H - .062 + v * .038, kz + Math.sin(a) * (R + .006)] }
-    add(rod(on(x0, y0), on(x1, y1), .0026, 5), 0x17191a)
-  }
+  // (round the band: letters 24 mm wide, read from the door)
+  const on = (n, u, v) => { const a = .32 - ((n - 2.5) * .034 + (u - .5) * .023) / R; return [kx + Math.cos(a) * (R + .006), F + H - .062 + v * .038, kz + Math.sin(a) * (R + .006)] }
+  for (const g of lettering('HARVIA', on, .0026)) add(g, 0x17191a)
   const stone = (x, y, z, q, i) => add(orb(q, 1), [0x565b60, 0x44484c, 0x6a6c6c, 0x7a7770][i % 4], { x, y, z, sx: r.range(.8, 1.2), sy: r.range(.62, .9), sz: r.range(.8, 1.2), ry: r.range(0, 6), rz: r.range(-.6, .6) }, 'stone')
   for (let k = 0; k < 11; k++) for (let i = 0; i < 13; i++) { const a = (i + (k % 2) / 2) * Math.PI / 6.5; stone(kx + Math.cos(a) * (R - .036), F + .1 + k * .064 + r.range(-.008, .008), kz + Math.sin(a) * (R - .036), .04, i * 7 + k) }
   for (let i = 0; i < 30; i++) { const a = i * 2.4, q = .0245 * Math.sqrt(i); stone(kx + Math.cos(a) * q, F + H - .03 + .075 * (1 - (q / R) ** 2), kz + Math.sin(a) * q, .045, i * 5) }

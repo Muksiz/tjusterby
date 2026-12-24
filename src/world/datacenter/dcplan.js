@@ -8,7 +8,7 @@ import { dress } from '../../assets/datacenter/dress.js'
 import { oddities } from '../../assets/datacenter/odd.js'
 import { props } from '../../assets/datacenter/props.js'
 import { createKit, dice, passage } from './dckit.js'
-import { CAR, LEVELS, LIFTS, PITCH, ROOMS, WAYS, carve, doorsOf, pickMovers, roomGrid } from './dcrooms.js'
+import { CAR, LEVELS, LIFTS, PITCH, ROOMS, WAYS, carId, carve, doorsOf, pickMovers, roomGrid } from './dcrooms.js'
 
 export const SPAWN = { room: 'entre', x: 0, y: 0, z: 91, yaw: 0, pitch: 0 }
 const BUILD = { entre, hall, gang, drift, schakt, kontor, vant, arkiv, papper, trapp1: trapp, skog, falt, sjo, krymp, ror, kulvert, kated, by, olad, kontor2, hack, gem, kret, rod, glas, trapp4: trapp, vit }
@@ -44,7 +44,6 @@ export const MOOD = {
   trapp4: { fog: [0x33302a, 7, 26], ambient: [0xffe8cc, .06], bright: 1.1, motes: { s: .006, k: .2, share: .3, v: [0, .12, 0] }, hum: .25 },
   vit: { fog: [0xffffff, 7, 19], ambient: [0xffffff, .75], bright: 1, haze: 4, motes: { k: 0, share: 0 }, key: { at: [2, 9, 9], to: [0, 0, 5], c: 0xffffff, i: 130, angle: .7 }, hum: 0 },
 }
-export const carId = (l, n) => `hiss ${l.id}${n}`
 
 // steps(): hands over after every room; returns the kit: rooms (dckit.js), links between them, and where the lifts are
 export function* planSteps() {

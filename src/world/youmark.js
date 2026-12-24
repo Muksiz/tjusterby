@@ -1,4 +1,4 @@
-// The marker for where the player is, on the map as Tycoon shows it: a button over the canvas (world/index.js), pressed to
+// The marker for where the player is, on the map as Tycoon shows it: a dot without words, a button over the canvas (world/index.js), pressed to
 // go back to first person there. Always in sight: when the place is out of the picture it waits at the picture's edge, on
 // the side the place is.
 
@@ -21,7 +21,7 @@ export function createYouMark(root, press) {
   const el = document.createElement('button')
   el.type = 'button'; el.className = 'youmark placehud'; el.dataset.theme = 'ute'; el.hidden = true
   el.setAttribute('aria-label', 'Du är här. Tillbaka till första person')
-  el.innerHTML = '<i></i><b>Du är här</b>'
+  el.innerHTML = '<i></i>'
   el.addEventListener('click', () => { el.blur(); press() })
   root.append(el)
   let shown = false, was = ''
