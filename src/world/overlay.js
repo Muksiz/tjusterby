@@ -35,7 +35,9 @@ export function buildOverlay(root, L) {
   const tagEls = []
   let tagList = []
   const tip = document.createElement('div')
-  tip.className = 'tip3'
+  // (its colours: placethemes.css, the ones of the map outside)
+  tip.className = 'tip3 placehud'
+  tip.dataset.theme = 'ute'
   tip.hidden = true
   root.appendChild(tip)
   // the tip's text and size, measured only when the text changes, so moving it with the pointer costs no layout

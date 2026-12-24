@@ -47,7 +47,7 @@ h1,h2,p{margin:0}
    controls get no blur of their own: they are lit glass on its frost (.bank, .row, .pill, ...) */
 .panel,.sheet{background:var(--panel);border:1px solid var(--edge);
   box-shadow:inset 0 1px 0 var(--rim),inset 0 -1px 0 rgb(255 255 255 / .04),var(--shade)}
-.dbg,.follow,.travel,.roadbox,.tip3,.showp span,.loader.err .loadstatus{border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--rim),0 6px 18px rgb(0 0 0 / .18)}
+.dbg,.follow,.travel,.roadbox,.showp span,.loader.err .loadstatus{border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--rim),0 6px 18px rgb(0 0 0 / .18)}
 
 /* ledger panel */
 .panel{position:fixed;z-index:4;top:var(--gap);left:var(--gap);bottom:var(--gap);width:var(--pw);overflow:auto;overscroll-behavior:contain;
@@ -190,10 +190,10 @@ body{--acc-glass:linear-gradient(rgb(255 255 255 / var(--acc-sheen)),rgb(255 255
 .pop3.big{font-size:24px}
 .pop3.gold{color:#ffd35a}
 .pop3.infl{color:#f3d38a}
-.tip3{position:absolute;left:0;top:0;z-index:3;pointer-events:none;background:var(--box);border-radius:12px;padding:7px 11px;font-size:13px;color:var(--gtext);max-width:240px}
-.tip3[hidden]{display:none}
-.tip3 b{display:block;color:var(--strong);font-size:14px}
-.tip3 i{display:block;font-style:normal;color:var(--gold);margin-top:2px}
+/* what the pointer is over, in the pause menu's look (its colours: ../placethemes.css, .placehud), with no blur behind it */
+.tip3{position:absolute;left:0;top:0;z-index:3;pointer-events:none;max-width:260px;padding:9px 13px 10px;border:1px solid color-mix(in srgb,var(--wash) 20%,transparent);border-radius:8px;background:var(--panel);box-shadow:0 6px 18px rgb(0 0 0 / .28);font-size:13px;color:var(--soft)}
+.tip3 b{display:block;color:var(--text);font-size:14.5px;font-weight:500}
+.tip3 i{display:block;font-style:normal;color:var(--fps);margin-top:3px}
 /* centred over the part of the map the ledger leaves free */
 /* the frame rate, as the story's page has it (story/story.css), small and faint in the corner */
 .fps{position:fixed;right:7px;bottom:calc(6px + env(safe-area-inset-bottom));z-index:5;font-size:10px;font-weight:500;line-height:1;font-variant-numeric:tabular-nums;opacity:.6;text-shadow:0 0 3px rgb(0 0 0 / .75),0 1px 2px rgb(0 0 0 / .6);color:#fff;pointer-events:none}

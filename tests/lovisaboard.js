@@ -21,6 +21,7 @@ export async function withBoardFiles(fn) {
     c.append = c.appendChild = c.remove = () => {}
     c.classList = { add() {}, remove() {}, toggle() {} }
     c.setAttribute = () => {}
+    c.dataset = {}
     let image = null
     const own = { drawImage(im) { if (im?.png) image = im.png }, getImageData: (x, y, w, h) => image ? { width: w, height: h, data: new Uint8ClampedArray(image.px) } : ctx.getImageData(x, y, w, h) }
     const g = new Proxy(ctx, { get: (t, k) => own[k] ?? t[k] })
