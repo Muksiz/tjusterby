@@ -14,6 +14,7 @@ import '@fontsource/rubik/latin-800.css'
 import '@fontsource/rubik/latin-500-italic.css'
 import '@fontsource/alfa-slab-one/latin-400.css'
 import './entry.css'
+import './placethemes.css'
 import './style.css'
 import {
   BUILD, PROJECTS, POLITICIANS, fresh, restore, tick, click, buy, project, bribe, party, dinner, bonus,
@@ -868,11 +869,9 @@ async function boot() {
       onFollow: followChip,
       onWalk: walkUI,
       onPlaceState: placeUI,
-      // (the mouse wanted for first person but not captured: the note to click, world/mouselock.js)
       onMouseLock: ({ wanted, locked }) => {
         if (OUT && outsideLocked && wanted && !locked) outsideEscape()
-        outsideLocked = locked
-        $('#mousecap').hidden = !wanted || locked || !matchMedia('(any-pointer: fine)').matches },
+        outsideLocked = locked },
       onPlacePrompt: placePromptUI,
       onPlaceSound: (...a) => sfx(...a),
       onCatalog: openCatalog,

@@ -68,19 +68,20 @@ export const HOME_WALKER = { eye: 1.62, r: 0.26, speed: 3.4, run: 5.8 }
 
 // Interactive hotspots inside the house & backyard. aim: only when looked at (doors, blinds and the like, which stand
 // close to other things); loft: up there; label: what E does, or [when it is shut, when it is open]
+const OPEN_SHUT = ['Öppna', 'Stäng']
 export const HOME_INTERACTABLES = [
   { id: 'swing', x: HOME_LAYOUT.swing.x, z: HOME_LAYOUT.swing.z, r: 2.4, label: 'Gunga i trädgårdsgungan' },
-  { id: 'hammock', x: HOME_LAYOUT.hammock.x, z: HOME_LAYOUT.hammock.z, r: 1.85, label: 'Vila i hängmattan' },
+  { id: 'hammock', x: HOME_LAYOUT.hammock.x, z: HOME_LAYOUT.hammock.z, r: 1.85, label: 'Hängmatta' },
   { id: 'sauna', x: HOME_LAYOUT.sauna.kiuas.x + 0.55, z: HOME_LAYOUT.sauna.kiuas.z - 0.1, r: 1.75, label: 'Kasta bad på bastuaggregatet' },
   { id: 'exit', x: -1.5, z: HOME_LAYOUT.fence.z1 + 0.35, r: 2.1, label: 'Gå ut till Tjusterby' },
-  { id: 'frontdoor', x: -1.5, z: HOME_LAYOUT.doors.front.z, r: 2.3, aim: true, label: ['Öppna ytterdörren', 'Stäng ytterdörren'] },
-  { id: 'saunadoor', x: -1.97, z: HOME_LAYOUT.doors.sauna.z, r: 1.5, aim: true, label: ['Öppna bastudörren', 'Stäng bastudörren'] },
-  { id: 'blinds', x: 1.85, z: 5.6, r: 1.8, aim: true, label: ['Dra upp persiennen', 'Fäll ner persiennen'] },
-  { id: 'catalog', x: HOME_LAYOUT.catalog.x, z: HOME_LAYOUT.catalog.z, r: 1.45, aim: true, label: 'Bläddra i konstkatalogen' },
+  { id: 'frontdoor', x: -1.5, z: HOME_LAYOUT.doors.front.z, r: 2.3, aim: true, label: OPEN_SHUT },
+  { id: 'saunadoor', x: -1.97, z: HOME_LAYOUT.doors.sauna.z, r: 1.5, aim: true, label: OPEN_SHUT },
+  { id: 'blinds', x: 1.85, z: 5.6, r: 1.8, aim: true, label: OPEN_SHUT },
+  { id: 'catalog', x: HOME_LAYOUT.catalog.x, z: HOME_LAYOUT.catalog.z, r: 1.45, aim: true, label: 'Bläddra' },
   { id: 'jacuzzi', x: HOME_LAYOUT.spa.tub.x, z: HOME_LAYOUT.spa.tub.z, r: 2.4, label: 'Kliv i jacuzzin' },
   { id: 'bag', x: HOME_LAYOUT.bag.x, z: HOME_LAYOUT.bag.z, r: 1.5, label: 'Ta badväskan' },
   { id: 'computer', x: HOME_LAYOUT.desk.x, z: HOME_LAYOUT.desk.z, r: 1.7, aim: true, label: 'Sätt dig vid datorn' },
-  { id: 'wardrobe', x: HOME_LAYOUT.wardrobe.x - .3, z: HOME_LAYOUT.wardrobe.z, r: 1.7, aim: true, label: ['Öppna garderoben', 'Stäng garderoben'] },
+  { id: 'wardrobe', x: HOME_LAYOUT.wardrobe.x - .3, z: HOME_LAYOUT.wardrobe.z, r: 1.7, aim: true, label: OPEN_SHUT },
   ...HOME_LAYOUT.beanbags.map(b => ({ id: 'beanbag', x: b.x, z: b.z, r: 1.15, loft: true, bag: b, label: 'Sjunk ner i sittsäcken' })),
 ]
 
@@ -365,22 +366,44 @@ export function stepSwing(sw, input, dt, clock = 0) {
   }
 }
 
-// ---------- Interactive indoor hammock (hängmatta) gentle sway ----------
+// ---------- Interactive indoor hammock (hängmatta) ----------
+// A pendulum hung from its two ends. Whoever lies in it can only shove off and lean along with the swing (A/D), never
+// hold it out to one side: a held key pushes while it swings that way and lets it fall back, so it rocks. The cloth
+// takes up more the higher it goes, which keeps it well short of tipping over.
+const HAMMOCK = { hang: 1.3, eye: .91, lean: .42, shove: 1.4, shoveFor: .3, rest: 2 }
+
 export function createHammockState() {
-  return { angle: 0, vel: 0, seated: false }
+  // (key: the way A/D is held; to: the way that swings it; shove: seconds left of the shove off; rest: until the next one)
+  return { angle: 0, vel: 0, seated: false, key: 0, to: 1, shove: 0, rest: 0 }
 }
 
-export function stepHammock(hm, input, dt, clock = 0) {
-  const drive = hm.seated ? clamp((input.s || 0) + (input.f || 0) * 0.5, -1, 1) * 1.6 : 0
-  const target = hm.seated ? 0 : Math.sin(clock * 1.1) * 0.03
-  const accel = -4.5 * (hm.angle - target) - 1.2 * hm.vel + drive
+// yaw: the way the eyes look: D is always to their right, whichever end the head is at. A positive angle swings the
+// cloth towards the hammock's own -z.
+export function stepHammock(hm, input, dt, clock = 0, yaw = null) {
+  const { x, z, ry, pivotY } = HOME_LAYOUT.hammock
+  const g = 9.81 / HAMMOCK.hang, key = hm.seated ? Math.sign(input.s || 0) : 0
+  if (key && key !== hm.key) {
+    hm.to = yaw !== null && Math.sin(yaw - ry) < 0 ? -key : key
+    if (hm.rest <= 0) { hm.shove = HAMMOCK.shoveFor; hm.rest = HAMMOCK.rest }
+  }
+  hm.key = key
+  hm.rest = Math.max(0, hm.rest - dt)
+  let accel
+  if (hm.seated) {
+    accel = -g * Math.sin(hm.angle) - (.5 + 6 * hm.angle * hm.angle) * hm.vel
+    if (key) accel += hm.to * HAMMOCK.lean * clamp(hm.vel * hm.to / .12, 0, 1)
+    if (hm.shove > 0) { accel += hm.to * HAMMOCK.shove; hm.shove -= dt }
+  } else {
+    hm.shove = 0
+    accel = -g * Math.sin(hm.angle - Math.sin(clock * 1.1) * .02) - 1.2 * hm.vel
+  }
   hm.vel += accel * dt
-  hm.angle = clamp(hm.angle + hm.vel * dt, -0.26, 0.26)
-  const { x, z, ry, seatY } = HOME_LAYOUT.hammock
-  const sway = Math.sin(hm.angle) * 0.45
+  hm.angle += hm.vel * dt
+  // (the eyes hang under the ropes too, and swing with the cloth)
+  const out = Math.sin(hm.angle) * HAMMOCK.eye
   return {
     angle: hm.angle,
-    eye: { x: x + sway * Math.cos(ry), y: seatY + 0.42, z: z - sway * Math.sin(ry) },
+    eye: { x: x - out * Math.sin(ry), y: pivotY - Math.cos(hm.angle) * HAMMOCK.eye, z: z - out * Math.cos(ry) },
   }
 }
 

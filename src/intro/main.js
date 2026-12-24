@@ -571,9 +571,7 @@ async function start() {
 
     let hint = ''
     if (state.phase === 'forest' || state.phase === 'find_car') {
-      hint = locked()
-        ? 'WASD Gå · Shift Snabbare · Mellanslag Hoppa · C Huka dig · E Interagera'
-        : 'Klicka för att se dig omkring · WASD Gå · E Interagera'
+      hint = 'WASD Gå · Shift Snabbare · Mellanslag Hoppa · C Huka dig · E Interagera'
     } else if (state.phase === 'in_car_off') {
       hint = 'E Starta motorn · C Byt kamera'
     } else if (state.phase === 'driving' && state.phaseT < 14) {

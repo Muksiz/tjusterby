@@ -19,22 +19,25 @@ kbd{font:700 13px/1 Rubik,sans-serif;background:var(--gold);color:var(--gold-ink
 .goal{top:18px;left:18px;padding:10px 16px;max-width:min(380px,calc(100vw - 36px));display:grid;line-height:1.35}
 .goal span{font-size:13px;color:var(--gold)}
 .goal b{font-weight:600}
-.away{top:18px;right:18px;padding:8px 14px;font-size:14px;pointer-events:auto}
-.away:hover{background:var(--pine)}
+/* the hint boxes: small, square and in the colours of the pause menu, which follow the place (its themes are below) */
+.hud>:is(.prompt,.hint,.away,.cardkey){padding:6px 11px;border:1px solid color-mix(in srgb,var(--wash) 20%,transparent);border-radius:2px;background:var(--panel);color:var(--text);font-size:14px;font-weight:500;line-height:1.35}
+.hud>:is(.prompt,.away,.cardkey){pointer-events:auto}
+.hud>:is(.prompt,.away,.cardkey):hover{background:color-mix(in srgb,var(--wash) 15%,var(--base))}
+.hud>:is(.prompt,.away,.cardkey) kbd{font-size:12px;padding:3px 6px;border-radius:2px;background:var(--quality);color:var(--on)}
+.away{top:18px;right:18px}
 .shoot{top:66px;display:flex;gap:8px;align-items:center}
 .goal em{display:flex;gap:8px;align-items:center;font-style:normal;color:#d5e2da}
 .goal svg{width:18px;height:18px;color:var(--gold)}
 .goal i{font-style:normal}
-.prompt{left:50%;bottom:96px;transform:translateX(-50%);padding:10px 18px;display:flex;gap:10px;align-items:center;font-weight:600;pointer-events:auto;white-space:nowrap}
-.hint{left:18px;bottom:18px;padding:6px 12px;font-size:13px;max-width:calc(100vw - 36px)}
-.click{left:50%;bottom:32px;transform:translateX(-50%);padding:9px 18px;font-weight:600;white-space:nowrap}
+.prompt{left:50%;bottom:96px;transform:translateX(-50%);display:flex;gap:9px;align-items:center;white-space:nowrap}
+.hud>.hint{left:18px;bottom:18px;padding:5px 10px;font-size:13px;font-weight:400;color:var(--soft);max-width:calc(100vw - 36px)}
+.hint b{color:var(--text);font-weight:500}
 .line{left:50%;top:15%;transform:translateX(-50%);padding:12px 20px;width:max-content;max-width:min(560px,calc(100vw - 36px));display:grid;text-align:center;font-size:18px;line-height:1.4}
 .line b{font-size:13px;font-weight:600;color:var(--gold)}
 .note{left:50%;bottom:90px;transform:translateX(-50%);width:min(520px,calc(100vw - 36px));background:var(--paper);color:var(--ink);padding:20px 24px;pointer-events:auto;cursor:pointer;box-shadow:0 14px 40px rgb(0 0 0 / .45)}
 .note h2{font:400 22px/1.2 'Alfa Slab One',serif;margin-bottom:8px}
 .note span{display:block;margin-top:14px;font-size:14px;color:var(--mute)}
 .note:not([hidden])~.prompt,.hud:has(.note:not([hidden])) .prompt{display:none}
-.click.sat{display:none}
 /* the frame rate: over the computer's window too, dark on its white post */
 .fps{position:fixed;right:7px;bottom:calc(6px + env(safe-area-inset-bottom));font-size:10px;font-weight:500;line-height:1;font-variant-numeric:tabular-nums;opacity:.6;text-shadow:0 0 3px rgb(0 0 0 / .75),0 1px 2px rgb(0 0 0 / .6);pointer-events:none}
 .fps.over{z-index:1}
@@ -46,8 +49,7 @@ kbd{font:700 13px/1 Rubik,sans-serif;background:var(--gold);color:var(--gold-ink
 .task span{font-size:14px;color:#d5e2da}
 .task em{font-style:normal;font-weight:600;color:var(--gold);margin-top:6px;font-variant-numeric:tabular-nums}
 .task.done b:after{content:' ✓';color:var(--gold)}
-.cardkey{top:66px;right:18px;padding:8px 14px;font-size:14px;display:flex;gap:8px;align-items:center;pointer-events:auto}
-.cardkey:hover{background:var(--pine)}
+.cardkey{top:66px;right:18px;display:flex;gap:8px;align-items:center}
 .ask{left:50%;bottom:90px;transform:translateX(-50%);width:min(520px,calc(100vw - 36px));padding:20px 24px;pointer-events:auto}
 .ask h2{font:400 22px/1.25 'Alfa Slab One',serif;margin-bottom:14px;text-wrap:balance}
 body:has(#ask:not([hidden])) #prompt{display:none}
@@ -173,28 +175,12 @@ button.mark i,button.mark b{pointer-events:auto}
 .artpick:has(input:checked) img{border-color:var(--pine)}
 .artpick:has(input:checked) span{color:var(--pine);font-weight:600}
 .artpick:has(input:focus-visible) img{outline:2px solid var(--gold);outline-offset:2px}
-body:has(#artdlg[open]) #prompt,body:has(#artdlg[open]) #click{display:none}
+body:has(#artdlg[open]) #prompt{display:none}
 @media (max-width:700px){.task{top:auto;bottom:150px}.post{grid-template-columns:1fr;grid-template-rows:auto 1fr}#mails{border-right:0;max-height:32vh}.pc nav button{padding:0 12px}#letter{padding-top:22px}.goal{top:62px}}
 @media (prefers-reduced-motion:reduce){.veil{transition:none}}
 
 /* Pause menu. Keep the computer map’s own palette. */
-/* A real editor theme for each place, its colours as published (data-theme: places.js's ids; gruvbox where there is none),
-   but the ground: black, only just tinted, or light, never between; the brighter the place, the denser. The words are the same in all of them
-   (the light one: gruvbox's own light colours): a theme changes the icons, the highlights and the volume. text, sub, soft: words;
-   wash: the tint of fields and edges; base: under the chosen panel; on: words on a filled colour; then a colour for each thing
-   (done: the theme's green, over what is done in the journal; Rosé Pine has none, so one as soft as its other colours).
-   tests/storythemes.test.js: every one can be read, and tells its settings apart */
-#pause{--text:#f9f5e6;--sub:#d5c4a1;--soft:#d6d1c5;--wash:#ebdbb2;--panel:#13100ec9;--side:#0003;--base:#171411;--on:#171411;--map:#b8bb26;--diary:#d3869b;--opts:#fe8019;--grafik:#8ec07c;--quality:#b8bb26;--fps:#8ec07c;--engine:#83a598;--sound:#f4a47d;--vol0:#fe8019;--vol1:#fb4934;--danger:#fb4934;--warn:#ffa595;--done:#b8bb26;}
-/* Everforest (github.com/sainnhe/everforest): out on the map: spruce, stubble fields and birches in autumn */
-#pause[data-theme=ute]{--wash:#d3c6aa;--panel:#0e1210ed;--side:#0003;--base:#0e1210;--map:#a7c080;--diary:#7fbbb3;--opts:#e69875;--quality:#a7c080;--fps:#dbbc7f;--engine:#7fbbb3;--vol0:#dbbc7f;--vol1:#e67e80;--danger:#e67e80;--done:#a7c080;}
-/* Tokyo Night (github.com/folke/tokyonight.nvim): the refinery at night: indigo sky, lamps and pipes */
-#pause[data-theme=raffinaderi]{--wash:#c0caf5;--panel:#0d0e15db;--side:#0003;--base:#0d0e15;--map:#7dcfff;--diary:#bb9af7;--opts:#ff9e64;--quality:#e0af68;--fps:#73daca;--engine:#bb9af7;--vol0:#e0af68;--vol1:#f7768e;--danger:#f7768e;--done:#9ece6a;}
-/* Catppuccin Latte (github.com/catppuccin/palette): the simhall in the morning, the one light theme */
-#pause[data-theme=simmaren]{--text:#282828;--sub:#665c54;--soft:#504945;--grafik:#427b58;--sound:#af3a03;--warn:#9d0006;--wash:#4c4f69;--panel:#eff1f5e6;--side:#e6e9ef99;--base:#dce0e8;--map:#179299;--diary:#8839ef;--opts:#e64553;--quality:#179299;--fps:#ea76cb;--engine:#04a5e5;--vol0:#df8e1d;--vol1:#e64553;--danger:#e64553;--done:#40a02b;}
-/* Rosé Pine Moon (github.com/rose-pine/neovim): the cabin at dusk: pink and lilac sky, birches and lamplight */
-#pause[data-theme=emsalo]{--wash:#e0def4;--panel:#120f18e3;--side:#0003;--base:#120f18;--map:#f6c177;--diary:#c4a7e7;--opts:#eb6f92;--quality:#f6c177;--fps:#ea9a97;--engine:#c4a7e7;--vol0:#f6c177;--vol1:#eb6f92;--danger:#eb6f92;--done:#a3cd98;}
-/* Nord (github.com/nordtheme/nord): the data center: cold halls, green lamps, yellow signs */
-#pause[data-theme=datacenter]{--wash:#d8dee9;--panel:#0c0e12eb;--side:#0003;--base:#0c0e12;--map:#88c0d0;--diary:#b48ead;--opts:#a3be8c;--quality:#a3be8c;--fps:#ebcb8b;--engine:#81a1c1;--vol0:#88c0d0;--vol1:#5e81ac;--danger:#bf616a;--done:#a3be8c;}
+/* (its colours, a theme for each place: ../placethemes.css) */
 #pause{
   --pad:clamp(22px,4vw,60px);padding:0;width:min(1120px,93vw);height:min(740px,89dvh);max-width:none;max-height:none;border:1px solid color-mix(in srgb,var(--wash) 20%,transparent);border-radius:8px;background:var(--panel);color:var(--text);box-shadow:0 24px 80px #0007;overflow:hidden}
 #pause[open]{display:grid;grid-template-columns:clamp(230px,26vw,310px) 1fr}
