@@ -15,7 +15,7 @@ import { pavingSurface, pavingFringe } from '../../world/refinerypaving.js'
 import { pipeMaze } from '../../world/pipemaze.js'
 import { RED, PIPE, PIPE2, ALU, WHITE, STEEL, CONC, SOOT, COLUMNS, pipeParts, frameParts, columnParts, processParts } from './refinery.js'
 import { TANKER_PAINT } from '../vehicles/tanker.js'
-import { FENCE_H, ARM, GATE, GUARD, BAYS, BAY_X, CANOPY, PARKING, CDU_K, FLOOR_H, CONTROL_FLOORS, SPHERE_LEG } from '../../world/refineryplan.js'
+import { FENCE_H, ARM, GATE, LEAF, GUARD, BAYS, BAY_X, CANOPY, PARKING, CDU_K, FLOOR_H, CONTROL_FLOORS, SPHERE_LEG } from '../../world/refineryplan.js'
 
 // the Näste green and the site's concrete and paint
 export const NASTE = 0x1f7a46
@@ -110,8 +110,9 @@ export const fenceFabricMat = () => standardMat({ color: 0x7f878b, transparent: 
 
 // ---------- the main gate ----------
 // at GATE (world), ground y: the island with the guard house, a canopy over both lanes with Näste's name on it, the two
-// lifting barriers (arms: their pivots, turned with rotation.z to lift: 0 down, π/2 up), the sliding gates open beside
-// the fence. Returns { group, arms: [{ pivot, x, z }] }
+// lifting barriers (arms: their pivots, turned with rotation.z to lift: 0 down, π/2 up), the sliding gates across the
+// fence's gap (leaves: each shut at position.z 0, open at its slide). Returns { group, arms: [{ pivot, x, z }], leaves:
+// [{ obj, x, side, slide }] } (side: 1 the way in's half of the gap, -1 the way out's)
 export function gateModel(y) {
   const g = new THREE.Group(), p = [], win = [], lamp = []
   const { x: gx, z: gz, lane } = GATE, ix0 = gx + 1.5, ix1 = gx + 16
@@ -153,16 +154,22 @@ export function gateModel(y) {
     g.add(pivot)
     arms.push({ pivot, x: bx, z: gz + sz * lane })
   }
-  // the sliding gates, open: a leaf each side along the fence, outside it, on its rail
-  for (const [z0, z1] of [[GATE.z0 - 9, GATE.z0 - .3], [GATE.z1 + .3, GATE.z1 + 9]]) {
-    const zm = (z0 + z1) / 2, L = z1 - z0
-    p.push(part(box(.12, 2.2, L), 0x8a9094, { x: gx - .5, z: zm, y: y + .15 }), part(box(.2, .15, L + 1), DARK, { x: gx - .5, z: zm, y }))
-    for (let k = 0; k <= 6; k++) p.push(part(box(.16, 2.2, .1), 0x8a9094, { x: gx - .5, z: z0 + L * k / 6, y: y + .15 }))
+  // the sliding gates: a leaf across each half of the gap, meeting in the middle, on a rail outside the fence that goes on
+  // beside it for them to slide out along
+  const leaves = [], L = (GATE.z1 - GATE.z0) / 2, lx = gx - LEAF.out
+  p.push(part(box(.2, .05, 4 * L + 1), DARK, { x: lx, z: gz, y: y + .1 }))
+  for (const side of [-1, 1]) {
+    const bars = [part(box(.06, LEAF.h - .3, L - .1), 0x7c8387, { x: lx, z: gz + side * L / 2, y: y + .3 })]
+    for (const h of [.2, LEAF.h / 2, LEAF.h]) bars.push(part(box(.16, .14, L), 0x9aa0a4, { x: lx, z: gz + side * L / 2, y: y + h }))
+    for (let k = 0; k <= 7; k++) bars.push(part(box(.14, LEAF.h - .1, .1), 0x9aa0a4, { x: lx, z: gz + side * (.05 + (L - .1) * k / 7), y: y + .2 }))
+    const obj = mesh(merge(bars), MAT.vcShiny)
+    g.add(obj)
+    leaves.push({ obj, x: lx, side, slide: side * (L + .3) })
   }
   // the gate's posts, tall, either side of the gap
   for (const z of [GATE.z0, GATE.z1]) p.push(part(box(.4, 3.2, .4), 0x6e7478, { x: gx, z, y }))
   g.add(mesh(merge(p), MAT.vcShiny), mesh(merge(win), MAT.glass, { shadow: false }), mesh(merge(lamp), MAT.lamp, { shadow: false }))
-  return { group: g, arms }
+  return { group: g, arms, leaves }
 }
 
 // ---------- Näste's truck loading terminal ----------
