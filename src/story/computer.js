@@ -7,11 +7,11 @@ const TABS = ['post', 'map']
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
 const BUTTON = { new: 'Gå ut till bilen', begun: 'Gå ut till bilen', done: 'Åk dit igen' }
 
-// story: () => S; hooks: go(mission), leave(), changed() (something was read), reduce, sfx(name)
-export function createComputer(root, { story, go, leave, changed, sfx, reduce = false }) {
+// story: () => S; hooks: go(mission), leave(), you() and onYou() (mapview.js), changed() (something was read), reduce, sfx(name)
+export function createComputer(root, { story, go, leave, you, onYou, changed, sfx, reduce = false }) {
   const $ = s => root.querySelector(s), panes = { post: $('#post'), map: $('#map') }
   let tab = 'post', open = false, mail = null, closing = null
-  const map = createMapView($('#mapbox'), { pins: () => missionsOf(story()), open: () => story().open, onPin: id => card(id), reduce })
+  const map = createMapView($('#mapbox'), { pins: () => missionsOf(story()), open: () => story().open, onPin: id => card(id), you, onYou, reduce })
 
   // ---------- the post ----------
   function drawPost() {

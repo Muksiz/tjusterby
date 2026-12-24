@@ -105,6 +105,7 @@ import { thinEnds, drawnLanes } from './roadends.js'
 import { homesteadPads, paintHomestead } from './homestead.js'
 import { withPlayerHomeDrive, playerHomePads, paintPlayerHome, playerHomeSolids } from './playerhome.js'
 import { createMouseLock } from './mouselock.js'
+import { createYouMark } from './youmark.js'
 import { buildPlayerHomeExterior } from '../assets/buildings/playerHomeExterior.js'
 import { layAll, parksOn, onLots, tuckRingArms } from './lots.js'
 import { kungsportenLot } from './towns.js'
@@ -112,7 +113,7 @@ import { buildFlood, HAMMARS } from './flood.js'
 import { RAIL, KREPPELBY, AIR, SIGNS, MAP_SIGNS } from '../data.js'
 import { sampleCurve } from './geo.js'
 import { fromOld } from './scale.js'
-import { viewWindow, easeCover, sameCover } from './view.js'
+import { freeRect, viewWindow, easeCover, sameCover } from './view.js'
 import { stepTod, starLapse, TIME_MODES, SEASONS, seasonAt, DAY_T, targetOf } from './daytime.js'
 import { buildWinter, snowifyScene } from './winter.js'
 import { buildSnowGlobe } from './snowglobe.js'
@@ -1068,8 +1069,8 @@ export async function createWorld(container, hooks, opts = {}) {
   ]
   // a guest on the main map (api.host): the story's drive to the refinery (story/outside.js), which has the clock, its own
   // ways in and now and then the camera. { tod (the hour, held by it), cam ({ eye, target }, or null), solids(), placeAt(x,
-  // z) → { id, near (show its prompt), enter (walked in) } or null, prompt(id), doorOf(kind) (the way in a click on the map's
-  // pick kind leads to, or null), go(id), skip(), update(dt, fp) }
+  // z) → { id, near (show its prompt), enter (walked in) } or null, prompt(id), you() (where the player is
+  // while the map is seen from above: { x, z, board }), back() (into first person there), go(id), skip(), update(dt, fp) }
   let guest = null
   // what it needs of the board it is on: the main map's here, Lovisa's from lovisa.js
   const fpMain = {
@@ -1223,12 +1224,9 @@ export async function createWorld(container, hooks, opts = {}) {
     else if (h.kind === 'golden') {
       const pos = sites.takeGolden(), text = hooks.onGolden?.()
       if (pos && text) overlay.pop(pos, text, 'big gold')
-    } else if (h.kind === 'borgaSt') {
-      // the train goes to Lovisa with p_lovisa (game.js lovisaOpen); the E18 always does (tripdrive.js)
-      if (lovisaOk()) travel('lovisa')
-      else { const p = h.obj.position; overlay.pop({ x: p.x, y: p.y + 8, z: p.z }, 'Östbanan går inte till Lovisa än. Ta E18!') }
-    } else if (h.kind === 'lovisaSt') { if (lovisaOk()) travel('main') }
-    else if (guest?.doorOf(h.kind)) guest.go(guest.doorOf(h.kind))
+    }
+    // (nobody travels by clicking on the map: the marker for where the player is, youmark.js, is the way back down)
+    else if (NO_CLICK.has(h.kind)) return
     else if (followNow().includes(h.obj)) startFollow(h.obj)
     else { const p = focusOf(h.obj); flyTo(view(p.x, p.z, h.kind === 'market' ? 30 : 150, .85, 0), 2.4) }
   })
@@ -1244,13 +1242,14 @@ export async function createWorld(container, hooks, opts = {}) {
   // (developer mode: B shows or hides the collision boxes, but not while typing in a field)
   let dev = false
   addEventListener('keydown', e => { if (dev && (e.key === 'b' || e.key === 'B') && !e.ctrlKey && !e.metaKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '')) vehicles.showBoxes() })
+  const NO_CLICK = new Set(['playerHome', 'refinery', 'swim', 'borgaSt', 'lovisaSt'])
   function updateHover() {
     if (!mouse) return
     if (fp.active) { if (el.style.cursor) el.style.cursor = ''; overlay.tip(null); return }
     if (roadEd) { el.style.cursor = 'crosshair'; overlay.tip(null); return }
     let h = pick(mouse.x, mouse.y)
     if (where === 'main' && !followNow().includes(h?.obj) && h?.kind !== 'golden' && h?.kind !== 'bale') { const g = gulls.near(mouse.x, mouse.y, camera, rectOf()); if (g) h = { kind: 'mås', obj: g } }
-    if (el.style.cursor !== (h ? 'pointer' : '')) el.style.cursor = h ? 'pointer' : ''
+    if (el.style.cursor !== (h && !NO_CLICK.has(h.kind) ? 'pointer' : '')) el.style.cursor = h && !NO_CLICK.has(h.kind) ? 'pointer' : ''
     overlay.tip(h ? hooks.tip?.(h.kind, h) || null : null, mouse.x, mouse.y)
   }
 
@@ -1457,6 +1456,7 @@ export async function createWorld(container, hooks, opts = {}) {
       lv.scene.environmentIntensity = scene.environmentIntensity
       waiting = lv.update(clock, simDt, night, reduce, { eye: camera.position, at: controls.target, dist, camera })
       lv.overlay.update(camera, VW, VH, dt)
+      markYou()
       drawTrip(simDt, dist)
       if (!api.noRender) { walkMatrices(lv.scene); renderer.render(lv.scene, camera); api.drawn++ }
       frames++
@@ -1502,6 +1502,7 @@ export async function createWorld(container, hooks, opts = {}) {
     // debug mode: the followed vehicle's state, its way ahead, the marks, the log
     dm.update(clock, dt)
     overlay.update(camera, VW, VH, dt)
+    markYou()
     if (checkStill && now - stillAt > 2000) { stillAt = now; checkStill() }
     // (api.noRender: the dev tools' fast-forward and look.js's waits, the world updating without being drawn)
     if (!api.noRender) { walkMatrices(scene); renderer.render(scene, camera); api.drawn++ }
@@ -2100,6 +2101,15 @@ export async function createWorld(container, hooks, opts = {}) {
     height: drawnY, houses, garages, oldTown: oldPorvooHouses, church: places.sites?.cathedral ?? null, season, roads: L.roads, lanes, cv, G, idx, plant: localTrees,
     free: (x, z) => treeRoadD(x, z) > 1.99 && green.free(x, z, .5) && canPlant(x, z),
   })
+  // ---------- where the player is, seen from above ----------
+  const youMark = createYouMark(container, () => { if (!fp.active && !cine && !roadEd && !travelling) guest?.back() }), youAt = new THREE.Vector3()
+  function markYou() {
+    const you = fp.active || cine || roadEd || travelling || shooting ? null : guest?.you()
+    if (!you || you.board !== where) { youMark.update(null); return }
+    youAt.set(you.x, groundHere(you.x, you.z) + 3, you.z).project(camera)
+    youMark.update(youAt, VW, VH, freeRect(VW, VH, cover))
+  }
+
   // ---------- the ways in from the map ----------
   // the house and the levels are the page's own (story.html): out here there are only their doors, which the guest knows
   let doorPrompt = null
@@ -2185,7 +2195,7 @@ export async function createWorld(container, hooks, opts = {}) {
     // in where a way in is near
     goIn: () => goIn(doorPrompt),
     // make({ scene, emit, ground, renew }) → the guest (above): it holds the clock from now on. renew(): its solids have changed
-    host(make) { guest = make({ scene, emit, ground: drawnY, renew: () => fp.renew() }); manualStart = null; fp.renew() },
+    host(make) { guest = make({ scene, emit, ground: drawnY, board: () => where, renew: () => fp.renew() }); manualStart = null; fp.renew() },
     get guest() { return guest },
     // the car's speed in km/h while driving it, else null (main.js's speedometer)
     get driveSpeed() { return fp.speed },

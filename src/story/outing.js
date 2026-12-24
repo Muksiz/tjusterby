@@ -3,7 +3,7 @@
 
 import { completedRegions } from './state.js'
 
-// box: where the frame goes; S: the story; at: where one comes out ('hem', 'hal'); progress(0..1); tell(message)
+// box: where the frame goes; S: the story; at: where one comes out (drive.js START); progress(0..1); tell(message)
 export function openOuting({ box, S, at, dev, progress, tell }) {
   const el = document.createElement('iframe'), q = new URLSearchParams({ story: 'ute', tod: S.tod, at, seen: +S.missions.naste.seen, job: +(!!S.mails.naste && !S.missions.simmaren.out), swim: +S.missions.simmaren.out })
   if (dev) q.set('dev', '')
@@ -22,6 +22,9 @@ export function openOuting({ box, S, at, dev, progress, tell }) {
       // (esc: when the Esc that ended the pause went down, while it is held; escUp: it came up on this page)
       rest(on, esc = 0) { el.contentWindow?.postMessage({ story: on ? 'pause' : 'wake', esc }, location.origin) },
       escUp() { el.contentWindow?.postMessage({ story: 'escup' }, location.origin) },
+      // the map seen from above, and back into first person from there
+      above() { el.contentWindow?.postMessage({ story: 'above' }, location.origin) },
+      back() { el.contentWindow?.postMessage({ story: 'back' }, location.origin) },
       focus() { el.focus(); el.contentWindow?.focus() },
       interact() {}, state: () => ({}),
       dispose() { clearTimeout(quiet); removeEventListener('message', hear); el.remove() },
