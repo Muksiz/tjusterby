@@ -85,8 +85,8 @@ function storyWorld() {
     get debug() { return { renderer: st().renderer, camera: st().camera, THREE: st().THREE, place } },
     lookFrom(p) { const P = place(); if (p) { const s = P.state(); hold(P); P.look(p.x ?? s.x, p.z ?? s.z, p.yaw ?? s.yaw, p.pitch ?? s.pitch, p.y ?? s.y); up = p.up ?? null; const c = st().camera; c.fov = p.fov ?? P.fov; c.updateProjectionMatrix() } return P.state() },
     leavePlace: async () => {}, enterPlace: id => st().go(id), travel: async () => {}, setTime() {}, setTimeOfDay(t) { st().hour = t },
-    setSeason(s) { Object.assign(st().sky, { autumn: +(s === 'autumn'), winterK: +(s === 'winter'), spring: +(s === 'spring') }) },
-    setWeather(w) { Object.assign(st().sky.weather, { mode: w, cloud: { clear: 0, partly: .3, cloudy: .8, rain: .95, thunder: 1, snow: .9, fog: .6 }[w] ?? .3, mist: +(w === 'fog'), rain: +(w === 'rain' || w === 'thunder') }) },
+    setSeason(s) { st().setSeason(s) },
+    setWeather(w) { st().setWeather(w) },
   }
 }
 
@@ -144,7 +144,7 @@ async function serve() {
     await page.setViewportSize({ width: w, height: h })
     page.on('pageerror', e => note(`error: ${e.stack || e.message}`))
     page.on('console', m => { if (['error', 'warning'].includes(m.type()) && !m.text().includes('GL Driver Message')) note(`${m.type()}: ${m.text()}`) })
-    await page.addInitScript(([quality, renderer]) => { localStorage.clear(); localStorage.setItem('tjusterby-3d-prefs', JSON.stringify({ debug: false, autoFollow: false, quality, renderer, time: 'day', season: 'summer', weather: 'clear' })) }, [world.quality, world.renderer])
+    await page.addInitScript(([quality, renderer]) => { localStorage.clear(); localStorage.setItem('tjusterby-3d-prefs', JSON.stringify({ debug: false, autoFollow: false, quality, renderer })) }, [world.quality, world.renderer])
     await page.addInitScript(frameGate)
     const story = placeId(world.in)
     await page.goto(story ? `${base}story.html?dev&nobudget&place=${story}` : `${base}?dev&nobudget`)

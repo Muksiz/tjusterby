@@ -13,10 +13,10 @@ const SMOKE = { rate: 1.1, size: .3, grow: .8, life: 2.6, color: 0xc4c9cf, rise:
 // what the page tells its parent
 export const tellParent = m => { if (parent !== window) parent.postMessage({ ute: true, ...m }, location.origin) }
 
-// world: createWorld()'s, just built; params: tod, at (START), seen, job; film: play it at once (dev). hint(text or null)
+// world: createWorld()'s, just built; params: tod, at (START), seen, job, done, swim; film: play it at once (dev). hint(text or null)
 export function goOutside(world, params, { reduce = false, hint = () => {} } = {}) {
   const num = +params.get('tod'), start = START[params.get('at')] ?? START.hem
-  const out = createOuting({ tod: num > 0 && num < 1 ? num : START_T, seen: params.get('seen') === '1', job: params.get('job') !== '0', swim: params.get('swim') === '1' })
+  const out = createOuting({ tod: num > 0 && num < 1 ? num : START_T, seen: params.get('seen') === '1', job: params.get('job') !== '0', done: params.get('done') === '1', swim: params.get('swim') === '1' })
   let guest = null, gone = false, told = 0, was = null, mode = null
   // (home: the map is seen from above and the player is in the house still, out through its front door)
   const me = { x: start.x, z: start.z, board: 'main', yaw: start.yaw, drive: false, home: start === START.hem }
