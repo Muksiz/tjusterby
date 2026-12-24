@@ -66,7 +66,7 @@ function pumpHouse(s, x, z, r) {
     s.bar(-6.5, .1, -3, 4.6, 3.4, 3.8, .22, WOOD); s.bar(5.8, 3.1, -4.8, 1, .1, 1.8, .2, WOOD); s.bar(-7.4, 3.2, 1, -2.2, .1, -2.6, .18, WOOD)
     s.lathe(5, -.2, 2.4, [[.32, 0], [.32, .95], [0, .95]], C.blue, { seg: 12, sharp: true }); s.post(5, 2.4, .33, -1, 1)
     s.sign('PUMPHUS 3', -3.7, 2.86, -d / 2 - .21, 2.6, .5, Math.PI, { bg: '#5d5a4a', fg: '#c9bfa0' })
-    s.spot('pumphouse', -3.7, 0, -2.6, 'Lyssna på pumpen', 1.6)
+    s.spot('pumphouse', -3.7, 0, -2.6, 'Lyssna', 1.6)
   })
 }
 // the column that came down across the forest: open at both ends, and high enough to walk through
@@ -84,7 +84,7 @@ function fallen(s) {
     for (const e of [-1, 1]) { s.line(x0, z + e * 1.95, x1, z + e * 1.95, -2, 4, .34); for (let x = x0 + 1; x < x1; x += 1.3) { if (Math.sin(x * 2.1) > -.4) s.plant('moss', x, h + Math.sqrt(rad * rad - 1.2) - .08, z + e * 1.05 + .3, .9); if (Math.sin(x * 5) > 0) s.plant('fern', x, Math.max(-.2, under(x, z + e * 2.8)), z + e * 2.8, 1.1) } }
     for (let x = x0 + 2; x < x1; x += 2.2) s.plant(Math.sin(x * 3) > .2 ? 'grass' : 'moss', x, h + rad - .04, z, .9)
   })
-  s.spot('fallen', -112, 0, 428, 'Känn på den fallna kolonnen', 1.8)
+  s.spot('fallen', -112, 0, 428, 'Känn', 1.8)
 }
 function wagons(s) {
   s.chunk('wagons'); const z = 420, x0 = -211, x1 = -168
@@ -99,7 +99,7 @@ function wagons(s) {
       for (let k = -4.6; k < 5; k += .8) if (tank) s.plant('moss', x + k, 4.06, z + Math.sin(k * 5) * .4, .8)
     }
   })
-  s.spot('wagons', -187, 0, 417.4, 'Läs på vagnen', 2.2)
+  s.spot('wagons', -187, 0, 417.4, 'Läs', 2.2)
 }
 // an old lorry to its axles in the moss
 function wreck(s, x, z) {
@@ -149,7 +149,7 @@ function laavu(s) {
     log2(-1, 0, -2.9, .1, 1.5, -2.4, .035); s.lathe(.08, .85, -2.4, [[.13, 0], [.15, .05], [.11, .24], [0, .26]], C.dark, { seg: 10 }); s.bar(.08, 1.1, -2.4, .08, 1.48, -2.4, .015, C.dark)
     for (const [a, b] of [[-2.2, -2.9], [2.2, -2.2]]) { log2(a, .22, b - 1, a, .22, b + 1, .22); s.wall(a, b, .5, 2, -1, .45) }
     for (let k = 0; k < 12; k++) s.lathe(3.6, .12 + (k / 4 | 0) * .22, -.6 + (k % 4) * .24, [[0, -.25], [.1, -.25], [.1, .25], [0, .25]], WOOD, { axis: 'x', seg: 6, sharp: true })
-    s.spot('laavu', 0, .4, 1.1, 'Slå dig ner vid elden', 1.7, { sit: [0, 1.1, -.4], yaw: 0, pitch: -.12, seat: 'Vindskyddet' }); s.spot('campfire', .3, 0, -3.8, 'Lyft på kaffepannan', 1.4)
+    s.spot('laavu', 0, .4, 1.1, 'Sätt dig', 1.7, { sit: [0, 1.1, -.4], yaw: 0, pitch: -.12, seat: 'Vindskyddet' }); s.spot('campfire', .3, 0, -3.8, 'Ta kaffe', 1.4)
   })
 }
 // planks laid end to end where the trail is wet

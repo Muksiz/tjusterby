@@ -410,10 +410,12 @@ export function buildHomeArchitecture(S = createSurfaces({ size: 16 })) {
   // ---------- outside: lanterns, chimney, downpipes ----------
   for (const s of [-1, 1]) lantern(shell, glow, s * 1.58, 1.95, z0 - .24, -1)
   lantern(shell, glow, 3.72, 2.0, z1 + .24, 1)
-  shell.push(piece(slab(.66, 5.35, .66), 0x9d5a45, { x: 3.15, y: 2.62, z: .35 }, 'brick'))
-  shell.push(piece(bevel(.76, .07, .76), 0x9d5a45, { x: 3.15, y: 7.72, z: .35 }, 'brick'), piece(bevel(.84, .07, .84, .015), 0x8d8a84, { x: 3.15, y: 7.95, z: .35 }, 'stone'))
-  for (const [x, z] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) shell.push(piece(slab(.03, .2, .03), METAL_DARK, { x: 3.15 + x * .22, y: 8, z: .35 + z * .22 }, 'sheet'))
-  shell.push(piece(bevel(.72, .025, .72), METAL_DARK, { x: 3.15, y: 8.2, z: .35 }, 'sheet'), piece(drum(.12, .12, .1, 16), 0x9a5a3e, { x: 3.15, y: 8, z: .35 }, 'stone'))
+  // (top: where its bricks end, a good metre over the roof on the side towards the ridge)
+  const top = 5.05
+  shell.push(piece(slab(.66, top - 2.65, .66), 0x9d5a45, { x: 3.15, y: 2.62, z: .35 }, 'brick'))
+  shell.push(piece(bevel(.76, .07, .76), 0x9d5a45, { x: 3.15, y: top - .25, z: .35 }, 'brick'), piece(bevel(.84, .07, .84, .015), 0x8d8a84, { x: 3.15, y: top - .02, z: .35 }, 'stone'))
+  for (const [x, z] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) shell.push(piece(slab(.03, .2, .03), METAL_DARK, { x: 3.15 + x * .22, y: top + .03, z: .35 + z * .22 }, 'sheet'))
+  shell.push(piece(bevel(.72, .025, .72), METAL_DARK, { x: 3.15, y: top + .23, z: .35 }, 'sheet'), piece(drum(.12, .12, .1, 16), 0x9a5a3e, { x: 3.15, y: top + .03, z: .35 }, 'stone'))
   // the stove's pipe, bent up into the chimney
   rooms.push(piece(pipe([[3.9, 1.2, .35], [3.9, 1.6, .35], [3.87, 1.86, .35], [3.2, 2.52, .35], [3.15, 2.74, .35], [3.15, 3.4, .35]], .092, 40, 18), 0x2b2d2f, {}, 'sheet', { rough: .55 }))
   for (const y of [1.45, 2.9]) rooms.push(piece(ring(.095, .009, 24), 0x3a3d40, { x: y < 2 ? 3.9 : 3.15, y, z: .35 }, 'sheet'))

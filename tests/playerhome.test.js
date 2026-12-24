@@ -21,7 +21,7 @@ import {
 } from '../src/world/playerhome.js'
 import {
   HOME_LAYOUT, HOME_SPAWN, HOME_INTERACTABLES, DOG_ZONE,
-  createHomeEnv, homeFloorAt, nearestHomeInteractable, stepHomeWalk,
+  createHomeEnv, homeFloorAt, nearestHomeInteractable, stepHomeWalk, createHomeEdge,
   createSwingState, stepSwing, createHammockState, stepHammock,
   createDogState, stepDog, pushSwing, seatOf, homeCeilingAt, homeClockHour, spaOpen, spaSeat, BARREL,
 } from '../src/world/home/homeplan.js'
@@ -188,6 +188,17 @@ describe('detailed house interior & backyard simulation (homeplan.js)', () => {
     }
     expect(exited).toBe(true)
     expect(me.z).toBeGreaterThan(HOME_LAYOUT.fence.z1 + HOME_LAYOUT.roam)
+  })
+
+  test('the step off the edge is not taken but asked about: once, until one sets off again, and never on the way back', () => {
+    const me = { x: -1.5, z: 9.2, y: 0, yaw: Math.PI }, edge = createHomeEdge(), end = HOME_LAYOUT.fence.z1 + HOME_LAYOUT.roam
+    let asked = 0
+    const go = (f, n, s = 0) => { for (let i = 0; i < n; i++) { const { x, z } = me, input = { f, s }; if (edge.step(stepHomeWalk(me, input, .05, env), me, x, z, input)) asked++; expect(me.z).toBeLessThanOrEqual(end) } }
+    go(1, 80); expect(asked).toBe(1); expect(me.z).toBeGreaterThan(end - .3)
+    // (Nej, the key still down: at home, without another question)
+    go(1, 80); expect(asked).toBe(1)
+    go(0, 1); go(-1, 20); expect(asked).toBe(1); expect(me.z).toBeLessThan(end - 2)
+    go(0, 1); go(1, 80); expect(asked).toBe(2)
   })
 
   test('one can walk all the way round outside the fence, a few metres off, but not through it', () => {
@@ -404,7 +415,14 @@ describe('detailed house interior & backyard simulation (homeplan.js)', () => {
     const stool = at(-3.35, 1.5, EAST, F), lounger = at(2.675, -18.4, NORTH, .18)
     expect(stool.id).toBe('stool'); expect(lounger.id).toBe('lounger'); expect(lounger.label).toBe('Ligg ner')
     for (const [it, x, z] of [[bench, -2.4, -4.0], [stool, -3.35, 1.5], [lounger, 2.675, -18.4]]) { const e = seatOf(it, { x, y: F }); expect(Math.hypot(e.x - x, e.z - z)).toBeLessThan(2); expect(e.y).toBeLessThan(homeCeilingAt(e.x, e.z, F)) }
-    for (const id of ['swing', 'beanbag', 'stool', 'bench']) expect(HOME_INTERACTABLES.find(i => i.id === id).label).toBe('Sätt dig')
+    // the sofa: on the cushion one stands by, facing the television; the toilet, not through the kitchen's wall behind it
+    const sofa = at(2.1, 2.7, WEST, F), toilet = at(-2.2, -2.75, SOUTH, F)
+    expect(sofa.id).toBe('sofa'); expect(toilet.id).toBe('toilet'); expect(at(-2.2, -1.25, NORTH, F)?.id).not.toBe('toilet')
+    expect(seatOf(sofa, { x: 2.1, y: F, z: 2.7 })).toMatchObject({ z: 2.7, yaw: EAST }); expect(seatOf(sofa, { x: 1, y: F, z: 5 }).z).toBeLessThan(4)
+    expect(Math.abs(seatOf(toilet, { x: -2.2, y: F, z: -2.75 }).yaw)).toBe(0)
+    // (the bench in the sauna, not through its glass)
+    expect(at(-2.9, -3.5, NORTH, F)?.id).not.toBe('bench')
+    for (const id of ['swing', 'beanbag', 'stool', 'bench', 'sofa', 'toilet', 'deckchair', 'computer']) expect(HOME_INTERACTABLES.find(i => i.id === id).label).toBe('Sätt dig')
   })
 
   test('the stair leads up to the loft and down again, and nobody falls off either', () => {

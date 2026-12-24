@@ -11,7 +11,7 @@ import { homeClimate } from './homeclimate.js'
 import * as THREE from 'three/webgpu'
 import {
   CARS, HOME_LAYOUT, HOME_SPAWN, HOME_WALKER, createHomeEnv, nearestHomeInteractable,
-  stepHomeWalk, createSwingState, stepSwing, createHammockState, stepHammock,
+  stepHomeWalk, createHomeEdge, createSwingState, stepSwing, createHammockState, stepHammock,
   createDogState, stepDog, spaOpen, spaSeat, deskSeat, pushSwing, seatOf,
 } from './homeplan.js'
 import { buildHomeArchitecture } from '../../assets/home/architecture.js'
@@ -32,27 +32,18 @@ const ALONG = new THREE.Vector3(Math.cos(HOME_LAYOUT.hammock.ry), 0, -Math.sin(H
 const WHITE = new THREE.Color(1, 1, 1), ROOM_EYE = new THREE.Vector3(...ROOM.at), GARDEN_EYE = new THREE.Vector3(-1, 1.7, -10.6)
 export const HOME_FOV = 66
 // how long one lies in the hammock before the way out of it is told, in seconds (E works from the start)
-const REST = 7
+const REST = 10
 // how far one sees: over the valley to the hills behind it (homevista.js REACH)
 const FAR = 3600
-// what the HUD says (main.js placeUI): seated, and on foot
-const SEATED = {
-  swing: { prompt: 'Kliv av gungan', hint: '<b>Trädgårdsgunga</b> · W/S eller Mellanslag: ta fart · Musen: se dig omkring · E: kliv av' },
-  hammock: { prompt: 'Res dig ur hängmattan' },
-  beanbag: { prompt: 'Res dig ur sittsäcken', hint: '<b>Sittsäck</b> · Musen: se ut över stugan · E: res dig' },
-  bed: { prompt: 'Stig upp', hint: '<b>Sängen</b> · E: stig upp' },
-  stool: { prompt: 'Res dig' },
-  bench: { prompt: 'Res dig' },
-  lounger: { prompt: 'Res dig' },
-  // (nothing is said in the jacuzzi, but E gets out of it)
-  jacuzzi: {},
-}
+// Getting up is by E, as sitting down was, and nothing says so but in the hammock: there the game starts, and nobody has
+// pressed anything to get into it
+const UP = 'Res dig ur hängmattan'
 
 // Build the complete player house & fenced backyard scene (called lazily behind the loading screen). The place's
 // contract (fpplaces.js): { scene, fov, update, interact, standUp, sitting, hear, setQuality, setBudget, state, dispose }.
 // art: what hangs on the walls (homeart.js; setArt changes it), onCatalog(): its catalogue is to be opened; cars: { supra }: whether it stands at home; onDrive(kind): got into it; onRecall(kind): the button in the garage, true if the car was away and now is home;
 // computer (story/main.js): { draw(ctx, w, h): the picture on its screen, onOpen(rect): sat down at it, rect
-// where its screen is in the view, 0..1: { x, y, w, h } }; bag: { onTake() }, or none. wardrobe: { robe: Näste's hangs in it, onOpen() }; wake: one wakes up in bed; start: 'hammock': one lies in it. onState: the HUD's { sitting, prompt, promptId, hint }; onSound(name): a sound effect (main.js sfx)
+// where its screen is in the view, 0..1: { x, y, w, h } }; bag: { onTake() }, or none. wardrobe: { robe: Näste's hangs in it, onOpen() }; wake: one wakes up in bed; start: 'hammock': one lies in it. onState: the HUD's { sitting, prompt, promptId }; onSound(name): a sound effect (main.js sfx)
 export async function buildHomeWorld({ el, keys, lock = null, renderer = null, skyMaps = null, surroundings = null, quality = 'high', reduce = false, winter = false, art: chosen = null, computer = { draw() {}, onOpen() {} }, bag = null, wardrobe: clothes = {}, cars = { supra: true }, wake = false, start = null, progress = () => {}, onExit, onDrive, onRecall, onCatalog, onState, onSound }) {
   progress('Bygger huset och takfönstren…')
   await new Promise(r => requestAnimationFrame(r))
@@ -188,7 +179,7 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
   const dog = createDogState()
   let pictured = 0, picturedLamps = 0, settled = false, lastSun = null
   const exposure0 = renderer?.toneMappingExposure ?? 1
-  let sitting = null // null | 'swing' | 'hammock' | 'beanbag' | 'jacuzzi' | 'stool' | 'bench' | 'lounger' | 'bed' | 'computer'
+  let sitting = null // null | 'swing' | 'hammock' | 'beanbag' | 'jacuzzi' | 'stool' | 'bench' | 'lounger' | 'sofa' | 'toilet' | 'deckchair' | 'bed' | 'computer'
   let rested = 0 // seconds in the hammock
   const seat = { x: 0, y: 0, z: 0 } // the eyes of whoever sits in one of the others
   let blinds = false, tub = false // the blinds let down; the jacuzzi open (summer)
@@ -203,6 +194,7 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
   addEventListener('blur', onBlur)
 
   const euler = new THREE.Euler(0, 0, 0, 'YXZ'), tilt = new THREE.Quaternion()
+  const edge = createHomeEdge()
   const walkInput = { f: 0, s: 0, run: false, pump: false, jump: false, crouch: false }
   // Mouse look: the mouse captured (lock: mouselock.js, wanted by index.js for as long as the place is on show), or a
   // drag where it is not (a touch screen, or before the click that captures it)
@@ -290,7 +282,7 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
       pushState(true)
       return true
     }
-    if (near.id === 'beanbag' || near.id === 'stool' || near.id === 'bench' || near.id === 'lounger') {
+    if (near.id === 'beanbag' || near.id === 'stool' || near.id === 'bench' || near.id === 'lounger' || near.id === 'sofa' || near.id === 'toilet' || near.id === 'deckchair') {
       savedPos = { x: me.x, y: me.y, z: me.z }
       sitting = near.id
       seatOf(near, me, seat)
@@ -353,9 +345,8 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
     lastHintKey = key
     onState?.({
       sitting,
-      prompt: sitting === 'hammock' && rested < REST ? null : sitting ? SEATED[sitting]?.prompt ?? null : near ? Array.isArray(near.label) ? near.label[near.id === 'blinds' ? +!blinds : +on] : near.label : null,
+      prompt: sitting ? sitting === 'hammock' && rested >= REST ? UP : null : near ? Array.isArray(near.label) ? near.label[near.id === 'blinds' ? +!blinds : +on] : near.label : null,
       promptId: sitting ? 'stand' : near ? near.id : null,
-      hint: sitting ? SEATED[sitting]?.hint ?? null : null,
     })
   }
 
@@ -394,13 +385,11 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
       if (sitting === 'jacuzzi') { spaSeat(reduce ? 0 : clock, seat); if (!tub) standUp() }
       camera.position.set(seat.x, seat.y, seat.z)
     } else {
-      const hitExit = stepHomeWalk(me, walkInput, dt, env)
+      const { x, z } = me, leaving = edge.step(stepHomeWalk(me, walkInput, dt, env), me, x, z, walkInput)
       pushSwing(swing, me, dt)
       camera.position.set(me.x, me.y + HOME_WALKER.eye + me.lift, me.z)
-      if (hitExit && !exiting && onExit) {
-        exiting = true
-        onExit?.()
-      }
+      // (asked first: main.js askLeave)
+      if (leaving && !exiting) onExit?.()
     }
 
     backyard.swing.pivot.rotation.x = -swing.angle

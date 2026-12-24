@@ -222,12 +222,19 @@ describe('the simhall as a place (bathworld.js)', () => {
     const run = n => { for (let i = 0; i < n; i++) w.update(i / 30, 1 / 30, cam, cond) }
     run(3)
     expect(w.state().room).toBe('aula')
-    expect(states.at(-1).hint).toBe(null)
+    expect(states.at(-1).hint).toBeUndefined()
     const s = SPOTS.find(q => q.kind === 'locker')
     w.look(s.x, s.z, 0, 0, UP); run(3)
     expect(states.at(-1).prompt).toBe(s.label)
     w.interact(); expect(sounds).toContain('locker')
     expect({ ...w.hear(cam.position, {}) }.pool).toBeLessThan(.2)
+    // sitting down says so; getting up is by E, and nothing says it
+    const sofa = SPOTS.find(q => q.id === 'soffa')
+    w.look(sofa.x, sofa.z, 0, 0, UP); run(3); expect(states.at(-1).prompt).toBe('Sätt dig')
+    w.interact(); run(3); expect(states.at(-1)).toMatchObject({ sitting: 'soffa', prompt: null })
+    w.interact(); expect(w.sitting).toBe(null)
+    // the saunas' water: from inside them only
+    for (const q of SPOTS.filter(s => s.kind === 'loyly')) { const [x0, x1, z0, z1] = ROOMS[q.room].box; expect(Math.min(q.x - x0, x1 - q.x, q.z - z0, z1 - q.z)).toBeGreaterThan(q.r) }
     // over the race pool: heard, and one falls in with a splash of rings
     const p = POOLS.find(q => q.room === 'hall'), x = (p.bounds.x0 + p.bounds.x1) / 2, z = (p.bounds.z0 + p.bounds.z1) / 2
     w.look(x, z, 0, 0, 0); run(5)

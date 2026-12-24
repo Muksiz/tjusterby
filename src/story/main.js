@@ -34,8 +34,10 @@ import { PLACES } from './places.js'
 import { createSwimHud } from './swimhud.js'
 import { GAMES } from './swimgames.js'
 import { createPause } from './pause.js'
+import { createLeave } from './leave.js'
 import { createLevelMap } from './levelmap.js'
 import { visit } from './mapsheet.js'
+import { REGIONS } from './regions.js'
 import { MAP_TOOLS, TELEPORTS, TOOLS, TRAFFIC_TOOLS, devQuery } from './devtools.js'
 import { createFps } from './fps.js'
 import { intro, skipOnce } from './intro.js'
@@ -68,11 +70,12 @@ const cover = async (t, to = 'home') => { text($('#veilt'), t); const shown = sh
 const wait = ms => new Promise(r => setTimeout(r, ms))
 function hud(st) {
   $('#prompt').hidden = !st?.prompt; if (st?.prompt) text($('#promptt'), st.prompt)
-  $('#hint').hidden = !st?.hint; if (st?.hint && $('#hint').innerHTML !== st.hint) $('#hint').innerHTML = st.hint
 }
 const timers = storyTimers()
-let lineFor = 0, noteFor = 0
-function line([who, said], secs = 7) { text($('#who'), who); text($('#said'), said); $('#line').hidden = false; timers.cancel(lineFor); lineFor = timers.after(() => { $('#line').hidden = true }, secs * 1000) }
+let lineFor = 0, noteFor = 0, asides = false
+function line([who, said], secs = 7) { asides = false; text($('#who'), who); text($('#said'), said); $('#line').hidden = false; timers.cancel(lineFor); lineFor = timers.after(() => { $('#line').hidden = true }, secs * 1000) }
+// what a thing in the place answers when E is pressed at it: never over what somebody says in the story
+function aside(words, secs) { if (!$('#line').hidden && !asides) return; line(words, secs); asides = true }
 function note(c) { text($('#notet'), c.title); text($('#noteb'), c.text); $('#note').hidden = false; timers.cancel(noteFor); noteFor = timers.after(closeNote, 14e3) }
 // a paper of the refinery's (papers.js), to be read as long as one likes
 let onClosed = null, papers = null
@@ -131,18 +134,18 @@ const switcher = createPlaceSwitch(PLACES, {
     if (id === 'home') S.tod = null
     const make = await PLACES[id].load()
     atlas = PLACES[id].map ? await PLACES[id].map() : null
-    const common = { el, keys, lock, renderer, quality, reduce, winter: false, progress: t => text($('#veilt'), t), onState: hud, onSound: (...a) => sfx(...a) }
-    if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: artNow(), onCatalog: openCatalog, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown }, bag: S.missions.naste.done ? { onTake: takeBag } : null, wardrobe: { robe: S.missions.naste.end === 'kna', onOpen() { if (this.robe) line(['Du', 'Den där är inte min. Den passar precis.'], 7) } }, cars: { supra: carHome(S, 'supra') }, onRecall: kind => { const away = recall(S, kind); save(); return away }, onDrive: driveOff, wake: waking, start: starting ? 'hammock' : null, onExit: outTheDoor })
+    const common = { el, keys, lock, renderer, quality, reduce, winter: false, progress: t => text($('#veilt'), t), onState: hud, onLine: aside, onSound: (...a) => sfx(...a) }
+    if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: artNow(), onCatalog: openCatalog, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown }, bag: S.missions.naste.done ? { onTake: takeBag } : null, wardrobe: { robe: S.missions.naste.end === 'kna', onOpen() { if (this.robe) line(['Du', 'Den där är inte min. Den passar precis.'], 7) } }, cars: { supra: carHome(S, 'supra') }, onRecall: kind => { const away = recall(S, kind); save(); return away }, onDrive: driveOff, wake: waking, start: starting ? 'hammock' : null, onExit: askLeave })
     if (id === 'ute') { film = walking = false; out = null; await pc.turnOff(); save(); return make({ box: $('#view'), S, at: outAt, drive: driving, dev: DEV, progress: p => text($('#veilt'), `${PLACES.ute.entering} ${Math.round(p * 100)} %`), tell: heardOutside }) }
     if (id === 'emsalo') return make({ ...common, skyMaps: skyMaps(), onExit: goHome })
     if (id === 'datacenter') return make({ ...common, onExit: goHome, onNote: note })
     if (id === 'simmaren') return make({ ...common, skyMaps: skyMaps(), mission: await buildSwim(), onExit: leaveSwim })
     S.tod = climateOf('raffinaderi').tod
     naste = createNaste(S.missions.naste, {
-      onStep(step) { openRegions(S); goal(); save(); if (LINES[step]) line(LINES[step], 6) },
+      onStep(step) { goal(); save(); if (LINES[step]) line(LINES[step], 6) },
       onPhoto(what) { goal(); save(); if (LINES[what]) line(LINES[what], 6) },
     })
-    naste.begin(); save()
+    naste.begin(); openRegions(S); save()
     nasteWorld = null
     return make({ ...common, naste, onExit: () => {}, hooks: { ready: w => nasteWorld = w, line, goal, photo: (id, dark) => { shot = { id, dark } }, save, paper, meter, after: f => { onClosed = f }, dust: (c, ms, k = .75) => { const f = $('#flash'); f.style.background = c; f.animate([{ opacity: reduce ? k * .5 : k }, { opacity: 0 }], { duration: ms, easing: 'ease-in-out' }).finished.finally(() => { f.style.background = '' }) }, black: k => { $('#black').style.opacity = k }, out: how => { naste.leave(); after = how; leaveFor('ute', 'hal') }, wake: wakeAtHome } })
   },
@@ -239,7 +242,7 @@ async function buildSwim() {
     reduce, line: l => line(l, 6), note, sound: (...a) => sfx(...a), goal, changed: save, task: q => swimHud.task(q), ask: (...a) => swimHud.ask(...a), overlay: (...a) => swimHud.overlay(...a),
     clear(g, n) { swimHud.count(); note({ title: g.name, text: `En stämpel i badkortet: ${n} av ${GAMES.length}.` }) },
   })
-  swim.swim.begin(); save()
+  swim.swim.begin(); openRegions(S); save()
   return swim
 }
 function leaveSwim() {
@@ -249,6 +252,8 @@ function leaveSwim() {
 function heardOutside(m) {
   // The initial walk state can arrive while the frame is still loading.
   if (m.walking !== undefined) walking = m.walking
+  // (a part of the map found)
+  if (m.found && !S.open.includes(m.found)) { S.open.push(m.found); save() }
   if (switcher.id !== 'ute') return
   if (m.pause) { outYou = m.you ?? null; return m.freed ? mouseFreed(openPause) : openPause() }
   if (m.fps !== undefined) return text(fpsBox, `${m.fps} fps`)
@@ -298,7 +303,7 @@ function countFrame(now, p) {
   const out = p?.frame, tab = pc.open ? pc.tab : ''
   const look = prefs.storyFps === 'off' || !p || busy || out && film || switcher.id === 'raffinaderi' && nasteWorld?.cult.kneeling ? 'off' : tab && tab !== 'map' ? 'over ink' : tab ? 'over' : 'on'
   if (look !== fpsLook) { fpsLook = look; fpsBox.hidden = look === 'off'; fpsBox.className = `fps ${look}`; if (busy) fpsBox.textContent = '' }
-  if (look === 'off' || out || pause.open || frozen) { fps.reset(); return }
+  if (look === 'off' || out || still()) { fps.reset(); return }
   const v = fps.frame(now)
   if (v !== null) text(fpsBox, `${v} fps`)
 }
@@ -314,7 +319,7 @@ function frame(now) {
   // (the room built behind the film waits for it to end, once its first frames are drawn)
   if (intro.on && !settling) return
   // (behind the computer's window there is nothing to see: the room waits)
-  if (!p || p.frame || pc.open || api.paused || pause.open || frozen) return
+  if (!p || p.frame || pc.open || api.paused || still()) return
   clock += dt
   // (the camera drawn in, and out again)
   { const f = p.fov ?? 60, to = zoomed && switcher.id === 'raffinaderi' ? 20 : f; if (camera.fov !== to) camera.fov = Math.abs(camera.fov - to) < .05 ? to : camera.fov + (to - camera.fov) * (reduce ? 1 : Math.min(1, dt * 9)) }
@@ -342,7 +347,7 @@ setInterval(() => {
   const now = performance.now(), dt = Math.min(1, (now - tick) / 1000); tick = now
   const p = switcher.place
   if (focus.away) freeze()
-  if (!p || pause.open || frozen || intro.on) return
+  if (!p || still() || intro.on) return
   timers.step(dt * 1000)
   if (switcher.id === 'home' && !document.hidden) {
     const came = tickStory(S, dt)
@@ -373,6 +378,8 @@ function showMap(box) {
 
 // ---------- the pause menu ----------
 const pause = $('#pause')
+// the pause menu or the question at the edge of the garden is up; the game stands still, behind one of them or because the player is away
+const menuUp = () => pause.open || leave.open, still = () => menuUp() || frozen
 let frozenEffects = [], resizePending = false, pausedAt = -1e9
 // Esc held since (0: not): the frame out on the map must not take the mouse before it is up, and never saw it go down
 let escAt = 0
@@ -380,13 +387,13 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.repeat)
 document.addEventListener('keyup', e => { if (e.key === 'Escape') { escAt = 0; switcher.place?.escUp?.() } }, true)
 function openPause() {
   const { place } = switcher
-  if (!place || busy || frozen || intro.on || pc.open || pause.open || $('#artdlg').open || veil.classList.contains('on')) return
+  if (!place || busy || still() || intro.on || pc.open || $('#artdlg').open || veil.classList.contains('on')) return
   if (!place.frame) lock.want(false)
   hold()
   pausedAt = performance.now()
   menu.show(switcher.id, switcher.id === 'ute' && walking)
 }
-// the scene, its sounds and its effects stop (the frame loop and the timers look at pause.open and frozen), and go on
+// the scene, its sounds and its effects stop (the frame loop and the timers look at still()), and go on
 function hold() {
   keys.clear(); zoomed = false
   if (switcher.place.frame) switcher.place.rest(true)
@@ -402,20 +409,28 @@ function release() {
   last = tick = performance.now()
   pauseAudio(false)
 }
-function resume() {
-  menu.close()
+function resume() { menu.close(); goOn() }
+function goOn() {
   setVolume({ master: level(prefs.vol.master) })
   release()
   const p = switcher.place
   if (p.frame) { p.focus(); p.rest(false, escAt) }
   else { el.focus(); lock.want(true) }
 }
+// Off the edge of the garden at home: whether to leave the house. Yes: out on the map; no: the player stands where they were
+const leave = createLeave($('#leave'), { escaping: () => lock.escaping, answer(yes) { goOn(); if (yes) outTheDoor() } })
+function askLeave() {
+  if (busy || still() || veil.classList.contains('on')) return
+  lock.want(false)
+  hold()
+  leave.ask()
+}
 // The player looks at another window or tab (focus.js): everything stands still under a blur until they are back. What is
 // being loaded goes on, and is frozen once it is there (the timer above asks again); the pause menu stands still already.
 // (?nobudget: scripts and measurements, in windows nobody has clicked)
 let frozen = false
 function freeze() {
-  if (frozen || HELD || !switcher.place || busy || intro.on || pause.open || veil.classList.contains('on')) return
+  if (frozen || HELD || !switcher.place || busy || intro.on || menuUp() || veil.classList.contains('on')) return
   frozen = true
   hold(); frost(true)
 }
@@ -446,7 +461,7 @@ function escapeStory() {
 const typing = e => keyTyping(e, document.activeElement, !!document.activeElement?.matches?.(':focus-visible'))
 addEventListener('keydown', e => {
   const p = switcher.place
-  if (!p || p.frame || pc.open || busy || pause.open || $('#artdlg').open) return
+  if (!p || p.frame || pc.open || busy || menuUp() || $('#artdlg').open) return
   if (e.code === 'KeyP' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) shoot(); return }
   if (e.code === 'KeyE' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat && !closeNote() && !swimHud.asking) p.interact(); return }
   if (e.code === 'KeyZ' && switcher.id === 'raffinaderi' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { zoomed = true; return }
@@ -456,20 +471,20 @@ addEventListener('keydown', e => {
 })
 addEventListener('keyup', e => { if (e.code === 'KeyZ') zoomed = false; keys.up(e) })
 addEventListener('blur', () => { zoomed = false; keys.clear() })
-addEventListener('mousedown', e => { if (!pause.open && e.button === 2 && switcher.id === 'raffinaderi') zoomed = true })
+addEventListener('mousedown', e => { if (!menuUp() && e.button === 2 && switcher.id === 'raffinaderi') zoomed = true })
 addEventListener('mouseup', e => { if (e.button === 2) zoomed = false })
 // (the view isn't turned blind behind the veil, nor by the jump some browsers tell of as the mouse is captured)
 let caughtAt = -1e9
 // Browsers can consume Esc to release pointer lock without sending a keydown.
 document.addEventListener('pointerlockchange', () => {
   caughtAt = performance.now()
-  if (lock.wanted && !lock.locked && !busy && !pc.open && !pause.open) mouseFreed(() => { if (lock.wanted && !lock.locked) escapeStory() })
+  if (lock.wanted && !lock.locked && !busy && !pc.open && !menuUp()) mouseFreed(() => { if (lock.wanted && !lock.locked) escapeStory() })
 })
 for (const type of ['mousemove', 'pointermove']) addEventListener(type, e => { if (e.target === el && (busy || performance.now() - caughtAt < 150)) e.stopImmediatePropagation() }, true)
 addEventListener('contextmenu', e => { if (e.target === el) e.preventDefault() })
 
 // ---------- the start ----------
-const pc = createComputer($('#pc'), { story: () => S, issues: () => editions(read(TYCOON_SAVE + (DEV ? '-dev' : ''))), go: startMission, leave: standUp, you: youAt, onYou: backDown, changed: save, sfx, reduce })
+const pc = createComputer($('#pc'), { story: () => S, open: () => DEV ? REGIONS.map(r => r.id) : S.open, issues: () => editions(read(TYCOON_SAVE + (DEV ? '-dev' : ''))), go: startMission, leave: standUp, you: youAt, onYou: backDown, changed: save, sfx, reduce })
 const menu = createPause(pause, {
   showMap, journal: () => journalOf(S), resume, // (the frame's Esc handed on to this page: not a second one)
   escaping: () => lock.escaping || switcher.place?.frame && performance.now() - pausedAt < 300,
@@ -541,7 +556,7 @@ async function boot() {
   el = renderer.domElement; el.tabIndex = 0; el.setAttribute('aria-label', 'Spelet i första person'); $('#view').append(el)
   camera = new THREE.PerspectiveCamera(66, 1, .06, 9000)
   lock = createMouseLock(el)
-  addEventListener('resize', () => { if (pause.open || frozen) resizePending = true; else size() }); size()
+  addEventListener('resize', () => { if (still()) resizePending = true; else size() }); size()
   last = performance.now(); requestAnimationFrame(frame)
   if (DEV || import.meta.env.DEV) window.__story = api
   // (a mission left half way is taken up again from the computer)
@@ -554,6 +569,6 @@ async function boot() {
 intro.over.then(() => {
   last = tick = performance.now()
   if (intro.escAt) lock?.escHeld(intro.escAt)
-  if (!busy && !pc.open && !pause.open && switcher.place && !switcher.place.frame) lock.want(true)
+  if (!busy && !pc.open && !menuUp() && switcher.place && !switcher.place.frame) lock.want(true)
 })
 boot()

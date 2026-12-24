@@ -5,6 +5,7 @@ import {
   uniform, renderGroup, float, vec2, vec3, vec4, sin, dot, pow, mix, saturate, smoothstep, fract, floor, abs,
   uv, attribute, positionWorld, cameraPosition, reflect, normalWorld, materialOpacity,
 } from 'three/tsl'
+import { lit } from './unseen.js'
 import { wet } from './seasons.js'
 import { waterSun, waterGlow, waterSky } from './watershader.js'
 
@@ -74,6 +75,6 @@ export function carStreakMat() {
   const along = smoothstep(0, .12, uv().y).mul(pow(float(1).sub(uv().y), 1.5))
   const rough = sin(dot(positionWorld.xz, vec2(5.3, 4.1))).mul(.25).add(.75)
   m.colorNode = attribute('tint', 'vec3')
-  m.opacityNode = materialOpacity.mul(across).mul(along).mul(rough).mul(1.4)
+  m.opacityNode = materialOpacity.mul(across).mul(along).mul(rough).mul(1.4).mul(lit())
   return m
 }

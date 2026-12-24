@@ -137,7 +137,7 @@ describe('played', () => {
     for (const v of VALVES) use('ventil', v.id); go(8); expect(w.breath(.01)).toBeLessThan(.02); use('ventil', VALVES[0].id); go(6); expect(w.breath(.01)).toBeGreaterThan(.9)
   })
   test('the pipe: the player sits on it all the way, and lands on their feet', () => {
-    use('rutsch'); expect(w.busy.hint).toContain('Röret'); go(3); expect(Math.hypot(me.x - LIFT.x, me.z - LIFT.z)).toBeGreaterThan(3); go(90, { until: () => !w.busy }); expect(w.busy).toBe(null); expect(K.slide).toBeGreaterThan(10)
+    use('rutsch'); expect(w.busy).toEqual({ prompt: null }); go(3); expect(Math.hypot(me.x - LIFT.x, me.z - LIFT.z)).toBeGreaterThan(3); go(90, { until: () => !w.busy }); expect(w.busy).toBe(null); expect(K.slide).toBeGreaterThan(10)
     expect(Math.abs(me.y - env.floorAt(me.x, me.z, me.y + .4))).toBeLessThan(.4)
   })
   test('the bowling: rolled with E, left with S or Escape', () => {

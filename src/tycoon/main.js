@@ -32,7 +32,7 @@ import { ICONS } from './icons.js'
 import { SECRET_FILM, addEnding, allEndings, readEndings } from './endings.js'
 import { freshPaper, note, publish } from './paper.js'
 import { TYCOON_SAVE, face, paperPage } from './bladet.js'
-import { tycoonOpen } from '../story/regions.js'
+import { darkness } from '../story/regions.js'
 import { storyTimers } from '../story/timers.js'
 import { sfx, ambient, pauseAudio, setVolume, bedLevels, engineAudio } from '../audio/sound.js'
 import { createEngineSound } from '../audio/enginesound.js'
@@ -49,9 +49,10 @@ const DEV = new URLSearchParams(location.search).has('dev')
 const OUT = new URLSearchParams(location.search).get('story') === 'ute'
 // the levels finished in the story, given by its page (story/outing.js). Until the first one is, there is nothing to build: the
 // panel starts out hidden and says so
-const COMPLETED = OUT ? window.frameElement?.dataset.completed : undefined
-const LOCKED = OUT && !tycoonOpen((COMPLETED ?? '').split(','))
-let shade = null, outside = null, outing = null, outsideLocked = false
+const LOCKED = OUT && new URLSearchParams(location.search).get('done') !== '1'
+// (the regions of the map found so far, story/regions.js: the rest is black. null: nothing is, as in developer mode)
+const FOUND = OUT ? window.frameElement?.dataset.open?.split(',') ?? null : null
+let outside = null, outing = null, outsideLocked = false
 const SAVE = TYCOON_SAVE + (DEV ? '-dev' : '')
 const JED_PAGE = new URLSearchParams(location.search).get('korsningar')
 // (the map check's page, src/devtools/mapcheck.js: the map as it is, none of the player's roads on it, on a clear summer's day)
@@ -653,7 +654,6 @@ addEventListener('keydown', e => {
 function walkUI(st) {
   const game = $('.game')
   const immersive = !!st
-  if (shade) shade.visible = !immersive
   if (OUT) {
     document.body.classList.toggle('ute', immersive)
     outside?.tellParent({ walking: !!st })
@@ -668,19 +668,12 @@ function walkUI(st) {
   const drive = st?.mode === 'drive'
   // (on foot only beside a car of one's own)
   $('#fpbar').hidden = !drive && !st?.near
-  $('#fphint').hidden = !drive
   $('#crashveil').hidden = !crashed
   if (crashed) $('#crashsub').textContent = st.carKind === 'supra' ? 'Supran bärgas till vägen' : 'M5:an bärgas till vägen'
   if (!st || crashed) return
   $('#fpcar').setAttribute('aria-pressed', String(drive))
   $('#fpcart').textContent = drive ? 'Kliv ur' : 'Kör'
   $('#fpcark').textContent = drive ? 'F' : 'E'
-  if (!drive) return
-  const esc = OUT ? 'Esc: paus' : 'Esc: släpp musen, Esc igen: kartan'
-  const keys = `W: gas · S: broms och back · A/D: styr · Shift: handbroms · Shift+W: startkontroll · C: byt vy · ${esc}`
-  const settings = 'R: automat/manuell · Q/E: farthållare −/+ el. växla · V: antisladd'
-  $('#fphint').innerHTML = st.cockpit ? `${settings} · C: byt vy · ${esc}`
-    : `<b>Musen</b>: se dig omkring · ${keys}<br>${settings}`
 }
 $('#fpcar').addEventListener('click', e => { world?.toggleCar(); e.currentTarget.blur() })
 // a car wrecked or stuck: black for a moment, in which it is stood on the road again (then), and light
@@ -757,7 +750,6 @@ const cabinAudio = new URLSearchParams(location.search).has('cabinAudio')
 
 async function boot() {
   if (OUT) outside = await import('../story/outside.js')
-  if (typeof COMPLETED === 'string') shade = (await import('../story/shade.js')).storyShade(COMPLETED.split(','))
   renderLoad(loadState.snapshot())
   // what the player has done to the roads (S.roads, a list of actions by board): replayed on each board as it is built
   const plans = CHECK_PAGE ? {} : S.roads || {}
@@ -769,7 +761,7 @@ async function boot() {
     await Promise.race([showPreview().catch(err => console.warn('loading background:', err)), new Promise(r => setTimeout(r, 1000))])
     const { createWorld } = await worldCode
     world = await createWorld($('#mapbox'), {
-      shade, tripText,
+      dark: FOUND && darkness(FOUND), tripText,
       tip,
       onBale: () => hay(),
       onGolden: () => { const v = bonus(S); note(S.paper, 'golden'); sfx('golden'); news(`Guldbal! Du säljer den till en samlare för ${eur(v)}.`); afterChange(); return `+${eur(v)}` },
@@ -828,7 +820,7 @@ async function boot() {
   }
   if (import.meta.env.DEV) { window.__world = world; window.__sound = bedLevels }
   drawWorld()
-  if (OUT) outing = outside.goOutside(world, new URLSearchParams(location.search), { reduce, hint: s => { $('#fphint').hidden = !s; if (s) $('#fphint').textContent = s } })
+  if (OUT) outing = outside.goOutside(world, new URLSearchParams(location.search), { reduce, open: FOUND, found: open => world.setDark(darkness(open)) })
   renderLoad(loadState.finish())
   // The whole gyroscope swings flat and points north during the fade, each part from its current angle.
   if (!reduce) {
