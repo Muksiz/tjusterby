@@ -105,7 +105,7 @@ export function createTripDrive(d) {
     // what first person moves in (firstperson.js env), with the corridor joined to the board's own
     join(env) {
       if (!trip) return env
-      const B = { surface: env.surface, solids: env.solids, water: env.water, bounds: env.bounds, vehicles: env.vehicles, hit: env.onVehicleHit }, [ox, oz] = trip.off, T = trip
+      const B = { surface: env.surface, solids: env.solids, water: env.water, level: env.level, bounds: env.bounds, vehicles: env.vehicles, hit: env.onVehicleHit }, [ox, oz] = trip.off, T = trip
       const inBoard = (x, z) => x >= B.bounds.x0 && x <= B.bounds.x1 && z >= B.bounds.z0 && z <= B.bounds.z1
       env.surface = {
         ground: (x, z) => onBoard(x, z) ? B.surface.ground(x, z) : T.plan.ground(x - ox, z - oz),
@@ -123,6 +123,7 @@ export function createTripDrive(d) {
         hit: (x, z, r) => onBoard(x, z) ? B.solids.hit(x, z, r) : T.solids.hit(x - ox, z - oz, r),
       }
       env.water = (x, z) => onBoard(x, z) ? !!B.water?.(x, z) : T.plan.land.isWater(x - ox, z - oz)
+      env.level = (x, z) => onBoard(x, z) ? B.level?.(x, z) ?? -Infinity : T.plan.level(x - ox, z - oz)
       // (out of a board only by the road: its edge is shut elsewhere, as it always was)
       env.bounds = { ...B.bounds, has: (x, z) => {
         if (inBoard(x, z)) return true
