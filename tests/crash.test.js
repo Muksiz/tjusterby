@@ -211,7 +211,7 @@ describe('3. damage accumulation and fatal crashes', () => {
       const g = new THREE.Group(); g.position.set(x, y, z); return g
     })
     const m5 = new THREE.Group()
-    m5.userData = { damageMeshes: [paint], wheels, damaged: false, brokenFront: false, brokenRear: false }
+    m5.userData = { damageMeshes: [paint], wheels, halfLen: 2.55, roofY: 1.24, damaged: false, brokenFront: false, brokenRear: false }
 
     const beforePos = new Float32Array(paint.geometry.attributes.position.array)
     damageCar(m5, { lx: 2.1, lz: .2, severity: .85 }, { front: .9, rear: 0, left: 0, right: 0, total: .9 })
