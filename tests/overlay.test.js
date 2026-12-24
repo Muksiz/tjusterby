@@ -4,7 +4,7 @@ import { expect, test } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { buildOverlay } from '../src/world/overlay.js'
 
-const element = () => ({ style: {}, children: [], hidden: false, appendChild(c) { this.children.push(c) }, remove() {} })
+const element = () => ({ style: {}, dataset: {}, children: [], hidden: false, appendChild(c) { this.children.push(c) }, remove() {} })
 
 function overlayOf(LABELS) {
   const had = globalThis.document, root = element()
