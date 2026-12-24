@@ -1,10 +1,13 @@
 // The story's page while the player is out on the map: the real game's world in a frame (index.html?story=ute, outside.js),
 // as one of the page's places. It has its own renderer, keys and sounds; what goes on there it tells in messages.
 
+import { completedRegions } from './state.js'
+
 // box: where the frame goes; S: the story; at: where one comes out ('hem', 'hal'); progress(0..1); tell(message)
 export function openOuting({ box, S, at, dev, progress, tell }) {
   const el = document.createElement('iframe'), q = new URLSearchParams({ story: 'ute', tod: S.tod, at, seen: +S.missions.naste.seen, job: +(!!S.mails.naste && !S.missions.simmaren.out), swim: +S.missions.simmaren.out })
   if (dev) q.set('dev', '')
+  el.dataset.completed = completedRegions(S).join(',')
   el.src = `index.html?${q}`; el.title = 'Ute i Tjusterby'; el.allow = 'autoplay; fullscreen'
   return new Promise((done, fail) => {
     let quiet = 0

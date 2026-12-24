@@ -21,15 +21,15 @@ The game is to stop being mainly an idle clicker. The story is built on a page o
 - **Pause.** Esc freezes the scene, timers, sound and the game on the computer. The menu opens over the blurred scene and shows the computer’s map with its zoom, pins and explored regions. Missions still start at the computer. *Dagbok* is empty for now. *Inställningar* shares graphics quality, renderer and master volume with Tycoon. Changing renderer or anti-aliasing takes a reload. *Återställ spelet* asks before erasing the story and its embedded game, including endings. Hover, tap or use the arrow keys to switch panels. Esc resumes. Esc first dismisses reading material or the swim pass, or gets up from a seat.
 - **The computer.** E sits down; the view glides to the screen, which grows into the window. Three tabs, also on 1, 2 and 3: **Post** (missions come as mail from the editor, with *Gå ut till bilen*), **Karta** and **Tjusterby Tycoon**. A new mail chimes, shows on the screen in the room and pops up over any tab. Esc or *Res dig* gets up. While the Tycoon game has the keyboard, only the buttons change tabs.
 - **The map.** Drag, wheel, pinch, arrows, + and −. Four regions: *Tjusterby och Sköldvik* (open from the start: everything west of Borgå and Emsalö), *Borgå*, *Emsalö* and *Östra skärgården*. *Borgå* opens with the second mission; nothing opens the other two yet.
-- **Tjusterby Tycoon** is the real game, with a save of its own for the story. It keeps earning while other tabs are open or the player walks about the house (except during pause), and is closed (saved) during a mission.
-- **Outside**, the real map in first person: the house, the car and the road to Sköldvik. The clock stands still indoors and goes on out there, to midnight, where it stays.
+- **Tjusterby Tycoon** is the real game, with a save of its own for the story. It keeps earning while other tabs are open or the player walks about the house (except during pause), and shares its save with the outdoor map. Only one instance runs at a time. Both story views dim unfinished regions without restricting play. Completing the refinery lights up the west. A full swim pass lights up Borgå until the second mission has an ending.
+- **Outside**, leaving home opens the Tycoon overview. Zoom in to walk or drive. Esc returns to the overview, where Esc pauses. Inside first-person locations Esc still pauses after dismissing any active interaction. The clock stands still indoors and goes on out there, to midnight, where it stays.
 - **The first mission**, from the editor's mail to the way out with the pictures, or to the cult under the control building. See [Välkommen till familjen](#välkommen-till-familjen).
 - **The second mission**, all but its ending: a morning swim in Borgå simhall, with something to do in every room. See [Sista simmaren](#sista-simmaren).
 - **The cabin on Emsalö** (mission 3), the place only: no mission, and no way there in the story yet. See [Det som blir kvar](#det-som-blir-kvar).
 
 - **The data center** (mission 4), the place only: no mission, no building on the map and no way there in the story yet. See [Fråga mig vad som helst](#fråga-mig-vad-som-helst).
 
-Not built: missions opening vehicles or the last two regions, and the map in sync with Tjusterby Tycoon.
+Missions do not yet open vehicles or the last two regions.
 
 ## Det som blir kvar
 

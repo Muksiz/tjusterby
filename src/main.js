@@ -44,24 +44,24 @@ const PREFS = 'tjusterby-3d-prefs'
 const DEV = new URLSearchParams(location.search).has('dev')
 // ?story: run by the computer in the story (story.html, src/story/computer.js), in a frame, with a save of its own
 const STORY = new URLSearchParams(location.search).has('story')
-// (story=ute: the map the story's player goes out on, src/story/outside.js: only the world, in first person, no game played or saved)
+// (story=ute: the map the story's player goes out on, src/story/outside.js: the same game and save with story destinations)
 const OUT = new URLSearchParams(location.search).get('story') === 'ute'
-let outside = null, outsideLocked = false
+let shade = null, outside = null, outsideLocked = false
 const SAVE = (STORY ? 'tjusterby-story-idle' : 'tjusterby-idle') + (DEV ? '-dev' : '')
 const JED_PAGE = new URLSearchParams(location.search).get('korsningar')
 // (the map check's page, src/mapcheck.js: the map as it is, none of the player's roads on it, on a clear summer's day)
 const CHECK_PAGE = DEV && new URLSearchParams(location.search).has('karta')
 const load = () => { try { return JSON.parse(localStorage.getItem(SAVE)) } catch { return null } }
-const save = () => { if (!OUT) try { localStorage.setItem(SAVE, JSON.stringify(S)) } catch { /* private mode */ } }
+const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)) } catch { /* private mode */ } }
 // the endings reached over all games (src/endings.js), kept when a new game replaces the save
 const ENDS = SAVE + '-endings'
 let endings = (() => { try { return readEndings(JSON.parse(localStorage.getItem(ENDS))) } catch { return [] } })()
 function keepEnding() {
   endings = addEnding(endings, S)
-  if (!OUT) try { localStorage.setItem(ENDS, JSON.stringify(endings)) } catch { /* private mode */ }
+  try { localStorage.setItem(ENDS, JSON.stringify(endings)) } catch { /* private mode */ }
 }
 const newGame = () => Object.assign(fresh(), { paper: freshPaper() })
-let S = OUT ? newGame() : restore(newGame(), load())
+let S = restore(newGame(), load())
 // which board is on show, and the train home from Lovisa's map, once Östbanan goes there (by car one drives back)
 let onMain = true
 function travelButton() { $('#travel').hidden = onMain || !lovisaOpen(S) }
@@ -663,9 +663,20 @@ function radioStep(dt) {
 $('#fprev').addEventListener('click', () => world?.followCycle(-1))
 $('#fnext').addEventListener('click', () => world?.followCycle(1))
 $('#fstop').addEventListener('click', () => { world?.stopFollow(); followChip(null) })
-// (in first person the first Esc only frees the captured mouse, world/mouselock.js: the browser keeps that key, and the
-// one browsers hand on with it is passed by; the next Esc goes back)
-addEventListener('keydown', e => { if (e.key === 'Escape') { if (world?.mouseEscaping || $('#artdlg').open) return; if (OUT && !e.repeat) outside?.tellParent({ pause: true }); else if (paperAt != null) closePaper(); else if (world?.inPlace) world.placeBack(); else if (world?.walking) { if (!OUT) world.leaveWalk() } else { world?.stopFollow(); followChip(null) } } })
+// The browser can consume Esc to release pointer lock. In the outdoor story frame that
+// release also exits first person. Ignore any duplicate key event (world/mouselock.js).
+function outsideEscape() {
+  if (world?.walking && !world.guest?.cam) world.leaveWalk()
+  else outside?.tellParent({ pause: true })
+}
+addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || world?.mouseEscaping || $('#artdlg').open || (OUT && e.repeat)) return
+  if (paperAt != null) closePaper()
+  else if (world?.inPlace) world.placeBack()
+  else if (OUT && !followKind && !roadEd && !$('dialog[open]')) outsideEscape()
+  else if (world?.walking) world.leaveWalk()
+  else { world?.stopFollow(); followChip(null) }
+})
 // first person (world/firstperson.js): the car button on the right (F too) and the keys at the bottom; null: back on the map
 // (the panel is put away while walking or driving, whatever prefs.panel says, and back as it was on the map)
 function syncCarSelect(kind) {
@@ -675,6 +686,11 @@ syncCarSelect(prefs.car)
 function walkUI(st) {
   const game = $('.game')
   const immersive = !!st || !!world?.inPlace
+  if (shade) shade.visible = !immersive
+  if (OUT) {
+    document.body.classList.toggle('ute', immersive)
+    outside?.tellParent({ walking: !!st })
+  }
   if (game.classList.contains('walking') !== immersive) {
     if (immersive && $('#panel').contains(document.activeElement)) document.activeElement.blur()
     game.classList.toggle('walking', immersive)
@@ -695,7 +711,7 @@ function walkUI(st) {
   $('#fpcar').setAttribute('aria-pressed', String(drive))
   $('#fpcart').textContent = drive ? 'Gå till fots' : 'Kör bil'
   if (!drive) return
-  const esc = OUT ? 'Esc: paus' : 'Esc: släpp musen, Esc igen: kartan'
+  const esc = OUT ? 'Esc: kartan' : 'Esc: släpp musen, Esc igen: kartan'
   const keys = `W: gas · S: broms och back · A/D: styr · Shift: handbroms · Shift+W: startkontroll · C: byt vy · ${esc}`
   const settings = 'R: automat/manuell · Q/E: farthållare −/+ el. växla · V: antisladd'
   $('#fphint').innerHTML = st.cockpit ? `${settings} · C: byt vy · ${esc}`
@@ -831,7 +847,9 @@ const engine = createEngineSound(engineAudio)
 const cabinAudio = new URLSearchParams(location.search).has('cabinAudio')
 
 async function boot() {
-  if (OUT) { document.body.classList.add('ute'); outside = await import('./story/outside.js') }
+  if (OUT) outside = await import('./story/outside.js')
+  const completed = STORY && window.frameElement?.dataset.completed
+  if (typeof completed === 'string') shade = (await import('./story/shade.js')).storyShade(completed.split(','))
   renderLoad(loadState.snapshot())
   // what the player has done to the roads (S.roads, a list of actions by board): replayed on each board as it is built
   const plans = CHECK_PAGE ? {} : S.roads || {}
@@ -843,7 +861,7 @@ async function boot() {
     await Promise.race([showPreview().catch(err => console.warn('loading background:', err)), new Promise(r => setTimeout(r, 1000))])
     const { createWorld } = await worldCode
     world = await createWorld($('#mapbox'), {
-      tripText,
+      shade, tripText,
       tip,
       onBale: () => hay(),
       onGolden: () => { const v = bonus(S); note(S.paper, 'golden'); sfx('golden'); news(`Guldbal! Du säljer den till en samlare för ${eur(v)}.`); afterChange(); return `+${eur(v)}` },
@@ -852,7 +870,7 @@ async function boot() {
       onPlaceState: placeUI,
       // (the mouse wanted for first person but not captured: the note to click, world/mouselock.js)
       onMouseLock: ({ wanted, locked }) => {
-        if (OUT && outsideLocked && wanted && !locked) outside.tellParent({ pause: true })
+        if (OUT && outsideLocked && wanted && !locked) outsideEscape()
         outsideLocked = locked
         $('#mousecap').hidden = !wanted || locked || !matchMedia('(any-pointer: fine)').matches },
       onPlacePrompt: placePromptUI,
@@ -891,7 +909,7 @@ async function boot() {
         $('#golovisac').textContent = onMain ? 'Tåget från Borgå station' : 'Tåget från Lovisa station'
         if (m === 'lovisa' && !lovisaSeen) { lovisaSeen = true; news(byCar ? 'E18 går hela vägen till Lovisa. Skogen tar slut först när man nästan är framme.' : 'Östbanan går hela vägen till Lovisa. Tåget stannar mitt emot E18, och Lovisaborna vinkar från perrongen.') }
       },
-    }, { ...(OUT && { fenceHoles: [outside.HOLE] }), reduceMotion: reduce, autoFollow: prefs.autoFollow && !OUT, quality, forceWebGL: bootRenderer === 'webgl', time: CHECK_PAGE ? 'day' : OUT ? 'cycle' : prefs.time, season: CHECK_PAGE ? 'summer' : OUT ? 'autumn' : prefs.season, weather: CHECK_PAGE || OUT ? 'clear' : prefs.weather, carKind: prefs.car, homeArt: prefs.homeArt, cover: mapCover(), roads: plans, mapEdits: mapEditsKept(), onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)) })
+    }, { ...(OUT && { fenceHoles: [outside.HOLE] }), reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, forceWebGL: bootRenderer === 'webgl', time: CHECK_PAGE ? 'day' : prefs.time, season: CHECK_PAGE ? 'summer' : prefs.season, weather: CHECK_PAGE ? 'clear' : prefs.weather, carKind: prefs.car, homeArt: prefs.homeArt, cover: mapCover(), roads: plans, mapEdits: mapEditsKept(), onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)) })
     // (developer mode: shift-click a truck to send it to its depot, a bus to the bus station)
     world.setDev?.(DEV)
     setDebug()
@@ -921,7 +939,7 @@ async function boot() {
   await nextFrame()
   await nextFrame()
   hideLoader()
-  if (OUT) { outside.tellParent({ ready: true }); return }
+  if (OUT) outside.tellParent({ ready: true })
   // the junction editor's own page (index.html?dev&korsningar[=K12]): the editor beside the map, the game's panels hidden
   if (DEV && JED_PAGE != null) jed.page(JED_PAGE)
   if (CHECK_PAGE) mck.page()
@@ -1678,7 +1696,7 @@ setInterval(() => {
     trains: S.route === 'ostbanan' && S.own.tag > 0,
   }, dt)
   radioStep(dt)
-  if (S.jailed || OUT) return
+  if (S.jailed) return
   // the reporter publishes the moment suspicion hits 100, before it has a chance to sink again
   // (debug mode: no bad ending, game.js S.noEnd)
   S.noEnd = debugOn(DEV, prefs)
@@ -1828,7 +1846,7 @@ if (STORY) {
 // ---------- start ----------
 if (DEV) { devFill(S); document.title += ' · DEV' }
 update(); paperDot()
-if (!S.news?.length && !OUT) news('Du har köpt en höpress i Tjusterby. Klicka på höbalen för att sälja hö.')
+if (!S.news?.length) news('Du har köpt en höpress i Tjusterby. Klicka på höbalen för att sälja hö.')
 if (S.won) showWin()
 if (S.albert) showAlbert()
 else if (S.jailed) showJail()

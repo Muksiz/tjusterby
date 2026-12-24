@@ -3,7 +3,7 @@
 import { START_T } from './drive.js'
 import { STEPS, freshNaste } from './naste.js'
 import { STEPS as SWIM_STEPS, freshSwim } from './swim.js'
-import { gameOf } from './swimgames.js'
+import { GAMES, gameOf } from './swimgames.js'
 import { ENDS, STAGES } from './cult.js'
 import { restoreSide } from './side.js'
 import { BIRDS } from '../world/oilside.js'
@@ -103,4 +103,13 @@ export const missionsOf = S => [...Object.keys(MISSIONS).filter(id => MISSIONS[i
 export function eraseStory(storage, dev) {
   const suffix = dev ? '-dev' : '', idle = SAVE + '-idle' + suffix
   for (const key of [idle, idle + '-endings', SAVE + suffix]) storage.removeItem(key)
+}
+
+// Tycoon lights up completed levels. The pause map tracks access instead (S.open).
+// Until the swim has an ending, a full swim pass is its last objective.
+export function completedRegions({ missions }) {
+  const clear = []
+  if (missions.naste.done) clear.push('vast')
+  if (GAMES.every(g => missions.simmaren.cleared.includes(g.id))) clear.push('borga')
+  return clear
 }

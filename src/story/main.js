@@ -73,9 +73,9 @@ function book(on = $('#book').hidden) { const list = on ? bookOf(S.missions.nast
 function closeNote() { if (!$('#paper').hidden) { $('#paper').hidden = true; const f = onClosed; onClosed = null; f?.(); return true } if (!$('#book').hidden) { book(false); return true } if ($('#note').hidden) return false; timers.cancel(noteFor); $('#note').hidden = true; for (const l of queued.splice(0)) line(l); return true }
 const queued = []
 // (out on the map the frame says it, with the way there and how far: outing.js)
-let out = null, film = false
+let out = null, film = false, walking = false
 const goal = () => {
-  const ute = switcher.id === 'ute', g = ute ? film ? '' : out?.goal : switcher.id === 'raffinaderi' && !nasteWorld?.cult.dark && !nasteWorld?.cult.kneeling ? naste?.goal : switcher.id === 'simmaren' ? swim?.goal : ''
+  const ute = switcher.id === 'ute', g = ute ? film || !walking ? '' : out?.goal : switcher.id === 'raffinaderi' && !nasteWorld?.cult.dark && !nasteWorld?.cult.kneeling ? naste?.goal : switcher.id === 'simmaren' ? swim?.goal : ''
   text($('#goalt'), g ?? ''); $('#goal').hidden = !g
   // (shut in, there is no going back to the car)
   if (switcher.id === 'raffinaderi') { $('#away').hidden = !!nasteWorld?.shutIn; $('#shoot').hidden = !!nasteWorld?.cult.kneeling }
@@ -104,7 +104,7 @@ const switcher = createPlaceSwitch(PLACES, {
     clearHud()
     const make = await PLACES[id].load(), common = { el, keys, lock, renderer, quality, reduce, winter: false, progress: t => text($('#veilt'), t), onState: hud, onSound: (...a) => sfx(...a) }
     if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: { ...artNow(), prints: [] }, onCatalog: openCatalog, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown }, bag: S.missions.naste.done ? { onTake: takeBag } : null, wardrobe: { robe: S.missions.naste.end === 'kna', onOpen() { if (this.robe) line(['Du', 'Den där är inte min. Den passar precis.'], 7) } }, wake: waking, onExit: () => { S.missions.simmaren.out = false; leaveFor('ute') } })
-    if (id === 'ute') { film = false; out = null; await pc.turnOff(); pc.unload(); save(); return make({ box: $('#view'), S, at: outAt, dev: DEV, progress: p => text($('#veilt'), `${PLACES.ute.entering} ${Math.round(p * 100)} %`), tell: heardOutside }) }
+    if (id === 'ute') { film = walking = false; out = null; await pc.turnOff(); pc.unload(); save(); return make({ box: $('#view'), S, at: outAt, dev: DEV, progress: p => text($('#veilt'), `${PLACES.ute.entering} ${Math.round(p * 100)} %`), tell: heardOutside }) }
     if (id === 'emsalo') return make({ ...common, skyMaps: skyMaps(), onExit: goHome })
     if (id === 'datacenter') return make({ ...common, onExit: goHome, onNote: note })
     if (id === 'simmaren') return make({ ...common, skyMaps: skyMaps(), mission: await buildSwim(), onExit: leaveSwim })
@@ -125,7 +125,7 @@ const switcher = createPlaceSwitch(PLACES, {
     try { await renderer.compileAsync(p.scene, camera) } catch { /* compiled when it is first drawn */ }
     for (const o of hidden) o.frustumCulled = true
   },
-  show(p, id) { $('#away').hidden = id === 'home'; text($('#away'), id === 'raffinaderi' ? 'Till bilen' : 'Åk hem'); $('#shoot').hidden = $('#bookb').hidden = id !== 'raffinaderi'; swimHud.show(id === 'simmaren') },
+  show(p, id) { $('#away').hidden = id === 'home' || (id === 'ute' && !walking); text($('#away'), id === 'raffinaderi' ? 'Till bilen' : 'Åk hem'); $('#shoot').hidden = $('#bookb').hidden = id !== 'raffinaderi'; swimHud.show(id === 'simmaren') },
   hide() { hud(null) },
   mapOn() {},
   // (a few frames drawn behind the veil)
@@ -202,9 +202,12 @@ function leaveSwim() {
 }
 // what the frame out there tells (outside.js)
 function heardOutside(m) {
+  // The initial walk state can arrive while the frame is still loading.
+  if (m.walking !== undefined) walking = m.walking
   if (switcher.id !== 'ute') return
   if (m.pause) return openPause()
-  if (m.film !== undefined) { film = m.film; $('#away').hidden = film; if (!film) line(['Du', 'Nu är det mörkt. De borde ha gått hem.'], 6) }
+  if (m.film !== undefined) { film = m.film; if (!film) line(['Du', 'Nu är det mörkt. De borde ha gått hem.'], 6) }
+  $('#away').hidden = film || !walking
   if (m.tod !== undefined) { S.tod = m.tod; if (m.seen && !S.missions.naste.seen) { S.missions.naste.seen = true; save() } }
   if (m.goal !== undefined) out = m
   // (asked for while the veil is still going up, it is done after)
@@ -365,6 +368,7 @@ const menu = createPause(pause, {
   },
   reset() {
     pc.unload()
+    if (switcher.place?.frame) switcher.place.dispose()
     eraseStory(localStorage, DEV)
     resetting = true
     location.reload()
