@@ -30,7 +30,7 @@ const R = +opt('r', 30), tilt = +opt('tilt', 0), out = opt('out', 'shots'), port
   await p.addInitScript(() => {
     localStorage.setItem('tjusterby-3d-prefs', JSON.stringify({ debug: false, autoFollow: false, quality: 'high', renderer: 'webgl' }))
   })
-  await p.goto(`http://localhost:${port}/?dev`)
+  await p.goto(`http://localhost:${port}/map.html?dev`)
   await p.waitForFunction(() => window.__world?.shotAt && document.querySelector('#loader')?.hidden, null, { timeout: 240000 })
   // (the map only: every panel, chip and label hidden)
   await p.addStyleTag({ content: 'body>*:not(main):not(#shotov),main>*:not(.mapbox),.mapbox>*:not(canvas:not(.loadbg)){display:none!important}' })

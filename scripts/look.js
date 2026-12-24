@@ -71,7 +71,7 @@ async function ask() {
   if (r.error) { console.error(`look: ${r.error}`); process.exit(1) }
 }
 
-// (in the page) the game's page (story.html) made to answer as the map's does (index.js api), for the places, which only it has
+// (in the page) the game's page (index.html) made to answer as the map's does (index.js api), for the places, which only it has
 function storyWorld() {
   let up = null, held = null, drawn = null
   const st = () => window.__story, place = () => st().switcher.place
@@ -121,7 +121,7 @@ async function serve() {
     let t = 0
     const walk = d => { for (const e of readdirSync(d, { withFileTypes: true })) { const p = join(d, e.name); if (e.isDirectory()) walk(p); else t = Math.max(t, statSync(p).mtimeMs) } }
     for (const d of ['src', 'public']) walk(join(ROOT, d))
-    for (const f of ['index.html', 'vite.config.js', 'package.json']) t = Math.max(t, statSync(join(ROOT, f)).mtimeMs)
+    for (const f of ['index.html', 'map.html', 'vite.config.js', 'package.json']) t = Math.max(t, statSync(join(ROOT, f)).mtimeMs)
     return t
   }
 
@@ -147,7 +147,7 @@ async function serve() {
     await page.addInitScript(([quality, renderer]) => { localStorage.clear(); localStorage.setItem('tjusterby-3d-prefs', JSON.stringify({ debug: false, autoFollow: false, quality, renderer })) }, [world.quality, world.renderer])
     await page.addInitScript(frameGate)
     const story = placeId(world.in)
-    await page.goto(story ? `${base}story.html?dev&nobudget&place=${story}` : `${base}?dev&nobudget`)
+    await page.goto(story ? `${base}?dev&nobudget&place=${story}` : `${base}map.html?dev&nobudget`)
     if (story) await page.evaluate(storyWorld)
     // (nothing more is drawn once the loading screen fades)
     const loaded = () => { const W = window.__world, l = document.querySelector('#loader'); if (!W?.lookFrom) return false; if (l?.classList.contains('out')) W.noRender = true; return l?.hidden || W.ready }

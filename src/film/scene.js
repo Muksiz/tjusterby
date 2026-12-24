@@ -1,4 +1,4 @@
-// The intro film's picture (cinematics/drive745/ renders it to the video the game starts with, src/story/intro.js; live.js plays it live): on a strip of
+// The intro film's picture (cinematics/drive745/ renders it to the video the game starts with, src/story/intro.js): on a strip of
 // the real map (world.js: a winter night, no traffic, no lights in the houses), an old maroon Volvo 745 driving from Hindhår along Kungsvägen, right onto Tjusterbyvägen, right onto Storkärrsvägen and into the farm's drive
 // (world/homestead.js), where its engine seizes and smoke rises from under the bonnet. For now only the turn past
 // Tjusterby's sign is shown, the tail out on the snow, then a fade to black (route.js introShots). The drive, its gears and its

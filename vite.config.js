@@ -110,15 +110,15 @@ function mapEditSaver() {
 
 export default defineConfig({
   base: './',
-  // three.js lives in its own lazily loaded chunk; story.html (the game's start: the story), intro.html (leads there) and intro-m5.html (the old playable intro) build as standalone entries
+  // (an address there is no page for is a 404, as in production, and not the game)
+  appType: 'mpa',
+  // three.js lives in its own lazily loaded chunk; index.html is the game, map.html the map it runs in a frame while the player is out
   build: {
     chunkSizeWarningLimit: 900,
     rollupOptions: {
       input: {
         main: resolve('index.html'),
-        story: resolve('story.html'),
-        intro: resolve('intro.html'),
-        introM5: resolve('intro-m5.html'),
+        map: resolve('map.html'),
       },
     },
   },

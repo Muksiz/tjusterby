@@ -1,4 +1,4 @@
-// The story (story.html, docs/story-mode.md): its mail and saves, the map's regions and view, the desk at home and the
+// The story (index.html, docs/story-mode.md): its mail and saves, the map's regions and view, the desk at home and the
 // first mission: the drive to the refinery, the hole in its fence, the warehouse, and what a picture of Eagle S shows
 import './canvas-stub.js'
 import { describe, expect, test } from 'bun:test'

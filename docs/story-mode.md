@@ -1,6 +1,6 @@
 # Story mode (being built)
 
-The story and Tjusterby Tycoon are one game, with one house and one save. It is **`/story.html`**, to which `/` leads. Tycoon ([game-design.md](game-design.md)) is the map outside the house. `index.html`, the map's page, runs in a frame there, and by itself only for tools (`?dev`, `?bench`). [What exists now](#what-exists-now) says how far it has come.
+The story and Tjusterby Tycoon are one game, with one house and one save. It is **`/`**. Tycoon ([game-design.md](game-design.md)) is the map outside the house. `map.html`, the map's page, runs in a frame there, and by itself only for tools (`?dev`, `?bench`). [What exists now](#what-exists-now) says how far it has come.
 
 - The player is a journalist at Gupibladet, a small independent paper that competes with Borgåbladet. The journalist and the editor need no names.
 - The player's house is the hub. Its computer has the post and a map, dimmed where the player has not explored yet. There is no Tycoon on it.
@@ -39,7 +39,7 @@ Missions do not yet open vehicles or the last two regions.
 
 ## Det som blir kvar
 
-Only the place is built. Open it at `/story.html?dev&place=emsalo`, or look round with `bun scripts/look.js stuga --in emsalo`.
+Only the place is built. Open it at `/?dev&place=emsalo`, or look round with `bun scripts/look.js stuga --in emsalo`.
 
 - **The house.** A red log house by the sea, on an autumn evening with the lamps lit and fires burning. Downstairs: hall, corridor, kitchen with a pantry, the big room (open to the roof, with the fireplace), study, bedroom, bathroom and a glazed veranda. Upstairs: a loft for sewing and weaving, the children's room and the attic.
 - **The yard.** Porch and terrace, sauna, woodshed, outhouse, greenhouse and beds, well, swing, hammock, fire pit, beehives, clothes line, the car, and down by the shore a jetty, boats and a boathouse. One bumps into the trees.
@@ -50,7 +50,7 @@ Not decided: who the relative was, and what the player does with the things.
 
 ## Fråga mig vad som helst
 
-Only the place is built. Open it at `/story.html?dev&place=datacenter`, or look round with `bun scripts/look.js hall --in datacenter` (`find <text>` lists the rooms).
+Only the place is built. Open it at `/?dev&place=datacenter`, or look round with `bun scripts/look.js hall --in datacenter` (`find <text>` lists the rooms).
 
 It is not built by the player but always there: the plan is the old gravel pits south of Seitlax, with most of it under the ground. The top floor is a data center. Every floor below understands a little less of what one is. Six lifts and a shaft join them, and most rooms are mazes.
 
@@ -71,7 +71,7 @@ Not decided: what the player does here, what GEM-1 wants, and the outside.
 
 ## Sista simmaren
 
-An ordinary morning swim that stops being one: bright, warm and odd, never threatening. Nobody explains anything. **How the level ends is not decided**, so it has no ending: one stays as long as one likes, leaves through the entrance and comes back to where one was. Open it at `/story.html?dev&place=simmaren`, or look round with `bun scripts/look.js Kupolen --in simmaren`.
+An ordinary morning swim that stops being one: bright, warm and odd, never threatening. Nobody explains anything. **How the level ends is not decided**, so it has no ending: one stays as long as one likes, leaves through the entrance and comes back to where one was. Open it at `/?dev&place=simmaren`, or look round with `bun scripts/look.js Kupolen --in simmaren`.
 
 | Step | What happens |
 |---|---|

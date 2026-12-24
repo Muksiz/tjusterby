@@ -309,7 +309,7 @@ body.dbgmode #shopsec,body.dbgmode #projsec{display:none}
    and starts with the loading.) Depth
    within the dial is in translate, which leaves transform to the spin: 'none' is the pose with everything facing north
    (boot() in main.js settles there). Never put translate or scale in one rule with transform: the build's minifier drops them. The transforms outside the keyframes are the still pose for reduced motion. */
-/* an old ship's instrument in one of six colourings, drawn at random for each load by the script in index.html's head
+/* an old ship's instrument in one of six colourings, drawn at random for each load by the script in map.html's head
    (data-compass on <html>; silver and navy without it). Each sets every colour: --lit/--mid/--deep the metal, --ink its engraving,
    --sea/--night the face, --paper its letters, --mark its degrees, --aged the rose, --red/--ruby and --silver/--pewter the needle's
    two halves, --case/--hold the case and --tick its degrees (and the text below it) */
@@ -576,9 +576,9 @@ body.dbgmode #shopsec,body.dbgmode #projsec{display:none}
 .jerow select{flex:1;min-width:0;padding:5px;border-radius:8px;font:12px Rubik,sans-serif}
 .jenav button{min-width:34px;font-size:16px}
 .jepage{font-size:12px;color:inherit}
-/* the junction editor's own page (index.html?dev&korsningar): the editor a side panel by the map, the game's panels hidden;
+/* the junction editor's own page (map.html?dev&korsningar): the editor a side panel by the map, the game's panels hidden;
    on a phone the map on top and the editor below it */
-/* out on the map in the story (story.html): only the world and first person's own controls */
+/* out on the map in the story (index.html): only the world and first person's own controls */
 body.ute .game>:not(.mapbox),body.ute .follow,body.ute .travel,body.ute .toast,body.ute .fps{display:none!important}
 body.jedpage .panel,body.jedpage .mapbox>:not(canvas):not(.loader),body.jedpage :is(.fps,.speed){display:none!important}
 body.jedpage .jed{top:0;left:0;bottom:0;width:min(440px,46vw);height:100dvh;max-height:none;border-radius:0}

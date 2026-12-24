@@ -19,8 +19,8 @@ export const PLACES = {
   simmaren: { at: MISSIONS.simmaren.at, entering: 'Du går in i Borgå simhall…', async load() { const [m, land] = await Promise.all([import('../world/bathworld.js'), loadTown()]); return o => m.buildBathWorld({ ...o, surroundings: land && { ...land, season: climateOf('simmaren').season } }) } },
   // (the map in a frame: at: where one comes out)
   ute: { entering: 'Går ut…', async load() { const m = await import('./outing.js'); return o => m.openOuting(o) } },
-  // (the place only: its mission, and the way there from the computer, are not made yet: story.html?dev&place=emsalo)
+  // (the place only: its mission, and the way there from the computer, are not made yet: /?dev&place=emsalo)
   emsalo: { at: [1144, 1725], entering: 'Du kör ut till Emsalö…', async load() { const [m, land] = await Promise.all([import('../world/cabinworld.js'), loadLand().catch(err => { console.error(err); return null })]); return o => m.buildCabinWorld({ ...o, surroundings: land && landView(land) }) } },
-  // (the place only: story.html?dev&place=datacenter)
+  // (the place only: /?dev&place=datacenter)
   datacenter: { entering: 'Du kör ut till grusgroparna…', async load() { const m = await import('../world/datacenterworld.js'); return o => m.buildDatacenterWorld(o) } },
 }

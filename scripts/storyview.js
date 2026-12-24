@@ -1,4 +1,4 @@
-// Bakes what the story's page (story.html) shows of the main map into public/story/: the player's home and the refinery
+// Bakes what the story's page (index.html) shows of the main map into public/story/: the player's home and the refinery
 // are first-person places that look out over the real board, and the computer has a map. The page must not build the whole
 // board for that, so the game itself is asked (scripts/look.js eval, its own browser) for what it has drawn, and it is kept:
 //   home.bin   the land, trees and houses round the player's house (src/story/view.js homeView)

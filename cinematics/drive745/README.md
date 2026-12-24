@@ -4,9 +4,9 @@ Renders the film the game starts with (`src/story/intro.js`: the 745 sliding thr
 the video the page plays, `public/intro/intro745.mp4`: the film's small map (`map/`, baked by `bun scripts/intromap.js`)
 built for capture (`src/film/world.js createFilmWorld` with `capture`: WebGL, one pixel a pixel, drawn one frame at a
 time), the picture from `src/film/scene.js` and the sound from `src/film/soundtrack.js`, rendered offline on the film's
-clock. The fades, the black and the two title cards (`src/intro/state.js titleFrame`) are all in the video.
+clock. The fades, the black and the two title cards (`src/film/titles.js titleFrame`) are all in the video.
 
-To tweak the film, `bun run dev` and open `/intro.html?live`: it plays live (`src/film/live.js`). Then render it again, on a computer with a GPU:
+To tweak the film, look at it with `bun run storyboard --film drive745` or `bun run preview-film --film drive745`. Then render it again, on a computer with a GPU:
 
 ```sh
 bun cinematics/render.js --film drive745

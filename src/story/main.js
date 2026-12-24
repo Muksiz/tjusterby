@@ -1,4 +1,4 @@
-// The story (story.html, docs/story-mode.md): the player's house, the computer in it, the way out on the
+// The story (index.html, docs/story-mode.md): the player's house, the computer in it, the way out on the
 // real map and the missions. A renderer and a frame
 // loop of its own for the first-person places (world/fpplaces.js), without the map: that one, with Tycoon, is a page in a
 // frame while the player is out (outing.js).

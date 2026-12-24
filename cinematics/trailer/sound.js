@@ -16,7 +16,7 @@ function mixAt(out, source, start, gain = 1) {
   }
 }
 
-// The 745's drive as the game's intro sounds it (src/film/main.js), as loud as the camera is near, pulling as the drive
+// The 745's drive as the game's intro sounds it (src/film/scene.js), as loud as the camera is near, pulling as the drive
 // speeds up, until it seizes: here a real Volvo D24 (engine745.js, recordings played as the game plays its M5) over the
 // game's synthesised diesel (src/film/diesel.js), which keeps its injectors' clatter under it and, as the recording
 // fades, comes up to seize as in the game; and the winter night's wind, very low, under it all. Rendered offline on the

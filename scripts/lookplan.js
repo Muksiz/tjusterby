@@ -7,7 +7,7 @@ import { WEATHER_MODES } from '../src/world/weather.js'
 const EYE = 1.35
 const NUMBERS = ['heading', 'pitch', 'dist', 'up', 'fov', 'turn', 'tilt', 'forward', 'right', 'rise', 'around', 'wait']
 const CHOICES = { season: SEASONS, weather: WEATHER_MODES, board: ['main', 'lovisa'], in: ['map', 'home', 'raffinaderi', 'simhall', 'simmaren', 'emsalo', 'datacenter'], quality: ['high', 'low'], renderer: ['webgl', 'webgpu'] }
-// what --in means on the game's page (story.html, src/story/places.js); null: the map, a page of its own
+// what --in means on the game's page (index.html, src/story/places.js); null: the map, a page of its own
 export const placeId = name => name === 'map' ? null : name === 'simhall' ? 'simmaren' : name
 const FLAGS = ['stand', 'built', 'software', 'fps', 'help']
 const TEXTS = ['time', 'size', 'out', 'name', 'ride']

@@ -1,4 +1,4 @@
-// The intro film's 745 (src/film/main.js): an old, tired diesel, synthesised with Web Audio from its combustion. A
+// The intro film's 745 (src/film/scene.js): an old, tired diesel, synthesised with Web Audio from its combustion. A
 // short recording-like loop is built once: engine cycles of a five-cylinder four-stroke (five firings every two
 // revolutions), each firing a thump (a damped low burst, the cylinder's pressure kick down the exhaust) with the
 // diesel's knock on top (a hard click of noise), no two firings quite alike in strength or timing. Over the loop, at

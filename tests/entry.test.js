@@ -28,7 +28,7 @@ describe('the pictures', () => {
     for (const id of Object.keys(PLACES)) if (id !== 'ute') expect(OWN[id].length).toBeGreaterThan(0)
   })
   test('the game itself starts with its compass, not with these', () => {
-    const html = readFileSync(file('index.html'), 'utf8')
+    const html = readFileSync(file('map.html'), 'utf8')
     expect(html).toContain('class="compass"')
     expect(html).not.toContain('entry/')
   })
