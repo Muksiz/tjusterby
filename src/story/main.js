@@ -34,6 +34,7 @@ import { PLACES } from './places.js'
 import { createSwimHud } from './swimhud.js'
 import { GAMES } from './swimgames.js'
 import { createPause } from './pause.js'
+import { createLeave } from './leave.js'
 import { createLevelMap } from './levelmap.js'
 import { visit } from './mapsheet.js'
 import { MAP_TOOLS, TELEPORTS, TOOLS, TRAFFIC_TOOLS, devQuery } from './devtools.js'
@@ -133,7 +134,7 @@ const switcher = createPlaceSwitch(PLACES, {
     const make = await PLACES[id].load()
     atlas = PLACES[id].map ? await PLACES[id].map() : null
     const common = { el, keys, lock, renderer, quality, reduce, winter: false, progress: t => text($('#veilt'), t), onState: hud, onLine: aside, onSound: (...a) => sfx(...a) }
-    if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: artNow(), onCatalog: openCatalog, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown }, bag: S.missions.naste.done ? { onTake: takeBag } : null, wardrobe: { robe: S.missions.naste.end === 'kna', onOpen() { if (this.robe) line(['Du', 'Den där är inte min. Den passar precis.'], 7) } }, cars: { supra: carHome(S, 'supra') }, onRecall: kind => { const away = recall(S, kind); save(); return away }, onDrive: driveOff, wake: waking, start: starting ? 'hammock' : null, onExit: outTheDoor })
+    if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: artNow(), onCatalog: openCatalog, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown }, bag: S.missions.naste.done ? { onTake: takeBag } : null, wardrobe: { robe: S.missions.naste.end === 'kna', onOpen() { if (this.robe) line(['Du', 'Den där är inte min. Den passar precis.'], 7) } }, cars: { supra: carHome(S, 'supra') }, onRecall: kind => { const away = recall(S, kind); save(); return away }, onDrive: driveOff, wake: waking, start: starting ? 'hammock' : null, onExit: askLeave })
     if (id === 'ute') { film = walking = false; out = null; await pc.turnOff(); save(); return make({ box: $('#view'), S, at: outAt, drive: driving, dev: DEV, progress: p => text($('#veilt'), `${PLACES.ute.entering} ${Math.round(p * 100)} %`), tell: heardOutside }) }
     if (id === 'emsalo') return make({ ...common, skyMaps: skyMaps(), onExit: goHome })
     if (id === 'datacenter') return make({ ...common, onExit: goHome, onNote: note })
@@ -299,7 +300,7 @@ function countFrame(now, p) {
   const out = p?.frame, tab = pc.open ? pc.tab : ''
   const look = prefs.storyFps === 'off' || !p || busy || out && film || switcher.id === 'raffinaderi' && nasteWorld?.cult.kneeling ? 'off' : tab && tab !== 'map' ? 'over ink' : tab ? 'over' : 'on'
   if (look !== fpsLook) { fpsLook = look; fpsBox.hidden = look === 'off'; fpsBox.className = `fps ${look}`; if (busy) fpsBox.textContent = '' }
-  if (look === 'off' || out || pause.open || frozen) { fps.reset(); return }
+  if (look === 'off' || out || still()) { fps.reset(); return }
   const v = fps.frame(now)
   if (v !== null) text(fpsBox, `${v} fps`)
 }
@@ -315,7 +316,7 @@ function frame(now) {
   // (the room built behind the film waits for it to end, once its first frames are drawn)
   if (intro.on && !settling) return
   // (behind the computer's window there is nothing to see: the room waits)
-  if (!p || p.frame || pc.open || api.paused || pause.open || frozen) return
+  if (!p || p.frame || pc.open || api.paused || still()) return
   clock += dt
   // (the camera drawn in, and out again)
   { const f = p.fov ?? 60, to = zoomed && switcher.id === 'raffinaderi' ? 20 : f; if (camera.fov !== to) camera.fov = Math.abs(camera.fov - to) < .05 ? to : camera.fov + (to - camera.fov) * (reduce ? 1 : Math.min(1, dt * 9)) }
@@ -343,7 +344,7 @@ setInterval(() => {
   const now = performance.now(), dt = Math.min(1, (now - tick) / 1000); tick = now
   const p = switcher.place
   if (focus.away) freeze()
-  if (!p || pause.open || frozen || intro.on) return
+  if (!p || still() || intro.on) return
   timers.step(dt * 1000)
   if (switcher.id === 'home' && !document.hidden) {
     const came = tickStory(S, dt)
@@ -374,6 +375,8 @@ function showMap(box) {
 
 // ---------- the pause menu ----------
 const pause = $('#pause')
+// the pause menu or the question at the edge of the garden is up; the game stands still, behind one of them or because the player is away
+const menuUp = () => pause.open || leave.open, still = () => menuUp() || frozen
 let frozenEffects = [], resizePending = false, pausedAt = -1e9
 // Esc held since (0: not): the frame out on the map must not take the mouse before it is up, and never saw it go down
 let escAt = 0
@@ -381,13 +384,13 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.repeat)
 document.addEventListener('keyup', e => { if (e.key === 'Escape') { escAt = 0; switcher.place?.escUp?.() } }, true)
 function openPause() {
   const { place } = switcher
-  if (!place || busy || frozen || intro.on || pc.open || pause.open || $('#artdlg').open || veil.classList.contains('on')) return
+  if (!place || busy || still() || intro.on || pc.open || $('#artdlg').open || veil.classList.contains('on')) return
   if (!place.frame) lock.want(false)
   hold()
   pausedAt = performance.now()
   menu.show(switcher.id, switcher.id === 'ute' && walking)
 }
-// the scene, its sounds and its effects stop (the frame loop and the timers look at pause.open and frozen), and go on
+// the scene, its sounds and its effects stop (the frame loop and the timers look at still()), and go on
 function hold() {
   keys.clear(); zoomed = false
   if (switcher.place.frame) switcher.place.rest(true)
@@ -403,20 +406,28 @@ function release() {
   last = tick = performance.now()
   pauseAudio(false)
 }
-function resume() {
-  menu.close()
+function resume() { menu.close(); goOn() }
+function goOn() {
   setVolume({ master: level(prefs.vol.master) })
   release()
   const p = switcher.place
   if (p.frame) { p.focus(); p.rest(false, escAt) }
   else { el.focus(); lock.want(true) }
 }
+// Off the edge of the garden at home: whether to leave the house. Yes: out on the map; no: the player stands where they were
+const leave = createLeave($('#leave'), { escaping: () => lock.escaping, answer(yes) { goOn(); if (yes) outTheDoor() } })
+function askLeave() {
+  if (busy || still() || veil.classList.contains('on')) return
+  lock.want(false)
+  hold()
+  leave.ask()
+}
 // The player looks at another window or tab (focus.js): everything stands still under a blur until they are back. What is
 // being loaded goes on, and is frozen once it is there (the timer above asks again); the pause menu stands still already.
 // (?nobudget: scripts and measurements, in windows nobody has clicked)
 let frozen = false
 function freeze() {
-  if (frozen || HELD || !switcher.place || busy || intro.on || pause.open || veil.classList.contains('on')) return
+  if (frozen || HELD || !switcher.place || busy || intro.on || menuUp() || veil.classList.contains('on')) return
   frozen = true
   hold(); frost(true)
 }
@@ -447,7 +458,7 @@ function escapeStory() {
 const typing = e => keyTyping(e, document.activeElement, !!document.activeElement?.matches?.(':focus-visible'))
 addEventListener('keydown', e => {
   const p = switcher.place
-  if (!p || p.frame || pc.open || busy || pause.open || $('#artdlg').open) return
+  if (!p || p.frame || pc.open || busy || menuUp() || $('#artdlg').open) return
   if (e.code === 'KeyP' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) shoot(); return }
   if (e.code === 'KeyE' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat && !closeNote() && !swimHud.asking) p.interact(); return }
   if (e.code === 'KeyZ' && switcher.id === 'raffinaderi' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { zoomed = true; return }
@@ -457,14 +468,14 @@ addEventListener('keydown', e => {
 })
 addEventListener('keyup', e => { if (e.code === 'KeyZ') zoomed = false; keys.up(e) })
 addEventListener('blur', () => { zoomed = false; keys.clear() })
-addEventListener('mousedown', e => { if (!pause.open && e.button === 2 && switcher.id === 'raffinaderi') zoomed = true })
+addEventListener('mousedown', e => { if (!menuUp() && e.button === 2 && switcher.id === 'raffinaderi') zoomed = true })
 addEventListener('mouseup', e => { if (e.button === 2) zoomed = false })
 // (the view isn't turned blind behind the veil, nor by the jump some browsers tell of as the mouse is captured)
 let caughtAt = -1e9
 // Browsers can consume Esc to release pointer lock without sending a keydown.
 document.addEventListener('pointerlockchange', () => {
   caughtAt = performance.now()
-  if (lock.wanted && !lock.locked && !busy && !pc.open && !pause.open) mouseFreed(() => { if (lock.wanted && !lock.locked) escapeStory() })
+  if (lock.wanted && !lock.locked && !busy && !pc.open && !menuUp()) mouseFreed(() => { if (lock.wanted && !lock.locked) escapeStory() })
 })
 for (const type of ['mousemove', 'pointermove']) addEventListener(type, e => { if (e.target === el && (busy || performance.now() - caughtAt < 150)) e.stopImmediatePropagation() }, true)
 addEventListener('contextmenu', e => { if (e.target === el) e.preventDefault() })
@@ -542,7 +553,7 @@ async function boot() {
   el = renderer.domElement; el.tabIndex = 0; el.setAttribute('aria-label', 'Spelet i första person'); $('#view').append(el)
   camera = new THREE.PerspectiveCamera(66, 1, .06, 9000)
   lock = createMouseLock(el)
-  addEventListener('resize', () => { if (pause.open || frozen) resizePending = true; else size() }); size()
+  addEventListener('resize', () => { if (still()) resizePending = true; else size() }); size()
   last = performance.now(); requestAnimationFrame(frame)
   if (DEV || import.meta.env.DEV) window.__story = api
   // (a mission left half way is taken up again from the computer)
@@ -555,6 +566,6 @@ async function boot() {
 intro.over.then(() => {
   last = tick = performance.now()
   if (intro.escAt) lock?.escHeld(intro.escAt)
-  if (!busy && !pc.open && !pause.open && switcher.place && !switcher.place.frame) lock.want(true)
+  if (!busy && !pc.open && !menuUp() && switcher.place && !switcher.place.frame) lock.want(true)
 })
 boot()

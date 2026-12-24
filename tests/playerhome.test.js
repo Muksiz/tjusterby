@@ -21,7 +21,7 @@ import {
 } from '../src/world/playerhome.js'
 import {
   HOME_LAYOUT, HOME_SPAWN, HOME_INTERACTABLES, DOG_ZONE,
-  createHomeEnv, homeFloorAt, nearestHomeInteractable, stepHomeWalk,
+  createHomeEnv, homeFloorAt, nearestHomeInteractable, stepHomeWalk, createHomeEdge,
   createSwingState, stepSwing, createHammockState, stepHammock,
   createDogState, stepDog, pushSwing, seatOf, homeCeilingAt, homeClockHour, spaOpen, spaSeat, BARREL,
 } from '../src/world/home/homeplan.js'
@@ -188,6 +188,17 @@ describe('detailed house interior & backyard simulation (homeplan.js)', () => {
     }
     expect(exited).toBe(true)
     expect(me.z).toBeGreaterThan(HOME_LAYOUT.fence.z1 + HOME_LAYOUT.roam)
+  })
+
+  test('the step off the edge is not taken but asked about: once, until one sets off again, and never on the way back', () => {
+    const me = { x: -1.5, z: 9.2, y: 0, yaw: Math.PI }, edge = createHomeEdge(), end = HOME_LAYOUT.fence.z1 + HOME_LAYOUT.roam
+    let asked = 0
+    const go = (f, n, s = 0) => { for (let i = 0; i < n; i++) { const { x, z } = me, input = { f, s }; if (edge.step(stepHomeWalk(me, input, .05, env), me, x, z, input)) asked++; expect(me.z).toBeLessThanOrEqual(end) } }
+    go(1, 80); expect(asked).toBe(1); expect(me.z).toBeGreaterThan(end - .3)
+    // (Nej, the key still down: at home, without another question)
+    go(1, 80); expect(asked).toBe(1)
+    go(0, 1); go(-1, 20); expect(asked).toBe(1); expect(me.z).toBeLessThan(end - 2)
+    go(0, 1); go(1, 80); expect(asked).toBe(2)
   })
 
   test('one can walk all the way round outside the fence, a few metres off, but not through it', () => {

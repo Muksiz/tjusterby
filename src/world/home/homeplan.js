@@ -358,6 +358,22 @@ export function stepHomeWalk(me, input, dt, env) {
   return outside(me.x, me.z) > HOME_LAYOUT.roam
 }
 
+// The edge of where one can walk: a step over it is not taken, and asks whether to leave (true) instead. Once for each time
+// one sets off: whoever stays home and still holds the key down is not asked again.
+export function createHomeEdge() {
+  let asked = false
+  return {
+    // out: stepHomeWalk's answer; x, z: where me was before that step
+    step(out, me, x, z, input) {
+      if (!input.f && !input.s) asked = false
+      if (!out || outside(me.x, me.z) <= outside(x, z)) return false
+      me.x = x; me.z = z
+      if (asked) return false
+      return asked = true
+    },
+  }
+}
+
 // ---------- Interactive multi-person backyard porch swing physics ----------
 export function createSwingState() {
   // (lz: how far before its beam the walker was a moment ago, pushSwing)
