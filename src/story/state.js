@@ -52,8 +52,8 @@ export const MISSIONS = {
 }
 
 // tod: the hour a level has set out on the map, or null for the game's own (climate.js). It goes when the player comes
-// home, so it is never taken up from a save: the game starts there
-export const freshStory = () => ({ v: 1, t: 0, tod: null, mails: {}, cars: freshCars(), maps: freshMaps(), missions: { naste: freshNaste(), simmaren: { ...freshSwim(), out: false } } })
+// home, so it is never taken up from a save: the game starts there. carTold: the car's keys have been shown (carbox.js)
+export const freshStory = () => ({ v: 1, t: 0, tod: null, mails: {}, cars: freshCars(), carTold: false, maps: freshMaps(), missions: { naste: freshNaste(), simmaren: { ...freshSwim(), out: false } } })
 
 // a kept story made whole (a broken one: a new one). The game starts at home, and so do the cars
 export function restoreStory(kept) {
@@ -62,7 +62,7 @@ export function restoreStory(kept) {
   const n = kept.missions?.naste, o = n && typeof n === 'object' ? n : {}, fresh = S.missions.naste
   return {
     ...S, t: +kept.t || 0,
-    maps: restoreMaps(kept.maps),
+    maps: restoreMaps(kept.maps), carTold: kept.carTold === true,
     mails: Object.fromEntries(MAILS.filter(m => kept.mails?.[m.id]).map(m => [m.id, { read: !!kept.mails[m.id].read }])),
     // (a story from before the mission was made anew keeps none of its steps)
     missions: { naste: STEPS.includes(o.step) ? { begun: !!o.begun, seen: !!o.seen, step: o.step, photos: { ...o.photos }, cult: STAGES.includes(o.cult) ? o.cult : null, end: ENDS.includes(o.end) ? o.end : null, done: !!o.done, told: !!o.told, side: restoreSide(o.side) } : fresh, simmaren: restoreSwim(kept.missions?.simmaren) },
