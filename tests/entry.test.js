@@ -1,4 +1,4 @@
-// Headless tests for the loading screens on the way somewhere (src/entry.js, scripts/entryart.js): run with `bun test`.
+// Headless tests for the loading screens (src/entry.js, scripts/entryart.js): run with `bun test`.
 import { describe, expect, test } from 'bun:test'
 import { readFileSync, readdirSync, statSync } from 'fs'
 import { ANYWHERE, OWN, scenesTo } from '../src/entry.js'
@@ -15,7 +15,7 @@ describe('the pictures', () => {
     expect([...all].sort()).toEqual(Object.keys(SCENES).sort())
     expect(new Set(all).size).toBe(all.length)
     expect(readdirSync(file('public/entry')).sort()).toEqual(all.map(s => `${s}.webp`).sort())
-    for (const s of all) expect(statSync(file(`public/entry/${s}.webp`)).size).toBeLessThan(260e3)
+    for (const s of all) expect(statSync(file(`public/entry/${s}.webp`)).size).toBeLessThan(450e3)
   })
   test('both cars and every season are among those shown on any way', () => {
     const cars = new Set(ANYWHERE.map(s => SCENES[s].car?.kind)), look = ANYWHERE.map(s => SCENES[s].look.join(' '))
@@ -27,10 +27,19 @@ describe('the pictures', () => {
     // (the story's way out on the map, ute, has the ones shown on the way to anywhere, as the map itself has)
     for (const id of Object.keys(PLACES)) if (id !== 'ute') expect(OWN[id].length).toBeGreaterThan(0)
   })
-  test('the game itself starts with its compass, not with these', () => {
-    const html = readFileSync(file('map.html'), 'utf8')
-    expect(html).toContain('class="compass"')
-    expect(html).not.toContain('entry/')
+  test('each is 1920 x 1080, as the films are', () => {
+    for (const s of all) {
+      // (a lossy WebP: its size is in the VP8 frame header, 14 bits each)
+      const b = readFileSync(file(`public/entry/${s}.webp`))
+      expect(b.toString('latin1', 12, 16)).toBe('VP8 ')
+      expect([b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff]).toEqual([1920, 1080])
+    }
+  })
+  test('the game starts with them too, before three.js is there', () => {
+    const start = readFileSync(file('src/story/start.js'), 'utf8')
+    expect(start.indexOf('showScenes(')).toBeGreaterThan(0)
+    expect(start.indexOf('showScenes(')).toBeLessThan(start.indexOf("import('./main.js')"))
+    expect(readFileSync(file('src/entry.js'), 'utf8')).not.toMatch(/^import/m)
   })
 })
 
