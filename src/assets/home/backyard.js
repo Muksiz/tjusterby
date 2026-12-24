@@ -574,7 +574,7 @@ function buildGardenButterflies() {
 // Build the garden, the garage and the dog. low: fewer tufts of grass
 export function buildHomeBackyard(S = createSurfaces({ size: 16 }), winterK = 0, reduce = false, low = false) {
   startPieces(9000)
-  const { beds, trees, backDeck, garage, supra } = HOME_LAYOUT, r = rng(912508)
+  const { beds, trees, backDeck, garage, supra, m5 } = HOME_LAYOUT, r = rng(912508)
   const parts = [], glass = [], glow = [], crops = [], fruit = [], potted = []
   const leaves = new Foliage(), blooms = new Foliage(), blossom = new Foliage(), litter = new Foliage()
   const add = (geo, color, xf, surf, opts) => { parts.push(piece(geo, color, xf, surf, opts)) }
@@ -602,7 +602,7 @@ export function buildHomeBackyard(S = createSurfaces({ size: 16 }), winterK = 0,
   group.add(lawn.ground, lawn.blade, contactShadows([
     ...beds.map(b => [b.x, .012, b.z, b.w * .72, b.d * .95, .5]), ...trees.map(t => [t.x, .012, t.z, 1.1, 1.1, .5]),
     [0, .012, -7.7, 6, 1.6, .5], [6.4, .012, -12.8, 2.2, 1.4, .3], [-3.1, backDeck.y + .006, -7.05, 1.3, .75, .35],
-    [garage.x1 - .72, .074, 2.05, .62, .62, .6], [supra.x, .074, supra.z, 1.25, 2.6, .75], [garage.x0 + 1.25, .074, 4.9, .5, .6, .5],
+    [garage.x1 - .72, .074, 2.05, .62, .62, .6], [supra.x, .074, supra.z, 1.25, 2.6, .75], [m5.x, .012, m5.z, 1.3, 3, .75], [garage.x0 + 1.25, .074, 4.9, .5, .6, .5],
   ]))
   group.add(new THREE.Mesh(join(glass), S.mat({ outside: true, relief: false, transparent: true, opacity: .16, depthWrite: false, side: THREE.DoubleSide })))
   const glowMat = S.glow(0xffc86a)

@@ -242,6 +242,21 @@ describe('the house as a place (homeworld.js)', () => {
     place.dispose()
   })
 
+  test('E at the BMW on the drive gets into it once; the Supra only stands there', async () => {
+    const driven = [], { place } = await build({ onDrive: k => driven.push(k) }), { m5, supra } = HOME_LAYOUT
+    for (const k of ['home-m5', 'home-supra']) expect(place.scene.getObjectByName(k)).toBeTruthy()
+    place.look(supra.x + 1.4, supra.z, Math.PI / 2)
+    expect(place.interact()).toBe(false)
+    place.look(m5.x + 1.4, m5.z, Math.PI / 2)
+    expect(place.interact()).toBe(true); expect(place.interact()).toBe(false)
+    expect(driven).toEqual(['m5'])
+    place.dispose()
+    const parked = (await build()).place
+    parked.look(m5.x + 1.4, m5.z, Math.PI / 2)
+    expect(parked.interact()).toBe(false)
+    parked.dispose()
+  })
+
   test('the garden is heard, muffled indoors, with the hour and the weather outside', async () => {
     const { place } = await build()
     const out = { ...place.hear({ x: 0, z: -12 }, { night: .3, winter: 0, weather: { rain: .5, thunder: 0 }, autumn: 0 }) }

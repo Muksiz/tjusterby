@@ -152,7 +152,8 @@ describe('detailed house interior & backyard simulation (homeplan.js)', () => {
       [-1.35, -2.25], // bathroom doorway
       [-1.95, -3.6], // sauna glass doorway
       [-2.1, -4.1], // standing inside sauna
-      [9.2, 6.0], // open garage front entrance (no gate!)
+      [9.2, 6.1], // open garage front entrance (no gate!), between the two cars
+      [10.8, 9.4], // past the BMW on the drive
       [10.5, 2.4], // inside open garage bay, beside the car
       [-6.6, -13.2], // greenhouse open door
       [-9.0, -13.2], // inside greenhouse aisle

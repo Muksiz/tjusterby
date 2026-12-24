@@ -58,6 +58,8 @@ export const HOME_LAYOUT = {
   wardrobe: { x: 11.44, z: .84, w: 1.12, d: .56, h: 1.9, y: .07 },
   // (the Supra in the garage, its nose towards the drive; w: across, d: along)
   supra: { x: 9.15, y: .07, z: 3.15, w: 1.86, d: 4.36 },
+  // (and the BMW on the gravel before it)
+  m5: { x: 9.15, y: 0, z: 9.35, w: 1.95, d: 5.08 },
   exitZ: 10.6,
 }
 
@@ -84,6 +86,7 @@ export const HOME_INTERACTABLES = [
   { id: 'bag', x: HOME_LAYOUT.bag.x, z: HOME_LAYOUT.bag.z, r: 1.5, label: 'Ta badväskan' },
   { id: 'computer', x: HOME_LAYOUT.desk.x, z: HOME_LAYOUT.desk.z, r: 1.7, aim: true, label: 'Sätt dig vid datorn' },
   { id: 'wardrobe', x: HOME_LAYOUT.wardrobe.x - .3, z: HOME_LAYOUT.wardrobe.z, r: 1.7, aim: true, label: ['Öppna garderoben', 'Stäng garderoben'] },
+  { id: 'm5', x: HOME_LAYOUT.m5.x, z: HOME_LAYOUT.m5.z, r: 2.3, aim: true, label: 'Kör' },
   ...HOME_LAYOUT.beanbags.map(b => ({ id: 'beanbag', x: b.x, z: b.z, r: 1.15, loft: true, bag: b, label: 'Sjunk ner i sittsäcken' })),
 ]
 
@@ -138,7 +141,7 @@ export const BARREL = { x: -5.355, z: -6.76, r: .4, top: .52 }
 // Solid collision boxes & circles for walk.js solidGrid: walls (leaving every doorway/gate open),
 // major furniture, greenhouse walls (with open doorway), open garage walls (no front gate!), fence, and garden beds.
 export function buildHomeSolids() {
-  const { house, fence, garage, greenhouse, swing, bed, sauna, bathroom, beds, trees, desk, wardrobe, supra } = HOME_LAYOUT
+  const { house, fence, garage, greenhouse, swing, bed, sauna, bathroom, beds, trees, desk, wardrobe, supra, m5 } = HOME_LAYOUT
   const list = []
   const rect = (x0, x1, z0, z1) => {
     const w = x1 - x0, d = z1 - z0
@@ -195,7 +198,7 @@ export function buildHomeSolids() {
   rect(garage.x1 - 0.25, garage.x1, garage.z0, garage.z1) // right wall
   rect(garage.x0 + 0.35, garage.x1 - 0.35, garage.z0 + 0.25, garage.z0 + 1.1) // workbench
   rect(wardrobe.x - wardrobe.d / 2, wardrobe.x + wardrobe.d / 2, wardrobe.z - wardrobe.w / 2, wardrobe.z + wardrobe.w / 2)
-  rect(supra.x - supra.w / 2, supra.x + supra.w / 2, supra.z - supra.d / 2, supra.z + supra.d / 2)
+  for (const c of [supra, m5]) rect(c.x - c.w / 2, c.x + c.w / 2, c.z - c.d / 2, c.z + c.d / 2)
 
   // --- Walk-in greenhouse (open doorway on +X wall at z∈[-13.9, -12.5]) ---
   rect(greenhouse.x0, greenhouse.x1, greenhouse.z0, greenhouse.z0 + 0.18) // back
