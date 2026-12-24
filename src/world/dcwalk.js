@@ -41,7 +41,7 @@ const DT = 1 / 60
 export function stepWalk(plan, G, me, input, dt, push = null) {
   // (one ducks of oneself where it is low, a step before)
   const b = me.legs, n = Math.hypot(input.f, input.s), sn = Math.sin(me.yaw), cs = Math.cos(me.yaw), ax = n ? (-sn * input.f + cs * input.s) / n * .5 : 0, az = n ? (-cs * input.f - sn * input.s) / n * .5 : 0
-  const held = { jump: input.jump, crouch: input.crouch || G.head(me.room, me.x, me.z, me.y) < WALK.tall || (n > 0 && G.head(me.room, me.x + ax, me.z + az, me.y) < WALK.tall) }
+  const held = { jump: input.jump, f: input.f, s: input.s, crouch: input.crouch || G.head(me.room, me.x, me.z, me.y) < WALK.tall || (n > 0 && G.head(me.room, me.x + ax, me.z + az, me.y) < WALK.tall) }
   me.lift = legsStep(b, held, dt)
   const v = n ? (input.run ? WALK.run : WALK.pace) * legsPace(b) / Math.max(1, n) : 0
   let vx = (-sn * input.f + cs * input.s) * v, vz = (-cs * input.f - sn * input.s) * v
