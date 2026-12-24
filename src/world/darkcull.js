@@ -3,7 +3,8 @@
 // a bit test, and `visible` is left to whoever owns the mesh. The scene is gone through a few hundred meshes a frame, over
 // and over, as things are built and drive about; a mesh counts as in the dark only with MARGIN units of it all round, more
 // than anything drives before its next turn. A lid of black over the dark ground hides what still lies there (the sea).
-// Back in first person all of it is there again at once.
+// Back in first person all of it is there again at once. What its owner takes out of the scene meanwhile is let go as it was:
+// it may be put back later (terrain.js, the ground's chunks as the view nears and leaves), when nothing here would show it.
 import * as THREE from 'three/webgpu'
 import { RECT } from '../story/regions.js'
 import { CASTER_LAYER } from './scenewalk.js'
@@ -45,7 +46,7 @@ export function createDarkCull(scene, all, dark) {
       lid.visible = true
       for (let n = 0; n < A_FRAME; n++) {
         if (at >= list.length) {
-          if (next >= scene.children.length) { next = 0; for (const o of hidden) if (!o.parent) hidden.delete(o) }
+          if (next >= scene.children.length) { next = 0; for (const o of hidden) if (!o.parent) free(o) }
           list = []; at = 0
           gather(scene.children[next++])
           continue
