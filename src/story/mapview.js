@@ -84,14 +84,15 @@ export function createMapView(box, { pins, onPin, open, you = () => null, onYou,
   const wake = () => { if (!raf && shown) { raf = requestAnimationFrame(frame) } }
   const touch = () => { if (!raf) last = performance.now(); wake() }
 
+  // dots without words: what a mission is called is in the card its dot opens
   function setPins() {
     marks.replaceChildren()
     const mark = (cls, at, html, label, fn) => { const b = document.createElement(fn ? 'button' : 'span'); b.className = 'mark ' + cls; b.dataset.x = at[0]; b.dataset.z = at[1]; b.innerHTML = html; if (fn) { b.type = 'button'; b.setAttribute('aria-label', label); b.addEventListener('click', fn) } marks.append(b) }
-    mark('home', HOME, '<i></i><b>Hemma</b>')
-    for (const p of pins()) mark(`pin ${p.state}`, p.at, `<i></i><b>${p.title}</b>`, `Uppdrag: ${p.title}`, () => onPin(p.id))
+    mark('home', HOME, '<i></i>')
+    for (const p of pins()) mark(`pin ${p.state}`, p.at, '<i></i>', `Uppdrag: ${p.title}`, () => onPin(p.id))
     // (last, over the rest)
     const at = you()
-    if (at) mark('you', at, '<i></i><b>Du är här</b>', 'Du är här. Tillbaka till första person', onYou)
+    if (at) mark('you', at, '<i></i>', 'Du är här. Tillbaka till första person', onYou)
     dirty = true; touch()
   }
 
