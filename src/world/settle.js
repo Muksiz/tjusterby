@@ -41,7 +41,16 @@ export function settleGround(base, { roadD = () => 99, wet = () => 0, water = nu
     for (const u of [-1, 0, 1]) for (const v of [-1, 0, 1]) { const x = h.x + u * hw * c + v * hd * s, z = h.z - u * hw * s + v * hd * c; if (wet(x, z) < .1) ys.push(base(x, z)) }
     if (!ys.length) return
     const y = h.level ?? ys.reduce((a, b) => a + b) / ys.length, r = Math.hypot(hw, hd) + PLOT + EASE
-    put(h, { house: true, x: h.x, z: h.z, c, s, hw: hw + PLOT, hd: hd + PLOT, y }, h.x - r, h.z - r, h.x + r, h.z + r)
+    put(h, { house: true, x: h.x, z: h.z, c, s, hw: hw + PLOT, hd: hd + PLOT, y, laid: h.level != null }, h.x - r, h.z - r, h.x + r, h.z + r)
+  }
+  // (the height of a site laid level at one given, a restaurant's lot, there: a small road onto it comes to that)
+  function laidAt(x, z) {
+    for (const p of cells.get(key(Math.floor(x / C), Math.floor(z / C))) ?? []) {
+      if (!p.laid) continue
+      const dx = x - p.x, dz = z - p.z
+      if (Math.abs(dx * p.c - dz * p.s) < p.hw && Math.abs(dx * p.s + dz * p.c) < p.hd) return p.y
+    }
+    return null
   }
   function lane(l) {
     drop(l)
@@ -55,7 +64,7 @@ export function settleGround(base, { roadD = () => 99, wet = () => 0, water = nu
       for (let k = 1; k <= n; k++) { P.push([q[0] + (p[0] - q[0]) * k / n, q[1] + (p[1] - q[1]) * k / n]); S.push(s + d * k / n) }
       s += d
     })
-    const raw = P.map(p => base(p[0], p[1]))
+    const raw = P.map(p => laidAt(p[0], p[1]) ?? base(p[0], p[1]))
     // (over a stream on a small bridge, lanebridges.js: no bed there, the road's either side coming up to its ends)
     const spans = water ? spansOf(P, S, base, water) : [], over = new Uint8Array(P.length)
     for (const [a, b] of spans) for (let i = a; i <= b; i++) { raw[i] = raw[a] + (raw[b] - raw[a]) * (S[i] - S[a]) / (S[b] - S[a]); if (i > a) over[i] = 1 }
@@ -95,7 +104,8 @@ export function settleGround(base, { roadD = () => 99, wet = () => 0, water = nu
         out = Math.sqrt(ex * ex + ez * ez) - p.hw; y = p.ay + (p.by - p.ay) * t
       }
       if (out >= EASE) continue
-      const w = out <= 0 ? 1 : 1 - smooth(0, EASE, out), w4 = w * w * w * w
+      // (on a site laid level it alone counts)
+      const w = out <= 0 ? 1 : 1 - smooth(0, EASE, out), w4 = w * w * w * w * (p.laid && out <= 0 ? 1e3 : 1)
       if (w > most) most = w
       sum += w4 * y; all += w4
     }

@@ -17,9 +17,8 @@ function kit() {
   const pane = (x, y, z, w, h, ry = 0) => glass.push(part(box(w, h, .06), 0xffffff, { x, y, z, ry }))
   const sign = (text, x, y, z, w, h, opts) => { const s = signMesh(text, w, h, opts); s.position.set(x, y, z); g.add(s); return s }
   // the forecourt: asphalt over w × d round (x, z), its top just over the ground, and parking bays' lines on it
-  // way: [x, how wide, how far, how much it climbs], the way out to the road, or none
-  const court = (x, z, w, d, lines, way) => {
-    const p = [part(box(w, SKIRT, d), LOT, { x, y: .1 - SKIRT, z }), way && part(box(way[1], SKIRT, way[2]), LOT, { x: way[0], y: .1 - SKIRT + (way[3] ?? 0) / 2, z: z + d / 2 + way[2] / 2, rx: -Math.atan2(way[3] ?? 0, way[2]) })].filter(Boolean)
+    const court = (x, z, w, d, lines) => {
+    const p = [part(box(w, SKIRT, d), LOT, { x, y: .1 - SKIRT, z })]
     for (const [lx, lz, lw, ld] of lines) p.push(part(box(lw, .02, ld), LINE, { x: lx, y: .1, z: lz }))
     g.add(mesh(merge(p), MAT.lot, { shadow: false }))
   }
@@ -32,8 +31,8 @@ function kit() {
 }
 
 function ebin() {
-  const { add, b, pane, sign, court, done } = kit(), BLACK = 0x343a43, W = 8.4, H = 4.3, X = 4, Z = -2.9, D = 5.8, F = Z + D / 2
-  court(0, 0, 17, 12, [-7, -5.1, -3.2, -1.3].map(x => [x, 4.6, .1, 2.6]).concat([3.4, 5.1, 6.8, 8.4].map(x => [x, 4.6, .1, 2.6])), [1.2, 3.4, 3.2, .12])
+  const { add, b, pane, sign, court, done } = kit(), BLACK = 0x343a43, W = 8.4, H = 4.3, X = 4, Z = -2.35, D = 5.8, F = Z + D / 2
+  court(0, 0, 18, 12.5, [-3.2, -1.3].map(x => [x, 4.6, .1, 2.6]).concat([3.4, 5.1, 6.8, 8.4].map(x => [x, 4.6, .1, 2.6])))
   // the restaurant: a black box, its panels' joints, a coping, the vents
   b(BLACK, X, -SKIRT, Z, W, SKIRT + H, D)
   b(0x23282f, X, H, Z, W + .16, .16, D + .16)
@@ -73,12 +72,12 @@ function ebin() {
   sign('OLJEBYTE MEDAN DU VÄNTAR', x0 + .2, h + .36, f - .15, 2.6, .44, { w: 512, h: 86, bg: '#ffffff', fg: '#2a6b3c', font: '700 32px Rubik, sans-serif' })
   add(cyl(.18, .18, .5, 10), 0x3f7d4a, { x: -7.2, y: .1, z: f + .35 }); add(cyl(.18, .18, .5, 10), 0x2c4f7c, { x: -6.8, y: .1, z: f + .35 })
   // (a car in for service, and the customers')
-  return done([[x0, f - .2, Math.PI / 2], [-6.05, 4.5, Math.PI / 2], [-2.25, 4.5, -Math.PI / 2], [4.25, 4.5, Math.PI / 2], [7.6, 4.5, Math.PI / 2]])
+  return done([[x0, f - .2, Math.PI / 2], [-2.25, 4.5, -Math.PI / 2], [4.25, 4.5, Math.PI / 2], [7.6, 4.5, Math.PI / 2]])
 }
 
 function gupitupa() {
-  const { add, b, pane, sign, court, done } = kit(), RED = 0x9d3027, DARK = 0x7f241d, ROOF = 0x43494e, D = 4.6, Z = -3, F = Z + D / 2
-  court(0, 0, 16, 15, [-2.6, -.8, 1, 2.8, 4.6, 6.4].map(x => [x, 6, .1, 2.6]))
+  const { add, b, pane, sign, court, done } = kit(), RED = 0x9d3027, DARK = 0x7f241d, ROOF = 0x43494e, D = 4.6, Z = -1.9, F = Z + D / 2
+  court(0, 0, 13.4, 9.6, [-6, -4.2, -2.4, -.6].map(x => [x, 3, .1, 2.8]))
   // a long low house: walls of red boards, a tin roof with its ribs
   const house = (x0, x1, h, rise, front) => {
     const x = (x0 + x1) / 2, w = x1 - x0, d = front - (Z - D / 2), z = front - d / 2, t = Math.atan2(rise, d / 2), l = Math.hypot(d / 2, rise)
@@ -133,7 +132,7 @@ function gupitupa() {
   b(TIN, -1.5, 3.2, Z - .5, .5, .65, .4)
   b(0xe8b21f, -6.12, 1.75, F + .1, .06, .3, .7)
   const taxi = sign('TAXI', -6.16, 1.9, F + .1, .68, .28, { w: 128, h: 52, bg: '#f2c22c', fg: '#1c1a17', font: '800 38px Rubik, sans-serif' }); taxi.rotation.y = -Math.PI / 2
-  return done([[-1.7, 6, Math.PI / 2], [.1, 6, -Math.PI / 2], [5.5, 6, -Math.PI / 2 + .04]])
+  return done([[-5.1, 3, Math.PI / 2], [-1.5, 3, Math.PI / 2]])
 }
 
 export const DINERS = { ebin, gupitupa }
