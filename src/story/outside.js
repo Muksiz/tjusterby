@@ -1,11 +1,11 @@
 // Out on the real map in the story (map.html?story=ute, in a frame of the story's page: outing.js): the main game's world,
 // with what drive.js says goes on there. Loaded by main.js in that mode only.
 import * as THREE from 'three/webgpu'
-import { smoker } from '../assets/people/smoker.js'
+import { workerSmoker } from '../assets/people/smoker.js'
+import { WORKER_MOUTH as MOUTH } from '../assets/people/worker.js'
 import { fox } from '../assets/nature/fox.js'
 import { part, merge, mesh } from '../world/kit.js'
 import { walkerYaw } from '../world/walk.js'
-import { MOUTH } from '../world/balconies.js'
 import { CARS, HOME_SLOTS } from './cars.js'
 import { FILM, FOX, HOLE, SEEN, SMOKERS, START, START_T, createOuting, filmAt, foxAt, homeAt, turnTo } from './drive.js'
 
@@ -24,7 +24,7 @@ export function goOutside(world, params, { reduce = false } = {}) {
   world.host(({ scene, emit, ground, board, renew }) => {
     const group = new THREE.Group(); group.name = 'story'; scene.add(group)
     const men = SMOKERS.map((p, i) => {
-      const g = smoker(i * 2 + 1), y = ground(p.x, p.z)
+      const g = workerSmoker(i), y = ground(p.x, p.z)
       g.position.set(p.x, y, p.z); group.add(g)
       return { p, g, smoke: emit.add({ x: 0, y: 0, z: 0, ...SMOKE, on: false }) }
     })
