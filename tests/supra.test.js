@@ -232,9 +232,7 @@ describe('Supra cockpit & first-person car selector', () => {
     expect(fp.drive('supra', true)).toBe(true)
     fp.frame(.016)
     expect(fp.driven.kind).toBe('supra'); expect(fp.carKind).toBe('supra')
-    // Cockpit view builds Supra interior
-    fp.toggleView()
-    fp.frame(.016)
+    // One gets in to the driver's view, which builds the Supra's interior
     expect(fp.cockpit).toBe(true)
     // Out on foot it idles there; from the other's side one gets into the M5, and the Supra still stands
     fp.toggleCar()

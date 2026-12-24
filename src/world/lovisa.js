@@ -210,7 +210,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
     }
   }
   const deck = bags(60, 9, 71, 2.6)
-  deck.scale.set(1.6, 1, .9); deck.position.set(0, 1.2, 0)
+  deck.scale.set(1.5, 1, .58); deck.position.set(3.4, 2, 0) // (on the hatches)
   deck.visible = false
   boat.add(deck)
   // the data centre on the plant's power (p_karn), and its burnt shell after Albert
@@ -339,6 +339,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
     scene, L, S, SITES, terrain, forest, roads, emit, vehicles, infra, overlay, winter: wint, listen, station: st, loop,
     // what first person walks and drives on here (index.js): what stands in the way, and where the water is deep
     water: (x, z) => water(x, z) && waterY(x, z) - L.height(x, z) > DEEP,
+    level: (x, z) => water(x, z) ? waterY(x, z) : -Infinity,
     solids: () => [...houses, ...meshFootprints([...marks, fortObj, plantObj, ...cranes, boat, dump, dcObj, dcBurnt, st.group], (x, z) => L.height(x, z))],
     groundAt, surface: (x, z) => Math.max(waterY(x, z), L.height(x, z)), pickables,
     setQuality(q) {
@@ -363,6 +364,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
       // what the player owns here, Lovisa's anger, and Albert
       const lv = G.lovisa || {}
       dump.visible = deck.visible = !!lv.sophamn
+      boat.userData.timber.visible = !lv.sophamn
       dcObj.visible = !!lv.karn && !lv.albert; dcBurnt.visible = !!lv.albert
       vehicles.sopbil.set(lv.albert ? 0 : lv.sopbil || 0)
       if (vehicles.all.length > had) snowifyScene(scene)

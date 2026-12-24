@@ -6,6 +6,7 @@ import { planRefinery } from '../src/world/refinery.js'
 import { FENCE, GATE, inFence } from '../src/world/refineryplan.js'
 import { HOLE, SMOKERS, holeAt } from '../src/story/drive.js'
 import { solidGrid, createSurface, createWalker, walkStep, createCar, driveStep, exitSpot, freeSpot, WALKER } from '../src/world/walk.js'
+import { shoreSpot } from '../src/world/sink.js'
 
 const plan = planRefinery({ holes: [HOLE] })
 const envOf = (more = [], shut = plan.shut) => ({
@@ -64,6 +65,11 @@ describe('the map\'s refinery is shut in first person', () => {
     for (const p of round(5, 1.3)) for (const h of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
       const at = exitSpot(createCar(p.x, p.z, 0, -p.a + h), env)
       expect(at).not.toBeNull()
+      expect(inFence(at.x, at.z)).toBe(false)
+    }
+    // (nor swims ashore there from a car that sank by the fence)
+    for (const p of round(12, 4)) {
+      const at = shoreSpot({ x: p.x, z: p.z, sunk: { shore: { x: p.x + Math.cos(p.a) * 8, z: p.z + Math.sin(p.a) * 8 } } }, env)
       expect(inFence(at.x, at.z)).toBe(false)
     }
     const near = freeSpot(env, GATE.x + 20, GATE.z, WALKER.r)

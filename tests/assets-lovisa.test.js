@@ -25,6 +25,15 @@ describe('Lovisa assets', () => {
       expect(b.max.y).toBeGreaterThan(0)
     }
   })
+  test("Valkom's cargo ship: its bow at +x, afloat, its timber a mesh of its own on the hatches, inside the ship's sides", () => {
+    const s = ship(), b = boxOf(s), t = boxOf(s.userData.timber)
+    expect(s.children).toHaveLength(2)
+    expect(b.max.x).toBeGreaterThan(-b.min.x)
+    expect(b.min.y).toBeLessThan(-.9)
+    expect(t.min.x).toBeGreaterThan(b.min.x); expect(t.max.x).toBeLessThan(b.max.x)
+    expect(t.max.z).toBeLessThan(4); expect(-t.min.z).toBeLessThan(4)
+    expect(t.max.y).toBeGreaterThan(3)
+  })
   test("Valkom's harbour crane (Tinkercad): its top slews on the portal about the ring's axis, its boom out along +x; the paint its own colour", () => {
     const c = crane(0x2f6fb3), jib = c.userData.jib
     const b = boxOf(c)

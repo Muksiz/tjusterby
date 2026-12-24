@@ -1,5 +1,5 @@
 // The hockey rink.
-import { features, hand } from '../people/features.js'
+import { features, hand, wearsGlasses } from '../people/features.js'
 import * as THREE from 'three/webgpu'
 import { standardMat } from '../../world/material.js'
 import { part, merge, box, cyl, MAT, mesh } from '../../world/kit.js'
@@ -39,7 +39,7 @@ function rink() {
         ...hand(0x273342, .28, .92, .39 * side, .12, side),
       ]),
       part(new THREE.SphereGeometry(.31, 10, 8), 0xe0b08a, { y: 1.9 }),
-      ...features(0xe0b08a, 1.9, .31, Math.PI / 2),
+      ...features(0xe0b08a, 1.9, .31, Math.PI / 2, false, wearsGlasses(k)),
       part(new THREE.SphereGeometry(.35, 10, 6, 0, 6.3, 0, 1.48), 0xf4f4f2, { y: 1.93 }),
       part(box(.08, .96, .08), 0x333333, { x: .54, y: .44, z: .4, rz: .52 }),
       part(box(.57, .11, .084), 0x333333, { x: 1, y: .01, z: .4 }),
