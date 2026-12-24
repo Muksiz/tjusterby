@@ -1,10 +1,11 @@
-// The player's garden and garage (issues #416, #420, #425): the fence and the gate, the greenhouse, the raised beds, the
-// apple trees, the porch swing, the open garage with its workshop, the lawn's grass and the dog. Built from the home's
+// The player's garden (issues #416, #420, #425): the fence and the gate, the greenhouse, the raised beds, the apple trees,
+// the porch swing, the lawn's grass and the dog, and with them the garage (garage.js). Built from the home's
 // modelling kit (pieces.js); what follows the seasons is kept in meshes of its own.
 import * as THREE from 'three/webgpu'
-import { attribute, cameraPosition, cameraViewMatrix, float, Fn, mix, normalViewGeometry, positionLocal, positionWorld, renderGroup, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4, vertexStage } from 'three/tsl'
+import { atan, attribute, cameraPosition, cameraViewMatrix, exp, float, Fn, mix, normalViewGeometry, positionLocal, positionWorld, renderGroup, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4, vertexStage } from 'three/tsl'
 import { contactShadows, buildShowers, outdoorFinish } from './finish.js'
-import { cut, fern, herb, set } from './greenery.js'
+import { buildGarage } from './garage.js'
+import { blossomAt, cut, fern, herb, set } from './greenery.js'
 import { bevel, cloth, drum, Foliage, join, leaf, orb, piece, pillow, pipe, pot, ring, rod, slab, soft, spread, startPieces, turned, within } from './pieces.js'
 import { createSurfaces } from './surfaces.js'
 import { createHomeDog } from './dog.js'
@@ -16,7 +17,7 @@ import { rng } from '../../world/geo.js'
 
 const HALF = Math.PI / 2, TAU = Math.PI * 2
 const WOOD_DARK = 0x6a4c36, WOOD_WARM = 0xa97a50, WOOD_LIGHT = 0xc79f6c, GREY_WOOD = 0xa08c76
-const CHARCOAL = 0x3a4045, ROOF_BROWN = 0x5d3a2e, PLINTH = 0x8b877f, CONCRETE = 0xbdb9b0, SOIL = 0x4a3426
+const PLINTH = 0x8b877f, SOIL = 0x4a3426
 const LEAF_A = 0x55853f, LEAF_B = 0x6f9f4c, LEAF_DARK = 0x3b6a35
 const RED = 0xcc332a, GOLD = 0xeeb83b, PINK = 0xe07b8e, SAGE = 0x6d8c72, CREAM = 0xefe7d4, TERRA = 0xc66947, POT = 0xc0704a
 const STEEL = 0xb9c1c7, IRON = 0x34383c, ZINC = 0xa9b6b4, BRASS = 0xcfa456
@@ -160,128 +161,6 @@ function buildFence(add, leaves, r) {
   add(slab(.16, .012, .004), 0x12231c, { x: mx, y: 1.3, z: mz + .202 }); add(bevel(.008, .16, .02), RED, { x: mx + .126, y: 1.28, z: mz + .05 }, 'plain'); add(bevel(.008, .04, .07), RED, { x: mx + .126, y: 1.4, z: mz + .075 }, 'plain')
 }
 
-// ---------- the garage ----------
-function buildGarage(add, glow, leaves, blooms, r) {
-  const g = HOME_LAYOUT.garage, w = g.x1 - g.x0, d = g.z1 - g.z0, cx = (g.x0 + g.x1) / 2, cz = (g.z0 + g.z1) / 2, h = g.h, rise = g.rise, t = .24
-  add(slab(w + .2, .2, d + .2), PLINTH, { x: cx, y: -.14, z: cz }, 'stone'); add(slab(w, .07, d + .5), CONCRETE, { x: cx, z: cz + .2 }, 'stone', { rough: .62 })
-  for (const z of [1.2, 3.6]) add(slab(w - .5, .002, .012), 0x77736b, { x: cx, y: .0695, z }) // (sawn joints)
-  // walls: boards on the outside, plywood on studs inside
-  const wall = (x, z, len, ry) => add(slab(len, h, t), CHARCOAL, { x, y: .05, z, ry }, 'plain')
-  wall(cx, g.z0 + t / 2, w, 0); wall(g.x0 + t / 2, cz, d, HALF); wall(g.x1 - t / 2, cz, d, HALF)
-  const boards = (x0, z0, x1, z1, nx, nz) => { const len = Math.hypot(x1 - x0, z1 - z0), n = Math.round(len / .19); for (let i = 0; i < n; i++) { const k = (i + .5) / n; add(bevel(len / n - .006, h, .022), 0x474e53, { x: x0 + (x1 - x0) * k + nx * .011, y: .05, z: z0 + (z1 - z0) * k + nz * .011, ry: nx ? HALF : 0 }, 'wood', { grain: 'y', rough: .7, relief: 1.4 }) } }
-  boards(g.x0, g.z0, g.x1, g.z0, 0, -1); boards(g.x0, g.z0, g.x0, g.z1, -1, 0); boards(g.x1, g.z0, g.x1, g.z1, 1, 0)
-  const ply = 0xd0b088
-  for (let i = 0; i < 4; i++) add(bevel((w - .5) / 4 - .008, h - .1, .02), ply, { x: g.x0 + .25 + (i + .5) * (w - .5) / 4, y: .08, z: g.z0 + t + .01 }, 'wood', { grain: 'y', rough: .8 })
-  for (const s of [0, 1]) for (let i = 0; i < 5; i++) add(bevel(.02, h - .1, (d - .3) / 5 - .008), ply, { x: s ? g.x1 - t - .01 : g.x0 + t + .01, y: .08, z: g.z0 + .27 + (i + .5) * (d - .3) / 5 }, 'wood', { grain: 'y', rough: .8 })
-  add(bevel(w, .36, .28, .012), 0x474e53, { x: cx, y: h - .31, z: g.z1 - .14 }, 'wood'); add(bevel(w + .14, .1, .06), 0xf4efe2, { x: cx, y: h - .33, z: g.z1 + .02 }); for (const x of [g.x0 + .06, g.x1 - .06]) add(bevel(.14, h, .06), 0xf4efe2, { x, y: .05, z: g.z1 + .015 })
-  // the roof: sheet metal with standing seams, gutters along the eaves
-  add(gable(d + .4, w + .65, rise, .15), ROOF_BROWN, { x: cx, y: h, z: cz, ry: HALF }, 'sheet')
-  const half = (w + .65) / 2, slope = Math.atan2(rise, half), run = Math.hypot(half, rise)
-  for (const s of [-1, 1]) {
-    for (let z = g.z0 - .2; z <= g.z1 + .22; z += .43) add(slab(run, .03, .018), 0x6b4536, { x: cx + s * half / 2, y: h + rise / 2 + .15, z, rz: -s * slope }, 'sheet')
-    add(new THREE.CylinderGeometry(.06, .06, d + .5, 14, 1, true, s > 0 ? -HALF : -HALF, Math.PI).rotateZ(Math.PI).rotateX(HALF), 0x3d2b25, { x: cx + s * (half + .04), y: h + .05, z: cz }, 'sheet')
-    add(pipe([[cx + s * (half + .02), h, g.z0 + .1], [cx + s * (w / 2 + .06), h - .3, g.z0 + .1], [cx + s * (w / 2 + .06), .2, g.z0 + .1], [cx + s * (w / 2 + .2), .08, g.z0 + .1]], .036, 26, 10), 0x3d2b25, {}, 'sheet')
-  }
-  add(bevel(.2, .07, d + .5, .02), ROOF_BROWN, { x: cx, y: h + rise + .12, z: cz }, 'sheet')
-  for (let z = g.z0 + 1; z <= g.z1 - .6; z += 1.6) { add(bevel(w - .5, .14, .07), WOOD_LIGHT, { x: cx, y: h - .14, z }, 'wood'); for (const s of [-1, 1]) add(rod([cx + s * 1.3, h - .02, z], [cx + s * .1, h + rise - .25, z], .035, 6), WOOD_LIGHT, {}, 'wood') }
-  add(soft(.16, .05, 1.9, .015), 0xe8e8e4, { x: cx, y: h - .22, z: cz + .3 }); glow.push(piece(new THREE.CapsuleGeometry(.017, 1.72, 4, 10).rotateX(HALF), 0xfff5dc, { x: cx, y: h - .245, z: cz + .3 }))
-
-  // the workbench: planks on trestles, a vice, a drill, jars, a radio, and the tools on their board
-  const bz = g.z0 + .68, top = 1.0
-  for (let i = 0; i < 5; i++) add(bevel(w - 1.1, .05, .152), [WOOD_LIGHT, 0xbb9462, 0xd0a874][i % 3], { x: cx, y: top - .05, z: bz - .31 + i * .155 }, 'rough')
-  add(bevel(w - 1.2, .1, .04), WOOD_WARM, { x: cx, y: top - .16, z: bz + .33 }, 'rough'); add(bevel(w - 1.3, .03, .5), WOOD_WARM, { x: cx, y: .32, z: bz }, 'rough')
-  for (const x of [g.x0 + .75, cx - .9, cx + .9, g.x1 - .75]) for (const s of [-1, 1]) add(bevel(.09, .88, .09), WOOD_WARM, { x, y: .07, z: bz + s * .28 }, 'rough')
-  add(bevel(2.6, .95, .02), 0xb48d5e, { x: cx, y: 1.28, z: g.z0 + .275 }, 'plain', { rough: .8 })
-  for (let i = 0; i < 25; i++) for (let j = 0; j < 9; j++) add(new THREE.CircleGeometry(.006, 5), 0x4a3522, { x: cx - 1.2 + i * .1, y: 1.35 + j * .1, z: g.z0 + .297 })
-  const pz = g.z0 + .31
-  for (let i = 0; i < 7; i++) { const x = cx - 1.15 + i * .115, l = .15 + i * .022; add(bevel(.016, l, .008), STEEL, { x, y: 2.05 - l, z: pz }, 'brushed'); for (const y of [2.05 - l, 2.05]) add(new THREE.TorusGeometry(.017, .007, 6, 12, y > 2 ? 4.6 : TAU).rotateZ(-.7), STEEL, { x, y, z: pz }, 'brushed') }
-  add(rod([cx - .2, 1.62, pz + .01], [cx - .2, 1.94, pz + .01], .013, 8), 0xa06a38, {}, 'wood'); add(bevel(.13, .04, .035), STEEL, { x: cx - .2, y: 1.93, z: pz + .01 }, 'brushed')
-  { const s = new THREE.Shape([[0, 0], [.42, .05], [.42, .08], [0, .15]].map(p => new THREE.Vector2(...p))); add(new THREE.ExtrudeGeometry(s, { depth: .003, bevelEnabled: false }), STEEL, { x: cx + .05, y: 1.86, z: pz }, 'brushed'); add(soft(.1, .16, .025, .01), 0xb0602e, { x: cx + .01, y: 1.85, z: pz + .004 }, 'wood') }
-  for (let i = 0; i < 6; i++) { const x = cx + .62 + i * .09; add(drum(.013, .016, .1, 10), [RED, GOLD, 0x2e648c][i % 3], { x, y: 1.86, z: pz + .01 }, 'plain', { rough: .3 }); add(rod([x, 1.86, pz + .01], [x, 1.7 - i * .012, pz + .01], .004, 6), STEEL, {}, 'brushed') }
-  add(new THREE.TorusGeometry(.12, .014, 8, 26), 0xe2702c, { x: cx + .95, y: 1.5, z: pz + .02 }); add(new THREE.TorusGeometry(.1, .014, 8, 26), 0xe2702c, { x: cx + .95, y: 1.51, z: pz + .045 }); add(bevel(.6, .05, .02), GOLD, { x: cx + .2, y: 1.42, z: pz }, 'plain', { rough: .3 })
-  const box0 = cx - 1.45
-  for (let i = 0; i < 3; i++) add(soft(.6, .1, .3, .012), 0xc22e24, { x: box0, y: top + i * .103, z: bz - .05 }, 'plain', { rough: .25 }); for (let i = 0; i < 3; i++) add(bevel(.3, .014, .02), STEEL, { x: box0, y: top + .045 + i * .103, z: bz + .108 }, 'brushed'); add(pipe([[box0 - .17, top + .31, bz - .05], [box0 - .15, top + .37, bz - .05], [box0 + .15, top + .37, bz - .05], [box0 + .17, top + .31, bz - .05]], .009, 16, 8), STEEL, {}, 'brushed')
-  const vx = cx + 1.5
-  add(drum(.07, .085, .04, 18), 0x3b607a, { x: vx, y: top, z: bz + .15 }, 'plain', { rough: .4 }); add(soft(.1, .12, .24, .015), 0x3b607a, { x: vx, y: top + .03, z: bz + .15 }, 'plain', { rough: .4 }); for (const z of [.2, .28]) add(bevel(.17, .09, .03), 0x3b607a, { x: vx, y: top + .11, z: bz + z }, 'plain', { rough: .4 }); add(rod([vx, top + .09, bz + .28], [vx, top + .09, bz + .42], .012, 10), STEEL, {}, 'brushed'); add(rod([vx - .1, top + .09, bz + .4], [vx + .1, top + .09, bz + .4], .006, 8), STEEL, {}, 'brushed')
-  for (let i = 0; i < 5; i++) { const x = cx + .3 + i * .1; add(drum(.036, .036, .085, 16), [0x9a7b52, 0x8a9094, 0xb5854a][i % 3], { x, y: top, z: bz - .24 }, 'soil', { relief: .4 }); add(drum(.038, .038, .014, 16), 0xb0a48c, { x, y: top + .085, z: bz - .24 }, 'brushed') }
-  add(soft(.3, .17, .1, .02), 0x2e5f66, { x: cx - .55, y: top, z: bz - .2 }, 'plain', { rough: .35 }); add(drum(.055, .055, .008, 24).rotateX(HALF), 0x20262a, { x: cx - .62, y: top + .085, z: bz - .147 }, 'weave'); add(drum(.022, .022, .012, 18).rotateX(HALF), CREAM, { x: cx - .47, y: top + .1, z: bz - .145 }); add(rod([cx - .42, top + .16, bz - .2], [cx - .28, top + .45, bz - .22], .003, 5), STEEL, {}, 'brushed')
-  for (let i = 0; i < 9; i++) add(new THREE.TorusGeometry(.018, .004, 4, 8, 4), 0xd9b27c, { x: vx - .4 + r.range(-.25, .25), y: top + .004, z: bz + r.range(-.05, .3), rx: HALF, rz: r.range(0, 6) }, 'wood')
-
-  // shelves on the left: paint, oil, boxes
-  const sx = g.x0 + .48, sz = cz + .55
-  for (const y of [.12, .62, 1.12, 1.62]) add(bevel(.4, .03, 2.2), WOOD_WARM, { x: sx, y, z: sz }, 'rough'); for (const a of [-1, 1]) for (const b of [-1, 0, 1]) add(bevel(.045, 1.95, .045), WOOD_WARM, { x: sx + a * .18, y: .07, z: sz + b * 1.08 }, 'rough')
-  for (let k = 0; k < 4; k++) for (let z = sz - .95; z < sz + .95;) {
-    const kind = Math.floor(r() * 4), y = .15 + k * .5, c = [0xd9a438, 0x2e648c, 0xc93a2e, 0x4f7d52, 0xe5e1d6, 0x6b5b8a][Math.floor(r() * 6)]
-    if (kind === 0) { add(drum(.085, .085, .19, 22), 0xc9ced1, { x: sx, y, z: z + .09 }, 'brushed'); add(drum(.0865, .0865, .11, 22), c, { x: sx, y: y + .035, z: z + .09 }, 'plain', { rough: .5 }); add(drum(.078, .078, .006, 22), 0xaab0b4, { x: sx, y: y + .188, z: z + .09 }, 'brushed'); z += .2 }
-    if (kind === 1) { add(soft(.2, .24, .11, .02), c, { x: sx, y, z: z + .06 }, 'plain', { rough: .35 }); add(drum(.02, .024, .03, 12), 0x202325, { x: sx + .05, y: y + .235, z: z + .06 }); z += .14 }
-    if (kind === 2) { const s = r.range(.24, .36); add(bevel(.32, .24, s, .003), 0xb98f60, { x: sx, y, z: z + s / 2 }, 'plaster'); add(slab(.322, .001, .05), 0xd9c193, { x: sx, y: y + .2405, z: z + s / 2 }); z += s + .04 }
-    if (kind === 3) { add(turned([[0, 0], [.07, 0], [.085, .15], [.09, .155], [.08, .155], [.066, .01], [0, .01]], 20), ZINC, { x: sx, y, z: z + .1 }, 'brushed', { rough: .45 }); z += .24 }
-  }
-  // winter tyres in a pile, a snow shovel and skis on the wall, a ladder
-  const tx = g.x1 - .72, tz = cz - .35, tread = [[.2, 0], [.27, -.01], [.325, .0], [.35, .03], [.352, .1], [.352, .13], [.35, .2], [.325, .23], [.27, .24], [.2, .23]]
-  for (let k = 0; k < 4; k++) {
-    const x = tx + r.range(-.02, .02), z = tz + r.range(-.02, .02), y = .085 + k * .243
-    add(turned(tread, 36), 0x26282b, { x, y, z }, 'plain', { rough: .85 }); for (let i = 0; i < 44; i++) { const a = i * TAU / 44; add(slab(.012, .17, .024), 0x1d1f21, { x: x + Math.cos(a) * .353, y: y + .03, z: z + Math.sin(a) * .353, ry: -a }) }
-    add(turned([[0, .16], [.05, .165], [.07, .15], [.16, .13], [.19, .19], [.205, .2], [.205, .02]], 30), 0xaeb5ba, { x, y, z }, 'brushed')
-    if (k === 3) for (let i = 0; i < 5; i++) { const a = i * TAU / 5; add(bevel(.12, .02, .04), 0xc3cacf, { x: x + Math.cos(a) * .12, y: y + .15, z: z + Math.sin(a) * .12, ry: -a }, 'brushed') }
-  }
-  const wx = g.x1 - t - .04
-  for (const [z, c] of [[3.9, 0x2e648c], [4.02, 0x2e648c], [4.2, RED], [4.32, RED]]) { add(bevel(.014, 1.75, .055), c, { x: wx, y: .55, z }, 'plain', { rough: .25 }); add(pipe([[wx, 2.29, z], [wx - .01, 2.38, z], [wx - .06, 2.46, z]], .012, 8, 6), c, { sz: 1 }, 'plain', { rough: .25 }) }
-  add(rod([wx, .7, 4.75], [wx, 2.1, 4.75], .016, 10), WOOD_LIGHT, {}, 'wood'); add(cloth(8, 8, (u, v) => [wx - .02 - .09 * Math.sin(u * Math.PI), .25 + v * .46, 4.52 + u * .46], .006), 0x2f7f8f, {}, 'plain', { rough: .5 })
-  // the button that brings the Supra back, on its box by the opening
-  const { recall: b } = HOME_LAYOUT
-  add(soft(.05, .2, .14, .012), GOLD, { x: b.x, y: b.y - .1, z: b.z }, 'plain', { rough: .4 }); add(drum(.036, .036, .018, 24).rotateZ(HALF), STEEL, { x: b.x - .032, y: b.y, z: b.z }, 'brushed'); add(drum(.028, .034, .03, 24).rotateZ(HALF), RED, { x: b.x - .052, y: b.y, z: b.z }, 'plain', { rough: .3 }); add(rod([b.x + .01, b.y + .1, b.z], [b.x + .01, g.h, b.z], .009, 8), STEEL, {}, 'brushed')
-  // the bicycle against the wall
-  bicycle(add, g.x1 - .5, cz + 1.0, .07)
-  mower(add, g.x0 + 1.25, 4.9, .07)
-  // birch logs in the lean-to, end on
-  const fx = g.x0 - .3, fz = cz - .5
-  for (const s of [-1, 1]) { add(bevel(.5, .08, .08), WOOD_DARK, { x: fx, y: .02, z: fz + s * .8 }, 'rough'); for (const a of [-1, 1]) add(bevel(.06, 1.36 + a * -.06, .06), WOOD_DARK, { x: fx + a * .22, z: fz + s * 1.14 }, 'rough') }
-  for (let j = 0; j < 9; j++) for (let i = 0; i < 17; i++) { const q = r.range(.054, .066), z = fz - 1.04 + i * .13 + (j % 2) * .065, y = .16 + j * .114, x = fx + r.range(-.025, .025); if (z > fz + 1.08) continue; add(new THREE.CylinderGeometry(q, q, .42, 9, 1, true).rotateZ(HALF), i * 7 % 5 ? 0xe9e4d8 : 0x8b6c50, { x, y, z }, 'bark'); add(new THREE.CircleGeometry(q, 9).rotateY(-HALF), [0xd8b27c, 0xc99d68, 0xe2c08e][(i + j) % 3], { x: x - .211, y, z }, 'wood') }
-  add(slab(.72, .04, 2.5), ROOF_BROWN, { x: fx - .03, y: 1.33, z: fz, rz: .16 }, 'sheet')
-  // trellises on the garden side, clematis up them
-  for (const side of [-1, 1]) {
-    const x = cx + side * 1.42
-    for (let i = -4; i <= 4; i++) { add(bevel(.032, 1.96, .02), WOOD_WARM, { x: x + i * .203, y: .24, z: g.z0 - .08 }, 'rough'); add(bevel(1.81, .032, .02), WOOD_WARM, { x, y: 1.22 + i * .22, z: g.z0 - .1 }, 'rough') }
-    for (let i = 0; i < 6; i++) add(pipe([0, .3, .6, 1].map(k => [x + (i - 2.5) * .12 + Math.sin(k * 5 + i) * .22, k * 2, g.z0 - .13]), .008, 18, 5), 0x6a5238, {}, 'bark')
-    for (let i = 0; i < 640; i++) {
-      const y = 2.15 * Math.pow(r(), .8), a = r.range(0, TAU), lx = x + Math.sin(y * 4 + side) * .3 + r.range(-.62, .62)
-      leaves.add(lx, y, g.z0 - .15 - r.range(0, .12), Math.cos(a) * .7, r.range(-.8, .1), -.5, r.range(.1, .16), .09, i % 3 ? LEAF_A : LEAF_DARK, r.range(.7, 1.15), Math.cos(a) * .3, .5, -.8)
-      if (i % 20 === 0) blossomAt(blooms, lx, y + .05, g.z0 - .3, .075, i % 40 ? 0x8d6bb8 : 0xb78fd0, r, 6, 0, -1)
-    }
-  }
-}
-// A flower of `n` petals facing (0, up, out): added to blooms
-function blossomAt(blooms, x, y, z, s, color, r, n = 7, up = 1, out = 0) {
-  const spin = r.range(0, 6), l = Math.hypot(up, out)
-  for (let i = 0; i < n; i++) {
-    const a = spin + i * TAU / n, c = Math.cos(a), d = Math.sin(a)
-    blooms.add(x, y, z, c * .96, (d * out / l) * .96 + up / l * .28, (d * up / l) * .96 + out / l * .28, s, s * .62, color, r.range(.9, 1.1), c * .3, .35 + up / l * .7, out / l * .8)
-  }
-  for (let i = 0; i < 3; i++) { const a = i * 2.1; blooms.add(x - Math.cos(a) * s * .12, y + up / l * s * .14, z + out / l * s * .14 - Math.sin(a) * s * .12 * up / l, Math.cos(a), 0, Math.sin(a) * up / l, s * .28, s * .24, GOLD, 1, 0, up / l + .3, out / l) }
-}
-function bicycle(add, x, z, y0) {
-  // side on along z, leaning a little to the wall
-  const R = .33, front = z + .54, back = z - .5, hub = y0 + R + .02, crank = [x, hub - .05, z - .06], seat = [x + .055, hub + .5, z - .2], head = [x + .05, hub + .48, z + .37], teal = 0x2f7a68, tube = { rough: .25 }
-  const bar = (a, b, q, c = teal, surf = 'plain', o = tube) => add(rod(a, b, q, 10), c, {}, surf, o)
-  for (const wz of [front, back]) {
-    add(new THREE.TorusGeometry(R, .017, 10, 44).rotateY(HALF), 0x222427, { x: x + .01, y: hub, z: wz }, 'plain', { rough: .85 }); add(new THREE.TorusGeometry(R - .02, .008, 8, 44).rotateY(HALF), STEEL, { x: x + .01, y: hub, z: wz }, 'brushed'); bar([x - .04, hub, wz], [x + .06, hub, wz], .016, STEEL, 'brushed')
-    for (let i = 0; i < 28; i++) { const a = i * TAU / 28, b = a + (i % 2 ? .5 : -.5); add(rod([x + .01 + (i % 4 < 2 ? .025 : -.025), hub + Math.sin(b) * .018, wz + Math.cos(b) * .018], [x + .01, hub + Math.sin(a) * (R - .02), wz + Math.cos(a) * (R - .02)], .0011, 3), 0xd5dade, {}, 'brushed') }
-    add(pipe([.25, .8, 1.4, 2, 2.6].map(a => [x + .012, hub + Math.sin(a) * (R + .03), wz + Math.cos(a) * (R + .03)]), .012, 20, 6), teal, {}, 'plain', tube)
-  }
-  bar(crank, seat, .014); bar(crank, [head[0], head[1] - .1, head[2] + .02], .016); bar([seat[0], seat[1] - .06, seat[2] + .01], head, .014); for (const s of [-.035, .035]) { bar([x + s, hub, back], crank, .008); bar([x + s, hub, back], [seat[0], seat[1] - .05, seat[2]], .007); bar([x + s, hub, front], [head[0], head[1] - .12, head[2] + .03], .01) }
-  bar([head[0], head[1] - .12, head[2] + .03], [head[0], head[1] + .12, head[2] - .03], .017); bar(seat, [seat[0] + .01, seat[1] + .12, seat[2] - .03], .011, STEEL, 'brushed')
-  add(pillow(.15, .26, .06, 8), 0x5a3826, { x: seat[0] + .01, y: seat[1] + .11, z: seat[2] - .04 }, 'plain', { rough: .5 })
-  const hy = head[1] + .2, hz = head[2] - .05; bar([head[0], head[1] + .1, head[2] - .03], [head[0], hy, hz], .012, STEEL, 'brushed'); add(pipe([[head[0] - .27, hy + .05, hz - .16], [head[0] - .22, hy + .05, hz - .02], [head[0], hy, hz + .03], [head[0] + .12, hy + .05, hz - .02], [head[0] + .16, hy + .05, hz - .16]], .011, 26, 8), STEEL, {}, 'brushed'); for (const s of [-.27, .16]) add(rod([head[0] + s, hy + .05, hz - .16], [head[0] + s, hy + .048, hz - .28], .016, 10), 0x5a3826)
-  add(ring(.09, .006, 30, 6).rotateZ(HALF), STEEL, { x: x - .045, y: crank[1], z: crank[2] }, 'brushed'); bar([x - .06, crank[1], crank[2]], [x - .06, crank[1] - .15, crank[2] + .06], .008, STEEL, 'brushed'); add(soft(.09, .02, .06, .006), 0x222427, { x: x - .1, y: crank[1] - .165, z: crank[2] + .06 }); for (const s of [-1, 1]) bar([x - .045, crank[1] + s * .088, crank[2]], [x - .03, hub + s * .03, back], .0035, 0x55595c, 'brushed')
-  add(turned([[0, 0], [.13, 0], [.17, .2], [.16, .2], [.122, .01], [0, .01]], 22), 0xb58d58, { x: head[0] - .02, y: hy - .16, z: hz + .22, sz: .8 }, 'wicker'); add(new THREE.CylinderGeometry(.03, .035, .06, 14).rotateX(HALF), STEEL, { x: head[0], y: head[1] + .02, z: head[2] + .1 }, 'brushed')
-}
-function mower(add, x, z, y0) {
-  add(soft(.48, .16, .62, .06), 0xc23a28, { x, y: y0 + .09, z }, 'plain', { rough: .25 }); add(drum(.12, .14, .16, 20), 0x2a2d30, { x, y: y0 + .24, z: z + .04 }, 'plain', { rough: .4 }); add(drum(.1, .11, .03, 20), 0xd9dde0, { x, y: y0 + .4, z: z + .04 }, 'brushed'); add(soft(.1, .07, .14, .02), 0x2a2d30, { x: x + .12, y: y0 + .25, z: z + .14 })
-  for (const a of [-1, 1]) for (const b of [-1, 1]) { add(new THREE.TorusGeometry(.075, .027, 10, 26).rotateY(HALF), 0x222427, { x: x + a * .26, y: y0 + .1, z: z + b * .24 }, 'plain', { rough: .85 }); add(drum(.055, .055, .03, 18).rotateZ(HALF), GOLD, { x: x + a * .26 + .015, y: y0 + .1, z: z + b * .24 }) }
-  add(pipe([[x - .2, y0 + .2, z - .26], [x - .2, y0 + .62, z - .72], [x - .18, y0 + .98, z - 1.08], [x, y0 + 1.0, z - 1.1], [x + .18, y0 + .98, z - 1.08], [x + .2, y0 + .62, z - .72], [x + .2, y0 + .2, z - .26]], .013, 60, 8), 0x2a2d30, {}, 'plain', { rough: .35 }); add(pillow(.4, .42, .34, 8, .02), 0x2d3032, { x, y: y0 + .12, z: z - .48, rx: -.5 }, 'weave')
-}
-
 // ---------- the greenhouse ----------
 function buildGreenhouse(add, glass, crops, leaves, fruit, r) {
   const g = HOME_LAYOUT.greenhouse, w = g.x1 - g.x0, d = g.z1 - g.z0, cx = (g.x0 + g.x1) / 2, cz = (g.z0 + g.z1) / 2, H = 1.95, rise = 1.05, base = .24, C = 0x3e5a4c, paint = { rough: .4 }
@@ -381,7 +260,6 @@ function buildPlanting(add, crops, leaves, blooms, fruit, blossom, litter, r) {
   // daisies, campion and lupins under the back fence, down the sides
   for (let i = 0; i < 330; i++) {
     const back = i < 230, x = back ? r.range(-12.3, 12.3) : -12.55 + r.range(0, .5), z = back ? fence.z0 + .35 + r() ** 1.5 * .95 : r.range(-21.5, 8.6), h = r.range(.2, .58), a = r.range(0, TAU), top = [x + Math.cos(a) * .05, h, z + Math.sin(a) * .05]
-    if (x < -10.2 && Math.abs(z + 15.8) < 1) continue
     crops.push(piece(rod([x, 0, z], top, .0035, 4), LEAF_DARK, {}, 'leaf')); for (let k = 0; k < 5; k++) { const b = k * 2.4 + a; leaves.add(x, h * k / 7, z, Math.cos(b) * .7, .7, Math.sin(b) * .7, .17, .022, k % 2 ? LEAF_A : LEAF_B, 1, 0, 1, .2) }
     if (i % 9 === 0) for (let k = 0; k < 30; k++) { const t = k / 30, b = k * 2.4; blooms.add(x, h + t * .28, z, Math.cos(b) * .85, .4, Math.sin(b) * .85, .042 * (1.1 - t * .7), .03, i % 2 ? 0x7b6cc4 : 0xc77bb4, .8 + t * .3, Math.cos(b) * .6, .5, Math.sin(b) * .6) } else blossomAt(blooms, ...top, i % 3 ? .042 : .034, i % 3 ? 0xfffaf0 : PINK, r, i % 3 ? 11 : 5, .9, .35)
   }
@@ -412,8 +290,6 @@ function buildPatio(add, glow, crops, leaves, blooms, plantLeaves, plantParts, r
     for (const t of [.12, .5, .88]) add(new THREE.CylinderGeometry(bulge(t) + .004, bulge(t) + .004, .035, 44, 1, true), IRON, { x: bx, y: t * top, z: bz }, 'sheet')
     add(pipe([[bx, .13, bz - R], [bx, .13, bz - R - .07], [bx, .09, bz - R - .09]], .012, 8, 8), BRASS, {}, 'brushed')
   }
-  // the compost by the fence
-  for (let k = 0; k < 6; k++) for (const s of [-1, 1]) { add(bevel(1.1, .1, .025), GREY_WOOD, { x: -11.9, y: .02 + k * .135, z: -15.8 + s * .53 }, 'rough'); add(bevel(.025, .1, 1.1), GREY_WOOD, { x: -11.9 + s * .53, y: .08 + k * .135, z: -15.8 }, 'rough') } add(new THREE.SphereGeometry(.62, 14, 6, 0, TAU, 0, HALF).scale(.8, .5, .8), 0x5a4330, { x: -11.9, y: .42, z: -15.8 }, 'soil', { relief: 2 })
   // posts and the festoon between them
   for (const x of [-4.5, 4.5]) add(bevel(.08, 2.56, .08, .01), WOOD_DARK, { x, y, z: -8.1 }, 'rough')
   for (const [ax, az, bx, bz] of [[-4.5, -8.1, -9.4, -7.8], [4.5, -8.1, 6.4, -12.6], [-4.5, -8.1, 4.5, -8.1]]) {
@@ -470,13 +346,40 @@ function buildSwing(S) {
   return { root, pivot }
 }
 
+// The water in the rain barrel: dark and clear, the staves going down into it, the sky lying on it where one looks along it.
+// A breath of wind moves it, and rain rings it (time, flow: buildRunoff's)
+function buildBarrelWater(S, time, flow, level) {
+  const { x, z, r: R } = BARREL, wide = R * .93 - .03
+  const p = positionWorld.xz.sub(vec2(x, z)), away = p.length(), q = p.div(away.max(.001))
+  // how the surface leans: three slow swells across it, and the rings going out from where the stream falls
+  const wave = (a, b, k, speed, tall) => vec2(a, b).mul(sin(p.x.mul(a).add(p.y.mul(b)).mul(k).add(time.mul(speed))).mul(tall))
+  const rings = sin(away.mul(95).sub(time.mul(15))).mul(smoothstep(wide, .03, away)).mul(flow).mul(.22)
+  const lean = wave(.8, .6, 21, 1.1, .022).add(wave(-.45, .89, 34, -1.5, .016)).add(wave(.97, -.24, 55, 2.1, .009)).add(q.mul(rings)).toVar()
+  const n = vec3(lean.x.negate(), 1, lean.y.negate()).normalize(), eye = cameraPosition.sub(positionWorld).normalize()
+  const facing = eye.dot(n).clamp(0, 1), mirrored = eye.negate().reflect(n)
+  // what is seen down in it: the line of sight bent, and where it meets the staves they show, greener and darker the deeper
+  const into = eye.negate().refract(n, float(1 / 1.33)), side = into.xz.div(into.xz.length().max(.02)), slope = into.y.abs().div(into.xz.length().max(.02))
+  const along = p.dot(side), reach = along.negate().add(along.mul(along).add(wide * wide).sub(p.dot(p)).max(0).sqrt()), deep = reach.mul(slope), hit = p.add(side.mul(reach))
+  const staves = smoothstep(.06, .2, sin(atan(hit.y, hit.x).mul(22)).abs()).mul(.45).add(.55)
+  const below = mix(vec3(.006, .012, .01), mix(vec3(.05, .055, .03), vec3(.2, .135, .075), exp(deep.mul(-5))).mul(staves), exp(deep.mul(-7.5)))
+  // the sky, with the dark of the trees and the eaves round its edge
+  const { skyAbove } = S.uniforms, sky = mix(vec3(.05, .075, .05), mix(vec3(.62, .75, .92), vec3(.3, .5, .85), mirrored.y), smoothstep(.2, .42, mirrored.y.add(sin(mirrored.x.mul(9)).mul(.05)))).mul(skyAbove)
+  const fresnel = facing.oneMinus().pow(4).mul(.85).add(.055)
+  const mat = S.light(S.plain({ roughness: .06 }), true)
+  mat.colorNode = vec4(below.mul(fresnel.oneMinus()), 1)
+  mat.normalNode = n.transformDirection(cameraViewMatrix)
+  mat.emissiveNode = sky.mul(fresnel).mul(.8)
+  const water = new THREE.Mesh(new THREE.CircleGeometry(wide, 40).rotateX(-HALF).translate(x, level, z), mat)
+  water.name = 'barrel-water'
+  water.receiveShadow = true
+  return water
+}
+
 // Rain off the roof: the stream from the gutter's spout down into the barrel, and the rings and splashes it makes there
-function buildRunoff(reduce) {
+function buildRunoff(S, reduce) {
   const { x, z, top } = BARREL, group = new THREE.Group(), from = .72, level = top - .07
   const time = uniform(0).setGroup(renderGroup), flow = uniform(0).setGroup(renderGroup), dim = uniform(1).setGroup(renderGroup)
-  const pool = new THREE.MeshBasicNodeMaterial(), p = uv().sub(.5), away = p.length(), ringed = sin(away.mul(70).sub(time.mul(13))).mul(smoothstep(.5, .05, away)).mul(flow)
-  pool.colorNode = vec4(mix(vec3(.1, .15, .17), vec3(.62, .72, .78), ringed.mul(.4).add(.16).add(smoothstep(.12, .02, away).mul(flow).mul(.45))).mul(dim), 1)
-  const water = new THREE.Mesh(new THREE.CircleGeometry(.34, 32).rotateX(-HALF).translate(x, level, z), pool)
+  const water = buildBarrelWater(S, time, flow, level)
   // (falling in an arc off the end of the spout, thinner as it falls, bright streaks running down it)
   const at = t => [x + .005 * Math.sin(t * 9), from - (from - level) * t * t, z + .13 - .14 * t]
   const fall = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }), run = uv()
@@ -485,7 +388,6 @@ function buildRunoff(reduce) {
   fall.opacityNode = streak.mul(.4).add(.35).mul(flow)
   const stream = new THREE.Mesh(pipe(Array.from({ length: 8 }, (_, i) => at(i / 7)), .017, 20, 8), fall)
   stream.name = 'barrel-stream'
-  water.name = 'barrel-water'
   group.add(water, stream)
   return {
     group,
@@ -570,7 +472,7 @@ function buildGardenButterflies() {
 // Build the garden, the garage and the dog. low: fewer tufts of grass
 export function buildHomeBackyard(S = createSurfaces({ size: 16 }), winterK = 0, reduce = false, low = false) {
   startPieces(9000)
-  const { beds, trees, backDeck, garage } = HOME_LAYOUT, r = rng(912508)
+  const { beds, trees, backDeck, garage, mower } = HOME_LAYOUT, r = rng(912508)
   const parts = [], glass = [], glow = [], crops = [], fruit = [], potted = []
   const leaves = new Foliage(), blooms = new Foliage(), blossom = new Foliage(), litter = new Foliage()
   const add = (geo, color, xf, surf, opts) => { parts.push(piece(geo, color, xf, surf, opts)) }
@@ -584,7 +486,7 @@ export function buildHomeBackyard(S = createSurfaces({ size: 16 }), winterK = 0,
     add(new THREE.ExtrudeGeometry(s, { depth: .035, bevelSize: .015, bevelThickness: .012, bevelSegments: 1 }).rotateX(-HALF), [0x8f9292, 0x9a968d, 0x83898c][i % 3], { x, y: -.005, z }, 'stone')
   }
   buildFence(add, leaves, r)
-  buildGarage(add, glow, leaves, blooms, r)
+  buildGarage(add, glass, leaves, blooms, r)
   buildGreenhouse(add, glass, crops, leaves, fruit, r)
   buildPlanting(add, crops, leaves, blooms, fruit, blossom, litter, r)
   buildPatio(add, glow, crops, leaves, blooms, potted, parts, r)
@@ -598,7 +500,7 @@ export function buildHomeBackyard(S = createSurfaces({ size: 16 }), winterK = 0,
   group.add(lawn.ground, lawn.blade, contactShadows([
     ...beds.map(b => [b.x, .012, b.z, b.w * .72, b.d * .95, .5]), ...trees.map(t => [t.x, .012, t.z, 1.1, 1.1, .5]),
     [0, .012, -7.7, 6, 1.6, .5], [6.4, .012, -12.8, 2.2, 1.4, .3], [-3.1, backDeck.y + .006, -7.05, 1.3, .75, .35],
-    [garage.x1 - .72, .074, 2.05, .62, .62, .6], [garage.x0 + 1.25, .074, 4.9, .5, .6, .5],
+    [garage.x1 - .72, .074, 2.05, .62, .62, .6], [mower.x, .074, mower.z + .38, .42, .52, .55],
   ]))
   group.add(new THREE.Mesh(join(glass), S.mat({ outside: true, relief: false, transparent: true, opacity: .16, depthWrite: false, side: THREE.DoubleSide })))
   const glowMat = S.glow(0xffc86a)
@@ -624,7 +526,7 @@ export function buildHomeBackyard(S = createSurfaces({ size: 16 }), winterK = 0,
   const fallen = put(litter.geometry(), leafMat(false, true), 'yard-litter', few), ripe = put(join(fruit), mainMat, 'yard-fruit', { cell: 5, cast: false, far: 10 })
 
   const small = [vegetables, flowers, spring, fallen, ripe]
-  const swing = buildSwing(S), dog = createHomeDog(S, low), spa = buildSpaWater(S, reduce), runoff = buildRunoff(reduce), flagpole = buildVimpelFlagpole(S, HOME_LAYOUT.flagpole.x, HOME_LAYOUT.flagpole.z, HOME_LAYOUT.flagpole.h), butterflies = buildGardenButterflies()
+  const swing = buildSwing(S), dog = createHomeDog(S, low), spa = buildSpaWater(S, reduce), runoff = buildRunoff(S, reduce), flagpole = buildVimpelFlagpole(S, HOME_LAYOUT.flagpole.x, HOME_LAYOUT.flagpole.z, HOME_LAYOUT.flagpole.h), butterflies = buildGardenButterflies()
   group.add(swing.root, dog.root, flagpole.root, butterflies.group, spa.group, runoff.group)
   const finish = outdoorFinish(mainMat), showers = reduce ? null : buildShowers()
   if (showers) group.add(showers.mesh)

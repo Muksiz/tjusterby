@@ -41,9 +41,9 @@ export const PLAYER_HOME = {
   door: { u: per(DOOR.x0 + DOOR.x1) / 2, v: per(H.house.z1) },
   gate: { u: per(FENCE.gateX0 + FENCE.gateX1) / 2, v: per(FENCE.z1) },
   // The gravel in front of the open garage, where the dirt road from Tjusterbyvägen ends
-  drive: { u0: per(FENCE.driveX0) - .2, u1: per(FENCE.x1), v0: per(H.garage.z1) - .3, v1: per(H.m5.z + H.m5.d / 2) + .4 },
-  // Where the BMW stands on it
-  m5: spot(H.m5),
+  drive: { u0: per(FENCE.driveX0) - .2, u1: per(FENCE.x1), v0: per(H.garage.z1) - .3, v1: per(FENCE.z1 + 2.29) + .4 },
+  // Where the car stands on it
+  car: spot(H.supra),
   // Overall levelled & cleared plot in local (u, v)
   plot: { u0: per(FENCE.x0) - 1.2, u1: per(FENCE.x1) + 1.2, v0: per(FENCE.z0) - 1.2, v1: per(FENCE.z1) + 2.2 },
 }

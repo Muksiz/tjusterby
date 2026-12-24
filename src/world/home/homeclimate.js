@@ -31,6 +31,12 @@ export function homeClimate(out, { sun = noon, night = 0, twilight = 0, winterK 
   return out
 }
 
+// The garage roof's slopes: E, half its width with the eaves; a, how steep; L, from the eave to the ridge; and its ends
+export function garageSlope({ x0, x1, z0, z1, rise } = HOME_LAYOUT.garage) {
+  const E = (x1 - x0) / 2 + .475
+  return { E, a: Math.atan2(rise, E), L: Math.hypot(E, rise), z0: z0 - .35, z1: z1 + .35 }
+}
+
 // The lowest point of each precipitation column. Keep the sky above the glass visible.
 export function shelterHeight(x, z) {
   const { house, garage, swing } = HOME_LAYOUT

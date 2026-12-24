@@ -47,10 +47,10 @@ const EXIT = '← Gå ut till Tjusterby'
 
 // Build the complete player house & fenced backyard scene (called lazily behind the loading screen). The place's
 // contract (fpplaces.js): { scene, fov, update, interact, standUp, sitting, hear, setQuality, setBudget, state, dispose }.
-// art: what hangs on the walls (homeart.js; setArt changes it), onCatalog(): its catalogue is to be opened; cars: { m5, supra }: which stand at home; onDrive(kind): got into that one; onRecall(kind): the button in the garage, true if the car was away and now is home;
+// art: what hangs on the walls (homeart.js; setArt changes it), onCatalog(): its catalogue is to be opened; cars: { supra }: whether it stands at home; onDrive(kind): got into it; onRecall(kind): the button in the garage, true if the car was away and now is home;
 // computer (story/main.js): { draw(ctx, w, h): the picture on its screen, onOpen(rect): sat down at it, rect
 // where its screen is in the view, 0..1: { x, y, w, h } }; bag: { onTake() }, or none. wardrobe: { robe: Näste's hangs in it, onOpen() }; wake: one wakes up in bed; start: 'hammock': one lies in it. onState: the HUD's { sitting, prompt, promptId, hint, exit }; onSound(name): a sound effect (main.js sfx)
-export async function buildHomeWorld({ el, keys, lock = null, renderer = null, skyMaps = null, surroundings = null, quality = 'high', reduce = false, winter = false, art: chosen = null, computer = { draw() {}, onOpen() {} }, bag = null, wardrobe: clothes = {}, cars = { m5: true, supra: true }, wake = false, start = null, progress = () => {}, onExit, onDrive, onRecall, onCatalog, onState, onSound }) {
+export async function buildHomeWorld({ el, keys, lock = null, renderer = null, skyMaps = null, surroundings = null, quality = 'high', reduce = false, winter = false, art: chosen = null, computer = { draw() {}, onOpen() {} }, bag = null, wardrobe: clothes = {}, cars = { supra: true }, wake = false, start = null, progress = () => {}, onExit, onDrive, onRecall, onCatalog, onState, onSound }) {
   progress('Bygger huset och takfönstren…')
   await new Promise(r => requestAnimationFrame(r))
 
@@ -454,7 +454,8 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
     skyAbove.value.copy(hemi.color).lerp(WHITE, .45 * (1 - night)).multiplyScalar(.16 + 1.9 * fill + storm)
     skyBelow.value.copy(hemi.groundColor).lerp(ground, .62 * (1 - night)).lerp(frost, winter * .5 * (1 - night)).multiplyScalar(.1 + 1.7 * fill + 1.1 * direct + storm)
     lampLight.value.setRGB(1, .74, .46).multiplyScalar(.6 + lamps * 2.1)
-    const flicker = reduce ? 1 : 1 + Math.sin(clock * 10.5) * .1 + Math.sin(clock * 17.3) * .06 + Math.sin(clock * 3.1) * .05
+    // (slow waves, seconds long: a glow that breathes. In the sauna it is all the light there is)
+    const flicker = reduce ? 1 : 1 + Math.sin(clock * .9) * .05 + Math.sin(clock * 1.7 + 1) * .03
     fireLight.value.setRGB(1, .52, .2).multiplyScalar((.9 + lamps * 1.1) * flicker)
     hearth.value = winter > .5 ? 1 : 0
     // (the pictures were taken in one light: they fade as it does until the next are taken)

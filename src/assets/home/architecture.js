@@ -8,6 +8,7 @@ import { outdoorFinish, rainGlass } from './finish.js'
 import { createSurfaces } from './surfaces.js'
 import { bevel, drum, frame, join, orb, piece, pipe, ring, rod, ROOF_SLOPE, ROOF_THICK, roofUnder, slab, soft, spread, startPieces, underRoof } from './pieces.js'
 import { BARREL, HOME_LAYOUT } from '../../world/home/homeplan.js'
+import { garageSlope } from '../../world/home/homeclimate.js'
 
 const CHARCOAL = 0x51575b, CHARCOAL_TRIM = 0x34393c
 const ROOF_BROWN = 0x6a4335
@@ -358,10 +359,9 @@ export function buildHomeArchitecture(S = createSurfaces({ size: 16 })) {
     }
     for (let i = 1; i < n; i++) rooms.push(piece(bevel(stair.x1 - stair.x0 - .03, .034, .2, .007), PINE, { x: xm, y: floorY + rise * i / n - .034, z: stair.z0 + run * i / n + .02 }, 'wood', { rough: .5, grain: 'x' }))
   }
-  // up there: a trunk and a few books (the beanbags are interior.js's)
+  // up there: a trunk (the beanbags are interior.js's)
   rooms.push(piece(soft(.8, .36, .42, .03), 0x5b7a72, { x: -2.35, y: rail, z: l0 + 1.1, ry: HALF_TURN }, 'wood'), piece(bevel(.84, .03, .46), 0x8a6a45, { x: -2.35, y: rail + .35, z: l0 + 1.1, ry: HALF_TURN }, 'wood'))
   for (const s of [-.27, .27]) rooms.push(piece(bevel(.44, .37, .04), 0x3d3028, { x: -2.35, y: rail, z: l0 + 1.1 + s }, 'plain'))
-  for (let i = 0; i < 9; i++) rooms.push(piece(bevel(.035 + (i % 3) * .01, .2 + (i * 7 % 5) * .018, .15, .003), [0x8c3a2b, 0x3b5c4d, 0xd4a445, 0x435772, 0xc77d50][i % 5], { x: 2.0 + i * .05, y: rail, z: l0 + 1.9, rz: i === 8 ? .22 : 0 }, 'weave'))
   // a string of small lamps looped along the rail
   for (const p of [-2.05, -1.367, -.735, .86, 1.46]) {
     const pts = [0, 1, 2, 3, 4].map(k => [p + k * (p > 0 ? .148 : .171), rail + .8 - Math.sin(k / 4 * Math.PI) * .13, l0 - .012])
@@ -471,7 +471,7 @@ export function buildHomeArchitecture(S = createSurfaces({ size: 16 })) {
   }
 
   // Sunlight made visible: soft shafts through the skylights, and dust in them
-  const beams = buildSunbeams(SKYLIGHTS.left, SKYLIGHTS.right)
+  const beams = buildSunbeams({ ridgeY, slope: ROOF_SLOPE, eave: x1 + OVER_X, floorY, x1, z1 }, SKYLIGHTS.left, SKYLIGHTS.right)
   const beamMat = new THREE.MeshBasicNodeMaterial({
     color: 0xfff0c4, vertexColors: true, transparent: true, opacity: .075, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
   })
@@ -480,7 +480,13 @@ export function buildHomeArchitecture(S = createSurfaces({ size: 16 })) {
   beamMat.forceSinglePass = true
   const sunbeams = new THREE.Mesh(beams.geometry, beamMat)
   sunbeams.frustumCulled = false
-  group.add(sunbeams)
+  // (and through the garage's)
+  const { garage } = HOME_LAYOUT, gz = (garage.z0 + garage.z1) / 2, { E } = garageSlope(), { window: win } = garage
+  const garageBeams = buildSunbeams({ ridgeY: garage.h + garage.rise, slope: garage.rise / E, eave: E, floorY: .07, x1: (garage.x1 - garage.x0) / 2 - .24, z1: garage.z1 - gz }, [{ ...win, z0: win.z0 - gz, z1: win.z1 - gz }], [])
+  const garageShafts = new THREE.Mesh(garageBeams.geometry, beamMat)
+  garageShafts.position.set((garage.x0 + garage.x1) / 2, 0, gz)
+  garageShafts.frustumCulled = false
+  group.add(sunbeams, garageShafts)
 
   // 12. Floating golden sunlight dust motes lazily drifting inside the skylight sunbeams!
   const moteCount = 64
@@ -508,8 +514,8 @@ export function buildHomeArchitecture(S = createSurfaces({ size: 16 })) {
     finish(climate)
     const sunStrength = climate.direct * Math.min(1, Math.max(0, (climate.y - .16) * 3))
     beamMat.opacity = .034 * sunStrength
-    sunbeams.visible = beamMat.opacity > .002
-    if (sunbeams.visible) beams.project(climate)
+    sunbeams.visible = garageShafts.visible = beamMat.opacity > .002
+    if (sunbeams.visible) { beams.project(climate); garageBeams.project(climate) }
     beads.update(climate)
 
     motes.visible = !reduce && sunStrength > 0.2
@@ -551,14 +557,14 @@ function buildBlinds(group, mat) {
 }
 
 // Fade a set of translucent slices along the same rays that cast the window shadows.
-// Clip at the opposite roof plane and gables so the shafts never extend into the garden.
-function buildSunbeams(left, right) {
-  const { x1, z1, kneeY, ridgeY, floorY } = HOME_LAYOUT.house
-  const slope = (ridgeY - kneeY) / x1
+// room: what they fall in, x and z from its middle: { ridgeY, slope, eave (where the slopes begin), floorY, x1, z1 (its
+// walls) }; left, right: the windows in its slopes ({ t0, t1, z0, z1 }: SKYLIGHTS).
+// Clip at the opposite roof plane, walls and gables so the shafts never extend into the garden.
+function buildSunbeams({ ridgeY, slope, eave, floorY, x1, z1 }, left, right) {
   const origins = [], coords = []
   for (const side of [-1, 1]) for (const h of side < 0 ? left : right) {
     for (let i = 1; i <= 6; i++) {
-      const x = side * (x1 + .48) * (1 - h.t0 - (h.t1 - h.t0) * i / 7)
+      const x = side * eave * (1 - h.t0 - (h.t1 - h.t0) * i / 7)
       const y = ridgeY - Math.abs(x) * slope
       for (const corner of [0, 1, 2, 0, 2, 3]) {
         origins.push(x, y, corner === 0 || corner === 3 ? h.z0 + .09 : h.z1 - .09)
@@ -582,6 +588,7 @@ function buildSunbeams(left, right) {
       const a = origins[3 * i], b = origins[3 * i + 1], d = origins[3 * i + 2]
       const incidence = y + Math.sign(a) * slope * x
       const k = end ? Math.min((b - floorY) / y, (z1 + d * Math.sign(z)) / Math.abs(z),
+        (x1 + a * Math.sign(x)) / Math.max(.001, Math.abs(x)),
         (ridgeY - b + a * Math.sign(x) * slope) / Math.max(.001, Math.abs(x) * slope - y), 8) : 0
       pos.setXYZ(i, a - x * k, b - y * k, d - z * k)
       const light = end ? 0 : Math.min(1, Math.max(0, incidence - .18))
