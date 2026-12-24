@@ -339,6 +339,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
     scene, L, S, SITES, terrain, forest, roads, emit, vehicles, infra, overlay, winter: wint, listen, station: st, loop,
     // what first person walks and drives on here (index.js): what stands in the way, and where the water is deep
     water: (x, z) => water(x, z) && waterY(x, z) - L.height(x, z) > DEEP,
+    level: (x, z) => water(x, z) ? waterY(x, z) : -Infinity,
     solids: () => [...houses, ...meshFootprints([...marks, fortObj, plantObj, ...cranes, boat, dump, dcObj, dcBurnt, st.group], (x, z) => L.height(x, z))],
     groundAt, surface: (x, z) => Math.max(waterY(x, z), L.height(x, z)), pickables,
     setQuality(q) {
