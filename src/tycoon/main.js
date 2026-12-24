@@ -774,6 +774,7 @@ async function boot() {
       onRecover: recoverUI,
       onDrive: (car, cockpit, distance) => engine.update(car, cockpit || (cabinAudio && !distance), distance),
       onImpact: imp => sfx(imp.fatal ? 'carCrash' : 'carBump', imp.severity),
+      onSplash: k => sfx('carSplash', k),
       // the raggare's meetup at Kungsporten (vehicles.js): only the news
       onMeet: place => { const N = MEET_NEWS[place] ?? MEET_NEWS.kungsporten; news(N[Math.floor(Math.random() * N.length)]) },
       // Ville's taxi overtook blind and a car coming the other way ended in the ditch (vehicles.js): the toll, and the paper

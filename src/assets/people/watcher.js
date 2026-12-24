@@ -30,7 +30,7 @@ export function watcher() {
   const head = new THREE.Group(); head.position.y = 2.05; torso.add(head)
   head.add(flat([
     part(S(.48), SKIN), part(new THREE.SphereGeometry(.5, 10, 6, 0, Math.PI * 2, 0, 1.35), HAIR, { y: .04 }),
-    ...features(SKIN, 0, .48, 0, true),
+    ...features(SKIN, 0, .48, 0, true, true),
   ]))
   // the arms: shoulder, upper arm, elbow, forearm and a cupped hand
   const arm = x => {

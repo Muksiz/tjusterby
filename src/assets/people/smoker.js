@@ -1,11 +1,20 @@
-// Someone having a smoke: a person with a cigarette at their mouth, its end glowing.
+// Someone having a smoke, a cigarette at their mouth, its end glowing: smoker is one of the townspeople (person.js, out
+// on the balconies), workerSmoker one of Näste's in workwear (worker.js, by the hole in the refinery's fence).
 import * as THREE from 'three/webgpu'
 import { part, box, mesh, merge } from '../../world/kit.js'
+import { HAIR } from './features.js'
 import { person, skin, shirts, HUMAN_H } from './person.js'
+import { workerParts, WORKER_MOUTH } from './worker.js'
 import { MOUTH } from '../../world/balconies.js'
 
 const s = HUMAN_H / 3.65
 let ember = null
+// the glowing end (unlit: it shows in the dark)
+function glow(x, y, z, size) {
+  const tip = new THREE.Mesh(box(size, size, size), ember ??= new THREE.MeshBasicMaterial({ color: 0xff7a2a }))
+  tip.position.set(x, y, z)
+  return tip
+}
 
 export function smoker(i) {
   const g = person(i, false)
@@ -21,10 +30,22 @@ export function smoker(i) {
     part(forearm, shirts[i % shirts.length], {}),
     part(box(.05, .022, .022), 0xf4f2ec, { x: .03, y: MOUTH.y, z: MOUTH.z - .03, ry: Math.PI / 2.4 }),
   ])))
-  // (unlit: it shows in the dark)
-  ember ??= new THREE.MeshBasicMaterial({ color: 0xff7a2a })
-  const tip = new THREE.Mesh(box(.035, .035, .035), ember)
-  tip.position.set(.035, MOUTH.y, MOUTH.z)
-  g.add(tip)
+  g.add(glow(.035, MOUTH.y, MOUTH.z, .035))
+  return g
+}
+
+// three who are easy to tell apart: a beard under a yellow hard hat; bareheaded, fair; glasses and grey hair under a white one
+const CREW = [
+  { hat: 0xf2c61f, glasses: false, hair: HAIR[2], beard: HAIR[2] },
+  { hat: false, glasses: false, hair: HAIR[1] },
+  { hat: 0xf4f4f0, glasses: true, hair: HAIR[4] },
+]
+export function workerSmoker(i) {
+  const g = new THREE.Group(), { y, z } = WORKER_MOUTH
+  g.name = 'worker-smoker'
+  g.add(mesh(merge([
+    ...workerParts(i, 'smoke', CREW[i % CREW.length]),
+    part(new THREE.CylinderGeometry(.009, .009, .07, 6).rotateX(Math.PI / 2), 0xf4f2ec, { x: .012, y, z: z - .035 }),
+  ])), glow(.012, y - .009, z, .018))
   return g
 }

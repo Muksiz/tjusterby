@@ -1088,6 +1088,7 @@ export async function createWorld(container, hooks, opts = {}) {
     scene, emit,
     ground: drawnY,
     water: (x, z) => (water(x, z) && waterY(x, z) - drawnY(x, z) > DEEP) || !!(flood?.on && flood.wet(x, z)),
+    level: (x, z) => water(x, z) ? waterY(x, z) : flood?.on && flood.wet(x, z) ? 0 : -Infinity,
     roads: () => L.roads,
     segments: () => L.net.N.segs,
     roadSnow: () => winter.on ? winter.roadSnow : null,
@@ -1106,7 +1107,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const fpBoard = () => where !== 'lovisa' ? fpMain : fpLovisa ??= {
     scene: lv.scene, emit: lv.emit,
     ground: (x, z) => lv.L.height(x, z),
-    water: lv.water,
+    water: lv.water, level: lv.level,
     roads: () => lv.L.roads,
     segments: () => lv.L.net.N.segs,
     roadSnow: () => null,
@@ -1133,6 +1134,7 @@ export async function createWorld(container, hooks, opts = {}) {
     get emit() { return fpBoard().emit },
     ground: (x, z) => { const t = tripDrive?.trip; return t && tripDrive.between(x, z) ? t.plan.ground(x - t.off[0], z - t.off[1]) : fpBoard().ground(x, z) },
     get water() { return fpBoard().water },
+    get level() { return fpBoard().level },
     roads: () => fpBoard().roads(),
     segments: () => fpBoard().segments(),
     solids: () => fpBoard().solids(),
@@ -1255,7 +1257,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // (developer mode: B shows or hides the collision boxes, but not while typing in a field)
   let dev = false
   addEventListener('keydown', e => { if (dev && (e.key === 'b' || e.key === 'B') && !e.ctrlKey && !e.metaKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '')) vehicles.showBoxes() })
-  const NO_CARS = []
+  const NO_CARS = [], MURK = new THREE.Color(0x1d5560)
   const NO_CLICK = new Set(['refinery', 'swim', 'borgaSt', 'lovisaSt'])
   function updateHover() {
     if (!mouse) return
@@ -1434,6 +1436,12 @@ export async function createWorld(container, hooks, opts = {}) {
     waterSky.value.copy(scene.background).lerp(hemi.color, .5).multiplyScalar(hemi.intensity * .9)
     // (the northern lights shine in it too)
     waterSky.value.lerp(auroraWater, rare.aurora * night * (1 - weather.cloud) * .65)
+    // (first person's eyes under the water, behind a car that sank: only the murk there, and no sky)
+    if (!held && fp.under) {
+      scene.background.copy(MURK).multiplyScalar(1 - .85 * lights.night); scene.fog.color.copy(scene.background)
+      scene.fog.near = 1; scene.fog.far = 24
+      sky.dome.visible = false
+    }
     if (!reduce) { waterTime.value = clock; waterLook.update(clock) }
     night = lights.night
     streaks.update(night, winterK, reduce ? 0 : clock)

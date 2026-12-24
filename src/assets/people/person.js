@@ -1,6 +1,6 @@
 // A person, with a protest sign or without, in one of a few skin tones and shirts.
 // Every human in the game is sized to HUMAN_H: 1.8 m at HUMAN_SCALE, .8 of a metre a board unit (1.44 board units; the cars are drawn at CAR_SIZE, .9).
-import { features, hand } from './features.js'
+import { features, hand, wearsGlasses, HAIR } from './features.js'
 import * as THREE from 'three/webgpu'
 import { standardMat } from '../../world/material.js'
 import { part, merge, box, cyl, mesh, signTexture, twoSided } from '../../world/kit.js'
@@ -26,9 +26,9 @@ function person(i, sign = true) {
       ...hand(skin[i % 3], side * .69, 1.48, 0, .155, side),
     ]),
     part(cyl(.55, .5, 1.6, 8), shirts[i % shirts.length], { y: 1.1 }),
-    ...features(skin[i % 3], 3.1, .48),
+    ...features(skin[i % 3], 3.1, .48, 0, false, wearsGlasses(i)),
     part(new THREE.SphereGeometry(.48, 10, 8), skin[i % 3], { y: 3.1 }),
-    part(new THREE.SphereGeometry(.5, 10, 6, 0, 6.3, 0, 1.4), i % 2 ? 0x6b4a2a : 0xc41e2a, { y: 3.15 }),
+    part(new THREE.SphereGeometry(.5, 10, 6, 0, 6.3, 0, 1.4), i % 2 ? HAIR[(i >> 1) % HAIR.length] : 0xc41e2a, { y: 3.15 }),
     ...(i % 2 ? [] : [part(box(.74, .044, .49), 0xc41e2a, { y: 3.29, z: .43, rx: .09 })]),
   ]).scale(s, s, s))
   g.add(body)
