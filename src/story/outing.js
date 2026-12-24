@@ -24,7 +24,8 @@ export function openOuting({ box, S, at, dev, progress, tell }) {
       escUp() { el.contentWindow?.postMessage({ story: 'escup' }, location.origin) },
       // the map seen from above, and back into first person from there
       above() { el.contentWindow?.postMessage({ story: 'above' }, location.origin) },
-      roads() { el.contentWindow?.postMessage({ story: 'roads' }, location.origin) },
+      // one of developer mode's tools (devtools.js MAP_TOOLS, TRAFFIC_TOOLS)
+      tool(id) { el.contentWindow?.postMessage({ story: 'tool', id }, location.origin) },
       back() { el.contentWindow?.postMessage({ story: 'back' }, location.origin) },
       focus() { el.focus(); el.contentWindow?.focus() },
       interact() {}, state: () => ({}),

@@ -257,6 +257,7 @@ body:has(#pause[open])>:is(.hud,.fps){visibility:hidden}
 .tiles button{padding:10px 14px;text-align:left;font-size:15px;color:var(--text);background:color-mix(in srgb,var(--wash) 8%,transparent);border-radius:2px}
 .tiles button:hover{background:color-mix(in srgb,var(--fps) 32%,var(--base))}
 .tiles button:disabled{opacity:.45;background:none;cursor:default}
+#traffic{margin-top:14px}
 #toolError{margin-top:10px;font-size:14px;color:var(--warn)}
 #toolError:empty{display:none}
 .reset button{padding:9px 14px;background:color-mix(in srgb,var(--wash) 8%,transparent);border-radius:2px;font-size:15px}

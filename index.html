@@ -39,25 +39,6 @@
       <p class="warn" id="warn" hidden></p>
     </section>
 
-    <section class="sec dbgonly" id="toolsec" aria-label="Felsökningsverktyg">
-      <h2>Felsökningsverktyg</h2>
-      <div class="dbgtools" id="dbgtools">
-        <p class="dbgsel" id="dbgsel" role="status">Ingen korsning vald</p>
-        <div class="dbgtgrid">
-          <button type="button" data-sum="lastbil">+10 tankbilar</button>
-          <button type="button" data-sum="buss">+10 bussar</button>
-          <button type="button" data-sum="dumper">+10 dumprar</button>
-          <button type="button" data-sum="bil">+20 bilar</button>
-          <button type="button" id="dbgq">Köer in i korsningen</button>
-          <button type="button" id="dbgff">Spola fram 30 s</button>
-          <button type="button" id="dbgunsum">Ta bort tillkallade</button>
-          <button type="button" id="dbgjed">Korsningsverktyg</button>
-          <button type="button" id="dbgjpage">Korsningar (egen sida)</button>
-          <button type="button" id="dbgasset">Modellredigerare</button>
-        </div>
-        <p class="snote">Verktygen gäller korsningen du följer (klicka på ett K-märke), annars den närmast mitten av vyn.</p>
-      </div>
-    </section>
     <section class="sec" id="polsec" hidden>
       <h2><button class="sech" type="button" aria-expanded="true"><span>Politik</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></h2>
       <div class="two">
@@ -197,7 +178,6 @@
     <section class="dbg" id="dbg" aria-label="Felsökning" hidden>
       <button class="dbgh" id="dbgfold" type="button" aria-expanded="true" aria-controls="dbgtext">Felsökning<span class="dbgfh" id="dbgfh">Dölj</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <pre id="dbgtext"></pre>
-      <div class="dbgbtns" id="dbgbtns"><button type="button" id="dbgsave">Spara logg</button><button type="button" id="dbgclear">Nollställ</button></div>
     </section>
     <div class="follow" id="follow" hidden><button class="farr" id="fprev" type="button" aria-label="Föregående fordonstyp" title="Föregående fordonstyp">‹</button><span id="followt">Följer <span id="followk"></span></span><button class="farr" id="fnext" type="button" aria-label="Nästa fordonstyp" title="Nästa fordonstyp">›</button><button class="farr" id="fstop" type="button" aria-label="Sluta följa" title="Sluta följa" hidden>✕</button><small id="radio" hidden></small></div>
     <section class="roadbox" id="roadbox" aria-labelledby="roadh" hidden>

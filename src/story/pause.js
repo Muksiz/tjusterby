@@ -76,6 +76,7 @@ export function createPause(dialog, { pc, journal, resume, escaping, settings, c
     drawVolume(master)
     $('output').value = master + ' %'
     $('#reloadStory').hidden = !restart
+    if (dev) $('#traffic').hidden = chosen.debug !== 'on' || dialog.dataset.theme !== 'ute'
   }
   function update(name, value) {
     $('#settingsError').textContent = change(name, value) ? '' : 'Inställningarna kunde inte sparas.'
@@ -90,13 +91,14 @@ export function createPause(dialog, { pc, journal, resume, escaping, settings, c
   $('#eraseStory').onclick = () => {
     try { reset() } catch { $('#settingsError').textContent = 'Spelet kunde inte återställas.' }
   }
-  // developer mode's tools (devtools.js): dev: { teleports, tools, go(id), roads(), open(tool): resolves to false if it isn't there }
+  // developer mode's tools (devtools.js): dev: { teleports, tools, mapTools, trafficTools, go(id), use(id), open(tool): resolves to false if it isn't there }
   const jumps = []
   if (dev) {
     const button = (box, name, onclick) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.onclick = onclick; $(box).append(b); return b }
     for (const t of dev.teleports) jumps.push([t.id, button('#teleports', t.name, () => { resume(); dev.go(t.id) })])
     for (const t of dev.tools) button('#tools', t.name, async () => { $('#toolError').textContent = await dev.open(t) ? '' : `${t.name} finns inte i den här versionen.` })
-    button('#tools', 'Vägbygge', () => { resume(); dev.roads() })
+    for (const t of dev.mapTools) button('#tools', t.name, () => { resume(); dev.use(t.id) })
+    for (const t of dev.trafficTools) button('#traffic', t.name, () => { resume(); dev.use(t.id) })
   }
   return {
     // place: where the player is: its colours (placethemes.css); up: Tycoon, the map seen from above, can be entered from here (at home and out on the map, not in the middle of a level)

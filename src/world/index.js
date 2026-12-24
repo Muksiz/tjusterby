@@ -2279,7 +2279,7 @@ export async function createWorld(container, hooks, opts = {}) {
     followCycle,
     setAutoFollow(on) { autoFollow = !!on },
     stopFollow() { follow = null; if (fly) fly.follow = null },
-    // debug mode's tools (main.js #dbgtools): the junction they act on (debugmode.js selected: { id, name }), n
+    // debug mode's tools (main.js DEV_TOOLS): the junction they act on (debugmode.js selected: { id, name }), n
     // vehicles of a kind summoned to it (vehicles.js debugSummon; 'bil': background cars queued up each arm), all of
     // them gone again, and queues of background cars standing on every way into it (debugQueue)
     debugSelected() { const j = dm.selected(); return j && { id: j.id, name: j.name } },

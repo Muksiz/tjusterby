@@ -29,7 +29,7 @@ import { PLACES } from './places.js'
 import { createSwimHud } from './swimhud.js'
 import { GAMES } from './swimgames.js'
 import { createPause } from './pause.js'
-import { TELEPORTS, TOOLS, devQuery } from './devtools.js'
+import { MAP_TOOLS, TELEPORTS, TOOLS, TRAFFIC_TOOLS, devQuery } from './devtools.js'
 import { createFps } from './fps.js'
 import { intro, skipOnce } from './intro.js'
 import { SAVE, eraseAll, journalOf, openRegions, restoreStory, tickStory } from './state.js'
@@ -415,10 +415,10 @@ const menu = createPause(pause, {
   // (at home as out through the front door)
   above: () => switcher.id === 'home' ? outTheDoor() : switcher.place?.above?.(),
   dev: DEV && {
-    teleports: TELEPORTS, tools: TOOLS,
+    teleports: TELEPORTS, tools: TOOLS, mapTools: MAP_TOOLS, trafficTools: TRAFFIC_TOOLS,
     go: id => id === 'ute' ? outTheDoor() : go(id),
-    // (the road tools are the map's own: out there first, if need be)
-    async roads() { if (switcher.id !== 'ute') await outTheDoor(); switcher.place?.roads?.() },
+    // (the map's own: out there first, if need be)
+    async use(id) { if (switcher.id !== 'ute') await outTheDoor(); switcher.place?.tool?.(id) },
     async open({ href, built }) {
       const url = built && !import.meta.env.DEV ? built : href
       try { if (built && !(await fetch(url, { cache: 'no-store' })).ok) return false } catch { return false }
