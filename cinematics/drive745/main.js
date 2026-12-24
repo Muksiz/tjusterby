@@ -5,12 +5,8 @@ import { createFilmWorld } from './film/world.js'
 import { filmScene } from './film/scene.js'
 import { renderSoundtrack } from './film/soundtrack.js'
 import { titleFrame, TITLE_CARDS } from './film/titles.js'
+import { readback, seed, sleep } from '../lib/readback.js'
 import '@fontsource/inter/500.css'
-
-// (chance the same in every render: the snow and the soot of a part rendered by itself, --from, go on from the last)
-function seed(a) { Math.random = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 } }
-
-const sleep = ms => new Promise(r => setTimeout(r, ms))
 
 export async function init({ width, height }) {
   seed(1)
@@ -27,15 +23,7 @@ export async function init({ width, height }) {
   let view = null, last = null
   world.cinematic(() => view)
   await world.start()
-  // (each frame read back from the canvas as soon as it is drawn: the renderer's own framebuffer bindings left as they
-  // were; the capture reads it through a stand-in for the context)
-  const gl = world.renderer.getContext(), px = new Uint8Array(width * height * 4)
-  const grab = () => {
-    const was = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING)
-    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null)
-    gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, px)
-    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, was)
-  }
+  const { px, grab, fade, renderer } = readback(world.renderer, width, height), gl = world.renderer.getContext()
   // the title cards, each drawn once: how white each pixel is, from the bottom row up as WebGL reads them
   await document.fonts.load('500 40px Inter')
   const cards = Object.fromEntries(TITLE_CARDS.map(text => {
@@ -50,10 +38,6 @@ export async function init({ width, height }) {
     for (let i = 3; i < px.length; i += 4) px[i] = 255
     if (!card || !opacity) { px.fill(0); return }
     for (let i = 0; i < px.length; i += 4) { const k = card[i + 3] / 255 * opacity; px[i] = card[i] * k; px[i + 1] = card[i + 1] * k; px[i + 2] = card[i + 2] * k }
-  }
-  const renderer = {
-    domElement: world.renderer.domElement,
-    getContext: () => ({ RGBA: gl.RGBA, UNSIGNED_BYTE: gl.UNSIGNED_BYTE, readPixels: (_x, _y, _w, _h, _f, _t, out) => out.set(px) }),
   }
   // the film at time t: the car and the camera placed, a frame on from the last (the smoke and the world's clock), and
   // again with the clock held until the ground and trees round the camera are all built; then drawn (draw)
@@ -72,7 +56,7 @@ export async function init({ width, height }) {
     world.captureFrame(0)
     grab()
     // (the fade up from black, and the black at the end)
-    if (now.fade) for (let i = 0; i < px.length; i++) if (i % 4 !== 3) px[i] *= 1 - now.fade
+    fade(now.fade)
   }
   // (a still is drawn as it is asked for, a video's frames follow each other)
   const q = new URLSearchParams(location.search), fps = q.has('stills') || q.has('review') ? 0 : Number(q.get('fps'))

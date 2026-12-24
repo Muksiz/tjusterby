@@ -805,7 +805,7 @@ async function boot() {
   }
   if (import.meta.env.DEV) { window.__world = world; window.__sound = bedLevels }
   drawWorld()
-  if (OUT) outing = outside.goOutside(world, new URLSearchParams(location.search), { reduce })
+  if (OUT) outing = outside.goOutside(world, new URLSearchParams(location.search))
   renderLoad(loadState.finish())
   booted = true
   // wait two animation frames so initial LOD chunks, forest and shaders have rendered before lifting the veil

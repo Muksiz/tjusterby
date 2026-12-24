@@ -1079,9 +1079,9 @@ export async function createWorld(container, hooks, opts = {}) {
     ...turned(places.sites?.kungsporten, KUNGS_STORES.map(([x, w, d]) => ({ x, z: KUNGS_FRONT - d / 2, w, d }))),
   ]
   // a guest on the main map (api.host): the story's drive to the refinery (story/outside.js), which has the clock, its own
-  // ways in and now and then the camera. { tod (the hour, held by it), cam ({ eye, target }, or null), solids(), placeAt(x,
+  // ways in, and the film of nightfall (cinematics/nightfall/), which has the camera. { tod (the hour, held by it), cam ({ eye, target }, or null), solids(), placeAt(x,
   // z) → { id, near (show its prompt), enter (walked in) } or null, prompt(id), you() (where the player is
-  // while the map is seen from above: { x, z, board }), back() (into first person there), go(id), skip(), update(dt, fp) }
+  // while the map is seen from above: { x, z, board }), back() (into first person there), go(id), update(dt, fp) }
   let guest = null
   // what it needs of the board it is on: the main map's here, Lovisa's from lovisa.js
   const fpMain = {
@@ -1152,7 +1152,6 @@ export async function createWorld(container, hooks, opts = {}) {
     awayView: (x, z) => { if (!tripDrive?.between(x, z)) return null; curtain(); return roadEnd(where) },
     letGo: () => { fly = null; if (follow) { follow = null; hooks.onFollow?.(null) } },
     fov: f => { camera.fov = f; frameView() },
-    filmed: () => !!guest?.cam,
   })
   // Space: follow the vehicle nearest the middle of the view, or let go of the one followed. While following, the arrows go to the next vehicle that way on the
   // screen (camera.js followDirIndex), the player's or, in debug mode, a background car (they would only let go of it
@@ -1179,7 +1178,6 @@ export async function createWorld(container, hooks, opts = {}) {
     if (i >= 0) list[i].go()
   }
   addEventListener('keydown', e => {
-    if (guest?.cam) { if (e.code === 'Space' && !e.repeat) guest.skip(); e.preventDefault(); return }
     if (fp.active) {
       // (first person: E goes in where a way in is near (the guest's), or into a car that is; F gets into the car or out;
       // Space jumps and C crouches on foot, legs.js; Space skips the crash camera, C changes the view while driving)
@@ -1357,7 +1355,7 @@ export async function createWorld(container, hooks, opts = {}) {
     if (api.paused) return
     if (!sameCover(cover, coverTo)) { cover = easeCover(cover, coverTo, dt, reduce).cover; frameView() }
     if (cruiseNight && performance.now() / 1000 > cruiseNight) cruiseNight = 0
-    if (guest) { guest.update(dt, fp); if (guest.cam) keys.clear() }
+    guest?.update(dt, fp)
     const nextTime = guest ? { tod: guest.tod, to: null } : stepTod(tod, timeMode, dt, { season, cruise: !!cruiseNight, reduce, manual: manualStart != null })
     tod = nextTime.tod
     if (cruiseNight || reduce || tod === nextTime.to) manualStart = null

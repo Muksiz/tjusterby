@@ -2,8 +2,8 @@
 // userData.pose(down, eyes): down 0 standing .. 1 curled up with its nose under its tail; eyes 1 open .. 0 shut.
 import * as THREE from 'three/webgpu'
 import { attribute } from 'three/tsl'
-import { part, merge, mesh as solid } from '../../world/kit.js'
-import { limb, loft } from './moose.js'
+import { part, merge, mesh as solid } from '../../src/world/kit.js'
+import { limb, loft } from '../../src/assets/nature/moose.js'
 
 const COAT = 0xc4622a, BACK = 0x9c4a20, WHITE = 0xf1e9dc, DARK = 0x2a211d
 const ball = (r, c, o = {}) => part(new THREE.SphereGeometry(r, 9, 7), c, o)

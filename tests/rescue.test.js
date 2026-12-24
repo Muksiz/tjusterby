@@ -131,15 +131,6 @@ describe('the player and their cars', () => {
     fp.toggleCar(); fp.frame(DT); fp.toggleCar(); expect(fp.mode).toBe('drive'); expect(fp.cockpit).toBe(true)
   })
 
-  test('a film sees the car from outside, and the driver is inside again after it', () => {
-    let film = false
-    const { fp, scene } = setup({ filmed: () => film }), body = () => shown(scene)[0].userData.exterior.visible
-    fp.setCars({ m5: { x: 0, z: 0, h: 0 }, supra: null }); fp.drive('m5', true); fp.frame(DT)
-    expect(body()).toBe(false)
-    film = true; fp.frame(DT); expect(body()).toBe(true); expect(fp.cockpit).toBe(true)
-    film = false; fp.frame(DT); expect(body()).toBe(false)
-  })
-
   test('left while it is wrecked, it is on the road all the same', () => {
     const { fp, held, run } = setup({ solids: [{ x: 20, z: 0, w: 4, d: 24, a: 0 }], fade: () => {} })
     fp.setCars({ m5: { x: 0, z: 0, h: 0 }, supra: null }); fp.drive('m5', true)

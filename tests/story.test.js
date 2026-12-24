@@ -10,7 +10,7 @@ import { REGIONS, RECT, explored, regionAt } from '../src/story/regions.js'
 import { createMapCam, MAX } from '../src/story/mapcam.js'
 import { eraseAll, MAILS, MISSIONS, TIP_AT, freshStory, inbox, journalOf, missionsOf, openOf, readMail, restoreStory, tickStory, unread } from '../src/story/state.js'
 import { LINES, STEPS, createNaste, freshNaste } from '../src/story/naste.js'
-import { FILM, FOX, HOLE as MAP_HOLE, SHOTS, SMOKERS, START, START_T, createOuting, filmAt, filmTod, foxAt, holeAt, turnTo } from '../src/story/drive.js'
+import { FADE, HOLE as MAP_HOLE, SMOKERS, START, START_T, createOuting, holeAt, turnTo } from '../src/story/drive.js'
 import { landView } from '../src/story/view.js'
 import { ground, storyGround } from '../src/world/oil/oilground.js'
 import { buildPlan } from '../src/world/oil/oilplan.js'
@@ -20,6 +20,8 @@ import { blinkAt } from '../src/story/cultworld.js'
 import { CONTROL } from '../src/world/oil/oilground.js'
 import { BRIDGE, DRUMS, FLARE_TOWER, HOLE, HOLE_SPAWN, STORE, STORY_RACK, inStore, isAcross, onShip, shipShot } from '../src/world/oil/oilstory.js'
 import { FENCE, fenceRuns } from '../src/world/refineryplan.js'
+import { planRefinery } from '../src/world/refinery.js'
+import { createSurface, createWalker, solidGrid, walkStep } from '../src/world/walk.js'
 import { MORNING_T, NIGHT_T } from '../src/world/daytime.js'
 import { createEnv } from '../src/world/oil/oilwalk.js'
 import { reach } from '../src/world/oil/oilreach.js'
@@ -156,23 +158,35 @@ describe('the desk at home', () => {
 })
 
 describe('the drive to the refinery', () => {
-  const by = { x: MAP_HOLE.x, z: MAP_HOLE.z + 8 }, far = { x: START.hem.x, z: START.hem.z }, flat = () => 5
+  const by = { x: MAP_HOLE.x, z: MAP_HOLE.z + 8 }, far = { x: START.hem.x, z: START.hem.z }
   const run = (o, s, me, mode) => { const out = []; for (let t = 0; t < s; t += .05) out.push(...o.step(.05, me, mode)); return out }
-  test('by day the men stand there; back in the car night falls, and they are gone', () => {
+  test('by day the men stand there; back in the car night falls, once the view is black for the film, and they are gone', () => {
     const o = createOuting()
     expect(run(o, 1, far, 'walk')).toEqual([]); expect(run(o, 1, far, 'drive')).toEqual([]) // (nothing to see yet: no film)
-    expect(run(o, 1, by, 'drive')).toEqual(['seen']); expect(o.film).toBeNull()
+    expect(run(o, 1, by, 'drive')).toEqual(['seen']); expect(o.nightfall).toBe(false)
     expect(run(o, 1, by, 'walk')).toEqual([]); expect(o.placeAt(MAP_HOLE.x, MAP_HOLE.z)).toBeNull()
-    expect(run(o, .05, by, 'drive')).toEqual(['film'])
-    const rest = run(o, FILM + 1, by, 'drive')
-    expect(rest).toEqual(['dark', 'over']); expect(o.dark).toBe(true); expect(o.tod).toBe(NIGHT_T)
+    const day = o.tod
+    expect(run(o, .05, by, 'drive')).toEqual(['film']); expect(o.nightfall).toBe(true)
+    run(o, FADE - .1, by, 'drive'); expect(o.tod).toBeCloseTo(day, 3); expect(o.open).toBe(false)
+    expect(run(o, 1, by, 'drive')).toEqual(['night', 'open']); expect(o.open).toBe(true); expect(o.tod).toBe(NIGHT_T)
     expect(o.placeAt(MAP_HOLE.x, MAP_HOLE.z)).toMatchObject({ id: 'raffinaderi', enter: true })
     run(o, 5, by, 'walk'); expect(run(o, 5, by, 'drive')).toEqual([]); expect(o.tod).toBe(NIGHT_T)
   })
+  test('the film comes once in a game: from then on no car and no waiting turns day into night, and the hole is open by day', () => {
+    for (const done of [false, true]) {
+      const o = createOuting({ seen: true, nightfall: true, done })
+      expect([...run(o, 60, by, 'walk'), ...run(o, 5, by, 'drive'), ...run(o, 5, by, 'walk'), ...run(o, 5, far, 'drive')]).toEqual([])
+      expect(o.tod).toBe(START_T); expect(o.open).toBe(true); expect(o.placeAt(MAP_HOLE.x, MAP_HOLE.z).id).toBe('raffinaderi')
+    }
+    // (kept in the save; one from before has it still to come)
+    const S = freshStory(); S.missions.naste.seen = S.missions.naste.nightfall = true
+    expect(restoreStory(JSON.parse(JSON.stringify(S))).missions.naste.nightfall).toBe(true)
+    delete S.missions.naste.nightfall; expect(restoreStory(S).missions.naste).toMatchObject({ seen: true, nightfall: false })
+  })
   test('whoever comes by night, or waits for it, gets in without the film', () => {
     const n = createOuting({ tod: NIGHT_T }); expect([...run(n, 1, by, 'walk'), ...run(n, 1, by, 'drive')]).toEqual([]); expect(n.placeAt(MAP_HOLE.x, MAP_HOLE.z).id).toBe('raffinaderi')
-    const w = createOuting({ seen: true }), out = []; for (let i = 0; i < 4000 && !w.dark; i++) out.push(...w.step(.5, by, 'walk'))
-    expect(out).toEqual(['dark'])
+    const w = createOuting({ seen: true }), out = []; for (let i = 0; i < 4000 && !w.open; i++) out.push(...w.step(.5, by, 'walk'))
+    expect(out).toEqual(['open'])
   })
   test('the clock stands still for everyone else: at the start, on the way, and away from the hole', () => {
     const o = createOuting(); run(o, 900, far, 'drive'); expect(o.tod).toBe(START_T)
@@ -182,13 +196,9 @@ describe('the drive to the refinery', () => {
   })
   test('with the mission done it stays day without a film or a goal, but waiting by the hole still opens it', () => {
     const o = createOuting({ done: true }); expect([...run(o, 1, far, 'walk'), ...run(o, 1, far, 'drive')]).toEqual([]); expect(o.goal).toBe(''); expect(o.target).toBeNull()
-    run(o, 1, by, 'walk'); expect(o.goal).toContain('Vänta'); expect(run(o, 5, far, 'drive')).toEqual([]); expect(o.dark).toBe(false); expect(o.goal).toBe('')
-    let s = 0; while (!o.dark && s < 400) { o.step(.5, by, 'walk'); s += .5 }
+    run(o, 1, by, 'walk'); expect(o.goal).toContain('Vänta'); expect(run(o, 5, far, 'drive')).toEqual([]); expect(o.open).toBe(false); expect(o.goal).toBe('')
+    let s = 0; while (!o.open && s < 400) { o.step(.5, by, 'walk'); s += .5 }
     expect(s).toBeLessThan(120); expect(o.placeAt(MAP_HOLE.x, MAP_HOLE.z).id).toBe('raffinaderi')
-  })
-  test('it can be skipped, not by the key press that began it', () => {
-    const o = createOuting({ seen: true }); run(o, .1, by, 'walk'); run(o, .05, by, 'drive'); o.skip(); expect(o.step(.05, by, 'drive')).toEqual([])
-    run(o, 2, by, 'drive'); o.skip(); expect(o.step(.05, by, 'drive')).toContain('over'); expect(o.dark).toBe(true)
   })
   test('before the mail has come there is nothing by the hole', () => {
     const o = createOuting({ tod: NIGHT_T, job: false }); expect(run(o, 1, by, 'walk')).toEqual([]); expect(o.goal).toBe(''); expect(o.placeAt(MAP_HOLE.x, MAP_HOLE.z)).toBeNull()
@@ -199,29 +209,28 @@ describe('the drive to the refinery', () => {
     for (let i = 0; i < gaps.length; i += 2) expect(gaps[i + 1] - gaps[i]).toBeLessThan(.7)
     expect(holeAt(START.hal.x, START.hal.z).enter).toBe(false)
   })
-  test('the film: the clock only goes on, to midnight, and the camera stays over the ground', () => {
-    const car = { x: by.x, y: 5, z: by.z, h: 1 }; let was = START_T
-    for (let t = 0; t <= FILM; t += .1) {
-      const T = filmTod(START_T, t), q = filmAt(t, car, flat)
-      expect(T).toBeGreaterThanOrEqual(was); was = T
-      expect([...q.eye, ...q.target].every(Number.isFinite)).toBe(true); expect(q.eye[1]).toBeGreaterThan(5.5)
-    }
-    expect(was).toBeCloseTo(NIGHT_T, 6)
-    expect(filmTod(.7, 0)).toBeGreaterThanOrEqual(.7) // (begun late in the evening, it does not go back)
-  })
-  test('its shots: up from the car without a jump, the fox asleep before they leave it, still pictures for who wants them', () => {
-    const car = { x: by.x, y: 5, z: by.z, h: 1 }
-    for (let t = .05; t < SHOTS.fox - .1; t += .05) { const a = filmAt(t, car, flat).eye, b = filmAt(t + .05, car, flat).eye; expect(Math.hypot(...a.map((v, i) => v - b[i]))).toBeLessThan(6) }
-    expect(foxAt(SHOTS.fox)).toEqual({ down: 0, eyes: 1 }); expect(foxAt(SHOTS.village - .1)).toEqual({ down: 1, eyes: 0 })
-    expect(filmAt(SHOTS.fox + 1, car, flat).target[0]).toBeCloseTo(FOX.x, 6)
-    expect(filmAt(SHOTS.village + 1, car, flat, true)).toEqual(filmAt(SHOTS.back - 1, car, flat, true))
-  })
   test('the arrow: straight on is 0, to the right over 0', () => {
     expect(turnTo(0, 0, 0, 0, -10)).toBeCloseTo(0, 6); expect(turnTo(0, 0, 0, 10, 0)).toBeCloseTo(Math.PI / 2, 6); expect(turnTo(0, 0, Math.PI / 2, 0, -10)).toBeCloseTo(Math.PI / 2, 6)
   })
   test('a hole in the fence is a gap in it there and nowhere else', () => {
     const len = R => R.reduce((s, [a, b]) => s + Math.hypot(b[0] - a[0], b[1] - a[1]), 0), hole = MAP_HOLE
     expect(FENCE.length).toBeGreaterThan(3); expect(len(fenceRuns()) - len(fenceRuns([hole]))).toBeCloseTo(hole.w, 1); expect(fenceRuns([hole]).length).toBe(fenceRuns().length + 1)
+  })
+
+  test('on foot into the hole in the map\'s own fence: whenever the men are gone, by day too, and never past them', () => {
+    const plan = planRefinery({ holes: [MAP_HOLE] })
+    const gets = o => {
+      const env = { solids: solidGrid([...plan.solids(), ...o.solids]), surface: createSurface({ ground: () => 0 }), bounds: { x0: 0, z0: 0, x1: 2000, z1: 2000, shut: plan.shut } }
+      const me = createWalker(MAP_HOLE.x, MAP_HOLE.z + 4, 0, 0)
+      for (let k = 0; k < 90; k++) { walkStep(me, { f: 1, s: 0 }, 1 / 30, env); if (o.placeAt(me.x, me.z)?.enter) return true }
+      return false
+    }
+    expect(gets(createOuting())).toBe(false)
+    expect(gets(createOuting({ seen: true }))).toBe(false)
+    expect(gets(createOuting({ tod: NIGHT_T }))).toBe(true)
+    // (after the film, home and out again: it is day, and the clock stands still)
+    for (const done of [false, true]) expect(gets(createOuting({ seen: true, nightfall: true, done }))).toBe(true)
+    expect(gets(createOuting({ nightfall: true, job: false }))).toBe(false)
   })
 })
 
