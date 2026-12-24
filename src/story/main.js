@@ -37,6 +37,7 @@ import { createPause } from './pause.js'
 import { MAP_TOOLS, TELEPORTS, TOOLS, TRAFFIC_TOOLS, devQuery } from './devtools.js'
 import { createFps } from './fps.js'
 import { intro, skipOnce } from './intro.js'
+import { focus, frost } from './focus.js'
 import { SAVE, eraseAll, journalOf, openRegions, restoreStory, tickStory } from './state.js'
 
 const $ = s => document.querySelector(s), params = new URLSearchParams(location.search), DEV = params.has('dev'), HELD = DEV && params.has('nobudget')
@@ -244,7 +245,7 @@ function heardOutside(m) {
   // The initial walk state can arrive while the frame is still loading.
   if (m.walking !== undefined) walking = m.walking
   if (switcher.id !== 'ute') return
-  if (m.pause) { outYou = m.you ?? null; return openPause() }
+  if (m.pause) { outYou = m.you ?? null; return m.freed ? mouseFreed(openPause) : openPause() }
   if (m.fps !== undefined) return text(fpsBox, `${m.fps} fps`)
   if (m.film !== undefined) { film = m.film; if (!film) line(['Du', 'Nu är det mörkt. De borde ha gått hem.'], 6) }
   if (m.tod !== undefined) { S.tod = m.tod; if (m.seen && !S.missions.naste.seen) { S.missions.naste.seen = true; save() } }
@@ -292,7 +293,7 @@ function countFrame(now, p) {
   const out = p?.frame, tab = pc.open ? pc.tab : ''
   const look = prefs.storyFps === 'off' || !p || busy || out && film || switcher.id === 'raffinaderi' && nasteWorld?.cult.kneeling ? 'off' : tab && tab !== 'map' ? 'over ink' : tab ? 'over' : 'on'
   if (look !== fpsLook) { fpsLook = look; fpsBox.hidden = look === 'off'; fpsBox.className = `fps ${look}`; if (busy) fpsBox.textContent = '' }
-  if (look === 'off' || out || pause.open) { fps.reset(); return }
+  if (look === 'off' || out || pause.open || frozen) { fps.reset(); return }
   const v = fps.frame(now)
   if (v !== null) text(fpsBox, `${v} fps`)
 }
@@ -308,7 +309,7 @@ function frame(now) {
   // (the room built behind the film waits for it to end, once its first frames are drawn)
   if (intro.on && !settling) return
   // (behind the computer's window there is nothing to see: the room waits)
-  if (!p || p.frame || pc.open || api.paused || pause.open) return
+  if (!p || p.frame || pc.open || api.paused || pause.open || frozen) return
   clock += dt
   // (the camera drawn in, and out again)
   { const f = p.fov ?? 60, to = zoomed && switcher.id === 'raffinaderi' ? 20 : f; if (camera.fov !== to) camera.fov = Math.abs(camera.fov - to) < .05 ? to : camera.fov + (to - camera.fov) * (reduce ? 1 : Math.min(1, dt * 9)) }
@@ -335,7 +336,8 @@ let tick = performance.now()
 setInterval(() => {
   const now = performance.now(), dt = Math.min(1, (now - tick) / 1000); tick = now
   const p = switcher.place
-  if (!p || pause.open || intro.on) return
+  if (focus.away) freeze()
+  if (!p || pause.open || frozen || intro.on) return
   timers.step(dt * 1000)
   if (switcher.id === 'home' && !document.hidden) {
     const came = tickStory(S, dt)
@@ -357,28 +359,61 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.repeat)
 document.addEventListener('keyup', e => { if (e.key === 'Escape') { escAt = 0; switcher.place?.escUp?.() } }, true)
 function openPause() {
   const { place } = switcher
-  if (!place || busy || intro.on || pc.open || pause.open || $('#artdlg').open || veil.classList.contains('on')) return
+  if (!place || busy || frozen || intro.on || pc.open || pause.open || $('#artdlg').open || veil.classList.contains('on')) return
+  if (!place.frame) lock.want(false)
+  hold()
+  pausedAt = performance.now()
+  menu.show(switcher.id, switcher.id === 'ute' && walking)
+}
+// the scene, its sounds and its effects stop (the frame loop and the timers look at pause.open and frozen), and go on
+function hold() {
   keys.clear(); zoomed = false
-  if (place.frame) place.rest(true)
-  else lock.want(false)
+  if (switcher.place.frame) switcher.place.rest(true)
   pauseAudio(true)
   // Let the loading veil finish fading even if Esc arrives on the first playable frame.
   frozenEffects = [$('#black'), $('#flash')].flatMap(el => el.getAnimations()).filter(a => a.playState === 'running')
   for (const effect of frozenEffects) effect.pause()
-  pausedAt = performance.now()
-  menu.show(switcher.id, switcher.id === 'home' || switcher.id === 'ute' && walking)
 }
-function resume() {
-  menu.close()
+function release() {
   for (const effect of frozenEffects) effect.play()
   frozenEffects = []
   if (resizePending) { size(); resizePending = false }
   last = tick = performance.now()
-  setVolume({ master: level(prefs.vol.master) })
   pauseAudio(false)
+}
+function resume() {
+  menu.close()
+  setVolume({ master: level(prefs.vol.master) })
+  release()
   const p = switcher.place
   if (p.frame) { p.focus(); p.rest(false, escAt) }
   else { el.focus(); lock.want(true) }
+}
+// The player looks at another window or tab (focus.js): everything stands still under a blur until they are back. What is
+// being loaded goes on, and is frozen once it is there (the timer above asks again); the pause menu stands still already.
+// (?nobudget: scripts and measurements, in windows nobody has clicked)
+let frozen = false
+function freeze() {
+  if (frozen || HELD || !switcher.place || busy || intro.on || pause.open || veil.classList.contains('on')) return
+  frozen = true
+  hold(); frost(true)
+}
+function thaw() {
+  if (!frozen) return
+  frozen = false
+  frost(false); release()
+  const p = switcher.place
+  if (p?.frame) { p.focus(); p.rest(false) }
+  // (going away freed the mouse. A browser that wants a click for it gets one on the view: mouselock.js)
+  else if (lock.wanted) lock.want(true)
+}
+focus.on(away => away ? freeze() : thaw())
+// The mouse let go by the browser: the player's Esc, or the window left, which is told a moment before or after it
+function mouseFreed(esc) {
+  const times = focus.times
+  focus.check()
+  if (focus.away) return
+  setTimeout(() => { focus.check(); if (!focus.away && focus.times === times) esc() }, 100)
 }
 function escapeStory() {
   if (!$('#card').hidden) { $('#card').hidden = true; return }
@@ -407,7 +442,7 @@ let caughtAt = -1e9
 // Browsers can consume Esc to release pointer lock without sending a keydown.
 document.addEventListener('pointerlockchange', () => {
   caughtAt = performance.now()
-  if (lock.wanted && !lock.locked && !busy && !pc.open && !pause.open) escapeStory()
+  if (lock.wanted && !lock.locked && !busy && !pc.open && !pause.open) mouseFreed(() => { if (lock.wanted && !lock.locked) escapeStory() })
 })
 for (const type of ['mousemove', 'pointermove']) addEventListener(type, e => { if (e.target === el && (busy || performance.now() - caughtAt < 150)) e.stopImmediatePropagation() }, true)
 addEventListener('contextmenu', e => { if (e.target === el) e.preventDefault() })
@@ -438,8 +473,7 @@ const menu = createPause(pause, {
     }
     try { localStorage.setItem(PREFS, JSON.stringify(next)); return true } catch { return false }
   },
-  // (at home as out through the front door)
-  above: () => switcher.id === 'home' ? outTheDoor() : switcher.place?.above?.(),
+  above: () => switcher.place?.above?.(),
   dev: DEV && {
     teleports: TELEPORTS, tools: TOOLS, mapTools: MAP_TOOLS, trafficTools: TRAFFIC_TOOLS,
     go: id => id === 'ute' ? outTheDoor() : go(id),
@@ -486,7 +520,7 @@ async function boot() {
   el = renderer.domElement; el.tabIndex = 0; el.setAttribute('aria-label', 'Spelet i första person'); $('#view').append(el)
   camera = new THREE.PerspectiveCamera(66, 1, .06, 9000)
   lock = createMouseLock(el)
-  addEventListener('resize', () => { if (pause.open) resizePending = true; else size() }); size()
+  addEventListener('resize', () => { if (pause.open || frozen) resizePending = true; else size() }); size()
   last = performance.now(); requestAnimationFrame(frame)
   if (DEV || import.meta.env.DEV) window.__story = api
   // (a mission left half way is taken up again from the computer)
