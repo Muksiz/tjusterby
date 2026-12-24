@@ -20,6 +20,8 @@ import { blinkAt } from '../src/story/cultworld.js'
 import { CONTROL } from '../src/world/oil/oilground.js'
 import { BRIDGE, DRUMS, FLARE_TOWER, HOLE, HOLE_SPAWN, STORE, STORY_RACK, inStore, isAcross, onShip, shipShot } from '../src/world/oil/oilstory.js'
 import { FENCE, fenceRuns } from '../src/world/refineryplan.js'
+import { planRefinery } from '../src/world/refinery.js'
+import { createSurface, createWalker, solidGrid, walkStep } from '../src/world/walk.js'
 import { MORNING_T, NIGHT_T } from '../src/world/daytime.js'
 import { createEnv } from '../src/world/oil/oilwalk.js'
 import { reach } from '../src/world/oil/oilreach.js'
@@ -213,6 +215,22 @@ describe('the drive to the refinery', () => {
   test('a hole in the fence is a gap in it there and nowhere else', () => {
     const len = R => R.reduce((s, [a, b]) => s + Math.hypot(b[0] - a[0], b[1] - a[1]), 0), hole = MAP_HOLE
     expect(FENCE.length).toBeGreaterThan(3); expect(len(fenceRuns()) - len(fenceRuns([hole]))).toBeCloseTo(hole.w, 1); expect(fenceRuns([hole]).length).toBe(fenceRuns().length + 1)
+  })
+
+  test('on foot into the hole in the map\'s own fence: whenever the men are gone, by day too, and never past them', () => {
+    const plan = planRefinery({ holes: [MAP_HOLE] })
+    const gets = o => {
+      const env = { solids: solidGrid([...plan.solids(), ...o.solids]), surface: createSurface({ ground: () => 0 }), bounds: { x0: 0, z0: 0, x1: 2000, z1: 2000, shut: plan.shut } }
+      const me = createWalker(MAP_HOLE.x, MAP_HOLE.z + 4, 0, 0)
+      for (let k = 0; k < 90; k++) { walkStep(me, { f: 1, s: 0 }, 1 / 30, env); if (o.placeAt(me.x, me.z)?.enter) return true }
+      return false
+    }
+    expect(gets(createOuting())).toBe(false)
+    expect(gets(createOuting({ seen: true }))).toBe(false)
+    expect(gets(createOuting({ tod: NIGHT_T }))).toBe(true)
+    // (after the film, home and out again: it is day, and the clock stands still)
+    for (const done of [false, true]) expect(gets(createOuting({ seen: true, nightfall: true, done }))).toBe(true)
+    expect(gets(createOuting({ nightfall: true, job: false }))).toBe(false)
   })
 })
 

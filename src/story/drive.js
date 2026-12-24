@@ -64,6 +64,8 @@ export function createOuting({ tod = START_T, seen = false, job = true, done = f
       if (mode === 'walk' || mode === 'drive') was = mode
       return out
     },
+    // what blocks the way (walk.js solidGrid's): the men, and the hole they bar
+    get solids() { return open ? [] : [...SMOKERS, { x: HOLE.x, z: HOLE.z, w: HOLE.w + .4, d: .4, a: 0 }] },
     // the ways in from there ({ id, near: show its prompt, enter: walked in }, or null)
     placeAt(x, z) {
       if (hypot(x - homeAt[0][0], z - homeAt[0][1]) < homeAt[1]) { const e = homeEntryAt(x, z); return e.near || e.enter ? { id: 'home', near: e.near, enter: e.enter } : null }

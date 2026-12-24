@@ -31,8 +31,7 @@ export function goOutside(world, params) {
     }
     return guest = {
       get tod() { return out.tod },
-      // the men, and the way they bar
-      solids: () => out.open ? [] : [...SMOKERS, { x: HOLE.x, z: HOLE.z, w: HOLE.w + .4, d: .4, a: 0 }],
+      solids: () => out.solids,
       placeAt: (x, z) => gone ? null : out.placeAt(x, z),
       prompt: id => id === 'home' || id === 'simmaren' ? 'Gå in' : 'Kryp in',
       go(id) { if (gone) return; gone = true; tellParent({ go: id, tod: out.tod, seen: out.seen, cars: world.cars() }) },
