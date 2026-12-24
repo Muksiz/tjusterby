@@ -19,7 +19,7 @@ export const MAILS = [
     id: 'naste', from: 'Redaktören', address: 'redaktoren@gupibladet.fi', subject: 'Hot tip', mission: 'naste', when: S => S.t >= TIP_AT,
     body: [
       'Hej!',
-      'Har du hört talas om arsenikskandalen 1975? Näste höll på att lasta 700 tunnor arsenikavfall ombord på sin tanker i Sköldvik. Lasten skulle dumpas i Sydatlanten. En hamnarbetare tipsade pressen, det blev rabalder och regeringen ingrep. Då kom det fram att Näste redan dumpat 400 tunnor i havet utanför Afrika.',
+      'Har du hört talas om arsenikskandalen 1975? Näste höll på att lasta 690 tunnor arsenikavfall ombord på sin tanker i Sköldvik. Lasten skulle dumpas i Sydatlanten. En hamnarbetare tipsade pressen, det blev rabalder och regeringen ingrep. Då kom det fram att Näste redan dumpat 400 tunnor i havet utanför Afrika.',
       'https://fi.wikipedia.org/wiki/Vuoden_1975_arsenikkiskandaali',
       'I morse ringde en visselblåsare på Näste. De tänker göra det igen. Den här gången är det Eagle S som ska lastas.',
       'Åk ut till raffinaderiet för att snoka. Jag vill ha bilder på Eagle S och på allt som tyder på att tipset stämmer.',

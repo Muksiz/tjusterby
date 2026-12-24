@@ -44,7 +44,7 @@ describe('the mail', () => {
   test('the tip is the editor\'s, on 1975, Eagle S and the hole in the fence', () => {
     const m = MAILS.find(q => q.id === 'naste'), body = m.body.join(' ')
     expect(m.from).toBe('Redaktören'); expect(m.subject).toBe('Hot tip')
-    for (const word of ['1975', 'Eagle S', 'visselblåsar', 'hål i staketet', 'gamla del', 'bilder', 'https://fi.wikipedia.org/wiki/Vuoden_1975_arsenikkiskandaali']) expect(body).toContain(word)
+    for (const word of ['1975', 'Eagle S', 'visselblåsar', 'hål i staketet', 'gamla del', 'bilder', '690 tunnor', 'https://fi.wikipedia.org/wiki/Vuoden_1975_arsenikkiskandaali']) expect(body).toContain(word)
   })
   test('a kept story comes back whole, a broken one starts over', () => {
     const S = freshStory(); tickStory(S, TIP_AT); readMail(S, 'naste'); Object.assign(S.missions.naste, { begun: true, seen: true, step: 'tak', photos: { fat: 'data:x' }, cult: 'mote' })
