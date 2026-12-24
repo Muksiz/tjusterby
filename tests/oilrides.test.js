@@ -79,6 +79,14 @@ describe('at the wheel', () => {
     go(R, { f: -1 }, 1.5)
     expect(q.v).toBeLessThan(-1)
   })
+  test('Shift is a van\'s handbrake, also against the throttle; Space does nothing in it', () => {
+    const R = createRides({ env }), q = van(R, -140, Z0, 0)
+    go(R, { f: 1 }, 2); const v = q.v
+    go(R, { f: 0, jump: true }, .1); expect(q.v).toBeGreaterThan(v - .5); expect(q.brake).toBe(false)
+    go(R, { f: 1, run: true }, 2); expect(q.v).toBeLessThan(.2); expect(q.brake).toBe(true)
+    const b = bike(R, -140, Z0, 0)
+    go(R, { f: 1 }, 3); go(R, { jump: true }, 2); expect(b.v).toBeLessThan(.2)
+  })
   test('it turns the way it is steered, both ahead and astern', () => {
     const R = createRides({ env }), q = van(R, -140, Z0, 0)
     go(R, { f: 1, s: 1 }, 1.6)
@@ -94,7 +102,7 @@ describe('at the wheel', () => {
       let s = 0, f = 1
       for (let k = 0; k < 1500; k++) {
         if (k % 25 === 0) { s = r() * 2 - 1; f = r() < .75 ? 1 : -1 }
-        const y = q.y; R.drive({ f, s, run: true }, 1 / 25)
+        const y = q.y; R.drive({ f, s, run: q.kind === 'bike' }, 1 / 25)
         expect(Math.abs(q.y - y)).toBeLessThan(.6)
         expect(inside(q.x, q.z) || q.x > 260).toBe(true)
         expect(Number.isFinite(q.x + q.z + q.h + q.y + q.dive + q.sway + q.lean)).toBe(true)

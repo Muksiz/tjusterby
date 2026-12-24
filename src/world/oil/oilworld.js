@@ -191,6 +191,8 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
     if (mission?.busy) return mission.press()
     if (sitting) return standUp()
     if (me.on) { me.slide = true; return true }
+    // (at the wheel of a van E is the lights and F gets out, as in the player's own car: riding)
+    if (rides.on?.kind === 'van') { switchLights(rides.on); return true }
     if (rides.on) return climbOut()
     const s = nearSpot(), l = ladder(), q = s && s.id !== 'exit' || me.on ? null : rides.near(me.x, me.z, me.y)
     if (q) { climbIn(q); return true }
@@ -208,7 +210,12 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
   }
   const told = (words, secs) => { toldFor = secs; onLine?.(words, secs) }
   const joke = (id, secs = 5) => { const t = SAYS[id]; told(t[Math.floor(Math.random() * t.length)], secs) }
+  const switchLights = q => { q.lights = !q.lights; onSound?.('tick') }
+  // out of a van, by F or a press on what says so
+  function getOut() { return rides.on?.kind === 'van' && !exiting && !mission?.busy && !mission?.seated && climbOut() }
   function climbIn(q) {
+    // (F and Q held since before do nothing until pressed again)
+    wasF = wasQ = true
     rides.enter(q); carts.ride(q); unlooked = 9; me.on = me.move = null; Object.assign(me, { x: q.x, z: q.z, y: q.y, yaw: q.h - Math.PI / 2, pitch: q.kind === 'van' ? -.05 : -.16 })
     onSound?.(q.kind === 'van' ? 'carDoor' : 'tick'); say(true)
   }
@@ -224,7 +231,7 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
   function say(force = false) {
     const b = mission?.busy
     if (b) { const key = `busy|${b.prompt}`; if (!force && key === hintKey) return; hintKey = key; onState?.({ sitting: null, exit: EXIT, prompt: b.prompt, promptId: 'sida' }); return }
-    // (getting off, out or up is by E, as getting on was: nothing says so)
+    // (getting off or up is by E, as getting on was, and nothing says so; out of a van is by F, so that is told)
     const on = rides.on || sitting, s = on ? null : nearSpot(), l = on ? null : ladder(), ride = on || s && s.id !== 'exit' || me.on ? null : rides.near(me.x, me.z, me.y)
     const key = `${sitting?.id ?? ''}|${rides.on ? 1 : 0}|${s?.id ?? ''}${s?.n ?? ''}|${l?.end ?? ''}|${ride?.kind ?? ''}`
     if (!force && key === hintKey) return
@@ -232,7 +239,8 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
     const climb = l && !(s && s.id !== 'exit')
     onState?.({
       sitting: sitting?.id ?? null, exit: EXIT,
-      prompt: ride ? ride.kind === 'van' ? 'Kör' : 'Cykla' : climb ? l.end === 'foot' ? 'Klättra upp' : 'Klättra ner' : s?.label ?? null, promptId: sitting ? 'stand' : rides.on || ride ? 'ride' : climb ? 'ladder' : s?.id ?? null,
+      key: rides.on?.kind === 'van' ? 'F' : 'E',
+      prompt: rides.on?.kind === 'van' ? 'Kliv ur' : ride ? ride.kind === 'van' ? 'Kör' : 'Cykla' : climb ? l.end === 'foot' ? 'Klättra upp' : 'Klättra ner' : s?.label ?? null, promptId: sitting ? 'stand' : rides.on || ride ? 'ride' : climb ? 'ladder' : s?.id ?? null,
     })
   }
   const CONTROL_TURN = 0
@@ -241,11 +249,11 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
   function riding(clock, dt) {
     const q = rides.on, van = q.kind === 'van', k = keys.held, h0 = q.h, f = k.has('down'), horn = k.has('turnL')
     unlooked += dt
+    if (f && !wasF) { wasF = true; if (!van) switchLights(q); else if (getOut() && !rides.on) return }
     if (mission?.seated) input.f = input.s = 0
     const e = rides.drive(input, dt)
     if (e.hit) onSound?.('bump', Math.min(1, e.hit / 9))
     if (e.gate && toldFor <= 0) joke('gate')
-    if (f && !wasF) { q.lights = !q.lights; onSound?.('tick') }
     if (horn && !wasQ) { q.horn = .5; onSound?.(van ? 'vanHorn' : 'bell') }
     wasF = f; wasQ = horn
     if (!van && Math.abs(q.v) > .8 && !input.f && (ticked += Math.abs(q.v) * dt) > .24) { ticked = 0; onSound?.('tick') }
@@ -357,7 +365,7 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
   for (const s of site.spots) if (s.sit) s.at = s.seat ? [s.x + s.sit[0], s.y + s.sit[1], s.z + s.sit[2]] : [s.x + (s.sit[0] - 10.7), s.y + 1.25, s.z + (s.sit[2] + 1.1)]
   say(true)
   return {
-    scene, fov: OIL_FOV, update, hear, interact, standUp, leave() {},
+    scene, fov: OIL_FOV, update, hear, interact, getOut, standUp, leave() {},
     setQuality(q) { fineFar = q === 'low' ? 75 : 135; rigSeen = q === 'low' ? 1 : .5 },
     setBudget(b) { fineFar = b.shadowSize < 4096 || low ? 75 : 135 },
     get sitting() { return sitting?.id ?? null },

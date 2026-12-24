@@ -1,6 +1,6 @@
 // Näste's vans and bicycles as one sees them (van.js, bike.js), standing or driven as world/oil/oildrive.js has them: the
-// livery, the lamps, the turning wheels, and for the one that is ridden the dials, a map of the refinery and one's own
-// gloved hands. Everything is made once and shared; one far off is a single plain mesh.
+// livery, the lamps, the turning wheels, and for the one that is ridden the dials and a map of the refinery (none of the
+// rider is seen, as in the player's own car). Everything is made once and shared; one far off is a single plain mesh.
 import { NASTE_DEEP_CSS } from '../../world/refineryplan.js'
 import * as THREE from 'three/webgpu'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -8,7 +8,7 @@ import { Buf, paint } from '../../world/oil/oilkit.js'
 import { bufGeometry } from './geometry.js'
 import { buildPoints } from './glows.js'
 import { rideMaterials } from './ridemats.js'
-import { VAN, buildHand, buildSleeve, buildSteering, buildVan, buildWheel, vanFlank } from './van.js'
+import { VAN, buildSteering, buildVan, buildWheel, vanFlank } from './van.js'
 import { BIKE, buildBikeWheel, buildCrank, buildFarBike, buildFork, buildFrame } from './bike.js'
 import { canvas, picture } from './panels.js'
 
@@ -119,14 +119,11 @@ export function buildRides(air, list, plan, { low = false } = {}) {
     }
     return rig
   })
-  // the rider's: hands, sleeves, the screens
-  const handGeo = [-1, 1].map(e => keep(join([buildHand(e)]))), sleeveGeo = keep(join([buildSleeve()])), hands = handGeo.map(g => { const o = new THREE.Mesh(g, M.paint); o.rotation.order = 'YXZ'; return o }), sleeves = hands.map(() => new THREE.Mesh(sleeveGeo, M.paint))
+  // the screens in the cab that is driven
   const sc = screens(plan), dash = M.picture(sc.tex, { glow: .9, gloss: .2, room: .2 }), cabScreens = new THREE.Mesh(keep(patches([[screenOf(VAN.plates.dials), [0, 1 - 160 / 512, 1, 1]], [screenOf(VAN.plates.map), [0, 1 - 482 / 512, 1, 1 - 160 / 512]]])), dash)
   const points = buildPoints(air, 12); points.mesh.visible = false; group.add(points.mesh)
   let ridden = null, drawn = 0
-  const p = new THREE.Vector3(), p2 = new THREE.Vector3(), BACK = new THREE.Vector3(-1, 0, 0), UPRIGHT = new THREE.Vector3(0, 1, 0), qn = new THREE.Quaternion(), qm = new THREE.Quaternion()
-  // an arm: the hand at p (in the rig's near group), its sleeve on towards the elbow
-  const arm = (i, x, y, z, ex, ey, ez) => { const s = sleeves[i]; p2.set(ex - x, ey - y, ez - z).normalize(); s.position.set(x + p2.x * .06, y + p2.y * .06, z + p2.z * .06); s.quaternion.setFromUnitVectors(BACK, p2) }
+  const p = new THREE.Vector3(), UPRIGHT = new THREE.Vector3(0, 1, 0)
 
   function pose(r, eyes, clock) {
     const q = r.q, van = q.kind === 'van', on = r === ridden, d = Math.hypot(q.x - eyes.x, q.z - eyes.z), seen = van ? d < 420 : d < 170, close = on || d < (van ? low ? 26 : 48 : low ? 14 : 30)
@@ -139,22 +136,17 @@ export function buildRides(air, list, plan, { low = false } = {}) {
       if (!close) return
       for (let i = 0; i < 4; i++) { const w = r.wheels[i], e = i % 2 ? 1 : -1; w.rotation.y = (i < 2 ? q.steer : 0) + (e < 0 ? Math.PI : 0); w.rotation.z = -q.spin * e }
       const turn = q.steer * 2.5; r.steer.rotation.x = -turn; r.lit.visible = q.lights; r.stop.visible = q.brake
-      if (on) hands.forEach((h, i) => {
-        const e = i ? 1 : -1, a = e * 1.45 - turn, R = .185, cy = Math.cos(a) * R, cz = Math.sin(a) * R, c = Math.cos(-VAN.lean), s = Math.sin(-VAN.lean), x = VAN.wheel[0] - cy * s, y = VAN.wheel[1] + cy * c, z = VAN.wheel[2] + cz
-        h.position.set(x, y, z); qn.setFromAxisAngle(p.set(0, 0, 1), -VAN.lean); h.quaternion.copy(qn).multiply(qm.setFromAxisAngle(p.set(1, 0, 0), a)); arm(i, x - .05, y - .01, z, .45, 1.0, VAN.eye[2] + e * .25)
-      })
     } else {
       r.hull.rotation.set(-q.lean, 0, 0)
       if (!close) return
       r.fork.rotation.y = q.steer; r.wheels[0].rotation.z = r.wheels[1].rotation.z = -q.spin; r.crank.rotation.z = -q.crank; r.lit.visible = q.lights
-      if (on) hands.forEach((h, i) => { const e = i ? 1 : -1; p.set(.21, 1.072, e * .29).applyMatrix4(unhang).applyAxisAngle(UPRIGHT, q.steer).applyMatrix4(hang); h.position.copy(p); h.rotation.set(0, Math.PI / 2 * -1 + e * .22 + Math.PI / 2 + q.steer, 0); h.quaternion.setFromAxisAngle(UPRIGHT, q.steer + e * 1.32); arm(i, p.x - .03, p.y - .0, p.z, -.22, 1.12, e * .36) })
     }
     if (on && van && clock - drawn > .16) { drawn = clock; sc.draw(q, clock) }
   }
   return {
     group, rigs,
     // the one that is ridden, or null
-    ride(q) { ridden = q ? rigs[list.indexOf(q)] : null; for (const o of [...hands, ...sleeves, cabScreens]) { o.removeFromParent(); if (ridden && (o !== cabScreens || q.kind === 'van')) ridden.near.add(o) } drawn = -1 },
+    ride(q) { ridden = q ? rigs[list.indexOf(q)] : null; cabScreens.removeFromParent(); if (q?.kind === 'van') ridden.near.add(cabScreens); drawn = -1 },
     // the rider's eyes, before their head turns: in the world, into o
     eyes(o) { const e = ridden.q.kind === 'van' ? VAN.eye : BIKE.eye; ridden.g.position.set(ridden.q.x, ridden.q.y, ridden.q.z); ridden.g.rotation.set(-ridden.q.roll, ridden.q.h, ridden.q.pitch); ridden.hull.rotation.set(ridden.q.kind === 'van' ? ridden.q.sway : -ridden.q.lean, 0, ridden.q.kind === 'van' ? ridden.q.dive : 0); ridden.g.updateMatrix(); ridden.hull.updateMatrix(); return o.set(...e).applyMatrix4(ridden.hull.matrix).applyMatrix4(ridden.g.matrix) },
     update(eyes, clock) {
