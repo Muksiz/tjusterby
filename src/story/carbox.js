@@ -23,7 +23,7 @@ export function carKeys(kind = CAR) {
         [['Q', 'E'], 'Manuell: växla ner och upp'],
       ]],
       ['Övrigt', [
-        [['C'], 'Byt kameraposition'],
+        [['C'], 'Byt kameravy'],
         [['F'], 'Kliv ur'],
         [['Esc'], 'Paus'],
       ]],
