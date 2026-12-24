@@ -4,7 +4,9 @@ import '../scripts/lib/canvas-stub.js'
 import { test, expect, describe, beforeAll, afterAll } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { mainMap, restoreMap } from '../scripts/lib/mainmap.js'
-import { abutmentPast, bridges, cornerParapet, samplesOf } from '../src/world/roadmesh.js'
+import { abutmentPast, bar, bridges, cornerParapet, samplesOf } from '../src/world/roadmesh.js'
+import { stopLevel } from '../src/world/fleet.js'
+import { busStopOn, ROAD_UP } from '../src/world/land.js'
 import { asphaltOn } from '../src/world/onasphalt.js'
 
 const P = g => { const a = g.attributes.position; return Array.from({ length: a.count }, (_, i) => [a.getX(i), a.getY(i), a.getZ(i)]) }
@@ -39,6 +41,28 @@ describe('a raised corner\'s parapet', () => {
     expect(cornerParapet(arc, 1, () => 7.9)).toEqual([])
     const [g] = cornerParapet(arc, 1, x => x > 3 ? 3 : 7.9)
     expect(Math.min(...P(g).map(p => p[0]))).toBeGreaterThan(2.4)
+  })
+})
+
+describe('a parapet', () => {
+  const S = samplesOf(Array.from({ length: 11 }, (_, i) => Object.assign([i * 2, 0], { y: 5 })))
+  test('is closed all round: every edge of it has a face on either side', () => {
+    const g = bar(S, 0, .4, 1.1, -1.3, [true, false]), V = P(g).map(p => p.map(v => v.toFixed(3)).join()), seen = new Map(), ix = g.index.array
+    for (let t = 0; t < ix.length; t += 3) for (let k = 0; k < 3; k++) { const e = [V[ix[t + k]], V[ix[t + (k + 1) % 3]]].sort().join('|'); seen.set(e, (seen.get(e) ?? 0) + 1) }
+    expect([...seen.values()].every(n => n === 2)).toBe(true)
+  })
+  test('comes down at the end where the bridge meets the ground, full height at the other', () => {
+    const top = x => Math.max(...P(bar(S, 0, .4, 1.1, -1.3, [true, false])).filter(p => Math.abs(p[0] - x) < .01).map(p => p[1]))
+    expect(top(0)).toBeCloseTo(5.15); expect(top(20)).toBeCloseTo(6.1); expect(top(4)).toBeCloseTo(6.1)
+  })
+})
+
+describe('the ground at a bus stop', () => {
+  test('is level with its road out under the bays and the shelters, and as it was further off', () => {
+    const line = Array.from({ length: 81 }, (_, i) => Object.assign([i * 2 - 80, 0], { y: 4 })), st = busStopOn('v', { line, w: 7 }, [0, 0]), hill = (x, z) => 3 + z * .1, h = stopLevel(hill, st)
+    for (const [x, z] of [[0, 6], [0, -10], [8, 9], [-8, -9]]) expect(h(x, z)).toBeCloseTo(4 - ROAD_UP, 5)
+    for (const [x, z] of [[0, 30], [70, 6]]) expect(h(x, z)).toBe(hill(x, z))
+    expect(stopLevel(hill, null)).toBe(hill)
   })
 })
 

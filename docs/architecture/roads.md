@@ -203,9 +203,12 @@ The car parks (Snigel's lot and apron, Kungsporten's, Biltema's: `kit.js asphalt
   (`asphaltSide`). A mouth's asphalt runs a little way in under the road it opens on (`roadgeom.js UNDER`), so no ground
   shows between them. `asphaltOn` (where small roads end) leaves out what lies past a junction's straight cut edge
   (`cutCorners`): `L.roadD` reaches past it.
+- **The bus stop in Tjusterby:** the ground under its bays and shelters is level with the road (`fleet.js stopLevel`, laid over `dirtLevel`).
 - **Bridges:** `roadmesh.js bridges` gives a road, ramps included, a deck, parapets and piers wherever it stands 1.4 or
   more over the ground (two such stretches close together are one). The deck is no wider than the road and the parapets
-  stand outside it, open where another road joins; bits of parapet a few units long are left out.
+  stand outside it, open only where another road's asphalt lies on past them (a ramp's and the motorway's by their very
+  edges, so the two parapets meet where they part); bits a few units long are left out. Each is a `bar`: flat faces, closed
+  ends, its top sloping down where the bridge meets the ground. The motorway's guard rails go on from where they stop.
   Round a raised junction's corners `cornerParapet` carries them on (`drawNode`), and the roads' own open at its mouths
   (`bridges`' `mouth`). Where a road or the railway under a bridge keeps the outermost pier's abutment from the hill the
   deck runs into, another abutment stands on the far side (`abutmentPast`, K108). A railway over the deck is not in the way.

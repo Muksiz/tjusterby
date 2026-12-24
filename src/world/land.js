@@ -427,6 +427,11 @@ export function busStopOn(id, road, P0) {
     const A = near[k - 1], B = near[k], f = (u - A.u) / ((B.u - A.u) || 1)
     return [lerp(A.p[0], B.p[0], f), lerp(A.p[1], B.p[1], f)]
   }
+  // (the road's height there, where its line has them)
+  const yAt = u => {
+    const k = near.findIndex(n => n.u >= u), A = near[k <= 0 ? (k < 0 ? near.length - 1 : 0) : k - 1], B = near[k <= 0 ? (k < 0 ? near.length - 1 : 0) : k]
+    return lerp(A.p.y ?? 0, B.p.y ?? 0, clamp((u - A.u) / ((B.u - A.u) || 1), 0, 1))
+  }
   // (x, z) in the stop's frame: how far along the road (u) and out to the right of it (v), from its nearest point
   // (from the nearest point on the line between the road's points, not the nearest point itself: that one jumps from
   // point to point where the road bends, and the bays' edges with it, in steps)
@@ -450,7 +455,7 @@ export function busStopOn(id, road, P0) {
   })
   // what keeps houses and trees off: the bays and the shelters behind them
   const near_ = (x, z, pad = 0) => { if (Math.hypot(x - Q[0], z - Q[1]) > span + 12) return false; const [u, v] = frame(x, z); return Math.abs(u) < BAY.L + BAY.T + 2 + pad && Math.abs(v) < hw + BAY.W + 5 + pad }
-  return { id, Q, t, r, hw, at, frame, bays, near: near_, C: Q }
+  return { id, Q, t, r, hw, at, yAt, frame, bays, near: near_, C: Q }
 }
 
 // A turning loop off a road (land.js M.loops: the rubbish trucks' at Valkom in Lovisa). A truck (a bus, once) arrives

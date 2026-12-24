@@ -36,7 +36,7 @@ export const AIR = { x: 190, y: 12, len: 190, a: 0 }
 // road signs by the roads: [text, x, z, facing (radians), kind]; kind 'e18' is the green motorway shield
 export const SIGNS = [
   ['E18', 150, 430, .3, 'e18'], ['E18', 470, 178, .2, 'e18'],
-  ['Porvoo\nBorgå', 296, 298, .2, 'place'], ['Kullo', 187, 383, -.2, 'place'], ['Tjusterby\nTyysteri', 348, 222, -.1, 'place'],
+  ['Porvoo\nBorgå', 296, 298, .2, 'place'], ['Kullo', 187, 383, -.2, 'place'], ['Tjusterby\nTyysteri', 348, 222, -.1, 'small'],
 ]
 
 // small place-name signs set by hand on the map (map units, not the old board's): [text, x, z, a (rotation.y, the face
