@@ -10,14 +10,14 @@ const root = f => join(import.meta.dir, '..', f), read = f => readFileSync(root(
 const tick = () => new Promise(r => setTimeout(r, 0))
 
 // a page and a video that starts as the browser allows: 'sound', 'silent' (only without sound) or 'never'
-function rig(allows = 'sound') {
+function rig(allows = 'sound', away = false) {
   const page = new EventTarget(), video = new EventTarget(), clock = { t: 0, run: null, stopped: false }
-  page.document = { hidden: false }
-  Object.assign(video, { currentTime: 0, plays: 0, paused: true, play() { this.plays++; if (allows === 'never' || allows === 'silent' && !this.muted) return Promise.reject(new Error('NotAllowedError')); this.paused = false; return Promise.resolve() }, pause() { this.paused = true } })
-  const film = playIntro(video, { page, volume: .4, now: () => clock.t, after: f => { clock.run = f; return 1 }, stop: () => { clock.stopped = true } })
+  const focus = { away, told: [], on(f) { this.told.push(f) }, go(to) { this.away = to; for (const f of this.told) f(to) } }
+  Object.assign(video, { currentTime: 0, plays: 0, paused: true, play() { this.plays++; if (allows === 'never' || allows === 'silent' && !this.muted) return Promise.reject(new Error('NotAllowedError')); this.paused = false; return Promise.resolve() }, pause() { if (this.paused) return; this.paused = true; this.dispatchEvent(new Event('pause')) } })
+  const film = playIntro(video, { page, volume: .4, focus, now: () => clock.t, after: f => { clock.run = f; return 1 }, stop: () => { clock.stopped = true } })
   const key = k => { const e = Object.assign(new Event('keydown', { cancelable: true }), { key: k }); page.dispatchEvent(e); return e }
   const pass = (ms, plays = 0) => { for (let i = 0; i < ms; i += 500) { clock.t += 500; video.currentTime += plays; clock.run() } }
-  return { page, video, film, clock, key, pass }
+  return { page, video, film, clock, focus, key, pass }
 }
 
 describe('the film at the start', () => {
@@ -52,8 +52,33 @@ describe('the film at the start', () => {
     expect(await rig('never').film.over).toBe('failed')
     const slow = rig(); await tick()
     slow.pass(30e3, .5); expect(slow.film.on).toBe(true)
-    slow.page.document.hidden = true; slow.pass(STUCK * 2); expect(slow.film.on).toBe(true)
-    slow.page.document.hidden = false; slow.pass(STUCK + 1000); expect(await slow.film.over).toBe('failed')
+    slow.focus.go(true); slow.pass(STUCK * 2); expect(slow.film.on).toBe(true)
+    slow.focus.go(false); slow.pass(STUCK + 1000); expect(await slow.film.over).toBe('failed')
+  })
+  test('it waits while the player is in another window or tab, and goes on when they are back', async () => {
+    const r = rig(); await tick()
+    r.focus.go(true); expect([r.video.paused, r.film.on]).toEqual([true, true])
+    r.pass(STUCK * 3); await tick(); expect([r.video.paused, r.film.on]).toEqual([true, true])
+    r.focus.go(false); await tick(); expect([r.video.paused, r.video.muted, r.film.on]).toEqual([false, false, true])
+    // (over, it is never started again)
+    r.key('Escape'); const n = r.video.plays; r.focus.go(true); r.focus.go(false); expect(r.video.plays).toBe(n)
+  })
+  test('opened in the background it starts when the player comes', async () => {
+    const r = rig('sound', true); await tick(); expect(r.video.plays).toBe(0)
+    r.focus.go(false); await tick(); expect(r.video.paused).toBe(false)
+  })
+  test('the browser pausing it does not leave it standing: on again, silent if it must be', async () => {
+    const r = rig('silent'); await tick(); await tick()
+    // (the sound asked for by a key that isn't enough, Alt on the way to another window: Chrome pauses the film)
+    r.key('Alt'); r.video.pause(); await tick(); await tick()
+    expect([r.video.paused, r.video.muted, r.film.on]).toEqual([false, true, true])
+  })
+  test('left before it got going, it is not taken for a film that may not play', async () => {
+    const r = rig(), play = r.video.play
+    r.focus.go(true)
+    r.video.play = () => Promise.reject(Object.assign(new Error('interrupted'), { name: 'AbortError' }))
+    r.focus.go(false); await tick(); expect([r.film.on, r.video.muted]).toEqual([true, false])
+    r.video.play = play; r.focus.go(true); r.focus.go(false); await tick(); expect(r.video.paused).toBe(false)
   })
 })
 

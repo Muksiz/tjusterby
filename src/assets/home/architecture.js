@@ -300,9 +300,10 @@ export function buildHomeArchitecture(S = createSurfaces({ size: 16 })) {
 
   // ---------- the low side walls ----------
   for (const s of [-1, 1]) {
-    shell.push(piece(slab(.1, kneeY - floorY + .1, z1 - z0), CHARCOAL, { x: s * (x1 - .05), y: floorY }, 'rough', { grain: 'y' }))
+    // (up into the roof's thickness, not through its sheets)
+    shell.push(piece(slab(.1, kneeY - floorY - .15, z1 - z0), CHARCOAL, { x: s * (x1 - .05), y: floorY }, 'rough', { grain: 'y' }))
     rooms.push(piece(slab(.1, kneeY - floorY + .05, z1 - z0), WHITE, { x: s * (x1 - .16), y: floorY }, 'plaster'))
-    for (let z = z0 + .2; z < z1 - .1; z += .21) shell.push(piece(bevel(.028, kneeY - floorY, .05, .006), CHARCOAL, { x: s * (x1 + .012), y: floorY - .02, z }, 'rough'))
+    for (let z = z0 + .2; z < z1 - .1; z += .21) shell.push(piece(bevel(.028, kneeY - floorY - .13, .05, .006), CHARCOAL, { x: s * (x1 + .012), y: floorY - .02, z }, 'rough'))
     // painted panelling, a cap and a skirting board, in the open rooms
     const from = s < 0 ? bathroom.z1 : z0 + .11, f = s * (x1 - .215)
     for (let z = from + .055; z < z1 - .12; z += .11) rooms.push(piece(board(.107, .98, .004).rotateX(Math.PI / 2).rotateY(-s * Math.PI / 2), WHITE, { x: f, y: floorY + .55, z }, 'plain', { rough: .55, grain: 'y', relief: .5 }))

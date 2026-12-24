@@ -5,7 +5,7 @@ import * as THREE from 'three/webgpu'
 import { MapControls } from 'three/addons/controls/MapControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { createWorldRenderer } from './material.js'
-import { createBudget, mapSteps } from './budget.js'
+import { createBudget, mapSteps, stepsFor } from './budget.js'
 import { walkMatrices, markCasters, CASTER_LAYER } from './scenewalk.js'
 import { createTripDrive } from './tripdrive.js'
 import { createRest } from './rest.js'
@@ -167,7 +167,10 @@ export async function createWorld(container, hooks, opts = {}) {
   const { renderer, backend } = await createWorldRenderer({ antialias: curQuality === 'high', forceWebGL })
   // the frame budget (budget.js): when the frame rate stays low, the shadow map every second frame, the far cars looking
   // round themselves less often, then fewer pixels; given back when there is room. ?nobudget: none of it
-  let budget = createBudget({ steps: mapSteps(curQuality) })
+  // (dynamicRes: whether it may lower the resolution)
+  let dynamicRes = opts.dynamicRes !== false
+  const newBudget = () => createBudget({ steps: stepsFor(mapSteps(curQuality), dynamicRes) })
+  let budget = newBudget()
   const budgetOn = !(typeof location !== 'undefined' && new URLSearchParams(location.search).has('nobudget'))
   const pixelRatio = () => Math.min(devicePixelRatio, curQuality === 'high' ? 2 : 1) * budget.settings.res
   renderer.setPixelRatio(pixelRatio())
@@ -2460,11 +2463,12 @@ export async function createWorld(container, hooks, opts = {}) {
     debugRoads: () => where === 'lovisa' ? { L: lv.L, infra: lv.infra } : { L, infra },
     debugVehicles: () => vehicles,
     backend,
+    setDynamicRes(on) { dynamicRes = !!on; budget = newBudget(); applyBudget() },
     setQuality(q) {
-      const low = q === 'low'
-      // (each quality has steps of its own: it starts again from all of it)
-      if (low !== (curQuality === 'low')) budget = createBudget({ steps: mapSteps(q) })
+      const low = q === 'low', was = curQuality
       curQuality = low ? 'low' : 'high'
+      // (each quality has steps of its own: it starts again from all of it)
+      if (curQuality !== was) budget = newBudget()
       applyBudget()
       renderer.setPixelRatio(pixelRatio())
       resize()

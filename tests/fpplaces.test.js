@@ -9,6 +9,7 @@ import { createOuting } from '../src/story/drive.js'
 import { PLACES } from '../src/story/places.js'
 import { homeEntryAt, playerHomeExitPose, homeLocalToWorld, PLAYER_HOME } from '../src/world/playerhome.js'
 import { HOME_LAYOUT, HOME_SPAWN } from '../src/world/home/homeplan.js'
+import { roofOver } from '../src/assets/home/pieces.js'
 import { garageSlope } from '../src/world/home/homeclimate.js'
 import { daylight, sunAt } from '../src/world/sky.js'
 import * as THREE from 'three/webgpu'
@@ -209,7 +210,8 @@ describe('the house as a place (homeworld.js)', () => {
     const st = states.at(-1)
     expect(st.sitting).toBe(null)
     expect(st.hint).toBe(null)
-    expect(st.exit).toContain('Tjusterby')
+    // (nothing says that one can go out: one walks off the plot)
+    expect(st.exit).toBeUndefined()
     place.dispose()
   })
 
@@ -250,6 +252,19 @@ describe('the house as a place (homeworld.js)', () => {
     place.look(at.x + 1.4, at.z, Math.PI / 2)
     expect(place.interact()).toBe(true); expect(place.interact()).toBe(false)
     expect(driven).toEqual(['supra'])
+    place.dispose()
+  })
+
+  test('nothing of the side walls sticks out through the roof', async () => {
+    const { place } = await build(), { house: h } = HOME_LAYOUT, solid = []
+    place.scene.updateMatrixWorld(true)
+    place.scene.traverse(o => { if (o.isMesh && !o.material.transparent && o.castShadow) solid.push(o) })
+    for (const side of [-1, 1]) for (const x of [h.x1 - .005, h.x1 + .015]) for (let z = h.z0 + .15; z < h.z1 - .1; z += .07) {
+      const hit = new THREE.Raycaster(new THREE.Vector3(side * x, 4, z), new THREE.Vector3(0, -1, 0), 0, 4).intersectObjects(solid, false)[0]
+      // (the roof's sheets there, or a seam on them)
+      expect(hit.point.y).toBeLessThan(roofOver(x) + .08)
+      expect(hit.point.y).toBeGreaterThan(roofOver(x) - .02)
+    }
     place.dispose()
   })
 

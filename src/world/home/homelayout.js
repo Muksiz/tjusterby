@@ -73,5 +73,8 @@ export const HOME_LAYOUT = {
   supra: { x: 9.15, y: .02, z: 8.95, w: 1.86, d: 4.36 },
   // (the button on the garage's right wall that brings the Supra back, by the opening)
   recall: { x: 11.72, y: 1.3, z: 5.45 },
-  exitZ: 10.6,
+  // (the firewood in its lean-to against the garage's left wall, and how far outside the fence one can walk before the map
+  // takes over)
+  woodpile: { x0: 5.8, x1: 6.4, z0: .7, z1: 3.1 },
+  roam: 5,
 }

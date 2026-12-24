@@ -12,7 +12,8 @@ import { TYCOON_SAVE, editions } from '../tycoon/bladet.js'
 import { climateOf } from '../climate.js'
 import { storyTimers } from './timers.js'
 import { ambient, pauseAudio, setVolume, sfx } from '../audio/sound.js'
-import { RES_STEPS, createBudget } from '../world/budget.js'
+import { RES_STEPS, createBudget, stepsFor } from '../world/budget.js'
+import { PREFS, prefsOf } from '../prefs.js'
 import { createPlaceSwitch } from '../world/fpplaces.js'
 import { PAINTINGS, PRINTS, homeArt, togglePrint } from '../world/home/homeart.js'
 import { createKeys, keyTyping } from '../world/keys.js'
@@ -36,6 +37,7 @@ import { createPause } from './pause.js'
 import { MAP_TOOLS, TELEPORTS, TOOLS, TRAFFIC_TOOLS, devQuery } from './devtools.js'
 import { createFps } from './fps.js'
 import { intro, skipOnce } from './intro.js'
+import { focus, frost } from './focus.js'
 import { SAVE, eraseAll, journalOf, openRegions, restoreStory, tickStory } from './state.js'
 
 const $ = s => document.querySelector(s), params = new URLSearchParams(location.search), DEV = params.has('dev'), HELD = DEV && params.has('nobudget')
@@ -44,9 +46,9 @@ const read = k => { try { return JSON.parse(localStorage.getItem(k)) } catch { r
 let resetting = false
 const KEY = SAVE + (DEV ? '-dev' : ''), S = restoreStory(read(KEY)), save = () => { if (resetting) return; try { localStorage.setItem(KEY, JSON.stringify(S)) } catch { /* private mode, or full */ } }
 // (the graphics, the sound and what hangs on the walls at home are shared with Tjusterby Tycoon)
-const PREFS = 'tjusterby-3d-prefs', prefs = read(PREFS) ?? {}
-const initialQuality = prefs.quality === 'low' ? 'low' : 'high'
-const initialRenderer = params.has('webgl') || prefs.renderer === 'webgl' ? 'webgl' : 'webgpu'
+const prefs = prefsOf(read(PREFS))
+const initialQuality = prefs.quality
+const initialRenderer = params.has('webgl') ? 'webgl' : prefs.renderer
 // (noGpu: neither the browser nor the computer can do WebGPU: it runs on WebGL 2 whatever is chosen, and the choice is kept)
 let quality = initialQuality, engine = initialRenderer, noGpu = false
 const artNow = () => homeArt((read(PREFS) ?? prefs).homeArt)
@@ -56,7 +58,7 @@ function saveArt(art) {
   try { localStorage.setItem(PREFS, JSON.stringify(cur)) } catch { /* private mode, or full */ }
 }
 const level = v => (v ?? 100) / 100
-setVolume({ master: level(prefs.vol?.master) })
+setVolume({ master: level(prefs.vol.master) })
 
 // ---------- what is on the screen ----------
 const veil = $('#veil'), text = (el, t) => { if (el.textContent !== t) el.textContent = t }
@@ -142,7 +144,7 @@ const switcher = createPlaceSwitch(PLACES, {
   },
   async prepare(p) {
     if (p.frame) return
-    budget = createBudget({ steps: RES_STEPS }); res = 1; p.setBudget?.(budget.settings)
+    freshBudget(p)
     camera.fov = p.fov ?? 60; size(); walkMatrices(p.scene)
     const hidden = []; p.scene.traverse(o => { if (o.frustumCulled) { o.frustumCulled = false; hidden.push(o) } })
     try { await renderer.compileAsync(p.scene, camera) } catch { /* compiled when it is first drawn */ }
@@ -244,7 +246,7 @@ function heardOutside(m) {
   // The initial walk state can arrive while the frame is still loading.
   if (m.walking !== undefined) walking = m.walking
   if (switcher.id !== 'ute') return
-  if (m.pause) { outYou = m.you ?? null; return openPause() }
+  if (m.pause) { outYou = m.you ?? null; return m.freed ? mouseFreed(openPause) : openPause() }
   if (m.fps !== undefined) return text(fpsBox, `${m.fps} fps`)
   if (m.film !== undefined) { film = m.film; if (!film) line(['Du', 'Nu är det mörkt. De borde ha gått hem.'], 6) }
   if (m.tod !== undefined) { S.tod = m.tod; if (m.seen && !S.missions.naste.seen) { S.missions.naste.seen = true; save() } }
@@ -292,12 +294,14 @@ function countFrame(now, p) {
   const out = p?.frame, tab = pc.open ? pc.tab : ''
   const look = prefs.storyFps === 'off' || !p || busy || out && film || switcher.id === 'raffinaderi' && nasteWorld?.cult.kneeling ? 'off' : tab && tab !== 'map' ? 'over ink' : tab ? 'over' : 'on'
   if (look !== fpsLook) { fpsLook = look; fpsBox.hidden = look === 'off'; fpsBox.className = `fps ${look}`; if (busy) fpsBox.textContent = '' }
-  if (look === 'off' || out || pause.open) { fps.reset(); return }
+  if (look === 'off' || out || pause.open || frozen) { fps.reset(); return }
   const v = fps.frame(now)
   if (v !== null) text(fpsBox, `${v} fps`)
 }
 
 // ---------- a frame ----------
+// a place's frame budget, from the start: all of the resolution, and whether it may be lowered (the caller sets the size)
+function freshBudget(p) { budget = createBudget({ steps: stepsFor(RES_STEPS, prefs.dynamicRes) }); res = 1; p.setBudget?.(budget.settings) }
 function frame(now) {
   requestAnimationFrame(frame)
   const t0 = performance.now(), gone = Math.max(0, Math.min(1, (now - last) / 1000)), dt = Math.min(.1, gone); last = now
@@ -306,7 +310,7 @@ function frame(now) {
   // (the room built behind the film waits for it to end, once its first frames are drawn)
   if (intro.on && !settling) return
   // (behind the computer's window there is nothing to see: the room waits)
-  if (!p || p.frame || pc.open || api.paused || pause.open) return
+  if (!p || p.frame || pc.open || api.paused || pause.open || frozen) return
   clock += dt
   // (the camera drawn in, and out again)
   { const f = p.fov ?? 60, to = zoomed && switcher.id === 'raffinaderi' ? 20 : f; if (camera.fov !== to) camera.fov = Math.abs(camera.fov - to) < .05 ? to : camera.fov + (to - camera.fov) * (reduce ? 1 : Math.min(1, dt * 9)) }
@@ -333,7 +337,8 @@ let tick = performance.now()
 setInterval(() => {
   const now = performance.now(), dt = Math.min(1, (now - tick) / 1000); tick = now
   const p = switcher.place
-  if (!p || pause.open || intro.on) return
+  if (focus.away) freeze()
+  if (!p || pause.open || frozen || intro.on) return
   timers.step(dt * 1000)
   if (switcher.id === 'home' && !document.hidden) {
     const came = tickStory(S, dt)
@@ -355,28 +360,61 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.repeat)
 document.addEventListener('keyup', e => { if (e.key === 'Escape') { escAt = 0; switcher.place?.escUp?.() } }, true)
 function openPause() {
   const { place } = switcher
-  if (!place || busy || intro.on || pc.open || pause.open || $('#artdlg').open || veil.classList.contains('on')) return
+  if (!place || busy || frozen || intro.on || pc.open || pause.open || $('#artdlg').open || veil.classList.contains('on')) return
+  if (!place.frame) lock.want(false)
+  hold()
+  pausedAt = performance.now()
+  menu.show(switcher.id, switcher.id === 'ute' && walking)
+}
+// the scene, its sounds and its effects stop (the frame loop and the timers look at pause.open and frozen), and go on
+function hold() {
   keys.clear(); zoomed = false
-  if (place.frame) place.rest(true)
-  else lock.want(false)
+  if (switcher.place.frame) switcher.place.rest(true)
   pauseAudio(true)
   // Let the loading veil finish fading even if Esc arrives on the first playable frame.
   frozenEffects = [$('#black'), $('#flash')].flatMap(el => el.getAnimations()).filter(a => a.playState === 'running')
   for (const effect of frozenEffects) effect.pause()
-  pausedAt = performance.now()
-  menu.show(switcher.id, switcher.id === 'home' || switcher.id === 'ute' && walking)
 }
-function resume() {
-  menu.close()
+function release() {
   for (const effect of frozenEffects) effect.play()
   frozenEffects = []
   if (resizePending) { size(); resizePending = false }
   last = tick = performance.now()
-  setVolume({ master: level(prefs.vol?.master) })
   pauseAudio(false)
+}
+function resume() {
+  menu.close()
+  setVolume({ master: level(prefs.vol.master) })
+  release()
   const p = switcher.place
   if (p.frame) { p.focus(); p.rest(false, escAt) }
   else { el.focus(); lock.want(true) }
+}
+// The player looks at another window or tab (focus.js): everything stands still under a blur until they are back. What is
+// being loaded goes on, and is frozen once it is there (the timer above asks again); the pause menu stands still already.
+// (?nobudget: scripts and measurements, in windows nobody has clicked)
+let frozen = false
+function freeze() {
+  if (frozen || HELD || !switcher.place || busy || intro.on || pause.open || veil.classList.contains('on')) return
+  frozen = true
+  hold(); frost(true)
+}
+function thaw() {
+  if (!frozen) return
+  frozen = false
+  frost(false); release()
+  const p = switcher.place
+  if (p?.frame) { p.focus(); p.rest(false) }
+  // (going away freed the mouse. A browser that wants a click for it gets one on the view: mouselock.js)
+  else if (lock.wanted) lock.want(true)
+}
+focus.on(away => away ? freeze() : thaw())
+// The mouse let go by the browser: the player's Esc, or the window left, which is told a moment before or after it
+function mouseFreed(esc) {
+  const times = focus.times
+  focus.check()
+  if (focus.away) return
+  setTimeout(() => { focus.check(); if (!focus.away && focus.times === times) esc() }, 100)
 }
 function escapeStory() {
   if (!$('#card').hidden) { $('#card').hidden = true; return }
@@ -405,7 +443,7 @@ let caughtAt = -1e9
 // Browsers can consume Esc to release pointer lock without sending a keydown.
 document.addEventListener('pointerlockchange', () => {
   caughtAt = performance.now()
-  if (lock.wanted && !lock.locked && !busy && !pc.open && !pause.open) escapeStory()
+  if (lock.wanted && !lock.locked && !busy && !pc.open && !pause.open) mouseFreed(() => { if (lock.wanted && !lock.locked) escapeStory() })
 })
 for (const type of ['mousemove', 'pointermove']) addEventListener(type, e => { if (e.target === el && (busy || performance.now() - caughtAt < 150)) e.stopImmediatePropagation() }, true)
 addEventListener('contextmenu', e => { if (e.target === el) e.preventDefault() })
@@ -415,13 +453,17 @@ const pc = createComputer($('#pc'), { story: () => S, issues: () => editions(rea
 const menu = createPause(pause, {
   pc, journal: () => journalOf(S), resume, // (the frame's Esc handed on to this page: not a second one)
   escaping: () => lock.escaping || switcher.place?.frame && performance.now() - pausedAt < 300,
-  settings: () => ({ quality, renderer: noGpu ? 'webgl' : engine, storyFps: prefs.storyFps === 'off' ? 'off' : 'on', autoFollow: prefs.autoFollow === false ? 'off' : 'on', dev: DEV ? 'on' : 'off', debug: prefs.debug ? 'on' : 'off', stress: String(prefs.debugStress ?? 1), noGpu, master: prefs.vol?.master ?? 100, restart: quality !== initialQuality || engine !== initialRenderer }),
+  settings: () => ({ quality, renderer: noGpu ? 'webgl' : engine, dynamicRes: prefs.dynamicRes ? 'on' : 'off', storyFps: prefs.storyFps, autoFollow: prefs.autoFollow ? 'on' : 'off', dev: DEV ? 'on' : 'off', debug: prefs.debug ? 'on' : 'off', stress: String(prefs.debugStress ?? 1), noGpu, master: prefs.vol.master, restart: quality !== initialQuality || engine !== initialRenderer }),
   change(name, value) {
     if (name === 'dev') { switchDev(value === 'on'); return true }
     const next = read(PREFS) ?? {}
     if (name === 'master') prefs.vol = next.vol = { master: value }
     // (whether Tycoon's camera goes to what happens: the frame hears of it from the storage)
     else if (name === 'autoFollow') prefs.autoFollow = next.autoFollow = value === 'on'
+    else if (name === 'dynamicRes') {
+      prefs.dynamicRes = next.dynamicRes = value === 'on'
+      if (!switcher.place.frame) { freshBudget(switcher.place); resizePending = true }
+    }
     else if (name === 'debug') prefs.debug = next.debug = value === 'on'
     else if (name === 'stress') prefs.debugStress = next.debugStress = +value
     else {
@@ -432,8 +474,7 @@ const menu = createPause(pause, {
     }
     try { localStorage.setItem(PREFS, JSON.stringify(next)); return true } catch { return false }
   },
-  // (at home as out through the front door)
-  above: () => switcher.id === 'home' ? outTheDoor() : switcher.place?.above?.(),
+  above: () => switcher.place?.above?.(),
   dev: DEV && {
     teleports: TELEPORTS, tools: TOOLS, mapTools: MAP_TOOLS, trafficTools: TRAFFIC_TOOLS,
     go: id => id === 'ute' ? outTheDoor() : go(id),
@@ -480,7 +521,7 @@ async function boot() {
   el = renderer.domElement; el.tabIndex = 0; el.setAttribute('aria-label', 'Spelet i första person'); $('#view').append(el)
   camera = new THREE.PerspectiveCamera(66, 1, .06, 9000)
   lock = createMouseLock(el)
-  addEventListener('resize', () => { if (pause.open) resizePending = true; else size() }); size()
+  addEventListener('resize', () => { if (pause.open || frozen) resizePending = true; else size() }); size()
   last = performance.now(); requestAnimationFrame(frame)
   if (DEV || import.meta.env.DEV) window.__story = api
   // (a mission left half way is taken up again from the computer)
