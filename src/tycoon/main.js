@@ -28,6 +28,7 @@ import {
   sopStep, acceptSop, declineSop, sopOpen, SOP_OFFER, SOP_TRIP, SOP_ANG, SOP_MIN,
 } from './game.js'
 import { freightShown } from './caps.js'
+import { speedo } from './speedo.js'
 import { ICONS } from './icons.js'
 import { SECRET_FILM, addEnding, allEndings, readEndings } from './endings.js'
 import { freshPaper, note, publish } from './paper.js'
@@ -1079,22 +1080,15 @@ setInterval(() => {
 }, 500)
 
 // ---------- speedometer ----------
-// while driving in first person, words alone like the other notices (world/index.js api.driveSpeed, km/h): the speed, and
-// under it the gear and what is switched on (never the damage: the car itself shows that). Only written when it changes
+// while driving in first person and seeing the car from outside, words alone like the other notices (speedo.js: what
+// they say). Only written when it changes
 setInterval(() => {
-  const v = world?.driveSpeed, el = $('#speed')
-  if (v == null) { hidden(el, true); return }
-  const kmh = Math.round(Math.abs(v)), box = world.driveBox, g = box.gear
-  const isSupra = box.spec === 'supra'
-  const gear = box.launch ? 'Startklar' : g < 0 ? 'R' : (box.manual ? 'M' : 'D') + g
-  const mode = box.manual ? 'Manuell' : box.cruise > 0 ? `Farthållare ${box.cruise}` : 'Automat'
-  const dsc = isSupra ? (box.dsc ? 'VSC av' : 'VSC på') : (box.dsc ? 'DSC av' : 'DSC på')
-  const rpmText = box.manual ? ` · ${Math.round(box.rpm / 100) * 100} varv/min` : ''
-  const extra = isSupra && box.boost > .05 ? ` · ${(box.boost * 1.4).toFixed(1)} bar` : ''
-  text($('#speedv'), String(kmh))
-  text($('#speedg'), `${gear}${rpmText}${extra}`)
-  text($('#speedm'), `${mode} · ${dsc}`)
-  hidden(el, false)
+  const say = speedo(world?.driveSpeed ?? null, world?.driveBox, world?.cockpit)
+  hidden($('#speed'), !say)
+  if (!say) return
+  text($('#speedv'), say.speed)
+  text($('#speedg'), say.gear)
+  text($('#speedm'), say.systems)
 }, 100)
 
 // ---------- debug mode ----------

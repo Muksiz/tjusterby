@@ -184,12 +184,12 @@ function display() {
       c.beginPath(); c.arc(255, 169, 16, Math.PI - .65, Math.PI + .65); c.stroke()
       c.beginPath(); c.arc(255, 169, 11, 0, Math.PI * 2); c.stroke()
       label('ABS', 255, 174, 13, amber)
-    } else if (b.cruise > 0) {
-      label('CC ' + b.cruise, 255, 178, 22, '#6fe9ac')
     }
     c.fillStyle = '#354761'; c.fillRect(511, 20, 2, 152)
     c.textAlign = 'left'
-    label(DSC[b.dsc], 109, 179, 20, b.dsc ? amber : muted)
+    // (up here, where the steering wheel hides neither)
+    label(DSC[b.dsc], 546, 145, 19, b.dsc ? amber : muted)
+    if (b.cruise > 0) label('CC ' + b.cruise, 672, 145, 19, '#6fe9ac')
     if (b.cut > .01 && flashOn) label('DSC', 413, 177, 24, amber)
     label('V8  ' + Math.round(b.charge * 100) + '%', 546, 175, 20, cyan)
     const charging = b.regen > 0
@@ -376,12 +376,12 @@ function supraDisplay() {
       c.beginPath(); c.arc(255, 169, 16, Math.PI - .65, Math.PI + .65); c.stroke()
       c.beginPath(); c.arc(255, 169, 11, 0, Math.PI * 2); c.stroke()
       label('ABS', 255, 174, 13, amber)
-    } else if (b.cruise > 0) {
-      label('CC ' + b.cruise, 255, 178, 22, '#6fe9ac')
     }
     c.fillStyle = '#3a2d36'; c.fillRect(511, 20, 2, 152)
     c.textAlign = 'left'
-    label(SUPRA_DSC[b.dsc], 109, 179, 20, b.dsc ? amber : muted)
+    // (up here, where the steering wheel hides neither)
+    label(SUPRA_DSC[b.dsc], 546, 145, 19, b.dsc ? amber : muted)
+    if (b.cruise > 0) label('CC ' + b.cruise, 672, 145, 19, '#6fe9ac')
     if (b.cut > .01 && flashOn) label('VSC', 413, 177, 24, amber)
     // Pure turbo inline-6 telemetry: boost pressure in bar (instead of hybrid battery)
     const bar = (b.boost * 1.4).toFixed(1)

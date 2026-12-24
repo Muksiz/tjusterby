@@ -96,13 +96,14 @@ export function createRides({ env, movers = [], racks = [], gate = GATE_AT.x + 3
       }
       return null
     },
-    // one frame of the one that is ridden. input: { f, s, run, jump }. Returns { hit: how hard it struck, gate: true at the way out }
+    // one frame of the one that is ridden. input: { f, s, run, jump }: Shift (run) is a van's handbrake, as in the
+    // player's own car; on a bicycle it pedals faster, and Space (jump) brakes. Returns { hit: how hard it struck, gate: true at the way out }
     drive(input, dt) {
       const q = rides.on, K = q.K, van = q.kind === 'van', event = { hit: 0, gate: false }
       dt = Math.min(dt, .1)
       const f = input.f || 0, off = pave(q.x, q.z) > .6 && Math.abs(q.y - env.ground(q.x, q.z)) < .3, slope = Math.sin(q.pitch)
       const top = (van ? K.top : input.run ? K.fast : K.top) * (off ? K.rough : 1) * (van || slope <= 0 ? 1 : clamp(1 - slope * 3.4, .3, 1)), v0 = q.v
-      const stop = input.jump ? K.brake * (van ? .85 : 1) : 0
+      const stop = (van ? input.run : input.jump) ? K.brake * (van ? .85 : 1) : 0
       let a = 0
       if (f > 0) a = q.v < -.2 ? K.brake : q.v < top ? K.power * (input.run && !van ? 1.35 : 1) * (1 - .72 * clamp(q.v / top, 0, 1)) : -2.2
       else if (f < 0) a = q.v > .2 ? -K.brake : q.v > -K.reverse ? -K.power * .55 : 0

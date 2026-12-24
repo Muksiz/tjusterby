@@ -2231,6 +2231,8 @@ export async function createWorld(container, hooks, opts = {}) {
     get driveSpeed() { return fp.speed },
     // Drivetrain readout for the driving HUD
     get driveBox() { return fp.driven?.box ?? null },
+    // (the car driven is seen from its driver's seat)
+    get cockpit() { return fp.cockpit },
     // the player's cars out on the map: { m5, supra }, each { x, z, h, board } or null; and into one of them from the map
     setCars: at => fp.setCars(at),
     cars: () => fp.cars(),
