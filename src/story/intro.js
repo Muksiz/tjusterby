@@ -3,7 +3,7 @@
 // Nothing on the screen but the film. Esc ends it, and nothing says so. Browsers let a page start a film with sound only
 // once the player has clicked or pressed a key there (some remember it from earlier visits): until then it plays silent,
 // and the first click or key turns its sound on. Where the film has not been rendered the game goes straight on to the house.
-//   A page of its own script, small, so the film is up before three.js has been fetched.
+//   Small, and started by start.js before main.js is fetched, so the film is up before three.js is there.
 
 // how long the film may stand still (not come, or stop on the way) before the game goes on without it, ms
 export const STUCK = 8000
