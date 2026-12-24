@@ -20,15 +20,14 @@ kbd{font:700 13px/1 Rubik,sans-serif;background:var(--gold);color:var(--gold-ink
 /* the notices: words alone on the view (their colours and shadow: placethemes.css) */
 .hud>*{position:absolute;color:var(--say);text-shadow:var(--shade)}
 .goal{top:22px;left:26px;max-width:min(420px,calc(100vw - 52px));display:grid;line-height:1.35}
-.goal span{font-size:12px;color:var(--tint)}
-.goal b{font-size:15.5px;font-weight:500}
+.goal b{font-size:13.5px;font-weight:500}
 .hud>:is(.prompt,.away,.cardkey){display:flex;align-items:center;gap:8px;padding:4px;font-size:12.5px;font-weight:500;line-height:1.35;pointer-events:auto}
 .hud>:is(.prompt,.away,.cardkey):hover{color:var(--tint)}
 .hud>:is(.away,.cardkey){top:18px;right:22px}
 .hud>:is(.away,.cardkey) kbd{order:1}
 .hud>:is(.shoot,.cardkey){top:46px}
-.goal em{display:flex;gap:6px;align-items:center;font-size:13px;font-style:normal;color:var(--say-soft)}
-.goal svg{width:14px;height:14px;color:var(--tint);filter:drop-shadow(0 0 3px rgb(0 0 0 / .8))}
+.goal em{display:flex;gap:6px;align-items:center;font-size:12px;font-style:normal;color:var(--say-soft)}
+.goal svg{width:12px;height:12px;color:var(--tint);filter:drop-shadow(0 0 3px rgb(0 0 0 / .8))}
 .goal i{font-style:normal}
 .hud>.prompt{left:50%;bottom:88px;transform:translateX(-50%);gap:8px;font-size:14px;white-space:nowrap}
 /* (what is said stands low, as a film's subtitles; over a note or a question it moves up) */
@@ -49,7 +48,7 @@ body:has(:is(#note,#ask):not([hidden])) .line{top:15%;bottom:auto}
 .fps.ink{color:var(--ink);text-shadow:none}
 /* the swimming hall (swimhud.js) */
 .film{position:fixed;inset:0;pointer-events:none;opacity:0}
-.task{top:94px;left:26px;width:min(260px,calc(100vw - 52px));display:grid;gap:2px;line-height:1.35}
+.task{top:80px;left:26px;width:min(260px,calc(100vw - 52px));display:grid;gap:2px;line-height:1.35}
 .task b{font-size:14.5px;font-weight:500}
 .task span{font-size:13px;color:var(--say-soft)}
 .task em{font-style:normal;font-size:13.5px;font-weight:600;color:var(--tint);margin-top:4px;font-variant-numeric:tabular-nums}
@@ -189,7 +188,7 @@ body:has(#artdlg[open])>.hud{visibility:hidden}
   --pad:clamp(22px,4vw,60px);padding:0;width:min(1120px,93vw);height:min(740px,89dvh);max-width:none;max-height:none;border:1px solid color-mix(in srgb,var(--wash) 20%,transparent);border-radius:8px;background:var(--panel);color:var(--text);box-shadow:0 24px 80px #0007;overflow:hidden}
 #pause[open]{display:grid;grid-template-columns:clamp(230px,26vw,310px) 1fr}
 #pause::backdrop,.askbox::backdrop{background:rgb(0 0 0 / .19);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
-body:has(:is(#pause,#leave)[open])>:is(.hud,.fps){visibility:hidden}
+body:has(:is(#pause,#leave,#carbox)[open])>:is(.hud,.fps){visibility:hidden}
 #pause>aside{padding:clamp(20px,5vh,48px) 18px 26px;background:var(--side);display:flex;flex-direction:column;gap:clamp(16px,5vh,44px);overflow:auto}
 #pause h1{font-size:clamp(30px,3vw,40px);font-weight:500;line-height:1.15;padding-left:17px;letter-spacing:-.04em}
 #pause :focus-visible{outline-color:var(--text)}
@@ -215,6 +214,21 @@ body:has(:is(#pause,#leave)[open])>:is(.hud,.fps){visibility:hidden}
 .askbox button+button{--accent:var(--opts)}
 .askbox button:is(:hover,:focus-visible){background:color-mix(in srgb,var(--accent) 32%,var(--base))}
 .askbox :focus-visible{outline-color:var(--text)}
+/* what the car's keys do, the first time one gets into it (carbox.js) */
+.carbox{width:min(760px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto}
+.carkeys{display:grid;grid-template-columns:1fr 1fr;gap:26px 40px;align-items:start}
+.carkeys section:first-child{grid-row:span 2}
+.carkeys h3{font-size:17px;font-weight:500;line-height:1.3;margin-bottom:10px;color:var(--grafik)}
+.carkeys section:nth-child(2) h3{color:var(--opts)}
+.carkeys section:nth-child(3) h3{color:var(--diary)}
+.carkeys dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:9px 14px;align-items:center;font-size:15px;line-height:1.3}
+.carkeys dt{display:flex;gap:5px}
+.carkeys dd{margin:0;color:var(--soft)}
+.carbox kbd{min-width:26px;height:26px;padding:0 7px;border-radius:13px;border-color:color-mix(in srgb,var(--wash) 55%,transparent);font-size:12.5px;color:var(--text);text-shadow:none;box-shadow:none}
+.carbox footer{display:flex;align-items:center;justify-content:space-between;gap:24px;margin-top:28px}
+.carbox footer p{display:block;font-size:15px;line-height:1.4;color:var(--text)}
+.carbox footer button{flex:none;min-width:130px}
+@media(max-width:620px){.carkeys{grid-template-columns:1fr;gap:20px}.carbox footer{display:grid;gap:16px}}
 #pause #pauseMap{padding:0;display:grid;color:var(--ink)}
 #pauseMap .mapkeys,#pauseMap .legend{display:none}
 #pauseMap .mapcard{max-height:80%;overflow:auto}

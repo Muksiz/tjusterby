@@ -531,7 +531,7 @@ function tip(kind, h) {
   switch (kind) {
     case 'bale': return `<b>Höbal</b>Klicka för +${eur(clickValue(S))}`
     case 'golden': return '<b>Guldbal!</b>Klicka innan den försvinner'
-    case 'playerHome': return '<b>Ditt hus i Tjusterby</b>Det med hängmattan'
+    case 'playerHome': return '<b>Ditt hus</b>'
     case 'traktor': case 'lastbil': case 'buss': case 'tag': return `<b>${NAMES[kind]}</b>${own(kind)}<i>Klicka för att följa</i>`
     case 'sopbil': return `<b>Sopbil</b>Nylands sopor till Valkom · ${own('sopbil')}${S.sop.job ? `<br>${S.sop.job.n} kör åt ${S.sop.job.from}` : ''}<i>Klicka för att följa</i>`
     case 'ville': return `<b>Ville</b>${h?.obj?.userData.out ? 'På väg till Gupittaa med en portfölj i baksätet' : 'På väg hem från Gupittaa'} · ${S.villes} ${S.villes === 1 ? 'resa' : 'resor'} hittills<i>Klicka för att följa</i>`
@@ -656,7 +656,7 @@ function walkUI(st) {
   const immersive = !!st
   if (OUT) {
     document.body.classList.toggle('ute', immersive)
-    outside?.tellParent({ walking: !!st })
+    outside?.tellParent({ walking: !!st, car: st?.mode === 'drive' ? st.carKind : null })
   }
   if (game.classList.contains('walking') !== immersive) {
     if (immersive && $('#panel').contains(document.activeElement)) document.activeElement.blur()
@@ -1101,12 +1101,11 @@ setInterval(() => {
 }, 500)
 
 // ---------- speedometer ----------
-// while driving in first person, above the frame rate in the same look (world/index.js api.driveSpeed, km/h); the text
-// only written when it changes
-let shown = ''
+// while driving in first person, words alone like the other notices (world/index.js api.driveSpeed, km/h): the speed, and
+// under it the gear and what is switched on. Only written when it changes
 setInterval(() => {
   const v = world?.driveSpeed, el = $('#speed')
-  if (v == null) { if (!el.hidden) { el.hidden = true; shown = '' } return }
+  if (v == null) { hidden(el, true); return }
   const kmh = Math.round(Math.abs(v)), box = world.driveBox, g = box.gear, dmg = Math.round((world.driveDamage || 0) * 100)
   const isSupra = box.spec === 'supra'
   const gear = box.launch ? 'Startklar' : g < 0 ? 'R' : (box.manual ? 'M' : 'D') + g
@@ -1114,11 +1113,13 @@ setInterval(() => {
   const dsc = isSupra ? (box.dsc ? 'VSC av' : 'VSC på') : (box.dsc ? 'DSC av' : 'DSC på')
   const rpmText = box.manual ? ` · ${Math.round(box.rpm / 100) * 100} varv/min` : ''
   const extra = isSupra && box.boost > .05 ? ` · ${(box.boost * 1.4).toFixed(1)} bar` : ''
-  const text = `${gear} · ${kmh} km/h${rpmText}${dmg > 0 ? ` · Skada ${dmg} %` : ''}\n${mode} · ${dsc}${extra}`
-  if (text !== shown) { shown = text; el.textContent = text }
+  text($('#speedv'), String(kmh))
+  text($('#speedg'), `${gear}${rpmText}${extra}`)
+  text($('#speedm'), `${mode} · ${dsc}`)
+  text($('#speedd'), dmg > 0 ? `Skada ${dmg} %` : '')
   el.classList.toggle('dmg-warn', dmg >= 35 && dmg < 70)
   el.classList.toggle('dmg-crit', dmg >= 70)
-  if (el.hidden) el.hidden = false
+  hidden(el, false)
 }, 100)
 
 // ---------- debug mode ----------

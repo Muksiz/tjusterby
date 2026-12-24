@@ -1145,6 +1145,7 @@ export async function createWorld(container, hooks, opts = {}) {
     awayView: (x, z) => { if (!tripDrive?.between(x, z)) return null; curtain(); return roadEnd(where) },
     letGo: () => { fly = null; if (follow) { follow = null; hooks.onFollow?.(null) } },
     fov: f => { camera.fov = f; frameView() },
+    filmed: () => !!guest?.cam,
   })
   // Space: follow the vehicle nearest the middle of the view, or let go of the one followed. While following, the arrows go to the next vehicle that way on the
   // screen (camera.js followDirIndex), the player's or, in debug mode, a background car (they would only let go of it
