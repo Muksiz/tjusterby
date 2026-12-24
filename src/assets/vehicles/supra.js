@@ -3,37 +3,13 @@
 // the paint and trim are one mesh each, body panels smoothed and nose/tail rounded in plan, all four wheels share
 // one geometry, and reflections match the M5's studio shine.
 import * as THREE from 'three/webgpu'
-import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js'
-import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
-import { MAT, part, merge, mesh } from '../../world/kit.js'
-import { standardMat } from '../../world/material.js'
-import { addBeams } from './lights.js'
-import { createBackfire } from './backfire.js'
+import { part, merge } from '../../world/kit.js'
+import { assembleCar, ball, block, carMaterials, disc, panel, plate } from './playercar.js'
 
 // Baby blue metallic paint (sRGB vertex colour shaded by high-metalness clearcoat envMap, matching the M5's shine)
 const babyBlue = 0x72c5f4, black = 0x0b0e12, gloss = 0x151a21, carbon = 0x22262e
 const metal = 0xc8d2dc, glass = 0x1d3140, tyre = 0x141518, caliperRed = 0xd4222a, amber = 0xd97a16
 const radius = .338, frontAxle = 1.28, rearAxle = -1.19, END = 2.19
-
-const block = (c, x, y, z, w, h, d, rz = 0, rx = 0, ry = 0) =>
-  part(new THREE.BoxGeometry(w, h, d), c, { x, y, z, rz, rx, ry })
-const disc = (c, x, y, z, r, depth, ry = 0) =>
-  part(new THREE.CylinderGeometry(r, r, depth, 24).rotateX(Math.PI / 2), c, { x, y, z, ry })
-const ball = (c, x, y, z, sx, sy, sz) =>
-  part(new THREE.SphereGeometry(1, 16, 10), c, { x, y, z, sx, sy, sz })
-
-// A polygon (a fan from its first point), mirrored onto the left with its winding reversed.
-function panel(c, s, ...points) {
-  const vertices = []
-  if (s < 0) points.reverse()
-  for (let i = 2; i < points.length; i++) {
-    for (const [x, y, z] of [points[0], points[i - 1], points[i]]) vertices.push(x, y, s * z)
-  }
-  const geo = new THREE.BufferGeometry()
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3))
-  geo.computeVertexNormals()
-  return part(geo, c)
-}
 
 // Sculpted A90 plan-view taper: sweeping nose cone curving back cleanly to the corners and muscular rounded tail.
 export function roundSupra(x, y, z) {
@@ -305,72 +281,12 @@ function caliperGeometry() {
   return merge(parts)
 }
 
-// Reflective plates reading TJ-090 (Tjusterby A90), at the back and the front.
-function plate(parts, x, y, dir) {
-  const segments = [[0, 1, 4, 1], [0, 0, 4, 1], [0, -1, 4, 1], [1, .5, 1, 3], [1, -.5, 1, 3], [0, 0, 1, 5], [-1, .5, 1, 3], [-1, -.5, 1, 3]]
-  const zero = [0, 2, 3, 4, 6, 7], nine = [0, 1, 2, 3, 4, 6]
-  const glyphs = [[0, 5], [2, 3, 4], [1], zero, nine, zero]
-  parts.push(block(0xe2e6df, x, y, 0, .008, .118, .48),
-    block(0x1548a8, x + dir * .003, y, dir * .215, .008, .118, .048))
-  glyphs.forEach((glyph, i) => {
-    for (const index of glyph) {
-      const [u, v, w, h] = segments[index]
-      parts.push(block(black, x + dir * .007, y + .029 * v, -dir * (-.158 + .062 * i + .017 * u), .004, .014 * h, .01 * w))
-    }
-  })
-}
-
-// Smooth creased normals, tessellate cleanly, and apply the A90 plan-view rounding with analytic normal transform.
-function body(parts) {
-  const geo = new TessellateModifier(.16, 8).modify(toCreasedNormals(merge(parts), Math.PI / 4.5))
-  const p = geo.attributes.position, n = geo.attributes.normal, e = 1e-3, v = new THREE.Vector3()
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), at = roundSupra(x, y, z)
-    const a = (roundSupra(x + e, y, z) - at) / e, b = (roundSupra(x, y + e, z) - at) / e, c = (roundSupra(x, y, z + e) - at) / e
-    const nx = n.getX(i) / a
-    v.set(nx, n.getY(i) - b * nx, n.getZ(i) - c * nx).normalize()
-    n.setXYZ(i, v.x, v.y, v.z)
-    p.setX(i, at)
-  }
-  return geo
-}
-
-// Same studio reflection map recipe as the M5 so the baby blue clearcoat shines just as brightly at every quality.
-function reflections() {
-  const W = 128, H = 64, data = new Uint8Array(W * H * 4)
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
-    const v = j / (H - 1), sky = v > .5
-    let k = sky ? 225 - (v - .5) * 220 : 40 + v * 90
-    k += 76 * Math.exp(-(((v - .54) / .035) ** 2))
-    if (v > .66 && v < .82 && (i + 8) % 32 < 7) k = 255
-    const o = (j * W + i) * 4
-    data[o] = Math.min(255, k * .96); data[o + 1] = Math.min(255, k); data[o + 2] = Math.min(255, sky ? k * 1.08 : k * .9); data[o + 3] = 255
-  }
-  const map = new THREE.DataTexture(data, W, H)
-  map.mapping = THREE.EquirectangularReflectionMapping
-  map.colorSpace = THREE.SRGBColorSpace
-  map.magFilter = map.minFilter = THREE.LinearFilter
-  map.needsUpdate = true
-  return map
-}
-
+// (what plate() needs: reading TJ-090, Tjusterby A90)
+const PLATE = { h: .118, w: .48, band: .048, at: .215, row: .029, line: .014, first: -.158, step: .062, col: .017 }
 let _mats = null
-function materials() {
-  if (_mats) return _mats
-  const envMap = reflections()
-  const mat = (roughness, metalness, envMapIntensity) => {
-    const m = standardMat({ vertexColors: true, roughness, metalness, envMap, envMapIntensity })
-    m.userData.noSnow = true
-    m.userData.shine = envMapIntensity
-    return m
-  }
-  return _mats = { paint: mat(.245, .67, 1.05), trim: mat(.24, .4, .8), wheel: mat(.34, .55, .7) }
-}
 
 export function supraCar() {
-  const car = new THREE.Group(), exterior = new THREE.Group(), parts = [], lamps = [], lights = [], wheels = []
-  car.rotation.order = 'YZX'
-  parts.push(
+  const parts = [
     // Underbody tray
     block(black, 0, .4, 0, 4.05, .48, 1.18),
     // Toyota emblems front & rear
@@ -382,50 +298,16 @@ export function supraCar() {
     // Central F1-style rear rain light housing inside diffuser (white reverse LED bar is its own mesh)
     block(black, -2.182, .275, 0, .016, .135, .135),
     block(0x9a1023, -2.189, .295, 0, .008, .065, .078),
-  )
-  plate(parts, -2.185, .615, -1)
-  plate(parts, 2.178, .335, 1)
-  const M = materials(), wheel = wheelGeometry(), caliper = caliperGeometry()
-  for (const s of [-1, 1]) {
-    shell(parts, s)
-    cabin(parts, s)
-    nose(parts, lamps, s)
-    tail(parts, lights, s)
-    for (const x of [frontAxle, rearAxle]) {
-      const pivot = new THREE.Group(), spin = new THREE.Group()
-      const rim = mesh(wheel, M.wheel, { shadow: false }), grip = mesh(caliper, M.wheel, { shadow: false })
-      pivot.position.set(x, radius, s * (x < 0 ? .81 : .785))
-      if (s < 0) rim.rotation.y = grip.rotation.y = Math.PI
-      spin.add(rim)
-      pivot.add(spin, grip)
-      pivot.userData.spin = spin
-      exterior.add(pivot)
-      wheels.push(pivot)
-    }
-  }
-  const rear = MAT.red.clone()
-  rear.userData.noSnow = true
-  const reverse = standardMat({ color: 0xdce6f0, emissive: 0xffffff, emissiveIntensity: 0, roughness: .22 })
-  reverse.userData.noSnow = true
-  const painted = c => Math.abs(c.getAttribute('color').getX(0) - BLUE.r) < 1e-3 && Math.abs(c.getAttribute('color').getY(0) - BLUE.g) < 1e-3 && Math.abs(c.getAttribute('color').getZ(0) - BLUE.b) < 1e-3
-  const fire = createBackfire([-1, 1].flatMap(s => TIPS.map(z => [roundSupra(-2.195, TIP_Y, z), TIP_Y, s * z])))
-  car.add(...fire.glow)
-  const paintMesh = mesh(body(parts.filter(painted)), M.paint)
-  const trimMesh = mesh(body(parts.filter(g => !painted(g))), M.trim)
-  const rearMesh = new THREE.Mesh(body(lights), rear)
-  const revMesh = new THREE.Mesh(body([block(0xffffff, -2.19, .235, 0, .008, .028, .07)]), reverse)
-  const front = new THREE.Mesh(body(lamps), MAT.ledLamp)
-  exterior.add(paintMesh, trimMesh, rearMesh, revMesh)
-  car.add(front)
-  car.add(exterior, fire.mesh)
-  Object.assign(car.userData, {
-    exterior, rear, reverse, wheels, fire, flames: fire.mesh, glow: fire.glow, materials: M, reflective: Object.values(M),
-    damageMeshes: [paintMesh, trimMesh, rearMesh, revMesh, front], damaged: false, brokenFront: false, brokenRear: false,
-    wheelRadius: radius, halfLen: END, roofY: 1.08,
+  ]
+  plate(parts, -2.185, .615, -1, '090', PLATE)
+  plate(parts, 2.178, .335, 1, '090', PLATE)
+  return assembleCar({
+    parts, paint: babyBlue, round: roundSupra, cut: .16, M: _mats ??= carMaterials(), wheel: wheelGeometry(), caliper: caliperGeometry(),
+    sides(parts, lamps, lights, revLights, s) {
+      shell(parts, s); cabin(parts, s); nose(parts, lamps, s); tail(parts, lights, s)
+      if (s > 0) revLights.push(block(0xffffff, -2.19, .235, 0, .008, .028, .07))
+    },
+    radius, axles: [[frontAxle, .785], [rearAxle, .81]], tips: { at: TIPS, x: -2.195, y: TIP_Y },
+    beams: [2.02, .56, .68, false, 2.18, true], halfLen: END, roofY: 1.08,
   })
-  addBeams(car, 2.02, .56, .68, false, 2.18, true)
-  // Lamp glare faces outside. Keep only the road illumination in the cabin.
-  exterior.add(front, ...car.userData.flare)
-  return car
 }
-const BLUE = new THREE.Color(babyBlue)

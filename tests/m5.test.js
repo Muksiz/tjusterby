@@ -3,7 +3,8 @@ import { headlights } from '../src/assets/vehicles/lights.js'
 import * as THREE from 'three/webgpu'
 import { expect, test } from 'bun:test'
 import { MAT } from '../src/world/kit.js'
-import { playerCar, poseM5 } from '../src/assets/vehicles/m5.js'
+import { playerCar } from '../src/assets/vehicles/m5.js'
+import { poseCar } from '../src/assets/vehicles/playercar.js'
 import { supraCar } from '../src/assets/vehicles/supra.js'
 import { createDebris } from '../src/world/debris.js'
 import { createSkidMarks, SKID_LIFE } from '../src/world/skidmarks.js'
@@ -16,13 +17,13 @@ test('the M5 rolls in both directions and steers only its front axle', () => {
   const running = rear.emissiveIntensity
   expect(wheels).toHaveLength(4)
   expect((wheels[0].position.x - wheels[1].position.x) * CAR_SIZE).toBeCloseTo(CAR.wheelbase, 1)
-  poseM5(car, 1, .2, true)
+  poseCar(car, 1, .2, true)
   expect(rear.emissiveIntensity).toBeGreaterThan(running)
   for (const wheel of wheels) {
     expect(wheel.rotation.y).toBe(wheel.position.x > 0 ? .2 : 0)
     expect(wheel.userData.spin.rotation.z * wheel.position.y).toBeCloseTo(-1)
   }
-  poseM5(car, -1, 0, false)
+  poseCar(car, -1, 0, false)
   expect(rear.emissiveIntensity).toBe(running)
   for (const wheel of wheels) expect(wheel.userData.spin.rotation.z).toBeCloseTo(0)
 })
@@ -62,16 +63,16 @@ test('a backfire bursts back out of the tips and burns out; its light shows only
   const shown = () => { let n = 0; for (let i = 0; i < look.count; i++) if (look.getX(i) > 0 && look.getW(i) > 0) n++; return n }
   const back = () => { let x = 0; for (let i = 0; i < at.count; i++) x = Math.min(x, at.getX(i)); return x }
   const bang = age => ({ bangs: 3, bangAge: age })
-  poseM5(car, 0, 0, false)
+  poseCar(car, 0, 0, false)
   expect(shown()).toBe(0)
-  poseM5(car, 0, 0, false, bang(.01), 0)
+  poseCar(car, 0, 0, false, bang(.01), 0)
   const early = back()
   expect(shown()).toBeGreaterThan(40)
   expect(glow.map(g => g.material.opacity)).toEqual([0, 0, 0])
-  poseM5(car, 0, 0, false, bang(.1), 1)
+  poseCar(car, 0, 0, false, bang(.1), 1)
   expect(back()).toBeLessThan(early)
   for (const g of glow) expect(g.material.opacity).toBeGreaterThan(0)
-  poseM5(car, 0, 0, false, bang(.5), 1)
+  poseCar(car, 0, 0, false, bang(.5), 1)
   expect(shown()).toBe(0)
   for (const g of glow) expect(g.material.opacity).toBe(0)
 })
@@ -92,7 +93,7 @@ test('daylight and low-energy crackles reduce the reach and brightness of exhaus
   const car = playerCar()
   const { at, look } = car.userData.flames.geometry.attributes
   function sample(intensity, night) {
-    poseM5(car, 0, 0, false, { bangs: 7, bangAge: .045, intensity }, night)
+    poseCar(car, 0, 0, false, { bangs: 7, bangAge: .045, intensity }, night)
     let alpha = 0, reach = 0
     for (let i = 0; i < look.count; i++) {
       alpha += look.getW(i)
@@ -114,17 +115,17 @@ test('front and rear wheels spin independently, reverse lights glow only in reve
     expect(reverse).toBeTruthy()
     expect(reverse.emissiveIntensity).toBe(0)
     // RWD/AWD burnout: rear wheels spin while front wheels stay stationary
-    poseM5(car, 0, 0, false, { gear: 1, bangs: 0, bangAge: 1 }, 0, 2)
+    poseCar(car, 0, 0, false, { gear: 1, bangs: 0, bangAge: 1 }, 0, 2)
     for (const w of wheels) {
       if (w.position.x > 0) expect(w.userData.spin.rotation.z).toBeCloseTo(0, 6)
       else expect(Math.abs(w.userData.spin.rotation.z)).toBeGreaterThan(4)
     }
     expect(reverse.emissiveIntensity).toBe(0)
     // Reverse lights turn on when gear < 0 and off when rear is broken
-    poseM5(car, 0, 0, false, { gear: -1, bangs: 0, bangAge: 1 }, 0, 0)
+    poseCar(car, 0, 0, false, { gear: -1, bangs: 0, bangAge: 1 }, 0, 0)
     expect(reverse.emissiveIntensity).toBeGreaterThan(2)
     car.userData.brokenRear = true
-    poseM5(car, 0, 0, false, { gear: -1, bangs: 0, bangAge: 1 }, 0, 0)
+    poseCar(car, 0, 0, false, { gear: -1, bangs: 0, bangAge: 1 }, 0, 0)
     expect(reverse.emissiveIntensity).toBe(0)
 
     // Crash debris uses the active car's paint palette (green for M5, baby blue for Supra)

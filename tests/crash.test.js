@@ -5,7 +5,7 @@ import {
   WALKER, CRASH, KMH, solidGrid, createSurface, createWalker, walkStep, freeSpot, exitSpot,
   createCar, driveStep, createCrashCam, crashCamStep,
 } from '../src/world/walk.js'
-import { damageM5, resetM5Damage } from '../src/assets/vehicles/m5.js'
+import { damageCar, resetCarDamage } from '../src/assets/vehicles/playercar.js'
 
 const flat = () => 0
 const DT = 1 / 60
@@ -200,7 +200,7 @@ describe('3. damage accumulation and fatal crashes', () => {
     expect(Math.abs(car.v)).toBeLessThan(.5)
   })
 
-  test('M5 3D mesh deforms on damageM5 and restores cleanly on resetM5Damage', () => {
+  test('M5 3D mesh deforms on damageCar and restores cleanly on resetCarDamage', () => {
     const geo = new THREE.BoxGeometry(5, 1.1, 1.9, 10, 4, 6)
     geo.translate(0, .7, 0)
     const count = geo.attributes.position.count
@@ -214,7 +214,7 @@ describe('3. damage accumulation and fatal crashes', () => {
     m5.userData = { damageMeshes: [paint], wheels, damaged: false, brokenFront: false, brokenRear: false }
 
     const beforePos = new Float32Array(paint.geometry.attributes.position.array)
-    damageM5(m5, { lx: 2.1, lz: .2, severity: .85 }, { front: .9, rear: 0, left: 0, right: 0, total: .9 })
+    damageCar(m5, { lx: 2.1, lz: .2, severity: .85 }, { front: .9, rear: 0, left: 0, right: 0, total: .9 })
     expect(m5.userData.damaged).toBe(true)
     expect(m5.userData.brokenFront).toBe(true)
     let movedVerts = 0
@@ -224,7 +224,7 @@ describe('3. damage accumulation and fatal crashes', () => {
     const skewed = m5.userData.wheels.some(w => Math.abs(w.rotation.x) > .01)
     expect(skewed).toBe(true)
 
-    resetM5Damage(m5)
+    resetCarDamage(m5)
     expect(m5.userData.damaged).toBe(false)
     expect(m5.userData.brokenFront).toBe(false)
     for (let i = 0; i < beforePos.length; i++) expect(paint.geometry.attributes.position.array[i]).toBeCloseTo(beforePos[i], 6)
