@@ -5,6 +5,8 @@
 //                                  [--from frame --to frame] [--still t1,t2,...] [--chrome path] [--gl vulkan|swiftshader]
 //
 // The song is read from where it lies and served to the page only: it is never copied into the repository.
+// Size and frame rate are the film's own (film.js size, fps) unless given. A film the game plays has ship: the whole of it
+// rendered, that copy is made too (SHIP below), ready to commit; --ship path makes it elsewhere.
 // --still t1,t2,... writes a PNG of each moment (seconds) into out/ instead of a video, for checking shots.
 import { loadFilm } from './lib/film.js'
 import { audioInput } from './lib/review.js'
@@ -18,11 +20,15 @@ const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--
 const ROOT = resolve(import.meta.dir, '..')
 const film = await loadFilm(opt('film'))
 const output = join(import.meta.dir, film.id, 'out')
-const W = +opt('w', 1920), H = +opt('h', 1080), FPS = +opt('fps', film.fps)
+const [filmW, filmH] = film.size ?? [1920, 1080], W = +opt('w', filmW), H = +opt('h', filmH), FPS = +opt('fps', film.fps)
 const review = opt('review')
 const still = opt('still', null) || review
 const OUT = resolve(opt('out', still ? output : join(output, film.id + '.mp4')))
 const SONG = opt('song', null)
+// the copy the game plays: even quality, at most some 12 Mbit/s, with bits kept for the dark (aq-mode 3), where a night sky
+// would show in bands
+const SHIP = opt('ship', film.ship && !still && !args.some(a => ['--from', '--to', '--w', '--h', '--fps', '--out'].includes(a)) ? join(ROOT, film.ship) : null)
+const SHIP_AS = ['-c:v', 'libx264', '-preset', 'slow', '-crf', '17', '-maxrate', '12M', '-bufsize', '24M', '-tune', 'film', '-aq-mode', '3', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart']
 mkdirSync(still ? OUT : dirname(OUT), { recursive: true })
 const work = join(tmpdir(), 'tjusterby-render-' + process.pid)
 mkdirSync(work, { recursive: true })
@@ -129,6 +135,7 @@ if (!still && !process.exitCode) {
   if (existsSync(audio)) await run('ffmpeg', ['-y', '-loglevel', 'error', '-i', join(work, 'video.mp4'), ...audioInput(audio, Number(opt('from', 0)), frames, FPS), '-c:v', 'copy', '-c:a', 'aac', '-b:a', '320k', '-movflags', '+faststart', OUT])
   else await run('ffmpeg', ['-y', '-loglevel', 'error', '-i', join(work, 'video.mp4'), '-c', 'copy', OUT])
   console.log(`\n${frames} frames in ${((Date.now() - t0) / 1000).toFixed(0)} s -> ${OUT}`)
+  if (SHIP) { await run('ffmpeg', ['-y', '-loglevel', 'error', '-i', OUT, ...SHIP_AS, resolve(SHIP)]); console.log('the game\'s copy ->', resolve(SHIP)) }
 } else if (!process.exitCode) console.log(review ? 'sheets ->' : 'stills ->', OUT)
 rmSync(work, { recursive: true, force: true })
 process.exit(process.exitCode ?? 0)

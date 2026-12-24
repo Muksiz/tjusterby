@@ -110,7 +110,7 @@ function mapEditSaver() {
 
 export default defineConfig({
   base: './',
-  // three.js lives in its own lazily loaded chunk; story.html (the story), intro.html (the film) and intro-m5.html (the old playable intro) build as standalone entries
+  // three.js lives in its own lazily loaded chunk; story.html (the game's start: the story), intro.html (leads there) and intro-m5.html (the old playable intro) build as standalone entries
   build: {
     chunkSizeWarningLimit: 900,
     rollupOptions: {

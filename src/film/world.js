@@ -41,6 +41,7 @@ import { NIGHT_MATS, MAT, clipUnderLots, updateLotClips } from '../world/kit.js'
 import { windowMats } from '../assets/buildings/house.js'
 import { surfaceSteps } from '../world/surface.js'
 import { AIR } from '../data.js'
+import { buildAurora } from './aurora.js'
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 // the camera's near plane: far enough out that the depth stays fine far off (the film's cameras keep further than this
@@ -49,8 +50,9 @@ const NEAR = 2
 // how thick the snow falls (0–1): a few flakes from a clear sky
 const FLAKES = .6
 // the northern lights: how strong, how much of their green falls on the land (little: the car stays maroon), which way ([x, z]: over Tjusterby's sign, where the film looks, not in the north as in
-// the game), and their clock: where in their drifting they start (seconds) and how fast against the game's
-const AURORA = { amount: .9, light: .3, face: [.33, .944], from: 0, pace: .55 }
+// the game), and their clock: where in their drifting they start (seconds) and how fast. The film's own (aurora.js); the
+// game's light the land and the water, but are not drawn
+const AURORA = { amount: .9, light: .3, face: [.33, .944], from: 0, pace: .6 }
 
 // container: what the canvas goes in. onProgress(0–1) while it builds. capture: rendered frame by frame to a video
 // (cinematics/drive745/): WebGL, so its frames can be read back, one pixel a pixel, no loop of its own. Returns the
@@ -142,6 +144,8 @@ export async function createFilmWorld(container, { quality = 'high', onProgress 
   const tex = name => new THREE.TextureLoader().load(import.meta.env.BASE_URL + name), moonMap = tex('moon.webp')
   moonMap.colorSpace = THREE.SRGBColorSpace
   const sky = buildSky(scene, renderer, { hemi, sun, bg, clouds: tex('clouds.webp'), deck: tex('clouds-deck.webp'), moonMap, quality })
+  const aurora = buildAurora(AURORA.face), dome = scene.getObjectByName('sky'), painted = dome.getObjectByName('aurora')
+  dome.add(aurora.mesh)
   const weather = createWeather(), tod = targetOf('night')
   weather.setMode('clear')
   spring.value = autumn.value = 0
@@ -167,7 +171,7 @@ export async function createFilmWorld(container, { quality = 'high', onProgress 
 
   // ---------- a frame ----------
   let last = performance.now(), clock = 0, night = 1, winterK = 1, waiting = 0, cine = null, noRender = false, res = 1, skyTime = 0
-  const sph = new THREE.Spherical(), sunDir = new THREE.Vector3(), auroraWater = new THREE.Color(0x1fae7c)
+  const sph = new THREE.Spherical(), sunDir = new THREE.Vector3(), moonAt = new THREE.Vector3(), auroraWater = new THREE.Color(0x1fae7c)
   function look({ target: at, dist, phi, theta }) {
     target.set(...at)
     camera.position.setFromSpherical(sph.set(Math.max(2, dist), clamp(phi, .1, 1.51), theta)).add(target)
@@ -187,6 +191,8 @@ export async function createFilmWorld(container, { quality = 'high', onProgress 
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
     const lights = sky.apply(tod, { far: camera.far, winter: winterK, weather, clock: AURORA.from + skyTime * AURORA.pace, aurora: AURORA.amount, auroraFace: AURORA.face, auroraLight: AURORA.light, at: target, eye: camera.position, lit })
+    painted.visible = false
+    aurora.set(AURORA.amount, AURORA.from + skyTime * AURORA.pace, moonAt.subVectors(sky.moon.position, sky.moon.target.position).normalize())
     const haze = Math.max(lights.twilight * .82, weather.cloud, weather.mist)
     scene.fog.near = dist * .81 + 330 * (1 - haze)
     scene.fog.far = dist * 1.42 + 4300 - 3440 * haze

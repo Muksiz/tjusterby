@@ -1,0 +1,73 @@
+// The film the game starts with, every time the page is loaded: public/intro/intro745.mp4 (rendered by
+// cinematics/drive745/, its title cards and fades in it; not in git) over the whole window, while main.js loads the house behind it.
+// Nothing on the screen but the film. Esc ends it, and nothing says so. Browsers let a page start a film with sound only
+// once the player has clicked or pressed a key there (some remember it from earlier visits): until then it plays silent,
+// and the first click or key turns its sound on. Where the film has not been rendered the game goes straight on to the house.
+//   A page of its own script, small, so the film is up before three.js has been fetched.
+
+// how long the film may stand still (not come, or stop on the way) before the game goes on without it, ms
+export const STUCK = 8000
+// said to the page's next load: no film this once (the page loaded again by a setting, not by the player starting the game)
+export const ONCE = 'tjusterby-no-intro'
+
+// video: the element; page: the window; volume: 0..1. Returns { on, over (a promise: how it ended, 'end', 'esc',
+// 'failed'), escAt (Date.now() as Esc went down, 0 without) }; on is true until it is over
+export function playIntro(video, { page = globalThis, volume = 1, now = () => performance.now(), after = (f, ms) => page.setInterval(f, ms), stop = id => page.clearInterval(id) } = {}) {
+  let done, moved = now(), at = -1
+  const I = { on: true, escAt: 0, over: new Promise(r => { done = r }) }
+  function end(how) {
+    if (!I.on) return
+    I.on = false
+    stop(watch)
+    for (const [type, f] of heard) page.removeEventListener(type, f, true)
+    video.pause()
+    done(how)
+  }
+  const sound = () => { video.muted = false }
+  // (the keys are the film's while it plays: the game behind it hears none of them)
+  const heard = [
+    ['keydown', e => {
+      e.stopImmediatePropagation()
+      if (e.key === 'Escape') { e.preventDefault(); I.escAt = Date.now(); end('esc') } else sound()
+    }],
+    ['pointerdown', sound],
+  ]
+  for (const [type, f] of heard) page.addEventListener(type, f, true)
+  video.addEventListener('ended', () => end('end'))
+  video.addEventListener('error', () => end('failed'))
+  // (a tab that is not looked at may have its film held by the browser: that is not being stuck)
+  const watch = after(() => {
+    if (video.currentTime !== at || page.document?.hidden) { at = video.currentTime; moved = now() } else if (now() - moved > STUCK) end('failed')
+  }, 500)
+  video.volume = volume
+  video.muted = false
+  Promise.resolve(video.play()).catch(() => { if (!I.on) return; video.muted = true; return video.play() }).catch(() => end('failed'))
+  return I
+}
+
+// whether this load is a start of the game: not the page loading itself again, nor a tool going straight to a place
+export function wantsIntro(params, dev, session) {
+  try { if (session.getItem(ONCE)) { session.removeItem(ONCE); return false } } catch { /* no storage */ }
+  return !(dev && params.has('place'))
+}
+export const skipOnce = session => { try { session.setItem(ONCE, '1') } catch { /* no storage */ } }
+
+function start() {
+  const box = document.querySelector('#intro'), params = new URLSearchParams(location.search)
+  if (!wantsIntro(params, params.has('dev'), sessionStorage)) { box.remove(); return { on: false, escAt: 0, over: Promise.resolve('none') } }
+  const video = box.querySelector('video')
+  // (named here and not in the page: the build would stop at a file that isn't there)
+  video.src = import.meta.env.BASE_URL + 'intro/intro745.mp4'
+  let master = 100
+  try { master = JSON.parse(localStorage.getItem('tjusterby-3d-prefs'))?.vol?.master ?? 100 } catch { /* as it is */ }
+  const film = playIntro(video, { volume: Math.max(0, Math.min(1, master / 100)) })
+  // (black already as the film ends: that black goes, and what is behind it comes up)
+  film.over.then(how => {
+    // (no film: straight to what comes after it)
+    if (how === 'failed') { box.remove(); return }
+    const gone = () => box.remove()
+    box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 900, easing: 'ease-in-out', fill: 'forwards' }).finished.then(gone, gone)
+  })
+  return film
+}
+export const intro = globalThis.document?.querySelector?.('#intro') ? start() : { on: false, escAt: 0, over: Promise.resolve('none') }

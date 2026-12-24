@@ -21,10 +21,31 @@ final render. All default output stays in the film's ignored `out/` directory.
 
 - Both `inspect` and `preview-film` default to the whole film. Inspection uses one-second intervals by
   default and supports up to 300 samples. Previews default to 640 × 360 at 12 fps.
-- `render-film` defaults to 1920 × 1080 at the film's frame rate. Both video commands take `--fps` and
+- `render-film` defaults to the film's own `size` (1920 × 1080 without one) and frame rate. Both video commands take `--fps` and
   `--song` for films with audio. Use a filename for video `--out`.
 - All five commands take `--width` (16:9, multiples of 32), `--chrome`, `--gl swiftshader` for software
   rendering, and `--q` for film-specific query parameters.
+
+## Standard for films in the game
+
+New films are 2560 × 1440 at 60 frames a second: `size: [2560, 1440], fps: 60` in `film.js`, and `ship: 'public/…mp4'` for the
+video the game plays. `bun cinematics/render.js --film <folder>` then renders the master and makes the game's copy, at most some
+12 Mbit/s. Add the film to `films` in `package.json`.
+
+### Films and production
+
+Rendered films are not kept in git (`public/**/*.mp4` is ignored): they are rendered for production. The build copies whatever
+is in `public/`, so on a computer with a GPU, Chromium and FFmpeg:
+
+```sh
+bun run films     # every film the game plays, into public/
+bun run build     # dist/ now has them; publish dist/
+```
+
+A build made without them works: the game skips a film that isn't there and goes straight on to what comes after it (the intro:
+to the hammock at home). Code that plays a film must do the same (`src/story/intro.js` does), and must name the file in
+JavaScript, not in the HTML, where Vite stops the build at a missing file. Render again after changing a film's code; an old
+video in `public/` is otherwise built in as it is.
 
 ## Add a film
 
@@ -33,7 +54,7 @@ Copy [example/film.js](example/film.js) and [example/main.js](example/main.js) i
 underscores. The commands discover the folder directly. No registry or HTML page is required.
 
 1. Default-export a plain object from `film.js`. It runs in Bun and the browser. Supply `duration` in seconds
-   and `beats` as ordered `[seconds, label]` pairs. Optional fields are `fps` (default 30), `shots` mapping
+   and `beats` as ordered `[seconds, label]` pairs. Optional fields are `size` (`[width, height]`), `fps` (default 30), `shots` mapping
    names to `[start, end)` intervals (`all` is automatic), `models` as names, and `modelTime` (default 0).
    For accurate diagnostics set `letterbox` to the fraction of height covered by each bar and provide
    `fade(t)` returning visibility from 0 to 1.

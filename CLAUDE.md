@@ -71,6 +71,9 @@ points to `Muksiz/tjusterby` instead (often `upstream`; see `git remote -v`). Is
     are `~/Cyan/tjusterby-codex`, `-antigravity`, `-dev-1` and `-dev-2`.
 - **Language.** Commit messages, code comments and pull request text in English; player-facing text in Swedish except for
   the in-car instrument displays (M5 and Supra), which use English.
+- **Rendered films stay out of git.** The videos the game plays are rendered for production (`bun run films`, then `bun run
+  build`; [cinematics/README.md](cinematics/README.md)). Where one is missing, the game must skip it without a word and go on to
+  what comes after it.
 - **Lovisa stays unloaded.** Lovisa (`src/world/lovisa.js`, `public/map/lovisa/`) is an afterthought separate from the
   main game: never preload, eagerly import, or allocate workers/data for it on startup — keep it completely unloaded
   until the player explicitly travels there: by train, or by driving out on the E18 past the main map's edge. The road
@@ -158,6 +161,7 @@ bun scripts/look.js --in raffinaderi --ride van:0   # at the wheel of a refinery
 bun scripts/look.js stuga --in emsalo   # the story's cabin on Emsalö (rooms and yard by name)
 bun scripts/look.js hall --in datacenter   # the story's data center (rooms by name)
 bun scripts/look.js Kupolen --in simmaren   # the simhall as the story's second mission has it
+bun run films                      # render the films the game plays into public/ (git-ignored, needs a GPU); before a production build
 bun run build                      # production build into dist/
 bun run build:editor               # static asset editor into dist-editor/ (scripts/pack-preview.js adds it as editor/)
 bun run preview                    # serve the build

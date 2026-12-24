@@ -5,8 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Gupibladet</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23f4f0e2'/%3E%3Cpath d='M7 8h18M7 13h8M7 17h8M7 21h8M18 13h7v8h-7z' stroke='%2317362b' stroke-width='2.4' fill='none'/%3E%3C/svg%3E">
+<!-- the film the game starts with (src/story/intro.js): up before anything else has loaded -->
+<style>#intro{position:fixed;inset:0;z-index:10;background:#000;cursor:none}#intro video{width:100%;height:100%;object-fit:cover;pointer-events:none}@media(max-aspect-ratio:4/3){#intro video{object-fit:contain}}</style>
 </head>
 <body>
+<div id="intro"><video preload="auto" playsinline disablepictureinpicture aria-label="Introfilm"></video></div>
+<script type="module" src="/src/story/intro.js"></script>
 <main id="view"></main>
 
 <div class="hud">

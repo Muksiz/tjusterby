@@ -195,9 +195,9 @@ describe('the house as a place (homeworld.js)', () => {
   globalThis.document ??= { pointerLockElement: null }
   let buildHomeWorld, HOME_FOV
   beforeAll(async () => ({ buildHomeWorld, HOME_FOV } = await import('../src/world/homeworld.js')))
-  const build = async () => {
+  const build = async (more = {}) => {
     const states = [], sounds = [], el = new EventTarget()
-    const place = await buildHomeWorld({ el, keys: { held: new Set(), fast: false }, quality: 'high', onState: st => states.push(st), onSound: n => sounds.push(n) })
+    const place = await buildHomeWorld({ el, keys: { held: new Set(), fast: false }, quality: 'high', onState: st => states.push(st), onSound: n => sounds.push(n), ...more })
     return { place, states, sounds }
   }
 
@@ -209,6 +209,23 @@ describe('the house as a place (homeworld.js)', () => {
     expect(st.sitting).toBe(null)
     expect(st.hint).toBe(null)
     expect(st.exit).toContain('Tjusterby')
+    place.dispose()
+  })
+
+  test("the game starts in the hammock, looking up at the roof; getting up one stands on the floor beside it", async () => {
+    const { place } = await build({ start: 'hammock' }), camera = new THREE.PerspectiveCamera(), { hammock, house } = HOME_LAYOUT
+    const { night, twilight, dir } = daylight(.7)
+    place.update(0, .016, camera, { night, twilight, tod: .7, sun: dir, winterK: 0, weather: { mode: 'clear' } })
+    expect(place.sitting).toBe('hammock')
+    expect(Math.hypot(camera.position.x - hammock.x, camera.position.z - hammock.z)).toBeLessThan(.6)
+    expect(camera.getWorldDirection(new THREE.Vector3()).y).toBeGreaterThan(.7)
+    place.standUp()
+    const at = place.state()
+    expect(at.sitting).toBe(null); expect(at.y).toBeCloseTo(house.floorY, 2)
+    expect(Math.hypot(at.x - hammock.x, at.z - hammock.z)).toBeLessThan(1.85)
+    // (free to walk off: nothing of the furniture round him)
+    for (let i = 0; i < 5; i++) place.update(i * .016, .016, camera, { night, twilight, tod: .7, sun: dir, winterK: 0, weather: { mode: 'clear' } })
+    expect(Math.hypot(place.state().x - at.x, place.state().z - at.z)).toBeLessThan(.01)
     place.dispose()
   })
 

@@ -7,7 +7,9 @@ import { HOMESTEAD } from '../src/world/homestead.js'
 import { limiterWaves } from '../src/film/diesel.js'
 import { scrapeSamples } from '../src/film/scrape.js'
 import { rng } from '../src/world/geo.js'
-import video from '../cinematics/drive745/film.js'
+import video, { DRIVE } from '../cinematics/drive745/film.js'
+import { TITLE_TOTAL } from '../src/intro/state.js'
+import { CURTAINS, LENGTH, POINTS, foldedLine } from '../src/film/aurora.js'
 import { readFileSync } from 'node:fs'
 import { ROOT } from './mainmap.js'
 import { INTRO_RECT } from '../src/film/rect.js'
@@ -162,7 +164,27 @@ describe('the film', () => {
     const I = introShots(R, D), len = I[0].time[1] - I[0].time[0]
     expect(I.map(s => s.name)).toEqual(['turn1'])
     expect(Math.abs(video.shots.turn1[1] - len)).toBeLessThan(.02)
-    expect(Math.abs(video.duration - len - BLACK)).toBeLessThan(.02)
+    expect(Math.abs(DRIVE - len - BLACK)).toBeLessThan(.02)
+    // (and after it the title cards)
+    expect(video.duration).toBeCloseTo(DRIVE + TITLE_TOTAL, 6)
+    expect(video.fade(video.beats.at(-1)[0])).toBe(1); expect(video.fade(video.duration)).toBe(0)
+  })
+  test('the northern lights: each curtain an even line, whole and in the sky before the camera all through the film', () => {
+    const out = new Float32Array(POINTS * 4)
+    for (const c of CURTAINS) for (const t of [0, 3, 6]) {
+      foldedLine(c, t, out)
+      let ahead = 0
+      for (let i = 0; i < POINTS; i++) {
+        const [x, z, nx, nz] = out.subarray(i * 4, i * 4 + 4)
+        expect(Math.abs(Math.hypot(nx, nz) - 1)).toBeLessThan(1e-5)
+        if (i) expect(Math.abs(Math.hypot(x - out[i * 4 - 4], z - out[i * 4 - 3]) - LENGTH / (POINTS - 1))).toBeLessThan(1e-4)
+        if (z > .3 && Math.abs(x / z) < .58) ahead++
+      }
+      expect(ahead).toBeGreaterThan(POINTS / 4)
+    }
+    // (calm: no curtain jumps from one frame to the next)
+    const next = new Float32Array(POINTS * 4)
+    for (const c of CURTAINS) { foldedLine(c, 2, out); foldedLine(c, 2 + 1 / 60, next); expect(Math.max(...out.map((v, i) => Math.abs(v - next[i])))).toBeLessThan(.02) }
   })
   test('the sharp turn is slid: the tail out through it, the front wheels on opposite lock, a flick back, and straight again', () => {
     const T = wheelTracks(R, 2.67), c = R.cuts[0], at = s => T.at[Math.round(s / T.ds)], mid = at(c.s0 + (c.s1 - c.s0) * .7)
