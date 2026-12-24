@@ -1,6 +1,7 @@
 // Näste's van, in metres: +x ahead, +z its right, the ground y = 0. Its body is sheet metal (skin.js) with everything cut
 // out of it, its cab is what one sees from the driver's seat. As plain arrays (world/oil/oilkit.js); rides.js makes meshes of
 // it. No DOM, no three.js.
+import { NASTE_BLUE, NASTE_DEEP } from '../../world/refineryplan.js'
 import { Buf, PAINT as C, createSite, paint } from '../../world/oil/oilkit.js'
 import { both, box2, disc, poly, rounded, skin } from './skin.js'
 import { smooth } from '../../world/geo.js'
@@ -29,9 +30,9 @@ const flank = sg => (x, y, d = 0) => form(x, y, sg * (W - d))
 const outline = (() => { const f = poly(line.p.filter((_, i) => i % 3 === 0 || i === line.p.length - 1)); return (x, y) => f(x, y) + R - .004 })()
 
 const M = {
-  white: paint(0xf0f1ec, .86), green: paint(0x14733c, .86), lime: paint(0x8ecb3f, .84), plastic: paint(0x23272a, .25), rubber: paint(0x141617, .1), black: paint(0x0b0d0e, .6), chrome: paint(0xd8dddf, .95), silver: paint(0xa9b0b3, .7), bowl: paint(0x5b6468, .9),
+  white: paint(0xf0f1ec, .86), blueSide: paint(NASTE_DEEP, .86), pale: paint(0x6fb4ea, .84), plastic: paint(0x23272a, .25), rubber: paint(0x141617, .1), black: paint(0x0b0d0e, .6), chrome: paint(0xd8dddf, .95), silver: paint(0xa9b0b3, .7), bowl: paint(0x5b6468, .9),
   mirror: paint(0x1a2024, 1), red: paint(0xb01810, .8), amber: paint(0xd87a12, .8), glass: paint(0x8fa6ad, 1), under: paint(0x101213, .05),
-  dash: paint(0x2b2f32, .3, { room: .3 }), dash2: paint(0x3d4347, .32, { room: .3 }), soft: paint(0x565d61, .16, { room: .3 }), roof: paint(0xb9b8ae, .05, { room: .3 }), seat: paint(0x2a3134, .08, { room: .3 }), seat2: paint(0x1f7a46, .1, { room: .3 }), mat: paint(0x191b1c, .05, { room: .3 }), trim: paint(0x9aa2a5, .7, { room: .3 }), dial: paint(0xe9eee6, 0, { glow: .42, room: .3 }), blue: paint(0x59c8ff, 0, { glow: .6 }), dot: paint(0xf2f4ec, .1, { glow: .25, room: .3 }), warn: paint(0xff5a2a, 0, { glow: .7 }), wood: paint(0x9a7448, .2, { room: .3 }), hivis: paint(0xe8e337, .12, { glow: .1, room: .3 }), paper: paint(0xf2efe2, .05, { room: .3 }), cup: paint(0xeae4d2, .4, { room: .3 }), helmet: paint(0xf4f5f0, .75, { room: .3 }), skinny: paint(0xc98f68, .25, { room: .3 }), pine: paint(0x1f7a46, .1, { room: .3 }), tool: paint(0xb8291f, .5, { room: .3 }), blueBox: paint(0x2f69a3, .5, { room: .3 }), shelf: paint(0x8b9296, .5, { room: .3 }), ply: paint(0xa98a5c, .15, { room: .3 }),
+  dash: paint(0x2b2f32, .3, { room: .3 }), dash2: paint(0x3d4347, .32, { room: .3 }), soft: paint(0x565d61, .16, { room: .3 }), roof: paint(0xb9b8ae, .05, { room: .3 }), seat: paint(0x2a3134, .08, { room: .3 }), seat2: paint(NASTE_BLUE, .1, { room: .3 }), mat: paint(0x191b1c, .05, { room: .3 }), trim: paint(0x9aa2a5, .7, { room: .3 }), dial: paint(0xe9eee6, 0, { glow: .42, room: .3 }), blue: paint(0x59c8ff, 0, { glow: .6 }), dot: paint(0xf2f4ec, .1, { glow: .25, room: .3 }), warn: paint(0xff5a2a, 0, { glow: .7 }), wood: paint(0x9a7448, .2, { room: .3 }), hivis: paint(0xe8e337, .12, { glow: .1, room: .3 }), paper: paint(0xf2efe2, .05, { room: .3 }), cup: paint(0xeae4d2, .4, { room: .3 }), helmet: paint(0xf4f5f0, .75, { room: .3 }), skinny: paint(0xc98f68, .25, { room: .3 }), pine: paint(0x1f7a46, .1, { room: .3 }), tool: paint(0xb8291f, .5, { room: .3 }), blueBox: paint(0x2f69a3, .5, { room: .3 }), shelf: paint(0x8b9296, .5, { room: .3 }), ply: paint(0xa98a5c, .15, { room: .3 }),
 }
 const WIND = [S(1.93, 1.29), S(1.2, 2.09)], REAR = [S(-2.6, 1.98), S(-2.62, 1.3)], sMid = (a, b) => [(a + b) / 2, Math.abs(b - a) / 2]
 const sweep = (x, y) => .66 + .94 * smooth(-.1, -2.75, x) ** 1.35 - y
@@ -46,7 +47,7 @@ export function buildVan({ low = false } = {}) {
     skin(body, { surf, u: [-2.68, 2.68, n(5.36)], v: [.22, 2.36, n(2.14)], zones: [
       off, ...arches, { f: door, p: M.glass, to: glass, sink: .014, lip: M.rubber, deep: .05 },
      
-      { f: (_, y) => y - .44, p: M.plastic }, { f: (x, y) => -sweep(x, y), p: M.green }, { f: (x, y) => -(sweep(x, y) + .055), p: M.lime },
+      { f: (_, y) => y - .44, p: M.plastic }, { f: (x, y) => -sweep(x, y), p: M.blueSide }, { f: (x, y) => -(sweep(x, y) + .055), p: M.pale },
     ], rest: M.white })
     if (!low) {
       // (its inside: the cab's dark below the window and light above, the load's bare ply)
@@ -56,13 +57,13 @@ export function buildVan({ low = false } = {}) {
   }
   // ----- over the top, from bumper to bumper -----
   const [wm, wh] = sMid(...WIND), [rm, rh] = sMid(...REAR), lamp = box2(S(2.63, .8), .87, .105, .19, .05), grille = box2(S(2.66, .66), 0, .085, .55, .03), lamps = (u, v) => lamp(u, Math.abs(v)), wind = (u, v) => box2(wm, 0, wh, .905 + (u - WIND[0]) * -.012, .07)(u, v), pane = box2(rm, .43, rh, .345, .06), panes = (u, v) => pane(u, Math.abs(v)), tail = box2(S(-2.65, 1.12), 1.0, .42, .085, .02), tails = (u, v) => tail(u, Math.abs(v)), low1 = box2(S(2.66, .4), 0, .05, .7, .02)
-  // (the green runs out over the front corners, down into the bumper)
+  // (the blue runs out over the front corners, down into the bumper)
   const over = (u, v = 9) => { const [x, y] = line.pos(u, [0, 0]); return x < 0 ? -sweep(x, y) : y - .66 + Math.max(0, FLAT + .06 - Math.abs(v)) * .7 }
   skin(body, { surf: strip, u: [0, line.length, n(line.length)], v: [-Q, Q, n(Q * 2)], zones: [
     { f: wind, p: M.glass, to: glass, sink: .014, lip: M.black, deep: .06 }, { f: (u, v) => wind(u, v) - .035, p: M.black },
     { f: panes, p: M.glass, to: glass, sink: .014, lip: M.rubber, deep: .06 }, { f: lamps, p: M.bowl, sink: .075, lip: M.black }, { f: grille, p: M.under, sink: .06, lip: M.black }, { f: low1, p: M.under, sink: .05, lip: M.plastic },
     { f: (u, v) => Math.max(tails(u, v), box2(S(-2.65, 1.0), 0, .06, 2, 0)(u, v)), p: M.amber }, { f: (u, v) => Math.max(tails(u, v), box2(S(-2.65, .8), 0, .06, 2, 0)(u, v)), p: M.chrome }, { f: tails, p: M.red },
-    { f: u => line.pos(u, [0, 0])[1] - .5, p: M.plastic }, { f: over, p: M.green }, { f: (u, v) => over(u, v) - .055, p: M.lime },
+    { f: u => line.pos(u, [0, 0])[1] - .5, p: M.plastic }, { f: over, p: M.blueSide }, { f: (u, v) => over(u, v) - .055, p: M.pale },
   ], rest: M.white })
   if (!low) {
     const q0 = FLAT - .02
@@ -94,7 +95,7 @@ export function buildVan({ low = false } = {}) {
   }
   // the nose: slats, the badge, the lamps' insides, fog lamps, the plate, the wipers
   for (let k = 0; k < (low ? 2 : 5); k++) s.rbox(2.615, .585 + k * .036, 0, .03, .012, 1.06, .005, k === 2 ? M.chrome : M.plastic, { n: 1 })
-  s.lathe(2.672, .665, 0, [[.0, .02], [.055, .018], [.07, .006], [.07, -.02]], M.green, { axis: 'x', seg: 20 }); s.lathe(2.672, .665, 0, [[.07, .008], [.078, .01], [.08, -.02]], M.chrome, { axis: 'x', seg: 20 })
+  s.lathe(2.672, .665, 0, [[.0, .02], [.055, .018], [.07, .006], [.07, -.02]], M.blueSide, { axis: 'x', seg: 20 }); s.lathe(2.672, .665, 0, [[.07, .008], [.078, .01], [.08, -.02]], M.chrome, { axis: 'x', seg: 20 })
   if (!low) {
     for (const sg of [-1, 1]) {
       s.lathe(2.52, .8, sg * .76, [[.02, .0], [.05, .03], [.07, .07], [.074, .075], [.06, .03]], M.chrome, { axis: 'x', seg: 18 }); s.lathe(2.535, .8, sg * .76, [[.0, .045], [.035, .035], [.05, .0]], C.white, { axis: 'x', seg: 14 })
@@ -189,7 +190,7 @@ export function buildWheel({ low = false } = {}) {
   for (let k = 0; k < 40; k++) { const a = k / 40 * 6.283; for (const e of [-1, 1]) s.bar(Math.cos(a) * r, Math.sin(a) * r, e * .02, Math.cos(a + .05) * (r - .004), Math.sin(a + .05) * (r - .004), e * .1, .012, M.under, { h: .006 }) }
   s.lathe(0, 0, 0, [[.222, .095], [.215, .1], [.205, .07], [.2, .02], [.2, -.1]], M.silver, { axis: 'z', seg }); s.lathe(0, 0, 0, [[.2, .02], [.12, .055], [.09, .06], [.05, .095], [0, .1]], M.silver, { axis: 'z', seg: 24 })
   for (let k = 0; k < 7; k++) { const a = k / 7 * 6.283, c = Math.cos(a), t = Math.sin(a); s.bar(c * .07, t * .07, .088, c * .2, t * .2, .06, .05, M.chrome, { h: .022 }); s.lathe(c * .085, t * .085, 0, [[.009, .06], [.009, .085], [0, .087]], C.dark, { axis: 'z', seg: 6 }) }
-  s.lathe(0, 0, 0, [[.038, .095], [.036, .108], [0, .11]], M.green, { axis: 'z', seg: 14 }); s.lathe(0, 0, 0, [[.05, -.06], [.16, -.05], [.16, -.03], [.05, -.03]], M.bowl, { axis: 'z', seg: 24 })
+  s.lathe(0, 0, 0, [[.038, .095], [.036, .108], [0, .11]], M.blueSide, { axis: 'z', seg: 14 }); s.lathe(0, 0, 0, [[.05, -.06], [.16, -.05], [.16, -.03], [.05, -.03]], M.bowl, { axis: 'z', seg: 24 })
   return s.chunks.get('w').main
 }
 // the steering wheel in its own plane: round the x axis, the driver at -x
@@ -198,7 +199,7 @@ export function buildSteering() {
   const r = .185, n = 40
   s.pipe(Array.from({ length: n + 1 }, (_, k) => [0, Math.cos(k / n * 6.2832) * r, Math.sin(k / n * 6.2832) * r]), .0155, C.black, { seg: 10 })
   for (const a of [Math.PI / 2, -Math.PI / 2, Math.PI]) { const y = Math.cos(a), z = Math.sin(a); s.pipe([[.028, y * .05, z * .05], [.022, y * .1, z * .1], [0, y * r, z * r]], .014, M.dash, { seg: 7 }); if (Math.abs(z) > .5) { s.rbox(.008, -.022, z * .108, .012, .044, .05, .006, M.dash2, { n: 1 }); for (const e of [-.01, .01]) s.box(.0, e - .003, z * .108, .004, .006, .022, M.dot) } }
-  s.rbox(.03, -.062, 0, .05, .124, .15, .028, M.dash, { puff: .008 }); s.lathe(.0, 0, 0, [[.0, -.007], [.022, -.006], [.026, .004]], M.green, { axis: 'x', seg: 20 })
+  s.rbox(.03, -.062, 0, .05, .124, .15, .028, M.dash, { puff: .008 }); s.lathe(.0, 0, 0, [[.0, -.007], [.022, -.006], [.026, .004]], M.blueSide, { axis: 'x', seg: 20 })
   return s.chunks.get('s').main
 }
 export { flank as vanFlank }

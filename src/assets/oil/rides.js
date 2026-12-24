@@ -1,6 +1,7 @@
 // Näste's vans and bicycles as one sees them (van.js, bike.js), standing or driven as world/oil/oildrive.js has them: the
 // livery, the lamps, the turning wheels, and for the one that is ridden the dials and a map of the refinery (none of the
 // rider is seen, as in the player's own car). Everything is made once and shared; one far off is a single plain mesh.
+import { NASTE_DEEP_CSS } from '../../world/refineryplan.js'
 import * as THREE from 'three/webgpu'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { Buf, paint } from '../../world/oil/oilkit.js'
@@ -26,9 +27,9 @@ function livery() {
   const cv = canvas(1024, 512), g = cv.getContext('2d')
   const put = (t, x, y, w, h, c, f = 800, o = '') => { g.fillStyle = c; g.textAlign = 'center'; g.textBaseline = 'middle'; let px = h; g.font = `${o} ${f} ${px}px ${FONT}`; const m = g.measureText(t).width; if (m > w * .96) { px *= w * .96 / m; g.font = `${o} ${f} ${px}px ${FONT}` } g.fillText(t, x + w / 2, y + h * .54) }
   // the big name, with a drop in its Ä
-  put('NÄSTE', 0, 0, 1024, 240, '#14733c', 900, 'italic'); put('Vi rinner till.', 0, 250, 500, 80, '#ffffff', 600, 'italic'); put('SKÖLDVIK  ·  DRIFT OCH UNDERHÅLL', 0, 340, 700, 44, '#14733c', 700)
+  put('NÄSTE', 0, 0, 1024, 240, NASTE_DEEP_CSS, 900, 'italic'); put('Vi rinner till.', 0, 250, 500, 80, '#ffffff', 600, 'italic'); put('SKÖLDVIK  ·  DRIFT OCH UNDERHÅLL', 0, 340, 700, 44, NASTE_DEEP_CSS, 700)
   g.fillStyle = '#f2efe2'; g.fillRect(520, 250, 240, 56); g.fillStyle = '#1c3f9c'; g.fillRect(520, 250, 26, 56); put('NST-95', 546, 250, 214, 60, '#14181a', 700)
-  g.fillStyle = '#e8e2cc'; g.fillRect(780, 250, 236, 150); put('NÄSTE', 780, 258, 236, 74, '#14733c', 900); put('LÄMNA TILLBAKA', 780, 334, 236, 34, '#7a2118', 700); put('(helst)', 780, 368, 236, 28, '#4a4438', 500)
+  g.fillStyle = '#e8e2cc'; g.fillRect(780, 250, 236, 150); put('NÄSTE', 780, 258, 236, 74, NASTE_DEEP_CSS, 900); put('LÄMNA TILLBAKA', 780, 334, 236, 34, '#7a2118', 700); put('(helst)', 780, 368, 236, 28, '#4a4438', 500)
   put('NÄSTE', 0, 400, 300, 90, '#ffffff', 900, 'italic'); put('Hur kör jag?  Ring: växeln', 320, 410, 440, 44, '#ffffff', 600)
   const U = (x, y, w, h) => [x / 1024, 1 - (y + h) / 512, (x + w) / 1024, 1 - y / 512]
   return { cv, big: U(0, 0, 1024, 240), motto: U(0, 250, 500, 80), dept: U(0, 340, 700, 44), plate: U(520, 250, 240, 56), tag: U(780, 250, 236, 150), small: U(0, 400, 300, 90), ring: U(320, 410, 440, 44) }
