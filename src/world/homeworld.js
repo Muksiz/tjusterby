@@ -48,8 +48,8 @@ const EXIT = '← Gå ut till Tjusterby'
 // contract (fpplaces.js): { scene, fov, update, interact, standUp, sitting, hear, setQuality, setBudget, state, dispose }.
 // art: what hangs on the walls (homeart.js; setArt changes it), onCatalog(): its catalogue is to be opened;
 // computer (the story's, story/main.js): { draw(ctx, w, h): the picture on its screen, onOpen(rect): sat down at it, rect
-// where its screen is in the view, 0..1: { x, y, w, h } }; none: no desk; bag (the story's): { onTake() }, or none. wardrobe (the story's): { robe: Näste's hangs in it, onOpen() }; wake: one wakes up in bed. onState: the HUD's { sitting, prompt, promptId, hint, exit }; onSound(name): a sound effect (main.js sfx)
-export async function buildHomeWorld({ el, keys, lock = null, renderer = null, skyMaps = null, surroundings = null, quality = 'high', reduce = false, winter = false, art: chosen = null, computer = null, bag = null, wardrobe: clothes = null, wake = false, progress = () => {}, onExit, onCatalog, onState, onSound }) {
+// where its screen is in the view, 0..1: { x, y, w, h } }; none: no desk; bag (the story's): { onTake() }, or none. wardrobe (the story's): { robe: Näste's hangs in it, onOpen() }; wake: one wakes up in bed; start: 'hammock': one lies in it. onState: the HUD's { sitting, prompt, promptId, hint, exit }; onSound(name): a sound effect (main.js sfx)
+export async function buildHomeWorld({ el, keys, lock = null, renderer = null, skyMaps = null, surroundings = null, quality = 'high', reduce = false, winter = false, art: chosen = null, computer = null, bag = null, wardrobe: clothes = null, wake = false, start = null, progress = () => {}, onExit, onCatalog, onState, onSound }) {
   progress('Bygger huset och takfönstren…')
   await new Promise(r => requestAnimationFrame(r))
 
@@ -241,6 +241,18 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
     return true
   }
 
+  // into the hammock, on one's back, looking up at the roof
+  function lieDown() {
+    savedPos = { x: me.x, z: me.z }
+    sitting = 'hammock'
+    hammock.seated = true
+    hammock.vel = 0.25
+    // Gaze peacefully up through the big sunlit roof skylights!
+    me.yaw = HOME_LAYOUT.hammock.ry + 0.8
+    me.pitch = 0.95
+    pushState(true)
+  }
+
   function interact() {
     if (exiting) return false
     if (sitting) return standUp()
@@ -301,14 +313,7 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
       return true
     }
     if (near.id === 'hammock') {
-      savedPos = { x: me.x, z: me.z }
-      sitting = 'hammock'
-      hammock.seated = true
-      hammock.vel = 0.25
-      // Gaze peacefully up through the big sunlit roof skylights!
-      me.yaw = HOME_LAYOUT.hammock.ry + 0.8
-      me.pitch = 0.55
-      pushState(true)
+      lieDown()
       return true
     }
     if (near.id === 'sauna') {
@@ -523,6 +528,11 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
     const { bed, house } = HOME_LAYOUT
     savedPos = { x: bed.x - bed.w / 2 - .45, y: house.floorY, z: bed.z + .5 }; sitting = 'bed'
     Object.assign(seat, { x: bed.x - .4, y: house.floorY + .78, z: bed.z - bed.d / 2 + .42 }); me.yaw = Math.PI; me.pitch = .75
+  }
+  if (start === 'hammock') {
+    // (getting up, one stands beside it)
+    Object.assign(me, { x: HOME_LAYOUT.hammock.x - .75, z: HOME_LAYOUT.hammock.z + 1.35 })
+    lieDown()
   }
   pushState(true)
   return {

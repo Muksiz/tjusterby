@@ -7,7 +7,8 @@ async function start(page, state = {}) {
     localStorage[key] ??= JSON.stringify(state)
     localStorage['tjusterby-3d-prefs'] ??= JSON.stringify({ quality: 'low' })
   }, { state, key: saveKey })
-  await page.goto('/')
+  // (by itself the page leads to the story, story.html)
+  await page.goto('/?tycoon')
 }
 const ready = page => expect(page.locator('#loader')).toBeHidden({ timeout: 90000 })
 

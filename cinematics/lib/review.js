@@ -2,7 +2,7 @@ export function reviewPlan(film, mode, subject, opts = {}) {
   const { shots, beats, models, id } = film
   const model = mode === 'inspect-model'
   const video = mode === 'preview-film' || mode === 'render-film'
-  const width = Number(opts.width ?? (mode === 'render-film' ? 1920 : video ? 640 : 384))
+  const width = Number(opts.width ?? (mode === 'render-film' ? film.size?.[0] ?? 1920 : video ? 640 : 384))
   if (!Number.isInteger(width / 32) || width < 256 || width > (video ? 3840 : 960))
     throw Error('Use a width divisible by 32 between 256 and ' + (video ? 3840 : 960))
   const size = { film: id, width, height: width * 9 / 16 }

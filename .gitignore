@@ -13,3 +13,6 @@ shots/
 
 test-results/
 playwright-report/
+
+# rendered films: made for production, not kept here (cinematics/README.md)
+public/**/*.mp4

@@ -7,8 +7,6 @@ import '@fontsource/rubik/latin-500.css'
 import '@fontsource/rubik/latin-600.css'
 import '@fontsource/rubik/latin-700.css'
 import '@fontsource/alfa-slab-one/latin-400.css'
-import '../placethemes.css'
-import './story.css'
 import { storyTimers } from './timers.js'
 import { ambient, pauseAudio, setVolume, sfx } from '../sound.js'
 import { RES_STEPS, createBudget } from '../world/budget.js'
@@ -31,6 +29,7 @@ import { createSwimHud } from './swimhud.js'
 import { GAMES } from './swimgames.js'
 import { createPause } from './pause.js'
 import { createFps } from './fps.js'
+import { intro, skipOnce } from './intro.js'
 import { SAVE, eraseStory, journalOf, openRegions, restoreStory, tickStory } from './state.js'
 
 const $ = s => document.querySelector(s), params = new URLSearchParams(location.search), DEV = params.has('dev'), HELD = DEV && params.has('nobudget')
@@ -105,7 +104,7 @@ const switcher = createPlaceSwitch(PLACES, {
   async build(id) {
     clearHud()
     const make = await PLACES[id].load(), common = { el, keys, lock, renderer, quality, reduce, winter: false, progress: t => text($('#veilt'), t), onState: hud, onSound: (...a) => sfx(...a) }
-    if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: { ...artNow(), prints: [] }, onCatalog: openCatalog, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown }, bag: S.missions.naste.done ? { onTake: takeBag } : null, wardrobe: { robe: S.missions.naste.end === 'kna', onOpen() { if (this.robe) line(['Du', 'Den där är inte min. Den passar precis.'], 7) } }, wake: waking, onExit: () => { S.missions.simmaren.out = false; leaveFor('ute') } })
+    if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: { ...artNow(), prints: [] }, onCatalog: openCatalog, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown }, bag: S.missions.naste.done ? { onTake: takeBag } : null, wardrobe: { robe: S.missions.naste.end === 'kna', onOpen() { if (this.robe) line(['Du', 'Den där är inte min. Den passar precis.'], 7) } }, wake: waking, start: starting ? 'hammock' : null, onExit: () => { S.missions.simmaren.out = false; leaveFor('ute') } })
     if (id === 'ute') { film = walking = false; out = null; await pc.turnOff(); pc.unload(); save(); return make({ box: $('#view'), S, at: outAt, dev: DEV, progress: p => text($('#veilt'), `${PLACES.ute.entering} ${Math.round(p * 100)} %`), tell: heardOutside }) }
     if (id === 'emsalo') return make({ ...common, skyMaps: skyMaps(), onExit: goHome })
     if (id === 'datacenter') return make({ ...common, onExit: goHome, onNote: note })
@@ -145,7 +144,7 @@ async function go(to) {
   if (busy) return
   busy = true; keys.clear()
   const ok = await switcher.enter(to)
-  if (ok) { const p = switcher.place; if (p.frame) { lock.want(false); p.focus() } else lock.want(true); goal() }
+  if (ok) { const p = switcher.place; if (p.frame) { lock.want(false); p.focus() } else if (!intro.on) lock.want(true); goal() }
   if (ok && to === 'raffinaderi') line(LINES.in, 7)
   if (ok) arrived(to)
   busy = false
@@ -165,6 +164,8 @@ async function startMission(id) {
 const goHome = () => go('home')
 // how one came out of the refinery ('hal', 'mork'), said once one is out; and home after kneeling: in bed, the next morning
 let after = null, waking = false
+// (the game just started: the player lies in the hammock)
+let starting = true
 function wakeAtHome() { naste.leave(); S.tod = MORNING_T; waking = true; save(); return go('home').finally(() => { waking = false }) }
 const OVER = 'Välkommen till familjen · Uppdraget är klart'
 function arrived(to) {
@@ -219,7 +220,7 @@ function heardOutside(m) {
 $('#away').addEventListener('click', e => { e.currentTarget.blur(); if (switcher.id === 'raffinaderi') { after = 'hal'; leaveFor('ute', 'hal') } else goHome() })
 const shoot = () => { if (switcher.id === 'raffinaderi' && !busy) nasteWorld?.shoot() }
 $('#shoot').addEventListener('click', e => { e.currentTarget.blur(); shoot() })
-$('#again').addEventListener('click', () => location.reload())
+$('#again').addEventListener('click', () => { skipOnce(sessionStorage); location.reload() })
 $('#prompt').addEventListener('click', e => { e.currentTarget.blur(); switcher.place?.interact() })
 for (const id of ['#note', '#paper']) $(id).addEventListener('click', closeNote)
 $('#bookb').addEventListener('click', e => { e.currentTarget.blur(); book() })
@@ -263,6 +264,8 @@ function frame(now) {
   const t0 = performance.now(), gone = Math.max(0, Math.min(1, (now - last) / 1000)), dt = Math.min(.1, gone); last = now
   const p = switcher.place
   countFrame(now, p)
+  // (the room built behind the film waits for it to end, once its first frames are drawn)
+  if (intro.on && !settling) return
   // (behind the computer's window there is nothing to see: the room waits)
   if (!p || p.frame || pc.open || api.paused || pause.open) return
   clock += dt
@@ -291,7 +294,7 @@ let tick = performance.now()
 setInterval(() => {
   const now = performance.now(), dt = Math.min(1, (now - tick) / 1000); tick = now
   const p = switcher.place
-  if (!p || pause.open) return
+  if (!p || pause.open || intro.on) return
   timers.step(dt * 1000)
   if (switcher.id === 'home' && !document.hidden) {
     const came = tickStory(S, dt)
@@ -313,7 +316,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.repeat)
 document.addEventListener('keyup', e => { if (e.key === 'Escape') { escAt = 0; switcher.place?.escUp?.() } }, true)
 function openPause() {
   const { place } = switcher
-  if (!place || busy || pc.open || pause.open || $('#artdlg').open || veil.classList.contains('on')) return
+  if (!place || busy || intro.on || pc.open || pause.open || $('#artdlg').open || veil.classList.contains('on')) return
   keys.clear(); zoomed = false
   if (place.frame) place.rest(true)
   else lock.want(false)
@@ -389,7 +392,7 @@ const menu = createPause(pause, {
     try { localStorage.setItem(PREFS, JSON.stringify(next)); return true } catch { return false }
   },
   reload() {
-    save()
+    save(); skipOnce(sessionStorage)
     const url = new URL(location.href)
     if (engine === 'webgpu') url.searchParams.delete('webgl')
     location.replace(url.href)
@@ -423,7 +426,13 @@ async function boot() {
   // (a mission left half way is taken up again from the computer)
   // (the texts drawn on the computer's screen wait for their letters)
   const at = DEV && Object.hasOwn(PLACES, params.get('place')) ? params.get('place') : 'home'
-  await Promise.all([go(at), document.fonts.load('600 20px Rubik').catch(() => {})])
+  await Promise.all([go(at).then(() => { starting = false }), document.fonts.load('600 20px Rubik').catch(() => {})])
   switcher.place?.refreshScreen?.()
 }
+// (the film over: the mouse is the game's, once the Esc that ended it is up)
+intro.over.then(() => {
+  last = tick = performance.now()
+  if (intro.escAt) lock?.escHeld(intro.escAt)
+  if (!busy && !pc.open && !pause.open && switcher.place && !switcher.place.frame) lock.want(true)
+})
 boot()

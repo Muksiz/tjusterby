@@ -1,5 +1,5 @@
 // The intro film played live on its small map (world.js, scene.js, soundtrack.js), for tweaking it on the dev server:
-// intro.html?live. Not in the build, where intro.html plays the video rendered from the same film (main.js,
+// intro.html?live. Not in the build, where the game plays the video rendered from the same film (src/story/intro.js,
 // cinematics/drive745/).
 import { createFilmWorld } from './world.js'
 import { filmScene } from './scene.js'

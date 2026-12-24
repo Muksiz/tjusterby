@@ -1,21 +1,21 @@
 # The game's intro film as a video
 
-Renders the game's intro film (`intro.html`: the 745 sliding through the turn at Tjusterby's sign on a winter night) to
+Renders the film the game starts with (`src/story/intro.js`: the 745 sliding through the turn at Tjusterby's sign on a winter night) to
 the video the page plays, `public/intro/intro745.mp4`: the film's small map (`map/`, baked by `bun scripts/intromap.js`)
 built for capture (`src/film/world.js createFilmWorld` with `capture`: WebGL, one pixel a pixel, drawn one frame at a
 time), the picture from `src/film/scene.js` and the sound from `src/film/soundtrack.js`, rendered offline on the film's
-clock. The fades from and to black and the black at the end are in the video; the title cards are the page's.
+clock. The fades, the black and the two title cards (`src/intro/state.js titleFrame`) are all in the video.
 
-To tweak the film, `bun run dev` and open `/intro.html?live`: it plays live (`src/film/live.js`). Then render it again:
+To tweak the film, `bun run dev` and open `/intro.html?live`: it plays live (`src/film/live.js`). Then render it again, on a computer with a GPU:
 
 ```sh
-# 1920 × 1080 at 60 frames a second, high quality (CRF 14) -> cinematics/drive745/out/drive745.mp4
-# (without a GPU add --gl swiftshader: about 3.5 s a frame on two cores, 35 minutes in all)
-bun cinematics/render.js --film drive745 --w 1920 --h 1080 --fps 60
-# the copy the game ships
-ffmpeg -i cinematics/drive745/out/drive745.mp4 -c:v libx264 -preset slow -crf 23 -tune film -pix_fmt yuv420p \
-  -c:a aac -b:a 160k -movflags +faststart public/intro/intro745.mp4
+bun cinematics/render.js --film drive745
 ```
+
+It renders 2560 × 1440 at 60 frames a second to `cinematics/drive745/out/drive745.mp4` (CRF 14, git-ignored) and from that
+makes the copy the game ships, `public/intro/intro745.mp4` (at most some 12 Mbit/s). Neither is kept in git: it is rendered for
+production (`bun run films`, [Films and production](../README.md#films-and-production)). It needs a GPU to be
+quick; without one (`--gl swiftshader`) a frame takes several seconds.
 
 `bun run storyboard --film drive745` and `bun cinematics/render.js --film drive745 --still 1,4,7 --w 640 --h 360` are
 for checking shots.
