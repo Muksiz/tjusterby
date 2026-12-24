@@ -37,11 +37,12 @@ bun run benchmark     # Produktionsbygge, laddningstid och bildfrekvens
 ```
 
 > [!TIP]
-> **Utvecklarläge (`?dev`):** Öppna spelet med `?dev` i adressen (t.ex. `http://localhost:5173/?dev`) eller växla under *Inställningar → Utvecklarläge* för oändliga resurser och en separat sparfil.
+> **Utvecklarläge (`?dev`):** Öppna spelet med `?dev` i adressen (t.ex. `http://localhost:5173/?dev`) eller växla under *Inställningar → Utvecklarläge* i pausmenyn (Esc) för oändliga resurser och en separat sparfil.
 > - **Shift + klick** på en lastbil eller buss skickar tillbaka fordonet till depån respektive busstationen.
 > - **B** visar och döljer fordonens kollisionsboxar.
-> - **Felsökningsläge** (under *Inställningar*, syns bara i utvecklarläget) sätter ut alla fordon kartan rymmer och visar vägarna, rutterna och kollisionsboxarna. En färgad romb över ett fordon visar varför det står (rött: rödljus, gult: väjer, blått: kö). Klicka på ett fordon, även en vanlig bil, för att följa det och se dess väg framåt, mål och status. Mätaren i hörnet kan fällas ihop. *Stresstest* (1×, 2×, 3×) sätter ut fler fordon än taket i vanligt spel, och lika många gånger fler bilar.
-> - Felsökningsläget för också en **trafiklogg**: varje korsning har ett id (K1, K2 …) på kartan, fordonen och rutterna har id:n (BUS-3, TANK:snigel-1 …), och mätaren visar var det köat mest. *Spara logg* frågar först vad du såg och visar sedan allt som JSON att kopiera (och klistra in i chatten) eller ladda ner med instruktioner för den som läser filen (en människa eller en annan AI-agent); *Nollställ* börjar om. I felsökningsläget kan spelet inte sluta illa: inget fängelse och inget sabotage av Albert (men vinsten går fortfarande).
+> - **Utvecklarverktyg** i pausmenyn (syns bara i utvecklarläget) samlar alla verktyg: teleportera till nivåerna, kartgenomgången, korsningarna, fordonsredigeraren, vägbygget och trafikverktygen.
+> - **Felsökningsläge** (under *Utvecklarverktyg*) sätter ut alla fordon kartan rymmer och visar vägarna, rutterna och kollisionsboxarna. En färgad romb över ett fordon visar varför det står (rött: rödljus, gult: väjer, blått: kö). Klicka på ett fordon, även en vanlig bil, för att följa det och se dess väg framåt, mål och status. Mätaren i hörnet kan fällas ihop. *Stresstest* (1×, 2×, 3×) sätter ut fler fordon än taket i vanligt spel, och lika många gånger fler bilar.
+> - Felsökningsläget för också en **trafiklogg**: varje korsning har ett id (K1, K2 …) på kartan, fordonen och rutterna har id:n (BUS-3, TANK:snigel-1 …), och mätaren visar var det köat mest. *Spara trafiklogg* i menyn frågar först vad du såg och visar sedan allt som JSON att kopiera (och klistra in i chatten) eller ladda ner med instruktioner för den som läser filen (en människa eller en annan AI-agent); *Nollställ trafikloggen* börjar om. I felsökningsläget kan spelet inte sluta illa: inget fängelse och inget sabotage av Albert (men vinsten går fortfarande).
 
 ---
 
@@ -55,7 +56,7 @@ tjusterby/
 │   ├── paper.js                    # Borgåbladet: nyheter, insändare och extraupplagor
 │   ├── icons.js                    # SVG-ikoner för byggnader och etappmål
 │   ├── sound.js / radio.js         # Syntetiserat ljud, ambiens och bilradio
-│   ├── style.css                   # Layout, färgteman och mobilvy
+│   ├── style.css                   # Layout och mobilvy
 │   ├── data.js / mapdata.js        # Geografi och OpenStreetMap-data (Borgå–Sköldvik)
 │   ├── data-lovisa.js              # Handplacerad geografi och etiketter för Lovisa
 │   ├── mapdata-lovisa.js           # Genererad OpenStreetMap-data för Lovisa

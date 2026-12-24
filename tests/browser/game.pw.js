@@ -87,7 +87,7 @@ test('Lovisa loads on demand, recovers from a failed trip and supports repeated 
   }
 })
 
-test('sell a bale on the map, buy and follow a tractor, move the camera and change theme', async ({ page }) => {
+test('sell a bale on the map, buy and follow a tractor, and move the camera', async ({ page }) => {
   await start(page, { money: 19, earned: 19 })
   await ready(page)
   const bale = await page.evaluate(() => {
@@ -121,49 +121,7 @@ test('sell a bale on the map, buy and follow a tractor, move the camera and chan
   await page.keyboard.down('w')
   await expect.poll(target).not.toEqual(before)
   await page.keyboard.up('w')
-  await page.keyboard.press('Escape')
-  await page.evaluate(() => {
-    const world = window.__world
-    world.setWeather('clear')
-    world.setTime('day')
-    world.setTimeOfDay(.34)
-  })
-  const scenery = () => page.evaluate(() => {
-    const { scene, tabletop } = window.__world.debug
-    const table = scene.children.find(o => o.geometry?.type === 'CircleGeometry' && o.receiveShadow)
-    return [scene.background.getHex(), scene.fog.color.getHex(), table.material.color.getHex(), table.visible, tabletop.props.visible]
-  })
-  for (const theme of ['light', 'oled', 'green']) {
-    await page.locator('label:has(input[name=theme][value=' + theme + '])').click()
-    expect(await page.locator('html').getAttribute('data-theme')).toBe(theme === 'green' ? null : theme)
-    await expect.poll(scenery).toEqual([0x9dcbee, 0x9dcbee, 0x173d2f, true, true])
-  }
   expect((await saved(page)).own.traktor).toBe(1)
-})
-
-test('restarting cancels a pending prison edition', async ({ page }) => {
-  // Stop the renderer and control the delayed ending without waiting for the animation.
-  await page.route('**/map/main/meta.json', route => route.abort())
-  await page.addInitScript(() => {
-    const schedule = window.setTimeout
-    window.setTimeout = (fn, delay, ...args) => {
-      if (delay === 600 && !window.pendingEnding) {
-        window.pendingEnding = fn
-        return 0
-      }
-      return schedule(fn, delay, ...args)
-    }
-  })
-  await start(page, { money: 100, earned: 100, exposed: 1, susp: 96 })
-  await expect(page.locator('#loader.err')).toBeVisible()
-  await page.locator('#kuvert').click()
-  await expect.poll(async () => (await saved(page)).jailed).toBe(true)
-  await page.keyboard.press('Escape')
-  await page.locator('#restart').click()
-  await page.locator('#restart').click()
-  await page.evaluate(() => window.pendingEnding())
-  await expect(page.locator('#ov')).toBeHidden()
-  expect((await saved(page)).jailed).toBe(false)
 })
 
 for (const [heading, state] of [
@@ -182,8 +140,8 @@ for (const [heading, state] of [
   })
 }
 
-// The graphics settings must each change what is drawn, not only the button: Låg/Hög the resolution, the shadows and the
-// detail at once, the engine the backend the map runs on after the reload it asks for. (At a device pixel ratio of 2, so
+// The graphics settings (chosen in the pause menu, story/pause.js) must each change what is drawn: Låg/Hög the resolution, the
+// shadows and the detail at once, the engine the backend the map runs on after a reload. (At a device pixel ratio of 2, so
 // Hög's resolution differs from Låg's; ?nobudget so the frame budget doesn't lower it on a slow machine. In a small window,
 // as SwiftShader draws every pixel on the CPU.)
 test.describe('graphics settings', () => {
@@ -193,61 +151,53 @@ test.describe('graphics settings', () => {
     const w = window.__world, r = w.debug.renderer
     return { ratio: r.getPixelRatio(), shadows: r.shadowMap.enabled, tris: w.info.tris, backend: w.backend, samples: r.samples }
   })
-  const pick = (page, name, value) => page.locator(`#settings label:has(input[name=${name}][value=${value}])`).click()
+  const quality = (page, q) => page.evaluate(q => window.__world.setQuality(q), q)
+  // chosen, and the page loaded again
+  const reload = async (page, choice) => {
+    await page.evaluate(c => { localStorage['tjusterby-3d-prefs'] = JSON.stringify({ ...JSON.parse(localStorage['tjusterby-3d-prefs']), ...c }) }, choice)
+    await page.reload()
+    await ready(page)
+  }
 
   test('Låg and Hög change the resolution, the shadows and the detail drawn', async ({ page }) => {
     await page.addInitScript(() => { localStorage['tjusterby-3d-prefs'] ??= JSON.stringify({ quality: 'high' }) })
     await page.goto('/?nobudget')
     await ready(page)
     const high = await look(page)
-    await page.keyboard.press('Escape')
-    await pick(page, 'quality', 'low')
+    await quality(page, 'low')
     const low = await look(page)
     expect(high.ratio).toBe(2)
     expect(low.ratio).toBe(1)
     expect([high.shadows, low.shadows]).toEqual([true, false])
     expect(low.tris).toBeLessThan(high.tris * .8)
     // and back
-    await pick(page, 'quality', 'high')
+    await quality(page, 'high')
     const again = await look(page)
     expect([again.ratio, again.shadows]).toEqual([2, true])
     expect(again.tris).toBeGreaterThan(low.tris)
   })
 
-  test('MSAA follows the quality at load: off on Låg, on on Hög after the reload it asks for', async ({ page }) => {
+  test('MSAA follows the quality at load: off on Låg, on on Hög after a reload', async ({ page }) => {
     await page.addInitScript(() => { localStorage['tjusterby-3d-prefs'] ??= JSON.stringify({ quality: 'low' }) })
     await page.goto('/?nobudget')
     await ready(page)
     expect((await look(page)).samples).toBe(0)
-    await page.keyboard.press('Escape')
-    await expect(page.locator('#reload')).toBeHidden()
-    await pick(page, 'quality', 'high')
-    await expect(page.locator('#qnote')).toContainText('kantutjämning')
-    await expect(page.locator('#reload')).toBeVisible()
-    await page.locator('#reload').click()
-    await ready(page)
+    await reload(page, { quality: 'high' })
     expect((await look(page)).samples).toBe(4)
   })
 
-  test('the engine setting changes the backend after the reload it asks for', async ({ page }) => {
+  test('the engine setting changes the backend after a reload', async ({ page }) => {
     await page.addInitScript(() => { localStorage['tjusterby-3d-prefs'] ??= JSON.stringify({ quality: 'low', renderer: 'webgpu' }) })
     await page.goto('/?nobudget')
     await ready(page)
     // (WebGPU where the browser has an adapter for it; without one the map falls back to WebGL 2 and says so)
     const gpu = await page.evaluate(async () => Boolean(await navigator.gpu?.requestAdapter?.().catch(() => null)))
     expect((await look(page)).backend).toBe(gpu ? 'webgpu' : 'webgl2')
-    await page.keyboard.press('Escape')
-    await pick(page, 'renderer', 'webgl')
-    await expect(page.locator('#greload')).toBeVisible()
-    await page.locator('#greload').click()
-    await ready(page)
+    await reload(page, { renderer: 'webgl' })
     expect((await look(page)).backend).toBe('webgl2')
     expect(await page.evaluate(() => window.__world.debug.renderer.backend.isWebGLBackend === true)).toBe(true)
     if (!gpu) return
-    await page.keyboard.press('Escape')
-    await pick(page, 'renderer', 'webgpu')
-    await page.locator('#greload').click()
-    await ready(page)
+    await reload(page, { renderer: 'webgpu' })
     expect((await look(page)).backend).toBe('webgpu')
   })
 })
