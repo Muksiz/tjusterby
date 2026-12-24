@@ -284,7 +284,9 @@ export function createBathSurfaces({ size = 512, anisotropy = 4, light = null, p
       If(inside.greaterThan(.001).and(float(rough).lessThan(.62)), () => {
         const shot = cubeTexture(S.room, positionWorld.add(dir.mul(t)).sub(at), float(rough).mul(7).min(6)), seen = shot.rgb
         S.pictures.push(shot)
-        soft.assign(mix(soft, seen, inside.mul(smoothstep(.62, .42, rough))))
+        // (how sharp it is: with a plain number worked out here, as Firefox's WebGPU refuses a shader with a smoothstep() of numbers only)
+        const k = typeof rough === 'number' ? Math.max(0, Math.min(1, (.62 - rough) / .2)) : null
+        soft.assign(mix(soft, seen, inside.mul(k === null ? smoothstep(.62, .42, rough) : k * k * (3 - 2 * k))))
       })
       return soft
     })(),
