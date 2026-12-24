@@ -107,12 +107,34 @@ async function park(W, { kind, near: [X, Z], dir }, night) {
   headlights(car, night); scene.add(car)
   return [x, z, (Math.atan2(b.ux, -b.uz) * 180 / Math.PI + 360) % 360]
 }
+// (in the page) the market with only its stands, in place of the one with people, or back to that one: on the same paving. The
+// shadows meanwhile start right at what casts them, which only a still picture can afford
+async function emptyMarket(W, on) {
+  if (!on && !window.__entryMarket) return
+  const { THREE, scene } = W.debug, full = scene.getObjectByName('Borgå torg')
+  const sun = scene.children.find(o => o.isDirectionalLight && o.shadow.mapSize.x > 2000)
+  if (window.__entryMarket) { window.__entryMarket.removeFromParent(); window.__entryMarket = null; full.visible = true; sun.shadow.normalBias = window.__entryBias }
+  if (!on) return
+  const [{ marketSquare, LIFT }, { MARKET, marketGround }] = await Promise.all(['assets/buildings/market.js', 'world/props.js'].map(f => import(`/src/${f}`)))
+  let paving
+  full.updateMatrixWorld(true); full.traverse(o => { if (o.geometry?.attributes.zone) paving = o })
+  const beside = marketGround(W.L.height), ray = new THREE.Raycaster(), from = new THREE.Vector3(), down = new THREE.Vector3(0, -1, 0)
+  const ground = (x, z) => { ray.set(full.localToWorld(from.set(x, 50, z)), down); const hit = ray.intersectObject(paving)[0]; return hit ? full.worldToLocal(hit.point).y - LIFT : beside(x, z) }
+  const bare = window.__entryMarket = marketSquare(MARKET.w, MARKET.d, ground, { season: full.season, people: false })
+  bare.position.copy(full.position); bare.rotation.copy(full.rotation); full.visible = false; full.parent.add(bare)
+  window.__entryBias = sun.shadow.normalBias; sun.shadow.normalBias = .05
+}
 const look = (...a) => { const r = Bun.spawnSync(['bun', join(ROOT, 'scripts/look.js'), ...a], { cwd: ROOT, stderr: 'inherit' }); if (r.exitCode) process.exit(1); return r.stdout.toString() }
 // a scene's picture taken; with a car, the world first set as asked, so that the car stands in it
 function shoot(n) {
-  const { look: how, car } = SCENES[n], to = ['--size', '2560x1440', '--out', RAW, '--name', n]
+  const { look: how, car, empty } = SCENES[n], to = ['--size', '2560x1440', '--out', RAW, '--name', n]
   if (!car) {
     look('eval', 'if (window.__entryCar) { window.__entryCar.removeFromParent(); window.__entryCar = null }')
+    if (how.includes('map')) {
+      // (the board and the season first, then its market)
+      if (empty) look(...how, '--size', '320x180', '--out', RAW, '--name', n)
+      look('eval', `await (${emptyMarket})(W, ${!!empty})`)
+    }
     return look(...how, ...to)
   }
   look(car.near.join(), ...how, ...to)
