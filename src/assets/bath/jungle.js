@@ -3,8 +3,8 @@
 // Everything that moves here is moved by its shader: no work a frame for the processor.
 import * as THREE from 'three/webgpu'
 import { attribute, cos, float, fract, mix, positionGeometry, sin, smoothstep, texture, uv, varying, vec3, vec4 } from 'three/tsl'
-import { ITEMS, POOLS, PORTALS, ROOMS } from '../../world/bathplan.js'
-import { inside, nearestOn } from '../../world/bathshapes.js'
+import { ITEMS, POOLS, PORTALS, ROOMS } from '../../world/bath/bathplan.js'
+import { inside, nearestOn } from '../../world/bath/bathshapes.js'
 import { rng } from '../../world/geo.js'
 import { cloth, pipe } from '../home/pieces.js'
 import { probeCoords } from './kit.js'

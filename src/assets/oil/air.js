@@ -1,5 +1,5 @@
-// The refinery's night (world/oilworld.js): what everything there is lit by, and the materials that read it. No three.js
-// lights: the lamps are worked out into a volume (world/oillight.js), the two flares are summed in the shader, and the sky
+// The refinery's night (world/oil/oilworld.js): what everything there is lit by, and the materials that read it. No three.js
+// lights: the lamps are worked out into a volume (world/oil/oillight.js), the two flares are summed in the shader, and the sky
 // and the haze are one function of the direction, so the far land fades into exactly the sky behind it.
 import * as THREE from 'three/webgpu'
 import { Fn, If, Discard, attribute, cameraPosition, cos, exp, float, floor, fract, max, mix, modelWorldMatrix, normalize, positionWorld, pow, select, sin, smoothstep, texture, texture3D, uniform, varying, vec2, vec3, vec4 } from 'three/tsl'

@@ -1,7 +1,7 @@
 // What there is to do in the refinery besides the first mission (docs/story-mode.md, Side missions): the rules of all
 // eleven, and the player's notebook of them. What is kept lies in the mission's own state (naste.js, kept.side). Where
-// things stand is world/oilside.js; sideworld.js draws and plays them. No DOM, no three.js (tests/side.test.js).
-import { BIRDS, BUMPS, DOCS_AT, FAULTS, LANE, PIPE_R, RACE, SAUNA_THINGS, VALVES, slideCurve } from '../world/oilside.js'
+// things stand is world/oil/oilside.js; sideworld.js draws and plays them. No DOM, no three.js (tests/side.test.js).
+import { BIRDS, BUMPS, DOCS_AT, FAULTS, LANE, PIPE_R, RACE, SAUNA_THINGS, VALVES, slideCurve } from '../world/oil/oilside.js'
 
 const { sin, cos, tan, abs, hypot, min, max, PI, exp, floor } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v
 

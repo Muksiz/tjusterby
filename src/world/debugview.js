@@ -1,9 +1,9 @@
-// Debug mode's part of the map (src/debug.js says what it is for): the roads as the background traffic sees them
+// Debug mode's part of the map (src/devtools/debug.js says what it is for): the roads as the background traffic sees them
 // (L.net.graph, pale blue, nodes as ticks), the player's fleets' routes (infra.routes, orange), a diamond over every
 // vehicle held up in the colour of why (vehicles.debugHeld, reasonColor), and for the vehicle followed its way ahead (a
 // green ribbon: WebGL draws lines one pixel wide) to its goal (a ring). Drawn over everything, never picked.
 import * as THREE from 'three/webgpu'
-import { reasonColor, settleRows } from '../debug.js'
+import { reasonColor, settleRows } from '../devtools/debug.js'
 import { noPick } from '../assets/vehicles/lights.js'
 import { traceLine } from './corners.js'
 

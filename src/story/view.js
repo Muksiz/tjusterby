@@ -1,4 +1,4 @@
-// What the first-person places show of the map round them (world/homeworld.js, world/oilworld.js: surroundings), from the
+// What the first-person places show of the map round them (world/home/homeworld.js, world/oil/oilworld.js: surroundings), from the
 // files scripts/storyview.js baked, so the story never has to build the board.
 import { CHUNK } from '../world/treechunks.js'
 import { KINDS as LANES } from '../world/lanes.js'
@@ -48,5 +48,5 @@ export const loadLand = () => land ??= loadPack(base + 'story/land.bin').catch(e
 const orNone = p => p.catch(err => { console.error(err); return null })
 const loadPicture = async () => { const im = new Image(); im.src = base + 'story/map.webp'; await im.decode(); return im }
 export const loadTown = async () => { const [p, cv] = await Promise.all([orNone(loadLand()), orNone(loadPicture())]); return p && townView(p, cv) }
-// the land round the house, and the rest of the board beyond it (world/homevista.js map.far)
+// the land round the house, and the rest of the board beyond it (world/home/homevista.js map.far)
 export const loadHome = async () => { const [p, far] = await Promise.all([loadPack(base + 'story/home.bin'), loadTown()]), v = homeView(p, canvas); return far ? { ...v, far } : v }

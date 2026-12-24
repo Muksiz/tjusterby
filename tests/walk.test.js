@@ -6,7 +6,7 @@ import {
   walkerYaw, steerMax, carAccel, exitSpot, createChase, chaseStep, rayGround,
   mapViewFrom, KMH,
 } from '../src/world/walk.js'
-import { mainMap, mainTown, restoreMap } from './mainmap.js'
+import { mainMap, mainTown, restoreMap } from '../scripts/lib/mainmap.js'
 
 afterAll(restoreMap)
 

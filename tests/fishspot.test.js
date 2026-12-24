@@ -2,7 +2,7 @@
 import { describe, expect, test, afterAll } from 'bun:test'
 import { rng } from '../src/world/geo.js'
 import { fishingPlan, shoreAngler, FISH_SPOT, FISH } from '../src/world/fishspot.js'
-import { mainSea, restoreMap } from './mainmap.js'
+import { mainSea, restoreMap } from '../scripts/lib/mainmap.js'
 
 afterAll(restoreMap)
 const { L } = mainSea()

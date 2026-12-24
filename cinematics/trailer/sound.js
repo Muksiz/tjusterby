@@ -1,5 +1,5 @@
 import { wav } from '../intro/audio.js'
-import { createDiesel } from '../../src/film/diesel.js'
+import { createDiesel } from '../drive745/film/diesel.js'
 import { CARDS, DRIVE, NIGHT, driveFrame, loadAt } from './art/night745.js'
 import { loadEngine, recordedEngine } from './engine745.js'
 import { duration, musicStart } from './film.js'
@@ -16,9 +16,9 @@ function mixAt(out, source, start, gain = 1) {
   }
 }
 
-// The 745's drive as the game's intro sounds it (src/film/scene.js), as loud as the camera is near, pulling as the drive
+// The 745's drive as the game's intro sounds it (cinematics/drive745/film/scene.js), as loud as the camera is near, pulling as the drive
 // speeds up, until it seizes: here a real Volvo D24 (engine745.js, recordings played as the game plays its M5) over the
-// game's synthesised diesel (src/film/diesel.js), which keeps its injectors' clatter under it and, as the recording
+// game's synthesised diesel (cinematics/drive745/film/diesel.js), which keeps its injectors' clatter under it and, as the recording
 // fades, comes up to seize as in the game; and the winter night's wind, very low, under it all. Rendered offline on the
 // film's own clock, from the first shot.
 // (how loud the synthesised engine is as it seizes, where the recording was at 2 over it at 0.09)
@@ -68,7 +68,7 @@ async function drive() {
       broke = true
       diesel.seize()
       engine.seize(f)
-      // the seizure is the game's own (src/film/diesel.js seize): as the recording fades out, the synthesised engine
+      // the seizure is the game's own (cinematics/drive745/film/diesel.js seize): as the recording fades out, the synthesised engine
       // comes up to carry it, sagging, labouring and locking
       synth.gain.setValueAtTime(0.09, f)
       synth.gain.setTargetAtTime(SEIZE_LEVEL * Math.min(1, 13 / Math.max(6, F.dist)), f, 0.06)

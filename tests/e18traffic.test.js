@@ -4,7 +4,7 @@
 // own side. (The trucks and buses plan over the motorway with motorway.js, tests/motorway.test.js; their planner leaves
 // the ramps out.)
 import { test, expect, describe } from 'bun:test'
-import { mainMap } from './mainmap.js'
+import { mainMap } from '../scripts/lib/mainmap.js'
 import { traffic } from '../src/world/traffic.js'
 import { planner } from '../src/world/ways.js'
 import { wayOk } from '../src/world/roadgraph.js'

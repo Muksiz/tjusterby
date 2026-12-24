@@ -1,6 +1,6 @@
 // What people have left in the data center: chairs to wait on, water, plants for the office, coffee, mops, boxes. Made once
 // each (dckit.js model); dress.js sets them out in every room. A size [w, d] of each for that. No three.js.
-import { TAU, paint } from '../../world/dckit.js'
+import { TAU, paint } from '../../world/datacenter/dckit.js'
 import { G } from './things.js'
 
 const BLACK = [0x14171a, 'plain'], STEEL = [0xaab0b4, 'steel'], DARK = [0x33393e, 'steel'], WHITE = [0xe8eaeb, 'plain'], WATER = paint(0x7cc8ee, 'plain', { rough: .04, glow: .06 }), CLEAR = paint(0xd8eef4, 'plain', { rough: .03 }), CARD = [0xb98f5c, 'paper'], WOOD = [0x8a6238, 'wood'], SOIL = [0x33241a, 'gravel'], RED = [0xc2181e, 'plain'], GREEN = [[0x3f7d3c, 'leaf'], [0x5a9a48, 'leaf'], [0x2f6636, 'leaf']]

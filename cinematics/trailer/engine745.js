@@ -1,5 +1,5 @@
-// The 745's recorded engine for the trailer's intro (not the game's: src/film/ keeps its synthesis), played as the game
-// plays its M5 and Supra (src/enginesound.js): a bank of loops cut from recordings of a Volvo D24 at known revs
+// The 745's recorded engine for the trailer's intro (not the game's: cinematics/drive745/film/ keeps its synthesis), played as the game
+// plays its M5 and Supra (src/audio/enginesound.js): a bank of loops cut from recordings of a Volvo D24 at known revs
 // (audio/745.wav, laid out in audio/745bank.json; bake/dieselaudio.py makes both), each played faster or slower with the
 // revs, the two nearest crossfaded, the bands under power while it pulls and the coasting ones when it lets off.
 // Scheduled on a clock of its own (seconds), so it renders offline with the film's sound.
@@ -79,7 +79,7 @@ export function recordedEngine(ctx, out, buffer) {
       blend(power, 0, rpm, lift > 0.995 ? 0 : volume * (1 - lift), t)
       blend(coast, 2, rpm, volume * lift, t)
     },
-    // the seizure: the revs sag with the synthesised engine's (src/film/diesel.js seize), and the recording goes quiet as
+    // the seizure: the revs sag with the synthesised engine's (cinematics/drive745/film/diesel.js seize), and the recording goes quiet as
     // it labours, gone before it locks
     seize(t) {
       if (dead) return

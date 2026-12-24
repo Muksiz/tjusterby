@@ -1,10 +1,10 @@
-// The game's intro film for the renderer (cinematics/render.js): its small map built for capture (src/film/world.js:
-// WebGL, one pixel a pixel, drawn frame by frame), its picture (src/film/scene.js) and its sound rendered offline
-// (src/film/soundtrack.js); then the trailer's two title cards (src/film/titles.js titleFrame).
-import { createFilmWorld } from '../../src/film/world.js'
-import { filmScene } from '../../src/film/scene.js'
-import { renderSoundtrack } from '../../src/film/soundtrack.js'
-import { titleFrame, TITLE_CARDS } from '../../src/film/titles.js'
+// The game's intro film for the renderer (cinematics/render.js): its small map built for capture (cinematics/drive745/film/world.js:
+// WebGL, one pixel a pixel, drawn frame by frame), its picture (cinematics/drive745/film/scene.js) and its sound rendered offline
+// (cinematics/drive745/film/soundtrack.js); then the trailer's two title cards (cinematics/drive745/film/titles.js titleFrame).
+import { createFilmWorld } from './film/world.js'
+import { filmScene } from './film/scene.js'
+import { renderSoundtrack } from './film/soundtrack.js'
+import { titleFrame, TITLE_CARDS } from './film/titles.js'
 import '@fontsource/inter/500.css'
 
 // (chance the same in every render: the snow and the soot of a part rendered by itself, --from, go on from the last)

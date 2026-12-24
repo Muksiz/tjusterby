@@ -1,7 +1,7 @@
 // The refinery's animals in the story (story/sideworld.js): Bensa the cat, and the owls and the sea eagle. In metres, built
-// with the refinery's own kit (world/oilkit.js) so they take its light. Each a list of parts to hang on one another:
+// with the refinery's own kit (world/oil/oilkit.js) so they take its light. Each a list of parts to hang on one another:
 // the cat faces +x with her belly at y 0, a bird faces +z with its feet at the origin.
-import { PAINT as C, createSite, paint } from '../../world/oilkit.js'
+import { PAINT as C, createSite, paint } from '../../world/oil/oilkit.js'
 
 const { sin, cos, PI } = Math
 export const part = fn => { const s = createSite(); s.chunk('m'); fn(s); const c = s.chunks.get('m'); return [c.main, c.fine] }

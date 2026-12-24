@@ -1,11 +1,11 @@
 // Debug mode's part of the world (src/world/debugmode.js, issue #149):
 // on and off, the junctions' K ids on the map, the log fed as the traffic runs, the readout's numbers, the log file and
 // the report, and following a junction or a background car by a click near it. Built over the main map
-// (tests/mainmap.js) and its fleets' routes (a headless scene: no renderer).
-import './canvas-stub.js'
+// (scripts/lib/mainmap.js) and its fleets' routes (a headless scene: no renderer).
+import '../scripts/lib/canvas-stub.js'
 import { test, expect, describe, beforeAll, afterAll } from 'bun:test'
 import * as THREE from 'three'
-import { mainBoard, restoreMap } from './mainmap.js'
+import { mainBoard, restoreMap } from '../scripts/lib/mainmap.js'
 import { debugMode } from '../src/world/debugmode.js'
 
 const W = 1000, H = 800

@@ -1,4 +1,4 @@
-// The map editor's changes to the main map (the junction editor's Vägar and Hus modes, src/junctionedit.js,
+// The map editor's changes to the main map (the junction editor's Vägar and Hus modes, src/devtools/junctionedit.js,
 // developer mode): roads dragged and houses moved by hand, kept in src/world/mapedits.json and applied as the map
 // loads, after the junction tunings (junctiontune.js) and before anything else reads the roads or the houses.
 // No DOM or three.js.

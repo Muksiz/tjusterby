@@ -1,6 +1,6 @@
 // A car's body as sheet metal: a surface given by a function of two numbers, laid in small squares and cut exactly along the
 // edges of its windows, lamps and stripes. An edge is a signed distance (under 0: inside it) in the surface's own two
-// numbers. No three.js: it fills the refinery's plain arrays (world/oilkit.js Buf).
+// numbers. No three.js: it fills the refinery's plain arrays (world/oil/oilkit.js Buf).
 export const box2 = (cu, cv, hu, hv, r = .03) => (u, v) => { const a = Math.abs(u - cu) - hu + r, b = Math.abs(v - cv) - hv + r; return Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - r }
 export const disc = (cu, cv, r) => (u, v) => Math.hypot(u - cu, v - cv) - r
 // a many-sided shape, its corners rounded by r

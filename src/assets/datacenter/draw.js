@@ -1,9 +1,9 @@
-// What the data center's plan (world/dcplan.js) looks like: its meshes, and the few materials everything shares. Every pixel
-// takes the light baked for its room (world/dclight.js) from one volume texture, twice for what shines, and on top of it
+// What the data center's plan (world/datacenter/dcplan.js) looks like: its meshes, and the few materials everything shares. Every pixel
+// takes the light baked for its room (world/datacenter/dclight.js) from one volume texture, twice for what shines, and on top of it
 // comes three.js's own: a shadow-casting lamp in the room one is in, a few that move, and the room's picture in what is polished.
 import { Fn, atan, attribute, cameraPosition, clamp, cos, dot, float, floor, fract, hash, instanceIndex, max, min, mix, mx_noise_float, normalLocal, normalMap, normalView, normalWorld, positionGeometry, positionLocal, positionViewDirection, positionWorld, pow, reflect, renderGroup, select, sin, smoothstep, step, texture, texture3D, uniform, uv, varying, vec2, vec3, vec4 } from 'three/tsl'
 import * as THREE from 'three/webgpu'
-import { Buf } from '../../world/dckit.js'
+import { Buf } from '../../world/datacenter/dckit.js'
 import { SHEET } from './artlist.js'
 
 const NONE = { b0: new THREE.Vector3(), sc: new THREE.Vector3(1, 1, 1), n: new THREE.Vector3(1, 1, 1), row: 0, power: { v: 1 }, flip: new THREE.Vector2(0, 0) }

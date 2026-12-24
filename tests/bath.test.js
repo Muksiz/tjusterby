@@ -1,12 +1,12 @@
-// Borgå simhall inside (issue #427): the plan (world/bathplan.js) can be walked and swum all through, every room is
+// Borgå simhall inside (issue #427): the plan (world/bath/bathplan.js) can be walked and swum all through, every room is
 // modelled whole (assets/bath/), its baked light fits it, and the place keeps the first-person contract (fpplaces.js).
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { inflateSync } from 'node:zlib'
 import * as THREE from 'three/webgpu'
-import { ITEMS, POOLS, PORTALS, SPIRAL, depthIn, ROOMS, ROOM_IDS, SPAWN, SPOTS, UP, WATER, createBathEnv, createBather, floorAt, inPool, poolAt, roomAt, roomsSeen, stepBather, waterAt, wayOut } from '../src/world/bathplan.js'
-import { LAMPS, LIGHT_COUNT, LIGHT_ROOMS, PACKED, brightAt, eyeAdapt, eyeLight, unpackLight } from '../src/world/bathlight.js'
+import { ITEMS, POOLS, PORTALS, SPIRAL, depthIn, ROOMS, ROOM_IDS, SPAWN, SPOTS, UP, WATER, createBathEnv, createBather, floorAt, inPool, poolAt, roomAt, roomsSeen, stepBather, waterAt, wayOut } from '../src/world/bath/bathplan.js'
+import { LAMPS, LIGHT_COUNT, LIGHT_ROOMS, PACKED, brightAt, eyeAdapt, eyeLight, unpackLight } from '../src/world/bath/bathlight.js'
 import { bathDoor, bathEntryAt, bathExitPose } from '../src/world/bathentry.js'
 import { HANG, HIGH, SHEET, WIDE } from '../src/assets/bath/signlist.js'
 import { daylight } from '../src/world/sky.js'
@@ -214,7 +214,7 @@ describe('the model', () => {
 describe('the simhall as a place (bathworld.js)', () => {
   globalThis.requestAnimationFrame ??= fn => setTimeout(fn, 0)
   test('it is entered in the aula, tells of its spots, is heard, and is let go of', async () => {
-    const { buildBathWorld } = await import('../src/world/bathworld.js')
+    const { buildBathWorld } = await import('../src/world/bath/bathworld.js')
     const states = [], sounds = []
     const w = await buildBathWorld({ el: new EventTarget(), keys: { held: new Set(), fast: false }, quality: 'low', onState: s => states.push(s), onSound: n => sounds.push(n) })
     const cam = new THREE.PerspectiveCamera(70, 1.8, .07, 400), day = daylight(.5)

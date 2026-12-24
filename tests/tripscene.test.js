@@ -1,6 +1,6 @@
 // The corridor of E18 as it is drawn (src/world/trip.js), headless: every piece builds, in small steps, with finite
 // geometry that faces up, and the group moves between the boards.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { test, expect, beforeAll, afterAll } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { createTrip, createTripSteps } from '../src/world/trip.js'

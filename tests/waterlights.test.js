@@ -1,5 +1,5 @@
 // The lights' streaks on the water (world/waterlights.js) and under the cars on a wet road (world/glints.js).
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { describe, test, expect } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { shoreLights, shipLights, buildWaterLights } from '../src/world/waterlights.js'

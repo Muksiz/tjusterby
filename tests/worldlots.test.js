@@ -7,7 +7,7 @@ import { SPURS, fitSite, fitRing, tuckRingArms, RING_IN, layAll, JUNCTION_CLEAR,
 import { useGamePlaces } from '../src/world/game.js'
 import { MAPS } from '../src/world/scale.js'
 import { SITES, DC_SPOTS, TJ, OLD_AT, KUNGS_LOT, along } from '../src/world/land.js'
-import { AIR, KREPPELBY } from '../src/data.js'
+import { AIR, KREPPELBY } from '../src/world/data.js'
 import { setBoard, rng, BOARD } from '../src/world/geo.js'
 import { streets, streetNet, nearestOn, TYPES } from '../src/world/roadgraph.js'
 import { traffic } from '../src/world/traffic.js'

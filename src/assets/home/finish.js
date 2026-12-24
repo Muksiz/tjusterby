@@ -1,8 +1,8 @@
 import * as THREE from 'three/webgpu'
 import { texture, attribute, cameraWorldMatrix, float, fract, positionGeometry, sin, uv, mix, diffuseColor, normalWorldGeometry, positionWorld, renderGroup, smoothstep, uniform, vec3 } from 'three/tsl'
-import { HOME_LAYOUT } from '../../world/homeplan.js'
+import { HOME_LAYOUT } from '../../world/home/homeplan.js'
 import { rng } from '../../world/geo.js'
-import { shelterHeight } from '../../world/homeclimate.js'
+import { shelterHeight } from '../../world/home/homeclimate.js'
 
 // Screen out the rooms beneath the roof and the open garage. Snow settles on the upper
 // faces of the standing seams, garden furniture, rails and branches, leaving the glass clear.

@@ -1,10 +1,10 @@
 // The junctions laid out anew by hand in the map editor's file (src/world/mapedits.json) on the main map: every edit
 // finds what it changes, the roads left are whole, the K108 ramp clears the road it goes over and the K154 one meets
 // its road level.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { test, expect, describe, beforeAll, afterAll } from 'bun:test'
 import { readFileSync } from 'node:fs'
-import { buildMain, restoreMap } from './mainmap.js'
+import { buildMain, restoreMap } from '../scripts/lib/mainmap.js'
 import { cloneNet, nearestOn, segsAt, TYPES } from '../src/world/roadgraph.js'
 import { tuneNet } from '../src/world/junctiontune.js'
 import { editNet, editHouses, editLanes, nodeNear } from '../src/world/mapedit.js'

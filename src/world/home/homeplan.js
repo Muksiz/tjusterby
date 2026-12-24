@@ -1,0 +1,593 @@
+// Pure simulation and floorplan for the detailed player house & fenced backyard scene (1 unit = 1 metre).
+// Holds exact room/yard dimensions, collision solids, walkable heights, interactive furniture (multi-person
+// backyard porch swing, sunlit indoor hammock, sauna stove löyly, doors, blinds, art catalogue, the loft's beanbags, the
+// jacuzzi, front exit gate), and the dog’s yard and indoor routines.
+// No DOM, no three.js — directly unit-testable.
+import { createLegs, legsStep, legsFloor, legsPace } from '../legs.js'
+import { DAY_T, EVENING_T, MORNING_T, NIGHT_T } from '../daytime.js'
+import { solidGrid } from '../walk.js'
+import { HOME_LAYOUT } from './homelayout.js'
+
+export { HOME_LAYOUT }
+
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v
+
+export const HOME_BOUNDS = { x0: -12.5, x1: 12.5, z0: -22.5, z1: 11.4 }
+
+// Spawn just inside the front door looking across the sunlit living room, hammock, bed & Supra painting, and backyard
+export const HOME_SPAWN = { x: -1.5, z: 4.35, y: 0.22, yaw: -0.18, pitch: -0.05 }
+
+// First-person walker metrics in 1:1 metre scale
+export const HOME_WALKER = { eye: 1.62, r: 0.26, speed: 3.4, run: 5.8 }
+
+// Interactive hotspots inside the house & backyard. aim: only when looked at (doors, blinds and the like, which stand
+// close to other things); loft: up there; label: what E does, or [when it is shut, when it is open]
+const OPEN_SHUT = ['Öppna', 'Stäng']
+export const HOME_INTERACTABLES = [
+  { id: 'swing', x: HOME_LAYOUT.swing.x, z: HOME_LAYOUT.swing.z, r: 2.4, label: 'Gunga i trädgårdsgungan' },
+  { id: 'hammock', x: HOME_LAYOUT.hammock.x, z: HOME_LAYOUT.hammock.z, r: 1.85, label: 'Hängmatta' },
+  { id: 'sauna', x: HOME_LAYOUT.sauna.kiuas.x + 0.55, z: HOME_LAYOUT.sauna.kiuas.z - 0.1, r: 1.75, label: 'Kasta bad på bastuaggregatet' },
+  { id: 'exit', x: -1.5, z: HOME_LAYOUT.fence.z1 + 0.35, r: 2.1, label: 'Gå ut till Tjusterby' },
+  { id: 'frontdoor', x: -1.5, z: HOME_LAYOUT.doors.front.z, r: 2.3, aim: true, label: OPEN_SHUT },
+  { id: 'saunadoor', x: -1.97, z: HOME_LAYOUT.doors.sauna.z, r: 1.5, aim: true, label: OPEN_SHUT },
+  { id: 'blinds', x: 1.85, z: 5.6, r: 1.8, aim: true, label: OPEN_SHUT },
+  { id: 'catalog', x: HOME_LAYOUT.catalog.x, z: HOME_LAYOUT.catalog.z, r: 1.45, aim: true, label: 'Bläddra' },
+  { id: 'jacuzzi', x: HOME_LAYOUT.spa.tub.x, z: HOME_LAYOUT.spa.tub.z, r: 2.4, label: 'Kliv i jacuzzin' },
+  { id: 'bag', x: HOME_LAYOUT.bag.x, z: HOME_LAYOUT.bag.z, r: 1.5, label: 'Ta badväskan' },
+  { id: 'computer', x: HOME_LAYOUT.desk.x, z: HOME_LAYOUT.desk.z, r: 1.7, aim: true, label: 'Sätt dig vid datorn' },
+  { id: 'wardrobe', x: HOME_LAYOUT.wardrobe.x - .3, z: HOME_LAYOUT.wardrobe.z, r: 1.7, aim: true, label: OPEN_SHUT },
+  { id: 'm5', x: HOME_LAYOUT.m5.x, z: HOME_LAYOUT.m5.z, r: 2.8, aim: true, label: 'Kör' },
+  { id: 'supra', x: HOME_LAYOUT.supra.x, z: HOME_LAYOUT.supra.z, r: 2.4, aim: true, label: 'Kör' },
+  { id: 'recall', x: HOME_LAYOUT.recall.x, z: HOME_LAYOUT.recall.z, r: 1.6, aim: true, label: 'Hämta Supran' },
+  ...HOME_LAYOUT.beanbags.map(b => ({ id: 'beanbag', x: b.x, z: b.z, r: 1.15, loft: true, bag: b, label: 'Sjunk ner i sittsäcken' })),
+]
+
+// How high a jump's feet may miss a bench's top by, and how much of the stair is climbed at once
+const STEP_UP = .12, CLIMB = .8
+// (over this height the loft's walls and rails are what stops you, under it the rooms')
+const UPSTAIRS = 2.4
+const stairAt = z => {
+  const { stair, house, loft } = HOME_LAYOUT
+  return house.floorY + (loft.y - house.floorY) * clamp((z - stair.z0) / (stair.z1 - stair.z0), 0, 1)
+}
+export const onStair = (x, z) => { const { stair } = HOME_LAYOUT; return x > stair.x0 && x < stair.x1 && z > stair.z0 && z < stair.z1 }
+
+// Floor / deck / ground height at (x, z) in metres (smooth step onto front & back decks and inside house). feet: how high
+// the walker's are: what lies over them (the loft, a bench) is not a floor to them
+export function homeFloorAt(x, z, feet = 0) {
+  const { house, frontDeck, backDeck, garage, loft, benches, sauna, spa } = HOME_LAYOUT
+  if (feet > UPSTAIRS && z >= loft.z0 && z < house.z1 && Math.abs(x) < 3) return loft.y
+  if (onStair(x, z) && stairAt(z) <= feet + CLIMB) return stairAt(z)
+  if (x > sauna.x0 && x < sauna.x1 && feet > house.floorY + .1) {
+    for (let i = benches.length - 1; i >= 0; i--) if (z > benches[i].z0 && z <= benches[i].z1 && benches[i].top <= feet + STEP_UP) return benches[i].top
+  }
+  if (x >= house.x0 - 0.05 && x <= house.x1 + 0.05 && z >= backDeck.z0 && z <= frontDeck.z1) return house.floorY
+  // Smooth front steps (z = 7.6..8.3)
+  if (x >= -2.9 && x <= 0.1 && z > frontDeck.z1 && z <= frontDeck.z1 + 0.7) {
+    return house.floorY * (1 - (z - frontDeck.z1) / 0.7)
+  }
+  // Smooth back patio steps (z = -8.9..-8.2)
+  if (x >= -1.8 && x <= 1.8 && z < backDeck.z0 && z >= backDeck.z0 - 0.7) {
+    return house.floorY * (1 - (backDeck.z0 - z) / 0.7)
+  }
+  // The jacuzzi's deck
+  if (x >= spa.x0 && x <= spa.x1 && z >= spa.z0 && z <= spa.z1) return spa.y
+  // Garage concrete slab
+  if (x >= garage.x0 && x <= garage.x1 && z >= garage.z0 && z <= garage.z1) return 0.06
+  return 0
+}
+
+// The highest the eyes can be at (x, z): under the roof's lining, the loft's boards or the sauna's ceiling
+export function homeCeilingAt(x, z, feet = 0) {
+  const { house, loft, sauna, bathroom } = HOME_LAYOUT
+  if (Math.abs(x) > house.x1 || Math.abs(z) > house.z1) return Infinity
+  const roof = house.ridgeY - .5 - Math.abs(x) * (house.ridgeY - house.kneeY) / house.x1
+  if (x < sauna.x1 && z < bathroom.z1) return Math.min(roof, house.floorY + 2.5)
+  if (z > loft.z0 && feet < UPSTAIRS && Math.abs(x) < 3) return Math.min(roof, loft.y - .28)
+  return roof
+}
+
+// The rain barrel stands clear of the house's back corner, under the spout of its gutter (the eave is low: half a cask)
+export const BARREL = { x: -5.355, z: -6.76, r: .4, top: .52 }
+
+// Solid collision boxes & circles for walk.js solidGrid: walls (leaving every doorway/gate open),
+// major furniture, greenhouse walls (with open doorway), open garage walls (no front gate!), fence, and garden beds.
+export function buildHomeSolids() {
+  const { house, fence, garage, greenhouse, swing, bed, sauna, bathroom, beds, trees, desk, wardrobe } = HOME_LAYOUT
+  const list = []
+  const rect = (x0, x1, z0, z1) => {
+    const w = x1 - x0, d = z1 - z0
+    if (w > 0.02 && d > 0.02) list.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w, d, a: 0 })
+  }
+  const t = 0.24 // exterior wall thickness
+
+  // --- House exterior walls (with wide open front door x∈[-2.25,-0.75] and back double doors x∈[-1.15,1.15]) ---
+  rect(house.x0, house.x0 + t, house.z0, house.z1) // left knee wall
+  rect(house.x1 - t, house.x1, house.z0, house.z1) // right knee wall
+  rect(house.x0, -2.25, house.z1 - t, house.z1) // front left
+  rect(-0.75, house.x1, house.z1 - t, house.z1) // front right
+  rect(house.x0, -1.15, house.z0, house.z0 + t) // back left
+  rect(1.15, house.x1, house.z0, house.z0 + t) // back right
+
+  // --- Bathroom & sauna interior partitions (open doorway into bathroom z∈[-2.75,-1.75], open sauna door x∈[-2.45,-1.45]) ---
+  rect(bathroom.x1 - 0.14, bathroom.x1, sauna.z0, -2.75) // east wall (sauna + south part of bathroom)
+  rect(bathroom.x1 - 0.14, bathroom.x1, -1.75, bathroom.z1) // east wall north of bathroom door
+  rect(bathroom.x0, bathroom.x1, bathroom.z1 - 0.14, bathroom.z1) // north bathroom wall (behind fridge)
+  rect(sauna.x0, -2.45, sauna.z1 - 0.12, sauna.z1) // glass wall between bathroom & sauna (door open at [-2.45, -1.45])
+
+  // --- Major interior furniture ---
+  // Kitchen counter run & retro fridge (left side)
+  rect(-4.65, -3.55, -.4, 2.85)
+  rect(-4.65, -3.35, -1.5, -.42) // the fridge stands out from the slope
+  rect(-4.65, -3.95, 3.15, 4.4) // bookcase
+  // Dining table (kept compact so you can walk all around it)
+  rect(-2.55, -1.65, 0.8, 2.15)
+  // Living room sofa, coffee table, TV console & wood stove
+  rect(0.95, 1.85, 2.15, 4.45) // sofa
+  rect(2.35, 3.05, 2.6, 3.85) // coffee table
+  rect(3.72, 4.65, 1.9, 5.0) // TV console and records
+  list.push({ x: 3.9, z: 0.35, r: 0.55 }) // wood stove
+  // Wide comfy king bed & nightstands
+  rect(bed.x - bed.w / 2, bed.x + bed.w / 2, bed.z - bed.d / 2, bed.z + bed.d / 2)
+  rect(bed.x - bed.w / 2 - 0.4, bed.x - bed.w / 2, -5.55, -5.0)
+  rect(bed.x + bed.w / 2, bed.x + bed.w / 2 + 0.55, -5.55, -4.9)
+  // The computer's desk against the bath's wall, and its chair
+  rect(desk.x - desk.d / 2, desk.x + desk.d / 2 + .2, desk.z - desk.w / 2, desk.z + desk.w / 2)
+  // Bathroom fixtures & sauna benches/kiuas
+  rect(-4.05, -3.05, -2.2, -1.65) // vanity
+  rect(-2.55, -1.85, -2.2, -1.65) // toilet
+  // the shower's glass screen (the benches are jumped up on: HOME_LAYOUT.benches)
+  rect(HOME_LAYOUT.screen.x0, HOME_LAYOUT.screen.x1, HOME_LAYOUT.screen.z - .025, HOME_LAYOUT.screen.z + .025)
+  // The loft stair: its two sides, and what is under its upper end
+  const { stair, spa } = HOME_LAYOUT
+  for (const x of [stair.x0, stair.x1]) rect(x - .03, x + .03, stair.z0, stair.z1)
+  rect(stair.x0, stair.x1, stair.z1, stair.z1 + .05)
+  list.push({ x: sauna.kiuas.x, z: sauna.kiuas.z, r: 0.38 }) // kiuas stove
+
+  // --- Separate always-open garage (back, left, right walls — front z=6.0 is 100% open!) ---
+  rect(garage.x0, garage.x1, garage.z0, garage.z0 + 0.25) // back wall
+  rect(garage.x0, garage.x0 + 0.25, garage.z0, garage.z1) // left wall
+  rect(garage.x1 - 0.25, garage.x1, garage.z0, garage.z1) // right wall
+  rect(garage.x0 + 0.35, garage.x1 - 0.35, garage.z0 + 0.25, garage.z0 + 1.1) // workbench
+  rect(wardrobe.x - wardrobe.d / 2, wardrobe.x + wardrobe.d / 2, wardrobe.z - wardrobe.w / 2, wardrobe.z + wardrobe.w / 2)
+
+  // --- Walk-in greenhouse (open doorway on +X wall at z∈[-13.9, -12.5]) ---
+  rect(greenhouse.x0, greenhouse.x1, greenhouse.z0, greenhouse.z0 + 0.18) // back
+  rect(greenhouse.x0, greenhouse.x1, greenhouse.z1 - 0.18, greenhouse.z1) // front
+  rect(greenhouse.x0, greenhouse.x0 + 0.18, greenhouse.z0, greenhouse.z1) // left
+  rect(greenhouse.x1 - 0.18, greenhouse.x1, greenhouse.z0, greenhouse.doorZ0) // right-back
+  rect(greenhouse.x1 - 0.18, greenhouse.x1, greenhouse.doorZ1, greenhouse.z1) // right-front
+  // Greenhouse side potting benches (wide central aisle remains walkable)
+  rect(greenhouse.x0 + 0.22, greenhouse.x1 - 0.45, greenhouse.z0 + 0.2, greenhouse.z0 + 0.95)
+  rect(greenhouse.x0 + 0.22, greenhouse.x1 - 0.45, greenhouse.z1 - 0.95, greenhouse.z1 - 0.2)
+
+  // --- Perimeter wooden fence (with open front gate x∈[-2.6,-0.4] and open garage drive x>5.4) ---
+  rect(fence.x0, fence.x1, fence.z0 - 0.2, fence.z0 + 0.2) // back fence
+  rect(fence.x0 - 0.2, fence.x0 + 0.2, fence.z0, fence.z1) // left fence
+  rect(fence.x1 - 0.2, fence.x1 + 0.2, fence.z0, garage.z0) // right fence up to garage
+  rect(fence.x0, fence.gateX0, fence.z1 - 0.2, fence.z1 + 0.2) // front left
+  rect(fence.gateX1, fence.driveX0, fence.z1 - 0.2, fence.z1 + 0.2) // front middle
+
+  // --- Backyard swing A-frame end posts (leave the front seat approach open for sitting!) ---
+  const sc = Math.cos(swing.ry), ss = Math.sin(swing.ry)
+  for (const sx of [-1.45, 1.45]) {
+    list.push({ x: swing.x + sx * sc, z: swing.z - sx * ss, r: 0.42 })
+  }
+
+  // --- The jacuzzi's tub, the screen behind it, the pergola's front posts, two loungers and the table between them ---
+  const { x: tx, z: tz, half: th } = spa.tub
+  rect(tx - th, tx + th, tz - th, tz + th)
+  rect(spa.x0, spa.x1, spa.z0, spa.z0 + .16)
+  for (const x of [tx - 1.6, tx + 1.6]) list.push({ x, z: tz + 1.75, r: .09 })
+  rect(2.35, 3.0, -20.6, -18.75)
+  rect(3.5, 4.15, -20.6, -18.75)
+  // the rain barrel at the back corner
+  list.push({ x: BARREL.x, z: BARREL.z, r: BARREL.r })
+
+  // --- Raised vegetable garden beds, apple tree trunks & flagpole base ---
+  for (const b of beds) rect(b.x - b.w / 2, b.x + b.w / 2, b.z - b.d / 2, b.z + b.d / 2)
+  for (const tr of trees) list.push({ x: tr.x, z: tr.z, r: tr.r })
+  list.push({ x: HOME_LAYOUT.flagpole.x, z: HOME_LAYOUT.flagpole.z, r: 0.32 })
+
+  return list
+}
+
+// Up on the loft: its rail (open where the stair comes up), the stair's sides, and as far out as one stands upright
+function buildLoftSolids() {
+  const { loft, stair, house, beanbags } = HOME_LAYOUT, list = []
+  const rect = (x0, x1, z0, z1) => list.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, a: 0 })
+  rect(-3, stair.x0, loft.z0, loft.z0 + .08)
+  rect(stair.x1, 3, loft.z0, loft.z0 + .08)
+  for (const x of [stair.x0, stair.x1]) rect(x - .03, x + .03, stair.z0, stair.z1)
+  for (const s of [-1, 1]) rect(Math.min(s * loft.x, s * 3), Math.max(s * loft.x, s * 3), loft.z0, house.z1)
+  rect(-3, 3, loft.z1, house.z1 + .3)
+  for (const b of beanbags) list.push({ x: b.x, z: b.z, r: .36 })
+  return list
+}
+
+// What the walker meets: the rooms' and the garden's solids, the loft's, and the doors: the front one shut to begin with.
+// cars: which of them stand at home; one that is away is not in the way
+export const CARS = ['m5', 'supra']
+export function createHomeEnv({ cars = { m5: true, supra: true } } = {}) {
+  const { doors, benches, sauna } = HOME_LAYOUT
+  const one = (x0, x1, z0, z1) => solidGrid([{ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, a: 0 }], 6)
+  return {
+    solids: solidGrid(buildHomeSolids(), 6),
+    upstairs: solidGrid(buildLoftSolids(), 6),
+    doors: Object.fromEntries(Object.entries(doors).map(([k, d]) => [k, { open: k !== 'front', leaf: one(d.x0, d.x1, d.z - .04, d.z + .04) }])),
+    cars: Object.fromEntries(CARS.map(k => { const c = HOME_LAYOUT[k]; return [k, { home: !!cars[k], body: one(c.x - c.w / 2, c.x + c.w / 2, c.z - c.d / 2, c.z + c.d / 2) }] })),
+    benches: benches.map(b => ({ top: b.top, front: one(sauna.x0, sauna.x1 - .14, b.z0, b.z1) })),
+    bounds: HOME_BOUNDS,
+    floorAt: homeFloorAt,
+  }
+}
+
+// Move the walker (x, z, feet high) out of whatever stands in its way: into _push
+function clearOf(env, x, z, feet) {
+  const r = HOME_WALKER.r
+  if (feet > UPSTAIRS && env.upstairs) return env.upstairs.push(x, z, r, _push)
+  env.solids.push(x, z, r, _push)
+  let n = 0
+  for (const k in env.doors) if (!env.doors[k].open) n += env.doors[k].leaf.push(_push.x, _push.z, r, _push)
+  for (const k in env.cars) if (env.cars[k].home) n += env.cars[k].body.push(_push.x, _push.z, r, _push)
+  if (env.benches) for (let i = 0; i < env.benches.length; i++) if (feet < env.benches[i].top - STEP_UP) n += env.benches[i].front.push(_push.x, _push.z, r, _push)
+  if (n) env.solids.push(_push.x, _push.z, r, _push)
+}
+
+// Find the interactable within reach of (x, z) that is meant: the nearest, and with a yaw the one looked at. y: the
+// floor stood on; not(it): one that can't be used now
+export function nearestHomeInteractable(x, z, { yaw = null, y = 0, not = null } = {}) {
+  let best = null, bestD = Infinity
+  for (const it of HOME_INTERACTABLES) {
+    if (!!it.loft !== y > UPSTAIRS || not?.(it)) continue
+    const dx = it.x - x, dz = it.z - z, d = Math.hypot(dx, dz)
+    if (d > it.r) continue
+    let score = d
+    if (yaw !== null) {
+      const off = d < .3 ? 0 : Math.acos(clamp((-Math.sin(yaw) * dx - Math.cos(yaw) * dz) / d, -1, 1))
+      if (it.aim && off > .85) continue
+      score = d / it.r + off * .8
+    }
+    if (score < bestD) { best = it; bestD = score }
+  }
+  return best
+}
+
+// The clock over the bed shows one of four hours, by the part of the day (tod: daytime.js): hours, 0..24
+const HOURS = [[MORNING_T, 7 + 10 / 60], [DAY_T, 12 + 35 / 60], [EVENING_T, 18 + 50 / 60], [NIGHT_T, 23 + 20 / 60]]
+export function homeClockHour(tod) {
+  let best = HOURS[0], bestD = 1
+  for (const h of HOURS) { const d = Math.abs(tod - h[0]), round = Math.min(d, 1 - d); if (round < bestD) { best = h; bestD = round } }
+  return best[1]
+}
+
+// Step first-person walking inside the house & backyard (1:1 metre scale)
+const _push = { x: 0, z: 0 }
+// (me.lift: how far the eyes are off their standing height, jumping or crouched: legs.js)
+export function stepHomeWalk(me, input, dt, env) {
+  const legs = me.legs ??= createLegs(), y0 = me.y
+  const spd = (input.run ? HOME_WALKER.run : HOME_WALKER.speed) * legsPace(legs) * (onStair(me.x, me.z) ? .38 : 1), feet = me.y + legs.h
+  const f = input.f || 0, s = input.s || 0
+  const len = Math.hypot(f, s)
+  if (len > 1e-4) {
+    const nf = f / len, ns = s / len
+    const sin = Math.sin(me.yaw), cos = Math.cos(me.yaw)
+    const vx = (-sin * nf + cos * ns) * spd
+    const vz = (-cos * nf - sin * ns) * spd
+    const nx = clamp(me.x + vx * dt, env.bounds.x0 + HOME_WALKER.r, env.bounds.x1 - HOME_WALKER.r)
+    const nz = clamp(me.z + vz * dt, env.bounds.z0 + HOME_WALKER.r, env.bounds.z1 - HOME_WALKER.r)
+    clearOf(env, nx, nz, feet)
+    me.x = clamp(_push.x, env.bounds.x0 + HOME_WALKER.r, env.bounds.x1 - HOME_WALKER.r)
+    me.z = clamp(_push.z, env.bounds.z0 + HOME_WALKER.r, env.bounds.z1 - HOME_WALKER.r)
+  }
+  const targetY = env.floorAt(me.x, me.z, feet)
+  if (legs.up) { me.y = targetY; legsFloor(legs, me.y - y0) } else me.y += (targetY - me.y) * Math.min(1, dt * 18)
+  me.lift = Math.min(legsStep(legs, input, dt), homeCeilingAt(me.x, me.z, me.y) - me.y - HOME_WALKER.eye)
+  return me.z >= HOME_LAYOUT.exitZ
+}
+
+// ---------- Interactive multi-person backyard porch swing physics ----------
+export function createSwingState() {
+  return { angle: 0, vel: 0, seated: false }
+}
+
+// Damped pendulum with natural pumping from forward/back/space input while seated, or soft breeze while empty
+export function stepSwing(sw, input, dt, clock = 0) {
+  const gOverL = 9.81 / HOME_LAYOUT.swing.chainL // natural pendulum frequency^2
+  if (sw.seated) {
+    let torque = -gOverL * Math.sin(sw.angle) - 0.55 * sw.vel
+    const pump = (input.f || 0) + (input.pump ? (sw.vel >= 0 ? 1 : -1) : 0)
+    if (Math.abs(pump) > 0.05) {
+      // Push naturally in the direction of input / swing rhythm
+      torque += clamp(pump, -1, 1) * 3.8 * Math.cos(sw.angle)
+    }
+    sw.vel += torque * dt
+    sw.angle = clamp(sw.angle + sw.vel * dt, -0.68, 0.68)
+    if (Math.abs(sw.angle) >= 0.679) sw.vel *= -0.2
+  } else {
+    // Gentle breeze sway when unoccupied, settling smoothly from any prior swinging
+    const target = Math.sin(clock * 1.4) * 0.045
+    const torque = -gOverL * Math.sin(sw.angle - target) - 1.35 * sw.vel
+    sw.vel += torque * dt
+    sw.angle += sw.vel * dt
+  }
+  // Compute world eye position & seat position on the swinging bench
+  const { x, z, ry, pivotY, chainL } = HOME_LAYOUT.swing
+  const seatR = chainL - 0.08
+  // Local swing displacement along bench's forward (+Z) and vertical (-Y)
+  const lz = Math.sin(sw.angle) * seatR
+  const ly = pivotY - Math.cos(sw.angle) * seatR
+  const c = Math.cos(ry), s = Math.sin(ry)
+  // Eye height ~0.82 m above the seat cushion, angled gently with the swing
+  const eyeR = seatR - 0.82
+  const ez = Math.sin(sw.angle) * eyeR
+  const ey = pivotY - Math.cos(sw.angle) * eyeR
+  return {
+    angle: sw.angle,
+    seat: { x: x + lz * s, y: ly, z: z + lz * c },
+    eye: { x: x + ez * s, y: ey, z: z + ez * c },
+  }
+}
+
+// ---------- Interactive indoor hammock (hängmatta) ----------
+// A pendulum hung from its two ends. Whoever lies in it can only shove off and lean along with the swing (A/D), never
+// hold it out to one side: a held key pushes while it swings that way and lets it fall back, so it rocks. The cloth
+// takes up more the higher it goes, which keeps it well short of tipping over.
+const HAMMOCK = { hang: 1.3, eye: .91, lean: .42, shove: 1.4, shoveFor: .3, rest: 2 }
+
+export function createHammockState() {
+  // (key: the way A/D is held; to: the way that swings it; shove: seconds left of the shove off; rest: until the next one)
+  return { angle: 0, vel: 0, seated: false, key: 0, to: 1, shove: 0, rest: 0 }
+}
+
+// yaw: the way the eyes look: D is always to their right, whichever end the head is at. A positive angle swings the
+// cloth towards the hammock's own -z.
+export function stepHammock(hm, input, dt, clock = 0, yaw = null) {
+  const { x, z, ry, pivotY } = HOME_LAYOUT.hammock
+  const g = 9.81 / HAMMOCK.hang, key = hm.seated ? Math.sign(input.s || 0) : 0
+  if (key && key !== hm.key) {
+    hm.to = yaw !== null && Math.sin(yaw - ry) < 0 ? -key : key
+    if (hm.rest <= 0) { hm.shove = HAMMOCK.shoveFor; hm.rest = HAMMOCK.rest }
+  }
+  hm.key = key
+  hm.rest = Math.max(0, hm.rest - dt)
+  let accel
+  if (hm.seated) {
+    accel = -g * Math.sin(hm.angle) - (.5 + 6 * hm.angle * hm.angle) * hm.vel
+    if (key) accel += hm.to * HAMMOCK.lean * clamp(hm.vel * hm.to / .12, 0, 1)
+    if (hm.shove > 0) { accel += hm.to * HAMMOCK.shove; hm.shove -= dt }
+  } else {
+    hm.shove = 0
+    accel = -g * Math.sin(hm.angle - Math.sin(clock * 1.1) * .02) - 1.2 * hm.vel
+  }
+  hm.vel += accel * dt
+  hm.angle += hm.vel * dt
+  // (the eyes hang under the ropes too, and swing with the cloth)
+  const out = Math.sin(hm.angle) * HAMMOCK.eye
+  return {
+    angle: hm.angle,
+    eye: { x: x - out * Math.sin(ry), y: pivotY - Math.cos(hm.angle) * HAMMOCK.eye, z: z - out * Math.cos(ry) },
+  }
+}
+
+// ---------- The computer (index.html) ----------
+// The eyes of whoever sits at it: k 0..1 from where they stood (from: { x, y, z, yaw, pitch }) to right before the screen
+export function deskSeat(from, k, out = {}) {
+  const { screen, z } = HOME_LAYOUT.desk, e = k * k * (3 - 2 * k), turn = Math.atan2(Math.sin(Math.PI / 2 - from.yaw), Math.cos(Math.PI / 2 - from.yaw))
+  out.x = from.x + (screen.x + .4 - from.x) * e; out.y = from.y + (screen.y - from.y) * e; out.z = from.z + (z - from.z) * e
+  out.yaw = from.yaw + turn * e; out.pitch = from.pitch * (1 - e)
+  return out
+}
+
+// ---------- The jacuzzi ----------
+// Bubbling in summer, under its plastic cover the rest of the year. The eyes of whoever sits in it, bobbing a little
+export const spaOpen = ({ winter = 0, spring = 0, autumn = 0 } = {}) => winter + spring + autumn < .5
+export function spaSeat(clock, out = {}) {
+  const { tub } = HOME_LAYOUT.spa
+  out.x = tub.x; out.y = tub.water + .4 + Math.sin(clock * 1.3) * .012; out.z = tub.z - .62
+  return out
+}
+
+// ---------- Autonomous dog walks and indoor visits ----------
+export const DOG_ZONE = { x0: -11.8, x1: 11.8, z0: -22.1, z1: -7.9 }
+
+export function createDogState() {
+  return {
+    x: 1.5, z: -10.2, y: 0,
+    yaw: 0.6,
+    tx: -3.2, tz: -10.6,
+    mode: 'trot',
+    nextVisit: 16, destination: 'drink', route: null, stop: 0,
+    rest: 0, lap: 0,
+    timer: 3.5,
+    phase: 0,
+    tailPhase: 0,
+    headPitch: 0,
+    headYaw: 0,
+    speed: 1.8,
+  }
+}
+
+function pickDogTarget(solids, rnd) {
+  for (let i = 0; i < 16; i++) {
+    const x = DOG_ZONE.x0 + rnd() * (DOG_ZONE.x1 - DOG_ZONE.x0)
+    const z = DOG_ZONE.z0 + rnd() * (DOG_ZONE.z1 - DOG_ZONE.z0)
+    // Stay outside greenhouse interior & off the back patio steps
+    const gh = HOME_LAYOUT.greenhouse
+    if (x > gh.x0 - 0.5 && x < gh.x1 + 0.5 && z > gh.z0 - 0.5 && z < gh.z1 + 0.5) continue
+    if (!solids || !solids.hit(x, z, 0.55)) return [x, z]
+  }
+  return [1.2, -10.4]
+}
+
+// Approach on the open strip below the beds. Wait until the dog can reach it
+// without crossing a planter, then follow the middle of the steps and doorway.
+const { dogBed, bowl } = HOME_LAYOUT
+const patio = { x: 0, z: -9.65 }
+const routes = {
+  sleep: [patio, { x: 0, z: dogBed.z }, dogBed],
+  drink: [patio, { x: 0, z: bowl.z }, { x: bowl.x - .52, z: bowl.z }],
+}
+
+function clearApproach(dog, solids) {
+  if (!solids) return true
+  const dx = patio.x - dog.x, dz = patio.z - dog.z
+  const n = Math.ceil(Math.hypot(dx, dz) / .16)
+  for (let i = 1; i <= n; i++) {
+    if (solids.hit(dog.x + dx * i / n, dog.z + dz * i / n, .34)) return false
+  }
+  return true
+}
+
+function visit(dog, dt, rnd) {
+  const waiting = dog.mode === 'sleep' || dog.mode === 'drink'
+  if (waiting && dog.timer <= 0) {
+    dog.mode = 'out'
+    dog.stop--
+  }
+  const sleeping = dog.mode === 'sleep', drinking = dog.mode === 'drink'
+  dog.rest = clamp(dog.rest + (sleeping ? dt : -dt) * 2, 0, 1)
+  dog.lap = clamp(dog.lap + (drinking ? dt : -dt) * 3, 0, 1)
+  const target = dog.route[dog.stop]
+  const dx = target.x - dog.x, dz = target.z - dog.z, dist = Math.hypot(dx, dz)
+  const walking = !waiting && dog.rest === 0 && dog.lap === 0 && dist > .001
+  const desired = walking ? Math.atan2(dx, dz) : waiting ? Math.PI / 2 : dog.yaw
+  const turn = Math.atan2(Math.sin(desired - dog.yaw), Math.cos(desired - dog.yaw))
+  dog.yaw += clamp(turn, -dt * 6, dt * 6)
+  dog.headYaw *= Math.max(0, 1 - dt * 6)
+  dog.headPitch = dog.lap * (.99 + .09 * Math.sin(dog.timer * 11)) + dog.rest * .42
+  dog.speed = walking && Math.abs(turn) < .55 ? 1.65 : 0
+  if (walking) {
+    const step = Math.min(dog.speed * dt, dist)
+    dog.x += dx * step / dist
+    dog.z += dz * step / dist
+    dog.phase += step * 6.4
+  } else if (!waiting && dist <= .001) {
+    if (dog.mode === 'out') {
+      if (--dog.stop < 0) {
+        dog.route = null
+        dog.nextVisit = 22 + rnd() * 24
+        dog.destination = dog.destination === 'drink' ? 'sleep' : 'drink'
+        dog.mode = 'glance'
+        dog.timer = 1
+      }
+    } else if (dog.stop === dog.route.length - 1) {
+      dog.mode = dog.destination
+      dog.timer = visitDuration(dog.mode, rnd)
+    } else dog.stop++
+  }
+  const onBed = clamp((dog.x - dogBed.x + dogBed.r + .1) / .3, 0, 1)
+  dog.y = homeFloorAt(dog.x, dog.z) + dogBed.h * onBed + .018 * dog.speed * Math.abs(Math.sin(dog.phase))
+  return dog
+}
+
+function visitDuration(mode, rnd) {
+  return mode === 'sleep' ? 12 + rnd() * 9 : 4 + rnd() * 2
+}
+
+const _dogPush = { x: 0, z: 0 }
+export function stepDog(dog, dt, solids, playerPos = null, rnd = Math.random, night = 0) {
+  // A time preset can skip dusk entirely. Start in bed even on the first frame
+  // of a night visit, and leave by the normal route after sunrise.
+  if (night >= .5) {
+    dog.x = dogBed.x
+    dog.z = dogBed.z
+    dog.mode = dog.destination = 'sleep'
+    dog.route = routes.sleep
+    dog.stop = routes.sleep.length - 1
+    dog.timer = .5
+    dog.yaw = Math.PI / 2
+    dog.rest = 1
+    dog.lap = 0
+    dog.headYaw = 0
+    return visit(dog, dt, rnd)
+  }
+  // During a gradual sunset, leave time to walk inside before dark.
+  if (night > .05) {
+    if (dog.mode === 'sleep') dog.timer = 1
+    if (!dog.route && dog.nextVisit > 1) {
+      dog.destination = 'sleep'
+      dog.nextVisit = 0
+    }
+  }
+  dog.timer -= dt
+  dog.tailPhase += dt * (dog.mode === 'run' || dog.mode === 'glance' ? 18 : 11)
+
+  if (!dog.route && (dog.nextVisit -= dt) <= 0) {
+    if (clearApproach(dog, solids)) {
+      dog.mode = 'in'
+      dog.route = routes[dog.destination]
+      dog.stop = 0
+    } else dog.nextVisit = 1
+  }
+  if (dog.route) return visit(dog, dt, rnd)
+
+  if (dog.mode === 'sniff' || dog.mode === 'glance') {
+    dog.speed += (0 - dog.speed) * Math.min(1, dt * 8)
+    dog.headPitch += ((dog.mode === 'sniff' ? 0.52 : -0.18) - dog.headPitch) * Math.min(1, dt * 6)
+    if (dog.mode === 'glance' && playerPos) {
+      const want = Math.atan2(playerPos.x - dog.x, playerPos.z - dog.z)
+      let da = want - dog.yaw
+      while (da > Math.PI) da -= Math.PI * 2
+      while (da < -Math.PI) da += Math.PI * 2
+      dog.headYaw = clamp(da, -0.7, 0.7)
+    } else {
+      dog.headYaw *= Math.max(0, 1 - dt * 5)
+    }
+    if (dog.timer <= 0) {
+      const [tx, tz] = pickDogTarget(solids, rnd)
+      dog.tx = tx; dog.tz = tz
+      dog.mode = rnd() < 0.38 ? 'run' : 'trot'
+      dog.timer = 2.5 + rnd() * 4.5
+    }
+    dog.y = homeFloorAt(dog.x, dog.z)
+    return dog
+  }
+
+  // Moving: trot or joyful sprint (zoomies!)
+  const dx = dog.tx - dog.x, dz = dog.tz - dog.z, dist = Math.hypot(dx, dz)
+  if (dist < 0.55 || dog.timer <= 0) {
+    const nearPlayer = playerPos && Math.hypot(playerPos.x - dog.x, playerPos.z - dog.z) < 5.5
+    if (nearPlayer && rnd() < 0.45) {
+      dog.mode = 'glance'
+      dog.timer = 1.0 + rnd() * 1.4
+    } else if (rnd() < 0.42) {
+      dog.mode = 'sniff'
+      dog.timer = 0.8 + rnd() * 1.8
+    } else {
+      const [tx, tz] = pickDogTarget(solids, rnd)
+      dog.tx = tx; dog.tz = tz
+      dog.mode = rnd() < 0.42 ? 'run' : 'trot'
+      dog.timer = 2.2 + rnd() * 4.5
+    }
+    return dog
+  }
+
+  const targetSpeed = dog.mode === 'run' ? 4.2 : 1.95
+  dog.speed += (targetSpeed - dog.speed) * Math.min(1, dt * 5)
+  const wantYaw = Math.atan2(dx, dz)
+  let da = wantYaw - dog.yaw
+  while (da > Math.PI) da -= Math.PI * 2
+  while (da < -Math.PI) da += Math.PI * 2
+  dog.yaw += da * Math.min(1, dt * (dog.mode === 'run' ? 7.5 : 5.5))
+  dog.headPitch += (-0.04 - dog.headPitch) * Math.min(1, dt * 6)
+  dog.headYaw += (clamp(da * 0.5, -0.45, 0.45) - dog.headYaw) * Math.min(1, dt * 6)
+
+  const step = Math.min(dist, dog.speed * dt)
+  let nx = clamp(dog.x + Math.sin(dog.yaw) * step, DOG_ZONE.x0, DOG_ZONE.x1)
+  let nz = clamp(dog.z + Math.cos(dog.yaw) * step, DOG_ZONE.z0, DOG_ZONE.z1)
+  if (solids) {
+    const hit = solids.push(nx, nz, 0.36, _dogPush)
+    nx = clamp(_dogPush.x, DOG_ZONE.x0, DOG_ZONE.x1)
+    nz = clamp(_dogPush.z, DOG_ZONE.z0, DOG_ZONE.z1)
+    if (hit > 0) {
+      // Pick a fresh aimless waypoint when bumping an obstacle
+      const [tx, tz] = pickDogTarget(solids, rnd)
+      dog.tx = tx; dog.tz = tz
+    }
+  }
+  dog.x = nx; dog.z = nz
+  dog.phase += dt * dog.speed * (dog.mode === 'run' ? 4.4 : 5.2)
+  dog.y = homeFloorAt(dog.x, dog.z) + Math.abs(Math.sin(dog.phase)) * (dog.mode === 'run' ? 0.14 : 0.05)
+  return dog
+}

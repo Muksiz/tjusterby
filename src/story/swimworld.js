@@ -1,4 +1,4 @@
-// Sista simmaren as it is seen: what the mission puts into the simhall (world/bathworld.js mission:) and how its games are
+// Sista simmaren as it is seen: what the mission puts into the simhall (world/bath/bathworld.js mission:) and how its games are
 // drawn there. The rules are swim.js and swimgames.js. Loaded with the simhall, on the way there.
 //
 // Every kind of thing is one instanced mesh, so a room full of them costs a few draw calls, and only the room the player
@@ -6,7 +6,7 @@
 import * as THREE from 'three/webgpu'
 import { attribute, float, normalView, normalWorld, positionLocal, texture, uniform, uv, vec3, vec4 } from 'three/tsl'
 import { box, cone, cyl, merge, part } from '../world/kit.js'
-import { BATHER, MAZE, ROOM_IDS, floorAt, stepBather } from '../world/bathplan.js'
+import { BATHER, MAZE, ROOM_IDS, floorAt, stepBather } from '../world/bath/bathplan.js'
 import { NIGHT_T } from '../world/daytime.js'
 import { daylight } from '../world/sky.js'
 import { CLOCK, SHUTTERS, TIME, createSwim, playerOf, shutAt } from './swim.js'

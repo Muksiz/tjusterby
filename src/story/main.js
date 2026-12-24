@@ -8,13 +8,13 @@ import '@fontsource/rubik/latin-500.css'
 import '@fontsource/rubik/latin-600.css'
 import '@fontsource/rubik/latin-700.css'
 import '@fontsource/alfa-slab-one/latin-400.css'
-import { TYCOON_SAVE, editions } from '../bladet.js'
+import { TYCOON_SAVE, editions } from '../tycoon/bladet.js'
 import { climateOf } from '../climate.js'
 import { storyTimers } from './timers.js'
-import { ambient, pauseAudio, setVolume, sfx } from '../sound.js'
+import { ambient, pauseAudio, setVolume, sfx } from '../audio/sound.js'
 import { RES_STEPS, createBudget } from '../world/budget.js'
 import { createPlaceSwitch } from '../world/fpplaces.js'
-import { PAINTINGS, PRINTS, homeArt, togglePrint } from '../world/homeart.js'
+import { PAINTINGS, PRINTS, homeArt, togglePrint } from '../world/home/homeart.js'
 import { createKeys, keyTyping } from '../world/keys.js'
 import { createWorldRenderer, forgetDrawn } from '../world/material.js'
 import { createMouseLock } from '../world/mouselock.js'
@@ -25,7 +25,7 @@ import { createWeather } from '../world/weather.js'
 import { createComputer, drawScreen } from './computer.js'
 import { showScenes, dropScenes } from '../entry.js'
 import '../entry.css'
-import '../bladet.css'
+import '../tycoon/bladet.css'
 import { bookOf } from './side.js'
 import { LINES, createNaste } from './naste.js'
 import { carHome, comeHome, place, recall } from './cars.js'
@@ -259,7 +259,7 @@ $('#prompt').addEventListener('click', e => { e.currentTarget.blur(); switcher.p
 for (const id of ['#note', '#paper']) $(id).addEventListener('click', closeNote)
 $('#bookb').addEventListener('click', e => { e.currentTarget.blur(); book() })
 
-// The art catalogue by the bed at home (world/homeart.js): one painting over the bed, and any of the smaller pictures
+// The art catalogue by the bed at home (world/home/homeart.js): one painting over the bed, and any of the smaller pictures
 // over the desk. Pictures only, in the pause menu's look (story.css); Esc closes it, as the browser does any dialog
 function openCatalog() {
   keys.clear(); lock.want(false)

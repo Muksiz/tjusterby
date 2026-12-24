@@ -1,7 +1,7 @@
 // Tinkercad models turned into the game's own code (scripts/model-import.js): the OBJ read with its colours, each shape
 // sorted by colour (lights, paint, body), turned, sized and placed; the source it writes, which the asset editor can
 // read and edit part by part; and the raggare's yank and Volvo made that way (yank.js, cruiser.js, volvo.js).
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { describe, test, expect } from 'bun:test'
 import { parseObj, placeShapes, placePair, placeRig, PIN, roleOf, pieces, modelSource, shapesSource, ROLE_COLORS } from '../scripts/model-import.js'
 import { partInfo, editPart } from '../src/editor/source.js'

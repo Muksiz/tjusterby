@@ -1,11 +1,11 @@
-// Tjusterby round the player's house as its windows and garden show it (src/world/homevista.js, src/assets/home/surroundings.js),
+// Tjusterby round the player's house as its windows and garden show it (src/world/home/homevista.js, src/assets/home/surroundings.js),
 // on the story's baked land, which is the real map
 import { beforeAll, describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { inflateSync } from 'node:zlib'
 import { homeView, townView } from '../src/story/view.js'
 import { unpack } from '../src/story/pack.js'
-import { FINE, NEAR, REACH, canopy, createHomeVista, farTrees, grain, homeGreenery, homeGrid, homeHouses, homeRoads, outOf, poles, roadway, skylineOf, toHere, toMap } from '../src/world/homevista.js'
+import { FINE, NEAR, REACH, canopy, createHomeVista, farTrees, grain, homeGreenery, homeGrid, homeHouses, homeRoads, outOf, poles, roadway, skylineOf, toHere, toMap } from '../src/world/home/homevista.js'
 import { PLAYER_HOME } from '../src/world/playerhome.js'
 
 const packed = name => unpack(new Uint8Array(inflateSync(readFileSync(new URL(`../public/story/${name}`, import.meta.url)))))

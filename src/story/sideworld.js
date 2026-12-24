@@ -1,4 +1,4 @@
-// The refinery's side missions as they are seen, heard and played (rules: side.js, places: world/oilside.js): what moves of
+// The refinery's side missions as they are seen, heard and played (rules: side.js, places: world/oil/oilside.js): what moves of
 // them, what E does at each, and what the player does while on the pipe or the bowling ramp (control). Part of
 // nasteworld.js, loaded with the refinery. Whatever stands far off isn't drawn, and each game does its work only when near.
 import * as THREE from 'three/webgpu'
@@ -8,10 +8,10 @@ import { buildPoints } from '../assets/oil/glows.js'
 import { birdParts, birdSize, catBody, catHead, catTail, part, pike } from '../assets/oil/animals.js'
 import { workerParts, WORKER_H } from '../assets/people/worker.js'
 import { merge } from '../world/kit.js'
-import { Buf, PAINT as C, paint } from '../world/oilkit.js'
-import { hill, lift } from '../world/oilground.js'
-import { barred } from '../world/oilstory.js'
-import { BIRDS, CAT_BED, CONE, DOCS_AT, DRUMS_AT, FAULTS, GOLD, GORAN, HEAP, HIDES, LANE, LIFT, PIPE_R, POSTERS, RACE, RACE_BOARD, SAUNA, SAUNA_THINGS, SPEAKER, TRAIL, TRAIL_ENDS, VALVES, VEST, saunaThing } from '../world/oilside.js'
+import { Buf, PAINT as C, paint } from '../world/oil/oilkit.js'
+import { hill, lift } from '../world/oil/oilground.js'
+import { barred } from '../world/oil/oilstory.js'
+import { BIRDS, CAT_BED, CONE, DOCS_AT, DRUMS_AT, FAULTS, GOLD, GORAN, HEAP, HIDES, LANE, LIFT, PIPE_R, POSTERS, RACE, RACE_BOARD, SAUNA, SAUNA_THINGS, SPEAKER, TRAIL, TRAIL_ENDS, VALVES, VEST, saunaThing } from '../world/oil/oilside.js'
 import { ARCHIVE_DONE, BARREL, BIRD_SAYS, DOCS, ENOUGH, FAULT_SAYS, NOTES, ROUNDS, TUNE, bowlTable, clock, createBowling, createCup, createDrums, createRace, createSlide, paceAt, raceTable, shows, turnValve } from './side.js'
 import { drawBoard, drawPoster } from './papers.js'
 

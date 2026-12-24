@@ -1,10 +1,10 @@
 // The traffic light posts (src/world/lights.js postMeshes): all the map's posts drawn as five instanced meshes, where
 // they were a group of four meshes each. Each post shows exactly one lit lamp, the one its light's phase shows (red,
 // amber or green), the other two dark, as the light's state changes; and the meshes are left alone by the flood.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { test, expect, afterAll } from 'bun:test'
 import * as THREE from 'three/webgpu'
-import { mainBoard, restoreMap } from './mainmap.js'
+import { mainBoard, restoreMap } from '../scripts/lib/mainmap.js'
 
 afterAll(() => restoreMap())
 

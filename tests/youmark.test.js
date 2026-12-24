@@ -1,6 +1,6 @@
 // Where the player is, shown on the map seen from above (src/world/youmark.js) and on the simple map (src/story/places.js):
 // always in sight, clear of the panel, and at the right place; and the way out from home by car (src/story/drive.js)
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
 import { markAt } from '../src/world/youmark.js'
 import { freeRect } from '../src/world/view.js'

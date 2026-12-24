@@ -1,12 +1,12 @@
-// What is seen from the player's house and garden (world/homevista.js says where it all is): Tjusterby's river valley with its
+// What is seen from the player's house and garden (world/home/homevista.js says where it all is): Tjusterby's river valley with its
 // fields, farms, roads and woods, out to the hills on the horizon. Near by the trees are whole and the houses the map's own
 // models; farther off cones and boxes; past that the woods are one sheet raised to their tops, with trees only where they
 // are seen against something. The air between turns it all pale and blue. Everything stands in the house's metres.
 import * as THREE from 'three/webgpu'
 import { Fn, attribute, cameraPosition, float, max, mix, normalize, positionWorld, pow, sin, smoothstep, texture, uniform, varying, vec2, vec3, vec4 } from 'three/tsl'
-import { PER, bales, WHOLE, canopy, createHomeVista, farTrees, grain, homeGreenery, homeGrid, homeHouses, homeRoads, poles, roadway, skylineOf, toMap } from '../../world/homevista.js'
+import { PER, bales, WHOLE, canopy, createHomeVista, farTrees, grain, homeGreenery, homeGrid, homeHouses, homeRoads, poles, roadway, skylineOf, toMap } from '../../world/home/homevista.js'
 import { rng } from '../../world/geo.js'
-import { HOME_LAYOUT } from '../../world/homeplan.js'
+import { HOME_LAYOUT } from '../../world/home/homeplan.js'
 import { KINDS as LANES } from '../../world/lanes.js'
 import { KINDS as NAMES } from '../../world/paint.js'
 import { PLAYER_HOME } from '../../world/playerhome.js'

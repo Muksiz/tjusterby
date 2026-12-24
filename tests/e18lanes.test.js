@@ -1,10 +1,10 @@
 // The E18's two lanes each way (roadgraph.js TYPES.motorvag: lane, the right one, and fast, the left; vehicles.js
 // laneStep): everyone keeps right; a car held up behind a slower one pulls out into the left lane with its left indicator
 // on, passes and comes back in with its right on, never close to anything in the lane it is in. Built over the main map
-// (tests/mainmap.js), the cars put on Riksväg 7 (the E18) going its way.
-import './canvas-stub.js'
+// (scripts/lib/mainmap.js), the cars put on Riksväg 7 (the E18) going its way.
+import '../scripts/lib/canvas-stub.js'
 import { test, expect, describe, beforeAll, afterAll } from 'bun:test'
-import { mainBoard, restoreMap } from './mainmap.js'
+import { mainBoard, restoreMap } from '../scripts/lib/mainmap.js'
 import { TYPES } from '../src/world/roadgraph.js'
 
 const RIGHT = TYPES.motorvag.lane, LEFT = TYPES.motorvag.fast

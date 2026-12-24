@@ -3,10 +3,10 @@
 // going its own way. Waiting for one never runs out (BIG_PATIENT is for the cars), but for the
 // way out of a jam (boss: stallStep). Tankers summoned on every way
 // through K146 (Kungsvägen×Tjusterbyvägen, a tight Y where they used to meet in the middle), at least two minutes,
-// and until ten are through (four at most), at 10 steps a second over the main map (tests/mainmap.js).
-import './canvas-stub.js'
+// and until ten are through (four at most), at 10 steps a second over the main map (scripts/lib/mainmap.js).
+import '../scripts/lib/canvas-stub.js'
 import { test, expect, describe, afterAll } from 'bun:test'
-import { mainBoard, restoreMap } from './mainmap.js'
+import { mainBoard, restoreMap } from '../scripts/lib/mainmap.js'
 
 describe('big vehicles at a junction', () => {
   afterAll(() => restoreMap())

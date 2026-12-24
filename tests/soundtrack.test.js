@@ -1,6 +1,6 @@
-// The intro film's soundtrack as a WAV (src/film/soundtrack.js wav): the header and the samples, clipped and interleaved.
+// The intro film's soundtrack as a WAV (cinematics/drive745/film/soundtrack.js wav): the header and the samples, clipped and interleaved.
 import { expect, test } from 'bun:test'
-import { wav } from '../src/film/soundtrack.js'
+import { wav } from '../cinematics/drive745/film/soundtrack.js'
 
 test('an audio buffer as a 16-bit stereo WAV', () => {
   const L = new Float32Array([0, .5, -1, 2]), R = new Float32Array([1, -.5, 0, -3])

@@ -1,4 +1,4 @@
-// What the map check (src/mapcheck.js) draws on the map: the square being gone through, and the marks put on it (a
+// What the map check (src/devtools/mapcheck.js) draws on the map: the square being gone through, and the marks put on it (a
 // numbered pin, or a drawn line with its number at its start). Over everything, and not part of the game's scenery.
 import * as THREE from 'three/webgpu'
 

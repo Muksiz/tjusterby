@@ -4,7 +4,7 @@ import { createNightEvents, fireballLight, NIGHT_EVENTS, EVENT_CHANCE, EVENT_EAS
 import { CYCLE, DAY_T, NIGHT_T } from '../src/world/daytime.js'
 import { buildSky } from '../src/world/sky.js'
 import { rng } from '../src/world/geo.js'
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 
 // runs the clock for seconds at one darkness, returning the last amounts
 const run = (events, seconds, night, dt = .5) => { let a; for (let t = 0; t < seconds; t += dt) a = events(dt, night); return a }

@@ -1,7 +1,7 @@
 // Lovisa on the map (issue #148), with no DOM or three.js, for the tests: its places (the import's, from
 // the old board's, scripts/worldmap/lovisasites.js), Östbanan's line and the old freight line to Valkom moved from the
 // old board, the rubbish trucks' turning loop at Valkom and their way there from Borgå along the streets.
-import { SITES as OLD_SITES, RAIL, OLD_RAIL } from '../data-lovisa.js'
+import { SITES as OLD_SITES, RAIL, OLD_RAIL } from './data-lovisa.js'
 import { fromOld } from './scale.js'
 import { turningLoop } from './land.js'
 import { streetWays } from './fleet.js'

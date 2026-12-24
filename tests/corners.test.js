@@ -4,12 +4,12 @@
 // than a truck can make where there is another way (ways.js TURN_BACK); the bus lines leave Borgå busstation by the
 // way out that turns the way they go (land.js BUS_ST.outE), not in a U-turn; and debug mode draws the routes as
 // driven (traceLine), not cut into polygons.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { test, expect, describe, afterAll } from 'bun:test'
 import { roundCorners, radiusAt, traceLine, TURN_R } from '../src/world/corners.js'
 import { planner, TURN_BACK_COST } from '../src/world/ways.js'
 import { Path } from '../src/world/geo.js'
-import { mainRoutes, restoreMap } from './mainmap.js'
+import { mainRoutes, restoreMap } from '../scripts/lib/mainmap.js'
 
 // an L: east 30 along z = 0, then north 30, a point every unit
 const ell = () => {

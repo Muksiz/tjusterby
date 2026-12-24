@@ -3,7 +3,7 @@ import { test, expect, describe, afterAll } from 'bun:test'
 import { TYPES, parkingBays, PARK_CLEAR, cloneNet, applyAction, streetNet, nearestOn, lenOf } from '../src/world/roadgraph.js'
 import { roadEnv } from '../src/world/roadtool.js'
 import { CAR_SIZE } from '../src/world/vehicles.js'
-import { mainMap, openGround, restoreMap } from './mainmap.js'
+import { mainMap, openGround, restoreMap } from '../scripts/lib/mainmap.js'
 
 afterAll(restoreMap)
 

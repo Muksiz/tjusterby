@@ -1,8 +1,8 @@
 // The cabin itself: log walls inside and out, boards, wallpaper and tiles, windows and doors, floors, ceilings, the roof and
 // its beams, the masonry with its fireplace and kitchen range, the stairs, the porch, the terrace and the glass veranda.
-// Everything is read from the plan (world/cabinplan.js).
+// Everything is read from the plan (world/cabin/cabinplan.js).
 import * as THREE from 'three/webgpu'
-import { CHIMNEY, DECK, HEARTH, HOUSE, OPENINGS, PORCH, ROOMS, STAIR, STEPS, lamp, roofAt } from '../../world/cabinplan.js'
+import { CHIMNEY, DECK, HEARTH, HOUSE, OPENINGS, PORCH, ROOMS, STAIR, STEPS, lamp, roofAt } from '../../world/cabin/cabinplan.js'
 import { bevel, drum, orb, pipe, ring, rod, slab, soft, turned } from '../home/pieces.js'
 import { clip } from './kit.js'
 

@@ -10,7 +10,7 @@
 // than that); where the two points are too far apart in height for those limits, the climb is spread over the stretch
 // in proportion to them (evenly, the further beyond them) rather than piled into a kink. Where a limit set in, the bend
 // is eased over a few units; more points are put in near junctions, where the platform's edge bends the road. Run on the network before it is read into streets
-// (roads.js buildRoads, tests/mainmap.js). No DOM, no three.js.
+// (roads.js buildRoads, scripts/lib/mainmap.js). No DOM, no three.js.
 import { segsAt, fromNode, pointAt, nearestOn, lenOf, TYPES } from './roadgraph.js'
 import { curbOf, MAX_TRIM } from './roadgeom.js'
 import { FLARE_REACH } from './ringflare.js'

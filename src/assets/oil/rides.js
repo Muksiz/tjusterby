@@ -1,9 +1,9 @@
-// Näste's vans and bicycles as one sees them (van.js, bike.js), standing or driven as world/oildrive.js has them: the
+// Näste's vans and bicycles as one sees them (van.js, bike.js), standing or driven as world/oil/oildrive.js has them: the
 // livery, the lamps, the turning wheels, and for the one that is ridden the dials, a map of the refinery and one's own
 // gloved hands. Everything is made once and shared; one far off is a single plain mesh.
 import * as THREE from 'three/webgpu'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { Buf, paint } from '../../world/oilkit.js'
+import { Buf, paint } from '../../world/oil/oilkit.js'
 import { bufGeometry } from './geometry.js'
 import { buildPoints } from './glows.js'
 import { rideMaterials } from './ridemats.js'

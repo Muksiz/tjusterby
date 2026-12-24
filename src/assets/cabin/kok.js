@@ -2,7 +2,7 @@
 // a wall of jars.
 import * as THREE from 'three/webgpu'
 import { rng } from '../../world/geo.js'
-import { FIRES, boxOf, lamp } from '../../world/cabinplan.js'
+import { FIRES, boxOf, lamp } from '../../world/cabin/cabinplan.js'
 import { bevel, cloth, drum, orb, pipe, rod, slab, soft, turned } from '../home/pieces.js'
 import { herb } from '../home/greenery.js'
 import { BRASS, IRON, SAGE, STEEL } from './architecture.js'

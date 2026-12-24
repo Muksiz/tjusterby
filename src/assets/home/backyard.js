@@ -10,7 +10,7 @@ import { createSurfaces } from './surfaces.js'
 import { createHomeDog } from './dog.js'
 import { buildSpa, buildSpaWater } from './spa.js'
 import { vimpel } from '../buildings/vimpel.js'
-import { BARREL, HOME_LAYOUT } from '../../world/homeplan.js'
+import { BARREL, HOME_LAYOUT } from '../../world/home/homeplan.js'
 import { box, cone, cyl, gable } from '../../world/kit.js'
 import { rng } from '../../world/geo.js'
 

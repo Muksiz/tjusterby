@@ -11,7 +11,7 @@ import {
   buildPorvooBridges,
 } from '../src/assets/buildings/porvoobridges.js'
 import { NIGHT_MATS } from '../src/world/kit.js'
-import { buildMain, restoreMap, ROOT } from './mainmap.js'
+import { buildMain, restoreMap, ROOT } from '../scripts/lib/mainmap.js'
 
 // (buildMain moves the shared tables, SITES, OLD_AT and the rest, onto the real map: put them back for the files after)
 afterAll(restoreMap)

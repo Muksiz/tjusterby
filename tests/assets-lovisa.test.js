@@ -1,5 +1,5 @@
 // Lovisa's and the tabletop's models (src/assets/lovisa/, tabletop/): each builds on its own, at the origin.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { describe, test, expect } from 'bun:test'
 import * as THREE from 'three'
 import { church } from '../src/assets/lovisa/church.js'

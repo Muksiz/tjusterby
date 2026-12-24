@@ -1,4 +1,4 @@
-// Debug mode's part of the world (src/debug.js says what it is for; index.js builds it): the roads, routes and held-up
+// Debug mode's part of the world (src/devtools/debug.js says what it is for; index.js builds it): the roads, routes and held-up
 // marks (debugview.js), following a background car or a
 // junction, the junctions' K ids on the map, the vehicles' ids when zoomed in, the traffic log (debuglog.js jamLog) and
 // what the world's API gives main.js from it (debugStats, debugLog, debugReport, debugShot).
@@ -13,8 +13,8 @@
 import * as THREE from 'three/webgpu'
 import { inViewZ } from './material.js'
 import { debugView } from './debugview.js'
-import { nameNodes, nearestNode, jamLog, exportLog } from '../debuglog.js'
-import { REASONS, settleRows, tagText } from '../debug.js'
+import { nameNodes, nearestNode, jamLog, exportLog } from '../devtools/debuglog.js'
+import { REASONS, settleRows, tagText } from '../devtools/debug.js'
 
 // debug mode, zoomed in (the camera within TAG_ZOOM of what it looks at): the ids of the vehicles within TAG_NEAR of it
 // (over the diamond a held one wears: debugview.js)
@@ -34,7 +34,7 @@ export function debugMode(ctx) {
   crossProxy.userData.kind = 'korsning'
   scene.add(crossProxy)
   let selInfo = null
-  // the junction ids (src/debuglog.js nameNodes: K1…, by name, again when the network changes), labelled on the map, and
+  // the junction ids (src/devtools/debuglog.js nameNodes: K1…, by name, again when the network changes), labelled on the map, and
   // the traffic log kept while on (jamLog: fed twice a second, saved by main.js with world.debugLog())
   let named = [], nodeIds = new Map(), namedOf = null, logT = 0
   const tlog = jamLog()
@@ -203,7 +203,7 @@ export function debugMode(ctx) {
         span: tlog.span,
       }
     },
-    // the traffic log as a file's contents (src/debuglog.js exportLog: readme, ids, hotspots, events, samples);
+    // the traffic log as a file's contents (src/devtools/debuglog.js exportLog: readme, ids, hotspots, events, samples);
     // meta: anything to add to its meta (main.js: the game's state)
     // details: what the person saw, in their own words (main.js asks before saving)
     log(meta = {}, details = null) {

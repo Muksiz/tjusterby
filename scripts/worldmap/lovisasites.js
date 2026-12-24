@@ -1,12 +1,12 @@
 // Lovisa's places on the map (issue #148): the landmarks and the game's spots on Lovisa's old board
-// (src/data-lovisa.js SITES) moved to the new map and fitted to its ground and roads, as gamesites.js does for the main
+// (src/world/data-lovisa.js SITES) moved to the new map and fitted to its ground and roads, as gamesites.js does for the main
 // map's. No IO.
 //
 // Lovisa's old board is a plain projection of the real map like the main one (src/world/scale.js OLD_LOVISA), so an
 // old point goes onto the new frame exactly. What OpenStreetMap knows by name (the church, the power station,
 // Svartholm, Pernå's church) goes to its real spot, if that is near the old board's; the rest go to the nearest ground that suits them near where the old
 // board's maker put them (gamesites.js fitSite).
-import { SITES } from '../../src/data-lovisa.js'
+import { SITES } from '../../src/world/data-lovisa.js'
 import { oldToLatLon, OLD_LOVISA } from '../../src/world/scale.js'
 import { fitSite } from './gamesites.js'
 

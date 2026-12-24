@@ -23,12 +23,12 @@ export const unproject = (S, x, z) => unprojectM(S.B, x * K, z * K)
 // a height in metres (above the sea) in units
 export const hUnits = m => m * VZ / K
 
-// The old board (src/world/, src/data.js) is a plain projection of the real map (44 units a
+// The old board (src/world/, src/world/data.js) is a plain projection of the real map (44 units a
 // km round LAT0, LON0, shifted by OX, OZ into its frame), so a point on it turns back into latitude and longitude
 // exactly, and onto this map from there (issue #139).
 export const OLD = { LAT0: 60.432, LON0: 25.40, OX: 20, OZ: 70, K: 44, KLAT: 111.2, KLON: 111.32 * Math.cos(60.36 * Math.PI / 180) }
 export const oldToLatLon = (x, z, M = OLD) => [M.LAT0 - (z + M.OZ) / (M.KLAT * M.K), M.LON0 + (x + M.OX) / (M.KLON * M.K)]
-// Lovisa's old board (src/data-lovisa.js) is the same projection round its own corner
+// Lovisa's old board (src/world/data-lovisa.js) is the same projection round its own corner
 export const OLD_LOVISA = { ...OLD, LAT0: 60.52, LON0: 25.952, OX: 80, OZ: 80 }
 export const OLD_OF = { main: OLD, lovisa: OLD_LOVISA }
 // an old board point on board S (its own old board's: main's, or Lovisa's)

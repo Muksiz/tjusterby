@@ -1,8 +1,8 @@
 // The whole simhall as meshes, room by room (issue #427): the shell, the lamps, the furniture and the plants, each room
-// one mesh for each thing it is drawn with. Used by the game (world/bathworld.js) and by the light's bake
+// one mesh for each thing it is drawn with. Used by the game (world/bath/bathworld.js) and by the light's bake
 // (scripts/bathlight.js). A generator: a room a turn, so the loading screen lives.
 import * as THREE from 'three/webgpu'
-import { POOLS, ROOMS, ROOM_IDS } from '../../world/bathplan.js'
+import { POOLS, ROOMS, ROOM_IDS } from '../../world/bath/bathplan.js'
 import { LAYER, Mesher, probeCoords } from './kit.js'
 import { buildShell } from './shell.js'
 import { buildFittings } from './fittings.js'

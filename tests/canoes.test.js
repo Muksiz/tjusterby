@@ -1,5 +1,5 @@
 // The canoes (world/canoes.js): on the main map's smaller inland waters, clear of the shores.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
 import * as THREE from 'three'
 import { readFileSync } from 'node:fs'

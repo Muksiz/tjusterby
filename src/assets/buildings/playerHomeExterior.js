@@ -1,7 +1,7 @@
 // Exterior ensemble for the player's starting house on the main Tjusterby map (world/playerhome.js):
 // separate always-open garage, big fenced yard with front gate, greenhouse, multi-person backyard porch swing,
 // raised garden beds, berry bushes, apple trees, stepping stones, and an animated dog roaming the backyard.
-// Where everything stands is the house's own plan (world/homelayout.js, through PLAYER_HOME): no places of its own here.
+// Where everything stands is the house's own plan (world/home/homelayout.js, through PLAYER_HOME): no places of its own here.
 // Keeps draw calls minimal (merged opaque mesh + glass mesh + swinging bench + articulated dog).
 import { vimpel } from './vimpel.js'
 import * as THREE from 'three/webgpu'

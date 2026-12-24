@@ -1,8 +1,8 @@
-// Loading a saved game (restore in src/game.js) and the panel's building icons (src/icons.js): run with `bun test`.
+// Loading a saved game (restore in src/tycoon/game.js) and the panel's building icons (src/tycoon/icons.js): run with `bun test`.
 import { describe, expect, test } from 'bun:test'
-import { fresh, restore, buildCost, BUILD } from '../src/game.js'
-import { freshPaper } from '../src/paper.js'
-import { ICONS } from '../src/icons.js'
+import { fresh, restore, buildCost, BUILD } from '../src/tycoon/game.js'
+import { freshPaper } from '../src/tycoon/paper.js'
+import { ICONS } from '../src/tycoon/icons.js'
 
 const newGame = () => Object.assign(fresh(), { paper: freshPaper() })
 // a save written before the rubbish trucks existed: own has no sopbil, sop has no jobs

@@ -1,7 +1,7 @@
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { afterAll, expect, test } from 'bun:test'
 import * as THREE from 'three'
-import { mainBoard, restoreMap } from './mainmap.js'
+import { mainBoard, restoreMap } from '../scripts/lib/mainmap.js'
 
 afterAll(restoreMap)
 

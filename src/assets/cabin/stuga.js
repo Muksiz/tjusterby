@@ -1,7 +1,7 @@
 // The big room: round the fire, the long table, the piano, the bookcase and the clock.
 import * as THREE from 'three/webgpu'
 import { rng } from '../../world/geo.js'
-import { FIRES, HEARTH, boxOf, lamp } from '../../world/cabinplan.js'
+import { FIRES, HEARTH, boxOf, lamp } from '../../world/cabin/cabinplan.js'
 import { bevel, cloth, drum, orb, pillow, pipe, ring, rod, slab, soft, turned } from '../home/pieces.js'
 import { fern, monstera, pothos } from '../home/greenery.js'
 import { BRASS, IRON } from './architecture.js'

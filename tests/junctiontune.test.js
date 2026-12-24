@@ -1,12 +1,12 @@
 // Junctions tuned by hand (src/world/junctiontune.js: the junction editor's tunings applied to the network), and the
 // junction plot (src/world/junctionplot.js: the SVG and the list of tight kerb corners the editor and
 // scripts/junctionplot.js show).
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
 import { keyOf, nodeFor, moveNode, tuneNet, movedPlaces, nodeAt, junctionList } from '../src/world/junctiontune.js'
 import { plotSvg, tightCorners } from '../src/world/junctionplot.js'
 import { nodeShape, reachOf } from '../src/world/roadgeom.js'
-import { mainMap } from './mainmap.js'
+import { mainMap } from '../scripts/lib/mainmap.js'
 
 const line = (x0, z0, x1, z1, n = 21) => Array.from({ length: n }, (_, i) => [x0 + (x1 - x0) * i / (n - 1), z0 + (z1 - z0) * i / (n - 1), 0])
 // a T: a road from (-60, 0) to (60, 0) through j, and one from j to (0, 60)

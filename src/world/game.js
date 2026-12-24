@@ -4,7 +4,7 @@
 // sites.js and the rest read, and points OLD_AT at this map, for the spots those modules give as numbers.
 import { finish } from './slices.js'
 import { SITES, DC_SPOTS, TJ, OLD_AT } from './land.js'
-import { AIR, KREPPELBY } from '../data.js'
+import { AIR, KREPPELBY } from './data.js'
 import { rng } from './geo.js'
 import { fromOld } from './scale.js'
 

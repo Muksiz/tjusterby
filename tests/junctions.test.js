@@ -3,7 +3,7 @@
 import { describe, expect, test, afterAll } from 'bun:test'
 import { heightsOf } from '../src/world/roadgraph.js'
 import { dist, lenOf, nearestOn } from '../scripts/worldmap/geom.js'
-import { mainMap, restoreMap } from './mainmap.js'
+import { mainMap, restoreMap } from '../scripts/lib/mainmap.js'
 
 afterAll(restoreMap)
 

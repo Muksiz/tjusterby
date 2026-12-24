@@ -1,7 +1,7 @@
 // The tabletop, the Hindhår watcher and the board's table on the map (issue #153): the board's plaque and
 // scale, the tabletop props resting on the table beside the board, the watcher's forest moved over and his spots in
 // gaps of this map's own trees.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { test, expect, describe, beforeAll, afterAll } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { inflateSync } from 'node:zlib'
@@ -15,7 +15,7 @@ import { CHUNK } from '../src/world/lod.js'
 import { makeGrid, unpackHeights } from '../src/world/ground.js'
 import { buildTabletop } from '../src/world/tabletop.js'
 import { watcherSpots, OFF, NEAR, GAP } from '../src/world/sighting.js'
-import { HINDHAR_FOREST } from '../src/data.js'
+import { HINDHAR_FOREST } from '../src/world/data.js'
 import { roadLand } from '../src/world/roadland.js'
 import { streets } from '../src/world/roadgraph.js'
 import { setBoard, BOARD, rng, inPoly } from '../src/world/geo.js'

@@ -1,7 +1,7 @@
 // What grows keeps off what stands: the outlines of the places, boulders and bales (world/stands.js), how far the grass
 // keeps from roads, lanes and the railway (world/plantplan.js offWays), and the grass and fences round the houses
 // (world/yards.js) with their porches and steps (assets/buildings/homes.js homeJuts).
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { afterAll, describe, expect, test } from 'bun:test'
 import { shapeD, rectAt, standsGrid, siteShapes, rockShapes, baleShapes } from '../src/world/stands.js'
 import { offWays, TUFT, BANK } from '../src/world/plantplan.js'
@@ -10,7 +10,7 @@ import { homeJuts } from '../src/assets/buildings/homes.js'
 import { HOME_STYLES } from '../src/assets/buildings/homeStyles.js'
 import { plantChunk } from '../src/world/forest.js'
 import { SITES, DEPOT_LOT, SCHAKT_YARD, depotAt, schaktAt } from '../src/world/land.js'
-import { mainMap, mainRoutes, restoreMap } from './mainmap.js'
+import { mainMap, mainRoutes, restoreMap } from '../scripts/lib/mainmap.js'
 
 afterAll(restoreMap)
 

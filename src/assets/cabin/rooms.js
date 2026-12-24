@@ -1,7 +1,7 @@
 // The hall and the corridor, the study, the bedroom, the bathroom, the children's room and the glass veranda.
 import * as THREE from 'three/webgpu'
 import { rng } from '../../world/geo.js'
-import { FIRES, boxOf, lamp } from '../../world/cabinplan.js'
+import { FIRES, boxOf, lamp } from '../../world/cabin/cabinplan.js'
 import { bevel, cloth, drum, orb, pillow, pipe, ring, rod, slab, soft, turned } from '../home/pieces.js'
 import { fern, fig, monstera, pothos, snake } from '../home/greenery.js'
 import { BRASS, IRON, STEEL, WHITE } from './architecture.js'

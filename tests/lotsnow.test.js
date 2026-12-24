@@ -1,7 +1,7 @@
 // Car parks in winter: Kungsporten's and Biltema's take the snow as Snigel's lot does (winter.js snowify skips a
 // material with userData.noSnow), and Biltema's slab is deep enough to reach down into ground falling away from it
 import { describe, test, expect } from 'bun:test'
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import * as THREE from 'three/webgpu'
 import { kungsportenLot } from '../src/world/towns.js'
 import { biltema } from '../src/world/sites.js'

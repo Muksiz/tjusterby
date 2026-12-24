@@ -59,8 +59,8 @@ raised fist and the grip around the lower rim of the wheel. Cars have no aerials
 to WebGL for `aurora` and `nightrun` (not in the cut), the last driven by `src/world/m5drive.js` (`art/openingTiming.js`).
 `buildGameM5Cockpit` is unused since `nightdrive` was cut.
 
-`reels/night745.js` is the game's intro (`src/film/`) as a set: the land, roads, houses, trees and the sign come from
-`art/night745.json`, which `bake/night745.js` writes from the real map and `src/film/route.js`
+`reels/night745.js` is the game's intro (`cinematics/drive745/film/`) as a set: the land, roads, houses, trees and the sign come from
+`art/night745.json`, which `bake/night745.js` writes from the real map and `cinematics/drive745/film/route.js`
 (`bun cinematics/trailer/bake/night745.js`; run it again when the intro's route or shots change). `art/night745.js` works out the
 car's pose and the five shots' cameras. The shots are trimmed
 (`TRIM`), the sign's shot holds on the corner without pushing in on the sign, and Kungsvägen is a crane shot gliding
@@ -74,8 +74,8 @@ Beyond what the game can afford: moon shadows from every tree, house and the car
 light from higher than the moon so the shadows don't lie 20 m long), the crust worked out per pixel, and glints, single
 crystals flashing in the moonlight and the headlamps (`crusted()`). `sound.js` renders the drive's sound
 offline on the film's clock. A real Volvo D24 leads it (`engine745.js`): loops cut at known revs from two YouTube
-recordings, played and crossfaded with the revs as the game plays its M5 and Supra (`src/enginesound.js`), under power
-or coasting. The game's synthesised diesel (`src/film/diesel.js`) stays quietly under it for the injectors' clatter;
+recordings, played and crossfaded with the revs as the game plays its M5 and Supra (`src/audio/enginesound.js`), under power
+or coasting. The game's synthesised diesel (`cinematics/drive745/film/diesel.js`) stays quietly under it for the injectors' clatter;
 as the engine seizes, the recording fades and the diesel comes up, so the seizure sounds as it does in the game.
 `bake/dieselaudio.py` makes the bank, `audio/745.wav` and `audio/745bank.json`, from the recordings, as
 `scripts/m5audio.py` does the M5's (see its docstring for the two videos; keep them outside Git):

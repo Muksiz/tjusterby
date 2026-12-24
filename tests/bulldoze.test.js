@@ -1,12 +1,12 @@
 // Any road can be bulldozed, the ones the game's own vehicles need too (roadgraph.js bulldoze): their routes still run
 // the street as it was whole (streetNet: cut, street), and the vehicles are not drawn over the gap (gaps, gapAt;
 // vehicles.js hideOnGaps). The main map builds and the vehicles drive with every such road gone.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { test, expect, describe, afterAll } from 'bun:test'
 import * as THREE from 'three'
 import { cloneNet, applyAction, streetNet, segMid, lenOf, nearestOn, pointAt } from '../src/world/roadgraph.js'
 import { roadEnv, applyLive } from '../src/world/roadtool.js'
-import { mainMap, mainRoutes, mainBoard, restoreMap } from './mainmap.js'
+import { mainMap, mainRoutes, mainBoard, restoreMap } from '../scripts/lib/mainmap.js'
 
 afterAll(restoreMap)
 const M = mainMap(), L = M.L, env = roadEnv(L)

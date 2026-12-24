@@ -1,8 +1,8 @@
 // The traffic islands in the wide junctions (src/world/islands.js) and the junctions' asphalt as it is cut into triangles
 // (roadgeom.js) and kept clear of what grows (onasphalt.js). Run with `bun test`.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { describe, test, expect } from 'bun:test'
-import { mainBoard } from './mainmap.js'
+import { mainBoard } from '../scripts/lib/mainmap.js'
 import { ISLANDS, islandsOf, kerbOf, halfAt, laneBy } from '../src/world/islands.js'
 import { fillTriangles, nodeTriangles, fillY } from '../src/world/roadgeom.js'
 import { fillsOf } from '../src/world/onasphalt.js'

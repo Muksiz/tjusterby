@@ -5,7 +5,7 @@ import { describe, expect, test, afterAll } from 'bun:test'
 import { KMH, kmh, CLS_LIMIT, VEHICLE_MAX, TYPE_LIMIT, COUNTRY, TOWN, TOWN_HOUSES, speedLimits, mapLimits, townAt, villeSpeed, winterCap, snowFall, WINTER_CAP, SNOW_CAP } from '../src/world/speeds.js'
 import { traffic } from '../src/world/traffic.js'
 import { rng } from '../src/world/geo.js'
-import { mainMap, mainRoutes, restoreMap } from './mainmap.js'
+import { mainMap, mainRoutes, restoreMap } from '../scripts/lib/mainmap.js'
 
 afterAll(restoreMap)
 

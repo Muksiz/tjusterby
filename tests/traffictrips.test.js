@@ -4,7 +4,7 @@ import { describe, expect, test, afterAll } from 'bun:test'
 import { traffic, TRIP_EDGE } from '../src/world/traffic.js'
 import { smallStreets } from '../src/world/ways.js'
 import { rng } from '../src/world/geo.js'
-import { mainMap, restoreMap } from './mainmap.js'
+import { mainMap, restoreMap } from '../scripts/lib/mainmap.js'
 
 afterAll(restoreMap)
 const M = mainMap(), L = M.L, R = L.net.graph.roads

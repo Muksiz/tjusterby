@@ -16,7 +16,7 @@ RATE = 44100
 OUTPUT = Path(__file__).resolve().parents[1] / "public" / "audio"
 
 
-BANK = json.loads((OUTPUT.parents[1] / "src/suprabank.json").read_text())
+BANK = json.loads((OUTPUT.parents[1] / "src/audio/suprabank.json").read_text())
 
 
 def loop(audio, centre, hz, slope, cycles, rpm, seconds, rng, cutoff):

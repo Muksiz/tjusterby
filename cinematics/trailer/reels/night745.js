@@ -1,4 +1,4 @@
-// The game's intro (src/film/) as a set of the trailer's own: a clear winter night on the real roads from
+// The game's intro (cinematics/drive745/film/) as a set of the trailer's own: a clear winter night on the real roads from
 // Hindhår to Storkärr, no lights in the houses, and the old maroon Volvo 745 driving Kungsvägen, right onto
 // Tjusterbyvägen past its small sign, right onto Storkärrsvägen and into the farm's drive, where its engine seizes and
 // smoke rises from under the bonnet. The land is what bake/night745.js took from the map; the drive and the
@@ -485,7 +485,7 @@ export function night745(env, id) {
     return mist(p, q.dark ? 0x4a4c50 : 0xa9afb8, 0, 0, 0, 1, 1, 0)
   })
 
-  // (the fade up from black as the drive starts, src/film/scene.js)
+  // (the fade up from black as the drive starts, cinematics/drive745/film/scene.js)
   let front = { veil: 1 }
   env.fade = () => 1 - front.veil
   return (cam, u, t) => {

@@ -1,7 +1,7 @@
 // What has no business being in a data center: one or a few strange scenes in every room, and what is wrong with them.
 // Some are alive (draw.js): svavar hangs in the air and turns, foljer always faces whoever looks, kub is gone when one
 // comes near, sak is only there when one does. dress.js finds room for them. No three.js.
-import { TAU, paint } from '../../world/dckit.js'
+import { TAU, paint } from '../../world/datacenter/dckit.js'
 import { G } from './things.js'
 
 const P = Math.PI, BLACK = [0x14171a, 'plain'], STEEL = [0xaab0b4, 'steel'], DARK = [0x33393e, 'steel'], WHITE = [0xe8eaeb, 'plain'], WOOD = [0x8a6238, 'wood'], OAK = [0x5a3a22, 'wood'], RED = [0xb3262c, 'plain'], BRASS = paint(0xc9a04a, 'steel', { rough: .3 }), ENAMEL = paint(0xf4f4f0, 'plain', { rough: .12 }), WATER = paint(0x5fb4d8, 'plain', { rough: .03, glow: .05 }), GLASS = paint(0xcfe8ee, 'plain', { rough: .03 }), LEAF = [0x2f5c30, 'leaf'], GOLD = G(0xffcf80, .9)

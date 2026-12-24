@@ -1,10 +1,10 @@
-// Borgå as the simhall's windows show it (src/world/bathtown.js, src/assets/bath/town.js), on the real main map
+// Borgå as the simhall's windows show it (src/world/bath/bathtown.js, src/assets/bath/town.js), on the real main map
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
-import { mainMap, mainTown, pictureKinds, restoreMap } from './mainmap.js'
+import { mainMap, mainTown, pictureKinds, restoreMap } from '../scripts/lib/mainmap.js'
 import { MARKET } from '../src/world/props.js'
 import { SITES } from '../src/world/land.js'
-import { ROOMS } from '../src/world/bathplan.js'
-import { LOOKS_OUT, MID, RIVER, ROOM_BOXES, SWIM, TORG, createTown, greenery, hOf, lotD, lotY, lawnGrass, occupied, streetLamps, streets, toHere, toMap, townGrid, townHouses, treetops, yOf } from '../src/world/bathtown.js'
+import { ROOMS } from '../src/world/bath/bathplan.js'
+import { LOOKS_OUT, MID, RIVER, ROOM_BOXES, SWIM, TORG, createTown, greenery, hOf, lotD, lotY, lawnGrass, occupied, streetLamps, streets, toHere, toMap, townGrid, townHouses, treetops, yOf } from '../src/world/bath/bathtown.js'
 
 const inRoom = (x, z) => ROOM_BOXES.some(b => x > b[0] && x < b[1] && z > b[2] && z < b[3])
 let map, town, houses, ways, taken

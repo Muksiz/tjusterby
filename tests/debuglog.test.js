@@ -1,7 +1,7 @@
 import { describe, expect, test, afterAll } from 'bun:test'
-import { nameNodes, nearestNode, jamLog, exportLog, JAM_AFTER, LOG_README } from '../src/debuglog.js'
-import { LONG_WAIT } from '../src/debug.js'
-import { mainMap, restoreMap } from './mainmap.js'
+import { nameNodes, nearestNode, jamLog, exportLog, JAM_AFTER, LOG_README } from '../src/devtools/debuglog.js'
+import { LONG_WAIT } from '../src/devtools/debug.js'
+import { mainMap, restoreMap } from '../scripts/lib/mainmap.js'
 
 afterAll(restoreMap)
 

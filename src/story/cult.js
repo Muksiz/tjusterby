@@ -1,9 +1,9 @@
 // Under the control building (docs/story-mode.md): the flickering one follows there, the staircase that opens behind one's
 // back, and Näste's innermost circle at its meeting. Three ways out of it: go up again as if nothing had happened, kneel
-// before the leader, or take a picture. No DOM, no three.js (tests/story.test.js); cultworld.js draws it, world/oilcult.js
+// before the leader, or take a picture. No DOM, no three.js (tests/story.test.js); cultworld.js draws it, world/oil/oilcult.js
 // is the place.
-import { CONTROL } from '../world/oilground.js'
-import { HALL, KNEEL, PASSAGE, PLACES, inMeet, kept } from '../world/oilcult.js'
+import { CONTROL } from '../world/oil/oilground.js'
+import { HALL, KNEEL, PASSAGE, PLACES, inMeet, kept } from '../world/oil/oilcult.js'
 
 const { hypot, sin, cos, atan2, min, max, abs } = Math
 // blink: seen from the flare's tower; tomt: nobody up there, and the floor has opened; mote: the meeting has been seen;

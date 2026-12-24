@@ -1,0 +1,70 @@
+# Films
+
+The intro film and the film tools. Part of [architecture.md](../architecture.md).
+
+## Intro film (`src/story/intro.js`, `cinematics/drive745/film/`)
+
+The film the game starts with, every time. `index.html` has it as its first element (`#intro`), and `src/story/intro.js`, run by `start.js` before it fetches `main.js` and three.js, plays `public/intro/intro745.mp4` (1440p at 60 frames a second; the fades and the two title cards are in the video) while `src/story/main.js` loads the house behind it. Until it is over (`intro.on`) the house is not drawn past its first frames, its timers, sounds and mouse capture wait, and every key belongs to the film: Esc ends it, any other key or a click turns the sound on where the browser would only start it silent.
+
+The video is rendered for production and not kept in git ([Films and production](../../cinematics/README.md#films-and-production)): without it the game goes straight to the house. It also gives way if the video fails or stands still for `STUCK` ms. `skipOnce` leaves it out of the next load (the settings' *Ladda om*), and `?dev&place=…` never has it (`scripts/look.js`). `map.html` by itself (no query, not in a frame) leads to the game.
+
+The video is rendered from the game's own modules by `cinematics/drive745/`; **render it again after changing the film** (its README has the commands). The title cards are `cinematics/drive745/film/titles.js`. The film has a small world of its own (`cinematics/drive745/film/world.js createFilmWorld`), not the game's: the strip of the main map from Hindhår to Storkärr (`cinematics/drive745/film/rect.js`, about 8 % of it), baked by `bun scripts/intromap.js` into `cinematics/drive745/map/` in the other boards' format plus `extras.json` (the houses as the game keeps them, garages, signs, fields, boulders and where no tree stands).
+
+Run the bake again when the main map, its places, the homestead or the route change (`tests/film.test.js` fails when the drive on the two no longer agrees). It is drawn with the game's own modules (roads, terrain, forest, houses, yards, sky, winter), except the northern lights, which are the film's own (`cinematics/drive745/film/aurora.js`: folded curtains standing over the land as bands of triangles, too heavy for the game; the game's are painted on the sky, `world/nightfx.js`), only what the film's cameras see: no traffic, none of the game's places, a fixed winter night where only the cars' lamps light up.
+
+The picture comes from `cinematics/drive745/film/scene.js` (`filmScene`: the car, the camera, the smoke, at any film time), the sound from `cinematics/drive745/film/soundtrack.js`; for the video the world is built with `capture` (WebGL, one pixel a pixel, no loop of its own, `captureFrame(dt, draw)`) and the sound rendered in an `OfflineAudioContext`. Then the raggare's Volvo 745 (`raggare.js raggCar`, on snow-free materials of its own, a faded maroon) drives from Hindhår along Kungsvägen, right onto Tjusterbyvägen, right onto Storkärrsvägen and into the farm's drive (`world/homestead.js`), worked out as five shots (`route.js filmShots`).
+
+**The intro now shows only one of them, the turn at Tjusterby's sign, then a fade to black (`introShots`, `BLACK`)**: picture and sound fade up together over a second, the 745 takes the corner faster than its tyres hold and slides it (`slipAt`, `slideAt`: started by a clutch kick (`scene.js KICK`): the revs up fast with the clutch down, and as it is dropped they fall, the engine labours for a moment and the tail lets go; the tail out through the turn, the front wheels on opposite lock, held a little way down the straight, the wheels spinning the engine up against its rev limiter (`limiterAt`, `diesel.js limiter`: its level and revs cut and given back 11 times a second by looped waves, with a pop in the exhaust each time it lights again), a flick back as it catches).
+
+Snow is thrown up at the rear wheels, which hiss, and the diesel rolls coal out of its tailpipe by the throttle (`scene.js throttle`: a plume of soot when it is stabbed open, a haze while it is held), and the engine is heard going away in the black. All five: cuts between them, the first, from a still camera looking back up the road, fading up on the car already going and cutting to the chase as the car reaches it.
+
+At the turn onto Tjusterbyvägen the camera stands on the verge across from Tjusterby's small sign (`data.js MAP_SIGNS`, on one pole in the grass between the two roads), holds while the car goes past and takes the corner, a sharp one back the way it came, cut through the middle of the junction as a driver would rather than round the roads' middle lines (`LEGS`' `turn`, `route.js cutTurn`: through `via` points; the turn onto Storkärrsvägen likewise, tight round its inside kerb), and stays on the sign a couple of seconds after it has gone (`route.js signShot`).
+
+The car drives like one: its front axle follows the line and the rear one trails a wheelbase behind, cutting inside the corners (`wheelTracks`), the front wheels steering by the angle between them and all four rolling (`cinematics/drive745/film/car745.js`: the Volvo's wheels taken out of its merged body and put back on pivots; the front pair with a little negative camber, and drawn in as they steer so their edges keep inside the wings, `tuck`).
+
+It rides the roads as drawn: under each wheel the height of the roads' own triangles (`world/surface.js surfaceSteps`, the roads group's upward-facing triangles near the route, in a grid, built a slice at a time), their bumps and dips at half their size (`halfBumps`), the body pitched and rolled to its four wheels (`film/scene.js rideOf`). Where a bumper's underside then dips into the gravel (`rideOf`'s scrapes) a clunk and a scrape of stones play as the car gets there (`cinematics/drive745/film/scrape.js`, synthesised).
+
+The northern lights of the game's rare nights stand over the sign (`world.js AURORA`), turned from the north to where the film looks (`sky.js apply`'s `auroraFace`), with little of their green on the land (`auroraLight`). A little snow falls (`FLAKES`), and the snow on the ground dulls the sound (`soundtrack.js SNOW`: treble and level lost, more the further off the car is) for the first second and once the car is out of the picture.
+
+On this world every polygon offset keeps only its fixed part (no slope part), so far-off road surfaces seen edge-on don't show through what stands in front of them, and the camera's near plane is at least 2 units out.  `cinematics/drive745/film/route.js` (no DOM, no three.js; `tests/film.test.js`) works out the drive on the map's road network (`streetPath`, `filmRoute`: the legs joined, a sharp corner cut, resampled and their corners rounded), its speeds (`drive`: slower through the turns and on the gravel, from rest to rest), its gears (`gearbox`: the shifts and the revs, the road speed through each gear's ratio) and the shots (`filmShots`: fixed cameras at the road's edge, or one going with the car: behind it, or, through the turn onto Storkärrsvägen, off its front left corner looking back at it).
+
+`cinematics/drive745/film/diesel.js` synthesises the old diesel from its combustion: a loop of engine cycles built once (five firings every two revolutions, each a damped low thump with a click of knock on it, no two alike), with the injectors' ticks over it: a short burst of noise for each cylinder through the block's hollow resonances (1.7, 1.3 and 1 kHz), scheduled a little ahead at the firing rate so their pitch stays the same whatever the revs, loudest at idle, with the lows cut so it clatters more than it rumbles (balanced by spectrum against a recording of a Mercedes OM606 at idle), played faster or slower with the revs, through a fixed exhaust resonance and a clipper.
+
+The revs follow the gears (`gearbox`: road speed through each gear's ratio, falling at every upshift), not the road speed. Short of the stop the engine seizes (`diesel.js seize`, after a recording of a small petrol engine seizing for want of cooling: the revs sag by a fifth, then it labours, its firings heavier, further apart and uneven, and on the last it locks: a dull, heavy crunch drawn out over a third of a second, the parts catching tooth on tooth, a little knock each time and slower as the last turn is forced to a stop, with a hard edge as metal meets metal, a low thud under it and only a trace of ring (`lockBuffer`), and then no sound at all), and smoke rises from under the bonnet (the world's `puff`), thin as it labours and dark once it has locked.
+
+After a few seconds it cuts to the game (`map.html`) and its own loading screen; "Hoppa över" (or Esc) goes there at once. `bun cinematics/render.js --film drive745 --still 2,4` takes stills. The film keeps the map it was rendered from: the map check has since made the farm's drive at Storkärr a small gravel road, so its route no longer runs on the main map, and `scripts/intromap.js` leaves the film's map alone until the route's last leg (`cinematics/drive745/film/route.js`) is given another way in.
+
+## Cinematics (`cinematics/`)
+
+The [shared review tools](../../cinematics/README.md) select a folder with `--film` (default `intro`).
+Each film supplies `film.js` for timing and subjects and `main.js` for its Three.js scene and optional audio.
+`review.js` plans samples through `lib/`. `render.js` serves the shared `render.html` with Vite and runs Chromium
+and ffmpeg. In the browser, `capture.js` loads only the selected scene, then streams video frames or uses
+`sheets.js` to compose review sheets and a JSON report. Outputs stay in each film's `out/`.
+The standalone intro also has its own assets and arm diagnostics. It remains separate from the game.
+
+[Trailer 2](../../cinematics/trailer2/README.md) (being made) has fourteen new scenes from the first-person places. It uses the first
+trailer's `art/workshop.js` for its shapes and shares its grade, lettering and clean-up of sets in `lib/picture.js`. Each set
+returns `pose(cam, u, s)`, is lit by a picture of itself (`bounce` in `trailer2/main.js`) and has its surfaces worked out in
+GLSL (`trailer2/art/skin.js`). Three sets seen through water are ray traced in one shader each (`trailer2/art/rays.js`).
+
+The [summer trailer](../../cinematics/trailer/README.md) shares the intro's sky, car, driver, post-processing,
+seeded noise and WAV encoder. `trailer/film.js` snaps picture cues to 24 fps on a 0.67645-second beat grid. `trailer/main.js` draws the opening credit and closing title, builds a sky reflection per set and applies
+depth of field and grading. `trailer/reels/index.js` dispatches each cut by name
+to a scene builder. Short inserts reuse a slice of a named scene or a framed painting from `art/gallery.js`.
+The builder constructs its set once and poses it from absolute time, so the review
+tools can seek directly to a pose. The film's own meshes, procedural surfaces, camera moves
+and weather live in `trailer/art/`. The bridge looks across a sloping shore at the game refinery in `art/skoldvik.js`. The convoy uses the
+game’s tanker meshes with independently rotating axles in `art/convoy.js`. The cast shares
+the head from `intro/gfx/driver.js`. The driver uses `art/driverHand.js` for the grip and gesture.
+`art/players.js` poses the other characters with hands from `art/toonHand.js`, and
+`art/ocean.js` holds the underwater shaders and animals. `trailer/sound.js` decodes the optional external score at 48 kHz,
+then plays *The Boys of Summer* from sample zero after the game's intro, which the trailer opens with: its first title card,
+then `reels/night745.js` rebuilds the 745's drive as a WebGL set from land, roads and houses that `trailer/bake/night745.js`
+takes from the map and `cinematics/drive745/film/route.js` (`art/night745.json`). `art/snowRoads.js` combines the ploughed roads and
+surrounding ground into one mesh. `art/night745.js` controls the cameras, the slide, the rear axle in `art/oldcars.js`
+and the throttle of a recorded Volvo D24 (`engine745.js`, a bank of loops played like `src/audio/enginesound.js`'s, from
+`bake/dieselaudio.py`) over the diesel of `cinematics/drive745/film/diesel.js`, both rendered offline on the film's clock (`createDiesel`'s `now`).
+The music starts at 38.50 s and fades over the last 2.5 seconds of the 2:05.46 cut, during the instrumental break after the first chorus.
+
+The two-file `example/` film demonstrates the shared interface.

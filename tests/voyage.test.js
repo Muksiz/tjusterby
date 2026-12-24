@@ -6,7 +6,7 @@ import { BOARD } from '../src/world/geo.js'
 import { oldAt } from '../src/world/land.js'
 import { harbour } from '../src/world/sea.js'
 import { makeVoyage, run, hullPoint, offBoard, iceLane, laneOpen, laneFloes, laneOutline, LANE_SIDE, BERTH, HULL, DOCK, AWAY, LANE, ROUTE } from '../src/world/voyage.js'
-import { mainSea, restoreMap } from './mainmap.js'
+import { mainSea, restoreMap } from '../scripts/lib/mainmap.js'
 
 const angle = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)))
 // the board's own voyage, for what asks no land (the run's speeds, the lane in the ice)

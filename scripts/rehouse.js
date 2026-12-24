@@ -18,7 +18,7 @@ import { onPlot, levelPlot } from '../src/world/airport.js'
 import { CATHEDRAL_HILL, OLD_PORVOO_ZONE, cathedralClearances, onMarket, localToWorld } from '../src/world/props.js'
 import { levelPads, padsOf } from '../src/world/level.js'
 import { siteGround, SITES, SNOW_TIPS, SNOW_PILES, GRAVEL_PITS, TIPS, HAULS } from '../src/world/land.js'
-import { RAIL } from '../src/data.js'
+import { RAIL } from '../src/world/data.js'
 import { pointGrid } from '../src/world/rail.js'
 import { KINDS, laneList } from '../src/world/lanes.js'
 import { SIGHTS } from '../src/world/sights.js'
@@ -111,7 +111,7 @@ export function rehouse(dir = MAIN) {
     ...[['kungsporten', 34], ['refinery', 30]].filter(([k]) => places.sites?.[k]).map(([k, r]) => ({ x: places.sites[k][0], z: places.sites[k][1], r })),
     ...(places.tanks ?? []).map(t => ({ x: t.x, z: t.z, r: t.r + 2 })),
     // (round Biltema's site: it and its road are turned to fit the streets, and not the same way on the tests' map,
-    // tests/mainmap.js, which grades the ground less than the game)
+    // scripts/lib/mainmap.js, which grades the ground less than the game)
     ...(biltema ? [{ x: biltema[0], z: biltema[1], r: 65 }] : []),
     // (Old Porvoo's chapel, Lilla kyrkan, goes here: props.js planOldPorvoo)
     { x: chapel[0], z: chapel[1], r: 10 },

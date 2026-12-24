@@ -1,7 +1,7 @@
 // Headless tests for Sköldvik refinery's plan (src/world/refineryplan.js, issue #29), in its own frame: everything
 // stands on the refinery's ground, clear of each other, and the pipe racks run between the parts they join. Where it
 // lies on the main map (clear of the shore, the roads and the houses) is in worldrefinery.test.js.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
 import * as THREE from 'three'
 import { SITES } from '../src/world/land.js'

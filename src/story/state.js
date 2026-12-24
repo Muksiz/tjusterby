@@ -6,7 +6,7 @@ import { GAMES, gameOf } from './swimgames.js'
 import { ENDS, STAGES } from './cult.js'
 import { freshCars } from './cars.js'
 import { restoreSide } from './side.js'
-import { BIRDS } from '../world/oilside.js'
+import { BIRDS } from '../world/oil/oilside.js'
 
 export const SAVE = 'tjusterby-story'
 export const TIP_AT = 14 // seconds at home before the first mission's mail comes

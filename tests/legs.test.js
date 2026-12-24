@@ -3,8 +3,8 @@ import { expect, test } from 'bun:test'
 import { createLegs, legsStep, legsPace, legsFloor, LEGS, HOP } from '../src/world/legs.js'
 import { createKeys } from '../src/world/keys.js'
 import { createWalker, walkStep, WALKER, solidGrid } from '../src/world/walk.js'
-import { createHomeEnv, HOME_SPAWN, stepHomeWalk } from '../src/world/homeplan.js'
-import { BATHER, createBathEnv, createBather, floorAt, POOLS, stepBather } from '../src/world/bathplan.js'
+import { createHomeEnv, HOME_SPAWN, stepHomeWalk } from '../src/world/home/homeplan.js'
+import { BATHER, createBathEnv, createBather, floorAt, POOLS, stepBather } from '../src/world/bath/bathplan.js'
 
 const peak = fps => { const b = createLegs(); let top = 0; for (let i = 0; i < fps * 2; i++) top = Math.max(top, legsStep(b, { jump: i === 0 }, 1 / fps)); return { top, b } }
 

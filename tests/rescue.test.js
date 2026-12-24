@@ -1,6 +1,6 @@
 // A car that can't get on (src/world/rescue.js, walk.js, firstperson.js): what counts as stuck, where on the road it is
 // stood again, that a wreck comes back whole at the wheel, and that no car comes from nowhere.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { createFirstPerson } from '../src/world/firstperson.js'

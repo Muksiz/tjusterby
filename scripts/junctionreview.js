@@ -4,8 +4,8 @@
 // docs/intersection-review.md), and whether it has traffic lights. Prints a markdown table of the ones with a problem, worst first, with the debug
 // mode's names (K-numbers, debuglog.js nameNodes) and the network's node ids (nNN, as scripts/trafficbench.cjs reports).
 //   bun scripts/junctionreview.js [all]
-import { mainMap } from '../tests/mainmap.js'
-import { nameNodes } from '../src/debuglog.js'
+import { mainMap } from './lib/mainmap.js'
+import { nameNodes } from '../src/devtools/debuglog.js'
 
 const M = mainMap(), L = M.L, G = L.net.graph
 const roads = new Map(L.roads.map(r => [r.id, r]))

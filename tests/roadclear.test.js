@@ -1,10 +1,10 @@
 // Roads and junctions kept clear of the motorway beside them (src/world/roadclear.js): on a made-up network, and K105
 // on the main map (Helsingforsvägen, which ran on the E18's asphalt, and the junction it leaves the E18's side at).
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
 import { clearOfMotorway, GAP, JUNCTION_GAP, reroute, strandedLanes } from '../src/world/roadclear.js'
 import { nearestOn, TYPES } from '../src/world/roadgraph.js'
-import { mainMap, mainTown } from './mainmap.js'
+import { mainMap, mainTown } from '../scripts/lib/mainmap.js'
 import { HOUSE_CLEAR, offMovedRoads, strandedHouse } from '../src/world/townplan.js'
 
 const line = (x0, z0, x1, z1, y, n = 41) => Array.from({ length: n }, (_, i) => [x0 + (x1 - x0) * i / (n - 1), z0 + (z1 - z0) * i / (n - 1), y])

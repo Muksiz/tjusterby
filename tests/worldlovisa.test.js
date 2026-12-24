@@ -9,7 +9,7 @@ import { MAPS, K, OLD_LOVISA, oldToLatLon, project, fromOld } from '../src/world
 import { OLD } from '../src/map/frame.js'
 import { placeLovisa, LOVISA_SPEC, NEAR } from '../scripts/worldmap/lovisasites.js'
 import { lovisaSites, railOf, freightOf, westEdge, valkomLoop, sopRoutes, OUT, LOVISA_ROADS } from '../src/world/lovisaland.js'
-import { SITES as OLD_SITES } from '../src/data-lovisa.js'
+import { SITES as OLD_SITES } from '../src/world/data-lovisa.js'
 import { makeGrid, unpackHeights } from '../src/world/ground.js'
 import { roadLand } from '../src/world/roadland.js'
 import { motorwayOf } from '../src/world/motorway.js'

@@ -1,6 +1,6 @@
 // Lovisa's board as the game builds it (src/world/lovisa.js buildLovisa), headless: its files read from
 // public/map/lovisa/ in place of fetch, its ground picture decoded in place of the browser's image and canvas.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { readFileSync } from 'node:fs'
 import { decodePNG } from '../scripts/worldmap/png.js'
 import { setBoard } from '../src/world/geo.js'

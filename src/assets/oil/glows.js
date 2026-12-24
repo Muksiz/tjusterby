@@ -3,8 +3,8 @@
 // Every kind is one instanced quad mesh, worked out in the shader.
 import * as THREE from 'three/webgpu'
 import { Fn, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, clamp, cos, exp, float, fract, max, mix, normalize, positionGeometry, pow, select, sin, smoothstep, texture, uv, varying, vec2, vec3, vec4 } from 'three/tsl'
-import { LAMPS } from '../../world/oillight.js'
-import { SEA } from '../../world/oilplan.js'
+import { LAMPS } from '../../world/oil/oillight.js'
+import { SEA } from '../../world/oil/oilplan.js'
 import { many } from './geometry.js'
 
 const quad = () => new THREE.PlaneGeometry(1, 1)

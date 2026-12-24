@@ -2,15 +2,15 @@
 // back, its tricks take one where they should, and it stays within what a frame can carry.
 import { expect, test } from 'bun:test'
 import * as THREE from 'three/webgpu'
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { ART_IDS } from '../src/assets/datacenter/artlist.js'
 import { depthFirst } from '../src/assets/datacenter/draw.js'
 import { undrawn } from '../src/assets/datacenter/art.js'
-import { VOL, lightSteps, planBricks } from '../src/world/dclight.js'
-import { MOOD, SPAWN, planNow } from '../src/world/dcplan.js'
-import { ROOMS, reached, roomGrid } from '../src/world/dcrooms.js'
-import { GANG, STORY, createLifts, createMovers, gangStep, stairStep, whiteStep } from '../src/world/dctricks.js'
-import { createGround, createWalker, roomsSeen, stepWalk } from '../src/world/dcwalk.js'
+import { VOL, lightSteps, planBricks } from '../src/world/datacenter/dclight.js'
+import { MOOD, SPAWN, planNow } from '../src/world/datacenter/dcplan.js'
+import { ROOMS, reached, roomGrid } from '../src/world/datacenter/dcrooms.js'
+import { GANG, STORY, createLifts, createMovers, gangStep, stairStep, whiteStep } from '../src/world/datacenter/dctricks.js'
+import { createGround, createWalker, roomsSeen, stepWalk } from '../src/world/datacenter/dcwalk.js'
 
 const plan = planNow(), G = createGround(plan), DT = 1 / 20
 const run = g => { let s; do { s = g.next() } while (!s.done); return s.value }
