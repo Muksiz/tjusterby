@@ -304,37 +304,36 @@ body:not(.dbgmode) .dbgonly,body.dbgmode #shopsec,body.dbgmode #projsec{display:
 .follow .farr:hover{color:var(--gold);background:rgb(var(--hi) / .07)}
 .follow .farr:focus-visible{outline:2px solid var(--gold)}
 #followt[hidden],#fstop[hidden]{display:none}
-.hint{position:absolute;top:14px;left:calc(var(--inset) + 14px);font-size:13px;color:var(--gtext);background:var(--box);border-radius:10px;padding:4px 9px;pointer-events:none;max-width:calc(100% - var(--inset) - 90px)}
+.hint{position:absolute;top:14px;left:calc(var(--inset) + 14px);font-size:13px;color:var(--gtext);background:var(--box);border-radius:2px;padding:4px 9px;pointer-events:none;max-width:calc(100% - var(--inset) - 90px)}
 .hint{transition:opacity .6s}
+/* the boxes that hint at keys, as the pause menu: small, flat and square, in the colours of the place (placethemes.css) */
+.placehud{--hb:var(--panel);--hb-hi:color-mix(in srgb,var(--wash) 15%,var(--base));--hb-edge:color-mix(in srgb,var(--wash) 20%,transparent);--hb-text:var(--text);--hb-soft:var(--soft);--hb-key:var(--quality);--hb-ink:var(--on)}
 /* first person (world/firstperson.js): the car button on the right, the keys along the bottom; the map's hint and
    follow chip make way */
 .fpbar{position:absolute;right:12px;bottom:calc(48px + env(safe-area-inset-bottom));z-index:2;display:flex;align-items:center;gap:8px}
 .fpbar[hidden],.fphint[hidden],.fpselect[hidden]{display:none}
-.fpselect{display:flex;gap:3px;padding:3px;border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--rim),0 6px 18px rgb(0 0 0 / .18);background:var(--box);border-radius:999px}
-.fpopt{display:flex;align-items:center;gap:6px;border:0;background:transparent;color:var(--gtext);border-radius:999px;padding:6px 11px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
-.fpopt:hover{color:var(--strong);background:var(--box-hi)}
+.fpselect{display:flex;gap:3px;padding:3px;border:1px solid var(--hb-edge);background:var(--hb);border-radius:2px}
+.fpopt{display:flex;align-items:center;gap:6px;border:0;background:transparent;color:var(--hb-soft);border-radius:2px;padding:4px 10px;font:inherit;font-size:13px;font-weight:500;cursor:pointer}
+.fpopt:hover{color:var(--hb-text);background:var(--hb-hi)}
 .fpopt:focus-visible{outline:2px solid var(--gold)}
-.fpopt[aria-pressed=true]{background:var(--acc);color:var(--acc-ink)}
+.fpopt[aria-pressed=true]{background:var(--hb-key);color:var(--hb-ink)}
 .fpd{width:9px;height:9px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 1px rgb(255 255 255 / .45)}
 .fpd.m5{background:#0b8f77}
 .fpd.supra{background:#72c5f4}
-.fpcar{display:flex;align-items:center;gap:8px;border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--rim),0 6px 18px rgb(0 0 0 / .18);background:var(--box);color:var(--text);border-radius:999px;padding:9px 14px 9px 12px;font:inherit;font-size:15px;font-weight:600;cursor:pointer}
-.fpcar:hover{background:var(--box-hi);color:var(--strong)}
+.fpcar{display:flex;align-items:center;gap:8px;border:1px solid var(--hb-edge);background:var(--hb);color:var(--hb-text);border-radius:2px;padding:6px 11px;font:inherit;font-size:14px;font-weight:500;cursor:pointer}
+.fpcar:hover{background:var(--hb-hi)}
 .fpcar:focus-visible{outline:2px solid var(--gold)}
-.fpcar svg{width:22px;height:22px}
-.fpcar kbd{font:inherit;font-size:12px;color:var(--gtext);border:1px solid var(--edge);border-radius:6px;padding:0 5px}
-.fpcar[aria-pressed=true]{background:var(--acc);color:var(--acc-ink)}
-.fpcar[aria-pressed=true] kbd{color:inherit;border-color:currentColor}
-.fphint{position:absolute;bottom:calc(14px + env(safe-area-inset-bottom));left:calc(var(--cover) + 14px);z-index:2;margin:0;font-size:13px;color:var(--gtext);background:var(--box);border:1px solid var(--edge);border-radius:10px;padding:5px 10px;pointer-events:none;max-width:calc(100% - var(--cover) - 268px)}
-.fphint b{color:var(--strong);font-weight:600}
-.mousecap{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;margin:0;padding:8px 16px;border:1px solid var(--edge);border-radius:999px;background:var(--box);color:var(--strong);font-size:14px;font-weight:600;pointer-events:none}
-.mousecap[hidden]{display:none}
-.placeout{position:absolute;top:14px;left:14px;z-index:2;border:1px solid var(--edge);border-radius:999px;padding:8px 14px;background:var(--box);color:var(--strong);font:inherit;font-size:13px;font-weight:600;cursor:pointer;box-shadow:inset 0 1px 0 var(--rim),0 6px 18px rgb(0 0 0 / .2)}
-.placeout:hover{background:var(--box-hi)}
+.fpcar svg{width:19px;height:19px}
+.fpcar kbd,.placeprompt kbd{font:700 12px/1 Rubik,sans-serif;background:var(--hb-key);color:var(--hb-ink);border-radius:2px;padding:3px 6px}
+.fpcar[aria-pressed=true]{background:var(--hb-key);color:var(--hb-ink)}
+.fpcar[aria-pressed=true] kbd{background:var(--hb-ink);color:var(--hb-key)}
+.fphint{position:absolute;bottom:calc(14px + env(safe-area-inset-bottom));left:calc(var(--cover) + 14px);z-index:2;margin:0;font-size:13px;color:var(--hb-soft);background:var(--hb);border:1px solid var(--hb-edge);border-radius:2px;padding:5px 10px;pointer-events:none;max-width:calc(100% - var(--cover) - 268px)}
+.fphint b{color:var(--hb-text);font-weight:500}
+.placeout{position:absolute;top:14px;left:14px;z-index:2;border:1px solid var(--hb-edge);border-radius:2px;padding:6px 11px;background:var(--hb);color:var(--hb-text);font:inherit;font-size:13px;font-weight:500;cursor:pointer}
+.placeout:hover{background:var(--hb-hi)}
 .placeout[hidden],.placeprompt[hidden]{display:none}
-.placeprompt{position:absolute;left:50%;bottom:calc(68px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2;display:flex;align-items:center;gap:8px;border:1px solid var(--edge);border-radius:999px;padding:8px 16px;background:var(--box);color:var(--strong);font:inherit;font-size:14px;font-weight:600;cursor:pointer;box-shadow:inset 0 1px 0 var(--rim),0 8px 24px rgb(0 0 0 / .24)}
-.placeprompt:hover{background:var(--box-hi)}
-.placeprompt kbd{font:inherit;font-size:12px;background:var(--acc);color:var(--acc-ink);border-radius:6px;padding:1px 7px;font-weight:700}
+.placeprompt{position:absolute;left:50%;bottom:calc(68px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2;display:flex;align-items:center;gap:9px;border:1px solid var(--hb-edge);border-radius:2px;padding:6px 11px;background:var(--hb);color:var(--hb-text);font:inherit;font-size:14px;font-weight:500;cursor:pointer}
+.placeprompt:hover{background:var(--hb-hi)}
 /* GTA-style crash banner: solid alpha surfaces, transform/opacity only (no backdrop-filter) */
 .crashveil{position:absolute;inset:0;z-index:3;display:grid;place-items:center;pointer-events:none;background:radial-gradient(circle at 50% 50%,rgb(18 10 10 / 0) 38%,rgb(16 4 6 / .62) 100%);animation:crashFade .45s ease-out both}
 .crashveil[hidden]{display:none}
