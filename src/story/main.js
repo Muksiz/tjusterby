@@ -8,6 +8,7 @@ import '@fontsource/rubik/latin-500.css'
 import '@fontsource/rubik/latin-600.css'
 import '@fontsource/rubik/latin-700.css'
 import '@fontsource/alfa-slab-one/latin-400.css'
+import { TYCOON_SAVE, editions } from '../bladet.js'
 import { climateOf } from '../climate.js'
 import { storyTimers } from './timers.js'
 import { ambient, pauseAudio, setVolume, sfx } from '../sound.js'
@@ -24,6 +25,7 @@ import { createWeather } from '../world/weather.js'
 import { createComputer, drawScreen } from './computer.js'
 import { showScenes, dropScenes } from '../entry.js'
 import '../entry.css'
+import '../bladet.css'
 import { bookOf } from './side.js'
 import { LINES, createNaste } from './naste.js'
 import { carHome, comeHome, place, recall } from './cars.js'
@@ -283,7 +285,7 @@ const fps = createFps(), fpsBox = $('#fps')
 let fpsLook = ''
 function countFrame(now, p) {
   const out = p?.frame, tab = pc.open ? pc.tab : ''
-  const look = prefs.storyFps === 'off' || !p || busy || out && film || switcher.id === 'raffinaderi' && nasteWorld?.cult.kneeling ? 'off' : tab === 'post' ? 'over ink' : tab ? 'over' : 'on'
+  const look = prefs.storyFps === 'off' || !p || busy || out && film || switcher.id === 'raffinaderi' && nasteWorld?.cult.kneeling ? 'off' : tab && tab !== 'map' ? 'over ink' : tab ? 'over' : 'on'
   if (look !== fpsLook) { fpsLook = look; fpsBox.hidden = look === 'off'; fpsBox.className = `fps ${look}`; if (busy) fpsBox.textContent = '' }
   if (look === 'off' || out || pause.open) { fps.reset(); return }
   const v = fps.frame(now)
@@ -404,7 +406,7 @@ for (const type of ['mousemove', 'pointermove']) addEventListener(type, e => { i
 addEventListener('contextmenu', e => { if (e.target === el) e.preventDefault() })
 
 // ---------- the start ----------
-const pc = createComputer($('#pc'), { story: () => S, go: startMission, leave: standUp, you: youAt, onYou: backDown, changed: save, sfx, reduce })
+const pc = createComputer($('#pc'), { story: () => S, issues: () => editions(read(TYCOON_SAVE + (DEV ? '-dev' : ''))), go: startMission, leave: standUp, you: youAt, onYou: backDown, changed: save, sfx, reduce })
 const menu = createPause(pause, {
   pc, journal: () => journalOf(S), resume, // (the frame's Esc handed on to this page: not a second one)
   escaping: () => lock.escaping || switcher.place?.frame && performance.now() - pausedAt < 300,
