@@ -35,6 +35,10 @@ describe('the pause menu\'s themes', () => {
       expect(contrast(t.on, t.danger), 'danger').toBeGreaterThan(3)
       for (const k of ['map', 'diary', 'opts', 'sound']) expect(contrast(t[k], t.panel), k).toBeGreaterThan(3)
     })
+    test(`${id}: what is done is struck through in green, and seen`, () => {
+      const [r, g, b] = rgb(t.done)
+      expect(g).toBeGreaterThan(Math.max(r, b)); expect(contrast(t.done, t.panel)).toBeGreaterThan(2.9)
+    })
     test(`${id}: the settings and the menu's three choices each have a colour of their own`, () => {
       for (const set of [['quality', 'fps', 'engine'], ['map', 'diary', 'opts']]) for (const a of set) for (const b of set) if (a < b) expect(apart(t[a], t[b]), `${a} ${b}`).toBeGreaterThan(40)
     })
