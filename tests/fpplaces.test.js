@@ -388,7 +388,7 @@ describe('the house as a place (homeworld.js)', () => {
       expect(camera.quaternion.angleTo(turn)).toBeLessThan(.06)
       low = Math.min(low, camera.getWorldDirection(new THREE.Vector3()).y)
     }
-    expect(secs).toBeGreaterThan(2); expect(secs).toBeLessThan(3.5)
+    expect(secs).toBeGreaterThan(1.5); expect(secs).toBeLessThan(2.5)
     expect(low).toBeLessThan(-.4) // (a look at the floor on the way)
     held.clear(); was.copy(camera.position); step()
     // (no jump as the walker takes over)

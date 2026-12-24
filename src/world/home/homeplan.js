@@ -509,15 +509,15 @@ export function stepHammock(hm, input, dt, clock = 0, yaw = null) {
 // its middle, height over the floor, how much of the turn to face outwards, pitch, roll]
 const RISE = [
   [0, 0, .92, 0, 0, 0],
-  [.35, 0, .96, 0, -.04, .02], // (the head off the pillow)
-  [1.05, .06, 1.25, .3, -.22, .05], // sat up
-  [1.7, .32, 1.2, .88, -.62, -.035], // the legs over the edge, a look at the floor
-  [2.1, .6, 1.13, 1, -.5, -.01], // leaning forward, the weight on the feet
-  [2.95, .85, HOME_WALKER.eye, 1, -.03, 0],
+  [.25, 0, .96, 0, -.04, .02], // (the head off the pillow)
+  [.75, .06, 1.25, .3, -.22, .05], // sat up
+  [1.2, .32, 1.2, .88, -.62, -.035], // the legs over the edge, a look at the floor
+  [1.5, .6, 1.13, 1, -.5, -.01], // leaning forward, the weight on the feet
+  [2.1, .85, HOME_WALKER.eye, 1, -.03, 0],
 ]
 export const RISE_TIME = RISE.at(-1)[0]
 // (out of the hammock's own swing and into the way up; how long one sits on the edge; how far that draws the cloth out)
-const FREE = 1.1, EDGE = [.9, 2.3], DRAWN = .3
+const FREE = .8, EDGE = [.6, 1.65], DRAWN = .3
 const _rise = [0, 0, 0, 0, 0, 0]
 
 // Every column of RISE at t, eased through the rows with no overshoot (monotone cubic)
