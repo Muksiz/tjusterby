@@ -1,6 +1,6 @@
 // Jumping and crouching on foot (src/world/legs.js), on the map, in the house and in the simhall, and the keys for them
 import { expect, test } from 'bun:test'
-import { createLegs, legsStep, legsPace, LEGS } from '../src/world/legs.js'
+import { createLegs, legsStep, legsPace, legsFloor, LEGS, HOP } from '../src/world/legs.js'
 import { createKeys } from '../src/world/keys.js'
 import { createWalker, walkStep, WALKER, solidGrid } from '../src/world/walk.js'
 import { createHomeEnv, HOME_SPAWN, stepHomeWalk } from '../src/world/homeplan.js'
@@ -15,7 +15,7 @@ test('a jump is as high at any frame rate and lands once jump is released', () =
   expect(legsStep(b, { jump: true }, 1 / 60)).toBeGreaterThan(0)
 })
 
-test('holding jump lands and automatically jumps again without gaining speed', () => {
+test('holding jump in place lands and automatically jumps again without gaining speed', () => {
   const high = LEGS.jump ** 2 / 2 / LEGS.gravity
   for (const fps of [30, 60, 144]) {
     const b = createLegs()
@@ -34,6 +34,49 @@ test('holding jump lands and automatically jumps again without gaining speed', (
     for (let i = 0; i < fps * 2; i++) legsStep(b, { jump: false }, 1 / fps)
     expect(b.up).toBe(false); expect(b.h).toBe(0)
   }
+})
+
+test('bunnyhopping: chained jumps while moving gain a slight, capped speedup at any frame rate, which fades on the ground', () => {
+  for (const fps of [30, 60, 144]) {
+    const b = createLegs(), dt = 1 / fps
+    let hops = 0, wasUp = false, top = 1
+    for (let i = 0; i < fps * 8; i++) {
+      legsStep(b, { jump: true, f: 1 }, dt)
+      if (b.up && !wasUp) hops++
+      wasUp = b.up
+      top = Math.max(top, legsPace(b))
+    }
+    expect(hops).toBeGreaterThan(HOP.max / HOP.step + 1)
+    expect(top).toBeCloseTo(1 + HOP.max, 5)
+    // the bonus holds in the air, then fades once grounded past the chain window
+    while (b.up) legsStep(b, { f: 1 }, dt)
+    expect(legsPace(b)).toBeCloseTo(1 + HOP.max, 5)
+    for (let i = 0; i < fps * 2; i++) legsStep(b, { f: 1 }, dt)
+    expect(legsPace(b)).toBe(1)
+  }
+  // the first jump from a standstill gains nothing; a late hop (after the window) does not chain
+  const b = createLegs()
+  legsStep(b, { jump: true, f: 1 }, 1 / 60)
+  expect(b.hop).toBe(0)
+  while (b.up) legsStep(b, { f: 1 }, 1 / 60)
+  for (let i = 0; i < 20; i++) legsStep(b, { f: 1 }, 1 / 60)
+  legsStep(b, { jump: true, f: 1 }, 1 / 60)
+  expect(b.hop).toBe(0)
+  // a timed tap shortly after landing chains as well as holding, also when a slope ends the jump (legsFloor)
+  legsFloor(b, 10)
+  expect(b.landed).toBe(true)
+  for (let i = 0; i < 5; i++) legsStep(b, { f: 1 }, 1 / 60)
+  legsStep(b, { jump: true, s: -1 }, 1 / 60)
+  expect(b.hop).toBeCloseTo(HOP.step, 6)
+})
+
+test('bunnyhopping on the map is faster than running, but only slightly', () => {
+  const env = { ...flat(0), bounds: { x0: -999, x1: 999, z0: -999, z1: 999 } }
+  const go = jump => { const me = createWalker(0, 0, 0); for (let i = 0; i < 60 * 10; i++) walkStep(me, { f: 1, s: 0, run: true, jump }, 1 / 60, env); return -me.z }
+  const run = go(false), hop = go(true)
+  expect(run).toBeCloseTo(WALKER.run * 10, 0)
+  expect(hop).toBeGreaterThan(run * 1.1)
+  expect(hop).toBeLessThan(run * (1 + HOP.max) + .01)
 })
 
 test('Source-style crouch jump: tucks feet up by low at any frame rate, keeps air speed, and cannot be spammed', () => {
@@ -92,7 +135,8 @@ test('on the map: up and down again, slower and lower crouched, steady over a ke
   let hopLands = 0
   { const m = createWalker(0, 0, 0); for (let i = 0; i < 150; i++) { walkStep(m, { f: 1, s: 0, jump: true }, 1 / 60, flat(0)); if (m.legs.landed) hopLands++ } }
   expect(hopLands).toBeGreaterThanOrEqual(2)
-  expect(hop.me.z).toBeCloseTo(walk.me.z, 5)
+  expect(hop.me.z).toBeLessThan(walk.me.z)
+  expect(hop.me.z).toBeGreaterThan(walk.me.z * (1 + HOP.max))
   const low = run({ crouch: true }), up = run({})
   expect(low.me.eyeY).toBeLessThan(WALKER.eye - .45)
   expect(Math.abs(low.me.z)).toBeLessThan(Math.abs(up.me.z) * .65)
