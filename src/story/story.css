@@ -198,20 +198,22 @@ body:has(#pause[open])>.hud{visibility:hidden}
 #pause #pauseMap{padding:0;display:grid;color:var(--ink)}
 #pauseMap .mapkeys,#pauseMap .legend{display:none}
 #pauseMap .mapcard{max-height:80%;overflow:auto}
-#pause #options{container-type:inline-size;display:grid;grid-template-columns:minmax(0,480px);justify-content:center;align-content:safe center;gap:26px;padding:clamp(22px,4vw,48px)}
-#options h3{display:flex;align-items:center;gap:11px;font-size:20px;font-weight:500;line-height:1.3;color:var(--sage);margin:0 0 16px}
+#pause #options{container-type:inline-size;display:grid;grid-template-columns:minmax(0,480px);justify-content:center;align-content:safe center;gap:clamp(28px,6vh,50px);padding:clamp(22px,4vw,48px)}
+#options h3{display:flex;align-items:center;gap:11px;font-size:20px;font-weight:500;line-height:1.3;color:var(--sage);margin:0 0 22px}
 #options .sound h3{color:#f4a47d}
 #options fieldset{margin:0;padding:0;min-width:0;border:0;display:grid;grid-template-columns:37% 1fr;align-items:center}
-#options fieldset+fieldset{margin-top:10px;--choice:var(--sage)}
+#options fieldset+fieldset{margin-top:18px;--choice:var(--sage)}
 #options legend{float:left;padding:0}
 .choices{display:flex;gap:3px;--selected:var(--choice,var(--green))}
 .choices label{flex:1;position:relative;cursor:pointer}
 .choices input{position:absolute;opacity:0}
 .choices span{display:block;text-align:center;padding:10px 0;color:#d6d1c5;font-size:15px;line-height:1.35;border-radius:2px;background:#ebdbb210}
 .choices label:hover span{background:#ebdbb225}
+.choices input:disabled+span{opacity:.4;background:#ebdbb210;cursor:default}
 .choices input:checked+span{background:var(--selected);color:#171411;font-weight:500}
 .choices input:focus-visible+span{outline:2px solid var(--cream);outline-offset:2px}
-#options .sound,#options .reset{padding-top:10px}
+#options .sound{padding-top:10px}
+#options .reset{margin-top:-14px}
 .volume{display:grid;grid-template-columns:37% 1fr 66px;align-items:center}
 .volume output{text-align:right;font-size:15px;color:var(--sand);font-variant-numeric:tabular-nums}
 /* (the bars show the level; the slider itself lies over them, unseen, its thumb as wide as a bar) */
@@ -229,6 +231,8 @@ body:has(#pause[open])>.hud{visibility:hidden}
 /* (on the heading's row, out of the flow: nothing moves when it comes) */
 .graphics{position:relative}
 #reloadStory{position:absolute;right:0;top:-4px;height:34px;padding:0 14px;color:var(--sage);font-size:15px;font-weight:500;background:#8ec07c22;border-radius:2px}
+/* (under the buttons it is about, in the gap below them: out of the flow too) */
+#noGpu{position:absolute;left:37%;right:0;top:100%;margin:9px 0 0;font-size:12.5px;line-height:1.2;color:var(--sand)}
 #reloadStory:hover{background:#8ec07c40}
 .reset button{padding:9px 14px;background:#ebdbb215;border-radius:2px;font-size:15px}
 
@@ -240,6 +244,7 @@ body:has(#pause[open])>.hud{visibility:hidden}
 #settingsError:empty{display:none}
 @container (max-width:380px){
   #options fieldset{grid-template-columns:1fr;gap:6px}
+  #noGpu{left:0}
   .volume{grid-template-columns:auto 1fr auto;gap:14px}
 }
 @media(max-width:670px){

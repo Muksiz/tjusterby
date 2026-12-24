@@ -40,7 +40,8 @@ const KEY = SAVE + (DEV ? '-dev' : ''), S = restoreStory(read(KEY)), save = () =
 const PREFS = 'tjusterby-3d-prefs', prefs = read(PREFS) ?? {}
 const initialQuality = prefs.quality === 'low' ? 'low' : 'high'
 const initialRenderer = params.has('webgl') || prefs.renderer === 'webgl' ? 'webgl' : 'webgpu'
-let quality = initialQuality, engine = initialRenderer
+// (noGpu: neither the browser nor the computer can do WebGPU: it runs on WebGL 2 whatever is chosen, and the choice is kept)
+let quality = initialQuality, engine = initialRenderer, noGpu = false
 const artNow = () => homeArt((read(PREFS) ?? prefs).homeArt)
 function saveBedArt(bed) {
   const cur = read(PREFS) ?? { ...prefs }
@@ -346,7 +347,7 @@ addEventListener('contextmenu', e => { if (e.target === el) e.preventDefault() }
 const pc = createComputer($('#pc'), { story: () => S, go: startMission, leave: standUp, changed: save, sfx, dev: DEV, reduce })
 const menu = createPause(pause, {
   pc, resume, escaping: () => lock.escaping,
-  settings: () => ({ quality, renderer: engine, master: prefs.vol?.master ?? 100, restart: quality !== initialQuality || engine !== initialRenderer }),
+  settings: () => ({ quality, renderer: noGpu ? 'webgl' : engine, noGpu, master: prefs.vol?.master ?? 100, restart: quality !== initialQuality || engine !== initialRenderer }),
   change(name, value) {
     const next = read(PREFS) ?? {}
     if (name === 'master') prefs.vol = next.vol = { sfx: 100, amb: 100, radio: 70, ...next.vol, master: value }
@@ -374,7 +375,11 @@ const menu = createPause(pause, {
 const api = { S, pc, switcher, keys, sky, THREE, hour: null, paused: false, noRender: false, go, sitDown, get camera() { return camera }, get renderer() { return renderer }, get frames() { return frames }, get naste() { return naste }, get swim() { return swim }, get budget() { return budget } }
 async function boot() {
   try {
-    ({ renderer } = await createWorldRenderer({ antialias: quality === 'high', forceWebGL: params.has('webgl') || prefs.renderer === 'webgl' }))
+    const made = await createWorldRenderer({ antialias: quality === 'high', forceWebGL: initialRenderer === 'webgl' })
+    renderer = made.renderer
+    if (initialRenderer === 'webgpu') noGpu = made.backend !== 'webgpu'
+    // (on WebGL 2 by choice: asked, so the menu doesn't offer what isn't there)
+    else Promise.resolve(navigator.gpu?.requestAdapter()).catch(() => null).then(a => { noGpu = !a })
   } catch (err) { console.error(err); $('#fail').hidden = false; return }
   renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05
   el = renderer.domElement; el.tabIndex = 0; el.setAttribute('aria-label', 'Spelet i första person'); $('#view').append(el)

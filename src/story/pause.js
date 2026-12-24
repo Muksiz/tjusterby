@@ -56,8 +56,10 @@ export function createPause(dialog, { pc, resume, escaping, settings, change, re
     select(next)
   })
   function sync() {
-    const { quality, renderer, master, restart } = settings()
+    const { quality, renderer, noGpu, master, restart } = settings()
     for (const radio of dialog.querySelectorAll('input[type=radio]')) radio.checked = radio.value === (radio.name === 'quality' ? quality : renderer)
+    dialog.querySelector('[value=webgpu]').disabled = noGpu
+    $('#noGpu').hidden = !noGpu
     volume.value = master
     drawVolume(master)
     $('output').value = master + ' %'

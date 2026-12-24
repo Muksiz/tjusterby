@@ -75,10 +75,11 @@
       </fieldset>
       <fieldset><legend>Grafikmotor</legend>
         <div class="choices">
-          <label><input type="radio" name="renderer" value="webgpu"><span>WebGPU</span></label>
           <label><input type="radio" name="renderer" value="webgl"><span>WebGL 2</span></label>
+          <label><input type="radio" name="renderer" value="webgpu" aria-describedby="noGpu"><span>WebGPU</span></label>
         </div>
       </fieldset>
+      <p id="noGpu" hidden>Din webbläsare eller dator saknar stöd för WebGPU.</p>
       <button id="reloadStory" hidden>Ladda om</button>
     </div>
     <div class="sound">
