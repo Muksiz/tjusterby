@@ -79,6 +79,12 @@
           <label><input type="radio" name="quality" value="high"><span>Hög</span></label>
         </div>
       </fieldset>
+      <fieldset class="dynamic"><legend>Dynamisk upplösning</legend>
+        <div class="choices">
+          <label><input type="radio" name="dynamicRes" value="off"><span>Av</span></label>
+          <label><input type="radio" name="dynamicRes" value="on"><span>På</span></label>
+        </div>
+      </fieldset>
       <fieldset class="fpsrow"><legend>Fps-räknare</legend>
         <div class="choices">
           <label><input type="radio" name="storyFps" value="off"><span>Av</span></label>
@@ -116,7 +122,6 @@
     <div class="reset">
       <button id="resetStory"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg>Återställ spelet</button>
       <div id="confirmReset" role="group" aria-label="Återställ spelet" hidden>
-        <p>Allt som sparats raderas, även inställningarna och utvecklarläget. Det går inte att ångra.</p>
         <button id="cancelReset">Avbryt</button><button id="eraseStory">Ja, radera allt</button>
       </div>
     </div>

@@ -39,6 +39,10 @@ export const RES_STEPS = [
 ]
 // the map's steps, by quality (a first-person place has RES_STEPS on both)
 export const mapSteps = quality => quality === 'low' ? RES_STEPS : STEPS
+// the same steps with the resolution left alone (Dynamisk upplösning off in the settings): those that only lower it are gone
+const fixed = steps => steps.map(s => ({ ...s, res: 1 })).filter((s, i, all) => !i || ['shadowEvery', 'think', 'shadowSize'].some(k => s[k] !== all[i - 1][k]))
+const FIXED = new Map([STEPS, RES_STEPS].map(steps => [steps, fixed(steps)]))
+export const stepsFor = (steps, dynamicRes = true) => dynamicRes ? steps : FIXED.get(steps)
 // (frames longer than this are the tab coming back, a board built, a save: not counted)
 const SKIP_MS = 250
 

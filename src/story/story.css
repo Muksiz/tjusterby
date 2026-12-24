@@ -218,6 +218,7 @@ body:has(#pause[open])>:is(.hud,.fps){visibility:hidden}
 .settings fieldset{margin:0;padding:0;min-width:0;border:0;display:grid;grid-template-columns:37% 1fr;align-items:center}
 .settings fieldset+fieldset{margin-top:14px}
 /* (a colour of its own for each thing to set) */
+#options .dynamic{--choice:var(--sound)}
 #options .fpsrow{--choice:var(--fps)}
 #options .engine{--choice:var(--engine)}
 #options .camera{--choice:var(--quality)}
@@ -267,7 +268,6 @@ body:has(#pause[open])>:is(.hud,.fps){visibility:hidden}
 #resetStory svg{width:17px;height:17px}
 #resetStory:hover{background:var(--danger);color:var(--on);box-shadow:none}
 .reset button:hover{box-shadow:inset 0 0 0 50px color-mix(in srgb,var(--wash) 9%,transparent)}
-#confirmReset p{margin-bottom:12px;font-size:15px;color:var(--sub);text-wrap:pretty}
 #eraseStory{margin-left:8px;color:var(--warn);background:color-mix(in srgb,var(--danger) 12%,transparent)}
 #settingsError:empty{display:none}
 @container (max-width:380px){

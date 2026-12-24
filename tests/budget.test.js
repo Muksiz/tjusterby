@@ -1,7 +1,7 @@
 // The frame budget (world/budget.js): steps down when the frame rate stays low, the resolution only when the GPU is
 // what is slow, back up when there is room, not again and again, and gives back a step that brings nothing.
 import { test, expect, describe } from 'bun:test'
-import { createBudget, mapSteps, RES_STEPS, STEPS, HOLD, WAIT, CHECK, MAX_WAIT } from '../src/world/budget.js'
+import { createBudget, mapSteps, stepsFor, RES_STEPS, STEPS, HOLD, WAIT, CHECK, MAX_WAIT } from '../src/world/budget.js'
 
 // frames of ms each (the main thread's share cpu), for secs seconds; returns the steps it went through
 function feed(b, ms, cpu, secs) {
@@ -9,6 +9,17 @@ function feed(b, ms, cpu, secs) {
   for (let t = 0; t < secs; t += ms / 1000) if (b.frame(ms, cpu)) seen.push(b.step)
   return seen
 }
+
+test('with Dynamisk upplösning off nothing lowers the resolution, and the other steps stay', () => {
+  for (const all of [STEPS, RES_STEPS]) {
+    expect(stepsFor(all)).toBe(all)
+    const steps = stepsFor(all, false), b = createBudget({ steps })
+    expect(steps.every(s => s.res === 1)).toBe(true); expect(steps.at(-1)).toEqual({ ...all.at(-1), res: 1 })
+    let ms = 40, most = 0
+    for (let t = 0; t < 60; t += ms / 1000) { if (b.frame(ms, 6)) { most = Math.max(most, b.step); ms = Math.max(22, ms * .9) } expect(b.settings.res).toBe(1) }
+    expect(most).toBeGreaterThan(0)
+  }
+})
 
 describe('frame budget', () => {
   test('at 60 fps nothing is given up', () => {
