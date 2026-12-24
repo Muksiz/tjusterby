@@ -566,16 +566,17 @@ describe('the art on the walls, and the 3D assets', () => {
   })
 
   test('a kept choice of art is made whole, and small pictures go up and down', () => {
-    expect(homeArt()).toEqual({ bed: PAINTINGS[0].id, prints: [] })
-    expect(homeArt({ bed: 'gone', prints: ['world', 'gone', 'kcola'] })).toEqual({ bed: PAINTINGS[0].id, prints: ['kcola', 'world'] })
-    const one = togglePrint(homeArt({ bed: 'm5' }), 'world')
-    expect(one).toEqual({ bed: 'm5', prints: ['world'] })
+    expect(homeArt()).toEqual({ bed: 'gamlaborga', prints: [] })
+    // a save may have a painting that has been taken out of the catalogue
+    expect(homeArt({ bed: 'supra', prints: ['world', 'gone', 'kcola'] })).toEqual({ bed: 'gamlaborga', prints: ['kcola', 'world'] })
+    const one = togglePrint(homeArt({ bed: 'aurora' }), 'world')
+    expect(one).toEqual({ bed: 'aurora', prints: ['world'] })
     expect(togglePrint(one, 'world').prints).toEqual([])
   })
 
   test('the pictures, the fire, the doors and the jacuzzi follow what is chosen, used and the season', () => {
     const interior = buildHomeInterior(), arch = buildHomeArchitecture(), yard = buildHomeBackyard(), seen = (g, n) => g.getObjectByName(n).visible
-    interior.setArt({ bed: 'm5', prints: ['world'] })
+    interior.setArt({ bed: 'aurora', prints: ['world'] })
     expect(PRINTS.map(p => seen(interior.group, 'print-' + p.id))).toEqual(PRINTS.map(p => p.id === 'world'))
     for (const season of [{}, { spring: 1 }, { autumn: 1 }, { winterK: 1 }]) {
       const climate = homeClimate({}, { ...season, weather: { rain: season.spring ?? 0 } })
