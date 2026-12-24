@@ -753,7 +753,7 @@ async function showPreview() {
   const img = ctx.getImageData(0, 0, f.w, f.h), { season } = PINNED
   paintPreview(img.data, f, season === 'winter', season === 'autumn', season === 'spring')
   ctx.putImageData(img, 0, 0)
-  loader.classList.toggle('winter', winter)
+  loader.classList.toggle('winter', season === 'winter')
   loader.classList.add('hasbg')
   // (two frames, so the fade is under way before the world's work holds up the page: it runs on without it)
   await nextFrame(); await nextFrame()
