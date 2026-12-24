@@ -126,6 +126,7 @@ import { precipitation } from './precipitation.js'
 import { autumn, spring, wet as wetGround } from './seasons.js'
 import { buildSky } from './sky.js'
 import { createCloudShade } from './cloudshade.js'
+import { createUnseen } from './unseen.js'
 import { createNightEvents } from './nightevents.js'
 import { homeView, followNext, boughtToFollow, nearestIndex, followDirIndex, followStep, dragLetsGo, CLICK_SLIP, ARROW_DIRS, groundCamera, steadyZoom, CAM_CLEARANCE, snapShadow, heldPose } from './camera.js'
 import { buildTable } from './table.js'
@@ -185,7 +186,6 @@ export async function createWorld(container, hooks, opts = {}) {
   const el = renderer.domElement
 
   const scene = new THREE.Scene()
-  if (hooks.shade) scene.add(hooks.shade)
   // (its world matrices worked out once a frame, before it is drawn, passing by what is hidden and the static scenery:
   // scenewalk.js. The renderer's own walk would run for the frame and again for the shadow map)
   // (the scene itself never moves: with its matrix kept by hand, a frame does not mark everything under it as moved)
@@ -193,6 +193,8 @@ export async function createWorld(container, hooks, opts = {}) {
   const bg = new THREE.Color(0xa9c4d6)
   scene.background = bg
   scene.fog = new THREE.Fog(bg, 1500, 9000)
+  // (the parts of the map not found yet, black from above: hooks.dark, story/regions.js darkness())
+  const unseen = createUnseen(scene, hooks.dark)
   const pmrem = new THREE.PMREMGenerator(renderer), envScene = new RoomEnvironment()
   scene.environment = pmrem.fromScene(envScene, .04).texture
   envScene.dispose(); pmrem.dispose()
@@ -458,7 +460,7 @@ export async function createWorld(container, hooks, opts = {}) {
     // (the same without the houses, for what stands close up to them: the yards)
     notHouses = houseGrid(extra)
   }
-  const overlay = buildOverlay(container, { map: { LABELS: places.labels }, height: groundAt })
+  const overlay = buildOverlay(container, { map: { LABELS: places.labels }, height: groundAt, dark: (x, z) => unseen.at(x, z) })
 
   // ---------- what the game builds (sites.js, at the places on this map) ----------
   progress('Bygger platserna…', .86)
@@ -772,6 +774,8 @@ export async function createWorld(container, hooks, opts = {}) {
   // (a camera held for a picture, api.lookFrom: { eye, target }, or null)
   let heldCam = null
   function flyTo(v, dur = 1.8) {
+    // (nothing to see there)
+    if (unseen.at(v.target[0], v.target[2])) return
     if (reduce) { setView(v); return }
     follow = null
     const sph = new THREE.Spherical().setFromVector3(new THREE.Vector3().subVectors(camera.position, controls.target))
@@ -809,6 +813,7 @@ export async function createWorld(container, hooks, opts = {}) {
     if (!o?.parent || cine) return
     const sph = new THREE.Spherical().setFromVector3(_fp.subVectors(camera.position, controls.target))
     o.getWorldPosition(_fp)
+    if (unseen.at(_fp.x, _fp.z)) return
     if (reduce) { setView(view(_fp.x, _fp.z, dist, .9, sph.theta)); startFollow(o); return }
     flyTo(view(_fp.x, _fp.z, dist, .9, sph.theta), 1.6)
     // (the chip changes at once, while the camera is on its way)
@@ -821,7 +826,7 @@ export async function createWorld(container, hooks, opts = {}) {
     else if (!reduce) flyTo(view(o.position.x, o.position.z, dist, .9, .3), 2)
   }
   function followCycle(dir) {
-    const objs = followNow().filter(o => o.visible !== false && o.parent)
+    const objs = followNow().filter(o => o.visible !== false && o.parent && !unseen.at(o.getWorldPosition(_fp).x, _fp.z))
     const cur = follow ?? fly?.follow
     const key = o => o.userData.kind === 'dumper' ? (o.userData.jokerit ? 'dumper-jok' : 'dumper-ifk') : o.userData.kind
     const o = followNext(objs.map(o => ({ o, kind: key(o), d: o.getWorldPosition(_fp).distanceToSquared(controls.target) })), cur ? key(cur) : null, dir)
@@ -1009,7 +1014,7 @@ export async function createWorld(container, hooks, opts = {}) {
     // (the raycaster also hits hidden meshes, an unbuilt stage: the nearest one that is shown)
     const shown = o => { for (; o; o = o.parent) if (!o.visible) return false; return true }
     const hit = ray.intersectObjects(pickHere(), true).find(h => shown(h.object))
-    if (!hit) return null
+    if (!hit || unseen.at(hit.point.x, hit.point.z)) return null
     if (hit.object === bales.mesh) return { kind: 'bale', index: hit.instanceId, point: hit.point }
     let o = hit.object
     while (o && !o.userData.kind && o !== sites.golden) o = o.parent
@@ -1386,8 +1391,11 @@ export async function createWorld(container, hooks, opts = {}) {
       if (!follow.parent || follow.visible === false) { follow = null; hooks.onFollow?.(null) }
       else {
         follow.getWorldPosition(_fp)
-        if (folCam.o !== follow) { folCam.o = follow; folCam.last = null }
-        followStep(folCam, _fp, camera.position, controls.target, dt)
+        // (into the dark it goes alone)
+        if (unseen.at(_fp.x, _fp.z)) { follow = null; hooks.onFollow?.(null) } else {
+          if (folCam.o !== follow) { folCam.o = follow; folCam.last = null }
+          followStep(folCam, _fp, camera.position, controls.target, dt)
+        }
       }
     }
     // (the keyboard moves the camera: that lets go of a vehicle or gull followed, or stops a flight, as a drag would)
@@ -1414,6 +1422,8 @@ export async function createWorld(container, hooks, opts = {}) {
     if (off.y > Math.hypot(off.x, off.z) * ((1 + proj[9]) / proj[5] + .04)) sky.dome.visible = false
     // Aerial perspective at low sun, with the foreground kept clear even in the overhead view.
     const haze = Math.max(lights.twilight * .82, weather.cloud, weather.mist)
+    // (whoever is out there sees where they are)
+    unseen.show(where === 'main' && !fp.active && !guest?.cam && !tripDrive.holding)
     scene.fog.near = dist * .81 + 330 * (1 - haze)
     scene.fog.far = dist * 1.42 + 4300 - 3440 * haze
     // what the water reflects at low angles: the sky, as bright as it is; its ripples and foam on the clock (watershader.js)
@@ -2503,7 +2513,9 @@ export async function createWorld(container, hooks, opts = {}) {
     // a Laxfest in Saxby, by the rapids below Strömsberg
     laxfest() { sites.party(28, SITES.laxfest, 'lax'); sites.beacon(...SITES.laxfest, 0xe9b8a8); look(SITES.laxfest[0] - 12, SITES.laxfest[1], 110) },
     benkkuFall() { sites.benkkuFall(); look(SITES.benkku[0], SITES.benkku[1], 80) },
-    spawnGolden: () => sites.spawnGolden(),
+    spawnGolden: () => sites.spawnGolden((x, z) => !unseen.at(x, z)),
+    // what is dark of the map now (story/regions.js darkness(); null: nothing)
+    setDark: dark => unseen.set(dark),
     get hasGolden() { return !!sites.golden },
     // a beacon over where a project is built (the dump trucks' jobs come with them, issue #142)
     project(id) {

@@ -18,6 +18,8 @@ import { createTerrain } from '../src/world/terrain.js'
 import { buildRail } from '../src/world/infra.js'
 import { sunGlass, carStreaks, carStreakMat } from '../src/world/glints.js'
 import { buildWaterLights } from '../src/world/waterlights.js'
+import { createUnseen } from '../src/world/unseen.js'
+import { darkness } from '../src/story/regions.js'
 import { createForest } from '../src/world/scenery.js'
 import { buildParticles } from '../src/world/particles.js'
 import { buildSky } from '../src/world/sky.js'
@@ -72,7 +74,7 @@ function stubRenderer(isWebGPU) {
   return r
 }
 
-function compileShaders(object, isWebGPU) {
+function compileShaders(object, isWebGPU, fogNode = null) {
   const renderer = stubRenderer(isWebGPU)
   const scene = new THREE.Scene()
   scene.add(new THREE.DirectionalLight(0xffffff, 1))
@@ -82,6 +84,7 @@ function compileShaders(object, isWebGPU) {
   const builder = new Builder(object, renderer)
   builder.camera = camera
   builder.scene = scene
+  builder.fogNode = fogNode
   builder.lightsNode = renderer.lighting.getNode(scene, camera)
   builder.build()
   return { vs: builder.vertexShader || '', fs: builder.fragmentShader || '', builder }
@@ -124,6 +127,17 @@ describe('TSL shader compilation to WGSL (WebGPU) and GLSL (WebGL 2 fallback)', 
 
   for (const isWebGPU of [true, false]) {
     const lang = isWebGPU ? 'WGSL' : 'GLSL'
+
+    test(`compiles the dark over what isn't found, in the fog and in what takes none, to ${lang}`, () => {
+      const scene = new THREE.Scene(); scene.fog = new THREE.Fog(0xffffff, 10, 100)
+      createUnseen(scene, darkness(['vast']))
+      const sample = isWebGPU ? 'textureSample' : 'texture('
+      const land = compileShaders(new THREE.Mesh(geo, new THREE.MeshBasicNodeMaterial()), isWebGPU, scene.fogNode)
+      expect(land.fs).toContain(sample); expect(land.fs).toContain('smoothstep')
+      expect(compileShaders(new THREE.InstancedMesh(carStreaks(), carStreakMat(), 1), isWebGPU).fs).toContain(sample)
+      createUnseen(new THREE.Scene(), null)
+      expect(compileShaders(new THREE.InstancedMesh(carStreaks(), carStreakMat(), 1), isWebGPU).fs).not.toContain(sample)
+    })
 
     test(`compiles all world, nature, water, particle, sky and refinery TSL pipelines to ${lang}`, () => {
       // 1. Standard + snow (mesh & instanced)

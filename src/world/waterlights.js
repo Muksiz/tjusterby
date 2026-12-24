@@ -6,6 +6,7 @@ import {
   uniform, renderGroup, float, vec2, vec3, pow, saturate, smoothstep, abs, texture, uv, attribute,
   cameraPosition, positionWorld, length,
 } from 'three/tsl'
+import { lit } from './unseen.js'
 
 // Where the water starts from (x, z) going (dx, dz), looked for every 2 units out to reach: { x, z, d }, or null
 export function waterEdge(water, x, z, dx, dz, reach) {
@@ -88,7 +89,7 @@ export function buildWaterLights(lights, { depth, ripples }) {
   // (fading far off, where the fog takes the rest of the map)
   const near = smoothstep(2600, 900, length(cameraPosition.sub(positionWorld)))
   m.colorNode = attribute('lightTint', 'vec3')
-  m.opacityNode = across.mul(ends).mul(broken.mul(.85).add(.15)).mul(wetness).mul(near).mul(strength)
+  m.opacityNode = across.mul(ends).mul(broken.mul(.85).add(.15)).mul(wetness).mul(near).mul(strength).mul(lit())
 
   const mesh = new THREE.Mesh(geo, m)
   mesh.name = 'water lights'

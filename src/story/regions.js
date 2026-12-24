@@ -1,5 +1,6 @@
 // The parts of the map the player explores one by one (docs/story-mode.md), in the map's units. They share their borders and
-// cover the whole board. No DOM (tests/story.test.js).
+// cover the whole board. One is found by having been in it (state.js explore); until then both maps, the simple one
+// (mapview.js) and Tycoon's (world/unseen.js), are black there. No DOM (tests/story.test.js, tests/unseen.test.js).
 import { MAPS } from '../world/scale.js'
 
 const { x0, z0, x1, z1 } = MAPS.main
@@ -20,5 +21,38 @@ export const RECT = { x0, z0, x1, z1 }
 const within = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if (P[i][1] > z !== P[j][1] > z && x < (P[j][0] - P[i][0]) * (z - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c }
 export const regionAt = (x, z) => REGIONS.find(r => within(r.poly, x, z)) ?? null
 export const explored = (open, x, z) => open.includes(regionAt(x, z)?.id)
-// what the levels finished (state.js completedRegions) open of Tjusterby Tycoon: there is something to build once the first one is
-export const tycoonOpen = clear => clear.includes('skoldvik')
+
+// ---------- the dark ----------
+// What isn't found yet, as a picture of the board both maps lay over theirs: { w, h, data }, a byte for each square of STEP
+// units, 255 where it is all black. A region not found is black right up to its border; the dark thins out over the SOFT units
+// outside it, and its edge winds a little, so the borders don't look drawn with a ruler. null: everything is found
+export const STEP = 12, SOFT = 190
+export function darkness(open) {
+  if (REGIONS.every(r => open.includes(r.id))) return null
+  const w = Math.ceil((x1 - x0) / STEP), h = Math.ceil((z1 - z0) / STEP), n = w * h
+  let a = new Float32Array(n), b = new Float32Array(n)
+  const inside = (v, lo, hi) => Math.max(lo + 1, Math.min(hi - 1, v)), known = REGIONS.filter(r => open.includes(r.id))
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const x = x0 + (i + .5) * (x1 - x0) / w, z = z0 + (j + .5) * (z1 - z0) / h
+    const u = inside(x + 13 * Math.sin(z / 47 + 1) + 7 * Math.sin(z / 19 + x / 61), x0, x1), v = inside(z + 13 * Math.sin(x / 53) + 7 * Math.sin(x / 21 - z / 67), z0, z1)
+    a[j * w + i] = known.some(r => within(r.poly, u, v)) ? 0 : 1
+  }
+  // (blurred three times each way: as good as a bell curve)
+  const r = Math.max(1, Math.round(SOFT / STEP / 3))
+  const blur = (from, to, len, lines, along, across) => {
+    for (let l = 0; l < lines; l++) for (let i = 0; i < len; i++) {
+      let sum = 0
+      for (let k = -r; k <= r; k++) sum += from[l * across + Math.max(0, Math.min(len - 1, i + k)) * along]
+      to[l * across + i * along] = sum / (2 * r + 1)
+    }
+  }
+  for (let k = 0; k < 3; k++) { blur(a, b, w, h, 1, w); blur(b, a, h, w, w, 1) }
+  // (half dark is where the border goes: all black from there on)
+  return { w, h, data: Uint8Array.from(a, v => { const t = Math.min(1, v * 2.1); return Math.round(255 * t * t * (3 - 2 * t)) }) }
+}
+// how dark it is at a place, 0..1 (past the board's edge as at the edge)
+export function darkAt(dark, x, z) {
+  if (!dark) return 0
+  const i = Math.max(0, Math.min(dark.w - 1, Math.floor((x - x0) / (x1 - x0) * dark.w))), j = Math.max(0, Math.min(dark.h - 1, Math.floor((z - z0) / (z1 - z0) * dark.h)))
+  return dark.data[j * dark.w + i] / 255
+}
