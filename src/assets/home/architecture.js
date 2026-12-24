@@ -284,7 +284,8 @@ export function buildHomeArchitecture(S = createSurfaces({ size: 16 })) {
   const rnd = () => { seed = Math.imul(seed, 1664525) + 1013904223 >>> 0; return seed / 4294967296 }
   const pw = .171
   for (let x = x0 + .2; x < x1 - .2; x += pw) {
-    const end = x < bathroom.x1 ? bathroom.z1 : z0 + .1
+    // (a board half in under the bathroom's wall runs on along it: the slate lies higher and covers its inner edge)
+    const end = x + pw / 2 < bathroom.x1 - .04 ? bathroom.z1 - .04 : z0 + .1
     for (let z = z1 - .1 + rnd() * -.4, first = true; z > end;) {
       if (first) { z = z1 - .1; first = false }
       const l = Math.min(z - end, 1.5 + rnd() * 1.9)
@@ -293,7 +294,8 @@ export function buildHomeArchitecture(S = createSurfaces({ size: 16 })) {
       if (z - end < .4) { if (z > end) rooms.push(piece(board(pw, z - end, .0028), 0xd3a368, { x, y: floorY + .004, z: (z + end) / 2 }, 'wood', { rough: .4 })); break }
     }
   }
-  rooms.push(piece(slab(bathroom.x1 - bathroom.x0, .03, bathroom.z1 - bathroom.z0), 0x707a83, { x: (bathroom.x0 + bathroom.x1) / 2, y: floorY - .018, z: (bathroom.z0 + bathroom.z1) / 2 }, 'slate'))
+  // (the slate ends under the walls)
+  rooms.push(piece(slab(bathroom.x1 - .04 - bathroom.x0, .03, bathroom.z1 - .04 - bathroom.z0), 0x707a83, { x: (bathroom.x0 + bathroom.x1 - .04) / 2, y: floorY - .018, z: (bathroom.z0 + bathroom.z1 - .04) / 2 }, 'slate'))
   rooms.push(piece(slab(sauna.x1 - sauna.x0, .03, sauna.z1 - sauna.z0), 0x555c62, { x: (sauna.x0 + sauna.x1) / 2, y: floorY - .022, z: (sauna.z0 + sauna.z1) / 2 }, 'slate'))
   for (let x = sauna.x0 + .3; x < sauna.x1 - .2; x += .092) rooms.push(piece(bevel(.068, .026, sauna.z1 - sauna.z0 - .3, .006), ASPEN, { x, y: floorY + .02, z: (sauna.z0 + sauna.z1) / 2 }, 'wood', { rough: .7 }))
   for (const z of [-5.2, -4.6, -4.0]) rooms.push(piece(slab(sauna.x1 - sauna.x0 - .5, .014, .05), 0xb08a5a, { x: (sauna.x0 + sauna.x1) / 2 + .02, y: floorY + .007, z }, 'wood'))
@@ -378,15 +380,17 @@ export function buildHomeArchitecture(S = createSurfaces({ size: 16 })) {
   }
   partition(sauna.z0, sauna.z1, floorY, bh)
   partition(sauna.z1, -2.75, floorY, bh)
-  partition(-1.75, bathroom.z1, floorY, bh)
-  partition(-2.75, -1.75, floorY + 2.1, bh - 2.1)
-  rooms.push(piece(slab(bathroom.x1 - bathroom.x0, bh, .1), WALL, { x: cx, y: floorY, z: bathroom.z1 - .06 }, 'plaster'))
+  // (no two faces in one plane, or they flicker: this wall ends at the inside of the one across it, which ends flush with
+  // its outside, and the wall over the door ends inside the frame's top piece, which is a little bigger than the posts)
+  partition(-1.75, bathroom.z1 - .11, floorY, bh)
+  partition(-2.75, -1.75, floorY + 2.13, bh - 2.13)
+  rooms.push(piece(slab(bx + .05 - bathroom.x0, bh, .1), WALL, { x: (bx + .05 + bathroom.x0) / 2, y: floorY, z: bathroom.z1 - .06 }, 'plaster'))
   rooms.push(piece(slab(bathroom.x1 - bathroom.x0 - .12, bh, .012), 0xe9ecea, { x: cx, y: floorY, z: bathroom.z1 - .117 }, 'tile'))
   rooms.push(piece(slab(.012, kneeY, bathroom.z1 - bathroom.z0), 0xe9ecea, { x: -x1 + .216, y: floorY, z: (bathroom.z0 + bathroom.z1) / 2 }, 'tile'))
   rooms.push(piece(bevel(.022, .13, sauna.z1 - sauna.z0 + 1), WHITE, { x: bathroom.x1 - .008, y: floorY, z: -4.2 }, 'plain', { rough: .45, relief: .5 }))
   rooms.push(piece(bevel(3.2, .13, .022), WHITE, { x: cx, y: floorY, z: bathroom.z1 + .002 }, 'plain', { rough: .45, relief: .5 }))
   for (const z of [-2.77, -1.73]) rooms.push(piece(bevel(.17, 2.14, .06, .01), BEAM, { x: bx, y: floorY, z }, 'wood'))
-  rooms.push(piece(bevel(.17, .07, 1.1, .01), BEAM, { x: bx, y: floorY + 2.1, z: -2.25 }, 'wood'), piece(bevel(.15, .02, .98), BEAM, { x: bx, y: floorY + .003, z: -2.25 }, 'wood'))
+  rooms.push(piece(bevel(.18, .08, 1.12, .01), BEAM, { x: bx, y: floorY + 2.1, z: -2.25 }, 'wood'), piece(bevel(.15, .02, .98), BEAM, { x: bx, y: floorY + .003, z: -2.25 }, 'wood'))
   for (let z = sauna.z0; z < bathroom.z1; z += .138) rooms.push(piece(bevel(bathroom.x1 - bathroom.x0 + .08, .09, .136, .004), z < sauna.z1 ? ASPEN : SPRUCE, { x: cx, y: floorY + bh, z: z + .069 }, 'wood', { rough: .65 }))
   rooms.push(piece(bevel(.05, .12, bathroom.z1 - sauna.z0 + .05), BEAM, { x: bathroom.x1 + .01, y: floorY + bh - .015, z: (sauna.z0 + bathroom.z1) / 2 }, 'wood'))
   rooms.push(piece(bevel(3.3, .12, .05), BEAM, { x: cx, y: floorY + bh - .015, z: bathroom.z1 + .012 }, 'wood'))
