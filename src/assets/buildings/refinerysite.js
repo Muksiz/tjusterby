@@ -15,10 +15,10 @@ import { pavingSurface, pavingFringe } from '../../world/refinerypaving.js'
 import { pipeMaze } from '../../world/pipemaze.js'
 import { RED, PIPE, PIPE2, ALU, WHITE, STEEL, CONC, SOOT, COLUMNS, pipeParts, frameParts, columnParts, processParts } from './refinery.js'
 import { TANKER_PAINT } from '../vehicles/tanker.js'
-import { FENCE_H, ARM, GATE, GUARD, BAYS, BAY_X, CANOPY, PARKING, CDU_K, FLOOR_H, CONTROL_FLOORS, SPHERE_LEG } from '../../world/refineryplan.js'
+import { FENCE_H, ARM, GATE, LEAF, GUARD, BAYS, BAY_X, CANOPY, PARKING, CDU_K, FLOOR_H, CONTROL_FLOORS, SPHERE_LEG, NASTE_BLUE, NASTE_CSS } from '../../world/refineryplan.js'
 
-// the Näste green and the site's concrete and paint
-export const NASTE = 0x1f7a46
+// Näste's blue and the site's concrete and paint
+export const NASTE = NASTE_BLUE
 const CONCRETE = 0x8f8c84, YELLOW = 0xe3b52a, DARK = 0x2f3335, GLASS_FRAME = 0x3b4248
 
 // a seeded random source (the units' look, each its own)
@@ -110,8 +110,9 @@ export const fenceFabricMat = () => standardMat({ color: 0x7f878b, transparent: 
 
 // ---------- the main gate ----------
 // at GATE (world), ground y: the island with the guard house, a canopy over both lanes with Näste's name on it, the two
-// lifting barriers (arms: their pivots, turned with rotation.z to lift: 0 down, π/2 up), the sliding gates open beside
-// the fence. Returns { group, arms: [{ pivot, x, z }] }
+// lifting barriers (arms: their pivots, turned with rotation.z to lift: 0 down, π/2 up), the sliding gates across the
+// fence's gap (leaves: each shut at position.z 0, open at its slide). Returns { group, arms: [{ pivot, x, z }], leaves:
+// [{ obj, x, side, slide }] } (side: 1 the way in's half of the gap, -1 the way out's)
 export function gateModel(y) {
   const g = new THREE.Group(), p = [], win = [], lamp = []
   const { x: gx, z: gz, lane } = GATE, ix0 = gx + 1.5, ix1 = gx + 16
@@ -132,7 +133,7 @@ export function gateModel(y) {
   p.push(part(box(cw, .9, cd), 0xf0f0ec, { x: cx, z: gz, y: y + ch }), part(box(cw + .05, .5, cd + .05), NASTE, { x: cx, z: gz, y: y + ch + .25 }))
   for (const sz of [-1, 1]) for (let k = 0; k < 3; k++) lamp.push(part(box(1.4, .08, .4), 0xffffff, { x: cx - 4 + k * 4, z: gz + sz * lane, y: y + ch - .08 }))
   for (const sx of [-1, 1]) {
-    const s = signMesh('NÄSTE', cd * .7, .8, { w: 256, h: 30, bg: '#1f7a46', fg: '#fff', font: '800 26px Rubik, sans-serif' })
+    const s = signMesh('NÄSTE', cd * .7, .8, { w: 256, h: 30, bg: NASTE_CSS, fg: '#fff', font: '800 26px Rubik, sans-serif' })
     s.position.set(cx + sx * (cw / 2 + .04), y + ch + .45, gz); s.rotation.y = sx * Math.PI / 2
     g.add(s)
   }
@@ -153,16 +154,22 @@ export function gateModel(y) {
     g.add(pivot)
     arms.push({ pivot, x: bx, z: gz + sz * lane })
   }
-  // the sliding gates, open: a leaf each side along the fence, outside it, on its rail
-  for (const [z0, z1] of [[GATE.z0 - 9, GATE.z0 - .3], [GATE.z1 + .3, GATE.z1 + 9]]) {
-    const zm = (z0 + z1) / 2, L = z1 - z0
-    p.push(part(box(.12, 2.2, L), 0x8a9094, { x: gx - .5, z: zm, y: y + .15 }), part(box(.2, .15, L + 1), DARK, { x: gx - .5, z: zm, y }))
-    for (let k = 0; k <= 6; k++) p.push(part(box(.16, 2.2, .1), 0x8a9094, { x: gx - .5, z: z0 + L * k / 6, y: y + .15 }))
+  // the sliding gates: a leaf across each half of the gap, meeting in the middle, on a rail outside the fence that goes on
+  // beside it for them to slide out along
+  const leaves = [], L = (GATE.z1 - GATE.z0) / 2, lx = gx - LEAF.out
+  p.push(part(box(.2, .05, 4 * L + 1), DARK, { x: lx, z: gz, y: y + .1 }))
+  for (const side of [-1, 1]) {
+    const bars = [part(box(.06, LEAF.h - .3, L - .1), 0x7c8387, { x: lx, z: gz + side * L / 2, y: y + .3 })]
+    for (const h of [.2, LEAF.h / 2, LEAF.h]) bars.push(part(box(.16, .14, L), 0x9aa0a4, { x: lx, z: gz + side * L / 2, y: y + h }))
+    for (let k = 0; k <= 7; k++) bars.push(part(box(.14, LEAF.h - .1, .1), 0x9aa0a4, { x: lx, z: gz + side * (.05 + (L - .1) * k / 7), y: y + .2 }))
+    const obj = mesh(merge(bars), MAT.vcShiny)
+    g.add(obj)
+    leaves.push({ obj, x: lx, side, slide: side * (L + .3) })
   }
   // the gate's posts, tall, either side of the gap
   for (const z of [GATE.z0, GATE.z1]) p.push(part(box(.4, 3.2, .4), 0x6e7478, { x: gx, z, y }))
   g.add(mesh(merge(p), MAT.vcShiny), mesh(merge(win), MAT.glass, { shadow: false }), mesh(merge(lamp), MAT.lamp, { shadow: false }))
-  return { group: g, arms }
+  return { group: g, arms, leaves }
 }
 
 // ---------- Näste's truck loading terminal ----------
@@ -212,7 +219,7 @@ export function terminalModel(y) {
   p.push(part(box(cx1 - cx0, .7, cz1 - cz0), 0xf0f0ec, { x: cx, z: cz, y: y + H }), part(box(cx1 - cx0 + .05, .55, cz1 - cz0 + .05), NASTE, { x: cx, z: cz, y: y + H + .1 }))
   for (const z of BAYS) for (const x of [cx - 6, cx + 6]) lamp.push(part(box(2, .08, .5), 0xffffff, { x, z, y: y + H - .08 }))
   for (const s of [-1, 1]) {
-    const sg = signMesh('NÄSTE  ·  LASTNING', (cz1 - cz0) * .7, .55, { w: 512, h: 26, bg: '#1f7a46', fg: '#fff', font: '800 22px Rubik, sans-serif' })
+    const sg = signMesh('NÄSTE  ·  LASTNING', (cz1 - cz0) * .7, .55, { w: 512, h: 26, bg: NASTE_CSS, fg: '#fff', font: '800 22px Rubik, sans-serif' })
     sg.position.set(cx + s * ((cx1 - cx0) / 2 + .04), y + H + .38, cz); sg.rotation.y = s * Math.PI / 2
     g.add(sg)
   }
@@ -660,8 +667,8 @@ export function lightPools(list, y) {
 
 // ---------- the staff car park's own lot is world/sites.js's (NESTE_LOT) ----------
 
-// the names on the buildings: one sign each, its text in Näste's colours (the control house's blue)
+// the names on the buildings: one sign each, its text in Näste's colours (the fire station's red)
 export function nameSign(text, w, kind) {
-  const bg = kind === 'control' ? '#1f4b7a' : kind === 'fire' ? '#c8261c' : '#1f7a46'
+  const bg = kind === 'fire' ? '#c8261c' : NASTE_CSS
   return signMesh(text, w, .55, { w: 512, h: 56, bg, fg: '#fff', font: '700 34px Rubik, sans-serif' })
 }
