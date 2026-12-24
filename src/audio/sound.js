@@ -152,6 +152,14 @@ const FX = {
     noise({ type: 'bandpass', f: 1400 + 800 * s, q: 1.3, to: 320, d: .12 + .26 * s, vol: .12 + .34 * s, t })
     if (s > .45) noise({ f: 4200, q: 2.5, d: .14, vol: .1 * s, t: t + .03 })
   },
+  // the player's car into the water: the smack, the wash over the bonnet, the engine coughing out and air bubbling up
+  carSplash(k = .5) {
+    const t = now(), s = Math.max(.25, Math.min(1, k))
+    tone(120, { to: 34, d: .4, vol: .2 + .35 * s, t })
+    noise({ type: 'lowpass', f: 2400, to: 300, a: .01, d: .8 + .8 * s, vol: .2 + .3 * s, t }); noise({ f: 3400, q: .6, a: .06, d: 1.6, vol: .1 * s, t: t + .1 })
+    for (let i = 0; i < 4; i++) tone(74 - i * 9, { type: 'sawtooth', to: 40, d: .13, vol: .09 - i * .018, t: t + .25 + i * .2 + i * i * .04 })
+    for (let i = 0; i < 26; i++) { const f = rand(170, 420); tone(f, { to: f * 1.7, d: .09, vol: .045 * (1 - i / 32), t: t + 1.1 + i * .2 + Math.random() * .15 }) }
+  },
   // fatal player car crash: heavy crunch, shattering glass, and GTA-style slow-mo bass drop
   carCrash() {
     const t = now(), l = lowpass(420)

@@ -49,9 +49,8 @@ test('switching view keeps the same driven car and restores its exterior on exit
   fp.toggleCar()
   fp.frame(.016)
   const model = scene.children[0], car = fp.driven
-  const children = model.children.length
-  fp.toggleView()
-  fp.frame(.016)
+  const children = model.children.length - 1
+  // (one gets in to the driver's own view)
   expect(fp.cockpit).toBe(true)
   expect(model.userData.exterior.visible).toBe(false)
   expect(model.userData.flare.every(f => f.parent === model.userData.exterior)).toBe(true)
@@ -97,6 +96,7 @@ test('switching view keeps the same driven car and restores its exterior on exit
   expect(model.userData.exterior.visible).toBe(true)
   fp.toggleCar()
   expect(fp.driven === car).toBe(true)
+  expect(fp.cockpit).toBe(true)
   expect(fp.engineDistance).toBe(0)
   fp.leave(true)
   expect(fp.audibleCar).toBeNull()

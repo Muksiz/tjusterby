@@ -15,7 +15,7 @@
 <main id="view"></main>
 
 <div class="hud">
-  <div id="goal" class="goal" hidden><span>Uppdrag</span><b id="goalt"></b><em id="way" hidden><svg id="wayi" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2l6 15-6-3.4L4 17z" fill="currentColor"/></svg><i id="wayt"></i></em></div>
+  <div id="goal" class="goal" hidden><b id="goalt"></b><em id="way" hidden><svg id="wayi" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2l6 15-6-3.4L4 17z" fill="currentColor"/></svg><i id="wayt"></i></em></div>
   <button id="away" class="away" type="button" hidden>Åk hem</button>
   <button id="shoot" class="away shoot" type="button" hidden><kbd>P</kbd>Ta en bild</button>
   <button id="bookb" class="away shoot bookb" type="button" hidden><kbd>N</kbd>Anteckningar</button>
@@ -44,13 +44,10 @@
       <button type="button" role="tab" data-tab="map" aria-selected="false">Karta</button>
       <button type="button" role="tab" data-tab="bladet" aria-selected="false">Borgåbladet</button>
     </nav>
-    <button type="button" id="pcoff" class="off">Stäng</button>
   </header>
   <div id="post" class="post" role="tabpanel"><ul id="mails" class="list"></ul><article id="letter"></article></div>
   <div id="map" class="map" role="tabpanel" hidden>
     <div id="mapbox" class="mapbox"></div>
-    <div class="mapkeys"><button type="button" data-zoom="1.6" aria-label="Zooma in">+</button><button type="button" data-zoom=".625" aria-label="Zooma ut">−</button><button type="button" id="maphome">Hem</button></div>
-    <p class="legend"><i></i>Inte utforskat än</p>
     <aside id="mapcard" class="mapcard" hidden></aside>
   </div>
   <div id="bladet" class="post" role="tabpanel" hidden><ul id="issues" class="list"></ul><article id="issue" class="bladet"></article></div>
@@ -160,6 +157,14 @@
   <div tabindex="-1" autofocus>
     <h2 id="leavet">Lämna huset?</h2>
     <p><button type="button" value="yes">Ja</button><button type="button" value="no">Nej</button></p>
+  </div>
+</dialog>
+
+<dialog id="carbox" class="askbox carbox placehud" data-theme="ute" aria-labelledby="carboxt">
+  <div tabindex="-1" autofocus>
+    <h2 id="carboxt"></h2>
+    <div id="carboxl" class="carkeys"></div>
+    <footer><p>Blir du av med bilen? Tryck på den röda knappen i garaget.</p><button type="button">Kör</button></footer>
   </div>
 </dialog>
 
