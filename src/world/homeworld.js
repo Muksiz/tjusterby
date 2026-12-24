@@ -36,11 +36,11 @@ const REST = 7
 const FAR = 3600
 // what the HUD says (main.js placeUI): seated, and on foot
 const SEATED = {
-  swing: { prompt: 'Kliv av gungan', hint: '<b>Trädgårdsgunga</b> · W/S eller Mellanslag: ta fart · Musen: se dig omkring · E: kliv av · Esc: släpp musen, Esc igen: kliv av' },
+  swing: { prompt: 'Kliv av gungan', hint: '<b>Trädgårdsgunga</b> · W/S eller Mellanslag: ta fart · Musen: se dig omkring · E: kliv av' },
   hammock: { prompt: 'Res dig ur hängmattan' },
-  beanbag: { prompt: 'Res dig ur sittsäcken', hint: '<b>Sittsäck</b> · Musen: se ut över stugan · E: res dig · Esc: släpp musen, Esc igen: res dig' },
+  beanbag: { prompt: 'Res dig ur sittsäcken', hint: '<b>Sittsäck</b> · Musen: se ut över stugan · E: res dig' },
   bed: { prompt: 'Stig upp', hint: '<b>Sängen</b> · E: stig upp' },
-  jacuzzi: { prompt: 'Kliv ur jacuzzin', hint: '<b>Jacuzzi</b> · Musen: se dig omkring · E: kliv ur · Esc: släpp musen, Esc igen: kliv ur' },
+  jacuzzi: { prompt: 'Kliv ur jacuzzin', hint: '<b>Jacuzzi</b> · Musen: se dig omkring · E: kliv ur' },
 }
 const EXIT = '← Gå ut till Tjusterby'
 
@@ -546,8 +546,6 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
     interact,
     standUp,
     get sitting() { return sitting },
-    // Esc doesn't get one up out of the hammock (E does): it pauses, where there is a pause menu
-    get resting() { return sitting === 'hammock' },
     setArt: art => interior.setArt(art),
     // the computer's screen drawn again
     refreshScreen: () => desk?.refresh(),

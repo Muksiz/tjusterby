@@ -68,19 +68,20 @@ export const HOME_WALKER = { eye: 1.62, r: 0.26, speed: 3.4, run: 5.8 }
 
 // Interactive hotspots inside the house & backyard. aim: only when looked at (doors, blinds and the like, which stand
 // close to other things); loft: up there; label: what E does, or [when it is shut, when it is open]
+const OPEN_SHUT = ['Öppna', 'Stäng']
 export const HOME_INTERACTABLES = [
   { id: 'swing', x: HOME_LAYOUT.swing.x, z: HOME_LAYOUT.swing.z, r: 2.4, label: 'Gunga i trädgårdsgungan' },
-  { id: 'hammock', x: HOME_LAYOUT.hammock.x, z: HOME_LAYOUT.hammock.z, r: 1.85, label: 'Vila i hängmattan' },
+  { id: 'hammock', x: HOME_LAYOUT.hammock.x, z: HOME_LAYOUT.hammock.z, r: 1.85, label: 'Hängmatta' },
   { id: 'sauna', x: HOME_LAYOUT.sauna.kiuas.x + 0.55, z: HOME_LAYOUT.sauna.kiuas.z - 0.1, r: 1.75, label: 'Kasta bad på bastuaggregatet' },
   { id: 'exit', x: -1.5, z: HOME_LAYOUT.fence.z1 + 0.35, r: 2.1, label: 'Gå ut till Tjusterby' },
-  { id: 'frontdoor', x: -1.5, z: HOME_LAYOUT.doors.front.z, r: 2.3, aim: true, label: ['Öppna ytterdörren', 'Stäng ytterdörren'] },
-  { id: 'saunadoor', x: -1.97, z: HOME_LAYOUT.doors.sauna.z, r: 1.5, aim: true, label: ['Öppna bastudörren', 'Stäng bastudörren'] },
-  { id: 'blinds', x: 1.85, z: 5.6, r: 1.8, aim: true, label: ['Dra upp persiennen', 'Fäll ner persiennen'] },
-  { id: 'catalog', x: HOME_LAYOUT.catalog.x, z: HOME_LAYOUT.catalog.z, r: 1.45, aim: true, label: 'Bläddra i konstkatalogen' },
+  { id: 'frontdoor', x: -1.5, z: HOME_LAYOUT.doors.front.z, r: 2.3, aim: true, label: OPEN_SHUT },
+  { id: 'saunadoor', x: -1.97, z: HOME_LAYOUT.doors.sauna.z, r: 1.5, aim: true, label: OPEN_SHUT },
+  { id: 'blinds', x: 1.85, z: 5.6, r: 1.8, aim: true, label: OPEN_SHUT },
+  { id: 'catalog', x: HOME_LAYOUT.catalog.x, z: HOME_LAYOUT.catalog.z, r: 1.45, aim: true, label: 'Bläddra' },
   { id: 'jacuzzi', x: HOME_LAYOUT.spa.tub.x, z: HOME_LAYOUT.spa.tub.z, r: 2.4, label: 'Kliv i jacuzzin' },
   { id: 'bag', x: HOME_LAYOUT.bag.x, z: HOME_LAYOUT.bag.z, r: 1.5, label: 'Ta badväskan' },
   { id: 'computer', x: HOME_LAYOUT.desk.x, z: HOME_LAYOUT.desk.z, r: 1.7, aim: true, label: 'Sätt dig vid datorn' },
-  { id: 'wardrobe', x: HOME_LAYOUT.wardrobe.x - .3, z: HOME_LAYOUT.wardrobe.z, r: 1.7, aim: true, label: ['Öppna garderoben', 'Stäng garderoben'] },
+  { id: 'wardrobe', x: HOME_LAYOUT.wardrobe.x - .3, z: HOME_LAYOUT.wardrobe.z, r: 1.7, aim: true, label: OPEN_SHUT },
   ...HOME_LAYOUT.beanbags.map(b => ({ id: 'beanbag', x: b.x, z: b.z, r: 1.15, loft: true, bag: b, label: 'Sjunk ner i sittsäcken' })),
 ]
 

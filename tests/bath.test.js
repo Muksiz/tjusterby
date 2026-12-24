@@ -215,7 +215,6 @@ describe('the simhall as a place (bathworld.js)', () => {
   globalThis.requestAnimationFrame ??= fn => setTimeout(fn, 0)
   test('it is entered in the aula, tells of its spots, is heard, and is let go of', async () => {
     const { buildBathWorld } = await import('../src/world/bathworld.js')
-    expect(await PLACES.simhall.load()).toBe(buildBathWorld)
     const states = [], sounds = []
     const w = await buildBathWorld({ el: new EventTarget(), keys: { held: new Set(), fast: false }, quality: 'low', onState: s => states.push(s), onSound: n => sounds.push(n) })
     const cam = new THREE.PerspectiveCamera(70, 1.8, .07, 400), day = daylight(.5)

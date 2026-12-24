@@ -82,7 +82,7 @@ describe('the pages', () => {
     expect(read('src/story/intro.js')).toContain(`'${film.ship.replace('public/', '')}'`)
     for (const f of ['story.html', 'intro.html']) expect(read(f)).not.toMatch(/Hoppa över|för ljud/)
   })
-  test('the start page leads to it whatever it is asked, but not the map in its frame, nor the tools'', () => {
+  test('the start page leads to it whatever it is asked, but not the map in its frame, nor to the tools', () => {
     const js = read('index.html').match(/<script>(if \(self === top[^<]*)<\/script>/)[1]
     const goes = (search, framed = false) => { let to = null; const w = {}; new Function('self', 'top', 'location', js)(w, framed ? {} : w, { search, hash: '', replace: u => { to = u } }); return to }
     // (there is one game: the old addresses of Tycoon by itself lead to it too)

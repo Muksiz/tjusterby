@@ -276,14 +276,12 @@ describe('the house as a place (homeworld.js)', () => {
     expect(place.scene.children).toHaveLength(0)
   })
 
-  test('in the hammock: no keys told, the way out of it after 7 seconds, and Esc leaves one lying there', async () => {
+  test('in the hammock: no keys told, the way out of it after 7 seconds', async () => {
     const { place, states } = await build()
     const camera = new THREE.PerspectiveCamera(), lie = secs => { for (let t = 0; t < secs; t += .05) place.update(t, .05, camera, { sun: [0, .84, .54] }) }
     for (let visit = 0; visit < 2; visit++) {
       place.look(HOME_LAYOUT.hammock.x, HOME_LAYOUT.hammock.z)
-      expect(place.resting).toBe(false)
       expect(place.interact()).toBe(true)
-      expect(place.resting).toBe(true)
       lie(6.8)
       expect(states.at(-1)).toMatchObject({ sitting: 'hammock', prompt: null, hint: null })
       lie(.4)
@@ -292,6 +290,25 @@ describe('the house as a place (homeworld.js)', () => {
       expect(place.sitting).toBe(null)
       lie(.1)
     }
+    place.dispose()
+  })
+
+  test('what opens and shuts says which of the two E does now, and no more', async () => {
+    const { place, states } = await build(), { doors, hammock } = HOME_LAYOUT
+    // (each looked at from a step inside)
+    for (const [id, x, z, yaw, first] of [['frontdoor', -1.5, doors.front.z - 1, Math.PI, null], ['blinds', 1.85, 4.6, Math.PI, 'Stäng']]) {
+      place.look(x, z, yaw)
+      place.update(1, .05, new THREE.PerspectiveCamera(), { sun: [0, .84, .54] })
+      expect(states.at(-1).promptId).toBe(id)
+      const was = states.at(-1).prompt
+      if (first) expect(was).toBe(first)
+      expect(['Öppna', 'Stäng']).toContain(was)
+      place.interact()
+      expect(states.at(-1).prompt).toBe(was === 'Stäng' ? 'Öppna' : 'Stäng')
+    }
+    place.look(hammock.x, hammock.z)
+    place.update(1, .05, new THREE.PerspectiveCamera(), { sun: [0, .84, .54] })
+    expect(states.at(-1).prompt).toBe('Hängmatta')
     place.dispose()
   })
 

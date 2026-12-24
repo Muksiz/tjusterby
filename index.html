@@ -256,15 +256,15 @@
       </div>
     </section>
     <button class="travel" id="travel" type="button" hidden>← Tåget tillbaka till Borgå</button>
-    <button class="placeprompt" id="placeprompt" type="button" hidden><kbd>E</kbd><span id="placepromptt">Gå in i huset</span></button>
-    <div class="fpbar" id="fpbar" hidden>
+    <button class="placeprompt placehud" data-theme="ute" id="placeprompt" type="button" hidden><kbd>E</kbd><span id="placepromptt">Gå in i huset</span></button>
+    <div class="fpbar placehud" data-theme="ute" id="fpbar" hidden>
       <div class="fpselect" id="fpselect" role="radiogroup" aria-label="Välj bil">
         <button class="fpopt" type="button" data-car="m5" aria-pressed="true"><i class="fpd m5" aria-hidden="true"></i>BMW M5</button>
         <button class="fpopt" type="button" data-car="supra" aria-pressed="false"><i class="fpd supra" aria-hidden="true"></i>GR Supra</button>
       </div>
       <button class="fpcar" id="fpcar" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11l1.6-4.2A2 2 0 0 1 8.5 5.5h7a2 2 0 0 1 1.9 1.3L19 11m-14 0h14a1.5 1.5 0 0 1 1.5 1.5V16a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1v-3.5A1.5 1.5 0 0 1 5 11zm2 6v1.5m10-1.5v1.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="7.5" cy="14" r="1" fill="currentColor"/><circle cx="16.5" cy="14" r="1" fill="currentColor"/></svg><span id="fpcart">Kör bil</span><kbd>F</kbd></button>
     </div>
-    <p class="fphint" id="fphint" role="status" hidden></p>
+    <p class="fphint placehud" data-theme="ute" id="fphint" role="status" hidden></p>
     <div class="crashveil" id="crashveil" aria-live="polite" hidden>
       <div class="crashbox">
         <div class="crashtitle">KROCKAD</div>

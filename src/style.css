@@ -306,10 +306,8 @@ body:not(.dbgmode) .dbgonly,body.dbgmode #shopsec,body.dbgmode #projsec{display:
 #followt[hidden],#fstop[hidden]{display:none}
 .hint{position:absolute;top:14px;left:calc(var(--inset) + 14px);font-size:13px;color:var(--gtext);background:var(--box);border-radius:2px;padding:4px 9px;pointer-events:none;max-width:calc(100% - var(--inset) - 90px)}
 .hint{transition:opacity .6s}
-/* the boxes that hint at keys, in the shape of the story's pause menu (story/story.css): small, flat and square. The theme's
-   colours; out on the story's map (body.ute) those of its pause menu there (Everforest) */
-body{--hb:var(--box);--hb-hi:var(--box-hi);--hb-edge:var(--edge);--hb-text:var(--strong);--hb-soft:var(--gtext);--hb-key:var(--acc);--hb-ink:var(--acc-ink)}
-body.ute{--hb:#0e1210ed;--hb-hi:#2c2f29;--hb-edge:rgb(211 198 170 / .2);--hb-text:#f9f5e6;--hb-soft:#d6d1c5;--hb-key:#a7c080;--hb-ink:#171411}
+/* the boxes that hint at keys, as the pause menu: small, flat and square, in the colours of the place (placethemes.css) */
+.placehud{--hb:var(--panel);--hb-hi:color-mix(in srgb,var(--wash) 15%,var(--base));--hb-edge:color-mix(in srgb,var(--wash) 20%,transparent);--hb-text:var(--text);--hb-soft:var(--soft);--hb-key:var(--quality);--hb-ink:var(--on)}
 /* first person (world/firstperson.js): the car button on the right, the keys along the bottom; the map's hint and
    follow chip make way */
 .fpbar{position:absolute;right:12px;bottom:calc(48px + env(safe-area-inset-bottom));z-index:2;display:flex;align-items:center;gap:8px}
