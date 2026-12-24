@@ -1,10 +1,12 @@
 // Where the player is, shown on the map seen from above (src/world/youmark.js) and on the simple map (src/story/places.js):
 // always in sight, clear of the panel, and at the right place; and the way out from home by car (src/story/drive.js)
+import './canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
 import { markAt } from '../src/world/youmark.js'
 import { freeRect } from '../src/world/view.js'
 import { PLACES } from '../src/story/places.js'
-import { START, homeAt } from '../src/story/drive.js'
+import { HOME_SLOTS } from '../src/story/cars.js'
+import { homeAt } from '../src/story/drive.js'
 import { MISSIONS } from '../src/story/state.js'
 import { RECT } from '../src/story/regions.js'
 import { homeEntryAt, playerHomeSolids } from '../src/world/playerhome.js'
@@ -39,10 +41,68 @@ test('the simple map knows where the house and the levels are', () => {
   for (const { at } of Object.values(PLACES)) if (at) { expect(at[0]).toBeGreaterThan(RECT.x0); expect(at[0]).toBeLessThan(RECT.x1); expect(at[1]).toBeGreaterThan(RECT.z0); expect(at[1]).toBeLessThan(RECT.z1) }
 })
 
-test('driving off from home one starts by the garage, clear of its walls and not at the front door', () => {
-  const { x, z, drive } = START.bil, solids = solidGrid(playerHomeSolids())
-  expect(drive).toBe(true); expect(START.hem.drive).toBeUndefined()
-  expect(Math.hypot(x - homeAt[0][0], z - homeAt[0][1])).toBeLessThan(15)
-  expect(homeEntryAt(x, z).enter).toBe(false)
-  expect(solids.count).toBeGreaterThan(5)
+test('at home the cars stand by the garage, clear of its walls and of the front door', () => {
+  const solids = solidGrid(playerHomeSolids())
+  for (const { x, z, h } of Object.values(HOME_SLOTS)) {
+    expect(Math.hypot(x - homeAt[0][0], z - homeAt[0][1])).toBeLessThan(15)
+    expect(homeEntryAt(x, z).enter).toBe(false)
+    for (const k of [-1.6, 0, 1.6]) expect(solids.hit(x + Math.cos(h) * k, z - Math.sin(h) * k, .8)).toBeFalsy()
+  }
+})
+
+describe('out on the map (src/story/outside.js)', () => {
+  // the guest over a map that only notes what is asked of it
+  async function out(at, params = {}) {
+    const { goOutside } = await import('../src/story/outside.js')
+    const said = [], asked = [], world = {
+      host(make) { this.guest = make({ scene: { add() {} }, emit: { add: () => ({}) }, ground: () => 0, board: () => 'main', renew() {} }) },
+      enterWalk: (...a) => { asked.push(['walk', ...a]); return true }, driveCar: (...a) => { asked.push(['car', ...a]); return world.can },
+      can: true, setCars(c) { world.stand = c }, cars: () => world.stand, walking: null,
+    }
+    const parentWas = globalThis.parent, windowWas = globalThis.window, locationWas = globalThis.location
+    globalThis.window = {}; globalThis.parent = { postMessage: m => said.push(m) }; globalThis.location = { origin: '' }
+    const o = goOutside(world, new URLSearchParams({ at, tod: '.34', ...params })), done = () => { globalThis.parent = parentWas; globalThis.window = windowWas; globalThis.location = locationWas }
+    // (first person, as firstperson.js tells of it)
+    const step = (mode, x = 0, z = 0) => world.guest.update(.25, { mode, carKind: 'supra', body: mode === 'walk' || mode === 'drive' || mode === 'crash' ? { x, y: 0, z, h: 1, driving: mode === 'drive' } : null, state: () => ({ mode, me: { x, z, yaw: 2 }, car: { h: 1 } }) })
+    return { o, said, asked, step, done, world }
+  }
+  test('out through the front door the player is still at home, and the marker leads back in', async () => {
+    const t = await out('hem')
+    try {
+      t.step(null)
+      expect(t.o.you()).toEqual({ x: homeAt[0][0], z: homeAt[0][1], board: 'main' })
+      expect(t.asked).toEqual([])
+      t.o.back(); expect(t.said.some(m => m.go === 'home')).toBe(true)
+    } finally { t.done() }
+  })
+  const CARS = { drive: 'supra', cars: JSON.stringify(HOME_SLOTS) }
+  test('off by car, the marker is where the car stands, and pressed one sits in it again', async () => {
+    const t = await out('hem', CARS)
+    try {
+      expect(t.asked).toEqual([['car', 'supra', true]]); expect(t.world.stand).toEqual(HOME_SLOTS)
+      t.step('drive', 700, 900); t.step('leave'); t.step(null); t.asked.length = 0
+      t.world.stand = { m5: null, supra: { x: 703, z: 900, h: 1, board: 'main' } }
+      expect(t.o.you()).toEqual({ x: 703, z: 900, board: 'main' })
+      t.o.back(); expect(t.asked).toEqual([['car', 'supra']])
+      t.step('walk', 710, 905); t.step(null); t.asked.length = 0
+      t.o.back(); expect(t.asked).toEqual([['walk', 710, 905, 2]])
+      expect(t.said.some(m => m.go)).toBe(false)
+    } finally { t.done() }
+  })
+  test('a wrecked car does not end the outing, nor take the player from its wheel', async () => {
+    const t = await out('hem', CARS)
+    try {
+      t.step('drive', 700, 900); t.step('crash', 700, 900); t.step('drive', 705, 903)
+      expect(t.said.some(m => m.go)).toBe(false)
+      t.step('crash', 700, 900); t.step('leave'); t.asked.length = 0
+      t.o.back(); expect(t.asked).toEqual([['car', 'supra']])
+    } finally { t.done() }
+  })
+  test('going in tells where the cars were left, and so does going home when there is no way back down', async () => {
+    const t = await out('hem', CARS)
+    try {
+      t.step('drive', 700, 900); t.world.can = false
+      t.o.back(); expect(t.said.filter(m => m.go)).toEqual([expect.objectContaining({ go: 'home', cars: HOME_SLOTS })])
+    } finally { t.done() }
+  })
 })

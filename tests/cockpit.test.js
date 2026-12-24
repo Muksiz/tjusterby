@@ -44,6 +44,7 @@ test('switching view keeps the same driven car and restores its exterior on exit
   } finally {
     document.addEventListener = old
   }
+  fp.setCars({ m5: { x: 2, z: 0, h: Math.PI / 2 }, supra: null })
   fp.enter(0, 0)
   fp.toggleCar()
   fp.frame(.016)
@@ -167,6 +168,7 @@ test('E no longer slow-accelerates in firstperson and both cockpits show manual 
   } finally {
     document.addEventListener = old
   }
+  fp.setCars({ m5: { x: 2, z: 0, h: Math.PI / 2 }, supra: null })
   fp.enter(0, 0)
   fp.toggleCar()
   // Holding turnR (KeyE) must not slow-accelerate the car

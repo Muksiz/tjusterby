@@ -3200,7 +3200,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
   const carsOn = () => cars.filter(c => c.P && c.wait <= 0 && !c.stuck && shown(c))
   // solid vehicle queries for first-person walking and driving (reused pool: zero GC per frame)
   const playerRef = { player: true }
-  let playerCar = null
+  let playerCars = []
   const nvPool = []
   function nearVehicles(x, z, y, r, out) {
     let n = 0
@@ -3252,7 +3252,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
     c.hitYawV = Math.max(-4.5, Math.min(4.5, (c.hitYawV || 0) + (side || 1) * force * 2.2))
   }
   return {
-    retraffic, nearVehicles, hitVehicle, setPlayerCar(c) { playerCar = c ?? null },
+    retraffic, nearVehicles, hitVehicle, setPlayerCars(list) { playerCars = list },
     // (everything they draw: the intro film hides it, film.js)
     root,
     all, cars, trucks, naste, buses, dumpers, sopbil, hax, cruise, ville, tractors: tractorFleet, trains: trainFleet, plane: planeFleet,
@@ -3393,7 +3393,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
       for (const F of summoned) for (const v of F.list) mover(v.obj, BOX[F.kind], v)
       for (const v of dumpers.list) mover(v.obj, BOX.dumper, v)
       mover(hx.obj, BOX.hax, hx); mover(vl.obj, BOX.ville, vl)
-      if (playerCar) movers.push({
+      for (const playerCar of playerCars) movers.push({
         x: playerCar.x, y: playerCar.y, z: playerCar.z,
         hx: Math.cos(playerCar.h), hz: -Math.sin(playerCar.h),
         half: 2.3, hw: .95, v: Math.abs(playerCar.v), ref: playerRef,

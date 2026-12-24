@@ -235,6 +235,9 @@ function buildGarage(add, glow, leaves, blooms, r) {
   const wx = g.x1 - t - .04
   for (const [z, c] of [[3.9, 0x2e648c], [4.02, 0x2e648c], [4.2, RED], [4.32, RED]]) { add(bevel(.014, 1.75, .055), c, { x: wx, y: .55, z }, 'plain', { rough: .25 }); add(pipe([[wx, 2.29, z], [wx - .01, 2.38, z], [wx - .06, 2.46, z]], .012, 8, 6), c, { sz: 1 }, 'plain', { rough: .25 }) }
   add(rod([wx, .7, 4.75], [wx, 2.1, 4.75], .016, 10), WOOD_LIGHT, {}, 'wood'); add(cloth(8, 8, (u, v) => [wx - .02 - .09 * Math.sin(u * Math.PI), .25 + v * .46, 4.52 + u * .46], .006), 0x2f7f8f, {}, 'plain', { rough: .5 })
+  // the button that brings the Supra back, on its box by the opening
+  const { recall: b } = HOME_LAYOUT
+  add(soft(.05, .2, .14, .012), GOLD, { x: b.x, y: b.y - .1, z: b.z }, 'plain', { rough: .4 }); add(drum(.036, .036, .018, 24).rotateZ(HALF), STEEL, { x: b.x - .032, y: b.y, z: b.z }, 'brushed'); add(drum(.028, .034, .03, 24).rotateZ(HALF), RED, { x: b.x - .052, y: b.y, z: b.z }, 'plain', { rough: .3 }); add(rod([b.x + .01, b.y + .1, b.z], [b.x + .01, g.h, b.z], .009, 8), STEEL, {}, 'brushed')
   // the bicycle against the wall
   bicycle(add, g.x1 - .5, cz + 1.0, .07)
   mower(add, g.x0 + 1.25, 4.9, .07)

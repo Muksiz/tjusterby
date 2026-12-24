@@ -26,8 +26,9 @@ export const PRINTS = [
   print('underclass', 'The last summer', 1789 / 1753),
   print('world', 'All beauty in the world', 1179 / 666),
 ]
-// Where each of the smaller ones hangs, on the bedroom's side of the sauna's wall: its middle (y, z), and its height
-export const PRINT_SPOTS = { costofliving: { y: 1.98, z: -5.0, h: .46 }, kcola: { y: 1.98, z: -4.14, h: .46 }, underclass: { y: 1.32, z: -4.97, h: .56 }, world: { y: 1.34, z: -4.15, h: .46 } }
+// Where each of the smaller ones hangs, over the desk on the bedroom's side of the sauna's wall, clear of the computer's
+// screen: its middle (y, z), and its height
+export const PRINT_SPOTS = { costofliving: { y: 2.38, z: -4.7, h: .44 }, kcola: { y: 2.38, z: -3.93, h: .44 }, underclass: { y: 1.82, z: -4.87, h: .5 }, world: { y: 1.82, z: -4.07, h: .46 } }
 
 // a kept choice made whole: { bed: a painting's id, prints: the smaller ones' ids, in the catalogue's order }
 export function homeArt(kept) {

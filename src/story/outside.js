@@ -6,6 +6,7 @@ import { fox } from '../assets/nature/fox.js'
 import { part, merge, mesh } from '../world/kit.js'
 import { walkerYaw } from '../world/walk.js'
 import { MOUTH } from '../world/balconies.js'
+import { CARS, HOME_SLOTS } from './cars.js'
 import { FILM, FOX, HOLE, SEEN, SMOKERS, START, START_T, createOuting, filmAt, foxAt, homeAt, turnTo } from './drive.js'
 
 export { HOLE }
@@ -13,13 +14,13 @@ const SMOKE = { rate: 1.1, size: .3, grow: .8, life: 2.6, color: 0xc4c9cf, rise:
 // what the page tells its parent
 export const tellParent = m => { if (parent !== window) parent.postMessage({ ute: true, ...m }, location.origin) }
 
-// world: createWorld()'s, just built; params: tod, at (START), seen, job, done, swim; film: play it at once (dev). hint(text or null)
+// world: createWorld()'s, just built; params: tod, at (START), seen, job, done, swim, cars (cars.js carsOut), drive ('m5' or 'supra': at its wheel); film: play it at once (dev). hint(text or null)
 export function goOutside(world, params, { reduce = false, hint = () => {} } = {}) {
   const num = +params.get('tod'), start = START[params.get('at')] ?? START.hem
   const out = createOuting({ tod: num > 0 && num < 1 ? num : START_T, seen: params.get('seen') === '1', job: params.get('job') !== '0', done: params.get('done') === '1', swim: params.get('swim') === '1' })
-  let guest = null, gone = false, told = 0, was = null, mode = null
+  let guest = null, gone = false, told = 0, was = null
   // (home: the map is seen from above and the player is in the house still, out through its front door)
-  const me = { x: start.x, z: start.z, board: 'main', yaw: start.yaw, drive: false, home: start === START.hem }
+  const me = { x: start.x, z: start.z, board: 'main', yaw: start.yaw, drive: null, home: start === START.hem }
   world.host(({ scene, emit, ground, board, renew }) => {
     const group = new THREE.Group(); group.name = 'story'; scene.add(group)
     const men = SMOKERS.map((p, i) => {
@@ -55,21 +56,20 @@ export function goOutside(world, params, { reduce = false, hint = () => {} } = {
       solids: () => out.dark ? [] : [...SMOKERS, { x: HOLE.x, z: HOLE.z, w: HOLE.w + .4, d: .4, a: 0 }],
       placeAt: (x, z) => gone ? null : out.placeAt(x, z),
       prompt: id => id === 'home' ? 'Gå in' : id === 'simmaren' ? 'Gå in i simhallen' : 'Kryp in genom hålet',
-      go(id) { if (gone) return; gone = true; tellParent({ go: id, tod: out.tod, seen: out.seen }) },
+      go(id) { if (gone) return; gone = true; tellParent({ go: id, tod: out.tod, seen: out.seen, cars: world.cars() }) },
       skip: () => out.skip(),
       // where the player is, for the marker on the map
-      you: () => me.home ? { x: homeAt[0][0], z: homeAt[0][1], board: 'main' } : { x: me.x, z: me.z, board: me.board },
-      // pressed: home again, or on foot or at the wheel where one was
+      you() {
+        const c = me.drive && !world.walking ? world.cars()[me.drive] : null
+        return me.home ? { x: homeAt[0][0], z: homeAt[0][1], board: 'main' } : { x: (c ?? me).x, z: (c ?? me).z, board: (c ?? me).board }
+      },
+      // pressed: home again, or on foot or at the wheel where one was (home if that can't be)
       back() {
-        if (me.home) guest.go('home')
-        else if (world.enterWalk(me.x, me.z, me.yaw) && me.drive) world.toggleCar()
+        if (me.home || !(me.drive ? world.driveCar(me.drive) : world.enterWalk(me.x, me.z, me.yaw))) guest.go('home')
       },
       update(dt, fp) {
         const body = fp.body
-        if (body) { me.x = body.x; me.z = body.z; me.board = board(); me.drive = body.driving; me.home = false }
-        // (the car wrecked, and seen to be: the player comes to at home, and the car stands there again)
-        if (mode === 'crash' && fp.mode !== 'crash') guest.go('home')
-        mode = fp.mode
+        if (body) { me.x = body.x; me.z = body.z; me.board = board(); me.drive = fp.mode === 'walk' ? null : fp.carKind; me.home = false }
         for (const e of out.step(dt, body, fp.mode)) happen(e, body)
         turn(dt, body)
         if (out.film) {
@@ -92,8 +92,12 @@ export function goOutside(world, params, { reduce = false, hint = () => {} } = {
       if (key !== was) { was = key; tellParent(m) }
     }
   })
-  if (start !== START.hem) world.enterWalk(start.x, start.z, start.yaw, true)
-  if (start.drive) world.toggleCar()
+  let cars = HOME_SLOTS
+  try { cars = JSON.parse(params.get('cars')) ?? cars } catch { /* as they stand at home */ }
+  world.setCars(cars)
+  const wheel = CARS.find(k => k === params.get('drive'))
+  if (wheel) world.driveCar(wheel, true)
+  else if (start !== START.hem) world.enterWalk(start.x, start.z, start.yaw, true)
   if (import.meta.env.DEV && typeof window !== 'undefined') window.__out = { out, get guest() { return guest }, me, FILM, SEEN, film(t) { const b = { x: HOLE.x, y: 0, z: HOLE.z + 8, h: 1.57 }; for (const m of ['walk', 'drive']) if (!out.film) for (const e of out.step(0, b, m)) guest.happen(e, b); if (out.film) out.film.t = t; return !!out.film } }
   return { you: () => guest.you(), back: () => guest.back() }
 }

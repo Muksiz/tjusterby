@@ -4,6 +4,7 @@ import { STEPS, freshNaste } from './naste.js'
 import { STEPS as SWIM_STEPS, freshSwim } from './swim.js'
 import { GAMES, gameOf } from './swimgames.js'
 import { ENDS, STAGES } from './cult.js'
+import { freshCars } from './cars.js'
 import { restoreSide } from './side.js'
 import { BIRDS } from '../world/oilside.js'
 
@@ -60,9 +61,9 @@ export const MISSIONS = {
 
 // tod: the hour a level has set out on the map, or null for the game's own (climate.js). It goes when the player comes
 // home, so it is never taken up from a save: the game starts there
-export const freshStory = () => ({ v: 1, t: 0, tod: null, mails: {}, open: ['vast'], missions: { naste: freshNaste(), simmaren: { ...freshSwim(), out: false } } })
+export const freshStory = () => ({ v: 1, t: 0, tod: null, mails: {}, open: ['vast'], cars: freshCars(), missions: { naste: freshNaste(), simmaren: { ...freshSwim(), out: false } } })
 
-// a kept story made whole (a broken one: a new one)
+// a kept story made whole (a broken one: a new one). The game starts at home, and so do the cars
 export function restoreStory(kept) {
   const S = freshStory()
   if (!kept || typeof kept !== 'object' || kept.v !== S.v) return S

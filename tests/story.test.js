@@ -129,10 +129,10 @@ describe('the baked files', () => {
 
 describe('the desk at home', () => {
   const { desk } = HOME_LAYOUT
-  test('it is in the way only in the story, and can be reached there', () => {
+  test('it is in the way, and can be reached', () => {
     // (walked at from the bed's side, with the real steps)
     const walk = env => { const me = { ...HOME_SPAWN, x: .3, z: desk.z, yaw: Math.PI / 2 }; for (let i = 0; i < 240; i++) stepHomeWalk(me, { f: 1, s: 0 }, 1 / 60, env); return me.x }
-    expect(walk(createHomeEnv({ desk: true }))).toBeGreaterThan(desk.x + desk.d / 2); expect(walk(createHomeEnv())).toBeLessThan(desk.x + desk.d / 2)
+    expect(walk(createHomeEnv())).toBeGreaterThan(desk.x + desk.d / 2)
     expect(nearestHomeInteractable(.1, desk.z, { yaw: Math.PI / 2, y: 0 })?.id).toBe('computer')
     expect(nearestHomeInteractable(.1, desk.z, { yaw: Math.PI / 2, y: 0, not: it => it.id === 'computer' })?.id).not.toBe('computer')
   })
@@ -143,7 +143,7 @@ describe('the desk at home', () => {
     expect(p.y).toBeCloseTo(desk.screen.y, 6); expect(p.z).toBeCloseTo(desk.z, 6); expect(Math.cos(p.yaw - Math.PI / 2)).toBeCloseTo(1, 6); expect(Math.abs(p.yaw - from.yaw)).toBeLessThanOrEqual(Math.PI)
   })
   test('the art catalogue on the nightstand stays reachable beside the desk', () => {
-    const env = createHomeEnv({ desk: true }), me = { ...HOME_SPAWN, x: 1.0, z: -4.4, yaw: -.4 }
+    const env = createHomeEnv(), me = { ...HOME_SPAWN, x: 1.0, z: -4.4, yaw: -.4 }
     stepHomeWalk(me, { f: 0, s: 0 }, 1 / 60, env)
     expect(nearestHomeInteractable(me.x, me.z, { yaw: me.yaw, y: me.y })?.id).toBe('catalog')
   })
@@ -338,10 +338,28 @@ describe('under the control building', () => {
   })
 })
 
-test('the wardrobe at home stands there in the story only', () => {
-  const { wardrobe: w } = HOME_LAYOUT, walk = env => { const me = { ...HOME_SPAWN, x: 2.6, z: w.z, yaw: -Math.PI / 2 }; for (let i = 0; i < 240; i++) stepHomeWalk(me, { f: 1, s: 0 }, 1 / 60, env); return me.x }
-  expect(walk(createHomeEnv({ wardrobe: true }))).toBeLessThan(w.x - w.d / 2); expect(walk(createHomeEnv())).toBeGreaterThan(w.x)
-  expect(nearestHomeInteractable(2.6, w.z, { yaw: -Math.PI / 2, y: .22 })?.id).toBe('wardrobe')
+test('the cars at home stand clear of what is round them, the Supra with its way out free, and stop the walker only when there', () => {
+  const { supra: c, m5, wardrobe: w, garage: g, fence } = HOME_LAYOUT
+  expect(c.z + c.d / 2).toBeLessThan(g.z1); expect(c.z - c.d / 2 - (g.z0 + 1.1)).toBeGreaterThan(.7)
+  // (its doors swing out about half its width)
+  expect(w.x - w.d / 2 - w.w / 2 - (c.x + c.w / 2)).toBeGreaterThan(.4)
+  expect(c.x - c.w / 2 - (m5.x + m5.w / 2)).toBeGreaterThan(.3); expect(m5.z - m5.d / 2).toBeGreaterThan(g.z1); expect(m5.x - m5.w / 2).toBeGreaterThan(fence.driveX0)
+  for (const k of ['m5', 'supra']) for (const home of [true, false]) {
+    const at = HOME_LAYOUT[k], env = createHomeEnv({ cars: { m5: true, supra: true, [k]: home } }), me = { ...HOME_SPAWN, x: at.x + 1.6, z: at.z, y: 0, yaw: Math.PI / 2 }
+    for (let i = 0; i < 20; i++) stepHomeWalk(me, { f: 1, s: 0 }, 1 / 60, env)
+    if (home) expect(me.x).toBeGreaterThan(at.x + at.w / 2); else expect(me.x).toBeLessThan(at.x + at.w / 2)
+  }
+})
+
+test('the wardrobe stands in the garage, is walked up to and opened there, and leaves the chest of drawers by the bed free', () => {
+  const { wardrobe: w, garage: g } = HOME_LAYOUT, env = createHomeEnv()
+  expect(w.x + w.d / 2).toBeLessThan(g.x1 - .24); expect(w.y + w.h).toBeLessThan(g.h)
+  // (in from the drive, past the car, and on towards it)
+  const me = { ...HOME_SPAWN, x: 10.5, z: 6.5, y: 0, yaw: 0 }, go = (yaw, done) => { me.yaw = yaw; for (let i = 0; i < 240 && !done(); i++) stepHomeWalk(me, { f: 1, s: 0 }, 1 / 60, env) }
+  go(0, () => me.z < w.z); go(-Math.PI / 2, () => false)
+  expect(me.x).toBeLessThan(w.x - w.d / 2); expect(me.x).toBeGreaterThan(w.x - w.d / 2 - .4)
+  expect(nearestHomeInteractable(me.x, me.z, { yaw: me.yaw, y: me.y })?.id).toBe('wardrobe')
+  expect(env.solids.hit(3.4, -2.2, .26)).toBe(false); expect(nearestHomeInteractable(2.9, -2.2, { yaw: -Math.PI / 2, y: .22 })?.id).not.toBe('wardrobe')
 })
 
 test('reset erases everything the game has kept, developer mode, the settings and older saves too', () => {

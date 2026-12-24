@@ -3,7 +3,8 @@
 Guidance for AI coding agents. AGENTS.md is a
 symlink to this file: edit CLAUDE.md.
 
-Tjusterby Tycoon: a short incremental parody game, in Swedish, with a three.js map of the real place. Plain
+Tjusterby Tycoon: a parody game in Swedish: a first-person story and an incremental tycoon game in one, with a three.js map of the real place.
+The game is `story.html`; `index.html` is its map, in a frame there, and by itself (`?dev`, `?bench`) a page for tools. Plain
 JavaScript (ES modules) built with Vite. README.md describes the game and the file layout. The old
 board (before the map at 1:6) is in git history.
 
@@ -156,7 +157,7 @@ bun scripts/junctionreview.js [all]  # junction shape review table (docs/interse
 bun scripts/junctionplot.js K196 [radius] [out.svg]   # SVG plot of a junction; --tight [limit] lists tight kerb corners
 CHROMIUM=<path> node scripts/junctionshot.cjs K66 [--r 30] [--tilt 0] [--out shots] [--port 5173] [--phone]   # clean + debug-overlay pictures of a junction (dev server)
 bun scripts/look.js "Borgå" --stand --heading 200 --time evening   # look round the 3D world: a picture from anywhere (see Tests; --help)
-bun scripts/look.js --in home bed --around 4   # indoors: --in home, simhall or raffinaderi, a spot or room by name; --in map goes out
+bun scripts/look.js --in home bed --around 4   # indoors (story.html's places): --in home, simhall or raffinaderi, a spot or room by name; --in map goes out
 bun scripts/look.js --in raffinaderi --ride van:0   # at the wheel of a refinery van (or bike:0)
 bun scripts/look.js stuga --in emsalo   # the story's cabin on Emsalö (rooms and yard by name)
 bun scripts/look.js hall --in datacenter   # the story's data center (rooms by name)
