@@ -39,7 +39,7 @@ const TAG = join(process.env.XDG_RUNTIME_DIR || tmpdir(), 'tjusterby-look-' + cr
 const SOCK = TAG + '.sock', LOG = TAG + '.log'
 const IDLE = 20 * 60e3
 // (the tool itself changed: a running one is replaced)
-const VERSION = ['look.js', 'lookplan.js', 'lookframes.js', 'lookspots.js', 'bathviews.js'].map(f => statSync(join(ROOT, 'scripts', f)).mtimeMs).join()
+const VERSION = ['look.js', 'lib/lookplan.js', 'lib/lookframes.js', 'lib/lookspots.js', 'lib/bathviews.js'].map(f => statSync(join(ROOT, 'scripts', f)).mtimeMs).join()
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 
 if (process.argv[2] === '--serve') await serve()
