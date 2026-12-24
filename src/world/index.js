@@ -193,7 +193,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const bg = new THREE.Color(0xa9c4d6)
   scene.background = bg
   scene.fog = new THREE.Fog(bg, 1500, 9000)
-  // (the parts of the map not found yet, black from above: hooks.dark, story/regions.js darkness())
+  // (the parts of the map not open yet, black from above: hooks.dark, story/regions.js darkness())
   const unseen = createUnseen(scene, hooks.dark)
   const pmrem = new THREE.PMREMGenerator(renderer), envScene = new RoomEnvironment()
   scene.environment = pmrem.fromScene(envScene, .04).texture
@@ -348,7 +348,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const stream = createStream()
   // (the terrain's points kept under the roads round them, as far as its triangles reach: roadfloor.js)
   const floorY = (x, z, q) => { const y = drawnY(x, z), f = roads.layer.floor.at(x, z, q); return f < y ? f : y }
-  const terrain = createTerrain(scene, { rect: S, tex: { image: cv, ...G }, yAt: floorY, low: curQuality === 'low', worker: chunkPool, stream })
+  const terrain = createTerrain(scene, { rect: S, tex: { image: cv, ...G }, yAt: floorY, low: curQuality === 'low', worker: chunkPool, stream, unseen: unseen.all })
   const rings = ringsOf(N)
   buildWater(scene, B.wlev, meta.water, terrain.water.material, S)
   // the old board's water on the sea and the lakes (water.js dressWater: by depth, foam, ripples, the sky, the ice): how
@@ -563,6 +563,8 @@ export async function createWorld(container, hooks, opts = {}) {
       L.height = L.groundY = stopLevel(dirtLevel(beds.height, (x, z) => Math.min(G.roadD(x, z), L.laneD(x, z)), L.isWater), L.stops?.busA); L.roadD = G.roadD; L.beds = G.beds
     },
   }
+  // (the cars aren't drawn where the map is black)
+  L.dark = unseen.black
   const vehicles = buildVehicles(L, scene, infra, rail, emit, {
     onTrip: (kind, pos) => { const t = hooks.tripText?.(kind); if (t) overlay.pop(pos, t) },
     // Ville's blind overtaking (the game's toll and the paper), and the raggare's meetups (the news)
@@ -601,7 +603,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // (the trees in Hammars go down with it, and are gone once the sea is in; whole-map LOD 2 super-chunks pre-built for rect S)
   const localTrees = (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: treeRoadD, water, houses: green, rect: S })
     .filter(t => boulders.free(t.x, t.z, .8) && !(flood?.done && flood.wet(t.x, t.z)) && !onTended(L.tended, t.x, t.z, 2))
-  const forest = createForest(scene, { yAt: drawnY, rect: S, low: curQuality === 'low', worker: chunkPool, stream, plant: localTrees })
+  const forest = createForest(scene, { yAt: drawnY, rect: S, low: curQuality === 'low', worker: chunkPool, stream, plant: localTrees, unseen: unseen.all })
   // standing grass and grain round the camera (world/plants.js), off the roads, the railway and everything built; none
   // where Hammars has sunk. ?noplants: none at all (to measure what they cost)
   const plantHere = plantable({ G, idx, wet, sites: SITES, flooded: (x, z) => flood?.on && flood.wet(x, z) }), canPlant = (x, z) => plantHere(x, z) && !fills.at(x, z)
@@ -1424,7 +1426,7 @@ export async function createWorld(container, hooks, opts = {}) {
     // Aerial perspective at low sun, with the foreground kept clear even in the overhead view.
     const haze = Math.max(lights.twilight * .82, weather.cloud, weather.mist)
     // (whoever is out there sees where they are)
-    unseen.show(where === 'main' && !fp.active && !guest?.cam && !tripDrive.holding)
+    if (unseen.show(where === 'main' && !fp.active && !guest?.cam && !tripDrive.holding)) { terrain.relook(); forest.relook(); sun.shadow.needsUpdate = true }
     scene.fog.near = dist * .81 + 330 * (1 - haze)
     scene.fog.far = dist * 1.42 + 4300 - 3440 * haze
     // what the water reflects at low angles: the sky, as bright as it is; its ripples and foam on the clock (watershader.js)
@@ -2513,8 +2515,6 @@ export async function createWorld(container, hooks, opts = {}) {
     laxfest() { sites.party(28, SITES.laxfest, 'lax'); sites.beacon(...SITES.laxfest, 0xe9b8a8); look(SITES.laxfest[0] - 12, SITES.laxfest[1], 110) },
     benkkuFall() { sites.benkkuFall(); look(SITES.benkku[0], SITES.benkku[1], 80) },
     spawnGolden: () => sites.spawnGolden((x, z) => !unseen.at(x, z)),
-    // what is dark of the map now (story/regions.js darkness(); null: nothing)
-    setDark: dark => unseen.set(dark),
     get hasGolden() { return !!sites.golden },
     // a beacon over where a project is built (the dump trucks' jobs come with them, issue #142)
     project(id) {

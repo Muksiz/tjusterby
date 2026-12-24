@@ -1,9 +1,8 @@
 // The story's rules (docs/story-mode.md): the mail that comes to the player's computer, the missions and what of the map is
 // explored. A plain JSON object, kept by main.js. No DOM, no three.js (tests/story.test.js).
 import { STEPS, freshNaste } from './naste.js'
-import { regionAt } from './regions.js'
 import { STEPS as SWIM_STEPS, freshSwim } from './swim.js'
-import { gameOf } from './swimgames.js'
+import { GAMES, gameOf } from './swimgames.js'
 import { ENDS, STAGES } from './cult.js'
 import { freshCars } from './cars.js'
 import { freshMaps, restoreMaps } from './mapsheet.js'
@@ -20,7 +19,7 @@ export const MAILS = [
     body: [
       'Hej!',
       'Grattis till jobbet. Du är nu Gupibladets hela nyhetsredaktion. Borgåbladet har fjorton journalister och en kaffeautomat. Vi har dig.',
-      'Uppdragen kommer hit till datorn. På kartan ser du vart du ska. Det mörka har du inte varit i än, så där vet vi ingenting. Det brukar inte hindra Borgåbladet, men vi har principer.',
+      'Uppdragen kommer hit till datorn. På kartan ser du vart du ska. Det svarta har vi inte skrivit om än, så där vet vi ingenting. Det brukar inte hindra Borgåbladet, men vi har principer.',
       'Jag är på spa i Haiko till torsdag. Posten läser jag i bubbelpoolen.',
       '/Redaktören',
     ],
@@ -63,33 +62,30 @@ export const MISSIONS = {
 
 // tod: the hour a level has set out on the map, or null for the game's own (climate.js). It goes when the player comes
 // home, so it is never taken up from a save: the game starts there. carTold: the car's keys have been shown (carbox.js)
-export const freshStory = () => ({ v: 1, t: 0, tod: null, mails: {}, open: ['vast'], cars: freshCars(), carTold: false, maps: freshMaps(), missions: { naste: freshNaste(), simmaren: { ...freshSwim(), out: false } } })
+export const freshStory = () => ({ v: 1, t: 0, tod: null, mails: {}, cars: freshCars(), carTold: false, maps: freshMaps(), missions: { naste: freshNaste(), simmaren: { ...freshSwim(), out: false } } })
 
 // a kept story made whole (a broken one: a new one). The game starts at home, and so do the cars
 export function restoreStory(kept) {
   const S = freshStory()
   if (!kept || typeof kept !== 'object' || kept.v !== S.v) return S
   const n = kept.missions?.naste, o = n && typeof n === 'object' ? n : {}, fresh = S.missions.naste
-  return openRegions({
-    ...S, t: +kept.t || 0, open: [...new Set(['vast', ...(Array.isArray(kept.open) ? kept.open : [])])],
+  return {
+    ...S, t: +kept.t || 0,
     maps: restoreMaps(kept.maps), carTold: kept.carTold === true,
     mails: Object.fromEntries(MAILS.filter(m => kept.mails?.[m.id]).map(m => [m.id, { read: !!kept.mails[m.id].read }])),
     // (a story from before the mission was made anew keeps none of its steps)
     missions: { naste: STEPS.includes(o.step) ? { begun: !!o.begun, seen: !!o.seen, step: o.step, photos: { ...o.photos }, cult: STAGES.includes(o.cult) ? o.cult : null, end: ENDS.includes(o.end) ? o.end : null, done: !!o.done, told: !!o.told, side: restoreSide(o.side) } : fresh, simmaren: restoreSwim(kept.missions?.simmaren) },
-  })
+  }
 }
 
-// The player is at (x, z) on the map: that region is found, for good. Returns its id if it was new
-export function explore(S, x, z) {
-  const id = regionAt(x, z)?.id
-  if (!id || S.open.includes(id)) return null
-  S.open.push(id)
-  return id
-}
-// whoever has begun a mission has been where it is (a story kept from before regions were found by going there)
-export function openRegions(S) {
-  for (const [id, m] of Object.entries(MISSIONS)) if (S.missions[id].begun || S.missions[id].done) explore(S, ...m.at)
-  return S
+// The regions of the map (regions.js) that are open: each mission done lights up its corner, and with the third all of it is.
+// Until the swim has an ending, a full swim pass is its last objective; the third mission isn't made yet
+export function openOf({ missions: { naste, simmaren, emsalo } }) {
+  const open = ['vast']
+  if (naste.done) open.push('skoldvik')
+  if (GAMES.every(g => simmaren.cleared.includes(g.id))) open.push('borga')
+  if (emsalo?.done) open.push('emsalo')
+  return open
 }
 
 function restoreSwim(k) {
