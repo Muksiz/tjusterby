@@ -1,6 +1,8 @@
 // The computer and the pause menu share one map, including its camera and explored regions.
-export function createPause(dialog, { pc, journal, resume, escaping, settings, change, reload, reset, above }) {
-  const $ = s => dialog.querySelector(s), buttons = [...dialog.querySelectorAll('nav button')]
+export function createPause(dialog, { pc, journal, resume, escaping, settings, change, reload, reset, above, dev = null }) {
+  const $ = s => dialog.querySelector(s)
+  if (!dev) { $('#devTab').remove(); $('#devtools').remove() }
+  const buttons = [...dialog.querySelectorAll('nav button')]
   const map = $('#pauseMap'), volume = $('#volume')
   // the volume as a row of bars, one for every 5 %, under a see-through slider
   const BARS = 20, bars = Array.from({ length: BARS + 1 }, (_, i) => { const b = document.createElement('i'); b.style.setProperty('--i', i); return b })
@@ -66,20 +68,21 @@ export function createPause(dialog, { pc, journal, resume, escaping, settings, c
     select(next)
   })
   function sync() {
-    const { quality, renderer, storyFps, noGpu, master, restart } = settings()
-    for (const radio of dialog.querySelectorAll('input[type=radio]')) radio.checked = radio.value === { quality, renderer, storyFps }[radio.name]
+    const { noGpu, master, restart, ...chosen } = settings()
+    for (const radio of dialog.querySelectorAll('input[type=radio]')) radio.checked = radio.value === chosen[radio.name]
     dialog.querySelector('[value=webgpu]').disabled = noGpu
     $('#noGpu').hidden = !noGpu
     volume.value = master
     drawVolume(master)
     $('output').value = master + ' %'
     $('#reloadStory').hidden = !restart
+    if (dev) $('#traffic').hidden = chosen.debug !== 'on' || dialog.dataset.theme !== 'ute'
   }
   function update(name, value) {
     $('#settingsError').textContent = change(name, value) ? '' : 'Inställningarna kunde inte sparas.'
     sync()
   }
-  $('#options').onchange = e => { if (e.target.type === 'radio') update(e.target.name, e.target.value) }
+  dialog.onchange = e => { if (e.target.type === 'radio') update(e.target.name, e.target.value) }
   volume.oninput = () => update('master', volume.valueAsNumber)
   $('#reloadStory').onclick = reload
   $('#above').onclick = () => { resume(); above() }
@@ -88,9 +91,18 @@ export function createPause(dialog, { pc, journal, resume, escaping, settings, c
   $('#eraseStory').onclick = () => {
     try { reset() } catch { $('#settingsError').textContent = 'Spelet kunde inte återställas.' }
   }
+  // developer mode's tools (devtools.js): dev: { teleports, tools, mapTools, trafficTools, go(id), use(id), open(tool): resolves to false if it isn't there }
+  const jumps = []
+  if (dev) {
+    const button = (box, name, onclick) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.onclick = onclick; $(box).append(b); return b }
+    for (const t of dev.teleports) jumps.push([t.id, button('#teleports', t.name, () => { resume(); dev.go(t.id) })])
+    for (const t of dev.tools) button('#tools', t.name, async () => { $('#toolError').textContent = await dev.open(t) ? '' : `${t.name} finns inte i den här versionen.` })
+    for (const t of dev.mapTools) button('#tools', t.name, () => { resume(); dev.use(t.id) })
+    for (const t of dev.trafficTools) button('#traffic', t.name, () => { resume(); dev.use(t.id) })
+  }
   return {
-    // place: where the player is: its colours (placethemes.css); up: the map can be seen from above from here, as Tycoon
-    show(place, up = false) { dialog.dataset.theme = place; $('#above').hidden = !up; sync(); drawJournal(); dialog.showModal(); select(buttons[0]) },
+    // place: where the player is: its colours (placethemes.css); up: Tycoon, the map seen from above, can be entered from here (at home and out on the map, not in the middle of a level)
+    show(place, up = false) { dialog.dataset.theme = place; $('#above').hidden = !up; for (const [id, b] of jumps) b.disabled = id === place; sync(); drawJournal(); dialog.showModal(); select(buttons[0]) },
     close() {
       if (panel === map) pc.pauseMap(null)
       panel.hidden = true

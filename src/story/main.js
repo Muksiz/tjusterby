@@ -31,9 +31,10 @@ import { PLACES } from './places.js'
 import { createSwimHud } from './swimhud.js'
 import { GAMES } from './swimgames.js'
 import { createPause } from './pause.js'
+import { MAP_TOOLS, TELEPORTS, TOOLS, TRAFFIC_TOOLS, devQuery } from './devtools.js'
 import { createFps } from './fps.js'
 import { intro, skipOnce } from './intro.js'
-import { SAVE, eraseStory, journalOf, openRegions, restoreStory, tickStory } from './state.js'
+import { SAVE, eraseAll, journalOf, openRegions, restoreStory, tickStory } from './state.js'
 
 const $ = s => document.querySelector(s), params = new URLSearchParams(location.search), DEV = params.has('dev'), HELD = DEV && params.has('nobudget')
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -53,7 +54,7 @@ function saveArt(art) {
   try { localStorage.setItem(PREFS, JSON.stringify(cur)) } catch { /* private mode, or full */ }
 }
 const level = v => (v ?? 100) / 100
-setVolume({ master: level(prefs.vol?.master), sfx: level(prefs.vol?.sfx), amb: level(prefs.vol?.amb) })
+setVolume({ master: level(prefs.vol?.master) })
 
 // ---------- what is on the screen ----------
 const veil = $('#veil'), text = (el, t) => { if (el.textContent !== t) el.textContent = t }
@@ -122,7 +123,7 @@ const switcher = createPlaceSwitch(PLACES, {
     if (id === 'home') S.tod = null
     const make = await PLACES[id].load(), common = { el, keys, lock, renderer, quality, reduce, winter: false, progress: t => text($('#veilt'), t), onState: hud, onSound: (...a) => sfx(...a) }
     if (id === 'home') comeHome(S)
-    if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: artNow(), onCatalog: openCatalog, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown }, bag: S.missions.naste.done ? { onTake: takeBag } : null, wardrobe: { robe: S.missions.naste.end === 'kna', onOpen() { if (this.robe) line(['Du', 'Den där är inte min. Den passar precis.'], 7) } }, cars: { m5: true, supra: carHome(S, 'supra') }, onRecall: kind => { const away = recall(S, kind); save(); return away }, onDrive: driveOff, wake: waking, start: starting ? 'hammock' : null, onExit: () => { S.missions.simmaren.out = false; leaveFor('ute') } })
+    if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: artNow(), onCatalog: openCatalog, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown }, bag: S.missions.naste.done ? { onTake: takeBag } : null, wardrobe: { robe: S.missions.naste.end === 'kna', onOpen() { if (this.robe) line(['Du', 'Den där är inte min. Den passar precis.'], 7) } }, cars: { m5: true, supra: carHome(S, 'supra') }, onRecall: kind => { const away = recall(S, kind); save(); return away }, onDrive: driveOff, wake: waking, start: starting ? 'hammock' : null, onExit: outTheDoor })
     if (id === 'ute') { film = walking = false; out = null; await pc.turnOff(); save(); return make({ box: $('#view'), S, at: outAt, drive: driving, dev: DEV, progress: p => text($('#veilt'), `${PLACES.ute.entering} ${Math.round(p * 100)} %`), tell: heardOutside }) }
     if (id === 'emsalo') return make({ ...common, skyMaps: skyMaps(), onExit: goHome })
     if (id === 'datacenter') return make({ ...common, onExit: goHome, onNote: note })
@@ -185,6 +186,7 @@ async function standUp() { if (!pc.open) return; const p = pc.turnOff(); switche
 // out on the map: before the house, outside the hole in the refinery's fence..., or at the wheel of a car from home (drive)
 let outAt = 'hem', driving = null
 function leaveFor(to, at = 'hem', drive = null) { outAt = at; driving = drive; return go(to) }
+function outTheDoor() { S.missions.simmaren.out = false; return leaveFor('ute') }
 async function startMission(id) {
   if (busy) return
   if (id === 'simmaren') return takeBag()
@@ -357,7 +359,7 @@ function openPause() {
   frozenEffects = [$('#black'), $('#flash')].flatMap(el => el.getAnimations()).filter(a => a.playState === 'running')
   for (const effect of frozenEffects) effect.pause()
   pausedAt = performance.now()
-  menu.show(switcher.id, switcher.id === 'ute' && walking)
+  menu.show(switcher.id, switcher.id === 'home' || switcher.id === 'ute' && walking)
 }
 function resume() {
   menu.close()
@@ -408,10 +410,15 @@ const pc = createComputer($('#pc'), { story: () => S, go: startMission, leave: s
 const menu = createPause(pause, {
   pc, journal: () => journalOf(S), resume, // (the frame's Esc handed on to this page: not a second one)
   escaping: () => lock.escaping || switcher.place?.frame && performance.now() - pausedAt < 300,
-  settings: () => ({ quality, renderer: noGpu ? 'webgl' : engine, storyFps: prefs.storyFps === 'off' ? 'off' : 'on', noGpu, master: prefs.vol?.master ?? 100, restart: quality !== initialQuality || engine !== initialRenderer }),
+  settings: () => ({ quality, renderer: noGpu ? 'webgl' : engine, storyFps: prefs.storyFps === 'off' ? 'off' : 'on', autoFollow: prefs.autoFollow === false ? 'off' : 'on', dev: DEV ? 'on' : 'off', debug: prefs.debug ? 'on' : 'off', stress: String(prefs.debugStress ?? 1), noGpu, master: prefs.vol?.master ?? 100, restart: quality !== initialQuality || engine !== initialRenderer }),
   change(name, value) {
+    if (name === 'dev') { switchDev(value === 'on'); return true }
     const next = read(PREFS) ?? {}
-    if (name === 'master') prefs.vol = next.vol = { sfx: 100, amb: 100, radio: 70, ...next.vol, master: value }
+    if (name === 'master') prefs.vol = next.vol = { master: value }
+    // (whether Tycoon's camera goes to what happens: the frame hears of it from the storage)
+    else if (name === 'autoFollow') prefs.autoFollow = next.autoFollow = value === 'on'
+    else if (name === 'debug') prefs.debug = next.debug = value === 'on'
+    else if (name === 'stress') prefs.debugStress = next.debugStress = +value
     else {
       next[name] = value
       if (name === 'quality') { quality = value; switcher.place.setQuality?.(value); resizePending = true }
@@ -420,7 +427,20 @@ const menu = createPause(pause, {
     }
     try { localStorage.setItem(PREFS, JSON.stringify(next)); return true } catch { return false }
   },
-  above: () => switcher.place?.above?.(),
+  // (at home as out through the front door)
+  above: () => switcher.id === 'home' ? outTheDoor() : switcher.place?.above?.(),
+  dev: DEV && {
+    teleports: TELEPORTS, tools: TOOLS, mapTools: MAP_TOOLS, trafficTools: TRAFFIC_TOOLS,
+    go: id => id === 'ute' ? outTheDoor() : go(id),
+    // (the map's own: out there first, if need be)
+    async use(id) { if (switcher.id !== 'ute') await outTheDoor(); switcher.place?.tool?.(id) },
+    async open({ href, built }) {
+      const url = built && !import.meta.env.DEV ? built : href
+      try { if (built && !(await fetch(url, { cache: 'no-store' })).ok) return false } catch { return false }
+      save(); location.href = url
+      return true
+    },
+  },
   reload() {
     save(); skipOnce(sessionStorage)
     const url = new URL(location.href)
@@ -428,12 +448,19 @@ const menu = createPause(pause, {
     location.replace(url.href)
   },
   reset() {
-    if (switcher.place?.frame) switcher.place.dispose()
-    eraseStory(localStorage, DEV)
     resetting = true
-    location.reload()
+    // (Tycoon saves as its frame goes, so that first)
+    if (switcher.place?.frame) switcher.place.dispose()
+    eraseAll(localStorage, sessionStorage)
+    // (as if opened for the first time: the film, and out of developer mode)
+    location.replace(location.pathname)
   },
 })
+// developer mode is ?dev in the address, with saves of its own: the page is loaded again into the other ones
+function switchDev(on) {
+  save(); skipOnce(sessionStorage)
+  location.replace(location.pathname + devQuery(location.search, on))
+}
 // (hour: a time of day to hold instead of the story's, for pictures: scripts/look.js)
 const api = { S, pc, switcher, keys, sky, THREE, hour: null, setSeason, setWeather: mode => weather.setMode(mode), paused: false, noRender: false, go, driveOff, sitDown, get camera() { return camera }, get renderer() { return renderer }, get frames() { return frames }, get naste() { return naste }, get swim() { return swim }, get budget() { return budget } }
 async function boot() {
