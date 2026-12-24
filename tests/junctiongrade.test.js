@@ -6,7 +6,7 @@
 // stay on the asphalt through them.
 import './canvas-stub.js'
 import { test, expect, describe, afterAll } from 'bun:test'
-import { levelJunctions, platformOf, FLAT, STEEP } from '../src/world/junctiongrade.js'
+import { levelJunctions, rampSeams, platformOf, FLAT, STEEP } from '../src/world/junctiongrade.js'
 import { nodeShape, nodeTriangles } from '../src/world/roadgeom.js'
 import { segsAt, fromNode, nearestOn, TYPES } from '../src/world/roadgraph.js'
 import { mainMap, mainRoutes, restoreMap } from './mainmap.js'
@@ -232,5 +232,21 @@ describe('the main map\'s junctions', () => {
     const total = [...off.values()].reduce((a, b) => a + b, 0)
     expect(total / n).toBeLessThan(.01)
     expect(off.size).toBeLessThan(10)
+  })
+})
+
+describe('rampSeams', () => {
+  test('a ramp that joins another is level with it where the two lie side by side, and its own further off', () => {
+    const line = f => Array.from({ length: 41 }, (_, i) => f(i * 2))
+    const N = { nodes: Object.fromEntries(['n', 'a', 'b', 'c'].map(id => [id, { id, kind: 'plain', x: 0, z: 0, y: 6 }])), segs: {
+      on: { id: 'on', type: 'ramp', street: 'v1', a: 'n', b: 'a', pts: line(d => [d, 0, 6 + d * .05]) },
+      off: { id: 'off', type: 'ramp', street: 'v1', a: 'n', b: 'b', pts: line(d => [-d, 0, 6]) },
+      arm: { id: 'arm', type: 'ramp', street: 'v2', a: 'n', b: 'c', pts: line(d => [d, d * d / 100, 6]) },
+    } }
+    expect(rampSeams(N)).toBe(1)
+    const P = N.segs.arm.pts
+    for (const p of P) if (p[1] < 5.8) expect(p[2]).toBeCloseTo(6 + p[0] * .05, 1)
+    expect(P[0][2]).toBe(6); expect(P.at(-1)[2]).toBe(6)
+    for (let i = 1; i < P.length; i++) expect(Math.abs(P[i][2] - P[i - 1][2])).toBeLessThan(.25)
   })
 })
