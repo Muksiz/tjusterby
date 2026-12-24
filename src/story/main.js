@@ -42,6 +42,7 @@ import { REGIONS } from './regions.js'
 import { MAP_TOOLS, TELEPORTS, TOOLS, TRAFFIC_TOOLS, devQuery } from './devtools.js'
 import { createFps } from './fps.js'
 import { intro, skipOnce } from './intro.js'
+import { createNightfall } from './nightfall.js'
 import { focus, frost } from './focus.js'
 import { SAVE, eraseAll, journalOf, openOf, restoreStory, tickStory } from './state.js'
 
@@ -134,6 +135,7 @@ const switcher = createPlaceSwitch(PLACES, {
     naste = nasteWorld = swim = atlas = null; forgetDrawn(renderer)
     // (at home it is the game's own hour again, whatever a level made of it)
     if (id === 'home') S.tod = null
+    if (id !== 'ute') nightfall.drop()
     const make = await PLACES[id].load()
     atlas = PLACES[id].map ? await PLACES[id].map() : null
     const common = { el, keys, lock, renderer, quality, reduce, winter: false, progress: t => text($('#veilt'), t), onState: hud, onLine: aside, onSound: (...a) => sfx(...a) }
@@ -243,6 +245,14 @@ async function buildSwim() {
 function leaveSwim() {
   save(); leaveFor('ute', 'simhall')
 }
+// The film in which night falls (nightfall.js), over the map, which stands still meanwhile
+const nightfall = createNightfall({
+  reduce, volume: () => level(prefs.vol.master), stop: hold,
+  go(esc) { escAt = esc; goOn() },
+  done() { film = false; goal(); line(['Du', 'Nu är det mörkt. De borde ha gått hem.'], 6) },
+})
+// a film over everything: the intro, or that one
+const filming = () => intro.on || nightfall.on
 // what the frame out there tells (outside.js)
 function heardOutside(m) {
   // The initial walk state can arrive while the frame is still loading.
@@ -250,8 +260,11 @@ function heardOutside(m) {
   if (switcher.id !== 'ute') return
   if (m.pause) { outYou = m.you ?? null; return m.freed ? mouseFreed(openPause) : openPause() }
   if (m.fps !== undefined) return text(fpsBox, `${m.fps} fps`)
-  if (m.film !== undefined) { film = m.film; if (!film) line(['Du', 'Nu är det mörkt. De borde ha gått hem.'], 6) }
+  // (kept at once: it never plays again, however this ends)
+  if (m.film === 'fade') { film = S.missions.naste.nightfall = true; save(); nightfall.fade() }
+  if (m.film === 'play') nightfall.play()
   if (m.tod !== undefined) { S.tod = m.tod; if (m.seen && !S.missions.naste.seen) { S.missions.naste.seen = true; save() } }
+  if (m.seen && !S.missions.naste.nightfall && !S.missions.naste.done) nightfall.ready()
   if (m.goal !== undefined) out = m
   // (asked for while the veil is still going up, it is done after)
   if (m.go) { if (pause.open) resume(); for (const k in m.cars) place(S, k, m.cars[k]); save(); const off = () => { if (busy) setTimeout(off, 100); else go(m.go) }; off() } else goal()
@@ -341,7 +354,7 @@ setInterval(() => {
   const p = switcher.place
   if (focus.away) freeze()
   else if (atWheel && !S.carTold) tellCar()
-  if (!p || still() || intro.on) return
+  if (!p || still() || filming()) return
   timers.step(dt * 1000)
   if (switcher.id === 'home' && !document.hidden) {
     const came = tickStory(S, dt)
@@ -381,7 +394,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.repeat)
 document.addEventListener('keyup', e => { if (e.key === 'Escape') { escAt = 0; switcher.place?.escUp?.() } }, true)
 function openPause() {
   const { place } = switcher
-  if (!place || busy || still() || intro.on || pc.open || $('#artdlg').open || veil.classList.contains('on')) return
+  if (!place || busy || still() || filming() || pc.open || $('#artdlg').open || veil.classList.contains('on')) return
   if (!place.frame) lock.want(false)
   hold()
   pausedAt = performance.now()
@@ -423,7 +436,7 @@ function askLeave() {
 // (?nobudget: not in scripts and measurements)
 const carBox = createCarBox($('#carbox'), { closed: goOn })
 function tellCar() {
-  if (HELD || switcher.id !== 'ute' || busy || film || still() || intro.on || veil.classList.contains('on')) return
+  if (HELD || switcher.id !== 'ute' || busy || film || still() || filming() || veil.classList.contains('on')) return
   S.carTold = true; save()
   hold()
   carBox.show(atWheel)
@@ -433,7 +446,7 @@ function tellCar() {
 // (?nobudget: scripts and measurements, in windows nobody has clicked)
 let frozen = false
 function freeze() {
-  if (frozen || HELD || !switcher.place || busy || intro.on || menuUp() || veil.classList.contains('on')) return
+  if (frozen || HELD || !switcher.place || busy || filming() || menuUp() || veil.classList.contains('on')) return
   frozen = true
   hold(); frost(true)
 }

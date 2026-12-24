@@ -37,7 +37,8 @@ import { storyTimers } from '../story/timers.js'
 import { sfx, ambient, pauseAudio, setVolume, bedLevels, engineAudio } from '../audio/sound.js'
 import { createEngineSound } from '../audio/enginesound.js'
 import { radio, radioNews, radioListener, radioPoor, stationName, setStation } from '../audio/radio.js'
-import { createLoadState, isMapLoading, previewFrame, paintPreview } from './loader.js'
+import { createLoadState, isMapLoading } from './loader.js'
+import { showScenes, dropScenes } from '../entry.js'
 
 const $ = s => document.querySelector(s)
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -706,34 +707,15 @@ function renderLoad(snap) {
   const bar = $('#loadbar')
   if (bar) bar.setAttribute('aria-valuenow', String(snap.pct))
 }
-// The map fades in behind the compass as soon as its ground picture is here (src/tycoon/loader.js), long before the world is.
-// (map.html preloads the picture, and the world reads the same file later.) Without it the loading screen stays plain
-async function showPreview() {
-  const loader = $('#loader'), bg = $('#loadbg'), src = new Image()
-  src.src = import.meta.env.BASE_URL + 'map/main/ground.png'
-  await src.decode()
-  const r = loader.getBoundingClientRect()
-  const f = previewFrame(src.naturalWidth, src.naturalHeight, r.width || innerWidth, r.height || innerHeight)
-  bg.width = f.w; bg.height = f.h
-  const ctx = bg.getContext('2d', { willReadFrequently: true })
-  ctx.imageSmoothingEnabled = false
-  ctx.drawImage(src, f.sx, f.sy, f.sw, f.sh, 0, 0, f.w, f.h)
-  const img = ctx.getImageData(0, 0, f.w, f.h), { season } = PINNED
-  paintPreview(img.data, f, season === 'winter', season === 'autumn', season === 'spring')
-  ctx.putImageData(img, 0, 0)
-  loader.classList.toggle('winter', season === 'winter')
-  loader.classList.add('hasbg')
-  // (two frames, so the fade is under way before the world's work holds up the page: it runs on without it)
-  await nextFrame(); await nextFrame()
-}
 function hideLoader() {
   setLoading(false)
   const loader = $('#loader')
   if (!loader || loader.hidden) return
-  if (reduce) { loader.hidden = true; return }
+  // (in the game's frame the page round it has the pictures up, and takes them away: nothing of this one is to be seen)
+  if (reduce || OUT) { loader.hidden = true; dropScenes(loader, true); return }
   loader.classList.add('out')
   let done = false
-  const finish = () => { if (done) return; done = true; loader.hidden = true }
+  const finish = () => { if (done) return; done = true; loader.hidden = true; dropScenes(loader, true) }
   loader.addEventListener('transitionend', e => { if (e.target === loader) finish() }, { once: true })
   setTimeout(finish, 700)
 }
@@ -757,8 +739,9 @@ async function boot() {
     // the world: the real map at about 1:6 (src/world/index.js), in a chunk of its own
     const worldCode = import('../world/index.js')
     worldCode.catch(() => {}) // (reported below, where it is awaited)
-    // (the background first, but never waiting long for it)
-    await Promise.race([showPreview().catch(err => console.warn('loading background:', err)), new Promise(r => setTimeout(r, 1000))])
+    // (the first picture, but never waiting long for it, and two frames, so it comes up before the world's work holds up the page.
+    // In the game's frame they are up already, on the page round it: story/main.js)
+    if (!OUT) { await showScenes($('#loader')); await nextFrame(); await nextFrame() }
     const { createWorld } = await worldCode
     world = await createWorld($('#mapbox'), {
       dark: OPEN && darkness(OPEN), tripText,
@@ -815,21 +798,15 @@ async function boot() {
     console.error(err)
     // A renderer or network failure says nothing about either board's saved edits.
     renderLoad(loadState.fail('Kartan kunde inte laddas. Du kan fortsätta spela i panelen.'))
+    dropScenes($('#loader'), true)
     $('#fallback').hidden = false
     $('#golovisa').disabled = true
     return
   }
   if (import.meta.env.DEV) { window.__world = world; window.__sound = bedLevels }
   drawWorld()
-  if (OUT) outing = outside.goOutside(world, new URLSearchParams(location.search), { reduce })
+  if (OUT) outing = outside.goOutside(world, new URLSearchParams(location.search))
   renderLoad(loadState.finish())
-  // The whole gyroscope swings flat and points north during the fade, each part from its current angle.
-  if (!reduce) {
-    for (const part of document.querySelectorAll('.gimbal, .dial, .rose, .needle')) {
-      part.animate([{ transform: getComputedStyle(part).transform }, { transform: 'none' }],
-        { duration: 420, easing: 'ease-out', fill: 'forwards' })
-    }
-  }
   booted = true
   // wait two animation frames so initial LOD chunks, forest and shaders have rendered before lifting the veil
   await nextFrame()
@@ -1085,7 +1062,7 @@ $('#rreset').addEventListener('click', () => {
   if (!confirm('Riva allt du byggt och återställa kartans egna vägar? Kartan laddas om.')) return
   S.roads = { ...S.roads }; delete S.roads[roadEd.board]; save()
   renderLoad(loadState.reset('Återställer vägarna'))
-  $('#loader').classList.remove('out', 'err', 'hasbg')
+  $('#loader').classList.remove('out', 'err')
   $('#loader').hidden = false
   location.reload()
 })

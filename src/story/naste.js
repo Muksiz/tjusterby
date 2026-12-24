@@ -10,7 +10,7 @@ import { STORE, inStore, inTower, isAcross } from '../world/oil/oilstory.js'
 export const STEPS = ['in', 'lager', 'tak', 'bron', 'torn']
 // seen: the men by the hole have been seen, so the next time the player gets into the car night falls (drive.js); cult, end:
 // how far it has gone in the control building, and how that ended (cult.js); told: that it is done has been said
-export const freshNaste = () => ({ begun: false, seen: false, step: 'in', photos: {}, cult: null, end: null, done: false, told: false, side: freshSide() })
+export const freshNaste = () => ({ begun: false, seen: false, nightfall: false, step: 'in', photos: {}, cult: null, end: null, done: false, told: false, side: freshSide() })
 // the pictures there are to take
 export const PHOTOS = [{ id: 'skepp', title: 'Eagle S' }, { id: 'fat', title: 'Lager 5' }]
 

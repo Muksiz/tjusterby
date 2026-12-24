@@ -3,61 +3,38 @@
 import * as THREE from 'three/webgpu'
 import { workerSmoker } from '../assets/people/smoker.js'
 import { WORKER_MOUTH as MOUTH } from '../assets/people/worker.js'
-import { fox } from '../assets/nature/fox.js'
 import { part, merge, mesh } from '../world/kit.js'
 import { walkerYaw } from '../world/walk.js'
 import { CARS, HOME_SLOTS } from './cars.js'
-import { FILM, FOX, HOLE, SEEN, SMOKERS, START, START_T, createOuting, filmAt, foxAt, homeAt, turnTo } from './drive.js'
+import { HOLE, SMOKERS, START, START_T, createOuting, homeAt, turnTo } from './drive.js'
 
 export { HOLE }
 const SMOKE = { rate: 1.1, size: .3, grow: .8, life: 2.6, color: 0xc4c9cf, rise: .4, drift: .2, spread: .04, alpha: .5 }
 // what the page tells its parent
 export const tellParent = m => { if (parent !== window) parent.postMessage({ ute: true, ...m }, location.origin) }
 
-// world: createWorld()'s, just built; params: tod, at (START), seen, job, done, swim, cars (cars.js carsOut), drive (one of CARS: at its wheel); film: play it at once (dev).
-export function goOutside(world, params, { reduce = false } = {}) {
+// world: createWorld()'s, just built; params: tod, at (START), seen, job, done, nightfall, swim, cars (cars.js carsOut), drive (one of CARS: at its wheel)
+export function goOutside(world, params) {
   const num = +params.get('tod'), start = START[params.get('at')] ?? START.hem
-  const out = createOuting({ tod: num > 0 && num < 1 ? num : START_T, seen: params.get('seen') === '1', job: params.get('job') !== '0', done: params.get('done') === '1', swim: params.get('swim') === '1' })
+  const out = createOuting({ tod: num > 0 && num < 1 ? num : START_T, seen: params.get('seen') === '1', job: params.get('job') !== '0', done: params.get('done') === '1', nightfall: params.get('nightfall') === '1', swim: params.get('swim') === '1' })
   let guest = null, gone = false, told = 0, was = null
   // (home: the map is seen from above and the player is in the house still, out through its front door)
   const me = { x: start.x, z: start.z, board: 'main', yaw: start.yaw, drive: null, home: start === START.hem }
   world.host(({ scene, emit, ground, board, renew }) => {
-    const group = new THREE.Group(); group.name = 'story'; scene.add(group)
-    const men = SMOKERS.map((p, i) => {
-      const g = workerSmoker(i), y = ground(p.x, p.z)
-      g.position.set(p.x, y, p.z); group.add(g)
-      return { p, g, smoke: emit.add({ x: 0, y: 0, z: 0, ...SMOKE, on: false }) }
-    })
-    group.add(torn(ground))
-    const den = fox(); den.scale.setScalar(1.15); den.visible = false; group.add(den)
-    const cam = { eye: new THREE.Vector3(), target: new THREE.Vector3() }, car = { x: 0, y: 0, z: 0, h: 0 }
-    const smokersOut = () => { for (const m of men) m.g.visible = m.smoke.on = !out.dark }
-    // they look at whoever comes near
-    const turn = (dt, body) => {
-      if (out.dark || !body) return
-      for (const { p, g, smoke } of men) {
-        const d = Math.hypot(body.x - p.x, body.z - p.z), to = d < 14 ? Math.atan2(body.x - p.x, body.z - p.z) : (p.x - HOLE.x) * .5
-        g.rotation.y += Math.atan2(Math.sin(to - g.rotation.y), Math.cos(to - g.rotation.y)) * Math.min(1, dt * 2)
-        const c = Math.cos(g.rotation.y), s = Math.sin(g.rotation.y)
-        smoke.on = d < 90; smoke.x = p.x + MOUTH.z * s; smoke.y = g.position.y + MOUTH.y; smoke.z = p.z + MOUTH.z * c
-      }
-    }
-    smokersOut()
-    const happen = (e, body) => {
-      if (e === 'film') { car.x = body.x; car.y = body.y; car.z = body.z; car.h = body.h; tellParent({ film: true }) }
-      if (e === 'over') { guest.cam = null; den.visible = false; tellParent({ film: false }) }
-      if (e === 'dark' || e === 'over') { smokersOut(); renew() }
+    const men = atHole({ scene, emit, ground })
+    men.show(!out.open)
+    const happen = e => {
+      // (the film is the page's: nightfall.js. It has the view black before 'night', and stops the world here then)
+      if (e === 'film') tellParent({ film: 'fade' })
+      if (e === 'night') tellParent({ film: 'play', tod: out.tod, seen: out.seen })
+      if (e === 'open') { men.show(false); renew() }
     }
     return guest = {
-      happen,
       get tod() { return out.tod },
-      cam: null,
-      // the men, and the way they bar
-      solids: () => out.dark ? [] : [...SMOKERS, { x: HOLE.x, z: HOLE.z, w: HOLE.w + .4, d: .4, a: 0 }],
+      solids: () => out.solids,
       placeAt: (x, z) => gone ? null : out.placeAt(x, z),
       prompt: id => id === 'home' || id === 'simmaren' ? 'Gå in' : 'Kryp in',
       go(id) { if (gone) return; gone = true; tellParent({ go: id, tod: out.tod, seen: out.seen, cars: world.cars() }) },
-      skip: () => out.skip(),
       // where the player is, for the marker on the map
       you() {
         const c = me.drive && !world.walking ? world.cars()[me.drive] : null
@@ -70,16 +47,8 @@ export function goOutside(world, params, { reduce = false } = {}) {
       update(dt, fp) {
         const body = fp.body
         if (body) { me.x = body.x; me.z = body.z; me.board = board(); me.drive = fp.mode === 'walk' ? null : fp.carKind; me.home = false }
-        for (const e of out.step(dt, body, fp.mode)) happen(e, body)
-        turn(dt, body)
-        if (out.film) {
-          const t = out.film.t, q = filmAt(t, car, ground, reduce), f = foxAt(t)
-          cam.eye.set(...q.eye); cam.target.set(...q.target); guest.cam = cam
-          // (never through a hill)
-          cam.eye.y = Math.max(cam.eye.y, ground(cam.eye.x, cam.eye.z) + .7)
-          den.visible = q.shot === 'fox'
-          if (den.visible) { den.position.set(FOX.x, ground(FOX.x, FOX.z), FOX.z); den.rotation.y = -.9; den.userData.pose(f.down, f.eyes) }
-        }
+        for (const e of out.step(dt, body, fp.mode)) happen(e)
+        men.turn(dt, body)
         if ((told -= dt) < 0) { told = .2; tell(fp) }
       },
     }
@@ -98,8 +67,32 @@ export function goOutside(world, params, { reduce = false } = {}) {
   const wheel = CARS.find(k => k === params.get('drive'))
   if (wheel) world.driveCar(wheel, true)
   else if (start !== START.hem) world.enterWalk(start.x, start.z, start.yaw, true)
-  if (import.meta.env.DEV && typeof window !== 'undefined') window.__out = { out, get guest() { return guest }, me, FILM, SEEN, film(t) { const b = { x: HOLE.x, y: 0, z: HOLE.z + 8, h: 1.57 }; for (const m of ['walk', 'drive']) if (!out.film) for (const e of out.step(0, b, m)) guest.happen(e, b); if (out.film) out.film.t = t; return !!out.film } }
   return { you: () => guest.you(), back: () => guest.back() }
+}
+
+// What there is to see by the hole, on the map and in the film (cinematics/nightfall/): the cut fence and the men who smoke
+// in front of it. show(on): the men; turn(dt, body): they look at whoever comes near
+export function atHole({ scene, emit, ground }) {
+  const group = new THREE.Group(); group.name = 'story'; scene.add(group)
+  const men = SMOKERS.map((p, i) => {
+    const g = workerSmoker(i), y = ground(p.x, p.z)
+    g.position.set(p.x, y, p.z); group.add(g)
+    return { p, g, smoke: emit.add({ x: 0, y: 0, z: 0, ...SMOKE, on: false }) }
+  })
+  group.add(torn(ground))
+  let there = true
+  return {
+    show(on) { there = on; for (const m of men) m.g.visible = m.smoke.on = on },
+    turn(dt, body) {
+      if (!there || !body) return
+      for (const { p, g, smoke } of men) {
+        const d = Math.hypot(body.x - p.x, body.z - p.z), to = d < 14 ? Math.atan2(body.x - p.x, body.z - p.z) : (p.x - HOLE.x) * .5
+        g.rotation.y += Math.atan2(Math.sin(to - g.rotation.y), Math.cos(to - g.rotation.y)) * Math.min(1, dt * 2)
+        const c = Math.cos(g.rotation.y), s = Math.sin(g.rotation.y)
+        smoke.on = d < 90; smoke.x = p.x + MOUTH.z * s; smoke.y = g.position.y + MOUTH.y; smoke.z = p.z + MOUTH.z * c
+      }
+    },
+  }
 }
 
 // the mesh cut and folded back on both sides of the hole

@@ -10,7 +10,7 @@
     "inspect-model": "bun cinematics/review.js inspect-model",
     "preview-film": "bun cinematics/review.js preview-film",
     "render-film": "bun cinematics/review.js render-film",
-    "films": "bun cinematics/render.js --film drive745",
+    "films": "bun cinematics/render.js --film drive745 && bun cinematics/render.js --film nightfall",
     "dev": "vite",
     "build": "vite build",
     "build:editor": "vite build --config vite.editor.config.js",

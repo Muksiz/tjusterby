@@ -74,7 +74,7 @@ export function meshFootprints(roots, ground) {
 
 // o: { scene, camera, controls, el, keys, reduce, hooks (onWalk(state), onFollow), ground(x, z) (as drawn), winter() and snowFall() (0..1), roadSnow() (roadsnow.js, or null), water(x, z)
 // (deep), level(x, z) (the water's surface, -Infinity on land), board() ('main' or 'lovisa': the one on show), between(x, z) (out on the road between them), fade(then) (black, then() and light again), roads() (the streets now), bounds, solids() (boxes and circles: walk.js solidGrid's), night(), letGo() (stop
-// following and flights), filmed() (a film's camera has the view), fov(deg) (sets the camera's lens and frames the view again) }
+// following and flights), fov(deg) (sets the camera's lens and frames the view again) }
 export function createFirstPerson(o) {
   const { camera, controls, el, keys } = o
   let on = false, mode = null // 'walk', 'drive', or 'leave' on the way back up
@@ -426,8 +426,6 @@ export function createFirstPerson(o) {
     if (o.fade) o.fade(then); else then()
   }
 
-  // the car as its driver sees it, or as everybody else does
-  function shell(seated) { interior.group.visible = seated; carModel.userData.exterior.visible = !seated }
   // Cut directly between views so the camera never travels through the
   // opaque rear glass. Lights stay on the car while the shell is hidden.
   function toggleView() {
@@ -439,7 +437,8 @@ export function createFirstPerson(o) {
     }
     interior = interiors[kind]
     inside = !inside
-    shell(inside)
+    interior.group.visible = inside
+    carModel.userData.exterior.visible = !inside
     chase.orbit = car.sunk && !inside ? SIDE : 0; chase.tilt = 0
     chase.fresh = true
     blend.t = 1
@@ -703,8 +702,6 @@ export function createFirstPerson(o) {
     if (debris) debris.update(simDt, o.ground)
     if (skids) skids.update(simDt)
     if (car && carModel) {
-      // (in a film the car is seen from outside, wherever its driver looks from)
-      if (inside) { const seated = !o.filmed?.(); if (interior.group.visible !== seated) shell(seated) }
       carModel.position.set(car.x, car.y, car.z)
       carModel.rotation.set(-car.roll, car.h, car.pitch)
       const braking = mode === 'drive' && !car.sunk && (input.handbrake || input.f * car.v < 0)
