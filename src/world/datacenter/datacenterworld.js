@@ -259,6 +259,6 @@ export async function buildDatacenterWorld({ el, keys, lock = null, renderer = n
     // (nothing here follows the shadow map's steps: its shadow is drawn once a room. Only the resolution can give)
     setQuality() {}, setBudget() {},
     look(x, z, yaw = me.yaw, pitch = me.pitch, y = me.y) { const room = roomAt(x, z, y) ?? me.room; Object.assign(me, { x, z, y, yaw, pitch, room }); const f = G.floor(room, x, z, y, 1.6); if (f > -Infinity) me.y = f; st.found = true; look.room = ''; arrive() },
-    state: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, sitting: null, room: plan.rooms[me.room].name }),
+    state: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, sitting: null, room: plan.rooms[me.room].name, id: me.room }),
   }
 }
