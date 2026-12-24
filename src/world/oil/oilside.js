@@ -6,6 +6,7 @@
 import { PAINT as C, paint } from './oilkit.js'
 import { FLARES, TANKS } from '../refineryplan.js'
 import { X, Z, hill, lift } from './oilground.js'
+import { buildGrill } from './oilgrill.js'
 
 const { sin, cos, PI, hypot, atan2, max, min, abs } = Math, TAU = PI * 2
 const CARD = paint(0xb08a58, .1), PAPER = paint(0xf1ead6, .1), CHALK = paint(0xe9e4d4, .1), WOOD = paint(0x9a7248, .15), DARKWOOD = paint(0x6b4a2e, .15), CONE = paint(0xe8622a, .3), GOLD = paint(0xe2b526, .4), TOWEL = paint(0xd9e4ea, .1), BIRCH = paint(0x5f8a3a, .1), SULFUR = paint(0xe6cf2a, .05), GREASE = paint(0xc9ced0, .95), PLASTIC = paint(0xf0f0ea, .4)
@@ -239,7 +240,7 @@ function safety(s) {
     slackare() { s.box(0, 0, 0, 1, 2.1, .06, C.green); s.bar(-.55, 0, 0, -.55, 2.2, 0, .08, C.dark); s.lathe(.55, 0, .28, [[.09, 0], [.09, .5], [.03, .56], [.03, .62], [0, .62]], C.red, { seg: 12 }); s.wall(0, 0, 1.1, .16, 0, 2.1); s.sign('BRANDDÖRR\nHÅLLS STÄNGD', 0, 1.5, .045, .7, .3, 0, RED) },
     // an emergency exit painted on a wall that goes nowhere
     nodutgang() { s.box(0, 0, 0, 3, 2.8, .3, C.brick, { solid: true }); s.sign('NÖDUTGÅNG', 0, 2.4, .17, 1.5, .34, 0, { ...GREEN, glow: 1 }); s.sign(' ', 0, 1.05, .17, .95, 2, 0, { bg: '#d9d4c2', fg: '#000', glow: .2 }); s.sign('◦', .3, 1.05, .18, .15, .15, 0, NOTE) },
-    grill() { s.lathe(0, 0, 0, [[.05, .4], [.28, .62], [.3, .8], [0, .8]], C.black, { seg: 14 }); for (const a of [0, 2.1, 4.2]) s.bar(cos(a) * .3, 0, sin(a) * .3, 0, .5, 0, .03, C.dark); s.lathe(0, .8, 0, [[0, .01], [.26, .02]], C.ember, { seg: 12 }); for (const e of [-.1, 0, .1]) s.bar(-.1, .86, e, .1, .86, e, .035, C.red); s.lamp(0, 1.1, 0, 'ember', 1); s.lathe(.9, 0, .1, [[.2, 0], [.2, .55], [.06, .62], [.06, .7], [0, .7]], C.white, { seg: 12 }); s.sign('GASOL', .9, .35, .31, .3, .12, 0, RED); s.sign('ÖPPEN ELD\nFÖRBJUDEN', -.9, 1.5, 0, .8, .45, 0, { ...RED, double: true }); s.bar(-.9, 0, -.02, -.9, 1.3, -.02, .05, C.dark) },
+    grill() { buildGrill(s) },
     studsmatta() { s.lathe(0, .7, 0, [[1.5, 0], [0, 0]], C.black, { seg: 24 }); s.ring(0, .7, 0, 1.55, .12, C.blue, { seg: 24 }); for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; s.bar(cos(a) * 1.5, 0, sin(a) * 1.5, cos(a) * 1.5, .7, sin(a) * 1.5, .05, C.alu2) } s.post(0, 0, 1.6, 0, .8); s.sign('FALLSKYDD', 0, 1.7, -1.8, 1.3, .35, 0, { ...YELLOW, double: true }); s.bar(0, 0, -1.8, 0, 1.6, -1.8, .06, C.dark) },
     // a ladder on a chair on a cart
     stege() { s.box(0, .25, 0, 1.3, .08, .8, WOOD); for (const [a, b] of [[-.5, -.4], [.5, -.4], [-.5, .4], [.5, .4]]) s.lathe(a, .13, b, [[0, -.04], [.13, -.04], [.13, .04], [0, .04]], C.black, { seg: 10, axis: 'z' }); s.box(0, .7, 0, .5, .05, .5, WOOD); for (const [a, b] of [[-.2, -.2], [.2, -.2], [-.2, .2], [.2, .2]]) s.bar(a, .3, b, a, .72, b, .05, WOOD); s.box(0, .75, -.22, .5, .5, .04, WOOD); for (const e of [-.18, .18]) s.bar(e, .75, .1, e + .15, 4.4, -.2, .05, C.alu); for (let k = 0; k < 11; k++) s.bar(-.18 + k * .0137, 1 + k * .32, .1 - k * .027, .18 + k * .0137, 1 + k * .32, .1 - k * .027, .035, C.alu); s.post(0, 0, .7, 0, 2) },
