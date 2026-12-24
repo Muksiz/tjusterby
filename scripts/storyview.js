@@ -2,8 +2,9 @@
 // are first-person places that look out over the real board, and the computer has a map. The page must not build the whole
 // board for that, so the game itself is asked (scripts/look.js eval, its own browser) for what it has drawn, and it is kept:
 //   home.bin   the land, trees and houses round the player's house (src/story/view.js homeView)
-//   land.bin   the whole board, coarse, with the trees round the refinery (landView), and the computer's map's vectors
-//   map.webp   the ground from above, a pixel a unit, for the computer's map
+//   land.bin   the whole board, coarse, with the trees round the refinery (landView), what sort each house is, the old town
+//              and the cathedral (townView), and the computer's map's vectors
+//   map.webp   the ground from above, a pixel a unit, for the computer's map and the ground far from the house and the simhall
 // Run it again after the map has changed:   bun scripts/storyview.js
 import { deflateSync } from 'node:zlib'
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -56,9 +57,13 @@ async function gather(W, to) {
   const box = b => [b.x, b.z, b.w ?? 4, b.d ?? 5, b.h ?? 2.4, b.rh ?? 0, b.a ?? 0].map(r2).concat(b.wall ?? 0, b.roof ?? 0)
   const roads = s.roads.map(r => ({ name: r.name, kind: r.kind, w: r2(r.w), line: slim(r.line, .12) })).filter(r => r.line.length > 1)
   const lanes = s.lanes.map(l => ({ w: r2(l.w), gravel: KINDS[l.kind].tex === 1 ? 1 : 0, line: slim(l.pts, .2) }))
+  // (what sort each house is: an index into sorts)
+  const names = new Map(), sort = h => { const k = JSON.stringify([h.kind ?? null, h.style ?? null]); if (!names.has(k)) names.set(k, names.size); return names.get(k) }
+  const town = { sort: s.houses.filter(q => !q.playerHome).map(sort), old: s.oldTown.map(whole), church: s.church.map(r2) }
   await post('land', JSON.stringify({ meta: {
     height: { x0: G.x0, z0: G.z0, step: K, w, h }, G: { x0: G.x0, z0: G.z0, w: G.w, h: G.h }, kindStep: K,
     labels: W.debug.labels.map(([t, x, z, cls]) => [t, r2(x), r2(z), cls]), roads, lanes, houses: s.houses.filter(q => !q.playerHome).map(box), garages: s.garages.map(box),
+    town: { ...town, sorts: [...names.keys()].map(k => JSON.parse(k)) },
   } }))
   await post('land.height', grid(G.x0, G.z0, K, w, h)); await post('land.kinds', far)
   // (the refinery draws at most 26,000 trees, the nearest: assets/oil/land.js)

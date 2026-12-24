@@ -2,7 +2,7 @@
 // cards cut out of one painted picture; every kind is instanced in squares of the ground, the far ones not drawn (or, the
 // trees, as rougher ones).
 import * as THREE from 'three/webgpu'
-import { Discard, Fn, If, attribute, cameraPosition, float, mix, normalize, positionGeometry, sin, smoothstep, texture, uv, varying, vec3, vec4 } from 'three/tsl'
+import { Discard, Fn, If, attribute, cameraPosition, float, mix, normalize, positionGeometry, sin, smoothstep, step, texture, uv, varying, vec3, vec4 } from 'three/tsl'
 import { rng } from '../../world/geo.js'
 import { many } from './geometry.js'
 import { turned } from './air.js'
@@ -117,8 +117,9 @@ function bush() { const s = new Shape(), r = rng(12); for (let k = 0; k < 13; k+
 function wall(hang) { const s = new Shape(); if (hang) s.quad('ivy', [[-.45, -1.5, .04], [.45, -1.5, .04], [.45, .05, .02], [-.45, .05, .02]], [0, .4, .9], [1, 1, 0, 0]); else { s.quad('ivy', [[-.6, -.6, .03], [.6, -.6, .09], [.6, .6, .03], [-.6, .6, .09]], [0, .35, .93], [.15, .15, .15, .15]); s.quad('ivy', [[-.4, -.42, .16], [.42, -.4, .1], [.4, .42, .16], [-.42, .4, .2]], [.2, .5, .8], [.3, .3, .3, .3]) } return s.done() }
 
 // plants: [{ kind, x, y, z, s, a, sun }] (sun: how much of it reaches there, for an air that asks); autumn: the birches
-// yellow, the bracken brown; shadows: the near trees cast them
-export function buildPlants(air, plants, { low = false, autumn = false, shadows = false } = {}) {
+// yellow, the bracken brown; shadows: the near trees cast them; square: how
+// wide a square of the ground is that is one mesh a kind. air.turn: autumn as a uniform instead; air.laden: how much snow lies on them (1)
+export function buildPlants(air, plants, { low = false, autumn = false, shadows = false, square = 48 } = {}) {
   const group = new THREE.Group(), pic = paintLeaves(low ? 128 : 256, autumn), { u, leafLight, hazeV, noise } = air
   const m = air.material(THREE.DoubleSide), at = attribute('iAt', 'vec4'), how = attribute('iHow', 'vec3'), sw = attribute('sway', 'float'), give = sw.max(0)
   const big = positionGeometry.mul(at.w), blow = sin(u.time.mul(1.3).add(at.x.mul(.21)).add(at.z.mul(.17)).add(big.y.mul(.25))).mul(.6).add(sin(u.time.mul(3.7).add(at.x).add(big.x.mul(1.4))).mul(.25)).mul(give).mul(.055).mul(at.w.min(1.4)), w1 = turned(big, how.x).add(at.xyz).add(vec3(blow, blow.mul(.2), blow.mul(-.7)))
@@ -126,19 +127,26 @@ export function buildPlants(air, plants, { low = false, autumn = false, shadows 
   // (lit at the corners, not in every pixel: in the deep forest a pixel is a dozen leaves behind one another)
   const n1 = turned(attribute('normal', 'vec3'), how.x), grit = texture(noise, w1.xz.mul(.05)).level(0).x.add(.5), trunk1 = smoothstep(-.001, -.01, sw)
   const E = varying(leafLight({ p: w1, n: normalize(n1), sun: how.z.mul(mix(float(.45), 1, smoothstep(1, 9, big.y))) })), air1 = varying(hazeV(w1)), trunk = varying(trunk1), l = varying(w1.distance(cameraPosition)), tone = varying(mix(how.y.mul(.4).add(.32).mul(grit), sw.negate(), trunk1))
-  const snow = varying(u.winter.mul(smoothstep(.35, .8, n1.y.add(texture(noise, w1.xz.mul(.7)).level(0).x.sub(.5)))).mul(trunk1.oneMinus()).mul(.6))
+  const snow = varying(u.winter.mul(smoothstep(.35, .8, n1.y.add(texture(noise, w1.xz.mul(.7)).level(0).x.sub(.5)))).mul(trunk1.oneMinus()).mul(.6 * (air.laden ?? 1)))
   m.colorNode = Fn(() => {
     const t = texture(pic, uv())
     // (leaves right before the eyes thin out, so one isn't blinded by the branch one walks through)
     If(t.a.lessThan(mix(float(.5), float(.28), smoothstep(8, 60, l)).add(smoothstep(2.1, .7, l).mul(trunk.oneMinus()).mul(.6))), () => { Discard() })
-    return vec4(mix(air1.rgb, mix(t.rgb.mul(tone), vec3(.62, .67, .74), snow).mul(E), air1.w), 1)
+    let c = t.rgb
+    // (an air that says how far autumn has got: the birches' and the lindens' leaves turn, and fall by winter)
+    if (air.turn) {
+      const q = uv(), box = (a, b) => step(a, q.x).mul(step(q.x, a + .25)).mul(step(b, q.y)).mul(step(q.y, b + .25)), broad = box(.5, .75).add(box(0, .25)).mul(trunk.oneMinus()), y = c.g.mul(1.5)
+      If(broad.mul(u.winter).greaterThan(.5).and(texture(noise, q.mul(9)).x.greaterThan(.34)), () => { Discard() })
+      c = mix(c, mix(vec3(y.mul(1.5), y.mul(.95), y.mul(.12)), vec3(y.mul(1.35), y.mul(.5), y.mul(.1)), varying(how.y).mul(.8)), broad.mul(air.turn).mul(.9))
+    }
+    return vec4(mix(air1.rgb, mix(c.mul(tone), vec3(.62, .67, .74), snow).mul(E), air1.w), 1)
   })()
   const SHAPES = { spruce: [conifer('spruce'), conifer('spruce', true)], pine: [conifer('pine'), conifer('pine', true)], birch: [birch(), birch(true)], scots: [scots(), scots(true)], bush: [bush()], fern: [cross('fern', .8, .95, 5, .55)], grass: [cross('grass', 1.25, .6, 3, .2)], fireweed: [cross('fireweed', .75, 1.5, 2)], ivy: [wall()], hang: [wall(true)],
     linden: [linden(), linden(true)], berry: [cross('berry', .85, .42, 4, .22)], reed: [cross('reed', 1.1, 1.7, 3, .12)], moss: [lumps([[.75, .16, 'moss', .22, 10, 3]], 4)], rock: [lumps([[1, .85, 'rock', .16, 10, 5]], 8)], log: [log()], stump: [stump()], snag: [snag()] }
   // how far each is seen, and where a tree gets rough
-  const FAR = { spruce: 900, pine: 900, birch: 900, scots: 900, bush: 190, fern: 85, grass: 62, fireweed: 120, ivy: 230, hang: 170, linden: 900, berry: 60, reed: 130, moss: 75, rock: 260, log: 200, stump: 90, snag: 500 }, NEAR = low ? 26 : 60, SQ = 48, k0 = low ? .6 : 1
+  const FAR = { spruce: 900, pine: 900, birch: 900, scots: 900, bush: 190, fern: 85, grass: 62, fireweed: 120, ivy: 230, hang: 170, linden: 900, berry: 60, reed: 130, moss: 75, rock: 260, log: 200, stump: 90, snag: 500 }, NEAR = low ? 26 : 60, k0 = low ? .6 : 1
   const cells = new Map(), r = rng(55)
-  for (const q of plants) { const k = `${q.kind}|${Math.floor(q.x / SQ)}|${Math.floor(q.z / SQ)}`; let c = cells.get(k); if (!c) cells.set(k, c = []); c.push(q) }
+  for (const q of plants) { const k = `${q.kind}|${Math.floor(q.x / square)}|${Math.floor(q.z / square)}`; let c = cells.get(k); if (!c) cells.set(k, c = []); c.push(q) }
   const list = []
   for (const [key, c] of cells) {
     const kind = key.split('|')[0], A = new Float32Array(c.length * 4), B = new Float32Array(c.length * 3), box = new THREE.Box3(), v = new THREE.Vector3()

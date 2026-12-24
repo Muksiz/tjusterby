@@ -1007,7 +1007,7 @@ function pigeon(D, x, z, ry) {
 }
 
 // a season's own meshes: { group, pools }
-function seasonLayer(plan, groundY) {
+function seasonLayer(plan, groundY, crowns = true) {
   const D = drawer(groundY, plan.season), winter = plan.season === 'winter'
   for (const s of plan.stalls) (s.kind === 'hut' ? hut : tent)(D, s)
   for (const t of plan.tables) umbrellaTable(D, t)
@@ -1018,7 +1018,7 @@ function seasonLayer(plan, groundY) {
   for (const a of plan.arches) arch(D, a)
   for (const p of PLANTERS) {
     if (plan.trees === 'bare') bareTree(D, p)
-    else crown(D, p, plan.trees)
+    else if (crowns) crown(D, p, plan.trees)
   }
   if (plan.centre === 'christmasTree') christmasTree(D)
   else fountain(D, plan.centre === 'fountain')
@@ -1090,14 +1090,15 @@ function seasonLayer(plan, groundY) {
 // Borgå torg as a group: the square, and the season's layer on it. group.setSeason(season) shows a season (built the
 // first time); group.update(t, night, snow) turns the lights up after dark and lets them twinkle, and moves the
 // fountain's water (t: seconds; 0 holds them still), which runs only once the snow has gone.
-export function marketSquare(w, d, groundY = () => 0, { season = 'summer' } = {}) {
+// (crowns: false: whoever asks puts trees of its own in the planters, but for winter's bare ones)
+export function marketSquare(w, d, groundY = () => 0, { season = 'summer', crowns = true } = {}) {
   const group = new THREE.Group()
   group.add(square(w, d, groundY))
   const layers = {}
   let shown = null, night = 0
   group.setSeason = s => {
     if (!MARKET_SEASONS.includes(s) || s === shown) return
-    if (!layers[s]) { layers[s] = seasonLayer(marketPlan(s), groundY); group.add(layers[s].group) }
+    if (!layers[s]) { layers[s] = seasonLayer(marketPlan(s), groundY, crowns); group.add(layers[s].group) }
     for (const [k, l] of Object.entries(layers)) l.group.visible = k === s
     shown = s
     uMoss.value = MOSS[s]
