@@ -3,25 +3,23 @@
 // models; farther off cones and boxes; past that the woods are one sheet raised to their tops, with trees only where they
 // are seen against something. The air between turns it all pale and blue. Everything stands in the house's metres.
 import * as THREE from 'three/webgpu'
-import { Fn, attribute, cameraPosition, float, max, mix, normalize, positionGeometry, positionWorld, pow, sin, smoothstep, texture, uniform, varying, vec2, vec3, vec4 } from 'three/tsl'
+import { Fn, attribute, cameraPosition, float, max, mix, normalize, positionWorld, pow, sin, smoothstep, texture, uniform, varying, vec2, vec3, vec4 } from 'three/tsl'
 import { PER, bales, WHOLE, canopy, createHomeVista, farTrees, grain, homeGreenery, homeGrid, homeHouses, homeRoads, poles, roadway, skylineOf, toMap } from '../../world/homevista.js'
 import { rng } from '../../world/geo.js'
 import { HOME_LAYOUT } from '../../world/homeplan.js'
 import { KINDS as LANES } from '../../world/lanes.js'
 import { KINDS as NAMES } from '../../world/paint.js'
-import { clumpGeometry } from '../../world/plants.js'
 import { PLAYER_HOME } from '../../world/playerhome.js'
 import { garageGeos, hallGeos, homeGeos } from '../buildings/homes.js'
 import { HOME_STYLES } from '../buildings/homeStyles.js'
 import { buildSea, createDaylight } from '../cabin/vista.js'
-import { turned } from '../oil/air.js'
-import { many } from '../oil/geometry.js'
 import { buildGlows } from '../oil/glows.js'
 import { farHouses } from '../oil/land.js'
 import { buildPlants } from '../oil/plants.js'
 import { Bag, PLAIN, WINDOW, houseSkin } from '../vista/houses.js'
 import { groundShadows } from '../vista/shadows.js'
 import { buildTraffic } from '../vista/traffic.js'
+import { buildTufts } from '../vista/tufts.js'
 import { buildWoods } from '../vista/woods.js'
 
 const home = PLAYER_HOME.house, MID = [0, -6], SHADE = 160, FIELDS = 200
@@ -65,23 +63,6 @@ function groundKinds(map) {
   }
   const t = new THREE.DataTexture(a, n, n); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true
   return t
-}
-
-// ---------- the fields' grain ----------
-function buildGrain(air, rows, group) {
-  const { u } = air, A = attribute('iAt', 'vec4'), H = attribute('iHow', 'vec4'), P = positionGeometry, m = air.material(THREE.DoubleSide), r = rng(5)
-  const blow = sin(u.time.mul(1.1).add(A.x.mul(.17)).add(A.z.mul(.11))).mul(.6).add(sin(u.time.mul(2.7).add(A.x)).mul(.2)).mul(P.y.mul(P.y)).mul(.12), w = turned(P.mul(A.w), H.w).add(A.xyz).add(vec3(blow, 0, blow.mul(-.6)))
-  m.positionNode = w
-  // (lit at the corners. Dark down among the stems, and the ears a little lighter than the straw)
-  const E = varying(air.shade({ p: w, n: vec3(0, 1, 0), albedo: vec3(1), wrap: .3 })), tone = varying(attribute('color', 'vec3')), up = varying(P.y), crop = mix(varying(H.xyz), vec3(.16, .26, .06), u.fresh)
-  m.colorNode = Fn(() => vec4(air.veil(crop.mul(tone).mul(smoothstep(-.1, .8, up).mul(.85).add(.22)).mul(E), positionWorld), 1))()
-  for (const fine of [true, false]) {
-    const list = rows.filter(q => q.fine === fine), at = new Float32Array(list.length * 4), how = new Float32Array(list.length * 4)
-    if (!list.length) continue
-    list.forEach((q, i) => { at.set([q.x, q.y, q.z, q.s], i * 4); const c = CROPS[q.crop] ?? CROPS[1], k = r.range(.72, 1.15); how.set([c[0] * k, c[1] * k, c[2] * k, q.a], i * 4) })
-    const shape = clumpGeometry(fine ? { blades: 8, height: .84, width: .015, spread: .4, lean: .18, ear: .15 } : { blades: 5, height: .84, width: .045, spread: .5, lean: .14, ear: .14 })
-    const mesh = new THREE.Mesh(many(shape, list.length, { iAt: [at, 4], iHow: [how, 4] }), m); mesh.name = 'grain'; mesh.frustumCulled = false; group.add(mesh)
-  }
 }
 
 // ---------- the wires along the road ----------
@@ -153,7 +134,8 @@ export function* surroundingsSteps(map, { above, below, haze, clear, low = false
   buildWoods(air, trees.filter(t => t.d >= whole), vista.y, r, group)
   for (const t of trees) if (t.d < whole) green.push({ kind: ['spruce', 'scots', 'birch'][t.kind], x: t.x, y: vista.y(t.x, t.z) - .15, z: t.z, s: t.s * .95, a: t.a, sun: 1, far: true })
   const plants = buildPlants(air, green, { low }); plants.group.name = 'greenery'; group.add(plants.group)
-  const field = new THREE.Group(); buildGrain(air, rows, field); group.add(field)
+  const field = new THREE.Group(), toned = rows.map(q => { const k = r.range(.72, 1.15); return { ...q, c: (CROPS[q.crop] ?? CROPS[1]).map(v => v * k) } }), green1 = c => mix(c, vec3(.16, .26, .06), u.fresh)
+  field.add(buildTufts(air, toned.filter(q => q.fine), { blades: 8, height: .84, width: .015, spread: .4, lean: .18, ear: .15 }, { shadows, tint: green1, name: 'grain' }).group, buildTufts(air, toned.filter(q => !q.fine), { blades: 5, height: .84, width: .045, spread: .5, lean: .14, ear: .14 }, { shadows, tint: green1, name: 'grain' }).group); group.add(field)
   const WIDE = { linden: [3.4, 9], birch: [2.5, 12], scots: [2.4, 13], spruce: [2.3, 14], bush: [1, 1.6] }
   for (const t of green) if (WIDE[t.kind] && !t.far) crowns.push({ x: t.x, z: t.z, r: WIDE[t.kind][0] * t.s, h: WIDE[t.kind][1] * t.s })
   for (const t of trees) if (t.d < SHADE * 1.25) crowns.push({ x: t.x, z: t.z, r: 2.8 * t.s, h: 13 * t.s })

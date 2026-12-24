@@ -3,12 +3,13 @@
 // the refinery's far houses and woods behind them; the river; the streets painted from above into one picture that lies over
 // the land. The shadows are one picture too, drawn from above when the sun has moved. Everything stands in the hall's metres.
 import * as THREE from 'three/webgpu'
-import { Fn, attribute, cameraPosition, exp, max, mix, normalize, positionWorld, smoothstep, texture, uniform, varying, vec2, vec3, vec4 } from 'three/tsl'
+import { Fn, attribute, cameraPosition, exp, max, mix, normalize, positionWorld, pow, smoothstep, texture, uniform, varying, vec2, vec3, vec4 } from 'three/tsl'
 import { HALL_TURN } from '../../world/bathentry.js'
-import { H0, MID, PARK, PER, RIVER, ROOM_BOXES, TORG, TRIM, bankShade, createTown, greenery, hOf, lotD, occupied, streetLamps, streets, toHere, toMap, townGrid, townHouses, yOf } from '../../world/bathtown.js'
-import { ROOMS, ROOM_IDS } from '../../world/bathplan.js'
+import { H0, MID, PARK, PER, RIVER, ROOM_BOXES, TORG, TRIM, bankShade, createTown, greenery, hOf, lawnGrass, lotD, lotY, occupied, streetLamps, streets, toHere, toMap, townGrid, townHouses, treetops, yOf } from '../../world/bathtown.js'
+import { ROOMS, ROOM_IDS, faceOf, portalsOf, sideOf } from '../../world/bathplan.js'
 import { rng } from '../../world/geo.js'
 import { KINDS as LANES } from '../../world/lanes.js'
+import { PLANTERS } from '../../world/marketplan.js'
 import { marketFloor, marketGround } from '../../world/props.js'
 import { alexanderBridge, bridgeSpanSamples, mannerheimBridge } from '../buildings/porvoobridges.js'
 import { buildBlockGroup } from '../buildings/block.js'
@@ -18,6 +19,7 @@ import { HOME_STYLES } from '../buildings/homeStyles.js'
 import { marketSquare } from '../buildings/market.js'
 import { buildOldPorvooGroup } from '../buildings/oldporvoo.js'
 import { sight } from '../buildings/sights.js'
+import { skinOut } from './outside.js'
 import { OUT } from './surfaces.js'
 import { buildSea, createDaylight } from '../cabin/vista.js'
 import { buildGlows } from '../oil/glows.js'
@@ -26,6 +28,7 @@ import { buildPlants } from '../oil/plants.js'
 import { Bag, LAMP, PANE, PLAIN, WHITE, WINDOW, houseSkin } from '../vista/houses.js'
 import { groundShadows } from '../vista/shadows.js'
 import { buildTraffic } from '../vista/traffic.js'
+import { buildTufts } from '../vista/tufts.js'
 import { buildWoods } from '../vista/woods.js'
 
 const SECTORS = 6, SHADE = 340
@@ -74,7 +77,7 @@ function paintGround(town, ways, houses, half, n, fine) {
   // the hall's own park over whatever ran there, and the drive from its doors to the nearest street
   const [ox, oz] = toMap(0, 0); g.save(); g.translate(ox, oz); g.rotate(HALL_TURN * -1); g.scale(1 / PER, 1 / PER)
   g.fillStyle = g.strokeStyle = '#86a052'; g.lineWidth = 17; g.lineJoin = 'round'
-  for (const [a, b, c, d] of [...ROOM_BOXES, [-52, 46, 28, 54]]) { g.fillRect(a, c, b - a, d - c); g.strokeRect(a, c, b - a, d - c) }
+  for (const [a, b, c, d] of [...ROOM_BOXES, [-52, 46, 28, 54], [-10, 54, -84, -60]]) { g.fillRect(a, c, b - a, d - c); g.strokeRect(a, c, b - a, d - c) }
   let best = null
   for (const s of ways) for (const p of s.line) { const d = Math.hypot(p[0] - 17, p[1] - 50); if (p[1] > 30 && (!best || d < best[2])) best = [p[0], p[1], d] }
   if (best) for (const [c, w] of [['#d2cec2', 8.4], ['#5d5e62', 7.4]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(17, 46); g.quadraticCurveTo(17, best[1] * .5 + 25, best[0], best[1]); g.stroke() }
@@ -98,12 +101,17 @@ function lampPools(lamps, n = 512) {
 export function* townSteps(S, map, { low = false, autumn = false } = {}) {
   const group = new THREE.Group(), town = createTown(map), { skyLight, skyBelow, haze, time } = S.uniforms, r = rng(1602); group.name = 'town'
   const thick = uniform(1 / 2600), tint = uniform(new THREE.Color(.6, .7, .8))
-  const air = createDaylight({ above: skyLight.mul(OUT), below: skyBelow.mul(OUT), haze: tint, time, clear: p => exp(p.distance(cameraPosition).mul(thick).negate()) }), { u, noise } = air, made = air.material
+  const through = p => exp(p.distance(cameraPosition).mul(thick).negate())
+  const air = createDaylight({ above: skyLight.mul(OUT), below: skyBelow.mul(OUT), haze: tint, time, clear: p => pow(vec3(through(p)), vec3(.72, 1, 1.5)) }), { u, noise } = air, made = air.material
+  // (blue light is scattered most and red least: what is far turns blue before it turns pale)
+  air.hazeV = p => vec4(air.air(normalize(p.sub(cameraPosition))), through(p))
   // (the rain forest's damp and the water's murk lie over it as over the rest: the scene's own fog)
   air.material = side => { const m = made(side); m.fog = true; return m }
   air.paint = .8; air.crown = autumn ? vec3(.34, .2, .03) : vec3(.1, .16, .035); air.needles = vec3(.03, .062, .028)
   void haze
   const houses = townHouses(town, { low }), ways = streets(town), taken = occupied(town, houses, ways), lamps = streetLamps(town, ways), green = greenery(town, houses, ways, taken, { low })
+  if (map && map.season !== 'winter') for (const p of PLANTERS) { const [mx, mz, a] = TORG.site, c = Math.cos(a), q = Math.sin(a), [x, z] = toHere(mx + p.x * c + p.z * q, mz - p.x * q + p.z * c); green.near.push({ kind: 'linden', x, y: town.y(x, z) + .75, z, s: .62 * p.s, a: p.x, sun: 1 }) }
+  climbers(green.near)
   yield
   const land = townGrid(town, { low }), blocks = [], crowns = [], lights = []
 
@@ -137,7 +145,7 @@ export function* townSteps(S, map, { low = false, autumn = false } = {}) {
   }
   yield
   if (map) {
-    const [x, z, a] = TORG.site, g = marketSquare(TORG.w, TORG.d, marketGround(yAt), { season: map.season ?? 'summer' }), at = toHere(x, z)
+    const [x, z, a] = TORG.site, g = marketSquare(TORG.w, TORG.d, marketGround(yAt), { season: map.season ?? 'summer', crowns: false }), at = toHere(x, z)
     // (the fountain's jets move in a shader of their own: left out)
     g.traverse(o => { if (o.name === 'flow' || o.name === 'pool') o.visible = false })
     const b = new Bag(); b.model(g, spot(x, marketFloor(yAt), z, a), { foot: town.y(...at) - .5, seed: 7 }); gone(g)
@@ -186,24 +194,30 @@ export function* townSteps(S, map, { low = false, autumn = false } = {}) {
   const pools = lampPools(lamps)
   yield
 
+  const lawn = buildTufts(air, lawnGrass(town, taken, { low }), { blades: low ? 6 : 9, height: .15, width: .015, spread: .2, lean: .5 }, { shadows, name: 'lawn', reach: 60 }); group.add(lawn.group)
+  yield
+
   // ----- the ground -----
-  const { xs, zs, ys, nx, nz } = land, pos = new Float32Array(nx * nz * 3), nrm = new Int8Array(nx * nz * 4), flat = new Float32Array(nx * nz * 2), idx = [], [cx, cz] = toMap(...MID)
+  const { xs, zs, ys, nx, nz } = land, pos = new Float32Array(nx * nz * 3), nrm = new Int8Array(nx * nz * 4), flat = new Float32Array(nx * nz * 3), idx = [], [cx, cz] = toMap(...MID)
   for (let j = 0, i = 0; j < nz; j++) for (let k = 0; k < nx; k++, i++) {
     const x = xs[k], z = zs[j], a = Math.max(0, k - 1), b = Math.min(nx - 1, k + 1), c = Math.max(0, j - 1), d = Math.min(nz - 1, j + 1), gx = -(ys[j * nx + b] - ys[j * nx + a]) / (xs[b] - xs[a]), gz = -(ys[d * nx + k] - ys[c * nx + k]) / (zs[d] - zs[c]), l = 127 / Math.hypot(gx, 1, gz), m = toMap(x, z)
-    pos.set([x, ys[i], z], i * 3); nrm.set([gx * l, l, gz * l, 0], i * 4); flat.set([m[0] - cx, m[1] - cz], i * 2)
+    const top = treetops(town, x, z)
+    pos.set([x, ys[i] + top, z], i * 3); nrm.set([gx * l, l, gz * l, 0], i * 4); flat.set([m[0] - cx, m[1] - cz, Math.min(1, top / 5)], i * 3)
     if (!k || !j || [i, i - 1, i - nx, i - nx - 1].every(v => ys[v] < RIVER - 5)) continue
     const mx = (x + xs[k - 1]) / 2, mz = (z + zs[j - 1]) / 2
     if (ROOM_BOXES.some(q => mx > q[0] && mx < q[1] && mz > q[2] && mz < q[3])) continue
     idx.push(i - nx - 1, i - 1, i, i - nx - 1, i, i - nx)
   }
-  const sheet = new THREE.BufferGeometry(); sheet.setAttribute('position', new THREE.BufferAttribute(pos, 3)); sheet.setAttribute('nrm', new THREE.BufferAttribute(nrm, 4, true)); sheet.setAttribute('onMap', new THREE.BufferAttribute(flat, 2)); sheet.setIndex(idx)
+  const sheet = new THREE.BufferGeometry(); sheet.setAttribute('position', new THREE.BufferAttribute(pos, 3)); sheet.setAttribute('nrm', new THREE.BufferAttribute(nrm, 4, true)); sheet.setAttribute('onMap', new THREE.BufferAttribute(flat, 3)); sheet.setIndex(idx)
   const paints = map && typeof document !== 'undefined' ? [[190, low ? 1024 : 2048, true], [1000, low ? 1024 : 2048, false]].map(([half, px, f]) => ({ half, t: paintGround(town, ways, houses, half, px, f) })) : [], turf = air.material()
   turf.colorNode = Fn(() => {
-    const p = positionWorld, m = varying(attribute('onMap', 'vec2')), n0 = normalize(varying(attribute('nrm', 'vec4')).xyz), l = p.distance(cameraPosition), look = q => texture(q.t, m.div(q.half * 2).add(.5)).rgb
+    const p = positionWorld, on = varying(attribute('onMap', 'vec3')), m = on.xy, n0 = normalize(varying(attribute('nrm', 'vec4')).xyz), l = p.distance(cameraPosition), look = q => texture(q.t, m.div(q.half * 2).add(.5)).rgb
     const seen = paints.length ? mix(look(paints[0]), look(paints[1]), smoothstep(.86, .98, max(m.x.abs(), m.y.abs()).div(paints[0].half))) : vec3(.21, .32, .1)
     // (grass is what is greener than red or blue: it is uneven, asphalt only a little)
-    const grass = smoothstep(.0, .06, seen.y.sub(max(seen.x.mul(.98), seen.z))), a = texture(noise, p.xz.mul(.037)), b = texture(noise, p.xz.mul(.29)), c = texture(noise, p.xz.mul(1.7)), near = smoothstep(130, 20, l)
-    const bumps = a.x.sub(.5).mul(.7).add(b.x.sub(.5).mul(.55)).add(c.x.sub(.5).mul(.8).mul(near)), base = seen.mul(bumps.mul(grass.mul(.75).add(.25)).add(1)).mul(mix(vec3(1), vec3(.78, .84, .7), grass))
+    const grass = smoothstep(.0, .06, seen.y.sub(max(seen.x.mul(.98), seen.z))), a = texture(noise, p.xz.mul(.037)), b = texture(noise, p.xz.mul(.29)), c = texture(noise, p.xz.mul(1.7)), d = texture(noise, p.xz.mul(6.3)), near = smoothstep(130, 20, l), close = smoothstep(26, 4, l)
+    const bumps = a.x.sub(.5).mul(.7).add(b.x.sub(.5).mul(.55)).add(c.x.sub(.5).mul(.8).mul(near)).add(d.x.sub(.5).mul(1.1).mul(close)), base1 = seen.mul(bumps.mul(grass.mul(.75).add(.25)).add(1)).mul(mix(vec3(1), vec3(.78, .84, .7), grass))
+    // the woods' tops on the hills: dark between the crowns, a birch wood here and there
+    const tuft = texture(noise, p.xz.mul(.026)).x.mul(.55).add(texture(noise, p.xz.mul(.093)).z.mul(.45)), tops = mix(air.needles, air.crown.mul(.62), smoothstep(.5, .66, a.w.mul(.5).add(b.x.mul(.5))).mul(.7)).mul(tuft.mul(2.1).sub(.12).max(.12)), base = mix(base1, tops, on.z)
     const snow = u.winter.mul(grass.mul(.55).add(.4)).mul(smoothstep(.2, .5, a.y.add(.2))), albedo = mix(base, vec3(.76, .81, .88), snow)
     const at = p.xz.sub(vec2(...MID)).div(SHADE * 2).add(.5), inside = smoothstep(.5, .47, max(at.x.sub(.5).abs(), at.y.sub(.5).abs())), dark = shadows.at(p.xz)
     const sunny = air.shade({ p, n: n0, albedo, wrap: .02 }), shady = air.shade({ p, n: vec3(0, 1, 0), albedo: albedo.mul(.9), wrap: -.999 }), pool = texture(pools, at).x.mul(inside).mul(u.lamps)
@@ -222,15 +236,40 @@ export function* townSteps(S, map, { low = false, autumn = false } = {}) {
     update(dt, eye, { winter = 0, lamps: on = 0, thick: k = 1 / 2600, reduce = false } = {}) {
       u.winter.value = winter; u.lamps.value = on; thick.value = k
       plants.update(eye, winter); traffic?.update(reduce ? 0 : dt, on)
+      lawn.group.visible = winter < .5; if (lawn.group.visible) lawn.sight(eye)
       for (const q of joinery) q.visible = q.geometry.boundingSphere.center.distanceTo(eye) - q.geometry.boundingSphere.radius < TRIM
     },
     tint,
     // the pools mirror it without its joinery and its cars: nobody makes them out among the waves
-    lean(on) { for (const q of joinery) { if (on) { q.userData.was = q.visible; q.visible = false } else q.visible = q.userData.was } if (traffic) traffic.meshes[0].visible = !on },
+    lean(on) { for (const q of joinery) { if (on) { q.userData.was = q.visible; q.visible = false } else q.visible = q.userData.was } lawn.group.visible = !on && u.winter.value < .5; if (traffic) traffic.meshes[0].visible = !on },
     dispose() { plants.dispose(); air.dispose(); shadows.dispose(); pools.dispose(); for (const q of paints) q.t.dispose() },
   }
 }
 const spotHere = (x, y, z, a) => new THREE.Matrix4().makeRotationY(a).setPosition(x, y, z)
+
+// What climbs the hall's own blank walls and grows at their feet, so that the rooms don't look out on bare plaster
+function climbers(out) {
+  const r = rng(77), TURN = { n: Math.PI, s: 0, e: Math.PI / 2, w: -Math.PI / 2 }, inside = (x, z) => ROOM_BOXES.some(([a, b, c, d]) => x > a - .2 && x < b + .2 && z > c - .2 && z < d + .2)
+  // (the hedge along the great window)
+  for (let x = -2; x < 48; x += .8) out.push({ kind: 'bush', x: x + r.range(-.1, .1), y: lotY(x, -68) - .1, z: -68 + r.range(-.12, .12), s: r.range(.36, .46), a: r() * 6.28, sun: 1 })
+  for (const id of ROOM_IDS) {
+    const R = ROOMS[id]
+    if (R.y > .5 || id === 'rosa') continue
+    for (const side of 'nsew') {
+      if (R.windows.some(w => w.side === side)) continue
+      const f = faceOf(R, side), off = skinOut(id, side) + .03, doors = portalsOf(id).filter(p => sideOf(p, id) === side), at = (u, d) => f.at === 'x' ? [f.c + f.out * d, u] : [u, f.c + f.out * d]
+      for (let u = f.a + 1; u < f.b - 1; u += .62) {
+        // (it covers a stretch, thins out, and starts again)
+        const thick = Math.sin(u * .55 + f.c) + Math.sin(u * .21 + f.c * 2) * .7, top = Math.min(R.h - .6, 1.2 + thick * 2.6)
+        if (doors.some(p => Math.abs(p.c - u) < p.w / 2 + .9)) continue
+        const [x, z] = at(u, off), [ox, oz] = at(u, 1.5)
+        if (inside(ox, oz) || lotY(ox, oz) > .5) continue
+        for (let y = .4; y < top; y += .62) out.push({ kind: 'ivy', x: x + (f.at === 'x' ? 0 : r.range(-.2, .2)), y: lotY(ox, oz) + y, z: z + (f.at === 'x' ? r.range(-.2, .2) : 0), s: r.range(.75, 1.15), a: TURN[side], sun: 1 })
+        if (r() < .3) { const [bx, bz] = at(u, r.range(.9, 1.6)); out.push({ kind: r() < .75 ? 'bush' : 'fern', x: bx, y: lotY(bx, bz) - .05, z: bz, s: r.range(.45, .95), a: r() * 6.28, sun: 1 }) }
+      }
+    }
+  }
+}
 
 // the cars that stand by the houses and in the hall's own car park
 function parkedCars(town, houses, low) {

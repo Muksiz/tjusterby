@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { mainMap, mainTown, pictureKinds, restoreMap } from './mainmap.js'
 import { MARKET } from '../src/world/props.js'
 import { ROOMS } from '../src/world/bathplan.js'
-import { LOOKS_OUT, MID, RIVER, ROOM_BOXES, TORG, createTown, greenery, hOf, lotD, lotY, occupied, streetLamps, streets, toHere, toMap, townGrid, townHouses, yOf } from '../src/world/bathtown.js'
+import { LOOKS_OUT, MID, RIVER, ROOM_BOXES, TORG, createTown, greenery, hOf, lotD, lotY, lawnGrass, occupied, streetLamps, streets, toHere, toMap, townGrid, townHouses, treetops, yOf } from '../src/world/bathtown.js'
 
 const inRoom = (x, z) => ROOM_BOXES.some(b => x > b[0] && x < b[1] && z > b[2] && z < b[3])
 let map, town, houses, ways, taken
@@ -71,6 +71,22 @@ describe('the town', () => {
     expect(g.xs.length * g.zs.length).toBeLessThan(40000); expect(g.ys.every(Number.isFinite)).toBe(true)
     expect(Math.abs(g.xs[0] - MID[0])).toBeGreaterThan(1500)
   })
+  test("the lawn's grass stands on the ground by the walls, never in a room or on the paving, and Låg has less", () => {
+    const g = lawnGrass(town, taken), few = lawnGrass(town, taken, { low: true })
+    expect(g.length).toBeGreaterThan(3000); expect(g.length).toBeLessThan(32000); expect(few.length).toBeLessThan(g.length / 3)
+    for (const q of g) if (inRoom(q.x, q.z) || Math.abs(q.y - town.y(q.x, q.z)) > .02 || q.x > 8 && q.x < 26 && q.z > 28.3 && q.z < 52) throw new Error(`${q.x},${q.z}`)
+  })
+  test('the hills rise with the distance without a step, and the woods go on past the end of the map', () => {
+    for (let a = 0; a < 6.28; a += .37) for (let d = 60, was = null; d < 2600; d += 4) {
+      const x = MID[0] + Math.cos(a) * d, z = MID[1] + Math.sin(a) * d, y = town.y(x, z), top = treetops(town, x, z)
+      if (!Number.isFinite(y) || top < 0 || top > 13 || d < 560 && top) throw new Error(`${x},${z}: ${y} ${top}`)
+      if (was !== null && d > 520 && Math.abs(y - was) > 14) throw new Error(`a step of ${y - was} at ${d}, ${a}`)
+      was = y
+    }
+    const edge = toHere(map.G.x0 - 300, map.G.z0 + map.G.h / 2); let n = 0
+    for (let k = -20; k < 20; k++) if (town.wooded(edge[0], edge[1] + k * 23)) n++
+    expect(n).toBeGreaterThan(15)
+  })
   test('it is built whole and light enough, and nothing of it lies in a room', async () => {
     const { createBathSurfaces } = await import('../src/assets/bath/surfaces.js'), { townSteps } = await import('../src/assets/bath/town.js')
     // (a canvas that takes everything and paints nothing)
@@ -90,8 +106,9 @@ describe('the town', () => {
         for (let t = 0, m = I ? I.length : P.length / 3; t < m; t += 3) { let x = 0, z = 0; for (let q = 0; q < 3; q++) { const v = (I ? I[t + q] : t + q) * 3; x += P[v] / 3; z += P[v + 2] / 3 } if (inRoom(x, z)) { bad.push(`${o.name} in a room at ${x | 0},${z | 0}`); break } }
       })
       expect(bad).toEqual([])
-      for (const n of ['town-houses', 'town-joinery', 'town-square', 'town-woods', 'town-ground', 'cars', 'water']) expect({ n, some: tris[n] > 0 }).toEqual({ n, some: true })
+      for (const n of ['town-houses', 'town-joinery', 'town-square', 'town-woods', 'town-ground', 'cars', 'water', 'lawn']) expect({ n, some: tris[n] > 0 }).toEqual({ n, some: true })
       expect(tris['town-houses'] + tris['town-joinery'] + tris['town-square']).toBeLessThan(low ? 420000 : 620000)
+      expect(tris.lawn).toBeLessThan(low ? 80000 : 660000)
       dispose()
     } } finally { if (had) globalThis.document = had; else delete globalThis.document }
   }, 120000)

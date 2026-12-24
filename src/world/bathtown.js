@@ -40,11 +40,28 @@ export const LOOKS_OUT = new Set(ROOM_IDS.filter(id => ROOMS[id].windows.length 
 // ---------- the town ----------
 export function createTown(map = null) {
   const G = map?.G, bx = v => clamp(v, G.x0 + 2, G.x0 + G.w - 3), bz = v => clamp(v, G.z0 + 2, G.z0 + G.h - 3)
-  const mapY = (x, z) => { if (!map) return LOW; const [mx, mz] = toMap(x, z); return yOf(map.height(bx(mx), bz(mz))) }
+  // (the hills past the town are drawn higher than the flat map has them, and go on where it ends)
+  const mapY = (x, z) => {
+    if (!map) return LOW
+    const [mx, mz] = toMap(x, z), h = map.height(bx(mx), bz(mz)), d = Math.hypot(x - MID[0], z - MID[1])
+    if (h <= 0 || d < 520) return yOf(h)
+    const out = beyond(mx, mz)
+    return yOf(h) + 1.3 * PER * ease(520, 1300, d) * Math.max(0, h - 3) + (out > 0 ? ease(0, 420, out) * ease(0, 9, h) * Math.max(0, 18 + 15 * Math.sin(x * .0043 + z * .0021) + 9 * Math.sin(z * .0067 - x * .0038 + 1)) : 0)
+  }
+  // how far outside the map, in metres
+  const beyond = (mx, mz) => Math.hypot(mx - bx(mx), mz - bz(mz)) * PER
   // (the lot goes over into the town within some thirty metres)
   const y = (x, z) => { const d = lotD(x, z); if (d < 3) return lotY(x, z); if (d > 34) return mapY(x, z); const k = ease(3, 34, d); return lotY(x, z) * (1 - k) + mapY(x, z) * k }
   const kindAt = (x, z) => { if (!G) return ''; const [mx, mz] = toMap(x, z), i = Math.floor(mx - G.x0), j = Math.floor(mz - G.z0); return i < 0 || j < 0 || i >= G.w || j >= G.h ? '' : KINDS[map.idx[j * G.w + i]] ?? '' }
-  return { map, y, kindAt, wooded: (x, z) => /forest|wood/.test(kindAt(x, z)) && y(x, z) > RIVER + .8 }
+  // (past the map's edge it is all woods, but for a clearing here and there)
+  const wooded = (x, z) => { const k = kindAt(x, z); return (k ? /forest|wood/.test(k) : !!G && beyond(...toMap(x, z)) > 0 && Math.sin(x * .008 + z * .005) + Math.sin(x * .0037 - z * .0096 + 2) > -.9) && y(x, z) > RIVER + .8 }
+  return { map, y, kindAt, wooded }
+}
+
+// how high the woods' tops stand over the ground far off, where they are only a sheet of them
+export function treetops(town, x, z) {
+  const d = Math.hypot(x - MID[0], z - MID[1])
+  return d < 560 || !town.wooded(x, z) ? 0 : ease(560, 700, d) * (8.5 + 1.6 * Math.sin(x * .083) * Math.sin(z * .067) + 1.1 * Math.sin(x * .19 + z * .13))
 }
 
 // What stands where: { near: the map's houses drawn with their own models, far: the rest, old: Gamla Borgå's, garages,
@@ -139,10 +156,33 @@ export function greenery(town, houses, ways, taken, { low = false } = {}) {
     if (d > M * PER || lotD(x, z) < 8 || taken(x, z)) continue
     if (d < R) put(t.kind === 2 ? 'birch' : t.kind === 1 ? 'scots' : 'spruce', x, z, clamp(t.s * .8, .5, 1.15)); else far.push({ x, z, kind: t.kind, s: t.s, a: t.a, d })
   }
+  // (the story's map has no trees here, only where the woods are: src/story/view.js)
+  if (!far.length) for (let d = 45, apart; d < M * PER; d += apart) {
+    apart = Math.min(low ? 14 : 10, 6 + d * .007)
+    for (let k = 0, n = Math.floor(6.2832 * d / apart); k < n; k++) {
+      const t = (k + r()) / n * 6.2832, e = d + r() * apart, x = MID[0] + Math.cos(t) * e, z = MID[1] + Math.sin(t) * e, b = r()
+      if (!wooded(x, z) || lotD(x, z) < 8 || taken(x, z)) continue
+      if (e < R) put(b < .3 ? 'birch' : b < .62 ? 'scots' : 'spruce', x, z, r.range(.6, 1.1)); else far.push({ x, z, kind: b < .24 ? 2 : b < .6 ? 0 : 1, s: r.range(.75, 1.25), a: r() * 6.28, d: e })
+    }
+  }
   far.sort((a, b) => a.d - b.d); far.length = Math.min(far.length, low ? 4500 : 13000)
   // and beyond them one here and there, broader
   for (let d = M * PER; d < REACH && !low; d += 15) for (let k = 0, n = Math.floor(d * .3); k < n; k++) { const t = (k + r()) / n * 6.283, x = MID[0] + Math.cos(t) * (d + r() * 15), z = MID[1] + Math.sin(t) * (d + r() * 15); if (wooded(x, z)) far.push({ x, z, kind: r() < .3 ? 2 : 0, s: r.range(.9, 1.35), a: r() * 6.28, d }) }
   return { near, far }
+}
+
+// The lawn's grass by the walls, where one sees it from close by: [{ x, y, z, a, s, c }] (assets/vista/tufts.js)
+const PAVED = [[7.4, 26.6, 28, 52.5], [-48.6, 44.6, 28, 34], [-4.6, 49.6, -67, -61.8]]
+export function lawnGrass(town, taken, { low = false } = {}) {
+  const r = rng(1602), out = [], step = low ? .7 : .36, reach = low ? 5 : 8.5
+  for (const [a, b, c, d] of [[-150, 130, -115, 28], [-46, 46, 33.6, 40]]) for (let x = a; x < b; x += step) for (let z = c; z < d; z += step) {
+    const px = x + r() * step, pz = z + r() * step, l = lotD(px, pz), k = r(), u = r()
+    if (z < 28 && (l < .5 || l > reach || k < l / reach * .75) || PAVED.some(q => px > q[0] && px < q[1] && pz > q[2] && pz < q[3]) || taken(px, pz)) continue
+    if (z >= 28 && k < .3) continue
+    const t = .7 + u * .5
+    out.push({ x: px, y: town.y(px, pz) - .012, z: pz, a: u * 40, s: .75 + k * .6, c: [.42 * t + (u > .86 ? .12 : 0), .62 * t, .13 * t] })
+  }
+  return out
 }
 
 // The street lamps: [{ x, y (its foot), z, near }], one every 27 m, on either side in turn

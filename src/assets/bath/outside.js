@@ -1,11 +1,11 @@
-// What stands right outside the simhall's windows (issue #427): the outsides of the rooms themselves, the paving, a hedge and
-// tall grass by the glass. Lit by the open sky alone, no baked light. The ground and the town beyond are town.js's.
+// What stands right outside the simhall's windows (issue #427): the outsides of the rooms themselves, the paving, tall grass
+// by the glass (the hedge is town.js's). Lit by the open sky alone, no baked light. The ground and the town beyond are town.js's.
 import * as THREE from 'three/webgpu'
 import { ROOMS, ROOM_IDS, PORTALS, ROTUNDA, UP, faceOf, portalsOf, sideOf } from '../../world/bathplan.js'
 import { rect } from '../../world/bathshapes.js'
 import { lotY } from '../../world/bathtown.js'
 import { rng } from '../../world/geo.js'
-import { drum, pipe, soft } from '../home/pieces.js'
+import { drum, pipe } from '../home/pieces.js'
 import { Mesher, tuck, wall } from './kit.js'
 import { Cards, grass } from './greens.js'
 import { windowsOf } from './shell.js'
@@ -53,8 +53,6 @@ export function buildOutside(S, { winter = false, low = false } = {}) {
   // meadow along the glass, where one stands close to it
   for (let i = 0; i < (low ? 700 : 2200); i++) { const b = boxes[Math.floor(r() * boxes.length)], side = r() < .5, x = side ? r.range(b[0] - 6, b[1] + 6) : r() < .5 ? b[0] - r.range(1, 6) : b[1] + r.range(1, 6), z = side ? r() < .5 ? b[2] - r.range(1, 6) : b[3] + r.range(1, 6) : r.range(b[2] - 6, b[3] + 6); if (boxes.some(q => x > q[0] - .7 && x < q[1] + .7 && z > q[2] - .7 && z < q[3] + .7) || z > 27 || x > -4 && x < 49 && z > -67 && z < -62) continue; grass(C, x, lotY(x, z), z, r.range(.3, .75), r, { kind: r() < .22 ? 'heather' : 'grass', n: 2 }) }
   m.cards(C)
-  // (a clipped hedge along the great window)
-  for (let x = -2; x < 48; x += 5.1) m.add(soft(4.6, .7, .8, .2, 3), 0x46662f, { x: x + 2.3, y: -.35, z: -68 }, 'soil', { relief: 1.2 })
   const solid = S.outdoor(), leafy = S.foliage({ outside: true }), geos = m.finish()
   for (const [k, g] of Object.entries(geos)) { g.deleteAttribute('probe'); const o = new THREE.Mesh(g, k === 'card' ? leafy : solid); o.name = 'outside-' + k; o.matrixAutoUpdate = false; o.receiveShadow = true; group.add(o) }
   S.uniforms.snow.value = winter ? 1 : 0
