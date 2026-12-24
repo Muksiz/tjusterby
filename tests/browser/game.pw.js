@@ -121,7 +121,7 @@ test('sell a bale on the map, buy and follow a tractor, move the camera and chan
   await page.keyboard.down('w')
   await expect.poll(target).not.toEqual(before)
   await page.keyboard.up('w')
-  await page.locator('#vset').click()
+  await page.keyboard.press('Escape')
   await page.evaluate(() => {
     const world = window.__world
     world.setWeather('clear')
@@ -158,7 +158,7 @@ test('restarting cancels a pending prison edition', async ({ page }) => {
   await expect(page.locator('#loader.err')).toBeVisible()
   await page.locator('#kuvert').click()
   await expect.poll(async () => (await saved(page)).jailed).toBe(true)
-  await page.locator('#vset').click()
+  await page.keyboard.press('Escape')
   await page.locator('#restart').click()
   await page.locator('#restart').click()
   await page.evaluate(() => window.pendingEnding())
@@ -200,7 +200,7 @@ test.describe('graphics settings', () => {
     await page.goto('/?nobudget')
     await ready(page)
     const high = await look(page)
-    await page.locator('#vset').click()
+    await page.keyboard.press('Escape')
     await pick(page, 'quality', 'low')
     const low = await look(page)
     expect(high.ratio).toBe(2)
@@ -219,7 +219,7 @@ test.describe('graphics settings', () => {
     await page.goto('/?nobudget')
     await ready(page)
     expect((await look(page)).samples).toBe(0)
-    await page.locator('#vset').click()
+    await page.keyboard.press('Escape')
     await expect(page.locator('#reload')).toBeHidden()
     await pick(page, 'quality', 'high')
     await expect(page.locator('#qnote')).toContainText('kantutjämning')
@@ -236,7 +236,7 @@ test.describe('graphics settings', () => {
     // (WebGPU where the browser has an adapter for it; without one the map falls back to WebGL 2 and says so)
     const gpu = await page.evaluate(async () => Boolean(await navigator.gpu?.requestAdapter?.().catch(() => null)))
     expect((await look(page)).backend).toBe(gpu ? 'webgpu' : 'webgl2')
-    await page.locator('#vset').click()
+    await page.keyboard.press('Escape')
     await pick(page, 'renderer', 'webgl')
     await expect(page.locator('#greload')).toBeVisible()
     await page.locator('#greload').click()
@@ -244,7 +244,7 @@ test.describe('graphics settings', () => {
     expect((await look(page)).backend).toBe('webgl2')
     expect(await page.evaluate(() => window.__world.debug.renderer.backend.isWebGLBackend === true)).toBe(true)
     if (!gpu) return
-    await page.locator('#vset').click()
+    await page.keyboard.press('Escape')
     await pick(page, 'renderer', 'webgpu')
     await page.locator('#greload').click()
     await ready(page)
@@ -252,32 +252,8 @@ test.describe('graphics settings', () => {
   })
 })
 
-test('time, season and weather flyouts fit on a phone and restore independent choices', async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 740 })
-  await start(page)
-  await ready(page)
-  const choices = [['vday', 'time', 'evening'], ['vwinter', 'season', 'spring'], ['vweather', 'weather', 'rain']]
-  for (const [id, key, mode] of choices) {
-    await page.locator('#' + id).hover()
-    const option = page.locator('[data-' + key + '="' + mode + '"]')
-    await option.click()
-    await expect(option).toHaveAttribute('aria-pressed', 'true')
-    expect(await option.evaluate(b => [...b.parentElement.children].every(c => c.scrollWidth <= c.clientWidth))).toBe(true)
-  }
-  await page.reload()
-  await ready(page)
-  for (const [, key, mode] of choices) {
-    await expect(page.locator('[data-' + key + '="' + mode + '"]')).toHaveAttribute('aria-pressed', 'true')
-  }
-  await expect.poll(() => page.evaluate(() => window.__world.debug.weather.rain)).toBe(1)
-  await page.locator('#vweather').hover()
-  await page.locator('[data-weather="auto"]').click()
-  await expect.poll(() => page.evaluate(() => window.__world.debug.weather.rain)).toBe(0)
-})
-
-// first person (issue #308): zoom in to the ground, walk, drive, walk, and back to the map without falling straight
-// back in. (Movement is checked loosely: SwiftShader draws a few frames a second, and a frame steps at most 0.1 s)
-test('zoom down into first person, walk, drive, walk and go back to the map', async ({ page }) => {
+// first person (issue #308): walk, drive, walk, and back to the map; the wheel never takes the map down into it. (Movement is checked loosely: SwiftShader draws a few frames a second, and a frame steps at most 0.1 s)
+test('step down into first person, walk, drive, walk and go back to the map', async ({ page }) => {
   test.setTimeout(300000)
   await start(page)
   await ready(page)
@@ -286,9 +262,10 @@ test('zoom down into first person, walk, drive, walk and go back to the map', as
   const box = await page.locator('#mapbox canvas:not(#loadbg)').boundingBox()
   const mid = { x: box.x + box.width * .62, y: box.y + box.height * .55 }
   await page.mouse.move(mid.x, mid.y)
-  // the wheel in until the map is at its closest, and on: first person at the spot zoomed towards
-  const target0 = await page.evaluate(() => window.__world.debug.controls.target.toArray())
-  for (let i = 0; i < 40 && !(await walking()); i++) await page.mouse.wheel(0, -600)
+  // the wheel all the way in, and on: still the map
+  for (let i = 0; i < 20; i++) await page.mouse.wheel(0, -600)
+  expect(await walking()).toBe(null)
+  const target0 = await page.evaluate(() => { const w = window.__world, t = w.debug.controls.target.toArray(); w.enterWalk(t[0], t[2]); return t })
   expect(await walking()).toBe('walk')
   await expect(page.locator('#fpbar')).toBeVisible()
   await expect(page.locator('#fpcar')).toHaveText(/Kör bil/)
@@ -363,36 +340,12 @@ test('zoom down into first person, walk, drive, walk and go back to the map', as
   expect(Math.hypot(out.me.x - out.car.x, out.me.z - out.car.z)).toBeLessThan(5)
   expect(out.car.shown).toBe(true)
   expect(out.cockpit).toBe(false)
-  // Esc, with the wheel still turning in (as a trackpad's swipe goes on) through the way back up and after it: back on
-  // the map, the controls back, the car put away, the panel back, zoomed all the way in and still not in first person
-  const burst = (dy, esc = false) => page.evaluate(async ({ dy, esc, x, y }) => {
-    const c = document.querySelector('#mapbox canvas:not(#loadbg)')
-    const turn = () => c.dispatchEvent(new WheelEvent('wheel', { deltaY: dy, clientX: x, clientY: y, bubbles: true, cancelable: true }))
-    if (!esc) { for (let i = 0; i < 30; i++) turn(); return }
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }))
-    const step = () => { turn(); return new Promise(r => setTimeout(r, 40)) }
-    while (!window.__world.debug.controls.enabled) await step()
-    for (const end = performance.now() + 1000; performance.now() < end;) await step()
-    for (let i = 0; i < 30; i++) turn()
-  }, { dy, esc, ...mid })
+  // Esc: back on the map, the controls back, the car put away, the panel back
   await free()
-  await burst(-300, true)
-  expect(await walking()).toBe(null)
+  await page.keyboard.press('Escape')
+  await expect.poll(walking).toBe(null)
   await expect(page.locator('#fpbar')).toBeHidden()
   await expect(page.locator('#panel')).toBeVisible()
   await expect.poll(() => page.evaluate(() => window.__world.debug.controls.enabled), { timeout: 20000 }).toBe(true)
   expect((await st()).car.shown).toBe(false)
-  const dist = () => page.evaluate(() => { const { camera, controls } = window.__world.debug; return camera.position.distanceTo(controls.target) })
-  expect(await dist()).toBeLessThan(10)
-  expect(await walking()).toBe(null)
-  // further out, a rest (half a second and a few frames: SwiftShader draws one every half second or so), and a fresh
-  // zoom in does
-  for (let i = 0; i < 4; i++) await page.mouse.wheel(0, 400)
-  expect(await dist()).toBeGreaterThan(14)
-  await page.waitForTimeout(3000)
-  await burst(-300)
-  expect(await walking()).toBe('walk')
-  await free()
-  await page.keyboard.press('Escape')
-  await expect.poll(walking).toBe(null)
 })

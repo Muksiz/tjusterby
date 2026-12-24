@@ -404,6 +404,6 @@ describe('no glass over the map', () => {
     const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8').replace(/\/\*[^]*?\*\//g, '')
     expect(css).not.toMatch(/backdrop-filter/)
     expect(css).toMatch(/\.panel,\.sheet\{background:var\(--panel\)/)
-    expect(css).toMatch(/\.tools\{[^}]*background:var\(--box\)/)
+    expect(css).toMatch(/\.roadbox\{[^}]*background:var\(--box\)/)
   })
 })

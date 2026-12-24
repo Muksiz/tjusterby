@@ -1,8 +1,8 @@
 // First person on the main map (issue #308): the camera at a walker's eyes, or behind a car the walker drives. The rules
-// (moving, the solids, the ground, the follow camera, the zoom that steps down into it) are walk.js's; this is the
+// (moving, the solids, the ground, the follow camera) are walk.js's; this is the
 // three.js side: the camera, the car's model, the mouse, and what blocks the way, gathered when first person starts.
 //
-// createFirstPerson(o) → { active, mode, speed (km/h while driving), wheel(e), enter(x, z), toggleCar(), leave(instant), frame(dt), state() }.
+// createFirstPerson(o) → { active, mode, speed (km/h while driving), enter(x, z), toggleCar(), leave(instant), frame(dt), state() }.
 // While it is active, frame(dt) poses the camera (and controls.target a little ahead of it, for the LOD, the shadows and
 // the traffic's focus) and index.js leaves the map's camera alone. Nothing is built until it is first used.
 import * as THREE from 'three/webgpu'
@@ -18,8 +18,7 @@ import { brakeReflection, headlights } from '../assets/vehicles/lights.js'
 import { CAR_SIZE } from './vehicles.js'
 import {
   WALKER, CRASH, carSpec, solidGrid, createSurface, createWalker, walkStep, freeSpot, createCar, driveStep, carHeading, walkerYaw,
-  exitSpot, createChase, chaseStep, createCrashCam, crashCamStep, createGate, zoomWheel, leaveGate, holdGate, wheelPx,
-  rayGround, mapViewFrom, KMH,
+  exitSpot, createChase, chaseStep, createCrashCam, crashCamStep, mapViewFrom, KMH,
 } from './walk.js'
 
 const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
@@ -62,7 +61,7 @@ export function meshFootprints(roots, ground) {
 
 // o: { scene, camera, controls, el, keys, reduce, hooks (onWalk(state), onFollow), ground(x, z) (as drawn), winter() and snowFall() (0..1), roadSnow() (roadsnow.js, or null), water(x, z)
 // (deep), roads() (the streets now), bounds, solids() (boxes and circles: walk.js solidGrid's), night(), letGo() (stop
-// following and flights), rect() (the canvas's rect), fov(deg) (sets the camera's lens and frames the view again) }
+// following and flights), fov(deg) (sets the camera's lens and frames the view again) }
 export function createFirstPerson(o) {
   const { camera, controls, el, keys } = o
   let on = false, mode = null // 'walk', 'drive', or 'leave' on the way back up
@@ -77,7 +76,6 @@ export function createFirstPerson(o) {
   let reflection = null, interior = null, inside = false, timeScale = 1, shake = 0, smokeAcc = 0, snowAcc = 0, wetAcc = 0, lastHitSfx = -1e9
   const parkedBox = { x: 0, y: 0, z: 0, hx: 1, hz: 0, half: 2.3, hw: .95, vx: 0, vz: 0, mass: 1.5, kind: 'car', ref: null }
   const crashInput = { f: 0, s: 0, handbrake: false }
-  const gate = createGate()
   // the camera's move from where it was (a dive, a swap or the rise): from pos and quat over dur s
   const blend = { t: 1, dur: 1, pos: new THREE.Vector3(), quat: new THREE.Quaternion(), fov: 36 }
   // (the map's lens, put back on the way up)
@@ -126,22 +124,6 @@ export function createFirstPerson(o) {
   const lens = (fov, k) => { const f = blend.fov + (fov - blend.fov) * k; if (Math.abs(f - camera.fov) > 1e-3) o.fov(f) }
 
   // ---------- in and out ----------
-  // a wheel event on the map (after MapControls has zoomed): into first person at the ground under the pointer once
-  // it has zoomed in far enough (walk.js zoomWheel)
-  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2()
-  function wheel(e) {
-    const t = performance.now() / 1000
-    // (in first person and on the way back up the wheel only keeps the gate shut, so a swipe still going on after Esc
-    // doesn't take the map straight back down)
-    if (on) { holdGate(gate, t, frames); return }
-    const dist = camera.position.distanceTo(controls.target)
-    if (!zoomWheel(gate, wheelPx(e), dist, controls.minDistance, t, frames)) return
-    const r = o.rect()
-    ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1)
-    ray.setFromCamera(ndc, camera)
-    const hit = rayGround(camera.position, ray.ray.direction, o.ground, 400) ?? controls.target
-    enter(hit.x, hit.z)
-  }
   // into first person at (x, z) (or the nearest free place), facing the way the camera did (or yawOverride)
   function enter(x, z, yawOverride = null, instant = false) {
     if (on) return false
@@ -156,7 +138,6 @@ export function createFirstPerson(o) {
     o.lock?.want(true)
     tracks?.show(true)
     controls.enabled = false
-    gate.armed = false
     startBlend(instant ? 0 : DIVE)
     tell()
     return true
@@ -179,7 +160,6 @@ export function createFirstPerson(o) {
     crashCam = null
     shake = 0
     if (!keepMouse) o.lock?.want(false)
-    leaveGate(gate, performance.now() / 1000, frames)
     keys.clear()
     tell()
     if (away) {
@@ -696,7 +676,6 @@ export function createFirstPerson(o) {
     forget(scene) { left.delete(scene) },
     renew,
     skipCrash() { if (on && mode === 'crash' && crashCam && crashCam.t >= CRASH.skipAfter) leave() },
-    wheel,
     enter,
     leave,
     toggleCar,
