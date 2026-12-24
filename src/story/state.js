@@ -65,7 +65,7 @@ export function restoreStory(kept) {
     maps: restoreMaps(kept.maps),
     mails: Object.fromEntries(MAILS.filter(m => kept.mails?.[m.id]).map(m => [m.id, { read: !!kept.mails[m.id].read }])),
     // (a story from before the mission was made anew keeps none of its steps)
-    missions: { naste: STEPS.includes(o.step) ? { begun: !!o.begun, seen: !!o.seen, step: o.step, photos: { ...o.photos }, cult: STAGES.includes(o.cult) ? o.cult : null, end: ENDS.includes(o.end) ? o.end : null, done: !!o.done, told: !!o.told, side: restoreSide(o.side) } : fresh, simmaren: restoreSwim(kept.missions?.simmaren) },
+    missions: { naste: STEPS.includes(o.step) ? { begun: !!o.begun, seen: !!o.seen, nightfall: !!o.nightfall, step: o.step, photos: { ...o.photos }, cult: STAGES.includes(o.cult) ? o.cult : null, end: ENDS.includes(o.end) ? o.end : null, done: !!o.done, told: !!o.told, side: restoreSide(o.side) } : fresh, simmaren: restoreSwim(kept.missions?.simmaren) },
   }
 }
 

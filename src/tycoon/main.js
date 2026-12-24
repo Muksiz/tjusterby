@@ -820,7 +820,7 @@ async function boot() {
   }
   if (import.meta.env.DEV) { window.__world = world; window.__sound = bedLevels }
   drawWorld()
-  if (OUT) outing = outside.goOutside(world, new URLSearchParams(location.search), { reduce })
+  if (OUT) outing = outside.goOutside(world, new URLSearchParams(location.search))
   renderLoad(loadState.finish())
   // The whole gyroscope swings flat and points north during the fade, each part from its current angle.
   if (!reduce) {
