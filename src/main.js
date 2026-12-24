@@ -3,8 +3,7 @@ import { junctionEditor, MAP_EDITS } from './junctionedit.js'
 import { lessTaken } from './world/taken.js'
 import TAKEN from './world/taken.json'
 import { mapCheck } from './mapcheck.js'
-import { TIME_MODES, SEASONS, winterAt } from './world/daytime.js'
-import { WEATHER_MODES } from './world/weather.js'
+import { PINNED } from './climate.js'
 import { sightOf } from './world/sights.js'
 import '@fontsource/rubik/latin-400.css'
 import '@fontsource/rubik/latin-500.css'
@@ -86,13 +85,8 @@ prefs.folded = prefs.folded && typeof prefs.folded === 'object' ? prefs.folded :
 prefs.quality = prefs.quality === 'low' ? 'low' : 'high'
 prefs.renderer = prefs.renderer === 'webgl' ? 'webgl' : 'webgpu'
 prefs.car = prefs.car === 'supra' ? 'supra' : 'm5'
-// fixed time or the cycle (world/daytime.js); the cycle unless an older choice of night says otherwise
-if (!TIME_MODES.includes(prefs.time)) prefs.time = prefs.night ? 'night' : 'cycle'
-delete prefs.night
-// summer, autumn, winter, spring or the seasons' cycle, likewise
-if (!SEASONS.includes(prefs.season)) prefs.season = prefs.winter ? 'winter' : 'cycle'
-delete prefs.winter
-if (!WEATHER_MODES.includes(prefs.weather)) prefs.weather = 'auto'
+// (the time, season and weather an older version let the player choose: climate.js has them now)
+for (const k of ['time', 'season', 'weather', 'night', 'winter']) delete prefs[k]
 delete prefs.dev
 delete prefs.sound
 const savePrefs = () => { try { localStorage.setItem(PREFS, JSON.stringify(prefs)) } catch { /* private mode */ } }
@@ -756,8 +750,8 @@ async function showPreview() {
   const ctx = bg.getContext('2d', { willReadFrequently: true })
   ctx.imageSmoothingEnabled = false
   ctx.drawImage(src, f.sx, f.sy, f.sw, f.sh, 0, 0, f.w, f.h)
-  const img = ctx.getImageData(0, 0, f.w, f.h), winter = winterAt(prefs.season, 0)
-  paintPreview(img.data, f, winter, prefs.season === 'autumn', prefs.season === 'spring')
+  const img = ctx.getImageData(0, 0, f.w, f.h), { season } = PINNED
+  paintPreview(img.data, f, season === 'winter', season === 'autumn', season === 'spring')
   ctx.putImageData(img, 0, 0)
   loader.classList.toggle('winter', winter)
   loader.classList.add('hasbg')
@@ -842,7 +836,7 @@ async function boot() {
         $('#golovisac').textContent = onMain ? 'Tåget från Borgå station' : 'Tåget från Lovisa station'
         if (m === 'lovisa' && !lovisaSeen) { lovisaSeen = true; news(byCar ? 'E18 går hela vägen till Lovisa. Skogen tar slut först när man nästan är framme.' : 'Östbanan går hela vägen till Lovisa. Tåget stannar mitt emot E18, och Lovisaborna vinkar från perrongen.') }
       },
-    }, { ...(OUT && { fenceHoles: [outside.HOLE] }), reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, forceWebGL: bootRenderer === 'webgl', time: CHECK_PAGE ? 'day' : prefs.time, season: CHECK_PAGE ? 'summer' : prefs.season, weather: CHECK_PAGE ? 'clear' : prefs.weather, carKind: prefs.car, cover: mapCover(), roads: plans, mapEdits: mapEditsKept(), onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)) })
+    }, { ...(OUT && { fenceHoles: [outside.HOLE] }), reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, forceWebGL: bootRenderer === 'webgl', ...PINNED, ...(CHECK_PAGE && { time: 'day', season: 'summer', weather: 'clear' }), carKind: prefs.car, cover: mapCover(), roads: plans, mapEdits: mapEditsKept(), onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)) })
     // (developer mode: shift-click a truck to send it to its depot, a bus to the bus station)
     world.setDev?.(DEV)
     setDebug()
@@ -876,11 +870,6 @@ async function boot() {
   // the junction editor's own page (index.html?dev&korsningar[=K12]): the editor beside the map, the game's panels hidden
   if (DEV && JED_PAGE != null) jed.page(JED_PAGE)
   if (CHECK_PAGE) mck.page()
-  // the controls hint goes away once the player has used the map
-  const hint = $('.hint'), hide = () => hint.classList.add('gone'), cvs = $('#mapbox canvas')
-  cvs.addEventListener('pointerdown', hide, { once: true })
-  cvs.addEventListener('wheel', hide, { once: true, passive: true })
-  setTimeout(hide, 15000)
 }
 
 // ---------- actions ----------
@@ -1149,13 +1138,14 @@ $('#rreset').addEventListener('click', () => {
 })
 
 // ---------- frame rate ----------
-// always on, in or out of developer mode (the map counts it once a second: world/index.js api.fps)
+// (the map counts it once a second: world/index.js api.fps)
 setInterval(() => {
   if (!world?.fps || CHECK_PAGE) return
   // (out on the map in the story: its page shows it)
   if (OUT) { outside?.tellParent({ fps: world.fps }); return }
+  // (the map by itself, for development: the same counter, from the same setting)
+  $('#fps').hidden = prefs.storyFps === 'off'
   $('#fps').textContent = `${world.fps} fps`
-  $('#fps').hidden = false
 }, 500)
 
 // ---------- speedometer ----------
@@ -1591,7 +1581,7 @@ setInterval(() => {
   // the soundscape follows the camera (world.hear); without the map there is only the wind
   const scape = booted ? world.hear(S.route === 'googol' ? S.own.dc : 0) : null
   ambient({
-    night: scape ? scape.night : +(prefs.time === 'night'), winter: scape ? scape.winter : +(prefs.season === 'winter'), scape,
+    night: scape ? scape.night : +(PINNED.time === 'night'), winter: scape ? scape.winter : +(PINNED.season === 'winter'), scape,
     trains: S.route === 'ostbanan' && S.own.tag > 0,
   }, dt)
   radioStep(dt)

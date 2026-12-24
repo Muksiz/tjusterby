@@ -1,6 +1,5 @@
 // The story's rules (docs/story-mode.md): the mail that comes to the player's computer, the missions and what of the map is
 // explored. A plain JSON object, kept by main.js. No DOM, no three.js (tests/story.test.js).
-import { START_T } from './drive.js'
 import { STEPS, freshNaste } from './naste.js'
 import { STEPS as SWIM_STEPS, freshSwim } from './swim.js'
 import { GAMES, gameOf } from './swimgames.js'
@@ -59,8 +58,9 @@ export const MISSIONS = {
   simmaren: { title: 'Sista simmaren', place: 'Borgå simhall', at: [1818, 400], world: 'simmaren', blurb: 'Du är stel efter natten. Simhallen öppnar klockan sex.', when: S => S.missions.naste.done },
 }
 
-// tod: what time it is out there (world/daytime.js): it goes on only while the player is outside
-export const freshStory = () => ({ v: 1, t: 0, tod: START_T, mails: {}, open: ['vast'], missions: { naste: freshNaste(), simmaren: { ...freshSwim(), out: false } } })
+// tod: the hour a level has set out on the map, or null for the game's own (climate.js). It goes when the player comes
+// home, so it is never taken up from a save: the game starts there
+export const freshStory = () => ({ v: 1, t: 0, tod: null, mails: {}, open: ['vast'], missions: { naste: freshNaste(), simmaren: { ...freshSwim(), out: false } } })
 
 // a kept story made whole (a broken one: a new one)
 export function restoreStory(kept) {
@@ -70,7 +70,6 @@ export function restoreStory(kept) {
   return openRegions({
     ...S, t: +kept.t || 0, open: [...new Set(['vast', ...(Array.isArray(kept.open) ? kept.open : [])])],
     mails: Object.fromEntries(MAILS.filter(m => kept.mails?.[m.id]).map(m => [m.id, { read: !!kept.mails[m.id].read }])),
-    tod: kept.tod > 0 && kept.tod < 1 ? kept.tod : S.tod,
     // (a story from before the mission was made anew keeps none of its steps)
     missions: { naste: STEPS.includes(o.step) ? { begun: !!o.begun, seen: !!o.seen, step: o.step, photos: { ...o.photos }, cult: STAGES.includes(o.cult) ? o.cult : null, end: ENDS.includes(o.end) ? o.end : null, done: !!o.done, told: !!o.told, side: restoreSide(o.side) } : fresh, simmaren: restoreSwim(kept.missions?.simmaren) },
   })

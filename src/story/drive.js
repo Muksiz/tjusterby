@@ -2,7 +2,8 @@
 // smoke by the hole in the fence until it is dark, and the film in which night falls. outside.js draws it on the map
 // (index.html?story=ute). No DOM, and nothing drawn here (tests/story.test.js).
 import { daylight } from '../world/sky.js'
-import { DAY_T, NIGHT_T, stepTod } from '../world/daytime.js'
+import { climateOf } from '../climate.js'
+import { NIGHT_T, stepTod } from '../world/daytime.js'
 import { bathDoor, bathEntryAt, bathExitPose } from '../world/bathentry.js'
 import { HOLE_ON_MAP as HOLE } from '../world/oilstory.js'
 import { PLAYER_HOME, homeEntryAt, homeLocalToWorld, playerHomeExitPose } from '../world/playerhome.js'
@@ -11,7 +12,9 @@ export { HOLE }
 const { cos, sin, min, max, hypot, atan2, PI } = Math
 const clamp = v => min(1, max(0, v)), ease = v => { v = clamp(v); return v * v * (3 - 2 * v) }, mix = (a, b, k) => a + (b - a) * k
 
-export const START_T = DAY_T
+export const START_T = climateOf('ute').tod
+// how much faster the evening comes to whoever waits by the hole when the mission is done
+const HURRY = 5
 // so dark that nobody is left by the fence
 export const isDark = tod => daylight(tod).night >= .5
 // where one stands coming out: before the house, or outside the hole
@@ -34,26 +37,28 @@ const poolDoor = () => { const [x, z] = bathDoor(); return { x, z } }
 export const homeAt = [homeLocalToWorld(PLAYER_HOME.door.u, PLAYER_HOME.door.v), 12]
 
 // The player's time out there. tod: the hour it starts at; seen: whether the men have been seen before; job: whether the
-// editor's mail has come, so the hole is there to be used; swim: on the way to a morning swim instead (swim.js)
-export function createOuting({ tod = START_T, seen = false, job = true, swim = false } = {}) {
-  let was = null, film = null, dark = isDark(tod) || tod >= NIGHT_T
+// editor's mail has come, so the hole is there to be used; done: whether the mission is, so nothing sends the player there
+// and no film plays, but the hole can still be used; swim: on the way to a morning swim instead (swim.js)
+export function createOuting({ tod = START_T, seen = false, job = true, done = false, swim = false } = {}) {
+  let was = null, by = false, film = null, dark = isDark(tod) || tod >= NIGHT_T
   const o = {
     get tod() { return tod }, get seen() { return seen }, get dark() { return dark }, get film() { return film },
     // dt seconds on; me: where the player is { x, z }, mode: 'walk', 'drive'...; what came of it: 'seen', 'film', 'over', 'dark'
     step(dt, me, mode) {
       const out = []
+      by = !!me && hypot(me.x - HOLE.x, me.z - HOLE.z) < SEEN
       if (film) {
         film.t += dt
         if (film.t < FILM) tod = filmTod(film.from, film.t)
         else { tod = NIGHT_T; film = null; out.push('over') }
-      } else if (tod !== NIGHT_T) {
-        // (night comes by itself too, to whoever waits for it; and once it is midnight it stays so)
-        const next = stepTod(tod, 'cycle', dt, { season: 'autumn' }).tod
+      } else if (job && seen && by && tod !== NIGHT_T) {
+        // (the clock stands still but for whoever waits by the men: to them night comes too, and once it is midnight it stays so)
+        const next = stepTod(tod, 'cycle', dt * (done ? HURRY : 1), { season: 'autumn' }).tod
         tod = next < tod || next > NIGHT_T ? NIGHT_T : next
       }
       if (!dark && isDark(tod)) { dark = true; out.push('dark') }
-      if (!dark && job && !seen && me && hypot(me.x - HOLE.x, me.z - HOLE.z) < SEEN) { seen = true; out.push('seen') }
-      if (!dark && !film && seen && mode === 'drive' && was === 'walk') { film = { t: 0, from: tod }; out.push('film') }
+      if (!dark && job && !seen && by) { seen = true; out.push('seen') }
+      if (!dark && !film && job && !done && seen && mode === 'drive' && was === 'walk') { film = { t: 0, from: tod }; out.push('film') }
       if (mode === 'walk' || mode === 'drive') was = mode
       return out
     },
@@ -67,8 +72,8 @@ export function createOuting({ tod = START_T, seen = false, job = true, swim = f
       return h && (h.near || h.enter) ? { id: 'raffinaderi', ...h } : null
     },
     // where the arrow points, or null
-    get target() { return swim ? poolDoor() : job && (dark || !seen) ? HOLE : null },
-    get goal() { return swim ? 'Kör till Borgå simhall' : !job ? '' : dark ? 'Gå in genom hålet i staketet' : seen ? 'Vakterna röker vid hålet. Kom tillbaka när det är mörkt' : 'Kör till Sköldvik och leta efter hålet i staketet vid gamla delen' },
+    get target() { return swim ? poolDoor() : job && !done && (dark || !seen) ? HOLE : null },
+    get goal() { return swim ? 'Kör till Borgå simhall' : !job || done && !by ? '' : dark ? 'Gå in genom hålet i staketet' : done ? 'Vakterna röker vid hålet. Vänta här tills det är mörkt' : seen ? 'Vakterna röker vid hålet. Kom tillbaka när det är mörkt' : 'Kör till Sköldvik och leta efter hålet i staketet vid gamla delen' },
   }
   return o
 }
