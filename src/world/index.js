@@ -186,6 +186,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const el = renderer.domElement
 
   const scene = new THREE.Scene()
+  if (hooks.shade) scene.add(hooks.shade)
   // (its world matrices worked out once a frame, before it is drawn, passing by what is hidden and the static scenery:
   // scenewalk.js. The renderer's own walk would run for the frame and again for the shadow map)
   // (the scene itself never moves: with its matrix kept by hand, a frame does not mark everything under it as moved)
@@ -1351,7 +1352,7 @@ export async function createWorld(container, hooks, opts = {}) {
     if (!sameCover(cover, coverTo)) { cover = easeCover(cover, coverTo, dt, reduce).cover; frameView() }
     if (cruiseNight && performance.now() / 1000 > cruiseNight) cruiseNight = 0
     if (guest) { guest.update(dt, fp); if (guest.cam) keys.clear() }
-    const nextTime = guest ? { tod: guest.tod, to: null } : stepTod(tod, timeMode, dt, { season, cruise: !!cruiseNight, reduce, manual: manualStart != null })
+    const nextTime = guest && fp.active ? { tod: guest.tod, to: null } : stepTod(tod, timeMode, dt, { season, cruise: !!cruiseNight, reduce, manual: manualStart != null })
     tod = nextTime.tod
     if (cruiseNight || reduce || tod === nextTime.to) manualStart = null
     { const to = cruiseNight ? 1 : 0; if (deep !== to) deep = reduce ? to : clamp(deep + Math.sign(to - deep) * dt * .35, 0, 1) }

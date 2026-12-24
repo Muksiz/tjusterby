@@ -1,5 +1,5 @@
 // Out on the real map in the story (index.html?story=ute, in a frame of the story's page: outing.js): the main game's world,
-// in first person only, with what drive.js says goes on there. Loaded by main.js in that mode only.
+// with what drive.js says goes on there. Loaded by main.js in that mode only.
 import * as THREE from 'three/webgpu'
 import { smoker } from '../assets/people/smoker.js'
 import { fox } from '../assets/nature/fox.js'
@@ -16,7 +16,7 @@ export const tellParent = m => { if (parent !== window) parent.postMessage({ ute
 export function goOutside(world, params, { reduce = false, hint = () => {} } = {}) {
   const num = +params.get('tod'), start = START[params.get('at')] ?? START.hem
   const out = createOuting({ tod: num > 0 && num < 1 ? num : START_T, seen: params.get('seen') === '1', job: params.get('job') !== '0', swim: params.get('swim') === '1' })
-  let guest = null, gone = false, told = 0, was = null, lost = 0
+  let guest = null, gone = false, told = 0, was = null
   const me = { x: start.x, z: start.z }
   world.host(({ scene, emit, ground, renew }) => {
     const group = new THREE.Group(); group.name = 'story'; scene.add(group)
@@ -41,8 +41,8 @@ export function goOutside(world, params, { reduce = false, hint = () => {} } = {
     }
     smokersOut()
     const happen = (e, body) => {
-      if (e === 'film') { car.x = body.x; car.y = body.y; car.z = body.z; car.h = body.h; world.setTime('night'); hint('Mellanslag: hoppa över'); tellParent({ film: true }) }
-      if (e === 'over') { guest.cam = null; den.visible = false; world.setTime('cycle'); hint(null); tellParent({ film: false }) }
+      if (e === 'film') { car.x = body.x; car.y = body.y; car.z = body.z; car.h = body.h; hint('Mellanslag: hoppa över'); tellParent({ film: true }) }
+      if (e === 'over') { guest.cam = null; den.visible = false; hint(null); tellParent({ film: false }) }
       if (e === 'dark' || e === 'over') { smokersOut(); renew() }
     }
     return guest = {
@@ -68,8 +68,6 @@ export function goOutside(world, params, { reduce = false, hint = () => {} } = {
           den.visible = q.shot === 'fox'
           if (den.visible) { den.position.set(FOX.x, ground(FOX.x, FOX.z), FOX.z); den.rotation.y = -.9; den.userData.pose(f.down, f.eyes) }
         }
-        // (after a crash one gets up again where one was)
-        if (!fp.active && !gone) { if ((lost += dt) > .3) { lost = 0; world.enterWalk(me.x, me.z) } } else lost = 0
         if ((told -= dt) < 0) { told = .2; tell(fp) }
       },
     }
@@ -81,8 +79,8 @@ export function goOutside(world, params, { reduce = false, hint = () => {} } = {
       if (key !== was) { was = key; tellParent(m) }
     }
   })
-  world.enterWalk(start.x, start.z, start.yaw, true)
-  if (import.meta.env.DEV) window.__out = { out, get guest() { return guest }, me, FILM, SEEN, film(t) { const b = { x: HOLE.x, y: 0, z: HOLE.z + 8, h: 1.57 }; for (const m of ['walk', 'drive']) if (!out.film) for (const e of out.step(0, b, m)) guest.happen(e, b); if (out.film) out.film.t = t; return !!out.film } }
+  if (start !== START.hem) world.enterWalk(start.x, start.z, start.yaw, true)
+  if (import.meta.env.DEV && typeof window !== 'undefined') window.__out = { out, get guest() { return guest }, me, FILM, SEEN, film(t) { const b = { x: HOLE.x, y: 0, z: HOLE.z + 8, h: 1.57 }; for (const m of ['walk', 'drive']) if (!out.film) for (const e of out.step(0, b, m)) guest.happen(e, b); if (out.film) out.film.t = t; return !!out.film } }
 }
 
 // the mesh cut and folded back on both sides of the hole

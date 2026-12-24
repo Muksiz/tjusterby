@@ -1,7 +1,7 @@
 // The computer at home: one window with three tabs, Post, Karta and Tjusterby Tycoon. The game in it is the real one
 // (index.html?story, with a save of its own) in a frame that stays loaded, and rests while it isn't looked at.
 import { createMapView } from './mapview.js'
-import { MISSIONS, inbox, mailOf, missionsOf, readMail, unread } from './state.js'
+import { completedRegions, MISSIONS, inbox, mailOf, missionsOf, readMail, unread } from './state.js'
 import { PHOTOS } from './naste.js'
 
 const TABS = ['post', 'map', 'game']
@@ -47,6 +47,7 @@ export function createComputer(root, { story, go, leave, changed, sfx, dev = fal
   function startGame() {
     if (!frame) {
       frame = document.createElement('iframe')
+      frame.dataset.completed = completedRegions(story()).join(',')
       frame.src = `index.html?story${dev ? '&dev' : ''}`; frame.title = 'Tjusterby Tycoon'; frame.allow = 'autoplay; fullscreen'
       frame.addEventListener('load', () => rest(!(open && tab === 'game')))
       panes.game.append(frame)
