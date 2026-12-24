@@ -235,6 +235,9 @@ function buildGarage(add, glow, leaves, blooms, r) {
   const wx = g.x1 - t - .04
   for (const [z, c] of [[3.9, 0x2e648c], [4.02, 0x2e648c], [4.2, RED], [4.32, RED]]) { add(bevel(.014, 1.75, .055), c, { x: wx, y: .55, z }, 'plain', { rough: .25 }); add(pipe([[wx, 2.29, z], [wx - .01, 2.38, z], [wx - .06, 2.46, z]], .012, 8, 6), c, { sz: 1 }, 'plain', { rough: .25 }) }
   add(rod([wx, .7, 4.75], [wx, 2.1, 4.75], .016, 10), WOOD_LIGHT, {}, 'wood'); add(cloth(8, 8, (u, v) => [wx - .02 - .09 * Math.sin(u * Math.PI), .25 + v * .46, 4.52 + u * .46], .006), 0x2f7f8f, {}, 'plain', { rough: .5 })
+  // the button that brings the Supra back, on its box by the opening
+  const { recall: b } = HOME_LAYOUT
+  add(soft(.05, .2, .14, .012), GOLD, { x: b.x, y: b.y - .1, z: b.z }, 'plain', { rough: .4 }); add(drum(.036, .036, .018, 24).rotateZ(HALF), STEEL, { x: b.x - .032, y: b.y, z: b.z }, 'brushed'); add(drum(.028, .034, .03, 24).rotateZ(HALF), RED, { x: b.x - .052, y: b.y, z: b.z }, 'plain', { rough: .3 }); add(rod([b.x + .01, b.y + .1, b.z], [b.x + .01, g.h, b.z], .009, 8), STEEL, {}, 'brushed')
   // the bicycle against the wall
   bicycle(add, g.x1 - .5, cz + 1.0, .07)
   mower(add, g.x0 + 1.25, 4.9, .07)
@@ -574,7 +577,7 @@ function buildGardenButterflies() {
 // Build the garden, the garage and the dog. low: fewer tufts of grass
 export function buildHomeBackyard(S = createSurfaces({ size: 16 }), winterK = 0, reduce = false, low = false) {
   startPieces(9000)
-  const { beds, trees, backDeck, garage, supra, m5 } = HOME_LAYOUT, r = rng(912508)
+  const { beds, trees, backDeck, garage } = HOME_LAYOUT, r = rng(912508)
   const parts = [], glass = [], glow = [], crops = [], fruit = [], potted = []
   const leaves = new Foliage(), blooms = new Foliage(), blossom = new Foliage(), litter = new Foliage()
   const add = (geo, color, xf, surf, opts) => { parts.push(piece(geo, color, xf, surf, opts)) }
@@ -602,7 +605,7 @@ export function buildHomeBackyard(S = createSurfaces({ size: 16 }), winterK = 0,
   group.add(lawn.ground, lawn.blade, contactShadows([
     ...beds.map(b => [b.x, .012, b.z, b.w * .72, b.d * .95, .5]), ...trees.map(t => [t.x, .012, t.z, 1.1, 1.1, .5]),
     [0, .012, -7.7, 6, 1.6, .5], [6.4, .012, -12.8, 2.2, 1.4, .3], [-3.1, backDeck.y + .006, -7.05, 1.3, .75, .35],
-    [garage.x1 - .72, .074, 2.05, .62, .62, .6], [supra.x, .074, supra.z, 1.25, 2.6, .75], [m5.x, .012, m5.z, 1.3, 3, .75], [garage.x0 + 1.25, .074, 4.9, .5, .6, .5],
+    [garage.x1 - .72, .074, 2.05, .62, .62, .6], [garage.x0 + 1.25, .074, 4.9, .5, .6, .5],
   ]))
   group.add(new THREE.Mesh(join(glass), S.mat({ outside: true, relief: false, transparent: true, opacity: .16, depthWrite: false, side: THREE.DoubleSide })))
   const glowMat = S.glow(0xffc86a)

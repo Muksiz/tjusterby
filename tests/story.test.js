@@ -324,12 +324,17 @@ describe('under the control building', () => {
   })
 })
 
-test('the Supra stands in the garage, clear of the workbench and the wardrobe, and is not walked through', () => {
-  const { supra: c, wardrobe: w, garage: g } = HOME_LAYOUT, env = createHomeEnv()
+test('the cars at home stand clear of what is round them, the Supra with its way out free, and stop the walker only when there', () => {
+  const { supra: c, m5, wardrobe: w, garage: g, fence } = HOME_LAYOUT
   expect(c.z + c.d / 2).toBeLessThan(g.z1); expect(c.z - c.d / 2 - (g.z0 + 1.1)).toBeGreaterThan(.7)
   // (its doors swing out about half its width)
   expect(w.x - w.d / 2 - w.w / 2 - (c.x + c.w / 2)).toBeGreaterThan(.4)
-  expect(env.solids.hit(c.x, c.z, .26)).toBe(true); expect(env.solids.hit(c.x, g.z1 - .2, .26)).toBe(false)
+  expect(c.x - c.w / 2 - (m5.x + m5.w / 2)).toBeGreaterThan(.3); expect(m5.z - m5.d / 2).toBeGreaterThan(g.z1); expect(m5.x - m5.w / 2).toBeGreaterThan(fence.driveX0)
+  for (const k of ['m5', 'supra']) for (const home of [true, false]) {
+    const at = HOME_LAYOUT[k], env = createHomeEnv({ cars: { m5: true, supra: true, [k]: home } }), me = { ...HOME_SPAWN, x: at.x + 1.6, z: at.z, y: 0, yaw: Math.PI / 2 }
+    for (let i = 0; i < 20; i++) stepHomeWalk(me, { f: 1, s: 0 }, 1 / 60, env)
+    if (home) expect(me.x).toBeGreaterThan(at.x + at.w / 2); else expect(me.x).toBeLessThan(at.x + at.w / 2)
+  }
 })
 
 test('the wardrobe stands in the garage, is walked up to and opened there, and leaves the chest of drawers by the bed free', () => {

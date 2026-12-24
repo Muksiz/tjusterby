@@ -242,19 +242,29 @@ describe('the house as a place (homeworld.js)', () => {
     place.dispose()
   })
 
-  test('E at the BMW on the drive gets into it once; the Supra only stands there', async () => {
-    const driven = [], { place } = await build({ onDrive: k => driven.push(k) }), { m5, supra } = HOME_LAYOUT
-    for (const k of ['home-m5', 'home-supra']) expect(place.scene.getObjectByName(k)).toBeTruthy()
+  test('E at a car at home drives it off, once', async () => {
+    for (const k of ['m5', 'supra']) {
+      const driven = [], { place } = await build({ onDrive: k => driven.push(k) }), at = HOME_LAYOUT[k]
+      expect(place.scene.getObjectByName('home-' + k).visible).toBe(true)
+      place.look(at.x + 1.4, at.z, Math.PI / 2)
+      expect(place.interact()).toBe(true); expect(place.interact()).toBe(false)
+      expect(driven).toEqual([k])
+      place.dispose()
+    }
+  })
+
+  test('a car that is away is not there; the button in the garage brings the Supra back', async () => {
+    const calls = [], { place, states } = await build({ cars: { m5: true, supra: false }, onDrive: k => calls.push(k), onRecall: k => calls.push('recall ' + k) }), { supra, recall } = HOME_LAYOUT, car = place.scene.getObjectByName('home-supra')
+    expect(car.visible).toBe(false)
     place.look(supra.x + 1.4, supra.z, Math.PI / 2)
     expect(place.interact()).toBe(false)
-    place.look(m5.x + 1.4, m5.z, Math.PI / 2)
-    expect(place.interact()).toBe(true); expect(place.interact()).toBe(false)
-    expect(driven).toEqual(['m5'])
+    const press = () => { place.look(recall.x - 1, recall.z, -Math.PI / 2); return place.interact() }
+    expect(press()).toBe(true); expect(car.visible).toBe(true); expect(calls).toEqual(['recall supra'])
+    // (home already: nothing to press for)
+    expect(press()).toBe(false); expect(states.at(-1).promptId).not.toBe('recall')
+    place.look(supra.x + 1.4, supra.z, Math.PI / 2)
+    expect(place.interact()).toBe(true); expect(calls).toEqual(['recall supra', 'supra'])
     place.dispose()
-    const parked = (await build()).place
-    parked.look(m5.x + 1.4, m5.z, Math.PI / 2)
-    expect(parked.interact()).toBe(false)
-    parked.dispose()
   })
 
   test('the garden is heard, muffled indoors, with the hour and the weather outside', async () => {

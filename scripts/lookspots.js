@@ -35,7 +35,7 @@ export const SPOTS = {
     s('door', -1.5, 4.35, 10, -3), s('living room', 3.8, 4.8, 325, -8), s('hammock', -2.6, 3, 140, -10), s('bed', .4, -2.2, 135, -15),
     s('painting', 2.4, -2.6, 0, 0), s('bathroom', -1.8, -2, 235, -15), s('sauna', -1.8, -4, 260, -15), s('back deck', 0, -7.6, 0, -5),
     s('garden', 0, -9.5, 340, -8), s('swing', 3, -10.5, 125, -5), s('greenhouse', -7.2, -13.2, 270, -8), s('back of the house', 0, -16, 180, 5),
-    s('garage', 9.2, 8.4, 0, -5), s('wardrobe', 9.8, .5, 105, -8), s('front', -1.5, 9.2, 0, 3),
+    s('garage', 9.2, 8.4, 0, -5), s('recall', 10.4, 5.2, 100, -8), s('wardrobe', 9.8, .5, 105, -8), s('front', -1.5, 9.2, 0, 3),
     s('loft', .4, 4.0, 200, -30, 3.16), s('catalogue', .7, -4.6, 60, -30), s('small pictures', 1.2, -3.4, 285, 0), s('jacuzzi', .2, -14.6, 0, -8),
   ],
   simhall: [...views, ...rooms],

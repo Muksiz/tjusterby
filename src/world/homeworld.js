@@ -10,7 +10,7 @@ import { PLAYER_HOME } from './playerhome.js'
 import { homeClimate } from './homeclimate.js'
 import * as THREE from 'three/webgpu'
 import {
-  HOME_LAYOUT, HOME_SPAWN, HOME_WALKER, createHomeEnv, nearestHomeInteractable,
+  CARS, HOME_LAYOUT, HOME_SPAWN, HOME_WALKER, createHomeEnv, nearestHomeInteractable,
   stepHomeWalk, createSwingState, stepSwing, createHammockState, stepHammock,
   createDogState, stepDog, spaOpen, spaSeat, deskSeat,
 } from './homeplan.js'
@@ -47,10 +47,10 @@ const EXIT = '← Gå ut till Tjusterby'
 
 // Build the complete player house & fenced backyard scene (called lazily behind the loading screen). The place's
 // contract (fpplaces.js): { scene, fov, update, interact, standUp, sitting, hear, setQuality, setBudget, state, dispose }.
-// art: what hangs on the walls (homeart.js; setArt changes it), onCatalog(): its catalogue is to be opened; onDrive(kind): got into the car on the drive ('m5');
+// art: what hangs on the walls (homeart.js; setArt changes it), onCatalog(): its catalogue is to be opened; cars: { m5, supra }: which stand at home; onDrive(kind): got into that one; onRecall(kind): the button in the garage, true if the car was away and now is home;
 // computer (story/main.js): { draw(ctx, w, h): the picture on its screen, onOpen(rect): sat down at it, rect
 // where its screen is in the view, 0..1: { x, y, w, h } }; bag: { onTake() }, or none. wardrobe: { robe: Näste's hangs in it, onOpen() }; wake: one wakes up in bed; start: 'hammock': one lies in it. onState: the HUD's { sitting, prompt, promptId, hint, exit }; onSound(name): a sound effect (main.js sfx)
-export async function buildHomeWorld({ el, keys, lock = null, renderer = null, skyMaps = null, surroundings = null, quality = 'high', reduce = false, winter = false, art: chosen = null, computer = { draw() {}, onOpen() {} }, bag = null, wardrobe: clothes = {}, wake = false, start = null, progress = () => {}, onExit, onDrive, onCatalog, onState, onSound }) {
+export async function buildHomeWorld({ el, keys, lock = null, renderer = null, skyMaps = null, surroundings = null, quality = 'high', reduce = false, winter = false, art: chosen = null, computer = { draw() {}, onOpen() {} }, bag = null, wardrobe: clothes = {}, cars = { m5: true, supra: true }, wake = false, start = null, progress = () => {}, onExit, onDrive, onRecall, onCatalog, onState, onSound }) {
   progress('Bygger huset och takfönstren…')
   await new Promise(r => requestAnimationFrame(r))
 
@@ -174,8 +174,10 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
 
   // Pure simulation state
   const wardrobe = buildWardrobe(S, clothes)
-  scene.add(wardrobe.group, buildParkedCar(S, 'supra'), buildParkedCar(S, 'm5'))
-  const env = createHomeEnv()
+  scene.add(wardrobe.group)
+  const env = createHomeEnv({ cars })
+  const parked = Object.fromEntries(CARS.map(k => [k, buildParkedCar(S, k)]))
+  for (const k of CARS) { parked[k].visible = env.cars[k].home; scene.add(parked[k]) }
   for (const k in env.doors) arch.shut(k, !env.doors[k].open, true)
   const me = { ...HOME_SPAWN }
   const swing = createSwingState()
@@ -187,7 +189,7 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
   let rested = 0 // seconds in the hammock
   const seat = { x: 0, y: 0, z: 0 } // the eyes of whoever sits in a beanbag or the jacuzzi
   let blinds = false, tub = false // the blinds let down; the jacuzzi open (summer)
-  const aim = { yaw: 0, y: 0, not: it => it.id === 'jacuzzi' && !tub || it.id === 'bag' && !bag || it.id === 'catalog' && !onCatalog || it.id === 'exit' && !onExit || it.id === 'm5' && !onDrive }
+  const aim = { yaw: 0, y: 0, not: it => it.id === 'jacuzzi' && !tub || it.id === 'bag' && !bag || it.id === 'catalog' && !onCatalog || it.id === 'exit' && !onExit || it.id in env.cars && !(onDrive && env.cars[it.id].home) || it.id === 'recall' && (!onRecall || env.cars.supra.home) }
   const nearest = () => { aim.yaw = me.yaw; aim.y = me.y; return nearestHomeInteractable(me.x, me.z, aim) }
   let savedPos = null
   let exiting = false
@@ -323,7 +325,15 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
       onSound?.('loyly')
       return true
     }
-    if (near.id === 'm5') {
+    if (near.id === 'recall') {
+      if (!onRecall('supra')) return false
+      env.cars.supra.home = parked.supra.visible = true
+      sun.shadow.needsUpdate = true
+      onSound?.('doorShut')
+      pushState(true)
+      return true
+    }
+    if (near.id in env.cars) {
       exiting = true
       onDrive(near.id)
       return true
