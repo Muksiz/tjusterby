@@ -3,7 +3,6 @@
 import { clamp, smooth, rng } from './geo.js'
 
 export const WEATHER_MODES = ['clear', 'partly', 'overcast', 'mist', 'rain', 'storm', 'snow', 'auto']
-export const nextWeather = mode => WEATHER_MODES[(WEATHER_MODES.indexOf(mode) + 1) % WEATHER_MODES.length]
 
 const flashAt = age => age < 0 || age > 1 ? 0 : Math.exp(-age * 7) * smooth(0, .04, age)
 
