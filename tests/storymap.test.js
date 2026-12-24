@@ -11,14 +11,14 @@ test('Tycoon highlights completed levels independently of access on the pause ma
   expect(completedRegions(S)).toEqual([])
   S.missions.naste.done = true
   S.missions.simmaren.cleared = GAMES.slice(1).map(g => g.id)
-  expect(completedRegions(S)).toEqual(['vast'])
+  expect(completedRegions(S)).toEqual(['vast', 'skoldvik'])
   S.missions.simmaren.cleared.push(GAMES[0].id)
-  expect(completedRegions(restoreStory(S))).toEqual(['vast', 'borga'])
+  expect(completedRegions(restoreStory(S))).toEqual(['vast', 'skoldvik', 'borga'])
   expect(S.open).toEqual(['vast', 'borga'])
 })
 
 test('shading skips completed regions and does not intercept map clicks or write depth', () => {
-  const shade = storyShade(['vast'])
+  const shade = storyShade(['vast', 'skoldvik'])
   expect(shade.geometry.groups).toHaveLength(3)
   expect(shade.material.depthWrite).toBe(false)
   const hits = []

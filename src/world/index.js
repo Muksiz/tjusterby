@@ -2338,7 +2338,9 @@ export async function createWorld(container, hooks, opts = {}) {
     // into one (by default the one whose way in is near), out of it, and its E and Esc (up from a seat, or out)
     get inPlace() { return fpPlaces.inside },
     // the Esc just now freed the captured mouse (main.js): not one to go back by
-    storyRest(on) { keys.clear(); mouseLock.want(!on && fp.active) },
+    // (esc: when the Esc that ended the pause went down, if it is still held: mouselock.js)
+    storyRest(on, esc) { keys.clear(); if (esc) mouseLock.escHeld(esc); mouseLock.want(!on && fp.active) },
+    storyEscUp: () => mouseLock.escUp(),
     get mouseEscaping() { return mouseLock.escaping },
     get place() { return fpPlaces.id },
     enterPlace: id => goIn(id ?? placePrompt),

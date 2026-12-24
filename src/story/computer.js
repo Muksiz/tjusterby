@@ -11,7 +11,7 @@ const BUTTON = { new: 'Gå ut till bilen', begun: 'Gå ut till bilen', done: 'Å
 // story: () => S; hooks: go(mission), leave(), changed() (something was read), dev, reduce, sfx(name)
 export function createComputer(root, { story, go, leave, changed, sfx, dev = false, reduce = false }) {
   const $ = s => root.querySelector(s), panes = { post: $('#post'), map: $('#map'), game: $('#game') }
-  let tab = 'post', open = false, mail = null, frame = null, toastFor = 0, closing = null
+  let tab = 'post', open = false, mail = null, frame = null, closing = null
   const map = createMapView($('#mapbox'), { pins: () => missionsOf(story()), open: () => story().open, onPin: id => card(id), reduce })
 
   // ---------- the post ----------
@@ -65,11 +65,6 @@ export function createComputer(root, { story, go, leave, changed, sfx, dev = fal
     if (to === 'post') { if (!mail) mail = inbox(story()).find(m => !story().mails[m.id].read)?.id ?? inbox(story())[0]?.id ?? null; if (mail && open) show(mail); else drawPost() }
     if (to === 'map') $('#mapcard').hidden = true
   }
-  function toast(text, to) {
-    const t = $('#toast')
-    t.innerHTML = `<b>Nytt mejl</b><span>${esc(text)}</span>`; t.dataset.mail = to; t.hidden = false
-    clearTimeout(toastFor); toastFor = setTimeout(() => { t.hidden = true }, 9000)
-  }
 
   panes.map.addEventListener('click', e => {
     const b = e.target.closest('button')
@@ -79,7 +74,7 @@ export function createComputer(root, { story, go, leave, changed, sfx, dev = fal
   root.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return
     const d = b.dataset
-    if (d.tab) { sfx('key'); pick(d.tab) } else if (d.mail) { sfx('key'); $('#toast').hidden = true; if (tab !== 'post') { mail = d.mail; pick('post') } else show(d.mail) } else if (d.find) { pick('map'); card(d.find) } else if (d.go) go(d.go)
+    if (d.tab) { sfx('key'); pick(d.tab) } else if (d.mail) { sfx('key'); show(d.mail) } else if (d.find) { pick('map'); card(d.find) } else if (d.go) go(d.go)
     else if (b.id === 'pcoff') leave()
   })
   addEventListener('keydown', e => {
@@ -111,10 +106,10 @@ export function createComputer(root, { story, go, leave, changed, sfx, dev = fal
     },
     turnOn(rect) { closing?.cancel(); open = true; from = rect; root.hidden = false; badge(); pick(tab === 'post' || unread(story()) ? 'post' : tab); const a = grow(rect, false); if (tab !== 'game') $(`[data-tab=${tab}]`).focus({ preventScroll: true }); return a?.finished },
     // (the frame stays, asleep: the game in it goes on earning)
-    async turnOff() { if (!open) return; open = false; map.show(false); rest(true); $('#toast').hidden = true; const a = closing = grow(from, true); await a?.finished.catch(() => {}); if (!open) root.hidden = true },
+    async turnOff() { if (!open) return; open = false; map.show(false); rest(true); const a = closing = grow(from, true); await a?.finished.catch(() => {}); if (!open) root.hidden = true },
     // the game shut down and its memory given back: before a mission. (It saves as its page goes)
     unload() { frame?.remove(); frame = null },
-    arrived(mails) { badge(); if (!open) return; map.refresh(); if (tab === 'post') drawPost(); for (const m of mails) toast(m.subject, m.id) },
+    arrived() { badge(); if (!open) return; map.refresh(); if (tab === 'post') drawPost() },
     refresh() { badge(); drawPost(); map.refresh() },
   }
 }

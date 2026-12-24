@@ -35,6 +35,10 @@ kbd{font:700 13px/1 Rubik,sans-serif;background:var(--gold);color:var(--gold-ink
 .note span{display:block;margin-top:14px;font-size:14px;color:var(--mute)}
 .note:not([hidden])~.prompt,.hud:has(.note:not([hidden])) .prompt{display:none}
 .click.sat{display:none}
+/* the frame rate: over the computer's window too, dark on its white post */
+.fps{position:fixed;right:7px;bottom:calc(6px + env(safe-area-inset-bottom));font-size:10px;font-weight:500;line-height:1;font-variant-numeric:tabular-nums;opacity:.6;text-shadow:0 0 3px rgb(0 0 0 / .75),0 1px 2px rgb(0 0 0 / .6);pointer-events:none}
+.fps.over{z-index:1}
+.fps.ink{color:var(--ink);text-shadow:none}
 /* the swimming hall (swimhud.js) */
 .film{position:fixed;inset:0;pointer-events:none;opacity:0}
 .task{top:104px;left:18px;padding:12px 16px;width:min(300px,calc(100vw - 36px));display:grid;gap:2px;line-height:1.35}
@@ -122,7 +126,7 @@ body:has(#ask:not([hidden])) #prompt{display:none}
 .shots img{width:100%;aspect-ratio:3/2;object-fit:cover;display:block;border:5px solid #fff;box-shadow:0 1px 4px rgb(0 0 0 / .3)}
 .shots span{font-size:14px;color:var(--mute)}
 .mapbox,.mapbox canvas{position:absolute;inset:0;width:100%;height:100%}
-.mapbox{background:#1b5265;overflow:hidden}
+.mapbox{background:#000;overflow:hidden}
 .mapbox canvas{cursor:grab;touch-action:none}
 .mapbox canvas.held{cursor:grabbing}
 .mapbox canvas:focus-visible{outline-offset:-4px}
@@ -138,7 +142,7 @@ button.mark i,button.mark b{pointer-events:auto}
 .pin.done i{background:#dfe6e1;border-color:var(--pine)}
 .pin.done b{background:#dfe6e1;color:var(--ink)}
 .mapkeys{position:absolute;right:16px;bottom:16px;display:grid;gap:6px;justify-items:end}
-.mapkeys button,.legend,.mapcard,.toast{background:var(--paper);border-radius:8px;box-shadow:0 2px 10px rgb(0 0 0 / .3)}
+.mapkeys button,.legend,.mapcard{background:var(--paper);border-radius:8px;box-shadow:0 2px 10px rgb(0 0 0 / .3)}
 .mapkeys button{min-width:42px;height:42px;font-weight:600;padding:0 12px}
 .mapkeys button:hover{background:#fff}
 .legend{position:absolute;left:16px;bottom:16px;padding:7px 12px;font-size:14px;display:flex;gap:8px;align-items:center}
@@ -149,8 +153,6 @@ button.mark i,button.mark b{pointer-events:auto}
 .mapcard p{margin:8px 0 12px}
 .game{background:#0d3226}
 .game iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
-.toast{position:absolute;right:16px;top:60px;padding:12px 18px;display:grid;text-align:left;line-height:1.35;color:var(--ink);border:2px solid var(--gold)}
-.toast span{font-size:14px;color:var(--mute)}
 /* the art catalogue at home (main.js openCatalog): beside the wall it changes, which stays in view */
 .artcat{width:min(430px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;margin:12px auto 12px 12px;padding:0;border:1px solid var(--line);border-radius:18px;background:var(--paper);color:var(--ink);box-shadow:0 14px 40px rgb(0 0 0 / .45)}
 .artcat::backdrop{background:transparent}
@@ -176,77 +178,119 @@ body:has(#artdlg[open]) #prompt,body:has(#artdlg[open]) #click{display:none}
 @media (prefers-reduced-motion:reduce){.veil{transition:none}}
 
 /* Pause menu. Keep the computer map’s own palette. */
+/* A real editor theme for each place, its colours as published (data-theme: places.js's ids; gruvbox where there is none),
+   but the ground: black, only just tinted, or light, never between; the brighter the place, the denser. The words are the same in all of them
+   (the light one: gruvbox's own light colours): a theme changes the icons, the highlights and the volume. text, sub, soft: words;
+   wash: the tint of fields and edges; base: under the chosen panel; on: words on a filled colour; then a colour for each thing
+   (done: the theme's green, over what is done in the journal; Rosé Pine has none, so one as soft as its other colours).
+   tests/storythemes.test.js: every one can be read, and tells its settings apart */
+#pause{--text:#f9f5e6;--sub:#d5c4a1;--soft:#d6d1c5;--wash:#ebdbb2;--panel:#13100ec9;--side:#0003;--base:#171411;--on:#171411;--map:#b8bb26;--diary:#d3869b;--opts:#fe8019;--grafik:#8ec07c;--quality:#b8bb26;--fps:#8ec07c;--engine:#83a598;--sound:#f4a47d;--vol0:#fe8019;--vol1:#fb4934;--danger:#fb4934;--warn:#ffa595;--done:#b8bb26;}
+/* Everforest (github.com/sainnhe/everforest): out on the map: spruce, stubble fields and birches in autumn */
+#pause[data-theme=ute]{--wash:#d3c6aa;--panel:#0e1210ed;--side:#0003;--base:#0e1210;--map:#a7c080;--diary:#7fbbb3;--opts:#e69875;--quality:#a7c080;--fps:#dbbc7f;--engine:#7fbbb3;--vol0:#dbbc7f;--vol1:#e67e80;--danger:#e67e80;--done:#a7c080;}
+/* Tokyo Night (github.com/folke/tokyonight.nvim): the refinery at night: indigo sky, lamps and pipes */
+#pause[data-theme=raffinaderi]{--wash:#c0caf5;--panel:#0d0e15db;--side:#0003;--base:#0d0e15;--map:#7dcfff;--diary:#bb9af7;--opts:#ff9e64;--quality:#e0af68;--fps:#73daca;--engine:#bb9af7;--vol0:#e0af68;--vol1:#f7768e;--danger:#f7768e;--done:#9ece6a;}
+/* Catppuccin Latte (github.com/catppuccin/palette): the simhall in the morning, the one light theme */
+#pause[data-theme=simmaren]{--text:#282828;--sub:#665c54;--soft:#504945;--grafik:#427b58;--sound:#af3a03;--warn:#9d0006;--wash:#4c4f69;--panel:#eff1f5e6;--side:#e6e9ef99;--base:#dce0e8;--map:#179299;--diary:#8839ef;--opts:#e64553;--quality:#179299;--fps:#ea76cb;--engine:#04a5e5;--vol0:#df8e1d;--vol1:#e64553;--danger:#e64553;--done:#40a02b;}
+/* Rosé Pine Moon (github.com/rose-pine/neovim): the cabin at dusk: pink and lilac sky, birches and lamplight */
+#pause[data-theme=emsalo]{--wash:#e0def4;--panel:#120f18e3;--side:#0003;--base:#120f18;--map:#f6c177;--diary:#c4a7e7;--opts:#eb6f92;--quality:#f6c177;--fps:#ea9a97;--engine:#c4a7e7;--vol0:#f6c177;--vol1:#eb6f92;--danger:#eb6f92;--done:#a3cd98;}
+/* Nord (github.com/nordtheme/nord): the data center: cold halls, green lamps, yellow signs */
+#pause[data-theme=datacenter]{--wash:#d8dee9;--panel:#0c0e12eb;--side:#0003;--base:#0c0e12;--map:#88c0d0;--diary:#b48ead;--opts:#a3be8c;--quality:#a3be8c;--fps:#ebcb8b;--engine:#81a1c1;--vol0:#88c0d0;--vol1:#5e81ac;--danger:#bf616a;--done:#a3be8c;}
 #pause{
-  --cream:#f9f5e6;--sand:#d5c4a1;--green:#b8bb26;--sage:#8ec07c;--rose:#d3869b;--orange:#fe8019;--red:#fb4934;
-  --pad:clamp(22px,4vw,60px);padding:0;width:min(1120px,93vw);height:min(740px,89dvh);max-width:none;max-height:none;border:1px solid #ebdbb233;border-radius:8px;background:rgb(19 16 14 / .79);color:var(--cream);box-shadow:0 24px 80px #0007;overflow:hidden}
+  --pad:clamp(22px,4vw,60px);padding:0;width:min(1120px,93vw);height:min(740px,89dvh);max-width:none;max-height:none;border:1px solid color-mix(in srgb,var(--wash) 20%,transparent);border-radius:8px;background:var(--panel);color:var(--text);box-shadow:0 24px 80px #0007;overflow:hidden}
 #pause[open]{display:grid;grid-template-columns:clamp(230px,26vw,310px) 1fr}
 #pause::backdrop{background:rgb(0 0 0 / .19);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
-body:has(#pause[open])>.hud{visibility:hidden}
-#pause>aside{padding:clamp(20px,5vh,48px) 18px 26px;background:#0003;display:flex;flex-direction:column;gap:clamp(16px,5vh,44px);overflow:auto}
+body:has(#pause[open])>:is(.hud,.fps){visibility:hidden}
+#pause>aside{padding:clamp(20px,5vh,48px) 18px 26px;background:var(--side);display:flex;flex-direction:column;gap:clamp(16px,5vh,44px);overflow:auto}
 #pause h1{font-size:clamp(30px,3vw,40px);font-weight:500;line-height:1.15;padding-left:17px;letter-spacing:-.04em}
-#pause :focus-visible{outline-color:var(--cream)}
-#pause [data-panel=pauseMap]{--accent:var(--green)}
-#pause [data-panel=journal]{--accent:var(--rose)}
-#pause [data-panel=options]{--accent:var(--orange)}
+#pause :focus-visible{outline-color:var(--text)}
+#pause [data-panel=pauseMap]{--accent:var(--map)}
+#pause [data-panel=journal]{--accent:var(--diary)}
+#pause [data-panel=options]{--accent:var(--opts)}
 #pause nav{display:grid;gap:6px}
-#pause nav button{display:flex;align-items:center;gap:15px;text-align:left;min-height:54px;padding:12px 17px;border-radius:2px;color:var(--cream);font-size:clamp(17px,1.55vw,21px)}
+#pause nav button{display:flex;align-items:center;gap:15px;text-align:left;min-height:54px;padding:12px 17px;border-radius:2px;color:var(--text);font-size:clamp(17px,1.55vw,21px)}
 #pause nav svg,#options svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 #pause nav svg{color:var(--accent)}
-#pause nav button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 32%,#171411);font-weight:500}
-#pause nav button:focus-visible:hover{outline:none}
-#pause small{margin-top:auto;color:var(--sand);padding-left:17px}
-#pause kbd{border-radius:2px;background:#ebdbb214;border:1px solid #ebdbb233;color:inherit;margin-right:6px;font-weight:500}
+#pause nav button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 32%,var(--base))}
+#pause nav button[aria-pressed=true]:focus-visible{outline:none}
 #pause>section{min-width:0;min-height:0;padding:var(--pad);overflow:auto}
 #pause #pauseMap{padding:0;display:grid;color:var(--ink)}
 #pauseMap .mapkeys,#pauseMap .legend{display:none}
 #pauseMap .mapcard{max-height:80%;overflow:auto}
-#pause #options{container-type:inline-size;display:grid;grid-template-columns:minmax(0,480px);justify-content:center;align-content:safe center;gap:26px;padding:clamp(22px,4vw,48px)}
-#options h3{display:flex;align-items:center;gap:11px;font-size:20px;font-weight:500;line-height:1.3;color:var(--sage);margin:0 0 16px}
-#options .sound h3{color:#f4a47d}
+#journal section+section{margin-top:clamp(28px,5vh,44px)}
+#journal h2{font-size:clamp(21px,2vw,26px);font-weight:500;line-height:1.3;text-wrap:balance;margin-bottom:14px}
+#journal li{font-size:17px;padding:5px 0 5px 18px;color:var(--soft)}
+#journal s{color:color-mix(in srgb,var(--text) 50%,transparent);text-decoration:line-through 2px var(--done)}
+#pause #options{container-type:inline-size;display:grid;grid-template-columns:minmax(0,480px);justify-content:center;align-content:safe center;gap:clamp(38px,7vh,56px);padding:clamp(22px,4vw,48px)}
+#options h3{display:flex;align-items:center;gap:11px;font-size:20px;font-weight:500;line-height:1.3;color:var(--grafik);margin:0 0 22px}
+#options .sound h3{color:var(--sound)}
 #options fieldset{margin:0;padding:0;min-width:0;border:0;display:grid;grid-template-columns:37% 1fr;align-items:center}
-#options fieldset+fieldset{margin-top:10px;--choice:var(--sage)}
+#options fieldset+fieldset{margin-top:22px}
+/* (a colour of its own for each thing to set) */
+#options .fpsrow{--choice:var(--fps)}
+#options .engine{--choice:var(--engine)}
 #options legend{float:left;padding:0}
-.choices{display:flex;gap:3px;--selected:var(--choice,var(--green))}
+.choices{display:flex;gap:3px;--selected:var(--choice,var(--quality))}
 .choices label{flex:1;position:relative;cursor:pointer}
 .choices input{position:absolute;opacity:0}
-.choices span{display:block;text-align:center;padding:10px 0;color:#d6d1c5;font-size:15px;line-height:1.35;border-radius:2px;background:#ebdbb210}
-.choices label:hover span{background:#ebdbb225}
-.choices input:checked+span{background:var(--selected);color:#171411;font-weight:500}
-.choices input:focus-visible+span{outline:2px solid var(--cream);outline-offset:2px}
-#options .sound,#options .reset{padding-top:10px}
+.choices span{display:block;text-align:center;padding:10px 0;color:var(--soft);font-size:15px;line-height:1.35;border-radius:2px;background:color-mix(in srgb,var(--wash) 6%,transparent)}
+.choices label:hover span{background:color-mix(in srgb,var(--wash) 15%,transparent)}
+.choices input:disabled+span{opacity:.4;background:color-mix(in srgb,var(--wash) 6%,transparent);cursor:default}
+.choices input:checked+span{background:var(--selected);color:var(--on);font-weight:500}
+.choices input:focus-visible+span{outline:2px solid var(--text);outline-offset:2px}
 .volume{display:grid;grid-template-columns:37% 1fr 66px;align-items:center}
-.volume output{text-align:right;font-size:15px;color:var(--sand);font-variant-numeric:tabular-nums}
-#volume{width:100%;margin:0;accent-color:#f4a47d;cursor:pointer}
-#restartNotice{margin-top:14px;font-size:14px;color:var(--sand)}
-#reloadStory{color:var(--sage);font-weight:500;background:#8ec07c22;padding:5px 10px;border-radius:2px}
-.reset button{padding:9px 14px;background:#ebdbb215;border-radius:2px;font-size:15px}
+.volume output{text-align:right;font-size:15px;color:var(--sub);font-variant-numeric:tabular-nums}
+/* (the bars show the level; the slider itself lies over them, unseen, its thumb as wide as a bar) */
+.slide{position:relative;display:block;height:40px;border-radius:4px}
+#volumeBars{position:absolute;inset:0;display:flex;justify-content:space-between;align-items:center}
+#volumeBars i{width:6px;border-radius:3px;background:color-mix(in srgb,var(--wash) 15%,transparent)}
+#volumeBars .on{background:color-mix(in oklab,var(--vol1) calc(var(--i)*5%),var(--vol0))}
+#volumeBars .at{background:var(--text)}
+.slide:hover .at{box-shadow:0 0 0 3px color-mix(in srgb,var(--text) 15%,transparent)}
+.slide:has(:focus-visible){outline:2px solid var(--text);outline-offset:5px}
+#volume{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;appearance:none;-webkit-appearance:none}
+#volume::-webkit-slider-thumb{-webkit-appearance:none;width:6px;height:40px}
+#volume::-moz-range-thumb{width:6px;height:40px;border:0}
+.sound:not([data-level=off]) .mute,.sound[data-level=off] :is(.near,.far),.sound[data-level=low] .far{opacity:0}
+/* (on the heading's row, out of the flow: nothing moves when it comes) */
+.graphics{position:relative}
+#reloadStory{position:absolute;right:0;top:-4px;height:34px;padding:0 14px;color:var(--grafik);font-size:15px;font-weight:500;background:color-mix(in srgb,var(--grafik) 13%,transparent);border-radius:2px}
+/* (under the buttons it is about, in the gap below them: out of the flow too) */
+#noGpu{position:absolute;left:37%;right:0;top:100%;margin:9px 0 0;font-size:12.5px;line-height:1.2;color:var(--sub)}
+#reloadStory:hover{background:color-mix(in srgb,var(--grafik) 25%,transparent)}
+.reset button{padding:9px 14px;background:color-mix(in srgb,var(--wash) 8%,transparent);border-radius:2px;font-size:15px}
 
-#resetStory{display:inline-flex;align-items:center;gap:9px}
+#resetStory{color:var(--sub);display:inline-flex;align-items:center;gap:9px}
 #resetStory svg{width:17px;height:17px}
-#resetStory:hover{background:var(--red);color:#171411;box-shadow:none}
-.reset button:hover{box-shadow:inset 0 0 0 50px #ebdbb216}
-#eraseStory{margin-left:8px;color:#ffa595;background:#fb49341a}
-#confirmReset p{margin-bottom:12px}
+#resetStory:hover{background:var(--danger);color:var(--on);box-shadow:none}
+.reset button:hover{box-shadow:inset 0 0 0 50px color-mix(in srgb,var(--wash) 9%,transparent)}
+#eraseStory{margin-left:8px;color:var(--warn);background:color-mix(in srgb,var(--danger) 12%,transparent)}
 #settingsError:empty{display:none}
 @container (max-width:380px){
   #options fieldset{grid-template-columns:1fr;gap:6px}
+  #noGpu{left:0}
   .volume{grid-template-columns:auto 1fr auto;gap:14px}
 }
 @media(max-width:670px){
   #pause[open]{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);height:94dvh;border-radius:6px}
   #pause>aside{padding:10px;gap:10px}
   #pause h1{font-size:24px;padding-left:6px}
-  #pause small{display:none}
   #pause nav{display:flex;gap:2px}
   #pause nav button{flex:1;font-size:clamp(11px,3vw,15px);gap:4px;flex-direction:column;justify-content:center;min-height:44px;padding:7px 3px}
 }
 @media(prefers-reduced-motion:no-preference){
   #pause[open]{animation:pauseIn .28s cubic-bezier(.2,.8,.2,1)}
   #pause[open]::backdrop{animation:dimIn .24s ease}
-  #pause>section{animation:panelIn .24s ease-out}
+  /* the panels only fade in, the settings one group just after the other; the volume comes bar by bar */
+  #pauseMap .mapbox,#journal{animation:dimIn .22s ease-out}
+  #options>div{animation:dimIn .26s ease-out backwards}
+  #options>.sound{animation-delay:.05s}
+  #options>.reset{animation-delay:.1s}
+  #reloadStory{animation:dimIn .22s ease-out;transition:background .18s}
+  #volumeBars i{transition:height .24s cubic-bezier(.3,1.7,.5,1),background .16s;animation:barIn .4s calc(.16s + var(--i)*14ms) cubic-bezier(.3,1.7,.5,1) backwards}
+  #options .sound path{transition:opacity .18s}
   #pause nav button,#options span,.reset button{transition:background .18s,box-shadow .18s,color .18s,transform .18s}
   #pause nav button:active,.reset button:active{transform:scale(.97)}
   @keyframes pauseIn{from{opacity:0;transform:translateY(14px) scale(.975)}}
-  @keyframes panelIn{from{opacity:0;transform:translateX(12px)}}
+  @keyframes barIn{from{transform:scaleY(0)}}
   @keyframes dimIn{from{opacity:0}}
 }
