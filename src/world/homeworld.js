@@ -2,9 +2,9 @@
 // Built when the player walks in and disposed of on the way out; the map is unloaded while it is on show (index.js).
 // 1 unit = 1 metre. Owns its own scene, sunlit skylight shadow lighting, first-person walking/sitting
 // controls, interactive multi-person backyard swing, sunlit hammock, sauna löyly steam, and the dog’s daily routine.
-import { cameraPosition, positionWorld, vec2, uniform, renderGroup, fog, lights, smoothstep, step, min, max } from 'three/tsl'
+import { cameraPosition, exp, positionWorld, vec2, uniform, renderGroup, fog, lights, step, min, max } from 'three/tsl'
 import { createSurfaces, loadLight, ROOM, paintSurfaces } from '../assets/home/surfaces.js'
-import { buildSurroundings } from '../assets/home/surroundings.js'
+import { surroundingsSteps } from '../assets/home/surroundings.js'
 import { buildSky } from './sky.js'
 import { PLAYER_HOME } from './playerhome.js'
 import { homeClimate } from './homeclimate.js'
@@ -28,6 +28,8 @@ const LOOK = 0.0024
 const PITCH_MAX = 1.48
 const WHITE = new THREE.Color(1, 1, 1), ROOM_EYE = new THREE.Vector3(...ROOM.at), GARDEN_EYE = new THREE.Vector3(-1, 1.7, -10.6)
 export const HOME_FOV = 66
+// how far one sees: over the valley to the hills behind it (homevista.js REACH)
+const FAR = 3600
 // what the HUD says (main.js placeUI): seated, and on foot
 const SEATED = {
   swing: { prompt: 'Kliv av gungan', hint: '<b>Trädgårdsgunga</b> · W/S eller Mellanslag: ta fart · Musen: se dig omkring · E: kliv av · Esc: släpp musen, Esc igen: kliv av' },
@@ -49,19 +51,23 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
 
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(0x9bc4e8)
-  scene.fog = new THREE.Fog(0xb9d6ec, 55, 144)
-  // Clip the line of sight against the floor plan. Only the part in outdoor air
-  // gathers mist, even when looking through an open door from across the room.
-  const range = uniform(new THREE.Vector2()).setGroup(renderGroup)
+  scene.fog = new THREE.Fog(0xb9d6ec, 40, FAR)
+  // The haze is outdoors only: the part of the line of sight inside the house gathers none, even when one looks out
+  // through an open door from across the room.
+  const thick = uniform(1 / 2300).setGroup(renderGroup)
   const tint = uniform(scene.fog.color).setGroup(renderGroup)
   const half = vec2(HOME_LAYOUT.house.x1, HOME_LAYOUT.house.z1)
-  const ray = positionWorld.sub(cameraPosition)
-  const delta = ray.xz.abs().max(.00001).mul(step(0, ray.xz).mul(2).sub(1))
-  const a = half.negate().sub(cameraPosition.xz).div(delta)
-  const b = half.sub(cameraPosition.xz).div(delta)
-  const enter = min(a, b), exit = max(a, b)
-  const indoors = min(1, min(exit.x, exit.y)).sub(max(0, max(enter.x, enter.y))).max(0)
-  scene.fogNode = fog(tint, smoothstep(range.x, range.y, ray.length().mul(indoors.oneMinus())))
+  // how much comes through the air from p, 0..1
+  const clear = p => {
+    const ray = p.sub(cameraPosition)
+    const delta = ray.xz.abs().max(.00001).mul(step(0, ray.xz).mul(2).sub(1))
+    const a = half.negate().sub(cameraPosition.xz).div(delta)
+    const b = half.sub(cameraPosition.xz).div(delta)
+    const enter = min(a, b), exit = max(a, b)
+    const indoors = min(1, min(exit.x, exit.y)).sub(max(0, max(enter.x, enter.y))).max(0)
+    return exp(ray.length().mul(indoors.oneMinus()).mul(thick).negate())
+  }
+  scene.fogNode = fog(tint, clear(positionWorld).oneMinus())
 
   // What shines mirrors the place it stands in: a picture taken from the middle of the house once it is furnished, and one
   // from the garden (portraits below). Until then a plain sky over a wooden floor.
@@ -115,7 +121,7 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
   const moonMap = skyMaps?.moonMap.clone() ?? new THREE.Texture()
   const sky = buildSky(scene, renderer, { hemi, sun, bg: scene.background, quality, clouds, deck, moonMap, air: { rise: 3.6, zenith: 0x2a70bd } })
   sky.dome.rotation.y = sky.stars.rotation.y = -PLAYER_HOME.house.a
-  const skyState = { eye: null, at: sun.target.position, far: 160, weather: climate, lit: [] }
+  const skyState = { eye: null, at: sun.target.position, far: FAR, weather: climate, lit: [] }
   const toHouse = new THREE.Matrix4().makeRotationY(-PLAYER_HOME.house.a)
 
   // The surfaces, painted a few at a time behind the loading screen, and the baked light of the rooms and the yard
@@ -149,8 +155,17 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
 
   if (bag) scene.add(buildBag(S))
 
-  const view = surroundings ? buildSurroundings(surroundings, quality === 'low') : null
-  if (view) scene.add(view.group)
+  // (Tjusterby itself, a piece a turn)
+  let view = null
+  if (surroundings) {
+    progress('Rullar ut Tjusterby utanför staketet…')
+    const { skyAbove, skyBelow } = S.uniforms, steps = surroundingsSteps(surroundings, { above: skyAbove, below: skyBelow, haze: tint, clear, low: quality === 'low' })
+    let made = steps.next()
+    for (let t = performance.now(); !made.done; made = steps.next()) if (performance.now() - t > 30) { await new Promise(r => setTimeout(r)); t = performance.now() }
+    view = made.value
+    scene.add(view.group)
+  }
+  const outdoors = { sun: new THREE.Color(), at: new THREE.Vector3(), zenith: new THREE.Color(), px: .002 }
 
   // Pure simulation state
   const wardrobe = clothes && buildWardrobe(S, clothes)
@@ -367,7 +382,7 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
     euler.set(me.pitch, me.yaw, sitting === 'hammock' ? hmPose.angle * 0.35 : 0, 'YXZ')
     camera.quaternion.setFromEuler(euler)
     camera.near = 0.06
-    camera.far = 160
+    camera.far = FAR
     camera.updateProjectionMatrix()
     if (sitting === 'computer' && glide.at === 1 && !glide.told) { glide.told = true; computer.onOpen(screenIn(camera)) }
     desk?.update(lamps)
@@ -421,10 +436,15 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
     climate.exposure += (wanted - climate.exposure) * (settled ? 1 - Math.exp(-dt * 2.2) : 1)
     settled = true
     if (renderer) renderer.toneMappingExposure = exposure0 * climate.exposure
-    scene.fog.near = (55 - cloud * 28) * (1 - mist) + 2 * mist
-    scene.fog.far = (144 - cloud * 47) * (1 - mist) + 26 * mist
-    range.value.set(scene.fog.near, scene.fog.far)
-    view?.update(climate)
+    thick.value = 1 / ((2300 - cloud * 1100) * (1 - mist) ** 2 + 26 * mist)
+    // (the land outside sees no shadow map: it is lit by whichever shines, sun or moon)
+    if (view) {
+      outdoors.at.copy(sun.position).sub(sun.target.position).normalize()
+      outdoors.sun.copy(sun.color).multiplyScalar(sun.intensity)
+      outdoors.zenith.copy(scene.background).lerp(hemi.color, .5).multiplyScalar(hemi.intensity * .8)
+      outdoors.px = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(200, el.clientHeight || 800)
+      view.update(renderer, reduce ? 0 : clock, reduce ? 0 : dt, camera.position, climate, outdoors)
+    }
     arch.glowMat.emissiveIntensity = .15 + lamps * 1.45
     arch.update(clock, climate, reduce)
     interior.update(reduce ? 0 : clock, dt, lamps, climate, conditions.tod)
@@ -441,7 +461,7 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
     const exposure = renderer.toneMappingExposure, still = [backyard.dog.root, sky.stars].filter(o => o.visible)
     for (const o of still) o.visible = false
     scene.updateMatrixWorld()
-    const room = pmrem.fromScene(scene, .015, .1, 60, { size: 128, position: ROOM_EYE }), garden = pmrem.fromScene(scene, .015, .1, 160, { size: 128, position: GARDEN_EYE })
+    const room = pmrem.fromScene(scene, .015, .1, 60, { size: 128, position: ROOM_EYE }), garden = pmrem.fromScene(scene, .015, .1, FAR, { size: 128, position: GARDEN_EYE })
     for (const o of still) o.visible = true
     renderer.toneMappingExposure = exposure
     S.setEnv(room.texture, garden.texture)

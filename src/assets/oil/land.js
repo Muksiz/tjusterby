@@ -203,7 +203,7 @@ export function farWoods(air, T, y, r, group) {
     const t = texture(noise, vec2(p.x.add(p.z).mul(.12), p.y.mul(.16))), near1 = smoothstep(260, 60, p.distance(cameraPosition))
     If(t.x.add(hgt.mul(.08)).lessThan(near1.mul(.42)), () => { Discard() })
     const c = mix(air.needles ?? vec3(.016, .03, .016), air.crown ?? vec3(.05, .062, .02), select(kind.greaterThan(1.5), 1, 0)).mul(t.z.mul(.9).add(.4)).mul(hgt.mul(.8).add(.45)).mul(v.mul(.5).add(.75))
-    return vec4(veil(shade({ p, n: normalize(n.add(vec3(0, .35, 0))), albedo: mix(c, vec3(.4, .44, .5), air.u.winter.mul(smoothstep(.45, .75, t.w.add(hgt.mul(.2))))), wrap: .5, thin: .12 }), p), 1)
+    return vec4(veil(shade({ p, n: normalize(n.add(vec3(0, .35, 0))), albedo: mix(c, vec3(.4, .44, .5), air.u.winter.mul(smoothstep(.45, .75, t.w.add(hgt.mul(.2)))).mul(air.laden ?? 1)), wrap: .5, thin: .12 }), p), 1)
   })()
   const q = new THREE.Mesh(many(shape, T.length, { iAt: [at, 4], iSiz: [siz, 4] }), m); q.frustumCulled = false; q.matrixAutoUpdate = false; group.add(q)
 }

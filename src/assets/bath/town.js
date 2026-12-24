@@ -3,12 +3,11 @@
 // the refinery's far houses and woods behind them; the river; the streets painted from above into one picture that lies over
 // the land. The shadows are one picture too, drawn from above when the sun has moved. Everything stands in the hall's metres.
 import * as THREE from 'three/webgpu'
-import { Discard, Fn, If, attribute, cameraPosition, exp, float, floor, fract, max, mix, normalize, positionGeometry, positionWorld, pow, sin, smoothstep, step, texture, uniform, varying, vec2, vec3, vec4 } from 'three/tsl'
+import { Fn, attribute, cameraPosition, exp, max, mix, normalize, positionWorld, smoothstep, texture, uniform, varying, vec2, vec3, vec4 } from 'three/tsl'
 import { HALL_TURN } from '../../world/bathentry.js'
 import { H0, MID, PARK, PER, RIVER, ROOM_BOXES, TORG, TRIM, bankShade, createTown, greenery, hOf, lotD, occupied, streetLamps, streets, toHere, toMap, townGrid, townHouses, yOf } from '../../world/bathtown.js'
 import { ROOMS, ROOM_IDS } from '../../world/bathplan.js'
 import { rng } from '../../world/geo.js'
-import { MAT, NIGHT_MATS } from '../../world/kit.js'
 import { KINDS as LANES } from '../../world/lanes.js'
 import { marketFloor, marketGround } from '../../world/props.js'
 import { alexanderBridge, bridgeSpanSamples, mannerheimBridge } from '../buildings/porvoobridges.js'
@@ -21,62 +20,16 @@ import { buildOldPorvooGroup } from '../buildings/oldporvoo.js'
 import { sight } from '../buildings/sights.js'
 import { OUT } from './surfaces.js'
 import { buildSea, createDaylight } from '../cabin/vista.js'
-import { many } from '../oil/geometry.js'
-import { buildGlows, buildPoints } from '../oil/glows.js'
-import { farHouses, farWoods } from '../oil/land.js'
+import { buildGlows } from '../oil/glows.js'
+import { farHouses } from '../oil/land.js'
 import { buildPlants } from '../oil/plants.js'
-import { CARS } from '../vehicles/car.js'
+import { Bag, LAMP, PANE, PLAIN, WHITE, WINDOW, houseSkin } from '../vista/houses.js'
+import { groundShadows } from '../vista/shadows.js'
+import { buildTraffic } from '../vista/traffic.js'
+import { buildWoods } from '../vista/woods.js'
 
-const SECTORS = 6, SHADE = 340, srgb = v => 255 * Math.sqrt(Math.max(0, Math.min(1, v)))
-const PLAIN = 0, PANE = 1, WINDOW = 2, LAMP = 3
+const SECTORS = 6, SHADE = 340
 const sectorOf = (x, z) => Math.floor((Math.atan2(z - MID[1], x - MID[0]) / 6.28319 + 1) * SECTORS) % SECTORS
-
-// ---------- a mesh that takes in models ----------
-// col: colour (its root) and how high over the foot, for the dark by the ground; aux: what it is (above), whose it is
-class Bag {
-  constructor() { this.n = 0; this.size = 1 << 14; this.pos = new Float32Array(this.size * 3); this.nrm = new Int8Array(this.size * 4); this.col = new Uint8Array(this.size * 4); this.aux = new Uint8Array(this.size * 4) }
-  room(k) { if (this.n + k <= this.size) return; while (this.n + k > this.size) this.size *= 2; for (const [q, T, s] of [['pos', Float32Array, 3], ['nrm', Int8Array, 4], ['col', Uint8Array, 4], ['aux', Uint8Array, 4]]) { const a = new T(this.size * s); a.set(this[q]); this[q] = a } }
-  // g: a geometry; M: from its own space to the hall's; tint: a colour over its own; what: PLAIN..LAMP; seed: whose; foot: y of its ground
-  take(g, M, { tint = null, what = PLAIN, seed = 0, foot = 0 } = {}) {
-    const P = g.attributes.position, Q = g.attributes.normal, K = g.attributes.color, I = g.index, k = I ? I.count : P.count, e = M.elements, { pos, nrm, col, aux } = (this.room(k), this)
-    // (normals by the matrix alone: what is stretched here is stretched little)
-    for (let i = 0; i < k; i++) {
-      const v = I ? I.getX(i) : i, o = this.n++, x = P.getX(v), y = P.getY(v), z = P.getZ(v), X = Q ? Q.getX(v) : 0, Y = Q ? Q.getY(v) : 1, Z = Q ? Q.getZ(v) : 0
-      const Wy = e[1] * x + e[5] * y + e[9] * z + e[13]
-      pos[o * 3] = e[0] * x + e[4] * y + e[8] * z + e[12]; pos[o * 3 + 1] = Wy; pos[o * 3 + 2] = e[2] * x + e[6] * y + e[10] * z + e[14]
-      const a = e[0] * X + e[4] * Y + e[8] * Z, b = e[1] * X + e[5] * Y + e[9] * Z, c = e[2] * X + e[6] * Y + e[10] * Z, l = 127 / (Math.hypot(a, b, c) || 1)
-      nrm[o * 4] = a * l; nrm[o * 4 + 1] = b * l; nrm[o * 4 + 2] = c * l
-      col[o * 4] = srgb((K ? K.getX(v) : 1) * (tint ? tint.r : 1)); col[o * 4 + 1] = srgb((K ? K.getY(v) : 1) * (tint ? tint.g : 1)); col[o * 4 + 2] = srgb((K ? K.getZ(v) : 1) * (tint ? tint.b : 1)); col[o * 4 + 3] = Math.max(0, Math.min(255, (Wy - foot) * 64))
-      aux[o * 4] = what * 80; aux[o * 4 + 1] = seed
-    }
-  }
-  // a whole model: every mesh in it that is shown, once an instance
-  model(root, M, more = {}) {
-    root.updateMatrixWorld(true)
-    const inv = root.matrixWorld.clone().invert(), W = new THREE.Matrix4(), one = new THREE.Matrix4(), paint = new THREE.Color()
-    const walk = o => {
-      if (!o.visible) return
-      const m = Array.isArray(o.material) ? o.material[0] : o.material
-      if (o.isMesh && m && m.visible !== false && !m.map && !(m.transparent && m.opacity < .5) && o.geometry.attributes.position) {
-        const night = NIGHT_MATS.some(q => q[0] === m), what = m === MAT.lamp || m === MAT.ledLamp ? LAMP : night ? WINDOW : m.metalness >= .3 && m.roughness < .3 ? PANE : PLAIN
-        for (let i = 0, n = o.isInstancedMesh ? o.count : 1; i < n; i++) {
-          W.multiplyMatrices(inv, o.matrixWorld); if (o.isInstancedMesh) { o.getMatrixAt(i, one); W.multiply(one) }
-          W.premultiply(M); paint.copy(m.color ?? WHITE); if (o.instanceColor) paint.multiply(one1.fromArray(o.instanceColor.array, i * 3))
-          this.take(o.geometry, W, { ...more, tint: paint, what })
-        }
-      }
-      for (const c of o.children) walk(c)
-    }
-    walk(root)
-  }
-  geometry() {
-    const g = new THREE.BufferGeometry(), { n } = this
-    g.setAttribute('position', new THREE.BufferAttribute(this.pos.slice(0, n * 3), 3)); g.setAttribute('nrm', new THREE.BufferAttribute(this.nrm.slice(0, n * 4), 4, true)); g.setAttribute('col', new THREE.BufferAttribute(this.col.slice(0, n * 4), 4, true)); g.setAttribute('aux', new THREE.BufferAttribute(this.aux.slice(0, n * 4), 4, true))
-    g.computeBoundingSphere()
-    return g
-  }
-}
-const WHITE = new THREE.Color(1, 1, 1), one1 = new THREE.Color()
 
 // from the map's units (its heights too) to the hall's metres, and a thing's own place on the map in it
 const TOWN = (() => { const [x, z] = toHere(0, 0); return new THREE.Matrix4().compose(new THREE.Vector3(x, -H0 * PER, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -HALL_TURN), new THREE.Vector3(PER, PER, PER)) })()
@@ -137,29 +90,6 @@ function lampPools(lamps, n = 512) {
   for (const l of lamps) { const u = (l.x + l.ux * 2 - MID[0] + SHADE) * k, v = (l.z + l.uz * 2 - MID[1] + SHADE) * k; for (let j = Math.max(0, Math.ceil(v - R)); j <= Math.min(n - 1, v + R); j++) for (let i = Math.max(0, Math.ceil(u - R)); i <= Math.min(n - 1, u + R); i++) { const d = Math.hypot(i - u, j - v) / R; if (d < 1) a[j * n + i] = Math.min(255, a[j * n + i] + 255 * (1 - d) ** 2) } }
   const t = new THREE.DataTexture(a, n, n, THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true
   return t
-}
-
-// ---------- the shadows ----------
-// What stands, laid flat along the sun's rays and seen from above: white where it shades the ground. draw(renderer, sun)
-// when the sun has moved. blocks: [{ x, z, w, d, h, a }], crowns: [{ x, z, r, h }]
-function groundShadows(n) {
-  const rt = new THREE.RenderTarget(n, n, { depthBuffer: false, format: THREE.RedFormat, generateMipmaps: false }), scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), way = uniform(new THREE.Vector2())
-  scene.background = new THREE.Color(0)
-  const flat = (x, y, z) => vec4(x.sub(way.x.mul(y)).sub(MID[0]).div(SHADE), z.sub(way.y.mul(y)).sub(MID[1]).div(SHADE).negate(), .5, 1)
-  const add = (shape, at, big, build) => { if (!at.length) return; const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, depthTest: false, depthWrite: false }); m.colorNode = vec4(1); m.vertexNode = build(attribute('iAt', 'vec4'), attribute('iBig', 'vec4'), positionGeometry); const q = new THREE.Mesh(many(shape, at.length / 4, { iAt: [new Float32Array(at), 4], iBig: [new Float32Array(big), 4] }), m); q.frustumCulled = false; scene.add(q) }
-  const fill = (blocks, crowns, whole) => {
-    // (the square's stalls, parasols and people as they are, its paving left out)
-    if (whole) { const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, depthTest: false, depthWrite: false }), P = positionGeometry, up = attribute('up', 'float'); m.vertexNode = flat(P.x, up.max(0), P.z); m.colorNode = Fn(() => { If(varying(up).lessThan(1.5), () => { Discard() }); return vec4(1) })(); const q = new THREE.Mesh(whole, m); q.frustumCulled = false; scene.add(q) }
-    add(new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0), blocks.flatMap(b => [b.x, b.z, Math.cos(b.a), Math.sin(b.a)]), blocks.flatMap(b => [b.w, b.h, b.d, 0]), (at, big, P) => { const u = P.x.mul(big.x), v = P.z.mul(big.z); return flat(at.x.add(u.mul(at.z)).add(v.mul(at.w)), P.y.mul(big.y), at.y.sub(u.mul(at.w)).add(v.mul(at.z))) })
-    add(new THREE.IcosahedronGeometry(1, 1), crowns.flatMap(c => [c.x, c.z, 0, 0]), crowns.flatMap(c => [c.r, c.h, 0, 0]), (at, big, P) => flat(at.x.add(P.x.mul(big.x)), big.y.mul(P.y.mul(.42).add(.58)), at.y.add(P.z.mul(big.x))))
-  }
-  // how much of the ground at p (x and z) lies in the shade, its edge softened
-  const at = p => { const q = p.sub(vec2(...MID)).div(SHADE * 2).add(.5), e = 1.1 / SHADE / 2, tap = (x, y) => texture(rt.texture, q.add(vec2(x * e, y * e))).x; return tap(0, 0).mul(.32).add(tap(1, .4).add(tap(-.4, 1)).add(tap(-1, -.4)).add(tap(.4, -1)).mul(.17)).mul(smoothstep(.5, .47, max(q.x.sub(.5).abs(), q.y.sub(.5).abs()))) }
-  return {
-    fill, at,
-    draw(renderer, sun) { const k = Math.min(1, 4.5 * sun.y / (Math.hypot(sun.x, sun.z) || 1)) / Math.max(sun.y, .05); way.value.set(sun.x * k, sun.z * k); const was = renderer.getRenderTarget(); renderer.setRenderTarget(rt); renderer.render(scene, cam); renderer.setRenderTarget(was) },
-    dispose() { rt.dispose(); scene.traverse(o => { o.geometry?.dispose(); o.material?.dispose?.() }) },
-  }
 }
 
 // ---------- all of it ----------
@@ -231,22 +161,7 @@ export function* townSteps(S, map, { low = false, autumn = false } = {}) {
     if (l.near) { const M = spotHere(l.x, l.y, l.z, Math.atan2(-l.uz, l.ux)), b = fine[sectorOf(l.x, l.z)]; b.take(post, M, { tint: iron, foot: l.y }); b.take(arm, M, { tint: iron, foot: l.y }); b.take(head, M, { tint: WHITE, what: LAMP, foot: l.y }) }
     lights.push({ x: l.x + l.ux * 1.4, y: l.y + 7.4, z: l.z + l.uz * 1.4, c: [1, .74, .42], s: .9, k: .8 })
   }
-  const shadows = groundShadows(low ? 1024 : 2048), skin = air.material()
-  skin.colorNode = Fn(() => {
-    const p = positionWorld, col = varying(attribute('col', 'vec4')), aux = varying(attribute('aux', 'vec4')), n = normalize(varying(attribute('nrm', 'vec4')).xyz), what = aux.x.mul(255 / 80)
-    const pane = step(.5, what).mul(step(what, 2.5)), window1 = step(1.5, what).mul(step(what, 2.5)), lamp = step(2.5, what)
-    // (paint, tile and brick are never quite even)
-    const grain = texture(noise, vec2(p.x.add(p.z).mul(.31), p.y.mul(.42))).x.mul(.22).add(texture(noise, p.xz.mul(.043)).y.mul(.2)).add(.79)
-    const dark = smoothstep(0, .55, col.a).mul(.42).add(.58), snow = u.winter.mul(smoothstep(.35, .7, n.y)).mul(pane.oneMinus())
-    const albedo = mix(col.rgb.mul(col.rgb).mul(grain).mul(.92), vec3(.78, .82, .88), snow), own1 = albedo.mul(mix(dark, 1, snow)).mul(pane.mul(.65).oneMinus()), sun1 = air.shade({ p, n, albedo: own1, gloss: float(.12), wrap: .04 })
-    // (paving, steps and what stands on them lie in the shade of the rest: the picture is of the ground, so nothing higher)
-    const low1 = smoothstep(.95, .6, col.a).mul(smoothstep(.6, .9, n.y)), lit = mix(sun1, air.shade({ p, n, albedo: own1, wrap: -.999 }), shadows.at(p.xz).mul(low1))
-    // the panes mirror the sky, and at dusk some of them light up
-    const V = normalize(cameraPosition.sub(p)), F = pow(float(1).sub(max(n.dot(V), 0)), 4).mul(.75).add(.14), R = V.negate().reflect(n), sky = mix(air.air(R), u.zenith, smoothstep(.05, .6, R.y))
-    const cell = floor(vec3(p.x.div(2.6), p.y.div(4.4), p.z.div(2.6))), home = fract(sin(cell.x.mul(12.9).add(cell.y.mul(78.2)).add(cell.z.mul(37.7)).add(aux.y.mul(631))).mul(43758.5))
-    const glow = mix(vec3(1.5, .82, .34), vec3(1.15, 1.05, .82), step(.86, home)).mul(step(.42, home)).mul(window1).mul(u.lamps).mul(.62).add(vec3(1.6, 1.25, .8).mul(lamp).mul(u.lamps.mul(.8)))
-    return vec4(air.veil(lit.add(sky.mul(F).mul(pane)).add(glow), p), 1)
-  })()
+  const shadows = groundShadows(low ? 1024 : 2048, { mid: MID, half: SHADE }), skin = houseSkin(air, shadows)
   const joinery = []
   if (square) { const q = new THREE.Mesh(square, skin); q.name = 'town-square'; q.matrixAutoUpdate = false; group.add(q) }
   for (let s = 0; s < SECTORS; s++) for (const [b, name] of [[whole[s], 'houses'], [fine[s], 'joinery']]) {
@@ -261,14 +176,7 @@ export function* townSteps(S, map, { low = false, autumn = false } = {}) {
   yield
 
   // ----- what grows -----
-  for (let s = 0; s < SECTORS; s++) {
-    const T = green.far.filter(t => sectorOf(t.x, t.z) === s)
-    if (!T.length) continue
-    farWoods(air, T, town.y, r, group)
-    const q = group.children.at(-1), box = new THREE.Box3()
-    for (const t of T) box.expandByPoint(new THREE.Vector3(t.x, town.y(t.x, t.z) + 8, t.z))
-    q.geometry.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); q.geometry.boundingSphere.radius += 14; q.frustumCulled = true; q.name = 'town-woods'
-  }
+  buildWoods(air, green.far, town.y, r, group, { mid: MID, name: 'town-woods' })
   const plants = buildPlants(air, green.near, { low, autumn }); plants.group.name = 'greenery'; group.add(plants.group)
   const WIDE = { linden: [3.6, 9], birch: [2.6, 13], scots: [2.6, 14], spruce: [2.4, 14], bush: [1.1, 1.8] }
   for (const t of green.near) if (WIDE[t.kind]) crowns.push({ x: t.x, z: t.z, r: WIDE[t.kind][0] * t.s, h: WIDE[t.kind][1] * t.s })
@@ -305,7 +213,7 @@ export function* townSteps(S, map, { low = false, autumn = false } = {}) {
   yield
   if (map) group.add(buildSea(air, land, { level: RIVER, mirrored: bankShade(town) }))
   if (lights.length) group.add(buildGlows(air, [], lights, RIVER))
-  const traffic = map ? buildTraffic(air, town, ways, houses, { low }) : null
+  const traffic = map ? buildTraffic(air, ways, parkedCars(town, houses, low), low ? 12 : 28, (x, z, was = 0) => { const y = town.y(x, z); return y < RIVER + 1.5 ? Math.max(was, RIVER + 3) : y }) : null // (a bridge keeps the height of its banks)
   if (traffic) group.add(...traffic.meshes)
 
   return {
@@ -324,41 +232,10 @@ export function* townSteps(S, map, { low = false, autumn = false } = {}) {
 }
 const spotHere = (x, y, z, a) => new THREE.Matrix4().makeRotationY(a).setPosition(x, y, z)
 
-// Cars on the streets, and some that stand by the houses: one mesh, moved a few numbers a car a frame
-function buildTraffic(air, town, ways, houses, { low = false }) {
-  const r = rng(745), roads = ways.map(s => { let l = 0; return { ...s, d: s.line.map((p, i) => i ? l += Math.hypot(p[0] - s.line[i - 1][0], p[1] - s.line[i - 1][1]) : 0), get l() { return this.d.at(-1) } } }).filter(s => s.l > 60)
-  if (!roads.length) return null
-  const total = roads.reduce((a, s) => a + s.l, 0), N = low ? 12 : 28, cars = [], still = []
-  for (let i = 0; i < N; i++) { let q = (i + r()) / N * total, k = 0; while (k < roads.length - 1 && q > roads[k].l) q -= roads[k++].l; cars.push({ way: roads[k], s: Math.min(q, roads[k].l), k: 0, v: r.range(8, 12.5) * (i % 2 ? 1 : -1) }) }
+// the cars that stand by the houses and in the hall's own car park
+function parkedCars(town, houses, low) {
+  const r = rng(746), still = []
   for (const h of houses.near) if (still.length < (low ? 4 : 14) && h.away < 240 && r() < .4) { const t = h.a - HALL_TURN, o = (h.d / 2 + 2.4) * PER, u = (r() - .5) * h.w * PER * .5, x = h.at[0] + Math.sin(t) * o + Math.cos(t) * u, z = h.at[1] + Math.cos(t) * o - Math.sin(t) * u; if (lotD(x, z) > 4 && town.y(x, z) > RIVER + 1) still.push([x, town.y(x, z), z, t]) }
   for (let x = PARK.x0 + PARK.bay / 2; x < PARK.x1; x += PARK.bay) if (r() < .62) still.push([x, town.y(x, 46.6), 46.6 + r.range(-.2, .2), Math.PI / 2 * (r() < .7 ? 1 : -1)])
-  const M = N + still.length, at = new Float32Array(M * 4), look = new Float32Array(M * 4), PAINTS = [0xd8d9d6, 0x2b2d31, 0x8d9297, 0x9c2a22, 0x2d4a72, 0x3c5844, 0xc9b27a, 0xeceae2], c = new THREE.Color(), points = buildPoints(air, N * 2)
-  for (let i = 0; i < M; i++) { c.setHex(r.pick(PAINTS)); look.set([c.r, c.g, c.b, 1.32], i * 4) }
-  still.forEach((q, i) => at.set(q, (N + i) * 4))
-  const bag = new Bag(), I = new THREE.Matrix4(); bag.take(CARS.oktania.paint, I, { what: PANE }); bag.take(CARS.oktania.parked, I)
-  const g = bag.geometry(), inst = many(g, M, { iAt: [at, 4], iLook: [look, 4] }), m = air.material(), A = attribute('iAt', 'vec4'), L = attribute('iLook', 'vec4'), cs = A.w.cos(), sn = A.w.sin(), turn = v => vec3(v.x.mul(cs).add(v.z.mul(sn)), v.y, v.z.mul(cs).sub(v.x.mul(sn)))
-  const w = turn(positionGeometry.mul(L.w)).add(A.xyz); m.positionNode = w
-  m.colorNode = Fn(() => { const p = varying(w), n = normalize(varying(turn(attribute('nrm', 'vec4').xyz))), q = varying(attribute('col', 'vec4')).rgb, body = varying(attribute('aux', 'vec4')).x.greaterThan(.2).select(1, 0); return vec4(air.veil(air.shade({ p, n, albedo: mix(q.mul(q), varying(L).rgb, body).mul(.85), gloss: float(.8) }).add(u0(air).mul(smoothstep(.2, 1, n.y)).mul(.08)), p), 1) })()
-  const mesh = new THREE.Mesh(inst, m); mesh.name = 'cars'; mesh.frustumCulled = false; points.mesh.name = 'car lamps'
-  return {
-    meshes: [mesh, points.mesh],
-    update(dt, lamps) {
-      for (let i = 0; i < N; i++) {
-        const q = cars[i], { line, d, l, w: wide } = q.way
-        q.s += q.v * dt; if (q.s < 0) { q.s += l; q.k = d.length - 2 } else if (q.s >= l) { q.s -= l; q.k = 0 }
-        while (q.k > 0 && d[q.k] > q.s) q.k--
-        while (q.k < d.length - 2 && d[q.k + 1] < q.s) q.k++
-        const a = line[q.k], b = line[q.k + 1], e = d[q.k + 1] - d[q.k] || 1, t = (q.s - d[q.k]) / e, way = Math.sign(q.v), dx = (b[0] - a[0]) / e * way, dz = (b[1] - a[1]) / e * way, x = a[0] + (b[0] - a[0]) * t - dz * wide * .23, z = a[1] + (b[1] - a[1]) * t + dx * wide * .23, o = i * 4
-        // (the ground under it, asked for now and then: a bridge keeps the height of its banks)
-        if (q.y === undefined || (i + (q.n = (q.n ?? 0) + 1)) % 4 === 0) { const y = town.y(x, z); q.to = y < RIVER + 1.5 ? Math.max(q.to ?? 0, RIVER + 3) : y; q.y ??= q.to }
-        q.y += (q.to - q.y) * Math.min(1, dt * 6)
-        const size = Math.min(1, q.s / 7, (l - q.s) / 7)
-        at[o] = x; at[o + 1] = q.y + .06; at[o + 2] = z; at[o + 3] = Math.atan2(-dz, dx); look[o + 3] = 1.32 * Math.max(0, size)
-        const k = lamps * size
-        points.set(i * 2, x + dx * 2.9, q.y + .95, z + dz * 2.9, 1.1 * (k > .05), 1.3 * k, 1.15 * k, .85 * k); points.set(i * 2 + 1, x - dx * 2.9, q.y + 1, z - dz * 2.9, .8 * (k > .05), .9 * k, .05 * k, .03 * k)
-      }
-      inst.attributes.iAt.needsUpdate = inst.attributes.iLook.needsUpdate = true; points.send()
-    },
-  }
+  return still
 }
-const u0 = air => air.u.zenith
