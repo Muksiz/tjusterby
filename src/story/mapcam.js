@@ -3,13 +3,13 @@
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 export const MAX = 7
 
-// rect: the board; size: { w, h } of the window in px
-export function createMapCam(rect, size) {
+// rect: the board; size: { w, h } of the window in px; max: the closest it comes
+export function createMapCam(rect, size, max = MAX) {
   const W = rect.x1 - rect.x0, H = rect.z1 - rect.z0
   // (never so far out that the board doesn't fill the window)
   const least = () => Math.max(size.w / W, size.h / H)
   const at = { x: rect.x0 + W / 2, z: rect.z0 + H / 2, s: 0 }, to = { ...at }, v = { x: 0, z: 0 }
-  const keep = c => { c.s = clamp(c.s, least(), Math.max(MAX, least())); const w = size.w / 2 / c.s, h = size.h / 2 / c.s; c.x = clamp(c.x, rect.x0 + w, rect.x1 - w); c.z = clamp(c.z, rect.z0 + h, rect.z1 - h); return c }
+  const keep = c => { c.s = clamp(c.s, least(), Math.max(max, least())); const w = size.w / 2 / c.s, h = size.h / 2 / c.s; c.x = clamp(c.x, rect.x0 + w, rect.x1 - w); c.z = clamp(c.z, rect.z0 + h, rect.z1 - h); return c }
   keep(at); keep(to)
   return {
     at, to,
@@ -21,7 +21,7 @@ export function createMapCam(rect, size) {
     // k times closer, what is under (px, py) staying there
     zoom(k, px = size.w / 2, py = size.h / 2) {
       const x = (px - size.w / 2) / to.s + to.x, z = (py - size.h / 2) / to.s + to.z
-      to.s = clamp(to.s * k, least(), Math.max(MAX, least()))
+      to.s = clamp(to.s * k, least(), Math.max(max, least()))
       to.x = x - (px - size.w / 2) / to.s; to.z = z - (py - size.h / 2) / to.s
       keep(to); v.x = v.z = 0
     },

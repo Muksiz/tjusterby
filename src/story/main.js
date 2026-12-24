@@ -34,6 +34,8 @@ import { PLACES } from './places.js'
 import { createSwimHud } from './swimhud.js'
 import { GAMES } from './swimgames.js'
 import { createPause } from './pause.js'
+import { createLevelMap } from './levelmap.js'
+import { visit } from './mapsheet.js'
 import { MAP_TOOLS, TELEPORTS, TOOLS, TRAFFIC_TOOLS, devQuery } from './devtools.js'
 import { createFps } from './fps.js'
 import { intro, skipOnce } from './intro.js'
@@ -124,10 +126,12 @@ const switcher = createPlaceSwitch(PLACES, {
   async build(id) {
     clearHud()
     // (the place left is gone: nothing here holds on to it either. Only the world the player is in is kept loaded)
-    naste = nasteWorld = swim = null; forgetDrawn(renderer)
+    naste = nasteWorld = swim = atlas = null; forgetDrawn(renderer)
     // (at home it is the game's own hour again, whatever a level made of it)
     if (id === 'home') S.tod = null
-    const make = await PLACES[id].load(), common = { el, keys, lock, renderer, quality, reduce, winter: false, progress: t => text($('#veilt'), t), onState: hud, onSound: (...a) => sfx(...a) }
+    const make = await PLACES[id].load()
+    atlas = PLACES[id].map ? await PLACES[id].map() : null
+    const common = { el, keys, lock, renderer, quality, reduce, winter: false, progress: t => text($('#veilt'), t), onState: hud, onSound: (...a) => sfx(...a) }
     if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: artNow(), onCatalog: openCatalog, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown }, bag: S.missions.naste.done ? { onTake: takeBag } : null, wardrobe: { robe: S.missions.naste.end === 'kna', onOpen() { if (this.robe) line(['Du', 'Den där är inte min. Den passar precis.'], 7) } }, cars: { supra: carHome(S, 'supra') }, onRecall: kind => { const away = recall(S, kind); save(); return away }, onDrive: driveOff, wake: waking, start: starting ? 'hammock' : null, onExit: outTheDoor })
     if (id === 'ute') { film = walking = false; out = null; await pc.turnOff(); save(); return make({ box: $('#view'), S, at: outAt, drive: driving, dev: DEV, progress: p => text($('#veilt'), `${PLACES.ute.entering} ${Math.round(p * 100)} %`), tell: heardOutside }) }
     if (id === 'emsalo') return make({ ...common, skyMaps: skyMaps(), onExit: goHome })
@@ -345,11 +349,27 @@ setInterval(() => {
     if (came.length) { save(); pc.arrived(); switcher.place.refreshScreen?.(); if (S.t > 2) sfx('mail') }
   }
   if (pc.open || p.frame) return
+  lookRound()
   const scape = p.hear?.(camera.position, sky)
   if (scape) ambient({ night: sky.night, winter: sky.winterK, scape, trains: false }, dt)
 }, 100)
 setInterval(save, 5000)
 document.addEventListener('visibilitychange', () => { tick = last = performance.now(); if (document.hidden) { keys.clear(); save() } })
+
+// ---------- the levels' own maps ----------
+// (atlas: the map of the level one is in: places.js map; what has been visited of it is on it, and kept in the save)
+let atlas = null
+const levelMap = createLevelMap({ onYou: () => backDown(), reduce })
+function lookRound() { const at = atlas?.where(switcher.place.state()); if (at && visit(S.maps, switcher.id, at.id)) save() }
+function showMap(box) {
+  levelMap.hide()
+  if (!atlas) return pc.pauseMap(box)
+  if (!box) return
+  lookRound()
+  const look = S.maps.looks, id = switcher.id
+  if (atlas.lies) { S.maps.looks++; save() }
+  levelMap.show(box, floor => atlas.sheet({ seen: S.maps.seen[id] ?? [], st: switcher.place.state(), look, floor, cleared: S.missions.simmaren.cleared }))
+}
 
 // ---------- the pause menu ----------
 const pause = $('#pause')
@@ -451,7 +471,7 @@ addEventListener('contextmenu', e => { if (e.target === el) e.preventDefault() }
 // ---------- the start ----------
 const pc = createComputer($('#pc'), { story: () => S, issues: () => editions(read(TYCOON_SAVE + (DEV ? '-dev' : ''))), go: startMission, leave: standUp, you: youAt, onYou: backDown, changed: save, sfx, reduce })
 const menu = createPause(pause, {
-  pc, journal: () => journalOf(S), resume, // (the frame's Esc handed on to this page: not a second one)
+  showMap, journal: () => journalOf(S), resume, // (the frame's Esc handed on to this page: not a second one)
   escaping: () => lock.escaping || switcher.place?.frame && performance.now() - pausedAt < 300,
   settings: () => ({ quality, renderer: noGpu ? 'webgl' : engine, dynamicRes: prefs.dynamicRes ? 'on' : 'off', storyFps: prefs.storyFps, autoFollow: prefs.autoFollow ? 'on' : 'off', dev: DEV ? 'on' : 'off', debug: prefs.debug ? 'on' : 'off', stress: String(prefs.debugStress ?? 1), noGpu, master: prefs.vol.master, restart: quality !== initialQuality || engine !== initialRenderer }),
   change(name, value) {
