@@ -252,12 +252,12 @@ body.dbgmode #shopsec,body.dbgmode #projsec{display:none}
    (placethemes.css) */
 .fpbar{position:absolute;right:22px;bottom:calc(48px + env(safe-area-inset-bottom));z-index:2}
 .fpbar[hidden]{display:none}
-.fpcar,.placeprompt{display:flex;align-items:center;gap:10px;padding:4px;border:0;background:none;color:var(--say);font:inherit;font-size:16px;font-weight:500;text-shadow:var(--shade);cursor:pointer}
+.fpcar,.placeprompt{display:flex;align-items:center;gap:8px;padding:4px;border:0;background:none;color:var(--say);font:inherit;font-size:13px;font-weight:500;text-shadow:var(--shade);cursor:pointer}
 :is(.fpcar,.placeprompt):hover{color:var(--tint)}
 .fpcar:focus-visible{outline:2px solid var(--gold)}
-.fpcar svg{width:21px;height:21px;filter:drop-shadow(0 0 3px rgb(0 0 0 / .8))}
+.fpcar svg{width:17px;height:17px;filter:drop-shadow(0 0 3px rgb(0 0 0 / .8))}
 .placeprompt[hidden]{display:none}
-.placeprompt{position:absolute;left:50%;bottom:calc(68px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2;gap:11px;font-size:18px;white-space:nowrap}
+.placeprompt{position:absolute;left:50%;bottom:calc(68px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2;font-size:14px;white-space:nowrap}
 /* where the player is, on the map seen from above (world/youmark.js) */
 .youmark{position:absolute;left:0;top:0;z-index:2;padding:0;border:0;background:none;font:inherit;cursor:pointer}
 .youmark[hidden]{display:none}
