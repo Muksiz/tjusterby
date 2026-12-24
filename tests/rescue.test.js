@@ -118,6 +118,28 @@ describe('the player and their cars', () => {
     expect(fp.state().car.x).toBeGreaterThan(x)
   })
 
+  test('one always gets in to the view from inside, and a crash gives back the view one had', () => {
+    const { fp, held, run, told } = setup({ solids: [{ x: 20, z: 0, w: 4, d: 24, a: 0 }] })
+    fp.setCars({ m5: { x: 0, z: 0, h: 0 }, supra: null })
+    const crash = () => { fp.driven.v = 110 / KMH; held.add('fwd'); run(2); expect(fp.mode).toBe('crash'); expect(fp.cockpit).toBe(false); held.clear(); run(20); expect(fp.mode).toBe('drive') }
+    fp.drive('m5', true); expect(fp.cockpit).toBe(true); expect(told.at(-1)).toMatchObject({ mode: 'drive', cockpit: true, carKind: 'm5' })
+    crash(); expect(fp.cockpit).toBe(true)
+    fp.leave(true); fp.setCars({ m5: { x: 0, z: 0, h: 0 }, supra: null }); fp.drive('m5', true)
+    fp.toggleView(); expect(fp.cockpit).toBe(false)
+    crash(); expect(fp.cockpit).toBe(false)
+    // (however one last looked at it)
+    fp.toggleCar(); fp.frame(DT); fp.toggleCar(); expect(fp.mode).toBe('drive'); expect(fp.cockpit).toBe(true)
+  })
+
+  test('a film sees the car from outside, and the driver is inside again after it', () => {
+    let film = false
+    const { fp, scene } = setup({ filmed: () => film }), body = () => shown(scene)[0].userData.exterior.visible
+    fp.setCars({ m5: { x: 0, z: 0, h: 0 }, supra: null }); fp.drive('m5', true); fp.frame(DT)
+    expect(body()).toBe(false)
+    film = true; fp.frame(DT); expect(body()).toBe(true); expect(fp.cockpit).toBe(true)
+    film = false; fp.frame(DT); expect(body()).toBe(false)
+  })
+
   test('left while it is wrecked, it is on the road all the same', () => {
     const { fp, held, run } = setup({ solids: [{ x: 20, z: 0, w: 4, d: 24, a: 0 }], fade: () => {} })
     fp.setCars({ m5: { x: 0, z: 0, h: 0 }, supra: null }); fp.drive('m5', true)

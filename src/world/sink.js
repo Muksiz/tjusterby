@@ -26,7 +26,7 @@ export function sink(car, x, z) {
   const v = car.v * SINK.slam, l = Math.hypot(x - car.x, z - car.z)
   still(car)
   car.v = v
-  car.box.rpm = car.box.load = car.box.drive = car.box.shiftKick = 0
+  car.box.rpm = car.box.load = car.box.drive = car.box.boost = car.box.shiftKick = 0
   // (a few steps up from the water's edge, the way it came)
   const back = l > 1e-6 ? 3 / l : 0
   car.sunk = { t: 0, down: 0, rest: false, shore: { x: x + (x - car.x) * back, z: z + (z - car.z) * back } }
