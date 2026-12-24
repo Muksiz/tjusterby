@@ -78,13 +78,13 @@ function inGame(fn) {
 const delays = storyTimers()
 let paused = false
 const later = (fn, delay) => delays.after(inGame(fn), delay)
-const prefs = Object.assign({ autoFollow: true, theme: 'green', quality: 'high', renderer: 'webgpu', car: 'm5', vol: { master: 100, sfx: 100, amb: 100, radio: 70 }, folded: {} },
+const prefs = Object.assign({ autoFollow: true, theme: 'green', quality: 'high', renderer: 'webgpu', vol: { master: 100, sfx: 100, amb: 100, radio: 70 }, folded: {} },
   (() => { try { return JSON.parse(localStorage.getItem(PREFS)) } catch { return null } })() || {})
 prefs.vol.radio ??= 70
 prefs.folded = prefs.folded && typeof prefs.folded === 'object' ? prefs.folded : {}
 prefs.quality = prefs.quality === 'low' ? 'low' : 'high'
 prefs.renderer = prefs.renderer === 'webgl' ? 'webgl' : 'webgpu'
-prefs.car = prefs.car === 'supra' ? 'supra' : 'm5'
+delete prefs.car
 // (the time, season and weather an older version let the player choose: climate.js has them now)
 for (const k of ['time', 'season', 'weather', 'night', 'winter']) delete prefs[k]
 delete prefs.dev
@@ -667,10 +667,6 @@ addEventListener('keydown', e => {
 })
 // first person (world/firstperson.js): the car button on the right (F too) and the keys at the bottom; null: back on the map
 // (the panel is put away while walking or driving, whatever prefs.panel says, and back as it was on the map)
-function syncCarSelect(kind) {
-  for (const b of document.querySelectorAll('#fpselect .fpopt')) b.setAttribute('aria-pressed', String(b.dataset.car === kind))
-}
-syncCarSelect(prefs.car)
 function walkUI(st) {
   const game = $('.game')
   const immersive = !!st
@@ -686,17 +682,16 @@ function walkUI(st) {
     setMapCover(mapCover())
   }
   const crashed = st?.mode === 'crash'
-  const carKind = st?.carKind ?? prefs.car
   const drive = st?.mode === 'drive'
-  $('#fpbar').hidden = !st || crashed
+  // (on foot only beside a car of one's own)
+  $('#fpbar').hidden = !drive && !st?.near
   $('#fphint').hidden = !drive
   $('#crashveil').hidden = !crashed
-  if (crashed) $('#crashsub').textContent = carKind === 'supra' ? 'Supran behöver bogseras' : 'M5:an behöver bogseras'
+  if (crashed) $('#crashsub').textContent = st.carKind === 'supra' ? 'Supran bärgas till vägen' : 'M5:an bärgas till vägen'
   if (!st || crashed) return
-  $('#fpselect').hidden = drive
-  syncCarSelect(carKind)
   $('#fpcar').setAttribute('aria-pressed', String(drive))
-  $('#fpcart').textContent = drive ? 'Gå till fots' : 'Kör bil'
+  $('#fpcart').textContent = drive ? 'Kliv ur' : 'Kör'
+  $('#fpcark').textContent = drive ? 'F' : 'E'
   if (!drive) return
   const esc = OUT ? 'Esc: paus' : 'Esc: släpp musen, Esc igen: kartan'
   const keys = `W: gas · S: broms och back · A/D: styr · Shift: handbroms · Shift+W: startkontroll · C: byt vy · ${esc}`
@@ -705,16 +700,13 @@ function walkUI(st) {
     : `<b>Musen</b>: se dig omkring · ${keys}<br>${settings}`
 }
 $('#fpcar').addEventListener('click', e => { world?.toggleCar(); e.currentTarget.blur() })
-$('#fpselect').addEventListener('click', e => {
-  const btn = e.target.closest('.fpopt')
-  if (!btn) return
-  const kind = btn.dataset.car === 'supra' ? 'supra' : 'm5'
-  if (world && !world.setCarKind(kind)) return
-  prefs.car = kind
-  savePrefs()
-  syncCarSelect(kind)
-  btn.blur()
-})
+// a car wrecked or stuck: black for a moment, in which it is stood on the road again (then), and light
+function recoverUI(then) {
+  const el = $('#black'), secs = reduce ? 0 : .35
+  el.style.transitionDuration = `${secs}s`
+  el.classList.add('on')
+  later(() => { then(); later(() => el.classList.remove('on'), 180) }, secs * 1000 + 40)
+}
 
 // on foot on the map, by a way in: its prompt (null: none)
 function doorUI(text) {
@@ -804,6 +796,7 @@ async function boot() {
         if (OUT && outsideLocked && wanted && !locked) outsideEscape()
         outsideLocked = locked },
       onDoor: doorUI,
+      onRecover: recoverUI,
       onDrive: (car, cockpit, distance) => engine.update(car, cockpit || (cabinAudio && !distance), distance),
       onImpact: imp => sfx(imp.fatal ? 'carCrash' : 'carBump', imp.severity),
       // the raggare's meetup at Kungsporten (vehicles.js): only the news
@@ -836,7 +829,7 @@ async function boot() {
         $('#golovisac').textContent = onMain ? 'Tåget från Borgå station' : 'Tåget från Lovisa station'
         if (m === 'lovisa' && !lovisaSeen) { lovisaSeen = true; news(byCar ? 'E18 går hela vägen till Lovisa. Skogen tar slut först när man nästan är framme.' : 'Östbanan går hela vägen till Lovisa. Tåget stannar mitt emot E18, och Lovisaborna vinkar från perrongen.') }
       },
-    }, { ...(OUT && { fenceHoles: [outside.HOLE] }), reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, forceWebGL: bootRenderer === 'webgl', ...PINNED, ...(CHECK_PAGE && { time: 'day', season: 'summer', weather: 'clear' }), carKind: prefs.car, cover: mapCover(), roads: plans, mapEdits: mapEditsKept(), onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)) })
+    }, { ...(OUT && { fenceHoles: [outside.HOLE] }), reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, forceWebGL: bootRenderer === 'webgl', ...PINNED, ...(CHECK_PAGE && { time: 'day', season: 'summer', weather: 'clear' }), cover: mapCover(), roads: plans, mapEdits: mapEditsKept(), onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)) })
     // (developer mode: shift-click a truck to send it to its depot, a bus to the bus station)
     world.setDev?.(DEV)
     setDebug()

@@ -6,7 +6,7 @@
    (done: the theme's green, over what is done in the journal; Rosé Pine has none, so one as soft as its other colours).
    the hint boxes over the view take the same colours, from the same place: .hud in story.html, .placehud in index.html.
    tests/storythemes.test.js: every one can be read, and tells its settings apart */
-#pause,.hud,.placehud{--text:#f9f5e6;--sub:#d5c4a1;--soft:#d6d1c5;--wash:#ebdbb2;--panel:#13100ec9;--side:#0003;--base:#171411;--on:#171411;--map:#b8bb26;--diary:#d3869b;--opts:#fe8019;--grafik:#8ec07c;--quality:#b8bb26;--fps:#8ec07c;--engine:#83a598;--sound:#f4a47d;--vol0:#fe8019;--vol1:#fb4934;--danger:#fb4934;--warn:#ffa595;--done:#b8bb26;}
+#pause,.hud,.placehud,.artcat{--text:#f9f5e6;--sub:#d5c4a1;--soft:#d6d1c5;--wash:#ebdbb2;--panel:#13100ec9;--side:#0003;--base:#171411;--on:#171411;--map:#b8bb26;--diary:#d3869b;--opts:#fe8019;--grafik:#8ec07c;--quality:#b8bb26;--fps:#8ec07c;--engine:#83a598;--sound:#f4a47d;--vol0:#fe8019;--vol1:#fb4934;--danger:#fb4934;--warn:#ffa595;--done:#b8bb26;}
 /* Everforest (github.com/sainnhe/everforest): out on the map: spruce, stubble fields and birches in autumn */
 :is(#pause,.hud,.placehud)[data-theme=ute]{--wash:#d3c6aa;--panel:#0e1210ed;--side:#0003;--base:#0e1210;--map:#a7c080;--diary:#7fbbb3;--opts:#e69875;--quality:#a7c080;--fps:#dbbc7f;--engine:#7fbbb3;--vol0:#dbbc7f;--vol1:#e67e80;--danger:#e67e80;--done:#a7c080;}
 /* Tokyo Night (github.com/folke/tokyonight.nvim): the refinery at night: indigo sky, lamps and pipes */

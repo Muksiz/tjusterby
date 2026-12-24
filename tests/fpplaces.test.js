@@ -229,6 +229,44 @@ describe('the house as a place (homeworld.js)', () => {
     place.dispose()
   })
 
+  test('the front door is shut when one comes in, and E opens and shuts it', async () => {
+    const { place, sounds } = await build(), door = place.scene.getObjectByName('home-door-front'), camera = new THREE.PerspectiveCamera(), { night, twilight, dir } = daylight(.34)
+    const wait = () => { for (let i = 0; i < 60; i++) place.update(i / 60, 1 / 60, camera, { night, twilight, tod: .34, sun: dir, winterK: 0, weather: { mode: 'clear' } }) }
+    const shut = door.rotation.y
+    expect(Math.abs(shut)).toBeCloseTo(Math.PI / 2, 5)
+    place.look(-1.5, 4.4, Math.PI)
+    expect(place.interact()).toBe(true); wait()
+    expect(door.rotation.y).toBeCloseTo(0, 5)
+    place.interact(); wait()
+    expect(door.rotation.y).toBeCloseTo(shut, 5); expect(sounds).toEqual(['doorOpen', 'doorShut'])
+    place.dispose()
+  })
+
+  test('E at a car at home drives it off, once', async () => {
+    for (const k of ['m5', 'supra']) {
+      const driven = [], { place } = await build({ onDrive: k => driven.push(k) }), at = HOME_LAYOUT[k]
+      expect(place.scene.getObjectByName('home-' + k).visible).toBe(true)
+      place.look(at.x + 1.4, at.z, Math.PI / 2)
+      expect(place.interact()).toBe(true); expect(place.interact()).toBe(false)
+      expect(driven).toEqual([k])
+      place.dispose()
+    }
+  })
+
+  test('a car that is away is not there; the button in the garage brings the Supra back', async () => {
+    const calls = [], { place, states } = await build({ cars: { m5: true, supra: false }, onDrive: k => calls.push(k), onRecall: k => calls.push('recall ' + k) }), { supra, recall } = HOME_LAYOUT, car = place.scene.getObjectByName('home-supra')
+    expect(car.visible).toBe(false)
+    place.look(supra.x + 1.4, supra.z, Math.PI / 2)
+    expect(place.interact()).toBe(false)
+    const press = () => { place.look(recall.x - 1, recall.z, -Math.PI / 2); return place.interact() }
+    expect(press()).toBe(true); expect(car.visible).toBe(true); expect(calls).toEqual(['recall supra'])
+    // (home already: nothing to press for)
+    expect(press()).toBe(false); expect(states.at(-1).promptId).not.toBe('recall')
+    place.look(supra.x + 1.4, supra.z, Math.PI / 2)
+    expect(place.interact()).toBe(true); expect(calls).toEqual(['recall supra', 'supra'])
+    place.dispose()
+  })
+
   test('the garden is heard, muffled indoors, with the hour and the weather outside', async () => {
     const { place } = await build()
     const out = { ...place.hear({ x: 0, z: -12 }, { night: .3, winter: 0, weather: { rain: .5, thunder: 0 }, autumn: 0 }) }

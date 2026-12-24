@@ -6,7 +6,7 @@ import { PLACES } from '../src/story/places.js'
 
 const css = readFileSync(join(import.meta.dir, '../src/placethemes.css'), 'utf8')
 const vars = body => Object.fromEntries([...body.matchAll(/--([\w]+):(#[0-9a-f]+)/g)].map(m => [m[1], m[2]]))
-const themes = { home: vars(/#pause,\.hud,\.placehud\{(--text:[^}]*)\}/.exec(css)[1]) }
+const themes = { home: vars(/#pause,\.hud,\.placehud,\.artcat\{(--text:[^}]*)\}/.exec(css)[1]) }
 const own = {}
 for (const [, id, body] of css.matchAll(/:is\(#pause,\.hud,\.placehud\)\[data-theme=(\w+)\]\{([^}]*)\}/g)) { own[id] = vars(body); themes[id] = { ...themes.home, ...own[id] } }
 

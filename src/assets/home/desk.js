@@ -1,4 +1,4 @@
-// The player's desk at home and the computer on it (only in the story, story.html: homeworld.js computer): against the bath's
+// The player's desk at home and the computer on it (homeworld.js computer): against the bath's
 // wall, across from the bed. Its screen is a canvas drawn on by whoever owns the computer (story/main.js).
 import * as THREE from 'three/webgpu'
 import { HOME_LAYOUT } from '../../world/homeplan.js'

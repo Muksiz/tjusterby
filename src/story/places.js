@@ -1,10 +1,10 @@
 // The story's first-person places (docs/story-mode.md), for world/fpplaces.js's switch: the player's house, the hub, and one
 // for each mission; and the real map outside (outing.js), driven through. Each brings its surroundings from the baked files.
 // at: where it is on the map [x, z], for the marker that shows where the player is (none: not on the map yet)
+import { climateOf } from '../climate.js'
 import { homeLocalToWorld } from '../world/playerhome.js'
 import { HOLE_ON_MAP } from '../world/oilstory.js'
 import { MISSIONS } from './state.js'
-import { climateOf } from '../climate.js'
 import { landView, loadHome, loadLand, loadTown } from './view.js'
 
 export const PLACES = {

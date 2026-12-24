@@ -1,4 +1,4 @@
-// The player's wardrobe at home (only in the story, story.html: homeworld.js wardrobe): between the bed and the stove, its
+// The player's wardrobe at home, in the garage: its
 // two doors opened on the clothes there. robe: what hangs there after a night at Näste's (docs/story-mode.md).
 import * as THREE from 'three/webgpu'
 import { HOME_LAYOUT } from '../../world/homeplan.js'
@@ -7,7 +7,7 @@ import { bevel, drum, join, orb, piece, rod, slab, soft, turned } from './pieces
 const OAK = 0xb98a56, OAK2 = 0xcfa26a, IN = 0x8a6238, BRASS = 0xb08d4f, HALF = Math.PI / 2
 
 export function buildWardrobe(S, { robe = false } = {}) {
-  const { wardrobe: { x, z, w, d, h }, house: { floorY: F } } = HOME_LAYOUT, parts = [], add = (g, color, at, surf, o) => parts.push(piece(g, color, at, surf, o)), f = x - d / 2
+  const { x, z, w, d, h, y: F } = HOME_LAYOUT.wardrobe, parts = [], add = (g, color, at, surf, o) => parts.push(piece(g, color, at, surf, o)), f = x - d / 2
   // the carcass, open towards the room (-x)
   for (const e of [-1, 1]) { add(bevel(d, h, .024, .004), OAK, { x, y: F + .06, z: z + e * (w / 2 - .012) }, 'wood', { grain: 'y' }); for (const a of [-1, 1]) add(rod([x + a * (d / 2 - .05), F, z + e * (w / 2 - .06)], [x + a * (d / 2 - .05), F + .07, z + e * (w / 2 - .06)], .018, 10), IN, {}, 'wood') }
   add(bevel(.016, h, w - .03, .003), IN, { x: x + d / 2 - .01, y: F + .06, z }, 'wood', { grain: 'y' }); add(bevel(d + .03, .03, w + .04, .008), OAK2, { x, y: F + .06 + h, z }, 'wood', { grain: 'z' }); add(bevel(d, .024, w - .04, .004), OAK, { x, y: F + .06, z }, 'wood', { grain: 'z' })
@@ -38,7 +38,7 @@ export function buildWardrobe(S, { robe = false } = {}) {
     add(drum(.028, .028, .006, 24).rotateZ(HALF), 0xc79b45, { x: x - .15, y: y - .27, z }, 'brushed'); add(slab(.003, .09, .055), 0xf4efe0, { x: x - .215, y: y - .42, z: z + .05, rx: .2 }); add(slab(.001, .03, .04), GREEN, { x: x - .218, y: y - .405, z: z + .05, rx: .2 })
   }
   const group = new THREE.Group(); group.name = 'home-wardrobe'
-  const mat = S.mat(), body = new THREE.Mesh(join(parts), mat); body.castShadow = body.receiveShadow = true; group.add(body)
+  const mat = S.mat({ outside: true }), body = new THREE.Mesh(join(parts), mat); body.castShadow = body.receiveShadow = true; group.add(body)
   const leaves = [-1, 1].map(e => {
     const l = w / 2 - .006, g = new THREE.Group(), q = [piece(bevel(.022, h - .02, l, .004), OAK2, { x: 0, y: 0, z: -e * l / 2 }, 'wood', { grain: 'y' }), piece(bevel(.008, h - .3, l - .16, .003), OAK, { x: -.012, y: .14, z: -e * l / 2 }, 'wood', { grain: 'y' }), piece(orb(.016, 2), BRASS, { x: -.03, y: h * .52, z: -e * (l - .05) }, 'brushed')]
     const m = new THREE.Mesh(join(q), mat); m.castShadow = m.receiveShadow = true; g.add(m); g.position.set(f - .012, F + .07, z + e * w / 2); group.add(g); return { g, e }

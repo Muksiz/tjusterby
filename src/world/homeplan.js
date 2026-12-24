@@ -49,12 +49,19 @@ export const HOME_LAYOUT = {
   // The jacuzzi on its deck at the far end of the garden: the tub's middle, half its width, its rim and its water
   spa: { x0: -2.6, x1: 4.4, z0: -21.8, z1: -17.3, y: .18, tub: { x: .3, z: -19.7, half: 1.15, rim: .94, water: .82 } },
   bowl: { x: 1.83, z: -1.14 },
-  // (only in the story: the desk against the bath's wall, its top over the floor, and the computer's screen facing +x)
+  // (the desk against the bath's wall, its top over the floor, and the computer's screen facing +x)
   desk: { x: -1.02, z: -4.3, w: 1.5, d: .62, top: .74, screen: { x: -1.1, y: 1.3, w: .608, h: .38 } },
-  // (only in the story: the swimming bag by the front door)
+  // (the swimming bag by the front door, once the story has put it there)
   bag: { x: .3, z: 5 },
-  // (and the wardrobe between the bed and the stove, its doors towards the room)
-  wardrobe: { x: 3.62, z: -2.2, w: 1.12, d: .56, h: 1.62 },
+  // (the wardrobe in the garage, against its right wall between the workbench and the winter tyres, its doors towards
+  // the car's place; y: the slab it stands on)
+  wardrobe: { x: 11.44, z: .84, w: 1.12, d: .56, h: 1.9, y: .07 },
+  // (the Supra in the garage, its nose towards the drive; w: across, d: along)
+  supra: { x: 9.15, y: .07, z: 3.15, w: 1.86, d: 4.36 },
+  // (and the BMW on the gravel, to the side so that the Supra gets out)
+  m5: { x: 6.85, y: 0, z: 9.35, w: 1.95, d: 5.08 },
+  // (the button on the garage's right wall that brings the Supra back, by the opening)
+  recall: { x: 11.72, y: 1.3, z: 5.45 },
   exitZ: 10.6,
 }
 
@@ -82,6 +89,9 @@ export const HOME_INTERACTABLES = [
   { id: 'bag', x: HOME_LAYOUT.bag.x, z: HOME_LAYOUT.bag.z, r: 1.5, label: 'Ta badväskan' },
   { id: 'computer', x: HOME_LAYOUT.desk.x, z: HOME_LAYOUT.desk.z, r: 1.7, aim: true, label: 'Sätt dig vid datorn' },
   { id: 'wardrobe', x: HOME_LAYOUT.wardrobe.x - .3, z: HOME_LAYOUT.wardrobe.z, r: 1.7, aim: true, label: OPEN_SHUT },
+  { id: 'm5', x: HOME_LAYOUT.m5.x, z: HOME_LAYOUT.m5.z, r: 2.8, aim: true, label: 'Kör' },
+  { id: 'supra', x: HOME_LAYOUT.supra.x, z: HOME_LAYOUT.supra.z, r: 2.4, aim: true, label: 'Kör' },
+  { id: 'recall', x: HOME_LAYOUT.recall.x, z: HOME_LAYOUT.recall.z, r: 1.6, aim: true, label: 'Hämta Supran' },
   ...HOME_LAYOUT.beanbags.map(b => ({ id: 'beanbag', x: b.x, z: b.z, r: 1.15, loft: true, bag: b, label: 'Sjunk ner i sittsäcken' })),
 ]
 
@@ -136,7 +146,7 @@ export const BARREL = { x: -5.355, z: -6.76, r: .4, top: .52 }
 // Solid collision boxes & circles for walk.js solidGrid: walls (leaving every doorway/gate open),
 // major furniture, greenhouse walls (with open doorway), open garage walls (no front gate!), fence, and garden beds.
 export function buildHomeSolids() {
-  const { house, fence, garage, greenhouse, swing, bed, sauna, bathroom, beds, trees } = HOME_LAYOUT
+  const { house, fence, garage, greenhouse, swing, bed, sauna, bathroom, beds, trees, desk, wardrobe } = HOME_LAYOUT
   const list = []
   const rect = (x0, x1, z0, z1) => {
     const w = x1 - x0, d = z1 - z0
@@ -174,6 +184,8 @@ export function buildHomeSolids() {
   rect(bed.x - bed.w / 2, bed.x + bed.w / 2, bed.z - bed.d / 2, bed.z + bed.d / 2)
   rect(bed.x - bed.w / 2 - 0.4, bed.x - bed.w / 2, -5.55, -5.0)
   rect(bed.x + bed.w / 2, bed.x + bed.w / 2 + 0.55, -5.55, -4.9)
+  // The computer's desk against the bath's wall, and its chair
+  rect(desk.x - desk.d / 2, desk.x + desk.d / 2 + .2, desk.z - desk.w / 2, desk.z + desk.w / 2)
   // Bathroom fixtures & sauna benches/kiuas
   rect(-4.05, -3.05, -2.2, -1.65) // vanity
   rect(-2.55, -1.85, -2.2, -1.65) // toilet
@@ -190,6 +202,7 @@ export function buildHomeSolids() {
   rect(garage.x0, garage.x0 + 0.25, garage.z0, garage.z1) // left wall
   rect(garage.x1 - 0.25, garage.x1, garage.z0, garage.z1) // right wall
   rect(garage.x0 + 0.35, garage.x1 - 0.35, garage.z0 + 0.25, garage.z0 + 1.1) // workbench
+  rect(wardrobe.x - wardrobe.d / 2, wardrobe.x + wardrobe.d / 2, wardrobe.z - wardrobe.w / 2, wardrobe.z + wardrobe.w / 2)
 
   // --- Walk-in greenhouse (open doorway on +X wall at z∈[-13.9, -12.5]) ---
   rect(greenhouse.x0, greenhouse.x1, greenhouse.z0, greenhouse.z0 + 0.18) // back
@@ -245,15 +258,17 @@ function buildLoftSolids() {
   return list
 }
 
-// What the walker meets: the rooms' and the garden's solids, the loft's, and the doors, each shut (0) or open (1)
-// (desk, wardrobe: the story's computer desk and wardrobe stand there)
-export function createHomeEnv({ desk = false, wardrobe = false } = {}) {
+// What the walker meets: the rooms' and the garden's solids, the loft's, and the doors: the front one shut to begin with.
+// cars: which of them stand at home; one that is away is not in the way
+export const CARS = ['m5', 'supra']
+export function createHomeEnv({ cars = { m5: true, supra: true } } = {}) {
   const { doors, benches, sauna } = HOME_LAYOUT
   const one = (x0, x1, z0, z1) => solidGrid([{ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, a: 0 }], 6)
   return {
-    solids: solidGrid([...buildHomeSolids(), ...(desk ? [{ x: HOME_LAYOUT.desk.x + .1, z: HOME_LAYOUT.desk.z, w: HOME_LAYOUT.desk.d + .2, d: HOME_LAYOUT.desk.w, a: 0 }] : []), ...(wardrobe ? [{ x: HOME_LAYOUT.wardrobe.x, z: HOME_LAYOUT.wardrobe.z, w: HOME_LAYOUT.wardrobe.d, d: HOME_LAYOUT.wardrobe.w, a: 0 }] : [])], 6),
+    solids: solidGrid(buildHomeSolids(), 6),
     upstairs: solidGrid(buildLoftSolids(), 6),
-    doors: Object.fromEntries(Object.entries(doors).map(([k, d]) => [k, { open: true, leaf: one(d.x0, d.x1, d.z - .04, d.z + .04) }])),
+    doors: Object.fromEntries(Object.entries(doors).map(([k, d]) => [k, { open: k !== 'front', leaf: one(d.x0, d.x1, d.z - .04, d.z + .04) }])),
+    cars: Object.fromEntries(CARS.map(k => { const c = HOME_LAYOUT[k]; return [k, { home: !!cars[k], body: one(c.x - c.w / 2, c.x + c.w / 2, c.z - c.d / 2, c.z + c.d / 2) }] })),
     benches: benches.map(b => ({ top: b.top, front: one(sauna.x0, sauna.x1 - .14, b.z0, b.z1) })),
     bounds: HOME_BOUNDS,
     floorAt: homeFloorAt,
@@ -267,6 +282,7 @@ function clearOf(env, x, z, feet) {
   env.solids.push(x, z, r, _push)
   let n = 0
   for (const k in env.doors) if (!env.doors[k].open) n += env.doors[k].leaf.push(_push.x, _push.z, r, _push)
+  for (const k in env.cars) if (env.cars[k].home) n += env.cars[k].body.push(_push.x, _push.z, r, _push)
   if (env.benches) for (let i = 0; i < env.benches.length; i++) if (feet < env.benches[i].top - STEP_UP) n += env.benches[i].front.push(_push.x, _push.z, r, _push)
   if (n) env.solids.push(_push.x, _push.z, r, _push)
 }

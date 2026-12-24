@@ -32,7 +32,7 @@ test('shading skips completed regions and does not intercept map clicks or write
 
 test('the house opens the map and the refinery returns to its door', () => {
   const entries = []
-  const world = { host() {}, enterWalk(...args) { entries.push(args) } }
+  const world = { host() {}, setCars() {}, enterWalk(...args) { entries.push(args) } }
   goOutside(world, new URLSearchParams('at=hem'))
   expect(entries).toHaveLength(0)
   goOutside(world, new URLSearchParams('at=hal'))

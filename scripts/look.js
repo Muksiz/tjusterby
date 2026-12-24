@@ -174,7 +174,7 @@ async function serve() {
   // the world as asked for: which board or place, the hour, the season and the weather
   async function conditions() {
     const key = [world.season, world.weather, world.time].join(), moved = await page.evaluate(async ({ board, place }) => {
-      const W = window.__world, now = W.place ?? 'map'
+      const W = window.__world, here = () => typeof W.place === 'string' ? W.place : 'map', now = here()
       if (now === place && (place !== 'map' || W.where === board)) return false
       // (the way there waits for frames of its own: they need not be drawn)
       W.noRender = true; window.__frames.run()
@@ -182,7 +182,7 @@ async function serve() {
       const to = place === 'map' ? board : 'main'
       if (W.where !== to) await W.travel(to)
       if (place !== 'map') await W.enterPlace(place)
-      if ((W.place ?? 'map') !== place || (place === 'map' && W.where !== board)) throw new Error(`could not get to ${place === 'map' ? board : place}`)
+      if (here() !== place || (place === 'map' && W.where !== board)) throw new Error(`could not get to ${place === 'map' ? board : place}`)
       return true
     }, { board: world.board, place: placeId(world.in) ?? 'map' })
     await page.evaluate(({ time, season, weather }) => {
@@ -233,7 +233,7 @@ async function serve() {
     const { THREE, camera } = D, ray = new THREE.Raycaster(), hits = [], v = camera.view
     // (the camera's own middle: the canvas's, the panel's cover cleared)
     ray.setFromCamera(new THREE.Vector2(0, 0), camera); ray.far = v ? camera.far : Infinity
-    const root = W.place ? D.place().scene : W.where === 'lovisa' ? D.lovisa().scene : D.scene
+    const root = typeof W.place === 'string' ? D.place().scene : W.where === 'lovisa' ? D.lovisa().scene : D.scene
     const walk = o => { if (!o.visible) return; if (o.isMesh) { try { o.raycast(ray, hits) } catch { /* can't be hit */ } } for (const c of o.children) walk(c) }
     walk(root)
     const h = hits.filter(h => h.object.material?.side !== THREE.BackSide && h.distance > camera.near).sort((a, b) => a.distance - b.distance)[0]
