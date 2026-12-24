@@ -357,7 +357,7 @@ export function whereAt(x, z, y = 0) {
   if (storyIs() && y < UNDER) return 'Finns inte på ritningen'
   if (storyIs() && inSauna(x, z, y)) return 'Cistern 35'
   if (Math.abs(x - CONTROL.x) < 16 && Math.abs(z - CONTROL.z) < 16) return up > 8 ? 'Kontrollrummet' : 'Kontrollbyggnaden'
-  for (const k in HOUSES) if (inR(houseRect(HOUSES[k]), x, z)) return ROOMS[k][Math.min(ROOMS[k].length - 1, floor)]
+  for (const k in HOUSES) if (inR(houseRect(HOUSES[k]), x, z)) return HOUSE_FLOORS[k][Math.min(HOUSE_FLOORS[k].length - 1, floor)]
   const shed = shedOf(x, z); if (shed && up < shed.h) return shed.name
   if (x < -170 && x > -210 && up > 4 && up < 7 && z > 70 && z < 200) return 'Glasgången'
   if (inWild(x, z)) return up > 5 ? 'Gamla delen' : 'Urskogen'
@@ -372,7 +372,7 @@ export function whereAt(x, z, y = 0) {
   for (const b of BUNDS) if (inR(R(b.rect), x, z)) return 'Cisternparken'
   return wooded(x, z) ? 'Skogsbacken' : 'Sköldviks raffinaderi'
 }
-const ROOMS = { office: ['Huvudkontoret', 'Kontorslandskapet', 'Konstruktionsavdelningen', 'Konferensvåningen'], canteen: ['Matsalen', 'Lunchgalleriet'], hall: ['Aulan'], lab: ['Forskningslaboratoriet', 'Forskarvåningen'] }
+export const HOUSE_FLOORS = { office: ['Huvudkontoret', 'Kontorslandskapet', 'Konstruktionsavdelningen', 'Konferensvåningen'], canteen: ['Matsalen', 'Lunchgalleriet'], hall: ['Aulan'], lab: ['Forskningslaboratoriet', 'Forskarvåningen'] }
 // is one under a roof there (for what is heard)
 export function indoorsAt(x, z, y = 0) {
   const up = y - lift(x, z), w = HOUSE.w / 2

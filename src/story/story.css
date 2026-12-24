@@ -207,6 +207,23 @@ body:has(#pause[open])>:is(.hud,.fps){visibility:hidden}
 #pause #pauseMap{padding:0;display:grid;color:var(--ink)}
 #pauseMap .mapkeys,#pauseMap .legend{display:none}
 #pauseMap .mapcard{max-height:80%;overflow:auto}
+/* (a level's own map, levelmap.js, in the theme's colours) */
+.levelmap{position:relative;min-width:0;min-height:0;overflow:hidden;color:var(--text)}
+.levelmap canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
+.levelmap canvas.held{cursor:grabbing}
+.levelmap canvas:focus-visible{outline-offset:-4px}
+.levelmap h2{position:absolute;left:26px;top:20px;max-width:calc(100% - 120px);font-size:clamp(18px,1.7vw,22px);font-weight:500;line-height:1.3;pointer-events:none}
+.levelmap .you{position:absolute;left:0;top:0;padding:0}
+.levelmap .you i{position:absolute;width:16px;height:16px;margin:-8px;border-radius:50%;background:var(--opts);border:3px solid var(--text);box-shadow:0 0 0 2px var(--base)}
+/* (easier to press than it looks) */
+.levelmap .you::before{content:'';position:absolute;width:40px;height:40px;margin:-20px;border-radius:50%}
+.levelmap .floors{position:absolute;right:18px;top:18px;display:grid;gap:3px}
+.levelmap .floors button{position:relative;min-width:48px;height:40px;border-radius:2px;color:var(--text);font-size:16px;font-variant-numeric:tabular-nums;background:color-mix(in srgb,var(--wash) 14%,var(--base))}
+.levelmap .floors button:hover{background:color-mix(in srgb,var(--wash) 26%,var(--base))}
+.levelmap .floors [aria-pressed=true]{background:color-mix(in srgb,var(--map) 42%,var(--base))}
+.levelmap .floors .mine::before{content:'';position:absolute;left:6px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:var(--opts)}
+/* (the last floor: a white page and a dot) */
+.levelmap.blank .you i{background:#000;border:0;box-shadow:none;width:12px;height:12px;margin:-6px}
 #journal section+section{margin-top:clamp(28px,5vh,44px)}
 #journal h2{font-size:clamp(21px,2vw,26px);font-weight:500;line-height:1.3;text-wrap:balance;margin-bottom:14px}
 #journal li{font-size:17px;padding:5px 0 5px 18px;color:var(--soft)}
@@ -286,7 +303,7 @@ body:has(#pause[open])>:is(.hud,.fps){visibility:hidden}
   #pause[open]{animation:pauseIn .28s cubic-bezier(.2,.8,.2,1)}
   #pause[open]::backdrop{animation:dimIn .24s ease}
   /* the panels only fade in, the settings one group just after the other; the volume comes bar by bar */
-  #pauseMap .mapbox,#journal{animation:dimIn .22s ease-out}
+  #pauseMap :is(.mapbox,.levelmap),#journal{animation:dimIn .22s ease-out}
   .settings>div{animation:dimIn .26s ease-out backwards}
   #options>.sound{animation-delay:.05s}
   #options>.play{animation-delay:.1s}

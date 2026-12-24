@@ -187,6 +187,8 @@ export function createSwimWorld(kept, hooks) {
       hooks.goal()
     },
     spot() { return inVoid ? inVoid.z > VOID.r - 1.5 ? back : null : ride ? null : swim.spot(p) },
+    // in the room on no map
+    get lost() { return !!inVoid },
     takes: s => swim.takes(s), used: s => swim.used(s),
     blocked: (x, z, y) => swim.blocked(x, z, y),
     // the hour of the dream, eased to

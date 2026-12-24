@@ -79,6 +79,8 @@ export const LIFTS = [
   // (it goes sideways, and comes to where it left from)
   { id: 'X', ride: 8, turn: 'side', stops: [car('vant', 61.4, L1, 0, -Math.PI / 2, '¿')] },
 ]
+// a car's id as a room, at stop n
+export const carId = (l, n) => `hiss ${l.id}${n}`
 
 // ---------- a maze ----------
 // A maze of cols × rows cells: every cell can be reached. loops: the share of its walls taken down again, so that there is
