@@ -1,6 +1,8 @@
 // The loading screens' artwork (src/entry.js), made from the game itself: a picture of each scene taken with
-// scripts/look.js, painted over (flat patches of colour, ink along the edges, a colour grade) and written to
+// scripts/look.js, painted over (surfaces smoothed, thin ink along the edges, a glow round what shines, a colour grade) and written to
 // public/entry/<scene>.webp.
+//
+// The pictures are taken at 2560 x 1440 and painted at 1920 x 1080 (as the game's films are).
 //
 //   bun scripts/entryart.js [scene...]           take the pictures and paint them (all of them: some minutes)
 //   bun scripts/entryart.js [scene...] --paint   only paint, from the pictures taken before (shots/entry/)
@@ -11,46 +13,77 @@ import { SCENES } from './lib/entryscenes.js'
 
 const ROOT = join(import.meta.dir, '..'), RAW = join(ROOT, 'shots/entry'), OUT = join(ROOT, 'public/entry')
 
-// (in the page, so nothing from outside it) png: the picture, as base64; ink: how strong its lines are; sat, con: more or
-// less colour and contrast; gamma: under 1 lifts the dark parts; dark, light: the colours its shadows and its lights lean towards, by mix; crop: closer in on a part of it, [middle x, y (0..1), how many times]
-async function paint({ png, w, h, ink = 1, sat = 1.2, con = 1.12, dark = [30, 14, 60], light = [255, 196, 140], mix = .16, gamma = 1, crop = [.5, .5, 1], quality = .8 }) {
+// (in the page, so nothing from outside it) png: the picture, as base64; w: how wide it is painted (16:9); ink: how strong
+// its lines are; flat: how much of the surfaces' grain is smoothed away (0..1); clear: how much each thing is set off from what
+// is round it; glow: how much what shines spreads; sat, con: more or less colour and contrast; gamma: under 1 lifts the dark
+// parts, over 1 tames the bright ones; dark, light: the colours its shadows and its lights lean towards, by mix; crop: closer in
+// on a part of it, [middle x, y (0..1), how many times]
+async function paint({ png, w, quality = .88, ink = 1, flat = .5, clear = .35, glow = .6, sat = 1.2, con = 1.12, dark = [30, 14, 60], light = [255, 196, 140], mix = .16, gamma = .88, crop = [.5, .5, 1] }) {
+  const h = Math.round(w * 9 / 16), px = w / 1600, N = w * h
   const im = new Image(); im.src = 'data:image/png;base64,' + png; await im.decode()
-  const c = Object.assign(document.createElement('canvas'), { width: w, height: h }), g = c.getContext('2d', { willReadFrequently: true })
+  const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h }), c = canvas(w, h), g = c.getContext('2d', { willReadFrequently: true })
   g.imageSmoothingQuality = 'high'
   const k = Math.max(w / im.width, h / im.height) * crop[2], at = (c, of, size) => Math.min(0, Math.max(size - of * k, size / 2 - c * of * k))
   g.drawImage(im, at(crop[0], im.width, w), at(crop[1], im.height, h), im.width * k, im.height * k)
-  const img = g.getImageData(0, 0, w, h), d = img.data, N = w * h, W1 = w + 1
-  const lum = new Float32Array(N)
-  for (let i = 0; i < N; i++) lum[i] = .3 * d[i * 4] + .59 * d[i * 4 + 1] + .11 * d[i * 4 + 2]
-  // Kuwahara: each point takes the mean colour of the calmest of the four squares it is a corner of
-  const sum = f => { const S = new Float64Array(W1 * (h + 1)); for (let y = 0; y < h; y++) { let r = 0; for (let x = 0; x < w; x++) { r += f(y * w + x); S[(y + 1) * W1 + x + 1] = S[y * W1 + x + 1] + r } } return S }
-  const R = 3, S = [0, 1, 2].map(j => sum(i => d[i * 4 + j])), L1 = sum(i => lum[i]), L2 = sum(i => lum[i] ** 2)
-  const box = (T, x0, y0, x1, y1) => T[y1 * W1 + x1] - T[y0 * W1 + x1] - T[y1 * W1 + x0] + T[y0 * W1 + x0]
-  const flat = new Float32Array(N * 3)
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    let best = 1e18, b = null, area = 1
-    for (let q = 0; q < 4; q++) {
-      const x0 = Math.max(0, q & 1 ? x : x - R), x1 = Math.min(w, q & 1 ? x + R + 1 : x + 1), y0 = Math.max(0, q & 2 ? y : y - R), y1 = Math.min(h, q & 2 ? y + R + 1 : y + 1)
-      const a = (x1 - x0) * (y1 - y0), m = box(L1, x0, y0, x1, y1) / a, v = box(L2, x0, y0, x1, y1) / a - m * m
-      if (v < best) { best = v; b = [x0, y0, x1, y1]; area = a }
-    }
-    for (let j = 0; j < 3; j++) flat[(y * w + x) * 3 + j] = box(S[j], ...b) / area
-  }
-  // ink: the lines where the picture is darker than what is around it, or changes fast
-  const blur = r => { const out = new Float32Array(N); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const x0 = Math.max(0, x - r), x1 = Math.min(w, x + r + 1), y0 = Math.max(0, y - r), y1 = Math.min(h, y + r + 1); out[y * w + x] = box(L1, x0, y0, x1, y1) / ((x1 - x0) * (y1 - y0)) } return out }
-  const near = blur(1), wide = blur(4)
+  const img = g.getImageData(0, 0, w, h), d = img.data
   const clamp = v => v < 0 ? 0 : v > 1 ? 1 : v
+  const mapOf = f => { const out = new Float32Array(N); for (let i = 0; i < N; i++) out[i] = f(i); return out }
+  // the mean of the square of 2r + 1 round each point: along the rows, then down the columns
+  const tmp = new Float32Array(N), col = new Float64Array(w)
+  const mean = (a, r) => {
+    const out = new Float32Array(N)
+    for (let y = 0; y < h; y++) { const o = y * w; let s = 0, n = 0; for (let x = 0; x < r; x++) { s += a[o + x]; n++ } for (let x = 0; x < w; x++) { if (x + r < w) { s += a[o + x + r]; n++ } if (x > r) { s -= a[o + x - r - 1]; n-- } tmp[o + x] = s / n } }
+    col.fill(0); let n = 0
+    for (let y = 0; y < r; y++) { const o = y * w; for (let x = 0; x < w; x++) col[x] += tmp[o + x]; n++ }
+    for (let y = 0; y < h; y++) { const o = y * w, add = y + r < h ? o + r * w : -1, sub = y > r ? o - (r + 1) * w : -1; if (add >= 0) n++; if (sub >= 0) n--; for (let x = 0; x < w; x++) { if (add >= 0) col[x] += tmp[add + x]; if (sub >= 0) col[x] -= tmp[sub + x]; out[o + x] = col[x] / n } }
+    return out
+  }
+  // surfaces smoothed and edges kept (a guided filter, He et al.: each colour led by the light): eps: what counts as grain
+  const rgb = [0, 1, 2].map(j => mapOf(i => d[i * 4 + j] / 255)), lightOf = q => mapOf(i => .3 * q[0][i] + .59 * q[1][i] + .11 * q[2][i])
+  let calm = rgb
+  for (const [r, eps] of [[4, .0008], [8, .0005]]) {
+    const R = Math.round(r * px / 2), I = lightOf(calm), mI = mean(I, R), vI = mean(mapOf(i => I[i] * I[i]), R)
+    for (let i = 0; i < N; i++) vI[i] -= mI[i] * mI[i]
+    calm = calm.map(p => {
+      const mp = mean(p, R), a = mean(mapOf(i => I[i] * p[i]), R), b = new Float32Array(N)
+      for (let i = 0; i < N; i++) { a[i] = (a[i] - mI[i] * mp[i]) / (vI[i] + eps); b[i] = mp[i] - a[i] * mI[i] }
+      const ma = mean(a, R), mb = mean(b, R)
+      return mapOf(i => ma[i] * I[i] + mb[i])
+    })
+  }
+  // ink: thin lines on the dark side of an edge, and where two colours meet
+  const L = lightOf(calm), near = mean(L, Math.max(1, Math.round(px / 2))), wide = mean(mean(L, Math.round(2 * px)), Math.round(2 * px)), line = new Float32Array(N)
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    const i = y * w + x
+    let e = 0
+    for (const q of calm) { const gx = q[i + 1] - q[i - 1] + (q[i + 1 - w] - q[i - 1 - w] + q[i + 1 + w] - q[i - 1 + w]) / 2, gy = q[i + w] - q[i - w] + (q[i + w - 1] - q[i - w - 1] + q[i + w + 1] - q[i - w + 1]) / 2; e = Math.max(e, gx * gx + gy * gy) }
+    line[i] = Math.max(clamp((wide[i] - near[i] - .045) / .1) * .8, clamp((Math.sqrt(e) - .14) / .5) * .75)
+  }
+  // the light round each point, near by and farther off: what it is set off from
+  const L0 = lightOf(rgb), beside = mean(L0, 1), round = mean(mean(L0, Math.round(14 * px)), Math.round(14 * px))
+  // glow: what shines, spread wide
+  const shine = calm.map(q => mean(mean(mapOf(i => q[i] * clamp((L[i] - .58) / .3)), Math.round(16 * px)), Math.round(16 * px)))
+  let seed = 1
   for (let i = 0; i < N; i++) {
-    let [r, G, b] = [0, 1, 2].map(j => (flat[i * 3 + j] / 255) ** gamma)
+    let r = calm[0][i] + (rgb[0][i] - calm[0][i]) * (1 - flat), G = calm[1][i] + (rgb[1][i] - calm[1][i]) * (1 - flat), b = calm[2][i] + (rgb[2][i] - calm[2][i]) * (1 - flat)
+    // (finer lines crisper, bigger shapes clearer; the dark ones never pressed to black)
+    const off = (L0[i] - beside[i]) * .7 + Math.max(-.05, Math.min(.12, (L0[i] - round[i]) * clear))
+    r += off * (r + .15); G += off * (G + .15); b += off * (b + .15)
+    r = clamp(r) ** gamma; G = clamp(G) ** gamma; b = clamp(b) ** gamma
     const l = .3 * r + .59 * G + .11 * b
-    // the light in steps, each with a short soft edge
-    const n = 9, t = l * n, f = t - Math.floor(t), step = (Math.floor(t) + clamp((f - .5) * 3.2 + .5)) / n
-    const to = clamp((l * .45 + step * .55 - .5) * con + .5), m = l > .004 ? to / l : 1
+    // the light drawn a little together in steps, each with a soft edge
+    const n = 8, t = l * n, f = t - Math.floor(t), step = (Math.floor(t) + f * f * (3 - 2 * f)) / n
+    const to = clamp((l * .7 + step * .3 - .5) * con + .5), m = l > .004 ? to / l : 1
     r = to + (r * m - to) * sat; G = to + (G * m - to) * sat; b = to + (b * m - to) * sat
-    const lit = to * to * (3 - 2 * to), tone = [0, 1, 2].map(j => (dark[j] + (light[j] - dark[j]) * lit) / 255)
-    const edge = clamp((wide[i] - near[i] - 5) / 26) * .8 * ink * clamp(.35 + l * 1.6)
-    const y = i / w | 0, x = i % w, v = 1 - .3 * Math.min(1, Math.hypot((x / w - .5) * 1.25, (y / h - .5) * 1.2)) ** 2.4
-    ;[r, G, b].forEach((q, j) => { d[i * 4 + j] = 255 * clamp((q * (1 - mix) + tone[j] * mix) * (1 - edge) * v) })
+    const lit = to * to * (3 - 2 * to), x = i % w / w - .5, y = (i / w | 0) / h - .5
+    const v = (1 - .28 * Math.min(1, Math.hypot(x * 1.25, y * 1.2)) ** 2.4) * (1 - line[i] * ink * clamp(.35 + l * 1.6))
+    // (a breath of grain, or the sky's slow changes of colour come out in bands)
+    seed = seed * 16807 % 2147483647
+    const grain = (seed / 2147483647 - .5) * .008
+    for (let j = 0; j < 3; j++) {
+      const q = (j ? j > 1 ? b : G : r) * (1 - mix) + (dark[j] + (light[j] - dark[j]) * lit) / 255 * mix
+      d[i * 4 + j] = 255 * clamp((1 - (1 - clamp(q)) * (1 - clamp(shine[j][i] * glow))) * v + grain) + .5
+    }
     d[i * 4 + 3] = 255
   }
   g.putImageData(img, 0, 0)
@@ -77,7 +110,7 @@ async function park(W, { kind, near: [X, Z], dir }, night) {
 const look = (...a) => { const r = Bun.spawnSync(['bun', join(ROOT, 'scripts/look.js'), ...a], { cwd: ROOT, stderr: 'inherit' }); if (r.exitCode) process.exit(1); return r.stdout.toString() }
 // a scene's picture taken; with a car, the world first set as asked, so that the car stands in it
 function shoot(n) {
-  const { look: how, car } = SCENES[n], to = ['--size', '1600x900', '--out', RAW, '--name', n]
+  const { look: how, car } = SCENES[n], to = ['--size', '2560x1440', '--out', RAW, '--name', n]
   if (!car) {
     look('eval', 'if (window.__entryCar) { window.__entryCar.removeFromParent(); window.__entryCar = null }')
     return look(...how, ...to)
@@ -98,7 +131,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || 
 for (const n of names) {
   const file = join(RAW, `${n}.png`)
   if (!existsSync(file)) { console.error(`entryart: no picture of ${n} yet (run without --paint)`); process.exitCode = 1; continue }
-  const out = Buffer.from(await page.evaluate(paint, { png: readFileSync(file).toString('base64'), w: 1600, h: 900, ...SCENES[n].paint }), 'base64')
+  const out = Buffer.from(await page.evaluate(paint, { png: readFileSync(file).toString('base64'), w: 1920, ...SCENES[n].paint }), 'base64')
   writeFileSync(join(OUT, `${n}.webp`), out)
   console.log(`${n}.webp  ${Math.round(out.length / 1024)} kB`)
 }
