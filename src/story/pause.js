@@ -2,6 +2,19 @@
 export function createPause(dialog, { pc, resume, escaping, settings, change, reload, reset }) {
   const $ = s => dialog.querySelector(s), buttons = [...dialog.querySelectorAll('nav button')]
   const map = $('#pauseMap'), volume = $('#volume')
+  // the volume as a row of bars, one for every 5 %, under a see-through slider
+  const BARS = 20, bars = Array.from({ length: BARS + 1 }, (_, i) => { const b = document.createElement('i'); b.style.setProperty('--i', i); return b })
+  $('#volumeBars').append(...bars)
+  function drawVolume(v) {
+    const at = v / 100 * BARS
+    // (louder is taller, and they swell where the hand is)
+    bars.forEach((b, i) => {
+      b.style.height = `${(18 + 40 * i / BARS + 42 * Math.exp(-(((i - at) / 1.4) ** 2))).toFixed(1)}%`
+      b.classList.toggle('on', v > 0 && i <= at)
+      b.classList.toggle('at', i === Math.round(at))
+    })
+    dialog.querySelector('.sound').dataset.level = v === 0 ? 'off' : v < 50 ? 'low' : 'high'
+  }
   let panel = null
   function confirm(on) {
     $('#resetStory').hidden = on
@@ -46,6 +59,7 @@ export function createPause(dialog, { pc, resume, escaping, settings, change, re
     const { quality, renderer, master, restart } = settings()
     for (const radio of dialog.querySelectorAll('input[type=radio]')) radio.checked = radio.value === (radio.name === 'quality' ? quality : renderer)
     volume.value = master
+    drawVolume(master)
     $('output').value = master + ' %'
     $('#restartNotice').hidden = !restart
   }

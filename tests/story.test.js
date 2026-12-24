@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { gridAt, pack, unpack } from '../src/story/pack.js'
 import { REGIONS, RECT, explored, regionAt } from '../src/story/regions.js'
 import { createMapCam, MAX } from '../src/story/mapcam.js'
-import { eraseStory, MAILS, MISSIONS, TIP_AT, freshStory, inbox, missionsOf, readMail, restoreStory, tickStory, unread } from '../src/story/state.js'
+import { eraseStory, MAILS, MISSIONS, TIP_AT, freshStory, inbox, missionsOf, openRegions, readMail, restoreStory, tickStory, unread } from '../src/story/state.js'
 import { LINES, STEPS, createNaste, freshNaste } from '../src/story/naste.js'
 import { FILM, FOX, HOLE as MAP_HOLE, SHOTS, SMOKERS, START, START_T, createOuting, filmAt, filmTod, foxAt, holeAt, turnTo } from '../src/story/drive.js'
 import { landView } from '../src/story/view.js'
@@ -61,9 +61,9 @@ describe('the mail', () => {
 
 describe('the map', () => {
   const { open } = freshStory()
-  test('Tjusterby and the west are open from the start, the rest is dim', () => {
-    for (const [x, z] of [[936.7, 505.7], [784, 1556], [855, 1500], [0, 0], [100, 2400], [1000, 100]]) expect(explored(open, x, z)).toBe(true)
-    for (const [x, z] of [[1560, 480], [1367, 100], [1400, 1700], [2800, 1500], [3000, 100]]) expect(explored(open, x, z)).toBe(false)
+  test('only Tjusterby is open from the start, the rest is dim', () => {
+    for (const [x, z] of [[936.7, 505.7], [469.9, 969], [874.8, 1010.9], [0, 0], [1000, 100]]) expect(explored(open, x, z)).toBe(true)
+    for (const [x, z] of [[646.9, 1465.6], [858, 1740], [784, 1556], [-126, 1471], [100, 2400], [1560, 480], [1367, 100], [1400, 1700], [2800, 1500], [3000, 100]]) expect(explored(open, x, z)).toBe(false)
   })
   test('the regions share the board between them', () => {
     const area = P => Math.abs(P.reduce((s, [x, z], i) => { const [u, v] = P[(i + 1) % P.length]; return s + x * v - u * z }, 0)) / 2
@@ -71,7 +71,17 @@ describe('the map', () => {
     expect(REGIONS.reduce((s, r) => s + area(r.poly), 0) / board).toBeCloseTo(1, 6)
     for (let x = RECT.x0 + 7; x < RECT.x1; x += 61) for (let z = RECT.z0 + 7; z < RECT.z1; z += 61) expect(regionAt(x, z)).not.toBeNull()
   })
-  test('missions lie where the player may go by the time they are there', () => { for (const m of Object.values(MISSIONS)) { const S = freshStory(); S.missions.naste.done = !!m.when; tickStory(S, .1); expect(explored(S.open, ...m.at)).toBe(true) } })
+  test('Sköldvik stays dim until the first mission is done, its pin there all the same', () => {
+    const S = freshStory(), at = MISSIONS.naste.at; tickStory(S, TIP_AT)
+    expect(missionsOf(S).map(m => m.id)).toEqual(['naste']); expect(explored(S.open, ...at)).toBe(false)
+    S.missions.naste.begun = true; openRegions(S); expect(S.open).toEqual(['vast'])
+    S.missions.naste.done = true; openRegions(S); openRegions(S); expect(S.open).toEqual(['vast', 'skoldvik', 'borga'])
+    for (const m of Object.values(MISSIONS)) expect(explored(S.open, ...m.at)).toBe(true)
+  })
+  test('a story kept from before Sköldvik was a region of its own has it open if the mission was done', () => {
+    const S = freshStory(); S.open = ['vast', 'borga']; S.missions.naste.done = true
+    expect(restoreStory(JSON.parse(JSON.stringify(S))).open).toEqual(['vast', 'borga', 'skoldvik'])
+  })
   test('a zoom keeps what is under the pointer there, all the way', () => {
     const c = createMapCam(RECT, { w: 1200, h: 800 }); c.look(900, 900, 1, true)
     const p = c.toMap(300, 200); c.zoom(3, 300, 200)

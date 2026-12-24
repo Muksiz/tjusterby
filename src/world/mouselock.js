@@ -15,18 +15,29 @@ export function createMouseLock(el, {
   onChange = () => {},
 } = {}) {
   // (ours: the lock is being let go by us, not by the player; freedAt: when the player last freed it)
-  let wanted = false, ours = false, freedAt = -Infinity
+  // (escDown: Esc is held; owed: the lock to be asked for once it is up)
+  let wanted = false, ours = false, freedAt = -Infinity, escDown = false, owed = false
   const locked = () => !!doc && doc.pointerLockElement === el
   const tell = () => onChange({ wanted, locked: locked() })
   function grab() {
+    owed = false
     if (!wanted || locked() || !el.requestPointerLock || !fine()) return
+    // (taken while the Esc that closed a menu is still down, the same press would free it again as it repeats or, in
+    // Firefox, as it comes up)
+    if (escDown) { owed = true; return }
     try {
       const p = el.requestPointerLock()
       p?.catch?.(err => log?.(err))
     } catch (err) { log?.(err) }
   }
-  el.addEventListener('pointerdown', e => { if (wanted && e.pointerType === 'mouse' && !locked()) grab() })
+  doc?.addEventListener('keydown', e => { escDown = e.key === 'Escape' }, true)
+  doc?.addEventListener('keyup', e => { if (e.key !== 'Escape') return; escDown = false; if (owed) grab() }, true)
+  // (the key let go in another window or frame: a click takes the mouse then)
+  doc?.defaultView?.addEventListener('blur', () => { escDown = owed = false })
+  el.addEventListener('pointerdown', e => { escDown = false; if (wanted && e.pointerType === 'mouse' && !locked()) grab() })
   doc?.addEventListener('pointerlockchange', () => {
+    // (granted too late: no view wants it any more)
+    if (locked() && !wanted) { ours = true; doc.exitPointerLock?.(); return }
     if (!locked() && !ours) freedAt = now()
     ours = false
     tell()

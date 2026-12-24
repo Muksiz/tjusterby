@@ -22,7 +22,8 @@ function rig({ refuse = false, fine = true } = {}) {
   const press = (pointerType = 'mouse') => { const e = new Event('pointerdown'); e.pointerType = pointerType; el.dispatchEvent(e) }
   // (the player's Esc: the browser lets the lock go itself)
   const esc = () => change(null)
-  return { lock, el, doc, asked, logged, changes, press, esc, at: v => { t = v } }
+  const key = (type, k = 'Escape') => { const e = new Event(type); e.key = k; doc.dispatchEvent(e) }
+  return { lock, el, doc, asked, logged, changes, press, esc, key, at: v => { t = v } }
 }
 
 describe('the mouse captured in first person (mouselock.js)', () => {
@@ -94,6 +95,38 @@ describe('the mouse captured in first person (mouselock.js)', () => {
     r.at(1000)
     r.lock.want(true)
     r.lock.want(false)
+    expect(r.lock.escaping).toBe(false)
+  })
+
+  test('wanted while Esc is down (it closed a menu): asked for only once the key is up', () => {
+    const r = rig()
+    r.key('keydown')
+    r.lock.want(true)
+    r.key('keydown')
+    expect(r.asked).toHaveLength(0)
+    expect(r.lock.wanted).toBe(true)
+    r.key('keyup')
+    expect(r.asked).toHaveLength(1)
+    expect(r.lock.locked).toBe(true)
+  })
+
+  test('Esc held and the wish gone again: nothing asked for; a click does not wait for the key', () => {
+    const r = rig()
+    r.key('keydown')
+    r.lock.want(true); r.lock.want(false)
+    r.key('keyup')
+    expect(r.asked).toHaveLength(0)
+    r.key('keydown')
+    r.lock.want(true)
+    r.press()
+    expect(r.lock.locked).toBe(true)
+  })
+
+  test('granted after the view stopped wanting it: let go at once, not taken for an Esc', () => {
+    const r = rig()
+    r.doc.pointerLockElement = r.el
+    r.doc.dispatchEvent(new Event('pointerlockchange'))
+    expect(r.lock.locked).toBe(false)
     expect(r.lock.escaping).toBe(false)
   })
 

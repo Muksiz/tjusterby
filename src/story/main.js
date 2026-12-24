@@ -29,7 +29,7 @@ import { PLACES } from './places.js'
 import { createSwimHud } from './swimhud.js'
 import { GAMES } from './swimgames.js'
 import { createPause } from './pause.js'
-import { SAVE, eraseStory, restoreStory, tickStory } from './state.js'
+import { SAVE, eraseStory, openRegions, restoreStory, tickStory } from './state.js'
 
 const $ = s => document.querySelector(s), params = new URLSearchParams(location.search), DEV = params.has('dev'), HELD = DEV && params.has('nobudget')
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -110,7 +110,7 @@ const switcher = createPlaceSwitch(PLACES, {
     if (id === 'simmaren') return make({ ...common, skyMaps: skyMaps(), mission: await buildSwim(), onExit: leaveSwim })
     S.tod = NIGHT_T
     naste = createNaste(S.missions.naste, {
-      onStep(step) { goal(); save(); if (LINES[step]) line(LINES[step], 6) },
+      onStep(step) { openRegions(S); goal(); save(); if (LINES[step]) line(LINES[step], 6) },
       onPhoto(what) { goal(); save(); if (LINES[what]) line(LINES[what], 6) },
     })
     naste.begin(); save()

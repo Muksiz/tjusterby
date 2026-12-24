@@ -122,7 +122,7 @@ body:has(#ask:not([hidden])) #prompt{display:none}
 .shots img{width:100%;aspect-ratio:3/2;object-fit:cover;display:block;border:5px solid #fff;box-shadow:0 1px 4px rgb(0 0 0 / .3)}
 .shots span{font-size:14px;color:var(--mute)}
 .mapbox,.mapbox canvas{position:absolute;inset:0;width:100%;height:100%}
-.mapbox{background:#1b5265;overflow:hidden}
+.mapbox{background:#000;overflow:hidden}
 .mapbox canvas{cursor:grab;touch-action:none}
 .mapbox canvas.held{cursor:grabbing}
 .mapbox canvas:focus-visible{outline-offset:-4px}
@@ -192,10 +192,8 @@ body:has(#pause[open])>.hud{visibility:hidden}
 #pause nav button{display:flex;align-items:center;gap:15px;text-align:left;min-height:54px;padding:12px 17px;border-radius:2px;color:var(--cream);font-size:clamp(17px,1.55vw,21px)}
 #pause nav svg,#options svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 #pause nav svg{color:var(--accent)}
-#pause nav button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 32%,#171411);font-weight:500}
+#pause nav button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 32%,#171411)}
 #pause nav button:focus-visible:hover{outline:none}
-#pause small{margin-top:auto;color:var(--sand);padding-left:17px}
-#pause kbd{border-radius:2px;background:#ebdbb214;border:1px solid #ebdbb233;color:inherit;margin-right:6px;font-weight:500}
 #pause>section{min-width:0;min-height:0;padding:var(--pad);overflow:auto}
 #pause #pauseMap{padding:0;display:grid;color:var(--ink)}
 #pauseMap .mapkeys,#pauseMap .legend{display:none}
@@ -216,7 +214,18 @@ body:has(#pause[open])>.hud{visibility:hidden}
 #options .sound,#options .reset{padding-top:10px}
 .volume{display:grid;grid-template-columns:37% 1fr 66px;align-items:center}
 .volume output{text-align:right;font-size:15px;color:var(--sand);font-variant-numeric:tabular-nums}
-#volume{width:100%;margin:0;accent-color:#f4a47d;cursor:pointer}
+/* (the bars show the level; the slider itself lies over them, unseen, its thumb as wide as a bar) */
+.slide{position:relative;display:block;height:48px;border-radius:4px}
+#volumeBars{position:absolute;inset:0;display:flex;justify-content:space-between;align-items:center}
+#volumeBars i{width:6px;border-radius:3px;background:#ebdbb226}
+#volumeBars .on{background:color-mix(in oklab,#fb6a4a calc(var(--i)*5%),#fabd2f)}
+#volumeBars .at{background:var(--cream)}
+.slide:hover .at{box-shadow:0 0 0 3px #f9f5e626}
+.slide:has(:focus-visible){outline:2px solid var(--cream);outline-offset:5px}
+#volume{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;appearance:none;-webkit-appearance:none}
+#volume::-webkit-slider-thumb{-webkit-appearance:none;width:6px;height:48px}
+#volume::-moz-range-thumb{width:6px;height:48px;border:0}
+.sound:not([data-level=off]) .mute,.sound[data-level=off] :is(.near,.far),.sound[data-level=low] .far{opacity:0}
 #restartNotice{margin-top:14px;font-size:14px;color:var(--sand)}
 #reloadStory{color:var(--sage);font-weight:500;background:#8ec07c22;padding:5px 10px;border-radius:2px}
 .reset button{padding:9px 14px;background:#ebdbb215;border-radius:2px;font-size:15px}
@@ -226,7 +235,6 @@ body:has(#pause[open])>.hud{visibility:hidden}
 #resetStory:hover{background:var(--red);color:#171411;box-shadow:none}
 .reset button:hover{box-shadow:inset 0 0 0 50px #ebdbb216}
 #eraseStory{margin-left:8px;color:#ffa595;background:#fb49341a}
-#confirmReset p{margin-bottom:12px}
 #settingsError:empty{display:none}
 @container (max-width:380px){
   #options fieldset{grid-template-columns:1fr;gap:6px}
@@ -236,17 +244,22 @@ body:has(#pause[open])>.hud{visibility:hidden}
   #pause[open]{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);height:94dvh;border-radius:6px}
   #pause>aside{padding:10px;gap:10px}
   #pause h1{font-size:24px;padding-left:6px}
-  #pause small{display:none}
   #pause nav{display:flex;gap:2px}
   #pause nav button{flex:1;font-size:clamp(11px,3vw,15px);gap:4px;flex-direction:column;justify-content:center;min-height:44px;padding:7px 3px}
 }
 @media(prefers-reduced-motion:no-preference){
   #pause[open]{animation:pauseIn .28s cubic-bezier(.2,.8,.2,1)}
   #pause[open]::backdrop{animation:dimIn .24s ease}
-  #pause>section{animation:panelIn .24s ease-out}
+  /* the panels only fade in, the settings one group just after the other; the volume comes bar by bar */
+  #pauseMap .mapbox,#journal{animation:dimIn .22s ease-out}
+  #options>div{animation:dimIn .26s ease-out backwards}
+  #options>.sound{animation-delay:.05s}
+  #options>.reset{animation-delay:.1s}
+  #volumeBars i{transition:height .24s cubic-bezier(.3,1.7,.5,1),background .16s;animation:barIn .4s calc(.16s + var(--i)*14ms) cubic-bezier(.3,1.7,.5,1) backwards}
+  #options .sound path{transition:opacity .18s}
   #pause nav button,#options span,.reset button{transition:background .18s,box-shadow .18s,color .18s,transform .18s}
   #pause nav button:active,.reset button:active{transform:scale(.97)}
   @keyframes pauseIn{from{opacity:0;transform:translateY(14px) scale(.975)}}
-  @keyframes panelIn{from{opacity:0;transform:translateX(12px)}}
+  @keyframes barIn{from{transform:scaleY(0)}}
   @keyframes dimIn{from{opacity:0}}
 }
