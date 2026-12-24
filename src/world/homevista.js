@@ -4,7 +4,8 @@
 // map: index.js's surroundings, or the story's (story/view.js homeView), whose far is the rest of the board, coarser.
 import { rng } from './geo.js'
 import { HOME_LAYOUT } from './homeplan.js'
-import { HOME_SCALE as PER, VIEW_RADIUS, homeTerrain } from './homeview.js'
+import { VIEW_RADIUS, homeTerrain } from './homeview.js'
+import { HOME_SCALE as PER } from './homelayout.js'
 import { KINDS } from './paint.js'
 import { PLAYER_HOME, homeLocalToWorld, homeWorldToLocal } from './playerhome.js'
 import { CHUNK } from './treechunks.js'

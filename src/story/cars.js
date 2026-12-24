@@ -18,11 +18,11 @@ export function recall(S, kind) { const away = !carHome(S, kind); S.cars[kind] =
 // the player is home: the BMW with them, so that there is always a car. The Supra stays where it was left
 export const comeHome = S => { recall(S, 'm5') }
 
-// on the gravel at home, noses towards the road: the two side by
-// side before the garage, clear of its walls and of the fence
-const { garage, drive } = PLAYER_HOME, h = carHeading(playerHomeExitPose().yaw)
-const slot = (u, v = drive.v0 + 3.4) => { const [x, z] = homeLocalToWorld(u, v); return { x, z, h, board: 'main' } }
-export const HOME_SLOTS = { m5: slot(garage.u - .7), supra: slot(garage.u + 1.35) }
+// on the gravel at home, noses towards the road: the BMW where it stands in the
+// garden's plan, the Supra beside it
+const { garage, drive, m5 } = PLAYER_HOME, h = carHeading(playerHomeExitPose().yaw)
+const slot = (u, v) => { const [x, z] = homeLocalToWorld(u, v); return { x, z, h, board: 'main' } }
+export const HOME_SLOTS = { m5: slot(m5.u, m5.v), supra: slot(garage.u + 1.35, m5.v) }
 // and one just driven off: a little way down the dirt road, so that the camera behind it is out of the garage
 export const DRIVEN_OFF = slot(garage.u + 1.65, drive.v0 + 7.6)
 
