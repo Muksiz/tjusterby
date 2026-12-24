@@ -10,12 +10,12 @@ export function carKeys(kind = CAR) {
     title: supra ? 'Så kör du Supran' : 'Så kör du M5:an',
     groups: [
       ['Körning', [
-        [['W'], 'Gasa'],
-        [['S'], 'Bromsa och backa'],
-        [['A', 'D'], 'Styr'],
-        [['Skift'], 'Handbroms'],
+        [['W', '↑'], 'Gasa'],
+        [['S', '↓'], 'Bromsa och backa'],
+        [['A', 'D', '←', '→'], 'Styr'],
+        [['Shift'], 'Handbroms'],
         [['V'], `Antisladd (${supra ? 'VSC' : 'DSC'}) av och på`],
-        [['Skift', 'W'], 'Snabbstart: håll båda när bilen står still och släpp sedan Skift'],
+        [['Shift', 'W'], 'Snabbstart: håll båda när bilen står still och släpp sedan Shift'],
       ]],
       ['Växellåda', [
         [['R'], 'Automat eller manuell'],
@@ -23,8 +23,7 @@ export function carKeys(kind = CAR) {
         [['Q', 'E'], 'Manuell: växla ner och upp'],
       ]],
       ['Övrigt', [
-        [['C'], 'Se bilen inifrån eller utifrån'],
-        [['Mus'], 'Se dig omkring'],
+        [['C'], 'Byt kameraposition'],
         [['F'], 'Kliv ur'],
         [['Esc'], 'Paus'],
       ]],

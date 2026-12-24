@@ -15,6 +15,7 @@ describe('the car\'s keys', () => {
     expect(gears.length).toBeGreaterThan(0)
     for (const l of gears) expect(told.has(l), l).toBe(true)
     for (const l of letters) if (['fwd', 'back', 'left', 'right'].includes(KEY_ACTIONS[`Key${l}`])) expect(told.has(l), l).toBe(true)
+    for (const [code, arrow] of [['ArrowUp', '↑'], ['ArrowDown', '↓'], ['ArrowLeft', '←'], ['ArrowRight', '→']]) if (KEY_ACTIONS[code]) expect(told.has(arrow), arrow).toBe(true)
     // (the view and the way out: world/index.js)
     expect(told.has('C') && told.has('F')).toBe(true)
   })
