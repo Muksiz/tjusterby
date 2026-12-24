@@ -476,7 +476,7 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
     }
     arch.glowMat.emissiveIntensity = .15 + lamps * 1.45
     arch.update(clock, climate, reduce)
-    interior.update(reduce ? 0 : clock, dt, lamps, climate, conditions.tod)
+    interior.update(reduce ? 0 : clock, dt, lamps, climate, conditions.tod, reduce ? 0 : dog.lap)
     backyard.update(clock, climate, camera.position)
     // What shines shows the room and the garden as they are now: taken on arrival, and again when the lamps have come on or gone out
     if (pmrem && (!pictured || Math.abs(lamps - picturedLamps) > .45)) {

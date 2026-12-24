@@ -1,8 +1,8 @@
 // The jacuzzi at the far end of the player's garden: a cedar-clad tub sunk to its rim in a deck, a slatted screen and a
-// pergola over it, loungers beside it. In summer it bubbles and steams, lit from below at dusk; the rest of the year a
+// pergola over it, loungers beside it. In summer it bubbles, lit from below at dusk; the rest of the year a
 // padded plastic cover is strapped over it (homeplan.js spaOpen).
 import * as THREE from 'three/webgpu'
-import { Fn, mix, positionWorld, renderGroup, sin, smoothstep, uniform, uv, vec3, vec4 } from 'three/tsl'
+import { Fn, mix, positionWorld, renderGroup, sin, smoothstep, uniform, vec3, vec4 } from 'three/tsl'
 import { bevel, drum, piece, pillow, pipe, pot, ring, rod, slab, soft, turned, join } from './pieces.js'
 import { HOME_LAYOUT, spaOpen } from '../../world/home/homeplan.js'
 import { rng } from '../../world/geo.js'
@@ -76,10 +76,10 @@ export function buildSpa(add, glow, leaves) {
   }
 }
 
-// What changes with the season: { group, update(clock, climate) }. Water, its steam, and the cover
+// What changes with the season: { group, update(clock, climate) }. Water and the cover
 export function buildSpaWater(S, reduce) {
   const { x, z, half: H, rim, water } = HOME_LAYOUT.spa.tub, group = new THREE.Group(), I = H - .24
-  const time = uniform(0).setGroup(renderGroup), lit = uniform(0).setGroup(renderGroup), day = uniform(1).setGroup(renderGroup)
+  const time = uniform(0).setGroup(renderGroup), lit = uniform(0).setGroup(renderGroup)
   const mat = S.light(S.plain({ roughness: .08, transparent: true, side: THREE.DoubleSide }), true)
   // foam boiling up where the jets are, thinning out towards the middle
   const p = positionWorld.xz.sub(vec3(x, 0, z).xz)
@@ -93,14 +93,6 @@ export function buildSpaWater(S, reduce) {
   mat.emissiveNode = vec3(.05, .55, .72).mul(lit).mul(f.mul(.5).add(.5))
   const surface = new THREE.Mesh(new THREE.PlaneGeometry(I * 2 - .04, I * 2 - .04, 1, 1).rotateX(-HALF).translate(x, water, z), mat)
   surface.name = 'spa-water'
-  // a dozen soft wisps, moved by hand
-  const wisps = reduce ? [] : Array.from({ length: 9 }, () => {
-    const m = new THREE.SpriteNodeMaterial({ color: 0xf4f8fc, transparent: true, depthWrite: false }), fade = uniform(0)
-    m.opacityNode = smoothstep(1, 0, uv().sub(.5).length().mul(2)).pow(1.6).mul(fade).mul(day)
-    const s = new THREE.Sprite(m)
-    group.add(s)
-    return { s, fade }
-  })
   // the cover: two padded halves folded at the seam, straps with buckles, a skirt over the rim, a puddle on top
   const parts = [], C = 0x4a5257, W = H * 2 + .1
   for (const s of [-1, 1]) {
@@ -122,17 +114,9 @@ export function buildSpaWater(S, reduce) {
   function update(clock, climate) {
     const open = spaOpen(climate)
     surface.visible = open; cover.visible = !open; snow.visible = climate.winter > .5
-    for (const w of wisps) w.s.visible = open
     if (!open) return
     if (!reduce) time.value = clock
     lit.value = climate.lamps ** 2 * .9
-    day.value = 1 - climate.night * .55
-    for (let i = 0; i < wisps.length; i++) {
-      const { s, fade } = wisps[i], u = (clock * .14 + i / wisps.length) % 1, a = i * 2.4
-      s.position.set(x + Math.cos(a) * .62 + Math.sin(clock * .3 + i) * .12 + u * .3, water + .08 + u * 1.15, z + Math.sin(a) * .62)
-      s.scale.setScalar(.5 + u * .95)
-      fade.value = Math.sin(u * Math.PI) * .13
-    }
   }
   return { group, update }
 }

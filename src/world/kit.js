@@ -58,13 +58,13 @@ export const cyl = (rt, rb, h, seg = 12) => new THREE.CylinderGeometry(rt, rb, h
 export const cone = (r, h, seg = 10) => new THREE.ConeGeometry(r, h, seg).translate(0, h / 2, 0)
 export const ball = (r, d = 1) => new THREE.IcosahedronGeometry(r, d)
 // gable roof prism: ridge along x, width w (x), depth d (z), height h, base at y = 0
-export function gable(w, d, h, over = 0) {
+export function gable(w, d, h, over = 0, floor = true) {
   const W = w / 2 + over, D = d / 2 + over
   const v = [
     -W, 0, -D, W, h, 0, W, 0, -D, -W, 0, -D, -W, h, 0, W, h, 0,
     -W, 0, D, W, 0, D, W, h, 0, -W, 0, D, W, h, 0, -W, h, 0,
     -W, 0, -D, -W, 0, D, -W, h, 0, W, 0, -D, W, h, 0, W, 0, D,
-    -W, 0, -D, W, 0, -D, W, 0, D, -W, 0, -D, W, 0, D, -W, 0, D,
+    ...(floor ? [-W, 0, -D, W, 0, -D, W, 0, D, -W, 0, -D, W, 0, D, -W, 0, D] : []),
   ]
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3))
