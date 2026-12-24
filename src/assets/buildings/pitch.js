@@ -1,6 +1,6 @@
 // The football pitch, with its players.
 import { PITCH } from '../../world/land.js'
-import { features, hand } from '../people/features.js'
+import { features, hand, wearsGlasses } from '../people/features.js'
 import * as THREE from 'three/webgpu'
 import { standardMat } from '../../world/material.js'
 import { part, merge, box, mesh } from '../../world/kit.js'
@@ -51,7 +51,7 @@ function pitch() {
       part(box(.32, .3, .42), 0x222222, { y: .56 }),
       part(box(.3, .62, .46), shirt, { y: .84 }),
       ...[-.3, .3].map(z => part(box(.13, .56, .13), shirt, { y: .9, z })),
-      ...features(sk, 1.66, .2, Math.PI / 2),
+      ...features(sk, 1.66, .2, Math.PI / 2, false, wearsGlasses(k)),
       ...[-1, 1].flatMap(side => hand(sk, 0, .89, side * .3, .075, side)),
       part(new THREE.SphereGeometry(.2, 10, 8), sk, { y: 1.66 }),
       part(new THREE.SphereGeometry(.21, 10, 6, 0, 6.3, 0, 1.3), k % 3 ? 0x4a3322 : 0xd9c48a, { y: 1.69 }),

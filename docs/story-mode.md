@@ -149,7 +149,7 @@ Everything about today, Eagle S and *Näste* is invented. The game calls the com
 |---|---|
 | The mail | The editor writes about *Vuoden 1975 arsenikkiskandaali*. A whistleblower at Näste says it is to happen again, with Eagle S. Take pictures of her and of anything that proves it. There is a hole in the fence at the refinery's old part, where the gravel road ends. |
 | The drive | Out through the front door (or *Gå ut till bilen* in the mail), and by car to Sköldvik. The goal says how far it is, with an arrow. |
-| The hole by day | Three men stand smoking in it. They look at the player, say nothing and cannot be passed. |
+| The hole by day | Three men in Näste's workwear stand smoking in it. They look at the player, say nothing and cannot be passed. |
 | The film | The next time the player gets into the car, it goes to night (`drive.js` `SHOTS`, 48.5 s): up from the car, round the refinery and Eagle S, a fox curling up to sleep in the forest, round Tjusterby under turning stars, and down to the car. Space skips it. Who comes by night, or waits, gets no film. |
 | Inside | The hole leads to the refinery on foot, by the abandoned corner. A rack of bicycles stands just inside. |
 | The ship | P (or *Ta en bild*) takes a picture; holding Z or the right mouse button zooms in. Sheets of steel hide Eagle S from the ground, so nowhere on it gives a good one (`oilstory.js` `shipShot`), and the player is told why: hidden, too far off, or too low. |

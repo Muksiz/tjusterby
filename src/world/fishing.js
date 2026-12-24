@@ -3,7 +3,7 @@
 // auger (it turns), and a kicksled. update(t, k, night, still) swaps the two with the ice (k: winter.js's, as the boats are hidden),
 // and bobs the boats and jigs the rods (not with still).
 import { rowboat } from '../assets/nature/rowboat.js'
-import { features, hand } from '../assets/people/features.js'
+import { features, hand, wearsGlasses } from '../assets/people/features.js'
 import * as THREE from 'three/webgpu'
 import { standardMat } from './material.js'
 import { rng } from './geo.js'
@@ -30,8 +30,8 @@ function beanie(y, color) {
 }
 
 // a seated angler facing +x, in coat colour c, a beanie in winter or a cap in summer, sitting at height y (on a box or
-// a thwart), and the rod (a group of its own so it can jig) held out over the water ahead
-function angler(c, winter, y) {
+// a thwart), with glasses or without, and the rod (a group of its own so it can jig) held out over the water ahead
+function angler(c, winter, y, glasses = false) {
   const g = new THREE.Group(), s = FISH_PERSON_SCALE
   const body = new THREE.Group()
   body.position.y = y
@@ -44,7 +44,7 @@ function angler(c, winter, y) {
     ]) : part(box(.35, .9, .7), 0x2b3a55, { x: .75, y: -.9 }), // shins
     part(cyl(.5, .55, 1.3, 8), c, { y: .2 }),
     part(new THREE.SphereGeometry(.42, 10, 8), SKIN, { y: 1.85 }),
-    ...features(SKIN, 1.85, .42, Math.PI / 2),
+    ...features(SKIN, 1.85, .42, Math.PI / 2, false, glasses),
     ...[-1, 1].flatMap(side => [
       part(cyl(.115, .14, .72, 6), c, { y: 1.21, z: side * .4, rz: -1.88, ry: side * .45 }),
       ...hand(winter ? 0x342f2c : SKIN, .62, .99, side * .088, .129, side),
@@ -165,7 +165,7 @@ export function buildFishing(L, scene) {
     g.add(rowboat(i))
     g.userData.kind = 'roddbåt'
     for (let k = 0; k < b.anglers; k++) {
-      const a = angler(COATS[(i * 2 + k) % COATS.length], false, .55)
+      const a = angler(COATS[(i * 2 + k) % COATS.length], false, .55, wearsGlasses(i * 2 + k))
       a.position.set(k ? .6 : -1.4, 0, 0); a.rotation.y = k ? -Math.PI / 2 : Math.PI / 2 // (out over each side)
       g.add(a); rods.push(a.userData.rod)
     }
@@ -181,7 +181,7 @@ export function buildFishing(L, scene) {
   // winter: the holes and their fishers on boxes, and the sled
   P.holes.forEach((h, i) => {
     const o = hole(); o.position.set(h.x, 0, h.z); o.rotation.y = h.a; winter.add(o)
-    const a = face(angler(COATS[(i + 1) % COATS.length], true, .34), h.fisher.a)
+    const a = face(angler(COATS[(i + 1) % COATS.length], true, .34, wearsGlasses(i)), h.fisher.a)
     a.position.set(h.fisher.x, .05, h.fisher.z)
     a.add(mesh(merge([
       part(box(.4, .29, .36), i % 2 ? 0x2f6fb3 : 0xe4b45c, { x: -.03 }),
