@@ -135,7 +135,7 @@ if (!still && !process.exitCode) {
   if (existsSync(audio)) await run('ffmpeg', ['-y', '-loglevel', 'error', '-i', join(work, 'video.mp4'), ...audioInput(audio, Number(opt('from', 0)), frames, FPS), '-c:v', 'copy', '-c:a', 'aac', '-b:a', '320k', '-movflags', '+faststart', OUT])
   else await run('ffmpeg', ['-y', '-loglevel', 'error', '-i', join(work, 'video.mp4'), '-c', 'copy', OUT])
   console.log(`\n${frames} frames in ${((Date.now() - t0) / 1000).toFixed(0)} s -> ${OUT}`)
-  if (SHIP) { await run('ffmpeg', ['-y', '-loglevel', 'error', '-i', OUT, ...SHIP_AS, resolve(SHIP)]); console.log('the game\'s copy ->', resolve(SHIP)) }
+  if (SHIP) { mkdirSync(dirname(resolve(SHIP)), { recursive: true }); await run('ffmpeg', ['-y', '-loglevel', 'error', '-i', OUT, ...SHIP_AS, resolve(SHIP)]); console.log('the game\'s copy ->', resolve(SHIP)) }
 } else if (!process.exitCode) console.log(review ? 'sheets ->' : 'stills ->', OUT)
 rmSync(work, { recursive: true, force: true })
 process.exit(process.exitCode ?? 0)
