@@ -15,7 +15,7 @@ import { RES_STEPS, createBudget } from '../world/budget.js'
 import { createPlaceSwitch } from '../world/fpplaces.js'
 import { PAINTINGS, PRINTS, homeArt, togglePrint } from '../world/homeart.js'
 import { createKeys, keyTyping } from '../world/keys.js'
-import { createWorldRenderer } from '../world/material.js'
+import { createWorldRenderer, forgetDrawn } from '../world/material.js'
 import { createMouseLock } from '../world/mouselock.js'
 import { walkMatrices } from '../world/scenewalk.js'
 import { autumn, spring } from '../world/seasons.js'
@@ -119,6 +119,8 @@ const switcher = createPlaceSwitch(PLACES, {
   mapOff() {},
   async build(id) {
     clearHud()
+    // (the place left is gone: nothing here holds on to it either. Only the world the player is in is kept loaded)
+    naste = nasteWorld = swim = null; forgetDrawn(renderer)
     // (at home it is the game's own hour again, whatever a level made of it)
     if (id === 'home') S.tod = null
     const make = await PLACES[id].load(), common = { el, keys, lock, renderer, quality, reduce, winter: false, progress: t => text($('#veilt'), t), onState: hud, onSound: (...a) => sfx(...a) }

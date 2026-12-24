@@ -11,7 +11,7 @@ import { Bag, PANE } from './houses.js'
 // air: createDaylight's; ways: [{ line: [[x, z]], w }]; still: [[x, y, z, a]] parked ones; N: how many drive; yAt(x, z, was): the
 // road's height, was: what it was a moment ago
 export function buildTraffic(air, ways, still, N, yAt) {
-  const r = rng(745), roads = ways.map(s => { let l = 0; return { ...s, d: s.line.map((p, i) => i ? l += Math.hypot(p[0] - s.line[i - 1][0], p[1] - s.line[i - 1][1]) : 0), get l() { return this.d.at(-1) } } }).filter(s => s.l > 60)
+  const r = rng(745), roads = ways.map(s => { let l = 0; const d = s.line.map((p, i) => i ? l += Math.hypot(p[0] - s.line[i - 1][0], p[1] - s.line[i - 1][1]) : 0); return { ...s, d, l } }).filter(s => s.l > 60)
   if (!roads.length) N = 0
   if (!N && !still.length) return null
   const total = roads.reduce((a, s) => a + s.l, 0), cars = []

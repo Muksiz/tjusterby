@@ -134,6 +134,8 @@ test('Nothing on Borgå torg overlaps or leaves the lot in any season, and the c
 test('Borgå torg shows one season at a time, builds each the first time it is needed, and lights up only in winter', () => {
   const m = marketSquare(MARKET.w, MARKET.d, () => 0, { season: 'summer' })
   expect(m.season).toBe('summer')
+  // (a plain value: with a getter V8 kept the whole world the square first stood in after it was left)
+  expect(Object.getOwnPropertyDescriptor(m, 'season').get).toBeUndefined()
   expect(m.layer('winter')).toBe(null)
   expect(m.layer('summer').bulbs).toBe(0)
   m.setSeason('winter')
