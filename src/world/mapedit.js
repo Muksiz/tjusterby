@@ -23,7 +23,7 @@
 //            its ramps' lanes with it;
 //          { op: 'remove', at }: the road through `at` taken away as the player's bulldozer does it (roadgraph.js bulldoze),
 //            and gone from the vehicles' network too: done by lateRoads;
-//          { op: 'build', type, at, to, via?, on?, under? (beneath a bridge it crosses, not over it) }: a new road of a type (roadgraph.js TYPES) from `at` through the points via to
+//          { op: 'build', type, at, to, via?, on?, under? (beneath a bridge it crosses, not over it), over? (over every road it crosses, no junctions) }: a new road of a type (roadgraph.js TYPES) from `at` through the points via to
 //            `to`, joined to the roads it starts, ends or crosses at as the player's road tool does it (buildRoad), and with handles
 //            put on it at via (pts: true): by lateRoads too, and so is every other edit made with the mouse (late: true), on the network as it was drawn;
 //          { op: 'type', at, type, all? }: the road through `at` made another type (roadgraph.js TYPES), as far as the
@@ -281,7 +281,7 @@ function liftMotorway(N, { seg, s }, e) {
 // joined to it though it lies a little off by now: roads are eased, and edited, between the drawing and the next load
 const JOINS = [undefined, 1.5, 3, 5, 7]
 function buildJoined(N, e, env) {
-  const env1 = { ...env, free: true, under: !!e.under }, met = [e.at, e.to].map((p, i) => e.type === 'ramp' ? !motorwayAt(N, p, TYPES.motorvag.w / 2 + 3) : !!e.on?.[i])
+  const env1 = { ...env, free: true, under: !!e.under, over: !!e.over }, met = [e.at, e.to].map((p, i) => e.type === 'ramp' ? !motorwayAt(N, p, TYPES.motorvag.w / 2 + 3) : !!e.on?.[i])
   const open = s => !s.node && !s.seg
   for (const r of JOINS) {
     const [a, b] = [e.at, e.to].map((p, i) => snapAt(N, p, met[i] ? r : undefined))

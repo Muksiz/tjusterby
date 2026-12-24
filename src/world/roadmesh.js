@@ -456,11 +456,13 @@ export function bridges(L, S, half, group, own = null, parapet = 1.1, mouth = ()
         // parapets start a sample early, or the bit between two samples stood open)
         const past = run.map(p => own != null && onward(...at(p), p.y)), open = run.map((p, k) => (!isE18 && own != null && mouth(side, p.s)) || (past[k] && !(mine && (past[k - 1] === false || past[k + 1] === false))))
         for (const [k, jj] of runsOf(0, run.length, k => !open[k])) {
-          if (jj - k < 2 || run[jj - 1].s - run[k].s < WALL_MIN) continue
+          // (nor a short one alone, sloping down at both ends: a low dip beside a ramp)
+          const down = [k === 0 && over[a] < 1.4, jj === run.length && over[b - 1] < 1.4]
+          if (jj - k < 2 || run[jj - 1].s - run[k].s < (own != null && down[0] && down[1] ? WALL_MIN * 3 : WALL_MIN)) continue
           const W = run.slice(k, jj), low = Math.min(o - .2, o + .2)
           walls.push([side, W[0].s, W[W.length - 1].s])
           // (coming down where the bridge does, not at a mouth nor where the road goes on in its next piece)
-          const wall = new THREE.Mesh(own == null ? extrude(W, [[o + .2, parapet], [o + .2, -1.32], [o - .2, -1.32], [o - .2, parapet], [o + .2, parapet]]) : bar(W, low, low + .4, parapet, -1.32, [k === 0 && over[a] < 1.4, jj === run.length && over[b - 1] < 1.4]), M.bridge)
+          const wall = new THREE.Mesh(own == null ? extrude(W, [[o + .2, parapet], [o + .2, -1.32], [o - .2, -1.32], [o - .2, parapet], [o + .2, parapet]]) : bar(W, low, low + .4, parapet, -1.32, down), M.bridge)
           wall.castShadow = wall.receiveShadow = true
           group.add(wall)
         }
