@@ -301,15 +301,49 @@ describe('detailed house interior & backyard simulation (homeplan.js)', () => {
     expect(Math.abs(sw.angle)).toBeLessThan(0.12)
   })
 
-  test('indoor hammock sways smoothly under the skylights', () => {
-    const hm = createHammockState()
-    hm.seated = true
-    let maxA = 0
-    for (let i = 0; i < 40; i++) {
-      const pose = stepHammock(hm, { s: 1 }, 0.05, i * 0.05)
-      maxA = Math.max(maxA, Math.abs(pose.angle))
+  describe('the hammock', () => {
+    // rocks for secs with press(hm, t) → the A/D held (-1, 0, 1); the angles it went through
+    const rock = (press, { secs = 30, dt = 1 / 60, yaw = null, hm = Object.assign(createHammockState(), { seated: true }) } = {}) => {
+      const angles = []
+      for (let t = 0; t < secs; t += dt) { stepHammock(hm, { s: press(hm, t) }, dt, t, yaw); angles.push(hm.angle) }
+      return { hm, angles, max: Math.max(...angles), min: Math.min(...angles) }
     }
-    expect(maxA).toBeGreaterThan(0.08)
+    const crossings = angles => angles.filter((a, i) => i && a * angles[i - 1] < 0).length
+
+    test('a held key rocks it, and cannot hold it out to the side', () => {
+      for (const s of [1, -1]) for (const dt of [1 / 144, 1 / 60, .05]) {
+        const { angles, max, min } = rock(() => s, { dt })
+        expect(s * (s > 0 ? max : min)).toBeGreaterThan(.12)
+        // back over the middle twice a swing, and as far as it hangs the mean is near it
+        expect(crossings(angles)).toBeGreaterThan(20)
+        expect(Math.abs(angles.reduce((a, b) => a + b) / angles.length)).toBeLessThan(.05)
+      }
+    })
+    test('no way of pressing tips it over or pins it', () => {
+      const ways = [hm => Math.sign(hm.vel) || 1, (_, t) => t % .1 < .05 ? 1 : 0, (_, t) => t % .1 < .05 ? 1 : -1, (_, t) => t % 2.3 < 1.15 ? 1 : -1]
+      for (const way of ways) for (const dt of [1 / 60, .05]) {
+        const { max, min, angles } = rock(way, { secs: 90, dt })
+        expect(Math.max(max, -min)).toBeLessThan(.5)
+        expect(Math.abs(angles.reduce((a, b) => a + b) / angles.length)).toBeLessThan(.06)
+      }
+    })
+    test('it comes to rest once the keys are let go, seated or not', () => {
+      for (const seated of [true, false]) {
+        const { hm } = rock(() => 1, { secs: 10 })
+        hm.seated = seated
+        rock(() => 0, { hm })
+        expect(Math.abs(hm.angle)).toBeLessThan(.03)
+      }
+    })
+    test('D goes to the right of whoever lies in it, whichever way they look', () => {
+      const { ry } = HOME_LAYOUT.hammock
+      for (const yaw of [ry + .8, ry + 2, ry - .8, ry - Math.PI / 2]) {
+        const hm = Object.assign(createHammockState(), { seated: true }), from = stepHammock(hm, {}, 0).eye
+        let to
+        for (let i = 0; i < 20; i++) to = stepHammock(hm, { s: 1 }, 1 / 60, 0, yaw).eye
+        expect((to.x - from.x) * Math.cos(yaw) - (to.z - from.z) * Math.sin(yaw)).toBeGreaterThan(0)
+      }
+    })
   })
 
   test('dog visits both stations, stays asleep all night and walks back out at dawn', () => {

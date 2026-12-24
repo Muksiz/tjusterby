@@ -2349,7 +2349,7 @@ export async function createWorld(container, hooks, opts = {}) {
     get guest() { return guest },
     leavePlace: (walk = true) => leavePlace(walk),
     placeInteract: () => fpPlaces.place?.interact() ?? false,
-    placeBack: () => { if (!fpPlaces.place?.standUp?.()) leavePlace(true) },
+    placeBack: () => { if (!fpPlaces.place?.resting && !fpPlaces.place?.standUp?.()) leavePlace(true) },
     placeState: () => fpPlaces.place?.state?.() ?? null,
     // the home's art (homeart.js): another choice hung at once, and its catalogue closed again
     setHomeArt: art => { opts.homeArt = art; fpPlaces.place?.setArt?.(art) },
