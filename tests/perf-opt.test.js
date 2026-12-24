@@ -2,7 +2,7 @@
 // waterSheet greedy 2D quad merging, road baking & InstancedMesh merging + quality toggle,
 // gravel road mesh & shadow reduction, winter shader summer guard & live snow drawRange,
 // particle idle upload skipping & quality rate scaling, tanker shadow proxies & AABB raycasting.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { describe, test, expect, afterAll } from 'bun:test'
 import { readFileSync, existsSync } from 'node:fs'
 import { inflateSync } from 'node:zlib'
@@ -401,7 +401,7 @@ describe('tanker shadow proxies and fast AABB raycasting', () => {
 describe('no glass over the map', () => {
   // a backdrop-filter over the map's canvas held Firefox under 30 fps on Hög on any GPU (about 190 without)
   test('style.css has no backdrop-filter, and the ledger and the boxes over the map are solid', () => {
-    const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8').replace(/\/\*[^]*?\*\//g, '')
+    const css = readFileSync(new URL('../src/tycoon/style.css', import.meta.url), 'utf8').replace(/\/\*[^]*?\*\//g, '')
     expect(css).not.toMatch(/backdrop-filter/)
     expect(css).toMatch(/\.panel,\.sheet\{background:var\(--panel\)/)
     expect(css).toMatch(/\.roadbox\{[^}]*background:var\(--box\)/)

@@ -7,7 +7,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs'
 import { join } from 'path'
 import { chromium } from '@playwright/test'
-import { SCENES } from './entryscenes.js'
+import { SCENES } from './lib/entryscenes.js'
 
 const ROOT = join(import.meta.dir, '..'), RAW = join(ROOT, 'shots/entry'), OUT = join(ROOT, 'public/entry')
 

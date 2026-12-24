@@ -9,7 +9,7 @@ import { MAPS, fromOld } from '../src/world/scale.js'
 import { streets } from '../src/world/roadgraph.js'
 import { HAMMARS } from '../src/world/flood.js'
 import { SITES, DC_SPOTS, TJ, OLD_AT } from '../src/world/land.js'
-import { AIR, KREPPELBY } from '../src/data.js'
+import { AIR, KREPPELBY } from '../src/world/data.js'
 
 const ROOT = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')
 

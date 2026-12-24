@@ -1,6 +1,6 @@
 // Näste's works bicycle, in metres: +x ahead, the ground y = 0. A heavy old roadster in the company's green: mudguards, a
-// chain case, a wire basket in front, a toolbox behind. As plain arrays (world/oilkit.js); rides.js makes meshes of it.
-import { PAINT as C, createSite, paint } from '../../world/oilkit.js'
+// chain case, a wire basket in front, a toolbox behind. As plain arrays (world/oil/oilkit.js); rides.js makes meshes of it.
+import { PAINT as C, createSite, paint } from '../../world/oil/oilkit.js'
 
 export const BIKE = { front: .56, back: -.56, r: .345, crank: [-.03, .3], head: [.415, .7], tilt: .27, eye: [-.12, 1.62, 0], grip: [.27, 1.075, .285], lamp: [.6, .8] }
 const M = { green: paint(0x14733c, .88), lime: paint(0x8ecb3f, .8), chrome: paint(0xd8dddf, .95), steel: paint(0xa9b0b3, .75), rubber: paint(0x141617, .12), black: paint(0x17191b, .4), leather: paint(0x5a3620, .4), box: paint(0x2b2f32, .3), red: paint(0xc01810, .8), glass: paint(0xf0f4ef, .9), wood: paint(0x9a7448, .3), cream: paint(0xe8e2cc, .7) }

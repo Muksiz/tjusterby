@@ -1,6 +1,6 @@
 // Kungsporten's car park (towns.js kungsportenLot): the parked cars drawn as scenery leave empty every bay a moving car
 // parks in (land.js KUNGS_LOT: free, staff, and the front row's meet bays), so none parks on top of one
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { test, expect } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { kungsportenLot } from '../src/world/towns.js'

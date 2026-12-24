@@ -1,6 +1,6 @@
 // The computer at home: one window with three tabs: Post, Karta and Borgåbladet, the paper Tycoon fills
 // (its editions are read out of that game's save: the map it runs on is not loaded at home).
-import { issueName, paperPage } from '../bladet.js'
+import { issueName, paperPage } from '../tycoon/bladet.js'
 import { createMapView } from './mapview.js'
 import { MISSIONS, inbox, mailOf, missionsOf, readMail, unread } from './state.js'
 import { PHOTOS } from './naste.js'

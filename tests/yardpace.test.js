@@ -1,9 +1,9 @@
 // The dump trucks coming into a yard, a tip or a building site: slowed for the yard or the track, the end of their
 // trip and the bends by the slowest of these, not by all of them multiplied (vehicles.js slowK), which had them crawl
 // in at a tenth of their pace
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { describe, test, expect, beforeAll, afterAll } from 'bun:test'
-import { mainBoard, restoreMap } from './mainmap.js'
+import { mainBoard, restoreMap } from '../scripts/lib/mainmap.js'
 import { VEHICLE_MAX } from '../src/world/speeds.js'
 
 describe('into the yard', () => {

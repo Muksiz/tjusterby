@@ -1,7 +1,7 @@
 // The player's desk at home and the computer on it (homeworld.js computer): against the bath's
 // wall, across from the bed. Its screen is a canvas drawn on by whoever owns the computer (story/main.js).
 import * as THREE from 'three/webgpu'
-import { HOME_LAYOUT } from '../../world/homeplan.js'
+import { HOME_LAYOUT } from '../../world/home/homeplan.js'
 import { bevel, drum, join, orb, pipe, piece, rod, slab, soft, turned } from './pieces.js'
 
 const OAK = 0xb98a56, TOP = 0xcfa26a, OAK_DARK = 0x7a5232, ALU = 0xc9cdd0, DARK = 0x17191b, BRASS = 0xb08d4f, HALF = Math.PI / 2

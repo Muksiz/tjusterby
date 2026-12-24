@@ -1,6 +1,6 @@
 // The passenger train (src/assets/vehicles/train.js): Tinkercad's TR Sm3, a driving car at each end and cars between,
 // each on two bogies, coupled at their blue blocks
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { describe, test, expect } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { tagCar, trainKinds, trainLength, freightKind, carOffsets, LENGTHS, PANTOGRAPHS, PITCH, HALF, FLANGE, halfOf } from '../src/assets/vehicles/train.js'

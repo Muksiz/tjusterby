@@ -5,7 +5,7 @@ import { tunnelOn, tunnelY } from '../src/world/tunnel.js'
 import { TUNNEL } from '../src/world/land.js'
 import { MAPS, fromOld } from '../src/world/scale.js'
 import { sampleCurve } from '../src/world/geo.js'
-import { RAIL } from '../src/data.js'
+import { RAIL } from '../src/world/data.js'
 
 // a straight line along x, on the board and here at twice the size, shifted
 const oldLine = Array.from({ length: 401 }, (_, i) => [i * 1.5, 10])

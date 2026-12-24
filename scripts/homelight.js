@@ -2,9 +2,9 @@
 // through the rooms' and the garden's own geometry, one amount and direction for the open sky's light, one for the
 // lamps', and an amount for the fires'. Run again when walls, windows, lamps or big furniture move.
 //   bun scripts/homelight.js [rays a probe, 64]
-import '../tests/canvas-stub.js'
-import { LEAF, bakeProbes } from './probelight.js'
-import { HOME_FIRES, HOME_LAMPS, LIGHT_GRID, LIGHT_SIZE, probeAt } from '../src/world/homelight.js'
+import './lib/canvas-stub.js'
+import { LEAF, bakeProbes } from './lib/probelight.js'
+import { HOME_FIRES, HOME_LAMPS, LIGHT_GRID, LIGHT_SIZE, probeAt } from '../src/world/home/homelight.js'
 
 // ---------- the scene as triangles for probelight.js ----------
 async function geometry() {

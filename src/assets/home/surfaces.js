@@ -8,7 +8,7 @@ import {
   positionWorld, renderGroup, roughness, smoothstep, texture, texture3D, uniform, uv, varying, vec2, vec3, vec4,
 } from 'three/tsl'
 import { WorldStandardMaterial } from '../../world/material.js'
-import { LIGHT_GRID, LIGHT_SIZE, LIGHT_TOP, unpackLight } from '../../world/homelight.js'
+import { LIGHT_GRID, LIGHT_SIZE, LIGHT_TOP, unpackLight } from '../../world/home/homelight.js'
 
 // ---------- the surfaces ----------
 // size: metres a picture covers, along and across; depth: its relief in metres; rough and metal: unless a piece says.

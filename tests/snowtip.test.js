@@ -1,9 +1,9 @@
 // The dump trucks' winter round (land.js SNOW_TIPS, SNOW_PILES, GRAVEL_PITS, fleet.js placeDirt/fleetRoutes legs,
 // vehicles.js roam nextStop): gravel to their tips, snow from a pile to the river at Svinö, gravel from a pit (or the
 // yard) back to their tips. Trucks are put near the ends of their legs (no whole trips in real time).
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { test, expect, describe, beforeAll, afterAll } from 'bun:test'
-import { mainMap, mainRoutes, mainBoard, restoreMap } from './mainmap.js'
+import { mainMap, mainRoutes, mainBoard, restoreMap } from '../scripts/lib/mainmap.js'
 import { SNOW_TIPS, SNOW_PILES, GRAVEL_PITS, TIPS, TIP_SPEC, WINTER_SPEC, oldAt, snowEnd } from '../src/world/land.js'
 
 describe('where the snow tip is', () => {

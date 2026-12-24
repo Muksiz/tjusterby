@@ -1,6 +1,6 @@
 // The swimming bag by the front door (only in the story, story/main.js): a sports bag, open, with a towel rolled up in it.
 import * as THREE from 'three/webgpu'
-import { HOME_LAYOUT } from '../../world/homeplan.js'
+import { HOME_LAYOUT } from '../../world/home/homeplan.js'
 import { drum, join, pipe, piece, soft } from './pieces.js'
 
 const NAVY = 0x21406b, STRAP = 0xe9e4d6, TOWEL = 0x3f86c4, HALF = Math.PI / 2

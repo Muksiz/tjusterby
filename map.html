@@ -9,9 +9,9 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230d3226'/%3E%3Crect x='6' y='9' width='20' height='14' rx='2' fill='%23e4b45c'/%3E%3Cpath d='M6 10l10 8 10-8' fill='none' stroke='%23b8862e' stroke-width='2'/%3E%3C/svg%3E">
 <!-- the quality mode is set before the page is drawn, so low-quality players never see a flash -->
 <script>try { const p = JSON.parse(localStorage.getItem('tjusterby-3d-prefs')); if (p.quality === 'low') document.documentElement.dataset.quality = 'low' } catch {}</script>
-<!-- the picture the map behind the loading compass is painted from (src/loader.js) -->
+<!-- the picture the map behind the loading compass is painted from (src/tycoon/loader.js) -->
 <link rel="preload" as="image" href="/map/main/ground.png">
-<!-- the loading compass gets one of its colourings (src/style.css) at random -->
+<!-- the loading compass gets one of its colourings (src/tycoon/style.css) at random -->
 <script>document.documentElement.dataset.compass = ['silver', 'copper', 'wine', 'black', 'birch', 'slate'][Math.floor(Math.random() * 6)]</script>
 </head>
 <body>
@@ -215,7 +215,7 @@
 <div class="speed" id="speed" aria-hidden="true" hidden></div>
 <div class="fps" id="fps" aria-hidden="true" hidden></div>
 <div class="ov" id="ov" hidden></div>
-<!-- the map check (src/mapcheck.js): its own page in developer mode, map.html?dev&karta -->
+<!-- the map check (src/devtools/mapcheck.js): its own page in developer mode, map.html?dev&karta -->
 <dialog class="jed mck" id="mckdlg" aria-labelledby="mckh">
   <header><h2 id="mckh">Kartgenomgång</h2><span class="jename" id="mckdone"></span><a class="jepage" id="mckback" href="?dev">Till spelet</a></header>
   <div class="jerow jenav"><button type="button" id="mckprev" aria-label="Föregående ruta">‹</button><strong id="mckname">–</strong><button type="button" id="mcknext" aria-label="Nästa ruta">›</button><button type="button" id="mckview">Visa hela rutan</button></div>
@@ -231,7 +231,7 @@
   <p class="jemsg" id="mckmsg" role="status"></p>
   <textarea id="mckjson" rows="4" readonly hidden aria-label="Genomgången som text"></textarea>
 </dialog>
-<!-- the junction editor (src/junctionedit.js): developer mode's debug tools only -->
+<!-- the junction editor (src/devtools/junctionedit.js): developer mode's debug tools only -->
 <dialog class="jed" id="jedlg" aria-labelledby="jedh">
   <header><h2 id="jedh">Korsningsverktyg</h2><span class="jename" id="jename"></span><button class="x" type="button" id="jeclose" aria-label="Stäng"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></header>
   <div class="jerow jenav"><button type="button" id="jeprev" aria-label="Föregående korsning">‹</button><select id="jelist" aria-label="Korsning"></select><button type="button" id="jenext" aria-label="Nästa korsning">›</button><a class="jepage" id="jepage" href="?dev&amp;korsningar">Egen sida</a><a class="jepage" id="jeback" href="?dev" hidden>Till spelet</a></div>
@@ -270,6 +270,6 @@
     <div class="dbgdbtns"><button class="sbtn plain" type="button" id="dbgdone">Klar</button><button class="sbtn plain" type="button" id="dbgdl">Ladda ner</button><button class="sbtn" type="button" id="dbgcopy">Kopiera</button></div>
   </div>
 </dialog>
-<script type="module" src="/src/main.js"></script>
+<script type="module" src="/src/tycoon/main.js"></script>
 </body>
 </html>

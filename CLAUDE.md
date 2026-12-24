@@ -14,13 +14,24 @@ board (before the map at 1:6) is in git history.
 
 Read the parts your task touches before you start:
 
-- [docs/architecture.md](docs/architecture.md): how the code is built: `src/game.js` (rules), `src/main.js` (UI),
-  `src/world/` (map), the game state, and how the map, roads and traffic are drawn. Update it when the code's
-  structure changes.
+- [docs/architecture.md](docs/architecture.md): how the code is built: which folder holds what, the addresses, the layers,
+  the saves and the map files. It leads to a page for each area in `docs/architecture/` (places, map, roads, traffic, tools,
+  films): read only the one you need. Update them when the code's structure changes.
 - [docs/game-design.md](docs/game-design.md): how the game plays. Update it when gameplay changes.
 - [docs/story-mode.md](docs/story-mode.md): the story: its plan, what is built and the first mission. Update it when the story changes.
 - [docs/optimisations_tricks.md](docs/optimisations_tricks.md): how to keep the frame rate up (main thread, three.js,
   GPU, data), and how to measure it. Read it before writing code that runs every frame or adds things to draw.
+
+## Where new files go
+
+- The rules and the panel in `src/tycoon/`, the story and the pause menu in `src/story/`, the 3D map in `src/world/`, a
+  first-person place in its folder there (`home/`, `oil/`, `bath/`, `cabin/`, `datacenter/`), models in `src/assets/`,
+  sound in `src/audio/`, developer tools in `src/devtools/`. Directly in `src/` only what both pages share.
+- `scripts/` holds only commands to run. What they share, or share with the tests, goes in `scripts/lib/`. What only the films
+  use goes in `cinematics/`.
+- Before writing a helper, look for it: geometry in `src/world/geo.js`, model parts in `src/world/kit.js`, triangle buffers in
+  `src/assets/buildings/meshbuf.js`. A thing is defined in one place and imported from there.
+- Begin each file with a comment that says what it does and what else it goes with.
 
 ## Performance
 
@@ -104,8 +115,8 @@ How to run and write them:
   sequential because some share map state.
   If Bun's parallel workers stall in a sandbox, use
   `printf '%s\n' tests/*.test.js | xargs -P "$(($(nproc) - 2))" -n 1 bun test --timeout 120000`.
-- Test logic directly in the modules with no DOM or three.js (`src/game.js`, `src/paper.js`, most of `src/world/`:
-  see `docs/architecture.md`). `tests/mainmap.js` builds the real map from `public/map/main/` as the game does. If
+- Test logic directly in the modules with no DOM or three.js (`src/tycoon/game.js`, `src/tycoon/paper.js`, most of `src/world/`:
+  see [docs/architecture/](docs/architecture/)). `scripts/lib/mainmap.js` builds the real map from `public/map/main/` as the game does. If
   your logic can't be tested that way, move it into a module that can be, and keep the drawing separate.
 - Cover the purpose, the edge cases and the features the change touches. A bug fix gets a test that fails without it.
 - The main map's and Lovisa's layout (ground, trees, where houses and places stand) is finished: don't write tests that
@@ -144,7 +155,7 @@ Merge `origin/main` again, then check the merged result:
   deliberately unused name with `_`.
 - `bun run build` succeeds and the build makes no external requests.
 - For changes to the game's numbers or rules: run `bun run sim 4 ostbanan` and `bun run sim 4 googol`, and say in the
-  pull request how the playthrough's length changed. Game rules stay in `src/game.js`, with no DOM or three.js, so
+  pull request how the playthrough's length changed. Game rules stay in `src/tycoon/game.js`, with no DOM or three.js, so
   the simulator keeps working.
 - The docs above are updated, and this file too if commands, conventions or workflow change.
 - Try it in the game (`bun run dev`, with `?dev` for endless resources).
@@ -176,7 +187,7 @@ bun scripts/intromap.js                    # cut the intro film's small map (cin
 bun scripts/osm-import.js [main|lovisa] [--refetch]   # rebuild scripts/osm-tiles/ from OpenStreetMap; reuses scripts/.osm-cache/ unless --refetch
 python3 scripts/m5audio.py ~/Downloads/bmw_m5_sound.m4a  # rebuild M5 audio with NumPy and FFmpeg
 python3 scripts/supraaudio.py ~/Downloads/supra_sound.m4a  # rebuild GR Supra audio with NumPy and FFmpeg
-bun scripts/moon.js <jpg>          # bake public/moon.webp from NASA's lunar colour map (docs/architecture.md)
+bun scripts/moon.js <jpg>          # bake public/moon.webp from NASA's lunar colour map (docs/architecture/map.md)
 bun scripts/entryart.js [scene...] [--paint]   # take and paint the loading screens' pictures into public/entry/ (docs/architecture.md, Loading screens); --paint: from the last ones taken
 bun scripts/storyview.js                   # bake what the story shows of the map into public/story/ (after the map changes; starts look.js's browser)
 bun scripts/rehouse.js                     # lay out the main map's houses and small roads again (no elevation model needed)

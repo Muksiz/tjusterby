@@ -1,5 +1,5 @@
 // Headless tests for human and car scale consistency (issue #161).
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
 import * as THREE from 'three'
 import { person, HUMAN_H, HUMAN_SCALE } from '../src/assets/people/person.js'

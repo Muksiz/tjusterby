@@ -3,7 +3,7 @@
 // - Real WGSL (WebGPU) and GLSL (WebGL 2 fallback) compilation of every TSL shader pipeline in src/
 // - Projection depth guard inViewZ() across WebGL, WebGPU, and WebGPU reversedDepthBuffer
 // - Tanker ClippingGroup setup, refinery flareFlame TSL nodes, and zero legacy WebGL/GLSL leaks in src/
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { describe, test, expect } from 'bun:test'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -528,9 +528,9 @@ describe('WebGPU migration hygiene', () => {
     return out
   }
 
-  test('src/ contains zero legacy WebGLRenderer, ShaderMaterial, onBeforeCompile, or bare three imports', () => {
-    const srcRoot = path.join(import.meta.dir, '../src')
-    for (const f of walkJs(srcRoot)) {
+  test('src/ and the intro film contain zero legacy WebGLRenderer, ShaderMaterial, onBeforeCompile, or bare three imports', () => {
+    const film = path.join(import.meta.dir, '../cinematics/drive745/film')
+    for (const f of [...walkJs(path.join(import.meta.dir, '../src')), ...walkJs(film)]) {
       const text = fs.readFileSync(f, 'utf8')
       expect(text, f).not.toMatch(/\bWebGLRenderer\b/)
       expect(text, f).not.toMatch(/\bShaderMaterial\b/)
@@ -541,7 +541,7 @@ describe('WebGPU migration hygiene', () => {
 
   test('Lovisa remains strictly lazy-loaded (never statically imported by index.js or main.js)', () => {
     const worldIdx = fs.readFileSync(path.join(import.meta.dir, '../src/world/index.js'), 'utf8')
-    const mainJs = fs.readFileSync(path.join(import.meta.dir, '../src/main.js'), 'utf8')
+    const mainJs = fs.readFileSync(path.join(import.meta.dir, '../src/tycoon/main.js'), 'utf8')
     expect(worldIdx).not.toMatch(/^import\s+.*lovisa\.js/m)
     expect(worldIdx).toMatch(/import\(['"]\.\/lovisa\.js['"]\)/)
     expect(mainJs).not.toMatch(/lovisa\.js/)

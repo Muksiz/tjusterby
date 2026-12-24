@@ -1,4 +1,4 @@
-// The kit's plain arrays (world/oilkit.js Buf) and the game's own models made into what the refinery's materials draw:
+// The kit's plain arrays (world/oil/oilkit.js Buf) and the game's own models made into what the refinery's materials draw:
 // position, nrm, col (colour and gloss) and aux (glow, rust, room).
 import * as THREE from 'three/webgpu'
 import { MAT } from '../../world/kit.js'

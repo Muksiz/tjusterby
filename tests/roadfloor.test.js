@@ -1,10 +1,10 @@
 // Headless tests for the ground kept under the roads (src/world/roadfloor.js): the terrain is a grid of points q apart
 // with flat triangles between them, and its points lowered by the floor keep every triangle under every road surface the
 // road layer draws, at every detail the terrain is drawn at, on the whole main map. Run with `bun test`.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test, afterAll } from 'bun:test'
 import * as THREE from 'three'
-import { mainMap, restoreMap } from './mainmap.js'
+import { mainMap, restoreMap } from '../scripts/lib/mainmap.js'
 import { createRoadLayer } from '../src/world/roadmesh.js'
 import { createRoadFloor, floorCells, UNDER } from '../src/world/roadfloor.js'
 

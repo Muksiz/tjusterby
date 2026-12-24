@@ -1,15 +1,15 @@
 // The player's starting house in Tjusterby (issue #416):
 // - Main map placement (world/playerhome.js): pushed back from Tjusterbyvägen, enlarged A-frame, level plot,
 //   separate open garage, big fenced yard, greenhouse, swing, entry/exit triggers.
-// - Detailed 1:1 metre interior & backyard simulation (world/homeplan.js): walkable doorways/garage/greenhouse/sauna,
+// - Detailed 1:1 metre interior & backyard simulation (world/home/homeplan.js): walkable doorways/garage/greenhouse/sauna,
 //   interactive multi-person backyard swing & sunlit hammock physics, aimless fenced backyard dog AI.
 //   doors and blinds to shut, the stair and the loft, the sauna's benches, the jacuzzi, the clock.
-// - What hangs on the walls (world/homeart.js), 3D builders.
-import './canvas-stub.js'
+// - What hangs on the walls (world/home/homeart.js), 3D builders.
+import '../scripts/lib/canvas-stub.js'
 import { rng } from '../src/world/geo.js'
-import { createHomeVista, toHere } from '../src/world/homevista.js'
-import { HOME_SCALE } from '../src/world/homelayout.js'
-import { homeClimate, shelterHeight } from '../src/world/homeclimate.js'
+import { createHomeVista, toHere } from '../src/world/home/homevista.js'
+import { HOME_SCALE } from '../src/world/home/homelayout.js'
+import { homeClimate, shelterHeight } from '../src/world/home/homeclimate.js'
 import { createWeather } from '../src/world/weather.js'
 import { afterAll, describe, expect, test } from 'bun:test'
 import { existsSync } from 'node:fs'
@@ -24,16 +24,16 @@ import {
   createHomeEnv, homeFloorAt, nearestHomeInteractable, stepHomeWalk,
   createSwingState, stepSwing, createHammockState, stepHammock,
   createDogState, stepDog, homeCeilingAt, homeClockHour, spaOpen, spaSeat, BARREL,
-} from '../src/world/homeplan.js'
+} from '../src/world/home/homeplan.js'
 import { vimpel } from '../src/assets/buildings/vimpel.js'
 import { buildPlayerHomeExterior } from '../src/assets/buildings/playerHomeExterior.js'
 import { buildHomeArchitecture } from '../src/assets/home/architecture.js'
 import { buildHomeInterior } from '../src/assets/home/interior.js'
 import { buildHomeBackyard } from '../src/assets/home/backyard.js'
-import { PAINTINGS, PRINTS, PRINT_SPOTS, homeArt, togglePrint } from '../src/world/homeart.js'
+import { PAINTINGS, PRINTS, PRINT_SPOTS, homeArt, togglePrint } from '../src/world/home/homeart.js'
 import { KIND } from '../src/world/lanes.js'
 import { MORNING_T, DAY_T, EVENING_T, NIGHT_T } from '../src/world/daytime.js'
-import { mainMap, mainTown, restoreMap } from './mainmap.js'
+import { mainMap, mainTown, restoreMap } from '../scripts/lib/mainmap.js'
 
 afterAll(restoreMap)
 

@@ -4,7 +4,7 @@
 import * as THREE from 'three/webgpu'
 import { Fn, mix, positionWorld, renderGroup, sin, smoothstep, uniform, uv, vec3, vec4 } from 'three/tsl'
 import { bevel, drum, piece, pillow, pipe, pot, ring, rod, slab, soft, turned, join } from './pieces.js'
-import { HOME_LAYOUT, spaOpen } from '../../world/homeplan.js'
+import { HOME_LAYOUT, spaOpen } from '../../world/home/homeplan.js'
 import { rng } from '../../world/geo.js'
 
 const HALF = Math.PI / 2, TAU = Math.PI * 2

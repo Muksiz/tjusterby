@@ -19,7 +19,7 @@ import { createMapMarks } from './mapmarks.js'
 import EDITS from './mapedits.json'
 import { clearOfMotorway, reroute, strandedLanes } from './roadclear.js'
 import { easeKinks, followRoads } from './roadkinks.js'
-import { nameNodes } from '../debuglog.js'
+import { nameNodes } from '../devtools/debuglog.js'
 import { plotSvg, tightCorners } from './junctionplot.js'
 import { bends } from './roadgeom.js'
 import { setBoard, easeInOut } from './geo.js'
@@ -51,7 +51,7 @@ import { createYards } from './yardmesh.js'
 import { growsAt, plantable, offWays, TUFT } from './plantplan.js'
 import { standsGrid, siteShapes, placeCircles, rockShapes, baleShapes, rectAt, JETTY } from './stands.js'
 import { createCrops } from './crops.js'
-import { MAP_CAP } from '../caps.js'
+import { MAP_CAP } from '../tycoon/caps.js'
 import { tendedFields, onTended, paintField } from './cropplan.js'
 import { buildPlaces, buildRefinery, buildSigns, buildCones } from './places.js'
 import { planRocks, placeSigns, onMarket, CATHEDRAL_HILL } from './props.js'
@@ -110,7 +110,7 @@ import { buildPlayerHomeExterior } from '../assets/buildings/playerHomeExterior.
 import { layAll, parksOn, onLots, tuckRingArms } from './lots.js'
 import { kungsportenLot } from './towns.js'
 import { buildFlood, HAMMARS } from './flood.js'
-import { RAIL, KREPPELBY, AIR, SIGNS, MAP_SIGNS } from '../data.js'
+import { RAIL, KREPPELBY, AIR, SIGNS, MAP_SIGNS } from './data.js'
 import { sampleCurve } from './geo.js'
 import { fromOld } from './scale.js'
 import { freeRect, viewWindow, easeCover, sameCover } from './view.js'
@@ -2265,7 +2265,7 @@ export async function createWorld(container, hooks, opts = {}) {
     // vehicles of a kind summoned to it (vehicles.js debugSummon; 'bil': background cars queued up each arm), all of
     // them gone again, and queues of background cars standing on every way into it (debugQueue)
     debugSelected() { const j = dm.selected(); return j && { id: j.id, name: j.name } },
-    // ----- the junction editor (src/junctionedit.js, developer mode): the junction it acts on (the selected one, as
+    // ----- the junction editor (src/devtools/junctionedit.js, developer mode): the junction it acts on (the selected one, as
     // the debug tools'), its shape drawn top-down (junctionplot.js), and its tuning (junctiontune.js) tried out live
     // (nid: that node instead, as junctionList gives it: the editor's own page and its Föregående/Nästa)
     junction(nid) {
@@ -2370,7 +2370,7 @@ export async function createWorld(container, hooks, opts = {}) {
     // (how many of the edits can be undone: those made since the page was loaded; and those that found nothing at load)
     mapEditUndoable: () => undo.length,
     mapEditsMissed: () => missedEdits.filter(e => JSON.stringify(local.main).includes(JSON.stringify(e))),
-    // ----- the map check (src/mapcheck.js): the map's squares (mapchunks.js), the view straight over one with its edge
+    // ----- the map check (src/devtools/mapcheck.js): the map's squares (mapchunks.js), the view straight over one with its edge
     // drawn, the marks put on the map, and what lies at a point: { k (the junction near it), street, type }
     mapChunks: () => mapChunks(S, L.net.N),
     mapSquare(c, now = false) {
@@ -2432,7 +2432,7 @@ export async function createWorld(container, hooks, opts = {}) {
     jokeritCrash: i => eventAt(vehicles.dumpers.destroy(i)),
     // debug mode's stress test: more background cars (debug.js)
     setStress(k) { vehicles.setStress?.(k) },
-    // debug mode (main.js, src/debug.js): the collision boxes, the roads and routes, the marks and the traffic log
+    // debug mode (main.js, src/devtools/debug.js): the collision boxes, the roads and routes, the marks and the traffic log
     setDebug: on => dm.set(on),
     debugStats: (held = 10) => dm.stats(held),
     debugLog: (meta, details) => dm.log(meta, details),

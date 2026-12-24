@@ -1,4 +1,4 @@
-// The main map in squares, for going through it bit by bit (Kartgenomgång, src/mapcheck.js): each square with its
+// The main map in squares, for going through it bit by bit (Kartgenomgång, src/devtools/mapcheck.js): each square with its
 // name (a column letter and a row number, A1 in the north-west), where it lies and how much road there is in it.
 // No DOM or three.js.
 export const CHUNK = 250

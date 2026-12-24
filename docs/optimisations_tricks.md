@@ -77,7 +77,7 @@ matter: on a fast GPU most frames are limited by the main thread, and the traffi
   at a point), and at 200 km/h a car glued to it is jolted at each. The car rides on critically damped springs that
   know the road's slope (`settle`, `spring`: exact for any frame length, no lag up a grade), and the camera on a softer
   one of its own over the car's (`CHASE.rise`, `ride`). Check such a change by driving it headless: the motorway at
-  200 km/h with `driveStep` and `chaseStep` on `tests/mainmap.js`'s map, and the frame-to-frame jerk of the camera's
+  200 km/h with `driveStep` and `chaseStep` on `scripts/lib/mainmap.js`'s map, and the frame-to-frame jerk of the camera's
   height (the walk tests do it over a corner of grade). And keep the shadow map drawn every frame round it (the frame budget's
   `keepShadows`): drawn every second frame, its shadow jumps off it and back.
 - **Prove a refactor changes nothing.** For a change that must keep the traffic's behaviour, hash what it decides (the

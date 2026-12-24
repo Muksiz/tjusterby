@@ -1,4 +1,4 @@
-// Takes the map check's text (Kopiera till Claude, src/mapcheck.js) into the map editor's file:
+// Takes the map check's text (Kopiera till Claude, src/devtools/mapcheck.js) into the map editor's file:
 //   bun scripts/takeedits.js text.json
 // Its road edits go last in src/world/mapedits.json as they are. Its house and small-road edits, often many to one
 // house or road, become one each: how it ended up. The text's stamp goes in src/world/taken.json, so the browser it was

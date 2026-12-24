@@ -1,5 +1,5 @@
 // Cloud shadows (cloudshade.js), tyre tracks in the snow (snowtracks.js) and the wet windscreen (wipers.js, windscreen.js)
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { describe, test, expect } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { cloudField, createCloudShade, shadeStrength, COVER, SIZE } from '../src/world/cloudshade.js'

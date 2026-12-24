@@ -1,4 +1,4 @@
-// The meeting under the control building as it is seen (rules: cult.js, place: world/oilcult.js): its stone and its people
+// The meeting under the control building as it is seen (rules: cult.js, place: world/oil/oilcult.js): its stone and its people
 // in a light of their own, nine flames' worth of it worked out where it falls, that can be blown out at once; and what
 // blinks in the control room's windows, seen from the flare's tower.
 import * as THREE from 'three/webgpu'
@@ -6,8 +6,8 @@ import { Fn, cameraPosition, exp, float, instanceIndex, max, mix, normalize, pos
 import { bufGeometry } from '../assets/oil/geometry.js'
 import { buildPoints } from '../assets/oil/glows.js'
 import { robeGeometry } from '../assets/people/robe.js'
-import { HALL, LIGHTS } from '../world/oilcult.js'
-import { CONTROL } from '../world/oilground.js'
+import { HALL, LIGHTS } from '../world/oil/oilcult.js'
+import { CONTROL } from '../world/oil/oilground.js'
 
 // how bright the windows blink at t: a few long pulses and a pause, never a strobe
 export function blinkAt(t, calm = false) {

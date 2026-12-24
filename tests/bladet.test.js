@@ -1,10 +1,10 @@
-// Borgåbladet as it is read at home (src/bladet.js): the numbers in the Tycoon save, and a number as a page
+// Borgåbladet as it is read at home (src/tycoon/bladet.js): the numbers in the Tycoon save, and a number as a page
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { editions, issueName, paperPage } from '../src/bladet.js'
-import { fresh } from '../src/game.js'
-import { freshPaper, note, publish } from '../src/paper.js'
+import { editions, issueName, paperPage } from '../src/tycoon/bladet.js'
+import { fresh } from '../src/tycoon/game.js'
+import { freshPaper, note, publish } from '../src/tycoon/paper.js'
 
 const saved = S => JSON.parse(JSON.stringify(S)) // what the storage gives back
 
@@ -36,6 +36,6 @@ describe('Borgåbladet on the computer at home', () => {
     expect(page('map.html')).not.toMatch(/id="v(paper|roads)"/)
     expect(page('map.html')).toContain('id="roadbox"')
     expect(page('index.html')).toContain('data-tab="bladet"')
-    expect(page('src/main.js')).toContain('openRoads()')
+    expect(page('src/tycoon/main.js')).toContain('openRoads()')
   })
 })

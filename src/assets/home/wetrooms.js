@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu'
 import { bevel, cloth, drum, leaf, orb, piece, pillow, pipe, ring, rod, slab, soft, turned } from './pieces.js'
 import { fern, herb } from './greenery.js'
-import { HOME_LAYOUT } from '../../world/homeplan.js'
+import { HOME_LAYOUT } from '../../world/home/homeplan.js'
 import { rng } from '../../world/geo.js'
 
 const F = HOME_LAYOUT.house.floorY, HALF = Math.PI / 2

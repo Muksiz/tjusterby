@@ -1,5 +1,5 @@
 // The houses' looks by district and street (scripts/worldmap/districts.js): on made-up streets.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
 import { DISTRICTS, ERAS, districtAt, dressAll, streetsOf, styleOf } from '../scripts/worldmap/districts.js'
 import { HOME_STYLES } from '../src/assets/buildings/homeStyles.js'

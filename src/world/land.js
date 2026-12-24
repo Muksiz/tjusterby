@@ -1,6 +1,6 @@
 // The game's places in the old board's units (the map moves them with oldAt, OLD_AT, scale.js fromOld): the sites,
 // the car parks, the depot, the tips and digs, the bus stops and Östbanan's tunnel. No three.js here.
-import { ROADS, AIR } from '../data.js'
+import { ROADS, AIR } from './data.js'
 import { clamp, lerp, smooth, sampleCurve } from './geo.js'
 import { TYPES } from './roadgraph.js'
 

@@ -50,94 +50,25 @@ bun run benchmark     # Produktionsbygge, laddningstid och bildfrekvens
 
 ```text
 tjusterby/
+├── index.html, map.html        # Spelets sida och kartan som den visar i en ram; editor.html är modellredigeraren
 ├── src/
-│   ├── game.js                     # Spelregler, siffror och projekt
-│   ├── main.js                     # Gränssnitt, panel, sparfiler och slutscener
-│   ├── paper.js                    # Borgåbladet: nyheter, insändare och extraupplagor
-│   ├── icons.js                    # SVG-ikoner för byggnader och etappmål
-│   ├── sound.js / radio.js         # Syntetiserat ljud, ambiens och bilradio
-│   ├── style.css                   # Layout och mobilvy
-│   ├── data.js                     # Det spelet självt lägger på kartan: Östbanan, flygplatsen, skyltar och etiketter
-│   ├── data-lovisa.js              # Handplacerad geografi och etiketter för Lovisa
-│   ├── assets/                     # 3D-modeller
-│   │   ├── buildings/              # Hus, domkyrkan, Kungsporten, raffinaderiet m.m.
-│   │   ├── vehicles/               # Fordonsmodeller samt registret i models.js
-│   │   ├── machines/               # Grävmaskiner och arbetsmaskiner
-│   │   ├── nature/                 # Träd, stenar, båtar, måsar och höbalar
-│   │   ├── people/                 # Invånare, demonstranter och fiskare
-│   │   ├── bath/                   # Borgå simhall inifrån: rum, vatten, växter och ljus
-│   │   ├── oil/                    # Sköldviks raffinaderi inifrån: ljus, himmel, omgivning och växter
-│   │   ├── lovisa/                 # Landmärken i Lovisa
-│   │   └── tabletop/               # Tärningar, spelpengar och reservhus
-│   ├── story/                      # Spelets sida (index.html): huset, hemmets dator, kartan och uppdragen (docs/story-mode.md)
-│   ├── editor/                     # Modellredigeraren (editor.html, bara på utvecklingsservern)
-│   ├── map/                        # Kartimportens format och mark (delas av skripten och spelet)
-│   └── world/                      # Världen: den verkliga trakten i ungefär 1:6 mot modellerna, i Three.js
-│       ├── index.js                # Renderer, ljus, kamera, interaktion och resan till Lovisa
-│       ├── lovisa.js               # Lovisa: stad, hamn, kärnkraftverk och upplopp
-│       ├── board.js / scale.js     # Kartans filer och skala (public/map/main, public/map/lovisa)
-│       ├── terrain.js / ground.js  # Marken i rutor, skuren och fylld till vägarna
-│       ├── water.js / watershader.js  # Sjöar, älvar och hav, med djup, skum, krusningar och is
-│       ├── roads.js / roadland.js  # Vägnätet från kartan, bakat per område
-│       ├── forest.js / scenery.js  # Skog, hus och stenblock
-│       ├── places.js / props.js    # Domkyrkan, Kungsporten, herrgården, raffinaderiet, skyltar och strandbodar
-│       ├── table.js                # Spelplanens sidor, ram och bord
-│       ├── cuts.js / tunnel.js     # Vägar som spelet stänger, och Östbanans tunnel
-│       ├── land.js / geo.js        # Spelets platser, depåer, tippar och busshållplatser; geometri
-│       ├── frame.js / tabletop.js  # Träram med mässingsskylt samt föremål runt brädet
-│       ├── roadgraph.js            # Väggraf för nybygge, uppgradering och rivning
-│       ├── roadgeom.js             # Geometri för vägsegment och korsningar
-│       ├── roadmesh.js             # 3D-rendering av vägtyper, rondeller och broar
-│       ├── roadfloor.js            # Håller den ritade marken under vägarnas yta på alla detaljnivåer
-│       ├── junctiongrade.js        # Jämnar ut vägarnas lutning och planar ut korsningarna
-│       ├── ringflare.js            # Rondellernas utsvängda infarter (kantstensbågar)
-│       ├── roadtool.js             # Verktyget "Bygg vägar" direkt på kartan
-│       ├── traffic.js              # Bakgrundstrafikens rutter genom väggrafen
-│       ├── vehicles.js             # Fordonsrörelser, tidtabeller och skalning
-│       ├── infra.js                # Östbanan, vägskyltar, koner och fordonsrutter
-│       ├── corners.js              # Rundar skarpa hörn i fordonsrutterna
-│       ├── sites.js                # Byggarbetsplatser, flygplats, stationer och fester
-│       ├── towns.js                # Kungsportens parkering och höbalarna
-│       ├── nature.js               # Skogen på flygfältet, båtar och måsar
-│       ├── keys.js                 # Kameran från tangentbordet (WASD, pilar, Q/E, R/F, Shift)
-│       ├── walk.js / firstperson.js  # Förstapersonsläget: gå och köra bil, kollisioner och kameran bakom bilen
-│       ├── trip.js / e18trip.js    # E18 mellan Borgå och Lovisa: vägen, landskapet och trafiken (tripdrive.js byter karta)
-│       ├── refineryplan.js         # Sköldviks raffinaderi: staket, grind, cisterner, processenheter, byggnader, lastterminal och arbetare
-│       ├── pipemaze.js             # raffinaderiets rörtrassel: rör i räta vinklar mellan kärlen, som gamla 3D Pipes-skärmsläckaren
-│       ├── tanker.js / voyage.js   # Tankfartyget vid Sköldvik och dess tidtabell
-│       ├── fishing.js              # Sommar- och vinterfiske öster om Sköldvik
-│       ├── fishspot.js             # Placering av båtar, fiskare och pimpelhål
-│       ├── lights.js / beam.js     # Trafikljus och fordonens strålkastarkäglor
-│       ├── signal.js               # Trafikljusens cykel (allrött väntar tills korsningen är tom)
-│       ├── badges.js               # Klubbmärken och dekaler ritade på canvas
-│       ├── watcher.js              # Nattlig observation i skogen runt Hindhår
-│       ├── sighting.js             # Slump- och platslogik för nattobservationen
-│       ├── daytime.js / sky.js     # Dygn, årstider och stjärnhimmel
-│       ├── atmosphere.js           # Moln, sol och blixtar
-│       ├── cloudshade.js           # Molnskuggor som driver över landskapet
-│       ├── weather.js              # Sommarens skurar, åska och morgondimma
-│       ├── precipitation.js        # Regndroppar och dimbankar
-│       ├── seasons.js              # Vårgrönska, höstfärger och våta ytor
-│       ├── winter.js               # Snöshader och havsis
-│       ├── snowtracks.js           # Spelarbilens hjulspår i snön
-│       ├── wipers.js               # Vindrutetorkarnas takt och vattnet på rutan
-│       ├── flood.js                # Översvämningen i Hammars
-│       ├── listen.js / view.js     # Kamerastyrd ljudmix och vyinramning vid panelen
-│       ├── particles.js            # Rök, damm och partikeleffekter
-│       ├── overlay.js              # HTML-etiketter och popup-siffror över kartan
-│       └── kit.js                  # Hjälpfunktioner för 3D-modellering
-├── cinematics/                     # Filmerna, renderade för sig: drive745 är spelets intro (cinematics/README.md)
-├── scripts/
-│   ├── sim.js                      # Simulator för spelbalans och tempo
-│   ├── simplayer.js                # Den simulerade spelaren (play), för sim.js och tests/balance.test.js
-│   ├── osm-import.js               # Hämtar OpenStreetMap-data och höjder till scripts/osm-tiles/
-│   ├── worldmap.js                 # Bygger världens karta (public/map/) av importen och Lantmäteriets höjdmodell
-│   └── rehouse.js                  # Placerar om husen och småvägarna på huvudkartan (worldmap/settle.js)
-├── docs/
-│   ├── game-design.md              # Speldesign, system och balansregler
-│   └── architecture.md             # Teknisk arkitektur och kodstruktur
-└── tests/                          # Headless-tester som körs med bun run test
+│   ├── story/                  # Spelets sida: huset, hemmets dator, pausmenyn och uppdragen. Här börjar spelet (docs/story-mode.md)
+│   ├── tycoon/                 # Kartans sida: reglerna (game.js), panelen (main.js), Borgåbladet och sluten
+│   ├── world/                  # Världen i Three.js: den verkliga trakten i ungefär 1:6 mot modellerna
+│   │   └── home, oil, bath, cabin, datacenter   # Platserna i förstaperson: huset, raffinaderiet, simhallen, stugan och datahallen
+│   ├── assets/                 # 3D-modellerna, sorterade efter slag
+│   ├── audio/                  # Ljud, bilradio och motorljud
+│   ├── devtools/               # Felsökningsläget, korsningsverktyget och kartgenomgången
+│   ├── editor/                 # Modellredigeraren
+│   └── map/                    # Kartfilernas format (delas av skripten och spelet)
+├── public/                     # Kartan, ljuden, bilderna och det bakade ljuset
+├── cinematics/                 # Filmerna, renderade för sig: drive745 är spelets intro (cinematics/README.md)
+├── scripts/                    # Kommandon: kartimport, simulator, ljusbakning m.m. Det de delar med testerna ligger i lib/
+├── docs/                       # Dokumentation
+└── tests/                      # Headless-tester som körs med bun run test
 ```
+
+Varje fil börjar med en kommentar om vad den gör.
 
 ---
 

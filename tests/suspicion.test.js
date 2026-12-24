@@ -1,6 +1,6 @@
-// Prison and the ad (src/game.js): a burst of envelopes can't jail the player at once, and the ad's help wears off
+// Prison and the ad (src/tycoon/game.js): a burst of envelopes can't jail the player at once, and the ad's help wears off
 import { describe, expect, test } from 'bun:test'
-import { fresh, tick, bribe, advertise, project, moodRate, benkkuStep, exposeDue, EXPOSE_GAP, SUSP_AD_TIME, SUSP_KUVERT, PROJECTS } from '../src/game.js'
+import { fresh, tick, bribe, advertise, project, moodRate, benkkuStep, exposeDue, EXPOSE_GAP, SUSP_AD_TIME, SUSP_KUVERT, PROJECTS } from '../src/tycoon/game.js'
 
 const rich = () => Object.assign(fresh(), { money: 1e12, earned: 1e12 })
 // envelopes until the paper has its story

@@ -1,7 +1,7 @@
 // Kinks in a road eased: where its middle turns tighter than about half its width, the side line on the inside runs back
 // across itself and the asphalt pinches (Emsalövägen's bridge, Kulloviksvägen). The imported roads have some dozens. Each
 // such stretch, and no more of the road than it takes, is smoothed until the inner side runs forwards all the way.
-// Once at load, after the map's edits (index.js, tests/mainmap.js). No DOM, no three.js.
+// Once at load, after the map's edits (index.js, scripts/lib/mainmap.js). No DOM, no three.js.
 import { TYPES, nearestOn } from './roadgraph.js'
 
 const ROOM = .8                  // the inside of a bend keeps at least about this radius

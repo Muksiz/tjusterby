@@ -1,9 +1,9 @@
 // Where bridges end and roads meet on them (src/world/roadmesh.js): the abutment past a road under the bridge (K108),
 // the parapets round a raised junction's corners (K36), and small roads up to a junction's own edge (onasphalt.js, K119).
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { test, expect, describe, beforeAll, afterAll } from 'bun:test'
 import * as THREE from 'three/webgpu'
-import { mainMap, restoreMap } from './mainmap.js'
+import { mainMap, restoreMap } from '../scripts/lib/mainmap.js'
 import { abutmentPast, bar, bridges, cornerParapet, samplesOf } from '../src/world/roadmesh.js'
 import { stopLevel } from '../src/world/fleet.js'
 import { busStopOn, ROAD_UP } from '../src/world/land.js'

@@ -3,7 +3,7 @@
 // dips under it): each such stretch is pushed out sideways until the two asphalts are GAP apart (room for both their
 // shoulders), the push eased out along the road over EASE either side, its ends (junctions) where they were. Where a road
 // crosses the motorway (at an angle, or at another level: a bridge) it is left alone. Run on the import's network
-// before anything reads it (index.js, tests/mainmap.js, with junctiontune.js tuneNet). No DOM, no three.js.
+// before anything reads it (index.js, scripts/lib/mainmap.js, with junctiontune.js tuneNet). No DOM, no three.js.
 import { TYPES, nearestOn } from './roadgraph.js'
 import { moveNode } from './junctiontune.js'
 

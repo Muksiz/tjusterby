@@ -4,8 +4,8 @@
 // picture (layer WATERS).
 import * as THREE from 'three/webgpu'
 import { attribute, cameraPosition, cameraWorldMatrix, exp, float, floor, fract, max, mix, positionGeometry, positionView, positionWorld, screenUV, sin, smoothstep, texture, uniform, uv, varying, vec2, vec3, vec4, viewportTexture } from 'three/tsl'
-import { ROOMS, ROOM_IDS, ROTUNDA } from '../../world/bathplan.js'
-import { LAMPS } from '../../world/bathlight.js'
+import { ROOMS, ROOM_IDS, ROTUNDA } from '../../world/bath/bathplan.js'
+import { LAMPS } from '../../world/bath/bathlight.js'
 import { HALL_ROOF } from './shell.js'
 import { WATERS } from './surfaces.js'
 

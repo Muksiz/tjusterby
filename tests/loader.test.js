@@ -1,7 +1,7 @@
-// Headless tests for the loading screen state and map preview crop (src/loader.js): run with `bun test`.
+// Headless tests for the loading screen state and map preview crop (src/tycoon/loader.js): run with `bun test`.
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'fs'
-import { createLoadState, isMapLoading, previewCrop, previewFrame, paintPreview, PREVIEW_AT, snowifyPreview } from '../src/loader.js'
+import { createLoadState, isMapLoading, previewCrop, previewFrame, paintPreview, PREVIEW_AT, snowifyPreview } from '../src/tycoon/loader.js'
 import { KIND } from '../src/world/paint.js'
 
 describe('loading screen state', () => {
@@ -61,7 +61,7 @@ describe('loading screen state', () => {
 
 describe('loading screen layout', () => {
   const html = readFileSync(new URL('../map.html', import.meta.url), 'utf8')
-  const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8')
+  const css = readFileSync(new URL('../src/tycoon/style.css', import.meta.url), 'utf8')
 
   test('progress starts at 0 before any script runs, and only the text shows it', () => {
     expect(html).toMatch(/id="loadbar"[^>]*aria-valuenow="0"/)
@@ -193,11 +193,11 @@ describe('the map painted behind the compass before the world is loaded', () => 
     expect(G.x0 + f.sx + f.sw / 2).toBeCloseTo(tj[1], 0)
   })
   test('the compass has no perspective, which in Firefox would put its animations on the busy main thread', () => {
-    const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8').replace(/\/\*[^]*?\*\//g, '')
+    const css = readFileSync(new URL('../src/tycoon/style.css', import.meta.url), 'utf8').replace(/\/\*[^]*?\*\//g, '')
     expect(css).not.toMatch(/perspective\s*[:(]/)
   })
   test('fades in by keyframes from nothing, which play even when it is ready before the first frame', () => {
-    const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8')
+    const css = readFileSync(new URL('../src/tycoon/style.css', import.meta.url), 'utf8')
     expect(css).toMatch(/\.loader\.hasbg \.loadbg\{opacity:1;animation:loadbgfade [^}]*backwards/)
     expect(css).toContain('@keyframes loadbgfade{from{opacity:0}}')
   })

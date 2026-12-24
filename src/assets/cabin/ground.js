@@ -1,10 +1,10 @@
 // The ground the cabin stands on: moss, grass, trodden earth, gravel and granite down to the sea and on under it, and all
-// the land round about out to the horizon (world/cabinvista.js), with the grass that grows in the yard. Lit by the cabin's
+// the land round about out to the horizon (world/cabin/cabinvista.js), with the grass that grows in the yard. Lit by the cabin's
 // own surfaces (surfaces.js). The sea and the woods are vista.js's.
 import { Fn, attribute, cameraPosition, float, instanceIndex, mix, positionGeometry, positionLocal, positionWorld, sin, smoothstep, texture, transformNormalToView, vec2, vec3, vec4, normalMap } from 'three/tsl'
 import * as THREE from 'three/webgpu'
-import { WATER, YARD, groundAt, pathAt } from '../../world/cabinplan.js'
-import { BOXED, REACH, canopy, covered, lawnAt, outOf, rockAt } from '../../world/cabinvista.js'
+import { WATER, YARD, groundAt, pathAt } from '../../world/cabin/cabinplan.js'
+import { BOXED, REACH, canopy, covered, lawnAt, outOf, rockAt } from '../../world/cabin/cabinvista.js'
 import { rng, smooth, lump } from '../../world/geo.js'
 import { clumpGeometry } from '../../world/plants.js'
 import { CSURF } from './surfaces.js'

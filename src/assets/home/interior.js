@@ -1,7 +1,7 @@
 // The rooms of the player's A-frame, furnished piece by piece (issues #416, #425): the bedroom under its oil
 // painting, the lounge with its wood stove, the hall, the kitchen and the table. wetrooms.js has the bathroom and the
 // sauna, greenery.js the plants. Everything solid is one mesh, everything that lets light through another; the
-// pictures on the walls follow the catalogue (world/homeart.js).
+// pictures on the walls follow the catalogue (world/home/homeart.js).
 import * as THREE from 'three/webgpu'
 import { Fn, mix, positionLocal, renderGroup, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
 import { contactShadows } from './finish.js'
@@ -9,8 +9,8 @@ import { fern, fig, herb, branches, monstera, pothos, snake } from './greenery.j
 import { bevel, cloth, drum, Foliage, frame, join, orb, piece, pillow, pipe, ring, rod, slab, soft, spread, startPieces, turned, underRoof } from './pieces.js'
 import { createSurfaces } from './surfaces.js'
 import { furnishWetRooms } from './wetrooms.js'
-import { HOME_LAYOUT, homeClockHour } from '../../world/homeplan.js'
-import { PAINTINGS, PRINTS, PRINT_SPOTS, homeArt } from '../../world/homeart.js'
+import { HOME_LAYOUT, homeClockHour } from '../../world/home/homeplan.js'
+import { PAINTINGS, PRINTS, PRINT_SPOTS, homeArt } from '../../world/home/homeart.js'
 import { rng } from '../../world/geo.js'
 
 const OAK = 0xc4965f, OAK_DARK = 0x86603c, WALNUT = 0x6b4730
@@ -645,7 +645,7 @@ export function buildHomeInterior(S = createSurfaces({ size: 16 })) {
 
 // ---------- the pictures, their catalogue and the clock ----------
 const BROWSER = typeof document !== 'undefined' && typeof document.createElementNS === 'function'
-// What hangs where, by the catalogue (world/homeart.js): only the pictures on show are fetched, a new one takes the old
+// What hangs where, by the catalogue (world/home/homeart.js): only the pictures on show are fetched, a new one takes the old
 // one's place once it has come
 function hangPictures(S, group, frames, { x, y, z, w, h }) {
   const base = import.meta.env?.BASE_URL ?? '/', shown = new Set()

@@ -7,7 +7,7 @@ import { planGarages } from '../src/world/garages.js'
 import { planYard } from '../src/world/yards.js'
 import { editHouses, editLanes } from '../src/world/mapedit.js'
 import { houseList } from '../src/world/board.js'
-import { mainMap, mainTown } from './mainmap.js'
+import { mainMap, mainTown } from '../scripts/lib/mainmap.js'
 
 const house = (x, z, more) => ({ kind: 'house', style: 'allmoge', x, z, w: 10, d: 4.6, h: 3.3, a: 0, wall: 0, roof: 0, ...more })
 const lane = (kind, ...pts) => ({ kind: KIND[kind], w: 2, pts })

@@ -1,14 +1,14 @@
 // The switch between the main map and the first-person places (issue #418, world/fpplaces.js): one world loaded at a
 // time, one switch at a time, back on the map when something fails; the places' ways in on the map; and the house's
-// side of the contract (world/homeworld.js): its HUD texts, its sounds, its shadows following the frame budget.
-import './canvas-stub.js'
+// side of the contract (world/home/homeworld.js): its HUD texts, its sounds, its shadows following the frame budget.
+import '../scripts/lib/canvas-stub.js'
 import { beforeAll, describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { createPlaceSwitch } from '../src/world/fpplaces.js'
 import { createOuting } from '../src/story/drive.js'
 import { PLACES } from '../src/story/places.js'
 import { homeEntryAt, playerHomeExitPose, homeLocalToWorld, PLAYER_HOME } from '../src/world/playerhome.js'
-import { HOME_LAYOUT, HOME_SPAWN } from '../src/world/homeplan.js'
+import { HOME_LAYOUT, HOME_SPAWN } from '../src/world/home/homeplan.js'
 import { daylight, sunAt } from '../src/world/sky.js'
 import * as THREE from 'three/webgpu'
 
@@ -170,7 +170,7 @@ describe('the ways in from the map', () => {
 
   test('the map builds no places of its own: they are the game\'s page\'s', () => {
     const src = f => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8')
-    for (const f of ['world/index.js', 'main.js']) expect(src(f)).not.toMatch(/homeworld|bathworld|oilworld|cabinworld|datacenterworld|createPlaceSwitch/)
+    for (const f of ['world/index.js', 'tycoon/main.js']) expect(src(f)).not.toMatch(/homeworld|bathworld|oilworld|cabinworld|datacenterworld|createPlaceSwitch/)
   })
 
   test('every place says where one is going, and can be loaded', () => {
@@ -195,7 +195,7 @@ describe('the house as a place (homeworld.js)', () => {
   globalThis.requestAnimationFrame ??= fn => setTimeout(fn, 0)
   globalThis.document ??= { pointerLockElement: null }
   let buildHomeWorld, HOME_FOV
-  beforeAll(async () => ({ buildHomeWorld, HOME_FOV } = await import('../src/world/homeworld.js')))
+  beforeAll(async () => ({ buildHomeWorld, HOME_FOV } = await import('../src/world/home/homeworld.js')))
   const build = async (more = {}) => {
     const states = [], sounds = [], el = new EventTarget()
     const place = await buildHomeWorld({ el, keys: { held: new Set(), fast: false }, quality: 'high', onState: st => states.push(st), onSound: n => sounds.push(n), ...more })

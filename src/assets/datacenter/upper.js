@@ -1,7 +1,7 @@
 // The data center's two upper levels: the entrance, the hall of racks, corridor 13, the control room and the shaft; the
 // office, the waiting room, the archive, the paper maze and the stair. Every builder: (K, room, doors). No three.js.
-import { TAU, dice, doorframe, paint, shell } from '../../world/dckit.js'
-import { CAR, LEVELS, PITCH, roomGrid } from '../../world/dcrooms.js'
+import { TAU, dice, doorframe, paint, shell } from '../../world/datacenter/dckit.js'
+import { CAR, LEVELS, PITCH, roomGrid } from '../../world/datacenter/dcrooms.js'
 import { G } from './things.js'
 
 const STEEL = [0xaab0b4, 'steel'], DARK = [0x2b3035, 'steel'], BLACK = [0x14171a, 'plain'], WHITE = [0xe8eaeb, 'plain']

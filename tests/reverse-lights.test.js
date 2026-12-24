@@ -1,6 +1,6 @@
 // Reversing lights (issue #300): #FEFEFE in a Tinkercad body (model-import.js REVERSE) drawn apart from it
 // (parts.js splitReverse, reverseLamp), lit while the vehicle backs up (reversing), its trailer's too.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { describe, test, expect } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { part, merge, box, MAT } from '../src/world/kit.js'

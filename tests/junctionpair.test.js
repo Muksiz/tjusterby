@@ -2,10 +2,10 @@
 // Järnbölevägen: 15 units apart): a car takes both at once or neither (vehicles.js junction). Without that, two cars
 // coming along the road from either end, each turning off at the far junction, each went into the near one, stood in
 // its box waiting for the far one, and held the claim the other needed: both stood for good. Built over the main map
-// (tests/mainmap.js) with only the two cars on the road (vehicles.debugScene, routes given by the roads they turn on to).
-import './canvas-stub.js'
+// (scripts/lib/mainmap.js) with only the two cars on the road (vehicles.debugScene, routes given by the roads they turn on to).
+import '../scripts/lib/canvas-stub.js'
 import { test, expect, describe, beforeAll, afterAll } from 'bun:test'
-import { mainBoard, restoreMap } from './mainmap.js'
+import { mainBoard, restoreMap } from '../scripts/lib/mainmap.js'
 
 describe('junctions close together: one junction to a car', () => {
   let B

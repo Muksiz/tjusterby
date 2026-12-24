@@ -4,7 +4,7 @@
 import { test, expect, describe, afterAll } from 'bun:test'
 import { TYPES, cloneNet, planRoad, snapAt, applyAction, lenOf, nearestOn } from '../src/world/roadgraph.js'
 import { roadEnv } from '../src/world/roadtool.js'
-import { mainMap, restoreMap } from './mainmap.js'
+import { mainMap, restoreMap } from '../scripts/lib/mainmap.js'
 
 afterAll(restoreMap)
 const M = mainMap(), N = M.L.net.N

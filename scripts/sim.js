@@ -1,6 +1,6 @@
 // Simulates a reasonably active player to tune pacing: bun run sim [clicksPerSecond] [ostbanan|googol] [nocontracts]
-// (the player: scripts/simplayer.js)
-import { play, fmt } from './simplayer.js'
+// (the player: scripts/lib/simplayer.js)
+import { play, fmt } from './lib/simplayer.js'
 
 const cps = +(process.argv[2] ?? 4), route = process.argv[3] === 'googol' ? 'googol' : 'ostbanan'
 const { S, log, contractsPaid, maxAng, maxSusp, openAt, minMood, boycott, electedAt } = play({ cps, route, contracts: process.argv[4] !== 'nocontracts' })

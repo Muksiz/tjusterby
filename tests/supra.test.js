@@ -1,4 +1,4 @@
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import * as THREE from 'three/webgpu'
@@ -10,8 +10,8 @@ import { createCockpit } from '../src/assets/vehicles/cockpit.js'
 import { SUPRA, SUPRA_RATIOS, createBox, driveKey, rpmAt } from '../src/world/m5drive.js'
 import { SUPRA_CAR, KMH, createCar, createSurface, driveStep, solidGrid } from '../src/world/walk.js'
 import { CAR_SIZE } from '../src/world/vehicles.js'
-import { createEngineSound } from '../src/enginesound.js'
-import supraLayout from '../src/suprabank.json'
+import { createEngineSound } from '../src/audio/enginesound.js'
+import supraLayout from '../src/audio/suprabank.json'
 
 const env = { solids: solidGrid([]), surface: createSurface({ ground: () => 0 }), water: () => false, bounds: null }
 const DT = 1 / 60

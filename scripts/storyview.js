@@ -24,7 +24,7 @@ const server = Bun.serve({
 // (runs in the game's page)
 async function gather(W, to) {
   const { CHUNK } = await import('/src/world/treechunks.js'), { PLAYER_HOME } = await import('/src/world/playerhome.js')
-  const { VIEW_RADIUS, nearHome } = await import('/src/world/homeview.js'), { KINDS } = await import('/src/world/lanes.js')
+  const { VIEW_RADIUS, nearHome } = await import('/src/world/home/homeview.js'), { KINDS } = await import('/src/world/lanes.js')
   const s = W.debug.surroundings(), home = PLAYER_HOME.house, { G, idx } = s, r2 = v => Math.round(v * 100) / 100
   const post = (name, body) => fetch(`${to}/${name}`, { method: 'POST', body: new Blob([body]) })
   const grid = (x0, z0, step, w, h) => { const a = new Int16Array(w * h); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) a[j * w + i] = Math.round(Math.max(-300, s.height(x0 + i * step, z0 + j * step)) * 100); return a }

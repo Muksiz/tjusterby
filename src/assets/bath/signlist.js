@@ -1,5 +1,5 @@
 // The list of the simhall's signs (issue #427), no DOM.
-import { ITEMS, ROOMS, POOLS, PORTALS, UP } from '../../world/bathplan.js'
+import { ITEMS, ROOMS, POOLS, PORTALS, UP } from '../../world/bath/bathplan.js'
 export const WIDE = 3072, HIGH = 1920, SHEET = {}, HANG = []
 // Where things go on the sheet, and on the walls (signs.js). paint(g, w, h, inks) draws one in its own box
 

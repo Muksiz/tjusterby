@@ -3,7 +3,7 @@
 // pumps, the raggare to their bays, the tankers in and round their loop, as fleet.js lays them) stays on the asphalt,
 // and a tanker's trailer (steered by its axles, vehicles.js articulate) never cuts over the shop's grass. All in the
 // lot's own frame, no map needed.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { describe, test, expect } from 'bun:test'
 import { articulate } from '../src/world/vehicles.js'
 import { lastbil, KINGPIN } from '../src/assets/vehicles/tanker.js'

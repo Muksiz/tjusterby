@@ -1,5 +1,5 @@
 // The game's own places on the map (issue #139): every spot the old board's world uses (src/world/land.js
-// SITES, DC_SPOTS, TJ; src/data.js AIR, KREPPELBY) moved to the new map and fitted to its ground and roads. No IO.
+// SITES, DC_SPOTS, TJ; src/world/data.js AIR, KREPPELBY) moved to the new map and fitted to its ground and roads. No IO.
 //
 // The old board is a plain projection of the real map (44 units a km round LAT0, LON0,
 // shifted by OX, OZ), so an old point turns back into latitude and longitude exactly (oldToLatLon) and onto the new
@@ -7,7 +7,7 @@
 // to its real spot instead; the rest are where the old board's maker put them, moved to the nearest ground that suits
 // them (fitSite): on land, clear of the roads, the water and each other, and within reach of a road to drive in by.
 import { SITES, DC_SPOTS, TJ } from '../../src/world/land.js'
-import { AIR, KREPPELBY } from '../../src/data.js'
+import { AIR, KREPPELBY } from '../../src/world/data.js'
 import { oldToLatLon } from '../../src/world/scale.js'
 
 

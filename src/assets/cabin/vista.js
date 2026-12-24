@@ -1,10 +1,10 @@
-// What is seen from the cabin (world/cabinvista.js has where it all is): the woods close by and across the water, the sea,
+// What is seen from the cabin (world/cabin/cabinvista.js has where it all is): the woods close by and across the water, the sea,
 // the houses on the shores and Sköldvik's refinery on the horizon. The trees, houses and lamps are the refinery level's own
 // (assets/oil/), under the cabin's daylight instead of its night.
 import { Fn, attribute, cameraPosition, exp, float, max, mix, normalize, positionWorld, pow, renderGroup, sin, smoothstep, texture, uniform, varying, vec2, vec3, vec4 } from 'three/tsl'
 import * as THREE from 'three/webgpu'
-import { WATER } from '../../world/cabinplan.js'
-import { farTrees, houses, lee as leeOf, skyline, woods } from '../../world/cabinvista.js'
+import { WATER } from '../../world/cabin/cabinplan.js'
+import { farTrees, houses, lee as leeOf, skyline, woods } from '../../world/cabin/cabinvista.js'
 import { rng } from '../../world/geo.js'
 import { noisePicture } from '../oil/air.js'
 import { buildFires, buildGlows } from '../oil/glows.js'

@@ -2,8 +2,8 @@
 // tables, swings and heaps of wood.
 import * as THREE from 'three/webgpu'
 import { rng } from '../../world/geo.js'
-import { FIRES, JETTY, PORCH, SAUNA, WATER, YARD, groundAt, lamp, pathAt, shoreAt } from '../../world/cabinplan.js'
-import { covered } from '../../world/cabinvista.js'
+import { FIRES, JETTY, PORCH, SAUNA, WATER, YARD, groundAt, lamp, pathAt, shoreAt } from '../../world/cabin/cabinplan.js'
+import { covered } from '../../world/cabin/cabinvista.js'
 import { bevel, cloth, drum, orb, pillow, pipe, ring, rod, slab, soft, turned } from '../home/pieces.js'
 import { BRASS, FALU, IRON, STEEL, WHITE, leaf, sheet } from './architecture.js'
 import { cushion, festoon, framed, hooks, ledge, planar, rug } from './furniture.js'

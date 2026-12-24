@@ -1,6 +1,6 @@
 // The tower crane (src/assets/machines/crane.js): drawn in Tinkercad, its mast and its top joined at the slewing ring
 // (a green block in each: model-import.js --part)
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { describe, test, expect } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { crane } from '../src/assets/machines/crane.js'

@@ -1,9 +1,9 @@
 // Debug mode's summon tools (vehicles.js debugSummon over fleet.js junctionRoutes): vehicles called up at a junction
 // get ways through it from each arm to each other, move through it, and go again on debugUnsummon. Built over the main
-// map (tests/mainmap.js), stepped a few seconds at 10 a second.
-import './canvas-stub.js'
+// map (scripts/lib/mainmap.js), stepped a few seconds at 10 a second.
+import '../scripts/lib/canvas-stub.js'
 import { test, expect, describe, beforeAll, afterAll } from 'bun:test'
-import { mainBoard, restoreMap } from './mainmap.js'
+import { mainBoard, restoreMap } from '../scripts/lib/mainmap.js'
 
 describe('debug summon at a junction', () => {
   let B, J

@@ -1,7 +1,7 @@
 # Intersection review (main map)
 
 The main map's junctions, checked for shape and for how traffic flows through them. Names are the debug mode's
-(K-numbers, `src/debuglog.js` `nameNodes`) with the network's node id (`nNN`, as `scripts/trafficbench.cjs` reports
+(K-numbers, `src/devtools/debuglog.js` `nameNodes`) with the network's node id (`nNN`, as `scripts/trafficbench.cjs` reports
 them). The K-numbers are given out in the order of the roads' names, so they shift when roads or junctions come and go:
 those here are of 2026-12-23. Go by the node id or the coordinates (map units) if they don't match.
 
@@ -10,7 +10,7 @@ Regenerate the table: `bun scripts/junctionreview.js` (add `all` for every junct
 ## Method
 
 Shape, `scripts/junctionreview.js`: every junction with three or more ways in (roundabouts and the motorway's merge
-lanes left out), from the road network the game builds (`tests/mainmap.js`):
+lanes left out), from the road network the game builds (`scripts/lib/mainmap.js`):
 
 - **ways in**: five or more is flagged (hard to give each a fair turn without lights).
 - **sharpest angle** between two ways in, measured 8 units out: under 30° flagged, under 40° flagged as acute. Under

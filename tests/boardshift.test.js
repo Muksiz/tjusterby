@@ -1,6 +1,6 @@
 // First person as the world changes under it (src/world/firstperson.js shift): the walker, the car and the camera move
 // with it, the car to the other scene; and out between the boards Esc cuts to the view it is given.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { test, expect, beforeAll, afterAll } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { createFirstPerson } from '../src/world/firstperson.js'

@@ -1,13 +1,13 @@
 // Borgå busstation (land.js BUS_ST, assets/buildings/busStation.js, sites.js busStation):
 // every building, canopy, bike rack, parking bay and entrance pylon stays clear of buses sweeping
 // BUS_ST.inn and BUS_ST.outt, and the 3D assets fit their declared footprints with night lighting.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { describe, test, expect } from 'bun:test'
 import * as THREE from 'three'
 import { Path, sampleCurve } from '../src/world/geo.js'
 import { BUS_ST, SITES, busStAt } from '../src/world/land.js'
 import { dLine } from '../src/world/geo.js'
-import { mainMap, mainRoutes } from './mainmap.js'
+import { mainMap, mainRoutes } from '../scripts/lib/mainmap.js'
 import { MAT } from '../src/world/kit.js'
 import { busTerminal, busCanopy, busBikeShelter } from '../src/assets/buildings/busStation.js'
 

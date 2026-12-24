@@ -1,16 +1,16 @@
 // The starting home's rooms, garden and baked light (issue #425)
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { inflateSync } from 'node:zlib'
 import * as THREE from 'three/webgpu'
-import { HOME_FIRES, HOME_LAMPS, LIGHT_BYTES, LIGHT_COUNT, LIGHT_GRID, LIGHT_SIZE, packLight, probeAt, toGrid, unpackLight } from '../src/world/homelight.js'
+import { HOME_FIRES, HOME_LAMPS, LIGHT_BYTES, LIGHT_COUNT, LIGHT_GRID, LIGHT_SIZE, packLight, probeAt, toGrid, unpackLight } from '../src/world/home/homelight.js'
 import { chunks, join, leaf, piece, roofOver, slab, underRoof, within } from '../src/assets/home/pieces.js'
 import { createSurfaces } from '../src/assets/home/surfaces.js'
 import { buildHomeArchitecture } from '../src/assets/home/architecture.js'
 import { buildHomeInterior } from '../src/assets/home/interior.js'
 import { buildHomeBackyard, lawnAt } from '../src/assets/home/backyard.js'
-import { HOME_LAYOUT } from '../src/world/homeplan.js'
+import { HOME_LAYOUT } from '../src/world/home/homeplan.js'
 
 const S = createSurfaces({ size: 16 })
 const places = { arch: buildHomeArchitecture(S), interior: buildHomeInterior(S), yard: buildHomeBackyard(S) }

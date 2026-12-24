@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test'
-import { fresh, project, exposeDue, busyTrains, busySop } from '../src/game.js'
+import { fresh, project, exposeDue, busyTrains, busySop } from '../src/tycoon/game.js'
 import { createChunkPool } from '../src/world/chunkpool.js'
 import { visitPlot, onPlot, PLOT } from '../src/world/airport.js'
-import { AIR } from '../src/data.js'
+import { AIR } from '../src/world/data.js'
 
 test('funds alone cannot bypass project prerequisites or change an existing route', () => {
   const s = fresh()

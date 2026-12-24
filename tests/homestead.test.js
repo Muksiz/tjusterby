@@ -1,6 +1,6 @@
 // The farmhouse in the middle of Tjusterby (world/homestead.js): moved over Storkärrsvägen, facing east over its
 // yard, its hall in place of a garage, its drive laid out to the road, the plot levelled.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { HOMESTEAD, HOMESTEAD_FROM, homesteadHouse, homesteadPads, paintHomestead } from '../src/world/homestead.js'

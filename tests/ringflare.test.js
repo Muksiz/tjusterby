@@ -1,9 +1,9 @@
 // Headless tests for the roundabouts' flared mouths (src/world/ringflare.js): each road into a ring opens round a kerb
 // arc tangent to the road's edge and to the ring, on both sides alike, with asphalt that doesn't cross itself and
 // ground under it. Run with `bun test`.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test, afterAll } from 'bun:test'
-import { mainMap, restoreMap } from './mainmap.js'
+import { mainMap, restoreMap } from '../scripts/lib/mainmap.js'
 import { ringsOf } from '../src/world/roadland.js'
 import { segsAt } from '../src/world/roadgraph.js'
 import { ringMouths, FLARE_R, FLARE_REACH } from '../src/world/ringflare.js'

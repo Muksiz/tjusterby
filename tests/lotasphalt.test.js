@@ -1,6 +1,6 @@
 // Car parks laid in the roads' asphalt (kit.js asphaltLot, setLotAsphalt): roadmesh.js gives every registered lot
 // material its picture once it has made it, whether the lot was made before the roads or after
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { test, expect } from 'bun:test'
 import { MAT, asphaltLot, setLotAsphalt } from '../src/world/kit.js'
 import { standardMat } from '../src/world/material.js'

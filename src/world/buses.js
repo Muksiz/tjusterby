@@ -5,7 +5,7 @@
 import { slicePolyline, Path, sampleCurve, smooth } from './geo.js'
 import { SITES, BAY, BUS_ST, BUS_STOP, busStAt, busStopOn, oldAt } from './land.js'
 import { radiusAt, roundCorners } from './corners.js'
-import { ROADS, E18, KREPPELBY } from '../data.js'
+import { ROADS, E18, KREPPELBY } from './data.js'
 import { pointOn } from './ways.js'
 import { streetWays } from './fleet.js'
 

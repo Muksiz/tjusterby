@@ -1,7 +1,7 @@
 // Kullo åkeri's lot on the main map: the ground lies level under all of it (fleet.js dirtLevel), and the morning mist
 // keeps off the place (stands.js placeCircles, weather.js mistBanks).
 import { test, expect, afterAll } from 'bun:test'
-import { mainMap, mainRoutes, restoreMap } from './mainmap.js'
+import { mainMap, mainRoutes, restoreMap } from '../scripts/lib/mainmap.js'
 import { dirtLevel } from '../src/world/fleet.js'
 import { placeCircles } from '../src/world/stands.js'
 import { mistBanks } from '../src/world/weather.js'

@@ -32,7 +32,7 @@ import { paintBeaches } from './worldmap/beaches.js'
 import { placeLabels, centreOf, refineryTanks } from './worldmap/places.js'
 import { placeGame, gamePlaces } from './worldmap/gamesites.js'
 import { placeLovisa, LOVISA_SPEC } from './worldmap/lovisasites.js'
-import { LABELS as LOVISA_LABELS } from '../src/data-lovisa.js'
+import { LABELS as LOVISA_LABELS } from '../src/world/data-lovisa.js'
 import { encodePNG } from './worldmap/png.js'
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))

@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from 'bun:test'
-import { mainMap, restoreMap } from './mainmap.js'
+import { mainMap, restoreMap } from '../scripts/lib/mainmap.js'
 import { MARKET, CATHEDRAL_HILL, localToWorld, marketFloor, marketGround, onMarket, marketCells, planOldPorvoo } from '../src/world/props.js'
 import { houseList } from '../src/world/board.js'
 import { marketSquare } from '../src/assets/buildings/market.js'

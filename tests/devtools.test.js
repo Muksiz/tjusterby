@@ -24,6 +24,6 @@ test('the tools stay in developer mode, and the editor is there', () => {
 })
 
 test('the map answers to every tool in the menu, and has no other', () => {
-  const main = readFileSync(join(import.meta.dir, '../src/main.js'), 'utf8'), body = /const DEV_TOOLS = \{([\s\S]*?)\n\}/.exec(main)[1]
+  const main = readFileSync(join(import.meta.dir, '../src/tycoon/main.js'), 'utf8'), body = /const DEV_TOOLS = \{([\s\S]*?)\n\}/.exec(main)[1]
   expect([...body.matchAll(/(?:^|, )\s*(\w+): /gm)].map(m => m[1]).sort()).toEqual([...MAP_TOOLS, ...TRAFFIC_TOOLS].map(t => t.id).sort())
 })

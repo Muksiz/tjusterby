@@ -1,6 +1,6 @@
 // One file per asset (src/assets/<family>/<asset>.js): every file loads on its own and exports something, and the
 // vehicle registry has one builder per kind from its own file.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { test, expect } from 'bun:test'
 import fs from 'fs'
 import path from 'path'

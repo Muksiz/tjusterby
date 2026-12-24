@@ -1,7 +1,7 @@
 // Näste's van, in metres: +x ahead, +z its right, the ground y = 0. Its body is sheet metal (skin.js) with everything cut
-// out of it, its cab is what one sees from the driver's seat. As plain arrays (world/oilkit.js); rides.js makes meshes of
+// out of it, its cab is what one sees from the driver's seat. As plain arrays (world/oil/oilkit.js); rides.js makes meshes of
 // it. No DOM, no three.js.
-import { Buf, PAINT as C, createSite, paint } from '../../world/oilkit.js'
+import { Buf, PAINT as C, createSite, paint } from '../../world/oil/oilkit.js'
 import { both, box2, disc, poly, rounded, skin } from './skin.js'
 import { smooth } from '../../world/geo.js'
 

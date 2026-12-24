@@ -1,6 +1,6 @@
 // The tanker steered by its axles (articulate in world/vehicles.js): driven round a circle and then straight on, its
 // rear wheels and its trailer's cut inside the bend, the trailer swings, and it straightens out again.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { describe, test, expect } from 'bun:test'
 import * as THREE from 'three'
 import { articulate, dragAxles, poseOnPath } from '../src/world/vehicles.js'

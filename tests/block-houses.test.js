@@ -1,6 +1,6 @@
 // Detailed apartment and commercial block buildings (src/assets/buildings/block.js) and their integration in
 // src/world/scenery.js buildHouses: geometry bounds, clearance, determinism, night lighting materials, and batching.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { describe, test, expect } from 'bun:test'
 import fs from 'fs'
 import path from 'path'

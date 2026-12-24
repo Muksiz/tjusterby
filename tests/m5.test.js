@@ -1,4 +1,4 @@
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { headlights } from '../src/assets/vehicles/lights.js'
 import * as THREE from 'three/webgpu'
 import { expect, test } from 'bun:test'

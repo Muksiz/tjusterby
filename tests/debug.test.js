@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test'
-import { PROJECTS } from '../src/game.js'
+import { PROJECTS } from '../src/tycoon/game.js'
 import { DC_SPOTS } from '../src/world/land.js'
 import { kmh } from '../src/world/speeds.js'
-import { CROSS_ROWS, debugOn, debugLines, debugFleet, selLines, tagText, kmhOf, reasonText, reasonColor, REASONS, REASON_COLORS, MANY, settle, settleRows, isStuck, LONG_WAIT } from '../src/debug.js'
+import { CROSS_ROWS, debugOn, debugLines, debugFleet, selLines, tagText, kmhOf, reasonText, reasonColor, REASONS, REASON_COLORS, MANY, settle, settleRows, isStuck, LONG_WAIT } from '../src/devtools/debug.js'
 
 describe('debug mode', () => {
   test('is on only in developer mode with the switch on', () => {
@@ -110,8 +110,8 @@ describe('debug readout, ids and the log', () => {
   })
 })
 
-import { fresh, exposeDue, albertStep, EXPOSE_JAIL, ALBERT_T } from '../src/game.js'
-import { jamLog, exportLog, LOG_README } from '../src/debuglog.js'
+import { fresh, exposeDue, albertStep, EXPOSE_JAIL, ALBERT_T } from '../src/tycoon/game.js'
+import { jamLog, exportLog, LOG_README } from '../src/devtools/debuglog.js'
 
 describe('no bad ending in debug mode (S.noEnd)', () => {
   test('the story run a second time sends nobody to prison', () => {
@@ -145,15 +145,15 @@ describe('the saved log asks for details', () => {
 
 describe('fleet caps and the stress test', () => {
   test('normal play draws a small fleet of each', async () => {
-    const { MAP_CAP, STRESS_MAX } = await import('../src/caps.js')
+    const { MAP_CAP, STRESS_MAX } = await import('../src/tycoon/caps.js')
     expect(MAP_CAP.dumper).toBe(8)
     expect(MAP_CAP.lastbil).toBe(5)
     expect(STRESS_MAX).toBeGreaterThan(1)
   })
 
   test('the stress factor is 1 unless debug mode asks for more, and never past STRESS_MAX', async () => {
-    const { stressOf } = await import('../src/debug.js')
-    const { STRESS_MAX } = await import('../src/caps.js')
+    const { stressOf } = await import('../src/devtools/debug.js')
+    const { STRESS_MAX } = await import('../src/tycoon/caps.js')
     expect(stressOf({})).toBe(1)
     expect(stressOf(null)).toBe(1)
     expect(stressOf({ debugStress: 2 })).toBe(2)
@@ -162,8 +162,8 @@ describe('fleet caps and the stress test', () => {
   })
 
   test('Jokerit\'s sticker always lands on one of the dump trucks the map draws', async () => {
-    const { fresh, buy, JOK_BY, JOK_SHOWN, JOK_STEP } = await import('../src/game.js')
-    const { MAP_CAP } = await import('../src/caps.js')
+    const { fresh, buy, JOK_BY, JOK_SHOWN, JOK_STEP } = await import('../src/tycoon/game.js')
+    const { MAP_CAP } = await import('../src/tycoon/caps.js')
     expect(JOK_SHOWN).toBe(MAP_CAP.dumper)
     expect(JOK_BY).toBeLessThanOrEqual(JOK_SHOWN)
     // (certain by the JOK_BY-th)

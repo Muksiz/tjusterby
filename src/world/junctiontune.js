@@ -1,15 +1,15 @@
-// Junctions tuned by hand in the junction editor (src/junctionedit.js, developer mode): junctiontune.json, by board,
+// Junctions tuned by hand in the junction editor (src/devtools/junctionedit.js, developer mode): junctiontune.json, by board,
 // each junction by where it stood in the map's import ("x,z", rounded), with
 //   round: how far all its kerb corners reach round, times (roadgeom.js reachOf: 1 as the road types say)
 //   corners: { i: times } its i-th corner's (the order of its shape's corners) on top of that
 //   move: [dx, dz] the junction moved: the roads into it bent along with it, the bend eased out over EASE units of each
 //     (no further than half of a segment), the rest of the road where it was
-// tuneNet applies them to the network as the import gives it, before anything else reads it (index.js, tests/mainmap.js),
+// tuneNet applies them to the network as the import gives it, before anything else reads it (index.js, scripts/lib/mainmap.js),
 // so the traffic, the ground and the forest follow a moved junction as they do the map's own roads. A junction no longer
 // found (the map imported again and changed there) is left out, and listed by unmatched.
 // No DOM, no three.js.
 import TUNES from './junctiontune.json'
-import { nameNodes } from '../debuglog.js'
+import { nameNodes } from '../devtools/debuglog.js'
 
 export const EASE = 25
 // how near a node must be to the place a tuning names to be the junction it is for
@@ -114,7 +114,7 @@ export function nodeAt(N, p, r = 6) {
 }
 // every junction in K order (debuglog.js nameNodes over the traffic graph's nodes: roundabouts, lights and three arms
 // or more, not two roads meeting end to end), each once with its network node: [{ nid, kid, name, kind }]. The
-// junction editor's list and its Föregående/Nästa (src/junctionedit.js)
+// junction editor's list and its Föregående/Nästa (src/devtools/junctionedit.js)
 export function junctionList(graphNodes, N) {
   const seen = new Set(), out = []
   for (const n of nameNodes(graphNodes)) {

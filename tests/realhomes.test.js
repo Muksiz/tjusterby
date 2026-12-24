@@ -1,5 +1,5 @@
 // The streets dressed after the real homes there (scripts/worldmap/realhomes.js, homefacts.json).
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { BRICKS, ROOFS, eraOf, likeness, mixOf, paintKind, realHomes, roofColour, roofKind } from '../scripts/worldmap/realhomes.js'

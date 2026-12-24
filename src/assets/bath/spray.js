@@ -2,7 +2,7 @@
 // baths and over the warm pools. Sheets and soft clouds; nothing here casts a shadow.
 import * as THREE from 'three/webgpu'
 import { attribute, positionView, smoothstep, texture, uniform, uv, varying, vec2, vec3, vec4 } from 'three/tsl'
-import { UP } from '../../world/bathplan.js'
+import { UP } from '../../world/bath/bathplan.js'
 import { probeCoords } from './kit.js'
 import { WATERS } from './surfaces.js'
 

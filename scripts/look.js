@@ -30,16 +30,16 @@ import { existsSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, sta
 import { homedir, tmpdir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { SPOTS } from './lookspots.js'
-import { frameGate } from './lookframes.js'
-import { placeId, parseArgs, namedPlaces, findPlaces, coords, nextPose, roundPoses, worldPose } from './lookplan.js'
+import { SPOTS } from './lib/lookspots.js'
+import { frameGate } from './lib/lookframes.js'
+import { placeId, parseArgs, namedPlaces, findPlaces, coords, nextPose, roundPoses, worldPose } from './lib/lookplan.js'
 
 const SELF = fileURLToPath(import.meta.url), ROOT = resolve(dirname(SELF), '..')
 const TAG = join(process.env.XDG_RUNTIME_DIR || tmpdir(), 'tjusterby-look-' + createHash('sha1').update(ROOT).digest('hex').slice(0, 10))
 const SOCK = TAG + '.sock', LOG = TAG + '.log'
 const IDLE = 20 * 60e3
 // (the tool itself changed: a running one is replaced)
-const VERSION = ['look.js', 'lookplan.js', 'lookframes.js', 'lookspots.js', 'bathviews.js'].map(f => statSync(join(ROOT, 'scripts', f)).mtimeMs).join()
+const VERSION = ['look.js', 'lib/lookplan.js', 'lib/lookframes.js', 'lib/lookspots.js', 'lib/bathviews.js'].map(f => statSync(join(ROOT, 'scripts', f)).mtimeMs).join()
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 
 if (process.argv[2] === '--serve') await serve()
@@ -164,7 +164,7 @@ async function serve() {
     // (the map only: every panel, chip and label hidden)
     await page.addStyleTag({ content: story ? 'body *:not(#view):not(#view *){visibility:hidden!important}' : 'body>*:not(main),main>*:not(.mapbox),.mapbox>*:not(canvas:not(.loadbg)){display:none!important}' })
     // (every building bought and full fleets: what debug mode shows, without its marks and panels)
-    if (world.built) await page.evaluate(async () => { const { debugFleet } = await import('/src/debug.js'), W = window.__world, sync = W.sync; W.sync = G => sync(debugFleet(G))
+    if (world.built) await page.evaluate(async () => { const { debugFleet } = await import('/src/devtools/debug.js'), W = window.__world, sync = W.sync; W.sync = G => sync(debugFleet(G))
       // (the debug switch, left off, makes the game draw its world again)
       const off = document.querySelector('input[name=debug][value=off]'); off.checked = true; off.dispatchEvent(new Event('change', { bubbles: true })) })
     boot = kind

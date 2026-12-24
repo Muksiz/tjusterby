@@ -3,7 +3,7 @@
 // raised garden beds, plants, and an aimlessly roaming dog) and a separate always-open garage.
 // A dirt road runs from the garage out to Tjusterbyvägen (playerHomeDrive, a lane as lanes.js has them).
 // Pure layout, terrain grading, painting, clearances, and entry triggers. No DOM, no three.js.
-import { HOME_LAYOUT, HOME_SCALE } from './homelayout.js'
+import { HOME_LAYOUT, HOME_SCALE } from './home/homelayout.js'
 import { KIND, KINDS } from './lanes.js'
 
 // Where the map import (public/map/main/houses.json) puts the original A-frame in Tjusterby

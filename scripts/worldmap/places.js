@@ -1,7 +1,7 @@
-// The map's named places (issue #136): the old board's place names (src/data.js LABELS) found where they
+// The map's named places (issue #136): the old board's place names (src/world/data.js LABELS) found where they
 // really are in OpenStreetMap, and the game's landmarks (the cathedral, Kungsporten's stores, Sköldvik's refinery) on
 // their real spots. No IO.
-import { LABELS } from '../../src/data.js'
+import { LABELS } from '../../src/world/data.js'
 import { rng } from '../../src/world/geo.js'
 import { footprint } from './houses.js'
 

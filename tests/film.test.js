@@ -1,21 +1,21 @@
-// The intro film's drive (src/film/route.js) on the real map: the 745 from Hindhår along Kungsvägen, right onto
+// The intro film's drive (cinematics/drive745/film/route.js) on the real map: the 745 from Hindhår along Kungsvägen, right onto
 // Tjusterbyvägen, right onto Storkärrsvägen and into the farm's drive, its speeds, gears and shots.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { afterAll, describe, expect, test } from 'bun:test'
-import { TJ_SIGN, streetPath, filmRoute, drive, gearbox, filmShots, routeAt, sNear, timeAt, wheelTracks, halfBumps, slipAt, slideAt, limiterAt, introShots, BLACK, LEGS, SPEED, GEARS, RPM, BREAK_SHORT, HOLD, MAX_STEER } from '../src/film/route.js'
+import { TJ_SIGN, streetPath, filmRoute, drive, gearbox, filmShots, routeAt, sNear, timeAt, wheelTracks, halfBumps, slipAt, slideAt, limiterAt, introShots, BLACK, LEGS, SPEED, GEARS, RPM, BREAK_SHORT, HOLD, MAX_STEER } from '../cinematics/drive745/film/route.js'
 import { HOMESTEAD } from '../src/world/homestead.js'
-import { limiterWaves } from '../src/film/diesel.js'
-import { scrapeSamples } from '../src/film/scrape.js'
+import { limiterWaves } from '../cinematics/drive745/film/diesel.js'
+import { scrapeSamples } from '../cinematics/drive745/film/scrape.js'
 import { rng } from '../src/world/geo.js'
 import video, { DRIVE } from '../cinematics/drive745/film.js'
-import { TITLE_CARDS, TITLE_ENDS, TITLE_TOTAL, titleFrame } from '../src/film/titles.js'
-import { CURTAINS, LENGTH, POINTS, foldedLine } from '../src/film/aurora.js'
+import { TITLE_CARDS, TITLE_ENDS, TITLE_TOTAL, titleFrame } from '../cinematics/drive745/film/titles.js'
+import { CURTAINS, LENGTH, POINTS, foldedLine } from '../cinematics/drive745/film/aurora.js'
 import { readFileSync } from 'node:fs'
-import { ROOT } from './mainmap.js'
-import { INTRO_RECT } from '../src/film/rect.js'
-import { tuck, TRACK, RADIUS, HALF_TYRE, WING } from '../src/film/car745.js'
+import { ROOT } from '../scripts/lib/mainmap.js'
+import { INTRO_RECT } from '../cinematics/drive745/film/rect.js'
+import { tuck, TRACK, RADIUS, HALF_TYRE, WING } from '../cinematics/drive745/film/car745.js'
 import { TYPES, nearestOn } from '../src/world/roadgraph.js'
-import { mainMap, restoreMap } from './mainmap.js'
+import { mainMap, restoreMap } from '../scripts/lib/mainmap.js'
 
 afterAll(restoreMap)
 

@@ -1,9 +1,9 @@
 // Headless test that the fleets' routes (infra.js route) have no two points in the same place: where two pieces met at
 // a shared point each kept its own, with its own lane, so the lane stepped sideways in no distance and a truck's front
 // axle (vehicles.js articulate) was jerked across it, its pace leaping for a frame. Run with `bun test`.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test, afterAll } from 'bun:test'
-import { mainRoutes, restoreMap } from './mainmap.js'
+import { mainRoutes, restoreMap } from '../scripts/lib/mainmap.js'
 
 afterAll(restoreMap)
 

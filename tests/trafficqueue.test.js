@@ -1,11 +1,11 @@
 // Headless tests for the trips' queue costs (src/world/traffic.js congest) on the main map: the cars standing in a
 // queue up to a junction make the way in there cost more to a trip, slowly, capped, and the plans take it up only when
 // it has moved enough and not too often (so the trips can't swing from one road to another and back). Run with `bun test`.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test, afterAll } from 'bun:test'
 import { traffic, QUEUE_COST, QUEUE_CAP, QUEUE_TAU, QUEUE_MOVE, QUEUE_REPLAN } from '../src/world/traffic.js'
 import { rng } from '../src/world/geo.js'
-import { mainMap, mainBoard, restoreMap } from './mainmap.js'
+import { mainMap, mainBoard, restoreMap } from '../scripts/lib/mainmap.js'
 
 afterAll(restoreMap)
 const { L } = mainMap()

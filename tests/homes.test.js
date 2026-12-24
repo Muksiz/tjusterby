@@ -1,6 +1,6 @@
 // The house styles (src/assets/buildings/homes.js, homeStyles.js): each one's model, the map picker's choice among
 // them, their instanced drawing and the close-up trim.
-import './canvas-stub.js'
+import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { readFileSync } from 'node:fs'
