@@ -62,9 +62,9 @@ function pumpHouse(s, x, z, r) {
     }
     run(-w / 2, -d / 2, w / 2, -d / 2, [[3.8, 'door'], [10, 1]]); run(-w / 2, d / 2, w / 2, d / 2, [[3, 1], [7.5, 1], [12, 1]]); run(-w / 2, -d / 2, -w / 2, d / 2, [[5, 1]]); run(w / 2, -d / 2, w / 2, d / 2, [[6, 'door']])
     // (the machines nobody wanted, and the beams that came down)
-    for (const e of [-3.6, 1.2]) { s.box(e, -.4, 1.4, 2.8, .8, 1.4, C.conc); s.lathe(e - .3, 1, 1.4, [[0, -.9], [.5, -.85], [.55, .6], [.2, .7], [.2, 1.2]], IRON, { axis: 'x', seg: 12, sharp: true }); s.lathe(e + 1, 1, 1.4, [[0, -.3], [.6, -.2], [.66, .1], [0, .3]], IRON, { axis: 'x', seg: 12 }); s.pipe([[e + 1, 1.5, 1.4], [e + 1, 3.1, 1.4], [e + 1, 3.1, 5.6], [e + 1, -.2, 5.6]], .16, IRON); s.wall(e, 1.4, 2.8, 1.4, -1, 1.7) }
+    for (const e of [-3.6, 1.2]) { s.box(e, -.4, 1.4, 2.8, .8, 1.4, C.conc); s.lathe(e - .3, 1, 1.4, [[0, -.9], [.5, -.85], [.55, .6], [.2, .7], [.2, 1.2]], IRON, { axis: 'x', seg: 12, sharp: true }); s.lathe(e + 1, 1, 1.4, [[0, -.3], [.6, -.2], [.66, .1], [0, .3]], IRON, { axis: 'x', seg: 12 }); s.pipe([[e + 1, 1.5, 1.4], [e + 1, 3.1, 1.4], [e + 1, 3.1, 5.6], [e + 1, -.2, 5.6]], .16, IRON); s.wall(e, 1.4, 2.8, 1.4, -1, .4); s.wall(e + .1, 1.4, 2.4, 1.1, -1, 1.55, { along: 'x' }) }
     s.bar(-6.5, .1, -3, 4.6, 3.4, 3.8, .22, WOOD); s.bar(5.8, 3.1, -4.8, 1, .1, 1.8, .2, WOOD); s.bar(-7.4, 3.2, 1, -2.2, .1, -2.6, .18, WOOD)
-    s.lathe(5, -.2, 2.4, [[.32, 0], [.32, .95], [0, .95]], C.blue, { seg: 12, sharp: true }); s.post(5, 2.4, .33, -1, 1)
+    s.lathe(5, -.2, 2.4, [[.32, 0], [.32, .95], [0, .95]], C.blue, { seg: 12, sharp: true }); s.post(5, 2.4, .33, -1, .75)
     s.sign('PUMPHUS 3', -3.7, 2.86, -d / 2 - .21, 2.6, .5, Math.PI, { bg: '#5d5a4a', fg: '#c9bfa0' })
     s.spot('pumphouse', -3.7, 0, -2.6, 'Lyssna', 1.6)
   })
@@ -79,9 +79,10 @@ function fallen(s) {
     for (const e of [-1, 1]) s.lathe(m + e * l / 2, h, z, [[rad - .12, e * .001], [rad, e * .001]].sort((a, b) => (b[0] - a[0]) * -e), IRON, { axis: 'x', seg: 22 })
     for (let q = -l / 2 + 4; q < l / 2; q += 7) s.lathe(m + q, h, z, [[rad, -.14], [rad + .14, -.14], [rad + .14, .14], [rad, .14]], IRON, { axis: 'x', seg: 22, sharp: true })
     for (const q of [-12, 3]) s.lathe(m + q, h + 1, z - 1.9, [[.5, .6], [.5, -.7], [.7, -.7], [.7, -.85], [0, -.85]], IRON, { axis: 'z', seg: 14, sharp: true })
-    // (trodden earth inside it, and its sides)
+    // (trodden earth inside it, and its sides; its back is walked along by whoever comes from above)
+    for (let q = -l / 2; q < l / 2 - .1; q += l / 6) s.wall(m + q + l / 12, z, l / 6, rad * 2, h + rad - .3, h + rad, { along: 'x' })
     const n = 9; for (let k = 0; k < n; k++) { const a = x0 + l * k / n, b = x0 + l * (k + 1) / n; s.floor(a, z - 1.45, b, z + 1.45, .06, { see: false, p: paint(0x35301f, .05, { keep: true }), edge: false }) }
-    for (const e of [-1, 1]) { s.line(x0, z + e * 1.95, x1, z + e * 1.95, -2, 4, .34); for (let x = x0 + 1; x < x1; x += 1.3) { if (Math.sin(x * 2.1) > -.4) s.plant('moss', x, h + Math.sqrt(rad * rad - 1.2) - .08, z + e * 1.05 + .3, .9); if (Math.sin(x * 5) > 0) s.plant('fern', x, Math.max(-.2, under(x, z + e * 2.8)), z + e * 2.8, 1.1) } }
+    for (const e of [-1, 1]) { s.line(x0, z + e * 1.95, x1, z + e * 1.95, -2, 2.95, .34); for (let x = x0 + 1; x < x1; x += 1.3) { if (Math.sin(x * 2.1) > -.4) s.plant('moss', x, h + Math.sqrt(rad * rad - 1.2) - .08, z + e * 1.05 + .3, .9); if (Math.sin(x * 5) > 0) s.plant('fern', x, Math.max(-.2, under(x, z + e * 2.8)), z + e * 2.8, 1.1) } }
     for (let x = x0 + 2; x < x1; x += 2.2) s.plant(Math.sin(x * 3) > .2 ? 'grass' : 'moss', x, h + rad - .04, z, .9)
   })
   s.spot('fallen', -112, 0, 428, 'Känn', 1.8)
@@ -95,7 +96,7 @@ function wagons(s) {
     for (const [x, tank] of [[-201, 1], [-187, 1], [-174.5, 0]]) {
       s.box(x, 1, z, 11, .35, 2.5, IRON); for (const e of [-3.7, -2, 2, 3.7]) for (const q of [-.76, .76]) s.lathe(x + e, .62, z + q, [[0, -.07], [.46, -.07], [.46, .07], [0, .07]], IRON, { axis: 'z', seg: 14, sharp: true })
       if (tank) { s.vessel(x, 2.75, z, 1.4, 10.6, IRON); s.cyl(x, 4.05, z, .5, .5, IRON, { seg: 12 }); s.bar(x + .9, 1.2, z + 1.5, x + .9, 4.6, z + 1.2, .05, IRON); s.bar(x + 1.4, 1.2, z + 1.5, x + 1.4, 4.6, z + 1.2, .05, IRON); s.sign('NESTE', x - 2.6, 2.9, z + 1.42, 3, .8, 0, { bg: null, fg: '#b9b09a' }) } else { for (const e of [-1, 1]) s.box(x, 1.35, z + e * 1.2, 10.6, 1.3, .1, IRON); s.box(x - 5.25, 1.35, z, .1, 1.3, 2.4, IRON); s.box(x, 1.36, z, 10.4, .5, 2.2, paint(0x35301f, .05, { keep: true })); for (let k = -4; k < 5; k += 1.1) s.plant(k > 1 ? 'fern' : 'grass', x + k, 1.85, z + Math.sin(k * 3) * .6, 1); s.plant('birch', x + 1.5, 1.8, z + .1, .45) }
-      s.wall(x, z, 11.4, 2.6, -1, 4.4)
+      if (tank) { s.wall(x, z, 11.4, 2.5, -1, 1.35); s.wall(x, z, 10.6, 2.8, 1, 4.15, { along: 'x' }) } else { s.wall(x, z, 11, 2.5, -1, 1.86); for (const e of [-1, 1]) s.wall(x, z + e * 1.2, 10.6, .1, 1, 2.65); s.wall(x - 5.25, z, .1, 2.4, 1, 2.65) }
       for (let k = -4.6; k < 5; k += .8) if (tank) s.plant('moss', x + k, 4.06, z + Math.sin(k * 5) * .4, .8)
     }
   })
@@ -105,7 +106,7 @@ function wagons(s) {
 function wreck(s, x, z) {
   s.chunk('wreck'); s.at(x, hill(x, z), z, 1, () => {
     s.box(0, .35, 0, 9.4, .3, 1.1, IRON); s.box(3.6, .5, 0, 2.1, 1.1, 2.3, IRON); s.box(3.1, 1.6, 0, 1.2, 1, 2.2, IRON); for (const q of [-1, 1]) { s.box(4.68, .7, q * .8, .06, .3, .4, C.black); for (const e of [3.6, -1.6, -3]) s.lathe(e, .3, q * 1.05, [[0, -.16], [.5, -.16], [.5, .16], [0, .16]], C.black, { axis: 'z', seg: 12, sharp: true }) }
-    s.box(3.73, 1.7, 0, .04, .7, 1.9, C.black); s.vessel(-1.6, 1.75, 0, 1.12, 6.4, IRON); s.wall(0, 0, 9.4, 2.5, -1, 2.8); for (let k = -4; k < 2; k += .9) s.plant('moss', k, 2.76, Math.sin(k * 4) * .3, .8)
+    s.box(3.73, 1.7, 0, .04, .7, 1.9, C.black); s.vessel(-1.6, 1.75, 0, 1.12, 6.4, IRON); s.wall(0, 0, 9.4, 2.4, -1, .95); s.wall(-1.6, 0, 6.4, 2.24, -1, 2.87, { along: 'x' }); s.wall(2.9, 0, 1.8, 2.3, -1, 2.9); for (let k = -4; k < 2; k += .9) s.plant('moss', k, 2.76, Math.sin(k * 4) * .3, .8)
     s.plant('birch', 2.1, .5, .2, .7)
   })
 }
@@ -114,11 +115,12 @@ function pond(s) {
   const { x, z, w, d } = POND, top = Math.max(...[-1, 0, 1].flatMap(i => [-1, 0, 1].map(j => hill(x + i * w / 2, z + j * d / 2) + lift(x + i * w / 2, z + j * d / 2)))) + .12
   s.chunk('pond'); s.span(x, z, top, x + 1, z, top, under => {
     s.box(x, -.62, z, w, .5, d, WATER)
-    for (const e of [-1, 1]) { s.box(x, -4, z + e * d / 2, w + .5, 4, .5, C.conc); s.box(x + e * w / 2, -4, z, .5, 4, d, C.conc); s.wall(x, z + e * d / 2, w + .5, .5, -4, 1); s.wall(x + e * w / 2, z, .5, d, -4, 1) }
-    s.wall(x, z, w, d, -4, 1)
+    for (const e of [-1, 1]) { s.box(x, -4, z + e * d / 2, w + .5, 4, .5, C.conc); s.box(x + e * w / 2, -4, z, .5, 4, d, C.conc); s.wall(x, z + e * d / 2, w + .5, .5, -4, .02); s.wall(x + e * w / 2, z, .5, d, -4, .02) }
+    // (nobody comes down in the water, from however high up)
+    s.wall(x, z, w - .5, d - .5, -4, 90)
     for (let k = 0; k < 70; k++) { const a = k * 2.4, e = .72 + (k % 7) * .035; s.plant('reed', x + Math.cos(a) * w * .5 * Math.min(1, e), -.5, z + Math.sin(a) * d * .5 * Math.min(1, e), .7 + (k % 5) * .13) }
     for (let k = 0; k < 40; k++) { const t = k / 40 * TAU, c = Math.cos(t), q = Math.sin(t), m = Math.max(Math.abs(c), Math.abs(q)); s.plant(k % 3 ? 'moss' : 'berry', x + c / m * w / 2, -.04, z + q / m * d / 2, .7); if (k % 2) s.plant('fern', x + c / m * (w / 2 + 1), under(x + c / m * (w / 2 + 1), z + q / m * (d / 2 + 1)), z + q / m * (d / 2 + 1), .9) }
-    s.pipe([[x - w / 2 - 5, .7, z - 2], [x - w / 2 + 1.6, .7, z - 2], [x - w / 2 + 1.6, -.2, z - 2]], .42, IRON); s.wall(x - w / 2 - 2.4, z - 2, 5, .9, -1, 1.2)
+    s.pipe([[x - w / 2 - 5, .7, z - 2], [x - w / 2 + 1.6, .7, z - 2], [x - w / 2 + 1.6, -.2, z - 2]], .42, IRON); s.wall(x - w / 2 - 2.4, z - 2, 5, .84, -1, 1.12, { along: 'x' })
   })
 }
 // pipe portals that have begun to lean, their pipes sagging from one to the next
@@ -141,7 +143,7 @@ function laavu(s) {
     for (let k = 0; k < 16; k++) log2(-W - .5, 2.38 - k * .13, .1 + k * .19, W + .5, 2.38 - k * .13, .1 + k * .19, .1)
     for (let k = 0; k < 5; k++) for (const e of [-W, W]) log2(e, .1 + k * .2, 2.8 - k * .1, e, .1 + k * .2, .7 + k * .28, .1)
     s.box(0, -.3, 1.5, W * 2, .7, 2.4, WOOD); s.floor(-W, .3, W, 2.7, .4, { draw: false }); for (let k = 0; k < 9; k++) s.bar(-W, .41, .45 + k * .27, W, .41, .45 + k * .27, .24, GREY, { h: .04 })
-    s.wall(0, 2.8, W * 2, .4, -1, 2)
+    s.wall(0, 2.8, W * 2, .4, -1, .65)
     // the fire in its ring of stones, logs to sit on, the pot on its hook
     for (let k = 0; k < 9; k++) { const a = k / 9 * TAU; s.plant('rock', Math.cos(a) * .62, -.05, -2.4 + Math.sin(a) * .62, .24) }
     for (const a of [.3, 1.4, 2.5]) log2(-Math.cos(a) * .5, .05, -2.4 - Math.sin(a) * .5, Math.cos(a) * .4, .22, -2.4 + Math.sin(a) * .4, .07)
@@ -218,7 +220,7 @@ function deep(s, r, free, tree) {
     const open = inR([OLD_AT[0], OLD_AT[1], OLD_AT[2], 394], px, pz), thick = (open ? .3 : .62) * Math.min(1, .5 + w / 12), dry = noise(px, pz, 22, 13) > .6
     if (a < thick) tree(w < 5 && b < .5 || b < .16 ? 'birch' : dry ? 'pine' : 'spruce', px, pz, r() < .2 ? r.range(1.5, 1.95) : r.range(.7, 1.45), .15)
     else if (a < thick + .025) tree('snag', px, pz, r.range(.7, 1.2))
-    else if (a < thick + .08) { const q = r.range(.35, 1.5); s.plant('rock', px, hill(px, pz) - q * .1, pz, q); if (q > .6) s.solids.push({ x: px, z: pz, r: q * .85, y0: lift(px, pz) - 2, y1: lift(px, pz) + hill(px, pz) + q * .7 }); for (let k = 0; k < 3; k++) s.plant('moss', px + Math.cos(k * 2) * q, hill(px, pz), pz + Math.sin(k * 2) * q, .8) }
+    else if (a < thick + .08) { const q = r.range(.35, 1.5); s.plant('rock', px, hill(px, pz) - q * .1, pz, q); if (q > .6) s.solids.push({ x: px, z: pz, r: q * .85, y0: lift(px, pz) - 2, y1: lift(px, pz) + hill(px, pz) + q * .75, fall: [[0, 0], [q * .5, q * .12], [q * .85, q * .35]] }); for (let k = 0; k < 3; k++) s.plant('moss', px + Math.cos(k * 2) * q, hill(px, pz), pz + Math.sin(k * 2) * q, .8) }
     else if (a < thick + .1) { const t = r() * TAU, ex = px + Math.cos(t) * 6.5, ez = pz - Math.sin(t) * 6.5; if (free(ex, ez) && offTrail(ex, ez) > 1.4 && offTrail((px + ex) / 2, (pz + ez) / 2) > 1.4) s.plant('log', px, Math.min(hill(px, pz), hill(ex, ez)), pz, r.range(.8, 1.2), { a: t }) }
     else if (a < thick + .13) s.plant('stump', px, hill(px, pz), pz, r.range(.7, 1.2))
     else if (a < thick + .17 && b < .8) tree('spruce', px, pz, r.range(.1, .35), 0)

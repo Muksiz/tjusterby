@@ -93,6 +93,8 @@ export function feeds(s, r) {
           s.pipe([[px, 5.3, z0 + 1 + k * .25], [px, up, z0 + 1 + k * .25], [px, up, to + (k % 3) * .7], [px, 8.75, to + (k % 3) * .7]], rad, p)
           s.valve(px, 6.5 + (k % 2) * .7, z0 + 1 + k * .25, rad, C.dark, 'y'); for (let d = z0 + 5 + k; d < to - 2; d += 7) s.flange(px, up, d, rad, p, 'z')
         }
+        // (on top of them all)
+        s.wall(lx, (z0 + to) / 2 + .8, 3, to - z0 - 1, y - .15, y + .65)
         // (portals either side of the road)
         for (let d = z0 + 4.5; d < to - 1; d += 6.5) { const [wx, , wz] = s.world(lx, 0, d); if (onRoad(wx, wz, 1.4) || s.solids.some(o => o.ax === undefined && o.y0 < lift(wx, wz) + 5 && Math.hypot(o.x - wx, o.z - wz) < 1.5 + (o.r ?? 0))) continue; for (const e of [-1.7, 1.7]) { s.bar(lx + e, 0, d, lx + e, y + .9, d, .22, C.beam); s.post(lx + e, d, .16, 0, y); s.box(lx + e, 0, d, .7, .3, .7, C.conc) } for (const h of [y - .26, y + .3]) s.bar(lx - 1.7, h, d, lx + 1.7, h, d, .16, C.beam, { h: .22 }); s.bar(lx - 1.7, 6.5, d, lx + 1.7, 3, d, .1, C.beam); s.lamp(lx, y - .7, d, 'sodium', .9) }
       }
@@ -119,7 +121,7 @@ export function pipeBed(s, w, d, r) {
     if (r() < .5) s.valve(a + (b - a) * r.range(.15, .4), h, z, rad, C.dark, 'x'); if (r() < .6) s.flange(a + (b - a) * r.range(.6, .9), h, z, rad, p)
     z += rad * 2 + r.range(.12, .5)
   }
-  s.wall(0, 0, w + .6, d + .3, 0, 2.6)
+  s.wall(0, 0, w + .6, d + .3, 0, 2.45)
 }
 
 // ---------- the reactor pair ----------
@@ -129,7 +131,7 @@ export function twins(s, r) {
   // two squat reactors in silver cladding, bridged together at three heights
   for (const e of [-1, 1]) s.at(e * 9, 0, 4, 0, () => {
     const R = 4.6
-    s.lathe(0, 0, 0, [[4.3, 0], [4.3, 1], [R, 1.5], [R, 15.2], [4.1, 16.8], [2.6, 17.9], [0, 18.3]], C.worn2, { seg: 32 }); s.post(0, 0, R + .03, 0, 18.3)
+    s.lathe(0, 0, 0, [[4.3, 0], [4.3, 1], [R, 1.5], [R, 15.2], [4.1, 16.8], [2.6, 17.9], [0, 18.3]], C.worn2, { seg: 32 }); s.post(0, 0, R + .03, 0, 18.3, { fall: [[0, 0], [2.6, .4], [4.1, 1.5], [R, 2.6]] })
     for (let y = 2.6; y < 15; y += 2.5) s.lathe(0, y, 0, [[R, -.05], [R + .03, 0], [R, .05]], C.alu2, { seg: 32, fine: true })
     for (let k = 0; k < 12; k++) { const a = k / 12 * TAU; s.bar(Math.cos(a) * (R + .02), 1.5, Math.sin(a) * (R + .02), Math.cos(a) * (R + .02), 15.2, Math.sin(a) * (R + .02), .05, C.alu2, { fine: true }) }
     for (const y of [LEVELS[0], WALK]) {
@@ -140,7 +142,7 @@ export function twins(s, r) {
     for (let k = 0; k < 11; k++) { const rad = r.range(.07, .2), o = R + .22 + rad + (k % 3) * .16, pts = []; let a = r() * TAU, y = r.range(1, 3); pts.push([Math.cos(a) * o, 0, Math.sin(a) * o]); for (let j = 0; j < 4; j++) { pts.push([Math.cos(a) * o, y, Math.sin(a) * o]); const to = a + r.range(.4, 1.1) * (k % 2 ? 1 : -1); for (let t = 1; t <= 4; t++) { const b = a + (to - a) * t / 4; pts.push([Math.cos(b) * o, y, Math.sin(b) * o]) } a = to; const was = y; y += r.range(1.2, 3.4); if (y > 5 && y < 7.2) y = was === 5.1 ? 7.4 : 5.1; if (y > 11.4) break } pts.push([Math.cos(a) * R * .97, pts.at(-1)[1], Math.sin(a) * R * .97]); s.pipe(pts, rad, k % 4 ? C.silver : C.alu, { seg: 7 }) }
     // the platform over it, and the great duct out of its top
     s.floor(-3.5, -3.5, 3.5, 3.5, LEVELS[2], { rail: { n: true, s: true, e: e < 0 ? [[-.65, .65]] : true, w: [[-.65, .65]] } }); for (const [x, z] of [[-3.3, -3.3], [3.3, -3.3], [3.3, 3.3], [-3.3, 3.3]]) s.bar(x * .7, 16.6, z * .7, x, LEVELS[2] - .15, z, .24, C.beam)
-    duct(s, [[0, 17.8, 0], [0, 23, 0], [0, 23, 9.4], [0, 1.7, 9.4], [e * -5.6, 1.7, 9.4]], 1.15); s.post(0, 0, 1.2, 17, 23); s.post(0, 9.4, 1.2, 0, 23)
+    duct(s, [[0, 17.8, 0], [0, 23, 0], [0, 23, 9.4], [0, 1.7, 9.4], [e * -5.6, 1.7, 9.4]], 1.15); s.post(0, 0, 1.2, 17, 24.1); s.post(0, 9.4, 1.2, 0, 24.1)
     for (const [x, z] of [[-2.6, 2.4], [2.6, -2.4]]) { s.lathe(x, LEVELS[2], z, [[.3, 0], [.3, 1.1], [.45, 1.1], [.45, 1.3], [0, 1.3]], C.red, { seg: 10, sharp: true }); s.post(x, z, .45, LEVELS[2], LEVELS[2] + 1.3) }
     s.lamp(3, LEVELS[2] + 3, 3, 'cold', 1.6); s.bar(3.4, LEVELS[2], 3.4, 3.4, LEVELS[2] + 3, 3.4, .07, C.steel); s.steam(-2.6, 20.4, 2.4, .8, { size: 1 })
   })
@@ -160,8 +162,8 @@ export function twins(s, r) {
   s.winding(-2, -17, 4.45, 5.65, Math.PI - 1.72, 1.72, 0, LEVELS[0]); catwalk(s, 2.35, -17, 4.65, -17, LEVELS[0], { p: C.beam }); catwalk(s, 9, -12.65, 9, -1.95, LEVELS[0], { p: C.beam }); catwalk(s, -2, -12.65, -2, -9, LEVELS[0], { p: C.beam })
   s.floor(-9.65, -9, -1.35, -7.7, LEVELS[0], { rail: { n: [[-2.65, -1.35]], e: true, w: true, s: [[-9.65, -8.35]] } }); catwalk(s, -9, -7.7, -9, -1.95, LEVELS[0], { p: C.beam })
   // the coke drum's old dome, the ducts between, and the beds of pipe before it all
-  s.lathe(12, 0, 21, [[6, 0], [6, 7], [5.5, 9.4], [4.2, 11.3], [2.2, 12.6], [0, 13]], C.iron, { seg: 30 }); s.post(12, 21, 6.05, 0, 12); for (let k = 0; k < 14; k++) { const a = k / 14 * TAU; s.bar(12 + Math.cos(a) * 6, 0, 21 + Math.sin(a) * 6, 12 + Math.cos(a) * 6, 7, 21 + Math.sin(a) * 6, .14, C.iron) }
-  duct(s, [[12, 12.4, 21], [12, 16, 21], [20.4, 16, 21], [20.4, 1, 21], [20.4, 1, 6]], .9); s.post(20.4, 21, 1, 0, 16); s.wall(20.4, 13, 2, 15, 0, 2.2); s.steam(12, 13.4, 21, 1.8, { rise: 2, size: 2.6 })
+  s.lathe(12, 0, 21, [[6, 0], [6, 7], [5.5, 9.4], [4.2, 11.3], [2.2, 12.6], [0, 13]], C.iron, { seg: 30 }); s.post(12, 21, 6.05, 0, 13, { fall: [[0, 0], [2.2, .4], [4.2, 1.7], [5.5, 3.6], [6, 6]] }); for (let k = 0; k < 14; k++) { const a = k / 14 * TAU; s.bar(12 + Math.cos(a) * 6, 0, 21 + Math.sin(a) * 6, 12 + Math.cos(a) * 6, 7, 21 + Math.sin(a) * 6, .14, C.iron) }
+  duct(s, [[12, 12.4, 21], [12, 16, 21], [20.4, 16, 21], [20.4, 1, 21], [20.4, 1, 6]], .9); s.post(20.4, 21, 1, 0, 16); s.wall(20.4, 13, 1.8, 15, 0, 1.9, { along: 'z' }); s.steam(12, 13.4, 21, 1.8, { rise: 2, size: 2.6 })
   s.at(-9, .1, 20.5, 0, () => pipeBed(s, 17, 3.4, r)); s.at(-9, .1, 27, 0, () => pipeBed(s, 24, 3, r)); s.at(-18.5, .1, -14, 1, () => pipeBed(s, 18, 3, r))
   for (const [x, z] of [[-21, 15], [21.5, -8], [-14, -24], [15, -27], [-21, 29]]) { s.bar(x, 0, z, x, 7, z, .12, C.steel); s.bar(x, 7, z, x + (x > 0 ? -1 : 1), 7.4, z, .09, C.steel); s.lamp(x + (x > 0 ? -1 : 1), 7.2, z, 'sodium', 2.4); s.post(x, z, .12, 0, 4) }
   s.sign('KRACKER 2  ·  TVILLINGARNA', 0, 5.4, 30.6, 9, .9, 0, { bg: '#1f7a46', fg: '#ffffff', glow: .7, double: true }); for (const e of [-4, 4]) s.bar(e, 0, 30.5, e, 5.9, 30.5, .14, C.beam)

@@ -92,15 +92,15 @@ function store(s) {
     for (let x = a + .65, k = 0; x < b; x += 1.3, k++) {
       if (k % 9 === 0) s.chunk(`drums${r}.${k / 9}`, { near: 60 })
       const high = stacked(r, x)
+      s.wall(x, z, 1.3, 2.56, -1, .03 + high * UP)
       for (const e of [-.66, .66]) for (let y = 0; y < high; y++) s.stamp(pallet[n++ * 7 % 11 % 4](), x, .03 + y * UP, z + e, 0, { solid: false })
       if (k % 6 === 2) for (const e of [-1, 1]) s.sign(k % 12 === 2 ? 'ARSENIK' : 'GIFT', x, .03 + UP + .77, z + e * 1.31, 1.1, .3, e > 0 ? 0 : PI, POISON)
     }
-    s.wall((a + b) / 2, z, b - a, 2.5, -1, 4.2)
   })
   // the ones that came back in 1975, by themselves; and what is to be loaded, on a board inside the door
   s.chunk('storethings', { near: 60 })
   for (let k = 0; k < 9; k++) s.lathe(240.4 + (k % 3) * .7, .03, 14 + (k / 3 | 0) * .7, [[.29, 0], [.29, .88], [0, .85]], C.iron, { seg: 12, sharp: true })
-  s.wall(241.1, 14.7, 2, 2, -1, .9); s.sign('M/T ENSKERI 1975\nRETUR', 241.1, 1.35, 15.5, 1.9, .6, PI, { bg: '#efe6cc', fg: '#4a2a18', glow: .3, double: true }); s.bar(241.1, .9, 15.52, 241.1, 1.1, 15.52, .05, C.dark)
+  s.wall(241.1, 14.7, 2, 2, -1, .91); s.sign('M/T ENSKERI 1975\nRETUR', 241.1, 1.35, 15.5, 1.9, .6, PI, { bg: '#efe6cc', fg: '#4a2a18', glow: .3, double: true }); s.bar(241.1, .9, 15.52, 241.1, 1.1, 15.52, .05, C.dark)
   s.box(245.2, .8, 5.7, .1, 2.3, 4.2, C.dark); for (const e of [-1.9, 1.9]) s.bar(245.2, 0, 5.7 + e, 245.2, .9, 5.7 + e, .1, C.dark)
   s.sign(`EAGLE S\n${String(DRUMS).replace(/(\d)(\d{3})$/, '$1 $2')} FAT ARSENIK\nLASTAS I NATT\nLOSSAS: SYDATLANTEN`, 245.13, 1.95, 5.7, 4, 2.1, -PI / 2, { bg: '#f4f0e2', fg: '#16221d', glow: .6 }); s.lamp(244.4, 3.4, 5.7, 'warm', 1.6)
   // the ladder up to the hatch
@@ -184,7 +184,7 @@ function hide(s) {
     const l = hypot(bx - ax, bz - az), ux = (bx - ax) / l, uz = (bz - az) / l, g = (x, z) => hill(x, z), y0 = min(g(ax, az), g(bx, bz)) - .6, n = round(l / .75)
     s.bar(ax, y0 + (SCREEN_H + .6) / 2, az, bx, y0 + (SCREEN_H + .6) / 2, bz, .06, SCREEN, { h: SCREEN_H + .6 })
     for (let k = 0; k < n; k++) { const t = (k + .5) / n * l; s.bar(ax + ux * t, y0, az + uz * t, ax + ux * t, y0 + SCREEN_H + .55, az + uz * t, .2, CLAD2, { fine: true }) }
-    s.bar(ax, 0, az, ax, y0 + SCREEN_H + .7, az, .18, C.dark); s.line(ax, az, bx, bz, -2, y0 + SCREEN_H, .12)
+    s.bar(ax, 0, az, ax, y0 + SCREEN_H + .7, az, .18, C.dark); s.line(ax, az, bx, bz, -2, 300, .12)
     if (i % 5 === 2) { const sg = inside((ax + bx) / 2 + uz * 2, (az + bz) / 2 - ux * 2) ? 1 : -1; s.sign(i % 2 ? 'HÄR FINNS INGET ATT SE' : 'NÄSTE BRYR SIG OM HAVET', (ax + bx) / 2 + uz * sg * .2, y0 + 3.1, (az + bz) / 2 - ux * sg * .2, 5.4, .8, atan2(uz * sg, -ux * sg), NASTE) }
   })
 }
