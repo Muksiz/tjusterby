@@ -14,7 +14,7 @@ import { standardMat } from './material.js'
 import { roadSnowify } from './winter.js'
 import { CELLS, CL } from './roadsnow.js'
 import { finish } from './slices.js'
-import { BOARD, rng, lerp, clamp, dLine, smooth } from './geo.js'
+import { BOARD, rng, lerp, clamp, smooth } from './geo.js'
 import { merge, box, cyl, MAT, instanced, clipRing, setLotAsphalt } from './kit.js'
 import { TYPES, segsAt, lenOf, nearestOn, parkingBays, openEdge, widthAlong, THIN_TAR } from './roadgraph.js'
 import { carParts } from '../assets/vehicles/car.js'
@@ -312,7 +312,7 @@ function mats() {
 }
 
 // ---------- bridges ----------
-// cached bounding box [x0, x1, z0, z1] per road line, so nearRoads/nearRamp skip distant streets in O(1)
+// cached bounding box [x0, x1, z0, z1] per road line, so nearRoads skips distant streets in O(1)
 const LINE_BOX = new WeakMap()
 function lineBox(line) {
   let b = LINE_BOX.get(line)
@@ -326,27 +326,25 @@ function lineBox(line) {
   LINE_BOX.set(line, b)
   return b
 }
-// the streets other than street `own` (L.roads) near (x, z): [street, distance off its middle, its height there]
+// the streets other than street `own` (L.roads) near (x, z): [street, distance off its middle, its height there, whether
+// (x, z) is on past its end]
 function nearRoads(L, x, z, own, reach) {
   const out = []
   for (const r of L.roads) {
     if (r.id === own) continue
     const pad = reach + r.w / 2, [x0, x1, z0, z1] = lineBox(r.line)
     if (x < x0 - pad || x > x1 + pad || z < z0 - pad || z > z1 + pad) continue
-    let bd = Infinity, bp = null
-    for (const p of r.line) { if (Math.abs(p[0] - x) > pad || Math.abs(p[1] - z) > pad) continue; const d = Math.hypot(p[0] - x, p[1] - z); if (d < bd) { bd = d; bp = p } }
-    if (bp && bd < pad) out.push([r, bd, bp.y])
+    let bd = Infinity, by = 0, off = false
+    for (let i = 1; i < r.line.length; i++) {
+      const p = r.line[i - 1], q = r.line[i], dx = q[0] - p[0], dz = q[1] - p[1], l2 = dx * dx + dz * dz
+      if (Math.min(p[0], q[0]) - x > pad || x - Math.max(p[0], q[0]) > pad || Math.min(p[1], q[1]) - z > pad || z - Math.max(p[1], q[1]) > pad) continue
+      const t0 = l2 ? ((x - p[0]) * dx + (z - p[1]) * dz) / l2 : 0, t = clamp(t0, 0, 1), d = Math.hypot(p[0] + dx * t - x, p[1] + dz * t - z)
+      if (d < bd) { bd = d; by = lerp(p.y, q.y, t); off = (i === 1 && t0 < 0) || (i === r.line.length - 1 && t0 > 1) }
+    }
+    if (bd < pad) out.push([r, bd, by, off])
   }
   return out
 }
-// does (x, z) lie beside one of the motorway's ramps?
-const RAMP_GAP = TYPES.motorvag.w / 2 + TYPES.ramp.w
-const nearRamp = (L, x, z) => L.roads.some(r => {
-  if (r.kind !== 'ramp') return false
-  const [x0, x1, z0, z1] = lineBox(r.line)
-  if (x < x0 - RAMP_GAP || x > x1 + RAMP_GAP || z < z0 - RAMP_GAP || z > z1 + RAMP_GAP) return false
-  return r.line.some(p => Math.abs(p[0] - x) < RAMP_GAP && Math.abs(p[1] - z) < RAMP_GAP && Math.hypot(p[0] - x, p[1] - z) < RAMP_GAP)
-})
 // would a pier at sample p (as wide as the road) stand on the railway, or on another road that runs underneath?
 function pierInTheWay(L, p, half, own) {
   return [-1, 0, 1].some(k => {
@@ -368,6 +366,42 @@ export function abutmentPast(run, from, step, free, over) {
   return run[k] && run[k + step] && over(k) > .05 ? k : -1
 }
 const WALL_LAP = 1.6
+// A straight-sided bar along the samples from o0 to o1 out (right of the way they run), from top to foot over the road's
+// height, each of its faces flat and both its ends closed: a parapet, a bridge's deck. taper: [at its start, at its end]
+// whether its top comes down there to TAPER over TAPER_L, as a parapet does where the bridge it is on has come to the ground
+// (no shorter piece of parapet than this is left standing between two mouths)
+const WALL_MIN = 4
+const TAPER_L = 3.5, TAPER = .15
+export function bar(S, o0, o1, top, foot, taper = [false, false], vRepeat = 10) {
+  const pos = [], uv = [], idx = [], a = S[0].s, b = S[S.length - 1].s, long = Math.min(TAPER_L, (b - a) / 2)
+  // (a sample more where a taper starts)
+  const R = [...S]
+  for (const s of [taper[0] ? a + long : null, taper[1] ? b - long : null]) {
+    const k = s == null ? -1 : R.findIndex(p => p.s > s + .05)
+    if (k < 1 || s - R[k - 1].s < .05) continue
+    const p = R[k - 1], q = R[k], t = (s - p.s) / (q.s - p.s)
+    R.splice(k, 0, Object.fromEntries(['x', 'y', 'z', 'rx', 'rz', 's'].map(n => [n, lerp(p[n], q[n], t)])))
+  }
+  const topAt = p => Math.min(taper[0] ? lerp(TAPER, top, clamp((p.s - a) / long, 0, 1)) : top, taper[1] ? lerp(TAPER, top, clamp((b - p.s) / long, 0, 1)) : top)
+  const at = (p, o, y) => [p.x + p.rx * o, p.y + y, p.z + p.rz * o]
+  const faces = [p => [at(p, o1, topAt(p)), at(p, o1, foot)], p => [at(p, o1, foot), at(p, o0, foot)], p => [at(p, o0, foot), at(p, o0, topAt(p))], p => [at(p, o0, topAt(p)), at(p, o1, topAt(p))]]
+  for (const f of faces) R.forEach((p, i) => {
+    const n = pos.length / 3
+    for (const [k, v] of f(p).entries()) { pos.push(...v); uv.push(k, p.s / vRepeat) }
+    if (i) idx.push(n - 2, n - 1, n, n - 1, n + 1, n)
+  })
+  for (const [p, turn] of [[R[0], false], [R[R.length - 1], true]]) {
+    const n = pos.length / 3
+    for (const [o, y, u] of [[o0, topAt(p), 0], [o1, topAt(p), 1], [o1, foot, 1], [o0, foot, 0]]) { pos.push(...at(p, o, y)); uv.push(u, y / vRepeat) }
+    idx.push(...(turn ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]).map(k => n + k))
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  g.setIndex(idx)
+  g.computeVertexNormals()
+  return g
+}
 // The parapets round a junction's corner that stands over the ground, as its roads' own on a bridge (bridges): pts, the
 // kerb's line [x, z, y]; out, the side away from the asphalt along its normal (1 or -1). → geometries, one a stretch
 export function cornerParapet(pts, out, height, parapet = 1.1) {
@@ -379,16 +413,22 @@ export function cornerParapet(pts, out, height, parapet = 1.1) {
   }), over = S.map(p => p.y - height(p.x, p.z))
   if (!over.some(d => d > 1.4)) return []
   // (extrude faces outwards with the normal to the right of the way it runs)
-  if (out < 0) { S.reverse(); over.reverse() }
-  return runsOf(0, S.length, k => over[k] > .5).filter(([a, b]) => b - a > 1)
-    .map(([a, b]) => extrude(S.slice(a, b), [[.4, parapet], [.4, -1.32], [0, -1.32], [0, parapet], [.4, parapet]]))
+  if (out < 0) { S.reverse(); over.reverse(); for (const p of S) p.s = s - p.s }
+  // (none for a mere joint in the road, a unit or two long)
+  return runsOf(0, S.length, k => over[k] > .5).filter(([a, b]) => b - a > 1 && S[b - 1].s - S[a].s > 2.5)
+    .map(([a, b]) => bar(S.slice(a, b), 0, .4, parapet, -1.32, [a > 0, b < S.length]))
 }
 
 // Deck, parapets and piers wherever the line runs above the ground. own: the street the road is on (none for the
 // railway), so its piers keep off the other roads and the rail, and its parapets open where another road joins it
-// (mouth(side, s): whether a junction's mouth is there, s along it; side 1 the right)
+// (mouth(side, s): whether a junction's mouth is there, s along it; side 1 the right). A parapet stands along the whole of
+// the road's edge there but where another road's asphalt lies on past it (a junction, a ramp leaving the motorway).
+// Returns where the parapets stand, [side, from, to] along the road: the motorway's guard rails go on from them
 export function bridges(L, S, half, group, own = null, parapet = 1.1, mouth = () => false) {
-  const M = mats(), ramp = own != null && L.roads.some(r => r.id === own && r.kind === 'ramp')
+  const M = mats(), walls = [], fast = r => r?.kind === 'ramp' || r?.kind === 'e18', road = own != null && L.roads.find(r => r.id === own), mine = fast(road), isE18 = road?.kind === 'e18'
+  // (does another road's asphalt go on past the edge at (x, z)? A ramp's and the motorway's are told by their very edges,
+  // so the parapets of both run on to where the two part)
+  const onward = (x, z, y) => nearRoads(L, x, z, own, 1).some(([r, d, ry, off]) => Math.abs(ry - y) < 1.5 && (mine && fast(r) ? !off && d < r.w / 2 + .1 : d < r.w / 2 + 1))
   const over = S.map(p => p.y - L.height(p.x, p.z)), up = over.map(d => d > 1.4)
   // (one bridge, not two, where it only just comes down between them)
   for (const [a, b] of runsOf(0, S.length, k => !up[k])) if (a > 0 && b < S.length && S[b].s - S[a].s < 24 && over.slice(a, b).every(d => d > .5)) up.fill(true, a, b)
@@ -406,32 +446,36 @@ export function bridges(L, S, half, group, own = null, parapet = 1.1, mouth = ()
     while (b < S.length && b - j < 3 && !inJunction(b)) b++
     const run = S.slice(a, b)
     if (run.length > 2) {
-      const slab = new THREE.Mesh(extrude(run, [[deck, -.15], [deck, -1.3], [-deck, -1.3], [-deck, -.15], [deck, -.15]]), M.bridge)
+      const slab = new THREE.Mesh(own == null ? extrude(run, [[deck, -.15], [deck, -1.3], [-deck, -1.3], [-deck, -.15], [deck, -.15]]) : bar(run, -deck, deck, -.15, -1.3), M.bridge)
       slab.castShadow = slab.receiveShadow = true
       group.add(slab)
       for (const side of [1, -1]) {
         const o = side * (half + .2)
         const at = p => [p.x + p.rx * o, p.z + p.rz * o]
-        const open = run.map(p => own != null && (mouth(side, p.s) || joins(L, ...at(p), p.y, own, 1) || (own === 'e18' && nearRamp(L, ...at(p))) || (String(own).startsWith('ramp') && dLine(...at(p), L.e18Line) < RAMP_GAP)))
+        // (the motorway has no mouths but its ramps' lanes, told by their asphalt. Where a ramp and the motorway part both
+        // parapets start a sample early, or the bit between two samples stood open)
+        const past = run.map(p => own != null && onward(...at(p), p.y)), open = run.map((p, k) => (!isE18 && own != null && mouth(side, p.s)) || (past[k] && !(mine && (past[k - 1] === false || past[k + 1] === false))))
         for (const [k, jj] of runsOf(0, run.length, k => !open[k])) {
-          // (short bits between a junction and the ground are left without, on a ramp above all)
-          if (jj - k < (ramp ? 13 : 5)) continue
-          const wall = new THREE.Mesh(extrude(run.slice(k, jj), [[o + .2, parapet], [o + .2, -1.32], [o - .2, -1.32], [o - .2, parapet], [o + .2, parapet]]), M.bridge)
+          if (jj - k < 2 || run[jj - 1].s - run[k].s < WALL_MIN) continue
+          const W = run.slice(k, jj), low = Math.min(o - .2, o + .2)
+          walls.push([side, W[0].s, W[W.length - 1].s])
+          // (coming down where the bridge does, not at a mouth nor where the road goes on in its next piece)
+          const wall = new THREE.Mesh(own == null ? extrude(W, [[o + .2, parapet], [o + .2, -1.32], [o - .2, -1.32], [o - .2, parapet], [o + .2, parapet]]) : bar(W, low, low + .4, parapet, -1.32, [k === 0 && over[a] < 1.4, jj === run.length && over[b - 1] < 1.4]), M.bridge)
           wall.castShadow = wall.receiveShadow = true
           group.add(wall)
         }
       }
-      const over = own != null && L.map.roadOver?.some(o => o.id === own)
+      const overE18 = own != null && L.map.roadOver?.some(o => o.id === own)
       const piers = []
       for (let k = 0; k < run.length; k += 8) {
         const p = run[k], g = L.height(p.x, p.z), hgt = p.y - 1.3 - g
-        if (hgt < 2 || pierInTheWay(L, p, half, own) || over) continue
+        if (hgt < 2 || pierInTheWay(L, p, half, own) || overE18) continue
         piers.push({ x: p.x, y: g - 1, z: p.z, ry: Math.atan2(p.rx, p.rz), sx: 1.6, sy: hgt + 1, sz: half * 2 * .8 })
       }
       if (own == null && piers.length > 2 && L.map.railEndPiers?.some(([x, z]) => run.some(p => Math.hypot(p.x - x, p.z - z) < 8))) piers.splice(1, piers.length - 2)
       if (piers.length) group.add(instanced(box(1, 1, 1), M.bridge, piers))
       // at each end the outermost pier carried back under the deck to where it meets the ground: an abutment
-      if (piers.length || over) {
+      if (piers.length || overE18) {
         const idxOf = q => run.findIndex(p => p.x === q.x && p.z === q.z)
         let k0 = piers.length ? idxOf(piers[0]) : -1, k1 = piers.length ? idxOf(piers[piers.length - 1]) : -1
         const free = p => !pierInTheWay(L, p, half, own) && !(own == null && L.roadD(p.x, p.z) < 2) && !L.isWater(p.x, p.z) && L.riverD(p.x, p.z) > 6
@@ -452,7 +496,7 @@ export function bridges(L, S, half, group, own = null, parapet = 1.1, mouth = ()
         // (a road or the railway under the bridge between the outermost pier and the hill it runs into: an abutment on the
         // far side too, or the deck went into the hill with nothing under it, K108. As wide as the deck with its parapets:
         // on the slope it stands in, the road's dark skirt showed beside a narrower one)
-        if (own != null && !over) for (const [from, to, step] of ends) {
+        if (own != null && !overE18) for (const [from, to, step] of ends) {
           let k = from
           while (k !== to && free(run[k]) && !met(k)) k += step
           const past = k !== to && pierInTheWay(L, run[k], half, own) ? abutmentPast(run, k, step, j => free(run[j]), at) : -1
@@ -484,6 +528,7 @@ export function bridges(L, S, half, group, own = null, parapet = 1.1, mouth = ()
     }
     i = j
   }
+  return walls
 }
 
 // Cut what a group holds flush with the board's edge: each triangle that crosses it is clipped against the edge (every
@@ -776,7 +821,7 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
     // Central Borgå bridges (Mannerheimgatan & Alexandersgatan) use detailed custom 3D structures (porvoobridges.js)
     const customBridge = seg.street === 'Alexandersgatan' || seg.street === 'Mannerheimgatan' || seg.street === 'Västra Mannerheimleden'
     // The E18 over the river to Lovisa already carries a steel rail. Give it a low concrete kerb.
-    if (!customBridge) bridges(L, S, h, g, own, T.kind === 'e18' && L.map.id === 'trip' ? .24 : 1.1,
+    const parapets = customBridge ? [] : bridges(L, S, h, g, own, T.kind === 'e18' && L.map.id === 'trip' ? .24 : 1.1,
       // (a little on into a mouth, so that they meet those round its corners: cornerParapet)
       (side, s) => isOpen(side, s - WALL_LAP) && isOpen(side, s + WALL_LAP))
     yield
@@ -883,8 +928,8 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
         const o = sg * (h + .5)
         const open = []
         for (const p of S) {
-          // (none on a bridge, which has its parapets)
-          open.push(p.y - L.height(p.x, p.z) > 1.4 || joins(L, p.x + p.rx * o, p.z + p.rz * o, p.y, own, 1.5) || nearRamp(L, p.x + p.rx * o, p.z + p.rz * o))
+          // (none on a bridge, which has its parapets: up to them)
+          open.push(parapets.some(([side, a, b]) => side === sg && p.s > a + 1 && p.s < b - 1) || joins(L, p.x + p.rx * o, p.z + p.rz * o, p.y, own, .3))
           if (open.length % 40 === 0) yield
         }
         for (let k = 0; k < S.length; k += 3) {

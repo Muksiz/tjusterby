@@ -79,7 +79,7 @@ import { routeKit, dirtWorks, buildRail } from './infra.js'
 import { planner, smallStreets, byLimit } from './ways.js'
 import { motorwayOf } from './motorway.js'
 import { mapLimits, townAt, HEAVY, winterCap, KMH as UNITS } from './speeds.js'
-import { faceStreets, gateTracks, placeDirt, dirtLevel, pitPatch, fleetRoutes, junctionRoutes } from './fleet.js'
+import { faceStreets, gateTracks, placeDirt, dirtLevel, stopLevel, pitPatch, fleetRoutes, junctionRoutes } from './fleet.js'
 import { placeStop, busRoutes } from './buses.js'
 import { BAY } from './land.js'
 import { TIPS, HAULS, TUNNEL, SNOW_TIPS, SNOW_PILES, GRAVEL_PITS, TIP_R, snowEnd, tipEnd, haulEnd } from './land.js'
@@ -436,6 +436,8 @@ export async function createWorld(container, hooks, opts = {}) {
   // the bus stop in Tjusterby (buses.js), its bays and shelters drawn by world/sites.js
   L.stops = {}
   { const st = placeStop(ways, new Map(fleetNet.roads.map(r => [r.id, r]))); if (st) L.stops.busA = st }
+  // (the ground under it level with its road)
+  L.height = L.groundY = stopLevel(L.height, L.stops.busA)
   {
     const along = ([a, b], w) => { const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4)); return Array.from({ length: n + 1 }, (_, i) => ({ x: a[0] + (b[0] - a[0]) * i / n, z: a[1] + (b[1] - a[1]) * i / n, w, d: w })) }
     const extra = [...Object.values(TIPS).flatMap(t => along(t, 9)), ...[...Object.values(SNOW_TIPS), ...Object.values(SNOW_PILES), ...Object.values(GRAVEL_PITS)].flatMap(t => along(t, 30)),
@@ -554,7 +556,7 @@ export async function createWorld(container, hooks, opts = {}) {
       roads.refresh(change)
       const G = groundOf(L.roads, { natural, wet, rings: ringsOf(L.net.N), pads: L.net.N?.pads ?? [] })
       beds.rebase(G.height, G.roadD)
-      L.height = L.groundY = dirtLevel(beds.height, (x, z) => Math.min(G.roadD(x, z), L.laneD(x, z)), L.isWater); L.roadD = G.roadD; L.beds = G.beds
+      L.height = L.groundY = stopLevel(dirtLevel(beds.height, (x, z) => Math.min(G.roadD(x, z), L.laneD(x, z)), L.isWater), L.stops?.busA); L.roadD = G.roadD; L.beds = G.beds
     },
   }
   const vehicles = buildVehicles(L, scene, infra, rail, emit, {

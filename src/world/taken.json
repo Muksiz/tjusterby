@@ -42,5 +42,20 @@
   "lanes": 16,
   "sum": "e923b39c",
   "marks": []
+ },
+ {
+  "roads": 15,
+  "houses": 60,
+  "lanes": 219,
+  "sum": "3026f7ce",
+  "marks": [
+   "e3a47fd7",
+   "e20116b2",
+   "70bfcbfc",
+   "e9a98213",
+   "6ce68fef",
+   "c40cd751",
+   "adaee6cd"
+  ]
  }
 ]

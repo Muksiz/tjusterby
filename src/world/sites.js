@@ -5,6 +5,8 @@ import * as THREE from 'three/webgpu'
 import { standardMat } from './material.js'
 import { AIR, KREPPELBY } from '../data.js'
 import { rng, clamp, smooth, lerp, dLine, BOARD } from './geo.js'
+import { asphaltLook } from './roadsurface.js'
+import { wornAsphalt } from './roadmesh.js'
 import { TYPES } from './roadgraph.js'
 import { hamari } from '../assets/buildings/hamari.js'
 import { HAMARI_YAW, summerBoats } from './hamari.js'
@@ -748,7 +750,9 @@ function gupiHut(L, at) {
 export function busBays(L, st) {
   const [cx, cz] = st.Q, y0 = L.height(cx, cz), g = new THREE.Group(), parts = [], span = BAY.L + BAY.T
   for (const b of st.bays) {
-    parts.push(drape(L, [-span - 4, span + 4, -span - 4, span + 4], 0x55595b, .5, .24, [(x, z) => [cx + x, cz + z], st.Q], b.shape))
+    // (the road's own worn asphalt, its grain carried on from the road's)
+    const top = new THREE.Mesh(asphaltLook(drape(L, [-span - 4, span + 4, -span - 4, span + 4], 0x55595b, .5, .24, [(x, z) => [cx + x, cz + z], st.Q], b.shape), false, cx, cz), wornAsphalt(-2))
+    top.receiveShadow = true; g.add(top)
     // the kerb: one smooth piece along the bay's edge, round the tapers: its height eased along it (the ground's, a
     // running mean), and its foot reaching down into the ground
     // (the road's direction over a few units either side, and the line then eased: the road is a polyline, and its

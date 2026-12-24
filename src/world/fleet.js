@@ -4,7 +4,7 @@
 // haul tracks to the building sites (world/land.js TIPS, HAULS), worked out afresh for this map.
 import { lerp, smooth, sampleCurve, BOARD, Path } from './geo.js'
 import {
-  SITES, DC_SPOTS, oldAt, BUS_ST, DEPOT_LOT, depotAt, SCHAKT_YARD, schaktAt, SNIGEL_TANK, snigelTankWays, snigelAt, TIPS, TIP_SPEC, SNOW_TIPS, SNOW_TIP_SPEC, WINTER_SPEC, SNOW_PILES, GRAVEL_PITS, PILE_NAMES, PIT_NAMES, HAULS,
+  SITES, DC_SPOTS, oldAt, BUS_ST, BAY, DEPOT_LOT, depotAt, SCHAKT_YARD, schaktAt, SNIGEL_TANK, snigelTankWays, snigelAt, TIPS, TIP_SPEC, SNOW_TIPS, SNOW_TIP_SPEC, WINTER_SPEC, SNOW_PILES, GRAVEL_PITS, PILE_NAMES, PIT_NAMES, HAULS,
   tipEnd, TIP_R, snowEnd, haulEnd, HAUL_SHORT, HAUL_ROOM, ROAD_UP,
 } from './land.js'
 import { AIR } from '../data.js'
@@ -129,6 +129,20 @@ export function dirtLevel(ground, roadD, wet = () => false) {
   }
 }
 
+// The ground at a bus stop (L.stops) level with its road, straight out to either side under the bays and the shelters
+// behind them, eased back to the ground round about over STOP_EASE. st.yAt(u): the road's height along the stop
+const STOP_EASE = 9
+export function stopLevel(ground, st) {
+  if (!st) return ground
+  const flat = st.hw + BAY.W + 4.4, long = BAY.L + BAY.T, reach = long + flat + STOP_EASE + 4
+  return (x, z) => {
+    const h = ground(x, z)
+    if (Math.abs(x - st.Q[0]) > reach || Math.abs(z - st.Q[1]) > reach) return h
+    const [u, v] = st.frame(x, z), k = (1 - smooth(flat, flat + STOP_EASE, Math.abs(v))) * (1 - smooth(long, long + STOP_EASE, Math.abs(u)))
+    return k > 0 ? lerp(h, st.yAt(u) - ROAD_UP, k) : h
+  }
+}
+
 // spurNear searches only the street nearest its point, which the houses may fill: with no room there, the streets round
 // about, from points on wider and wider rings (the first that fits; sizes: spurNear's options, the preferred first)
 const RINGS = [0, 60, 120, 180, 240]
@@ -160,7 +174,8 @@ function spurAround(P, [x, z], ...sizes) {
 // (RAIL_DIGS), its track in from a street that doesn't cross it. Every haul track starts at the nearest street point
 // with open ground all the way to its site (haulTrack): not over a house, the water, the railway or another street.
 // (TIP_AT: where a tip is looked for on this map instead, so that it stays there whatever ground the houses leave open)
-const TIP_AT = { hindhar: [260.9, 314.8] }
+// (Tjusterby's south of the bus stop, as near the next junction as its queue allows)
+const TIP_AT = { hindhar: [260.9, 314.8], tjusterby: [978, 700] }
 // Each patch of earth (a tip's round its spur's end, TIP_R; a pile's or pit's, pitPatch) keeps DIRT_GAP from every
 // road's edge where it can (clear.roadD, dirtClear's): the spur made longer for it; the old length if nothing else fits.
 export const DIRT_GAP = 8

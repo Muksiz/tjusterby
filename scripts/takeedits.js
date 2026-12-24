@@ -34,7 +34,7 @@ const lanesFile = laneList(read(ROOT + 'public/map/main/' + meta.lanes))
 editLanes(lanesFile, 'main', table)
 const now = [...lanesFile], was = new Map(lanesFile.map(l => [l, { kind: l.kind, pts: JSON.stringify(l.pts) }]))
 const missed = editLanes(now, 'main', text.ändringar)
-if (missed.length) console.log(missed.length, 'small-road edits found nothing')
+if (missed.length) console.log(missed.length, 'small-road edits found nothing:', JSON.stringify(missed.map(e => ({ ...e, pts: e.pts?.length }))))
 // (a line without the points that change it by less than TOL)
 const TOL = .04
 const thin = P => {
