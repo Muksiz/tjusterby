@@ -2,8 +2,9 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { mainMap, mainTown, pictureKinds, restoreMap } from './mainmap.js'
 import { MARKET } from '../src/world/props.js'
+import { SITES } from '../src/world/land.js'
 import { ROOMS } from '../src/world/bathplan.js'
-import { LOOKS_OUT, MID, RIVER, ROOM_BOXES, TORG, createTown, greenery, hOf, lotD, lotY, lawnGrass, occupied, streetLamps, streets, toHere, toMap, townGrid, townHouses, treetops, yOf } from '../src/world/bathtown.js'
+import { LOOKS_OUT, MID, RIVER, ROOM_BOXES, SWIM, TORG, createTown, greenery, hOf, lotD, lotY, lawnGrass, occupied, streetLamps, streets, toHere, toMap, townGrid, townHouses, treetops, yOf } from '../src/world/bathtown.js'
 
 const inRoom = (x, z) => ROOM_BOXES.some(b => x > b[0] && x < b[1] && z > b[2] && z < b[3])
 let map, town, houses, ways, taken
@@ -17,6 +18,7 @@ beforeAll(() => {
 afterAll(restoreMap)
 
 describe('where the hall stands', () => {
+  test("the hall stands where the map's own building is, also in the story, which has no map loaded", () => { expect(SWIM).toEqual(SITES.swim) })
   test('a place on the map and in the hall are the same place, heights too', () => {
     for (const [x, z] of [[0, 0], [-120, -90], [300, 40], [17, 54]]) { const [a, b] = toHere(...toMap(x, z)); expect(a).toBeCloseTo(x, 6); expect(b).toBeCloseTo(z, 6) }
     expect(hOf(yOf(3.3))).toBeCloseTo(3.3, 9)

@@ -269,7 +269,7 @@ export async function buildBathWorld({ el, keys, lock = null, renderer = null, s
 
   // ---------- the light ----------
   let lastSun = null, fitted = '', shaded = null
-  const townState = { winter: 0, lamps: 0, thick: 0, reduce }
+  const townState = { winter: 0, autumn: 0, lamps: 0, thick: 0, reduce }
   const fit = new THREE.Box3(), corner = new THREE.Vector3(), lamp = new THREE.Color(1.02, .97, .9)
   // the shadow's square round the rooms on show
   function fitShadow() {
@@ -381,7 +381,7 @@ export async function buildBathWorld({ el, keys, lock = null, renderer = null, s
       t.zenith.value.copy(scene.background).lerp(hemi.color, .35).multiplyScalar(.05 + .62 * fill + .25 * direct + flash)
       town.tint.value.copy(scene.background).lerp(hemi.color, .6).multiplyScalar(.04 + .58 * fill + .24 * direct + flash)
       t.px.value = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(200, el.clientHeight || 800)
-      townState.winter = c.winter; townState.lamps = c.lamps * .55 + night * .75; townState.thick = 1 / ((2700 - c.cloud * 1100) * (1 - c.mist) ** 2 + 60 * c.mist); townState.reduce = reduce
+      townState.winter = c.winter; townState.autumn = c.autumn; townState.lamps = c.lamps * .55 + night * .75; townState.thick = 1 / ((2700 - c.cloud * 1100) * (1 - c.mist) ** 2 + 60 * c.mist); townState.reduce = reduce
       town.update(dt, eyes, townState)
       if (renderer && (!shaded || shaded.distanceToSquared(t.sunAt.value) > 2e-5)) { shaded = (shaded ?? new THREE.Vector3()).copy(t.sunAt.value); town.shadows.draw(renderer, shaded) }
     }

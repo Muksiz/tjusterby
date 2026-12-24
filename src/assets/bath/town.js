@@ -107,9 +107,11 @@ export function* townSteps(S, map, { low = false, autumn = false } = {}) {
   air.hazeV = p => vec4(air.air(normalize(p.sub(cameraPosition))), through(p))
   // (the rain forest's damp and the water's murk lie over it as over the rest: the scene's own fog)
   air.material = side => { const m = made(side); m.fog = true; return m }
-  air.paint = .8; air.crown = autumn ? vec3(.34, .2, .03) : vec3(.1, .16, .035); air.needles = vec3(.03, .062, .028)
+  u.autumn = uniform(autumn ? 1 : 0)
+  air.paint = .8; air.crown = mix(vec3(.1, .16, .035), vec3(.34, .2, .03), u.autumn); air.turn = u.autumn; air.needles = vec3(.03, .062, .028)
   void haze
   const houses = townHouses(town, { low }), ways = streets(town), taken = occupied(town, houses, ways), lamps = streetLamps(town, ways), green = greenery(town, houses, ways, taken, { low })
+  // (lindens in the square's planters; winter's bare trees with their fairy lights are the square's own)
   if (map && map.season !== 'winter') for (const p of PLANTERS) { const [mx, mz, a] = TORG.site, c = Math.cos(a), q = Math.sin(a), [x, z] = toHere(mx + p.x * c + p.z * q, mz - p.x * q + p.z * c); green.near.push({ kind: 'linden', x, y: town.y(x, z) + .75, z, s: .62 * p.s, a: p.x, sun: 1 }) }
   climbers(green.near)
   yield
@@ -185,7 +187,7 @@ export function* townSteps(S, map, { low = false, autumn = false } = {}) {
 
   // ----- what grows -----
   buildWoods(air, green.far, town.y, r, group, { mid: MID, name: 'town-woods' })
-  const plants = buildPlants(air, green.near, { low, autumn }); plants.group.name = 'greenery'; group.add(plants.group)
+  const plants = buildPlants(air, green.near, { low }); plants.group.name = 'greenery'; group.add(plants.group)
   const WIDE = { linden: [3.6, 9], birch: [2.6, 13], scots: [2.6, 14], spruce: [2.4, 14], bush: [1.1, 1.8] }
   for (const t of green.near) if (WIDE[t.kind]) crowns.push({ x: t.x, z: t.z, r: WIDE[t.kind][0] * t.s, h: WIDE[t.kind][1] * t.s })
   for (const t of green.far) if (t.d < SHADE * 1.3) crowns.push({ x: t.x, z: t.z, r: 3 * t.s, h: 13 * t.s })
@@ -233,8 +235,8 @@ export function* townSteps(S, map, { low = false, autumn = false } = {}) {
   return {
     group, air, shadows,
     // eye: the camera's place; state: { winter, lamps, cloud, mist }, light: { sun, way, sky, zenith }
-    update(dt, eye, { winter = 0, lamps: on = 0, thick: k = 1 / 2600, reduce = false } = {}) {
-      u.winter.value = winter; u.lamps.value = on; thick.value = k
+    update(dt, eye, { winter = 0, autumn: turned = 0, lamps: on = 0, thick: k = 1 / 2600, reduce = false } = {}) {
+      u.winter.value = winter; u.autumn.value = turned; u.lamps.value = on; thick.value = k
       plants.update(eye, winter); traffic?.update(reduce ? 0 : dt, on)
       lawn.group.visible = winter < .5; if (lawn.group.visible) lawn.sight(eye)
       for (const q of joinery) q.visible = q.geometry.boundingSphere.center.distanceTo(eye) - q.geometry.boundingSphere.radius < TRIM

@@ -4,7 +4,6 @@
 import { HALL_TURN } from './bathentry.js'
 import { ROOMS, ROOM_IDS, UP } from './bathplan.js'
 import { rng } from './geo.js'
-import { SITES } from './land.js'
 import { KINDS } from './paint.js'
 import { CHUNK } from './lod.js'
 import { SIGHTS } from './sights.js'
@@ -13,9 +12,11 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v, ease = (a, b, v) => { cons
 // metres a map unit: the houses a little over life size, the hall over no more than some fifteen of them, and Borgå torg
 // right outside its long windows. AT: how far south of the map's building its front stands; H0: the map's height at y 0
 export const PER = 1.8, AT = 20, H0 = 3.95, FRONT = 28, REACH = 1500
+// (where the map's places.json has the hall: a constant, as the story shows it without loading the map)
+export const SWIM = [1818.22, 400.07]
 const C = Math.cos(HALL_TURN), S = Math.sin(HALL_TURN)
-export const toHere = (mx, mz) => { const dx = mx - SITES.swim[0], dz = mz - SITES.swim[1]; return [(dx * C - dz * S) * PER, (dx * S + dz * C - AT) * PER + FRONT] }
-export const toMap = (x, z) => { const u = x / PER, v = (z - FRONT) / PER + AT; return [SITES.swim[0] + u * C + v * S, SITES.swim[1] - u * S + v * C] }
+export const toHere = (mx, mz) => { const dx = mx - SWIM[0], dz = mz - SWIM[1]; return [(dx * C - dz * S) * PER, (dx * S + dz * C - AT) * PER + FRONT] }
+export const toMap = (x, z) => { const u = x / PER, v = (z - FRONT) / PER + AT; return [SWIM[0] + u * C + v * S, SWIM[1] - u * S + v * C] }
 export const yOf = h => (h - H0) * PER, hOf = y => y / PER + H0
 export const RIVER = yOf(0)
 // the middle of the hall, which the town is sorted round, and how far out its houses have all their detail
