@@ -2,6 +2,7 @@
 // on the way up, four flights down, a passage, and the round hall where Näste's innermost circle meets. What is walked on
 // is part of the refinery's site; what is seen is a site of its own (site.under), drawn in a light of its own by
 // story/cultworld.js. The rules are story/cult.js. No DOM, no three.js (tests/story.test.js).
+import { NASTE_BLUE } from '../refineryplan.js'
 import { createSite, paint } from './oilkit.js'
 import { CONTROL, ground, inR } from './oilground.js'
 
@@ -41,7 +42,7 @@ export const LIGHTS = [
   { x: HALL.x - 5.4, y: HALL.y + 1.7, z: HALL.z - 7.4, k: 3.4 }, { x: HALL.x + 5.4, y: HALL.y + 1.7, z: HALL.z - 7.4, k: 3.4 },
 ].map(l => ({ c: WAX, ...l }))
 
-const WALL = paint(0x5c5a55, .1), WALL2 = paint(0x4a4844, .1), FLOOR = paint(0x3b3a38, .45), STEP = paint(0x6a6862, .15), INLAY = paint(0x1f7a46, .5), GOLD = paint(0xb8923e, .7), WICK = paint(0xe9dfc6, .3), CLOTHS = paint(0x14301f, .05), IRON = paint(0x6b4a34, .3), BLACK = paint(0x0d0e0f, .3), ACID = paint(0x7dff5a, 0, { glow: 1 })
+const WALL = paint(0x5c5a55, .1), WALL2 = paint(0x4a4844, .1), FLOOR = paint(0x3b3a38, .45), STEP = paint(0x6a6862, .15), INLAY = paint(NASTE_BLUE, .5), GOLD = paint(0xb8923e, .7), WICK = paint(0xe9dfc6, .3), CLOTHS = paint(0x14233f, .05), IRON = paint(0x6b4a34, .3), BLACK = paint(0x0d0e0f, .3), ACID = paint(0x7dff5a, 0, { glow: 1 })
 
 // S: the refinery's site: gets the floors, the stairs and the walls; its `under`: { chunks, flames: [[x, y, z, size]...] }
 export function cultSite(S) {

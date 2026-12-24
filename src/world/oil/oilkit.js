@@ -1,6 +1,7 @@
 // Sköldvik refinery from the inside: the kit it is built with. One call draws a thing and says how one walks on it, so
 // what is seen and what is climbed can't drift apart. Meshes are plain arrays here (assets/oil/geometry.js makes three.js of
 // them) and the walkable parts plain lists (oilwalk.js walks them). No DOM, no three.js. 1 unit = 1 metre, y up.
+import { NASTE_BLUE } from '../refineryplan.js'
 
 // ---------- paint ----------
 // keep: stays as it is where the rest has rusted. c: its colour; gloss: how sharp its shine; rust 0..1; glow 0..1 (it shines by itself); room: lit as the inside of a house;
@@ -11,8 +12,8 @@ export const PAINT = {
   steel: paint(0x8b9296, .45), dark: paint(0x4c5255, .4), red: paint(0x9c3527, .35), alu: paint(0xc6cbcb, .75), alu2: paint(0xaab1b1, .7),
   white: paint(0xe4e2d8, .5), cream: paint(0xd6cfb8, .45), green: paint(0xa3b79a, .5), green2: paint(0x7f9a80, .5), yellow: paint(0xe2b526, .45), rail: paint(0xd9a91f, .4),
   blue: paint(0x2f69a3, .5), conc: paint(0x99968c, .1), conc2: paint(0x7d7a72, .1), soot: paint(0x2a2826, .1), brick: paint(0x8d6f5c, .1),
-  naste: paint(0x1f7a46, .5), black: paint(0x17191b, .4), grate: paint(0x80878a, .4), sulfur: paint(0xe6cf2a, .1),
-  worn: paint(0xc9b894, .3, { rust: .5 }), worn2: paint(0x9a9f9e, .4, { rust: .46 }), iron: paint(0x7a4a30, .15, { rust: .85 }), beam: paint(0x2f7d52, .4), silver: paint(0xb9bfc0, .8), orange: paint(0xd9702a, .3),
+  naste: paint(NASTE_BLUE, .5), black: paint(0x17191b, .4), grate: paint(0x80878a, .4), sulfur: paint(0xe6cf2a, .1),
+  worn: paint(0xc9b894, .3, { rust: .5 }), worn2: paint(0x9a9f9e, .4, { rust: .46 }), iron: paint(0x7a4a30, .15, { rust: .85 }), beam: paint(0x2f5f9f, .4), silver: paint(0xb9bfc0, .8), orange: paint(0xd9702a, .3),
   hot: paint(0xff7a1c, 0, { glow: 1 }), ember: paint(0xff4a0c, 0, { glow: .6 }), warm: paint(0xffd9a0, 0, { glow: .8 }), cool: paint(0xe4f4ff, 0, { glow: .8 }), window: paint(0xffc97a, 0, { glow: .32 }), beacon: paint(0xff2410, 0, { glow: 1 }),
 }
 const rusty = new Map()
