@@ -324,6 +324,15 @@ describe('detailed house interior & backyard simulation (homeplan.js)', () => {
     }
   })
 
+  test("the back deck's railing stops the walker, and its steps are open", () => {
+    const { railing } = HOME_LAYOUT, env = createHomeEnv(), out = (x, z, yaw) => { const me = { x, z, y: homeFloorAt(x, z), yaw, pitch: 0 }; for (let i = 0; i < 120; i++) stepHomeWalk(me, { f: 1, s: 0 }, 1 / 60, env); return me.z }
+    for (const x of [-4.4, -2, 2.2, 2.9, 3.4]) {
+      expect(out(x, -7.75, 0)).toBeGreaterThan(railing.z)
+      expect(out(x, -9.2, Math.PI)).toBeLessThan(railing.z)
+    }
+    expect(out(0, -7.6, 0)).toBeLessThan(railing.z - 1)
+  })
+
   test('the lawn mower by the garage wall is in the way, and leaves room to walk past it', () => {
     const { mower: m, garage: g } = HOME_LAYOUT
     expect(env.solids.hit(m.x, m.z, .2)).toBe(true); expect(env.solids.hit((g.x0 + g.x1) / 2, m.z, .26)).toBe(false)
@@ -632,6 +641,44 @@ describe('the art on the walls, and the 3D assets', () => {
     for (let t = 0; t < 20; t += .5) { const [x, y, z] = tip(t); most = Math.max(most, Math.hypot(x - x0, y - y0, z - z0)); expect(-y).toBeGreaterThan(Math.abs(x) * 2) }
     expect(most).toBeGreaterThan(.05)
     expect(most).toBeLessThan(1.2)
+  })
+
+  test('the pennant never touches its pole or its halyard, whatever the wind does', () => {
+    for (const [h, small, pole] of [[HOME_LAYOUT.flagpole.h, false, .108], [PLAYER_HOME.flagpole.h, true, .07]]) {
+      const { cloth, wave } = vimpel(h, small), P = cloth.geometry.attributes.position
+      for (let t = 0; t < 60; t += .7) { wave(t); for (let i = 0; i < P.count; i++) expect(cloth.position.x + P.getX(i)).toBeGreaterThan(pole) }
+    }
+  })
+
+  test("the front door swings clear of the plant beside it", () => {
+    const interior = buildHomeInterior(), { x0, x1, z } = HOME_LAYOUT.doors.front, F = HOME_LAYOUT.house.floorY
+    interior.group.updateMatrixWorld(true)
+    let near = 9
+    interior.group.getObjectByName('home-plants').traverse(o => {
+      if (!o.isMesh) return
+      const P = o.geometry.attributes.position, v = new THREE.Vector3()
+      for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); if (v.y < F + 2.2 && v.x > x0 && v.z < z && v.z > z - 1.6) near = Math.min(near, Math.hypot(v.x - x0, v.z - z)) }
+    })
+    expect(near).toBeGreaterThan(x1 - x0)
+    expect(near).toBeLessThan(3)
+    interior.dispose()
+  })
+
+  test('no pane of glass lies across the greenhouse under its roof', () => {
+    const yard = buildHomeBackyard(), { greenhouse: g } = HOME_LAYOUT, [a, b, c, n] = Array.from({ length: 4 }, () => new THREE.Vector3())
+    let panes = 0
+    for (const o of yard.group.children) {
+      const P = o.geometry?.attributes.finish && o.material.transparent && o.geometry.attributes.position
+      if (!P) continue
+      for (let i = 0; i < P.count; i += 3) {
+        a.fromBufferAttribute(P, i); b.fromBufferAttribute(P, i + 1); c.fromBufferAttribute(P, i + 2)
+        if (a.x < g.x0 || a.x > g.x1 || a.z < g.z0 || a.z > g.z1) continue
+        n.subVectors(b, a).cross(c.sub(a))
+        if (n.length() > .1) { panes++; expect(Math.abs(n.y) / n.length()).toBeLessThan(.95) }
+      }
+    }
+    expect(panes).toBeGreaterThan(8)
+    yard.dispose()
   })
 
   test('exterior, architecture, interior, and backyard 3D scenes build with valid geometry and dispose cleanly', () => {

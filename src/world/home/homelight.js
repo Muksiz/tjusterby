@@ -58,7 +58,7 @@ export const HOME_LAMPS = [
   [-3.55, 1.66, -1.9, .8, .2], // the bathroom's mirror
   [-.9, 3.85, 3.45, .7, .5], // the loft's string of lights
   [-1.58, 1.95, -6.1, .6, .08], [1.58, 1.95, -6.1, .6, .08], // the back door's lanterns
-  [-2.62, 2.0, 6.1, .6, .08], [3.72, 2.0, 6.1, .6, .08], // the front door's
+  [3.72, 2.0, 6.1, .6, .08], // the front wall's
   [-3, 2.4, -8.1, .4, .3], [0, 2.35, -8.1, .4, .3], [3, 2.4, -8.1, .4, .3], [-7, 2.4, -7.95, .4, .3], [5.5, 2.4, -10.4, .4, .3], // festoon
 ]
 export const HOME_FIRES = [
