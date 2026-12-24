@@ -306,10 +306,8 @@ body:not(.dbgmode) .dbgonly,body.dbgmode #shopsec,body.dbgmode #projsec{display:
 #followt[hidden],#fstop[hidden]{display:none}
 .hint{position:absolute;top:14px;left:calc(var(--inset) + 14px);font-size:13px;color:var(--gtext);background:var(--box);border-radius:2px;padding:4px 9px;pointer-events:none;max-width:calc(100% - var(--inset) - 90px)}
 .hint{transition:opacity .6s}
-/* the boxes that hint at keys, in the shape of the story's pause menu (story/story.css): small, flat and square. The theme's
-   colours; out on the story's map (body.ute) those of its pause menu there (Everforest) */
-body{--hb:var(--box);--hb-hi:var(--box-hi);--hb-edge:var(--edge);--hb-text:var(--strong);--hb-soft:var(--gtext);--hb-key:var(--acc);--hb-ink:var(--acc-ink)}
-body.ute{--hb:#0e1210ed;--hb-hi:#2c2f29;--hb-edge:rgb(211 198 170 / .2);--hb-text:#f9f5e6;--hb-soft:#d6d1c5;--hb-key:#a7c080;--hb-ink:#171411}
+/* the boxes that hint at keys, as the pause menu: small, flat and square, in the colours of the place (placethemes.css) */
+.placehud{--hb:var(--panel);--hb-hi:color-mix(in srgb,var(--wash) 15%,var(--base));--hb-edge:color-mix(in srgb,var(--wash) 20%,transparent);--hb-text:var(--text);--hb-soft:var(--soft);--hb-key:var(--quality);--hb-ink:var(--on)}
 /* first person (world/firstperson.js): the car button on the right, the keys along the bottom; the map's hint and
    follow chip make way */
 .fpbar{position:absolute;right:12px;bottom:calc(48px + env(safe-area-inset-bottom));z-index:2;display:flex;align-items:center;gap:8px}
@@ -331,10 +329,17 @@ body.ute{--hb:#0e1210ed;--hb-hi:#2c2f29;--hb-edge:rgb(211 198 170 / .2);--hb-tex
 .fpcar[aria-pressed=true] kbd{background:var(--hb-ink);color:var(--hb-key)}
 .fphint{position:absolute;bottom:calc(14px + env(safe-area-inset-bottom));left:calc(var(--cover) + 14px);z-index:2;margin:0;font-size:13px;color:var(--hb-soft);background:var(--hb);border:1px solid var(--hb-edge);border-radius:2px;padding:5px 10px;pointer-events:none;max-width:calc(100% - var(--cover) - 268px)}
 .fphint b{color:var(--hb-text);font-weight:500}
-.placeout{position:absolute;top:14px;left:14px;z-index:2;border:1px solid var(--hb-edge);border-radius:2px;padding:6px 11px;background:var(--hb);color:var(--hb-text);font:inherit;font-size:13px;font-weight:500;cursor:pointer}
-.placeout:hover{background:var(--hb-hi)}
-.placeout[hidden],.placeprompt[hidden]{display:none}
+.placeprompt[hidden]{display:none}
 .placeprompt{position:absolute;left:50%;bottom:calc(68px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2;display:flex;align-items:center;gap:9px;border:1px solid var(--hb-edge);border-radius:2px;padding:6px 11px;background:var(--hb);color:var(--hb-text);font:inherit;font-size:14px;font-weight:500;cursor:pointer}
+/* where the player is, on the map seen from above (world/youmark.js) */
+.youmark{position:absolute;left:0;top:0;z-index:2;padding:0;border:0;background:none;font:inherit;cursor:pointer}
+.youmark[hidden]{display:none}
+.youmark i{position:absolute;width:18px;height:18px;margin:-9px;border-radius:50%;background:var(--map);border:3px solid #fff;box-shadow:0 1px 6px rgb(0 0 0 / .6)}
+.youmark b{position:absolute;left:0;bottom:16px;transform:translateX(-50%);white-space:nowrap;padding:5px 10px;border-radius:2px;background:var(--panel);color:var(--text);font-size:13px;font-weight:500}
+.youmark:hover b{background:var(--base)}
+.youmark:focus-visible{outline:none}
+.youmark:focus-visible b{outline:2px solid var(--text)}
+@media (prefers-reduced-motion:no-preference){.youmark i::after{content:'';position:absolute;inset:-3px;border-radius:50%;border:2px solid var(--map);animation:youhere 2.4s ease-out infinite}@keyframes youhere{to{transform:scale(2.6);opacity:0}}}
 .placeprompt:hover{background:var(--hb-hi)}
 /* GTA-style crash banner: solid alpha surfaces, transform/opacity only (no backdrop-filter) */
 .crashveil{position:absolute;inset:0;z-index:3;display:grid;place-items:center;pointer-events:none;background:radial-gradient(circle at 50% 50%,rgb(18 10 10 / 0) 38%,rgb(16 4 6 / .62) 100%);animation:crashFade .45s ease-out both}
@@ -707,17 +712,6 @@ body.jedpage .mapbox{left:min(440px,46vw)}
 .jemode button[aria-pressed=true],#meadd[aria-pressed=true]{background:var(--acc-hi);outline:2px solid currentColor}
 .jemode button:disabled,.jed button:disabled{opacity:.5;cursor:default}
 
-/* the art catalogue at home (main.js openCatalog): beside the wall it changes, which stays in view */
-.artcat{width:min(430px,calc(100% - 24px));margin:12px auto 12px 12px}
-.artcat::backdrop{background:transparent}
-.arts{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:12px;align-items:start}
-.artpick{position:relative;display:grid;gap:5px;font-size:12px;line-height:1.25;cursor:pointer}
-.artpick input{position:absolute;opacity:0;pointer-events:none}
-.artpick img{width:100%;height:auto;display:block;border-radius:4px;border:3px solid var(--edge)}
-.artpick:hover img{border-color:var(--mut)}
-.artpick:has(input:checked) img{border-color:var(--acc)}
-.artpick:has(input:checked) span{color:var(--strong);font-weight:600}
-.artpick:has(input:focus-visible) img{outline:2px solid var(--strong);outline-offset:2px}
 /* the map check (src/mapcheck.js), a page of its own as the junction editor's */
 .mck h3{margin:10px 0 4px;font-size:13px}
 .mck #mckview{font-size:12px}

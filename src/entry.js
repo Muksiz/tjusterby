@@ -1,6 +1,6 @@
 // The loading screens on the way somewhere, after Grand Theft Auto's "entry screens": painted scenes from the game, one
-// after the other, each sliding slowly by. Shown over the map's fade (world/index.js: in and out of the house and the
-// levels, and to Lovisa and back) and the story's veil. The game's own start keeps its compass (loader.js). The pictures
+// after the other, each sliding slowly by. Shown over the map's fade (world/index.js: on
+// the way to Lovisa and back) and the game's veil (story.html: in and out of the house and the levels). The game's own start keeps its compass (loader.js). The pictures
 // are public/entry/<scene>.webp, made by scripts/entryart.js.
 
 // the cars one can drive, and the map in all seasons: shown on the way to anywhere
@@ -8,9 +8,9 @@ export const ANYWHERE = [
   'm5-borga', 'm5-host', 'm5-vinter', 'supra-e18', 'supra-vinter', 'supra-var',
   'marknad', 'station', 'aker', 'skog', 'skoldvik', 'borga-vinter', 'tjusterby-host', 'aker-var', 'skoldvik-vinter',
 ]
-// a place's own (the ids of fpplaces.js and the story's places.js, and the boards'): only on the way there
+// a place's own (the ids of story/places.js, and the boards'): only on the way there
 export const OWN = {
-  home: ['hem', 'hem-vinter'], simhall: ['simhall'], simmaren: ['simhall'], raffinaderi: ['raffinaderi', 'raffinaderi-topp'], emsalo: ['emsalo'], datacenter: ['datacenter'],
+  home: ['hem', 'hem-vinter'], simmaren: ['simhall'], raffinaderi: ['raffinaderi', 'raffinaderi-topp'], emsalo: ['emsalo'], datacenter: ['datacenter'],
   lovisa: ['lovisa'],
 }
 

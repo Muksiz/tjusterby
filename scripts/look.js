@@ -32,7 +32,7 @@ import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { SPOTS } from './lookspots.js'
 import { frameGate } from './lookframes.js'
-import { STORY, parseArgs, namedPlaces, findPlaces, coords, nextPose, roundPoses, worldPose } from './lookplan.js'
+import { placeId, parseArgs, namedPlaces, findPlaces, coords, nextPose, roundPoses, worldPose } from './lookplan.js'
 
 const SELF = fileURLToPath(import.meta.url), ROOT = resolve(dirname(SELF), '..')
 const TAG = join(process.env.XDG_RUNTIME_DIR || tmpdir(), 'tjusterby-look-' + createHash('sha1').update(ROOT).digest('hex').slice(0, 10))
@@ -71,7 +71,7 @@ async function ask() {
   if (r.error) { console.error(`look: ${r.error}`); process.exit(1) }
 }
 
-// (in the page) the story's page made to answer as the map's does (index.js api), for the places only it has
+// (in the page) the game's page (story.html) made to answer as the map's does (index.js api), for the places, which only it has
 function storyWorld() {
   let up = null, held = null, drawn = null
   const st = () => window.__story, place = () => st().switcher.place
@@ -126,7 +126,7 @@ async function serve() {
   }
 
   async function open() {
-    const [w, h] = world.size.split('x').map(Number), kind = [world.quality, world.renderer, world.software, world.built, STORY.includes(world.in) && world.in].join()
+    const [w, h] = world.size.split('x').map(Number), kind = [world.quality, world.renderer, world.software, world.built, placeId(world.in)].join()
     const changed = newest() > loadedAt
     if (page && !page.isClosed() && boot === kind && !changed) { await page.setViewportSize({ width: w, height: h }); return }
     const gpu = world.software ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] : ['--enable-gpu', '--ignore-gpu-blocklist', ...(process.platform === 'linux' ? ['--use-angle=vulkan', '--enable-features=Vulkan'] : []), '--enable-unsafe-swiftshader']
@@ -146,8 +146,8 @@ async function serve() {
     page.on('console', m => { if (['error', 'warning'].includes(m.type()) && !m.text().includes('GL Driver Message')) note(`${m.type()}: ${m.text()}`) })
     await page.addInitScript(([quality, renderer]) => { localStorage.clear(); localStorage.setItem('tjusterby-3d-prefs', JSON.stringify({ debug: false, autoFollow: false, quality, renderer, time: 'day', season: 'summer', weather: 'clear' })) }, [world.quality, world.renderer])
     await page.addInitScript(frameGate)
-    const story = STORY.includes(world.in)
-    await page.goto(story ? `${base}story.html?dev&nobudget&place=${world.in}` : `${base}?dev&nobudget`)
+    const story = placeId(world.in)
+    await page.goto(story ? `${base}story.html?dev&nobudget&place=${story}` : `${base}?dev&nobudget`)
     if (story) await page.evaluate(storyWorld)
     // (nothing more is drawn once the loading screen fades)
     const loaded = () => { const W = window.__world, l = document.querySelector('#loader'); if (!W?.lookFrom) return false; if (l?.classList.contains('out')) W.noRender = true; return l?.hidden || W.ready }
@@ -184,7 +184,7 @@ async function serve() {
       if (place !== 'map') await W.enterPlace(place)
       if ((W.place ?? 'map') !== place || (place === 'map' && W.where !== board)) throw new Error(`could not get to ${place === 'map' ? board : place}`)
       return true
-    }, { board: world.board, place: world.in })
+    }, { board: world.board, place: placeId(world.in) ?? 'map' })
     await page.evaluate(({ time, season, weather }) => {
       const W = window.__world, tod = { morning: .032, day: .34, evening: .687, night: .85 }[time] ?? +time
       W.setSeason(season); W.setWeather(weather); W.setTime('cycle')
@@ -203,7 +203,7 @@ async function serve() {
   const step = (n, draw) => page.evaluate(([n, draw]) => { window.__world.noRender = !draw; return window.__frames.step(n) }, [n, draw])
   const go = draw => page.evaluate(draw => { window.__world.noRender = !draw; window.__frames.run() }, draw)
   const waiting = () => page.evaluate(() => window.__world.info.waiting)
-  const canvas = () => page.locator(STORY.includes(world.in) ? '#view canvas' : '#mapbox > canvas:not(.loadbg)')
+  const canvas = () => page.locator(placeId(world.in) ? '#view canvas' : '#mapbox > canvas:not(.loadbg)')
   // once the ground round the camera is built and two pictures in a row nearly match (the traffic moves a little; water,
   // rain and snow close to the camera more, so after a few tries less will do). Only the frames a picture is taken of are
   // drawn: the world moves on undrawn before them, and stands still while the picture is taken and compared

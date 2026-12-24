@@ -4,8 +4,9 @@ import * as THREE from 'three/webgpu'
 import { smoker } from '../assets/people/smoker.js'
 import { fox } from '../assets/nature/fox.js'
 import { part, merge, mesh } from '../world/kit.js'
+import { walkerYaw } from '../world/walk.js'
 import { MOUTH } from '../world/balconies.js'
-import { FILM, FOX, HOLE, SEEN, SMOKERS, START, START_T, createOuting, filmAt, foxAt, turnTo } from './drive.js'
+import { FILM, FOX, HOLE, SEEN, SMOKERS, START, START_T, createOuting, filmAt, foxAt, homeAt, turnTo } from './drive.js'
 
 export { HOLE }
 const SMOKE = { rate: 1.1, size: .3, grow: .8, life: 2.6, color: 0xc4c9cf, rise: .4, drift: .2, spread: .04, alpha: .5 }
@@ -16,9 +17,10 @@ export const tellParent = m => { if (parent !== window) parent.postMessage({ ute
 export function goOutside(world, params, { reduce = false, hint = () => {} } = {}) {
   const num = +params.get('tod'), start = START[params.get('at')] ?? START.hem
   const out = createOuting({ tod: num > 0 && num < 1 ? num : START_T, seen: params.get('seen') === '1', job: params.get('job') !== '0', swim: params.get('swim') === '1' })
-  let guest = null, gone = false, told = 0, was = null
-  const me = { x: start.x, z: start.z }
-  world.host(({ scene, emit, ground, renew }) => {
+  let guest = null, gone = false, told = 0, was = null, mode = null
+  // (home: the map is seen from above and the player is in the house still, out through its front door)
+  const me = { x: start.x, z: start.z, board: 'main', yaw: start.yaw, drive: false, home: start === START.hem }
+  world.host(({ scene, emit, ground, board, renew }) => {
     const group = new THREE.Group(); group.name = 'story'; scene.add(group)
     const men = SMOKERS.map((p, i) => {
       const g = smoker(i * 2 + 1), y = ground(p.x, p.z)
@@ -55,9 +57,19 @@ export function goOutside(world, params, { reduce = false, hint = () => {} } = {
       prompt: id => id === 'home' ? 'Gå in' : id === 'simmaren' ? 'Gå in i simhallen' : 'Kryp in genom hålet',
       go(id) { if (gone) return; gone = true; tellParent({ go: id, tod: out.tod, seen: out.seen }) },
       skip: () => out.skip(),
+      // where the player is, for the marker on the map
+      you: () => me.home ? { x: homeAt[0][0], z: homeAt[0][1], board: 'main' } : { x: me.x, z: me.z, board: me.board },
+      // pressed: home again, or on foot or at the wheel where one was
+      back() {
+        if (me.home) guest.go('home')
+        else if (world.enterWalk(me.x, me.z, me.yaw) && me.drive) world.toggleCar()
+      },
       update(dt, fp) {
         const body = fp.body
-        if (body) { me.x = body.x; me.z = body.z }
+        if (body) { me.x = body.x; me.z = body.z; me.board = board(); me.drive = body.driving; me.home = false }
+        // (the car wrecked, and seen to be: the player comes to at home, and the car stands there again)
+        if (mode === 'crash' && fp.mode !== 'crash') guest.go('home')
+        mode = fp.mode
         for (const e of out.step(dt, body, fp.mode)) happen(e, body)
         turn(dt, body)
         if (out.film) {
@@ -73,14 +85,17 @@ export function goOutside(world, params, { reduce = false, hint = () => {} } = {
     }
     function tell(fp) {
       const s = fp.state(), drive = s.mode === 'drive', to = out.target
-      const yaw = drive ? s.car.h - Math.PI / 2 : s.me?.yaw ?? 0
+      const yaw = drive ? walkerYaw(s.car.h) : s.me?.yaw ?? 0
+      if (fp.body) me.yaw = yaw
       const m = { tod: out.tod, seen: out.seen, goal: out.goal, away: to && out.goal ? Math.round(Math.hypot(to.x - me.x, to.z - me.z) * 1.35) : null, turn: to ? +turnTo(me.x, me.z, yaw, to.x, to.z).toFixed(2) : 0 }
       const key = JSON.stringify(m)
       if (key !== was) { was = key; tellParent(m) }
     }
   })
   if (start !== START.hem) world.enterWalk(start.x, start.z, start.yaw, true)
+  if (start.drive) world.toggleCar()
   if (import.meta.env.DEV && typeof window !== 'undefined') window.__out = { out, get guest() { return guest }, me, FILM, SEEN, film(t) { const b = { x: HOLE.x, y: 0, z: HOLE.z + 8, h: 1.57 }; for (const m of ['walk', 'drive']) if (!out.film) for (const e of out.step(0, b, m)) guest.happen(e, b); if (out.film) out.film.t = t; return !!out.film } }
+  return { you: () => guest.you(), back: () => guest.back() }
 }
 
 // the mesh cut and folded back on both sides of the hole

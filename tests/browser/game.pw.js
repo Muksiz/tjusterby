@@ -1,14 +1,14 @@
 import { test, expect } from '@playwright/test'
 
-const saveKey = 'tjusterby-idle'
+const saveKey = 'tjusterby-story-idle'
 const saved = page => page.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey)
 async function start(page, state = {}) {
   await page.addInitScript(({ state, key }) => {
     localStorage[key] ??= JSON.stringify(state)
     localStorage['tjusterby-3d-prefs'] ??= JSON.stringify({ quality: 'low' })
   }, { state, key: saveKey })
-  // (by itself the page leads to the story, story.html)
-  await page.goto('/?tycoon')
+  // (the map by itself, as tools have it: without a query the page leads to the game, story.html)
+  await page.goto('/?nobudget')
 }
 const ready = page => expect(page.locator('#loader')).toBeHidden({ timeout: 90000 })
 

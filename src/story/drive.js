@@ -17,6 +17,8 @@ export const isDark = tod => daylight(tod).night >= .5
 // where one stands coming out: before the house, or outside the hole
 export const START = {
   hem: playerHomeExitPose(),
+  // in the car, on the gravel before the garage
+  bil: (() => { const { garage, drive } = PLAYER_HOME, [x, z] = homeLocalToWorld(garage.u, drive.v0 + 2); return { x, z, yaw: playerHomeExitPose().yaw, drive: true } })(),
   hal: { x: HOLE.x, z: HOLE.z + 4.5, yaw: PI },
   // (the hall's place is known once the map is loaded)
   get simhall() { return bathExitPose() },
@@ -56,7 +58,7 @@ export function createOuting({ tod = START_T, seen = false, job = true, swim = f
       return out
     },
     skip() { if (film && film.t > 1.5) film.t = FILM },
-    // the ways in from there (as fpplaces.js placeAt)
+    // the ways in from there ({ id, near: show its prompt, enter: walked in }, or null)
     placeAt(x, z) {
       if (hypot(x - homeAt[0][0], z - homeAt[0][1]) < homeAt[1]) { const e = homeEntryAt(x, z); return e.near || e.enter ? { id: 'home', near: e.near, enter: e.enter } : null }
       const b = swim ? bathEntryAt(x, z) : null

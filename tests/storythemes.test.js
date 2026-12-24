@@ -1,14 +1,14 @@
-// The pause menu's colour themes (src/story/story.css): one for each of the story's places, readable, its settings told apart
+// The pause menu's colour themes (src/placethemes.css): one for each of the story's places, readable, its settings told apart
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { PLACES } from '../src/story/places.js'
 
-const css = readFileSync(join(import.meta.dir, '../src/story/story.css'), 'utf8')
+const css = readFileSync(join(import.meta.dir, '../src/placethemes.css'), 'utf8')
 const vars = body => Object.fromEntries([...body.matchAll(/--([\w]+):(#[0-9a-f]+)/g)].map(m => [m[1], m[2]]))
-const themes = { home: vars(/#pause,\.hud,\.artcat\{(--text:[^}]*)\}/.exec(css)[1]) }
+const themes = { home: vars(/#pause,\.hud,\.placehud,\.artcat\{(--text:[^}]*)\}/.exec(css)[1]) }
 const own = {}
-for (const [, id, body] of css.matchAll(/:is\(#pause,\.hud\)\[data-theme=(\w+)\]\{([^}]*)\}/g)) { own[id] = vars(body); themes[id] = { ...themes.home, ...own[id] } }
+for (const [, id, body] of css.matchAll(/:is\(#pause,\.hud,\.placehud\)\[data-theme=(\w+)\]\{([^}]*)\}/g)) { own[id] = vars(body); themes[id] = { ...themes.home, ...own[id] } }
 
 const rgb = c => { const h = c.length < 7 ? c.slice(1).replace(/./g, '$&$&') : c.slice(1); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)) }
 const light = c => { const [r, g, b] = rgb(c).map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b }

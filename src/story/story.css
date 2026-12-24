@@ -101,7 +101,7 @@ body:has(#ask:not([hidden])) #prompt{display:none}
 .pc nav i{font:700 12px/1 Rubik,sans-serif;background:var(--gold);color:var(--gold-ink);border-radius:9px;padding:4px 7px}
 .off{padding:0 14px;white-space:nowrap}
 .off:hover{background:rgb(255 255 255 / .1)}
-.post,.map,.game{min-height:0;min-width:0;position:relative;overflow:hidden}
+.post,.map{min-height:0;min-width:0;position:relative;overflow:hidden}
 .post{display:grid;grid-template-columns:minmax(220px,320px) 1fr}
 #mails{border-right:1px solid var(--line);overflow-y:auto}
 #mails button{width:100%;text-align:left;padding:14px 18px;display:grid;border-bottom:1px solid var(--line);line-height:1.4}
@@ -138,6 +138,9 @@ body:has(#ask:not([hidden])) #prompt{display:none}
 .mark i{position:absolute;width:16px;height:16px;margin:-8px;border-radius:50%;background:#fff;border:4px solid var(--pine);box-shadow:0 1px 5px rgb(0 0 0 / .5)}
 .mark b{position:absolute;left:14px;top:-15px;white-space:nowrap;font-size:14px;font-weight:600;line-height:22px;padding:4px 10px;border-radius:7px;background:var(--pine);color:#fff}
 .mark.home b{display:none}
+/* (where the player is: under its place, so a mission's name there is read too) */
+.mark.you i{background:var(--gold);border-color:#fff}
+.mark.you b{left:0;top:14px;transform:translateX(-50%);background:var(--ink);color:#fff;font-size:13px}
 button.mark i,button.mark b{pointer-events:auto}
 .pin i{width:24px;height:24px;margin:-12px;background:var(--gold);border-color:var(--gold-ink)}
 .pin b{left:18px;background:var(--gold);color:var(--gold-ink)}
@@ -153,30 +156,10 @@ button.mark i,button.mark b{pointer-events:auto}
 .mapcard b{font:400 20px/1.2 'Alfa Slab One',serif}
 .mapcard span{font-size:14px;color:var(--mute)}
 .mapcard p{margin:8px 0 12px}
-.game{background:#0d3226}
-.game iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 @media (max-width:700px){.task{top:auto;bottom:150px}.post{grid-template-columns:1fr;grid-template-rows:auto 1fr}#mails{border-right:0;max-height:32vh}.pc nav button{padding:0 12px}#letter{padding-top:22px}.goal{top:62px}}
 @media (prefers-reduced-motion:reduce){.veil{transition:none}}
 
 /* Pause menu. Keep the computer map’s own palette. */
-/* A real editor theme for each place, its colours as published (data-theme: places.js's ids; gruvbox where there is none),
-   but the ground: black, only just tinted, or light, never between; the brighter the place, the denser. The words are the same in all of them
-   (the light one: gruvbox's own light colours): a theme changes the icons, the highlights and the volume. text, sub, soft: words;
-   wash: the tint of fields and edges; base: under the chosen panel; on: words on a filled colour; then a colour for each thing
-   (done: the theme's green, over what is done in the journal; Rosé Pine has none, so one as soft as its other colours).
-   the hint boxes over the view (.hud) take the same colours, from the same place.
-   tests/storythemes.test.js: every one can be read, and tells its settings apart */
-#pause,.hud,.artcat{--text:#f9f5e6;--sub:#d5c4a1;--soft:#d6d1c5;--wash:#ebdbb2;--panel:#13100ec9;--side:#0003;--base:#171411;--on:#171411;--map:#b8bb26;--diary:#d3869b;--opts:#fe8019;--grafik:#8ec07c;--quality:#b8bb26;--fps:#8ec07c;--engine:#83a598;--sound:#f4a47d;--vol0:#fe8019;--vol1:#fb4934;--danger:#fb4934;--warn:#ffa595;--done:#b8bb26;}
-/* Everforest (github.com/sainnhe/everforest): out on the map: spruce, stubble fields and birches in autumn */
-:is(#pause,.hud)[data-theme=ute]{--wash:#d3c6aa;--panel:#0e1210ed;--side:#0003;--base:#0e1210;--map:#a7c080;--diary:#7fbbb3;--opts:#e69875;--quality:#a7c080;--fps:#dbbc7f;--engine:#7fbbb3;--vol0:#dbbc7f;--vol1:#e67e80;--danger:#e67e80;--done:#a7c080;}
-/* Tokyo Night (github.com/folke/tokyonight.nvim): the refinery at night: indigo sky, lamps and pipes */
-:is(#pause,.hud)[data-theme=raffinaderi]{--wash:#c0caf5;--panel:#0d0e15db;--side:#0003;--base:#0d0e15;--map:#7dcfff;--diary:#bb9af7;--opts:#ff9e64;--quality:#e0af68;--fps:#73daca;--engine:#bb9af7;--vol0:#e0af68;--vol1:#f7768e;--danger:#f7768e;--done:#9ece6a;}
-/* Catppuccin Latte (github.com/catppuccin/palette): the simhall in the morning, the one light theme */
-:is(#pause,.hud)[data-theme=simmaren]{--text:#282828;--sub:#665c54;--soft:#504945;--grafik:#427b58;--sound:#af3a03;--warn:#9d0006;--wash:#4c4f69;--panel:#eff1f5e6;--side:#e6e9ef99;--base:#dce0e8;--map:#179299;--diary:#8839ef;--opts:#e64553;--quality:#179299;--fps:#ea76cb;--engine:#04a5e5;--vol0:#df8e1d;--vol1:#e64553;--danger:#e64553;--done:#40a02b;}
-/* Rosé Pine Moon (github.com/rose-pine/neovim): the cabin at dusk: pink and lilac sky, birches and lamplight */
-:is(#pause,.hud)[data-theme=emsalo]{--wash:#e0def4;--panel:#120f18e3;--side:#0003;--base:#120f18;--map:#f6c177;--diary:#c4a7e7;--opts:#eb6f92;--quality:#f6c177;--fps:#ea9a97;--engine:#c4a7e7;--vol0:#f6c177;--vol1:#eb6f92;--danger:#eb6f92;--done:#a3cd98;}
-/* Nord (github.com/nordtheme/nord): the data center: cold halls, green lamps, yellow signs */
-:is(#pause,.hud)[data-theme=datacenter]{--wash:#d8dee9;--panel:#0c0e12eb;--side:#0003;--base:#0c0e12;--map:#88c0d0;--diary:#b48ead;--opts:#a3be8c;--quality:#a3be8c;--fps:#ebcb8b;--engine:#81a1c1;--vol0:#88c0d0;--vol1:#5e81ac;--danger:#bf616a;--done:#a3be8c;}
 /* the art catalogue at home (main.js openCatalog), in the pause menu's look: beside the wall it changes, which stays in
    view. The pictures (--h: a painting's height) are as large as all of them fit in the window at once: nothing scrolls */
 .artcat{--cols:3;--rows:5;--gap:8px;--pad:24px;--h:min((100dvh - 210px)/(var(--rows) + .8),(min(100vw,900px) - 90px)/(var(--cols)*1.5),130px);width:calc(var(--h)*1.5*var(--cols) + var(--gap)*(var(--cols) - 1) + var(--pad)*2 + 2px);max-width:none;max-height:none;margin:auto auto auto 24px;padding:0;border:1px solid color-mix(in srgb,var(--wash) 20%,transparent);border-radius:8px;background:var(--panel);color:var(--text);box-shadow:0 24px 80px #0007;overflow:hidden}
@@ -197,6 +180,7 @@ body:has(#artdlg[open])>.hud{visibility:hidden}
 @media(max-height:560px){.artcat{--cols:5;--rows:3;--pad:14px;--h:min((100dvh - 150px)/(var(--rows) + .8),(min(100vw,900px) - 90px)/(var(--cols)*1.5))}.artcat>div{gap:14px}.artcat legend{margin-bottom:6px;font-size:14px}}
 @media(max-width:560px){.artcat{margin:auto}}
 @media(prefers-reduced-motion:no-preference){.artcat[open]{animation:pauseIn .28s cubic-bezier(.2,.8,.2,1)}}
+/* (its colours, a theme for each place: ../placethemes.css) */
 #pause{
   --pad:clamp(22px,4vw,60px);padding:0;width:min(1120px,93vw);height:min(740px,89dvh);max-width:none;max-height:none;border:1px solid color-mix(in srgb,var(--wash) 20%,transparent);border-radius:8px;background:var(--panel);color:var(--text);box-shadow:0 24px 80px #0007;overflow:hidden}
 #pause[open]{display:grid;grid-template-columns:clamp(230px,26vw,310px) 1fr}
@@ -209,6 +193,8 @@ body:has(#pause[open])>:is(.hud,.fps){visibility:hidden}
 #pause [data-panel=journal]{--accent:var(--diary)}
 #pause [data-panel=options]{--accent:var(--opts)}
 #pause nav{display:grid;gap:6px}
+#pause .above{margin-top:auto;text-align:left;padding:12px 17px;border-radius:2px;color:var(--sub);font-size:16px}
+#pause .above:is(:hover,:focus-visible){color:var(--text);background:color-mix(in srgb,var(--map) 32%,var(--base))}
 #pause nav button{display:flex;align-items:center;gap:15px;text-align:left;min-height:54px;padding:12px 17px;border-radius:2px;color:var(--text);font-size:clamp(17px,1.55vw,21px)}
 #pause nav svg,#options svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 #pause nav svg{color:var(--accent)}
