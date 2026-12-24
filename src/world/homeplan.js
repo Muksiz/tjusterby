@@ -288,7 +288,7 @@ export function stepHomeWalk(me, input, dt, env) {
 
 // ---------- Interactive multi-person backyard porch swing physics ----------
 export function createSwingState() {
-  return { angle: 0, vel: 0, seated: false, pumpCD: 0 }
+  return { angle: 0, vel: 0, seated: false }
 }
 
 // Damped pendulum with natural pumping from forward/back/space input while seated, or soft breeze while empty

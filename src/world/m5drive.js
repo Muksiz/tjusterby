@@ -13,7 +13,7 @@ const SHIFT = [.164, .148, .134, .124, .116, .11, .106]
 const SUPRA_SHIFT = [.142, .128, .118, .11, .104, .098, .094]
 
 export const M5 = {
-  id: 'm5', hybrid: true, ratios: RATIOS, shiftTimes: SHIFT, dscModes: DSC,
+  id: 'm5', hybrid: true, ratios: RATIOS, shiftTimes: SHIFT,
   shiftScale: .99, rise: 3.2, shiftBase: 3050, kickWait: .14, exhaustGain: 1,
   top: 380, final: 3.15, wheel: 2.32, idle: 750, redline: 7200, shiftUp: 7000, kickdown: 6300, downIdle: 1600,
   downBrake: 2800, launch: 3200, settle: .3, overrun: 2.1,
@@ -25,7 +25,7 @@ export const M5 = {
 }
 
 export const SUPRA = {
-  id: 'supra', hybrid: false, ratios: SUPRA_RATIOS, shiftTimes: SUPRA_SHIFT, dscModes: SUPRA_DSC,
+  id: 'supra', hybrid: false, ratios: SUPRA_RATIOS, shiftTimes: SUPRA_SHIFT,
   shiftScale: 1, rise: 2.55, shiftBase: 2550, kickWait: .17, exhaustGain: 1.15,
   top: 340, final: 3.15, wheel: 2.12, idle: 750, redline: 7000, shiftUp: 6750, kickdown: 6000, downIdle: 1550,
   downBrake: 2800, launch: 3200, settle: .24, overrun: 2.3,

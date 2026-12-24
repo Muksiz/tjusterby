@@ -23,7 +23,7 @@ export const unproject = (S, x, z) => unprojectM(S.B, x * K, z * K)
 // a height in metres (above the sea) in units
 export const hUnits = m => m * VZ / K
 
-// The old board (src/world/, src/data.js) is a plain projection of the real map (scripts/osm-import.py `P`: 44 units a
+// The old board (src/world/, src/data.js) is a plain projection of the real map (44 units a
 // km round LAT0, LON0, shifted by OX, OZ into its frame), so a point on it turns back into latitude and longitude
 // exactly, and onto this map from there (issue #139).
 export const OLD = { LAT0: 60.432, LON0: 25.40, OX: 20, OZ: 70, K: 44, KLAT: 111.2, KLON: 111.32 * Math.cos(60.36 * Math.PI / 180) }

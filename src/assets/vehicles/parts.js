@@ -1,18 +1,9 @@
-// Shared vehicle parts: the colours of tyres, glass and chrome, a pair of wheels, a pair of lamps, and a
+// Shared vehicle parts: reversing lights, paints, and a
 // vehicle group from a body and its lamps (forward = +x, ground at y = 0).
 import * as THREE from 'three/webgpu'
-import { part, merge, box, wheel, MAT, mesh } from '../../world/kit.js'
+import { MAT, mesh } from '../../world/kit.js'
 import { standardMat } from '../../world/material.js'
 
-const BLACK = 0x1d1f21, GLASS = 0x2d4656, CHROME = 0xc9cdd0
-
-function wheels(xs, z, r, w, y = r) { return xs.flatMap(x => [part(wheel(r, w), BLACK, { x, y, z }), part(wheel(r, w), BLACK, { x, y, z: -z })]) }
-function lamps(front, rear, z, y) {
-  return {
-    front: merge([part(box(.2, .45, .6), 0xffffff, { x: front, y, z }), part(box(.2, .45, .6), 0xffffff, { x: front, y, z: -z })]),
-    rear: merge([part(box(.2, .4, .5), 0xffffff, { x: rear, y, z }), part(box(.2, .4, .5), 0xffffff, { x: rear, y, z: -z })]),
-  }
-}
 // a paint of colour c for a vehicle's painted parts, one material a colour, shared
 const PAINT_MAT = new Map()
 export const paintMat = c => { if (!PAINT_MAT.has(c)) { const m = MAT.vcShiny.clone(); m.color.set(c); PAINT_MAT.set(c, m) } return PAINT_MAT.get(c) }
@@ -74,4 +65,4 @@ function vehicle(body, l, old = false) {
   return g
 }
 
-export { BLACK, GLASS, CHROME, wheels, lamps, vehicle, splitReverse, reverseLamp, reversing, REV_ON }
+export { vehicle, splitReverse, reverseLamp, reversing, REV_ON }

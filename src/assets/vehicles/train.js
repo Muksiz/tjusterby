@@ -71,7 +71,6 @@ const NOSE = Object.fromEntries(['lok', 'dv12'].map(k => {
   const at = LOW_ROW[k] ? lampAt(GEO[k].front) : { y: (b.min.y + b.max.y) / 2, z: Math.max(Math.abs(b.min.z), Math.abs(b.max.z)) }
   return [k, { x: Math.max(b.max.x, n.max.x) + .05, lamp: b.max.x + .02, ...at }]
 }))
-export const noseOf = k => NOSE[k]
 
 export const tagCar = (kind, lead = false) => {
   const G = GEO[kind], g = new THREE.Group(), body = mesh(G.body, MAT.vcShiny)

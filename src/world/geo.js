@@ -1,12 +1,10 @@
 // Geometry helpers shared by the 3D world: map units are used directly as world units,
 // map x -> world x, map y -> world z (north is -z), heights in world y.
 
-export const BOARD = { x0: -80, x1: 1120, z0: -80, z1: 880 } // must match scripts/osm-import.py
+export const BOARD = { x0: -80, x1: 1120, z0: -80, z1: 880 } // the old board's (scale.js)
 // The map (index.js, issue #136) is a bigger board than the old one the game's data is written for: it sets the board's
-// rectangle once, before anything is built. BW, BD and CENTER below stay the old board's.
+// rectangle once, before anything is built.
 export function setBoard(r) { Object.assign(BOARD, { x0: r.x0, x1: r.x1, z0: r.z0, z1: r.z1 }) }
-export const BW = BOARD.x1 - BOARD.x0, BD = BOARD.z1 - BOARD.z0
-export const CENTER = [(BOARD.x0 + BOARD.x1) / 2, (BOARD.z0 + BOARD.z1) / 2]
 
 export function rng(seed) {
   let s = seed % 2147483647

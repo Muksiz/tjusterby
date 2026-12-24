@@ -71,8 +71,6 @@ export function gable(w, d, h, over = 0) {
   g.computeVertexNormals()
   return g
 }
-// wheel with its axle along z (vehicles face +x)
-export const wheel = (r, w) => new THREE.CylinderGeometry(r, r, w, 12).rotateX(Math.PI / 2)
 
 export const MAT = {
   vc: standardMat({ vertexColors: true, roughness: .72, metalness: .05 }),
@@ -128,8 +126,8 @@ export function clipRing(x, z, r, y) {
   for (let i = 0; i < rings; i++) if (ringArr[i].x === x && ringArr[i].y === z) { ringArr[i].set(x, z, r, y); return }
   if (rings < MAX_RINGS) ringArr[rings++].set(x, z, r, y)
 }
-// how many lots and rings are registered, and how many the shader has room for (debug mode, the tests)
-export const clipCounts = () => ({ lots: LOTS.length, rings, maxLots: MAX_LOTS, maxRings: MAX_RINGS })
+// how many lots and rings are registered (the tests)
+export const clipCounts = () => ({ lots: LOTS.length, rings })
 const SIDES = new WeakMap()
 export function lotMesh(geo, mat = MAT.lot, opts) {
   if (geo.index) geo = geo.toNonIndexed()
@@ -225,13 +223,6 @@ export function signMesh(text, w, h, opts = {}) {
   const m = new THREE.Mesh(opts.double ? twoSided(w, h) : new THREE.PlaneGeometry(w, h), standardMat({ map: tex, roughness: .6 }))
   m.castShadow = !!opts.shadow
   return m
-}
-
-// place an object on the ground at map coords, facing angle a (radians, around y)
-export function place(obj, L, x, z, a = 0, dy = 0) {
-  obj.position.set(x, L.height(x, z) + dy, z)
-  obj.rotation.y = a
-  return obj
 }
 
 // instanced mesh helper: items [{x,y,z, ry, sx,sy,sz, color}]

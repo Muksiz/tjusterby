@@ -216,4 +216,4 @@ export function buildSleeve() {
   s.lathe(0, 0, 0, [[0, -.58], [.045, -.56], [.055, -.5], [.05, -.3], [.043, -.12], [.041, -.03], [.036, 0]], cloth, { axis: 'x', seg: 14 }); s.lathe(0, 0, 0, [[.0485, -.18], [.0455, -.13]], band, { axis: 'x', seg: 14 })
   return s.chunks.get('s').main
 }
-export { M as VAN_PAINT, flank as vanFlank }
+export { flank as vanFlank }

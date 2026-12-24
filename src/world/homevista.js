@@ -47,7 +47,7 @@ export function createHomeVista(map) {
   }
   // is it wooded there? (past the map's edge all of it is, but for a clearing here and there)
   const wooded = (x, z) => { if (outOf(x, z) < 4) return false; const k = kindAt(x, z); return k === null ? lump(x * .011, z * .011) > -.45 : WOODED.test(k) }
-  return { map, far, y, kindAt, wooded, sea, mapEdge: (x, z) => beyond(...toMap(x, z)) * PER }
+  return { map, far, y, kindAt, wooded, sea }
 }
 
 // how high the woods' tops stand over the ground far off, where they are only a sheet of them

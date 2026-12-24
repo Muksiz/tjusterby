@@ -10,7 +10,7 @@
            (under 30 fps on any GPU, against about 190 without), and every browser pays for a blur of a map that moves every
            frame. The ledger is solid (--panel), the boxes over the map a nearly opaque tint (--box, --box-hi
            hovered) */
-:root{--pine:#0d3226;--pine2:#15402f;--line:#28533f;--ink:#16221d;--mut:#b4d4c5;--env:#e4b45c;--envd:#b8862e;--red:#ff5a45;--ok:#3ec27a;color-scheme:dark;
+:root{--pine:#0d3226;--ink:#16221d;--mut:#b4d4c5;--env:#e4b45c;--red:#ff5a45;--ok:#3ec27a;color-scheme:dark;
   /* the colours: pine green, with an accent, --acc, on every button and selected state (--acc-hi hovered,
      --acc-ink the text on it, --acc-soft its faint form, --acc-sheen/--acc-tint the light over it); envelope manila (--env)
      is left for the envelopes. --gold is the highlight text (money, prices): birch cream.
@@ -551,7 +551,7 @@ body.dbgmode #shopsec,body.dbgmode #projsec{display:none}
 /* the junction editor's own page (map.html?dev&korsningar): the editor a side panel by the map, the game's panels hidden;
    on a phone the map on top and the editor below it */
 /* out on the map in the story (index.html): only the world and first person's own controls */
-body.ute .game>:not(.mapbox),body.ute .follow,body.ute .travel,body.ute .toast,body.ute .fps{display:none!important}
+body.ute .game>:not(.mapbox),body.ute .follow,body.ute .travel,body.ute .fps{display:none!important}
 body.jedpage .panel,body.jedpage .mapbox>:not(canvas):not(.loader),body.jedpage :is(.fps,.speed){display:none!important}
 body.jedpage .jed{top:0;left:0;bottom:0;width:min(440px,46vw);height:100dvh;max-height:none;border-radius:0}
 body.jedpage .mapbox{left:min(440px,46vw)}

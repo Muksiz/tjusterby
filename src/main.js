@@ -52,7 +52,6 @@ const OUT = new URLSearchParams(location.search).get('story') === 'ute'
 const COMPLETED = OUT ? window.frameElement?.dataset.completed : undefined
 const LOCKED = OUT && !tycoonOpen((COMPLETED ?? '').split(','))
 let shade = null, outside = null, outing = null, outsideLocked = false
-// (the one Tycoon there is; 'tjusterby-idle', from when it was a game of its own, is left as it was and never read)
 const SAVE = TYCOON_SAVE + (DEV ? '-dev' : '')
 const JED_PAGE = new URLSearchParams(location.search).get('korsningar')
 // (the map check's page, src/mapcheck.js: the map as it is, none of the player's roads on it, on a clear summer's day)
@@ -84,15 +83,9 @@ const prefs = Object.assign({ autoFollow: true, quality: 'high', renderer: 'webg
   (() => { try { return JSON.parse(localStorage.getItem(PREFS)) } catch { return null } })() || {})
 // (one volume for everything: sound.js has how loud the kinds of sound are to each other)
 prefs.vol = { master: prefs.vol?.master ?? 100 }
-delete prefs.theme
 prefs.folded = prefs.folded && typeof prefs.folded === 'object' ? prefs.folded : {}
 prefs.quality = prefs.quality === 'low' ? 'low' : 'high'
 prefs.renderer = prefs.renderer === 'webgl' ? 'webgl' : 'webgpu'
-delete prefs.car
-// (the time, season and weather an older version let the player choose: climate.js has them now)
-for (const k of ['time', 'season', 'weather', 'night', 'winter']) delete prefs[k]
-delete prefs.dev
-delete prefs.sound
 const savePrefs = () => { try { localStorage.setItem(PREFS, JSON.stringify(prefs)) } catch { /* private mode */ } }
 // the panel is hidden with the arrow at its top (#hidep) and brought back from the screen's left edge (#showp). The edge
 // works both ways: with the panel out, hovering it lights the edge (no tab: that arrow is the panel's own button)

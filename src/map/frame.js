@@ -1,6 +1,6 @@
 // The OpenStreetMap import's frame (issue #89): 1 unit = 1 metre, x east, z south. No DOM, no three.js: shared by the
 // import script (scripts/osm-import.js) and the game.
-// Each board has the same origin as the old 44-units-per-km board (scripts/osm-import.py), so an old map point times
+// Each board has the same origin as the old 44-units-per-km board, so an old map point times
 // OLD (1000 / 44) is the same place here.
 export const OLD = 1000 / 44
 export const TILE = 1000 // a tile's side, metres
@@ -32,7 +32,3 @@ export function bbox(B, pad = 0, r = B) {
 // tiles: tile (ix, iz) covers x in [ix, ix + 1) * TILE and z in [iz, iz + 1) * TILE
 export const tileOf = (x, z) => [Math.floor(x / TILE), Math.floor(z / TILE)]
 export const tileKey = (ix, iz) => ix + '_' + iz
-// a tile's own rectangle, cut to the board
-export function tileRect(B, ix, iz) {
-  return { x0: Math.max(B.x0, ix * TILE), z0: Math.max(B.z0, iz * TILE), x1: Math.min(B.x1, (ix + 1) * TILE), z1: Math.min(B.z1, (iz + 1) * TILE) }
-}

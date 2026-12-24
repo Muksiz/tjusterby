@@ -2178,7 +2178,6 @@ export async function createWorld(container, hooks, opts = {}) {
     drawn: 0,
     openRoads,
     closeRoads,
-    get roadEditor() { return roadEd },
     fps: 0,
     cpuMs: 0,
     // the frame budget's step (budget.js STEPS: 0, all of it) and its frame rate
@@ -2216,7 +2215,6 @@ export async function createWorld(container, hooks, opts = {}) {
     toggleView: () => fp.toggleView(),
     leaveWalk: () => fp.leave(),
     walkState: () => fp.state(),
-    walkLook: (dx, dy) => fp.look(dx, dy),
     home: () => where === 'lovisa' ? flyTo(view(lv.home[0], lv.home[1], 330, .92, 0)) : flyTo(home()),
     // a place on the main map (a golden bale): from Lovisa the player is taken home first
     flyTo: async (x, z, dist, phi, theta) => { await travel('main'); flyTo(view(x, z, dist, phi, theta)) },
@@ -2245,26 +2243,6 @@ export async function createWorld(container, hooks, opts = {}) {
     setDev(on) { dev = !!on; if (!dev) vehicles.showBoxes(false) },
     // (for scripts: where a hay bale is, to click it)
     debugBale(i) { const p = bales.spots[i]; return { x: p.x, y: p.y + 1.4, z: p.z } },
-    // (for scripts: where a vehicle of a kind is, every one of a kind, and any route that turns back on itself)
-    debugVehicle(k) { const o = vehicles.all.find(o => o.userData.kind === k && o.visible); if (!o) return null; const p = new THREE.Vector3(); o.getWorldPosition(p); return { x: p.x, y: p.y + 1.5, z: p.z } },
-    debugLoops() {
-      const out = [], o = [0, 0, 0]
-      const check = (name, P) => {
-        if (!P?.side || !P.laneAt) return
-        let prev = null, pd = null
-        for (let s = 0; s <= P.len; s += .5) {
-          P.side(s, P.laneAt(s), o); const q = [o[0], o[2]]
-          if (prev) { const d = [q[0] - prev[0], q[1] - prev[1]], l = Math.hypot(...d); if (l > 1e-3) { if (pd && d[0] * pd[0] + d[1] * pd[1] < -.2 * l * Math.hypot(...pd)) out.push([name, Math.round(s), q.map(Math.round), P.ids?.[P.index(s)]]); pd = d } }
-          prev = q
-        }
-      }
-      for (const [k, v] of Object.entries(infra.routes)) {
-        const list = Array.isArray(v) ? v : v?.len ? [v] : typeof v === 'object' && v ? Object.values(v) : []
-        list.forEach((P, i) => check(k + i, P))
-      }
-      return out.slice(0, 60)
-    },
-    debugAll(k = 'dumper') { return vehicles.all.filter(o => o.userData.kind === k && o.visible).map(o => [Math.round(o.position.x), Math.round(o.position.z)]) },
     // the panel's cover (main.js): now skips the slide
     setCover(c, now = false) { if (shooting) return; coverTo = { ...c }; if (now) { cover = { ...c }; frameView() } },
     setWeather(mode) { weather.setMode(mode) },
@@ -2273,8 +2251,6 @@ export async function createWorld(container, hooks, opts = {}) {
       manualStart = mode === 'cycle' ? null : tod
       timeMode = mode
     },
-    // (winter's speed cap on the roads now, km/h: Infinity, 100, or 80 while it snows; speeds.js)
-    speedCap: () => vehicles.cap,
     setSeason(mode) { if (!SEASONS.includes(mode)) return; seasonMode = mode; changeSeason() },
     setTimeOfDay(v) { manualStart = null; tod = v },
     // for scripted footage: fn(dt) returns a view { target, dist, phi, theta } every frame; null hands the camera back
@@ -2479,7 +2455,6 @@ export async function createWorld(container, hooks, opts = {}) {
     debugReport: () => dm.report(),
     debugShot: (maxW = 1600) => dm.shot(maxW),
     showBoxes: on => vehicles.showBoxes(on),
-    debugRoutes: () => where === 'lovisa' ? lv.infra.routes : infra.routes,
     debugRoads: () => where === 'lovisa' ? { L: lv.L, infra: lv.infra } : { L, infra },
     debugVehicles: () => vehicles,
     backend,
