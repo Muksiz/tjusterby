@@ -2223,8 +2223,6 @@ export async function createWorld(container, hooks, opts = {}) {
     setCars: at => fp.setCars(at),
     cars: () => fp.cars(),
     driveCar: (kind, instant = false) => !travelling && !cine && !roadEd && fp.drive(kind, instant),
-    // cumulative body damage (0..1) while driving
-    get driveDamage() { return fp.driven?.damage.total ?? 0 },
     // (yaw: the way to face; at once, without the dive from the map)
     enterWalk: (x, z, yaw = null, instant = false) => !travelling && !cine && !roadEd && fp.enter(x, z, yaw, instant),
     toggleCar: () => fp.toggleCar(),

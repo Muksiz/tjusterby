@@ -202,9 +202,6 @@ body{--acc-glass:linear-gradient(rgb(255 255 255 / var(--acc-sheen)),rgb(255 255
 .speed[hidden]{display:none}
 .speed p{margin:0;font-size:13px;color:var(--say)}
 .speed b{font-size:28px;font-weight:500;line-height:1.15;letter-spacing:-.03em}
-.speed .dmg:empty{display:none}
-.speed.dmg-warn .dmg{color:color-mix(in srgb,var(--opts) 70%,#fff)}
-.speed.dmg-crit .dmg{color:color-mix(in srgb,var(--danger) 75%,#fff)}
 /* debug mode's readout (main.js setDebug): bottom right of the map above the frame rate, over it, never in the way of a click */
 .dbg{position:absolute;right:12px;bottom:46px;z-index:4;max-width:min(360px, calc(100% - var(--inset) - 24px));max-height:calc(100% - 174px);display:flex;flex-direction:column;overflow:hidden;border-radius:12px;background:var(--box);color:var(--text)}
 .dbgh{display:flex;align-items:center;gap:6px;width:100%;padding:7px 12px;border:0;background:none;color:inherit;font-family:inherit;font-weight:700;font-size:12px;line-height:1.2;letter-spacing:.04em;text-transform:uppercase;cursor:pointer}

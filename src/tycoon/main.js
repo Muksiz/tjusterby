@@ -1102,11 +1102,11 @@ setInterval(() => {
 
 // ---------- speedometer ----------
 // while driving in first person, words alone like the other notices (world/index.js api.driveSpeed, km/h): the speed, and
-// under it the gear and what is switched on. Only written when it changes
+// under it the gear and what is switched on (never the damage: the car itself shows that). Only written when it changes
 setInterval(() => {
   const v = world?.driveSpeed, el = $('#speed')
   if (v == null) { hidden(el, true); return }
-  const kmh = Math.round(Math.abs(v)), box = world.driveBox, g = box.gear, dmg = Math.round((world.driveDamage || 0) * 100)
+  const kmh = Math.round(Math.abs(v)), box = world.driveBox, g = box.gear
   const isSupra = box.spec === 'supra'
   const gear = box.launch ? 'Startklar' : g < 0 ? 'R' : (box.manual ? 'M' : 'D') + g
   const mode = box.manual ? 'Manuell' : box.cruise > 0 ? `Farthållare ${box.cruise}` : 'Automat'
@@ -1116,9 +1116,6 @@ setInterval(() => {
   text($('#speedv'), String(kmh))
   text($('#speedg'), `${gear}${rpmText}${extra}`)
   text($('#speedm'), `${mode} · ${dsc}`)
-  text($('#speedd'), dmg > 0 ? `Skada ${dmg} %` : '')
-  el.classList.toggle('dmg-warn', dmg >= 35 && dmg < 70)
-  el.classList.toggle('dmg-crit', dmg >= 70)
   hidden(el, false)
 }, 100)
 
