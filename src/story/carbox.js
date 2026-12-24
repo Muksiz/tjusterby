@@ -31,6 +31,16 @@ export function carKeys(kind = CAR) {
   }
 }
 
+// an arrow key's arrow is drawn, as heavy and as tall as the letters beside it: the font has none of its own
+const ARROWS = { '↑': [0, 'Pil upp'], '→': [90, 'Pil höger'], '↓': [180, 'Pil ner'], '←': [270, 'Pil vänster'] }
+function keyCap(k) {
+  const cap = document.createElement('kbd')
+  if (!ARROWS[k]) { cap.textContent = k; return cap }
+  const [turn, name] = ARROWS[k]
+  cap.innerHTML = `<svg viewBox="0 0 12 12" role="img" aria-label="${name}"><path d="M6 10.4V1.8M2.4 5.3 6 1.7l3.6 3.6" transform="rotate(${turn} 6 6)"/></svg>`
+  return cap
+}
+
 // dialog: index.html #carbox; closed(): once, when the player has shut it
 export function createCarBox(dialog, { closed }) {
   const make = (tag, ...inside) => { const e = document.createElement(tag); e.append(...inside); return e }
@@ -50,7 +60,7 @@ export function createCarBox(dialog, { closed }) {
       const { title, groups } = carKeys(kind)
       dialog.querySelector('h2').textContent = title
       dialog.querySelector('.carkeys').replaceChildren(...groups.map(([name, rows]) => make('section', make('h3', name),
-        make('dl', ...rows.flatMap(([keys, does]) => [make('dt', ...keys.map(k => make('kbd', k))), make('dd', does)])))))
+        make('dl', ...rows.flatMap(([keys, does]) => [make('dt', ...keys.map(keyCap)), make('dd', does)])))))
       dialog.showModal()
     },
   }
