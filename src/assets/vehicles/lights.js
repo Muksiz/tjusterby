@@ -5,7 +5,7 @@ import * as THREE from 'three/webgpu'
 import { materialReference, attribute, positionLocal, uv, vec3, vec4, float, floor, abs, max, min, dot, step, mix, varying, materialOpacity, cameraPosition, modelWorldMatrix, modelWorldMatrixInverse, length } from 'three/tsl'
 import { standardMat } from '../../world/material.js'
 import { lerp } from '../../world/geo.js'
-import { MAT, part, merge, box } from '../../world/kit.js'
+import { MAT } from '../../world/kit.js'
 import { beamAlpha, dippedAlpha, BEAM_W, TONE, PARK, BEAM_ROWS, beamGround } from '../../world/beam.js'
 
 // amber glow (additive sprites) for the indicators and the cruise's flashers, so they read from far off
@@ -149,7 +149,6 @@ function lampTone(g, old) {
   g.userData.beam[0].material.color.set(T.beam); g.userData.flare[0].material.color.set(T.beam)
 }
 // move a model's lamps' strips and glare to a front at x (a train swapped to freight: the diesel's front is further back)
-function beamsAt(o, front) { for (const q of [...o.userData.beam, ...o.userData.flare]) q.position.x = front + .2 }
 // park: 0..1, how far it has dimmed to its parking lights (standing in a bay: see beam.js PARK). ground(d): the road's
 // height d ahead of o (in the world), to lay the beam on (beamGround); without it, or with the beam not o's own child,
 // the flat quad
@@ -180,7 +179,7 @@ const beamPair = (front, z) => BEAM_GEO.clone().scale(BEAM_L, 1, z * BEAM_W).tra
 // an instanced pair's mesh lit for the night (off by day, as headlights does)
 function beamNight(m, night) { m.visible = night > .05; m.material.opacity = night * BEAM_NIGHT }
 
-export { amberGlow, redGlow, flareTex, noPick, beamMat, addBeams, beamsAt, lampMat, lampTone, beamPair, beamNight, beamInstanced, beamRows, beamRowsDone, BEAM_L, BEAM_LIFT }
+export { amberGlow, redGlow, flareTex, noPick, beamMat, addBeams, lampMat, lampTone, beamPair, beamNight, beamInstanced, beamRows, beamRowsDone, BEAM_L, BEAM_LIFT }
 
 // the indicators' and hazard lights' materials, off and on, and the glow round them when lit (the bus, the dump truck)
 const BLINK_OFF = standardMat({ color: 0xa8701c, roughness: .4 }), BLINK_ON = standardMat({ color: 0xffb030, emissive: 0xff9a10, emissiveIntensity: 3, roughness: .4 })
@@ -189,23 +188,12 @@ let _blinkSprite = null
 export const blinkSprite = () => _blinkSprite ??= new THREE.SpriteMaterial({ map: amberGlow(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
 export { BLINK_OFF, BLINK_ON, MARK_ON }
 
-// Side marker lamps (a lorry's small amber lamps along each side): lit amber while it drives, and those on one side
-// blinking with that side's indicator. sideMarkers(g, rows) puts them on the model: rows [[parent, [[x, y], ...], z]],
-// a row on each side (±z) of the parent (the cab, or a trailer that swings on its own). g.userData.markers(side, t)
-// sets them each frame: side -1 left, 1 right, 2 both (hazards), 0 none blinking, null all off (parked)
+// a side marker lamp lit while driving
 const MARK_ON = standardMat({ color: 0xffa040, emissive: 0xff7a10, emissiveIntensity: 1.4, roughness: .4 })
 MARK_ON.userData.noSnow = true
-const markGeo = at => merge(at.map(([x, y]) => part(box(.2, .1, .05), 0xffffff, { x, y })))
-export function sideMarkers(g, rows) {
-  const sides = [[], []]
-  for (const [parent, at, z] of rows) {
-    const geo = markGeo(at)
-    sides.forEach((ms, k) => { const m = new THREE.Mesh(geo, MARK_ON); m.position.z = (k ? 1 : -1) * z; m.raycast = noPick; parent.add(m); ms.push(m) })
-  }
-  markerSides(g, sides)
-}
-// side marker lamps already on the model (an imported model's: sides, [left meshes, right meshes]), lit and blinking as
-// sideMarkers' (userData.markers)
+// Side marker lamps (a lorry's small amber lamps along each side, on its model: sides, [left meshes, right meshes]): lit
+// amber while it drives, and those on one side blinking with that side's indicator. g.userData.markers(side, t) sets them
+// each frame: side -1 left, 1 right, 2 both (hazards), 0 none blinking, null all off (parked)
 export function markerSides(g, sides) {
   for (const ms of sides) for (const m of ms) { m.material = MARK_ON; m.raycast = noPick }
   let was = null

@@ -3,7 +3,7 @@
 // where their green cylinders meet (HINGE).
 import * as THREE from 'three/webgpu'
 import { part, merge, box, cyl, MAT, mesh } from '../../world/kit.js'
-import { vehicle, splitReverse, reverseLamp, reversing } from './parts.js'
+import { vehicle, splitReverse, reverseLamp, reversing, paintMat } from './parts.js'
 import { addBeams, BLINK_OFF, BLINK_ON, MARK_ON } from './lights.js'
 import { splitTris } from './shape.js'
 import { shadowBox, makeShadowProxy, boxRay } from './proxy.js'
@@ -58,8 +58,6 @@ const cabShadowGeo = shadowBox(cab.rest), trailerShadowGeo = shadowBox(trailerGe
 // the cab's paint (the model's magenta, cab.paint) in the hauliers' colours, one a truck (i): the model's own blue, then
 // white, green, grey and gold, as the tankers had before; one material a colour, shared
 const TANKER_PAINT = [0x3b55a3, 0xf4f4f2, 0x3a8a4a, 0x6a6e72, 0xe4b45c]
-const PAINT_MAT = new Map()
-const paintMat = c => { if (!PAINT_MAT.has(c)) { const m = MAT.vcShiny.clone(); m.color.set(c); PAINT_MAT.set(c, m) } return PAINT_MAT.get(c) }
 // the tractor unit (dragbil): the cab, painted (i), with its lamps; userData.markers(side, t) its indicators
 function cabUnit(i) {
   const g = vehicle(cab.rest, { front: cab.front, rear: cab.rear })

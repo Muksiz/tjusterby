@@ -1,6 +1,7 @@
 // Exterior ensemble for the player's starting house on the main Tjusterby map (world/playerhome.js):
 // separate always-open garage, big fenced yard with front gate, greenhouse, multi-person backyard porch swing,
 // raised garden beds, berry bushes, apple trees, stepping stones, and an animated dog roaming the backyard.
+// Where everything stands is the house's own plan (world/homelayout.js, through PLAYER_HOME): no places of its own here.
 // Keeps draw calls minimal (merged opaque mesh + glass mesh + swinging bench + articulated dog).
 import { vimpel } from './vimpel.js'
 import * as THREE from 'three/webgpu'
@@ -171,10 +172,8 @@ function addGardenDetails(parts) {
       }
     }
   }
-  // Berry bushes along back & left fence
-  const bushes = [
-    [-8.2, -15.9], [-6.2, -16.1], [-3.8, -16.1], [4.8, -16.1], [6.6, -16.0], [8.3, -15.2], [8.3, -9.8], [-8.3, -12.6], [-8.3, -2.5],
-  ]
+  // Berry bushes along the fence
+  const { backDeck: deck, bushes, stones, gate, yard } = PLAYER_HOME
   for (let i = 0; i < bushes.length; i++) {
     const [u, v] = bushes[i]
     parts.push(part(ball(0.55, 1), i % 2 ? LEAF_DARK : LEAF_A, { x: u, y: 0.44, z: v, sy: 0.8 }))
@@ -190,37 +189,32 @@ function addGardenDetails(parts) {
     }
   }
   // Stepping stones from back deck to garden & swing, plus front path to gate
-  const stones = [
-    [-0.4, -4.4], [-0.8, -5.5], [-1.3, -6.6], [-2.5, -7.2], [-3.8, -8.0],
-    [0.8, -5.2], [2.1, -6.2], [3.3, -7.3], [3.5, -8.9], [3.4, -10.5], [2.6, -12.0],
-    [-1.05, 4.9], [-1.05, 5.8], [-1.05, 6.7],
-  ]
   for (const [u, v] of stones) {
-    parts.push(part(cyl(0.36, 0.4, 0.08, 7), 0x8f8c84, { x: u, y: 0.01, z: v }))
+    parts.push(part(cyl(0.33, 0.37, 0.08, 7), 0x8f8c84, { x: u, y: 0.01, z: v }))
   }
   // Back patio wooden deck behind the A-frame
-  parts.push(part(box(5.4, 0.26, 1.8), 0x8b7355, { x: 0, y: 0, z: -PLAYER_HOME.house.d / 2 - 0.85 }))
+  parts.push(part(box(deck.w, 0.26, deck.d), 0x8b7355, { x: deck.u, y: 0, z: deck.v }))
   // The jacuzzi's deck, its tub in cedar with a slatted screen behind and two posts of a pergola, two loungers
-  const spa = PLAYER_HOME.spa, tu = spa.tub, back = spa.v - spa.d / 2
+  const spa = PLAYER_HOME.spa, { u: tu, v: tv } = spa.tub, back = spa.v - spa.d / 2
   parts.push(part(box(spa.w, 0.16, spa.d), 0x8b7355, { x: spa.u, y: 0, z: spa.v }))
-  parts.push(part(box(1.75, 0.6, 1.75), 0x7a4f34, { x: tu, y: 0.14, z: spa.v }), part(box(1.86, 0.07, 1.86), 0x2e3236, { x: tu, y: 0.7, z: spa.v }))
+  parts.push(part(box(1.6, 0.6, 1.6), 0x7a4f34, { x: tu, y: 0.14, z: tv }), part(box(1.7, 0.07, 1.7), 0x2e3236, { x: tu, y: 0.7, z: tv }))
   parts.push(part(box(spa.w, 1.4, 0.07), 0x7a5a40, { x: spa.u, y: 0.1, z: back + 0.05 }))
   for (const s of [-1, 1]) {
-    for (const v of [back + 0.1, spa.v + 1.3]) parts.push(part(box(0.1, 1.95, 0.1), WOOD_DARK, { x: tu + s * 1.2, y: 0.1, z: v }))
+    for (const v of [back + 0.1, tv + 1.3]) parts.push(part(box(0.1, 1.95, 0.1), WOOD_DARK, { x: tu + s * 1.2, y: 0.1, z: v }))
     parts.push(part(box(0.09, 0.1, spa.d - 0.2), WOOD_DARK, { x: tu + s * 1.2, y: 2.0, z: spa.v - 0.05 }))
     parts.push(part(box(0.46, 0.09, 1.35), CANOPY_CREAM, { x: tu + 2.15 + (s > 0 ? 0.42 : -0.28), y: 0.34, z: spa.v + 0.05 }))
   }
   for (let i = 0; i < 7; i++) parts.push(part(box(2.6, 0.08, 0.05), WOOD_WARM, { x: tu, y: 2.1, z: back + 0.2 + i * (spa.d - 0.6) / 6 }))
   // Little mailbox & wooden post beside the front gate
-  parts.push(part(box(0.1, 1.05, 0.1), WOOD_DARK, { x: -2.4, y: 0, z: 5.55 }))
-  parts.push(part(box(0.28, 0.24, 0.38), 0x2d4b3e, { x: -2.4, y: 1.02, z: 5.55 }))
+  parts.push(part(box(0.1, 1.05, 0.1), WOOD_DARK, { x: yard.gate0 - .41, y: 0, z: gate.v + .31 }))
+  parts.push(part(box(0.28, 0.24, 0.38), 0x2d4b3e, { x: yard.gate0 - .41, y: 1.02, z: gate.v + .31 }))
   // Potted plants beside front door
-  for (const u of [-2.05, 0.05]) {
+  for (const u of [PLAYER_HOME.door.u - 1, PLAYER_HOME.door.u + 1.1]) {
     parts.push(part(cyl(0.2, 0.15, 0.28, 8), 0xb86242, { x: u, y: 0.24, z: PLAYER_HOME.house.d / 2 + 0.55 }))
     parts.push(part(ball(0.26, 0), LEAF_B, { x: u, y: 0.64, z: PLAYER_HOME.house.d / 2 + 0.55 }))
   }
   // White flagpole with Finnish-Swedish red-and-yellow vimpel in the back-right corner of the yard!
-  const fpU = 7.8, fpV = -11.4, fpH = 6.8
+  const { u: fpU, v: fpV, h: fpH } = PLAYER_HOME.flagpole
   parts.push(part(cyl(0.18, 0.22, 0.2, 8), PLINTH, { x: fpU, y: 0, z: fpV }))
   parts.push(part(cyl(0.04, 0.07, fpH, 8), 0xe9e7df, { x: fpU, y: 0.1, z: fpV }))
   parts.push(part(ball(0.1, 0), 0xdcb65c, { x: fpU, y: fpH + 0.14, z: fpV }))
@@ -293,10 +287,10 @@ export function buildPlayerHomeExterior(scene, height) {
   addFenceRun(parts, yr.u0, yr.v0, yr.u1, yr.v0) // back fence
   addFenceRun(parts, yr.u0, yr.v0, yr.u0, yr.v1) // left fence
   addFenceRun(parts, yr.u1, yr.v0, yr.u1, gr.v - gr.d / 2) // right fence up to garage back
-  addFenceRun(parts, yr.u0, yr.v1, -2.35, yr.v1) // front-left fence up to gate
-  addFenceRun(parts, 0.35, yr.v1, gr.u - gr.w / 2, yr.v1) // front-middle fence to garage left
+  addFenceRun(parts, yr.u0, yr.v1, yr.gate0, yr.v1) // front-left fence up to gate
+  addFenceRun(parts, yr.gate1, yr.v1, yr.drive0, yr.v1) // front-middle fence to the garage's drive
   // Welcoming timber archway posts at the front gate
-  for (const gu of [-2.35, 0.35]) {
+  for (const gu of [yr.gate0, yr.gate1]) {
     parts.push(part(box(0.18, 1.55, 0.18), WOOD_DARK, { x: gu, y: -0.2, z: yr.v1 }))
     parts.push(part(box(0.24, 0.08, 0.24), WOOD_LIGHT, { x: gu, y: 1.35, z: yr.v1 }))
   }
@@ -318,15 +312,15 @@ export function buildPlayerHomeExterior(scene, height) {
   group.add(swingPivot)
 
   // The jacuzzi's water in summer, its taut plastic cover the rest of the year
-  const lid = (color, h, w) => new THREE.Mesh(part(box(w, h, w), color, {}), MAT.vc), spa = PLAYER_HOME.spa
-  const water = lid(0x58c4cf, 0.03, 1.5), cover = lid(0x3f4a52, 0.13, 1.84)
-  water.position.set(spa.tub, 0.75, spa.v); cover.position.set(spa.tub, 0.76, spa.v)
+  const lid = (color, h, w) => new THREE.Mesh(part(box(w, h, w), color, {}), MAT.vc), { tub } = PLAYER_HOME.spa
+  const water = lid(0x58c4cf, 0.03, 1.4), cover = lid(0x3f4a52, 0.13, 1.68)
+  water.position.set(tub.u, 0.75, tub.v); cover.position.set(tub.u, 0.76, tub.v)
   water.name = 'spa-water'; cover.name = 'spa-cover'
   group.add(water, cover)
 
   // Invisible click-pickable hitbox wrapping the A-frame house so clicking the house on the map enters home
   const pickHit = new THREE.Mesh(
-    box(PLAYER_HOME.house.w + 0.6, 5.6, PLAYER_HOME.house.d + 0.6),
+    box(PLAYER_HOME.house.w + 0.6, 5.4, PLAYER_HOME.house.d + 0.6),
     new THREE.MeshBasicMaterial({ visible: false }),
   )
   pickHit.userData.kind = 'playerHome'
@@ -345,13 +339,14 @@ export function buildPlayerHomeExterior(scene, height) {
   let dogU = 1.2, dogV = -6.5, dogA = 0, dogPhase = 0
   let targetU = -1.8, targetV = -6.0, waitT = 0, seed = 41607
   const nextRand = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296 }
+  const { greenhouse, swing } = PLAYER_HOME
   const pickTarget = () => {
     for (let k = 0; k < 8; k++) {
       const u = -7.2 + nextRand() * 14.4
       const v = -12.2 + nextRand() * 7.5
-      // Stay clear of greenhouse (-5.8, -9.6) and swing (5.0, -8.8)
-      if (Math.hypot(u + 5.8, v + 9.6) < 2.9) continue
-      if (Math.hypot(u - 5.0, v + 8.8) < 2.6) continue
+      // Stay clear of the greenhouse and the swing
+      if (Math.hypot(u - greenhouse.u, v - greenhouse.v) < 2.9) continue
+      if (Math.hypot(u - swing.u, v - swing.v) < 2.6) continue
       targetU = u; targetV = v; return
     }
     targetU = 0.8; targetV = -6.4

@@ -2,16 +2,15 @@
 // the garden's fence to the horizon: its fields, farms and roads, the woods on its hills, and what of all that can be seen
 // from there. No DOM, no three.js (tests/homevista.test.js); drawn by assets/home/surroundings.js.
 // map: index.js's surroundings, or the story's (story/view.js homeView), whose far is the rest of the board, coarser.
-import { rng } from './geo.js'
+import { rng, smooth, lump } from './geo.js'
 import { HOME_LAYOUT } from './homeplan.js'
-import { HOME_SCALE as PER, VIEW_RADIUS, homeTerrain } from './homeview.js'
+import { VIEW_RADIUS, homeTerrain } from './homeview.js'
+import { HOME_SCALE as PER } from './homelayout.js'
 import { KINDS } from './paint.js'
 import { PLAYER_HOME, homeLocalToWorld, homeWorldToLocal } from './playerhome.js'
 import { CHUNK } from './treechunks.js'
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
-const sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }
-const lump = (x, z) => Math.sin(x * .71 + z * .43) * .5 + Math.sin(x * .33 - z * .87 + 2) * .5
 const home = PLAYER_HOME.house, FENCE = HOME_LAYOUT.fence
 
 export { PER }
@@ -36,26 +35,26 @@ export function createHomeVista(map) {
     const [a, b] = toMap(x, z), h = far.height(clamp(a, x0, x1), clamp(b, z0, z1)), out = beyond(a, b) * PER
     // (Nyland is flat, and the map at 1:6 flatter: hills a way off are drawn as the eye remembers them, and where the map
     // ends they go on)
-    const k = 1 + 1.5 * sm(220, 1100, d), ridge = out > 0 ? sm(0, 420, out) * (17 + 15 * Math.sin(x * .0043 + z * .0021) + 9 * Math.sin(z * .0067 - x * .0038 + 1)) : 0
-    const rough = (Math.sin(x * .11 + z * .05) * Math.sin(z * .083 - x * .031) + Math.sin(x * .047 - z * .071 + 1.3) * .8) * .7 * sm(.3, 2, h)
+    const k = 1 + 1.5 * smooth(220, 1100, d), ridge = out > 0 ? smooth(0, 420, out) * (17 + 15 * Math.sin(x * .0043 + z * .0021) + 9 * Math.sin(z * .0067 - x * .0038 + 1)) : 0
+    const rough = (Math.sin(x * .11 + z * .05) * Math.sin(z * .083 - x * .031) + Math.sin(x * .047 - z * .071 + 1.3) * .8) * .7 * smooth(.3, 2, h)
     return sea + (h <= 0 ? Math.max(h * PER * 2, -12) : h * PER * k + rough) + Math.max(0, ridge)
   }
   function y(x, z) {
-    const d = Math.hypot(x, z), t = sm(FINE - 40, FINE - 6, d)
+    const d = Math.hypot(x, z), t = smooth(FINE - 40, FINE - 6, d)
     let v = 0
     if (t < 1) { const [a, b] = toMap(x, z); v = (near(a, b) - h0) * PER * (1 - t) }
     return t > 0 ? v + farY(x, z, d) * t : v
   }
   // is it wooded there? (past the map's edge all of it is, but for a clearing here and there)
   const wooded = (x, z) => { if (outOf(x, z) < 4) return false; const k = kindAt(x, z); return k === null ? lump(x * .011, z * .011) > -.45 : WOODED.test(k) }
-  return { map, far, y, kindAt, wooded, sea, mapEdge: (x, z) => beyond(...toMap(x, z)) * PER }
+  return { map, far, y, kindAt, wooded, sea }
 }
 
 // how high the woods' tops stand over the ground far off, where they are only a sheet of them
 export function canopy(vista, x, z) {
   const d = Math.hypot(x, z)
   if (d < TOPS[0] || !vista.wooded(x, z)) return 0
-  return sm(TOPS[0], TOPS[1], d) * (8.5 + 1.6 * Math.sin(x * .083) * Math.sin(z * .067) + 1.1 * Math.sin(x * .19 + z * .13))
+  return smooth(TOPS[0], TOPS[1], d) * (8.5 + 1.6 * Math.sin(x * .083) * Math.sin(z * .067) + 1.1 * Math.sin(x * .19 + z * .13))
 }
 
 // What hides what, seen from the garden and the loft's windows: how steep up the sight must go to clear all that stands
@@ -156,7 +155,7 @@ export function homeGreenery(vista, houses, roadD, { low = false } = {}) {
   const W = low ? 34 : 62, step = low ? 2.1 : 1.15
   for (let x = -W; x < W; x += step) for (let z = -W; z < W; z += step) {
     const px = x + r() * step, pz = z + r() * step, d = Math.hypot(px, pz), a = r(), b = r(), o = outOf(px, pz)
-    if (d > W || o < .5 || r() < sm(W * .55, W, d)) continue
+    if (d > W || o < .5 || r() < smooth(W * .55, W, d)) continue
     const road = roadD(px, pz), k = kindAt(px, pz)
     if (road < .35 || built(px, pz, .5)) continue
     const verge = road < 3.4 || o < 1.6
@@ -200,7 +199,7 @@ export function grain(vista, houses, roadD, { low = false } = {}) {
   const sow = (step, fine) => {
     for (let x = -W; x < W; x += step) for (let z = -W; z < W; z += step) {
       const px = x + r() * step, pz = z + r() * step, d = Math.hypot(px, pz), o = outOf(px, pz)
-      if (d > W || o < .5 || fine !== o < E || r() < (fine ? .55 * sm(5, E, o) : .75 * sm(W * .35, W, d))) continue
+      if (d > W || o < .5 || fine !== o < E || r() < (fine ? .55 * smooth(5, E, o) : .75 * smooth(W * .35, W, d))) continue
       const f = vista.kindAt(px, pz)
       if (!f?.startsWith('farm') || roadD(px, pz) < 1.6 || houses.near.some(h => Math.hypot(px - h.at[0], pz - h.at[1]) < (h.w + h.d) * PER * .45 + 2)) continue
       out.push({ x: px, y: vista.y(px, pz) - .04, z: pz, a: r() * 6.283, s: r.range(.8, 1.2), crop: +f.slice(4), fine })

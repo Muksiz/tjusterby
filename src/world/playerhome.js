@@ -3,41 +3,49 @@
 // raised garden beds, plants, and an aimlessly roaming dog) and a separate always-open garage.
 // A dirt road runs from the garage out to Tjusterbyvägen (playerHomeDrive, a lane as lanes.js has them).
 // Pure layout, terrain grading, painting, clearances, and entry triggers. No DOM, no three.js.
+import { HOME_LAYOUT, HOME_SCALE } from './homelayout.js'
 import { KIND, KINDS } from './lanes.js'
 
 // Where the map import (public/map/main/houses.json) puts the original A-frame in Tjusterby
 export const PLAYER_HOME_FROM = [922.7, 510.64]
 
-// Enlarged A-frame pushed back from Tjusterbyvägen and slightly NNW away from Storkärrsvägen.
+// Pushed back from Tjusterbyvägen and slightly NNW away from Storkärrsvägen.
 // Local frame: +v (+z in Three.js model space) faces ENE toward Tjusterbyvägen, -v goes into the fenced backyard,
 // +u (+x in model space) goes NNW (toward the separate open garage), -u goes SSE.
+// Everything's place and size is the house's own plan (homelayout.js, in metres) in map units, so that the house on the
+// map is the one the player walks about in.
+const per = m => m / HOME_SCALE
+const block = ({ x0, x1, z0, z1 }) => ({ u: per(x0 + x1) / 2, v: per(z0 + z1) / 2, w: per(x1 - x0), d: per(z1 - z0) })
+const spot = ({ x, z }) => ({ u: per(x), v: per(z) })
+const H = HOME_LAYOUT, FENCE = H.fence, DOOR = H.doors.front
+// (the A-frame's ridge in its own model, for a house of height 1: assets/buildings/homes.js)
+const RIDGE = 5.6
+
 export const PLAYER_HOME = {
-  house: { x: 906.6, z: 506.6, a: 1.85, w: 7.4, d: 6.6, h: 1.15, wall: 0x3c4042, roof: 0x5d3a2e },
+  house: { x: 906.6, z: 506.6, a: 1.85, w: per(H.house.x1 - H.house.x0), d: per(H.house.z1 - H.house.z0), h: per(H.house.ridgeY) / RIDGE, wall: 0x3c4042, roof: 0x5d3a2e },
+  backDeck: block(H.backDeck),
   // Separate always-open garage (no gate/door), in local (u, v) coordinates
-  garage: { u: 6.8, v: 1.4, w: 4.2, d: 5.4, h: 2.55, rise: 1.05 },
-  // Fenced yard rectangle in local (u, v): encloses the big backyard and sides of the house
-  yard: { u0: -9.2, u1: 9.4, v0: -17.0, v1: 5.2 },
-  // Backyard features in local (u, v)
-  greenhouse: { u: -5.8, v: -9.6, w: 3.6, d: 2.8, h: 2.2 },
-  swing: { u: 5.0, v: -8.8, w: 2.9, d: 1.7, ry: -0.35 },
-  beds: [
-    { u: -1.6, v: -8.6, w: 2.6, d: 1.15 },
-    { u: -1.6, v: -10.8, w: 2.6, d: 1.15 },
-    { u: 1.9, v: -10.4, w: 2.2, d: 1.15 },
-  ],
-  trees: [
-    { u: -7.1, v: -5.2, s: 1.05 },
-    { u: 7.3, v: -5.0, s: 0.95 },
-  ],
-  // The jacuzzi on its deck, at the far end
-  spa: { u: .7, v: -14.4, w: 5.2, d: 3.3, tub: .2 },
+  garage: { ...block(H.garage), h: per(H.garage.h), rise: per(H.garage.rise) },
+  // Fenced yard rectangle in local (u, v), its gate and where its front ends for the garage's drive
+  yard: { u0: per(FENCE.x0), u1: per(FENCE.x1), v0: per(FENCE.z0), v1: per(FENCE.z1), gate0: per(FENCE.gateX0), gate1: per(FENCE.gateX1), drive0: per(FENCE.driveX0) },
+  greenhouse: { ...block(H.greenhouse), h: 2.2 },
+  swing: { ...spot(H.swing), w: 2.4, d: 1.45, ry: H.swing.ry },
+  beds: H.beds.map(b => ({ ...spot(b), w: per(b.w), d: per(b.d) })),
+  trees: H.trees.map(t => ({ ...spot(t), s: t.s })),
+  stones: H.stones.map(([x, z]) => [per(x), per(z)]),
+  bushes: H.bushes.map(([x, z]) => [per(x), per(z)]),
+  flagpole: { ...spot(H.flagpole), h: per(H.flagpole.h) },
+  // The jacuzzi on its deck, at the far end (tub: its middle)
+  spa: { ...block(H.spa), tub: spot(H.spa.tub) },
   // Front door threshold & front gate in local (u, v)
-  door: { u: -1.05, v: 3.6 },
-  gate: { u: -1.05, v: 5.2 },
+  door: { u: per(DOOR.x0 + DOOR.x1) / 2, v: per(H.house.z1) },
+  gate: { u: per(FENCE.gateX0 + FENCE.gateX1) / 2, v: per(FENCE.z1) },
   // The gravel in front of the open garage, where the dirt road from Tjusterbyvägen ends
-  drive: { u0: 4.2, u1: 9.4, v0: 3.8, v1: 7.6 },
+  drive: { u0: per(FENCE.driveX0) - .2, u1: per(FENCE.x1), v0: per(H.garage.z1) - .3, v1: per(H.m5.z + H.m5.d / 2) + .4 },
+  // Where the BMW stands on it
+  m5: spot(H.m5),
   // Overall levelled & cleared plot in local (u, v)
-  plot: { u0: -10.5, u1: 10.6, v0: -18.2, v1: 7.4 },
+  plot: { u0: per(FENCE.x0) - 1.2, u1: per(FENCE.x1) + 1.2, v0: per(FENCE.z0) - 1.2, v1: per(FENCE.z1) + 2.2 },
 }
 
 export const PLAYER_HOME_ROAD = 'Tjusterbyvägen'
@@ -185,15 +193,15 @@ export function playerHomeSolids() {
     // Greenhouse
     boxLocal(gh.u, gh.v, gh.w, gh.d),
     // The jacuzzi's tub
-    boxLocal(PLAYER_HOME.spa.tub, PLAYER_HOME.spa.v, 1.8, 1.8),
+    boxLocal(PLAYER_HOME.spa.tub.u, PLAYER_HOME.spa.tub.v, 1.75, 1.75),
     // Backyard swing
     boxLocal(sw.u, sw.v, sw.w, sw.d, sw.ry),
     // Perimeter fence (back, left, right, and front left/middle segments; leaving front gate & garage drive open)
     boxLocal((y.u0 + y.u1) / 2, y.v0, y.u1 - y.u0, 0.35),
     boxLocal(y.u0, (y.v0 + y.v1) / 2, 0.35, y.v1 - y.v0),
     boxLocal(y.u1, (y.v0 + g.v - g.d / 2) / 2, 0.35, (g.v - g.d / 2) - y.v0),
-    boxLocal((y.u0 + -2.6) / 2, y.v1, -2.6 - y.u0, 0.35),
-    boxLocal((0.8 + g.u - g.w / 2) / 2, y.v1, (g.u - g.w / 2) - 0.8, 0.35),
+    boxLocal((y.u0 + y.gate0) / 2, y.v1, y.gate0 - y.u0, 0.35),
+    boxLocal((y.gate1 + y.drive0) / 2, y.v1, y.drive0 - y.gate1, 0.35),
   ]
 }
 

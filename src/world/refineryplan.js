@@ -142,7 +142,6 @@ export const OLD = [794, 1676.5, 856.5, 1722]
 export const CDU_K = .62
 // the process unit the old plan had: the crude unit (its workers and the heater's smoke)
 export const PROCESS = [UNITS[0].x, UNITS[0].z]
-export const PROCESS_FOOT = [-UNITS[0].w / 2, UNITS[0].w / 2, -UNITS[0].d / 2, UNITS[0].d / 2]
 
 // the cooling towers: a block of cells each with its fan in a stack on top, { x, z, w (along x), d, h, cells }
 export const COOLERS = [{ x: 880, z: 1729, w: 24, d: 9, h: 7, cells: 4 }]
@@ -196,8 +195,6 @@ export const BUILDINGS = [
 ]
 // the main control house
 export const CONTROL = BUILDINGS[0]
-// (the canopy over its door reaches out CONTROL_PORCH)
-export const CONTROL_PORCH = 1.6
 // each unit's own small house: on its side away from the rack, at its corner
 export const UNIT_HUT = { w: 4, d: 3, h: 2.8 }
 // (on its south side, or its north (hut: 'n') where the south side is taken)

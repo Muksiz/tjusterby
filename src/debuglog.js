@@ -120,7 +120,6 @@ export function jamLog() {
     get events() { return events },
     get samples() { return samples },
     get heldNow() { return heldNow },
-    nodeStats: () => Object.fromEntries([...nodes].map(([k, N]) => [k, { stuck: Math.round(N.stuck), held: Math.round(N.held), peak: N.peak, jams: N.jams }])),
   }
 }
 

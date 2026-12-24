@@ -66,6 +66,8 @@ export function roundBox(w, h, d, r, n, puff, v, q) {
 }
 // a thing made once and set down many times, at any angle (S.stamp): fn(site) builds it round the origin
 export function createModel(fn) { const s = createSite(); s.chunk('m'); fn(s); const c = s.chunks.get('m'); return { main: c.main, fine: c.fine, softs: c.softs, solids: s.solids } }
+// the same, made the first time it is asked for
+export const once = fn => { let m = null; return () => m ??= createModel(fn) }
 
 const TAU = Math.PI * 2
 // how high a step up is taken as a stair rather than a ledge, and the walker's own size: oilwalk.js

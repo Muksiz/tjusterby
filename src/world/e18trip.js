@@ -413,8 +413,6 @@ export function inCorridor(x, z) {
   project(x, z, _b)
   return _b.s > -PAST && _b.s < LEN + PAST && Math.abs(_b.u) < HALF - 14
 }
-// how near the road's main end first person has to be for the corridor to be built
-export const NEAR_EXIT = 1600, NEAR_ENTRY = 1600
 // Lovisa is loaded from here on: once the main map has gone to rest behind (REST), so the two are not at work at once, and
 // for no one who only looks out past the edge. At the cars' top speed over a minute is left to the middle, three to WAIT_AT
 export const LOAD_AT = 5200

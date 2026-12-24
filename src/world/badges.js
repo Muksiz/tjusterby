@@ -1,9 +1,7 @@
-import * as THREE from 'three/webgpu'
-
 // the clubs' badges, painted here in their colours (not their real logos: keep it so). IFK: a red and blue shield on
 // white; Jokerit: a round black badge with a red rim and a jester's cap, the jokers being the club's name. emblem() draws
-// just the shield or the ring, centred on (x, y) and s across (in canvas pixels), for the stickers (badgeTexture, the
-// dump trucks') and the big screen at SEO
+// just the shield or the ring, centred on (x, y) and s across (in canvas pixels), for the big screen
+// at SEO
 export function emblem(g, k, x, y, s) {
   g.save(); g.translate(x, y)
   if (k === 'ifk') {
@@ -28,31 +26,6 @@ export function emblem(g, k, x, y, s) {
     g.fillStyle = '#f2c230'; for (const [bx, by] of [[58, 72], [128, 54], [198, 72]]) { g.beginPath(); g.arc(bx, by, 10, 0, Math.PI * 2); g.fill() }
   }
   g.restore()
-}
-
-// a sticker: the emblem and the club's name on a rounded card
-export function badgeTexture(k) {
-  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 256
-  const g = cv.getContext('2d')
-  const round = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r) }
-  g.textAlign = 'center'; g.textBaseline = 'middle'
-  if (k === 'ifk') {
-    g.fillStyle = '#f6f4ee'; round(6, 6, 500, 244, 28); g.fill()
-    g.lineWidth = 10; g.strokeStyle = '#1d4f9a'; g.stroke()
-    emblem(g, 'ifk', 118, 133, 186)
-    g.textAlign = 'center'; g.textBaseline = 'middle'
-    g.fillStyle = '#1d4f9a'; g.font = '900 120px Rubik, sans-serif'; g.fillText('IFK', 352, 112)
-    g.fillStyle = '#c8312a'; g.font = '700 30px Rubik, sans-serif'; g.fillText('HELSINGFORS', 352, 196)
-  } else {
-    g.fillStyle = '#121212'; round(6, 6, 500, 244, 28); g.fill()
-    g.lineWidth = 10; g.strokeStyle = '#d63f2e'; g.stroke()
-    emblem(g, 'jok', 128, 128, 208)
-    g.textAlign = 'center'; g.textBaseline = 'middle'
-    g.fillStyle = '#f4f4f2'; g.font = '800 76px Rubik, sans-serif'; g.fillText('JOKERIT', 362, 112)
-    g.fillStyle = '#d63f2e'; g.font = '700 28px Rubik, sans-serif'; g.fillText('HELSINKI', 362, 186)
-  }
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4
-  return t
 }
 
 // A 16:9 derby broadcast, also legible from the hillside behind the restaurant.

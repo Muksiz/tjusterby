@@ -7,7 +7,7 @@
 import * as THREE from 'three/webgpu'
 import { standardMat } from '../../world/material.js'
 import { part, merge, box, cone, MAT, mesh } from '../../world/kit.js'
-import { vehicle, splitReverse } from './parts.js'
+import { vehicle, splitReverse, paintMat } from './parts.js'
 import { noPick, addBeams, BLINK_OFF, BLINK_ON, MARK_ON, blinkSprite } from './lights.js'
 import { splitTris } from './shape.js'
 import { shadowBox, makeShadowProxy, boxRay } from './proxy.js'
@@ -106,8 +106,6 @@ const BEAM = (() => { const p = ifk.front.attributes.position, v = new THREE.Vec
 // orange, never Jokerit's red; one material a colour, shared
 const IFK_BLUE = 0x2a66b8
 const DUMPER_PAINT = [IFK_BLUE, 0xf4f4f2, 0xe4b45c, 0x3a8a4a, 0x6a6e72, 0xd9661f]
-const PAINT_MAT = new Map()
-const paintMat = c => { if (!PAINT_MAT.has(c)) { const m = MAT.vcShiny.clone(); m.color.set(c); PAINT_MAT.set(c, m) } return PAINT_MAT.get(c) }
 const SHADOW = { cab: { ifk: shadowBox(ifk.rest), jok: shadowBox(jok.rest) }, bed: { ifk: shadowBox(BED.ifk), jok: shadowBox(BED.jok) } }
 
 // winter gear (Kullo åkeri's, fetched from the depot): a plough blade on the front, angled to throw the snow to the right,

@@ -24,12 +24,6 @@ const GAP = .78
 // every bicycle's own place, side by side in its rack
 export const bikesIn = racks => racks.flatMap(r => Array.from({ length: r.n }, (_, i) => { const o = (i - (r.n - 1) / 2) * GAP; return { x: r.x + Math.sin(r.h) * o, z: r.z + Math.cos(r.h) * o, h: r.h, at: r.at } }))
 export const BIKES = bikesIn(RACKS)
-// the patches they take up: [x, z, half x, half z]
-export const PATCHES = [
-  ...VANS.map(v => { const lx = Math.abs(Math.cos(v.h)) > .5; return [v.x, v.z, lx ? 3.3 : 1.7, lx ? 1.7 : 3.3] }),
-  ...RACKS.map(r => { const lx = Math.abs(Math.cos(r.h)) > .5, l = r.n * GAP / 2 + .5; return [r.x, r.z, lx ? 1.4 : l, lx ? l : 1.4] }),
-]
-export const onStand = (x, z, m = 0) => PATCHES.some(([a, b, w, d]) => Math.abs(x - a) < w + m && Math.abs(z - b) < d + m)
 
 const MARK = paint(0xe9e6da, .1), SLAB = paint(0x4b4e4f, .12), GREEN = paint(0x1f7a46, .3), SIGN = { bg: '#1f7a46', fg: '#ffffff', glow: .8 }
 // more: racks besides these (the story's, oilstory.js)

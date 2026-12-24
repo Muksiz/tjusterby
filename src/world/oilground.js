@@ -3,14 +3,14 @@
 // than others, and the ground slopes between them. What oilkit.js builds is raised by lift(x, z) where it stands, so racks,
 // bridges and fences follow the slopes while a pad's own things stay level. No DOM, no three.js.
 import { GATE, ROADS, TERMINAL, BUNDS, SPHERES, UNITS, OLD, COOLERS, STACKS, FLARES, BUILDINGS, inFence } from './refineryplan.js'
-import { hillAt, paveAt, noise } from './refinerygreen.js'
+import { hillAt, paveAt, noise, within as inR } from './refinerygreen.js'
 import { clamp, smooth } from './geo.js'
 
 export const S = 2.4, MID = [855, 1556]
 export const X = x => (x - MID[0]) * S, Z = z => (z - MID[1]) * S
 export const mapX = x => x / S + MID[0], mapZ = z => z / S + MID[1]
 export const R = ([x0, z0, x1, z1]) => [X(x0), Z(z0), X(x1), Z(z1)]
-export const inR = ([x0, z0, x1, z1], x, z, m = 0) => x > x0 - m && x < x1 + m && z > z0 - m && z < z1 + m
+export { inR }
 export const SEA = -12.4
 export const BOX = { x0: X(764), x1: X(977), z0: Z(1371), z1: Z(1742) }
 // the truck park, east of the loading terminal, bigger than the map's

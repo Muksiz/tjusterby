@@ -2,7 +2,7 @@
 // house by house, the same every time, only for those the camera comes near (yardmesh.js draws them). The kind of edge
 // follows the house's design, so a street, whose houses are mostly alike (scripts/worldmap/districts.js), has one kind.
 // No DOM, no three.js.
-import { rng } from './geo.js'
+import { rng, offWalls } from './geo.js'
 import { lotOf } from './board.js'
 import { shapeD, rectAt } from './stands.js'
 
@@ -22,12 +22,6 @@ const EDGED = .8, SHED = .3
 const CLOSE = [2, 1.2, 3.4], OPEN = [4.5, 4, 6.5]
 // a house with no other this near is on its own
 const ALONE = 17
-
-// how far (x, z) is from a house's walls (0 inside)
-export function wallD(h, x, z) {
-  const c = Math.cos(h.a), s = Math.sin(h.a), dx = x - h.x, dz = z - h.z
-  return Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - h.w / 2), Math.max(0, Math.abs(dx * s + dz * c) - h.d / 2))
-}
 
 // the houses by place: near(x, z, r, out) fills out with those whose middle is within r
 export function yardGrid(houses, C = 32) {
@@ -66,10 +60,10 @@ export function planYard(h, others, free, juts = NONE) {
   // (nearer this house than any other, so two plots' edges don't cross, and clear of them all)
   const mine = (x, z, pad) => {
     if (!free(x, z)) return false
-    const own = wallD(h, x, z)
+    const own = offWalls(h, x, z)
     if (own < pad) return false
     for (const j of jut) if (shapeD(j, x, z) < Math.max(JUT_CLEAR, pad - EAVES)) return false
-    for (const o of about) if (wallD(o, x, z) < Math.max(pad, own * .9)) return false
+    for (const o of about) if (offWalls(o, x, z) < Math.max(pad, own * .9)) return false
     return true
   }
   const U = h.w / 2 + side, F = h.d / 2 + front, B = -h.d / 2 - back

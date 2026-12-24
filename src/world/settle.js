@@ -2,7 +2,8 @@
 // stands on a level plot, each small road on ground smoothed along it and level across it, and both ease back to the
 // ground around. Laid over the ground as the roads have shaped it, and let go by a road's edge, whose bed stays its own.
 // No DOM, no three.js.
-const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
+import { smooth } from './geo.js'
+
 const C = 8, key = (i, j) => i * 65536 + j
 // a house's plot runs this far out from its walls, a small road's bed this far out from its sides, and each eases out
 // over EASE more; MOST: the most either cuts or fills

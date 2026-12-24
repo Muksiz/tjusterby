@@ -3,8 +3,9 @@
 import './canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
 import * as THREE from 'three/webgpu'
-import { planYard, edgeOf, wallD, yardGrid, THINGS } from '../src/world/yards.js'
+import { planYard, edgeOf, yardGrid, THINGS } from '../src/world/yards.js'
 import { createYards, YARD_REACH } from '../src/world/yardmesh.js'
+import { offWalls } from '../src/world/geo.js'
 
 const house = (x, z, style = 'frontman', more = {}) => ({ kind: 'house', style, x, z, w: 5.4, d: 5, h: 3.9, a: 0, ...more })
 const open = () => true
@@ -31,7 +32,7 @@ describe('a yard', () => {
     let n = 0
     for (const h of list) for (const [, x, z] of planYard(h, list, open)) {
       n++
-      for (const o of list) { expect(wallD(o, x, z)).toBeGreaterThan(.25); if (o !== h) expect(wallD(o, x, z)).toBeGreaterThanOrEqual(wallD(h, x, z) * .9) }
+      for (const o of list) { expect(offWalls(o, x, z)).toBeGreaterThan(.25); if (o !== h) expect(offWalls(o, x, z)).toBeGreaterThanOrEqual(offWalls(h, x, z) * .9) }
     }
     expect(n).toBeGreaterThan(100)
   })

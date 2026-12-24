@@ -3,11 +3,11 @@
 // jetty. Each is a hollow box (hull) with its front to its own +z. No DOM, no three.js.
 import { BUILDINGS } from './refineryplan.js'
 import { HOUSES, S as SCALE, X, Z } from './oilground.js'
-import { Buf, PAINT as C, createModel, paint } from './oilkit.js'
+import { Buf, PAINT as C, once, paint } from './oilkit.js'
 import { buildVan, buildWheel } from '../assets/oil/van.js'
 import { CLOTH, I, LED, bins, board, cabinet, chair, clock, coats, coffee, exit, extinguisher, floorLamp, hang, hose, lampOn, lockers, lowTable, monitor, mug, panelLamp, pantry, part, pot, rug, shelf, sofa, table, typing } from './oilrooms.js'
 
-const TAU = Math.PI * 2, near = { fine: true }, once = fn => { let m = null; return () => m ??= createModel(fn) }
+const TAU = Math.PI * 2, near = { fine: true }
 const WALLS = { hall: 0xb7bdbf, workshop: 0xa9aeb0, fire: 0xd8d6d0, substation: 0xb0ab9d, hut: 0x98a8b2 }
 const TAG = { bg: '#1f7a46', fg: '#ffffff', glow: .6, room: 1 }, WARN = { bg: '#e2b526', fg: '#16221d', glow: .4, room: 1 }
 const NAMES = { 4: 'Verkstaden', 5: 'Brandstationen', 7: 'Ställverket', 8: 'Utrustningsförrådet', 9: 'Smedjan', 10: 'Norra kontrollen', 11: 'Södra kontrollen', 12: 'Ställverk 2' }

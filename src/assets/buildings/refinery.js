@@ -9,11 +9,9 @@ import {
 } from 'three/tsl'
 import { standardMat } from '../../world/material.js'
 import { part, merge, box, cyl, cone, ball, MAT, mesh, signMesh } from '../../world/kit.js'
-import { FLARE_BASE, RACK_W, LOOP_W, LOOP_D, TIER, DROP_OUT, BUND_H, SPHERE_LEG, MAST_H, STACK_DECK, FLOAT_ROOF, CONTROL_PORCH, rackRuns, rackPipes, stackR, LADDER_OUT } from '../../world/refineryplan.js'
+import { FLARE_BASE, RACK_W, LOOP_W, LOOP_D, TIER, DROP_OUT, BUND_H, SPHERE_LEG, MAST_H, STACK_DECK, FLOAT_ROOF, rackRuns, rackPipes, stackR, LADDER_OUT } from '../../world/refineryplan.js'
 
-// a tank (unit cylinder) and its lid, each with its material; the tanks' whites
-export const tankMat = () => standardMat({ roughness: .3, metalness: .3 })
-export const lidMat = () => standardMat({ roughness: .5 })
+// the tanks' whites
 export const TANK_WHITES = [0xf2f3f1, 0xe9ecec, 0xdfe4e6]
 
 // the plant's colours: the red steel of the frames, the pale green pipes (as at Kilpilahti), the columns' white, the
@@ -79,7 +77,7 @@ export function columnParts(x, z, h, r, { platforms = true } = {}) {
   return out
 }
 
-// the process unit, round the origin within PROCESS_FOOT (refineryplan.js): a red steel frame round two distillation
+// the process unit, round the origin within its unit's plot (refineryplan.js UNITS): a red steel frame round two distillation
 // columns with green pipes down its face, the heater with its stack, three slender columns standing free, a smaller
 // frame with drums and an air cooler on top, vessels on saddles and a pipe track along the ground.
 // COLUMNS: [x, z, height, radius] of each column (the tallest is the unit's top); HEATER_STACK: [x, z, height]
@@ -245,34 +243,6 @@ export function stack(h, { banded = false } = {}) {
     ...[-.25, .25].map(z => part(box(.06, h * STACK_DECK + .2, .06), 0x6f787c, { x: r0 + LADDER_OUT, z })),
     ...Array.from({ length: Math.floor(h * STACK_DECK / .4) }, (_, k) => part(box(.05, .05, .5), 0x6f787c, { x: r0 + LADDER_OUT, y: .3 + k * .4 })),
   ]), MAT.vcShiny)
-}
-
-// the control building, w (x) by d (z) round the origin, its door on the +z side: a low blast-proof block with few
-// windows (MAT.glass: lit at night), a blue band, its name over the door under a canopy, units and a mast on the roof
-export function controlRoom(w = 12, d = 9) {
-  const g = new THREE.Group(), h = 4.2, b = []
-  b.push(part(box(w + .6, .4, d + .6), 0xa9aaa4, { y: -.3 }))
-  b.push(part(box(w, h, d), 0xd2cdbd, { y: .1 }))
-  b.push(part(box(w + .06, .5, d + .06), 0x1f4b7a, { y: h - .85 }))
-  // the roof: its membrane inside a parapet, two cooling units and a radio mast
-  b.push(part(box(w - .4, .1, d - .4), 0x6c6f70, { y: h + .1 }))
-  for (const s of [-1, 1]) b.push(part(box(w, .45, .25), 0xc4bfae, { y: h + .1, z: s * (d / 2 - .125) }), part(box(.25, .45, d), 0xc4bfae, { y: h + .1, x: s * (w / 2 - .125) }))
-  for (const x of [-3, .5]) b.push(part(box(2.2, 1, 1.6), 0x9aa0a3, { x, z: -1.5, y: h + .2 }), part(cyl(.55, .55, .08, 12), 0x41474a, { x, z: -1.5, y: h + 1.2 }))
-  b.push(part(cyl(.07, .1, 4.5, 6), 0x8d9294, { x: w / 2 - 1, z: -d / 2 + 1, y: h + .2 }))
-  // the door, under its canopy, and its step
-  b.push(part(box(1.6, 2.4, .1), 0x3b4f63, { x: 3.5, z: d / 2, y: .1 }))
-  b.push(part(box(2.8, .15, CONTROL_PORCH), 0x8d9294, { x: 3.5, z: d / 2 + CONTROL_PORCH / 2, y: 2.75 }))
-  b.push(part(box(2.4, .2, 1.2), 0xa9aaa4, { x: 3.5, z: d / 2 + .6, y: -.1 }))
-  g.add(mesh(merge(b)))
-  // its windows: a few small ones on the front, two each side
-  const win = []
-  for (const x of [-4.4, -2.4, -.4]) win.push(part(box(1.3, .8, .1), 0xffffff, { x, z: d / 2 + .01, y: 2 }))
-  for (const s of [-1, 1]) for (const z of [-1.8, 1.8]) win.push(part(box(.1, .8, 1.3), 0xffffff, { x: s * (w / 2 + .01), z, y: 2 }))
-  g.add(mesh(merge(win), MAT.glass))
-  const sign = signMesh('KONTROLLRUM', 4.2, .7, { w: 256, h: 44, bg: '#1f4b7a', fg: '#fff', font: '700 30px Rubik, sans-serif' })
-  sign.position.set(3.5, 3.25, d / 2 + .07)
-  g.add(sign)
-  return g
 }
 
 // a light mast (MAST_H): a grey pole, a ring of lamps at the top (MAT.lamp: lit at night)

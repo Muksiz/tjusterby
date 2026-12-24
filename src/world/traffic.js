@@ -17,7 +17,7 @@
 // with a stop at each end, cusps) and leaves the way it came.
 import { Path, clamp, lerp } from './geo.js'
 import { kmh, VEHICLE_MAX } from './speeds.js'
-import { TYPES, wayOk } from './roadgraph.js'
+import { TYPES, wayOk, unit } from './roadgraph.js'
 import { laneBy, nearIsle } from './islands.js'
 
 const LANE = { e18: TYPES.motorvag.fast, road: TYPES.vag.lane }
@@ -520,4 +520,3 @@ function atS(r, s) {
   const u = clamp((s - S[i]) / ((S[i + 1] - S[i]) || 1), 0, 1)
   return [lerp(l[i][0], l[i + 1][0], u), lerp(l[i][1], l[i + 1][1], u)]
 }
-function unit(x, z) { const l = Math.hypot(x, z) || 1; return [x / l, z / l] }

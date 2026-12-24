@@ -8,7 +8,7 @@
 import './canvas-stub.js'
 import { rng } from '../src/world/geo.js'
 import { createHomeVista, toHere } from '../src/world/homevista.js'
-import { HOME_SCALE } from '../src/world/homeview.js'
+import { HOME_SCALE } from '../src/world/homelayout.js'
 import { homeClimate, shelterHeight } from '../src/world/homeclimate.js'
 import { createWeather } from '../src/world/weather.js'
 import { afterAll, describe, expect, test } from 'bun:test'
@@ -80,6 +80,19 @@ describe('player starting house on the main map', () => {
     expect(solids.some(s => Math.hypot(s.x - gx, s.z - gz) < 0.8)).toBe(false)
   })
 
+  test('the house on the map is the one at home: what is in the way out there is in the way in the garden too', () => {
+    const env = createHomeEnv(), at = (x, z) => { const [u, v] = homeWorldToLocal(x, z); return [u * HOME_SCALE, v * HOME_SCALE] }
+    for (const s of playerHomeSolids()) {
+      // (the greenhouse and the swing can be walked into at home: their middles are open there)
+      const [x, z] = at(s.x, s.z), { greenhouse: g, swing } = HOME_LAYOUT
+      if (x > g.x0 && x < g.x1 && z > g.z0 && z < g.z1 || Math.hypot(x - swing.x, z - swing.z) < .1) continue
+      expect(env.solids.hit(x, z, .1)).toBe(true)
+    }
+    const [gx, gz] = at(...homeLocalToWorld(PLAYER_HOME.gate.u, PLAYER_HOME.gate.v)), { house, fence } = HOME_LAYOUT
+    expect(gx).toBeCloseTo((fence.gateX0 + fence.gateX1) / 2); expect(gz).toBeCloseTo(fence.z1)
+    expect(PLAYER_HOME.house.w * HOME_SCALE).toBeCloseTo(house.x1 - house.x0); expect(PLAYER_HOME.house.d * HOME_SCALE).toBeCloseTo(house.z1 - house.z0)
+  })
+
   test('paintPlayerHome paints lawn meadow and gravel driveway cleanly', () => {
     const G = { x0: 880, z0: 480, w: 70, h: 70 }, idx = new Uint8Array(G.w * G.h)
     paintPlayerHome(idx, G, { meadow: 3, gravel: 7 })
@@ -88,8 +101,8 @@ describe('player starting house on the main map', () => {
       return idx[Math.floor(z - G.z0) * G.w + Math.floor(x - G.x0)]
     }
     expect(at(0, -8)).toBe(3) // backyard lawn
-    expect(at(6.8, 6)).toBe(7) // gravel in front of the garage
-    expect(at(0, 9.5)).toBe(0) // the field between the house and the road is left alone
+    expect(at(6.8, 7)).toBe(7) // gravel in front of the garage
+    expect(at(0, 11)).toBe(0) // the field between the house and the road is left alone
   })
 
   test('real main map keeps plot level, pushed back from roads, and clear of neighbours', () => {

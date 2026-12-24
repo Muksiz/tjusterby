@@ -1,10 +1,10 @@
 // Lovisa (Loviisa), the second board, in the old board's frame (map units, x east, z south, about 44 units per km;
 // its north-west corner is at 60.52°N, 25.952°E): what the game adds (Östbanan and its station, the labels, the
 // landmarks), placed by hand, moved onto the map by the import (scripts/worldmap/lovisasites.js) and the game
-// (world/lovisaland.js). The harbour and the old freight line come from OpenStreetMap (src/mapdata-lovisa.js).
-// Reached by train: click Borgå station on the main map (world/lovisa.js builds it from public/map/lovisa/).
-import { HARBOUR, OLD_RAIL } from './mapdata-lovisa.js'
-export { HARBOUR, OLD_RAIL }
+// (world/lovisaland.js). Reached by train: click Borgå station on the main map (world/lovisa.js builds it from public/map/lovisa/).
+
+// the old freight line down to the harbour, from OpenStreetMap (© OpenStreetMap contributors, ODbL)
+export const OLD_RAIL = [[479,-104],[501,-47],[503.5,-20.5],[497.5,48.5],[500,68.5],[515.5,113.5],[518.5,132],[538,189],[574.5,250.5],[580,294],[589,317.5],[620.5,366],[636.5,381.5],[636,413],[642.5,428.5]]
 
 // Östbanan in from Borgå in the west, north of the E18, to Lovisa station on the town's northern edge, and on east
 // towards Kotka (it isn't built in reality either)

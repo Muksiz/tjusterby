@@ -57,9 +57,8 @@ tjusterby/
 │   ├── icons.js                    # SVG-ikoner för byggnader och etappmål
 │   ├── sound.js / radio.js         # Syntetiserat ljud, ambiens och bilradio
 │   ├── style.css                   # Layout och mobilvy
-│   ├── data.js / mapdata.js        # Geografi och OpenStreetMap-data (Borgå–Sköldvik)
+│   ├── data.js                     # Det spelet självt lägger på kartan: Östbanan, flygplatsen, skyltar och etiketter
 │   ├── data-lovisa.js              # Handplacerad geografi och etiketter för Lovisa
-│   ├── mapdata-lovisa.js           # Genererad OpenStreetMap-data för Lovisa
 │   ├── assets/                     # 3D-modeller
 │   │   ├── buildings/              # Hus, domkyrkan, Kungsporten, raffinaderiet m.m.
 │   │   ├── vehicles/               # Fordonsmodeller samt registret i models.js
@@ -127,15 +126,13 @@ tjusterby/
 │       ├── particles.js            # Rök, damm och partikeleffekter
 │       ├── overlay.js              # HTML-etiketter och popup-siffror över kartan
 │       └── kit.js                  # Hjälpfunktioner för 3D-modellering
-├── cinematics/
-│   └── intro/                      # Introfilmen (fristående three.js-film, inte i spelet än)
+├── cinematics/                     # Filmerna, renderade för sig: drive745 är spelets intro (cinematics/README.md)
 ├── scripts/
 │   ├── sim.js                      # Simulator för spelbalans och tempo
 │   ├── simplayer.js                # Den simulerade spelaren (play), för sim.js och tests/balance.test.js
 │   ├── osm-import.js               # Hämtar OpenStreetMap-data och höjder till scripts/osm-tiles/
 │   ├── worldmap.js                 # Bygger världens karta (public/map/) av importen och Lantmäteriets höjdmodell
-│   ├── rehouse.js                  # Placerar om husen och småvägarna på huvudkartan (worldmap/settle.js)
-│   └── osm-import.py               # Den gamla planens OpenStreetMap-data (src/mapdata.js)
+│   └── rehouse.js                  # Placerar om husen och småvägarna på huvudkartan (worldmap/settle.js)
 ├── docs/
 │   ├── game-design.md              # Speldesign, system och balansregler
 │   └── architecture.md             # Teknisk arkitektur och kodstruktur

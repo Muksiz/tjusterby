@@ -32,7 +32,6 @@ export function kept(x, z, m = .5, o = {}) {
   o.x = HALL.x + (x - HALL.x) * k; o.z = HALL.z + (z - HALL.z) * k
   return o
 }
-export const floorUnder = z => { const { z1, stairs, y } = PASSAGE; return z < stairs ? y : z > z1 ? HALL.y : y + (HALL.y - y) * (z - stairs) / (z1 - stairs) }
 // what lights it: { x, y, z, k: how strong, c: its colour }
 const WAX = [1, .56, .2], TOXIC = [.36, 1, .4]
 export const LIGHTS = [

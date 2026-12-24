@@ -4,7 +4,7 @@
 // a fringe where it crumbles away into the grass. The colours are tints over the roads' worn asphalt texture
 // (asphalt.js), so paint is a tint over 1 and the texture's cracks and flecks show through it.
 import * as THREE from 'three/webgpu'
-import { rng } from './geo.js'
+import { rng, smooth } from './geo.js'
 import { TERMINAL, BAYS, BAY_X, CANOPY, PARKING, GATE, UNITS, FENCE } from './refineryplan.js'
 import { roadRect, within, noise, siteGrid, paveAt, inOld, GRID } from './refinerygreen.js'
 
@@ -21,7 +21,6 @@ const OLD = tint(0x5d5b56), DAMP = tint(0x45454a), PALE = tint(0x6e6b63), MOSS =
 const ROAD = tint(0x444649), APRON = tint(0x55554f), OIL = tint(0x2a2a2c), PATCH = tint(0x3d3e41), JOINT = tint(0x2f3032)
 export const WHITE = tint(0xc9c8bd), YELLOW = tint(0xc2982f)
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t)
-const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t) }
 
 // the weather's work at a place: base's tint there, darker and paler in soft patches
 const weathered = (base, x, z, k = 1) => {

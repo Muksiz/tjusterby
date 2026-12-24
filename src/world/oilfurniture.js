@@ -1,7 +1,7 @@
 // Sköldvik refinery from the inside: what its houses are furnished with. Chairs, desks, sofas, plants, lamps, shelves and
 // what hangs on the walls, built with oilkit.js. What there are many of is a model made once and set down (S.stamp). A
 // piece's own front is +z. No DOM, no three.js.
-import { createModel, paint } from './oilkit.js'
+import { once, paint } from './oilkit.js'
 
 const R = (c, gloss = .2, tex = null, glow = 0) => paint(c, gloss, { room: 1, glow, tex }), TAU = Math.PI * 2
 export const I = {
@@ -17,7 +17,6 @@ export const LED = [R(0xff3018, 0, null, .9), R(0x38ff6a, 0, null, .8), R(0xffc2
 // (what a model is painted in that takes the colour asked for)
 const ANY = R(0xff00ff, .06, 'fabric'), ANYWOOD = R(0xff00ff, .4, 'wood')
 export const CLOTH = [0x2b4a66, 0x1f6b45, 0x3b4046, 0xa8482c, 0xc99a2e, 0x6a6f74].map(c => R(c, .05, 'fabric'))
-const once = fn => { let m = null; return () => m ??= createModel(fn) }
 const near = { fine: true }
 const some = (x, z, n) => { const v = Math.abs(Math.sin(x * 12.98 + z * 78.23) * 43758.5); return Math.floor((v - Math.floor(v)) * n) }
 // a rounded slab w wide, h high and t thick, standing at (x, y, z) and tipped back (towards -z) by ang
@@ -218,7 +217,6 @@ export function copier(S, x, y, z, a) { S.at(x, y, z, a, () => { S.rbox(0, .03, 
 export function cooler(S, x, y, z, a) { S.at(x, y, z, a, () => { S.rbox(0, 0, 0, .34, 1, .34, .03, I.white, { n: 2 }); S.box(0, .62, .165, .24, .2, .02, I.dark); for (const e of [-1, 1]) S.box(e * .05, .76, .19, .03, .04, .05, e < 0 ? I.blue : I.red); S.lathe(0, 1, 0, [[.05, 0], [.06, .04], [.135, .1], [.14, .2], [.13, .22], [.14, .24], [.14, .4], [.1, .45], [0, .46]], { ...GLAS, r: 120, g: 178, b: 214 }, { seg: 18 }); S.soft(0, 0, 0, .6, .6, { k: .45, r: .22 }); S.post(0, 0, .2, 0, 1.4) }) }
 export function bins(S, x, y, z, a, n = 3) { S.at(x, y, z, a, () => { for (let k = 0; k < n; k++) { const u = (k - (n - 1) / 2) * .4; S.rbox(u, 0, 0, .37, .82, .37, .03, I.grey, { n: 1 }); S.rbox(u, .8, 0, .38, .05, .38, .02, [I.green, I.blue, I.yellow, I.dark][k % 4], { n: 1 }); S.lathe(u, .851, 0, [[.09, 0], [0, .001]], I.black, { seg: 12, fine: true }) } S.soft(0, 0, 0, n * .4 + .2, .6, { k: .45, r: .2 }); S.wall(0, 0, n * .4, .38, 0, .9) }) }
 export function coats(S, x, y, z, a, w, rnd) { S.at(x, y, z, a, () => { S.rbox(0, 1.68, -.03, w, .1, .03, .01, I.birch, { n: 1 }); S.rbox(0, 1.86, .1, w, .025, .3, .008, I.birch, { n: 1 }); for (let u = -w / 2 + .14, k = 0; u < w / 2 - .05; u += .24, k++) { S.pipe([[u, 1.73, -.01], [u, 1.71, .07], [u, 1.75, .09]], .009, I.chrome, { fine: true }); if (rnd() < .68) { const p = [I.navy, I.yellow, I.dark, I.clay, I.forest][rnd() * 5 | 0], c = { ...p, tex: 90 }, h = rnd.range(.7, 1); S.rbox(u, 1.7 - h, .07, .34, h, .13, .055, c, { n: 1, puff: .02 }); for (const e of [-1, 1]) S.bar(u + e * .13, 1.62, .07, u + e * .19, 1.62 - h * .68, .1, .09, c) } if (rnd() < .6) S.lathe(u, 1.887, .1, [[.14, 0], [.135, .03], [.11, .1], [.05, .145], [0, .15]], [I.white, I.yellow, I.red, I.blue][rnd() * 4 | 0], { seg: 14 }) } }) }
-export function bin(S, x, y, z) { S.lathe(x, y, z, [[.12, 0], [.14, .34], [.13, .34], [.11, .02], [0, .02]], I.dark, { seg: 14 }) }
 // glass round a thing on show: a case w by d, from y0 to y1
 export function vitrine(S, x, z, w, d, y0, y1) { const c = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [x + a * w / 2, z + b * d / 2]); for (let k = 0; k < 4; k++) { const a = c[k], b = c[(k + 1) % 4]; S.glass([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]]); S.bar(a[0], y0, a[1], a[0], y1, a[1], .02, I.chrome) ; S.bar(a[0], y1, a[1], b[0], y1, b[1], .02, I.chrome) } }
 // a tank of fish: somebody feeds them, nobody knows who

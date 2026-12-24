@@ -9,7 +9,7 @@ import { X, Z, hill, lift } from './oilground.js'
 
 const { sin, cos, PI, hypot, atan2, max, min, abs } = Math, TAU = PI * 2
 const CARD = paint(0xb08a58, .1), PAPER = paint(0xf1ead6, .1), CHALK = paint(0xe9e4d4, .1), WOOD = paint(0x9a7248, .15), DARKWOOD = paint(0x6b4a2e, .15), CONE = paint(0xe8622a, .3), GOLD = paint(0xe2b526, .4), TOWEL = paint(0xd9e4ea, .1), BIRCH = paint(0x5f8a3a, .1), SULFUR = paint(0xe6cf2a, .05), GREASE = paint(0xc9ced0, .95), PLASTIC = paint(0xf0f0ea, .4)
-const NOTE = { bg: '#f4f0e2', fg: '#2a2620', glow: .35 }, YELLOW = { bg: '#e2b526', fg: '#16221d', glow: .4 }, GREEN = { bg: '#1f7a46', fg: '#ffffff', glow: .7 }, RED = { bg: '#b8291f', fg: '#ffffff', glow: .5 }, SLATE = { bg: '#1d2422', fg: '#efeadb', glow: .5 }
+const NOTE = { bg: '#f4f0e2', fg: '#2a2620', glow: .35 }, YELLOW = { bg: '#e2b526', fg: '#16221d', glow: .4 }, GREEN = { bg: '#1f7a46', fg: '#ffffff', glow: .7 }, RED = { bg: '#b8291f', fg: '#ffffff', glow: .5 }
 const ground = (x, z) => hill(x, z)
 const FLARE_TOWER = { x: X(FLARES[1][0]), z: Z(FLARES[1][1]) } // (oilstory.js has it too)
 
@@ -25,7 +25,7 @@ export const DOCS_AT = [
 export const LIFT = { x: FLARE_TOWER.x, z: FLARE_TOWER.z + 3.28, half: .72, top: 47.5, speed: 3.4 }
 
 // ---------- the night shift ----------
-export const GORAN = { x: 117.6, z: 70.2, a: 1.4 }, CUP_MACHINE = 'coffee'
+export const GORAN = { x: 117.6, z: 70.2, a: 1.4 }
 
 // ---------- the flare's three valves, in the order the note gives ----------
 export const NOTE_AT = { x: -7.6, z: 430.2 }
@@ -268,4 +268,4 @@ export function sideSite(s) {
   const L = LANE, B = RACE_BOARD, T = SAUNA; s.bare = [[L.x - 9, L.x + L.l + 3, L.z - 5, L.z + 5], [B.x - 4, B.x + 4, B.z - 2, B.z + 7], [T.x - T.r - 4, T.x + T.r + 4, T.z - T.r - 4, T.z + T.r + 8], ...BIRDS.slice(1, 3).flatMap(b => b.at.map(([x, z]) => [x - 5, x + 5, z - 4, z + 13])), ...[...HIDES, CAT_BED].map(h => [h.x - 3, h.x + 3, h.z - 3, h.z + 3])]
   archive(s); tower(s); coffee(s); valves(s); race(s); slide(s); bowling(s); drums(s); cat(s); sauna(s); safety(s); perches(s)
 }
-export { CONE, GOLD, GREASE, SLATE }
+export { CONE, GOLD, GREASE }

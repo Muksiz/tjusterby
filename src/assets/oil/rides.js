@@ -9,9 +9,8 @@ import { buildPoints } from './glows.js'
 import { rideMaterials } from './ridemats.js'
 import { VAN, buildHand, buildSleeve, buildSteering, buildVan, buildWheel, vanFlank } from './van.js'
 import { BIKE, buildBikeWheel, buildCrank, buildFarBike, buildFork, buildFrame } from './bike.js'
+import { canvas, picture } from './panels.js'
 
-const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c }
-const picture = cv => { const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t }
 const join = bufs => { const L = bufs.filter(b => b.m).map(bufGeometry); if (L.length === 1) return L[0]; const g = mergeGeometries(L); for (const o of L) o.dispose(); g.computeBoundingSphere(); return g }
 const FONT = 'Rubik, "Arial Narrow", sans-serif'
 

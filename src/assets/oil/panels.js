@@ -4,8 +4,8 @@ import * as THREE from 'three/webgpu'
 import { Fn, attribute, cameraPosition, float, max, mix, normalize, positionWorld, pow, sin, smoothstep, texture, uv, varying, vec3, vec4 } from 'three/tsl'
 import { rng } from '../../world/geo.js'
 
-const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c }
-const picture = cv => { const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t }
+export const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c }
+export const picture = cv => { const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t }
 // faces: [{ x, y, z, w, h, a, lean, uv: [u0, v0, u1, v1], glow, room }]
 function faces(list) {
   const P = [], N = [], U = [], K = [], I = []

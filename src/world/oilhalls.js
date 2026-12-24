@@ -1,6 +1,6 @@
 // Sköldvik refinery from the inside: the canteen with its kitchen and its gallery, the lecture hall, and the research
 // building with its laboratories, its pilot plant and its algae. No DOM, no three.js.
-import { createModel, paint } from './oilkit.js'
+import { once, paint } from './oilkit.js'
 import { HATCH } from './oilcontrol.js'
 import { CONTROL } from './oilground.js'
 import {
@@ -10,7 +10,7 @@ import {
 // (how far off what stands in a room is still drawn)
 export const NEAR = { near: 75 }, SIGN = { bg: '#1f7a46', fg: '#ffffff', glow: .6, room: 1 }, DOOR = { bg: '#1f4b7a', fg: '#ffffff', glow: .5, room: 1 }
 export const HX = CONTROL.x + HATCH // where the glazed bridges run, north to south
-const TAU = Math.PI * 2, near = { fine: true }, once = fn => { let m = null; return () => m ??= createModel(fn) }
+const TAU = Math.PI * 2, near = { fine: true }
 const storey = (S, h, name, k, stairs) => S.chunk(name + k, { ...NEAR, room: { x: h.x, z: h.z, w: h.w, d: h.d, y: at0(k), stairs } })
 
 // ---------- the canteen and its kitchen ----------
