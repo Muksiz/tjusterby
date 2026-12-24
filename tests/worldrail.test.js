@@ -2,6 +2,8 @@
 // up on a viaduct over the big roads and the water, level with the small streets, and on an embankment elsewhere.
 import { test, expect, describe } from 'bun:test'
 import { railProfile, pointGrid, RAIL_CLEAR, RAIL_GRADE } from '../src/world/rail.js'
+import { railOn } from '../src/world/board.js'
+import { underRail } from '../src/world/mapedit.js'
 
 // a straight line west to east, 1.5 apart, 600 long
 const line = Array.from({ length: 401 }, (_, i) => [i * 1.5, 0])
@@ -78,4 +80,36 @@ test('a higher approach keeps the bridge deck across the whole river and lower r
   })
   for (let x = 150; x <= 180; x += 1.5) expect(profile.bankAt(x, 0)).toBeNull()
   expect(profile.bankAt(195, 0)).toBeNull()
+})
+
+describe('what is drawn across it in the map editor', () => {
+  const lay = (roads, segs, lanes) => {
+    const L = { height: () => 2, roads }
+    return { L, R: railOn(L, { segs }, line, () => false, { lanes }) }
+  }
+  const across = Array.from({ length: 61 }, (_, i) => [300, i - 30]), over = L => L.railY(300, 0) - 2
+  const road = [{ kind: 'road', w: 4.8, segs: ['a'], line: across }]
+  test('a small street of the map is crossed level, one drawn is bridged', () => {
+    expect(over(lay(road, { a: { cls: 'residential' } }).L)).toBeLessThan(1)
+    const { L, R } = lay(road, { a: { built: true } })
+    expect(over(L)).toBeGreaterThanOrEqual(RAIL_CLEAR - .01)
+    expect(R.bankAt(300, 0)).toBe(null)
+  })
+  test('and a small road, but not one that only ends near it', () => {
+    const lane = (...pts) => [{ w: 2.2, pts }]
+    const { L, R } = lay([], {}, lane([300, -30], [300, 30]))
+    expect(over(L)).toBeGreaterThanOrEqual(RAIL_CLEAR - .01)
+    // (no embankment on it where it goes aslant either)
+    const slant = lay([], {}, lane([270, -12], [330, 12])).R
+    for (let x = 285; x <= 315; x += 1.5) expect(slant.bankAt(x, 0)).toBe(null)
+    expect(R.bankAt(200, 0)).not.toBe(null)
+    expect(over(lay([], {}, lane([300, 5], [300, 30])).L)).toBeLessThan(1)
+  })
+  test('may lie under it, but not along it or in a cutting', () => {
+    const railD = (x, z) => Math.abs(z)
+    expect(underRail([[0, -30], [0, 30]], 2.2, { railD })).toEqual({ over: true, error: null })
+    expect(underRail([[0, 20], [90, 20]], 2.2, { railD })).toEqual({ over: false, error: null })
+    expect(underRail([[0, 0], [90, 0]], 2.2, { railD }).error).toContain('för långt')
+    expect(underRail([[0, -30], [0, 30]], 2.2, { railD, dug: () => true }).error).toContain('skärning')
+  })
 })

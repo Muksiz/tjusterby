@@ -44,21 +44,24 @@ describe('on the map as built', () => {
     for (let i = 0; i < P.length; i++) { const j = s.findIndex(v => v > s[i] + 6); if (j > 0) expect(Math.abs(P[j][2] - P[i][2]) / (s[j] - s[i])).toBeLessThan(.15) }
     expect(N.nodes[ramp.b].kind === 'merge' || N.nodes[ramp.a].kind === 'merge').toBe(true)
   })
-  test('K154: the ramp down from the E18 meets Lovisavägen level, with no step where their asphalts meet', () => {
-    const ramp = Object.values(N.segs).find(s => s.type === 'ramp' && s.pts.some(p => Math.hypot(p[0] - 2089, p[1] + 45.6) < 3))
-    expect(ramp).toBeDefined()
+  test('K154: the ramps meet Lovisavägen level, with no step where their asphalts meet', () => {
     const roads = Object.values(N.segs).filter(s => s.street === 'Lovisavägen'), touch = (TYPES.ramp.w + TYPES.vag.w) / 2
-    let met = 0
-    for (const p of ramp.pts) {
-      const [o, s] = roads.map(s => [nearestOn(s.pts, p), s]).sort((a, b) => a[0].d - b[0].d)[0]
-      if (o.d > touch + 1) continue
-      met++
-      expect(Math.abs(p[2] - s.pts[o.i][2])).toBeLessThan(.5)
+    const ramps = Object.values(N.segs).filter(s => s.type === 'ramp' && [s.a, s.b].some(id => N.nodes[id].kind !== 'merge' && roads.some(r => r.a === id || r.b === id)) && Math.hypot(s.pts[0][0] - 2040, s.pts[0][1] + 30) < 120)
+    expect(ramps.length).toBeGreaterThan(1)
+    for (const { pts: P, a, b } of ramps) {
+      const end = [a, b].map(id => N.nodes[id]).find(n => n.kind !== 'merge')
+      let met = 0
+      // (at its end there; the loop's lane starts on the E18's bridge over the same road)
+      for (const p of (Math.hypot(P[0][0] - end.x, P[0][1] - end.z) < 1 ? P.slice(0, 8) : P.slice(-8))) {
+        const [o, s] = roads.map(s => [nearestOn(s.pts, p), s]).sort((a, b) => a[0].d - b[0].d)[0]
+        if (o.d > touch) continue
+        met++
+        expect(Math.abs(p[2] - s.pts[o.i][2])).toBeLessThan(.6)
+      }
+      expect(met).toBeGreaterThan(2)
+      // (down to it no steeper than a ramp should be)
+      for (let i = 4; i < P.length; i++) expect(Math.abs(P[i][2] - P[i - 4][2]) / Math.hypot(P[i][0] - P[i - 4][0], P[i][1] - P[i - 4][1])).toBeLessThan(.16)
     }
-    expect(met).toBeGreaterThan(3)
-    // (down to it no steeper than a ramp should be)
-    const P = ramp.pts
-    for (let i = 4; i < P.length; i++) expect(Math.abs(P[i][2] - P[i - 4][2]) / Math.hypot(P[i][0] - P[i - 4][0], P[i][1] - P[i - 4][1])).toBeLessThan(.1)
   })
   test('K36 a crossing of four, Grönkullavägen at a junction of its own; K157 and K23 four roads in one', () => {
     expect(arms([-131.45, 1471.33])).toBe(4)

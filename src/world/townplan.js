@@ -115,7 +115,8 @@ export function offMovedRoads(houses, roadD, moved) {
   const out = []
   for (const o of houses) {
     const near = moved.find(([x, z]) => Math.hypot(o.x - x, o.z - z) < MOVED_NEAR)
-    if (!near || footClear(o, o.x, o.z, roadD) >= HOUSE_CLEAR) { out.push(o); continue }
+    // (one placed by hand in the map editor stays where it was put)
+    if (!near || o.from || footClear(o, o.x, o.z, roadD) >= HOUSE_CLEAR) { out.push(o); continue }
     let x = o.x, z = o.z, ok = false
     for (let t = 0; t < STEP_MAX * 2; t++) {
       // (down roadD's slope; on a road, where it is flat, away from the junction)
@@ -124,7 +125,8 @@ export function offMovedRoads(houses, roadD, moved) {
       x += gx / g * .5; z += gz / g * .5
       if (footClear(o, x, z, roadD) >= HOUSE_CLEAR) { ok = true; break }
     }
-    if (ok) out.push({ ...o, x, z })
+    // (map: where the map's file has it, which is what an edit to it must name)
+    if (ok) out.push({ ...o, x, z, map: [o.x, o.z] })
   }
   return out
 }

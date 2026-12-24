@@ -10,9 +10,12 @@ afterAll(restoreMap)
 const M = mainMap(), N = M.L.net.N
 const segs = Object.values(N.segs), e18 = segs.filter(s => TYPES[s.type].kind === 'e18'), ramps = segs.filter(s => s.type === 'ramp')
 const fromE18 = p => Math.min(...e18.map(s => nearestOn(s.pts, p).d))
+const joined = n => segs.filter(s => s.type === 'ramp' && (s.a === n.id || s.b === n.id)).length === 3
 // each ramp: its merge node beside the motorway, its far node, its points from the motorway out
 const ends = s => {
   const a = N.nodes[s.a], b = N.nodes[s.b]
+  // (a ramp joined by another is two pieces there, and the one that joins it has no lane of its own)
+  if (a.kind !== 'merge' && b.kind !== 'merge') return joined(b) ? { m: b, f: a, pts: [...s.pts].reverse() } : { m: a, f: b, pts: s.pts }
   return a.kind === 'merge' ? { m: a, f: b, pts: s.pts } : { m: b, f: a, pts: [...s.pts].reverse() }
 }
 
@@ -21,7 +24,8 @@ describe('the motorway\'s ramps', () => {
     expect(ramps.length).toBeGreaterThanOrEqual(17)
     for (const s of ramps) {
       const { m, f } = ends(s)
-      expect(m.kind).toBe('merge')
+      expect(m.kind === 'merge' || joined(m)).toBe(true)
+      if (joined(f)) continue
       const at = segs.filter(o => o !== s && (o.a === f.id || o.b === f.id))
       // (joined to a street there: no ramp ending in the open)
       expect(at.some(o => TYPES[o.type].kind === 'road')).toBe(true)
@@ -32,14 +36,15 @@ describe('the motorway\'s ramps', () => {
   test('a ramp\'s way from its merge lane to its street keeps off the other roads, or goes over with room for a truck', () => {
     for (const s of ramps) {
       const { f, pts } = ends(s), lane = pts.filter(p => p[3]).length
-      const others = segs.filter(o => o !== s && TYPES[o.type].kind !== 'e18')
+      const others = segs.filter(o => o !== s && TYPES[o.type].kind !== 'e18' && ![s.a, s.b].some(id => (o.a === id || o.b === id) && joined(N.nodes[id])))
       for (const p of pts.slice(lane)) {
         if (Math.hypot(p[0] - f.x, p[1] - f.z) < TYPES.ramp.w + 8) continue
         for (const o of others) {
           if (nearestOn(o.pts, p).d > (TYPES.ramp.w + TYPES[o.type].w) / 2) continue
           // (beside or across it only as a bridge over it: the Drägsby ramp, over Helsingforsvägen)
           const under = o.pts.reduce((b, q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < Math.hypot(b[0] - p[0], b[1] - p[1]) ? q : b)
-          expect(p[2] - under[2]).toBeGreaterThan(5)
+          // (or, as Kungsporten's loop, under it)
+          expect(Math.abs(p[2] - under[2])).toBeGreaterThan(5)
         }
       }
     }
@@ -49,6 +54,7 @@ describe('the motorway\'s ramps', () => {
     expect(fromE18([kx, kz])).toBeGreaterThan(50)
     const west = ramps.filter(s => {
       const { f, pts } = ends(s), lane = pts.filter(p => p[3])
+      if (!lane.length) return false
       // (an entrance: driven from its street onto the lane and on along the motorway, past the lane's tip)
       const travel = s.dir === -1 ? lane[0][0] - lane[lane.length - 1][0] : lane[lane.length - 1][0] - lane[0][0]
       return s.dir === -1 && travel < 0 && Math.hypot(f.x - kx, f.z - kz) < 100

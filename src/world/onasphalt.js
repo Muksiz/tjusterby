@@ -87,6 +87,8 @@ export function asphaltSide(pts, set, middle) {
 // the roads by a dead end at (x, z) (list: every segment; P: its own points from the end): { pts, w } each, its own from
 // OWN on, where it may come round again
 const OWN = 10
+// (worked out the first time it is asked for)
+const once = f => { let v; return () => v ??= f() }
 function nearLines(list, P, x, z) {
   const near = pts => pts.some(p => Math.hypot(p[0] - x, p[1] - z) < 20), out = []
   for (const s of list) {
@@ -152,9 +154,9 @@ export function asphaltOn(L, rings) {
   const ends = [], list = Object.values(segs)
   for (const [nid, P] of at) if (P && ['end', 'plain'].includes(nodes[nid]?.kind)) {
     const [x, z] = P[0], q = P.find(p => Math.hypot(p[0] - x, p[1] - z) > .5)
-    if (q) { const l = Math.hypot(x - q[0], z - q[1]); ends.push([x, z, (x - q[0]) / l, (z - q[1]) / l, nearLines(list, P, x, z)]) }
+    if (q) { const l = Math.hypot(x - q[0], z - q[1]); ends.push([x, z, (x - q[0]) / l, (z - q[1]) / l, once(() => nearLines(list, P, x, z))]) }
   }
-  const past = (x, z) => ends.some(([ex, ez, dx, dz, by]) => { const px = x - ex, pz = z - ez, u = px * dx + pz * dz; return u > 0 && u < 6 && Math.abs(px * dz - pz * dx) < 6 && !by.some(b => nearestOn(b.pts, [x, z]).d < b.w / 2) })
+  const past = (x, z) => ends.some(([ex, ez, dx, dz, by]) => { const px = x - ex, pz = z - ez, u = px * dx + pz * dz; return u > 0 && u < 6 && Math.abs(px * dz - pz * dx) < 6 && !by().some(b => nearestOn(b.pts, [x, z]).d < b.w / 2) })
   // (a small road that a dirt road's end narrows to runs on under the end, which fades out over it: roadends.js)
   const tips = Object.values(nodes).filter(nd => nd.over), tip = (x, z) => tips.some(nd => Math.hypot(nd.x - x, nd.z - z) < nd.over + .5)
   const cut = cutCorners(L)

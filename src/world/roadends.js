@@ -61,9 +61,10 @@ function onFrom(seg, nd, P) {
 const outOf = (seg, nd) => { const p = pointAt(fromNode(seg, nd.id), 3); return unit(nd.x - p[0], nd.z - p[1]) }
 
 // small road l as it is drawn: run on in under each narrowed end it starts from
-export function runUnder(N, l) {
+const narrowed = N => Object.values(N.nodes).filter(nd => nd.tar || nd.over)
+export function runUnder(N, l, ends = narrowed(N)) {
   let pts = l.pts
-  for (const nd of Object.values(N.nodes)) {
+  for (const nd of ends) {
     if (nd.tar) { pts = runTo(N, nd, l, pts); continue }
     if (!nd.over || nd.over < OVER) continue
     const e = endAt(l.pts, nd)
@@ -102,7 +103,7 @@ function runTo(N, nd, l, pts) {
 // Every small road as it is drawn (the list in the same order, those drawn as they are the same objects): run on under
 // the big roads' ends, and over the ends of the small ones it meets end to end
 export function drawnLanes(N, lanes) {
-  const out = lanes.map(l => runUnder(N, l)), cells = new Map(), key = (x, z) => Math.floor(x / MEET) + ',' + Math.floor(z / MEET)
+  const ends = narrowed(N), out = lanes.map(l => runUnder(N, l, ends)), cells = new Map(), key = (x, z) => Math.floor(x / MEET) + ',' + Math.floor(z / MEET)
   const line = (l, e) => e ? [...l.pts].reverse() : l.pts
   out.forEach((l, i) => { for (const e of [0, 1]) { const p = line(l, e)[0], k = key(p[0], p[1]); if (!cells.has(k)) cells.set(k, []); cells.get(k).push([i, e, p]) } })
   return out.map((l, i) => {

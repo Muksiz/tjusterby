@@ -352,7 +352,7 @@ function pierInTheWay(L, p, half, own) {
   return [-1, 0, 1].some(k => {
     const x = p.x + p.rx * half * .8 * k, z = p.z + p.rz * half * .8 * k
     // A rail pier sits on its own track axis. Check the road below it instead.
-    if (own == null) return L.roadD(x, z) < 2
+    if (own == null) return L.roadD(x, z) < 2 || L.laneD?.(x, z) < 1
     return (L.railD(x, z) < 6.5 && !(L.railY?.(x, z) > p.y)) || nearRoads(L, x, z, own, 2.5).some(([, , y]) => y < p.y - 1.3)
   })
 }
@@ -867,7 +867,8 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
         const k = S.findIndex(p => p.s >= f * len), p = S[clamp(k, 1, S.length - 2)], a = S[clamp(k, 1, S.length - 2) - 1], b = S[clamp(k, 1, S.length - 2) + 1]
         const m = new THREE.Mesh(arrow, M.arrow)
         m.position.set(p.x, p.y + .03, p.z)
-        m.rotation.y = -Math.atan2((b.z - a.z) * d, (b.x - a.x) * d)
+        // (along its slope: level, half of it lay under the asphalt)
+        m.rotation.set(0, -Math.atan2((b.z - a.z) * d, (b.x - a.x) * d), Math.atan2((b.y - a.y) * d, Math.hypot(b.x - a.x, b.z - a.z)), 'YZX')
         m.receiveShadow = true
         g.add(m)
       }
@@ -947,7 +948,8 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
         const fc = sh.fills.find(f => f.pts.includes(c.pts[1]))?.c ?? [nd.x, nd.z], hand = asphaltSide(c.pts, paved, fc)
         // (where a paved road ends in dirt roads its edge lines run on round the corners, up to the dirt: K119)
         if (!types.includes('sten') && (!types.includes('grus') || (ending && types.some(t => t !== 'grus')))) {
-          const P = c.pts.map(([x, z, y], k) => { const n = nAt(k); return [x + n[0] * inset * hand, z + n[1] * inset * hand, y] })
+          const P = c.pts.map(([x, z, y], k) => { const n = nAt(k); const px = x + n[0] * inset * hand, pz = z + n[1] * inset * hand; return [px, pz, Math.max(y, fillY(sh, px, pz) ?? y)] })
+          // (on the junction's asphalt as it lies there: where that rises from its edge the line went under it)
           white.through(P, .16)
         }
         // (a dirt junction's edge fades into the ground, as its roads' do)

@@ -96,7 +96,7 @@ export function buildMain({ actions = [] } = {}) {
   // (as index.js: the junctions tuned in the junction editor)
   tuneNet(N, 'main')
   // (and the map editor's roads, mapedit.js)
-  editNet(N, 'main')
+  const missedRoads = editNet(N, 'main')
   const rerouted = reroute(N)
   clearOfMotorway(N)
   const eased = easeKinks(N)
@@ -118,8 +118,9 @@ export function buildMain({ actions = [] } = {}) {
   N.pads = sitePads(natural, snigelY)
   const env = { ground: natural, water, waterY: () => 0 }
   // (as index.js: the map editor's roads taken away and built)
-  lateRoads(N, 'main', undefined, env)
+  lateRoads(N, 'main', undefined, env, missedRoads)
   eased.push(...easeKinks(N))
+  tuckRingArms(N)
   keepWhole(N)
   const wholeNet = actions.length ? streetNet(N) : null, wholeWeight = wholeNet ? smallStreets(wholeNet.roads, N) : null
   // (as index.js: the streets across the airport's plot and in the flood's way marked, the fleets' routes keep off them)

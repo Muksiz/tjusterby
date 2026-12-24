@@ -667,6 +667,8 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
     if (!c.P.onE18[k]) { if (c.lane) { c.lane = 0; c.bl = 1; c.blT = 0 } c.slowT = 0; return }
     if (!c.lane) {
       if (c.ov > 0) return
+      // (by is cars.length while it waits for a junction: nobody there to go round)
+      if (by === cars.length) { c.slowT = 0; return }
       const lv = by >= 0 ? cars[by].v : c.mbV ?? MOVER_V
       const slow = (by >= 0 && by < cars.length || by === -2) && free < 30 && held - c.v > 1.5 && lv < held - 1
       c.slowT = slow ? (c.slowT || 0) + dt : 0

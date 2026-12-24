@@ -12,12 +12,14 @@ import { readFileSync } from 'node:fs'
 import { ROOT } from './mainmap.js'
 import { INTRO_RECT } from '../src/film/rect.js'
 import { tuck, TRACK, RADIUS, HALF_TYRE, WING } from '../src/film/car745.js'
+import { TYPES, nearestOn } from '../src/world/roadgraph.js'
 import { mainMap, restoreMap } from './mainmap.js'
 
 afterAll(restoreMap)
 
 describe('the film', () => {
-  const M = mainMap(), R = filmRoute(M.L.net.N), D = drive(R), G = gearbox(D), shots = filmShots(R, D)
+  // (on the roads it was filmed on, its own map: the farm's drive there is a small gravel road on the main map now)
+  const M = mainMap(), FILM = JSON.parse(readFileSync(ROOT + 'cinematics/drive745/map/roads.json', 'utf8')), R = filmRoute(FILM), D = drive(R), G = gearbox(D), shots = filmShots(R, D)
   test('the route runs the legs in order, on the roads, and ends on the farm drive short of the lot', () => {
     expect(R).toBeTruthy()
     let last = -1
@@ -29,13 +31,14 @@ describe('the film', () => {
       last = s
     }
     // (every point on a road: no shortcut across the fields, the corners only rounded)
-    for (let s = 0; s <= R.len; s += 4) { const p = routeAt(R, s); expect(M.L.roadD(p.x, p.z)).toBeLessThan(2.5) }
+    const roads = Object.values(FILM.segs)
+    for (let s = 0; s <= R.len; s += 4) { const p = routeAt(R, s); expect(Math.min(...roads.map(q => nearestOn(q.pts, [p.x, p.z]).d - TYPES[q.type].w / 2))).toBeLessThan(2.5) }
     const end = routeAt(R, R.len), [x0, x1, z0] = HOMESTEAD.lot
     expect(end.z).toBeLessThan(z0)
     expect(end.x > x0 && end.x < x1).toBe(true)
   })
   test("a street's way runs on from piece to piece, never back over itself", () => {
-    const p = streetPath(M.L.net.N, LEGS[0].street, LEGS[0].from, LEGS[0].to)
+    const p = streetPath(FILM, LEGS[0].street, LEGS[0].from, LEGS[0].to)
     for (let i = 1; i < p.length; i++) expect(Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])).toBeLessThan(8)
     const len = p.slice(1).reduce((t, q, i) => t + Math.hypot(q[0] - p[i][0], q[1] - p[i][1]), 0)
     expect(len).toBeLessThan(Math.hypot(LEGS[0].to[0] - LEGS[0].from[0], LEGS[0].to[1] - LEGS[0].from[1]) * 1.4)

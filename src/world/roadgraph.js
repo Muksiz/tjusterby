@@ -263,6 +263,27 @@ const LANE_MIN = 16, TAPER = 22, ALONG = 10, RAMP_TIP = TYPES.motorvag.lane
 // [left, right] as a 4th, lane: how many points the lane is, exit, mseg, marks } or { error }
 // via: the points the ramp is drawn through between the two (the map editor's): the lane beside the motorway then only as
 // long as there is room for before the first of them, and the rest a curve through them all
+// Whether ramp seg's traffic (seg.dir) runs towards the motorway, an entrance: down its way to a merge node, through
+// the other ramps on it
+function towards(N, seg, seen = new Set()) {
+  const end = seg.dir < 0 ? seg.a : seg.b
+  if (N.nodes[end].kind === 'merge') return true
+  seen.add(seg.id)
+  const on = segsAt(N, end).find(s => s.type === 'ramp' && !seen.has(s.id) && (s.dir < 0 ? s.b : s.a) === end)
+  return !!on && towards(N, on, seen)
+}
+// A ramp from its road at `far` through the points via to a place on another ramp (sn), which it joins side by side, the
+// way that one's traffic goes: { line, dir (seg.dir), joined }. last: the join is the line's last point, else its first
+const SLIDE = 13, SLIDE_OFF = 3.2
+function joinRamp(N, sn, far, via, last) {
+  const seg = N.segs[sn.seg], P = seg.pts, s = nearestOn(P, sn.at).s, on = towards(N, seg), end = far.node ? [N.nodes[far.node].x, N.nodes[far.node].z] : far.at
+  // (the way back up the other ramp from the join, against the traffic for an entrance: the new one lies beside it there)
+  const back = (seg.dir < 0 ? 1 : -1) * (on ? 1 : -1), J = pointAt(P, s), d = dirAt(P, s), k = pointAt(P, Math.max(0, Math.min(lenOf(P), s + back * SLIDE)))
+  const from = via.at(-1) ?? end, n = [-d[1], d[0]], side = Math.sign((from[0] - J[0]) * n[0] + (from[1] - J[1]) * n[1]) || 1
+  const beside = [k[0] + n[0] * side * SLIDE_OFF, k[1] + n[1] * side * SLIDE_OFF], keep = via.filter(p => dist(p, J) > SLIDE + 5)
+  const line = curveThrough([end, ...keep, beside, J].map(p => [p[0], p[1]]), null, [J[0] - d[0] * back, J[1] - d[1] * back])
+  return { line: last ? line : line.reverse(), joined: true, dir: on === !!last ? 1 : -1 }
+}
 export function rampMerge(N, sn, far, via = null) {
   const seg = N.segs[sn.seg], M = seg.pts, LM = lenOf(M), s0 = nearestOn(M, sn.at).s
   const dM = dirAt(M, s0), Q = pointAt(M, s0), n = [-dM[1], dM[0]]
@@ -288,12 +309,13 @@ export function rampMerge(N, sn, far, via = null) {
   const R = lane[lane.length - 1], dR = dirAt(M, s0 + along * run), tR = [dR[0] * along, dR[1] * along], h = dist(R, far) * .45
   const rest = pathLine([R[0] + tR[0] * 1.5, R[1] + tR[1] * 1.5], far, [R[0] + tR[0] * h, R[1] + tR[1] * h])
   const line = [...lane, ...(via ? curveThrough([R, ...via, end].map(p => [p[0], p[1]]), lane[lane.length - 2].slice(0, 2)).slice(1) : rest)]
-  // the motorway's edge line dashed beside the lane; the lane's own edge on the motorway's side left off
+  // the motorway's edge line dashed beside the lane; the lane's own edge on the motorway's side left off (told by where it
+  // is at the lane's end: at its tip the lane's middle lies in the motorway, its inner edge on the far side of that)
   const ref = (k, o) => [lane[k][0] + n[0] * sg * o, lane[k][1] + n[1] * sg * o]
   const inn = k => { const r = lane[k][3]; return sg * along > 0 ? r[0] : r[1] }
   const marks = [
     { street: seg.street, what: 'dash', from: inn(0).slice(0, 2), to: inn(lane.length - 1).slice(0, 2), ref: ref(0, w) },
-    { what: 'edge', from: lane[0].slice(0, 2), to: lane[lane.length - 1].slice(0, 2), ref: inn(0).slice(0, 2) },
+    { what: 'edge', from: lane[0].slice(0, 2), to: lane[lane.length - 1].slice(0, 2), ref: inn(lane.length - 1).slice(0, 2) },
   ]
   return { line, lane: lane.length, exit, mseg: seg.id, marks, y: Q[2] }
 }
@@ -380,7 +402,14 @@ export function planRoad(N, type, a, b, via, env = {}) {
   const err = m => { out.error = m; return out }
   // a ramp onto the motorway: its line beside it from there (rampMerge), its ends turned so the motorway's is first
   const onMotorway = sn => sn.seg && TYPES[N.segs[sn.seg]?.type]?.kind === 'e18'
-  if (T.kind === 'ramp' && !onMotorway(a) && !onMotorway(b)) return err('En ramp börjar på motorvägen.')
+  // (or it joins another ramp on its way there, drawn through points in the map editor: joinRamp)
+  const onRamp = sn => env.free && sn.seg && N.segs[sn.seg]?.type === 'ramp', joins = T.kind === 'ramp' && !onMotorway(a) && !onMotorway(b) && (onRamp(a) ? 0 : onRamp(b) ? 1 : null)
+  if (T.kind === 'ramp' && joins === null) return err('En ramp börjar på motorvägen.')
+  if (joins === 0 || joins === 1) {
+    free = via?.length && Array.isArray(via[0]) ? via : []
+    Object.assign(out, joinRamp(N, joins ? b : a, joins ? a : b, joins ? free : [...free].reverse(), joins))
+    line = out.line
+  } else
   if (T.kind === 'ramp') {
     if (onMotorway(a) && onMotorway(b)) return err('En ramp går mellan motorvägen och en annan väg.')
     const [m, o] = onMotorway(a) ? [a, b] : [b, a], far = o.node ? [N.nodes[o.node].x, N.nodes[o.node].z] : o.at
@@ -421,7 +450,7 @@ export function planRoad(N, type, a, b, via, env = {}) {
   const endSeg = new Set([a.seg, b.seg].filter(Boolean)), endNodes = new Set([a.node, b.node].filter(Boolean))
   const sOn = q => nearestOn(line, q).s
   for (const seg of Object.values(N.segs)) {
-    if (endSeg.has(seg.id) && !(free && seg.id === out.merge.mseg)) continue
+    if (endSeg.has(seg.id) && !(free && seg.id === out.merge?.mseg)) continue
     const seen = []
     for (const c of crossings(line, seg.pts)) {
       const sNew = sOn(c), sOld = nearestOn(seg.pts, c).s
@@ -429,7 +458,7 @@ export function planRoad(N, type, a, b, via, env = {}) {
       if (seen.some(q => Math.abs(q - sNew) < 3)) continue
       seen.push(sNew)
       // (at an end it starts or stops on: that is the snap, not a crossing)
-      if (free && sNew < out.merge.lane * 1.5 + 2) continue
+      if (free && out.merge && sNew < out.merge.lane * 1.5 + 2) continue
       if ((sNew < 1 && (a.node || a.seg)) || (sNew > L - 1 && (b.node || b.seg))) continue
       if ((endNodes.has(seg.a) && sOld < 1) || (endNodes.has(seg.b) && sOld > lenOf(seg.pts) - 1)) continue
       const K = TYPES[seg.type]?.kind, over = !!free || (K === 'e18') !== (T.kind === 'e18') || (T.kind === 'e18' && K === 'e18')
@@ -456,6 +485,8 @@ export function planRoad(N, type, a, b, via, env = {}) {
     if (T.kind !== 'e18' && meets.includes('e18')) return err(T.kind === 'ramp' ? 'Dra rampen från en punkt längs med motorvägen.' : 'Bara en ramp kan ansluta till motorvägen.')
     if (T.kind === 'e18' && meets.some(k => k !== 'e18')) return err('En motorväg kan bara fortsätta i en annan motorväg.')
     const out0 = end ? leaving([...line].reverse()) : leaving(line)
+    // (one ramp slides into another)
+    if (out.joined && end === joins) continue
     const others = sn.node ? segsAt(N, sn.node).map(s => leaving(fromNode(s, sn.node))) : sn.seg ? (() => { const seg = N.segs[sn.seg], s = nearestOn(seg.pts, sn.at).s, d = dirAt(seg.pts, s); return [d, [-d[0], -d[1]]] })() : []
     if (others.some(d => angle(d, out0) < MIN_ANGLE)) return err('Vägarna möts i för spetsig vinkel.')
     if (sn.node) {
@@ -493,6 +524,8 @@ function narrowWater(water, x, z, width) {
 // The heights along a new road (line: [x, z] every 1.5 units), from its two ends' heights (y0, y1, or null: the
 // ground's): on the ground, smoothed; over water on a bridge; over the roads it crosses on a bridge (over: [s, y of the
 // road under]); eased to the ends' heights.
+// how high over the ground a road is that another one drawn there goes under
+const HEADROOM = 4.6
 export function heightsOf(line, env, y0, y1, over = []) {
   const n = line.length, s = [0]
   for (let i = 1; i < n; i++) s.push(s[i - 1] + dist(line[i], line[i - 1]))
@@ -536,7 +569,8 @@ export function buildRoad(N, type, a, b, via = null, env = {}, street = null) {
   const MG = P.merge
   const removed = [], touched = new Set()
   // (the roads it goes over on a bridge: where, and how high they are there)
-  const over = P.cross.filter(c => c.over).map(c => [c.sNew, pointAt(N.segs[c.seg].pts, c.s)[2]])
+  // (env.under: not over one that is itself on a bridge there with room below it)
+  const over = P.cross.filter(c => c.over).map(c => [c.sNew, pointAt(N.segs[c.seg].pts, c.s)[2], c.at]).filter(([, y, at]) => !(env.under && env.ground && y - env.ground(at[0], at[1]) > HEADROOM))
   // the junctions on the way: the segments crossed (not on a bridge) split there
   const junctions = []
   for (const c of P.cross) {
@@ -600,7 +634,7 @@ export function buildRoad(N, type, a, b, via = null, env = {}, street = null) {
     const na = cuts[i - 1].node, nb = cuts[i].node
     pts.unshift(MG && i === 1 ? [...line[0]] : [na.x, na.z, na.y]); pts.push([nb.x, nb.z, nb.y])
     // (a ramp's way: 1 along its points, -1 against them; from the motorway, an exit runs along them)
-    segs.push(addSeg(N, type, na.id, nb.id, pts, { street, ...(MG && { dir: MG.exit ? 1 : -1 }) }).id)
+    segs.push(addSeg(N, type, na.id, nb.id, pts, { street, ...(MG && { dir: MG.exit ? 1 : -1 }), ...(P.joined && { dir: P.dir }) }).id)
   }
   if (MG) (N.marks ??= []).push(...MG.marks.map(m => ({ ...m, street: m.street ?? street, by: street })))
   // (the motorway beside a new ramp drawn again: its edge line dashed, its guard rail open)
@@ -791,13 +825,16 @@ export function streetNet(N, list = streets(N)) {
   const sides = new Map(), oneway = {}
   const e18s = car.filter(r => r.kind === 'e18')
   for (const r of car) {
-    if (r.kind !== 'ramp' || r.segs.length !== 1) continue
+    if (r.kind !== 'ramp') continue
     const seg = N.segs[r.segs[0]], mEnd = N.nodes[r.a]?.kind === 'merge' ? 0 : N.nodes[r.b]?.kind === 'merge' ? 1 : null
-    if (mEnd == null || !seg.dir) continue
+    if (!seg.dir) continue
+    // (one that joins another ramp, or that another one joins: its pieces' way)
+    oneway[r.id] = (seg.dir > 0 ? 1 : -1) * (r.rev[0] ? -1 : 1)
+    if (mEnd == null) continue
     // (seg.dir 1: driven away from its merge node, an exit; -1 towards it. Its points run from seg.a, the street's line
     // along them unless reversed)
-    const nidM = mEnd ? r.b : r.a, alongPts = (seg.a === nidM ? 1 : -1) * (seg.dir > 0 ? 1 : -1)
-    oneway[r.id] = alongPts * (r.rev[0] ? -1 : 1)
+    const nidM = mEnd ? r.b : r.a
+    if (r.segs.length === 1) oneway[r.id] = (seg.a === nidM ? 1 : -1) * (seg.dir > 0 ? 1 : -1) * (r.rev[0] ? -1 : 1)
     const tip = mEnd ? r.line[r.line.length - 1] : r.line[0]
     let best = null
     for (const e of e18s) { const q = project(e, tip[0], tip[1]); if (!best || q.d < best.q.d) best = { e, q } }

@@ -7,7 +7,7 @@ import { makeGrid, fieldAt } from './ground.js'
 import { boardData, boardHeights, boardWetness } from './boarddata.js'
 import { paintColours, KIND_ALPHA, KINDS } from './paint.js'
 import { ALPHA } from '../map/style.js'
-import { railProfile, pointGrid } from './rail.js'
+import { railProfile, pointGrid, spaced } from './rail.js'
 
 async function inflate(buf) {
   const ds = new DecompressionStream('deflate'), out = new Response(new Blob([buf]).stream().pipeThrough(ds))
@@ -137,11 +137,19 @@ export function roadSurface(L) {
 
 // Östbanan's line (railLine, evenly spaced) over this board's ground (rail.js railProfile): up over the big roads (the
 // motorway, its ramps and the tertiary streets and up), level with the rest. Sets L.railY, L.railD; returns railProfile's
-// result (bankAt: the embankment's top). keep(x, z): where the line keeps to the ground whatever it crosses (Östbanan's
+// result (bankAt: the embankment's top). A road built in the map editor (mapedit.js) it goes over too, whatever its kind,
+// and every small road (lanes: lanes.js) that crosses it. keep(x, z): where the line keeps to the ground whatever it crosses (Östbanan's
 // tunnel and its cuttings, tunnel.js: the roads and the water there pass over it)
-export function railOn(L, N, railLine, water, { keep = () => false } = {}) {
+const BANK = 4.5
+export function railOn(L, N, railLine, water, { keep = () => false, lanes = [] } = {}) {
   const big = r => r.kind === 'e18' || r.segs.some(id => ['motorway', 'motorway_link', 'trunk', 'trunk_link', 'primary', 'secondary', 'tertiary'].includes(N.segs[id]?.cls))
-  const rp = L.roads.flatMap(r => { const b = big(r); return r.line.map(p => [p[0], p[1], p.y ?? L.height(p[0], p[1]), r.w / 2, b]) }), near = pointGrid(rp, 10)
+  const onLine = pointGrid(railLine), at = p => { let hit = false; onLine(p[0], p[1], 2, k => { hit ||= Math.hypot(railLine[k][0] - p[0], railLine[k][1] - p[1]) < 2 }); return hit }
+  // (by where it crosses, the bridge is as long as the embankment beside it would lie on the road, however aslant: BANK)
+  const under = (P, w) => { const X = P.filter(at); return X.length ? P.map(p => [p[0], p[1], p.y ?? L.height(p[0], p[1]), w / 2 + (X.some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < 20) ? BANK : 0), true]) : [] }
+  const rp = L.roads.flatMap(r => {
+    const drawn = r.segs.some(id => N.segs[id]?.built) ? under(r.line, r.w) : [], b = big(r)
+    return drawn.length ? drawn : r.line.map(p => [p[0], p[1], p.y ?? L.height(p[0], p[1]), r.w / 2, b])
+  }).concat(lanes.flatMap(l => under(spaced(l.pts, 1), l.w))), near = pointGrid(rp, 10)
   // (a road's surface where the line crosses one: its own height, as the roads are drawn)
   const roadAt = (x, z) => {
     let out = null

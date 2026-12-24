@@ -19,17 +19,26 @@ const dirAt = (r, s) => { let i = r.s.findIndex(v => v > s); if (i < 1) i = 1; c
 
 describe('the E18 ramps in the traffic graph', () => {
   test('every ramp is one way and meets the E18 where its traffic on that side goes the ramp\'s way', () => {
-    const ramps = Object.values(R).filter(r => r.kind === 'ramp')
-    expect(ramps.length).toBe(20)
-    expect(sides.length).toBe(20)
+    const ramps = Object.values(R).filter(r => r.kind === 'ramp'), joins = []
     for (const r of ramps) {
       expect([1, -1]).toContain(r.oneway)
-      const n = sideOf(r.id), m = n.m.find(q => q.id === r.id), e = n.m.find(q => q.id === n.side.id)
+      const n = sideOf(r.id)
+      // (one that slides into another ramp on the way to the motorway: driven to it, or from it)
+      if (!n) { joins.push(r); continue }
+      const m = n.m.find(q => q.id === r.id), e = n.m.find(q => q.id === n.side.id)
       expect(R[n.side.id].kind).toBe('e18')
       // (driving the ramp at its merge end, the way it may be driven, and the motorway's traffic on its side beside it)
       const t = dirAt(r, m.s < 1 ? 2 : r.len - 2), u = dirAt(R[n.side.id], e.s)
       expect((t[0] * u[0] + t[1] * u[1]) * r.oneway * n.side.dir).toBeGreaterThan(.9)
     }
+    expect(sides.length).toBe(ramps.length - joins.length)
+    // (Kungsporten's loop, onto the ramp from the roundabout, side by side with it, the way it goes)
+    expect(joins.length).toBe(1)
+    const [r] = joins, node = G.nodes.find(o => o.m.length > 1 && o.m.every(m => R[m.id].kind === 'ramp') && o.m.some(m => m.id === r.id))
+    const own = node.m.find(m => m.id === r.id), other = node.m.find(m => m.id !== r.id), on = R[other.id]
+    expect(own.s > 1).toBe(r.oneway === 1)
+    const t = dirAt(r, own.s < 1 ? 1 : r.len - 1), u = dirAt(on, other.s)
+    expect((t[0] * u[0] + t[1] * u[1]) * r.oneway * on.oneway).toBeGreaterThan(.9)
   })
   test('wayOk: not up a ramp the wrong way, and off the motorway only on the ramp\'s side', () => {
     const n = sides[0], ramp = n.m.find(m => R[m.id].kind === 'ramp').id, e = n.side.id, o = R[ramp].oneway
