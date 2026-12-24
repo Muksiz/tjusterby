@@ -1,16 +1,7 @@
 import { describe, test, expect } from 'bun:test'
-import { MORNING_T, DAY_T, EVENING_T, NIGHT_T, CYCLE, TIME_MODES, nextMode, targetOf, stepTod, starLapse, SEASONS, SEASON_DAYS, nextSeason, seasonAt, winterAt } from '../src/world/daytime.js'
+import { MORNING_T, DAY_T, EVENING_T, NIGHT_T, CYCLE, targetOf, stepTod, starLapse, SEASONS, SEASON_DAYS, seasonAt } from '../src/world/daytime.js'
 
 describe('time of day', () => {
-  test('the button goes from morning through night, then back to the cycle', () => {
-    expect(nextMode('morning')).toBe('day')
-    expect(nextMode('day')).toBe('evening')
-    expect(nextMode('evening')).toBe('night')
-    expect(nextMode('night')).toBe('cycle')
-    expect(nextMode('cycle')).toBe('morning')
-    expect(TIME_MODES.map(nextMode).sort()).toEqual([...TIME_MODES].sort())
-  })
-
   for (const [mode, time] of [['morning', MORNING_T], ['evening', EVENING_T]]) {
     test(mode + ' holds after a switch, yields to a cruise and releases to automatic daylight', () => {
       expect(targetOf(mode)).toBe(time)
@@ -99,25 +90,17 @@ describe('time of day', () => {
 })
 
 describe('seasons', () => {
-  test('the button goes summer, autumn, winter, spring, cycle and round again', () => {
-    expect(nextSeason('summer')).toBe('autumn')
-    expect(nextSeason('autumn')).toBe('winter')
-    expect(nextSeason('winter')).toBe('spring')
-    expect(nextSeason('spring')).toBe('cycle')
-    expect(nextSeason('cycle')).toBe('summer')
-  })
-
   test('manual seasons hold; the cycle takes turns, SEASON_DAYS days each, summer first', () => {
     const SEASON = SEASON_DAYS * CYCLE
     expect(SEASON).toBe(40 * 60)
-    expect(winterAt('summer', 5 * SEASON)).toBe(false)
-    expect(winterAt('winter', 0)).toBe(true)
-    expect(winterAt('cycle', 0)).toBe(false)
-    expect(winterAt('cycle', SEASON - 1)).toBe(false)
+    expect(seasonAt('summer', 5 * SEASON)).not.toBe('winter')
+    expect(seasonAt('winter', 0)).toBe('winter')
+    expect(seasonAt('cycle', 0)).not.toBe('winter')
+    expect(seasonAt('cycle', SEASON - 1)).not.toBe('winter')
     expect(seasonAt('autumn', 3 * SEASON)).toBe('autumn')
     expect(seasonAt('cycle', SEASON)).toBe('autumn')
-    expect(winterAt('cycle', SEASON + 1)).toBe(false)
-    expect(winterAt('cycle', 2 * SEASON + 1)).toBe(true)
+    expect(seasonAt('cycle', SEASON + 1)).not.toBe('winter')
+    expect(seasonAt('cycle', 2 * SEASON + 1)).toBe('winter')
     expect(seasonAt('cycle', 3 * SEASON)).toBe('spring')
     expect(seasonAt('cycle', 4 * SEASON)).toBe('summer')
     expect(SEASONS).toEqual(['summer', 'autumn', 'winter', 'spring', 'cycle'])

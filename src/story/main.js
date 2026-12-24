@@ -7,18 +7,19 @@ import '@fontsource/rubik/latin-500.css'
 import '@fontsource/rubik/latin-600.css'
 import '@fontsource/rubik/latin-700.css'
 import '@fontsource/alfa-slab-one/latin-400.css'
+import { climateOf } from '../climate.js'
 import { storyTimers } from './timers.js'
 import { ambient, pauseAudio, setVolume, sfx } from '../sound.js'
 import { RES_STEPS, createBudget } from '../world/budget.js'
-import { EVENING_T, MORNING_T, NIGHT_T } from '../world/daytime.js'
 import { createPlaceSwitch } from '../world/fpplaces.js'
 import { PAINTINGS, homeArt } from '../world/homeart.js'
 import { createKeys, keyTyping } from '../world/keys.js'
 import { createWorldRenderer } from '../world/material.js'
 import { createMouseLock } from '../world/mouselock.js'
 import { walkMatrices } from '../world/scenewalk.js'
-import { autumn } from '../world/seasons.js'
+import { autumn, spring } from '../world/seasons.js'
 import { daylight } from '../world/sky.js'
+import { createWeather } from '../world/weather.js'
 import { createComputer, drawScreen } from './computer.js'
 import { showScenes, dropScenes } from '../entry.js'
 import '../entry.css'
@@ -90,12 +91,25 @@ function clearHud() { if ($('#artdlg').open) $('#artdlg').close(); timers.clear(
 let renderer, camera, el, lock, budget = null, swim = null, res = 1, clock = 0, last = 0, naste = null, nasteWorld = null, shot = null, settling = null, frames = 0, busy = false, zoomed = false
 const keys = createKeys()
 const size = () => { const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio || 1, quality === 'high' ? 2 : 1) * res); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix() }
-const WEATHER = { mode: 'partly', cloud: .3, rain: 0, wet: 0, flash: 0, thunder: 0, mist: 0, snow: 0 }
-// autumn; at home the hour it is outside, the refinery by night and the cabin in the last of the sun
-const CABIN_T = EVENING_T - .035
-const hour = () => api.hour ?? (switcher.id === 'raffinaderi' || switcher.id === 'datacenter' ? NIGHT_T : switcher.id === 'emsalo' ? CABIN_T : S.tod)
-const sky = { tod: 0, night: 0, twilight: 0, sun: null, winterK: 0, weather: WEATHER, snowFall: 0, autumn: 1, spring: 0, rare: null, lapse: null }
-function conditions() { const tod = hour(); if (tod !== sky.tod) { const d = daylight(tod); Object.assign(sky, { tod, night: d.night, twilight: d.twilight, sun: d.dir }) } return sky }
+// the hour, the season and the weather where the player is (climate.js). api.hour: another hour, for pictures
+const weather = createWeather(), sky = { tod: 0, night: 0, twilight: 0, sun: null, winterK: 0, weather, snowFall: 0, autumn: 0, spring: 0, rare: null, lapse: null }
+let skyOf = null
+function conditions(dt = 0) {
+  const id = switcher.id
+  if (skyOf?.id !== id || skyOf.set !== S.tod) {
+    const c = climateOf(id, S.tod)
+    if (skyOf?.season !== c.season) setSeason(c.season)
+    if (skyOf?.weather !== c.weather) weather.setMode(c.weather)
+    skyOf = { id, set: S.tod, ...c }
+  }
+  const tod = api.hour ?? skyOf.tod
+  if (tod !== sky.tod || !sky.sun) { const d = daylight(tod); Object.assign(sky, { tod, night: d.night, twilight: d.twilight, sun: d.dir }) }
+  weather.update(dt, tod, skyOf.season, reduce)
+  return sky
+}
+function setSeason(season) {
+  autumn.value = sky.autumn = +(season === 'autumn'); spring.value = sky.spring = +(season === 'spring'); sky.winterK = +(season === 'winter')
+}
 
 const switcher = createPlaceSwitch(PLACES, {
   cover,
@@ -103,13 +117,15 @@ const switcher = createPlaceSwitch(PLACES, {
   mapOff() {},
   async build(id) {
     clearHud()
+    // (at home it is the game's own hour again, whatever a level made of it)
+    if (id === 'home') S.tod = null
     const make = await PLACES[id].load(), common = { el, keys, lock, renderer, quality, reduce, winter: false, progress: t => text($('#veilt'), t), onState: hud, onSound: (...a) => sfx(...a) }
     if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: { ...artNow(), prints: [] }, onCatalog: openCatalog, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown }, bag: S.missions.naste.done ? { onTake: takeBag } : null, wardrobe: { robe: S.missions.naste.end === 'kna', onOpen() { if (this.robe) line(['Du', 'Den där är inte min. Den passar precis.'], 7) } }, wake: waking, start: starting ? 'hammock' : null, onExit: () => { S.missions.simmaren.out = false; leaveFor('ute') } })
     if (id === 'ute') { film = walking = false; out = null; await pc.turnOff(); pc.unload(); save(); return make({ box: $('#view'), S, at: outAt, dev: DEV, progress: p => text($('#veilt'), `${PLACES.ute.entering} ${Math.round(p * 100)} %`), tell: heardOutside }) }
     if (id === 'emsalo') return make({ ...common, skyMaps: skyMaps(), onExit: goHome })
     if (id === 'datacenter') return make({ ...common, onExit: goHome, onNote: note })
     if (id === 'simmaren') return make({ ...common, skyMaps: skyMaps(), mission: await buildSwim(), onExit: leaveSwim })
-    S.tod = NIGHT_T
+    S.tod = climateOf('raffinaderi').tod
     naste = createNaste(S.missions.naste, {
       onStep(step) { openRegions(S); goal(); save(); if (LINES[step]) line(LINES[step], 6) },
       onPhoto(what) { goal(); save(); if (LINES[what]) line(LINES[what], 6) },
@@ -166,7 +182,7 @@ const goHome = () => go('home')
 let after = null, waking = false
 // (the game just started: the player lies in the hammock)
 let starting = true
-function wakeAtHome() { naste.leave(); S.tod = MORNING_T; waking = true; save(); return go('home').finally(() => { waking = false }) }
+function wakeAtHome() { naste.leave(); waking = true; save(); return go('home').finally(() => { waking = false }) }
 const OVER = 'Välkommen till familjen · Uppdraget är klart'
 function arrived(to) {
   const woke = to === 'home' && waking, news = woke && !S.missions.naste.told
@@ -184,15 +200,13 @@ function arrived(to) {
 const swimHud = createSwimHud({ timers, cleared: () => S.missions.simmaren.cleared, sfx })
 async function takeBag() {
   if (busy) return
-  // (woken up at home it is morning already)
-  const said = S.tod === MORNING_T ? 'Strax före sex…' : 'Nästa morgon, strax före sex…'
-  S.missions.simmaren.out = true; S.tod = MORNING_T; save()
-  await cover(said, 'ute')
+  S.missions.simmaren.out = true; S.tod = climateOf('simmaren').tod; save()
+  await cover('Nästa morgon, strax före sex…', 'ute')
   leaveFor('ute')
 }
 async function buildSwim() {
   const { createSwimWorld } = await import('./swimworld.js'), kept = S.missions.simmaren
-  S.tod = MORNING_T
+  S.tod = climateOf('simmaren').tod
   swim = createSwimWorld(kept, {
     reduce, line: l => line(l, 6), note, sound: (...a) => sfx(...a), goal, changed: save, task: q => swimHud.task(q), ask: (...a) => swimHud.ask(...a), overlay: (...a) => swimHud.overlay(...a),
     clear(g, n) { swimHud.count(); note({ title: g.name, text: `En stämpel i badkortet: ${n} av ${GAMES.length}.` }) },
@@ -271,7 +285,7 @@ function frame(now) {
   clock += dt
   // (the camera drawn in, and out again)
   { const f = p.fov ?? 60, to = zoomed && switcher.id === 'raffinaderi' ? 20 : f; if (camera.fov !== to) camera.fov = Math.abs(camera.fov - to) < .05 ? to : camera.fov + (to - camera.fov) * (reduce ? 1 : Math.min(1, dt * 9)) }
-  p.update(clock, dt, camera, conditions())
+  p.update(clock, dt, camera, conditions(dt))
   // (api.noRender: scripts/look.js waiting, the place updating without being drawn)
   if (!api.noRender) { walkMatrices(p.scene); renderer.render(p.scene, camera); frames++ }
   if (shot) { photo(shot.id, shot.dark); shot = null }
@@ -302,7 +316,7 @@ setInterval(() => {
   }
   if (pc.open || p.frame) return
   const scape = p.hear?.(camera.position, sky)
-  if (scape) ambient({ night: sky.night, winter: 0, scape, trains: false }, dt)
+  if (scape) ambient({ night: sky.night, winter: sky.winterK, scape, trains: false }, dt)
 }, 100)
 setInterval(save, 5000)
 document.addEventListener('visibilitychange', () => { tick = last = performance.now(); if (document.hidden) { keys.clear(); save() } })
@@ -406,7 +420,7 @@ const menu = createPause(pause, {
   },
 })
 // (hour: a time of day to hold instead of the story's, for pictures: scripts/look.js)
-const api = { S, pc, switcher, keys, sky, THREE, hour: null, paused: false, noRender: false, go, sitDown, get camera() { return camera }, get renderer() { return renderer }, get frames() { return frames }, get naste() { return naste }, get swim() { return swim }, get budget() { return budget } }
+const api = { S, pc, switcher, keys, sky, THREE, hour: null, setSeason, setWeather: mode => weather.setMode(mode), paused: false, noRender: false, go, sitDown, get camera() { return camera }, get renderer() { return renderer }, get frames() { return frames }, get naste() { return naste }, get swim() { return swim }, get budget() { return budget } }
 async function boot() {
   try {
     const made = await createWorldRenderer({ antialias: quality === 'high', forceWebGL: initialRenderer === 'webgl' })
@@ -419,7 +433,6 @@ async function boot() {
   el = renderer.domElement; el.tabIndex = 0; el.setAttribute('aria-label', 'Spelet i första person'); $('#view').append(el)
   camera = new THREE.PerspectiveCamera(66, 1, .06, 9000)
   lock = createMouseLock(el)
-  autumn.value = 1
   addEventListener('resize', () => { if (pause.open) resizePending = true; else size() }); size()
   last = performance.now(); requestAnimationFrame(frame)
   if (DEV || import.meta.env.DEV) window.__story = api
