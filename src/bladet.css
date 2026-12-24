@@ -1,0 +1,25 @@
+/* Borgåbladet's pages (bladet.js), read on the computer at home and, for the flood's extra edition, over the map. The box
+   round them (.paper there, #issue here) is each page's own. */
+.bladet h2{font:400 clamp(24px,4.5vw,32px)/1.1 "Alfa Slab One",Georgia,serif;text-wrap:balance;margin:0 0 10px}
+.mast{font:400 clamp(28px,6vw,40px)/1 "Alfa Slab One",Georgia,serif;text-align:center;padding-bottom:8px;border-bottom:4px double var(--ink)}
+.bladet:not(.jail) .mast{margin-bottom:14px}
+.kick{display:inline-block;background:#c8312a;color:#fff;font-weight:700;font-size:12px;letter-spacing:.1em;text-transform:uppercase;padding:2px 8px;border-radius:3px;margin-bottom:8px}
+.bladet .lead{font-size:17px;margin-bottom:12px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:18px;border-top:1px solid var(--ink);padding-top:10px;margin-bottom:12px}
+.cols h3{font:400 15px "Alfa Slab One",Georgia,serif;margin-bottom:6px}
+.cols ul{list-style:none;padding:0;margin:0;display:grid;gap:7px}
+.cols li,.bladet .cols p{font-size:14px;line-height:1.4;margin:0}
+.cols blockquote{margin:0 0 10px;padding-left:10px;border-left:3px solid #d9d4c4}
+.cols cite{display:block;font-size:13px;color:#5a6a62;margin-top:2px}
+.cols blockquote em{display:block;font-size:12px;color:#b03a2e;margin-top:2px}
+.bladet .cols .poll{font-size:13px;font-weight:700;background:#f0eee6;border-radius:6px;padding:5px 8px;margin-top:10px}
+.pq{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;align-items:center;background:#f0eee6;border-radius:8px;padding:10px 14px;margin:0 0 12px}
+.pq>span{grid-row:span 2}
+.pq svg{width:42px;height:42px;display:block}
+.pq blockquote{margin:0;font:italic 500 16px/1.35 Rubik,system-ui,sans-serif}
+.pq figcaption{font-size:13px;color:#5a6a62}
+.pad{border:2px dashed #b9b29c;border-radius:6px;padding:8px 12px;font-size:14px;margin-bottom:8px;text-align:center}
+.bladet .wx{font-size:13px;color:#5a6a62;margin-bottom:12px}
+@media (max-width:600px){.cols{grid-template-columns:1fr}}
+.pq.under{background:#d7ebf1}
+.pq.under blockquote{font-style:italic;color:#1d5268}

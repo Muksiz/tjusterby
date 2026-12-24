@@ -14,6 +14,7 @@ import '@fontsource/rubik/latin-500-italic.css'
 import '@fontsource/alfa-slab-one/latin-400.css'
 import './entry.css'
 import './placethemes.css'
+import './bladet.css'
 import './style.css'
 import {
   BUILD, PROJECTS, POLITICIANS, fresh, restore, tick, click, buy, project, bribe, party, dinner, bonus,
@@ -28,7 +29,8 @@ import {
 import { freightShown } from './caps.js'
 import { ICONS } from './icons.js'
 import { SECRET_FILM, addEnding, allEndings, readEndings } from './endings.js'
-import { freshPaper, note, publish, moodClass } from './paper.js'
+import { freshPaper, note, publish } from './paper.js'
+import { TYCOON_SAVE, face, paperPage } from './bladet.js'
 import { tycoonOpen } from './story/regions.js'
 import { storyTimers } from './story/timers.js'
 import { sfx, ambient, pauseAudio, setVolume, bedLevels, engineAudio } from './sound.js'
@@ -51,7 +53,7 @@ const COMPLETED = OUT ? window.frameElement?.dataset.completed : undefined
 const LOCKED = OUT && !tycoonOpen((COMPLETED ?? '').split(','))
 let shade = null, outside = null, outing = null, outsideLocked = false
 // (the one Tycoon there is; 'tjusterby-idle', from when it was a game of its own, is left as it was and never read)
-const SAVE = 'tjusterby-story-idle' + (DEV ? '-dev' : '')
+const SAVE = TYCOON_SAVE + (DEV ? '-dev' : '')
 const JED_PAGE = new URLSearchParams(location.search).get('korsningar')
 // (the map check's page, src/mapcheck.js: the map as it is, none of the player's roads on it, on a clear summer's day)
 const CHECK_PAGE = DEV && new URLSearchParams(location.search).has('karta')
@@ -244,14 +246,6 @@ function desc(p) {
   const ang = p.fx?.ang || 0, mood = moodFx(ang, p.fx?.mood || 0, projSrc(p))
   const t = [councilOn(S) ? (mood ? `Fullmäktige ${signed(mood)}` : '') : (ang ? `Ilskan ${signed(ang)}` : ''), p.fx?.susp ? `Granskningen ${signed(p.fx.susp)}` : ''].filter(Boolean).join(', ')
   return t ? `${p.d}. ${t}` : p.d
-}
-function face(m, name) {
-  const how = moodClass(m)
-  const mouth = m >= 60 ? 'M-3.4 1.4Q0 5 3.4 1.4' : m >= 30 ? 'M-3 2.6H3' : 'M-3.4 4.2Q0 .6 3.4 4.2'
-  const brows = m < 30 ? '<path d="M-4.6-4.6L-1.4-3M4.6-4.6L1.4-3" stroke="#3a2a1a" stroke-width="1.2" stroke-linecap="round"/>' : ''
-  return `<span title="${name}: ${how}"><svg viewBox="-7 -7 14 14" aria-hidden="true"><circle r="6.3" fill="${m >= 60 ? '#f2c38f' : m >= 30 ? '#e3c29f' : '#f08a6c'}" stroke="#3a2a1a" stroke-width=".8"/>`
-    + `<circle cx="-2.2" cy="-1.4" r=".9" fill="#3a2a1a"/><circle cx="2.2" cy="-1.4" r=".9" fill="#3a2a1a"/>${brows}`
-    + `<path d="${mouth}" fill="none" stroke="#3a2a1a" stroke-width="1.1" stroke-linecap="round"/></svg></span>`
 }
 let facesSig = ''
 function faces() {
@@ -660,7 +654,7 @@ $('#fstop').addEventListener('click', () => { world?.stopFollow(); followChip(nu
 const outsideEscape = () => outside?.tellParent({ pause: true, you: outing?.you() })
 addEventListener('keydown', e => {
   if (e.key !== 'Escape' || world?.mouseEscaping || (OUT && e.repeat)) return
-  if (paperAt != null) closePaper()
+  if (paperOpen) closePaper()
   else if (OUT && !followKind && !roadEd && !$('dialog[open]')) outsideEscape()
   else if (world?.walking) world.leaveWalk()
   else if (followKind || OUT) { world?.stopFollow(); followChip(null) }
@@ -1042,7 +1036,7 @@ function restart() {
   S = newGame(); armedFork = null; airState = null; sig = ''; wasCouncil = false; boycott = false; digging = false; dumpWas = 'work'; laxWas = false; warned = false; jailing = false
   goldenIn = 75; riotWas = false; gupiWaiting = false; lovisaSeen = false
   $('#travelError').hidden = true
-  $('#ov').hidden = true; paperAt = null; paperDot()
+  $('#ov').hidden = true; paperOpen = false
   news('Du har köpt en höpress i Tjusterby. Klicka på höbalen för att sälja hö.')
   afterChange()
   world?.home()
@@ -1090,15 +1084,12 @@ function openRoads() {
   if (!world || roadEd) return
   roadEd = world.openRoads({ status: roadStatus, change: roadUi, act: a => roadAct(a) })
   rbox.hidden = false
-  $('#vroads').classList.add('on'); $('#vroads').setAttribute('aria-expanded', 'true')
   roadUi(roadEd.state())
 }
 function closeRoads() {
   world?.closeRoads(); roadEd = null
   rbox.hidden = true
-  $('#vroads').classList.remove('on'); $('#vroads').setAttribute('aria-expanded', 'false')
 }
-$('#vroads').addEventListener('click', () => roadEd ? closeRoads() : openRoads())
 rbox.addEventListener('click', e => {
   const b = e.target.closest('button')
   if (!b || !roadEd) return
@@ -1405,58 +1396,28 @@ $('#ov').addEventListener('click', e => {
   if (e.target.id === 'secret') showSecret()
   if (e.target.id === 'stay') $('#ov').hidden = true
   if (e.target.id === 'pclose') closePaper()
-  if (e.target.id === 'pprev') showPaper(paperAt - 1)
-  if (e.target.id === 'pnext') showPaper(paperAt + 1)
 })
 
 // ---------- Borgåbladet ----------
-let paperAt = null // the edition on screen, as an index into S.paper.list
+let paperOpen = false // an edition is over the map
 function newEdition(extra) {
   if (S.won || S.jailed) return
   const ed = publish(S, S.paper, extra)
   sfx('paper')
   news(`Borgåbladet${extra ? ', extranummer' : ` nr ${ed.no}`}: ”${ed.head}”`)
-  paperDot(); save()
+  save()
+  return ed
 }
 // an extra edition, unless a regular one has carried the story already
 function extraEdition(pending) { if (pending(S.paper.since)) newEdition(true) }
-// the paper's button in the panel, once there is an edition to read (no dot for a new one: #106)
-function paperDot() {
-  $('#vpaper').hidden = !S.paper.list.length
-}
-const MOODNUM = { nöjd: 80, avvaktande: 45, sur: 10 }
-// a Hammarsbo, from under the water: blue, round-mouthed, with bubbles
-const UNDER_FACE = `<span title="Hammarsbo"><svg viewBox="-7 -11 14 18" aria-hidden="true"><circle r="6.3" fill="#8fc3d6" stroke="#1d5268" stroke-width=".8"/><circle cx="-2.2" cy="-1.4" r=".9" fill="#1d5268"/><circle cx="2.2" cy="-1.4" r=".9" fill="#1d5268"/><circle cx="0" cy="2.6" r="1.3" fill="none" stroke="#1d5268" stroke-width="1"/><circle cx="2.6" cy="-8" r="1" fill="none" stroke="#2c86a0" stroke-width=".6"/><circle cx="4.4" cy="-10" r=".7" fill="none" stroke="#2c86a0" stroke-width=".5"/><circle cx="1.4" cy="-10.3" r=".5" fill="none" stroke="#2c86a0" stroke-width=".5"/></svg></span>`
-const stop = t => /[.!?]$/.test(t) ? t : `${t}.`
-function paperHTML(ed, i, n) {
-  const q = ed.quote
-  return `<div class="paper bladet" role="dialog" aria-modal="true" aria-labelledby="ph">
-    <div class="mast">Borgåbladet</div>
-    ${ed.extra ? '<div class="kick">Extranummer</div>' : ''}
-    <h2 id="ph">${ed.head}</h2>
-    <p class="lead">${ed.text}</p>
-    <div class="cols">
-      <section><h3>Nyheter</h3>${ed.items.length ? `<ul>${ed.items.map(x => `<li><b>${stop(x.h)}</b> ${x.t}</li>`).join('')}</ul>` : '<p class="none">Inga fler nyheter.</p>'}<p class="poll">${ed.poll}</p></section>
-      <section><h3>Insändare</h3>${ed.letters.map(l => `<blockquote><p>${l.t}</p><cite>${l.s}</cite>${l.reply ? `<em>${l.reply}</em>` : ''}</blockquote>`).join('')}</section>
-    </div>
-    <figure class="pq${q.under ? ' under' : ''}">${q.under ? UNDER_FACE : face(MOODNUM[q.mood], q.who)}<blockquote>”${q.text}”</blockquote><figcaption>${q.who}, ${q.role || 'fullmäktige'}</figcaption></figure>
-    <aside class="pad"><b>${stop(ed.ad.h)}</b> ${ed.ad.t}</aside>
-    <p class="wx">Väder: ${ed.weather}</p>
-    <div class="pnav"><button class="btn ghost" id="pprev" type="button"${i ? '' : ' disabled'}>‹ Äldre</button><button class="btn" id="pclose" type="button">Stäng</button><button class="btn ghost" id="pnext" type="button"${i < n - 1 ? '' : ' disabled'}>Nyare ›</button></div>
-  </div>`
-}
-function showPaper(i = S.paper.list.length - 1) {
-  const list = S.paper.list
-  if (!list.length) return
-  paperAt = Math.max(0, Math.min(list.length - 1, i))
-  const ed = list[paperAt]
-  $('#ov').innerHTML = paperHTML(ed, paperAt, list.length)
+// the edition that is news in itself, over the map (the others are read on the computer at home)
+function showPaper(ed) {
+  paperOpen = true
+  $('#ov').innerHTML = `<div class="paper bladet" role="dialog" aria-modal="true" aria-labelledby="ph">${paperPage(ed, '<button class="btn" id="pclose" type="button">Stäng</button>')}</div>`
   $('#ov').hidden = false
-  S.paper.read = Math.max(S.paper.read, ed.no); paperDot()
   $('#pclose').focus({ preventScroll: true })
 }
-function closePaper() { paperAt = null; $('#ov').hidden = true }
-$('#vpaper').addEventListener('click', () => showPaper())
+function closePaper() { paperOpen = false; $('#ov').hidden = true }
 
 // ---------- loops ----------
 let last = performance.now(), warned = S.ang >= BLOCKADE && !councilOn(S), goldenIn = 75, wasCouncil = councilOn(S), boycott = blocked(S)
@@ -1555,8 +1516,8 @@ setInterval(() => {
     // once the water has risen, an extra edition fills the screen over the drowned village
     later(() => {
       if (!S.paper.since.flags.includes('flood') || S.won || S.jailed) return
-      newEdition(true)
-      if ($('#ov').hidden) showPaper()
+      const ed = newEdition(true)
+      if ($('#ov').hidden) showPaper(ed)
     }, reduce || !world ? 800 : 16000)
   }
   if (councilOn(S) && !wasCouncil) { wasCouncil = true; note(S.paper, 'flags', 'election'); news(ELECTION); afterChange(); later(() => extraEdition(s => s.flags.includes('election')), 6000) }
@@ -1625,7 +1586,7 @@ if (OUT) {
 
 // ---------- start ----------
 if (DEV) { devFill(S); document.title += ' · DEV' }
-update(); paperDot()
+update()
 if (!S.news?.length) news('Du har köpt en höpress i Tjusterby. Klicka på höbalen för att sälja hö.')
 if (S.won) showWin()
 if (S.albert) showAlbert()

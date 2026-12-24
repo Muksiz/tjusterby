@@ -33,7 +33,7 @@ An overview of how Tjusterby Tycoon currently plays. The game is in active devel
 - **The tractors' fields.** Each of the (at most eight) tractors on the main map has a field of its own near Tjusterby, tilled and sown: wheat, rape, potatoes, barley or hay. It cuts the crop row by row with the header on its front, leaving stubble; behind it green shoots come up, grow and ripen before it is back on its next round (half a minute to a minute and a half, by the size of the field). Until the tractor is bought its field stands ripe. In winter the fields lie under snow and the headers are off. Only for looks. The hay bales to click lie on other fields nearby.
 - **Chimney smoke.** In winter some houses (about four in ten of those with a chimney) have a fire lit and smoke. It is only for looks.
 - **Short playthroughs.** Target length is undecided; `bun run sim 4 ostbanan` and `bun run sim 4 googol` measure how long each route takes at 4 clicks/s.
-- **Trade-offs and low-nag UI.** Growth tends to create friction elsewhere (anger, council mood, suspicion), and Borgåbladet waits on its button at the bottom of the panel rather than popping up over the map.
+- **Trade-offs and low-nag UI.** Growth tends to create friction elsewhere (anger, council mood, suspicion), and Borgåbladet waits on the computer at home rather than popping up over the map (only the flood's extra edition does).
 
 ## Core loop
 
@@ -59,7 +59,7 @@ Split into two phases by the municipal election (`electionDue`):
 ## Suspicion and Borgåbladet
 
 - **Suspicion (`S.susp`, 0–100).** Envelopes, dinners and shady projects draw reporter Nina Nyfiken's attention. Borgåbladet starts hinting at `SUSP_DIG` and sharpens at `SUSP_CLOSE`. A full-page ad (`advertise`) can be bought once: it reduces suspicion and halves its gains for five minutes (`SUSP_AD_TIME`). Reaching 100 triggers an exposé (anger or mood hit); a second exposé (`EXPOSE_JAIL`) ends the game in Kervo prison, at the earliest three minutes after the first (`EXPOSE_GAP`).
-- **Borgåbladet (`src/paper.js`).** Publishes regular editions on a timer and extra editions for major events (the fork, election, exposés, disasters). Each issue pulls from what happened since the last one (`note(P, kind, id)`): a lead headline, short news, two villager letters, a councillor quote, a poll, an ad and the weather.
+- **Borgåbladet (`src/paper.js`).** Publishes regular editions on a timer and extra editions for major events (the fork, election, exposés, disasters). Each issue pulls from what happened since the last one (`note(P, kind, id)`): a lead headline, short news, two villager letters, a councillor quote, a poll, an ad and the weather. The last eight are read on the computer at home, under *Borgåbladet*.
 
 ## Fleets, events and side quests
 
