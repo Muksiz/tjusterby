@@ -14,6 +14,8 @@ export const HOME_LAYOUT = {
   house: { x0: -4.8, x1: 4.8, z0: -5.8, z1: 5.8, floorY: 0.22, kneeY: 1.45, ridgeY: 7.25 },
   frontDeck: { x0: -4.8, x1: 4.8, z0: 5.8, z1: 7.6, y: 0.22 },
   backDeck: { x0: -4.8, x1: 4.8, z0: -8.2, z1: -5.8, y: 0.22 },
+  // (the back deck's railing: its two runs along x on either side of the steps, h over the deck)
+  railing: { z: -8.12, h: .92, runs: [[-4.75, -1.75], [1.75, 4.75]] },
   fence: { x0: -13.0, x1: 13.0, z0: -23.0, z1: 9.6, gateX0: -2.6, gateX1: -0.4, driveX0: 5.4 },
   // (window: the one in its left slope, t from the eave, 0, to the ridge, 1)
   garage: { x0: 6.4, x1: 12.0, z0: -1.2, z1: 6.0, h: 3.1, rise: 1.3, window: { t0: .3, t1: .76, z0: 1.55, z1: 4.45 } },
@@ -34,6 +36,8 @@ export const HOME_LAYOUT = {
     { x: -9.8, z: -7.8, r: 0.35, s: 1.05 },
     { x: 10.2, z: -7.6, r: 0.35, s: 0.95 },
   ],
+  // The nesting box on the first of them: the middle of its back against the trunk, and the way it looks (from +z towards +x)
+  birdhouse: { x: -9.6, y: 1.22, z: -7.68, face: .95 },
   // The slate stones across the lawn and out through the gate, and the berry bushes along the fence: [x, z]
   stones: [
     [0, -9.2], [-.8, -10.1], [-1.9, -10.8], [-3.4, -11.4], [-4.8, -12.2], [-5.8, -13.0],
@@ -63,10 +67,12 @@ export const HOME_LAYOUT = {
   // (the desk against the bath's wall, its top over the floor, and the computer's screen facing +x)
   desk: { x: -1.02, z: -4.3, w: 1.5, d: .62, top: .74, screen: { x: -1.1, y: 1.3, w: .608, h: .38 } },
   // (the swimming bag by the front door, once the story has put it there)
-  bag: { x: .3, z: 5 },
+  bag: { x: .6, z: 5.1 },
   // (the wardrobe in the garage, against its right wall between the workbench and the winter tyres, its doors towards
   // the car's place; y: the slab it stands on)
   wardrobe: { x: 11.44, z: .84, w: 1.12, d: .56, h: 1.9, y: .07 },
+  // (the bicycle leaning on the garage's right wall: where its wheels stand, and how long it is)
+  bicycle: { x: 11.36, z: 3.4, d: 1.8 },
   // (the lawn mower along the garage's left wall, between the shelves and the opening)
   mower: { x: 7.02, z: 4.98, w: .62, d: 1.5 },
   // (the Supra on the gravel before the garage, its nose towards the road; w: across, d: along)

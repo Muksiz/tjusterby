@@ -1,8 +1,8 @@
 // The player's garden (issues #416, #420, #425): the fence and the gate, the greenhouse, the raised beds, the apple trees,
-// the porch swing, the lawn's grass and the dog, and with them the garage (garage.js). Built from the home's
+// the porch swing, the lawn's grass, the insects (insects.js) and the dog, and with them the garage (garage.js). Built from the home's
 // modelling kit (pieces.js); what follows the seasons is kept in meshes of its own.
 import * as THREE from 'three/webgpu'
-import { atan, attribute, cameraPosition, cameraViewMatrix, exp, float, Fn, mix, normalViewGeometry, positionLocal, positionWorld, renderGroup, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4, vertexStage } from 'three/tsl'
+import { attribute, cameraPosition, cameraViewMatrix, float, Fn, mix, normalViewGeometry, positionLocal, positionWorld, renderGroup, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4, vertexStage } from 'three/tsl'
 import { contactShadows, buildShowers, outdoorFinish } from './finish.js'
 import { buildGarage } from './garage.js'
 import { blossomAt, cut, fern, herb, set } from './greenery.js'
@@ -10,6 +10,9 @@ import { bevel, cloth, drum, Foliage, join, leaf, orb, piece, pillow, pipe, pot,
 import { createSurfaces } from './surfaces.js'
 import { createHomeDog } from './dog.js'
 import { buildSpa, buildSpaWater } from './spa.js'
+import { birdhouse } from './birdhouse.js'
+import { buildInsects } from './insects.js'
+import { barrelWater } from './water.js'
 import { vimpel } from '../buildings/vimpel.js'
 import { BARREL, HOME_LAYOUT } from '../../world/home/homeplan.js'
 import { box, cone, cyl, gable } from '../../world/kit.js'
@@ -180,7 +183,7 @@ function buildGreenhouse(add, glass, crops, leaves, fruit, r) {
   for (let i = 0; i <= n; i++) for (const s of [-1, 1]) add(bevel(i % n ? .028 : .06, .045, l), C, { x: g.x0 + .06 + i * (w - .12) / n, y: base + H + rise / 2 + .03, z: cz + s * d / 4, rx: s * a }, 'plain', paint)
   for (const x of [g.x0 + .06, g.x1 - .06]) for (const z of [-1, 0, 1]) add(bevel(.03, z ? rise * .52 : rise, .03), C, { x, y: base + H, z: cz + z * d / 4 }, 'plain', paint)
   for (const z of [g.z0 + .06, g.z1 - .06]) pane(slab(w - .12, H, .008), { x: cx, y: base, z }); pane(slab(.008, H, d - .12), { x: g.x0 + .06, y: base, z: cz }); pane(slab(.008, H, g.doorZ0 - g.z0 - .08), { x: g.x1 - .06, y: base, z: (g.z0 + g.doorZ0) / 2 }); pane(slab(.008, H, g.z1 - g.doorZ1 - .08), { x: g.x1 - .06, y: base, z: (g.doorZ1 + g.z1) / 2 })
-  pane(gable(w - .08, d - .08, rise, .01), { x: cx, y: base + H, z: cz })
+  pane(gable(w - .08, d - .08, rise, .01, false), { x: cx, y: base + H, z: cz })
   // the benches: tomatoes in boxes, up their canes
   for (const side of [-1, 1]) {
     const z = side < 0 ? g.z0 + .56 : g.z1 - .56, W = w - .72, bx = cx - .12
@@ -204,7 +207,8 @@ function buildGreenhouse(add, glass, crops, leaves, fruit, r) {
 }
 
 // ---------- the beds, the trees, the hedges ----------
-function buildPlanting(add, crops, leaves, blooms, fruit, blossom, litter, r) {
+// nectar: the middle of each flower the bees go to is put in it, [x, y, z] (insects.js)
+function buildPlanting(add, crops, leaves, blooms, fruit, blossom, litter, r, nectar) {
   const { beds, trees, fence } = HOME_LAYOUT
   for (const [b, { x, z, w, d }] of beds.entries()) {
     for (let k = 0; k < 2; k++) { const y = k * .185; for (const s of [-1, 1]) { add(bevel(w, .18, .045, .008), k ? WOOD_WARM : 0x9b7048, { x, y, z: z + s * (d / 2 - .022) }, 'rough'); add(bevel(.045, .18, d - .09, .008), k ? 0x9b7048 : WOOD_WARM, { x: x + s * (w / 2 - .022), y, z }, 'rough') } }
@@ -224,7 +228,7 @@ function buildPlanting(add, crops, leaves, blooms, fruit, blossom, litter, r) {
         if (!k) crops.push(piece(drum(.014, .017, .022, 10), 0xe57a2c, { x: px, y: y - .005, z: pz }, 'plain'))
       }
     }
-    if (b) for (const s of [-1, 1]) for (let i = 0; i < 9; i++) blossomAt(blooms, x + s * (w / 2 - .13), .42 + r.range(0, .07), z - .4 + i * .1, .03, i % 2 ? 0xf29a2e : GOLD, r, 10)
+    if (b) for (const s of [-1, 1]) for (let i = 0; i < 9; i++) { const p = [x + s * (w / 2 - .13), .42 + r.range(0, .07), z - .4 + i * .1]; nectar.push(p); blossomAt(blooms, ...p, .03, i % 2 ? 0xf29a2e : GOLD, r, 10) }
   }
   // Berry bushes: a dark heart, and leaves lying outward all round it
   for (const [i, [x, z]] of BUSHES.entries()) {
@@ -239,6 +243,7 @@ function buildPlanting(add, crops, leaves, blooms, fruit, blossom, litter, r) {
   // Apple trees: a leaning trunk that forks and forks again, leaves in clumps on the outer twigs
   for (const [n, { x, z, s }] of trees.entries()) {
     const crown = [], twig = []
+    if (!n) birdhouse(add, HOME_LAYOUT.birdhouse, .165 * s)
     add(pipe([[x + .05, -.05, z], [x - .03, .6 * s, z + .04], [x + .06, 1.2 * s, z], [x, 1.75 * s, z - .03]], .165 * s, 18, 14), 0x7d6450, {}, 'bark'); for (let i = 0; i < 6; i++) { const a = i * 1.05 + n; add(pipe([[x + Math.cos(a) * .1, .32, z + Math.sin(a) * .1], [x + Math.cos(a) * .21, .08, z + Math.sin(a) * .21], [x + Math.cos(a) * .42, -.04, z + Math.sin(a) * .42]], .062, 8, 7), 0x7d6450, {}, 'bark') }
     const grow = (p, a, up, len, q, level) => {
       const e = [p[0] + Math.cos(a) * Math.cos(up) * len, p[1] + Math.sin(up) * len, p[2] + Math.sin(a) * Math.cos(up) * len], m = p.map((v, i) => (v + e[i]) / 2 + (i === 1 ? .06 : r.range(-.07, .07)))
@@ -266,10 +271,9 @@ function buildPlanting(add, crops, leaves, blooms, fruit, blossom, litter, r) {
 }
 
 // ---------- on the decks ----------
-function buildPatio(add, glow, crops, leaves, blooms, plantLeaves, plantParts, r) {
+function buildPatio(add, glow, crops, leaves, blooms, plantLeaves, plantParts, r, nectar) {
   const y = HOME_LAYOUT.backDeck.y, tx = -3.1, tz = -7.05
   add(soft(.86, .03, .86, .012), WOOD_LIGHT, { x: tx, y: y + .68, z: tz }, 'rough'); for (const a of [-1, 1]) for (const b of [-1, 1]) add(rod([tx + a * .36, y, tz + b * .36], [tx + a * .3, y + .68, tz + b * .3], .02, 10, .026), WOOD_DARK, {}, 'rough'); for (const s of [-1, 1]) add(bevel(.62, .06, .02), WOOD_WARM, { x: tx, y: y + .62, z: tz + s * .3 }, 'rough')
-  for (const [dx, dz, c] of [[-.16, .1, CREAM], [.18, -.12, TERRA]]) { add(turned([[0, 0], [.033, 0], [.039, .012], [.041, .09], [.0375, .09], [.035, .01], [0, .01]], 20), c, { x: tx + dx, y: y + .71, z: tz + dz }, 'plain', { rough: .25 }); add(drum(.037, .037, .002, 16), 0x3a2217, { x: tx + dx, y: y + .785, z: tz + dz }, 'plain', { rough: .1 }); add(new THREE.TorusGeometry(.026, .0055, 7, 14, Math.PI).rotateZ(-HALF), c, { x: tx + dx + .038, y: y + .757, z: tz + dz }, 'plain', { rough: .25 }) }
   herb(plantParts, plantLeaves, tx + .02, y + .71, tz + .24, .95, 77, 0x6f9f58)
   add(soft(.24, .012, .3, .003), 0x35566d, { x: tx - .2, y: y + .71, z: tz - .2, ry: .3 }, 'weave')
   // two slatted garden chairs, a cushion each
@@ -304,7 +308,7 @@ function buildPatio(add, glow, crops, leaves, blooms, plantLeaves, plantParts, r
     add(pot(.23, .38), POT, { x, y, z }, 'stone'); add(drum(.2, .2, .01, 18), SOIL, { x, y: y + .325, z }, 'soil')
     if (i % 3 === 2) { fern(plantParts, plantLeaves, x, y + .2, z, 1.5, 50 + i, true); continue }
     for (let k = 0; k < 190; k++) { const a = r.range(0, TAU), q = Math.sqrt(r()), up = Math.sqrt(1 - q * q); leaves.add(x + Math.cos(a) * q * .27, y + .36 + up * .22 * r.range(.6, 1), z + Math.sin(a) * q * .27, Math.cos(a) * .8, r.range(-.5, .2), Math.sin(a) * .8, .085, .08, k % 3 ? LEAF_A : LEAF_B, .6 + up * .5, Math.cos(a) * q * .6, .4 + up * .6, Math.sin(a) * q * .6) }
-    for (let k = 0; k < 13; k++) { const a = k * 2.4, q = .06 * Math.sqrt(k), h = y + .64 + r.range(-.02, .09) - q * .4, px = x + Math.cos(a) * q, pz = z + Math.sin(a) * q; crops.push(piece(rod([px, y + .42, pz], [px, h, pz], .003, 4), LEAF_B, {}, 'leaf')); for (let m = 0; m < 6; m++) { const b = m * 1.05; blossomAt(blooms, px + Math.cos(b) * .026, h + (m % 2) * .012, pz + Math.sin(b) * .026, .024, i % 2 ? 0xf4e9ea : 0xdf4f63, r, 5) } }
+    for (let k = 0; k < 13; k++) { const a = k * 2.4, q = .06 * Math.sqrt(k), h = y + .64 + r.range(-.02, .09) - q * .4, px = x + Math.cos(a) * q, pz = z + Math.sin(a) * q; nectar.push([px, h + .012, pz]); crops.push(piece(rod([px, y + .42, pz], [px, h, pz], .003, 4), LEAF_B, {}, 'leaf')); for (let m = 0; m < 6; m++) { const b = m * 1.05; blossomAt(blooms, px + Math.cos(b) * .026, h + (m % 2) * .012, pz + Math.sin(b) * .026, .024, i % 2 ? 0xf4e9ea : 0xdf4f63, r, 5) } }
   }
   // lanterns on the front steps, a broom by the door
   for (const x of [-3.05, .22]) { const z = 7.36; add(bevel(.15, .02, .15), IRON, { x, y, z }, 'sheet'); for (const a of [-1, 1]) for (const b of [-1, 1]) add(bevel(.01, .2, .01), IRON, { x: x + a * .062, y: y + .02, z: z + b * .062 }, 'sheet'); add(new THREE.ConeGeometry(.105, .07, 4).rotateY(Math.PI / 4).translate(0, .035, 0), IRON, { x, y: y + .22, z }, 'sheet'); add(ring(.03, .004, 16, 5).rotateX(HALF), IRON, { x, y: y + .31, z }, 'sheet'); glow.push(piece(drum(.026, .026, .1, 14), 0xffe7bd, { x, y: y + .02, z })) }
@@ -348,40 +352,11 @@ function buildSwing(S) {
   return { root, pivot }
 }
 
-// The water in the rain barrel: dark and clear, the staves going down into it, the sky lying on it where one looks along it.
-// A breath of wind moves it, and rain rings it (time, flow: buildRunoff's)
-function buildBarrelWater(S, time, flow, level) {
-  const { x, z, r: R } = BARREL, wide = R * .93 - .03
-  const p = positionWorld.xz.sub(vec2(x, z)), away = p.length(), q = p.div(away.max(.001))
-  // how the surface leans: three slow swells across it, and the rings going out from where the stream falls
-  const wave = (a, b, k, speed, tall) => vec2(a, b).mul(sin(p.x.mul(a).add(p.y.mul(b)).mul(k).add(time.mul(speed))).mul(tall))
-  const rings = sin(away.mul(95).sub(time.mul(15))).mul(smoothstep(wide, .03, away)).mul(flow).mul(.22)
-  const lean = wave(.8, .6, 21, 1.1, .022).add(wave(-.45, .89, 34, -1.5, .016)).add(wave(.97, -.24, 55, 2.1, .009)).add(q.mul(rings)).toVar()
-  const n = vec3(lean.x.negate(), 1, lean.y.negate()).normalize(), eye = cameraPosition.sub(positionWorld).normalize()
-  const facing = eye.dot(n).clamp(0, 1), mirrored = eye.negate().reflect(n)
-  // what is seen down in it: the line of sight bent, and where it meets the staves they show, greener and darker the deeper
-  const into = eye.negate().refract(n, float(1 / 1.33)), side = into.xz.div(into.xz.length().max(.02)), slope = into.y.abs().div(into.xz.length().max(.02))
-  const along = p.dot(side), reach = along.negate().add(along.mul(along).add(wide * wide).sub(p.dot(p)).max(0).sqrt()), deep = reach.mul(slope), hit = p.add(side.mul(reach))
-  const staves = smoothstep(.06, .2, sin(atan(hit.y, hit.x).mul(22)).abs()).mul(.45).add(.55)
-  const below = mix(vec3(.006, .012, .01), mix(vec3(.05, .055, .03), vec3(.2, .135, .075), exp(deep.mul(-5))).mul(staves), exp(deep.mul(-7.5)))
-  // the sky, with the dark of the trees and the eaves round its edge
-  const { skyAbove } = S.uniforms, sky = mix(vec3(.05, .075, .05), mix(vec3(.62, .75, .92), vec3(.3, .5, .85), mirrored.y), smoothstep(.2, .42, mirrored.y.add(sin(mirrored.x.mul(9)).mul(.05)))).mul(skyAbove)
-  const fresnel = facing.oneMinus().pow(4).mul(.85).add(.055)
-  const mat = S.light(S.plain({ roughness: .06 }), true)
-  mat.colorNode = vec4(below.mul(fresnel.oneMinus()), 1)
-  mat.normalNode = n.transformDirection(cameraViewMatrix)
-  mat.emissiveNode = sky.mul(fresnel).mul(.8)
-  const water = new THREE.Mesh(new THREE.CircleGeometry(wide, 40).rotateX(-HALF).translate(x, level, z), mat)
-  water.name = 'barrel-water'
-  water.receiveShadow = true
-  return water
-}
-
 // Rain off the roof: the stream from the gutter's spout down into the barrel, and the rings and splashes it makes there
 function buildRunoff(S, reduce) {
   const { x, z, top } = BARREL, group = new THREE.Group(), from = .72, level = top - .07
   const time = uniform(0).setGroup(renderGroup), flow = uniform(0).setGroup(renderGroup), dim = uniform(1).setGroup(renderGroup)
-  const water = buildBarrelWater(S, time, flow, level)
+  const water = barrelWater(S, { x, z, wide: BARREL.r * .93 - .03, level }, time, flow)
   // (falling in an arc off the end of the spout, thinner as it falls, bright streaks running down it)
   const at = t => [x + .005 * Math.sin(t * 9), from - (from - level) * t * t, z + .13 - .14 * t]
   const fall = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }), run = uv()
@@ -408,7 +383,7 @@ function buildRunoff(S, reduce) {
 function buildVimpelFlagpole(S, x, z, h = 9.5) {
   const root = new THREE.Group()
   root.position.set(x, 0, z)
-  // The pennant hangs with its broad side towards the house
+  // The pennant hangs with its broad side towards the house, clear of the pole and its halyard
   root.rotation.y = -.6
 
   const poleParts = [
@@ -428,55 +403,12 @@ function buildVimpelFlagpole(S, x, z, h = 9.5) {
   return { root, wave: ribbon.wave, dispose: ribbon.dispose }
 }
 
-// Delicate fluttering garden butterflies by day, softly glowing fireflies at dusk/night!
-function buildGardenButterflies() {
-  const group = new THREE.Group()
-  const wingGeo = new THREE.CircleGeometry(.05, 7).scale(1, .74, 1)
-  const items = []
-  const spots = [[-2.0, -12.4, 0xffe066], [1.8, -14.1, 0xf8f4e8], [-5.2, -10.5, 0xffc66e], [4.5, -10.2, 0xffe478], [-0.4, -14.5, 0xf4eee0]]
-  for (let i = 0; i < spots.length; i++) {
-    const [cx, cz, col] = spots[i]
-    const b = new THREE.Group()
-    const mat = new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide })
-    const left = new THREE.Mesh(wingGeo, mat)
-    const right = new THREE.Mesh(wingGeo, mat)
-    left.position.x = -0.055; right.position.x = 0.055
-    b.add(left, right)
-    group.add(b)
-    items.push({ b, left, right, mat, cx, cz, phase: i * 1.37, baseCol: col })
-  }
-  return {
-    group,
-    update(clock, night, winter) {
-      const show = winter < 0.45
-      group.visible = show
-      if (!show) return
-      for (const it of items) {
-        const t = clock * 0.75 + it.phase
-        const x = it.cx + Math.sin(t * 1.1) * 1.8 + Math.cos(t * 0.45) * 0.7
-        const z = it.cz + Math.cos(t * 0.95) * 1.5
-        const y = 0.95 + Math.sin(t * 2.4) * 0.32 + (night > 0.4 ? 0.35 : 0)
-        it.b.position.set(x, y, z)
-        it.b.rotation.y = Math.atan2(Math.cos(t * 1.1) * 1.8, -Math.sin(t * 0.95) * 1.5)
-        const flap = Math.sin(clock * (night > 0.4 ? 6 : 18) + it.phase) * 0.85
-        it.left.rotation.y = flap
-        it.right.rotation.y = -flap
-        it.mat.color.setHex(night > 0.45 ? 0xdcff78 : it.baseCol)
-      }
-    },
-    dispose() {
-      wingGeo.dispose()
-      for (const it of items) it.mat.dispose()
-    },
-  }
-}
-
 // Build the garden, the garage and the dog. low: fewer tufts of grass
 export function buildHomeBackyard(S = createSurfaces({ size: 16 }), winterK = 0, reduce = false, low = false) {
   startPieces(9000)
   const { beds, trees, backDeck, garage, mower } = HOME_LAYOUT, r = rng(912508)
   const parts = [], glass = [], glow = [], crops = [], fruit = [], potted = []
-  const leaves = new Foliage(), blooms = new Foliage(), blossom = new Foliage(), litter = new Foliage()
+  const nectar = [], leaves = new Foliage(), blooms = new Foliage(), blossom = new Foliage(), litter = new Foliage()
   const add = (geo, color, xf, surf, opts) => { parts.push(piece(geo, color, xf, surf, opts)) }
   const lawn = buildLawn(S, low, reduce)
 
@@ -490,8 +422,8 @@ export function buildHomeBackyard(S = createSurfaces({ size: 16 }), winterK = 0,
   buildFence(add, leaves, r)
   buildGarage(add, glass, leaves, blooms, r)
   buildGreenhouse(add, glass, crops, leaves, fruit, r)
-  buildPlanting(add, crops, leaves, blooms, fruit, blossom, litter, r)
-  buildPatio(add, glow, crops, leaves, blooms, potted, parts, r)
+  buildPlanting(add, crops, leaves, blooms, fruit, blossom, litter, r, nectar)
+  buildPatio(add, glow, crops, leaves, blooms, potted, parts, r, nectar)
   buildSpa(add, glow, leaves)
 
   const group = new THREE.Group()
@@ -528,8 +460,8 @@ export function buildHomeBackyard(S = createSurfaces({ size: 16 }), winterK = 0,
   const fallen = put(litter.geometry(), leafMat(false, true), 'yard-litter', few), ripe = put(join(fruit), mainMat, 'yard-fruit', { cell: 5, cast: false, far: 10 })
 
   const small = [vegetables, flowers, spring, fallen, ripe]
-  const swing = buildSwing(S), dog = createHomeDog(S, low), spa = buildSpaWater(S, reduce), runoff = buildRunoff(S, reduce), flagpole = buildVimpelFlagpole(S, HOME_LAYOUT.flagpole.x, HOME_LAYOUT.flagpole.z, HOME_LAYOUT.flagpole.h), butterflies = buildGardenButterflies()
-  group.add(swing.root, dog.root, flagpole.root, butterflies.group, spa.group, runoff.group)
+  const swing = buildSwing(S), dog = createHomeDog(S, low), spa = buildSpaWater(S, reduce), runoff = buildRunoff(S, reduce), flagpole = buildVimpelFlagpole(S, HOME_LAYOUT.flagpole.x, HOME_LAYOUT.flagpole.z, HOME_LAYOUT.flagpole.h), insects = buildInsects(S, nectar)
+  group.add(swing.root, dog.root, flagpole.root, insects.group, spa.group, runoff.group)
   const finish = outdoorFinish(mainMat), showers = reduce ? null : buildShowers()
   if (showers) group.add(showers.mesh)
 
@@ -552,16 +484,16 @@ export function buildHomeBackyard(S = createSurfaces({ size: 16 }), winterK = 0,
     flowers.visible = green.visible && autumn < .7
     spring.visible = green.visible && buds >= .5
     fallen.visible = autumn > .4 && winter < .4
-    butterflies.group.visible = !reduce && rain + snow < .15 && winter < .45 && autumn < .5
+    insects.group.visible = !reduce && rain + snow < .15 && winter < .45 && autumn < .5
     if (eye) for (const g of small) if (g.visible) within(g, eye)
     glowMat.emissiveIntensity = .1 + lamps * 2.1
     if (!reduce) flagpole.wave(clock)
-    if (butterflies.group.visible) butterflies.update(clock, night, winter)
+    if (insects.group.visible) insects.update(clock, night)
   }
   lawn.snow.value = winterK
 
   return {
     group, swing, dog, flagpole, update,
-    dispose() { flagpole.dispose(); butterflies.dispose(); lawn.mask.dispose() },
+    dispose() { flagpole.dispose(); insects.dispose(); lawn.mask.dispose() },
   }
 }

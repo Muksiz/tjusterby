@@ -4,9 +4,10 @@
 // pictures on the walls follow the catalogue (world/home/homeart.js).
 import * as THREE from 'three/webgpu'
 import { Fn, mix, positionLocal, renderGroup, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
+import { dogCorner, dogWater } from './dogcorner.js'
 import { contactShadows } from './finish.js'
 import { fern, fig, herb, branches, monstera, pothos, snake } from './greenery.js'
-import { bevel, cloth, drum, Foliage, frame, join, orb, piece, pillow, pipe, ring, rod, slab, soft, spread, startPieces, turned, underRoof } from './pieces.js'
+import { bevel, cloth, drum, frame, join, orb, piece, pillow, pipe, ring, rod, slab, soft, spread, startPieces, turned, underRoof } from './pieces.js'
 import { createSurfaces } from './surfaces.js'
 import { moccamaster } from './moccamaster.js'
 import { furnishWetRooms } from './wetrooms.js'
@@ -59,7 +60,7 @@ function shelfOfBooks(o, x, y, za, zb, dir, seed, tall = .24) {
 
 // ---------- the bedroom ----------
 function bedroom(o) {
-  const { bed, nightstand, painting, dogBed, bowl } = HOME_LAYOUT, { add } = o, { x: bx, z: bz, w, d } = bed, r = rng(31)
+  const { bed, nightstand, painting } = HOME_LAYOUT, { add } = o, { x: bx, z: bz, w, d } = bed, r = rng(31)
   // a sheepskin by the bed: a ragged outline, higher in the middle
   add(cloth(14, 20, (u, v) => {
     const a = u * 2 - 1, b = v * 2 - 1, wide = .36 * (1 + .12 * Math.sin(b * 5) - .3 * b * b * b * b) + .02 * Math.sin(b * 31)
@@ -134,27 +135,7 @@ function bedroom(o) {
   add(pipe([[px, py + ph / 2 + .06, pz], [px, py + ph / 2 + .19, pz + .05], [px, py + ph / 2 + .2, pz + .16], [px, py + ph / 2 + .135, pz + .21]], .007, 14, 8), BRASS, {}, 'brushed')
   o.lit(slab(.58, .006, .014), 0xffe9b5, { x: px, y: py + ph / 2 + .111, z: pz + .208 })
 
-  // the dog's bed: round, a soft middle in a ring of long fluff, and its bowl of water on a mat
-  const { x: dx, z: dz, r: dr } = dogBed, fluff = new Foliage(), q = rng(57)
-  add(turned([[0, 0], [dr * .84, 0], [dr * .9, .03], [dr * .86, .07], [dr * .6, .085], [0, .075]], 40), 0xe0d1bb, { x: dx, y: F, z: dz }, 'wool', { relief: 1.6, scale: .6 })
-  add(new THREE.TorusGeometry(dr - .1, .082, 12, 44).rotateX(HALF), 0xe6d8c4, { x: dx, y: F + .085, z: dz }, 'wool', { relief: 2, scale: .6 })
-  for (let i = 0; i < 6400; i++) {
-    // (tufts standing out of the ring all round, and lying short over the middle)
-    const a = q.range(0, TAU), rim = i % 4, b = q.range(-.5, Math.PI + .25), ca = Math.cos(a), sa = Math.sin(a), out = Math.cos(b), up = Math.sin(b)
-    if (rim) {
-      const at = dr - .1 + out * .08, l = q.range(.035, .062), tx = q.range(-.45, .45), ty = q.range(-.4, .3)
-      const vx = ca * out - sa * tx, vz = sa * out + ca * tx, vy = up + ty, n = Math.hypot(vx, vy, vz) || 1
-      fluff.add(dx + ca * at, F + .085 + up * .078, dz + sa * at, vx / n, vy / n, vz / n, l, .013, [0xeee3d2, 0xe2d3bd, 0xf6eee2][i % 3], q.range(.78, 1.06), ca * out * .7, Math.max(.2, up), sa * out * .7)
-    } else {
-      const at = (dr - .16) * Math.sqrt(q()), c = q.range(0, TAU)
-      fluff.add(dx + ca * at, F + .078, dz + sa * at, Math.cos(c) * .8, .6, Math.sin(c) * .8, .03, .011, i % 8 ? 0xe9dcc8 : 0xdccbb2, q.range(.9, 1.1), 0, 1, 0)
-    }
-  }
-  o.leaves.push(fluff.geometry())
-  add(soft(.6, .012, .5, .006), 0xb39468, { x: bowl.x, y: F, z: bowl.z }, 'wicker')
-  add(turned([[0, 0], [.19, 0], [.2, .008], [.168, .088], [.158, .092], [.148, .084], [.135, .03], [0, .026]], 32), 0x2a6470, { x: bowl.x, y: F + .012, z: bowl.z }, 'plain', { rough: .22 })
-  add(ring(.163, .006, 32, 8), CREAM, { x: bowl.x, y: F + .101, z: bowl.z }, 'plain', { rough: .25 })
-  add(drum(.145, .145, .002, 28), 0x9cc6d2, { x: bowl.x, y: F + .08, z: bowl.z }, 'plain', { rough: .04, metal: .5 })
+  dogCorner(add)
 }
 
 // ---------- the lounge ----------
@@ -444,7 +425,8 @@ function hangings(o) {
 function plants(o) {
   const { parts, leaves } = o
   fig(parts, leaves, 3.62, F, 5.12, .98, 4)
-  monstera(parts, leaves, -.4, F, 5.12, 1, 2)
+  // (clear of the front door's leaf as it swings in)
+  monstera(parts, leaves, 0, F, 5.1, .92, 2)
   monstera(parts, leaves, 4.02, F, -1.12, .72, 5)
   monstera(parts, leaves, -1.72, F, -1.12, .9, 9)
   snake(parts, leaves, 4.34, F, 1.52, 1, 3)
@@ -578,8 +560,8 @@ export function buildHomeInterior(S = createSurfaces({ size: 16 })) {
     [4.06, ground, 3.25, .4, 1.3, .5], [3.9, ground, .35, .8, .8, .4], [-3.86, ground, 1.2, .34, 1.8, .5], [-.3, ground, .55, 1.1, .6, .22],
   ]))
 
-  const hammock = buildHammock(S)
-  group.add(hammock.root)
+  const hammock = buildHammock(S), drink = dogWater(S)
+  group.add(hammock.root, drink.mesh)
 
   // the fire in the stove, lit in winter only: flames behind the glass, embers under the logs; and the table's candle
   const flames = buildFlames([[3.74, F + .4, .35, .3, .3], [3.8, F + .4, .27, .2, .25], [3.86, F + .4, .43, .2, .22]])
@@ -609,8 +591,9 @@ export function buildHomeInterior(S = createSurfaces({ size: 16 })) {
     })
   }
 
-  // climate: homeclimate.js's; tod: the time of day (daytime.js), for the clock on the wall
-  function update(clock, dt, lampK, climate = null, tod = .34) {
+  // climate: homeclimate.js's; tod: the time of day (daytime.js), for the clock on the wall; lap: how the dog drinks (homeplan.js)
+  function update(clock, dt, lampK, climate = null, tod = .34, lap = 0) {
+    drink.update(clock, lap)
     const burning = (climate?.winter ?? 1) > .5
     flames.mesh.visible = embers.visible = burning
     flames.time.value = candle.time.value = clock
