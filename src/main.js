@@ -29,6 +29,7 @@ import { freightShown } from './caps.js'
 import { ICONS } from './icons.js'
 import { SECRET_FILM, addEnding, allEndings, readEndings } from './endings.js'
 import { freshPaper, note, publish, moodClass } from './paper.js'
+import { tycoonOpen } from './story/regions.js'
 import { storyTimers } from './story/timers.js'
 import { sfx, ambient, pauseAudio, setVolume, bedLevels, engineAudio } from './sound.js'
 import { createEngineSound } from './enginesound.js'
@@ -44,6 +45,10 @@ const DEV = new URLSearchParams(location.search).has('dev')
 // The map is a part of the game's page (story.html): it runs there in a frame (?story=ute, src/story/outing.js) while the
 // player is out. By itself (OUT false) only for tools: ?dev, ?bench and ?nobudget (index.html's head)
 const OUT = new URLSearchParams(location.search).get('story') === 'ute'
+// the levels finished in the story, given by its page (story/outing.js). Until the first one is, there is nothing to build: the
+// panel starts out hidden and says so
+const COMPLETED = OUT ? window.frameElement?.dataset.completed : undefined
+const LOCKED = OUT && !tycoonOpen((COMPLETED ?? '').split(','))
 let shade = null, outside = null, outing = null, outsideLocked = false
 // (the one Tycoon there is; 'tjusterby-idle', from when it was a game of its own, is left as it was and never read)
 const SAVE = 'tjusterby-story-idle' + (DEV ? '-dev' : '')
@@ -85,15 +90,16 @@ for (const k of ['time', 'season', 'weather', 'night', 'winter']) delete prefs[k
 delete prefs.dev
 delete prefs.sound
 const savePrefs = () => { try { localStorage.setItem(PREFS, JSON.stringify(prefs)) } catch { /* private mode */ } }
-// the panel is hidden with the arrow by its title (#hidep) and brought back from the screen's left edge (#showp). The edge
-// works both ways: with the panel out, hovering it lights the edge (no tab: the arrow by the title is the panel's own button)
+// the panel is hidden with the arrow at its top (#hidep) and brought back from the screen's left edge (#showp). The edge
+// works both ways: with the panel out, hovering it lights the edge (no tab: that arrow is the panel's own button)
 // and a click there hides the panel too. (Then the edge is left out of the tab order: #hidep does the same for the keyboard.)
-// On a phone the panel is a sheet over the bottom of the map: the same arrow folds it down to its title bar (--peek)
+// On a phone the panel is a sheet over the bottom of the map: the same arrow folds it down to its top row, the money (--peek)
 // and opens it again, as does a tap on the bar.
+let panelShown = false
 const setPanel = (shown, focus) => {
-  prefs.panel = shown
+  panelShown = shown
   const p = $('#panel'), head = p.querySelector('.head')
-  if (PHONE.matches && !shown) { p.scrollTop = 0; $('.game').style.setProperty('--peek', `${head.offsetTop + head.offsetHeight + 14}px`) }
+  if (PHONE.matches && !shown) { p.scrollTop = 0; $('.game').style.setProperty('--peek', `${p.querySelector('.bank').offsetTop + head.offsetTop + head.offsetHeight + 14}px`) }
   $('.game').classList.toggle('nopanel', !shown)
   $('#hidep').setAttribute('aria-expanded', String(shown))
   const edge = $('#showp'), label = shown ? 'Göm panelen' : 'Visa panelen'
@@ -116,18 +122,21 @@ function mapCover() {
   if ($('.game').classList.contains('walking')) return {}
   // (nor is it there on the map tools' own pages)
   if (CHECK_PAGE || JED_PAGE != null) return {}
-  if (PHONE.matches) return { bottom: prefs.panel === false ? parseFloat($('.game').style.getPropertyValue('--peek')) || 64 : Math.max(0, innerHeight - p.offsetTop) }
-  if (prefs.panel === false) return {}
+  if (PHONE.matches) return { bottom: !panelShown ? parseFloat($('.game').style.getPropertyValue('--peek')) || 64 : Math.max(0, innerHeight - p.offsetTop) }
+  if (!panelShown) return {}
   // the panel's right edge, and the same gap again beyond it
   return { left: p.offsetLeft * 2 + p.offsetWidth }
 }
 addEventListener('resize', () => setMapCover(mapCover(), true))
-$('#hidep').addEventListener('click', () => { setPanel(PHONE.matches && prefs.panel === false, true); savePrefs() })
-// (on a phone, a tap on the folded sheet's title bar opens it)
-$('#panel .head').addEventListener('click', e => { if (PHONE.matches && prefs.panel === false && !e.target.closest('#hidep')) { setPanel(true); savePrefs() } })
-PHONE.addEventListener('change', () => setPanel(prefs.panel !== false))
-$('#showp').addEventListener('click', () => { const show = prefs.panel === false; setPanel(show, show); savePrefs() })
-setPanel(prefs.panel !== false)
+// (while it is locked, how it stands is not the player's choice for later)
+const keepPanel = () => { if (!LOCKED) { prefs.panel = panelShown; savePrefs() } }
+$('#hidep').addEventListener('click', () => { setPanel(PHONE.matches && !panelShown, true); keepPanel() })
+// (on a phone, a tap on the folded sheet's top row opens it)
+$('#panel .head').addEventListener('click', e => { if (PHONE.matches && !panelShown && !e.target.closest('#hidep')) { setPanel(true); keepPanel() } })
+PHONE.addEventListener('change', () => setPanel(panelShown))
+$('#showp').addEventListener('click', () => { const show = !panelShown; setPanel(show, show); keepPanel() })
+$('.game').classList.toggle('locked', LOCKED)
+setPanel(!LOCKED && prefs.panel !== false)
 // graphics quality: 'high' by default, or 'low'; the world is built at the quality it has at load
 const quality = prefs.quality
 const urlWebGL = new URLSearchParams(location.search).has('webgl')
@@ -250,18 +259,12 @@ function faces() {
   facesSig = sig
   $('#faces').innerHTML = moods.map((m, i) => face(m, POLITICIANS[i])).join('')
 }
-function goalSteps() {
-  if (S.route === 'ostbanan') return [['traktor', 1], ['lastbil', S.done.p_lastbil], ['buss', S.done.p_buss], ['tag', 1], ['flyg', S.won]]
-  if (S.route === 'googol') return [['traktor', 1], ['lastbil', S.done.p_lastbil], ['buss', S.done.p_buss], ['dc', 1], ['flyg', 0]]
-  return [['traktor', 1], ['lastbil', S.done.p_lastbil], ['buss', S.done.p_buss], ['fork', 0], ['flyg', 0]]
-}
 let sig = '', armedFork = null, cfaces = []
 function structure() {
   const vis = visibleProjects(S), forks = vis.filter(p => p.fork), plain = vis.filter(p => !p.fork)
   const s = JSON.stringify([vis.map(p => p.id), BUILD.map(b => unlocked(S, b.id) + stopped(S, b.id)), S.earned >= 40 || S.kuvert > 0, S.won, S.route, councilOn(S), armedFork, contractsOpen(S), !!S.offer, !!S.contract, gravelOpen(S), !!S.gravel.offer, !!S.gravel.job, !!S.done.p_haxvag, lovisaOpen(S), !!lovisaRise(S), klagOpen(S), !!S.klag.offer, sopOpen(S), !!S.sop.offer, !!S.sop.job, S.own.sopbil > 0])
   if (s === sig) return
   sig = s
-  $('#title').textContent = 'Tjusterby Tycoon' + (DEV ? ' · DEV' : '')
 
   // the fork
   $('#forksec').hidden = !forks.length
@@ -338,13 +341,6 @@ function structure() {
       <button class="kbtn" data-k="${i}" type="button"${c.kuvert ? '' : ' disabled'} aria-label="Ge ${POLITICIANS[i]} ett kuvert">Kuvert<span id="ck${i}">${c.kuvert ? '' : 'nej tack'}</span></button></div>`).join('') : ''
   cfaces = []
   $('#dcnote').hidden = S.route !== 'googol'
-
-  // goal
-  const steps = goalSteps()
-  // only the round indicators: no label and no "next step" hint (#107); the name is for screen readers
-  $('#goal').setAttribute('aria-label', 'Vägen till flygplatsen')
-  $('#goal').innerHTML = `<span class="steps">` + steps.map(([k, on], i) =>
-    `${i ? '<i class="ln"></i>' : ''}<span class="gs${on ? ' on' : ''}${i === steps.length - 1 ? ' end' : ''}${k === 'fork' ? ' q' : ''}"${k === 'fork' ? ' title="Vägskäl: Östbanan eller Googol"' : ''}>${ICONS[k]}</span>`).join('') + '</span>'
 }
 // The panel ticks ten times a second. Avoid replacing unchanged text nodes and attributes.
 function text(el, value) { if (el.textContent !== value) el.textContent = value }
@@ -665,7 +661,9 @@ addEventListener('keydown', e => {
   if (paperAt != null) closePaper()
   else if (OUT && !followKind && !roadEd && !$('dialog[open]')) outsideEscape()
   else if (world?.walking) world.leaveWalk()
-  else { world?.stopFollow(); followChip(null) }
+  else if (followKind || OUT) { world?.stopFollow(); followChip(null) }
+  // (the map by itself, for development: its settings have no button)
+  else if (!roadEd && $('#ov').hidden && !$('dialog[open]')) { e.preventDefault(); openSettings() }
 })
 // first person (world/firstperson.js): the car button on the right (F too) and the keys at the bottom; null: back on the map
 // (the panel is put away while walking or driving, whatever prefs.panel says, and back as it was on the map)
@@ -776,8 +774,7 @@ const cabinAudio = new URLSearchParams(location.search).has('cabinAudio')
 
 async function boot() {
   if (OUT) outside = await import('./story/outside.js')
-  const completed = OUT && window.frameElement?.dataset.completed
-  if (typeof completed === 'string') shade = (await import('./story/shade.js')).storyShade(completed.split(','))
+  if (typeof COMPLETED === 'string') shade = (await import('./story/shade.js')).storyShade(COMPLETED.split(','))
   renderLoad(loadState.snapshot())
   // what the player has done to the roads (S.roads, a list of actions by board): replayed on each board as it is built
   const plans = CHECK_PAGE ? {} : S.roads || {}
@@ -866,11 +863,6 @@ async function boot() {
   // the junction editor's own page (index.html?dev&korsningar[=K12]): the editor beside the map, the game's panels hidden
   if (DEV && JED_PAGE != null) jed.page(JED_PAGE)
   if (CHECK_PAGE) mck.page()
-  // the controls hint goes away once the player has used the map
-  const hint = $('.hint'), hide = () => hint.classList.add('gone'), cvs = $('#mapbox canvas')
-  cvs.addEventListener('pointerdown', hide, { once: true })
-  cvs.addEventListener('wheel', hide, { once: true, passive: true })
-  setTimeout(hide, 15000)
 }
 
 // ---------- actions ----------
@@ -1139,13 +1131,14 @@ $('#rreset').addEventListener('click', () => {
 })
 
 // ---------- frame rate ----------
-// always on, in or out of developer mode (the map counts it once a second: world/index.js api.fps)
+// (the map counts it once a second: world/index.js api.fps)
 setInterval(() => {
   if (!world?.fps || CHECK_PAGE) return
   // (out on the map in the story: its page shows it)
   if (OUT) { outside?.tellParent({ fps: world.fps }); return }
+  // (the map by itself, for development: the same counter, from the same setting)
+  $('#fps').hidden = prefs.storyFps === 'off'
   $('#fps').textContent = `${world.fps} fps`
-  $('#fps').hidden = false
 }, 500)
 
 // ---------- speedometer ----------
@@ -1322,7 +1315,7 @@ function rendererNote() {
   $('#greload').hidden = !changed
 }
 function showVol(input) { input.nextElementSibling.value = `${input.value} %` }
-$('#vset').addEventListener('click', () => {
+function openSettings() {
   sheet.querySelector(`input[name=theme][value="${prefs.theme}"]`).checked = true
   sheet.querySelector(`input[name=quality][value="${prefs.quality}"]`).checked = true
   sheet.querySelector(`input[name=renderer][value="${prefs.renderer}"]`).checked = true
@@ -1337,7 +1330,7 @@ $('#vset').addEventListener('click', () => {
   qualityNote(); rendererNote(); disarm()
   sheet.showModal()
   sheet.querySelector('input[name=theme]:checked').focus()
-})
+}
 sheet.addEventListener('change', e => {
   const { name, value } = e.target
   if (name === 'theme') setTheme(value)
@@ -1531,7 +1524,7 @@ function newEdition(extra) {
 }
 // an extra edition, unless a regular one has carried the story already
 function extraEdition(pending) { if (pending(S.paper.since)) newEdition(true) }
-// the paper's button on the map, once there is an edition to read (no dot for a new one: #106)
+// the paper's button in the panel, once there is an edition to read (no dot for a new one: #106)
 function paperDot() {
   $('#vpaper').hidden = !S.paper.list.length
 }

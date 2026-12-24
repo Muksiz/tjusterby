@@ -10,8 +10,6 @@
 // - walkStep(me, input, dt, env), driveStep(car, input, dt, env): one frame of each, kept out of the solids, the deep
 //   water, off slopes too steep to climb and drops too deep to step down, and on the board (env: walkEnv's shape).
 // - chaseStep(cam, car, dt, env): the follow camera close behind the car, pulled in front of a wall or a hill between.
-// - zoomWheel(gate, ...): when zooming in on the map has gone far enough to step down into first person; leaveGate
-//   keeps it from happening again at once after Esc.
 import { finish } from './slices.js'
 import { LEGS, createLegs, legsStep, legsFloor, legsPace } from './legs.js'
 import { M5, SUPRA, drivetrain, pull, createBox, boxStep, cancelCruise, cruisePedal } from './m5drive.js'
@@ -941,40 +939,6 @@ export function crashCamStep(cam, car, dt, env, reduce = false) {
   if (cam.t >= cam.dur) cam.done = true
   return cam
 }
-
-// ---------- into first person from the map ----------
-// The map steps down into first person when the wheel keeps zooming in (PUSH px of deltaY, about three notches) with
-// the camera already at its closest (within NEAR times controls.minDistance). After leaving (Esc), it stays off until
-// the wheel has been still for QUIET s (and FRAMES frames, where the caller counts them: a frame slower than QUIET
-// delivers the wheel events queued during it after a gap that is no rest) and the camera is further out than REARM
-// times the closest: the rest of a trackpad's swipe, or the wheel still turning, doesn't take it straight back down.
-export const ZOOM = { PUSH: 300, NEAR: 1.15, QUIET: .5, FRAMES: 3, REARM: 1.6, SPAN: 1 }
-export const createGate = () => ({ armed: true, push: 0, wheelAt: -1e9, wheelFrame: -1e9, pushAt: -1e9 })
-// a wheel event: dy its deltaY in px (below 0 zooms in), dist the camera's distance from what it looks at after it,
-// min the closest it goes, t the time in s, f (optional) the frame's number. Returns true when it is time to go into
-// first person.
-export function zoomWheel(g, dy, dist, min, t, f) {
-  const quiet = t - g.wheelAt > ZOOM.QUIET && (f === undefined || f - g.wheelFrame > ZOOM.FRAMES)
-  g.wheelAt = t
-  if (f !== undefined) g.wheelFrame = f
-  if (!g.armed) {
-    if (!(quiet && dist > min * ZOOM.REARM)) return false
-    g.armed = true
-  }
-  if (dy >= 0 || dist > min * ZOOM.NEAR) { g.push = 0; return false }
-  if (t - g.pushAt > ZOOM.SPAN) g.push = 0
-  g.pushAt = t
-  g.push += -dy
-  if (g.push < ZOOM.PUSH) return false
-  g.push = 0; g.armed = false
-  return true
-}
-// left first person at time t (frame f): off until the wheel has been still a while
-export function leaveGate(g, t, f) { g.armed = false; g.push = 0; g.wheelAt = t; if (f !== undefined) g.wheelFrame = f }
-// a wheel event while in first person (or on the way back up to the map): it only keeps the gate shut
-export function holdGate(g, t, f) { g.wheelAt = t; if (f !== undefined) g.wheelFrame = f }
-// the wheel's deltaY in px, whatever its deltaMode (lines, pages)
-export const wheelPx = e => e.deltaY * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? 800 : 1)
 
 // Where a ray from o along d ({ x, y, z }, d need not be unit) first meets the ground (ground(x, z)), within max units
 // along it: { x, y, z }, or null
