@@ -71,7 +71,9 @@ const veil = $('#veil'), text = (el, t) => { if (el.textContent !== t) el.textCo
 const cover = async (t, to = 'home') => { text($('#veilt'), t); const shown = showScenes(veil, to); veil.classList.add('on'); await Promise.all([shown, !reduce && wait(420)]) }
 const wait = ms => new Promise(r => setTimeout(r, ms))
 function hud(st) {
-  $('#prompt').hidden = !st?.prompt; if (st?.prompt) text($('#promptt'), st.prompt)
+  $('#prompt').hidden = !st?.prompt; if (!st?.prompt) return
+  const key = st.key ?? 'E'
+  text($('#promptt'), st.prompt); text($('#prompt kbd'), key); $('#prompt').classList.toggle('ride', key === 'F')
 }
 const timers = storyTimers()
 let lineFor = 0, noteFor = 0, asides = false
@@ -273,7 +275,7 @@ $('#away').addEventListener('click', e => { e.currentTarget.blur(); if (switcher
 const shoot = () => { if (switcher.id === 'raffinaderi' && !busy) nasteWorld?.shoot() }
 $('#shoot').addEventListener('click', e => { e.currentTarget.blur(); shoot() })
 $('#again').addEventListener('click', () => { skipOnce(sessionStorage); location.reload() })
-$('#prompt').addEventListener('click', e => { e.currentTarget.blur(); switcher.place?.interact() })
+$('#prompt').addEventListener('click', e => { e.currentTarget.blur(); const p = switcher.place; if (e.currentTarget.classList.contains('ride')) p?.getOut?.(); else p?.interact() })
 for (const id of ['#note', '#paper']) $(id).addEventListener('click', closeNote)
 $('#bookb').addEventListener('click', e => { e.currentTarget.blur(); book() })
 
