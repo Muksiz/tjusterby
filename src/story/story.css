@@ -201,6 +201,10 @@ body:has(:is(#pause,#leave,#carbox)[open])>:is(.hud,.fps){visibility:hidden}
 .askbox button{--accent:var(--map);min-height:50px;padding:11px 17px;border-radius:2px;font-size:18px;background:color-mix(in srgb,var(--wash) 8%,transparent)}
 .askbox button+button{--accent:var(--opts)}
 .askbox button:is(:hover,:focus-visible){background:color-mix(in srgb,var(--accent) 32%,var(--base))}
+/* (Ja blue and Nej red: gruvbox's own deeper shades of the two, as the pause menu's blue looks green beside its red) */
+#leave button{--fill:#076678;background:var(--fill);color:var(--text);font-weight:500}
+#leave button+button{--fill:#cc241d}
+#leave button:is(:hover,:focus-visible){background:color-mix(in srgb,var(--fill) 84%,var(--text))}
 .askbox :focus-visible{outline-color:var(--text)}
 /* what the car's keys do, the first time one gets into it (carbox.js) */
 .carbox{width:min(760px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto}
