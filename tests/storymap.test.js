@@ -5,6 +5,7 @@ import { expect, test } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { REGIONS, RECT, allDark, darkAt, darkness, regionAt } from '../src/story/regions.js'
 import { CASTER_LAYER, walkMatrices } from '../src/world/scenewalk.js'
+import { createTerrain } from '../src/world/terrain.js'
 import { createUnseen, lit } from '../src/world/unseen.js'
 import { PLACES } from '../src/story/places.js'
 import { goOutside } from '../src/story/outside.js'
@@ -74,6 +75,27 @@ test('what stands in the dark is not drawn and casts no shadow, and is all back 
   expect([drawn(home), drawn(hall), casts(hall)]).toEqual([false, true, true])
   turn(false, 1)
   expect([drawn(home), casts(home)]).toEqual([true, true])
+})
+
+test('what is taken out of the scene in the dark and put back in first person is drawn', () => {
+  const { scene, things: [hall], turn } = dim(HALL)
+  turn(true); expect(drawn(hall)).toBe(false)
+  scene.remove(hall); turn(true); scene.add(hall); turn(false, 1)
+  expect([drawn(hall), casts(hall)]).toEqual([true, true])
+  // (and is dark again from above)
+  turn(true); expect(drawn(hall)).toBe(false)
+})
+
+test('the ground in a dark region is all there after a look at the map from above', () => {
+  const { scene, unseen } = dim(), w = RECT.x1 - RECT.x0, h = RECT.z1 - RECT.z0
+  const terrain = createTerrain(scene, { rect: RECT, tex: { image: null, x0: RECT.x0, z0: RECT.z0, w, h }, yAt: () => 5, unseen: unseen.all })
+  const missing = () => terrain.group.children.filter(m => !drawn(m)).map(m => m.name)
+  const look = (y, above, n) => { while (n--) { terrain.update({ x: 640, y, z: 1300 }); walkMatrices(scene); if (unseen.show(above)) terrain.relook() } }
+  look(8, false, 80); expect(missing()).toEqual([])
+  // (the camera rises from there: the ground is still in fine chunks at first, then in coarse ones)
+  look(60, true, 60); expect(missing().some(n => n.startsWith('chunk'))).toBe(true)
+  look(1500, true, 60)
+  look(8, false, 80); expect(terrain.chunks.size).toBeGreaterThan(0); expect(missing()).toEqual([])
 })
 
 test('instances are judged together, and what is drawn wherever it is stays', () => {
