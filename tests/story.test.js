@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { gridAt, pack, unpack } from '../src/story/pack.js'
 import { REGIONS, RECT, explored, regionAt } from '../src/story/regions.js'
 import { createMapCam, MAX } from '../src/story/mapcam.js'
-import { eraseStory, MAILS, MISSIONS, TIP_AT, freshStory, inbox, journalOf, missionsOf, openRegions, readMail, restoreStory, tickStory, unread } from '../src/story/state.js'
+import { eraseAll, MAILS, MISSIONS, TIP_AT, freshStory, inbox, journalOf, missionsOf, openRegions, readMail, restoreStory, tickStory, unread } from '../src/story/state.js'
 import { LINES, STEPS, createNaste, freshNaste } from '../src/story/naste.js'
 import { FILM, FOX, HOLE as MAP_HOLE, SHOTS, SMOKERS, START, START_T, createOuting, filmAt, filmTod, foxAt, holeAt, turnTo } from '../src/story/drive.js'
 import { landView } from '../src/story/view.js'
@@ -330,12 +330,13 @@ test('the wardrobe at home stands there in the story only', () => {
   expect(nearestHomeInteractable(2.6, w.z, { yaw: -Math.PI / 2, y: .22 })?.id).toBe('wardrobe')
 })
 
-test('reset erases only this story, its embedded game and its endings', () => {
-  for (const dev of [false, true]) {
-    const keys = suffix => ['tjusterby-story' + suffix, 'tjusterby-story-idle' + suffix, 'tjusterby-story-idle' + suffix + '-endings']
-    const keep = ['tjusterby-idle', 'tjusterby-idle-endings', 'tjusterby-3d-prefs', ...keys(dev ? '' : '-dev')]
-    const saved = new Set([...keep, ...keys(dev ? '-dev' : '')])
-    eraseStory({ removeItem: key => saved.delete(key) }, dev)
-    expect([...saved]).toEqual(keep)
-  }
+test('reset erases everything the game has kept, developer mode, the settings and older saves too', () => {
+  const storage = keys => { const kept = new Map(keys.map(k => [k, '1'])); return { get length() { return kept.size }, key: i => [...kept.keys()][i] ?? null, removeItem: k => kept.delete(k), left: () => [...kept.keys()] } }
+  const local = storage([
+    ...['', '-dev'].flatMap(dev => ['tjusterby-story' + dev, 'tjusterby-story-idle' + dev, 'tjusterby-story-idle' + dev + '-endings', 'tjusterby-idle' + dev, 'tjusterby-idle' + dev + '-endings']),
+    'tjusterby-3d-prefs', 'someone-elses', 'tjusterby-mapedits', 'tjusterby-kartgenomgang',
+  ]), session = storage(['tjusterby-no-intro', 'tjusterby-asset-editor'])
+  eraseAll(local, session)
+  // (what another page on the same address keeps is not the game's)
+  expect(local.left()).toEqual(['someone-elses']); expect(session.left()).toEqual([])
 })

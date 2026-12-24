@@ -40,7 +40,7 @@ import { createLoadState, isMapLoading, previewFrame, paintPreview } from './loa
 const $ = s => document.querySelector(s)
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
 // developer mode: endless resources (devFill), saved apart from the real game, which it leaves alone. On with ?dev in the
-// URL (the Utvecklarläge switch in Inställningar adds or removes ?dev and reloads into the other save)
+// URL, which the pause menu's Utvecklarläge adds and removes (story/main.js)
 const PREFS = 'tjusterby-3d-prefs'
 const DEV = new URLSearchParams(location.search).has('dev')
 // The map is a part of the game's page (story.html): it runs there in a frame (?story=ute, src/story/outing.js) while the
@@ -79,9 +79,11 @@ function inGame(fn) {
 const delays = storyTimers()
 let paused = false
 const later = (fn, delay) => delays.after(inGame(fn), delay)
-const prefs = Object.assign({ autoFollow: true, theme: 'green', quality: 'high', renderer: 'webgpu', car: 'm5', vol: { master: 100, sfx: 100, amb: 100, radio: 70 }, folded: {} },
+const prefs = Object.assign({ autoFollow: true, quality: 'high', renderer: 'webgpu', car: 'm5', folded: {} },
   (() => { try { return JSON.parse(localStorage.getItem(PREFS)) } catch { return null } })() || {})
-prefs.vol.radio ??= 70
+// (one volume for everything: sound.js has how loud the kinds of sound are to each other)
+prefs.vol = { master: prefs.vol?.master ?? 100 }
+delete prefs.theme
 prefs.folded = prefs.folded && typeof prefs.folded === 'object' ? prefs.folded : {}
 prefs.quality = prefs.quality === 'low' ? 'low' : 'high'
 prefs.renderer = prefs.renderer === 'webgl' ? 'webgl' : 'webgpu'
@@ -147,7 +149,7 @@ setPanel(!LOCKED && prefs.panel !== false)
 const quality = prefs.quality
 const urlWebGL = new URLSearchParams(location.search).has('webgl')
 const bootRenderer = urlWebGL ? 'webgl' : prefs.renderer
-const setVols = () => setVolume({ master: prefs.vol.master / 100, sfx: prefs.vol.sfx / 100, amb: prefs.vol.amb / 100, radio: prefs.vol.radio / 100 })
+const setVols = () => setVolume({ master: prefs.vol.master / 100 })
 setVols()
 
 // ---------- formatting ----------
@@ -668,8 +670,6 @@ addEventListener('keydown', e => {
   else if (OUT && !followKind && !roadEd && !$('dialog[open]')) outsideEscape()
   else if (world?.walking) world.leaveWalk()
   else if (followKind || OUT) { world?.stopFollow(); followChip(null) }
-  // (the map by itself, for development: its settings have no button)
-  else if (!roadEd && $('#ov').hidden && !$('dialog[open]')) { e.preventDefault(); openSettings() }
 })
 // first person (world/firstperson.js): the car button on the right (F too) and the keys at the bottom; null: back on the map
 // (the panel is put away while walking or driving, whatever prefs.panel says, and back as it was on the map)
@@ -1052,20 +1052,7 @@ $('#fest').addEventListener('click', () => {
 $('#dinner').addEventListener('click', () => {
   if (dinner(S)) { note(S.paper, 'dinner'); sfx('dinner'); news(DINNER[(S.dinner - 1) % DINNER.length]); afterChange(); world?.dinner() }
 })
-// a button that starts over asks once more: armed is the one waiting for its second click. #restart begins a new game;
-// #erase also forgets what is kept between games (its text doesn't say what that is: the endings are a secret)
-const DANGER = { restart: ['Börja om från början', () => restart()], erase: ['Radera all sparad data', () => { endings = []; try { localStorage.removeItem(ENDS) } catch { /* private mode */ } restart() }] }
-let armed = null, armedT = 0
-function disarm() {
-  clearTimeout(armedT); armed = null
-  for (const id in DANGER) { $(`#${id}`).textContent = DANGER[id][0]; $(`#${id}`).classList.remove('armed') }
-}
-for (const id in DANGER) $(`#${id}`).addEventListener('click', () => {
-  if (armed === id) { disarm(); return DANGER[id][1]() }
-  disarm()
-  armed = id; $(`#${id}`).textContent = 'Säker? Klicka igen'; $(`#${id}`).classList.add('armed')
-  armedT = setTimeout(disarm, 3000)
-})
+// played again from an ending
 function restart() {
   // a new game has the map's own roads: a board built from the player's roads is built again
   if (Object.keys(S.roads || {}).length) { S = newGame(); save(); location.reload(); return }
@@ -1073,7 +1060,7 @@ function restart() {
   S = newGame(); armedFork = null; airState = null; sig = ''; wasCouncil = false; boycott = false; digging = false; dumpWas = 'work'; laxWas = false; warned = false; jailing = false
   goldenIn = 75; riotWas = false; gupiWaiting = false; lovisaSeen = false
   $('#travelError').hidden = true
-  disarm(); sheet.close(); $('#ov').hidden = true; paperAt = null; paperDot()
+  $('#ov').hidden = true; paperAt = null; paperDot()
   news('Du har köpt en höpress i Tjusterby. Klicka på höbalen för att sälja hö.')
   afterChange()
   world?.home()
@@ -1180,7 +1167,8 @@ setInterval(() => {
 }, 100)
 
 // ---------- debug mode ----------
-// Felsökningsläge (src/debug.js): only in developer mode, saved in prefs.debug. The collision boxes on the map and a
+// Felsökningsläge (src/debug.js): only in developer mode, whose own section in the panel (#devsec) has its switch, the
+// stress test and the tools' pages; saved in prefs.debug. The collision boxes on the map and a
 // readout in the corner (#dbg), refreshed twice a second while it is on
 // (the readout folds away with its header's button, #dbgfold; prefs.debugFold keeps that)
 let dbgTimer = 0
@@ -1288,8 +1276,10 @@ $('#dbgunsum').addEventListener('click', () => { world?.debugUnsummon?.(); drawD
 const jed = junctionEditor({ $, world: () => world, dev: DEV })
 $('#dbgjed').addEventListener('click', () => jed.open())
 const mck = mapCheck({ $, world: () => world })
-$('#setmcheck').addEventListener('click', () => { const u = new URL(location.href); u.searchParams.set('dev', ''); u.searchParams.set('karta', ''); location.href = u.href })
-const junctionPage = () => { location.href = '?dev&korsningar' }
+// (the tools are pages of their own, never in the game's frame)
+const toolPage = url => { top.location.href = url }
+$('#setmcheck').addEventListener('click', () => toolPage('index.html?dev&karta'))
+const junctionPage = () => toolPage('index.html?dev&korsningar')
 $('#dbgjpage').addEventListener('click', junctionPage)
 $('#setjpage').addEventListener('click', junctionPage)
 // the asset editor: on the dev server /editor.html; in the preview its own build (bun run build:editor) under editor/,
@@ -1297,98 +1287,20 @@ $('#setjpage').addEventListener('click', junctionPage)
 // (say: where to tell that this build has none)
 async function assetEditor(say) {
   const url = import.meta.env.DEV ? './editor.html' : './editor/editor.html'
-  try { if ((await fetch(url, { cache: 'no-store' })).ok) { location.href = url; return } } catch { /* not there */ }
+  try { if ((await fetch(url, { cache: 'no-store' })).ok) { toolPage(url); return } } catch { /* not there */ }
   say.textContent = 'Modellredigeraren finns inte i den här versionen'
 }
 $('#dbgasset').addEventListener('click', () => assetEditor($('#dbgsel')))
 $('#setasset').addEventListener('click', () => assetEditor($('#toolnote')))
-// ---------- settings ----------
-// the colour theme: green (the default), light or oled. index.html sets data-theme before the first paint; this keeps it in step
-const THEMES = ['green', 'light', 'oled']
-function setTheme(t) {
-  prefs.theme = THEMES.includes(t) ? t : 'green'
-  if (prefs.theme === 'green') delete document.documentElement.dataset.theme
-  else document.documentElement.dataset.theme = prefs.theme
-}
-setTheme(prefs.theme)
-const sheet = $('#settings')
-// (MSAA follows the quality only at load: the rest changes at once, the anti-aliasing after a reload)
-function qualityNote() {
-  const changed = Boolean(world && prefs.quality !== quality)
-  $('#qnote').textContent = changed ? 'Upplösning, skuggor, träd, terräng och effekter är redan ändrade. Ladda om kartan för att även byta kantutjämning.' : ''
-  $('#reload').hidden = !changed
-}
-function rendererNote() {
-  const want = prefs.renderer
-  const changed = Boolean(world && want !== bootRenderer)
-  const fallback = Boolean(world && !changed && want === 'webgpu' && world.backend === 'webgl2')
-  $('#gnote').textContent = changed
-    ? `Ladda om kartan för att byta till ${want === 'webgl' ? 'WebGL 2' : 'WebGPU'}.`
-    : fallback
-      ? 'WebGPU saknas i webbläsaren — kör WebGL 2.'
-      : world?.backend
-        ? `Kör ${world.backend === 'webgpu' ? 'WebGPU' : 'WebGL 2'}.`
-        : ''
-  $('#greload').hidden = !changed
-}
-function showVol(input) { input.nextElementSibling.value = `${input.value} %` }
-function openSettings() {
-  sheet.querySelector(`input[name=theme][value="${prefs.theme}"]`).checked = true
-  sheet.querySelector(`input[name=quality][value="${prefs.quality}"]`).checked = true
-  sheet.querySelector(`input[name=renderer][value="${prefs.renderer}"]`).checked = true
-  sheet.querySelector(`input[name=autofollow][value="${prefs.autoFollow ? 'on' : 'off'}"]`).checked = true
-  sheet.querySelector(`input[name=dev][value="${DEV ? 'on' : 'off'}"]`).checked = true
-  $('#debugset').hidden = !DEV
-  // (the tools' own pages, easy to find on a phone too, where the debug tools are at the bottom of the panel)
-  $('#toolset').hidden = !DEV
-  sheet.querySelector(`input[name=debug][value="${prefs.debug ? 'on' : 'off'}"]`).checked = true
-  sheet.querySelector(`input[name=stress][value="${stressOf(prefs)}"]`).checked = true
-  for (const k of ['master', 'sfx', 'amb', 'radio']) { const r = sheet.querySelector(`input[name=${k}]`); r.value = prefs.vol[k]; showVol(r) }
-  qualityNote(); rendererNote(); disarm()
-  sheet.showModal()
-  sheet.querySelector('input[name=theme]:checked').focus()
-}
-sheet.addEventListener('change', e => {
+$('#devsec').hidden = !DEV
+$('#devsec').querySelector(`input[name=debug][value="${prefs.debug ? 'on' : 'off'}"]`).checked = true
+$('#devsec').querySelector(`input[name=stress][value="${stressOf(prefs)}"]`).checked = true
+$('#devsec').addEventListener('change', e => {
   const { name, value } = e.target
-  if (name === 'theme') setTheme(value)
-  if (name === 'quality') { prefs.quality = value === 'low' ? 'low' : 'high'; world?.setQuality(prefs.quality); qualityNote() }
-  if (name === 'renderer') { prefs.renderer = value === 'webgl' ? 'webgl' : 'webgpu'; rendererNote() }
-  if (name === 'autofollow') { prefs.autoFollow = value === 'on'; world?.setAutoFollow(prefs.autoFollow) }
-  if (name === 'debug') { prefs.debug = value === 'on'; setDebug() }
-  if (name === 'stress') { prefs.debugStress = +value; setDebug() }
-  // developer mode: save this game and reload with or without ?dev in the URL
-  if (name === 'dev') {
-    save()
-    const p = new URLSearchParams(location.search)
-    if (value === 'on') p.set('dev', ''); else p.delete('dev')
-    const q = p.toString().replace(/(^|&)dev=(?=&|$)/, '$1dev')
-    location.replace(location.pathname + (q ? `?${q}` : '') + location.hash)
-    return
-  }
-  savePrefs()
+  if (name === 'debug') prefs.debug = value === 'on'
+  if (name === 'stress') prefs.debugStress = +value
+  savePrefs(); setDebug()
 })
-// volumes follow the slider as it moves, and are saved when it is let go (the change above)
-sheet.addEventListener('input', e => {
-  if (!(e.target.name in prefs.vol)) return
-  prefs.vol[e.target.name] = +e.target.value; showVol(e.target); setVols()
-})
-// the effects slider plays the till, so the player hears how loud effects are
-sheet.addEventListener('change', e => { if (e.target.name === 'sfx' || e.target.name === 'master') sfx('buy') })
-$('#reload').addEventListener('click', () => { save(); location.reload() })
-$('#greload').addEventListener('click', () => {
-  save(); savePrefs()
-  if (urlWebGL && prefs.renderer === 'webgpu') {
-    const p = new URLSearchParams(location.search)
-    p.delete('webgl')
-    const q = p.toString().replace(/(^|&)dev=(?=&|$)/, '$1dev')
-    location.replace(location.pathname + (q ? `?${q}` : '') + location.hash)
-    return
-  }
-  location.reload()
-})
-sheet.addEventListener('close', disarm)
-// a click on the dimmed page outside the box closes it
-sheet.addEventListener('click', e => { if (e.target === sheet) sheet.close() })
 
 // ---------- the good ending ----------
 function win() {
@@ -1720,9 +1632,11 @@ if (OUT) {
   addEventListener('storage', e => {
     if (e.key !== PREFS || !e.newValue) return
     const next = JSON.parse(e.newValue)
-    if (next.vol?.master != null) prefs.vol.master = next.vol.master
-    if (next.renderer) prefs.renderer = next.renderer
-    if (next.quality && next.quality !== prefs.quality) { prefs.quality = next.quality; world?.setQuality(prefs.quality) }
+    // (all of it taken over, so the frame never writes an older choice back)
+    const { quality: q, autoFollow } = prefs
+    Object.assign(prefs, next)
+    if (prefs.quality !== q) world?.setQuality(prefs.quality)
+    if (prefs.autoFollow !== autoFollow) world?.setAutoFollow(prefs.autoFollow)
     if (!paused) setVols()
   })
   addEventListener('message', e => {

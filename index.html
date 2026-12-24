@@ -7,8 +7,8 @@
 <!-- the game is story.html, which runs this page, the map with Tycoon, in a frame (?story=ute). By itself it is only for tools: ?dev, ?bench, ?nobudget -->
 <script>if (self === top && !/[?&](dev|bench|nobudget)\b/.test(location.search)) location.replace('story.html' + location.search)</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230d3226'/%3E%3Crect x='6' y='9' width='20' height='14' rx='2' fill='%23e4b45c'/%3E%3Cpath d='M6 10l10 8 10-8' fill='none' stroke='%23b8862e' stroke-width='2'/%3E%3C/svg%3E">
-<!-- the colour theme and quality mode are set before the page is drawn, so light/OLED or low-quality players never see a flash -->
-<script>try { const p = JSON.parse(localStorage.getItem('tjusterby-3d-prefs')); if (p.theme === 'light' || p.theme === 'oled') document.documentElement.dataset.theme = p.theme; if (p.quality === 'low') document.documentElement.dataset.quality = 'low' } catch {}</script>
+<!-- the quality mode is set before the page is drawn, so low-quality players never see a flash -->
+<script>try { const p = JSON.parse(localStorage.getItem('tjusterby-3d-prefs')); if (p.quality === 'low') document.documentElement.dataset.quality = 'low' } catch {}</script>
 <!-- the picture the map behind the loading compass is painted from (src/loader.js) -->
 <link rel="preload" as="image" href="/map/main/ground.png">
 <!-- the loading compass gets one of its colourings (src/style.css) at random -->
@@ -39,6 +39,30 @@
       <p class="warn" id="warn" hidden></p>
     </section>
 
+    <section class="sec" id="devsec" aria-label="Utvecklarläge" hidden>
+      <h2>Utvecklarläge</h2>
+      <fieldset>
+        <legend>Felsökningsläge</legend>
+        <div class="segs two">
+          <label><input type="radio" name="debug" value="off"><span>Av</span></label>
+          <label><input type="radio" name="debug" value="on"><span>På</span></label>
+        </div>
+      </fieldset>
+      <fieldset class="dbgonly">
+        <legend>Stresstest</legend>
+        <div class="segs">
+          <label><input type="radio" name="stress" value="1"><span>1×</span></label>
+          <label><input type="radio" name="stress" value="2"><span>2×</span></label>
+          <label><input type="radio" name="stress" value="3"><span>3×</span></label>
+        </div>
+      </fieldset>
+      <div class="toolbtns">
+        <button class="sbtn plain" type="button" id="setmcheck">Kartgenomgång</button>
+        <button class="sbtn plain" type="button" id="setjpage">Korsningar</button>
+        <button class="sbtn plain" type="button" id="setasset">Modeller</button>
+      </div>
+      <p class="snote" id="toolnote"></p>
+    </section>
     <section class="sec dbgonly" id="toolsec" aria-label="Felsökningsverktyg">
       <h2>Felsökningsverktyg</h2>
       <div class="dbgtools" id="dbgtools">
@@ -298,82 +322,6 @@
     <div class="dbgdbtns"><button class="sbtn plain" type="button" id="dbgshare" hidden>Dela</button><button class="sbtn plain" type="button" id="dbgimgdl" hidden>Ladda ner bild</button></div>
     <div class="dbgdbtns"><button class="sbtn plain" type="button" id="dbgdone">Klar</button><button class="sbtn plain" type="button" id="dbgdl">Ladda ner</button><button class="sbtn" type="button" id="dbgcopy">Kopiera</button></div>
   </div>
-</dialog>
-<dialog class="sheet" id="settings" aria-labelledby="seth">
-  <form method="dialog">
-    <header><h2 id="seth">Inställningar</h2><button class="x" type="submit" aria-label="Stäng"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></header>
-    <fieldset id="toolset" hidden>
-      <legend>Verktyg</legend>
-      <div class="toolbtns">
-        <button class="sbtn plain" type="button" id="setmcheck">Kartgenomgång</button>
-        <button class="sbtn plain" type="button" id="setjpage">Korsningar</button>
-        <button class="sbtn plain" type="button" id="setasset">Modeller</button>
-      </div>
-      <p class="snote" id="toolnote">Kartgenomgången, korsningsverktyget och modellredigeraren, var på sin egen sida.</p>
-    </fieldset>
-    <fieldset class="themes" aria-label="Färgtema">
-      <label class="th"><input type="radio" name="theme" value="green"><span class="sw green" aria-hidden="true"><i class="m"></i><i class="p"></i><i class="a"></i><i class="b"></i><i class="c"></i></span><b>Tallgrön</b></label>
-      <label class="th"><input type="radio" name="theme" value="light"><span class="sw light" aria-hidden="true"><i class="m"></i><i class="p"></i><i class="a"></i><i class="b"></i><i class="c"></i></span><b>Ljust</b></label>
-      <label class="th"><input type="radio" name="theme" value="oled"><span class="sw oled" aria-hidden="true"><i class="m"></i><i class="p"></i><i class="a"></i><i class="b"></i><i class="c"></i></span><b>OLED</b></label>
-    </fieldset>
-    <fieldset class="vols" aria-label="Ljud">
-      <label class="sl"><span>Huvudvolym</span><input type="range" name="master" min="0" max="100" step="1"><output></output></label>
-      <label class="sl"><span>Effekter</span><input type="range" name="sfx" min="0" max="100" step="1"><output></output></label>
-      <label class="sl"><span>Omgivning</span><input type="range" name="amb" min="0" max="100" step="1"><output></output></label>
-      <label class="sl"><span>Radio</span><input type="range" name="radio" min="0" max="100" step="1"><output></output></label>
-    </fieldset>
-    <fieldset>
-      <legend>Grafik</legend>
-      <div class="segs two">
-        <label><input type="radio" name="quality" value="low"><span>Låg</span></label>
-        <label><input type="radio" name="quality" value="high"><span>Hög</span></label>
-      </div>
-      <p class="snote" id="qnote"></p>
-      <button class="sbtn plain" id="reload" type="button" hidden>Ladda om kartan nu</button>
-    </fieldset>
-    <fieldset>
-      <legend>Grafikmotor</legend>
-      <div class="segs two">
-        <label><input type="radio" name="renderer" value="webgl"><span>WebGL 2</span></label>
-        <label><input type="radio" name="renderer" value="webgpu"><span>WebGPU</span></label>
-      </div>
-      <p class="snote" id="gnote"></p>
-      <button class="sbtn plain" id="greload" type="button" hidden>Ladda om kartan nu</button>
-    </fieldset>
-    <fieldset>
-      <legend>Kamera</legend>
-      <div class="segs two">
-        <label><input type="radio" name="autofollow" value="on"><span>Följ händelser</span></label>
-        <label><input type="radio" name="autofollow" value="off"><span>Stå still</span></label>
-      </div>
-    </fieldset>
-    <fieldset>
-      <legend>Utvecklarläge</legend>
-      <div class="segs two">
-        <label><input type="radio" name="dev" value="off"><span>Av</span></label>
-        <label><input type="radio" name="dev" value="on"><span>På</span></label>
-      </div>
-    </fieldset>
-    <fieldset id="debugset" hidden>
-      <legend>Felsökningsläge</legend>
-      <div class="segs two">
-        <label><input type="radio" name="debug" value="off"><span>Av</span></label>
-        <label><input type="radio" name="debug" value="on"><span>På</span></label>
-      </div>
-      <p class="snote">Alla fordon på kartan, vägarna och rutterna, varför fordonen står, och vart det fordon du följer är på väg. Klicka på ett fordon (även en bil) för att följa det.</p>
-      <p class="snote">Stresstest: fler fordon än taket i vanligt spel (och lika många gånger fler bilar).</p>
-      <div class="segs">
-        <label><input type="radio" name="stress" value="1"><span>1×</span></label>
-        <label><input type="radio" name="stress" value="2"><span>2×</span></label>
-        <label><input type="radio" name="stress" value="3"><span>3×</span></label>
-      </div>
-    </fieldset>
-    <fieldset>
-      <button class="sbtn danger" id="restart" type="button">Börja om från början</button>
-      <button class="sbtn danger" id="erase" type="button">Radera all sparad data</button>
-      <p class="snote">Raderar allt som sparats i Tjusterby Tycoon. Inställningarna finns kvar.</p>
-    </fieldset>
-  </form>
 </dialog>
 <script type="module" src="/src/main.js"></script>
 </body>

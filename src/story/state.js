@@ -109,10 +109,11 @@ export function journalOf(S) {
   return S.mails.naste ? [{ id: 'naste', title: MISSIONS.naste.title, items: [{ text: 'Öppna e-posten', done: S.mails.naste.read }] }] : []
 }
 
-// The whole game: the story, and Tycoon out on the map with the endings reached in it (main.js SAVE). The settings stay.
-export function eraseStory(storage, dev) {
-  const suffix = dev ? '-dev' : '', idle = SAVE + '-idle' + suffix
-  for (const key of [idle, idle + '-endings', SAVE + suffix]) storage.removeItem(key)
+// Everything the game has kept in the browser, whichever way it was played: the story, Tycoon and its endings, developer
+// mode's own saves, the settings and what the map tools remember. Nothing of the game is left (every key of its begins the same)
+const OURS = 'tjusterby'
+export function eraseAll(...storages) {
+  for (const storage of storages) for (const key of Array.from({ length: storage.length }, (_, i) => storage.key(i))) if (key.startsWith(OURS)) storage.removeItem(key)
 }
 
 // Tycoon lights up completed levels. The pause map tracks access instead (S.open).

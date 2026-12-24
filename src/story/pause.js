@@ -66,8 +66,8 @@ export function createPause(dialog, { pc, journal, resume, escaping, settings, c
     select(next)
   })
   function sync() {
-    const { quality, renderer, storyFps, noGpu, master, restart } = settings()
-    for (const radio of dialog.querySelectorAll('input[type=radio]')) radio.checked = radio.value === { quality, renderer, storyFps }[radio.name]
+    const { noGpu, master, restart, ...chosen } = settings()
+    for (const radio of dialog.querySelectorAll('input[type=radio]')) radio.checked = radio.value === chosen[radio.name]
     dialog.querySelector('[value=webgpu]').disabled = noGpu
     $('#noGpu').hidden = !noGpu
     volume.value = master
@@ -89,7 +89,7 @@ export function createPause(dialog, { pc, journal, resume, escaping, settings, c
     try { reset() } catch { $('#settingsError').textContent = 'Spelet kunde inte återställas.' }
   }
   return {
-    // place: where the player is: its colours (placethemes.css); up: the map can be seen from above from here, as Tycoon
+    // place: where the player is: its colours (placethemes.css); up: Tycoon, the map seen from above, can be entered from here (at home and out on the map, not in the middle of a level)
     show(place, up = false) { dialog.dataset.theme = place; $('#above').hidden = !up; sync(); drawJournal(); dialog.showModal(); select(buttons[0]) },
     close() {
       if (panel === map) pc.pauseMap(null)

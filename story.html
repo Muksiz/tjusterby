@@ -93,9 +93,25 @@
       <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="near" d="M16 9a5 5 0 0 1 0 6"/><path class="far" d="M19 6a9 9 0 0 1 0 12"/><path class="mute" d="M16 9.5l5 5m0-5l-5 5"/></svg>Ljud</h3>
       <label class="volume">Volym <span class="slide"><span id="volumeBars" aria-hidden="true"></span><input type="range" id="volume" min="0" max="100"></span><output for="volume"></output></label>
     </div>
+    <div class="play">
+      <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8h10a5 5 0 0 1 5 5v1a3 3 0 0 1-5.4 1.8L15.5 14h-7l-1.1 1.8A3 3 0 0 1 2 14v-1a5 5 0 0 1 5-5zM7 10.5v2m-1-1h2m8.5 0h.01"/></svg>Spel</h3>
+      <fieldset class="camera"><legend>Kamera</legend>
+        <div class="choices">
+          <label><input type="radio" name="autoFollow" value="on"><span>Följ händelser</span></label>
+          <label><input type="radio" name="autoFollow" value="off"><span>Stå still</span></label>
+        </div>
+      </fieldset>
+      <fieldset class="dev"><legend>Utvecklarläge</legend>
+        <div class="choices">
+          <label><input type="radio" name="dev" value="off"><span>Av</span></label>
+          <label><input type="radio" name="dev" value="on"><span>På</span></label>
+        </div>
+      </fieldset>
+    </div>
     <div class="reset">
       <button id="resetStory"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg>Återställ spelet</button>
       <div id="confirmReset" role="group" aria-label="Återställ spelet" hidden>
+        <p>Allt som sparats raderas, även inställningarna och utvecklarläget. Det går inte att ångra.</p>
         <button id="cancelReset">Avbryt</button><button id="eraseStory">Ja, radera allt</button>
       </div>
     </div>

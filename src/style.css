@@ -8,39 +8,23 @@
            the screen, its top band clear, and the ledger scrolls in a sheet over the rest
    SURFACES no glass: nothing has a backdrop-filter. Firefox redraws one over the map's canvas on a slow path every frame
            (under 30 fps on any GPU, against about 190 without), and every browser pays for a blur of a map that moves every
-           frame. The ledger and the settings are solid (--panel), the boxes over the map a nearly opaque tint (--box, --box-hi
+           frame. The ledger is solid (--panel), the boxes over the map a nearly opaque tint (--box, --box-hi
            hovered) */
 :root{--pine:#0d3226;--pine2:#15402f;--line:#28533f;--ink:#16221d;--mut:#b4d4c5;--env:#e4b45c;--envd:#b8862e;--red:#ff5a45;--ok:#3ec27a;color-scheme:dark;
-  /* the colour theme (Inställningar): pine green (Mossa) is the default, [data-theme] on <html> picks light (Dimma) or
-     OLED (Norrsken) below. Each has its own accent, --acc, on every button, slider and selected state (--acc-hi hovered,
+  /* the colours: pine green, with an accent, --acc, on every button and selected state (--acc-hi hovered,
      --acc-ink the text on it, --acc-soft its faint form, --acc-sheen/--acc-tint the light over it); envelope manila (--env)
-     is left for the envelopes. --gold is the highlight text (money, prices): birch cream, sea teal or mint.
-     --hi is the channel of the faint washes over the panel (rgb(var(--hi) / .07)): white on dark themes, ink on the light one.
+     is left for the envelopes. --gold is the highlight text (money, prices): birch cream.
+     --hi is the channel of the faint washes over the panel (rgb(var(--hi) / .07)).
      --box the boxes that float over the map */
   --acc:#a9d8b4;--acc-hi:#c0e5c9;--acc-ink:#0f2a1e;--acc-soft:rgb(169 216 180 / .38);--acc-sheen:.28;--acc-tint:transparent;--acc-shadow:rgb(0 20 10 / .3);
   --text:#eef5f0;--strong:#fff;--hi:255 255 255;--panel:linear-gradient(#103a2c,#0c2f23);--scroll:#2f6450;--focus:#fff;
   --gold:#f2d9ae;--goldsoft:#d6b26a;--dis:#dbe9e2;--warnt:#ffd0c8;--not:#ffb4a6;
   --gtext:#c9ddd3;--tooltext:#dcebe3;--map:#15382b;--card:rgb(255 255 255 / .06);--cardt:#dbe9e2;
-  /* the surfaces. --panel is the ledger and the settings, --box the boxes over the map (--box-hi hovered); --rim lights a
+  /* the surfaces. --panel is the ledger, --box the boxes over the map (--box-hi hovered); --rim lights a
      surface's top edge and --edge draws its outline; --ctl-a/--ctl-b/--ctl-rim are the controls inside the ledger */
   --box-hi:rgb(22 64 47 / 0.88);--box:rgb(11 42 31 / .8);
   --rim:rgb(255 255 255 / .2);--edge:rgb(255 255 255 / .12);--shade:0 18px 50px rgb(0 0 0 / .32),0 2px 8px rgb(0 0 0 / .16);
   --ctl-a:rgb(255 255 255 / .08);--ctl-b:rgb(255 255 255 / .03);--ctl-rim:rgb(255 255 255 / .16)}
-/* Dimma över fjärden: misty blue-grey glass (never white), slate ink instead of black, and the sea's teal for the accent */
-html[data-theme=light]{--pine:#e3e9eb;--pine2:#eef2f3;--line:#c9d3d7;--mut:#4a5a64;--red:#d63f2e;--ok:#279356;color-scheme:light;
-  --text:#1f2d35;--strong:#142229;--hi:31 45 53;--panel:linear-gradient(#eef2f3,#e3e9eb);--scroll:#b4c2c8;--focus:#1f2d35;
-  --gold:#1b6170;--goldsoft:#715214;--dis:#3d4d56;--warnt:#8f2416;--not:#b03a2e;
-  --gtext:#3d4d56;--tooltext:#22313a;--map:#dde5e8;--card:rgb(255 255 255 / .55);--paper:#f6f8f8;--cardt:#3d4d56;
-  --box-hi:rgb(246 249 250 / 0.94);--box:rgb(238 242 243 / .88);
-  --rim:rgb(255 255 255 / .75);--edge:rgb(31 45 53 / .1);--shade:0 18px 50px rgb(25 45 55 / .16),0 2px 8px rgb(25 45 55 / .08);
-  --ctl-a:rgb(255 255 255 / .55);--ctl-b:rgb(255 255 255 / .22);--ctl-rim:rgb(255 255 255 / .8);
-  --acc:#236b7a;--acc-hi:#1c5f6d;--acc-ink:#fff;--acc-soft:rgb(35 107 122 / .35);--acc-sheen:.12;--acc-shadow:rgb(20 60 70 / .22)}
-/* Norrsken: black glass, cool grey text and an aurora mint accent with a faint violet sheen */
-html[data-theme=oled]{--pine:#000;--pine2:#0b0d0f;--line:#22282d;--mut:#a3afb9;
-  --text:#e4e9ee;--panel:#000;--scroll:#2a3036;--gtext:#c3ccd4;--tooltext:#dde4ea;--map:#000;--cardt:#d3dbe2;--gold:#7ee8c6;
-  --acc:#6ee7c0;--acc-hi:#8ff0d2;--acc-ink:#04261c;--acc-soft:rgb(110 231 192 / .32);--acc-tint:rgb(180 156 255 / .55);--acc-shadow:rgb(110 231 192 / .2);
-  --box-hi:rgb(24 24 24 / 0.94);--box:rgb(0 0 0 / .86);
-  --rim:rgb(255 255 255 / .13);--edge:rgb(255 255 255 / .09);--ctl-a:rgb(255 255 255 / .07);--ctl-b:rgb(255 255 255 / .03);--ctl-rim:rgb(255 255 255 / .11)}
 *{box-sizing:border-box;min-width:0}
 /* the hidden attribute always hides, whatever display a class gives the element */
 [hidden]{display:none!important}
@@ -59,7 +43,7 @@ h1,h2,p{margin:0}
 .game{--gap:12px;--pw:min(410px,calc(100vw - 2 * var(--gap)));--inset:calc(var(--pw) + var(--gap));--cover:calc(var(--pw) + 2 * var(--gap));height:100%;transition:--inset .3s ease,--cover .3s ease}
 .game.nopanel{--inset:0px;--cover:0px}
 
-/* the glass: a sheet of frosted glass (the ledger, the settings) and the lighter glass of the boxes over the map. The ledger's
+/* the glass: a sheet of frosted glass (the ledger) and the lighter glass of the boxes over the map. The ledger's
    controls get no blur of their own: they are lit glass on its frost (.bank, .row, .pill, ...) */
 .panel,.sheet{background:var(--panel);border:1px solid var(--edge);
   box-shadow:inset 0 1px 0 var(--rim),inset 0 -1px 0 rgb(255 255 255 / .04),var(--shade)}
@@ -89,7 +73,7 @@ h1,h2,p{margin:0}
 .lockedt{display:none;font:400 22px/1.45 "Alfa Slab One",Georgia,serif;color:var(--strong)}
 /* before the story's first level is finished (main.js LOCKED): the ledger is only its top row, saying so */
 .game.locked .panel{bottom:auto;overflow:hidden;padding-bottom:16px}
-.game.locked .panel>:not(.bank),.game.locked .bank>:not(.head),.game.locked :is(.money,.rate){display:none!important}
+.game.locked .panel>:not(.bank,#devsec),.game.locked .bank>:not(.head),.game.locked :is(.money,.rate){display:none!important}
 .game.locked .lockedt{display:block}
 .link{background:none;border:0;padding:6px 0;font-size:13px;color:var(--mut);text-decoration:underline;text-underline-offset:3px}
 .bank{position:sticky;top:0;z-index:2;background:linear-gradient(var(--ctl-a),var(--ctl-b));border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--ctl-rim),0 4px 14px rgb(0 0 0 / .1);border-radius:18px;padding:14px 16px;transition:padding .18s ease,background .18s ease,box-shadow .18s ease}
@@ -327,8 +311,6 @@ body:not(.dbgmode) .dbgonly,body.dbgmode #shopsec,body.dbgmode #projsec{display:
 .loader.out{opacity:0;pointer-events:none}
 .loadbg{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;opacity:0;filter:blur(2px) brightness(.72) saturate(.95);pointer-events:none}
 .loader.winter .loadbg{filter:blur(2px) brightness(.86) saturate(.92)}
-[data-theme=light] .loadbg{filter:blur(2px) brightness(1.08) saturate(.88)}
-[data-theme=light] .loader.winter .loadbg{filter:blur(2px) brightness(1.04) saturate(.9)}
 /* (keyframes, not a transition: the map is often ready before the page's first frame, and a transition is skipped then) */
 .loader.hasbg .loadbg{opacity:1;animation:loadbgfade 1.8s ease-in-out .35s backwards,loadbgsettle 2.6s cubic-bezier(.3,.1,.2,1) .35s backwards}
 @keyframes loadbgfade{from{opacity:0}}
@@ -418,8 +400,6 @@ body:not(.dbgmode) .dbgonly,body.dbgmode #shopsec,body.dbgmode #projsec{display:
   font:400 17px/1.3 var(--serif);font-variant-numeric:lining-nums tabular-nums;white-space:nowrap;color:var(--lit)}
 .loadpct::before,.loadpct::after{content:"";width:100%;height:1px;background:linear-gradient(90deg,transparent,currentColor);opacity:.6}
 .loadpct::after{transform:scaleX(-1)}
-[data-theme=light] .loader:not(.err) .loadline{color:var(--text)}
-[data-theme=light] .loadpct{color:var(--mut)}
 .loader.err .loadbg,.loader.err .loadpct,.loader.err .dots,.loader.err .compass{display:none}
 .loader.err .loadstatus{display:block;background:var(--box);border-radius:18px;padding:14px 18px;max-width:min(360px,100%)}
 .loader.err #loadmsg{color:var(--warnt)}
@@ -548,14 +528,7 @@ body:not(.dbgmode) .dbgonly,body.dbgmode #shopsec,body.dbgmode #projsec{display:
 .gods .gnote{font-size:13px;color:var(--mut)}
 
 
-/* the light theme: white things need an edge on a light panel */
-[data-theme=light] .gs.on{background:var(--paper);border-color:var(--ink)}
-[data-theme=light] .ic{background:var(--paper);box-shadow:inset 0 0 0 1px var(--line)}
-/* and nothing is pure white: cards are paper-coloured */
-[data-theme=light] .proj{background:var(--paper)}
-[data-theme=light] .proj:hover:not(:disabled){background:#fbf1dc}
-
-/* settings */
+/* the debug log's dialog, and developer mode's section in the panel */
 .sheet{width:min(460px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;padding:0;border-radius:24px;color:var(--text)}
 .sheet[open]{animation:appear .25s ease-out}
 .sheet::backdrop{background:rgba(4,20,14,.35)}
@@ -565,34 +538,10 @@ body:not(.dbgmode) .dbgonly,body.dbgmode #shopsec,body.dbgmode #projsec{display:
 .sheet .x{width:36px;height:36px;border-radius:11px;border:1px solid var(--edge);background:linear-gradient(var(--ctl-a),var(--ctl-b));box-shadow:inset 0 1px 0 var(--ctl-rim);display:grid;place-items:center;padding:0}
 .sheet .x svg{width:18px;height:18px}
 .sheet .x:hover{background:rgb(var(--hi) / .12)}
-.sheet fieldset{border:0;margin:0;padding:0}
-.sheet legend{float:left;width:100%;font-weight:600;font-size:14px;line-height:1.2;color:var(--mut);padding:0;margin-bottom:10px}
-.sheet legend+*{clear:both}
-.themes{display:grid;gap:10px}
-.th{display:grid;grid-template-columns:64px minmax(0,1fr);align-items:center;gap:12px;padding:8px 12px 8px 8px;border:2px solid var(--edge);border-radius:14px;background:linear-gradient(var(--ctl-a),var(--ctl-b));box-shadow:inset 0 1px 0 var(--ctl-rim);cursor:pointer}
-.th:hover{background:rgb(var(--hi) / .09)}
-.th:has(input:checked){border-color:var(--acc);background:rgb(var(--hi) / .09)}
-.th:has(input:focus-visible){outline:3px solid var(--focus);outline-offset:2px}
-.th input{position:absolute;opacity:0;pointer-events:none}
-.th b{display:block;font-size:15px}
-.th b::after{content:"✓";display:none;width:16px;height:16px;margin-left:6px;vertical-align:1px;border-radius:50%;background:var(--acc);color:var(--acc-ink);font-size:11px;font-weight:700;line-height:16px;text-align:center}
-.th:has(input:checked) b::after{display:inline-block}
-/* a little ledger in each theme's colours */
-.sw{position:relative;height:44px;border-radius:8px;overflow:hidden;border:1px solid rgb(var(--hi) / .2)}
-.sw i{position:absolute;display:block;border-radius:3px}
-.sw .m{inset:0;border-radius:0;background-image:linear-gradient(135deg,transparent 55%,rgb(40 110 150 / .8) 55%)}
-.sw .p{left:4px;top:4px;bottom:4px;width:34px;border-radius:6px;box-shadow:inset 0 1px 0 rgb(255 255 255 / .35)}
-.sw .a{left:9px;top:10px;width:22px;height:5px}
-.sw .b{left:9px;top:19px;width:14px;height:4px}
-.sw .c{left:9px;top:28px;width:13px;height:8px}
-/* (the swatches show each theme's own colours whatever theme is on, so they are spelled out here) */
-.sw.green .p{background:rgb(11 42 31 / .78)}.sw.green .m{background-color:#3c7d4f}.sw.green .a{background:#fff}.sw.green .b{background:#f2d9ae}.sw.green .c{background:#a9d8b4}
-.sw.light .p{background:rgb(238 242 243 / .84)}.sw.light .m{background-color:#9cc97c}.sw.light .a{background:#1f2d35}.sw.light .b{background:#1b6170}.sw.light .c{background:#236b7a}
-.sw.oled .p{background:rgb(0 0 0 / .84)}.sw.oled .m{background-color:#2f5b3a}.sw.oled .a{background:#e4e9ee}.sw.oled .b{background:#7ee8c6}.sw.oled .c{background:linear-gradient(100deg,#b49cff,#6ee7c0 70%)}
-.vols{display:grid;gap:12px}
-.sl{display:grid;grid-template-columns:96px minmax(0,1fr) 44px;align-items:center;gap:10px;min-height:28px;font-size:15px}
-.sl input{width:100%;accent-color:var(--acc);cursor:pointer}
-.sl output{text-align:right;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--mut)}
+#devsec fieldset{border:0;margin:0;padding:0}
+#devsec legend{float:left;width:100%;font-weight:600;font-size:14px;line-height:1.2;color:var(--mut);padding:0;margin-bottom:10px}
+#devsec legend+*{clear:both}
+#devsec fieldset+*{margin-top:14px}
 .snote{font-size:13px;color:var(--mut);margin-top:10px;line-height:1.4}
 .snote:empty{display:none}
 .segs{display:grid;grid-template-columns:repeat(var(--n, 3),1fr);border:1px solid var(--edge);border-radius:14px;padding:3px;gap:3px;background:rgb(var(--hi) / .05);box-shadow:inset 0 1px 2px rgb(0 0 0 / .12)}
@@ -604,8 +553,6 @@ body:not(.dbgmode) .dbgonly,body.dbgmode #shopsec,body.dbgmode #projsec{display:
 .segs label:has(input:focus-visible){outline:3px solid var(--focus);outline-offset:1px}
 .sbtn{width:100%;min-height:44px;margin-top:10px;font-size:15px;font-weight:600;background:linear-gradient(var(--ctl-a),var(--ctl-b));border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--ctl-rim);border-radius:14px}
 .sbtn.plain:hover{background:rgb(var(--hi) / .13)}
-.sbtn.danger:hover,.sbtn.danger.armed{background:var(--red);border-color:var(--red);color:#fff;box-shadow:inset 0 1px 0 rgb(255 255 255 / .28)}
-.sheet fieldset>.sbtn.danger{margin-top:0}
 /* Lovisa: the town's own anger, and the complaint's quote */
 .lmeter{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:13px}
 .lmeter span:first-child{flex:1}
