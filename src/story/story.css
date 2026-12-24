@@ -193,7 +193,7 @@ body:has(#pause[open])>.hud{visibility:hidden}
 #pause nav svg,#options svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 #pause nav svg{color:var(--accent)}
 #pause nav button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 32%,#171411)}
-#pause nav button:focus-visible:hover{outline:none}
+#pause nav button[aria-pressed=true]:focus-visible{outline:none}
 #pause>section{min-width:0;min-height:0;padding:var(--pad);overflow:auto}
 #pause #pauseMap{padding:0;display:grid;color:var(--ink)}
 #pauseMap .mapkeys,#pauseMap .legend{display:none}
