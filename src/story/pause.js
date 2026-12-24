@@ -1,5 +1,5 @@
 // The computer and the pause menu share one map, including its camera and explored regions.
-export function createPause(dialog, { pc, journal, resume, escaping, settings, change, reload, reset }) {
+export function createPause(dialog, { pc, journal, resume, escaping, settings, change, reload, reset, above }) {
   const $ = s => dialog.querySelector(s), buttons = [...dialog.querySelectorAll('nav button')]
   const map = $('#pauseMap'), volume = $('#volume')
   // the volume as a row of bars, one for every 5 %, under a see-through slider
@@ -82,14 +82,15 @@ export function createPause(dialog, { pc, journal, resume, escaping, settings, c
   $('#options').onchange = e => { if (e.target.type === 'radio') update(e.target.name, e.target.value) }
   volume.oninput = () => update('master', volume.valueAsNumber)
   $('#reloadStory').onclick = reload
+  $('#above').onclick = () => { resume(); above() }
   $('#resetStory').onclick = () => confirm(true)
   $('#cancelReset').onclick = () => { confirm(false); $('#resetStory').focus() }
   $('#eraseStory').onclick = () => {
     try { reset() } catch { $('#settingsError').textContent = 'Spelet kunde inte återställas.' }
   }
   return {
-    // place: where the player is: its colours (story.css)
-    show(place) { dialog.dataset.theme = place; sync(); drawJournal(); dialog.showModal(); select(buttons[0]) },
+    // place: where the player is: its colours (placethemes.css); up: the map can be seen from above from here, as Tycoon
+    show(place, up = false) { dialog.dataset.theme = place; $('#above').hidden = !up; sync(); drawJournal(); dialog.showModal(); select(buttons[0]) },
     close() {
       if (panel === map) pc.pauseMap(null)
       panel.hidden = true

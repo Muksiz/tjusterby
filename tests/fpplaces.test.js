@@ -150,7 +150,7 @@ describe('the switch between the map and a place (fpplaces.js)', () => {
 })
 
 describe('the ways in from the map', () => {
-  const { placeAt, doorOf } = createOuting()
+  const { placeAt } = createOuting()
   test('the house: its way in found where homeEntryAt sees it, and nowhere else', () => {
     const [x0, z0] = homeLocalToWorld(PLAYER_HOME.door.u, PLAYER_HOME.door.v)
     // (the quick check of how far off it is never cuts off part of the way in)
@@ -168,15 +168,9 @@ describe('the ways in from the map', () => {
     expect(placeAt(x0 + 200, z0)).toBe(null)
   })
 
-  test('a click on the house leads home, to the one there is; on the levels nowhere', () => {
-    expect(doorOf('playerHome')).toBe('home')
-    for (const kind of ['refinery', 'swim', 'bale', undefined]) expect(doorOf(kind)).toBe(null)
-  })
-
-  test('the map builds no places of its own: its click hands over to the game\'s page, and only there are they built', () => {
+  test('the map builds no places of its own: they are the game\'s page\'s', () => {
     const src = f => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8')
     for (const f of ['world/index.js', 'main.js']) expect(src(f)).not.toMatch(/homeworld|bathworld|oilworld|cabinworld|datacenterworld|createPlaceSwitch/)
-    expect(src('world/index.js')).toMatch(/guest\?\.doorOf\(h\.kind\)\) guest\.go\(/)
   })
 
   test('every place says where one is going, and can be loaded', () => {

@@ -45,7 +45,7 @@ const DEV = new URLSearchParams(location.search).has('dev')
 // The map is a part of the game's page (story.html): it runs there in a frame (?story=ute, src/story/outing.js) while the
 // player is out. By itself (OUT false) only for tools: ?dev, ?bench and ?nobudget (index.html's head)
 const OUT = new URLSearchParams(location.search).get('story') === 'ute'
-let shade = null, outside = null, outsideLocked = false
+let shade = null, outside = null, outing = null, outsideLocked = false
 // (the one Tycoon there is; 'tjusterby-idle', from when it was a game of its own, is left as it was and never read)
 const SAVE = 'tjusterby-story-idle' + (DEV ? '-dev' : '')
 const JED_PAGE = new URLSearchParams(location.search).get('korsningar')
@@ -556,7 +556,7 @@ function tip(kind, h) {
   switch (kind) {
     case 'bale': return `<b>Höbal</b>Klicka för +${eur(clickValue(S))}`
     case 'golden': return '<b>Guldbal!</b>Klicka innan den försvinner'
-    case 'playerHome': return '<b>Ditt hus i Tjusterby</b>Klicka eller gå fram till dörren för att stiga in'
+    case 'playerHome': return '<b>Ditt hus i Tjusterby</b>Det med hängmattan'
     case 'traktor': case 'lastbil': case 'buss': case 'tag': return `<b>${NAMES[kind]}</b>${own(kind)}<i>Klicka för att följa</i>`
     case 'sopbil': return `<b>Sopbil</b>Nylands sopor till Valkom · ${own('sopbil')}${S.sop.job ? `<br>${S.sop.job.n} kör åt ${S.sop.job.from}` : ''}<i>Klicka för att följa</i>`
     case 'ville': return `<b>Ville</b>${h?.obj?.userData.out ? 'På väg till Gupittaa med en portfölj i baksätet' : 'På väg hem från Gupittaa'} · ${S.villes} ${S.villes === 1 ? 'resa' : 'resor'} hittills<i>Klicka för att följa</i>`
@@ -578,8 +578,8 @@ function tip(kind, h) {
     case 'biltema': return `<b>Biltema</b>I Kungsporten. Dumperförarnas kaffe${shift()}`
     case 'schakt': return `<b>Box Schakt</b>${S.own.grav} grävmaskiner · +${eur(unitRate(S, 'grav') * incomeFactor(S))}/s var${S.done.p_kross ? '<br>Med egen bergkross' : ''}`
     case 'rink': return '<b>Hinthaaran Junnut</b>Hockeylaget med din logga på tröjan'
-    case 'refinery': return '<b>Sköldviks raffinaderi</b>Nattskiftet pågår, dygnet runt<i>Klicka eller gå fram till grinden för att stiga in</i>'
-    case 'swim': return `<b>Simhallen</b>${S.done.p_varme ? '31 grader, uppvärmd av servrarna' : 'Borgå simhall, större än den ser ut'}<i>Klicka eller gå fram till dörren för att stiga in</i>`
+    case 'refinery': return '<b>Sköldviks raffinaderi</b>Nattskiftet pågår, dygnet runt'
+    case 'swim': return `<b>Simhallen</b>${S.done.p_varme ? '31 grader, uppvärmd av servrarna' : 'Borgå simhall, större än den ser ut'}`
     case 'football': return '<b>Tolkis bollplaner</b>På sommaren spelar byn fotboll här. På vintern ligger snön orörd'
     case 'station': return '<b>Tjusterby C</b>23 minuter till Helsingfors'
     case 'snigel': return '<b>Snigel</b>Bensinstationen vid E18. Kaffe, korv och diesel dygnet runt'
@@ -591,9 +591,9 @@ function tip(kind, h) {
     case 'hq': return '<b>Tjusterby Hö</b>Huvudkontoret i Kreppelby. Glasfasad, höbal i receptionen'
     case 'krep': return `<b>Kreppelby</b>${krepBuilt(S)} av 4 skyskrapor${krepBuilt(S) >= 4 ? ' · metropol' : ''} · all inkomst +${Math.round((allMul(S) - 1) * 100)} %`
     case 'krepSt': return '<b>Kreppelby station</b>Östbanan stannar vid skyskraporna'
-    case 'borgaSt': return `<b>Borgå station</b>Östbanan mot Helsingfors, Lovisa och Kotka${lovisaOpen(S) ? '<i>Klicka för att åka till Lovisa</i>' : S.route === 'ostbanan' ? '<br>Lovisa: tågen går dit när Östbanan förlängs, efter godstågen från Sköldvik' : ''}`
+    case 'borgaSt': return `<b>Borgå station</b>Östbanan mot Helsingfors, Lovisa och Kotka${lovisaOpen(S) ? '' : S.route === 'ostbanan' ? '<br>Lovisa: tågen går dit när Östbanan förlängs, efter godstågen från Sköldvik' : ''}`
     // Lovisa (the second board)
-    case 'lovisaSt': return '<b>Lovisa station</b>Östbanan mot Borgå och Kotka<i>Klicka för att åka tillbaka till Borgå</i>'
+    case 'lovisaSt': return '<b>Lovisa station</b>Östbanan mot Borgå och Kotka'
     case 'lovisaKyrka': return '<b>Lovisa kyrka</b>Rött tegel och ett grönt torn, syns ända från E18'
     case 'lovisaRadhus': return '<b>Lovisa rådhus</b>Vid torget. Här har ingen fått något kuvert, ännu'
     case 'valkom': return S.done.p_sophamn ? `<b>Sophamnen i Valkom</b>Hela Nylands sopor går ut härifrån. Det märks på lukten${S.klag.ignored ? `<br>${S.klag.ignored} obesvarade klagomål` : ''}` : '<b>Valkom hamn</b>Sågat virke ut, och dit går den gamla banan från Lahtis'
@@ -665,7 +665,7 @@ $('#fnext').addEventListener('click', () => world?.followCycle(1))
 $('#fstop').addEventListener('click', () => { world?.stopFollow(); followChip(null) })
 // Out on the map Esc pauses the game (story.html's menu), on foot and in the car as over the map. The browser can consume
 // Esc to release pointer lock: that release is the Esc. Ignore any duplicate key event (world/mouselock.js).
-const outsideEscape = () => outside?.tellParent({ pause: true })
+const outsideEscape = () => outside?.tellParent({ pause: true, you: outing?.you() })
 addEventListener('keydown', e => {
   if (e.key !== 'Escape' || world?.mouseEscaping || (OUT && e.repeat)) return
   if (paperAt != null) closePaper()
@@ -861,7 +861,7 @@ async function boot() {
   }
   if (import.meta.env.DEV) { window.__world = world; window.__sound = bedLevels }
   drawWorld()
-  if (OUT) outside.goOutside(world, new URLSearchParams(location.search), { reduce, hint: s => { $('#fphint').hidden = !s; if (s) $('#fphint').textContent = s } })
+  if (OUT) outing = outside.goOutside(world, new URLSearchParams(location.search), { reduce, hint: s => { $('#fphint').hidden = !s; if (s) $('#fphint').textContent = s } })
   renderLoad(loadState.finish())
   // The whole gyroscope swings flat and points north during the fade, each part from its current angle.
   if (!reduce) {
@@ -1767,6 +1767,9 @@ if (OUT) {
   addEventListener('message', e => {
     if (e.origin !== location.origin || e.source !== parent) return
     if (e.data?.story === 'escup') { world?.storyEscUp(); return }
+    // (chosen in the pause menu: the map from above, and back down from there)
+    if (e.data?.story === 'above') { world?.leaveWalk(); return }
+    if (e.data?.story === 'back') { outing?.back(); return }
     if (!['pause', 'wake'].includes(e.data?.story)) return
     const on = e.data.story === 'pause'
     if (on !== paused) { paused = on; last = performance.now(); pauseAudio(on) }

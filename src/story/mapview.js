@@ -10,8 +10,9 @@ const LABEL = { big: [17, 700, 0], sub: null, v: [13, 600, .42], part: [12, 500,
 const ROADS = [['grus', '#7b6a4a', '#dccaa0', .9], ['road', '#5d6358', '#f6f1e2', .22], ['ramp', '#8a5b1f', '#f3c069', .4], ['e18', '#7a4a16', '#f0a93c', 0]]
 const kindOf = r => r.kind === 'e18' || r.kind === 'ramp' ? r.kind : r.w < 6 ? 'grus' : 'road'
 
-// box: the element it fills; hooks: pins() → [{ id, at: [x, z], title, state }], onPin(id), open() → the explored regions' ids
-export function createMapView(box, { pins, onPin, open, reduce = false }) {
+// box: the element it fills; hooks: pins() → [{ id, at: [x, z], title, state }], onPin(id), open() → the explored regions' ids;
+// you() → where the player is [x, z], or null; onYou(): that marker was pressed
+export function createMapView(box, { pins, onPin, open, you = () => null, onYou, reduce = false }) {
   const cv = document.createElement('canvas'), ctx = cv.getContext('2d', { alpha: false }), marks = document.createElement('div')
   cv.tabIndex = 0; cv.setAttribute('role', 'application'); cv.setAttribute('aria-label', 'Karta över Tjusterby, Borgå och Sköldvik. Dra för att flytta, scrolla för att zooma.')
   marks.className = 'marks'; box.append(cv, marks)
@@ -88,6 +89,9 @@ export function createMapView(box, { pins, onPin, open, reduce = false }) {
     const mark = (cls, at, html, label, fn) => { const b = document.createElement(fn ? 'button' : 'span'); b.className = 'mark ' + cls; b.dataset.x = at[0]; b.dataset.z = at[1]; b.innerHTML = html; if (fn) { b.type = 'button'; b.setAttribute('aria-label', label); b.addEventListener('click', fn) } marks.append(b) }
     mark('home', HOME, '<i></i><b>Hemma</b>')
     for (const p of pins()) mark(`pin ${p.state}`, p.at, `<i></i><b>${p.title}</b>`, `Uppdrag: ${p.title}`, () => onPin(p.id))
+    // (last, over the rest)
+    const at = you()
+    if (at) mark('you', at, '<i></i><b>Du är här</b>', 'Du är här. Tillbaka till första person', onYou)
     dirty = true; touch()
   }
 

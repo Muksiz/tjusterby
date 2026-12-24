@@ -138,6 +138,9 @@ body:has(#ask:not([hidden])) #prompt{display:none}
 .mark i{position:absolute;width:16px;height:16px;margin:-8px;border-radius:50%;background:#fff;border:4px solid var(--pine);box-shadow:0 1px 5px rgb(0 0 0 / .5)}
 .mark b{position:absolute;left:14px;top:-15px;white-space:nowrap;font-size:14px;font-weight:600;line-height:22px;padding:4px 10px;border-radius:7px;background:var(--pine);color:#fff}
 .mark.home b{display:none}
+/* (where the player is: under its place, so a mission's name there is read too) */
+.mark.you i{background:var(--gold);border-color:#fff}
+.mark.you b{left:0;top:14px;transform:translateX(-50%);background:var(--ink);color:#fff;font-size:13px}
 button.mark i,button.mark b{pointer-events:auto}
 .pin i{width:24px;height:24px;margin:-12px;background:var(--gold);border-color:var(--gold-ink)}
 .pin b{left:18px;background:var(--gold);color:var(--gold-ink)}
@@ -191,6 +194,8 @@ body:has(#pause[open])>:is(.hud,.fps){visibility:hidden}
 #pause [data-panel=journal]{--accent:var(--diary)}
 #pause [data-panel=options]{--accent:var(--opts)}
 #pause nav{display:grid;gap:6px}
+#pause .above{margin-top:auto;text-align:left;padding:12px 17px;border-radius:2px;color:var(--sub);font-size:16px}
+#pause .above:is(:hover,:focus-visible){color:var(--text);background:color-mix(in srgb,var(--map) 32%,var(--base))}
 #pause nav button{display:flex;align-items:center;gap:15px;text-align:left;min-height:54px;padding:12px 17px;border-radius:2px;color:var(--text);font-size:clamp(17px,1.55vw,21px)}
 #pause nav svg,#options svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 #pause nav svg{color:var(--accent)}
