@@ -36,6 +36,6 @@ describe('Borgåbladet on the computer at home', () => {
     expect(page('index.html')).not.toMatch(/id="v(paper|roads)"/)
     expect(page('index.html')).toContain('id="roadbox"')
     expect(page('story.html')).toContain('data-tab="bladet"')
-    expect(page('src/main.js')).toContain("story === 'roads'")
+    expect(page('src/main.js')).toContain('openRoads()')
   })
 })

@@ -7,8 +7,8 @@
 <!-- the game is story.html, which runs this page, the map with Tycoon, in a frame (?story=ute). By itself it is only for tools: ?dev, ?bench, ?nobudget -->
 <script>if (self === top && !/[?&](dev|bench|nobudget)\b/.test(location.search)) location.replace('story.html' + location.search)</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230d3226'/%3E%3Crect x='6' y='9' width='20' height='14' rx='2' fill='%23e4b45c'/%3E%3Cpath d='M6 10l10 8 10-8' fill='none' stroke='%23b8862e' stroke-width='2'/%3E%3C/svg%3E">
-<!-- the colour theme and quality mode are set before the page is drawn, so light/OLED or low-quality players never see a flash -->
-<script>try { const p = JSON.parse(localStorage.getItem('tjusterby-3d-prefs')); if (p.theme === 'light' || p.theme === 'oled') document.documentElement.dataset.theme = p.theme; if (p.quality === 'low') document.documentElement.dataset.quality = 'low' } catch {}</script>
+<!-- the quality mode is set before the page is drawn, so low-quality players never see a flash -->
+<script>try { const p = JSON.parse(localStorage.getItem('tjusterby-3d-prefs')); if (p.quality === 'low') document.documentElement.dataset.quality = 'low' } catch {}</script>
 <!-- the picture the map behind the loading compass is painted from (src/loader.js) -->
 <link rel="preload" as="image" href="/map/main/ground.png">
 <!-- the loading compass gets one of its colourings (src/style.css) at random -->
@@ -39,25 +39,6 @@
       <p class="warn" id="warn" hidden></p>
     </section>
 
-    <section class="sec dbgonly" id="toolsec" aria-label="Felsökningsverktyg">
-      <h2>Felsökningsverktyg</h2>
-      <div class="dbgtools" id="dbgtools">
-        <p class="dbgsel" id="dbgsel" role="status">Ingen korsning vald</p>
-        <div class="dbgtgrid">
-          <button type="button" data-sum="lastbil">+10 tankbilar</button>
-          <button type="button" data-sum="buss">+10 bussar</button>
-          <button type="button" data-sum="dumper">+10 dumprar</button>
-          <button type="button" data-sum="bil">+20 bilar</button>
-          <button type="button" id="dbgq">Köer in i korsningen</button>
-          <button type="button" id="dbgff">Spola fram 30 s</button>
-          <button type="button" id="dbgunsum">Ta bort tillkallade</button>
-          <button type="button" id="dbgjed">Korsningsverktyg</button>
-          <button type="button" id="dbgjpage">Korsningar (egen sida)</button>
-          <button type="button" id="dbgasset">Modellredigerare</button>
-        </div>
-        <p class="snote">Verktygen gäller korsningen du följer (klicka på ett K-märke), annars den närmast mitten av vyn.</p>
-      </div>
-    </section>
     <section class="sec" id="polsec" hidden>
       <h2><button class="sech" type="button" aria-expanded="true"><span>Politik</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></h2>
       <div class="two">
@@ -192,7 +173,6 @@
     <section class="dbg" id="dbg" aria-label="Felsökning" hidden>
       <button class="dbgh" id="dbgfold" type="button" aria-expanded="true" aria-controls="dbgtext">Felsökning<span class="dbgfh" id="dbgfh">Dölj</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <pre id="dbgtext"></pre>
-      <div class="dbgbtns" id="dbgbtns"><button type="button" id="dbgsave">Spara logg</button><button type="button" id="dbgclear">Nollställ</button></div>
     </section>
     <div class="follow" id="follow" hidden><button class="farr" id="fprev" type="button" aria-label="Föregående fordonstyp" title="Föregående fordonstyp">‹</button><span id="followt">Följer <span id="followk"></span></span><button class="farr" id="fnext" type="button" aria-label="Nästa fordonstyp" title="Nästa fordonstyp">›</button><button class="farr" id="fstop" type="button" aria-label="Sluta följa" title="Sluta följa" hidden>✕</button><small id="radio" hidden></small></div>
     <section class="roadbox" id="roadbox" aria-labelledby="roadh" hidden>
@@ -289,82 +269,6 @@
     <div class="dbgdbtns"><button class="sbtn plain" type="button" id="dbgshare" hidden>Dela</button><button class="sbtn plain" type="button" id="dbgimgdl" hidden>Ladda ner bild</button></div>
     <div class="dbgdbtns"><button class="sbtn plain" type="button" id="dbgdone">Klar</button><button class="sbtn plain" type="button" id="dbgdl">Ladda ner</button><button class="sbtn" type="button" id="dbgcopy">Kopiera</button></div>
   </div>
-</dialog>
-<dialog class="sheet" id="settings" aria-labelledby="seth">
-  <form method="dialog">
-    <header><h2 id="seth">Inställningar</h2><button class="x" type="submit" aria-label="Stäng"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></header>
-    <fieldset id="toolset" hidden>
-      <legend>Verktyg</legend>
-      <div class="toolbtns">
-        <button class="sbtn plain" type="button" id="setmcheck">Kartgenomgång</button>
-        <button class="sbtn plain" type="button" id="setjpage">Korsningar</button>
-        <button class="sbtn plain" type="button" id="setasset">Modeller</button>
-      </div>
-      <p class="snote" id="toolnote">Kartgenomgången, korsningsverktyget och modellredigeraren, var på sin egen sida.</p>
-    </fieldset>
-    <fieldset class="themes" aria-label="Färgtema">
-      <label class="th"><input type="radio" name="theme" value="green"><span class="sw green" aria-hidden="true"><i class="m"></i><i class="p"></i><i class="a"></i><i class="b"></i><i class="c"></i></span><b>Tallgrön</b></label>
-      <label class="th"><input type="radio" name="theme" value="light"><span class="sw light" aria-hidden="true"><i class="m"></i><i class="p"></i><i class="a"></i><i class="b"></i><i class="c"></i></span><b>Ljust</b></label>
-      <label class="th"><input type="radio" name="theme" value="oled"><span class="sw oled" aria-hidden="true"><i class="m"></i><i class="p"></i><i class="a"></i><i class="b"></i><i class="c"></i></span><b>OLED</b></label>
-    </fieldset>
-    <fieldset class="vols" aria-label="Ljud">
-      <label class="sl"><span>Huvudvolym</span><input type="range" name="master" min="0" max="100" step="1"><output></output></label>
-      <label class="sl"><span>Effekter</span><input type="range" name="sfx" min="0" max="100" step="1"><output></output></label>
-      <label class="sl"><span>Omgivning</span><input type="range" name="amb" min="0" max="100" step="1"><output></output></label>
-      <label class="sl"><span>Radio</span><input type="range" name="radio" min="0" max="100" step="1"><output></output></label>
-    </fieldset>
-    <fieldset>
-      <legend>Grafik</legend>
-      <div class="segs two">
-        <label><input type="radio" name="quality" value="low"><span>Låg</span></label>
-        <label><input type="radio" name="quality" value="high"><span>Hög</span></label>
-      </div>
-      <p class="snote" id="qnote"></p>
-      <button class="sbtn plain" id="reload" type="button" hidden>Ladda om kartan nu</button>
-    </fieldset>
-    <fieldset>
-      <legend>Grafikmotor</legend>
-      <div class="segs two">
-        <label><input type="radio" name="renderer" value="webgl"><span>WebGL 2</span></label>
-        <label><input type="radio" name="renderer" value="webgpu"><span>WebGPU</span></label>
-      </div>
-      <p class="snote" id="gnote"></p>
-      <button class="sbtn plain" id="greload" type="button" hidden>Ladda om kartan nu</button>
-    </fieldset>
-    <fieldset>
-      <legend>Kamera</legend>
-      <div class="segs two">
-        <label><input type="radio" name="autofollow" value="on"><span>Följ händelser</span></label>
-        <label><input type="radio" name="autofollow" value="off"><span>Stå still</span></label>
-      </div>
-    </fieldset>
-    <fieldset>
-      <legend>Utvecklarläge</legend>
-      <div class="segs two">
-        <label><input type="radio" name="dev" value="off"><span>Av</span></label>
-        <label><input type="radio" name="dev" value="on"><span>På</span></label>
-      </div>
-    </fieldset>
-    <fieldset id="debugset" hidden>
-      <legend>Felsökningsläge</legend>
-      <div class="segs two">
-        <label><input type="radio" name="debug" value="off"><span>Av</span></label>
-        <label><input type="radio" name="debug" value="on"><span>På</span></label>
-      </div>
-      <p class="snote">Alla fordon på kartan, vägarna och rutterna, varför fordonen står, och vart det fordon du följer är på väg. Klicka på ett fordon (även en bil) för att följa det.</p>
-      <p class="snote">Stresstest: fler fordon än taket i vanligt spel (och lika många gånger fler bilar).</p>
-      <div class="segs">
-        <label><input type="radio" name="stress" value="1"><span>1×</span></label>
-        <label><input type="radio" name="stress" value="2"><span>2×</span></label>
-        <label><input type="radio" name="stress" value="3"><span>3×</span></label>
-      </div>
-    </fieldset>
-    <fieldset>
-      <button class="sbtn danger" id="restart" type="button">Börja om från början</button>
-      <button class="sbtn danger" id="erase" type="button">Radera all sparad data</button>
-      <p class="snote">Raderar allt som sparats i Tjusterby Tycoon. Inställningarna finns kvar.</p>
-    </fieldset>
-  </form>
 </dialog>
 <script type="module" src="/src/main.js"></script>
 </body>
