@@ -2,8 +2,8 @@
 // round each part) levelled flat, so the stores, the stations, the pitches
 // and the rest stand on level ground and not half sunk into a slope. No DOM, no three.js.
 import { gameFootprints } from './game.js'
+import { smooth } from './geo.js'
 
-const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
 const lerp = (a, b, t) => a + (b - a) * t
 
 // parts of one place, levelled together at one height (the bar and its screen and front; Radio Gupi's mast and hut)

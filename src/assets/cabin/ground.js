@@ -5,12 +5,10 @@ import { Fn, attribute, cameraPosition, float, instanceIndex, mix, positionGeome
 import * as THREE from 'three/webgpu'
 import { WATER, YARD, groundAt, pathAt } from '../../world/cabinplan.js'
 import { BOXED, REACH, canopy, covered, lawnAt, outOf, rockAt } from '../../world/cabinvista.js'
-import { rng } from '../../world/geo.js'
+import { rng, smooth, lump } from '../../world/geo.js'
 import { clumpGeometry } from '../../world/plants.js'
 import { CSURF } from './surfaces.js'
 
-const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
-const lump = (x, z) => Math.sin(x * .71 + z * .43) * .5 + Math.sin(x * .33 - z * .87 + 2) * .5
 // The grid the land and the sea are drawn on: close together where one walks, wider and wider out to the horizon. In
 // slices (a generator): { xs, zs, ys, nx, nz, vista }
 export function* landGrid(vista, low) {
@@ -38,9 +36,9 @@ export function* groundSteps(S, land) {
         y += lump(x * 5, z * 5) * .012 - path * .035 - gravel * .03
         if (covered(x, z, -.5)) y -= .12
         mixes.set([lawn * (1 - path * .9), Math.max(gravel, Math.hypot(x - YARD.bil.x, z - YARD.bil.z) < 3.6 ? .9 : 0), rock, path], i * 4)
-        wood[i * 2] = (1 - lawn) * (1 - rock) * (1 - path) * (1 - gravel) * sm(15, 25, Math.hypot(x, z - 1))
+        wood[i * 2] = (1 - lawn) * (1 - rock) * (1 - path) * (1 - gravel) * smooth(15, 25, Math.hypot(x, z - 1))
       } else if (h > WATER - 1) {
-        const w = vista.wooded(x, z), top = canopy(vista, x, z), rock = 1 - sm(.7, vista.onSkerry(x, z) ? 3.4 : 1.7, h - WATER + lump(x * .3, z * .3) * .4)
+        const w = vista.wooded(x, z), top = canopy(vista, x, z), rock = 1 - smooth(.7, vista.onSkerry(x, z) ? 3.4 : 1.7, h - WATER + lump(x * .3, z * .3) * .4)
         const gravel = out < 60 && z > 0 ? pathAt(x, z, true) : 0
         y += top; mixes.set([w ? 0 : .8 * (1 - rock), gravel, top ? 0 : rock, 0], i * 4); wood[i * 2] = w ? (1 - rock) * (1 - gravel) : 0; wood[i * 2 + 1] = Math.min(1, top / 4)
       } else mixes[i * 4 + 2] = 1
@@ -82,7 +80,7 @@ export function buildGrass(S, low, reduce, time) {
   const geos = [clumpGeometry({ blades: 9, height: .17, width: .013, spread: .13, lean: .5 }), clumpGeometry({ blades: 11, height: .42, width: .015, spread: .12, lean: .34, ear: .05, seed: 3 })]
   const step = low ? .34 : .185
   for (let x = -23; x < 23; x += step) for (let z = -26; z < 23; z += step) {
-    const px = x + r() * step, pz = z + r() * step, k = lawnAt(px, pz), path = Math.max(pathAt(px, pz), pathAt(px, pz, true)), wild = sm(.35, .9, lump(px * .8, pz * .8) * .5 + .5) * sm(6, 12, Math.hypot(px, pz)) + sm(.12, .3, path) * sm(.6, .3, path) * .3
+    const px = x + r() * step, pz = z + r() * step, k = lawnAt(px, pz), path = Math.max(pathAt(px, pz), pathAt(px, pz, true)), wild = smooth(.35, .9, lump(px * .8, pz * .8) * .5 + .5) * smooth(6, 12, Math.hypot(px, pz)) + smooth(.12, .3, path) * smooth(.6, .3, path) * .3
     const by = BOXED.some(([a, b, c, d]) => { const e = Math.max(a - px, px - b, c - pz, pz - d); return e > 0 && e < .28 })
     if (covered(px, pz) || path > .3 + r() * .3 || r() > (k > .05 ? .3 + k * .75 : .1) || Math.hypot(px - YARD.bil.x, pz - YARD.bil.z) < 2.6 || Math.hypot(px - YARD.eldstad.x, pz - YARD.eldstad.z) < 1.5 || groundAt(px, pz) < WATER + .5) continue
     const tall = by && r() < .5 || r() < wild * .3, key = Math.floor(px / T) + ',' + Math.floor(pz / T) + ',' + +tall

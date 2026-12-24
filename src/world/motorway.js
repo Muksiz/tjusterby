@@ -2,7 +2,7 @@
 // streets as drawn (roadgraph.js streets; the traffic graph leaves the ramps out). ways.js planner plans over it and
 // fleet.js streetWays makes the pieces of a route from it. No three.js.
 import { lerp, smooth } from './geo.js'
-import { TYPES } from './roadgraph.js'
+import { TYPES, dist } from './roadgraph.js'
 
 // the lane's middle out from the motorway's (roadgraph.js TYPES.motorvag: the right one of its two, which the trucks and
 // buses keep to), how far a vehicle takes to ease between it and a ramp's tip, the least it drives between two ramps, and
@@ -10,7 +10,6 @@ import { TYPES } from './roadgraph.js'
 // cost on top (HOP: not worth it for a short way)
 export const LANE = TYPES.motorvag.lane, EASE = 26, LEAST = 60, COST = .6, HOP = 40
 
-const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
 const measure = line => { const s = [0]; for (let i = 1; i < line.length; i++) s.push(s[i - 1] + dist(line[i], line[i - 1])); return s }
 // the nearest point of a line to p: { s, d, side: 1 if p is to its right going along it, -1 to its left }
 function nearest(line, s, p) {

@@ -3,12 +3,11 @@
 // index.js (surroundings); without it there is only the hall's own lawn. No DOM, no three.js.
 import { HALL_TURN } from './bathentry.js'
 import { ROOMS, ROOM_IDS, UP } from './bathplan.js'
-import { rng } from './geo.js'
+import { rng, clamp, smooth } from './geo.js'
 import { KINDS } from './paint.js'
 import { CHUNK } from './lod.js'
 import { SIGHTS } from './sights.js'
 
-const clamp = (v, a, b) => v < a ? a : v > b ? b : v, ease = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }
 // metres a map unit: the houses a little over life size, the hall over no more than some fifteen of them, and Borgå torg
 // right outside its long windows. AT: how far south of the map's building its front stands; H0: the map's height at y 0
 export const PER = 1.8, AT = 20, H0 = 3.95, FRONT = 28, REACH = 1500
@@ -33,7 +32,7 @@ export function lotD(x, z) {
   return Math.sqrt(d)
 }
 // level at the pools' side, up to the street south of the aula
-export const lotY = (x, z) => LOW + (UP - .08 - LOW) * ease(28, 30.5, z) * ease(52, 45, x) * ease(-58, -50.5, x)
+export const lotY = (x, z) => LOW + (UP - .08 - LOW) * smooth(28, 30.5, z) * smooth(52, 45, x) * smooth(-58, -50.5, x)
 
 // the rooms the town is seen from: those with a window, a glass roof's gable or a glass wall in them
 export const LOOKS_OUT = new Set(ROOM_IDS.filter(id => ROOMS[id].windows.length || ROOMS[id].custom === 'glasshouse'))
@@ -47,12 +46,12 @@ export function createTown(map = null) {
     const [mx, mz] = toMap(x, z), h = map.height(bx(mx), bz(mz)), d = Math.hypot(x - MID[0], z - MID[1])
     if (h <= 0 || d < 520) return yOf(h)
     const out = beyond(mx, mz)
-    return yOf(h) + 1.3 * PER * ease(520, 1300, d) * Math.max(0, h - 3) + (out > 0 ? ease(0, 420, out) * ease(0, 9, h) * Math.max(0, 18 + 15 * Math.sin(x * .0043 + z * .0021) + 9 * Math.sin(z * .0067 - x * .0038 + 1)) : 0)
+    return yOf(h) + 1.3 * PER * smooth(520, 1300, d) * Math.max(0, h - 3) + (out > 0 ? smooth(0, 420, out) * smooth(0, 9, h) * Math.max(0, 18 + 15 * Math.sin(x * .0043 + z * .0021) + 9 * Math.sin(z * .0067 - x * .0038 + 1)) : 0)
   }
   // how far outside the map, in metres
   const beyond = (mx, mz) => Math.hypot(mx - bx(mx), mz - bz(mz)) * PER
   // (the lot goes over into the town within some thirty metres)
-  const y = (x, z) => { const d = lotD(x, z); if (d < 3) return lotY(x, z); if (d > 34) return mapY(x, z); const k = ease(3, 34, d); return lotY(x, z) * (1 - k) + mapY(x, z) * k }
+  const y = (x, z) => { const d = lotD(x, z); if (d < 3) return lotY(x, z); if (d > 34) return mapY(x, z); const k = smooth(3, 34, d); return lotY(x, z) * (1 - k) + mapY(x, z) * k }
   const kindAt = (x, z) => { if (!G) return ''; const [mx, mz] = toMap(x, z), i = Math.floor(mx - G.x0), j = Math.floor(mz - G.z0); return i < 0 || j < 0 || i >= G.w || j >= G.h ? '' : KINDS[map.idx[j * G.w + i]] ?? '' }
   // (past the map's edge it is all woods, but for a clearing here and there)
   const wooded = (x, z) => { const k = kindAt(x, z); return (k ? /forest|wood/.test(k) : !!G && beyond(...toMap(x, z)) > 0 && Math.sin(x * .008 + z * .005) + Math.sin(x * .0037 - z * .0096 + 2) > -.9) && y(x, z) > RIVER + .8 }
@@ -62,7 +61,7 @@ export function createTown(map = null) {
 // how high the woods' tops stand over the ground far off, where they are only a sheet of them
 export function treetops(town, x, z) {
   const d = Math.hypot(x - MID[0], z - MID[1])
-  return d < 560 || !town.wooded(x, z) ? 0 : ease(560, 700, d) * (8.5 + 1.6 * Math.sin(x * .083) * Math.sin(z * .067) + 1.1 * Math.sin(x * .19 + z * .13))
+  return d < 560 || !town.wooded(x, z) ? 0 : smooth(560, 700, d) * (8.5 + 1.6 * Math.sin(x * .083) * Math.sin(z * .067) + 1.1 * Math.sin(x * .19 + z * .13))
 }
 
 // What stands where: { near: the map's houses drawn with their own models, far: the rest, old: Gamla Borgå's, garages,

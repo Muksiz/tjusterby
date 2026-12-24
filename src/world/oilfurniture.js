@@ -1,7 +1,7 @@
 // Sköldvik refinery from the inside: what its houses are furnished with. Chairs, desks, sofas, plants, lamps, shelves and
 // what hangs on the walls, built with oilkit.js. What there are many of is a model made once and set down (S.stamp). A
 // piece's own front is +z. No DOM, no three.js.
-import { createModel, paint } from './oilkit.js'
+import { once, paint } from './oilkit.js'
 
 const R = (c, gloss = .2, tex = null, glow = 0) => paint(c, gloss, { room: 1, glow, tex }), TAU = Math.PI * 2
 export const I = {
@@ -17,7 +17,6 @@ export const LED = [R(0xff3018, 0, null, .9), R(0x38ff6a, 0, null, .8), R(0xffc2
 // (what a model is painted in that takes the colour asked for)
 const ANY = R(0xff00ff, .06, 'fabric'), ANYWOOD = R(0xff00ff, .4, 'wood')
 export const CLOTH = [0x2b4a66, 0x1f6b45, 0x3b4046, 0xa8482c, 0xc99a2e, 0x6a6f74].map(c => R(c, .05, 'fabric'))
-const once = fn => { let m = null; return () => m ??= createModel(fn) }
 const near = { fine: true }
 const some = (x, z, n) => { const v = Math.abs(Math.sin(x * 12.98 + z * 78.23) * 43758.5); return Math.floor((v - Math.floor(v)) * n) }
 // a rounded slab w wide, h high and t thick, standing at (x, y, z) and tipped back (towards -z) by ang

@@ -22,7 +22,7 @@ import { easeKinks, followRoads } from './roadkinks.js'
 import { nameNodes } from '../debuglog.js'
 import { plotSvg, tightCorners } from './junctionplot.js'
 import { bends } from './roadgeom.js'
-import { setBoard } from './geo.js'
+import { setBoard, easeInOut } from './geo.js'
 import { MAPS, project } from './scale.js'
 import { ROAD_UP } from './ground.js'
 import { loadBoard, paintBoard, roadSurface, railOn } from './board.js'
@@ -148,7 +148,6 @@ const PROJECT_AT = {
   p_air0: () => [AIR.x, AIR.y], p_air1: () => [AIR.x, AIR.y], p_air2: () => [AIR.x, AIR.y], p_air3: () => [AIR.x, AIR.y - 58], p_air4: () => [AIR.x + 58, AIR.y - 64],
 }
 
-const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 // how long (s) an airport stage takes to go up (sites.airLevel)
 const AIR_ANIM = 6

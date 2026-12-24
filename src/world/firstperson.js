@@ -26,8 +26,8 @@ import {
   WALKER, CRASH, solidGrid, createSurface, createWalker, walkStep, freeSpot, createCar, driveStep, walkerYaw,
   exitSpot, createChase, chaseStep, createCrashCam, crashCamStep, mapViewFrom, KMH,
 } from './walk.js'
+import { easeInOut } from './geo.js'
 
-const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 // the mouse: radians a pixel; how far up and down the walker looks; the follow camera's tilt
 const LOOK = .0024, PITCH = 1.45, TILT = [-.15, .9]

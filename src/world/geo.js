@@ -21,6 +21,14 @@ export function rng(seed) {
 export const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 export const lerp = (a, b, t) => a + (b - a) * t
 export const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }
+export const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
+// the small rise and fall of rough ground at (x, z), about -1..1
+export const lump = (x, z) => Math.sin(x * .71 + z * .43) * .5 + Math.sin(x * .33 - z * .87 + 2) * .5
+// how far (x, z) is from the walls of house h ({ x, z, w, d, a }), 0 inside
+export function offWalls(h, x, z) {
+  const c = Math.cos(h.a), s = Math.sin(h.a), dx = x - h.x, dz = z - h.z
+  return Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - h.w / 2), Math.max(0, Math.abs(dx * s + dz * c) - h.d / 2))
+}
 
 // ---------- curves ----------
 // Uniform Catmull-Rom through the points (same curve as the old SVG map), sampled about every `step` units.

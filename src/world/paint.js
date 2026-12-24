@@ -3,10 +3,10 @@
 // board's colours: meadow greens with a little noise, the forest floor, each field its crop, pale
 // built-up ground, sand on the shore and the sea's bed by its depth. No DOM, no three.js.
 import { AREA_STYLE, ALPHA } from '../map/style.js'
+import { smooth } from './geo.js'
 
 const hex = c => [(c >> 16) & 255, (c >> 8) & 255, c & 255]
 const mixc = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
-const sm = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t) }
 export const PAL = {
   meadowA: hex(0x9ebe69), meadowB: hex(0x86aa55), meadowC: hex(0xb3c97a), sand: hex(0xe3d5a3),
   shallow: hex(0xbfc79a), mid: hex(0x3e8d8c), deep: hex(0x1d5268), forest: hex(0x5f7f45), forestB: hex(0x4f6e3a),
@@ -30,7 +30,7 @@ function grain(c, x, z) {
   return [c[0] * k, c[1] * k, c[2] * k]
 }
 // ground of colour c, with lawn where the noise is high; lawn: the noise from which it starts
-const built = (x, z, c, lawn) => mixc(grain(c, x, z), meadow(x, z), .18 + .72 * sm(lawn - .1, lawn + .1, N2(x * .085, z * .085) * .75 + N1(x * .3, z * .3) * .25))
+const built = (x, z, c, lawn) => mixc(grain(c, x, z), meadow(x, z), .18 + .72 * smooth(lawn - .1, lawn + .1, N2(x * .085, z * .085) * .75 + N1(x * .3, z * .3) * .25))
 // each kind's colour at (x, z)
 const COLOUR = {
   meadow, scrub: (x, z) => mixc(meadow(x, z), PAL.forest, .45),
@@ -51,7 +51,7 @@ const COLOUR = {
   // (a lake's or river's bed, under its own water: src/world/water.js)
   water: (x, z) => mixc(PAL.shallow, PAL.mid, .45 + N3(x * .1, z * .1) * .3),
   // (the sea's bed by its depth in units: sand, then shallow, then deep, seen through the sea's surface)
-  sea: (x, z, depth) => depth < 1.2 ? mixc(PAL.sand, PAL.shallow, sm(.4, 1.2, depth)) : depth < 3.5 ? mixc(PAL.shallow, PAL.mid, sm(1.2, 3.5, depth)) : mixc(PAL.mid, PAL.deep, sm(3.5, 6, depth)),
+  sea: (x, z, depth) => depth < 1.2 ? mixc(PAL.sand, PAL.shallow, smooth(.4, 1.2, depth)) : depth < 3.5 ? mixc(PAL.shallow, PAL.mid, smooth(1.2, 3.5, depth)) : mixc(PAL.mid, PAL.deep, smooth(3.5, 6, depth)),
 }
 for (let c = 0; c < CROPS; c++) COLOUR['farm' + c] = (x, z) => mixc(PAL.crops[c], PAL.meadowB, N3(x * .2, z * .2) * .18)
 

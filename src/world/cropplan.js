@@ -1,7 +1,7 @@
 // The tractors' own fields: which they are, what grows on each and where its plants stand, each plant knowing when the
 // tractor's header reaches it on its round. No DOM, no three.js (world/crops.js draws them).
 import { fieldRows, rowPlan } from './game.js'
-import { rng } from './geo.js'
+import { rng, smooth } from './geo.js'
 
 // what grows on the fields, in the order the tractors get them (fields next to each other differ)
 export const CROPS = ['wheat', 'rape', 'potato', 'barley', 'hay']
@@ -66,10 +66,9 @@ export function plantField({ f, crop }, { free = () => true, seed = 5 } = {}) {
 // How a plant stands `age` (0 to 1, a share of the tractor's round) after it was cut: { height (0 to 1), young (1 a
 // green sprout to 0 ripe) }. crops.js works out the same on the GPU
 export const GROW = { stubble: .13, cut: .15, from: .04, tall: .7, green: .5, ripe: .85 }
-const sm = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t) }
 export function growth(age) {
   if (age < GROW.stubble) return { height: GROW.cut, young: 0 }
-  return { height: GROW.from + (1 - GROW.from) * sm(GROW.stubble, GROW.tall, age), young: 1 - sm(GROW.green, GROW.ripe, age) }
+  return { height: GROW.from + (1 - GROW.from) * smooth(GROW.stubble, GROW.tall, age), young: 1 - smooth(GROW.green, GROW.ripe, age) }
 }
 
 // The ground under a tended field: tilled soil, the headlands with some grass in it. px: RGBA pixels (w by h, a unit

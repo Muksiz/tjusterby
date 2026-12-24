@@ -13,6 +13,9 @@ function lamps(front, rear, z, y) {
     rear: merge([part(box(.2, .4, .5), 0xffffff, { x: rear, y, z }), part(box(.2, .4, .5), 0xffffff, { x: rear, y, z: -z })]),
   }
 }
+// a paint of colour c for a vehicle's painted parts, one material a colour, shared
+const PAINT_MAT = new Map()
+export const paintMat = c => { if (!PAINT_MAT.has(c)) { const m = MAT.vcShiny.clone(); m.color.set(c); PAINT_MAT.set(c, m) } return PAINT_MAT.get(c) }
 // Reversing lights: drawn in #FEFEFE in a body (scripts/model-import.js REVERSE). Taken out of it (splitReverse, once a
 // geometry) into a mesh of their own (userData.revLamp), unlit like the body until the vehicle backs up: reversing(o, on)
 const REV_C = new THREE.Color(0xfefefe), SPLIT = new WeakMap(), NONE = new THREE.BufferGeometry()
