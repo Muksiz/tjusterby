@@ -70,9 +70,9 @@ export function buildSigns(scene, signs, yAt, { directional = false } = {}) {
   all.name = 'signs'
   for (const s of signs) {
     const g = new THREE.Group()
-    if (s.kind === 'small') {
-      // (a small one, the same blue place sign, on one pole: data.js MAP_SIGNS)
-      const face = signMesh(s.text, 2.6, 1.3, { w: 256, h: 128, double: true, ...PLACE })
+    if (s.kind.startsWith('small')) {
+      // (a small one, the same blue place sign or the motorway's green shield, on one pole: all of the map's, data.js SIGNS)
+      const face = signMesh(s.text, 2.6, 1.3, { w: 256, h: 128, double: true, ...(s.kind === 'smallE18' ? SHIELD : PLACE) })
       face.position.y = 1.7
       g.add(face, mesh(part(box(.14, 2.4, .14), 0x777777, { z: -.1 })))
     } else {

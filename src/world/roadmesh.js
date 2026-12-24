@@ -251,7 +251,7 @@ export function haxBump(s, o) {
 // dirt roads and the cobbles (-2) under a junction's asphalt (-3) under the asphalt roads and the rings (-4), the
 // rings' paint (-5) and the lines (-6, -8) over all: asphalt always over gravel and cobbles where they meet)
 let MATS = null
-function mats() {
+export function mats() {
   if (MATS) return MATS
   const asphalt = kind => paved(standardMat({ map: roadTexture(kind), roughness: .88, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }))
   const lip = color => { const m = standardMat({ color, roughness: .95, side: THREE.DoubleSide }); m.userData.noSnow = true; return m }

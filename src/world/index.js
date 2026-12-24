@@ -100,8 +100,10 @@ import { jettyModel } from '../assets/buildings/refinerysite.js'
 import { seaSdf, harbour, fishSpot } from './sea.js'
 import { levelPads, padsOf } from './level.js'
 import { settleGround } from './settle.js'
+import { createLaneBridges } from './lanebridges.js'
 import { drivesOf } from './drives.js'
 import { thinEnds, drawnLanes } from './roadends.js'
+import { motorwayY } from './lanespans.js'
 import { homesteadPads, paintHomestead } from './homestead.js'
 import { withPlayerHomeDrive, playerHomePads, paintPlayerHome, playerHomeSolids } from './playerhome.js'
 import { createMouseLock } from './mouselock.js'
@@ -383,12 +385,15 @@ export async function createWorld(container, hooks, opts = {}) {
   const { houses, oldPorvooHouses, garages, garagesNow, allHouses, siteList, freeOf, refSignA } = planTown({ places, hlist, water, L, laidLots, refPlan, globeAt, moved: movedPlaces(N), stranded })
   // (each house on a level plot and each small road on a smooth bed, as the bigger roads have: settle.js; the ground is
   // drawn from L.height chunk by chunk later, so it shows)
-  const beds = settleGround(L.height, { roadD: L.roadD, wet })
+  const fastAt = motorwayY(N)
+  const beds = settleGround(L.height, { roadD: L.roadD, wet, water: L.isWater, fast: fastAt })
   for (const h of [...allHouses, ...SIGHTS]) beds.house(h)
   for (const l of lanes) beds.lane(l)
   L.height = L.groundY = beds.height
   // (the small roads, not drawn over the roads and roundabouts they run into)
-  const laneMesh = buildLanes(scene, lanes, { height: drawnY, asphalt: () => asphaltOn(L, rings), drawn: list => drawnLanes(L.net.N, list) })
+  const laneBridges = createLaneBridges(lanes, { height: drawnY, fast: fastAt })
+  scene.add(laneBridges.group)
+  const laneMesh = buildLanes(scene, lanes, { height: (x, z) => laneBridges.deckY(x, z) ?? drawnY(x, z), asphalt: () => asphaltOn(L, rings), drawn: list => drawnLanes(L.net.N, list) })
   if (oldPorvooHouses.length) scene.add(buildOldPorvooGroup(oldPorvooHouses, L.height))
   // (the bridge lamps, for their streaks on the river)
   const bridgeLamps = []
@@ -450,7 +455,7 @@ export async function createWorld(container, hooks, opts = {}) {
       // (all of a pile's or pit's patch, however far to the side its heaps lie: fleet.js pitPatch)
       ...[...Object.values(SNOW_PILES).map(sp => [sp, false]), ...Object.values(GRAVEL_PITS).map(sp => [sp, true])].map(([sp, pit]) => { const q = pitPatch(sp, L.dirtD, water, pit); return { x: q.x, z: q.z, w: q.R * Math.SQRT2, d: q.R * Math.SQRT2 } }), ...Object.values(HAULS).flatMap(h => along(h, 9)), ...gateTracks(ways).flatMap(t => along(t, 8)),
       ...railLine.filter((p, i) => i % 3 === 0 && !underground(p[0], p[1])).map(p => ({ x: p[0], z: p[1], w: 16, d: 16 })),
-      ...signs.map(s => s.kind === 'small' ? { x: s.x, z: s.z, w: 4, d: 4 } : { x: s.x, z: s.z, w: 12, d: 12 }),
+      ...signs.map(s => s.kind.startsWith('small') ? { x: s.x, z: s.z, w: 4, d: 4 } : { x: s.x, z: s.z, w: 12, d: 12 }),
       ...(L.stops.busA ? Array.from({ length: 13 }, (_, k) => { const st = L.stops.busA, p = st.at((k - 6) * (BAY.L + BAY.T) / 6); return { x: p[0], z: p[1], w: (st.hw + BAY.W + 5) * 2, d: (st.hw + BAY.W + 5) * 2 } }) : [])]
     hg = freeOf(extra)
     // (for what grows: on the refinery's site and by its fence wherever it isn't paved)
@@ -1825,6 +1830,7 @@ export async function createWorld(container, hooks, opts = {}) {
     const i = lanes.indexOf(lane), keys = new Set(i < 0 ? [] : squaresOf([lane]).keys()), was = lane.pts
     if (!pts) { lanes.splice(i, 1); beds.drop(lane) }
     else { if (i < 0) lanes.push(lane); lane.pts = pts; beds.lane(lane); for (const k of squaresOf([lane]).keys()) keys.add(k) }
+    laneBridges.sync()
     const ends = thinEnds(L.net.N, lanes)
     L.laneD = laneIndex(drawnLanes(L.net.N, lanes)).dist
     laneMesh.redraw(keys)

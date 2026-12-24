@@ -23,6 +23,8 @@
 //            its ramps' lanes with it;
 //          { op: 'remove', at }: the road through `at` taken away as the player's bulldozer does it (roadgraph.js bulldoze),
 //            and gone from the vehicles' network too: done by lateRoads;
+//          { op: 'even', at, to? }: the road from `at` to `to` (its own piece, or further on along the same street) at one
+//            even slope; a ramp's whole way from its lane to its other end, without `to`
 //          { op: 'fork', at }: the junction where a road ends in two ramps: each goes on from its own half of the road
 //          { op: 'build', type, at, to, via?, on?, under? (beneath a bridge it crosses, not over it), over? (over every road it crosses, no junctions) }: a new road of a type (roadgraph.js TYPES) from `at` through the points via to
 //            `to`, joined to the roads it starts, ends or crosses at as the player's road tool does it (buildRoad), and with handles
@@ -282,7 +284,9 @@ function liftMotorway(N, { seg, s }, e) {
 // joined to it though it lies a little off by now: roads are eased, and edited, between the drawing and the next load
 const JOINS = [undefined, 1.5, 3, 5, 7]
 function buildJoined(N, e, env) {
-  const env1 = { ...env, free: true, under: !!e.under, over: !!e.over }, met = [e.at, e.to].map((p, i) => e.type === 'ramp' ? !motorwayAt(N, p, TYPES.motorvag.w / 2 + 3) : !!e.on?.[i])
+  const env1 = { ...env, free: true, under: !!e.under, over: !!e.over }, off = [e.at, e.to].map(p => { const m = e.type === 'ramp' && motorwayAt(N, p, TYPES.motorvag.w / 2 + 3); return m ? gap(p, m.at) : Infinity })
+  // (a ramp has one end on the motorway, the nearer: the other may lie under the motorway's bridge, on the road there)
+  const met = off.map((d, i) => e.type === 'ramp' ? d > off[1 - i] || d === Infinity : !!e.on?.[i])
   const open = s => !s.node && !s.seg
   for (const r of JOINS) {
     const [a, b] = [e.at, e.to].map((p, i) => snapAt(N, p, met[i] ? r : undefined))
@@ -290,6 +294,49 @@ function buildJoined(N, e, env) {
     try { return buildRoad(N, e.type, a, b, e.via ?? null, env1) } catch (err) { if (!(err instanceof RoadError)) throw err }
   }
   return buildRoad(N, e.type, snapAt(N, e.at), snapAt(N, e.to), e.via ?? null, env1)
+}
+
+// The heights of the road from `at` to `to` laid on one even slope between those there now (the 'even' edit), over the
+// pieces of the same street between them; a ramp's from its lane beside the motorway to its other end, leaving the lane
+// the way it goes there
+function even(N, { at, to }) {
+  const hit = roadNear(N, at, halfOf)
+  if (!hit) return null
+  if (hit.seg.type === 'ramp') {
+    const P = N.nodes[hit.seg.a].kind === 'merge' ? hit.seg.pts : [...hit.seg.pts].reverse(), k = P.findLastIndex(p => p[3])
+    if (k < 1) return null
+    const S = P.map((_, i) => lenTo(P, i) - lenTo(P, k)), L = S[P.length - 1], y0 = P[k][2], y1 = P[P.length - 1][2], m1 = (y1 - y0) / L
+    const m0 = Math.max(-.12, Math.min(.12, (P[k][2] - P[k - 1][2]) / (S[k] - S[k - 1] || 1)))
+    P.forEach((p, i) => { if (i <= k) return; const s = S[i], t = Math.min(1, s / 24); p[2] = y0 + m1 * s + (m0 - m1) * s * (1 - t) ** 2 })
+    return { changed: [hit.seg.id], nodes: [] }
+  }
+  const end = roadNear(N, to, halfOf)
+  if (!end) return null
+  // (the pieces of the street from one to the other, the fewest)
+  let way = null
+  const next = [[hit.seg]], seen = new Set([hit.seg.id])
+  while (next.length && !way) {
+    const path = next.shift(), last = path[path.length - 1]
+    if (last === end.seg) { way = path; break }
+    for (const nid of [last.a, last.b]) for (const s of segsAt(N, nid)) if (s.street === hit.seg.street && !seen.has(s.id)) { seen.add(s.id); next.push([...path, s]) }
+  }
+  if (!way) return null
+  // (each piece's points in the order of the way)
+  const lines = way.map((s, i) => { const other = way[i + 1] ?? way[i - 1]; const on = other && [other.a, other.b].includes(way[i + 1] ? s.a : s.b); return on || (!other && hit.s > end.s) ? [...s.pts].reverse() : s.pts })
+  const all = lines.flat(), d = p => q => Math.hypot(p[0] - q[0], p[1] - q[1]), near = p => { const f = d(p); return all.reduce((b, q, i) => f(q) < f(all[b]) ? i : b, 0) }
+  const i0 = near(at), i1 = near(to), S = [0]
+  for (let i = 1; i < all.length; i++) S.push(S[i - 1] + gap(all[i], all[i - 1]))
+  if (i1 <= i0) return null
+  const y0 = all[i0][2], y1 = all[i1][2]
+  for (let i = i0; i <= i1; i++) all[i][2] = y0 + (y1 - y0) * (S[i] - S[i0]) / (S[i1] - S[i0] || 1)
+  const nodes = []
+  for (const s of way) for (const [nid, p] of [[s.a, s.pts[0]], [s.b, s.pts[s.pts.length - 1]]]) {
+    if (!all.slice(i0, i1 + 1).includes(p) || nodes.includes(nid)) continue
+    const by = p[2] - N.nodes[nid].y
+    N.nodes[nid].y = p[2]; nodes.push(nid)
+    for (const o of segsAt(N, nid)) if (!way.includes(o)) { const Q = o.a === nid ? o.pts : [...o.pts].reverse(), L = lenOf(o.pts), out = Math.min(20, L); Q.forEach((q, i) => { const s = lenTo(Q, i); if (s < out && !q[3]) q[2] += by * (1 + Math.cos(Math.PI * s / out)) / 2 }) }
+  }
+  return { changed: way.map(s => s.id), nodes }
 }
 
 // The road that ends at the junction at `at`, where two ramps begin, split in two there (the 'fork' edit): each ramp starts
@@ -328,6 +375,7 @@ export function applyRoadEdit(N, e, env = {}) {
     } catch (err) { if (err instanceof RoadError) return null; throw err }
   }
   if (e.op === 'fork') return fork(N, e.at)
+  if (e.op === 'even') return even(N, e)
   if (e.op === 'corner') {
     const nd = nodeNear(N, e.at)
     if (!nd || !Number.isInteger(e.i) || !(e.f > 0)) return null
