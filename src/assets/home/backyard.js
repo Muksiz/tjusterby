@@ -286,6 +286,8 @@ function buildPatio(add, glow, crops, leaves, blooms, plantLeaves, plantParts, r
       add(stave, [0x8b6848, 0x7d5c3f, 0x96724f][i * 5 % 3], {}, 'rough', { grain: 'y' })
       add(cloth(3, 3, (u, v) => { const q = bulge(1) - .028, b = a - (u - .5) * w; return [bx + Math.cos(b) * q, top - v * .16, bz + Math.sin(b) * q] }), 0x5d452f, {}, 'rough', { grain: 'y' })
     }
+    // (dark behind the staves, so that the lawn isn't seen between them)
+    add(cloth(44, 5, (u, v) => { const q = bulge(v) - .006, b = (u - .5) * TAU; return [bx + Math.cos(b) * q, v * top, bz + Math.sin(b) * q] }), 0x2e2118, {}, 'rough')
     add(new THREE.RingGeometry(bulge(1) - .029, bulge(1), 44).rotateX(-HALF), 0x9a7752, { x: bx, y: top, z: bz }, 'rough')
     for (const t of [.12, .5, .88]) add(new THREE.CylinderGeometry(bulge(t) + .004, bulge(t) + .004, .035, 44, 1, true), IRON, { x: bx, y: t * top, z: bz }, 'sheet')
     add(pipe([[bx, .13, bz - R], [bx, .13, bz - R - .07], [bx, .09, bz - R - .09]], .012, 8, 8), BRASS, {}, 'brushed')

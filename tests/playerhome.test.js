@@ -207,7 +207,7 @@ describe('detailed house interior & backyard simulation (homeplan.js)', () => {
     expect(at(-1.5, 4.4, NORTH)).not.toBe('frontdoor')
     expect(at(-1.95, -2.7, NORTH)).toBe('saunadoor')
     expect(at(1.85, 4.9, SOUTH)).toBe('blinds')
-    expect(at(1.0, -4.4, -.4)).toBe('catalog')
+    expect(at(3.77, -4.6, 0)).toBe('catalog')
     expect(at(-1.0, 4.2, SOUTH, 3.16)).toBe('beanbag')
     expect(at(-1.0, 4.2, SOUTH)).not.toBe('beanbag')
     expect(at(.3, -17.9, NORTH)).toBe('jacuzzi')
