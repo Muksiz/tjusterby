@@ -46,20 +46,37 @@ export const lenOf = P => { let s = 0; for (let i = 1; i < P.length; i++) s += d
 // told apart by their squared distances: the slow Math.hypot only for the answer, and for two so alike (within SAME)
 // that rounding could decide)
 export const SAME = 1e-9
+const pieceLen = (P, i) => { const dx = P[i + 1][0] - P[i][0], dz = P[i + 1][1] - P[i][1]; return Math.sqrt(dx * dx + dz * dz) }
 export function nearestOn(P, p) {
   const x = p[0], z = p[1], n = P.length - 1
   if (n < 1) return { q: P[0], i: 0, u: 0, d: dist(p, P[0]), s: 0 }
-  let s = 0, near = Infinity, bi = -1, bu = 0, bs = 0, bx = 0, bz = 0
+  let near = Infinity, bi = -1, bu = 0, bx = 0, bz = 0
   for (let i = 0; i < n; i++) {
-    const a = P[i], b = P[i + 1], ax = a[0], az = a[1], dx = b[0] - ax, dz = b[1] - az, l2 = dx * dx + dz * dz, l = Math.sqrt(l2)
-    const u = l2 ? clamp(((x - ax) * dx + (z - az) * dz) / l2, 0, 1) : 0, qx = ax + dx * u, qz = az + dz * u
+    const a = P[i], b = P[i + 1], ax = a[0], az = a[1], dx = b[0] - ax, dz = b[1] - az, l2 = dx * dx + dz * dz
+    const t = (x - ax) * dx + (z - az) * dz, u = t > 0 ? t < l2 ? t / l2 : 1 : 0, qx = ax + dx * u, qz = az + dz * u
     const ex = x - qx, ez = z - qz, e2 = ex * ex + ez * ez
     if (bi < 0 || e2 < near * (1 - SAME) || (e2 <= near * (1 + SAME) && Math.hypot(ex, ez) < Math.hypot(x - bx, z - bz))) {
-      bi = i; bu = u; bs = s + l * u; bx = qx; bz = qz; near = e2
+      bi = i; bu = u; bx = qx; bz = qz; near = e2
     }
-    s += l
   }
-  return { q: [bx, bz], i: bi, u: bu, d: Math.hypot(x - bx, z - bz), s: bs }
+  // (how far along it is, only now that it is known which piece)
+  let s = 0
+  for (let i = 0; i < bi; i++) s += pieceLen(P, i)
+  s += pieceLen(P, bi) * bu
+  return { q: [bx, bz], i: bi, u: bu, d: Math.hypot(x - bx, z - bz), s }
+}
+// whether no piece of a line comes within r of p, told by the box round each: quicker than nearestOn, for the many lines
+// that are nowhere near (false says only that one may)
+export function farFrom(P, p, r) {
+  if (P.length < 2) return false
+  const x0 = p[0] - r, x1 = p[0] + r, z0 = p[1] - r, z1 = p[1] + r
+  let ax = P[0][0], az = P[0][1]
+  for (let i = 1; i < P.length; i++) {
+    const bx = P[i][0], bz = P[i][1]
+    if (!((ax < x0 && bx < x0) || (ax > x1 && bx > x1) || (az < z0 && bz < z0) || (az > z1 && bz > z1))) return false
+    ax = bx; az = bz
+  }
+  return true
 }
 // the point of a line at arc length s, with its height: [x, z, y]
 export function pointAt(P, s) {
@@ -160,6 +177,7 @@ export function nodeNear(N, p, r = .6) {
 export function segNear(N, p, r = 1) {
   let best = null
   for (const seg of Object.values(N.segs)) {
+    if (farFrom(seg.pts, p, r)) continue
     const o = nearestOn(seg.pts, p)
     if (o.d < r && (!best || o.d < best.d)) best = { seg, q: [o.q[0], o.q[1]], s: o.s, d: o.d }
   }
@@ -680,6 +698,7 @@ export function motorwayAt(N, p, r) {
   let best = null
   for (const seg of Object.values(N.segs)) {
     if (TYPES[seg.type]?.kind !== 'e18') continue
+    if (farFrom(seg.pts, p, r)) continue
     const o = nearestOn(seg.pts, p)
     if (o.d < r && (!best || o.d < best.d)) best = { seg, at: [o.q[0], o.q[1]], d: o.d }
   }

@@ -1,7 +1,7 @@
-// The nearest point on a line and where lines cross (roadgraph.js nearestOn, ways.js nearOn, geo.js crossings), which
+// The nearest point on a line and where lines cross (roadgraph.js nearestOn and farFrom, ways.js nearOn, geo.js crossings), which
 // take short cuts as the map's build calls them so often: exactly what trying every piece in full gives.
 import { describe, expect, test } from 'bun:test'
-import { nearestOn } from '../src/world/roadgraph.js'
+import { farFrom, nearestOn } from '../src/world/roadgraph.js'
 import { nearOn } from '../src/world/ways.js'
 import { clamp, crossings, rng } from '../src/world/geo.js'
 
@@ -48,6 +48,15 @@ describe('short cuts that change nothing', () => {
       }
     }
     expect(nearestOn([[3, 4]], [0, 0])).toEqual({ q: [3, 4], i: 0, u: 0, d: 5, s: 0 })
+  })
+  test('a line said to be far from a point is, and most of those far off are said to be', () => {
+    let far = 0, told = 0
+    for (let k = 0; k < 2000; k++) {
+      const P = line(2 + Math.floor(r() * 30)), p = [r() * 200 - 70, r() * 200 - 70], by = r() * 20, d = nearestOn(P, p).d
+      if (d >= by) far++
+      if (farFrom(P, p, by)) { told++; expect(d).toBeGreaterThanOrEqual(by) }
+    }
+    expect(told).toBeGreaterThan(far * .8)
   })
   test('where two lines cross, near each other, touching or far apart', () => {
     let found = 0
