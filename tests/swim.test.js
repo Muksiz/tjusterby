@@ -1,7 +1,8 @@
 // Sista simmaren (docs/story-mode.md): the morning swim played from the entrance into the dream, and every room's game won
 // by a player who has nothing but the keys and the eyes, walking and swimming on the hall's own floors (world/bath/bathplan.js).
 import { afterAll, describe, expect, test } from 'bun:test'
-import { BATHER, ROOMS, ROOM_IDS, SPAWN, SPIRAL, SPOTS, UP, createBathEnv, createBather, depthIn, POOL, floorAt, nearestSpot, roomAt, stepBather, wayOut } from '../src/world/bath/bathplan.js'
+import { BATHER, ROOMS, ROOM_IDS, SPAWN, SPIRAL, SPOTS, UP, createBather, depthIn, POOL, floorAt, nearestSpot, roomAt, stepBather, wayOut } from '../src/world/bath/bathplan.js'
+import { createBathEnv } from '../src/world/bath/bathsolids.js'
 import { CLOCK, DRAINS, LEDGE, LENGTHS, SHUTTERS, createSwim, freshSwim, playerOf } from '../src/story/swim.js'
 import { CHOIR, COIL, COLD, POSTS, GAMES, HATCH, HOOPS, LANE_Z, NICHES, PRINTS, WRONG, gameOf } from '../src/story/swimgames.js'
 import { MISSIONS, freshStory, missionsOf, restoreStory } from '../src/story/state.js'
@@ -181,7 +182,7 @@ function reach(g, s) {
   for (const r of [0, .5, .9, 1.3]) for (let i = 0; i < 8; i++) { const x = s.x + Math.cos(i * PI / 4) * r, z = s.z + Math.sin(i * PI / 4) * r, f = floorAt(x, z, stand(s)); if (Number.isFinite(f) && Math.abs(f - s.y) < 1 && free(x, z, f)) { g.put(x, stand(s), z); if (g.swim.spot(g.p)?.id === s.id) return g } }
   throw new Error(`${s.id} can't be reached`)
 }
-const free = (x, z, y) => { const q = {}; env.solids[y > 2.4 ? 1 : 0].push(x, z, BATHER.r, q); return Math.hypot(q.x - x, q.z - z) < .05 }
+const free = (x, z, y) => { const q = {}; env.push(x, z, BATHER.r, q, y); return Math.hypot(q.x - x, q.z - z) < .05 }
 
 describe('something to do in every room', () => {
   test('there is a game in each', () => { expect(ROOM_IDS.filter(id => !GAMES.some(g => g.room === id))).toEqual([]); expect(new Set(GAMES.map(g => g.id)).size).toBe(GAMES.length); expect(Object.keys(WIN).sort()).toEqual(GAMES.map(g => g.id).sort()) })

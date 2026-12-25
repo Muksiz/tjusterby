@@ -19,7 +19,8 @@ import { homeClimate } from '../home/homeclimate.js'
 import { HALL_TURN } from '../bathentry.js'
 import { LOOKS_OUT } from './bathtown.js'
 import { eyeAdapt, eyeLight, unpackLight } from './bathlight.js'
-import { BATHER, POOLS, ROOMS, ROOM_IDS, SLIDE_LENGTH, SPAWN, UP, createBathEnv, createBather, floorAt, nearestSpot, roomAt, roomsSeen, slideAt, stepBather, waterAt, wayOut } from './bathplan.js'
+import { BATHER, POOLS, ROOMS, ROOM_IDS, SLIDE_LENGTH, SPAWN, UP, createBather, floorAt, nearestSpot, roomAt, roomsSeen, slideAt, stepBather, waterAt, wayOut } from './bathplan.js'
+import { createBathEnv } from './bathsolids.js'
 import { createRipples } from '../ripples.js'
 import { CASTER_LAYER, walkMatrices } from '../scenewalk.js'
 
@@ -165,7 +166,7 @@ export async function buildBathWorld({ el, keys, lock = null, renderer = null, s
     if (mission?.driving) return false
     const up = wayOut(me, out)
     if (up) { me.x = up.x; me.z = up.z; me.y = up.y - .5; me.swim = false; onSound?.('drip'); say(true); return true }
-    const s = nearestSpot(me)
+    const s = nearestSpot(me, me.y + me.legs.h)
     if (!s) return false
     if (mission?.takes(s)) { say(true); return true }
     if (s.kind === 'sit') {
@@ -180,7 +181,7 @@ export async function buildBathWorld({ el, keys, lock = null, renderer = null, s
     return true
   }
   function say(force = false) {
-    const free = !sitting && !slide, own = free && mission?.spot(), away = own || mission?.driving, near = free ? own || (away ? null : nearestSpot(me)) : null, edge = free && !away && wayOut(me, out)
+    const free = !sitting && !slide, own = free && mission?.spot(), away = own || mission?.driving, near = free ? own || (away ? null : nearestSpot(me, me.y + me.legs.h)) : null, edge = free && !away && wayOut(me, out)
     const key = `${sitting?.id ?? ''}|${edge ? 'up' : near?.id ?? ''}|${near?.label ?? ''}|${!!slide}`
     if (!force && key === hintKey) return
     hintKey = key
@@ -304,6 +305,7 @@ export async function buildBathWorld({ el, keys, lock = null, renderer = null, s
       const x0 = me.x, z0 = me.z, event = stepBather(me, input, dt, env)
       if (mission?.blocked(me.x, me.z, me.y)) { me.x = x0; me.z = z0 }
       if (event === 'splash') { onSound?.('splash'); ripples.drop(me.x, me.z, .9, .3) }
+      if (event === 'land') onSound?.('wetstep')
       if (event === 'exit' && !exiting) { exiting = true; onExit?.() }
       const speed = Math.hypot(me.x - x0, me.z - z0) / Math.max(dt, .001)
       if (me.pool && me.wade > .15) {
