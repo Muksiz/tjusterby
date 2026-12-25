@@ -10,6 +10,8 @@ export const CELL = 4.2, IN_FOREST = .82, IN_OPEN = .012
 // each kind's crown radius at scale 1 (tree.js crownGeos: spruce, pine, birch): a tree stands its crown and a little
 // more off a road's edge, a bridge's too, so no branch reaches over the road
 export const CROWN = [2.7, 2.3, 2.2]
+// each kind's trunk radius at its foot at scale 1: as drawn (tree.js) and as what one bumps into (trunks.js)
+export const TRUNK_R = [.36, .3, .24]
 
 // the houses as a lookup: free(x, z, r) is false where a tree of crown radius r would touch one
 export function houseGrid(houses, C = 24) {

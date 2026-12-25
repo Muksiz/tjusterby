@@ -7,6 +7,7 @@ import * as THREE from 'three/webgpu'
 import { standardMat, inViewZ } from './material.js'
 import { BOARD, rng, smooth, clamp, inPoly } from './geo.js'
 import { cyl, instanced } from './kit.js'
+import { CHUNK } from './lod.js'
 import { crownGeos, crownMat, LEAVES, trunkGeo, TRUNK_H, TRUNK_R, BARK, wind } from '../assets/nature/tree.js'
 import { sailboat, HULLS } from '../assets/nature/sailboat.js'
 import { motorboat } from '../assets/nature/motorboat.js'
@@ -120,8 +121,11 @@ export function buildAirForest(L, scene, plot, polys, others = []) {
     logM.visible = p >= 1
   }
   setCut(0)
+  // the trees on the plot by square, for what bumps into them (trunks.js), and whether one still stands (setCut)
+  const squares = Map.groupBy(trees, t => Math.floor(t.x / CHUNK) + ',' + Math.floor(t.z / CHUNK)), NONE = []
+  const trunkSource = { size: CHUNK, version: 0, treesOf: (ci, cj) => squares.get(ci + ',' + cj) ?? NONE, stands: t => cut <= t.order * .85 }
   // hide: the earthworks have begun (the felled trees are long gone, the stumps and log piles too)
-  return { trees, setCut, hide(on) { rest.visible = !on && cut > 0 }, get cut() { return cut } }
+  return { trees, trunkSource, setCut, hide(on) { rest.visible = !on && cut > 0 }, get cut() { return cut } }
 }
 
 // ---------- boats ----------
