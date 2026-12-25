@@ -40,7 +40,7 @@ import { applyLive, createRoadTool, roadEnv as liveEnv } from './roadtool.js'
 import { createForest, buildHouses, buildRocks } from './scenery.js'
 import { createMapDrag } from './mapdrag.js'
 import { planTown, dirtClear } from './townplan.js'
-import { SIGHTS } from './sights.js'
+import { SIGHTS, lotPads, lotBeds } from './sights.js'
 import { plantChunk, houseGrid } from './forest.js'
 import { CHURCH_WALLS, oldTownLanes } from './oldstreets.js'
 import { laneList, laneIndex, squaresOf, KIND as LANE, KINDS as LANES } from './lanes.js'
@@ -305,14 +305,14 @@ export async function createWorld(container, hooks, opts = {}) {
   // and the lots' roads laid for real on that ground, the places left where they were fitted)
   const fitted = layAll(cloneNet(N), { rect: S, natural, water, game: places.game })
   // (and the Tjusterby farmhouse's + player starting house's plots, homestead.js & playerhome.js)
-  natural = levelPads(natural, [...padsOf(places.game, places.rooms), ...homesteadPads(N, ROAD_UP), ...playerHomePads(N, ROAD_UP)], { water }).height
+  natural = levelPads(natural, [...padsOf(places.game, places.rooms), ...homesteadPads(N, ROAD_UP), ...playerHomePads(N, ROAD_UP), ...lotPads()], { water }).height
   // (Snigel's lot levelled where the lots put it, before its road is laid on the ground: land.js siteGround; at its
   // roundabout's height, so the infart runs level from the ring to the lot)
   const snigelY = snigelLevel(fitted, N)
   natural = siteGround(natural, snigelY)
   const laidLots = layAll(N, { rect: S, natural, water, game: places.game, again: fitted })
   // (the ground levelled under Snigel's lot, where the lots put it: land.js sitePads)
-  N.pads = sitePads(natural, snigelY)
+  N.pads = [...sitePads(natural, snigelY), ...lotBeds(ROAD_UP)]
   const roadEnv = { ground: natural, water, waterY }, roadActs = actionsOf(ROAD_BOARD)
   // (the map editor's roads taken away and built: the map's own from here on, so the vehicles drive those)
   missedEdits.push(...lateRoads(N, board, mapEdits, roadEnv, missedRoads))

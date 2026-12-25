@@ -3,7 +3,7 @@
 // timber house by the way off the motorway. Each stands on y = 0 with its front to +z, its own forecourt before it and
 // all of it round the origin, w × d as in sights.js.
 import * as THREE from 'three/webgpu'
-import { part, merge, box, cyl, ball, gable, mesh, signMesh, MAT } from '../../world/kit.js'
+import { part, merge, box, cyl, ball, gable, mesh, lotMesh, signMesh, MAT } from '../../world/kit.js'
 import { carParts } from '../vehicles/car.js'
 
 const SKIRT = 2.5, LOT = 0x7a7a7a, LINE = 0xe8e6de, IRON = 0x2f3336, TIN = 0x8d9498, WHITE = 0xf1eee4, WOOD = 0xa8713f
@@ -20,7 +20,7 @@ function kit() {
     const court = (x, z, w, d, lines) => {
     const p = [part(box(w, SKIRT, d), LOT, { x, y: .1 - SKIRT, z })]
     for (const [lx, lz, lw, ld] of lines) p.push(part(box(lw, .02, ld), LINE, { x: lx, y: .1, z: lz }))
-    g.add(mesh(merge(p), MAT.lot, { shadow: false }))
+    g.add(lotMesh(merge(p), MAT.lot, { shadow: false }))
   }
   const done = cars => {
     g.add(mesh(merge(solid)), mesh(merge(glass), MAT.glass, { shadow: false }))
@@ -76,8 +76,8 @@ function ebin() {
 }
 
 function gupitupa() {
-  const { add, b, pane, sign, court, done } = kit(), RED = 0x9d3027, DARK = 0x7f241d, ROOF = 0x43494e, D = 4.6, Z = -1.9, F = Z + D / 2
-  court(0, 0, 13.4, 9.6, [-6, -4.2, -2.4, -.6].map(x => [x, 3, .1, 2.8]))
+  const { add, b, pane, sign, court, done } = kit(), RED = 0x9d3027, DARK = 0x7f241d, ROOF = 0x43494e, D = 4.6, Z = -4, F = Z + D / 2
+  court(0, 0, 14, 13.8, [-4.4, -2.6, -.8, 1, 2.8, 4.6].map(x => [x, 5.3, .1, 2.8]))
   // a long low house: walls of red boards, a tin roof with its ribs
   const house = (x0, x1, h, rise, front) => {
     const x = (x0 + x1) / 2, w = x1 - x0, d = front - (Z - D / 2), z = front - d / 2, t = Math.atan2(rise, d / 2), l = Math.hypot(d / 2, rise)
@@ -132,7 +132,7 @@ function gupitupa() {
   b(TIN, -1.5, 3.2, Z - .5, .5, .65, .4)
   b(0xe8b21f, -6.12, 1.75, F + .1, .06, .3, .7)
   const taxi = sign('TAXI', -6.16, 1.9, F + .1, .68, .28, { w: 128, h: 52, bg: '#f2c22c', fg: '#1c1a17', font: '800 38px Rubik, sans-serif' }); taxi.rotation.y = -Math.PI / 2
-  return done([[-5.1, 3, Math.PI / 2], [-1.5, 3, Math.PI / 2]])
+  return done([[-3.5, 5.3, Math.PI / 2], [.1, 5.3, -Math.PI / 2], [3.7, 5.2, Math.PI / 2]])
 }
 
 export const DINERS = { ebin, gupitupa }
