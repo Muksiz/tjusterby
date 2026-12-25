@@ -61,6 +61,7 @@ import { planRocks, placeSigns, onMarket, CATHEDRAL_HILL } from './props.js'
 import { buildOldPorvooGroup } from '../assets/buildings/oldporvoo.js'
 import { buildPorvooBridges } from '../assets/buildings/porvoobridges.js'
 import { greenSite, growFree } from './refinerygreen.js'
+import { YARD_UP } from './refinerypaving.js'
 import { planRefinery, levelRefinery, closeRefineryRoad, clipLanes } from './refinery.js'
 import { buildOverlay } from './overlay.js'
 import { debugMode } from './debugmode.js'
@@ -290,7 +291,7 @@ export async function createWorld(container, hooks, opts = {}) {
   }
   for (const c of Object.values(cuts)) c.ends = cutEnds(N, c.ids)
   // (Hamnvägen ends at the refinery's gate: no car drives in, refinery.js)
-  closeRefineryRoad(N)
+  closeRefineryRoad(N, refLevel.refH + ROAD_UP)
   // Replace the brook with meadow on the airport plot.
   visitPlot(meta.water, .5, k => { B.wlev[k] = -32768 })
   visitPlot(G, 0, k => { idx[k] = KIND.meadow })
@@ -581,7 +582,6 @@ export async function createWorld(container, hooks, opts = {}) {
     onVilleCrash: pos => hooks.onVilleCrash?.(pos),
     onMeet: place => hooks.onMeet?.(place),
   })
-  L.map.nesteStaff = refPlan.staff
   vehicles.stops = infra.routes.stops
   const sites = buildSites(L, scene, rail, emit, vehicles)
   // (trees stand a little nearer a small road than one of the game's)
@@ -1104,7 +1104,7 @@ export async function createWorld(container, hooks, opts = {}) {
     shapes: () => L.net.shapes,
     islands: () => islandsOf(L.net.N, ringsOf(L.net.N)),
     // (the same as drawn, for the car's wheels: walk.js createSurface)
-    drawn: { ground: terrain.drawnAt, tops: [roads.layer.floor.top, laneMesh.top] },
+    drawn: { ground: terrain.drawnAt, tops: [roads.layer.floor.top, laneMesh.top, (x, z) => refPlan.onYard(x, z) ? refLevel.refH + YARD_UP : -Infinity], paved: refPlan.onYard },
     roadSnow: () => winter.on ? winter.roadSnow : null,
     solids: () => [
       ...allHouses,
