@@ -19,7 +19,8 @@ import { buildSea, buildVista, createDaylight } from '../../assets/cabin/vista.j
 import { contactShadows } from '../../assets/home/finish.js'
 import { loadLight } from '../../assets/home/surfaces.js'
 import { CABIN_COUNT } from './cabinlight.js'
-import { CHIMNEY, HEARTH, HOUSE, ROOMS, SAUNA, SPAWN, WALKER, YARD, createEnv, floorAt, roomAt, stepWalk } from './cabinplan.js'
+import { CHIMNEY, HEARTH, HOUSE, ROOMS, SAUNA, SPAWN, YARD, roomAt } from './cabinplan.js'
+import { WALKER, createEnv, stepWalk } from './cabinwalk.js'
 import { createVista, trunks } from './cabinvista.js'
 import { homeClimate } from '../home/homeclimate.js'
 import { buildSky } from '../sky.js'
@@ -222,7 +223,7 @@ thick.value = 1 / ((2600 - cloud * 1100) * (1 - mist) ** 2 + 24 * mist)
     setQuality(q) { sky.setQuality(q); if (renderer) renderer.shadowMap.enabled = true },
     // (its shadows cost nothing once they are drawn, so there is nothing to give up)
     setBudget() {},
-    look(x, z, yaw = me.yaw, pitch = me.pitch, y = 0) { Object.assign(me, { x, z, y: floorAt(x, z, y), yaw, pitch }) },
+    look(x, z, yaw = me.yaw, pitch = me.pitch, y = 0) { Object.assign(me, { x, z, y: env.floorAt(x, z, y), yaw, pitch, lift: 0, legs: undefined }) },
     state: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, sitting: null, room: ROOMS[roomAt(me.x, me.z, me.y)]?.name ?? 'Ute' }),
   }
 }
