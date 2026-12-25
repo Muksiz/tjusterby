@@ -77,6 +77,21 @@ const TAU = Math.PI * 2
 // how high a step up is taken as a stair rather than a ledge, and the walker's own size: oilwalk.js
 export const CELL = 6
 
+// The bars of a ladder's safety cage, as real ones are built (WAC 296-876-60070, which OSHA's rules match): hoops bolted to
+// the ladder's side rails (RAIL_AT out from its middle) at most 1.2 m apart, from 2.3 m over its foot, the lowest wider, to
+// 1.07 m over its top, and upright bars inside them, 0.24 m apart or less. Each bar: [from, to, thickness, height], its ends as [how far
+// behind the rungs, height, how far aside]
+export const RAIL_AT = .24
+const HOOP = [[0, RAIL_AT], [.1, .35], [.33, .385], [.54, .31], [.69, .165], [.74, 0], [.69, -.165], [.54, -.31], [.33, -.385], [.1, -.35], [0, -RAIL_AT]]
+export function cageBars(y0, y1) {
+  const from = y0 + 2.3, to = y1 + 1.07, n = Math.ceil((to - from) / 1.2), bars = []
+  // (the flare: a tenth of a metre wider all round, but for the ends, which stay on the rails)
+  const at = (k, i) => { const [b, s] = HOOP[i], end = i === 0 || i === HOOP.length - 1, w = k || end ? 1 : 1.14; return [b * w, from + (to - from) * k / n, s * (k || end ? 1 : 1.26)] }
+  for (let k = 0; k <= n; k++) for (let i = 1; i < HOOP.length; i++) bars.push([at(k, i - 1), at(k, i), .02, .06])
+  for (let i = 1; i < HOOP.length - 1; i++) bars.push([at(0, i), at(1, i), .025, .025], [at(1, i), at(n, i), .025, .025])
+  return bars
+}
+
 // ---------- the site ----------
 // at(x, y, z, a, fn): what fn builds stands there, turned by a quarter turns. chunk(name): what follows goes into that piece
 // of the site, each drawn (and left out) by itself: `main`, `fine` (rails, rungs, handles: only from near) and `grate`
@@ -86,7 +101,7 @@ export const CELL = 6
 // deep: it lies under the ground, so the undersides of what stands low are seen too
 export function createSite({ lift = null, deep = false } = {}) {
   const L = lift && { f: lift }, up = (x, z) => L ? L.f(x, z) : 0, openings = []
-  const chunks = new Map(), decks = [], ramps = [], helixes = [], solids = [], ladders = [], lamps = [], steams = [], rails = [], spots = [], signs = [], flames = [], plants = [], fans = [], olds = [], panes = [], screens = [], people = []
+  const chunks = new Map(), decks = [], ramps = [], helixes = [], solids = [], ladders = [], lamps = [], steams = [], rails = [], spots = [], signs = [], flames = [], plants = [], fans = [], olds = [], panes = [], screens = [], people = [], socks = []
   let ch = null, ox = 0, oy = 0, oz = 0, q = 0, old = 0, trim = PAINT.steel
   const X = (x, z) => ox + (q === 0 ? x : q === 1 ? z : q === 2 ? -x : -z), Z = (x, z) => oz + (q === 0 ? z : q === 1 ? -x : q === 2 ? -z : x)
   const DX = (x, z) => q === 0 ? x : q === 1 ? z : q === 2 ? -x : -z, DZ = (x, z) => q === 0 ? z : q === 1 ? -x : q === 2 ? -z : x
@@ -94,7 +109,7 @@ export function createSite({ lift = null, deep = false } = {}) {
   // (from the world back into the frame that is being built in)
   const local = (wx, wz) => q === 0 ? [wx - ox, wz - oz] : q === 1 ? [oz - wz, wx - ox] : q === 2 ? [ox - wx, oz - wz] : [wz - oz, ox - wx]
   const S = {
-    chunks, decks, ramps, helixes, solids, rails, ladders, lamps, steams, spots, signs, flames, plants, fans, olds, panes, screens, people,
+    chunks, decks, ramps, helixes, solids, rails, ladders, lamps, steams, spots, signs, flames, plants, fans, olds, panes, screens, people, socks,
     // (near: all of it is drawn only from within so many metres: what is inside a house)
     // room: the storey of a house it is in ({ x, z, w, d, y, stairs: [x, z] }): from another storey of it none of it is drawn
     chunk(name, { near = 0, room = null } = {}) { ch = chunks.get(name); if (!ch) chunks.set(name, ch = { name, near, room, main: new Buf(L), fine: new Buf(L), grate: new Buf(L), softs: [] }); return S },
@@ -398,17 +413,12 @@ export function createSite({ lift = null, deep = false } = {}) {
       return S
     },
     // a ladder up from y0 to y1. (x, z): where the climber's body is; (fx, fz): the way they face (a unit vector towards
-    // the rungs, .42 away); off: where they step off at the top (as far ahead). cage: hoops behind the back
+    // the rungs, .42 away); off: where they step off at the top (as far ahead). cage: a safety cage round them (cageBars)
     ladder(x, z, fx, fz, y0, y1, { off = 1.15, cage = true } = {}) {
       const rx = x + fx * .42, rz = z + fz * .42, sx = -fz * .24, sz = fx * .24, c = PAINT.rail
       for (const s of [-1, 1]) S.bar(rx + sx * s, y0, rz + sz * s, rx + sx * s, y1 + 1.1, rz + sz * s, .055, c)
       for (let y = y0 + .3; y < y1 + .02; y += .3) S.bar(rx - sx, y, rz - sz, rx + sx, y, rz + sz, .032, c, { fine: true })
-      if (cage && y1 - y0 > 5) {
-        const pt = k => { const a = (k / 4 - .5) * Math.PI * 1.1; return [rx - fx * (.36 + Math.cos(a) * .4) + sx / .24 * Math.sin(a) * .4, rz - fz * (.36 + Math.cos(a) * .4) + sz / .24 * Math.sin(a) * .4] }
-        const P5 = [0, 1, 2, 3, 4].map(pt)
-        for (let y = y0 + 2.5; y < y1 + 1.1; y += 1.4) for (let k = 0; k < 4; k++) S.bar(P5[k][0], y, P5[k][1], P5[k + 1][0], y, P5[k + 1][1], .03, c, { fine: true, h: .06 })
-        for (const [a, e] of P5.slice(1, 4)) S.bar(a, y0 + 2.5, e, a, y1 + 1.05, e, .03, c, { fine: true })
-      }
+      if (cage && y1 - y0 > 5) for (const [a, e, thick, h] of cageBars(y0, y1)) S.bar(rx - fx * a[0] + sx / .24 * a[2], a[1], rz - fz * a[0] + sz / .24 * a[2], rx - fx * e[0] + sx / .24 * e[2], e[1], rz - fz * e[0] + sz / .24 * e[2], thick, c, { fine: true, h })
       const h = oy + up(X(x, z), Z(x, z))
       ladders.push({ x: X(x, z), z: Z(x, z), fx: DX(fx, fz), fz: DZ(fx, fz), y0: y0 + h, y1: y1 + h, tx: X(x + fx * off, z + fz * off), tz: Z(x + fx * off, z + fz * off) })
       return S

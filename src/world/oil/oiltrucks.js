@@ -2,9 +2,11 @@
 // at a bay of the terminal, now and then stand a while in the truck park, and drive out again. They keep their distance and
 // stop for whoever stands in their way. No DOM, no three.js (tests/oil.test.js).
 import { BAYS, BAY_X, TERMINAL } from '../refineryplan.js'
+import { UP } from '../carride.js'
 import { X, Z, GATE_AT, LOTS, PARK, BARS } from './oilplan.js'
 
-export const TRUCK = { front: 9.4, back: 9.4, half: 1.35, kingpin: 3.77, trailer: 10.97 }
+// (cab, tank: how high their roofs are, to be stood on: tests/carjump.test.js)
+export const TRUCK = { front: 9.4, back: 9.4, half: 1.35, kingpin: 3.77, trailer: 10.97, cab: 5.06, tank: 4.61 }
 const BENDS = 11
 // a polyline with its corners rounded, evenly spaced points half a metre apart: { p: [[x, z]...], length }
 export function route(pts, R = BENDS) {
@@ -74,6 +76,17 @@ export function createTrucks({ road, rnd = Math.random, count = 6 } = {}) {
     const ax = kx - t.tx, az = kz - t.tz, m = Math.hypot(ax, az) || 1
     t.tx = kx - ax / m * TRUCK.trailer; t.tz = kz - az / m * TRUCK.trailer; t.th = Math.atan2(-az, ax)
   }
+  // the boxes the trucks near (x, z) are: see(x, z, h, half, wide, top, v) for each cab and tank
+  function boxes(x, z, see) {
+    for (const t of list) if (!t.out && Math.hypot(x - t.x, z - t.z) < 20) {
+      see(t.x + Math.cos(t.h) * 6, t.z - Math.sin(t.h) * 6, t.h, 3.4, TRUCK.half, TRUCK.cab, t.v)
+      see(t.tx + Math.cos(t.th) * 5, t.tz - Math.sin(t.th) * 5, t.th, 7.2, TRUCK.half, TRUCK.tank, t.v)
+    }
+    for (const i of PARKED) {
+      const l = LOTS[i], m = (l.z0 + l.z1) / 2
+      if (Math.abs(x - l.x) < 4 && Math.abs(z - m) < 12) { see(l.x, m + 6, -Math.PI / 2, 3.4, TRUCK.half, TRUCK.cab, 0); see(l.x, m - 3.4, -Math.PI / 2, 6, TRUCK.half, TRUCK.tank, 0) }
+    }
+  }
   // is a circle in the way of truck t, within `reach` ahead along its own road
   const o = [0, 0]
   function blocked(t, x, z, r, reach) {
@@ -118,19 +131,29 @@ export function createTrucks({ road, rnd = Math.random, count = 6 } = {}) {
       }
       for (let i = 0; i < bars.length; i++) bars[i] = Math.max(0, Math.min(1, bars[i] + (up[i] ? .6 : -.45) * dt))
     },
-    // out of the way: the walker's circle pushed clear of every truck, driving or parked, into p; true if it was
-    push(x, z, y, r, p) {
+    // out of the way: the walker's circle pushed clear of every truck, driving or parked, into p; true if it was (foot: how
+    // high over the feet at y a roof may be that somebody on foot gets up on)
+    push(x, z, y, r, p, foot = null) {
       let hit = false
       p.x = x; p.z = z
-      if (y > 3.6) return false
-      const box = (cx, cz, h, half, w) => {
+      if (foot === null && y > 3.6) return false
+      boxes(x, z, (cx, cz, h, half, w, top) => {
+        if (foot !== null && top <= y + foot) return
         const c = Math.cos(h), s = Math.sin(h), dx = p.x - cx, dz = p.z - cz, u = dx * c - dz * s, v = dx * s + dz * c
         if (Math.abs(u) >= half + r || Math.abs(v) >= w + r) return
         const a = half + r - Math.abs(u), e = w + r - Math.abs(v); hit = true
         if (e < a) { const k = Math.sign(v || 1) * e; p.x += s * k; p.z += c * k } else { const k = Math.sign(u || 1) * a; p.x += c * k; p.z -= s * k }
-      }
-      for (const t of list) if (!t.out && Math.hypot(x - t.x, z - t.z) < 18) { box(t.x + Math.cos(t.h) * 6, t.z - Math.sin(t.h) * 6, t.h, 3.4, TRUCK.half); box(t.tx + Math.cos(t.th) * 5, t.tz - Math.sin(t.th) * 5, t.th, 7.2, TRUCK.half) }
-      for (const i of PARKED) { const l = LOTS[i]; if (Math.abs(x - l.x) < 4) box(l.x, (l.z0 + l.z1) / 2, Math.PI / 2, 9.4, TRUCK.half) }
+      })
+      return hit
+    },
+    // the roof under (x, z), no higher than feet, into o ({ y, vx, vz: how it goes }); true if there is one
+    under(x, z, feet, o) {
+      let hit = false
+      boxes(x, z, (cx, cz, h, half, w, top, v) => {
+        const c = Math.cos(h), s = Math.sin(h), dx = x - cx, dz = z - cz
+        if (top > feet || hit && top <= o.y || Math.abs(dx * c - dz * s) > half + UP.ledge || Math.abs(dx * s + dz * c) > w + UP.ledge) return
+        hit = true; o.y = top; o.vx = c * v; o.vz = -s * v
+      })
       return hit
     },
   }
