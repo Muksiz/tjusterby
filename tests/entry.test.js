@@ -17,15 +17,16 @@ describe('the pictures', () => {
     expect(readdirSync(file('public/entry')).sort()).toEqual(all.map(s => `${s}.webp`).sort())
     for (const s of all) expect(statSync(file(`public/entry/${s}.webp`)).size).toBeLessThan(450e3)
   })
-  test('both cars and every season are among those shown on any way', () => {
+  test('the car and every season are among those shown on any way', () => {
     const cars = new Set(ANYWHERE.map(s => SCENES[s].car?.kind)), look = ANYWHERE.map(s => SCENES[s].look.join(' '))
-    expect(cars.has('m5') && cars.has('supra')).toBe(true)
+    expect(cars.has('supra')).toBe(true)
     for (const season of ['spring', 'summer', 'autumn', 'winter']) expect(look.some(l => l.includes(`--season ${season}`))).toBe(true)
   })
   // (ute: out on the map, where any scene does)
-  test('the house and every level have a scene of their own', () => {
-    // (the story's way out on the map, ute, has the ones shown on the way to anywhere, as the map itself has)
-    for (const id of Object.keys(PLACES)) if (id !== 'ute') expect(OWN[id].length).toBeGreaterThan(0)
+  test('the house and the levels but the data center have scenes of their own', () => {
+    // (the data center and the story's way out on the map, ute, have the ones shown on the way to anywhere, as the map itself has)
+    expect(Object.keys(OWN).sort()).toEqual(Object.keys(PLACES).filter(id => id !== 'ute' && id !== 'datacenter').sort())
+    for (const own of Object.values(OWN)) expect(own.length).toBeGreaterThan(0)
   })
   test('each is 1920 x 1080, as the films are', () => {
     for (const s of all) {
@@ -44,7 +45,7 @@ describe('the pictures', () => {
 })
 
 describe('the scenes on the way', () => {
-  const ways = [null, 'main', ...Object.keys(OWN)]
+  const ways = [null, 'main', 'lovisa', ...Object.keys(PLACES)]
   test('come one after the other, none twice', () => {
     const rnd = seeded(1)
     for (const to of ways) for (let i = 0; i < 200; i++) {
@@ -54,19 +55,19 @@ describe('the scenes on the way', () => {
       for (const id of s) expect(SCENES[id]).toBeDefined()
     }
   })
-  test("another place's own never shows, nor Lovisa on any other way: its picture is not fetched", () => {
+  test("another place's own never shows: its picture is not fetched", () => {
     const rnd = seeded(2)
     for (const to of ways) for (let i = 0; i < 200; i++) for (const id of scenesTo(to, rnd, [])) expect([...ANYWHERE, ...(OWN[to] ?? [])]).toContain(id)
   })
   test("the place's own comes first now and then, the cars and seasons the other times", () => {
-    const rnd = seeded(3), first = Array.from({ length: 1000 }, () => scenesTo('simmaren', rnd, [])[0]), own = first.filter(s => s === 'simhall').length
+    const rnd = seeded(3), first = Array.from({ length: 1000 }, () => scenesTo('simmaren', rnd, [])[0]), own = first.filter(s => OWN.simmaren.includes(s)).length
     expect(own).toBeGreaterThan(300); expect(own).toBeLessThan(500)
   })
   test('the last ones shown wait their turn', () => {
     const rnd = seeded(4), seen = ANYWHERE.slice(0, 8)
     for (let i = 0; i < 300; i++) for (const id of scenesTo(null, rnd, seen)) expect(seen).not.toContain(id)
-    // (the only one of its own not twice in a row)
-    for (let i = 0; i < 300; i++) expect(scenesTo('emsalo', rnd, ['emsalo'])).not.toContain('emsalo')
+    // (one of its own not twice in a row)
+    for (let i = 0; i < 300; i++) expect(scenesTo('emsalo', rnd, ['emsalo-hav'])).not.toContain('emsalo-hav')
     // (all of them seen: still four)
     expect(new Set(scenesTo(null, rnd, ANYWHERE)).size).toBe(4)
   })

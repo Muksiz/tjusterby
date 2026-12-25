@@ -1,17 +1,17 @@
-// The game's loading screens, after Grand Theft Auto's "entry screens": painted scenes from the game, one after the other,
+// The game's loading screens, after Grand Theft Auto's "entry screens": scenes from the game, one after the other,
 // each sliding slowly by. The only ones there are: shown on the game's veil (index.html: from its start, in and out of the
 // house and the levels, and out on the map), over the map's fade (world/index.js: on the way to Lovisa and back) and while the
 // map loads by itself (map.html, for tools). The pictures are public/entry/<scene>.webp, made by scripts/entryart.js.
 
-// the cars one can drive, and the map in all seasons: shown on the way to anywhere
+// the Supra, and the map in all seasons: shown on the way to anywhere
 export const ANYWHERE = [
-  'm5-borga', 'm5-host', 'm5-vinter', 'supra-e18', 'supra-vinter', 'supra-var',
-  'marknad', 'station', 'aker', 'skog', 'skoldvik', 'borga-vinter', 'tjusterby-host', 'aker-var', 'skoldvik-vinter',
+  'supra-e18', 'supra-vinter', 'supra-var',
+  'domkyrkan', 'strandbodar', 'borga-regn', 'borga-vinter', 'borga-natt', 'borga-blodmane', 'tjusterby-host', 'skog', 'skargard', 'skoldvik-vinter',
 ]
-// a place's own (the ids of story/places.js, and the boards'): only on the way there
+// a place's own (the ids of story/places.js, and the boards'): only on the way there. A place that has none gets those above
 export const OWN = {
-  home: ['hem', 'hem-vinter'], simmaren: ['simhall'], raffinaderi: ['raffinaderi', 'raffinaderi-topp'], emsalo: ['emsalo'], datacenter: ['datacenter'],
-  lovisa: ['lovisa'],
+  home: ['hem', 'hem-vinter', 'hem-tradgard', 'hem-morgon'], simmaren: ['simhall', 'simhall-kupol'],
+  raffinaderi: ['raffinaderi', 'raffinaderi-topp'], emsalo: ['emsalo-hav', 'emsalo-brygga', 'emsalo-stuga'],
 }
 
 // How often the first scene is one of the place's own; how many scenes a wait has at most, and for how long each is alone
