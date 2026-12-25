@@ -4,7 +4,7 @@
 // are seen against something. The air between turns it all pale and blue. Everything stands in the house's metres.
 import * as THREE from 'three/webgpu'
 import { Fn, attribute, cameraPosition, float, max, mix, normalize, positionWorld, pow, sin, smoothstep, texture, uniform, varying, vec2, vec3, vec4 } from 'three/tsl'
-import { PER, bales, WHOLE, canopy, createHomeVista, farTrees, grain, homeGreenery, homeGrid, homeHouses, homeRoads, poles, roadway, skylineOf, toMap } from '../../world/home/homevista.js'
+import { PER, bales, WHOLE, canopy, createHomeVista, farTrees, grain, homeGreenery, homeGrid, homeHouses, homeRoads, parkBy, poles, roadway, skylineOf, toMap } from '../../world/home/homevista.js'
 import { rng } from '../../world/geo.js'
 import { HOME_LAYOUT } from '../../world/home/homeplan.js'
 import { KINDS as LANES } from '../../world/lanes.js'
@@ -105,7 +105,7 @@ export function* surroundingsSteps(map, { above, below, haze, clear, low = false
     const M = spot(h.at[0], y, h.at[1], a, garage ? [PER, PER, PER] : [h.w / spec.w * PER, h.h / spec.h * PER, h.d / spec.d * PER])
     for (const [part, g] of Object.entries(geos)) { (part === 'trim' ? fine : bag).take(g, M, { tint: h[part] >= 0 ? paint.setHex(h[part]) : null, what: part === 'lit' ? WINDOW : PLAIN, seed, foot: y }); own.push(g) }
     blocks.push({ x: h.at[0], z: h.at[1], w: h.w * PER, d: h.d * PER, h: ((h.h ?? 2.5) + Math.max(0, h.rh ?? 1) * .55) * PER, a })
-    if (!garage) { lights.push({ x: h.at[0] + Math.sin(a) * h.d * PER * .56, y: y + 2.6, z: h.at[1] + Math.cos(a) * h.d * PER * .56, c: [1, .76, .44], s: .7, k: .8 }); const o = (h.d / 2 + 2.6) * PER, e = h.w * PER * .3, x = h.at[0] + Math.sin(a) * o + Math.cos(a) * e, z = h.at[1] + Math.cos(a) * o - Math.sin(a) * e; if (r() < .7 && roadD(x, z) > .5) still.push([x, vista.y(x, z), z, a + r.range(-.3, .3)]) }
+    if (!garage) { lights.push({ x: h.at[0] + Math.sin(a) * h.d * PER * .56, y: y + 2.6, z: h.at[1] + Math.cos(a) * h.d * PER * .56, c: [1, .76, .44], s: .7, k: .8 }); const o = (h.d / 2 + 2.6) * PER, e = h.w * PER * .3, x = h.at[0] + Math.sin(a) * o + Math.cos(a) * e, z = h.at[1] + Math.cos(a) * o - Math.sin(a) * e; if (r() < .7 && roadD(x, z) > .5) still.push([h, r.range(-.3, .3)]) }
   }
   const { garage } = HOME_LAYOUT
   blocks.push({ x: 0, z: 0, w: 9.6, d: 12.6, h: 4.6, a: 0 }, { x: (garage.x0 + garage.x1) / 2, z: (garage.z0 + garage.z1) / 2, w: garage.x1 - garage.x0, d: garage.z1 - garage.z0, h: garage.h + .6, a: 0 })
@@ -196,7 +196,7 @@ export function* surroundingsSteps(map, { above, below, haze, clear, low = false
   if (bay) group.add(buildSea(air, land, { level: vista.sea, mirrored: () => 0 }))
   for (const l of lights) l.wet = false
   group.add(buildGlows(air, [], lights, vista.sea))
-  const traffic = buildTraffic(air, homeRoads(vista).filter(q => q.w > 5), still, low ? 3 : 7, vista.y)
+  const traffic = buildTraffic(air, homeRoads(vista).filter(q => q.w > 5), still.map(([h, turn]) => parkBy(land, houses, h, turn, roadD, green)).filter(Boolean), low ? 3 : 7, vista.y)
   if (traffic) group.add(...traffic.meshes)
 
   return {

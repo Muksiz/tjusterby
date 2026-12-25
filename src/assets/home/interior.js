@@ -529,7 +529,7 @@ function buildFlames(spots) {
 
 export function buildHomeInterior(S = createSurfaces({ size: 16 })) {
   startPieces(2000)
-  const { sauna, dogBed, bowl, bed, painting } = HOME_LAYOUT, o = lists(), disposables = []
+  const { sauna, dogBed, bowl, bed, painting, rug: rugAt } = HOME_LAYOUT, o = lists(), disposables = []
   bedroom(o); lounge(o); hall(o); kitchen(o); hangings(o); furnishWetRooms(o); plants(o); loft(o)
 
   const group = new THREE.Group()
@@ -544,10 +544,10 @@ export function buildHomeInterior(S = createSurfaces({ size: 16 })) {
   const pictures = hangPictures(S, group, solidMat, painting), hands = buildClock(group, solidMat)
   // the rug: its pattern over the wool's own tufts, with a fringe
   const rugTex = makeNordicRugTexture(), rugMat = S.mat()
-  rugMat.colorNode = vec4(rugMat.colorNode.rgb.mul(texture(rugTex, positionLocal.xz.sub(vec2(2.35, 3.25)).div(vec2(3.15, 2.75)).add(.5)).rgb), 1)
-  const rug = new THREE.Mesh(piece(soft(3.15, .016, 2.75, .007, 1), 0xffffff, { x: 2.35, y: F + .004, z: 3.25 }, 'wool', { relief: .8, scale: .7 }), rugMat)
+  rugMat.colorNode = vec4(rugMat.colorNode.rgb.mul(texture(rugTex, positionLocal.xz.sub(vec2(rugAt.x, rugAt.z)).div(vec2(rugAt.w, rugAt.d)).add(.5)).rgb), 1)
+  const rug = new THREE.Mesh(piece(soft(rugAt.w, .016, rugAt.d, .007, 1), 0xffffff, { x: rugAt.x, y: F + .004, z: rugAt.z }, 'wool', { relief: .8, scale: .7 }), rugMat)
   const fringe = [], r = rng(9)
-  for (let z = 1.9; z < 4.61; z += .021) for (const s of [-1, 1]) fringe.push(piece(slab(.075, .005, .008), 0xe6dcc8, { x: 2.35 + s * 1.61, y: F + .004, z: z + r.range(-.004, .004), ry: r.range(-.2, .2) }, 'wool'))
+  for (let z = rugAt.z - rugAt.d / 2 + .025; z < rugAt.z + rugAt.d / 2 - .015; z += .021) for (const s of [-1, 1]) fringe.push(piece(slab(.075, .005, .008), 0xe6dcc8, { x: rugAt.x + s * (rugAt.w / 2 + .035), y: F + .004, z: z + r.range(-.004, .004), ry: r.range(-.2, .2) }, 'wool'))
   const fringeMesh = new THREE.Mesh(join(fringe), solidMat)
   for (const m of [rug, fringeMesh]) m.receiveShadow = true
   group.add(rug, fringeMesh, buildCatalog(S, solidMat, disposables))

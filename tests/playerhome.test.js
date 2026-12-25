@@ -28,6 +28,7 @@ import {
 import { vimpel } from '../src/assets/buildings/vimpel.js'
 import { buildPlayerHomeExterior } from '../src/assets/buildings/playerHomeExterior.js'
 import { buildHomeArchitecture } from '../src/assets/home/architecture.js'
+import { roofOver } from '../src/assets/home/pieces.js'
 import { buildHomeInterior } from '../src/assets/home/interior.js'
 import { buildHomeBackyard } from '../src/assets/home/backyard.js'
 import { PAINTINGS, PRINTS, PRINT_SPOTS, homeArt, togglePrint } from '../src/world/home/homeart.js'
@@ -748,6 +749,23 @@ describe('the art on the walls, and the 3D assets', () => {
       }
     }
     expect(seen).toEqual([])
+  })
+
+  test("nothing of the sauna's glass front sticks out through the roof", () => {
+    const a = buildHomeArchitecture(); let seen = 0
+    a.group.updateMatrixWorld(true)
+    a.group.traverse(o => {
+      if (!o.isMesh || !o.material.transparent || Math.abs(o.material.opacity - .3) > 1e-6) return
+      const P = o.geometry.attributes.position, v = new THREE.Vector3()
+      for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); seen++; expect(v.y).toBeLessThan(roofOver(v.x)) }
+    })
+    expect(seen).toBeGreaterThan(30)
+    a.dispose()
+  })
+
+  test("the lounge's rug and its fringe lie clear of the stair", () => {
+    const { rug, stair } = HOME_LAYOUT
+    expect(rug.x - rug.w / 2 - rug.fringe).toBeGreaterThan(stair.x1 + .0225)
   })
 
   test('no pane of glass lies across the greenhouse under its roof', () => {
