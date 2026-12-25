@@ -167,7 +167,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
   const me = createClimber(mission?.spawn ?? SPAWN), exposure0 = renderer?.toneMappingExposure ?? 1
   let sitting = null, saved = null, exiting = false, hintKey = '', drag = null, surge = 0, toldFor = 0, honked = 0, fineFar = low ? 75 : 135, rigSeen = low ? 1 : .5, eased = 0, unlooked = 9, wasQ = false, ticked = 0
   const left = [], standsInWay = q => q.y < 3 && trucks.waits(q.x, q.z)
-  const eyes = new THREE.Vector3(), aim = new THREE.Vector3(), euler = new THREE.Euler(0, 0, 0, 'YXZ'), player = { x: 0, y: 0, z: 0 }
+  const eyes = new THREE.Vector3(), aim = new THREE.Vector3(), euler = new THREE.Euler(0, 0, 0, 'YXZ'), cab = new THREE.Euler(0, 0, 0, 'YZX'), head = new THREE.Quaternion(), player = { x: 0, y: 0, z: 0 }
   const captured = () => !!lock?.locked
   const view = { pitch: 0, yaw: 0, roll: 0 }
   const onDown = e => { if (e.button === 0 && !captured()) drag = { x: e.clientX, y: e.clientY } }, onUp = () => { drag = null }
@@ -278,7 +278,12 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     if (outside) { const c = chase.step(q, dt); eyes.set(c.x, c.y, c.z); aim.set(c.tx, c.ty, c.tz); return }
     carts.eyes(eyes)
     const ahead = Math.cos(off), aside = Math.sin(off), calm = reduce ? .3 : 1
-    euler.set(me.pitch + ((van ? q.pitch + q.dive * .7 : q.pitch + q.up * .6) * ahead + (van ? -q.roll : 0) * aside) * calm, me.yaw, ((van ? -q.roll * ahead : (q.lean * .55 + q.tip * .75) * ahead) - (q.pitch + q.up * .6) * aside * .6) * calm)
+    if (van) {
+      // (the head sways with the cab, as in the player's own car: it is the world outside that tilts. rides.js pose)
+      cab.set((q.sway - q.roll) * calm, q.h, (q.pitch + q.dive) * calm); euler.set(me.pitch, me.yaw - q.h, 0)
+      return
+    }
+    euler.set(me.pitch + (q.pitch + q.up * .6) * ahead * calm, me.yaw, ((q.lean * .55 + q.tip * .75) * ahead - (q.pitch + q.up * .6) * aside * .6) * calm)
   }
 
   // ---------- a frame ----------
@@ -302,7 +307,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     }
     camera.position.copy(eyes)
     if (!rides.on) euler.set(me.pitch + (taken ? view.pitch : 0), me.yaw + (taken ? view.yaw : 0), taken ? view.roll : 0)
-    if (outside) { camera.up.set(0, 1, 0); camera.lookAt(aim) } else camera.quaternion.setFromEuler(euler)
+    if (outside) { camera.up.set(0, 1, 0); camera.lookAt(aim) } else { camera.quaternion.setFromEuler(euler); if (rides.on?.kind === 'van') camera.quaternion.premultiply(head.setFromEuler(cab)) }
     camera.near = .08; camera.far = 9000; camera.updateProjectionMatrix(); camera.updateMatrixWorld()
     u.px.value = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(200, el.clientHeight || 800)
     u.time.value = reduce ? clock * .4 : clock
