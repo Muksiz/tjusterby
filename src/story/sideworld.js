@@ -251,7 +251,7 @@ export function createSideWorld(K, hooks) {
     }
   }
 
-  // the player's own hands taken over: on the pipe, and at the bowling. True while it lasts; sets the eyes
+  // the player's own hands taken over: in the drum under the pipe, and at the bowling. True while it lasts; sets the eyes
   const v3 = new THREE.Vector3(), up = new THREE.Vector3()
   let heading = 0
   function control(dt, input, eyes, view) {
