@@ -164,6 +164,15 @@ export function planner(G, { ok = r => r.kind !== 'e18', weight = () => 1, motor
       if (k != null && nodeOf(k).ring) legs.push({ ring: G.nodes[k], from: null, to: step.id })
     }
     legs.reverse()
+    // (a street that runs in one side of a roundabout and out the other is ridden past it in one step above: taken apart
+    // there, so the way goes round the ring and not straight over its island)
+    for (let i = 0; i < legs.length; i++) {
+      const l = legs[i], dir = Math.sign(l.s1 - l.s0)
+      if (l.ring || l.hop) continue
+      const j = at.get(l.id).filter(q => { const g = nodeOf(q.k).ring; return g && (q.s - l.s0) * dir > g.ro && (l.s1 - q.s) * dir > g.ro })
+        .sort((p, q) => (p.s - q.s) * dir)[0]
+      if (j) legs.splice(i, 1, { id: l.id, s0: l.s0, s1: j.s }, { ring: G.nodes[j.k], from: null, to: l.id }, { id: l.id, s0: j.s, s1: l.s1 })
+    }
     // (a ring's way in: the street before it)
     for (let i = 0; i < legs.length; i++) if (legs[i].ring) legs[i].from = legs[i - 1]?.id ?? null
     return legs.filter(l => l.ring || l.hop || Math.abs(l.s1 - l.s0) > .01)

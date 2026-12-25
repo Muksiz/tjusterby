@@ -26,11 +26,20 @@ export function round({ at: [x, z], ro, ri }, p, q) {
   return Array.from({ length: n + 1 }, (_, i) => [x + cos(from - span * i / n) * r, z + sin(from - span * i / n) * r])
 }
 
+// a street's points from where it leaves a roundabout (ring: its graph node): one that runs on through it starts at its middle
+function outside(node, pts) {
+  if (!node) return pts
+  const { at: [x, z], ro } = node.ring, k = pts.findIndex(p => hypot(p[0] - x, p[1] - z) >= ro)
+  if (k < 1) return pts
+  const a = pts[k - 1], b = pts[k], da = hypot(a[0] - x, a[1] - z), db = hypot(b[0] - x, b[1] - z), u = (ro - da) / (db - da || 1)
+  return [[a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u], ...pts.slice(k)]
+}
+
 // ways: ways.js planner; motorway: motorway.js motorwayOf. Returns { step(dt, car, to), plan(car, to) }
 export function createGuide({ ways, motorway = { lines: [], ramps: [] } }) {
   const roads = new Map(ways.roads.map(r => [r.id, r])), ramps = motorway.ramps.map(r => ({ r, line: r.pts, s: measure(r.pts) }))
   const line = legs => {
-    const parts = legs.map(l => l.hop ? hop(l.hop) : l.ring ? null : stretch(roads.get(l.id), l.s0, l.s1))
+    const parts = legs.map((l, i) => l.hop ? hop(l.hop) : l.ring ? null : outside(legs[i + 1]?.ring, outside(legs[i - 1]?.ring, stretch(roads.get(l.id), l.s0, l.s1)).reverse()).reverse())
     legs.forEach((l, i) => { if (l.ring) parts[i] = parts[i - 1] && parts[i + 1] ? round(l.ring.ring, parts[i - 1].at(-1), parts[i + 1][0]) : [] })
     return parts.flat()
   }

@@ -6,11 +6,12 @@ import { afterAll, describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { mainMap, mainRoutes, restoreMap, ROOT } from '../scripts/lib/mainmap.js'
 import { ringsOf } from '../src/world/roadland.js'
-import { DESIGNS, KERB, designOf, islandsOf, islandAt, islandSolids, offIsland } from '../src/world/roundabouts.js'
+import { DESIGNS, KERB, designOf, islandsOf, islandAt, islandSolids, keepOff, offIsland } from '../src/world/roundabouts.js'
 import { islandGeometry } from '../src/assets/buildings/roundabouts.js'
 import { CAR, CAR_SPECS, WALKER, createCar, createSurface, createWalker, driveStep, freeSpot, solidGrid, walkStep } from '../src/world/walk.js'
 import { articulate, poseOnPath } from '../src/world/vehicles.js'
 import { lastbil } from '../src/assets/vehicles/tanker.js'
+import { traffic } from '../src/world/traffic.js'
 import { withTrunks } from '../src/world/trunks.js'
 
 afterAll(restoreMap)
@@ -120,7 +121,8 @@ test('no truck cuts over an island: the wheels of a semi-trailer stay off it on 
   add(mainRoutes())
   let rounds = 0
   for (const P of new Set(paths)) for (const dir of [1, -1]) for (const isl of islands) {
-    const on = [...P.ids.keys()].filter(i => P.ids[i] === 'ring' && Math.hypot(P.x[i] - isl.x, P.z[i] - isl.z) < isl.ro)
+    // (every way that comes over it, by a 'ring' piece or not: a street in one side and out the other once ran straight on)
+    const on = [...P.ids.keys()].filter(i => Math.hypot(P.x[i] - isl.x, P.z[i] - isl.z) < isl.ro)
     // (backwards round a ring is not how a fleet goes: vehicles.js takes them the right way round)
     if (!on.length || dir < 0) continue
     rounds++
@@ -133,3 +135,29 @@ test('no truck cuts over an island: the wheels of a semi-trailer stay off it on 
   expect(rounds).toBeGreaterThan(0)
   expect(least).toBeGreaterThan(0)
 }, 120000)
+
+test('the traffic goes round every island, on a street that runs on out the other side too', () => {
+  const T = traffic(L.net); let r = 7
+  const rnd = () => (r = r * 16807 % 2147483647) / 2147483647
+  let through = 0
+  for (const nd of L.net.graph.nodes.filter(n => n.ring)) for (const m of nd.m) for (const dir of [1, -1]) {
+    const R = L.net.graph.roads[m.id], s = m.s - dir * 60, isl = islands.find(o => Math.hypot(o.x - nd.ring.at[0], o.z - nd.ring.at[1]) < 1)
+    if (s < 0 || s > R.len) continue
+    if (m.s > 20 && m.s < R.len - 20) through++
+    for (let k = 0; k < 4; k++) {
+      const P = T.from(m.id, s, dir, rnd)
+      for (let u = 0; P && u < Math.min(P.len, 140); u++) { const p = P.at(u); expect(Math.hypot(p[0] - isl.x, p[2] - isl.z)).toBeGreaterThan(isl.r + 1) }
+    }
+  }
+  expect(through).toBeGreaterThan(0)
+})
+
+test('a car of the traffic thrown at an island by the player stops at its kerb', () => {
+  const c = { hitOx: -5, hitOz: .5, hitVx: -9, hitVz: 2 }
+  keepOff(c, 8.5, 0, [0, 0], 6)
+  expect(Math.hypot(8.5 + c.hitOx, c.hitOz)).toBeCloseTo(6)
+  expect(c.hitVx * (8.5 + c.hitOx) + c.hitVz * c.hitOz).toBeGreaterThan(-1e-6)
+  const free = { hitOx: 1, hitOz: 0, hitVx: -3, hitVz: 0 }
+  keepOff(free, 8.5, 0, [0, 0], 6)
+  expect(free).toEqual({ hitOx: 1, hitOz: 0, hitVx: -3, hitVz: 0 })
+})
