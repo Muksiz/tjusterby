@@ -16,6 +16,7 @@ import { MOOD, SPAWN, planSteps } from './dcplan.js'
 import { createLifts, createMovers, gangStep, stairStep, whiteStep } from './dctricks.js'
 import { createLegs } from '../legs.js'
 import { WALK, createGround, createWalker, feet, roomsSeen, stepWalk } from './dcwalk.js'
+import { NO_ZOOM } from '../zoom.js'
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 const LOOK = .0024, PITCH_MAX = 1.48, STEP = { grating: ['schakt', 'ror'], grass: ['falt', 'by', 'hack', 'skog', 'gem'], wetstep: ['kulvert', 'sjo'] }
@@ -25,7 +26,7 @@ const stepOf = Object.fromEntries(Object.entries(STEP).flatMap(([s, l]) => l.map
 const DEEP_ROOMS = new Set(['arkiv', 'skog'])
 export const DC_FOV = 68
 
-export async function buildDatacenterWorld({ el, keys, lock = null, renderer = null, quality = 'high', reduce = false, progress = () => {}, onExit, onState, onNote, onSound }) {
+export async function buildDatacenterWorld({ el, keys, lock = null, zoom = NO_ZOOM, renderer = null, quality = 'high', reduce = false, progress = () => {}, onExit, onState, onNote, onSound }) {
   const low = quality === 'low', breath = () => new Promise(r => setTimeout(r)), sound = (...a) => onSound?.(...a)
   const spread = async g => { let s, t = performance.now(); do { s = g.next(); if (performance.now() - t > 40) { await breath(); t = performance.now() } } while (!s.done); return s.value }
   progress('Hissen är på väg…'); await breath()
@@ -106,7 +107,7 @@ export async function buildDatacenterWorld({ el, keys, lock = null, renderer = n
   const onMove = e => {
     let dx, dy
     if (captured()) { dx = e.movementX || 0; dy = e.movementY || 0 } else if (drag && e.buttons) { dx = e.clientX - drag.x; dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY } else return
-    me.yaw -= dx * LOOK; me.pitch = clamp(me.pitch - dy * LOOK, -PITCH_MAX, PITCH_MAX)
+    me.yaw -= dx * LOOK * zoom.turn; me.pitch = clamp(me.pitch - dy * LOOK * zoom.turn, -PITCH_MAX, PITCH_MAX)
   }
   el.addEventListener('pointerdown', onDown); addEventListener('pointerup', onUp); addEventListener('pointermove', onMove); addEventListener('blur', onBlur)
   function tell(force = false) {

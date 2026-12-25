@@ -24,6 +24,7 @@ import { WALKER, createEnv, stepWalk } from './cabinwalk.js'
 import { createVista, trunks } from './cabinvista.js'
 import { homeClimate } from '../home/homeclimate.js'
 import { buildSky } from '../sky.js'
+import { NO_ZOOM } from '../zoom.js'
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 const LOOK = .0024, PITCH_MAX = 1.48, WHITE = new THREE.Color(1, 1, 1)
@@ -33,7 +34,7 @@ const FAR = 3900
 // how far from a room its small things are still drawn, by quality
 const SMALL = { high: 11, low: 5 }
 
-export async function buildCabinWorld({ el, keys, lock = null, renderer = null, skyMaps = null, quality = 'high', reduce = false, progress = () => {}, surroundings = null, onExit, onState }) {
+export async function buildCabinWorld({ el, keys, lock = null, zoom = NO_ZOOM, renderer = null, skyMaps = null, quality = 'high', reduce = false, progress = () => {}, surroundings = null, onExit, onState }) {
   const low = quality === 'low', breath = () => new Promise(r => setTimeout(r))
   // (a generator run in slices, so the page lives on behind the veil)
   const spread = async g => { let s, t = performance.now(); do { s = g.next(); if (performance.now() - t > 40) { await breath(); t = performance.now() } } while (!s.done); return s.value }
@@ -113,7 +114,7 @@ export async function buildCabinWorld({ el, keys, lock = null, renderer = null, 
   const onMove = e => {
     let dx, dy
     if (captured()) { dx = e.movementX || 0; dy = e.movementY || 0 } else if (drag && e.buttons) { dx = e.clientX - drag.x; dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY } else return
-    me.yaw -= dx * LOOK; me.pitch = clamp(me.pitch - dy * LOOK, -PITCH_MAX, PITCH_MAX)
+    me.yaw -= dx * LOOK * zoom.turn; me.pitch = clamp(me.pitch - dy * LOOK * zoom.turn, -PITCH_MAX, PITCH_MAX)
   }
   el.addEventListener('pointerdown', onDown); addEventListener('pointerup', onUp); addEventListener('pointermove', onMove); addEventListener('blur', onBlur)
   function tell(force = false) {

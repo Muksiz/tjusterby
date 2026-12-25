@@ -19,6 +19,7 @@ import { PAINTINGS, PRINTS, homeArt, togglePrint } from '../world/home/homeart.j
 import { createKeys, keyTyping } from '../world/keys.js'
 import { createWorldRenderer, forgetDrawn } from '../world/material.js'
 import { createMouseLock } from '../world/mouselock.js'
+import { createZoom } from '../world/zoom.js'
 import { walkMatrices } from '../world/scenewalk.js'
 import { autumn, spring } from '../world/seasons.js'
 import { daylight } from '../world/sky.js'
@@ -103,11 +104,11 @@ const goal = () => {
   $('#way').hidden = !far
   if (far) { $('#wayi').style.rotate = `${out.turn}rad`; text($('#wayt'), out.away < 950 ? `${Math.round(out.away / 10) * 10} m` : `${(out.away / 1000).toFixed(1).replace('.', ',')} km`) }
 }
-function clearHud() { if ($('#artdlg').open) $('#artdlg').close(); timers.clear(); swimHud.show(false); hud(null); $('#line').hidden = $('#note').hidden = $('#goal').hidden = $('#away').hidden = $('#shoot').hidden = $('#bookb').hidden = $('#paper').hidden = $('#book').hidden = $('#meter').hidden = true; onClosed = null; $('#black').style.opacity = 0; zoomed = false; queued.length = 0 }
+function clearHud() { if ($('#artdlg').open) $('#artdlg').close(); timers.clear(); swimHud.show(false); hud(null); $('#line').hidden = $('#note').hidden = $('#goal').hidden = $('#away').hidden = $('#shoot').hidden = $('#bookb').hidden = $('#paper').hidden = $('#book').hidden = $('#meter').hidden = true; onClosed = null; $('#black').style.opacity = 0; zoom.drop(); queued.length = 0 }
 
 // ---------- the renderer ----------
-let renderer, camera, el, lock, budget = null, swim = null, res = 1, clock = 0, last = 0, naste = null, nasteWorld = null, shot = null, settling = null, frames = 0, busy = false, zoomed = false
-const keys = createKeys()
+let renderer, camera, el, lock, budget = null, swim = null, res = 1, clock = 0, last = 0, naste = null, nasteWorld = null, shot = null, settling = null, frames = 0, busy = false
+const keys = createKeys(), zoom = createZoom({ reduce, may: () => !!switcher.place && !switcher.place.frame && !busy && !pc.open && !menuUp() })
 const size = () => { const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio || 1, quality === 'high' ? 2 : 1) * res); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix() }
 // the hour, the season and the weather where the player is (climate.js). api.hour: another hour, for pictures
 const weather = createWeather(), sky = { tod: 0, night: 0, twilight: 0, sun: null, winterK: 0, weather, snowFall: 0, autumn: 0, spring: 0, rare: null, lapse: null }
@@ -142,7 +143,7 @@ const switcher = createPlaceSwitch(PLACES, {
     if (id !== 'ute') nightfall.drop()
     const make = await PLACES[id].load()
     atlas = PLACES[id].map ? await PLACES[id].map() : null
-    const common = { el, keys, lock, renderer, quality, reduce, winter: false, progress: t => text($('#veilt'), t), onState: hud, onLine: aside, onSound: (...a) => sfx(...a) }
+    const common = { el, keys, lock, zoom, renderer, quality, reduce, winter: false, progress: t => text($('#veilt'), t), onState: hud, onLine: aside, onSound: (...a) => sfx(...a) }
     if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: artNow(), onCatalog: openCatalog, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown }, bag: S.missions.naste.done ? { onTake: takeBag } : null, wardrobe: { robe: S.missions.naste.end === 'kna', onOpen() { if (this.robe) line(['Du', 'Den där är inte min. Den passar precis.'], 7) } }, cars: { supra: carHome(S, 'supra') }, onRecall: kind => { const away = recall(S, kind); save(); return away }, onDrive: driveOff, wake: waking, start: starting ? 'hammock' : null, onExit: askLeave })
     if (id === 'ute') { film = walking = false; out = atWheel = null; await pc.turnOff(); save(); return make({ box: $('#view'), S, at: outAt, drive: driving, dev: DEV, progress: p => text($('#veilt'), `${PLACES.ute.entering} ${Math.round(p * 100)} %`), tell: heardOutside }) }
     if (id === 'emsalo') return make({ ...common, skyMaps: skyMaps(), onExit: goHome })
@@ -160,7 +161,7 @@ const switcher = createPlaceSwitch(PLACES, {
   async prepare(p) {
     if (p.frame) return
     freshBudget(p)
-    camera.fov = p.fov ?? 60; size(); walkMatrices(p.scene)
+    zoom.reset(); camera.fov = p.fov ?? 60; size(); walkMatrices(p.scene)
     const hidden = []; p.scene.traverse(o => { if (o.frustumCulled) { o.frustumCulled = false; hidden.push(o) } })
     try { await renderer.compileAsync(p.scene, camera) } catch { /* compiled when it is first drawn */ }
     for (const o of hidden) o.frustumCulled = true
@@ -331,8 +332,9 @@ function frame(now) {
   // (behind the computer's window there is nothing to see: the room waits)
   if (!p || p.frame || pc.open || api.paused || still()) return
   clock += dt
-  // (the camera drawn in, and out again)
-  { const f = p.fov ?? 60, to = zoomed && switcher.id === 'raffinaderi' ? 20 : f; if (camera.fov !== to) camera.fov = Math.abs(camera.fov - to) < .05 ? to : camera.fov + (to - camera.fov) * (reduce ? 1 : Math.min(1, dt * 9)) }
+  // (the camera drawn in, and out again: the place puts it to use)
+  zoom.step(dt)
+  camera.fov = zoom.lens(p.fov ?? 60, p.zoomed)
   p.update(clock, dt, camera, conditions(dt))
   // (api.noRender: scripts/look.js waiting, the place updating without being drawn)
   if (!api.noRender) { walkMatrices(p.scene); renderer.render(p.scene, camera); frames++ }
@@ -408,7 +410,7 @@ function openPause() {
 }
 // the scene, its sounds and its effects stop (the frame loop and the timers look at still()), and go on
 function hold() {
-  keys.clear(); zoomed = false
+  keys.clear(); zoom.drop()
   if (switcher.place.frame) switcher.place.rest(true)
   pauseAudio(true)
   // Let the loading veil finish fading even if Esc arrives on the first playable frame.
@@ -486,15 +488,13 @@ addEventListener('keydown', e => {
   if (!p || p.frame || pc.open || busy || menuUp() || $('#artdlg').open) return
   if (e.code === 'KeyP' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) shoot(); return }
   if (e.code === 'KeyE' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat && !closeNote() && !swimHud.asking) p.interact(); return }
-  if (e.code === 'KeyZ' && switcher.id === 'raffinaderi' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { zoomed = true; return }
+  if (e.code === 'KeyZ' && switcher.id === 'raffinaderi' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { zoom.hold(true); return }
   if (e.code === 'KeyN' && switcher.id === 'raffinaderi' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { if (!e.repeat) book(); return }
   if (e.key === 'Escape') { e.preventDefault(); if (!e.repeat && !lock.escaping) escapeStory(); return }
   if (keys.legs(e, typing(e)) || keys.down(e, typing(e))) e.preventDefault()
 })
-addEventListener('keyup', e => { if (e.code === 'KeyZ') zoomed = false; keys.up(e) })
-addEventListener('blur', () => { zoomed = false; keys.clear() })
-addEventListener('mousedown', e => { if (!menuUp() && e.button === 2 && switcher.id === 'raffinaderi') zoomed = true })
-addEventListener('mouseup', e => { if (e.button === 2) zoomed = false })
+addEventListener('keyup', e => { if (e.code === 'KeyZ') zoom.hold(false); keys.up(e) })
+addEventListener('blur', () => keys.clear())
 // (the view isn't turned blind behind the veil, nor by the jump some browsers tell of as the mouse is captured)
 let caughtAt = -1e9
 // Browsers can consume Esc to release pointer lock without sending a keydown.

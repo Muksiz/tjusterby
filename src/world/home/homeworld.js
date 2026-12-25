@@ -21,6 +21,7 @@ import { buildDesk } from '../../assets/home/desk.js'
 import { buildBag } from '../../assets/home/bag.js'
 import { buildWardrobe } from '../../assets/home/wardrobe.js'
 import { buildParkedCar } from '../../assets/home/parkedcars.js'
+import { NO_ZOOM } from '../zoom.js'
 
 // (where E does something else once it is done: open or shut, up or down)
 const DOORS = { frontdoor: 'front', saunadoor: 'sauna' }
@@ -44,7 +45,7 @@ const UP = 'Res dig ur hängmattan'
 // art: what hangs on the walls (homeart.js; setArt changes it), onCatalog(): its catalogue is to be opened; cars: { supra }: whether it stands at home; onDrive(kind): got into it; onRecall(kind): the button in the garage, true if the car was away and now is home;
 // computer (story/main.js): { draw(ctx, w, h): the picture on its screen, onOpen(rect): sat down at it, rect
 // where its screen is in the view, 0..1: { x, y, w, h } }; bag: { onTake() }, or none. wardrobe: { robe: Näste's hangs in it, onOpen() }; wake: one wakes up in bed; start: 'hammock': one lies in it. onState: the HUD's { sitting, prompt, promptId }; onSound(name): a sound effect (main.js sfx)
-export async function buildHomeWorld({ el, keys, lock = null, renderer = null, skyMaps = null, surroundings = null, quality = 'high', reduce = false, winter = false, art: chosen = null, computer = { draw() {}, onOpen() {} }, bag = null, wardrobe: clothes = {}, cars = { supra: true }, wake = false, start = null, progress = () => {}, onExit, onDrive, onRecall, onCatalog, onState, onSound }) {
+export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, renderer = null, skyMaps = null, surroundings = null, quality = 'high', reduce = false, winter = false, art: chosen = null, computer = { draw() {}, onOpen() {} }, bag = null, wardrobe: clothes = {}, cars = { supra: true }, wake = false, start = null, progress = () => {}, onExit, onDrive, onRecall, onCatalog, onState, onSound }) {
   progress('Bygger huset och takfönstren…')
   await new Promise(r => requestAnimationFrame(r))
 
@@ -213,8 +214,8 @@ export async function buildHomeWorld({ el, keys, lock = null, renderer = null, s
       drag.x = e.clientX; drag.y = e.clientY
     } else return
     if (sitting === 'computer') return
-    me.yaw -= dx * LOOK
-    me.pitch = clamp(me.pitch - dy * LOOK, -PITCH_MAX, PITCH_MAX)
+    me.yaw -= dx * LOOK * zoom.turn
+    me.pitch = clamp(me.pitch - dy * LOOK * zoom.turn, -PITCH_MAX, PITCH_MAX)
   }
   el.addEventListener('pointerdown', onDown)
   addEventListener('pointerup', onUp)
