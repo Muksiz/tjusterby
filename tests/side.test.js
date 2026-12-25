@@ -109,11 +109,11 @@ describe('the places', () => {
 })
 
 describe('played', () => {
-  const said = [], heard = [], papers = []; let topped = false, K, w, me, t = 0
+  const said = [], everSaid = [], heard = [], papers = []; let topped = false, K, w, me, t = 0
   const ride = { kind: 'bike', v: 0, x: 0, y: 0, z: 0, h: 0, brake: 0 }, cam = new THREE.PerspectiveCamera(68, 1.6, .05, 900), eyes = new THREE.Vector3(), view = { pitch: 0, yaw: 0, roll: 0 }
   function begin(kept = freshSide()) {
     K = kept; me = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, legs: {}, on: null, stride: 0 }; const mat = new THREE.MeshBasicMaterial()
-    w = createSideWorld(K, { line: l => said.push(l.join(': ')), paper: p => papers.push(p), meter() {}, save() {}, dust() {}, after: f => f(), topped: () => topped })
+    w = createSideWorld(K, { line: l => { said.push(l.join(': ')); everSaid.push(l) }, paper: p => papers.push(p), meter() {}, save() {}, dust() {}, after: f => f(), topped: () => topped })
     w.start({ scene: new THREE.Scene(), air: { u: { px: uniform(.001) }, solid: mat, glow: mat, material: () => new THREE.MeshBasicNodeMaterial() }, site, reduce: false, sound: (...a) => heard.push(a[0]) })
   }
   const spot = (id, n) => site.spots.find(s => s.id === id && (n === undefined || s.n === n)), stand = s => { me.x = s.x; me.z = s.z; me.y = s.y; eyes.set(me.x, me.y + 1.7, me.z) }
@@ -167,7 +167,12 @@ describe('played', () => {
     for (const q of BIRDS.slice(1)) { const [bx, bz, bh] = q.at[0]; aimAt(bx, lift(bx, bz) + hill(bx, bz) + bh, bz, 14); go(.3); w.shoot({ fov: 14 }) } expect(BIRDS.filter(q => !K.birds.includes(q.id)).map(q => q.id)).toEqual([])
   })
   test('begun again from what was kept, half way through', () => { begin({ ...freshSide(), coffee: 'kopp', cat: 'famnen', dark: true, sauna: ['skopa'], vest: true }); expect(K.coffee).toBe('fraga'); go(6); expect(w.breath(.01)).toBeLessThan(.05); expect(w.off(site.spots.findLast(s => s.id === 'bastusak' && s.n === 'skopa'))).toBe(true); expect(w.off(spot('korg'))).toBe(false); w.dispose() })
-  test('in all of it the player never thinks aloud', () => { expect(said.length).toBeGreaterThan(5); expect(said.filter(l => l.startsWith('Du:'))).toEqual([]) })
+  test('only those who can speak get a name over their words: no lift, board or tank', () => {
+    begin(); said.length = 0; const s = spot('hiss'); stand(s); w.use(s); expect(said.at(-1)).toBe(': Kortläsaren blinkar rött.')
+    use('hogtalare'); use('bastu'); go(1.2); use('goran'); expect(said.at(-1)).toStartWith('Göran: ')
+    expect(everSaid.length).toBeGreaterThan(20); expect([...new Set(everSaid.map(l => l[0]))].sort()).toEqual(['', 'Bensa', 'Göran', 'Kalle'])
+  })
+  test('in all of it the player never thinks aloud', () => { expect(everSaid.length).toBeGreaterThan(5); expect(everSaid.filter(l => l[0] === 'Du')).toEqual([]) })
   test('Göran and the lane are where they can be', () => { expect(Number.isFinite(env.floorAt(GORAN.x + 1, GORAN.z, 1))).toBe(true); expect(LANE.pins).toBeLessThan(LANE.l) })
 })
 

@@ -57,7 +57,7 @@ export function createNasteWorld(M, hooks) {
   }
   const cult = createCult(M.kept, what => { happens[what]?.(); if (LINES[what]) hooks.line(LINES[what], what === 'kna' ? 3 : 6); if (what === 'kna') hooks.kneel(); hooks.save() })
   // what else there is to do here
-  const side = createSideWorld(M.kept.side, { ...hooks, line: (l, secs) => hooks.line(l, secs), topped: () => M.step === 'torn' || !!M.kept.photos.skepp }), look = { cam: null }
+  const side = createSideWorld(M.kept.side, { ...hooks, line: (l, secs) => hooks.line(l, secs), topped: () => M.kept.up }), look = { cam: null }
   const eye = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }, feet = { x: 0, y: 0, z: 0, yaw: 0 }
   function pose() {
     // (they come round faster and faster, hit the frame and give a little)
@@ -103,7 +103,7 @@ export function createNasteWorld(M, hooks) {
       // (nor does anybody come down on the flight behind it, jumping from the walkway over there)
       const up = M.barred && stairs ? y - lift(stairs.x, stairs.z) : 9
       if (up < 5.5) hit = barred(out, stairs, -.35, up < 2.4 ? 1.7 : 8, up < 2.4 ? .72 : 2.2, r) || hit
-      // (nor out through the hole before the picture is taken)
+      // (nor out through the hole before the mission lets one: naste.js free)
       if (!M.free && Math.abs(out.x - HOLE.x) < HOLE.w && out.z > HOLE.z - .1 - r && out.z < HOLE.z + 2) { out.z = HOLE.z - .1 - r; hit = true; stopped(LINES.uppgift) }
       hit = cult.push(out, y, r) || hit
       hit = side.push(out, y, r) || hit
@@ -123,8 +123,8 @@ export function createNasteWorld(M, hooks) {
       if (cult.dark || cult.open && eye.y < HALL.eaves + 2) { if (cult.flash(feet)) { hooks.photo(null, true); return 'mote' } if (cult.dark) return null }
       const shows = side.shoot(look.cam) ? 'none' : inStore(eye.x, eye.z, eye.y) ? 'fat' : shipShot(eye), said = shows === 'good' ? 'skepp' : shows === 'none' ? null : shows, keep = M.shoot(said)
       hooks.photo(keep ? said : null)
-      // (the only sign that it is one to keep; where to go for a better one is in Dagbok)
-      if (keep) ctx?.sound('chime')
+      // (it is said of one to keep; where to go for a better one is in Dagbok)
+      if (keep) { ctx?.sound('chime'); hooks.line(LINES[said], 6) }
       return said
     },
     // in the hole one is out: the ground ends at the fence, for a ride's front wheels too
@@ -132,12 +132,14 @@ export function createNasteWorld(M, hooks) {
       against += dt
       if (M.free && me.z > HOLE.z - .2 - (ride ? ride.K.front + .5 : 0) && Math.abs(me.x - HOLE.x) < HOLE.w / 2 && me.y > UNDER) hooks.out('hal')
     },
+    // from where, and which way, the player looks
+    see(eyes, me) { eye.x = eyes.x; eye.y = eyes.y; eye.z = eyes.z; eye.yaw = me.yaw; eye.pitch = me.pitch; feet.x = me.x; feet.y = me.y; feet.z = me.z; feet.yaw = me.yaw },
     update(dt, clock, eyes, camera, me, ride, keys) {
       look.cam = camera; side.update(dt, clock, eyes, camera, me, ride, keys)
-      eye.x = eyes.x; eye.y = eyes.y; eye.z = eyes.z; eye.yaw = me.yaw; eye.pitch = me.pitch; feet.x = me.x; feet.y = me.y; feet.z = me.z; feet.yaw = me.yaw
+      this.see(eyes, me)
       M.at(me.x, me.z, me.y)
       this.through(dt, me, ride)
-      if (M.step === 'torn' && M.kept.photos.skepp && (after += dt) > 5) cult.see()
+      if (M.kept.photos.skepp && !M.kept.cult && (after += dt) > 3) cult.see()
       cult.update(dt, feet)
       if (floor.visible === cult.open) openFloor()
       for (let i = pending.length; i--;) if ((pending[i][0] -= dt) <= 0) pending.splice(i, 1)[0][1]()

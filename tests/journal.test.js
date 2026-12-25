@@ -56,6 +56,9 @@ describe('in a level', () => {
     const S = told(), M = S.missions.naste, done = () => journalOf(S, 'raffinaderi')[0].items.filter(i => i.done).map(i => i.text)
     M.begun = true; expect(done()).toEqual(['Öppna e-posten', 'Ta dig in genom hålet i staketet'])
     M.photos.skepp = 'x'; expect(done()).toContain('Ta en bild av Eagle S')
+    // (the drums are not needed, and what blinks is next)
+    expect(done()).not.toContain('Hitta tecken på vad Eagle S ska lasta'); expect(journalOf(S, 'raffinaderi')[0].items.at(-1)).toMatchObject({ done: false, text: expect.stringContaining('blinkar') })
+    M.cult = 'borta'; expect(done().at(-1)).toContain('blinkar')
     M.done = true
     const [section] = journalOf(S, 'raffinaderi')
     expect(section.items.every(i => i.done)).toBe(true); expect(section.at).toBeNull()

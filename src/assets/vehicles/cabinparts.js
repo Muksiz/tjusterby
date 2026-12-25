@@ -25,22 +25,6 @@ export function shadeTrim(parts) {
   return geo
 }
 
-// Tinted mirror glass. Bake a soft sky/ground gradient into the vertices
-// rather than drawing the whole world again for each mirror.
-export function mirror(x, y, z, width, height, angle) {
-  const geo = part(new THREE.PlaneGeometry(width, height, 12, 12).rotateY(-Math.PI / 2),
-    edge, { x, y, z, ry: angle })
-  const { position, color } = geo.attributes
-  for (let i = 0; i < position.count; i++) {
-    const v = (position.getY(i) - y) / height, u = (position.getZ(i) - z) / width
-    const light = (.1 + .085 * Math.tanh(10 * v) + .11 * Math.exp(-((v - .13) ** 2) * 28) +
-      .048 * Math.exp(-((u + .22) ** 2) * 48)) * (1 - 1.6 * u * u)
-    position.setY(i, y + v * height * (1 - .5 * u * u))
-    color.setXYZ(i, light * .69, light * .89, light * 1.1)
-  }
-  return geo
-}
-
 // ---------- the Supra's finer pieces ----------
 // A block with rounded edges (r), and more steps round them for what is seen up close. Every one of the same steps has the
 // same corners and normals, so those are worked out once: there are a couple of hundred, all made as one gets into the car
@@ -81,14 +65,14 @@ export function placed(parts, { x = 0, y = 0, z = 0, ry = 0, rz = 0 }) {
   return parts
 }
 
-// Mirror glass with a picture painted into its vertices (look(u, v) → [r, g, b] linear, u and v -1..1, u towards +z), so the
-// world isn't drawn again for it. It faces -x round the origin; its corners are rounded and taper makes the +z end taller.
-export function mirrorGlass(width, height, nu, nv, look, taper = 0) {
-  const geo = part(new THREE.PlaneGeometry(2, 2, nu, nv).rotateY(-Math.PI / 2), 0xffffff), { position, color } = geo.attributes
+// Mirror glass, black: the world isn't drawn again for it, and it shows nothing rather than something that never changes.
+// It faces -x round the origin; its corners are rounded and taper makes the +z end taller.
+export const MIRROR = 0x07080a
+export function mirrorGlass(width, height, taper = 0) {
+  const geo = part(new THREE.PlaneGeometry(2, 2, 24, 1).rotateY(-Math.PI / 2), MIRROR), { position } = geo.attributes
   for (let i = 0; i < position.count; i++) {
     const v = position.getY(i), u = position.getZ(i)
     position.setXYZ(i, 0, v * height / 2 * (1 + taper * u) * (1 - .34 * u ** 10), u * width / 2)
-    color.setXYZ(i, ...look(u, v))
   }
   return geo
 }
