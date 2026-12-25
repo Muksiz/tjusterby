@@ -22,15 +22,15 @@ export function goOutside(world, params) {
   let guest = null, gone = false, told = 0, was = null
   // (home: the map is seen from above and the player is in the house still, out through its front door)
   const me = { x: start.x, z: start.z, board: 'main', yaw: start.yaw, drive: null, home: start === START.hem }
-  // where the GPS leads: to the mission's place, and home when there is nothing left to do out here
-  const { supra: HOME } = HOME_SLOTS
+  // where the GPS leads when no mission does: home for whoever comes out of a level with it done, else nowhere
+  const homeward = params.get('done') === '1' && start !== START.hem ? HOME_SLOTS.supra : null
   let gps = null
   world.host(({ scene, emit, ground, board, renew, map }) => {
     // (at the wheel on the main map only, not on the way to Lovisa past its edge)
     const navigate = (dt, car) => {
       if (!car || car.sunk || board() !== 'main' || car.x < RECT.x0 || car.x > RECT.x1 || car.z < RECT.z0 || car.z > RECT.z1) return gps?.hide()
       gps ??= createGps(document.querySelector('.mapbox'), map())
-      gps.update(dt, car, out.target ?? HOME)
+      gps.update(dt, car, out.target ?? homeward)
     }
     const men = atHole({ scene, emit, ground })
     men.show(!out.open)
