@@ -14,7 +14,7 @@ import * as THREE from 'three/webgpu'
 import { createBox } from './m5drive.js'
 import { createCockpit } from '../assets/vehicles/cockpit.js'
 import { playerCar } from '../assets/vehicles/m5.js'
-import { poseCar, damageCar, resetCarDamage } from '../assets/vehicles/playercar.js'
+import { poseCar, rideWheels, damageCar, resetCarDamage } from '../assets/vehicles/playercar.js'
 import { supraCar } from '../assets/vehicles/supra.js'
 import { createDebris } from './debris.js'
 import { createSkidMarks } from './skidmarks.js'
@@ -25,7 +25,7 @@ import { createWindscreen } from '../assets/vehicles/windscreen.js'
 import { brakeReflection, headlights } from '../assets/vehicles/lights.js'
 import { CAR_SIZE } from './vehicles.js'
 import {
-  WALKER, CRASH, solidGrid, createSurface, createWalker, walkStep, freeSpot, createCar, driveStep, walkerYaw,
+  WALKER, CRASH, solidGrid, createSurface, createWalker, walkStep, freeSpot, createCar, standCar, driveStep, walkerYaw,
   exitSpot, createChase, chaseStep, createCrashCam, crashCamStep, mapViewFrom, KMH,
 } from './walk.js'
 import { withTrunks } from './trunks.js'
@@ -73,7 +73,7 @@ export function meshFootprints(roots, ground) {
   return out
 }
 
-// o: { scene, camera, controls, el, keys, reduce, hooks (onWalk(state), onFollow), ground(x, z) (as drawn), winter() and snowFall() (0..1), roadSnow() (roadsnow.js, or null), water(x, z)
+// o: { scene, camera, controls, el, keys, reduce, hooks (onWalk(state), onFollow), ground(x, z) (as drawn), drawn (what a car's wheels stand on: walk.js createSurface), winter() and snowFall() (0..1), roadSnow() (roadsnow.js, or null), water(x, z)
 // (deep), level(x, z) (the water's surface, -Infinity on land), board() ('main' or 'lovisa': the one on show), between(x, z) (out on the road between them), fade(then) (black, then() and light again), roads() (the streets now), bounds, solids() (boxes and circles: walk.js solidGrid's), trunks() (the trees: trunks.js createTrunks'), night(), letGo() (stop
 // following and flights), fov(deg) (sets the camera's lens and frames the view again) }
 export function createFirstPerson(o) {
@@ -123,7 +123,7 @@ export function createFirstPerson(o) {
     if (!env || envRoads !== roads || env.roadsN !== roads.length) {
       env = {
         walls: null, solids: null,
-        surface: createSurface({ ground: o.ground, roads, segments: o.segments(), shapes: o.shapes?.() }),
+        surface: createSurface({ ground: o.ground, roads, segments: o.segments(), shapes: o.shapes?.(), drawn: o.drawn }),
         water: o.water,
         level: o.level ?? NO_WATER,
         bounds: o.bounds,
@@ -294,11 +294,14 @@ export function createFirstPerson(o) {
   function showCars(E = null) {
     for (const k of KINDS) {
       const c = own[k], here = !!c && c.board === board()
-      if (here && !c.sunk && !(c === car && (mode === 'drive' || mode === 'crash'))) c.y = (E?.surface ?? env?.surface)?.at(c.x, c.z) ?? o.ground(c.x, c.z)
+      if (here && !c.sunk && !(c === car && (mode === 'drive' || mode === 'crash'))) {
+        const on = E ?? env
+        if (on) standCar(c, on); else c.y = o.ground(c.x, c.z)
+      }
       if (!here && !models[k]) continue
       const m = model(k)
       m.visible = here
-      if (here) { m.position.set(c.x, c.y, c.z); m.rotation.set(-c.roll, c.h, c.pitch) }
+      if (here) { m.position.set(c.x, c.y, c.z); m.rotation.set(-c.roll, c.h, c.pitch); rideWheels(m, c.ride) }
     }
   }
   // the car one can get into from here, or null
@@ -706,6 +709,7 @@ export function createFirstPerson(o) {
     if (car && carModel) {
       carModel.position.set(car.x, car.y, car.z)
       carModel.rotation.set(-car.roll, car.h, car.pitch)
+      rideWheels(carModel, car.ride)
       const braking = mode === 'drive' && !car.sunk && (input.handbrake || input.f * car.v < 0)
       const reflect = braking && !inside && !carModel.userData.brokenRear && car.wet > .1 && car.surface === 'asphalt'
       if (reflect) {

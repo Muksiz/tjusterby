@@ -342,6 +342,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
     water: (x, z) => water(x, z) && waterY(x, z) - L.height(x, z) > DEEP,
     level: (x, z) => water(x, z) ? waterY(x, z) : -Infinity,
     trunks: createTrunks([forest]),
+    drawn: { ground: terrain.drawnAt, tops: [roads.layer.floor.top] },
     solids: () => [...houses, ...meshFootprints([...marks, fortObj, plantObj, ...cranes, boat, dump, dcObj, dcBurnt, st.group], (x, z) => L.height(x, z))],
     groundAt, surface: (x, z) => Math.max(waterY(x, z), L.height(x, z)), pickables,
     setQuality(q) {

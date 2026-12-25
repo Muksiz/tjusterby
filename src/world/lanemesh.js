@@ -7,6 +7,7 @@ import { laneTile } from './lanetex.js'
 import { squaresOf, ribbons, offRoads, toEdge, feather, STRIPS } from './lanes.js'
 import { asphaltMaps } from './roadmesh.js'
 import { asphaltTone, UV } from './roadsurface.js'
+import { createRoadFloor } from './roadfloor.js'
 
 // (drawn this share of the way to the camera: the same place on screen, but the ground, coarser far off, doesn't come
 // through it)
@@ -48,6 +49,8 @@ export function buildLanes(scene, lanes, { height, asphalt, drawn = l => l }) {
   const group = new THREE.Group()
   group.name = 'lanes'
   const mat = laneMaterial(), squares = []
+  // (the squares driven in, for top(); one that is laid again is taken off it)
+  const near = createRoadFloor()
   function make(key, list, on) {
     const made = ribbons(list, height, on), { idx, lift } = made, pos = made.pos.slice(), uv = made.uv.slice()
     const under = Uint8Array.from(lift, (_, v) => on(pos[v * 3], pos[v * 3 + 2]) ? 1 : 0)
@@ -83,14 +86,14 @@ export function buildLanes(scene, lanes, { height, asphalt, drawn = l => l }) {
     // the lanes changed themselves (the map editor): the squares keys (as squaresOf names them) built again
     redraw(keys) {
       const on = asphalt(), now = squaresOf(drawn(lanes))
-      for (let i = squares.length - 1; i >= 0; i--) if (keys.has(squares[i].key)) { group.remove(squares[i].m); squares[i].g.dispose(); squares.splice(i, 1) }
+      for (let i = squares.length - 1; i >= 0; i--) if (keys.has(squares[i].key)) { group.remove(squares[i].m); squares[i].g.dispose(); near.remove(squares[i].key); squares.splice(i, 1) }
       for (const key of keys) if (now.has(key)) make(key, now.get(key), on)
     },
     // what lies in the box laid on the ground again, and kept off the roads as they are now (a road built, or Hammars
     // going under): only the vertices there
     refresh(x0, z0, x1, z1) {
       const on = asphalt()
-      for (const { g, made, idx, lift, under } of squares) {
+      for (const { key, g, made, idx, lift, under } of squares) {
         const B = g.boundingBox
         if (B.max.x < x0 || B.min.x > x1 || B.max.z < z0 || B.min.z > z1) continue
         const P = g.attributes.position, pos = P.array
@@ -105,7 +108,17 @@ export function buildLanes(scene, lanes, { height, asphalt, drawn = l => l }) {
         g.setDrawRange(0, offRoads(idx, under, g.index.array))
         g.index.needsUpdate = true
         g.computeBoundingSphere()
+        near.remove(key)
       }
+    },
+    // the lanes' surface as drawn at (x, z), no higher than max, for the player's wheels; -Infinity where there is none
+    top(x, z, max) {
+      for (let i = 0; i < squares.length; i++) {
+        const { key, g } = squares[i], B = g.boundingBox
+        if (x < B.min.x || x > B.max.x || z < B.min.z || z > B.max.z || near.has(key)) continue
+        near.set(key, [{ pos: g.attributes.position.array, idx: g.index.array.subarray(0, g.drawRange.count), e: null }])
+      }
+      return near.top(x, z, max)
     },
   }
 }

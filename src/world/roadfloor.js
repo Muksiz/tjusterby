@@ -6,11 +6,14 @@
 // each with the lowest height of the surface over it, and a terrain point is lowered to UNDER under every cell within
 // q of it (each way: the square its triangles lie in). A triangle's height is a mix of its corners', each under every
 // surface the triangle reaches, so the ground as drawn lies under every road at every detail, whatever the land does.
+// The same triangles also say how high the surface is as drawn at a point (top): what the player's wheels stand on
+// (walk.js createSurface), a gravel road's humps and crown included. The small roads keep theirs in one too (lanemesh.js).
 // No DOM, no three.js.
 
 export const UNDER = .1           // how far the drawn ground lies at least under a road's surface
 const T = 32                      // a tile's side in cells (unit cells), kept only where a road is
 const UP = .3                     // a triangle counts if its normal is at least this much up or down (no walls)
+const CELL = 4, SIDE = T / CELL      // a tile's triangles are kept in cells this wide, this many a side
 const tileKey = (ti, tj) => (ti + 32768) * 65536 + (tj + 32768)
 
 // The triangles of a geometry's positions (pos: x, y, z each; idx: three a triangle, or null for one after another), the
@@ -71,6 +74,8 @@ export function createRoadFloor() {
   // (tiles: T x T cells' lowest heights; pieces: each one's parts, the tiles its box reaches and whether it is laid;
   // users: a tile's pieces; owed: how many of a tile's pieces are not laid yet)
   const tiles = new Map(), pieces = new Map(), users = new Map(), owed = new Map()
+  // (tris: a tile's triangles by cell, for top(); made the first time it is asked about, gone when a piece on it changes)
+  const tris = new Map()
   let cur = null, curKey = -1, only = null
   const put = (i, j, y) => {
     const ti = Math.floor(i / T), tj = Math.floor(j / T), k = tileKey(ti, tj)
@@ -99,7 +104,7 @@ export function createRoadFloor() {
     // (the tiles it touched made again from the pieces still on them that are laid)
     const again = new Set()
     for (const k of p.tiles) {
-      tiles.delete(k)
+      tiles.delete(k); tris.delete(k)
       if (!p.laid) { const n = owed.get(k) - 1; if (n) owed.set(k, n); else owed.delete(k) }
       const u = users.get(k)
       u.delete(p)
@@ -121,7 +126,7 @@ export function createRoadFloor() {
     for (let tj = Math.floor(Math.floor(z0) / T); tj <= Math.floor(Math.floor(z1) / T); tj++)
       for (let ti = Math.floor(Math.floor(x0) / T); ti <= Math.floor(Math.floor(x1) / T); ti++) {
         const k = tileKey(ti, tj)
-        p.tiles.add(k)
+        p.tiles.add(k); tris.delete(k)
         let u = users.get(k)
         if (!u) users.set(k, u = new Set())
         u.add(p)
@@ -143,5 +148,44 @@ export function createRoadFloor() {
     }
     return best - UNDER
   }
-  return { set, remove, at, has: id => pieces.has(id), get size() { return pieces.size }, get tiles() { return tiles.size } }
+  // a tile's triangles, each in the cells its box touches: its corner c, the two weights' slopes from there, the heights
+  function gather(k, ti, tj) {
+    const cells = Array.from({ length: SIDE * SIDE }, () => null), X = ti * T, Z = tj * T
+    for (const p of users.get(k)) for (const { pos, idx, e } of p.parts) {
+      const n = idx ? idx.length : pos.length / 3
+      for (let t = 0; t + 2 < n; t += 3) {
+        for (let m = 0; m < 3; m++) {
+          const v = (idx ? idx[t + m] : t + m) * 3, x = pos[v], y = pos[v + 1], z = pos[v + 2]
+          if (e) { P[m * 3] = e[0] * x + e[4] * y + e[8] * z + e[12]; P[m * 3 + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; P[m * 3 + 2] = e[2] * x + e[6] * y + e[10] * z + e[14] }
+          else { P[m * 3] = x; P[m * 3 + 1] = y; P[m * 3 + 2] = z }
+        }
+        const i0 = Math.max(0, Math.floor((Math.min(P[0], P[3], P[6]) - X) / CELL)), i1 = Math.min(SIDE - 1, Math.floor((Math.max(P[0], P[3], P[6]) - X) / CELL))
+        const j0 = Math.max(0, Math.floor((Math.min(P[2], P[5], P[8]) - Z) / CELL)), j1 = Math.min(SIDE - 1, Math.floor((Math.max(P[2], P[5], P[8]) - Z) / CELL))
+        if (i0 > i1 || j0 > j1) continue
+        // (a wall's triangles have next to no area seen from above)
+        const ux = P[3] - P[0], uy = P[4] - P[1], uz = P[5] - P[2], vx = P[6] - P[0], vy = P[7] - P[1], vz = P[8] - P[2]
+        const ny = uz * vx - ux * vz
+        if (!ny || Math.abs(ny) < UP * Math.hypot(uy * vz - uz * vy, ny, ux * vy - uy * vx)) continue
+        const t3 = { x: P[0], y: P[1], z: P[2], ux: -vz / ny, uz: vx / ny, vx: uz / ny, vz: -ux / ny, a: uy, b: vy }
+        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) (cells[j * SIDE + i] ??= []).push(t3)
+      }
+    }
+    tris.set(k, cells)
+    return cells
+  }
+  // the highest surface drawn at (x, z) that is no higher than max, or -Infinity where there is none
+  function top(x, z, max = Infinity) {
+    const ti = Math.floor(x / T), tj = Math.floor(z / T), k = tileKey(ti, tj)
+    if (!users.has(k)) return -Infinity
+    const list = (tris.get(k) ?? gather(k, ti, tj))[Math.floor((z - tj * T) / CELL) * SIDE + Math.floor((x - ti * T) / CELL)]
+    let best = -Infinity
+    if (list) for (let i = 0; i < list.length; i++) {
+      const t = list[i], px = x - t.x, pz = z - t.z, u = px * t.ux + pz * t.uz, v = px * t.vx + pz * t.vz
+      if (u < -1e-5 || v < -1e-5 || u + v > 1 + 1e-5) continue
+      const y = t.y + u * t.a + v * t.b
+      if (y <= max && y > best) best = y
+    }
+    return best
+  }
+  return { set, remove, at, top, has: id => pieces.has(id), get size() { return pieces.size }, get tiles() { return tiles.size } }
 }

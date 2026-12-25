@@ -110,6 +110,7 @@ export function createTripDrive(d) {
       env.surface = {
         ground: (x, z) => onBoard(x, z) ? B.surface.ground(x, z) : T.plan.ground(x - ox, z - oz),
         at: (x, z, top, contact) => onBoard(x, z) ? B.surface.at(x, z, top, contact) : T.surface.at(x - ox, z - oz, top, contact),
+        wheel: (x, z, top, contact) => onBoard(x, z) ? B.surface.wheel(x, z, top, contact) : T.surface.wheel(x - ox, z - oz, top, contact),
         deck: (y, x, z) => onBoard(x, z) ? B.surface.deck(y, x, z) : T.surface.deck(y, x - ox, z - oz),
       }
       const both = (b, t) => ({

@@ -120,6 +120,14 @@ export function buildRegionBuffers(x0, z0, w, d, q, H, rect, tex) {
   return { pos, uv, nor, idx }
 }
 
+// The height at (x, z) of the ground as drawn with points q apart: the flat triangle there, its square split as above
+export function drawnHeight(x, z, q, yAt) {
+  const i = Math.floor(x / q), j = Math.floor(z / q), u = x / q - i, v = z / q - j
+  const a = yAt(i * q, j * q, q), b = yAt(i * q, (j + 1) * q, q), a1 = yAt((i + 1) * q, j * q, q), b1 = yAt((i + 1) * q, (j + 1) * q, q)
+  if (Math.abs(a - b1) < Math.abs(a1 - b)) return v > u ? a + (b1 - b) * u + (b - a) * v : a + (a1 - a) * u + (b1 - a1) * v
+  return u + v < 1 ? a + (a1 - a) * u + (b - a) * v : b1 + (b - b1) * (1 - u) + (a1 - b1) * (1 - v)
+}
+
 export function regionGeoFromBuffers({ pos, uv, nor, idx }) {
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
@@ -359,6 +367,8 @@ export function* terrainSteps(scene, { rect, tex, yAt, low = false, worker = nul
   let last = null
   return {
     group, water, chunks, supers, texture: t, material: mat, uDetail, uCam,
+    // the ground as drawn close by, for the player's wheels (chunkLod's finest)
+    drawnAt: (x, z) => drawnHeight(x, z, isLow ? 2 : .5, yAt),
     setQuality(lowArg) {
       isLow = typeof lowArg === 'string' ? lowArg === 'low' : !!lowArg
       uDetail.value = isLow ? 0 : 1
