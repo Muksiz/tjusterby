@@ -15,7 +15,7 @@ import { BOTTLE, CRATE, GRATE, buildGrill } from '../src/world/oil/oilgrill.js'
 import { createSite } from '../src/world/oil/oilkit.js'
 import { buildPlan, indoorsAt } from '../src/world/oil/oilplan.js'
 import { createEnv } from '../src/world/oil/oilwalk.js'
-import { createRides } from '../src/world/oil/oildrive.js'
+import { KINDS, createRides } from '../src/world/oil/oildrive.js'
 import { reach } from '../src/world/oil/oilreach.js'
 
 const { site } = buildPlan({ story: true }), env = createEnv(site, cultGround)
@@ -54,6 +54,8 @@ describe('the rules', () => {
   test('the coffee: carried calmly it is all there, run with it is not', () => {
     const c = createCup(); c.step(1, { run: true }); expect(c.warm).toBe(false)
     c.fill(); for (let t = 0; t < 200; t += .1) c.step(.1, { speed: 5 }); expect(c.full).toBe(1)
+    // (300 m by bicycle is no worse than a sip)
+    for (let t = 0; t < 300 / KINDS.bike.top; t += .1) c.step(.1, { speed: KINDS.bike.top }); expect(c.full).toBeGreaterThan(.8)
     for (let t = 0; t < 40; t += .1) c.step(.1, { run: true }); expect(c.full).toBeLessThan(ENOUGH); expect(c.full).toBeGreaterThan(0)
     c.fill(); expect(c.step(.016, { hit: 6 })).toBe(true)
   })
@@ -166,6 +168,7 @@ describe('played', () => {
     for (const q of BIRDS.slice(1)) { const [bx, bz, bh] = q.at[0]; aimAt(bx, lift(bx, bz) + hill(bx, bz) + bh, bz, 14); go(.3); w.shoot({ fov: 14 }) } expect(BIRDS.filter(q => !K.birds.includes(q.id)).map(q => q.id)).toEqual([])
   })
   test('begun again from what was kept, half way through', () => { begin({ ...freshSide(), coffee: 'kopp', cat: 'famnen', dark: true, sauna: ['skopa'], vest: true }); expect(K.coffee).toBe('fraga'); go(6); expect(w.breath(.01)).toBeLessThan(.05); expect(w.off(site.spots.findLast(s => s.id === 'bastusak' && s.n === 'skopa'))).toBe(true); expect(w.off(spot('korg'))).toBe(false); w.dispose() })
+  test('in all of it the player never thinks aloud', () => { expect(said.length).toBeGreaterThan(5); expect(said.filter(l => l.startsWith('Du:'))).toEqual([]) })
   test('Göran and the lane are where they can be', () => { expect(Number.isFinite(env.floorAt(GORAN.x + 1, GORAN.z, 1))).toBe(true); expect(LANE.pins).toBeLessThan(LANE.l) })
 })
 
