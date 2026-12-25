@@ -3,6 +3,7 @@
 import * as THREE from 'three/webgpu'
 import { attribute, positionLocal, cameraPosition, positionWorld, materialColor, mix, smoothstep, step, texture, uv, vec3, abs, fract } from 'three/tsl'
 import { standardMat } from './material.js'
+import { clipUnderLots } from './kit.js'
 import { laneTile } from './lanetex.js'
 import { squaresOf, ribbons, offRoads, toEdge, feather, STRIPS } from './lanes.js'
 import { asphaltMaps } from './roadmesh.js'
@@ -27,6 +28,7 @@ export function laneMaterial() {
   const m = standardMat({ map, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
   // where it runs onto a road's asphalt, the asphalt fading out over it (feather: 0 at the road's edge), broken up by its
   // stones as a dirt road's is (roadmesh.js approach)
+  clipUnderLots(m)
   const own = materialColor.rgb, share = smoothstep(.08, .92, attribute('feather', 'float').add(materialColor.r.sub(.35).mul(.22)))
   m.colorNode = mix(texture(asphaltMaps().map, positionWorld.xz.mul(UV)).rgb.mul(vec3(...asphaltTone())), own, share)
   // its sides fade into the ground, whatever its colour (the cobbles, the last strip, keep their kerb), and its own ends

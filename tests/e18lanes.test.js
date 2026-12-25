@@ -8,6 +8,8 @@ import { mainBoard, restoreMap } from '../scripts/lib/mainmap.js'
 import { TYPES } from '../src/world/roadgraph.js'
 
 const RIGHT = TYPES.motorvag.lane, LEFT = TYPES.motorvag.fast
+// (where along it: between Kullo and Tjusterby, no exit a car might take on the way)
+const AT = 800
 describe('the E18\'s lanes', () => {
   let B, rnd
   beforeAll(() => {
@@ -30,7 +32,7 @@ describe('the E18\'s lanes', () => {
   // faster one did
   function run(gap, slow = .6, others = []) {
     const V = B.vehicles
-    const ids = V.debugScene([['Riksväg 7', 1200, 1, null, null], ['Riksväg 7', 1200 - gap, 1, null, null], ...others])
+    const ids = V.debugScene([['Riksväg 7', AT, 1, null, null], ['Riksväg 7', AT - gap, 1, null, null], ...others])
     const [a, b] = ids.map(i => V.cars[i])
     a.vf = slow; b.vf = 1.1; a.v = 15; b.v = 25
     const out = { lanes: [], blinks: new Set(), firstBlink: 0, passed: false, worst: 0, near: Infinity, back: false }
@@ -54,7 +56,7 @@ describe('the E18\'s lanes', () => {
   }
   test('everyone keeps to the right lane', () => {
     const V = B.vehicles
-    const [i] = V.debugScene([['Riksväg 7', 1200, 1, null, null]])
+    const [i] = V.debugScene([['Riksväg 7', AT, 1, null, null]])
     for (let k = 0; k < 30; k++) V.update(k * .1, .1, false, 0)
     expect(fromMiddle(V.cars[i])).toBeCloseTo(RIGHT, 0)
   }, 30000)
@@ -73,7 +75,7 @@ describe('the E18\'s lanes', () => {
   test('with the left lane taken beside it, it waits behind', () => {
     const V = B.vehicles
     // (a slow car, one held up behind it, and one out in the left lane beside that one, going as slow)
-    const ids = V.debugScene([['Riksväg 7', 1200, 1, null, null], ['Riksväg 7', 1180, 1, null, null], ['Riksväg 7', 1181, 1, null, null]])
+    const ids = V.debugScene([['Riksväg 7', AT, 1, null, null], ['Riksväg 7', AT - 20, 1, null, null], ['Riksväg 7', AT - 19, 1, null, null]])
     const [a, b, c] = ids.map(i => V.cars[i])
     for (const o of [a, b, c]) { o.vf = .6; o.v = 15 }
     b.vf = 1.1

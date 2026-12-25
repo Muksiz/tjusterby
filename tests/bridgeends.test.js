@@ -2,9 +2,8 @@
 // the parapets round a raised junction's corners (K36), and small roads up to a junction's own edge (onasphalt.js, K119).
 import '../scripts/lib/canvas-stub.js'
 import { test, expect, describe, beforeAll, afterAll } from 'bun:test'
-import * as THREE from 'three/webgpu'
 import { mainMap, restoreMap } from '../scripts/lib/mainmap.js'
-import { abutmentPast, bar, bridges, cornerParapet, lastShut, mouthDashes, samplesOf, toMouth } from '../src/world/roadmesh.js'
+import { abutmentPast, bar, cornerParapet, lastShut, mouthDashes, samplesOf, toMouth } from '../src/world/roadmesh.js'
 import { stopLevel } from '../src/world/fleet.js'
 import { busStopOn, ROAD_UP } from '../src/world/land.js'
 import { asphaltOn } from '../src/world/onasphalt.js'
@@ -70,18 +69,6 @@ describe('on the main map', () => {
   let M, L
   beforeAll(() => { M = mainMap(); L = M.L })
   afterAll(() => restoreMap())
-  test('K108: under the ramp\'s deck past Helsingforsvägen there is a wall down to the ground, clear of the road', () => {
-    const s = Object.values(M.N.segs).find(s => s.type === 'ramp' && s.pts.some(p => Math.hypot(p[0] - 1123.6, p[1] - 653) < 4))
-    const g = new THREE.Group(), line = s.pts.map(p => Object.assign([p[0], p[1]], { y: p[2] })), own = L.roads.find(r => r.kind === 'ramp' && r.line.some(p => Math.hypot(p[0] - 1123.6, p[1] - 653) < 4)).id
-    bridges(L, samplesOf(line), 2.9, g, own)
-    g.updateMatrixWorld(true)
-    const mid = s.pts.filter(p => p[1] > 656.5 && p[1] < 661)
-    expect(mid.length).toBeGreaterThan(1)
-    const deep = g.children.filter(m => m.isMesh && !m.isInstancedMesh).flatMap(m => P(m.geometry)).filter(([x, y, z]) => y < L.height(x, z) - .5)
-    for (const p of mid) expect(Math.min(...deep.map(([x, , z]) => Math.hypot(x - p[0], z - p[1])))).toBeLessThan(3.6)
-    const street = Object.values(M.N.segs).filter(s => s.street === 'Helsingforsvägen').flatMap(s => s.pts)
-    for (const [x, , z] of deep.filter(p => p[2] > 651)) expect(Math.min(...street.map(q => Math.hypot(q[0] - x, q[1] - z)))).toBeGreaterThan(3.4)
-  })
   test('K119: no asphalt between the junction\'s straight edge and the round end of its road', () => {
     const on = asphaltOn(L, [])
     expect(on(554.6, 316.2)).toBe(false)

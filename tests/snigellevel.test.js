@@ -3,7 +3,7 @@
 import '../scripts/lib/canvas-stub.js'
 import { describe, test, expect, beforeAll } from 'bun:test'
 import { buildMain } from '../scripts/lib/mainmap.js'
-import { SNIGEL_YARD, SNIGEL_TANK, ROAD_UP, snigelLevel } from '../src/world/land.js'
+import { SNIGEL_YARD, SNIGEL_TANK, ROAD_UP, snigelLevel, snigelAt } from '../src/world/land.js'
 import { SIGN, snigel } from '../src/world/sites.js'
 
 describe('Snigel', () => {
@@ -15,7 +15,9 @@ describe('Snigel', () => {
     const ringY = M.N.nodes[l.ring].y
     expect(snigelLevel(M.laid, M.N)).toBeCloseTo(ringY - ROAD_UP, 5)
     // (the lot's pads at the ring's road height)
-    for (const p of M.N.pads) expect(p.line[0].y).toBeCloseTo(ringY, 3)
+    const [sx, sz] = snigelAt(0, 0), mine = M.N.pads.filter(p => Math.hypot(p.line[0][0] - sx, p.line[0][1] - sz) < 60)
+    expect(mine.length).toBeGreaterThan(4)
+    for (const p of mine) expect(p.line[0].y).toBeCloseTo(ringY, 3)
     // (the infart's road: no grade from the ring up to the lot)
     const ys = Object.values(M.N.segs).filter(s => s.name === 'Snigels infart' || s.pts?.some(q => l.line.some(r => Math.hypot(r[0] - q[0], r[1] - q[1]) < .01))).flatMap(s => s.pts.map(q => q[2])).filter(y => y != null)
     expect(ys.length).toBeGreaterThan(2)

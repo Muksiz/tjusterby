@@ -29,6 +29,7 @@ import { editNet, editHouses, editLanes, lateRoads } from '../../src/world/maped
 import { clearOfMotorway, reroute, strandedLanes } from '../../src/world/roadclear.js'
 import { easeKinks, followRoads } from '../../src/world/roadkinks.js'
 import { levelPads, padsOf } from '../../src/world/level.js'
+import { lotPads, lotBeds } from '../../src/world/sights.js'
 import { homesteadPads } from '../../src/world/homestead.js'
 import { playerHomePads, withPlayerHomeDrive } from '../../src/world/playerhome.js'
 import { ROAD_UP } from '../../src/world/ground.js'
@@ -108,14 +109,14 @@ export function buildMain({ actions = [] } = {}) {
   tuckRingArms(N)
   // (as index.js: fitted on a copy first, the ground levelled under the places where they stand, then laid for real)
   const fitted = layAll(cloneNet(N), { rect: S, natural, water, game: places.game })
-  natural = levelPads(natural, [...padsOf(places.game, places.rooms), ...homesteadPads(N, ROAD_UP), ...playerHomePads(N, ROAD_UP)], { water }).height
+  natural = levelPads(natural, [...padsOf(places.game, places.rooms), ...homesteadPads(N, ROAD_UP), ...playerHomePads(N, ROAD_UP), ...lotPads()], { water }).height
   // (Snigel's lot levelled where the lots put it, before its road is laid on the ground: land.js siteGround, at its
   // roundabout's height)
   const snigelY = snigelLevel(fitted, N)
   natural = siteGround(natural, snigelY)
   const laid = layAll(N, { rect: S, natural, water, game: places.game, again: fitted })
   // (the ground levelled under Snigel's lot, where the lots put it: land.js sitePads)
-  N.pads = sitePads(natural, snigelY)
+  N.pads = [...sitePads(natural, snigelY), ...lotBeds(ROAD_UP)]
   const env = { ground: natural, water, waterY: () => 0 }
   // (as index.js: the map editor's roads taken away and built)
   lateRoads(N, 'main', undefined, env, missedRoads)

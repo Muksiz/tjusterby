@@ -3,6 +3,7 @@
 // meshes at most: the coloured parts and the glass that lights up at night.
 import * as THREE from 'three/webgpu'
 import { part, merge, box, cyl, cone, ball, gable, mesh, MAT } from '../../world/kit.js'
+import { DINERS } from './diners.js'
 
 const WHITE = 0xf4f0e4, GRANITE = 0x8b8880, BRICK = 0x9c4a38, BRICK_DARK = 0x7f3a2d, SLATE = 0x565d63, TIN = 0x7c858a,
   COPPER = 0x7fae9c, COPPER_SEAM = 0x6c9a89, CONCRETE = 0xcac5b8, LARCH = 0xa98257, LARCH_DARK = 0x86623e, IRON = 0x33393d
@@ -266,5 +267,5 @@ function konst() {
   return done()
 }
 
-const MODELS = { kvarnbacken, hammars, holm, bibliotek, sparre, runeberg, staty, ortodox, konst }
+const MODELS = { kvarnbacken, hammars, holm, bibliotek, sparre, runeberg, staty, ortodox, konst, ...DINERS }
 export const sight = id => MODELS[id]()

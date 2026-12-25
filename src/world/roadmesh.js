@@ -262,7 +262,7 @@ export function haxBump(s, o) {
 // dirt roads and the cobbles (-2) under a junction's asphalt (-3) under the asphalt roads and the rings (-4), the
 // rings' paint (-5) and the lines (-6, -8) over all: asphalt always over gravel and cobbles where they meet)
 let MATS = null
-function mats() {
+export function mats() {
   if (MATS) return MATS
   const asphalt = kind => paved(standardMat({ map: roadTexture(kind), roughness: .88, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }))
   const lip = color => { const m = standardMat({ color, roughness: .95, side: THREE.DoubleSide }); m.userData.noSnow = true; return m }
@@ -497,7 +497,9 @@ export function bridges(L, S, half, group, own = null, parapet = 1.1, mouth = ()
             if (jj < run.length) W.push(lastShut(run[jj - 1], run[jj], isOpen))
             else W.push(...toMouth(S, over, b - 1, 1, isOpen))
           }
-          if (W.length < 2 || (W[W.length - 1].s - W[0].s < WALL_MIN && !on) || W[W.length - 1].s - W[0].s < .1) continue
+          // (nor one three times that alone, sloping down at both ends: a low dip beside a ramp)
+          const dip = own != null && W[0] === S[a] && over[a] < 1.4 && W[W.length - 1] === S[b - 1] && over[b - 1] < 1.4
+          if (W.length < 2 || (W[W.length - 1].s - W[0].s < WALL_MIN * (dip ? 3 : 1) && !on) || W[W.length - 1].s - W[0].s < .1) continue
           const low = Math.min(o - .2, o + .2)
           walls.push([side, W[0].s, W[W.length - 1].s])
           // (coming down where the bridge does, not at a mouth nor where the road goes on in its next piece)

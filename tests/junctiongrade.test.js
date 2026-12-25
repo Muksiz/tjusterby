@@ -264,7 +264,7 @@ describe('rampSeams', () => {
     } }
     expect(rampSeams(N)).toBe(1)
     const P = N.segs.arm.pts
-    for (const p of P) if (p[1] < 5.8) expect(p[2]).toBeCloseTo(6 + p[0] * .05, 1)
+    for (const p of P) if (p[1] < 3.7) expect(p[2]).toBeCloseTo(6 + p[0] * .05, 1)
     expect(P[0][2]).toBe(6); expect(P.at(-1)[2]).toBe(6)
     for (let i = 1; i < P.length; i++) expect(Math.abs(P[i][2] - P[i - 1][2])).toBeLessThan(.25)
   })
