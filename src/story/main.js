@@ -74,8 +74,9 @@ const cover = async (t, to = 'home') => { text($('#veilt'), t); const shown = sh
 const wait = ms => new Promise(r => setTimeout(r, ms))
 function hud(st) {
   $('#prompt').hidden = !st?.prompt; if (!st?.prompt) return
-  const key = st.key ?? 'E'
-  text($('#promptt'), st.prompt); text($('#prompt kbd'), key); $('#prompt').classList.toggle('ride', key === 'F')
+  // (keys: those that do it, of E and F; out: out of what one rides)
+  const by = st.keys ?? 'E'
+  text($('#promptt'), st.prompt); $('#prompte').hidden = !by.includes('E'); $('#promptf').hidden = !by.includes('F'); $('#prompt').classList.toggle('ride', !!st.out)
 }
 const timers = storyTimers()
 let lineFor = 0, noteFor = 0, asides = false
@@ -263,7 +264,7 @@ function heardOutside(m) {
 $('#away').addEventListener('click', e => { e.currentTarget.blur(); if (switcher.id === 'simmaren') leaveSwim(); else goHome() })
 const shoot = () => { if (switcher.id === 'raffinaderi' && !busy) nasteWorld?.shoot() }
 $('#again').addEventListener('click', () => { skipOnce(sessionStorage); location.reload() })
-$('#prompt').addEventListener('click', e => { e.currentTarget.blur(); const p = switcher.place; if (e.currentTarget.classList.contains('ride')) p?.getOut?.(); else p?.interact() })
+$('#prompt').addEventListener('click', e => { e.currentTarget.blur(); const p = switcher.place; if (e.currentTarget.classList.contains('ride')) p?.getInOut?.(); else p?.interact() })
 for (const id of ['#note', '#paper']) $(id).addEventListener('click', closeNote)
 
 // The art catalogue by the bed at home (world/home/homeart.js): one painting over the bed, and any of the smaller pictures
@@ -473,6 +474,8 @@ addEventListener('keydown', e => {
   if (!p || p.frame || pc.open || busy || menuUp() || $('#artdlg').open) return
   if (e.code === 'KeyP' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) shoot(); return }
   if (e.code === 'KeyE' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat && !closeNote() && !swimHud.asking) p.interact(); return }
+  // (into a car, van or bicycle, as E; out of it only F)
+  if (e.code === 'KeyF' && p.getInOut && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) p.getInOut(); return }
   if (e.code === 'KeyZ' && switcher.id === 'raffinaderi' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { zoom.hold(true); return }
   if (e.key === 'Escape') { e.preventDefault(); if (!e.repeat && !lock.escaping) escapeStory(); return }
   if (e.code === 'KeyJ' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) openPause(true); return }

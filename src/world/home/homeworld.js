@@ -345,6 +345,9 @@ export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     return false
   }
 
+  // F: into the car that is near, as E does. Returns whether it did
+  const getInOut = () => !sitting && nearest()?.id in env.cars && interact()
+
   function pushState(force = false) {
     const near = sitting ? null : nearest(), door = near && DOORS[near.id]
     const on = near && (door ? env.doors[door].open : near.id === 'wardrobe' ? wardrobe.open : near.id === 'blinds' && blinds)
@@ -357,7 +360,7 @@ export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     onState?.({
       sitting,
       prompt: sitting ? sitting === 'hammock' && rested >= REST && rise.t < 0 ? UP : null : near ? Array.isArray(near.label) ? near.label[near.id === 'blinds' ? +!blinds : +on] : near.label : null,
-      promptId: sitting ? 'stand' : near ? near.id : null,
+      promptId: sitting ? 'stand' : near ? near.id : null, keys: near && near.id in env.cars ? 'EF' : 'E',
     })
   }
 
@@ -565,7 +568,7 @@ export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     // (the quality's shadow map size, and the frame budget's steps: budget.js settings)
     setQuality(q) { quality = q; lastSun = null; if (renderer) renderer.shadowMap.enabled = true; sky.setQuality(q); shadowBase = q === 'low' ? 1024 : 2048; sizeShadow() },
     setBudget(b) { shadowEvery = b.shadowEvery; shadowScale = b.shadowSize < 4096 ? 0.5 : 1; sizeShadow() },
-    interact,
+    interact, getInOut,
     standUp: () => standUp(),
     get sitting() { return sitting },
     setArt: art => interior.setArt(art),
