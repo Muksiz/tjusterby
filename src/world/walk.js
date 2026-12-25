@@ -247,8 +247,8 @@ export function createSurface(opts) { return finish(surfaceSteps(opts)) }
 // (the same a part at a time: slices.js)
 // wheel(x, z, top): the height a car's wheel stands at there, which is what is drawn: a gravel road has humps, holes and a
 // crown up to .3 over its line, a small road lies a little over the ground, and the ground is flat triangles. drawn: {
-// ground(x, z) (terrain.js drawnAt), tops: [(x, z, top) → the height of the roads' meshes there, or -Infinity] }; without
-// it, as at
+// ground(x, z) (terrain.js drawnAt), tops: [(x, z, top) → the height of the roads' meshes there, or -Infinity], paved(x, z):
+// whether a yard's asphalt lies there, off every road }; without it, as at
 export function* surfaceSteps({ ground, roads = [], segments, shapes = {}, drawn = null, C = 8 }) {
   const cells = new Map(), fills = new Map(), key = (i, j) => i * 131071 + j
   let stamp = 0
@@ -339,6 +339,7 @@ export function* surfaceSteps({ ground, roads = [], segments, shapes = {}, drawn
       const y = surface.at(x, z, top, contact ??= _w)
       if (!drawn) return y
       const g = drawn.ground(x, z)
+      if (drawn.paved?.(x, z)) { contact.surface = 'asphalt'; contact.road = true }
       let best = -Infinity
       for (let i = 0; i < drawn.tops.length; i++) best = Math.max(best, drawn.tops[i](x, z, top))
       // (none drawn there, or one far under the ground: a road's line or the ground alone)
