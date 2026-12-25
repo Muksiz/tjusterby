@@ -13,7 +13,8 @@
 //           --stand      on foot there instead, at eye height, looking level (--dist 0 --up 1.35)
 //           --up n       that much over the ground   --fov degrees   --around n   n pictures round it on one sheet
 //   moves   --turn --tilt (degrees)  --forward --right --rise (units), from the last picture
-//   ride    --ride van:0 | bike:0   in the refinery: from the driver's seat of that one (--turn, --tilt: the head)
+//   ride    --ride van:0 | bike:0   in the refinery: from the driver's seat of that one (--turn, --tilt: the head);
+//           --outside    a van from its camera behind it, as with C (--turn: round it)
 //   world   --time morning|day|evening|night|cycle|0..1   --season summer|autumn|winter|spring|cycle
 //           --weather clear|partly|overcast|mist|rain|storm|snow|auto   --board main|lovisa   --in home|simhall|raffinaderi|map
 //           --built (every building and full fleets; stays until stop)   (all of these are kept until changed)
@@ -319,7 +320,7 @@ async function serve() {
     for (const p of poses) {
       const e = await page.evaluate(p => window.__world.lookFrom(p), worldPose(p))
       // (in the refinery: at the wheel of a van there, or on a bicycle, looking where asked)
-      if (opts.ride) await page.evaluate(([kind, n, turn, pitch]) => { const P = window.__world.debug.place(); if (!P.ride?.(kind, n)) throw new Error('nothing to ride: van:0, bike:0... in the refinery'); P.gaze(turn, pitch) }, [opts.ride.split(':')[0], +(opts.ride.split(':')[1] ?? 0), (opts.turn ?? 0) * -Math.PI / 180, (opts.tilt ?? 0) * Math.PI / 180])
+      if (opts.ride) await page.evaluate(([kind, n, turn, pitch, outside]) => { const P = window.__world.debug.place(); if (!P.ride?.(kind, n)) throw new Error('nothing to ride: van:0, bike:0... in the refinery'); if (outside && !P.toggleView()) throw new Error('--outside: only of a van'); P.gaze(turn, pitch) }, [opts.ride.split(':')[0], +(opts.ride.split(':')[1] ?? 0), (opts.turn ?? 0) * -Math.PI / 180, (opts.tilt ?? 0) * Math.PI / 180, !!opts.outside])
       eye ??= e
       const t0 = Date.now(), r = await settled(wait)
       console.log(`settled in ${Date.now() - t0} ms`)
