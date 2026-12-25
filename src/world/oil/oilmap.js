@@ -64,7 +64,8 @@ const GROUND = [
   // (the way through the old corner is overgrown: no road there)
   ...ROAD_RECTS.filter(r => r[1] < OLD_AT[1]).map(r => ({ s: 'road', p: quad(r) })),
 ]
+// (in the old part nothing is said under the map of where one is)
 export function sheet({ seen, st, marks = [] }) {
   const here = where(st)?.id ?? null, known = AREAS.filter(a => seen.includes(a.id)).sort((a, b) => !!a.high - !!b.high)
-  return { under: GROUND, areas: known.map(a => ({ id: a.id, name: a.name, here: a.id === here, line: a.line, shapes: moved(a.shapes, {}) })), dot: [st.x, st.z], marks: marksOn(marks, p => [p.x, p.z]), say: st.room, beside: true }
+  return { under: GROUND, areas: known.map(a => ({ id: a.id, name: a.name, here: a.id === here, line: a.line, shapes: moved(a.shapes, {}) })), dot: [st.x, st.z], marks: marksOn(marks, p => [p.x, p.z]), say: st.room === 'Gamla delen' ? '' : st.room, beside: true }
 }
