@@ -72,6 +72,7 @@ export function createYards(scene, { houses, all = houses, free, juts, yAt, low 
     group, meshes, plans,
     // no hedge, fence, shed or trunk within pad of (x, z) (plants.js: the grass keeps off them)
     clear: yards.free,
+    trunkSource: yards.trunkSource,
     // every frame: eye, the camera's place
     update(eye) {
       if (stale || eye.distanceToSquared(last) >= MOVE * MOVE) {

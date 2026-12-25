@@ -28,6 +28,7 @@ import {
   WALKER, CRASH, solidGrid, createSurface, createWalker, walkStep, freeSpot, createCar, driveStep, walkerYaw,
   exitSpot, createChase, chaseStep, createCrashCam, crashCamStep, mapViewFrom, KMH,
 } from './walk.js'
+import { withTrunks } from './trunks.js'
 import { easeInOut } from './geo.js'
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
@@ -73,7 +74,7 @@ export function meshFootprints(roots, ground) {
 }
 
 // o: { scene, camera, controls, el, keys, reduce, hooks (onWalk(state), onFollow), ground(x, z) (as drawn), winter() and snowFall() (0..1), roadSnow() (roadsnow.js, or null), water(x, z)
-// (deep), level(x, z) (the water's surface, -Infinity on land), board() ('main' or 'lovisa': the one on show), between(x, z) (out on the road between them), fade(then) (black, then() and light again), roads() (the streets now), bounds, solids() (boxes and circles: walk.js solidGrid's), night(), letGo() (stop
+// (deep), level(x, z) (the water's surface, -Infinity on land), board() ('main' or 'lovisa': the one on show), between(x, z) (out on the road between them), fade(then) (black, then() and light again), roads() (the streets now), bounds, solids() (boxes and circles: walk.js solidGrid's), trunks() (the trees: trunks.js createTrunks'), night(), letGo() (stop
 // following and flights), fov(deg) (sets the camera's lens and frames the view again) }
 export function createFirstPerson(o) {
   const { camera, controls, el, keys } = o
@@ -121,7 +122,7 @@ export function createFirstPerson(o) {
     const roads = o.roads()
     if (!env || envRoads !== roads || env.roadsN !== roads.length) {
       env = {
-        solids: solidGrid(o.solids()),
+        walls: null, solids: null,
         surface: createSurface({ ground: o.ground, roads, segments: o.segments(), shapes: o.shapes?.() }),
         water: o.water,
         level: o.level ?? NO_WATER,
@@ -134,9 +135,10 @@ export function createFirstPerson(o) {
       base.surface = env.surface; base.water = env.water; base.level = env.level; base.bounds = env.bounds
     } else {
       env.surface = base.surface; env.water = base.water; env.level = base.level; env.bounds = base.bounds
-      env.solids = solidGrid(o.solids())
       env.onVehicleHit = o.onVehicleHit ?? null
     }
+    env.walls = solidGrid(o.solids())
+    env.solids = withTrunks(env.walls, o.trunks?.())
     // (the E18's corridor joined to the board: tripdrive.js)
     return env = o.join?.(env) ?? env
   }

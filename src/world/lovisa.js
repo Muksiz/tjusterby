@@ -21,6 +21,7 @@ import { terrainSteps } from './terrain.js'
 import { waterSteps, dressWaterSteps } from './water.js'
 import { forestSteps, buildHouses } from './scenery.js'
 import { plantChunk, houseGrid } from './forest.js'
+import { createTrunks } from './trunks.js'
 import { fieldSteps } from './game.js'
 import { seaSdf } from './sea.js'
 import { pickLights } from './junctions.js'
@@ -340,6 +341,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
     // what first person walks and drives on here (index.js): what stands in the way, and where the water is deep
     water: (x, z) => water(x, z) && waterY(x, z) - L.height(x, z) > DEEP,
     level: (x, z) => water(x, z) ? waterY(x, z) : -Infinity,
+    trunks: createTrunks([forest]),
     solids: () => [...houses, ...meshFootprints([...marks, fortObj, plantObj, ...cranes, boat, dump, dcObj, dcBurnt, st.group], (x, z) => L.height(x, z))],
     groundAt, surface: (x, z) => Math.max(waterY(x, z), L.height(x, z)), pickables,
     setQuality(q) {

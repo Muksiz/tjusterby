@@ -58,6 +58,7 @@ export function* forestSteps(scene, { yAt, plant, rect = null, low = false, work
 
   // LRU cache of recent base-chunk tree arrays (avoids holding all ~171k tree objects permanently)
   const treeCache = new Map()
+  let version = 0
   function treesOf(ci, cj) {
     const ck = ci + ',' + cj
     if (treeCache.has(ck)) {
@@ -338,6 +339,9 @@ export function* forestSteps(scene, { yAt, plant, rect = null, low = false, work
     materials: [nearMat, farMat],
     crowns: [],
     trunks: null,
+    // the trees themselves, for what bumps into them (trunks.js)
+    size: CHUNK, treesOf,
+    get version() { return version },
     get count() {
       let n = 0
       for (const m of group.children) if (m.visible && m.userData.trees) n += m.userData.trees
@@ -346,6 +350,7 @@ export function* forestSteps(scene, { yAt, plant, rect = null, low = false, work
     // the ground in (x0, z0)-(x1, z1) has changed (yAt or plant give other answers there): its chunks rebuilt
     refresh(x0, z0, x1, z1) {
       cancelInflight()
+      version++
       const ci0 = Math.floor(x0 / CHUNK), ci1 = Math.floor(x1 / CHUNK)
       const cj0 = Math.floor(z0 / CHUNK), cj1 = Math.floor(z1 / CHUNK)
       for (let cj = cj0; cj <= cj1; cj++) for (let ci = ci0; ci <= ci1; ci++) {
@@ -380,6 +385,7 @@ export function* forestSteps(scene, { yAt, plant, rect = null, low = false, work
     // all of it let go; the next update plants it again
     clear() {
       cancelInflight()
+      version++
       for (const sc of superChunks.values()) {
         unsplitSuper(sc)
         if (sc.superMesh) { dropMesh(sc.superMesh); sc.superMesh.geometry.dispose(); sc.superMesh = null }

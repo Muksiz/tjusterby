@@ -42,6 +42,7 @@ import { createMapDrag } from './mapdrag.js'
 import { planTown, dirtClear } from './townplan.js'
 import { SIGHTS } from './sights.js'
 import { plantChunk, houseGrid } from './forest.js'
+import { createTrunks } from './trunks.js'
 import { CHURCH_WALLS, oldTownLanes } from './oldstreets.js'
 import { laneList, laneIndex, squaresOf, KIND as LANE, KINDS as LANES } from './lanes.js'
 import { buildLanes } from './lanemesh.js'
@@ -1082,7 +1083,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // ways in, and the film of nightfall (cinematics/nightfall/), which has the camera. { tod (the hour, held by it), cam ({ eye, target }, or null), solids(), placeAt(x,
   // z) → { id, near (show its prompt), enter (walked in) } or null, prompt(id), you() (where the player is
   // while the map is seen from above: { x, z, board }), back() (into first person there), go(id), update(dt, fp) }
-  let guest = null
+  let guest = null, mainTrunks = null
   // what it needs of the board it is on: the main map's here, Lovisa's from lovisa.js
   const fpMain = {
     scene, emit,
@@ -1101,6 +1102,8 @@ export async function createWorld(container, hooks, opts = {}) {
       ...landmarkSolids(),
       ...meshFootprints([landmarks.manorObj, ...landmarks.sights, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.schaktObj, sites.stromObj, sites.biltemaObj, sites.benkkuObj, sites.gupiObj, sites.gupiLow, sites.snigelObj, sites.rinkObj, sites.swimObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup, airDone(), globe.group], drawnY),
     ],
+    // (every tree: the forest's, the airport plot's until it is felled, and the gardens' apple trees)
+    trunks: () => mainTrunks ??= createTrunks([forest, airForest.trunkSource, yards?.trunkSource].filter(Boolean)),
     vehicles: (x, z, y, r, out) => vehicles.nearVehicles(x, z, y, r, out),
     onVehicleHit: (obs, nx, nz, kmh) => vehicles.hitVehicle(obs, nx, nz, kmh),
   }
@@ -1114,6 +1117,7 @@ export async function createWorld(container, hooks, opts = {}) {
     shapes: () => lv.L.net.shapes,
     roadSnow: () => null,
     solids: lv.solids,
+    trunks: () => lv.trunks,
     vehicles: (x, z, y, r, out) => lv.vehicles.nearVehicles(x, z, y, r, out),
     onVehicleHit: (obs, nx, nz, kmh) => lv.vehicles.hitVehicle(obs, nx, nz, kmh),
   }
@@ -1141,6 +1145,7 @@ export async function createWorld(container, hooks, opts = {}) {
     segments: () => fpBoard().segments(),
     shapes: () => fpBoard().shapes(),
     solids: () => fpBoard().solids(),
+    trunks: () => fpBoard().trunks(),
     roadSnow: () => fpBoard().roadSnow(),
     get vehicles() { return fpBoard().vehicles },
     get onVehicleHit() { return fpBoard().onVehicleHit },

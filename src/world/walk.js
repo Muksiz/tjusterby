@@ -324,7 +324,8 @@ export function* surfaceSteps({ ground, roads = [], segments, shapes = {}, C = 8
   }
 }
 
-// env: { surface (createSurface's), solids (solidGrid's), water(x, z) (deep water there), level(x, z) (its surface,
+// env: { surface (createSurface's), solids (solidGrid's, with the trees' trunks: trunks.js), walls (them without the
+// trunks, for the follow camera: a tree going by between it and the car doesn't pull it in; solids if left out), water(x, z) (deep water there), level(x, z) (its surface,
 // or -Infinity on land), ice (true: frozen over), bounds: { x0, z0, x1, z1 } }
 // (bounds.has(x, z): any shape of ground, the main map with the E18's corridor: tripdrive.js; bounds.shut(x, z): ground
 // within them that nobody comes onto, the refinery's: refinery.js)
@@ -891,7 +892,7 @@ const wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
 const _l = { px: 0, py: 0, pz: 0, dx: 0, dy: 0, dz: 0, env: null }
 function blocked(u) {
   const x = _l.px + _l.dx * u, y = _l.py + _l.dy * u, z = _l.pz + _l.dz * u
-  return _l.env.solids.hit(x, z, CHASE.r) || y < _l.env.surface.at(x, z, y) + CHASE.clear
+  return (_l.env.walls ?? _l.env.solids).hit(x, z, CHASE.r) || y < _l.env.surface.at(x, z, y) + CHASE.clear
 }
 export function chaseStep(cam, car, dt, env) {
   const fx = Math.cos(car.h), fz = -Math.sin(car.h)
