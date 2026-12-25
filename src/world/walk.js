@@ -898,10 +898,10 @@ function rideOn(car, C) {
   for (let k = 0; k < 4; k++) car.ride[k] = Math.max(-TRAVEL[1], car.ride[k] - most)
 }
 // a car nobody drives, standing where it is
-export function standCar(car, env) {
+export function standCar(car, env, top = Infinity) {
   const C = carSpec(car)
-  // (from the ground there, whatever its height was)
-  car.y = env.surface.at(car.x, car.z); car.airY = 0
+  // (from the ground there, whatever its height was; top: what is over it doesn't count, the bridge it stands under)
+  car.y = env.surface.at(car.x, car.z, top); car.airY = 0
   settle(car, env, 0, C)
 }
 

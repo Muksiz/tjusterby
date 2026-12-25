@@ -10,7 +10,7 @@ import { PLAYER_HOME } from '../playerhome.js'
 import { homeClimate } from './homeclimate.js'
 import * as THREE from 'three/webgpu'
 import {
-  CARS, HOME_LAYOUT, HOME_SPAWN, HOME_WALKER, createHomeEnv, nearestHomeInteractable,
+  CARS, HOME_INTERACTABLES, HOME_LAYOUT, HOME_SPAWN, HOME_WALKER, createHomeEnv, nearestHomeInteractable,
   stepHomeWalk, createHomeEdge, createSwingState, stepSwing, createHammockState, stepHammock, hammockRise, hammockSide, besideHammock, RISE_TIME,
   createDogState, stepDog, spaOpen, spaSeat, deskSeat, pushSwing, seatOf,
 } from './homeplan.js'
@@ -288,6 +288,10 @@ export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     if (near.id === 'wardrobe') { wardrobe.open = !wardrobe.open; onSound?.(wardrobe.open ? 'doorOpen' : 'doorShut'); pushState(true); return true }
     if (near.id === 'catalog') { onSound?.('paper'); onCatalog?.(); return true }
     if (near.id === 'bag') { onSound?.('paper'); bag.onTake(); return true }
+    return take(near)
+  }
+  // what one sits or lies down in, and the rest of what E does
+  function take(near) {
     if (near.id === 'computer') {
       sitting = 'computer'
       Object.assign(glide, { at: reduce ? 1 : 0, dir: 1, told: false }); Object.assign(glide.from, { x: me.x, y: me.y + HOME_WALKER.eye + me.lift, z: me.z, yaw: me.yaw, pitch: me.pitch })
@@ -550,11 +554,12 @@ export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
   }
 
   // (on one's back, the head on the pillow, looking up at the roof)
-  if (wake) {
+  function layInBed() {
     const { bed, house } = HOME_LAYOUT
     savedPos = { x: bed.x - bed.w / 2 - .45, y: house.floorY, z: bed.z + .5 }; sitting = 'bed'
     Object.assign(seat, { x: bed.x - .4, y: house.floorY + .78, z: bed.z - bed.d / 2 + .42 }); me.yaw = Math.PI; me.pitch = .75
   }
+  if (wake) layInBed()
   if (start === 'hammock') {
     // (where the walker is meanwhile: beside it)
     Object.assign(me, { x: HOME_LAYOUT.hammock.x - .75, z: HOME_LAYOUT.hammock.z + 1.35 })
@@ -580,6 +585,18 @@ export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     look(x, z, yaw = me.yaw, pitch = me.pitch, y = 0) {
       standUp(true)
       Object.assign(me, { x, z, y: env.floorAt(x, z, y), yaw, pitch })
+    },
+    // where the player is and what they have changed there, as JSON; and back to it in a place just built (story/resume.js)
+    keep: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, sitting: sitting === 'computer' ? null : sitting, doors: Object.keys(env.doors).filter(k => env.doors[k].open), blinds, wardrobe: wardrobe.open }),
+    back(k) {
+      for (const d in env.doors) { env.doors[d].open = k.doors.includes(d); arch.shut(d, !env.doors[d].open, true) }
+      blinds = k.blinds; arch.shut('blinds', blinds, true); wardrobe.open = k.wardrobe
+      standUp(true)
+      Object.assign(me, { x: k.x, z: k.z, y: env.floorAt(k.x, k.z, k.y) })
+      if (k.sitting === 'bed') layInBed()
+      else if (k.sitting) { const it = HOME_INTERACTABLES.filter(o => o.id === k.sitting).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0]; if (it) take(it) }
+      me.yaw = k.yaw; me.pitch = k.pitch
+      pushState(true)
     },
     state: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, sitting, dog: { x: dog.x, z: dog.z, mode: dog.mode }, swingAngle: swing.angle, haze: thick.value }),
     dispose,

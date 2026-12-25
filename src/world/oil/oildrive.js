@@ -80,6 +80,16 @@ export function createRides({ env, movers = [], racks = [], gate = GATE_AT.x + 3
   }
   const rides = {
     list, push, near, park, on: null,
+    // the ones that have been ridden, as JSON, and there again (story/resume.js)
+    keep: () => list.filter(q => q.moved).map(q => ({ id: q.id, x: q.x, y: q.y, z: q.z, h: q.h, lights: q.lights })),
+    back(kept) {
+      for (const { id, x, y, z, h, lights } of kept) {
+        const q = list[id]
+        if (!q) continue
+        Object.assign(q, { x, y, z, h, lights, moved: true }); q.ys.fill(y)
+        if (stand(q, x, z, h) || stand(q, x, z, h, true)) { settle(q); level(q, 1) }
+      }
+    },
     enter(q) { rides.on = q; q.moved = true; q.idle = 0; if (q.kind === 'van') q.lights = true; return q },
     // out again: { x, z, y } a free place beside it, or null where there is none (it stands in something's way: try elsewhere)
     exit() {
