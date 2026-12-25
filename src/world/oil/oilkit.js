@@ -425,11 +425,12 @@ export function createSite({ lift = null, deep = false } = {}) {
     },
 
     // ----- light, steam and the rest -----
-    // a lamp: kind 'sodium' (orange), 'cold' (white), 'green' (old mercury), 'warm', 'red' (warning); k: how strong; body: its fitting
-    lamp(x, y, z, kind = 'sodium', k = 1, { body = true, dark = false } = {}) {
+    // a lamp: kind 'sodium' (orange), 'cold' (white), 'green' (old mercury), 'warm', 'red' (warning); k: how strong; body: its fitting.
+    // Whatever shows hangs from something: see: false only lights what is round it, a sign for one, with no ball of light in the air
+    lamp(x, y, z, kind = 'sodium', k = 1, { body = true, dark = false, see = true } = {}) {
       if (old && !dark) return S
-      lamps.push({ x: X(x, z), y: y + oy + up(X(x, z), Z(x, z)), z: Z(x, z), kind, k })
-      if (body && kind !== 'red') S.box(x, y + .06, z, .34, .1, .34, PAINT.dark, { fine: true })
+      lamps.push({ x: X(x, z), y: y + oy + up(X(x, z), Z(x, z)), z: Z(x, z), kind, k, ...(see ? {} : { unseen: true }) })
+      if (body && see && kind !== 'red') S.box(x, y + .06, z, .34, .1, .34, PAINT.dark, { fine: true })
       return S
     },
     steam(x, y, z, k = 1, { rise = 2.4, size = 1.5, tint = 0 } = {}) { if (!old) steams.push({ x: X(x, z), y: y + oy + up(X(x, z), Z(x, z)), z: Z(x, z), k, rise, size, tint }); return S },

@@ -56,7 +56,7 @@ export function shell(S, { w, d, floors, wall, band = C.naste, doors = [], blind
   for (const [x, z] of [[-W * .5, -D * .3], [-W * .1, D * .35], [W * .45, -D * .1]]) { S.box(x, top, z, 3.4, 1.9, 2.4, C.alu2, { solid: true }); S.post(x, z, .9, top + 1.9, top + 2.2); S.lathe(x, top + 1.9, z, [[.9, 0], [.9, .35], [.8, .35], [.8, 0]], C.steel, { seg: 14 }); S.fan(x, top + 2.1, z, .78); S.pipe([[x + 1.7, top + 1, z], [x + 4, top + 1, z], [x + 4, top, z]], .3, C.silver) }
   for (const [x, z] of [[W * .8, D * .7], [-W * .8, D * .7]]) { S.bar(x, top, z, x, top + 3.4, z, .07, C.steel); S.lamp(x, top + 3.4, z, 'warm', 1.6) }
   // lamps on its walls, at the corners
-  for (const [x, z] of [[-W - .4, -D * .6], [-W - .4, D * .6], [W + .4, -D * .7], [W + .4, D * .7]]) S.lamp(x, 3.6, z, 'warm', 1.1)
+  for (const [x, z] of [[-W - .2, -D * .6], [-W - .2, D * .6], [W + .2, -D * .7], [W + .2, D * .7]]) S.lamp(x, 3.6, z, 'warm', 1.1)
 }
 function dogleg(S, x, z, a, e, last) {
   const m = (a + e) / 2, z1 = z + 7.2

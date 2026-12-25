@@ -24,8 +24,8 @@ function glassway(s, z0, z1) {
     for (const e of [-w, w]) { s.line(HX + e, z0, HX + e, z1, -.3, h, .06); s.glass([HX + e, .02, z0], [HX + e, .02, z1], [HX + e, h, z1], [HX + e, h, z0]); s.bar(HX + e, 1, z0, HX + e, 1, z1, .05, C.naste); const n = Math.round((z1 - z0) / 2.2); for (let k = 0; k <= n; k++) s.bar(HX + e, 0, z0 + (z1 - z0) * k / n, HX + e, h, z0 + (z1 - z0) * k / n, .09, C.dark) }
     s.wall(HX, (z0 + z1) / 2, w * 2 + .5, z1 - z0, h, h + .24)
     const m = (z0 + z1) / 2, g = under(HX, m); for (const e of [-1, 1]) { s.bar(HX + e * 1.6, g, m, HX + e * .8, -.4, m, .34, C.white); s.post(HX + e * 1.4, m, .22, g, -.5) } s.box(HX, g, m, 4.6, .35, 1.2, C.conc)
+    for (const z of [z0 + 3, z1 - 3]) s.lamp(HX - 1.2, -.57, z, 'cold', .9)
   })
-  for (const z of [z0 + 3, z1 - 3]) s.lamp(HX - 2, 3.6, z, 'cold', .9)
 }
 
 // ---------- the head office ----------
