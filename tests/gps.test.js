@@ -39,6 +39,17 @@ test('the way from home to the hole and to the simhall is one line along the roa
   }
 })
 
+test('it leads round every roundabout, not over its island', () => {
+  let n = 0
+  for (const { ring } of L.net.graph.nodes) if (ring) for (let k = 0; k < 8; k++) for (const turn of [2, 3, 4]) {
+    const at = a => ({ x: ring.at[0] + Math.cos(a) * 80, z: ring.at[1] + Math.sin(a) * 80 }), a = k * Math.PI / 4
+    const w = guide.plan({ ...at(a), h: 0 }, at(a + turn * Math.PI / 4))
+    if (!w) continue
+    for (let s = 0; s < w.len; s++) { const d = gap(pointOn({ line: w.pts, s: w.s, len: w.len }, s), ring.at); if (d < ring.ro) n++; expect(d).toBeGreaterThan(ring.ri) }
+  }
+  expect(n).toBeGreaterThan(0)
+})
+
 test('driven along, the way gets shorter and is never worked out again', () => {
   const g = fresh(), w = g.plan(HOME, HOLE); let pts = null, from = -1
   for (let s = 0; s < w.len - 40; s += 15) {

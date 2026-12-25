@@ -293,8 +293,10 @@ export function traffic(net, closed = new Set(), parks = [], taken = () => new M
       else if (goal) { let best = Infinity; for (const w of ways) { const c = goalCost(goal, w.id, w.s, w.dir); if (c < best) { best = c; way = w } } if (best === Infinity && goal.trip) goal = null }
       else for (const w of ways) if ((k -= w.w) < 0) { way = w; break }
       // (where a ramp meets the motorway: merge, off the ramp on to it; on along it or off it, no junction to wait at)
-      passes.push({ node: stop.node, thru: way.on ? id : null, ...(sd && { merge: id !== sd.id }) })
-      if (way.on) { s = stop.s; continue }
+      // (a roundabout has no straight on: a road that goes in one side and out the other is left and taken again, round it)
+      const on = way.on && !stop.node.ring
+      passes.push({ node: stop.node, thru: on ? id : null, ...(sd && { merge: id !== sd.id }) })
+      if (on) { s = stop.s; continue }
       legs.push({ id, s0, s1: stop.s, p: stop.node.p, ring: stop.node.ring })
       total += Math.abs(stop.s - s0)
       id = way.id; s0 = s = way.s; dir = way.dir
