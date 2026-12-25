@@ -117,7 +117,7 @@ function store(s) {
   for (const [z, a, b] of ROWS) s.soft((a + b) / 2, .05, z, b - a + 1, 3.25, { k: .65, r: .48 })
   s.soft(241.1, .05, 14.7, 2.8, 2.8, { k: .6, r: .5 })
   for (let k = 0; k < 9; k++) s.lathe(240.4 + (k % 3) * .7, .03, 14 + (k / 3 | 0) * .7, [[.29, 0], [.29, .88], [0, .85]], C.iron, { seg: 12, sharp: true })
-  s.wall(241.1, 14.7, 2, 2, -1, .91); s.sign('M/T ENSKERI 1975\nRETUR', 241.1, 1.35, 15.5, 1.9, .6, PI, { bg: '#efe6cc', fg: '#4a2a18', glow: .3, double: true }); s.bar(241.1, .9, 15.52, 241.1, 1.1, 15.52, .05, C.dark)
+  s.wall(241.1, 14.7, 2, 2, -1, .91); s.sign('M/T ENSKERI 1975\nRETUR', 241.1, 1.7, 15.5, 1.9, .6, PI, { bg: '#efe6cc', fg: '#4a2a18', glow: .3, double: true }); s.bar(241.1, .9, 15.52, 241.1, 1.46, 15.52, .05, C.dark)
   // The night shift has found a use for the returned drums.
   s.sign('INGA KAFFEMUGGAR PÅ FATEN', 241.1, .76, 15.705, 1.7, .22, 0, { bg: '#b8291f', glow: .35 })
   mug(s, 241.8, .89, 15.4, 2); mug(s, 240.4, .89, 15.4)
@@ -137,7 +137,7 @@ function store(s) {
   plate(x0 - .3, z0 - .3, a0, z1 + .3, { n: [[BRIDGE.x - .8, BRIDGE.x + .8]], s: true, w: true }); plate(a1, z0 - .3, x1 + .3, z1 + .3, { n: true, s: true, e: true }); plate(a0, z0 - .3, a1, c0, { n: true }); plate(a0, c1, a1, z1 + .3, { s: true })
   s.rail(a0, c0, a0, c1, h); s.rail(a0, c0, a1, c0, h); s.rail(a0, c1, a1, c1, h)
   // On the middle rail, below the view of Eagle S as one steps off the ladder.
-  s.sign('FOTOGRAFERING FÖRBJUDEN', x1 + .26, h + .56, LADDER.z, 1.9, .28, -PI / 2, { bg: '#b8291f', glow: .5 })
+  s.sign('FOTOGRAFERING FÖRBJUDEN', x1 + .21, h + .56, LADDER.z, 1.9, .28, -PI / 2, { bg: '#b8291f', glow: .5 })
   s.lamp(BRIDGE.x - 1, h + 2.4, z0 + .4, 'cold', 1.4); s.bar(BRIDGE.x - 1, h, z0 + .4, BRIDGE.x - 1, h + 2.4, z0 + .4, .06, C.steel); for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) { s.bar(x, h, z, x, h + 2.6, z, .08, C.steel); s.lamp(x, h + 2.7, z, 'red', 1.2) }
 }
 // the bridge over the avenue: from the roof to the tower's top, and from its foot in to the rack's walkway
