@@ -101,6 +101,9 @@ export function createRides({ env, movers = [], racks = [], gate = GATE_AT.x + 3
     // player's own car, and does nothing on a bicycle, which Space (jump) brakes. Returns { hit: how hard it struck, gate: true at the way out }
     drive(input, dt) {
       const q = rides.on, K = q.K, van = q.kind === 'van', event = { hit: 0, gate: false }
+      // (the first frame after the game stood still can have no time in it. Dividing by that, one that stood still got a speed
+      // that is no number, then its headlights a place that is none, and everything they could light went black for good)
+      if (!(dt > 0)) return event
       dt = Math.min(dt, .1)
       const f = input.f || 0, off = pave(q.x, q.z) > .6 && Math.abs(q.y - env.ground(q.x, q.z)) < .3, slope = Math.sin(q.pitch)
       const top = K.top * (off ? K.rough : 1) * (van || slope <= 0 ? 1 : clamp(1 - slope * 3.4, .3, 1)), v0 = q.v
