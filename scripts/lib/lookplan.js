@@ -9,7 +9,7 @@ const NUMBERS = ['heading', 'pitch', 'dist', 'up', 'fov', 'turn', 'tilt', 'forwa
 const CHOICES = { season: SEASONS, weather: WEATHER_MODES, board: ['main', 'lovisa'], in: ['map', 'home', 'raffinaderi', 'simhall', 'simmaren', 'emsalo', 'datacenter'], quality: ['high', 'low'], renderer: ['webgl', 'webgpu'], rare: ['none', 'bloodmoon', 'aurora', 'meteors'] }
 // what --in means on the game's page (index.html, src/story/places.js); null: the map, a page of its own
 export const placeId = name => name === 'map' ? null : name === 'simhall' ? 'simmaren' : name
-const FLAGS = ['stand', 'built', 'software', 'fps', 'help']
+const FLAGS = ['stand', 'built', 'software', 'fps', 'help', 'outside']
 const TEXTS = ['time', 'size', 'out', 'name', 'ride']
 
 // argv → { command: 'shot', 'find', 'eval' or 'stop', target, opts }; throws on what it doesn't know

@@ -49,14 +49,15 @@ export function createHeld(send) {
 }
 
 // ---------- on the screen ----------
-const USE = ['use', 'KeyE', 'Använd'], ZOOM = ['zoom', 'KeyZ', 'Zooma']
+const USE = ['use', 'KeyE', 'Använd'], ZOOM = ['zoom', 'KeyZ', 'Zooma'], VIEW = ['view', 'KeyC', 'Vy']
 const PEDALS = [['brake', 'KeyS', 'Broms'], ['gas', 'KeyW', 'Gas']]
-// what there is in each mode: on foot, on foot with the camera (the refinery), in the player's car, in a van or on a bike,
+// what there is in each mode: on foot, on foot with the camera (the refinery), in the player's car, in a van, on a bike,
 // and over the map, where there is only the way to the pause menu
 const MODES = {
   walk: { stick: 'Gå', buttons: [['crouch', 'KeyC', 'Ducka'], USE, ['jump', 'Space', 'Hoppa']] },
   camera: { stick: 'Gå', buttons: [ZOOM, ['crouch', 'KeyC', 'Ducka'], USE, ['jump', 'Space', 'Hoppa']] },
-  drive: { stick: 'Styr', steer: true, buttons: [['view', 'KeyC', 'Vy'], ['handbrake', 'ShiftLeft', 'Hand\u00adbroms'], ...PEDALS] },
+  drive: { stick: 'Styr', steer: true, buttons: [VIEW, ['handbrake', 'ShiftLeft', 'Hand\u00adbroms'], ...PEDALS] },
+  van: { stick: 'Styr', steer: true, buttons: [VIEW, ['lights', 'KeyE', 'Ljus'], ...PEDALS] },
   ride: { stick: 'Styr', steer: true, buttons: [['lights', 'KeyE', 'Ljus'], ...PEDALS] },
   above: { buttons: [] },
 }

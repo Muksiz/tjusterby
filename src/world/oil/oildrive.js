@@ -25,6 +25,8 @@ export const outOf = (q, lx, lz, o = { x: 0, z: 0 }) => { const c = Math.cos(q.h
 const GEARS = [0, 4.6, 8.6, 13.4, 18.5, 30]
 // a van's revs a minute out of its q.rpm (.2: idling), as its dial shows them and its engine sounds (audio/vansound.js)
 export const dieselRevs = k => 4150 * k
+// and the gear it is in, as one reads it: R, N or its number
+export const gearOf = q => q.v < -.2 ? 'R' : Math.round(Math.abs(q.v) * 3.6) < 1 ? 'N' : String(q.gear)
 
 // indoors(x, z, y): is that inside a house (no place for a van). env: createEnv()'s, without the rides in it. movers: [{ push(x, z, y, r, o) }...] what else moves there (trucks, people). racks: bicycle racks besides oilstands.js's
 export function createRides({ env, movers = [], racks = [], gate = GATE_AT.x + 3.4, indoors = () => false } = {}) {

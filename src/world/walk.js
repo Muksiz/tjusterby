@@ -53,8 +53,8 @@ export const carSpec = car => CAR_SPECS[typeof car === 'string' ? car : car?.kin
 // whatever the speed or the frame rate. Its height rides on a softer spring of its own (ride, rad/s) over the car's,
 // following how fast the car climbs eased at rise (1/s): steady up a grade, it rounds off the jolts the car takes where
 // the road's line has corners.
-// (low: its height over a car on the bottom, so that it goes under with it)
-export const CHASE = { back: 6.2, far: .2, up: 2.4, low: 1.3, look: 1.3, ahead: 2.5, turn: 5, out: 1.5, clear: .45, r: .3, rise: 12, ride: 8 }
+// (tilt: how far the mouse lowers and raises it, rad; low: its height over a car on the bottom, so that it goes under with it)
+export const CHASE = { back: 6.2, far: .2, up: 2.4, low: 1.3, look: 1.3, ahead: 2.5, turn: 5, out: 1.5, clear: .45, r: .3, rise: 12, ride: 8, tilt: [-.15, .9] }
 // the speed (km/h) from which it sits no further back
 const FAR_AT = 200
 // Deep water: the walker goes no deeper than this, and a car stalls and sinks (sink.js)
@@ -981,7 +981,7 @@ const wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
 const _l = { px: 0, py: 0, pz: 0, dx: 0, dy: 0, dz: 0, env: null }
 function blocked(u) {
   const x = _l.px + _l.dx * u, y = _l.py + _l.dy * u, z = _l.pz + _l.dz * u
-  return (_l.env.walls ?? _l.env.solids).hit(x, z, CHASE.r) || y < _l.env.surface.at(x, z, y) + CHASE.clear
+  return (_l.env.walls ?? _l.env.solids).hit(x, z, CHASE.r, y) || y < _l.env.surface.at(x, z, y) + CHASE.clear
 }
 export function chaseStep(cam, car, dt, env) {
   const fx = Math.cos(car.h), fz = -Math.sin(car.h)
