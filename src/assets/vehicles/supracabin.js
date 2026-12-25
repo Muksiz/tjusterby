@@ -19,11 +19,6 @@ const grip = (color, a, b, radius, width) =>
   part(new THREE.TorusGeometry(radius, width, 12, Math.ceil((b - a) * 9), b - a).rotateZ(PI / 2 - b).scale(-1, 1, -1).rotateY(PI / 2), color)
 const dial = (color, x, y, z, r, depth, n = 28, r1 = r) => part(new THREE.CylinderGeometry(r, r1, depth, n), color, { x, y, z })
 
-function emblem(x, y, z, r) {
-  const oval = (up, sy, sz, w) => part(new THREE.TorusGeometry(1, w, 6, 28).rotateY(-PI / 2), satin, { x, y: y + up * r, z, sx: r, sy: sy * r, sz: sz * r })
-  return [oval(0, .88, 1.32, .11), oval(.24, .34, .9, .13), oval(.02, .84, .34, .13)]
-}
-
 // (wider at the top than at the foot)
 const shield = geo => {
   const { position } = geo.attributes
@@ -40,7 +35,6 @@ export function supraSteeringWheel() {
     // the airbag's cover: a soft shield with a rim round it
     ...[pillow(edge, -.013, 0, 0, .03, .108, .134, .014, 0, 0, 0, 3), pillow(pad, -.02, 0, 0, .032, .102, .128, .0145, 0, 0, 0, 3)].map(shield),
     ...seam(crimson, [-.0365, -.036, -.04], [-.0365, -.036, .04], 12, .0018),
-    ...emblem(-.038, .008, 0, .021),
     // the split lower spoke and its GR badge
     pillow(satin, 0, -.108, -.021, .02, .09, .009, .004), pillow(satin, 0, -.108, .021, .02, .09, .009, .004),
     pillow(gloss, .003, -.1, 0, .016, .09, .036, .005),
