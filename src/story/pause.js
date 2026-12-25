@@ -1,4 +1,4 @@
-// The pause menu. showMap(box, or null when it is put away): the map of where the player is, a level's own or the computer's (main.js).
+// The pause menu. showMap(box, or null when it is put away; at: the id of an activity to show there, if any): the map of where the player is, a level's own or the computer's (main.js).
 export function createPause(dialog, { showMap, journal, resume, escaping, settings, change, reload, reset, above, dev = null }) {
   const $ = s => dialog.querySelector(s)
   if (!dev) { $('#devTab').remove(); $('#devtools').remove() }
@@ -17,15 +17,22 @@ export function createPause(dialog, { showMap, journal, resume, escaping, settin
     })
     dialog.querySelector('.sound').dataset.level = v === 0 ? 'off' : v < 50 ? 'low' : 'high'
   }
-  // a section for each mission, what is done in it struck through
+  // what journal() (journal.js) says there is to do. An entry unfolds to what it is about and a button to its place on the
+  // level's map; only one is unfolded at a time
+  const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e }
+  const struck = (text, done) => el(done ? 's' : 'span', '', text)
+  function fold(name, open, cls, head, count, ...kids) {
+    const d = el('details', cls, el('summary', '', head, ...(count ? [el('small', '', count)] : [])), ...kids)
+    d.name = name; d.open = open
+    return d
+  }
+  function onMap(id) { const b = el('button', 'find', 'Visa på kartan'); b.type = 'button'; b.onclick = () => { select(buttons[0], id); buttons[0].focus({ preventScroll: true }) }; return b }
+  const entry = e => el('li', '', fold('entry', false, 'entry', struck(e.title, e.done), e.done ? '' : e.progress, el('div', '', ...(e.where ? [el('small', '', e.where)] : []), el('p', '', e.text), ...(e.at ? [onMap(e.at)] : []))))
   function drawJournal() {
-    $('#journal').replaceChildren(...journal().map(({ title, items }) => {
-      const section = document.createElement('section'), h = document.createElement('h2'), ul = document.createElement('ul')
-      h.textContent = title
-      ul.append(...items.map(({ text, done }) => { const li = document.createElement('li'), t = document.createElement(done ? 's' : 'span'); t.textContent = text; li.append(t); return li }))
-      section.append(h, ul)
-      return section
-    }))
+    $('#journal').replaceChildren(...journal().map(({ title, items, at, groups = [] }) => el('section', '',
+      el('h2', '', title), el('ul', 'steps', ...items.map(({ text, done }) => el('li', '', struck(text, done)))), ...(at ? [onMap(at)] : []),
+      ...groups.map(g => fold('group', g.open, 'group', el('h3', '', g.title), g.count, el('ul', '', ...g.entries.map(entry)))),
+    )))
   }
   let panel = null
   function confirm(on) {
@@ -33,7 +40,8 @@ export function createPause(dialog, { showMap, journal, resume, escaping, settin
     $('#confirmReset').hidden = !on
     if (on) $('#cancelReset').focus()
   }
-  function select(button) {
+  // at: what the map is to show first
+  function select(button, at = null) {
     const next = $('#' + button.dataset.panel)
     if (next === panel) return
     if (panel === map) showMap(null)
@@ -42,7 +50,7 @@ export function createPause(dialog, { showMap, journal, resume, escaping, settin
     panel = next
     panel.hidden = false
     for (const b of buttons) b.setAttribute('aria-pressed', String(b === button))
-    if (panel === map) showMap(map)
+    if (panel === map) showMap(map, at)
   }
   for (const button of buttons) {
     button.onpointerenter = e => {
