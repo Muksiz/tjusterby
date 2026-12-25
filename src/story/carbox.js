@@ -1,13 +1,31 @@
 // The car's keys, shown the first time the player sits at its wheel out on the map (main.js tellCar), the game standing
 // still behind it as behind the pause menu, whose look it has (story.css .askbox, .carbox). Closed with Kör, Enter or Esc.
-// The keys themselves are read in world/index.js, world/keys.js and world/m5drive.js driveKey.
+// By touch (touch.js) it tells of the stick and the buttons instead. The keys themselves are read in world/index.js, world/keys.js and world/m5drive.js driveKey.
+import { touching } from '../touch.js'
 import { CAR } from './cars.js'
 
-// kind: the car (cars.js CARS), which decides its name and what its stability control is called
-export function carKeys(kind = CAR) {
-  const supra = kind === 'supra'
+// kind: the car (cars.js CARS), which decides its name and what its stability control is called; touch: by touch
+export function carKeys(kind = CAR, touch = false) {
+  const supra = kind === 'supra', title = supra ? 'Så kör du Supran' : 'Så kör du M5:an'
+  if (touch) return {
+    title,
+    groups: [
+      ['Körning', [
+        [['Spaken'], 'Styr'],
+        [['Gas'], 'Gasa'],
+        [['Broms'], 'Bromsa och backa'],
+        [['Handbroms'], 'Handbroms'],
+        [['Handbroms', 'Gas'], 'Snabbstart: håll båda när bilen står still och släpp sedan handbromsen'],
+      ]],
+      ['Övrigt', [
+        [['Dra'], 'Se dig omkring'],
+        [['Vy'], 'Byt kameravy'],
+        [['Kliv ur'], 'Uppe till höger'],
+      ]],
+    ],
+  }
   return {
-    title: supra ? 'Så kör du Supran' : 'Så kör du M5:an',
+    title,
     groups: [
       ['Körning', [
         [['W', '↑'], 'Gasa'],
@@ -57,7 +75,7 @@ export function createCarBox(dialog, { closed }) {
   return {
     get open() { return dialog.open },
     show(kind) {
-      const { title, groups } = carKeys(kind)
+      const { title, groups } = carKeys(kind, touching())
       dialog.querySelector('h2').textContent = title
       dialog.querySelector('.carkeys').replaceChildren(...groups.map(([name, rows]) => make('section', make('h3', name),
         make('dl', ...rows.flatMap(([keys, does]) => [make('dt', ...keys.map(keyCap)), make('dd', does)])))))

@@ -103,6 +103,8 @@ export function createPause(dialog, { showMap, journal, resume, escaping, settin
   volume.oninput = () => update('master', volume.valueAsNumber)
   // (the page is loaded again, and the player is back where they are: resume.js)
   $('#reloadStory').onclick = reload
+  // (by touch, where there is no Esc: touch.css)
+  $('#resume').onclick = resume
   $('#above').onclick = () => { resume(); above() }
   $('#below').onclick = () => { resume(); below() }
   $('#resetStory').onclick = () => confirm(true)
