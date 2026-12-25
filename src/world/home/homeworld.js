@@ -360,7 +360,7 @@ export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     onState?.({
       sitting,
       prompt: sitting ? sitting === 'hammock' && rested >= REST && rise.t < 0 ? UP : null : near ? Array.isArray(near.label) ? near.label[near.id === 'blinds' ? +!blinds : +on] : near.label : null,
-      promptId: sitting ? 'stand' : near ? near.id : null, keys: near && near.id in env.cars ? 'EF' : 'E',
+      promptId: sitting ? 'stand' : near ? near.id : null, ...near && near.id in env.cars && { keys: 'EF' },
     })
   }
 
