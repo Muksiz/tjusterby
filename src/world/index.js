@@ -1304,7 +1304,7 @@ export async function createWorld(container, hooks, opts = {}) {
     if (jetty && tanker) { const on = !!tanker.docked; jetty.arms.on.visible = on; jetty.arms.off.visible = !on }
     tendStreaks()
     if (!reduce) boats(clock)
-    gulls(clock, night, reduce)
+    gulls(clock, night, reduce, unseen.at)
     const beachWeather = season === 'summer' && winterK < .2 && night < .4 && weather.rain < .25
     beachDays(beachWeather)
     canoes(reduce ? 0 : clock, beachWeather)
@@ -1512,7 +1512,7 @@ export async function createWorld(container, hooks, opts = {}) {
     // (far out on the E18 the whole map is at rest behind the fog, as it is while the player is in Lovisa)
     const awake = tripDrive.resting !== 'main'
     if (awake) {
-      globe.update(simDt, { pxScale, night })
+      globe.update(simDt, { pxScale, night, dark: unseen.at(...globeAt) })
       landmarks.marketObj.update(reduce ? 0 : clock, night, winterK)
       chimneySmoke(simDt, camera.position, winter.on)
       balconySmokers(simDt, camera.position, night)
