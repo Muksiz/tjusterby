@@ -59,7 +59,7 @@ export function where(st) {
 
 // (the sea, on past the edge of the sheet)
 const FAR = 3000, SHORE = [[X(FENCE[4][0]), -FAR], ...FENCE.slice(4, 21).map(([x, z]) => [X(x) + 10, Z(z)]), [X(898) + 10, FAR], [FAR, FAR], [FAR, -FAR]]
-const GROUND = [
+export const GROUND = [
   { s: 'water', far: true, p: SHORE }, { s: 'yard', p: FENCE.map(([x, z]) => [X(x), Z(z)]) },
   // (the way through the old corner is overgrown: no road there)
   ...ROAD_RECTS.filter(r => r[1] < OLD_AT[1]).map(r => ({ s: 'road', p: quad(r) })),

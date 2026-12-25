@@ -4,16 +4,23 @@ import { NASTE_CSS } from '../../world/refineryplan.js'
 import * as THREE from 'three/webgpu'
 import { Fn, attribute, cameraPosition, float, max, mix, normalize, positionWorld, pow, sin, smoothstep, texture, uv, varying, vec3, vec4 } from 'three/tsl'
 import { rng } from '../../world/geo.js'
+import { paintSiteBoard } from '../../world/oil/oilboard.js'
 
 export const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c }
 export const picture = cv => { const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t }
-// faces: [{ x, y, z, w, h, a, lean, uv: [u0, v0, u1, v1], glow, room }]
-function faces(list) {
+// faces: [{ x, y, z, w, h, a, lean, uv: [u0, v0, u1, v1], glow, room, on }]
+// on: painted on what isn't flat: { cols: how far along (u) its corners are, at(u, v): how far out from the sign's own
+// plane the surface is there }, u and v from its middle
+export function faces(list) {
   const P = [], N = [], U = [], K = [], I = []
   for (const f of list) for (const back of f.double ? [0, 1] : [0]) {
     const a = f.a + back * Math.PI, c = Math.cos(a), s = Math.sin(a), l = f.lean ?? 0, uy = Math.cos(l), ub = Math.sin(l), o = P.length / 3, off = back ? .16 : 0
-    for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const x = sx * f.w / 2, y = sy * f.h / 2, d = -y * ub + off; P.push(f.x + c * x + s * d, f.y + y * uy, f.z - s * x + c * d); N.push(s * uy, ub, c * uy); U.push(sx < 0 ? f.uv[0] : f.uv[2], sy < 0 ? f.uv[3] : f.uv[1]); K.push(f.glow ?? 0, f.room ? 1 : 0) }
-    I.push(o, o + 1, o + 2, o, o + 2, o + 3)
+    const W = f.w / 2, cols = f.on ? [-W, ...f.on.cols.filter(u => Math.abs(u) < W - .01), W] : [-W, W]
+    for (const x of cols) for (const y of [-f.h / 2, f.h / 2]) {
+      const d = -y * ub + off + (f.on ? f.on.at(x, y) : 0), k = f.on ? (f.on.at(x - .2, y) - f.on.at(x + .2, y)) / .4 : 0, n = 1 / Math.hypot(1, k), t = (x + W) / f.w
+      P.push(f.x + c * x + s * d, f.y + y * uy, f.z - s * x + c * d); N.push((s * uy + c * k) * n, ub * n, (c * uy - s * k) * n); U.push(f.uv[0] + (f.uv[2] - f.uv[0]) * t, y < 0 ? f.uv[3] : f.uv[1]); K.push(f.glow ?? 0, f.room ? 1 : 0)
+    }
+    for (let q = o; q < o + cols.length * 2 - 2; q += 2) I.push(q, q + 2, q + 3, q, q + 3, q + 1)
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(U), 2)); g.setAttribute('shine', new THREE.BufferAttribute(new Float32Array(K), 2)); g.setIndex(I)
   return g
@@ -111,14 +118,14 @@ Object.assign(PAINT, {
     else if (n % 3 === 1) { for (let k = 0; k < 5; k++) { g.fillStyle = [c1, c2, c1, c2, c3][k]; g.globalAlpha = .5 + k * .1; g.beginPath(); g.moveTo(0, h); const b = h * (.38 + k * .13); g.lineTo(0, b); for (let x = 0; x <= w; x += w / 9) g.lineTo(x, b - Math.sin(x / w * (5 + k * 2) + k * 2) * h * .06 - r() * h * .03); g.lineTo(w, h); g.fill() } g.globalAlpha = 1; g.fillStyle = c3; g.beginPath(); g.arc(w * .7, h * .2, Math.min(w, h) * .09, 0, 7); g.fill() }
     else for (let k = 0; k < 16; k++) { g.fillStyle = [c1, c2, c3, c0][r() * 4 | 0]; const x = (k % 4) * w / 4, y = (k >> 2) * h / 4; g.fillRect(x + 4, y + 4, w / 4 - 8, h / 4 - 8); g.fillStyle = [c1, c2, c3][r() * 3 | 0]; g.beginPath(); g.moveTo(x + 4, y + 4); if (r() < .5) g.arc(x + 4, y + 4, Math.min(w, h) / 4 - 8, 0, Math.PI / 2); else { g.lineTo(x + w / 4 - 4, y + 4); g.lineTo(x + 4, y + h / 4 - 4) } g.fill() }
   },
-  sitemap(g, w, h, r) { fill(g, '#dfe8d8', 0, 0, w, h); g.fillStyle = '#9cc3d6'; g.beginPath(); g.moveTo(w, 0); g.lineTo(w * .8, 0); g.quadraticCurveTo(w * .7, h * .4, w * .86, h); g.lineTo(w, h); g.fill(); g.strokeStyle = '#ffffff'; g.lineWidth = 10; for (const x of [.14, .34, .56]) { g.beginPath(); g.moveTo(w * x, h * .08); g.lineTo(w * x, h * .92); g.stroke() } for (const y of [.3, .56, .78]) { g.beginPath(); g.moveTo(w * .06, h * y); g.lineTo(w * .72, h * y); g.stroke() } for (let i = 0; i < 5; i++) for (let j = 0; j < 6; j++) { g.fillStyle = '#f7f5ee'; g.strokeStyle = '#7f8a86'; g.lineWidth = 2; g.beginPath(); g.arc(w * (.42 + i * .055), h * (.1 + j * .036), w * .018, 0, 7); g.fill(); g.stroke() } for (let k = 0; k < 26; k++) fill(g, ['#c9a08a', '#b8bcc0', '#e2c46a'][k % 3], w * (.17 + r() * .16), h * (.1 + r() * .7), w * .03, h * .025); say(g, 'NÄSTE SKÖLDVIK · OMRÅDESKARTA', w * .04, h * .05, h * .045, NASTE_CSS, { bold: 800 }); g.fillStyle = '#b8291f'; g.beginPath(); g.arc(w * .1, h * .62, 11, 0, 7); g.fill(); say(g, 'DU ÄR HÄR (TROR VI)', w * .125, h * .62, h * .035, '#b8291f', { bold: 700 }) },
+  sitemap: (g, w, h, r, n, one) => paintSiteBoard(g, w, h, one),
   rack(g, w, h, r) { fill(g, '#101315', 0, 0, w, h); for (let j = 0; j < 24; j++) { const y = j * h / 24; if (r() < .12) continue; fill(g, r() < .5 ? '#1d2225' : '#262c30', 4, y + 1, w - 8, h / 24 - 2); if (r() < .5) for (let i = 0; i < 12; i++) fill(g, '#0b0d0e', w * (.08 + i * .05), y + 4, w * .035, h / 24 - 8); for (let i = 0; i < 6; i++) if (r() < .75) fill(g, ['#38ff6a', '#38ff6a', '#ffc23a', '#9fd8ff', '#ff3018'][r() * 5 | 0], w * (.74 + i * .035), y + h / 60, 4, 4) } },
   schedule(g, w, h, r) { fill(g, '#fbfaf5', 0, 0, w, h); say(g, 'SKIFTSCHEMA', w * .04, h * .08, h * .08, '#1f4b7a', { bold: 800 }); for (let j = 0; j < 6; j++) for (let i = 0; i < 14; i++) fill(g, ['#1f7a46', '#2f69a3', '#e2b526', '#e6e6e0', '#e6e6e0'][(i + j * 2 + (r() < .1 ? 1 : 0)) % 5], w * (.16 + i * .058), h * (.2 + j * .125), w * .052, h * .105); 'ABCDEF'.split('').forEach((t, j) => say(g, `Skift ${t}`, w * .03, h * (.255 + j * .125), h * .06, '#22262a')) },
 })
 export function buildScreens(air, screens) {
   const kinds = [...new Set(screens.map(s => s.kind))], wide = k => /mimic|gauges|switches|cadwall|slides|sitemap/.test(k), small = k => /^(keys|page|photo|exit|coffee|clock|evac)/.test(k), paper = k => /mimic|gauges|switches|poster|plan|periodic|keys|page|photo|clock|evac|cork|art|sitemap|schedule/.test(k), W = 2752, at = new Map(), spots = []
   let x = 0, y = 0, row = 0
-  const size = k => { const one = screens.find(s => s.kind === k), w = wide(k) ? 680 : small(k) ? 220 : 400; return [w, Math.round(Math.min(k.startsWith('vending') ? 720 : 480, w * one.h / one.w))] }
+  const size = k => { const one = screens.find(s => s.kind === k), w = k.startsWith('sitemap') ? 914 : wide(k) ? 680 : small(k) ? 220 : 400; return [w, Math.round(Math.min(/^(vending|sitemap)/.test(k) ? 720 : 480, w * one.h / one.w))] }
   for (const [k, w, h] of kinds.map(k => [k, ...size(k)]).sort((a, b) => b[2] - a[2])) {
     const n = +(k.match(/\d+$/)?.[0] ?? 0), r = rng(k.charCodeAt(0) * 31 + n * 17 + k.length)
     if (x + w > W) { x = 0; y += row + 4; row = 0 }
@@ -126,7 +133,7 @@ export function buildScreens(air, screens) {
   }
   const H = Math.max(4, y + row), cv = canvas(W, H), g = cv.getContext('2d')
   for (const { k, x, y, w, h, n, r } of spots) {
-    g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); PAINT[k.replace(/\d+$/, '')](g, w, h, r, n); g.restore()
+    g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); PAINT[k.replace(/\d+$/, '')](g, w, h, r, n, screens.find(s => s.kind === k)); g.restore()
     at.set(k, [x / W, 1 - y / H, (x + w) / W, 1 - (y + h) / H])
   }
   const tex = picture(cv), mesh = new THREE.Mesh(faces(screens.map(s => ({ ...s, uv: at.get(s.kind), room: 1, glow: paper(s.kind) ? .12 : /^(aquarium|vending|rack)/.test(s.kind) ? .6 : 1.1 }))), board(air, tex, { live: true })); mesh.matrixAutoUpdate = false

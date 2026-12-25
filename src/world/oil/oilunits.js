@@ -389,6 +389,11 @@ export function mast(S, h = 26) {
 }
 
 // ---------- tanks ----------
+// what a sign (assets/oil/panels.js faces, on) follows on a shell of seg flat pieces, its middle on one of their corners
+function shell(r, seg) {
+  const cols = Array.from({ length: 13 }, (_, k) => r * Math.sin((k - 6) * TAU / seg))
+  return { cols, at(u) { const k = Math.min(5, Math.floor(Math.asin(Math.min(1, Math.abs(u) / r)) * seg / TAU)), a = k * TAU / seg, b = a + TAU / seg, t = (Math.abs(u) / r - Math.sin(a)) / (Math.sin(b) - Math.sin(a)); return r * (Math.cos(a) + (Math.cos(b) - Math.cos(a)) * t - 1) } }
+}
 // r, h; float: a roof that floats on the oil, down inside the shell; a0: where its winding stairs start
 export function tank(S, { r, h, float = false, a0 = .6, name = '' }) {
   const seg = 48, turn = h / .74 / (r + .7), end = a0 + turn, col = float ? C.cream : C.white, lit = S.rusty ? null : 'sodium'
@@ -416,6 +421,7 @@ export function tank(S, { r, h, float = false, a0 = .6, name = '' }) {
   if (lit) for (const t of [.12, .55, 1]) { const a = a0 + turn * t, y = h * t; S.bar(Math.cos(a) * (r + 1.3), y, Math.sin(a) * (r + 1.3), Math.cos(a) * (r + 1.3), y + 2.6, Math.sin(a) * (r + 1.3), .06, C.steel, { fine: true }); S.lamp(Math.cos(a) * (r + 1.5), y + 2.6, Math.sin(a) * (r + 1.5), lit, 1.2) }
   // the pipe in at its foot, with its valve
   S.pipe([[-r + .1, .8, 0], [-r - 2.2, .8, 0], [-r - 2.2, 0, 0]], .26, C.green, { solid: true }); S.valve(-r - 1.1, .8, 0, .28, C.dark, 'x')
-  if (name) S.sign(name, 0, h * .55, r + .06, r * .7, r * .35, 0, { fg: '#1f4b7a', bg: null })
+  // (its number is painted on the shell: bent as the shell is, a flat piece to each of its, just clear of the bands round it)
+  if (name) S.sign(name, 0, h * .55, r + .04, r * .7, r * .35, 0, { fg: '#1f4b7a', bg: null, on: shell(r, seg) })
   if (S.rusty) S.olds.push({ ...spotOf(S), r: r + .05, h })
 }
