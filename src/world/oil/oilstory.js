@@ -6,7 +6,7 @@
 import { fenceRuns, NASTE_CSS } from '../refineryplan.js'
 import { dSeg } from '../geo.js'
 import { PAINT as C, once, paint } from './oilkit.js'
-import { stairTower, catwalk, WALK } from './oilunits.js'
+import { stairHalf, stairTower, catwalk, WALK } from './oilunits.js'
 import { FLARES } from '../refineryplan.js'
 import { RACK_PATHS, SEA, X, Z, hill, inside, lift, mapX, mapZ } from './oilground.js'
 import { SHIP } from './oilship.js'
@@ -123,7 +123,7 @@ function bridge(s) {
   for (const e of [-.75, .75]) { s.bar(x + e, h - 2, from - .3, x + e, h - 2, to, .14, C.beam); for (let k = 0; k < 8; k++) { const l = (from - .3 - to) / 8, a = from - .3 - l * k; s.bar(x + e, k % 2 ? h - .2 : h - 2, a, x + e, k % 2 ? h - 2 : h - .2, a - l, .1, C.beam) } }
   s.chunk('storetower')
   s.at(x, 0, TOWER_Z, 2, () => {
-    stairTower(s, [18.3, h], 'w', WALK); s.floor(-1.35, -3.8, 1.35, -2.35, WALK, { rail: { n: true, e: true, w: true } })
+    stairTower(s, [18.3, h], 'w', WALK, { shut: [18.3, h] }); s.floor(-1.35, -3.8, 1.35, -2.35, WALK, { rail: { n: true, e: true, w: true, s: [stairHalf('w', true)] } })
     for (const [a, b] of [[-1.35, -3.8], [1.35, -3.8], [-1.35, 3.8], [1.35, 3.8]]) { s.bar(a, 0, b, a, WALK, b, .22, C.steel); s.post(a, b, .16, 0, WALK - .4) }
     for (const y of [4, 8]) for (const e of [-1.35, 1.35]) s.bar(e, y - 3, -3.8, e, y + 3, 3.8, .1, C.steel)
   })

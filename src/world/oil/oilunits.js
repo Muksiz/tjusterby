@@ -10,20 +10,24 @@ const TAU = Math.PI * 2, PIPES = [C.green, C.green2, C.alu, C.alu, C.alu2, C.whi
 
 // ---------- stairs and frames ----------
 // a stair tower, 2.7 (x) by 7.6 (z), its first step at the -z end; at each of `levels` it comes out on a landing at that
-// end. open: the side its landings are open to ('w' or 'e', where the structure is)
-export function stairTower(S, levels, open = 'w', y0 = 0) {
-  const s = open === 'w' ? 1 : -1, inner = -.68 * s, outer = .68 * s
+// end. open: the side its landings are open to ('w' or 'e', where the structure is); shut: the levels where nothing stands
+// on that side, railed there too
+export function stairTower(S, levels, open = 'w', y0 = 0, { shut = [] } = {}) {
+  const s = open === 'w' ? 1 : -1, inner = -.68 * s, outer = .68 * s, up = stairHalf(open, true), down = stairHalf(open, false)
   let y = y0
   for (const L of levels) {
     const mid = (y + L) / 2
     S.stairs(outer, -2.4, outer, 2.4, y, mid, 1.2); S.stairs(inner, 2.4, inner, -2.4, mid, L, 1.2)
     S.floor(-1.35, 2.35, 1.35, 3.8, mid, { rail: { s: true, e: true, w: true } })
-    S.floor(-1.35, -3.8, 1.35, -2.35, L, { rail: open === 'w' ? { n: true, e: true } : { n: true, w: true } })
+    S.floor(-1.35, -3.8, 1.35, -2.35, L, { rail: { n: true, [open === 'w' ? 'e' : 'w']: true, ...(shut.includes(L) ? { [open]: true } : {}), s: L === levels.at(-1) ? [down] : [down, up] } })
     S.lamp(outer * 1.7, mid + 2.4, 3.6, 'cold', .5)
     y = L
   }
   for (const [x, z] of [[-1.35, -3.8], [1.35, -3.8], [-1.35, 3.8], [1.35, 3.8]]) S.bar(x, y0, z, x, y + 1.1, z, .16, C.steel)
 }
+
+// the half of a tower's landing where the flight up from it starts, or the one down: a gap for S.floor's rail
+export const stairHalf = (open, up) => (open === 'w') === up ? [-.08, 1.35] : [-1.35, .08]
 
 // a steel structure of nx by nz bays round the origin, a grated floor on each of `levels`, its stairs on the side `stair`
 // ('w' or 'e'); gaps: { level: { side: [[from, to]...] } } where a bridge comes in. lamp: its light. kit: what stands and
@@ -220,6 +224,7 @@ export function furnace(S, { w = 16, d = 8, h = 11, stack = 34, lamp = 'sodium',
   const gl = y0 + .05
   S.floor(-W - 2.6, D + .1, W + 1.4, D + 1.5, gl, { rail: { s: true, e: true, w: true } }); S.floor(-W - 2.6, -D - 1.5, W + 1.4, -D - .1, gl, { rail: { n: true, e: true, w: [[-D - 1.35, -D - .25]] } })
   S.floor(-W - 2.6, -D - .1, -W - .1, D + .1, gl, { rail: { w: true } })
+  for (const s of [-1, 1]) S.rail(W + .15, s * (D + .15), W + 1.35, s * (D + .15), gl) // (past the shell's far end)
   S.stairs(-W - 6.6, -D - .8, -W - 2.6, -D - .8, 0, gl, 1.1)
   for (const s of [-1, 1]) for (let x = -W; x <= W; x += 4) S.lamp(x, y0 + 6, s * (D + 1.1), lamp, .7)
   // on top: a sloped hood, the convection box, the ducts and the stack
@@ -265,7 +270,7 @@ export function unit(S, kind, { L, D, rnd, reach, ok, old = false, doors = [] })
     S.at(14.5, 0, up + 1, 0, () => frame(S, { nx: 1, nz: 2, levels: LEVELS.slice(0, 3), stair: 'e', lamp, rnd, gaps: { [WALK]: { s: [[-.65, .65]] } } }))
     link(14.5, up + 8)
   } else if (kind === 'frame' || kind === 'hydro' && deep) {
-    chain(S, { x: -10.5, z: back, rnd, lamp, cols: kind === 'hydro' ? [{ h: 34, r: 2.3, p: C.cream }, { h: 34, r: 2.3, p: C.cream }] : [{ h: rnd.range(44, 56), r: 2.4 }, { h: rnd.range(38, 50), r: 1.7 }], cooler: true, bridgeAt: deep ? null : WALK })
+    chain(S, { x: -10.5, z: back, rnd, lamp, cols: kind === 'hydro' ? [{ h: 34, r: 2.3, p: C.cream }, { h: 34, r: 2.3, p: C.cream }] : [{ h: rnd.range(44, 56), r: 2.4 }, { h: rnd.range(38, 50), r: 1.7 }], cooler: true, bridgeAt: deep || old ? null : WALK })
     if (!deep) link(-10.5, back + 7)
     else if (kind === 'hydro') { S.at(-6, 0, up, 0, () => compressors(S, 24, 13)); S.at(14.5, 0, up, 0, () => frame(S, { nx: 1, nz: 2, levels: LEVELS.slice(0, 2), stair: 'e', lamp, rnd, gaps: { [WALK]: { s: [[-.65, .65]] } } })); link(14.5, up + 7) } else {
       S.at(-6, 0, up, 0, () => { frame(S, { nx: 3, nz: 2, levels: LEVELS.slice(0, 3), stair: 'e', lamp, rnd, color: C.red, gaps: { [WALK]: { s: [[-.65, .65]] } } }); airCooler(S, 15, 9, LEVELS[2] + .02) })
@@ -292,14 +297,14 @@ export function unit(S, kind, { L, D, rnd, reach, ok, old = false, doors = [] })
     catwalk(S, 5.1, back, 15.5 - 3.4, back, WALK)
     link(-6, back + 7.4)
   } else if (kind === 'sulfur') {
-    S.at(-8, 0, back, 0, () => frame(S, { nx: 3, nz: 2, levels: LEVELS.slice(0, 2), stair: 'w', lamp, rnd, color: old ? C.steel : C.yellow, gaps: { [WALK]: { s: [[-.65, .65]] } } }))
+    S.at(-8, 0, back, 0, () => frame(S, { nx: 3, nz: 2, levels: LEVELS.slice(0, 2), stair: 'w', lamp, rnd, color: old ? C.steel : C.yellow, gaps: old ? {} : { [WALK]: { s: [[-.65, .65]] } } }))
     S.at(13, 0, back, 0, () => column(S, { h: 44, r: 1.5, r1: 1.2, rings: [8, 16.5, 25, 33.5], p: C.conc2, top: 'stack', lamp }))
     for (let k = 0; k < 2; k++) S.at(-10, 0, (deep ? up - 3 : 5) + k * 5.5, 0, () => { S.vessel(0, 2.4, 0, 1.7, 13, k ? C.white : C.alu); for (const x of [-4, 4]) S.box(x, 0, 0, .7, 1.4, 2.6, C.conc); S.wall(0, 0, 13, 3.4, 0, 4.1, { along: 'x' }); S.pipe([[2, 4, 0], [2, 5.4, 0], [9.5, 5.4, 0], [9.5, 0, 0]], .22, C.green) })
     // the sulphur, in a heap under its own lamps
     if (deep) S.at(11, 0, up + 2, 0, () => { S.lathe(0, 0, 0, [[6, 0], [4.6, 1], [2.4, 2.5], [.6, 3.3], [0, 3.4]], C.sulfur, { seg: 22 }); S.post(0, 0, 6, 0, 3.35, { fall: [[0, 0], [.6, .1], [2.4, .9], [4.6, 2.4], [6, 3.3]] }); for (const s of [-1, 1]) { S.box(0, 0, s * 6.6, 14, 1.4, .3, C.conc, { solid: true }); S.bar(s * 6.6, 0, 6.6, s * 6.6, 6, 6.6, .12, C.steel); S.lamp(s * 6.4, 6, 6.2, 'cold', 1.6) } })
     if (!old) link(-8, back + 7)
   } else if (kind === 'hydro') {
-    chain(S, { x: -10.5, z: back, rnd, lamp, cols: [{ h: 36, r: 2.2, p: C.cream }, { h: 36, r: 2.2, p: C.cream }], bridgeAt: WALK })
+    chain(S, { x: -10.5, z: back, rnd, lamp, cols: [{ h: 36, r: 2.2, p: C.cream }, { h: 36, r: 2.2, p: C.cream }], bridgeAt: old ? null : WALK })
     link(-10.5, back + 7)
     S.at(10, 0, 7, 0, () => compressors(S, 17, 11))
   }

@@ -12,6 +12,8 @@ import { many } from './geometry.js'
 import { turned } from './air.js'
 
 export const PAD = 5.178, REACH = 3400
+// how wide water by the site has to be to count as the sea, in cells of the ground's sheet (CELL metres)
+const OPEN = 8
 const toY = h => (h - PAD) * S
 const LEAFY = [.022, .034, .014], FIELD = [.1, .1, .045], WILD = [.05, .062, .024], HARD = [.07, .066, .058], ROCK = [.13, .125, .115], MOSS = [.075, .112, .03]
 const colourOf = kind => { const k = KINDS[kind] ?? 'meadow'; return /forest|wood|scrub|orchard/.test(k) ? LEAFY : k.startsWith('farm') ? FIELD : /industr|quarry|retail|commerc|parking|rail|resid|town|yard/.test(k) ? HARD : /beach|shore|rock/.test(k) ? ROCK : WILD }
@@ -24,8 +26,15 @@ export function createLand(map) {
   const mapY = (x, z) => map ? toY(map.height(bx(mapX(x)), bz(mapZ(z)))) : 0
   const outOf = (x, z) => Math.hypot(Math.max(BOX.x0 - x, 0, x - BOX.x1), Math.max(BOX.z0 - z, 0, z - BOX.z1))
   // the site's own ground, easing into the map's within a few metres of the fence
-  const exact = (x, z) => { if (inside(x, z)) return ground(x, z); const m = mapY(x, z), k = smooth(2, 26, outOf(x, z)); return m < SEA + .6 ? m : m * k + lift(x, z) * (1 - k) }
+  const eased = (x, z, m) => { const k = smooth(2, 26, outOf(x, z)); return m * k + lift(x, z) * (1 - k) }, wet = m => m < SEA + .6
+  const exact = (x, z) => { if (inside(x, z)) return ground(x, z); const m = mapY(x, z); return wet(m) ? m : eased(x, z, m) }
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) ys[j * nx + i] = exact(xs[i], zs[j])
+  // (a pool, a ditch or a narrow creek of the map's would be a pit in the levelled ground round the fence, so by the site the
+  // sea is only what is wide enough to hold a square of OPEN cells: the rest is eased over like the land beside it)
+  const w1 = nx + 1, sum = new Int32Array(w1 * (nz + 1)), open = new Uint8Array(nx * nz)
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) sum[(j + 1) * w1 + i + 1] = sum[(j + 1) * w1 + i] + sum[j * w1 + i + 1] - sum[j * w1 + i] + (wet(ys[j * nx + i]) ? 1 : 0)
+  for (let j = 0; j + OPEN <= nz; j++) for (let i = 0; i + OPEN <= nx; i++) if (sum[(j + OPEN) * w1 + i + OPEN] - sum[j * w1 + i + OPEN] - sum[(j + OPEN) * w1 + i] + sum[j * w1 + i] === OPEN * OPEN) for (let q = 0; q < OPEN; q++) open.fill(1, (j + q) * nx + i, (j + q) * nx + i + OPEN)
+  for (let j = 0, o = 0; j < nz; j++) for (let i = 0; i < nx; i++, o++) if (!open[o] && wet(ys[o]) && outOf(xs[i], zs[j]) < 26 && !inside(xs[i], zs[j])) ys[o] = eased(xs[i], zs[j], mapY(xs[i], zs[j]))
   const find = (a, v) => { let l = 0, h = a.length - 2; while (l < h) { const m = l + h + 1 >> 1; if (a[m] <= v) l = m; else h = m - 1 } return l }
   // the sheet's own height, as drawn: what stands on it stands on this
   const y = (x, z) => { const i = find(xs, x), j = find(zs, z), u = clamp((x - xs[i]) / (xs[i + 1] - xs[i]), 0, 1), v = clamp((z - zs[j]) / (zs[j + 1] - zs[j]), 0, 1), a = ys[j * nx + i], b = ys[j * nx + i + 1], c = ys[(j + 1) * nx + i], d = ys[(j + 1) * nx + i + 1]; return u + v < 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v) }

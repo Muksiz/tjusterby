@@ -60,7 +60,7 @@ export function shell(S, { w, d, floors, wall, band = C.naste, doors = [], blind
 }
 function dogleg(S, x, z, a, e, last) {
   const m = (a + e) / 2, z1 = z + 7.2
-  S.stairs(x + .8, z1, x + .8, z + 1.8, a, m, 1.4, { open: false, p: I.grey, rails: 1 }); S.stairs(x + 2.6, z + 1.8, x + 2.6, z1, m, e, 1.4, { open: false, p: I.grey, rails: 1 }); S.floor(x, z + .1, x + 3.4, z + 1.85, m, { see: false, p: I.grey, thick: .2 })
+  S.stairs(x + .8, z1, x + .8, z + 1.8, a, m, 1.4, { open: false, p: I.grey, rails: 1 }); S.stairs(x + 2.6, z + 1.8, x + 2.6, z1, m, e, 1.4, { open: false, p: I.grey, rails: 1 }); S.floor(x, z + .1, x + 3.4, z + 1.85, m, { see: false, p: I.grey, thick: .2, rail: { n: true, e: true } })
   S.rail(x + 3.4, z, x + 3.4, z1, e); S.wall(x + 3.42, z + 3.6, .1, 7.2, e, e + 1.1); S.rail(x, z, x + 3.4, z, e); S.wall(x + 1.7, z - .02, 3.4, .1, e, e + 1.1)
   if (last) { S.rail(x, z1 + .05, x + 1.7, z1 + .05, e); S.wall(x + .85, z1 + .05, 1.7, .1, e, e + 1.1) }
 }

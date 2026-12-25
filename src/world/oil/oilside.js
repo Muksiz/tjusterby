@@ -254,7 +254,7 @@ function safety(s) {
     // drums stood on end like dominoes, and a chair on top
     domino() { for (let k = 0; k < 5; k++) for (let y = 0; y < (k === 2 ? 3 : 1 + (k % 2)); y++) s.lathe((k - 2) * .72 + y * .07 * (k % 2 ? 1 : -1), y * .9, y * .05, [[.29, 0], [.29, .88], [0, .85]], [C.red, C.blue, C.iron][(k + y) % 3], { seg: 12 }); s.box(-.05, 2.7 + .42, .1, .42, .04, .42, WOOD); for (const [a, b] of [[-.2, -.1], [.12, -.1], [-.2, .28], [.12, .28]]) s.bar(a, 2.68, b, a, 3.12, b, .04, WOOD); s.box(-.05, 3.14, -.1, .42, .45, .04, WOOD); s.wall(0, 0, 3.6, .7, 0, 2); s.sign('RASTPLATS', 0, .5, .62, .9, .25, 0, NOTE) },
   }
-  for (const f of FAULTS) s.at(f.x, ground(f.x, f.z), f.z, Math.round(f.a / (PI / 2)), () => { F[f.id](); s.lamp(1.4, 3.2, 1.6, 'warm', .9, { body: false }) })
+  for (const f of FAULTS) s.at(f.x, ground(f.x, f.z), f.z, Math.round(f.a / (PI / 2)), () => { F[f.id](); if (f.id !== 'domino') s.lamp(1.4, 3.2, 1.6, 'warm', .9, { body: false }) })
 }
 function perches(s) {
   s.chunk('perches', { near: 300 })

@@ -97,7 +97,7 @@ function racks(site, doors) {
       const open = (x, z, m = h) => { if (dx) { if (Math.abs(z - z0) < .3 || z < z0) gaps.n.push([x - m, x + m]); else gaps.s.push([x - m, x + m]) } else if (x <= x0 + .3) gaps.w.push([z - m, z + m]); else gaps.e.push([z - m, z + m]) }
       if (!last) { const q = runs[k + 1]; open(bx + Math.sign(q.to[0] - bx) * h, bz + Math.sign(q.to[1] - bz) * h) }
       if (!first) { const q = runs[k - 1]; open(ax - Math.sign(ax - q.from[0]) * h, az - Math.sign(az - q.from[1]) * h) }
-      for (const d of doors) if (d.x > x0 - .4 && d.x < x1 + .4 && d.z > z0 - .4 && d.z < z1 + .4) open(d.x, d.z)
+      for (const d of doors) if (!(first && from && Math.hypot(d.x - ax - dx * h, d.z - az) < .1) && d.x > x0 - .4 && d.x < x1 + .4 && d.z > z0 - .4 && d.z < z1 + .4) open(d.x, d.z)
       for (const [on, P, s] of [[first && towers.includes(0), p0, 1], [last && towers.includes(1), p1, -1]]) if (on) {
         // (the tower stands on beyond the end: its landing beside the walkway's last piece)
         const ux = dx * s, uz = dz * s // the way back in along the run
@@ -108,7 +108,7 @@ function racks(site, doors) {
         const px = q % 2 ? 0 : side, pz = q % 2 ? side : 0, sx = q === 0 || q === 3 ? 1 : 1
         const localX = q === 0 ? px : q === 2 ? -px : q === 1 ? -pz : pz
         const opens = localX > 0 ? 'w' : 'e'
-        site.at(tx + px * sx, 0, tz + pz, q, () => stairTower(site, [LEVELS[0], WALK], opens))
+        site.at(tx + px * sx, 0, tz + pz, q, () => stairTower(site, [LEVELS[0], WALK], opens, 0, { shut: [LEVELS[0]] }))
         // (its lower landing leads nowhere but up)
         open(P[0] + ux * .725 + (dx ? 0 : .75), P[1] + uz * .725 + (dz ? 0 : .75), .725)
         for (let d = 2; d < 9; d += 6) for (const e of [-h, h]) site.bar(P[0] + ux * d - uz * e, 0, P[1] + uz * d + ux * e, P[0] + ux * d - uz * e, L - .2, P[1] + uz * d + ux * e, .2, C.steel)
@@ -201,19 +201,19 @@ function spheres(s) {
     const x = X(p.x), rad = p.r * S, cy = y - rad
     s.lathe(x, cy, zs, Array.from({ length: 13 }, (_, i) => { const a = -Math.PI / 2 + i / 12 * Math.PI; return [rad * Math.cos(a), rad * Math.sin(a)] }), C.white, { seg: 32 }); s.post(x, zs, rad * .96, cy - rad * .5, y, { dome: rad })
     for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283 + .39, u = Math.cos(a) * rad * .96, w = Math.sin(a) * rad * .96; s.lathe(x + u, 0, zs + w, [[.36, 0], [.3, cy]], C.white, { seg: 8 }); s.post(x + u, zs + w, .36, 0, cy); const e = a + .785; s.bar(x + u, 1, zs + w, x + Math.cos(e) * rad * .96, cy - 2, zs + Math.sin(e) * rad * .96, .08, C.steel) }
-    s.floor(x - 1.8, zs - 1.8, x + 1.8, zs + 1.8, y + .3, { rail: { n: true, s: true, e: [[zs - .65, zs + .65]], w: [[zs - .65, zs + .65]] } }); s.cyl(x, y + .3, zs, .35, 1, C.red, { seg: 10 }); s.lamp(x + 1.5, y + 3, zs + 1.5, 'cold', 1.6); s.bar(x + 1.7, y + .3, zs + 1.7, x + 1.7, y + 3, zs + 1.7, .06, C.steel); s.steam(x, y + 1.5, zs, .3, { rise: 1, size: .7 })
+    s.floor(x - 1.8, zs - 1.8, x + 1.8, zs + 1.8, y + .3, { rail: { n: true, s: true, e: p === SPHERES.at(-1) || [[zs - .65, zs + .65]], w: [[zs - .65, zs + .65]] } }); s.cyl(x, y + .3, zs, .35, 1, C.red, { seg: 10 }); s.lamp(x + 1.5, y + 3, zs + 1.5, 'cold', 1.6); s.bar(x + 1.7, y + .3, zs + 1.7, x + 1.7, y + 3, zs + 1.7, .06, C.steel); s.steam(x, y + 1.5, zs, .3, { rise: 1, size: .7 })
     s.pipe([[x, 1, zs], [x, 2, zs], [x, 2, zs + rad + 2], [x, 0, zs + rad + 2]], .3, C.green); s.lamp(x, 3.8, zs, 'green', 1.6)
   }
   for (let i = 0; i < SPHERES.length - 1; i++) catwalk(s, X(SPHERES[i].x) + 1.75, zs, X(SPHERES[i + 1].x) - 1.75, zs, y + .3)
   const x0 = X(SPHERES[0].x)
-  s.at(x0 - 13.4, 0, zs + 3.075, 0, () => stairTower(s, [LEVELS[0], LEVELS[1], y + .3], 'e')); catwalk(s, x0 - 12.1, zs, x0 - 1.75, zs, y + .3)
+  s.at(x0 - 13.4, 0, zs + 3.075, 0, () => stairTower(s, [LEVELS[0], LEVELS[1], y + .3], 'e', 0, { shut: LEVELS.slice(0, 2) })); catwalk(s, x0 - 12.1, zs, x0 - 1.75, zs, y + .3)
   s.chunk('bullets'); for (const b of BULLETS) { const x = X(b.x), z = Z(b.z); s.vessel(x, 4.4, z, b.r * S, b.len * S, C.white); for (const e of [-9, 9]) s.box(x + e, 0, z, 1, 2, 5, C.conc); s.wall(x, z, b.len * S, b.r * 2 * S, 0, 4.4 + b.r * S, { along: 'x' }); for (const e of [-8, 0, 8]) { s.lamp(x + e, 8.6, z, 'cold', 1); s.pipe([[x + e, 7.6, z], [x + e, 9, z], [x + e + 1.4, 9, z], [x + e + 1.4, 0, z]], .14, C.yellow) } }
 }
 function cooler(s, w, d, h) {
   s.box(0, 0, 0, w + 2, 1, d + 2, C.conc); s.box(0, 1, 0, w, h - 1, d, C.green2); s.wall(0, 0, w + 2, d + 2, 0, 1); s.wall(0, 0, w, d, 0, h - .1)
   for (let y = 1.6; y < h - 2; y += .7) for (const e of [-1, 1]) s.bar(-w / 2, y, e * (d / 2 + .15), w / 2, y, e * (d / 2 + .15), .5, C.conc2, { h: .07 })
   s.floor(-w / 2, -d / 2, w / 2, d / 2, h, { see: false, p: C.conc, thick: .3, rail: { n: true, s: true, e: true, w: [[-d / 2 + .1, -d / 2 + 1.5]] } })
-  s.at(-w / 2 - 2.4, 0, -d / 2 + 3.85, 0, () => stairTower(s, [LEVELS[0], h], 'e')); s.floor(-w / 2 - 1.1, -d / 2 + .05, -w / 2 + .05, -d / 2 + 1.5, h)
+  s.at(-w / 2 - 2.4, 0, -d / 2 + 3.85, 0, () => stairTower(s, [LEVELS[0], h], 'e', 0, { shut: [LEVELS[0]] })); s.floor(-w / 2 - 1.1, -d / 2 + .05, -w / 2 + .05, -d / 2 + 1.5, h, { rail: { n: true, s: true } })
   for (let k = 0; k < 4; k++) { const x = -w / 2 + (k + .5) * w / 4, q = d * .33; s.lathe(x, h, 0, [[q * 1.12, 0], [q * .96, 1.6], [q * 1.05, 3.4], [q * .98, 3.4], [q * .9, 1.6], [q * 1.05, 0]], C.white, { seg: 28 }); s.post(x, 0, q * 1.1, h, h + 3.4); for (let i = -3; i < 4; i++) { const u = i * q * .27, l = Math.sqrt(q * q - u * u); s.bar(x + u, h + 3.36, -l, x + u, h + 3.36, l, .05, C.dark, { fine: true }); s.bar(x - l, h + 3.36, u, x + l, h + 3.36, u, .05, C.dark, { fine: true }) } s.fan(x, h + 1.7, 0, q * .86); s.steam(x, h + 3.8, 0, 2.6, { rise: 3, size: 4.4 }); s.lamp(x + w / 8, h + 2.8, d / 2 - .4, 'cold', 1.6) }
   for (const e of [-1, 1]) for (let k = -1; k < 2; k++) s.lamp(k * w * .3, 5, e * (d / 2 + 2.2), 'green', 1.6)
 }
@@ -337,12 +337,15 @@ function adopt(s, j) {
       s.solids.push({ ax, az, bx, bz, r, y0: o.y0, y1: o.y1 })
     }
   }
+  for (const r of j.rails) { const [ax, az] = at(r.ax, r.az), [bx, bz] = at(r.bx, r.bz); s.rails.push({ ...r, ax, az, bx, bz }) }
   for (const p of j.spots) { const [x, z] = at(p.x, p.z); s.spots.push({ ...p, x, z }) }
   const [ex, ez] = at(-48, 0), sx = X(973), sz = Z(1545.5), l = Math.hypot(ex - sx, ez - sz), ux = (ex - sx) / l, uz = (ez - sz) / l
   s.chunk('trestle')
-  s.ramps.push({ x0: sx, z0: sz, x1: ex, z1: ez, w: 7.4, y0: 0, y1: DECK })
+  s.ramps.push({ x0: sx, z0: sz, x1: ex, z1: ez, w: 7.4, y0: 0, y1: DECK }, { x0: ex - ux * .01, z0: ez - uz * .01, x1: ex + ux * 1.95, z1: ez + uz * 1.95, w: 7.4, y0: DECK, y1: DECK })
   s.bar(sx, -.3, sz, ex + ux * 2, DECK - .35, ez + uz * 2, 7.4, C.conc, { h: .6 })
-  for (const e of [-3.6, 3.6]) s.rail(sx + ux * 8 - uz * e, sz + uz * 8 + ux * e, ex - ux * 2 - uz * e, ez - uz * 2 + ux * e, DECK * 8 / l, DECK * (1 - 2 / l))
+  for (const e of [-3.6, 3.6]) s.rail(sx + ux * 7 - uz * e, sz + uz * 7 + ux * e, ex - ux * 2 - uz * e, ez - uz * 2 + ux * e, DECK * 7 / l, DECK * (1 - 2 / l))
+  // (on the outer side on round its end to the pipes, where the jetty begins)
+  { const p = d => [ex + ux * d + uz * 3.6, ez + uz * d - ux * 3.6], [ax, az] = p(-2), [bx, bz] = p(1.9); s.rail(ax, az, bx, bz, DECK * (1 - 2 / l), DECK); s.rail(bx, bz, bx - uz * 1.2, bz + ux * 1.2, DECK) }
   for (let d = 10; d < l; d += 9) for (const e of [-3, 3]) { const x = sx + ux * d - uz * e, z = sz + uz * d + ux * e; s.bar(x, -30, z, x, DECK * d / l - .5, z, .7, C.conc2); if (e > 0) { s.bar(x, DECK * d / l, z, x, DECK * d / l + 5, z, .1, C.steel); s.lamp(x, DECK * d / l + 5, z, 'sodium', 1.8) } }
 }
 // the night shift: few, and in no hurry
