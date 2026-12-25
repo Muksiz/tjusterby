@@ -15,26 +15,10 @@ export const freshNaste = () => ({ begun: false, seen: false, nightfall: false, 
 // the pictures there are to take
 export const PHOTOS = [{ id: 'skepp', title: 'Eagle S' }, { id: 'fat', title: 'Lager 5' }]
 
-// what is said when a step begins, and about a picture: [who, text]
+// what others say, and the one notice at the hole: [who, text]. The player never thinks aloud, here or anywhere in the game
 export const LINES = {
-  in: ['Du', 'Cyklar. Kajen ligger i öster, på andra sidan hela raffinaderiet.'],
-  lager: ['Du', 'Dörrarna gick i lås. Och det här är arsenik, allt ihop.'],
-  tak: ['Du', 'Härifrån borde Eagle S synas.'],
-  bron: ['Du', 'Över på rörbron. Därifrån går det en trappa mot facklans torn.'],
-  torn: ['Du', 'Stegar hela vägen upp. Håll i kameran. Z zoomar.'],
-  skepp: ['Du', 'Där är hon, med fat på hela däcket. Den bilden ska redaktören ha.'],
   uppgift: ['', 'Du har en uppgift'],
-  fat: ['Du', 'Tusentals fat, och Eagle S på lastlistan. Det räcker för en förstasida.'],
-  hidden: ['Du', 'Hon skyms av plåtarna och lagret. Jag måste högre upp.'],
-  low: ['Du', 'Härifrån syns knappt däcket. Jag måste högre upp.'],
-  half: ['Du', 'Bättre. Men lagret skymmer halva däcket. Ännu högre upp.'],
-  far: ['Du', 'För långt bort. Närmare kajen, och högt upp.'],
-  // (the control building)
-  blink: ['Du', 'Vad är det som blinkar borta i kontrollhuset? Högst upp.'],
-  tomt: ['Du', 'Ingen här. Och nu blinkar ingenting.'],
-  trappan: ['Du', 'Den trappan fanns inte när jag gick upp.'],
   mote: ['Kören', 'Oleum nostrum. Oleum aeternum.'],
-  borta: ['Du', 'Jag har inte sett någonting. Ingenting alls.'],
   kna: ['Ledaren', 'Du kom ändå.'],
   sagt: ['Ledaren', 'Välkommen till familjen.'],
 }
@@ -50,7 +34,7 @@ export function nasteGoal(M) {
   return M.tried ? 'Hitta en högre plats vid kajen och ta en bild av Eagle S' : 'Ta en bild av Eagle S vid kajen'
 }
 
-export function createNaste(kept, { onStep = () => {}, onPhoto = () => {} } = {}) {
+export function createNaste(kept, { onStep = () => {} } = {}) {
   const M = kept
   const go = step => { M.step = step; onStep(step) }
   return {
@@ -81,7 +65,6 @@ export function createNaste(kept, { onStep = () => {}, onPhoto = () => {} } = {}
       if (what && !keep) M.tried = true
       // (the picture itself comes when it has been drawn: main.js)
       if (keep) M.photos[what] ||= 'tagen'
-      onPhoto(what, keep)
       return keep
     },
   }
