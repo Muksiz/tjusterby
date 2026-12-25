@@ -1,0 +1,105 @@
+// The player kept where they are when a setting loads the page again (story/resume.js): what is kept is taken up once, and
+// the first-person places and the map outside put the player back as they were.
+import '../scripts/lib/canvas-stub.js'
+import { describe, expect, test } from 'bun:test'
+import { RESUME, keepPlace, peekPlace, takePlace } from '../src/story/resume.js'
+import { eraseAll } from '../src/story/state.js'
+import { createNaste, freshNaste } from '../src/story/naste.js'
+import { createSwim, freshSwim } from '../src/story/swim.js'
+import { goOutside } from '../src/story/outside.js'
+import { json, noop, over } from './resumeworlds.js'
+
+const store = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k), key: i => [...m.keys()][i], get length() { return m.size } } }
+
+describe('what is kept', () => {
+  const places = { home: {}, ute: {} }
+  test('is there for the next load only', () => {
+    const s = store()
+    expect(takePlace(s, places)).toBe(null)
+    expect(keepPlace(s, { place: 'ute', at: { x: 1 } })).toBe(true)
+    expect(peekPlace(s)).toBe('ute')
+    expect(takePlace(s, places)).toEqual({ place: 'ute', at: { x: 1 } })
+    expect(takePlace(s, places)).toBe(null); expect(peekPlace(s)).toBe(null)
+  })
+  test('is left alone when it is broken, or a place there is not', () => {
+    const s = store()
+    for (const v of ['{', 'null', '3', '{"place":"toString"}', '{}']) { s.setItem(RESUME, v); expect(takePlace(s, places)).toBe(null) }
+    const none = { getItem() { throw new Error('no') }, setItem() { throw new Error('no') } }
+    expect([keepPlace(none, {}), takePlace(none, places), peekPlace(none)]).toEqual([false, null, null])
+  })
+  test('goes with Återställ spelet', () => {
+    const s = store()
+    keepPlace(s, { place: 'ute' }); eraseAll(s)
+    expect(takePlace(s, places)).toBe(null)
+  })
+})
+
+describe('in the levels', () => {
+  test('the refinery goes on at the step it was at, and otherwise begins again', () => {
+    const kept = { ...freshNaste(), begun: true, step: 'tak', tried: true, photos: { skepp: 'x' }, cult: 'mote' }
+    const M = createNaste(kept); M.begin(true)
+    expect([kept.step, kept.tried, kept.cult, M.shut, M.barred]).toEqual(['tak', true, 'mote', true, false])
+    M.begin()
+    expect([kept.step, kept.tried, kept.cult]).toEqual(['in', false, 'blink'])
+  })
+  test('a swimmer out in the air is there again', () => {
+    const a = createSwim({ ...freshSwim(), step: 'fritt' }, {}), b = createSwim({ ...freshSwim(), step: 'fritt' }, {})
+    expect(a.keep()).toBe(null)
+    a.back({ x: 1, y: 6, z: -40 }); b.back(json(a.keep()))
+    expect([b.flying, b.keep()]).toEqual([true, { x: 1, y: 6, z: -40 }])
+    b.back(null)
+    expect(b.flying).toBe(false)
+  })
+})
+
+describe('the places', () => {
+  test('at home: on the loft, the doors as they were', async () => {
+    const file = '../src/world/home/homeworld.js', { b, was, at } = await over(file, 'buildHomeWorld', w => { w.look(0, 4, 1, .2, 3); w.back({ ...w.keep(), doors: [], blinds: true }) })
+    expect(was.y).toBeGreaterThan(2)
+    expect([b.keep().doors, b.keep().blinds, at.sitting]).toEqual([[], true, null])
+    b.dispose()
+  }, 60e3)
+  test('at home: in the hammock and on a seat, and up again from it', async () => {
+    const file = '../src/world/home/homeworld.js'
+    for (const sitting of ['hammock', 'sofa', 'swing']) {
+      const { b } = await over(file, 'buildHomeWorld', w => w.back({ ...w.keep(), x: 0, z: 3, sitting, yaw: .5, pitch: .1 }))
+      expect(b.sitting).toBe(sitting)
+      b.look(-1.5, 4, 0, 0, .3); expect(b.sitting).toBe(null)
+      b.dispose()
+    }
+  }, 60e3)
+  test('in the cottage, the data center and the simhall', async () => {
+    let r = await over('../src/world/cabin/cabinworld.js', 'buildCabinWorld', w => w.look(-3, 0, 2, .1, 1)); r.b.dispose()
+    r = await over('../src/world/datacenter/datacenterworld.js', 'buildDatacenterWorld', w => { const [id, q] = Object.entries(w.plan.rooms).find(([k, q]) => q.car && k); w.back({ ...w.keep(), room: id, x: (q.box[0] + q.box[1]) / 2, z: (q.box[2] + q.box[3]) / 2, y: q.y, turned: true, loops: 2, found: false }) })
+    expect(r.b.state().id).toBe(r.was.id); expect(r.b.keep()).toMatchObject({ turned: true, loops: 2 })
+    r.b.dispose()
+    // (afloat in the race pool)
+    r = await over('../src/world/bath/bathworld.js', 'buildBathWorld', w => w.look(21, -45, 1, 0, 0))
+    expect([r.was.pool, r.b.state().pool]).toEqual(['tavling', 'tavling'])
+    r.b.dispose()
+  }, 120e3)
+})
+
+describe('out on the map', () => {
+  const world = (putBack = async () => true) => {
+    const W = { log: [], at: { board: 'main', fp: { mode: 'walk', x: 5, y: 1, z: 6 }, view: {} } }
+    return Object.assign(W, { host() {}, setCars: c => { W.set = c }, cars: () => ({ m5: null, supra: { x: 1, z: 2, h: 3, board: 'main' } }), driveCar: (...a) => { W.log.push(['drive', ...a]); return true }, enterWalk: (...a) => { W.log.push(['walk', ...a]); return true }, keep: () => W.at, putBack: a => { W.log.push(['back', a]); return putBack() } })
+  }
+  test('the frame tells where the player is, and the next one puts them there, with the cars and the hour', async () => {
+    const a = world(), o = goOutside(a, new URLSearchParams('at=hal&tod=0.6')), kept = json(o.keep())
+    const b = world(), next = goOutside(b, new URLSearchParams({ at: 'hem', tod: '.3', drive: 'supra', kept: JSON.stringify(kept) }))
+    await next.ready
+    expect(b.log).toEqual([['back', a.at]]); expect(b.set).toEqual(kept.cars)
+    expect(next.keep()).toMatchObject({ tod: .6, me: kept.me })
+  })
+  test('where that cannot be, one comes out as usual', async () => {
+    const error = console.error; console.error = noop
+    try {
+      for (const fails of [async () => false, async () => { throw new Error('no') }]) {
+        const a = world(fails), o = goOutside(a, new URLSearchParams({ at: 'hal', kept: JSON.stringify({ at: { board: 'main' } }) }))
+        await o.ready
+        expect(a.log.map(l => l[0])).toEqual(['back', 'walk'])
+      }
+    } finally { console.error = error }
+  })
+})

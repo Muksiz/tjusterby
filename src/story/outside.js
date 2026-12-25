@@ -15,13 +15,16 @@ const SMOKE = { rate: 1.1, size: .3, grow: .8, life: 2.6, color: 0xc4c9cf, rise:
 // what the page tells its parent
 export const tellParent = m => { if (parent !== window) parent.postMessage({ ute: true, ...m }, location.origin) }
 
-// world: createWorld()'s, just built; params: tod, at (START), seen, job, done, nightfall, swim, cars (cars.js carsOut), drive (one of CARS: at its wheel)
+// world: createWorld()'s, just built; params: tod, at (START), seen, job, done, nightfall, swim, cars (cars.js carsOut), drive (one of CARS: at its wheel), kept (keep()'s, when the page was loaded again: the
+// player goes on from there, once back() is done)
 export function goOutside(world, params) {
-  const num = +params.get('tod'), start = START[params.get('at')] ?? START.hem
-  const out = createOuting({ tod: num > 0 && num < 1 ? num : START_T, seen: params.get('seen') === '1', job: params.get('job') !== '0', done: params.get('done') === '1', nightfall: params.get('nightfall') === '1', swim: params.get('swim') === '1' })
+  let kept = null
+  try { kept = JSON.parse(params.get('kept')) } catch { /* as if there were none */ }
+  const num = +(kept?.tod ?? params.get('tod')), start = START[params.get('at')] ?? START.hem
+  const out = createOuting({ tod: num > 0 && num < 1 ? num : START_T, seen: params.get('seen') === '1' || !!kept?.seen, job: params.get('job') !== '0', done: params.get('done') === '1', nightfall: params.get('nightfall') === '1', swim: params.get('swim') === '1' })
   let guest = null, gone = false, told = 0, was = null
   // (home: the map is seen from above and the player is in the house still, out through its front door)
-  const me = { x: start.x, z: start.z, board: 'main', yaw: start.yaw, drive: null, home: start === START.hem }
+  const me = { x: start.x, z: start.z, board: 'main', yaw: start.yaw, drive: null, home: start === START.hem, ...kept?.me }
   // where the GPS leads: to the mission's place, and home when there is nothing left to do out here
   const { supra: HOME } = HOME_SLOTS
   let gps = null
@@ -73,12 +76,21 @@ export function goOutside(world, params) {
     }
   })
   let cars = HOME_SLOTS
-  try { cars = JSON.parse(params.get('cars')) ?? cars } catch { /* as they stand at home */ }
+  try { cars = kept?.cars ?? JSON.parse(params.get('cars')) ?? cars } catch { /* as they stand at home */ }
   world.setCars(cars)
   const wheel = CARS.find(k => k === params.get('drive'))
-  if (wheel) world.driveCar(wheel, true)
-  else if (start !== START.hem) world.enterWalk(start.x, start.z, start.yaw, true)
-  return { you: () => guest.you(), back: () => guest.back() }
+  const begin = () => {
+    if (wheel) world.driveCar(wheel, true)
+    else if (start !== START.hem) world.enterWalk(start.x, start.z, start.yaw, true)
+  }
+  if (!kept?.at) begin()
+  return {
+    you: () => guest.you(), back: () => guest.back(),
+    // where the player is and what it is like there, for a page loaded again (JSON)
+    keep: () => ({ tod: out.tod, seen: out.seen, cars: world.cars(), me, at: world.keep() }),
+    // done when the player is where they were, or where one comes out if that can't be
+    ready: kept?.at ? world.putBack(kept.at).catch(err => { console.error(err); return false }).then(ok => { if (!ok) begin() }) : Promise.resolve(),
+  }
 }
 
 // What there is to see by the hole, on the map and in the film (cinematics/nightfall/): the cut fence and the men who smoke

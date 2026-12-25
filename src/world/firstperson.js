@@ -401,6 +401,27 @@ export function createFirstPerson(o) {
     toggleCar(c)
     return true
   }
+  // Where the player is, as JSON, or null over the map; and back there (index.js putBack), the cars set out already (setCars).
+  // A car is whole again and stands still, a wreck stands on the road
+  const keep = () => {
+    if (!on || mode === 'leave') return null
+    const b = mode === 'walk' ? me : car
+    return { mode, x: b.x, y: b.y, z: b.z, yaw: mode === 'walk' ? me.yaw : 0, pitch: mode === 'walk' ? me.pitch : 0, kind: mode === 'walk' ? null : car.kind, cockpit: inside || mode === 'crash' && seat }
+  }
+  function putBack(k) {
+    if (k.mode === 'walk') {
+      if (!enter(k.x, k.z, k.yaw, true)) return false
+      // (under a bridge, or on it)
+      if (Math.hypot(me.x - k.x, me.z - k.z) < .01) { me.y = env.surface.at(k.x, k.z, k.y + 1); me.eyeY = me.y + WALKER.eye }
+      me.pitch = k.pitch
+      return true
+    }
+    if (!drive(k.kind, true)) return false
+    if (mode !== 'drive') return true // (it lies in the water: they stand on the shore)
+    if (k.mode === 'crash') putOnRoad(); else standCar(car, env, k.y + 1)
+    if (inside !== k.cockpit) toggleView()
+    return true
+  }
   // the wreck, or the car that got stuck, whole again on the nearest road
   function putOnRoad(min = 0) {
     const E = envNow(), h = car.wreckH ?? car.h, c = Math.cos(h), s = -Math.sin(h)
@@ -802,7 +823,9 @@ export function createFirstPerson(o) {
   return {
     get cockpit() { return inside },
     get carKind() { return car?.kind ?? null },
-    setCars, cars, drive,
+    setCars, cars, drive, keep, putBack,
+    // the map's view the camera is on its way up to, or null
+    get mapView() { return on && mode === 'leave' ? toMap : null },
     // the car one can get into ('m5', 'supra'), on foot, or null
     get near() { return on && mode === 'walk' ? near : null },
     toggleView,

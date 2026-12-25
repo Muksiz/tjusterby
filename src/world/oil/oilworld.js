@@ -187,6 +187,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
   function standUp() { if (mission?.busy) return mission.quit(); if (!sitting || mission?.seated) return false; sitting = null; if (saved) { Object.assign(me, saved); saved = null } say(true); return true }
   // out through the gate, unless a mission keeps it shut
   function leave() { if (mission && !mission.leaving()) { me.x = Math.max(me.x, GATE_AT.x - 4.5); told(['Porten', 'Låst för natten. Hålet i staketet är kvar'], 5); return } exiting = true; onExit?.() }
+  function sitDown(s) { saved = { x: me.x, y: me.y, z: me.z }; sitting = s; me.yaw = s.yaw + CONTROL_TURN; me.pitch = s.pitch; say(true) }
   function interact() {
     if (exiting || me.move || mission?.seated) return false
     if (mission?.busy) return mission.press()
@@ -203,7 +204,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     if (done?.sit) { saved = { x: me.x, y: me.y, z: me.z }; sitting = { id: s.id, at: done.sit }; me.yaw = done.yaw; me.pitch = done.pitch }
     else if (done) { /* the mission's */ }
     else if (s.id === 'exit') leave()
-    else if (s.sit) { saved = { x: me.x, y: me.y, z: me.z }; sitting = s; me.yaw = s.yaw + CONTROL_TURN; me.pitch = s.pitch; say(true) }
+    else if (s.sit) sitDown(s)
     else if (s.id === 'flare') { surge = 9; onSound?.('flareUp'); told(['Facklorna', 'Så där gör man inte. Men snyggt blev det'], 6) }
     else if (SAYS[s.id]) { joke(s.id, 7); if (s.id === 'coffee') onSound?.('coffee') }
     say(true)
@@ -373,8 +374,24 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     // (for pictures and tests: into the nth van or on to the nth bicycle, where it stands or at a place given)
     ride(kind, n = 0, at = null) { if (sitting) return null; const q = rides.list.filter(o => o.kind === kind)[n]; if (!q) return null; if (rides.on) rides.on = null; if (at) { const home = q.home; q.home = at; rides.park(q); q.home = home } climbIn(q); return q },
     gaze(turn, pitch) { me.yaw += turn; me.pitch += pitch },
-    get rides() { return rides },
+    get rides() { return rides }, site,
     sit(id) { if (nearSpot()?.id === id) interact() },
+    // where the player is and what they have changed there, as JSON; and back to it in a place just built (story/resume.js)
+    // (at the wheel, in a seat or on a ladder; on one's knees one stands up)
+    keep: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, sitting: sitting?.id ?? null, ladder: me.on ? [me.on.x, me.on.y0, me.on.z] : null, rides: rides.keep(), ride: rides.on ? { id: rides.on.id, lights: rides.on.lights } : null }),
+    back(k) {
+      rides.back(k.rides)
+      // (what is under the control building is there only while the mission has it open)
+      if (k.y < UNDER && !mission?.cult?.open) return
+      const q = k.ride && rides.list[k.ride.id]
+      if (q) { climbIn(q); q.lights = k.ride.lights; me.yaw = k.yaw; me.pitch = k.pitch; return }
+      this.look(k.x, k.z, k.yaw, k.pitch, k.y)
+      const l = k.ladder && env.cellAt(k.x, k.z)?.ladders.find(l => l.x === k.ladder[0] && l.y0 === k.ladder[1] && l.z === k.ladder[2])
+      if (l) { me.on = l; me.y = Math.min(l.y1, Math.max(l.y0, k.y)) }
+      const s = k.sitting && site.spots.filter(s => s.sit && s.id === k.sitting).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0]
+      if (s) { sitDown(s); me.yaw = k.yaw; me.pitch = k.pitch }
+      say(true)
+    },
     state: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, sitting: sitting?.id ?? null, climbing: !!me.on, room: whereAt(me.x, me.z, me.y), houses: vista.houses ?? 0, trees: vista.trees ?? 0, trucks: trucks.list.filter(t => !t.out).length, ride: rides.on?.kind ?? null }),
     dispose,
   }

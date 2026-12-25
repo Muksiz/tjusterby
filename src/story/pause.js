@@ -98,6 +98,7 @@ export function createPause(dialog, { showMap, journal, resume, escaping, settin
   }
   dialog.onchange = e => { if (e.target.type === 'radio') update(e.target.name, e.target.value) }
   volume.oninput = () => update('master', volume.valueAsNumber)
+  // (the page is loaded again, and the player is back where they are: resume.js)
   $('#reloadStory').onclick = reload
   $('#above').onclick = () => { resume(); above() }
   $('#resetStory').onclick = () => confirm(true)

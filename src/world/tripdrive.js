@@ -65,6 +65,8 @@ export function createTripDrive(d) {
     // how far along the road the player is, or null when not on it
     get s() { const b = d.body(); return b && between(b.x, b.z) ? q.s : null },
     between,
+    // the road made ready now, for whoever is put back out on it (index.js putBack); whether it is there
+    async open() { if (!trip) { fetchTrip(); await loading } return !!trip },
     // the player went to the other board by train: the road hangs there from now on
     moved() { trip?.hang(d.scene(d.where()), d.where()) },
     // before first person's frame: what there is to load, and which board to be on

@@ -645,7 +645,7 @@ $('#fstop').addEventListener('click', () => { world?.stopFollow(); followChip(nu
 // Esc to release pointer lock: that release is the Esc. Ignore any duplicate key event (world/mouselock.js).
 // (freed: known only by the mouse let go, which leaving the window does too: story/main.js tells them apart)
 // (journal: opened at its journal, which is what J does)
-const outsideEscape = (freed = false, journal = false) => outside?.tellParent({ pause: true, freed, journal, you: outing?.you() })
+const outsideEscape = (freed = false, journal = false) => outside?.tellParent({ pause: true, freed, journal, you: outing?.you(), kept: outing?.keep() })
 addEventListener('keydown', e => {
   if (OUT && e.code === 'KeyJ' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !keyTyping(e, document.activeElement) && !paperOpen && !roadEd && !$('dialog[open]')) { e.preventDefault(); outsideEscape(false, true); return }
   if (e.key !== 'Escape' || world?.mouseEscaping || (OUT && e.repeat)) return
@@ -809,7 +809,7 @@ async function boot() {
   }
   if (import.meta.env.DEV) { window.__world = world; window.__sound = bedLevels }
   drawWorld()
-  if (OUT) outing = outside.goOutside(world, new URLSearchParams(location.search))
+  if (OUT) { outing = outside.goOutside(world, new URLSearchParams(location.search)); await outing.ready }
   renderLoad(loadState.finish())
   booted = true
   // wait two animation frames so initial LOD chunks, forest and shaders have rendered before lifting the veil

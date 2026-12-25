@@ -262,6 +262,15 @@ export async function buildDatacenterWorld({ el, keys, lock = null, zoom = NO_ZO
     // (nothing here follows the shadow map's steps: its shadow is drawn once a room. Only the resolution can give)
     setQuality() {}, setBudget() {},
     look(x, z, yaw = me.yaw, pitch = me.pitch, y = me.y) { const room = roomAt(x, z, y) ?? me.room; Object.assign(me, { x, z, y, yaw, pitch, room, legs: createLegs(), loose: false }); const f = G.floor(room, x, z, y, 1.6); if (f > -Infinity) me.y = f; st.found = true; look.room = ''; arrive() },
+    // where the player is and what they have changed there, as JSON; and back to it in a place just built (story/resume.js)
+    // (the room is said: some lie where others do, and a lift's car is none of those look() finds)
+    keep: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, room: me.room, turned, loops: st.loops, found: st.found }),
+    back(k) {
+      if (!plan.rooms[k.room]) return
+      Object.assign(me, { x: k.x, y: k.y, z: k.z, yaw: k.yaw, pitch: k.pitch, room: k.room, legs: createLegs(), loose: false })
+      const f = G.floor(k.room, k.x, k.z, k.y, 1.6); if (f > -Infinity) me.y = f
+      turned = k.turned; st.loops = k.loops; st.found = k.found; look.room = ''; arrive()
+    },
     state: () => ({ x: me.x, y: feet(me), z: me.z, yaw: me.yaw, pitch: me.pitch, sitting: null, room: plan.rooms[me.room].name, id: me.room }),
   }
 }

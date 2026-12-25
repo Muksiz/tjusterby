@@ -2259,6 +2259,20 @@ export async function createWorld(container, hooks, opts = {}) {
     driveCar: (kind, instant = false) => !travelling && !cine && !roadEd && fp.drive(kind, instant),
     // (yaw: the way to face; at once, without the dive from the map)
     enterWalk: (x, z, yaw = null, instant = false) => !travelling && !cine && !roadEd && fp.enter(x, z, yaw, instant),
+    // where the player is, on foot, at the wheel or over the map, as JSON; and back there in a world just built, which is
+    // what a setting that loads the page again needs (story/resume.js). Whether it could be done
+    keep: () => ({ board: where, fp: fp.keep(), view: { target: (fp.mapView?.target ?? controls.target).toArray(), eye: (fp.mapView?.pos ?? camera.position).toArray() } }),
+    async putBack({ board, fp: body, view: v }) {
+      await travel(board === 'lovisa' ? 'lovisa' : 'main', true)
+      if (where !== board) return false
+      if (body) {
+        // (out on the road between the boards: it has to be there first)
+        if ((body.x < S.x0 || body.x > S.x1 || body.z < S.z0 || body.z > S.z1) && !await tripDrive.open()) return false
+        return fp.putBack(body)
+      }
+      controls.target.fromArray(v.target); camera.position.fromArray(v.eye); controls.update()
+      return true
+    },
     toggleCar: () => fp.toggleCar(),
     toggleView: () => fp.toggleView(),
     leaveWalk: () => fp.leave(),
