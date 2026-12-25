@@ -25,10 +25,11 @@ import { createWindscreen } from '../assets/vehicles/windscreen.js'
 import { brakeReflection, headlights } from '../assets/vehicles/lights.js'
 import { CAR_SIZE } from './vehicles.js'
 import {
-  WALKER, CRASH, solidGrid, createSurface, createWalker, walkStep, freeSpot, createCar, standCar, driveStep, walkerYaw,
+  WALKER, CRASH, solidGrid, carSpec, createSurface, createWalker, walkStep, freeSpot, createCar, standCar, driveStep, walkerYaw,
   exitSpot, createChase, chaseStep, createCrashCam, crashCamStep, mapViewFrom, KMH,
 } from './walk.js'
 import { withTrunks } from './trunks.js'
+import { islandSolids, offIsland } from './roundabouts.js'
 import { easeInOut } from './geo.js'
 import { NO_ZOOM, upright } from './zoom.js'
 
@@ -123,9 +124,10 @@ export function createFirstPerson(o) {
   function envNow() {
     const roads = o.roads()
     if (!env || envRoads !== roads || env.roadsN !== roads.length) {
+      const islands = o.islands?.() ?? []
       env = {
-        walls: null, solids: null,
-        surface: createSurface({ ground: o.ground, roads, segments: o.segments(), shapes: o.shapes?.(), drawn: o.drawn }),
+        walls: null, solids: null, carSolids: null, islands,
+        surface: createSurface({ ground: o.ground, roads, segments: o.segments(), shapes: o.shapes?.(), drawn: o.drawn, islands }),
         water: o.water,
         level: o.level ?? NO_WATER,
         bounds: o.bounds,
@@ -139,8 +141,10 @@ export function createFirstPerson(o) {
       env.surface = base.surface; env.water = base.water; env.level = base.level; env.bounds = base.bounds
       env.onVehicleHit = o.onVehicleHit ?? null
     }
-    env.walls = solidGrid(o.solids())
+    env.walls = solidGrid([...o.solids(), ...islandSolids(env.islands)])
     env.solids = withTrunks(env.walls, o.trunks?.())
+    // (the car is kept off the roundabouts' islands whole)
+    env.carSolids = withTrunks(env.solids, solidGrid(env.islands))
     // (the E18's corridor joined to the board: tripdrive.js)
     return env = o.join?.(env) ?? env
   }
@@ -300,7 +304,7 @@ export function createFirstPerson(o) {
       const c = own[k], here = !!c && c.board === board()
       if (here && !c.sunk && !(c === car && (mode === 'drive' || mode === 'crash'))) {
         const on = E ?? env
-        if (on) standCar(c, on); else c.y = o.ground(c.x, c.z)
+        if (on) { offIsland(c, on.islands, carSpec(c)); standCar(c, on) } else c.y = o.ground(c.x, c.z)
       }
       if (!here && !models[k]) continue
       const m = model(k)
@@ -401,12 +405,33 @@ export function createFirstPerson(o) {
     toggleCar(c)
     return true
   }
+  // Where the player is, as JSON, or null over the map; and back there (index.js putBack), the cars set out already (setCars).
+  // A car is whole again and stands still, a wreck stands on the road
+  const keep = () => {
+    if (!on || mode === 'leave') return null
+    const b = mode === 'walk' ? me : car
+    return { mode, x: b.x, y: b.y, z: b.z, yaw: mode === 'walk' ? me.yaw : 0, pitch: mode === 'walk' ? me.pitch : 0, kind: mode === 'walk' ? null : car.kind, cockpit: inside || mode === 'crash' && seat }
+  }
+  function putBack(k) {
+    if (k.mode === 'walk') {
+      if (!enter(k.x, k.z, k.yaw, true)) return false
+      // (under a bridge, or on it)
+      if (Math.hypot(me.x - k.x, me.z - k.z) < .01) { me.y = env.surface.at(k.x, k.z, k.y + 1); me.eyeY = me.y + WALKER.eye }
+      me.pitch = k.pitch
+      return true
+    }
+    if (!drive(k.kind, true)) return false
+    if (mode !== 'drive') return true // (it lies in the water: they stand on the shore)
+    if (k.mode === 'crash') putOnRoad(); else standCar(car, env, k.y + 1)
+    if (inside !== k.cockpit) toggleView()
+    return true
+  }
   // the wreck, or the car that got stuck, whole again on the nearest road
   function putOnRoad(min = 0) {
     const E = envNow(), h = car.wreckH ?? car.h, c = Math.cos(h), s = -Math.sin(h)
-    const free = (x, z) => [-1.5, 0, 1.5].every(k => freeSpot(E, x + c * k, z + s * k, 1.1, 0))
+    const E2 = { ...E, solids: E.carSolids }, free = (x, z) => [-1.5, 0, 1.5].every(k => freeSpot(E2, x + c * k, z + s * k, 1.1, 0))
     // (with no road to be had: where it is, or beside it)
-    const at = roadSpot(o.roads(), car.x, car.z, h, free, min) ?? { ...(freeSpot(E, car.x, car.z, 2.4, 30) ?? { x: car.x, z: car.z }), h }
+    const at = roadSpot(o.roads(), car.x, car.z, h, free, min) ?? { ...(freeSpot(E2, car.x, car.z, 2.4, 30) ?? { x: car.x, z: car.z }), h }
     const next = createCar(at.x, at.z, at.y ?? E.surface.at(at.x, at.z), at.h, car.kind)
     next.board = car.board
     own[car.kind] = next
@@ -802,7 +827,9 @@ export function createFirstPerson(o) {
   return {
     get cockpit() { return inside },
     get carKind() { return car?.kind ?? null },
-    setCars, cars, drive,
+    setCars, cars, drive, keep, putBack,
+    // the map's view the camera is on its way up to, or null
+    get mapView() { return on && mode === 'leave' ? toMap : null },
     // the car one can get into ('m5', 'supra'), on foot, or null
     get near() { return on && mode === 'walk' ? near : null },
     toggleView,

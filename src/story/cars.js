@@ -1,7 +1,7 @@
 // Where the player's car is (docs/story-mode.md): at home, or where it was left on the map. No DOM, no three.js
 // (tests/cars.test.js). There is one for now, the Supra; the map can hold more (world/firstperson.js), so all is by kind.
 // The story has them as S.cars: null is at home, else { x, z, h, board, sunk } (sunk: true on the bottom of a lake or the sea, world/sink.js; h: the car's heading, walk.js; board: 'main'
-// or 'lovisa'). A story begun again, as every time the page is loaded, has it at home.
+// or 'lovisa'). A story begun again, as every time the game is started, has it at home (a reload by a setting: resume.js).
 import { PLAYER_HOME, homeLocalToWorld, playerHomeExitPose } from '../world/playerhome.js'
 import { carHeading } from '../world/walk.js'
 import { CARS } from '../world/home/homelayout.js'

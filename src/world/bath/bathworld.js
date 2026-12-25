@@ -19,11 +19,12 @@ import { homeClimate } from '../home/homeclimate.js'
 import { HALL_TURN } from '../bathentry.js'
 import { LOOKS_OUT } from './bathtown.js'
 import { eyeAdapt, eyeLight, unpackLight } from './bathlight.js'
-import { BATHER, POOLS, ROOMS, ROOM_IDS, SLIDE_LENGTH, SPAWN, UP, createBather, floorAt, nearestSpot, roomAt, roomsSeen, slideAt, stepBather, waterAt, wayOut } from './bathplan.js'
+import { BATHER, POOLS, ROOMS, ROOM_IDS, SLIDE_LENGTH, SPAWN, SPOTS, UP, createBather, floorAt, nearestSpot, roomAt, roomsSeen, slideAt, stepBather, waterAt, wayOut } from './bathplan.js'
 import { createBathEnv } from './bathsolids.js'
 import { createRipples } from '../ripples.js'
 import { CASTER_LAYER, walkMatrices } from '../scenewalk.js'
 import { NO_ZOOM } from '../zoom.js'
+import { nightExposure } from '../daytime.js'
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 const LOOK = .0024, PITCH_MAX = 1.5, FAR = 2600
@@ -159,6 +160,10 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     say(true)
     return true
   }
+  function sitDown(s) {
+    saved = { x: me.x, y: me.y, z: me.z }; sitting = s; seat.set(me.x, me.y + BATHER.eye, me.z)
+    me.yaw = s.yaw; me.pitch = s.pitch; say(true)
+  }
   function interact() {
     if (exiting || slide) return false
     if (sitting) return standUp()
@@ -170,10 +175,8 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     const s = nearestSpot(me, me.y + me.legs.h)
     if (!s) return false
     if (mission?.takes(s)) { say(true); return true }
-    if (s.kind === 'sit') {
-      saved = { x: me.x, y: me.y, z: me.z }; sitting = s; seat.set(me.x, me.y + BATHER.eye, me.z)
-      me.yaw = s.yaw; me.pitch = s.pitch; say(true)
-    } else if (s.kind === 'loyly') { loyly = 1; onSound?.('loyly') }
+    if (s.kind === 'sit') sitDown(s)
+    else if (s.kind === 'loyly') { loyly = 1; onSound?.('loyly') }
     else if (s.kind === 'shower') { showering = 7; spray.shower(s, UP); onSound?.('shower') }
     else if (s.kind === 'locker') { rooms[s.room].extra.locker?.toggle(); onSound?.('locker') }
     else if (s.kind === 'slide') { slide = { s: 0, v: 1.6 }; onSound?.('slide'); say(true) }
@@ -356,7 +359,7 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     const shine = light ? eyeLight(light, eyes.x, Math.max(eyes.y, .4), eyes.z, .05 + 4.2 * fill + 1.5 * direct, u.lamps.value, here) : .5
     climate.exposure = eyeAdapt(climate.exposure, shine, settled ? dt : Infinity)
     mission?.light(u, shine, here)
-    if (renderer) renderer.toneMappingExposure = exposure0 * climate.exposure
+    if (renderer) renderer.toneMappingExposure = exposure0 * climate.exposure * nightExposure(night)
     // (the pools' own lamps take over as the day goes)
     u.glow.value = clamp(1.05 - (fill * 1.6 + direct * 1.2), 0, 1) * (reduce ? .7 : 1)
     const damp = here === 'djungel' ? .0045 : here === 'dAnga' || here === 'hAnga' ? .05 : 0, sky1 = .05 + 4.2 * fill + 1.5 * direct
@@ -442,6 +445,17 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
       shot.room = null; settled = false; effects.dry()
     },
     sit(id) { const s = nearestSpot(me); if (s?.id === id) interact() },
+    // where the player is and what they have changed there, as JSON; and back to it in a place just built (story/resume.js)
+    keep: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, dive: me.dive, sitting: sitting?.id ?? null, slide: slide && { ...slide }, mission: mission?.keep?.() ?? null }),
+    back(k) {
+      this.look(k.x, k.z, k.yaw, k.pitch, k.y)
+      if (k.dive && me.pool) { me.dive = k.dive; stepBather(me, {}, .05, env) }
+      const s = k.sitting && SPOTS.find(s => s.kind === 'sit' && s.id === k.sitting)
+      if (s) { sitDown(s); me.yaw = k.yaw; me.pitch = k.pitch }
+      slide = k.slide
+      if (k.mission) mission?.back?.(k.mission)
+      say(true)
+    },
     state: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, sitting: sitting?.id ?? null, sliding: !!slide, room: roomAt(me.x, me.z, me.y + .6)?.id ?? null, wade: me.wade, under: me.under, seen: [...seen], pool: me.pool?.id ?? null, mirror: mirrorPool?.id ?? null, lost: !!mission?.lost }),
     dispose,
   }
