@@ -486,4 +486,47 @@ describe('the motorway and its ramps by hand', () => {
       expect(Math.max(...v.pts.map(p => p[2])) > 5).toBe(up)
     }
   })
+  test('a road told to go over every road crosses one on a bridge, with no junction', () => {
+    const N = net(), was = Object.keys(N.nodes).length
+    N.nodes.x = { id: 'x', x: 150, z: 200, y: 2, kind: 'plain' }; N.nodes.y = { id: 'y', x: 300, z: 200, y: 2, kind: 'plain' }
+    N.segs.low = { id: 'low', a: 'x', b: 'y', type: 'vag', street: 'Låg', pts: Array.from({ length: 76 }, (_, i) => [150 + i * 2, 200, 2]) }
+    const c = applyRoadEdit(N, { op: 'build', type: 'vag', at: [220, 130], to: [220, 270], over: 1 }, env)
+    expect(c).toBeTruthy()
+    expect(Object.keys(N.nodes).length).toBe(was + 4)
+    const v = Object.values(N.segs).find(s => s.type === 'vag' && !['r', 'low'].includes(s.id)), mid = v.pts.reduce((b, p) => Math.abs(p[1] - 200) < Math.abs(b[1] - 200) ? p : b)
+    expect(mid[2]).toBeGreaterThan(6)
+  })
+})
+
+describe('the heights and the split of a road', () => {
+  const N0 = () => {
+    const N = tee()
+    for (const n of Object.values(N.nodes)) n.y = 0
+    for (const s of Object.values(N.segs)) { s.type = 'vag'; s.street = s.id === 's3' ? 'Söder' : 'Lång' }
+    N.segs.s1.pts = Array.from({ length: 21 }, (_, i) => [-100 + i * 5, 0, i === 8 ? 3 : i * .1])
+    N.segs.s2.pts = Array.from({ length: 21 }, (_, i) => [i * 5, 0, 2 + i * .1])
+    N.nodes.j.y = 2; N.segs.s3.pts = Array.from({ length: 17 }, (_, i) => [0, i * 5, i ? 0 : 2])
+    return N
+  }
+  test('even lays one slope along the street between two places, over its pieces, the side road with it at the junction', () => {
+    const N = N0()
+    const c = applyRoadEdit(N, { op: 'even', at: [-80, 0], to: [80, 0], late: true })
+    expect(c.changed.sort()).toEqual(['s1', 's2'])
+    const P = [...N.segs.s1.pts, ...N.segs.s2.pts].filter(p => Math.abs(p[0]) <= 80), y0 = .4, y1 = 3.6
+    for (const p of P) expect(p[2]).toBeCloseTo(y0 + (y1 - y0) * (p[0] + 80) / 160, 5)
+    expect(N.nodes.j.y).toBeCloseTo(2, 5)
+    expect(N.segs.s3.pts[0][2]).toBeCloseTo(N.nodes.j.y, 5)
+    // (nothing to go to on that street: reported)
+    expect(applyRoadEdit(N0(), { op: 'even', at: [-80, 0], to: [0, 60] })).toBe(null)
+  })
+  test('a fork starts each of two ramps in its own half of the road, a lane apart, and leaves their far ends', () => {
+    const N = N0()
+    N.segs.s1.type = 'vag'; N.segs.s2.type = N.segs.s3.type = 'ramp'
+    const far = [N.segs.s2.pts.at(-1).slice(), N.segs.s3.pts.at(-1).slice()]
+    expect(applyRoadEdit(N, { op: 'fork', at: [0, 0], late: true })).toBeTruthy()
+    const [a, b] = ['s2', 's3'].map(id => N.segs[id].pts[0])
+    expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeCloseTo(3.3, 1)
+    expect([N.segs.s2.pts.at(-1), N.segs.s3.pts.at(-1)]).toEqual(far)
+    expect(applyRoadEdit(N0(), { op: 'fork', at: [0, 0] })).toBe(null)
+  })
 })

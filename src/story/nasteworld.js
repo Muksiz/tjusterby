@@ -5,7 +5,7 @@
 import * as THREE from 'three/webgpu'
 import { bufGeometry } from '../assets/oil/geometry.js'
 import { PAINT, createSite, paint } from '../world/oil/oilkit.js'
-import { DOORWAY, HOLE_SPAWN, STORE, STORY_RACK, barred, inStore, rackStairs, shipShot } from '../world/oil/oilstory.js'
+import { DOORWAY, HOLE, HOLE_SPAWN, STORE, STORY_RACK, barred, inStore, rackStairs, shipShot } from '../world/oil/oilstory.js'
 import { ground, lift } from '../world/oil/oilground.js'
 import { HALL, KNEEL, PIT, UNDER } from '../world/oil/oilcult.js'
 import { I } from '../world/oil/oilfurniture.js'
@@ -41,11 +41,11 @@ const cage = s => {
 // the floor over the staircase, as the control building has it round it (oilcontrol.js, oilcontrolrooms.js)
 const lid = s => { const [x0, z0, x1, z1] = PIT, x = (x0 + x1) / 2, z = (z0 + z1) / 2; s.box(x, 0, z, x1 - x0, .151, z1 - z0, PAINT.conc); s.box(x, .151, z, x1 - x0, .012, z1 - z0, I.raised) }
 
-// M: createNaste()'s; hooks: line([who, text]) said, goal() to be told again, photo(id or null) one taken, out(what) out: by
+// M: createNaste()'s; hooks: line([who, text]) said, kneel() the player kneels, photo(id or null) one taken, out(what) out: by
 // the hole ('hal'), or as the lights have gone ('mork'); wake() at home in the morning; black(0..1): how dark it is before
 // the eyes; save()
 export function createNasteWorld(M, hooks) {
-  let ctx = null, leaves = [], gate = null, stairs = null, swung = 0, told = false, freed = 0, floor = null, under = null, after = 0, blackWas = 0
+  let ctx = null, leaves = [], gate = null, stairs = null, swung = 0, against = 9, freed = 0, floor = null, under = null, after = 0, blackWas = 0
   let roared = 1
   const pending = []
   // what happens under the control building
@@ -55,7 +55,7 @@ export function createNasteWorld(M, hooks) {
     ute() { hooks.out('mork') }, hem() { hooks.wake() },
     borta() { ctx.sound('grind') },
   }
-  const cult = createCult(M.kept, what => { happens[what]?.(); if (LINES[what]) hooks.line(LINES[what], what === 'kna' ? 3 : 6); hooks.goal(); hooks.save() })
+  const cult = createCult(M.kept, what => { happens[what]?.(); if (LINES[what]) hooks.line(LINES[what], what === 'kna' ? 3 : 6); if (what === 'kna') hooks.kneel(); hooks.save() })
   // what else there is to do here
   const side = createSideWorld(M.kept.side, { ...hooks, line: (l, secs) => hooks.line(l, secs), topped: () => M.step === 'torn' || !!M.kept.photos.skepp }), look = { cam: null }
   const eye = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }, feet = { x: 0, y: 0, z: 0, yaw: 0 }
@@ -85,7 +85,6 @@ export function createNasteWorld(M, hooks) {
     // a spot that isn't to be used now: the way out through the gate, and the jokes on the jetty, which is shut
     off: s => s.id === 'exit' || s.id === 'ship' || s.id === 'quayhut' || s.id === 'kna' && !cult.may || side.off(s),
     use(s) {
-      if (s.id === 'hal') { hooks.out('hal'); return true }
       if (s.id === 'kna' && cult.kneel()) return { sit: [KNEEL.x, KNEEL.y + 1.02, KNEEL.z], yaw: Math.PI, pitch: .16 }
       return side.use(s)
     },
@@ -99,6 +98,8 @@ export function createNasteWorld(M, hooks) {
       // (nor does anybody come down on the flight behind it, jumping from the walkway over there)
       const up = M.barred && stairs ? y - lift(stairs.x, stairs.z) : 9
       if (up < 5.5) hit = barred(out, stairs, -.35, up < 2.4 ? 1.7 : 8, up < 2.4 ? .72 : 2.2, r) || hit
+      // (nor out through the hole before the picture is taken)
+      if (!M.free && Math.abs(out.x - HOLE.x) < HOLE.w && out.z > HOLE.z - .1 - r && out.z < HOLE.z + 2) { out.z = HOLE.z - .1 - r; hit = true; if (against > 1) hooks.line(LINES.uppgift, 3); against = 0 }
       hit = cult.push(out, y, r) || hit
       hit = side.push(out, y, r) || hit
       return hit && out
@@ -110,8 +111,6 @@ export function createNasteWorld(M, hooks) {
     get seated() { return cult.kneeling },
     get under() { return eye.y < UNDER - 1.5 },
     get chant() { return !cult.open || cult.dark || eye.y > .5 ? 0 : eye.y > UNDER ? .12 : Math.max(.2, Math.min(1, 1.25 - Math.hypot(eye.x - HALL.x, eye.z - HALL.z) / 34)) },
-    // may the camera go back to the car from here?
-    get shutIn() { return M.step === 'lager' || !!M.kept.photos.skepp || eye.y < UNDER },
     cult,
     // a picture with the player's own camera, of what they are looking at
     shoot() {
@@ -119,13 +118,21 @@ export function createNasteWorld(M, hooks) {
       if (cult.dark || cult.open && eye.y < HALL.eaves + 2) { if (cult.flash(feet)) { hooks.photo(null, true); return 'mote' } if (cult.dark) return null }
       const shows = side.shoot(look.cam) ? 'none' : inStore(eye.x, eye.z, eye.y) ? 'fat' : shipShot(eye), said = shows === 'good' ? 'skepp' : shows === 'none' ? null : shows, keep = M.shoot(said)
       hooks.photo(keep ? said : null)
+      // (the only sign that it is one to keep; where to go for a better one is in Dagbok)
+      if (keep) ctx?.sound('chime')
       return said
+    },
+    // in the hole one is out: the ground ends at the fence, for a ride's front wheels too (against: how long since the
+    // player was stopped there)
+    through(dt, me, ride = null) {
+      against += dt
+      if (M.free && me.z > HOLE.z - .2 - (ride ? ride.K.front + .5 : 0) && Math.abs(me.x - HOLE.x) < HOLE.w / 2 && me.y > UNDER) hooks.out('hal')
     },
     update(dt, clock, eyes, camera, me, ride, keys) {
       look.cam = camera; side.update(dt, clock, eyes, camera, me, ride, keys)
       eye.x = eyes.x; eye.y = eyes.y; eye.z = eyes.z; eye.yaw = me.yaw; eye.pitch = me.pitch; feet.x = me.x; feet.y = me.y; feet.z = me.z; feet.yaw = me.yaw
-      if (!told) { told = true; hooks.goal() }
-      if (M.at(me.x, me.z, me.y)) hooks.goal()
+      M.at(me.x, me.z, me.y)
+      this.through(dt, me, ride)
       if (M.step === 'torn' && M.kept.photos.skepp && (after += dt) > 5) cult.see()
       cult.update(dt, feet)
       if (floor.visible === cult.open) openFloor()

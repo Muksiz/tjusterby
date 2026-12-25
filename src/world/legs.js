@@ -10,7 +10,7 @@
 // Holding jump launches again after landing. Returns how far the eyes are from where they stand (above 0 up).
 // The numbers are in metres; the map's unit is longer, and has its own (walk.js)
 export const LEGS = { jump: 3.1, gravity: 9.8, low: .68, slow: .5 }
-// where things are there to be jumped up on and over (the house, the refinery): a table takes a jump, what is chest high
+// where things are there to be jumped up on and over (the house, the refinery, the cabin): a table takes a jump, what is chest high
 // (a railing, a barrel on its pallet) a crouch in mid-air
 export const HIGH_LEGS = { ...LEGS, jump: 3.8 }
 // Bunnyhopping: a jump taken within `chain` seconds of landing while moving adds `step` to the pace, up to `max` (a slight

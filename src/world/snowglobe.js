@@ -128,7 +128,8 @@ function fireGlow(u) {
   return { group: g, sparks }
 }
 
-// at: [x, z] on the map. update(dt, { pxScale, night }); reduce: the snow hangs still, and no sparks rise
+// at: [x, z] on the map. update(dt, { pxScale, night, dark }); dark: the map isn't open there (unseen.js), and the glass, the
+// snow and the fire, which take no fog and would shine in the black, aren't drawn; reduce: the snow hangs still, and no sparks rise
 export function buildSnowGlobe(scene, [x, z], { quality = 'high', reduce = false } = {}) {
   const u = { t: uniform(0), night: uniform(0), flick: uniform(1), px: uniform(1), fire: uniform(new THREE.Vector3()), xmas: uniform(new THREE.Vector3()) }
   const g = snowGlobe(globeMats(u)), { fire, xmas } = g.userData
@@ -148,7 +149,8 @@ export function buildSnowGlobe(scene, [x, z], { quality = 'high', reduce = false
   return {
     group: g, setQuality,
     get time() { return t },
-    update(dt, { pxScale = 1, night = 0 } = {}) {
+    update(dt, { pxScale = 1, night = 0, dark = false } = {}) {
+      airy.visible = !dark
       if (!reduce) t += dt
       u.t.value = t; u.px.value = pxScale; u.night.value = night
       const e = emberLight(t)

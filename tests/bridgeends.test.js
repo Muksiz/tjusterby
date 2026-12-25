@@ -2,9 +2,8 @@
 // the parapets round a raised junction's corners (K36), and small roads up to a junction's own edge (onasphalt.js, K119).
 import '../scripts/lib/canvas-stub.js'
 import { test, expect, describe, beforeAll, afterAll } from 'bun:test'
-import * as THREE from 'three/webgpu'
 import { mainMap, restoreMap } from '../scripts/lib/mainmap.js'
-import { abutmentPast, bar, bridges, cornerParapet, samplesOf } from '../src/world/roadmesh.js'
+import { abutmentPast, bar, cornerParapet, lastShut, mouthDashes, samplesOf, toMouth } from '../src/world/roadmesh.js'
 import { stopLevel } from '../src/world/fleet.js'
 import { busStopOn, ROAD_UP } from '../src/world/land.js'
 import { asphaltOn } from '../src/world/onasphalt.js'
@@ -70,22 +69,58 @@ describe('on the main map', () => {
   let M, L
   beforeAll(() => { M = mainMap(); L = M.L })
   afterAll(() => restoreMap())
-  test('K108: under the ramp\'s deck past Helsingforsvägen there is a wall down to the ground, clear of the road', () => {
-    const s = Object.values(M.N.segs).find(s => s.type === 'ramp' && s.pts.some(p => Math.hypot(p[0] - 1123.6, p[1] - 653) < 4))
-    const g = new THREE.Group(), line = s.pts.map(p => Object.assign([p[0], p[1]], { y: p[2] })), own = L.roads.find(r => r.kind === 'ramp' && r.line.some(p => Math.hypot(p[0] - 1123.6, p[1] - 653) < 4)).id
-    bridges(L, samplesOf(line), 2.9, g, own)
-    g.updateMatrixWorld(true)
-    const mid = s.pts.filter(p => p[1] > 656.5 && p[1] < 661)
-    expect(mid.length).toBeGreaterThan(1)
-    const deep = g.children.filter(m => m.isMesh && !m.isInstancedMesh).flatMap(m => P(m.geometry)).filter(([x, y, z]) => y < L.height(x, z) - .5)
-    for (const p of mid) expect(Math.min(...deep.map(([x, , z]) => Math.hypot(x - p[0], z - p[1])))).toBeLessThan(3.6)
-    const street = Object.values(M.N.segs).filter(s => s.street === 'Helsingforsvägen').flatMap(s => s.pts)
-    for (const [x, , z] of deep.filter(p => p[2] > 651)) expect(Math.min(...street.map(q => Math.hypot(q[0] - x, q[1] - z)))).toBeGreaterThan(3.4)
-  })
   test('K119: no asphalt between the junction\'s straight edge and the round end of its road', () => {
     const on = asphaltOn(L, [])
     expect(on(554.6, 316.2)).toBe(false)
     expect(on(556.2, 316.2)).toBe(true)
     expect(on(557.5, 317)).toBe(true)
+  })
+})
+
+describe('a bridge wall beside a junction', () => {
+  const S = Array.from({ length: 8 }, (_, i) => ({ x: i * 1.5, y: 8, z: 0, s: i * 1.5, rx: 0, rz: 1 }))
+  test('goes on to where the mouth opens, between two samples too', () => {
+    const p = lastShut(S[2], S[3], q => q.s > 4)
+    expect(p.s).toBeLessThanOrEqual(4)
+    expect(p.s).toBeGreaterThan(3.9)
+    expect(p.x).toBeCloseTo(p.s)
+  })
+  test('runs past the bridge to a mouth close by, both ways, but not to one far off nor where the road is down', () => {
+    const over = S.map(() => 1), last = a => a[a.length - 1].s
+    const on = toMouth(S, over, 2, 1, q => q.s > 5), back = toMouth(S, over, 5, -1, q => q.s < 5)
+    expect(on.map(q => q.s).slice(0, -1)).toEqual([4.5])
+    expect(last(on)).toBeGreaterThan(4.9)
+    expect(back.map(q => q.s).slice(0, -1)).toEqual([6])
+    expect(last(back)).toBeLessThan(5.1)
+    expect(toMouth(S, over, 0, 1, q => q.s > 9)).toEqual([])
+    expect(toMouth(S, over.map((_, i) => i > 2 ? .2 : 1), 2, 1, q => q.s > 5)).toEqual([])
+    expect(toMouth(S, over, 7, 1, () => false)).toEqual([])
+  })
+  test('the nose between a road and a ramp, a unit long, has one only where asked for', () => {
+    const nose = [[0, 0, 8], [.5, .1, 8], [1, 0, 8]]
+    expect(cornerParapet(nose, 1, () => 3)).toEqual([])
+    expect(cornerParapet(nose, 1, () => 3, 1.1, .4)).toHaveLength(1)
+  })
+})
+
+describe('the broken line across a mouth', () => {
+  test('is one even line over the junction and the joint past it', () => {
+    // a mouth from 13 before the node to 6 past it: over a segment of 9 that ends at the node, the one before and the one after
+    const at = [
+      ...mouthDashes(16, 20, 20, 29).map(d => d.map(s => s - 29)),
+      ...mouthDashes(0, 9, 9, 9).map(d => d.map(s => s - 9)),
+      ...mouthDashes(0, 6, 30, 0)].sort((a, b) => a[0] - b[0])
+    const line = []
+    for (const [a, b] of at) { const l = line[line.length - 1]; if (l && a - l[1] < .01) l[1] = b; else line.push([a, b]) }
+    expect(line.length).toBeGreaterThan(7)
+    for (const [k, [a, b]] of line.entries()) {
+      expect(b - a).toBeGreaterThan(.6)
+      expect(b - a).toBeLessThan(1.01)
+      if (k) expect(Math.abs(a - line[k - 1][1] - 1)).toBeLessThan(.41)
+    }
+  })
+  test('nothing where the mouth only touches the segment', () => {
+    expect(mouthDashes(0, .2, 30, -9)).toEqual([])
+    expect(mouthDashes(29.8, 30, 30, 39)).toEqual([])
   })
 })

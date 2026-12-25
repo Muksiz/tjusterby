@@ -2,13 +2,12 @@
 // open yet is black, but for the missions' dots (regions.js). Drag, wheel, pinch, the arrows and + and - move it (mapcam.js).
 import { homeLocalToWorld } from '../world/playerhome.js'
 import { createMapCam } from './mapcam.js'
+import { LANE, ROADS, WATER, cornersOf, kindOf, leastOf, roofColor } from './mapink.js'
 import { RECT, darkness, explored } from './regions.js'
 import { loadLand } from './view.js'
 
 const HOME = homeLocalToWorld(0, 0), W = RECT.x1 - RECT.x0, H = RECT.z1 - RECT.z0
 const LABEL = { big: [17, 700, 0], sub: null, v: [13, 600, .42], part: [12, 500, .9], isl: [12, 500, .7] }
-const ROADS = [['grus', '#7b6a4a', '#dccaa0', .9], ['road', '#5d6358', '#f6f1e2', .22], ['ramp', '#8a5b1f', '#f3c069', .4], ['e18', '#7a4a16', '#f0a93c', 0]]
-const kindOf = r => r.kind === 'e18' || r.kind === 'ramp' ? r.kind : r.w < 6 ? 'grus' : 'road'
 
 // box: the element it fills; hooks: pins() → [{ id, at: [x, z], title, state }], onPin(id), open() → the explored regions' ids;
 // you() → where the player is [x, z], or null; onYou(): that marker was pressed
@@ -30,8 +29,8 @@ export function createMapView(box, { pins, onPin, open, you = () => null, onYou,
       for (const r of land.roads) { const list = paths[kindOf(r)]; let p = list.find(q => q.w === r.w); if (!p) list.push(p = { w: r.w, path: new Path2D() }); r.line.forEach(([x, z], i) => i ? p.path.lineTo(x, z) : p.path.moveTo(x, z)) }
       paths.lanes = new Path2D(); for (const l of land.lanes) l.line.forEach(([x, z], i) => i ? paths.lanes.lineTo(x, z) : paths.lanes.moveTo(x, z))
       const roofs = new Map()
-      for (const [x, z, w, d, , , a, , roof] of [...land.houses, ...land.garages]) { let p = roofs.get(roof); if (!p) roofs.set(roof, p = new Path2D()); const c = Math.cos(a), s = Math.sin(a), q = (u, v) => [x + u * c + v * s, z - u * s + v * c]; p.moveTo(...q(-w / 2, -d / 2)); p.lineTo(...q(w / 2, -d / 2)); p.lineTo(...q(w / 2, d / 2)); p.lineTo(...q(-w / 2, d / 2)); p.closePath() }
-      paths.roofs = [...roofs].map(([c, path]) => ({ color: '#' + c.toString(16).padStart(6, '0'), path }))
+      for (const [x, z, w, d, , , a, , roof] of [...land.houses, ...land.garages]) { let p = roofs.get(roof); if (!p) roofs.set(roof, p = new Path2D()); cornersOf(x, z, w, d, a).forEach((q, i) => i ? p.lineTo(...q) : p.moveTo(...q)); p.closePath() }
+      paths.roofs = [...roofs].map(([c, path]) => ({ color: roofColor(c), path }))
       shade()
       say.hidden = true
       dirty = true; wake()
@@ -53,15 +52,15 @@ export function createMapView(box, { pins, onPin, open, you = () => null, onYou,
 
   function draw() {
     const { x, z, s } = cam.at, px = s * dpr
-    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = img ? '#1b5265' : '#000'; ctx.fillRect(0, 0, cv.width, cv.height)
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = img ? WATER : '#000'; ctx.fillRect(0, 0, cv.width, cv.height)
     if (!img) return
     const ox = cv.width / 2 - (x - RECT.x0) * px, oz = cv.height / 2 - (z - RECT.z0) * px
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'medium'
     const kx = img.width / W, kz = img.height / H, u0 = Math.max(0, x - RECT.x0 - size.w / 2 / s), v0 = Math.max(0, z - RECT.z0 - size.h / 2 / s), uw = Math.min(W - u0, size.w / s), vh = Math.min(H - v0, size.h / s)
     ctx.drawImage(img, u0 * kx, v0 * kz, uw * kx, vh * kz, ox + u0 * px, oz + v0 * px, uw * px, vh * px)
     ctx.setTransform(px, 0, 0, px, cv.width / 2 - x * px, cv.height / 2 - z * px); ctx.lineJoin = ctx.lineCap = 'round'
-    if (s > 1.1) { ctx.globalAlpha = Math.min(1, (s - 1.1) * 2); ctx.strokeStyle = '#cdb98d'; ctx.lineWidth = Math.max(1.3, 1.1 / s); ctx.stroke(paths.lanes); ctx.globalAlpha = 1 }
-    for (const edge of [1, 0]) for (const [k, dark, light, from] of ROADS) if (s >= from) for (const p of paths[k]) { const w = Math.max(p.w, (k === 'e18' ? 4 : k === 'road' ? 1.9 : 1.4) / s); ctx.strokeStyle = edge ? dark : light; ctx.lineWidth = edge ? w + 1.6 / s : w; ctx.stroke(p.path) }
+    if (s > 1.1) { ctx.globalAlpha = Math.min(1, (s - 1.1) * 2); ctx.strokeStyle = LANE; ctx.lineWidth = Math.max(1.3, 1.1 / s); ctx.stroke(paths.lanes); ctx.globalAlpha = 1 }
+    for (const edge of [1, 0]) for (const [k, dark, light, from] of ROADS) if (s >= from) for (const p of paths[k]) { const w = Math.max(p.w, leastOf(k) / s); ctx.strokeStyle = edge ? dark : light; ctx.lineWidth = edge ? w + 1.6 / s : w; ctx.stroke(p.path) }
     if (s > .8) { ctx.globalAlpha = Math.min(1, (s - .8) * 2.5); for (const r of paths.roofs) { ctx.fillStyle = r.color; ctx.fill(r.path) } ctx.globalAlpha = 1 }
     if (dim) { ctx.imageSmoothingQuality = 'high'; ctx.drawImage(dim, RECT.x0, RECT.z0, W, H) }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'

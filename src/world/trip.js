@@ -18,6 +18,7 @@ import { MAT } from './kit.js'
 import { standardMat } from './material.js'
 import { snowifyScene } from './winter.js'
 import { surfaceSteps, solidGrid } from './walk.js'
+import { createTrunks, withTrunks } from './trunks.js'
 import { BOARD, setBoard } from './geo.js'
 import { freeSteps } from './unload.js'
 import { finish } from './slices.js'
@@ -221,10 +222,10 @@ export function* createTripSteps({ mainEdge, low = false, worker = null, rnd = M
   yield
   const eyeHere = new THREE.Vector3(), lookHere = new THREE.Vector3(), at = {}, here = {}
   const surface = yield* surfaceSteps({ ground, roads: land.roads, segments: plan.N.segs, shapes: land.net.shapes })
-  const solids = solidGrid(plan.solids)
+  const walls = solidGrid(plan.solids), solids = withTrunks(walls, createTrunks([forest]))
 
   return {
-    group, plan, forest, traffic, surface, solids, off, km: KM, work,
+    group, plan, forest, traffic, surface, walls, solids, off, km: KM, work,
     // hang it on a board's scene ('main' or 'lovisa')
     hang(scene, where) {
       off[0] = where === 'lovisa' ? -OFFSET[0] : 0; off[1] = where === 'lovisa' ? -OFFSET[1] : 0

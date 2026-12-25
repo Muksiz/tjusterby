@@ -13,9 +13,10 @@ export const KINDS = {
     half: 2.66, wide: 1.01, tall: 2.38, front: 1.72, back: -1.5, track: .84, body: [[1.68, .98], [.56, .98], [-.56, .98], [-1.68, .98]], eye: [.44, 1.62, -.43], reach: 1.5,
     top: 23, reverse: 6.5, power: 5.2, brake: 10.5, grip: 8.2, lock: .62, grade: .36, up: .28, down: .4, rough: .62,
   },
+  // (faster than a runner, also in the grass: oilwalk.js BODY.run; the vans are still the fastest)
   bike: {
     half: .9, wide: .3, tall: 1.8, front: .56, back: -.56, track: 0, body: [[.52, .3], [-.45, .3]], eye: [-.12, 1.62, 0], reach: 1.35,
-    top: 7.2, reverse: 1.1, power: 2.6, brake: 6.5, grip: 5.6, lock: .75, grade: .42, up: .2, down: .42, rough: .74,
+    top: 10.5, reverse: 1.1, power: 3.5, brake: 6.5, grip: 5.6, lock: .75, grade: .42, up: .2, down: .42, rough: .74,
   },
 }
 export const WHEEL = { van: .355, bike: .345 }
@@ -103,8 +104,8 @@ export function createRides({ env, movers = [], racks = [], gate = GATE_AT.x + 3
       return null
     },
     // one frame of the one that is ridden. input: { f, s, run, jump }: Shift (run) is a van's handbrake, as in the
-    // player's own car; on a bicycle it lifts the front wheel (oilwheelie.js), and Space (jump) brakes. Returns { hit: how hard it struck, gate: true at the way out,
-    // land: how hard a lifted front wheel came down, fell: true as the bicycle falls over }
+    // player's own car; on a bicycle it lifts the front wheel (oilwheelie.js), and Space (jump) brakes. Returns { hit: how hard it struck,
+    // gate: true at the way out, land: how hard a lifted front wheel came down, fell: true as the bicycle falls over }
     drive(input, dt) {
       const q = rides.on, K = q.K, van = q.kind === 'van', event = { hit: 0, gate: false, land: 0, fell: false }, down = !van && falling(q)
       dt = Math.min(dt, .1)

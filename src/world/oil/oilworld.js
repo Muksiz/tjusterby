@@ -22,10 +22,12 @@ import { createRides } from './oildrive.js'
 import { buildRides } from '../../assets/oil/rides.js'
 import { BUILDINGS, TANKS, TERMINAL, UNITS } from '../refineryplan.js'
 import { walkMatrices } from '../scenewalk.js'
+import { NO_ZOOM } from '../zoom.js'
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 const LOOK = .0024, PITCH_MAX = 1.5
-export const OIL_FOV = 68
+// (zoomed: the right mouse button held, farther in than elsewhere: it is the camera's own lens for the pictures)
+export const OIL_FOV = 68, OIL_ZOOMED = 20
 const EXIT = '← Gå ut till Sköldvik', EXPOSURE = 1.12
 // what the volume of lamplight covers: the site, the trestle, the jetty and the ship
 const LIT = { x0: -290, x1: 482, y0: -13, y1: 98, z0: -462, z1: 462 }
@@ -75,7 +77,7 @@ const SAYS = {
 // the mission's, or { sit, yaw, pitch } to sit down; leaving(): may one go out through the gate; push: its people's room;
 // spawn: where one starts (null: inside the gate); racks: bicycle racks of its own; breath(i, dt): how high flare i burns; update(dt, clock, eyes, camera, me); control(dt, input, eyes, view): true while it has the player's hands (it sets eyes and me; view: a little turn on top), and then busy { prompt }, press() (E), quit(); under: is one below
 // ground, where nothing of the refinery is seen; chant: how loud they sing there; dispose()
-export async function buildOilWorld({ el, keys, lock = null, renderer = null, quality = 'high', reduce = false, winter = false, progress = () => {}, surroundings = null, mission = null, onExit, onState, onLine, onSound }) {
+export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, renderer = null, quality = 'high', reduce = false, winter = false, progress = () => {}, surroundings = null, mission = null, onExit, onState, onLine, onSound }) {
   const breathe = () => new Promise(r => typeof requestAnimationFrame === 'undefined' ? r() : setTimeout(r))
   // a generator run a slice at a time
   const run = async (it, slice = 40) => { let t = performance.now(), s = it.next(); while (!s.done) { if (performance.now() - t > slice) { await breathe(); t = performance.now() } s = it.next() } return s.value }
@@ -168,12 +170,11 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
   const eyes = new THREE.Vector3(), euler = new THREE.Euler(0, 0, 0, 'YXZ'), player = { x: 0, y: 0, z: 0 }
   const captured = () => !!lock?.locked
   const view = { pitch: 0, yaw: 0, roll: 0 }
-  let zoom = 1 // (the camera drawn in: the view turns as much slower)
   const onDown = e => { if (e.button === 0 && !captured()) drag = { x: e.clientX, y: e.clientY } }, onUp = () => { drag = null }
   const onMove = e => {
     let dx, dy
     if (captured()) { dx = e.movementX || 0; dy = e.movementY || 0 } else if (drag && e.buttons) { dx = e.clientX - drag.x; dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY } else return
-    unlooked = 0; me.yaw -= dx * LOOK * zoom; me.pitch = clamp(me.pitch - dy * LOOK * zoom, -PITCH_MAX, PITCH_MAX)
+    unlooked = 0; me.yaw -= dx * LOOK * zoom.turn; me.pitch = clamp(me.pitch - dy * LOOK * zoom.turn, -PITCH_MAX, PITCH_MAX)
   }
   el.addEventListener('pointerdown', onDown)
   const listens = [['pointerup', onUp], ['pointermove', onMove], ['blur', onUp]]
@@ -289,7 +290,6 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
     camera.position.copy(eyes)
     if (!rides.on) euler.set(me.pitch + (taken ? view.pitch : 0), me.yaw + (taken ? view.yaw : 0), taken ? view.roll : 0)
     camera.quaternion.setFromEuler(euler)
-    zoom = camera.fov / OIL_FOV
     camera.near = .08; camera.far = 9000; camera.updateProjectionMatrix(); camera.updateMatrixWorld()
     u.px.value = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(200, el.clientHeight || 800)
     u.time.value = reduce ? clock * .4 : clock
@@ -337,7 +337,7 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
     let f = 0, h = 0
     for (const a of FLARE_AT) f = Math.max(f, 1 / (1 + (Math.hypot(a.x - eye.x, a.z - eye.z, (a.y - eye.y) * .8) / 55) ** 2))
     for (const s of site.steams) { const d2 = (s.x - eye.x) ** 2 + (s.y - eye.y) ** 2 + (s.z - eye.z) ** 2; if (d2 < 400) h = Math.max(h, 1 / (1 + d2 / 14)) }
-    const here = whereAt(eye.x, eye.z, eye.y - 1.6), room = indoorsAt(eye.x, eye.z, eye.y - 1.6), old = here === 'Gamla delen' || here === 'Urskogen'
+    const here = whereAt(eye.x, eye.z, eye.y - 1.6), room = indoorsAt(eye.x, eye.z, eye.y - 1.6), old = here === 'Gamla delen'
     let near = 0; for (const c of UNIT_AT) near = Math.max(near, 1 / (1 + (Math.max(0, Math.hypot(c[0] - eye.x, c[1] - eye.z) - 22) / 45) ** 2))
     scape.inside = room ? 1 : 0; scape.plant = room ? .22 : .25 + near * .75; scape.flare = (f + eased * .6) * (room ? .3 : 1); scape.hiss = room ? 0 : h
     scape.sea = room ? 0 : clamp((eye.x - 230) / 130, 0, 1); scape.forest = room ? 0 : old ? .7 : wooded(eye.x, eye.z) ? .55 : .12; scape.chant = mission?.chant ?? 0; if (mission) scape.flare *= Math.min(1, u.fire[0].value); if (mission?.under) scape.plant = scape.flare = 0; scape.rain = (weather?.rain ?? 0) * (room ? .25 : 1); scape.thunder = weather?.thunder ?? 0
@@ -366,7 +366,7 @@ export async function buildOilWorld({ el, keys, lock = null, renderer = null, qu
   for (const s of site.spots) if (s.sit) s.at = s.seat ? [s.x + s.sit[0], s.y + s.sit[1], s.z + s.sit[2]] : [s.x + (s.sit[0] - 10.7), s.y + 1.25, s.z + (s.sit[2] + 1.1)]
   say(true)
   return {
-    scene, fov: OIL_FOV, update, hear, interact, getOut, standUp, leave() {},
+    scene, fov: OIL_FOV, zoomed: OIL_ZOOMED, update, hear, interact, getOut, standUp, leave() {},
     setQuality(q) { fineFar = q === 'low' ? 75 : 135; rigSeen = q === 'low' ? 1 : .5 },
     setBudget(b) { fineFar = b.shadowSize < 4096 || low ? 75 : 135 },
     get sitting() { return sitting?.id ?? null },

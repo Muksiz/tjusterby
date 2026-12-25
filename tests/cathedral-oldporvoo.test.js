@@ -1,6 +1,7 @@
 // Headless tests for the enlarged detailed Borgå Cathedral & bell tower (src/assets/buildings/cathedral.js),
 // Old Porvoo historic buildings (src/assets/buildings/oldporvoo.js), and hilltop placement / Old Porvoo layout
 // (src/world/props.js, src/world/places.js).
+import '../scripts/lib/canvas-stub.js'
 import { describe, test, expect } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { cathedral, BELL_TOWER_POS, cathedralGlassMat } from '../src/assets/buildings/cathedral.js'

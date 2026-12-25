@@ -7,6 +7,7 @@ import * as THREE from 'three/webgpu'
 import { standardMat, inViewZ } from './material.js'
 import { BOARD, rng, smooth, clamp, inPoly } from './geo.js'
 import { cyl, instanced } from './kit.js'
+import { CHUNK } from './lod.js'
 import { crownGeos, crownMat, LEAVES, trunkGeo, TRUNK_H, TRUNK_R, BARK, wind } from '../assets/nature/tree.js'
 import { sailboat, HULLS } from '../assets/nature/sailboat.js'
 import { motorboat } from '../assets/nature/motorboat.js'
@@ -120,8 +121,11 @@ export function buildAirForest(L, scene, plot, polys, others = []) {
     logM.visible = p >= 1
   }
   setCut(0)
+  // the trees on the plot by square, for what bumps into them (trunks.js), and whether one still stands (setCut)
+  const squares = Map.groupBy(trees, t => Math.floor(t.x / CHUNK) + ',' + Math.floor(t.z / CHUNK)), NONE = []
+  const trunkSource = { size: CHUNK, version: 0, treesOf: (ci, cj) => squares.get(ci + ',' + cj) ?? NONE, stands: t => cut <= t.order * .85 }
   // hide: the earthworks have begun (the felled trees are long gone, the stumps and log piles too)
-  return { trees, setCut, hide(on) { rest.visible = !on && cut > 0 }, get cut() { return cut } }
+  return { trees, trunkSource, setCut, hide(on) { rest.visible = !on && cut > 0 }, get cut() { return cut } }
 }
 
 // ---------- boats ----------
@@ -214,13 +218,14 @@ export function buildBeaches(L, scene, beaches, water) {
 // ---------- gulls ----------
 // at(x, z): where the board's (x, z) is on the map shown (land.js oldAt)
 // (all of them one flock of instanced meshes, assets/nature/gull.js gullFlock: five draw calls however many there are)
-// update(t, night, still): t the clock (s), night 0..1. The gulls sleep at night: at dusk they glide down one after another,
+// update(t, night, still, dark): t the clock (s), night 0..1. The gulls sleep at night: at dusk they glide down one after another,
 // still circling, to the ground or the water (ground(x, z), the land's height there), where they are gone from sight, and
 // at dawn they rise again. It takes SETTLE s; still (reduced motion) hides and shows them at once and moves nothing
+// dark(x, z): whether the map isn't open there (unseen.js): a gull over it is gone like one asleep, until it circles out again
 // update.proxies: an empty object per gull that flies with it (userData.kind 'mås'), for the camera to follow (not visible while
-// it sleeps, which ends the following);
+// it sleeps or is over the dark, which ends the following);
 // update.near(x, y, camera, rect): the proxy of the gull drawn nearest the screen point (x, y), within NEAR_PX, or null
-// (never one asleep)
+// (never one asleep or over the dark)
 export const GULLS = 14, NEAR_PX = 24, SETTLE = 14
 const _s = new THREE.Vector3(), REST = { arm: 0, hand: 0 }
 export function buildGulls(scene, at = (x, z) => [x, z], ground = () => 0) {
@@ -233,7 +238,8 @@ export function buildGulls(scene, at = (x, z) => [x, z], ground = () => 0) {
   }
   // asleep: how far the flock has settled, 0 all flying .. 1 all asleep; each gull goes down in its own half of that
   let asleep = 0, last = null
-  function update(t, night = 0, still = false) {
+  const gone = i => { proxies[i].visible = false; o.scale.setScalar(0); o.updateMatrix(); flock.set(i, o.matrix, REST) }
+  function update(t, night = 0, still = false, dark = null) {
     const to = night > .5 ? 1 : 0
     if (still) t = 0
     // (the first time, and after a long time away, they are where they should be)
@@ -243,11 +249,12 @@ export function buildGulls(scene, at = (x, z) => [x, z], ground = () => 0) {
     for (const m of Object.values(flock.meshes)) m.visible = asleep < 1
     gulls.forEach((k, i) => {
       const s01 = clamp(asleep * 2 - i / (GULLS - 1), 0, 1), down = s01 * s01 * (3 - 2 * s01)
-      proxies[i].visible = s01 < 1
-      if (s01 === 1) { o.scale.setScalar(0); o.updateMatrix(); flock.set(i, o.matrix, REST); return }
+      if (s01 === 1) return gone(i)
       const a = k.ph + t * k.w, pose = wingPose(t, k.ph)
       // (each wingbeat lifts the body a little; banked into the circle, a little less while it flaps)
       o.position.set(k.cx + Math.cos(a) * k.rad, k.y + Math.sin(t * .5 + k.ph) * 3 - pose.arm * .25 * pose.flap, k.cz + Math.sin(a) * k.rad)
+      if (dark?.(o.position.x, o.position.z)) return gone(i)
+      proxies[i].visible = true
       if (down) o.position.y += (Math.max(0, ground(o.position.x, o.position.z)) + .5 - o.position.y) * down
       const s = Math.sign(k.w)
       o.rotation.set(s * (.3 - .1 * pose.flap), -Math.atan2(Math.cos(a) * s, -Math.sin(a) * s), 0, 'YXZ')

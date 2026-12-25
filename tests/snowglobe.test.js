@@ -155,6 +155,11 @@ describe('the moose sign', () => {
 describe('the model', () => {
   const build = opts => buildSnowGlobe(new THREE.Scene(), [100, 200], opts)
 
+  test('its snow, glass and fire aren\'t drawn where the map isn\'t open yet: they would shine in the black', () => {
+    const globe = build(), glass = globe.group.getObjectByName('glass')
+    globe.update(.1, { dark: true }); expect(glass.visible).toBe(false)
+    globe.update(.1); expect(glass.visible).toBe(true)
+  })
   test('everything but the foot is inside the glass', () => {
     const { group } = build(), v = new THREE.Vector3(), c = new THREE.Vector3(100, GLOBE.CY, 200)
     group.updateMatrixWorld(true)

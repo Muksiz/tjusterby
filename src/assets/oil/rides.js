@@ -29,10 +29,9 @@ function livery() {
   // the big name, with a drop in its Ä
   put('NÄSTE', 0, 0, 1024, 240, NASTE_DEEP_CSS, 900, 'italic'); put('Vi rinner till.', 0, 250, 500, 80, '#ffffff', 600, 'italic'); put('SKÖLDVIK  ·  DRIFT OCH UNDERHÅLL', 0, 340, 700, 44, NASTE_DEEP_CSS, 700)
   g.fillStyle = '#f2efe2'; g.fillRect(520, 250, 240, 56); g.fillStyle = '#1c3f9c'; g.fillRect(520, 250, 26, 56); put('NST-95', 546, 250, 214, 60, '#14181a', 700)
-  g.fillStyle = '#e8e2cc'; g.fillRect(780, 250, 236, 150); put('NÄSTE', 780, 258, 236, 74, NASTE_DEEP_CSS, 900); put('LÄMNA TILLBAKA', 780, 334, 236, 34, '#7a2118', 700); put('(helst)', 780, 368, 236, 28, '#4a4438', 500)
   put('NÄSTE', 0, 400, 300, 90, '#ffffff', 900, 'italic'); put('Hur kör jag?  Ring: växeln', 320, 410, 440, 44, '#ffffff', 600)
   const U = (x, y, w, h) => [x / 1024, 1 - (y + h) / 512, (x + w) / 1024, 1 - y / 512]
-  return { cv, big: U(0, 0, 1024, 240), motto: U(0, 250, 500, 80), dept: U(0, 340, 700, 44), plate: U(520, 250, 240, 56), tag: U(780, 250, 236, 150), small: U(0, 400, 300, 90), ring: U(320, 410, 440, 44) }
+  return { cv, big: U(0, 0, 1024, 240), motto: U(0, 250, 500, 80), dept: U(0, 340, 700, 44), plate: U(520, 250, 240, 56), small: U(0, 400, 300, 90), ring: U(320, 410, 440, 44) }
 }
 function vanStickers(L) {
   const list = [], on = (sg, x0, x1, y0, y1, uv, n = 6) => {
@@ -45,7 +44,7 @@ function vanStickers(L) {
   back(-.655, -.145, .722, .833, L.plate); front(-.255, .255, .372, .483, L.plate); back(.2, .8, .96, 1.14, L.small, -2.672); back(.18, .82, .82, .885, L.ring, -2.676)
   return patches(list)
 }
-const bikeStickers = L => patches([-1, 1].map(e => [e > 0 ? [[-.035, .575, .0045], [.175, .575, .0045], [.175, .705, .0045], [-.035, .705, .0045]] : [[.175, .575, -.0045], [-.035, .575, -.0045], [-.035, .705, -.0045], [.175, .705, -.0045]], L.tag]).concat([[[[-.42, .27, .0845], [-.12, .27, .0845], [-.12, .35, .0845], [-.42, .35, .0845]], L.small]]))
+const bikeStickers = L => patches([[[[-.42, .27, .0845], [-.12, .27, .0845], [-.12, .35, .0845], [-.42, .35, .0845]], L.small]])
 // a screen in the cab: middle, size, how far it leans; seen from the driver's seat
 const screenOf = ([x, y, z, w, h, l]) => { const s = Math.sin(l) * h / 2, c = Math.cos(l) * h / 2; return [[x - s, y - c, z - w / 2], [x - s, y - c, z + w / 2], [x + s, y + c, z + w / 2], [x + s, y + c, z - w / 2]] }
 

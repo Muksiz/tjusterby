@@ -52,8 +52,9 @@ describe('E18 merge', () => {
     // (it slows to the one ahead's speed from far enough back, FOLLOW_B; it used to close up at speed and brake hard at
     // the last, as did each behind it. Then it may pass it in the left lane: e18lanes.test.js)
     const V = B.vehicles, G = B.L.net.graph, r = G.roads['Riksväg 7']
+    // (between Kullo and Tjusterby, so neither slows for an exit)
     for (const gap of [40, 60, 80]) {
-      const ids = V.debugScene([['Riksväg 7', 1200, 1, null, null], ['Riksväg 7', 1200 - gap, 1, null, null]])
+      const ids = V.debugScene([['Riksväg 7', 800, 1, null, null], ['Riksväg 7', 800 - gap, 1, null, null]])
       const [a, b] = ids.map(i => V.cars[i])
       expect(r.kind).toBe('e18')
       a.vf = .9; b.vf = 1.1; a.v = 20; b.v = 25

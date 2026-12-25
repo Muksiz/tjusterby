@@ -59,6 +59,8 @@ It only ever lowers, and only where the ground would show through a road. A piec
 
 `tests/roadfloor.test.js` checks every surface triangle on the main map against the terrain at every spacing, and that without the floor the far terrain poked through in over a thousand places.
 
+The player's car stands on what is drawn, not on the road's line: a gravel road's humps and crown (`roadmesh.js haxBump`) reach .3 over it, a small road lies `LIFT` over the ground, and the ground is flat triangles. The same floor keeps its pieces' triangles by cell, a tile at a time as it is asked about, and `floor.top(x, z, max)` gives the surface's height at a point (`lanemesh.js top` the small roads', `terrain.js drawnAt` the ground's). `walk.js createSurface({ drawn })` puts them together as `wheel(x, z, top)`; `at` is still the smooth line, for walking, the camera and the way ahead. `settle` samples `wheel` under the four wheels and beside the car's middle (the belly stays clear of a crest), the body follows on stiff springs, and each wheel is put on the ground in its arch within `TRAVEL` (`car.ride`, `playercar.js rideWheels`), so small bumps are taken by the wheels. The E18 to Lovisa is flat asphalt and keeps to its line. `tests/wheels.test.js`.
+
 ## Road heights and junction corners (`src/world/junctiongrade.js`, `roadgeom.js CURB`)
 
 The map's roads come with the heights of the ground they were drawn on, so a road met another on a hillside at 15 % and more, and a slip road climbed from the motorway to a bridge's end in a kink of over 30 % beside its flat merge lane; the junction's asphalt (a fan from its middle to each road's end row) tilted and creased between them. `levelJunctions(N)` grades every road but the motorway before the network is read into streets (`roads.js buildRoads`, `scripts/lib/mainmap.js`), between the points it must keep: its two ends (the nodes' heights), a merge lane's rows (`p[3]`) and any point within a road's width of where it crosses over or under another (found on the heights as they came: a bridge, an underpass).
@@ -67,7 +69,9 @@ Between two such points it may slope no more than `FLAT` (1.5 %) across a juncti
 
 Where the two points are further apart in height than those limits allow (the E18's slip roads: 4.5 to 5 up in the 20 to 30 between their merge lane and the bridge road), the climb is spread over the stretch in proportion to the limits, and evenly once it needs three times what they allow, which keeps the steepest slope as low as it can be. Where a limit set in, the bend is eased over 4 units either way (`soften`), and points are put in every 2 units near a junction so the platform's edge bends the road.
 
-Every road's heights are then evened out along it (`even`, over `EVEN` units). It runs once on loading, about 50 ms on the main map. The kerb corners (`roadgeom.js nodeShape` and `throughShape`) reach `CURB` along the roads they join (7 on country roads and ramps, 8 on the motorway, 5 on gravel and streets, 4 on cobbles: the widest of the two; `RAMP_CURB`, 1, where a ramp meets an ordinary road, each corner where the edges meet on its own side and the kerb along the ramp's edge from there, `edgeFrom`), so a truck keeps to the asphalt round them; the road's edge line goes on across a side road's mouth as a broken line (`roadmesh.js drawSeg`, `mouth`).
+Where a ramp leaves an ordinary road, `rampMouths` keeps it no more than `MOUTH` (0.35) under that road's height while the two lie side by side, and spreads what that moved it by evenly over the way on to its lane or the next road it crosses: at the bridges on Nestevägen and Sköldviksvägen the road climbs there while the ramp's own grade already dropped, a step of 2.5 in the asphalt between them. Those two bridges were lowered by up to about 1.1 too, still 5.4 over the motorway for the tallest trucks (`lift` edits in `mapedits.json`), and their six ramps' lanes start 15 further along the motorway (`ramp` edits there), so the ramps have the length to come down at no more than 17 %.
+
+Every road's heights are then evened out along it (`even`, over `EVEN` units). It runs once on loading, about 50 ms on the main map. The kerb corners (`roadgeom.js nodeShape` and `throughShape`) reach `CURB` along the roads they join (7 on country roads and ramps, 8 on the motorway, 5 on gravel and streets, 4 on cobbles: the widest of the two; `RAMP_CURB`, 1, where a ramp meets an ordinary road, each corner where the edges meet on its own side and the kerb along the ramp's edge from there, `edgeFrom`), so a truck keeps to the asphalt round them; the road's edge line goes on across a side road's mouth as a broken line (`roadmesh.js drawSeg`, `mouthDashes`: counted out from the junction's node, so the segments it crosses share one even line).
 
 Where a slip road leaves at a slant and curves away, its edge meets the through road's further out than its first direction says, so `throughShape` moves the corner's start out along the through road until the two edges meet behind it: the kerb no longer hooks back across the slip road's lane (K247, K248). Every kerb corner is a cubic drawn in `CORNER_STEPS` (16) steps, its first control point on the edge it leaves as that edge runs there and its second on the edge it runs into, so it leaves the one and joins the other along them, never at an angle: at the edges' meeting point's distance where they meet behind both ends, at least 0.4 of the span so it turns evenly, no further back than the other end lies, and none where the other end lies ahead along the edge (a wedge's nose), where any would hook back.
 
@@ -110,7 +114,9 @@ The car parks (Snigel's lot and apron, Kungsporten's, Biltema's: `kit.js asphalt
   crowded junction and joined to another road at a junction of its own), `{op:'lay', at, pts}` (a stretch relaid as a
   smooth curve through points, `curveThrough`, with heights of its own where a point has a third number) and
   `{op:'ramp', at, from, pts, to}` (a motorway ramp built again, `roadgraph.js rampMerge`, over another road where its
-  heights say so: K108); house edits `{at, to?, a?, gone?}` on the `hlist` rows; and edits
+  heights say so: K108), `{op:'even', at, to?}` (one even slope along a street between two places, or a ramp's whole way
+  from its lane) and `{op:'fork', at}` (a road that ends in two ramps split into them, each from its own lane: Tjusterby's
+  bridge); a `build` with `over: 1` crosses every road on a bridge; house edits `{at, to?, a?, gone?}` on the `hlist` rows; and edits
   of the small roads, `lanes`: `{at, gone}`, `{at, cut:[p, q]}`, `{at, pts}` or `{at, kind}` (`editLanes`, on `laneList`). A road's two side lines are
   its centreline offset by half its width, so they stay parallel: the road can be grabbed anywhere across its width
   (`halfOf`) and is pulled by its centreline. Edits are found by where things stand (`at`), in order.
@@ -149,6 +155,7 @@ The car parks (Snigel's lot and apron, Kungsporten's, Biltema's: `kit.js asphalt
   house or lane itself is drawn at once; what stands round it (`growLater`, `GROW`) follows a step at a time, the forest
   last, once no edit has been made for a moment. Houses built again reuse their materials and blocks
   (`scenery.js buildHouses` `kept`) and the old meshes are disposed of.
+- **Ramps are one lane wide** (`roadgraph.js TYPES.ramp.w`, 3.7), the ones in `public/map/*/roads.json` too.
 - **Ramps drawn by hand:** a ramp may end on another ramp, which it slides into side by side the way that one's traffic The one drawn first runs through and the one joined to it is the side that merges, its mouth dashed: at Kungsporten the loop goes on to the E18 and the short ramp from Mannerheimleden joins it. Where the two lie side by side the joining one is laid level with the other (`junctiongrade.js rampSeams`).
   goes (`roadgraph.js joinRamp`); it has no merge lane of its own, and `streetNet` and `motorway.js` take it on through the
   other. What is drawn beneath a road with room under it stays on the ground (`env.under`, `HEADROOM`). Höjd lifts the
@@ -168,6 +175,12 @@ The car parks (Snigel's lot and apron, Kungsporten's, Biltema's: `kit.js asphalt
 - **Ground under houses and small roads:** `settle.js settleGround`, laid over the roads' ground: a level plot under
   each house, a bed smoothed along and level across each small road, eased back round them, nothing by a bigger road's
   edge. Kept up as houses, small roads and roads change (`beds` in `index.js`).
+  A site with a height of its own (`level`: the restaurants' lots) is flat right across, and small roads come to its height.
+- **Small roads' bridges:** `lanespans.js` (no three.js) finds where a small road crosses a brook (`spansOf`, up to
+  `LONGEST` over the water) or the motorway at its level (`flyoversOf`: `CLEAR` over it, down at `SLOPE` to the ground or
+  the next road; none where there is no room to come down, `STEEPEST`). `settle.js` leaves the ground under them be
+  (`l.spans`) and `lanebridges.js` draws them: planks over a brook, over the motorway a slim concrete deck with a steel
+  railing and thin columns. `deckY` is the height the road's own strip runs at there; `sync()` after a lane changed.
 - **Wide dirt road into a small one:** `roadends.js thinEnds` marks the dead ends a small road meets (`node.thin`,
   `node.over`); the road narrows to it over its last `THIN` (`roadgraph.js widthAlong`) and fades out over the small road,
   which is drawn a little way in under it (`runUnder`). Small roads widen at their mouths (`lanes.js FLARE`).
@@ -203,11 +216,15 @@ The car parks (Snigel's lot and apron, Kungsporten's, Biltema's: `kit.js asphalt
   (`asphaltSide`). A mouth's asphalt runs a little way in under the road it opens on (`roadgeom.js UNDER`), so no ground
   shows between them. `asphaltOn` (where small roads end) leaves out what lies past a junction's straight cut edge
   (`cutCorners`): `L.roadD` reaches past it.
+- **A junction's level ground** reaches no further out than its roads stay near its height (`roadland.js levelOut`), so a
+  road that slopes on through one keeps its bank.
 - **The bus stop in Tjusterby:** the ground under its bays and shelters is level with the road (`fleet.js stopLevel`, laid over `dirtLevel`).
 - **Bridges:** `roadmesh.js bridges` gives a road, ramps included, a deck, parapets and piers wherever it stands 1.4 or
   more over the ground (two such stretches close together are one). The deck is no wider than the road and the parapets
   stand outside it, open only where another road's asphalt lies on past them (a ramp's and the motorway's by their very
-  edges, so the two parapets meet where they part); bits a few units long are left out. Each is a `bar`: flat faces, closed
+  edges, so the two parapets meet where they part); bits a few units long are left out, but not where the bridge runs on in
+  the road's next piece. At a mouth it goes on between two samples (`lastShut`), or past the bridge's own end (`toMouth`), to
+  meet the one round the junction's corner. Each is a `bar`: flat faces, closed
   ends, its top sloping down where the bridge meets the ground. The motorway's guard rails go on from where they stop.
   Round a raised junction's corners `cornerParapet` carries them on (`drawNode`), and the roads' own open at its mouths
   (`bridges`' `mouth`). Where a road or the railway under a bridge keeps the outermost pier's abutment from the hill the

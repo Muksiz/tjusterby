@@ -69,7 +69,7 @@ export function createComputer(root, { story, issues, open: lit, leave, you, onY
   root.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return
     const d = b.dataset
-    if (d.tab) { sfx('key'); pick(d.tab) } else if (d.mail) { sfx('key'); show(d.mail) } else if (d.issue) { sfx('page'); read(+d.issue) }
+    if (d.tab) { sfx('key'); pick(d.tab) } else if (d.mail) { sfx('key'); show(d.mail) } else if (d.issue) { sfx('page'); read(+d.issue) } else if (b.id === 'pcoff') leave()
   })
   addEventListener('keydown', e => {
     if (!open || e.ctrlKey || e.metaKey || e.altKey) return

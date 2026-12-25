@@ -28,6 +28,7 @@ import {
 import { vimpel } from '../src/assets/buildings/vimpel.js'
 import { buildPlayerHomeExterior } from '../src/assets/buildings/playerHomeExterior.js'
 import { buildHomeArchitecture } from '../src/assets/home/architecture.js'
+import { roofOver } from '../src/assets/home/pieces.js'
 import { buildHomeInterior } from '../src/assets/home/interior.js'
 import { buildHomeBackyard } from '../src/assets/home/backyard.js'
 import { PAINTINGS, PRINTS, PRINT_SPOTS, homeArt, togglePrint } from '../src/world/home/homeart.js'
@@ -380,7 +381,7 @@ describe('detailed house interior & backyard simulation (homeplan.js)', () => {
   })
 
   test('nobody jumps into the wall over a doorway, and everybody walks in under it', () => {
-    const { bathroom, sauna, house } = HOME_LAYOUT, world = createHomeEnv()
+    const { bathroom, sauna, house, greenhouse: g } = HOME_LAYOUT, world = createHomeEnv()
     world.doors.front.open = true
     // [name, from x, z, yaw, the wall's underside, its sides (across the way one walks)]
     const ways = [
@@ -388,13 +389,14 @@ describe('detailed house interior & backyard simulation (homeplan.js)', () => {
       ['into the sauna', -1.95, -2.9, NORTH, F + 2.15, 'z', sauna.z1 - .12, sauna.z1],
       ['out at the back', 0, -4.6, NORTH, 2.55, 'z', house.z0 - .11, house.z0 + .11], ['in at the back', 0, -7, SOUTH, 2.55, 'z', house.z0 - .11, house.z0 + .11],
       ['out at the front', -1.5, 4.6, SOUTH, 2.35, 'z', house.z1 - .11, house.z1 + .11], ['in at the front', -1.5, 6.9, NORTH, 2.35, 'z', house.z1 - .11, house.z1 + .11],
+      ['into the greenhouse', -5.2, -13.2, WEST, 2.19, 'x', g.x1 - .18, g.x1], ['out of the greenhouse', -8.1, -13.2, EAST, 2.19, 'x', g.x1 - .18, g.x1],
     ]
     for (const [name, x, z, yaw, under, axis, a, b] of ways) for (const dt of [1 / 30, 1 / 60, 1 / 144]) {
       const past = me => (axis === 'x' ? Math.sign(x - a) * (me.x - (x > a ? a : b)) : Math.sign(z - a) * (me.z - (z > a ? a : b))) < 0
-      const walk = go({ x, z, y: F, yaw }, { f: 1 }, .9, world)
+      const y = homeFloorAt(x, z), walk = go({ x, z, y, yaw }, { f: 1 }, .9, world)
       expect([name, past(walk), +(walk.lift).toFixed(2)]).toEqual([name, true, 0])
       for (const run of [false, true]) for (const crouch of [false, true]) for (let wait = 0; wait < .6; wait += .07) {
-        const me = { x, z, y: F, yaw }
+        const me = { x, z, y, yaw }
         let last = null
         for (let t = 0; t < 2.5; t += dt) {
           stepHomeWalk(me, { f: 1, s: 0, run, crouch: crouch && t > wait, jump: t > wait && t < wait + 1 }, dt, world)
@@ -748,6 +750,23 @@ describe('the art on the walls, and the 3D assets', () => {
       }
     }
     expect(seen).toEqual([])
+  })
+
+  test("nothing of the sauna's glass front sticks out through the roof", () => {
+    const a = buildHomeArchitecture(); let seen = 0
+    a.group.updateMatrixWorld(true)
+    a.group.traverse(o => {
+      if (!o.isMesh || !o.material.transparent || Math.abs(o.material.opacity - .3) > 1e-6) return
+      const P = o.geometry.attributes.position, v = new THREE.Vector3()
+      for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); seen++; expect(v.y).toBeLessThan(roofOver(v.x)) }
+    })
+    expect(seen).toBeGreaterThan(30)
+    a.dispose()
+  })
+
+  test("the lounge's rug and its fringe lie clear of the stair", () => {
+    const { rug, stair } = HOME_LAYOUT
+    expect(rug.x - rug.w / 2 - rug.fringe).toBeGreaterThan(stair.x1 + .0225)
   })
 
   test('no pane of glass lies across the greenhouse under its roof', () => {

@@ -40,8 +40,9 @@ import { applyLive, createRoadTool, roadEnv as liveEnv } from './roadtool.js'
 import { createForest, buildHouses, buildRocks } from './scenery.js'
 import { createMapDrag } from './mapdrag.js'
 import { planTown, dirtClear } from './townplan.js'
-import { SIGHTS } from './sights.js'
+import { SIGHTS, lotPads, lotBeds } from './sights.js'
 import { plantChunk, houseGrid } from './forest.js'
+import { createTrunks } from './trunks.js'
 import { CHURCH_WALLS, oldTownLanes } from './oldstreets.js'
 import { laneList, laneIndex, squaresOf, KIND as LANE, KINDS as LANES } from './lanes.js'
 import { buildLanes } from './lanemesh.js'
@@ -51,6 +52,7 @@ import { createYards } from './yardmesh.js'
 import { growsAt, plantable, offWays, TUFT } from './plantplan.js'
 import { standsGrid, siteShapes, placeCircles, rockShapes, baleShapes, rectAt, JETTY } from './stands.js'
 import { createCrops } from './crops.js'
+import { pressPlants } from './pressed.js'
 import { MAP_CAP } from '../tycoon/caps.js'
 import { tendedFields, onTended, paintField } from './cropplan.js'
 import { buildPlaces, buildRefinery, buildSigns, buildCones } from './places.js'
@@ -100,11 +102,14 @@ import { jettyModel } from '../assets/buildings/refinerysite.js'
 import { seaSdf, harbour, fishSpot } from './sea.js'
 import { levelPads, padsOf } from './level.js'
 import { settleGround } from './settle.js'
+import { createLaneBridges } from './lanebridges.js'
 import { drivesOf } from './drives.js'
 import { thinEnds, drawnLanes } from './roadends.js'
+import { motorwayY } from './lanespans.js'
 import { homesteadPads, paintHomestead } from './homestead.js'
 import { withPlayerHomeDrive, playerHomePads, paintPlayerHome, playerHomeSolids } from './playerhome.js'
 import { createMouseLock } from './mouselock.js'
+import { createZoom } from './zoom.js'
 import { createYouMark } from './youmark.js'
 import { buildPlayerHomeExterior } from '../assets/buildings/playerHomeExterior.js'
 import { layAll, parksOn, onLots, tuckRingArms } from './lots.js'
@@ -303,14 +308,14 @@ export async function createWorld(container, hooks, opts = {}) {
   // and the lots' roads laid for real on that ground, the places left where they were fitted)
   const fitted = layAll(cloneNet(N), { rect: S, natural, water, game: places.game })
   // (and the Tjusterby farmhouse's + player starting house's plots, homestead.js & playerhome.js)
-  natural = levelPads(natural, [...padsOf(places.game, places.rooms), ...homesteadPads(N, ROAD_UP), ...playerHomePads(N, ROAD_UP)], { water }).height
+  natural = levelPads(natural, [...padsOf(places.game, places.rooms), ...homesteadPads(N, ROAD_UP), ...playerHomePads(N, ROAD_UP), ...lotPads()], { water }).height
   // (Snigel's lot levelled where the lots put it, before its road is laid on the ground: land.js siteGround; at its
   // roundabout's height, so the infart runs level from the ring to the lot)
   const snigelY = snigelLevel(fitted, N)
   natural = siteGround(natural, snigelY)
   const laidLots = layAll(N, { rect: S, natural, water, game: places.game, again: fitted })
   // (the ground levelled under Snigel's lot, where the lots put it: land.js sitePads)
-  N.pads = sitePads(natural, snigelY)
+  N.pads = [...sitePads(natural, snigelY), ...lotBeds(ROAD_UP)]
   const roadEnv = { ground: natural, water, waterY }, roadActs = actionsOf(ROAD_BOARD)
   // (the map editor's roads taken away and built: the map's own from here on, so the vehicles drive those)
   missedEdits.push(...lateRoads(N, board, mapEdits, roadEnv, missedRoads))
@@ -383,12 +388,15 @@ export async function createWorld(container, hooks, opts = {}) {
   const { houses, oldPorvooHouses, garages, garagesNow, allHouses, siteList, freeOf, refSignA } = planTown({ places, hlist, water, L, laidLots, refPlan, globeAt, moved: movedPlaces(N), stranded })
   // (each house on a level plot and each small road on a smooth bed, as the bigger roads have: settle.js; the ground is
   // drawn from L.height chunk by chunk later, so it shows)
-  const beds = settleGround(L.height, { roadD: L.roadD, wet })
+  const fastAt = motorwayY(N)
+  const beds = settleGround(L.height, { roadD: L.roadD, wet, water: L.isWater, fast: fastAt })
   for (const h of [...allHouses, ...SIGHTS]) beds.house(h)
   for (const l of lanes) beds.lane(l)
   L.height = L.groundY = beds.height
   // (the small roads, not drawn over the roads and roundabouts they run into)
-  const laneMesh = buildLanes(scene, lanes, { height: drawnY, asphalt: () => asphaltOn(L, rings), drawn: list => drawnLanes(L.net.N, list) })
+  const laneBridges = createLaneBridges(lanes, { height: drawnY, fast: fastAt })
+  scene.add(laneBridges.group)
+  const laneMesh = buildLanes(scene, lanes, { height: (x, z) => laneBridges.deckY(x, z) ?? drawnY(x, z), asphalt: () => asphaltOn(L, rings), drawn: list => drawnLanes(L.net.N, list) })
   if (oldPorvooHouses.length) scene.add(buildOldPorvooGroup(oldPorvooHouses, L.height))
   // (the bridge lamps, for their streaks on the river)
   const bridgeLamps = []
@@ -430,7 +438,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const fleetNet = L.net.cut.size && wholeNet ? wholeNet : L.net
   // (by time: each street's limit at the trucks' top speed, so a longer way on faster roads wins where it is quicker: byLimit)
   const fleetTime = byLimit(fleetNet.roads, L.speedLimit, HEAVY, fleetNet === wholeNet ? wholeWeight : L.roadWeight)
-  const ways = planner(fleetNet.graph, { weight: fleetTime.weight, rates: fleetTime.rates, ok: r => r.kind !== 'e18' && !cutIds.has(r.id), motorway: motorwayOf(fleetNet.roads) })
+  const motorway = motorwayOf(fleetNet.roads), ways = planner(fleetNet.graph, { weight: fleetTime.weight, rates: fleetTime.rates, ok: r => r.kind !== 'e18' && !cutIds.has(r.id), motorway })
   faceStreets(ways)
   placeDirt(ways, dirtClear({ water, roadD: L.roadD, laneD: L.laneD, hg }), { line: railLine, railD: L.railD, station: SITES.station, onPlot: (x, z) => onPlot(x, z, 10) }, water)
   // (the tips', piles' and pits' patches levelled, so a truck stands level on them: fleet.js dirtLevel; the ground is
@@ -450,7 +458,7 @@ export async function createWorld(container, hooks, opts = {}) {
       // (all of a pile's or pit's patch, however far to the side its heaps lie: fleet.js pitPatch)
       ...[...Object.values(SNOW_PILES).map(sp => [sp, false]), ...Object.values(GRAVEL_PITS).map(sp => [sp, true])].map(([sp, pit]) => { const q = pitPatch(sp, L.dirtD, water, pit); return { x: q.x, z: q.z, w: q.R * Math.SQRT2, d: q.R * Math.SQRT2 } }), ...Object.values(HAULS).flatMap(h => along(h, 9)), ...gateTracks(ways).flatMap(t => along(t, 8)),
       ...railLine.filter((p, i) => i % 3 === 0 && !underground(p[0], p[1])).map(p => ({ x: p[0], z: p[1], w: 16, d: 16 })),
-      ...signs.map(s => s.kind === 'small' ? { x: s.x, z: s.z, w: 4, d: 4 } : { x: s.x, z: s.z, w: 12, d: 12 }),
+      ...signs.map(s => s.kind.startsWith('small') ? { x: s.x, z: s.z, w: 4, d: 4 } : { x: s.x, z: s.z, w: 12, d: 12 }),
       ...(L.stops.busA ? Array.from({ length: 13 }, (_, k) => { const st = L.stops.busA, p = st.at((k - 6) * (BAY.L + BAY.T) / 6); return { x: p[0], z: p[1], w: (st.hw + BAY.W + 5) * 2, d: (st.hw + BAY.W + 5) * 2 } }) : [])]
     hg = freeOf(extra)
     // (for what grows: on the refinery's site and by its fence wherever it isn't paved)
@@ -1082,7 +1090,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // ways in, and the film of nightfall (cinematics/nightfall/), which has the camera. { tod (the hour, held by it), cam ({ eye, target }, or null), solids(), placeAt(x,
   // z) → { id, near (show its prompt), enter (walked in) } or null, prompt(id), you() (where the player is
   // while the map is seen from above: { x, z, board }), back() (into first person there), go(id), update(dt, fp) }
-  let guest = null
+  let guest = null, mainTrunks = null
   // what it needs of the board it is on: the main map's here, Lovisa's from lovisa.js
   const fpMain = {
     scene, emit,
@@ -1092,6 +1100,8 @@ export async function createWorld(container, hooks, opts = {}) {
     roads: () => L.roads,
     segments: () => L.net.N.segs,
     shapes: () => L.net.shapes,
+    // (the same as drawn, for the car's wheels: walk.js createSurface)
+    drawn: { ground: terrain.drawnAt, tops: [roads.layer.floor.top, laneMesh.top] },
     roadSnow: () => winter.on ? winter.roadSnow : null,
     solids: () => [
       ...allHouses,
@@ -1101,6 +1111,8 @@ export async function createWorld(container, hooks, opts = {}) {
       ...landmarkSolids(),
       ...meshFootprints([landmarks.manorObj, ...landmarks.sights, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.schaktObj, sites.stromObj, sites.biltemaObj, sites.benkkuObj, sites.gupiObj, sites.gupiLow, sites.snigelObj, sites.rinkObj, sites.swimObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup, airDone(), globe.group], drawnY),
     ],
+    // (every tree: the forest's, the airport plot's until it is felled, and the gardens' apple trees)
+    trunks: () => mainTrunks ??= createTrunks([forest, airForest.trunkSource, yards?.trunkSource].filter(Boolean)),
     vehicles: (x, z, y, r, out) => vehicles.nearVehicles(x, z, y, r, out),
     onVehicleHit: (obs, nx, nz, kmh) => vehicles.hitVehicle(obs, nx, nz, kmh),
   }
@@ -1112,8 +1124,10 @@ export async function createWorld(container, hooks, opts = {}) {
     roads: () => lv.L.roads,
     segments: () => lv.L.net.N.segs,
     shapes: () => lv.L.net.shapes,
+    drawn: lv.drawn,
     roadSnow: () => null,
     solids: lv.solids,
+    trunks: () => lv.trunks,
     vehicles: (x, z, y, r, out) => lv.vehicles.nearVehicles(x, z, y, r, out),
     onVehicleHit: (obs, nx, nz, kmh) => lv.vehicles.hitVehicle(obs, nx, nz, kmh),
   }
@@ -1129,8 +1143,9 @@ export async function createWorld(container, hooks, opts = {}) {
     onChange: s => hooks.onMouseLock?.(s),
     log: import.meta.env.DEV ? err => console.warn('world: the mouse was not captured', err?.message ?? err) : null,
   })
+  const zoom = createZoom({ reduce, may: () => fp.active })
   const fp = createFirstPerson({
-    camera, controls, el, keys, reduce, hooks, lock: mouseLock,
+    camera, controls, el, keys, reduce, hooks, lock: mouseLock, zoom,
     board: () => where, between: (x, z) => !!tripDrive?.between(x, z), fade: hooks.onRecover,
     get scene() { return fpBoard().scene },
     get emit() { return fpBoard().emit },
@@ -1140,7 +1155,9 @@ export async function createWorld(container, hooks, opts = {}) {
     roads: () => fpBoard().roads(),
     segments: () => fpBoard().segments(),
     shapes: () => fpBoard().shapes(),
+    get drawn() { return fpBoard().drawn },
     solids: () => fpBoard().solids(),
+    trunks: () => fpBoard().trunks(),
     roadSnow: () => fpBoard().roadSnow(),
     get vehicles() { return fpBoard().vehicles },
     get onVehicleHit() { return fpBoard().onVehicleHit },
@@ -1204,7 +1221,7 @@ export async function createWorld(container, hooks, opts = {}) {
   let rightDrag = false, rightUp = -1e9
   addEventListener('pointerup', e => { if (e.button === 2 && rightDrag) { rightDrag = false; rightUp = performance.now() } })
   addEventListener('pointercancel', () => { rightDrag = false })
-  addEventListener('contextmenu', e => { if (rightDrag || performance.now() - rightUp < 100) e.preventDefault() }, true)
+  addEventListener('contextmenu', e => { if (fp.active || rightDrag || performance.now() - rightUp < 100) e.preventDefault() }, true)
   addEventListener('contextmenu', e => { if (!e.defaultPrevented || e.shiftKey) keys.clear() })
   el.addEventListener('pointerdown', e => { if (!mouseLock.locked) keys.syncShift(e); if (e.button === 2) rightDrag = true; down = { x: e.clientX, y: e.clientY, t: performance.now(), button: e.button, mod: e.ctrlKey || e.metaKey || e.shiftKey } })
   el.addEventListener('pointermove', e => {
@@ -1304,7 +1321,7 @@ export async function createWorld(container, hooks, opts = {}) {
     if (jetty && tanker) { const on = !!tanker.docked; jetty.arms.on.visible = on; jetty.arms.off.visible = !on }
     tendStreaks()
     if (!reduce) boats(clock)
-    gulls(clock, night, reduce)
+    gulls(clock, night, reduce, unseen.at)
     const beachWeather = season === 'summer' && winterK < .2 && night < .4 && weather.rain < .25
     beachDays(beachWeather)
     canoes(reduce ? 0 : clock, beachWeather)
@@ -1382,6 +1399,7 @@ export async function createWorld(container, hooks, opts = {}) {
     const firstPerson = tripDrive.holding || fp.frame(dt) || !!heldCam?.eye, held = guest?.cam ?? (heldCam?.eye ? heldCam : null), driving = !held && (fp.mode === 'drive' || fp.mode === 'crash')
     const simDt = dt * fp.timeScale
     vehicles.setPlayerCars(where === 'main' ? fp.carsHere : NO_CARS)
+    if (plants) pressPlants(fp.models, scene)
     lv?.vehicles.setPlayerCars(where === 'lovisa' ? fp.carsHere : NO_CARS)
     hooks.onDrive?.(fp.audibleCar, fp.cockpit, fp.engineDistance)
     if (held) { camera.position.copy(held.eye); controls.target.copy(held.target); camera.lookAt(controls.target) }
@@ -1512,7 +1530,7 @@ export async function createWorld(container, hooks, opts = {}) {
     // (far out on the E18 the whole map is at rest behind the fog, as it is while the player is in Lovisa)
     const awake = tripDrive.resting !== 'main'
     if (awake) {
-      globe.update(simDt, { pxScale, night })
+      globe.update(simDt, { pxScale, night, dark: unseen.at(...globeAt) })
       landmarks.marketObj.update(reduce ? 0 : clock, night, winterK)
       chimneySmoke(simDt, camera.position, winter.on)
       balconySmokers(simDt, camera.position, night)
@@ -1838,6 +1856,7 @@ export async function createWorld(container, hooks, opts = {}) {
     const i = lanes.indexOf(lane), keys = new Set(i < 0 ? [] : squaresOf([lane]).keys()), was = lane.pts
     if (!pts) { lanes.splice(i, 1); beds.drop(lane) }
     else { if (i < 0) lanes.push(lane); lane.pts = pts; beds.lane(lane); for (const k of squaresOf([lane]).keys()) keys.add(k) }
+    laneBridges.sync()
     const ends = thinEnds(L.net.N, lanes)
     L.laneD = laneIndex(drawnLanes(L.net.N, lanes)).dist
     laneMesh.redraw(keys)
@@ -2219,13 +2238,14 @@ export async function createWorld(container, hooks, opts = {}) {
     get walking() { const m = fp.mode; return m === 'walk' || m === 'drive' || m === 'crash' ? m : null },
     // the Esc just now freed the captured mouse (main.js): not one to go back by
     // (esc: when the Esc that ended the pause went down, if it is still held: mouselock.js)
-    storyRest(on, esc) { keys.clear(); if (esc) mouseLock.escHeld(esc); mouseLock.want(!on && fp.active) },
+    storyRest(on, esc) { keys.clear(); zoom.drop(); if (esc) mouseLock.escHeld(esc); mouseLock.want(!on && fp.active) },
     storyEscUp: () => mouseLock.escUp(),
     get mouseEscaping() { return mouseLock.escaping },
     // in where a way in is near
     goIn: () => goIn(doorPrompt),
-    // make({ scene, emit, ground, renew }) → the guest (above): it holds the clock from now on. renew(): its solids have changed
-    host(make) { guest = make({ scene, emit, ground: drawnY, board: () => where, renew: () => fp.renew() }); manualStart = null; fp.renew() },
+    // make({ scene, emit, ground, renew, map }) → the guest (above): it holds the clock from now on. renew(): its solids have changed;
+    // map(): the main map as it is, for the GPS in the car (story/gps.js)
+    host(make) { guest = make({ scene, emit, ground: drawnY, board: () => where, renew: () => fp.renew(), map: () => ({ cv, G, roads: L.roads, lanes, houses, garages, ways, motorway }) }); manualStart = null; fp.renew() },
     get guest() { return guest },
     // the car's speed in km/h while driving it, else null (main.js's speedometer)
     get driveSpeed() { return fp.speed },

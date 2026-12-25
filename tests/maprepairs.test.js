@@ -73,14 +73,16 @@ test('Sköldvik roads reach Hamnvägen from both sides of the former gaps', () =
 })
 
 test('the Drägsby ramp reaches the junction and keeps its motorway lane', () => {
-  // (the ramp leaving the E18 by Drägsby, as mapedits.json lays it: over Helsingforsvägen, its merge node by the motorway there)
-  const ramp = Object.values(N.segs).find(s => s.type === 'ramp' && Math.hypot(s.pts[0][0] - 1200, s.pts[0][1] - 578.8) < 10)
+  // (the ramp leaving the E18 by Drägsby, as mapedits.json lays it: to the end of Tjusterby's bridge, its merge node by the motorway there)
+  const ramp = Object.values(N.segs).find(s => s.type === 'ramp' && Math.hypot(s.pts[0][0] - 1215.4, s.pts[0][1] - 564.1) < 10)
   expect(ramp?.pts[0][3]).toBeDefined()
   const end = N.nodes[ramp.b]
-  expect(ramp.pts.at(-1)).toEqual([end.x, end.z, end.y])
-  expect(segsAt(N, end.id).filter(s => s !== ramp && TYPES[s.type].kind === 'road').length).toBeGreaterThanOrEqual(2)
+  // (forked: from its own half of the bridge, beside the node)
+  const [ex, ez, ey] = ramp.pts.at(-1)
+  expect(Math.hypot(ex - end.x, ez - end.z)).toBeLessThan(1.8)
+  expect(ey).toBeCloseTo(end.y, 1)
+  expect(segsAt(N, end.id).filter(s => s !== ramp).map(s => s.type).sort()).toEqual(['ramp', 'vag'])
   const shape = L.net.shapes[end.id]
-  expect(shape.trims[ramp.id]).toBeGreaterThan(2)
   // The inside bend used to cut through the hill at the ramp mouth. (The ground as drawn: kept under what the road layer
   // lays, roadfloor.js)
   const { floor } = createRoadLayer(L, new THREE.Group())

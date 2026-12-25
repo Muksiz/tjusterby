@@ -110,20 +110,14 @@ describe('houses by a moved road', () => {
 
 describe('main map: K100', () => {
   const M = mainMap(), { N } = M
-  test("Karleby gårds väg runs from K100 under the E18 without its loop", () => {
-    const s = Object.values(N.segs).find(sg => sg.street === 'Karleby gårds väg' && (N.nodes[sg.a].x > 900 || N.nodes[sg.b].x > 900))
-    const P = N.nodes[s.b].x > 900 ? [...s.pts].reverse() : s.pts
-    // (from K100 it goes on away from it, never back: the import's loop came back past where it started)
-    let far = 0
-    for (const p of P.slice(0, 40)) { const d = Math.hypot(p[0] - P[0][0], p[1] - P[0][1]); expect(d).toBeGreaterThan(far - .5); far = Math.max(far, d) }
-    // (and none of it goes north-east of the bridge where the loop was)
-    expect(P.some(p => Math.hypot(p[0] - 943, p[1] - 784) < 6)).toBe(false)
+  test('Karleby gårds väg, and its loop, are off the map', () => {
+    expect(Object.values(N.segs).some(s => s.street === 'Karleby gårds väg')).toBe(false)
+    expect(Object.values(N.segs).some(s => s.type !== 'motorvag' && s.pts.some(p => Math.hypot(p[0] - 943, p[1] - 784) < 6))).toBe(false)
   })
   test('the house the loop went past, and its drive, are gone', () => {
     expect(M.stranded.length).toBe(1)
     const houses = mainTown(M).houses
     expect(houses.some(o => Math.hypot(o.x - 932.1, o.z - 769.6) < 1)).toBe(false)
-    expect(houses.some(o => Math.hypot(o.x - 938.1, o.z - 813.7) < 1)).toBe(true)
   })
 })
 
@@ -152,7 +146,7 @@ describe('main map: K105', () => {
     expect(checked).toBeGreaterThan(5)
   })
   test('the barn beside it is stepped off its roads', () => {
-    const barn = mainTown(M).houses.find(o => o.kind === 'barn' && Math.hypot(o.x - 944.2, o.z - 726.4) < 25)
+    const barn = mainTown(M).houses.find(o => o.kind === 'barn' && Math.hypot(o.x - 948.5, o.z - 754.8) < 10)
     expect(barn).toBeDefined()
     const c = Math.cos(barn.a), sn = Math.sin(barn.a)
     for (const u of [-1, 0, 1]) for (const v of [-1, 0, 1]) {

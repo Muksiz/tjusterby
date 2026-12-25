@@ -1,284 +1,79 @@
-// The player's second car, a Toyota GR Supra (A90) in metallic baby blue with a double-bubble roof and ducktail.
-// +X forward, +Z right, built at its real size (4.38 m long, 1.85 m wide, 1.29 m tall). Built once on first use:
-// the paint and trim are one mesh each, body panels smoothed and nose/tail rounded in plan, all four wheels share
-// one geometry, and reflections match the M5's studio shine.
-import * as THREE from 'three/webgpu'
-import { part, merge } from '../../world/kit.js'
-import { assembleCar, ball, block, carMaterials, disc, panel, plate } from './playercar.js'
+// The player's second car, a Toyota GR Supra (A90) in baby blue with a double-bubble roof and ducktail, in the flat panels
+// of the traffic's cars (facets.js) with a little more on it. +X forward, +Z right, built at its real size (4.38 m long,
+// 1.85 m wide, 1.29 m tall). Built once on first use: the paint and trim are one mesh each and all four wheels share one geometry.
+import { assembleCar, block, caliper, carMaterials, disc, plate, spokedWheel } from './playercar.js'
+import { glasshouse, hull, panels, slab, wrap } from './facets.js'
 
-// Baby blue metallic paint (sRGB vertex colour shaded by high-metalness clearcoat envMap, matching the M5's shine)
 const babyBlue = 0x72c5f4, black = 0x0b0e12, gloss = 0x151a21, carbon = 0x22262e
-const metal = 0xc8d2dc, glass = 0x1d3140, tyre = 0x141518, caliperRed = 0xd4222a, amber = 0xd97a16
+const metal = 0xc8d2dc, glass = 0x1b2229, tyre = 0x141518, caliperRed = 0xd4222a
 const radius = .338, frontAxle = 1.28, rearAxle = -1.19, END = 2.19
 
-// Sculpted A90 plan-view taper: sweeping nose cone curving back cleanly to the corners and muscular rounded tail.
-export function roundSupra(x, y, z) {
-  const t = Math.min(1, Math.max(0, (Math.abs(x) - 1.42) / (END - 1.42))), side = Math.min(1, Math.abs(z) / .94)
-  const lean = Math.max(0, y - .56) * (x > 0 ? .22 : .14)
-  return x - Math.sign(x) * t * t * (side ** 2.6 * (x > 0 ? .31 : .21) + lean * side)
-}
+// A low nose, a pinched waist, wide rear haunches and a tail that turns up into the ducktail.
+const HULL = hull({
+  paint: babyBlue, under: black, arches: [{ x: frontAxle, y: radius, r: .372 }, { x: rearAxle, y: radius, r: .372 }],
+  sections: [
+    { x: -END, bottom: .2, low: .8, waist: [.7, .85], shoulder: [.88, .8], top: [1, .66], crown: .02, ends: { flat: .5, mid: .7, back: .2, lean: -.02 } },
+    { x: -1.92, bottom: .17, low: .9, waist: [.74, .93], shoulder: [.88, .87], top: [.95, .7], crown: .02 },
+    { x: -1.63, bottom: .15, low: .92, waist: [.76, .95], shoulder: [.89, .885], top: [.94, .72], crown: .02 },
+    { x: -.75, bottom: .135, low: .92, waist: [.76, .94], shoulder: [.85, .87], top: [.89, .72], crown: .02 },
+    { x: -.5, bottom: .135, low: .885, waist: [.72, .87], shoulder: [.815, .835], top: [.865, .72], crown: .02 },
+    { x: .72, bottom: .135, low: .89, waist: [.72, .885], shoulder: [.81, .84], top: [.86, .72], crown: .02 },
+    { x: .84, bottom: .135, low: .91, waist: [.74, .915], shoulder: [.82, .86], top: [.865, .72], crown: .03 },
+    { x: 1.72, bottom: .145, low: .9, waist: [.71, .905], shoulder: [.76, .85], top: [.8, .68], crown: .02 },
+    { x: END, bottom: .17, low: .8, waist: [.52, .81], shoulder: [.62, .76], top: [.67, .6], crown: .02, ends: { flat: .36, mid: .46, back: .34, lean: .1 } },
+  ],
+})
 
-// Sections along the car from sill to centreline, swept round each wheel arch with pinched coupe waist and wide rear haunches.
-function shell(parts, s) {
-  const sections = []
-  function section(x, bottom, width, height, haunch = 0, crown = .018) {
-    const low = Math.max(bottom + .05, .36), waist = Math.max(low + .06, height - .21)
-    sections.push([
-      [x, bottom, .54], [x, bottom, width - .06], [x, bottom + .022, width - .01],
-      [x, low, width + .012], [x, waist, width + haunch], [x, Math.max(waist + .02, height - .095), width - .028 + haunch * .6],
-      [x, height - .036, width - .085], [x, height - .004, width - .175], [x, height + .01, .52],
-      [x, height + crown * 1.1, .36], [x, height + crown * .7, .2], [x, height + crown * .9, 0],
-    ])
-  }
-  function arch(a, baseW, h, rear = false) {
-    section(a - .44, .135, baseW, h, rear ? .02 : 0)
-    for (let i = 0; i <= 24; i++) {
-      const t = i * Math.PI / 24, flare = Math.sin(t)
-      const fw = baseW + (rear ? .038 : .026) * flare
-      section(a - .368 * Math.cos(t), radius + .368 * flare, fw, h + (rear ? .024 : .014) * flare, rear ? .028 * flare : .008 * flare)
-    }
-    section(a + .44, .135, baseW - (rear ? .03 : 0), h - (rear ? .02 : .005), rear ? .01 : 0)
-  }
-  // Rear bumper & upswept ducktail deck
-  section(-2.18, .28, .79, .91, 0, .024)
-  section(-2.13, .22, .86, .955, .008, .03)
-  section(-2.0, .17, .915, .97, .016, .025)
-  section(-1.76, .15, .93, .955, .022, .018)
-  // Muscular rear haunch over rear axle
-  arch(rearAxle, .915, .925, true)
-  // Pinched Coke-bottle coupe waist & long doors
-  section(-.58, .135, .86, .875, -.012, .012)
-  section(-.15, .135, .85, .862, -.016, .012)
-  section(.35, .135, .862, .865, -.01, .014)
-  section(.72, .135, .885, .862, 0, .016)
-  // Long front clamshell fender & front axle
-  arch(frontAxle, .895, .845, false)
-  // Low swooping nose cone
-  section(1.82, .145, .885, .79, 0, .02)
-  section(1.98, .15, .855, .745, 0, .022)
-  section(2.1, .165, .815, .685, 0, .022)
-  section(2.16, .195, .755, .625, 0, .02)
+// The fastback glasshouse, narrower towards the tail, so the haunches stand out.
+const CABIN = glasshouse({
+  paint: babyBlue, bubble: .025,
+  stations: [
+    { x: -1.95, y: .95, z: .6, foot: [.84, .62], over: glass },
+    { x: -.9, y: 1.215, z: .6, foot: [.82, .79], over: babyBlue },
+    { x: -.35, y: 1.265, z: .615, foot: [.8, .825], over: babyBlue },
+    { x: .12, y: 1.235, z: .63, foot: [.8, .825], over: glass },
+    { x: .88, y: .85, z: .8, foot: [.8, .81], over: glass },
+  ],
+})
 
-  for (let i = 1; i < sections.length; i++) {
-    const a = sections[i - 1], b = sections[i]
-    for (let j = 0; j < a.length - 1; j++) parts.push(panel(j ? babyBlue : black, s, a[j], b[j], b[j + 1], a[j + 1]))
-  }
-  // Coupe door shut lines (2-door: behind door at -0.58 and front of door at 0.72)
-  for (const x of [-.58, .72]) {
-    const row = sections.find(r => r[0][0] === x)
-    for (let j = 2; j < 6; j++) {
-      const edge = (i, dx) => [x + dx, row[i][1], row[i][2] + .004]
-      parts.push(panel(gloss, s, edge(j, -.003), edge(j, .003), edge(j + 1, .003), edge(j + 1, -.003)))
-    }
-  }
-  // Close rear and front end caps
-  for (const row of [sections[0], sections.at(-1)]) {
-    const outline = [[row[0][0], row[0][1], 0], ...row]
-    if (row === sections.at(-1)) outline.reverse()
-    parts.push(panel(babyBlue, s, ...outline))
-  }
-  // Integrated upswept ducktail spoiler on the rear boot lid (iconic Mk5 A90 silhouette)
+const EXHAUST = .56, EXHAUST_Y = .25
+
+function sides(parts, lamps, lights, revLights, s) {
+  const on = (list, from, c, lift, ...outline) => list.push(...panels(wrap(c, from === 'window' ? CABIN : HULL, from === 'window' ? 'side' : from, lift, outline), s))
+  parts.push(...panels(HULL, s), ...panels(CABIN, s))
+  // one long side window, its rear corner pane behind a pillar
+  on(parts, 'window', glass, .006, [-.62, .9], [.68, .885], [.12, 1.17], [-.35, 1.205], [-.62, 1.185])
+  on(parts, 'window', glass, .006, [-1.22, .945], [-.7, .905], [-.7, 1.175], [-.88, 1.155])
+  // the door's shut lines and handle, the scoop behind it and the vent in the front wing
+  for (const x of [-.5, .72]) on(parts, 'side', gloss, .004, [x - .005, .2], [x + .005, .2], [x + .005, .84], [x - .005, .84])
+  on(parts, 'side', black, .006, [-.74, .36], [-.6, .36], [-.6, .7], [-.74, .74])
+  on(parts, 'side', black, .006, [.8, .56], [.84, .56], [.86, .74], [.82, .74])
   parts.push(
-    panel(babyBlue, s, [-1.96, .958, 0], [-1.96, .958, .66], [-2.12, 1.008, .58], [-2.12, 1.022, 0]),
-    panel(babyBlue, s, [-2.12, 1.022, 0], [-2.12, 1.008, .58], [-2.17, .965, .62], [-2.17, .972, 0]),
-    panel(babyBlue, s, [-1.96, .958, .66], [-2.12, 1.008, .58], [-2.17, .965, .62], [-2.05, .945, .74]),
+    block(black, -.36, .765, s * .866, .17, .035, .02),
+    // skirts, and square mirrors on short feet
+    block(carbon, .05, .15, s * .865, 1.56, .06, .09),
+    block(gloss, .6, .9, s * .84, .07, .05, .12),
+    block(gloss, .57, .965, s * .93, .13, .1, .17),
+    // the splitter, as the nose above it
+    ...panels(slab(carbon, .125, .175, [[2.2, 0], [2.2, .38], [1.9, .83], [1.74, .86], [1.74, 0]]), s),
   )
-}
 
-// Fastback glasshouse leans sharply inward towards the double-bubble roof.
-const side = y => .805 - (y - .86) * .48
-const ROOF = new THREE.SplineCurve([
-  [-1.92, .965], [-1.62, 1.072], [-1.25, 1.185], [-.82, 1.255], [-.42, 1.272],
-  [-.06, 1.264], [.22, 1.21], [.54, 1.045], [.84, .855],
-].map(p => new THREE.Vector2(...p)))
+  // Nose: slanted dark lamps with a bright strip, the wide mouth and the two outer intakes.
+  on(parts, 'front', gloss, .006, [.4, .5], [.52, .6], [.83, .67], [.87, .55], [.7, .5])
+  on(lamps, 'front', 0xffffff, .012, [.52, .53], [.56, .565], [.82, .625], [.83, .585], [.7, .54])
+  on(parts, 'front', black, .006, [0, .19], [.33, .19], [.31, .42], [0, .42])
+  on(parts, 'front', black, .006, [.42, .19], [.78, .22], [.76, .43], [.44, .4])
+  on(parts, 'front', carbon, .012, [.43, .285], [.77, .31], [.77, .335], [.43, .31])
 
-function cabin(parts, s) {
-  const line = ROOF.getPoints(32).map(p => [p.x, p.y])
-  for (let i = 1; i < line.length; i++) {
-    const [x, y] = line[i - 1], [u, v] = line[i], z = side(y), w = side(v), mid = (x + u) / 2
-    const isRoof = mid >= -.94 && mid <= .16
-    const pane = isRoof ? babyBlue : glass
-    // Double-bubble contour across the roof: raised dome over each seat with a subtle central valley at z = 0
-    const bubble = isRoof ? Math.sin(Math.min(1, Math.max(0, (mid + .94) / 1.1)) * Math.PI) * .028 : 0
-    const crown = isRoof ? .012 : .032
-    // Gloss black A-pillars wrapping the windscreen (signature A90 look), baby blue roof rails behind
-    const pillar = mid > .14 ? gloss : babyBlue
-    parts.push(
-      panel(pillar, s, [x, y, z], [u, v, w], [u, v + .018, w - .065], [x, y + .018, z - .065]),
-      panel(pane, s, [x, y + .018, z - .065], [u, v + .018, w - .065], [u, v + .034 + bubble, w * .52], [x, y + .034 + bubble, z * .52]),
-      panel(pane, s, [x, y + .034 + bubble, z * .52], [u, v + .034 + bubble, w * .52], [u, v + crown, 0], [x, y + crown, 0]),
-    )
-  }
-  // Side glasshouse backing panel
-  parts.push(panel(babyBlue, s, ...[[-1.92, .91], [.84, .845], ...line.slice().reverse()].map(([x, y]) => [x, y, side(y)])))
-  // Cowl joining curved windscreen base to long clamshell bonnet
-  parts.push(panel(gloss, s, [.875, .856, 0], [.84, .892, 0], [.84, .886, .42], [.84, .87, .75], [.875, .852, .75]))
-  // Close gap under rear hatch glass at ducktail
-  parts.push(panel(gloss, s, [-1.92, .93, 0], [-1.92, .93, .69], [-1.92, .982, .69], [-1.92, .995, .36], [-1.92, 1.0, 0]))
-
-  // Compact coupe side window + teardrop rear quarter window in gloss black surround
-  const win = (c, lift, ...points) => panel(c, s, ...points.map(([x, y]) => [x, y, side(y) + lift]))
+  // Tail: dark wraparound lamps with one red strip, and the black diffuser with a round pipe on each side.
+  on(parts, 'rear', gloss, .006, [.3, .82], [.36, .74], [.9, .72], [.92, .82], [.8, .85], [.36, .85])
+  on(lights, 'rear', 0xffffff, .012, [.37, .785], [.86, .77], [.88, .815], [.38, .82])
+  on(parts, 'rear', black, .006, [0, .2], [.76, .2], [.72, .34], [.6, .4], [.26, .4], [.2, .36], [0, .36])
+  on(parts, 'rear', black, .006, [.76, .44], [.84, .44], [.85, .66], [.78, .66])
   parts.push(
-    win(gloss, .008, [-1.18, .945], [-.94, .902], [.74, .884], [.48, 1.035], [.18, 1.185], [-.1, 1.235], [-.48, 1.242], [-.88, 1.205], [-1.14, 1.11]),
-    win(glass, .016, [-.6, .912], [.62, .9], [.39, 1.035], [.13, 1.165], [-.12, 1.212], [-.56, 1.215]),
-    win(glass, .016, [-1.07, .962], [-.92, .922], [-.68, .918], [-.68, 1.2], [-.92, 1.155], [-1.05, 1.07]),
-    // Slim dark trim strip under side window
-    win(gloss, .02, [-.95, .902], [.74, .884], [.73, .894], [-.96, .912]),
+    disc(metal, -2.155, EXHAUST_Y, s * EXHAUST, .072, .06, Math.PI / 2),
+    disc(black, -2.182, EXHAUST_Y, s * EXHAUST, .052, .012, Math.PI / 2),
   )
-
-  // Signature A90 scalloped door-to-haunch air intake scoop, side skirts, black mirrors, door handles & wipers
-  parts.push(
-    // Gloss-black side mirrors on slim stalks (matching reference photos)
-    block(gloss, .55, .915, s * .835, .075, .03, .13),
-    ball(gloss, .52, .962, s * .895, .105, .048, .085),
-    block(metal, .42, .952, s * .895, .01, .052, .118),
-    // Sculpted door handle
-    block(black, -.4, .805, s * .848, .155, .042, .022),
-    block(babyBlue, -.4, .818, s * .859, .148, .022, .012),
-    // Scalloped rear fender side intake vent right behind door seam
-    panel(gloss, s, [-.72, .34, .898], [-.61, .36, .878], [-.61, .71, .878], [-.75, .76, .908]),
-    panel(black, s, [-.7, .37, .904], [-.63, .39, .885], [-.63, .68, .885], [-.72, .72, .909]),
-    // Sculpted lower rocker & carbon aero side skirt with rear kick-up blade
-    panel(babyBlue, s, [-.75, .155, .89], [.84, .155, .895], [.81, .25, .87], [-.64, .29, .865]),
-    block(carbon, .05, .145, s * .86, 1.66, .048, .088),
-    block(gloss, -.72, .195, s * .89, .18, .105, .024, .35),
-    block(black, .06, .125, s * .82, 1.72, .022, .13),
-    // Front fender vertical breather vent & amber side marker
-    block(gloss, .82, .67, s * .892, .028, .17, .016, -.12),
-    block(amber, 1.68, .44, s * .895, .095, .024, .012),
-    // Wipers tucked cleanly against the cowl
-    block(black, .795, .91, s * .28, .018, .014, .51, 0, s * .035),
-  )
-}
-
-// Toyota oval emblem: outer ring + horizontal + vertical inner ovals in bright chrome.
-function toyotaEmblem(x, y, z, radius, ry = 0) {
-  const parts = [
-    part(new THREE.TorusGeometry(1, .11, 8, 28), metal, { sx: 1.38, sy: .92, sz: .4 }),
-    part(new THREE.TorusGeometry(.72, .1, 8, 24), metal, { y: .22, sx: 1.15, sy: .34, sz: .4 }),
-    part(new THREE.TorusGeometry(.72, .1, 8, 24), metal, { sx: .34, sy: 1.05, sz: .4 }),
-  ]
-  return merge(parts).scale(radius, radius, radius).rotateY(ry).translate(x, y, z)
-}
-
-// Gazoo Racing (GR) rear badge: black/white/red motorsport emblem on the lower right bumper/trunk.
-function grBadge(x, y, z) {
-  return [
-    block(gloss, x, y, z, .006, .046, .092),
-    block(0xf2f5f8, x - .003, y, z - .022, .004, .036, .038),
-    block(caliperRed, x - .003, y, z + .022, .004, .036, .038),
-    block(black, x - .005, y, z - .022, .003, .018, .018),
-  ]
-}
-
-function nose(parts, lamps, s) {
-  const face = (c, x, ...points) => panel(c, s, ...points.map(([z, y]) => [x, y, z]))
-  parts.push(
-    // Central F1 nose bridge pillar & wide central lower intake
-    face(gloss, 2.162, [0, .44], [.32, .44], [.35, .17], [0, .17]),
-    face(black, 2.17, [0, .42], [.295, .42], [.32, .185], [0, .185]),
-    // Huge trapezoidal outer lower air intakes flanking the nose cone (iconic Mk5 front)
-    face(gloss, 2.162, [.41, .43], [.79, .47], [.83, .21], [.44, .18]),
-    face(black, 2.17, [.435, .41], [.765, .445], [.8, .225], [.46, .195]),
-    // Side vertical air curtain slots under headlights
-    face(black, 2.166, [.78, .56], [.85, .58], [.85, .48], [.79, .47]),
-    // Aggressive front carbon splitter with outer winglet fins
-    block(carbon, 2.08, .135, s * .42, .22, .036, .84),
-    block(gloss, 2.09, .18, s * .84, .15, .095, .022),
-    // Swept-back triangular dark LED headlight housing
-    face(gloss, 2.164, [.38, .55], [.55, .645], [.82, .7], [.85, .62], [.76, .545], [.46, .52]),
-    // Multi-element internal chrome bezel
-    face(metal, 2.169, [.46, .545], [.77, .585], [.76, .595], [.46, .553]),
-  )
-  // Horizontal mesh slats inside central & outer intakes
-  for (let i = 0; i < 3; i++) {
-    parts.push(
-      block(carbon, 2.175, .23 + i * .06, s * .15, .006, .009, .26),
-      block(carbon, 2.175, .24 + i * .06, s * .61, .006, .009, .32),
-    )
-  }
-  // Sharp L-shaped continuous white LED DRL strip & 3-lens LED projectors
-  lamps.push(
-    panel(0xffffff, s, [2.175, .53, .42], [2.175, .572, .77], [2.175, .586, .765], [2.175, .544, .425]),
-    panel(0xffffff, s, [2.175, .572, .77], [2.175, .635, .83], [2.175, .642, .815], [2.175, .586, .765]),
-  )
-  for (const [z, y] of [[.53, .595], [.63, .615], [.72, .632]]) {
-    parts.push(
-      disc(0x3a4d62, 2.171, y, s * z, .024, .008, Math.PI / 2),
-      disc(metal, 2.176, y, s * z, .01, .006, Math.PI / 2),
-    )
-  }
-}
-
-// Two big round exhaust tips (one per side), wider and lower than the M5's quad tips.
-const TIPS = [.55], TIP_Y = .255
-
-function tail(parts, lights, s) {
-  parts.push(
-    // Sculpted wrapping dark taillight housing (slim swept teardrop)
-    panel(gloss, s, [-2.182, .835, .84], [-2.182, .855, .38], [-2.182, .81, .28], [-2.182, .755, .36], [-2.182, .748, .835]),
-    panel(gloss, s, [-2.182, .748, .835], [-2.12, .77, .91], [-2.12, .845, .91], [-2.182, .835, .84]),
-    panel(gloss, s, [-2.12, .77, .91], [-1.9, .8, .935], [-1.9, .84, .935], [-2.12, .845, .91]),
-    // Vertical rear fender aero outlet vents (clearly seen in uploaded_media_1)
-    panel(black, s, [-2.165, .71, .84], [-2.165, .44, .82], [-2.13, .45, .88], [-2.13, .72, .89]),
-    // Aggressive gloss-black rear diffuser with side fins & central F1 rain light surround
-    panel(gloss, s, [-2.176, .395, 0], [-2.176, .165, 0], [-2.176, .165, .82], [-2.176, .355, .76], [-2.176, .435, .62], [-2.176, .435, .25], [-2.176, .41, .16]),
-    block(carbon, -2.11, .155, s * .41, .16, .042, .82),
-    // Diffuser vertical aero strakes
-    block(black, -2.17, .23, s * .22, .055, .155, .016),
-    block(black, -2.17, .23, s * .34, .055, .155, .016),
-    // Slim horizontal red rear bumper reflectors above exhausts
-    block(0xa81224, -2.185, .405, s * .46, .01, .022, .18),
-    // Recessed license plate pocket lines
-    block(gloss, -2.18, .51, s * .29, .005, .006, .58),
-    block(gloss, -2.18, .62, s * .34, .005, .24, .006, 0, s * .42),
-    // Red rear side marker on quarter panel
-    block(0xa81224, -1.68, .44, s * .925, .095, .024, .012),
-  )
-  // Signature A90 red LED ring taillight strip wrapping cleanly around the corners
-  lights.push(
-    panel(0xffffff, s, [-2.19, .782, .33], [-2.19, .775, .835], [-2.19, .808, .835], [-2.19, .804, .36]),
-    panel(0xffffff, s, [-2.19, .822, .44], [-2.19, .818, .835], [-2.19, .836, .835], [-2.19, .836, .46]),
-    panel(0xffffff, s, [-2.19, .775, .835], [-2.128, .795, .916], [-2.128, .83, .916], [-2.19, .818, .835]),
-    panel(0xffffff, s, [-2.128, .795, .916], [-1.92, .812, .94], [-1.92, .832, .94], [-2.128, .83, .916]),
-  )
-  // Big single round brushed-chrome exhaust tip per side
-  for (const z of TIPS) parts.push(
-    part(new THREE.CylinderGeometry(.076, .076, .06, 24, 1, true).rotateZ(Math.PI / 2), metal, { x: -2.172, y: TIP_Y, z: s * z }),
-    part(new THREE.TorusGeometry(.071, .011, 8, 24).rotateY(Math.PI / 2), metal, { x: -2.192, y: TIP_Y, z: s * z }),
-    disc(black, -2.182, TIP_Y, s * z, .06, .004, Math.PI / 2),
-  )
-}
-
-// Forged 10-spoke twin-blade GR Supra wheels (gloss black + machined silver highlights) with centre cap.
-function wheelGeometry() {
-  const tube = [[.248, -.128], [.295, -.14], [.326, -.126], [.338, -.088], [.338, .088], [.326, .126], [.295, .14], [.248, .128]]
-  const parts = [
-    part(new THREE.LatheGeometry(tube.map(p => new THREE.Vector2(...p)), 36).rotateX(Math.PI / 2), tyre),
-    part(new THREE.TorusGeometry(.244, .008, 6, 36), metal, { z: .132 }),
-    disc(black, 0, 0, -.028, .248, .02),
-    disc(0x4b505a, 0, 0, .035, .188, .02),
-    disc(gloss, 0, 0, .118, .058, .04),
-    disc(metal, 0, 0, .141, .028, .006),
-  ]
-  for (let i = 0; i < 5; i++) {
-    const at = g => g.rotateZ(i * Math.PI * 2 / 5)
-    for (const k of [-1, 1]) parts.push(
-      at(block(gloss, .142, k * .034, .124, .195, .022, .022, k * .32)),
-      at(block(metal, .142, k * .034, .137, .19, .008, .004, k * .32)),
-    )
-  }
-  return merge(parts)
-}
-
-// Bright red 4-piston Brembo / GR front & rear brake calipers visible behind the open 10-spoke wheels.
-function caliperGeometry() {
-  const parts = []
-  for (let i = 0; i < 5; i++) {
-    const a = Math.PI * (.78 + i * .11)
-    parts.push(block(caliperRed, .178 * Math.cos(a), .178 * Math.sin(a), .064, .052, .068, .04, a))
-  }
-  return merge(parts)
 }
 
 // (what plate() needs: reading TJ-090, Tjusterby A90)
@@ -287,27 +82,25 @@ let _mats = null
 
 export function supraCar() {
   const parts = [
-    // Underbody tray
-    block(black, 0, .4, 0, 4.05, .48, 1.18),
-    // Toyota emblems front & rear
-    toyotaEmblem(2.178, .645, 0, .048, Math.PI / 2),
-    toyotaEmblem(-2.186, .895, 0, .052, -Math.PI / 2),
-    // Supra script chrome accent below rear emblem + GR badge on lower right
-    block(metal, -2.185, .805, 0, .005, .016, .22),
-    ...grBadge(-2.184, .635, .44),
-    // Central F1-style rear rain light housing inside diffuser (white reverse LED bar is its own mesh)
-    block(black, -2.182, .275, 0, .016, .135, .135),
-    block(0x9a1023, -2.189, .295, 0, .008, .065, .078),
+    // underbody, and the walls inside the wheel arches
+    block(black, 0, .38, 0, 3.9, .44, 1.14),
+    ...[frontAxle, rearAxle].map(x => block(black, x, .52, 0, .8, .42, 1.02)),
+    // plain oval badges, the small red GR one and the rain light in the diffuser
+    disc(metal, END - .035, .565, 0, .05, .012, Math.PI / 2).scale(1, 1, 1.35),
+    disc(metal, -END - .012, .93, 0, .045, .012, Math.PI / 2).scale(1, 1, 1.35),
+    block(caliperRed, -END - .004, .6, .42, .008, .035, .08),
+    block(0x9a1023, -END - .008, .31, 0, .008, .06, .1),
   ]
-  plate(parts, -2.185, .615, -1, '090', PLATE)
-  plate(parts, 2.178, .335, 1, '090', PLATE)
+  plate(parts, -END - .004, .6, -1, '090', PLATE)
+  plate(parts, END + .012, .36, 1, '090', PLATE)
   return assembleCar({
-    parts, paint: babyBlue, round: roundSupra, cut: .16, M: _mats ??= carMaterials(), wheel: wheelGeometry(), caliper: caliperGeometry(),
+    parts, paint: babyBlue, cut: .25, M: _mats ??= carMaterials(), caliper: caliper(caliperRed, .17),
+    wheel: spokedWheel(radius, .25, { tyre, dish: gloss, metal, hub: [disc(gloss, 0, 0, .125, .05, .04)] }),
     sides(parts, lamps, lights, revLights, s) {
-      shell(parts, s); cabin(parts, s); nose(parts, lamps, s); tail(parts, lights, s)
-      if (s > 0) revLights.push(block(0xffffff, -2.19, .235, 0, .008, .028, .07))
+      sides(parts, lamps, lights, revLights, s)
+      if (s > 0) revLights.push(block(0xffffff, -END - .01, .245, 0, .008, .035, .1))
     },
-    radius, axles: [[frontAxle, .785], [rearAxle, .81]], tips: { at: TIPS, x: -2.195, y: TIP_Y },
+    radius, axles: [[frontAxle, .785], [rearAxle, .81]], tips: { at: [EXHAUST], x: -2.195, y: EXHAUST_Y },
     beams: [2.02, .56, .68, false, 2.18, true], halfLen: END, roofY: 1.08,
   })
 }

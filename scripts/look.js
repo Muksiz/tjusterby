@@ -19,7 +19,7 @@
 //           --built (every building and full fleets; stays until stop)   (all of these are kept until changed)
 //   picture --size 1280x800   --out shots/look   --name file   --wait seconds (more, before it)
 //           --fps   also let it run for two seconds and print the frame rate
-//           --quality high|low   --renderer webgl|webgpu   --software (no GPU)   (these reload the game)
+//           --quality high|low   --renderer webgl|webgpu   --software (no GPU)   --rare bloodmoon|aurora|meteors|none   (these reload the game)
 // The first call starts a dev server of its own (this checkout's code, a free port) and a headless Chromium, and leaves
 // them running for the next ones. Before each picture the page is loaded again if a source file has changed. Errors and
 // warnings in the console since the last call are printed. Between calls the world stands still and nothing is drawn, so an
@@ -112,7 +112,7 @@ async function serve() {
 
   let browser = null, page = null, ctx = null, boot = null, loadedAt = 0, pose = null, lens = {}, last = Date.now(), nth = 0
   // (the conditions, kept from call to call)
-  const world = { time: 'day', season: 'summer', weather: 'clear', board: 'main', in: 'map', built: false, size: '1280x800', quality: 'high', renderer: 'webgl', software: false }
+  const world = { time: 'day', season: 'summer', weather: 'clear', board: 'main', in: 'map', built: false, size: '1280x800', quality: 'high', renderer: 'webgl', software: false, rare: 'none' }
   let set = '', there = false, messages = new Map()
   const note = t => { t = t.slice(0, 600); messages.set(t, (messages.get(t) ?? 0) + 1) }
 
@@ -126,7 +126,7 @@ async function serve() {
   }
 
   async function open() {
-    const [w, h] = world.size.split('x').map(Number), kind = [world.quality, world.renderer, world.software, world.built, placeId(world.in)].join()
+    const [w, h] = world.size.split('x').map(Number), kind = [world.quality, world.renderer, world.software, world.built, world.rare, placeId(world.in)].join()
     const changed = newest() > loadedAt
     if (page && !page.isClosed() && boot === kind && !changed) { await page.setViewportSize({ width: w, height: h }); return }
     const gpu = world.software ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] : ['--enable-gpu', '--ignore-gpu-blocklist', ...(process.platform === 'linux' ? ['--use-angle=vulkan', '--enable-features=Vulkan'] : []), '--enable-unsafe-swiftshader']
@@ -147,7 +147,7 @@ async function serve() {
     await page.addInitScript(([quality, renderer]) => { localStorage.clear(); localStorage.setItem('tjusterby-3d-prefs', JSON.stringify({ debug: false, autoFollow: false, quality, renderer })) }, [world.quality, world.renderer])
     await page.addInitScript(frameGate)
     const story = placeId(world.in)
-    await page.goto(story ? `${base}?dev&nobudget&place=${story}` : `${base}map.html?dev&nobudget`)
+    await page.goto(story ? `${base}?dev&nobudget&place=${story}` : `${base}map.html?dev&nobudget${world.rare === 'none' ? '' : `&${world.rare}`}`)
     if (story) await page.evaluate(storyWorld)
     // (nothing more is drawn once the loading screen fades)
     const loaded = () => { const W = window.__world, l = document.querySelector('#loader'); if (!W?.lookFrom) return false; if (l?.classList.contains('out')) W.noRender = true; return l?.hidden || W.ready }

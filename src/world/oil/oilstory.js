@@ -28,7 +28,7 @@ export const STORY_RACK = { x: 11.2, z: 431, h: 0, n: 5, at: 'Hålet' }
 // ---------- the warehouse ----------
 // its floor plan, how high it is, and its door in the west wall, where the avenue ends
 export const STORE = { x0: 238, z0: -9, x1: 286, z1: 36, h: 24, door: { z: -1.5, w: 8, h: 7 } }
-const LADDER = { x: 282.8, z: 31.5 }, HATCH = [LADDER.x - .85, LADDER.z - .85, LADDER.x + .75, LADDER.z + .85]
+export const LADDER = { x: 282.8, z: 31.5 }, HATCH = [LADDER.x - .85, LADDER.z - .85, LADDER.x + .75, LADDER.z + .85]
 // inside its walls, and with y under its roof
 export const inStore = (x, z, y = null) => x > STORE.x0 && x < STORE.x1 && z > STORE.z0 && z < STORE.z1 && (y === null || y < STORE.h - 1)
 // the bridge from the roof: along x, to a stair tower beyond the pipe rack, and from its lower landing on to the rack's walkway
@@ -260,7 +260,6 @@ function hole(s) {
     for (let k = 0; k < 9; k++) { const u = k / 8, h = y + .1 + u * 2.3, out = .75 * sin(u * PI * .8 + .4); wire([px, h, z], [px - e * .1 - e * .28 * (1 - u), h + .12, z - out]); if (k) { const v = (k - 1) / 8, o2 = .75 * sin(v * PI * .8 + .4); for (const m of [.33, .66, 1]) wire([px - e * (.1 + .28 * (1 - v)) * m, y + .1 + v * 2.3 + .12 * m, z - o2 * m], [px - e * (.1 + .28 * (1 - u)) * m, h + .12 * m, z - out * m], .012) } }
   }
   for (let k = 0; k < 10; k++) { const a = k / 10, b = (k + 1) / 10, f = t => [x - w / 2 + w * t, hill(x, z) + 2.75 - sin(t * PI) * .45, z]; wire(f(a), f(b), .02) }
-  s.spot('hal', x, 0, z - .5, 'Kryp ut', 1.7, { clue: true })
 }
 
 export function storySite(s) { hole(s); hide(s); store(s); bridge(s); towerway(s) }

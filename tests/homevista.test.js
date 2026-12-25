@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { inflateSync } from 'node:zlib'
 import { homeView, townView } from '../src/story/view.js'
 import { unpack } from '../src/story/pack.js'
-import { FINE, NEAR, REACH, canopy, createHomeVista, farTrees, grain, homeGreenery, homeGrid, homeHouses, homeRoads, outOf, poles, roadway, skylineOf, toHere, toMap } from '../src/world/home/homevista.js'
+import { FINE, NEAR, REACH, canopy, createHomeVista, farTrees, grain, groundAt, homeGreenery, homeGrid, homeHouses, homeRoads, outOf, parkBy, parkOn, poles, roadway, skylineOf, toHere, toMap } from '../src/world/home/homevista.js'
 import { PLAYER_HOME } from '../src/world/playerhome.js'
 
 const packed = name => unpack(new Uint8Array(inflateSync(readFileSync(new URL(`../public/story/${name}`, import.meta.url)))))
@@ -48,6 +48,38 @@ describe('the land', () => {
     const v = createHomeVista({ ...map, far: undefined }); expect(Number.isFinite(v.y(1000, 1000))).toBe(true); expect(v.kindAt(5000, 5000)).toBe(null)
   })
   test('the woods are only raised to their tops far off', () => { for (let d = 0; d < 240; d += 7) expect(canopy(vista, d, d * .3)).toBe(0) })
+})
+
+test('a parked car stands on the ground as it is drawn: no wheel in the air, none deep in it', () => {
+  // (a slope: up along x and down along z)
+  const xs = [-9, -4, 1, 6, 12], zs = xs, ys = zs.flatMap(z => xs.map(x => 3 + x * .2 - z * .1)), slope = { xs, zs, ys, nx: 5, nz: 5 }
+  expect(groundAt(slope, 2.3, -3)).toBeCloseTo(3.76, 6)
+  for (const a of [0, .7, 2.5, -1.9]) { const [, y, , , sx, sz] = parkOn(slope, 2, 1, a); expect(y).toBeCloseTo(3.3, 6); expect(sx).toBeCloseTo(.2, 6); expect(sz).toBeCloseTo(-.1, 6) }
+  for (const low of [false, true]) {
+    const land = run(homeGrid(vista, low))
+    for (const h of houses.near) for (const a of [0, 1, 2]) {
+      const [x, y, z, , sx, sz] = parkOn(land, ...h.at, a), c = Math.cos(a), s = Math.sin(a)
+      for (const l of [-1.76, 1.76]) for (const w of [-1.02, 1.02]) {
+        const dx = c * l + s * w, dz = c * w - s * l, over = y + dx * sx + dz * sz - groundAt(land, x + dx, z + dz)
+        if (over > .001 || over < -.35) throw new Error(`a wheel ${over} over the ground at ${h.at}`)
+      }
+    }
+  }
+})
+
+test('the neighbours park where their yards are level, off the road and clear of the house', () => {
+  let cars = 0
+  for (const low of [false, true]) {
+    const land = run(homeGrid(vista, low)), some = homeHouses(vista, clears, { low }), green = homeGreenery(vista, some, roadD, { low })
+    for (const h of some.near) for (const turn of [-.3, 0, .3]) {
+      const q = parkBy(land, some, h, turn, roadD, green); if (!q) continue
+      cars++
+      const [x, , z, , sx, sz] = q, a = h.a - PLAYER_HOME.house.a, dx = x - h.at[0], dz = z - h.at[1], l = Math.cos(a) * dx - Math.sin(a) * dz, m = Math.sin(a) * dx + Math.cos(a) * dz
+      expect(Math.hypot(sx, sz)).toBeLessThan(.16); expect(roadD(x, z)).toBeGreaterThan(1.4)
+      expect(Math.max(Math.abs(l) - h.w * 1.35 / 2, Math.abs(m) - h.d * 1.35 / 2)).toBeGreaterThan(2.1)
+    }
+  }
+  expect(cars).toBeGreaterThan(15)
 })
 
 describe('what stands on it', () => {

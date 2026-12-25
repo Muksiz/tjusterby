@@ -1,13 +1,12 @@
 // Borgå simhall from the inside (issue #427): the plan. Far bigger than the building on the map, 1 unit = 1 metre.
-// Rooms, the ways between them, the pools, stairs, columns and furniture, and from them what blocks the way, how high
-// the floor is, how a visitor walks, wades, swims and dives, and which rooms can be seen from where.
+// Rooms, the ways between them, the pools, stairs, columns and furniture, and from them how high the floor is, how a visitor
+// walks, jumps, wades, swims and dives, and which rooms can be seen from where. What blocks the way is bathsolids.js.
 // No DOM, no three.js: assets/bath/ builds the same plan in three.js, bathworld.js runs it.
 //
 // +z is south (the entrance and the sun at noon), +x east. The pools' deck is y = 0 and the entrance floor, with the aula,
 // the locker rooms and the showers, UP above it. Pools lie on both, and on terraces between and above: a pool's y is the deck
 // round it, and its water stands WATER under that.
-import { LEGS, createLegs, legsStep, legsFloor, legsPace } from '../legs.js'
-import { solidGrid } from '../walk.js'
+import { HIGH_LEGS as LEGS, createLegs, legsStep, legsFall, legsFloor, legsPace } from '../legs.js'
 import { rect, circle, blob, boundsOf, inside, nearestOn } from './bathshapes.js'
 
 export const WATER = -.12, UP = 4.8, TOP = 5.6
@@ -222,16 +221,16 @@ export function waterAt(x, z, y) {
 }
 
 // ---------- stairs, terraces, columns ----------
-// up: the way they climb; solid down to the ground, but for open ones (thin slabs one can walk under)
+// up: the way they climb; rails: where (x) a railing climbs with them; solid down to the ground, but for open ones (thin slabs one can walk under)
 export const STAIRS = [
-  { id: 'stora', room: 'hall', box: [-32, -24, -15.6, -6], up: 's', y0: 0, y1: UP, n: 28 },
+  { id: 'stora', room: 'hall', box: [-32, -24, -15.6, -6], up: 's', y0: 0, y1: UP, n: 28, rails: [-31.95, -24.05] },
   { id: 'vitaV', room: 'vita', box: [-4.5, .3, 19, 23], up: 's', y0: 0, y1: 2, n: 12 },
   { id: 'vitaH', room: 'vita', box: [5.2, 10, 19, 23], up: 's', y0: 0, y1: 2, n: 12 },
-  { id: 'sol', room: 'trapp', box: [-66.4, -60.4, -84, -74.4], up: 'n', y0: -1.2, y1: 2.6, n: 23 },
-  { id: 'torn', room: 'manet', box: [86.4, 88.6, 9, 24], up: 'n', y0: 0, y1: 7.6, n: 42 },
-  { id: 'kaskad1', room: 'hall', box: [35, 40, -13, -10], up: 'n', y0: 0, y1: 1.6, n: 9 },
-  { id: 'kaskad2', room: 'hall', box: [44, 46, -20.6, -17.6], up: 'n', y0: 1.6, y1: 3.2, n: 9 },
-  { id: 'topp', room: 'hall', box: [-49.7, -47.6, -48.6, -26.5], up: 'n', y0: UP, y1: 9, n: 26, open: true },
+  { id: 'sol', room: 'trapp', box: [-66.4, -60.4, -84, -74.4], up: 'n', y0: -1.2, y1: 2.6, n: 23, rails: [-66.35, -60.45] },
+  { id: 'torn', room: 'manet', box: [86.4, 88.6, 9, 24], up: 'n', y0: 0, y1: 7.6, n: 42, rails: [86.45, 88.55] },
+  { id: 'kaskad1', room: 'hall', box: [35, 40, -13, -10], up: 'n', y0: 0, y1: 1.6, n: 9, rails: [35.05, 39.95] },
+  { id: 'kaskad2', room: 'hall', box: [44, 46, -20.6, -17.6], up: 'n', y0: 1.6, y1: 3.2, n: 9, rails: [44.05] },
+  { id: 'topp', room: 'hall', box: [-49.7, -47.6, -48.6, -26.5], up: 'n', y0: UP, y1: 9, n: 26, open: true, rails: [-47.65] },
 ]
 // raised floors: open: one can walk under it
 export const DECKS = [
@@ -275,22 +274,27 @@ export const ROTUNDA = { x: -69, z: -45, r: 12.6, thick: .9, n: 12, w: 3.4, h: 3
 export const SLIDE = { r: .72, start: [84, 8.05, 6.7], pts: [[84, 8.05, 6.7], [81, 7.7, 6.6], [77, 7.2, 5], [73.4, 6.7, .4], [68.6, 6.1, -3.4], [63.6, 5.5, -.6], [63, 4.9, 5], [67.4, 4.3, 8.8], [73, 3.7, 8.4], [77.4, 3.1, 11.6], [76.6, 2.45, 17], [71.6, 1.75, 19.6], [66.6, 1.05, 17], [65, .5, 12.4], [65.2, .22, 9.6]], speed: 7.5 }
 
 // ---------- the furniture ----------
-// kind; x, z; ry: its turn; w, d or r: the floor it takes (else FOOT's); y: what it stands on if not the floor; free: nothing blocked
-export const FOOT = { lounger: [.72, 1.95], table: { r: .42 }, chair: { r: .24 }, bench: [1.8, .42], stool: { r: .2 }, start: [.6, .7], pot: { r: .42 }, bin: { r: .2 }, guard: [1.1, 1.3], pillar: { r: .3 }, rail: null, ring: null, shower: null, sink: null }
+// kind; x, z; ry: its turn; w, d or r: the floor it takes; y: what it stands on if not the floor. What of it is in the way, and
+// how high it is: bathsolids.js PARTS
 // the maze's inner walls: between the cells across (a) and down (b)
 export const MAZE = { a: ['11011', '01110', '11011', '10111', '01101', '11110'], b: ['101101', '110111', '011011', '111110', '101101'] }
 export const ITEMS = []
 const put = (room, kind, x, z, ry = 0, more = {}) => { ITEMS.push({ room, kind, x, z, ry, ...more }) }
 const HALF = Math.PI / 2
+// a pot's size and what grows in it (assets/bath/tropic.js plants it)
+export function potOf({ x, z, s = 1, palm }) {
+  const seed = Math.round(Math.abs(x * 7 + z * 3)), kind = palm ? 'palm' : ['fig', 'monstera', 'taro', 'banana', 'fern', 'bloom'][seed % 6]
+  return { seed, kind, R: .33 * s, H: (kind === 'fern' || kind === 'bloom' ? .62 : .5) * s }
+}
 { // the aula
   put('aula', 'desk', 5, 17.6, 0, { w: 9, d: 1.1 })
   put('aula', 'deskback', 5, 21.4, 0, { w: 9, d: .5 })
   put('aula', 'totem', 11.99, 20.2, -HALF, { w: 1.1, d: .16 })
-  put('aula', 'gates', -4.4, 22.4, 0, { free: true })
+  put('aula', 'gates', -4.4, 22.4, 0, {})
   put('aula', 'sofa', -4.9, 17.2, HALF, { w: 4.6, d: 1.15 })
   put('aula', 'sofa', -1.4, 13.3, 0, { w: 3.4, d: 1.15 })
   put('aula', 'lowtable', -1.7, 16.6, 0, { w: 1.5, d: .9 })
-  put('aula', 'rug', -2.4, 16.4, 0, { free: true })
+  put('aula', 'rug', -2.4, 16.4, 0, {})
   put('aula', 'counter', 33.6, 21, 0, { w: 11, d: .95 })
   put('aula', 'counterback', 33.6, 26.4, 0, { w: 11, d: .7 })
   put('aula', 'glasscase', 27, 23, HALF, { w: 2.4, d: .8 })
@@ -351,7 +355,7 @@ const HALF = Math.PI / 2
   put('hall', 'mushroom', 14, -21, 0, { r: .2 })
   put('hall', 'minislide', 21, -23.6, 2.4, { w: 1, d: 2.6 }); put('hall', 'duckboat', 19, -18, .7, { w: 1.4, d: 2 })
   put('hall', 'toybox', 6.4, -16.4, .2, { w: 1.4, d: .8 }); put('hall', 'boards', 1.6, -34.9, 0, { w: 1.8, d: .7 })
-  put('hall', 'trough', -43.4, -49.7, 0, { w: 2.4, d: 2.5, y: 9, free: true }); put('hall', 'trough', 40.5, -21.35, 0, { w: 3.6, d: 1.7, y: 3.2, free: true })
+  put('hall', 'trough', -43.4, -49.7, 0, { w: 2.4, d: 2.5, y: 9 }); put('hall', 'trough', 40.5, -21.35, 0, { w: 3.6, d: 1.7, y: 3.2 })
   put('hall', 'fallrock', -44, -58.4, .3, { r: 2.2 })
   for (const [x, z, a] of [[8.4, -36, 0], [33.6, -36, 0], [8.4, -57, Math.PI], [33.6, -57, Math.PI]]) put('hall', 'ladder', x, z, a)
   put('hall', 'ladder', -41, -11.6, 0, { y: UP })
@@ -378,17 +382,17 @@ const HALF = Math.PI / 2
   put('lutande', 'pot', -53.4, 18.6, 0, { s: 1.3, palm: true }); put('lutande', 'pot', -53, 5, 0, { s: 1 })
   put('gron', 'cube', 60, -43, 0, { w: 2.4, d: .6 }); put('gron', 'cube', 72, -43, 0, { w: 2.4, d: .6 }); for (const z of [-58, -54.6]) put('gron', 'lounger', 76.4, z, -HALF)
   put('gron', 'pot', 53.4, -60.6, 0, { s: 1.2 }); put('gron', 'pot', 78.6, -43.4, 0, { s: 1.3, palm: true }); put('gron', 'rail', 64.5, -49.6, 0)
-  put('aero', 'hill', 71.4, -80.9, 0, { free: true }); put('aero', 'aquarium', 55.2, -67, 0, { r: 1.25 }); put('aero', 'aquarium', 85.2, -91.2, 0, { r: 1.25 }); put('aero', 'gelseat', 61, -66.4, 0, { r: .55, c: 0 }); put('aero', 'gelseat', 63, -65.6, 0, { r: .55, c: 1 }); put('aero', 'gelseat', 71.6, -66, 0, { r: .55, c: 2 }); put('aero', 'gelseat', 73.6, -67, 0, { r: .55, c: 0 })
+  put('aero', 'hill', 71.4, -80.9, 0, {}); put('aero', 'aquarium', 55.2, -67, 0, { r: 1.25 }); put('aero', 'aquarium', 85.2, -91.2, 0, { r: 1.25 }); put('aero', 'gelseat', 61, -66.4, 0, { r: .55, c: 0 }); put('aero', 'gelseat', 63, -65.6, 0, { r: .55, c: 1 }); put('aero', 'gelseat', 71.6, -66, 0, { r: .55, c: 2 }); put('aero', 'gelseat', 73.6, -67, 0, { r: .55, c: 0 })
   for (const [x, z, a] of [[54.4, -76, HALF], [54.4, -79.4, HALF], [54.4, -82.8, HALF]]) put('aero', 'aerolounger', x, z, a); put('aero', 'rail', 64, -70.4, 0)
   { // the maze: six by six cells; a wall between two (0), or a doorway in it (1). a: across, b: down; every cell can be reached, most in more ways than one
     const X0 = -122, Z0 = -62, C = 5.8, mid = (o, i) => o + C * (i + .5), wall = (x, z, up) => put('labyrint', 'mazewall', x, z, 0, up ? { w: .36, d: C } : { w: C, d: .36 })
-    const door = (x, z, up) => { for (const e of [-1, 1]) put('labyrint', 'mazewall', up ? x : x + e * 2.05, up ? z + e * 2.05 : z, 0, up ? { w: .36, d: 1.7 } : { w: 1.7, d: .36 }); put('labyrint', 'mazehead', x, z, 0, { up, free: true }) }
+    const door = (x, z, up) => { for (const e of [-1, 1]) put('labyrint', 'mazewall', up ? x : x + e * 2.05, up ? z + e * 2.05 : z, 0, up ? { w: .36, d: 1.7 } : { w: 1.7, d: .36 }); put('labyrint', 'mazehead', x, z, 0, { up }) }
     MAZE.a.forEach((row, j) => [...row].forEach((v, i) => (v === '1' ? door : wall)(X0 + C * (i + 1), mid(Z0, j), true)))
     MAZE.b.forEach((row, j) => [...row].forEach((v, i) => (v === '1' ? door : wall)(mid(X0, i), Z0 + C * (j + 1), false)))
     for (const [i, j] of [[0, 0], [5, 0], [2, 3], [0, 3], [5, 5]]) put('labyrint', 'pot', mid(X0, i) + (i ? -1.9 : 1.9), mid(Z0, j) + 1.9, 0, { s: 1 })
   }
   // the jungle: the cliff its water falls from, banks thick with green along the walls, boulders on the shore
-  put('djungel', 'cliff', -105, -91.3, 0, { w: 12, d: 4.4 }); put('djungel', 'islet', -99.4, -79.2, 0, { free: true })
+  put('djungel', 'cliff', -105, -91.3, 0, { w: 12, d: 4.4 }); put('djungel', 'islet', -99.4, -79.2, 0, {})
   for (const [x, z, r] of [[-119.8, -91.6, 2.4], [-114.4, -91.4, 2.3], [-120.4, -85.6, 2.1], [-120.4, -80, 2], [-120.2, -74.6, 2.1], [-120.4, -69.4, 1.9], [-119.6, -65.2, 2.1], [-115.2, -64.8, 1.7], [-111.4, -64.6, 1.3], [-103.6, -64.7, 1.5], [-99.6, -64.8, 1.7], [-94.6, -64.9, 1.9], [-89.4, -65.4, 2.1], [-88.9, -70.6, 1.9], [-88.7, -76, 1.8], [-88.8, -81.4, 1.9], [-96.2, -91.8, 2.2], [-91.6, -92.6, 1.6]]) put('djungel', 'bank', x, z, 0, { r })
   for (const [x, z, r] of [[-114.6, -78.6, .7], [-114, -72.8, .55], [-92.6, -76.2, .75], [-94.4, -71, .6], [-93.2, -83, .8], [-112.8, -87, .9], [-97, -88, .8]]) put('djungel', 'boulder', x, z, x, { r })
   for (const [x, z, a] of [[-104.6, -67.6, Math.PI + .1], [-101.9, -67.4, Math.PI - .12]]) put('djungel', 'lounger', x, z, a)
@@ -402,10 +406,10 @@ const HALF = Math.PI / 2
   put('lykta', 'pot', 55.2, -37, 0, { s: 1.2, y: TOP, palm: true }); put('lykta', 'pot', 72.8, -21.4, 0, { s: 1.2, y: TOP }); put('lykta', 'table', 69.4, -29, 0, { y: TOP, laid: 2 })
   for (const [x, z, a] of [[54.6, 6, HALF], [54.6, 9, HALF], [54.6, 18.6, HALF], [54.6, 21.6, HALF], [70, -13.8, 0], [74, -13.8, 0]]) put('manet', 'lounger', x, z, a)
   put('manet', 'coral', 85.4, -10, 0, { r: 1.7 }); put('manet', 'coral', 54.6, 25.4, 1, { r: 1.4 }); put('manet', 'coral', 85, 26, 2, { r: 1.1 }); put('manet', 'rail', 58.1, 12.8, -HALF)
-  put('manet', 'minislide', 78, -13.4, .2, { w: 1, d: 2.6, free: true })
+  put('manet', 'minislide', 78, -13.4, .2, { w: 1, d: 2.6 })
   for (const [x, z] of [[-48.4, 2.4], [-31.2, 18.6], [-48.4, 18.8], [-31.4, 6.4], [-40.4, 19.2]]) put('grotta', 'lanterns', x, z, 0, { r: .45 })
   put('grotta', 'cube', -44, 19.4, 0, { w: 3, d: .7 }); put('grotta', 'cube', -48.9, 11, HALF, { w: 4, d: .7 }); put('grotta', 'rail', -33.2, 11.4, HALF)
-  put('blakalla', 'cage', -9.7, 18, 0, { free: true }); put('blakalla', 'cube', -18, 21.4, 0, { w: 4, d: .6 }); put('blakalla', 'rail', -20.6, 5.4, Math.PI); put('blakalla', 'rail', -15.4, 5.4, Math.PI)
+  put('blakalla', 'cage', -9.7, 18, 0, {}); put('blakalla', 'cube', -18, 21.4, 0, { w: 4, d: .6 }); put('blakalla', 'rail', -20.6, 5.4, Math.PI); put('blakalla', 'rail', -15.4, 5.4, Math.PI)
   put('vita', 'pot', -3.7, 26.2, 0, { s: 1.2, y: 2 }); put('vita', 'pot', 9.2, 26.2, 0, { s: 1.2, y: 2 }); put('vita', 'wedge', 2.75, 21, 0, { w: 4.9, d: 4 })
   for (const s of [-1, 1]) for (const z of [8, 12, 16, 20]) { put('neon', 'pilaster', 20 + s * 6.7, z, 0, { w: .6, d: .9 }); put('neon', 'pot', 20 + s * 6.3, z + 2, 0, { s: 1.15, palm: true }) }
   put('neon', 'rail', 18, 4.9, Math.PI); put('neon', 'rail', 22, 4.9, Math.PI)
@@ -445,58 +449,13 @@ export const SPOTS = [
 ]
 export const SPAWN = { x: 17, y: UP, z: 25.2, yaw: 0, pitch: -.05 }
 
-// ---------- what blocks the way ----------
-const storeysOf = r => r.tall ? [0, 1] : [r.y > 2.4 ? 1 : 0]
-export const storeyAt = y => y > 2.4 ? 1 : 0
-export function buildSolids() {
-  const out = [[], []]
-  const box = (lv, x0, x1, z0, z1) => { if (x1 - x0 > .01 && z1 - z0 > .01) for (const l of lv) out[l].push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, a: 0 }) }
-  // the walls, open where a way goes through on that storey
-  for (const id of ROOM_IDS) for (const lv of storeysOf(ROOMS[id])) for (const side of 'nsew') {
-    const f = faceOf(ROOMS[id], side), t0 = Math.min(f.c, f.c + f.out * .34), t1 = Math.max(f.c, f.c + f.out * .34)
-    const doors = portalsOf(id).filter(p => !p.see && sideOf(p, id) === side && storeyAt(p.y) === lv).sort((a, b) => a.c - b.c)
-    let from = f.a - .3
-    const wall = to => f.at === 'x' ? box([lv], t0, t1, from, to) : box([lv], from, to, t0, t1)
-    for (const p of doors) { wall(p.c - p.w / 2); from = p.c + p.w / 2 }
-    wall(f.b + .3)
-  }
-  // the sides of each way through
-  for (const p of PORTALS) if (!p.see) for (const s of [-1, 1]) {
-    const e = p.c + s * p.w / 2, a = Math.min(e, e + s * .3), b = Math.max(e, e + s * .3)
-    if (p.at === 'x') box([storeyAt(p.y)], p.lo, p.hi, a, b); else box([storeyAt(p.y)], a, b, p.lo, p.hi)
-  }
-  for (const c of COLUMNS) for (const lv of c.core ? [0, 1] : storeysOf({ ...ROOMS[c.room], tall: ROOMS[c.room].tall && !(c.top < UP) })) out[lv].push(c.r ? { x: c.x, z: c.z, r: c.r } : { x: c.x, z: c.z, w: c.w, d: c.w, a: 0 })
-  { // the arcade under the dome
-    const R = ROTUNDA, step = Math.PI * 2 / R.n, half = (step * (R.r + R.thick / 2) - R.w) / 2
-    for (let i = 0; i < R.n; i++) {
-      const a = (i + .5) * step
-      for (const o of [-half * .62, 0, half * .62]) { const b = a + o / R.r; out[0].push({ x: R.x + Math.cos(b) * (R.r + R.thick / 2), z: R.z + Math.sin(b) * (R.r + R.thick / 2), w: R.thick, d: half * .76, a: -b }) }
-    }
-  }
-  // railings: the balcony's, open at the stair; the stair's sides; the tower's; round the hole in the lantern's floor
-  box([1], -34, -32, -6.1, -5.9); box([1], -34.1, -33.9, -26.5, -6); box([1], -24, -6, -6.1, -5.9); box([1], -6.1, -5.9, -6, 0)
-  for (const x of [-32.05, -23.95]) box([0, 1], x - .08, x + .08, -15.6, -6)
-  box([1], 83.5, 83.7, 4.4, 5.9); box([1], 83.5, 83.7, 7.5, 9); box([1], 83.5, 88.7, 4.3, 4.5); box([1], 83.5, 86.3, 8.9, 9.1); box([0, 1], 86.24, 86.4, 9, 24); box([0, 1], 88.6, 88.8, 4.4, 24)
-  for (const x of [-66.4, -60.4]) box([0], x - .1, x + .1, -84, -74.4)
-  for (let i = 0; i < 40; i++) {
-    const a = i / 40 * Math.PI * 2, end = SPIRAL.a0 + SPIRAL.turn, off = Math.abs(Math.atan2(Math.sin(a - end), Math.cos(a - end)))
-    if (off > .46) out[1].push({ x: SPIRAL.x + Math.cos(a) * 3.46, z: SPIRAL.z + Math.sin(a) * 3.46, r: .1 })
-  }
-  // the slanting wall between its openings
-  { let x = -86; for (const c of [-82, -75.5, -69, -62.5, null]) { box([0], x, c === null ? -52 : c - 1.6, 15, 20); if (c !== null) x = c + 1.6 } }
-  for (const it of ITEMS) {
-    const f = it.r ? { r: it.r } : it.w ? [it.w, it.d] : FOOT[it.kind]
-    if (!f || it.free) continue
-    // (on the terraces only for who stands up there; on the ground of a tall room only for who is down there)
-    const lv = storeyAt(it.y ?? ROOMS[it.room].y), s = f.r ? f.r * (it.kind === 'pot' ? it.s : 1) : 0
-    const o = s ? { x: it.x, z: it.z, r: s } : { x: it.x, z: it.z, w: f[0], d: f[1], a: it.ry }
-    out[lv].push(o)
-    if (it.kind === 'parapet') out[1].push(o)
-  }
-  return out
-}
-
 // ---------- the floor ----------
+// the two islands that rise out of their pools: rx, rz their half widths; h: how high at that share of the way out
+const MOUNDS = [
+  { room: 'aero', x: 71.4, z: -80.9, rx: 3.6, rz: 2.35, h: d => 1 - d * d * .95 },
+  { room: 'djungel', x: -99.4, z: -79.2, rx: 2, rz: 2, h: d => .42 * (1 - d * d) },
+]
+const moundAt = (room, x, z) => { for (const m of MOUNDS) if (m.room === room) { const d = Math.hypot((x - m.x) / m.rx, (z - m.z) / m.rz); if (d < 1) return m.h(d) } return 0 }
 const _all = ROOM_IDS.map(id => ROOMS[id])
 export function roomAt(x, z, y = 0) {
   let best = null
@@ -504,6 +463,13 @@ export function roomAt(x, z, y = 0) {
   return best
 }
 const PI2 = Math.PI * 2
+// each open stair's step over (x, z), however high: f(its height, how far down its underside is)
+export function climbAt(x, z, f) {
+  for (const s of STAIRS) if (s.open) { const h = stairAt(s, x, z); if (h !== null) f(h, .35) }
+  const S = SPIRAL, dx = x - S.x, dz = z - S.z, r2 = dx * dx + dz * dz
+  if (r2 > S.r1 ** 2 || r2 < S.r0 ** 2) return
+  for (let a = (Math.atan2(dz, dx) - S.a0 + PI2 * 2) % PI2; a <= S.turn; a += PI2) f(S.y0 + Math.min(S.n, Math.floor(a / S.turn * S.n) + 1) / S.n * (S.y1 - S.y0), S.thick)
+}
 // The height underfoot at (x, z) for somebody whose feet are at y: the highest floor they can step up to, or -Infinity
 // where there is none, or where something stands in the way (a stair's side, a step at head height)
 export function floorAt(x, z, y = 0, low = 0, air = 0) {
@@ -514,20 +480,20 @@ export function floorAt(x, z, y = 0, low = 0, air = 0) {
     if (!inBox(r.box, x, z)) continue
     if (r.id === 'lykta' && (x - SPIRAL.x) ** 2 + (z - SPIRAL.z) ** 2 < SPIRAL.hole ** 2) continue
     const p = poolAt(x, z, r.id, r.y)
-    on(p ? r.y - depthIn(p, x, z) : r.y)
+    on(p ? r.y - depthIn(p, x, z) : r.y + moundAt(r.id, x, z))
   }
   for (const p of PORTALS) if (!p.see && inBox(p.box, x, z)) on(p.floor)
-  for (const s of STAIRS) { const h = stairAt(s, x, z); if (h !== null) { if (h > top && y < h - .1) { if (!s.open || y + 1.8 - low > h - .5) shut = true } else on(h) } }
+  for (const s of STAIRS) { const h = stairAt(s, x, z); if (h !== null) { if (h > top && y < h - .1) { if (!s.open || y + 1.8 - low + air > h - .5) shut = true } else on(h) } }
   for (const d of DECKS) if (inBox(d.box, x, z)) {
     const p = poolAt(x, z, d.room, d.y)
-    if (p) { const h = d.y - depthIn(p, x, z); if (h > top && !(d.open && y + 1.75 - low < h - .2)) shut = true; else on(h); continue }
-    if (d.y > top && !(d.open && y + 1.75 - low < d.y - d.thick)) shut = true; else on(d.y) }
+    if (p) { const h = d.y - depthIn(p, x, z); if (h > top && !(d.open && y + 1.75 - low + air < h - .2)) shut = true; else on(h); continue }
+    if (d.y > top && !(d.open && y + 1.75 - low + air < d.y - d.thick)) shut = true; else on(d.y) }
   const S = SPIRAL, dx = x - S.x, dz = z - S.z, r2 = dx * dx + dz * dz
   if (r2 < S.r1 ** 2 && r2 > S.r0 ** 2) {
     const a = (Math.atan2(dz, dx) - S.a0 + PI2 * 2) % PI2
     for (let k = 0; a + k * PI2 <= S.turn; k++) {
       const h = S.y0 + Math.min(S.n, Math.floor((a + k * PI2) / S.turn * S.n) + 1) / S.n * (S.y1 - S.y0)
-      if (h > top && h - S.thick < y + 1.72 - low) shut = true
+      if (h > top && h - S.thick < y + 1.72 - low + air) shut = true
       on(h)
     }
   }
@@ -535,68 +501,104 @@ export function floorAt(x, z, y = 0, low = 0, air = 0) {
 }
 
 // ---------- walking, wading, swimming ----------
-export function createBathEnv() {
-  const lists = buildSolids()
-  return { lists, solids: lists.map(l => solidGrid(l, 6)) }
-}
-export const createBather = (at = SPAWN) => ({ ...at, legs: createLegs(), lift: 0, vy: 0, swim: false, dive: 0, under: false, pool: null, level: 0, wade: 0, stride: 0 })
+export const createBather = (at = SPAWN) => ({ ...at, legs: createLegs(), lift: 0, vy: 0, loose: false, smooth: 0, swim: false, dive: 0, under: false, pool: null, level: 0, wade: 0, stride: 0 })
 const _p = { x: 0, z: 0 }, TURNS = [0, .6, -.6, 1.15, -1.15]
 const WET = { y: 0, level: WATER }
 const wetAt = (x, z, y) => waterAt(x, z, y) ?? (y < 0 && PORTALS.some(p => p.wet && inBox(p.box, x, z)) ? WET : null)
-// One frame. input: { f, s, run, dive }; me.pace, me.drift: how many times as fast as usual they go, and a river carries (the
-// story's: story/swimworld.js). Returns what happened: 'splash', 'exit', 'step' or null
+// One frame. input: { f, s, run, jump, crouch }; me.pace, me.drift: how many times as fast as usual they go, and a river carries
+// (the story's: story/swimworld.js); env: bathsolids.js createBathEnv. In the air me.y is the floor below and me.legs.h how high
+// the feet are over it: they go over an edge, over a railing if they are higher than it, and down on whatever is below,
+// unhurt, or into the water. Returns what happened: 'splash', 'land' (from high up), 'exit' or null
 export function stepBather(me, input, dt, env) {
   const f = input.f || 0, s = input.s || 0, len = Math.hypot(f, s)
-  let event = null
+  let event = null, down = 0
   // (a diver lies flat: asked for by where the body is, not where the feet would stand)
-  const lie = me.dive * 1.1, legs = me.legs, y0 = me.y, air = !me.swim && !me.dive && legs.up ? legs.h : 0, low = legs.duck * LEGS.low
+  const lie = me.dive * 1.1, legs = me.legs, low = legs.duck * LEGS.low, feet0 = me.y + legs.h
+  if ((me.swim || me.dive) && legs.up) Object.assign(legs, { up: false, h: 0, v: 0, arc: 0, tuck: 0, duck0: 0 })
+  // the floor under somebody in the air is now h high
+  const over = h => { const v = legs.v; legsFloor(legs, h - me.y); me.y = h; if (legs.landed) down = Math.max(down, -v, .01) }
+  // to (x, z), if one can be there: down over an edge only into the water, in the air, or off a thing one has jumped up on
+  const go = (x, z) => {
+    const up = legs.up, y = me.y + (up ? 0 : lie), h = env.standAt(x, z, y, low, up ? legs.h : 0), { loose } = env
+    if (h === -Infinity) return false
+    if (!up && y - h > .75) {
+      if (me.loose) legsFall(legs, LEGS)
+      else { const w = wetAt(x, z, h); if (!w || w.y - me.y > 3 || me.y - w.y > .6) return false }
+    }
+    me.x = x; me.z = z
+    if (legs.up) over(h)
+    if (!legs.up) me.loose = loose
+    return true
+  }
+  const push = (x, z) => env.push(x, z, BATHER.r, _p, me.y + legs.h, legs.up, legs.up ? low : lie)
   if (len > 1e-4) {
     const sin = Math.sin(me.yaw), cos = Math.cos(me.yaw), wade = clamp(me.wade / 1.1, 0, 1)
     const land = input.run ? BATHER.run : BATHER.speed, wet = input.run ? BATHER.dash : BATHER.swim
-    const go = (land + (wet - land) * wade) * (me.swim ? 1 : legsPace(legs)) * (me.pace ?? 1) * dt, vx = (-sin * f + cos * s) / len, vz = (-cos * f - sin * s) / len
-    const grid = env.solids[storeyAt(me.y)]
-    // (straight on, or else the nearest way along what stops it: a pool's side, a stair's)
-    for (const turn of TURNS) {
-      const c = Math.cos(turn), k = Math.sin(turn), d = go * (turn ? c * .9 : 1)
-      grid.push(me.x + (vx * c - vz * k) * d, me.z + (vx * k + vz * c) * d, BATHER.r, _p)
-      const h = floorAt(_p.x, _p.z, me.y + lie, low, air)
-      if (h === -Infinity) continue
-      // (down: a step, or into the water; never off a terrace)
-      if (me.y + lie - h > .75) { const w = wetAt(_p.x, _p.z, h); if (!w || w.y - me.y > 3 || me.y - w.y > .6) continue }
-      const gone = Math.hypot(_p.x - me.x, _p.z - me.z)
-      if (turn && gone < go * .08) continue
+    const far = (land + (wet - land) * wade) * (me.swim ? 1 : legsPace(legs, LEGS)) * (me.pace ?? 1) * dt, vx = (-sin * f + cos * s) / len, vz = (-cos * f - sin * s) / len
+    // (long steps are taken in pieces, so nothing thin is stepped through)
+    for (let i = 0, n = Math.max(1, Math.ceil(far / .2)); i < n; i++) {
+      let gone = 0
+      // (straight on, or else the nearest way along what stops it: a pool's side, a stair's)
+      for (const turn of TURNS) {
+        const c = Math.cos(turn), k = Math.sin(turn), d = far / n * (turn ? c * .9 : 1), { x, z } = me
+        push(x + (vx * c - vz * k) * d, z + (vx * k + vz * c) * d)
+        const way = Math.hypot(_p.x - x, _p.z - z)
+        if (turn && way < far / n * .08 || !go(_p.x, _p.z)) continue
+        gone = way
+        break
+      }
+      if (!gone) break
       me.stride += gone
-      me.x = _p.x; me.z = _p.z
-      break
     }
   }
   if (me.pool?.flow && me.wade > .4) { // the river carries one round
-    const b = me.pool.bounds, dx = me.x - (b.x0 + b.x1) / 2, dz = (me.z - (b.z0 + b.z1) / 2) * 1.7, l = Math.hypot(dx, dz) || 1, go = me.pool.flow * (me.drift ?? 1) * dt
-    env.solids[0].push(me.x - dz / l * go, me.z + dx / l * go, BATHER.r, _p)
+    const b = me.pool.bounds, dx = me.x - (b.x0 + b.x1) / 2, dz = (me.z - (b.z0 + b.z1) / 2) * 1.7, l = Math.hypot(dx, dz) || 1, by = me.pool.flow * (me.drift ?? 1) * dt
+    push(me.x - dz / l * by, me.z + dx / l * by)
     if (inPool(me.pool, _p.x, _p.z)) { me.x = _p.x; me.z = _p.z } else if (inPool(me.pool, _p.x, me.z)) me.x = _p.x; else if (inPool(me.pool, me.x, _p.z)) me.z = _p.z
   }
-  const f0 = floorAt(me.x, me.z, me.y + lie, low, air), floor = f0 === -Infinity ? me.y : f0, wet = wetAt(me.x, me.z, floor), level = wet ? wet.level : 0, depth = wet ? level - floor : 0
-  const was = me.wade
-  me.swim = depth > WATER - FLOAT - .02
-  // C goes down and Space comes up; with neither, a diver stays at the depth they are at
-  if (depth > .85) me.dive = clamp(me.dive + ((input.crouch ? .95 : 0) - (input.jump ? 1.25 : 0)) * dt, 0, 1)
-  else me.dive = me.dive < .01 ? 0 : me.dive * Math.exp(-3 * dt)
-  // (on the feet: a jump, or the knees bent; from the water's edge a jump lands in it)
-  if (me.swim || me.dive) { if (legs.up || legs.h) { legs.h = legs.arc = legs.v = legs.tuck = legs.duck0 = 0; legs.up = false; event = 'splash' } legs.duck *= Math.exp(-9 * dt); legs.tuck = legs.duck; me.lift = -legs.duck * LEGS.low }
-  let want = floor
-  const inAir = legs.up
-  if (me.swim) want = level + FLOAT - WATER
-  // (under water the eyes sink to half a metre over the bottom)
-  if (me.dive > .01) want += (floor + .55 - BATHER.eye - want) * me.dive
-  if (inAir && !me.swim && !me.dive) { me.vy = 0; me.y = want; legsFloor(legs, me.y - y0) }
-  else if (want < me.y - .3 && !me.swim && !me.dive) { me.vy += 12 * dt; me.y = Math.max(want, me.y - me.vy * dt) }
-  else { me.vy = 0; me.y += (want - me.y) * Math.min(1, dt * (me.swim ? 6 : 14)) }
-  if (!me.swim && !me.dive) {
-    me.lift = legsStep(legs, input, dt)
+  // (falling past something: clear of its side)
+  if (legs.up) { push(me.x, me.z); if (_p.x !== me.x || _p.z !== me.z) go(_p.x, _p.z) }
+  const f0 = env.standAt(me.x, me.z, me.y + (legs.up ? 0 : lie), low, legs.up ? legs.h : 0), floor = f0 === -Infinity ? me.y : f0, wet = wetAt(me.x, me.z, floor), level = wet ? wet.level : 0, depth = wet ? level - floor : 0
+  const was = me.wade, deep = depth > WATER - FLOAT - .02, afloat = level + FLOAT - WATER
+  if (legs.up) over(floor); else if (f0 !== -Infinity) me.loose = env.loose
+  // into the water: under it for a moment, the deeper the higher one came from
+  // (asked for a frame ahead: a swimmer hangs just over some pools' floors)
+  if (legs.up && deep && me.y + legs.h + (legs.v - LEGS.gravity * dt) * dt <= afloat) {
+    me.y = Math.max(me.y + legs.h - Math.min(.9, Math.max(0, -legs.v) * .12), floor - .45)
+    Object.assign(legs, { up: false, h: 0, v: 0, arc: 0, tuck: 0, duck0: 0 })
   }
-  me.wade = wet ? Math.max(0, Math.min(depth, level - me.y)) : 0
+  const inAir = legs.up
+  me.swim = deep && !inAir
+  // C goes down and Space comes up; with neither, a diver stays at the depth they are at
+  if (depth > .85 && !inAir) me.dive = clamp(me.dive + ((input.crouch ? .95 : 0) - (input.jump ? 1.25 : 0)) * dt, 0, 1)
+  else me.dive = me.dive < .01 ? 0 : me.dive * Math.exp(-3 * dt)
+  if (me.swim || me.dive) { legs.duck *= Math.exp(-9 * dt); legs.tuck = legs.duck; me.lift = -legs.duck * LEGS.low; me.smooth = 0 }
+  if (!inAir) {
+    let want = me.swim ? afloat : floor
+    // (under water the eyes sink to half a metre over the bottom)
+    if (me.dive > .01) want += (floor + .55 - BATHER.eye - want) * me.dive
+    if (want < me.y - .3 && !me.swim && !me.dive) { me.vy += 12 * dt; me.y = Math.max(want, me.y - me.vy * dt) }
+    else { me.vy = 0; me.y += (want - me.y) * Math.min(1, dt * (me.swim ? 6 : 14)) }
+  } else me.vy = 0
+  if (!me.swim && !me.dive) {
+    // (the eyes glide up what the feet took at once)
+    const rose = down || inAir ? me.y + legs.h - feet0 : 0
+    me.smooth = clamp(me.smooth * Math.exp(-dt * 13) - (rose > .02 ? rose : 0), -.6, 0)
+    if (Math.abs(me.smooth) < 1e-3) me.smooth = 0
+    const v = legs.v
+    me.lift = legsStep(legs, input, dt, LEGS)
+    if (legs.landed) down = Math.max(down, -v)
+    if (legs.up) {
+      const high = me.y + legs.h + BATHER.eye + .14 - legs.duck * LEGS.low - env.ceilingAt(me.x, me.z, me.y + legs.h - .5)
+      if (high > 0) { const k = Math.min(high, legs.h); legs.h -= k; legs.arc -= k; legs.v = Math.min(0, legs.v); me.lift -= k }
+    }
+    me.lift += me.smooth
+  }
+  if (down) { legs.landed = true; if (down > 4.5) event = 'land' }
+  const feet = me.y + legs.h
+  me.wade = wet ? clamp(level - feet, 0, depth) : 0
   me.pool = wet; me.level = level
-  if (was < .05 && me.wade > .05 && depth > .6) event = 'splash'
+  if (was < .05 && me.wade > .05 && (depth > .6 || down > 4.5)) event = 'splash'
   me.under = !!wet && me.y + BATHER.eye + me.lift < level - .02
   if (me.y > UP - .5 && me.z > ROOMS.aula.box[3] - .55 && Math.abs(me.x - 17) < 3) event = 'exit'
   return event

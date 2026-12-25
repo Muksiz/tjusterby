@@ -33,10 +33,10 @@ export const KREPPELBY = [972, -42]
 export const RAIL = [[-95, 236], [0, 242], [100, 248], [200, 249], [270, 245], [320, 240], [372, 234], [420, 229], [470, 222],
   [520, 206], [566, 186], [610, 170], [650, 162], [700, 158], [760, 151], [805, 148], [845, 156], [877, 151], [897, 135], [912, 113], [922, 92], [930, 72], [938, 53], [950, 33], [966, 17], [985, 9], [1010, 8], [1040, 11], [1075, 15], [1110, 21], [1135, 24]]
 export const AIR = { x: 190, y: 12, len: 190, a: 0 }
-// road signs by the roads: [text, x, z, facing (radians), kind]; kind 'e18' is the green motorway shield
+// road signs by the roads: [text, x, z, facing (radians), kind]; kind 'smallE18' is the green motorway shield
 export const SIGNS = [
-  ['E18', 150, 430, .3, 'e18'], ['E18', 470, 178, .2, 'e18'],
-  ['Porvoo\nBorgå', 296, 298, .2, 'place'], ['Kullo', 187, 383, -.2, 'place'], ['Tjusterby\nTyysteri', 348, 222, -.1, 'small'],
+  ['E18', 150, 430, .3, 'smallE18'], ['E18', 470, 178, .2, 'smallE18'],
+  ['Porvoo\nBorgå', 296, 298, .2, 'small'], ['Kullo', 187, 383, -.2, 'small'], ['Tjusterby\nTyysteri', 348, 222, -.1, 'small'],
 ]
 
 // small place-name signs set by hand on the map (map units, not the old board's): [text, x, z, a (rotation.y, the face

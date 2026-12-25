@@ -416,8 +416,9 @@ describe('on the real map', () => {
     expect(holes).toEqual([])
   })
   // (it stopped as at a cliff's edge at the inner corner, where the asphalt reaches past both roads' widths)
-  test('the car turns off Helsingforsvägen into Åminsbyvägen up on the bridge over the motorway, cutting the corner', () => {
-    const car = createCar(794, 863.5, 8, Math.atan2(-6.2, -4.3)), way = [[792.8, 870], [792.5, 873], [793.8, 876], [797, 881]]
+  test('the car turns off Tjusterby\'s bridge on to a ramp up over the motorway, cutting the corner', () => {
+    // (v121's south ramp junction: from 14 out on the bridge to 14 down the westbound ramp, inside the corner)
+    const car = createCar(1121.9, 632, 9.2, -Math.PI / 2), way = [[1120.6, 637.5], [1118, 641.3], [1113.8, 643.3], [1107.2, 645.4]]
     let k = 0, stops = 0
     for (let i = 0; i < 900 && k < way.length; i++) {
       const [x, z] = way[k], want = Math.atan2(-(z - car.z), x - car.x) - car.h

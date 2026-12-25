@@ -1,7 +1,7 @@
 // Detailed 1:1 metre A-frame house architecture for the player's starting home (world/home/homeworld.js):
 // charcoal board-and-batten exterior, steep brown standing-seam roof with cut-out skylights, glazed gables, a boarded
 // ceiling on real rafters, loft, wide-plank floor, tiled bathroom and aspen sauna. The shell (roof and outside) and the
-// rooms are two meshes: the rooms are cut along the roof (pieces.js underRoof), so nothing in them shows outside.
+// rooms are two meshes: the rooms and the sauna's glass are cut along the roof (pieces.js underRoof), so nothing in them shows outside.
 import * as THREE from 'three/webgpu'
 import { materialOpacity, smoothstep, uv } from 'three/tsl'
 import { outdoorFinish, rainGlass } from './finish.js'
@@ -446,7 +446,7 @@ export function buildHomeArchitecture(S = createSurfaces({ size: 16 })) {
   const glassMat = S.light(S.plain({ color: 0xdaf0fa, roughness: .05, metalness: .1, transparent: true, opacity: .2, side: THREE.DoubleSide }), true)
   const glassMesh = new THREE.Mesh(join(glass), glassMat)
   const beads = rainGlass(glassMesh)
-  const bronzeMesh = new THREE.Mesh(join(bronze), S.mat({ relief: false, transparent: true, depthWrite: false, opacity: .3 }))
+  const bronzeMesh = new THREE.Mesh(underRoof(join(bronze)), S.mat({ relief: false, transparent: true, depthWrite: false, opacity: .3 }))
   const glowMat = S.glow(0xffc872)
   const glowMesh = new THREE.Mesh(join(glow), glowMat)
   shellMesh.name = 'home-shell'; glassMesh.name = 'home-glass'

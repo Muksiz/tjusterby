@@ -131,7 +131,8 @@ describe('the fleets on the main map', () => {
         if (!id || ['lot', 'field', 'ring', 'loopin', 'loopout'].includes(id)) continue
         n++
         const R = 2 / (ang(h(L[i - K], L[i]), h(L[i], L[i + K])) || 1e-9)
-        if (R >= 2.5) continue
+        // (2.4: Västra Mannerheimleden's bend at (1388, 355) is 2.5, a hair either way by where the samples fall)
+        if (R >= 2.4) continue
         // (the street turning back on itself over 12 either way: a Y with no other way through, Finnbyvägen's at
         // Järnbölevägen)
         if (ang(h(L[i - W], L[i - W + 4]), h(L[i + W - 4], L[i + W])) > 2.1) continue

@@ -6,9 +6,9 @@
 // stay on the asphalt through them.
 import '../scripts/lib/canvas-stub.js'
 import { test, expect, describe, afterAll } from 'bun:test'
-import { levelJunctions, rampSeams, platformOf, FLAT, STEEP } from '../src/world/junctiongrade.js'
+import { levelJunctions, rampMouths, rampSeams, platformOf, FLAT, STEEP } from '../src/world/junctiongrade.js'
 import { nodeShape, nodeTriangles } from '../src/world/roadgeom.js'
-import { segsAt, fromNode, nearestOn, TYPES } from '../src/world/roadgraph.js'
+import { segsAt, fromNode, nearestOn, pointAt, TYPES } from '../src/world/roadgraph.js'
 import { mainMap, mainRoutes, restoreMap } from '../scripts/lib/mainmap.js'
 
 // a network: nodes { id: [x, z, y, kind] }, segs [id, a, b, pts [[x, z, y, row?]], type]
@@ -123,6 +123,25 @@ describe('the main map\'s junctions', () => {
     }
     // (before: 40)
     expect(steep.length).toBeLessThan(32)
+  })
+
+  test('no ramp drops away from the road it leaves while it lies beside it, nor is a cliff further down (Nestevägen, Sköldviksvägen)', () => {
+    const bad = []
+    for (const nd of junctions) {
+      const at = segsAt(N, nd.id), on = at.filter(s => s.type !== 'ramp' && s.type !== 'motorvag')
+      if (on.length < 2) continue
+      for (const ramp of at.filter(s => s.type === 'ramp')) {
+        const P = fromNode(ramp, nd.id)
+        for (const p of P) {
+          const near = on.map(s => nearestOn(s.pts, p)).sort((a, b) => a.d - b.d)[0], seg = on.find(s => nearestOn(s.pts, p).d === near.d)
+          if (near.d > 6) break
+          if (pointAt(seg.pts, near.s)[2] - p[2] > .6) { bad.push([nd.id, ramp.street]); break }
+        }
+        // (v116 has another road to cross on its way)
+        if (steepest(P) > (ramp.street === 'v116' ? .27 : .2)) bad.push([nd.id, ramp.street, steepest(P)])
+      }
+    }
+    expect(bad).toEqual([])
   })
 
   test('their kerb corners keep off the carriageways they join (no hooks across a slip road)', () => {
@@ -245,8 +264,36 @@ describe('rampSeams', () => {
     } }
     expect(rampSeams(N)).toBe(1)
     const P = N.segs.arm.pts
-    for (const p of P) if (p[1] < 5.8) expect(p[2]).toBeCloseTo(6 + p[0] * .05, 1)
+    for (const p of P) if (p[1] < 3.7) expect(p[2]).toBeCloseTo(6 + p[0] * .05, 1)
     expect(P[0][2]).toBe(6); expect(P.at(-1)[2]).toBe(6)
     for (let i = 1; i < P.length; i++) expect(Math.abs(P[i][2] - P[i - 1][2])).toBeLessThan(.25)
+  })
+})
+
+describe('rampMouths', () => {
+  const make = rise => net({ n: [0, 0, 6], w: [-60, 0, 6], e: [60, 0, 6 + 60 * rise], m: [30, 60, 1, 'merge'] }, [
+    ['on', 'n', 'e', line(0, 60, x => 6 + x * rise)], ['off', 'n', 'w', line(0, 60, () => 6).map(([x, z, y]) => [-x, z, y])],
+    // (leaving at a slant, down 5 over its first 40, then level beside the motorway: its lane's rows)
+    ['arm', 'n', 'm', Array.from({ length: 31 }, (_, i) => [i, i * i / 15, Math.max(1, 6 - Math.hypot(i, i * i / 15) / 8), ...i > 25 ? [[[0, 0, 1], [0, 0, 1]]] : []]), 'ramp']])
+  test('a ramp stays level with a road that climbs beside it until it is clear, then goes down evenly to its lane', () => {
+    const N = make(.1), lane = N.segs.arm.pts.slice(26).map(p => p[2])
+    N.segs.on.street = N.segs.off.street = 'r'
+    expect(rampMouths(N)).toBe(1)
+    const P = N.segs.arm.pts
+    for (const p of P) if (p[1] < 4) expect(Math.abs(6 + p[0] * .1 - p[2])).toBeLessThan(.6)
+    expect(P[0][2]).toBe(6)
+    expect(P.slice(26).map(p => p[2])).toEqual(lane)
+    expect(steepest(P)).toBeLessThan(.25)
+  })
+  test('where it crosses over another road it keeps its height', () => {
+    const N = make(.1), P = N.segs.arm.pts, over = P[14], y = over[2], next = P.slice(14).map(p => p[2])
+    expect(rampMouths(N, new Map([[N.segs.arm, new Set([over])]]))).toBe(1)
+    expect(over[2]).toBe(y)
+    expect(P.slice(14).map(p => p[2])).toEqual(next)
+  })
+  test('one level with its road already is left alone', () => {
+    const N = make(0)
+    for (const p of N.segs.arm.pts) p[2] = 6
+    expect(rampMouths(N)).toBe(0)
   })
 })

@@ -14,7 +14,7 @@ import * as THREE from 'three/webgpu'
 import { createBox } from './m5drive.js'
 import { createCockpit } from '../assets/vehicles/cockpit.js'
 import { playerCar } from '../assets/vehicles/m5.js'
-import { poseCar, damageCar, resetCarDamage } from '../assets/vehicles/playercar.js'
+import { poseCar, rideWheels, damageCar, resetCarDamage } from '../assets/vehicles/playercar.js'
 import { supraCar } from '../assets/vehicles/supra.js'
 import { createDebris } from './debris.js'
 import { createSkidMarks } from './skidmarks.js'
@@ -25,10 +25,12 @@ import { createWindscreen } from '../assets/vehicles/windscreen.js'
 import { brakeReflection, headlights } from '../assets/vehicles/lights.js'
 import { CAR_SIZE } from './vehicles.js'
 import {
-  WALKER, CRASH, solidGrid, createSurface, createWalker, walkStep, freeSpot, createCar, driveStep, walkerYaw,
+  WALKER, CRASH, solidGrid, createSurface, createWalker, walkStep, freeSpot, createCar, standCar, driveStep, walkerYaw,
   exitSpot, createChase, chaseStep, createCrashCam, crashCamStep, mapViewFrom, KMH,
 } from './walk.js'
+import { withTrunks } from './trunks.js'
 import { easeInOut } from './geo.js'
+import { NO_ZOOM } from './zoom.js'
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 // the mouse: radians a pixel; how far up and down the walker looks; the follow camera's tilt
@@ -72,11 +74,12 @@ export function meshFootprints(roots, ground) {
   return out
 }
 
-// o: { scene, camera, controls, el, keys, reduce, hooks (onWalk(state), onFollow), ground(x, z) (as drawn), winter() and snowFall() (0..1), roadSnow() (roadsnow.js, or null), water(x, z)
-// (deep), level(x, z) (the water's surface, -Infinity on land), board() ('main' or 'lovisa': the one on show), between(x, z) (out on the road between them), fade(then) (black, then() and light again), roads() (the streets now), bounds, solids() (boxes and circles: walk.js solidGrid's), night(), letGo() (stop
-// following and flights), fov(deg) (sets the camera's lens and frames the view again) }
+// o: { scene, camera, controls, el, keys, reduce, hooks (onWalk(state), onFollow), ground(x, z) (as drawn), drawn (what a car's wheels stand on: walk.js createSurface), winter() and snowFall() (0..1), roadSnow() (roadsnow.js, or null), water(x, z)
+// (deep), level(x, z) (the water's surface, -Infinity on land), board() ('main' or 'lovisa': the one on show), between(x, z) (out on the road between them), fade(then) (black, then() and light again), roads() (the streets now), bounds, solids() (boxes and circles: walk.js solidGrid's), trunks() (the trees: trunks.js createTrunks'), night(), letGo() (stop
+// following and flights), zoom (the right mouse button's: zoom.js), fov(deg) (sets the camera's lens and frames the view again) }
 export function createFirstPerson(o) {
   const { camera, controls, el, keys } = o
+  const zoom = o.zoom ?? NO_ZOOM
   let on = false, mode = null // 'walk', 'drive', or 'leave' on the way back up
   // Sample successive beam rows on the current deck, below any overpass.
   let beamY = 0
@@ -87,7 +90,7 @@ export function createFirstPerson(o) {
   const own = { m5: null, supra: null }, KINDS = ['m5', 'supra'], board = () => o.board?.() ?? 'main'
   const stuck = createStuck()
   let near = null, recovering = false
-  const out = []
+  const out = [], drawn = [null, null]
   const models = { m5: null, supra: null }, interiors = { m5: null, supra: null }
   let env = null, envRoads = null, me = null, car = null, carModel = null, chase = null, crashCam = null, debris = null, skids = null, tracks = null, lookAt = new THREE.Vector3()
   // (inside: the driver's own view, which is where one starts; seat: it was so before the crash, and is again after it)
@@ -121,8 +124,8 @@ export function createFirstPerson(o) {
     const roads = o.roads()
     if (!env || envRoads !== roads || env.roadsN !== roads.length) {
       env = {
-        solids: solidGrid(o.solids()),
-        surface: createSurface({ ground: o.ground, roads, segments: o.segments(), shapes: o.shapes?.() }),
+        walls: null, solids: null,
+        surface: createSurface({ ground: o.ground, roads, segments: o.segments(), shapes: o.shapes?.(), drawn: o.drawn }),
         water: o.water,
         level: o.level ?? NO_WATER,
         bounds: o.bounds,
@@ -134,9 +137,10 @@ export function createFirstPerson(o) {
       base.surface = env.surface; base.water = env.water; base.level = env.level; base.bounds = env.bounds
     } else {
       env.surface = base.surface; env.water = base.water; env.level = base.level; env.bounds = base.bounds
-      env.solids = solidGrid(o.solids())
       env.onVehicleHit = o.onVehicleHit ?? null
     }
+    env.walls = solidGrid(o.solids())
+    env.solids = withTrunks(env.walls, o.trunks?.())
     // (the E18's corridor joined to the board: tripdrive.js)
     return env = o.join?.(env) ?? env
   }
@@ -169,6 +173,7 @@ export function createFirstPerson(o) {
     tracks?.show(true)
     controls.enabled = false
     startBlend(instant ? 0 : DIVE)
+    zoom.reset()
     tell()
     return true
   }
@@ -196,6 +201,7 @@ export function createFirstPerson(o) {
     shake = 0
     if (!keepMouse) o.lock?.want(false)
     keys.clear()
+    zoom.drop()
     tell()
     if (away) {
       toMap.target.copy(away.target); toMap.pos.copy(away.pos)
@@ -292,11 +298,14 @@ export function createFirstPerson(o) {
   function showCars(E = null) {
     for (const k of KINDS) {
       const c = own[k], here = !!c && c.board === board()
-      if (here && !c.sunk && !(c === car && (mode === 'drive' || mode === 'crash'))) c.y = (E?.surface ?? env?.surface)?.at(c.x, c.z) ?? o.ground(c.x, c.z)
+      if (here && !c.sunk && !(c === car && (mode === 'drive' || mode === 'crash'))) {
+        const on = E ?? env
+        if (on) standCar(c, on); else c.y = o.ground(c.x, c.z)
+      }
       if (!here && !models[k]) continue
       const m = model(k)
       m.visible = here
-      if (here) { m.position.set(c.x, c.y, c.z); m.rotation.set(-c.roll, c.h, c.pitch) }
+      if (here) { m.position.set(c.x, c.y, c.z); m.rotation.set(-c.roll, c.h, c.pitch); rideWheels(m, c.ride) }
     }
   }
   // the car one can get into from here, or null
@@ -448,13 +457,14 @@ export function createFirstPerson(o) {
   // ---------- the mouse ----------
   function look(dx, dy) {
     if (!on || mode === 'leave' || mode === 'crash') return
+    dx *= LOOK * zoom.turn; dy *= LOOK * zoom.turn
     if (mode === 'walk') {
-      me.yaw -= dx * LOOK
-      me.pitch = clamp(me.pitch - dy * LOOK, -PITCH, PITCH)
+      me.yaw -= dx
+      me.pitch = clamp(me.pitch - dy, -PITCH, PITCH)
     } else {
-      chase.orbit -= dx * LOOK
+      chase.orbit -= dx
       if (inside) chase.orbit = clamp(chase.orbit, -1.32, 1.32)
-      chase.tilt = clamp(chase.tilt + dy * LOOK, TILT[0], TILT[1])
+      chase.tilt = clamp(chase.tilt + dy, TILT[0], TILT[1])
       mouseAt = performance.now()
     }
   }
@@ -462,7 +472,7 @@ export function createFirstPerson(o) {
   // the click that captures it)
   el.addEventListener('pointerdown', e => {
     if (!on || mode === 'leave') return
-    if (mode === 'crash') { if (crashCam && crashCam.t >= CRASH.skipAfter) recover(); return }
+    if (mode === 'crash') { if (e.button !== 2 && crashCam && crashCam.t >= CRASH.skipAfter) recover(); return }
     drag = { x: e.clientX, y: e.clientY }
   })
   addEventListener('pointermove', e => {
@@ -704,6 +714,7 @@ export function createFirstPerson(o) {
     if (car && carModel) {
       carModel.position.set(car.x, car.y, car.z)
       carModel.rotation.set(-car.roll, car.h, car.pitch)
+      rideWheels(carModel, car.ride)
       const braking = mode === 'drive' && !car.sunk && (input.handbrake || input.f * car.v < 0)
       const reflect = braking && !inside && !carModel.userData.brokenRear && car.wet > .1 && car.surface === 'asphalt'
       if (reflect) {
@@ -735,7 +746,8 @@ export function createFirstPerson(o) {
         const vib = o.reduce || !(car.spin > .15) ? 0 : Math.sin(frames * 2.7) * car.spin * .006
         const [ex, ey, ez] = interior.eye
         camera.position.set(ex - gHead, ey + vib, ez).multiplyScalar(CAR_SIZE).applyQuaternion(carModel.quaternion).add(carModel.position)
-        euler.set(-.22 - chase.tilt, -Math.PI / 2 + chase.orbit, 0)
+        // (the wheel in view, but zoomed in it is the road that is looked at)
+        euler.set(-.22 * (1 - zoom.in) - chase.tilt, -Math.PI / 2 + chase.orbit, 0)
         camera.quaternion.copy(carModel.quaternion).multiply(_q.setFromEuler(euler))
       }
       beamY = car.y
@@ -757,6 +769,8 @@ export function createFirstPerson(o) {
     const driveFov = !o.reduce && mode === 'drive' && !inside && car
       ? FOV.drive + Math.max(0, Math.min(1, (car.gSmooth || 0) / 10)) * 2.8
       : FOV[mode]
+    // (drawn in by the right mouse button, but for the crash camera, which has a lens of its own)
+    zoom.step(dt)
     // the move from where the camera was
     if (blend.t < 1) {
       blend.t = blend.dur > 0 ? Math.min(1, blend.t + dt / blend.dur) : 1
@@ -764,8 +778,8 @@ export function createFirstPerson(o) {
       _q.copy(camera.quaternion)
       camera.position.lerpVectors(blend.pos, eyes.pos, k)
       camera.quaternion.slerpQuaternions(blend.quat, _q, k)
-      lens(driveFov, k)
-    } else lens(inside ? FOV.cockpit : mode === 'crash' && crashCam ? crashCam.fov : driveFov, 1)
+      lens(mode === 'crash' ? driveFov : zoom.lens(driveFov), k)
+    } else lens(mode === 'crash' ? crashCam?.fov ?? driveFov : zoom.lens(inside ? FOV.cockpit : driveFov), 1)
     // Lamp glare falls away to the sides and cannot shine backwards
     // over the bonnet when the chase camera follows the car.
     if (mode === 'drive' && !inside) {
@@ -806,6 +820,8 @@ export function createFirstPerson(o) {
       if (on) for (const k of KINDS) if (own[k]?.board === board() && !own[k].sunk) out.push(own[k])
       return out
     },
+    // the cars' models, null for one not made yet, for what they press down (pressed.js)
+    get models() { drawn[0] = models.m5; drawn[1] = models.supra; return drawn },
     get engineDistance() {
       return mode === 'walk' && car && carModel?.visible ? Math.hypot(car.x - me.x, car.z - me.z) : 0
     },

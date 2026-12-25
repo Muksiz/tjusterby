@@ -29,7 +29,8 @@ export const TYPES = {
   // (two lanes each way: everyone keeps to the right one, lane, where the ramps' tips are; fast: the left one, for
   // overtaking, vehicles.js)
   motorvag: { name: 'Motorväg', w: 14.8, kind: 'e18', lane: 5.3, fast: 2.15, radius: 40 },
-  ramp: { name: 'Ramp', w: 5.8, kind: 'ramp', lane: 0, radius: 12 },
+  // (one lane, as wide as one of the motorway's)
+  ramp: { name: 'Ramp', w: 3.7, kind: 'ramp', lane: 0, radius: 12 },
 }
 export const TYPE_ORDER = ['grus', 'sten', 'vag', 'gata', 'motorvag', 'ramp']
 
@@ -274,7 +275,7 @@ function towards(N, seg, seen = new Set()) {
 }
 // A ramp from its road at `far` through the points via to a place on another ramp (sn), which it joins side by side, the
 // way that one's traffic goes: { line, dir (seg.dir), joined }. last: the join is the line's last point, else its first
-const SLIDE = 13, SLIDE_OFF = 3.2
+const SLIDE = 13, SLIDE_OFF = 2.1
 function joinRamp(N, sn, far, via, last) {
   const seg = N.segs[sn.seg], P = seg.pts, s = nearestOn(P, sn.at).s, on = towards(N, seg), end = far.node ? [N.nodes[far.node].x, N.nodes[far.node].z] : far.at
   // (the way back up the other ramp from the join, against the traffic for an entrance: the new one lies beside it there)
@@ -461,8 +462,8 @@ export function planRoad(N, type, a, b, via, env = {}) {
       if (free && out.merge && sNew < out.merge.lane * 1.5 + 2) continue
       if ((sNew < 1 && (a.node || a.seg)) || (sNew > L - 1 && (b.node || b.seg))) continue
       if ((endNodes.has(seg.a) && sOld < 1) || (endNodes.has(seg.b) && sOld > lenOf(seg.pts) - 1)) continue
-      const K = TYPES[seg.type]?.kind, over = !!free || (K === 'e18') !== (T.kind === 'e18') || (T.kind === 'e18' && K === 'e18')
-      if (!free && (K === 'ramp' || T.kind === 'ramp')) return err('Vägen kan inte korsa en ramp.')
+      const K = TYPES[seg.type]?.kind, over = !!free || !!env.over || (K === 'e18') !== (T.kind === 'e18') || (T.kind === 'e18' && K === 'e18')
+      if (!free && !env.over && (K === 'ramp' || T.kind === 'ramp')) return err('Vägen kan inte korsa en ramp.')
       if (T.kind === 'e18' && K === 'e18') return err('Två motorvägar kan inte korsa varandra.')
       if (!over) {
         const dn = Math.min(dist(c, seg.pts[0]), dist(c, seg.pts[seg.pts.length - 1]))
