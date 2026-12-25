@@ -6,11 +6,6 @@ import { segsAt } from './roadgraph.js'
 // the island's foot is this much inside the ring's inner radius (ri), its kerb this high and wide
 export const KERB = { in: .1, h: .32, w: .34 }
 
-// how far from the middle of roundabout rb ({ ro, ri }) the trucks and buses go round it: well out, since a semi-trailer's
-// wheels cut in by three or four units on so tight a bend and must not cut over the island. (The cars keep to the middle
-// of the ring: traffic.js)
-export const bigLane = rb => rb.ro - 2.2
-
 // Each design: the streets it belongs to (any one of them), how much its bed rises over the kerb to its middle (dome),
 // and its solid parts ({ x, z, r } from the middle; what is low enough to step over is left out)
 export const DESIGNS = {

@@ -15,7 +15,6 @@ import { moverTakes, carTakes, oncomingMutual, ONCOMING, nextLight, linkClear, S
 import { TONE, OLD_SHARE, parkFade } from './beam.js'
 import { MODELS as BASE_MODELS } from '../assets/vehicles/models.js'
 import { reversing } from '../assets/vehicles/parts.js'
-import { bigLane } from './roundabouts.js'
 import { KINGPIN, TRAILER_AXLE, CAB_AXLES, hitch } from '../assets/vehicles/tanker.js'
 import { DECK_X, DECK_Y, RAMP_FOOT } from '../assets/vehicles/lavett.js'
 import { turnsCached, blinkSide } from './blinker.js'
@@ -760,7 +759,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
   // The fleets' paths round a roundabout are their 'ring' pieces (infra.js ringWay). Before each (on its way in, either way
   // along the path) a vehicle stops at the give-way line, the ring's outer edge, while anything on the ring is coming up to
   // where it joins it, or is there (ringYield: the share of its speed it may run at)
-  const RBS = (L.map.roundabouts ?? []).map(rb => ({ C: rb.at, ro: rb.ro, ri: rb.ri, rl: (rb.ro + rb.ri) / 2, lane: bigLane(rb) }))
+  const RBS = (L.map.roundabouts ?? []).map(rb => ({ C: rb.at, ro: rb.ro, ri: rb.ri, rl: (rb.ro + rb.ri) / 2 }))
   function ringRuns(P) {
     if (P.rings) return P.rings
     P.rings = []
@@ -771,9 +770,9 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
       let j = i; while (j < P.n - 1 && P.ids[j + 1] === 'ring') j++
       const rb = RBS.find(rb => d(i, rb) < rb.ro + 6)
       if (!rb) continue
-      // (joining: where the way first reaches its lane on the ring, and the stop line short of the ring's edge, each way)
-      let eA = i; while (eA < j && Math.abs(d(eA, rb) - rb.lane) > .8) eA++
-      let eB = j; while (eB > i && Math.abs(d(eB, rb) - rb.lane) > .8) eB--
+      // (joining: where the way first reaches the ring's middle, and the stop line short of the ring's edge, each way)
+      let eA = i; while (eA < j && Math.abs(d(eA, rb) - rb.rl) > .8) eA++
+      let eB = j; while (eB > i && Math.abs(d(eB, rb) - rb.rl) > .8) eB--
       let sA = i; while (sA > 0 && d(sA, rb) < rb.ro + .5) sA--
       let sB = j; while (sB < P.n - 1 && d(sB, rb) < rb.ro + .5) sB++
       P.rings.push({ rb, A: { stop: P.s[sA], E: [P.x[eA], P.z[eA]] }, B: { stop: P.s[sB], E: [P.x[eB], P.z[eB]] } })

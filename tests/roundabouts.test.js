@@ -113,7 +113,7 @@ describe('the walker', () => {
 })
 
 test('no truck cuts over an island: the wheels of a semi-trailer stay off it on every way the fleets take', () => {
-  const o = lastbil(0), HALF = .75, seen = new Set()
+  const o = lastbil(0), HALF = .875, seen = new Set()
   o.base = .7; o.scale.setScalar(.7)
   let least = Infinity
   const paths = [], add = v => { if (v?.ids && v.side) paths.push(v); else if (v && typeof v === 'object' && !seen.has(v)) { seen.add(v); Object.values(v).forEach(add) } }

@@ -12,7 +12,6 @@ import { kmh, VEHICLE_MAX } from './speeds.js'
 import { roundCorners } from './corners.js'
 import { WIRE, WIRE_ARM } from './rail.js'
 import { laneBy, nearIsle } from './islands.js'
-import { bigLane } from './roundabouts.js'
 
 function ballastTexture() {
   const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128
@@ -266,7 +265,7 @@ export function routeKit(L, out) {
   // cars go: a piece for route. From a road's end back to the same one: all the way round, to turn back
   const LANE = 1.3
   const ringWay = rb => {
-    const [cx, cz] = rb.at, rl = bigLane(rb), ang = p => Math.atan2(p[1] - cz, p[0] - cx), ry = rb.y ?? L.height(cx, cz)
+    const [cx, cz] = rb.at, rl = (rb.ro + rb.ri) / 2, ang = p => Math.atan2(p[1] - cz, p[0] - cx), ry = rb.y ?? L.height(cx, cz)
     return (a, b) => {
       // (a and b, where the roads meet the ring, are on their middles: in and out in the lane on the right, LANE out
       // from it, so the way in and the way out of an arm keep apart, and the roads' own lanes run straight on into them)
