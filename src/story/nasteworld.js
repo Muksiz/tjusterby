@@ -65,6 +65,8 @@ export function createNasteWorld(M, hooks) {
     leaves[0].rotation.y = -a; leaves[1].rotation.y = a
     gate.rotation.y = gate.shut - freed * 1.9
   }
+  // said once, however long one goes on trying (against: how long since the last try)
+  const stopped = words => { if (against > 1) hooks.line(words, 3); against = 0 }
   const openFloor = () => { floor.visible = !cult.open; ctx.site.under.lid.y = cult.open ? -99 : .15 }
   return {
     spawn: { ...HOLE_SPAWN, y: ground(HOLE_SPAWN.x, HOLE_SPAWN.z) }, racks: [STORY_RACK],
@@ -90,7 +92,8 @@ export function createNasteWorld(M, hooks) {
       if (s.id === 'kna' && cult.kneel()) return { sit: [KNEEL.x, KNEEL.y + 1.02, KNEEL.z], yaw: Math.PI, pitch: .16 }
       return side.use(s)
     },
-    leaving: () => false,
+    // the gate is shut the whole mission through: the way out is the hole
+    gate: () => stopped(M.free ? LINES.last : LINES.uppgift),
     // where the barred flight is (tests: start needs a scene)
     gateAt(s) { stairs = s },
     // nobody walks through the shut doors, nor up behind the barred gate
@@ -101,7 +104,7 @@ export function createNasteWorld(M, hooks) {
       const up = M.barred && stairs ? y - lift(stairs.x, stairs.z) : 9
       if (up < 5.5) hit = barred(out, stairs, -.35, up < 2.4 ? 1.7 : 8, up < 2.4 ? .72 : 2.2, r) || hit
       // (nor out through the hole before the picture is taken)
-      if (!M.free && Math.abs(out.x - HOLE.x) < HOLE.w && out.z > HOLE.z - .1 - r && out.z < HOLE.z + 2) { out.z = HOLE.z - .1 - r; hit = true; if (against > 1) hooks.line(LINES.uppgift, 3); against = 0 }
+      if (!M.free && Math.abs(out.x - HOLE.x) < HOLE.w && out.z > HOLE.z - .1 - r && out.z < HOLE.z + 2) { out.z = HOLE.z - .1 - r; hit = true; stopped(LINES.uppgift) }
       hit = cult.push(out, y, r) || hit
       hit = side.push(out, y, r) || hit
       return hit && out
@@ -124,8 +127,7 @@ export function createNasteWorld(M, hooks) {
       if (keep) ctx?.sound('chime')
       return said
     },
-    // in the hole one is out: the ground ends at the fence, for a ride's front wheels too (against: how long since the
-    // player was stopped there)
+    // in the hole one is out: the ground ends at the fence, for a ride's front wheels too
     through(dt, me, ride = null) {
       against += dt
       if (M.free && me.z > HOLE.z - .2 - (ride ? ride.K.front + .5 : 0) && Math.abs(me.x - HOLE.x) < HOLE.w / 2 && me.y > UNDER) hooks.out('hal')
