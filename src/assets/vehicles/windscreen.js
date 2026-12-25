@@ -5,6 +5,7 @@ import * as THREE from 'three/webgpu'
 import {
   uniform, attribute, Fn, float, vec2, vec3, abs, acos, atan, clamp, dot, floor, fract, length, max, min, mix, select, sin, smoothstep, step,
 } from 'three/tsl'
+import { nearEye } from './cabinparts.js'
 import { ARC, SWEEP, WIPERS, createWipers, stepWipers, wiperAt } from '../../world/wipers.js'
 
 // the glass between the pillars: its foot and head (x, y, half width) in the car's model space
@@ -76,7 +77,7 @@ function rainMaterial(wipers) {
     colour.assign(mix(u.sky.mul(.8), colour, smoothstep(0, .12, alpha)))
     return vec3(colour).toVec4(max(alpha, film))
   })()
-  const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide })
+  const mat = nearEye(new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide }))
   mat.forceSinglePass = true
   mat.colorNode = shade.rgb
   mat.opacityNode = shade.a
@@ -90,7 +91,7 @@ export function createWindscreen(kind = 'm5') {
   glass.renderOrder = 6
   // The blades, just outside the glass: turning in its plane (x across it, y up along it)
   const up = new THREE.Vector3(head[0] - foot[0], head[1] - foot[1], 0).normalize(), across = new THREE.Vector3(0, 0, 1)
-  const plane = new THREE.Group(), black = new THREE.MeshBasicMaterial({ color: 0x0a0c10 })
+  const plane = new THREE.Group(), black = nearEye(new THREE.MeshBasicMaterial({ color: 0x0a0c10 }))
   plane.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(across, up, new THREE.Vector3().crossVectors(across, up)))
   plane.position.set(foot[0] + BULGE, foot[1], 0)
   const blades = wipers.map(w => {
