@@ -9,8 +9,9 @@ import { STORE, inStore, inTower, isAcross } from '../world/oil/oilstory.js'
 // in: over the site; lager: shut in the warehouse; tak: on its roof; bron: across the bridge; torn: up in the flare's tower
 export const STEPS = ['in', 'lager', 'tak', 'bron', 'torn']
 // seen: the men by the hole have been seen, so the next time the player gets into the car night falls (drive.js); cult, end:
-// how far it has gone in the control building, and how that ended (cult.js); told: that it is done has been said
-export const freshNaste = () => ({ begun: false, seen: false, nightfall: false, step: 'in', photos: {}, cult: null, end: null, done: false, told: false, side: freshSide() })
+// how far it has gone in the control building, and how that ended (cult.js); told: that it is done has been said; tried: a
+// picture of the ship did not come out this time in there
+export const freshNaste = () => ({ begun: false, seen: false, nightfall: false, step: 'in', photos: {}, cult: null, end: null, done: false, told: false, tried: false, side: freshSide() })
 // the pictures there are to take
 export const PHOTOS = [{ id: 'skepp', title: 'Eagle S' }, { id: 'fat', title: 'Lager 5' }]
 
@@ -37,26 +38,28 @@ export const LINES = {
   sagt: ['Ledaren', 'Välkommen till familjen.'],
 }
 
+// what to do now, from the mission's kept state M
+export function nasteGoal(M) {
+  const ship = !!M.photos.skepp
+  if (M.step === 'lager') return 'Hitta en annan väg ut ur lagret'
+  if (ship) return M.photos.fat || M.step !== 'in' ? M.done ? '' : M.cult === 'blink' ? 'Ta dig ut genom hålet i staketet. Eller se efter vad som blinkar i kontrollhuset' : 'Ta dig ut genom hålet i staketet' : 'Hitta tecken på vad Eagle S ska lasta'
+  if (M.step === 'tak') return M.tried ? 'Ta bron över till rören' : 'Ta en bild av Eagle S från taket'
+  if (M.step === 'bron') return 'Klättra upp i facklans torn'
+  if (M.step === 'torn') return 'Ta en bild av Eagle S, så högt uppifrån att däcket syns'
+  return M.tried ? 'Hitta en högre plats vid kajen och ta en bild av Eagle S' : 'Ta en bild av Eagle S vid kajen'
+}
+
 export function createNaste(kept, { onStep = () => {}, onPhoto = () => {} } = {}) {
   const M = kept
-  let tried = false
   const go = step => { M.step = step; onStep(step) }
   return {
     get step() { return M.step },
     get done() { return M.done },
     // the mission's own kept state (cult.js)
     kept: M,
-    get goal() {
-      const ship = !!M.photos.skepp
-      if (M.step === 'lager') return 'Hitta en annan väg ut ur lagret'
-      if (ship) return M.photos.fat || M.step !== 'in' ? M.done ? '' : M.cult === 'blink' ? 'Ta dig ut genom hålet i staketet. Eller se efter vad som blinkar i kontrollhuset' : 'Ta dig ut genom hålet i staketet' : 'Hitta tecken på vad Eagle S ska lasta'
-      if (M.step === 'tak') return tried ? 'Ta bron över till rören' : 'Ta en bild av Eagle S från taket'
-      if (M.step === 'bron') return 'Klättra upp i facklans torn'
-      if (M.step === 'torn') return 'Ta en bild av Eagle S, så högt uppifrån att däcket syns'
-      return tried ? 'Hitta en högre plats vid kajen och ta en bild av Eagle S' : 'Ta en bild av Eagle S vid kajen'
-    },
+    get goal() { return nasteGoal(M) },
     // in through the hole (again: the doors stand open again, the pictures are kept)
-    begin() { M.begun = true; M.step = 'in'; if (M.photos.skepp && !M.end) M.cult = 'blink' },
+    begin() { M.begun = true; M.step = 'in'; M.tried = false; if (M.photos.skepp && !M.end) M.cult = 'blink' },
     // where the player's feet are: true if something came of it
     at(x, z, y) {
       if (M.step === 'in' && inStore(x, z, y) && x > STORE.x0 + 5) { go('lager'); return true }
@@ -73,7 +76,7 @@ export function createNaste(kept, { onStep = () => {}, onPhoto = () => {} } = {}
     // a picture taken: what it shows ('skepp', 'fat', 'hidden', 'low', 'half', 'far' or null). Kept: whether it is one to keep
     shoot(what) {
       const keep = PHOTOS.some(p => p.id === what)
-      if (what && !keep) tried = true
+      if (what && !keep) M.tried = true
       // (the picture itself comes when it has been drawn: main.js)
       if (keep) M.photos[what] ||= 'tagen'
       onPhoto(what, keep)

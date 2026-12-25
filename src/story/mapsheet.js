@@ -2,10 +2,11 @@
 // level's own is beside its plan (bath/bathmap.js, cabin/cabinmap.js, oil/oilmap.js, datacenter/dcmap.js); levelmap.js draws
 // them. No DOM, no three.js (tests/levelmap.test.js).
 //
-// A level's map is { where(st), sheet({ seen, st, look, floor, cleared }) }:
+// A level's map is { where(st), sheet({ seen, st, look, floor, cleared, marks }) }:
 //   where(st)   which part of it somebody is in ({ id }), from the place's state(); null: none of them
-//   sheet(...)  what is shown: { areas: [{ id, name, shapes, here }], under, over: shapes below and above them, dot: [x, y] or
-//               null, say: what the heading says, titles: [{ name, at: [x, y] }] over its parts, beside: names may stand beside what they are of, blank: a white page, floors: [{ at, label, here }], floor: the one shown }
+//   sheet(...)  marks: what there is to do there (activities.js). What is shown: { areas: [{ id, name, shapes, here }], under, over: shapes below and above them, dot: [x, y] or
+//               null, say: what the heading says, titles: [{ name, at: [x, y] }] over its parts, beside: names may stand beside what they are of, blank: a white page, floors: [{ at, label, here }], floor: the one shown,
+//               marks: those of the marks that are on it, each with at: [x, y] on the sheet }
 // seen: the ids of what the player has visited. Nothing else is on it.
 //
 // A shape is { s: how it looks, p: [[x, y]...] } or { s, c: [x, y, r] }. s: 'floor' (a room), 'yard' (open ground), 'water',
@@ -23,7 +24,7 @@ export function reach(shapes) {
 }
 // all that is on a sheet, with room for the dot
 export function reachOf(sheet) {
-  const all = [...sheet.under ?? [], ...sheet.areas.flatMap(a => a.shapes), ...sheet.over ?? [], ...(sheet.titles ?? []).map(t => ({ c: [...t.at, 0] })), ...(sheet.dot ? [{ c: [...sheet.dot, 0] }] : [])]
+  const all = [...sheet.under ?? [], ...sheet.areas.flatMap(a => a.shapes), ...sheet.over ?? [], ...(sheet.titles ?? []).map(t => ({ c: [...t.at, 0] })), ...[sheet.dot, ...(sheet.marks ?? []).map(m => m.at)].filter(Boolean).map(p => ({ c: [...p, 0] }))]
   const near = all.filter(q => !q.far)
   return near.length ? reach(near) : [-1, 1, -1, 1]
 }
@@ -33,6 +34,25 @@ export function boardOf([x0, x1, y0, y1], size, [top, side, bottom], least = 1) 
   const w = Math.max(x1 - x0, least), h = Math.max(y1 - y0, least), s = Math.min(Math.max(40, size.w - 2 * side) / w, Math.max(40, size.h - top - bottom) / h)
   const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2 + (bottom - top) / 2 / s, W = size.w / s, H = size.h / s
   return { x0: cx - W / 2, x1: cx + W / 2, z0: cy - H / 2, z1: cy + H / 2, s }
+}
+
+// ---------- marks ----------
+// what there is to do, put on the sheet: to(at) is where it is on it, or null for not on it
+export const marksOn = (marks, to) => marks.flatMap(m => { const at = m.at && to(m.at); return at ? [{ ...m, at }] : [] })
+// marks in px that lie nearer each other than gap, moved just so far apart that each can be seen and pressed. The first of
+// them gives way as much as the last, so the same marks always come out the same
+export function spread(points, gap) {
+  const out = points.map(p => [...p])
+  for (let n = 0, moved = true; moved && n < 24; n++) {
+    moved = false
+    for (let i = 0; i < out.length; i++) for (let j = i + 1; j < out.length; j++) {
+      const a = out[i], b = out[j]; let x = b[0] - a[0], y = b[1] - a[1], d = Math.hypot(x, y)
+      if (d > gap - .5) continue
+      if (d < .01) { x = 1; y = 0; d = 1 }
+      const k = (gap - Math.hypot(b[0] - a[0], b[1] - a[1])) / 2 / d; a[0] -= x * k; a[1] -= y * k; b[0] += x * k; b[1] += y * k; moved = true
+    }
+  }
+  return out
 }
 
 // ---------- names ----------
