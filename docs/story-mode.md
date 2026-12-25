@@ -63,7 +63,7 @@ Not decided: who the relative was, and what the player does with the things.
 
 Only the place is built. Open it at `/?dev&place=datacenter`, or look round with `bun scripts/look.js hall --in datacenter` (`find <text>` lists the rooms).
 
-It is not built by the player but always there: the plan is the old gravel pits south of Seitlax, with most of it under the ground. The top floor is a data center. Every floor below understands a little less of what one is. Six lifts and a shaft join them, and most rooms are mazes.
+It is not built by the player but always there: the plan is the old gravel pits south of Seitlax, with most of it under the ground. The top floor is a data center. Every floor below understands a little less of what one is. Six lifts and a shaft join them, and most rooms are mazes. One can jump up on nearly everything there and over the shaft's railings, but never out of a maze.
 
 | Floor | Rooms |
 |---|---|
