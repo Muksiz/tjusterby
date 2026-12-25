@@ -22,9 +22,10 @@ import { amberGlow, flareTex, noPick, beamMat, lampMat, headlights, beamPair, be
 import { carStreaks, carStreakMat } from './glints.js'
 import { wet } from './seasons.js'
 import { trainKinds, trainLength, freightKind, carOffsets, PITCH, HALF } from '../assets/vehicles/train.js'
-import { ROAD_MODELS, roadModel, carModel, LAMP_SETS, lampSet } from '../assets/vehicles/car.js'
+import { ROAD_MODELS, roadModel, parkedModel, carModel, LAMP_SETS, lampSet } from '../assets/vehicles/car.js'
 import { cruiserBody, cruiserRoof, cruiserRest, CRUISER_PAINT, cruiserLamps, AMBER_AT, TAIL_AT, HEAD_AT, cruiserAmber, cruiserTail, CRUISER_BEAM } from '../assets/vehicles/cruiser.js'
 import { raggCar } from '../assets/vehicles/raggare.js'
+import { geometryTops, modelTops } from './vehicletops.js'
 import { airliner } from '../assets/vehicles/airliner.js'
 import { kmh, VEHICLE_MAX, villeSpeed, winterCap, dumperGear, dumperLoad, dumperCap } from './speeds.js'
 import { rowPlan } from './game.js'
@@ -140,6 +141,10 @@ export const BOX = { lastbil: [6.9, 1.75], naste: [6.9, 1.75], buss: [7, 1.6], d
 // beside it rather than behind (see shuttle)
 const BUS_BLINK = 1.3, BUS_BESIDE = 1.5
 const sized = (o, k) => { o.base = k; o.scale.setScalar(k); return o }
+// a parked or passing road car's heights (carride.js), by its model (ROAD_MODELS), and its box: the same as the traffic's
+const roadCarTops = []
+export const roadTops = mi => roadCarTops[mi] ??= geometryTops([ROAD_MODELS[mi].M.paint, ROAD_MODELS[mi].M.parked], 2.3, .95, CAR_SIZE)
+export const parkedBox = it => { const k = it.s ?? 1, T = roadTops(parkedModel(it)), f = k / CAR_SIZE; return { half: 2.3 * k, hw: .95 * k, tops: { y: T.y.map(v => v * f), back: T.back * f, front: T.front * f } } }
 // the models as sized on the board (the assets' own, BASE_MODELS, stay at their own size)
 export const MODELS = { ...BASE_MODELS }
 for (const k of ['traktor', 'lastbil', 'dumper', 'dragbil', 'lavett', 'digger', 'buss']) { const f = MODELS[k]; MODELS[k] = (...a) => sized(f(...a), BIG_SIZE) }
@@ -2660,7 +2665,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
       } else {
         c.hx = d[0]; c.hz = d[1]
       }
-      c.x = dummy.position.x; c.z = dummy.position.z
+      c.x = dummy.position.x; c.z = dummy.position.z; c.rise = Math.tan(dummy.rotation.z)
       // (a raggare: its own model where its instance would be)
       // (its beam laid on the road ahead along its way, at night: beam.js beamGround)
       // (one function for every car, gP and gS set for this one: used at once, not kept)
@@ -2980,7 +2985,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
   // each car is an invisible box (kind 'cruise') that picking and following use, posed on the path, and the instances
   // copy its matrix. The flashers are glow sprites too, so they read from far away. Built on the first cruise.
   const CRUISE_GAP = 10, CRUISE_V = 7
-  const cr = { P: infra.routes.cruise, list: [], t0: 0, dur: 0, meshes: [], glow: null, amber: null, head: null }
+  const cr = { v: 0, P: infra.routes.cruise, list: [], t0: 0, dur: 0, meshes: [], glow: null, amber: null, head: null }
   const cruiseBuild = () => {
     const N = Math.floor(cr.P.lap / CRUISE_GAP)
     const proxyGeo = new THREE.BoxGeometry(5.6, 1.8, 2.2).translate(0, .9, 0), proxyMat = new THREE.MeshBasicMaterial({ visible: false })
@@ -3239,38 +3244,53 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
   const playerRef = { player: true }
   let playerCars = []
   const nvPool = []
+  let tractorV = 0
+  // how high one of them is along it (carride.js), for somebody on foot (walk.js): measured the first time it is asked for
+  const topsSeen = new WeakMap()
+  function topsOf(b) {
+    const o = b.obj
+    if (!o) return b.ref?.mi === undefined ? null : roadTops(b.ref.mi)
+    let T = topsSeen.get(o)
+    if (T === undefined) {
+      if (cr.list.includes(o)) T = geometryTops([cruiserBody, cruiserRoof, cruiserRest], CAR_L / 2 / CAR_SIZE, CAR_HW / CAR_SIZE, CAR_SIZE)
+      else { const k = o === b.ref?.model ? CAR_SIZE : baseOf(o); T = modelTops(o, b.half / k, b.hw / k, k) }
+      topsSeen.set(o, T)
+    }
+    return T
+  }
   function nearVehicles(x, z, y, r, out) {
     let n = 0
-    const add = (bx, by, bz, hx, hz, half, hw, vx, vz, mass, kind, ref) => {
+    const add = (bx, by, bz, hx, hz, half, hw, vx, vz, mass, kind, ref, obj, rise) => {
       if (Math.abs(by - y) >= 2.6) return
       const reach = r + half + 1.5
       if (Math.abs(bx - x) > reach || Math.abs(bz - z) > reach) return
       let b = nvPool[n]
-      if (!b) b = nvPool[n] = { x: 0, y: 0, z: 0, hx: 1, hz: 0, half: 0, hw: 0, vx: 0, vz: 0, mass: 1, kind: 'car', ref: null }
+      if (!b) b = nvPool[n] = { x: 0, y: 0, z: 0, hx: 1, hz: 0, half: 0, hw: 0, vx: 0, vz: 0, mass: 1, kind: 'car', ref: null, obj: null, rise: 0, topsOf }
       n++
+      b.obj = obj; b.rise = rise
       b.x = bx; b.y = by; b.z = bz; b.hx = hx; b.hz = hz; b.half = half; b.hw = hw
       b.vx = vx; b.vz = vz; b.mass = mass; b.kind = kind; b.ref = ref
       out.push(b)
     }
     for (const j of nearCars(x, z, r + CAR_L + 2)) {
       const c = cars[j]
-      if (c.P && c.wait <= 0 && c.fade > .2 && shown(c)) add(c.x, c.y, c.z, c.hx, c.hz, CAR_L / 2, CAR_HW, c.hx * c.v, c.hz * c.v, 1, 'car', c)
+      if (c.P && c.wait <= 0 && c.fade > .2 && shown(c)) add(c.x, c.y, c.z, c.hx, c.hz, CAR_L / 2, CAR_HW, c.hx * c.v, c.hz * c.v, 1, 'car', c, c.model ?? null, c.rise ?? 0)
     }
     for (const mi of nearMovers(x, z, r + moverHalf + 3)) {
       const m = movers[mi]
-      if (m.ref !== playerRef) add(m.x, m.y, m.z, m.hx, m.hz, m.half, m.hw, m.hx * m.v, m.hz * m.v, m.half > 3 ? 4.5 : 1, 'mover', m.ref)
+      if (m.ref !== playerRef) add(m.x, m.y, m.z, m.hx, m.hz, m.half, m.hw, m.hx * m.v, m.hz * m.v, m.half > 3 ? 4.5 : 1, 'mover', m.ref, m.obj, m.rise)
     }
     if (cr.dur > 0) for (let i = 0; i < cr.list.length; i++) {
       const o = cr.list[i]
-      if (o.visible) add(o.position.x, o.position.y, o.position.z, Math.cos(o.rotation.y), -Math.sin(o.rotation.y), CAR_L / 2, CAR_HW, 0, 0, 1.2, 'car', o)
+      if (o.visible) add(o.position.x, o.position.y, o.position.z, Math.cos(o.rotation.y), -Math.sin(o.rotation.y), CAR_L / 2, CAR_HW, Math.cos(o.rotation.y) * cr.v, -Math.sin(o.rotation.y) * cr.v, 1.2, 'car', o, o, Math.tan(o.rotation.z))
     }
     for (let i = 0; i < tractors.length; i++) {
       const o = tractors[i].obj
-      if (o.visible) add(o.position.x, o.position.y, o.position.z, Math.cos(o.rotation.y), -Math.sin(o.rotation.y), 2.2 * BIG_SIZE, 1.1 * BIG_SIZE, 0, 0, 2.2, 'mover', tractors[i])
+      if (o.visible) add(o.position.x, o.position.y, o.position.z, Math.cos(o.rotation.y), -Math.sin(o.rotation.y), 2.2 * BIG_SIZE, 1.1 * BIG_SIZE, Math.cos(o.rotation.y) * tractorV, -Math.sin(o.rotation.y) * tractorV, 2.2, 'mover', tractors[i], o, Math.tan(o.rotation.z))
     }
     for (let i = 0; i < wrecks.length; i++) {
       const o = wrecks[i].o
-      add(o.position.x, o.position.y, o.position.z, Math.cos(o.rotation.y), -Math.sin(o.rotation.y), 3.6, 1.4, 0, 0, 5, 'mover', wrecks[i])
+      add(o.position.x, o.position.y, o.position.z, Math.cos(o.rotation.y), -Math.sin(o.rotation.y), 3.6, 1.4, 0, 0, 5, 'mover', wrecks[i], o, 0)
     }
     return out
   }
@@ -3403,7 +3423,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
     setRoadSnow(f) { roadSnow = f ?? null },
     get cap() { return capKmh },
     update(t, dt, still, night = 0) {
-      calm = still; worldT = t
+        calm = still; worldT = t; cr.v = still ? 0 : CRUISE_V; tractorV = still ? 0 : TRACTOR_V
       gridCars()
       // (where the player's vehicles were last drawn: for the cars and each other to keep clear of)
       movers.length = 0
@@ -3420,7 +3440,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
         let mv = 0
         if (moverDt > 0 && u.mx != null) { mv = Math.hypot(p.x - u.mx, p.z - u.mz) / moverDt; if (mv > 2 * MOVER_V) mv = 0 } else if (u.mx != null) mv = u.mv || 0
         u.mx = p.x; u.mz = p.z; u.mv = mv
-        movers.push({ x: p.x, y: p.y, z: p.z, hx: Math.cos(o.rotation.y), hz: -Math.sin(o.rotation.y), half: half * k, hw: hw * k, v: mv, ref })
+        movers.push({ x: p.x, y: p.y, z: p.z, hx: Math.cos(o.rotation.y), hz: -Math.sin(o.rotation.y), half: half * k, hw: hw * k, v: mv, ref, obj: o, rise: Math.tan(o.rotation.z) })
       }
       for (const v of trucks.list) mover(v.obj, BOX.lastbil, v)
       for (const v of naste.list) mover(v.obj, BOX.naste, v)

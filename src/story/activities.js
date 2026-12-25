@@ -7,17 +7,17 @@
 // at: where to go next, { x, z (the level's metres), room (its id, where the level has rooms), floor (the data center's) },
 // or null: nowhere to point at }.
 //
-// All is told of from the start, but for this: Cistern 35 and what blinks in the control building are secrets, and come once
-// the player has found them; the simhall's games come when its rooms open, as they can't be played before; and the data
+// All is told of from the start, but for this: Cistern 35 is a secret, and comes once the player has found it; what blinks in
+// the control building is the main mission's until that is done; the simhall's games come when its rooms open, as they can't be played before; and the data
 // center tells only of rooms one has been in. A mark stands where one goes next, one for each activity, never at all its parts.
-import { HOLE, FLARE_TOWER, LADDER, STORE } from '../world/oil/oilstory.js'
+import { HOLE, LADDER, STORE } from '../world/oil/oilstory.js'
 import { CONTROL, HOUSES } from '../world/oil/oilground.js'
 import { HALL } from '../world/oil/oilcult.js'
 import { SHIP_AT, fromHarbour } from '../world/oil/oilplan.js'
 import { BIRDS, CAT_BED, DOCS_AT, DRUMS_AT, FAULTS, GORAN, HIDES, LANE, LIFT, NOTE_AT, POSTERS, RACE, REPORT, SAUNA, SAUNA_THINGS, SPEAKER, VALVES, VEST } from '../world/oil/oilside.js'
 import { ROOMS as HALLS, SPIRAL } from '../world/bath/bathplan.js'
 import { ROOMS as DC } from '../world/datacenter/dcrooms.js'
-import { nasteGoal } from './naste.js'
+import { BLINK, metThem, nasteGoal } from './naste.js'
 import { sideOf } from './side.js'
 import { MISSIONS } from './state.js'
 import { CLOCK, DRAINS, LEDGE, LENGTHS, swimGoal } from './swim.js'
@@ -29,11 +29,13 @@ const of = (n, all) => `${n} av ${all}`, spot = ({ x, z }, place) => ({ at: { x,
 
 // ---------- the refinery ----------
 const [SX, SZ] = fromHarbour(SHIP_AT.x, SHIP_AT.z), SHIP = { x: SX, z: SZ }
+// (the staircase that opens, and the meeting it leads to)
+const blinkAt = M => M.cult === 'mote' || M.end ? spot(HALL, 'Under kontrollbyggnaden') : spot(CONTROL, 'Kontrollbyggnaden')
 function nasteAt(M) {
-  if (M.done || M.photos.skepp && (M.photos.fat || M.step !== 'in') && M.step !== 'lager') return spot(HOLE, 'Hålet i staketet')
+  if (M.done) return spot(HOLE, 'Hålet i staketet')
   if (M.step === 'lager') return spot(LADDER, 'Lager 5')
-  if (M.step === 'bron' || M.step === 'torn' || M.step === 'tak' && M.tried) return spot(FLARE_TOWER, 'Facklan')
-  if (M.step === 'tak' || M.photos.skepp || M.tried) return spot(middle([STORE.x0, STORE.x1, STORE.z0, STORE.z1]), 'Lager 5')
+  if (M.photos.skepp) return metThem(M) ? spot(HOLE, 'Hålet i staketet') : blinkAt(M)
+  if (M.step !== 'in' || M.tried) return spot(middle([STORE.x0, STORE.x1, STORE.z0, STORE.z1]), 'Lager 5')
   return spot(SHIP, 'Kajen')
 }
 const GAMES_THERE = ['loppet', 'genvagen', 'bowling', 'cisternerna'], SECRET = ['bastun']
@@ -65,8 +67,6 @@ const SIDE_AT = {
   inspektoren: K => { if (!K.vest) return spot(VEST, 'Vid aulan'); const f = missing(FAULTS, K.faults); return f && !K.diploma ? spot(f, 'Ute på området') : spot(REPORT, 'Huvudkontoret') },
   faglar: K => { const b = missing(BIRDS, K.birds) ?? BIRDS[0], [x, z] = b.at[0]; return spot({ x, z }, BIRD_IN[b.id]) },
 }
-// (the staircase that opens, and the meeting it leads to)
-const BLINK = { blink: 'Se efter vad som blinkar högst upp i kontrollhuset', tomt: 'Ingen där uppe. Ta trappan ner igen', mote: 'Åtta personer i kåpa under kontrollhuset. De har sett dig', borta: 'Trappan är borta. Den fanns aldrig' }
 function refinery(S) {
   const M = S.missions.naste, K = M.side, out = [{ id: 'naste', kind: 'main', title: MISSIONS.naste.title, text: M.done ? 'Redaktören får sina bilder' : nasteGoal(M), progress: '', done: M.done, ...nasteAt(M) }]
   for (const { id, met, title, text, done } of sideOf(K)) {
@@ -74,7 +74,8 @@ function refinery(S) {
     const [n, all] = FOUND[id]?.(K) ?? []
     out.push({ id, kind: GAMES_THERE.includes(id) ? 'game' : 'side', title, text: met ? text : NEW[id], progress: n ? of(n, all) : '', done, ...SIDE_AT[id](K) })
   }
-  if (M.cult) out.push({ id: 'blinket', kind: 'other', title: 'Det som blinkar', text: M.end ? 'Du har sett dem. De har sett dig' : BLINK[M.cult], progress: '', done: !!M.end || M.cult === 'borta', ...(M.cult === 'mote' || M.end ? spot(HALL, 'Under kontrollbyggnaden') : spot(CONTROL, 'Kontrollbyggnaden')) })
+  // (until the mission is done, what blinks is its own next step)
+  if (M.cult && M.done) out.push({ id: 'blinket', kind: 'other', title: 'Det som blinkar', text: M.end ? 'Du har sett dem. De har sett dig' : BLINK[M.cult], progress: '', done: !!M.end || M.cult === 'borta', ...blinkAt(M) })
   return out
 }
 

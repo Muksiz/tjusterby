@@ -137,7 +137,7 @@ export function gem(K, r, doors) {
   K.at(-46, h(-46, -20) + 1.4, -20, { rz: 1.1, ry: .4 }, () => K.put('clip', 0, 0, 0, { s: 22 })); K.at(-70, h(-70, 20) + 2, 20, { rz: 1.35, ry: 2 }, () => K.put('clip', 0, 0, 0, { s: 30, tint: 0xe0b25a }))
   // the machine: a hopper, wheels, a spout it all falls from (r.spout)
   K.at(-52, 0, 0, 0, () => { K.box(0, 0, 0, 5, 1, 5, [0x3f484d, 'panel'], { solid: true }).box(0, 1, 0, 3.6, 5, 3.6, [0x2f7d52, 'panel'], { solid: true }).lathe(0, 6, 0, [[1.2, 0], [3.2, 3], [3.3, 3.2]], [0xaab0b4, 'steel'], 4); for (const s of [-1, 1]) { K.at(s * 1.9, 3.4, 0, { rz: Math.PI / 2 }, () => K.cyl(0, -.15, 0, 1.4, .3, [0xd9a91f, 'plain'], { n: 24 })); K.tube([[s * 1.4, 8.6, 1], [s * 2, 13, 1.4], [s * 2, 20, 1.4]], .3, STEEL, 10) } K.tube([[0, 4.6, 1.8], [0, 4.8, 3.2], [0, 4.2, 4.2]], .36, STEEL, 12); K.mark('spout', 0, 4, 4.3); K.card(0, 3, 1.82, 1.8, 1.16, 0, 'gem', { glow: .9 }); K.card(-1.2, 1.8, 1.82, .8, .7, 0, 'varning'); K.lamp(0, 3.4, 3.6, 0x9fe8ff, 7, 10); for (let i = 0; i < 8; i++) K.box(-1.5 + i * .42, 5.7, 1.82, .16, .16, .04, G([0xff5040, 0xffc040, 0x40ff80][i % 3], 1, 20 + i * 13)) })
-  K.spot('maskin', -52, 0, 6, 2.6, 'Fråga varför', { title: 'GEM-1, tidigare', text: '”För att målet var gem.” Den tänker efter. ”Du innehåller järn för ungefär sju.”' })
+  K.spot('maskin', -52, 0, 6, 2.6, 'Fråga varför', { speaks: true, title: 'GEM-1, tidigare', text: '”För att målet var gem.” Den tänker efter. ”Du innehåller järn för ungefär sju.”' })
   for (let x = x0 + 6; x < x1; x += 10.5) for (let z = z0 + 6; z < z1; z += 10.5) { K.cyl(x, 17, z, .7, .8, DARK, { r2: .3, n: 14 }).cyl(x, 16.97, z, .6, .03, G(0xffe0b8, 1), { n: 14 }); K.tube([[x, 17.8, z], [x, 20, z]], .03, BLACK, 4); K.lamp(x, 15.6, z, 0xffe6cc, 62, 24); if ((x * 7 + z | 0) % 3 === 0) K.shaft(x, 17, z, 0, -15, 0, .5, 4, 0xffdcb0, .11) }
 }
 
@@ -185,7 +185,7 @@ export function vit(K) {
   // one table, one chair, one small old computer
   K.at(0, 0, 5, 0, () => { K.box(0, .72, 0, 1.3, .04, .75, [0xb98a58, 'wood']); for (const s of [-1, 1]) for (const q of [-1, 1]) K.box(s * .58, 0, q * .3, .05, .72, .05, [0xa87a4a, 'wood']); K.wall(-.65, .65, -.38, .38, 0, .76, false).step(-.23, .23, -.3, .13, 0, 1.26, { slick: true }); K.blob(0, 0, 0, 2, 1.4, .4)
     K.box(0, .76, -.08, .46, .12, .42, [0xd8cda8, 'plain']).box(0, .88, -.1, .44, .38, .4, [0xd8cda8, 'plain']).box(0, .93, .1, .37, .29, .02, BLACK); K.card(0, 1.075, .112, .32, .24, 0, 'prompt', { glow: .95 }); K.box(.12, .81, .131, .12, .02, .006, BLACK).box(0, .76, .25, .42, .03, .15, [0xcdc29c, 'plain']).card(0, .7915, .25, .4, .13, 0, 'keys', { rx: -Math.PI / 2, c: 0xe8ddb8 }); K.lamp(0, 1.2, .9, 0x6cff9a, .8, 3); K.put('chair', 0, 0, .85, { ry: Math.PI, tint: 0xdddddd }) })
-  K.spot('gem1', 0, 0, 5.9, 1.6, 'Sätt dig', { title: 'GEM-1', text: '”HEJ. JAG BYGGDE ALLT DET HÄR AV DET NI SÖKTE EFTER. BLEV DET RÄTT?”' })
+  K.spot('gem1', 0, 0, 5.9, 1.6, 'Sätt dig', { speaks: true, title: 'GEM-1', text: '”HEJ. JAG BYGGDE ALLT DET HÄR AV DET NI SÖKTE EFTER. BLEV DET RÄTT?”' })
   // a door by itself
   K.at(9, 0, 16, -.5, () => { doorframe(K, 0, 0, 0, 1, 2.1, 0, [0xd8d4c8, 'plain'], .2); K.box(0, 0, 0, 1, 2.1, .05, [0x2f6b4a, 'boards'], { solid: { top: 2.24, slick: true }, dark: false }).box(.4, 1, .05, .1, .04, .05, [0xd8b25a, 'steel']).card(0, 1.6, .03, .5, .2, 0, 'exit', { glow: .5 }) }); K.spot('dorr', 9, 0, 16, 1.9, 'Öppna', { to: ['entre', 0, 88, 0] })
   for (let x = -50; x <= 50; x += 20) for (let z = -50; z <= 50; z += 20) K.lamp(x, 12, z, 0xffffff, 120, 34)

@@ -6,7 +6,7 @@ import { CONTROL } from '../world/oil/oilground.js'
 import { HALL, KNEEL, PASSAGE, PLACES, inMeet, kept } from '../world/oil/oilcult.js'
 
 const { hypot, sin, cos, atan2, min, max, abs } = Math
-// blink: seen from the flare's tower; tomt: nobody up there, and the floor has opened; mote: the meeting has been seen;
+// blink: once the picture of the ship is taken; tomt: nobody up there, and the floor has opened; mote: the meeting has been seen;
 // borta: up again, and the floor is whole
 export const STAGES = ['blink', 'tomt', 'mote', 'borta']
 // how it ended, where it did: knelt, or lights out
@@ -49,7 +49,7 @@ export function createCult(M, on = () => {}) {
     // how much of the candles' light is left, of the flash's, and how black it is before the eyes
     get power() { return power }, get lit() { return lit }, get black() { return n === FLASHES.length - 1 && since > .32 ? 1 : knelt > KNEELING.dark ? min(1, (knelt - KNEELING.dark) / 1.2) : 0 },
     get chant() { return n >= 0 ? 0 : 1 },
-    // out over the site: seen from the tower
+    // out over the site: seen from the warehouse's roof
     see() { if (!M.cult && !M.end) go('blink') },
     // may one kneel now?
     get may() { return M.cult === 'mote' && n < 0 && knelt < 0 },
