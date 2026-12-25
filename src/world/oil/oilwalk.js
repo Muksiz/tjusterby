@@ -66,6 +66,12 @@ export function createEnv(site, ground) {
     for (let i = 1; i < f.length; i++) if (o < f[i][0]) return s.y1 - f[i - 1][1] - (f[i][1] - f[i - 1][1]) * (o - f[i - 1][0]) / (f[i][0] - f[i - 1][0])
     return s.y1 - f[f.length - 1][1]
   }
+  // is (x, z) within its outline
+  function within(s, x, z) {
+    if (s.ax === undefined) return s.r ? Math.hypot(x - s.x, z - s.z) < s.r : Math.abs(x - s.x) < s.hw && Math.abs(z - s.z) < s.hd
+    const ex = s.bx - s.ax, ez = s.bz - s.az, t = clamp(((x - s.ax) * ex + (z - s.az) * ez) / (ex * ex + ez * ez || 1), 0, 1)
+    return Math.hypot(x - s.ax - ex * t, z - s.az - ez * t) < s.r
+  }
   // is (x, z) on top of it
   function upon(s, x, z) {
     const m = JUMP.ledge
@@ -117,7 +123,7 @@ export function createEnv(site, ground) {
       for (const d of c.decks) if (d.r1) { const r2 = (x - d.x) ** 2 + (z - d.z) ** 2; if (r2 <= d.r1 * d.r1 && r2 >= d.r0 * d.r0) at(d.y - d.thick) } else if (x >= d.x0 && x <= d.x1 && z >= d.z0 && z <= d.z1) at(d.y - d.thick)
       for (const r of c.ramps) { const v = rampAt(r, x, z); if (v !== null) at(v - .3) }
       for (const q of c.helixes) { const v = helixAt(q, x, z); if (v !== null) at(v - .3) }
-      for (const s of c.solids) if (s.y0 >= from && s.y0 < h && s.ax === undefined && (s.r ? Math.hypot(x - s.x, z - s.z) < s.r : Math.abs(x - s.x) < s.hw && Math.abs(z - s.z) < s.hd)) h = s.y0
+      for (const s of c.solids) if (s.y0 >= from && s.y0 < h && within(s, x, z)) h = s.y0
       return h
     },
     // the floor underfoot for somebody whose feet are at y: the highest they can step up to, or -Infinity where something

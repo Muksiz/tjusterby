@@ -36,7 +36,9 @@ export function shell(S, { w, d, floors, wall, band = C.naste, doors = [], blind
       }
       if (g.side) { const h = g.h ?? 2.5; { const [ex, , ez] = pt(s, g.at, 0, -.4); exit(S, ex, y + h + .26, ez, { n: 0, w: Math.PI / 2, s: Math.PI, e: -Math.PI / 2 }[s]); const [mx, , mz] = pt(s, g.at, 0, -1.3), x = s === 'e' || s === 'w'; S.rbox(mx, y, mz, x ? 1.5 : g.w ?? 2.4, .012, x ? g.w ?? 2.4 : 1.5, .004, I.dark, { n: 1 }) }
         side(s, b, b + (g.w ?? 2.4), y + h, y + H, -.15, .3, wall); side(s, b, b + (g.w ?? 2.4), y + h, y + H, -.32, .04, paintOf(k))
-        if (!k) { const [cx, , cz] = pt(s, g.at, 0, .9), x = s === 'e' || s === 'w'; S.box(cx, 2.85, cz, x ? 2 : 4, .14, x ? 4 : 2, C.steel); S.lamp(cx, 2.75, cz, 'warm', 1.6, { body: false }); S.box(cx, 2.8, cz, .5, .05, .5, C.warm); for (const q of [-1, 1]) { const [px, , pz] = pt(s, g.at + q * (g.w ?? 2.4) / 2, 0, .5); S.box(px, .15, pz, x ? 1 : .06, 2.4, x ? .06 : 1, C.dark) } } }
+        // (the wall over it is as solid as beside it)
+        { const [sx, , sz] = pt(s, g.at, 0), x = s === 'e' || s === 'w'; S.wall(sx, sz, x ? .4 : g.w ?? 2.4, x ? g.w ?? 2.4 : .4, y + h, y + H) }
+        if (!k) { const [cx, , cz] = pt(s, g.at, 0, .9), x = s === 'e' || s === 'w'; S.box(cx, 2.85, cz, x ? 2 : 4, .14, x ? 4 : 2, C.steel, { solid: true }); S.lamp(cx, 2.75, cz, 'warm', 1.6, { body: false }); S.box(cx, 2.8, cz, .5, .05, .5, C.warm); for (const q of [-1, 1]) { const [px, , pz] = pt(s, g.at + q * (g.w ?? 2.4) / 2, 0, .5); S.box(px, .15, pz, x ? 1 : .06, 2.4, x ? .06 : 1, C.dark) } } }
       from = b + (g.w ?? 2.4)
     }
     side(s, -L - .06, L + .06, y + H - .5, y + H - .16, .02, .06, k === floors - 1 ? band : wall)
@@ -72,7 +74,7 @@ export function part(S, x0, z0, x1, z1, y, { glass = false, doors = [], h = H - 
   for (const t of [...[...doors].sort((a, c) => a - c), l + .6]) {
     const to = t - .6
     if (to - from > .05) { if (glass) { S.glass(P(from, y + .1), P(to, y + .1), P(to, y + 2.7), P(from, y + 2.7)); b(from, to, y, y + .1, I.dark); b(from, to, y + 2.7, y + h, p); for (let q = from; q <= to + .01; q += (to - from) / Math.max(1, Math.round((to - from) / 1.6))) S.bar(...P(q, y), ...P(q, y + 2.7), .06, I.dark); b(from, to, y + 1.2, y + 1.23, I.paper, .02); b(from, to, y + 1.32, y + 1.41, I.paper, .02) } else { b(from, to, y, y + h, p); foot(from, to) } if (lx) S.wall(x0 + (from + to) / 2, z0, to - from, .14, y, y + h); else S.wall(x0, z0 + (from + to) / 2, .14, to - from, y, y + h) }
-    if (t < l) { b(to, to + 1.2, y + 2.25, y + h, p); const q = glass ? I.dark : I.white; for (const e of [to + .03, to + 1.17]) S.bar(...P(e, y), ...P(e, y + 2.25), .15, q, { h: .06 }); b(to, to + 1.2, y + 2.19, y + 2.25, q, .15) }
+    if (t < l) { b(to, to + 1.2, y + 2.25, y + h, p); if (lx) S.wall(x0 + t, z0, 1.2, .14, y + 2.19, y + h); else S.wall(x0, z0 + t, .14, 1.2, y + 2.19, y + h); const q = glass ? I.dark : I.white; for (const e of [to + .03, to + 1.17]) S.bar(...P(e, y), ...P(e, y + 2.25), .15, q, { h: .06 }); b(to, to + 1.2, y + 2.19, y + 2.25, q, .15) }
     from = to + 1.2
   }
 }

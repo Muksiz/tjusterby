@@ -214,7 +214,7 @@ function sauna(s) {
   s.chunk('sauna').rust(true)
   for (let k = 0; k < N; k++) {
     const [ax, az] = at(k), [bx, bz] = at(k + 1), gap = k === 0, y0 = gap ? 2.15 : 0
-    s.bar(ax, y + (y0 + h) / 2, az, bx, y + (y0 + h) / 2, bz, .12, C.white, { h: h - y0 }); if (!gap) s.line(ax, az, bx, bz, -1, h, .1)
+    s.bar(ax, y + (y0 + h) / 2, az, bx, y + (y0 + h) / 2, bz, .12, C.white, { h: h - y0 }); s.line(ax, az, bx, bz, gap ? y + y0 : -1, h, .1)
   }
   s.lathe(x, y + h, z, [[r + .1, 0], [r * .5, .8], [0, 1.1]], C.white, { seg: 28 }); s.rust(false); s.post(x, z, r + .1, y + h - .1, y + h + 1.1, { fall: [[0, 0], [r * .5, .3], [r + .1, 1.1]] })
   s.chunk('saunaroom', { near: 45 })

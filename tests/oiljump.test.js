@@ -107,7 +107,8 @@ describe('the refinery', () => {
     let n = 0
     for (let k = 0; k < 4000; k++) {
       const s = site.solids[Math.floor(r() * site.solids.length)], a = r() * 2 * PI, d = (s.r ?? s.hw ?? .1) + .4, x = (s.x ?? s.ax) + Math.cos(a) * d, z = (s.z ?? s.az) + Math.sin(a) * d
-      if (!inside(x, z)) continue
+      // (nor on the sliver of land outside the fence, where nobody comes)
+      if (![0, 1, 2, 3, 4, 5, 6, 7].every(i => inside(x + Math.cos(i * PI / 4) * .6, z + Math.sin(i * PI / 4) * .6))) continue
       const me = createClimber({ x, y: env.standAt(x, z, 400), z }); for (let t = 0; t < .2; t += DT) stepClimber(me, {}, DT, env)
       const seen = new Set(), q = [[me.x, me.y, me.z]]; let free = false
       while (q.length && !free) { const [bx, by, bz] = q.shift(); for (let i = 0; i < 12 && !free; i++) { const { me: m } = leap(env, bx, by, bz, i * PI / 6 + .1, { dt: 1 / 30 }), key = `${Math.round(m.x * 2)},${Math.round(m.y * 2)},${Math.round(m.z * 2)}`; free = Math.hypot(m.x - me.x, m.z - me.z) > 6 || !!env.ladderAt(m.x, m.z, m.y) || seen.size > 80; if (!seen.has(key)) { seen.add(key); q.push([m.x, m.y, m.z]) } } }
