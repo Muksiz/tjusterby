@@ -28,7 +28,7 @@ export function createPause(dialog, { showMap, journal, resume, escaping, settin
     return d
   }
   function onMap(id) { const b = el('button', 'find', 'Visa på kartan'); b.type = 'button'; b.onclick = () => showAt(id); return b }
-  const entry = e => el('li', '', fold('entry', false, 'entry', struck(e.title, e.done), e.done ? '' : e.progress, el('div', '', ...(e.where ? [el('small', '', e.where)] : []), el('p', '', e.text), ...(e.at ? [onMap(e.at)] : []))))
+  const entry = e => el('li', '', fold('todo', false, 'todo', struck(e.title, e.done), e.done ? '' : e.progress, el('div', '', ...(e.where ? [el('small', '', e.where)] : []), el('p', '', e.text), ...(e.at ? [onMap(e.at)] : []))))
   function drawJournal() {
     $('#journal').replaceChildren(...journal().map(({ title, items, at, groups = [] }) => el('section', '',
       el('h2', '', title), el('ul', 'steps', ...items.map(({ text, done, progress }) => el('li', '', struck(text, done), ...(progress && !done ? [' ', el('small', '', progress)] : [])))), ...(at ? [onMap(at)] : []),
