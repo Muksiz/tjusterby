@@ -21,12 +21,15 @@ import {
 } from '../assets/buildings/refinerysite.js'
 import { oldBushes } from './refinerygreen.js'
 import { gateModel, yardModel } from '../assets/buildings/refinerygate.js'
-import { rackRuns, bundFloor, workersOut, flareLook, flareTurn, barStep, ROADS, SHORE_FENCES, fenceRuns, unitHut, MAST_H, CDU_K, BAR_NEAR, BAY_X, BAYS, TIER, stackR } from './refineryplan.js'
+import { rackRuns, bundFloor, workersOut, flareLook, flareTurn, barStep, ROADS, SHORE_FENCES, fenceRuns, unitHut, MAST_H, CDU_K, FLAGS, BAR_NEAR, BAY_X, BAYS, TIER, stackR } from './refineryplan.js'
 
 // the stacks banded red and white (by their place in STACKS), and how far apart the lamps under the racks are
 const BANDED = [0, 3], RACK_LAMP = 14
+// from how far off the flags before the gate are seen to stir
+const FLAGS_NEAR = 140
 import { workers as workerMesh } from '../assets/people/worker.js'
 import { WIND } from './particles.js'
+import { CLOTH_STEP } from './breeze.js'
 import { ROAD_UP } from './ground.js'
 
 // sites: { name: [x, z, a] } (a: rotation.y, its front towards the nearest road)
@@ -110,8 +113,9 @@ export function buildRefinery(scene, plan, heightAt, emit, { sign = null } = {})
   // the fence: its steel in the big merge below, its mesh see-through
   const fence = fenceParts(fenceRuns(plan.holes), y)
   // (the ones over the shore stand on the ground, and in the sea never far under it)
+  const yard = yardModel(y, heightAt)
   const shore = fenceParts(SHORE_FENCES, (x, z) => Math.max(heightAt(x, z), -.6))
-  g.add(mesh(merge([fence.fabric, shore.fabric]), fenceFabricMat(), { shadow: false }), yardModel(y, heightAt))
+  g.add(mesh(merge([fence.fabric, shore.fabric]), fenceFabricMat(), { shadow: false }), yard)
   const gate = gateModel(y), terminal = terminalModel(y)
   g.add(gate.group, terminal.group)
   // tanks (crude: floating roofs, products: cone roofs), each bund's floor level at its highest ground
@@ -237,11 +241,13 @@ export function buildRefinery(scene, plan, heightAt, emit, { sign = null } = {})
   // the barriers lift for a truck near them (trucks: their objects, or null), the terminal's
   // arms come down onto a truck standing at its bay
   const lift = gate.arms.map(() => 0)
-  let last = 0
+  let last = 0, waved = 0
   // (whose turn it is, and how brightly it burns: 0 by day; for its streak on the water, index.js)
   const burning = { i: 0, flame: 0 }
-  const update = (t, night, still = false, trucks = null) => {
+  // (eye: the camera; the flags before the gate stir only for one near enough to see it)
+  const update = (t, night, still = false, trucks = null, eye = null) => {
     const dt = Math.min(.1, Math.max(0, t - last)); last = t
+    if (!still && eye && Math.abs(t - waved) >= CLOTH_STEP && Math.hypot(eye.x - FLAGS[1][0], eye.y - y, eye.z - FLAGS[1][1]) < FLAGS_NEAR) { yard.userData.wave(t); waved = t }
     crew.visible = workersOut(night)
     pools.userData.setNight(night)
     // (under reduced motion the first one burns all night)

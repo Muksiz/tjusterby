@@ -86,7 +86,7 @@ export const CELL = 6
 // deep: it lies under the ground, so the undersides of what stands low are seen too
 export function createSite({ lift = null, deep = false } = {}) {
   const L = lift && { f: lift }, up = (x, z) => L ? L.f(x, z) : 0, openings = []
-  const chunks = new Map(), decks = [], ramps = [], helixes = [], solids = [], ladders = [], lamps = [], steams = [], rails = [], spots = [], signs = [], flames = [], plants = [], fans = [], olds = [], panes = [], screens = [], people = []
+  const chunks = new Map(), decks = [], ramps = [], helixes = [], solids = [], ladders = [], lamps = [], steams = [], rails = [], spots = [], signs = [], flames = [], plants = [], fans = [], olds = [], panes = [], screens = [], people = [], socks = []
   let ch = null, ox = 0, oy = 0, oz = 0, q = 0, old = 0, trim = PAINT.steel
   const X = (x, z) => ox + (q === 0 ? x : q === 1 ? z : q === 2 ? -x : -z), Z = (x, z) => oz + (q === 0 ? z : q === 1 ? -x : q === 2 ? -z : x)
   const DX = (x, z) => q === 0 ? x : q === 1 ? z : q === 2 ? -x : -z, DZ = (x, z) => q === 0 ? z : q === 1 ? -x : q === 2 ? -z : x
@@ -94,7 +94,7 @@ export function createSite({ lift = null, deep = false } = {}) {
   // (from the world back into the frame that is being built in)
   const local = (wx, wz) => q === 0 ? [wx - ox, wz - oz] : q === 1 ? [oz - wz, wx - ox] : q === 2 ? [ox - wx, oz - wz] : [wz - oz, ox - wx]
   const S = {
-    chunks, decks, ramps, helixes, solids, rails, ladders, lamps, steams, spots, signs, flames, plants, fans, olds, panes, screens, people,
+    chunks, decks, ramps, helixes, solids, rails, ladders, lamps, steams, spots, signs, flames, plants, fans, olds, panes, screens, people, socks,
     // (near: all of it is drawn only from within so many metres: what is inside a house)
     // room: the storey of a house it is in ({ x, z, w, d, y, stairs: [x, z] }): from another storey of it none of it is drawn
     chunk(name, { near = 0, room = null } = {}) { ch = chunks.get(name); if (!ch) chunks.set(name, ch = { name, near, room, main: new Buf(L), fine: new Buf(L), grate: new Buf(L), softs: [] }); return S },

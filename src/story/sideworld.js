@@ -21,7 +21,7 @@ const PAW = paint(0xb5a589, .5)
 // K: kept.side; hooks: line, paper(what or null), meter(null or { text, k }), save, dust(colour, ms), black
 export function createSideWorld(K, hooks) {
   let ctx = null, S = null, points = null, clockNow = 0, me = null, eye = null, riding = null, vWas = 0, xWas = 0, zWas = 0, roar = 0, burn = 1, tolled = 0, meterWas = null, brim = null
-  const throws = [], spots = {}, say = (who, text, secs = 6) => hooks.line([who, text], secs), sound = (n, ...a) => ctx.sound(n, ...a), kept = () => hooks.save()
+  const throws = [], spots = {}, say = (who, text, secs = 6) => hooks.line([who, text], secs), tell = (text, secs = 6) => say('', text, secs), sound = (n, ...a) => ctx.sound(n, ...a), kept = () => hooks.save()
   const near = (x, z, r) => abs(eye.x - x) < r && abs(eye.z - z) < r
   const loud = (x, z, r) => clamp(1 - hypot(eye.x - x, eye.z - z) / r, 0, 1) ** 1.6
   const y0 = (x, z) => lift(x, z) + hill(x, z)
@@ -63,9 +63,9 @@ export function createSideWorld(K, hooks) {
   // ----- the lift -----
   const lifted = { to: 0, cage: null, ding: false }
   function callLift(s) {
-    if (!K.card) return say('Hissen', 'Kortläsaren blinkar rött.', 4)
+    if (!K.card) return tell('Kortläsaren blinkar rött.', 4)
     const c = ctx.site.cage, at = c.y > (c.y0 + c.y1) / 2 ? 1 : 0, in_ = abs(me.x - LIFT.x) < .7 && abs(me.z - LIFT.z) < .75
-    if (!hooks.topped()) return say('Hissen', 'Kortet blinkar grönt, men hissen är låst uppifrån. Någon måste upp den andra vägen först.', 8)
+    if (!hooks.topped()) return tell('Kortet blinkar grönt, men hissen är låst uppifrån. Någon måste upp den andra vägen först.', 8)
     lifted.to = in_ ? 1 - at : s.up ? 1 : 0; lifted.ding = true; sound('liftOn')
   }
 
@@ -79,7 +79,7 @@ export function createSideWorld(K, hooks) {
 
   // ----- the race -----
   const pace = { x: 0, z: 0 }, race = createRace((what, t) => {
-    if (what === 'start') sound('bell'); else if (what === 'port') sound('tick2'); else if (what === 'mal') { const best = !K.race || t < K.race; if (best) { K.race = Math.round(t * 10) / 10; kept(); boards.race.again(raceBoard) } sound(best ? 'win' : 'chime'); const n = raceTable(K.race).findIndex(r => r.you) + 1; say('Tavlan', `${clock(t)}. ${best ? `Plats ${n} på tavlan${n === 1 ? '. Siv blir galen' : ''}.` : `Ditt bästa är ${clock(K.race)}.`}`, 7) } else say('Tavlan', what === 'av' ? 'Man måste sitta på cykeln.' : 'Kaj var snabbare.', 4)
+    if (what === 'start') sound('bell'); else if (what === 'port') sound('tick2'); else if (what === 'mal') { const best = !K.race || t < K.race; if (best) { K.race = Math.round(t * 10) / 10; kept(); boards.race.again(raceBoard) } sound(best ? 'win' : 'chime'); const n = raceTable(K.race).findIndex(r => r.you) + 1; tell(`${clock(t)}. ${best ? `Plats ${n} på tavlan${n === 1 ? '. Siv blir galen' : ''}.` : `Ditt bästa är ${clock(K.race)}.`}`, 7) } else tell(what === 'av' ? 'Man måste sitta på cykeln.' : 'Kaj var snabbare.', 4)
   }), boards = {}
   const raceBoard = c => drawBoard(c, 'RÖRLOPPET', raceTable(K.race).map(r => [r.name, clock(r.time), r.you]), 'Start vid kritstrecket. Bara Nästecykel.'), bowlBoard = c => drawBoard(c, 'NATTSKIFTETS BOWLING', bowlTable(K.bowl).map(r => [r.name, String(r.points), r.you]), bowl.playing ? `Omgång ${bowl.round}/${ROUNDS}:  ${bowl.rows.map(r => r.join(' ')).join('  |  ')}` : '')
 
@@ -87,20 +87,20 @@ export function createSideWorld(K, hooks) {
   const slide = createSlide((what, t, hits) => {
     if (what === 'small') { sound('bump', 1); sound('dong', 180, .5) } else if (what === 'forbi') sound('whoosh', clamp(slide.v / 14, .2, 1)); else {
       const best = !K.slide || t < K.slide; if (best) K.slide = Math.round(t * 10) / 10; if (!hits && t < 45) K.clean = true; kept(); hooks.dust('#e6cf2a', 1500); sound('thud'); sound(hits ? 'chime' : 'win')
-      Object.assign(me, { x: HEAP.x - HEAP.r * 1.08, z: HEAP.z, y: y0(HEAP.x - HEAP.r, HEAP.z), pitch: 0, smooth: 0 }); me.yaw = PI / 2; say('Genvägen ner', `${clock(t)}, ${hits || 'inga'} ${hits === 1 ? 'ventil' : 'ventiler'}`, 7); points.off()
+      Object.assign(me, { x: HEAP.x - HEAP.r * 1.08, z: HEAP.z, y: y0(HEAP.x - HEAP.r, HEAP.z), pitch: 0, smooth: 0 }); me.yaw = PI / 2; tell(`${clock(t)}, ${hits || 'inga'} ${hits === 1 ? 'ventil' : 'ventiler'}`, 7); points.off()
     }
   })
 
   // ----- the bowling -----
   const pins = [], lane = { barrel: null, base: 0 }, bowl = createBowling((what, a, b) => {
-    if (what === 'rulla') sound('rollBarrel', a) ; else if (what === 'kagla') sound('pins', clamp(a / 9, .15, 1)); else if (what === 'ranna') sound('thud'); else if (what === 'vagg') sound('dong', 92, .5); else if (what === 'slag') { if (b) sound('win'); say('Tavlan', b === 'strike' ? 'STRIKE! 10 + 10' : b === 'sparr' ? `Spärr! ${a} + 5` : a ? `${a} ${a === 1 ? 'kona' : 'koner'}` : 'Ränna.', 2.6); boards.bowl.again(bowlBoard) } else if (what === 'klar') {
-      const best = a > K.bowl; if (best) { K.bowl = a; kept() } boards.bowl.again(bowlBoard); sound(best ? 'win' : 'chime'); say('Tavlan', `${a} poäng. ${a > 78 ? 'Siv får fikat betalt i en månad. Av dig.' : best ? 'Personbästa.' : `Ditt bästa är ${K.bowl}.`}`, 7)
+    if (what === 'rulla') sound('rollBarrel', a) ; else if (what === 'kagla') sound('pins', clamp(a / 9, .15, 1)); else if (what === 'ranna') sound('thud'); else if (what === 'vagg') sound('dong', 92, .5); else if (what === 'slag') { if (b) sound('win'); tell(b === 'strike' ? 'STRIKE! 10 + 10' : b === 'sparr' ? `Spärr! ${a} + 5` : a ? `${a} ${a === 1 ? 'kona' : 'koner'}` : 'Ränna.', 2.6); boards.bowl.again(bowlBoard) } else if (what === 'klar') {
+      const best = a > K.bowl; if (best) { K.bowl = a; kept() } boards.bowl.again(bowlBoard); sound(best ? 'win' : 'chime'); tell(`${a} poäng. ${a > 78 ? 'Siv får fikat betalt i en månad. Av dig.' : best ? 'Personbästa.' : `Ditt bästa är ${K.bowl}.`}`, 7)
     }
   })
 
   // ----- the tanks -----
   const ringing = DRUMS_AT.map(() => 0), drums = createDrums((what, k) => {
-    if (what === 'spelad') { K.tune = true; K.heard = true; kept(); later(1.6, () => play(.42, 1)); later(8, () => sound('win')) } else if (what === 'fel') say('Cisternerna', k > 1 ? 'Fel ton. Raden från början.' : 'Fel ton. Från början.', 3)
+    if (what === 'spelad') { K.tune = true; K.heard = true; kept(); later(1.6, () => play(.42, 1)); later(8, () => sound('win')) } else if (what === 'fel') tell(k > 1 ? 'Fel ton. Raden från början.' : 'Fel ton. Från början.', 3)
   })
   function strike(i, loudness = 1) { ringing[i] = 1; sound('tank', NOTES[i] / 2, loudness) }
   function play(gap, from) { TUNE.forEach((n, k) => later(k * gap + (k >= 7 ? gap : 0), () => { if (from) strike(n, max(.25, loud(DRUMS_AT[n].x, DRUMS_AT[n].z, 160))); else { sound('speaker', NOTES[n]); ringing[n] = max(ringing[n], .45) } })) }
@@ -117,9 +117,9 @@ export function createSideWorld(K, hooks) {
   // ----- the sauna -----
   const sauna = { door: null, open: 0, things: {}, people: [], steam: 0 }
   function knock() {
-    if (K.bathed || K.sauna.length === SAUNA_THINGS.length) { if (!sauna.want) { sauna.want = true; sound('grind'); say('Cisternen', 'Handduk, skopa, vihta. Kom in, stäng dörren, det drar.', 6) } return }
+    if (K.bathed || K.sauna.length === SAUNA_THINGS.length) { if (!sauna.want) { sauna.want = true; sound('grind'); tell('Handduk, skopa, vihta. Kom in, stäng dörren, det drar.', 6) } return }
     K.knocked = true; kept(); sound('dong', 140, .5); const miss = SAUNA_THINGS.filter(t => !K.sauna.includes(t.id)).map(t => ({ handduk: 'handduk', skopa: 'skopa', vihta: 'björkvihta' }[t.id]))
-    later(.9, () => say('Cisternen', `Det är tomt här. ${K.sauna.length ? 'Och du saknar' : 'Man behöver'} ${miss.join(miss.length === 2 ? ' och ' : ', ').replace(/, ([^,]*)$/, ' och $1')}.`, 7))
+    later(.9, () => tell(`Det är tomt här. ${K.sauna.length ? 'Och du saknar' : 'Man behöver'} ${miss.join(miss.length === 2 ? ' och ' : ', ').replace(/, ([^,]*)$/, ' och $1')}.`, 7))
   }
   const STONES = { x: SAUNA.x + 3.4, z: SAUNA.z + 1.6 }
   const BASTU = ['Bra bad. Ett till.', 'Känner du? Så luktar 1975.', 'Tre bad! Nu är du en av oss. Alltså i bastun. Inte det andra gänget.']
@@ -129,7 +129,7 @@ export function createSideWorld(K, hooks) {
   const vest = { mesh: null }
   function report() {
     if (K.diploma) return hooks.paper(DIPLOMA)
-    if (K.faults.length < FAULTS.length) return say('Lådan', `Rapporten ska ha ${FAULTS.length} bilder. Du har ${K.faults.length}.`, 5)
+    if (K.faults.length < FAULTS.length) return tell(`Rapporten ska ha ${FAULTS.length} bilder. Du har ${K.faults.length}.`, 5)
     sound('page'); K.diploma = true; kept(); later(.8, () => sound('win')); hooks.paper(DIPLOMA)
   }
   const DIPLOMA = { kind: 'diplom', head: 'Årets skyddsinspektör', body: ['Tio tokigheter fotograferade.', 'Antal rapporterade: 0.', 'Näste tackar för gott samarbete.', 'Rapporten har arkiverats i pannan.'], art: 'helmet' }
@@ -144,12 +144,12 @@ export function createSideWorld(K, hooks) {
       const s = b.fly ? null : shows(e, { x: b.x, y: b.y + b.size * .5, z: b.z }, b.size, .06); if (!s) continue
       if (s === 'liten') { small = true; continue }
       const first = !K.birds.includes(b.id); if (first) { K.birds.push(b.id); kept(); sound(K.birds.length === BIRDS.length ? 'win' : 'chime') }
-      const [n, t] = BIRD_SAYS[b.id]; say(n, first ? t : 'Den är redan med. Den vet om det.', 7); return true
+      const [n, t] = BIRD_SAYS[b.id]; tell(`${n}. ${first ? t : 'Den är redan med. Den vet om det.'}`, 7); return true
     }
     if (K.vest) for (const f of FAULTS) {
       const s = shows(e, { x: f.x, y: y0(f.x, f.z) + f.y, z: f.z }, 1.7, .11); if (!s || s === 'liten') continue
       const first = !K.faults.includes(f.id); if (first) { K.faults.push(f.id); kept(); sound('stamp') }
-      const [n, t] = FAULT_SAYS[f.id]; say(`${n} · ${K.faults.length} av ${FAULTS.length}`, first ? t : 'Redan noterad.', 7); return true
+      const [n, t] = FAULT_SAYS[f.id]; tell(`${n}, ${K.faults.length} av ${FAULTS.length}. ${first ? t : 'Redan noterad.'}`, 7); return true
     }
     return small
   }
@@ -224,7 +224,7 @@ export function createSideWorld(K, hooks) {
       case 'rutsch': slide.start(); me.yaw = atan2(-slide.o.tx, -slide.o.tz); sound('whoosh', 1); return true
       case 'bowla': bowl.start(); me.yaw = -PI / 2; me.pitch = -.14; boards.bowl.again(bowlBoard); return true
       case 'cistern': strike(s.n); if (!waits.some(w => w[2])) drums.hit(s.n); return true
-      case 'hogtalare': K.heard = true; kept(); play(.5, 0); say('Högtalare 4', 'Och nu, för nattskiftet: Blinka lilla fackla.', 6); return true
+      case 'hogtalare': K.heard = true; kept(); play(.5, 0); tell('Och nu, för nattskiftet: Blinka lilla fackla.', 6); return true
       case 'affisch': if (!K.cat) { K.cat = 'efterlyst'; kept() } sound('page'); hooks.paper({ head: 'Bortsprungen: Bensa', body: ['Röd, rund, lyssnar inte. Gillar gädda.', 'Sågs senast vid matsalen. Följ tassarna.', 'Hittelön: hennes tacksamhet (0 euro).'], art: 'bensa' }); return true
       case 'katt': lure(s.n); return true
       case 'coldroom': if (K.cat !== 'hungrig') return false; K.cat = 'fisk'; hold('fisk'); kept(); sound('page'); return true
