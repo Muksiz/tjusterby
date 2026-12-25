@@ -38,7 +38,7 @@ export function cityScene(scene, yAt, lotY = null, roadD = null, N = null) {
     for (const s of [-1, 1]) bench(-19.7, m + s * 1.9, s > 0 ? 0 : Math.PI)
   }
   // Stadsparken: crossing walks, a round pool, a stage, bigger trees
-  {
+  if (PARKS.stads) {
     const b = PARKS.stads, cu = (b[0] + b[1]) / 2, cv = (b[2] + b[3]) / 2; lawn(b)
     sheet((s, t) => xz(b[0] + (b[1] - b[0]) * s + (t - .5) * 1.4, b[2] + (b[3] - b[2]) * s), 16, 2, PATH, .18)
     sheet((s, t) => xz(b[1] - (b[1] - b[0]) * s + (t - .5) * 1.4, b[2] + (b[3] - b[2]) * s), 16, 2, PATH, .19)
@@ -57,7 +57,7 @@ export function cityScene(scene, yAt, lotY = null, roadD = null, N = null) {
   // the riverside green below Finnbyvägen, and the churchyard's trees
   if (CITY === 'b') for (const [u, v] of [[-31, -71], [-27.5, -73], [-32, -77], [-28, -82], [-33, -88], [-29, -92], [-20.4, -52.4], [-3.2, -53], [-3.2, -44], [-12, -55]]) treeUV(u, v, 4.4 + rnd())
   // the square's edge limes
-  for (const u of [-9.8, 9.8]) for (const v of CITY === 'b' ? [31.6] : [22.6, 29.6]) treeUV(u, v, 4)
+  for (const u of [-9.8, 9.8]) for (const v of [22.6, 29.6]) treeUV(u, v, 4)
   // the quay down the east bank: granite, its edge logs, bollards and lamps
   const bank = [[2.5, -36.2], [16, -35.8], [30, -35.4], [51, -35]]
   const edge = v => { let i = 1; while (i < bank.length - 1 && bank[i][0] < v) i++; const [a, b] = [bank[i - 1], bank[i]]; return a[1] + (b[1] - a[1]) * (v - a[0]) / (b[0] - a[0]) }
@@ -130,19 +130,26 @@ export function cityScene(scene, yAt, lotY = null, roadD = null, N = null) {
       for (const o of [-1, 1]) { const n = Math.ceil(l / .8); for (let k = 0; k < n; k++) { const t = (k + .5) / n, x = ax + (bx - ax) * t - (bz - az) / l * o * 4.05, z = az + (bz - az) * t + (bx - ax) / l * o * 4.05; if (inside(x, z) && roadD(x, z) > .3) kerb(x, z, -Math.atan2(bz - az, bx - ax), l / n * 1.12) } }
     }
   }
-  // Borgå's bus station by the square: one long platform between the buses' lane and the stalls, a glass roof over it, benches,
-  // timetables and the sign
+  // Borgå's bus station, across Brunnsgatan from Lundi and the square: the buses' lane, a long platform with a roof over it,
+  // and a low waiting hall behind; limes along the street
   if (CITY === 'b') {
-    const y0 = top(...xz(0, 21)) + .05, set = (geo, col, u, v, o = {}) => { const [x, z] = xz(u, v); P.push(part(geo, col, { x, z, ...o, y: y0 + (o.y ?? 0), ry: A0 + (o.ry ?? 0) })) }
-    set(box(18.4, 1.2, 2.5), 0xa39e93, 0, 21.2, { y: -.95 }); set(box(18.4, .03, .25), 0xf2d04a, 0, 20.2, { y: .25 })
-    for (let u = -7.5; u <= 7.5; u += 3.75) { set(box(.16, 2.9, .16), 0x4b5258, u, 21.9, { y: .25 }); set(box(.12, .12, 1.9), 0x4b5258, u, 21.2, { y: 3 }) }
-    set(box(16.6, .14, 2.3), 0x2f5f8a, 0, 21.2, { y: 3.12 }); set(box(16.8, .3, .12), 0xf4f0e4, 0, 20.04, { y: 3.02 })
-    set(box(13.4, 1.7, .06), 0x9fc3d4, 0, 22.1, { y: .8 })
-    for (const u of [-5.6, -1.9, 1.9, 5.6]) { set(box(1.9, .1, .5), 0x8a5f38, u, 21.7, { y: .7 }); set(box(1.5, .45, .3), 0x33393d, u, 21.7, { y: .25 }) }
-    for (const u of [-8.3, 8.3]) { set(box(.12, 2.4, .12), 0x4b5258, u, 20.6, { y: .25 }); set(box(.9, .9, .1), 0x2f63a6, u, 20.6, { y: 2.3 }); set(box(.6, .35, .12), 0xf4f4f2, u, 20.6, { y: 2.58 }) }
-    for (const [u, v] of [[-3, 17.4], [6, 17.4]]) set(box(1.8, .03, .22), 0xf4f4f2, u, v, { y: .06 })
-    const s = signMesh('BORGÅ BUSSTATION', 7.6, .8, { w: 768, h: 80, bg: '#2f63a6', fg: '#fff', font: '700 56px Rubik, sans-serif', double: true }), [sx, sz] = xz(0, 20)
-    s.position.set(sx, y0 + 3.8, sz); s.rotation.y = A0 + Math.PI; g.add(s)
+    const y0 = yAt(...xz(23, 19.2)) + .2, set = (geo, col, u, v, o = {}, list = P) => { const [x, z] = xz(u, v); list.push(part(geo, col, { x, z, ...o, y: y0 + (o.y ?? 0), ry: A0 + (o.ry ?? 0) })) }, G = []
+    // (the platform: v 11.4 to 27.6, its edge to the lane at u 23)
+    set(box(3.9, 1.2, 16.4), 0xa39e93, 24.9, 19.4, { y: -.95 }); set(box(.25, .03, 16.4), 0xf2d04a, 23.3, 19.4, { y: .26 })
+    // the waiting hall
+    set(box(2, 2.7, 10), 0x9c4a38, 25.7, 19.4, { y: .25 }); set(box(.08, 1.7, 8.6), 0xffffff, 24.68, 19.4, { y: .7 }, G)
+    for (let v = 15.1; v <= 23.8; v += 1.72) set(box(.12, 1.8, .12), 0x33393d, 24.66, v, { y: .65 })
+    // the roof over hall and platform, on posts along the edge
+    set(box(4.4, .22, 17), 0x2f5f8a, 24.7, 19.4, { y: 3.05 }); set(box(.14, .5, 17.1), 0xf4f0e4, 22.5, 19.4, { y: 2.92 })
+    for (let v = 12.2; v <= 26.8; v += 3.65) set(box(.16, 2.85, .16), 0x4b5258, 23.7, v, { y: .25 })
+    for (const v of [13.4, 25.4]) { set(box(.5, .1, 1.9), 0x8a5f38, 25.6, v, { y: .7 }); set(box(.3, .45, 1.5), 0x33393d, 25.6, v, { y: .25 }) }
+    // the stops' signs, and the lane's paint
+    for (const v of [11.9, 27]) { set(box(.12, 2.6, .12), 0x4b5258, 23.35, v, { y: .25 }); set(box(.1, .9, .9), 0x2f63a6, 23.35, v, { y: 2.5 }); set(box(.12, .35, .6), 0xf4f4f2, 23.35, v, { y: 2.78 }) }
+    for (const v of [14.5, 23.5]) { set(box(.14, .03, 7.4), 0xf4f4f2, 19.7, v, { y: .06 }) }
+    for (const v of [15, 19, 23]) treeUV(18.35, v, 3.6)
+    g.add(mesh(merge(G), MAT.glass, { shadow: false }))
+    const s = signMesh('BORGÅ BUSSTATION', 9, .95, { w: 768, h: 80, bg: '#2f63a6', fg: '#fff', font: '700 56px Rubik, sans-serif', double: true }), [sx, sz] = xz(22.6, 19.4)
+    s.position.set(sx, y0 + 3.85, sz); s.rotation.y = A0 - Math.PI / 2; g.add(s)
   }
   // the big boulder on Näsebacken, where the yellow house was
   if (CITY === 'b') { const [x, z] = [1695, 334.4], y = yAt(x, z); const r = (geo, c, o) => P.push(part(geo, c, { x, y, z, ...o })); r(ball(3, 1), 0x8b8a86, { y: y + 1, sx: 1.25, sy: .85, sz: 1, ry: .5, rz: .16 }); r(ball(1.5, 1), 0x7d7c78, { x: x - 3.4, z: z + 1.6, y: y + .4, sx: 1.2, sy: .8, ry: 1.2 }); r(ball(.9, 1), 0x95938c, { x: x + 2.9, z: z + 2.2, y: y + .2, sy: .8, ry: 2 }) }

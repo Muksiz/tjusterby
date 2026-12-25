@@ -24,7 +24,7 @@ export function planAprons(L, N, lotY, places) {
     return y
   }
   const lots = SIGHTS.filter(s => /^(biz|kp|gupikulma|gbcentrum|vbcentrum|depa)/.test(s.id)).map(s => ({ ...s, level: true }))
-  if (STATION) lots.push({ ...STATION, level: true, bare: true, gates: [[0, 2]] })
+  if (STATION) lots.push({ ...STATION, level: true, bare: true })
   const K = places.sites.kungsporten
   // (the store row's, by the pylon: between the front row's bays and it)
   lots.push({ id: 'row', x: K[0], z: K[1], a: K[2], w: 41, d: 27.8, open: true, gates: [[11.6, 1.7]] })
@@ -109,7 +109,7 @@ export function drawAprons(scene, plan) {
     // (the front in pieces that end at the throats)
     const cuts = [-w / 2, ...o.gates.flatMap(g => [g.u - g.half, g.u + g.half]), w / 2]
     for (let i = 0; i < cuts.length; i += 2) run([cuts[i], 0], [cuts[i + 1], 0], false)
-    run([-w / 2, 0], [-w / 2, -d]); run([w / 2, 0], [w / 2, -d]); if (!o.s.bare) run([-w / 2, -d], [w / 2, -d])
+    run([-w / 2, 0], [-w / 2, -d]); run([w / 2, 0], [w / 2, -d]); run([-w / 2, -d], [w / 2, -d])
     if (o.s.bare) { const a = o.at(-w / 2, 0), b = o.at(w / 2, 0), c = o.at(w / 2, -d), e = o.at(-w / 2, -d), y = o.top; pos.push(a[0], y, a[1], c[0], y, c[1], e[0], y, e[1], a[0], y, a[1], b[0], y, b[1], c[0], y, c[1]) }
   }
   for (let i = 1; i < plan.mouth.length; i++) { const [a, b] = plan.mouth[i - 1], [c, d] = plan.mouth[i], n = 6, L = (p, q, t) => p.map((v, k) => v + (q[k] - v) * t); for (let j = 0; j < n; j++) { const e = L(a, b, j / n), f = L(a, b, (j + 1) / n), g = L(c, d, j / n), h = L(c, d, (j + 1) / n); pos.push(...e, ...f, ...g, ...f, ...h, ...g) } }

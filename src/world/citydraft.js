@@ -46,7 +46,7 @@ export const PADS = [{ x: 1645, z: 584, w: 47, d: 23, a: -.86 }]
 // parks, squares: [u0, u1, v0, v1]
 export const PARKS = {
   esplanad: [-26.4, -18.6, 19, 33.2],
-  stads: [14, 25, 19, 33.2],
+  ...(CITY === 'b' ? {} : { stads: [14, 25, 19, 33.2] }),
   alex: [-73.5, -67, 5, 46],
   lyceum: CITY === 'c' ? [-10.4, 10, 72, 86] : [-10.6, -3, 72.4, 86.2],
   runeberg: [-26.4, -23.2, 57.5, 69],
@@ -96,12 +96,12 @@ if (CITY) {
     for (let i = 0; i < 4; i++) OLD_STREETS.push({ kind: LANE.grand, w: 2.15, square: true, pts: line([-23.9 + i * 1.95, -30.4], [-23.9 + i * 1.95, -23], 2).map(p => xz(...p)) })
   }
   // the square at its real place, before the town hall
-  const B = CITY === 'b', [mx, mz] = xz(0, B ? 27.9 : 26.1)
-  Object.assign(MARKET, { site: [mx, mz, A0], w: 21, d: B ? 10.6 : 14.2 })
-  HALF.w = 10.5; HALF.d = B ? 5.3 : 7.1
+  const [mx, mz] = xz(0, 26.1)
+  Object.assign(MARKET, { site: [mx, mz, A0], w: 21, d: 14.2 })
+  HALF.w = 10.5; HALF.d = 7.1
   const set = (a, ...b) => a.splice(0, a.length, ...b)
-  set(PITCHES, ...[-8.4, -5.1, 5.1, 8.4].flatMap(x => [{ x, z: B ? -3.3 : -4.7, dir: 1 }, { x, z: B ? 3.3 : 4.7, dir: -1 }]))
-  set(PLANTERS, ...[-9.7, 9.7].flatMap(x => (B ? [] : [-6.3, 6.3]).map(z => ({ x, z, s: .8 }))))
+  set(PITCHES, ...[-8.4, -5.1, 5.1, 8.4].flatMap(x => [{ x, z: -4.7, dir: 1 }, { x, z: 4.7, dir: -1 }]))
+  set(PLANTERS, ...[-9.7, 9.7].flatMap(x => [-6.3, 6.3].map(z => ({ x, z, s: .8 }))))
   set(BENCHES, [0, -5.2, Math.PI], [0, 5.2, 0], [-5.2, 0, Math.PI / 2], [5.2, 0, -Math.PI / 2])
   set(LAMPS, [-6.8, -2.2], [6.8, -2.2], [-6.8, 2.2], [6.8, 2.2]); set(FLAGS); set(BINS, [6.8, 0])
   CAFE.off = KIOSK.off = RACK.off = true
@@ -176,11 +176,14 @@ export function draftHeight(h, water) {
 }
 
 // roads taken away: Fredsgatan's wide twin beside Biskopsgatan (and south of Alexandersgatan where the grid is laid)
+// Brunnsgatan's line: as near its real one as the square and Lundi leave a landsväg room
+export const BRUNN = 13.9
 const V = (at, to, via, on = [true, true]) => ({ op: 'build', type: 'vag', at, to, via, on })
 export const draftRoads = !CITY ? [] : [
   { op: 'remove', at: [1770.5, 344.5] },
   ...(CITY === 'a' ? [] : [{ op: 'remove', at: [1791, 389] }]),
   ...(CITY !== 'b' ? [] : [
+    V(xz(BRUNN, 0), xz(BRUNN, 52.4), null),   // Brunnsgatan, between Lundi, the square and the bus station
     V([1791, 419], [1804, 417], null),   // Pellingevägen on to Biskopsgatan, as Fredsgatan no longer takes it
     { op: 'remove', at: [1719, 279.5] }, { op: 'remove', at: [1713, 270] },
     { op: 'move', at: [1712, 267], to: xz(-22, -61).map(v => +v.toFixed(2)), late: true },
@@ -220,8 +223,9 @@ export const KUNGS_SHOPS = CITY !== 'b' ? [] : [
   { id: 'kp4', sign: 'SKRUV-VERNER', x: 1375.6, z: 315.6, a: Math.PI / 4, w: 16, d: 13.4, col: 0xa8322a },
   { id: 'kp6', sign: 'BRANDSTATIONEN', x: 1383.6, z: 366.4, a: Math.PI - .5, w: 14, d: 11.6, type: 'ind', col: 0xb5382d, wall: 0x9c4a38 },
 ]
-// the bus station's strip of asphalt by the square, as a lot whose front is its west end (cityaprons.js)
-export const STATION = CITY !== 'b' ? null : { id: 'station', x: xz(1.3, 17.5)[0], z: xz(1.3, 17.5)[1], a: A0 - Math.PI / 2, w: 4.6, d: 24 }
+// the bus station's lot, across the landsväg from Lundi and the square, its front to it, with a way in at its south end and one
+// out at its north (cityaprons.js)
+export const STATION = CITY !== 'b' ? null : { id: 'station', x: xz(23, 19.2)[0], z: xz(23, 19.2)[1], a: A0 - Math.PI / 2, w: 28.4, d: 7.6, gates: [[11, 3], [-9.2, 3]] }
 export function draftPlaces(places, SITES, SPURS) {
   if (CITY !== 'b') return
   places.sites.kungsporten = [1338.4, 390.4, 1.52]
@@ -235,11 +239,11 @@ export function draftPlaces(places, SITES, SPURS) {
   if (places.game?.snigel) places.game.snigel = [1424.7, 319.8]
   globalThis.__snigelA = Math.atan2(-.87, -.5)
   Object.assign(SPURS[1], { site: null, via: [[1390, 343], [1400, 344.6], [1409, 342.6], [1414, 338]] })
-  // (the bus station by the square, on Lundi's back: in off Biskopsgatan, out by the street north to Mannerheimgatan)
-  places.game.busSt = xz(0, 17.4); SITES.busStA = A0; globalThis.__busFixed = true
+  // (the bus station's lane: in off the landsväg at the south end, north along the platform, out at the north end)
+  places.game.busSt = xz(21.1, 18.6); if (places.rooms) places.rooms.busSt = 3; SITES.busStA = A0; globalThis.__busFixed = true
   Object.assign(BUS_ST, {
-    inn: [[-15.8, -9], [-15.6, -6], [-14.8, -3], [-12.8, -.9], [-9.6, 0], [-4, 0], [3, 0]], inE: [[-13.2, 9.5], [-13.1, 6.4], [-12, 2.8], [-9.6, .7], [-6, 0], [-2, 0], [3, 0]],
-    stop: [3, 0], outt: [[3, 0], [6.4, 0], [9.2, -.8], [11.2, -2.8], [12, -5.6], [12.1, -10], [12.9, -13.2], [15, -15.4], [18, -16.1]], outE: [[3, 0], [6.4, 0], [9.2, -.8], [11.2, -2.8], [12, -5.6], [12, -12], [11.2, -15.8], [8.8, -18], [5, -18.7]] })
+    inn: [[-5.9, 18], [-5.6, 15.5], [-4.4, 12.6], [-2.4, 10], [-.7, 7], [0, 3.5], [0, 0], [0, -2]], inE: [[-8.5, 2], [-8.3, 7], [-6.6, 11], [-3.4, 12.3], [-.8, 10], [0, 6], [0, 2], [0, -2]],
+    stop: [0, -2], outt: [[0, -2], [0, -4], [-.9, -6.4], [-2.7, -9], [-4.9, -11.4], [-5.9, -14]], outE: [[0, -2], [0, -5], [-1, -8], [-3.4, -9.9], [-6.4, -9.2], [-8.2, -6.6], [-8.5, -3]] })
 }
 if (CITY === 'b') SIGHTS.push({ id: 'depa', name: 'Borgå bussdepå', tip: 'Här sover bussarna, utom nattbussen', x: 1394.2, z: 283.6, a: 1.058, w: 33, d: 25 })
 if (CITY === 'b') for (const b of KUNGS_SHOPS) SIGHTS.push({ id: b.id, name: b.sign[0] + b.sign.slice(1).toLowerCase(), tip: 'Utkast', x: b.x, z: b.z, a: b.a, w: b.w, d: b.d })
@@ -252,10 +256,10 @@ const AG = -28.6, QUAY = 'kullersten'
 export function draftLanes(all) {
   if (!CITY) return all
   const keep = all.filter(l => l.pts.filter(p => mine(p[0], p[1])).length < (l.pts.some(p => AREAS.some(b => inBox(uv(...p), b))) ? 1 : l.pts.length * .5) && !(CITY === 'b' && l.pts.some(p => NASE(...p)) ))
-  const out = [NS(AG, 2, 51, QUAY), EW(17, AG, -16), EW(17, CITY === 'b' ? 13 : -13, 41), EW(35, AG, -16), EW(35, -13, 41), NS(12, 2, 51),
+  const out = [NS(AG, 2, 51, QUAY), EW(17, AG, -16), ...(CITY === 'b' ? [EW(17, -11, 10.4), EW(17, 27, 41), EW(35, -11, 10.4), EW(35, 17.4, 41)] : [EW(17, -13, 41), EW(35, -13, 41), NS(12, 2, 51)]), EW(35, AG, -16),
     // Västra åstranden
     NS(-82.8, 3, 47, 'kullersten'), EW(25.8, -91, -75, 'kullersten'), NS(-74.3, 5, 46, 'grus')]
-  if (CITY === 'b') out.push(NS(12, -40.4, -2), NS(25, -52, -2), NS(41.4, -52, -2), EW(-21, 11, 41.4), EW(-40.4, 12, 41.4), EW(-52, 25, 41.4), NS(25, 2, 51), NS(41.4, 2, 51), NS(59, 2, 51), EW(17, 41, 80), EW(40, 59, 80),
+  if (CITY === 'b') out.push(NS(12, -40.4, -2), NS(25, -52, -2), NS(41.4, -52, -2), EW(-21, 11, 41.4), EW(-40.4, 12, 41.4), EW(-52, 25, 41.4), NS(25, 35, 51), NS(41.4, 2, 51), NS(59, 2, 51), EW(17, 41, 80), EW(40, 59, 80),
     NS(AG, 55, 104, QUAY), NS(-1, 55, 104), NS(12, 55, 104), NS(25, 55, 88), NS(41.4, 55, 88),
     EW(70.5, AG, -16), EW(70.5, -13, 41.4), EW(88, AG, -16), EW(88, -13, 41.4), EW(104, AG, -17), EW(104, -13, 12))
   if (CITY === 'c') out.push(NS(41.4, 2, 51), NS(AG, 55, 104, QUAY), NS(12, 55, 88), NS(41.4, 55, 88), EW(70.5, -13, 41.4), EW(79, AG, -16), EW(88, -13, 41.4))
@@ -279,7 +283,7 @@ function house(style, u, v, a, w, d, h, wall, roof) {
 }
 const clear = (u0, u1, v0, v1) => {
   const hit = [...SIGHTS.map(s => { const [u, v] = uv(s.x, s.z), t = Math.abs(Math.cos(s.a - A0)) > .7; return [u - (t ? s.w : s.d) / 2, u + (t ? s.w : s.d) / 2, v - (t ? s.d : s.w) / 2, v + (t ? s.d : s.w) / 2] }),
-    ...Object.values(PARKS), [-11, 11, 18.6, 33.6]]
+    ...Object.values(PARKS), [-11, 11, 18.6, 33.6], ...(CITY === 'b' ? [[10, 18, 2, 50.6], [18, 26.6, 2, 34]] : [])]
   return !hit.some(b => u0 < b[1] + .4 && u1 > b[0] - .4 && v0 < b[3] + .4 && v1 > b[2] - .4)
 }
 const SMALL = ['empire', 'jugend', 'mansard', 'allmoge', 'walkup', 'empire']
@@ -314,6 +318,7 @@ export function draftHouses(rows) {
   const s = (c, half = 2.1) => [c - half, c + half], V = c => [c - 4.6, c + 4.6]
   if (CITY === 'b') {
     grid([s(AG), V(-14.5), s(-1), s(12), s(25), s(41.4)], [V(0), s(17), s(35), V(52.4)], 'town')
+    out.push(house('walkup', 20.5, 42.6, WEST, 10.4, 4.8, undefined, 0xe8cda4, 0x8e3b2b))
     grid([s(12), s(25), s(41.4)], [s(-40.4), s(-21), V(0)], 'town')
     grid([s(25), s(41.4)], [s(-52), s(-40.4)], 'wood')
     grid([s(-1.8), s(12)], [s(-40.4), s(-31), s(-21)], 'wood')
