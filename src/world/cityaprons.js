@@ -83,7 +83,7 @@ export function planAprons(L, N, lotY, places) {
     const D = p => Math.hypot(p[0] - 1373, p[1] - 346); if (D(sn[0]) > D(sn.at(-1))) sn.reverse()
     const S = [0]; for (let i = 1; i < sn.length; i++) S.push(S[i - 1] + Math.hypot(sn[i][0] - sn[i - 1][0], sn[i][1] - sn[i - 1][1]))
     const T = S.at(-1), on = q => { let i = 1; while (i < sn.length - 1 && S[i] < q) i++; const a = sn[i - 1], b = sn[i], t = (q - S[i - 1]) / (S[i] - S[i - 1] || 1), l = S[i] - S[i - 1] || 1; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, (b[0] - a[0]) / l, (b[1] - a[1]) / l] }
-    for (let k = 0; k <= 40; k++) { const q = T - 16 + 12.4 * k / 40, t = Math.max(0, Math.min(5.5, q - (T - 9.6))), h = 3.52 + 5.5 - Math.sqrt(30.25 - t * t), [x, z, y, dx, dz] = on(q); w = Math.max(0, (k - 26) / 14) ** 1.5, e0 = -2 * w, e1 = 3.4 * w; mouth.push([[x - dz * h + dx * e0, y + .05, z + dx * h + dz * e0], [x + dz * h + dx * e1, y + .05, z - dx * h + dz * e1]]) }
+    for (let k = 0; k <= 40; k++) { const q = T - 16 + 12.4 * k / 40, t = Math.max(0, Math.min(5.5, q - (T - 9.6))), h = 3.52 + 5.5 - Math.sqrt(30.25 - t * t), [x, z, y, dx, dz] = on(q), w = Math.max(0, (k - 26) / 14) ** 1.5, e0 = -2 * w, e1 = 3.4 * w; mouth.push([[x - dz * h + dx * e0, y + .05, z + dx * h + dz * e0], [x + dz * h + dx * e1, y + .05, z - dx * h + dz * e1]]) }
   }
   return { list: out, height, roadY, mouth }
 }
@@ -113,7 +113,7 @@ export function drawAprons(scene, plan) {
     if (o.s.bare) { const a = o.at(-w / 2, 0), b = o.at(w / 2, 0), c = o.at(w / 2, -d), e = o.at(-w / 2, -d), y = o.top; pos.push(a[0], y, a[1], c[0], y, c[1], e[0], y, e[1], a[0], y, a[1], b[0], y, b[1], c[0], y, c[1]) }
   }
   for (let i = 1; i < plan.mouth.length; i++) { const [a, b] = plan.mouth[i - 1], [c, d] = plan.mouth[i], n = 6, L = (p, q, t) => p.map((v, k) => v + (q[k] - v) * t); for (let j = 0; j < n; j++) { const e = L(a, b, j / n), f = L(a, b, (j + 1) / n), g = L(c, d, j / n), h = L(c, d, (j + 1) / n); pos.push(...e, ...f, ...g, ...f, ...h, ...g) } }
-  { const e = plan.mouth; for (const k of [0, 1]) for (let i = 12; i < e.length - 1; i++) kerb(e[i][k], e[i + 1][k]) }
+  { const e = plan.mouth; for (const k of [0, 1]) for (let i = 12; i < e.length - 9; i++) kerb(e[i][k], e[i + 1][k]) }
   // (each triangle turned face up)
   for (let i = 0; i < pos.length; i += 9) { const [ax, , az, bx, , bz, cx, , cz] = pos.slice(i, i + 9); if ((bx - ax) * (cz - az) - (bz - az) * (cx - ax) > 0) for (let k = 0; k < 3; k++) { const t = pos[i + 3 + k]; pos[i + 3 + k] = pos[i + 6 + k]; pos[i + 6 + k] = t } }
   const m = new THREE.BufferGeometry(); m.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); m.computeVertexNormals()
