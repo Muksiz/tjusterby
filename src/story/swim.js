@@ -50,17 +50,17 @@ export function playerOf(p, me, input, eyes, room, sitting, dt) {
 }
 const REST = { roll: 0, eye: 1, mist: 0, dark: 0, night: 0, drift: 1, pace: 1, after: 0, hour: null, winter: null, breath: 0, frost: 0, white: 0 }
 
-// kept: the mission's saved part. hooks: say(who, text), sound(name, ...), card(title, text), ask(question, answers, then, never),
+// kept: the mission's saved part. hooks: say(text) the loudspeakers, tell(text) what is seen or heard, sound(name, ...), card(text), ask(question, answers, then, never),
 // warp({ x, y, z, yaw, wet }), lift(dy), ride(points, then), void(), onStep(step), onClear(game), rnd()
 export function createSwim(kept, hooks) {
-  const M = kept, fx = { ...REST }, on = new Map(), say = (text, who = 'Högtalarna') => hooks.say?.(who, text), rnd = hooks.rnd ?? Math.random
+  const M = kept, fx = { ...REST }, on = new Map(), say = text => hooks.say?.(text), rnd = hooks.rnd ?? Math.random
   let t = 0, room = null, side = 0, look = 0, armed = true, calm = 0, stay = 0, fly = null
   const go = step => { M.step = step; hooks.onStep?.(step) }
   const drains = DRAINS.map(d => ({ k: 'drain', x: d.x, y: d.y + .04, z: d.z, c: 0xfff0b8, s: 1, on: 1 }))
   function open(g) {
     if (on.has(g.id)) return on.get(g.id)
     const w = {
-      say: (text, who) => say(text, who), sound: (...a) => hooks.sound?.(...a), note: i => hooks.sound?.('swimNote', i), card: (a, b) => hooks.card?.(a, b), ask: (...a) => hooks.ask?.(...a), warp: at => hooks.warp?.(at), lift: dy => hooks.lift?.(dy),
+      say, tell: text => hooks.tell?.(text), sound: (...a) => hooks.sound?.(...a), note: i => hooks.sound?.('swimNote', i), card: text => hooks.card?.(text), ask: (...a) => hooks.ask?.(...a), warp: at => hooks.warp?.(at), lift: dy => hooks.lift?.(dy),
       ride: (...a) => hooks.ride?.(...a), void: () => hooks.void?.(), rnd, fx, all: M, get kept() { return M.games[g.id] ??= {} }, get done() { return M.cleared.includes(g.id) },
       win() { if (M.cleared.includes(g.id)) return; M.cleared.push(g.id); hooks.sound?.('win'); hooks.onClear?.(g, M.cleared.length); if (M.cleared.length === GAMES.length) say('Badkortet är fullt. Den sista simmaren får stanna så länge hen vill.') },
     }

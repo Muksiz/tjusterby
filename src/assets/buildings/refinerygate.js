@@ -4,7 +4,6 @@
 // flags, the forecourt from the road's end, and the staff car park beside it. No gate leaf stands in the opening: nobody gets
 // in, but what stops them can't be seen. The surfaces come from world/refinerypaving.js.
 import * as THREE from 'three/webgpu'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { part, merge, box, cyl, MAT, mesh, signMesh, signTexture } from '../../world/kit.js'
 import { standardMat } from '../../world/material.js'
 import { wornAsphalt } from '../../world/roadmesh.js'
@@ -12,6 +11,7 @@ import { CAR_SIZE } from '../../world/vehicles.js'
 import { rng } from '../../world/geo.js'
 import { yardSurface, yardKerbs, YARD_UP } from '../../world/refinerypaving.js'
 import { ARM, GATE, GUARD, WINGS, PILLAR, FLAGS, FLAG_H, STAFF_SIGN, STAFF_CARS, YARD_LAMPS, NASTE_CSS } from '../../world/refineryplan.js'
+import { hangingFlag } from './flag.js'
 import { carParts, STAFF_COLORS } from '../vehicles/car.js'
 import { NASTE, CONCRETE, YELLOW, DARK, surfaceMesh, bushMesh } from './refinerysite.js'
 
@@ -92,24 +92,10 @@ export function gateModel(y) {
 }
 
 // ---------- before the gate ----------
-// a flag, 18 by 11 cells of CELL, hanging out from its pole along +x and waving a little; color(i, j) of each cell
-const CELL = .135
-function cloth(at, color) {
-  const pos = [], col = [], c = new THREE.Color(), P = (i, j) => [i * CELL, -j * CELL - i * .012, Math.sin(i * .55 + j * .12) * .02 * Math.min(i, 8)]
-  for (let i = 0; i < 18; i++) for (let j = 0; j < 11; j++) {
-    c.set(color(i, j))
-    for (const [a, b] of [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]) { const [x, y, z] = P(i + a, j + b); pos.push(at[0] + x, at[1] + y, at[2] + z); col.push(c.r, c.g, c.b) }
-  }
-  const g = new THREE.BufferGeometry()
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(pos.flatMap((v, k) => k % 3 ? [] : [(v - at[0]) / (18 * CELL), 1 + (pos[k + 1] - at[1]) / (11 * CELL)]), 2))
-  g.computeVertexNormals()
-  return g
-}
 // the forecourt and the car park with its cars, at the site's level y; heightAt(x, z): the ground, which rises
-// under the flags
+// under the flags. userData.wave(t): the flags as they hang at t
 export function yardModel(y, heightAt = () => y) {
-  const g = new THREE.Group(), p = [], lamp = [], ours = [], finnish = [], r = rng(31)
+  const g = new THREE.Group(), p = [], lamp = [], flags = [], r = rng(31)
   g.name = 'refinery-yard'
   g.add(surfaceMesh(yardSurface(y), wornAsphalt(-2)))
   // the kerb
@@ -117,14 +103,14 @@ export function yardModel(y, heightAt = () => y) {
     const [a, b] = [L[i - 1], L[i]], len = Math.hypot(b[0] - a[0], b[1] - a[1])
     p.push(part(box(len + .2, YARD_UP + .2, .2), 0xb4b1a8, { x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, y: y - .1, ry: -Math.atan2(b[1] - a[1], b[0] - a[0]) }))
   }
-  // the flags: Näste's, Finland's in the middle, their tops level, flying across the road, so that whoever comes reads them
+  // the flags: Näste's, Finland's in the middle, their tops level, hanging in what little wind there is
   FLAGS.forEach(([x, z], i) => {
     const y0 = heightAt(x, z)
     p.push(part(cyl(.05, .09, y + FLAG_H - y0, 8), WHITE, { x, z, y: y0 }), part(cyl(.2, .24, .45, 10), CONCRETE, { x, z, y: y0 - .2 }), part(cyl(.09, .09, .1, 8), YELLOW, { x, z, y: y + FLAG_H }))
-    const fin = i === 1
-    ;(fin ? finnish : ours).push(cloth([.06, -.15, 0], fin ? (u, v) => u >= 5 && u < 8 || v >= 4 && v < 7 ? 0x12408f : 0xf6f6f2 : () => 0xffffff).rotateY(-Math.PI / 2).translate(x, y + FLAG_H, z))
+    const flag = hangingFlag(FLAG_W, FLAG_D, i === 1 ? finnishMat() : flagMat(), i * 3.7)
+    flag.cloth.position.set(x, y + FLAG_H - .15, z); flag.cloth.rotation.y = -Math.PI / 2 + (i - 1) * .35
+    flags.push(flag); g.add(flag.cloth)
   })
-  g.add(mesh(mergeGeometries(ours), flagMat()), mesh(mergeGeometries(finnish), MAT.vcDull))
   // the lamp posts, and the car park's sign
   for (const [x, z, s] of YARD_LAMPS) {
     p.push(part(cyl(.07, .1, 6, 8), STEEL, { x, z, y }), part(box(.1, .1, 1.5), STEEL, { x, z: z + s * .7, y: y + 5.9 }), part(box(.34, .12, .8), DARK, { x, z: z + s * 1.5, y: y + 5.9 }))
@@ -138,7 +124,18 @@ export function yardModel(y, heightAt = () => y) {
   const bush = (x, z, s) => ({ x: x + r.range(-.12, .12), y, z, s: s * r.range(.85, 1.15), a: r() * 6.28 })
   g.add(bushMesh([...WINGS.flatMap(([z0, z1]) => [.2, .6].map(t => bush(GATE.x - .8, z0 + (z1 - z0) * t, .5))), ...Array.from({ length: 9 }, (_, i) => bush(762.3, 1525 + i * 1.8, .7))]))
   g.add(carParts(STAFF_CARS.map((c, i) => ({ x: c.x + r.range(-.1, .1), y: y + YARD_UP, z: c.z + r.range(-.2, .2), ry: c.a + r.range(-.04, .04), s: CAR_SIZE, color: STAFF_COLORS[(i * 3 + 1) % STAFF_COLORS.length] }))))
+  g.userData.wave = t => { for (const f of flags) f.wave(t) }
   return g
 }
-let naste = null
+// (as large as they are drawn: 18 by 11 parts, as Finland's flag is laid out)
+const FLAG_W = 2.43, FLAG_D = 1.485
+let naste = null, finnish = null
+function finnishMat() {
+  if (finnish) return finnish
+  const px = new Uint8Array(18 * 11 * 4)
+  for (let v = 0; v < 11; v++) for (let u = 0; u < 18; u++) px.set(u >= 5 && u < 8 || v >= 4 && v < 7 ? [0x12, 0x40, 0x8f, 255] : [0xf6, 0xf6, 0xf2, 255], (v * 18 + u) * 4)
+  const map = new THREE.DataTexture(px, 18, 11)
+  map.colorSpace = THREE.SRGBColorSpace; map.needsUpdate = true
+  return finnish = standardMat({ map, side: THREE.DoubleSide, roughness: .9 })
+}
 const flagMat = () => naste ??= standardMat({ map: signTexture('NÄSTE', { w: 256, h: 156, bg: NASTE_CSS, fg: '#fff', font: '800 62px Rubik, sans-serif' }), side: THREE.DoubleSide, roughness: .9 })

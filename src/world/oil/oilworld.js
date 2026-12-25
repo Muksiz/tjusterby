@@ -10,6 +10,7 @@ import { buildCars, buildFires, buildGlows, buildHalos, buildPoints, buildSteam 
 import { buildPlants } from '../../assets/oil/plants.js'
 import { buildGlass, buildScreens, buildSigns } from '../../assets/oil/panels.js'
 import { buildFans, gateArm } from '../../assets/oil/things.js'
+import { buildSocks } from '../../assets/oil/sock.js'
 import { buildTankers } from '../../assets/oil/tankers.js'
 import { workerParts, WORKER_H } from '../../assets/people/worker.js'
 import { merge } from '../kit.js'
@@ -32,43 +33,43 @@ export const OIL_FOV = 68, OIL_ZOOMED = 20
 const EXIT = '← Gå ut till Sköldvik', EXPOSURE = 1.12
 // what the volume of lamplight covers: the site, the trestle, the jetty and the ship
 const LIT = { x0: -290, x1: 482, y0: -13, y1: 98, z0: -462, z1: 462 }
-// what is said about a thing when E is pressed at it: [what or who, the words], one of them
+// what is said about a thing when E is pressed at it: one of these. Only a person's words have a name over them ([who, words])
 const SAYS = {
-  coffee: [['Automatkaffe', 'Kokt klockan tre, någon gång i veckan'], ['Automatkaffe', 'Smakar svagt av nafta'], ['Automatkaffe', 'Oktantal 95']],
-  model: [['Modellen', 'Hela raffinaderiet i skala 1:130. Någon har ställt en älg vid cisternparken']],
-  ship: [['Eagle S', '229 meter råoljetanker. Landgången är uppdragen och ankaret saknas'], ['Eagle S', 'Ingen ombord vill tala om sjökablar']],
-  tower: [['Näste 1', 'Det första destillationstornet, 1965. Skala 1:20. Läcker i samma skala']],
-  water: [['Vattenautomaten', 'Kallt, klart och bara lite skimrande']],
-  drawings: [['Rörritningen', 'Rör 4711 går från sig själv till sig självt. Ingen vågar stänga ventilen'], ['Rörritningen', 'Reviderad 43 gånger. Senast med kulspetspenna']],
-  server: [['Servrarna', 'De hummar i B-dur. En av dem bryter googol'], ['Servrarna', 'På en lapp: ”Stäng INTE av. Vet inte vad den gör. /Kaj, 2009”']],
-  meeting: [['Dagordning', '1. Mötets öppnande. 2. Nästa möte. 3. Mötets avslutande'], ['Dagordning', '1. Hållbarhet. 2. Bensinpriset. 3. Punkt 1 stryks']],
-  menu: [['Dagens lunch', 'Raffinerad ärtsoppa, oktan 95. Pannkaka till efterrätt'], ['Dagens lunch', 'Krackade nötter på en bädd av tung eldningsolja (vegetarisk)']],
-  kitchen: [['Soppan', 'Behöver salt. Och mindre fotogen']],
-  coldroom: [['Kylrummet', 'Fyrahundra liter ärtsoppa och en förvånad gädda']],
-  piano: [['Pianot', 'Ostämt sedan oljekrisen'], ['Pianot', 'Någon har lagt en skiftnyckel i det. Det låter bättre så']],
-  aulacoffee: [['Kardemummabulle', 'Från förra årsstämman. Knaprig']],
-  lecture: [['Talarstolen', '”Kära aktieägare, oljan tar aldrig slut. Tack.” Ingen applåderar'], ['Talarstolen', 'Mikrofonen är på. Det har den varit hela tiden']],
-  flask: [['Provet', 'Toner av tjära, våt björk och E18'], ['Provet', 'Årgång 1987, med lång eftersmak']],
-  pilot: [['Försöksanläggningen', 'Gör en liter diesel om dagen av två liter diesel']],
-  algae: [['Algerna', 'De vinkar inte tillbaka. Än'], ['Algerna', 'Framtidens bränsle, sedan 1974']],
-  pumphouse: [['Pumpen', 'Tyst sedan 1987. Något bor i den nu'], ['Pumpen', 'Den droppar fortfarande. Ingen vet vad']],
-  fallen: [['Kolonn 7', 'Föll en novembernatt. Skogen hörde det, men sa inget'], ['Kolonn 7', 'Man kan gå rakt igenom. Luktar bensin och kantarell']],
-  wagons: [['Vagnen', '”Töms senast 14.3.1989”']],
-  campfire: [['Kokkaffe', 'Smakar rök, tall och en aning diesel'], ['Kokkaffe', 'Bättre än automatens. Säg det inte till någon']],
-  noexit: [['Tjänstebilen', 'Dörren går inte upp här. Kör en bit till'], ['Trångt', 'Här kommer man varken ur eller av']],
-  lathe: [['Svarven', 'Står aldrig still. Ingen minns vad den svarvar']],
-  lift: [['Tjänstebil 7', 'Droppar olja. Den ska göra det, säger Kalle'], ['Tjänstebil 7', 'Fjärde hjulet är på semester']],
-  fireengine: [['Brandbilen', '9 000 liter vatten, 1 000 liter skum, noll övningar i år']],
-  firepole: [['Stången', 'Leder upp till en våning som aldrig byggdes']],
-  forklift: [['Trucken', 'Tut'], ['Trucken', 'Tut tut']],
-  store: [['Nummerlapp 4712', 'Nu betjänas: 12'], ['Nummerlapp 4713', 'Lagerchefen har gått på rast. 1994']],
-  forge: [['Klang', 'Det hörs ända till Emsalö']],
-  switchgear: [['Skåpen', 'De brummar ”Finlandia”, lite falskt']],
-  norr: [['Kontroll norr', 'Allt grönt. Någon har målat lamporna']],
-  syd: [['Kontroll syd', 'Allt lugnt. Misstänkt lugnt']],
+  coffee: ['Kokt klockan tre, någon gång i veckan', 'Smakar svagt av nafta', 'Oktantal 95'],
+  model: ['Hela raffinaderiet i skala 1:130. Någon har ställt en älg vid cisternparken'],
+  ship: ['229 meter råoljetanker. Landgången är uppdragen och ankaret saknas', 'Ingen ombord vill tala om sjökablar'],
+  tower: ['Näste 1, det första destillationstornet, 1965. Skala 1:20. Läcker i samma skala'],
+  water: ['Kallt, klart och bara lite skimrande'],
+  drawings: ['Rör 4711 går från sig själv till sig självt. Ingen vågar stänga ventilen', 'Reviderad 43 gånger. Senast med kulspetspenna'],
+  server: ['De hummar i B-dur. En av dem bryter googol', 'På en lapp: ”Stäng INTE av. Vet inte vad den gör. /Kaj, 2009”'],
+  meeting: ['1. Mötets öppnande. 2. Nästa möte. 3. Mötets avslutande', '1. Hållbarhet. 2. Bensinpriset. 3. Punkt 1 stryks'],
+  menu: ['Raffinerad ärtsoppa, oktan 95. Pannkaka till efterrätt', 'Krackade nötter på en bädd av tung eldningsolja (vegetarisk)'],
+  kitchen: ['Behöver salt. Och mindre fotogen'],
+  coldroom: ['Fyrahundra liter ärtsoppa och en förvånad gädda'],
+  piano: ['Ostämt sedan oljekrisen', 'Någon har lagt en skiftnyckel i det. Det låter bättre så'],
+  aulacoffee: ['Från förra årsstämman. Knaprig'],
+  lecture: ['”Kära aktieägare, oljan tar aldrig slut. Tack.” Ingen applåderar', 'Mikrofonen är på. Det har den varit hela tiden'],
+  flask: ['Toner av tjära, våt björk och E18', 'Årgång 1987, med lång eftersmak'],
+  pilot: ['Gör en liter diesel om dagen av två liter diesel'],
+  algae: ['De vinkar inte tillbaka. Än', 'Framtidens bränsle, sedan 1974'],
+  pumphouse: ['Tyst sedan 1987. Något bor i den nu', 'Den droppar fortfarande. Ingen vet vad'],
+  fallen: ['Kolonn 7 föll en novembernatt. Skogen hörde det, men sa inget', 'Man kan gå rakt igenom. Luktar bensin och kantarell'],
+  wagons: ['”Töms senast 14.3.1989”'],
+  campfire: ['Smakar rök, tall och en aning diesel', 'Bättre än automatens. Säg det inte till någon'],
+  noexit: ['Dörren går inte upp här. Kör en bit till', 'Trångt. Här kommer man varken ur eller av'],
+  lathe: ['Står aldrig still. Ingen minns vad den svarvar'],
+  lift: ['Droppar olja. Den ska göra det, säger Kalle', 'Fjärde hjulet är på semester'],
+  fireengine: ['9 000 liter vatten, 1 000 liter skum, noll övningar i år'],
+  firepole: ['Leder upp till en våning som aldrig byggdes'],
+  forklift: ['Tut', 'Tut tut'],
+  store: ['Nummerlapp 4712. Nu betjänas: 12', 'Nummerlapp 4713. Lagerchefen har gått på rast. 1994'],
+  forge: ['Klang. Det hörs ända till Emsalö'],
+  switchgear: ['De brummar ”Finlandia”, lite falskt'],
+  norr: ['Allt grönt. Någon har målat lamporna'],
+  syd: ['Allt lugnt. Misstänkt lugnt'],
   guard: [['Vakten', '”Jag har inte sett dig. Skriv här att jag inte har sett dig”']],
-  quayhut: [['Skeppsloggen', 'Eagle S: ”Ankare: 1. Ankare: 0. Ankare: vet ej”']],
-  microscope: [['Mikroskopet', 'Något där nere tittar tillbaka']],
+  quayhut: ['Eagle S: ”Ankare: 1. Ankare: 0. Ankare: vet ej”'],
+  microscope: ['Något där nere tittar tillbaka'],
 }
 
 // mission: what a mission of the story's has going on here (story/nasteworld.js), or null: dress(site) lays out its things
@@ -146,6 +147,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
   const trucks = createTrucks({ road: streetIn(), count: low ? 4 : 6 }), movers = trucks.list.map(() => { const r = tankers.driving(); scene.add(r.g); return r })
   const parked = PARKED.map(i => { const r = tankers.parked(), l = LOTS[i]; r.g.position.set(l.x, 0, (l.z0 + l.z1) / 2); r.g.rotation.y = -Math.PI / 2; scene.add(r.g); return r })
   const beams = buildPoints(air, trucks.list.length * 4); scene.add(beams.mesh)
+  const socks = buildSocks(site.socks, air.solid); scene.add(socks.group)
   const armGeo = gateArm(), arms = BARS.map(b => { const m = new THREE.Mesh(armGeo, air.solid); m.position.set(b.x, 1, b.z + b.side * 5.2); m.rotation.order = 'YXZ'; m.rotation.y = b.side > 0 ? Math.PI : 0; scene.add(m); return m })
 
   // Näste's own vans and bicycles, there to be taken (oildrive.js)
@@ -204,13 +206,13 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     else if (done) { /* the mission's */ }
     else if (s.id === 'exit') leave()
     else if (s.sit) sitDown(s)
-    else if (s.id === 'flare') { surge = 9; onSound?.('flareUp'); told(['Facklorna', 'Så där gör man inte. Men snyggt blev det'], 6) }
+    else if (s.id === 'flare') { surge = 9; onSound?.('flareUp'); told(['', 'Så där gör man inte. Men snyggt blev det'], 6) }
     else if (SAYS[s.id]) { joke(s.id, 7); if (s.id === 'coffee') onSound?.('coffee') }
     say(true)
     return true
   }
   const told = (words, secs) => onLine?.(words, secs)
-  const joke = (id, secs = 5) => { const t = SAYS[id]; told(t[Math.floor(Math.random() * t.length)], secs) }
+  const joke = (id, secs = 5) => { const t = SAYS[id], said = t[Math.floor(Math.random() * t.length)]; told(Array.isArray(said) ? said : ['', said], secs) }
   const switchLights = q => { q.lights = !q.lights; onSound?.('tick') }
   // the van or bicycle one can get into, if nothing else is meant (s: the spot that is near)
   const rideNear = s => s && s.id !== 'exit' || me.on ? null : rides.near(me.x, me.z, me.y)
@@ -339,6 +341,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     arms.forEach((m, i) => { m.rotation.x = -trucks.bars[i] * 1.35 })
 
     for (const p of pieces) { const d = p.ball.center.distanceTo(eyes) - p.ball.radius; const on = !under && (!p.near || d < p.near) && !(p.room && otherStorey(p.room)); if (p.main) p.main.visible = on; if (p.fine) p.fine.visible = on && d < fineFar; if (p.grate) p.grate.visible = on && d < 700; if (p.soft) p.soft.visible = on && d < 60 }
+    socks.update(clock, eyes, reduce, under)
     plants.update(eyes, u.winter.value); cars.update(dt, eyes, land.y); sky.follow(eyes)
     // (the eye gets used to the lit rooms)
     if (renderer) renderer.toneMappingExposure = exposure0 * EXPOSURE * nightExposure(1)

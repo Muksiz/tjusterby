@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { standardMat } from '../../world/material.js'
+import { breath } from '../../world/breeze.js'
 
 // Finnish-Swedish pennant (finlandssvensk vimpel) texture from cinematics/trailer/art/kit.js:
 // red (#d21034) with a yellow (#ffcc00) horizontal stripe along it and cross stripe near the hoist.
@@ -34,12 +35,12 @@ export function vimpel(h, small = false) {
   // Hanging straight down along the pole in a calm. From the hoist the cloth turns down about its lower corner, and
   // gathers in a couple of soft pleats; a breath of wind sways its tail a little and runs down it in slow folds
   function wave(t) {
-    const breath = .5 + .32 * Math.sin(t * .31 + .7) + .18 * Math.sin(t * .53 + 2), TURN = W * 1.15
+    const air = breath(t), TURN = W * 1.15
     for (let i = 0; i <= N; i++) {
       const k = i / N, s = k * L, turned = Math.min(1, s / TURN), a = turned * turned * (3 - 2 * turned) * Math.PI / 2, down = Math.max(0, s - TURN * .55)
       const wide = W * (1 - .68 * k) * (1 - .3 * turned), low = k * k
       // the edge along the pole, let out a hand's breadth by the wind far down
-      const out = low * L * (.012 + .022 * breath + .01 * Math.sin(t * .83 + k * 3)), side = low * L * (.028 * Math.sin(t * .47 + k * 1.4) + .012 * Math.sin(t * 1.1 + k * 5))
+      const out = low * L * (.012 + .022 * air + .01 * Math.sin(t * .83 + k * 3)), side = low * L * (.028 * Math.sin(t * .47 + k * 1.4) + .012 * Math.sin(t * 1.1 + k * 5))
       for (let j = 0; j <= M; j++) {
         // (across: 1 the upper edge, 0 the lower one)
         const v = 1 - j / M, pleat = turned * W * (.13 * Math.sin(v * 7.5 + k * 5 - t * .55) + .07 * Math.sin(v * 3 - k * 13 + t * .8)), ripple = W * .05 * Math.sin(k * 16 - t * 1.2 + v) * Math.min(1, k * 6)

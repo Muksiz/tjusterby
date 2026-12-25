@@ -1321,7 +1321,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // what moves on the main map, and what is built round the camera there: the refinery (animated flare, day/night workers
   // and stacks), the sea (tanker, boats, gulls, anglers), the fleets, the terrain and the forest
   function animateMain(dt, dist, elapsed) {
-    refinery.update(clock, night, reduce, vehicles.naste?.list)
+    refinery.update(clock, night, reduce, vehicles.naste?.list, camera.position)
     tanker?.update(guest ? 0 : clock, reduce, winterK) // (Eagle S lies at the jetty in the story)
     if (jetty && tanker) { const on = !!tanker.docked; jetty.arms.on.visible = on; jetty.arms.off.visible = !on }
     tendStreaks()
