@@ -20,11 +20,8 @@ function wayToNaste(S) {
   if (arrived) items.push({ text: M.nightfall || M.begun || M.done ? HOLE : 'Kom tillbaka till hålet i staketet när det är mörkt', done: M.done })
   return items
 }
-// and the second: the bag by the door (it is what opens the hall: drive.js) and the road there
-function wayToHall({ missions: { simmaren: M } }) {
-  const bag = M.out || M.begun
-  return [{ text: 'Ta badväskan vid dörren', done: bag }, ...(bag ? [{ text: 'Kör till Borgå simhall', done: M.begun }] : [])]
-}
+// and the second: the bag by the door (it is what opens the hall: drive.js). No word of the drive there either
+const wayToHall = ({ missions: { simmaren: M } }) => [{ text: 'Ta badväskan vid dörren', done: M.out || M.begun }]
 
 // what has been done of a level's mission, in order. What to do now is the list's own (kind 'main')
 const DONE = {
