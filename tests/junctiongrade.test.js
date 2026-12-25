@@ -135,7 +135,7 @@ describe('the main map\'s junctions', () => {
         for (const p of P) {
           const near = on.map(s => nearestOn(s.pts, p)).sort((a, b) => a.d - b.d)[0], seg = on.find(s => nearestOn(s.pts, p).d === near.d)
           if (near.d > 6) break
-          if (Math.abs(pointAt(seg.pts, near.s)[2] - p[2]) > .6) { bad.push([nd.id, ramp.street]); break }
+          if (pointAt(seg.pts, near.s)[2] - p[2] > .6) { bad.push([nd.id, ramp.street]); break }
         }
         if (steepest(P) > .33) bad.push([nd.id, ramp.street, steepest(P)])
       }
@@ -283,6 +283,12 @@ describe('rampMouths', () => {
     expect(P[0][2]).toBe(6)
     expect(P.slice(26).map(p => p[2])).toEqual(lane)
     expect(steepest(P)).toBeLessThan(.25)
+  })
+  test('where it crosses over another road it keeps its height', () => {
+    const N = make(.1), P = N.segs.arm.pts, over = P[14], y = over[2], next = P.slice(14).map(p => p[2])
+    expect(rampMouths(N, new Map([[N.segs.arm, new Set([over])]]))).toBe(1)
+    expect(over[2]).toBe(y)
+    expect(P.slice(14).map(p => p[2])).toEqual(next)
   })
   test('one level with its road already is left alone', () => {
     const N = make(0)
