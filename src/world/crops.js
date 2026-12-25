@@ -9,6 +9,7 @@ import { autumn } from './seasons.js'
 import { wind } from '../assets/nature/tree.js'
 import { cropGeometry } from '../assets/nature/crop.js'
 import { plantField, GROW } from './cropplan.js'
+import { pressedDown } from './pressed.js'
 
 // near, far: the camera's distance where they stand whole and are gone; r: a field this far from where the camera looks
 // is drawn; thin: between these distances half of the plants are left out, a few at a time
@@ -46,6 +47,7 @@ export function createCrops(scene, tended, { free, yAt, low = false }) {
       const sway = sin(wind.mul(1.7).add(positionLocal.x.mul(.35)).add(positionLocal.z.mul(.22))).mul(h).mul(k)
       positionLocal.x.addAssign(sway.mul(.1))
       positionLocal.z.addAssign(sway.mul(.05))
+      pressedDown()
     },
     // (a sprout is green whatever it ripens to)
     tint() { diffuseColor.rgb.assign(mix(diffuseColor.rgb, vec3(.12, .3, .045), young.mul(.85))) },

@@ -9,6 +9,7 @@ import { wind } from '../assets/nature/tree.js'
 import { meadow, PAL } from './paint.js'
 import { plantTile, tilesNear, tileCells, STEPS, TILE } from './plantplan.js'
 import { createCost } from './stream.js'
+import { pressedDown } from './pressed.js'
 
 // r: how far from where the camera looks they grow; near, far: the camera's distance where they are whole and gone
 export const REACH = { high: { r: 100, near: 220, far: 300 }, low: { r: 60, near: 120, far: 170 } }
@@ -71,6 +72,7 @@ export function createPlants(scene, { grows, free, yAt, low = false, stream = nu
         const sway = sin(wind.mul(1.7).add(positionLocal.x.mul(.35)).add(positionLocal.z.mul(.22))).mul(h).mul(k)
         positionLocal.x.addAssign(sway.mul(.13))
         positionLocal.z.addAssign(sway.mul(.07))
+        pressedDown()
       },
     }
     return m

@@ -52,6 +52,7 @@ import { createYards } from './yardmesh.js'
 import { growsAt, plantable, offWays, TUFT } from './plantplan.js'
 import { standsGrid, siteShapes, placeCircles, rockShapes, baleShapes, rectAt, JETTY } from './stands.js'
 import { createCrops } from './crops.js'
+import { pressPlants } from './pressed.js'
 import { MAP_CAP } from '../tycoon/caps.js'
 import { tendedFields, onTended, paintField } from './cropplan.js'
 import { buildPlaces, buildRefinery, buildSigns, buildCones } from './places.js'
@@ -1387,6 +1388,7 @@ export async function createWorld(container, hooks, opts = {}) {
     const firstPerson = tripDrive.holding || fp.frame(dt) || !!heldCam?.eye, held = guest?.cam ?? (heldCam?.eye ? heldCam : null), driving = !held && (fp.mode === 'drive' || fp.mode === 'crash')
     const simDt = dt * fp.timeScale
     vehicles.setPlayerCars(where === 'main' ? fp.carsHere : NO_CARS)
+    if (plants) pressPlants(fp.models, scene)
     lv?.vehicles.setPlayerCars(where === 'lovisa' ? fp.carsHere : NO_CARS)
     hooks.onDrive?.(fp.audibleCar, fp.cockpit, fp.engineDistance)
     if (held) { camera.position.copy(held.eye); controls.target.copy(held.target); camera.lookAt(controls.target) }

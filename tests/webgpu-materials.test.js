@@ -21,6 +21,9 @@ import { buildWaterLights } from '../src/world/waterlights.js'
 import { createUnseen } from '../src/world/unseen.js'
 import { darkness } from '../src/story/regions.js'
 import { createForest } from '../src/world/scenery.js'
+import { createPlants } from '../src/world/plants.js'
+import { createCrops } from '../src/world/crops.js'
+import { pressedSlots } from '../src/world/pressed.js'
 import { buildParticles } from '../src/world/particles.js'
 import { buildSky } from '../src/world/sky.js'
 import { rainField, mistField } from '../src/world/precipitation.js'
@@ -698,6 +701,20 @@ describe('no shader asks Firefox for a mix() or smoothstep() of numbers only', (
     const steps = lightSteps([{ x: 0, y: 3, z: 0, kind: 'warm', k: 1 }], { x0: -8, z0: -8, x1: 8, z1: 8, y0: 0, y1: 8 }); let s = steps.next(); while (!s.done) s = steps.next()
     const { mesh } = buildSigns(createAir({ light: s.value, flares: [{ x: 0, y: 50, z: 0 }, { x: 9, y: 50, z: 0 }], low: true }), [{ text: 'GASOL', x: 0, y: 1, z: 0, w: 1, h: .4, a: 0, bg: '#b8291f' }])
     const { fs } = compileShaders(mesh, true); expect(fs.length).toBeGreaterThan(500); expect(only(fs)).toEqual([])
+  })
+  test('the standing grass, grain and crops, which the cars press down (pressed.js)', () => {
+    const free = () => true, yAt = () => 0, scene = new THREE.Scene(), at = { x: 0, z: 0 }
+    const f = { x: 0, z: 0, w: 46, d: 30, a: 0 }, P = [[-15, -8], [15, -8], [15, 8], [-15, 8]]
+    const crops = createCrops(scene, [{ f, crop: 'wheat', P }], { free, yAt })
+    const plants = createPlants(scene, { grows: x => x < 0 ? 0 : 1, free, yAt, crops })
+    for (let i = 0; i < 9; i++) plants.update(at, 50)
+    const of = kind => plants.group.children.find(m => m.name === kind)
+    for (const mesh of [of('grass'), of('grain'), crops.fields[0].mesh]) for (const isWebGPU of [true, false]) {
+      const { vs, builder } = compileShaders(mesh, isWebGPU)
+      const used = Object.values(builder.uniforms.vertex).map(u => u.node.value)
+      for (const { at, plane } of pressedSlots) { expect(used).toContain(at.value); expect(used).toContain(plane.value) }
+      if (isWebGPU) expect(only(vs)).toEqual([])
+    }
   })
   test("what mirrors the simhall's rooms: its water and bubbles", () => {
     const S = createBathSurfaces({ size: 16 }); S.setRoom(new THREE.CubeTexture())
