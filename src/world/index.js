@@ -106,6 +106,8 @@ import { createLaneBridges } from './lanebridges.js'
 import { drivesOf } from './drives.js'
 import { thinEnds, drawnLanes } from './roadends.js'
 import { motorwayY } from './lanespans.js'
+import { CITY, southOfOld, draftRoads, draftLanes, draftHouses, draftGround } from './citydraft.js'
+import { cityScene } from './cityscene.js'
 import { homesteadPads, paintHomestead } from './homestead.js'
 import { withPlayerHomeDrive, playerHomePads, paintPlayerHome, playerHomeSolids } from './playerhome.js'
 import { createMouseLock } from './mouselock.js'
@@ -241,7 +243,8 @@ export async function createWorld(container, hooks, opts = {}) {
   tuneNet(N, board)
   // (and the map editor's: roads dragged and houses moved by hand, mapedit.js; the file's, then those kept in the
   // browser since, opts.mapEdits, main.js)
-  const mapEdits = joinEdits(EDITS, opts.mapEdits)
+  let mapEdits = joinEdits(EDITS, opts.mapEdits)
+  if (CITY && board === 'main') mapEdits = joinEdits(mapEdits, { main: { roads: draftRoads, houses: [], lanes: [] } })
   const missedRoads = editNet(N, board, mapEdits), missedEdits = editHouses(hlist, board, mapEdits)
   // (a road that loops round for nothing straightened, and the roads that run alongside the motorway too close kept clear
   // of it, roadclear.js)
@@ -253,6 +256,12 @@ export async function createWorld(container, hooks, opts = {}) {
   const allLanes = laneList(B.lanes)
   missedEdits.push(...editLanes(allLanes, board, mapEdits))
   followRoads(allLanes, eased)
+  if (CITY) {
+    globalThis.__southOfOld = southOfOld
+    allLanes.splice(0, allLanes.length, ...draftLanes(allLanes))
+    hlist.splice(0, hlist.length, ...draftHouses(hlist))
+    draftGround(idx, G, KIND)
+  }
   const stranded = strandedLanes(allLanes, rerouted)
   const lanes = oldTownLanes(allLanes.filter(l => !stranded.includes(l)), CATHEDRAL_HILL)
   progress('Målar marken…', .34)
@@ -406,6 +415,7 @@ export async function createWorld(container, hooks, opts = {}) {
     if (pb.children.length) scene.add(pb)
   }
   const landmarks = buildPlaces(scene, places, L.height, { manorAt: SITES.manor })
+  if (CITY) cityScene(scene, L.height)
   // Kungsporten's car park before its stores (towns.js draws it on the board), its slab deep enough for the ground here
   if (places.sites?.kungsporten) {
     const [x, z, a] = places.sites.kungsporten, lot = kungsportenLot({ up: ROAD_UP, depth: 4 })

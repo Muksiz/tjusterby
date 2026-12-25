@@ -10,7 +10,7 @@ const WHITE = 0xf4f0e4, GRANITE = 0x8b8880, BRICK = 0x9c4a38, BRICK_DARK = 0x7f3
 const SKIRT = 2.5
 
 // what a model is built with: boxes and faces, windows on any side, and the finished mesh
-function kit() {
+export function kit() {
   const solid = [], glass = []
   const add = (geo, color, at) => { solid.push(part(geo, color, at)) }
   const b = (color, x, y, z, w, h, d, at) => add(box(w, h, d), color, { x, y, z, ...at })
@@ -267,5 +267,5 @@ function konst() {
   return done()
 }
 
-const MODELS = { kvarnbacken, hammars, holm, bibliotek, sparre, runeberg, staty, ortodox, konst, ...DINERS }
+export const MODELS = { kvarnbacken, hammars, holm, bibliotek, sparre, runeberg, staty, ortodox, konst, ...DINERS }
 export const sight = id => MODELS[id]()

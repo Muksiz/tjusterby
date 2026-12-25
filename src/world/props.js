@@ -49,7 +49,8 @@ export function planOldPorvoo({
     (x >= 1675 && x <= 1831 && z >= 163 && z <= 282) || (x >= 1730 && x < 1760 && z > 330 && z < 372))
 
   houses.forEach((h, i) => {
-    if (hitsChurch(h.x, h.z, Math.hypot(h.w, h.d) / 2 + 1.5) || inTown(h.x, h.z)) {
+    if (globalThis.__southOfOld?.(h.x, h.z)) placed.push(h)
+    else if (hitsChurch(h.x, h.z, Math.hypot(h.w, h.d) / 2 + 1.5) || inTown(h.x, h.z)) {
       gone.add(i)
       plots.push(h)
     } else if (Math.abs(h.x - zone.x) < 140 && Math.abs(h.z - zone.z) < 140) placed.push(h)
