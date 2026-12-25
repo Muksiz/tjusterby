@@ -22,6 +22,7 @@ import { buildBag } from '../../assets/home/bag.js'
 import { buildWardrobe } from '../../assets/home/wardrobe.js'
 import { buildParkedCar } from '../../assets/home/parkedcars.js'
 import { NO_ZOOM } from '../zoom.js'
+import { nightExposure } from '../daytime.js'
 
 // (where E does something else once it is done: open or shut, up or down)
 const DOORS = { frontdoor: 'front', saunadoor: 'sauna' }
@@ -471,7 +472,7 @@ export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     const wanted = 1 + shade * (.75 - night * .4)
     climate.exposure += (wanted - climate.exposure) * (settled ? 1 - Math.exp(-dt * 2.2) : 1)
     settled = true
-    if (renderer) renderer.toneMappingExposure = exposure0 * climate.exposure
+    if (renderer) renderer.toneMappingExposure = exposure0 * climate.exposure * nightExposure(night)
     thick.value = 1 / ((2300 - cloud * 1100) * (1 - mist) ** 2 + 26 * mist)
     // (the land outside sees no shadow map: it is lit by whichever shines, sun or moon)
     if (view) {
