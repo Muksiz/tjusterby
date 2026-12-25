@@ -35,7 +35,10 @@ export function controlHouse(S, rnd, pit = null) {
   // (each door: its canopy, its lamp and its leaves pushed open)
   S.box(W + 1.1, 2.9, -3, 2.4, .14, 3.8, C.steel); S.lamp(W + 1, 2.8, -3, 'warm', 1.6, { body: false }); S.box(8, 2.9, W + 1.1, 3.8, .14, 2.4, C.steel); S.lamp(8, 2.8, W + 1, 'warm', 1.6, { body: false })
   for (const s of [-1, 1]) { S.box(W + .55, .15, -3 + s * 1.24, 1.1, 2.4, .06, C.dark); S.box(8 + s * 1.24, .15, W + .55, .06, 2.4, 1.1, C.dark) }
-  S.sign('KONTROLLRUM', W + .08, H - .5, 5, 6, .62, Math.PI / 2, { bg: '#1f4b7a', fg: '#ffffff', glow: .5 }); S.sign('KONTROLLRUM', -4, H - .5, W + .08, 6, .62, 0, { bg: '#1f4b7a', fg: '#ffffff', glow: .5 })
+  // Put the names on the canopies, visible from the road under the projecting upper floors.
+  const label = { bg: '#1f4b7a', fg: '#ffffff', glow: .5 }
+  S.box(W + 2.26, 2.81, -3, .1, .52, 3.8, C.dark); S.sign('KONTROLLRUM', W + 2.32, 3.07, -3, 3.74, .46, Math.PI / 2, label)
+  S.box(8, 2.81, W + 2.26, 3.8, .52, .1, C.dark); S.sign('KONTROLLRUM', 8, 3.07, W + 2.32, 3.74, .46, 0, label)
   // the slabs, with the stairs' hole; the panes between them
   const slab = (yy, e, p, hole) => {
     const h = stairs, parts = hole ? [[-W - e, h.x0, -W - e, W + e], [h.x1, W + e, -W - e, W + e], [h.x0, h.x1, -W - e, h.z0], [h.x0, h.x1, h.z1, W + e]] : [[-W - e, W + e, -W - e, W + e]]
