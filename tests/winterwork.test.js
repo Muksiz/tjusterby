@@ -88,7 +88,7 @@ describe('ploughing', () => {
       if (!v.P || v.parked || !v.plS || v.P.ids?.[v.P.index(v.s)] === 'field') continue
       const ln = v.P.laneAt ? v.P.laneAt(v.s) : 1.3, a = [0, 0, 0], b = [0, 0, 0]
       v.P.side(v.s, ln * v.dir, a); v.P.side(v.s, -ln * v.dir, b)
-      own.push([a[0], a[2], a[1]]); other.push([b[0], b[2], b[1]])
+      own.push([a[0], a[2], a[1], v.P.ids?.[v.P.index(v.s)]?.startsWith('ramp')]); other.push([b[0], b[2], b[1]])
     }
     expect(beacon).toBeGreaterThan(100)
     expect(own.length).toBeGreaterThan(500)
@@ -99,8 +99,9 @@ describe('ploughing', () => {
     let onRoad = 0, snowy = 0, otherSnowy = 0, otherClear = 0
     // (but where it stood when it set out: its blade ahead of it, never over that)
     // (at its own height: where it went under a bridge, the deck over it is another road, left as it was)
-    own.forEach(([x, z, y], k) => {
-      if (k < 5 || !C.at(x, z)) return
+    // (nor on a slip road: it is one lane wide, driven down its middle, right on the line between its two rows of cells)
+    own.forEach(([x, z, y, slip], k) => {
+      if (k < 5 || slip || !C.at(x, z)) return
       onRoad++
       if (F.depthAt(x, z, y) > LEFT + .01) snowy++
       if (!C.at(other[k][0], other[k][1]) || C.at(other[k][0], other[k][1]).node || passed(other[k])) return
