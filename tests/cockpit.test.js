@@ -2,7 +2,44 @@ import '../scripts/lib/canvas-stub.js'
 import { expect, test } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { createCockpit } from '../src/assets/vehicles/cockpit.js'
+import { createWindscreen } from '../src/assets/vehicles/windscreen.js'
 import { createCar } from '../src/world/walk.js'
+
+for (const kind of ['m5', 'supra']) {
+  test(`${kind}: no way to see out through the car when looking back over either shoulder`, () => {
+    const { group, eye } = createCockpit(kind), ray = new THREE.Raycaster(), at = new THREE.Vector3(...eye), rad = Math.PI / 180
+    group.updateMatrixWorld()
+    const open = []
+    // (yaw from straight ahead, as far as a wide window shows with the head turned all the way; below the windows' sills)
+    for (const s of [-1, 1]) for (let yaw = 50; yaw <= 136; yaw += 4) for (let pitch = s > 0 ? -18 : -42; pitch >= -80; pitch -= 4) {
+      const c = Math.cos(pitch * rad)
+      ray.set(at, new THREE.Vector3(c * Math.cos(yaw * rad), Math.sin(pitch * rad), s * c * Math.sin(yaw * rad)))
+      if (!ray.intersectObject(group).length) open.push([s * yaw, pitch])
+    }
+    expect(open).toEqual([])
+  })
+
+  test(`${kind}: everything inside is placed from the eye in 64 bits, so it holds still far out on the E18`, () => {
+    const { group } = createCockpit(kind), found = []
+    group.add(createWindscreen(kind).group)
+    group.traverse(o => { if (o.isMesh) found.push(o.material.contextNode?.value.modelViewMatrix === THREE.TSL.highpModelViewMatrix) })
+    expect(found.length).toBeGreaterThan(6)
+    expect(found.every(Boolean)).toBe(true)
+  })
+}
+
+test("the Supra's inside stays three draw calls and leaves out what the driver can't see", () => {
+  const { group, screen, eye } = createCockpit('supra'), meshes = []
+  group.traverse(o => { if (o.isMesh) meshes.push(o) })
+  expect(meshes).toHaveLength(3)
+  const trim = meshes.find(m => m !== screen && m.parent === group).geometry.attributes.position
+  expect(trim.count / 3).toBeLessThan(26000)
+  const t = new THREE.Triangle(), n = new THREE.Vector3(), at = new THREE.Vector3(...eye)
+  for (let i = 0; i < trim.count; i += 3) {
+    t.setFromAttributeAndIndices(trim, i, i + 1, i + 2).getNormal(n)
+    expect(at.clone().sub(t.a).dot(n) > -.0501).toBe(true)
+  }
+})
 
 test('the driver sees the cluster above the rotating wheel, updated at dashboard cadence', () => {
   const { group, screen, wheel, update } = createCockpit(), car = createCar(0, 0, 0)
