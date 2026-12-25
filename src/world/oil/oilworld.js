@@ -54,7 +54,6 @@ const SAYS = {
   wagons: [['Vagnen', '”Töms senast 14.3.1989”']],
   campfire: [['Kokkaffe', 'Smakar rök, tall och en aning diesel'], ['Kokkaffe', 'Bättre än automatens. Säg det inte till någon']],
   noexit: [['Tjänstebilen', 'Dörren går inte upp här. Kör en bit till'], ['Trångt', 'Här kommer man varken ur eller av']],
-  still: [['Stanna först', 'Skyddsombudet tittar']],
   gate: [['Porten', 'Nästes bilar och cyklar stannar innanför'], ['Porten', '”Fordon lämnar ej området. Olja gör.”']],
   lathe: [['Svarven', 'Står aldrig still. Ingen minns vad den svarvar']],
   lift: [['Tjänstebil 7', 'Droppar olja. Den ska göra det, säger Kalle'], ['Tjänstebil 7', 'Fjärde hjulet är på semester']],
@@ -160,7 +159,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
 
   // ---------- the visitor ----------
   const me = createClimber(mission?.spawn ?? SPAWN), exposure0 = renderer?.toneMappingExposure ?? 1
-  let sitting = null, saved = null, exiting = false, hintKey = '', drag = null, surge = 0, toldFor = 0, honked = 0, fineFar = low ? 75 : 135, rigSeen = low ? 1 : .5, eased = 0, unlooked = 9, wasF = false, wasQ = false, ticked = 0
+  let sitting = null, saved = null, exiting = false, hintKey = '', drag = null, surge = 0, toldFor = 0, honked = 0, fineFar = low ? 75 : 135, rigSeen = low ? 1 : .5, eased = 0, unlooked = 9, wasQ = false, ticked = 0
   const left = [], standsInWay = q => q.y < 3 && trucks.waits(q.x, q.z)
   const eyes = new THREE.Vector3(), euler = new THREE.Euler(0, 0, 0, 'YXZ'), player = { x: 0, y: 0, z: 0 }
   const captured = () => !!lock?.locked
@@ -187,10 +186,9 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     if (mission?.busy) return mission.press()
     if (sitting) return standUp()
     if (me.on) { me.slide = true; return true }
-    // (at the wheel of a van E is the lights and F gets out, as in the player's own car: riding)
-    if (rides.on?.kind === 'van') { switchLights(rides.on); return true }
-    if (rides.on) return climbOut()
-    const s = nearSpot(), l = ladder(), q = s && s.id !== 'exit' || me.on ? null : rides.near(me.x, me.z, me.y)
+    // (in a van or on a bicycle E is the lights and F gets out, as in the player's own car: getInOut)
+    if (rides.on) { switchLights(rides.on); return true }
+    const s = nearSpot(), l = ladder(), q = rideNear(s)
     if (q) { climbIn(q); return true }
     if (l && !(s && s.id !== 'exit')) { grab(me, l); onSound?.('rung'); say(true); return true }
     if (!s) return false
@@ -207,18 +205,24 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
   const told = (words, secs) => { toldFor = secs; onLine?.(words, secs) }
   const joke = (id, secs = 5) => { const t = SAYS[id]; told(t[Math.floor(Math.random() * t.length)], secs) }
   const switchLights = q => { q.lights = !q.lights; onSound?.('tick') }
-  // out of a van, by F or a press on what says so
-  function getOut() { return rides.on?.kind === 'van' && !exiting && !mission?.busy && !mission?.seated && climbOut() }
+  // the van or bicycle one can get into, if nothing else is meant (s: the spot that is near)
+  const rideNear = s => s && s.id !== 'exit' || me.on ? null : rides.near(me.x, me.z, me.y)
+  // F: out of a van or off a bicycle, at any speed, and into one that is near. Returns whether it did
+  function getInOut() {
+    if (exiting || me.move || sitting || mission?.busy || mission?.seated) return false
+    if (rides.on) return climbOut()
+    const q = rideNear(nearSpot())
+    if (q) climbIn(q)
+    return !!q
+  }
   function climbIn(q) {
-    // (F and Q held since before do nothing until pressed again)
-    wasF = wasQ = true
+    // (Q held since before does nothing until pressed again)
+    wasQ = true
     rides.enter(q); carts.ride(q); unlooked = 9; me.on = me.move = null; Object.assign(me, { x: q.x, z: q.z, y: q.y, yaw: q.h - Math.PI / 2, pitch: q.kind === 'van' ? -.05 : -.16 })
     onSound?.(q.kind === 'van' ? 'carDoor' : 'tick'); say(true)
   }
   function climbOut() {
-    const q = rides.on
-    if (Math.abs(q.v) > 2.5) { joke('still', 3); say(true); return true }
-    const p = rides.exit()
+    const q = rides.on, p = rides.exit()
     if (!p) { joke('noexit'); say(true); return true }
     const yaw = me.yaw; Object.assign(me, createClimber({ ...p, yaw, pitch: clamp(me.pitch, -.4, .4) })); me.smooth = 0; carts.ride(null)
     onSound?.(q.kind === 'van' ? 'carDoor' : 'step'); say(true)
@@ -227,31 +231,30 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
   function say(force = false) {
     const b = mission?.busy
     if (b) { const key = `busy|${b.prompt}`; if (!force && key === hintKey) return; hintKey = key; onState?.({ sitting: null, exit: EXIT, prompt: b.prompt, promptId: 'sida' }); return }
-    // (getting off or up is by E, as getting on was, and nothing says so; out of a van is by F, so that is told)
-    const on = rides.on || sitting, s = on ? null : nearSpot(), l = on ? null : ladder(), ride = on || s && s.id !== 'exit' || me.on ? null : rides.near(me.x, me.z, me.y)
+    // (getting up is by E, as sitting down was, and nothing says so; out of a ride is by F alone, so that is told)
+    const on = rides.on || sitting, s = on ? null : nearSpot(), l = on ? null : ladder(), ride = on ? null : rideNear(s)
     const key = `${sitting?.id ?? ''}|${rides.on ? 1 : 0}|${s?.id ?? ''}${s?.n ?? ''}|${l?.end ?? ''}|${ride?.kind ?? ''}`
     if (!force && key === hintKey) return
     hintKey = key
     const climb = l && !(s && s.id !== 'exit')
     onState?.({
       sitting: sitting?.id ?? null, exit: EXIT,
-      key: rides.on?.kind === 'van' ? 'F' : 'E',
-      prompt: rides.on?.kind === 'van' ? 'Kliv ur' : ride ? ride.kind === 'van' ? 'Kör' : 'Cykla' : climb ? l.end === 'foot' ? 'Klättra upp' : 'Klättra ner' : s?.label ?? null, promptId: sitting ? 'stand' : rides.on || ride ? 'ride' : climb ? 'ladder' : s?.id ?? null,
+      keys: rides.on ? 'F' : ride ? 'EF' : 'E', out: !!rides.on,
+      prompt: rides.on ? rides.on.kind === 'van' ? 'Kliv ur' : 'Kliv av' : ride ? ride.kind === 'van' ? 'Kör' : 'Cykla' : climb ? l.end === 'foot' ? 'Klättra upp' : 'Klättra ner' : s?.label ?? null, promptId: sitting ? 'stand' : rides.on || ride ? 'ride' : climb ? 'ladder' : s?.id ?? null,
     })
   }
   const CONTROL_TURN = 0
 
   // at the wheel, or in the saddle
   function riding(clock, dt) {
-    const q = rides.on, van = q.kind === 'van', k = keys.held, h0 = q.h, f = k.has('down'), horn = k.has('turnL')
+    const q = rides.on, van = q.kind === 'van', k = keys.held, h0 = q.h, horn = k.has('turnL')
     unlooked += dt
-    if (f && !wasF) { wasF = true; if (!van) switchLights(q); else if (getOut() && !rides.on) return }
     if (mission?.seated) input.f = input.s = 0
     const e = rides.drive(input, dt)
     if (e.hit) onSound?.('bump', Math.min(1, e.hit / 9))
     if (e.gate && toldFor <= 0) joke('gate')
     if (horn && !wasQ) { q.horn = .5; onSound?.(van ? 'vanHorn' : 'bell') }
-    wasF = f; wasQ = horn
+    wasQ = horn
     if (!van && Math.abs(q.v) > .8 && !input.f && (ticked += Math.abs(q.v) * dt) > .24) { ticked = 0; onSound?.('tick') }
     // (the head goes with the car; left alone, it looks ahead again)
     me.x = q.x; me.z = q.z; me.y = q.y; me.yaw += Math.atan2(Math.sin(q.h - h0), Math.cos(q.h - h0))
@@ -360,7 +363,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
   for (const s of site.spots) if (s.sit) s.at = s.seat ? [s.x + s.sit[0], s.y + s.sit[1], s.z + s.sit[2]] : [s.x + (s.sit[0] - 10.7), s.y + 1.25, s.z + (s.sit[2] + 1.1)]
   say(true)
   return {
-    scene, fov: OIL_FOV, zoomed: OIL_ZOOMED, update, hear, interact, getOut, standUp, leave() {},
+    scene, fov: OIL_FOV, zoomed: OIL_ZOOMED, update, hear, interact, getInOut, standUp, leave() {},
     setQuality(q) { fineFar = q === 'low' ? 75 : 135; rigSeen = q === 'low' ? 1 : .5 },
     setBudget(b) { fineFar = b.shadowSize < 4096 || low ? 75 : 135 },
     get sitting() { return sitting?.id ?? null },

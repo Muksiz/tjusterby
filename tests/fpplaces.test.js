@@ -310,7 +310,11 @@ describe('the house as a place (homeworld.js)', () => {
     // (home already: nothing to press for)
     expect(press()).toBe(false); expect(states.at(-1).promptId).not.toBe('recall')
     place.look(supra.x + 1.4, supra.z, Math.PI / 2)
-    expect(place.interact()).toBe(true); expect(calls).toEqual(['recall supra', 'supra'])
+    // (E or F gets in, and the prompt tells of both; F does nothing where there is no car)
+    place.look(0, 0, 0); expect(place.getInOut()).toBe(false)
+    place.look(supra.x + 1.4, supra.z, Math.PI / 2); place.update(2, .05, new THREE.PerspectiveCamera(), { sun: [0, .84, .54] })
+    expect(states.at(-1)).toMatchObject({ prompt: 'Kör', keys: 'EF' })
+    expect(place.getInOut()).toBe(true); expect(calls).toEqual(['recall supra', 'supra'])
     place.dispose()
   })
 

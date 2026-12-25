@@ -1,5 +1,7 @@
+import { menuKey } from '../world/keys.js'
+
 // The pause menu. showMap(box, or null when it is put away; the id of an activity to open it at, activities.js): the map of where the player is, a level's own or the computer's (main.js).
-export function createPause(dialog, { showMap, journal, resume, escaping, settings, change, reload, reset, above, dev = null }) {
+export function createPause(dialog, { showMap, journal, resume, escaping, settings, change, reload, reset, above, below, dev = null }) {
   const $ = s => dialog.querySelector(s)
   if (!dev) { $('#devTab').remove(); $('#devtools').remove() }
   const buttons = [...dialog.querySelectorAll('nav button')]
@@ -68,11 +70,12 @@ export function createPause(dialog, { showMap, journal, resume, escaping, settin
     else if (!escaping()) resume()
   }
   dialog.oncancel = e => { e.preventDefault(); back() }
-  const journalTab = $('#journalTab')
+  const tabs = { map: buttons[0], journal: $('#journalTab') }, openAt = tab => { tab.focus({ preventScroll: true }); select(tab) }
   dialog.addEventListener('keydown', e => {
     e.stopPropagation()
-    // (J opens the journal, here as in the game, and puts it away again)
-    if (e.code === 'KeyJ' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) { if (panel === $('#journal')) resume(); else { journalTab.focus({ preventScroll: true }); select(journalTab) } } return }
+    // (M opens the map and J the journal, here as in the game, and puts it away again)
+    const tab = tabs[menuKey(e)]
+    if (tab) { e.preventDefault(); if (!e.repeat) { if (panel === $('#' + tab.dataset.panel)) resume(); else openAt(tab) } return }
     if (e.key === 'Escape') { e.preventDefault(); if (!e.repeat) back(); return }
     const i = buttons.indexOf(e.target)
     if (i < 0 || !['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return
@@ -100,6 +103,7 @@ export function createPause(dialog, { showMap, journal, resume, escaping, settin
   volume.oninput = () => update('master', volume.valueAsNumber)
   $('#reloadStory').onclick = reload
   $('#above').onclick = () => { resume(); above() }
+  $('#below').onclick = () => { resume(); below() }
   $('#resetStory').onclick = () => confirm(true)
   $('#cancelReset').onclick = () => { confirm(false); $('#resetStory').focus() }
   $('#eraseStory').onclick = () => {
@@ -116,9 +120,9 @@ export function createPause(dialog, { showMap, journal, resume, escaping, settin
   }
   return {
     showAt,
-    // place: where the player is: its colours (placethemes.css); up: Tycoon, the map seen from above, can be entered from here (only in first person out on the map)
-    // journal: opened at the journal instead of the map
-    show(place, up = false, journal = false) { dialog.dataset.theme = place; $('#above').hidden = !up; for (const [id, b] of jumps) b.disabled = id === place; sync(); drawJournal(); dialog.showModal(); if (journal) journalTab.focus({ preventScroll: true }); select(journal ? journalTab : buttons[0]) },
+    // place: where the player is: its colours (placethemes.css); to: where the button at the bottom leads: 'above', Tycoon, the map seen from above (from first person out on the map), 'below', back into first person from there, or null
+    // tab: what it is opened at, 'map' or 'journal'
+    show(place, to = null, tab = 'map') { dialog.dataset.theme = place; for (const id of ['above', 'below']) $('#' + id).hidden = id !== to; for (const [id, b] of jumps) b.disabled = id === place; sync(); drawJournal(); dialog.showModal(); openAt(tabs[tab]) },
     close() {
       if (panel === map) showMap(null)
       panel.hidden = true
