@@ -12,10 +12,10 @@ const mail = S => S.mails.naste ? [{ text: 'Öppna e-posten', done: S.mails.nast
 // (there: the men by the hole have been seen, or one has been in through it)
 const there = ({ seen, begun, done }) => seen || begun || done
 const HOLE = 'Ta dig in genom hålet i staketet'
-// the first mission outside its level: the mail and the way there, each step once the one before it is done
+// the first mission outside its level: the mail, and the hole once the player has been there. (No word of the drive: the game
+// always starts at home, so it would be struck off and have to be done again; the map shows where it is)
 function wayToNaste(S) {
   const M = S.missions.naste, arrived = there(M), items = mail(S)
-  if (items[0]?.done || arrived) items.push({ text: 'Kör till Sköldvik', done: arrived })
   // (the men are gone once night has fallen, or whoever waited for it has been in)
   if (arrived) items.push({ text: M.nightfall || M.begun || M.done ? HOLE : 'Kom tillbaka till hålet i staketet när det är mörkt', done: M.done })
   return items
@@ -30,7 +30,7 @@ function wayToHall({ missions: { simmaren: M } }) {
 const DONE = {
   naste: S => {
     const { begun, photos } = S.missions.naste
-    return [...mail(S), ...[[begun, 'Kör till Sköldvik'], [begun, HOLE], [photos.fat, 'Hitta tecken på vad Eagle S ska lasta'], [photos.skepp, 'Ta en bild av Eagle S']].filter(([on]) => on).map(([, text]) => ({ text, done: true }))]
+    return [...mail(S), ...[[begun, HOLE], [photos.fat, 'Hitta tecken på vad Eagle S ska lasta'], [photos.skepp, 'Ta en bild av Eagle S']].filter(([on]) => on).map(([, text]) => ({ text, done: true }))]
   },
   simmaren: S => STEPS.slice(0, STEPS.indexOf(S.missions.simmaren.step)).map(k => ({ text: GOALS[k], done: true })),
 }
