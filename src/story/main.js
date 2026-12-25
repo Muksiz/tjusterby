@@ -28,7 +28,6 @@ import { createComputer, drawScreen } from './computer.js'
 import { showScenes, dropScenes } from '../entry.js'
 import '../entry.css'
 import '../tycoon/bladet.css'
-import { bookOf } from './side.js'
 import { LINES, createNaste } from './naste.js'
 import { CAR, carHome, place, recall } from './cars.js'
 import { PLACES } from './places.js'
@@ -88,23 +87,11 @@ function note(c) { text($('#notet'), c.title); text($('#noteb'), c.text); $('#no
 let onClosed = null, papers = null
 async function paper(what) { papers ??= await import('./papers.js'); papers.drawPaper($('#paperc'), what); $('#paperc').setAttribute('aria-label', [what.head, ...what.body ?? []].join('. ')); $('#paper').hidden = false }
 function meter(m) { const e = $('#meter'); e.hidden = !m; if (!m) return; text($('#metert'), m.text); $('#meterk').style.scale = `${m.k ?? 0} 1`; e.classList.toggle('low', !!m.low) }
-// the notebook: what there is to do besides the mission
-function book(on = $('#book').hidden) { const list = on ? bookOf(S.missions.naste.side) : []; $('#book').hidden = !on; if (on) $('#bookl').replaceChildren(...(list.length ? list : [{ title: 'Tom', text: 'Det finns mer än Eagle S här inne. Se dig omkring.' }]).map(b => { const li = document.createElement('li'), t = document.createElement('b'), p = document.createElement('span'); t.textContent = b.title; p.textContent = b.text; li.classList.toggle('done', !!b.done); li.append(t, p); return li })) }
-function closeNote() { if (!$('#paper').hidden) { $('#paper').hidden = true; const f = onClosed; onClosed = null; f?.(); return true } if (!$('#book').hidden) { book(false); return true } if ($('#note').hidden) return false; timers.cancel(noteFor); $('#note').hidden = true; for (const l of queued.splice(0)) line(l); return true }
+function closeNote() { if (!$('#paper').hidden) { $('#paper').hidden = true; const f = onClosed; onClosed = null; f?.(); return true } if ($('#note').hidden) return false; timers.cancel(noteFor); $('#note').hidden = true; for (const l of queued.splice(0)) line(l); return true }
 const queued = []
-// (out on the map the frame says it, with the way there and how far: outing.js)
-// (atWheel: the car driven out there, or null)
-let out = null, film = false, walking = false, atWheel = null
-const goal = () => {
-  const ute = switcher.id === 'ute', g = ute ? film || !walking ? '' : out?.goal : switcher.id === 'raffinaderi' && !nasteWorld?.cult.dark && !nasteWorld?.cult.kneeling ? naste?.goal : switcher.id === 'simmaren' ? swim?.goal : ''
-  text($('#goalt'), g ?? ''); $('#goal').hidden = !g
-  // (shut in, there is no going back to the car)
-  if (switcher.id === 'raffinaderi') { $('#away').hidden = !!nasteWorld?.shutIn; $('#shoot').hidden = !!nasteWorld?.cult.kneeling }
-  const far = ute && out?.away > 40
-  $('#way').hidden = !far
-  if (far) { $('#wayi').style.rotate = `${out.turn}rad`; text($('#wayt'), out.away < 950 ? `${Math.round(out.away / 10) * 10} m` : `${(out.away / 1000).toFixed(1).replace('.', ',')} km`) }
-}
-function clearHud() { if ($('#artdlg').open) $('#artdlg').close(); timers.clear(); swimHud.show(false); hud(null); $('#line').hidden = $('#note').hidden = $('#goal').hidden = $('#away').hidden = $('#shoot').hidden = $('#bookb').hidden = $('#paper').hidden = $('#book').hidden = $('#meter').hidden = true; onClosed = null; $('#black').style.opacity = 0; zoom.drop(); queued.length = 0 }
+// (walking: in first person out there, not over the map; atWheel: the car driven, or null)
+let film = false, walking = false, atWheel = null
+function clearHud() { if ($('#artdlg').open) $('#artdlg').close(); timers.clear(); swimHud.show(false); hud(null); $('#line').hidden = $('#note').hidden = $('#away').hidden = $('#shoot').hidden = $('#paper').hidden = $('#meter').hidden = true; onClosed = null; $('#black').style.opacity = 0; zoom.drop(); queued.length = 0 }
 
 // ---------- the renderer ----------
 let renderer, camera, el, lock, budget = null, swim = null, res = 1, clock = 0, last = 0, naste = null, nasteWorld = null, shot = null, settling = null, frames = 0, busy = false
@@ -145,18 +132,18 @@ const switcher = createPlaceSwitch(PLACES, {
     atlas = PLACES[id].map ? await PLACES[id].map() : null
     const common = { el, keys, lock, zoom, renderer, quality, reduce, winter: false, progress: t => text($('#veilt'), t), onState: hud, onLine: aside, onSound: (...a) => sfx(...a) }
     if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: artNow(), onCatalog: openCatalog, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown }, bag: S.missions.naste.done ? { onTake: takeBag } : null, wardrobe: { robe: S.missions.naste.end === 'kna', onOpen() { if (this.robe) line(['Du', 'Den där är inte min. Den passar precis.'], 7) } }, cars: { supra: carHome(S, 'supra') }, onRecall: kind => { const away = recall(S, kind); save(); return away }, onDrive: driveOff, wake: waking, start: starting ? 'hammock' : null, onExit: askLeave })
-    if (id === 'ute') { film = walking = false; out = atWheel = null; await pc.turnOff(); save(); return make({ box: $('#view'), S, at: outAt, drive: driving, dev: DEV, progress: p => text($('#veilt'), `${PLACES.ute.entering} ${Math.round(p * 100)} %`), tell: heardOutside }) }
+    if (id === 'ute') { film = walking = false; atWheel = null; await pc.turnOff(); save(); return make({ box: $('#view'), S, at: outAt, drive: driving, dev: DEV, progress: p => text($('#veilt'), `${PLACES.ute.entering} ${Math.round(p * 100)} %`), tell: heardOutside }) }
     if (id === 'emsalo') return make({ ...common, skyMaps: skyMaps(), onExit: goHome })
     if (id === 'datacenter') return make({ ...common, onExit: goHome, onNote: note })
     if (id === 'simmaren') return make({ ...common, skyMaps: skyMaps(), mission: await buildSwim(), onExit: leaveSwim })
     S.tod = climateOf('raffinaderi').tod
     naste = createNaste(S.missions.naste, {
-      onStep(step) { goal(); save(); if (LINES[step]) line(LINES[step], 6) },
-      onPhoto(what) { goal(); save(); if (LINES[what]) line(LINES[what], 6) },
+      onStep(step) { save(); if (LINES[step]) line(LINES[step], 6) },
+      onPhoto(what) { save(); if (LINES[what]) line(LINES[what], 6) },
     })
     naste.begin(); save()
     nasteWorld = null
-    return make({ ...common, naste, onExit: () => {}, hooks: { ready: w => nasteWorld = w, line, goal, photo: (id, dark) => { shot = { id, dark } }, save, paper, meter, after: f => { onClosed = f }, dust: (c, ms, k = .75) => { const f = $('#flash'); f.style.background = c; f.animate([{ opacity: reduce ? k * .5 : k }, { opacity: 0 }], { duration: ms, easing: 'ease-in-out' }).finished.finally(() => { f.style.background = '' }) }, black: k => { $('#black').style.opacity = k }, out: how => { naste.leave(); after = how; leaveFor('ute', 'hal') }, wake: wakeAtHome } })
+    return make({ ...common, naste, onExit: () => {}, hooks: { ready: w => nasteWorld = w, line, kneel: () => { $('#shoot').hidden = true }, photo: (id, dark) => { shot = { id, dark } }, save, paper, meter, after: f => { onClosed = f }, dust: (c, ms, k = .75) => { const f = $('#flash'); f.style.background = c; f.animate([{ opacity: reduce ? k * .5 : k }, { opacity: 0 }], { duration: ms, easing: 'ease-in-out' }).finished.finally(() => { f.style.background = '' }) }, black: k => { $('#black').style.opacity = k }, out: how => { naste.leave(); after = how; leaveFor('ute', 'hal') }, wake: wakeAtHome } })
   },
   async prepare(p) {
     if (p.frame) return
@@ -166,7 +153,7 @@ const switcher = createPlaceSwitch(PLACES, {
     try { await renderer.compileAsync(p.scene, camera) } catch { /* compiled when it is first drawn */ }
     for (const o of hidden) o.frustumCulled = true
   },
-  show(p, id) { for (const h of document.querySelectorAll('.hud')) h.dataset.theme = id; $('#away').hidden = id === 'home' || id === 'ute'; text($('#away'), id === 'raffinaderi' || id === 'simmaren' ? 'Till bilen' : 'Åk hem'); $('#shoot').hidden = $('#bookb').hidden = id !== 'raffinaderi'; swimHud.show(id === 'simmaren') },
+  show(p, id) { for (const h of document.querySelectorAll('.hud')) h.dataset.theme = id; $('#away').hidden = id === 'home' || id === 'ute' || id === 'raffinaderi'; text($('#away'), id === 'simmaren' ? 'Till bilen' : 'Åk hem'); $('#shoot').hidden = id !== 'raffinaderi'; swimHud.show(id === 'simmaren') },
   hide() { hud(null) },
   mapOn() {},
   // (a few frames drawn behind the veil)
@@ -198,7 +185,7 @@ async function go(to) {
   if (busy) return
   busy = true; keys.clear()
   const ok = await switcher.enter(to)
-  if (ok) { const p = switcher.place; if (p.frame) { lock.want(false); p.focus() } else if (!intro.on) lock.want(true); goal() }
+  if (ok) { const p = switcher.place; if (p.frame) { lock.want(false); p.focus() } else if (!intro.on) lock.want(true) }
   if (ok && to === 'raffinaderi') line(LINES.in, 7)
   if (ok) arrived(to)
   busy = false
@@ -241,7 +228,7 @@ async function buildSwim() {
   const { createSwimWorld } = await import('./swimworld.js'), kept = S.missions.simmaren
   S.tod = climateOf('simmaren').tod
   swim = createSwimWorld(kept, {
-    reduce, line: l => line(l, 6), note, sound: (...a) => sfx(...a), goal, changed: save, task: q => swimHud.task(q), ask: (...a) => swimHud.ask(...a), overlay: (...a) => swimHud.overlay(...a),
+    reduce, line: l => line(l, 6), note, sound: (...a) => sfx(...a), changed: save, task: q => swimHud.task(q), ask: (...a) => swimHud.ask(...a), overlay: (...a) => swimHud.overlay(...a),
     clear(g, n) { swimHud.count(); note({ title: g.name, text: `En stämpel i badkortet: ${n} av ${GAMES.length}.` }) },
   })
   swim.swim.begin(); save()
@@ -254,7 +241,7 @@ function leaveSwim() {
 const nightfall = createNightfall({
   reduce, volume: () => level(prefs.vol.master), stop: hold,
   go(esc) { escAt = esc; goOn() },
-  done() { film = false; goal(); line(['Du', 'Nu är det mörkt. De borde ha gått hem.'], 6) },
+  done() { film = false; line(['Du', 'Nu är det mörkt. De borde ha gått hem.'], 6) },
 })
 // a film over everything: the intro, or that one
 const filming = () => intro.on || nightfall.on
@@ -270,17 +257,14 @@ function heardOutside(m) {
   if (m.film === 'play') nightfall.play()
   if (m.tod !== undefined) { S.tod = m.tod; if (m.seen && !S.missions.naste.seen) { S.missions.naste.seen = true; save() } }
   if (m.seen && !S.missions.naste.nightfall && !S.missions.naste.done) nightfall.ready()
-  if (m.goal !== undefined) out = m
   // (asked for while the veil is still going up, it is done after)
-  if (m.go) { if (pause.open) resume(); for (const k in m.cars) place(S, k, m.cars[k]); save(); const off = () => { if (busy) setTimeout(off, 100); else go(m.go) }; off() } else goal()
+  if (m.go) { if (pause.open) resume(); for (const k in m.cars) place(S, k, m.cars[k]); save(); const off = () => { if (busy) setTimeout(off, 100); else go(m.go) }; off() }
 }
-$('#away').addEventListener('click', e => { e.currentTarget.blur(); if (switcher.id === 'raffinaderi') { after = 'hal'; leaveFor('ute', 'hal') } else if (switcher.id === 'simmaren') leaveSwim(); else goHome() })
+$('#away').addEventListener('click', e => { e.currentTarget.blur(); if (switcher.id === 'simmaren') leaveSwim(); else goHome() })
 const shoot = () => { if (switcher.id === 'raffinaderi' && !busy) nasteWorld?.shoot() }
-$('#shoot').addEventListener('click', e => { e.currentTarget.blur(); shoot() })
 $('#again').addEventListener('click', () => { skipOnce(sessionStorage); location.reload() })
 $('#prompt').addEventListener('click', e => { e.currentTarget.blur(); const p = switcher.place; if (e.currentTarget.classList.contains('ride')) p?.getOut?.(); else p?.interact() })
 for (const id of ['#note', '#paper']) $(id).addEventListener('click', closeNote)
-$('#bookb').addEventListener('click', e => { e.currentTarget.blur(); book() })
 
 // The art catalogue by the bed at home (world/home/homeart.js): one painting over the bed, and any of the smaller pictures
 // over the desk. Pictures only, in the pause menu's look (story.css); Esc closes it, as the browser does any dialog
@@ -489,7 +473,6 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyP' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) shoot(); return }
   if (e.code === 'KeyE' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat && !closeNote() && !swimHud.asking) p.interact(); return }
   if (e.code === 'KeyZ' && switcher.id === 'raffinaderi' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { zoom.hold(true); return }
-  if (e.code === 'KeyN' && switcher.id === 'raffinaderi' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { if (!e.repeat) book(); return }
   if (e.key === 'Escape') { e.preventDefault(); if (!e.repeat && !lock.escaping) escapeStory(); return }
   if (keys.legs(e, typing(e)) || keys.down(e, typing(e))) e.preventDefault()
 })

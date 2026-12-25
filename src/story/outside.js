@@ -6,7 +6,7 @@ import { WORKER_MOUTH as MOUTH } from '../assets/people/worker.js'
 import { part, merge, mesh } from '../world/kit.js'
 import { walkerYaw } from '../world/walk.js'
 import { CARS, HOME_SLOTS } from './cars.js'
-import { HOLE, SMOKERS, START, START_T, createOuting, homeAt, turnTo } from './drive.js'
+import { HOLE, SMOKERS, START, START_T, createOuting, homeAt } from './drive.js'
 
 export { HOLE }
 const SMOKE = { rate: 1.1, size: .3, grow: .8, life: 2.6, color: 0xc4c9cf, rise: .4, drift: .2, spread: .04, alpha: .5 }
@@ -33,7 +33,7 @@ export function goOutside(world, params) {
       get tod() { return out.tod },
       solids: () => out.solids,
       placeAt: (x, z) => gone ? null : out.placeAt(x, z),
-      prompt: id => id === 'home' || id === 'simmaren' ? 'Gå in' : 'Kryp in',
+      prompt: () => 'Gå in',
       go(id) { if (gone) return; gone = true; tellParent({ go: id, tod: out.tod, seen: out.seen, cars: world.cars() }) },
       // where the player is, for the marker on the map
       you() {
@@ -53,10 +53,9 @@ export function goOutside(world, params) {
       },
     }
     function tell(fp) {
-      const s = fp.state(), drive = s.mode === 'drive', to = out.target
-      const yaw = drive ? walkerYaw(s.car.h) : s.me?.yaw ?? 0
+      const s = fp.state(), yaw = s.mode === 'drive' ? walkerYaw(s.car.h) : s.me?.yaw ?? 0
       if (fp.body) me.yaw = yaw
-      const m = { tod: out.tod, seen: out.seen, goal: out.goal, away: to && out.goal ? Math.round(Math.hypot(to.x - me.x, to.z - me.z) * 1.35) : null, turn: to ? +turnTo(me.x, me.z, yaw, to.x, to.z).toFixed(2) : 0 }
+      const m = { tod: out.tod, seen: out.seen }
       const key = JSON.stringify(m)
       if (key !== was) { was = key; tellParent(m) }
     }

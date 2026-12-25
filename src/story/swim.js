@@ -79,7 +79,6 @@ export function createSwim(kept, hooks) {
   return {
     fx, M,
     get step() { return M.step }, get flying() { return !!fly }, get games() { return on }, get room() { return room },
-    get goal() { return swimGoal(M) },
     get hour() { return fx.hour ?? (dreaming(M.step) ? .17 : MORNING_T + .045) },
     get dream() { return dreaming(M.step) },
     begin() {

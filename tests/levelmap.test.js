@@ -89,6 +89,9 @@ describe('the refinery', () => {
     expect(oil.where(at(STORE.x0 + 10, 10, STORE.h)).id).toBe('store')
     // units and tank yards that share a name are told apart
     for (const a of oil.AREAS.filter(a => /^(unit|bund|flare|shed)/.test(a.id))) { const r = reachOf({ areas: [a] }), x = (r[0] + r[1]) / 2, z = (r[2] + r[3]) / 2; expect(oil.where(at(x, z))?.id).toBe(a.id) }
+    // (the old part has one name, down in its wood and up on what stands there)
+    for (const up of [0, 8]) expect(at(HOLE_SPAWN.x, HOLE_SPAWN.z, lift(HOLE_SPAWN.x, HOLE_SPAWN.z) + up).room).toBe('Gamla delen')
+    expect(oil.sheet({ seen: ['old'], st: at(HOLE_SPAWN.x, HOLE_SPAWN.z) }).say).toBe(''); expect(oil.sheet({ seen: [], st: at(CONTROL.x, CONTROL.z) }).say).toBe('Kontrollbyggnaden')
     storyGround(false)
   })
   test('nothing tells of the secrets before they are found', () => {

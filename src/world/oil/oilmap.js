@@ -24,7 +24,7 @@ const glass = [[CONTROL.z + HOUSE.w / 2, houseRect(HOUSES.office)[1]], [houseRec
 
 // { id, name, shapes, says: the names whereAt gives it, high: drawn over the rest }
 export const AREAS = [
-  { id: 'old', name: 'Gamla delen', says: ['Urskogen'], shapes: [...OLD_RECTS.map(r => ({ s: 'green', p: quad(r) })), ...UNITS.filter(u => u.old).flatMap(unitShapes), ...BUNDS.flatMap((b, i) => b.old ? tanksOf(i) : [])] },
+  { id: 'old', name: 'Gamla delen', shapes: [...OLD_RECTS.map(r => ({ s: 'green', p: quad(r) })), ...UNITS.filter(u => u.old).flatMap(unitShapes), ...BUNDS.flatMap((b, i) => b.old ? tanksOf(i) : [])] },
   { id: 'park', name: 'Lastbilsparkeringen', shapes: [{ s: 'floor', p: quad(PARK) }] },
   { id: 'terminal', name: 'Nästes lastning', shapes: [{ s: 'floor', p: quad(R(TERMINAL.rect)) }, { s: 'thing', p: quad(R(CANOPY)) }, ...BAYS.map(b => ({ s: 'wall', p: [[X(CANOPY[0]), Z(b)], [X(CANOPY[2]), Z(b)]] }))] },
   ...UNITS.flatMap((u, i) => u.old ? [] : [{ id: `unit${i}`, name: UNIT[u.kind], shapes: unitShapes(u) }]),
@@ -64,7 +64,8 @@ const GROUND = [
   // (the way through the old corner is overgrown: no road there)
   ...ROAD_RECTS.filter(r => r[1] < OLD_AT[1]).map(r => ({ s: 'road', p: quad(r) })),
 ]
+// (in the old part nothing is said under the map of where one is)
 export function sheet({ seen, st, marks = [] }) {
   const here = where(st)?.id ?? null, known = AREAS.filter(a => seen.includes(a.id)).sort((a, b) => !!a.high - !!b.high)
-  return { under: GROUND, areas: known.map(a => ({ id: a.id, name: a.name, here: a.id === here, line: a.line, shapes: moved(a.shapes, {}) })), dot: [st.x, st.z], marks: marksOn(marks, p => [p.x, p.z]), say: st.room, beside: true }
+  return { under: GROUND, areas: known.map(a => ({ id: a.id, name: a.name, here: a.id === here, line: a.line, shapes: moved(a.shapes, {}) })), dot: [st.x, st.z], marks: marksOn(marks, p => [p.x, p.z]), say: st.room === 'Gamla delen' ? '' : st.room, beside: true }
 }

@@ -362,8 +362,7 @@ export function whereAt(x, z, y = 0) {
   for (const k in HOUSES) if (inR(houseRect(HOUSES[k]), x, z)) return HOUSE_FLOORS[k][Math.min(HOUSE_FLOORS[k].length - 1, floor)]
   const shed = shedOf(x, z); if (shed && up < shed.h) return shed.name
   if (x < -170 && x > -210 && up > 4 && up < 7 && z > 70 && z < 200) return 'Glasgången'
-  if (inWild(x, z)) return up > 5 ? 'Gamla delen' : 'Urskogen'
-  if (inR(OLD_AT, x, z, 2)) return 'Gamla delen'
+  if (inWild(x, z) || inR(OLD_AT, x, z, 2)) return 'Gamla delen'
   if (x > X(976)) return 'Kajen'
   if (inR(PARK, x, z)) return 'Lastbilsparkeringen'
   if (inR(R(TERMINAL.rect), x, z)) return 'Nästes lastning'

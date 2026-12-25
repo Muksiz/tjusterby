@@ -10,7 +10,7 @@ import { HOLE_ON_MAP as HOLE } from '../world/oil/oilstory.js'
 import { PLAYER_HOME, homeEntryAt, homeLocalToWorld, playerHomeExitPose } from '../world/playerhome.js'
 
 export { HOLE }
-const { cos, sin, hypot, atan2, PI } = Math
+const { hypot, PI } = Math
 
 export const START_T = climateOf('ute').tod
 // how much faster the evening comes to whoever waits by the hole when the mission is done
@@ -30,7 +30,8 @@ export const START = {
 export const SEEN = 26
 // the smokers, shoulder to shoulder in front of it (the refinery is to the north): { x, z, r }
 export const SMOKERS = [[-.86, .95], [.02, .7], [.88, 1.05]].map(([x, z]) => ({ x: HOLE.x + x, z: HOLE.z + z, r: .5 }))
-export const holeAt = (x, z) => ({ near: hypot(x - HOLE.x, z - HOLE.z) < 3.4 && z > HOLE.z - 1, enter: Math.abs(x - HOLE.x) < HOLE.w / 2 + .1 && z < HOLE.z + .35 && z > HOLE.z - 2 })
+// (in through it: one just walks, and nothing says so)
+export const inHole = (x, z) => Math.abs(x - HOLE.x) < HOLE.w / 2 + .1 && z < HOLE.z + .35 && z > HOLE.z - 2
 const poolDoor = () => { const [x, z] = bathDoor(); return { x, z } }
 export const homeAt = [homeLocalToWorld(PLAYER_HOME.door.u, PLAYER_HOME.door.v), 12]
 
@@ -71,14 +72,10 @@ export function createOuting({ tod = START_T, seen = false, job = true, done = f
       if (hypot(x - homeAt[0][0], z - homeAt[0][1]) < homeAt[1]) { const e = homeEntryAt(x, z); return e.near || e.enter ? { id: 'home', near: e.near, enter: e.enter } : null }
       const b = swim ? bathEntryAt(x, z) : null
       if (b && (b.near || b.enter)) return { id: 'simmaren', ...b }
-      const h = open && job ? holeAt(x, z) : null
-      return h && (h.near || h.enter) ? { id: 'raffinaderi', ...h } : null
+      return open && job && inHole(x, z) ? { id: 'raffinaderi', near: false, enter: true } : null
     },
-    // where the arrow points, or null
+    // where the player is to go now, or null
     get target() { return swim ? poolDoor() : job && !done && (open || !seen) ? HOLE : null },
-    get goal() { return swim ? 'Kör till Borgå simhall' : !job || done && !by ? '' : open ? 'Gå in genom hålet i staketet' : done ? 'Vakterna röker vid hålet. Vänta här tills det är mörkt' : seen ? 'Vakterna röker vid hålet. Kom tillbaka när det är mörkt' : 'Kör till Sköldvik och leta efter hålet i staketet vid gamla delen' },
   }
   return o
 }
-// how the player should turn for (tx, tz) (radians, right over 0), from (x, z) looking yaw as a walker does
-export const turnTo = (x, z, yaw, tx, tz) => { const a = yaw - atan2(-(tx - x), -(tz - z)); return atan2(sin(a), cos(a)) }
