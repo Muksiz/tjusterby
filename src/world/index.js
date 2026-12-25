@@ -107,6 +107,7 @@ import { thinEnds, drawnLanes } from './roadends.js'
 import { homesteadPads, paintHomestead } from './homestead.js'
 import { withPlayerHomeDrive, playerHomePads, paintPlayerHome, playerHomeSolids } from './playerhome.js'
 import { createMouseLock } from './mouselock.js'
+import { createZoom } from './zoom.js'
 import { createYouMark } from './youmark.js'
 import { buildPlayerHomeExterior } from '../assets/buildings/playerHomeExterior.js'
 import { layAll, parksOn, onLots, tuckRingArms } from './lots.js'
@@ -1137,8 +1138,9 @@ export async function createWorld(container, hooks, opts = {}) {
     onChange: s => hooks.onMouseLock?.(s),
     log: import.meta.env.DEV ? err => console.warn('world: the mouse was not captured', err?.message ?? err) : null,
   })
+  const zoom = createZoom({ reduce, may: () => fp.active })
   const fp = createFirstPerson({
-    camera, controls, el, keys, reduce, hooks, lock: mouseLock,
+    camera, controls, el, keys, reduce, hooks, lock: mouseLock, zoom,
     board: () => where, between: (x, z) => !!tripDrive?.between(x, z), fade: hooks.onRecover,
     get scene() { return fpBoard().scene },
     get emit() { return fpBoard().emit },
@@ -1214,7 +1216,7 @@ export async function createWorld(container, hooks, opts = {}) {
   let rightDrag = false, rightUp = -1e9
   addEventListener('pointerup', e => { if (e.button === 2 && rightDrag) { rightDrag = false; rightUp = performance.now() } })
   addEventListener('pointercancel', () => { rightDrag = false })
-  addEventListener('contextmenu', e => { if (rightDrag || performance.now() - rightUp < 100) e.preventDefault() }, true)
+  addEventListener('contextmenu', e => { if (fp.active || rightDrag || performance.now() - rightUp < 100) e.preventDefault() }, true)
   addEventListener('contextmenu', e => { if (!e.defaultPrevented || e.shiftKey) keys.clear() })
   el.addEventListener('pointerdown', e => { if (!mouseLock.locked) keys.syncShift(e); if (e.button === 2) rightDrag = true; down = { x: e.clientX, y: e.clientY, t: performance.now(), button: e.button, mod: e.ctrlKey || e.metaKey || e.shiftKey } })
   el.addEventListener('pointermove', e => {
@@ -2230,7 +2232,7 @@ export async function createWorld(container, hooks, opts = {}) {
     get walking() { const m = fp.mode; return m === 'walk' || m === 'drive' || m === 'crash' ? m : null },
     // the Esc just now freed the captured mouse (main.js): not one to go back by
     // (esc: when the Esc that ended the pause went down, if it is still held: mouselock.js)
-    storyRest(on, esc) { keys.clear(); if (esc) mouseLock.escHeld(esc); mouseLock.want(!on && fp.active) },
+    storyRest(on, esc) { keys.clear(); zoom.drop(); if (esc) mouseLock.escHeld(esc); mouseLock.want(!on && fp.active) },
     storyEscUp: () => mouseLock.escUp(),
     get mouseEscaping() { return mouseLock.escaping },
     // in where a way in is near

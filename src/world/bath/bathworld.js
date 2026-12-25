@@ -23,6 +23,7 @@ import { BATHER, POOLS, ROOMS, ROOM_IDS, SLIDE_LENGTH, SPAWN, UP, createBather, 
 import { createBathEnv } from './bathsolids.js'
 import { createRipples } from '../ripples.js'
 import { CASTER_LAYER, walkMatrices } from '../scenewalk.js'
+import { NO_ZOOM } from '../zoom.js'
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 const LOOK = .0024, PITCH_MAX = 1.5, FAR = 2600
@@ -59,7 +60,7 @@ export function mirrorCamera(cam, from, y) {
 }
 
 // mission: the story's (story/swimworld.js), which puts things in here, has spots of its own and may take the eyes over
-export async function buildBathWorld({ el, keys, lock = null, renderer = null, skyMaps = null, quality = 'high', reduce = false, winter = false, surroundings = null, mission = null, progress = () => {}, onExit, onState, onSound }) {
+export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, renderer = null, skyMaps = null, quality = 'high', reduce = false, winter = false, surroundings = null, mission = null, progress = () => {}, onExit, onState, onSound }) {
   const breathe = () => new Promise(r => typeof requestAnimationFrame === 'undefined' ? r() : setTimeout(r))
   progress('Fyller bassängerna…')
   await breathe()
@@ -145,7 +146,7 @@ export async function buildBathWorld({ el, keys, lock = null, renderer = null, s
   const onMove = e => {
     let dx, dy
     if (captured()) { dx = e.movementX || 0; dy = e.movementY || 0 } else if (drag && e.buttons) { dx = e.clientX - drag.x; dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY } else return
-    me.yaw -= dx * LOOK; me.pitch = clamp(me.pitch - dy * LOOK, -PITCH_MAX, PITCH_MAX)
+    me.yaw -= dx * LOOK * zoom.turn; me.pitch = clamp(me.pitch - dy * LOOK * zoom.turn, -PITCH_MAX, PITCH_MAX)
   }
   el.addEventListener('pointerdown', onDown)
   for (const [k, f] of [['pointerup', onUp], ['pointermove', onMove], ['blur', onBlur]]) addEventListener(k, f)

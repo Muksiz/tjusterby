@@ -30,6 +30,7 @@ import {
 } from './walk.js'
 import { withTrunks } from './trunks.js'
 import { easeInOut } from './geo.js'
+import { NO_ZOOM } from './zoom.js'
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 // the mouse: radians a pixel; how far up and down the walker looks; the follow camera's tilt
@@ -75,9 +76,10 @@ export function meshFootprints(roots, ground) {
 
 // o: { scene, camera, controls, el, keys, reduce, hooks (onWalk(state), onFollow), ground(x, z) (as drawn), drawn (what a car's wheels stand on: walk.js createSurface), winter() and snowFall() (0..1), roadSnow() (roadsnow.js, or null), water(x, z)
 // (deep), level(x, z) (the water's surface, -Infinity on land), board() ('main' or 'lovisa': the one on show), between(x, z) (out on the road between them), fade(then) (black, then() and light again), roads() (the streets now), bounds, solids() (boxes and circles: walk.js solidGrid's), trunks() (the trees: trunks.js createTrunks'), night(), letGo() (stop
-// following and flights), fov(deg) (sets the camera's lens and frames the view again) }
+// following and flights), zoom (the right mouse button's: zoom.js), fov(deg) (sets the camera's lens and frames the view again) }
 export function createFirstPerson(o) {
   const { camera, controls, el, keys } = o
+  const zoom = o.zoom ?? NO_ZOOM
   let on = false, mode = null // 'walk', 'drive', or 'leave' on the way back up
   // Sample successive beam rows on the current deck, below any overpass.
   let beamY = 0
@@ -171,6 +173,7 @@ export function createFirstPerson(o) {
     tracks?.show(true)
     controls.enabled = false
     startBlend(instant ? 0 : DIVE)
+    zoom.reset()
     tell()
     return true
   }
@@ -198,6 +201,7 @@ export function createFirstPerson(o) {
     shake = 0
     if (!keepMouse) o.lock?.want(false)
     keys.clear()
+    zoom.drop()
     tell()
     if (away) {
       toMap.target.copy(away.target); toMap.pos.copy(away.pos)
@@ -453,13 +457,14 @@ export function createFirstPerson(o) {
   // ---------- the mouse ----------
   function look(dx, dy) {
     if (!on || mode === 'leave' || mode === 'crash') return
+    dx *= LOOK * zoom.turn; dy *= LOOK * zoom.turn
     if (mode === 'walk') {
-      me.yaw -= dx * LOOK
-      me.pitch = clamp(me.pitch - dy * LOOK, -PITCH, PITCH)
+      me.yaw -= dx
+      me.pitch = clamp(me.pitch - dy, -PITCH, PITCH)
     } else {
-      chase.orbit -= dx * LOOK
+      chase.orbit -= dx
       if (inside) chase.orbit = clamp(chase.orbit, -1.32, 1.32)
-      chase.tilt = clamp(chase.tilt + dy * LOOK, TILT[0], TILT[1])
+      chase.tilt = clamp(chase.tilt + dy, TILT[0], TILT[1])
       mouseAt = performance.now()
     }
   }
@@ -467,7 +472,7 @@ export function createFirstPerson(o) {
   // the click that captures it)
   el.addEventListener('pointerdown', e => {
     if (!on || mode === 'leave') return
-    if (mode === 'crash') { if (crashCam && crashCam.t >= CRASH.skipAfter) recover(); return }
+    if (mode === 'crash') { if (e.button !== 2 && crashCam && crashCam.t >= CRASH.skipAfter) recover(); return }
     drag = { x: e.clientX, y: e.clientY }
   })
   addEventListener('pointermove', e => {
@@ -741,7 +746,8 @@ export function createFirstPerson(o) {
         const vib = o.reduce || !(car.spin > .15) ? 0 : Math.sin(frames * 2.7) * car.spin * .006
         const [ex, ey, ez] = interior.eye
         camera.position.set(ex - gHead, ey + vib, ez).multiplyScalar(CAR_SIZE).applyQuaternion(carModel.quaternion).add(carModel.position)
-        euler.set(-.22 - chase.tilt, -Math.PI / 2 + chase.orbit, 0)
+        // (the wheel in view, but zoomed in it is the road that is looked at)
+        euler.set(-.22 * (1 - zoom.in) - chase.tilt, -Math.PI / 2 + chase.orbit, 0)
         camera.quaternion.copy(carModel.quaternion).multiply(_q.setFromEuler(euler))
       }
       beamY = car.y
@@ -763,6 +769,8 @@ export function createFirstPerson(o) {
     const driveFov = !o.reduce && mode === 'drive' && !inside && car
       ? FOV.drive + Math.max(0, Math.min(1, (car.gSmooth || 0) / 10)) * 2.8
       : FOV[mode]
+    // (drawn in by the right mouse button, but for the crash camera, which has a lens of its own)
+    zoom.step(dt)
     // the move from where the camera was
     if (blend.t < 1) {
       blend.t = blend.dur > 0 ? Math.min(1, blend.t + dt / blend.dur) : 1
@@ -770,8 +778,8 @@ export function createFirstPerson(o) {
       _q.copy(camera.quaternion)
       camera.position.lerpVectors(blend.pos, eyes.pos, k)
       camera.quaternion.slerpQuaternions(blend.quat, _q, k)
-      lens(driveFov, k)
-    } else lens(inside ? FOV.cockpit : mode === 'crash' && crashCam ? crashCam.fov : driveFov, 1)
+      lens(mode === 'crash' ? driveFov : zoom.lens(driveFov), k)
+    } else lens(mode === 'crash' ? crashCam?.fov ?? driveFov : zoom.lens(inside ? FOV.cockpit : driveFov), 1)
     // Lamp glare falls away to the sides and cannot shine backwards
     // over the bonnet when the chase camera follows the car.
     if (mode === 'drive' && !inside) {
