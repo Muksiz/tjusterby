@@ -19,7 +19,7 @@ export const uv = (x, z) => [(x - O[0]) * C - (z - O[1]) * S, (x - O[0]) * S + (
 const SOUTH = A0, NORTH = A0 + Math.PI, EAST = A0 + Math.PI / 2, WEST = A0 - Math.PI / 2
 // the cathedral's and the old town hall's middles (u, v), and the wooden town round them
 export const CHURCH = [-11.5, -48.5], HALL = [-12.7, -27.1]
-export const coreIn = (x, z) => { const p = uv(x, z); return inBox(p, [-40, 11.5, -97, 1]) || inBox(p, [11, 43.5, -97, -54.5]) }
+export const coreIn = (x, z) => { const p = uv(x, z); return !(p[0] < -19 && p[1] < -57) && !(p[0] < -26 && p[1] < -49) && (inBox(p, [-40, 11.5, -97, 1]) || inBox(p, [11, 43.5, -97, -54.5])) }
 const inBox = (p, b) => p[0] >= b[0] && p[0] <= b[1] && p[1] >= b[2] && p[1] <= b[3]
 
 // where the draft takes over the map's own houses and small streets: [u0, u1, v0, v1]
@@ -52,6 +52,30 @@ export const PARKS = {
 }
 
 export const CEMETERY = [[1650, 329.5], [1663, 331], [1675, 328.5], [1680.5, 333], [1681, 341], [1668, 353], [1640, 366], [1625, 370.5], [1624, 364], [1631, 351], [1641, 340]]
+// The two big stores' lots, laid out to the roads beside them: at, a: the lot's middle and turn (its front, +z, to the
+// parking); w, d: the ground kept clear; poly: the asphalt in its own frame, run in under the roads' edges; gates: where
+// it opens onto them, as the real shops' do
+export const ASSA = { at: [1680.6, 433.6], a: -1.373, w: 27, d: 34,
+  poly: [[-17.5, 20], [-17.5, -15.6], [13, -15.6], [13, 24], [-6, 23]], gates: [[-13.6, 9], [9.4, 19.4]] }
+export const KGUPI = { at: [1916.5, 238.6], a: -2.256, w: 29, d: 21,
+  poly: [[-14.6, 16.5], [15, 17], [19.6, 10.6], [23.6, 6], [26.4, 0], [27, -6], [24, -10.6], [15, -14.6], [14.6, -10.6], [-14.6, -10.6]], gates: [[-5, 13], [21.6, -6.6]] }
+export const lotXZ = (L, x, z) => { const c = Math.cos(L.a), n = Math.sin(L.a); return [L.at[0] + x * c + z * n, L.at[1] - x * n + z * c] }
+const lotUV = (L, x, z) => { const c = Math.cos(L.a), n = Math.sin(L.a), dx = x - L.at[0], dz = z - L.at[1]; return [dx * c - dz * n, dx * n + dz * c] }
+export const onBigLot = (x, z) => [ASSA, KGUPI].some(L => Math.hypot(x - L.at[0], z - L.at[1]) < 45 && inPoly(...lotUV(L, x, z), L.poly))
+// the lots' surface: level, easing to the height of the road beside it. roads: [[x, z, y]], their middles' points
+export function lotSurface(roads) {
+  const near = L => roads.filter(p => Math.hypot(p[0] - L.at[0], p[1] - L.at[1]) < 48)
+  const all = [ASSA, KGUPI].map(L => { const R = near(L), e = L.gates.map(g => { const [x, z] = lotXZ(L, ...g); return R.reduce((b, p) => { const d = Math.hypot(p[0] - x, p[1] - z); return !b || d < b.d ? { d, y: p[2] } : b }, null).y }); return { L, R, y: e.reduce((a, b) => a + b, 0) / e.length } })
+  return (x, z) => {
+    const q = all.find(q => Math.hypot(x - q.L.at[0], z - q.L.at[1]) < 45 && inPoly(...lotUV(q.L, x, z), q.L.poly))
+    if (!q) return null
+    // (the mean of the road's points near, by distance, so it runs smooth)
+    let d = 99, s = 0, w = 0
+    for (const p of q.R) { const e = Math.hypot(p[0] - x, p[1] - z); if (e < d) d = e; const k = 1 / (e * e * e + .5); s += p[2] * k; w += k }
+    const t = Math.max(0, Math.min(1, (d - 3.6) / 7)), k = t * t * (3 - 2 * t)
+    return (s / w) * (1 - k) + q.y * k
+  }
+}
 export const KOKON = [[1715, 482], [1707, 460]]
 export const HILL = { x: 1664, z: 232, rx: 19, rz: 25, h: 5.5 }
 
@@ -59,7 +83,7 @@ if (CITY) {
   STRANDBODAR.splice(-4)
   if (CITY === 'b') {
     // the red sheds in a row along the new bank, most of them below Gamla bron
-    STRANDBODAR.splice(0, STRANDBODAR.length, ...[-65.2, -59.2, -46.6, -40.7, -34.8, -28.9, -23, -16.9, -10.4].map((v, i) => [...xz([-32, -31.6, -31.2, -31.3, -31.1, -31.3, -31.5, -32.4, -33][i], v), A0 + [.08, .05, -.04, .03, -.05, .04, .1, .06, .03][i], 5.5, [5.6, 5.4, 5.6, 5.5, 5.7, 5.4, 5.6, 5.8, 5.8][i]]))
+    STRANDBODAR.splice(0, STRANDBODAR.length, ...[-46.6, -40.7, -34.8, -28.9, -23, -16.9, -10.4].map((v, i) => [...xz([-31.2, -31.3, -31.1, -31.3, -31.5, -32.4, -33][i], v), A0 + [-.04, .03, -.05, .04, .1, .06, .03][i], 5.5, [5.6, 5.5, 5.7, 5.4, 5.6, 5.8, 5.8][i]]))
     // the cathedral and its belfry in step with the houses, where the real ones stand: straight up from the bridge
     CATHEDRAL_HILL.splice(0, 3, ...xz(...CHURCH), A0)
     BELL_TOWER_OFFSET.splice(0, 2, -21, 20.5)
@@ -103,8 +127,9 @@ if (CITY) {
   if (CITY === 'b') {
     addXZ('kraftverk', 'Kraftverket i Johannisberg', 'Utkast', 1590, 262, .55, 15, 11)
     addXZ('gbcentrum', 'Gammelbacka centrum', 'Utkast', 1545, 603, 2.6, 22, 17)
-    addXZ('assa', 'ÄSSÄ-market', 'Allt under ett tak, utom det du kom för', 1679, 431.6, -2.944, 27, 20)
-    addXZ('kgupi', 'K-gupimarket', 'Gupi på extrapris varje dag, så länge lagret räcker', 1916.5, 238.6, -2.256, 29, 21)
+    addXZ('assa', 'ÄSSÄ-market', 'Allt under ett tak, utom det du kom för', ...ASSA.at, ASSA.a, ASSA.w, ASSA.d)
+    addXZ('kgupi', 'K-gupimarket', 'Gupi på extrapris varje dag, så länge lagret räcker', ...KGUPI.at, KGUPI.a, KGUPI.w, KGUPI.d)
+    addXZ('gupikulma', 'Gupikulma', 'Datorer, kablar och en man som vet vilken du behöver', 1890.8, 225.4, .885, 20, 16)
     add('bokhus', 'Bokförlagshuset', 'Utkast', 18.6, -11.7, SOUTH, 8.4, 13)
     for (const [i, b] of (PLAN.biz ?? []).entries()) SIGHTS.push({ id: 'biz' + i, name: b.sign ?? { ind: 'Industrihall', skola: 'Skola', kontor: 'Kontor' }[b.type], tip: 'Utkast', x: b.x, z: b.z, a: b.a, w: b.w, d: b.d })
     addXZ('vbcentrum', 'Vårberga centrum', 'Utkast', 1988.7, 428, NORTH, 21, 16.5)
@@ -132,6 +157,11 @@ export function draftHeight(h, water) {
   if (!CITY) return h
   return (x, z) => {
     let y = h(x, z)
+    // (Kungsporten's shops and their loop on one level, eased out over the ground round it)
+    if (CITY === 'b' && x > 1300 && x < 1400 && z > 360 && z < 466 && !water(x, z)) {
+      const out = Math.min(...[[1354, 1384, 372, 424], [1318, 1356, 372, 452]].map(([x0, x1, z0, z1]) => Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1)))), t = Math.max(0, 1 - out / 9), k = t * t * (3 - 2 * t)
+      y += (4.7 - y) * k
+    }
     const f = filled(x, z)
     if (f != null && !water(x, z)) {
       const [u] = uv(x, z), top = .3 + f * (u > -45 ? 1.5 : .85)
@@ -152,6 +182,7 @@ export const draftRoads = !CITY ? [] : [
   ...(CITY !== 'b' ? [] : [
     V([1791, 419], [1804, 417], null),   // Pellingevägen on to Biskopsgatan, as Fredsgatan no longer takes it
     { op: 'remove', at: [1719, 279.5] }, { op: 'remove', at: [1713, 270] },
+    { op: 'move', at: [1712, 267], to: xz(-22, -61).map(v => +v.toFixed(2)), late: true },
     // Tarmola: Mannerheimgatan runs on as Lovisavägen, Wittenbergsgatan as Veckjärvivägen, a short street between them
     { op: 'move', at: [1891, 264], to: [1898.5, 268.5] },
     { op: 'remove', at: [1846, 277.2] }, { op: 'remove', at: [1917, 219] },
@@ -167,6 +198,33 @@ export const draftRoads = !CITY ? [] : [
     V([1570, 533.6], [1588, 585.4], [[1577, 542.6], [1586, 552.6], [1591.6, 564.6], [1591.8, 576]]),
   ]),
 ]
+
+// ---------- Kungsporten ----------
+// The loop of Ryttmästargatan and Sprutmästaregatan south of Kungsvägen, the shops round it as they stand there: the long
+// row on its west side (the game's own three stores and their car park), two inside it, the car dealers north of
+// Kungsvägen, and the ones by the roundabout. Laid before the car parks' roads (lots.js), so those meet it
+export const KUNGS_ROADS = [
+  V([1358.3, 361.8], [1383.6, 396], [[1358.9, 370], [1358.5, 384], [1358.6, 396], [1360, 407], [1363.6, 415.6], [1368.4, 421.4], [1374, 421.8], [1379, 417.4], [1382.6, 408.6]], [true, false]),
+  V([1383.6, 396], [1358.7, 376], [[1382.4, 388], [1378.4, 381], [1371.6, 377.2], [1365, 376.2]]),
+]
+export const KUNGS_SHOPS = CITY !== 'b' ? [] : [
+  { id: 'kp0', sign: 'TRÄGLÄDJE', x: 1370.6, z: 388.6, a: -Math.PI / 2, w: 14.4, d: 15, col: 0xd9861f },
+  { id: 'kp1', sign: 'BIL-SAKEN', x: 1371, z: 404, a: -Math.PI / 2 + .04, w: 13.4, d: 14, col: 0x23282f },
+  { id: 'kp2', sign: 'BEGAGNAT & BRA', x: 1331.6, z: 352, a: .13, w: 18, d: 14.5, col: 0xb5382d },
+  { id: 'kp3', sign: 'BILPALATSET', x: 1350, z: 350.4, a: .1, w: 14, d: 13.4, col: 0x2f63a6 },
+  { id: 'kp4', sign: 'SKRUV-VERNER', x: 1359.6, z: 319.8, a: -.8, w: 16, d: 13.4, col: 0xa8322a },
+  { id: 'kp5', sign: 'BURGER-KURT', x: 1399.4, z: 350.2, a: -.42, w: 13, d: 12, col: 0xc2541c },
+  { id: 'kp6', sign: 'BRANDSTATIONEN', x: 1383.6, z: 366.4, a: Math.PI - .5, w: 14, d: 11.6, type: 'ind', col: 0xb5382d, wall: 0x9c4a38 },
+]
+export function draftPlaces(places, SITES, SPURS) {
+  if (CITY !== 'b') return
+  places.sites.kungsporten = [1338.4, 390.4, 1.52]
+  if (places.game?.kungsporten) places.game.kungsporten = [1338.4, 390.4]
+  SPURS[0].out = [19, 20]
+  if (places.game?.biltema) places.game.biltema = [1337, 437.5]
+  globalThis.__biltemaA = 2.02
+}
+if (CITY === 'b') for (const b of KUNGS_SHOPS) SIGHTS.push({ id: b.id, name: b.sign[0] + b.sign.slice(1).toLowerCase(), tip: 'Utkast', x: b.x, z: b.z, a: b.a, w: b.w, d: b.d })
 
 // ---------- streets ----------
 const lane = (k, pts) => ({ kind: LANE[k], w: LANES[LANE[k]].w, pts: pts.map(p => xz(...p)) })
@@ -186,9 +244,10 @@ export function draftLanes(all) {
   if (CITY === 'a') out.push(NS(25.5, 2, 51), NS(41.4, 17, 51), NS(AG, 55, 82, QUAY))
   // Gamla bron and the gravel road over Näsebacken to it, and Näse gård's drive off that
   const over = (kind, w, pts, o = {}) => ({ kind: LANE[kind], w, pts, ...o })
-  out.push(over('grus', 3, OLD_ROAD, { old: true }), over('grus', 2.2, [xz(-69, -44.8), xz(-67.6, -40), [1683.5, 319], [1684.5, 324], [1689, 329], [1696, 334.5]]))
+  out.push(over('grus', 3, OLD_ROAD, { old: true }))
   // (the big stores' ways in)
-  if (CITY === 'b') for (const [id, from, to] of [['assa', 9.9, 13], ['kgupi', 10.4, 17], ['gbcentrum', 8.4, 17], ['vbcentrum', 8.1, 11]]) { const s = SIGHTS.find(q => q.id === id), n = Math.sin(s.a), c = Math.cos(s.a); for (const o of [-5]) out.push(over('gata', 3.4, [0, .25, .5, .75, 1].map(t => from + (to - from) * t).map(k => [s.x + n * k + c * o, s.z + c * k - n * o]))) }
+  if (CITY === 'b') for (const z of [380, 398]) out.push({ kind: LANE.gata, w: 3.4, pts: [1351.6, 1353.2, 1354.8, 1356.6].map(x => [x, z]) })
+  if (CITY === 'b') for (const [id, from, to] of [['gupikulma', 7.9, 12], ...KUNGS_SHOPS.map(b => [b.id, b.d / 2 - .1, b.d / 2 + 4]), ['gbcentrum', 8.4, 17], ['vbcentrum', 8.1, 11]]) { const s = SIGHTS.find(q => q.id === id), n = Math.sin(s.a), c = Math.cos(s.a); for (const o of [id.startsWith('kp') ? 0 : -5]) out.push(over('gata', 3.4, [0, .25, .5, .75, 1].map(t => from + (to - from) * t).map(k => [s.x + n * k + c * o, s.z + c * k - n * o]))) }
   if (CITY === 'b') for (const [k, pts] of PLAN.lanes) out.push({ kind: LANE[k], w: LANES[LANE[k]].w, pts })
   return keep.concat(out)
 }
@@ -234,13 +293,14 @@ function block(out, [u0, u1, v0, v1], mode) {
 }
 export function draftHouses(rows) {
   if (!CITY) return rows
-  const keep = rows.filter(r => !mine(r[1], r[2])), out = []
+  const keep = rows.filter(r => !mine(r[1], r[2]) && !(CITY === 'b' && Math.hypot(r[1] - 1689, r[2] - 337.8) < 4)), out = []
   // (the blocks between the streets, the streets' halves and a pavement taken off)
   const grid = (us, vs, mode) => { for (let i = 1; i < us.length; i++) for (let j = 1; j < vs.length; j++) block(out, [us[i - 1][1], us[i][0], vs[j - 1][1], vs[j][0]], typeof mode === 'function' ? mode(i, j) : mode) }
   const s = (c, half = 2.1) => [c - half, c + half], V = c => [c - 4.6, c + 4.6]
   if (CITY === 'b') {
     grid([s(AG), V(-14.5), s(-1), s(12), s(25), s(41.4)], [V(0), s(17), s(35), V(52.4)], 'town')
     grid([s(12), s(25), s(41.4)], [s(-40.4), s(-21), V(0)], 'town')
+    grid([s(25), s(41.4)], [s(-52), s(-40.4)], 'wood')
     grid([s(-1.8), s(12)], [s(-40.4), s(-31), s(-21)], 'wood')
     grid([s(41.4), s(59), [77, 82]], [V(0), s(17)], 'wood')
     grid([s(59), [77, 82]], [s(17), s(40), V(52.4)], 'wood')

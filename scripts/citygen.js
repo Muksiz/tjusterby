@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 const { mainMap } = await import('./lib/mainmap.js')
 const { SIGHTS } = await import('../src/world/sights.js')
 const { HOME_STYLES } = await import('../src/assets/buildings/homeStyles.js')
-const { uv, xz, inPoly, CEMETERY, HILL, KOKON, OUTLINE, CHURCH, HALL, coreIn, centre, oldTown, segD, PADS } = await import('../src/world/citydraft.js')
+const { uv, xz, inPoly, CEMETERY, HILL, KOKON, OUTLINE, CHURCH, HALL, coreIn, onBigLot, centre, oldTown, segD, PADS } = await import('../src/world/citydraft.js')
 const M = mainMap(), { L, N, natural, water } = M
 const { draftRoads } = await import('../src/world/citydraft.js')
 const { editNet, lateRoads } = await import('../src/world/mapedit.js')
@@ -23,7 +23,7 @@ const wet = (x, z, r = 0) => water(x, z) || (r && [0, 1, 2, 3, 4, 5, 6, 7].some(
 const inside = (x, z) => inPoly(x, z, OUTLINE)
 const hill = (x, z, m = 1.12) => ((x - HILL.x) / HILL.rx) ** 2 + ((z - HILL.z) / HILL.rz) ** 2 < m * m
 // ground the plan leaves alone
-const taken = (x, z) => !inside(x, z) || centre(x, z) || oldTown(x, z) || inPoly(x, z, CEMETERY) || hill(x, z) || segD(x, z) < 9 || (x > 1636 && x < 1706 && z > 300 && z < 345) || M.L.railD(x, z) < 8
+const taken = (x, z) => !inside(x, z) || onBigLot(x, z) || centre(x, z) || oldTown(x, z) || inPoly(x, z, CEMETERY) || hill(x, z) || segD(x, z) < 9 || (x > 1636 && x < 1706 && z > 300 && z < 345) || M.L.railD(x, z) < 8
 const sights = SIGHTS.filter(s => inside(s.x, s.z) && !s.id.startsWith('biz')).map(s => ({ x: s.x, z: s.z, w: s.w + 1.5, d: s.d + 1.5, a: s.a }))
 sights.push({ x: 1818, z: 400, w: 26, d: 20, a: .45 }, { x: 2024, z: 352, w: 12, d: 12, a: 0 })
 const corners = o => { const c = Math.cos(o.a), s = Math.sin(o.a); return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [o.x + u * o.w / 2 * c + v * o.d / 2 * s, o.z - u * o.w / 2 * s + v * o.d / 2 * c]) }
@@ -89,11 +89,11 @@ const old = []
   const keep = [], P = []
   // (laid by hand: the way up from Gamla bron, and the links to the straight streets of the newer town)
   const hand = [
-    ['Brobacken', [[-25.7, -53.2], [-24.8, -58.6], [-20.3, -66]], 1], ['Ågatan', [[-25.6, -3], [-25.7, -14], [-25.6, -24], [-25.8, -34], [-25.7, -44], [-25.7, -53.2]], 1],
+    ['Brobacken', [[-25.7, -53.2], [-24.6, -57.6], [-22, -61]], 1], ['Ågatan', [[-25.6, -3], [-25.7, -14], [-25.6, -24], [-25.8, -34], [-25.7, -44], [-25.7, -53.2]], 1],
     ['Mellangatan', [[-15.6, -2.8], [-16, -11], [-16.8, -20], [-17.1, -26], [-16.8, -31.8], [-17.6, -36.2]], 1],
     ['Kyrkogatan', [[-6.4, -2.8], [-7.1, -11.2], [-8.4, -22.7], [-8, -31.4], [-7.4, -36.6]], 1],
     ['Kyrkobrinken', [[-25.7, -38], [-21.4, -36.4], [-17.6, -36.2], [-12, -36.4], [-7.4, -36.6], [-1.6, -38.4], [0.8, -42]], 1],
-    ['Kyrkotorget', [[0.8, -42], [1.6, -48], [1, -54.4], [-3, -59], [-9, -60], [-17, -59.6], [-24.4, -59.4]], 1],
+    ['Kyrkotorget', [[0.8, -42], [1.6, -48], [1, -54.4], [-3, -59], [-9, -60], [-17, -59.6], [-22, -60.2]], 1],
     ['Rådhusgränd', [[-25.7, -22.2], [-17, -22.5], [-8.4, -22.7], [2, -21.6], [12, -21]]],
     ['Gränd', [[-25.7, -10.6], [-16, -11], [-7.1, -11.2]]], ['Gränd', [[-16.8, -31.8], [-8, -31.4], [2.4, -30.4], [12, -30.8]]],
     ['Borgströmsvägen', [[2, -21.6], [2.4, -30.4], [2.4, -36], [-0.2, -40]]], ['Klockbrinken', [[0.8, -42], [6, -42.4], [12, -40.4]]],
@@ -184,7 +184,7 @@ let seed = 12345; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483
 function free(o, gap, street = 1) {
   if (o.x < 1400 || taken(o.x, o.z)) return false
   const C = corners(o), E = [...C, ...C.map((p, i) => [(p[0] + C[(i + 1) % 4][0]) / 2, (p[1] + C[(i + 1) % 4][1]) / 2]), [o.x, o.z]]
-  if (E.some(([x, z]) => L.roadD(x, z) < 2.4 || wet(x, z, 1.2) || centre(x, z) || oldTown(x, z) || L.railD(x, z) < 9 || inPoly(x, z, CEMETERY) || PADS.some(p => rectD(p, x, z) < 1))) return false
+  if (E.some(([x, z]) => L.roadD(x, z) < 2.4 || wet(x, z, 1.2) || onBigLot(x, z) || centre(x, z) || oldTown(x, z) || L.railD(x, z) < 9 || inPoly(x, z, CEMETERY) || PADS.some(p => rectD(p, x, z) < 1))) return false
   if (streetP.some(p => Math.abs(p[0] - o.x) < 20 && Math.abs(p[1] - o.z) < 20 && rectD(o, p[0], p[1]) < HALF + street)) return false
   return !placed.some(q => hits(o, q, gap))
 }

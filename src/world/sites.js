@@ -1261,7 +1261,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
       depotObj.visible = !!S.depot
       plant.set(S.strom)
       // Biltema: at once without the animation (a load, a new game), else built in update (updateBiltema)
-      bilWant = !!S.biltema
+      bilWant = !!S.biltema || !!globalThis.__biltemaA // (draft: shown to judge its place)
       if (!S.animate || !bilWant) setBiltema(bilWant)
       benkkuObj.visible = !!S.benkku; statue.set(S.benkku === 'down', false)
       gupiObj.visible = !!S.gupi; gupi.mast.visible = S.gupi === 'mast'

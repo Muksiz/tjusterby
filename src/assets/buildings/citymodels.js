@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu'
 import { box, cyl, cone, ball, gable, signMesh } from '../../world/kit.js'
 import { kit, hip, MODELS } from './sights.js'
 import PLAN from '../../world/cityplan.json'
-import { CITY } from '../../world/citydraft.js'
+import { CITY, KUNGS_SHOPS } from '../../world/citydraft.js'
 
 const WHITE = 0xf4f0e4, GRANITE = 0x8b8880, TIN = 0x5d666c, DARK = 0x2f3336, BRICK = 0x9c4a38, OCHRE = 0xe2c17c, SK = 2.5
 
@@ -172,14 +172,14 @@ function car(b, x, z, ry, col) {
 }
 const seeded = n => () => (n = n * 16807 % 2147483647) / 2147483647
 // a store or a works on its own asphalt lot, w x d: the building along the back, the lot and its parked cars before it
-function lot({ w, d, type = 'shop', sign, col = 0x2f63a6, big = false, seed = 5 }) {
-  const { add, b, win, done } = kit(), r = seeded(seed * 7919 + 13), bd = Math.max(5.5, d * (big ? .54 : .56)), bw = w - (type === 'ind' ? 3.4 : 1.6), Z = -d / 2 + bd / 2 + .5, F = Z + bd / 2, bx = type === 'ind' ? -1 : 0
-  b(ASPHALT, 0, -SK, 0, w, SK + .2, d)
+function lot({ w, d, type = 'shop', sign, col = 0x2f63a6, big = false, seed = 5, depth, width, bays, lamps, pole, wall: wall0 }) {
+  const { add, b, win, done } = kit(), r = seeded(seed * 7919 + 13), bd = depth ?? Math.max(5.5, d * .56), bw = width ?? w - (type === 'ind' ? 3.4 : 1.6), Z = -d / 2 + bd / 2 + .5, F = Z + bd / 2, bx = type === 'ind' ? -1 : 0
+  if (!big) b(ASPHALT, 0, -SK, 0, w, SK + .2, d)
   const skolgard = type === 'skola'
   let h = big ? 5.4 : type === 'ind' ? 4.6 + r() * 1.4 : skolgard ? 5.4 : 3.9 + r() * .7
   if (type === 'ind') {
     // corrugated walls, a low gable, roller doors, a yard with containers
-    const wall = [0xb8c0c4, 0x8fa3ad, 0xc9c3b2, 0x9c5a48, 0x7f8f86][Math.floor(r() * 5)], roof = [0x5d666c, 0x7c858a, 0x49535a][Math.floor(r() * 3)]
+    const wall = wall0 ?? [0xb8c0c4, 0x8fa3ad, 0xc9c3b2, 0x9c5a48, 0x7f8f86][Math.floor(r() * 5)], roof = [0x5d666c, 0x7c858a, 0x49535a][Math.floor(r() * 3)]
     b(wall, bx, .1, Z, bw, h, bd); for (let x = -bw / 2 + .6; x < bw / 2; x += 1.2) b(0xffffff & (wall - 0x0a0a0a), bx + x, .1, F + .02, .12, h, .06)
     add(gable(bw + .4, bd + .4, 1.1), roof, { x: bx, y: h + .1, z: Z })
     const n = Math.max(1, Math.floor(bw / 4.4))
@@ -210,19 +210,27 @@ function lot({ w, d, type = 'shop', sign, col = 0x2f63a6, big = false, seed = 5 
     }
   }
   // the bays along the front edge, and between them and the store on the big lots
-  const rows = big ? [[d / 2 - 2, 0]] : [[d / 2 - 1.95, 0]]
-  if (type !== 'ind' && !skolgard) for (const [z] of rows) for (let x = -w / 2 + 1.2; x <= w / 2 - 1; x += 2.1) {
+  // (a big lot's rows: [x, z, n, turn, side]: n bays from x, z on along the row, the cars across it; 2: two rows back to back)
+  if (bays) for (const [x0, z0, n, turn, two] of bays) for (let i = 0; i <= n; i++) {
+    const u = i * 2.2, at = (a, c) => turn ? [x0 + c, z0 + a] : [x0 + a, z0 + c], L = two ? 6.8 : 3.4, [lx, lz] = at(u, 0)
+    b(LINE, lx, .33, lz, turn ? L : .1, .03, turn ? .1 : L)
+    if (i === n) { if (two) { const [mx, mz] = at(u / 2, 0); b(LINE, mx, .33, mz, turn ? .1 : u, .03, turn ? u : .1) } continue }
+    for (const c of two ? [-1.75, 1.75] : [0]) if (r() < .5) { const [cx, cz] = at(u + 1.1, c); car(b, cx, cz, (turn ? Math.PI / 2 : 0) + (r() < .5 ? Math.PI : 0), CAR[Math.floor(r() * 6)]) }
+  }
+  const rows = [[d / 2 - 1.95, 0]]
+  if (type !== 'ind' && !skolgard && !big) for (const [z] of rows) for (let x = -w / 2 + 1.2; x <= w / 2 - 1; x += 2.1) {
     if (Math.abs(x + 1.05) < 2) continue
     b(LINE, x, .2, z, .1, .02, 3.4); if (x + 2.1 <= w / 2 - 1 && r() < .55) car(b, x + 1.05, z, r() < .5 ? 0 : Math.PI, CAR[Math.floor(r() * 6)])
   }
-  for (const x of [-w / 2 + .6, w / 2 - .6]) { add(cyl(.07, .1, 5, 6), 0x5b666c, { x, z: d / 2 - .6 }); b(0xf4f4f2, x, 5, d / 2 - .6, .9, .14, .35) }
-  if (big) for (const dx of [1.2, 5.6]) b(0x5b666c, -w / 2 + dx, .1, d / 2 - .75, .25, 8, .2)
+  for (const [x, z] of lamps ?? [[-w / 2 + .6, d / 2 - .6], [w / 2 - .6, d / 2 - .6]]) { add(cyl(.07, .1, 5, 6), 0x5b666c, { x, z }); b(0xf4f4f2, x, 5, z, .9, .14, .35) }
+  const [px, pz] = pole ?? [-w / 2 + 3.4, d / 2 - .75]
+  if (big) for (const dx of [-2.2, 2.2]) b(0x5b666c, px + dx, .1, pz, .25, 8, .2)
   const g = done()
   if (sign) { const sw = Math.min(bw * .8, big ? 11 : 1.1 * sign.length * .75 + 1.5), s = signMesh(sign, sw, big ? 1.5 : .95, { w: 512, h: 72, bg: hexs(col), fg: '#fff', font: `800 ${sign.length > 13 ? 44 : 56}px Rubik, sans-serif` }); s.position.set(bx, h - (big ? .75 : .52), F + (big ? .7 : .26)); if (big) s.position.y = h + .25; g.add(s) }
   if (big) {
     // the tall sign by the road
     const p = signMesh(sign, 5.4, 1.4, { w: 512, h: 132, bg: hexs(col), fg: '#fff', font: '800 74px Rubik, sans-serif' }), q = p.clone(); q.rotation.y = Math.PI
-    p.position.set(-w / 2 + 3.4, 7.9, d / 2 - .6); q.position.set(-w / 2 + 3.4, 7.9, d / 2 - .9); g.add(p, q)
+    p.position.set(px, 7.9, pz + .15); q.position.set(px, 7.9, pz - .15); g.add(p, q)
   }
   return g
 }
@@ -235,8 +243,10 @@ function bokhus() {
 const scaled = (f, k) => () => { const g = new THREE.Group(), m = f(); m.scale.setScalar(k); g.add(m); return g }
 if (CITY === 'b') Object.assign(MODELS, {
   holm: scaled(MODELS.holm, .68), sparre: scaled(MODELS.sparre, .82), bibliotek: scaled(MODELS.bibliotek, .68), bokhus: scaled(bokhus, .87),
-  assa: () => lot({ w: 27, d: 20, sign: 'ÄSSÄ-market', col: 0x1d7a3c, big: true, seed: 3 }),
-  kgupi: () => lot({ w: 29, d: 21, sign: 'K-gupimarket', col: 0xe0761f, big: true, seed: 8 }),
+  assa: () => lot({ w: 27, d: 32, width: 23, depth: 11, sign: 'ÄSSÄ-market', col: 0x1d7a3c, big: true, seed: 3, bays: [[-11.2, 2.9, 9, 0, 1], [-11.2, 12.2, 9, 0, 0]], lamps: [[-11.8, 2.9], [9.2, 2.9], [-11.8, 12.2], [9.2, 12.2]], pole: [-9.4, 15.4] }),
+  kgupi: () => lot({ w: 29, d: 21, width: 27.4, depth: 11.3, sign: 'K-gupimarket', col: 0xe0761f, big: true, seed: 8, bays: [[-13.8, 8.6, 3, 0, 0], [-1.6, 8.6, 7, 0, 0], [16.7, -6.6, 6, 1, 0]], lamps: [[14.6, 9.4], [-14, 6.4], [16.6, 7.4]], pole: [-11, 11.4] }),
+  gupikulma: () => lot({ w: 20, d: 16, sign: 'GUPIKULMA', col: 0x1f5fae, seed: 12 }),
+  ...Object.fromEntries(KUNGS_SHOPS.map((o, i) => [o.id, () => lot({ ...o, seed: i + 40 })])),
   ...Object.fromEntries((PLAN.biz ?? []).map((o, i) => ['biz' + i, () => lot({ ...o, seed: i + 2 })])),
 })
 function skola() {

@@ -2,10 +2,10 @@
 // trees, the quays, the cemetery, Borgbacken's ramparts, Kokonbacken
 import * as THREE from 'three/webgpu'
 import { part, merge, box, cyl, cone, ball, mesh, MAT } from './kit.js'
-import { CITY, PARKS, CEMETERY, HILL, KOKON, A0, xz, inPoly } from './citydraft.js'
+import { CITY, PARKS, CEMETERY, HILL, KOKON, A0, xz, inPoly, ASSA, KGUPI, lotXZ } from './citydraft.js'
 import '../assets/buildings/citymodels.js'
 
-export function cityScene(scene, yAt) {
+export function cityScene(scene, yAt, lotY = null, roadD = null, N = null) {
   const g = new THREE.Group(), P = []
   g.name = 'citydraft'
   const top = (x, z) => Math.max(yAt(x, z), yAt(x + .8, z), yAt(x - .8, z), yAt(x, z + .8), yAt(x, z - .8))
@@ -108,6 +108,30 @@ export function cityScene(scene, yAt) {
     ring(.01, 6.6, 0x86b356, .16, 7); ring(6.4, 10, 0xd2b98a, .2, 4)
     for (const r of [6.3, 10.1]) for (let i = 0; i < 64; i++) { const [x, z] = pt(i / 64, r); P.push(part(box(.1, .9, .1), 0xf4f4f2, { x, y: top(x, z), z })) }
   }
+  // the big stores' asphalt, right up to the roads beside it (and in under their edges), with a kerb but where it opens
+  if (lotY) for (const L of [ASSA, KGUPI]) {
+    const pos = [], S = 1.5, xs = L.poly.map(p => p[0]), zs = L.poly.map(p => p[1])
+    const cut = (P, a, v, s) => { const o = []; P.forEach((p, i) => { const q = P[(i + 1) % P.length], ip = s * (p[a] - v) >= 0, iq = s * (q[a] - v) >= 0; if (ip) o.push(p); if (ip !== iq) { const t = (v - p[a]) / (q[a] - p[a]); o.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]) } }); return o }
+    const put = ([x, z]) => { const [X, Z] = lotXZ(L, x, z), c = lotXZ(L, x * .985, z * .985), y = lotY(X, Z) ?? lotY(...c) ?? yAt(X, Z) + .25; pos.push(X, y - .05, Z) }
+    for (let x = Math.min(...xs); x < Math.max(...xs); x += S) for (let z = Math.min(...zs); z < Math.max(...zs); z += S) {
+      const Q = cut(cut(cut(cut(L.poly, 0, x, 1), 0, x + S, -1), 1, z, 1), 1, z + S, -1)
+      for (let i = 2; i < Q.length; i++) { const [a, b, c] = [Q[0], Q[i - 1], Q[i]], up = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); for (const p of up > 0 ? [a, c, b] : [a, b, c]) put(p) }
+    }
+    const m = new THREE.BufferGeometry(); m.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); m.computeVertexNormals()
+    g.add(mesh(merge([part(m, 0x6d6e70)]), MAT.lot, { shadow: false }))
+    const G = L.gates.map(q => lotXZ(L, ...q)), kerb = (x, z, ry, l) => { if (G.some(q => Math.hypot(q[0] - x, q[1] - z) < 3.6)) return; const y = lotY(x, z) ?? yAt(x, z) + .25; P.push(part(box(l, .5, .28), 0xb9b6ad, { x, y: y - .32, z, ry })) }
+    const inside = (x, z) => lotY(x, z) != null
+    // (along the polygon's own open sides)
+    L.poly.forEach((a, i) => { const b = L.poly[(i + 1) % L.poly.length], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / .8); for (let k = 0; k < n; k++) { const [x, z] = lotXZ(L, a[0] + (b[0] - a[0]) * (k + .5) / n, a[1] + (b[1] - a[1]) * (k + .5) / n), [x2, z2] = lotXZ(L, b[0], b[1]), [x1, z1] = lotXZ(L, a[0], a[1]); if (roadD(x, z) > .5) kerb(x, z, -Math.atan2(z2 - z1, x2 - x1), .84) } })
+    // (and along the roads)
+    for (const s of Object.values(N.segs)) if (s.type === 'vag') for (let i = 1; i < s.pts.length; i++) {
+      const [ax, az] = s.pts[i - 1], [bx, bz] = s.pts[i], l = Math.hypot(bx - ax, bz - az)
+      if (Math.hypot(ax - L.at[0], az - L.at[1]) > 50 || l < .01) continue
+      for (const o of [-1, 1]) { const n = Math.ceil(l / .8); for (let k = 0; k < n; k++) { const t = (k + .5) / n, x = ax + (bx - ax) * t - (bz - az) / l * o * 4.05, z = az + (bz - az) * t + (bx - ax) / l * o * 4.05; if (inside(x, z) && roadD(x, z) > .3) kerb(x, z, -Math.atan2(bz - az, bx - ax), l / n * 1.12) } }
+    }
+  }
+  // the big boulder on Näsebacken, where the yellow house was
+  if (CITY === 'b') { const [x, z] = [1695, 334.4], y = yAt(x, z); const r = (geo, c, o) => P.push(part(geo, c, { x, y, z, ...o })); r(ball(3, 1), 0x8b8a86, { y: y + 1, sx: 1.25, sy: .85, sz: 1, ry: .5, rz: .16 }); r(ball(1.5, 1), 0x7d7c78, { x: x - 3.4, z: z + 1.6, y: y + .4, sx: 1.2, sy: .8, ry: 1.2 }); r(ball(.9, 1), 0x95938c, { x: x + 2.9, z: z + 2.2, y: y + .2, sy: .8, ry: 2 }) }
   g.add(mesh(merge(P)))
   scene.add(g)
 }

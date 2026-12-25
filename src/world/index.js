@@ -106,7 +106,7 @@ import { createLaneBridges } from './lanebridges.js'
 import { drivesOf } from './drives.js'
 import { thinEnds, drawnLanes } from './roadends.js'
 import { motorwayY } from './lanespans.js'
-import { CITY, southOfOld, draftRoads, draftLanes, draftHouses, draftGround, draftHeight } from './citydraft.js'
+import { CITY, southOfOld, draftRoads, draftLanes, draftHouses, draftGround, draftHeight, lotSurface, draftPlaces, KUNGS_ROADS } from './citydraft.js'
 import { cityScene } from './cityscene.js'
 import { homesteadPads, paintHomestead } from './homestead.js'
 import { withPlayerHomeDrive, playerHomePads, paintPlayerHome, playerHomeSolids } from './playerhome.js'
@@ -114,7 +114,7 @@ import { createMouseLock } from './mouselock.js'
 import { createZoom } from './zoom.js'
 import { createYouMark } from './youmark.js'
 import { buildPlayerHomeExterior } from '../assets/buildings/playerHomeExterior.js'
-import { layAll, parksOn, onLots, tuckRingArms } from './lots.js'
+import { SPURS, layAll, parksOn, onLots, tuckRingArms } from './lots.js'
 import { kungsportenLot } from './towns.js'
 import { buildFlood, HAMMARS } from './flood.js'
 import { RAIL, KREPPELBY, AIR, SIGNS, MAP_SIGNS } from './data.js'
@@ -273,11 +273,13 @@ export async function createWorld(container, hooks, opts = {}) {
     if (places.rooms) places.rooms.cathedral = 25 * (globalThis.__church ?? 1)
     if (globalThis.__townhall) { places.game.townhall = [globalThis.__townhall.x, globalThis.__townhall.z]; if (places.rooms) places.rooms.townhall = 4 }
   }
+  draftPlaces(places, SITES, SPURS)
   // the game's places on this map, before anything is built on them
   placeHamari(places.game)
   useGamePlaces(S, places.game ?? {})
   // (Kungsporten's car park turned with its stores, as the import placed them)
   if (places.sites?.kungsporten) SITES.kungsA = places.sites.kungsporten[2]
+  if (globalThis.__biltemaA) SITES.biltemaA = globalThis.__biltemaA
   // (Snäckviken's name over its snow globe, snowglobe.js)
   const globeAt = oldAt(...GLOBE_AT)
   places.labels = [...places.labels.filter(l => l[0] !== 'Snäckviken'), ['Snäckviken', ...globeAt, 'part', 'middle', GLOBE_TOP + 5]]
@@ -314,6 +316,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // land, its road straight out to one), then each lot on a short road of its own, from its way in out to the street
   // (one by one: each fitted to the streets with the roads before it on them)
   // (the roads into the roundabouts run on under their rings first: lots.js tuckRingArms)
+  if (CITY === 'b') for (const e of KUNGS_ROADS) if (!applyRoadEdit(N, e, { ground: natural, water, waterY })) console.error('kungsporten road not laid', e.to)
   tuckRingArms(N)
   // (fitted first on a copy of the network: then the ground levelled under every place where it now stands, level.js,
   // and the lots' roads laid for real on that ground, the places left where they were fitted)
@@ -404,6 +407,15 @@ export async function createWorld(container, hooks, opts = {}) {
   for (const h of [...allHouses, ...SIGHTS]) beds.house(h)
   for (const l of lanes) beds.lane(l)
   L.height = L.groundY = beds.height
+  let lotY = null
+  if (CITY === 'b') {
+    lotY = lotSurface(Object.values(N.segs).flatMap(s => s.pts))
+    const h0 = L.height
+    // (and Kungsporten's car park kept clear of the bank of the street beside it)
+    const [kx, kz, ka] = places.sites.kungsporten, kc = Math.cos(ka), kn = Math.sin(ka), ky = h0(kx, kz)
+    const kungs = (x, z) => { const dx = x - kx, dz = z - kz, u = dx * kc - dz * kn, v = dx * kn + dz * kc; return u > -23 && u < 19.5 && v > -14 && v < 15.5 }
+    L.height = L.groundY = (x, z) => { const y = lotY(x, z); return y != null ? y - .25 : kungs(x, z) ? Math.min(ky, h0(x, z)) : h0(x, z) }
+  }
   // (the small roads, not drawn over the roads and roundabouts they run into)
   const laneBridges = createLaneBridges(lanes, { height: drawnY, fast: fastAt })
   scene.add(laneBridges.group)
@@ -417,7 +429,7 @@ export async function createWorld(container, hooks, opts = {}) {
     if (pb.children.length) scene.add(pb)
   }
   const landmarks = buildPlaces(scene, places, L.height, { manorAt: SITES.manor })
-  if (CITY) cityScene(scene, L.height)
+  if (CITY) cityScene(scene, L.height, lotY, L.roadD, N)
   // Kungsporten's car park before its stores (towns.js draws it on the board), its slab deep enough for the ground here
   if (places.sites?.kungsporten) {
     const [x, z, a] = places.sites.kungsporten, lot = kungsportenLot({ up: ROAD_UP, depth: 4 })
@@ -976,7 +988,7 @@ export async function createWorld(container, hooks, opts = {}) {
     // the streets across the airport's plot cut off once its earthworks start; Biltema's road only once it is built
     infra.cutRoad('plot', lev >= 1 || G.air === 'done')
     flattenPlot(lev >= 1 || G.air === 'done')
-    infra.showRoad('Biltemas infart', !!G.biltema)
+    infra.showRoad('Biltemas infart', !!G.biltema || CITY === 'b')
     vehicles.dumpers.set(G.dumper || 0); vehicles.dumpers.sponsors(G.jok || [], G.jokBust); vehicles.dumpers.mode(G.dumpMode || 'work')
     // newly spawned fleet vehicles get the snow shader patch without per-frame scene polling
     if (vehicles.all.length > had.size) { snowifyScene(scene) }
