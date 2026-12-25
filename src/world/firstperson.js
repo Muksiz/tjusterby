@@ -30,7 +30,7 @@ import {
 } from './walk.js'
 import { withTrunks } from './trunks.js'
 import { easeInOut } from './geo.js'
-import { NO_ZOOM } from './zoom.js'
+import { NO_ZOOM, upright } from './zoom.js'
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 // the mouse: radians a pixel; how far up and down the walker looks; the follow camera's tilt
@@ -778,8 +778,8 @@ export function createFirstPerson(o) {
       _q.copy(camera.quaternion)
       camera.position.lerpVectors(blend.pos, eyes.pos, k)
       camera.quaternion.slerpQuaternions(blend.quat, _q, k)
-      lens(mode === 'crash' ? driveFov : zoom.lens(driveFov), k)
-    } else lens(mode === 'crash' ? crashCam?.fov ?? driveFov : zoom.lens(inside ? FOV.cockpit : driveFov), 1)
+      lens(mode === 'crash' ? driveFov : zoom.lens(upright(driveFov, camera.aspect)), k)
+    } else lens(mode === 'crash' ? crashCam?.fov ?? driveFov : zoom.lens(upright(inside ? FOV.cockpit : driveFov, camera.aspect)), 1)
     // Lamp glare falls away to the sides and cannot shine backwards
     // over the bonnet when the chase camera follows the car.
     if (mode === 'drive' && !inside) {

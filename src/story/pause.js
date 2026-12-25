@@ -99,6 +99,8 @@ export function createPause(dialog, { showMap, journal, resume, escaping, settin
   dialog.onchange = e => { if (e.target.type === 'radio') update(e.target.name, e.target.value) }
   volume.oninput = () => update('master', volume.valueAsNumber)
   $('#reloadStory').onclick = reload
+  // (by touch, where there is no Esc: touch.css)
+  $('#resume').onclick = resume
   $('#above').onclick = () => { resume(); above() }
   $('#resetStory').onclick = () => confirm(true)
   $('#cancelReset').onclick = () => { confirm(false); $('#resetStory').focus() }

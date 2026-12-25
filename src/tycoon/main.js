@@ -6,6 +6,8 @@ import { mapCheck } from '../devtools/mapcheck.js'
 import { PINNED } from '../climate.js'
 import { PREFS, prefsOf } from '../prefs.js'
 import { keyTyping } from '../world/keys.js'
+import { createTouch } from '../touch.js'
+import '../touch.css'
 import { sightOf } from '../world/sights.js'
 import '@fontsource/rubik/latin-400.css'
 import '@fontsource/rubik/latin-500.css'
@@ -656,6 +658,12 @@ addEventListener('keydown', e => {
 })
 // first person (world/firstperson.js): the car button on the right (F too) and the keys at the bottom; null: back on the map
 // (the panel is put away while walking or driving, whatever prefs.panel says, and back as it was on the map)
+// by touch (touch.js): on foot or at the wheel; over the map in the story there is only the way to the pause menu
+let steering = null, touch = null
+function touchUI() {
+  touch ??= createTouch({ view: () => $('.gl3d') })
+  touch.mode(paused ? null : steering === 'walk' || steering === 'drive' ? steering : OUT ? 'above' : null)
+}
 function walkUI(st) {
   const game = $('.game')
   const immersive = !!st
@@ -670,6 +678,8 @@ function walkUI(st) {
     setMapCover(mapCover())
   }
   const crashed = st?.mode === 'crash'
+  steering = st?.mode ?? null
+  touchUI()
   const drive = st?.mode === 'drive'
   // (on foot only beside a car of one's own)
   $('#fpbar').hidden = !drive && !st?.near
@@ -817,6 +827,7 @@ async function boot() {
   await nextFrame()
   hideLoader()
   if (OUT) outside.tellParent({ ready: true })
+  touchUI()
   // the junction editor's own page (map.html?dev&korsningar[=K12]): the editor beside the map, the game's panels hidden
   if (DEV && JED_PAGE != null) jed.page(JED_PAGE)
   if (CHECK_PAGE) mck.page()
@@ -1532,7 +1543,7 @@ if (OUT) {
     if (e.data?.story === 'back') { outing?.back(); return }
     if (!['pause', 'wake'].includes(e.data?.story)) return
     const on = e.data.story === 'pause'
-    if (on !== paused) { paused = on; last = performance.now(); pauseAudio(on) }
+    if (on !== paused) { paused = on; last = performance.now(); pauseAudio(on); touchUI() }
     if (world) { world.paused = on; world.storyRest(on, e.data.esc) }
     if (on) { setVolume({ master: 0 }); save() } else setVols()
   })

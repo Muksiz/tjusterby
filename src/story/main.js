@@ -19,7 +19,7 @@ import { PAINTINGS, PRINTS, homeArt, togglePrint } from '../world/home/homeart.j
 import { createKeys, keyTyping } from '../world/keys.js'
 import { createWorldRenderer, forgetDrawn } from '../world/material.js'
 import { createMouseLock } from '../world/mouselock.js'
-import { createZoom } from '../world/zoom.js'
+import { createZoom, upright } from '../world/zoom.js'
 import { walkMatrices } from '../world/scenewalk.js'
 import { autumn, spring } from '../world/seasons.js'
 import { daylight } from '../world/sky.js'
@@ -27,6 +27,8 @@ import { createWeather } from '../world/weather.js'
 import { createComputer, drawScreen } from './computer.js'
 import { showScenes, dropScenes } from '../entry.js'
 import '../entry.css'
+import { createTouch } from '../touch.js'
+import '../touch.css'
 import '../tycoon/bladet.css'
 import { createNaste } from './naste.js'
 import { CAR, carHome, place, recall } from './cars.js'
@@ -147,7 +149,7 @@ const switcher = createPlaceSwitch(PLACES, {
   async prepare(p) {
     if (p.frame) return
     freshBudget(p)
-    zoom.reset(); camera.fov = p.fov ?? 60; size(); walkMatrices(p.scene)
+    zoom.reset(); size(); camera.fov = upright(p.fov ?? 60, camera.aspect); camera.updateProjectionMatrix(); walkMatrices(p.scene)
     const hidden = []; p.scene.traverse(o => { if (o.frustumCulled) { o.frustumCulled = false; hidden.push(o) } })
     try { await renderer.compileAsync(p.scene, camera) } catch { /* compiled when it is first drawn */ }
     for (const o of hidden) o.frustumCulled = true
@@ -255,6 +257,8 @@ function heardOutside(m) {
   if (m.go) { if (pause.open) resume(); for (const k in m.cars) place(S, k, m.cars[k]); save(); const off = () => { if (busy) setTimeout(off, 100); else go(m.go) }; off() }
 }
 $('#away').addEventListener('click', e => { e.currentTarget.blur(); if (switcher.id === 'simmaren') leaveSwim(); else goHome() })
+// (by touch: a key's name is not shown, the words themselves are pressed. touch.css)
+$('#shoot').addEventListener('click', () => shoot())
 const shoot = () => { if (switcher.id === 'raffinaderi' && !busy) nasteWorld?.shoot() }
 $('#again').addEventListener('click', () => { skipOnce(sessionStorage); location.reload() })
 $('#prompt').addEventListener('click', e => { e.currentTarget.blur(); const p = switcher.place; if (e.currentTarget.classList.contains('ride')) p?.getOut?.(); else p?.interact() })
@@ -312,7 +316,7 @@ function frame(now) {
   clock += dt
   // (the camera drawn in, and out again: the place puts it to use)
   zoom.step(dt)
-  camera.fov = zoom.lens(p.fov ?? 60, p.zoomed)
+  camera.fov = zoom.lens(upright(p.fov ?? 60, camera.aspect), p.zoomed)
   p.update(clock, dt, camera, conditions(dt))
   // (api.noRender: scripts/look.js waiting, the place updating without being drawn)
   if (!api.noRender) { walkMatrices(p.scene); renderer.render(p.scene, camera); frames++ }
@@ -336,6 +340,7 @@ let tick = performance.now()
 setInterval(() => {
   const now = performance.now(), dt = Math.min(1, (now - tick) / 1000); tick = now
   const p = switcher.place
+  touch.mode(touchMode())
   if (focus.away) freeze()
   else if (atWheel && !S.carTold) tellCar()
   if (!p || still() || filming()) return
@@ -483,6 +488,15 @@ document.addEventListener('pointerlockchange', () => {
 })
 for (const type of ['mousemove', 'pointermove']) addEventListener(type, e => { if (e.target === el && (busy || performance.now() - caughtAt < 150)) e.stopImmediatePropagation() }, true)
 addEventListener('contextmenu', e => { if (e.target === el) e.preventDefault() })
+
+// by touch (touch.js): what there is to steer just now, if anything. Out on the map the frame has its own
+const touch = createTouch({ view: () => el })
+function touchMode() {
+  const p = switcher.place
+  if (!p || p.frame || busy || pc.open || still() || filming() || $('#artdlg').open || veil.classList.contains('on')) return null
+  if (!$('#prompt').hidden && $('#prompt').classList.contains('ride')) return 'ride'
+  return switcher.id === 'raffinaderi' ? 'camera' : 'walk'
+}
 
 // ---------- the start ----------
 const pc = createComputer($('#pc'), { story: () => S, open: () => DEV ? REGIONS.map(r => r.id) : openOf(S), issues: () => editions(read(TYCOON_SAVE + (DEV ? '-dev' : ''))), leave: standUp, you: youAt, onYou: backDown, changed: save, sfx, reduce })
