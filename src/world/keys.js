@@ -36,6 +36,11 @@ export function keyTyping(e, el, byKey = false) {
   return e.code === 'Space' && byKey && (/^(BUTTON|A|SUMMARY)$/.test(el.tagName) || /^(button|link|checkbox|switch|tab|menuitem|option|radio)$/.test(el.getAttribute?.('role') ?? ''))
 }
 
+// The pause menu opened at its map or its journal, and put away again from there: M and J, in the page, the frame out on the
+// map and the menu itself. Which of them the key event e is, or null
+const MENU_KEYS = { KeyM: 'map', KeyJ: 'journal' }
+export const menuKey = e => !e.ctrlKey && !e.metaKey && !e.altKey && MENU_KEYS[e.code] || null
+
 // On foot in first person (legs.js): Space jumps, C crouches (in water: up and down)
 export const LEG_KEYS = { Space: 'jump', KeyC: 'crouch' }
 

@@ -57,7 +57,7 @@ const MODES = {
   walk: { stick: 'Gå', buttons: [['crouch', 'KeyC', 'Ducka'], USE, ['jump', 'Space', 'Hoppa']] },
   camera: { stick: 'Gå', buttons: [ZOOM, ['crouch', 'KeyC', 'Ducka'], USE, ['jump', 'Space', 'Hoppa']] },
   drive: { stick: 'Styr', steer: true, buttons: [['view', 'KeyC', 'Vy'], ['handbrake', 'ShiftLeft', 'Hand\u00adbroms'], ...PEDALS] },
-  ride: { stick: 'Styr', steer: true, buttons: PEDALS },
+  ride: { stick: 'Styr', steer: true, buttons: [['lights', 'KeyE', 'Ljus'], ...PEDALS] },
   above: { buttons: [] },
 }
 const RADIUS = 52

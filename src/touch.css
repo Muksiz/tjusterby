@@ -15,6 +15,7 @@
 .tkeys .t-jump{grid-column:2}
 .tkeys.walk .t-use{grid-area:1/2}
 .tkeys.walk .t-crouch{grid-area:2/1}
+.tkeys .t-lights{grid-column:2}
 .tkeys .t-gas{width:80px;height:80px}
 .tpause{left:calc(14px + env(safe-area-inset-left));top:calc(14px + env(safe-area-inset-top));width:46px;height:46px;padding:0}
 .tpause::before{content:'';display:block;width:14px;height:16px;margin:auto;border:solid #fff;border-width:0 4.5px}
@@ -32,6 +33,8 @@ body.touching .hud>.prompt,body.touching .placeprompt{bottom:calc(232px + env(sa
 body.touching .hud>.cardkey{top:72px}
 /* (out of the car: up in the corner, clear of the pedals) */
 body.touching .hud>.prompt.ride,body.touching .fpbar{bottom:auto;top:calc(14px + env(safe-area-inset-top));right:16px}
+/* (in the refinery, below the picture to be taken) */
+body.touching .hud>.prompt.ride{top:calc(72px + env(safe-area-inset-top))}
 body.touching .speed{right:auto;left:50%;bottom:calc(40px + env(safe-area-inset-bottom));transform:translateX(-50%);justify-items:center}
 /* (the GPS under the pause button, not under the stick) */
 body.touching .gps{bottom:auto;top:calc(74px + env(safe-area-inset-top));left:calc(14px + env(safe-area-inset-left))}
