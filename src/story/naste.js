@@ -23,6 +23,7 @@ export const LINES = {
   bron: ['Du', 'Över på rörbron. Därifrån går det en trappa mot facklans torn.'],
   torn: ['Du', 'Stegar hela vägen upp. Håll i kameran. Z zoomar.'],
   skepp: ['Du', 'Där är hon, med fat på hela däcket. Den bilden ska redaktören ha.'],
+  uppgift: ['', 'Du har en uppgift'],
   fat: ['Du', 'Tusentals fat, och Eagle S på lastlistan. Det räcker för en förstasida.'],
   hidden: ['Du', 'Hon skyms av plåtarna och lagret. Jag måste högre upp.'],
   low: ['Du', 'Härifrån syns knappt däcket. Jag måste högre upp.'],
@@ -57,7 +58,6 @@ export function createNaste(kept, { onStep = () => {}, onPhoto = () => {} } = {}
     get done() { return M.done },
     // the mission's own kept state (cult.js)
     kept: M,
-    get goal() { return nasteGoal(M) },
     // in through the hole (again: the doors stand open again, the pictures are kept)
     begin() { M.begun = true; M.step = 'in'; M.tried = false; if (M.photos.skepp && !M.end) M.cult = 'blink' },
     // where the player's feet are: true if something came of it
@@ -68,8 +68,10 @@ export function createNaste(kept, { onStep = () => {}, onPhoto = () => {} } = {}
       if ((M.step === 'bron' || M.step === 'tak') && inTower(x, z, y)) { go('torn'); return true }
       return false
     },
+    // whether one may go out through the hole: not before the picture is taken
+    get free() { return M.done || !!M.photos.skepp },
     // out through the hole, or some other way: with the picture of the ship it is done. True if it is now
-    leave() { if (M.done || !M.photos.skepp) return false; M.done = true; onStep('done'); return true },
+    leave() { if (M.done || !this.free) return false; M.done = true; onStep('done'); return true },
     // the warehouse's doors, once they have slammed; and the gate on the rack's stairs, which opens from the inside only
     get shut() { return M.step !== 'in' },
     get barred() { return M.step === 'in' || M.step === 'lager' },

@@ -100,7 +100,7 @@ function room34() {
 }
 
 // kept: the mission's saved part. hooks: line([who, text]), note({ title, text }), ask(question, answers, then, never), task(t or null),
-// overlay(colour, alpha), goal(), changed() (to be saved), clear(game, n)
+// overlay(colour, alpha), changed() (to be saved), clear(game, n)
 export function createSwimWorld(kept, hooks) {
   let ctx = null, tod = null, day = null, moved = null, ride = null, inVoid = null, lift = 0, told = 0, shown = '', raised = 0, t = 0, shade = '', roll = 0, eye = 1
   const p = {}, list = [], meshes = {}, own = [], group = new THREE.Group(), out = {}
@@ -110,7 +110,7 @@ export function createSwimWorld(kept, hooks) {
     warp(at) { moved = at }, lift(dy) { lift += dy },
     ride(points, then) { const at = [0]; for (let i = 1; i < points.length; i++) at.push(at[i - 1] + hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1], points[i][2] - points[i - 1][2])); ride = { points, at, s: 0, v: 3, i: 0, over: then, long: at.at(-1) > 90 } },
     void() { inVoid = { x: 0, z: 1.6 }; ctx.me.yaw = 0; ctx.me.pitch = 0 },
-    onStep() { hooks.goal(); hooks.changed() },
+    onStep() { hooks.changed() },
     onClear(g, n) { hooks.clear(g, n); hooks.changed() },
   })
   const amb = uniform(.7), one = attribute('shine', 'float'), lit = normalWorld.y.mul(.22).add(normalWorld.x.abs().mul(.07)).add(.72)
@@ -156,7 +156,7 @@ export function createSwimWorld(kept, hooks) {
   const back = { id: 'ut34', label: 'Gå tillbaka', use() { inVoid = null; hooks.sound('doorShut') } }
   return {
     swim, player: p,
-    get goal() { return swim.goal }, get alone() { return !!inVoid }, get driving() { return !!(ride || inVoid || swim.flying) },
+    get alone() { return !!inVoid }, get driving() { return !!(ride || inVoid || swim.flying) },
     // c: { scene, me, env, drop(x, z, size, deep): a ring on the water }
     start(c) {
       ctx = c
@@ -184,7 +184,6 @@ export function createSwimWorld(kept, hooks) {
       group.add(dial, rim, gates, lost); group.lost = lost
       const e = new THREE.Vector3(c.me.x, c.me.y + BATHER.eye, c.me.z)
       playerOf(p, c.me, {}, e, 'aula', null, 0)
-      hooks.goal()
     },
     spot() { return inVoid ? inVoid.z > VOID.r - 1.5 ? back : null : ride ? null : swim.spot(p) },
     // in the room on no map

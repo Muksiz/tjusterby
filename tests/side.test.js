@@ -5,7 +5,7 @@ import { describe, expect, test } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { uniform } from 'three/tsl'
 import { BIRDS, BUMPS, DOCS_AT, DRUMS_AT, FAULTS, GORAN, LANE, LIFT, RACE, SAUNA, SAUNA_THINGS, VALVES, slideCurve } from '../src/world/oil/oilside.js'
-import { ARCHIVE_DONE, BIRD_SAYS, BOWLERS, DOCS, ENOUGH, FAULT_SAYS, NOTES, RIDERS, ROUNDS, TUNE, bookOf, bowlTable, clock, createBowling, createCup, createDrums, createRace, createSlide, freshSide, paceAt, raceTable, restoreSide, shows, turnValve } from '../src/story/side.js'
+import { ARCHIVE_DONE, BIRD_SAYS, BOWLERS, DOCS, ENOUGH, FAULT_SAYS, NOTES, RIDERS, ROUNDS, TUNE, bowlTable, clock, createBowling, createCup, createDrums, createRace, createSlide, freshSide, paceAt, raceTable, restoreSide, shows, sideOf, turnValve } from '../src/story/side.js'
 import { createSideWorld } from '../src/story/sideworld.js'
 import { freshStory, restoreStory, tickStory } from '../src/story/state.js'
 import { BRIDGE, STORE, STORY_RACK } from '../src/world/oil/oilstory.js'
@@ -23,7 +23,7 @@ const IDS = ['dok', 'hiss', 'goran', 'lapp', 'ventil', 'rutsch', 'bowla', 'ciste
 
 describe('what is kept', () => {
   test('a new one holds nothing, and what is stored comes back', () => {
-    expect(bookOf(freshSide())).toEqual([])
+    expect(sideOf(freshSide()).filter(b => b.met)).toEqual([])
     const K = { ...freshSide(), docs: ['kyl', 'vagn'], coffee: 'klar', card: true, race: 91.4, cat: 'famnen', sauna: ['skopa'], birds: ['berguv'] }
     const R = restoreSide(JSON.parse(JSON.stringify(K))); expect(R.docs.sort()).toEqual(['kyl', 'vagn']); expect({ ...R, docs: 0 }).toEqual({ ...K, docs: 0 })
   })
@@ -32,10 +32,10 @@ describe('what is kept', () => {
     const R = restoreSide({ docs: ['kyl', 'kyl', 'hopp'], race: -4, slide: 'NaN', cat: 'hund', coffee: 7, turned: 2, birds: 'berguv' })
     expect(R).toEqual({ ...freshSide(), docs: ['kyl'] })
   })
-  test('the notebook lists only what one has come across, and ticks it off', () => {
-    const K = freshSide(); K.vest = true; expect(bookOf(K).map(b => b.done)).toEqual([false])
+  test('what is met is only what one has come across, and ticks it off', () => {
+    const K = freshSide(); K.vest = true; expect(sideOf(K).filter(b => b.met).map(b => b.done)).toEqual([false])
     Object.assign(K, { docs: DOCS_AT.map(d => d.id), coffee: 'klar', note: true, dark: true, race: 80, slide: 30, clean: true, bowl: 90, tune: true, cat: 'hemma', sauna: SAUNA_THINGS.map(t => t.id), bathed: 3, faults: FAULTS.map(f => f.id), diploma: true, birds: BIRDS.map(b => b.id) })
-    const all = bookOf(K); expect(all.length).toBe(11); expect(all.every(b => b.done && b.text)).toBe(true)
+    const all = sideOf(K).filter(b => b.met); expect(all.length).toBe(11); expect(all.every(b => b.done && b.text)).toBe(true)
   })
   test('all the birds photographed bring a mail from the editor, once', () => {
     const S = freshStory(); tickStory(S, 1e4); const n = S.missions.naste.side; expect(tickStory(S, 1)).toEqual([])
@@ -116,7 +116,7 @@ describe('played', () => {
   const ride = { kind: 'bike', v: 0, x: 0, y: 0, z: 0, h: 0, brake: 0 }, cam = new THREE.PerspectiveCamera(68, 1.6, .05, 900), eyes = new THREE.Vector3(), view = { pitch: 0, yaw: 0, roll: 0 }
   function begin(kept = freshSide()) {
     K = kept; me = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, legs: {}, on: null, stride: 0 }; const mat = new THREE.MeshBasicMaterial()
-    w = createSideWorld(K, { line: l => said.push(l.join(': ')), paper: p => papers.push(p), meter() {}, save() {}, goal() {}, dust() {}, after: f => f(), topped: () => topped })
+    w = createSideWorld(K, { line: l => said.push(l.join(': ')), paper: p => papers.push(p), meter() {}, save() {}, dust() {}, after: f => f(), topped: () => topped })
     w.start({ scene: new THREE.Scene(), air: { u: { px: uniform(.001) }, solid: mat, glow: mat, material: () => new THREE.MeshBasicNodeMaterial() }, site, reduce: false, sound: (...a) => heard.push(a[0]) })
   }
   const spot = (id, n) => site.spots.find(s => s.id === id && (n === undefined || s.n === n)), stand = s => { me.x = s.x; me.z = s.z; me.y = s.y; eyes.set(me.x, me.y + 1.7, me.z) }

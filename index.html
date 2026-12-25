@@ -15,10 +15,8 @@
 <main id="view"></main>
 
 <div class="hud">
-  <div id="goal" class="goal" hidden><b id="goalt"></b><em id="way" hidden><svg id="wayi" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2l6 15-6-3.4L4 17z" fill="currentColor"/></svg><i id="wayt"></i></em></div>
   <button id="away" class="away" type="button" hidden>Åk hem</button>
-  <button id="shoot" class="away shoot" type="button" hidden><kbd>P</kbd>Ta en bild</button>
-  <button id="bookb" class="away shoot bookb" type="button" hidden><kbd>N</kbd>Anteckningar</button>
+  <p id="shoot" class="shoot" hidden><kbd>P</kbd>Ta en bild</p>
   <div id="meter" class="meter" hidden><b id="metert"></b><i><u id="meterk"></u></i></div>
   <button id="prompt" class="prompt" type="button" hidden><kbd>E</kbd><span id="promptt"></span></button>
   <div id="line" class="line" role="status" hidden><b id="who"></b><span id="said"></span></div>
@@ -31,7 +29,6 @@
   <div id="ask" class="ask" role="dialog" aria-labelledby="askt" hidden><h2 id="askt"></h2><div id="asks"></div></div>
   <div id="card" class="card" hidden><h2>Badkort</h2><p>Borgå simhall · Årskort · <span id="cardn"></span></p><ul id="cards"></ul></div>
 </section>
-<aside id="book" class="book" aria-label="Anteckningar" hidden><h2>Anteckningar</h2><ul id="bookl"></ul></aside>
 <div id="paper" class="paper" hidden><canvas id="paperc" width="720" height="760" role="img"></canvas><span><kbd>E</kbd> Vidare</span></div>
 <div id="fps" class="fps" aria-hidden="true" hidden></div>
 <div id="black" class="black"></div>

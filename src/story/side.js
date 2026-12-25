@@ -1,5 +1,5 @@
 // What there is to do in the refinery besides the first mission (docs/story-mode.md, Side missions): the rules of all
-// eleven, and the player's notebook of them. What is kept lies in the mission's own state (naste.js, kept.side). Where
+// eleven, and the list of them. What is kept lies in the mission's own state (naste.js, kept.side). Where
 // things stand is world/oil/oilside.js; sideworld.js draws and plays them. No DOM, no three.js (tests/side.test.js).
 import { BIRDS, BUMPS, DOCS_AT, FAULTS, LANE, PIPE_R, RACE, SAUNA_THINGS, VALVES, slideCurve } from '../world/oil/oilside.js'
 
@@ -203,7 +203,7 @@ export const BIRD_SAYS = {
   hornuggla: ['Hornuggla', 'Asio otus. Hornen är inte öron. Ingen vet vad de är till för.'], parluggla: ['Pärluggla', 'Aegolius funereus. Bor i en holk märkt ”El”.'], havsorn: ['Havsörn', 'Haliaeetus albicilla. Två ägg, ett bo och utsikt över hela industrin.'],
 }
 
-// ---------- the notebook ----------
+// ---------- the list of them ----------
 // all eleven, each { id, met: whether the player has come across it, title, text: where to go next, done }
 export function sideOf(K) {
   const o = [], add = (id, met, title, text, done) => o.push({ id, met: !!met, title, text, done: !!done })
@@ -220,5 +220,3 @@ export function sideOf(K) {
   add('faglar', K.birds.length, 'Naturspalten', `${K.birds.length} av ${BIRDS.length} fåglar. Zooma, och smyg`, K.birds.length === BIRDS.length)
   return o
 }
-// what of it the player has come across
-export const bookOf = K => sideOf(K).filter(q => q.met).map(({ title, text, done }) => ({ title, text, done }))

@@ -260,7 +260,6 @@ function hole(s) {
     for (let k = 0; k < 9; k++) { const u = k / 8, h = y + .1 + u * 2.3, out = .75 * sin(u * PI * .8 + .4); wire([px, h, z], [px - e * .1 - e * .28 * (1 - u), h + .12, z - out]); if (k) { const v = (k - 1) / 8, o2 = .75 * sin(v * PI * .8 + .4); for (const m of [.33, .66, 1]) wire([px - e * (.1 + .28 * (1 - v)) * m, y + .1 + v * 2.3 + .12 * m, z - o2 * m], [px - e * (.1 + .28 * (1 - u)) * m, h + .12 * m, z - out * m], .012) } }
   }
   for (let k = 0; k < 10; k++) { const a = k / 10, b = (k + 1) / 10, f = t => [x - w / 2 + w * t, hill(x, z) + 2.75 - sin(t * PI) * .45, z]; wire(f(a), f(b), .02) }
-  s.spot('hal', x, 0, z - .5, 'Kryp ut', 1.7, { clue: true })
 }
 
 export function storySite(s) { hole(s); hide(s); store(s); bridge(s); towerway(s) }
