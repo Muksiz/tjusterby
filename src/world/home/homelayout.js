@@ -52,6 +52,8 @@ export const HOME_LAYOUT = {
   // The loft over the lounge, and the steep stair up to its edge (z0 its foot, z1 its top): its sides are walls
   loft: { y: 3.16, x: 1.8, z0: 3.55, z1: 5.56 },
   stair: { x0: 0, x1: .78, z0: 1.93, z1: 3.55 },
+  // (the lounge's rug, clear of the stair with its fringe, which is out to `fringe` past each end)
+  rug: { x: 2.5, z: 3.25, w: 3.15, d: 2.75, fringe: .08 },
   beanbags: [{ x: -1.4, z: 4.5, face: .35 }, { x: -.45, z: 5.05, face: .05 }, { x: 1.45, z: 4.8, face: -.3 }],
   // The sauna's two benches, to jump up on: { z0, z1, top }
   benches: [{ z0: -4.81, z1: -4.34, top: .71 }, { z0: -5.56, z1: -4.81, top: 1.17 }],
