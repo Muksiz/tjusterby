@@ -16,11 +16,11 @@ const icon = (kind, done) => `<svg class="sign ${kind}${done ? ' done' : ''}" vi
 const rgb = h => { const s = h.trim().replace('#', ''), f = s.length < 6 ? s.slice(0, 3).split('').map(c => c + c).join('') : s; return [0, 2, 4].map(i => parseInt(f.slice(i, i + 2), 16)) }
 const mix = (a, b, k) => `rgb(${rgb(a).map((v, i) => Math.round(v * k + rgb(b)[i] * (1 - k))).join(' ')})`
 
-// onYou(): the marker was pressed
+// onYou(): the player's dot was pressed. Pointed at, it says "Du" (story.css)
 export function createLevelMap({ onYou, reduce = false }) {
   const root = document.createElement('div'), cv = document.createElement('canvas'), ctx = cv.getContext('2d', { alpha: false }), say = document.createElement('h2'), you = document.createElement('button'), pick = document.createElement('div'), marks = document.createElement('div'), about = document.createElement('div')
   root.className = 'levelmap'; cv.tabIndex = 0; cv.setAttribute('role', 'application'); say.setAttribute('role', 'status')
-  you.type = 'button'; you.className = 'you'; you.innerHTML = '<i></i>'; you.setAttribute('aria-label', 'Du är här. Tillbaka till första person'); you.onclick = () => onYou()
+  you.type = 'button'; you.className = 'you'; you.innerHTML = '<i></i><b>Du</b>'; you.setAttribute('aria-label', 'Du. Tillbaka till första person'); you.onclick = () => onYou()
   pick.className = 'floors'; pick.setAttribute('role', 'group'); pick.setAttribute('aria-label', 'Våning')
   marks.className = 'todo'; about.className = 'about'; about.setAttribute('role', 'status')
   root.append(cv, say, marks, you, pick, about)

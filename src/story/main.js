@@ -16,7 +16,7 @@ import { RES_STEPS, createBudget, stepsFor } from '../world/budget.js'
 import { PREFS, prefsOf } from '../prefs.js'
 import { createPlaceSwitch } from '../world/fpplaces.js'
 import { PAINTINGS, PRINTS, homeArt, togglePrint } from '../world/home/homeart.js'
-import { createKeys, keyTyping } from '../world/keys.js'
+import { createKeys, keyTyping, menuKey } from '../world/keys.js'
 import { createWorldRenderer, forgetDrawn } from '../world/material.js'
 import { createMouseLock } from '../world/mouselock.js'
 import { createZoom } from '../world/zoom.js'
@@ -166,15 +166,9 @@ function skyMaps() {
 }
 
 // ---------- going places ----------
-// where the player is on the map (places.js; out there, what the frame said last), and back into first person from its marker
+// where the player is on the map (places.js; out there, what the frame said last)
 let outYou = null
 const youAt = () => switcher.id === 'ute' ? outYou?.board === 'main' ? [outYou.x, outYou.z] : null : PLACES[switcher.id]?.at ?? null
-function backDown() {
-  if (pc.open) return standUp()
-  if (!pause.open) return
-  resume()
-  if (switcher.id === 'ute' && !walking) switcher.place.back()
-}
 // into the car at home, and off (wherever it was left: whoever sets out from home has it)
 function driveOff(kind = CAR) {
   recall(S, kind)
@@ -244,7 +238,7 @@ function heardOutside(m) {
   // The initial walk state can arrive while the frame is still loading.
   if (m.walking !== undefined) { walking = m.walking; atWheel = m.car }
   if (switcher.id !== 'ute') return
-  if (m.pause) { outYou = m.you ?? null; return m.freed ? mouseFreed(openPause) : openPause(m.journal) }
+  if (m.pause) { outYou = m.you ?? null; return m.freed ? mouseFreed(openPause) : openPause(m.tab) }
   if (m.fps !== undefined) return text(fpsBox, `${m.fps} fps`)
   // (kept at once: it never plays again, however this ends)
   if (m.film === 'fade') { film = S.missions.naste.nightfall = true; save(); nightfall.fade() }
@@ -355,7 +349,7 @@ document.addEventListener('visibilitychange', () => { tick = last = performance.
 // ---------- the levels' own maps ----------
 // (atlas: the map of the level one is in: places.js map; what has been visited of it is on it, and kept in the save)
 let atlas = null
-const levelMap = createLevelMap({ onYou: () => backDown(), reduce })
+const levelMap = createLevelMap({ onYou: () => resume(), reduce })
 function lookRound() { const at = atlas?.where(switcher.place.state()); if (at && visit(S.maps, switcher.id, at.id)) save() }
 // at: the id of an activity to open it at
 function showMap(box, at) {
@@ -378,14 +372,14 @@ let frozenEffects = [], resizePending = false, pausedAt = -1e9
 let escAt = 0
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.repeat) escAt = Date.now() }, true)
 document.addEventListener('keyup', e => { if (e.key === 'Escape') { escAt = 0; switcher.place?.escUp?.() } }, true)
-// journal: open at the journal (J), not the map
-function openPause(journal = false) {
+// tab: what it opens at, 'map' or 'journal'
+function openPause(tab = 'map') {
   const { place } = switcher
   if (!place || busy || still() || filming() || pc.open || $('#artdlg').open || veil.classList.contains('on')) return
   if (!place.frame) lock.want(false)
   hold()
   pausedAt = performance.now()
-  menu.show(switcher.id, switcher.id === 'ute' && walking, journal)
+  menu.show(switcher.id, switcher.id === 'ute' ? walking ? 'above' : 'below' : null, tab)
 }
 // the scene, its sounds and its effects stop (the frame loop and the timers look at still()), and go on
 function hold() {
@@ -469,7 +463,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyE' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat && !closeNote() && !swimHud.asking) p.interact(); return }
   if (e.code === 'KeyZ' && switcher.id === 'raffinaderi' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { zoom.hold(true); return }
   if (e.key === 'Escape') { e.preventDefault(); if (!e.repeat && !lock.escaping) escapeStory(); return }
-  if (e.code === 'KeyJ' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) openPause(true); return }
+  if (menuKey(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) openPause(menuKey(e)); return }
   if (keys.legs(e, typing(e)) || keys.down(e, typing(e))) e.preventDefault()
 })
 addEventListener('keyup', e => { if (e.code === 'KeyZ') zoom.hold(false); keys.up(e) })
@@ -485,7 +479,7 @@ for (const type of ['mousemove', 'pointermove']) addEventListener(type, e => { i
 addEventListener('contextmenu', e => { if (e.target === el) e.preventDefault() })
 
 // ---------- the start ----------
-const pc = createComputer($('#pc'), { story: () => S, open: () => DEV ? REGIONS.map(r => r.id) : openOf(S), issues: () => editions(read(TYCOON_SAVE + (DEV ? '-dev' : ''))), leave: standUp, you: youAt, onYou: backDown, changed: save, sfx, reduce })
+const pc = createComputer($('#pc'), { story: () => S, open: () => DEV ? REGIONS.map(r => r.id) : openOf(S), issues: () => editions(read(TYCOON_SAVE + (DEV ? '-dev' : ''))), leave: standUp, you: youAt, changed: save, sfx, reduce })
 const menu = createPause(pause, {
   showMap, journal: () => journalOf(S, atlas ? switcher.id : null, atlas?.where(switcher.place.state())?.id), resume, // (the frame's Esc handed on to this page: not a second one)
   escaping: () => lock.escaping || switcher.place?.frame && performance.now() - pausedAt < 300,
@@ -511,6 +505,7 @@ const menu = createPause(pause, {
     try { localStorage.setItem(PREFS, JSON.stringify(next)); return true } catch { return false }
   },
   above: () => switcher.place?.above?.(),
+  below: () => switcher.place?.back?.(),
   dev: DEV && {
     teleports: TELEPORTS, tools: TOOLS, mapTools: MAP_TOOLS, trafficTools: TRAFFIC_TOOLS,
     go: id => id === 'ute' ? outTheDoor() : go(id),

@@ -1,6 +1,6 @@
 // Headless tests for moving the camera from the keyboard (src/world/keys.js, issue #159).
 import { describe, expect, test } from 'bun:test'
-import { createKeys, keyMove, keyStep, forCamera, keyTyping, SPEED, FAST, TURN, CLIMB } from '../src/world/keys.js'
+import { createKeys, keyMove, keyStep, forCamera, keyTyping, menuKey, SPEED, FAST, TURN, CLIMB } from '../src/world/keys.js'
 
 // a key event as the browser gives it: code is the key's place, key the character the layout types there
 const ev = (code, key = code, mods = {}) => ({ code, key, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, ...mods })
@@ -43,6 +43,10 @@ describe('the keys', () => {
     expect(keyTyping(ev('KeyW'), el('BUTTON'), true)).toBe(false)
     expect(keyTyping(ev('Space'), null)).toBe(false)
     expect(keyTyping(ev('Space'), el('CANVAS'), true)).toBe(false)
+  })
+  test('M and J are the pause menu\'s map and journal, but not with the browser\'s shortcuts', () => {
+    expect([menuKey(ev('KeyM')), menuKey(ev('KeyJ')), menuKey(ev('KeyK'))]).toEqual(['map', 'journal', null])
+    for (const held of ['ctrlKey', 'metaKey', 'altKey']) expect(menuKey(ev('KeyM', 'm', { [held]: true })), held).toBe(null)
   })
   test('either Shift speeds up flight without moving the camera on its own', () => {
     for (const code of ['ShiftLeft', 'ShiftRight']) {
