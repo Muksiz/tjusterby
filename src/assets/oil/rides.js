@@ -11,7 +11,7 @@ import { rideMaterials } from './ridemats.js'
 import { VAN, buildSteering, buildVan, buildWheel, vanFlank } from './van.js'
 import { BIKE, buildBikeWheel, buildCrank, buildFarBike, buildFork, buildFrame } from './bike.js'
 import { canvas, picture } from './panels.js'
-import { dieselRevs } from '../../world/oil/oildrive.js'
+import { dieselRevs, gearOf } from '../../world/oil/oildrive.js'
 
 const join = bufs => { const L = bufs.filter(b => b.m).map(bufGeometry); if (L.length === 1) return L[0]; const g = mergeGeometries(L); for (const o of L) o.dispose(); g.computeBoundingSphere(); return g }
 const FONT = 'Rubik, "Arial Narrow", sans-serif'
@@ -85,7 +85,7 @@ function dashboard(M) {
   return {
     group,
     update(q) {
-      const kmh = Math.abs(q.v) * 3.6, n = Math.round(kmh), gear = q.v < -.2 ? 'R' : n < 1 ? 'N' : String(q.gear), now = `${n}|${gear}|${+q.lights}|${+q.brake}`
+      const kmh = Math.abs(q.v) * 3.6, n = Math.round(kmh), gear = gearOf(q), now = `${n}|${gear}|${+q.lights}|${+q.brake}`
       turn(revs, dieselRevs(q.rpm) / 5000); turn(speed, kmh / 120)
       if (now === said) return
       said = now

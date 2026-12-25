@@ -26,7 +26,7 @@ import { brakeReflection, headlights } from '../assets/vehicles/lights.js'
 import { CAR_SIZE } from './vehicles.js'
 import {
   WALKER, CRASH, solidGrid, carSpec, createSurface, createWalker, walkStep, freeSpot, createCar, standCar, driveStep, walkerYaw,
-  exitSpot, createChase, chaseStep, createCrashCam, crashCamStep, mapViewFrom, KMH,
+  exitSpot, CHASE, createChase, chaseStep, createCrashCam, crashCamStep, mapViewFrom, KMH,
 } from './walk.js'
 import { withTrunks } from './trunks.js'
 import { islandSolids, offIsland } from './roundabouts.js'
@@ -34,8 +34,8 @@ import { easeInOut } from './geo.js'
 import { NO_ZOOM } from './zoom.js'
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
-// the mouse: radians a pixel; how far up and down the walker looks; the follow camera's tilt
-const LOOK = .0024, PITCH = 1.45, TILT = [-.15, .9]
+// the mouse: radians a pixel; how far up and down the walker looks
+const LOOK = .0024, PITCH = 1.45
 // the camera's moves: from the map down to the eyes, between walking and driving, and back up to the map (s)
 const DIVE = 1.4, SWAP = .7, RISE = 1.2
 // how far ahead of the camera controls.target is put (for what the frame does round it)
@@ -489,7 +489,7 @@ export function createFirstPerson(o) {
     } else {
       chase.orbit -= dx
       if (inside) chase.orbit = clamp(chase.orbit, -1.32, 1.32)
-      chase.tilt = clamp(chase.tilt + dy, TILT[0], TILT[1])
+      chase.tilt = clamp(chase.tilt + dy, CHASE.tilt[0], CHASE.tilt[1])
       mouseAt = performance.now()
     }
   }

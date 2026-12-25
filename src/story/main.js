@@ -88,6 +88,8 @@ function hud(st) {
   const by = st.keys ?? 'E'
   text($('#promptt'), st.prompt); $('#prompte').hidden = !by.includes('E'); $('#promptf').hidden = !by.includes('F'); $('#prompt').classList.toggle('ride', !!st.out)
 }
+// the speed and the gear of a van seen from outside, as out on the map
+function showSpeed(say) { $('#speed').hidden = !say; if (say) { text($('#speedv'), say.speed); text($('#speedg'), say.gear) } }
 const timers = storyTimers()
 let lineFor = 0, noteFor = 0, asides = false
 function line([who, said], secs = 7) { asides = false; text($('#who'), who); text($('#said'), said); $('#line').hidden = false; timers.cancel(lineFor); lineFor = timers.after(() => { $('#line').hidden = true }, secs * 1000) }
@@ -345,6 +347,7 @@ let tick = performance.now()
 setInterval(() => {
   const now = performance.now(), dt = Math.min(1, (now - tick) / 1000); tick = now
   const p = switcher.place
+  showSpeed(p?.speedo ?? null)
   if (focus.away) freeze()
   else if (atWheel && !S.carTold) tellCar()
   if (!p || still() || filming()) return
@@ -478,6 +481,8 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyE' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat && !closeNote() && !swimHud.asking) p.interact(); return }
   // (into a car, van or bicycle, as E; out of it only F)
   if (e.code === 'KeyF' && p.getInOut && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) p.getInOut(); return }
+  // (in a van: seen from inside or outside, as the player's own car)
+  if (e.code === 'KeyC' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey && p.motor) { e.preventDefault(); if (!e.repeat) p.toggleView(); return }
   if (e.code === 'KeyZ' && switcher.id === 'raffinaderi' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { zoom.hold(true); return }
   if (e.key === 'Escape') { e.preventDefault(); if (!e.repeat && !lock.escaping) escapeStory(); return }
   if (menuKey(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) openPause(menuKey(e)); return }

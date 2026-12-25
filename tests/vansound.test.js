@@ -11,8 +11,8 @@ import { createRides, dieselRevs } from '../src/world/oil/oildrive.js'
 const settled = () => new Promise(done => setTimeout(done))
 const layers = [layout.idle, ...layout.power, ...layout.coast]
 
-test('the van\'s bank holds every loop, loud, unclipped and without a seam', () => {
-  const wav = readFileSync(new URL('../public/audio/van-cabin.wav', import.meta.url)), rate = wav.readUInt32LE(24)
+test.each(['cabin', 'exterior'])('the van\'s %s bank holds every loop, loud, unclipped and without a seam', name => {
+  const wav = readFileSync(new URL(`../public/audio/van-${name}.wav`, import.meta.url)), rate = wav.readUInt32LE(24)
   const pcm = new Int16Array(wav.buffer, wav.byteOffset + 44, (wav.length - 44) / 2)
   expect(pcm.length).toBe(layers.reduce((n, l) => n + l[1], 0) * rate)
   let start = 0
@@ -38,8 +38,8 @@ function fixture(load = async () => 'van') {
   })
   const ctx = { currentTime: 1, createGain: node, createBiquadFilter: node, createBufferSource: node }
   let on = true, loads = 0
-  const sound = createVanSound(() => on ? { ctx, out: {}, noise: 'noise' } : null, c => { loads++; return load(c) })
-  return { ctx, sound, sources, loops: () => sources.filter(s => s.buffer === 'van' && !s.end), mute() { on = false }, get loads() { return loads } }
+  const sound = createVanSound(() => on ? { ctx, out: {}, noise: 'noise' } : null, (c, outside) => { loads++; return load(c, outside) })
+  return { ctx, sound, sources, loops: (buffer = 'van') => sources.filter(s => s.buffer === buffer && !s.end), mute() { on = false }, get loads() { return loads } }
 }
 const IDLING = { rpm: 830, load: 0, speed: 0, slack: 0 }
 
@@ -57,6 +57,20 @@ test('the recording is fetched only once a van is driven, and all of it stops wh
   f.sound.update(IDLING); f.mute(); f.sound.update(IDLING)
   expect(f.sources.every(s => s.end)).toBe(true)
   expect(f.loads).toBe(1)
+})
+
+test('seen from outside it has a recording of its own, and the one before goes on until that is there', async () => {
+  let there
+  const f = fixture((_, outside) => outside ? new Promise(done => { there = done }) : Promise.resolve('van')), out = { ...IDLING, outside: true }
+  f.sound.update(IDLING); await settled(); f.sound.update(IDLING)
+  const n = f.loops().length
+  f.sound.update(out); f.sound.update(out)
+  expect([n > 0, f.loads, f.loops().length]).toEqual([true, 2, n])
+  there('open'); await settled(); f.sound.update(out)
+  expect([f.loops().length, f.loops('open').length]).toEqual([0, n])
+  // (and back in without fetching anything again)
+  f.sound.update(IDLING)
+  expect([f.loops().length, f.loops('open').length, f.loads]).toEqual([n, 0, 2])
 })
 
 test('a recording that can\'t be fetched is tried again, not every frame', async () => {
