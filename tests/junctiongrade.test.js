@@ -137,7 +137,8 @@ describe('the main map\'s junctions', () => {
           if (near.d > 6) break
           if (pointAt(seg.pts, near.s)[2] - p[2] > .6) { bad.push([nd.id, ramp.street]); break }
         }
-        if (steepest(P) > .33) bad.push([nd.id, ramp.street, steepest(P)])
+        // (v116 has another road to cross on its way)
+        if (steepest(P) > (ramp.street === 'v116' ? .27 : .2)) bad.push([nd.id, ramp.street, steepest(P)])
       }
     }
     expect(bad).toEqual([])
