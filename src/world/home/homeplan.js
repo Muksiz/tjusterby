@@ -3,7 +3,7 @@
 // (multi-person backyard porch swing, sunlit indoor hammock, sauna stove löyly, doors, blinds, art catalogue, the
 // jacuzzi, what one sits and lies on), and the dog’s yard and indoor routines.
 // No DOM, no three.js — directly unit-testable.
-import { LEGS, createLegs, legsStep, legsFloor, legsPace } from '../legs.js'
+import { HIGH_LEGS, createLegs, legsStep, legsFloor, legsPace } from '../legs.js'
 import { DAY_T, EVENING_T, MORNING_T, NIGHT_T } from '../daytime.js'
 import { solidGrid } from '../walk.js'
 import { CARS, HOME_LAYOUT } from './homelayout.js'
@@ -26,7 +26,7 @@ export const HOME_SPAWN = { x: -1.5, z: 4.35, y: 0.22, yaw: -0.18, pitch: -0.05 
 export const HOME_WALKER = { eye: 1.62, r: 0.26, speed: 3.4, run: 5.8 }
 // The jump at home: up on a table, a sofa or the car's bonnet, while the worktop and the greenhouse's boxes take a
 // crouch in the air as well
-const HOME_LEGS = { ...LEGS, jump: 3.8 }
+const HOME_LEGS = HIGH_LEGS
 
 // Interactive hotspots inside the house & backyard. aim: only when looked at (doors, blinds and the like, which stand
 // close to other things); loft: up there; x0, x1, z0, z1: it is as long as that; in: the room one has to be in, or it is
@@ -107,6 +107,26 @@ export function homeCeilingAt(x, z, feet = 0) {
   if (lamp < .7) return Math.min(roof, house.floorY + 1.95 + Math.max(0, lamp - .36) * 1.5)
   if (z > loft.z0 && feet < UPSTAIRS && Math.abs(x) < 3) return Math.min(roof, loft.y - .28)
   return roof
+}
+
+// What is over the doorways: the wall from its underside (under) and up. One walks in under it, but nobody whose head is
+// higher gets in, jumping or up on something
+export const LINTELS = (() => {
+  const { house, bathroom, sauna, doors, backDoor } = HOME_LAYOUT, F = house.floorY
+  return [
+    { x0: bathroom.x1 - .14, x1: bathroom.x1, z0: -2.75, z1: -1.75, under: F + 2.1 },
+    { x0: doors.sauna.x0, x1: sauna.x1 - .14, z0: sauna.z1 - .12, z1: sauna.z1, under: F + 2.15 },
+    { x0: doors.front.x0, x1: doors.front.x1, z0: house.z1 - .16, z1: house.z1 + .16, under: 2.35 },
+    { x0: backDoor.x0, x1: backDoor.x1, z0: house.z0 - .15, z1: house.z0 + .24, under: 2.55 },
+  ]
+})()
+// (the eyes stay this far under what is over them)
+const BROW = .12
+// How high the eyes can be under the doorways' lintels within the walker's reach at (x, z). feet: over them (on the loft) none counts
+export function homeLintelAt(x, z, feet = 0) {
+  let y = Infinity
+  for (const l of LINTELS) if (feet < l.under && Math.hypot(x - clamp(x, l.x0, l.x1), z - clamp(z, l.z0, l.z1)) < HOME_WALKER.r - 1e-6) y = Math.min(y, l.under - BROW)
+  return y
 }
 
 // The rain barrel stands clear of the house's back corner, under the spout of its gutter (the eave is low: half a cask)
@@ -268,6 +288,7 @@ export function createHomeEnv({ cars = { supra: true }, land = null, wet = null 
   const env = {
     solids: solidGrid(buildHomeSolids(), 6),
     upstairs: solidGrid(buildLoftSolids(), 6),
+    lintels: LINTELS.map(l => ({ under: l.under, wall: one(l.x0, l.x1, l.z0, l.z1) })),
     doors: Object.fromEntries(Object.entries(doors).map(([k, d]) => [k, { open: k !== 'front', leaf: one(d.x0, d.x1, d.z - .04, d.z + .04) }])),
     cars: Object.fromEntries(CARS.map(k => [k, { home: !!cars[k], body: solidGrid(carSolids(k), 6) }])),
     bounds: HOME_BOUNDS,
@@ -283,14 +304,15 @@ export function createHomeEnv({ cars = { supra: true }, land = null, wet = null 
   return env
 }
 
-// Move the walker (x, z, feet high) out of whatever stands in its way: into _push
-function clearOf(env, x, z, feet) {
+// Move the walker (x, z, feet and eyes high) out of whatever stands in its way: into _push
+function clearOf(env, x, z, feet, eyes) {
   const r = HOME_WALKER.r, high = feet + STEP_UP
   if (aloft(x, z, feet)) return env.upstairs.push(x, z, r, _push)
   env.solids.push(x, z, r, _push, high)
   let n = 0
   for (const k in env.doors) if (!env.doors[k].open) n += env.doors[k].leaf.push(_push.x, _push.z, r, _push)
   for (const k in env.cars) if (env.cars[k].home) n += env.cars[k].body.push(_push.x, _push.z, r, _push, high)
+  for (const l of env.lintels) if (eyes > l.under - BROW + 1e-6) n += l.wall.push(_push.x, _push.z, r, _push)
   if (n) env.solids.push(_push.x, _push.z, r, _push, high)
 }
 
@@ -338,7 +360,7 @@ export function stepHomeWalk(me, input, dt, env) {
     const vz = (-cos * nf - sin * ns) * spd
     const nx = clamp(me.x + vx * dt, env.bounds.x0 + HOME_WALKER.r, env.bounds.x1 - HOME_WALKER.r)
     const nz = clamp(me.z + vz * dt, env.bounds.z0 + HOME_WALKER.r, env.bounds.z1 - HOME_WALKER.r)
-    clearOf(env, nx, nz, feet)
+    clearOf(env, nx, nz, feet, me.y + HOME_WALKER.eye + (me.lift ?? 0))
     const x = clamp(_push.x, env.bounds.x0 + HOME_WALKER.r, env.bounds.x1 - HOME_WALKER.r)
     const z = clamp(_push.z, env.bounds.z0 + HOME_WALKER.r, env.bounds.z1 - HOME_WALKER.r)
     // (along the water's edge)
@@ -359,7 +381,10 @@ export function stepHomeWalk(me, input, dt, env) {
   // (no higher than the head goes, knees bent)
   const over = legs.h - Math.max(0, ceiling - me.y - HOME_WALKER.eye + HOME_LEGS.low)
   if (legs.up && over > 0) { legs.h -= over; legs.arc -= over; legs.v = Math.min(0, legs.v) }
-  me.lift = Math.min(lift, ceiling - me.y - HOME_WALKER.eye)
+  // (under a lintel the jump ends there, however the knees are bent: out on the other side the eyes don't leap up)
+  const room = homeLintelAt(me.x, me.z, me.y) - me.y - HOME_WALKER.eye, bump = legs.up ? lift - room : 0
+  if (bump > 0) { legs.h -= bump; legs.arc -= bump; legs.v = Math.min(0, legs.v) }
+  me.lift = Math.min(lift, ceiling - me.y - HOME_WALKER.eye, room)
   return outside(me.x, me.z) > HOME_LAYOUT.roam
 }
 

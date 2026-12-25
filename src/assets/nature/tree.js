@@ -4,6 +4,7 @@
 import * as THREE from 'three/webgpu'
 import { uniform, renderGroup, If, attribute, max, dot, mix, instanceIndex, positionLocal, positionGeometry } from 'three/tsl'
 import { standardMat } from '../../world/material.js'
+import { TRUNK_R } from '../../world/forest.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 // kinds by index: 0 spruce, 1 pine, 2 birch
@@ -86,7 +87,8 @@ export function trunkGeo() {
   const fork = (y, turn) => openCone(.55, 5.2, 3).rotateZ(-.72).rotateY(turn).translate(0, y, 0)
   return shade(mergeGeometries([stem, fork(10.3, .7), fork(11.9, 3.2)]).scale(1, 1 / 16, 1), .48, .52)
 }
-export const TRUNK_H = [1.6, 6.2, 3.8], TRUNK_R = [.36, .3, .24]
+export const TRUNK_H = [1.6, 6.2, 3.8]
+export { TRUNK_R }
 export const BARK = [0x5b4330, 0x8a5a3a, 0xe8e6de]
 
 // Grass keeps its own clock. Tree crowns blend two slow waves shared by both boards.

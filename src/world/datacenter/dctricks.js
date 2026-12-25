@@ -10,7 +10,7 @@ export const DOORS = 1.3 // seconds for the doors
 export function createLifts(plan, G) {
   const stops = []
   for (const l of plan.lifts) l.stops.forEach((s, n) => stops.push({ lift: l, n, s, open: 0 }))
-  const solid = ({ s }) => { const e = CAR.r + CAR.gap, c = Math.cos(s.ry), d = Math.sin(s.ry), p = [[-CAR.door / 2 - .05, CAR.r - .02], [CAR.door / 2 + .05, e]].map(([u, v]) => [s.x + u * c + v * d, s.z - u * d + v * c]); return { x0: Math.min(p[0][0], p[1][0]), x1: Math.max(p[0][0], p[1][0]), z0: Math.min(p[0][1], p[1][1]), z1: Math.max(p[0][1], p[1][1]), y0: s.y, y1: s.y + CAR.dh, shut: true } }
+  const solid = ({ s }) => { const e = CAR.r + CAR.gap, c = Math.cos(s.ry), d = Math.sin(s.ry), p = [[-CAR.door / 2 - .05, CAR.r - .02], [CAR.door / 2 + .05, e]].map(([u, v]) => [s.x + u * c + v * d, s.z - u * d + v * c]); return { x0: Math.min(p[0][0], p[1][0]), x1: Math.max(p[0][0], p[1][0]), z0: Math.min(p[0][1], p[1][1]), z1: Math.max(p[0][1], p[1][1]), y0: s.y, y1: s.y + CAR.dh, top: s.y + CAR.dh, slick: true, shut: true } }
   for (const p of stops) p.solid = solid(p)
   const at = (l, n) => stops.find(p => p.lift === l && p.n === n)
   const L = {
@@ -101,7 +101,7 @@ export function whiteStep(me) {
 // ---------- the racks that move ----------
 export function createMovers(plan, G) {
   const M = plan.rooms.hall.movers.map(m => ({ x: m.x, z: m.z, at: m.at, k: m.at, wait: 4 + (m.i * 7 + m.j * 3) % 9 }))
-  const solid = m => ({ x0: m.x + m.k * PITCH - 1.4, x1: m.x + m.k * PITCH + 1.4, z0: m.z - .55, z1: m.z + .55, y0: 0, y1: 2.2 })
+  const solid = m => ({ x0: m.x + m.k * PITCH - 1.4, x1: m.x + m.k * PITCH + 1.4, z0: m.z - .55, z1: m.z + .55, y0: 0, y1: 2.2, top: Infinity })
   const set = () => { G.live.hall = [...(G.live.hall ?? []).filter(s => s.shut), ...M.map(solid)] }
   set()
   return {

@@ -342,7 +342,13 @@ function buildSwing(S) {
   }
   for (let i = 0; i < 7; i++) hang(bevel(bw - .04, .025, .08), i % 2 ? WOOD_WARM : 0xb68555, { y: -L - .035, z: -.27 + i * .095 }, 'rough'); for (const x of [-.75, 0, .75]) hang(bevel(.06, .06, .64), WOOD_DARK, { x, y: -L - .09, z: .02 }, 'rough'); for (let i = 0; i < 5; i++) hang(bevel(bw - .12, .075, .022), WOOD_WARM, { y: -L + .1 + i * .1, z: -.32 - i * .024, rx: -.23 }, 'rough'); for (const x of [-.95, 0, .95]) hang(bevel(.045, .62, .03), WOOD_DARK, { x, y: -L, z: -.33, rx: -.23 }, 'rough')
   for (let i = -1; i <= 1; i++) { const w = (bw - .2) / 3; hang(soft(w - .01, .1, .58, .045, 4), TERRA, { x: i * w, y: -L - .01, z: .04 }, 'weave'); hang(soft(w - .01, .42, .1, .045, 4), TERRA, { x: i * w, y: -L + .09, z: -.24, rx: -.23 }, 'weave'); for (const [a, b] of [[-.12, .1], [.12, .1], [0, -.1]]) hang(orb(.013, 1), 0x9d4c30, { x: i * w + a, y: -L + .093, z: .04 + b, sy: .4 }) }
-  for (const [x, c, a] of [[-.82, CREAM, .3], [-.42, SAGE, -.15], [.8, CREAM, -.3]]) hang(pillow(.4, .4, .15, 12), c, { x, y: -L + .27, z: -.1, q: new THREE.Quaternion().setFromEuler(new THREE.Euler(HALF - .35, 0, a)) }, 'weave')
+  // (the pillows stand on the seat and lean on the back's cushions, a little more than those do; a: turned that much, lying on it)
+  for (const [x, c, a] of [[-.81, CREAM, .1], [-.35, SAGE, -.14], [.8, CREAM, -.12]]) {
+    const w = .4, h = .15, back = .23, tip = .4, up = w / 2 * (Math.cos(a) + Math.abs(Math.sin(a))) * Math.cos(tip) - .012, off = .05 + h / 2 - .012
+    // (its middle: `up` over the seat, `off` from the middle of the back's cushion; piece() places its under side)
+    const z = -.24 + (off - up * Math.sin(back)) / Math.cos(back)
+    hang(pillow(w, w, h, 12), c, { x, y: -L + .09 + up - Math.sin(tip) * h / 2, z: z - Math.cos(tip) * h / 2, q: new THREE.Quaternion().setFromEuler(new THREE.Euler(HALF - tip, 0, 0)).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), a)) }, 'weave')
+  }
   hang(cloth(12, 16, (u, v) => { const q = v * 1.05; return [.28 + (u - .5) * .42 + v * .04, q < .35 ? -L + .52 - q * 1.05 : q < .8 ? -L + .115 : -L + .115 - (q - .8), q < .35 ? -.24 + q * .25 : q < .8 ? -.15 + (q - .35) * 1.08 : .345] }, .01), 0xe3d5b4, {}, 'wool', { relief: 1.5 })
   const mat = S.both(true), pivot = new THREE.Group(), stand = new THREE.Mesh(join(still), mat), bench = new THREE.Mesh(join(hung), mat)
   for (const m of [stand, bench]) m.castShadow = m.receiveShadow = true

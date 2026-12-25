@@ -110,18 +110,21 @@ export function createTripDrive(d) {
       env.surface = {
         ground: (x, z) => onBoard(x, z) ? B.surface.ground(x, z) : T.plan.ground(x - ox, z - oz),
         at: (x, z, top, contact) => onBoard(x, z) ? B.surface.at(x, z, top, contact) : T.surface.at(x - ox, z - oz, top, contact),
+        wheel: (x, z, top, contact) => onBoard(x, z) ? B.surface.wheel(x, z, top, contact) : T.surface.wheel(x - ox, z - oz, top, contact),
         deck: (y, x, z) => onBoard(x, z) ? B.surface.deck(y, x, z) : T.surface.deck(y, x - ox, z - oz),
       }
-      env.solids = {
-        count: B.solids.count + T.solids.count,
+      const both = (b, t) => ({
+        count: b.count + t.count,
         push(x, z, r, o) {
-          if (onBoard(x, z)) return B.solids.push(x, z, r, o)
-          const n = T.solids.push(x - ox, z - oz, r, o)
+          if (onBoard(x, z)) return b.push(x, z, r, o)
+          const n = t.push(x - ox, z - oz, r, o)
           o.x += ox; o.z += oz
           return n
         },
-        hit: (x, z, r) => onBoard(x, z) ? B.solids.hit(x, z, r) : T.solids.hit(x - ox, z - oz, r),
-      }
+        hit: (x, z, r) => onBoard(x, z) ? b.hit(x, z, r) : t.hit(x - ox, z - oz, r),
+      })
+      env.solids = both(B.solids, T.solids)
+      env.walls = both(env.walls ?? B.solids, T.walls ?? T.solids)
       env.water = (x, z) => onBoard(x, z) ? !!B.water?.(x, z) : T.plan.land.isWater(x - ox, z - oz)
       env.level = (x, z) => onBoard(x, z) ? B.level?.(x, z) ?? -Infinity : T.plan.level(x - ox, z - oz)
       // (out of a board only by the road: its edge is shut elsewhere, as it always was)

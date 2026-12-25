@@ -231,3 +231,33 @@ export function* homeGrid(vista, low = false) {
   for (let j = 0; j < nz; j++) { for (let k = 0; k < nx; k++) ys[j * nx + k] = vista.y(xs[k], zs[j]); if (j % 8 === 7) yield }
   return { xs, zs, ys, nx, nz, vista }
 }
+// The height of the land as it is drawn (homeGrid's, its squares each two triangles) at (x, z)
+export function groundAt({ xs, zs, ys, nx }, x, z) {
+  const cell = (at, v) => { let a = 0, b = at.length - 1; while (b - a > 1) { const m = a + b >> 1; if (at[m] <= v) a = m; else b = m } return a }
+  const k = cell(xs, x), j = cell(zs, z), u = (x - xs[k]) / (xs[k + 1] - xs[k]), v = (z - zs[j]) / (zs[j + 1] - zs[j]), i = j * nx + k
+  const a = ys[i], b = ys[i + nx], c = ys[i + nx + 1], d = ys[i + 1]
+  return v > u ? a + v * (b - a) + u * (c - b) : a + u * (d - a) + v * (c - d)
+}
+// A car parked at (x, z), bearing a, with all four wheels on the ground: [x, y, z, a, sx, sz], as buildTraffic takes them. Where
+// the ground is not flat under them, the wheels that would hang in the air touch it and the others sink in a little
+const AXLE = 1.76, TRACK = 1.02
+export function parkOn(land, x, z, a) {
+  const c = Math.cos(a), s = Math.sin(a), at = (l, w) => groundAt(land, x + c * l * AXLE + s * w * TRACK, z - s * l * AXLE + c * w * TRACK)
+  const fr = at(1, 1), fl = at(1, -1), br = at(-1, 1), bl = at(-1, -1), along = (fr + fl - br - bl) / 4 / AXLE, across = (fr + br - fl - bl) / 4 / TRACK
+  return [x, (fr + fl + br + bl) / 4 - Math.abs(fr + bl - fl - br) / 4, z, a, along * c + across * s, across * c - along * s]
+}
+// Where a car stands by house h of `houses`, turned `turn` from along its wall: before it where the yard is level enough, else
+// beside it, clear of the roads, the trees (`green`) and the other houses. As parkOn's, or null where nothing is level
+const LEVEL = .16
+export function parkBy(land, houses, h, turn, roadD, green = []) {
+  const a = h.a - home.a, c = Math.cos(a), s = Math.sin(a), w = h.w * PER / 2, d = h.d * PER / 2, others = [...houses.near, ...houses.garages].filter(o => o !== h && Math.hypot(o.at[0] - h.at[0], o.at[1] - h.at[1]) < 40)
+  let best = null, least = Infinity
+  for (const side of [0, -1, 1]) for (const gap of [2.2, 3.5]) for (let k = -1; k <= 1; k += .25) {
+    const l = side ? side * (w + gap) : k * w, m = side ? k * d : d + gap, x = h.at[0] + c * l + s * m, z = h.at[1] - s * l + c * m
+    if (roadD(x, z) < (side ? 3.2 : 1.5) || others.some(o => Math.hypot(o.at[0] - x, o.at[1] - z) < Math.hypot(o.w, o.d) * PER / 2 + 2) || green.some(t => t.kind !== 'bush' && Math.hypot(t.x - x, t.z - z) < 2.6)) continue
+    // (rather before the house than beside it, and there rather not before its door)
+    const q = parkOn(land, x, z, a + (side ? Math.PI / 2 : 0) + turn), tilt = Math.hypot(q[4], q[5]), cost = tilt + (side ? .06 : Math.abs(k - .6) * .04)
+    if (tilt < LEVEL && cost < least) { least = cost; best = q }
+  }
+  return best
+}

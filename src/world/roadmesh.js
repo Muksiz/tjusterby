@@ -56,6 +56,17 @@ export function ribbon(S, rows, vRepeat) {
 // Ranges of arc length [[s0, s1], ...]: what is left of `on` once [a, b] is taken out, and dashes over [a, b]
 const without = (on, a, b) => on.flatMap(([s0, s1]) => s1 <= a || s0 >= b ? [[s0, s1]] : [...(s0 < a ? [[s0, a]] : []), ...(s1 > b ? [[b, s1]] : [])])
 export const dashes = (a, b, len, gap) => { const out = []; for (let s = Math.ceil(a / (len + gap)) * (len + gap); s < b; s += len + gap) out.push([s, Math.min(b, s + len)]); return out }
+// The broken line across a junction's mouth, from a to c along a segment len long. from: where the junction's node is along it
+// (0 or len, or past an end where a joint lies between). Counted out from the node, so the pieces of every segment
+// it crosses meet as one line; it runs to the segment's very end where the mouth goes on past it, and no stub is left at its own
+export function mouthDashes(a, c, len, from) {
+  const lo = a <= 0 ? 0 : a + .5, hi = c >= len ? len : c - .5, out = []
+  for (let k = Math.floor((lo - from) / 2); from + 2 * k - .5 < hi; k++) {
+    const s = Math.max(lo, from + 2 * k - .5), e = Math.min(hi, from + 2 * k + .5)
+    if (e - s > .6 || (e - s > .02 && (s === 0 || e === len))) out.push([s, e])
+  }
+  return out
+}
 // Painted lines, one mesh per material: quads lying on the road. A line runs along the rows `inset` in from the left
 // edge (side -1), the right edge (1) or on the middle (0), over the ranges given; or through given points.
 export function painter(material) {
@@ -404,7 +415,7 @@ export function bar(S, o0, o1, top, foot, taper = [false, false], vRepeat = 10) 
 }
 // The parapets round a junction's corner that stands over the ground, as its roads' own on a bridge (bridges): pts, the
 // kerb's line [x, z, y]; out, the side away from the asphalt along its normal (1 or -1). → geometries, one a stretch
-export function cornerParapet(pts, out, height, parapet = 1.1) {
+export function cornerParapet(pts, out, height, parapet = 1.1, least = 2.5) {
   let s = 0
   const S = pts.map(([x, z, y], k) => {
     if (k) s += Math.hypot(x - pts[k - 1][0], z - pts[k - 1][1])
@@ -414,9 +425,28 @@ export function cornerParapet(pts, out, height, parapet = 1.1) {
   if (!over.some(d => d > 1.4)) return []
   // (extrude faces outwards with the normal to the right of the way it runs)
   if (out < 0) { S.reverse(); over.reverse(); for (const p of S) p.s = s - p.s }
-  // (none for a mere joint in the road, a unit or two long)
-  return runsOf(0, S.length, k => over[k] > .5).filter(([a, b]) => b - a > 1 && S[b - 1].s - S[a].s > 2.5)
+  // (none for a mere joint in the road, a unit or two long; the nose between a road and a ramp is as short: least)
+  return runsOf(0, S.length, k => over[k] > .5).filter(([a, b]) => b - a > 1 && S[b - 1].s - S[a].s > least)
     .map(([a, b]) => bar(S.slice(a, b), 0, .4, parapet, -1.32, [a > 0, b < S.length]))
+}
+
+// Between two samples of a road, p where a parapet stands and q where it is open: the last place where it isn't (open(sample))
+export function lastShut(p, q, open) {
+  const at = u => ({ ...p, ...Object.fromEntries(['x', 'y', 'z', 's', 'rx', 'rz'].map(k => [k, lerp(p[k], q[k], u)])) })
+  let lo = .001, hi = 1
+  for (let i = 0; i < 5; i++) { const u = (lo + hi) / 2; if (open(at(u))) hi = u; else lo = u }
+  return at(lo)
+}
+// Where a bridge comes down beside a junction: the samples on from its last (S[k], step 1 or -1 the way out) that its parapet
+// runs past to meet the one round the junction's corner; none where no mouth opens within a few, or it is down first
+export function toMouth(S, over, k, step, open) {
+  const out = []
+  for (let i = k + step, n = 0; S[i] && n < 3; i += step, n++) {
+    if (open(S[i])) return [...out, lastShut(S[i - step], S[i], open)]
+    if (over[i] < .5) break
+    out.push(S[i])
+  }
+  return []
 }
 
 // Deck, parapets and piers wherever the line runs above the ground. own: the street the road is on (none for the
@@ -427,8 +457,8 @@ export function cornerParapet(pts, out, height, parapet = 1.1) {
 export function bridges(L, S, half, group, own = null, parapet = 1.1, mouth = () => false) {
   const M = mats(), walls = [], fast = r => r?.kind === 'ramp' || r?.kind === 'e18', road = own != null && L.roads.find(r => r.id === own), mine = fast(road), isE18 = road?.kind === 'e18'
   // (does another road's asphalt go on past the edge at (x, z)? A ramp's and the motorway's are told by their very edges,
-  // so the parapets of both run on to where the two part)
-  const onward = (x, z, y) => nearRoads(L, x, z, own, 1).some(([r, d, ry, off]) => Math.abs(ry - y) < 1.5 && (mine && fast(r) ? !off && d < r.w / 2 + .1 : d < r.w / 2 + 1))
+  // so the parapets of both run on to where the two part, and a road's over the motorway to the nose of a ramp's corner)
+  const onward = (x, z, y) => nearRoads(L, x, z, own, 1).some(([r, d, ry, off]) => Math.abs(ry - y) < 1.5 && (mine && fast(r) ? !off && d < r.w / 2 + .1 : d < r.w / 2 + (fast(r) ? .25 : 1)))
   const over = S.map(p => p.y - L.height(p.x, p.z)), up = over.map(d => d > 1.4)
   // (one bridge, not two, where it only just comes down between them)
   for (const [a, b] of runsOf(0, S.length, k => !up[k])) if (a > 0 && b < S.length && S[b].s - S[a].s < 24 && over.slice(a, b).every(d => d > .5)) up.fill(true, a, b)
@@ -456,13 +486,24 @@ export function bridges(L, S, half, group, own = null, parapet = 1.1, mouth = ()
         // parapets start a sample early, or the bit between two samples stood open)
         const past = run.map(p => own != null && onward(...at(p), p.y)), open = run.map((p, k) => (!isE18 && own != null && mouth(side, p.s)) || (past[k] && !(mine && (past[k - 1] === false || past[k + 1] === false))))
         for (const [k, jj] of runsOf(0, run.length, k => !open[k])) {
-          // (nor a short one alone, sloping down at both ends: a low dip beside a ramp)
-          const down = [k === 0 && over[a] < 1.4, jj === run.length && over[b - 1] < 1.4]
-          if (jj - k < 2 || run[jj - 1].s - run[k].s < (own != null && down[0] && down[1] ? WALL_MIN * 3 : WALL_MIN)) continue
-          const W = run.slice(k, jj), low = Math.min(o - .2, o + .2)
+          // (a short one stands where the road runs on in its next piece, up on the bridge: its parapet goes on there)
+          const on = (k === 0 && a === 0 && over[0] > 1.4) || (jj === run.length && b === S.length && over[b - 1] > 1.4)
+          // (and one at a mouth goes on to where that opens, between two samples, or it stopped short of the corner's)
+          const W = run.slice(k, jj)
+          if (!mine && own != null) {
+            const isOpen = p => mouth(side, p.s) || onward(...at(p), p.y)
+            if (k) W.unshift(lastShut(run[k], run[k - 1], isOpen))
+            else W.unshift(...toMouth(S, over, a, -1, isOpen).reverse())
+            if (jj < run.length) W.push(lastShut(run[jj - 1], run[jj], isOpen))
+            else W.push(...toMouth(S, over, b - 1, 1, isOpen))
+          }
+          // (nor one three times that alone, sloping down at both ends: a low dip beside a ramp)
+          const dip = own != null && W[0] === S[a] && over[a] < 1.4 && W[W.length - 1] === S[b - 1] && over[b - 1] < 1.4
+          if (W.length < 2 || (W[W.length - 1].s - W[0].s < WALL_MIN * (dip ? 3 : 1) && !on) || W[W.length - 1].s - W[0].s < .1) continue
+          const low = Math.min(o - .2, o + .2)
           walls.push([side, W[0].s, W[W.length - 1].s])
           // (coming down where the bridge does, not at a mouth nor where the road goes on in its next piece)
-          const wall = new THREE.Mesh(own == null ? extrude(W, [[o + .2, parapet], [o + .2, -1.32], [o - .2, -1.32], [o - .2, parapet], [o + .2, parapet]]) : bar(W, low, low + .4, parapet, -1.32, down), M.bridge)
+          const wall = new THREE.Mesh(own == null ? extrude(W, [[o + .2, parapet], [o + .2, -1.32], [o - .2, -1.32], [o - .2, parapet], [o + .2, parapet]]) : bar(W, low, low + .4, parapet, -1.32, [W[0] === S[a] && over[a] < 1.4, W[W.length - 1] === S[b - 1] && over[b - 1] < 1.4]), M.bridge)
           wall.castShadow = wall.receiveShadow = true
           group.add(wall)
         }
@@ -724,9 +765,11 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
       const at = segsAt(N(), nid)
       if (N().nodes[nid]?.kind !== 'plain' || at.length !== 2) return []
       const on = at.find(sg => sg.id !== sid)
-      return on ? [on.a === nid ? on.b : on.a] : []
+      if (!on) return []
+      const d = on.pts.reduce((t, p, i, P) => i ? t + Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]) : 0, 0)
+      return [[on.a === nid ? on.b : on.a, nid === seg.a ? -d : len + d]]
     })
-    for (const nid of [seg.a, seg.b, ...beyond]) for (const gp of L.net.shapes[nid]?.gaps ?? []) {
+    for (const [nid, from] of [[seg.a, 0], [seg.b, len], ...beyond]) for (const gp of L.net.shapes[nid]?.gaps ?? []) {
       if (gp.seg !== sid) continue
       const A = sOf(gp.a), B = sOf(gp.b)
       if (A.d > h + 2 && B.d > h + 2) continue
@@ -737,7 +780,7 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
       edge[side] = without(edge[side], a, c)
       open[side].push([a, c])
       // (its edge line carried across the mouth broken, as a main road's is past a side road)
-      mouth[side].push(...dashes(a + .5, c - .5, 1, 1))
+      mouth[side].push(...mouthDashes(a, c, len, from))
     }
     const isOpen = (sg, s) => open[sg].some(([a, c]) => s > a && s < c)
     // the surface
@@ -1005,7 +1048,7 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
           if (v) edges.push(v)
           continue
         }
-        walls.push(...cornerParapet(c.pts, -hand, L.height))
+        walls.push(...cornerParapet(c.pts, -hand, L.height, 1.1, segs.length > 2 ? .4 : 2.5))
         const o = lp.length / 3
         c.pts.forEach(([x, z, y], k) => {
           lp.push(x, y - .03, z, x, Math.max(y - 1.3, Math.min(y - .45, L.height(x, z) - .1)), z)

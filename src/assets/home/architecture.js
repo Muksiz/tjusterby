@@ -1,7 +1,7 @@
 // Detailed 1:1 metre A-frame house architecture for the player's starting home (world/home/homeworld.js):
 // charcoal board-and-batten exterior, steep brown standing-seam roof with cut-out skylights, glazed gables, a boarded
 // ceiling on real rafters, loft, wide-plank floor, tiled bathroom and aspen sauna. The shell (roof and outside) and the
-// rooms are two meshes: the rooms are cut along the roof (pieces.js underRoof), so nothing in them shows outside.
+// rooms are two meshes: the rooms and the sauna's glass are cut along the roof (pieces.js underRoof), so nothing in them shows outside.
 import * as THREE from 'three/webgpu'
 import { materialOpacity, smoothstep, uv } from 'three/tsl'
 import { outdoorFinish, rainGlass } from './finish.js'
@@ -199,8 +199,12 @@ function gable(shell, rooms, glass, zPos, front, leaf, leafGlass) {
     for (const x of [-2.27, -.73]) shell.push(piece(bevel(.11, 2.26, t + .1, .01), CHARCOAL_TRIM, { x, y: floorY, z: zPos }, 'wood'))
     shell.push(piece(bevel(1.68, .12, t + .1, .01), CHARCOAL_TRIM, { x: -1.5, y: 2.4, z: zPos }, 'wood'))
     shell.push(piece(bevel(1.44, .03, .3), 0x77736b, { x: -1.5, y: floorY - .008, z: zPos }, 'stone'))
+    // (the stops the leaf shuts against, outside it: nothing shows between it and the casing)
+    const stop = zPos - .11 + .045, deep = zPos + t / 2 + .04 - stop
+    for (const x of [-2.19, -.81]) shell.push(piece(slab(.08, 2.2, deep), CHARCOAL_TRIM, { x, y: floorY, z: stop + deep / 2 }, 'wood'))
+    shell.push(piece(slab(1.4, .07, deep), CHARCOAL_TRIM, { x: -1.5, y: 2.35, z: stop + deep / 2 }, 'wood'))
     const leafX = -2.17, z = zPos - .8
-    leaf.push(piece(bevel(.052, 2.14, 1.38, .006), 0x4b3527, { x: leafX, y: floorY + .02, z }, 'wood', { grain: 'y' }))
+    leaf.push(piece(bevel(.052, 2.15, 1.405, .006), 0x4b3527, { x: leafX, y: floorY + .02, z: z + .0125 }, 'wood', { grain: 'y' }))
     for (const s of [-1, 1]) {
       for (let i = 0; i < 6; i++) if (i !== 4) leaf.push(piece(bevel(.014, 2.0, .19, .005), 0x54392a, { x: leafX + s * .03, y: floorY + .09, z: z - .57 + i * .222 }, 'wood'))
       leaf.push(piece(rod([leafX + s * .035, floorY + 1.04, z - .6], [leafX + s * .08, floorY + 1.04, z - .6], .011), 0xc9ced1, {}, 'brushed'))
@@ -284,7 +288,8 @@ export function buildHomeArchitecture(S = createSurfaces({ size: 16 })) {
   const rnd = () => { seed = Math.imul(seed, 1664525) + 1013904223 >>> 0; return seed / 4294967296 }
   const pw = .171
   for (let x = x0 + .2; x < x1 - .2; x += pw) {
-    const end = x < bathroom.x1 ? bathroom.z1 : z0 + .1
+    // (a board half in under the bathroom's wall runs on along it: the slate lies higher and covers its inner edge)
+    const end = x + pw / 2 < bathroom.x1 - .04 ? bathroom.z1 - .04 : z0 + .1
     for (let z = z1 - .1 + rnd() * -.4, first = true; z > end;) {
       if (first) { z = z1 - .1; first = false }
       const l = Math.min(z - end, 1.5 + rnd() * 1.9)
@@ -293,7 +298,8 @@ export function buildHomeArchitecture(S = createSurfaces({ size: 16 })) {
       if (z - end < .4) { if (z > end) rooms.push(piece(board(pw, z - end, .0028), 0xd3a368, { x, y: floorY + .004, z: (z + end) / 2 }, 'wood', { rough: .4 })); break }
     }
   }
-  rooms.push(piece(slab(bathroom.x1 - bathroom.x0, .03, bathroom.z1 - bathroom.z0), 0x707a83, { x: (bathroom.x0 + bathroom.x1) / 2, y: floorY - .018, z: (bathroom.z0 + bathroom.z1) / 2 }, 'slate'))
+  // (the slate ends under the walls)
+  rooms.push(piece(slab(bathroom.x1 - .04 - bathroom.x0, .03, bathroom.z1 - .04 - bathroom.z0), 0x707a83, { x: (bathroom.x0 + bathroom.x1 - .04) / 2, y: floorY - .018, z: (bathroom.z0 + bathroom.z1 - .04) / 2 }, 'slate'))
   rooms.push(piece(slab(sauna.x1 - sauna.x0, .03, sauna.z1 - sauna.z0), 0x555c62, { x: (sauna.x0 + sauna.x1) / 2, y: floorY - .022, z: (sauna.z0 + sauna.z1) / 2 }, 'slate'))
   for (let x = sauna.x0 + .3; x < sauna.x1 - .2; x += .092) rooms.push(piece(bevel(.068, .026, sauna.z1 - sauna.z0 - .3, .006), ASPEN, { x, y: floorY + .02, z: (sauna.z0 + sauna.z1) / 2 }, 'wood', { rough: .7 }))
   for (const z of [-5.2, -4.6, -4.0]) rooms.push(piece(slab(sauna.x1 - sauna.x0 - .5, .014, .05), 0xb08a5a, { x: (sauna.x0 + sauna.x1) / 2 + .02, y: floorY + .007, z }, 'wood'))
@@ -378,15 +384,17 @@ export function buildHomeArchitecture(S = createSurfaces({ size: 16 })) {
   }
   partition(sauna.z0, sauna.z1, floorY, bh)
   partition(sauna.z1, -2.75, floorY, bh)
-  partition(-1.75, bathroom.z1, floorY, bh)
-  partition(-2.75, -1.75, floorY + 2.1, bh - 2.1)
-  rooms.push(piece(slab(bathroom.x1 - bathroom.x0, bh, .1), WALL, { x: cx, y: floorY, z: bathroom.z1 - .06 }, 'plaster'))
+  // (no two faces in one plane, or they flicker: this wall ends at the inside of the one across it, which ends flush with
+  // its outside, and the wall over the door ends inside the frame's top piece, which is a little bigger than the posts)
+  partition(-1.75, bathroom.z1 - .11, floorY, bh)
+  partition(-2.75, -1.75, floorY + 2.13, bh - 2.13)
+  rooms.push(piece(slab(bx + .05 - bathroom.x0, bh, .1), WALL, { x: (bx + .05 + bathroom.x0) / 2, y: floorY, z: bathroom.z1 - .06 }, 'plaster'))
   rooms.push(piece(slab(bathroom.x1 - bathroom.x0 - .12, bh, .012), 0xe9ecea, { x: cx, y: floorY, z: bathroom.z1 - .117 }, 'tile'))
   rooms.push(piece(slab(.012, kneeY, bathroom.z1 - bathroom.z0), 0xe9ecea, { x: -x1 + .216, y: floorY, z: (bathroom.z0 + bathroom.z1) / 2 }, 'tile'))
   rooms.push(piece(bevel(.022, .13, sauna.z1 - sauna.z0 + 1), WHITE, { x: bathroom.x1 - .008, y: floorY, z: -4.2 }, 'plain', { rough: .45, relief: .5 }))
   rooms.push(piece(bevel(3.2, .13, .022), WHITE, { x: cx, y: floorY, z: bathroom.z1 + .002 }, 'plain', { rough: .45, relief: .5 }))
   for (const z of [-2.77, -1.73]) rooms.push(piece(bevel(.17, 2.14, .06, .01), BEAM, { x: bx, y: floorY, z }, 'wood'))
-  rooms.push(piece(bevel(.17, .07, 1.1, .01), BEAM, { x: bx, y: floorY + 2.1, z: -2.25 }, 'wood'), piece(bevel(.15, .02, .98), BEAM, { x: bx, y: floorY + .003, z: -2.25 }, 'wood'))
+  rooms.push(piece(bevel(.18, .08, 1.12, .01), BEAM, { x: bx, y: floorY + 2.1, z: -2.25 }, 'wood'), piece(bevel(.15, .02, .98), BEAM, { x: bx, y: floorY + .003, z: -2.25 }, 'wood'))
   for (let z = sauna.z0; z < bathroom.z1; z += .138) rooms.push(piece(bevel(bathroom.x1 - bathroom.x0 + .08, .09, .136, .004), z < sauna.z1 ? ASPEN : SPRUCE, { x: cx, y: floorY + bh, z: z + .069 }, 'wood', { rough: .65 }))
   rooms.push(piece(bevel(.05, .12, bathroom.z1 - sauna.z0 + .05), BEAM, { x: bathroom.x1 + .01, y: floorY + bh - .015, z: (sauna.z0 + bathroom.z1) / 2 }, 'wood'))
   rooms.push(piece(bevel(3.3, .12, .05), BEAM, { x: cx, y: floorY + bh - .015, z: bathroom.z1 + .012 }, 'wood'))
@@ -438,7 +446,7 @@ export function buildHomeArchitecture(S = createSurfaces({ size: 16 })) {
   const glassMat = S.light(S.plain({ color: 0xdaf0fa, roughness: .05, metalness: .1, transparent: true, opacity: .2, side: THREE.DoubleSide }), true)
   const glassMesh = new THREE.Mesh(join(glass), glassMat)
   const beads = rainGlass(glassMesh)
-  const bronzeMesh = new THREE.Mesh(join(bronze), S.mat({ relief: false, transparent: true, depthWrite: false, opacity: .3 }))
+  const bronzeMesh = new THREE.Mesh(underRoof(join(bronze)), S.mat({ relief: false, transparent: true, depthWrite: false, opacity: .3 }))
   const glowMat = S.glow(0xffc872)
   const glowMesh = new THREE.Mesh(join(glow), glowMat)
   shellMesh.name = 'home-shell'; glassMesh.name = 'home-glass'

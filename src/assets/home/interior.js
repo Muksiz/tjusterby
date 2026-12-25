@@ -120,8 +120,8 @@ function bedroom(o) {
     add(slab(.004, .2, .67), 0x3f2c1d, { x: X - .251, y, z }, 'plain'); add(bevel(.022, .19, .66, .006), 0xcb9c64, { x: X - .262, y: y + .005, z }, 'wood')
     for (const m of [-1, 1]) add(orb(.013, 2), BRASS, { x: X - .285, y: y + .1, z: z + m * .17 }, 'brushed')
   }
-  add(vessel([[0, 0], [.05, 0], [.085, .06], [.08, .13], [.035, .19], [.032, .23], [.042, .25]], .004, 26), 0x9db0a2, { x: X, y: F + .81, z: Z - .45 }, 'plain', { rough: .35 })
-  branches(o.parts, o.leaves, X, F + 1.0, Z - .45, .45, 12)
+  add(vessel([[0, 0], [.05, 0], [.085, .06], [.08, .13], [.035, .19], [.032, .23], [.042, .25]], .004, 26), 0x9db0a2, { x: X - .1, y: F + .81, z: Z - .45 }, 'plain', { rough: .35 })
+  branches(o.parts, o.leaves, X - .1, F + 1.0, Z - .45, .45, 12)
   o.parts.push(...frame(.2, .26, .02, .016, OAK_DARK, { x: X + .1, y: F + .945, z: Z + .3, ry: -HALF + .3, rx: 0 }))
   add(slab(.17, .23, .004), 0x8fa9b5, { x: X + .1, y: F + .83, z: Z + .3, ry: -HALF + .3 }, 'plain')
   add(vessel([[0, 0], [.07, .004], [.09, .022]], .003), BRASS, { x: X - .05, y: F + .81, z: Z + .02 }, 'brushed')
@@ -300,7 +300,7 @@ function hall(o) {
   add(vessel([[0, 0], [.06, 0], [.1, .07], [.07, .15], [.045, .17]], .005), 0x54757a, { x: bx, y: F + .385, z: bz - .4 }, 'plain', { rough: .25 }); add(soft(.17, .12, .2, .02), 0xb58d58, { x: bx + .02, y: F + .385, z: bz - .16 }, 'wicker')
   add(orb(.085, 3), 0x5f8fa6, { x: bx, y: F + 1.12, z: bz + .4 }, 'plain', { rough: .3 }); add(new THREE.TorusGeometry(.1, .004, 6, 30), BRASS, { x: bx, y: F + 1.12, z: bz + .4, ry: .5 }, 'brushed'); add(turned([[0, 0], [.06, 0], [.055, .012], [.01, .02], [.008, .036]], 20), BRASS, { x: bx, y: F + 1.004, z: bz + .4 }, 'brushed')
   for (let i = 0; i < 3; i++) book(o, bx, F + 1.004 + i * .03, bz - .28, .17, .029, .24, BOOKS[i * 3], { ry: i * .12 })
-  pothos(o.parts, o.leaves, bx + .02, F + 1.0, bz + .06, null, .55, .9, 17)
+  pothos(o.parts, o.leaves, bx + .02, F + 1.0, bz + .06, null, .55, .9, 17, 0)
   add(vessel([[0, 0], [.07, 0], [.085, .12], [.08, .13]], .006), CREAM, { x: bx + .02, y: F + 1.004, z: bz + .06 }, 'plain', { rough: .35 })
 }
 
@@ -347,7 +347,7 @@ function kitchen(o) {
   for (let i = 0; i < 6; i++) add(vessel([[0, 0], [.05, .003], [.085, .014]], .003, 26), i % 2 ? CERAMIC : 0xb9cbc2, { x: shx, y: sy + .026 + i * .0085, z: .62 }, 'plain', { rough: .22 })
   for (let i = 0; i < 4; i++) mug(o, shx + .02, sy + .026, .84 + i * .105, [SAGE_DARK, CERAMIC, TERRA, 0x54757a][i], 1.2, .036)
   for (let i = 0; i < 5; i++) { const z = 1.4 + i * .115; o.pane(cupShape(.045, .12), 0xeaf4f4, { x: shx, y: sy + .026, z }); add(drum(.04, .04, .085 - (i % 3) * .018, 16), [0xc98a42, 0x7e9456, 0xb25a3b, 0xe3cd94, 0x5b3a26][i], { x: shx, y: sy + .031, z }, 'soil', { relief: .4 }); add(drum(.044, .044, .016, 18), OAK, { x: shx, y: sy + .146, z }, 'wood') }
-  herb(o.parts, o.leaves, shx, sy + .026, 2.1, .85, 21, 0x5c9150); pothos(o.parts, o.leaves, shx + .03, sy + .02, 2.36, null, .5, .75, 23); add(vessel([[0, 0], [.055, 0], [.065, .1]], .004), 0x7f9a94, { x: shx, y: sy + .026, z: 2.36 }, 'plain', { rough: .3 })
+  herb(o.parts, o.leaves, shx + .03, sy + .026, 2.1, .72, 21, 0x5c9150); pothos(o.parts, o.leaves, shx + .03, sy + .02, 2.36, null, .5, .75, 23, 0); add(vessel([[0, 0], [.055, 0], [.065, .1]], .004), 0x7f9a94, { x: shx, y: sy + .026, z: 2.36 }, 'plain', { rough: .3 })
   // the hob with a pot and a pan on it
   const hz = .5
   add(soft(.5, .008, .58, .004), 0x111214, { x: kx + .04, y: ty, z: hz }, 'plain', { rough: .05 }); for (const [a, b, q] of [[-.11, -.14, .09], [-.11, .15, .07], [.12, -.14, .07], [.12, .15, .1]]) add(ring(q, .0008, 32, 4), 0x9aa0a4, { x: kx + .04 + a, y: ty + .008, z: hz + b })
@@ -425,18 +425,18 @@ function hangings(o) {
 function plants(o) {
   const { parts, leaves } = o
   fig(parts, leaves, 3.62, F, 5.12, .98, 4)
-  // (clear of the front door's leaf as it swings in)
+  // (their leaves clear of the walls, the first one's of the front door's leaf as it swings in too)
   monstera(parts, leaves, 0, F, 5.1, .92, 2)
-  monstera(parts, leaves, 4.02, F, -1.12, .72, 5)
-  monstera(parts, leaves, -1.72, F, -1.12, .9, 9)
-  snake(parts, leaves, 4.34, F, 1.52, 1, 3)
-  snake(parts, leaves, -3.72, F, 3.1, .85, 6)
-  fern(parts, leaves, 4.3, F + .81, -1.72, .9, 4)
+  monstera(parts, leaves, 4.02, F, -1.03, .72, 5)
+  monstera(parts, leaves, -1.72, F, -.98, .9, 9)
+  snake(parts, leaves, 4.3, F, 1.52, 1, 3)
+  snake(parts, leaves, -3.72, F, 3.13, .85, 6)
+  fern(parts, leaves, 4.28, F + .81, -1.65, .9, 4)
   for (const [x, y, z, drop, seed] of [[-1.65, 2.75, .2, .95, 1], [1.65, 2.95, 2.35, .8, 3], [1.65, 2.8, -2.55, 1.05, 4]]) pothos(parts, leaves, x, y, z, [x, 4.5, z], drop, 1.05, seed)
   // trailing from boxes on the loft's edge
   for (const [x, seed] of [[-2.3, 5], [-.7, 6], [1.9, 7]]) {
     o.add(bevel(.5, .14, .15, .01), WALNUT, { x, y: 3.16, z: 3.47 }, 'wood')
-    for (const d of [-.14, .14]) pothos(parts, leaves, x + d, 3.16, 3.47, null, .6, .85, seed * 3 + (d > 0))
+    for (const d of [-.14, .14]) pothos(parts, leaves, x + d, 3.16, 3.47, null, .6, .85, seed * 3 + (d > 0), -HALF)
   }
 }
 
@@ -529,7 +529,7 @@ function buildFlames(spots) {
 
 export function buildHomeInterior(S = createSurfaces({ size: 16 })) {
   startPieces(2000)
-  const { sauna, dogBed, bowl, bed, painting } = HOME_LAYOUT, o = lists(), disposables = []
+  const { sauna, dogBed, bowl, bed, painting, rug: rugAt } = HOME_LAYOUT, o = lists(), disposables = []
   bedroom(o); lounge(o); hall(o); kitchen(o); hangings(o); furnishWetRooms(o); plants(o); loft(o)
 
   const group = new THREE.Group()
@@ -544,10 +544,10 @@ export function buildHomeInterior(S = createSurfaces({ size: 16 })) {
   const pictures = hangPictures(S, group, solidMat, painting), hands = buildClock(group, solidMat)
   // the rug: its pattern over the wool's own tufts, with a fringe
   const rugTex = makeNordicRugTexture(), rugMat = S.mat()
-  rugMat.colorNode = vec4(rugMat.colorNode.rgb.mul(texture(rugTex, positionLocal.xz.sub(vec2(2.35, 3.25)).div(vec2(3.15, 2.75)).add(.5)).rgb), 1)
-  const rug = new THREE.Mesh(piece(soft(3.15, .016, 2.75, .007, 1), 0xffffff, { x: 2.35, y: F + .004, z: 3.25 }, 'wool', { relief: .8, scale: .7 }), rugMat)
+  rugMat.colorNode = vec4(rugMat.colorNode.rgb.mul(texture(rugTex, positionLocal.xz.sub(vec2(rugAt.x, rugAt.z)).div(vec2(rugAt.w, rugAt.d)).add(.5)).rgb), 1)
+  const rug = new THREE.Mesh(piece(soft(rugAt.w, .016, rugAt.d, .007, 1), 0xffffff, { x: rugAt.x, y: F + .004, z: rugAt.z }, 'wool', { relief: .8, scale: .7 }), rugMat)
   const fringe = [], r = rng(9)
-  for (let z = 1.9; z < 4.61; z += .021) for (const s of [-1, 1]) fringe.push(piece(slab(.075, .005, .008), 0xe6dcc8, { x: 2.35 + s * 1.61, y: F + .004, z: z + r.range(-.004, .004), ry: r.range(-.2, .2) }, 'wool'))
+  for (let z = rugAt.z - rugAt.d / 2 + .025; z < rugAt.z + rugAt.d / 2 - .015; z += .021) for (const s of [-1, 1]) fringe.push(piece(slab(.075, .005, .008), 0xe6dcc8, { x: rugAt.x + s * (rugAt.w / 2 + .035), y: F + .004, z: z + r.range(-.004, .004), ry: r.range(-.2, .2) }, 'wool'))
   const fringeMesh = new THREE.Mesh(join(fringe), solidMat)
   for (const m of [rug, fringeMesh]) m.receiveShadow = true
   group.add(rug, fringeMesh, buildCatalog(S, solidMat, disposables))

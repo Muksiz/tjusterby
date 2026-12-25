@@ -3,7 +3,7 @@
 // whoever stands on the ground, and warehouse 5, full of arsenic, with a ladder to its roof and a bridge from there to the
 // pipe rack by the quay. And what a picture of the ship shows, from where it is taken. Built by oilplan.js buildSteps({ story:
 // true }) only: the refinery one walks into from the map has none of it. No DOM, no three.js (tests/story.test.js).
-import { fenceRuns } from '../refineryplan.js'
+import { fenceRuns, NASTE_CSS } from '../refineryplan.js'
 import { dSeg } from '../geo.js'
 import { PAINT as C, once, paint } from './oilkit.js'
 import { stairTower, catwalk, WALK } from './oilunits.js'
@@ -28,7 +28,7 @@ export const STORY_RACK = { x: 11.2, z: 431, h: 0, n: 5, at: 'Hålet' }
 // ---------- the warehouse ----------
 // its floor plan, how high it is, and its door in the west wall, where the avenue ends
 export const STORE = { x0: 238, z0: -9, x1: 286, z1: 36, h: 24, door: { z: -1.5, w: 8, h: 7 } }
-const LADDER = { x: 282.8, z: 31.5 }, HATCH = [LADDER.x - .85, LADDER.z - .85, LADDER.x + .75, LADDER.z + .85]
+export const LADDER = { x: 282.8, z: 31.5 }, HATCH = [LADDER.x - .85, LADDER.z - .85, LADDER.x + .75, LADDER.z + .85]
 // inside its walls, and with y under its roof
 export const inStore = (x, z, y = null) => x > STORE.x0 && x < STORE.x1 && z > STORE.z0 && z < STORE.z1 && (y === null || y < STORE.h - 1)
 // the bridge from the roof: along x, to a stair tower beyond the pipe rack, and from its lower landing on to the rack's walkway
@@ -44,7 +44,7 @@ const RISE = { z: 20, run: 6.2, rest: 1.5 }
 export const inTower = (x, z, y) => hypot(x - FLARE_TOWER.x, z - FLARE_TOWER.z) < 5 && y > FLARE_TOWER.ring - 1
 
 const RUST = paint(0x6f4a35, .15), DRUM = [paint(0x35506b, .35), paint(0x566a4a, .3), paint(0x6d6f70, .3), RUST], PLANK = paint(0x8a7350, .1), BAND = paint(0xd8b32a, .3)
-const CLAD = paint(0x7f8c8b, .35), CLAD2 = paint(0x6c7978, .35), IN = paint(0x5d6462, .1), FLOOR = paint(0x57564f, .35), SCREEN = paint(0x8f9a96, .4), POISON = { bg: '#e2b526', fg: '#16221d', glow: .35 }, NASTE = { bg: '#1f7a46', fg: '#ffffff', glow: .7 }
+const CLAD = paint(0x7f8c8b, .35), CLAD2 = paint(0x6c7978, .35), IN = paint(0x5d6462, .1), FLOOR = paint(0x57564f, .35), SCREEN = paint(0x8f9a96, .4), POISON = { bg: '#e2b526', fg: '#16221d', glow: .35 }, NASTE = { bg: NASTE_CSS, fg: '#ffffff', glow: .7 }
 // four drums on a pallet
 const pallet = DRUM.map((p, k) => once(s => {
   for (const e of [-.45, 0, .45]) s.box(0, 0, e, 1.24, .1, .12, PLANK, { fine: true })
@@ -92,15 +92,15 @@ function store(s) {
     for (let x = a + .65, k = 0; x < b; x += 1.3, k++) {
       if (k % 9 === 0) s.chunk(`drums${r}.${k / 9}`, { near: 60 })
       const high = stacked(r, x)
+      s.wall(x, z, 1.3, 2.56, -1, .03 + high * UP)
       for (const e of [-.66, .66]) for (let y = 0; y < high; y++) s.stamp(pallet[n++ * 7 % 11 % 4](), x, .03 + y * UP, z + e, 0, { solid: false })
       if (k % 6 === 2) for (const e of [-1, 1]) s.sign(k % 12 === 2 ? 'ARSENIK' : 'GIFT', x, .03 + UP + .77, z + e * 1.31, 1.1, .3, e > 0 ? 0 : PI, POISON)
     }
-    s.wall((a + b) / 2, z, b - a, 2.5, -1, 4.2)
   })
   // the ones that came back in 1975, by themselves; and what is to be loaded, on a board inside the door
   s.chunk('storethings', { near: 60 })
   for (let k = 0; k < 9; k++) s.lathe(240.4 + (k % 3) * .7, .03, 14 + (k / 3 | 0) * .7, [[.29, 0], [.29, .88], [0, .85]], C.iron, { seg: 12, sharp: true })
-  s.wall(241.1, 14.7, 2, 2, -1, .9); s.sign('M/T ENSKERI 1975\nRETUR', 241.1, 1.35, 15.5, 1.9, .6, PI, { bg: '#efe6cc', fg: '#4a2a18', glow: .3, double: true }); s.bar(241.1, .9, 15.52, 241.1, 1.1, 15.52, .05, C.dark)
+  s.wall(241.1, 14.7, 2, 2, -1, .91); s.sign('M/T ENSKERI 1975\nRETUR', 241.1, 1.35, 15.5, 1.9, .6, PI, { bg: '#efe6cc', fg: '#4a2a18', glow: .3, double: true }); s.bar(241.1, .9, 15.52, 241.1, 1.1, 15.52, .05, C.dark)
   s.box(245.2, .8, 5.7, .1, 2.3, 4.2, C.dark); for (const e of [-1.9, 1.9]) s.bar(245.2, 0, 5.7 + e, 245.2, .9, 5.7 + e, .1, C.dark)
   s.sign(`EAGLE S\n${String(DRUMS).replace(/(\d)(\d{3})$/, '$1 $2')} FAT ARSENIK\nLASTAS I NATT\nLOSSAS: SYDATLANTEN`, 245.13, 1.95, 5.7, 4, 2.1, -PI / 2, { bg: '#f4f0e2', fg: '#16221d', glow: .6 }); s.lamp(244.4, 3.4, 5.7, 'warm', 1.6)
   // the ladder up to the hatch
@@ -184,7 +184,7 @@ function hide(s) {
     const l = hypot(bx - ax, bz - az), ux = (bx - ax) / l, uz = (bz - az) / l, g = (x, z) => hill(x, z), y0 = min(g(ax, az), g(bx, bz)) - .6, n = round(l / .75)
     s.bar(ax, y0 + (SCREEN_H + .6) / 2, az, bx, y0 + (SCREEN_H + .6) / 2, bz, .06, SCREEN, { h: SCREEN_H + .6 })
     for (let k = 0; k < n; k++) { const t = (k + .5) / n * l; s.bar(ax + ux * t, y0, az + uz * t, ax + ux * t, y0 + SCREEN_H + .55, az + uz * t, .2, CLAD2, { fine: true }) }
-    s.bar(ax, 0, az, ax, y0 + SCREEN_H + .7, az, .18, C.dark); s.line(ax, az, bx, bz, -2, y0 + SCREEN_H, .12)
+    s.bar(ax, 0, az, ax, y0 + SCREEN_H + .7, az, .18, C.dark); s.line(ax, az, bx, bz, -2, 300, .12)
     if (i % 5 === 2) { const sg = inside((ax + bx) / 2 + uz * 2, (az + bz) / 2 - ux * 2) ? 1 : -1; s.sign(i % 2 ? 'HÄR FINNS INGET ATT SE' : 'NÄSTE BRYR SIG OM HAVET', (ax + bx) / 2 + uz * sg * .2, y0 + 3.1, (az + bz) / 2 - ux * sg * .2, 5.4, .8, atan2(uz * sg, -ux * sg), NASTE) }
   })
 }
@@ -260,7 +260,6 @@ function hole(s) {
     for (let k = 0; k < 9; k++) { const u = k / 8, h = y + .1 + u * 2.3, out = .75 * sin(u * PI * .8 + .4); wire([px, h, z], [px - e * .1 - e * .28 * (1 - u), h + .12, z - out]); if (k) { const v = (k - 1) / 8, o2 = .75 * sin(v * PI * .8 + .4); for (const m of [.33, .66, 1]) wire([px - e * (.1 + .28 * (1 - v)) * m, y + .1 + v * 2.3 + .12 * m, z - o2 * m], [px - e * (.1 + .28 * (1 - u)) * m, h + .12 * m, z - out * m], .012) } }
   }
   for (let k = 0; k < 10; k++) { const a = k / 10, b = (k + 1) / 10, f = t => [x - w / 2 + w * t, hill(x, z) + 2.75 - sin(t * PI) * .45, z]; wire(f(a), f(b), .02) }
-  s.spot('hal', x, 0, z - .5, 'Kryp ut', 1.7, { clue: true })
 }
 
 export function storySite(s) { hole(s); hide(s); store(s); bridge(s); towerway(s) }

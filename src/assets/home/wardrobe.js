@@ -3,6 +3,7 @@
 import * as THREE from 'three/webgpu'
 import { HOME_LAYOUT } from '../../world/home/homeplan.js'
 import { bevel, drum, join, orb, piece, rod, slab, soft, turned } from './pieces.js'
+import { shoe } from './shoes.js'
 
 const OAK = 0xb98a56, OAK2 = 0xcfa26a, IN = 0x8a6238, BRASS = 0xb08d4f, HALF = Math.PI / 2
 
@@ -15,7 +16,10 @@ export function buildWardrobe(S, { robe = false } = {}) {
   // on the shelf: folded jumpers and a hat; under the clothes: shoes
   for (let k = 0; k < 4; k++) add(soft(.3, .05, .26, .02), [0x7d3b30, 0xd9cfb8, 0x37546b, 0x4c5d3f][k], { x: x + .02, y: F + h - .238 + k * .046, z: z - w / 2 + .22, ry: (k % 3 - 1) * .05 }, 'weave')
   add(turned([[.16, 0], [.165, .012], [.1, .02], [.095, .11], [.07, .125], [0, .125]], 26), 0x2b2d30, { x: x + .02, y: F + h - .238, z: z + .24 }, 'weave')
-  for (const e of [-.3, -.18]) add(soft(.27, .08, .095, .035), 0x1e2022, { x, y: F + .084, z: z + e }, 'plain', { rough: .35 }); for (const e of [.05, .17]) add(soft(.27, .09, .1, .04), 0xe6e2d8, { x, y: F + .084, z: z + e }, 'weave')
+  for (const s of [-1, 1]) {
+    parts.push(...shoe({ x, y: F + .084, z: z - .24 + s * .06 }, s, { upper: 0x26282b, sole: 0x5b4634, lining: 0x9a7650, lace: 0x4a4d52, thick: .016, surf: 'plain', finish: { rough: .35 } }))
+    parts.push(...shoe({ x, y: F + .084, z: z + .11 + s * .06 }, s, { upper: 0xe6e2d8, sole: 0xb9b2a2, lining: 0x7d8790, lace: 0xf6f3ea, thick: .026, tab: 0x4c5d3f }))
+  }
   // the clothes, each on its hanger: shoulders, and cloth hanging in a few folds from them
   const hang = (at, long, wide, color, { folds = 3, surf = 'weave', deep = .05, front = false } = {}) => {
     const y = F + h - .43, g = new THREE.CylinderGeometry(1, 1, 1, 36, 14, true), P = g.attributes.position

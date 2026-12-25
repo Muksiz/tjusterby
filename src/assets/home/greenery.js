@@ -80,8 +80,9 @@ export function fern(parts, leaves, x, y, z, s = 1, seed = 1, bare = false) {
     }
   }
 }
-// Pothos in a macramé hanger from `hook` ([x, y, z]), the vines falling `drop` metres. half: only towards +x or -x, on a shelf's edge
-export function pothos(parts, leaves, x, y, z, hook, drop = .8, s = 1, seed = 1) {
+// Pothos in a macramé hanger from `hook` ([x, y, z]), the vines falling `drop` metres. to: on a shelf or a ledge, the way out
+// over its edge (an angle, 0 along +x), and the vines hang on that side only
+export function pothos(parts, leaves, x, y, z, hook, drop = .8, s = 1, seed = 1, to = null) {
   const r = rng(seed * 17 + 11)
   if (hook) {
     parts.push(piece(turned([[0, 0], [.07, 0], [.115, .05], [.13, .11], [.12, .15], [.108, .15], [.108, .13], [0, .13]], 22), CREAM, { x, y, z, sx: s, sy: s, sz: s }, 'plain', { rough: .35 }), piece(drum(.107 * s, .107 * s, .01, 16), SOIL, { x, y: y + .13 * s, z }, 'soil'))
@@ -94,7 +95,7 @@ export function pothos(parts, leaves, x, y, z, hook, drop = .8, s = 1, seed = 1)
     for (let i = 0; i < 6; i++) parts.push(piece(rod([x, y - .03 * s, z], [x + r.range(-.02, .02), y - .16 * s, z + r.range(-.02, .02)], .0018, 3), 0xe5dcc6, {}, 'weave'))
   }
   for (let i = 0; i < 9; i++) {
-    const a = i * 2.4 + r.range(-.2, .2), l = drop * r.range(.35, 1) * s, out = r.range(.13, .2) * s, sway = r.range(-.5, .5)
+    const round = i * 2.4 + r.range(-.2, .2), a = to === null ? round : to + Math.atan2(Math.sin(round - to), Math.cos(round - to)) * .36, l = drop * r.range(.35, 1) * s, out = r.range(.13, .2) * s, sway = r.range(-.5, .5)
     const line = t => [x + Math.cos(a + sway * t) * (.05 + (out - .05) * Math.min(1, t * 5)), y + .13 * s + .05 * Math.sin(Math.min(1, t * 5) * Math.PI) * s - l * Math.max(0, t - .1), z + Math.sin(a + sway * t) * (.05 + (out - .05) * Math.min(1, t * 5))]
     parts.push(piece(pipe([0, .1, .25, .5, .75, 1].map(line), .0028, 12, 4), STEM, {}, 'leaf'))
     const n = Math.round(4 + l / .055)

@@ -16,6 +16,8 @@ export const GOALS = {
   byt: 'Byt om vid ditt skåp', dusch: 'Duscha innan du badar', langder: 'Simma fyra längder i stora bassängen', klocka: 'Titta på klockan på väggen',
   dyk: 'Dyk till ljuset på bassängens botten', fritt: 'Utforska simhallen',
 }
+// what to do now, from the mission's kept state M
+export const swimGoal = M => M.step === 'langder' ? `${GOALS.langder} (${M.laps} av ${LENGTHS})` : GOALS[M.step]
 // the clock over the race pool's far end. It has stopped at TIME
 export const CLOCK = { x: 49.9, y: 7, z: -46.5, r: 1.5 }
 export const TIME = '06.10'
@@ -77,7 +79,6 @@ export function createSwim(kept, hooks) {
   return {
     fx, M,
     get step() { return M.step }, get flying() { return !!fly }, get games() { return on }, get room() { return room },
-    get goal() { return M.step === 'langder' ? `${GOALS.langder} (${M.laps} av ${LENGTHS})` : GOALS[M.step] },
     get hour() { return fx.hour ?? (dreaming(M.step) ? .17 : MORNING_T + .045) },
     get dream() { return dreaming(M.step) },
     begin() {

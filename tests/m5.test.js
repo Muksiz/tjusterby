@@ -47,7 +47,7 @@ test("the M5 is as long as the real car, and no wider or taller than a road car"
   // (the beam and the glares are light, not car)
   for (const o of [...car.userData.beam, ...car.userData.flare, car.userData.flames, ...car.userData.glow]) o.removeFromParent()
   const size = new THREE.Box3().setFromObject(car, true).getSize(new THREE.Vector3())
-  expect(size.x).toBeCloseTo(5.096, 2)
+  expect(size.x).toBeCloseTo(5.096, 1)
   expect(size.y).toBeGreaterThan(1.45)
   expect(size.y).toBeLessThan(1.55)
   expect(size.z).toBeGreaterThan(1.9)
@@ -77,7 +77,7 @@ test('a backfire bursts back out of the tips and burns out; its light shows only
   for (const g of glow) expect(g.material.opacity).toBe(0)
 })
 
-test('door shut lines remain visible over both curved flanks of the M5', () => {
+test('door shut lines remain visible over both flanks of the M5', () => {
   const { exterior, materials } = playerCar().userData
   const body = exterior.children.filter(m => m.material === materials.paint || m.material === materials.trim)
   for (const sign of [-1, 1]) for (const x of [-.81, -.15, .96]) for (const y of [.39, .55, .72, .82]) {

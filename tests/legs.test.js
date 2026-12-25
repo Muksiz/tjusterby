@@ -4,7 +4,8 @@ import { createLegs, legsStep, legsPace, legsFloor, LEGS, HOP } from '../src/wor
 import { createKeys } from '../src/world/keys.js'
 import { createWalker, walkStep, WALKER, solidGrid } from '../src/world/walk.js'
 import { createHomeEnv, HOME_SPAWN, stepHomeWalk } from '../src/world/home/homeplan.js'
-import { BATHER, createBathEnv, createBather, floorAt, POOLS, stepBather } from '../src/world/bath/bathplan.js'
+import { BATHER, createBather, floorAt, POOLS, stepBather } from '../src/world/bath/bathplan.js'
+import { createBathEnv } from '../src/world/bath/bathsolids.js'
 
 const peak = fps => { const b = createLegs(); let top = 0; for (let i = 0; i < fps * 2; i++) top = Math.max(top, legsStep(b, { jump: i === 0 }, 1 / fps)); return { top, b } }
 

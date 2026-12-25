@@ -8,9 +8,9 @@ import { gridAt, pack, unpack } from '../src/story/pack.js'
 import { GAMES } from '../src/story/swimgames.js'
 import { REGIONS, RECT, explored, regionAt } from '../src/story/regions.js'
 import { createMapCam, MAX } from '../src/story/mapcam.js'
-import { eraseAll, MAILS, MISSIONS, TIP_AT, freshStory, inbox, journalOf, missionsOf, openOf, readMail, restoreStory, tickStory, unread } from '../src/story/state.js'
-import { LINES, STEPS, createNaste, freshNaste } from '../src/story/naste.js'
-import { FADE, HOLE as MAP_HOLE, SMOKERS, START, START_T, createOuting, holeAt, turnTo } from '../src/story/drive.js'
+import { eraseAll, MAILS, MISSIONS, TIP_AT, freshStory, inbox, missionsOf, openOf, readMail, restoreStory, tickStory, unread } from '../src/story/state.js'
+import { LINES, STEPS, createNaste, freshNaste, nasteGoal } from '../src/story/naste.js'
+import { FADE, HOLE as MAP_HOLE, SMOKERS, START, START_T, createOuting, inHole } from '../src/story/drive.js'
 import { landView } from '../src/story/view.js'
 import { ground, storyGround } from '../src/world/oil/oilground.js'
 import { buildPlan } from '../src/world/oil/oilplan.js'
@@ -23,7 +23,8 @@ import { FENCE, fenceRuns } from '../src/world/refineryplan.js'
 import { planRefinery } from '../src/world/refinery.js'
 import { createSurface, createWalker, solidGrid, walkStep } from '../src/world/walk.js'
 import { MORNING_T, NIGHT_T } from '../src/world/daytime.js'
-import { createEnv } from '../src/world/oil/oilwalk.js'
+import { BODY, createClimber, createEnv, stepClimber } from '../src/world/oil/oilwalk.js'
+import { createRides } from '../src/world/oil/oildrive.js'
 import { reach } from '../src/world/oil/oilreach.js'
 import { HOME_LAYOUT, HOME_SPAWN, createHomeEnv, deskSeat, nearestHomeInteractable, stepHomeWalk } from '../src/world/home/homeplan.js'
 import { createNasteWorld } from '../src/story/nasteworld.js'
@@ -45,8 +46,11 @@ describe('the mail', () => {
   })
   test('the tip is the editor\'s, on 1975, Eagle S and the hole in the fence', () => {
     const m = MAILS.find(q => q.id === 'naste'), body = m.body.join(' ')
-    expect(m.from).toBe('Redaktören'); expect(m.subject).toBe('Hot tip')
+    expect(m.from).toBe('Redaktören'); expect(m.subject).toBe('Hot tip'); expect(m.address).toBe('redaktoren@borgabladet.fi')
     for (const word of ['1975', 'Eagle S', 'visselblåsar', 'hål i staketet', 'gamla del', 'bilder', '690 tunnor', 'https://fi.wikipedia.org/wiki/Vuoden_1975_arsenikkiskandaali']) expect(body).toContain(word)
+  })
+  test('the player writes for Borgåbladet: no mail speaks of it as somebody else\'s, nor of another paper', () => {
+    for (const m of MAILS) { expect(m.address).toBe('redaktoren@borgabladet.fi'); expect(m.body.join(' ')).not.toMatch(/Borgåbladet|Gupibladet/) }
   })
   test('a kept story comes back whole, a broken one starts over', () => {
     const S = freshStory(); tickStory(S, TIP_AT); readMail(S, 'naste'); Object.assign(S.missions.naste, { begun: true, seen: true, step: 'tak', photos: { fat: 'data:x' }, cult: 'mote' })
@@ -61,17 +65,6 @@ describe('the mail', () => {
     expect(S.missions.naste).toEqual(freshNaste()); expect(inbox(S).map(m => m.id)).toEqual(['naste']); expect(S.tod).toBeNull()
   })
   test('every mission a mail gives exists', () => { for (const m of MAILS) if (m.mission) expect(MISSIONS[m.mission]).toBeDefined() })
-})
-
-describe('the journal', () => {
-  test('the first mission comes with its mail, and its mail read is struck off', () => {
-    const S = freshStory(), item = done => [{ id: 'naste', title: 'Välkommen till familjen', items: [{ text: 'Öppna e-posten', done }] }]
-    expect(journalOf(S)).toEqual([])
-    tickStory(S, .1); expect(journalOf(S)).toEqual([])
-    tickStory(S, TIP_AT); expect(journalOf(S)).toEqual(item(false))
-    readMail(S, 'naste'); expect(journalOf(S)).toEqual(item(true))
-    expect(journalOf(restoreStory(JSON.parse(JSON.stringify(S))))).toEqual(item(true))
-  })
 })
 
 describe('the map', () => {
@@ -194,23 +187,23 @@ describe('the drive to the refinery', () => {
     run(o, 900, far, 'drive'); expect(o.tod).toBe(t); o.step(1, null, null); expect(o.tod).toBe(t)
     const s = createOuting({ tod: MORNING_T, job: false, swim: true, seen: true }); expect([...run(s, 5, far, 'walk'), ...run(s, 60, by, 'drive')]).toEqual([]); expect(s.tod).toBe(MORNING_T)
   })
-  test('with the mission done it stays day without a film or a goal, but waiting by the hole still opens it', () => {
-    const o = createOuting({ done: true }); expect([...run(o, 1, far, 'walk'), ...run(o, 1, far, 'drive')]).toEqual([]); expect(o.goal).toBe(''); expect(o.target).toBeNull()
-    run(o, 1, by, 'walk'); expect(o.goal).toContain('Vänta'); expect(run(o, 5, far, 'drive')).toEqual([]); expect(o.open).toBe(false); expect(o.goal).toBe('')
+  test('with the mission done it stays day without a film or anywhere to go, but waiting by the hole still opens it', () => {
+    const o = createOuting({ done: true }); expect([...run(o, 1, far, 'walk'), ...run(o, 1, far, 'drive')]).toEqual([]); expect(o.target).toBeNull()
+    run(o, 1, by, 'walk'); expect(run(o, 5, far, 'drive')).toEqual([]); expect(o.open).toBe(false)
     let s = 0; while (!o.open && s < 400) { o.step(.5, by, 'walk'); s += .5 }
     expect(s).toBeLessThan(120); expect(o.placeAt(MAP_HOLE.x, MAP_HOLE.z).id).toBe('raffinaderi')
   })
   test('before the mail has come there is nothing by the hole', () => {
-    const o = createOuting({ tod: NIGHT_T, job: false }); expect(run(o, 1, by, 'walk')).toEqual([]); expect(o.goal).toBe(''); expect(o.placeAt(MAP_HOLE.x, MAP_HOLE.z)).toBeNull()
+    const o = createOuting({ tod: NIGHT_T, job: false }); expect(run(o, 1, by, 'walk')).toEqual([]); expect(o.target).toBeNull(); expect(o.placeAt(MAP_HOLE.x, MAP_HOLE.z)).toBeNull()
     expect(createOuting({ job: false }).placeAt(START.hem.x, START.hem.z)).not.toBeUndefined()
   })
   test('the men fill the hole, and coming out of it one is not on the way in again', () => {
     const xs = SMOKERS.map(p => p.x).sort((a, b) => a - b), gaps = [MAP_HOLE.x - MAP_HOLE.w / 2, ...xs.flatMap(x => [x - .5, x + .5]), MAP_HOLE.x + MAP_HOLE.w / 2]
     for (let i = 0; i < gaps.length; i += 2) expect(gaps[i + 1] - gaps[i]).toBeLessThan(.7)
-    expect(holeAt(START.hal.x, START.hal.z).enter).toBe(false)
-  })
-  test('the arrow: straight on is 0, to the right over 0', () => {
-    expect(turnTo(0, 0, 0, 0, -10)).toBeCloseTo(0, 6); expect(turnTo(0, 0, 0, 10, 0)).toBeCloseTo(Math.PI / 2, 6); expect(turnTo(0, 0, Math.PI / 2, 0, -10)).toBeCloseTo(Math.PI / 2, 6)
+    expect(inHole(START.hal.x, START.hal.z)).toBe(false)
+    // (and nothing is said on the way up to it: one walks in)
+    const o = createOuting({ tod: NIGHT_T }); for (let z = START.hal.z; z > MAP_HOLE.z + .4; z -= .1) expect(o.placeAt(MAP_HOLE.x, z)).toBeNull()
+    expect(o.placeAt(MAP_HOLE.x, MAP_HOLE.z + .3)).toEqual({ id: 'raffinaderi', near: false, enter: true })
   })
   test('a hole in the fence is a gap in it there and nowhere else', () => {
     const len = R => R.reduce((s, [a, b]) => s + Math.hypot(b[0] - a[0], b[1] - a[1]), 0), hole = MAP_HOLE
@@ -249,16 +242,16 @@ describe('Välkommen till familjen', () => {
     expect(M.shoot('half')).toBe(false); expect(M.at(BRIDGE.x, BRIDGE.to - 3, STORE.h)).toBe(true); expect(M.at(270, mid, STORE.h)).toBe(false)
     expect(M.at(FLARE_TOWER.x + 2, FLARE_TOWER.z, 10)).toBe(false); expect(M.at(FLARE_TOWER.x + 2, FLARE_TOWER.z, 29)).toBe(true)
     // (nobody is done who leaves without the picture)
-    expect(M.leave()).toBe(false); expect(M.done).toBe(false); expect(M.shoot('skepp')).toBe(true); expect(M.done).toBe(false); expect(M.goal).toContain('hålet')
+    expect(M.leave()).toBe(false); expect(M.done).toBe(false); expect(M.shoot('skepp')).toBe(true); expect(M.done).toBe(false); expect(nasteGoal(M.kept)).toContain('hålet')
     expect(M.leave()).toBe(true); expect(M.done).toBe(true); expect(M.leave()).toBe(false); expect(steps).toEqual([...STEPS.slice(1), 'done'])
     for (const s of STEPS) expect(LINES[s]).toHaveLength(2)
   })
   test('in again: the doors stand open, the pictures are kept, and it blinks again unless that is over', () => {
-    const kept = { ...freshNaste(), begun: true, step: 'torn', cult: 'borta' }, M = createNaste(kept); expect(M.goal).toContain('Eagle S')
+    const kept = { ...freshNaste(), begun: true, step: 'torn', cult: 'borta' }, M = createNaste(kept); expect(nasteGoal(M.kept)).toContain('Eagle S')
     M.shoot('skepp'); M.begin(); expect(kept.step).toBe('in'); expect(kept.photos.skepp).toBeTruthy(); expect(M.shut).toBe(false); expect(kept.cult).toBe('blink')
     Object.assign(kept, { cult: 'mote', end: 'mork' }); M.begin(); expect(kept.cult).toBe('mote')
   })
-  test('refused a view, the goal says to climb', () => { const M = createNaste(freshNaste()); expect(M.goal).not.toContain('högre'); M.shoot('far'); expect(M.goal).toContain('högre') })
+  test('refused a view, the goal says to climb', () => { const M = createNaste(freshNaste()); expect(nasteGoal(M.kept)).not.toContain('högre'); M.shoot('far'); expect(nasteGoal(M.kept)).toContain('högre') })
 
   test('on foot from the hole: to the bikes and in to the arsenic; from the ground no good picture of the ship', () => {
     const step = .5, seen = new Map(), q = [[HOLE_SPAWN.x, HOLE_SPAWN.z, ground(HOLE_SPAWN.x, HOLE_SPAWN.z)]], p = { x: 0, z: 0 }, key = (x, z) => Math.round(x / step) * 4096 + Math.round(z / step)
@@ -294,11 +287,34 @@ describe('Välkommen till familjen', () => {
     expect(shipShot({ x: STORE.x1 - 1, y: STORE.h + 1.66, z: 10, yaw: Math.PI / 2 })).toBe('none'); expect(DRUMS).toBeGreaterThan(5000)
   })
   test('the doors: open until one is inside, then shut to both sides, and the camera sees the drums', () => {
-    const M = createNaste(freshNaste()), w = createNasteWorld(M, { goal() {}, line() {}, photo() {}, out() {} }), out = { x: 0, z: 0 }
+    const M = createNaste(freshNaste()), w = createNasteWorld(M, { line() {}, photo() {}, out() {} }), out = { x: 0, z: 0 }
     M.begin(); expect(w.push(STORE.x0, STORE.door.z, 0, .3, out)).toBe(false)
     M.at(STORE.x0 + 8, STORE.door.z, 0)
     expect(w.push(STORE.x0 + .3, STORE.door.z, 0, .3, out)).toBeTruthy(); expect(inStore(out.x, out.z, 0)).toBe(true)
     expect(w.push(STORE.x0 - .2, STORE.door.z, 0, .3, out)).toBeTruthy(); expect(out.x).toBeLessThan(STORE.x0)
+  })
+  test('the hole: shut from inside, with a word, until the picture is taken, and then one walks out through it', () => {
+    const said = [], left = [], out = { x: 0, z: 0 }, hooks = { line: l => said.push(l), out: how => left.push(how) }, M = createNaste(freshNaste()), w = createNasteWorld(M, hooks)
+    // (as oilworld.js has it: the mission's own walls with the rest)
+    const E = { ...env, push(x, z, y, o, r = BODY.r, ...a) { env.push(x, z, y, o, r, ...a); if (w.push(o.x, o.z, y, r, out)) env.push(out.x, out.z, y, o, r, ...a) } }
+    const me = createClimber({ ...HOLE_SPAWN, yaw: 0, y: ground(HOLE_SPAWN.x, HOLE_SPAWN.z) }), go = (f, s, jump = false) => { for (; s > 0 && !left.length; s -= .03) { stepClimber(me, { f, s: 0, run: false, jump, crouch: false }, .03, E); w.through(.03, me) } }
+    M.begin(); go(-1, 4); expect(me.z).toBeLessThan(HOLE.z - .3); expect(me.z).toBeGreaterThan(HOLE.z - .8); expect(said).toEqual([LINES.uppgift])
+    // (come back to it, it is said again; nor does one get out by a jump)
+    go(1, 1.5); go(-1, 4, true); expect(said.length).toBeGreaterThan(1); expect(left).toEqual([])
+    M.shoot('fat'); expect(M.free).toBe(false); M.shoot('skepp'); expect(M.free).toBe(true)
+    go(1, 1); expect(left).toEqual([]); go(-1, 4); expect(left).toEqual(['hal']); expect(site.spots.some(s => s.id === 'hal')).toBe(false)
+    // (done and in again: out as one likes)
+    expect(createNaste({ ...freshNaste(), done: true }).free).toBe(true)
+  })
+  test('the same on a bicycle from the rack, and in a van', () => {
+    for (const kind of ['bike', 'van']) {
+      const said = [], left = [], M = createNaste(freshNaste()), w = createNasteWorld(M, { line: l => said.push(l), out: how => left.push(how) })
+      const rides = createRides({ env, racks: [STORY_RACK], movers: [{ push: (x, z, y, r, o) => { const p = w.push(x, z, y, r, o); o.x = p ? p.x : x; o.z = p ? p.z : z; return !!p } }] }), q = rides.list.find(q => q.kind === kind)
+      const start = () => { Object.assign(q, { x: HOLE.x, z: HOLE.z - 8, h: -Math.PI / 2, v: 0, steer: 0 }); q.y = ground(q.x, q.z); q.ys = [0, 0, 0, 0].map(() => q.y); rides.enter(q) }
+      const go = () => { for (let s = 8; s > 0 && !left.length; s -= .03) { rides.drive({ f: 1, s: 0, run: false, jump: false }, .03); w.through(.03, q, q) } }
+      M.begin(); start(); go(); expect([kind, left, said[0]]).toEqual([kind, [], LINES.uppgift])
+      M.shoot('skepp'); start(); go(); expect([kind, left]).toEqual([kind, ['hal']])
+    }
   })
   test('the staircase: there only when the floor is open, and all the way down to where one may kneel', () => {
     const area = [CONTROL.x - 26, CONTROL.z - 16, CONTROL.x + 18, CONTROL.z + 40], from = [CONTROL.x + 5, .15, CONTROL.z], { lid } = site.under

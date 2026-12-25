@@ -1,6 +1,6 @@
 // The simhall's green things (issue #427): palms in pots, the winter garden's beds, flowers that hang from its roof, ferns
 // among the stones. Built of cards cut from the painted sheet of leaves (greens.js), which sway in the air.
-import { ITEMS, ROOMS } from '../../world/bath/bathplan.js'
+import { ITEMS, ROOMS, potOf } from '../../world/bath/bathplan.js'
 import { rng } from '../../world/geo.js'
 import { drum, piece, pipe, soft, turned } from '../home/pieces.js'
 import { Cards, banana, broad, bush, fern, grass, hang, palm, tree } from './greens.js'
@@ -10,9 +10,9 @@ const SOIL = 0x3b2a20, UPPER = 4.8
 export function plantUp(m, id, low = false) {
   const parts = [], C = new Cards(), r = rng(id.length * 71 + id.charCodeAt(0)), few = low ? .55 : 1
   for (const it of ITEMS) if (it.room === id && (it.kind === 'pot' || it.kind === 'bed' || it.kind === 'fallrock')) {
-    const y = it.y ?? ROOMS[id].y, { x, z } = it, s = it.s ?? 1, seed = Math.round(Math.abs(x * 7 + z * 3))
+    const y = it.y ?? ROOMS[id].y, { x, z } = it, s = it.s ?? 1
     if (it.kind === 'pot') {
-      const kind = it.palm ? 'palm' : ['fig', 'monstera', 'taro', 'banana', 'fern', 'bloom'][seed % 6], R = .33 * s, H = (kind === 'fern' || kind === 'bloom' ? .62 : .5) * s, top = y + H * .86
+      const { seed, kind, R, H } = potOf(it), top = y + H * .86
       parts.push(piece(turned([[0, 0], [R * .62, 0], [R * .7, .02], [R * .97, H * .7], [R * 1.02, H * .93], [R * 1.05, H * .95], [R * 1.05, H], [R * .95, H], [R * .9, H * .84], [0, H * .84]], 44), [0xefe9dc, 0xc9b79c, 0x9cc3bd, 0xb8694a][seed % 4], { x, y, z }, 'plaster', { rough: .5 }), piece(drum(R * .9, R * .9, .012, 28), SOIL, { x, y: top - .012, z }, 'soil', { relief: 1.3 }))
       if (kind === 'palm') { palm(parts, C, x, top, z, Math.min(ROOMS[id].h - 2.3, 2.3 * s), r, { n: low ? 10 : 16, len: 1.5 * s }); for (let i = 0; i < 6; i++) grass(C, x + Math.cos(i) * R * .5, top, z + Math.sin(i) * R * .5, .34 * s, r, { n: 2 }) }
       else if (kind === 'fig') tree(parts, C, x, top, z, Math.min(ROOMS[id].h - .9, 2.5 * s), r, { kind: 'gloss', n: Math.round(62 * few), crown: .27, big: 1.2 })

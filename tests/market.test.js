@@ -269,3 +269,10 @@ test('Borgå torg\'s paving draws its stones in the shader: one mesh, its zones 
   // (the stones aren't vertices: the paving stays a coarse grid of cells)
   expect(pave.geometry.attributes.position.count).toBeLessThan(10000)
 })
+
+test('without its people the market keeps everything else', () => {
+  const triangles = people => { let n = 0; marketSquare(MARKET.w, MARKET.d, () => 0, { people }).traverse(o => { if (o.geometry) n += (o.geometry.index ?? o.geometry.attributes.position).count / 3 }); return n }
+  const full = triangles(true), bare = triangles(false)
+  expect(bare).toBeLessThan(full)
+  expect(bare).toBeGreaterThan(full * .5)
+})

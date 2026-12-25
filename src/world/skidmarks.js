@@ -117,7 +117,7 @@ export function createSkidMarks(scene) {
       const side = (i & 1) ? halfTrack : -halfTrack
       const wx = car.x + fx * ax + rx * side
       const wz = car.z + fz * ax + rz * side
-      const wy = surface ? surface.at(wx, wz, car.y + 1) : car.y
+      const wy = surface ? surface.wheel(wx, wz, car.y + 1) : car.y
       if (!p.has) {
         p.has = true; p.x = wx; p.y = wy; p.z = wz
         continue

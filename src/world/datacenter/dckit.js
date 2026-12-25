@@ -60,7 +60,7 @@ const asPaint = p => typeof p === 'number' ? paint(p) : Array.isArray(p) ? paint
 
 export function createKit() {
   const rooms = {}, models = new Map()
-  let R = null, M = ID, list = 'solid', model = null
+  let R = null, M = ID, list = 'solid', model = null, shut = false
   const buf = () => model ? model.buf[list] ??= new Buf(64) : R.buf[list] ??= new Buf(4096)
   const X = (x, y, z) => M[0] * x + M[1] * y + M[2] * z + M[3], Y = (x, y, z) => M[4] * x + M[5] * y + M[6] * z + M[7], Z = (x, y, z) => M[8] * x + M[9] * y + M[10] * z + M[11]
   function vert(b, p, x, y, z, nx, ny, nz, u, w) {
@@ -74,10 +74,20 @@ export function createKit() {
     for (let i = 0; i < 8; i++) { const x = i & 1 ? x1 : x0, y = i & 2 ? y1 : y0, z = i & 4 ? z1 : z0; [X(x, y, z), Y(x, y, z), Z(x, y, z)].forEach((v, k) => { o[k * 2] = Math.min(o[k * 2], v); o[k * 2 + 1] = Math.max(o[k * 2 + 1], v) }) }
     return { x0: o[0], x1: o[1], y0: o[2], y1: o[3], z0: o[4], z1: o[5] }
   }
+  // How a walker meets what box6 made of a solid (dcwalk.js): top, how high its top is; and at: its own middle, size and turn,
+  // where it isn't square to the room, is round (r) or has a top that slopes (fall)
+  const met = (b, x0, x1, z0, z1, y0, y1, o) => {
+    const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, top = o.top ?? y1, sx = Math.hypot(M[0], M[8]) || 1, sz = Math.hypot(M[2], M[10]) || 1, c = M[0] / sx, s = -M[8] / sx
+    b.top = shut || top === Infinity ? Infinity : Math.max(Y(mx, y0, mz), Y(mx, top, mz))
+    if (o.slick) b.slick = true
+    if (o.r || o.fall || Math.min(Math.abs(c), Math.abs(s)) > .01) b.at = { x: X(mx, (y0 + y1) / 2, mz), z: Z(mx, (y0 + y1) / 2, mz), w: (x1 - x0) / 2 * sx, d: (z1 - z0) / 2 * sz, c, s, r: o.r ? o.r * sx : 0 }
+    if (o.fall) { b.fall = o.fall.map(q => q.map(v => v * sx)); b.along = o.along ?? null }
+    return b
+  }
   const K = {
     rooms, models,
     // everything until the next call belongs to this room (or is a model's)
-    room(id, spec) { R = rooms[id] ??= { id, ...spec, buf: {}, put: {}, solids: [], floors: [], lamps: [], spots: [], marks: {}, halos: [], shafts: [], things: 0 }; return K },
+    room(id, spec) { R = rooms[id] ??= { id, ...spec, buf: {}, put: {}, solids: [], steps: [], floors: [], lamps: [], spots: [], marks: {}, halos: [], shafts: [], things: 0 }; return K },
     get here() { return R },
     at(x, y, z, o, fn) { const was = M; M = mul(M, frame(x, y, z, typeof o === 'number' ? { ry: o } : o)); fn(K); M = was },
     world: (x, y, z) => [X(x, y, z), Y(x, y, z), Z(x, y, z)],
@@ -94,13 +104,27 @@ export function createKit() {
       const to = o.group ? `${name}@${o.group}` : name;
       (R.put[to] ??= []).push({ m: f, tint: o.tint ?? 0xffffff }); R.things++
       M = f
-      if (o.solid !== false) for (const s of m.solids) K.wall(...s)
+      if (o.solid !== false) for (const s of m.solids) { M = mul(f, s.m); K.wall(...s.a, o.solid === 'walk' ? { ...s.o, walk: true } : s.o) }
+      M = f
       for (const s of m.lamps) K.lamp(...s)
       M = was
     },
     // ----- what one meets -----
-    // a solid from corner to corner. dark: whether it stops light
-    wall(x0, x1, z0, z1, y0 = 0, y1 = 3, dark = true) { if (model) { model.solids.push([x0, x1, z0, z1, y0, y1, dark]); return } const b = box6(x0, x1, y0, y1, z0, z1); b.dark = dark; R.solids.push(b); return b },
+    // a solid from corner to corner. dark: whether it stops light. o says how a walker meets it, where that isn't as it stands:
+    // top: how high its top is (Infinity: nobody gets over it); slick: nobody stands on it (a plant, a lamp); fall: a top that
+    // slopes down from its middle, [[how far out, how far down], ...], along 'x' or 'z' or (left out) all round; r: it is round;
+    // walk: only a walker meets it (light and dress.js don't); ghost: the other way round
+    wall(x0, x1, z0, z1, y0 = 0, y1 = 3, dark = true, o = {}) {
+      if (model) { model.solids.push({ m: M, a: [x0, x1, z0, z1, y0, y1, dark], o: shut ? { ...o, top: Infinity } : o }); return }
+      const b = met(box6(x0, x1, y0, y1, z0, z1), x0, x1, z0, z1, y0, y1, o)
+      b.dark = dark; if (o.ghost) b.ghost = true; (o.walk ? R.steps : R.solids).push(b)
+    },
+    // something to stand on or to come over that only a walker meets
+    step: (x0, x1, z0, z1, y0, y1, o = {}) => K.wall(x0, x1, z0, z1, y0, y1, false, { ...o, walk: true }),
+    post: (x, z, r, y0, y1, o = {}) => K.step(x - r, x + r, z - r, z + r, y0, y1, { ...o, r }),
+    // what stands in here is never got up on or over, however high somebody is (a maze's walls)
+    shut(fn) { const was = shut; shut = true; fn(K); shut = was },
+
     // somewhere to stand: level, or (y1) rising from y at its x0/z0 to y1 at its x1/z1 along axis
     floor(x0, x1, z0, z1, y = 0, y1 = y, axis = 'z') {
       const a = K.world(x0, y, z0), b = axis === 'z' ? K.world(x1, y1, z1) : K.world(x1, y1, z1)
@@ -138,7 +162,7 @@ export function createKit() {
       q('z+', [[x0, y, z1], [x1, y, z1], [x1, y1, z1], [x0, y1, z1]], [0, 0, 1]); q('z-', [[x1, y, z0], [x0, y, z0], [x0, y1, z0], [x1, y1, z0]], [0, 0, -1])
       q('x+', [[x1, y, z1], [x1, y, z0], [x1, y1, z0], [x1, y1, z1]], [1, 0, 0]); q('x-', [[x0, y, z0], [x0, y, z1], [x0, y1, z1], [x0, y1, z0]], [-1, 0, 0])
       q('y+', [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], [0, 1, 0]); if (bottom) q('y-', [[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]], [0, -1, 0])
-      if (solid) K.wall(x0, x1, z0, z1, y, y1, dark)
+      if (solid) K.wall(x0, x1, z0, z1, y, y1, dark, solid === true ? {} : solid)
       return K
     },
     // a picture w × h, its middle at (x, y, z), turned ry (0: facing +z)
@@ -151,7 +175,7 @@ export function createKit() {
       for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n, c = Math.cos(a), s = Math.sin(a), u = a * Math.max(r, r2) / p.size[0]; L.push([vert(b, p, x + c * r, y, z + s * r, c * k, sl * k, s * k, u, y / p.size[1]), vert(b, p, x + c * r2, y + h, z + s * r2, c * k, sl * k, s * k, u, (y + h) / p.size[1])]) }
       for (let i = 0; i < n; i++) b.q(L[i][0], L[i + 1][0], L[i + 1][1], L[i][1])
       if (caps) for (const [e, rr, ny] of [[y, r, -1], [y + h, r2, 1]]) if (rr > .001) { const m = vert(b, p, x, e, z, 0, ny, 0, x / p.size[0], z / p.size[1]), ring = []; for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n, u = x + Math.cos(a) * rr, w = z + Math.sin(a) * rr; ring.push(vert(b, p, u, e, w, 0, ny, 0, u / p.size[0], w / p.size[1])) } for (let i = 0; i < n; i++) b.t(m, ring[i], ring[i + 1]) }
-      if (solid) { const s = Math.max(r, r2) * .88; K.wall(x - s, x + s, z - s, z + s, y, y + h) }
+      if (solid) { const s = Math.max(r, r2) * .88; K.wall(x - s, x + s, z - s, z + s, y, y + h, true, solid === true ? {} : solid) }
       return K
     },
     // a turned shape: P [[r, y], ...] from the bottom up
@@ -194,7 +218,7 @@ export function createKit() {
     },
   }
   // (every call hands the kit back, so they can be strung together)
-  for (const k of ['at', 'fine', 'glass', 'model', 'put', 'wall', 'floor', 'lamp', 'spot', 'mark', 'halo', 'shaft', 'blob']) { const f = K[k]; K[k] = (...a) => { f(...a); return K } }
+  for (const k of ['at', 'fine', 'glass', 'model', 'put', 'wall', 'step', 'post', 'shut', 'floor', 'lamp', 'spot', 'mark', 'halo', 'shaft', 'blob']) { const f = K[k]; K[k] = (...a) => { f(...a); return K } }
   return K
 }
 
@@ -236,6 +260,7 @@ export function passage(K, [x0, x1, z0, z1], y, h, axis, { floor = [0x55595e, 's
     K.quad([[x0, y, z0], [x1, y, z0], [x1, y + h, z0], [x0, y + h, z0]], [0, 0, 1], wall); K.quad([[x1, y, z1], [x0, y, z1], [x0, y + h, z1], [x1, y + h, z1]], [0, 0, -1], wall)
     K.wall(x0, x1, z0 - .5, z0, y, y + h); K.wall(x0, x1, z1, z1 + .5, y, y + h); if (lit) K.box(mx, y + h - .04, mz, .1, .03, (z1 - z0) * .7, paint(lit, 'plain', { glow: .8 }))
   }
+  K.step(x0, x1, z0, z1, y + h, y + h + .5)
   if (lit) K.lamp(mx, y + h - .3, mz, lit, i, 7)
   K.floor(x0 - .02, x1 + .02, z0 - .02, z1 + .02, y)
 }

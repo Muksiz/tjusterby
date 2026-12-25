@@ -102,11 +102,12 @@ export function planYard(h, others, free, juts = NONE) {
 // The yards of houses, each planned when first asked for (planYard; all: whatever stands there, the garages too):
 // plan(h), its things; free(x, z, pad): no hedge, fence, shed or apple trunk within pad of (x, z), for the grass;
 // forget(h): its ground has changed, plan it again
-const LOT = 8
+const LOT = 8, APPLES = 16, APPLE = THINGS.indexOf('apple')
 const HALF = { hedge: [SEG / 2, .31], shed: [1.35, 1.25], apple: [.15, .15] }, FENCE = [SEG / 2, .06]
 export function yardPlans(houses, { all = houses, free, juts = NONE }) {
   let own = yardGrid(houses), every = yardGrid(all)
   const plans = new Map(), lots = new Map(), about = [], near = []
+  let version = 0
   // (as far as a yard reaches from the middle of the biggest house)
   const reachOf = () => houses.reduce((m, h) => edgeOf(h) ? Math.max(m, Math.hypot(h.w / 2 + OPEN[0], h.d / 2 + OPEN[2])) : m, 0) + SEG
   let reach = reachOf()
@@ -135,13 +136,25 @@ export function yardPlans(houses, { all = houses, free, juts = NONE }) {
       for (let i = 0; i < l.length; i++) if (shapeD(l[i], x, z) < pad) return false
       return true
     },
-    forget(h) { plans.delete(h); lots.clear() },
+    // the apple trees' trunks, for what bumps into them (trunks.js), a small square at a time: only the yards round it
+    // are planned, and near the camera they are already
+    trunkSource: {
+      size: APPLES,
+      get version() { return version },
+      treesOf(ci, cj) {
+        const out = [], x = (ci + .5) * APPLES, z = (cj + .5) * APPLES
+        for (const h of own.near(x, z, reach + APPLES, near)) for (const [t, tx, tz, , size] of plan(h))
+          if (t === APPLE && Math.floor(tx / APPLES) === ci && Math.floor(tz / APPLES) === cj) out.push({ x: tx, z: tz, r: HALF.apple[0] * size })
+        return out
+      },
+    },
+    forget(h) { plans.delete(h); lots.clear(); version++ },
     // the houses moved, or others stand there (the same two lists, changed): the yards near them are left to forget
     houses() {
       own = yardGrid(houses); every = yardGrid(all); reach = reachOf()
       const here = new Set(houses)
       for (const h of plans.keys()) if (!here.has(h)) plans.delete(h)
-      lots.clear()
+      lots.clear(); version++
     },
   }
 }

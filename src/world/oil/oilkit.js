@@ -1,6 +1,7 @@
 // Sköldvik refinery from the inside: the kit it is built with. One call draws a thing and says how one walks on it, so
 // what is seen and what is climbed can't drift apart. Meshes are plain arrays here (assets/oil/geometry.js makes three.js of
 // them) and the walkable parts plain lists (oilwalk.js walks them). No DOM, no three.js. 1 unit = 1 metre, y up.
+import { NASTE_BLUE } from '../refineryplan.js'
 
 // ---------- paint ----------
 // keep: stays as it is where the rest has rusted. c: its colour; gloss: how sharp its shine; rust 0..1; glow 0..1 (it shines by itself); room: lit as the inside of a house;
@@ -11,8 +12,8 @@ export const PAINT = {
   steel: paint(0x8b9296, .45), dark: paint(0x4c5255, .4), red: paint(0x9c3527, .35), alu: paint(0xc6cbcb, .75), alu2: paint(0xaab1b1, .7),
   white: paint(0xe4e2d8, .5), cream: paint(0xd6cfb8, .45), green: paint(0xa3b79a, .5), green2: paint(0x7f9a80, .5), yellow: paint(0xe2b526, .45), rail: paint(0xd9a91f, .4),
   blue: paint(0x2f69a3, .5), conc: paint(0x99968c, .1), conc2: paint(0x7d7a72, .1), soot: paint(0x2a2826, .1), brick: paint(0x8d6f5c, .1),
-  naste: paint(0x1f7a46, .5), black: paint(0x17191b, .4), grate: paint(0x80878a, .4), sulfur: paint(0xe6cf2a, .1),
-  worn: paint(0xc9b894, .3, { rust: .5 }), worn2: paint(0x9a9f9e, .4, { rust: .46 }), iron: paint(0x7a4a30, .15, { rust: .85 }), beam: paint(0x2f7d52, .4), silver: paint(0xb9bfc0, .8), orange: paint(0xd9702a, .3),
+  naste: paint(NASTE_BLUE, .5), black: paint(0x17191b, .4), grate: paint(0x80878a, .4), sulfur: paint(0xe6cf2a, .1),
+  worn: paint(0xc9b894, .3, { rust: .5 }), worn2: paint(0x9a9f9e, .4, { rust: .46 }), iron: paint(0x7a4a30, .15, { rust: .85 }), beam: paint(0x2f5f9f, .4), silver: paint(0xb9bfc0, .8), orange: paint(0xd9702a, .3),
   hot: paint(0xff7a1c, 0, { glow: 1 }), ember: paint(0xff4a0c, 0, { glow: .6 }), warm: paint(0xffd9a0, 0, { glow: .8 }), cool: paint(0xe4f4ff, 0, { glow: .8 }), window: paint(0xffc97a, 0, { glow: .32 }), beacon: paint(0xff2410, 0, { glow: 1 }),
 }
 const rusty = new Map()
@@ -69,6 +70,9 @@ export function createModel(fn) { const s = createSite(); s.chunk('m'); fn(s); c
 // the same, made the first time it is asked for
 export const once = fn => { let m = null; return () => m ??= createModel(fn) }
 
+// how a round top falls away from its middle, as a solid's `fall`: r its radius, out to `to`
+const roundTop = (r, to = r) => [0, .3, .5, .7, .82, .92].map(k => Math.min(k * r, to)).map(o => [o, r - Math.sqrt(r * r - o * o)])
+
 const TAU = Math.PI * 2
 // how high a step up is taken as a stair rather than a ledge, and the walker's own size: oilwalk.js
 export const CELL = 6
@@ -82,7 +86,7 @@ export const CELL = 6
 // deep: it lies under the ground, so the undersides of what stands low are seen too
 export function createSite({ lift = null, deep = false } = {}) {
   const L = lift && { f: lift }, up = (x, z) => L ? L.f(x, z) : 0, openings = []
-  const chunks = new Map(), decks = [], ramps = [], helixes = [], solids = [], ladders = [], lamps = [], steams = [], spots = [], signs = [], flames = [], plants = [], fans = [], olds = [], panes = [], screens = [], people = []
+  const chunks = new Map(), decks = [], ramps = [], helixes = [], solids = [], ladders = [], lamps = [], steams = [], rails = [], spots = [], signs = [], flames = [], plants = [], fans = [], olds = [], panes = [], screens = [], people = []
   let ch = null, ox = 0, oy = 0, oz = 0, q = 0, old = 0, trim = PAINT.steel
   const X = (x, z) => ox + (q === 0 ? x : q === 1 ? z : q === 2 ? -x : -z), Z = (x, z) => oz + (q === 0 ? z : q === 1 ? -x : q === 2 ? -z : x)
   const DX = (x, z) => q === 0 ? x : q === 1 ? z : q === 2 ? -x : -z, DZ = (x, z) => q === 0 ? z : q === 1 ? -x : q === 2 ? -z : x
@@ -90,7 +94,7 @@ export function createSite({ lift = null, deep = false } = {}) {
   // (from the world back into the frame that is being built in)
   const local = (wx, wz) => q === 0 ? [wx - ox, wz - oz] : q === 1 ? [oz - wz, wx - ox] : q === 2 ? [ox - wx, oz - wz] : [wz - oz, ox - wx]
   const S = {
-    chunks, decks, ramps, helixes, solids, ladders, lamps, steams, spots, signs, flames, plants, fans, olds, panes, screens, people,
+    chunks, decks, ramps, helixes, solids, rails, ladders, lamps, steams, spots, signs, flames, plants, fans, olds, panes, screens, people,
     // (near: all of it is drawn only from within so many metres: what is inside a house)
     // room: the storey of a house it is in ({ x, z, w, d, y, stairs: [x, z] }): from another storey of it none of it is drawn
     chunk(name, { near = 0, room = null } = {}) { ch = chunks.get(name); if (!ch) chunks.set(name, ch = { name, near, room, main: new Buf(L), fine: new Buf(L), grate: new Buf(L), softs: [] }); return S },
@@ -156,7 +160,7 @@ export function createSite({ lift = null, deep = false } = {}) {
         for (let i = 0; i < m.m; i += 3) b.t(o + m.idx[i], o + m.idx[i + 1], o + m.idx[i + 2])
       }
       for (const q2 of model.softs) ch.softs.push({ ...q2, at: q2.at.map(([lx, ly, lz]) => { const [px, pz] = put(lx, lz); return [X(px, pz), y + oy + ly * k + up(X(px, pz), Z(px, pz)), Z(px, pz)] }) })
-      if (solid) for (const o of model.solids) { const [px, pz] = put(o.x ?? 0, o.z ?? 0); if (o.r) S.post(px, pz, o.r * k, y + o.y0 * k, y + o.y1 * k); else if (o.hw) { const t = Math.abs(c) * o.hw + Math.abs(s) * o.hd, e = Math.abs(s) * o.hw + Math.abs(c) * o.hd; S.wall(px, pz, t * 2 * k, e * 2 * k, y + o.y0 * k, y + o.y1 * k) } }
+      if (solid) for (const o of model.solids) { const [px, pz] = put(o.x ?? 0, o.z ?? 0); if (o.r) S.post(px, pz, o.r * k, y + o.y0 * k, y + o.y1 * k, { fall: o.fall }); else if (o.hw) { const t = Math.abs(c) * o.hw + Math.abs(s) * o.hd, e = Math.abs(s) * o.hw + Math.abs(c) * o.hd; S.wall(px, pz, t * 2 * k, e * 2 * k, y + o.y0 * k, y + o.y1 * k) } }
       return S
     },
     // the soft dark there is under a table or where a wall meets the floor (light: a pool of light instead): a patch w by d
@@ -219,7 +223,9 @@ export function createSite({ lift = null, deep = false } = {}) {
       return S
     },
     // a pipe along points, its corners bent
-    pipe(pts, r, p, { seg = r > .3 ? 10 : r > .12 ? 7 : 5, bend = 1.9, fine = false } = {}) {
+    pipe(pts, r, p, { seg = r > .3 ? 10 : r > .12 ? 7 : 5, bend = 1.9, fine = false, solid = false } = {}) {
+      // (solid: its level lengths are something to jump up on)
+      if (solid) for (let i = 1; i < pts.length; i++) { const [ax, ay, az] = pts[i - 1], [ex, ey, ez] = pts[i]; if (Math.abs(ay - ey) < .5 && Math.hypot(ex - ax, ez - az) > .6) S.line(ax, az, ex, ez, (ay + ey) / 2 - r, (ay + ey) / 2 + r, r, 4) }
       const W = pts.map(([x, y, z]) => [X(x, z), y + oy, Z(x, z)]).filter((p, i, a) => !i || Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1], p[2] - a[i - 1][2]) > 1e-3), line = []
       for (let i = 0; i < W.length; i++) {
         const a = W[i - 1], b = W[i], e = W[i + 1]
@@ -269,12 +275,25 @@ export function createSite({ lift = null, deep = false } = {}) {
     },
 
     // ----- what one bumps into -----
-    wall(x, z, w, d, y0, y1) { const t = q & 1, wx = X(x, z), wz = Z(x, z), h = oy + up(wx, wz); solids.push({ x: wx, z: wz, hw: (t ? d : w) / 2, hd: (t ? w : d) / 2, y0: y0 + h, y1: y1 + h }); return S },
-    post(x, z, r, y0, y1) { const wx = X(x, z), wz = Z(x, z), h = oy + up(wx, wz); solids.push({ x: wx, z: wz, r, y0: y0 + h, y1: y1 + h }); return S },
-    // a long thin wall at any angle
-    line(ax, az, bx, bz, y0, y1, r = .1) {
-      const a = [X(ax, az), Z(ax, az)], b = [X(bx, bz), Z(bx, bz)], n = L ? Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 8)) : 1, at = k => [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]
-      for (let k = 0; k < n; k++) { const p = at(k), e = at(k + 1), h = oy + up((p[0] + e[0]) / 2, (p[1] + e[1]) / 2); solids.push({ ax: p[0], az: p[1], bx: e[0], bz: e[1], r, y0: y0 + h, y1: y1 + h }) }
+    // y1 is where its top is seen to be: up there one stands, if it is wide enough and the jump reaches (oilwalk.js).
+    // along: it lies along 'x' or 'z' and its top is round (a vessel). fall: how far under y1 its top is [so far out, so
+    // deep]..., from the middle (post) or from the middle line (along). dome: a ball's top, of that radius
+    wall(x, z, w, d, y0, y1, { along = null, fall = null } = {}) {
+      const t = q & 1, wx = X(x, z), wz = Z(x, z), h = oy + up(wx, wz), o = { x: wx, z: wz, hw: (t ? d : w) / 2, hd: (t ? w : d) / 2, y0: y0 + h, y1: y1 + h }
+      if (along) { o.along = (along === 'x') === !t ? 'x' : 'z'; o.fall = fall ?? roundTop((along === 'x' ? d : w) / 2) }
+      solids.push(o)
+      return S
+    },
+    post(x, z, r, y0, y1, { dome = 0, fall = null } = {}) {
+      const wx = X(x, z), wz = Z(x, z), h = oy + up(wx, wz), o = { x: wx, z: wz, r, y0: y0 + h, y1: y1 + h }
+      if (dome) o.fall = roundTop(dome, r); else if (fall) o.fall = fall
+      solids.push(o)
+      return S
+    },
+    // a long thin wall at any angle (slick: nobody can stand on it)
+    line(ax, az, bx, bz, y0, y1, r = .1, most = 8, slick = false) {
+      const a = [X(ax, az), Z(ax, az)], b = [X(bx, bz), Z(bx, bz)], n = L ? Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / most)) : 1, at = k => [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]
+      for (let k = 0; k < n; k++) { const p = at(k), e = at(k + 1), h = oy + up((p[0] + e[0]) / 2, (p[1] + e[1]) / 2); solids.push({ ax: p[0], az: p[1], bx: e[0], bz: e[1], r, y0: y0 + h, y1: y1 + h, slick }) }
       return S
     },
 
@@ -318,7 +337,7 @@ export function createSite({ lift = null, deep = false } = {}) {
       const l = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(l / 1.8)), c = PAINT.rail
       S.bar(x0, y0 + 1.08, z0, x1, y1 + 1.08, z1, .05, c); S.bar(x0, y0 + .56, z0, x1, y1 + .56, z1, .035, c, { fine: true }); S.bar(x0, y0 + .07, z0, x1, y1 + .07, z1, .02, c, { h: .13, fine: true })
       for (let k = 0; k <= n; k++) { const t = k / n, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t, y = y0 + (y1 - y0) * t; S.bar(x, y, z, x, y + 1.08, z, .045, c, { fine: true }) }
-      return S
+      return S.bars(x0, z0, x1, z1, y0, y1)
     },
     // a round gallery from r0 to r1; gaps: angles its railing is open round
     gallery(x, z, r0, r1, y, { seg = 18, gaps = [], see = true, rail = true, name = '', cone = 0, draw = true } = {}) {
@@ -344,6 +363,12 @@ export function createSite({ lift = null, deep = false } = {}) {
     rail2(x0, z0, x1, z1, y) {
       const c = PAINT.rail
       S.bar(x0, y + 1.08, z0, x1, y + 1.08, z1, .05, c); S.bar(x0, y + .56, z0, x1, y + .56, z1, .035, c, { fine: true }); S.bar(x0, y, z0, x0, y + 1.08, z0, .045, c, { fine: true })
+      return S.bars(x0, z0, x1, z1, y, y)
+    },
+    // what the railing is to somebody who jumps: over it or not at all. a, b: the height of its foot at either end
+    bars(x0, z0, x1, z1, y0, y1) {
+      const ax = X(x0, z0), az = Z(x0, z0), bx = X(x1, z1), bz = Z(x1, z1)
+      rails.push({ ax, az, bx, bz, a: y0 + oy + up(ax, az), b: y1 + oy + up(bx, bz) })
       return S
     },
     // a flight of open steps, its middle line from (x0, z0) at y0 to (x1, z1) at y1, w wide; along x or z

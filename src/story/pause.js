@@ -1,4 +1,4 @@
-// The pause menu. showMap(box, or null when it is put away): the map of where the player is, a level's own or the computer's (main.js).
+// The pause menu. showMap(box, or null when it is put away; the id of an activity to open it at, activities.js): the map of where the player is, a level's own or the computer's (main.js).
 export function createPause(dialog, { showMap, journal, resume, escaping, settings, change, reload, reset, above, dev = null }) {
   const $ = s => dialog.querySelector(s)
   if (!dev) { $('#devTab').remove(); $('#devtools').remove() }
@@ -17,15 +17,23 @@ export function createPause(dialog, { showMap, journal, resume, escaping, settin
     })
     dialog.querySelector('.sound').dataset.level = v === 0 ? 'off' : v < 50 ? 'low' : 'high'
   }
-  // a section for each mission, what is done in it struck through
+  // what journal() (journal.js) says there is to do. An entry unfolds to what it is about and a button to its place on the
+  // level's map; only one is unfolded at a time
+  const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e }
+  const struck = (text, done) => el(done ? 's' : 'span', '', text)
+  function fold(name, open, cls, head, count, ...kids) {
+    const d = el('details', cls, el('summary', '', head, ...(count ? [el('small', '', count)] : [])), ...kids)
+    if (name) d.name = name
+    d.open = open
+    return d
+  }
+  function onMap(id) { const b = el('button', 'find', 'Visa på kartan'); b.type = 'button'; b.onclick = () => showAt(id); return b }
+  const entry = e => el('li', '', fold('todo', false, 'todo', struck(e.title, e.done), e.done ? '' : e.progress, el('div', '', ...(e.where ? [el('small', '', e.where)] : []), el('p', '', e.text), ...(e.at ? [onMap(e.at)] : []))))
   function drawJournal() {
-    $('#journal').replaceChildren(...journal().map(({ title, items }) => {
-      const section = document.createElement('section'), h = document.createElement('h2'), ul = document.createElement('ul')
-      h.textContent = title
-      ul.append(...items.map(({ text, done }) => { const li = document.createElement('li'), t = document.createElement(done ? 's' : 'span'); t.textContent = text; li.append(t); return li }))
-      section.append(h, ul)
-      return section
-    }))
+    $('#journal').replaceChildren(...journal().map(({ title, items, at, groups = [] }) => el('section', '',
+      el('h2', '', title), el('ul', 'steps', ...items.map(({ text, done, progress }) => el('li', '', struck(text, done), ...(progress && !done ? [' ', el('small', '', progress)] : [])))), ...(at ? [onMap(at)] : []),
+      ...groups.map(g => fold('', g.open, 'group', el('h3', '', g.title), g.count, el('ul', '', ...g.entries.map(entry)))),
+    )))
   }
   let panel = null
   function confirm(on) {
@@ -33,16 +41,17 @@ export function createPause(dialog, { showMap, journal, resume, escaping, settin
     $('#confirmReset').hidden = !on
     if (on) $('#cancelReset').focus()
   }
-  function select(button) {
+  // at: an activity's id: the map opened there
+  function select(button, at) {
     const next = $('#' + button.dataset.panel)
-    if (next === panel) return
+    if (next === panel && !at) return
     if (panel === map) showMap(null)
     if (panel) panel.hidden = true
     confirm(false)
     panel = next
     panel.hidden = false
     for (const b of buttons) b.setAttribute('aria-pressed', String(b === button))
-    if (panel === map) showMap(map)
+    if (panel === map) showMap(map, at)
   }
   for (const button of buttons) {
     button.onpointerenter = e => {
@@ -52,13 +61,18 @@ export function createPause(dialog, { showMap, journal, resume, escaping, settin
     }
     button.onclick = () => select(button)
   }
+  // the map, opened at an activity (from the journal)
+  const showAt = id => { buttons[0].focus({ preventScroll: true }); select(buttons[0], id) }
   function back() {
     if (!$('#confirmReset').hidden) { confirm(false); $('#resetStory').focus() }
     else if (!escaping()) resume()
   }
   dialog.oncancel = e => { e.preventDefault(); back() }
+  const journalTab = $('#journalTab')
   dialog.addEventListener('keydown', e => {
     e.stopPropagation()
+    // (J opens the journal, here as in the game, and puts it away again)
+    if (e.code === 'KeyJ' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) { if (panel === $('#journal')) resume(); else { journalTab.focus({ preventScroll: true }); select(journalTab) } } return }
     if (e.key === 'Escape') { e.preventDefault(); if (!e.repeat) back(); return }
     const i = buttons.indexOf(e.target)
     if (i < 0 || !['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return
@@ -101,8 +115,10 @@ export function createPause(dialog, { showMap, journal, resume, escaping, settin
     for (const t of dev.trafficTools) button('#traffic', t.name, () => { resume(); dev.use(t.id) })
   }
   return {
+    showAt,
     // place: where the player is: its colours (placethemes.css); up: Tycoon, the map seen from above, can be entered from here (only in first person out on the map)
-    show(place, up = false) { dialog.dataset.theme = place; $('#above').hidden = !up; for (const [id, b] of jumps) b.disabled = id === place; sync(); drawJournal(); dialog.showModal(); select(buttons[0]) },
+    // journal: opened at the journal instead of the map
+    show(place, up = false, journal = false) { dialog.dataset.theme = place; $('#above').hidden = !up; for (const [id, b] of jumps) b.disabled = id === place; sync(); drawJournal(); dialog.showModal(); if (journal) journalTab.focus({ preventScroll: true }); select(journal ? journalTab : buttons[0]) },
     close() {
       if (panel === map) showMap(null)
       panel.hidden = true

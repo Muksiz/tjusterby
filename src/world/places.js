@@ -20,7 +20,7 @@ import {
   nameSign, lightPools, mazeMeshes, rusted, rustPipe, bushMesh,
 } from '../assets/buildings/refinerysite.js'
 import { oldBushes } from './refinerygreen.js'
-import { rackRuns, bundFloor, workersOut, flareLook, flareTurn, barStep, ROADS, fenceRuns, unitHut, MAST_H, CDU_K, BAR_NEAR, BAY_X, BAYS, TIER, stackR } from './refineryplan.js'
+import { rackRuns, bundFloor, workersOut, flareLook, flareTurn, barStep, leafStep, LEAF, GATE, ROADS, fenceRuns, unitHut, MAST_H, CDU_K, BAR_NEAR, BAY_X, BAYS, TIER, stackR } from './refineryplan.js'
 
 // the stacks banded red and white (by their place in STACKS), and how far apart the lamps under the racks are
 const BANDED = [0, 3], RACK_LAMP = 14
@@ -230,9 +230,9 @@ export function buildRefinery(scene, plan, heightAt, emit, { sign = null } = {})
     g.add(signN, post)
   }
   scene.add(g)
-  // the barriers lift for a truck near them (trucks: their objects, or null), the terminal's arms come down onto a
-  // truck standing at its bay
-  const lift = gate.arms.map(() => 0)
+  // the sliding gates open and the barriers lift for a truck near them (trucks: their objects, or null), the terminal's
+  // arms come down onto a truck standing at its bay
+  const lift = gate.arms.map(() => 0), slid = gate.leaves.map(() => 0)
   let last = 0
   // (whose turn it is, and how brightly it burns: 0 by day; for its streak on the water, index.js)
   const burning = { i: 0, flame: 0 }
@@ -259,6 +259,10 @@ export function buildRefinery(scene, plan, heightAt, emit, { sign = null } = {})
       lift[i] = barStep(lift[i], trucks ? barrierUp(arm, trucks) : false, still ? 1 : dt)
       arm.pivot.rotation.set(0, arm.pivot.userData.turn, lift[i] * Math.PI / 2 * .95)
     })
+    gate.leaves.forEach((leaf, i) => {
+      slid[i] = leafStep(slid[i], trucks ? leafOpen(leaf, trucks) : false, still ? 1 : dt)
+      leaf.obj.position.z = slid[i] * leaf.slide
+    })
     for (const bay of terminal.arms) {
       const on = !!trucks && atBay(bay, trucks)
       bay.down.visible = on; bay.up.visible = !on
@@ -271,6 +275,8 @@ export function buildRefinery(scene, plan, heightAt, emit, { sign = null } = {})
 // a bay?
 const objOf = o => o.obj ?? o
 const barrierUp = (arm, trucks) => trucks.some(t => { const o = objOf(t); return o.visible !== false && Math.abs(o.position.z - arm.z) < 2.2 && Math.abs(o.position.x - arm.x) < BAR_NEAR })
+// (in its half of the gate, or on the road up to it)
+const leafOpen = (leaf, trucks) => trucks.some(t => { const o = objOf(t), v = (o.position.z - GATE.z) * leaf.side; return o.visible !== false && v > 0 && v < 9 && Math.abs(o.position.x - leaf.x) < LEAF.near })
 const atBay = (bay, trucks) => trucks.some(t => { const o = objOf(t); return o.visible !== false && Math.abs(o.position.z - bay.z) < 1.5 && Math.abs(o.position.x - BAY_X) < 6 })
 
 // Traffic cones and a red and white barrier across each way into a cut road (cuts.js cutEnds: [{ x, z, dx, dz, w }],

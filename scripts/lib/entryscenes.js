@@ -1,7 +1,7 @@
 // The loading screens' scenes: where scripts/look.js stands for each (look: its arguments, scripts/entryart.js) and what
 // the picture is painted with (paint). With a car, it is parked on the road nearest [x, z] first and the camera looks at
 // it: along the road (dir 1 or -1), from: the camera's heading less the car's (0: from behind, 180: from the front), dist,
-// up, pitch and fov as look.js has them. When each scene is shown: src/entry.js.
+// up, pitch and fov as look.js has them. empty: Borgå's market without its people, only the stands. When each scene is shown: src/entry.js.
 
 const map = (season, time, ...look) => ['--in', 'map', '--board', 'main', '--built', '--season', season, '--weather', 'clear', '--time', time, ...look]
 const evening = { dark: [44, 12, 84], light: [255, 186, 128] }, night = { dark: [38, 52, 150], light: [255, 214, 150], con: 1.1, mix: .34, gamma: .72 }
@@ -15,7 +15,7 @@ export const SCENES = {
   'supra-vinter': { car: { kind: 'supra', near: [1106, 169], dir: 1, from: 152 }, paint: { ...snow, crop: [.5, .42, 1.2] }, look: map('winter', 'morning', '--dist', '6.5', '--up', '.5', '--pitch', '-5', '--fov', '48') },
   'supra-var': { car: { kind: 'supra', near: [1850, 494], dir: 1, from: 30 }, paint: { ...day, crop: [.6, .42, 1.2] }, look: map('spring', 'day', '--dist', '7', '--up', '.6', '--pitch', '-5', '--fov', '48') },
   // ---------- the map, all the year round ----------
-  marknad: { paint: evening, look: map('summer', 'evening', 'market', '--dist', '34', '--heading', '270', '--pitch', '-7') },
+  marknad: { empty: true, paint: evening, look: map('summer', 'evening', '1806.7,324.4', '--dist', '34', '--heading', '270', '--pitch', '-7') },
   station: { paint: evening, look: map('summer', 'evening', 'borgaSt', '--dist', '60', '--heading', '270', '--pitch', '-10') },
   aker: { paint: day, look: map('summer', 'morning', '960,480', '--dist', '40', '--heading', '315', '--pitch', '-6') },
   skog: { paint: evening, look: map('summer', 'evening', '1300,1900', '--dist', '90', '--heading', '250', '--pitch', '-5') },

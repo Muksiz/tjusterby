@@ -94,7 +94,7 @@ export function exchanger(S, len = 5, r = .6, rnd = Math.random, stack = 1) {
     for (const s of [-1, 1]) S.pipe([[s * len * .3, y + r * .9, 0], [s * len * .3, y + r + .5, 0], [s * len * .3, y + r + .5, s * (r + .5)], [s * len * .3, .1, s * (r + .5)]], r * .22, C.green)
   }
   for (const s of [-1, 1]) S.box(s * len * .28, 0, 0, .3, .8, r * 1.7, C.conc)
-  S.wall(0, 0, len + .4, r * 2 + .2, 0, (r * 2 + .5) * stack + .7)
+  S.wall(0, 0, len + .3, r * 2.1, 0, (r * 2 + .5) * stack + .2, { along: 'x' })
 }
 export function drum(S, r, h, rnd = Math.random) {
   const p = rnd() < .5 ? C.white : C.alu
@@ -103,7 +103,7 @@ export function drum(S, r, h, rnd = Math.random) {
   S.lathe(0, .6, 0, [[r * 1.02, h * .45], [r * 1.02, h * .52]], C.alu2, { seg: 14, fine: true })
   S.pipe([[0, h + .55, 0], [0, h + 1.05, 0], [r + .35, h + 1.05, 0], [r + .35, 0, 0]], .09, C.green)
   S.cyl(r * .5, h * .55, r * .9, .12, .16, C.white, { seg: 10, fine: true })
-  S.post(0, 0, r + .05, 0, h + .6)
+  S.post(0, 0, r + .05, 0, h + .55)
 }
 export function pump(S, rnd = Math.random) {
   S.box(0, 0, 0, 2.3, .28, 1, C.conc)
@@ -112,14 +112,14 @@ export function pump(S, rnd = Math.random) {
   S.lathe(.72, .72, 0, [[0, -.3], [.36, -.26], [.42, 0], [.36, .26], [0, .3]], C.steel, { axis: 'x', seg: 12 })
   S.pipe([[.72, 1.1, 0], [.72, 2.5, 0], [.72, 2.5, 1.1], [.72, 0, 1.1]], .11, C.green); S.valve(.72, 1.55, 0, .11, C.dark, 'y')
   S.pipe([[1, .72, 0], [1.5, .72, 0], [1.5, 0, 0]], .13, C.alu)
-  S.wall(0, 0, 2.4, 1, 0, 1.2)
+  S.wall(0, 0, 2.3, 1, 0, .28); S.wall(-.05, 0, 2.3, .78, 0, 1.12, { along: 'x' })
 }
 // a stand of valves on a header
 function manifold(S, rnd) {
   const p = PIPES[rnd() * PIPES.length | 0]
   S.pipe([[-1.5, 0, 0], [-1.5, 1.05, 0], [1.5, 1.05, 0], [1.5, 0, 0]], .13, p)
   for (let k = 0; k < 4; k++) { const x = -1.05 + k * .7; S.pipe([[x, 1.05, 0], [x, 1.95, 0], [x, 1.95, -.5], [x, 0, -.5]], .06, p); S.valve(x, 1.5, 0, .07, C.dark, 'y') }
-  S.wall(0, -.2, 3.2, .8, 0, 1.9)
+  S.wall(0, -.2, 3.2, .8, 0, 1.18)
 }
 function cabinet(S) {
   S.box(0, 0, 0, 1.5, 1.9, .6, C.cream, { solid: true }); S.box(0, .95, .31, 1.2, .5, .02, C.dark, { fine: true })
@@ -141,7 +141,7 @@ export function column(S, { h, r, r1 = r, rings, first = 0, turn = 1, bridges = 
   if (top === 'dome') { S.lathe(0, h, 0, [[r1, 0], [r1 * .92, r1 * .3], [r1 * .6, r1 * .52], [0, r1 * .62]], p, { seg }) } else { S.lathe(0, h, 0, [[r1, 0], [r1 * 1.08, 0], [r1 * 1.08, .9], [r1 * .86, .9], [r1 * .86, -3]], C.soot, { seg, sharp: true }) }
   if (top === 'dome') for (let y = 3; y < h; y += 3.1) S.lathe(0, y, 0, [[at(y), -.09], [at(y) * 1.012 + .015, -.06], [at(y) * 1.012 + .015, .06], [at(y), .09]], C.alu2, { seg, fine: true })
   // (it narrows, and so does what one bumps into)
-  { const cuts = [0, ...rings, h]; for (let k = 1; k < cuts.length; k++) S.post(0, 0, at(cuts[k - 1]) + .03, cuts[k - 1], cuts[k]) }
+  { const cuts = [0, ...rings, h]; for (let k = 1; k < cuts.length; k++) S.post(0, 0, at(cuts[k - 1]) + .03, cuts[k - 1], cuts[k]); if (top === 'dome') S.post(0, 0, r1, h - .5, h + r1 * .62, { fall: [[0, 0], [r1 * .6, r1 * .1], [r1 * .92, r1 * .32], [r1, r1 * .62]] }) }
   rings.forEach((y, k) => {
     const R = at(y) + wide, q = (first + k * turn + 40) % 4, below = k ? rings[k - 1] : 0, next = k < rings.length - 1 ? (first + (k + 1) * turn + 40) % 4 : null
     const gaps = [...(ladder && (k || foot) ? [q] : []), ...(next !== null && ladder ? [next] : []), ...(bridges[k] ?? [])].map(g => g * Math.PI / 2)
@@ -206,7 +206,7 @@ export function furnace(S, { w = 16, d = 8, h = 11, stack = 34, lamp = 'sodium',
   const gw = Math.min(2.6, d * .4), gy = y0 + .9, gh = 2.4
   for (const s of [-1, 1]) S.box(-W, y0, s * (D + gw) / 2 - 0, .16, h, D - gw, wall)
   S.box(-W, y0, 0, .16, gy - y0, gw * 2 + .02, wall); S.box(-W, gy + gh, 0, .16, y0 + h - gy - gh, gw * 2 + .02, wall)
-  S.box(0, y0 - .2, 0, w, .2, d, C.dark); S.wall(0, 0, w + .3, d + .3, y0 - .2, y0 + h + 4)
+  S.box(0, y0 - .2, 0, w, .2, d, C.dark); S.wall(0, 0, w + .3, d + .3, y0 - .2, y0 + h); S.wall(0, 0, w * .6, d * .6, y0, y0 + h + 4.2); S.post(w * .18, 0, 1.3, y0 + h, y0 + h + 4 + stack)
   // inside: glowing brick, tubes up the walls, a row of flames
   const lin = cold ? C.brick : BRICK, tube = cold ? C.dark : TUBE
   S.box(0, y0 + .01, 0, w - .4, .05, d - .4, lin); S.box(0, y0 + h - .4, 0, w - .4, .1, d - .4, lin)
@@ -244,7 +244,7 @@ export function airCooler(S, w, d, y) {
     S.lathe(x, y + .9, z, [[r, 0], [r, .55], [r - .08, .55], [r - .08, 0]], C.steel, { seg: 18, sharp: true }); S.fan(x, y + 1.25, z, r - .12)
     S.steam(x, y + 1.6, z, .16, { rise: 1.6, size: 1.1 })
   }
-  S.wall(0, 0, w, d, y, y + 1.6)
+  S.wall(0, 0, w, d, y, y + .9); for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) S.post(-w / 2 + (i + .5) * w / nx, -d / 2 + (j + .5) * d / nz, Math.min(w / nx, d / nz) * .42, y, y + 1.28)
 }
 
 // ---------- the units ----------
@@ -277,14 +277,14 @@ export function unit(S, kind, { L, D, rnd, reach, ok, old = false, doors = [] })
     const r = 1.9, zf = deep ? up : 5
     S.at(-3, 0, zf, 0, () => {
       frame(S, { nx: 4, nz: 1, bay: 7, levels: LEVELS.slice(0, 3), stair: 'e', lamp, rnd, color: C.red, holes: [[-10.5, 0, r], [-3.5, 0, r], [3.5, 0, r]], gaps: { [WALK]: { s: [[-.65, .65]] } } })
-      for (const x of [-10.5, -3.5, 3.5]) { S.lathe(x, 0, 0, [[r * .5, 1], [r * .55, 2.4], [r, 4], [r, 20.6], [r * .8, 21.4], [0, 21.8]], C.cream, { seg: 20 }); S.post(x, 0, r + .1, 2, 21); S.pipe([[x, 21.6, 0], [x, 23.6, 0], [x + 3.5, 23.6, 0], [x + 3.5, 3, 0], [x + 3.5, 3, -2.6]], .32, C.alu); S.lamp(x, 23.8, .8, 'cold', .8) }
+      for (const x of [-10.5, -3.5, 3.5]) { S.lathe(x, 0, 0, [[r * .5, 1], [r * .55, 2.4], [r, 4], [r, 20.6], [r * .8, 21.4], [0, 21.8]], C.cream, { seg: 20 }); S.post(x, 0, r + .1, 2, 21.8, { fall: [[0, 0], [r * .8, .4], [r, 1.2]] }); S.pipe([[x, 21.6, 0], [x, 23.6, 0], [x + 3.5, 23.6, 0], [x + 3.5, 3, 0], [x + 3.5, 3, -2.6]], .32, C.alu); S.lamp(x, 23.8, .8, 'cold', .8) }
     })
     link(-3, zf + 3.5)
   } else if (kind === 'fcc') {
     S.at(-6, 0, back, 0, () => {
       frame(S, { nx: 3, nz: 2, bay: 7.4, levels: LEVELS, stair: 'w', lamp, rnd, color: C.red, holes: [[-4.4, 0, 3.7], [6.2, 0, 2.7]], gaps: { [WALK]: { s: [[-.65, .65]], e: [[-.65, .65]] } } })
-      S.lathe(-4.4, 0, 0, [[1.2, 2.4], [1.4, 4.2], [3.7, 8], [3.7, 24], [2.2, 28], [2.2, 35], [1.4, 36.4], [0, 36.8]], C.alu, { seg: 28 }); S.post(-4.4, 0, 3.8, 0, 26); S.post(-4.4, 0, 2.3, 26, 37)
-      S.lathe(6.2, 0, 0, [[.9, 4], [2.7, 8.4], [2.7, 32.4], [1.6, 34], [0, 34.6]], C.cream, { seg: 24 }); S.post(6.2, 0, 2.8, 0, 35)
+      S.lathe(-4.4, 0, 0, [[1.2, 2.4], [1.4, 4.2], [3.7, 8], [3.7, 24], [2.2, 28], [2.2, 35], [1.4, 36.4], [0, 36.8]], C.alu, { seg: 28 }); S.post(-4.4, 0, 3.8, 0, 25.6, { fall: [[0, 0], [2.4, 0], [3.7, 1.6]] }); S.post(-4.4, 0, 2.3, 25, 36.8, { fall: [[0, 0], [1.4, .4], [2.2, 1.8]] })
+      S.lathe(6.2, 0, 0, [[.9, 4], [2.7, 8.4], [2.7, 32.4], [1.6, 34], [0, 34.6]], C.cream, { seg: 24 }); S.post(6.2, 0, 2.8, 0, 34.6, { fall: [[0, 0], [1.6, .6], [2.7, 2.2]] })
       S.pipe([[-4.4, 36, 0], [-4.4, 40, 0], [6.2, 40, 0], [6.2, 34, 0]], .95, C.alu, { seg: 16 }); S.pipe([[-4.4, 3.4, 0], [-1.4, 3.4, 0], [6.2, 9, 0]], .6, C.alu, { seg: 12 })
       S.lamp(1, 41.4, 0, 'red', 1); S.steam(-2, 37.4, 0, .8); for (const x of [-2, 4]) S.lamp(x, 37, 3, 'cold', 1)
     })
@@ -294,9 +294,9 @@ export function unit(S, kind, { L, D, rnd, reach, ok, old = false, doors = [] })
   } else if (kind === 'sulfur') {
     S.at(-8, 0, back, 0, () => frame(S, { nx: 3, nz: 2, levels: LEVELS.slice(0, 2), stair: 'w', lamp, rnd, color: old ? C.steel : C.yellow, gaps: { [WALK]: { s: [[-.65, .65]] } } }))
     S.at(13, 0, back, 0, () => column(S, { h: 44, r: 1.5, r1: 1.2, rings: [8, 16.5, 25, 33.5], p: C.conc2, top: 'stack', lamp }))
-    for (let k = 0; k < 2; k++) S.at(-10, 0, (deep ? up - 3 : 5) + k * 5.5, 0, () => { S.vessel(0, 2.4, 0, 1.7, 13, k ? C.white : C.alu); for (const x of [-4, 4]) S.box(x, 0, 0, .7, 1.4, 2.6, C.conc); S.wall(0, 0, 13, 3.2, 0, 4.1); S.pipe([[2, 4, 0], [2, 5.4, 0], [9.5, 5.4, 0], [9.5, 0, 0]], .22, C.green) })
+    for (let k = 0; k < 2; k++) S.at(-10, 0, (deep ? up - 3 : 5) + k * 5.5, 0, () => { S.vessel(0, 2.4, 0, 1.7, 13, k ? C.white : C.alu); for (const x of [-4, 4]) S.box(x, 0, 0, .7, 1.4, 2.6, C.conc); S.wall(0, 0, 13, 3.4, 0, 4.1, { along: 'x' }); S.pipe([[2, 4, 0], [2, 5.4, 0], [9.5, 5.4, 0], [9.5, 0, 0]], .22, C.green) })
     // the sulphur, in a heap under its own lamps
-    if (deep) S.at(11, 0, up + 2, 0, () => { S.lathe(0, 0, 0, [[6, 0], [4.6, 1], [2.4, 2.5], [.6, 3.3], [0, 3.4]], C.sulfur, { seg: 22 }); S.post(0, 0, 4.4, 0, 3); for (const s of [-1, 1]) { S.box(0, 0, s * 6.6, 14, 1.4, .3, C.conc, { solid: true }); S.bar(s * 6.6, 0, 6.6, s * 6.6, 6, 6.6, .12, C.steel); S.lamp(s * 6.4, 6, 6.2, 'cold', 1.6) } })
+    if (deep) S.at(11, 0, up + 2, 0, () => { S.lathe(0, 0, 0, [[6, 0], [4.6, 1], [2.4, 2.5], [.6, 3.3], [0, 3.4]], C.sulfur, { seg: 22 }); S.post(0, 0, 6, 0, 3.35, { fall: [[0, 0], [.6, .1], [2.4, .9], [4.6, 2.4], [6, 3.3]] }); for (const s of [-1, 1]) { S.box(0, 0, s * 6.6, 14, 1.4, .3, C.conc, { solid: true }); S.bar(s * 6.6, 0, 6.6, s * 6.6, 6, 6.6, .12, C.steel); S.lamp(s * 6.4, 6, 6.2, 'cold', 1.6) } })
     if (!old) link(-8, back + 7)
   } else if (kind === 'hydro') {
     chain(S, { x: -10.5, z: back, rnd, lamp, cols: [{ h: 36, r: 2.2, p: C.cream }, { h: 36, r: 2.2, p: C.cream }], bridgeAt: WALK })
@@ -308,7 +308,7 @@ export function unit(S, kind, { L, D, rnd, reach, ok, old = false, doors = [] })
 // a structure and two columns beside it, bridged together at the second floor and again higher up
 function chain(S, { x, z, rnd, lamp, cols, cooler = false, bridgeAt }) {
   const top = LEVELS[3], g = { [WALK]: { e: [[-.65, .65]], ...(bridgeAt ? { s: [[-.65, .65]] } : {}) }, [top]: {} }
-  S.at(x, 0, z, 0, () => { frame(S, { nx: 3, nz: 2, levels: LEVELS.slice(0, 4), stair: 'w', lamp, rnd, gaps: g }); if (cooler) airCooler(S, 14, 8, top + .02); else S.at(0, top, 0, 0, () => { S.vessel(0, 2.3, -1, 1.5, 12, C.white); for (const e of [-3.5, 3.5]) S.box(e, 0, -1, .5, 1.2, 2.4, C.steel); S.wall(0, -1, 12, 3, 0, 4) }) })
+  S.at(x, 0, z, 0, () => { frame(S, { nx: 3, nz: 2, levels: LEVELS.slice(0, 4), stair: 'w', lamp, rnd, gaps: g }); if (cooler) airCooler(S, 14, 8, top + .02); else S.at(0, top, 0, 0, () => { S.vessel(0, 2.3, -1, 1.5, 12, C.white); for (const e of [-3.5, 3.5]) S.box(e, 0, -1, .5, 1.2, 2.4, C.steel); S.wall(0, -1, 12, 3, 0, 3.8, { along: 'x' }) }) })
   let from = x + 10.5
   cols.forEach((c, i) => {
     const R = c.r + GALLERY, cx = from + (i ? 2.6 : 4.8) + R, rings = [WALK]
@@ -336,6 +336,8 @@ function yard(S, { L, rnd, lamp, z, old }) {
   const y = 3.6, z0 = z + 4.6
   for (let x = -L / 2 + 1; x <= L / 2 - .9; x += (L - 2) / Math.round((L - 2) / 7)) { for (const e of [z0, z0 + 3.4]) { S.bar(x, 0, e, x, y + 1.6, e, .22, C.steel); S.post(x, e, .16, 0, y + 1) } for (const h of [y - .1, y + 1.5]) S.bar(x, h, z0, x, h, z0 + 3.4, .18, C.steel); S.lamp(x, y - .4, z0 + 1.7, lamp, .7) }
   for (const h of [y, y + 1.6]) for (let k = 0; k < 6; k++) { const r = rnd.range(.09, .22); S.pipe([[-L / 2 + .3 + k * .2, 0, z0 + .4 + k * .52], [-L / 2 + .3 + k * .2, h + r, z0 + .4 + k * .52], [L / 2 - .3 - k * .2, h + r, z0 + .4 + k * .52], [L / 2 - .3 - k * .2, 0, z0 + .4 + k * .52]], r, PIPES[rnd() * 8 | 0]) }
+  // (up there one walks from pipe to pipe)
+  for (const h of [y, y + 1.6]) S.wall(0, z0 + 1.7, L - 2, 3, h - .05, h + .3)
   if (!old) for (const s of [-1, 1]) S.steam(s * L * .3, y + 2, z0 + 1, .6, { rise: 1.6, size: 1 })
 }
 // the compressor house: a roof on columns, open at the sides, three big machines under green lamps
@@ -343,12 +345,13 @@ export function compressors(S, w, d) {
   const h = 8, W = w / 2, D = d / 2
   for (let i = 0; i <= Math.round(w / 6); i++) { const x = -W + i * w / Math.round(w / 6); for (const s of [-1, 1]) { S.bar(x, 0, s * D, x, h, s * D, .3, C.steel); S.post(x, s * D, .2, 0, h); S.bar(x, h, s * D, x, h + 1.8, 0, .22, C.steel) } }
   for (const s of [-1, 1]) { S.bar(-W - .4, h + .05, s * (D + .3), W + .4, h + .05, s * (D + .3), .2, C.steel); for (let x = -W - .3; x < W + .4; x += .5) S.bar(x, h + .12, s * (D + .5), x, h + 2, 0, .5, C.alu2, { h: .05 }) }
+  S.wall(0, 0, w + .8, d + 1, h, h + 2.05, { along: 'x', fall: [[0, 0], [D + .5, 1.9]] })
   const n = Math.floor(w / 7)
   for (let k = 0; k < n; k++) S.at(-W + (k + .5) * w / n, 0, 0, 0, () => {
     S.box(0, 0, 0, 4.6, .6, 5.6, C.conc); S.lathe(0, 1.9, .9, [[0, -1.5], [1, -1.4], [1.15, -1], [1.15, .8], [.7, 1.1], [.3, 1.2], [.3, 1.8]], C.green2, { axis: 'z', seg: 18, sharp: true })
     S.lathe(0, 1.9, -1.7, [[.3, 0], [.95, .1], [1.05, .3], [1.05, 1], [0, 1.05]], C.blue, { axis: 'z', seg: 18, sharp: true })
     for (const s of [-1, 1]) S.pipe([[s * .7, 2.6, .6], [s * .7, 4.6, .6], [s * 1.8, 4.6, .6], [s * 1.8, .2, .6]], .3, C.alu)
-    S.wall(0, 0, 4.6, 5.6, 0, 3.4)
+    S.wall(0, 0, 4.6, 5.6, 0, .6); S.wall(0, -.2, 2.3, 5, 0, 3.05, { along: 'z' }); for (const s of [-1, 1]) S.post(s * 1.8, .6, .3, 0, 4.6)
     for (const z of [-D + 2, D - 2]) S.lamp(0, h - .3, z, 'green', 1.6)
   })
 }
@@ -358,7 +361,7 @@ export function chimney(S, h, r, bands) {
   const rings = []; for (let y = 9; y < h * .84; y += 9.2) rings.push(y)
   column(S, { h, r, r1: r * .68, rings, first: 0, turn: 2, p: C.conc2, top: 'stack', bands, lamp: 'sodium', wide: 1.5 })
   for (const f of [.55, 1]) for (let k = 0; k < 3; k++) { const a = k / 3 * TAU + .5, R = (r + (r * .68 - r) * f) + .3; S.lamp(Math.cos(a) * R, h * f + (f === 1 ? 1.2 : 0), Math.sin(a) * R, 'red', 1.3) }
-  S.box(0, 0, 0, r * 3, .5, r * 3, C.conc)
+  S.box(0, 0, 0, r * 3, .5, r * 3, C.conc, { solid: true })
 }
 export const FLARE_TOP = 78
 // the flare: a riser in a lattice tower, climbed to a gallery not far under the fire
@@ -412,7 +415,7 @@ export function tank(S, { r, h, float = false, a0 = .6, name = '' }) {
   // lamps up the stairs and at their head
   if (lit) for (const t of [.12, .55, 1]) { const a = a0 + turn * t, y = h * t; S.bar(Math.cos(a) * (r + 1.3), y, Math.sin(a) * (r + 1.3), Math.cos(a) * (r + 1.3), y + 2.6, Math.sin(a) * (r + 1.3), .06, C.steel, { fine: true }); S.lamp(Math.cos(a) * (r + 1.5), y + 2.6, Math.sin(a) * (r + 1.5), lit, 1.2) }
   // the pipe in at its foot, with its valve
-  S.pipe([[-r + .1, .8, 0], [-r - 2.2, .8, 0], [-r - 2.2, 0, 0]], .26, C.green); S.valve(-r - 1.1, .8, 0, .28, C.dark, 'x')
+  S.pipe([[-r + .1, .8, 0], [-r - 2.2, .8, 0], [-r - 2.2, 0, 0]], .26, C.green, { solid: true }); S.valve(-r - 1.1, .8, 0, .28, C.dark, 'x')
   if (name) S.sign(name, 0, h * .55, r + .06, r * .7, r * .35, 0, { fg: '#1f4b7a', bg: null })
   if (S.rusty) S.olds.push({ ...spotOf(S), r: r + .05, h })
 }

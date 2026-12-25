@@ -10,6 +10,9 @@
 // Holding jump launches again after landing. Returns how far the eyes are from where they stand (above 0 up).
 // The numbers are in metres; the map's unit is longer, and has its own (walk.js)
 export const LEGS = { jump: 3.1, gravity: 9.8, low: .68, slow: .5 }
+// where things are there to be jumped up on and over (the house, the refinery, the cabin): a table takes a jump, what is chest high
+// (a railing, a barrel on its pallet) a crouch in mid-air
+export const HIGH_LEGS = { ...LEGS, jump: 3.8 }
 // Bunnyhopping: a jump taken within `chain` seconds of landing while moving adds `step` to the pace, up to `max` (a slight
 // speedup, nothing like Quake's); once on the ground longer than that, the bonus fades at `fade` a second
 export const HOP = { step: .04, max: .16, chain: .15, fade: 5 }
@@ -59,6 +62,10 @@ export function legsFloor(b, dy) {
   b.arc -= dy
   b.h -= dy
   if (b.h <= 0) { b.h = b.arc = b.v = b.tuck = b.duck0 = 0; b.up = false; b.landed = true; b.ground = 0 }
+}
+// walked off an edge: in the air from where the feet are, without a jump
+export function legsFall(b, spec = LEGS) {
+  Object.assign(b, { up: true, v: 0, arc: 0, h: 0, tuck: b.duck, duck0: b.duck, airPace: 1 - b.duck * (1 - spec.slow) })
 }
 // the pace's share left with the knees bent (kept from takeoff while airborne so crouch-jumping doesn't brake mid-air),
 // times the bunnyhop bonus

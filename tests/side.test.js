@@ -5,12 +5,14 @@ import { describe, expect, test } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { uniform } from 'three/tsl'
 import { BIRDS, BUMPS, DOCS_AT, DRUMS_AT, FAULTS, GORAN, LANE, LIFT, RACE, SAUNA, SAUNA_THINGS, VALVES, slideCurve } from '../src/world/oil/oilside.js'
-import { ARCHIVE_DONE, BIRD_SAYS, BOWLERS, DOCS, ENOUGH, FAULT_SAYS, NOTES, RIDERS, ROUNDS, TUNE, bookOf, bowlTable, clock, createBowling, createCup, createDrums, createRace, createSlide, freshSide, paceAt, raceTable, restoreSide, shows, turnValve } from '../src/story/side.js'
+import { ARCHIVE_DONE, BIRD_SAYS, BOWLERS, DOCS, ENOUGH, FAULT_SAYS, NOTES, RIDERS, ROUNDS, TUNE, bowlTable, clock, createBowling, createCup, createDrums, createRace, createSlide, freshSide, paceAt, raceTable, restoreSide, shows, sideOf, turnValve } from '../src/story/side.js'
 import { createSideWorld } from '../src/story/sideworld.js'
 import { freshStory, restoreStory, tickStory } from '../src/story/state.js'
 import { BRIDGE, STORE, STORY_RACK } from '../src/world/oil/oilstory.js'
 import { cultGround } from '../src/world/oil/oilcult.js'
 import { hill, lift } from '../src/world/oil/oilground.js'
+import { BOTTLE, CRATE, GRATE, buildGrill } from '../src/world/oil/oilgrill.js'
+import { createSite } from '../src/world/oil/oilkit.js'
 import { buildPlan, indoorsAt } from '../src/world/oil/oilplan.js'
 import { createEnv } from '../src/world/oil/oilwalk.js'
 import { createRides } from '../src/world/oil/oildrive.js'
@@ -21,7 +23,7 @@ const IDS = ['dok', 'hiss', 'goran', 'lapp', 'ventil', 'rutsch', 'bowla', 'ciste
 
 describe('what is kept', () => {
   test('a new one holds nothing, and what is stored comes back', () => {
-    expect(bookOf(freshSide())).toEqual([])
+    expect(sideOf(freshSide()).filter(b => b.met)).toEqual([])
     const K = { ...freshSide(), docs: ['kyl', 'vagn'], coffee: 'klar', card: true, race: 91.4, cat: 'famnen', sauna: ['skopa'], birds: ['berguv'] }
     const R = restoreSide(JSON.parse(JSON.stringify(K))); expect(R.docs.sort()).toEqual(['kyl', 'vagn']); expect({ ...R, docs: 0 }).toEqual({ ...K, docs: 0 })
   })
@@ -30,10 +32,10 @@ describe('what is kept', () => {
     const R = restoreSide({ docs: ['kyl', 'kyl', 'hopp'], race: -4, slide: 'NaN', cat: 'hund', coffee: 7, turned: 2, birds: 'berguv' })
     expect(R).toEqual({ ...freshSide(), docs: ['kyl'] })
   })
-  test('the notebook lists only what one has come across, and ticks it off', () => {
-    const K = freshSide(); K.vest = true; expect(bookOf(K).map(b => b.done)).toEqual([false])
+  test('what is met is only what one has come across, and ticks it off', () => {
+    const K = freshSide(); K.vest = true; expect(sideOf(K).filter(b => b.met).map(b => b.done)).toEqual([false])
     Object.assign(K, { docs: DOCS_AT.map(d => d.id), coffee: 'klar', note: true, dark: true, race: 80, slide: 30, clean: true, bowl: 90, tune: true, cat: 'hemma', sauna: SAUNA_THINGS.map(t => t.id), bathed: 3, faults: FAULTS.map(f => f.id), diploma: true, birds: BIRDS.map(b => b.id) })
-    const all = bookOf(K); expect(all.length).toBe(11); expect(all.every(b => b.done && b.text)).toBe(true)
+    const all = sideOf(K).filter(b => b.met); expect(all.length).toBe(11); expect(all.every(b => b.done && b.text)).toBe(true)
   })
   test('all the birds photographed bring a mail from the editor, once', () => {
     const S = freshStory(); tickStory(S, 1e4); const n = S.missions.naste.side; expect(tickStory(S, 1)).toEqual([])
@@ -114,7 +116,7 @@ describe('played', () => {
   const ride = { kind: 'bike', v: 0, x: 0, y: 0, z: 0, h: 0, brake: 0 }, cam = new THREE.PerspectiveCamera(68, 1.6, .05, 900), eyes = new THREE.Vector3(), view = { pitch: 0, yaw: 0, roll: 0 }
   function begin(kept = freshSide()) {
     K = kept; me = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, legs: {}, on: null, stride: 0 }; const mat = new THREE.MeshBasicMaterial()
-    w = createSideWorld(K, { line: l => said.push(l.join(': ')), paper: p => papers.push(p), meter() {}, save() {}, goal() {}, dust() {}, after: f => f(), topped: () => topped })
+    w = createSideWorld(K, { line: l => said.push(l.join(': ')), paper: p => papers.push(p), meter() {}, save() {}, dust() {}, after: f => f(), topped: () => topped })
     w.start({ scene: new THREE.Scene(), air: { u: { px: uniform(.001) }, solid: mat, glow: mat, material: () => new THREE.MeshBasicNodeMaterial() }, site, reduce: false, sound: (...a) => heard.push(a[0]) })
   }
   const spot = (id, n) => site.spots.find(s => s.id === id && (n === undefined || s.n === n)), stand = s => { me.x = s.x; me.z = s.z; me.y = s.y; eyes.set(me.x, me.y + 1.7, me.z) }
@@ -165,4 +167,23 @@ describe('played', () => {
   })
   test('begun again from what was kept, half way through', () => { begin({ ...freshSide(), coffee: 'kopp', cat: 'famnen', dark: true, sauna: ['skopa'], vest: true }); expect(K.coffee).toBe('fraga'); go(6); expect(w.breath(.01)).toBeLessThan(.05); expect(w.off(site.spots.findLast(s => s.id === 'bastusak' && s.n === 'skopa'))).toBe(true); expect(w.off(spot('korg'))).toBe(false); w.dispose() })
   test('Göran and the lane are where they can be', () => { expect(Number.isFinite(env.floorAt(GORAN.x + 1, GORAN.z, 1))).toBe(true); expect(LANE.pins).toBeLessThan(LANE.l) })
+})
+
+describe('the grill among the violations', () => {
+  const s = createSite(); s.chunk('safety'); buildGrill(s)
+  test('its embers give light without a lamp hanging in the air over it', () => {
+    expect(s.lamps.map(l => l.kind)).toEqual(['ember'])
+    // (over the grate there is only the lid, the grips and the sign's side: nothing right over the fire)
+    for (const c of s.chunks.values()) for (const b of [c.main, c.fine]) for (let i = 0; i < b.n; i++) if (Math.hypot(b.pos[i * 3], b.pos[i * 3 + 2]) < .25) expect(b.pos[i * 3 + 1]).toBeLessThan(GRATE + .05)
+  })
+  test('nothing is out of shape or under the ground, and it stays cheap: the small things only from near', () => {
+    let n = 0
+    for (const c of s.chunks.values()) for (const b of [c.main, c.fine]) { n += b.m / 3; for (let i = 0; i < b.n * 3; i++) if (!(Math.abs(b.pos[i]) < 3) || i % 3 === 1 && b.pos[i] < -.001) throw new Error(`${c.name}: ${b.pos.slice(i - i % 3, i - i % 3 + 3)}`) }
+    expect(n).toBeLessThan(20000); expect(s.chunks.get('grill').near).toBeLessThan(60); expect(s.chunks.get('safety').main.m / 3).toBeLessThan(6000)
+  })
+  test('one bumps into it, the bottle and the crate, and can still stand by it for the picture', () => {
+    const f = FAULTS.find(q => q.id === 'grill'), y = lift(f.x, f.z) + hill(f.x, f.z), moved = (dx, dz) => { const o = { x: f.x + dx, z: f.z + dz }; env.push(o.x, o.z, y, o); return Math.hypot(o.x - f.x - dx, o.z - f.z - dz) }
+    for (const [x, z] of [[.1, 0], [BOTTLE.x + .02, BOTTLE.z], [CRATE.x, CRATE.z + .05], [-.88, 0]]) expect(moved(x, z)).toBeGreaterThan(.1)
+    for (const [x, z] of [[0, 1.6], [0, -2], [-2, .5]]) expect(moved(x, z)).toBeLessThan(.01)
+  })
 })

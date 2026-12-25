@@ -3,7 +3,8 @@
 // timber house by the way off the motorway. Each stands on y = 0 with its front to +z, its own forecourt before it and
 // all of it round the origin, w × d as in sights.js.
 import * as THREE from 'three/webgpu'
-import { part, merge, box, cyl, ball, gable, mesh, lotMesh, signMesh, MAT } from '../../world/kit.js'
+import { part, merge, box, cyl, ball, gable, mesh, lotMesh, signTexture, MAT } from '../../world/kit.js'
+import { standardMat } from '../../world/material.js'
 import { carParts } from '../vehicles/car.js'
 
 const SKIRT = 2.5, LOT = 0x7a7a7a, LINE = 0xe8e6de, IRON = 0x2f3336, TIN = 0x8d9498, WHITE = 0xf1eee4, WOOD = 0xa8713f
@@ -15,7 +16,8 @@ function kit() {
   const add = (geo, color, at) => solid.push(part(geo, color, at))
   // a pane w × h, its foot at y, on the front or (ry) another wall
   const pane = (x, y, z, w, h, ry = 0) => glass.push(part(box(w, h, .06), 0xffffff, { x, y, z, ry }))
-  const sign = (text, x, y, z, w, h, opts) => { const s = signMesh(text, w, h, opts); s.position.set(x, y, z); g.add(s); return s }
+  // (the signs of one building are one picture on one mesh, not a texture and a draw call each)
+  const signs = [], sign = (text, x, y, z, w, h, opts, ry = 0) => signs.push({ text, x, y, z, w, h, opts, ry })
   // the forecourt: asphalt over w × d round (x, z), its top just over the ground, and parking bays' lines on it
     const court = (x, z, w, d, lines) => {
     const p = [part(box(w, SKIRT, d), LOT, { x, y: .1 - SKIRT, z })]
@@ -24,10 +26,35 @@ function kit() {
   }
   const done = cars => {
     g.add(mesh(merge(solid)), mesh(merge(glass), MAT.glass, { shadow: false }))
+    g.add(board(signs))
     g.add(carParts(cars.map(([x, z, ry], i) => ({ x, y: .1, z, ry, s: .8, color: PAINT[i % PAINT.length] }))))
     return g
   }
   return { add, b, pane, sign, court, done }
+}
+
+// signs ([{ text, x, y, z, w, h, opts (signTexture's), ry }]) as one mesh: each different one painted under the other in one
+// picture
+function board(signs) {
+  const rows = new Map()
+  let W = 0, H = 0
+  for (const s of signs) {
+    const k = JSON.stringify([s.text, s.opts])
+    if (!rows.has(k)) { rows.set(k, { y: H, w: s.opts.w, h: s.opts.h, img: signTexture(s.text, s.opts) }); W = Math.max(W, s.opts.w); H += s.opts.h + 4 }
+    s.row = rows.get(k)
+  }
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H
+  const c = cv.getContext('2d')
+  for (const r of rows.values()) { c.drawImage(r.img.image, 0, r.y); r.img.dispose() }
+  const map = new THREE.CanvasTexture(cv)
+  map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4
+  const geo = merge(signs.map(s => {
+    const q = new THREE.PlaneGeometry(s.w, s.h), uv = q.attributes.uv
+    // (half a pixel in from its edges)
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * (s.row.w - 1) + .5) / W, 1 - (s.row.y + .5 + (1 - uv.getY(i)) * (s.row.h - 1)) / H)
+    return q.rotateY(s.ry).translate(s.x, s.y, s.z)
+  }))
+  return mesh(geo, standardMat({ map, roughness: .6 }), { shadow: false })
 }
 
 function ebin() {
@@ -49,8 +76,7 @@ function ebin() {
   b(IRON, 4.65, .1, F + .03, 1.1, 1.75, .08); pane(4.4, .25, F + .06, .42, 1.45); pane(4.9, .25, F + .06, .42, 1.45)
   for (const z of [-4.4, -1.6]) pane(X + W / 2 + .01, .5, z, 1.5, 1.2, Math.PI / 2)
   sign('RESTAURANG EBIN', 5.3, 3.02, F + .05, 5.6, .72, { w: 1024, h: 132, bg: '#343a43', fg: '#ffffff', font: '800 92px Rubik, sans-serif' })
-  const back = sign('RESTAURANG EBIN', X, 3.2, Z - D / 2 - .03, 5.6, .72, { w: 1024, h: 132, bg: '#343a43', fg: '#ffffff', font: '800 92px Rubik, sans-serif' })
-  back.rotation.y = Math.PI
+  sign('RESTAURANG EBIN', X, 3.2, Z - D / 2 - .03, 5.6, .72, { w: 1024, h: 132, bg: '#343a43', fg: '#ffffff', font: '800 92px Rubik, sans-serif' }, Math.PI)
   // a table outside
   for (const x of [6.1, 7.4]) { add(cyl(.32, .32, .05, 10), IRON, { x, y: .62, z: F + 1.25 }); b(IRON, x, .1, F + 1.25, .06, .52, .06); for (const s of [-1, 1]) b(0x4a4f53, x + s * .5, .1, F + 1.25, .28, .4, .28) }
   // the garage: white sheet metal, three bays under their boards, one door up
@@ -128,10 +154,10 @@ function gupitupa() {
   b(0x93602f, 5.07, .8, F + .83, 2.3, .07, .12); b(0x93602f, 6.14, .8, F + .12, .12, .07, 1.5)
   // the sign on its pole on the roof, a chimney, the taxi stand's
   b(IRON, 3.5, 2.5, Z + .3, .62, 2.6, .16)
-  for (const s of [1, -1]) { const m = sign('Ö\nP\nP\nE\nT', 3.5, 4.1, Z + .3 + s * .09, .54, 1.86, { w: 128, h: 440, bg: '#23272b', fg: '#ff7a5c', font: '700 84px Rubik, sans-serif', border: '#c9ccca' }); if (s < 0) m.rotation.y = Math.PI }
+  for (const s of [1, -1]) { sign('Ö\nP\nP\nE\nT', 3.5, 4.1, Z + .3 + s * .09, .54, 1.86, { w: 128, h: 440, bg: '#23272b', fg: '#ff7a5c', font: '700 84px Rubik, sans-serif', border: '#c9ccca' }, s < 0 ? Math.PI : 0) }
   b(TIN, -1.5, 3.2, Z - .5, .5, .65, .4)
   b(0xe8b21f, -6.12, 1.75, F + .1, .06, .3, .7)
-  const taxi = sign('TAXI', -6.16, 1.9, F + .1, .68, .28, { w: 128, h: 52, bg: '#f2c22c', fg: '#1c1a17', font: '800 38px Rubik, sans-serif' }); taxi.rotation.y = -Math.PI / 2
+  sign('TAXI', -6.16, 1.9, F + .1, .68, .28, { w: 128, h: 52, bg: '#f2c22c', fg: '#1c1a17', font: '800 38px Rubik, sans-serif' }, -Math.PI / 2)
   return done([[-3.5, 5.3, Math.PI / 2], [.1, 5.3, -Math.PI / 2], [3.7, 5.2, Math.PI / 2]])
 }
 

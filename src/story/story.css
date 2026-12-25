@@ -19,17 +19,16 @@ kbd{font:700 13px/1 Rubik,sans-serif;background:var(--gold);color:var(--gold-ink
 .hud{position:fixed;inset:0;pointer-events:none}
 /* the notices: words alone on the view (their colours and shadow: placethemes.css) */
 .hud>*{position:absolute;color:var(--say);text-shadow:var(--shade)}
-.goal{top:22px;left:26px;max-width:min(420px,calc(100vw - 52px));display:grid;line-height:1.35}
-.goal b{font-size:13.5px;font-weight:500}
-.hud>:is(.prompt,.away,.cardkey){display:flex;align-items:center;gap:8px;padding:4px;font-size:12.5px;font-weight:500;line-height:1.35;pointer-events:auto}
+.hud>:is(.prompt,.away,.shoot,.cardkey){display:flex;align-items:center;gap:8px;padding:4px;font-size:12.5px;font-weight:500;line-height:1.35}
+.hud>:is(.prompt,.away,.cardkey){pointer-events:auto}
 .hud>:is(.prompt,.away,.cardkey):hover{color:var(--tint)}
-.hud>:is(.away,.cardkey){top:18px;right:22px}
-.hud>:is(.away,.cardkey) kbd{order:1}
-.hud>:is(.shoot,.cardkey){top:46px}
-.goal em{display:flex;gap:6px;align-items:center;font-size:12px;font-style:normal;color:var(--say-soft)}
-.goal svg{width:12px;height:12px;color:var(--tint);filter:drop-shadow(0 0 3px rgb(0 0 0 / .8))}
-.goal i{font-style:normal}
+.hud>:is(.away,.shoot,.cardkey){top:18px;right:22px}
+.hud>:is(.shoot,.cardkey) kbd{order:1}
+.hud>.cardkey{top:46px}
 .hud>.prompt{left:50%;bottom:88px;transform:translateX(-50%);gap:8px;font-size:14px;white-space:nowrap}
+/* (at the wheel of a van: how to get out, in the place it has in the player's own car, tycoon/style.css .fpbar) */
+.hud>.prompt.ride{left:auto;right:22px;bottom:calc(48px + env(safe-area-inset-bottom));transform:none;font-size:13px}
+.hud>.prompt.ride kbd{order:1}
 /* (what is said stands low, as a film's subtitles; over a note or a question it moves up) */
 .line{left:50%;bottom:132px;transform:translateX(-50%);width:max-content;max-width:min(520px,calc(100vw - 36px));display:grid;text-align:center;font-size:16px;line-height:1.35}
 .line b{font-size:12.5px;font-weight:500;color:var(--tint)}
@@ -48,7 +47,7 @@ body:has(:is(#note,#ask):not([hidden])) .line{top:15%;bottom:auto}
 .fps.ink{color:var(--ink);text-shadow:none}
 /* the swimming hall (swimhud.js) */
 .film{position:fixed;inset:0;pointer-events:none;opacity:0}
-.task{top:80px;left:26px;width:min(260px,calc(100vw - 52px));display:grid;gap:2px;line-height:1.35}
+.task{top:22px;left:26px;width:min(260px,calc(100vw - 52px));display:grid;gap:2px;line-height:1.35}
 .task b{font-size:14.5px;font-weight:500}
 .task span{font-size:13px;color:var(--say-soft)}
 .task em{font-style:normal;font-size:13.5px;font-weight:600;color:var(--tint);margin-top:4px;font-variant-numeric:tabular-nums}
@@ -67,18 +66,11 @@ body:has(#ask:not([hidden])) #prompt{display:none}
 .card li span{font-size:12.5px;color:#cfe5df}
 .card li.done{background:var(--pine);border-color:var(--pine)}
 .card li.done b{color:#fff;font-weight:600}
-.hud>.bookb{top:74px}
 .meter{left:50%;top:18px;transform:translateX(-50%);min-width:170px;text-align:center}
 .meter b{display:block;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
 .meter i{display:block;height:3px;border-radius:2px;background:rgb(255 255 255 / .4);box-shadow:0 0 6px rgb(0 0 0 / .6);margin-top:6px;overflow:hidden}
 .meter u{display:block;height:100%;background:var(--tint);transform-origin:0 0;scale:0 1}
 .meter.low u{background:#ff8a6b}
-.book{position:fixed;right:18px;top:166px;width:min(340px,calc(100vw - 36px));max-height:calc(100dvh - 190px);overflow-y:auto;background:var(--paper);color:var(--ink);padding:18px 20px;border-radius:6px;box-shadow:0 14px 40px rgb(0 0 0 / .4)}
-.book h2{font:400 20px/1.2 'Alfa Slab One',serif;margin-bottom:10px}
-.book ul{list-style:none;padding:0;margin:0;display:grid;gap:12px}
-.book b,.book span{display:block}
-.book span{font-size:14px;line-height:1.4;color:var(--mute)}
-.book .done b::after{content:' ✓';color:#1f7a46}
 .paper{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;background:rgb(6 12 10 / .55);cursor:pointer}
 .paper canvas{width:auto;height:min(76dvh,760px);max-width:calc(100vw - 32px);object-fit:contain;rotate:-1.2deg;box-shadow:0 20px 60px rgb(0 0 0 / .6)}
 .paper span{color:#fff;font-size:15px}
@@ -93,14 +85,16 @@ body:has(#ask:not([hidden])) #prompt{display:none}
 
 /* the computer */
 .pc{position:fixed;inset:0;display:grid;grid-template-rows:48px 1fr;background:var(--news);color:var(--ink);transform-origin:0 0;overflow:hidden;will-change:transform}
-.pc header{display:flex;align-items:stretch;background:#000;color:#fff;padding:0 8px;min-width:0}
+.pc header{display:flex;justify-content:space-between;align-items:stretch;background:#000;color:#fff;padding:0 8px;min-width:0}
 .pc nav{display:flex;min-width:0;overflow-x:auto;scrollbar-width:none}
 .pc nav button{padding:0 18px;font-weight:500;color:#a6a6a6;white-space:nowrap;display:flex;align-items:center;gap:8px}
 .pc nav [aria-selected=false]:hover{color:#fff}
 .pc nav [aria-selected=true]{color:#fff;font-weight:600}
-.pc nav button:focus-visible{outline-offset:-4px}
+.pc :is(nav button,.off):focus-visible{outline-offset:-4px}
 .pc nav [aria-selected=true]:focus-visible{outline:none}
 .pc nav i{font:700 12px/1 Rubik,sans-serif;background:var(--gold);color:var(--gold-ink);border-radius:9px;padding:4px 7px}
+.off{padding:0 18px;font-weight:500;color:#a6a6a6;white-space:nowrap}
+.off:hover{color:#fff}
 .post,.map{min-height:0;min-width:0;position:relative;overflow:hidden}
 .post{display:grid;grid-template-columns:minmax(220px,320px) 1fr}
 /* (the lists on the left: the mails, and Borgåbladet's numbers) */
@@ -147,7 +141,7 @@ button.mark:focus-visible i{outline:3px solid #fff;outline-offset:2px}
 .mapcard b{font:400 20px/1.2 'Alfa Slab One',serif}
 .mapcard span{font-size:14px;color:var(--mute)}
 .mapcard p{margin-top:8px}
-@media (max-width:700px){.task{top:auto;bottom:150px}.line{top:24%;bottom:auto}.post{grid-template-columns:1fr;grid-template-rows:auto 1fr}.list{border-right:0;max-height:32vh}.pc nav button{padding:0 12px}#letter,#issue{padding-top:22px}.goal{top:62px}}
+@media (max-width:700px){.task{top:auto;bottom:150px}.line{top:24%;bottom:auto}.post{grid-template-columns:1fr;grid-template-rows:auto 1fr}.list{border-right:0;max-height:32vh}.pc nav button{padding:0 12px}#letter,#issue{padding-top:22px}}
 @media (prefers-reduced-motion:reduce){.veil{transition:none}}
 
 /* Pause menu. Keep the computer map’s own palette. */
@@ -201,6 +195,10 @@ body:has(:is(#pause,#leave,#carbox)[open])>:is(.hud,.fps){visibility:hidden}
 .askbox button{--accent:var(--map);min-height:50px;padding:11px 17px;border-radius:2px;font-size:18px;background:color-mix(in srgb,var(--wash) 8%,transparent)}
 .askbox button+button{--accent:var(--opts)}
 .askbox button:is(:hover,:focus-visible){background:color-mix(in srgb,var(--accent) 32%,var(--base))}
+/* (Ja blue and Nej red: gruvbox's own deeper shades of the two, as the pause menu's blue looks green beside its red) */
+#leave button{--fill:#076678;background:var(--fill);color:var(--text);font-weight:500}
+#leave button+button{--fill:#cc241d}
+#leave button:is(:hover,:focus-visible){background:color-mix(in srgb,var(--fill) 84%,var(--text))}
 .askbox :focus-visible{outline-color:var(--text)}
 /* what the car's keys do, the first time one gets into it (carbox.js) */
 .carbox{width:min(760px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto}
@@ -229,6 +227,31 @@ body:has(:is(#pause,#leave,#carbox)[open])>:is(.hud,.fps){visibility:hidden}
 .levelmap .you i{position:absolute;width:16px;height:16px;margin:-8px;border-radius:50%;background:var(--opts);border:3px solid var(--text);box-shadow:0 0 0 2px var(--base)}
 /* (easier to press than it looks) */
 .levelmap .you::before{content:'';position:absolute;width:40px;height:40px;margin:-20px;border-radius:50%}
+/* (what there is to do: a mark each, and the line that tells of them) */
+.levelmap .todo button{position:absolute;left:0;top:0;padding:0;width:0;height:0}
+.levelmap .todo button::before{content:'';position:absolute;width:28px;height:28px;margin:-14px;border-radius:50%}
+.levelmap .todo svg{position:absolute;margin:-9px;width:18px;height:18px}
+.levelmap .todo .main{width:24px;height:24px;margin:-12px}
+.levelmap .todo .done{width:15px;height:15px;margin:-7.5px}
+/* (in a room one hasn't been in) */
+.levelmap .todo .faint:not(.on) svg{opacity:.45;width:14px;height:14px;margin:-7px}
+.levelmap .todo .on,.levelmap .todo button:focus-visible{z-index:1}
+.levelmap .todo .on::before,.levelmap .todo button:focus-visible::before{background:color-mix(in srgb,var(--text) 16%,var(--base));box-shadow:0 0 0 2px var(--text)}
+.levelmap .todo button:focus-visible{outline:0}
+.levelmap .sign{fill:var(--c);stroke:var(--base);stroke-width:2.5;stroke-linejoin:round;paint-order:stroke;overflow:visible}
+.levelmap .main{--c:var(--fps)}
+.levelmap .side{--c:var(--diary)}
+.levelmap .game{--c:var(--dynamic)}
+.levelmap .other{--c:var(--soft)}
+.levelmap .sign.done{--c:var(--done)}
+.levelmap .tick{fill:none;stroke:var(--base);stroke-width:2.6;stroke-linecap:round}
+.levelmap .about{position:absolute;inset:auto 0 0;min-height:66px;padding:10px 26px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 26px;color:var(--soft);font-size:15px;line-height:1.35;background:color-mix(in srgb,var(--base) 90%,transparent);pointer-events:none}
+.levelmap .about .sign{flex:none;width:17px;height:17px;stroke:none}
+.levelmap .about .tick{stroke:var(--base)}
+.levelmap .about .key{display:inline-flex;align-items:center;gap:9px}
+.levelmap .about.one{display:grid;grid-template-columns:17px minmax(0,1fr);gap:0 12px;align-content:center}
+.levelmap .about b{font-weight:500;font-size:16px;color:var(--text)}
+.levelmap .about.one span{grid-column:2}
 .levelmap .floors{position:absolute;right:18px;top:18px;display:grid;gap:3px}
 .levelmap .floors button{position:relative;min-width:48px;height:40px;border-radius:2px;color:var(--text);font-size:16px;font-variant-numeric:tabular-nums;background:color-mix(in srgb,var(--wash) 14%,var(--base))}
 .levelmap .floors button:hover{background:color-mix(in srgb,var(--wash) 26%,var(--base))}
@@ -236,10 +259,35 @@ body:has(:is(#pause,#leave,#carbox)[open])>:is(.hud,.fps){visibility:hidden}
 .levelmap .floors .mine::before{content:'';position:absolute;left:6px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:var(--opts)}
 /* (the last floor: a white page and a dot) */
 .levelmap.blank .you i{background:#000;border:0;box-shadow:none;width:12px;height:12px;margin:-6px}
+/* (it scrolls, with no bar to show it) */
+#journal{scrollbar-width:none}
+#journal::-webkit-scrollbar{display:none}
 #journal section+section{margin-top:clamp(28px,5vh,44px)}
 #journal h2{font-size:clamp(21px,2vw,26px);font-weight:500;line-height:1.3;text-wrap:balance;margin-bottom:14px}
-#journal li{font-size:17px;padding:5px 0 5px 18px;color:var(--soft)}
+#journal li{font-size:17px;padding:5px 0 5px 26px;color:var(--soft)}
 #journal s{color:color-mix(in srgb,var(--text) 50%,transparent);text-decoration:line-through 2px var(--done)}
+/* (inside a level: what there is to do there, in groups that fold, each entry too: pause.js) */
+#journal small{font-size:14px;color:var(--sub);font-variant-numeric:tabular-nums}
+#journal .group{margin-top:clamp(18px,3.4vh,28px)}
+#journal summary{display:flex;align-items:baseline;gap:12px;cursor:pointer;list-style:none;border-radius:2px}
+#journal summary::-webkit-details-marker{display:none}
+#journal summary small{margin-left:auto;white-space:nowrap}
+#journal .group>summary{padding:8px 12px 8px 0}
+#journal .group>summary::before{content:'';flex:none;align-self:center;width:7px;height:7px;margin:0 3px 0 4px;border:solid var(--diary);border-width:0 2px 2px 0;rotate:-45deg}
+#journal .group[open]>summary::before{rotate:45deg}
+#journal h3{font-size:19px;font-weight:500;line-height:1.3}
+#journal .group li{padding:0}
+#journal .todo summary{padding:7px 12px 7px 26px;line-height:1.35}
+#journal .todo[open]{background:color-mix(in srgb,var(--wash) 7%,transparent);border-radius:2px}
+#journal .todo[open] summary>span{color:var(--text)}
+#journal summary:hover{background:color-mix(in srgb,var(--wash) 7%,transparent)}
+/* (unfolded, its text says how far one has come) */
+#journal .todo[open] summary small{visibility:hidden}
+#journal .todo>div{display:grid;gap:6px;justify-items:start;padding:0 12px 14px 26px}
+#journal .todo p{font-size:16px;line-height:1.45;max-width:56ch;color:var(--text)}
+#journal .find{margin-top:4px;padding:8px 14px;border-radius:2px;font-size:15px;color:var(--text);background:color-mix(in srgb,var(--map) 24%,var(--base))}
+#journal .find:hover{background:color-mix(in srgb,var(--map) 38%,var(--base))}
+#journal .steps+.find{margin:8px 0 0 26px}
 #pause .settings{container-type:inline-size;display:grid;grid-template-columns:minmax(0,480px);justify-content:center;align-content:safe center;gap:clamp(26px,4.4vh,44px);padding:clamp(22px,4vh,44px) clamp(22px,4vw,48px)}
 .settings h3{display:flex;align-items:center;gap:11px;font-size:20px;font-weight:500;line-height:1.3;color:var(--grafik);margin:0 0 16px}
 #options .sound h3{color:var(--sound)}

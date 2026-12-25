@@ -18,10 +18,10 @@ import { drawBoard, drawPoster } from './papers.js'
 const { sin, cos, PI, hypot, atan2, max, min, abs, exp } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v
 const PAW = paint(0xb5a589, .5)
 
-// K: kept.side; hooks: line, paper(what or null), meter(null or { text, k }), save, goal, dust(colour, ms), black
+// K: kept.side; hooks: line, paper(what or null), meter(null or { text, k }), save, dust(colour, ms), black
 export function createSideWorld(K, hooks) {
   let ctx = null, S = null, points = null, clockNow = 0, me = null, eye = null, riding = null, vWas = 0, xWas = 0, zWas = 0, roar = 0, burn = 1, tolled = 0, meterWas = null, brim = null
-  const throws = [], spots = {}, say = (who, text, secs = 6) => hooks.line([who, text], secs), sound = (n, ...a) => ctx.sound(n, ...a), kept = () => { hooks.save(); hooks.goal() }
+  const throws = [], spots = {}, say = (who, text, secs = 6) => hooks.line([who, text], secs), sound = (n, ...a) => ctx.sound(n, ...a), kept = () => hooks.save()
   const near = (x, z, r) => abs(eye.x - x) < r && abs(eye.z - z) < r
   const loud = (x, z, r) => clamp(1 - hypot(eye.x - x, eye.z - z) / r, 0, 1) ** 1.6
   const y0 = (x, z) => lift(x, z) + hill(x, z)
@@ -87,7 +87,7 @@ export function createSideWorld(K, hooks) {
   const slide = createSlide((what, t, hits) => {
     if (what === 'small') { sound('bump', 1); sound('dong', 180, .5) } else if (what === 'forbi') sound('whoosh', clamp(slide.v / 14, .2, 1)); else {
       const best = !K.slide || t < K.slide; if (best) K.slide = Math.round(t * 10) / 10; if (!hits && t < 45) K.clean = true; kept(); hooks.dust('#e6cf2a', 1500); sound('thud'); sound(hits ? 'chime' : 'win')
-      Object.assign(me, { x: HEAP.x - HEAP.r * .82, z: HEAP.z, y: y0(HEAP.x - HEAP.r, HEAP.z), pitch: 0, smooth: 0 }); me.yaw = PI / 2; say('Du', `${clock(t)}, ${hits ? `${hits} ${hits === 1 ? 'ventil' : 'ventiler'} i baken` : t < 45 ? 'inte en enda ventil' : 'hängande på sidan hela vägen'}. Svavel i skorna.`, 7); points.off()
+      Object.assign(me, { x: HEAP.x - HEAP.r * 1.08, z: HEAP.z, y: y0(HEAP.x - HEAP.r, HEAP.z), pitch: 0, smooth: 0 }); me.yaw = PI / 2; say('Du', `${clock(t)}, ${hits ? `${hits} ${hits === 1 ? 'ventil' : 'ventiler'} i baken` : t < 45 ? 'inte en enda ventil' : 'hängande på sidan hela vägen'}. Svavel i skorna.`, 7); points.off()
     }
   })
 

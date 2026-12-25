@@ -200,6 +200,18 @@ describe('following a gull', () => {
     expect(update.near(sx, sy, camera, rect)).toBe(update.proxies[i])
     expect(update.near(sx + NEAR_PX * .6, sy - NEAR_PX * .4, camera, rect)).toBe(update.proxies[i])
   })
+  test('over the part of the map not open yet a gull is neither drawn nor found, and it comes back in the light', () => {
+    const { update, camera, i, sx, sy } = setup(), P = update.proxies[i].position.clone(), m = new THREE.Matrix4()
+    const drawn = k => { update.flock.meshes.body.getMatrixAt(k, m); return m.getMaxScaleOnAxis() > 0 }
+    update(21.7, 0, false, (x, z) => Math.hypot(x - P.x, z - P.z) < 1)
+    expect(update.proxies[i].visible).toBe(false); expect(drawn(i)).toBe(false)
+    expect(update.near(sx, sy, camera, rect)).not.toBe(update.proxies[i])
+    // (the others fly on)
+    const j = update.proxies.findIndex(p => p.position.distanceTo(P) > 5)
+    expect(update.proxies[j].visible).toBe(true); expect(drawn(j)).toBe(true)
+    update(21.7, 0, false, () => false)
+    expect(drawn(i)).toBe(true); expect(update.near(sx, sy, camera, rect)).toBe(update.proxies[i])
+  })
   test('a click away from every gull finds none', () => {
     const { update, camera, sx, sy } = setup()
     // (the far corner from the gull in view)

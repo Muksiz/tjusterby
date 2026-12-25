@@ -8,7 +8,7 @@ import { describe, test, expect } from 'bun:test'
 import fs from 'node:fs'
 import path from 'node:path'
 import * as THREE from 'three/webgpu'
-import { uniform, renderGroup, instancedBufferAttribute } from 'three/tsl'
+import { uniform, renderGroup, instancedBufferAttribute, vec3 } from 'three/tsl'
 import { WorldStandardMaterial, standardMat, inViewZ } from '../src/world/material.js'
 import { snowify, roadSnowify, buildWinter, snowUniforms } from '../src/world/winter.js'
 import { buildSnowGlobe } from '../src/world/snowglobe.js'
@@ -21,6 +21,9 @@ import { buildWaterLights } from '../src/world/waterlights.js'
 import { createUnseen } from '../src/world/unseen.js'
 import { darkness } from '../src/story/regions.js'
 import { createForest } from '../src/world/scenery.js'
+import { createPlants } from '../src/world/plants.js'
+import { createCrops } from '../src/world/crops.js'
+import { pressedSlots } from '../src/world/pressed.js'
 import { buildParticles } from '../src/world/particles.js'
 import { buildSky } from '../src/world/sky.js'
 import { rainField, mistField } from '../src/world/precipitation.js'
@@ -50,6 +53,10 @@ import { person } from '../src/assets/people/person.js'
 import { envelope } from '../src/assets/people/envelope.js'
 import { dieFace } from '../src/assets/tabletop/die.js'
 import { rng } from '../src/world/geo.js'
+import { createAir } from '../src/assets/oil/air.js'
+import { buildSigns } from '../src/assets/oil/panels.js'
+import { lightSteps } from '../src/world/oil/oillight.js'
+import { createBathSurfaces } from '../src/assets/bath/surfaces.js'
 
 function stubRenderer(isWebGPU) {
   const cv = document.createElement('canvas')
@@ -677,6 +684,43 @@ describe('WebGPU migration hygiene', () => {
       const culled = im.frustumCulled && !frustum.intersectsObject(im)
       expect(culled).toBe(false)
       expect(im.frustumCulled).toBe(false)
+    }
+  })
+})
+
+// Firefox's WebGPU (Naga) can't work out mix() or smoothstep() with nothing but numbers in it: it refuses the whole shader, and
+// what is painted with it isn't drawn (the refinery's signs had no text, seen by a player in Firefox)
+describe('no shader asks Firefox for a mix() or smoothstep() of numbers only', () => {
+  const only = code => (code.match(/\b(?:mix|smoothstep)\((?:[^()]|\([^()]*\))*\)/g) ?? []).filter(c => !/[a-z_]/i.test(c.replace(/^\w+/, '').replace(/\d[\d.]*(?:e[-+]?\d+)?[fiu]?/gi, '')))
+  test('the check itself knows them', () => {
+    expect(only('let a = mix( 7.0, 110.0, ( 0.3 * 0.3 ) );')).toHaveLength(1)
+    expect(only('x = mix( a, b, ( k * smoothstep( 0.62, 0.42, 0.05 ) ) );').length + only('smoothstep( 0.62, 0.42, 1e-3 )').length).toBeGreaterThan(0)
+    expect(only('mix( 7.0, 110.0, gloss ) + smoothstep( 0.0, 1.0, v.x )')).toEqual([])
+  })
+  test("the refinery's signs", () => {
+    const steps = lightSteps([{ x: 0, y: 3, z: 0, kind: 'warm', k: 1 }], { x0: -8, z0: -8, x1: 8, z1: 8, y0: 0, y1: 8 }); let s = steps.next(); while (!s.done) s = steps.next()
+    const { mesh } = buildSigns(createAir({ light: s.value, flares: [{ x: 0, y: 50, z: 0 }, { x: 9, y: 50, z: 0 }], low: true }), [{ text: 'GASOL', x: 0, y: 1, z: 0, w: 1, h: .4, a: 0, bg: '#b8291f' }])
+    const { fs } = compileShaders(mesh, true); expect(fs.length).toBeGreaterThan(500); expect(only(fs)).toEqual([])
+  })
+  test('the standing grass, grain and crops, which the cars press down (pressed.js)', () => {
+    const free = () => true, yAt = () => 0, scene = new THREE.Scene(), at = { x: 0, z: 0 }
+    const f = { x: 0, z: 0, w: 46, d: 30, a: 0 }, P = [[-15, -8], [15, -8], [15, 8], [-15, 8]]
+    const crops = createCrops(scene, [{ f, crop: 'wheat', P }], { free, yAt })
+    const plants = createPlants(scene, { grows: x => x < 0 ? 0 : 1, free, yAt, crops })
+    for (let i = 0; i < 9; i++) plants.update(at, 50)
+    const of = kind => plants.group.children.find(m => m.name === kind)
+    for (const mesh of [of('grass'), of('grain'), crops.fields[0].mesh]) for (const isWebGPU of [true, false]) {
+      const { vs, builder } = compileShaders(mesh, isWebGPU)
+      const used = Object.values(builder.uniforms.vertex).map(u => u.node.value)
+      for (const { at, plane } of pressedSlots) { expect(used).toContain(at.value); expect(used).toContain(plane.value) }
+      if (isWebGPU) expect(only(vs)).toEqual([])
+    }
+  })
+  test("what mirrors the simhall's rooms: its water and bubbles", () => {
+    const S = createBathSurfaces({ size: 16 }); S.setRoom(new THREE.CubeTexture())
+    for (const rough of [.05, .1, .5]) {
+      const m = new THREE.MeshBasicNodeMaterial(); m.colorNode = S.mirrored(vec3(0, 1, 0), rough)
+      const { fs } = compileShaders(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), m), true); expect(fs).toContain('texture_cube'); expect(only(fs)).toEqual([])
     }
   })
 })

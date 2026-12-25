@@ -104,8 +104,8 @@ export function settleGround(base, { roadD = () => 99, wet = () => 0, water = nu
         out = Math.sqrt(ex * ex + ez * ez) - p.hw; y = p.ay + (p.by - p.ay) * t
       }
       if (out >= EASE) continue
-      // (on a site laid level it alone counts)
-      const w = out <= 0 ? 1 : 1 - smooth(0, EASE, out), w4 = w * w * w * w * (p.laid && out <= 0 ? 1e3 : 1)
+      // (on a site laid level it alone counts, more and more over the rim of its plot, so nothing steps at its edge)
+      const w = out <= 0 ? 1 : 1 - smooth(0, EASE, out), w4 = w * w * w * w * (p.laid && out < 0 ? 10 ** (3 * smooth(0, PLOT, -out)) : 1)
       if (w > most) most = w
       sum += w4 * y; all += w4
     }

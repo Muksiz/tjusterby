@@ -1,8 +1,9 @@
 // Sista simmaren (docs/story-mode.md): the morning swim played from the entrance into the dream, and every room's game won
 // by a player who has nothing but the keys and the eyes, walking and swimming on the hall's own floors (world/bath/bathplan.js).
 import { afterAll, describe, expect, test } from 'bun:test'
-import { BATHER, ROOMS, ROOM_IDS, SPAWN, SPIRAL, SPOTS, UP, createBathEnv, createBather, depthIn, POOL, floorAt, nearestSpot, roomAt, stepBather, wayOut } from '../src/world/bath/bathplan.js'
-import { CLOCK, DRAINS, LEDGE, LENGTHS, SHUTTERS, createSwim, freshSwim, playerOf } from '../src/story/swim.js'
+import { BATHER, ROOMS, ROOM_IDS, SPAWN, SPIRAL, SPOTS, UP, createBather, depthIn, POOL, floorAt, nearestSpot, roomAt, stepBather, wayOut } from '../src/world/bath/bathplan.js'
+import { createBathEnv } from '../src/world/bath/bathsolids.js'
+import { CLOCK, DRAINS, LEDGE, LENGTHS, SHUTTERS, createSwim, freshSwim, playerOf, swimGoal } from '../src/story/swim.js'
 import { CHOIR, COIL, COLD, POSTS, GAMES, HATCH, HOOPS, LANE_Z, NICHES, PRINTS, WRONG, gameOf } from '../src/story/swimgames.js'
 import { MISSIONS, freshStory, missionsOf, restoreStory } from '../src/story/state.js'
 import { START, createOuting } from '../src/story/drive.js'
@@ -54,7 +55,7 @@ describe('the morning swim', () => {
   test('from the locker into the dream', () => {
     const g = play(), { swim, kept } = g
     swim.begin(); g.step()
-    expect(swim.goal).toContain('Byt om')
+    expect(swimGoal(swim.M)).toContain('Byt om')
     const locker = SPOTS.find(s => s.kind === 'locker'), shower = SPOTS.find(s => s.kind === 'shower')
     g.put(locker.x, ROOMS[locker.room].y, locker.z); g.use(); expect(kept.step).toBe('dusch')
     g.put(shower.x, ROOMS[shower.room].y, shower.z); g.use(); expect(kept.step).toBe('langder')
@@ -91,7 +92,7 @@ describe('the morning swim', () => {
     expect(doors(() => ({ ...freshSwim(), step: 'fritt' })).every(Boolean)).toBe(true)
   })
   test('come back another time the swim goes on where it was', () => {
-    const g = play({ ...freshSwim(), begun: true, step: 'langder', laps: 2 }); g.swim.begin(); expect(g.swim.goal).toContain('2 av 4')
+    const g = play({ ...freshSwim(), begun: true, step: 'langder', laps: 2 }); g.swim.begin(); expect(swimGoal(g.swim.M)).toContain('2 av 4')
     const h = play({ ...freshSwim(), begun: true, step: 'fritt', cleared: ['kapp'] }); h.swim.begin(); expect(h.kept.step).toBe('fritt'); expect(h.kept.cleared).toEqual(['kapp'])
   })
   test('the lights lie on their pools’ floors, deep enough to dive to', () => {
@@ -104,7 +105,7 @@ describe('the way there', () => {
   test('by car from home to the hall’s doors on the real map, and out in front of them again', () => {
     mainMap()
     const o = createOuting({ job: false, swim: true }), [x, z] = bathDoor(), at = MISSIONS.simmaren.at
-    expect(o.goal).toContain('simhall'); expect(o.target).toEqual({ x, z })
+    expect(o.target).toEqual({ x, z })
     expect(o.placeAt(x, z)).toEqual({ id: 'simmaren', near: true, enter: true }); expect(o.placeAt(x + 60, z)).toBeNull(); expect(o.placeAt(START.hem.x, START.hem.z)?.id).not.toBe('simmaren')
     expect(bathEntryAt(START.simhall.x, START.simhall.z).enter).toBe(false); expect(Math.hypot(START.simhall.x - x, START.simhall.z - z)).toBeLessThan(10)
     // (the pin on the story's map, which knows nothing of the map's files)
@@ -181,7 +182,7 @@ function reach(g, s) {
   for (const r of [0, .5, .9, 1.3]) for (let i = 0; i < 8; i++) { const x = s.x + Math.cos(i * PI / 4) * r, z = s.z + Math.sin(i * PI / 4) * r, f = floorAt(x, z, stand(s)); if (Number.isFinite(f) && Math.abs(f - s.y) < 1 && free(x, z, f)) { g.put(x, stand(s), z); if (g.swim.spot(g.p)?.id === s.id) return g } }
   throw new Error(`${s.id} can't be reached`)
 }
-const free = (x, z, y) => { const q = {}; env.solids[y > 2.4 ? 1 : 0].push(x, z, BATHER.r, q); return Math.hypot(q.x - x, q.z - z) < .05 }
+const free = (x, z, y) => { const q = {}; env.push(x, z, BATHER.r, q, y); return Math.hypot(q.x - x, q.z - z) < .05 }
 
 describe('something to do in every room', () => {
   test('there is a game in each', () => { expect(ROOM_IDS.filter(id => !GAMES.some(g => g.room === id))).toEqual([]); expect(new Set(GAMES.map(g => g.id)).size).toBe(GAMES.length); expect(Object.keys(WIN).sort()).toEqual(GAMES.map(g => g.id).sort()) })
