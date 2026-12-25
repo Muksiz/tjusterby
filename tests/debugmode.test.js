@@ -78,7 +78,9 @@ describe('debug mode over a built world', () => {
     expect(tags.every(t => typeof t.text === 'string')).toBe(true)
   })
   test('a click on a junction\'s K label follows the junction, and the readout tells of it', () => {
-    const n = [...labels.values()].map(l => ({ l, s: screen(l.x, Math.max(0, B.L.height(l.x, l.z)) + 18, l.z) })).find(({ s }) => s[0] > 50 && s[0] < W - 50 && s[1] > 50 && s[1] < H - 50)
+    // (one with no car beside it, which the click might mean instead)
+    const cars = B.vehicles.carsOn().map(c => screen(c.x, c.y + 1, c.z)), alone = s => cars.every(c => Math.hypot(c[0] - s[0], c[1] - 8 - s[1]) > 40)
+    const n = [...labels.values()].map(l => ({ l, s: screen(l.x, Math.max(0, B.L.height(l.x, l.z)) + 18, l.z) })).find(({ s }) => s[0] > 50 && s[0] < W - 50 && s[1] > 50 && s[1] < H - 50 && alone(s))
     expect(n).toBeDefined()
     expect(dm.click(n.s[0], n.s[1] + 8, false)).toBe(true)
     expect(followed?.userData.kind).toBe('korsning')
