@@ -1,4 +1,4 @@
-// What the refinery's vans and bicycles are painted with: grime where it lies on them (not where they are), a mirror in the
+// What the refinery's vans and bicycles are painted with: grime where it lies on them (not where they are), a shine in the
 // lacquer, glass one sees through from both sides, and pictures (the livery, the dials' screen).
 import * as THREE from 'three/webgpu'
 import { Fn, attribute, cameraPosition, float, max, mix, normalize, positionGeometry, positionWorld, pow, smoothstep, texture, uv, varying, vec2, vec3, vec4 } from 'three/tsl'
@@ -11,9 +11,7 @@ export function rideMaterials(air) {
     const out1 = float(1).sub(smoothstep(.1, .2, k.room)), low = smoothstep(.95, .3, l.y), dirt = smoothstep(.45, .95, a.x.mul(.55).add(b.y.mul(.25)).add(low.mul(.42))).mul(low.mul(.38).add(.1)).mul(out1)
     const col = mix(k.albedo, vec3(.09, .075, .06), dirt), gloss = k.gloss.mul(float(1).sub(dirt.mul(.8)))
     const lit = air.shade({ p, n, albedo: col, gloss, glow: k.glow, room: k.room, trace: smoothstep(.55, .85, gloss).mul(.85).mul(out1) })
-    // (the mirrors: nothing but what they show)
-    const R = normalize(p.sub(cameraPosition)).reflect(n), seen = air.haze(R).mul(2.2).add(air.lampsAt(p.add(R.mul(7))).mul(.04)).add(air.lampsAt(p.add(R.mul(18))).mul(.05)).toVar(); seen.assign(seen.div(seen.dot(vec3(.3, .6, .1)).mul(1.6).add(1)))
-    return vec4(air.veil(mix(lit, seen, smoothstep(.985, .995, k.gloss)), p), 1)
+    return vec4(air.veil(lit, p), 1)
   })()
   const glass = air.material(THREE.DoubleSide); glass.transparent = true; glass.depthWrite = false
   glass.colorNode = Fn(() => {

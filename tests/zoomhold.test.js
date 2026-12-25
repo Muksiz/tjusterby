@@ -43,6 +43,16 @@ describe('the zoom (zoom.js)', () => {
     mouse('mousedown', 2); zoom.drop(); expect(zoom.on).toBe(false)
     mouse('mousedown', 2); run(); zoom.reset(); expect(zoom.lens(62)).toBe(62)
   })
+  test('kept while the captured mouse turns the view, also where the browser leaves the button out of its moves', () => {
+    const { win, zoom, mouse, run } = rig()
+    win.document = { pointerLockElement: {} }
+    mouse('mousedown', 2); run()
+    for (let i = 0; i < 20; i++) { mouse('mousemove', 0, 0); run(1) }
+    expect(zoom.on).toBe(true); expect(zoom.lens(62)).toBeCloseTo(drawnIn(62), 9)
+    mouse('mouseup', 2); expect(zoom.on).toBe(false)
+    // (the mouse freed with the button down, and the button let go unseen)
+    mouse('mousedown', 2); win.document.pointerLockElement = null; mouse('mousemove', 0, 0); expect(zoom.on).toBe(false)
+  })
   test('a key may hold it too, whatever the mouse does; a place may say how far in', () => {
     const { zoom, mouse, run } = rig()
     zoom.hold(true); mouse('mousemove'); expect(zoom.on).toBe(true)
