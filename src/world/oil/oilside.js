@@ -7,7 +7,7 @@ import { PAINT as C, paint } from './oilkit.js'
 import { FLARES, TANKS, NASTE_CSS } from '../refineryplan.js'
 import { X, Z, hill, lift } from './oilground.js'
 import { buildGrill } from './oilgrill.js'
-import { HEAP, buildRide, inRideWay } from './oiltub.js'
+import { HEAP_LAMP, buildRide, inRideWay } from './oiltub.js'
 
 const { sin, cos, PI, hypot, max, min } = Math, TAU = PI * 2
 const CARD = paint(0xb08a58, .1), PAPER = paint(0xf1ead6, .1), CHALK = paint(0xe9e4d4, .1), WOOD = paint(0x9a7248, .15), DARKWOOD = paint(0x6b4a2e, .15), CONE = paint(0xe8622a, .3), GOLD = paint(0xe2b526, .4), TOWEL = paint(0xd9e4ea, .1), BIRCH = paint(0x5f8a3a, .1), PLASTIC = paint(0xf0f0ea, .4)
@@ -137,7 +137,7 @@ function race(s) {
 function shortcut(s) {
   buildRide(s)
   s.sign('GENVÄG NER\nHÅLL I HATTEN\n/Nattskiftet', T.x + 1.7, 59.1, T.z + 1.9, .9, .55, PI * .25, { ...NOTE, double: true }); s.spot('rutsch', T.x, 57, T.z + 2, 'Kliv i', 1.5, { clue: true })
-  s.sign('SVAVEL\nLANDA MJUKT', HEAP.x + 5, ground(HEAP.x, HEAP.z) + 2, HEAP.z + 4.1, 1.5, .6, 0, { ...YELLOW, double: true })
+  s.sign('SVAVEL\nLANDA MJUKT', HEAP_LAMP.x, ground(HEAP_LAMP.x, HEAP_LAMP.z) + 2, HEAP_LAMP.z + .1, 1.5, .6, 0, { ...YELLOW, double: true })
 }
 function bowling(s) {
   const { x, z, l, half: w, high: h, stand } = LANE, y = ground(x, z)

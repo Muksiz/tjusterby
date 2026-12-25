@@ -3,10 +3,10 @@
 import '../scripts/lib/canvas-stub.js'
 import { afterAll, describe, expect, test } from 'bun:test'
 import { buildPlan, lift } from '../src/world/oil/oilplan.js'
-import { storyGround } from '../src/world/oil/oilground.js'
+import { onRoad, storyGround } from '../src/world/oil/oilground.js'
 import { TRUCK, createTrucks } from '../src/world/oil/oiltrucks.js'
 import { rng } from '../src/world/geo.js'
-import { BUMPS, HEAP, TUB, TUB_START, rideCurve } from '../src/world/oil/oiltub.js'
+import { BUMPS, HEAP, HEAP_LAMP, TUB, TUB_START, rideCurve } from '../src/world/oil/oiltub.js'
 import { CLEAN, createTub, freshSide, restoreSide, sideOf } from '../src/story/side.js'
 
 const c = rideCurve(), DT = 1 / 60
@@ -79,11 +79,12 @@ describe('the way', () => {
     for (let s = 0; s < c.l; s += 1) { c.at(s, o); const low = o.y - TUB.floor - .3; for (const p of trees) if (p.y + TREES[p.kind][1] * p.s > low && Math.hypot(p.x - o.x, p.z - o.z) < TREES[p.kind][0] * p.s + TUB.floor * .9 + .4) met.push(`${s} m: ${p.kind}`) }
     expect(met).toEqual([])
   })
-  test('its posts are out of the tankers\' way', () => {
+  test('its posts are out of the tankers\' way, and none stands in a road, nor the heap\'s lamp', () => {
     const T = createTrucks({ rnd: rng(3) }).routes, met = [], posts = []
     for (let s = 0; s < c.l; s += .25) { c.at(s, o); const h = Math.hypot(o.tx, o.tz), x = o.x + o.tz / h * TUB.post, z = o.z - o.tx / h * TUB.post; const q = site.solids.find(q => q.r === .2 && Math.hypot(q.x - x, q.z - z) < .15 && Math.abs(q.y1 - o.y - 1.2) < .4); if (q && !posts.includes(q)) posts.push(q) }
     expect(posts.length).toBeGreaterThan(12)
     for (const r of [...T.bays, ...T.lots]) for (const [x, z] of r.p) for (const q of posts) if (Math.hypot(q.x - x, q.z - z) < TRUCK.half + .5) met.push(`${q.x.toFixed(1)}, ${q.z.toFixed(1)}`)
+    for (const q of [...posts, HEAP_LAMP]) if (onRoad(q.x, q.z, .3)) met.push(`road: ${q.x.toFixed(1)}, ${q.z.toFixed(1)}`)
     expect([...new Set(met)]).toEqual([]); for (const q of posts) expect(q.y0 - lift(q.x, q.z)).toBeLessThan(6)
   })
 })

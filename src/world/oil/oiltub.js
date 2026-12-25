@@ -4,7 +4,7 @@
 // (tests/tub.test.js).
 import { PAINT as C, once, paint } from './oilkit.js'
 import { FLARES } from '../refineryplan.js'
-import { LOTS, PARK, X, Z, hill, lift } from './oilground.js'
+import { LOTS, PARK, X, Z, hill, lift, onRoad } from './oilground.js'
 
 const { sin, cos, PI, hypot, atan2, max, min, abs, ceil } = Math, TAU = PI * 2, clamp = (v, a, b) => max(a, min(b, v))
 const T = { x: X(FLARES[1][0]), z: Z(FLARES[1][1]) }, DECK = 57 // (the tower's top gallery)
@@ -59,6 +59,8 @@ export const BUMPS = (() => {
 
 // ---------- the heap it ends in ----------
 export const HEAP = { x: 72.2, z: 154.2, r: 5.2, h: 2.3 }
+// its lamp post, with the sign: beside the road, not in it
+export const HEAP_LAMP = { x: HEAP.x + 5, z: HEAP.z - 5 }
 
 // ---------- what would be in its way ----------
 // whether a tree of that size (its foot at height y) would reach into where the drum swings: nothing is planted there
@@ -137,8 +139,9 @@ export function tub(s) {
   s.pipe([[L, -rim, 0], [L + .02, -rim + .15, 0], [L + .14, -rim + .15, 0], [L + .14, -rim + .09, 0]], .009, C.dark, { seg: 6 }); s.lathe(L + .14, -rim - .2, 0, [[.06, 0], [.07, .04], [.05, .06]], C.dark, { seg: 10 }); s.lathe(L + .14, -rim - .14, 0, [[.045, 0], [.055, .07], [.04, .15]], C.warm, { seg: 10 }); s.lathe(L + .14, -rim, 0, [[.065, 0], [.03, .05], [0, .1]], C.dark, { seg: 10 })
 }
 
-// where a post can stand: off the lanes the tankers drive in the truck park, and clear of what is there
+// where a post can stand: off the roads and the lanes the tankers drive in the truck park, and clear of what is there
 function postable(s, x, z) {
+  if (onRoad(x, z, .5)) return false
   if (x > PARK[0] - 14 && x < PARK[0] - 4 && z < PARK[3]) return false
   if (x > PARK[0] - 4 && x < PARK[2] && z > PARK[1] && z < PARK[3] && (abs(z - 78) < 3.2 || abs(z - PARK[3] + 7) < 3.2 || LOTS.some(l => abs(l.x - x) < 2.1))) return false
   const h = lift(x, z)
@@ -183,7 +186,7 @@ export function buildRide(s) {
   { spot(c.l); const h = y(o.x, o.y, o.z); s.bar(o.x - o.tx * .1, h, o.z - o.tz * .1, o.x + o.tx * .1, h, o.z + o.tz * .1, .9, C.yellow); s.bar(o.x - o.tx * .35, h, o.z - o.tz * .35, o.x - o.tx * .1, h, o.z - o.tz * .1, .76, C.black) }
   s.chunk('heap'); const g = hill(HEAP.x, HEAP.z), r = HEAP.r
   s.lathe(HEAP.x, g - .1, HEAP.z, [[r, 0], [r * .82, .5], [r * .5, 1.5], [r * .2, 2.1], [0, HEAP.h]], C.sulfur, { seg: 28 }); s.post(HEAP.x, HEAP.z, r, g - 1, g + HEAP.h - .1, { fall: [[0, 0], [r * .2, .2], [r * .5, .8], [r * .82, 1.8], [r, 2.3]] })
-  s.lamp(HEAP.x + 5, g + 4.5, HEAP.z + 4, 'sodium', 2.4); s.bar(HEAP.x + 5, g, HEAP.z + 4, HEAP.x + 5, g + 4.5, HEAP.z + 4, .1, C.steel)
+  { const { x, z } = HEAP_LAMP, y = hill(x, z); s.lamp(x, y + 4.5, z, 'sodium', 2.4); s.bar(x, y, z, x, y + 4.5, z, .1, C.steel) }
 }
 // how far apart the pipe's joints are: the rollers clack over them
 export const JOINT = 9
