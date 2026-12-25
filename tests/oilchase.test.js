@@ -6,7 +6,7 @@ import { buildPlan, ground } from '../src/world/oil/oilplan.js'
 import { createEnv } from '../src/world/oil/oilwalk.js'
 import { createRides } from '../src/world/oil/oildrive.js'
 import { createVanChase } from '../src/world/oil/oilchase.js'
-import { make, over, run } from './resumeworlds.js'
+import { json, make, near, run } from './resumeworlds.js'
 
 const file = '../src/world/oil/oilworld.js', fn = 'buildOilWorld', DT = 1 / 30
 let env
@@ -66,7 +66,9 @@ test('C goes out of the van and in again, only in a van; one always gets in at t
   q.v = -3; expect(w.speedo).toEqual({ speed: '11', gear: 'R' }); q.v = 0
   expect(w.toggleView()).toBe(true); expect([w.speedo, w.fov]).toEqual([null, fov])
   w.toggleView(); w.ride('van', 1); expect(w.speedo).toBeNull()
-  w.dispose()
-  const { b } = await over(file, fn, o => { o.ride('van', 0); o.toggleView() })
+  // (a reload: another world, told only what the first one kept)
+  w.toggleView(); run(w)
+  const at = json(w.keep()), was = w.state(); w.dispose()
+  const b = await make(file, fn); b.back(at); run(b); near(b.state(), was)
   expect([b.state().ride, b.motor.outside]).toEqual(['van', true]); b.dispose()
 }, 180e3)
