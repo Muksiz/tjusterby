@@ -38,7 +38,7 @@ describe('the map\'s refinery is shut in first person', () => {
     for (const p of round(3, 2)) for (const d of [-1, 0, 1]) if (walk(env, p.x, p.z, p.a + d)) throw new Error(`in at ${p.x.toFixed(1)},${p.z.toFixed(1)}`)
   })
 
-  test('at the gate: not round the ends of the barriers, and the solids alone hold it', () => {
+  test('at the gate, open as it looks: not between its pillars or round them, and the solids alone hold it', () => {
     const bare = envOf([], undefined)
     for (const E of [env, bare]) for (let z = GATE.z0 - 3; z <= GATE.z1 + 3; z += .5) for (const a of [-1.2, -.7, 0, .7, 1.2]) {
       const me = createWalker(GATE.x - 4, z, 0, Math.atan2(-Math.cos(a), -Math.sin(a)))

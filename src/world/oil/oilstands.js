@@ -38,7 +38,7 @@ export function stands(s, more = []) {
     s.box(-3.1, .025, 0, .1, .008, 3, MARK)
     for (let k = 0; k < 6; k++) s.box(-2.2 + k * .9, .025, 1.68, .45, .008, .14, k % 2 ? MARK : BLUE)
     s.bar(-3.2, 0, -1.55, -3.2, 2.5, -1.55, .07, C.steel); s.post(-3.2, -1.55, .06, 0, 2.5)
-    s.sign('TJÄNSTEBILAR', -3.2, 2.32, -1.5, 1.35, .24, 0, { ...SIGN, double: true }); s.sign('Nycklarna sitter i', -3.2, 2.12, -1.5, 1.35, .15, 0, { bg: '#f2efe2', fg: '#16221d', glow: .3, double: true })
+    s.sign('TJÄNSTEBILAR', -3.2, 2.32, -1.5, 1.35, .24, 0, { ...SIGN, double: true })
     s.lamp(-3.2, 2.75, -1.55, 'warm', .8)
   })
   for (const r of [...RACKS, ...more]) s.at(r.x, hill(r.x, r.z), r.z, quarter(r.h), () => {
