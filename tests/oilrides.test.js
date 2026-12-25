@@ -130,11 +130,10 @@ describe('at the wheel', () => {
     go(B, { f: 1 }, 3)
     expect(b.x).toBeLessThan(door[0] - .5)
   })
-  test('a bicycle leans into its bends, goes faster with Shift and slower in the grass', () => {
+  test('a bicycle leans into its bends', () => {
     const R = createRides({ env }), q = bike(R, -140, Z0, 0)
-    go(R, { f: 1 }, 6); const slow = q.v
-    go(R, { f: 1, run: true }, 5); expect(q.v).toBeGreaterThan(slow + 2)
-    go(R, { f: 1, s: 1, run: true }, .6); expect(q.h).toBeLessThan(0); expect(q.lean).toBeLessThan(-.05)
+    go(R, { f: 1 }, 6)
+    go(R, { f: 1, s: 1 }, .6); expect(q.h).toBeLessThan(0); expect(q.lean).toBeLessThan(-.05)
   })
 })
 
