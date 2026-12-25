@@ -73,3 +73,13 @@ test('it falls to the side where there is room', () => {
     }
   } finally { env.pushWide = pushWide }
 })
+// (as the game goes on after the player looked at another window: oildrive.js drive)
+test('a frame with no time in it changes nothing, up on one wheel or falling', () => {
+  const [R, q] = start(); go(R, { f: 1 }, 2)
+  const still = () => { const before = structuredClone({ ...q, K: null }); R.drive({ f: 1, run: true }, 0); expect({ ...q, K: null }).toEqual(before) }
+  go(R, { f: 1, run: true }, .8); expect(q.up).toBeGreaterThan(.4); still()
+  for (let t = 0; !q.fall && t < 5; t += 1 / 60) R.drive({ f: 1, run: true }, 1 / 60)
+  expect(q.fall).toBeGreaterThan(0); still()
+  go(R, {}, FALL.up + .5)
+  for (const k of ['up', 'upV', 'tip', 'fall', 'v', 'x', 'z', 'lean']) expect([k, Number.isFinite(q[k])]).toEqual([k, true])
+})

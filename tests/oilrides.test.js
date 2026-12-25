@@ -87,6 +87,19 @@ describe('at the wheel', () => {
     const b = bike(R, -140, Z0, 0)
     go(R, { f: 1 }, 3); go(R, { jump: true }, 2); expect(b.v).toBeLessThan(.2)
   })
+  // (as the game goes on after the player looked at another window: the first frame can have no time in it)
+  test('a frame with no time in it changes nothing, standing still or moving', () => {
+    const R = createRides({ env })
+    for (const kind of ['van', 'bike']) for (const v of [0, 5]) {
+      const q = R.list.find(o => o.kind === kind); R.park(q); R.enter(q); q.v = v
+      const before = structuredClone({ ...q, K: null })
+      for (const dt of [0, -.01]) expect(R.drive({}, dt)).toEqual({ hit: 0, gate: false, land: 0, fell: false })
+      expect({ ...q, K: null }).toEqual(before)
+      go(R, { f: 1, s: .3 }, .5)
+      for (const [k, n] of Object.entries(q)) if (typeof n === 'number') expect([kind, k, Number.isFinite(n)]).toEqual([kind, k, true])
+      R.on = null
+    }
+  })
   test('it turns the way it is steered, both ahead and astern', () => {
     const R = createRides({ env }), q = van(R, -140, Z0, 0)
     go(R, { f: 1, s: 1 }, 1.6)
