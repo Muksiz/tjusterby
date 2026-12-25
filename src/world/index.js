@@ -106,7 +106,7 @@ import { createLaneBridges } from './lanebridges.js'
 import { drivesOf } from './drives.js'
 import { thinEnds, drawnLanes } from './roadends.js'
 import { motorwayY } from './lanespans.js'
-import { CITY, southOfOld, draftRoads, draftLanes, draftHouses, draftGround, draftHeight, lotSurface, draftPlaces, KUNGS_ROADS } from './citydraft.js'
+import { CITY, southOfOld, draftRoads, draftLanes, draftHouses, draftGround, draftHeight, lotSurface, draftPlaces, KUNGS_ROADS, KUNGS_ARMS } from './citydraft.js'
 import { cityScene } from './cityscene.js'
 import { homesteadPads, paintHomestead } from './homestead.js'
 import { withPlayerHomeDrive, playerHomePads, paintPlayerHome, playerHomeSolids } from './playerhome.js'
@@ -114,7 +114,7 @@ import { createMouseLock } from './mouselock.js'
 import { createZoom } from './zoom.js'
 import { createYouMark } from './youmark.js'
 import { buildPlayerHomeExterior } from '../assets/buildings/playerHomeExterior.js'
-import { SPURS, layAll, parksOn, onLots, tuckRingArms } from './lots.js'
+import { SPURS, ringNear, layRingArm, layAll, parksOn, onLots, tuckRingArms } from './lots.js'
 import { kungsportenLot } from './towns.js'
 import { buildFlood, HAMMARS } from './flood.js'
 import { RAIL, KREPPELBY, AIR, SIGNS, MAP_SIGNS } from './data.js'
@@ -279,7 +279,7 @@ export async function createWorld(container, hooks, opts = {}) {
   useGamePlaces(S, places.game ?? {})
   // (Kungsporten's car park turned with its stores, as the import placed them)
   if (places.sites?.kungsporten) SITES.kungsA = places.sites.kungsporten[2]
-  if (globalThis.__biltemaA) SITES.biltemaA = globalThis.__biltemaA
+  if (globalThis.__biltemaA) { SITES.biltemaA = globalThis.__biltemaA; SITES.snigelFace = globalThis.__snigelA }
   // (Snäckviken's name over its snow globe, snowglobe.js)
   const globeAt = oldAt(...GLOBE_AT)
   places.labels = [...places.labels.filter(l => l[0] !== 'Snäckviken'), ['Snäckviken', ...globeAt, 'part', 'middle', GLOBE_TOP + 5]]
@@ -317,6 +317,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // (one by one: each fitted to the streets with the roads before it on them)
   // (the roads into the roundabouts run on under their rings first: lots.js tuckRingArms)
   if (CITY === 'b') for (const e of KUNGS_ROADS) if (!applyRoadEdit(N, e, { ground: natural, water, waterY })) console.error('kungsporten road not laid', e.to)
+  if (CITY === 'b') { const rb = ringNear(N, [1373, 346]); for (const a of KUNGS_ARMS) if (!layRingArm(N, a, rb, { ground: natural, water, waterY })) console.error('arm not laid', a.name) }
   tuckRingArms(N)
   // (fitted first on a copy of the network: then the ground levelled under every place where it now stands, level.js,
   // and the lots' roads laid for real on that ground, the places left where they were fitted)

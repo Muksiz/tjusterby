@@ -204,8 +204,12 @@ export const draftRoads = !CITY ? [] : [
 // row on its west side (the game's own three stores and their car park), two inside it, the car dealers north of
 // Kungsvägen, and the ones by the roundabout. Laid before the car parks' roads (lots.js), so those meet it
 export const KUNGS_ROADS = [
-  V([1358.3, 361.8], [1383.6, 396], [[1358.9, 370], [1358.5, 384], [1358.6, 396], [1360, 407], [1363.6, 415.6], [1368.4, 421.4], [1374, 421.8], [1379, 417.4], [1382.6, 408.6]], [true, false]),
+  V([1358.3, 361.8], [1383.6, 396], [[1358.9, 370], [1358.5, 384], [1358.6, 398], [1360, 412], [1363.6, 420.6], [1368.4, 426.2], [1374, 426.4], [1379.2, 421.6], [1382.8, 411]], [true, false]),
   V([1383.6, 396], [1358.7, 376], [[1382.4, 388], [1378.4, 381], [1371.6, 377.2], [1365, 376.2]]),
+]
+// and two new arms of the roundabout: Harabackagatan out past Snigel to the bus depot, and the short street in to Snigel
+export const KUNGS_ARMS = [
+  { name: 'Harabackagatan', type: 'vag', at: (x, z) => [x, z], end: [1431, 267], via: [[1379, 333.6], [1384.4, 326], [1391.4, 319], [1398.4, 312], [1404.4, 303.4], [1409.6, 294.4], [1414.6, 285.4], [1421, 275.6]] },
 ]
 export const KUNGS_SHOPS = CITY !== 'b' ? [] : [
   { id: 'kp0', sign: 'TRÄGLÄDJE', x: 1370.6, z: 388.6, a: -Math.PI / 2, w: 14.4, d: 15, col: 0xd9861f },
@@ -213,7 +217,7 @@ export const KUNGS_SHOPS = CITY !== 'b' ? [] : [
   { id: 'kp2', sign: 'BEGAGNAT & BRA', x: 1331.6, z: 352, a: .13, w: 18, d: 14.5, col: 0xb5382d },
   { id: 'kp3', sign: 'BILPALATSET', x: 1350, z: 350.4, a: .1, w: 14, d: 13.4, col: 0x2f63a6 },
   { id: 'kp4', sign: 'SKRUV-VERNER', x: 1359.6, z: 319.8, a: -.8, w: 16, d: 13.4, col: 0xa8322a },
-  { id: 'kp5', sign: 'BURGER-KURT', x: 1399.4, z: 350.2, a: -.42, w: 13, d: 12, col: 0xc2541c },
+  { id: 'kp5', sign: 'BURGER-KURT', x: 1405.4, z: 354.8, a: -.42, w: 12.4, d: 11.5, col: 0xc2541c },
   { id: 'kp6', sign: 'BRANDSTATIONEN', x: 1383.6, z: 366.4, a: Math.PI - .5, w: 14, d: 11.6, type: 'ind', col: 0xb5382d, wall: 0x9c4a38 },
 ]
 export function draftPlaces(places, SITES, SPURS) {
@@ -221,8 +225,15 @@ export function draftPlaces(places, SITES, SPURS) {
   places.sites.kungsporten = [1338.4, 390.4, 1.52]
   if (places.game?.kungsporten) places.game.kungsporten = [1338.4, 390.4]
   SPURS[0].out = [19, 20]
-  if (places.game?.biltema) places.game.biltema = [1337, 437.5]
-  globalThis.__biltemaA = 2.02
+  // (Biltema in line with the store row, a lane's width south of it)
+  if (places.game?.biltema) places.game.biltema = [1335, 433.8]
+  globalThis.__biltemaA = 1.52
+  Object.assign(SPURS[2], { site: null, end: [12.4, 18], out: [12.4, 30] })
+  // (Snigel over towards the E18, along it; the bus depot up Harabackagatan, where the truck centre is)
+  if (places.game?.snigel) places.game.snigel = [1424.7, 319.8]
+  globalThis.__snigelA = Math.atan2(-.87, -.5)
+  Object.assign(SPURS[1], { site: null, via: [[1386, 343.2], [1395, 343.2], [1404.4, 341.8], [1411.4, 338.4], [1415.8, 333.4]] })
+  places.game.busSt = [1396.5, 287]
 }
 if (CITY === 'b') for (const b of KUNGS_SHOPS) SIGHTS.push({ id: b.id, name: b.sign[0] + b.sign.slice(1).toLowerCase(), tip: 'Utkast', x: b.x, z: b.z, a: b.a, w: b.w, d: b.d })
 
@@ -332,6 +343,8 @@ export function draftGround(idx, G, KIND, wlev, W) {
   if (wlev) for (let j = 0; j < W.h; j++) { const z = W.z0 + j + .5; if (z > 230 && z < 350) for (let i = 0; i < W.w; i++) { const x = W.x0 + i + .5; if (filled(x, z) != null) wlev[j * W.w + i] = -32768 } }
   for (let z = 230; z < 350; z++) for (let x = 1600; x < 1745; x++) { const f = filled(x + .5, z + .5), i = (z - G.z0 | 0) * G.w + (x - G.x0 | 0); if (f != null && (f < .6 || [KIND.water, KIND.sea, KIND.shore].includes(idx[i]))) idx[i] = f < .6 ? KIND.shore : KIND.meadow }
   const wet = new Set([KIND.water, KIND.sea, KIND.shore])
+  // (no grain on the bus depot's asphalt)
+  if (CITY === 'b') for (let z = 245; z < 330; z++) for (let x = 1355; x < 1440; x++) { const dx = x + .5 - 1397.4, dz = z + .5 - 287.5, c = Math.cos(1.06), n = Math.sin(1.06); if (Math.abs(dx * c - dz * n) < 33 && Math.abs(dx * n + dz * c) < 15) idx[(z - G.z0 | 0) * G.w + (x - G.x0 | 0)] = KIND.meadow }
   const town = { a: [[-31, 24, 2, 51]], b: [[-31, 79, 2, 51], [-31, 41, 51, 103]], c: [[-31, 41, 2, 51], [-31, 41, 51, 103]] }[CITY]
   for (let z = 180; z < 540; z++) for (let x = 1590; x < 1880; x++) {
     const i = (z - G.z0 | 0) * G.w + (x - G.x0 | 0), px = x + .5, pz = z + .5, p = uv(px, pz)

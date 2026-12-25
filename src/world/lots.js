@@ -77,6 +77,8 @@ export function layLots(N, env = {}, spurs = SPURS) {
 export function layAll(N, { rect, natural = () => 0, water = () => false, game = null, again = null }) {
   const on = (x, z) => x > rect.x0 + 4 && x < rect.x1 - 4 && z > rect.z0 + 4 && z < rect.z1 - 4 && !water(x, z), laid = []
   for (const sp of SPURS) {
+    // (one whose road is drawn by hand: from the roundabout through via)
+    if (sp.via) { const l = layRingArm(N, sp, ringNear(N, sp.at(...sp.end)), { ground: natural }); if (l) laid.push(l); continue }
     // (again: a first run's list, the places as it fitted them; each road laid the same way, nothing moved)
     const was = again?.find(l => l.name === sp.name)
     if (again) {
@@ -176,7 +178,7 @@ export function fitRing({ rect, end, out }, rb, roads, { ok = () => true, ground
 export function layRingArm(N, sp, rb, env = {}) {
   const E = sp.at(...sp.end)
   try {
-    const res = buildRoad(N, sp.type, { node: rb.id }, { at: E }, null, env, sp.name)
+    const res = buildRoad(N, sp.type, { node: rb.id }, { at: E }, sp.via ?? null, env, sp.name)
     for (const id of res.segs) {
       const sg = N.segs[id]
       if (sg.a !== rb.id && sg.b !== rb.id) continue

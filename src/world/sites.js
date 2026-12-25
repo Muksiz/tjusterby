@@ -1272,7 +1272,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
       schaktObj.visible = S.grav > 0; yard.set(Math.min(S.grav || 0, SCHAKT_MAX), S.kross)
       rinkObj.visible = !!S.rink
       swimSteam.on = !!S.swim
-      stops.forEach(s => { s.visible = !!S.busStops })
+      stops.forEach(s => { s.visible = !!S.busStops || !!globalThis.__biltemaA })
       const n = Math.min(people.length, Math.round(S.ang / 7))
       people.forEach((p, i) => { p.p.visible = i < n })
       // 3 tractors at the start of the blockade, one more for every 10 % of anger above it, up to 8
