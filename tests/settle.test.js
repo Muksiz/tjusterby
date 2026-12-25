@@ -122,5 +122,5 @@ test('a site laid level at a height given is flat right across it, and a small r
   G.lane({ w: 2.4, pts: [[-40, 0], [-4, 0]] })
   for (let x = -8; x <= 8; x += 2) for (let z = -6; z <= 6; z += 2) expect(G.height(x, z)).toBeCloseTo(1.5, 2)
   // (no step where the road meets it)
-  for (let x = -20; x < -8; x += .5) expect(Math.abs(G.height(x + .5, 0) - G.height(x, 0))).toBeLessThan(.4)
+  for (let x = -20; x < 0; x += .05) expect(Math.abs(G.height(x + .05, 0) - G.height(x, 0))).toBeLessThan(.12)
 })

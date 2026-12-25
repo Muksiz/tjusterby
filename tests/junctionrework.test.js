@@ -34,15 +34,20 @@ describe('on the map as built', () => {
   afterAll(() => restoreMap())
   const arms = p => segsAt(N, nodeNear(N, p, 4)?.id).length
 
-  test('K108: the ramp goes over Helsingforsvägen with room for a truck, and down no steeper than it must', () => {
-    const ramp = Object.values(N.segs).find(s => s.type === 'ramp' && s.pts.some(p => Math.hypot(p[0] - 1123.6, p[1] - 653) < 3))
-    const over = ramp.pts.reduce((b, p) => Math.abs(p[1] - 650.4) < Math.abs(b[1] - 650.4) ? p : b)
-    const main = Object.values(N.segs).filter(s => s.street === 'Helsingforsvägen').flatMap(s => s.pts).reduce((b, p) => Math.hypot(p[0] - over[0], p[1] - over[1]) < Math.hypot(b[0] - over[0], b[1] - over[1]) ? p : b)
-    expect(over[2] - main[2]).toBeGreaterThan(5.4)
-    const P = ramp.pts, s = [0]
-    for (let i = 1; i < P.length; i++) s.push(s[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]))
-    for (let i = 0; i < P.length; i++) { const j = s.findIndex(v => v > s[i] + 6); if (j > 0) expect(Math.abs(P[j][2] - P[i][2]) / (s[j] - s[i])).toBeLessThan(.15) }
-    expect(N.nodes[ramp.b].kind === 'merge' || N.nodes[ramp.a].kind === 'merge').toBe(true)
+  test('Tjusterby: four ramps from the motorway to its bridge, none steeper than it must be, the bridge clear of a truck', () => {
+    const ramps = Object.values(N.segs).filter(s => s.type === 'ramp' && s.pts.some(p => Math.hypot(p[0] - 1122, p[1] - 620) < 30))
+    expect(ramps).toHaveLength(4)
+    for (const r of ramps) {
+      const P = r.pts, s = [0]
+      for (let i = 1; i < P.length; i++) s.push(s[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]))
+      for (let i = 0; i < P.length; i++) { const j = s.findIndex(v => v > s[i] + 6); if (j > 0) expect(Math.abs(P[j][2] - P[i][2]) / (s[j] - s[i])).toBeLessThan(.15) }
+      expect([N.nodes[r.a].kind, N.nodes[r.b].kind].sort()).toEqual(['merge', 'plain'])
+    }
+    const road = N.nodes[ramps[0].b].kind === 'merge' ? ramps[0].a : ramps[0].b, bridge = Object.values(N.segs).filter(s => s.type === 'vag' && (s.a === road || s.b === road)).flatMap(s => s.pts)
+    const E = Object.values(N.segs).filter(s => s.type === 'motorvag').flatMap(s => s.pts)
+    let over = 0
+    for (const p of bridge) for (const m of E) if (Math.hypot(p[0] - m[0], p[1] - m[1]) < 4) { over++; expect(p[2] - m[2]).toBeGreaterThan(4.6) }
+    expect(over).toBeGreaterThan(0)
   })
   test('K154: the ramps meet Lovisavägen level, with no step where their asphalts meet', () => {
     const roads = Object.values(N.segs).filter(s => s.street === 'Lovisavägen'), touch = (TYPES.ramp.w + TYPES.vag.w) / 2
