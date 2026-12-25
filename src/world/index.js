@@ -432,7 +432,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const fleetNet = L.net.cut.size && wholeNet ? wholeNet : L.net
   // (by time: each street's limit at the trucks' top speed, so a longer way on faster roads wins where it is quicker: byLimit)
   const fleetTime = byLimit(fleetNet.roads, L.speedLimit, HEAVY, fleetNet === wholeNet ? wholeWeight : L.roadWeight)
-  const ways = planner(fleetNet.graph, { weight: fleetTime.weight, rates: fleetTime.rates, ok: r => r.kind !== 'e18' && !cutIds.has(r.id), motorway: motorwayOf(fleetNet.roads) })
+  const motorway = motorwayOf(fleetNet.roads), ways = planner(fleetNet.graph, { weight: fleetTime.weight, rates: fleetTime.rates, ok: r => r.kind !== 'e18' && !cutIds.has(r.id), motorway })
   faceStreets(ways)
   placeDirt(ways, dirtClear({ water, roadD: L.roadD, laneD: L.laneD, hg }), { line: railLine, railD: L.railD, station: SITES.station, onPlot: (x, z) => onPlot(x, z, 10) }, water)
   // (the tips', piles' and pits' patches levelled, so a truck stands level on them: fleet.js dirtLevel; the ground is
@@ -2231,8 +2231,9 @@ export async function createWorld(container, hooks, opts = {}) {
     get mouseEscaping() { return mouseLock.escaping },
     // in where a way in is near
     goIn: () => goIn(doorPrompt),
-    // make({ scene, emit, ground, renew }) → the guest (above): it holds the clock from now on. renew(): its solids have changed
-    host(make) { guest = make({ scene, emit, ground: drawnY, board: () => where, renew: () => fp.renew() }); manualStart = null; fp.renew() },
+    // make({ scene, emit, ground, renew, map }) → the guest (above): it holds the clock from now on. renew(): its solids have changed;
+    // map(): the main map as it is, for the GPS in the car (story/gps.js)
+    host(make) { guest = make({ scene, emit, ground: drawnY, board: () => where, renew: () => fp.renew(), map: () => ({ cv, G, roads: L.roads, lanes, houses, garages, ways, motorway }) }); manualStart = null; fp.renew() },
     get guest() { return guest },
     // the car's speed in km/h while driving it, else null (main.js's speedometer)
     get driveSpeed() { return fp.speed },

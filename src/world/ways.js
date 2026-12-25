@@ -21,10 +21,34 @@ export function nearOn(r, x, z) {
 // the point at s along a street
 export function pointOn(r, s) {
   s = Math.max(0, Math.min(r.len, s))
-  let i = 0
-  while (i < r.s.length - 2 && r.s[i + 1] < s) i++
+  // (the piece it is in, by halves: a street can have a thousand points, and a search asks for hundreds of spots)
+  let i = 0, j = Math.max(0, r.s.length - 2)
+  while (i < j) { const m = (i + j) >> 1; if (r.s[m + 1] < s) i = m + 1; else j = m }
   const a = r.line[i], b = r.line[i + 1], u = (s - r.s[i]) / ((r.s[i + 1] - r.s[i]) || 1)
   return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]
+}
+
+// what is left to look at in a search, the cheapest out first (of two as cheap, the last put in): a binary heap
+function cheapest() {
+  const a = []
+  let n = 0
+  const before = (p, q) => p[0] < q[0] || (p[0] === q[0] && p[3] > q[3])
+  return {
+    get size() { return a.length },
+    push(c, k, K) {
+      const e = [c, k, K, n++]; let i = a.length
+      while (i) { const up = (i - 1) >> 1; if (!before(e, a[up])) break; a[i] = a[up]; i = up }
+      a[i] = e
+    },
+    pop() {
+      const top = a[0], e = a.pop(), l = a.length
+      if (!l) return top
+      let i = 0
+      for (let j = 1; j < l; j = 2 * i + 1) { if (j + 1 < l && before(a[j + 1], a[j])) j++; if (!before(a[j], e)) break; a[i] = a[j]; i = j }
+      a[i] = e
+      return top
+    },
+  }
 }
 
 // G: the traffic graph (world/roadgraph.js net.graph: nodes, each with its streets m [{ id, s }], and roads by id, each
@@ -99,15 +123,14 @@ export function planner(G, { ok = r => r.kind !== 'e18', weight = () => 1, motor
     // a search over the junctions each as reached along a street one way (a state: the junction's index, and the
     // street and direction it was reached by, so a turn back on itself costs what it should; -1 is b itself), each
     // reached at a cost and from a step
-    const cost = new Map(), prev = new Map(), open = []
+    const cost = new Map(), prev = new Map(), open = cheapest()
     const key = (k, step) => k === -1 ? '-1' : step.hop ? `${k}|hop` : `${k}|${step.id}|${step.s1 >= step.s0 ? 1 : -1}`
-    const push = (k, c, step) => { const K = key(k, step); if (c < (cost.get(K) ?? Infinity)) { cost.set(K, c); prev.set(K, step); open.push([c, k, K]) } }
+    const push = (k, c, step) => { const K = key(k, step); if (c < (cost.get(K) ?? Infinity)) { cost.set(K, c); prev.set(K, step); open.push(c, k, K) } }
     const ride = (k, c, from) => { if (e18) for (const h of hopsAt.get(k) ?? []) if (h.b.foot) push(h.b.k, c + h.cost, { hop: h, from }); else if (h.b === b.end) push(-1, c + h.cost, { hop: h, from }) }
     if (a.end) ride(a.end, 0, null)
     else for (const j of at.get(a.id)) push(j.k, Math.abs(j.s - a.s) * weight(a.id), { id: a.id, s0: a.s, s1: j.s, from: null })
     if (!a.end && a.id === b.id) push(-1, Math.abs(b.s - a.s) * weight(a.id), { id: a.id, s0: a.s, s1: b.s, from: null })
-    while (open.length) {
-      open.sort((p, q) => q[0] - p[0])
+    while (open.size) {
       const [c, k, K] = open.pop()
       if (c > (cost.get(K) ?? Infinity)) continue
       if (k === -1) break

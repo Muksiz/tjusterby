@@ -7,6 +7,8 @@ import { part, merge, mesh } from '../world/kit.js'
 import { walkerYaw } from '../world/walk.js'
 import { CARS, HOME_SLOTS } from './cars.js'
 import { HOLE, SMOKERS, START, START_T, createOuting, homeAt, turnTo } from './drive.js'
+import { createGps } from './gps.js'
+import { RECT } from './regions.js'
 
 export { HOLE }
 const SMOKE = { rate: 1.1, size: .3, grow: .8, life: 2.6, color: 0xc4c9cf, rise: .4, drift: .2, spread: .04, alpha: .5 }
@@ -20,7 +22,16 @@ export function goOutside(world, params) {
   let guest = null, gone = false, told = 0, was = null
   // (home: the map is seen from above and the player is in the house still, out through its front door)
   const me = { x: start.x, z: start.z, board: 'main', yaw: start.yaw, drive: null, home: start === START.hem }
-  world.host(({ scene, emit, ground, board, renew }) => {
+  // where the GPS leads: to the mission's place, and home when there is nothing left to do out here
+  const { supra: HOME } = HOME_SLOTS
+  let gps = null
+  world.host(({ scene, emit, ground, board, renew, map }) => {
+    // (at the wheel on the main map only, not on the way to Lovisa past its edge)
+    const navigate = (dt, car) => {
+      if (!car || car.sunk || board() !== 'main' || car.x < RECT.x0 || car.x > RECT.x1 || car.z < RECT.z0 || car.z > RECT.z1) return gps?.hide()
+      gps ??= createGps(document.querySelector('.mapbox'), map())
+      gps.update(dt, car, out.target ?? HOME)
+    }
     const men = atHole({ scene, emit, ground })
     men.show(!out.open)
     const happen = e => {
@@ -49,6 +60,7 @@ export function goOutside(world, params) {
         if (body) { me.x = body.x; me.z = body.z; me.board = board(); me.drive = fp.mode === 'walk' ? null : fp.carKind; me.home = false }
         for (const e of out.step(dt, body, fp.mode)) happen(e)
         men.turn(dt, body)
+        navigate(dt, fp.driven)
         if ((told -= dt) < 0) { told = .2; tell(fp) }
       },
     }
