@@ -42,7 +42,8 @@ const W = { motorvag: 14.8, vag: 7, gata: 17.6, sten: 7.4, grus: 4.8, ramp: 3.7 
 const segs = Object.values(N.segs).map(s => ({ w: s.w ?? W[s.type] ?? 7, type: s.type, street: s.street, pts: sample(s.pts, 1.5) })).filter(s => s.pts.some(p => p[0] > 1400 && p[0] < 2150 && p[1] > 0 && p[1] < 780))
 const cell = new Map(), ck = (x, z) => Math.floor(x / 16) * 4096 + Math.floor(z / 16)
 for (const s of segs) for (const p of s.pts) { const k = ck(p[0], p[1]); (cell.get(k) ?? cell.set(k, []).get(k)).push([p[0], p[1], s.w / 2]) }
-L.roadD = (x, z) => { let m = 99; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const q of cell.get(ck(x + i * 16, z + j * 16)) ?? []) { const d = hyp(q[0] - x, q[1] - z) - q[2]; if (d < m) m = d } return m }
+const RINGS = Object.values(N.nodes).filter(n => n.kind === 'ring').map(n => [n.x, n.z, n.ring.ro])
+L.roadD = (x, z) => { let m = 99; for (const n of RINGS) { const d = hyp(n[0] - x, n[1] - z) - n[2]; if (d < m) m = d } for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const q of cell.get(ck(x + i * 16, z + j * 16)) ?? []) { const d = hyp(q[0] - x, q[1] - z) - q[2]; if (d < m) m = d } return m }
 
 // ---------- streets ----------
 const RANK = { secondary: 5, tertiary: 4, unclassified: 3, residential: 2, living_street: 1 }
@@ -197,7 +198,7 @@ const COLS = [0x2f63a6, 0xb5382d, 0xd9861f, 0x2f7a5c, 0x6a4a8c, 0x23282f, 0x1f8a
 const roadPts = [...segs.filter(s => s.type === 'vag' || s.type === 'gata').flatMap(s => s.pts.map(p => [p[0], p[1], s.w / 2])), ...streets.flatMap(s => s.pts.map(p => [p[0], p[1], 1.5]))]
 function lotAt(b, type, w, d, tries) {
   let n = null; for (const q of roadPts) { const dd = hyp(q[0] - b.x, q[1] - b.z); if (!n || dd < n.d) n = { d: dd, q } }
-  if (!n || n.d > 40) return false
+  if (!n || n.d > 40 || RINGS.some(r => hyp(r[0] - n.q[0], r[1] - n.q[1]) < r[2] + 11)) return false
   // (turned square to the street: along the nearest piece of it)
   let m = null; for (const q of roadPts) { const l = hyp(q[0] - n.q[0], q[1] - n.q[1]); if (l > 1 && l < 3.4 && (!m || l < m.l)) m = { l, q } }
   if (!m) return false
@@ -210,9 +211,6 @@ function lotAt(b, type, w, d, tries) {
     placed.push(o)
     const shop = type === 'shop'
     biz.push({ x: +o.x.toFixed(2), z: +o.z.toFixed(2), a: +o.a.toFixed(3), w: o.w, d: o.d, type, ...(shop ? { sign: NAMES[biz.filter(q => q.sign).length % NAMES.length] } : {}), col: COLS[Math.floor(rnd() * COLS.length)] })
-    // (its way in)
-    const fx = o.x - nx * (o.d / 2 - .1), fz = o.z - nz * (o.d / 2 - .1), ex = o.x - nx * (dist - n.q[2] + .4), ez = o.z - nz * (dist - n.q[2] + .4)
-    lanes2.push(['gata', [[fx, fz], [(fx + ex) / 2, (fz + ez) / 2], [ex, ez]].map(p => p.map(v => +v.toFixed(2)))])
     return true
   }
   return false

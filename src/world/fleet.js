@@ -25,7 +25,7 @@ export function faceStreets(P) {
   // of it there), so turned square to the street and set back from it
   {
     const [x, z] = SITES.busSt, q = P.snap(x, z)
-    if (q && q.d > 1) {
+    if (q && q.d > 1 && !globalThis.__busFixed) {
       const u = [(q.p[0] - x) / q.d, (q.p[1] - z) / q.d]
       SITES.busStA = Math.atan2(u[0], u[1])
       SITES.busSt = [q.p[0] - u[0] * BUS_ST.road, q.p[1] - u[1] * BUS_ST.road]

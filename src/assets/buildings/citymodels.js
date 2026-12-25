@@ -1,6 +1,8 @@
 // DRAFT models for Borgå's centre (src/world/citydraft.js): simple first versions, to judge places and sizes by
 import * as THREE from 'three/webgpu'
 import { box, cyl, cone, ball, gable, signMesh } from '../../world/kit.js'
+import { mesh, merge, part, MAT } from '../../world/kit.js'
+import { buss } from '../vehicles/bus.js'
 import { kit, hip, MODELS } from './sights.js'
 import PLAN from '../../world/cityplan.json'
 import { CITY, KUNGS_SHOPS } from '../../world/citydraft.js'
@@ -174,7 +176,6 @@ const seeded = n => () => (n = n * 16807 % 2147483647) / 2147483647
 // a store or a works on its own asphalt lot, w x d: the building along the back, the lot and its parked cars before it
 function lot({ w, d, type = 'shop', sign, col = 0x2f63a6, big = false, seed = 5, depth, width, bays, lamps, pole, wall: wall0 }) {
   const { add, b, win, done } = kit(), r = seeded(seed * 7919 + 13), bd = depth ?? Math.max(5.5, d * .56), bw = width ?? w - (type === 'ind' ? 3.4 : 1.6), Z = -d / 2 + bd / 2 + .5, F = Z + bd / 2, bx = type === 'ind' ? -1 : 0
-  if (!big) b(ASPHALT, 0, -SK, 0, w, SK + .2, d)
   const skolgard = type === 'skola'
   let h = big ? 5.4 : type === 'ind' ? 4.6 + r() * 1.4 : skolgard ? 5.4 : 3.9 + r() * .7
   if (type === 'ind') {
@@ -220,18 +221,37 @@ function lot({ w, d, type = 'shop', sign, col = 0x2f63a6, big = false, seed = 5,
   const rows = [[d / 2 - 1.95, 0]]
   if (type !== 'ind' && !skolgard && !big) for (const [z] of rows) for (let x = -w / 2 + 1.2; x <= w / 2 - 1; x += 2.1) {
     if (Math.abs(x + 1.05) < 2) continue
-    b(LINE, x, .2, z, .1, .02, 3.4); if (x + 2.1 <= w / 2 - 1 && r() < .55) car(b, x + 1.05, z, r() < .5 ? 0 : Math.PI, CAR[Math.floor(r() * 6)])
+    b(LINE, x, .27, z, .1, .02, 3.4); if (x + 2.1 <= w / 2 - 1 && r() < .55) car(b, x + 1.05, z, r() < .5 ? 0 : Math.PI, CAR[Math.floor(r() * 6)])
   }
   for (const [x, z] of lamps ?? [[-w / 2 + .6, d / 2 - .6], [w / 2 - .6, d / 2 - .6]]) { add(cyl(.07, .1, 5, 6), 0x5b666c, { x, z }); b(0xf4f4f2, x, 5, z, .9, .14, .35) }
   const [px, pz] = pole ?? [-w / 2 + 3.4, d / 2 - .75]
   if (big) for (const dx of [-2.2, 2.2]) b(0x5b666c, px + dx, .1, pz, .25, 8, .2)
   const g = done()
+  if (!big) g.add(slab(w, d))
   if (sign) { const sw = Math.min(bw * .8, big ? 11 : 1.1 * sign.length * .75 + 1.5), s = signMesh(sign, sw, big ? 1.5 : .95, { w: 512, h: 72, bg: hexs(col), fg: '#fff', font: `800 ${sign.length > 13 ? 44 : 56}px Rubik, sans-serif` }); s.position.set(bx, h - (big ? .75 : .52), F + (big ? .7 : .26)); if (big) s.position.y = h + .25; g.add(s) }
   if (big) {
     // the tall sign by the road
     const p = signMesh(sign, 5.4, 1.4, { w: 512, h: 132, bg: hexs(col), fg: '#fff', font: '800 74px Rubik, sans-serif' }), q = p.clone(); q.rotation.y = Math.PI
     p.position.set(px, 7.9, pz + .15); q.position.set(px, 7.9, pz - .15); g.add(p, q)
   }
+  return g
+}
+// a lot's asphalt, the roads' own
+const slab = (w, d) => mesh(merge([part(box(w, SK + .2, d), ASPHALT, { y: -SK })]), MAT.lot, { shadow: false })
+// the bus depot up Harabackagatan: a long hall with a door for each bus, an office at its end, and a yard with buses parked
+function depa() {
+  const { add, b, win, done } = kit(), w = 33, d = 25, Z = -d / 2 + 5.8, F = Z + 5
+  b(0xc9ced0, -2.5, .1, Z, 26, 6, 10); b(0x2f63a6, -2.5, 5.2, Z, 26.15, .9, 10.15); b(0x49535a, -2.5, 6.1, Z, 26.3, .3, 10.3)
+  for (let x = -14.6; x < 10.4; x += 1.3) b(0xb9bec1, x, .1, F + .02, .1, 5.1, .06)
+  for (let i = 0; i < 6; i++) { const x = -13.2 + i * 4.2; b(0x4b5258, x, .1, F + .05, 3.4, 4.4, .1); b(0xe4e6e4, x, .1, F + .1, 3, 4.2, .08); for (let k = 1; k < 5; k++) b(0xaeb4b6, x, .1 + k * .84, F + .15, 3, .06, .04); win(x, 2.7, F + .1, 2.4, .7, 0, { frame: 0xaeb4b6, bars: 2, cross: false }) }
+  b(BRICK, 13, .1, Z + .6, 5.4, 4.2, 8.4); b(DARK, 13, 4.3, Z + .6, 5.6, .25, 8.6)
+  for (const u of [11.7, 14.3]) win(u, 1.3, Z + 4.8, 1.5, 1.6, 0, { frame: DARK, cross: false })
+  for (const x of [-15, -11.2, -7.4, -3.6]) b(LINE, x, .27, 5.4, .12, .03, 11)
+  for (const [x, z] of [[-15.9, d / 2 - .7], [15.9, d / 2 - .7], [15.9, 0]]) { add(cyl(.08, .12, 6, 6), 0x5b666c, { x, z }); b(0xf4f4f2, x, 6, z, 1, .15, .4) }
+  add(cyl(.75, .75, 2.6, 14), 0xe4e6e4, { x: 14.6, y: .9, z: 3.6, rz: 0 }); b(0x2f63a6, 12.4, .1, 3.6, .8, 1.7, .6)
+  const g = done(); g.add(slab(w, d))
+  for (const [x, z] of [[-13.1, 5.6], [-9.3, 5], [-5.5, 5.8]]) { const o = buss(); o.scale.setScalar(.7); o.position.set(x, .2, z); o.rotation.y = -Math.PI / 2; g.add(o) }
+  const s = signMesh('BORGÅ BUSSDEPÅ', 9, .8, { w: 768, h: 72, bg: '#2f63a6', fg: '#fff', font: '700 52px Rubik, sans-serif' }); s.position.set(-2.5, 5.65, F + .2); g.add(s)
   return g
 }
 function bokhus() {
@@ -242,7 +262,7 @@ function bokhus() {
 }
 const scaled = (f, k) => () => { const g = new THREE.Group(), m = f(); m.scale.setScalar(k); g.add(m); return g }
 if (CITY === 'b') Object.assign(MODELS, {
-  holm: scaled(MODELS.holm, .68), sparre: scaled(MODELS.sparre, .82), bibliotek: scaled(MODELS.bibliotek, .68), bokhus: scaled(bokhus, .87),
+  depa, holm: scaled(MODELS.holm, .68), sparre: scaled(MODELS.sparre, .82), bibliotek: scaled(MODELS.bibliotek, .68), bokhus: scaled(bokhus, .87),
   assa: () => lot({ w: 27, d: 32, width: 23, depth: 11, sign: 'ÄSSÄ-market', col: 0x1d7a3c, big: true, seed: 3, bays: [[-11.2, 2.9, 9, 0, 1], [-11.2, 12.2, 9, 0, 0]], lamps: [[-11.8, 2.9], [9.2, 2.9], [-11.8, 12.2], [9.2, 12.2]], pole: [-9.4, 15.4] }),
   kgupi: () => lot({ w: 29, d: 21, width: 27.4, depth: 11.3, sign: 'K-gupimarket', col: 0xe0761f, big: true, seed: 8, bays: [[-13.8, 8.6, 3, 0, 0], [-1.6, 8.6, 7, 0, 0], [16.7, -6.6, 6, 1, 0]], lamps: [[14.6, 9.4], [-14, 6.4], [16.6, 7.4]], pole: [-11, 11.4] }),
   gupikulma: () => lot({ w: 20, d: 16, sign: 'GUPIKULMA', col: 0x1f5fae, seed: 12 }),

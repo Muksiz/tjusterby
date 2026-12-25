@@ -108,6 +108,7 @@ import { thinEnds, drawnLanes } from './roadends.js'
 import { motorwayY } from './lanespans.js'
 import { CITY, southOfOld, draftRoads, draftLanes, draftHouses, draftGround, draftHeight, lotSurface, draftPlaces, KUNGS_ROADS, KUNGS_ARMS } from './citydraft.js'
 import { cityScene } from './cityscene.js'
+import { planAprons, drawAprons } from './cityaprons.js'
 import { homesteadPads, paintHomestead } from './homestead.js'
 import { withPlayerHomeDrive, playerHomePads, paintPlayerHome, playerHomeSolids } from './playerhome.js'
 import { createMouseLock } from './mouselock.js'
@@ -408,7 +409,7 @@ export async function createWorld(container, hooks, opts = {}) {
   for (const h of [...allHouses, ...SIGHTS]) beds.house(h)
   for (const l of lanes) beds.lane(l)
   L.height = L.groundY = beds.height
-  let lotY = null
+  let lotY = null, aprons = null
   if (CITY === 'b') {
     lotY = lotSurface(Object.values(N.segs).flatMap(s => s.pts))
     const h0 = L.height
@@ -416,6 +417,8 @@ export async function createWorld(container, hooks, opts = {}) {
     const [kx, kz, ka] = places.sites.kungsporten, kc = Math.cos(ka), kn = Math.sin(ka), ky = h0(kx, kz)
     const kungs = (x, z) => { const dx = x - kx, dz = z - kz, u = dx * kc - dz * kn, v = dx * kn + dz * kc; return u > -23 && u < 19.5 && v > -14 && v < 15.5 }
     L.height = L.groundY = (x, z) => { const y = lotY(x, z); return y != null ? y - .25 : kungs(x, z) ? Math.min(ky, h0(x, z)) : h0(x, z) }
+    aprons = planAprons(L, N, lotY, places)
+    L.height = L.groundY = aprons.height
   }
   // (the small roads, not drawn over the roads and roundabouts they run into)
   const laneBridges = createLaneBridges(lanes, { height: drawnY, fast: fastAt })
@@ -431,6 +434,7 @@ export async function createWorld(container, hooks, opts = {}) {
   }
   const landmarks = buildPlaces(scene, places, L.height, { manorAt: SITES.manor })
   if (CITY) cityScene(scene, L.height, lotY, L.roadD, N)
+  if (aprons) drawAprons(scene, aprons)
   // Kungsporten's car park before its stores (towns.js draws it on the board), its slab deep enough for the ground here
   if (places.sites?.kungsporten) {
     const [x, z, a] = places.sites.kungsporten, lot = kungsportenLot({ up: ROAD_UP, depth: 4 })

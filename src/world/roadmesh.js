@@ -15,7 +15,7 @@ import { roadSnowify } from './winter.js'
 import { CELLS, CL } from './roadsnow.js'
 import { finish } from './slices.js'
 import { BOARD, rng, lerp, clamp, smooth } from './geo.js'
-import { merge, box, cyl, MAT, instanced, clipRing, setLotAsphalt } from './kit.js'
+import { merge, box, cyl, MAT, instanced, clipRing, setLotAsphalt, asphaltLot } from './kit.js'
 import { TYPES, segsAt, lenOf, parkingBays, openEdge, widthAlong, THIN_TAR } from './roadgraph.js'
 import { carParts } from '../assets/vehicles/car.js'
 import { CAR_SIZE } from './vehicles.js'
@@ -1141,6 +1141,20 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
         q.computeVertexNormals(); return q
       }
       paint.push(tg(line)); lip.push(tg(lipP))
+    }
+    // (each road's own edge line, which runs on straight to the ring, painted out from where the flare's line leaves it)
+    const outP = []
+    for (const m of mouths) for (const sd of m.sides) {
+      const R = Math.hypot(sd.arc[0][0] - sd.f[0], sd.arc[0][1] - sd.f[1]), t0 = Math.sqrt(Math.max(0, ro * ro - m.hw * m.hw)) - .9, t1 = sd.t1 - Math.min(1.7, R * .5), n = Math.ceil((t1 - t0) / .8)
+      const y0 = nd.y, y1 = sd.arc[0][2], at = (t, off) => { const w = Math.min(1, Math.max(0, (t - t0) / (sd.t1 - t0))); return [cx + m.u[0] * t + sd.n[0] * off, y0 + (y1 - y0) * w * w * (3 - 2 * w) + .055, cz + m.u[1] * t + sd.n[1] * off] }
+      for (let i = 0; i < n; i++) { const a = t0 + (t1 - t0) * i / n, b = t0 + (t1 - t0) * (i + 1) / n, q = [at(a, m.hw - .95), at(a, m.hw - .2), at(b, m.hw - .2), at(b, m.hw - .95)]; const up = (q[1][0] - q[0][0]) * (q[2][2] - q[0][2]) - (q[1][2] - q[0][2]) * (q[2][0] - q[0][0]) > 0; outP.push(...(up ? [q[0], q[2], q[1], q[0], q[3], q[2]] : [q[0], q[1], q[2], q[0], q[2], q[3]])) }
+    }
+    if (outP.length) {
+      const og = new THREE.BufferGeometry()
+      og.setAttribute('position', new THREE.Float32BufferAttribute(outP.flat(), 3)); og.setAttribute('uv', new THREE.Float32BufferAttribute(outP.flatMap(([x, , z]) => [x / 5, z / 24]), 2)); og.computeVertexNormals()
+      const col = new THREE.Color(0x6d6e70); og.setAttribute('color', new THREE.Float32BufferAttribute(outP.flatMap(() => [col.r, col.g, col.b]), 3)); og.deleteAttribute('uv')
+      const om = M.ringOut ??= asphaltLot(standardMat({ vertexColors: true, roughness: .72, metalness: .05, polygonOffset: true, polygonOffsetFactor: -10, polygonOffsetUnits: -10 }))
+      const o = new THREE.Mesh(og, om); o.receiveShadow = true; g.add(o)
     }
     // (round the ring between a road's way in and where its flare meets the ring, no edge line: the mouth is open there)
     const dA = (x, y) => Math.abs(Math.atan2(Math.sin(x - y), Math.cos(x - y)))

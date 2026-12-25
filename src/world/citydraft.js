@@ -4,6 +4,7 @@
 import { SIGHTS } from './sights.js'
 import { MARKET, STRANDBODAR, CATHEDRAL_HILL, BELL_TOWER_OFFSET } from './props.js'
 import { OLD_STREETS } from './oldstreets.js'
+import { BUS_ST } from './land.js'
 import { KIND as LANE, KINDS as LANES } from './lanes.js'
 import { HOME_STYLES } from './homeStylesRef.js'
 import { PITCHES, PLANTERS, BENCHES, LAMPS, FLAGS, BINS, CAFE, KIOSK, RACK, HALF } from './marketplan.js'
@@ -95,12 +96,12 @@ if (CITY) {
     for (let i = 0; i < 4; i++) OLD_STREETS.push({ kind: LANE.grand, w: 2.15, square: true, pts: line([-23.9 + i * 1.95, -30.4], [-23.9 + i * 1.95, -23], 2).map(p => xz(...p)) })
   }
   // the square at its real place, before the town hall
-  const [mx, mz] = xz(0, 26.1)
-  Object.assign(MARKET, { site: [mx, mz, A0], w: 21, d: 14.2 })
-  HALF.w = 10.5; HALF.d = 7.1
+  const B = CITY === 'b', [mx, mz] = xz(0, B ? 27.9 : 26.1)
+  Object.assign(MARKET, { site: [mx, mz, A0], w: 21, d: B ? 10.6 : 14.2 })
+  HALF.w = 10.5; HALF.d = B ? 5.3 : 7.1
   const set = (a, ...b) => a.splice(0, a.length, ...b)
-  set(PITCHES, ...[-8.4, -5.1, 5.1, 8.4].flatMap(x => [{ x, z: -4.7, dir: 1 }, { x, z: 4.7, dir: -1 }]))
-  set(PLANTERS, ...[-9.7, 9.7].flatMap(x => [-6.3, 6.3].map(z => ({ x, z, s: .8 }))))
+  set(PITCHES, ...[-8.4, -5.1, 5.1, 8.4].flatMap(x => [{ x, z: B ? -3.3 : -4.7, dir: 1 }, { x, z: B ? 3.3 : 4.7, dir: -1 }]))
+  set(PLANTERS, ...[-9.7, 9.7].flatMap(x => (B ? [] : [-6.3, 6.3]).map(z => ({ x, z, s: .8 }))))
   set(BENCHES, [0, -5.2, Math.PI], [0, 5.2, 0], [-5.2, 0, Math.PI / 2], [5.2, 0, -Math.PI / 2])
   set(LAMPS, [-6.8, -2.2], [6.8, -2.2], [-6.8, 2.2], [6.8, 2.2]); set(FLAGS); set(BINS, [6.8, 0])
   CAFE.off = KIOSK.off = RACK.off = true
@@ -216,10 +217,11 @@ export const KUNGS_SHOPS = CITY !== 'b' ? [] : [
   { id: 'kp1', sign: 'BIL-SAKEN', x: 1371, z: 404, a: -Math.PI / 2 + .04, w: 13.4, d: 14, col: 0x23282f },
   { id: 'kp2', sign: 'BEGAGNAT & BRA', x: 1331.6, z: 352, a: .13, w: 18, d: 14.5, col: 0xb5382d },
   { id: 'kp3', sign: 'BILPALATSET', x: 1350, z: 350.4, a: .1, w: 14, d: 13.4, col: 0x2f63a6 },
-  { id: 'kp4', sign: 'SKRUV-VERNER', x: 1359.6, z: 319.8, a: -.8, w: 16, d: 13.4, col: 0xa8322a },
-  { id: 'kp5', sign: 'BURGER-KURT', x: 1405.4, z: 354.8, a: -.42, w: 12.4, d: 11.5, col: 0xc2541c },
+  { id: 'kp4', sign: 'SKRUV-VERNER', x: 1375.6, z: 315.6, a: Math.PI / 4, w: 16, d: 13.4, col: 0xa8322a },
   { id: 'kp6', sign: 'BRANDSTATIONEN', x: 1383.6, z: 366.4, a: Math.PI - .5, w: 14, d: 11.6, type: 'ind', col: 0xb5382d, wall: 0x9c4a38 },
 ]
+// the bus station's strip of asphalt by the square, as a lot whose front is its west end (cityaprons.js)
+export const STATION = CITY !== 'b' ? null : { id: 'station', x: xz(1.3, 17.5)[0], z: xz(1.3, 17.5)[1], a: A0 - Math.PI / 2, w: 4.6, d: 24 }
 export function draftPlaces(places, SITES, SPURS) {
   if (CITY !== 'b') return
   places.sites.kungsporten = [1338.4, 390.4, 1.52]
@@ -232,9 +234,14 @@ export function draftPlaces(places, SITES, SPURS) {
   // (Snigel over towards the E18, along it; the bus depot up Harabackagatan, where the truck centre is)
   if (places.game?.snigel) places.game.snigel = [1424.7, 319.8]
   globalThis.__snigelA = Math.atan2(-.87, -.5)
-  Object.assign(SPURS[1], { site: null, via: [[1386, 343.2], [1395, 343.2], [1404.4, 341.8], [1411.4, 338.4], [1415.8, 333.4]] })
-  places.game.busSt = [1396.5, 287]
+  Object.assign(SPURS[1], { site: null, via: [[1390, 343], [1400, 344.6], [1409, 342.6], [1414, 338]] })
+  // (the bus station by the square, on Lundi's back: in off Biskopsgatan, out by the street north to Mannerheimgatan)
+  places.game.busSt = xz(0, 17.4); SITES.busStA = A0; globalThis.__busFixed = true
+  Object.assign(BUS_ST, {
+    inn: [[-15.8, -9], [-15.6, -6], [-14.8, -3], [-12.8, -.9], [-9.6, 0], [-4, 0], [3, 0]], inE: [[-13.2, 9.5], [-13.1, 6.4], [-12, 2.8], [-9.6, .7], [-6, 0], [-2, 0], [3, 0]],
+    stop: [3, 0], outt: [[3, 0], [6.4, 0], [9.2, -.8], [11.2, -2.8], [12, -5.6], [12.1, -10], [12.9, -13.2], [15, -15.4], [18, -16.1]], outE: [[3, 0], [6.4, 0], [9.2, -.8], [11.2, -2.8], [12, -5.6], [12, -12], [11.2, -15.8], [8.8, -18], [5, -18.7]] })
 }
+if (CITY === 'b') SIGHTS.push({ id: 'depa', name: 'Borgå bussdepå', tip: 'Här sover bussarna, utom nattbussen', x: 1394.2, z: 283.6, a: 1.058, w: 33, d: 25 })
 if (CITY === 'b') for (const b of KUNGS_SHOPS) SIGHTS.push({ id: b.id, name: b.sign[0] + b.sign.slice(1).toLowerCase(), tip: 'Utkast', x: b.x, z: b.z, a: b.a, w: b.w, d: b.d })
 
 // ---------- streets ----------
@@ -245,7 +252,7 @@ const AG = -28.6, QUAY = 'kullersten'
 export function draftLanes(all) {
   if (!CITY) return all
   const keep = all.filter(l => l.pts.filter(p => mine(p[0], p[1])).length < (l.pts.some(p => AREAS.some(b => inBox(uv(...p), b))) ? 1 : l.pts.length * .5) && !(CITY === 'b' && l.pts.some(p => NASE(...p)) ))
-  const out = [NS(AG, 2, 51, QUAY), EW(17, AG, -16), EW(17, -13, 41), EW(35, AG, -16), EW(35, -13, 41), NS(12, 2, 51),
+  const out = [NS(AG, 2, 51, QUAY), EW(17, AG, -16), EW(17, CITY === 'b' ? 13 : -13, 41), EW(35, AG, -16), EW(35, -13, 41), NS(12, 2, 51),
     // Västra åstranden
     NS(-82.8, 3, 47, 'kullersten'), EW(25.8, -91, -75, 'kullersten'), NS(-74.3, 5, 46, 'grus')]
   if (CITY === 'b') out.push(NS(12, -40.4, -2), NS(25, -52, -2), NS(41.4, -52, -2), EW(-21, 11, 41.4), EW(-40.4, 12, 41.4), EW(-52, 25, 41.4), NS(25, 2, 51), NS(41.4, 2, 51), NS(59, 2, 51), EW(17, 41, 80), EW(40, 59, 80),
@@ -256,9 +263,6 @@ export function draftLanes(all) {
   // Gamla bron and the gravel road over Näsebacken to it, and Näse gård's drive off that
   const over = (kind, w, pts, o = {}) => ({ kind: LANE[kind], w, pts, ...o })
   out.push(over('grus', 3, OLD_ROAD, { old: true }))
-  // (the big stores' ways in)
-  if (CITY === 'b') for (const z of [380, 398]) out.push({ kind: LANE.gata, w: 3.4, pts: [1351.6, 1353.2, 1354.8, 1356.6].map(x => [x, z]) })
-  if (CITY === 'b') for (const [id, from, to] of [['gupikulma', 7.9, 12], ...KUNGS_SHOPS.map(b => [b.id, b.d / 2 - .1, b.d / 2 + 4]), ['gbcentrum', 8.4, 17], ['vbcentrum', 8.1, 11]]) { const s = SIGHTS.find(q => q.id === id), n = Math.sin(s.a), c = Math.cos(s.a); for (const o of [id.startsWith('kp') ? 0 : -5]) out.push(over('gata', 3.4, [0, .25, .5, .75, 1].map(t => from + (to - from) * t).map(k => [s.x + n * k + c * o, s.z + c * k - n * o]))) }
   if (CITY === 'b') for (const [k, pts] of PLAN.lanes) out.push({ kind: LANE[k], w: LANES[LANE[k]].w, pts })
   return keep.concat(out)
 }
@@ -344,7 +348,14 @@ export function draftGround(idx, G, KIND, wlev, W) {
   for (let z = 230; z < 350; z++) for (let x = 1600; x < 1745; x++) { const f = filled(x + .5, z + .5), i = (z - G.z0 | 0) * G.w + (x - G.x0 | 0); if (f != null && (f < .6 || [KIND.water, KIND.sea, KIND.shore].includes(idx[i]))) idx[i] = f < .6 ? KIND.shore : KIND.meadow }
   const wet = new Set([KIND.water, KIND.sea, KIND.shore])
   // (no grain on the bus depot's asphalt)
-  if (CITY === 'b') for (let z = 245; z < 330; z++) for (let x = 1355; x < 1440; x++) { const dx = x + .5 - 1397.4, dz = z + .5 - 287.5, c = Math.cos(1.06), n = Math.sin(1.06); if (Math.abs(dx * c - dz * n) < 33 && Math.abs(dx * n + dz * c) < 15) idx[(z - G.z0 | 0) * G.w + (x - G.x0 | 0)] = KIND.meadow }
+  if (CITY === 'b') for (const L of SIGHTS) if (/^(biz|kp|gupikulma|gbcentrum|vbcentrum|depa|assa|kgupi)/.test(L.id)) {
+    const c = Math.cos(L.a), n = Math.sin(L.a), R = Math.ceil(Math.hypot(L.w, L.d) / 2) + 12
+    for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) {
+      const x = Math.floor(L.x) + i, z = Math.floor(L.z) + j, dx = x + .5 - L.x, dz = z + .5 - L.z, u = Math.abs(dx * c - dz * n) - L.w / 2, v = Math.abs(dx * n + dz * c) - L.d / 2, k = (z - G.z0 | 0) * G.w + (x - G.x0 | 0)
+      if (onBigLot(x + .5, z + .5) || Math.max(u, v) < -.6) idx[k] = KIND.parking
+      else if (Math.max(u, v) < 3 && !wet.has(idx[k])) idx[k] = KIND.park
+    }
+  }
   const town = { a: [[-31, 24, 2, 51]], b: [[-31, 79, 2, 51], [-31, 41, 51, 103]], c: [[-31, 41, 2, 51], [-31, 41, 51, 103]] }[CITY]
   for (let z = 180; z < 540; z++) for (let x = 1590; x < 1880; x++) {
     const i = (z - G.z0 | 0) * G.w + (x - G.x0 | 0), px = x + .5, pz = z + .5, p = uv(px, pz)

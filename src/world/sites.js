@@ -549,6 +549,7 @@ export function biltema() {
 // Snigel's apron between its lot and Snigels infart (SNIGEL_TANK): the road's own width (TYPES.vag), rounded into the
 // lot's east edge over `fillet` either side, as a kerb's corner would. How far a world point is outside it (< 0 inside)
 export function snigelApron(x, z) {
+  if (globalThis.__core) return 99 // (draft: cityaprons.js draws the whole mouth)
   const T = SNIGEL_TANK, [e, o] = T.road, l = Math.hypot(o[0] - e[0], o[1] - e[1]), u = [(o[0] - e[0]) / l, (o[1] - e[1]) / l]
   const [sx, sz] = SITES.snigel, c = Math.cos(SITES.snigelFace), s = Math.sin(SITES.snigelFace), dx = x - sx, dz = z - sz
   // (in the lot's frame: snigelAt the other way round)
@@ -1005,7 +1006,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
     for (const b of stA.bays) stops.push(at(busStop(), ...b.shelter, b.shelterA, .1))
   }
   // and Borgå busstation, where they turn round
-  stops.push(at(busStation(L), ...SITES.busSt, SITES.busStA))
+  if (!globalThis.__busFixed) stops.push(at(busStation(L), ...SITES.busSt, SITES.busStA)) // (draft: cityscene.js has its own)
   stops.forEach(s => { s.visible = false })
 
   // protesters

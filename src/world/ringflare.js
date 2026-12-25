@@ -12,7 +12,7 @@ export const FLARE_REACH = 4.5
 // unit vector), its half width (hw), and each side's flare (side -1 / 1): fillet (the kerb arc's middle, f), t1 (where it
 // leaves the road's edge, t along u), the arc's points from the road's edge round to the ring (arc), and the angle round
 // the ring where it meets it (aRing), and poly: the asphalt between road, arc and ring, a little into each
-export function ringMouths(N, nd, { R = FLARE_R, step = .5 } = {}) {
+export function ringMouths(N, nd, { R: R0 = FLARE_R, step = .5 } = {}) {
   const { ro } = nd.ring, C = [nd.x, nd.z]
   return segsAt(N, nd.id).map(sg => {
     const P = sg.a === nd.id ? sg.pts : sg.pts.slice().reverse()
@@ -33,7 +33,11 @@ export function ringMouths(N, nd, { R = FLARE_R, step = .5 } = {}) {
       }
       return prev ? prev[1] : nd.y
     }
+    // (a mouth's kerb arc tighter where the next road round the ring is so near that the two arcs would run into each other)
+    const way = o => { const O = o.a === nd.id ? o.pts : o.pts.slice().reverse(), p = O.find(p => Math.hypot(p[0] - C[0], p[1] - C[1]) > ro + 6) ?? O[O.length - 1]; return Math.atan2(p[1] - C[1], p[0] - C[0]) }
+    const gapTo = side => Math.min(...segsAt(N, nd.id).filter(o => o !== sg).map(o => { let d = (way(o) - a) * side; while (d <= 1e-6) d += Math.PI * 2; while (d > Math.PI * 2) d -= Math.PI * 2; return d }), Math.PI)
     const sides = [-1, 1].map(side => {
+      const sn = Math.sin(Math.min(Math.PI, gapTo(side)) / 2 - .02), R = Math.max(1, Math.min(R0, sn < .98 ? (ro * sn - hw) / (1 - sn) : R0))
       const n = [-u[1] * side, u[0] * side], t1 = Math.sqrt((ro + R) ** 2 - (hw + R) ** 2), tk = Math.sqrt(Math.max(0, ro * ro - hw * hw))
       const f = [C[0] + u[0] * t1 + n[0] * (hw + R), C[1] + u[1] * t1 + n[1] * (hw + R)]
       // (the arc from the road's edge, facing back across it, round to facing the ring's middle)
