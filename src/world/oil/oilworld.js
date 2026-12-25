@@ -16,7 +16,8 @@ import { merge } from '../kit.js'
 import { BARS, FLARE_AT, GATE_AT, HARBOUR, LOTS, SEA, SHIP_AT, SPAWN, X, Z, buildSteps, ground, inWild, indoorsAt, inside, lift, whereAt, wooded } from './oilplan.js'
 import { PIT, UNDER, cultGround } from './oilcult.js'
 import { lightSteps } from './oillight.js'
-import { BODY, createClimber, createEnv, grab, stepClimber } from './oilwalk.js'
+import { BODY, createClimber, createEnv, grab, stepClimber, withVehicles } from './oilwalk.js'
+import { UP } from '../carride.js'
 import { PARKED, TRUCK, createTrucks } from './oiltrucks.js'
 import { createRides, dieselRevs, gearOf } from './oildrive.js'
 import { CHASE_FOV, createVanChase } from './oilchase.js'
@@ -152,10 +153,9 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
   // Näste's own vans and bicycles, there to be taken (oildrive.js)
   progress('Tankar tjänstebilarna…'); await breathe()
   const env = createEnv(site, mission ? cultGround : ground), input = { f: 0, s: 0, run: false, jump: false, crouch: false }, spot2 = { x: 0, z: 0 }
-  // (nobody walks through a truck)
-  const pushes = env.push
-  env.push = (x, z, y, o, r = BODY.r, knee, head) => { pushes(x, z, y, o, r, knee, head); if (mission?.push(o.x, o.z, y, r, spot2)) pushes(spot2.x, spot2.z, y, o, r, knee, head); if (trucks.push(o.x, o.z, y, r, spot2)) pushes(spot2.x, spot2.z, y, o, r, knee, head); if (rides.push(o.x, o.z, y, r, spot3, rides.on)) pushes(spot3.x, spot3.z, y, o, r, knee, head); return o }
-  const spot3 = { x: 0, z: 0 }, rides = createRides({ env, indoors: indoorsAt, racks: mission?.racks, movers: [trucks, ...(mission ? [{ push: (x, z, y, r, o) => { const p = mission.push(x, z, y, r, o); o.x = p ? p.x : x; o.z = p ? p.z : z; return !!p } }] : [])] })
+  // (nobody walks through a truck or a van, but on their roofs one can stand)
+  withVehicles(env, [...(mission ? [{ push: (x, z, y, r, o) => mission.push(x, z, y, r, o) }] : []), trucks, { push: (x, z, y, r, o, foot) => rides.push(x, z, y, r, o, rides.on, foot), under: (x, z, feet, o) => rides.under(x, z, feet, o) }])
+  const rides = createRides({ env, indoors: indoorsAt, racks: mission?.racks, movers: [trucks, ...(mission ? [{ push: (x, z, y, r, o) => { const p = mission.push(x, z, y, r, o); o.x = p ? p.x : x; o.z = p ? p.z : z; return !!p } }] : [])] })
   const carts = buildRides(air, rides.list, { low })
   scene.add(carts.group); throws.push(carts)
 
@@ -226,7 +226,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
   function climbIn(q) {
     // (Q held since before does nothing until pressed again; one always starts at the wheel)
     wasQ = true; outside = false
-    rides.enter(q); carts.ride(q); unlooked = 9; me.on = me.move = null; Object.assign(me, { x: q.x, z: q.z, y: q.y, yaw: q.h - Math.PI / 2, pitch: q.kind === 'van' ? -.05 : -.16 })
+    rides.enter(q); carts.ride(q); unlooked = 9; me.on = me.move = me.aboard = null; me.gx = me.gz = 0; Object.assign(me, { x: q.x, z: q.z, y: q.y, yaw: q.h - Math.PI / 2, pitch: q.kind === 'van' ? -.05 : -.16 })
     onSound?.(q.kind === 'van' ? 'carDoor' : 'tick'); say(true)
   }
   // C in a van: from behind it, or from the driver's seat, both looking ahead, as in the player's own car. Whether it did
@@ -295,7 +295,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
       const ev = stepClimber(me, input, dt, env), high = me.y > ground(me.x, me.z) + .4
       if (ev === 'step') onSound?.(high ? 'grating' : me.y < UNDER ? 'step' : wooded(me.x, me.z) || inWild(me.x, me.z) ? 'grass' : 'step'); else if (ev === 'rung' || ev === 'top' || ev === 'foot') onSound?.('rung'); else if (ev === 'land') onSound?.(high ? 'grating' : 'step')
       // (a truck that comes up from behind nudges one aside)
-      if (!me.on && !me.move && !me.legs.up && trucks.push(me.x, me.z, me.y, BODY.r, spot2)) { env.push(spot2.x, spot2.z, me.y, spot2); const h = env.floorAt(spot2.x, spot2.z, me.y); if (h > -5 && Math.abs(h - me.y) < .7) { me.x = spot2.x; me.z = spot2.z } }
+      if (!me.on && !me.move && !me.legs.up && trucks.push(me.x, me.z, me.y, BODY.r, spot2, me.aboard ? UP.aboard : UP.kerb)) { env.push(spot2.x, spot2.z, me.y, spot2); const h = env.floorAt(spot2.x, spot2.z, me.y); if (h > -5 && Math.abs(h - me.y) < .7) { me.x = spot2.x; me.z = spot2.z } }
       if (me.x < GATE_AT.x - 5 && me.y > -3 && !exiting) leave()
       if (!reduce && !me.legs.up && !me.on) bob = Math.abs(Math.sin(me.stride / 1.55 * Math.PI)) * .022
       eyes.set(me.x, me.y + BODY.eye + me.lift + (me.smooth ?? 0) + bob, me.z)

@@ -4,12 +4,15 @@
 import { BODY } from './oilwalk.js'
 import { BIKES, VANS, bikesIn } from './oilstands.js'
 import { GATE_AT, pave } from './oilground.js'
+import { UP, sideTops, topAt } from '../carride.js'
 import { falling, freshWheelie, settleWheelie, steady, stepWheelie } from './oilwheelie.js'
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, ease = (dt, k) => 1 - Math.exp(-dt * k)
 export const KINDS = {
   // body: the circles it is made of, [ahead, radius]; wheels: [ahead, aside]; grade: how steep it climbs; up, down: kerbs
+  // tops: how high it is along it, to be got up on (carride.js; as assets/oil/van.js draws it: tests/carjump.test.js)
   van: {
+    tops: sideTops([[-2.66, 1.7], [-2.54, 2.28], [.5, 2.31], [1.16, 2.13], [1.98, 1.24], [2.56, 1.02], [2.66, .9]]),
     half: 2.66, wide: 1.01, tall: 2.38, front: 1.72, back: -1.5, track: .84, body: [[1.68, .98], [.56, .98], [-.56, .98], [-1.68, .98]], eye: [.44, 1.62, -.43], reach: 1.5,
     top: 23, reverse: 6.5, power: 5.2, brake: 10.5, grip: 8.2, lock: .62, grade: .36, up: .28, down: .4, rough: .62,
   },
@@ -57,7 +60,8 @@ export function createRides({ env, movers = [], racks = [], gate = GATE_AT.x + 3
   list.forEach(park)
 
   // out of the way of every ride but `not`: a circle at (x, z), feet at y, into p; true if one was there
-  function push(x, z, y, r, p, not = null) {
+  // (foot: for somebody on foot, how high over their feet a van may be that they get up on it)
+  function push(x, z, y, r, p, not = null, foot = null) {
     let hit = false
     p.x = x; p.z = z
     for (const q of list) {
@@ -65,9 +69,24 @@ export function createRides({ env, movers = [], racks = [], gate = GATE_AT.x + 3
       const dx = p.x - q.x, dz = p.z - q.z
       if (Math.abs(dx) > 4.5 || Math.abs(dz) > 4.5 || y > q.y + q.K.tall - .1 || y + BODY.head < q.y) continue
       const c = Math.cos(q.h), s = Math.sin(q.h), u = dx * c - dz * s, v = dx * s + dz * c, a = q.K.half + r - Math.abs(u), e = q.K.wide * (q.kind === 'bike' ? .6 : 1) + r - Math.abs(v)
-      if (a <= 0 || e <= 0) continue
+      if (a <= 0 || e <= 0 || foot !== null && q.K.tops && q.y + topAt(q.K.tops, clamp(u, -q.K.half, q.K.half), Math.tan(q.pitch)) <= y + foot) continue
       hit = true
       if (e < a) { const k = Math.sign(v || 1) * e; p.x += s * k; p.z += c * k } else { const k = Math.sign(u || 1) * a; p.x += c * k; p.z -= s * k }
+    }
+    return hit
+  }
+
+  // the top of the van under (x, z), no higher than feet, into o ({ y, vx, vz }); true if there is one
+  function under(x, z, feet, o) {
+    let hit = false
+    for (const q of list) {
+      const T = q.K.tops, dx = x - q.x, dz = z - q.z
+      if (!T || q === rides.on || Math.abs(dx) > 4.5 || Math.abs(dz) > 4.5) continue
+      const c = Math.cos(q.h), s = Math.sin(q.h), u = dx * c - dz * s
+      if (Math.abs(u) > q.K.half + UP.ledge || Math.abs(dx * s + dz * c) > q.K.wide + UP.ledge) continue
+      const h = q.y + topAt(T, clamp(u, -q.K.half, q.K.half), Math.tan(q.pitch))
+      if (h > feet || hit && h <= o.y) continue
+      hit = true; o.y = h; o.vx = o.vz = 0
     }
     return hit
   }
@@ -89,7 +108,7 @@ export function createRides({ env, movers = [], racks = [], gate = GATE_AT.x + 3
     return Math.abs(l - r) > .02 ? l < r ? 1 : -1 : q.lean < 0 ? -1 : 1
   }
   const rides = {
-    list, push, near, park, on: null,
+    list, push, under, near, park, on: null,
     // the ones that have been ridden, as JSON, and there again (story/resume.js)
     keep: () => list.filter(q => q.moved).map(q => ({ id: q.id, x: q.x, y: q.y, z: q.z, h: q.h, lights: q.lights })),
     back(kept) {
