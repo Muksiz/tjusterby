@@ -30,28 +30,44 @@ function fbm(n, cells, seed, octaves = 4) {
   return out
 }
 
-// { n, rgb: Uint8ClampedArray (n*n*3, grey), height: Float32Array (n*n, 0..1) }: fine flecks, patches of repair and
-// hairline cracks (random walks that wrap)
+// how many cracks the picture has a side (CRACK_CELLS squared, one in each of its cells, each its own shape), and the
+// share of those cells on the road that show theirs
+export const CRACK_CELLS = 2
+export const CRACK_SHARE = .16
+
+// { n, rgb: Uint8ClampedArray (n*n*3, grey), height: Float32Array (n*n, 0..1), crack: Uint8Array (n*n, 1 on a crack) }: fine
+// flecks and patches of repair, and apart from them the hairline cracks (random walks, each inside its cell). The picture
+// repeats every 2.4 units, so a crack in it would be all over the roads: roadmesh.js shows only a few cells' cracks
 export function asphalt(n = 256, seed = 3) {
   const fine = fbm(n, 96, seed, 2), mid = fbm(n, 12, seed + 1, 4), big = fbm(n, 3, seed + 2, 3), r = rng(seed)
   const rgb = new Uint8ClampedArray(n * n * 3), height = new Float32Array(n * n), crack = new Uint8Array(n * n)
-  for (let c = 0; c < 7; c++) {
-    let x = r() * n, y = r() * n, a = r() * 6.28
-    for (let s = 0; s < n * .7; s++) {
-      a += r.range(-.35, .35); x = (x + Math.cos(a) + n) % n; y = (y + Math.sin(a) + n) % n
-      for (let d = -1; d <= 1; d++) crack[(Math.floor(y + d + n) % n) * n + Math.floor(x) % n] = 1
+  const side = n / CRACK_CELLS, edge = side * .06
+  const walk = (cx, cy, x, y, a, len) => {
+    for (let s = 0; s < len; s++) {
+      a += r.range(-.3, .3)
+      // (turned back towards the middle near the cell's edge)
+      const dx = side / 2 - x, dy = side / 2 - y
+      if (Math.hypot(dx, dy) > side * .36) { const to = Math.atan2(dy, dx); a += Math.atan2(Math.sin(to - a), Math.cos(to - a)) * .025 }
+      x += Math.cos(a); y += Math.sin(a)
+      if (x < edge || y < edge || x > side - edge || y > side - edge) return
+      for (let d = -1; d <= 1; d++) crack[Math.floor(cy + y + d) * n + Math.floor(cx + x)] = 1
+      // (now and then a branch)
+      if (len > side * .5 && s === Math.floor(len * .4)) walk(cx, cy, x, y, a + r.pick([-1, 1]), side * .3)
     }
+  }
+  for (let j = 0; j < CRACK_CELLS; j++) for (let i = 0; i < CRACK_CELLS; i++) {
+    const a = r() * 6.28
+    walk(i * side, j * side, side * (.5 - .36 * Math.cos(a)), side * (.5 - .36 * Math.sin(a)), a, side * .85)
   }
   for (let i = 0; i < n * n; i++) {
     const fleck = fine[i] > .72 ? .13 : fine[i] < .28 ? -.1 : 0
     let g = .5 + .22 * (mid[i] - .5) + .16 * (big[i] - .5) + fleck * (.7 + .3 * mid[i])
     if (big[i] > .66 && mid[i] > .5) g -= .07
-    if (crack[i]) g *= .55
-    height[i] = clamp01(.5 + .5 * (fine[i] - .5) + (crack[i] ? -.4 : 0))
+    height[i] = clamp01(.5 + .5 * (fine[i] - .5))
     g = clamp01(g) * 255
     rgb[i * 3] = g; rgb[i * 3 + 1] = g; rgb[i * 3 + 2] = g * 1.03
   }
-  return { n, rgb, height }
+  return { n, rgb, height, crack }
 }
 
 // a height field as a tangent-space normal map (Uint8 rgb, n*n*3), wrapping at the edges; strength in height per texel
