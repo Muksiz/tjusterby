@@ -31,7 +31,7 @@ function hittegods(w) {
     spots: [{ id: 'hittegods', x: 5, y: UP, z: 16.4, r: 2.2, label: 'Fråga', use() {
       if (have.size === LOST.length) { w.say('Tack så mycket. Strax tillbaka.', 'Receptionen'); have.clear(); w.kept.have = []; for (const t of things) t.off = false; w.win() } else w.card('Hittegods', `Efterlyses: ${LOST.filter(l => !have.has(l.id)).map(l => l.where).join('. ')}. Lämnas här. Ägaren är underrättad och är du.`)
     } }],
-    tick(dt, p) { for (const t of things) { t.ry = (t.ry ?? 0) + dt; if (!t.off && near(p, t.x, t.z, 1.5) && p.y < 1) { t.off = true; have.add(t.id); w.kept.have = [...have]; w.sound('golden'); w.say(`${LOST.find(l => l.id === t.id).id === 'anka' ? 'Du har en badanka.' : t.id === 'ring' ? 'En vigselring. Den passar.' : 'Ett par simglasögon. De är inställda för ditt huvud.'}`, 'Du') } } },
+    tick(dt, p) { for (const t of things) { t.ry = (t.ry ?? 0) + dt; if (!t.off && near(p, t.x, t.z, 1.5) && p.y < 1) { t.off = true; have.add(t.id); w.kept.have = [...have]; w.sound('golden'); } } },
     status: () => `${have.size} av 3 upphittade`,
   }
 }
@@ -79,7 +79,7 @@ function knack(w) {
       w.sound('locker')
       if (q !== target) { w.say('Tomt. Någon knackar på ett annat ställe.', 'Skåpet'); return }
       Object.assign(lamp, { x: q.x, z: q.z, off: false })
-      if (++found < 3) { w.say(['Det var fel sida av dörren. Knackningen flyttar.', 'Nästan. En gång till.'][found - 1], 'Skåpet'); pick(q) } else { w.say('Det hänger en handduk här. Det är din. Den är redan våt.', 'Du'); w.win(); found = 0; pick(q) }
+      if (++found < 3) { w.say(['Det var fel sida av dörren. Knackningen flyttar.', 'Nästan. En gång till.'][found - 1], 'Skåpet'); pick(q) } else { w.win(); found = 0; pick(q) }
     } })),
     tick(dt, p) { d = hypot(p.x - target.x, p.z - target.z); t -= dt; if (t <= 0) { t = .22 + d * .12; w.sound('knock', clamp(1.15 - d / 14, .12, 1)) } },
     status: () => `${found} av 3 · ${d < 1.6 ? 'Det knackar precis här' : d < 5 ? 'Det knackar nära' : 'Det knackar långt bort'}`,
@@ -128,7 +128,7 @@ function lagom(w) {
     things: [orb], heat,
     spots: [{ id: 'lagom', x: -37.9, y: UP, z: 1.2, r: 1.4, label: 'Stanna', use() {
       const h = Math.round(heat())
-      if (abs(heat() - 37) < 5) { n++; w.sound('buy'); if (n === 3) { w.say('Trettiosju. Du känner inte längre var du slutar och vattnet börjar.', 'Du'); w.win(); n = 0 } } else { n = 0; w.sound('shower'); w.say(h > 37 ? `${h} grader. Aj.` : `${h} grader. Huj.`, 'Du') }
+      if (abs(heat() - 37) < 5) { n++; w.sound('buy'); if (n === 3) { w.win(); n = 0 } } else { n = 0; w.sound('shower'); w.say(`${h} grader.`, 'Duschen') }
     } }],
     tick(dt) { t += dt * RATE[n]; const h = heat(); orb.c = h < 32 ? BLUE : h < 42 ? GREEN : RED },
     status: () => `${Math.round(heat())}° · ${n} av 3 på 37°`,
@@ -338,7 +338,7 @@ function fyren(w) {
     spots: [{ id: 'blinka', x: 71.4, y: 5.6, z: -29, r: 3.6, label: 'Blinka', off: () => phase !== 'answer', use() { mine++; idle = 0; flash = .3; w.sound('key') } }],
     tick(dt) {
       w.fx.night = .8; flash = max(0, flash - dt); here.on = flash > 0 ? 1 : .1
-      if (phase === 'show') { gap -= dt; lamp.on = gap > 0 && gap < .32 && sent <= want ? 1 : 0; lamp.off = !lamp.on; if (gap <= 0) { gap = .8; if (++sent > want) { phase = 'answer'; lamp.on = 0; lamp.off = true } } } else { idle += dt; if (mine && idle > 1.5) { if (mine === want) { n++; if (n === 3) { w.say('Någon i Borgå blinkar tillbaka: god morgon.', 'Du'); w.win(); n = 0 } else w.sound('buy') } else w.say(`Det var ${want}. Inte ${mine}.`, 'Du'); next() } }
+      if (phase === 'show') { gap -= dt; lamp.on = gap > 0 && gap < .32 && sent <= want ? 1 : 0; lamp.off = !lamp.on; if (gap <= 0) { gap = .8; if (++sent > want) { phase = 'answer'; lamp.on = 0; lamp.off = true } } } else { idle += dt; if (mine && idle > 1.5) { if (mine === want) { n++; if (n === 3) { w.win(); n = 0 } else w.sound('buy') } else w.say(`Det var ${want}. Inte ${mine}.`, 'Fyren'); next() } }
     },
     status: () => `${n} av 3 · ${phase === 'show' ? 'Räkna blinkningarna i mörkret utanför' : `Svara med lika många${mine ? `: ${mine}` : ''}`}`,
   }
@@ -371,7 +371,7 @@ export function rideLine(n) {
 }
 function aket(w) {
   let n = 0
-  const go = () => { n++; w.sound('slide'); w.ride(rideLine(n), () => { w.sound('splash'); if (n < 5) { w.say(['En gång till.', 'Den kändes längre.', 'Gick den inte genom Kupolen?', 'Den sista. Sen är det sista.'][n - 1], 'Du'); w.warp({ x: 85.6, y: 7.6, z: 6.7, yaw: PI / 2 }) } else { n = 0; w.say('Det där var inte på kartan.', 'Du'); w.warp({ x: 65.2, y: 0, z: 9.6, yaw: 0, wet: true }); w.win() } }) }
+  const go = () => { n++; w.sound('slide'); w.ride(rideLine(n), () => { w.sound('splash'); if (n < 5) { w.warp({ x: 85.6, y: 7.6, z: 6.7, yaw: PI / 2 }) } else { n = 0; w.warp({ x: 65.2, y: 0, z: 9.6, yaw: 0, wet: true }); w.win() } }) }
   return { things: [], takes: s => s.kind === 'slide' && (go(), true), status: () => `Rutschkanan: ${n} av 5 åk`, get n() { return n } }
 }
 const FLAMES = [[-48.4, 2.4], [-31.4, 6.4], [-31.2, 18.6], [-40.4, 19.2], [-48.4, 18.8]]
@@ -450,20 +450,20 @@ function karta(w) {
   const things = [[-113.3, -61.94, 0], [-121.94, -47.5, PI / 2], [-87.26, -53.3, -PI / 2], [-113.3, -27.26, PI]].map(([x, z, ry]) => ({ k: 'map', x, y: 1.75, z, c: 0xffffff, s: 1, on: .4, ry }))
   let away = true
   // (back in the maze one stands on the spot still: it is there again once one has left it)
-  return { things, tick(dt, p) { if (!near(p, WRONG.x, WRONG.z, 2.2)) away = true; else if (away && near(p, WRONG.x, WRONG.z, 1.3)) { away = false; w.say('Kartan hade rätt.', 'Du'); w.void(); w.win() } }, status: () => 'Kartorna säger att du är någon annanstans. Gå dit' }
+  return { things, tick(dt, p) { if (!near(p, WRONG.x, WRONG.z, 2.2)) away = true; else if (away && near(p, WRONG.x, WRONG.z, 1.3)) { away = false; w.void(); w.win() } }, status: () => 'Kartorna säger att du är någon annanstans. Gå dit' }
 }
 export const HATCH = { x: -102.5, y: -1.72, z: -84.6 }
 function sjon(w) {
-  let t = 0, told = 0
+  let t = 0
   const door = { k: 'hatch', ...HATCH, c: 0xfff3c0, s: 1, on: 0 }
   return {
     things: [door], get open() { return t % 9 < 4.5 },
     tick(dt, p) {
-      const was = t; t += dt; told = max(0, told - dt)
+      const was = t; t += dt
       if (floor(t / 4.5) > floor(was / 4.5) && p.pool === 'sjo') w.sound(t % 9 < 4.5 ? 'sighOut' : 'sighIn')
       const k = clamp(sin(t / 9 * PI * 2) * 2, 0, 1); door.on = .05 + k; door.rx = -k * 1.9
       w.fx.breath = p.pool === 'sjo' ? sin(t / 9 * PI * 2) * .05 : 0
-      if (p.under && near(p, HATCH.x, HATCH.z, 1.3)) { if (k > .4) { w.sound('golden'); w.warp({ x: -41, y: UP, z: -18, yaw: 0, wet: true }); w.say('Dagsljus. Du kom upp ur en annan sjö.', 'Du'); w.win() } else if (!told) { told = 4; w.say('Luckan är stängd så länge sjön andas in.', 'Du') } }
+      if (p.under && near(p, HATCH.x, HATCH.z, 1.3)) { if (k > .4) { w.sound('golden'); w.warp({ x: -41, y: UP, z: -18, yaw: 0, wet: true }); w.win() } }
     },
     status: () => t % 9 < 4.5 ? 'Sjön andas ut: luckan på botten är öppen' : 'Sjön andas in: luckan är stängd',
   }
@@ -523,7 +523,7 @@ function flytljus(w) {
     things: [...things, flame],
     spots: TORCH.map(([x, z], i) => ({ id: `eld${i}`, x, y: 0, z, r: 1.7, label: 'Ta eld', off: () => fire > 12, use() { fire = 16; w.sound('flame') } })),
     tick(dt, p) {
-      if (fire > 0) { fire -= dt; if (p.under) { fire = 0; w.say('Slocknad. Håll dig över ytan.', 'Du') } else if (fire <= 0) w.say('Lågan dog. Ta ny eld.', 'Du') }
+      if (fire > 0) { fire -= dt; if (p.under) fire = 0 }
       flame.off = fire <= 0; flame.x = p.ex + p.dx * .7 + p.dz * -.28; flame.y = p.ey - .22; flame.z = p.ez + p.dz * .7 + p.dx * .28; flame.s = .03 + fire * .002
       if (fire > 0) for (const b of things) if (!b.lit && near(p, b.x, b.z, 1.7)) { b.lit = true; b.on = 1; b.c = 0xffa85a; w.note(things.filter(q => q.lit).length) }
       if (things.every(b => b.lit)) { if (!up) { w.say('Sex ljus. De går hem nu.', 'Skymningsbadet'); w.win() } up += dt; for (const b of things) b.y = min(3.6, -.1 + max(0, up - 1) * .4) }
