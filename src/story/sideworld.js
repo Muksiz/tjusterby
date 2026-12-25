@@ -137,6 +137,7 @@ export function createSideWorld(K, hooks) {
   const perch = (b, n) => { const [x, z, h] = b.at[n]; return [x, y0(x, z) + h, z] }
   // a picture taken: true if it was of something here
   function shoot(camera) {
+    if (!eye) return false
     const e = { x: eye.x, y: eye.y, z: eye.z, yaw: me.yaw, pitch: me.pitch, fov: camera?.fov ?? 68 }
     // (a bird too small in the picture: not one to keep, nor one of the ship)
     let small = false
