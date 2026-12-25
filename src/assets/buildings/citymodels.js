@@ -2,6 +2,8 @@
 import * as THREE from 'three/webgpu'
 import { box, cyl, cone, ball, gable, signMesh } from '../../world/kit.js'
 import { kit, hip, MODELS } from './sights.js'
+import PLAN from '../../world/cityplan.json'
+import { CITY } from '../../world/citydraft.js'
 
 const WHITE = 0xf4f0e4, GRANITE = 0x8b8880, TIN = 0x5d666c, DARK = 0x2f3336, BRICK = 0x9c4a38, OCHRE = 0xe2c17c, SK = 2.5
 
@@ -160,15 +162,83 @@ function kraftverk() {
   add(cyl(1.6, 1.6, 5, 16), 0xe4ded0, { x: 6, y: 0, z: 4.2 })
   return done()
 }
-const centrum = (text, w, col) => () => {
-  const { b, win, done } = kit()
-  b(GRANITE, 0, -SK, 0, w, SK + .3, 11); b(0xe4ded0, 0, .3, -.4, w - .4, 4.6, 9.6); b(col, 0, 3.6, 4.6, w - .2, 1.3, .5); b(col, 0, 3.2, 5.1, w - 1, .2, 1.4)
-  b(0x9a9f9f, w * .2, 4.9, -2, 5, 1.1, 3)
-  for (let i = 0; i < Math.floor(w / 2.4); i++) win(-w / 2 + 1.8 + i * 2.4, .6, 4.4, 1.9, 2.3, 0, { frame: DARK, bars: 1, cross: false })
-  const g = done(), s = signMesh(text, Math.min(w * .6, 9), 1.1, { w: 512, h: 64, bg: '#' + col.toString(16).padStart(6, '0'), fg: '#fff', font: '700 48px Rubik, sans-serif' })
-  s.position.set(0, 4.25, 4.9); g.add(s)
+const ASPHALT = 0x6d6e70, LINE = 0xe8e6de, CAR = [0xe9e9e6, 0x22262b, 0x9aa3aa, 0xa8322a, 0x3f5c7a, 0x2f5d46]
+const hexs = c => '#' + c.toString(16).padStart(6, '0')
+// a parked car, simple: body, cabin, wheels
+function car(b, x, z, ry, col) {
+  const c = Math.cos(ry), s = Math.sin(ry), at = (u, v) => [x + u * c + v * s, z - u * s + v * c], put = (col, u, y, v, w, h, d) => { const [px, pz] = at(u, v); b(col, px, y, pz, w, h, d, { ry }) }
+  put(col, 0, .42, 0, 1.45, .55, 3.2); put(0x2b3036, 0, .95, -.1, 1.3, .5, 1.7); put(col, 0, 1.42, -.1, 1.25, .06, 1.5)
+  for (const v of [-1, 1]) put(0x17191b, 0, .12, v, 1.5, .5, .55)
+}
+const seeded = n => () => (n = n * 16807 % 2147483647) / 2147483647
+// a store or a works on its own asphalt lot, w x d: the building along the back, the lot and its parked cars before it
+function lot({ w, d, type = 'shop', sign, col = 0x2f63a6, big = false, seed = 5 }) {
+  const { add, b, win, done } = kit(), r = seeded(seed * 7919 + 13), bd = Math.max(5.5, d * (big ? .54 : .56)), bw = w - (type === 'ind' ? 3.4 : 1.6), Z = -d / 2 + bd / 2 + .5, F = Z + bd / 2, bx = type === 'ind' ? -1 : 0
+  b(ASPHALT, 0, -SK, 0, w, SK + .2, d)
+  const skolgard = type === 'skola'
+  let h = big ? 5.4 : type === 'ind' ? 4.6 + r() * 1.4 : skolgard ? 5.4 : 3.9 + r() * .7
+  if (type === 'ind') {
+    // corrugated walls, a low gable, roller doors, a yard with containers
+    const wall = [0xb8c0c4, 0x8fa3ad, 0xc9c3b2, 0x9c5a48, 0x7f8f86][Math.floor(r() * 5)], roof = [0x5d666c, 0x7c858a, 0x49535a][Math.floor(r() * 3)]
+    b(wall, bx, .1, Z, bw, h, bd); for (let x = -bw / 2 + .6; x < bw / 2; x += 1.2) b(0xffffff & (wall - 0x0a0a0a), bx + x, .1, F + .02, .12, h, .06)
+    add(gable(bw + .4, bd + .4, 1.1), roof, { x: bx, y: h + .1, z: Z })
+    const n = Math.max(1, Math.floor(bw / 4.4))
+    for (let i = 0; i < n; i++) { const x = bx - bw / 2 + 2.3 + i * 4.2; b(0xe4e2da, x, .1, F + .06, 2.6, 2.9, .1); for (let k = 0; k < 4; k++) b(0xb9b7b0, x, .6 + k * .65, F + .12, 2.6, .06, .04) }
+    win(bx + bw / 2 - 1.3, 2.9, F, 1.5, .8, 0, { frame: DARK, bars: 1, cross: false })
+    b(col, bx, h - .75, F + .07, Math.min(bw - 1, 6), .8, .06)
+    const c2 = [0xb5532d, 0x2f63a6, 0x4d7a4a, 0x8c8f92]
+    for (let i = 0; i < 2; i++) b(c2[Math.floor(r() * 4)], w / 2 - 1.2, .12, -d / 2 + 2.6 + i * 3.8, 1.7, 1.8, 3.6)
+    // a lorry on the yard
+    if (w > 13) { const x = w * .18, z = F + (d / 2 - F) / 2; b(0xf1eee4, x, .6, z, 4.6, 2.1, 1.9); b(col, x - 3.1, .5, z, 1.3, 1.7, 1.8); for (const dx of [-3, -1, 1.6]) b(0x17191b, x + dx, .12, z, .7, .6, 1.95) }
+  } else if (skolgard) {
+    b(BRICK, 0, .1, Z, bw, h, bd); b(0xc79a67, -bw * .28, .1, Z + 1, bw * .3, h * .7, bd); b(DARK, 0, h + .1, Z, bw + .3, .3, bd + .3)
+    for (const y of [1, 3.4]) for (let i = 0; i < Math.floor(bw / 2); i++) { const x = -bw / 2 + 1.2 + i * 2; if (Math.abs(x + bw * .28) > bw * .15 + .8) win(x, y, F, 1.4, 1.4) }
+    b(0xd9b04a, w * .25, .12, F + 2.2, 2, .9, 2)
+  } else {
+    const wall = type === 'kontor' ? 0xd8d0be : [0xe4ded0, 0xd3d6d6, 0xf0ece0][Math.floor(r() * 3)]
+    b(wall, bx, .1, Z, bw, h, bd); b(DARK, bx, h + .1, Z, bw + .2, .22, bd + .2)
+    b(0x9a9f9f, bw * .2, h + .3, Z - bd * .15, 2.6, .9, 1.8)
+    if (type === 'kontor') { for (const y of [.8, 2.6]) for (let i = 0; i < Math.floor(bw / 1.9); i++) win(-bw / 2 + 1.1 + i * 1.9, y, F, 1.4, 1.1, 0, { frame: DARK, cross: false }) } else {
+      // the coloured band with the name over a glass front, and an entrance under a canopy
+      const t = big ? 1.9 : 1.25
+      b(col, 0, h - t + .1, F + .1, bw + .1, t, .25); for (const s of [-1, 1]) b(col, s * (bw / 2 + .04), h - t + .1, Z, .12, t, bd)
+      const n = Math.floor((bw - 1) / 2)
+      for (let i = 0; i < n; i++) win(-bw / 2 + 1.5 + i * 2, .4, F, 1.7, Math.min(2.1, h - t - .7), 0, { frame: DARK, bars: 1, cross: false })
+      b(0x2f3336, 0, h - t - .2, F + .8, big ? 5 : 2.8, .16, 1.5)
+      if (big) { b(col, 0, .1, F + .3, 4.6, h + 1.1, .7); win(0, .4, F + .66, 3.4, 2.4, 0, { frame: DARK, bars: 2, cross: false }) }
+      if (big) for (let i = 0; i < 4; i++) b(0xb9bfc2, -bw / 2 + 2 + i * .5, .12, F + 1.2, .4, .8, .7)
+    }
+  }
+  // the bays along the front edge, and between them and the store on the big lots
+  const rows = big ? [[d / 2 - 2, 0]] : [[d / 2 - 1.95, 0]]
+  if (type !== 'ind' && !skolgard) for (const [z] of rows) for (let x = -w / 2 + 1.2; x <= w / 2 - 1; x += 2.1) {
+    if (Math.abs(x + 1.05) < 2) continue
+    b(LINE, x, .2, z, .1, .02, 3.4); if (x + 2.1 <= w / 2 - 1 && r() < .55) car(b, x + 1.05, z, r() < .5 ? 0 : Math.PI, CAR[Math.floor(r() * 6)])
+  }
+  for (const x of [-w / 2 + .6, w / 2 - .6]) { add(cyl(.07, .1, 5, 6), 0x5b666c, { x, z: d / 2 - .6 }); b(0xf4f4f2, x, 5, d / 2 - .6, .9, .14, .35) }
+  if (big) for (const dx of [1.2, 5.6]) b(0x5b666c, -w / 2 + dx, .1, d / 2 - .75, .25, 8, .2)
+  const g = done()
+  if (sign) { const sw = Math.min(bw * .8, big ? 11 : 1.1 * sign.length * .75 + 1.5), s = signMesh(sign, sw, big ? 1.5 : .95, { w: 512, h: 72, bg: hexs(col), fg: '#fff', font: `800 ${sign.length > 13 ? 44 : 56}px Rubik, sans-serif` }); s.position.set(bx, h - (big ? .75 : .52), F + (big ? .7 : .26)); if (big) s.position.y = h + .25; g.add(s) }
+  if (big) {
+    // the tall sign by the road
+    const p = signMesh(sign, 5.4, 1.4, { w: 512, h: 132, bg: hexs(col), fg: '#fff', font: '800 74px Rubik, sans-serif' }), q = p.clone(); q.rotation.y = Math.PI
+    p.position.set(-w / 2 + 3.4, 7.9, d / 2 - .6); q.position.set(-w / 2 + 3.4, 7.9, d / 2 - .9); g.add(p, q)
+  }
   return g
 }
+function bokhus() {
+  const { b, win, done } = kit(), w = 9.4, d = 14.6
+  b(GRANITE, 0, -SK, 0, w, SK + .4, d); b(BRICK, 0, .4, 0, w - .3, 8.4, d - .3); b(0x7f3a2d, 0, 8.6, 0, w, .4, d); b(BRICK, 2.6, 8.8, -4, 3, 3, 3); b(0x7f3a2d, 2.6, 11.8, -4, 3.2, .3, 3.2)
+  for (const y of [1.1, 3.8, 6.4]) { for (let i = 0; i < 4; i++) for (const ry of [0, Math.PI]) win(-3.2 + i * 2.13, y, d / 2 - .15, 1.4, 1.8, ry, { frame: WHITE, bars: 2 }); for (let i = 0; i < 6; i++) for (const ry of [-Math.PI / 2, Math.PI / 2]) win(-5.6 + i * 2.25, y, w / 2 - .15, 1.5, 1.8, ry, { frame: WHITE, bars: 2 }) }
+  return done()
+}
+const scaled = (f, k) => () => { const g = new THREE.Group(), m = f(); m.scale.setScalar(k); g.add(m); return g }
+if (CITY === 'b') Object.assign(MODELS, {
+  holm: scaled(MODELS.holm, .68), sparre: scaled(MODELS.sparre, .82), bibliotek: scaled(MODELS.bibliotek, .68), bokhus: scaled(bokhus, .87),
+  assa: () => lot({ w: 27, d: 20, sign: 'ÄSSÄ-market', col: 0x1d7a3c, big: true, seed: 3 }),
+  kgupi: () => lot({ w: 29, d: 21, sign: 'K-gupimarket', col: 0xe0761f, big: true, seed: 8 }),
+  ...Object.fromEntries((PLAN.biz ?? []).map((o, i) => ['biz' + i, () => lot({ ...o, seed: i + 2 })])),
+})
 function skola() {
   const { b, win, done } = kit()
   b(GRANITE, 0, -SK, 0, 13, SK + .3, 9); b(BRICK, 0, .3, 0, 12.6, 5.6, 6.4); b(0xc79a67, -3.6, .3, 1.4, 5, 4, 7); b(DARK, 0, 5.9, 0, 12.9, .3, 6.7); b(DARK, -3.6, 4.3, 1.4, 5.2, .2, 7.2)
@@ -176,4 +246,4 @@ function skola() {
   for (const u of [-5, -3.6, -2.2]) win(u, 1, 4.9, 1, 2, 0)
   return done()
 }
-Object.assign(MODELS, { kraftverk, gbcentrum: centrum('GAMMELBACKA', 20, 0x2f7a5c), vbcentrum: centrum('VÅRBERGA', 18, 0xb5522d), vbskola: skola, bollplan1: bollplan, bollplan2: bollplan, bollplan3: bollplan, stadshuset, lundi, lukio, sportplan, bollplan, gluckauf, msruneberg, station, lattahattu, kapell, ishall })
+Object.assign(MODELS, { kraftverk, gbcentrum: () => lot({ w: 22, d: 17, sign: 'GAMMELBACKA CENTRUM', col: 0x2f7a5c, seed: 4 }), vbcentrum: () => lot({ w: 21, d: 16.5, sign: 'VÅRBERGA CENTRUM', col: 0xb5522d, seed: 6 }), vbskola: skola, bollplan1: bollplan, bollplan2: bollplan, bollplan3: bollplan, stadshuset, lundi, lukio, sportplan, bollplan, gluckauf, msruneberg, station, lattahattu, kapell, ishall })

@@ -260,7 +260,7 @@ export async function createWorld(container, hooks, opts = {}) {
     globalThis.__southOfOld = southOfOld
     allLanes.splice(0, allLanes.length, ...draftLanes(allLanes))
     hlist.splice(0, hlist.length, ...draftHouses(hlist))
-    draftGround(idx, G, KIND)
+    draftGround(idx, G, KIND, B.wlev, meta.water)
   }
   const stranded = strandedLanes(allLanes, rerouted)
   const lanes = oldTownLanes(allLanes.filter(l => !stranded.includes(l)), CATHEDRAL_HILL)
@@ -270,7 +270,8 @@ export async function createWorld(container, hooks, opts = {}) {
   if (places.sites?.cathedral) {
     places.sites.cathedral = [...CATHEDRAL_HILL]
     if (places.game?.cathedral) places.game.cathedral = [CATHEDRAL_HILL[0], CATHEDRAL_HILL[1]]
-    if (places.rooms) places.rooms.cathedral = 25
+    if (places.rooms) places.rooms.cathedral = 25 * (globalThis.__church ?? 1)
+    if (globalThis.__townhall) { places.game.townhall = [globalThis.__townhall.x, globalThis.__townhall.z]; if (places.rooms) places.rooms.townhall = 4 }
   }
   // the game's places on this map, before anything is built on them
   placeHamari(places.game)

@@ -21,12 +21,13 @@ export function localToWorld([cx, cz, a], lx, lz) {
 // Clearance circles [{ x, z, r }] covering the enlarged cathedral nave/annexes, west portal forecourt, and separate bell tower
 export function cathedralClearances(site) {
   if (!site) return []
-  const [bx, bz] = localToWorld(site, BELL_TOWER_OFFSET[0], BELL_TOWER_OFFSET[1])
-  const [fx, fz] = localToWorld(site, -26, 2)
+  const k = globalThis.__church ?? 1
+  const [bx, bz] = localToWorld(site, BELL_TOWER_OFFSET[0] * k, BELL_TOWER_OFFSET[1] * k)
+  const [fx, fz] = localToWorld(site, -26 * k, 2 * k)
   return [
-    { x: site[0], z: site[1], r: 26 },
-    { x: fx, z: fz, r: 12 },
-    { x: bx, z: bz, r: 10 },
+    { x: site[0], z: site[1], r: 26 * k },
+    { x: fx, z: fz, r: 12 * k },
+    { x: bx, z: bz, r: 10 * k },
   ]
 }
 
@@ -45,8 +46,8 @@ export function planOldPorvoo({
   const r = rng(seed), clears = cathedralClearances(site), gone = new Set()
   const oldHouses = [], placed = [...stores], plots = []
   const hitsChurch = (x, z, rad) => clears.some(c => Math.hypot(c.x - x, c.z - z) < c.r + rad)
-  const inTown = (x, z) => (x >= 1696 || z < 272) && (Math.hypot(x - zone.x, z - zone.z) <= zone.r ||
-    (x >= 1675 && x <= 1831 && z >= 163 && z <= 282) || (x >= 1730 && x < 1760 && z > 330 && z < 372))
+  const inTown = globalThis.__core ?? ((x, z) => (x >= 1696 || z < 272) && (Math.hypot(x - zone.x, z - zone.z) <= zone.r ||
+    (x >= 1675 && x <= 1831 && z >= 163 && z <= 282) || (x >= 1730 && x < 1760 && z > 330 && z < 372)))
 
   houses.forEach((h, i) => {
     if (globalThis.__southOfOld?.(h.x, h.z)) placed.push(h)
@@ -56,18 +57,18 @@ export function planOldPorvoo({
     } else if (Math.abs(h.x - zone.x) < 140 && Math.abs(h.z - zone.z) < 140) placed.push(h)
   })
 
-  function fit(b) {
+  function fit(b, gap = 1) {
     const { x, z, w, d } = b, rad = Math.hypot(w, d) / 2
-    if (hitsChurch(x, z, rad) || roadD(x, z) < 2.5 || railD(x, z) < 8 + rad || water(x, z)) return false
-    if (b.style !== 'hall' && !ok(x, z, rad)) return false
+    if (hitsChurch(x, z, gap < 1 ? rad * .7 : rad) || roadD(x, z) < 2.5 || railD(x, z) < 8 + rad || water(x, z)) return false
+    if (b.style !== 'hall' && !ok(x, z, gap < 1 ? .5 : rad)) return false
     for (const p of placed) {
-      if (Math.abs(p.x - x) < 24 && Math.abs(p.z - z) < 24 && overlaps(p, b, 1)) return false
+      if (Math.abs(p.x - x) < 24 && Math.abs(p.z - z) < 24 && overlaps(p, b, gap)) return false
     }
     // Sample both eaves and the middle. A street can bend under a corner
     // even when the centre is well clear.
     for (const u of [-.5, -.25, 0, .25, .5]) for (const v of [-.5, 0, .5]) {
       const [px, pz] = toWorld(b, u * w, v * d)
-      if (water(px, pz) || roadD(px, pz) < .7 || laneD(px, pz) < .45) return false
+      if (water(px, pz) || roadD(px, pz) < .7 || laneD(px, pz) < (gap < 1 ? .15 : .45)) return false
     }
     oldHouses.push(b)
     if (b.style === 'chapel') {
@@ -77,8 +78,9 @@ export function planOldPorvoo({
     return true
   }
 
-  if (townhall) fit({ style: 'hall', x: townhall[0], z: townhall[1], w: 14.8, d: 7.6, h: 6.6, a: 0, wall: 0xd9896c, roof: 0x39393b })
-  if (site) {
+  if (globalThis.__townhall) fit({ style: 'hall', wall: 0xd9896c, roof: 0x39393b, ...globalThis.__townhall }, .3)
+  else if (townhall) fit({ style: 'hall', x: townhall[0], z: townhall[1], w: 14.8, d: 7.6, h: 6.6, a: 0, wall: 0xd9896c, roof: 0x39393b })
+  if (site && !globalThis.__core) {
     const [x, z] = localToWorld(site, -18, -32)
     fit({ style: 'chapel', x, z, w: 11.5, d: 6.8, h: 4.8, a: site[2], wall: 0x9b2c22, roof: 0x2d3035 })
   }
@@ -88,9 +90,31 @@ export function planOldPorvoo({
       h: 5.8, wall: r.pick(OLD_WALLS), roof: r.pick(OLD_ROOFS) })
   }
 
+  if (globalThis.__core) {
+    // DRAFT: the wooden town house by house along its lanes, wall to wall, and small outbuildings in the yards behind
+    const lens = OLD_STREETS.filter(s => !s.square).map(s => ({ ...s, L: s.pts.reduce((a, p, i) => i ? a + Math.hypot(p[0] - s.pts[i - 1][0], p[1] - s.pts[i - 1][1]) : 0, 0) }))
+    const on = (P, s) => { let i = 1; for (; i < P.length - 1; i++) { const l = Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); if (s <= l) break; s -= l } const [ax, az] = P[i - 1], [bx, bz] = P[i], l = Math.hypot(bx - ax, bz - az), t = s / l; return { x: ax + (bx - ax) * t, z: az + (bz - az) * t, dx: (bx - ax) / l, dz: (bz - az) / l } }
+    for (const { pts, w: width, L } of lens) for (const side of [-1, 1]) for (let t = 1; t < L - 3;) {
+      const grand = width >= 2 && r() < .07, w = grand ? r.range(6.6, 7.8) : r.range(3.7, 5.2), d = grand ? 4.4 : r.range(3.1, 3.7)
+      // (many stand with a gable to the lane, deep into the yard)
+      const deep = !grand && r() < .55, W = deep ? r.range(4.6, 5.9) : w, D = deep ? r.range(3.2, 3.8) : d, along = deep ? D : W, into = deep ? W : D
+      const p = on(pts, Math.min(L, t + along / 2)), off = side * (width / 2 + into / 2 + r.range(.3, .5)), a = Math.atan2(-p.dz, p.dx) + (side < 0 ? Math.PI : 0)
+      const b = { style: grand ? 'mansion' : 'townhouse', w: W, d: D, a: deep ? a + (r() < .5 ? 1 : -1) * Math.PI / 2 : a, x: p.x - p.dz * off, z: p.z + p.dx * off,
+        h: grand ? r.range(4.4, 4.9) : r.range(2.6, 3.3), wall: r.pick(OLD_WALLS), roof: r.pick(OLD_ROOFS), street: true }
+      t += globalThis.__core(b.x, b.z) && fit(b, .3) ? along + r.range(.25, .45) : .4
+    }
+    const [cx, cz] = [1745, 275]
+    for (let i = 0, n = 0; i < 20000 && n < 130; i++) {
+      const x = cx + r.range(-70, 70), z = cz + r.range(-80, 65), w = r.range(2.8, 4), d = r.range(2.5, 3.1)
+      if (!globalThis.__core(x, z) || (laneD(x, z) > 6 && r() < .9)) continue
+      if (fit({ style: 'townhouse', x, z, w, d, a: site[2] + Math.floor(r() * 4) * Math.PI / 2, h: r.range(2, 2.4), wall: r.pick([0x9a2e23, 0xa33326, 0x8c2a20, 0xc45c3c]), roof: r.pick(OLD_ROOFS) }, .4)) n++
+    }
+    return { oldHouses, gone, clears }
+  }
   // Pack each side from the same corner. The +z facade and its steps face
   // the lane, with the smaller single-storey houses up the side alleys.
-  for (const { pts, w: width } of OLD_STREETS) {
+  for (const { pts, w: width, square } of OLD_STREETS) {
+    if (square) continue
     for (let i = 1; i < pts.length; i++) {
       const [x, z] = pts[i - 1], dx = pts[i][0] - x, dz = pts[i][1] - z
       const len = Math.hypot(dx, dz)

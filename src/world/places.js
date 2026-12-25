@@ -4,7 +4,7 @@
 // animated night flare, smoke, sparks and entrance sign). The place names are drawn by the old board's overlay.
 import * as THREE from 'three/webgpu'
 import { marketSquare } from '../assets/buildings/market.js'
-import { MARKET, marketFloor, marketGround } from './props.js'
+import { MARKET, marketFloor, marketGround, BELL_TOWER_OFFSET } from './props.js'
 import { cathedral } from '../assets/buildings/cathedral.js'
 import { kungsportenStores } from '../assets/buildings/kungsporten.js'
 import { manor } from '../assets/buildings/manor.js'
@@ -37,13 +37,16 @@ export function buildPlaces(scene, { sites }, yAt, { manorAt = null } = {}) {
     const [cx, cz, ca] = sites.cathedral
     const cat = put(cathedral(), sites.cathedral)
     g.catObj = cat
+    const k = globalThis.__church ?? 1
+    cat.scale.setScalar(k)
     // Ground the separate bell tower to the hillside height at its world coordinates so its steps sit flush
     const bt = cat.getObjectByName('bellTower')
     if (bt) {
+      if (globalThis.__core) { bt.position.x = BELL_TOWER_OFFSET[0]; bt.position.z = BELL_TOWER_OFFSET[1] }
       const c = Math.cos(ca), s = Math.sin(ca)
-      const bx = cx + bt.position.x * c + bt.position.z * s
-      const bz = cz - bt.position.x * s + bt.position.z * c
-      bt.position.y = yAt(bx, bz) - yAt(cx, cz)
+      const bx = cx + (bt.position.x * c + bt.position.z * s) * k
+      const bz = cz + (-bt.position.x * s + bt.position.z * c) * k
+      bt.position.y = (yAt(bx, bz) - yAt(cx, cz)) / k
     }
   }
   g.marketObj = put(marketSquare(MARKET.w, MARKET.d, marketGround(yAt)), MARKET.site)

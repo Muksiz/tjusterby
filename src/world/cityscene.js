@@ -54,6 +54,8 @@ export function cityScene(scene, yAt) {
   }
   if (CITY !== 'a') { const b = PARKS.lyceum; lawn(b); rect([b[0], b[1], 78.4, 80], PATH, .18); for (let u = b[0] + 1.4; u < b[1] - .6; u += 3.1) for (const v of [b[2] + 1.4, b[3] - 1.4]) treeUV(u, v, 5.2) }
   { const b = PARKS.runeberg; lawn(b); for (const v of [59, 62.3, 65.6]) { treeUV(-25.6, v, 3.6); at(ball(.5, 1), 0xd6455a, -24, v + 1.5, { y: .4 }) } }
+  // the riverside green below Finnbyvägen, and the churchyard's trees
+  if (CITY === 'b') for (const [u, v] of [[-31, -71], [-27.5, -73], [-32, -77], [-28, -82], [-33, -88], [-29, -92], [-20.4, -52.4], [-3.2, -53], [-3.2, -44], [-12, -55]]) treeUV(u, v, 4.4 + rnd())
   // the square's edge limes
   for (const u of [-9.8, 9.8]) for (const v of [22.6, 29.6]) treeUV(u, v, 4)
   // the quay down the east bank: granite, its edge logs, bollards and lamps
