@@ -18,6 +18,7 @@ export const PHOTOS = [{ id: 'skepp', title: 'Eagle S' }, { id: 'fat', title: 'L
 // what others say, and the one notice at the hole: [who, text]. The player never thinks aloud, here or anywhere in the game
 export const LINES = {
   uppgift: ['', 'Du har en uppgift'],
+  last: ['', 'Låst'],
   mote: ['Kören', 'Oleum nostrum. Oleum aeternum.'],
   kna: ['Ledaren', 'Du kom ändå.'],
   sagt: ['Ledaren', 'Välkommen till familjen.'],
