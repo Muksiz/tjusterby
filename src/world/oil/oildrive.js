@@ -12,9 +12,10 @@ export const KINDS = {
     half: 2.66, wide: 1.01, tall: 2.38, front: 1.72, back: -1.5, track: .84, body: [[1.68, .98], [.56, .98], [-.56, .98], [-1.68, .98]], eye: [.44, 1.62, -.43], reach: 1.5,
     top: 23, reverse: 6.5, power: 5.2, brake: 10.5, grip: 8.2, lock: .62, grade: .36, up: .28, down: .4, rough: .62,
   },
+  // (faster than a runner, also in the grass: oilwalk.js BODY.run; the vans are still the fastest)
   bike: {
     half: .9, wide: .3, tall: 1.8, front: .56, back: -.56, track: 0, body: [[.52, .3], [-.45, .3]], eye: [-.12, 1.62, 0], reach: 1.35,
-    top: 7.2, fast: 11.5, reverse: 1.1, power: 2.6, brake: 6.5, grip: 5.6, lock: .75, grade: .42, up: .2, down: .42, rough: .74,
+    top: 10.5, reverse: 1.1, power: 3.5, brake: 6.5, grip: 5.6, lock: .75, grade: .42, up: .2, down: .42, rough: .74,
   },
 }
 export const WHEEL = { van: .355, bike: .345 }
@@ -97,15 +98,15 @@ export function createRides({ env, movers = [], racks = [], gate = GATE_AT.x + 3
       return null
     },
     // one frame of the one that is ridden. input: { f, s, run, jump }: Shift (run) is a van's handbrake, as in the
-    // player's own car; on a bicycle it pedals faster, and Space (jump) brakes. Returns { hit: how hard it struck, gate: true at the way out }
+    // player's own car, and does nothing on a bicycle, which Space (jump) brakes. Returns { hit: how hard it struck, gate: true at the way out }
     drive(input, dt) {
       const q = rides.on, K = q.K, van = q.kind === 'van', event = { hit: 0, gate: false }
       dt = Math.min(dt, .1)
       const f = input.f || 0, off = pave(q.x, q.z) > .6 && Math.abs(q.y - env.ground(q.x, q.z)) < .3, slope = Math.sin(q.pitch)
-      const top = (van ? K.top : input.run ? K.fast : K.top) * (off ? K.rough : 1) * (van || slope <= 0 ? 1 : clamp(1 - slope * 3.4, .3, 1)), v0 = q.v
+      const top = K.top * (off ? K.rough : 1) * (van || slope <= 0 ? 1 : clamp(1 - slope * 3.4, .3, 1)), v0 = q.v
       const stop = (van ? input.run : input.jump) ? K.brake * (van ? .85 : 1) : 0
       let a = 0
-      if (f > 0) a = q.v < -.2 ? K.brake : q.v < top ? K.power * (input.run && !van ? 1.35 : 1) * (1 - .72 * clamp(q.v / top, 0, 1)) : -2.2
+      if (f > 0) a = q.v < -.2 ? K.brake : q.v < top ? K.power * (1 - .72 * clamp(q.v / top, 0, 1)) : -2.2
       else if (f < 0) a = q.v > .2 ? -K.brake : q.v > -K.reverse ? -K.power * .55 : 0
       // (rolling to a stop by itself; downhill it rolls)
       else a = -Math.sign(q.v) * Math.min(Math.abs(q.v) / dt, (van ? .9 : .42) + Math.abs(q.v) * (van ? .07 : .05) + (off ? .8 : 0)) - (Math.abs(q.v) > .4 ? 9.8 * slope * .5 : 0)

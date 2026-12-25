@@ -4,10 +4,10 @@
 import { nearOn, pointOn } from './ways.js'
 
 const { hypot, atan2, cos, sin, abs, PI } = Math
-// ON: so near its line, the car is on the way; NEW: so far from it the nearest road spot must be before the way is worked
-// out again (so that the line doesn't jump about while the car is off in the fields beside it); THINK: how often a car off
-// the way is looked at (s); THERE: so near, there is nothing left to show
-export const ON = 11, NEW = 30, THINK = .5, THERE = 22
+// ON: so near its line, the car is on the way; LOST: so far from it the player is off to see the world, and there is no GPS until
+// the car is within BACK of it again; THERE: so near the place, one has arrived, and no way is shown until one is LEFT from it;
+// THINK: how often a way is looked for where there was none (s)
+export const ON = 11, LOST = 110, BACK = 70, THERE = 32, LEFT = 120, THINK = .5
 // what a unit of motorway counts for against one of road, where a way off it is chosen
 const FAST = .6
 
@@ -66,29 +66,30 @@ export function createGuide({ ways, motorway = { lines: [], ramps: [] } }) {
     return here
   }
   // the whole way from the car: { pts, s: how far along it each point is, to } or null where there is none
-  function plan(car, to, a = start(car)) {
-    const b = goal?.x === to.x && goal.z === to.z ? goal.on ??= ways.snap(to.x, to.z) : ways.snap(to.x, to.z), pts = b && a?.way(b)
+  function plan(car, to) {
+    const a = start(car), b = goal?.x === to.x && goal.z === to.z ? goal.on ??= ways.snap(to.x, to.z) : ways.snap(to.x, to.z), pts = b && a?.way(b)
     return pts?.length > 1 ? wayOf(pts, to) : null
   }
-  let now = null, goal = null, think = 0, seenX = NaN, seenZ = NaN
-  const view = { pts: null, s: null, from: 0, at: [0, 0], off: false }
+  let now = null, goal = null, there = false, lost = false, think = 0, seenX = NaN, seenZ = NaN
+  const view = { pts: null, s: null, from: 0, at: [0, 0], off: false, lost: false }
   return {
     plan,
-    // dt seconds on, the car { x, z, h } on its way to { x, z }. Returns what is left of the way: { pts, s, from: how far along
-    // it the car is, at: that spot on the road, off: the car isn't on the road there }, or null: nothing to show
+    // dt seconds on, the car { x, z, h } on its way to { x, z } (null: nowhere). The way is worked out once for each goal and stays,
+    // whatever the car does. Returns { pts: the way or null for none to show, s, from: how far along it the car is, at: that spot
+    // on the road, off: the car isn't on the road there, lost: so far off that no GPS is to be seen }
     step(dt, car, to) {
       think -= dt
-      if (!to || hypot(to.x - car.x, to.z - car.z) < THERE) { goal = now = null; return null }
-      const other = !goal || goal.x !== to.x || goal.z !== to.z
-      if (other) { goal = { x: to.x, z: to.z }; now = plan(car, to); think = THINK; seenX = car.x; seenZ = car.z }
-      let q = now && nearOn(now, car.x, car.z)
-      // (one standing still off the way has been looked at already)
-      if (!(q?.d <= ON) && think <= 0 && !(hypot(car.x - seenX, car.z - seenZ) < 2)) {
-        think = THINK; seenX = car.x; seenZ = car.z
-        const a = start(car)
-        if (a && (!now || nearOn(now, ...a.p).d > NEW || a.d < ON)) { const next = plan(car, to, a); if (next) { now = next; q = nearOn(now, car.x, car.z) } }
-      }
-      if (!now) return null
+      view.pts = null; view.lost = false
+      if (!to) return view
+      const find = () => { think = THINK; seenX = car.x; seenZ = car.z; now = plan(car, to) }
+      if (goal?.x !== to.x || goal.z !== to.z) { goal = { x: to.x, z: to.z }; there = lost = false; find() }
+      there = hypot(to.x - car.x, to.z - car.z) < (there ? LEFT : THERE)
+      if (there) return view
+      // (one standing still has been looked at already)
+      if (!now && think <= 0 && hypot(car.x - seenX, car.z - seenZ) > 2) find()
+      if (!now) return view
+      const q = nearOn(now, car.x, car.z)
+      view.lost = lost = q.d > (lost ? BACK : LOST)
       view.pts = now.pts; view.s = now.s; view.from = q.s; view.at = q.p; view.off = q.d > ON
       return view
     },

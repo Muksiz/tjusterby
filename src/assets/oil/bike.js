@@ -1,7 +1,7 @@
 // Näste's works bicycle, in metres: +x ahead, the ground y = 0. A heavy old roadster in the company's blue: mudguards, a
 // chain case, a wire basket in front, a toolbox behind. As plain arrays (world/oil/oilkit.js); rides.js makes meshes of it.
 import { NASTE_DEEP } from '../../world/refineryplan.js'
-import { PAINT as C, createSite, paint } from '../../world/oil/oilkit.js'
+import { createSite, paint } from '../../world/oil/oilkit.js'
 
 export const BIKE = { front: .56, back: -.56, r: .345, crank: [-.03, .3], head: [.415, .7], tilt: .27, eye: [-.12, 1.62, 0], grip: [.27, 1.075, .285], lamp: [.6, .8] }
 const M = { blue: paint(NASTE_DEEP, .88), pale: paint(0x6fb4ea, .8), chrome: paint(0xd8dddf, .95), steel: paint(0xa9b0b3, .75), rubber: paint(0x141617, .12), black: paint(0x17191b, .4), leather: paint(0x5a3620, .4), box: paint(0x2b2f32, .3), red: paint(0xc01810, .8), glass: paint(0xf0f4ef, .9), wood: paint(0x9a7448, .3), cream: paint(0xe8e2cc, .7) }
@@ -30,8 +30,8 @@ export function buildFrame() {
     for (const e of [-1, 1]) { s.pipe([[-.28, .765, e * .04], [-.34, .785, e * .07], [-.86, .785, e * .07]], .006, M.steel, { seg: 6 }); s.pipe([[-.74, .78, e * .07], [BIKE.back, BIKE.r, e * .07]], .0055, M.steel, { seg: 6 }) } for (let k = 0; k < 6; k++) s.pipe([[-.4 - k * .088, .787, -.07], [-.4 - k * .088, .787, .07]], .0045, M.steel, { seg: 5 })
     s.rbox(-.62, .796, 0, .36, .16, .2, .018, M.box); s.rbox(-.62, .93, 0, .37, .035, .21, .014, M.blue); s.pipe([[-.7, .965, 0], [-.69, .995, 0], [-.55, .995, 0], [-.54, .965, 0]], .007, M.steel, { seg: 6 }); for (const x of [-.72, -.52]) { s.box(x, .794, 0, .022, .173, .213, M.leather); s.rbox(x, .89, .107, .03, .03, .008, .003, M.chrome, { n: 1 }) }
     s.rbox(-.885, .7, 0, .03, .05, .07, .01, M.red); s.rbox(-.868, .705, 0, .02, .085, .05, .005, M.chrome, { n: 1 })
-    // the number plate in the frame, the stand, the pump
-    s.box(.07, .57, 0, .22, .14, .006, M.cream); s.pipe([[-.12, .29, -.05], [-.2, .02, -.17], [-.24, .012, -.19]], .009, M.steel, { seg: 6 }); s.pipe([[-.055, .4, .0], [-.055, .4, 0], [-.17, .72, .0]].map(([x, y], i) => [x - .03, y, i ? 0 : 0]), .012, M.chrome, { seg: 8 })
+    // the stand, the pump
+    s.pipe([[-.12, .29, -.05], [-.2, .02, -.17], [-.24, .012, -.19]], .009, M.steel, { seg: 6 }); s.pipe([[-.055, .4, .0], [-.055, .4, 0], [-.17, .72, .0]].map(([x, y], i) => [x - .03, y, i ? 0 : 0]), .012, M.chrome, { seg: 8 })
   })
 }
 // all that turns with the handlebar, in the bicycle's frame (rides.js hangs it on the head)
@@ -49,12 +49,11 @@ export function buildFork() {
     s.lathe(.372, 1.09, -.17, [[.006, -.02], [.006, 0], [.03, .0], [.03, .006], [.024, .02], [.01, .028], [0, .029]], M.chrome, { seg: 18 }); s.rbox(.4, 1.095, -.17, .02, .006, .012, .002, M.chrome, { n: 1 })
     // the lamp on its bracket
     P([[.4, .84, 0], [.46, .84, 0], [.5, .8, 0]], .006, M.steel); s.lathe(.55, BIKE.lamp[1], 0, [[0, -.075], [.02, -.07], [.043, -.03], [.05, .02], [.052, .035], [.046, .036]], M.chrome, { axis: 'x', seg: 20 }); s.lathe(.55, BIKE.lamp[1], 0, [[.046, .03], [.02, .036], [0, .038]], M.glass, { axis: 'x', seg: 18 })
-    // the basket: hoops and wires on a wooden bottom, something forgotten in it
+    // the basket: hoops and wires on a wooden bottom, empty
     const x0 = .475, x1 = .79, w = .19, y0 = .875, y1 = 1.075, at = (t, k) => [[x0 + .01 * k, -w - .02 * k], [x1 + .03 * k, -w - .02 * k], [x1 + .03 * k, w + .02 * k], [x0 + .01 * k, w + .02 * k]][t % 4]
     for (let i = 0; i <= 4; i++) { const k = i / 4, y = y0 + (y1 - y0) * k; for (let t = 0; t < 4; t++) { const a = at(t, k), b = at(t + 1, k); s.bar(a[0], y, a[1], b[0], y, b[1], i === 4 ? .009 : .0035, M.steel) } }
     for (let t = 0; t < 4; t++) for (let j = 0; j < 9; j++) { const f = j / 9, a = at(t, 0), b = at(t + 1, 0), c = at(t, 1), d = at(t + 1, 1); s.bar(a[0] + (b[0] - a[0]) * f, y0, a[1] + (b[1] - a[1]) * f, c[0] + (d[0] - c[0]) * f, y1, c[1] + (d[1] - c[1]) * f, .003, M.steel) }
     s.box((x0 + x1) / 2, y0 - .004, 0, x1 - x0, .009, w * 2, M.wood); for (const e of [-1, 1]) s.pipe([[.52, y0, e * .1], [BIKE.front, BIKE.r + .02, e * .065]], .006, M.steel, { seg: 6 })
-    s.lathe(.7, y0 + .008, .09, [[.036, 0], [.037, .12], [.03, .15], [.032, .18], [0, .185]], C.steel, { seg: 14 }); s.lathe(.7, y0 + .008, .09, [[.0375, .03], [.0378, .1]], M.blue, { seg: 14 }); s.rbox(.6, y0 + .006, -.06, .16, .05, .2, .02, paint(0xe8e337, .1), { turn: .3 }); s.rbox(.6, y0 + .05, -.06, .17, .012, .04, .004, M.steel, { n: 1, turn: .3 })
   })
 }
 export function buildBikeWheel() {
