@@ -37,6 +37,7 @@ import { createPause } from './pause.js'
 import { createLeave } from './leave.js'
 import { createCarBox } from './carbox.js'
 import { createLevelMap } from './levelmap.js'
+import { activitiesOf } from './activities.js'
 import { visit } from './mapsheet.js'
 import { REGIONS } from './regions.js'
 import { MAP_TOOLS, TELEPORTS, TOOLS, TRAFFIC_TOOLS, devQuery } from './devtools.js'
@@ -375,14 +376,16 @@ document.addEventListener('visibilitychange', () => { tick = last = performance.
 let atlas = null
 const levelMap = createLevelMap({ onYou: () => backDown(), reduce })
 function lookRound() { const at = atlas?.where(switcher.place.state()); if (at && visit(S.maps, switcher.id, at.id)) save() }
-function showMap(box) {
+// at: the id of an activity to open it at
+function showMap(box, at) {
   levelMap.hide()
   if (!atlas) return pc.pauseMap(box)
   if (!box) return
   lookRound()
   const look = S.maps.looks, id = switcher.id
   if (atlas.lies) { S.maps.looks++; save() }
-  levelMap.show(box, floor => atlas.sheet({ seen: S.maps.seen[id] ?? [], st: switcher.place.state(), look, floor, cleared: S.missions.simmaren.cleared }))
+  const marks = activitiesOf(id, S)
+  levelMap.show(box, floor => atlas.sheet({ marks, seen: S.maps.seen[id] ?? [], st: switcher.place.state(), look, floor, cleared: S.missions.simmaren.cleared }), marks.find(m => m.id === at), marks)
 }
 
 // ---------- the pause menu ----------

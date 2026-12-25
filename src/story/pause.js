@@ -1,4 +1,4 @@
-// The pause menu. showMap(box, or null when it is put away): the map of where the player is, a level's own or the computer's (main.js).
+// The pause menu. showMap(box, or null when it is put away; the id of an activity to open it at, activities.js): the map of where the player is, a level's own or the computer's (main.js).
 export function createPause(dialog, { showMap, journal, resume, escaping, settings, change, reload, reset, above, dev = null }) {
   const $ = s => dialog.querySelector(s)
   if (!dev) { $('#devTab').remove(); $('#devtools').remove() }
@@ -33,16 +33,17 @@ export function createPause(dialog, { showMap, journal, resume, escaping, settin
     $('#confirmReset').hidden = !on
     if (on) $('#cancelReset').focus()
   }
-  function select(button) {
+  // at: an activity's id: the map opened there
+  function select(button, at) {
     const next = $('#' + button.dataset.panel)
-    if (next === panel) return
+    if (next === panel && !at) return
     if (panel === map) showMap(null)
     if (panel) panel.hidden = true
     confirm(false)
     panel = next
     panel.hidden = false
     for (const b of buttons) b.setAttribute('aria-pressed', String(b === button))
-    if (panel === map) showMap(map)
+    if (panel === map) showMap(map, at)
   }
   for (const button of buttons) {
     button.onpointerenter = e => {
@@ -52,6 +53,8 @@ export function createPause(dialog, { showMap, journal, resume, escaping, settin
     }
     button.onclick = () => select(button)
   }
+  // the map, opened at an activity (from the journal)
+  const showAt = id => { buttons[0].focus({ preventScroll: true }); select(buttons[0], id) }
   function back() {
     if (!$('#confirmReset').hidden) { confirm(false); $('#resetStory').focus() }
     else if (!escaping()) resume()
@@ -101,6 +104,7 @@ export function createPause(dialog, { showMap, journal, resume, escaping, settin
     for (const t of dev.trafficTools) button('#traffic', t.name, () => { resume(); dev.use(t.id) })
   }
   return {
+    showAt,
     // place: where the player is: its colours (placethemes.css); up: Tycoon, the map seen from above, can be entered from here (only in first person out on the map)
     show(place, up = false) { dialog.dataset.theme = place; $('#above').hidden = !up; for (const [id, b] of jumps) b.disabled = id === place; sync(); drawJournal(); dialog.showModal(); select(buttons[0]) },
     close() {

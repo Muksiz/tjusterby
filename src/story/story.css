@@ -236,6 +236,31 @@ body:has(:is(#pause,#leave,#carbox)[open])>:is(.hud,.fps){visibility:hidden}
 .levelmap .you i{position:absolute;width:16px;height:16px;margin:-8px;border-radius:50%;background:var(--opts);border:3px solid var(--text);box-shadow:0 0 0 2px var(--base)}
 /* (easier to press than it looks) */
 .levelmap .you::before{content:'';position:absolute;width:40px;height:40px;margin:-20px;border-radius:50%}
+/* (what there is to do: a mark each, and the line that tells of them) */
+.levelmap .todo button{position:absolute;left:0;top:0;padding:0;width:0;height:0}
+.levelmap .todo button::before{content:'';position:absolute;width:28px;height:28px;margin:-14px;border-radius:50%}
+.levelmap .todo svg{position:absolute;margin:-9px;width:18px;height:18px}
+.levelmap .todo .main{width:24px;height:24px;margin:-12px}
+.levelmap .todo .done{width:15px;height:15px;margin:-7.5px}
+/* (in a room one hasn't been in) */
+.levelmap .todo .faint:not(.on) svg{opacity:.45;width:14px;height:14px;margin:-7px}
+.levelmap .todo .on,.levelmap .todo button:focus-visible{z-index:1}
+.levelmap .todo .on::before,.levelmap .todo button:focus-visible::before{background:color-mix(in srgb,var(--text) 16%,var(--base));box-shadow:0 0 0 2px var(--text)}
+.levelmap .todo button:focus-visible{outline:0}
+.levelmap .sign{fill:var(--c);stroke:var(--base);stroke-width:2.5;stroke-linejoin:round;paint-order:stroke;overflow:visible}
+.levelmap .main{--c:var(--fps)}
+.levelmap .side{--c:var(--diary)}
+.levelmap .game{--c:var(--dynamic)}
+.levelmap .other{--c:var(--soft)}
+.levelmap .sign.done{--c:var(--done)}
+.levelmap .tick{fill:none;stroke:var(--base);stroke-width:2.6;stroke-linecap:round}
+.levelmap .about{position:absolute;inset:auto 0 0;min-height:66px;padding:10px 26px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 26px;color:var(--soft);font-size:15px;line-height:1.35;background:color-mix(in srgb,var(--base) 90%,transparent);pointer-events:none}
+.levelmap .about .sign{flex:none;width:17px;height:17px;stroke:none}
+.levelmap .about .tick{stroke:var(--base)}
+.levelmap .about .key{display:inline-flex;align-items:center;gap:9px}
+.levelmap .about.one{display:grid;grid-template-columns:17px minmax(0,1fr);gap:0 12px;align-content:center}
+.levelmap .about b{font-weight:500;font-size:16px;color:var(--text)}
+.levelmap .about.one span{grid-column:2}
 .levelmap .floors{position:absolute;right:18px;top:18px;display:grid;gap:3px}
 .levelmap .floors button{position:relative;min-width:48px;height:40px;border-radius:2px;color:var(--text);font-size:16px;font-variant-numeric:tabular-nums;background:color-mix(in srgb,var(--wash) 14%,var(--base))}
 .levelmap .floors button:hover{background:color-mix(in srgb,var(--wash) 26%,var(--base))}

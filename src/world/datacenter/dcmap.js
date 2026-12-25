@@ -2,7 +2,7 @@
 // the first look at it is true; after that rooms have changed places since last time, the dot that shows the player is now and then a room
 // off, there is a room that isn't there, and the mazes are never the mazes one walks in. On floor −3 one's own house has always
 // been. The last floor is a white page with a dot. No DOM, no three.js.
-import { box } from '../../story/mapsheet.js'
+import { box, marksOn } from '../../story/mapsheet.js'
 import { rng } from '../geo.js'
 import { LEVELS, LIFTS, ROOMS, WAYS, carId, carve } from './dcrooms.js'
 
@@ -32,7 +32,7 @@ function mazeIn([x0, x1, z0, z1], rnd) {
 }
 
 // look: how many times the map has been opened before. The same look is the same lie, so it holds still while one reads it
-export function sheet({ seen, st, look = 0, floor = null }) {
+export function sheet({ seen, st, look = 0, floor = null, marks = [] }) {
   const here = where(st)?.id ?? null, known = IDS.filter(id => seen.includes(id)), mine = here ? floorOf(here) : 0
   const levels = [...new Set([...known.map(floorOf), mine])].sort((a, b) => a - b), at = levels.includes(floor) ? floor : mine
   const floors = levels.map(n => ({ at: n, label: FLOORS[n], here: n === mine })), base = { floors, floor: at }
@@ -54,5 +54,7 @@ export function sheet({ seen, st, look = 0, floor = null }) {
   // the ways out of the rooms one knows, and the lifts
   const over = WAYS.filter(q => LEVELS[at] === q.y && [q.a, q.b].some(id => on.includes(id === SHAFT ? SHAFT + at : id))).map(({ box: [x0, x1, z0, z1], axis }) => axis === 'x' ? { s: 'way', w: z1 - z0, p: [[x0, (z0 + z1) / 2], [x1, (z0 + z1) / 2]] } : { s: 'way', w: x1 - x0, p: [[(x0 + x1) / 2, z0], [(x0 + x1) / 2, z1]] })
   for (const s of Object.values(CARS)) if (s.y === LEVELS[at] && on.includes(s.room === SHAFT ? SHAFT + at : s.room)) over.push({ s: 'thing', p: box([s.x - 1.6, s.x + 1.6, s.z - 1.6, s.z + 1.6]) })
-  return { ...base, areas, over, dot, beside: true, say: areas.find(a => a.here)?.name ?? (at === mine ? dot && at === 3 ? HOME.name : fake?.name ?? '' : `Våning ${FLOORS[at]}`) }
+  // (a mark is in the room that is called so on it, wherever that is this time)
+  const spots = marksOn(marks, p => { const id = p.floor === at && on.find(q => called[q] === p.room); if (!id) return null; const [x0, x1, z0, z1] = roomOf(id).box; return [(x0 + x1) / 2, (z0 + z1) / 2] })
+  return { ...base, areas, over, dot, marks: spots, beside: true, say: areas.find(a => a.here)?.name ?? (at === mine ? dot && at === 3 ? HOME.name : fake?.name ?? '' : `Våning ${FLOORS[at]}`) }
 }
