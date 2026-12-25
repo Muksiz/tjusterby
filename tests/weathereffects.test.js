@@ -66,7 +66,7 @@ describe('cloud shadows', () => {
 })
 
 describe('tyre tracks in the snow', () => {
-  const ground = kind => ({ at(x, z, top, contact) { if (contact) contact.surface = kind; return 1 } })
+  const ground = kind => ({ wheel(x, z, top, contact) { if (contact) contact.surface = kind; return 1 } })
   const drive = (tracks, surface, { n = 20, winter = 1, road = null, step = 1, car = { kind: 'm5', x: 0, y: 1, z: 0, h: 0 } } = {}) => {
     let laid = 0
     for (let i = 0; i < n; i++) { car.x += step; laid += tracks.record(car, surface, winter, road) }
