@@ -24,8 +24,9 @@ export function createZoom({ may = () => true, reduce = false, win = globalThis,
   // (mouse events, not pointer events: those tell only of the first button to go down)
   win.addEventListener('mousedown', e => { if (e.button === 2 && may()) mouse = true })
   win.addEventListener('mouseup', e => { if (e.button === 2) mouse = false })
-  // (let go where nobody told us: outside the window, or over a menu of the browser's own)
-  win.addEventListener('mousemove', e => { if (mouse && !(e.buttons & 2)) mouse = false })
+  // (let go where nobody told us: outside the window, or over a menu of the browser's own. Not while the mouse is captured:
+  // it can't be let go anywhere else then, and not every browser tells of the button as the captured mouse moves)
+  win.addEventListener('mousemove', e => { if (mouse && !(e.buttons & 2) && !win.document?.pointerLockElement) mouse = false })
   win.addEventListener('blur', drop)
   return {
     get on() { return mouse || key },

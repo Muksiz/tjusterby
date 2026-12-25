@@ -89,6 +89,8 @@ export const STAFF_COLORS = [0xd8d8d4, 0x2b2f33, 0x9aa3a8, 0x8f1d1d, 0x2f4f7a, 0
 // and the rest together
 export function carParts(items, opts) {
   const g = new THREE.Group()
+  // (for whoever walks into one or jumps up on it: world/vehicletops.js parkedCars)
+  g.userData.parkedCars = items
   for (const [k, { M }] of ROAD_MODELS.entries()) {
     const list = items.filter(it => parkedModel(it) === k)
     g.add(instanced(M.paint, MAT.vcShiny, list, opts), instanced(M.parked, MAT.vcShiny, list.map(({ color, ...it }) => it), opts))

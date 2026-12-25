@@ -6,7 +6,7 @@ import { PAINT as C, paint } from './oilkit.js'
 import { pipeBed, unitAt } from './oillinks.js'
 import { GATE_AT, PARK, R, S as K, X, Z, hill, inWild, inside, lift, nearRack, onRoad } from './oilground.js'
 
-const TAU = Math.PI * 2, BOXES = [paint(0x9a3b2c, .3, { rust: .3 }), paint(0x2f5f8a, .3, { rust: .3 }), paint(0x3f7a55, .3, { rust: .3 }), paint(0xc9b48a, .3, { rust: .4 })], SOCK = [paint(0xe8622a, .1), paint(0xf0ece0, .1)]
+const TAU = Math.PI * 2, BOXES = [paint(0x9a3b2c, .3, { rust: .3 }), paint(0x2f5f8a, .3, { rust: .3 }), paint(0x3f7a55, .3, { rust: .3 }), paint(0xc9b48a, .3, { rust: .4 })]
 // (too small to be missed from farther off)
 const FEW = { near: 230 }
 const NAMES = { cdu: 'RÅOLJEDESTILLATION', frame: 'DESTILLATION', fcc: 'KRACKER', reformer: 'REFORMER', hydro: 'AVSVAVLING', sulfur: 'SVAVELVERK' }
@@ -61,9 +61,10 @@ function shower(s) { s.pipe([[0, 0, 0], [0, 2.3, 0], [.55, 2.3, 0], [.55, 2.15, 
 function reel(s) { s.box(0, 0, 0, 1.1, 1.2, .5, C.red, { solid: true }); s.lathe(0, .62, .26, [[.42, 0], [.42, .05], [.36, .05], [.36, .02], [.1, .02], [.1, .08], [0, .08]], C.white, { axis: 'z', seg: 16, fine: true }); s.box(0, 1.2, 0, 1.2, .05, .6, C.red); s.sign('BRANDSLANG', 0, 1.08, .255, .9, .16, 0, { bg: null, fg: '#ffffff', glow: .5 }) }
 function drums(s, r) { s.box(0, 0, 0, 1.3, .14, 1.3, paint(0x8a6a42, .1)); const p = [C.blue, C.red, C.green2, C.dark][r() * 4 | 0]; for (const [x, z] of [[-.32, -.32], [.32, -.32], [.32, .32], [-.32, .32]]) if (r() < .85) { s.lathe(x, .14, z, [[.29, 0], [.29, .28], [.31, .3], [.29, .32], [.29, .58], [.31, .6], [.29, .62], [.29, .88], [.27, .88], [.27, .86], [0, .86]], p, { seg: 12, sharp: true }); s.post(x, z, .33, 0, 1.02) } s.wall(0, 0, 1.3, 1.3, 0, .14) }
 function bollard(s) { s.lathe(0, 0, 0, [[.1, 0], [.1, .95], [0, 1.03]], C.yellow, { seg: 8 }); s.lathe(0, .6, 0, [[.105, 0], [.105, .16]], C.black, { seg: 8, fine: true }); s.post(0, 0, .11, 0, 1) }
+// its pole and lamps; the sock itself moves (assets/oil/sock.js)
 function sock(s, x, y, z) {
-  s.lathe(x, y, z, [[.1, 0], [.05, 8.4]], C.white, { seg: 8 }); s.post(x, z, .12, y, y + 8); const n = 5; for (let k = 0; k < n; k++) { const at = t => .48 - t * .26, a = k / n, b = (k + 1) / n; s.lathe(x + .1, y + 8.1 - k * .13, z, [[at(a), a * 2.7], [at(b), b * 2.7]], SOCK[k % 2], { axis: 'x', seg: 10 }) }
-  s.lamp(x, y + 8.6, z, 'red', .4); s.lamp(x + .8, y + 6.6, z, 'cold', .7, { body: false })
+  s.lathe(x, y, z, [[.1, 0], [.05, 8.4]], C.white, { seg: 8 }); s.post(x, z, .12, y, y + 8); s.socks.push({ x, y: y + 8.1 + s.lift(x, z), z })
+  s.lamp(x, y + 8.6, z, 'red', .4); s.lamp(x - .3, y + 6.6, z, 'cold', .7, { body: false })
 }
 function container(s, n) { const p = BOXES[n % 4]; s.box(0, 0, 0, 6.1, 2.6, 2.44, p, { solid: true }); for (const e of [-1, 1]) for (let u = -2.9; u < 3; u += .3) s.box(u, .16, e * 1.24, .14, 2.28, .05, p, { fine: true }); for (const e of [-.6, .6]) { s.box(3.06, .1, e, .04, 2.4, 1.16, p); for (const q of [-.3, .3]) s.bar(3.1, .15, e + q, 3.1, 2.45, e + q, .035, C.steel, { fine: true }) } s.sign(n % 2 ? 'NÄSTE' : 'EVERGRÖN', 0, 1.5, 1.28, 3.2, .7, 0, { bg: null, fg: '#f4f1e6' }) }
 

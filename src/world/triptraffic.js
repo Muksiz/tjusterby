@@ -11,8 +11,8 @@ export const SLOW = 5.3, FAST = 2.15 // the lanes' middles from the road's (road
 const LIMIT = 120 / KMH, ACC = 3.2, BRAKE = 11, HALF_L = 2.1, HALF_W = .86, SIDE = 1.6, ROOM = 9, HEADWAY = 1.1
 const ROAD_HALF = 7.4
 
-// rnd: 0..1; looks: how many models there are to pick from
-export function createTripTraffic({ rnd = Math.random, looks = 1, count = COUNT } = {}) {
+// rnd: 0..1; looks: how many models there are to pick from; topsOf(box): how high one of near()'s is along it (carride.js)
+export function createTripTraffic({ rnd = Math.random, looks = 1, count = COUNT, topsOf = null } = {}) {
   const cars = [], ways = [[], []]
   for (let i = 0; i < count; i++) {
     const dir = i % 2 ? -1 : 1
@@ -132,9 +132,9 @@ export function createTripTraffic({ rnd = Math.random, looks = 1, count = COUNT 
         if (!c.on || c.size < .5 || Math.abs(c.y - y) > 2.6) continue
         const bx = c.x + ox, bz = c.z + oz, reach = r + HALF_L + 1.5
         if (Math.abs(bx - x) > reach || Math.abs(bz - z) > reach) continue
-        const b = pool[n] ??= { x: 0, y: 0, z: 0, hx: 1, hz: 0, half: HALF_L, hw: HALF_W, vx: 0, vz: 0, mass: 1, kind: 'car', ref: null, trip: true }
+        const b = pool[n] ??= { x: 0, y: 0, z: 0, hx: 1, hz: 0, half: HALF_L, hw: HALF_W, vx: 0, vz: 0, mass: 1, kind: 'car', ref: null, trip: true, rise: 0, topsOf }
         n++
-        b.x = bx; b.y = c.y; b.z = bz; b.hx = c.hx; b.hz = c.hz; b.vx = c.hx * c.v; b.vz = c.hz * c.v; b.ref = c
+        b.x = bx; b.y = c.y; b.z = bz; b.hx = c.hx; b.hz = c.hz; b.vx = c.hx * c.v; b.vz = c.hz * c.v; b.ref = c; b.rise = Math.tan(c.pitch)
         out.push(b)
       }
       return out

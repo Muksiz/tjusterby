@@ -24,7 +24,7 @@ import { freeSteps } from './unload.js'
 import { finish } from './slices.js'
 import { forgetWindows } from '../assets/buildings/house.js'
 import { ROAD_MODELS, roadModel } from '../assets/vehicles/car.js'
-import { CAR_SIZE } from './vehicles.js'
+import { CAR_SIZE, roadTops } from './vehicles.js'
 import { carStreaks, carStreakMat } from './glints.js'
 import { wet } from './seasons.js'
 import { lampMat, beamMat, beamPair, beamInstanced, beamRows, beamRowsDone, beamNight, noPick, BEAM_L, BEAM_LIFT } from '../assets/vehicles/lights.js'
@@ -147,7 +147,7 @@ export function* createTripSteps({ mainEdge, low = false, worker = null, rnd = M
 
   yield
   // ---------- the traffic ----------
-  const traffic = createTripTraffic({ rnd }), cars = traffic.cars, n = cars.length, ZERO = new THREE.Matrix4().makeScale(0, 0, 0)
+  const traffic = createTripTraffic({ rnd, topsOf: b => roadTops(b.ref.mi) }), cars = traffic.cars, n = cars.length, ZERO = new THREE.Matrix4().makeScale(0, 0, 0)
   for (const c of cars) c.mi = roadModel(c.old, c.tint * 7 % 1)
   const fleet = new THREE.Group(), colour = new THREE.Color()
   const moving = m => { m.frustumCulled = false; m.userData.dynamic = true; m.raycast = noPick; fleet.add(m); return m }

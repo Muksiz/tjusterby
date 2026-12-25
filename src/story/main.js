@@ -94,10 +94,12 @@ function hud(st) {
 function showSpeed(say) { $('#speed').hidden = !say; if (say) { text($('#speedv'), say.speed); text($('#speedg'), say.gear) } }
 const timers = storyTimers()
 let lineFor = 0, noteFor = 0, asides = false
+// (who: a person or an animal that speaks; a thing or a place gets no name, '')
 function line([who, said], secs = 7) { asides = false; text($('#who'), who); text($('#said'), said); $('#line').hidden = false; timers.cancel(lineFor); lineFor = timers.after(() => { $('#line').hidden = true }, secs * 1000) }
 // what a thing in the place answers when E is pressed at it: never over what somebody says in the story
 function aside(words, secs) { if (!$('#line').hidden && !asides) return; line(words, secs); asides = true }
-function note(c) { text($('#notet'), c.title); text($('#noteb'), c.text); $('#note').hidden = false; timers.cancel(noteFor); noteFor = timers.after(closeNote, 14e3) }
+// (title: likewise only for one who speaks, or a stamp that is won)
+function note(c) { text($('#notet'), c.title ?? ''); $('#notet').hidden = !c.title; text($('#noteb'), c.text); $('#note').hidden = false; timers.cancel(noteFor); noteFor = timers.after(closeNote, 14e3) }
 // a paper of the refinery's (papers.js), to be read as long as one likes
 let onClosed = null, papers = null
 async function paper(what) { papers ??= await import('./papers.js'); papers.drawPaper($('#paperc'), what); $('#paperc').setAttribute('aria-label', [what.head, ...what.body ?? []].join('. ')); $('#paper').hidden = false }
