@@ -1,14 +1,14 @@
 // Out on the real map in the story (map.html?story=ute, in a frame of the story's page: outing.js): the main game's world,
 // with what drive.js says goes on there. Loaded by main.js in that mode only.
 import * as THREE from 'three/webgpu'
+import { createGps } from './gps.js'
+import { RECT } from './regions.js'
 import { workerSmoker } from '../assets/people/smoker.js'
 import { WORKER_MOUTH as MOUTH } from '../assets/people/worker.js'
 import { part, merge, mesh } from '../world/kit.js'
 import { walkerYaw } from '../world/walk.js'
 import { CARS, HOME_SLOTS } from './cars.js'
 import { HOLE, SMOKERS, START, START_T, createOuting, homeAt, turnTo } from './drive.js'
-import { createGps } from './gps.js'
-import { RECT } from './regions.js'
 
 export { HOLE }
 const SMOKE = { rate: 1.1, size: .3, grow: .8, life: 2.6, color: 0xc4c9cf, rise: .4, drift: .2, spread: .04, alpha: .5 }
