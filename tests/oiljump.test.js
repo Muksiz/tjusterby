@@ -67,7 +67,7 @@ describe('the refinery', () => {
   const { site } = buildPlan({ story: true }), env = createEnv(site, ground), r = rng(7)
 
   test('the flight behind the barred gate is not come down on from the walkway over it, but climbed once the gate is open', () => {
-    const M = createNaste(freshNaste()), w = createNasteWorld(M, { goal() {}, line() {}, photo() {}, out() {} }), q = rackStairs(site), out = {}, y0 = lift(q.x, q.z)
+    const M = createNaste(freshNaste()), w = createNasteWorld(M, { line() {}, photo() {}, out() {} }), q = rackStairs(site), out = {}, y0 = lift(q.x, q.z)
     w.gateAt(q)
     const shut = createEnv(site, ground), plain = shut.push
     shut.push = (x, z, y, o, r2, knee, head) => { plain(x, z, y, o, r2, knee, head); if (w.push(o.x, o.z, y, r2, out)) { o.x = out.x; o.z = out.z } return o }

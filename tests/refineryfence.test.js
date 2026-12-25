@@ -4,7 +4,7 @@
 import { describe, expect, test } from 'bun:test'
 import { planRefinery } from '../src/world/refinery.js'
 import { FENCE, GATE, inFence } from '../src/world/refineryplan.js'
-import { HOLE, SMOKERS, holeAt } from '../src/story/drive.js'
+import { HOLE, SMOKERS, inHole } from '../src/story/drive.js'
 import { solidGrid, createSurface, createWalker, walkStep, createCar, driveStep, exitSpot, freeSpot, WALKER } from '../src/world/walk.js'
 import { shoreSpot } from '../src/world/sink.js'
 
@@ -87,7 +87,7 @@ describe('the hole in the fence', () => {
   test('one can step into it, far enough for the level, and no further', () => {
     const me = createWalker(HOLE.x, HOLE.z + 4, 0, 0)
     let entered = false
-    for (let k = 0; k < 90; k++) { walkStep(me, { f: 1, s: 0 }, 1 / 30, env); entered ||= holeAt(me.x, me.z).enter }
+    for (let k = 0; k < 90; k++) { walkStep(me, { f: 1, s: 0 }, 1 / 30, env); entered ||= inHole(me.x, me.z) }
     expect(entered).toBe(true)
     expect(inFence(me.x, me.z)).toBe(false)
     for (const x of [-1, -.5, 0, .5, 1]) for (const a of [-2.2, -1.57, -.9]) expect(walk(env, HOLE.x + x, HOLE.z + 3, a)).toBe(false)
@@ -97,7 +97,7 @@ describe('the hole in the fence', () => {
     const day = envOf([...SMOKERS, { x: HOLE.x, z: HOLE.z, w: HOLE.w + .4, d: .4, a: 0 }])
     for (const x of [-1.5, -.5, 0, .5, 1.5]) for (const a of [-2.2, -1.57, -.9]) {
       const me = createWalker(HOLE.x + x, HOLE.z + 4, 0, Math.atan2(-Math.cos(a), -Math.sin(a)))
-      for (let k = 0; k < 90; k++) { walkStep(me, { f: 1, s: 0, run: true }, 1 / 30, day); expect(holeAt(me.x, me.z).enter).toBe(false) }
+      for (let k = 0; k < 90; k++) { walkStep(me, { f: 1, s: 0, run: true }, 1 / 30, day); expect(inHole(me.x, me.z)).toBe(false) }
     }
   })
 })
