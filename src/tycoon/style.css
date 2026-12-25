@@ -248,6 +248,7 @@ body.dbgmode #shopsec,body.dbgmode #projsec{display:none}
 .fpcar,.placeprompt{display:flex;align-items:center;gap:8px;padding:4px;border:0;background:none;color:var(--say);font:inherit;font-size:13px;font-weight:500;text-shadow:var(--shade);cursor:pointer}
 :is(.fpcar,.placeprompt):hover{color:var(--tint)}
 .fpcar:focus-visible{outline:2px solid var(--gold)}
+.fpcar kbd[hidden]{display:none}
 .fpcar svg{width:17px;height:17px;filter:drop-shadow(0 0 3px rgb(0 0 0 / .8))}
 .placeprompt[hidden]{display:none}
 .placeprompt{position:absolute;left:50%;bottom:calc(68px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2;font-size:14px;white-space:nowrap}
@@ -261,17 +262,9 @@ body.dbgmode #shopsec,body.dbgmode #projsec{display:none}
 .youmark:focus-visible{outline:none}
 .youmark:focus-visible i{outline:2px solid var(--text);outline-offset:3px}
 @media (prefers-reduced-motion:no-preference){.youmark i::after{content:'';position:absolute;inset:-3px;border-radius:50%;border:2px solid var(--map);animation:youhere 2.4s ease-out infinite}@keyframes youhere{to{transform:scale(2.6);opacity:0}}}
-/* after a crash: a dimmed view and two lines, as the other notices (no backdrop-filter: the world still moves) */
 /* a wrecked or stuck car stood on the road again (main.js recoverUI) */
 .carblack{position:absolute;inset:0;z-index:4;pointer-events:none;background:#000;opacity:0;transition:opacity .35s}
 .carblack.on{opacity:1}
-.crashveil{position:absolute;inset:0;z-index:3;display:grid;place-items:center;pointer-events:none;background:rgb(0 0 0 / .34);animation:crashFade .45s ease-out both}
-.crashveil[hidden]{display:none}
-.crashbox{padding:20px 24px;text-align:center;color:var(--say);text-shadow:var(--shade)}
-.crashtitle{font-size:clamp(30px,3.4vw,44px);font-weight:500;letter-spacing:-.04em;line-height:1.15}
-.crashsub{margin-top:6px;font-size:14px;font-weight:500;color:var(--say-soft)}
-@keyframes crashFade{from{opacity:0}}
-@media (prefers-reduced-motion:reduce){.crashveil{animation:none}}
 .loader{position:absolute;inset:0;z-index:4;display:grid;place-items:center;padding:20px;background:#0b0c14;overflow:hidden;
   transition:opacity .55s ease,visibility 0s}
 .loader.err{padding:20px 20px 20px calc(var(--cover) + 20px);background:var(--map)}
