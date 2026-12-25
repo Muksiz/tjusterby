@@ -28,7 +28,7 @@ import { createComputer, drawScreen } from './computer.js'
 import { showScenes, dropScenes } from '../entry.js'
 import '../entry.css'
 import '../tycoon/bladet.css'
-import { LINES, createNaste } from './naste.js'
+import { createNaste } from './naste.js'
 import { CAR, carHome, place, recall } from './cars.js'
 import { PLACES } from './places.js'
 import { createSwimHud } from './swimhud.js'
@@ -131,15 +131,14 @@ const switcher = createPlaceSwitch(PLACES, {
     const make = await PLACES[id].load()
     atlas = PLACES[id].map ? await PLACES[id].map() : null
     const common = { el, keys, lock, zoom, renderer, quality, reduce, winter: false, progress: t => text($('#veilt'), t), onState: hud, onLine: aside, onSound: (...a) => sfx(...a) }
-    if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: artNow(), onCatalog: openCatalog, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown }, bag: S.missions.naste.done ? { onTake: takeBag } : null, wardrobe: { robe: S.missions.naste.end === 'kna', onOpen() { if (this.robe) line(['Du', 'Den där är inte min. Den passar precis.'], 7) } }, cars: { supra: carHome(S, 'supra') }, onRecall: kind => { const away = recall(S, kind); save(); return away }, onDrive: driveOff, wake: waking, start: starting ? 'hammock' : null, onExit: askLeave })
+    if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: artNow(), onCatalog: openCatalog, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown }, bag: S.missions.naste.done ? { onTake: takeBag } : null, wardrobe: { robe: S.missions.naste.end === 'kna' }, cars: { supra: carHome(S, 'supra') }, onRecall: kind => { const away = recall(S, kind); save(); return away }, onDrive: driveOff, wake: waking, start: starting ? 'hammock' : null, onExit: askLeave })
     if (id === 'ute') { film = walking = false; atWheel = null; await pc.turnOff(); save(); return make({ box: $('#view'), S, at: outAt, drive: driving, dev: DEV, progress: p => text($('#veilt'), `${PLACES.ute.entering} ${Math.round(p * 100)} %`), tell: heardOutside }) }
     if (id === 'emsalo') return make({ ...common, skyMaps: skyMaps(), onExit: goHome })
     if (id === 'datacenter') return make({ ...common, onExit: goHome, onNote: note })
     if (id === 'simmaren') return make({ ...common, skyMaps: skyMaps(), mission: await buildSwim(), onExit: leaveSwim })
     S.tod = climateOf('raffinaderi').tod
     naste = createNaste(S.missions.naste, {
-      onStep(step) { save(); if (LINES[step]) line(LINES[step], 6) },
-      onPhoto(what) { save(); if (LINES[what]) line(LINES[what], 6) },
+      onStep: save,
     })
     naste.begin(); save()
     nasteWorld = null
@@ -186,7 +185,6 @@ async function go(to) {
   busy = true; keys.clear()
   const ok = await switcher.enter(to)
   if (ok) { const p = switcher.place; if (p.frame) { lock.want(false); p.focus() } else if (!intro.on) lock.want(true) }
-  if (ok && to === 'raffinaderi') line(LINES.in, 7)
   if (ok) arrived(to)
   busy = false
 }
@@ -205,15 +203,11 @@ let starting = true
 function wakeAtHome() { naste.leave(); recall(S); waking = true; save(); return go('home').finally(() => { waking = false }) }
 const OVER = 'Välkommen till familjen · Uppdraget är klart'
 function arrived(to) {
-  const woke = to === 'home' && waking, news = woke && !S.missions.naste.told
   if (to === 'ute' && after) {
-    if (after === 'mork') line(['Du', 'Utanför staketet. Jag minns inte att jag gick hit. Och på kameran finns bara mörker.'], 9)
-    if (S.missions.naste.done && !S.missions.naste.told) { S.missions.naste.told = true; save(); timers.after(() => line([OVER, 'Redaktören får sina bilder.'], 9), after === 'mork' ? 9500 : 1200) }
+    if (S.missions.naste.done && !S.missions.naste.told) { S.missions.naste.told = true; save(); timers.after(() => line([OVER, 'Redaktören får sina bilder.'], 9), 1200) }
     after = null
   }
-  if (to === 'home' && waking) { $('#black').animate([{ opacity: 1 }, { opacity: .55, offset: .4 }, { opacity: .8, offset: .55 }, { opacity: 0 }], { duration: reduce ? 1 : 4200, easing: 'ease-in-out' }); line(['Du', 'Morgon. Vilken dröm.'], 7); if (!S.missions.naste.told) { S.missions.naste.told = true; save(); timers.after(() => line([OVER, 'Någon har städat här i natt.'], 9), 9000) } }
-  // (the way to the second mission, once the first one's last words are said)
-  if (to === 'home' && S.missions.naste.done && !S.missions.simmaren.begun) timers.after(() => { if (switcher.id === 'home' && !busy && !pc.open) line(['Du', 'Stel i hela kroppen efter natten. Badväskan står vid dörren.'], 9) }, news ? 18500 : woke ? 8000 : 0)
+  if (to === 'home' && waking) { $('#black').animate([{ opacity: 1 }, { opacity: .55, offset: .4 }, { opacity: .8, offset: .55 }, { opacity: 0 }], { duration: reduce ? 1 : 4200, easing: 'ease-in-out' }); if (!S.missions.naste.told) { S.missions.naste.told = true; save(); timers.after(() => line([OVER, 'Redaktören får sina bilder.'], 9), 4200) } }
 }
 
 // ---------- the morning swim (swim.js) ----------
@@ -241,7 +235,7 @@ function leaveSwim() {
 const nightfall = createNightfall({
   reduce, volume: () => level(prefs.vol.master), stop: hold,
   go(esc) { escAt = esc; goOn() },
-  done() { film = false; line(['Du', 'Nu är det mörkt. De borde ha gått hem.'], 6) },
+  done() { film = false },
 })
 // a film over everything: the intro, or that one
 const filming = () => intro.on || nightfall.on

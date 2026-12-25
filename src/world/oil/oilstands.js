@@ -51,7 +51,7 @@ export function stands(s, more = []) {
     s.bar(1.24, 2.35, -l / 2 - .3, 1.24, 2.35, l / 2 + .3, .05, C.dark); s.bar(-.9, 2.5, -l / 2 - .3, -.9, 2.5, l / 2 + .3, .05, C.dark)
     s.glass([1.35, 2.38, -l / 2 - .45], [1.35, 2.38, l / 2 + .45], [-1.05, 2.55, l / 2 + .45], [-1.05, 2.55, -l / 2 - .45]); s.bar(.1, 2.4, -l / 2, .1, 2.4, l / 2, .06, C.cool, { h: .03 })
     s.lamp(.1, 2.3, 0, 'cold', .7, { body: false })
-    s.sign('NÄSTECYKLAR', 1.3, 2.02, 0, Math.min(l, 1.9), .26, Math.PI / 2, { ...SIGN, double: true }); s.sign('Ta en. Lämna tillbaka den. Nån gång.', 1.3, 1.8, 0, Math.min(l, 1.9), .13, Math.PI / 2, { bg: '#f2efe2', fg: '#16221d', glow: .3, double: true })
+    s.sign('NÄSTECYKLAR', 1.3, 2.02, 0, Math.min(l, 1.9), .26, Math.PI / 2, { ...SIGN, double: true })
     s.lathe(1.1, 0, l / 2 + .12, [[.09, 0], [.09, .03], [.03, .04], [.03, .62], [.012, .64], [.012, .8]], C.naste, { seg: 8, fine: true }); s.bar(1.1, .8, l / 2, 1.1, .8, l / 2 + .24, .025, C.black, { fine: true })
   })
 }

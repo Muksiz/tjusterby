@@ -244,8 +244,8 @@ describe('Välkommen till familjen', () => {
     // (nobody is done who leaves without the picture)
     expect(M.leave()).toBe(false); expect(M.done).toBe(false); expect(M.shoot('skepp')).toBe(true); expect(M.done).toBe(false); expect(nasteGoal(M.kept)).toContain('hålet')
     expect(M.leave()).toBe(true); expect(M.done).toBe(true); expect(M.leave()).toBe(false); expect(steps).toEqual([...STEPS.slice(1), 'done'])
-    for (const s of STEPS) expect(LINES[s]).toHaveLength(2)
   })
+  test('nothing is said by the player: no thinking aloud', () => { expect(Object.keys(LINES).sort()).toEqual(['kna', 'mote', 'sagt', 'uppgift']); for (const [who] of Object.values(LINES)) expect(who).not.toBe('Du') })
   test('in again: the doors stand open, the pictures are kept, and it blinks again unless that is over', () => {
     const kept = { ...freshNaste(), begun: true, step: 'torn', cult: 'borta' }, M = createNaste(kept); expect(nasteGoal(M.kept)).toContain('Eagle S')
     M.shoot('skepp'); M.begin(); expect(kept.step).toBe('in'); expect(kept.photos.skepp).toBeTruthy(); expect(M.shut).toBe(false); expect(kept.cult).toBe('blink')
