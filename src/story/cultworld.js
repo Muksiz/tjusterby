@@ -1,6 +1,6 @@
 // The meeting under the control building as it is seen (rules: cult.js, place: world/oil/oilcult.js): its stone and its people
 // in a light of their own, nine flames' worth of it worked out where it falls, that can be blown out at once; and what
-// blinks in the control room's windows, seen from the flare's tower.
+// blinks in the control room's windows, seen from the warehouse's roof.
 import * as THREE from 'three/webgpu'
 import { Fn, cameraPosition, exp, float, instanceIndex, max, mix, normalize, positionLocal, positionWorld, pow, sin, smoothstep, texture, uniform, uv, vec3, vec4 } from 'three/tsl'
 import { bufGeometry } from '../assets/oil/geometry.js'
@@ -70,7 +70,7 @@ export function buildCult({ scene, air, site, reduce }, cult) {
   sign.colorNode = Fn(() => { const t = texture(tex, uv()); return vec4(shine({ p: positionWorld, n: vec3(0, 0, -1), albedo: t.rgb.mul(1.5), gloss: float(.6) }), t.a) })()
   const disc = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 4.2).rotateY(Math.PI), sign); disc.position.set(HALL.x, HALL.y + 4, HALL.z + HALL.r - .5); group.add(disc); throws.push(tex, sign)
 
-  // ----- what is seen from the tower: the top floor goes dark, and blinks -----
+  // ----- what is seen from the roof: the top floor goes dark, and blinks -----
   const far = new THREE.Group(), shade = new THREE.MeshBasicMaterial({ color: 0x02040a, transparent: true, opacity: .93, side: THREE.DoubleSide, depthWrite: false }), W = 14.75, y0 = 9.9, y1 = 13.45, lean = 1.05
   for (let k = 0; k < 4; k++) { const g = new THREE.BufferGeometry(), c = [[-W, y0, W], [W, y0, W], [W + lean, y1, W + lean], [-W - lean, y1, W + lean]].map(([x, y, z]) => k === 0 ? [x, y, z] : k === 1 ? [z, y, -x] : k === 2 ? [-x, y, -z] : [-z, y, x]); g.setAttribute('position', new THREE.Float32BufferAttribute(c.flat(), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); far.add(new THREE.Mesh(g, shade)) }
   const glow = buildPoints(air, 5); far.position.set(CONTROL.x, 0, CONTROL.z); far.visible = glow.mesh.visible = false; scene.add(far, glow.mesh); throws.push(shade, glow.mesh.material)
