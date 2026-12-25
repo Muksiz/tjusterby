@@ -226,6 +226,9 @@ thick.value = 1 / ((2600 - cloud * 1100) * (1 - mist) ** 2 + 24 * mist)
     // (its shadows cost nothing once they are drawn, so there is nothing to give up)
     setBudget() {},
     look(x, z, yaw = me.yaw, pitch = me.pitch, y = 0) { Object.assign(me, { x, z, y: env.floorAt(x, z, y), yaw, pitch, lift: 0, legs: undefined }) },
+    // where the player is and what they have changed there, as JSON; and back to it in a place just built (story/resume.js)
+    keep: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch }),
+    back(k) { this.look(k.x, k.z, k.yaw, k.pitch, k.y) },
     state: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, sitting: null, room: ROOMS[roomAt(me.x, me.z, me.y)]?.name ?? 'Ute' }),
   }
 }

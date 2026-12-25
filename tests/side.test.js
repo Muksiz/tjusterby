@@ -106,7 +106,7 @@ describe('the places', () => {
   test('the race can be ridden: a plain rider gets round in the time of the board', () => {
     const rides = createRides({ env, indoors: indoorsAt, racks: [STORY_RACK] }), q = rides.list.find(r => r.kind === 'bike'); q.home = { x: RACE[0].x - 12, z: RACE[0].z, h: 0 }; rides.park(q); rides.enter(q)
     const got = [], race = createRace((w, t) => got.push([w, t])), DT = 1 / 60
-    for (let t = 0; t < 200 && got.at(-1)?.[0] !== 'mal'; t += DT) { const g = RACE[race.next ?? 0], want = Math.atan2(q.z - g.z, g.x - q.x), e = Math.atan2(Math.sin(want - q.h), Math.cos(want - q.h)); rides.drive({ f: 1, s: e > .06 ? -1 : e < -.06 ? 1 : 0, run: Math.abs(e) < .5 }, DT); race.step(DT, q, true, q.v) }
+    for (let t = 0; t < 200 && got.at(-1)?.[0] !== 'mal'; t += DT) { const g = RACE[race.next ?? 0], want = Math.atan2(q.z - g.z, g.x - q.x), e = Math.atan2(Math.sin(want - q.h), Math.cos(want - q.h)); rides.drive({ f: 1, s: e > .06 ? -1 : e < -.06 ? 1 : 0 }, DT); race.step(DT, q, true, q.v) }
     expect(got.at(-1)[0]).toBe('mal'); expect(got.length).toBe(RACE.length + 1); expect(got.at(-1)[1]).toBeLessThan(RIDERS[2].time)
     const o = {}; paceAt(0, 88, o); expect(Math.hypot(o.x - RACE[0].x, o.z - RACE[0].z)).toBeLessThan(.01)
   })

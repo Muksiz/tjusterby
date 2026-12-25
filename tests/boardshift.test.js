@@ -68,3 +68,22 @@ test('by train the car stays behind, and first person goes on in the other scene
   const m = scenes[1].children.find(o => o.userData.kind === 'mycar')
   expect(m.visible).toBe(true); expect(Math.hypot(m.position.x - 50, m.position.z - 50)).toBeLessThan(15)
 })
+
+test('put back where one was in a world just built: on foot, at the wheel in either view, and over the map', () => {
+  const over = (leave, cars) => {
+    const a = setup(); leave(a.fp); a.fp.frame(1 / 60)
+    const kept = JSON.parse(JSON.stringify({ fp: a.fp.keep(), cars: a.fp.cars() })), b = setup()
+    b.fp.setCars(cars ?? kept.cars)
+    return { was: a.fp, kept: kept.fp, back: kept.fp && b.fp.putBack(kept.fp), now: b.fp }
+  }
+  let r = over(fp => { fp.enter(30, 40, 1.2, true); fp.look(0, -100) })
+  expect(r.back).toBe(true); expect(r.now.state().me).toMatchObject({ x: 30, z: 40, yaw: 1.2, pitch: r.was.state().me.pitch })
+  for (const inside of [true, false]) {
+    r = over(fp => { fp.enter(0, 0); fp.toggleCar(); if (!inside) fp.toggleView() })
+    expect(r.back).toBe(true); expect([r.now.mode, r.now.cockpit, r.now.carKind]).toEqual(['drive', inside, 'm5'])
+    expect(r.now.state().car).toMatchObject({ x: 2, z: 0, h: Math.PI / 2, v: 0 })
+  }
+  // (no such car there: main.js then has the player come out as usual)
+  expect(over(fp => { fp.enter(0, 0); fp.toggleCar() }, { m5: null, supra: null }).back).toBe(false)
+  expect(setup().fp.keep()).toBe(null)
+})

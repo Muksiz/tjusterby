@@ -5,7 +5,7 @@
 import { rng, inPoly, dSeg, smooth } from './geo.js'
 import { KIND } from './paint.js'
 import {
-  FENCE, ROADS, TERMINAL, PARKING, OLD, UNITS, BUNDS, TANKS, FLARES, GATE, RACKS, RACK_W, BUILDINGS, footprints, rackRuns, unitHut,
+  FENCE, ROADS, TERMINAL, PARKING, OLD, UNITS, BUNDS, TANKS, FLARES, GATE, RACKS, RACK_W, BUILDINGS, footprints, rackRuns, unitHut, onYard,
 } from './refineryplan.js'
 
 // a road's piece from a to b as a rectangle, on past its ends by half its width (so the corners are square). The site's
@@ -95,8 +95,8 @@ function roomInOld(x, z, r) {
 export function growFree(x, z, r) {
   const inside = inPoly(x, z, FENCE), e = edgeDist(x, z)
   if (e < Math.min(r, 1.8)) return false
-  // (outside: not in the gateway)
-  if (!inside) return !within([GATE.end[0] - 4, GATE.z0 - 1, GATE.x, GATE.z1 + 1], x, z, r)
+  // (outside: not in the gateway, nor on what is paved before it)
+  if (!inside) return !within([GATE.end[0] - 4, GATE.z0 - 1, GATE.x, GATE.z1 + 1], x, z, r) && !onYard(x, z, r + .3)
   if (inOld(x, z)) return r > 1 ? roomInOld(x, z, r) : paveAt(x, z) > .3
   return paveAt(x, z) > .2 + r * .5 && rackDist(x, z) > (r > 1 ? r * .5 : -9)
 }

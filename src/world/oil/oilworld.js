@@ -13,14 +13,13 @@ import { buildFans, gateArm } from '../../assets/oil/things.js'
 import { buildTankers } from '../../assets/oil/tankers.js'
 import { workerParts, WORKER_H } from '../../assets/people/worker.js'
 import { merge } from '../kit.js'
-import { BARS, BOX, CONTROL, FLARE_AT, GATE_AT, HARBOUR, HOUSES, LOTS, PARK, R, ROAD_RECTS, S, SEA, SHIP_AT, SPAWN, X, Z, buildSteps, ground, houseRect, inWild, indoorsAt, inside, lift, whereAt, wooded } from './oilplan.js'
+import { BARS, FLARE_AT, GATE_AT, HARBOUR, LOTS, SEA, SHIP_AT, SPAWN, X, Z, buildSteps, ground, inWild, indoorsAt, inside, lift, whereAt, wooded } from './oilplan.js'
 import { PIT, UNDER, cultGround } from './oilcult.js'
 import { lightSteps } from './oillight.js'
 import { BODY, createClimber, createEnv, grab, stepClimber } from './oilwalk.js'
 import { PARKED, TRUCK, createTrucks } from './oiltrucks.js'
-import { createRides } from './oildrive.js'
+import { createRides, dieselRevs } from './oildrive.js'
 import { buildRides } from '../../assets/oil/rides.js'
-import { BUILDINGS, TANKS, TERMINAL, UNITS } from '../refineryplan.js'
 import { walkMatrices } from '../scenewalk.js'
 import { NO_ZOOM } from '../zoom.js'
 import { nightExposure } from '../daytime.js'
@@ -156,11 +155,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
   const pushes = env.push
   env.push = (x, z, y, o, r = BODY.r, knee, head) => { pushes(x, z, y, o, r, knee, head); if (mission?.push(o.x, o.z, y, r, spot2)) pushes(spot2.x, spot2.z, y, o, r, knee, head); if (trucks.push(o.x, o.z, y, r, spot2)) pushes(spot2.x, spot2.z, y, o, r, knee, head); if (rides.push(o.x, o.z, y, r, spot3, rides.on)) pushes(spot3.x, spot3.z, y, o, r, knee, head); return o }
   const spot3 = { x: 0, z: 0 }, rides = createRides({ env, indoors: indoorsAt, racks: mission?.racks, movers: [trucks, ...(mission ? [{ push: (x, z, y, r, o) => { const p = mission.push(x, z, y, r, o); o.x = p ? p.x : x; o.z = p ? p.z : z; return !!p } }] : [])] })
-  const rect = b => R([b.x - b.w / 2, b.z - b.d / 2, b.x + b.w / 2, b.z + b.d / 2]), carts = buildRides(air, rides.list, {
-    box: BOX, roads: ROAD_RECTS, blocks: [PARK, R(TERMINAL.rect), ...UNITS.map(rect)], houses: [...Object.values(HOUSES).map(h => houseRect(h)), ...BUILDINGS.filter((_, i) => !Object.values(HOUSES).some(h => h.i === i)).map(rect)], tanks: TANKS.map(t => [X(t.x), Z(t.z), t.r * S]),
-    names: [['Kontroll', CONTROL.x, CONTROL.z], ['Kontor', HOUSES.office.x, HOUSES.office.z], ['Matsal', HOUSES.canteen.x, HOUSES.canteen.z], ['Aula', HOUSES.hall.x, HOUSES.hall.z], ['Labb', HOUSES.lab.x, HOUSES.lab.z], ['Parkering', (PARK[0] + PARK[2]) / 2, (PARK[1] + PARK[3]) / 2], ['Lastning', X(833), Z(1590)], ['Porten', GATE_AT.x + 16, GATE_AT.z], ['Kajen', 262, -28]],
-    where: q => whereAt(q.x, q.z, q.y),
-  }, { low })
+  const carts = buildRides(air, rides.list, { low })
   scene.add(carts.group); throws.push(carts)
 
   // ---------- the visitor ----------
@@ -187,6 +182,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
   function standUp() { if (mission?.busy) return mission.quit(); if (!sitting || mission?.seated) return false; sitting = null; if (saved) { Object.assign(me, saved); saved = null } say(true); return true }
   // out through the gate, unless a mission keeps it shut
   function leave() { if (mission && !mission.leaving()) { me.x = Math.max(me.x, GATE_AT.x - 4.5); told(['Porten', 'Låst för natten. Hålet i staketet är kvar'], 5); return } exiting = true; onExit?.() }
+  function sitDown(s) { saved = { x: me.x, y: me.y, z: me.z }; sitting = s; me.yaw = s.yaw + CONTROL_TURN; me.pitch = s.pitch; say(true) }
   function interact() {
     if (exiting || me.move || mission?.seated) return false
     if (mission?.busy) return mission.press()
@@ -202,7 +198,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     if (done?.sit) { saved = { x: me.x, y: me.y, z: me.z }; sitting = { id: s.id, at: done.sit }; me.yaw = done.yaw; me.pitch = done.pitch }
     else if (done) { /* the mission's */ }
     else if (s.id === 'exit') leave()
-    else if (s.sit) { saved = { x: me.x, y: me.y, z: me.z }; sitting = s; me.yaw = s.yaw + CONTROL_TURN; me.pitch = s.pitch; say(true) }
+    else if (s.sit) sitDown(s)
     else if (s.id === 'flare') { surge = 9; onSound?.('flareUp'); told(['Facklorna', 'Så där gör man inte. Men snyggt blev det'], 6) }
     else if (SAYS[s.id]) { joke(s.id, 7); if (s.id === 'coffee') onSound?.('coffee') }
     say(true)
@@ -255,9 +251,10 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
   function riding(clock, dt) {
     const q = rides.on, van = q.kind === 'van', k = keys.held, h0 = q.h, horn = k.has('turnL')
     unlooked += dt
-    if (mission?.seated) input.f = input.s = 0
+    if (mission?.seated) { input.f = input.s = 0; input.run = false }
     const e = rides.drive(input, dt)
     if (e.hit) onSound?.('bump', Math.min(1, e.hit / 9))
+    if (e.fell) onSound?.('bump', .7); else if (e.land > .5) onSound?.('bump', Math.min(.3, e.land * .12))
     if (e.gate && toldFor <= 0) joke('gate')
     if (horn && !wasQ) { q.horn = .5; onSound?.(van ? 'vanHorn' : 'bell') }
     wasQ = horn
@@ -268,7 +265,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     if (unlooked > 1.4 && q.v > 2) { const c = 1 - Math.exp(-dt * 1.6); me.yaw -= off * c; me.pitch += ((van ? -.05 : -.13) - me.pitch) * c }
     carts.eyes(eyes)
     const ahead = Math.cos(off), aside = Math.sin(off), calm = reduce ? .3 : 1
-    euler.set(me.pitch + ((van ? q.pitch + q.dive * .7 : q.pitch) * ahead + (van ? -q.roll : 0) * aside) * calm, me.yaw, ((van ? -q.roll * ahead : q.lean * .55 * ahead) - q.pitch * aside * .6) * calm)
+    euler.set(me.pitch + ((van ? q.pitch + q.dive * .7 : q.pitch + q.up * .6) * ahead + (van ? -q.roll : 0) * aside) * calm, me.yaw, ((van ? -q.roll * ahead : (q.lean * .55 + q.tip * .75) * ahead) - (q.pitch + q.up * .6) * aside * .6) * calm)
   }
 
   // ---------- a frame ----------
@@ -335,7 +332,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
   // (indoors only one's own storey is drawn, and by the stairs the ones they lead to)
   function otherStorey(r) { return Math.abs(eyes.x - r.x) < r.w / 2 - .4 && Math.abs(eyes.z - r.z) < r.d / 2 - .4 && (eyes.y < r.y - .4 || eyes.y > r.y + 4.9) && !(r.stairs && Math.hypot(eyes.x - r.stairs[0], eyes.z - r.stairs[1]) < 6.5) }
 
-  const scape = { sea: 0, forest: 0, field: 0, road: 0, dc: 0, near: 1, pan: {}, inside: 0, plant: 0, flare: 0, hiss: 0, rain: 0, thunder: 0, autumn: 0, van: null, bike: 0 }, motor = { rpm: 0, load: 0, speed: 0 }
+  const scape = { sea: 0, forest: 0, field: 0, road: 0, dc: 0, near: 1, pan: {}, inside: 0, plant: 0, flare: 0, hiss: 0, rain: 0, thunder: 0, autumn: 0, bike: 0 }, motor = { rpm: 0, load: 0, speed: 0, slack: 0 }
   function hear(eye, { weather = null } = {}) {
     let f = 0, h = 0
     for (const a of FLARE_AT) f = Math.max(f, 1 / (1 + (Math.hypot(a.x - eye.x, a.z - eye.z, (a.y - eye.y) * .8) / 55) ** 2))
@@ -346,8 +343,8 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     scape.sea = room ? 0 : clamp((eye.x - 230) / 130, 0, 1); scape.forest = room ? 0 : old ? .7 : wooded(eye.x, eye.z) ? .55 : .12; scape.chant = mission?.chant ?? 0; if (mission) scape.flare *= Math.min(1, u.fire[0].value); if (mission?.under) scape.plant = scape.flare = 0; scape.rain = (weather?.rain ?? 0) * (room ? .25 : 1); scape.thunder = weather?.thunder ?? 0
     // (in the cab the plant is behind glass)
     const q = rides.on, cab = q?.kind === 'van'
-    if (cab) { motor.rpm = q.rpm; motor.load = q.load; motor.speed = Math.abs(q.v) / 20; scape.plant *= .45; scape.flare *= .45; scape.hiss *= .3; scape.sea *= .4; scape.forest *= .3 }
-    scape.van = cab ? motor : null; scape.bike = q && !cab ? Math.min(1, Math.abs(q.v) / 9) : 0
+    if (cab) { scape.plant *= .45; scape.flare *= .45; scape.hiss *= .3; scape.sea *= .4; scape.forest *= .3 }
+    scape.bike = q && !cab ? Math.min(1, Math.abs(q.v) / 9) : 0
     return scape
   }
   const UNIT_AT = site.steams.length ? [...site.chunks.keys()].filter(k => /^unit\d+$/.test(k)).map(k => { const p = pieces[[...site.chunks.keys()].indexOf(k)]; return p ? [p.ball.center.x, p.ball.center.z] : [0, 0] }) : []
@@ -377,8 +374,26 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     // (for pictures and tests: into the nth van or on to the nth bicycle, where it stands or at a place given)
     ride(kind, n = 0, at = null) { if (sitting) return null; const q = rides.list.filter(o => o.kind === kind)[n]; if (!q) return null; if (rides.on) rides.on = null; if (at) { const home = q.home; q.home = at; rides.park(q); q.home = home } climbIn(q); return q },
     gaze(turn, pitch) { me.yaw += turn; me.pitch += pitch },
-    get rides() { return rides },
+    get rides() { return rides }, site,
+    // the engine of the van one sits in (audio/vansound.js), or null
+    get motor() { const q = rides.on; if (q?.kind !== 'van') return null; motor.rpm = dieselRevs(q.rpm); motor.load = q.load; motor.speed = Math.abs(q.v) / 23; motor.slack = q.slack; return motor },
     sit(id) { if (nearSpot()?.id === id) interact() },
+    // where the player is and what they have changed there, as JSON; and back to it in a place just built (story/resume.js)
+    // (at the wheel, in a seat or on a ladder; on one's knees one stands up)
+    keep: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, sitting: sitting?.id ?? null, ladder: me.on ? [me.on.x, me.on.y0, me.on.z] : null, rides: rides.keep(), ride: rides.on ? { id: rides.on.id, lights: rides.on.lights } : null }),
+    back(k) {
+      rides.back(k.rides)
+      // (what is under the control building is there only while the mission has it open)
+      if (k.y < UNDER && !mission?.cult?.open) return
+      const q = k.ride && rides.list[k.ride.id]
+      if (q) { climbIn(q); q.lights = k.ride.lights; me.yaw = k.yaw; me.pitch = k.pitch; return }
+      this.look(k.x, k.z, k.yaw, k.pitch, k.y)
+      const l = k.ladder && env.cellAt(k.x, k.z)?.ladders.find(l => l.x === k.ladder[0] && l.y0 === k.ladder[1] && l.z === k.ladder[2])
+      if (l) { me.on = l; me.y = Math.min(l.y1, Math.max(l.y0, k.y)) }
+      const s = k.sitting && site.spots.filter(s => s.sit && s.id === k.sitting).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0]
+      if (s) { sitDown(s); me.yaw = k.yaw; me.pitch = k.pitch }
+      say(true)
+    },
     state: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, sitting: sitting?.id ?? null, climbing: !!me.on, room: whereAt(me.x, me.z, me.y), houses: vista.houses ?? 0, trees: vista.trees ?? 0, trucks: trucks.list.filter(t => !t.out).length, ride: rides.on?.kind ?? null }),
     dispose,
   }

@@ -6,16 +6,16 @@ import { describe, expect, test } from 'bun:test'
 import * as THREE from 'three'
 import { SITES } from '../src/world/land.js'
 import { inPoly } from '../src/world/geo.js'
-import { NESTE_LOT } from '../src/world/sites.js'
 import {
   FENCE, GATE, GUARD, BAR_NEAR, ARM, TERMINAL, BAYS, BAY_X, CANOPY, PARKING, BUNDS, CRUDE, PRODUCT, TANKS, SPHERES, BULLETS, UNITS, STACKS, RACKS, RACK_W, ROADS,
   BUILDINGS, CONTROL, CONTROL_FLOORS, FLOOR_H, rackRuns, loopOf, rackPipes, footprints, workerSpots, tankFloor, workersOut, flareLook, flareTurn, FLARES, FLARE_BURN, FLARE_DARK, FLARE_FADE, FLARE_BASE,
-  fenceRuns, inFence, unitHut, barStep, bundFloor, STAFF, MAST_H,
+  fenceRuns, inFence, unitHut, barStep, bundFloor, STAFF, STAFF_LOT, MAST_H,
 } from '../src/world/refineryplan.js'
 import { workers, worker, WORKER_H, WORKER_SCALE, POSES } from '../src/assets/people/worker.js'
 import { MAT, merge, mesh } from '../src/world/kit.js'
 import { SIGN_W, flareFlame, flareStack, FLARE_H, FLAME_LAYERS, tankFarm, sphereSet as spheres, stack as stackModel, PROCESS_PIPES, TRACK_Y, TRACK_Z, TRACK_X, HEATER, rack, processUnits, COLUMNS, pipeRack, floatTank, coneTank, sphereSet, bunds, steelFrame, stack, lightMast } from '../src/assets/buildings/refinery.js'
-import { unitParts, buildingParts, gateModel, terminalModel, jettyModel, WINDOW_TILT, bulletParts, SHIP_SIDE } from '../src/assets/buildings/refinerysite.js'
+import { unitParts, buildingParts, terminalModel, jettyModel, WINDOW_TILT, bulletParts, SHIP_SIDE } from '../src/assets/buildings/refinerysite.js'
+import { gateModel } from '../src/assets/buildings/refinerygate.js'
 
 const onGround = (x, z) => inPoly(x, z, FENCE)
 // points round a footprint's edge
@@ -118,14 +118,14 @@ describe('Sköldvik refinery plan', () => {
   })
 
   test('the staff car park stays outside the fence, by the gate', () => {
-    const [cx, cz] = STAFF, [lx0, lx1, lz0, lz1] = NESTE_LOT
-    for (const [x, z] of [[cx + lx0, cz + lz0], [cx + lx1, cz + lz0], [cx + lx1, cz + lz1], [cx + lx0, cz + lz1]]) expect(inFence(x, z)).toBe(false)
+    const [cx, cz] = STAFF, [x0, z0, x1, z1] = STAFF_LOT
+    for (const [x, z] of [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]) expect(inFence(x, z)).toBe(false)
     expect(Math.hypot(cx - GATE.x, cz - GATE.z)).toBeLessThan(40)
   })
 
   test('the big sign stands off the staff car park and clear of the plant and the fence', () => {
     const [sx, sz] = SITES.refSign, a = SITES.refSignA, ux = Math.cos(a), uz = -Math.sin(a)
-    const [cx, cz] = STAFF, [lx0, lx1, lz0, lz1] = NESTE_LOT, lot = { rect: [cx + lx0, cz + lz0, cx + lx1, cz + lz1] }
+    const lot = { rect: STAFF_LOT }
     for (let t = -SIGN_W / 2; t <= SIGN_W / 2; t += .5) {
       const x = sx + t * ux, z = sz + t * uz
       expect(away(lot, x, z)).toBeGreaterThan(1)

@@ -11,7 +11,8 @@ import '@fontsource/alfa-slab-one/latin-400.css'
 import { TYCOON_SAVE, editions } from '../tycoon/bladet.js'
 import { climateOf } from '../climate.js'
 import { storyTimers } from './timers.js'
-import { ambient, pauseAudio, setVolume, sfx } from '../audio/sound.js'
+import { ambient, engineAudio, pauseAudio, setVolume, sfx } from '../audio/sound.js'
+import { createVanSound } from '../audio/vansound.js'
 import { RES_STEPS, createBudget, stepsFor } from '../world/budget.js'
 import { PREFS, prefsOf } from '../prefs.js'
 import { createPlaceSwitch } from '../world/fpplaces.js'
@@ -46,6 +47,7 @@ import { createFps } from './fps.js'
 import { intro, skipOnce } from './intro.js'
 import { createNightfall } from './nightfall.js'
 import { focus, frost } from './focus.js'
+import { keepPlace, takePlace } from './resume.js'
 import { SAVE, eraseAll, openOf, restoreStory, tickStory } from './state.js'
 
 const $ = s => document.querySelector(s), params = new URLSearchParams(location.search), DEV = params.has('dev'), HELD = DEV && params.has('nobudget')
@@ -53,6 +55,14 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
 const read = k => { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } }
 let resetting = false
 const KEY = SAVE + (DEV ? '-dev' : ''), S = restoreStory(read(KEY)), save = () => { if (resetting) return; try { localStorage.setItem(KEY, JSON.stringify(S)) } catch { /* private mode, or full */ } }
+// where the player was when a setting loaded the page again (resume.js), until they are back there; null: the game starts
+let backTo = takePlace(sessionStorage, PLACES)
+if (backTo) { S.tod = Number.isFinite(backTo.tod) ? backTo.tod : null; for (const k in backTo.cars) if (k in S.cars) S.cars[k] = backTo.cars[k] }
+function putBack(p) {
+  // (as near as can be: at worst the player stands where one comes in)
+  if (backTo?.at) try { p.back?.(backTo.at) } catch (err) { console.error(err) }
+  return p
+}
 // (the graphics, the sound and what hangs on the walls at home are shared with Tjusterby Tycoon)
 const prefs = prefsOf(read(PREFS))
 const initialQuality = prefs.quality
@@ -70,7 +80,7 @@ setVolume({ master: level(prefs.vol.master) })
 
 // ---------- what is on the screen ----------
 const veil = $('#veil'), text = (el, t) => { if (el.textContent !== t) el.textContent = t }
-const cover = async (t, to = 'home') => { text($('#veilt'), t); const shown = showScenes(veil, to); veil.classList.add('on'); await Promise.all([shown, !reduce && wait(420)]) }
+const cover = async (t, to = 'home') => { text($('#veilt'), backTo ? 'Laddar om…' : t); const shown = showScenes(veil, to); veil.classList.add('on'); await Promise.all([shown, !reduce && wait(420)]) }
 const wait = ms => new Promise(r => setTimeout(r, ms))
 function hud(st) {
   $('#prompt').hidden = !st?.prompt; if (!st?.prompt) return
@@ -129,11 +139,11 @@ const switcher = createPlaceSwitch(PLACES, {
     // (at home it is the game's own hour again, whatever a level made of it)
     if (id === 'home') S.tod = null
     if (id !== 'ute') nightfall.drop()
-    const make = await PLACES[id].load()
+    const made = await PLACES[id].load(), make = async o => putBack(await made(o))
     atlas = PLACES[id].map ? await PLACES[id].map() : null
     const common = { el, keys, lock, zoom, renderer, quality, reduce, winter: false, progress: t => text($('#veilt'), t), onState: hud, onLine: aside, onSound: (...a) => sfx(...a) }
-    if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: artNow(), onCatalog: openCatalog, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown }, bag: S.missions.naste.done ? { onTake: takeBag } : null, wardrobe: { robe: S.missions.naste.end === 'kna' }, cars: { supra: carHome(S, 'supra') }, onRecall: kind => { const away = recall(S, kind); save(); return away }, onDrive: driveOff, wake: waking, start: starting ? 'hammock' : null, onExit: askLeave })
-    if (id === 'ute') { film = walking = false; atWheel = null; await pc.turnOff(); save(); return make({ box: $('#view'), S, at: outAt, drive: driving, dev: DEV, progress: p => text($('#veilt'), `${PLACES.ute.entering} ${Math.round(p * 100)} %`), tell: heardOutside }) }
+    if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: artNow(), onCatalog: openCatalog, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown }, bag: S.missions.naste.done ? { onTake: takeBag } : null, wardrobe: { robe: S.missions.naste.end === 'kna' }, cars: { supra: carHome(S, 'supra') }, onRecall: kind => { const away = recall(S, kind); save(); return away }, onDrive: driveOff, wake: waking, start: starting && !backTo ? 'hammock' : null, onExit: askLeave })
+    if (id === 'ute') { film = walking = false; atWheel = null; await pc.turnOff(); save(); return made({ box: $('#view'), S, kept: backTo?.at, at: outAt, drive: driving, dev: DEV, progress: p => text($('#veilt'), `${backTo ? 'Laddar om…' : PLACES.ute.entering} ${Math.round(p * 100)} %`), tell: heardOutside }) }
     if (id === 'emsalo') return make({ ...common, skyMaps: skyMaps(), onExit: goHome })
     if (id === 'datacenter') return make({ ...common, onExit: goHome, onNote: note })
     if (id === 'simmaren') return make({ ...common, skyMaps: skyMaps(), mission: await buildSwim(), onExit: leaveSwim })
@@ -141,7 +151,7 @@ const switcher = createPlaceSwitch(PLACES, {
     naste = createNaste(S.missions.naste, {
       onStep: save,
     })
-    naste.begin(); save()
+    naste.begin(!!backTo); save()
     nasteWorld = null
     return make({ ...common, naste, onExit: () => {}, hooks: { ready: w => nasteWorld = w, line, kneel: () => { $('#shoot').hidden = true }, photo: (id, dark) => { shot = { id, dark } }, save, paper, meter, after: f => { onClosed = f }, dust: (c, ms, k = .75) => { const f = $('#flash'); f.style.background = c; f.animate([{ opacity: reduce ? k * .5 : k }, { opacity: 0 }], { duration: ms, easing: 'ease-in-out' }).finished.finally(() => { f.style.background = '' }) }, black: k => { $('#black').style.opacity = k }, out: how => { naste.leave(); after = how; leaveFor('ute', 'hal') }, wake: wakeAtHome } })
   },
@@ -168,7 +178,8 @@ function skyMaps() {
 
 // ---------- going places ----------
 // where the player is on the map (places.js; out there, what the frame said last)
-let outYou = null
+// (outKept: what the frame has to be told to come back to where the player was: resume.js)
+let outYou = null, outKept = null
 const youAt = () => switcher.id === 'ute' ? outYou?.board === 'main' ? [outYou.x, outYou.z] : null : PLACES[switcher.id]?.at ?? null
 // into the car at home, and off (wherever it was left: whoever sets out from home has it)
 function driveOff(kind = CAR) {
@@ -180,7 +191,8 @@ async function go(to) {
   busy = true; keys.clear()
   const ok = await switcher.enter(to)
   if (ok) { const p = switcher.place; if (p.frame) { lock.want(false); p.focus() } else if (!intro.on) lock.want(true) }
-  if (ok) arrived(to)
+  if (ok && !backTo) arrived(to)
+  backTo = null
   busy = false
 }
 function sitDown(rect) { keys.clear(); lock.want(false); hud(null); pc.turnOn(rect) }
@@ -239,7 +251,7 @@ function heardOutside(m) {
   // The initial walk state can arrive while the frame is still loading.
   if (m.walking !== undefined) { walking = m.walking; atWheel = m.car }
   if (switcher.id !== 'ute') return
-  if (m.pause) { outYou = m.you ?? null; return m.freed ? mouseFreed(openPause) : openPause(m.tab) }
+  if (m.pause) { outYou = m.you ?? null; outKept = m.kept ?? null; return m.freed ? mouseFreed(openPause) : openPause(m.tab) }
   if (m.fps !== undefined) return text(fpsBox, `${m.fps} fps`)
   // (kept at once: it never plays again, however this ends)
   if (m.film === 'fade') { film = S.missions.naste.nightfall = true; save(); nightfall.fade() }
@@ -293,6 +305,7 @@ function countFrame(now, p) {
 }
 
 // ---------- a frame ----------
+const vanSound = createVanSound(engineAudio)
 // a place's frame budget, from the start: all of the resolution, and whether it may be lowered (the caller sets the size)
 function freshBudget(p) { budget = createBudget({ steps: stepsFor(RES_STEPS, prefs.dynamicRes) }); res = 1; p.setBudget?.(budget.settings) }
 function frame(now) {
@@ -300,6 +313,7 @@ function frame(now) {
   const t0 = performance.now(), gone = Math.max(0, Math.min(1, (now - last) / 1000)), dt = Math.min(.1, gone); last = now
   const p = switcher.place
   countFrame(now, p)
+  vanSound.update(p?.motor ?? null)
   // (the room built behind the film waits for it to end, once its first frames are drawn)
   if (intro.on && !settling) return
   // (behind the computer's window there is nothing to see: the room waits)
@@ -522,7 +536,7 @@ const menu = createPause(pause, {
     },
   },
   reload() {
-    save(); skipOnce(sessionStorage)
+    save(); skipOnce(sessionStorage); stayHere()
     const url = new URL(location.href)
     if (engine === 'webgpu') url.searchParams.delete('webgl')
     location.replace(url.href)
@@ -536,9 +550,14 @@ const menu = createPause(pause, {
     location.replace(location.pathname)
   },
 })
+// the next load goes on from here
+function stayHere() {
+  const p = switcher.place
+  keepPlace(sessionStorage, { place: switcher.id, tod: S.tod, cars: S.cars, at: p.frame ? outKept : p.keep?.() ?? null })
+}
 // developer mode is ?dev in the address, with saves of its own: the page is loaded again into the other ones
 function switchDev(on) {
-  save(); skipOnce(sessionStorage)
+  save(); skipOnce(sessionStorage); stayHere()
   location.replace(location.pathname + devQuery(location.search, on))
 }
 // (hour: a time of day to hold instead of the story's, for pictures: scripts/look.js)
@@ -560,7 +579,7 @@ async function boot() {
   if (DEV || import.meta.env.DEV) window.__story = api
   // (a mission left half way is taken up again from the computer)
   // (the texts drawn on the computer's screen wait for their letters)
-  const at = DEV && Object.hasOwn(PLACES, params.get('place')) ? params.get('place') : 'home'
+  const at = backTo ? backTo.place : DEV && Object.hasOwn(PLACES, params.get('place')) ? params.get('place') : 'home'
   await Promise.all([go(at).then(() => { starting = false }), document.fonts.load('600 20px Rubik').catch(() => {})])
   switcher.place?.refreshScreen?.()
 }
