@@ -36,5 +36,5 @@ export function sheet({ seen, st, cleared = [], marks = [] }) {
   const at = here && (here !== 'labyrint' || solved) ? movedPoint([st.x, st.z], PARTS[partOf(here)]) : null
   // (a floor not been on yet has its name too, when there is something to do there)
   const parts = new Set([...known, ...marks.flatMap(m => m.at?.room ?? [])].map(partOf))
-  return { areas, marks: marksOn(marks, p => movedPoint([p.x, p.z], PARTS[partOf(p.room)])), over: known.flatMap(id => moved(waysOf(id), PARTS[partOf(id)])), dot: at, titles: Object.keys(TITLES).filter(k => parts.has(k)).map(k => ({ name: TITLES[k][0], at: movedPoint(TITLES[k][1], PARTS[k]) })), say: st.lost ? 'Det här rummet finns inte på kartan' : here ? ROOMS[here].name : '' }
+  return { areas, marks: marksOn(marks.map(m => ({ ...m, faint: !!m.at && !known.includes(m.at.room) })), p => movedPoint([p.x, p.z], PARTS[partOf(p.room)])), over: known.flatMap(id => moved(waysOf(id), PARTS[partOf(id)])), dot: at, titles: Object.keys(TITLES).filter(k => parts.has(k)).map(k => ({ name: TITLES[k][0], at: movedPoint(TITLES[k][1], PARTS[k]) })), say: st.lost ? 'Det här rummet finns inte på kartan' : here ? ROOMS[here].name : '' }
 }
