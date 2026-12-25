@@ -5,7 +5,7 @@ import TAKEN from '../world/taken.json'
 import { mapCheck } from '../devtools/mapcheck.js'
 import { PINNED } from '../climate.js'
 import { PREFS, prefsOf } from '../prefs.js'
-import { keyTyping } from '../world/keys.js'
+import { keyTyping, menuKey } from '../world/keys.js'
 import { sightOf } from '../world/sights.js'
 import '@fontsource/rubik/latin-400.css'
 import '@fontsource/rubik/latin-500.css'
@@ -644,10 +644,10 @@ $('#fstop').addEventListener('click', () => { world?.stopFollow(); followChip(nu
 // Out on the map Esc pauses the game (index.html's menu), on foot and in the car as over the map. The browser can consume
 // Esc to release pointer lock: that release is the Esc. Ignore any duplicate key event (world/mouselock.js).
 // (freed: known only by the mouse let go, which leaving the window does too: story/main.js tells them apart)
-// (journal: opened at its journal, which is what J does)
-const outsideEscape = (freed = false, journal = false) => outside?.tellParent({ pause: true, freed, journal, you: outing?.you() })
+// (tab: what it is opened at, 'map' or 'journal': M and J)
+const outsideEscape = (freed = false, tab = 'map') => outside?.tellParent({ pause: true, freed, tab, you: outing?.you() })
 addEventListener('keydown', e => {
-  if (OUT && e.code === 'KeyJ' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !keyTyping(e, document.activeElement) && !paperOpen && !roadEd && !$('dialog[open]')) { e.preventDefault(); outsideEscape(false, true); return }
+  if (OUT && menuKey(e) && !e.repeat && !keyTyping(e, document.activeElement) && !paperOpen && !roadEd && !$('dialog[open]')) { e.preventDefault(); outsideEscape(false, menuKey(e)); return }
   if (e.key !== 'Escape' || world?.mouseEscaping || (OUT && e.repeat)) return
   if (paperOpen) closePaper()
   else if (OUT && !followKind && !roadEd && !$('dialog[open]')) outsideEscape()

@@ -2,16 +2,19 @@
 // open yet is black, but for the missions' dots (regions.js). Drag, wheel, pinch, the arrows and + and - move it (mapcam.js).
 import { homeLocalToWorld } from '../world/playerhome.js'
 import { createMapCam } from './mapcam.js'
+import { spread } from './mapsheet.js'
 import { LANE, ROADS, WATER, cornersOf, kindOf, leastOf, roofColor } from './mapink.js'
 import { RECT, darkness, explored } from './regions.js'
 import { loadLand } from './view.js'
 
 const HOME = homeLocalToWorld(0, 0), W = RECT.x1 - RECT.x0, H = RECT.z1 - RECT.z0
+// the missions' dots and the player's are DOT px wide (story.css), and keep so far apart that each can be seen
+const DOT = 22, GAP = DOT + 2
 const LABEL = { big: [17, 700, 0], sub: null, v: [13, 600, .42], part: [12, 500, .9], isl: [12, 500, .7] }
 
 // box: the element it fills; hooks: pins() → [{ id, at: [x, z], title, state }], onPin(id), open() → the explored regions' ids;
-// you() → where the player is [x, z], or null; onYou(): that marker was pressed
-export function createMapView(box, { pins, onPin, open, you = () => null, onYou, reduce = false }) {
+// you() → where the player is [x, z], or null. Pressed, that dot says "Du", until something else is pressed
+export function createMapView(box, { pins, onPin, open, you = () => null, reduce = false }) {
   const cv = document.createElement('canvas'), ctx = cv.getContext('2d', { alpha: false }), marks = document.createElement('div')
   cv.tabIndex = 0; cv.setAttribute('role', 'application'); cv.setAttribute('aria-label', 'Karta över Tjusterby, Borgå och Sköldvik. Dra för att flytta, scrolla för att zooma.')
   marks.className = 'marks'; box.append(cv, marks)
@@ -73,7 +76,10 @@ export function createMapView(box, { pins, onPin, open, you = () => null, onYou,
       ctx.font = `${L[1]} ${L[0]}px Rubik, sans-serif`; ctx.lineWidth = 4; ctx.strokeStyle = 'rgb(18 34 28 / .82)'; ctx.fillStyle = '#fff'
       ctx.strokeText(text, sx, sy); ctx.fillText(text, sx, sy)
     }
-    for (const m of marks.children) { const [sx, sy] = cam.toScreen(+m.dataset.x, +m.dataset.z); m.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px)` }
+    const put = (m, [sx, sy]) => { m.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px)` }
+    // (the missions' give way to the player's)
+    const me = dots.you && cam.toScreen(...dots.you.at), at = spread(dots.pins.map(p => cam.toScreen(...p.at)), GAP, me)
+    put(dots.home.el, [hx, hy]); dots.pins.forEach((p, i) => put(p.el, at[i])); if (me) put(dots.you.el, me)
   }
   function frame(now) {
     raf = 0
@@ -85,20 +91,21 @@ export function createMapView(box, { pins, onPin, open, you = () => null, onYou,
   const touch = () => { if (!raf) last = performance.now(); wake() }
 
   // dots without words: what a mission is called is in the card its dot opens
+  const dots = { home: null, pins: [], you: null }, sayYou = on => dots.you?.el.classList.toggle('said', on)
   function setPins() {
     marks.replaceChildren()
-    const mark = (cls, at, html, label, fn) => { const b = document.createElement(fn ? 'button' : 'span'); b.className = 'mark ' + cls; b.dataset.x = at[0]; b.dataset.z = at[1]; b.innerHTML = html; if (fn) { b.type = 'button'; b.setAttribute('aria-label', label); b.addEventListener('click', fn) } marks.append(b) }
-    mark('home', HOME, '<i></i>')
-    for (const p of pins()) mark(`pin ${p.state}`, p.at, '<i></i>', `Uppdrag: ${p.title}`, () => onPin(p.id))
+    const mark = (cls, at, html, label, fn) => { const b = document.createElement(fn ? 'button' : 'span'); b.className = 'mark ' + cls; b.innerHTML = html; if (fn) { b.type = 'button'; b.setAttribute('aria-label', label); b.addEventListener('click', fn) } marks.append(b); return { el: b, at } }
+    dots.home = mark('home', HOME, '<i></i>')
+    dots.pins = pins().map(p => mark(`pin ${p.state}`, p.at, '<i></i>', `Uppdrag: ${p.title}`, () => { sayYou(false); onPin(p.id) }))
     // (last, over the rest)
     const at = you()
-    if (at) mark('you', at, '<i></i>', 'Du är här. Tillbaka till första person', onYou)
+    dots.you = at ? mark('you', at, '<i></i><b>Du</b>', 'Du', () => { sayYou(!dots.you.el.classList.contains('said')) }) : null
     dirty = true; touch()
   }
 
   // ---------- the hand ----------
   const held = new Map(); let trail = [], gap = 0
-  cv.addEventListener('pointerdown', e => { if (e.button) return; cv.setPointerCapture(e.pointerId); held.set(e.pointerId, [e.offsetX, e.offsetY]); trail = []; gap = 0; cv.classList.add('held'); cam.look(cam.at.x, cam.at.z, cam.at.s, true) })
+  cv.addEventListener('pointerdown', e => { if (e.button) return; sayYou(false); cv.setPointerCapture(e.pointerId); held.set(e.pointerId, [e.offsetX, e.offsetY]); trail = []; gap = 0; cv.classList.add('held'); cam.look(cam.at.x, cam.at.z, cam.at.s, true) })
   cv.addEventListener('pointermove', e => {
     const was = held.get(e.pointerId); if (!was) return
     const p = [e.offsetX, e.offsetY]; held.set(e.pointerId, p)
