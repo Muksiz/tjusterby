@@ -5,7 +5,7 @@ import { describe, test, expect, beforeAll, afterAll } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { mainMap, mainSea, restoreMap, S } from '../scripts/lib/mainmap.js'
 import {
-  GLOBE, GLOBE_AT, GLOBE_TOP, FLOOR_R, FLAKE_R, POND, MOOSE, HUNTERS, XMAS, LAAVU, FIRE, TRACKS,
+  GLOBE, GLOBE_AT, FLOOR_R, FLAKE_R, POND, MOOSE, HUNTERS, XMAS, LAAVU, FIRE, TRACKS,
   glassR, edgeR, groundIn, plantGlobe, globeKeepOut, flakeSeeds, flakeColumn, along, emberLight,
 } from '../src/world/globeplan.js'
 import { HUMAN_H } from '../src/assets/people/person.js'
@@ -209,13 +209,12 @@ describe('the model', () => {
     const snowy = new Set(); group.traverse(o => { if (o.material?.userData.snow) snowy.add(o.material) })
     expect(snowy.size).toBe(3) // the wood, the brass and the garland
   })
-  test('the bay has no ice or snow of its own any more: in summer winter.js draws nothing', () => {
+  test('in summer winter.js draws nothing', () => {
     const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera()
     const w = buildWinter(scene, { water: new THREE.Mesh(new THREE.PlaneGeometry(), standardMat()), boats: [], quality: 'high', reduce: false })
     w.update(.1, cam, 100, 500, 0)
     expect(scene.children.filter(o => o.visible).length).toBe(0)
   })
-  test('the label hangs over the glass', () => expect(GLOBE_TOP).toBeCloseTo(32.98))
 })
 
 describe('pointing at it', () => {

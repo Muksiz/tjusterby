@@ -1,18 +1,14 @@
 // The refinery put back as the player left it when a setting loads the page again (story/resume.js; the other places:
 // resume.test.js).
-import { expect, test } from 'bun:test'
+import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { make, near, over, run } from './resumeworlds.js'
 
-const file = '../src/world/oil/oilworld.js', fn = 'buildOilWorld'
-test('at the wheel where the van was driven', async () => {
-  const r = await over(file, fn, w => { const { x, z, h } = w.rides.list.find(q => q.kind === 'van'); w.ride('van', 0, { x: x + 1, z, h }); w.gaze(.4, .1) })
-  expect([r.was.ride, r.b.state().ride, r.b.rides.on.id]).toEqual(['van', 'van', r.at.ride.id])
-  r.b.dispose()
-}, 180e3)
-test('on foot, on a ladder and in a seat, with the bicycle where it was left', async () => {
-  const a = await make(file, fn), s = a.rides.list.find(q => q.kind === 'bike')
+let a
+beforeAll(async () => { a = await make('../src/world/oil/oilworld.js', 'buildOilWorld') }, 180e3)
+afterAll(() => a.dispose())
+test('on foot, on a ladder and in a seat, with the bicycle where it was left', () => {
+  const s = a.rides.list.find(q => q.kind === 'bike')
   a.ride('bike', 0, { x: s.x + 1, z: s.z, h: s.h + .2 }); a.look(s.x + 6, s.z, 1, 0); run(a)
-  // (put back in the same world: every one of these is told anew by back())
   const kept = a.keep(), was = a.state(), again = k => { a.look(s.x + 9, s.z, 0, 0); a.back(JSON.parse(JSON.stringify(k))); run(a) }
   expect(kept.rides).toHaveLength(1)
   Object.assign(s, { x: s.home.x, z: s.home.z }); again(kept); near(a.state(), was)
@@ -24,5 +20,8 @@ test('on foot, on a ladder and in a seat, with the bicycle where it was left', a
   again({ ...kept, x: seat.x, y: seat.y, z: seat.z, sitting: seat.id }); expect(a.sitting).toBe(seat.id)
   // (what is under the control building is shut: one stays where one comes in)
   a.look(s.x + 6, s.z, 1, 0); run(a); const here = a.state(); a.back({ ...kept, y: -9 }); run(a); near(a.state(), here)
-  a.dispose()
-}, 180e3)
+})
+test('at the wheel where the van was driven', () => {
+  const { was, at } = over(a, w => { const { x, z, h } = w.rides.list.find(q => q.kind === 'van'); w.ride('van', 0, { x: x + 1, z, h }); w.gaze(.4, .1) })
+  expect([was.ride, a.state().ride, a.rides.on.id]).toEqual(['van', 'van', at.ride.id])
+})

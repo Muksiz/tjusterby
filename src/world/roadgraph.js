@@ -42,23 +42,24 @@ export const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
 export const unit = (x, z) => { const l = Math.hypot(x, z) || 1; return [x / l, z / l] }
 export const lenOf = P => { let s = 0; for (let i = 1; i < P.length; i++) s += dist(P[i - 1], P[i]); return s }
 // the nearest point of a line to p: { q, i (its segment's first point), u, d, s (along the line) }
-// (called for hundreds of thousands of points while the map is built: nothing allocated on the way, and the slow
-// Math.hypot only for a piece that may be the nearest, by its squared distance with a hair to spare for rounding)
+// (called for hundreds of thousands of points while the map is built: nothing allocated on the way, and the pieces
+// told apart by their squared distances: the slow Math.hypot only for the answer, and for two so alike (within SAME)
+// that rounding could decide)
+export const SAME = 1e-9
 export function nearestOn(P, p) {
   const x = p[0], z = p[1], n = P.length - 1
   if (n < 1) return { q: P[0], i: 0, u: 0, d: dist(p, P[0]), s: 0 }
-  let s = 0, near = Infinity, bi = -1, bu = 0, bd = 0, bs = 0, bx = 0, bz = 0
+  let s = 0, near = Infinity, bi = -1, bu = 0, bs = 0, bx = 0, bz = 0
   for (let i = 0; i < n; i++) {
     const a = P[i], b = P[i + 1], ax = a[0], az = a[1], dx = b[0] - ax, dz = b[1] - az, l2 = dx * dx + dz * dz, l = Math.sqrt(l2)
     const u = l2 ? clamp(((x - ax) * dx + (z - az) * dz) / l2, 0, 1) : 0, qx = ax + dx * u, qz = az + dz * u
-    const ex = x - qx, ez = z - qz
-    if (bi < 0 || ex * ex + ez * ez <= near) {
-      const d = Math.hypot(ex, ez)
-      if (bi < 0 || d < bd) { bi = i; bu = u; bd = d; bs = s + l * u; bx = qx; bz = qz; near = d * d * (1 + 1e-9) }
+    const ex = x - qx, ez = z - qz, e2 = ex * ex + ez * ez
+    if (bi < 0 || e2 < near * (1 - SAME) || (e2 <= near * (1 + SAME) && Math.hypot(ex, ez) < Math.hypot(x - bx, z - bz))) {
+      bi = i; bu = u; bs = s + l * u; bx = qx; bz = qz; near = e2
     }
     s += l
   }
-  return { q: [bx, bz], i: bi, u: bu, d: bd, s: bs }
+  return { q: [bx, bz], i: bi, u: bu, d: Math.hypot(x - bx, z - bz), s: bs }
 }
 // the point of a line at arc length s, with its height: [x, z, y]
 export function pointAt(P, s) {

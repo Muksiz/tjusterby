@@ -76,7 +76,7 @@ describe('queue costs', () => {
   })
 
   test('the cars report their queues: one put up to a lit junction from its side road shows as its way in', () => {
-    const B = mainBoard(), V = B.vehicles, l = V.lightsList().find(x => x.side.length && x.main.length)
+    const B = mainBoard({ on: mainMap() }), V = B.vehicles, l = V.lightsList().find(x => x.side.length && x.main.length)
     const ids = V.debugQueue(l.side[0], l.main[0], 15)
     expect(ids.length).toBeGreaterThan(5)
     for (let i = 0; i < 100; i++) V.update(i * .1, .1, false, 0)

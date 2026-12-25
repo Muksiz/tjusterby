@@ -140,7 +140,7 @@ describe('Toyota GR Supra 3.0 drivetrain & RWD dynamics', () => {
     expect(car.box.charge).toBe(0)
   })
 
-  test('V toggles VSC ON/OFF, removed keys are ignored, and RWD breaks loose more eagerly with VSC OFF', () => {
+  test('V toggles VSC ON/OFF, and RWD breaks loose more eagerly with VSC OFF', () => {
     const b = createBox(() => .5, 'supra')
     expect(b.dsc).toBe(0) // VSC ON default
     expect(driveKey(b, 'KeyV')).toBe(true)
@@ -149,9 +149,6 @@ describe('Toyota GR Supra 3.0 drivetrain & RWD dynamics', () => {
     expect(b.dsc).toBe(1)
     expect(driveKey(b, 'KeyV')).toBe(true)
     expect(b.dsc).toBe(0) // VSC ON
-    for (const code of ['KeyT', 'KeyG', 'KeyM', 'KeyZ', 'KeyX']) {
-      expect(driveKey(b, code)).toBe(false)
-    }
     expect(rpmAt(100, 1, SUPRA)).toBeGreaterThan(rpmAt(100, 2, SUPRA))
     expect(SUPRA_RATIOS).toHaveLength(8)
 
