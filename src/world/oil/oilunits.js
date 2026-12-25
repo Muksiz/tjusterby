@@ -365,8 +365,8 @@ export function chimney(S, h, r, bands) {
 }
 export const FLARE_TOP = 78
 // the flare: a riser in a lattice tower, climbed to a gallery not far under the fire
-// foot: with the ladder up to its first ring from the ground
-export function flareTower(S, { foot = true } = {}) {
+// foot: with the ladder up to its first ring from the ground; way: which side has no braces at the top (0..3: +x, -z, -x, +z), where one gets out from the gallery
+export function flareTower(S, { foot = true, way = -1 } = {}) {
   const h = 62, half = y => 7.5 + (3.7 - 7.5) * y / h, rings = [9.5, 19, 28.5, 38, 47.5, 57]
   column(S, { h: FLARE_TOP - 3, r: .8, rings, first: 0, turn: 2, p: C.steel, top: 'stack', foot, wide: 1.7 })
   S.lathe(0, FLARE_TOP - 3, 0, [[.8, 0], [1.3, .6], [1.3, 2.6], [1.1, 3]], C.soot, { seg: 14 })
@@ -376,7 +376,7 @@ export function flareTower(S, { foot = true } = {}) {
     for (let c = 0; c < 4; c++) {
       const u = [1, 1, -1, -1][c], w = [1, -1, -1, 1][c], u2 = [1, 1, -1, -1][(c + 1) % 4], w2 = [1, -1, -1, 1][(c + 1) % 4]
       S.bar(u * a, y0, w * a, u * b, y1, w * b, .3, C.steel); S.bar(u * b, y1, w * b, u2 * b, y1, w2 * b, .16, C.steel)
-      if (k) { S.bar(u * a, y0, w * a, u2 * b, y1, w2 * b, .1, C.steel); S.bar(u2 * a, y0, w2 * a, u * b, y1, w * b, .1, C.steel) }
+      if (k && !(k === N - 1 && c === way)) { S.bar(u * a, y0, w * a, u2 * b, y1, w2 * b, .1, C.steel); S.bar(u2 * a, y0, w2 * a, u * b, y1, w * b, .1, C.steel) }
       if (!k) { S.post(u * a, w * a, .3, 0, 3); S.box(u * a, 0, w * a, 1.4, .5, 1.4, C.conc) }
     }
   }

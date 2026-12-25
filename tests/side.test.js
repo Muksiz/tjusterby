@@ -4,8 +4,8 @@ import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { uniform } from 'three/tsl'
-import { BIRDS, BUMPS, DOCS_AT, DRUMS_AT, FAULTS, GORAN, LANE, LIFT, RACE, SAUNA, SAUNA_THINGS, VALVES, slideCurve } from '../src/world/oil/oilside.js'
-import { ARCHIVE_DONE, BIRD_SAYS, BOWLERS, DOCS, ENOUGH, FAULT_SAYS, NOTES, RIDERS, ROUNDS, TUNE, bowlTable, clock, createBowling, createCup, createDrums, createRace, createSlide, freshSide, paceAt, raceTable, restoreSide, shows, sideOf, turnValve } from '../src/story/side.js'
+import { BIRDS, DOCS_AT, DRUMS_AT, FAULTS, GORAN, LANE, LIFT, RACE, SAUNA, SAUNA_THINGS, VALVES } from '../src/world/oil/oilside.js'
+import { ARCHIVE_DONE, BIRD_SAYS, BOWLERS, DOCS, ENOUGH, FAULT_SAYS, NOTES, RIDERS, ROUNDS, TUNE, bowlTable, clock, createBowling, createCup, createDrums, createRace, freshSide, paceAt, raceTable, restoreSide, shows, sideOf, turnValve } from '../src/story/side.js'
 import { createSideWorld } from '../src/story/sideworld.js'
 import { freshStory, restoreStory, tickStory } from '../src/story/state.js'
 import { BRIDGE, STORE, STORY_RACK } from '../src/world/oil/oilstory.js'
@@ -29,12 +29,12 @@ describe('what is kept', () => {
   })
   test('nonsense is mended', () => {
     for (const bad of [null, 5, 'x', []]) expect(restoreSide(bad)).toEqual(freshSide())
-    const R = restoreSide({ docs: ['kyl', 'kyl', 'hopp'], race: -4, slide: 'NaN', cat: 'hund', coffee: 7, turned: 2, birds: 'berguv' })
+    const R = restoreSide({ docs: ['kyl', 'kyl', 'hopp'], race: -4, ride: 'NaN', cat: 'hund', coffee: 7, turned: 2, birds: 'berguv' })
     expect(R).toEqual({ ...freshSide(), docs: ['kyl'] })
   })
   test('what is met is only what one has come across, and ticks it off', () => {
     const K = freshSide(); K.vest = true; expect(sideOf(K).filter(b => b.met).map(b => b.done)).toEqual([false])
-    Object.assign(K, { docs: DOCS_AT.map(d => d.id), coffee: 'klar', note: true, dark: true, race: 80, slide: 30, clean: true, bowl: 90, tune: true, cat: 'hemma', sauna: SAUNA_THINGS.map(t => t.id), bathed: 3, faults: FAULTS.map(f => f.id), diploma: true, birds: BIRDS.map(b => b.id) })
+    Object.assign(K, { docs: DOCS_AT.map(d => d.id), coffee: 'klar', note: true, dark: true, race: 80, ride: 30, clean: true, bowl: 90, tune: true, cat: 'hemma', sauna: SAUNA_THINGS.map(t => t.id), bathed: 3, faults: FAULTS.map(f => f.id), diploma: true, birds: BIRDS.map(b => b.id) })
     const all = sideOf(K).filter(b => b.met); expect(all.length).toBe(11); expect(all.every(b => b.done && b.text)).toBe(true)
   })
   test('all the birds photographed bring a mail from the editor, once', () => {
@@ -69,11 +69,6 @@ describe('the rules', () => {
     for (const n of TUNE.slice(0, 9)) d.hit(n); d.hit(0); expect(d.at).toBe(7); for (const n of TUNE.slice(7)) d.hit(n); expect(got.at(-1)).toBe('spelad'); expect(got.filter(g => g.startsWith('fel')).length).toBe(1)
     d.hit(0); d.hit(3); expect(d.at).toBe(0)
   })
-  test('the pipe: down in any case; faster and without a knock for whoever leans', () => {
-    const run = smart => { const s = createSlide(() => {}); s.start(); let T = 0; while (s.on && (T += 1 / 60) < 90) { const b = BUMPS[s.near]; let lean = 0; if (smart && b && b.s - s.s < 14) { const e = (b.a > 0 ? b.a - .62 : b.a + .62) - s.a - s.w * .35; lean = Math.abs(e) > .05 ? Math.sign(e) : 0 } s.step(1 / 60, lean) } expect(s.on).toBe(false); return s }
-    const idle = run(false), good = run(true); expect(idle.t).toBeLessThan(80); expect(good.hits).toBeLessThan(4); expect(good.t).toBeLessThan(idle.t)
-  })
-  test('the pipe is where it is drawn: no jumps', () => { const c = slideCurve(), a = {}, b = {}; for (let s = 0; s < c.l - 1; s += 1) { c.at(s, a); const { x, y, z } = a; c.at(s + 1, b); expect(Math.hypot(b.x - x, b.y - y, b.z - z)).toBeLessThan(1.1) } })
   test('the bowling: ten fall for a good one, none for the ditch, and it ends after its rounds', () => {
     let last = null, slag = 0; const B = createBowling((w, a) => { if (w === 'klar') last = a; if (w === 'slag') slag++ })
     B.start(); expect(B.pins.length).toBe(10); B.steer(1.36, 0, .16); B.roll(); for (let k = 0; k < 900 && B.phase === 'rullar'; k++) B.step(1 / 60); expect(B.up).toBe(10)
@@ -140,9 +135,13 @@ describe('played', () => {
     use('lapp'); go(1); expect(w.breath(.01)).toBeGreaterThan(.95); use('ventil', VALVES[2].id); expect(w.breath(.01)).toBeGreaterThan(1.3); go(8)
     for (const v of VALVES) use('ventil', v.id); go(8); expect(w.breath(.01)).toBeLessThan(.02); use('ventil', VALVES[0].id); go(6); expect(w.breath(.01)).toBeGreaterThan(.9)
   })
-  test('the pipe: the player sits on it all the way, and lands on their feet', () => {
-    use('rutsch'); expect(w.busy).toEqual({ prompt: null }); go(3); expect(Math.hypot(me.x - LIFT.x, me.z - LIFT.z)).toBeGreaterThan(3); go(90, { until: () => !w.busy }); expect(w.busy).toBe(null); expect(K.slide).toBeGreaterThan(10)
-    expect(Math.abs(me.y - env.floorAt(me.x, me.z, me.y + .4))).toBeLessThan(.4)
+  test('the shortcut: down in the drum, the look one\'s own, into the heap, and the drum back up by itself', () => {
+    use('rutsch'); expect(w.busy).toEqual({ prompt: null }); go(3); expect(Math.hypot(me.x - LIFT.x, me.z - LIFT.z)).toBeGreaterThan(3)
+    // (turned round by the player, the look stays turned: it follows the bends, no more)
+    const yaw = () => Math.atan2(Math.sin(me.yaw), Math.cos(me.yaw)), ahead = me.yaw; me.yaw += 2; go(.1); expect(Math.abs(Math.sin((yaw() - ahead - 2) / 2))).toBeLessThan(.2)
+    go(120, { until: () => !w.busy }); expect(w.busy).toBe(null); expect(K.ride).toBeGreaterThan(10); expect(K.clean).toBe(false)
+    expect(Math.abs(me.y - env.floorAt(me.x, me.z, me.y + .4))).toBeLessThan(.4); expect(view.roll).toBe(0)
+    expect(w.off(spot('rutsch'))).toBe(true); go(40); expect(w.off(spot('rutsch'))).toBe(false)
   })
   test('the bowling: rolled with E, left with S or Escape', () => {
     use('bowla'); expect(w.busy.prompt).toBeTruthy(); for (let k = 0; k < ROUNDS * 2 && w.busy; k++) { go(1.05); w.press(); go(14, { until: () => !w.busy || w.busy.prompt }) } expect(w.busy).toBe(null); expect(K.bowl).toBeGreaterThan(5); expect(Math.abs(env.floorAt(me.x, me.z, me.y + .3) - me.y)).toBeLessThan(.15)

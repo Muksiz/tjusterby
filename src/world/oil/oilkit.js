@@ -163,6 +163,23 @@ export function createSite({ lift = null, deep = false } = {}) {
       if (solid) for (const o of model.solids) { const [px, pz] = put(o.x ?? 0, o.z ?? 0); if (o.r) S.post(px, pz, o.r * k, y + o.y0 * k, y + o.y1 * k, { fall: o.fall }); else if (o.hw) { const t = Math.abs(c) * o.hw + Math.abs(s) * o.hd, e = Math.abs(s) * o.hw + Math.abs(c) * o.hd; S.wall(px, pz, t * 2 * k, e * 2 * k, y + o.y0 * k, y + o.y1 * k) } }
       return S
     },
+    // a model (createModel) at any tilt: X1, Y1, Z1 are which way its x, y and z point in the world (unit vectors). Only
+    // drawn: it brings nothing one bumps into
+    place(model, x, y, z, X1, Y1, Z1) {
+      const to = (a, b, c, i) => a * X1[i] + b * Y1[i] + c * Z1[i]
+      for (const w of ['main', 'fine']) {
+        const m = model[w], b = ch[w], o = b.n, p = { r: 0, g: 0, b: 0, gloss: 0, glow: 0, rust: 0, room: 0, tex: 255 }
+        // (raised as one piece, not bent by the ground under it)
+        const h = y + oy + up(X(x, z), Z(x, z))
+        for (let i = 0; i < m.n; i++) {
+          const j = i * 3, k = i * 4, a = m.pos[j], e = m.pos[j + 1], c = m.pos[j + 2], na = m.nrm[k] / 127, ne = m.nrm[k + 1] / 127, nc = m.nrm[k + 2] / 127, wx = X(x, z) + to(a, e, c, 0), wz = Z(x, z) + to(a, e, c, 2)
+          p.r = m.col[k]; p.g = m.col[k + 1]; p.b = m.col[k + 2]; p.gloss = m.col[k + 3]; p.glow = m.aux[k]; p.rust = m.aux[k + 1]; p.room = m.aux[k + 2]; p.tex = m.aux[k + 3]
+          b.v(wx, h + to(a, e, c, 1) - up(wx, wz), wz, to(na, ne, nc, 0), to(na, ne, nc, 1), to(na, ne, nc, 2), p)
+        }
+        for (let i = 0; i < m.m; i += 3) b.t(o + m.idx[i], o + m.idx[i + 1], o + m.idx[i + 2])
+      }
+      return S
+    },
     // the soft dark there is under a table or where a wall meets the floor (light: a pool of light instead): a patch w by d
     // on a floor at y, its edges fading over r. k: how dark
     soft(x, y, z, w, d, { k = .5, r = .25, light = 0, down = false } = {}) {
