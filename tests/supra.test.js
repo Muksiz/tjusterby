@@ -17,15 +17,15 @@ const env = { solids: solidGrid([]), surface: createSurface({ ground: () => 0 })
 const DT = 1 / 60
 
 describe('Toyota GR Supra (A90) 3D model', () => {
-  test('matches real Mk5 GR Supra proportions, wheelbase, baby blue metallic finish and noSnow', () => {
+  test('matches real Mk5 GR Supra proportions, wheelbase, baby blue finish and noSnow', () => {
     const car = supraCar()
     const { wheels, materials } = car.userData
     expect(wheels).toHaveLength(4)
     expect((wheels[0].position.x - wheels[1].position.x) * CAR_SIZE).toBeCloseTo(SUPRA_CAR.wheelbase, 2)
-    expect(materials.paint.roughness).toBeCloseTo(.245, 3)
-    expect(materials.paint.metalness).toBeCloseTo(.67, 2)
+    expect(materials.paint.roughness).toBeCloseTo(.34, 3)
+    expect(materials.paint.metalness).toBeCloseTo(.3, 2)
     expect(materials.paint.envMap).toBeTruthy()
-    expect(materials.paint.userData.shine).toBeCloseTo(1.05, 2)
+    expect(materials.paint.userData.shine).toBeCloseTo(.6, 2)
     car.traverse(o => {
       if (o.isMesh && o.material.isWorldStandardMaterial && o.material !== MAT.ledLamp) {
         expect(o.material.userData.noSnow).toBe(true)
@@ -67,10 +67,11 @@ describe('Toyota GR Supra (A90) 3D model', () => {
     expect(car.userData.brokenFront).toBe(false)
   })
 
-  test('coupe door shut lines remain visible over both sculpted flanks', () => {
+  // (just beside the middle of each line, where two faces of the body meet)
+  test('coupe door shut lines remain visible over both flanks', () => {
     const { exterior, materials } = supraCar().userData
     const body = exterior.children.filter(m => m.material === materials.paint || m.material === materials.trim)
-    for (const sign of [-1, 1]) for (const x of [-.58, .72]) for (const y of [.36, .5, .64, .74]) {
+    for (const sign of [-1, 1]) for (const x of [-.498, .722]) for (const y of [.36, .5, .64, .74]) {
       const ray = new THREE.Raycaster(new THREE.Vector3(x, y, sign * 2), new THREE.Vector3(0, 0, -sign))
       const [seam, paint] = ray.intersectObjects(body)
       expect(seam.object.material === materials.trim).toBe(true)
