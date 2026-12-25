@@ -99,7 +99,7 @@ function grade(N) {
     if (seg.type === 'motorvag' || seg.a === seg.b || seg.pts.length < 2) continue
     if (gradeSeg(seg, platform(N.nodes[seg.a]), platform(N.nodes[seg.b]), kept.get(seg))) changed++
   }
-  changed += rampSeams(N)
+  changed += rampSeams(N) + rampMouths(N)
   return changed
 }
 
@@ -130,6 +130,43 @@ export function rampSeams(N) {
     if (to.every((y, i) => Math.abs(y - P[i][2]) < 1e-4)) continue
     P.forEach((p, i) => { p[2] = to[i] })
     changed++
+  }
+  return changed
+}
+
+// Where a ramp leaves an ordinary road the two lie side by side at first too, and its own grade had it well under a road
+// that climbs to a bridge there: the asphalt between them was a step (over 2 up in less than 1, on Sköldviksvägen). While
+// it lies beside the road it keeps within MOUTH of the road's height, less nearer the node, and what that moved it by is
+// then spread evenly over the way on, down to its lane beside the motorway. In place; returns how many it changed.
+const MOUTH = .35
+export function rampMouths(N) {
+  let changed = 0
+  for (const nd of Object.values(N.nodes)) {
+    if (nd.kind !== 'plain') continue
+    const at = segsAt(N, nd.id), on = at.filter(s => s.type !== 'ramp' && s.type !== 'motorvag')
+    if (on.length < 2) continue
+    for (const arm of at) {
+      if (arm.type !== 'ramp' || arm.a === arm.b) continue
+      const P = fromNode(arm, nd.id), s = [0], y = P.map(p => p[2]), moved = P.map(() => false)
+      for (let i = 1; i < P.length; i++) s.push(s[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]))
+      let k = 1, by = 0
+      for (; k < P.length - 1 && !P[k][3]; k++) {
+        const near = on.map(seg => ({ seg, ...nearestOn(seg.pts, P[k]) })).sort((a, b) => a.d - b.d)[0], reach = half(near.seg) + half(arm) + SEAM
+        if (near.d >= reach) break
+        const road = pointAt(near.seg.pts, near.s)[2], most = MOUTH * near.d / reach
+        y[k] = Math.max(road - most, Math.min(road + most, P[k][2]))
+        by = y[k] - P[k][2]
+        moved[k] = Math.abs(by) > 1e-4
+      }
+      if (!moved.some(Boolean)) continue
+      let m = k
+      while (m < P.length - 1 && !P[m][3]) m++
+      const ease = Math.min(s[m] - s[k - 1], Math.max(SEAM_EASE, Math.abs(by) * SEAM_K))
+      for (let i = k; i < m && s[i] < s[k - 1] + ease; i++) { y[i] += by * (1 - (s[i] - s[k - 1]) / ease); moved[i] = true }
+      const g = soften(y.slice(0, m + 1), s, moved)
+      for (let i = 1; i < m; i++) P[i][2] = g[i]
+      changed++
+    }
   }
   return changed
 }
