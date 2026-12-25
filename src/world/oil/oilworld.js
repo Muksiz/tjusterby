@@ -56,7 +56,6 @@ const SAYS = {
   wagons: [['Vagnen', '”Töms senast 14.3.1989”']],
   campfire: [['Kokkaffe', 'Smakar rök, tall och en aning diesel'], ['Kokkaffe', 'Bättre än automatens. Säg det inte till någon']],
   noexit: [['Tjänstebilen', 'Dörren går inte upp här. Kör en bit till'], ['Trångt', 'Här kommer man varken ur eller av']],
-  gate: [['Porten', 'Nästes bilar och cyklar stannar innanför'], ['Porten', '”Fordon lämnar ej området. Olja gör.”']],
   lathe: [['Svarven', 'Står aldrig still. Ingen minns vad den svarvar']],
   lift: [['Tjänstebil 7', 'Droppar olja. Den ska göra det, säger Kalle'], ['Tjänstebil 7', 'Fjärde hjulet är på semester']],
   fireengine: [['Brandbilen', '9 000 liter vatten, 1 000 liter skum, noll övningar i år']],
@@ -74,7 +73,7 @@ const SAYS = {
 
 // mission: what a mission of the story's has going on here (story/nasteworld.js), or null: dress(site) lays out its things
 // before they are made into meshes; start({ scene, air, site }); off(spot): not to be used now; use(spot): true if it was
-// the mission's, or { sit, yaw, pitch } to sit down; leaving(): may one go out through the gate; push: its people's room;
+// the mission's, or { sit, yaw, pitch } to sit down; gate(): somebody was stopped at the gate, which a mission keeps shut; push: its people's room;
 // spawn: where one starts (null: inside the gate); racks: bicycle racks of its own; breath(i, dt): how high flare i burns; update(dt, clock, eyes, camera, me); control(dt, input, eyes, view): true while it has the player's hands (it sets eyes and me; view: a little turn on top), and then busy { prompt }, press() (E), quit(); under: is one below
 // ground, where nothing of the refinery is seen; chant: how loud they sing there; dispose()
 export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, renderer = null, quality = 'high', reduce = false, winter = false, progress = () => {}, surroundings = null, mission = null, onExit, onState, onLine, onSound }) {
@@ -165,7 +164,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
 
   // ---------- the visitor ----------
   const me = createClimber(mission?.spawn ?? SPAWN), exposure0 = renderer?.toneMappingExposure ?? 1
-  let sitting = null, saved = null, exiting = false, hintKey = '', drag = null, surge = 0, toldFor = 0, honked = 0, fineFar = low ? 75 : 135, rigSeen = low ? 1 : .5, eased = 0, unlooked = 9, wasQ = false, ticked = 0
+  let sitting = null, saved = null, exiting = false, hintKey = '', drag = null, surge = 0, honked = 0, fineFar = low ? 75 : 135, rigSeen = low ? 1 : .5, eased = 0, unlooked = 9, wasQ = false, ticked = 0
   const left = [], standsInWay = q => q.y < 3 && trucks.waits(q.x, q.z)
   const eyes = new THREE.Vector3(), aim = new THREE.Vector3(), euler = new THREE.Euler(0, 0, 0, 'YXZ'), player = { x: 0, y: 0, z: 0 }
   const captured = () => !!lock?.locked
@@ -187,7 +186,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
   const ladder = () => me.on || me.move || me.legs.h > 1 ? null : env.ladderAt(me.x, me.z, me.y)
   function standUp() { if (mission?.busy) return mission.quit(); if (!sitting || mission?.seated) return false; sitting = null; if (saved) { Object.assign(me, saved); saved = null } say(true); return true }
   // out through the gate, unless a mission keeps it shut
-  function leave() { if (mission && !mission.leaving()) { me.x = Math.max(me.x, GATE_AT.x - 4.5); told(['Porten', 'Låst för natten. Hålet i staketet är kvar'], 5); return } exiting = true; onExit?.() }
+  function leave() { if (mission) { me.x = Math.max(me.x, GATE_AT.x - 4.5); mission.gate(); return } exiting = true; onExit?.() }
   function sitDown(s) { saved = { x: me.x, y: me.y, z: me.z }; sitting = s; me.yaw = s.yaw + CONTROL_TURN; me.pitch = s.pitch; say(true) }
   function interact() {
     if (exiting || me.move || mission?.seated) return false
@@ -210,7 +209,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     say(true)
     return true
   }
-  const told = (words, secs) => { toldFor = secs; onLine?.(words, secs) }
+  const told = (words, secs) => onLine?.(words, secs)
   const joke = (id, secs = 5) => { const t = SAYS[id]; told(t[Math.floor(Math.random() * t.length)], secs) }
   const switchLights = q => { q.lights = !q.lights; onSound?.('tick') }
   // the van or bicycle one can get into, if nothing else is meant (s: the spot that is near)
@@ -267,7 +266,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     const e = rides.drive(input, dt)
     if (e.hit) onSound?.('bump', Math.min(1, e.hit / 9))
     if (e.fell) onSound?.('bump', .7); else if (e.land > .5) onSound?.('bump', Math.min(.3, e.land * .12))
-    if (e.gate && toldFor <= 0) joke('gate')
+    if (e.gate) mission?.gate()
     if (horn && !wasQ) { q.horn = .5; onSound?.(van ? 'vanHorn' : 'bell') }
     wasQ = horn
     if (!van && Math.abs(q.v) > .8 && !input.f && (ticked += Math.abs(q.v) * dt) > .24) { ticked = 0; onSound?.('tick') }
@@ -313,7 +312,6 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     mission?.update(dt, clock, eyes, camera, me, rides.on, { back: k.has('back') })
     const t = clock, calm = reduce ? .25 : 1
     for (let i = 0; i < 2; i++) u.fire[i].value = (.95 + calm * (.09 * Math.sin(t * 2.3 + i * 4) + .07 * Math.sin(t * 5.1 + i) + .05 * Math.sin(t * 11.7 + i * 2)) + (i ? .15 : 0) * Math.sin(t * .13)) * (1 + eased * 1.5) * (mission ? mission.breath(i, dt) : 1)
-    toldFor = Math.max(0, toldFor - dt)
 
     // the trucks
     player.x = me.x; player.y = me.y; player.z = me.z; player.r = rides.on?.kind === 'van' ? 1.7 : .7
