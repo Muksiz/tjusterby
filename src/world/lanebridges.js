@@ -24,7 +24,7 @@ export function createLaneBridges(lanes, { height, fast = () => null }) {
   const group = new THREE.Group()
   group.name = 'lane bridges'
   let all = []
-  const topOf = (b, s) => lerp(b.y0, b.y1, s / b.len) + Math.sin(Math.PI * clamp(s / b.len, 0, 1)) * CROWN
+  const topOf = (b, s) => lerp(b.y0, b.y1, s / b.len) + Math.sin(Math.PI * clamp(s / b.len, 0, 1)) * (b.old ? 1.1 : CROWN)
   let tar = null
   // a slim concrete bridge over the motorway: its road, a kerb and a light steel railing each side, columns clear of the
   // motorway, and at each end the bank it comes down on
@@ -70,8 +70,28 @@ export function createLaneBridges(lanes, { height, fast = () => null }) {
     R.forEach((p, i) => { if (p.s - last > APART && stand(i)) last = p.s })
     return out
   }
+  // Gamla bron in Borgå: as the plank bridges, but bigger: a wider deck on heavy beams, tarred timber piers in stone caissons,
+  // cross-braced railings
+  function oldBridge(b) {
+    const parts = [], n = Math.round(b.len / .42), half = b.w / 2 + .35, TAR = 0x5a4029, STONE = 0x8d877c
+    const at = s => { let k = 1; while (k < b.S.length - 1 && b.S[k] < s) k++; const t = (s - b.S[k - 1]) / (b.S[k] - b.S[k - 1] || 1), p = b.pts[k - 1], q = b.pts[k], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return { x: lerp(p[0], q[0], t), z: lerp(p[1], q[1], t), y: topOf(b, s), rx: -(q[1] - p[1]) / l, rz: (q[0] - p[0]) / l, a: Math.atan2(q[0] - p[0], q[1] - p[1]) } }
+    const put = (w, h, l, color, p, o, y, rx = 0) => parts.push(part(box(w, h, l), color, { x: p.x + p.rx * o, y: p.y + y, z: p.z + p.rz * o, ry: p.a, rx }))
+    for (let i = 0; i <= n; i++) put(half * 2, .14, b.len / n * .88, [WOOD, 0x93734f, 0x81623f][i % 3], at(b.len * i / n), 0, 0)
+    const m = Math.round(b.len / 1.9), step = b.len / m
+    for (let i = 0; i <= m; i++) for (const o of [-half, half]) {
+      const p = at(step * i); put(.2, 1.25, .2, TAR, p, o, -.1); put(.3, .1, .3, WOOD, p, o, 1.14)
+      if (i < m) { const q = at(step * (i + .5)); put(.13, .13, step * 1.04, WOOD, q, o, 1); put(.1, .1, step * 1.04, WOOD, q, o, .3); put(.34, .5, step * 1.04, TAR, q, o * .93, -.52)
+        const l = Math.hypot(step, .7), t = Math.atan2(.7, step); for (const s of [-1, 1]) { const g = box(.07, .08, l).translate(0, -.04, 0).rotateX(s * t); parts.push(part(g, WOOD, { x: q.x + q.rx * o, y: q.y + .68, z: q.z + q.rz * o, ry: q.a })) } }
+    }
+    const piers = Math.max(2, Math.round(b.len / 7))
+    for (let i = 1; i < piers; i++) { const p = at(b.len * i / piers); put(half * 2 + .3, .4, .5, TAR, p, 0, -.95); for (const o of [-half * .8, 0, half * .8]) put(.42, 5, .42, TAR, p, o, -5.9); put(half * 2 + .9, 6, 1.7, STONE, { ...p, y: 0 }, 0, -5.35) }
+    for (const s of [0, b.len]) put(half * 2 + .7, 4, 1.5, STONE, at(s), 0, -4.1)
+    const g = mesh(merge(parts)); g.castShadow = g.receiveShadow = true
+    return g
+  }
   function build(b) {
     if (b.ys) return slim(b)
+    if (b.old) return oldBridge(b)
     const parts = [], n = Math.max(2, Math.round(b.len / .5)), half = b.w / 2 + EDGE
     const at = s => { let k = 1; while (k < b.S.length - 1 && b.S[k] < s) k++; const t = (s - b.S[k - 1]) / (b.S[k] - b.S[k - 1] || 1), p = b.pts[k - 1], q = b.pts[k], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return { x: lerp(p[0], q[0], t), z: lerp(p[1], q[1], t), a: Math.atan2(q[0] - p[0], q[1] - p[1]), rx: -(q[1] - p[1]) / l, rz: (q[0] - p[0]) / l, y: topOf(b, s) } }
     // (y: over the deck, o: to the right; a bar of length l along the road)
@@ -91,7 +111,7 @@ export function createLaneBridges(lanes, { height, fast = () => null }) {
     all = lanes.flatMap(l => (l.spans ?? []).map(sp => {
       const S = [0]
       sp.pts.forEach((p, i) => { if (i) S.push(S[i - 1] + Math.hypot(p[0] - sp.pts[i - 1][0], p[1] - sp.pts[i - 1][1])) })
-      return { ...sp, S, len: S[S.length - 1], w: l.w }
+      return { ...sp, S, len: S[S.length - 1], w: l.w, old: l.old }
     }))
     for (const b of all) group.add(build(b))
   }

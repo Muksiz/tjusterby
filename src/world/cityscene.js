@@ -71,7 +71,7 @@ export function cityScene(scene, yAt) {
     const [ax, az] = CEMETERY[i], [bx, bz] = CEMETERY[(i + 1) % CEMETERY.length], L = Math.hypot(bx - ax, bz - az), m = Math.ceil(L / 2)
     for (let k = 0; k < m; k++) { const x = ax + (bx - ax) * (k + .5) / m, z = az + (bz - az) * (k + .5) / m; P.push(part(box(L / m + .05, 1.1, .5), 0x8f8c84, { x, y: yAt(x, z) - .3, z, ry: -Math.atan2(bz - az, bx - ax) })) }
   }
-  const near = (x, z) => Math.hypot(x - 1650, z - 345) < 7
+  const near = (x, z) => Math.hypot(x - 1661, z - 339) < 7.5
   for (let i = -20; i < 40; i++) for (let j = -20; j < 30; j++) {
     const x = 1640 + i * 1.9 + j * .9, z = 350 - i * .95 + j * 1.7
     if (!inPoly(x, z, CEMETERY) || near(x, z)) continue
@@ -97,6 +97,14 @@ export function cityScene(scene, yAt) {
     const a = KOKON[0], b = KOKON[1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / L, nz = (b[0] - a[0]) / L, S = (s, w) => [a[0] + (b[0] - a[0]) * s + nx * w, a[1] + (b[1] - a[1]) * s + nz * w]
     for (let i = 0; i <= 6; i++) { const [x, z] = S(i / 6, 7.5), y = top(x, z); P.push(part(cyl(.1, .14, 3.6, 6), 0x5b666c, { x, y, z }), part(box(.14, .14, 2), 0x5b666c, { x, y: y + 3.5, z, ry: Math.atan2(nx, nz) })) }
     const [hx, hz] = S(1.12, 5), hy = top(hx, hz); P.push(part(box(5, 3, 3.4), 0x8c2a20, { x: hx, y: hy - .5, z: hz, ry: .3 }), part(box(5.6, .3, 4.2), 0x2e3032, { x: hx, y: hy + 2.5, z: hz, ry: .3 }))
+  }
+  // Kokonniemi's riding track: a sand oval, white rails, grass inside
+  {
+    const c = [1645, 584], a = -.86, B = 12
+    const pt = (s, r) => { const k = Math.floor(s * 4) % 4, f = s * 4 - Math.floor(s * 4), an = k === 1 ? Math.PI / 2 - f * Math.PI : -Math.PI / 2 - f * Math.PI, [u, v] = k === 0 ? [-B + 2 * B * f, r] : k === 2 ? [B - 2 * B * f, -r] : k === 1 ? [B + Math.cos(an) * r, Math.sin(an) * r] : [-B + Math.cos(an) * r, Math.sin(an) * r]; return [c[0] + u * Math.cos(a) + v * Math.sin(a), c[1] - u * Math.sin(a) + v * Math.cos(a)] }
+    const ring = (r0, r1, col, up, n) => sheet((s, t) => pt(s, r0 + (r1 - r0) * t), 80, n, col, up)
+    ring(.01, 6.6, 0x86b356, .16, 7); ring(6.4, 10, 0xd2b98a, .2, 4)
+    for (const r of [6.3, 10.1]) for (let i = 0; i < 64; i++) { const [x, z] = pt(i / 64, r); P.push(part(box(.1, .9, .1), 0xf4f4f2, { x, y: top(x, z), z })) }
   }
   g.add(mesh(merge(P)))
   scene.add(g)

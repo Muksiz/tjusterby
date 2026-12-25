@@ -24,8 +24,19 @@ const AREAS = CITY && {
   b: [[-36, 79, 1, 53], [43, 56, 56, 74], [-36, 58, 53, 104], [-94, -62, 1, 50], [-84, -66, 52, 80]],
   c: [[-36, 59, 1, 53], [43, 56, 56, 74], [-36, 41, 53, 104], [-94, -62, 1, 50], [-84, -66, 52, 80]],
 }[CITY]
-const mine = (x, z) => AREAS.some(b => inBox(uv(x, z), b))
+import PLAN from './cityplan.json'
+const NASE = (x, z) => x > 1636 && x < 1706 && z > 300 && z < 345
+const mine = (x, z) => AREAS.some(b => inBox(uv(x, z), b)) || (CITY === 'b' && inPoly(x, z, OUTLINE) && !oldTown(x, z) && !centre(x, z) && !NASE(x, z))
 export const southOfOld = (x, z) => !!CITY && uv(x, z)[1] > 1
+
+// ---------- the districts round the centre (cityplan.json, made by scripts/citygen.js) ----------
+// the ground marked for the rework
+export const OUTLINE = [[1546, 214], [1638, 113], [1680, 64], [1746, 41], [1806, 34], [1871, 98], [1946, 118], [2001, 223], [2075, 357], [2096, 421], [2098, 459], [2048, 500], [1976, 538], [1870, 571], [1759, 633], [1712, 680], [1667, 717], [1612, 738], [1482, 654], [1465, 531], [1437, 446], [1473, 414], [1461, 359], [1488, 289]]
+export const centre = (x, z) => { const p = uv(x, z); return inBox(p, [-36, 79, -4, 54]) || inBox(p, [-36, 43.5, 53, 105.5]) || inBox(p, [43, 56, 55, 74]) || inBox(p, [-94, -56, -2, 50]) || inBox(p, [-84, -60, 50, 82]) }
+// Old Borgå, which props.js plans itself
+export const oldTown = (x, z) => uv(x, z)[1] < 1 && (x >= 1696 || z < 272) && (Math.hypot(x - 1754, z - 265) <= 78 || (x >= 1672 && x <= 1834 && z >= 160 && z <= 284))
+// level grounds the districts' houses keep off: pitches
+export const PADS = [{ x: 1645, z: 584, w: 47, d: 23, a: -.86 }]
 
 // parks, squares: [u0, u1, v0, v1]
 export const PARKS = {
@@ -36,12 +47,14 @@ export const PARKS = {
   runeberg: [-26.4, -23.2, 57.5, 69],
 }
 
-export const CEMETERY = [[1655, 332], [1676, 334], [1683, 343], [1668, 353], [1640, 366], [1622, 371], [1611, 370], [1625, 353], [1642, 341]]
-export const KOKON = [[1716, 495], [1708, 463]]
+export const CEMETERY = [[1650, 329.5], [1663, 331], [1675, 328.5], [1680.5, 333], [1681, 341], [1668, 353], [1640, 366], [1625, 370.5], [1624, 364], [1631, 351], [1641, 340]]
+export const KOKON = [[1715, 482], [1707, 460]]
 export const HILL = { x: 1664, z: 232, rx: 19, rz: 25, h: 5.5 }
 
 if (CITY) {
   STRANDBODAR.splice(-4)
+  // (the last two a little apart, for Gamla bron between them)
+  STRANDBODAR[7][1] = 307.5; STRANDBODAR[8][0] = 1721.5; STRANDBODAR[8][1] = 323
   // the square at its real place, before the town hall
   const [mx, mz] = xz(0, 26.1)
   Object.assign(MARKET, { site: [mx, mz, A0], w: 21, d: 14.2 })
@@ -56,7 +69,6 @@ if (CITY) {
   at('staty', -22.5, 26.1, EAST)
   at('runeberg', CITY === 'a' ? -23 : -21.6, 63.6, EAST)
   Object.assign(SIGHTS.find(s => s.id === 'konst'), { x: 1712.5, z: 412.5, a: A0 - Math.PI / 2 - .12 })
-  Object.assign(SIGHTS.find(s => s.id === 'kvarnbacken'), { x: 1773, z: 237 })
   const add = (id, name, tip, u, v, a, w, d) => { const [x, z] = xz(u, v); SIGHTS.push({ id, name, tip, x, z, a, w, d }) }
   const addXZ = (id, name, tip, x, z, a, w, d) => SIGHTS.push({ id, name, tip, x, z, a, w, d })
   add('stadshuset', 'Borgå stadshus', 'Utkast', 0, 41.4, NORTH, 15, 7.4)
@@ -66,10 +78,28 @@ if (CITY) {
   add('bollplan', 'Bollplanen', 'Utkast', 49.5, 65, SOUTH, 10, 14)
   add('gluckauf', 'Glückauf', 'Utkast', -38.2, 11, EAST, 13, 3.4)
   add('msruneberg', 'M/S J.L. Runeberg', 'Utkast', -37.6, 33, EAST, 17, 4)
-  addXZ('station', 'Gamla järnvägsstationen', 'Utkast', 1673, 323.5, Math.PI - .05, 15, 6)
-  addXZ('lattahattu', 'Museitåget', 'Utkast', 1673, 316, -.05, 24, 2.6)
-  addXZ('kapell', 'Näsebackens kapell', 'Utkast', 1650, 345, 1.1, 5, 7.5)
+  addXZ('kapell', 'Näsebackens kapell', 'Utkast', 1661, 339, .45, 5, 7.5)
+  if (CITY === 'b') {
+    addXZ('kraftverk', 'Kraftverket i Johannisberg', 'Utkast', 1590, 262, .55, 15, 11)
+    addXZ('gbcentrum', 'Gammelbacka centrum', 'Utkast', 1546, 606, .5, 20, 11)
+    addXZ('vbcentrum', 'Vårberga centrum', 'Utkast', 1984, 419, A0 + Math.PI / 2, 18, 11)
+    addXZ('vbskola', 'Vårberga skola', 'Utkast', 2012, 446, A0 + Math.PI / 2, 13, 9)
+    for (const [i, x, z, a] of [[1, 2030, 446, A0], [2, 1631, 548, .28], [3, 1646, 544, .28]]) addXZ('bollplan' + i, 'Bollplan', 'Utkast', x, z, a, 10, 14)
+  }
   addXZ('ishall', 'Kokon ishall', 'Utkast', 1628, 497, .5, 22, 13)
+}
+
+export const OLD_ROAD = [[1640.5, 320.5], [1646, 322.3], [1652, 324.6], [1658, 326.3], [1664, 326.8], [1670, 325.6], [1676, 322.6], [1682, 319], [1688, 316.6], [1694, 315], [1700, 314.4], [1707, 314.1], [1714, 313.9], [1721, 313.7], [1725.5, 313], [1730, 310.5], [1733.5, 306.5]]
+// Näsebacken: a low round hill under the cemetery, and the bluff by the water taken down for the road to the bridge
+export function draftHeight(h, water) {
+  if (!CITY) return h
+  return (x, z) => {
+    let y = h(x, z)
+    if (x < 1636 || x > 1712 || z < 298 || z > 366 || water(x, z)) return y
+    const cap = 3.3 + Math.max(0, z - 338) * .12 + Math.max(0, 1676 - x) * .2
+    if (y > cap) y = cap
+    return y + 3.2 * Math.exp(-(((x - 1662) / 13) ** 2) - ((z - 335) / 11) ** 2)
+  }
 }
 
 // roads taken away: Fredsgatan's wide twin beside Biskopsgatan (and south of Alexandersgatan where the grid is laid)
@@ -85,15 +115,19 @@ const NS = (u, v0, v1, k = 'gata') => lane(k, line([u, v0], [u, v1])), EW = (v, 
 const AG = -28.6, QUAY = 'kullersten'
 export function draftLanes(all) {
   if (!CITY) return all
-  const keep = all.filter(l => !l.pts.some(p => mine(p[0], p[1])))
+  const keep = all.filter(l => l.pts.filter(p => mine(p[0], p[1])).length < (l.pts.some(p => AREAS.some(b => inBox(uv(...p), b))) ? 1 : l.pts.length * .5) && !(CITY === 'b' && l.pts.some(p => NASE(...p)) ))
   const out = [NS(AG, 2, 51, QUAY), EW(17, AG, -16), EW(17, -13, 41), EW(35, AG, -16), EW(35, -13, 41), NS(12, 2, 51),
     // Västra åstranden
-    NS(-82.8, 3, 47, 'kullersten'), EW(25.8, -91, -75, 'kullersten'), NS(-74.3, 5, 46, 'grus'), EW(16.6, -131, -98)]
+    NS(-82.8, 3, 47, 'kullersten'), EW(25.8, -91, -75, 'kullersten'), NS(-74.3, 5, 46, 'grus')]
   if (CITY === 'b') out.push(NS(25, 2, 51), NS(41.4, 2, 51), NS(59, 2, 51), EW(17, 41, 80), EW(40, 59, 80),
     NS(AG, 55, 104, QUAY), NS(-1, 55, 104), NS(12, 55, 104), NS(25, 55, 88), NS(41.4, 55, 88),
     EW(70.5, AG, -16), EW(70.5, -13, 41.4), EW(88, AG, -16), EW(88, -13, 41.4), EW(104, AG, -17), EW(104, -13, 12))
   if (CITY === 'c') out.push(NS(41.4, 2, 51), NS(AG, 55, 104, QUAY), NS(12, 55, 88), NS(41.4, 55, 88), EW(70.5, -13, 41.4), EW(79, AG, -16), EW(88, -13, 41.4))
   if (CITY === 'a') out.push(NS(25.5, 2, 51), NS(41.4, 17, 51), NS(AG, 55, 82, QUAY))
+  // Gamla bron and the gravel road over Näsebacken to it, and Näse gård's drive off that
+  const over = (kind, w, pts, o = {}) => ({ kind: LANE[kind], w, pts, ...o })
+  out.push(over('grus', 3, OLD_ROAD, { old: true }), over('grus', 2.2, [[1683.5, 319], [1684.5, 324], [1689, 329], [1696, 334.5]]))
+  if (CITY === 'b') for (const [k, pts] of PLAN.lanes) out.push({ kind: LANE[k], w: LANES[LANE[k]].w, pts })
   return keep.concat(out)
 }
 
@@ -163,15 +197,12 @@ export function draftHouses(rows) {
     if (Math.abs(v - 25.8) < 3.6) continue
     out.push(house('strandhus', u, v, a, 4.9, 6.6, 4.3 + rnd() * 1.2, wood[out.length % wood.length], 0x2e3032))
   }
-  // Näse: the blocks of flats between Västra Mannerheimleden and Alexandersbågen
-  for (const [st, u, v, a] of [['lamell', -121, 9.5, NORTH], ['lamell', -105.6, 9.5, NORTH], ['walkup', -121, 23.5, SOUTH], ['lamell', -106, 24, SOUTH]]) out.push(house(st, u, v, a, undefined, undefined, undefined, pick(PAINT), pick(ROOFS)))
-  return keep.concat(out.map(h => [h.kind, h.x, h.z, h.w, h.d, h.h, h.a, h.wall, h.roof, h.rh, h.style]))
+  return keep.concat(CITY === 'b' ? PLAN.houses : [], out.map(h => [h.kind, h.x, h.z, h.w, h.d, h.h, h.a, h.wall, h.roof, h.rh, h.style]))
 }
 
 // ---------- the ground picture ----------
-const inPoly = (x, z, P) => { let i = false; for (let a = 0, b = P.length - 1; a < P.length; b = a++) if ((P[a][1] > z) !== (P[b][1] > z) && x < (P[b][0] - P[a][0]) * (z - P[a][1]) / (P[b][1] - P[a][1]) + P[a][0]) i = !i; return i }
-export { inPoly }
-const segD = (x, z) => { const [a, b] = KOKON, dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1.1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) }
+export function inPoly(x, z, P) { let i = false; for (let a = 0, b = P.length - 1; a < P.length; b = a++) if ((P[a][1] > z) !== (P[b][1] > z) && x < (P[b][0] - P[a][0]) * (z - P[a][1]) / (P[b][1] - P[a][1]) + P[a][0]) i = !i; return i }
+export const segD = (x, z) => { const [a, b] = KOKON, dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1.1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) }
 export function draftGround(idx, G, KIND) {
   if (!CITY) return
   const wet = new Set([KIND.water, KIND.sea, KIND.shore])

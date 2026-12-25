@@ -151,4 +151,29 @@ function ishall() {
   s.position.set(0, 4.3, 6.45); g.add(s)
   return g
 }
-Object.assign(MODELS, { stadshuset, lundi, lukio, sportplan, bollplan, gluckauf, msruneberg, station, lattahattu, kapell, ishall })
+function kraftverk() {
+  const { add, b, win, done } = kit()
+  b(GRANITE, 0, -SK, 0, 15, SK + .3, 11); b(0xb9c0c4, -1.5, .3, 0, 11, 6.5, 10); b(0x7c8c96, 5.6, .3, 1, 3.6, 4.2, 7.6)
+  b(0x3c6e8f, -1.5, 6.2, 0, 11.1, .6, 10.1)
+  add(cyl(.85, 1.15, 21, 16), 0xd8d4c8, { x: 4.6, z: -3.6 }); for (const y of [15.5, 19]) add(cyl(.98, 1, 1.2, 16), 0xb5382d, { x: 4.6, y, z: -3.6 })
+  for (let i = 0; i < 4; i++) win(-5.2 + i * 2.5, 1.2, 5, 1.6, 3.4, 0, { frame: DARK, bars: 2 })
+  add(cyl(1.6, 1.6, 5, 16), 0xe4ded0, { x: 6, y: 0, z: 4.2 })
+  return done()
+}
+const centrum = (text, w, col) => () => {
+  const { b, win, done } = kit()
+  b(GRANITE, 0, -SK, 0, w, SK + .3, 11); b(0xe4ded0, 0, .3, -.4, w - .4, 4.6, 9.6); b(col, 0, 3.6, 4.6, w - .2, 1.3, .5); b(col, 0, 3.2, 5.1, w - 1, .2, 1.4)
+  b(0x9a9f9f, w * .2, 4.9, -2, 5, 1.1, 3)
+  for (let i = 0; i < Math.floor(w / 2.4); i++) win(-w / 2 + 1.8 + i * 2.4, .6, 4.4, 1.9, 2.3, 0, { frame: DARK, bars: 1, cross: false })
+  const g = done(), s = signMesh(text, Math.min(w * .6, 9), 1.1, { w: 512, h: 64, bg: '#' + col.toString(16).padStart(6, '0'), fg: '#fff', font: '700 48px Rubik, sans-serif' })
+  s.position.set(0, 4.25, 4.9); g.add(s)
+  return g
+}
+function skola() {
+  const { b, win, done } = kit()
+  b(GRANITE, 0, -SK, 0, 13, SK + .3, 9); b(BRICK, 0, .3, 0, 12.6, 5.6, 6.4); b(0xc79a67, -3.6, .3, 1.4, 5, 4, 7); b(DARK, 0, 5.9, 0, 12.9, .3, 6.7); b(DARK, -3.6, 4.3, 1.4, 5.2, .2, 7.2)
+  for (const y of [1, 3.7]) for (let i = 0; i < 6; i++) { if (i > 2) win(-5 + i * 2, y, 3.2, 1.5, 1.5); win(-5 + i * 2, y, 3.2, 1.5, 1.5, Math.PI) }
+  for (const u of [-5, -3.6, -2.2]) win(u, 1, 4.9, 1, 2, 0)
+  return done()
+}
+Object.assign(MODELS, { kraftverk, gbcentrum: centrum('GAMMELBACKA', 20, 0x2f7a5c), vbcentrum: centrum('VÅRBERGA', 18, 0xb5522d), vbskola: skola, bollplan1: bollplan, bollplan2: bollplan, bollplan3: bollplan, stadshuset, lundi, lukio, sportplan, bollplan, gluckauf, msruneberg, station, lattahattu, kapell, ishall })

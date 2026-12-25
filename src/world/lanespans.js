@@ -5,7 +5,7 @@ import { TYPES } from './roadgraph.js'
 
 // a stretch of water this long at most is bridged; how far from the water's edge a bridge's ends are looked for (at the
 // highest ground there)
-const LONGEST = 24, BANK = 4
+const LONGEST = 34 /* draft: Gamla bron */, BANK = 4
 // over the motorway: the deck this far over its asphalt, level this far out from its edges, and how steeply it comes down
 // to the ground from there (gentler where there is room, up to the road's own end)
 export const CLEAR = 5, SHELF = 1.2, SLOPE = .2, STEEPEST = .5
