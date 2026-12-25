@@ -76,6 +76,7 @@ It is not built by the player but always there: the plan is the old gravel pits 
 
 - **What comes back.** A chair, a plant and a full glass of water wait somewhere in nearly every room. The text differs, the glass is always full.
 - **Strange scenes** in every room: a rack somebody lives in, a door to nowhere, a waiting chair four metres tall, the moon parked behind a house, an office rowing a boat, a heart as a pump. Some hang in the air and turn, some always face you, some are gone when you get there.
+- **Jumping.** The refinery's heights hold here too ([game-design.md](game-design.md), *Jumping and crouching*): chairs, desks and sofas with a normal jump, railings and higher furniture with a crouch-jump. Over the shaft's railing the player falls to the bottom, unhurt, and can jump back up over the lowest one. The mazes' walls can't be got up on or over, plants and lamps can't be stood on, and the endless stairs and the lake stay shut.
 - **Rules.** No monsters, no chase, no way to fail or get stuck. Whatever moves never shuts the way.
 
 Not decided: what the player does here, what GEM-1 wants, and the outside.
