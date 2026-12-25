@@ -7,6 +7,8 @@ import { createVanSound } from '../src/audio/vansound.js'
 import { VAN, buildVan } from '../src/assets/oil/van.js'
 import { createRides, dieselRevs } from '../src/world/oil/oildrive.js'
 
+// (what the loading promises have waiting, done)
+const settled = () => new Promise(done => setTimeout(done))
 const layers = [layout.idle, ...layout.power, ...layout.coast]
 
 test('the van\'s bank holds every loop, loud, unclipped and without a seam', () => {
@@ -46,7 +48,7 @@ test('the recording is fetched only once a van is driven, and all of it stops wh
   f.sound.update(null)
   expect(f.loads).toBe(0)
   f.sound.update(IDLING); f.sound.update(IDLING); f.sound.update(null)
-  await 0; await 0
+  await settled()
   expect(f.loads).toBe(1); expect(f.sources).toHaveLength(0)
   f.sound.update(IDLING)
   expect(f.loops().some(s => s.loopStart === 0 && s.to.gain.value > .2)).toBe(true)
@@ -60,9 +62,9 @@ test('the recording is fetched only once a van is driven, and all of it stops wh
 test('a recording that can\'t be fetched is tried again, not every frame', async () => {
   const warn = console.warn; console.warn = () => {}
   const f = fixture(async () => { throw new Error('no net') })
-  for (let i = 0; i < 5; i++) { f.sound.update(IDLING); await 0; await 0; await 0 }
+  for (let i = 0; i < 5; i++) { f.sound.update(IDLING); await settled() }
   expect(f.loads).toBe(1)
-  f.ctx.currentTime = 12; f.sound.update(IDLING); await 0; await 0; await 0
+  f.ctx.currentTime = 12; f.sound.update(IDLING); await settled()
   expect(f.loads).toBe(2)
   console.warn = warn
 })
@@ -70,7 +72,7 @@ test('a recording that can\'t be fetched is tried again, not every frame', async
 test('it pulls louder than it idles, eases off for a change of gear and coasts on loops of its own', async () => {
   const f = fixture(), loud = () => Math.max(...f.loops().map(s => s.to.gain.value))
   const pull = { rpm: 3000, load: 1, speed: .5, slack: 0 }
-  f.sound.update(IDLING); await 0; await 0
+  f.sound.update(IDLING); await settled()
   f.sound.update(IDLING); const idle = loud()
   f.sound.update(pull); const hard = loud()
   expect(hard).toBeGreaterThan(idle * 1.5)
