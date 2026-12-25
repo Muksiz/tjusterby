@@ -613,14 +613,19 @@ function applyImpact(car, env, v, fx, fz, vx, vz, nx, nz, cx, cz, obs) {
   if (obs && env.onVehicleHit) env.onVehicleHit(obs, nx, nz, closingKmh)
   return nextV
 }
+// Launch control's extra pull and tyre grip (1: none): the whole of it off the line, eased out until it lets go at
+// LAUNCH.done km/h. A start without it is not touched.
+const LAUNCH = { boost: .3, full: 29, done: 80 }
+const launchPull = (car, kmh) => car.launched ? 1 + LAUNCH.boost * clamp((LAUNCH.done - kmh) / (LAUNCH.done - LAUNCH.full), 0, 1) : 1
+
 // Acceleration budget in world units/s². Reserve grip for cornering, then
 // split the load between axles. AWD (M5) can divert excess rear torque forward;
 // RWD (Supra) sends all torque to the rear axle and breaks loose more eagerly with VSC OFF.
-function driveLimit(car, demand, kmh, dt, C) {
+function driveLimit(car, demand, kmh, dt, C, launch) {
   const b = car.box
-  const available = C.awd
+  const available = launch * (C.awd
     ? 6.85 * car.grip * (1 - .11 * car.wet - .38 * car.winter)
-    : 6.45 * car.grip * (1 - .15 * car.wet - .44 * car.winter)
+    : 6.45 * car.grip * (1 - .15 * car.wet - .44 * car.winter))
   const lateral = Math.min(.95, b.corner)
   const budget = available * Math.sqrt(1 - lateral * lateral)
   const rearLoad = (C.awd ? .51 : .53) + clamp(car.gSmooth * (C.awd ? .023 : .026), 0, .16)
@@ -663,12 +668,13 @@ function moveStep(car, input, dt, env) {
   // Actual road speed drives shift decisions even when the tyres are spinning.
   boxStep(b, v * KMH, pedal, dt, hand, wheelSlipKmh(car))
   if (b.launch) car.launched = true
-  else if (pedal < .9 || kmh >= 65 || hand) car.launched = false
+  else if (pedal < .9 || kmh >= LAUNCH.done || hand) car.launched = false
+  const launch = launchPull(car, kmh)
   car.throttle = Math.sign(pedal) * b.drive
   const dmgPull = !crashed && car.damage.total > .35 ? 1 - .25 * (car.damage.total - .35) : 1
-  const demand = crashed ? 0 : carAccel(pedal, v, b.drive * (b.launch ? 1.075 : 1) * dmgPull, C)
+  const demand = crashed ? 0 : carAccel(pedal, v, b.drive * launch * dmgPull, C)
   const braking = pedal * v < 0
-  const traction = driveLimit(car, !braking && !hand ? demand : 0, kmh, dt, C)
+  const traction = driveLimit(car, !braking && !hand ? demand : 0, kmh, dt, C, launch)
   // Fit average braking to measured stops (Car and Driver 70 & 100 mph).
   // Hold the fitted force beyond the measured range.
   const brake = C.brake - C.brakeFade * Math.min(45, Math.abs(v) * KMH / 3.6) ** 2 * 3.6 / KMH
@@ -687,7 +693,7 @@ function moveStep(car, input, dt, env) {
   car.accel = a
   // Smooth G-force feel that ignores brief torque dips during gear shifts so the car and camera never jerk on shifts
   const steadyDrive = !pedal ? 0 : (b.steadyDrive ?? b.drive)
-  const steadyDemand = crashed ? 0 : carAccel(pedal, v, steadyDrive * (b.launch ? 1.075 : 1) * dmgPull, C)
+  const steadyDemand = crashed ? 0 : carAccel(pedal, v, steadyDrive * launch * dmgPull, C)
   const steadyA = hand ? 0 : clamp(steadyDemand, -limit, limit)
   car.gSmooth += (steadyA - car.gSmooth) * (1 - Math.exp(-dt * 4.5))
   // ABS engages under hard braking near the tyre grip limit above ~14 km/h

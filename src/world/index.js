@@ -2259,6 +2259,14 @@ export async function createWorld(container, hooks, opts = {}) {
     driveCar: (kind, instant = false) => !travelling && !cine && !roadEd && fp.drive(kind, instant),
     // (yaw: the way to face; at once, without the dive from the map)
     enterWalk: (x, z, yaw = null, instant = false) => !travelling && !cine && !roadEd && fp.enter(x, z, yaw, instant),
+    // before going into first person from the map: a rise out of it still under way is over at once, and the board is that
+    // one. A promise when that takes a while (the train), else null
+    readyFor(board) {
+      if (fp.active) fp.leave(true)
+      return travelling || where !== board ? Promise.resolve(travelling).then(() => travel(board)) : null
+    },
+    // an ending or the like has the camera
+    get filming() { return !!cine },
     toggleCar: () => fp.toggleCar(),
     toggleView: () => fp.toggleView(),
     leaveWalk: () => fp.leave(),
