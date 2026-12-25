@@ -118,6 +118,8 @@ export function createNasteWorld(M, hooks) {
       if (cult.dark || cult.open && eye.y < HALL.eaves + 2) { if (cult.flash(feet)) { hooks.photo(null, true); return 'mote' } if (cult.dark) return null }
       const shows = side.shoot(look.cam) ? 'none' : inStore(eye.x, eye.z, eye.y) ? 'fat' : shipShot(eye), said = shows === 'good' ? 'skepp' : shows === 'none' ? null : shows, keep = M.shoot(said)
       hooks.photo(keep ? said : null)
+      // (the only sign that it is one to keep; where to go for a better one is in Dagbok)
+      if (keep) ctx?.sound('chime')
       return said
     },
     // in the hole one is out: the ground ends at the fence, for a ride's front wheels too (against: how long since the
