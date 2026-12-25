@@ -25,6 +25,7 @@ import { createVista, trunks } from './cabinvista.js'
 import { homeClimate } from '../home/homeclimate.js'
 import { buildSky } from '../sky.js'
 import { NO_ZOOM } from '../zoom.js'
+import { nightExposure } from '../daytime.js'
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 const LOOK = .0024, PITCH_MAX = 1.48, WHITE = new THREE.Color(1, 1, 1)
@@ -186,7 +187,7 @@ export async function buildCabinWorld({ el, keys, lock = null, zoom = NO_ZOOM, r
     smoke.light.copy(skyAbove.value).lerp(sun.color, .25 * direct).multiplyScalar(.55); dust.light.copy(sun.color).multiplyScalar(direct * .5)
     const wanted = room === 'ute' ? 1.18 : room === 'veranda' ? 1.2 : 1.55 - night * .3
     climate.exposure += (wanted - climate.exposure) * (settled ? 1 - Math.exp(-dt * 2.2) : 1); settled = true
-    if (renderer) renderer.toneMappingExposure = exposure0 * climate.exposure
+    if (renderer) renderer.toneMappingExposure = exposure0 * climate.exposure * nightExposure(night)
 thick.value = 1 / ((2600 - cloud * 1100) * (1 - mist) ** 2 + 24 * mist)
 
     // Its shadows are drawn when the light has moved, with everything in place; then nothing out of sight is
@@ -225,6 +226,9 @@ thick.value = 1 / ((2600 - cloud * 1100) * (1 - mist) ** 2 + 24 * mist)
     // (its shadows cost nothing once they are drawn, so there is nothing to give up)
     setBudget() {},
     look(x, z, yaw = me.yaw, pitch = me.pitch, y = 0) { Object.assign(me, { x, z, y: env.floorAt(x, z, y), yaw, pitch, lift: 0, legs: undefined }) },
+    // where the player is and what they have changed there, as JSON; and back to it in a place just built (story/resume.js)
+    keep: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch }),
+    back(k) { this.look(k.x, k.z, k.yaw, k.pitch, k.y) },
     state: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, sitting: null, room: ROOMS[roomAt(me.x, me.z, me.y)]?.name ?? 'Ute' }),
   }
 }

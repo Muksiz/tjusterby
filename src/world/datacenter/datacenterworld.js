@@ -17,6 +17,8 @@ import { createLifts, createMovers, gangStep, stairStep, whiteStep } from './dct
 import { createLegs } from '../legs.js'
 import { WALK, createGround, createWalker, feet, roomsSeen, stepWalk } from './dcwalk.js'
 import { NO_ZOOM } from '../zoom.js'
+import { nightExposure } from '../daytime.js'
+import { smooth } from '../geo.js'
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 const LOOK = .0024, PITCH_MAX = 1.48, STEP = { grating: ['schakt', 'ror'], grass: ['falt', 'by', 'hack', 'skog', 'gem'], wetstep: ['kulvert', 'sjo'] }
@@ -230,7 +232,9 @@ export async function buildDatacenterWorld({ el, keys, lock = null, zoom = NO_ZO
     view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     scene.fog.color.copy(look.fog); scene.fog.near = look.near; scene.fog.far = look.far; scene.background.copy(look.fog)
     M.clock.value = reduce ? 0 : clock; M.eye.value.copy(camera.position); M.wind.value.set(Math.sin(clock * .21) * .5 + .5, .4).multiplyScalar(mood.wind ?? .3)
-    if (renderer) renderer.toneMappingExposure = exposure0 * look.bright
+    // (no hour is seen in here: the dark rooms are its nights, told by their air; the pale ones stay as they are)
+    const { r, g, b } = look.fog, gloom = 1 - smooth(.03, .2, .2126 * r + .7152 * g + .0722 * b)
+    if (renderer) renderer.toneMappingExposure = exposure0 * look.bright * nightExposure(gloom)
     sight(camera.position); animate(clock, dt, camera.position, camera)
     if (look.shadow) { look.shadow--; key.shadow.needsUpdate = true }
     takeFilm(clock); tell()
@@ -262,6 +266,15 @@ export async function buildDatacenterWorld({ el, keys, lock = null, zoom = NO_ZO
     // (nothing here follows the shadow map's steps: its shadow is drawn once a room. Only the resolution can give)
     setQuality() {}, setBudget() {},
     look(x, z, yaw = me.yaw, pitch = me.pitch, y = me.y) { const room = roomAt(x, z, y) ?? me.room; Object.assign(me, { x, z, y, yaw, pitch, room, legs: createLegs(), loose: false }); const f = G.floor(room, x, z, y, 1.6); if (f > -Infinity) me.y = f; st.found = true; look.room = ''; arrive() },
+    // where the player is and what they have changed there, as JSON; and back to it in a place just built (story/resume.js)
+    // (the room is said: some lie where others do, and a lift's car is none of those look() finds)
+    keep: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, room: me.room, turned, loops: st.loops, found: st.found }),
+    back(k) {
+      if (!plan.rooms[k.room]) return
+      Object.assign(me, { x: k.x, y: k.y, z: k.z, yaw: k.yaw, pitch: k.pitch, room: k.room, legs: createLegs(), loose: false })
+      const f = G.floor(k.room, k.x, k.z, k.y, 1.6); if (f > -Infinity) me.y = f
+      turned = k.turned; st.loops = k.loops; st.found = k.found; look.room = ''; arrive()
+    },
     state: () => ({ x: me.x, y: feet(me), z: me.z, yaw: me.yaw, pitch: me.pitch, sitting: null, room: plan.rooms[me.room].name, id: me.room }),
   }
 }

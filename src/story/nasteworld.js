@@ -80,6 +80,8 @@ export function createNasteWorld(M, hooks) {
       floor = hung(c.air, lid); c.scene.add(floor); openFloor()
       under = buildCult(c, cult)
       side.start(c)
+      // (gone on with further in: the doors have slammed already, or the gate is open)
+      swung = M.shut ? 1.34 : 0; freed = M.barred ? 0 : 1
       pose()
     },
     // a spot that isn't to be used now: the way out through the gate, and the jokes on the jetty, which is shut

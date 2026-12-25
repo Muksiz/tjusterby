@@ -35,6 +35,7 @@ import { sunFlare } from './glints.js'
 import { shoreLights, shipLights, waterEdge, buildWaterLights } from './waterlights.js'
 import { buildRoads } from './roads.js'
 import { groundOf, ringsOf } from './roadland.js'
+import { islandsOf } from './roundabouts.js'
 import { setRoadActions, actionsOf, replay, cloneNet, keepWhole, streetNet, nearestOn, pointAt, TYPES, motorwayAt, planRoad, snapAt, lenOf } from './roadgraph.js'
 import { applyLive, createRoadTool, roadEnv as liveEnv } from './roadtool.js'
 import { createForest, buildHouses, buildRocks } from './scenery.js'
@@ -120,7 +121,7 @@ import { RAIL, KREPPELBY, AIR, SIGNS, MAP_SIGNS } from './data.js'
 import { sampleCurve } from './geo.js'
 import { fromOld } from './scale.js'
 import { freeRect, viewWindow, easeCover, sameCover } from './view.js'
-import { stepTod, starLapse, TIME_MODES, SEASONS, seasonAt, DAY_T, targetOf } from './daytime.js'
+import { stepTod, starLapse, nightExposure, TIME_MODES, SEASONS, seasonAt, DAY_T, targetOf } from './daytime.js'
 import { buildWinter, snowifyScene } from './winter.js'
 import { buildSnowGlobe } from './snowglobe.js'
 import { GLOBE_AT, GLOBE_TOP } from './globeplan.js'
@@ -184,7 +185,8 @@ export async function createWorld(container, hooks, opts = {}) {
   renderer.shadowMap.enabled = curQuality === 'high'
   renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.toneMapping = THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.05
+  const EXPOSURE = 1.05 // (by day; the night's lift: loop)
+  renderer.toneMappingExposure = EXPOSURE
   renderer.domElement.className = 'gl3d'
   renderer.domElement.tabIndex = 0
   renderer.domElement.setAttribute('aria-label', '3D-karta över Tjusterby, Borgå och Sköldvik, förenklad. Dra för att panorera, högerklicka och dra för att vrida, scrolla för att zooma.')
@@ -1100,6 +1102,7 @@ export async function createWorld(container, hooks, opts = {}) {
     roads: () => L.roads,
     segments: () => L.net.N.segs,
     shapes: () => L.net.shapes,
+    islands: () => islandsOf(L.net.N, ringsOf(L.net.N)),
     // (the same as drawn, for the car's wheels: walk.js createSurface)
     drawn: { ground: terrain.drawnAt, tops: [roads.layer.floor.top, laneMesh.top, (x, z) => refPlan.onYard(x, z) ? refLevel.refH + YARD_UP : -Infinity], paved: refPlan.onYard },
     roadSnow: () => winter.on ? winter.roadSnow : null,
@@ -1124,6 +1127,7 @@ export async function createWorld(container, hooks, opts = {}) {
     roads: () => lv.L.roads,
     segments: () => lv.L.net.N.segs,
     shapes: () => lv.L.net.shapes,
+    islands: () => islandsOf(lv.L.net.N, ringsOf(lv.L.net.N)),
     drawn: lv.drawn,
     roadSnow: () => null,
     solids: lv.solids,
@@ -1155,6 +1159,7 @@ export async function createWorld(container, hooks, opts = {}) {
     roads: () => fpBoard().roads(),
     segments: () => fpBoard().segments(),
     shapes: () => fpBoard().shapes(),
+    islands: () => fpBoard().islands(),
     get drawn() { return fpBoard().drawn },
     solids: () => fpBoard().solids(),
     trunks: () => fpBoard().trunks(),
@@ -1466,6 +1471,7 @@ export async function createWorld(container, hooks, opts = {}) {
     }
     if (!reduce) { waterTime.value = clock; waterLook.update(clock) }
     night = lights.night
+    renderer.toneMappingExposure = EXPOSURE * nightExposure(night)
     streaks.update(night, winterK, reduce ? 0 : clock)
     drawWeather(weather, dt, reduce ? 0 : clock, camera.position, controls.target, dist,
       here()?.S ?? S, tripDrive.s != null ? tripGround : here()?.surface ?? surface, night, curQuality === 'low', reduce, here() ? undefined : mistClear)
@@ -2259,6 +2265,20 @@ export async function createWorld(container, hooks, opts = {}) {
     driveCar: (kind, instant = false) => !travelling && !cine && !roadEd && fp.drive(kind, instant),
     // (yaw: the way to face; at once, without the dive from the map)
     enterWalk: (x, z, yaw = null, instant = false) => !travelling && !cine && !roadEd && fp.enter(x, z, yaw, instant),
+    // where the player is, on foot, at the wheel or over the map, as JSON; and back there in a world just built, which is
+    // what a setting that loads the page again needs (story/resume.js). Whether it could be done
+    keep: () => ({ board: where, fp: fp.keep(), view: { target: (fp.mapView?.target ?? controls.target).toArray(), eye: (fp.mapView?.pos ?? camera.position).toArray() } }),
+    async putBack({ board, fp: body, view: v }) {
+      await travel(board === 'lovisa' ? 'lovisa' : 'main', true)
+      if (where !== board) return false
+      if (body) {
+        // (out on the road between the boards: it has to be there first)
+        if ((body.x < S.x0 || body.x > S.x1 || body.z < S.z0 || body.z > S.z1) && !await tripDrive.open()) return false
+        return fp.putBack(body)
+      }
+      controls.target.fromArray(v.target); camera.position.fromArray(v.eye); controls.update()
+      return true
+    },
     // before going into first person from the map: a rise out of it still under way is over at once, and the board is that
     // one. A promise when that takes a while (the train), else null
     readyFor(board) {
