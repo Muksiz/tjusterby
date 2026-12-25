@@ -11,6 +11,14 @@ import { HIGH_LEGS as LEGS, createLegs, legsStep, legsFall, legsFloor, legsPace 
 // stands, and how deep a floor lies that isn't one (the sea, the land outside the fence)
 export const JUMP = { rail: 1.08, under: .06, reach: .2, kerb: .3, wide: .15, pole: .25, ledge: .15, none: -25 }
 export const BODY = { eye: 1.66, r: .26, speed: 3.6, run: 7.6, step: .5, drop: .8, head: 1.74, climb: 2.5, dash: 5.2, slide: 11 }
+// On a ladder one climbs the way one looks, as in Valve's Half-Life games: forward goes up, or down when looking down, and back
+// the other way. Level counts as up (level: the sine of how far under it that turns), and near there it goes slower (slow: the least
+// share of the pace; full: how far from the turn, as a sine, the pace is whole). E at a ladder's end turns the eyes to where it goes (tilt)
+export const CLIMB = { level: .17, slow: .4, full: .5, tilt: { foot: .25, top: -.6 } }
+export function climbWay(pitch) {
+  const u = Math.sin(pitch) + CLIMB.level
+  return (u >= 0 ? 1 : -1) * clamp(Math.abs(u) / CLIMB.full, CLIMB.slow, 1)
+}
 const TAU = Math.PI * 2, TURNS = [0, .6, -.6, 1.15, -1.15]
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 
@@ -200,12 +208,14 @@ const _p = { x: 0, z: 0 }
 export function grab(me, { ladder: l, end }) {
   me.on = l; me.slide = false; me.vy = 0
   const y = end === 'top' ? l.y1 - .5 : Math.max(me.y, l.y0) + .05
-  me.move = { x: me.x, y: me.y, z: me.z, to: [l.x, y, l.z], t: 0, turn: end === 'top' ? Math.atan2(-l.fx, -l.fz) : null }
+  // (looking the other way, forward would only take them off it again)
+  const tilt = (climbWay(me.pitch) > 0) === (end === 'top') ? CLIMB.tilt[end] : null
+  me.move = { x: me.x, y: me.y, z: me.z, to: [l.x, y, l.z], t: 0, turn: end === 'top' ? Math.atan2(-l.fx, -l.fz) : null, tilt }
   if (me.legs.up || me.legs.h) Object.assign(me.legs, createLegs())
 }
 function letGo(me, l, top) {
   me.on = null; me.slide = false
-  me.move = { x: me.x, y: me.y, z: me.z, to: top ? [l.tx, l.y1, l.tz] : [l.x, l.y0, l.z], t: 0, turn: null }
+  me.move = { x: me.x, y: me.y, z: me.z, to: top ? [l.tx, l.y1, l.tz] : [l.x, l.y0, l.z], t: 0, turn: null, tilt: null }
 }
 
 // One frame. input: { f, s, run, jump, crouch }. Returns what happened: 'step', 'rung', 'land', 'top', 'foot' or null
@@ -219,14 +229,15 @@ export function stepClimber(me, input, dt, env) {
     // (up first and then in over the edge; on the way on to a ladder the other way round)
     me.y = m.y + (m.to[1] - m.y) * (me.on ? k * k : Math.min(1, k * 1.8))
     if (m.turn !== null) { const d = Math.atan2(Math.sin(m.turn - me.yaw), Math.cos(m.turn - me.yaw)); me.yaw += d * Math.min(1, dt * 12) }
+    if (m.tilt !== null) me.pitch += (m.tilt - me.pitch) * Math.min(1, dt * 12)
     if (m.t >= 1) me.move = null
     return null
   }
   if (me.on) {
     const l = me.on
     if (input.jump && !f) me.slide = true
-    if (f > 0) me.slide = false
-    const v = me.slide ? -BODY.slide : (f + 0) * (input.run ? BODY.dash : BODY.climb)
+    if (f) me.slide = false
+    const v = me.slide ? -BODY.slide : f * climbWay(me.pitch) * (input.run ? BODY.dash : BODY.climb)
     me.y += v * dt
     me.lift = 0
     me.x += (l.x - me.x) * Math.min(1, dt * 10); me.z += (l.z - me.z) * Math.min(1, dt * 10)
@@ -267,8 +278,8 @@ export function stepClimber(me, input, dt, env) {
       if (!gone) break
       me.stride += gone
     }
-    // (walked up to a ladder's foot, looking at it: on to it)
-    if (f > 0 && legs.h < 1) {
+    // (walked up to a ladder's foot, looking at it and not down: on to it)
+    if (f > 0 && climbWay(me.pitch) > 0 && legs.h < 1) {
       const c = env.cellAt(me.x, me.z)
       if (c) for (const l of c.ladders) if (Math.abs(l.y0 - me.y) < .7 && Math.hypot(me.x - l.x, me.z - l.z) < .5 && vx * l.fx + vz * l.fz > .75) { grab(me, { ladder: l, end: 'foot' }); return 'rung' }
     }
