@@ -57,7 +57,7 @@ describe('out on the map (src/story/outside.js)', () => {
     const said = [], asked = [], world = {
       host(make) { this.guest = make({ scene: { add() {} }, emit: { add: () => ({}) }, ground: () => 0, board: () => 'main', renew() {} }) },
       enterWalk: (...a) => { asked.push(['walk', ...a]); return true }, driveCar: (...a) => { asked.push(['car', ...a]); return world.can },
-      can: true, setCars(c) { world.stand = c }, cars: () => world.stand, walking: null,
+      can: true, setCars(c) { world.stand = c }, cars: () => world.stand, walking: null, filming: false, wait: null, readyFor: board => { world.board = board; return world.wait },
     }
     const parentWas = globalThis.parent, windowWas = globalThis.window, locationWas = globalThis.location
     globalThis.window = {}; globalThis.parent = { postMessage: m => said.push(m) }; globalThis.location = { origin: '' }
@@ -96,6 +96,17 @@ describe('out on the map (src/story/outside.js)', () => {
       expect(t.said.some(m => m.go)).toBe(false)
       t.step('crash', 700, 900); t.step('leave'); t.asked.length = 0
       t.o.back(); expect(t.asked).toEqual([['car', 'supra']])
+    } finally { t.done() }
+  })
+  test('back down from the pause menu: first when the train is there, on the board the player is on, and never out of an ending', async () => {
+    const t = await out('hal')
+    try {
+      t.step('walk', 710, 905); t.step(null); t.asked.length = 0
+      let there; t.world.wait = new Promise(done => { there = done })
+      t.o.back(); expect(t.asked).toEqual([]); expect(t.world.board).toBe('main')
+      there(); await t.world.wait; expect(t.asked).toEqual([['walk', 710, 905, 2]])
+      t.asked.length = 0; t.world.wait = null; t.world.filming = true
+      t.o.back(); expect(t.asked).toEqual([]); expect(t.said.some(m => m.go)).toBe(false)
     } finally { t.done() }
   })
   test('going in tells where the cars were left, and so does going home when there is no way back down', async () => {

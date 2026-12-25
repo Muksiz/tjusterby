@@ -54,9 +54,13 @@ export function goOutside(world, params) {
         const c = me.drive && !world.walking ? world.cars()[me.drive] : null
         return me.home ? { x: homeAt[0][0], z: homeAt[0][1], board: 'main' } : { x: (c ?? me).x, z: (c ?? me).z, board: (c ?? me).board }
       },
-      // pressed: home again, or on foot or at the wheel where one was (home if that can't be)
+      // pressed, or chosen in the pause menu: home again, or on foot or at the wheel where one was (home if that can't be)
       back() {
-        if (me.home || !(me.drive ? world.driveCar(me.drive) : world.enterWalk(me.x, me.z, me.yaw))) guest.go('home')
+        if (me.home) return guest.go('home')
+        // (an ending goes on: it is not cut short)
+        if (world.filming) return
+        const wait = world.readyFor(guest.you().board)
+        if (wait) wait.then(down); else down()
       },
       update(dt, fp) {
         const body = fp.body
@@ -67,6 +71,7 @@ export function goOutside(world, params) {
         if ((told -= dt) < 0) { told = .2; tell(fp) }
       },
     }
+    function down() { if (!(me.drive ? world.driveCar(me.drive) : world.enterWalk(me.x, me.z, me.yaw))) guest.go('home') }
     function tell(fp) {
       const s = fp.state(), yaw = s.mode === 'drive' ? walkerYaw(s.car.h) : s.me?.yaw ?? 0
       if (fp.body) me.yaw = yaw

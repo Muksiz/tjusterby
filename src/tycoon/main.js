@@ -5,7 +5,7 @@ import TAKEN from '../world/taken.json'
 import { mapCheck } from '../devtools/mapcheck.js'
 import { PINNED } from '../climate.js'
 import { PREFS, prefsOf } from '../prefs.js'
-import { keyTyping } from '../world/keys.js'
+import { keyTyping, menuKey } from '../world/keys.js'
 import { sightOf } from '../world/sights.js'
 import '@fontsource/rubik/latin-400.css'
 import '@fontsource/rubik/latin-500.css'
@@ -644,10 +644,10 @@ $('#fstop').addEventListener('click', () => { world?.stopFollow(); followChip(nu
 // Out on the map Esc pauses the game (index.html's menu), on foot and in the car as over the map. The browser can consume
 // Esc to release pointer lock: that release is the Esc. Ignore any duplicate key event (world/mouselock.js).
 // (freed: known only by the mouse let go, which leaving the window does too: story/main.js tells them apart)
-// (journal: opened at its journal, which is what J does)
-const outsideEscape = (freed = false, journal = false) => outside?.tellParent({ pause: true, freed, journal, you: outing?.you(), kept: outing?.keep() })
+// (tab: what it is opened at, 'map' or 'journal': M and J)
+const outsideEscape = (freed = false, tab = 'map') => outside?.tellParent({ pause: true, freed, tab, you: outing?.you(), kept: outing?.keep() })
 addEventListener('keydown', e => {
-  if (OUT && e.code === 'KeyJ' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !keyTyping(e, document.activeElement) && !paperOpen && !roadEd && !$('dialog[open]')) { e.preventDefault(); outsideEscape(false, true); return }
+  if (OUT && menuKey(e) && !e.repeat && !keyTyping(e, document.activeElement) && !paperOpen && !roadEd && !$('dialog[open]')) { e.preventDefault(); outsideEscape(false, menuKey(e)); return }
   if (e.key !== 'Escape' || world?.mouseEscaping || (OUT && e.repeat)) return
   if (paperOpen) closePaper()
   else if (OUT && !followKind && !roadEd && !$('dialog[open]')) outsideEscape()
@@ -671,14 +671,13 @@ function walkUI(st) {
   }
   const crashed = st?.mode === 'crash'
   const drive = st?.mode === 'drive'
-  // (on foot only beside a car of one's own)
-  $('#fpbar').hidden = !drive && !st?.near
-  $('#crashveil').hidden = !crashed
-  if (crashed) $('#crashsub').textContent = st.carKind === 'supra' ? 'Supran bärgas till vägen' : 'M5:an bärgas till vägen'
+  // (on foot only beside a car of one's own; a crash shows no words at all)
+  $('#fpbar').hidden = crashed || !drive && !st?.near
   if (!st || crashed) return
   $('#fpcar').setAttribute('aria-pressed', String(drive))
   $('#fpcart').textContent = drive ? 'Kliv ur' : 'Kör'
-  $('#fpcark').textContent = drive ? 'F' : 'E'
+  // (both E and F get in; only F gets out)
+  $('#fpcare').hidden = drive
 }
 $('#fpcar').addEventListener('click', e => { world?.toggleCar(); e.currentTarget.blur() })
 // a car wrecked or stuck: black for a moment, in which it is stood on the road again (then), and light

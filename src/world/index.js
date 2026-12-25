@@ -2273,6 +2273,14 @@ export async function createWorld(container, hooks, opts = {}) {
       controls.target.fromArray(v.target); camera.position.fromArray(v.eye); controls.update()
       return true
     },
+    // before going into first person from the map: a rise out of it still under way is over at once, and the board is that
+    // one. A promise when that takes a while (the train), else null
+    readyFor(board) {
+      if (fp.active) fp.leave(true)
+      return travelling || where !== board ? Promise.resolve(travelling).then(() => travel(board)) : null
+    },
+    // an ending or the like has the camera
+    get filming() { return !!cine },
     toggleCar: () => fp.toggleCar(),
     toggleView: () => fp.toggleView(),
     leaveWalk: () => fp.leave(),
