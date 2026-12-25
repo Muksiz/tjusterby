@@ -1,8 +1,8 @@
-// What the player's two cars (m5.js, supra.js) are built with and how both are driven: the pieces, their plates, paint and
-// reflections, the whole car put together, and its lights, wheels, dents and backfires. +X forward, +Z right, in metres.
+// What the player's two cars (m5.js, supra.js) are built with and how both are driven: the pieces, their plates, wheels, paint
+// and reflections, the whole car put together, and its lights, wheels, dents and backfires (facets.js draws their bodies).
+// +X forward, +Z right, in metres.
 import * as THREE from 'three/webgpu'
 import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js'
-import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 import { MAT, part, merge, mesh } from '../../world/kit.js'
 import { standardMat } from '../../world/material.js'
 import { addBeams } from './lights.js'
@@ -13,9 +13,7 @@ const BLACK = 0x0b0e12
 export const block = (c, x, y, z, w, h, d, rz = 0, rx = 0, ry = 0) =>
   part(new THREE.BoxGeometry(w, h, d), c, { x, y, z, rz, rx, ry })
 export const disc = (c, x, y, z, r, depth, ry = 0) =>
-  part(new THREE.CylinderGeometry(r, r, depth, 24).rotateX(Math.PI / 2), c, { x, y, z, ry })
-export const ball = (c, x, y, z, sx, sy, sz) =>
-  part(new THREE.SphereGeometry(1, 16, 10), c, { x, y, z, sx, sy, sz })
+  part(new THREE.CylinderGeometry(r, r, depth, 12).rotateX(Math.PI / 2), c, { x, y, z, ry })
 
 // A polygon (a fan from its first point), mirrored onto the left with its winding reversed.
 export function panel(c, s, ...points) {
@@ -47,21 +45,30 @@ export function plate(parts, x, y, dir, figures, { h, w, band, at, row, line, fi
   })
 }
 
-// parts → one geometry: the normals smoothed across the panels but not over a sharp edge, then cut fine enough to bend,
-// and the nose and tail rounded (round: x as it is after it), each normal turned as its surface was (smoothing after the cutting would ripple)
-function body(parts, round, cut) {
-  const geo = new TessellateModifier(cut, 8).modify(toCreasedNormals(merge(parts), Math.PI / 4.5))
-  const p = geo.attributes.position, n = geo.attributes.normal, e = 1e-3, v = new THREE.Vector3()
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), at = round(x, y, z)
-    const a = (round(x + e, y, z) - at) / e, b = (round(x, y + e, z) - at) / e, c = (round(x, y, z + e) - at) / e
-    const nx = n.getX(i) / a
-    v.set(nx, n.getY(i) - b * nx, n.getZ(i) - c * nx).normalize()
-    n.setXYZ(i, v.x, v.y, v.z)
-    p.setX(i, at)
-  }
+// parts → one geometry, flat-shaded, its panels cut fine enough to bend
+function body(parts, cut) {
+  const geo = merge(parts)
+  geo.computeVertexNormals()
+  return new TessellateModifier(cut, 8).modify(geo)
+}
+
+// A wheel as on the traffic's cars, a dark tyre round a light rim, but open between five plain spokes, so the brake behind
+// shows. rim: its radius; hub: what is in the middle
+export function spokedWheel(radius, rim, { tyre, dish, metal, hub }) {
+  const w = .14, tube = [[rim, -w], [radius - .02, -w], [radius, -w + .03], [radius, w - .03], [radius - .02, w], [rim, w - .005], [rim, -w]]
+  const parts = [
+    part(new THREE.LatheGeometry(tube.map(p => new THREE.Vector2(...p)), 20).rotateX(Math.PI / 2), tyre),
+    disc(dish, 0, 0, -.02, rim, .02),
+    part(new THREE.RingGeometry(rim - .025, rim + .004, 20), metal, { z: w - .003 }),
+    ...hub,
+  ]
+  for (let i = 0; i < 5; i++) parts.push(block(metal, rim * .5, 0, w - .028, rim * .94, .062, .03).rotateZ(i * Math.PI * 2 / 5 + Math.PI / 2))
+  const geo = merge(parts)
+  geo.computeVertexNormals()
   return geo
 }
+// the brake behind it, one block (r: how far out)
+export const caliper = (c, r) => merge([block(c, -r, .03, .064, .07, .19, .04)])
 
 // What the paint and the glass reflect: a sky over a dark ground with a bright horizon and a few lamps of a studio, in
 // a small picture of its own, so it shines alike at every quality
@@ -93,13 +100,13 @@ export function carMaterials() {
     m.userData.shine = envMapIntensity
     return m
   }
-  return { paint: mat(.245, .67, 1.05), trim: mat(.24, .4, .8), wheel: mat(.34, .55, .7) }
+  return { paint: mat(.34, .3, .6), trim: mat(.32, .25, .5), wheel: mat(.6, .2, .4) }
 }
 
 // The whole car, its handles in userData. parts: what is on its middle line already; sides(parts, lamps, lights,
-// revLights, s): adds one side's (s 1 right, -1 left); paint: the colour of what is painted; round, cut: see body();
+// revLights, s): adds one side's (s 1 right, -1 left); paint: the colour of what is painted; cut: see body();
 // wheel, caliper: geometries; axles: [x, half the track]; tips: the exhausts' [z], their height and end; beams: addBeams' place
-export function assembleCar({ parts, sides, paint, round, cut, M, wheel, caliper, radius, axles, tips, beams, halfLen, roofY }) {
+export function assembleCar({ parts, sides, paint, cut, M, wheel, caliper, radius, axles, tips, beams, halfLen, roofY }) {
   const car = new THREE.Group(), exterior = new THREE.Group(), lamps = [], lights = [], revLights = [], wheels = []
   car.rotation.order = 'YZX'
   for (const s of [-1, 1]) {
@@ -121,8 +128,8 @@ export function assembleCar({ parts, sides, paint, round, cut, M, wheel, caliper
   const reverse = standardMat({ color: 0xdce6f0, emissive: 0xffffff, emissiveIntensity: 0, roughness: .22 })
   reverse.userData.noSnow = true
   const P = new THREE.Color(paint).toArray(), painted = g => { const c = g.getAttribute('color').array; return P.every((v, i) => Math.abs(c[i] - v) < 1e-3) }
-  const bent = list => body(list, round, cut)
-  const fire = createBackfire([-1, 1].flatMap(s => tips.at.map(z => [round(tips.x, tips.y, z), tips.y, s * z])))
+  const bent = list => body(list, cut)
+  const fire = createBackfire([-1, 1].flatMap(s => tips.at.map(z => [tips.x, tips.y, s * z])))
   car.add(...fire.glow)
   const paintMesh = mesh(bent(parts.filter(painted)), M.paint)
   const trimMesh = mesh(bent(parts.filter(g => !painted(g))), M.trim)
