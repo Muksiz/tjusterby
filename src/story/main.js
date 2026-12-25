@@ -386,7 +386,7 @@ function showMap(box, at) {
   const look = S.maps.looks, id = switcher.id
   if (atlas.lies) { S.maps.looks++; save() }
   const marks = activitiesOf(id, S)
-  levelMap.show(box, floor => atlas.sheet({ marks, seen: S.maps.seen[id] ?? [], st: switcher.place.state(), look, floor, cleared: S.missions.simmaren.cleared }), marks.find(m => m.id === at))
+  levelMap.show(box, floor => atlas.sheet({ marks, seen: S.maps.seen[id] ?? [], st: switcher.place.state(), look, floor, cleared: S.missions.simmaren.cleared }), marks.find(m => m.id === at), marks)
 }
 
 // ---------- the pause menu ----------

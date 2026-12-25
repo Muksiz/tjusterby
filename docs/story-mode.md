@@ -56,6 +56,13 @@ Inside a level *Dagbok* (`src/story/journal.js`) shows only that level: its miss
 - **Kakellabyrinten** has a game about maps that say one is somewhere else (*Fel karta*). Until it is won the map says only that one is in there, not where, and shows none of its walls. *Rum 34* is on no map.
 - **The data center's** map has a floor picker, with only the floors one has been on, and it lies. The first look at it is true. After that, rooms have changed places since last time, the dot is a room off about one time in three, there is sometimes a room that isn't there (*Lekrummet*, *Ditt kontor*, *Strandbaren*, *Utgången*), and the mazes on it are not the mazes one walks in. *Hemma* is on floor −3. Floor −∞ is a white page with one dot. A lie holds still while the menu is open.
 
+**What there is to do** is on the maps too (`src/story/activities.js`, one list that is worked out from the save and that the journal uses as well). Each activity is one mark, where one goes next in it, never one for each of its parts. The shape and the colour say what it is: a star for the main mission, a circle for a side mission, a triangle for a minigame, a diamond for the rest, and a green tick once done. No text stands by a mark. The line at the bottom is the key, and tells of the one pointed at or pressed.
+
+- Everything is there from the start, as the missions' dots are on the big map, also where the player has not been. In a room of the simhall that the player has not been in, the mark is small and faint.
+- Secrets come once found: *Cistern 35*, and what blinks in the control building.
+- The simhall's games come when its rooms open. Until then there is only the main mission. *Fel karta* stands in the middle of the maze until it is won.
+- The data center has no mission yet. Its mazes get a mark once the player has been in them, in the room that is called so on the map, so the marks lie as the map does. The cabin has nothing to do yet, and no marks.
+
 ## Det som blir kvar
 
 Only the place is built. Open it at `/?dev&place=emsalo`, or look round with `bun scripts/look.js stuga --in emsalo`.
