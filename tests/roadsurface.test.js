@@ -3,7 +3,7 @@
 import { test, expect, describe } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { roadSurface, dirtEdge, vergeWidth, DIRT_FADE, SURFACED, asphaltLook, UV } from '../src/world/roadsurface.js'
-import { asphalt, normalOf } from '../src/world/asphalt.js'
+import { asphalt, normalOf, CRACK_CELLS, CRACK_SHARE } from '../src/world/asphalt.js'
 
 // a straight road along +x from (0, 0) to (len, 0), w wide, samples every 1.5; the right-hand side is +z
 const road = (len = 60, w = 5, y = 10) => {
@@ -165,6 +165,22 @@ describe('the asphalt picture', () => {
     expect(a.rgb.length).toBe(64 * 64 * 3); expect(a.height.length).toBe(64 * 64)
     const m = a.rgb.reduce((s, v) => s + v, 0) / a.rgb.length
     expect(m).toBeGreaterThan(80); expect(m).toBeLessThan(160)
+  })
+  test('its cracks are apart from the picture, one in each cell and none over a cell\'s edge, so few of them can show', () => {
+    const n = 256, { rgb, crack } = asphalt(n), side = n / CRACK_CELLS, per = Array.from({ length: CRACK_CELLS ** 2 }, () => 0)
+    let on = 0, off = 0, cracked = 0
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const i = y * n + x
+      if (!crack[i]) { off += rgb[i * 3]; continue }
+      on += rgb[i * 3]; cracked++
+      per[Math.floor(y / side) * CRACK_CELLS + Math.floor(x / side)]++
+      expect(Math.min(x % side, y % side)).toBeGreaterThan(1); expect(Math.max(x % side, y % side)).toBeLessThan(side - 2)
+    }
+    for (const c of per) expect(c).toBeGreaterThan(side * .8)
+    // (no darker in the picture itself where a crack is)
+    expect(Math.abs(on / cracked - off / (n * n - cracked))).toBeLessThan(12)
+    // (the share of the road under a crack: a fortieth of the 5 % it was)
+    expect(cracked / (n * n) * CRACK_SHARE).toBeLessThan(.005)
   })
   test('its normal map points mostly up', () => {
     const a = asphalt(64), nm = normalOf(a.height, 64, 2.6)

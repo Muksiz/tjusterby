@@ -16,6 +16,7 @@
 import { finish } from './slices.js'
 import { LEGS, createLegs, legsStep, legsFloor, legsPace } from './legs.js'
 import { nodeTriangles } from './roadgeom.js'
+import { islandAt } from './roundabouts.js'
 import { M5, SUPRA, drivetrain, pull, createBox, boxStep, cancelCruise, cruisePedal } from './m5drive.js'
 
 // The walker: eye height, body radius, speeds (units a second; a unit is about 1.35 m of the models), the steepest
@@ -249,7 +250,8 @@ export function createSurface(opts) { return finish(surfaceSteps(opts)) }
 // crown up to .3 over its line, a small road lies a little over the ground, and the ground is flat triangles. drawn: {
 // ground(x, z) (terrain.js drawnAt), tops: [(x, z, top) → the height of the roads' meshes there, or -Infinity] }; without
 // it, as at
-export function* surfaceSteps({ ground, roads = [], segments, shapes = {}, drawn = null, C = 8 }) {
+// islands: the roundabouts' (roundabouts.js islandsOf), for the walker: no car comes up on one
+export function* surfaceSteps({ ground, roads = [], segments, shapes = {}, drawn = null, islands = [], C = 8 }) {
   const cells = new Map(), fills = new Map(), key = (i, j) => i * 131071 + j
   let stamp = 0
   for (const r of roads) {
@@ -330,6 +332,14 @@ export function* surfaceSteps({ ground, roads = [], segments, shapes = {}, drawn
           const on = r.beside > -Infinity, y = on ? r.beside : r.ends
           if (y > best) { best = y; gravel = on ? r.gravel : r.endGravel }
         }
+      }
+      // (a roundabout: its asphalt, which the roads run in a little under, and its island on that)
+      for (let i = 0; i < islands.length; i++) {
+        const o = islands[i], dx = x - o.x, dz = z - o.z
+        if (dx * dx + dz * dz > o.ro * o.ro) continue
+        const y = islandAt(o, x, z)
+        if (y > best && y <= top) { if (contact) contact.road = true; return y }
+        if (o.y > best && o.y <= top) { best = o.y; gravel = false }
       }
       if (best < g - CUT) return g
       if (contact) { contact.surface = gravel ? 'gravel' : 'asphalt'; contact.road = true }
@@ -766,7 +776,7 @@ function moveStep(car, input, dt, env) {
     let moved = false
     for (let sgn = 1; sgn >= -1; sgn -= 2) {
       const cx = x + fx * C.axle * sgn, cz = z + fz * C.axle * sgn
-      if (env.solids.push(cx, cz, C.r, _o)) {
+      if (carSolids(env).push(cx, cz, C.r, _o)) {
         const dx = _o.x - cx, dz = _o.z - cz
         x += dx; z += dz; px += dx; pz += dz; hitCx = cx; hitCz = cz; pushed++; moved = true
       }
@@ -810,10 +820,12 @@ function moveStep(car, input, dt, env) {
   return pushed > 0 || car.blocked
 }
 
+// (env.carSolids: the solids with what only stops a car, the roundabouts' whole islands, which the walker steps up on)
+const carSolids = env => env.carSolids ?? env.solids
 // whether the car with its middle at (x, z), heading (fx, fz), is in a solid or another vehicle
 export const solidAt = (env, x, z, fx, fz, y = 0, C = CAR) =>
-  env.solids.hit(x + fx * C.axle, z + fz * C.axle, C.r * .9) ||
-  env.solids.hit(x - fx * C.axle, z - fz * C.axle, C.r * .9) ||
+  carSolids(env).hit(x + fx * C.axle, z + fz * C.axle, C.r * .9) ||
+  carSolids(env).hit(x - fx * C.axle, z - fz * C.axle, C.r * .9) ||
   (!!env.vehicles && (hitVehicles(env, x + fx * C.axle, z + fz * C.axle, y, C.r * .88, false) ||
     hitVehicles(env, x - fx * C.axle, z - fz * C.axle, y, C.r * .88, false)))
 

@@ -350,10 +350,12 @@ export function streetWays(L, kit, P) {
     const out = []
     legs.forEach((l, i) => {
       if (l.hop) { out.push(...hopPieces(l.hop)); return }
-      if (l.ring) { const rb = ringOf(l.ring); out.push(ringWay(rb)(toRing(rb, l.from).at(-1), toRing(rb, l.to).at(-1))); return }
       const prev = legs[i - 1], next = legs[i + 1]
-      const p0 = prev?.ring ? toRing(ringOf(prev.ring), l.id).at(-1) : pointOn(roadOf(l.id), l.s0)
-      const p1 = next?.ring ? toRing(ringOf(next.ring), l.id).at(-1) : pointOn(roadOf(l.id), l.s1)
+      // (where leg g meets ring n: on the side of it that the leg's other end, at s, lies)
+      const meets = (n, g, s) => toRing(ringOf(n), g.id, pointOn(roadOf(g.id), s)).at(-1)
+      if (l.ring) { out.push(ringWay(ringOf(l.ring))(meets(l.ring, prev, prev.s0), meets(l.ring, next, next.s1))); return }
+      const p0 = prev?.ring ? meets(prev.ring, l, l.s1) : pointOn(roadOf(l.id), l.s0)
+      const p1 = next?.ring ? meets(next.ring, l, l.s0) : pointOn(roadOf(l.id), l.s1)
       out.push([l.id, p0, p1, 1.3])
     })
     return { pieces: out, from: A.p, to: B.p, len: legs.reduce((t, l) => t + (l.ring ? 0 : l.hop ? l.hop.len : Math.abs(l.s1 - l.s0)), 0), e18: legs.some(l => l.hop) }

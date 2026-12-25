@@ -35,6 +35,7 @@ import { sunFlare } from './glints.js'
 import { shoreLights, shipLights, waterEdge, buildWaterLights } from './waterlights.js'
 import { buildRoads } from './roads.js'
 import { groundOf, ringsOf } from './roadland.js'
+import { islandsOf } from './roundabouts.js'
 import { setRoadActions, actionsOf, replay, cloneNet, keepWhole, streetNet, nearestOn, pointAt, TYPES, motorwayAt, planRoad, snapAt, lenOf } from './roadgraph.js'
 import { applyLive, createRoadTool, roadEnv as liveEnv } from './roadtool.js'
 import { createForest, buildHouses, buildRocks } from './scenery.js'
@@ -1100,6 +1101,7 @@ export async function createWorld(container, hooks, opts = {}) {
     roads: () => L.roads,
     segments: () => L.net.N.segs,
     shapes: () => L.net.shapes,
+    islands: () => islandsOf(L.net.N, ringsOf(L.net.N)),
     // (the same as drawn, for the car's wheels: walk.js createSurface)
     drawn: { ground: terrain.drawnAt, tops: [roads.layer.floor.top, laneMesh.top] },
     roadSnow: () => winter.on ? winter.roadSnow : null,
@@ -1124,6 +1126,7 @@ export async function createWorld(container, hooks, opts = {}) {
     roads: () => lv.L.roads,
     segments: () => lv.L.net.N.segs,
     shapes: () => lv.L.net.shapes,
+    islands: () => islandsOf(lv.L.net.N, ringsOf(lv.L.net.N)),
     drawn: lv.drawn,
     roadSnow: () => null,
     solids: lv.solids,
@@ -1155,6 +1158,7 @@ export async function createWorld(container, hooks, opts = {}) {
     roads: () => fpBoard().roads(),
     segments: () => fpBoard().segments(),
     shapes: () => fpBoard().shapes(),
+    islands: () => fpBoard().islands(),
     get drawn() { return fpBoard().drawn },
     solids: () => fpBoard().solids(),
     trunks: () => fpBoard().trunks(),
