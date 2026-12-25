@@ -149,6 +149,14 @@ describe('in and out', () => {
     // (nor can one walk through it)
     const o = { x: 0, z: 0 }; expect(R.push(q.x, q.z, q.y, BODY.r, o)).toBe(true); expect(R.push(o.x, o.z, q.y, BODY.r, o)).toBe(false)
   })
+  test('jumping out at full speed stops it at once, and it can be got into again', () => {
+    for (const get of [van, bike]) {
+      const R = createRides({ env }), q = get(R, -140, GATE_AT.z, 0); go(R, { f: 1 }, 5); expect(q.v).toBeGreaterThan(6)
+      const { x, z } = q, p = R.exit()
+      expect([R.on, q.v]).toEqual([null, 0])
+      R.update(1, p); expect([q.x, q.z]).toEqual([x, z]); expect(R.near(p.x, p.z, p.y)).toBe(q)
+    }
+  })
   test('two rides don\'t drive through one another', () => {
     const R = createRides({ env }), other = R.list.filter(o => o.kind === 'van')[1]; other.home = { x: -100, z: GATE_AT.z, h: Math.PI / 2 }; R.park(other)
     const q = van(R, -130, GATE_AT.z, 0); go(R, { f: 1 }, 6)

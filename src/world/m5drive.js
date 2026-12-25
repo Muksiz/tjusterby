@@ -2,8 +2,8 @@
 // 3.0L turbo inline-6 (fixed Sport), in real units. 8-speed automatic/manual (R toggles, starts automatic),
 // with Q/E cruise control (−/+) in automatic, Q/E paddle shift down/up in manual, and DSC/VSC on V.
 // No DOM, no three.js.
-// M5 figures (tests/m5drive.test.js): 0–100 km/h in ~3.5 s, 0–200 in ~10.75 s, top speed 380 km/h (just into 8th).
-// GR Supra 3.0 figures: 0–100 km/h in ~4.0 s (launch), 0–200 in ~13.7 s, top speed 340 km/h.
+// M5 figures (tests/m5drive.test.js): 0–100 km/h in ~3.1 s with launch control (3.8 s without), 0–200 in ~10.4 s, top speed 380 km/h (just into 8th).
+// GR Supra 3.0 figures: 0–100 km/h in ~3.6 s with launch control (4.4 s without), 0–200 in ~13.3 s, top speed 340 km/h.
 export const RATIOS = [5.0, 3.2, 2.143, 1.72, 1.313, 1.0, .823, .64]
 export const SUPRA_RATIOS = [4.714, 3.143, 2.106, 1.667, 1.285, 1.0, .839, .667]
 export const DSC = ['DSC ON', 'DSC OFF']

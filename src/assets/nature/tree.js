@@ -13,7 +13,8 @@ export const PINE = 1, BIRCH = 2 // (0: a spruce)
 // open-ended cone (no bottom cap) standing on y = 0
 const openCone = (r, h, seg) => new THREE.ConeGeometry(r, h, seg, 1, true).translate(0, h / 2, 0)
 
-// Stagger the whorls so the lower boughs show between the drooping tips above.
+// Stagger the whorls so the lower boughs show between the drooping tips above. Each is closed underneath, on its own rim:
+// whoever stands below sees the boughs' dark undersides, not the sky through them with the far tips afloat in it.
 function whorl(r, y, h, tips, turn) {
   const g = openCone(r, h, tips * 2), p = g.attributes.position
   for (let i = 0; i < p.count; i++) {
@@ -22,7 +23,14 @@ function whorl(r, y, h, tips, turn) {
     const w = k % 2 ? .72 : .96 + .04 * Math.cos(k * 4 + turn)
     p.setXYZ(i, p.getX(i) * w, k % 2 ? h * .21 : h * .04 * Math.sin(k + turn), p.getZ(i) * w)
   }
+  // (the normals first: the rim keeps the boughs' own)
   g.computeVertexNormals()
+  const idx = [...g.index.array], n = tips * 2, rim = k => n + 1 + k % n
+  for (let k = 0; k < n; k += 2) {
+    idx.push(rim(k), rim(k + n - 1), rim(k + 1)) // a tip, up to the notches on either side of it
+    if (k && k < n - 2) idx.push(rim(1), rim(k + 3), rim(k + 1)) // and the flat between the notches
+  }
+  g.setIndex(idx)
   return g.rotateY(turn).translate(0, y, 0)
 }
 
@@ -80,14 +88,16 @@ export const lod2CrownGeos = () => [
 ].map(shadeCrown)
 // the leaf colours a crown of each kind is given one of
 export const LEAVES = [[0x2c5a34, 0x24502d, 0x356a3c, 0x2f6038], [0x3b6b3a, 0x46773f, 0x355f33], [0x7fae4f, 0x8fbb5a, 0x6f9f45, 0x9cc062]]
-// a unit trunk (radius 1 at its foot, height 1, open-ended 5-sided), scaled per tree by TRUNK_R and TRUNK_H; its colour per kind
-export function trunkGeo() {
+// a unit trunk (radius 1 at its foot, height 1, open-ended 5-sided), scaled per tree by TRUNK_R and TRUNK_H; its colour per
+// kind. forks: the two boughs, which nobody sees on a spruce (inside its crown)
+export function trunkGeo(forks = true) {
   // Shape the forks at a typical height of 16 trunk radii, then normalise the whole trunk for instancing.
   const stem = new THREE.CylinderGeometry(.56, 1, 16, 5, 1, true).translate(0, 8, 0)
   const fork = (y, turn) => openCone(.55, 5.2, 3).rotateZ(-.72).rotateY(turn).translate(0, y, 0)
-  return shade(mergeGeometries([stem, fork(10.3, .7), fork(11.9, 3.2)]).scale(1, 1 / 16, 1), .48, .52)
+  return shade(mergeGeometries(forks ? [stem, fork(10.3, .7), fork(11.9, 3.2)] : [stem]).scale(1, 1 / 16, 1), .48, .52)
 }
-export const TRUNK_H = [1.6, 6.2, 3.8]
+// (a spruce's goes up through the underside of its lowest boughs, its forks above that)
+export const TRUNK_H = [2.6, 6.2, 3.8]
 export { TRUNK_R }
 export const BARK = [0x5b4330, 0x8a5a3a, 0xe8e6de]
 
