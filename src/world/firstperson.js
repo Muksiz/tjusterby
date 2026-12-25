@@ -88,7 +88,7 @@ export function createFirstPerson(o) {
   const own = { m5: null, supra: null }, KINDS = ['m5', 'supra'], board = () => o.board?.() ?? 'main'
   const stuck = createStuck()
   let near = null, recovering = false
-  const out = []
+  const out = [], drawn = [null, null]
   const models = { m5: null, supra: null }, interiors = { m5: null, supra: null }
   let env = null, envRoads = null, me = null, car = null, carModel = null, chase = null, crashCam = null, debris = null, skids = null, tracks = null, lookAt = new THREE.Vector3()
   // (inside: the driver's own view, which is where one starts; seat: it was so before the crash, and is again after it)
@@ -808,6 +808,8 @@ export function createFirstPerson(o) {
       if (on) for (const k of KINDS) if (own[k]?.board === board() && !own[k].sunk) out.push(own[k])
       return out
     },
+    // the cars' models, null for one not made yet, for what they press down (pressed.js)
+    get models() { drawn[0] = models.m5; drawn[1] = models.supra; return drawn },
     get engineDistance() {
       return mode === 'walk' && car && carModel?.visible ? Math.hypot(car.x - me.x, car.z - me.z) : 0
     },
