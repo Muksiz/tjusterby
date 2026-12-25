@@ -16,7 +16,7 @@ import { foliage, seasonalGround, wetSurface } from './seasons.js'
 import { wetRoad } from './glints.js'
 import * as THREE from 'three/webgpu'
 
-const FX_ORDER = ['plants', 'sway', 'terrain', 'cut', 'lots', 'water', 'snow', 'roadSnow', 'sunGlass']
+const FX_ORDER = ['plants', 'sway', 'terrain', 'cut', 'lots', 'water', 'cracks', 'snow', 'roadSnow', 'sunGlass']
 
 // Per-NodeBuilder scratch map so fragment stages (setupDiffuseColor -> setupVariants ->
 // setupLighting -> setupOutput) can share TSL Var nodes (waterD) within a single build
@@ -83,6 +83,7 @@ export class WorldStandardMaterial extends THREE.MeshStandardNodeMaterial {
     this.fx.cut?.discard?.(builder)
     this.fx.lots?.discard?.(builder)
     super.setupDiffuseColor(builder)
+    this.fx.cracks?.apply?.()
     if (this.fx.sway) foliage()
     if (this.fx.terrain || this.fx.roadSnow || this.userData.snowMask) seasonalGround(!!this.fx.terrain)
     // (standing grass turns and darkens with the ground it grows on)

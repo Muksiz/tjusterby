@@ -84,6 +84,8 @@ export function createSwim(kept, hooks) {
     begin() {
       M.begun = true
     },
+    // out in the air over the hall ({ x, y, z }, or null), and out there again (story/resume.js)
+    keep: () => fly && { ...fly }, back(at) { fly = at },
     // the game told of on the screen: { name, how, status, done }. Of two in a room, the one nearer at hand
     task(p) {
       if (M.step !== 'fritt') return null
