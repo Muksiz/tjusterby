@@ -194,25 +194,25 @@ function gable(shell, rooms, glass, zPos, front, leaf, leafGlass) {
   if (front) {
     gableWindow(shell, glass, zPos, dir, .45, 3.25, .52, 2.62, 2, 2)
     gableWindow(shell, glass, zPos, dir, -2.35, 2.35, 3.2, 4.35, 4, 1, true)
-    // the door: a dark casing, and its leaf (a mesh of its own, drawn as it stands open into the hall) with raised boards,
+    // the door: a dark casing, and its leaf (a mesh of its own, drawn as it stands open over the deck) with raised boards,
     // a tall light and a lever
     for (const x of [-2.27, -.73]) shell.push(piece(bevel(.11, 2.26, t + .1, .01), CHARCOAL_TRIM, { x, y: floorY, z: zPos }, 'wood'))
     shell.push(piece(bevel(1.68, .12, t + .1, .01), CHARCOAL_TRIM, { x: -1.5, y: 2.4, z: zPos }, 'wood'))
     shell.push(piece(bevel(1.44, .03, .3), 0x77736b, { x: -1.5, y: floorY - .008, z: zPos }, 'stone'))
-    // (the stops the leaf shuts against, outside it: nothing shows between it and the casing)
-    const stop = zPos - .11 + .045, deep = zPos + t / 2 + .04 - stop
+    // (the stops the leaf shuts against, inside it: nothing shows between it and the casing)
+    const hang = HOME_LAYOUT.doors.front.z, stop = zPos - t / 2 - .04, deep = hang - .045 - stop
     for (const x of [-2.19, -.81]) shell.push(piece(slab(.08, 2.2, deep), CHARCOAL_TRIM, { x, y: floorY, z: stop + deep / 2 }, 'wood'))
     shell.push(piece(slab(1.4, .07, deep), CHARCOAL_TRIM, { x: -1.5, y: 2.35, z: stop + deep / 2 }, 'wood'))
-    const leafX = -2.17, z = zPos - .8
-    leaf.push(piece(bevel(.052, 2.15, 1.405, .006), 0x4b3527, { x: leafX, y: floorY + .02, z: z + .0125 }, 'wood', { grain: 'y' }))
+    const leafX = -2.17, z = hang + .69
+    leaf.push(piece(bevel(.052, 2.15, 1.405, .006), 0x4b3527, { x: leafX, y: floorY + .02, z: z - .0125 }, 'wood', { grain: 'y' }))
     for (const s of [-1, 1]) {
-      for (let i = 0; i < 6; i++) if (i !== 4) leaf.push(piece(bevel(.014, 2.0, .19, .005), 0x54392a, { x: leafX + s * .03, y: floorY + .09, z: z - .57 + i * .222 }, 'wood'))
-      leaf.push(piece(rod([leafX + s * .035, floorY + 1.04, z - .6], [leafX + s * .08, floorY + 1.04, z - .6], .011), 0xc9ced1, {}, 'brushed'))
-      leaf.push(piece(bevel(.018, .02, .13, .006), 0xc9ced1, { x: leafX + s * .085, y: floorY + 1.03, z: z - .55 }, 'brushed'))
-      leaf.push(piece(bevel(.008, .22, .045), 0xc9ced1, { x: leafX + s * .04, y: floorY + .94, z: z - .6 }, 'brushed'))
-      leaf.push(...frame(.26, 1.42, .03, .02, 0x3b2a20, { x: leafX + s * .032, y: floorY + 1.18, z: z + .318, ry: Math.PI / 2 }, 'wood'))
+      for (let i = 0; i < 6; i++) if (i !== 4) leaf.push(piece(bevel(.014, 2.0, .19, .005), 0x54392a, { x: leafX + s * .03, y: floorY + .09, z: z + .57 - i * .222 }, 'wood'))
+      leaf.push(piece(rod([leafX + s * .035, floorY + 1.04, z + .6], [leafX + s * .08, floorY + 1.04, z + .6], .011), 0xc9ced1, {}, 'brushed'))
+      leaf.push(piece(bevel(.018, .02, .13, .006), 0xc9ced1, { x: leafX + s * .085, y: floorY + 1.03, z: z + .55 }, 'brushed'))
+      leaf.push(piece(bevel(.008, .22, .045), 0xc9ced1, { x: leafX + s * .04, y: floorY + .94, z: z + .6 }, 'brushed'))
+      leaf.push(...frame(.26, 1.42, .03, .02, 0x3b2a20, { x: leafX + s * .032, y: floorY + 1.18, z: z - .318, ry: Math.PI / 2 }, 'wood'))
     }
-    leafGlass.push(new THREE.BoxGeometry(.075, 1.36, .2).translate(leafX, floorY + 1.18, z + .318))
+    leafGlass.push(new THREE.BoxGeometry(.075, 1.36, .2).translate(leafX, floorY + 1.18, z - .318))
   } else {
     gableWindow(shell, glass, zPos, dir, -2.05, 2.05, 3.35, 4.75, 4, 1, true)
     for (const x of [-1.17, 1.17]) shell.push(piece(bevel(.12, 2.38, t + .08, .01), WHITE, { x, y: floorY, z: zPos }, 'plain', { rough: .42 }))
@@ -464,7 +464,7 @@ export function buildHomeArchitecture(S = createSurfaces({ size: 16 })) {
     return { to: 0, at: 0, set(k) { pivot.rotation.y = turn * k } }
   }
   const moving = {
-    front: hinged('front', [-2.17, z1 - .11], -Math.PI / 2, frontLeaf, frontPane, glassMat),
+    front: hinged('front', [-2.17, HOME_LAYOUT.doors.front.z], Math.PI / 2, frontLeaf, frontPane, glassMat),
     sauna: hinged('sauna', [-2.45, sauna.z1], Math.PI / 2, saunaLeaf, saunaPane, bronzeMesh.material),
     blinds: buildBlinds(group, inner),
   }

@@ -7,6 +7,7 @@ import {
   crownGeos, lod1CrownGeos, lod2CrownGeos, trunkGeo, chunkTreeMat, crownMat, wind, updateBreeze, FLEX_HEIGHT, BIRCH, LEAVES,
 } from '../src/assets/nature/tree.js'
 import { CHUNK, SUPER, SUPER_CELLS, superRange, treeChunkLod, packTreeChunk } from '../src/world/treechunks.js'
+import { rng } from '../src/world/geo.js'
 import { CROWN } from '../src/world/forest.js'
 import { createForest } from '../src/world/scenery.js'
 import { snowifyScene } from '../src/world/winter.js'
@@ -58,9 +59,36 @@ describe('tree assets and LOD geometries', () => {
       for (let i = 0; i < p.count; i++) reach = Math.max(reach, Math.hypot(p.getX(i), p.getZ(i)))
       expect(reach).toBeLessThanOrEqual(CROWN[kind] + 1e-5)
       expect(triCount(g)).toBeGreaterThan(40)
-      expect(triCount(g)).toBeLessThanOrEqual(64)
+      // (a spruce's boughs are closed underneath)
+      expect(triCount(g)).toBeLessThanOrEqual(kind === 0 ? 86 : 64)
     }
+    expect(triCount(trunkGeo(false))).toBe(10)
     expect(triCount(trunkGeo())).toBe(16)
+  })
+
+  test('a spruce hangs together from below: no sky through its boughs, and its trunk goes up into them', () => {
+    const r = rng(7)
+    for (const s of [.75, 1, 1.3]) for (let k = 0; k < 12; k++) {
+      const geo = packTreeChunk([{ x: k * 3.1, z: k * 7.7, kind: 0, s, a: k }], () => 0)
+      // (single-sided, as it is drawn: what faces away is not seen)
+      const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial()), both = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }))
+      const ray = new THREE.Raycaster(), from = new THREE.Vector3(), to = new THREE.Vector3()
+      for (let i = 0; i < 150; i++) {
+        const a = r() * 6.28, d = r.range(1, 9), b = r() * 6.28, q = r() * 2.7 * s
+        // (close to the trunk from under the boughs, never from inside them)
+        from.set(k * 3.1 + Math.cos(a) * d, d < 3.6 ? .3 : 1.35, k * 7.7 + Math.sin(a) * d)
+        to.set(k * 3.1 + Math.cos(b) * q, r.range(1, 9) * s, k * 7.7 + Math.sin(b) * q).sub(from).normalize()
+        ray.set(from, to)
+        const first = ray.intersectObject(both)[0]
+        if (first) expect(ray.intersectObject(mesh)[0]?.distance).toBeCloseTo(first.distance, 4)
+      }
+      // straight up along the trunk's side: the boughs, before its open top
+      const { position: p, color } = geo.attributes
+      let top = 0
+      for (let i = 0; i < p.count; i++) if (color.getX(i) > color.getY(i)) top = Math.max(top, p.getY(i))
+      ray.set(from.set(k * 3.1 + .35 * s, .1, k * 7.7), to.set(0, 1, 0))
+      expect(ray.intersectObject(mesh)[0].point.y).toBeLessThan(top)
+    }
   })
 
   test('shaded leaves stay on the correct side of the seasonal birch mask at every distance', () => {
@@ -134,7 +162,8 @@ describe('tree assets and LOD geometries', () => {
         }
       }
       expect(greens.size).toBeGreaterThan(2)
-      expect(forks).toBe(2)
+      // (a spruce's are inside its crown, and left out)
+      expect(forks).toBe(kind ? 2 : 0)
     }
   })
 
