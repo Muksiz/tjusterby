@@ -1,46 +1,12 @@
 // Driver's view in M5 model space. +X is forward, +Z is the passenger side.
-// Built on the first camera switch. Fixed trim, moving wheel and one screen.
+// Built on the first camera switch. Fixed trim, moving wheel and one screen. The Supra's trim and wheel: supracabin.js.
 import * as THREE from 'three/webgpu'
 import { roundel } from './roundel.js'
-import { merge, part } from '../../world/kit.js'
+import { alloy, black, blue, box, button, edge, ice, leather, mirror, nearEye, pad, red, ring, shadeTrim, sheet } from './cabinparts.js'
+import { SUPRA_EYE, supraSteeringWheel, supraTrim } from './supracabin.js'
+import { part } from '../../world/kit.js'
 import { KMH, steerMax } from '../../world/walk.js'
 import { M5, SUPRA, DSC, SUPRA_DSC } from '../../world/m5drive.js'
-
-const leather = 0x191c23, black = 0x080a10, pad = 0x272d36, alloy = 0x8994a1, edge = 0x46525f
-const red = 0xe82e3d, blue = 0x3889ec, ice = 0x6bbdff
-const box = (color, x, y, z, w, h, d, rz = 0, rx = 0, ry = 0) =>
-  part(new THREE.BoxGeometry(w, h, d), color, { x, y, z, rz, rx, ry })
-const ring = (color, y, z, radius, width, x = 0) =>
-  part(new THREE.TorusGeometry(radius, width, 8, 48).rotateY(-Math.PI / 2), color, { x, y, z })
-const button = (color, x, y, z, radius) =>
-  part(new THREE.CylinderGeometry(radius, radius, .008, 16).rotateZ(Math.PI / 2), color, { x, y, z })
-
-// Bake soft cabin shading once. Avoid extra lights, shadows and shader
-// variants for the instrument panel and controls.
-function shadeTrim(parts) {
-  const geo = merge(parts), { normal, color } = geo.attributes
-  for (let i = 0; i < color.count; i++) {
-    const k = .74 + .51 * normal.getY(i) - .16 * normal.getX(i)
-    color.setXYZ(i, color.getX(i) * k, color.getY(i) * k, color.getZ(i) * k)
-  }
-  return geo
-}
-
-// Tinted mirror glass. Bake a soft sky/ground gradient into the vertices
-// rather than drawing the whole world again for each mirror.
-function mirror(x, y, z, width, height, angle) {
-  const geo = part(new THREE.PlaneGeometry(width, height, 12, 12).rotateY(-Math.PI / 2),
-    edge, { x, y, z, ry: angle })
-  const { position, color } = geo.attributes
-  for (let i = 0; i < position.count; i++) {
-    const v = (position.getY(i) - y) / height, u = (position.getZ(i) - z) / width
-    const light = (.1 + .085 * Math.tanh(10 * v) + .11 * Math.exp(-((v - .13) ** 2) * 28) +
-      .048 * Math.exp(-((u + .22) ** 2) * 48)) * (1 - 1.6 * u * u)
-    position.setY(i, y + v * height * (1 - .5 * u * u))
-    color.setXYZ(i, light * .69, light * .89, light * 1.1)
-  }
-  return geo
-}
 
 function steeringWheel() {
   const parts = [
@@ -104,12 +70,18 @@ function trim() {
     box(leather, -.214, .51, .436, .54, .16, .533),
     box(pad, -.214, .58, .436, .48, .072, .357),
     box(leather, -.504, .855, .436, .14, .72, .541, .15),
-    box(edge, -.38, 1.226, .436, .02, .036, .153),
+    box(edge, -.471, 1.13, .436, .02, .036, .153, .15),
     // Headliner and mirror surround.
     box(leather, -.28, 1.507, 0, 1.225, .08, 1.5),
     box(black, .55, 1.396, 0, .06, .115, .052),
     box(black, .485, 1.33, 0, .047, .084, .255, 0, 0, .17),
     mirror(.458, 1.33, -.005, .239, .069, .17),
+    // Behind the front seats, seen over the right shoulder: the floor, the back seat and its shelf under the rear window.
+    box(black, -1.6, .385, 0, 1.2, .14, 1.77),
+    box(leather, -1.42, .56, 0, .52, .2, 1.5),
+    box(leather, -1.76, .84, 0, .14, .5, 1.5, .2),
+    box(black, -2.02, .96, 0, .5, .05, 1.6),
+    box(leather, -1.2, 1.507, 0, .64, .08, 1.5),
   ]
   for (const s of [-1, 1]) {
     parts.push(
@@ -122,6 +94,12 @@ function trim() {
       box(leather, -.19, .729, s * .854, 1.65, .494, .132),
       box(pad, -.19, .957, s * .842, 1.65, .055, .162),
       box(blue, -.19, .861, s * .783, 1.6, .006, .01),
+      // the rear door, the pillar before it and the one behind it
+      box(leather, -1.6, .7, s * .854, 1.2, .56, .132),
+      box(pad, -1.6, .957, s * .842, 1.2, .055, .162),
+      box(leather, -1.2, 1.421, s * .703, .56, .09, .09),
+      sheet(leather, [[-.68, .95], [-.8, .95], [-.82, 1.45], [-.72, 1.45]], s * .82, .06, s * .24, .95),
+      sheet(leather, [[-1.72, .95], [-2.25, .95], [-1.55, 1.46], [-1.38, 1.46]], s * .82, .06, s * .24, .95),
       box(alloy, .064, .842, s * .776, .156, .018, .024, .19),
       box(black, .575, .995, s * .928, .108, .058, .2),
       part(new THREE.SphereGeometry(1, 16, 8), black, { x: .596, y: 1.064, z: s * 1.04, sx: .071, sy: .081, sz: .143 }),
@@ -145,7 +123,7 @@ function display() {
   texture.colorSpace = THREE.SRGBColorSpace
   texture.generateMipmaps = false
   texture.minFilter = THREE.LinearFilter
-  const screen = new THREE.Mesh(new THREE.PlaneGeometry(.864, .162), new THREE.MeshBasicMaterial({ map: texture }))
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(.864, .162), nearEye(new THREE.MeshBasicMaterial({ map: texture })))
   screen.rotation.y = -Math.PI / 2
   screen.position.set(.505, 1.028, -.142)
   const white = '#edf7ff', muted = '#9bb3ca', cyan = '#5adffa', alert = '#ff534d', amber = '#ffb020'
@@ -210,125 +188,8 @@ function display() {
 }
 
 // ---------- Toyota GR Supra (A90) cockpit ----------
-// Low-slung driver-focused sports coupe cabin: baby-blue clamshell bonnet visible ahead,
-// carbon console with knee bolster divider, 3-spoke GR wheel, central tachometer & boost telemetry.
-const SUPRA_EYE = [-.36, 1.075, -.34]
+// Its instruments: central tachometer & boost telemetry (the rest of the cabin: supracabin.js).
 const M5_EYE = [-.26, 1.273, -.36]
-const carbon = 0x20242c, crimson = 0xd9232e, supraBlue = 0x5eb4e6, supraHi = 0x7acdf7
-
-function toyotaWheelEmblem(x, y, z, r) {
-  const parts = [
-    part(new THREE.TorusGeometry(1, .12, 8, 24).rotateY(-Math.PI / 2), alloy, { x, y, z, sy: .88, sz: 1.32 }),
-    part(new THREE.TorusGeometry(.7, .11, 8, 20).rotateY(-Math.PI / 2), alloy, { x, y: y + .22 * r, z, sy: .32, sz: 1.1 }),
-    part(new THREE.TorusGeometry(.7, .11, 8, 20).rotateY(-Math.PI / 2), alloy, { x, y, z, sy: 1.0, sz: .32 }),
-  ]
-  return merge(parts).scale(r, r, r)
-}
-
-function supraSteeringWheel() {
-  const parts = [
-    ring(leather, 0, 0, .165, .02), ring(edge, 0, 0, .15, .002, -.014),
-    // Red 12-o'clock motorsport marker
-    box(crimson, -.001, .165, 0, .042, .04, .01),
-    // Split brushed-silver lower spoke
-    box(alloy, 0, -.112, 0, .024, .102, .048), box(black, -.008, -.112, 0, .018, .086, .026),
-    button(edge, -.018, 0, 0, .068), button(pad, -.022, 0, 0, .064),
-    toyotaWheelEmblem(-.028, 0, 0, .024),
-  ]
-  // Red contrast inner rim stitching
-  for (let i = 0; i < 72; i++) {
-    const a = i * Math.PI / 36
-    parts.push(box(crimson, -.016, .152 * Math.cos(a), .152 * Math.sin(a), .003, .002, .007, 0, a))
-  }
-  for (const s of [-1, 1]) {
-    parts.push(
-      // Shift paddles behind spokes
-      box(edge, .036, .044, s * .104, .011, .098, .028, 0, -s * .28),
-      box(alloy, .029, .074, s * .112, .004, .003, .013),
-      // Sleek silver-trimmed horizontal spokes
-      box(alloy, 0, -.012, s * .108, .022, .048, .098, 0, s * .1),
-      box(black, -.01, -.008, s * .108, .018, .04, .09, 0, s * .1),
-      // Ergonomic leather thumb grips
-      box(pad, -.004, .048, s * .154, .036, .046, .03, 0, -s * .28),
-      button(edge, -.021, -.004, s * .105, .012), button(alloy, -.025, -.004, s * .105, .007),
-    )
-  }
-  parts.push(box(alloy, .029, .074, .112, .004, .013, .003))
-  // GR badge on lower spoke
-  parts.push(box(crimson, -.02, -.112, .008, .004, .015, .014), box(0xf0f4f8, -.02, -.112, -.008, .004, .015, .014))
-  return shadeTrim(parts)
-}
-
-function supraTrim() {
-  const parts = [
-    // Low sculpted driver-focused dashboard & stitched brow
-    box(pad, .26, .748, 0, .21, .068, 1.56, .09),
-    box(leather, .26, .752, 0, .225, .046, 1.56, .09),
-    // Long baby-blue clamshell bonnet visible ahead through the low windscreen
-    box(supraBlue, 1.38, .755, 0, 1.38, .086, 1.54, -.085),
-    box(black, .66, .775, 0, .52, .092, 1.6),
-    box(pad, .62, .77, 0, .44, .1, 1.52, .05),
-    box(leather, .44, .56, 0, .42, .35, 1.58),
-    // Continuous horizontal air-vent trim bar + red accent line
-    box(edge, .205, .705, 0, .018, .038, 1.55),
-    box(crimson, .195, .714, 0, .007, .005, 1.55),
-    box(black, .198, .662, 0, .028, .04, 1.52),
-    // Recessed instrument binnacle & floating center display backing
-    box(black, .39, .862, -.13, .042, .156, .8),
-    box(alloy, .39, .783, -.13, .042, .004, .8),
-    box(leather, .17, .735, -.34, .27, .122, .152, -.22),
-    box(black, .125, .784, -.34, .02, .016, .46),
-    // Red start/stop button beside wheel
-    button(crimson, .188, .705, -.145, .015),
-    // Carbon-fiber center console tunnel + signature passenger-side knee bolster divider
-    box(leather, -.08, .48, 0, .74, .185, .29),
-    box(carbon, -.04, .578, 0, .54, .014, .25),
-    box(black, -.04, .588, 0, .52, .01, .238),
-    // Tall sculpted asymmetric grab divider on the passenger edge of the tunnel (iconic A90 detail)
-    box(leather, .04, .645, .148, .46, .135, .046, .16),
-    box(crimson, .04, .712, .148, .44, .006, .012, .16),
-    // Sport gear selector & rotary controller
-    box(alloy, .04, .625, -.055, .072, .058, .034, -.22),
-    part(new THREE.CylinderGeometry(.044, .048, .02, 28), alloy, { x: -.055, y: .602, z: .042 }),
-    part(new THREE.CylinderGeometry(.038, .038, .007, 28), black, { x: -.055, y: .615, z: .042 }),
-    // Floorpan & sculpted sport bucket passenger seat
-    box(black, -.28, .29, 0, 1.48, .12, 1.56),
-    box(leather, -.32, .41, .39, .5, .14, .47),
-    box(pad, -.32, .472, .39, .44, .064, .32),
-    box(leather, -.58, .72, .39, .125, .64, .48, .18),
-    box(crimson, -.51, .92, .39, .024, .14, .09, .18),
-    // Sleek low Alcantara headliner & frameless rear-view mirror
-    box(leather, -.36, 1.285, 0, 1.06, .068, 1.32),
-    box(black, .4, 1.185, 0, .052, .095, .044),
-    box(black, .34, 1.125, 0, .042, .074, .235, 0, 0, .17),
-    mirror(.315, 1.125, -.005, .218, .062, .17),
-  ]
-  for (const s of [-1, 1]) {
-    parts.push(
-      // Raised baby-blue front fender humps flanking the long clamshell bonnet
-      box(supraHi, 1.36, .818, s * .46, 1.28, .022, .11, -.085, 0, s * .12),
-      box(black, .84, .838, s * .34, .022, .016, .62),
-      // Sleek black-trimmed A-pillars
-      box(leather, .59, 1.032, s * .69, .92, .07, .084, -.52, 0, -s * .2),
-      box(black, .59, 1.038, s * .732, .94, .075, .03, -.52, 0, -s * .2),
-      // Roof side rails & sculpted coupe door cards with red accent piping
-      box(leather, -.35, 1.208, s * .615, 1.16, .078, .078),
-      box(leather, -.28, .61, s * .76, 1.44, .44, .118),
-      box(pad, -.28, .812, s * .748, 1.44, .05, .145),
-      box(crimson, -.28, .722, s * .695, 1.38, .006, .009),
-      box(alloy, -.05, .705, s * .69, .14, .016, .02, .18),
-      // Gloss-black side wing mirrors
-      box(black, .44, .848, s * .83, .096, .05, .175),
-      part(new THREE.SphereGeometry(1, 16, 8), black, { x: .46, y: .905, z: s * .93, sx: .064, sy: .072, sz: .128 }),
-      box(black, .37, .906, s * .905, .02, .115, .21, 0, 0, -s * .32),
-      mirror(.355, .906, s * .91, .188, .094, -s * .32),
-      box(leather, .125, .784, -.34 + .205 * s, .034, .03, .078),
-    )
-    for (let i = 0; i < 42; i++) parts.push(box(crimson, .165, .756, s * (.009 + i * .017), .003, .002, .008))
-    for (let i = 0; i < 3; i++) parts.push(box(edge, .182, .65 + i * .012, s * .38, .008, .004, .74))
-  }
-  return shadeTrim(parts)
-}
 
 function supraDisplay() {
   const canvas = document.createElement('canvas')
@@ -337,7 +198,7 @@ function supraDisplay() {
   texture.colorSpace = THREE.SRGBColorSpace
   texture.generateMipmaps = false
   texture.minFilter = THREE.LinearFilter
-  const screen = new THREE.Mesh(new THREE.PlaneGeometry(.78, .146), new THREE.MeshBasicMaterial({ map: texture }))
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(.78, .146), nearEye(new THREE.MeshBasicMaterial({ map: texture })))
   screen.rotation.y = -Math.PI / 2
   screen.position.set(.368, .862, -.13)
   const white = '#f3f7fc', muted = '#98a9bc', accent = '#ff3b3f', sky = '#72c5f4', amber = '#ffb020'
@@ -404,7 +265,7 @@ function supraDisplay() {
 
 export function createCockpit(kind = 'm5') {
   const isSupra = kind === 'supra'
-  const group = new THREE.Group(), material = new THREE.MeshBasicMaterial({ vertexColors: true })
+  const group = new THREE.Group(), material = nearEye(new THREE.MeshBasicMaterial({ vertexColors: true }))
   const wheel = new THREE.Mesh(isSupra ? supraSteeringWheel() : steeringWheel(), material), column = new THREE.Group()
   if (isSupra) {
     column.position.set(.045, .75, -.34)
