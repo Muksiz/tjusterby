@@ -671,14 +671,13 @@ function walkUI(st) {
   }
   const crashed = st?.mode === 'crash'
   const drive = st?.mode === 'drive'
-  // (on foot only beside a car of one's own)
-  $('#fpbar').hidden = !drive && !st?.near
-  $('#crashveil').hidden = !crashed
-  if (crashed) $('#crashsub').textContent = st.carKind === 'supra' ? 'Supran bärgas till vägen' : 'M5:an bärgas till vägen'
+  // (on foot only beside a car of one's own; a crash shows no words at all)
+  $('#fpbar').hidden = crashed || !drive && !st?.near
   if (!st || crashed) return
   $('#fpcar').setAttribute('aria-pressed', String(drive))
   $('#fpcart').textContent = drive ? 'Kliv ur' : 'Kör'
-  $('#fpcark').textContent = drive ? 'F' : 'E'
+  // (both E and F get in; only F gets out)
+  $('#fpcare').hidden = drive
 }
 $('#fpcar').addEventListener('click', e => { world?.toggleCar(); e.currentTarget.blur() })
 // a car wrecked or stuck: black for a moment, in which it is stood on the road again (then), and light

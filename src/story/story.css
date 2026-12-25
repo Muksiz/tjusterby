@@ -26,9 +26,10 @@ kbd{font:700 13px/1 Rubik,sans-serif;background:var(--gold);color:var(--gold-ink
 .hud>:is(.shoot,.cardkey) kbd{order:1}
 .hud>.cardkey{top:46px}
 .hud>.prompt{left:50%;bottom:88px;transform:translateX(-50%);gap:8px;font-size:14px;white-space:nowrap}
-/* (at the wheel of a van: how to get out, in the place it has in the player's own car, tycoon/style.css .fpbar) */
+/* (in a van or on a bicycle: how to get out, in the place it has in the player's own car, tycoon/style.css .fpbar) */
 .hud>.prompt.ride{left:auto;right:22px;bottom:calc(48px + env(safe-area-inset-bottom));transform:none;font-size:13px}
 .hud>.prompt.ride kbd{order:1}
+.hud>.prompt kbd[hidden]{display:none}
 /* (what is said stands low, as a film's subtitles; over a note or a question it moves up) */
 .line{left:50%;bottom:132px;transform:translateX(-50%);width:max-content;max-width:min(520px,calc(100vw - 36px));display:grid;text-align:center;font-size:16px;line-height:1.35}
 .line b{font-size:12.5px;font-weight:500;color:var(--tint)}
