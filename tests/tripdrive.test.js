@@ -102,6 +102,14 @@ describe('the drive to Lovisa', () => {
     expect(W.loads).toBe(1); expect(W.trips).toBe(1); expect(W.hung).toBe('main')
   }, 60000)
 
+  test('the road can be made ready before anybody is near it, for whoever is put back out on it', async () => {
+    const W = world({ traffic: false })
+    expect(await W.D.open()).toBe(true); expect(await W.D.open()).toBe(true)
+    expect(W.trips).toBe(1); expect(W.hung).toBe('main')
+    W.place(900, SLOW); W.D.before(1 / 60)
+    expect(W.D.s).toBeCloseTo(900, 0); expect(W.loads).toBe(0)
+  })
+
   test('the river blocks walking off the bridge in both boards’ coordinates', async () => {
     const W = world()
     W.place(0, SLOW); W.drive(1); await tick()

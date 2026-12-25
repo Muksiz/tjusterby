@@ -190,6 +190,9 @@ export function createSwimWorld(kept, hooks) {
     get lost() { return !!inVoid },
     takes: s => swim.takes(s), used: s => swim.used(s),
     blocked: (x, z, y) => swim.blocked(x, z, y),
+    // where the player is when legs don't carry them: in the air, or in the room on no map (bathworld.js keep)
+    keep: () => ({ fly: swim.keep(), room: inVoid && { ...inVoid } }),
+    back(k) { swim.back(k.fly); inVoid = k.room },
     // the hour of the dream, eased to
     conditions(c, dt) {
       const to = swim.fx.night > .5 ? NIGHT_T : swim.hour

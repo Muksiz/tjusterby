@@ -43,7 +43,8 @@ export function createNaste(kept, { onStep = () => {} } = {}) {
     // the mission's own kept state (cult.js)
     kept: M,
     // in through the hole (again: the doors stand open again, the pictures are kept)
-    begin() { M.begun = true; M.step = 'in'; M.tried = false; if (M.photos.skepp && !M.end) M.cult = 'blink' },
+    // on: gone on with where it was (the page loaded again by a setting: resume.js)
+    begin(on = false) { M.begun = true; if (on) return; M.step = 'in'; M.tried = false; if (M.photos.skepp && !M.end) M.cult = 'blink' },
     // where the player's feet are: true if something came of it
     at(x, z, y) {
       if (M.step === 'in' && inStore(x, z, y) && x > STORE.x0 + 5) { go('lager'); return true }

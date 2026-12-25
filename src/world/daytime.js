@@ -28,6 +28,11 @@ export function stepTod(tod, mode, dt, { cruise = false, reduce = false, manual 
   return { tod: step >= left ? to : (tod + step) % 1, to }
 }
 
+// How much brighter than by day everything is shown (times the renderer's exposure): the eye gets used to the night. The same
+// lift on the map and in every first-person place, so this is where all nights are made lighter or darker. night: 0..1
+export const NIGHT_LIFT = .2
+export const nightExposure = night => 1 + NIGHT_LIFT * night
+
 // Only a manual choice starts an exposure. The visible part of the clock runs from dusk through midnight
 // to dawn. Stop the rotation at the normal star positions at midnight, and start there again for dawn.
 export function starLapse(start, tod, mode) {
