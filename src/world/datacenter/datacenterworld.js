@@ -14,7 +14,8 @@ import { CAR, PITCH, ROOMS } from './dcrooms.js'
 import { lightSteps, planBricks } from './dclight.js'
 import { MOOD, SPAWN, planSteps } from './dcplan.js'
 import { createLifts, createMovers, gangStep, stairStep, whiteStep } from './dctricks.js'
-import { WALK, createGround, createWalker, roomsSeen, stepWalk } from './dcwalk.js'
+import { createLegs } from '../legs.js'
+import { WALK, createGround, createWalker, feet, roomsSeen, stepWalk } from './dcwalk.js'
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 const LOOK = .0024, PITCH_MAX = 1.48, STEP = { grating: ['schakt', 'ror'], grass: ['falt', 'by', 'hack', 'skog', 'gem'], wetstep: ['kulvert', 'sjo'] }
@@ -112,7 +113,7 @@ export async function buildDatacenterWorld({ el, keys, lock = null, renderer = n
     near = null
     const p = lifts.aboard(me)
     if (p) near = { id: p.s.id, lift: true, prompt: 'Tryck' }
-    else if (!lifts.ride) { let best = 9; for (const s of plan.rooms[me.room].spots) { const d = Math.hypot(me.x - s.x, me.z - s.z); if (d < s.r && Math.abs(me.y - s.y) < 1.6 && d < best) { best = d; near = s } } }
+    else if (!lifts.ride) { let best = 9; for (const s of plan.rooms[me.room].spots) { const d = Math.hypot(me.x - s.x, me.z - s.z); if (d < s.r && Math.abs(feet(me) - s.y) < 1.6 && d < best) { best = d; near = s } } }
     const k = near ? `${me.room} ${near.id}` : ''
     if (!force && k === told) return
     told = k; onState?.({ sitting: null, prompt: near?.prompt ?? null, promptId: near?.id ?? null, exit: '← Kör hem' })
@@ -121,7 +122,7 @@ export async function buildDatacenterWorld({ el, keys, lock = null, renderer = n
     if (!near || leaving) return false
     if (near.lift) { if (!lifts.go(me)) return false; sound('locker'); tell(); return true }
     if (near.exit) { if (!onExit) return false; leaving = true; onExit(); return true }
-    if (near.to) { const [room, x, z, yaw] = near.to; Object.assign(me, { room, x, z, y: ROOMS[room].y, yaw }); sound('doorOpen'); tell(); return true }
+    if (near.to) { const [room, x, z, yaw] = near.to; Object.assign(me, { room, x, z, y: ROOMS[room].y, yaw, legs: createLegs() }); sound('doorOpen'); tell(); return true }
     if (near.title) { onNote?.({ title: near.title, text: near.text }); sound(near.ring ? 'key' : 'paper') }
     return true
   }
@@ -173,7 +174,7 @@ export async function buildDatacenterWorld({ el, keys, lock = null, renderer = n
       for (const o of cars.children) { for (let i = 0; i < CARS; i++) { const T = tracks[i % tracks.length], s = (t * (5 + i % 4) + i * 23) % T.all; let k = 1; while (T.L[k] < s) k++; const a = T.P[k - 1], b = T.P[k], u = (s - T.L[k - 1]) / (T.L[k] - T.L[k - 1]); _m.compose(_v.set(a[0] + (b[0] - a[0]) * u, a[1], a[2] + (b[2] - a[2]) * u), _q.setFromEuler(_e.set(0, Math.atan2(b[0] - a[0], b[2] - a[2]), 0)), _s); o.setMatrixAt(i, _m) } o.instanceMatrix.needsUpdate = true }
     }
     if (seen.has('gem')) for (const o of drops.children) { for (let i = 0; i < DROPS; i++) { const u = (t * .8 + i / DROPS * 1.6) % 1.6, a = i * 2.4; _m.compose(_v.set(spout.x + Math.cos(a) * u * .5, spout.y - u * u * 3.2, spout.z + u * .9 + Math.sin(a) * u * .4), _q.setFromEuler(_e.set(u * 5 + i, i, u * 3)), _s); o.setMatrixAt(i, _m) } o.instanceMatrix.needsUpdate = true }
-    if (wander.intensity) { const a = clock * .33; wander.position.set(me.x + Math.sin(a) * 5.5, me.y + 1.5 + Math.sin(a * 2.3) * .7, me.z + Math.cos(a * 1.31) * 5.5) }
+    if (wander.intensity) { const a = clock * .33; wander.position.set(me.x + Math.sin(a) * 5.5, feet(me) + 1.5 + Math.sin(a * 2.3) * .7, me.z + Math.cos(a * 1.31) * 5.5) }
     torch.position.copy(eye)
   }
   // the picture from behind one, eight times a second, only where there is a screen for it
@@ -182,8 +183,8 @@ export async function buildDatacenterWorld({ el, keys, lock = null, renderer = n
     if (!renderer || !(me.room === 'drift' || home) || clock - filmed < .12) return
     filmed = clock
     const back = home ? 1.7 : 2.8, s = Math.sin(me.yaw), c = Math.cos(me.yaw)
-    behind.position.set(me.x + s * back, me.y + 2.1, me.z + c * back); behind.lookAt(me.x - s * 3, me.y + 1.25, me.z - c * 3)
-    me3.position.set(me.x, me.y, me.z); me3.rotation.y = me.yaw; me3.updateMatrixWorld(true); behind.updateMatrixWorld()
+    behind.position.set(me.x + s * back, feet(me) + 2.1, me.z + c * back); behind.lookAt(me.x - s * 3, feet(me) + 1.25, me.z - c * 3)
+    me3.position.set(me.x, feet(me), me.z); me3.rotation.y = me.yaw; me3.updateMatrixWorld(true); behind.updateMatrixWorld()
     for (const m of live) m.visible = false
     const was = renderer.getRenderTarget(); renderer.setRenderTarget(film); renderer.render(scene, behind); renderer.setRenderTarget(was)
     for (const m of live) m.visible = true
@@ -203,6 +204,7 @@ export async function buildDatacenterWorld({ el, keys, lock = null, renderer = n
     whiteStep(me)
     if (movers.step(me, dt)) sound('blinds')
     const foot = stepOf[me.room] ?? 'step'
+    if (me.landed) { step = 0; if (me.landed > 1.2) sound('bump', Math.min(1, me.landed / 8)); else sound(foot) }
     if (me.pace > .5) { step += me.pace * dt; still = 0; if (step > (input.run ? 1.15 : .78) && !me.legs.up) { step = 0; sound(foot) } } else if (dt) { still += dt; if (still > .45 && still - dt <= .45 && /gang|papper|kulvert|arkiv|rod/.test(me.room)) echo = 2 }
     // (somebody stops a step or two after one)
     if (echo && still > 1 - echo * .22) { echo--; sound(foot) }
@@ -258,7 +260,7 @@ export async function buildDatacenterWorld({ el, keys, lock = null, renderer = n
     standUp: () => false,
     // (nothing here follows the shadow map's steps: its shadow is drawn once a room. Only the resolution can give)
     setQuality() {}, setBudget() {},
-    look(x, z, yaw = me.yaw, pitch = me.pitch, y = me.y) { const room = roomAt(x, z, y) ?? me.room; Object.assign(me, { x, z, y, yaw, pitch, room }); const f = G.floor(room, x, z, y, 1.6); if (f > -Infinity) me.y = f; st.found = true; look.room = ''; arrive() },
-    state: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, sitting: null, room: plan.rooms[me.room].name, id: me.room }),
+    look(x, z, yaw = me.yaw, pitch = me.pitch, y = me.y) { const room = roomAt(x, z, y) ?? me.room; Object.assign(me, { x, z, y, yaw, pitch, room, legs: createLegs(), loose: false }); const f = G.floor(room, x, z, y, 1.6); if (f > -Infinity) me.y = f; st.found = true; look.room = ''; arrive() },
+    state: () => ({ x: me.x, y: feet(me), z: me.z, yaw: me.yaw, pitch: me.pitch, sitting: null, room: plan.rooms[me.room].name, id: me.room }),
   }
 }
