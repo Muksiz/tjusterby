@@ -4,6 +4,7 @@
 import { BODY } from './oilwalk.js'
 import { BIKES, VANS, bikesIn } from './oilstands.js'
 import { GATE_AT, pave } from './oilground.js'
+import { falling, freshWheelie, settleWheelie, steady, stepWheelie } from './oilwheelie.js'
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, ease = (dt, k) => 1 - Math.exp(-dt * k)
 export const KINDS = {
@@ -27,8 +28,8 @@ export const dieselRevs = k => 4150 * k
 
 // indoors(x, z, y): is that inside a house (no place for a van). env: createEnv()'s, without the rides in it. movers: [{ push(x, z, y, r, o) }...] what else moves there (trucks, people). racks: bicycle racks besides oilstands.js's
 export function createRides({ env, movers = [], racks = [], gate = GATE_AT.x + 3.4, indoors = () => false } = {}) {
-  const list = [], _p = { x: 0, z: 0 }, _q = { x: 0, z: 0 }, _w = { x: 0, z: 0 }, was = {}
-  const add = (kind, s) => list.push({ id: list.length, kind, K: KINDS[kind], home: s, x: s.x, z: s.z, h: s.h, y: 0, v: 0, steer: 0, pitch: 0, roll: 0, lean: 0, spin: 0, dive: 0, diveV: 0, sway: 0, swayV: 0, lights: false, brake: false, horn: 0, gear: 1, slack: 0, rpm: 0, load: 0, crank: 0, bump: 0, moved: false, idle: 0, blocking: 0, ys: [0, 0, 0, 0], r: kind === 'van' ? 1.6 : .7 })
+  const list = [], _p = { x: 0, z: 0 }, _q = { x: 0, z: 0 }, _w = { x: 0, z: 0 }, was = {}, _e = { land: 0, fell: false }
+  const add = (kind, s) => list.push({ id: list.length, kind, K: KINDS[kind], home: s, x: s.x, z: s.z, h: s.h, y: 0, v: 0, steer: 0, pitch: 0, roll: 0, lean: 0, spin: 0, dive: 0, diveV: 0, sway: 0, swayV: 0, lights: false, brake: false, horn: 0, gear: 1, slack: 0, rpm: 0, load: 0, crank: 0, bump: 0, moved: false, idle: 0, blocking: 0, ...freshWheelie(), ys: [0, 0, 0, 0], r: kind === 'van' ? 1.6 : .7 })
   for (const s of VANS) add('van', s)
   for (const s of [...BIKES, ...bikesIn(racks)]) add('bike', s)
 
@@ -50,7 +51,7 @@ export function createRides({ env, movers = [], racks = [], gate = GATE_AT.x + 3
     const y = b + (f - b) * -K.back / L, p = Math.atan2(f - b, L), r = K.track ? Math.atan2((Y[0] + Y[2] - Y[1] - Y[3]) / 2, K.track * 2) : 0
     q.y += (y - q.y) * k; q.pitch += (p - q.pitch) * k; q.roll += (r - q.roll) * k
   }
-  function park(q) { const s = q.home; q.x = s.x; q.z = s.z; q.h = s.h; q.v = q.steer = q.lean = q.dive = q.sway = q.diveV = q.swayV = 0; q.moved = q.lights = q.brake = false; q.blocking = q.idle = q.rpm = q.load = q.slack = 0; stand(q, q.x, q.z, q.h, true); settle(q); level(q, 1) }
+  function park(q) { const s = q.home; q.x = s.x; q.z = s.z; q.h = s.h; q.v = q.steer = q.lean = q.dive = q.sway = q.diveV = q.swayV = 0; q.moved = q.lights = q.brake = false; steady(q); q.blocking = q.idle = q.rpm = q.load = q.slack = 0; stand(q, q.x, q.z, q.h, true); settle(q); level(q, 1) }
   list.forEach(park)
 
   // out of the way of every ride but `not`: a circle at (x, z), feet at y, into p; true if one was there
@@ -80,6 +81,11 @@ export function createRides({ env, movers = [], racks = [], gate = GATE_AT.x + 3
     }
     return best
   }
+  // the side with more room to fall to: 1 left, -1 right
+  const roomy = q => {
+    const taken = e => { outOf(q, -.1, -e, _p); const { x, z } = _p; env.pushWide(x, z, q.y + .3, q.y + 1.2, _p, .4); return Math.hypot(_p.x - x, _p.z - z) }, l = taken(1), r = taken(-1)
+    return Math.abs(l - r) > .02 ? l < r ? 1 : -1 : q.lean < 0 ? -1 : 1
+  }
   const rides = {
     list, push, near, park, on: null,
     // the ones that have been ridden, as JSON, and there again (story/resume.js)
@@ -92,7 +98,7 @@ export function createRides({ env, movers = [], racks = [], gate = GATE_AT.x + 3
         if (stand(q, x, z, h) || stand(q, x, z, h, true)) { settle(q); level(q, 1) }
       }
     },
-    enter(q) { rides.on = q; q.moved = true; q.idle = 0; if (q.kind === 'van') q.lights = true; return q },
+    enter(q) { rides.on = q; q.moved = true; q.idle = 0; steady(q); q.spent = true; if (q.kind === 'van') q.lights = true; return q },
     // out again: { x, z, y } a free place beside it, or null where there is none (it stands in something's way: try elsewhere)
     exit() {
       const q = rides.on, K = q.K, w = K.wide + .48, l = K.half + .5
@@ -110,24 +116,30 @@ export function createRides({ env, movers = [], racks = [], gate = GATE_AT.x + 3
       return null
     },
     // one frame of the one that is ridden. input: { f, s, run, jump }: Shift (run) is a van's handbrake, as in the
-    // player's own car, and does nothing on a bicycle, which Space (jump) brakes. Returns { hit: how hard it struck, gate: true at the way out }
+    // player's own car; on a bicycle it lifts the front wheel (oilwheelie.js), and Space (jump) brakes. Returns { hit: how hard it struck,
+    // gate: true at the way out, land: how hard a lifted front wheel came down, fell: true as the bicycle falls over }
     drive(input, dt) {
-      const q = rides.on, K = q.K, van = q.kind === 'van', event = { hit: 0, gate: false }
+      const q = rides.on, K = q.K, van = q.kind === 'van', event = { hit: 0, gate: false, land: 0, fell: false }, down = !van && falling(q)
       dt = Math.min(dt, .1)
-      const f = input.f || 0, off = pave(q.x, q.z) > .6 && Math.abs(q.y - env.ground(q.x, q.z)) < .3, slope = Math.sin(q.pitch)
+      const f = down ? 0 : input.f || 0, off = pave(q.x, q.z) > .6 && Math.abs(q.y - env.ground(q.x, q.z)) < .3, slope = Math.sin(q.pitch)
       const top = K.top * (off ? K.rough : 1) * (van || slope <= 0 ? 1 : clamp(1 - slope * 3.4, .3, 1)), v0 = q.v
-      const stop = (van ? input.run : input.jump) ? K.brake * (van ? .85 : 1) : 0
+      const stop = (van ? input.run : input.jump) ? K.brake * (van ? .85 : 1) : 0, slide = down ? 7 : stop
       let a = 0
       if (f > 0) a = q.v < -.2 ? K.brake : q.v < top ? K.power * (1 - .72 * clamp(q.v / top, 0, 1)) : -2.2
       else if (f < 0) a = q.v > .2 ? -K.brake : q.v > -K.reverse ? -K.power * .55 : 0
       // (rolling to a stop by itself; downhill it rolls)
       else a = -Math.sign(q.v) * Math.min(Math.abs(q.v) / dt, (van ? .9 : .42) + Math.abs(q.v) * (van ? .07 : .05) + (off ? .8 : 0)) - (Math.abs(q.v) > .4 ? 9.8 * slope * .5 : 0)
       q.v += a * dt
-      if (stop) q.v -= Math.sign(q.v) * Math.min(Math.abs(q.v), stop * dt)
+      if (slide) q.v -= Math.sign(q.v) * Math.min(Math.abs(q.v), slide * dt)
       q.brake = !!stop || f < 0 && v0 > .2 || f > 0 && v0 < -.2
+      if (!van) {
+        stepWheelie(q, !!input.run, q.brake, dt, () => roomy(q), _e)
+        event.land = _e.land; event.fell = _e.fell
+        if (_e.fell) q.v *= .3
+      }
       q.load += ((f > 0 ? 1 : f < 0 && q.v < 0 ? .6 : 0) - q.load) * ease(dt, 7)
       // the wheels turned: less the faster it goes, so it never asks for more than the tyres hold
-      const L = K.front - K.back, most = Math.min(K.lock, Math.atan(K.grip * .82 * L / Math.max(1, q.v * q.v))), want = -(input.s || 0) * most
+      const L = K.front - K.back, most = Math.min(K.lock, Math.atan(K.grip * .82 * L / Math.max(1, q.v * q.v))), want = down ? 0 : -(input.s || 0) * most * (1 - .5 * clamp(q.up * 3, 0, 1))
       q.steer += clamp(want - q.steer, -dt * (van ? 1.5 : 2.6), dt * (van ? 1.5 : 2.6)); q.steer = clamp(q.steer, -Math.max(most, Math.abs(q.steer) - dt * 3), Math.max(most, Math.abs(q.steer) - dt * 3))
       const n = Math.max(1, Math.ceil(Math.abs(q.v) * dt / .22))
       let rate = 0
@@ -190,7 +202,7 @@ export function createRides({ env, movers = [], racks = [], gate = GATE_AT.x + 3
         if (q.horn > 0) q.horn -= dt
         if (q === rides.on || !q.moved) continue
         if (!q.brake && q.kind === 'bike') { q.lean += (-.09 - q.lean) * ease(dt, 6); q.steer += (.3 - q.steer) * ease(dt, 4) } else { q.dive *= 1 - ease(dt, 5); q.sway *= 1 - ease(dt, 5) }
-        q.idle += dt
+        q.idle += dt; settleWheelie(q, dt)
         if (blocks?.(q)) q.blocking += dt; else q.blocking = 0
         if (q.blocking > 12 && Math.hypot(at.x - q.x, at.z - q.z) > 30) park(q)
       }

@@ -251,9 +251,10 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
   function riding(clock, dt) {
     const q = rides.on, van = q.kind === 'van', k = keys.held, h0 = q.h, horn = k.has('turnL')
     unlooked += dt
-    if (mission?.seated) input.f = input.s = 0
+    if (mission?.seated) { input.f = input.s = 0; input.run = false }
     const e = rides.drive(input, dt)
     if (e.hit) onSound?.('bump', Math.min(1, e.hit / 9))
+    if (e.fell) onSound?.('bump', .7); else if (e.land > .5) onSound?.('bump', Math.min(.3, e.land * .12))
     if (e.gate && toldFor <= 0) joke('gate')
     if (horn && !wasQ) { q.horn = .5; onSound?.(van ? 'vanHorn' : 'bell') }
     wasQ = horn
@@ -264,7 +265,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     if (unlooked > 1.4 && q.v > 2) { const c = 1 - Math.exp(-dt * 1.6); me.yaw -= off * c; me.pitch += ((van ? -.05 : -.13) - me.pitch) * c }
     carts.eyes(eyes)
     const ahead = Math.cos(off), aside = Math.sin(off), calm = reduce ? .3 : 1
-    euler.set(me.pitch + ((van ? q.pitch + q.dive * .7 : q.pitch) * ahead + (van ? -q.roll : 0) * aside) * calm, me.yaw, ((van ? -q.roll * ahead : q.lean * .55 * ahead) - q.pitch * aside * .6) * calm)
+    euler.set(me.pitch + ((van ? q.pitch + q.dive * .7 : q.pitch + q.up * .6) * ahead + (van ? -q.roll : 0) * aside) * calm, me.yaw, ((van ? -q.roll * ahead : (q.lean * .55 + q.tip * .75) * ahead) - (q.pitch + q.up * .6) * aside * .6) * calm)
   }
 
   // ---------- a frame ----------

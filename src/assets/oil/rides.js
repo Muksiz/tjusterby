@@ -143,6 +143,12 @@ export function buildRides(air, list, { low = false } = {}) {
   let ridden = null
   const p = new THREE.Vector3(), UPRIGHT = new THREE.Vector3(0, 1, 0)
 
+  // the bicycle leaning or lying over, its front wheel up: turned about the back axle, then about the line it stands on
+  function tilt(hull, q) {
+    const L = q.lean + q.tip, c = Math.cos(q.up), s = Math.sin(q.up), y = BIKE.r - BIKE.back * s - BIKE.r * c + Math.abs(q.tip) * .06
+    hull.rotation.set(-L, 0, q.up); hull.position.set(BIKE.back * (1 - c) + BIKE.r * s, y * Math.cos(L), -y * Math.sin(L))
+  }
+
   function pose(r, eyes) {
     const q = r.q, van = q.kind === 'van', on = r === ridden, d = Math.hypot(q.x - eyes.x, q.z - eyes.z), seen = van ? d < 420 : d < 170, close = on || d < (van ? low ? 26 : 48 : low ? 14 : 30)
     r.g.visible = seen
@@ -155,7 +161,7 @@ export function buildRides(air, list, { low = false } = {}) {
       for (let i = 0; i < 4; i++) { const w = r.wheels[i], e = i % 2 ? 1 : -1; w.rotation.y = (i < 2 ? q.steer : 0) + (e < 0 ? Math.PI : 0); w.rotation.z = -q.spin * e }
       const turn = q.steer * 2.5; r.steer.rotation.x = -turn; r.lit.visible = q.lights; r.stop.visible = q.brake
     } else {
-      r.hull.rotation.set(-q.lean, 0, 0)
+      tilt(r.hull, q)
       if (!close) return
       r.fork.rotation.y = q.steer; r.wheels[0].rotation.z = r.wheels[1].rotation.z = -q.spin; r.crank.rotation.z = -q.crank; r.lit.visible = q.lights
     }
@@ -166,7 +172,7 @@ export function buildRides(air, list, { low = false } = {}) {
     // the one that is ridden, or null
     ride(q) { ridden = q ? rigs[list.indexOf(q)] : null; dash.group.removeFromParent(); if (q?.kind === 'van') ridden.near.add(dash.group) },
     // the rider's eyes, before their head turns: in the world, into o
-    eyes(o) { const e = ridden.q.kind === 'van' ? VAN.eye : BIKE.eye; ridden.g.position.set(ridden.q.x, ridden.q.y, ridden.q.z); ridden.g.rotation.set(-ridden.q.roll, ridden.q.h, ridden.q.pitch); ridden.hull.rotation.set(ridden.q.kind === 'van' ? ridden.q.sway : -ridden.q.lean, 0, ridden.q.kind === 'van' ? ridden.q.dive : 0); ridden.g.updateMatrix(); ridden.hull.updateMatrix(); return o.set(...e).applyMatrix4(ridden.hull.matrix).applyMatrix4(ridden.g.matrix) },
+    eyes(o) { const q = ridden.q, van = q.kind === 'van'; ridden.g.position.set(ridden.q.x, ridden.q.y, ridden.q.z); ridden.g.rotation.set(-ridden.q.roll, ridden.q.h, ridden.q.pitch); if (van) { ridden.hull.rotation.set(q.sway, 0, q.dive); o.set(...VAN.eye) } else { tilt(ridden.hull, q); o.set(...BIKE.eye); o.y -= Math.abs(q.tip) * .5 } ridden.g.updateMatrix(); ridden.hull.updateMatrix(); return o.applyMatrix4(ridden.hull.matrix).applyMatrix4(ridden.g.matrix) },
     update(eyes, clock) {
       for (const r of rigs) pose(r, eyes)
       // the lamps' glare, and what they light
@@ -183,7 +189,7 @@ export function buildRides(air, list, { low = false } = {}) {
       points.mesh.visible = used > 0; if (used) points.send()
       const u = air.u, q = ridden?.q
       u.beam.value = q?.lights ? q.kind === 'van' ? 1 : .34 : 0
-      if (u.beam.value) { p.set(q.kind === 'van' ? 2.7 : .7, .85, 0).applyMatrix4(ridden.hull.matrix).applyMatrix4(ridden.g.matrix); u.beamAt.value.copy(p); u.beamTo.value.set(1, -.07, 0).transformDirection(ridden.g.matrix); if (q.kind === 'bike') u.beamTo.value.applyAxisAngle(UPRIGHT, q.steer * .8) }
+      if (u.beam.value) { p.set(q.kind === 'van' ? 2.7 : .7, .85, 0).applyMatrix4(ridden.hull.matrix).applyMatrix4(ridden.g.matrix); u.beamAt.value.copy(p); u.beamTo.value.set(1, -.07, 0); if (q.kind === 'bike') u.beamTo.value.transformDirection(ridden.hull.matrix); u.beamTo.value.transformDirection(ridden.g.matrix); if (q.kind === 'bike') u.beamTo.value.applyAxisAngle(UPRIGHT, q.steer * .8) }
     },
     dispose() { for (const g of geos) g.dispose(); points.mesh.geometry.dispose(); points.mesh.material.dispose(); tex.dispose(); stick.dispose(); dash.dispose(); M.dispose(); air.u.beam.value = 0 },
   }
