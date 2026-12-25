@@ -1,5 +1,6 @@
 import { describe, test, expect } from 'bun:test'
-import { MORNING_T, DAY_T, EVENING_T, NIGHT_T, CYCLE, targetOf, stepTod, starLapse, SEASONS, SEASON_DAYS, seasonAt } from '../src/world/daytime.js'
+import { MORNING_T, DAY_T, EVENING_T, NIGHT_T, CYCLE, targetOf, stepTod, starLapse, SEASONS, SEASON_DAYS, seasonAt, nightExposure } from '../src/world/daytime.js'
+import { daylight } from '../src/world/sky.js'
 
 describe('time of day', () => {
   for (const [mode, time] of [['morning', MORNING_T], ['evening', EVENING_T]]) {
@@ -86,6 +87,20 @@ describe('time of day', () => {
 
   test('with reduced motion a switch is at once', () => {
     expect(stepTod(DAY_T, 'night', .016, { reduce: true }).tod).toBe(NIGHT_T)
+  })
+})
+
+describe('the night is shown a little brighter', () => {
+  const at = tod => nightExposure(daylight(tod).night)
+  test('and the day, the morning and the evening exactly as they are', () => {
+    for (const tod of [MORNING_T, DAY_T, EVENING_T]) expect(at(tod)).toBe(1)
+  })
+  test('most at midnight, with no jump on the way there and back', () => {
+    expect(at(NIGHT_T)).toBeGreaterThan(1.05); expect(at(NIGHT_T)).toBeLessThan(1.4)
+    for (let t = 0; t < 1; t += .001) {
+      expect(at(t)).toBeLessThanOrEqual(at(NIGHT_T))
+      expect(Math.abs(at((t + .001) % 1) - at(t))).toBeLessThan(.01)
+    }
   })
 })
 

@@ -120,7 +120,7 @@ import { RAIL, KREPPELBY, AIR, SIGNS, MAP_SIGNS } from './data.js'
 import { sampleCurve } from './geo.js'
 import { fromOld } from './scale.js'
 import { freeRect, viewWindow, easeCover, sameCover } from './view.js'
-import { stepTod, starLapse, TIME_MODES, SEASONS, seasonAt, DAY_T, targetOf } from './daytime.js'
+import { stepTod, starLapse, nightExposure, TIME_MODES, SEASONS, seasonAt, DAY_T, targetOf } from './daytime.js'
 import { buildWinter, snowifyScene } from './winter.js'
 import { buildSnowGlobe } from './snowglobe.js'
 import { GLOBE_AT, GLOBE_TOP } from './globeplan.js'
@@ -184,7 +184,8 @@ export async function createWorld(container, hooks, opts = {}) {
   renderer.shadowMap.enabled = curQuality === 'high'
   renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.toneMapping = THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.05
+  const EXPOSURE = 1.05 // (by day; the night's lift: loop)
+  renderer.toneMappingExposure = EXPOSURE
   renderer.domElement.className = 'gl3d'
   renderer.domElement.tabIndex = 0
   renderer.domElement.setAttribute('aria-label', '3D-karta över Tjusterby, Borgå och Sköldvik, förenklad. Dra för att panorera, högerklicka och dra för att vrida, scrolla för att zooma.')
@@ -1470,6 +1471,7 @@ export async function createWorld(container, hooks, opts = {}) {
     }
     if (!reduce) { waterTime.value = clock; waterLook.update(clock) }
     night = lights.night
+    renderer.toneMappingExposure = EXPOSURE * nightExposure(night)
     streaks.update(night, winterK, reduce ? 0 : clock)
     drawWeather(weather, dt, reduce ? 0 : clock, camera.position, controls.target, dist,
       here()?.S ?? S, tripDrive.s != null ? tripGround : here()?.surface ?? surface, night, curQuality === 'low', reduce, here() ? undefined : mistClear)

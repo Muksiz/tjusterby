@@ -24,6 +24,7 @@ import { createBathEnv } from './bathsolids.js'
 import { createRipples } from '../ripples.js'
 import { CASTER_LAYER, walkMatrices } from '../scenewalk.js'
 import { NO_ZOOM } from '../zoom.js'
+import { nightExposure } from '../daytime.js'
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 const LOOK = .0024, PITCH_MAX = 1.5, FAR = 2600
@@ -356,7 +357,7 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     const shine = light ? eyeLight(light, eyes.x, Math.max(eyes.y, .4), eyes.z, .05 + 4.2 * fill + 1.5 * direct, u.lamps.value, here) : .5
     climate.exposure = eyeAdapt(climate.exposure, shine, settled ? dt : Infinity)
     mission?.light(u, shine, here)
-    if (renderer) renderer.toneMappingExposure = exposure0 * climate.exposure
+    if (renderer) renderer.toneMappingExposure = exposure0 * climate.exposure * nightExposure(night)
     // (the pools' own lamps take over as the day goes)
     u.glow.value = clamp(1.05 - (fill * 1.6 + direct * 1.2), 0, 1) * (reduce ? .7 : 1)
     const damp = here === 'djungel' ? .0045 : here === 'dAnga' || here === 'hAnga' ? .05 : 0, sky1 = .05 + 4.2 * fill + 1.5 * direct

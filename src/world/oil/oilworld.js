@@ -23,6 +23,7 @@ import { buildRides } from '../../assets/oil/rides.js'
 import { BUILDINGS, TANKS, TERMINAL, UNITS } from '../refineryplan.js'
 import { walkMatrices } from '../scenewalk.js'
 import { NO_ZOOM } from '../zoom.js'
+import { nightExposure } from '../daytime.js'
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 const LOOK = .0024, PITCH_MAX = 1.5
@@ -327,7 +328,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     for (const p of pieces) { const d = p.ball.center.distanceTo(eyes) - p.ball.radius; const on = !under && (!p.near || d < p.near) && !(p.room && otherStorey(p.room)); if (p.main) p.main.visible = on; if (p.fine) p.fine.visible = on && d < fineFar; if (p.grate) p.grate.visible = on && d < 700; if (p.soft) p.soft.visible = on && d < 60 }
     plants.update(eyes, u.winter.value); cars.update(dt, eyes, land.y); sky.follow(eyes)
     // (the eye gets used to the lit rooms)
-    if (renderer) renderer.toneMappingExposure = exposure0 * EXPOSURE
+    if (renderer) renderer.toneMappingExposure = exposure0 * EXPOSURE * nightExposure(1)
     walkMatrices(scene)
     say()
   }
