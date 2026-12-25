@@ -284,7 +284,7 @@ describe('traction and drifting', () => {
   test('putting either side on gravel produces opposite steering disturbances', () => {
     function edge(side) {
       const car = createCar(0, 0, 0)
-      const surface = { at(_x, z, _top, tyre) {
+      const surface = { wheel: () => 0, at(_x, z, _top, tyre) {
         if (tyre) tyre.surface = z * side > .4 ? 'gravel' : 'asphalt'
         return 0
       } }

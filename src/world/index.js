@@ -1094,6 +1094,8 @@ export async function createWorld(container, hooks, opts = {}) {
     roads: () => L.roads,
     segments: () => L.net.N.segs,
     shapes: () => L.net.shapes,
+    // (the same as drawn, for the car's wheels: walk.js createSurface)
+    drawn: { ground: terrain.drawnAt, tops: [roads.layer.floor.top, laneMesh.top] },
     roadSnow: () => winter.on ? winter.roadSnow : null,
     solids: () => [
       ...allHouses,
@@ -1116,6 +1118,7 @@ export async function createWorld(container, hooks, opts = {}) {
     roads: () => lv.L.roads,
     segments: () => lv.L.net.N.segs,
     shapes: () => lv.L.net.shapes,
+    drawn: lv.drawn,
     roadSnow: () => null,
     solids: lv.solids,
     trunks: () => lv.trunks,
@@ -1145,6 +1148,7 @@ export async function createWorld(container, hooks, opts = {}) {
     roads: () => fpBoard().roads(),
     segments: () => fpBoard().segments(),
     shapes: () => fpBoard().shapes(),
+    get drawn() { return fpBoard().drawn },
     solids: () => fpBoard().solids(),
     trunks: () => fpBoard().trunks(),
     roadSnow: () => fpBoard().roadSnow(),

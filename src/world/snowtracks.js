@@ -98,7 +98,7 @@ export function createSnowTracks(scene) {
         const x = car.x + fx * back - fz * out * w.side, z = car.z + fz * back + fx * out * w.side
         const d = w.has ? Math.hypot(x - w.x, z - w.z) : 0
         if (w.has && d < STEP) continue
-        const y = surface.at(x, z, car.y + 1, contact), k = trackDepth(contact.surface, x, z, y, winter, roadSnow)
+        const y = surface.wheel(x, z, car.y + 1, contact), k = trackDepth(contact.surface, x, z, y, winter, roadSnow)
         if (!w.has || d > GAP || (k <= 0 && w.k <= 0)) {
           w.x = x; w.y = y; w.z = z; w.k = k; w.has = true; w.edge = false
           continue

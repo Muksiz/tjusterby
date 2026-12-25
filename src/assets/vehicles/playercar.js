@@ -238,6 +238,13 @@ export function resetCarDamage(car) {
   car.userData.brokenRear = false
 }
 
+// The wheels up and down in their arches: ride: how far each stands over the car's own level, in world units (walk.js
+// settle), front left, front right, rear left, rear right
+export function rideWheels(car, ride) {
+  const { wheels, wheelRadius } = car.userData, k = 1 / car.scale.y
+  for (const w of wheels) w.position.y = wheelRadius + ride[(w.position.x > 0 ? 0 : 2) + (w.position.z > 0 ? 1 : 0)] * k
+}
+
 // distance: front wheel roll (model units); rearDistance: rear wheel roll (differs during RWD/AWD wheelspin);
 // box: the gearbox while driven (its last backfire and gear); night: 0..1
 export function poseCar(car, distance, steer, braking, box = null, night = 0, rearDistance = distance) {

@@ -28,19 +28,20 @@ export const KMH = 1.35 * 3.6
 // middle; wheelbase; top speed forward and back (380 and about 35 km/h); reversing, braking,
 // coasting (rolling and drag); the steering's lock at a standstill and the speed (steerV) at which it is halved, grip:
 // the most sideways acceleration steering asks for at speed, and how fast the wheel follows the keys; grades, steps and
-// drops as the walker's; bounce: how much of its speed a car keeps backwards off a wall it hits head on
+// drops as the walker's; bounce: how much of its speed a car keeps backwards off a wall it hits head on; wheels: where the
+// model's stand (the front axle, the rear one, how far out: src/assets/vehicles/); belly: how high its underside is
 export const CAR = {
   id: 'm5', awd: true,
   r: .95, axle: 1.35, wheelbase: 2.7, top: M5.top / KMH, back: 7, rev: 4.5, brake: 15.0 * 3.6 / KMH, brakeFade: .00012,
   coast: 1.2, drag: .0025, steer: .62, steerV: 9.0, grip: 16.0, steerQuick: 1.08, rideScale: 1, squatScale: 1, rollScale: 1,
-  grade: .7, step: .4, drop: 1.6, bounce: .2, side: .8,
+  grade: .7, step: .4, drop: 1.6, bounce: .2, side: .8, wheels: [1.44, -1.265, .75], belly: .13,
 }
 // Toyota GR Supra 3.0 (A90): shorter wheelbase, lighter RWD coupe, sharper brakes and cornering grip.
 export const SUPRA_CAR = {
   id: 'supra', awd: false,
   r: .88, axle: 1.11, wheelbase: 2.223, top: SUPRA.top / KMH, back: 7, rev: 4.5, brake: 15.8 * 3.6 / KMH, brakeFade: .00009,
   coast: 1.05, drag: .0022, steer: .65, steerV: 10.5, grip: 17.5, steerQuick: 1.22, rideScale: 1.16, squatScale: .72, rollScale: .68,
-  grade: .7, step: .4, drop: 1.6, bounce: .2, side: .74,
+  grade: .7, step: .4, drop: 1.6, bounce: .2, side: .74, wheels: [1.152, -1.071, .72], belly: .12,
 }
 export const CAR_SPECS = { m5: CAR, supra: SUPRA_CAR }
 export const carSpec = car => CAR_SPECS[typeof car === 'string' ? car : car?.kind] ?? CAR
@@ -244,7 +245,11 @@ const CUT = 2.5
 // whatever its height: a hill is climbed or not by the grade); deck(y, x, z): whether y is a road's deck over the ground
 export function createSurface(opts) { return finish(surfaceSteps(opts)) }
 // (the same a part at a time: slices.js)
-export function* surfaceSteps({ ground, roads = [], segments, shapes = {}, C = 8 }) {
+// wheel(x, z, top): the height a car's wheel stands at there, which is what is drawn: a gravel road has humps, holes and a
+// crown up to .3 over its line, a small road lies a little over the ground, and the ground is flat triangles. drawn: {
+// ground(x, z) (terrain.js drawnAt), tops: [(x, z, top) → the height of the roads' meshes there, or -Infinity] }; without
+// it, as at
+export function* surfaceSteps({ ground, roads = [], segments, shapes = {}, drawn = null, C = 8 }) {
   const cells = new Map(), fills = new Map(), key = (i, j) => i * 131071 + j
   let stamp = 0
   for (const r of roads) {
@@ -283,7 +288,8 @@ export function* surfaceSteps({ ground, roads = [], segments, shapes = {}, C = 8
         }
     }
   }
-  return {
+  const _w = {}
+  const surface = {
     ground,
     // (each road's height there: a segment's where the point is beside it, between its ends; the rounded ends of its
     // segments only where none of them is beside the point, on the outside of a bend. With the ends always counted, the
@@ -329,8 +335,19 @@ export function* surfaceSteps({ ground, roads = [], segments, shapes = {}, C = 8
       if (contact) { contact.surface = gravel ? 'gravel' : 'asphalt'; contact.road = true }
       return best
     },
+    wheel(x, z, top = Infinity, contact = null) {
+      const y = surface.at(x, z, top, contact ??= _w)
+      if (!drawn) return y
+      const g = drawn.ground(x, z)
+      let best = -Infinity
+      for (let i = 0; i < drawn.tops.length; i++) best = Math.max(best, drawn.tops[i](x, z, top))
+      // (none drawn there, or one far under the ground: a road's line or the ground alone)
+      if (best < g - CUT) return contact.road ? y : g
+      return Math.max(best, g)
+    },
     deck: (y, x, z) => y > ground(x, z) + .3,
   }
+  return surface
 }
 
 // env: { surface (createSurface's), solids (solidGrid's, with the trees' trunks: trunks.js), walls (them without the
@@ -446,7 +463,7 @@ export function freeSpot(env, x, z, r, max = 40) {
 export const createCar = (x, z, y, h = 0, kind = 'm5') => ({
   kind,
   x, y, z, h, v: 0, accel: 0, gSmooth: 0, latG: 0, wheelKmh: 0, abs: false, launched: false, split: 0, bump: 0, crossfall: 0, chirp: 0, slip: 0, skid: 0, spin: 0, surface: 'asphalt', wet: 0, winter: 0, grip: 1, lock: 0, steer: 0,
-  pitch: 0, roll: 0, vy: 0, vp: 0, vr: 0, hit: 0, blocked: false, throttle: 0, box: createBox(Math.random, kind),
+  pitch: 0, roll: 0, ride: [0, 0, 0, 0], vy: 0, vp: 0, vr: 0, hit: 0, blocked: false, throttle: 0, box: createBox(Math.random, kind),
   impVx: 0, impVz: 0, yawRate: 0,
   airY: 0, airVy: 0, pitchOff: 0, rollOff: 0, pitchRate: 0, rollRate: 0, bounced: false,
   damage: { total: 0, front: 0, rear: 0, left: 0, right: 0 },
@@ -826,25 +843,68 @@ export function spring(x, v, to, tv, w, dt, o = null, key = '') {
   return to + (e0 + c * dt) * k
 }
 
+// How the car stands on what is drawn under its four wheels, into _s: the height of its middle, its slope along and across
+// (y a unit), and each wheel's own height (front left, front right, rear left, rear right). A wheel out over an edge (a
+// deck's, a quay's: more than HANG from the height at its axle's middle) hangs level with it. The body is held up where the ground between the
+// wheels would come through its belly
+const HANG = .8, _s = { y: 0, along: 0, across: 0, at: [0, 0, 0, 0] }
+function stand(car, env, C) {
+  const [f, b, w] = C.wheels, fx = Math.cos(car.h), fz = -Math.sin(car.h), rx = -fz, rz = fx, S = env.surface, at = _s.at
+  const top = car.y - car.airY + C.step + 1
+  for (let k = 0; k < 2; k++) {
+    // (the middle where groundOk looked: the model's own axles are a little further forward)
+    const u = k ? b : f, x = car.x + fx * u, z = car.z + fz * u, a = (k ? -1 : 1) * C.wheelbase / 2, mid = S.wheel(car.x + fx * a, car.z + fz * a, top)
+    for (let m = 0; m < 2; m++) {
+      const o = m ? w : -w, y = S.wheel(x + rx * o, z + rz * o, top)
+      at[k * 2 + m] = Math.abs(y - mid) > HANG ? mid : y
+    }
+  }
+  const front = (at[0] + at[1]) / 2, back = (at[2] + at[3]) / 2
+  _s.along = (front - back) / (f - b)
+  _s.across = (at[1] + at[3] - at[0] - at[2]) / (4 * w)
+  _s.y = front - _s.along * f
+  const l = S.wheel(car.x - rx * w, car.z - rz * w, top), r = S.wheel(car.x + rx * w, car.z + rz * w, top)
+  _s.y += clamp(Math.max(l + _s.across * w, r - _s.across * w) - _s.y - C.belly, 0, HANG)
+}
+// The wheels put on the ground whatever the body does: how far each stands over the body's level there, within the
+// springs' travel (up, down). A wheel at the end of its travel up lifts the body with it, so it never sinks in
+const TRAVEL = [.22, .14]
+function rideOn(car, C) {
+  const [f, b, w] = C.wheels, tp = Math.tan(car.pitch), tr = Math.tan(car.roll)
+  let most = 0
+  for (let k = 0; k < 4; k++) {
+    car.ride[k] = _s.at[k] - car.y - tp * (k < 2 ? f : b) - tr * (k % 2 ? w : -w)
+    most = Math.max(most, car.ride[k] - TRAVEL[0])
+  }
+  if (most) { car.y += most; car.vy = Math.max(car.vy, 0) }
+  for (let k = 0; k < 4; k++) car.ride[k] = Math.max(-TRAVEL[1], car.ride[k] - most)
+}
+// a car nobody drives, standing where it is
+export function standCar(car, env) {
+  const C = carSpec(car)
+  // (from the ground there, whatever its height was)
+  car.y = env.surface.at(car.x, car.z); car.airY = 0
+  settle(car, env, 0, C)
+}
+
 // the car's height, pitch and roll from its wheels on the surface, on springs, as a car's suspension. The height's
 // target moves as fast as the road climbs under the car (its speed times the slope between the axles), so it follows a
-// grade with no lag, and where the grade changes (the road's line has corners: the motorway onto a bridge) it rises
+// grade with no lag: the grade of the road's line, not of the humps and holes drawn on it, which reach the body only through
+// the springs. They are stiff: at a crawl it follows every hump, at speed the wheels take the small ones (rideOn). Where the grade changes (the road's line has corners: the motorway onto a bridge) it rises
 // smoothly into the new one rather than being kicked at once: at 200 km/h a kick a frame was a jolt on screen
 function settle(car, env, dt, C = CAR) {
-  const ax = C.wheelbase / 2, fx = Math.cos(car.h), fz = -Math.sin(car.h), rx = -fz, rz = fx
-  const top = car.y - car.airY + C.step + 1
-  const yf = env.surface.at(car.x + fx * ax, car.z + fz * ax, top), yb = env.surface.at(car.x - fx * ax, car.z - fz * ax, top)
-  const yr = env.surface.at(car.x + rx * C.side, car.z + rz * C.side, top), yl = env.surface.at(car.x - rx * C.side, car.z - rz * C.side, top)
-  const y = (yf + yb) / 2
+  stand(car, env, C)
+  const y = _s.y
   // Longitudinal weight transfer (squat/dive) and lateral cornering body roll (heavier M5 leans more than stiffer Supra)
   const squat = car.crashed ? 0 : clamp((car.gSmooth || 0) * .0075 * C.squatScale, -.045, .04)
   const bodyRoll = car.crashed ? 0 : clamp(-(car.latG || 0) * .0038 * (C.rollScale ?? 1), -.068, .068)
-  const pitch = Math.atan2(yf - yb, C.wheelbase) + squat
-  const roll = Math.atan2(yr - yl, C.side * 2) + bodyRoll
+  const pitch = Math.atan(_s.along) + squat
+  const roll = Math.atan(_s.across) + bodyRoll
   car.bounced = false
-  if (!(dt > 0)) { car.y = y; car.pitch = pitch; car.roll = roll; car.vy = car.vp = car.vr = 0; return }
-  const stiffness = 1.08 * C.rideScale
-  const baseY = spring(car.y - car.airY, car.vy, y, car.v * (yf - yb) / C.wheelbase, RIDE.y * stiffness, dt); car.vy = _sp.v
+  if (!(dt > 0)) { car.y = y; car.pitch = pitch; car.roll = roll; car.vy = car.vp = car.vr = 0; rideOn(car, C); return }
+  const stiffness = 1.08 * C.rideScale, ax = C.wheelbase / 2, fx = Math.cos(car.h), fz = -Math.sin(car.h), top = car.y - car.airY + C.step + 1
+  const grade = (env.surface.at(car.x + fx * ax, car.z + fz * ax, top) - env.surface.at(car.x - fx * ax, car.z - fz * ax, top)) / C.wheelbase
+  const baseY = spring(car.y - car.airY, car.vy, y, car.v * grade, RIDE.y * stiffness, dt); car.vy = _sp.v
   const baseP = spring(car.pitch - car.pitchOff, car.vp, pitch, 0, RIDE.tilt * stiffness, dt); car.vp = _sp.v
   const baseR = spring(car.roll - car.rollOff, car.vr, roll, 0, RIDE.tilt * stiffness, dt); car.vr = _sp.v
   if (car.crashed && (car.airY > 0 || car.airVy > 0 || Math.abs(car.pitchOff) > .003 || Math.abs(car.rollOff) > .003 || Math.abs(car.pitchRate) > .01 || Math.abs(car.rollRate) > .01)) {
@@ -874,6 +934,7 @@ function settle(car, env, dt, C = CAR) {
   car.y = baseY + car.airY
   car.pitch = baseP + car.pitchOff
   car.roll = baseR + car.rollOff
+  if (car.airY > 0) car.ride.fill(-TRAVEL[1]); else rideOn(car, C)
 }
 
 // Where the walker gets out of the car: by the driver's door (the left), else the right, behind, in front, or the
