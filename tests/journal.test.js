@@ -1,0 +1,59 @@
+// Dagbok (src/story/journal.js): what it says at home, and in each level.
+import { describe, expect, test } from 'bun:test'
+import { activitiesOf } from '../src/story/activities.js'
+import { journalOf } from '../src/story/journal.js'
+import { TIP_AT, freshStory, readMail, restoreStory, tickStory } from '../src/story/state.js'
+import { GAMES } from '../src/story/swimgames.js'
+
+const told = () => { const S = freshStory(); tickStory(S, TIP_AT); readMail(S, 'naste'); return S }
+const entries = s => s.groups.flatMap(g => g.entries)
+
+describe('at home', () => {
+  test('the first mission comes with its mail, and its mail read is struck off', () => {
+    const S = freshStory(), section = done => [{ id: 'naste', title: 'Välkommen till familjen', items: [{ text: 'Öppna e-posten', done }], at: null, groups: [] }]
+    expect(journalOf(S)).toEqual([])
+    tickStory(S, .1); expect(journalOf(S)).toEqual([])
+    tickStory(S, TIP_AT); expect(journalOf(S)).toEqual(section(false))
+    readMail(S, 'naste'); expect(journalOf(S)).toEqual(section(true))
+    expect(journalOf(restoreStory(JSON.parse(JSON.stringify(S))))).toEqual(section(true))
+  })
+  test('a level with nothing to do yet says what is said at home', () => { const S = told(); expect(journalOf(S, 'emsalo')).toEqual(journalOf(S)) })
+})
+
+describe('in a level', () => {
+  test('all of the shared list is there, once each, and points at the map only where there is a place', () => {
+    const S = told(); S.missions.simmaren.step = 'fritt'
+    for (const level of ['raffinaderi', 'simmaren']) {
+      const list = activitiesOf(level, S), [section, ...more] = journalOf(S, level), main = list.find(a => a.kind === 'main')
+      expect(more).toEqual([])
+      expect(entries(section).map(e => e.title).sort()).toEqual(list.filter(a => a !== main).map(a => a.title).sort())
+      for (const e of entries(section)) expect(e.at).toBe(list.find(a => a.title === e.title).at ? list.find(a => a.title === e.title).id : null)
+      expect(section.items.at(-1)).toEqual({ text: main.text, done: false, progress: main.progress })
+      expect(section.at).toBe(main.at ? main.id : null)
+    }
+  })
+  test("the refinery: the mission's steps are struck off as they are done, and all is at once in sight", () => {
+    const S = told(), M = S.missions.naste, done = () => journalOf(S, 'raffinaderi')[0].items.filter(i => i.done).map(i => i.text)
+    M.begun = true; expect(done()).toEqual(['Öppna e-posten', 'Ta dig in genom hålet i staketet'])
+    M.photos.skepp = 'x'; expect(done()).toContain('Ta en bild av Eagle S')
+    M.done = true
+    const [section] = journalOf(S, 'raffinaderi')
+    expect(section.items.every(i => i.done)).toBe(true); expect(section.at).toBeNull()
+    expect(section.groups.every(g => g.open)).toBe(true)
+  })
+  test('the simhall: the swim only until its rooms open, then the games by where they are, the group one is in open', () => {
+    const S = told(), M = S.missions.simmaren
+    M.step = 'langder'
+    let [section] = journalOf(S, 'simmaren', 'hall')
+    expect(section.groups).toEqual([]); expect(section.items.map(i => i.done)).toEqual([true, true, false])
+    M.step = 'fritt'; M.cleared = ['kapp'];
+    [section] = journalOf(S, 'simmaren', 'grotta')
+    expect(section.groups.filter(g => g.open).map(g => g.title)).toEqual(['Under entréplanet'])
+    const parts = section.groups.filter(g => g.title !== 'Mer att upptäcka')
+    expect(parts.map(g => g.title)).toEqual(['Entréplan', 'Runt stora hallen', 'Under entréplanet', 'Längst bort'])
+    expect(parts.reduce((n, g) => n + g.entries.length, 0)).toBe(GAMES.length)
+    // (what is done is counted, and lies last)
+    expect(parts[1].count).toBe(`1 av ${parts[1].entries.length}`); expect(parts[1].entries.at(-1).title).toBe('Kapplöpningen')
+    expect(journalOf(S, 'simmaren')[0].groups.filter(g => g.open)).toHaveLength(1)
+  })
+})
