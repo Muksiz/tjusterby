@@ -37,6 +37,8 @@ import { createPause } from './pause.js'
 import { createLeave } from './leave.js'
 import { createCarBox } from './carbox.js'
 import { createLevelMap } from './levelmap.js'
+import { activitiesOf } from './activities.js'
+import { journalOf } from './journal.js'
 import { visit } from './mapsheet.js'
 import { REGIONS } from './regions.js'
 import { MAP_TOOLS, TELEPORTS, TOOLS, TRAFFIC_TOOLS, devQuery } from './devtools.js'
@@ -44,7 +46,7 @@ import { createFps } from './fps.js'
 import { intro, skipOnce } from './intro.js'
 import { createNightfall } from './nightfall.js'
 import { focus, frost } from './focus.js'
-import { SAVE, eraseAll, journalOf, openOf, restoreStory, tickStory } from './state.js'
+import { SAVE, eraseAll, openOf, restoreStory, tickStory } from './state.js'
 
 const $ = s => document.querySelector(s), params = new URLSearchParams(location.search), DEV = params.has('dev'), HELD = DEV && params.has('nobudget')
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -375,14 +377,16 @@ document.addEventListener('visibilitychange', () => { tick = last = performance.
 let atlas = null
 const levelMap = createLevelMap({ onYou: () => backDown(), reduce })
 function lookRound() { const at = atlas?.where(switcher.place.state()); if (at && visit(S.maps, switcher.id, at.id)) save() }
-function showMap(box) {
+// at: the id of an activity to open it at
+function showMap(box, at) {
   levelMap.hide()
   if (!atlas) return pc.pauseMap(box)
   if (!box) return
   lookRound()
   const look = S.maps.looks, id = switcher.id
   if (atlas.lies) { S.maps.looks++; save() }
-  levelMap.show(box, floor => atlas.sheet({ seen: S.maps.seen[id] ?? [], st: switcher.place.state(), look, floor, cleared: S.missions.simmaren.cleared }))
+  const marks = activitiesOf(id, S)
+  levelMap.show(box, floor => atlas.sheet({ marks, seen: S.maps.seen[id] ?? [], st: switcher.place.state(), look, floor, cleared: S.missions.simmaren.cleared }), marks.find(m => m.id === at))
 }
 
 // ---------- the pause menu ----------
@@ -504,7 +508,7 @@ addEventListener('contextmenu', e => { if (e.target === el) e.preventDefault() }
 // ---------- the start ----------
 const pc = createComputer($('#pc'), { story: () => S, open: () => DEV ? REGIONS.map(r => r.id) : openOf(S), issues: () => editions(read(TYCOON_SAVE + (DEV ? '-dev' : ''))), leave: standUp, you: youAt, onYou: backDown, changed: save, sfx, reduce })
 const menu = createPause(pause, {
-  showMap, journal: () => journalOf(S), resume, // (the frame's Esc handed on to this page: not a second one)
+  showMap, journal: () => journalOf(S, atlas ? switcher.id : null, atlas?.where(switcher.place.state())?.id), resume, // (the frame's Esc handed on to this page: not a second one)
   escaping: () => lock.escaping || switcher.place?.frame && performance.now() - pausedAt < 300,
   settings: () => ({ quality, renderer: noGpu ? 'webgl' : engine, dynamicRes: prefs.dynamicRes ? 'on' : 'off', storyFps: prefs.storyFps, autoFollow: prefs.autoFollow ? 'on' : 'off', dev: DEV ? 'on' : 'off', debug: prefs.debug ? 'on' : 'off', stress: String(prefs.debugStress ?? 1), noGpu, master: prefs.vol.master, restart: quality !== initialQuality || engine !== initialRenderer }),
   change(name, value) {

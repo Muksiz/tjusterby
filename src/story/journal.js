@@ -2,7 +2,7 @@
 // a level, that level's own instead: how far its mission has come and, folded in groups, the rest there is to do in it. The
 // list of that is activities.js's, which the level's map shows too; pause.js draws it. No DOM, no three.js (tests/journal.test.js).
 import { ROOMS, UP } from '../world/bath/bathplan.js'
-import { activitiesOf } from './activities.js'
+import { KINDS, activitiesOf } from './activities.js'
 import { MISSIONS } from './state.js'
 import { GOALS, STEPS } from './swim.js'
 
@@ -13,8 +13,8 @@ const mail = S => S.mails.naste ? [{ text: 'Öppna e-posten', done: S.mails.nast
 // what has been done of a level's mission, in order. What to do now is the list's own (kind 'main')
 const DONE = {
   naste: S => {
-    const { begun, photos, done } = S.missions.naste
-    return [...mail(S), ...[[begun, 'Ta dig in genom hålet i staketet'], [photos.fat, 'Hitta tecken på vad Eagle S ska lasta'], [photos.skepp, 'Ta en bild av Eagle S'], [done, 'Ta dig ut med bilderna']].filter(([on]) => on).map(([, text]) => ({ text, done: true }))]
+    const { begun, photos } = S.missions.naste
+    return [...mail(S), ...[[begun, 'Ta dig in genom hålet i staketet'], [photos.fat, 'Hitta tecken på vad Eagle S ska lasta'], [photos.skepp, 'Ta en bild av Eagle S']].filter(([on]) => on).map(([, text]) => ({ text, done: true }))]
   },
   simmaren: S => STEPS.slice(0, STEPS.indexOf(S.missions.simmaren.step)).map(k => ({ text: GOALS[k], done: true })),
 }
@@ -23,24 +23,26 @@ const DONE = {
 const FAR = ['labyrint', 'djungel', 'fot', 'kanal', 'strom', 'skymning'], UNDER = ['grotta', 'blakalla', 'vita', 'neon', 'rosa', 'is']
 const PARTS = ['Entréplan', 'Runt stora hallen', 'Under entréplanet', 'Längst bort']
 const partOf = Object.fromEntries(Object.entries(ROOMS).map(([id, r]) => [r.name, PARTS[r.y === UP ? 0 : UNDER.includes(id) ? 2 : FAR.includes(id) ? 3 : 1]]))
-const KINDS = { side: 'Sidouppdrag', game: 'Minispel', other: 'Annat att göra' }
 const groupOf = (level, a) => level === 'simmaren' && a.kind === 'game' && partOf[a.place] || KINDS[a.kind]
 
-// level: the place's id (places.js); room: the name of the room or part of it the player is in, if known.
-// Returns [{ id, title, items: [{ text, done }], at, groups: [{ title, count, open, entries: [{ title, where, text, progress, done, at }] }] }]
+// (as many as this all lie open at once)
+const FEW = 12
+
+// level: the place's id (places.js); room: the id of the room or part of it the player is in (mapsheet.js where), if known.
+// Returns [{ id, title, items: [{ text, done, progress }], at, groups: [{ title, count, open, entries: [{ title, where, text, progress, done, at }] }] }]
 // at: the id by which the map finds it, or null
 export function journalOf(S, level = null, room = null) {
   const list = level ? activitiesOf(level, S) : [], mission = missionIn(level)
   if (!list.length) return S.mails.naste ? [{ id: 'naste', title: MISSIONS.naste.title, items: mail(S), at: null, groups: [] }] : []
   const now = list.find(a => a.kind === 'main'), names = [...new Set(level === 'simmaren' ? [...PARTS, ...Object.values(KINDS)] : Object.values(KINDS))]
   const rest = list.filter(a => a.kind !== 'main'), groups = names.map(title => ({ title, all: rest.filter(a => groupOf(level, a) === title) })).filter(g => g.all.length)
-  const here = groups.find(g => g.all.some(a => a.place === room)) ?? groups[0]
+  const here = groups.find(g => g.all.some(a => a.at?.room === room)) ?? groups[0]
   return [{
     id: level, title: mission ? MISSIONS[mission].title : TITLES[level] ?? '',
-    items: [...DONE[mission]?.(S) ?? [], ...(now && !now.done ? [{ text: now.text, done: false }] : [])],
+    items: [...DONE[mission]?.(S) ?? [], ...(now ? [{ text: now.text, done: now.done, progress: now.progress }] : [])],
     at: now && !now.done && now.at ? now.id : null,
     groups: groups.map(g => ({
-      title: g.title, count: `${g.all.filter(a => a.done).length} av ${g.all.length}`, open: g === here,
+      title: g.title, count: `${g.all.filter(a => a.done).length} av ${g.all.length}`, open: rest.length <= FEW || g === here,
       // (what is left comes first)
       entries: [...g.all].sort((a, b) => a.done - b.done).map(a => ({ title: a.title, where: a.place, text: a.text, progress: a.progress, done: a.done, at: a.at ? a.id : null })),
     })),

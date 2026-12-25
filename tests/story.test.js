@@ -8,7 +8,7 @@ import { gridAt, pack, unpack } from '../src/story/pack.js'
 import { GAMES } from '../src/story/swimgames.js'
 import { REGIONS, RECT, explored, regionAt } from '../src/story/regions.js'
 import { createMapCam, MAX } from '../src/story/mapcam.js'
-import { eraseAll, MAILS, MISSIONS, TIP_AT, freshStory, inbox, journalOf, missionsOf, openOf, readMail, restoreStory, tickStory, unread } from '../src/story/state.js'
+import { eraseAll, MAILS, MISSIONS, TIP_AT, freshStory, inbox, missionsOf, openOf, readMail, restoreStory, tickStory, unread } from '../src/story/state.js'
 import { LINES, STEPS, createNaste, freshNaste } from '../src/story/naste.js'
 import { FADE, HOLE as MAP_HOLE, SMOKERS, START, START_T, createOuting, holeAt, turnTo } from '../src/story/drive.js'
 import { landView } from '../src/story/view.js'
@@ -61,17 +61,6 @@ describe('the mail', () => {
     expect(S.missions.naste).toEqual(freshNaste()); expect(inbox(S).map(m => m.id)).toEqual(['naste']); expect(S.tod).toBeNull()
   })
   test('every mission a mail gives exists', () => { for (const m of MAILS) if (m.mission) expect(MISSIONS[m.mission]).toBeDefined() })
-})
-
-describe('the journal', () => {
-  test('the first mission comes with its mail, and its mail read is struck off', () => {
-    const S = freshStory(), item = done => [{ id: 'naste', title: 'Välkommen till familjen', items: [{ text: 'Öppna e-posten', done }] }]
-    expect(journalOf(S)).toEqual([])
-    tickStory(S, .1); expect(journalOf(S)).toEqual([])
-    tickStory(S, TIP_AT); expect(journalOf(S)).toEqual(item(false))
-    readMail(S, 'naste'); expect(journalOf(S)).toEqual(item(true))
-    expect(journalOf(restoreStory(JSON.parse(JSON.stringify(S))))).toEqual(item(true))
-  })
 })
 
 describe('the map', () => {

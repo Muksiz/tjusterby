@@ -2,7 +2,7 @@
 // sea are there from the start; the units, the houses and the rest come as they are visited, and what is up in the air (the
 // pipe racks' walkways, the bridge from warehouse 5) is drawn over what is under it. Nothing is ever said of the hall under the
 // control building, or of the tank that is a sauna, before they are found. No DOM, no three.js.
-import { box, moved } from '../../story/mapsheet.js'
+import { box, marksOn, moved } from '../../story/mapsheet.js'
 import { BAYS, BUNDS, CANOPY, FENCE, TANKS, TERMINAL, UNITS } from '../refineryplan.js'
 import { FLARE_AT, HOUSE_FLOORS, SHIP, SHIP_AT, fromHarbour } from './oilplan.js'
 import { CONTROL, HOUSES, OLD_AT, OLD_RECTS, PARK, RACK_PATHS, R, ROAD_RECTS, S, TWINS, X, Z, houseRect } from './oilground.js'
@@ -64,7 +64,7 @@ const GROUND = [
   // (the way through the old corner is overgrown: no road there)
   ...ROAD_RECTS.filter(r => r[1] < OLD_AT[1]).map(r => ({ s: 'road', p: quad(r) })),
 ]
-export function sheet({ seen, st }) {
+export function sheet({ seen, st, marks = [] }) {
   const here = where(st)?.id ?? null, known = AREAS.filter(a => seen.includes(a.id)).sort((a, b) => !!a.high - !!b.high)
-  return { under: GROUND, areas: known.map(a => ({ id: a.id, name: a.name, here: a.id === here, line: a.line, shapes: moved(a.shapes, {}) })), dot: [st.x, st.z], say: st.room, beside: true }
+  return { under: GROUND, areas: known.map(a => ({ id: a.id, name: a.name, here: a.id === here, line: a.line, shapes: moved(a.shapes, {}) })), dot: [st.x, st.z], marks: marksOn(marks, p => [p.x, p.z]), say: st.room, beside: true }
 }

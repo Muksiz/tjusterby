@@ -204,19 +204,21 @@ export const BIRD_SAYS = {
 }
 
 // ---------- the notebook ----------
-// what of it the player has come across: { title, text, done }
-export function bookOf(K) {
-  const o = [], add = (on, title, text, done) => { if (on) o.push({ title, text: done && !text ? 'Klart' : text, done: !!done }) }
-  add(K.docs.length, 'Arkivet 1975', K.docs.length < DOCS_AT.length ? `${K.docs.length} av ${DOCS_AT.length} lådor. De har spritt ut dem över hela raffinaderiet` : 'Samma åtta, då som nu', K.docs.length === DOCS_AT.length)
-  add(K.coffee, 'Nattskiftets kaffe', K.coffee === 'klar' ? 'Göran gav mig kortet till personalhissen vid facklan' : K.coffee === 'kopp' ? 'Bär koppen till Göran i Södra kontrollen. Spring inte' : 'Göran vill ha kaffe från automaten i kontrollhuset, längst i väster', K.coffee === 'klar')
-  add(K.note, 'Släck facklan', K.dark ? 'Äntligen mörkt' : `Först den som sjunger, söder om kloten. Sen den som gråter, bakom aulan. Sist den som fryser, öster om lastbilarna${K.turned ? `. ${K.turned} av 3` : ''}`, K.dark)
-  add(K.race, 'Cykelloppet', `Bästa tid ${clock(K.race)}. Siv har ${clock(RIDERS[0].time)}`, K.race && K.race < RIDERS[0].time)
-  add(K.slide, 'Genvägen ner', K.clean ? `Hela vägen utan en smäll. Bästa tid ${clock(K.slide)}` : `Bästa tid ${clock(K.slide)}. Kom ner på under 45 sekunder utan att slå i en enda ventil`, K.clean)
-  add(K.bowl, 'Nattskiftets bowling', `Bäst ${K.bowl} poäng. Siv har ${BOWLERS[0].points}`, K.bowl > BOWLERS[0].points)
-  add(K.heard || K.tune, 'Cisternerna', K.tune ? 'De kan den utantill nu' : 'Spela högtalarens melodi på de sex cisternerna', K.tune)
-  add(K.cat, 'Bensa', { efterlyst: 'Följ tassavtrycken från matsalen', spar1: 'Hon sprang österut. Följ avtrycken', spar2: 'Hon sprang igen. Följ avtrycken, förbi kloten', hungrig: 'Hon vill ha något. Titta i matsalens kylrum', fisk: 'Ge henne gäddan', famnen: 'Kör hem henne till korgen vid matsalen. Försiktigt', hemma: 'Bensa ligger i sin korg' }[K.cat], K.cat === 'hemma')
-  add(K.sauna.length || K.bathed || K.knocked, 'Cistern 35', K.bathed >= 3 ? 'Tre bad kastade. Ingen har sett något' : K.sauna.length === 3 ? 'Knacka på' : `De vill se handduk, skopa och vihta. ${K.sauna.length} av 3`, K.bathed >= 3)
-  add(K.vest, 'Skyddsinspektören', K.diploma ? 'Diplomerad. Noll anmärkningar' : K.faults.length < FAULTS.length ? `${K.faults.length} av ${FAULTS.length} tokigheter fotograferade` : 'Lämna in rapporten i den röda lådan vid huvudkontoret', K.diploma)
-  add(K.birds.length, 'Naturspalten', `${K.birds.length} av ${BIRDS.length} fåglar. Zooma, och smyg`, K.birds.length === BIRDS.length)
+// all eleven, each { id, met: whether the player has come across it, title, text: where to go next, done }
+export function sideOf(K) {
+  const o = [], add = (id, met, title, text, done) => o.push({ id, met: !!met, title, text, done: !!done })
+  add('arkivet', K.docs.length, 'Arkivet 1975', K.docs.length < DOCS_AT.length ? `${K.docs.length} av ${DOCS_AT.length} lådor. De har spritt ut dem över hela raffinaderiet` : 'Samma åtta, då som nu', K.docs.length === DOCS_AT.length)
+  add('kaffe', K.coffee, 'Nattskiftets kaffe', K.coffee === 'klar' ? 'Göran gav mig kortet till personalhissen vid facklan' : K.coffee === 'kopp' ? 'Bär koppen till Göran i Södra kontrollen. Spring inte' : 'Göran vill ha kaffe från automaten i kontrollhuset, längst i väster', K.coffee === 'klar')
+  add('facklan', K.note, 'Släck facklan', K.dark ? 'Äntligen mörkt' : `Först den som sjunger, söder om kloten. Sen den som gråter, bakom aulan. Sist den som fryser, öster om lastbilarna${K.turned ? `. ${K.turned} av 3` : ''}`, K.dark)
+  add('loppet', K.race, 'Cykelloppet', `Bästa tid ${clock(K.race)}. Siv har ${clock(RIDERS[0].time)}`, K.race && K.race < RIDERS[0].time)
+  add('genvagen', K.slide, 'Genvägen ner', K.clean ? `Hela vägen utan en smäll. Bästa tid ${clock(K.slide)}` : `Bästa tid ${clock(K.slide)}. Kom ner på under 45 sekunder utan att slå i en enda ventil`, K.clean)
+  add('bowling', K.bowl, 'Nattskiftets bowling', `Bäst ${K.bowl} poäng. Siv har ${BOWLERS[0].points}`, K.bowl > BOWLERS[0].points)
+  add('cisternerna', K.heard || K.tune, 'Cisternerna', K.tune ? 'De kan den utantill nu' : 'Spela högtalarens melodi på de sex cisternerna', K.tune)
+  add('bensa', K.cat, 'Bensa', { efterlyst: 'Följ tassavtrycken från matsalen', spar1: 'Hon sprang österut. Följ avtrycken', spar2: 'Hon sprang igen. Följ avtrycken, förbi kloten', hungrig: 'Hon vill ha något. Titta i matsalens kylrum', fisk: 'Ge henne gäddan', famnen: 'Kör hem henne till korgen vid matsalen. Försiktigt', hemma: 'Bensa ligger i sin korg' }[K.cat], K.cat === 'hemma')
+  add('bastun', K.sauna.length || K.bathed || K.knocked, 'Cistern 35', K.bathed >= 3 ? 'Tre bad kastade. Ingen har sett något' : K.sauna.length === 3 ? 'Knacka på' : `De vill se handduk, skopa och vihta. ${K.sauna.length} av 3`, K.bathed >= 3)
+  add('inspektoren', K.vest, 'Skyddsinspektören', K.diploma ? 'Diplomerad. Noll anmärkningar' : K.faults.length < FAULTS.length ? `${K.faults.length} av ${FAULTS.length} tokigheter fotograferade` : 'Lämna in rapporten i den röda lådan vid huvudkontoret', K.diploma)
+  add('faglar', K.birds.length, 'Naturspalten', `${K.birds.length} av ${BIRDS.length} fåglar. Zooma, och smyg`, K.birds.length === BIRDS.length)
   return o
 }
+// what of it the player has come across
+export const bookOf = K => sideOf(K).filter(q => q.met).map(({ title, text, done }) => ({ title, text, done }))
