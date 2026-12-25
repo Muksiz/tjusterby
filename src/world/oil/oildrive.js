@@ -23,11 +23,13 @@ export const WHEEL = { van: .355, bike: .345 }
 // a point of a ride's in the world
 export const outOf = (q, lx, lz, o = { x: 0, z: 0 }) => { const c = Math.cos(q.h), s = Math.sin(q.h); o.x = q.x + lx * c + lz * s; o.z = q.z - lx * s + lz * c; return o }
 const GEARS = [0, 4.6, 8.6, 13.4, 18.5, 30]
+// a van's revs a minute out of its q.rpm (.2: idling), as its dial shows them and its engine sounds (audio/vansound.js)
+export const dieselRevs = k => 4150 * k
 
 // indoors(x, z, y): is that inside a house (no place for a van). env: createEnv()'s, without the rides in it. movers: [{ push(x, z, y, r, o) }...] what else moves there (trucks, people). racks: bicycle racks besides oilstands.js's
 export function createRides({ env, movers = [], racks = [], gate = GATE_AT.x + 3.4, indoors = () => false } = {}) {
   const list = [], _p = { x: 0, z: 0 }, _q = { x: 0, z: 0 }, _w = { x: 0, z: 0 }, was = {}, _e = { land: 0, fell: false }
-  const add = (kind, s) => list.push({ id: list.length, kind, K: KINDS[kind], home: s, x: s.x, z: s.z, h: s.h, y: 0, v: 0, steer: 0, pitch: 0, roll: 0, lean: 0, spin: 0, dive: 0, diveV: 0, sway: 0, swayV: 0, lights: false, brake: false, horn: 0, gear: 1, rpm: 0, load: 0, crank: 0, bump: 0, moved: false, idle: 0, blocking: 0, ...freshWheelie(), ys: [0, 0, 0, 0], r: kind === 'van' ? 1.6 : .7 })
+  const add = (kind, s) => list.push({ id: list.length, kind, K: KINDS[kind], home: s, x: s.x, z: s.z, h: s.h, y: 0, v: 0, steer: 0, pitch: 0, roll: 0, lean: 0, spin: 0, dive: 0, diveV: 0, sway: 0, swayV: 0, lights: false, brake: false, horn: 0, gear: 1, slack: 0, rpm: 0, load: 0, crank: 0, bump: 0, moved: false, idle: 0, blocking: 0, ...freshWheelie(), ys: [0, 0, 0, 0], r: kind === 'van' ? 1.6 : .7 })
   for (const s of VANS) add('van', s)
   for (const s of [...BIKES, ...bikesIn(racks)]) add('bike', s)
 
@@ -49,7 +51,7 @@ export function createRides({ env, movers = [], racks = [], gate = GATE_AT.x + 3
     const y = b + (f - b) * -K.back / L, p = Math.atan2(f - b, L), r = K.track ? Math.atan2((Y[0] + Y[2] - Y[1] - Y[3]) / 2, K.track * 2) : 0
     q.y += (y - q.y) * k; q.pitch += (p - q.pitch) * k; q.roll += (r - q.roll) * k
   }
-  function park(q) { const s = q.home; q.x = s.x; q.z = s.z; q.h = s.h; q.v = q.steer = q.lean = q.dive = q.sway = q.diveV = q.swayV = 0; q.moved = q.lights = q.brake = false; steady(q); q.blocking = q.idle = q.rpm = q.load = 0; stand(q, q.x, q.z, q.h, true); settle(q); level(q, 1) }
+  function park(q) { const s = q.home; q.x = s.x; q.z = s.z; q.h = s.h; q.v = q.steer = q.lean = q.dive = q.sway = q.diveV = q.swayV = 0; q.moved = q.lights = q.brake = false; steady(q); q.blocking = q.idle = q.rpm = q.load = q.slack = 0; stand(q, q.x, q.z, q.h, true); settle(q); level(q, 1) }
   list.forEach(park)
 
   // out of the way of every ride but `not`: a circle at (x, z), feet at y, into p; true if one was there
@@ -184,8 +186,11 @@ export function createRides({ env, movers = [], racks = [], gate = GATE_AT.x + 3
         const m = Math.min(dt, .033)
         for (let left = dt; left > 1e-4; left -= m) { q.diveV += ((clamp(acc, -11, 6) * .0042 - q.dive) * 95 - q.diveV * 11) * m; q.dive += q.diveV * m; q.swayV += ((clamp(side, -9, 9) * .0062 - q.sway) * 80 - q.swayV * 9) * m; q.sway += q.swayV * m }
         const s = Math.abs(q.v)
+        const gear = q.gear
         while (q.gear < 5 && s > GEARS[q.gear] * .97) q.gear++
         while (q.gear > 1 && s < GEARS[q.gear - 1] * .74) q.gear--
+        // (the clutch is down for a moment; nothing but the engine's sound knows of it)
+        q.slack = q.gear === gear ? Math.max(0, q.slack - dt / .34) : 1
         q.rpm += (Math.max(.17, .2 + s / GEARS[q.gear] * .72 - (q.gear > 1 ? .06 : 0)) + q.load * .05 - q.rpm) * ease(dt, 6)
       } else q.lean += (clamp(Math.atan(side / 9.8) + (Math.abs(q.v) < .3 ? -.09 : 0), -.55, .55) - q.lean) * ease(dt, 6)
       if (event.hit < .6) event.hit = 0

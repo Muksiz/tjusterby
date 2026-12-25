@@ -19,7 +19,8 @@ export function poly(pts, r = 0) {
 export const both = (...f) => (u, v) => Math.max(...f.map(g => g(u, v)))
 
 // surf(u, v, depth): the surface there, depth metres under its skin. zones: tried in turn, [{ f, p: its paint (null: open),
-// to: another Buf (glass), sink: how deep it lies, lip: the paint of the edge down to it }], then `rest`. out(u, v): which
+// to: another Buf (glass), sink: how deep it lies, lip: the paint of the edge down to it, or to `deep` if that is deeper (past
+// a pane, in to the lining) }], then `rest`. out(u, v): which
 // way is outwards (+1 or -1 of the cross product). depth: of all of it; flip: seen from inside
 export function skin(buf, { surf, u: [u0, u1, nu], v: [v0, v1, nv], zones, rest, depth = 0, flip = false }) {
   const seen = new Map(), e = 2e-3
@@ -51,7 +52,7 @@ export function skin(buf, { surf, u: [u0, u1, nu], v: [v0, v1, nv], zones, rest,
       })
     }
     if (z.p) fan(inn, z.to ?? buf, depth + (z.sink ?? 0), z.p, i)
-    if (z.lip && edge?.length === 2) lip(edge[0], edge[1], depth, depth + (z.sink || z.deep || .04), z.lip, z.f)
+    if (z.lip && edge?.length === 2) lip(edge[0], edge[1], depth, depth + (Math.max(z.sink || 0, z.deep || 0) || .04), z.lip, z.f)
     if (out) cut(out, i + 1)
   }
   for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
