@@ -2,7 +2,7 @@
 // Built on the first camera switch. Fixed trim, moving wheel and one screen. The Supra's trim and wheel: supracabin.js.
 import * as THREE from 'three/webgpu'
 import { roundel } from './roundel.js'
-import { alloy, black, blue, box, button, edge, ice, leather, mirror, nearEye, pad, red, ring, shadeTrim, sheet } from './cabinparts.js'
+import { alloy, black, blue, box, button, edge, ice, leather, mirrorGlass, nearEye, pad, placed, red, ring, shadeTrim, sheet } from './cabinparts.js'
 import { SUPRA_EYE, supraSteeringWheel, supraTrim } from './supracabin.js'
 import { part } from '../../world/kit.js'
 import { KMH, steerMax } from '../../world/walk.js'
@@ -75,7 +75,7 @@ function trim() {
     box(leather, -.28, 1.507, 0, 1.225, .08, 1.5),
     box(black, .55, 1.396, 0, .06, .115, .052),
     box(black, .485, 1.33, 0, .047, .084, .255, 0, 0, .17),
-    mirror(.458, 1.33, -.005, .239, .069, .17),
+    ...placed([mirrorGlass(.239, .069)], { x: .458, y: 1.33, z: -.005, ry: .17 }),
     // Behind the front seats, seen over the right shoulder: the floor, the back seat and its shelf under the rear window.
     box(black, -1.6, .385, 0, 1.2, .14, 1.77),
     box(leather, -1.42, .56, 0, .52, .2, 1.5),
@@ -104,7 +104,7 @@ function trim() {
       box(black, .575, .995, s * .928, .108, .058, .2),
       part(new THREE.SphereGeometry(1, 16, 8), black, { x: .596, y: 1.064, z: s * 1.04, sx: .071, sy: .081, sz: .143 }),
       box(black, .498, 1.065, s * 1.015, .022, .131, .237, 0, 0, -s * .32),
-      mirror(.481, 1.065, s * 1.02, .212, .106, -s * .32))
+      ...placed([mirrorGlass(.212, .106)], { x: .481, y: 1.065, z: s * 1.02, ry: -s * .32 }))
     parts.push(box(leather, .26, .939, -.36 + .228 * s, .037, .033, .087))
     for (let i = 0; i < 3; i++) parts.push(box(alloy, .24, .939, -.36 + s * (.222 + .007 * i), .003, .014, .002))
     for (let i = 0; i < 51; i++) parts.push(box(edge, .303, .911, s * (.009 + i * .017), .003, .002, .009))

@@ -105,27 +105,6 @@ function seat(z, side) {
 }
 
 // ---------- the mirrors ----------
-const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k), step = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
-const SKY = [.13, .175, .22], HAZE = [.3, .34, .37], LAND = [.035, .047, .038], TAR = [.062, .066, .074], DARK = [.012, .014, .019]
-// (what is behind: the sky, a bright horizon at v0, dark land and the road running off to a point at u0)
-function behind(u, v, u0, v0) {
-  const d = v0 - v
-  if (d < 0) return mix(HAZE, SKY, step(0, .8, -d))
-  const road = step(.12, 0, Math.abs(u - u0 - d * .1) - d * .62)
-  return mix(mix(LAND, TAR, road), HAZE, step(.09, 0, d) * .55)
-}
-// the wing mirror's: the car's own blue flank at its inner edge, s: which side of the car
-const wingView = s => (u, v) => {
-  const inner = -s * u, flank = .6 + .22 * step(-.9, .5, -v), k = step(-.05, .05, inner - flank)
-  return mix(behind(s * u, v, -.1, .16), mix([.05, .13, .19], [.16, .42, .6], step(-.7, .35, v) * step(.75, .3, v)), k)
-}
-// the inside one's: the rear window between the dark pillars, a headrest up on each side of it
-function cabinView(u, v) {
-  const window = step(.05, -.05, Math.abs(u) - .8 + .16 * v) * step(.08, -.08, Math.abs(v - .1) - .56)
-  const rest = Math.max(...[-.52, .5].map(at => step(.07, -.07, Math.abs(u - at) - .15) * step(.1, -.1, v + .02)))
-  return mix(DARK, behind(u * 1.5, v, .05, .12).map(c => c * .8), window * (1 - rest))
-}
-
 // the wing mirror on side s, built round its glass, which faces the driver
 function wingMirror(s) {
   const parts = [
@@ -134,7 +113,7 @@ function wingMirror(s) {
     pillow(gloss, .038, -.044, s * .002, .09, .036, .222, .016, 0, 0, 0, 2),
     pillow(0xe89a2c, .066, -.018, s * .1, .05, .008, .04, .003),
     pillow(gloss, .006, 0, 0, .022, .126, .23, .01, 0, 0, 0, 2),
-    mirrorGlass(.206, .1, 24, 16, wingView(s), s * .05).translate(-.0062, 0, 0),
+    mirrorGlass(.206, .1, s * .05).translate(-.0062, 0, 0),
     // the blind spot's warning lamp, in the glass's outer corner
     box(0xb98a35, -.0068, .03, s * .087, .001, .008, .004, 0, .4), box(0xb98a35, -.0068, .03, s * .08, .001, .008, .004, 0, -.4),
   ]
@@ -144,7 +123,7 @@ function wingMirror(s) {
 function insideMirror() {
   const parts = [
     pillow(gloss, .016, 0, 0, .034, .074, .238, .016, 0, 0, 0, 2), pillow(edge, .0005, 0, 0, .006, .0725, .2365, .0028),
-    mirrorGlass(.23, .066, 44, 14, cabinView).translate(-.0031, 0, 0),
+    mirrorGlass(.23, .066).translate(-.0031, 0, 0),
     pillow(gloss, .004, -.0375, 0, .014, .008, .05, .003), box(0x54c878, -.0035, -.0375, .016, .002, .0025, .004),
   ]
   return [

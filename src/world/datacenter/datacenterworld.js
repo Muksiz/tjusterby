@@ -126,7 +126,7 @@ export async function buildDatacenterWorld({ el, keys, lock = null, zoom = NO_ZO
     if (near.lift) { if (!lifts.go(me)) return false; sound('locker'); tell(); return true }
     if (near.exit) { if (!onExit) return false; leaving = true; onExit(); return true }
     if (near.to) { const [room, x, z, yaw] = near.to; Object.assign(me, { room, x, z, y: ROOMS[room].y, yaw, legs: createLegs() }); sound('doorOpen'); tell(); return true }
-    if (near.title) { onNote?.({ title: near.title, text: near.text }); sound(near.ring ? 'key' : 'paper') }
+    if (near.title) { onNote?.({ title: near.speaks ? near.title : '', text: near.text }); sound(near.ring ? 'key' : 'paper') }
     return true
   }
 

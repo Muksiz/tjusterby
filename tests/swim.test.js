@@ -18,7 +18,7 @@ const LANE = -45.1875, env = createBathEnv(), DT = 1 / 30, { PI } = Math
 function play(kept = freshSwim(), seed = 7) {
   const g = { kept, me: createBather(), input: { f: 0, s: 0 }, eyes: { x: 0, y: 0, z: 0 }, p: {}, said: [], cards: [], sounds: [], rides: [], voids: 0, asked: null, sitting: null, moved: null }
   const swim = g.swim = createSwim(kept, {
-    say: (who, text) => { expect(who).not.toBe('Du'); g.said.push(text) }, sound: (...a) => g.sounds.push(a), card: (a, b) => g.cards.push([a, b]), ask: (q, answers, then) => { g.asked = { q, answers, reply: then } }, warp: at => { g.moved = at },
+    say: text => g.said.push(text), tell: text => g.said.push(text), sound: (...a) => g.sounds.push(a), card: text => g.cards.push(text), ask: (q, answers, then) => { g.asked = { q, answers, reply: then } }, warp: at => { g.moved = at },
     lift: dy => { g.me.y += dy }, ride: (points, then) => { g.rides.push(points); g.over = then }, void: () => { g.voids++ }, rnd: mulberry(seed),
   })
   const see = () => { g.eyes.x = g.me.x; g.eyes.y = g.me.y + BATHER.eye + g.me.lift; g.eyes.z = g.me.z }

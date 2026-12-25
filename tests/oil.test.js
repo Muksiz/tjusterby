@@ -5,11 +5,11 @@ import { SHEDS, shedAt, shedDoor, shedOf } from '../src/world/oil/oilsheds.js'
 import '../scripts/lib/canvas-stub.js'
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { BOX, DECK, FLARE_AT, GATE_AT, HOUSES, LOTS, PARK, ROAD_RECTS, SEA, SHIP_AT, SPAWN, X, Z, buildPlan, fromHarbour, ground, houseRect, inWild, indoorsAt, inside, lift, mapX, mapZ, whereAt, wooded } from '../src/world/oil/oilplan.js'
-import { BODY, createClimber, createEnv, grab, stepClimber } from '../src/world/oil/oilwalk.js'
+import { BODY, CLIMB, climbWay, createClimber, createEnv, grab, stepClimber } from '../src/world/oil/oilwalk.js'
 import { CONTROL, storyGround } from '../src/world/oil/oilground.js'
 import { LINKS, unitAt } from '../src/world/oil/oillinks.js'
 import { LAAVU, TRAIL } from '../src/world/oil/oilforest.js'
-import { createSite } from '../src/world/oil/oilkit.js'
+import { RAIL_AT, cageBars, createSite } from '../src/world/oil/oilkit.js'
 import { fireEngine, letterEngine } from '../src/assets/oil/fireengine.js'
 import { createLand } from '../src/assets/oil/land.js'
 import { reach } from '../src/world/oil/oilreach.js'
@@ -124,16 +124,43 @@ describe('climbing', () => {
       } finally { storyGround(false) }
     }
   })
-  test('up a ladder with forward, down with back, and off at both ends', () => {
-    const l = plan.site.ladders.find(q => q.y0 - ground(q.x, q.z) < .3 && q.y1 - q.y0 > 5), me = createClimber({ x: l.x, z: l.z, y: l.y0, yaw: Math.atan2(-l.fx, -l.fz) })
-    grab(me, { ladder: l, end: 'foot' })
-    expect(walk(me, { f: 1 }, (l.y1 - l.y0) / BODY.climb + 2)).toBeTruthy()
-    expect(me.on).toBe(null)
-    expect(me.y).toBeCloseTo(l.y1, 1)
-    grab(me, env.ladderAt(me.x, me.z, me.y))
-    walk(me, { f: -1 }, (l.y1 - l.y0) / BODY.climb + 3)
-    expect(me.on).toBe(null)
-    expect(me.y).toBeLessThan(l.y0 + .6)
+  const tall = () => plan.site.ladders.find(q => q.y0 - ground(q.x, q.z) < .3 && q.y1 - q.y0 > 5)
+  const atFoot = (l, pitch = 0) => createClimber({ x: l.x, z: l.z, y: l.y0, yaw: Math.atan2(-l.fx, -l.fz), pitch })
+  test('a whole ladder up and down again with forward alone, looking where one goes', () => {
+    const l = tall(), me = atFoot(l, .7), secs = (l.y1 - l.y0) / BODY.climb + 1
+    grab(me, { ladder: l, end: 'foot' }); expect(walk(me, { f: 1 }, secs)).toBeTruthy()
+    expect(me.on).toBe(null); expect(me.y).toBeCloseTo(l.y1, 1)
+    // (from the top the eyes are turned down it, so forward doesn't take one straight off again)
+    me.pitch = 0; grab(me, env.ladderAt(me.x, me.z, me.y)); walk(me, {}, .5); expect(climbWay(me.pitch)).toBeLessThan(-.7)
+    walk(me, { f: 1 }, secs * 1.5); expect(me.on).toBe(null); expect(me.y).toBeLessThan(l.y0 + .6)
+  })
+  test('the way one looks, as in Half-Life: back is the other way, level is slow, Shift faster', () => {
+    const l = tall(), pace = (pitch, input) => { const me = atFoot(l, pitch); me.on = l; me.y = (l.y0 + l.y1) / 2; const y = me.y; for (let t = 0; t < 6; t++) stepClimber(me, input, 1 / 60, env); return (me.y - y) * 10 }
+    for (const run of [false, true]) {
+      const full = run ? BODY.dash : BODY.climb
+      for (const [pitch, f, v] of [[.8, 1, 1], [.8, -1, -1], [-.8, 1, -1], [-.8, -1, 1], [0, 1, CLIMB.slow], [0, -1, -CLIMB.slow], [-.3, 1, -CLIMB.slow], [.8, 0, 0]]) expect([pitch, f, pace(pitch, { f, run })]).toEqual([pitch, f, expect.closeTo(v * full, 5)])
+    }
+  })
+  test('walking into a ladder takes hold of it, but not looking down: down at its foot one stays off it', () => {
+    const l = tall(), into = pitch => { const me = atFoot(l, pitch); me.x -= l.fx * .3; me.z -= l.fz * .3; let on = 0; for (let t = 0; t < 1; t += 1 / 30) { stepClimber(me, { f: 1 }, 1 / 30, env); if (me.on) on++ } return on }
+    expect(into(-.05)).toBeGreaterThan(20); expect(into(-.7)).toBe(0)
+    const me = atFoot(l, -.7); grab(me, { ladder: l, end: 'foot' }); walk(me, {}, .5); expect(climbWay(me.pitch)).toBeGreaterThan(0)
+  })
+  test('a safety cage hangs together: every hoop on both side rails, every upright on the hoops, room for the climber', () => {
+    for (const [y0, y1] of [[0, 5.1], [.03, 24], [12, 30.5]]) {
+      const bars = cageBars(y0, y1), hoops = bars.filter(([a, e]) => a[1] === e[1]), ups = bars.filter(([a, e]) => a[1] !== e[1]), ys = [...new Set(hoops.map(([a]) => a[1]))]
+      for (const y of ys) {
+        const ring = hoops.filter(([a]) => a[1] === y)
+        expect(ring[0][0]).toEqual([0, y, RAIL_AT]); expect(ring.at(-1)[1]).toEqual([0, y, -RAIL_AT])
+        for (let i = 1; i < ring.length; i++) expect(ring[i][0]).toEqual(ring[i - 1][1])
+      }
+      const joints = new Set(hoops.flat().filter(Array.isArray).map(String))
+      for (const [a, e] of ups) expect([joints.has(String(a)), joints.has(String(e))]).toEqual([true, true])
+      for (let i = 1; i < ys.length; i++) expect(ys[i] - ys[i - 1]).toBeLessThanOrEqual(1.2 + 1e-9)
+      expect(ys[0] - y0).toBeCloseTo(2.3); expect(ys.at(-1) - y1).toBeCloseTo(1.07)
+      // (the body, .42 behind the rungs, is well inside)
+      for (const [a, e] of hoops) if (a[0] > .05 && e[0] > .05) expect(Math.hypot((a[0] + e[0]) / 2 - .42, (a[2] + e[2]) / 2)).toBeGreaterThan(BODY.r)
+    }
   })
   test('a ledge without stairs stops the walker', () => {
     const d = plan.site.decks.find(q => !q.r1 && q.y > 12 && q.x1 - q.x0 > 12 && q.z1 - q.z0 > 12)
