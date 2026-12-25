@@ -13,7 +13,7 @@ const LIST = [
   ...S(560, 400, 'havet', 'fyren', 'bjorkar', 'algen', 'segel', 'vinter', 'stilleben', 'haren'), ...S(300, 380, 'portrattA', 'portrattB'), ...S(170, 130, names('foto', 16)), ...S(200, 140, names('vykort', 8)), ...S(230, 170, names('barn', 5)),
   ...S(860, 600, 'sjokort'), ...S(420, 230, 'bonadA', 'bonadB'), ...S(380, 380, 'alfabet'),
   // papers
-  ...S(400, 560, 'borgabladet', 'gupibladet', 'almanacka'), ...S(300, 400, 'korsord', 'monster', 'noterA', 'noterB', 'brev'), ...S(200, 260, names('recept', 5)), ...S(400, 270, 'uppslagA', 'uppslagB', 'album'), ...S(260, 180, 'frimarken', 'lista', 'telefon'), ...S(110, 110, names('lapp', 6)),
+  ...S(400, 560, 'borgabladet', 'borgabladetB', 'almanacka'), ...S(300, 400, 'korsord', 'monster', 'noterA', 'noterB', 'brev'), ...S(200, 260, names('recept', 5)), ...S(400, 270, 'uppslagA', 'uppslagB', 'album'), ...S(260, 180, 'frimarken', 'lista', 'telefon'), ...S(110, 110, names('lapp', 6)),
   // books and records
   ...S(1920, 300, 'ryggar'), ...S(1920, 200, 'smaryggar'), ...S(190, 270, names('bok', 12)), ...S(256, 256, names('skiva', 8)), ...S(128, 128, 'etikett'), ...S(900, 220, 'tidningsryggar'),
   // packages and labels

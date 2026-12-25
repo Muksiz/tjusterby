@@ -96,14 +96,16 @@ body:has(#ask:not([hidden])) #prompt{display:none}
 
 /* the computer */
 .pc{position:fixed;inset:0;display:grid;grid-template-rows:48px 1fr;background:var(--news);color:var(--ink);transform-origin:0 0;overflow:hidden;will-change:transform}
-.pc header{display:flex;align-items:stretch;background:#000;color:#fff;padding:0 8px;min-width:0}
+.pc header{display:flex;justify-content:space-between;align-items:stretch;background:#000;color:#fff;padding:0 8px;min-width:0}
 .pc nav{display:flex;min-width:0;overflow-x:auto;scrollbar-width:none}
 .pc nav button{padding:0 18px;font-weight:500;color:#a6a6a6;white-space:nowrap;display:flex;align-items:center;gap:8px}
 .pc nav [aria-selected=false]:hover{color:#fff}
 .pc nav [aria-selected=true]{color:#fff;font-weight:600}
-.pc nav button:focus-visible{outline-offset:-4px}
+.pc :is(nav button,.off):focus-visible{outline-offset:-4px}
 .pc nav [aria-selected=true]:focus-visible{outline:none}
 .pc nav i{font:700 12px/1 Rubik,sans-serif;background:var(--gold);color:var(--gold-ink);border-radius:9px;padding:4px 7px}
+.off{padding:0 18px;font-weight:500;color:#a6a6a6;white-space:nowrap}
+.off:hover{color:#fff}
 .post,.map{min-height:0;min-width:0;position:relative;overflow:hidden}
 .post{display:grid;grid-template-columns:minmax(220px,320px) 1fr}
 /* (the lists on the left: the mails, and Borgåbladet's numbers) */
@@ -268,6 +270,9 @@ body:has(:is(#pause,#leave,#carbox)[open])>:is(.hud,.fps){visibility:hidden}
 .levelmap .floors .mine::before{content:'';position:absolute;left:6px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:var(--opts)}
 /* (the last floor: a white page and a dot) */
 .levelmap.blank .you i{background:#000;border:0;box-shadow:none;width:12px;height:12px;margin:-6px}
+/* (it scrolls, with no bar to show it) */
+#journal{scrollbar-width:none}
+#journal::-webkit-scrollbar{display:none}
 #journal section+section{margin-top:clamp(28px,5vh,44px)}
 #journal h2{font-size:clamp(21px,2vw,26px);font-weight:500;line-height:1.3;text-wrap:balance;margin-bottom:14px}
 #journal li{font-size:17px;padding:5px 0 5px 26px;color:var(--soft)}

@@ -16,7 +16,7 @@ export const TIP_AT = 14 // seconds at home before the first mission's mail come
 export const MAILS = [
   {
     // (what it says of 1975 is true: docs/story-mode.md has the sources)
-    id: 'naste', from: 'Redaktören', address: 'redaktoren@gupibladet.fi', subject: 'Hot tip', mission: 'naste', when: S => S.t >= TIP_AT,
+    id: 'naste', from: 'Redaktören', address: 'redaktoren@borgabladet.fi', subject: 'Hot tip', mission: 'naste', when: S => S.t >= TIP_AT,
     body: [
       'Hej!',
       'Har du hört talas om arsenikskandalen 1975? Näste höll på att lasta 690 tunnor arsenikavfall ombord på sin tanker i Sköldvik. Lasten skulle dumpas i Sydatlanten. En hamnarbetare tipsade pressen, det blev rabalder och regeringen ingrep. Då kom det fram att Näste redan dumpat 400 tunnor i havet utanför Afrika.',
@@ -24,17 +24,16 @@ export const MAILS = [
       'I morse ringde en visselblåsare på Näste. De tänker göra det igen. Den här gången är det Eagle S som ska lastas.',
       'Åk ut till raffinaderiet för att snoka. Jag vill ha bilder på Eagle S och på allt som tyder på att tipset stämmer.',
       'Huvudporten kan du glömma. Enligt visselblåsaren finns det ett hål i staketet på södra sidan vid raffinaderiets gamla del.',
-      'Skynda dig innan Borgåbladet får nys om det här.',
       '/Redaktören',
       'PS. Rör ingenting. Slicka inte på något heller.',
     ],
   },
   {
-    id: 'faglar', from: 'Redaktören', address: 'redaktoren@gupibladet.fi', subject: 'Naturspalten!', when: S => S.missions.naste.side.birds.length === BIRDS.length,
+    id: 'faglar', from: 'Redaktören', address: 'redaktoren@borgabladet.fi', subject: 'Naturspalten!', when: S => S.missions.naste.side.birds.length === BIRDS.length,
     body: [
       'Hej!',
       'Berguv, slaguggla, lappuggla, hornuggla, pärluggla och ett bebott havsörnsbo. I ett oljeraffinaderi. Jag tappade glasögonen i bubbelpoolen.',
-      'Det blir ett helt uppslag. Rubriken blir ”De ser dig också”. Borgåbladets naturspalt handlade i förra veckan om en gråsparv.',
+      'Det blir ett helt uppslag. Rubriken blir ”De ser dig också”. Naturspalten handlade i förra veckan om en gråsparv.',
       'Arsenikhistorien får sidan tre.',
       '/Redaktören',
       'PS. Det är ett skämt. Den får sidan två.',

@@ -45,8 +45,11 @@ describe('the mail', () => {
   })
   test('the tip is the editor\'s, on 1975, Eagle S and the hole in the fence', () => {
     const m = MAILS.find(q => q.id === 'naste'), body = m.body.join(' ')
-    expect(m.from).toBe('Redaktören'); expect(m.subject).toBe('Hot tip')
+    expect(m.from).toBe('Redaktören'); expect(m.subject).toBe('Hot tip'); expect(m.address).toBe('redaktoren@borgabladet.fi')
     for (const word of ['1975', 'Eagle S', 'visselblåsar', 'hål i staketet', 'gamla del', 'bilder', '690 tunnor', 'https://fi.wikipedia.org/wiki/Vuoden_1975_arsenikkiskandaali']) expect(body).toContain(word)
+  })
+  test('the player writes for Borgåbladet: no mail speaks of it as somebody else\'s, nor of another paper', () => {
+    for (const m of MAILS) { expect(m.address).toBe('redaktoren@borgabladet.fi'); expect(m.body.join(' ')).not.toMatch(/Borgåbladet|Gupibladet/) }
   })
   test('a kept story comes back whole, a broken one starts over', () => {
     const S = freshStory(); tickStory(S, TIP_AT); readMail(S, 'naste'); Object.assign(S.missions.naste, { begun: true, seen: true, step: 'tak', photos: { fat: 'data:x' }, cult: 'mote' })
