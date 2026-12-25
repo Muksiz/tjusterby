@@ -48,9 +48,10 @@ export function createRides({ env, movers = [], racks = [], gate = GATE_AT.x + 3
     return first || Math.abs(f - b) / (K.front - K.back) < K.grade || Math.abs(f - b) <= Math.abs((K.track ? q.ys[0] + q.ys[1] - q.ys[2] - q.ys[3] : 2 * (q.ys[0] - q.ys[1])) / 2)
   }
   const settle = q => { for (let i = 0; i < 4; i++) q.ys[i] = ys[i] }
+  // (pitch: the nose up; roll: the right side up, as the player's own car has it, walk.js)
   const level = (q, k) => {
     const K = q.K, Y = q.ys, f = K.track ? (Y[0] + Y[1]) / 2 : Y[0], b = K.track ? (Y[2] + Y[3]) / 2 : Y[1], L = K.front - K.back
-    const y = b + (f - b) * -K.back / L, p = Math.atan2(f - b, L), r = K.track ? Math.atan2((Y[0] + Y[2] - Y[1] - Y[3]) / 2, K.track * 2) : 0
+    const y = b + (f - b) * -K.back / L, p = Math.atan2(f - b, L), r = K.track ? Math.atan2((Y[1] + Y[3] - Y[0] - Y[2]) / 2, K.track * 2) : 0
     q.y += (y - q.y) * k; q.pitch += (p - q.pitch) * k; q.roll += (r - q.roll) * k
   }
   function park(q) { const s = q.home; q.x = s.x; q.z = s.z; q.h = s.h; q.v = q.steer = q.lean = q.dive = q.sway = q.diveV = q.swayV = 0; q.moved = q.lights = q.brake = false; steady(q); q.blocking = q.idle = q.rpm = q.load = q.slack = 0; stand(q, q.x, q.z, q.h, true); settle(q); level(q, 1) }
