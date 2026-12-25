@@ -1,9 +1,7 @@
 // The cabin on Emsalö (docs/story-mode.md, "Det som blir kvar"): its plan, which everything else reads. 1 unit = 1 metre,
 // y 0 is the house's floor, north (the sea) is -z, the yard and the road are south (+z). The rooms, the openings in their
-// walls, the lamps and the fires, the ground outside, and what a walker meets and stands on.
+// walls, the lamps and the fires, the ground outside, the floors and ceilings. What a walker meets and climbs: cabinwalk.js.
 // No DOM, no three.js (tests/cabin.test.js). The models are in src/assets/cabin/, the scene is cabinworld.js.
-import { createLegs, legsFloor, legsPace, legsStep } from '../legs.js'
-import { solidGrid } from '../walk.js'
 import { smooth } from '../geo.js'
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
@@ -174,54 +172,12 @@ export const YARD = {
 }
 export const BOUNDS = { x0: -24, x1: 24, z0: -44.2, z1: 23.2 }
 
-function groundSolids() {
-  const list = [], rect = (x0, x1, z0, z1, a = 0) => { if (x1 - x0 > .01 && z1 - z0 > .01) list.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, a }) }
-  // a wall with gaps where one walks through
-  const wall = (at, c, t, a, b) => {
-    const gaps = OPENINGS.filter(o => o.at === at && Math.abs(o.c - c) < .08 && o.y0 < .1 && o.kind !== 'window').sort((p, q) => p.a - q.a)
-    let from = a
-    for (const g of [...gaps, { a: b, b }]) { if (g.a < a - .01 || g.a > b + .01) continue; if (at === 'z') rect(from, g.a, c - t / 2, c + t / 2); else rect(c - t / 2, c + t / 2, from, g.a); from = g.b }
-  }
-  wall('z', -4.9, .2, -7.2, 7.2); wall('z', 4.9, .2, -7.2, 7.2); wall('x', -7.1, .2, -5, 5); wall('x', 7.1, .2, -5, 5)
-  wall('x', 0, .12, -4.8, 4.8); wall('z', 1.1, .12, -7, 0); wall('x', -1.72, .12, 1.16, 3.11); wall('z', 3.08, .06, -1.78, 0)
-  wall('z', -.36, .12, 0, 7); wall('x', 3.26, .12, -4.8, -.4); wall('x', 2.46, .12, 1.16, 4.8); wall('z', 1.19, .06, 2.4, 4.4); wall('x', 4.46, .12, -.3, 4.8)
-  rect(HEARTH.x0, HEARTH.x1, HEARTH.z0, HEARTH.z1); rect(HEARTH.x0 + .1, HEARTH.x1 - .1, HEARTH.z0 - .32, HEARTH.z0)
-  for (const [room, set] of Object.entries(THINGS)) if (room !== 'loft' && room !== 'vind') for (const t of Object.values(set)) if (Array.isArray(t)) rect(...t); else list.push({ x: t.x, z: t.z, r: t.r })
-  // the veranda's glass walls (its door at the terrace's end), the porch's sides and posts
-  const V = ROOMS.veranda.box
-  rect(V[0] - .1, V[0], V[2] - .1, -5); rect(V[0] - .1, V[1] + .1, V[2] - .1, V[2]); rect(V[1], V[1] + .1, V[2] - .1, -6.95); rect(V[1], V[1] + .1, -6, -5)
-  rect(PORCH.x0 - .05, PORCH.x0 + .05, PORCH.z0, PORCH.z1); rect(PORCH.x1 - .05, PORCH.x1 + .05, PORCH.z0, PORCH.z1); rect(PORCH.x0, .1, PORCH.z1 - .05, PORCH.z1 + .05); rect(1.9, PORCH.x1, PORCH.z1 - .05, PORCH.z1 + .05)
-  rect(DECK.x1 - .05, DECK.x1 + .05, DECK.z0, DECK.z1); rect(DECK.x0, .4, DECK.z0 - .05, DECK.z0 + .05); rect(2.6, DECK.x1, DECK.z0 - .05, DECK.z0 + .05)
-  // the sauna: its walls, benches and stove
-  const S = SAUNA
-  rect(S.x0, S.x0 + .2, S.z0, S.door[0]); rect(S.x0, S.x0 + .2, S.door[1], S.z1); rect(S.x1 - .2, S.x1, S.z0, S.z1); rect(S.x0, S.x1, S.z0, S.z0 + .2); rect(S.x0, S.x1, S.z1 - .2, S.z1)
-  rect(S.wall - .05, S.wall + .05, S.z0, S.inner[0]); rect(S.wall - .05, S.wall + .05, S.inner[1], S.z1); rect(12.1, 14.3, -20.3, -19.2); rect(13.2, 14.3, -17.95, -16.9); rect(9.7, 11.8, -20.3, -19.85)
-  // out in the yard
-  const Y = YARD, box = (p, w = p.w, d = p.d) => list.push({ x: p.x, z: p.z, w, d, a: p.ry ?? 0 })
-  box(Y.dass); box(Y.vaxthus); box(Y.bil, 1.75, 4.3); box({ x: Y.roddbat.x, z: Y.roddbat.z, ry: Y.roddbat.ry }, 1.4, 3.9); box(Y.bord, 1.9, 1.7)
-  { const { x, z, w, d } = Y.vedbod; rect(x - w / 2, x + w / 2, z - d / 2, z + d / 2) }
-  { const { x, z, w, d } = Y.bathus; rect(x - w / 2, x + w / 2, z - d / 2, z + d / 2) }
-  for (const [x, z] of Y.trad) list.push({ x, z, r: .22 }); for (const p of Y.hangmatta) list.push({ x: p[0], z: p[1], r: .2 }); for (const p of Y.tork) list.push({ x: p[0], z: p[1], r: .08 }); for (const p of Y.bikupor) list.push({ x: p[0], z: p[1], r: .36 })
-  for (const [x, z] of Y.land) rect(x - 1.1, x + 1.1, z - .6, z + .6)
-  for (const [p, r] of [[Y.flagga, .3], [Y.eldstad, .7], [Y.brunn, .75], [Y.gunga, .9], [Y.hugg, .35], [Y.tunna, .36]]) list.push({ x: p.x, z: p.z, r })
-  rect(-24, 4.2, 23.3, 23.7); rect(7.6, 24, 23.3, 23.7)
-  return list
-}
-function upperSolids() {
-  const list = [], rect = (x0, x1, z0, z1) => list.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, a: 0 }), door = opening('vindsdorr')
-  rect(-.06, .06, -4.8, -2.5); rect(-.06, .06, .95, door.a); rect(-.06, .06, door.b, 4.8); rect(-7, 0, 1.04, 1.16); rect(-7.2, -7, -5, 5); rect(7, 7.2, -5, 5); rect(-7.2, 7.2, -5, -3.95); rect(-7.2, 7.2, 3.95, 5)
-  rect(STAIR.x0, STAIR.x1 + .06, STAIR.foot, STAIR.foot + .08); rect(STAIR.x1, STAIR.x1 + .06, STAIR.head, STAIR.foot)
-  for (const room of ['loft', 'vind']) for (const t of Object.values(THINGS[room])) if (Array.isArray(t)) rect(...t); else list.push({ x: t.x, z: t.z, r: t.r })
-  return list
-}
-
-// ---------- walking ----------
-export const WALKER = { eye: 1.64, r: .22, speed: 2.7, run: 4.8, step: .42 }
+// ---------- floors, ceilings and rooms (walked on in cabinwalk.js) ----------
 export const SPAWN = { x: 1, z: 11.4, y: HOUSE.ground, yaw: .05, pitch: .06 }
 const within = (b, x, z, e = 0) => x >= b.x0 - e && x <= b.x1 + e && z >= b.z0 - e && z <= b.z1 + e
 export const onStair = (x, z) => x > STAIR.x0 && x < STAIR.x1 && z > STAIR.head && z < STAIR.foot
 const stairAt = z => L * clamp((STAIR.foot - z) / (STAIR.foot - STAIR.head), 0, 1)
-const UP = 2.3
+export const UP = 2.3
 
 // what is underfoot at (x, z) for someone whose feet are at `feet`
 export function floorAt(x, z, feet = 0) {
@@ -238,10 +194,23 @@ export function floorAt(x, z, feet = 0) {
   if (within(J, x, z) || x > J.head.x0 && x < J.head.x1 && z > J.head.z0 && z <= J.z0) return J.y
   return groundAt(x, z)
 }
+// What hangs lower than the ceiling, over what one can stand on: [x0, x1, z0, z1, its underside]. The hat shelf over the
+// hall's bench, the beams at the front of the porch and of the sauna's
+const LOW = [[0, .5, 1.45, 2.95, 1.95], [PORCH.x0, PORCH.x1, 6.5, 6.75, 2.27], [SAUNA.x0 - SAUNA.porch, SAUNA.x0 - SAUNA.porch + .2, SAUNA.z0, SAUNA.z1, 1.18]]
 export function ceilingAt(x, z, feet = 0) {
-  if (!within(HOUSE, x, z)) return within(SAUNA, x, z) ? 1.2 : z < -5 && z > -8 && x > -6.3 && x < -1.2 ? 2.2 : Infinity
+  if (feet < UP) for (const [a, b, c, d, y] of LOW) if (x > a && x < b && z > c && z < d) return y
+  if (!within(HOUSE, x, z)) {
+    if (within(SAUNA, x, z)) return 1.2
+    if (z < -5 && z > -8 && x > -6.3 && x < -1.2) return 2.2
+    // (the roofs over the porch and over the sauna's)
+    if (x > -.4 && x < 2.4 && z >= 5 && z < 6.85) return 2.98 - .5 * Math.abs(x - 1)
+    if (x > SAUNA.x0 - SAUNA.porch - .2 && x <= SAUNA.x0 && z > SAUNA.z0 && z < SAUNA.z1) return 2.38 - .605 * Math.abs(z - (SAUNA.z0 + SAUNA.z1) / 2)
+    return Infinity
+  }
   if (feet < UP && !(x < 0 && z < 1.1) && !onStair(x, z)) return HOUSE.ceil
-  return roofAt(z)
+  // (over the balcony's rail there is the wall's upper part; near it one stoops)
+  const o = opening('balkong')
+  return z > o.a && z < o.b ? Math.min(roofAt(z), o.y1 + Math.max(0, Math.abs(x) - .3) * 1.5) : roofAt(z)
 }
 // the room somebody at (x, z) with the feet at y is in: its id, 'ute' outdoors
 export function roomAt(x, z, y = 0) {
@@ -250,26 +219,4 @@ export function roomAt(x, z, y = 0) {
   if (within(SAUNA, x, z)) return 'bastu'
   for (const id of ['stuga', 'kok', 'hall', 'gang', 'arbetsrum', 'sovrum', 'bad', 'barn', 'veranda']) { const [a, b, c, d] = ROOMS[id].box; if (x >= a - .1 && x <= b + .1 && z >= c - .1 && z <= d + .1) return id }
   return 'ute'
-}
-
-// trunks: the trees one bumps into (cabinvista.js trunks)
-export const createEnv = (trunks = []) => ({ ground: solidGrid([...groundSolids(), ...trunks], 4), upper: solidGrid(upperSolids(), 4) })
-const _p = { x: 0, z: 0 }
-// where one may stand: not up a ledge, nor out in deep water
-const free = (x, z, feet) => { const y = floorAt(x, z, feet); return y - feet < WALKER.step && y > WATER - .35 }
-export function stepWalk(me, input, dt, env) {
-  const legs = me.legs ??= createLegs(), y0 = me.y, feet = me.y + legs.h, f = input.f || 0, s = input.s || 0, len = Math.hypot(f, s)
-  if (len > 1e-4) {
-    const v = (input.run ? WALKER.run : WALKER.speed) * legsPace(legs) * (onStair(me.x, me.z) ? .45 : 1) * dt / len, sin = Math.sin(me.yaw), cos = Math.cos(me.yaw), r = WALKER.r
-    const nx = clamp(me.x + (-sin * f + cos * s) * v, BOUNDS.x0 + r, BOUNDS.x1 - r), nz = clamp(me.z + (-cos * f - sin * s) * v, BOUNDS.z0 + r, BOUNDS.z1 - r)
-    const grid = feet > UP - .1 ? env.upper : env.ground
-    // (beside the stairs' upper half there is no floor to step off onto, or up from)
-    grid.push(nx, nz, r, _p); grid.push(_p.x, _p.z, r, _p)
-    let { x, z } = _p
-    if (onStair(me.x, me.z) && me.y > .5) x = clamp(x, STAIR.x0 + r, STAIR.x1 - r)
-    if (free(x, z, feet)) { me.x = x; me.z = z } else if (free(x, me.z, feet)) me.x = x; else if (free(me.x, z, feet)) me.z = z
-  }
-  const to = floorAt(me.x, me.z, feet)
-  if (legs.up) { me.y = to; legsFloor(legs, me.y - y0) } else me.y += (to - me.y) * Math.min(1, dt * 14)
-  me.lift = Math.min(legsStep(legs, input, dt), ceilingAt(me.x, me.z, me.y) - me.y - WALKER.eye - .08)
 }

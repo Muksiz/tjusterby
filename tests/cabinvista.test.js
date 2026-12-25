@@ -5,7 +5,8 @@ import { readFileSync } from 'node:fs'
 import { inflateSync } from 'node:zlib'
 import { landView } from '../src/story/view.js'
 import { unpack } from '../src/story/pack.js'
-import { BOUNDS, SPAWN, WATER, createEnv, groundAt, pathAt, stepWalk } from '../src/world/cabin/cabinplan.js'
+import { BOUNDS, SPAWN, WATER, groundAt, pathAt } from '../src/world/cabin/cabinplan.js'
+import { createEnv, stepWalk } from '../src/world/cabin/cabinwalk.js'
 import { SKERRIES, canopy, covered, createVista, farTrees, houses, lee, nearTrees, outOf, skyline, toHere, toMap, trunks, woods } from '../src/world/cabin/cabinvista.js'
 
 let map, vista, bare

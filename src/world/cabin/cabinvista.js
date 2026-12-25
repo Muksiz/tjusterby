@@ -68,7 +68,7 @@ export function createVista(map = null) {
 
 // ---------- what grows ----------
 // The trees one walks among ({ kind, x, z, s, a }): the same with and without the map, as the walker bumps into them
-// (cabinplan.js createEnv)
+// (cabinwalk.js createEnv)
 const LEFT = [[-10.8, -7.4, 'scots'], [10.6, -6.4, 'scots'], [13.9, -8.3, 'scots'], [-9.6, 2.6, 'birch'], [9.8, 9.9, 'birch'], [-4.6, 17.5, 'birch'], [11.8, -13.2, 'scots'], [-3.6, -20.2, 'scots'], [6.6, -24.4, 'scots']]
 let near = null
 export function nearTrees() {
