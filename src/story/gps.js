@@ -1,5 +1,5 @@
 // The GPS in the player's car (docs/story-mode.md): a small piece of the simple map in the corner, turned the way the car
-// goes, with the way along the roads to where the player is going (world/gpsroute.js). Nothing on it is ever dark: it is the
+// goes, with the way along the roads to where the player is going (world/gpsroute.js). Far off that way it is gone. Nothing on it is ever dark: it is the
 // car's, not the player's. It lies in the map's frame, and outside.js tells it where the car is every frame.
 //
 // It must cost next to nothing: the ground, roads and roofs are drawn once into squares (tiles), at most one a frame, and
@@ -9,8 +9,8 @@ import { LANE, ROADS, WATER, cornersOf, kindOf, leastOf, roofColor } from './map
 
 const { abs, ceil, cos, floor, hypot, max, min, sin } = Math
 // TILE: a square's side (the map's units); KEEP: how many are kept; RATE: pictures a second; LOW: how far down the car is;
-// NEAR, FAR: px a unit standing still and at FAST units a second; MARGIN: the way's end is held so far inside the edge
-export const TILE = 128, KEEP = 32, RATE = 30, LOW = .68, NEAR = 1.6, FAR = 1.05, FAST = 24, MARGIN = 13
+// NEAR, FAR: px a unit standing still and at FAST units a second
+export const TILE = 128, KEEP = 32, RATE = 30, LOW = .68, NEAR = 1.6, FAR = 1.05, FAST = 24
 const WAY = '#2f8cff', EDGE = '#0b2f5c', PIECE = 12
 
 // the squares a view needs, the nearest first: [[i, j]...]. (cx, cz): the middle of what is seen; r: how far it reaches
@@ -22,13 +22,6 @@ export function tilesFor(cx, cz, r) {
   }
   return out.sort((a, b) => a[2] - b[2])
 }
-// a place on the picture (px from the car, up is ahead) held within its edges, on the line to it: size { w, h }
-export function heldIn(x, y, { w, h }) {
-  const right = w / 2 - MARGIN, up = h * LOW - MARGIN, down = h * (1 - LOW) - MARGIN
-  const k = min(1, right / max(1e-6, abs(x)), (y < 0 ? up : down) / max(1e-6, abs(y)))
-  return [x * k, y * k, k < 1]
-}
-
 // the map in pieces with the box each lies in, so that a square only draws its own. map: index.js host's map()
 function inkOf({ roads, lanes, houses, garages }) {
   const cut = (pts, w, more) => {
@@ -51,8 +44,8 @@ function boxOf(p, m) {
 // root: what it is put in; map: index.js host's map(). Returns { update(dt, car, to), hide() }
 export function createGps(root, map) {
   const cv = document.createElement('canvas'), ctx = cv.getContext('2d', { alpha: false }), guide = createGuide(map)
-  cv.className = 'gps'; cv.hidden = true; cv.setAttribute('aria-hidden', 'true'); root.append(cv)
-  const tiles = new Map(), size = { w: 0, h: 0 }, was = { x: NaN, z: NaN, h: NaN, s: 0, to: null, pts: null }
+  cv.className = 'gps'; cv.setAttribute('aria-hidden', 'true'); root.append(cv)
+  const tiles = new Map(), size = { w: 0, h: 0 }, was = { x: NaN, z: NaN, h: NaN, s: 0, pts: null }
   let ink = null, dpr = 1, wait = 0, shown = false, scale = NEAR, stale = true, tick = 0
   const measure = () => { if (!cv.clientWidth) return; size.w = cv.clientWidth; size.h = cv.clientHeight; const d = min(2, devicePixelRatio || 1); if (d !== dpr) tiles.clear(); dpr = d; cv.width = Math.round(size.w * dpr); cv.height = Math.round(size.h * dpr); stale = true }
   // (told of its size, never asking for it in a frame)
@@ -87,7 +80,7 @@ export function createGps(root, map) {
     return missing
   }
 
-  function draw(car, to, way) {
+  function draw(car, way) {
     const s = scale * dpr, fx = cos(car.h), fz = -sin(car.h), ox = cv.width / 2, oy = cv.height * LOW
     // (the map's x and z on the picture, turned so that the car's nose points up)
     const A = -fz * s, B = -fx * s, C = fx * s, D = -fz * s, place = () => ctx.setTransform(A, B, C, D, ox - A * car.x - C * car.z, oy - B * car.x - D * car.z)
@@ -98,42 +91,38 @@ export function createGps(root, map) {
     // (drawn a hair larger: no seams between them when turned)
     for (const [i, j] of list) { const t = tiles.get(`${i},${j}`); if (t) ctx.drawImage(t.c, i * TILE - .15, j * TILE - .15, TILE + .3, TILE + .3) }
     const reach = (size.w + size.h) / scale
-    if (way) {
+    if (way.pts) {
       ctx.lineCap = ctx.lineJoin = 'round'
       ctx.beginPath(); ctx.moveTo(way.at[0], way.at[1])
       for (let i = 0; i < way.pts.length; i++) { if (way.s[i] <= way.from) continue; ctx.lineTo(way.pts[i][0], way.pts[i][1]); if (way.s[i] > way.from + reach * 2) break }
       ctx.strokeStyle = EDGE; ctx.lineWidth = 7.5 / scale; ctx.stroke(); ctx.strokeStyle = WAY; ctx.lineWidth = 5 / scale; ctx.stroke()
-      // from the car to the road, and from the road to the place itself: dots
-      const end = way.pts.at(-1)
-      ctx.setLineDash([.01, 7 / scale]); ctx.lineWidth = 4 / scale; ctx.beginPath()
-      if (way.off) { ctx.moveTo(way.at[0], way.at[1]); ctx.lineTo(car.x, car.z) }
-      ctx.moveTo(end[0], end[1]); ctx.lineTo(to.x, to.z); ctx.stroke(); ctx.setLineDash([])
+      // from the car to the road: dots
+      if (way.off) { ctx.setLineDash([.01, 7 / scale]); ctx.lineWidth = 4 / scale; ctx.beginPath(); ctx.moveTo(way.at[0], way.at[1]); ctx.lineTo(car.x, car.z); ctx.stroke(); ctx.setLineDash([]) }
     }
     ctx.setTransform(dpr, 0, 0, dpr, ox, oy)
-    if (to) {
-      const dx = (to.x - car.x) * scale, dz = (to.z - car.z) * scale, [x, y] = heldIn(-fz * dx + fx * dz, -fx * dx - fz * dz, size)
-      ctx.beginPath(); ctx.arc(x, y, 6, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 3.5; ctx.strokeStyle = '#0d3226'; ctx.stroke()
-    }
     ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(7.5, 8); ctx.lineTo(0, 4); ctx.lineTo(-7.5, 8); ctx.closePath()
     ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgb(10 20 16 / .85)'; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.fill()
     return missing
   }
 
+  // (its squares go with it: they are soon drawn again)
+  function show(on) { if (on === shown) return; shown = on; cv.classList.toggle('on', on); if (on) stale = true; else tiles.clear() }
+
   return {
     // every frame at the wheel. car: { x, z, h, v }; to: { x, z } where the player is going, or null
     update(dt, car, to) {
-      if (!shown) { shown = true; cv.hidden = false; stale = true; wait = 0 }
       wait -= dt
       if (wait > 0 || !size.w) return
       const t = 1 / RATE; wait = max(0, wait + t)
+      const way = guide.step(t, car, to)
+      if (way.lost) return show(false)
+      show(true)
       const want = NEAR + (FAR - NEAR) * min(1, abs(car.v) / FAST)
       scale += (want - scale) * min(1, t * 1.5)
-      const way = guide.step(t, car, to), pts = way?.pts ?? null
-      if (!stale && hypot(car.x - was.x, car.z - was.z) < .02 && abs(car.h - was.h) < .002 && abs(scale - was.s) < .001 && was.to === to && was.pts === pts) return
-      was.x = car.x; was.z = car.z; was.h = car.h; was.s = scale; was.to = to; was.pts = pts
-      stale = draw(car, to, way)
+      if (!stale && hypot(car.x - was.x, car.z - was.z) < .02 && abs(car.h - was.h) < .002 && abs(scale - was.s) < .001 && was.pts === way.pts) return
+      was.x = car.x; was.z = car.z; was.h = car.h; was.s = scale; was.pts = way.pts
+      stale = draw(car, way)
     },
-    // (its squares go with it: they are soon drawn again)
-    hide() { if (!shown) return; shown = false; cv.hidden = true; tiles.clear() },
+    hide() { show(false) },
   }
 }
