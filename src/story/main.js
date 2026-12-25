@@ -11,7 +11,8 @@ import '@fontsource/alfa-slab-one/latin-400.css'
 import { TYCOON_SAVE, editions } from '../tycoon/bladet.js'
 import { climateOf } from '../climate.js'
 import { storyTimers } from './timers.js'
-import { ambient, pauseAudio, setVolume, sfx } from '../audio/sound.js'
+import { ambient, engineAudio, pauseAudio, setVolume, sfx } from '../audio/sound.js'
+import { createVanSound } from '../audio/vansound.js'
 import { RES_STEPS, createBudget, stepsFor } from '../world/budget.js'
 import { PREFS, prefsOf } from '../prefs.js'
 import { createPlaceSwitch } from '../world/fpplaces.js'
@@ -308,6 +309,7 @@ function countFrame(now, p) {
 }
 
 // ---------- a frame ----------
+const vanSound = createVanSound(engineAudio)
 // a place's frame budget, from the start: all of the resolution, and whether it may be lowered (the caller sets the size)
 function freshBudget(p) { budget = createBudget({ steps: stepsFor(RES_STEPS, prefs.dynamicRes) }); res = 1; p.setBudget?.(budget.settings) }
 function frame(now) {
@@ -315,6 +317,7 @@ function frame(now) {
   const t0 = performance.now(), gone = Math.max(0, Math.min(1, (now - last) / 1000)), dt = Math.min(.1, gone); last = now
   const p = switcher.place
   countFrame(now, p)
+  vanSound.update(p?.motor ?? null)
   // (the room built behind the film waits for it to end, once its first frames are drawn)
   if (intro.on && !settling) return
   // (behind the computer's window there is nothing to see: the room waits)

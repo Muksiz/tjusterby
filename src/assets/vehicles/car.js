@@ -83,6 +83,8 @@ export const parkedOld = it => spotHash(it, 0) < PARKED_OLD
 // a parked car's model (its index in ROAD_MODELS)
 export const parkedModel = it => roadModel(parkedOld(it), spotHash(it, 1))
 
+// the paints of the cars people come to work in
+export const STAFF_COLORS = [0xd8d8d4, 0x2b2f33, 0x9aa3a8, 0x8f1d1d, 0x2f4f7a, 0xf4f4f2, 0x3e5a3a, 0xb8a27a]
 // parked cars (items as kit.js instanced takes them: x, y, z, ry, s, color), each one of the road models, its paint
 // and the rest together
 export function carParts(items, opts) {
