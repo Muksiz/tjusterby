@@ -403,7 +403,8 @@ function spiralStair(m, K) {
   m.pool = null
   // a rail that winds up with it, and one round the hole in the lantern's floor
   const line = [], first = 4
-  for (let i = first; i <= n; i++) line.push(P(S.a0 + i * da, S.r1 - .06, S.y0 + rise * i))
+  // (not over its last steps, where one gets off)
+  for (let i = first; i <= n - 2; i++) line.push(P(S.a0 + i * da, S.r1 - .06, S.y0 + rise * i))
   railing(m, line, { step: .8 })
   void K
 }

@@ -148,6 +148,8 @@ From the edge of the pool at the top of the great hall one can swim out into the
 | Skymningsbadet | *Sex ljus* | Bär eld till ljusen på vattnet. |
 | Kallkällan | *Kall, kallare, kallast* | Tre dopp i rätt ordning. |
 
+**Jumping.** It works as in the refinery ([game-design.md](game-design.md), *Jumping and crouching*): benches, tables, sun loungers and starting blocks take a jump, the café's counter, the gates and every railing a crouch-jump. From the balcony, the terraces and the slide's tower one falls as far as it goes, unhurt, and into a pool with a splash, under for a moment. The slide's tube can be walked along on top. Shut: lockers and other tall furniture, the sauna stove, the lifeguard's chair, the cliff, the thickets and the corals.
+
 **Rules for the level.** Nobody else is there, no fail state and no way to get stuck; a game lost starts over by itself.
 
 Not decided: the ending, and what a full pass gives.
