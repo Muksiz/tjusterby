@@ -149,6 +149,9 @@ matter: on a fast GPU most frames are limited by the main thread, and the traffi
 - **Shaders:** branch less, sample fewer textures, and do per-object work in the vertex stage. Dynamic uniforms used in
   `fx` hooks call `.setGroup(renderGroup)` so they upload once per pass (`material.js`). Keep the material count down:
   each distinct material is a pipeline and a state change.
+- **No `mix()` or `smoothstep()` of plain numbers in TSL.** Firefox's WebGPU can't work them out: it refuses the shader, and
+  what is painted with it isn't drawn, with only an error in the console. Work such a number out in JavaScript, or write it as
+  sums and products. Chromium and WebGL 2 don't show the fault (`tests/webgpu-materials.test.js` looks for it).
 - **Triangles:** most of the frame's 2–4 million are terrain, forest and houses, already in LOD chunks. New models: a
   few hundred triangles for anything that appears hundreds of times; detail close up only (as the
   houses' near trim).

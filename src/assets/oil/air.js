@@ -78,7 +78,9 @@ export function createAir({ light, flares, low = false }) {
     E.addAssign(vec3(.125, .16, .215).mul(max(n.dot(MOON).add(wrap).div(1 + wrap), thin)).mul(out1))
     E.addAssign(vec3(.46, .42, .35).mul(room).mul(n.y.mul(.2).add(n.x.mul(.13)).add(n.z.mul(.07)).add(.76)))
     E.addAssign(beam(p, n))
-    const spec = vec3(0).toVar(), sharp = mix(float(7), float(110), gloss.mul(gloss)), bright = gloss.mul(gloss).mul(1.6)
+    // (7 to 110, written out: where the gloss is one number for the whole material, a mix() here would have only numbers in it, which
+    // Firefox's WebGPU can't work out: it refuses the shader and what is painted with it isn't drawn)
+    const spec = vec3(0).toVar(), sharp = gloss.mul(gloss).mul(103).add(7), bright = gloss.mul(gloss).mul(1.6)
     spec.addAssign(L.div(L.dot(vec3(.3, .6, .1)).mul(.3).add(1)).mul(one).mul(pow(max(n.dot(normalize(V.add(dir))), 0), sharp)))
     fires.forEach((f, i) => {
       const v = f.sub(p), r2 = v.dot(v), D = v.div(r2.sqrt()), e = FLARE.mul(u.fire[i].mul(7600)).div(r2.add(900)).mul(out1)
