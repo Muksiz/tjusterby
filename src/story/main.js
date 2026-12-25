@@ -250,7 +250,7 @@ function heardOutside(m) {
   // The initial walk state can arrive while the frame is still loading.
   if (m.walking !== undefined) { walking = m.walking; atWheel = m.car }
   if (switcher.id !== 'ute') return
-  if (m.pause) { outYou = m.you ?? null; return m.freed ? mouseFreed(openPause) : openPause() }
+  if (m.pause) { outYou = m.you ?? null; return m.freed ? mouseFreed(openPause) : openPause(m.journal) }
   if (m.fps !== undefined) return text(fpsBox, `${m.fps} fps`)
   // (kept at once: it never plays again, however this ends)
   if (m.film === 'fade') { film = S.missions.naste.nightfall = true; save(); nightfall.fade() }
@@ -384,13 +384,14 @@ let frozenEffects = [], resizePending = false, pausedAt = -1e9
 let escAt = 0
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.repeat) escAt = Date.now() }, true)
 document.addEventListener('keyup', e => { if (e.key === 'Escape') { escAt = 0; switcher.place?.escUp?.() } }, true)
-function openPause() {
+// journal: open at the journal (J), not the map
+function openPause(journal = false) {
   const { place } = switcher
   if (!place || busy || still() || filming() || pc.open || $('#artdlg').open || veil.classList.contains('on')) return
   if (!place.frame) lock.want(false)
   hold()
   pausedAt = performance.now()
-  menu.show(switcher.id, switcher.id === 'ute' && walking)
+  menu.show(switcher.id, switcher.id === 'ute' && walking, journal)
 }
 // the scene, its sounds and its effects stop (the frame loop and the timers look at still()), and go on
 function hold() {
@@ -474,6 +475,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyE' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat && !closeNote() && !swimHud.asking) p.interact(); return }
   if (e.code === 'KeyZ' && switcher.id === 'raffinaderi' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { zoom.hold(true); return }
   if (e.key === 'Escape') { e.preventDefault(); if (!e.repeat && !lock.escaping) escapeStory(); return }
+  if (e.code === 'KeyJ' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) openPause(true); return }
   if (keys.legs(e, typing(e)) || keys.down(e, typing(e))) e.preventDefault()
 })
 addEventListener('keyup', e => { if (e.code === 'KeyZ') zoom.hold(false); keys.up(e) })

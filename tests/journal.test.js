@@ -10,12 +10,32 @@ const entries = s => s.groups.flatMap(g => g.entries)
 
 describe('at home', () => {
   test('the first mission comes with its mail, and its mail read is struck off', () => {
-    const S = freshStory(), section = done => [{ id: 'naste', title: 'Välkommen till familjen', items: [{ text: 'Öppna e-posten', done }], at: null, groups: [] }]
+    const S = freshStory(), section = done => [{ id: 'naste', title: 'Välkommen till familjen', items: [{ text: 'Öppna e-posten', done }, ...(done ? [{ text: 'Kör till Sköldvik', done: false }] : [])], at: null, groups: [] }]
     expect(journalOf(S)).toEqual([])
     tickStory(S, .1); expect(journalOf(S)).toEqual([])
     tickStory(S, TIP_AT); expect(journalOf(S)).toEqual(section(false))
     readMail(S, 'naste'); expect(journalOf(S)).toEqual(section(true))
     expect(journalOf(restoreStory(JSON.parse(JSON.stringify(S))))).toEqual(section(true))
+  })
+  test('the way to the refinery: each step comes when the one before it is done', () => {
+    const S = told(), M = S.missions.naste, steps = () => journalOf(S)[0].items.slice(1).map(i => [i.text, i.done])
+    expect(steps()).toEqual([['Kör till Sköldvik', false]])
+    M.seen = true; expect(steps()).toEqual([['Kör till Sköldvik', true], ['Kom tillbaka till hålet i staketet när det är mörkt', false]])
+    M.nightfall = true; expect(steps()).toEqual([['Kör till Sköldvik', true], ['Ta dig in genom hålet i staketet', false]])
+    // (in and out again without the picture: there is still something to go back for)
+    M.begun = true; expect(steps().at(-1)).toEqual(['Ta dig in genom hålet i staketet', false])
+    M.done = true; expect(steps().every(([, done]) => done)).toBe(true)
+  })
+  test('there before the mail is read: the way there is struck off, the mail is not', () => {
+    const S = freshStory(); tickStory(S, TIP_AT); S.missions.naste.seen = true
+    expect(journalOf(S)[0].items.map(i => i.done)).toEqual([false, true, false])
+  })
+  test('the second mission comes when the first is done: the bag, then the road', () => {
+    const S = told(), M = S.missions.simmaren, steps = () => journalOf(S)[1]?.items.map(i => [i.text, i.done])
+    expect(steps()).toBeUndefined()
+    S.missions.naste.done = true; expect(journalOf(S)[1].title).toBe('Sista simmaren'); expect(steps()).toEqual([['Ta badväskan vid dörren', false]])
+    M.out = true; expect(steps()).toEqual([['Ta badväskan vid dörren', true], ['Kör till Borgå simhall', false]])
+    M.out = false; M.begun = true; expect(steps().every(([, done]) => done)).toBe(true)
   })
   test('a level with nothing to do yet says what is said at home', () => { const S = told(); expect(journalOf(S, 'emsalo')).toEqual(journalOf(S)) })
 })
@@ -34,7 +54,7 @@ describe('in a level', () => {
   })
   test("the refinery: the mission's steps are struck off as they are done, and all is at once in sight", () => {
     const S = told(), M = S.missions.naste, done = () => journalOf(S, 'raffinaderi')[0].items.filter(i => i.done).map(i => i.text)
-    M.begun = true; expect(done()).toEqual(['Öppna e-posten', 'Ta dig in genom hålet i staketet'])
+    M.begun = true; expect(done()).toEqual(['Öppna e-posten', 'Kör till Sköldvik', 'Ta dig in genom hålet i staketet'])
     M.photos.skepp = 'x'; expect(done()).toContain('Ta en bild av Eagle S')
     M.done = true
     const [section] = journalOf(S, 'raffinaderi')

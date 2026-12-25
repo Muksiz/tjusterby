@@ -68,8 +68,11 @@ export function createPause(dialog, { showMap, journal, resume, escaping, settin
     else if (!escaping()) resume()
   }
   dialog.oncancel = e => { e.preventDefault(); back() }
+  const journalTab = $('#journalTab')
   dialog.addEventListener('keydown', e => {
     e.stopPropagation()
+    // (J opens the journal, here as in the game, and puts it away again)
+    if (e.code === 'KeyJ' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) { if (panel === $('#journal')) resume(); else { journalTab.focus({ preventScroll: true }); select(journalTab) } } return }
     if (e.key === 'Escape') { e.preventDefault(); if (!e.repeat) back(); return }
     const i = buttons.indexOf(e.target)
     if (i < 0 || !['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return
@@ -114,7 +117,8 @@ export function createPause(dialog, { showMap, journal, resume, escaping, settin
   return {
     showAt,
     // place: where the player is: its colours (placethemes.css); up: Tycoon, the map seen from above, can be entered from here (only in first person out on the map)
-    show(place, up = false) { dialog.dataset.theme = place; $('#above').hidden = !up; for (const [id, b] of jumps) b.disabled = id === place; sync(); drawJournal(); dialog.showModal(); select(buttons[0]) },
+    // journal: opened at the journal instead of the map
+    show(place, up = false, journal = false) { dialog.dataset.theme = place; $('#above').hidden = !up; for (const [id, b] of jumps) b.disabled = id === place; sync(); drawJournal(); dialog.showModal(); if (journal) journalTab.focus({ preventScroll: true }); select(journal ? journalTab : buttons[0]) },
     close() {
       if (panel === map) showMap(null)
       panel.hidden = true

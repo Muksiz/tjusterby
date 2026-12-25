@@ -9,12 +9,28 @@ import { GOALS, STEPS } from './swim.js'
 const TITLES = { emsalo: 'Det som blir kvar', datacenter: 'Fråga mig vad som helst' }
 const missionIn = level => Object.keys(MISSIONS).find(id => MISSIONS[id].world === level)
 const mail = S => S.mails.naste ? [{ text: 'Öppna e-posten', done: S.mails.naste.read }] : []
+// (there: the men by the hole have been seen, or one has been in through it)
+const there = ({ seen, begun, done }) => seen || begun || done
+const HOLE = 'Ta dig in genom hålet i staketet'
+// the first mission outside its level: the mail and the way there, each step once the one before it is done
+function wayToNaste(S) {
+  const M = S.missions.naste, arrived = there(M), items = mail(S)
+  if (items[0]?.done || arrived) items.push({ text: 'Kör till Sköldvik', done: arrived })
+  // (the men are gone once night has fallen, or whoever waited for it has been in)
+  if (arrived) items.push({ text: M.nightfall || M.begun || M.done ? HOLE : 'Kom tillbaka till hålet i staketet när det är mörkt', done: M.done })
+  return items
+}
+// and the second: the bag by the door (it is what opens the hall: drive.js) and the road there
+function wayToHall({ missions: { simmaren: M } }) {
+  const bag = M.out || M.begun
+  return [{ text: 'Ta badväskan vid dörren', done: bag }, ...(bag ? [{ text: 'Kör till Borgå simhall', done: M.begun }] : [])]
+}
 
 // what has been done of a level's mission, in order. What to do now is the list's own (kind 'main')
 const DONE = {
   naste: S => {
     const { begun, photos } = S.missions.naste
-    return [...mail(S), ...[[begun, 'Ta dig in genom hålet i staketet'], [photos.fat, 'Hitta tecken på vad Eagle S ska lasta'], [photos.skepp, 'Ta en bild av Eagle S']].filter(([on]) => on).map(([, text]) => ({ text, done: true }))]
+    return [...mail(S), ...[[begun, 'Kör till Sköldvik'], [begun, HOLE], [photos.fat, 'Hitta tecken på vad Eagle S ska lasta'], [photos.skepp, 'Ta en bild av Eagle S']].filter(([on]) => on).map(([, text]) => ({ text, done: true }))]
   },
   simmaren: S => STEPS.slice(0, STEPS.indexOf(S.missions.simmaren.step)).map(k => ({ text: GOALS[k], done: true })),
 }
@@ -33,7 +49,9 @@ const FEW = 12
 // at: the id by which the map finds it, or null
 export function journalOf(S, level = null, room = null) {
   const list = level ? activitiesOf(level, S) : [], mission = missionIn(level)
-  if (!list.length) return S.mails.naste ? [{ id: 'naste', title: MISSIONS.naste.title, items: mail(S), at: null, groups: [] }] : []
+  if (!list.length) return [
+    [S.mails.naste, 'naste', wayToNaste], [S.missions.naste.done, 'simmaren', wayToHall],
+  ].filter(([told]) => told).map(([, id, way]) => ({ id, title: MISSIONS[id].title, items: way(S), at: null, groups: [] }))
   const now = list.find(a => a.kind === 'main'), names = [...new Set(level === 'simmaren' ? [...PARTS, ...Object.values(KINDS)] : Object.values(KINDS))]
   const rest = list.filter(a => a.kind !== 'main'), groups = names.map(title => ({ title, all: rest.filter(a => groupOf(level, a) === title) })).filter(g => g.all.length)
   const here = groups.find(g => g.all.some(a => a.at?.room === room)) ?? groups[0]
