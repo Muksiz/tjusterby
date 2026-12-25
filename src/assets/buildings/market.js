@@ -23,7 +23,7 @@ import {
 import { HUMAN_H } from '../people/person.js'
 import { bicycle } from '../vehicles/bicycle.js'
 
-export const LIFT = .22
+const LIFT = .22
 const _c = new THREE.Color(), _d = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _q = new THREE.Quaternion(), _e = new THREE.Euler()
 
 const C = {
@@ -187,7 +187,7 @@ function pavingMaterial() {
 }
 
 // a drawing context: parts (vertex colours), glass and lamp parts, bulbs, all at heights above the draped ground
-function drawer(groundY, season = 'summer', people = true) {
+function drawer(groundY, season = 'summer') {
   const parts = [], glass = [], lamps = [], bulbs = [], needles = []
   const surf = (x, z) => groundY(x, z) + LIFT
   // (clean(fn): what fn draws goes on the material the snow leaves alone, as the Christmas tree's needles)
@@ -208,12 +208,11 @@ function drawer(groundY, season = 'summer', people = true) {
   }
   // a rod through several points
   const bend = (pts, r, color, seg = 5) => { for (let i = 1; i < pts.length; i++) rod(pts[i - 1], pts[i], r, r, color, seg) }
-  return { parts, glass, lamps, bulbs, needles, surf, put, block, turn, bulb, string, rod, bend, clean, season, people }
+  return { parts, glass, lamps, bulbs, needles, surf, put, block, turn, bulb, string, rod, bend, clean, season }
 }
 
 // ---------- people ----------
 function person(D, { x, z, ry = 0, scale = 1, coat, hair, hat = false, hatColor = 'red', legs = 0x34404f, seated = false, skin }, season) {
-  if (!D.people) return
   const { put, block, surf, turn } = D
   const s = scale * HUMAN_H / 1.6, y = surf(x, z), at = turn(x, z, ry)
   const coatHex = COAT[coat] ?? coat, hairHex = HAIR[hair] ?? hair, skinHex = skin ?? SKIN[Math.floor(hash(x, z) * 3)]
@@ -343,8 +342,8 @@ function kiosk(D) {
   person(D, { x: kx - 1, z: kz + 1.4, ry: 0, coat: 'red', hair: 'blond' }, 'summer')
 }
 
-function square(w, d, groundY, people = true) {
-  const D = drawer(groundY, 'summer', people)
+function square(w, d, groundY) {
+  const D = drawer(groundY)
   basin(D)
   cafe(D)
   kiosk(D)
@@ -1008,8 +1007,8 @@ function pigeon(D, x, z, ry) {
 }
 
 // a season's own meshes: { group, pools }
-function seasonLayer(plan, groundY, crowns = true, people = true) {
-  const D = drawer(groundY, plan.season, people), winter = plan.season === 'winter'
+function seasonLayer(plan, groundY, crowns = true) {
+  const D = drawer(groundY, plan.season), winter = plan.season === 'winter'
   for (const s of plan.stalls) (s.kind === 'hut' ? hut : tent)(D, s)
   for (const t of plan.tables) umbrellaTable(D, t)
   for (const v of plan.vans) van(D, v)
@@ -1091,15 +1090,15 @@ function seasonLayer(plan, groundY, crowns = true, people = true) {
 // Borgå torg as a group: the square, and the season's layer on it. group.setSeason(season) shows a season (built the
 // first time); group.update(t, night, snow) turns the lights up after dark and lets them twinkle, and moves the
 // fountain's water (t: seconds; 0 holds them still), which runs only once the snow has gone.
-// (crowns: false: whoever asks puts trees of its own in the planters, but for winter's bare ones; people: false: nobody there, only the stands: scripts/entryart.js)
-export function marketSquare(w, d, groundY = () => 0, { season = 'summer', crowns = true, people = true } = {}) {
+// (crowns: false: whoever asks puts trees of its own in the planters, but for winter's bare ones)
+export function marketSquare(w, d, groundY = () => 0, { season = 'summer', crowns = true } = {}) {
   const group = new THREE.Group()
-  group.add(square(w, d, groundY, people))
+  group.add(square(w, d, groundY))
   const layers = {}
   let shown = null, night = 0
   group.setSeason = s => {
     if (!MARKET_SEASONS.includes(s) || s === shown) return
-    if (!layers[s]) { layers[s] = seasonLayer(marketPlan(s), groundY, crowns, people); group.add(layers[s].group) }
+    if (!layers[s]) { layers[s] = seasonLayer(marketPlan(s), groundY, crowns); group.add(layers[s].group) }
     for (const [k, l] of Object.entries(layers)) l.group.visible = k === s
     group.season = shown = s   // (a plain value: a getter here would keep a whole world in memory)
     uMoss.value = MOSS[s]
