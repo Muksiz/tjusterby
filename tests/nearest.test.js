@@ -13,11 +13,12 @@ const line = n => {
   return P
 }
 
+// (+ 0: never a zero with a minus sign)
 function slowNearest(P, p) {
   let best = null, s = 0
   for (let i = 0; i < P.length - 1; i++) {
     const a = P[i], b = P[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz, l = Math.sqrt(l2)
-    const u = l2 ? clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l2, 0, 1) : 0, q = [a[0] + dx * u, a[1] + dz * u], d = Math.hypot(p[0] - q[0], p[1] - q[1])
+    const u = l2 ? clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l2, 0, 1) + 0 : 0, q = [a[0] + dx * u, a[1] + dz * u], d = Math.hypot(p[0] - q[0], p[1] - q[1])
     if (!best || d < best.d) best = { q, i, u, d, s: s + l * u }
     s += l
   }

@@ -1,8 +1,11 @@
 // The follow camera behind Näste's van at the refinery (src/world/oil/oilchase.js): behind the van and over the ground, in
-// front of what is in its way, round it with the mouse, and C in and out of it (oilworld.js toggleView).
+// front of what is in its way, round it with the mouse, and C in and out of it (oilworld.js toggleView). And how the
+// van leans in bends and on slopes, and the view from its seat with it.
 import '../scripts/lib/canvas-stub.js'
 import { beforeAll, expect, test } from 'bun:test'
-import { buildPlan, ground } from '../src/world/oil/oilplan.js'
+import * as THREE from 'three/webgpu'
+import { daylight } from '../src/world/sky.js'
+import { buildPlan, ground, inside } from '../src/world/oil/oilplan.js'
 import { createEnv } from '../src/world/oil/oilwalk.js'
 import { createRides } from '../src/world/oil/oildrive.js'
 import { createVanChase } from '../src/world/oil/oilchase.js'
@@ -71,4 +74,30 @@ test('C goes out of the van and in again, only in a van; one always gets in at t
   const at = json(w.keep()), was = w.state(); w.dispose()
   const b = await make(file, fn); b.back(at); run(b); near(b.state(), was)
   expect([b.state().ride, b.motor.outside]).toEqual(['van', true]); b.dispose()
+}, 180e3)
+// how far the right side of a thing with that turn is up, in radians; its right is +z in the van's frame, +x in the camera's
+const rightUp = (o, x, z) => Math.asin(new THREE.Vector3(x, 0, z).applyQuaternion(o.getWorldQuaternion(new THREE.Quaternion())).y)
+// a van's own group in the scene (rides.js), its hull the first in it
+function bodyOf(w, q) { let g = null; w.scene.traverse(o => { if (!g && o.isGroup && o.rotation.order === 'YZX' && Math.hypot(o.position.x - q.x, o.position.z - q.z) < .01) g = o }); return g }
+test('on a slope the van leans with the ground, in a bend out of it, and the view from the seat with the cab', async () => {
+  const w = await make(file, fn), cam = new THREE.PerspectiveCamera(66, 1.8, .06, 900), day = daylight(.5)
+  const cond = { tod: .5, night: day.night, twilight: day.twilight, sun: day.dir, winterK: 0, weather: { mode: 'clear', cloud: 0 }, snowFall: 0, autumn: 0, spring: 0 }
+  let tried = 0
+  for (let x = -180; x < 240 && tried < 8; x += 12) for (let z = -280; z < 440 && tried < 8; z += 12) for (const h of [0, Math.PI]) {
+    // (its right: +z ahead along +x, -z the other way)
+    const e = h ? -1 : 1, up = Math.atan2(ground(x, z + .84 * e) - ground(x, z - .84 * e), 1.68)
+    if (!inside(x, z) || Math.abs(up) < .05 || Math.abs(up) > .2) continue
+    const q = w.ride('van', 0, { x, z, h })
+    if (Math.abs(q.pitch) > .1 || Math.max(...q.ys) - Math.min(...q.ys) > .5) continue
+    tried++
+    for (const sway of [0, .04, -.04]) {
+      q.sway = sway; q.dive = 0; w.update(0, 1e-5, cam, cond)
+      const g = bodyOf(w, q); g.updateWorldMatrix(true, true)
+      // (out of a left bend: the roof to the right, that side down)
+      expect(Math.abs(rightUp(g.children[0], 0, 1) - (q.roll - sway))).toBeLessThan(.01)
+      expect(Math.abs(rightUp(cam, 1, 0) - rightUp(g.children[0], 0, 1))).toBeLessThan(.01)
+    }
+    expect(Math.sign(q.roll)).toBe(Math.sign(up)); expect(Math.abs(q.roll - up)).toBeLessThan(.08)
+  }
+  expect(tried).toBe(8); w.dispose()
 }, 180e3)

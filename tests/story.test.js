@@ -315,6 +315,12 @@ describe('Välkommen till familjen', () => {
       M.shoot('skepp'); start(); go(); expect([kind, left]).toEqual([kind, ['hal']])
     }
   })
+  test('the gate says what the hole says, once a try, and is shut when the picture is taken too', () => {
+    const said = [], left = [], M = createNaste(freshNaste()), w = createNasteWorld(M, { line: l => said.push(l), out: how => left.push(how) }), me = { x: -200, y: 0, z: 0 }
+    const press = s => { for (; s > 0; s -= .1) { w.gate(); w.through(.1, me) } }, away = () => { for (let i = 0; i < 15; i++) w.through(.1, me) }
+    M.begin(); press(5); expect(said).toEqual([LINES.uppgift]); away(); press(1); expect(said).toEqual([LINES.uppgift, LINES.uppgift])
+    M.shoot('skepp'); away(); press(3); expect(said.slice(2)).toEqual([['', 'Låst']]); expect(left).toEqual([])
+  })
   test('the staircase: there only when the floor is open, and all the way down to where one may kneel', () => {
     const area = [CONTROL.x - 26, CONTROL.z - 16, CONTROL.x + 18, CONTROL.z + 40], from = [CONTROL.x + 5, .15, CONTROL.z], { lid } = site.under
     const shut = reach(env, { from, area }); expect(shut.at(CONTROL.x + 5, CONTROL.z, 9.35)).toBe(true); expect(shut.at(HALL.x, HALL.z - 3, HALL.y)).toBe(false); expect(shut.at((PIT[0] + PIT[2]) / 2, PIT[1] + 2, .15)).toBe(true)

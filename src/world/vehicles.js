@@ -28,6 +28,7 @@ import { raggCar } from '../assets/vehicles/raggare.js'
 import { airliner } from '../assets/vehicles/airliner.js'
 import { kmh, VEHICLE_MAX, villeSpeed, winterCap, dumperGear, dumperLoad, dumperCap } from './speeds.js'
 import { rowPlan } from './game.js'
+import { KERB, keepOff } from './roundabouts.js'
 import { tendedFields, ROW_GAP } from './cropplan.js'
 import { header } from '../assets/vehicles/header.js'
 
@@ -767,6 +768,52 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
   // along the path) a vehicle stops at the give-way line, the ring's outer edge, while anything on the ring is coming up to
   // where it joins it, or is there (ringYield: the share of its speed it may run at)
   const RBS = (L.map.roundabouts ?? []).map(rb => ({ C: rb.at, ro: rb.ro, ri: rb.ri, rl: (rb.ro + rb.ri) / 2 }))
+  // (the roundabouts themselves, from the road graph)
+  const RINGS = (L.net?.graph?.nodes ?? []).filter(n => n.ring).map(({ ring: g }) => ({ C: g.at, ro: g.ro, ri: g.ri, rl: (g.ro + g.ri) / 2 }))
+  const RING_ARM = .2
+  // The dump trucks' paths are driven out and back the same way, but a roundabout only one way round: back (dir -1) over a
+  // path's 'ring' pieces a truck goes on round the ring the same way, the rest of the way round from where it came
+  // onto it out to where it left it (P.rback: each piece's s span, its ring, the angle at its far end, how far round
+  // it goes out, span, and back; ringK: how much faster its clock runs there, so it keeps its pace)
+  // (not a way home of its own, P.hem: that one is laid out the right way round for the trip back)
+  const rbacks = P => {
+    if (P.rback) return P.rback
+    P.rback = []
+    if (P.isHem) return P.rback
+    for (let i = 0; i < P.n; i++) {
+      if (P.ids?.[i] !== 'ring' || (i > 0 && P.ids[i - 1] === 'ring')) continue
+      let j = i; while (j < P.n - 1 && P.ids[j + 1] === 'ring') j++
+      const rb = RINGS.find(q => Math.hypot(P.x[i] - q.C[0], P.z[i] - q.C[1]) < q.ro + 6)
+      if (!rb || j - i < 2) continue
+      const ang = k => Math.atan2(P.z[k] - rb.C[1], P.x[k] - rb.C[0])
+      // (how far round it goes out: summed, the way it goes)
+      let span = 0
+      for (let k = i + 1; k <= j; k++) span += Math.atan2(Math.sin(ang(k) - ang(k - 1)), Math.cos(ang(k) - ang(k - 1)))
+      // (on by the far arm's way in and off by the near one's way out, RING_ARM round from the lanes the path runs in)
+      const way = Math.sign(span) || -1, back = Math.PI * 2 - Math.abs(span) - 2 * RING_ARM
+      P.rback.push({ a: P.s[i], b: P.s[j], rb, tB: ang(j) + way * RING_ARM, way, back, k: Math.abs(span) / back, y: P.y[i] })
+    }
+    return P.rback
+  }
+  const rbackAt = (P, s) => { for (const q of rbacks(P)) if (s > q.a && s < q.b) return q; return null }
+  // (from the ring's edge in to its middle over 6 units, and out again)
+  const _r0 = [0, 0], _r1 = [0, 0]
+  function backAt(q, u, out) {
+    const { C, ro, rl } = q.rb, t = q.tB + q.way * q.back * (1 - u), e = 1 - Math.min(1, Math.min(u, 1 - u) * q.back * rl / 6), r = rl + (ro - rl) * e * e
+    out[0] = C[0] + Math.cos(t) * r; out[1] = C[1] + Math.sin(t) * r
+  }
+  // put o where it is on such a ring, coming back at s; false when it isn't on one there
+  function poseBack(o, P, s) {
+    const q = rbackAt(P, s)
+    if (!q) return false
+    // (u: 1 at the piece's far end, where it comes back onto the ring, 0 where it leaves it; heading for a little further on)
+    const u = (s - q.a) / (q.b - q.a), u0 = Math.min(u, .98)
+    backAt(q, u0, _r0); backAt(q, u0 - .02, _r1)
+    o.rotation.set(0, Math.atan2(_r0[1] - _r1[1], _r1[0] - _r0[0]), 0)
+    if (u > u0) backAt(q, u, _r0)
+    o.position.set(_r0[0], q.y, _r0[1])
+    return true
+  }
   function ringRuns(P) {
     if (P.rings) return P.rings
     P.rings = []
@@ -1329,43 +1376,12 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
       return m.get(Q)
     }
     const dummy = new THREE.Object3D(); dummy.rotation.order = 'YZX'
-    // Every path here is driven out and back the same way, but a roundabout only one way round: back (dir -1) over a
-    // path's 'ring' pieces a truck goes on round the ring the same way, the rest of the way round from where it came
-    // onto it out to where it left it (P.rback: each piece's s span, its ring, the angle at its far end, how far round
-    // it goes out, span, and back; ringK: how much faster its clock runs there, so it keeps its pace)
-    // (not a way home of its own, P.hem: that one is laid out the right way round for the trip back)
+    // (coming back over a roundabout: rbacks above)
     for (const P of all_) if (P.hem) P.hem.isHem = true
-    const rbacks = P => {
-      if (P.rback) return P.rback
-      P.rback = []
-      if (P.isHem) return P.rback
-      for (let i = 0; i < P.n; i++) {
-        if (P.ids?.[i] !== 'ring' || (i > 0 && P.ids[i - 1] === 'ring')) continue
-        let j = i; while (j < P.n - 1 && P.ids[j + 1] === 'ring') j++
-        const rb = RBS.find(q => Math.hypot(P.x[i] - q.C[0], P.z[i] - q.C[1]) < q.ro + 6)
-        if (!rb || j - i < 2) continue
-        const ang = k => Math.atan2(P.z[k] - rb.C[1], P.x[k] - rb.C[0])
-        // (how far round it goes out: summed, the way it goes)
-        let span = 0
-        for (let k = i + 1; k <= j; k++) span += Math.atan2(Math.sin(ang(k) - ang(k - 1)), Math.cos(ang(k) - ang(k - 1)))
-        const way = Math.sign(span) || -1, back = Math.PI * 2 - Math.abs(span)
-        P.rback.push({ a: P.s[i], b: P.s[j], rb, tB: ang(j), way, back, k: Math.abs(span) / back, y: P.y[i] })
-      }
-      return P.rback
-    }
-    const rbackAt = (P, s) => { for (const q of rbacks(P)) if (s > q.a && s < q.b) return q; return null }
     const ringK = (P, s, dir) => { if (dir > 0) return 1; const q = rbackAt(P, s); return q ? q.k : 1 }
     // (off: further out to the side of its lane than that, pulled over onto the verge)
     const target = (P, s, dir, m = 1, off = 0) => {
-      const q = dir < 0 && rbackAt(P, s)
-      if (q) {
-        // (u: 1 at the piece's far end, where it comes back onto the ring, 0 where it leaves it)
-        const u = (s - q.a) / (q.b - q.a), t = q.tB + q.way * q.back * (1 - u), r = q.rb.rl
-        const vx = -Math.sin(t) * q.way, vz = Math.cos(t) * q.way
-        dummy.position.set(q.rb.C[0] + Math.cos(t) * r, q.y, q.rb.C[1] + Math.sin(t) * r)
-        dummy.rotation.set(0, Math.atan2(-vz, vx), 0)
-        return dummy
-      }
+      if (dir < 0 && poseBack(dummy, P, s)) return dummy
       poseOnPath(dummy, P, s, (P.laneAt(s) * m + off) * dir, wb, dir); return dummy
     }
     const wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
@@ -2629,6 +2645,8 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
         }
         const k = (c.hitT || 0) * (c.hitForce || .5)
         const sh = Math.sin((c.hitT || 0) * 26) * k
+        // (not up on a roundabout's island: roundabouts.js)
+        for (const q of RINGS) keepOff(c, dummy.position.x, dummy.position.z, q.C, q.ri - KERB.in + CAR_L / 2)
         dummy.position.x += (c.hitOx || 0)
         dummy.position.z += (c.hitOz || 0)
         dummy.position.y += Math.abs(sh) * .18
@@ -2880,7 +2898,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
       if (tt >= hx.dur) { o.visible = false; o.userData.gapHid = false; hx.dur = 0; return }
       const half = hx.dur / 2, out = tt < half, u = out ? tt / half : (tt - half) / half
       const s = hx.P.len * (out ? smooth(0, 1, u) : 1 - smooth(0, 1, u)), dir = out ? 1 : -1
-      poseOnPath(o, hx.P, s, hx.P.laneAt(s) * dir, 6, dir)
+      if (out || !poseBack(o, hx.P, s)) poseOnPath(o, hx.P, s, hx.P.laneAt(s) * dir, 6, dir)
       headlights(o, nightK, 0, 0, groundOf(hx.P, s, dir))
       // the potholes
       if (!hx.paved && hx.P.ids[hx.P.index(s)] === HAX_ROAD) {

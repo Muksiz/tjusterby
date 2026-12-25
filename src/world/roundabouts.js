@@ -59,3 +59,13 @@ export function offIsland(car, islands, C) {
   }
   return false
 }
+
+// A car of the traffic struck by the player (vehicles.js: at x, z on its way, thrown hitOx, hitOz from there at hitVx,
+// hitVz) stays r from the middle C of a roundabout: moved out where it would be nearer, with no speed left inwards
+export function keepOff(c, x, z, C, r) {
+  const dx = x + (c.hitOx || 0) - C[0], dz = z + (c.hitOz || 0) - C[1], d = Math.hypot(dx, dz)
+  if (d >= r) return
+  const nx = d > .01 ? dx / d : 1, nz = d > .01 ? dz / d : 0, inn = Math.min(0, (c.hitVx || 0) * nx + (c.hitVz || 0) * nz)
+  c.hitOx = (c.hitOx || 0) + nx * (r - d); c.hitOz = (c.hitOz || 0) + nz * (r - d)
+  c.hitVx = (c.hitVx || 0) - nx * inn; c.hitVz = (c.hitVz || 0) - nz * inn
+}
