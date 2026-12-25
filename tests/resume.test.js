@@ -90,7 +90,7 @@ describe('out on the map', () => {
     const b = world(), next = goOutside(b, new URLSearchParams({ at: 'hem', tod: '.3', drive: 'supra', kept: JSON.stringify(kept) }))
     await next.ready
     expect(b.log).toEqual([['back', a.at]]); expect(b.set).toEqual(kept.cars)
-    expect(next.keep()).toMatchObject({ tod: .6, me: kept.me })
+    expect(next.keep()).toMatchObject({ tod: .6, me: kept.me, homeward: false })
   })
   test('where that cannot be, one comes out as usual', async () => {
     const error = console.error; console.error = noop

@@ -16,7 +16,7 @@ const SMOKE = { rate: 1.1, size: .3, grow: .8, life: 2.6, color: 0xc4c9cf, rise:
 export const tellParent = m => { if (parent !== window) parent.postMessage({ ute: true, ...m }, location.origin) }
 
 // world: createWorld()'s, just built; params: tod, at (START), seen, job, done, nightfall, swim, cars (cars.js carsOut), drive (one of CARS: at its wheel), kept (keep()'s, when the page was loaded again: the
-// player goes on from there, once back() is done)
+// player goes on from there, once ready is done)
 export function goOutside(world, params) {
   let kept = null
   try { kept = JSON.parse(params.get('kept')) } catch { /* as if there were none */ }
@@ -25,15 +25,15 @@ export function goOutside(world, params) {
   let guest = null, gone = false, told = 0, was = null
   // (home: the map is seen from above and the player is in the house still, out through its front door)
   const me = { x: start.x, z: start.z, board: 'main', yaw: start.yaw, drive: null, home: start === START.hem, ...kept?.me }
-  // where the GPS leads: to the mission's place, and home when there is nothing left to do out here
-  const { supra: HOME } = HOME_SLOTS
+  // where the GPS leads when no mission does: home for whoever comes out of a level with it done, else nowhere
+  const homeward = kept ? kept.homeward ? HOME_SLOTS.supra : null : params.get('done') === '1' && start !== START.hem ? HOME_SLOTS.supra : null
   let gps = null
   world.host(({ scene, emit, ground, board, renew, map }) => {
     // (at the wheel on the main map only, not on the way to Lovisa past its edge)
     const navigate = (dt, car) => {
       if (!car || car.sunk || board() !== 'main' || car.x < RECT.x0 || car.x > RECT.x1 || car.z < RECT.z0 || car.z > RECT.z1) return gps?.hide()
       gps ??= createGps(document.querySelector('.mapbox'), map())
-      gps.update(dt, car, out.target ?? HOME)
+      gps.update(dt, car, out.target ?? homeward)
     }
     const men = atHole({ scene, emit, ground })
     men.show(!out.open)
@@ -87,7 +87,7 @@ export function goOutside(world, params) {
   return {
     you: () => guest.you(), back: () => guest.back(),
     // where the player is and what it is like there, for a page loaded again (JSON)
-    keep: () => ({ tod: out.tod, seen: out.seen, cars: world.cars(), me, at: world.keep() }),
+    keep: () => ({ tod: out.tod, seen: out.seen, cars: world.cars(), me, homeward: !!homeward, at: world.keep() }),
     // done when the player is where they were, or where one comes out if that can't be
     ready: kept?.at ? world.putBack(kept.at).catch(err => { console.error(err); return false }).then(ok => { if (!ok) begin() }) : Promise.resolve(),
   }

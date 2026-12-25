@@ -102,7 +102,7 @@ export function createSwim(kept, hooks) {
     },
     // what E does here, if it is the mission's
     spot(p) {
-      if (M.step === 'fritt' && !fly && near(p, LEDGE.x, LEDGE.z, 3.6) && p.y > 7.5) return { id: 'ut', label: 'Simma ut', use() { fly = { x: p.ex, y: p.ey, z: p.ez }; hooks.sound?.('float'); say(WHO[M.who] ?? WHO[0], 'Du') } }
+      if (M.step === 'fritt' && !fly && near(p, LEDGE.x, LEDGE.z, 3.6) && p.y > 7.5) return { id: 'ut', label: 'Simma ut', use() { fly = { x: p.ex, y: p.ey, z: p.ez }; hooks.sound?.('float'); say(WHO[M.who] ?? WHO[0]) } }
       let best = null, bs = 1e9
       for (const o of games()) for (const s of o.spots ?? []) {
         if (s.off?.() || Math.abs(s.y - p.y) > 1.9) continue
@@ -116,7 +116,7 @@ export function createSwim(kept, hooks) {
     // one of the hall's own spots about to be used: taken over by a game?
     takes(s) { for (const o of games()) if (o.g.room === s.room && o.takes?.(s)) return true; return false },
     used(s) {
-      if (M.step === 'byt' && s.kind === 'locker') { say('Handduken i skåpet är din. Du hade glömt att du köpte årskort.', 'Du'); go('dusch') } else if (M.step === 'dusch' && s.kind === 'shower') go('langder')
+      if (M.step === 'byt' && s.kind === 'locker') go('dusch'); else if (M.step === 'dusch' && s.kind === 'shower') go('langder')
       for (const o of games()) if (o.g.room === s.room) o.used?.(s)
     },
     // a door shut before 06.11: is (x, z) in it?
@@ -126,10 +126,10 @@ export function createSwim(kept, hooks) {
       if (p.room && p.room !== room && !fly) enter(p.room)
       if (M.step === 'langder') {
         const end = p.pool !== 'tavling' ? 0 : p.x < -2.6 ? -1 : p.x > 44.6 ? 1 : 0
-        if (end && end !== side) { if (side) { M.laps++; hooks.sound?.('drip'); if (M.laps >= LENGTHS) { say('Skönt. Vad är klockan?', 'Du'); go('klocka') } else hooks.onStep?.(M.step) } side = end }
+        if (end && end !== side) { if (side) { M.laps++; hooks.sound?.('drip'); if (M.laps >= LENGTHS) go('klocka'); else hooks.onStep?.(M.step) } side = end }
       } else if (M.step === 'klocka') {
         look = gaze(p, CLOCK.x, CLOCK.y, CLOCK.z) > .985 && p.room === 'hall' ? look + dt : 0
-        if (look > .9) { say('06.10. Den var 06.10 när du kom.', 'Du'); hooks.sound?.('float'); go('dyk') }
+        if (look > .9) { hooks.sound?.('float'); go('dyk') }
       }
       if (M.step === 'dyk' || M.step === 'fritt') {
         calm = Math.max(0, calm - dt)
