@@ -47,7 +47,7 @@ export function createCup() {
     step(dt, { run = false, land = false, climb = false, speed = 0, hit = 0 } = {}) {
       if (!full) return false
       const was = full
-      full -= dt * ((run ? .034 : 0) + (climb ? .06 : 0) + max(0, speed - 6.5) * .008) + (land ? .1 : 0) + (hit ? min(.3, .06 + hit * .03) : 0)
+      full -= dt * ((run ? .034 : 0) + (climb ? .06 : 0) + max(0, speed - 9.8) * .008) + (land ? .1 : 0) + (hit ? min(.3, .06 + hit * .03) : 0)
       full = max(.02, full); bump += was - full
       if (bump > .09) { bump = 0; return true }
       return false
@@ -65,7 +65,7 @@ export function turnValve(K, id) {
 }
 
 // ---------- the bicycle race ----------
-export const RIDERS = [{ name: 'Siv', time: 88 }, { name: 'Göran', time: 104.5 }, { name: 'Kaj', time: 146.2 }]
+export const RIDERS = [{ name: 'Siv', time: 94 }, { name: 'Göran', time: 111.5 }, { name: 'Kaj', time: 146.2 }]
 export const raceTable = best => [...RIDERS, ...(best ? [{ name: 'Du', time: best, you: true }] : [])].sort((a, b) => a.time - b.time)
 // how far round Siv's lamp has come at t: { x, z } on the way, at the pace of the best time on the board
 const LEGS = (() => { let l = 0; const d = RACE.map((g, i) => { const n = RACE[(i + 1) % RACE.length], q = { at: l, l: hypot(n.x - g.x, n.z - g.z), a: g, b: n }; l += q.l; return q }); return { d, l } })()
