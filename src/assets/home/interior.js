@@ -425,7 +425,7 @@ function hangings(o) {
 function plants(o) {
   const { parts, leaves } = o
   fig(parts, leaves, 3.62, F, 5.12, .98, 4)
-  // (their leaves clear of the walls, the first one's of the front door's leaf as it swings in too)
+  // (their leaves clear of the walls)
   monstera(parts, leaves, 0, F, 5.1, .92, 2)
   monstera(parts, leaves, 4.02, F, -1.03, .72, 5)
   monstera(parts, leaves, -1.72, F, -.98, .9, 9)

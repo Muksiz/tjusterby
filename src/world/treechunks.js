@@ -96,7 +96,7 @@ const toRgb8 = hex => {
 const LEAF_RGB = LEAVES.map(pal => pal.map(toRgb8))
 const BARK_RGB = BARK.map(toRgb8)
 
-// Lazily built welded templates per LOD tier + shared unit trunk
+// Lazily built welded templates per LOD tier + the unit trunk of each kind (a spruce's without its hidden forks)
 let _templates = null
 function templates() {
   if (!_templates) {
@@ -107,7 +107,7 @@ function templates() {
         lod1CrownGeos().map(crown),
         lod2CrownGeos().map(crown),
       ],
-      trunk: weldTemplate(trunkGeo(), BARK_RGB),
+      trunks: BARK_RGB.map((rgb, kind) => weldTemplate(trunkGeo(kind > 0), [rgb])),
     }
   }
   return _templates
@@ -142,7 +142,7 @@ export function packTreeBuffers(packed, lod = 0, { stride = 1, scaleBoost = null
   const boost = scaleBoost ?? def.scaleBoost
   const vBoost = 1 + (boost - 1) * .45
   const withTrunks = tier === 0
-  const { crowns, trunk } = templates()
+  const { crowns, trunks } = templates()
   const crownTier = crowns[tier]
 
   // Pass 1: deterministic selection and exact vertex/index counts for single-shot TypedArray allocation
@@ -159,7 +159,7 @@ export function packTreeBuffers(packed, lod = 0, { stride = 1, scaleBoost = null
     selCount++
     vTotal += ct.vCount
     iTotal += ct.iCount
-    if (withTrunks) { vTotal += trunk.vCount; iTotal += trunk.iCount }
+    if (withTrunks) { const trunk = trunks[packed[o + 3]]; vTotal += trunk.vCount; iTotal += trunk.iCount }
   }
   if (!selCount) return null
 
@@ -192,12 +192,12 @@ export function packTreeBuffers(packed, lod = 0, { stride = 1, scaleBoost = null
     // Forks turn with the crown. Trunks stay rooted (their sway bytes remain zero).
     for (let part = 0; part < (withTrunks ? 2 : 1); part++) {
       const isTrunk = part === 1
-      const ct = isTrunk ? trunk : crownTier[kind], cp = ct.pos, cn = ct.nor, ci = ct.idx
+      const ct = isTrunk ? trunks[kind] : crownTier[kind], cp = ct.pos, cn = ct.nor, ci = ct.idx
       const sx = isTrunk ? TRUNK_R[kind] * ts : ts * boost
       const sy = isTrunk ? TRUNK_H[kind] * syBase + .3 : syBase * vBoost
       const baseY = y - (isTrunk ? .3 : .2)
       const baseV = vOff
-      col.set(ct.colors[isTrunk ? kind : (h >>> 24) % ct.colors.length], baseV * 3)
+      col.set(ct.colors[isTrunk ? 0 : (h >>> 24) % ct.colors.length], baseV * 3)
       for (let v = 0; v < ct.vCount; v++) {
         const v3 = v * 3
         const px = cp[v3], py = cp[v3 + 1], pz = cp[v3 + 2]
