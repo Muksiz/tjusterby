@@ -1,18 +1,20 @@
 // Sköldvik refinery from the inside: the places of what there is to do besides the story's first mission (docs/story-mode.md,
 // Side missions; the rules: src/story/side.js, what moves: src/story/sideworld.js). The boxes of the archive from 1975, the
-// lift up the flare's tower, the three valves, the bicycle race's chalk, the greased pipe, the bowling lane, the tanks that
+// lift up the flare's tower, the three valves, the bicycle race's chalk, the shortcut down (oiltub.js), the bowling lane, the tanks that
 // ring, the cat's hiding places, the sauna in an old tank, the safety inspector's findings and the birds' perches. Built by
 // oilplan.js buildSteps({ story: true }) only. No DOM, no three.js (tests/side.test.js).
 import { PAINT as C, paint } from './oilkit.js'
 import { FLARES, TANKS, NASTE_CSS } from '../refineryplan.js'
 import { X, Z, hill, lift } from './oilground.js'
 import { buildGrill } from './oilgrill.js'
+import { HEAP_LAMP, buildRide, inRideWay } from './oiltub.js'
 
-const { sin, cos, PI, hypot, atan2, max, min, abs } = Math, TAU = PI * 2
-const CARD = paint(0xb08a58, .1), PAPER = paint(0xf1ead6, .1), CHALK = paint(0xe9e4d4, .1), WOOD = paint(0x9a7248, .15), DARKWOOD = paint(0x6b4a2e, .15), CONE = paint(0xe8622a, .3), GOLD = paint(0xe2b526, .4), TOWEL = paint(0xd9e4ea, .1), BIRCH = paint(0x5f8a3a, .1), SULFUR = paint(0xe6cf2a, .05), GREASE = paint(0xc9ced0, .95), PLASTIC = paint(0xf0f0ea, .4)
+const { sin, cos, PI, hypot, max, min } = Math, TAU = PI * 2
+const CARD = paint(0xb08a58, .1), PAPER = paint(0xf1ead6, .1), CHALK = paint(0xe9e4d4, .1), WOOD = paint(0x9a7248, .15), DARKWOOD = paint(0x6b4a2e, .15), CONE = paint(0xe8622a, .3), GOLD = paint(0xe2b526, .4), TOWEL = paint(0xd9e4ea, .1), BIRCH = paint(0x5f8a3a, .1), PLASTIC = paint(0xf0f0ea, .4)
 const NOTE = { bg: '#f4f0e2', fg: '#2a2620', glow: .35 }, YELLOW = { bg: '#e2b526', fg: '#16221d', glow: .4 }, NASTE = { bg: NASTE_CSS, fg: '#ffffff', glow: .7 }, RED = { bg: '#b8291f', fg: '#ffffff', glow: .5 }
 const ground = (x, z) => hill(x, z)
 const FLARE_TOWER = { x: X(FLARES[1][0]), z: Z(FLARES[1][1]) } // (oilstory.js has it too)
+const T = FLARE_TOWER
 
 // ---------- the archive ----------
 // { id, x, z, y: what floor it stands on, as walked (null: the ground) }: a box of papers each (its text: side.js DOCS)
@@ -41,37 +43,6 @@ export const RACE = [
   { x: 70, z: 185.7, r: 3 }, { x: 43.4, z: 185.7, r: 2.2 }, { x: 19.2, z: 185.7, r: 2.2 }, { x: -5, z: 185.7, r: 2.2 }, { x: -20, z: 178, r: 3.5 }, { x: -34, z: 160, r: 4 }, { x: -90, z: 158.4, r: 4.5 }, { x: -150, z: 162, r: 5 }, { x: -156, z: 230, r: 4.5 }, { x: -156, z: 300, r: 4.5 },
 ]
 export const RACE_BOARD = { x: -147, z: 341.5 }
-
-// ---------- the greased pipe ----------
-export const PIPE_R = .62
-const T = FLARE_TOWER
-// from the tower's top ring once round it, over the trees and the truck park's edge, to a heap of sulphur
-export const SLIDE_PATH = (() => {
-  const p = [[T.x, 57.4, T.z + 3.3], [T.x + 2, 56.6, T.z + 7]]
-  for (let k = 0; k <= 9; k++) { const a = PI * .36 - k / 9 * TAU * .98; p.push([T.x + cos(a) * 15.5, 54.5 - k * 2.4, T.z + sin(a) * 15.5]) }
-  p.push([T.x + 5, 29.4, T.z + 34], [T.x - 10, 25, T.z + 54], [T.x - 38, 20.5, T.z + 66], [T.x - 66, 16.5, T.z + 62], [T.x - 90, 13, T.z + 74], [T.x - 104, 9.4, T.z + 96], [T.x - 122, 5.6, T.z + 110], [T.x - 142, 2.7, T.z + 111])
-  return p
-})()
-// the path as a curve worked out once: { l: how long, at(s, o) into { x, y, z, tx, ty, tz, turn }: where, which way, and how much it bends aside }
-export const slideCurve = (() => {
-  let c = null
-  return () => {
-    if (c) return c
-    const P = SLIDE_PATH, pts = [], cr = (a, b, d, e, t) => .5 * (2 * b + (d - a) * t + (2 * a - 5 * b + 4 * d - e) * t * t + (3 * b - a - 3 * d + e) * t * t * t)
-    for (let i = 0; i < P.length - 1; i++) for (let k = 0; k < 24; k++) { const g = j => P[max(0, min(P.length - 1, j))]; pts.push([0, 1, 2].map(q => cr(g(i - 1)[q], g(i)[q], g(i + 1)[q], g(i + 2)[q], k / 24))) }
-    pts.push(P.at(-1))
-    const d = [0]; for (let i = 1; i < pts.length; i++) d.push(d[i - 1] + hypot(...pts[i].map((v, q) => v - pts[i - 1][q])))
-    const l = d.at(-1), N = Math.ceil(l * 2), A = new Float32Array((N + 1) * 7)
-    let j = 0
-    for (let i = 0; i <= N; i++) { const s = i / N * l; while (j < d.length - 2 && d[j + 1] < s) j++; const t = (s - d[j]) / (d[j + 1] - d[j] || 1); for (let q = 0; q < 3; q++) A[i * 7 + q] = pts[j][q] + (pts[j + 1][q] - pts[j][q]) * t }
-    for (let i = 0; i <= N; i++) { const a = max(0, i - 2), b = min(N, i + 2), v = [0, 1, 2].map(q => A[b * 7 + q] - A[a * 7 + q]), m = hypot(...v); v.forEach((e, q) => { A[i * 7 + 3 + q] = e / m }) }
-    for (let i = 0; i <= N; i++) { const a = max(0, i - 3), b = min(N, i + 3), h = k => atan2(A[k * 7 + 5], A[k * 7 + 3]), w = h(b) - h(a); A[i * 7 + 6] = atan2(sin(w), cos(w)) / ((b - a) * l / N) }
-    return c = { l, at(s, o) { const f = max(0, min(N - 1e-4, s / l * N)), i = f | 0, t = f - i, g = q => A[i * 7 + q] + (A[i * 7 + 7 + q] - A[i * 7 + q]) * t; o.x = g(0); o.y = g(1); o.z = g(2); o.tx = g(3); o.ty = g(4); o.tz = g(5); o.turn = g(6); return o } }
-  }
-})()
-// what sits on it: { s: how far along, a: where round it (0 on top, + to the right) }
-export const BUMPS = (() => { const o = [], l = slideCurve().l; for (let s = 26, k = 0; s < l - 16; s += 12.5 - (k % 3), k++) o.push({ s, a: [-.42, .46, 0, -.5, .1, .5, -.12][k % 7] }); return o })()
-export const HEAP = { x: SLIDE_PATH.at(-1)[0] - 4.2, z: SLIDE_PATH.at(-1)[2], r: 5.2, h: 2.3 }
 
 // ---------- barrel bowling ----------
 // the lane runs along +x from u = 0 at x; the player stands on the ramp behind it
@@ -162,24 +133,11 @@ function race(s) {
   s.chunk('raceboard', { near: 200 })
   const { x, z } = RACE_BOARD, y = ground(x, z); for (const e of [-1.35, 1.35]) { s.bar(x + e, y - .3, z, x + e, y + 2.7, z, .1, DARKWOOD); s.post(x + e, z, .1, y, y + 2.6) } s.box(x, y + .9, z, 2.8, 1.8, .07, DARKWOOD); s.lamp(x, y + 3, z + .7, 'warm', 1.3); s.bar(x, y + 2.7, z, x, y + 3, z + .7, .05, C.dark)
 }
-function slide(s) {
-  const c = slideCurve(), o = {}, n = Math.ceil(c.l / 1.6), y0 = lift(T.x, T.z)
-  s.chunk('slide')
-  const ring = i => { c.at(i / n * c.l, o); return [o.x, o.y + y0 * max(0, 1 - i / n * 6) - lift(o.x, o.z), o.z] }
-  s.pipe(Array.from({ length: n + 1 }, (_, i) => ring(i)), PIPE_R, GREASE, { seg: 14 })
-  // (greased: one slips off it, so nobody walks up it to the tower)
-  for (let i = 5; i < n; i++) { const [ax, ay, az] = ring(i), [bx, by, bz] = ring(i + 1); s.line(ax, az, bx, bz, min(ay, by) - PIPE_R, max(ay, by) + PIPE_R, PIPE_R, 8, true) }
-  // held up by posts wherever there is room under it
-  s.chunk('slideposts')
-  for (let d = 78, k = 0; d < c.l - 8; d += 15, k++) { c.at(d, o); const g = ground(o.x, o.z), h = o.y - lift(o.x, o.z); if (h - g < 1.2) continue; s.bar(o.x, g - .3, o.z, o.x, h - PIPE_R + .1, o.z, .3, C.steel); s.post(o.x, o.z, .2, g, min(h - .8, g + 12)); s.box(o.x, h - PIPE_R - .1, o.z, 1.1, .16, 1.1, C.steel) }
-  for (const [a, h] of [[PI * .36 - 1.4, 0], [PI * .36 - 3.2, 0], [PI * .36 - 4.9, 0]]) { let best = 0, bd = 9; for (let d = 6; d < 100; d++) { c.at(d, o); const e = abs(atan2(sin(atan2(o.z - T.z, o.x - T.x) - a), cos(atan2(o.z - T.z, o.x - T.x) - a))); if (e < bd) { bd = e; best = d } } c.at(best, o); s.bar(T.x + cos(a) * 4.6, o.y - y0 - PIPE_R + h, T.z + sin(a) * 4.6, o.x, o.y - lift(o.x, o.z) - PIPE_R, o.z, .22, C.steel) }
-  // the valves on it, painted so they are seen
-  s.chunk('slidebumps', { near: 220 })
-  for (const b of BUMPS) { c.at(b.s, o); const h = hypot(o.tx, o.tz), rx = -o.tz / h, rz = o.tx / h, q = [o.x + rx * sin(b.a) * PIPE_R, o.y - lift(o.x, o.z) + cos(b.a) * PIPE_R, o.z + rz * sin(b.a) * PIPE_R], e = [rx * sin(b.a), cos(b.a), rz * sin(b.a)]; s.bar(...q, q[0] + e[0] * .34, q[1] + e[1] * .34, q[2] + e[2] * .34, .1, C.steel); s.lathe(q[0] + e[0] * .34, q[1] + .34 * e[1], q[2] + e[2] * .34, [[0, -.03], [.21, -.03], [.21, .04], [0, .04]], C.red, { seg: 14 }) }
-  s.chunk('heap'); const y = ground(HEAP.x, HEAP.z)
-  s.lathe(HEAP.x, y - .1, HEAP.z, [[HEAP.r, 0], [HEAP.r * .82, .5], [HEAP.r * .5, 1.5], [HEAP.r * .2, 2.1], [0, HEAP.h]], SULFUR, { seg: 28 }); s.post(HEAP.x, HEAP.z, HEAP.r, y - 1, y + HEAP.h - .1, { fall: [[0, 0], [HEAP.r * .2, .2], [HEAP.r * .5, .8], [HEAP.r * .82, 1.8], [HEAP.r, 2.3]] }); s.lamp(HEAP.x + 5, y + 4.5, HEAP.z + 4, 'sodium', 2.4); s.bar(HEAP.x + 5, y, HEAP.z + 4, HEAP.x + 5, y + 4.5, HEAP.z + 4, .1, C.steel)
-  s.sign('SVAVEL\nLANDA MJUKT', HEAP.x + 5, y + 2, HEAP.z + 4.1, 1.5, .6, 0, { ...YELLOW, double: true })
-  s.sign('GENVÄG NER\nNYSMORD\n/Nattskiftet', T.x + 1.7, 59.1, T.z + 1.9, .9, .55, PI * .25, { ...NOTE, double: true }); s.spot('rutsch', T.x + .5, 57, T.z + 2, 'Åk rör', 1.3, { clue: true })
+// the shortcut: its pipe (oiltub.js), and where one gets into the drum
+function shortcut(s) {
+  buildRide(s)
+  s.sign('GENVÄG NER\nHÅLL I HATTEN\n/Nattskiftet', T.x + 1.7, 59.1, T.z + 1.9, .9, .55, PI * .25, { ...NOTE, double: true }); s.spot('rutsch', T.x, 57, T.z + 2, 'Kliv i', 1.5, { clue: true })
+  s.sign('SVAVEL\nLANDA MJUKT', HEAP_LAMP.x, ground(HEAP_LAMP.x, HEAP_LAMP.z) + 2, HEAP_LAMP.z + .1, 1.5, .6, 0, { ...YELLOW, double: true })
 }
 function bowling(s) {
   const { x, z, l, half: w, high: h, stand } = LANE, y = ground(x, z)
@@ -269,6 +227,8 @@ export function sideOpenings(s) { s.open(LIFT.x, T.z + 2.5, LIFT.top, 1.4); s.op
 export function sideSite(s) {
   // (where nothing may grow: the bowling lane, before the board, the sauna's door and round the cat's hiding places)
   const L = LANE, B = RACE_BOARD, T = SAUNA; s.bare = [[L.x - 9, L.x + L.l + 3, L.z - 5, L.z + 5], [B.x - 4, B.x + 4, B.z - 2, B.z + 7], [T.x - T.r - 4, T.x + T.r + 4, T.z - T.r - 4, T.z + T.r + 8], ...BIRDS.slice(1, 3).flatMap(b => b.at.map(([x, z]) => [x - 5, x + 5, z - 4, z + 13])), ...[...HIDES, CAT_BED].map(h => [h.x - 3, h.x + 3, h.z - 3, h.z + 3])]
-  archive(s); tower(s); coffee(s); valves(s); race(s); slide(s); bowling(s); drums(s); cat(s); sauna(s); safety(s); perches(s)
+  // (nor any tree where the drum swings)
+  s.noTree = inRideWay
+  archive(s); tower(s); coffee(s); valves(s); race(s); shortcut(s); bowling(s); drums(s); cat(s); sauna(s); safety(s); perches(s)
 }
-export { CONE, GOLD, GREASE }
+export { CONE, GOLD }

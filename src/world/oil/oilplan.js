@@ -157,7 +157,7 @@ export function* buildSteps({ story = false } = {}) {
   spheres(site)
   // stacks, flares, masts, the cooling tower
   STACKS.forEach(([x, z, h], i) => { site.chunk(`stack${i}`); site.at(X(x), 0, Z(z), i % 2 ? 2 : 0, () => { chimney(site, h * S, 2.5 + h * .03, i % 2 === 0); site.steam(0, h * S + 1.5, 0, i < 2 ? 3 : 1.6, { rise: 4, size: 3.2 }) }) })
-  FLARES.forEach(([x, z], i) => { site.chunk(`flare${i}`); site.at(X(x), 0, Z(z), i ? 2 : 0, () => flareTower(site, { foot: !(story && i) })) })
+  FLARES.forEach(([x, z], i) => { site.chunk(`flare${i}`); site.at(X(x), 0, Z(z), i ? 2 : 0, () => flareTower(site, story && i ? { foot: false, way: 1 } : {})) })
   for (const [x, z] of MASTS) if (!inR(PARK, X(x), Z(z), 2)) { site.chunk('masts'); site.at(X(x), hill(X(x), Z(z)), Z(z), 0, () => mast(site)) }
   site.chunk('coolers'); for (const c of COOLERS) site.at(X(c.x), 0, Z(c.z), 0, () => cooler(site, c.w * S, c.d * S, 14))
   yield 'stacks'
