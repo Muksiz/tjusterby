@@ -41,9 +41,9 @@ export const AERO = {
 }
 
 export function buildAero(m) {
-  // ribbons of colour that swing through the air over the pool and up the walls
+  // ribbons of colour that swing through the air over the pool and up the walls ('leaf': seen from both sides, as they twist)
   const lines = [[AQUA, 6.4, 0, .55], [0x7fe0ff, 6.75, .5, .28], [LIME, 5.9, 1.1, .42], [0xc8f36a, 5.6, 1.5, .18], [WHITE, 7.1, .9, .35]]
-  for (const [c, y, p, w] of lines) m.add(cloth(4, 90, (u, v) => { const t = v * 2 - 1, x = 70 + t * 17.6, q = Math.sin(t * 3.1 + p) * 1.2 + t * t * 1.4, z = -79 + Math.sin(t * 2.4 + p * .7) * 6.5, k = t * 2.6 + p; return [x + (u - .5) * w * Math.sin(k) * .4, y + q * .9 + (u - .5) * w * Math.cos(k), z + (u - .5) * w * Math.sin(k)] }, .03), c, {}, P, gel)
+  for (const [c, y, p, w] of lines) m.add(cloth(4, 90, (u, v) => { const t = v * 2 - 1, x = 70 + t * 17.6, q = Math.sin(t * 3.1 + p) * 1.2 + t * t * 1.4, z = -79 + Math.sin(t * 2.4 + p * .7) * 6.5, k = t * 2.6 + p; return [x + (u - .5) * w * Math.sin(k) * .4, y + q * .9 + (u - .5) * w * Math.cos(k), z + (u - .5) * w * Math.sin(k)] }, .03), c, {}, P, gel, 'leaf')
   // the low white wave along the panorama, and round lights set in it
   const line = PANO.map(([x, z]) => [x, z]); for (let i = 0; i + 1 < line.length; i++) { const [ax, az] = line[i], [bx, bz] = line[i + 1], l = Math.hypot(bx - ax, bz - az), a = Math.atan2(bx - ax, bz - az); m.add(soft(.34, .62 + .22 * Math.sin(i * .31), l + .05, .08), WHITE, { x: (ax + bx) / 2, z: (az + bz) / 2, ry: a }, P, gel) }
 }

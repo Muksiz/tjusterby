@@ -245,14 +245,20 @@ export function wall(m, f, y0, top, bands, openings, { flip = false, cuts = [] }
     strip(la, lb, T(a), T(b))
   }
 }
-// the inside of an opening through a wall, from the plane c0 to c1 (c0 < c1) along `at`: jambs, top, and a sill or none
-export function reveal(m, at, c0, c1, o, skin, { sill = skin } = {}) {
+// the inside of an opening through a wall, from the plane c0 to c1 (c0 < c1) along `at`: jambs, top (lintel: false: none), and a sill or none
+export function reveal(m, at, c0, c1, o, skin, { sill = skin, lintel = true } = {}) {
   const P = (c, y, u) => at === 'x' ? [c, y, u] : [u, y, c], Q = (a, b, c, d, s) => at === 'x' ? m.quad(a, b, c, d, s) : m.quad(d, c, b, a, s), us = archCuts(o)
   const y0 = archTop(o, o.u0), y1 = archTop(o, o.u1)
   Q(P(c0, o.y0, o.u0), P(c1, o.y0, o.u0), P(c1, y0, o.u0), P(c0, y0, o.u0), skin)
   Q(P(c1, o.y0, o.u1), P(c0, o.y0, o.u1), P(c0, y1, o.u1), P(c1, y1, o.u1), skin)
-  for (let i = 0; i + 1 < us.length; i++) if (us[i + 1] - us[i] > 1e-5) Q(P(c0, archTop(o, us[i]), us[i]), P(c1, archTop(o, us[i]), us[i]), P(c1, archTop(o, us[i + 1]), us[i + 1]), P(c0, archTop(o, us[i + 1]), us[i + 1]), skin)
+  if (lintel) for (let i = 0; i + 1 < us.length; i++) if (us[i + 1] - us[i] > 1e-5) Q(P(c0, archTop(o, us[i]), us[i]), P(c1, archTop(o, us[i]), us[i]), P(c1, archTop(o, us[i + 1]), us[i + 1]), P(c0, archTop(o, us[i + 1]), us[i + 1]), skin)
   if (sill) Q(P(c1, o.y0, o.u0), P(c0, o.y0, o.u0), P(c0, o.y0, o.u1), P(c1, o.y0, o.u1), sill)
+}
+// How far along a strip its far corners lie, over a → b (its near ones, from u): straight out from the line, or its tiles
+// would lie slanting from corner to corner
+export function along(a, b, far0, far1, u) {
+  const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1, at = p => u + ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l
+  return [at(far0), at(far1)]
 }
 // a ring round an outline, from it out to d further: level at y, facing up
 export function rim(m, outline, d, y, skin, { box = null, skip = null } = {}) {
@@ -262,7 +268,7 @@ export function rim(m, outline, d, y, skin, { box = null, skip = null } = {}) {
   let u = 0
   for (let i = 0; i < N; i++) {
     const j = (i + 1) % N, a = outline[i], b = outline[j], c = o[j], e = o[i], l = Math.hypot(b[0] - a[0], b[1] - a[1])
-    if (!skip?.((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) m.quad([a[0], y, a[1]], [e[0], y, e[1]], [c[0], y, c[1]], [b[0], y, b[1]], skin, { ground: true, uv: [[u, 0], [u, d], [u + l, d], [u + l, 0]] })
+    if (!skip?.((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) { const [p, q] = along(a, b, e, c, u); m.quad([b[0], y, b[1]], [c[0], y, c[1]], [e[0], y, e[1]], [a[0], y, a[1]], skin, { ground: true, uv: [[u + l, 0], [q, d], [p, d], [u, 0]] }) }
     u += l
   }
   return o

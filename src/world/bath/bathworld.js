@@ -18,8 +18,9 @@ import { buildSky } from '../sky.js'
 import { homeClimate } from '../home/homeclimate.js'
 import { HALL_TURN } from '../bathentry.js'
 import { LOOKS_OUT } from './bathtown.js'
+import { createMirrorChoice, createRects, fillRect, roomsMirrored, roomsSeen, wetAt } from './bathsight.js'
 import { eyeAdapt, eyeLight, unpackLight } from './bathlight.js'
-import { BATHER, POOLS, ROOMS, ROOM_IDS, SLIDE_LENGTH, SPAWN, SPOTS, UP, createBather, floorAt, nearestSpot, roomAt, roomsSeen, slideAt, stepBather, waterAt, wayOut } from './bathplan.js'
+import { BATHER, POOLS, ROOMS, ROOM_IDS, SLIDE_LENGTH, SPAWN, SPOTS, UP, createBather, floorAt, nearestSpot, roomAt, slideAt, stepBather, waterAt, wayOut } from './bathplan.js'
 import { BACK_FLOAT_IN, BACK_FLOAT_OUT, CLIMB_TIME, SIT_DOWN_TIME, SLIDE_LAUNCH_TIME, STAND_UP_TIME, backFloat, climbOut, liesBack, sitPose, slideLaunch, standPose } from './bathanim.js'
 import { bathWalk } from './bathway.js'
 import { createBathEnv } from './bathsolids.js'
@@ -254,41 +255,42 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
   const cube = renderer && shots.length ? new THREE.CubeCamera(.1, FAR, shots[0]) : null
   if (cube) { cube.layers.enable(FLOORS); cube.coordinateSystem = renderer.coordinateSystem; cube.updateCoordinateSystem() }
   const shot = { room: null, face: -1, wanted: null, light: 0, taken: 0 }
-  let mirrorShare = low() ? .3 : .5, mirrorPool = null
-  // the pool whose mirror matters most from here: big, near and in a room on show
-  function choosePool(eye) {
-    let best = null, most = .0004
-    for (const p of POOLS) {
-      if (!seen.has(p.room) || eye.y < p.level + .02) continue
-      const b = p.bounds, dx = Math.max(b.x0 - eye.x, 0, eye.x - b.x1), dz = Math.max(b.z0 - eye.z, 0, eye.z - b.z1), h = eye.y - p.level, d2 = dx * dx + dz * dz + h * h
-      const score = (b.x1 - b.x0) * (b.z1 - b.z0) / (d2 + 6) * (p === mirrorPool ? 1.35 : 1)
-      if (score > most) { most = score; best = p }
-    }
-    return best
+  let mirrorShare = low() ? .3 : .5
+  // which height of water is mirrored, and the rooms in that picture
+  const choice = createMirrorChoice(), mirrored = new Set(), mirrorView = new THREE.Matrix4()
+  // (before the hall is drawn: what the town outside does depends on whether either picture shows it)
+  function aimMirror(camera, here, dt) {
+    choice.step(settled ? dt : Infinity, camera.position, all.elements, seen, rects, here)
+    S.uniforms.mirror.value = choice.k
+    S.uniforms.mirrorY.value = choice.on ? choice.level : -99
+    mirrored.clear()
+    if (!choice.on) return
+    // (before the first frame the eye does not know yet how this renderer counts depth)
+    if (camera.coordinateSystem !== renderer.coordinateSystem || camera.reversedDepth !== !!renderer.reversedDepthBuffer) { camera.coordinateSystem = renderer.coordinateSystem; camera._reversedDepth = !!renderer.reversedDepthBuffer; camera.updateProjectionMatrix() }
+    mirrorCamera(mirrorEye, camera, choice.level)
+    mirrorView.multiplyMatrices(mirrorEye.projectionMatrix, mirrorEye.matrixWorldInverse)
+    roomsMirrored(mirrorEye.position, mirrorView.elements, choice.level, seen, rects, mirrored)
   }
-  function drawMirror(camera) {
-    const p = choosePool(camera.position)
-    mirrorPool = p
-    S.uniforms.mirror.value = p ? 1 : 0
-    if (!p) { S.uniforms.mirrorY.value = -99; return }
-    S.uniforms.mirrorY.value = p.level
+  function drawMirror(camera, townSeen) {
+    if (!choice.on) return
     renderer.getDrawingBufferSize(size2)
     const w = Math.max(16, Math.round(size2.x * mirrorShare)), h = Math.max(16, Math.round(size2.y * mirrorShare))
     if (mirror.width !== w || mirror.height !== h) mirror.setSize(w, h)
-    // (before the first frame the eye does not know yet how this renderer counts depth)
-    if (camera.coordinateSystem !== renderer.coordinateSystem || camera.reversedDepth !== !!renderer.reversedDepthBuffer) { camera.coordinateSystem = renderer.coordinateSystem; camera._reversedDepth = !!renderer.reversedDepthBuffer; camera.updateProjectionMatrix() }
-    mirrorCamera(mirrorEye, camera, p.level)
     // (the furniture of the rooms beyond is not worth its triangles there)
-    for (const id of seen) if (id !== p.room) things(id, false)
+    for (const id of ROOM_IDS) { const on = mirrored.has(id); rooms[id].group.visible = on; if (on) things(id, wetAt(id, choice.level) && near(id, camera.position)) }
+    town.group.visible = looksOut(mirrored)
     town.lean(true)
     renderer.setRenderTarget(mirror); renderer.render(scene, mirrorEye); renderer.setRenderTarget(null)
     town.lean(false)
-    for (const id of seen) if (id !== p.room) things(id, near(id, camera.position))
+    town.group.visible = townSeen
+    showRooms(camera.position)
   }
+  const looksOut = set => { for (const id of set) if (LOOKS_OUT.has(id)) return true; return false }
+  const showRooms = eye => { for (const id of ROOM_IDS) { const on = seen.has(id); rooms[id].group.visible = on; if (on) things(id, near(id, eye)) } }
   const things = (id, on) => { const { thing } = rooms[id].meshes; if (thing) thing.visible = on }
   // near enough for its furniture to be made out
   const near = (id, eye) => { const b = ROOMS[id].box; return Math.hypot(Math.max(b[0] - eye.x, 0, eye.x - b[1]), Math.max(b[2] - eye.z, 0, eye.z - b[3])) < (low() ? 22 : 45) }
-  const size2 = new THREE.Vector2(), seen = new Set(), all = new THREE.Matrix4()
+  const size2 = new THREE.Vector2(), seen = new Set(), rects = createRects(), all = new THREE.Matrix4()
   // The room the eye has come into is pictured from its middle, a face a frame. The old picture fades out meanwhile, and the
   // new one in (never at once: a whole wet floor would blink). Between them what shines shows the baked light alone. Again
   // when the light has changed
@@ -304,7 +306,9 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
       const b = ROOMS[shot.wanted].box, r = ROOMS[shot.wanted], y = r.y + Math.min(r.h * .5, 2.4)
       const spot = PICTURE_AT[shot.wanted] ?? [(b[0] + b[1]) / 2, y, (b[2] + b[3]) / 2], back = shots[1 - shot.taken]
       if (!shot.face) { cube.position.set(...spot); cube.updateMatrixWorld(true) }
-      const shown = ROOM_IDS.filter(i => rooms[i].group.visible)
+      const shown = ROOM_IDS.filter(i => rooms[i].group.visible), { mirror: wet, under } = S.uniforms, k = wet.value, dived = under.value
+      // (the water's mirror and the murk are the eye's own, not this picture's)
+      wet.value = under.value = 0
       for (const i of ROOM_IDS) rooms[i].group.visible = i === shot.wanted || NEXT[shot.wanted].includes(i)
       for (let n = shot.room ? 1 : 6; n--;) {
         const f = shot.face++
@@ -312,6 +316,7 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
         renderer.setRenderTarget(back, f); renderer.render(scene, cube.children[f])
       }
       renderer.setRenderTarget(null)
+      wet.value = k; under.value = dived
       for (const i of ROOM_IDS) rooms[i].group.visible = shown.includes(i)
     }
     if (shot.face === 6 && (!settled || !shot.room || shot.wanted === shot.room || pictured.value === 0)) {
@@ -324,21 +329,35 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
   }
 
   // ---------- the light ----------
-  let lastSun = null, fitted = '', shaded = null
+  let lastSun = null, fittedFor = null, shaded = null
   const townState = { winter: 0, autumn: 0, lamps: 0, thick: 0, reduce }
-  const fit = new THREE.Box3(), corner = new THREE.Vector3(), lamp = new THREE.Color(1.02, .97, .9)
-  // the shadow's square round the rooms on show
-  function fitShadow() {
-    const key = [...seen].sort().join()
-    if (key === fitted || !key) return
-    fitted = key
-    fit.makeEmpty()
-    for (const id of key.split(',')) { const r = ROOMS[id], b = r.box; fit.expandByPoint(corner.set(b[0], r.y, b[2])); fit.expandByPoint(corner.set(b[1], r.y + (r.crown ?? r.h), b[3])) }
-    fit.getCenter(sun.target.position); sun.target.updateMatrixWorld()
-    const c = sun.shadow.camera, R = Math.min(96, fit.getSize(corner).length() / 2 + 1)
+  const corner = new THREE.Vector3(), lamp = new THREE.Color(1.02, .97, .9)
+  // The shadow's square round the rooms on show, as small as it can be seen from the sun (way: towards it). While one stays
+  // in a room it only grows: turning round never makes the shadows sharper and softer by turns
+  const fitted = new Set(), acrossX = new THREE.Vector3(), acrossY = new THREE.Vector3()
+  function fitShadow(here, way) {
+    let grown = false
+    if (here !== fittedFor) { fittedFor = here; fitted.clear() }
+    for (const id of seen) if (!fitted.has(id)) { fitted.add(id); grown = true }
+    if (!grown && lastSun && lastSun.distanceToSquared(way) < 2e-5) return
+    if (!fitted.size) return
+    acrossX.set(way.z, 0, -way.x); if (acrossX.lengthSq() < 1e-8) acrossX.set(1, 0, 0)
+    acrossX.normalize(); acrossY.crossVectors(way, acrossX)
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, d0 = Infinity, d1 = -Infinity
+    for (const id of fitted) {
+      const r = ROOMS[id], b = r.box
+      for (let i = 0; i < 8; i++) {
+        const p = _p.set(b[i & 1], r.y + (i & 2 ? r.crown ?? r.h : -1.5), b[2 + (i >> 2)]), x = p.dot(acrossX), y = p.dot(acrossY), d = p.dot(way)
+        x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); d0 = Math.min(d0, d); d1 = Math.max(d1, d)
+      }
+    }
+    sun.target.position.set(0, 0, 0).addScaledVector(acrossX, (x0 + x1) / 2).addScaledVector(acrossY, (y0 + y1) / 2).addScaledVector(way, (d0 + d1) / 2)
+    sun.target.updateMatrixWorld()
+    const c = sun.shadow.camera, R = Math.min(110, Math.max(x1 - x0, y1 - y0) / 2 + 1)
     c.left = c.bottom = -R; c.right = c.top = R; c.near = 1; c.far = 320; c.updateProjectionMatrix()
-    lastSun = null
+    lastSun = (lastSun ?? new THREE.Vector3()).copy(way); sun.shadow.needsUpdate = true
   }
+  const _p = new THREE.Vector3()
 
   function update(clock, dt, camera, conditions = {}) {
     if (mission) conditions = mission.conditions(conditions, dt)
@@ -428,18 +447,18 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     if (conditions.sun) sky.disc.fromArray(conditions.sun)
     all.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     // (carried through a wall one sees what one saw)
-    if (mission?.alone) seen.clear(); else if (!driven || !settled || roomAt(eyes.x, eyes.z, eyes.y - 1)) roomsSeen(camera.position, all.elements, seen)
+    if (mission?.alone) seen.clear(); else if (!driven || !settled || roomAt(eyes.x, eyes.z, eyes.y - 1)) roomsSeen(camera.position, all.elements, seen, rects)
     // (a diver sees the room overhead through the water's round window, and no other)
-    if (!driven && me.under && me.pool) { seen.clear(); seen.add(me.pool.room) }
-    for (const id of ROOM_IDS) { rooms[id].group.visible = seen.has(id); if (seen.has(id)) things(id, near(id, camera.position)) }
-    fitShadow()
+    if (!driven && me.under && me.pool) { seen.clear(); seen.add(me.pool.room); fillRect(rects[me.pool.room]) }
+    showRooms(camera.position)
+    const here = roomAt(eyes.x, eyes.z, eyes.y - 1)?.id ?? shot.room ?? 'aula'
     sky.moon.position.sub(sky.moon.target.position).applyMatrix4(toHall).add(sky.moon.target.position)
     corner.set(c.x, c.y, c.z)
     sun.intensity = 4.6 * c.direct * (1 - c.winter * .22) * clamp(c.y * 5, 0, 1) + c.flash * 1.5
     if (sky.moon.intensity > sun.intensity) { corner.copy(sky.moon.position).sub(sky.moon.target.position).normalize(); sun.color.copy(sky.moon.color); sun.intensity = sky.moon.intensity }
+    fitShadow(here, corner)
     sun.position.copy(corner).multiplyScalar(150).add(sun.target.position)
     u.sunLight.value.copy(sun.color).multiplyScalar(sun.intensity); u.sunWay.value.copy(corner); u.sunK.value = c.direct
-    if (!lastSun || lastSun.distanceToSquared(sun.position) > .5) { sun.shadow.needsUpdate = true; lastSun = (lastSun ?? new THREE.Vector3()).copy(sun.position) }
     const { night, fill, direct, flash } = c
     // (the baked sky is a white one of strength 1: here it gets the hour's. A little of the sun comes in with it, for what the
     // sunlit floors throw back, which the bake leaves out)
@@ -448,7 +467,6 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     u.lampLight.value.copy(lamp).multiplyScalar(2.6); u.lamps.value = .32 + c.lamps * .68
     u.time.value = reduce ? clock * .35 : clock
     // the eye gets used to the room: by what falls on it there
-    const here = roomAt(eyes.x, eyes.z, eyes.y - 1)?.id ?? shot.room ?? 'aula'
     // (and to the next one's on the way to its door: eyeLight)
     const shine = light ? eyeLight(light, eyes.x, Math.max(eyes.y, .4), eyes.z, .05 + 4.2 * fill + 1.5 * direct, u.lamps.value, here) : .5
     climate.exposure = eyeAdapt(climate.exposure, shine, settled ? dt : Infinity)
@@ -472,8 +490,10 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     for (const id of seen) rooms[id].extra.update?.(clock, dt, c)
     outside.update(clock, c)
     // the town: only where a window shows it, in the hour's own light
-    town.group.visible = !wet && [...seen].some(id => LOOKS_OUT.has(id))
-    if (town.group.visible) {
+    if (renderer) aimMirror(camera, here, dt)
+    const townSeen = !wet && looksOut(seen)
+    town.group.visible = townSeen
+    if (townSeen || looksOut(mirrored)) {
       const t = town.air.u
       t.sun.value.copy(u.sunLight.value).multiplyScalar(.95); t.sunAt.value.copy(corner.copy(sun.position).sub(sun.target.position).normalize())
       t.zenith.value.copy(scene.background).lerp(hemi.color, .35).multiplyScalar(.05 + .62 * fill + .25 * direct + flash)
@@ -486,7 +506,7 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     if (renderer) {
       walkMatrices(scene)
       drawRoom(here, .05 + 4.2 * fill + 1.5 * direct + u.lamps.value, dt)
-      drawMirror(camera)
+      drawMirror(camera, townSeen)
     }
     settled = true
     say()
@@ -556,7 +576,7 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
       if (k.mission) mission?.back?.(k.mission)
       say(true)
     },
-    state: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, sitting: sitting?.id ?? null, sliding: !!(slide || anim.kind === 'launch') || !!mission?.driving, air: me.legs.up, room: roomAt(me.x, me.z, me.y + .6)?.id ?? null, wade: me.wade, under: me.under, seen: [...seen], pool: me.pool?.id ?? null, mirror: mirrorPool?.id ?? null, lost: !!mission?.lost }),
+    state: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, sitting: sitting?.id ?? null, sliding: !!(slide || anim.kind === 'launch') || !!mission?.driving, air: me.legs.up, room: roomAt(me.x, me.z, me.y + .6)?.id ?? null, wade: me.wade, under: me.under, seen: [...seen], pool: me.pool?.id ?? null, mirror: choice.on ? choice.level : null, lost: !!mission?.lost }),
     dispose,
   }
 }

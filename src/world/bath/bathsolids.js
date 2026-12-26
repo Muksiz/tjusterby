@@ -118,8 +118,9 @@ export function buildSolids() {
   const S = SPIRAL, end = S.a0 + S.turn, post = (a, r, y, low) => out.push({ x: S.x + Math.cos(a) * r, z: S.z + Math.sin(a) * r, r: .1, base: y - low, top: y + JUMP.rail, stand: false })
   for (let i = 0; i <= 40; i++) post(end + .46 + (Math.PI * 2 - .92) * i / 40, 3.46, TOP, .05)
   for (let i = 4 * 4; i <= (S.n - 2) * 4; i++) post(S.a0 + S.turn * i / S.n / 4, S.r1 - .06, S.y0 + (S.y1 - S.y0) * i / S.n / 4, .3)
-  // the slanting wall between its openings
-  { let x = -86; for (const c of [-82, -75.5, -69, -62.5, null]) { box(x, c === null ? -52 : c - 1.6, 15, 20); if (c !== null) x = c + 1.6 } }
+  // the slanting wall between its openings (assets/bath/shell.js leaning): the higher up, the farther out it leans, so that
+  // nobody's head goes through it
+  { let x = -86; for (const c of [-82, -75.5, -69, -62.5, null]) { const e = c === null ? -52 : c - 1.6; box(x, e, 15, 20); for (let k = 0; k < 7; k++) box(x, e, 15 - .8 * .3 * (k + 1), 15, .3 * k, SHUT, false); if (c !== null) x = c + 1.6 } }
   // the big slide's tube: walked along on top, and under where it is high. Its two ends are open
   for (let i = 0; i < SLIDE_LINE.length - 6; i += 2) { const [x, y, z] = SLIDE_LINE[i]; if (x < 83) out.push({ x, z, r: SLIDE.r, base: y + .32 - SLIDE.r, top: y + .32 + SLIDE.r }) }
   for (const it of ITEMS) out.push(...partsOf(it))
