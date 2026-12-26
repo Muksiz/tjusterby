@@ -77,21 +77,22 @@ const SAYS = {
   microscope: ['Något där nere tittar tillbaka'],
 }
 
-// mission: what a mission of the story's has going on here (story/nasteworld.js), or null: dress(site) lays out its things
+// The optional mission.models hooks replace pallet, anchor and flare geometry for the film.
+// mission: what a mission of the story's has going on here (story/nasteworld.js), or null: dress(site, ship) lays out its things
 // before they are made into meshes; start({ scene, air, site }); off(spot): not to be used now; use(spot): true if it was
 // the mission's, or { sit, yaw, pitch } to sit down (seated: there is no getting up; when it ends one stands there); gate(): somebody is at the gate, which is the mission's to let them out through; push: its people's room;
 // spawn: where one starts (null: inside the gate); racks: bicycle racks of its own; breath(i, dt): how high flare i burns; update(dt, clock, eyes, camera, me); control(dt, input, eyes, view): true while it has the player's hands (it sets eyes and me; view: a little turn on top), and then busy { prompt }, press() (E), quit(); under: is one below, and below(o): is that where o, a child of the scene, belongs
 // ground, where nothing of the refinery is seen; chant: how loud they sing there; dispose()
 // day: it is day the whole visit: sun and shadows, lamps lit only indoors, and the flares only smoke. skyMaps: the clouds' pictures for it
-export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, renderer = null, quality = 'high', reduce = false, winter = false, progress = () => {}, surroundings = null, mission = null, day = false, skyMaps = null, carView = { outside: false }, onExit, onState, onLine, onSound }) {
+export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, renderer = null, quality = 'high', fullDetail = false, reduce = false, winter = false, progress = () => {}, surroundings = null, mission = null, day = false, skyMaps = null, carView = { outside: false }, onExit, onState, onLine, onSound }) {
   const breathe = () => new Promise(r => typeof requestAnimationFrame === 'undefined' ? r() : setTimeout(r))
   // a generator run a slice at a time
   const run = async (it, slice = 40) => { let t = performance.now(), s = it.next(); while (!s.done) { if (performance.now() - t > slice) { await breathe(); t = performance.now() } s = it.next() } return s.value }
   const low = quality === 'low', scene = new THREE.Scene(), throws = []
   scene.background = new THREE.Color(0x05080f)
   progress('Svetsar ihop rören…'); await breathe()
-  const { site, harbour, ship } = await run(buildSteps({ story: !!mission }))
-  mission?.dress(site)
+  const { site, harbour, ship } = await run(buildSteps({ story: !!mission, models: mission?.models }))
+  mission?.dress(site, ship)
   // the jetty and the ship have frames of their own
   const quay = new THREE.Group(); quay.position.set(HARBOUR.x, 0, HARBOUR.z); quay.rotation.y = HARBOUR.a
   const eagle = new THREE.Group(); eagle.position.set(SHIP_AT.x, SEA, SHIP_AT.z); eagle.rotation.y = SHIP_AT.turn; quay.add(eagle); scene.add(quay)
@@ -105,6 +106,9 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
   const light = await run(lightSteps(lamps.map(l => l.kind === 'red' ? { ...l, k: l.k * .5 } : l), LIT, low ? [5.5, 4.5] : [3.5, 3]))
   await breathe()
   const air = createAir({ light, flares: FLARE_AT, low, day, renderer }), { u } = air
+  // A film may light the ground and vegetation before their materials are built.
+  mission?.lighting?.({ air, scene, eagle })
+  mission?.models?.flares?.({ air, scene, stacks: FLARE_AT })
   throws.push(air)
   const sky = day ? daySky() : buildSky(air); scene.add(sky.dome)
 
@@ -133,7 +137,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
   if (day) for (const p of site.plants) if (!/spruce|pine|birch|scots|linden|snag/.test(p.kind) && (wooded(p.x, p.z) || inWild(p.x, p.z))) p.sun = .5
   const plants = buildPlants(air, site.plants, { low }); scene.add(plants.group); throws.push(plants)
   if (day) scene.add(buildGlows(air, lamps, [], null), buildFires(air, site.flames, []), buildSmoke(air, FLARE_AT, { low }))
-  else scene.add(buildGlows(air, lamps, vista.lights), buildFires(air, site.flames, FLARE_AT), buildHalos(air, FLARE_AT))
+  else scene.add(buildGlows(air, lamps, vista.lights), buildFires(air, site.flames, mission?.models?.flares ? [] : FLARE_AT), buildHalos(air, FLARE_AT))
   scene.add(buildSteam(air, both('steams'), { low }))
   // (by day one sees the cars themselves, by night their lamps)
   const cars = day ? buildTraffic(air, vista.streets, [], low ? 24 : 60, (x, z) => land.y(x, z) + .12) : buildCars(air, vista.streets, { low }); if (cars) scene.add(...cars.meshes ?? [cars.mesh])
@@ -156,8 +160,9 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     const o = []; let left = 190; for (let i = L.length - 1; i > 0 && left > 0; i--) { if (!o.length || Math.hypot(L[i][0] - o[0][0], L[i][1] - o[0][1]) > 24) { if (o.length) left -= Math.hypot(L[i][0] - o[0][0], L[i][1] - o[0][1]); o.unshift(L[i]) } }
     const near = o.filter(p => p[0] < GATE_AT.x - 18); return near.length > 2 ? [...near, [GATE_AT.x - 12, GATE_AT.z]] : undefined
   }
-  const trucks = createTrucks({ road: streetIn(), count: low ? 4 : 6 }), movers = trucks.list.map(() => { const r = tankers.driving(); scene.add(r.g); return r })
-  const parked = PARKED.map(i => { const r = tankers.parked(), l = LOTS[i]; r.g.position.set(l.x, 0, (l.z0 + l.z1) / 2); r.g.rotation.y = -Math.PI / 2; scene.add(r.g); return r })
+  const occupied = mission?.parked ?? PARKED
+  const trucks = createTrucks({ road: streetIn(), parked: occupied, count: low ? 4 : 6 }), movers = trucks.list.map(() => { const r = tankers.driving(); scene.add(r.g); return r })
+  const parked = occupied.map(i => { const r = tankers.parked(), l = LOTS[i]; r.g.position.set(l.x, 0, (l.z0 + l.z1) / 2); r.g.rotation.y = -Math.PI / 2; scene.add(r.g); return r })
   const beams = buildPoints(air, trucks.list.length * 4); scene.add(beams.mesh)
   const socks = buildSocks(site.socks, air.solid); scene.add(socks.group)
   const armGeo = gateArm(), arms = BARS.map(b => { const m = new THREE.Mesh(armGeo, air.solid); m.position.set(b.x, 1, b.z + b.side * 5.2); m.rotation.order = 'YXZ'; m.rotation.y = b.side > 0 ? Math.PI : 0; scene.add(m); return m })
@@ -352,12 +357,12 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     // the trucks
     player.x = me.x; player.y = me.y; player.z = me.z; player.r = rides.on?.kind === 'van' ? 1.7 : .7
     left.length = 0; for (const q of rides.list) if (q.moved && q !== rides.on) left.push(q)
-    trucks.update(dt, player, left); rides.update(dt, me, standsInWay); carts.update(eyes, clock)
+    trucks.update(dt, player, left); rides.update(dt, me, standsInWay); carts.update(eyes, clock, fullDetail)
     const under = !!mission?.under
     trucks.list.forEach((q, i) => {
       const r = movers[i], on = !q.out; r.g.visible = on && !under
       const c = Math.cos(q.h), s = Math.sin(q.h), ct = Math.cos(q.th), st = Math.sin(q.th)
-      if (on) { place(r, q.x, q.z, q.h, q.th); tankers.detail(r, Math.hypot(q.x - eyes.x, q.z - eyes.z), rigSeen * u.px.value) }
+      if (on) { place(r, q.x, q.z, q.h, q.th); tankers.detail(r, Math.hypot(q.x - eyes.x, q.z - eyes.z), fullDetail ? 0 : rigSeen * u.px.value) }
       for (const e of [0, 1]) {
         const w = e ? 1.05 : -1.05, front = (eyes.x - q.x) * c - (eyes.z - q.z) * s
         beams.set(i * 4 + e, q.x + c * 9.35 + s * w, 1.05, q.z - s * 9.35 + c * w, on && front > 6 && !q.loading && !day ? 2.1 : 0, 1.5, 1.4, 1.2)
@@ -374,12 +379,13 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
       rides.list.forEach((q, i) => { const van = q.kind === 'van', seen = Math.hypot(q.x - eyes.x, q.z - eyes.z) < 260 && !under; shades.set(trucks.list.length * 2 + i, q.x, q.y + .01, q.z, q.h, !seen ? 0 : van ? 5.2 : 1.7, van ? 1.9 : .16, van ? 2.2 : .85) })
       shades.send()
     }
-    for (const r of parked) { r.g.visible = !under; tankers.detail(r, Math.hypot(r.g.position.x - eyes.x, r.g.position.z - eyes.z), rigSeen * u.px.value) }
+    for (const r of parked) { r.g.visible = !under; tankers.detail(r, Math.hypot(r.g.position.x - eyes.x, r.g.position.z - eyes.z), fullDetail ? 0 : rigSeen * u.px.value) }
     arms.forEach((m, i) => { m.rotation.x = -trucks.bars[i] * 1.35 })
 
-    for (const p of pieces) { const d = p.ball.center.distanceTo(eyes) - p.ball.radius; const on = !under && (!p.near || d < p.near) && !(p.room && otherStorey(p.room)); if (p.main) p.main.visible = on; if (p.fine) p.fine.visible = on && d < fineFar; if (p.grate) p.grate.visible = on && d < 700; if (p.soft) p.soft.visible = on && d < 60 }
-    socks.update(clock, eyes, reduce, under)
-    plants.update(eyes, u.winter.value); if (day) cars?.update(dt, 0); else cars.update(dt, eyes, land.y)
+    // Offline cameras keep the complete site, including other floors, throughout their moves.
+    if (!fullDetail) for (const p of pieces) { const d = p.ball.center.distanceTo(eyes) - p.ball.radius; const on = !under && (!p.near || d < p.near) && !(p.room && otherStorey(p.room)); if (p.main) p.main.visible = on; if (p.fine) p.fine.visible = on && d < fineFar; if (p.grate) p.grate.visible = on && d < 700; if (p.soft) p.soft.visible = on && d < 60 }
+    socks.update(clock, eyes, reduce, under, fullDetail)
+    plants.update(eyes, u.winter.value, fullDetail); if (day) cars?.update(dt, 0); else cars.update(dt, eyes, land.y)
     sky.follow(eyes, clock, conditions, under)
     // (the eye gets used to the lit rooms)
     if (renderer) renderer.toneMappingExposure = exposure0 * EXPOSURE * nightExposure(day ? 0 : 1)

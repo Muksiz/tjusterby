@@ -15,7 +15,7 @@ export function halfBeam(x, y) {
   if (s < 38) { const t = s / 38, low = Math.pow(Math.max(0, t * 1.02 - (1 - u) * .16), .75 - .3 * u); w = Math.min(w, h * Math.max(u > .55 ? .82 + .18 * t : 0, Math.min(1, low))) }
   return w * (.9 + .1 * Math.min(1, u * 3))
 }
-export function buildShip(S) {
+export function buildShip(S, anchor) {
   const { L, B, D, draft } = SHIP, A = -L / 2
   S.chunk('ship')
   // ----- the hull: skins between waterlines, from the keel to the sheer -----
@@ -39,7 +39,15 @@ export function buildShip(S) {
   for (const s of [-1, 1]) {
     for (let x = A + 14; x < L / 2 - 30; x += 12) S.bar(x, .8, s * (halfBeam(x, 1) + .02), x, D - 1, s * (halfBeam(x, D - 1) + .02), .05, paint(0x24343e, .3), { fine: true })
     for (const x of [L / 2 - 12, 0, A + 30]) for (let y = -.4; y < 4; y += .6) S.box(x, y, s * (halfBeam(x, y) + .04), .5, .28, .05, C.white, { fine: true })
-    const ax = L / 2 - 11, az = halfBeam(ax, 7.6); S.lathe(ax, 7.6, s * (az - .3), [[1.1, -.4], [1.1, .7], [.7, .7], [.7, -.4]], C.dark, { axis: 'z', seg: 12, sharp: true }); S.bar(ax, 7.6, s * (az + .5), ax, 5.2, s * (az + .4), .4, C.dark); S.bar(ax - 1.3, 5.4, s * (az + .5), ax + 1.3, 5.4, s * (az + .5), .5, C.dark); for (const e of [-1, 1]) S.bar(ax + e * 1.3, 5.4, s * (az + .5), ax + e * 1.5, 6.5, s * (az + .6), .35, C.dark)
+    const ax = L / 2 - 11
+    if (anchor) anchor(S, ax, 7.6, s)
+    else {
+      const az = halfBeam(ax, 7.6)
+      S.lathe(ax, 7.6, s * (az - .3), [[1.1, -.4], [1.1, .7], [.7, .7], [.7, -.4]], C.dark, { axis: 'z', seg: 12, sharp: true })
+      S.bar(ax, 7.6, s * (az + .5), ax, 5.2, s * (az + .4), .4, C.dark)
+      S.bar(ax - 1.3, 5.4, s * (az + .5), ax + 1.3, 5.4, s * (az + .5), .5, C.dark)
+      for (const e of [-1, 1]) S.bar(ax + e * 1.3, 5.4, s * (az + .5), ax + e * 1.5, 6.5, s * (az + .6), .35, C.dark)
+    }
     // (her name follows the plates of the bow)
     const nx = L / 2 - 25, ny = D - 2.9, nz = halfBeam(nx, ny)
     S.sign('EAGLE S', nx, ny, s * (nz + .1), 13, 2.3, s > 0 ? 0 : Math.PI, { bg: null, fg: '#f2f0e8', on: { cols: [-5, -3.5, -2, -.5, 1, 2.5, 4, 5.5], at: (u, v) => halfBeam(nx + s * u, ny + v) - nz } })

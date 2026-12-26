@@ -124,7 +124,7 @@ function racks(site, doors) {
 // ---------- the whole of it ----------
 // steps: a generator, so the place can be built a piece a turn: it returns { site, ship, harbour, env parts }
 // story: with what only the story has there (oilstory.js)
-export function* buildSteps({ story = false } = {}) {
+export function* buildSteps({ story = false, models } = {}) {
   storyGround(story)
   const site = createSite({ lift }), r = rng(4242)
   openings(site); if (story) { storyOpenings(site); sideOpenings(site) }
@@ -168,12 +168,12 @@ export function* buildSteps({ story = false } = {}) {
   yield 'control'
   houses(site, rng(1964))
   yield 'houses'
-  terminal(site); gate(site); fence(site, story ? [[HOLE.x, HOLE.z, HOLE.w]] : undefined); if (story) { storySite(site); cultSite(site); sideSite(site) } roads(site); tracks(site)
+  terminal(site); gate(site); fence(site, story ? [[HOLE.x, HOLE.z, HOLE.w]] : undefined); if (story) { storySite(site, models?.pallet); cultSite(site); sideSite(site) } roads(site); tracks(site)
   yield 'roads'
   const harbour = createSite()
   jetty(harbour); adopt(site, harbour)
   const ship = createSite()
-  buildShip(ship); if (story) shipLoad(ship)
+  buildShip(ship, models?.anchor); if (story) shipLoad(ship, models?.pallet)
   yield 'ship'
   ruins(site); details(site, rng(31)); avenues(site); stands(site, story ? [STORY_RACK] : [])
   yield 'details'

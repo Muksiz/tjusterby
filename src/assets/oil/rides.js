@@ -151,8 +151,8 @@ export function buildRides(air, list, { low = false } = {}) {
   let ridden = null
   const p = new THREE.Vector3(), UPRIGHT = new THREE.Vector3(0, 1, 0)
 
-  function pose(r, eyes) {
-    const q = r.q, van = q.kind === 'van', on = r === ridden, d = Math.hypot(q.x - eyes.x, q.z - eyes.z), seen = van ? d < 420 : d < 170, close = on || d < (van ? low ? 26 : 48 : low ? 14 : 30)
+  function pose(r, eyes, fullDetail) {
+    const q = r.q, van = q.kind === 'van', on = r === ridden, d = fullDetail ? 0 : Math.hypot(q.x - eyes.x, q.z - eyes.z), seen = van ? d < 420 : d < 170, close = on || d < (van ? low ? 26 : 48 : low ? 14 : 30)
     r.g.visible = seen
     if (!seen) return
     r.near.visible = close; r.far.visible = !close; if (r.farGlass) r.farGlass.visible = !close; if (r.rolling) r.rolling.visible = close
@@ -175,8 +175,8 @@ export function buildRides(air, list, { low = false } = {}) {
     ride(q) { ridden = q ? rigs[list.indexOf(q)] : null; dash.group.removeFromParent(); if (q?.kind === 'van') ridden.near.add(dash.group) },
     // the rider's eyes, before their head turns: in the world, into o
     eyes(o) { const q = ridden.q, van = q.kind === 'van'; ridden.g.position.set(ridden.q.x, ridden.q.y, ridden.q.z); ridden.g.rotation.set(-ridden.q.roll, ridden.q.h, ridden.q.pitch); if (van) { ridden.hull.rotation.set(q.sway, 0, q.dive); o.set(...VAN.eye) } else { tilt(ridden.hull, q); o.set(...BIKE.eye); o.y -= Math.abs(q.tip) * .5 } ridden.g.updateMatrix(); ridden.hull.updateMatrix(); return o.applyMatrix4(ridden.hull.matrix).applyMatrix4(ridden.g.matrix) },
-    update(eyes, clock) {
-      for (const r of rigs) pose(r, eyes)
+    update(eyes, clock, fullDetail = false) {
+      for (const r of rigs) pose(r, eyes, fullDetail)
       // the lamps' glare, and what they light
       let n = 0
       const lamp = (r, x, y, z, s, c) => { p.set(x, y, z).applyMatrix4(r.hull.matrix).applyMatrix4(r.g.matrix); points.set(n++, p.x, p.y, p.z, s, ...c) }
