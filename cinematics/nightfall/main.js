@@ -4,9 +4,10 @@ import * as THREE from 'three/webgpu'
 import { buildOilWorld } from '../../src/world/oil/oilworld.js'
 import { STORY_RACK } from '../../src/world/oil/oilstory.js'
 import { seed } from '../lib/readback.js'
-import { BEAT, DROP, ease, filmAt } from './plan.js'
+import { BEAT, DROP, filmAt } from './plan.js'
 import { renderSound } from './sound.js'
 import { light, lens } from './light.js'
+import { displays } from './office.js'
 import { dress, verge, surroundings } from './set.js'
 
 export async function init({ width, height }) {
@@ -16,10 +17,12 @@ export async function init({ width, height }) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   await renderer.init()
   const cam = new THREE.PerspectiveCamera(45, width / height, .08, 5000)
-  let shot, air, pose, kick, expose
+  let shot, air, pose, kick, expose, panels
   const mission = {
-    racks: [STORY_RACK], dress, push() {}, off: () => true,
-    start(set) { air = set.air; pose = verge(set.scene, air); expose = light(set) },
+    racks: [STORY_RACK], parked: [0, 3, 4, 7, 9, 11, 14, 17, 18, 20], push() {}, off: () => true,
+    dress(site) { dress(site); panels = displays(site) },
+    lighting(set) { expose = light(set) },
+    start(set) { set.scene.add(...panels); air = set.air; pose = verge(set.scene, air) },
     control(dt, input, eyes) { eyes.set(...shot.eye); return true },
     breath: i => 1 + kick * (i ? .76 : .32),
     update() {},
@@ -40,7 +43,6 @@ export async function init({ width, height }) {
       last = t
       cam.lookAt(...shot.target)
       cam.rotateZ(shot.roll)
-      air.u.lamps.value = .25 + .75 * ease((t - 5) / 10)
       air.u.wet.value = .98
       expose(t, shot)
       draw(world.scene, cam, t, shot)

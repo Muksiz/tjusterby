@@ -99,6 +99,8 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
   const light = await run(lightSteps(lamps.map(l => l.kind === 'red' ? { ...l, k: l.k * .5 } : l), LIT, low ? [5.5, 4.5] : [3.5, 3]))
   await breathe()
   const air = createAir({ light, flares: FLARE_AT, low }), { u } = air
+  // A film may light the ground and vegetation before their materials are built.
+  mission?.lighting?.({ air, scene })
   throws.push(air)
   const sky = buildSky(air); scene.add(sky.dome)
 
@@ -145,8 +147,9 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     const o = []; let left = 190; for (let i = L.length - 1; i > 0 && left > 0; i--) { if (!o.length || Math.hypot(L[i][0] - o[0][0], L[i][1] - o[0][1]) > 24) { if (o.length) left -= Math.hypot(L[i][0] - o[0][0], L[i][1] - o[0][1]); o.unshift(L[i]) } }
     const near = o.filter(p => p[0] < GATE_AT.x - 18); return near.length > 2 ? [...near, [GATE_AT.x - 12, GATE_AT.z]] : undefined
   }
-  const trucks = createTrucks({ road: streetIn(), count: low ? 4 : 6 }), movers = trucks.list.map(() => { const r = tankers.driving(); scene.add(r.g); return r })
-  const parked = PARKED.map(i => { const r = tankers.parked(), l = LOTS[i]; r.g.position.set(l.x, 0, (l.z0 + l.z1) / 2); r.g.rotation.y = -Math.PI / 2; scene.add(r.g); return r })
+  const occupied = mission?.parked ?? PARKED
+  const trucks = createTrucks({ road: streetIn(), parked: occupied, count: low ? 4 : 6 }), movers = trucks.list.map(() => { const r = tankers.driving(); scene.add(r.g); return r })
+  const parked = occupied.map(i => { const r = tankers.parked(), l = LOTS[i]; r.g.position.set(l.x, 0, (l.z0 + l.z1) / 2); r.g.rotation.y = -Math.PI / 2; scene.add(r.g); return r })
   const beams = buildPoints(air, trucks.list.length * 4); scene.add(beams.mesh)
   const socks = buildSocks(site.socks, air.solid); scene.add(socks.group)
   const armGeo = gateArm(), arms = BARS.map(b => { const m = new THREE.Mesh(armGeo, air.solid); m.position.set(b.x, 1, b.z + b.side * 5.2); m.rotation.order = 'YXZ'; m.rotation.y = b.side > 0 ? Math.PI : 0; scene.add(m); return m })

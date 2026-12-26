@@ -2,7 +2,7 @@
 import * as T from 'three/webgpu'
 import { Fn, attribute, cameraPosition, cos, exp, float, fract, max, mix, normalize, positionWorld, sin, smoothstep, texture, uniform, uv, varying, vec2, vec3, vec4 } from 'three/tsl'
 import { rng } from '../../src/world/geo.js'
-import { ease, fadeAt, shots } from './plan.js'
+import { daylight, ease, fadeAt, lapse } from './plan.js'
 
 // Each line keeps its own radius and follows the same celestial pole. The shutter opens, then catches up with the stars.
 function trails(scene) {
@@ -39,6 +39,10 @@ function trails(scene) {
 export function light({ air, scene }) {
   const day = uniform(1), dusk = uniform(0), sun = uniform(new T.Vector3())
   const stars = trails(scene)
+  const shade = air.shade, leaf = air.leafLight
+  const sunlight = n => day.mul(n.dot(sun).max(0).mul(1.05).add(.46)).add(vec3(.48, .18, .07).mul(dusk))
+  air.shade = surface => shade(surface).add(surface.albedo.mul(sunlight(surface.n)))
+  air.leafLight = leafSet => leaf(leafSet).add(sunlight(leafSet.n).mul(leafSet.sun))
   // Draw over the level's sky during the lapse. Cloud bands move faster than the steam below.
   const sky = air.material(T.BackSide)
   sky.depthTest = sky.depthWrite = false
@@ -47,10 +51,10 @@ export function light({ air, scene }) {
     const p = ray.xz.div(h.add(.12)).mul(.08).add(air.u.time.mul(vec2(.012, .002)))
     const aloft = texture(air.noise, p).x.mul(.66).add(texture(air.noise, p.mul(2.9)).w.mul(.34))
     const fall = exp(h.mul(-4)), glare = ray.dot(sun).sub(1)
-    const blue = mix(vec3(.065, .27, .61), vec3(1.1, .73, .42), fall)
+    const blue = mix(vec3(.045, .28, .81), vec3(.6, .84, 1.17), fall)
     const pink = mix(vec3(.085, .035, .17), vec3(1.7, .26, .047), exp(h.mul(-7)))
     const clouds = smoothstep(.38, .67, aloft).mul(smoothstep(.002, .12, h))
-    const c = mix(blue.mul(day), pink, dusk).mul(clouds.mul(-.61).add(1))
+    const c = mix(blue.mul(day), pink, dusk).mul(clouds.mul(-.5).add(1))
     const disc = smoothstep(-.00029, -.00024, glare).mul(7).add(exp(glare.mul(25)).mul(1.2)).add(exp(glare.mul(420)).mul(2.2))
     return vec4(c.add(vec3(1, .52, .16).mul(disc).mul(clouds.oneMinus()).mul(day.add(dusk))).add(air.haze(ray)), 1)
   })()
@@ -64,16 +68,18 @@ export function light({ air, scene }) {
     const v = normalize(cameraPosition.sub(positionWorld)), rim = max(n.dot(v), 0).oneMinus().pow(4)
     const paint = albedo.mul(n.y.mul(.18).add(.33).add(max(n.dot(sun), 0).mul(1.25)))
     const edge = vec3(.08, .27, .49).mul(rim.mul(gloss)).mul(room.oneMinus())
-    const light = paint.mul(day.add(vec3(1, .32, .12).mul(dusk)))
+    const light = paint.mul(day.mul(.72).add(vec3(1, .32, .12).mul(dusk))).mul(room.mul(-.88).add(1))
     return vec4(base.rgb.add(light).add(edge), 1)
   })()
   return (t, shot) => {
-    dome.visible = t < shots.stars[0]
+    const u = lapse(t)
+    dome.visible = u < .6
     dome.position.set(...shot.eye)
-    day.value = 1 - ease((t - 3) / 9)
-    dusk.value = ease((t - 4) / 6) * (1 - ease((t - 10) / (shots.stars[0] - 10)))
-    sun.value.set(.31, .42 - .04 * t, -.9).normalize()
-    stars(shot.name === 'stars' ? shot.u : 0)
+    day.value = daylight(t)
+    dusk.value = ease(u / .31) * (1 - ease((u - .31) / .29))
+    sun.value.set(.31 - .4 * u, .48 - 1.47 * u, -.9).normalize()
+    air.u.lamps.value = .17 + .83 * ease((u - .18) / .31)
+    stars(ease((u - .39) / .61))
   }
 }
 
@@ -122,9 +128,9 @@ export function lens(renderer, width, height) {
     const [x, y, z] = shot.target
     const distance = Math.hypot(x - cam.position.x, y - cam.position.y, z - cam.position.z)
     focus.value = 1 / (distance - (shot.name === 'sleep' ? .07 : shot.name === 'fox' ? .12 : 0))
-    iris.value = ({ fox: 2, sleep: 1, sample: 3, cad: 2, director: 3, smoke: 3, van: 13, bikes: 6, gauges: 2, cargo: 5, car: 9, return: 9, model: 1.3 })[shot.name] ?? 0
-    mist.value = 1 - ease((t - 9) / 10)
-    exposure.value = ({ flare: .51, dusk: .76, drums: .68, lab: .74, control: .76, cargo: .73, fox: .95, sleep: .95, cad: .72, meeting: .78, director: .85, sample: .75 })[shot.name] ?? 1
+    iris.value = ({ fox: 2, sleep: 1, bensa: 3, sample: 3, cad: 2, director: 3, smoke: 3, van: 13, bikes: 6, gauges: 2, cargo: 5, car: 9, return: 9, model: 1.3 })[shot.name] ?? 0
+    mist.value = daylight(t)
+    exposure.value = ({ flare: .51, aerial: .72, drums: .68, bensa: 1.24, control: .76, cargo: .73, fox: .95, sleep: .95, cad: .72, meeting: .78, director: .85, sample: .75 })[shot.name] ?? 1
     clock.value = t * 57
     visibility.value = fadeAt(t) ** 2
     renderer.setRenderTarget(target)

@@ -10,7 +10,9 @@ import { PAD } from '../../src/assets/oil/land.js'
 import { supraCar } from '../../src/assets/vehicles/supra.js'
 import { fox } from './fox.js'
 import { shift } from './crew.js'
-import { ease, end, park, slope, shots } from './plan.js'
+import { fittings } from './vessels.js'
+import { bensa, crate } from './bensa.js'
+import { daylight, ease, end, park, slope, shots } from './plan.js'
 
 // Continue the site's shore below Eagle S. Keep a level patch outside the hole for the parked car.
 export const surroundings = {
@@ -36,6 +38,27 @@ export const surroundings = {
 
 export function dress(s) {
   const r = rng(414)
+  fittings(s)
+  // Keep the walk through the cut wire clear of low spruce boughs.
+  for (const p of s.plants) if (p.kind === 'spruce' && Math.abs(p.x - 4) < 7 && Math.abs(p.z - 440) < 10) {
+    p.x += Math.sign(p.x - 4) * 3.2
+    p.s = Math.min(.95, p.s)
+  }
+  s.chunk('crate')
+  const boards = [0x896346, 0x865b37, 0x986a46, 0xa07857].map(c => paint(c, .18, { tex: 'plank' }))
+  for (let i = 0; i < 8; i++) {
+    const z = crate.z + (i - 3.5) * .125
+    s.box(crate.x, crate.y, z, 1.492, .009, .121, boards[(i * 3) % boards.length])
+    for (const dx of [-.68, .68]) s.cyl(crate.x + dx, crate.y + .009, z, .009, .003, C.dark)
+  }
+  s.soft(crate.x, crate.y + .012, crate.z, .7, .58, { k: .95, r: .48 })
+  for (const e of [-1, 1]) {
+    const x = crate.x + e * .56
+    s.box(x, crate.y + .01, crate.z, .048, .004, 1.02, C.alu2)
+    s.box(x, 0, crate.z + .523, .048, crate.y + .012, .012, C.steel)
+  }
+  s.lamp(crate.x + .97, 2.1, crate.z + .85, 'warm', 2.1, { body: false, see: false })
+  s.lamp(crate.x - .9, 2.3, crate.z - 1.2, 'warm', 1.3, { body: false, see: false })
   s.chunk('turnout').rust(false)
   const grow = (kind, x, z, size) => s.plant(kind, x, 3.97 - lift(x, z), z, size)
   for (let i = 0; i < 3400; i++) {
@@ -69,7 +92,7 @@ export function dress(s) {
       s.bar(x + sign * .2, 0, z, x + sign * .2, 3.1, z, .09, C.dark)
       s.box(x, .92, z, .66, .11, .13, C.steel)
       s.box(x, 2.95, z, .66, .045, .18, C.cool)
-      s.lamp(x, 3, z, sign > 0 ? 'cold' : 'sodium', .74, { body: false })
+      s.lamp(x, 3, z, sign > 0 ? 'warm' : 'sodium', .74, { body: false })
       s.valve(x, 2.63, z - 1.1, .12, C.red, 'z')
       for (let k = 0; k < 3; k++) {
         const dx = .15 * Math.cos(k * Math.PI / 3), dz = .15 * Math.sin(k * Math.PI / 3)
@@ -89,7 +112,7 @@ export function dress(s) {
       s.box(x, 0, z, 1.15, .16, .32, i % 2 ? C.yellow : C.soot)
       if (i % 3 === 0) s.box(x, .165, z, .35, .033, .16, C.warm)
     }
-    s.lamp(-181.19, .8, 8.7 + sign * .74, 'cold', .46, { body: false })
+    s.lamp(-181.19, .8, 8.7 + sign * .74, 'warm', .46, { body: false })
   }
   // Fasteners and rub rails on the warehouse, plus the red emergency circuit between the pallet rows.
   s.chunk('warehouse')
@@ -99,7 +122,7 @@ export function dress(s) {
   }
   for (const z of [7.6, 12.6, 17.6, 22.6, 27.6]) {
     s.bar(237.7, 22, z, 236.2, 22, z, .09, C.dark)
-    s.lamp(236.2, 21.9, z, 'cold', 1.1)
+    s.lamp(236.2, 21.9, z, 'warm', 1.1)
   }
   for (let i = 0; i < 7; i++) {
     const x = 245 + i * 6
@@ -108,7 +131,7 @@ export function dress(s) {
       s.box(x, .1, z, .88, .022, .09, C.beacon)
       s.lamp(x, .22, z, 'red', 2, { body: false })
     }
-    s.lamp(x, 5.5, 6.6, i % 2 ? 'sodium' : 'cold', 1.5, { body: false })
+    s.lamp(x, 5.5, 6.6, i % 2 ? 'sodium' : 'warm', 1.5, { body: false })
     s.bar(x, 5.65, 6.6, x, 22, 6.6, .025, C.dark)
     s.box(x, 5.61, 6.6, 1.25, .085, .32, C.dark)
     s.box(x, 5.58, 6.6, 1.19, .035, .28, C.warm)
@@ -130,11 +153,11 @@ export function dress(s) {
   // The ship's deck lights and reflected work lights along the seaward rail.
   for (let i = 0; i < 17; i++) {
     const [x, z] = fromHarbour(SHIP_AT.x - (85 - i * 10), SHIP_AT.z - 14)
-    s.lamp(x, SEA + 13.2 - lift(x, z), z, i % 3 ? 'warm' : 'cold', 1.8, { body: false })
+    s.lamp(x, SEA + 13.2 - lift(x, z), z, i % 3 ? 'warm' : 'warm', 1.8, { body: false })
   }
   for (const side of [-1, 1]) {
     const [x, z] = fromHarbour(SHIP_AT.x - 80, SHIP_AT.z + 20 * side)
-    s.lamp(x, SEA + 12 - lift(x, z), z, 'cold', 4.5, { body: false, see: false })
+    s.lamp(x, SEA + 12 - lift(x, z), z, 'warm', 4.5, { body: false, see: false })
   }
   // An amber beacon in the van's light bar and reflective strips outside the truck bays.
   s.chunk('parking')
@@ -149,7 +172,7 @@ export function dress(s) {
 
 // Damp gravel in two wheel tracks. Soft contact shadows follow the turnout's shape, including under the fox.
 export function verge(scene, air) {
-  const dayLight = uniform(1), act = shift(scene)
+  const dayLight = uniform(1), act = shift(scene), cat = bensa(scene, air)
   const dirt = new THREE.MeshBasicNodeMaterial()
   dirt.colorNode = Fn(() => {
     const p = positionWorld.xz.sub(vec2(...park))
@@ -178,12 +201,13 @@ export function verge(scene, air) {
   scene.add(car, den, sun, fill)
   return (t, shot) => {
     den.visible = t >= shots.fox[0] && t < shots.sleep[1]
-    const day = 1 - ease(t / 19)
-    dayLight.value = .13 + day * .59 + (den.visible ? .32 : 0)
-    sun.intensity = 2.45 * day + (den.visible ? 2.2 : 0)
+    const day = daylight(t)
+    dayLight.value = .13 + day * .59
+    sun.intensity = 2.45 * day
     car.userData.rear.emissiveIntensity = shot.name === 'return' ? 3 : .12
-    fill.intensity = .44 + day * 1.4 + (t >= shots.cad[0] && t < shots.fox[0] ? 1.82 : 0)
+    fill.intensity = .44 + day * 1.4
     act(t, shot)
+    cat(t, shot)
     if (den.visible) den.userData.pose((t - shots.fox[0]) / (shots.sleep[1] - shots.fox[0]))
   }
 }
