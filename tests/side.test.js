@@ -4,8 +4,10 @@ import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { uniform } from 'three/tsl'
-import { BIRDS, DOCS_AT, DRUMS_AT, FAULTS, GORAN, LANE, LIFT, RACE, SAUNA, SAUNA_THINGS, VALVES } from '../src/world/oil/oilside.js'
+import { BIRDS, CAT_BED, DOCS_AT, DRUMS_AT, FAULTS, GORAN, LANE, LIFT, RACE, SAUNA, SAUNA_THINGS, VALVES } from '../src/world/oil/oilside.js'
 import { ARCHIVE_DONE, BIRD_SAYS, BOWLERS, DOCS, ENOUGH, FAULT_SAYS, NOTES, RIDERS, ROUNDS, TUNE, bowlTable, clock, createBowling, createCup, createDrums, createRace, freshSide, paceAt, raceTable, restoreSide, shows, sideOf, turnValve } from '../src/story/side.js'
+import { BEAT, createCat } from '../src/assets/oil/cat.js'
+import { bufGeometry } from '../src/assets/oil/geometry.js'
 import { createSideWorld } from '../src/story/sideworld.js'
 import { freshStory, restoreStory, tickStory } from '../src/story/state.js'
 import { BRIDGE, STORE, STORY_RACK } from '../src/world/oil/oilstory.js'
@@ -108,13 +110,25 @@ describe('the places', () => {
   test('off the bicycle for long, and the race is over', () => { const got = [], r = createRace(w => got.push(w)); r.step(.1, RACE[0], true, 3); for (let t = 0; t < 6; t += .1) r.step(.1, RACE[0], false, 0); expect(got).toEqual(['start', 'av']) })
 })
 
+describe('Bensa', () => {
+  const made = createCat(parts => { const g = new THREE.Group(); for (const b of parts) if (b.m) g.add(new THREE.Mesh(bufGeometry(b))); return g }), box = new THREE.Box3()
+  // (what is seen of her: Box3 counts the hidden too)
+  const drawn = () => { made.root.updateMatrixWorld(true); box.makeEmpty(); let tris = 0; made.root.traverseVisible(o => { if (o.isMesh) { box.union(new THREE.Box3().setFromBufferAttribute(o.geometry.attributes.position).applyMatrix4(o.matrixWorld)); tris += o.geometry.index.count / 3 } }); return { tris, low: box.min.y, high: box.max.y, reach: new THREE.Box3().setFromObject(made.legs[0]).max.x - new THREE.Box3().setFromObject(made.legs[2]).min.x } }
+  test('lying she rests on what is under her, near or far, awake or asleep', () => { for (const asleep of [false, true]) for (const t of [0, 1, 2.6]) { made.pose({ t, asleep }); const d = drawn(); expect(Math.abs(d.low)).toBeLessThan(.02); expect(d.high).toBeLessThan(.4) } })
+  test('far off the hairs are left out', () => { made.pose({ t: 1 }); const all = drawn().tris; made.pose({ t: 1, near: false }); expect(drawn().tris).toBeLessThan(all / 2) })
+  test('running she is up on her legs, stretched out in the air and gathered as she lands', () => {
+    made.pose({ t: 1, run: Math.PI / BEAT }); const down = drawn(); made.pose({ t: 1, run: Math.PI / BEAT / 2 }); const air = drawn()
+    expect(down.low).toBeGreaterThan(-.03); expect(down.high).toBeGreaterThan(.4); expect(air.reach).toBeGreaterThan(down.reach + .2)
+  })
+})
+
 describe('played', () => {
-  const said = [], everSaid = [], heard = [], papers = []; let topped = false, K, w, me, t = 0
+  const said = [], everSaid = [], heard = [], papers = []; let topped = false, stage, K, w, me, t = 0
   const ride = { kind: 'bike', v: 0, x: 0, y: 0, z: 0, h: 0, brake: 0 }, cam = new THREE.PerspectiveCamera(68, 1.6, .05, 900), eyes = new THREE.Vector3(), view = { pitch: 0, yaw: 0, roll: 0 }
   function begin(kept = freshSide()) {
     K = kept; me = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, legs: {}, on: null, stride: 0 }; const mat = new THREE.MeshBasicMaterial()
     w = createSideWorld(K, { line: l => { said.push(l.join(': ')); everSaid.push(l) }, paper: p => papers.push(p), meter() {}, save() {}, dust() {}, after: f => f(), topped: () => topped })
-    w.start({ scene: new THREE.Scene(), air: { u: { px: uniform(.001) }, solid: mat, glow: mat, material: () => new THREE.MeshBasicNodeMaterial() }, site, reduce: false, sound: (...a) => heard.push(a[0]) })
+    w.start({ scene: stage = new THREE.Scene(), air: { u: { px: uniform(.001) }, solid: mat, glow: mat, material: () => new THREE.MeshBasicNodeMaterial() }, site, reduce: false, sound: (...a) => heard.push(a[0]) })
   }
   const spot = (id, n) => site.spots.find(s => s.id === id && (n === undefined || s.n === n)), stand = s => { me.x = s.x; me.z = s.z; me.y = s.y; eyes.set(me.x, me.y + 1.7, me.z) }
   function go(secs, { on = null, keys = null, input = { s: 0 }, until = () => false } = {}) { for (let k = 0; k < secs * 60 && !until(); k++) { t += 1 / 60; w.control(1 / 60, input, eyes, view); cam.position.copy(eyes); w.breath(1 / 60); w.update(1 / 60, t, eyes, cam, me, on, keys) } }
@@ -149,8 +163,12 @@ describe('played', () => {
   })
   test('the tanks: the loudspeaker first, then the tune', () => { use('hogtalare'); go(9); for (const n of TUNE) use('cistern', n); go(12); expect(K.tune).toBe(true) })
   test('Bensa: found, run after, fed and taken home', () => {
+    const her = () => stage.getObjectByName('bensa'), v = new THREE.Vector3(), off = (x, y, z) => { stage.updateMatrixWorld(true); return her().getWorldPosition(v).distanceTo(new THREE.Vector3(x, y, z)) }
     expect(w.off(spot('korg'))).toBe(true); use('affisch'); use('katt', 0); expect(w.off(spot('katt', 1))).toBe(true); go(5); use('katt', 1); go(5); use('katt', 2); expect(K.cat).toBe('hungrig')
-    expect(use('coldroom')).toBe(true); use('katt', 2); expect(K.cat).toBe('famnen'); ride.v = 6; go(1, { on: ride }); ride.v = 1; go(.1, { on: ride }); expect(said.at(-1)).toContain('MJAU'); ride.v = 0; use('korg'); expect(K.cat).toBe('hemma'); expect(use('coldroom')).toBe(false)
+    expect(use('coldroom')).toBe(true); use('katt', 2); expect(K.cat).toBe('famnen'); expect(off(...eyes.toArray())).toBeLessThan(.8)
+    // (in the basket she goes where the bicycle goes, however it leans)
+    Object.assign(ride, { x: 40, z: 200, h: 1, roll: 0, pitch: 0, lean: .3, tip: 0, up: 0 }); go(.1, { on: ride }); expect(off(40, 1, 200)).toBeLessThan(1.1); expect(her().visible).toBe(true)
+    ride.v = 6; go(1, { on: ride }); ride.v = 1; go(.1, { on: ride }); expect(said.at(-1)).toContain('MJAU'); ride.v = 0; use('korg'); expect(K.cat).toBe('hemma'); expect(Math.hypot(her().position.x - CAT_BED.x, her().position.z - CAT_BED.z)).toBeLessThan(.01); expect(her().parent).toBe(stage); expect(use('coldroom')).toBe(false)
   })
   test('the sauna: shut until one has everything, and then three throws', () => {
     const o = { x: 0, z: 0 }, door = () => { o.x = SAUNA.x; o.z = SAUNA.z + SAUNA.r + .1; return w.push(o, lift(SAUNA.x, SAUNA.z), .3) }
