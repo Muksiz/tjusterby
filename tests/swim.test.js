@@ -110,6 +110,9 @@ describe('the way there', () => {
     expect(bathEntryAt(START.simhall.x, START.simhall.z).enter).toBe(false); expect(Math.hypot(START.simhall.x - x, START.simhall.z - z)).toBeLessThan(10)
     // (the pin on the story's map, which knows nothing of the map's files)
     expect(Math.hypot(at[0] - x, at[1] - z)).toBeLessThan(12); expect(regionAt(...at).id).toBe('borga')
+    // (out from it again the doors are still open, but nothing leads there)
+    const back = createOuting({ job: false, swim: true, swum: true })
+    expect(back.target).toBeNull(); expect(back.placeAt(x, z)?.id).toBe('simmaren')
     // the errand of the first mission is another
     expect(createOuting({ job: false }).placeAt(x, z)?.id).not.toBe('simmaren')
   })
@@ -118,7 +121,7 @@ describe('the way there', () => {
 describe('the save', () => {
   test('it opens once the first mission is done, and an older save gets it fresh', () => {
     const S = freshStory(); expect(missionsOf(S).map(m => m.id)).not.toContain('simmaren')
-    S.missions.naste.done = true; expect(missionsOf(S).map(m => m.id)).toContain('simmaren'); expect(MISSIONS.simmaren.title).toBe('Sista simmaren')
+    S.missions.naste.done = S.missions.naste.slept = true; expect(missionsOf(S).map(m => m.id)).toContain('simmaren'); expect(MISSIONS.simmaren.title).toBe('Sista simmaren')
     const old = JSON.parse(JSON.stringify(S)); delete old.missions.simmaren
     expect(restoreStory(old).missions.simmaren.step).toBe('byt')
   })

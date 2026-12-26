@@ -1,9 +1,11 @@
 // The refinery's night (world/oil/oilworld.js): what everything there is lit by, and the materials that read it. No three.js
 // lights: the lamps are worked out into a volume (world/oil/oillight.js), the two flares are summed in the shader, and the sky
-// and the haze are one function of the direction, so the far land fades into exactly the sky behind it.
+// and the haze are one function of the direction, so the far land fades into exactly the sky behind it. With `day` the sun and
+// the sky light it instead (day.js), and lamps only the rooms.
 import * as THREE from 'three/webgpu'
 import { Fn, If, Discard, attribute, cameraPosition, cos, exp, float, floor, fract, max, mix, modelWorldMatrix, normalize, positionWorld, pow, select, sin, smoothstep, texture, texture3D, uniform, varying, vec2, vec3, vec4 } from 'three/tsl'
 import { rng } from '../../world/geo.js'
+import { DAY_CLEAR, createDay } from './day.js'
 
 export const MOON_AT = new THREE.Vector3(.62, .46, .64).normalize()
 // four tiling noises in one small picture: soft, softer still, grain, and blotches
@@ -33,12 +35,14 @@ function volume(data, w, h, d, type) {
   return t
 }
 
-// light: lightSteps()'s; flares: [{ x, y, z }, ...] (two); shade: { data, w, h, x0, z0, step } the ground's soot and shadow
-export function createAir({ light, flares, low = false }) {
+// light: lightSteps()'s; flares: [{ x, y, z }, ...] (two); day: it is day there; renderer: what it is drawn with (day.js)
+export function createAir({ light, flares, low = false, day = false, renderer = null }) {
   const { w, h, d, box } = light, half = new Uint16Array(light.light.length)
   for (let i = 0; i < half.length; i++) { const v = light.light[i]; half[i] = v ? THREE.DataUtils.toHalfFloat(Math.min(v, 6e4)) : 0 }
   const lit = volume(half, w, h, d, THREE.HalfFloatType), way = volume(light.way, w, h, d, THREE.UnsignedByteType), noise = noisePicture()
   const u = { time: uniform(0), fire: [uniform(1), uniform(1)], winter: uniform(0), wet: uniform(.6), gleam: uniform(1), px: uniform(.002), lamps: uniform(1), beam: uniform(0), beamAt: uniform(new THREE.Vector3()), beamTo: uniform(new THREE.Vector3(1, 0, 0)) }
+  const sun = day ? createDay(u, { box, low }) : null
+  sun?.use(renderer)
   const b0 = vec3(box.x0, box.y0, box.z0), bs = vec3(box.x1 - box.x0, box.y1 - box.y0, box.z1 - box.z0)
   const at = p => p.sub(b0).div(bs)
   const lampsAt = p => texture3D(lit, at(p)).rgb.mul(u.lamps), wayAt = p => texture3D(way, at(p))
@@ -48,7 +52,7 @@ export function createAir({ light, flares, low = false }) {
 
   // the sky without its clouds and stars: midnight blue overhead, the summer night's green-blue glow low in the north-west,
   // and the plant's own orange on whatever hangs low
-  const haze = Fn(([dir]) => {
+  const haze = sun?.haze ?? Fn(([dir]) => {
     const y = max(dir.y, 0), low1 = exp(y.mul(-5.5)), nw = dir.x.mul(-.55).add(dir.z.mul(-.835)).mul(.5).add(.5)
     const c = mix(vec3(.0035, .0075, .021), vec3(.013, .028, .05), low1).toVar()
     c.addAssign(vec3(.045, .1, .115).mul(pow(nw, 3)).mul(exp(y.mul(-7))))
@@ -56,13 +60,14 @@ export function createAir({ light, flares, low = false }) {
     c.addAssign(vec3(.03, .015, .005).mul(exp(y.mul(-3.2))))
     return c
   })
-  // how much of the air one looks through; far: metres
-  const veil = (col, p) => { const v = p.sub(cameraPosition), l = v.length(); return mix(haze(v.div(l)), col, exp(l.mul(-1 / 2900))) }
+  // how much of the air one looks through
+  const CLEAR = -1 / (day ? DAY_CLEAR : 2900)
+  const veil = (col, p) => { const v = p.sub(cameraPosition), l = v.length(); return mix(haze(v.div(l)), col, exp(l.mul(CLEAR))) }
 
   // the lamps of the car or the bicycle one rides: a flat cone ahead of it, brightest low down
   const beam = (p, n) => {
     const v = p.sub(u.beamAt), r2 = v.dot(v), D = v.div(r2.sqrt()), ahead = D.dot(u.beamTo), lie = D.y.sub(u.beamTo.y)
-    return vec3(1, .95, .84).mul(u.beam).mul(smoothstep(.8, .985, ahead)).mul(smoothstep(.09, -.03, lie).mul(.92).add(.08)).mul(max(n.dot(D).negate(), 0).mul(.8).add(.2)).mul(float(260).div(r2.add(34)))
+    return vec3(1, .95, .84).mul(u.beam).mul(smoothstep(.8, .985, ahead)).mul(smoothstep(.09, -.03, lie).mul(.92).add(.08)).mul(max(n.dot(D).negate(), 0).mul(.8).add(.2)).mul(float(day ? 40 : 260).div(r2.add(34)))
   }
   // the light on a surface: p, n in the world; albedo linear; gloss 0..1; glow 0..1; room 0..1
   const shade = ({ p, n, albedo, gloss = float(0), glow = float(0), room = float(0), wrap = .15, trace = false, thin = 0 }) => {
@@ -73,16 +78,22 @@ export function createAir({ light, flares, low = false }) {
     const E = L.mul(mix(float(.5), nl.mul(1.45).add(.05), one.mul(.85).add(.15))).toVar()
     // (right under a lamp the eye closes a little: strong light is eased, dim light left alone)
     E.assign(E.div(E.dot(vec3(.3, .6, .1)).mul(.75).add(1)))
-    E.addAssign(mix(vec3(.021, .019, .018), vec3(.038, .054, .08), n.y.mul(.5).add(.5)).mul(out1))
-    // (the moon: cold and faint, but it draws the edge of everything the lamps leave out)
-    E.addAssign(vec3(.125, .16, .215).mul(max(n.dot(MOON).add(wrap).div(1 + wrap), thin)).mul(out1))
+    // (by day the sun falls in through the windows too)
+    const direct = sun ? sun.SUNLIGHT.mul(u.direct).mul(sun.sunAt(p, n)).toVar() : null
+    if (sun) E.addAssign(sun.skyOn(n).mul(out1).add(direct.mul(max(n.dot(sun.SUN).add(wrap).div(1 + wrap), thin))))
+    else {
+      E.addAssign(mix(vec3(.021, .019, .018), vec3(.038, .054, .08), n.y.mul(.5).add(.5)).mul(out1))
+      // (the moon: cold and faint, but it draws the edge of everything the lamps leave out)
+      E.addAssign(vec3(.125, .16, .215).mul(max(n.dot(MOON).add(wrap).div(1 + wrap), thin)).mul(out1))
+    }
     E.addAssign(vec3(.46, .42, .35).mul(room).mul(n.y.mul(.2).add(n.x.mul(.13)).add(n.z.mul(.07)).add(.76)))
     E.addAssign(beam(p, n))
     // (7 to 110, written out: where the gloss is one number for the whole material, a mix() here would have only numbers in it, which
     // Firefox's WebGPU can't work out: it refuses the shader and what is painted with it isn't drawn)
     const spec = vec3(0).toVar(), sharp = gloss.mul(gloss).mul(103).add(7), bright = gloss.mul(gloss).mul(1.6)
     spec.addAssign(L.div(L.dot(vec3(.3, .6, .1)).mul(.3).add(1)).mul(one).mul(pow(max(n.dot(normalize(V.add(dir))), 0), sharp)))
-    fires.forEach((f, i) => {
+    if (sun) spec.addAssign(direct.mul(pow(max(n.dot(normalize(V.add(sun.SUN))), 0), sharp)))
+    else fires.forEach((f, i) => {
       const v = f.sub(p), r2 = v.dot(v), D = v.div(r2.sqrt()), e = FLARE.mul(u.fire[i].mul(7600)).div(r2.add(900)).mul(out1)
       E.addAssign(e.mul(max(n.dot(D).add(wrap).div(1 + wrap), thin)))
       spec.addAssign(e.mul(pow(max(n.dot(normalize(V.add(D))), 0), sharp)))
@@ -95,12 +106,14 @@ export function createAir({ light, flares, low = false }) {
       M.assign(M.div(M.dot(vec3(.3, .6, .1)).mul(.6).add(1)))
       c.addAssign(M.add(haze(R).mul(.8)).mul(f))
     }
-    return c.add(albedo.mul(glow.mul(glow)).mul(3.4))
+    const shines = sun ? sun.glowing(glow, albedo, room) : glow
+    return c.add(albedo.mul(shines.mul(shines)).mul(3.4))
   }
 
   // the same light, without the shine, worked out in a vertex shader: for leaves, which lie dozens deep before the eye.
   // What it falls on is multiplied by it; hazeV is the air before that: its colour, and how much comes through
-  const leafLight = ({ p, n, wrap = .7, thin = .22 }) => Fn(() => {
+  const leafLight = ({ p, n, wrap = .7, thin = .22, sun: reach = float(1) }) => Fn(() => {
+    if (sun) return sun.skyOn(n).mul(reach.mul(.55).add(.45)).add(sun.sunOn(n, wrap, thin).mul(reach).mul(.8)).add(beam(p, n))
     const q = p.add(n.mul(1.1)), L = lampsAtV(q), W = texture3D(way, at(q)).level(0), dir = W.xyz.mul(2).sub(1), nl = max(n.dot(dir), -.3).add(.3).div(1.3)
     const E = L.mul(mix(float(.5), nl.mul(1.45).add(.05), W.w.mul(.85).add(.15))).toVar()
     E.assign(E.div(E.dot(vec3(.3, .6, .1)).mul(.75).add(1)))
@@ -110,7 +123,7 @@ export function createAir({ light, flares, low = false }) {
     fires.forEach((f, i) => { const v = f.sub(p), r2 = v.dot(v); E.addAssign(FLARE.mul(u.fire[i].mul(7600)).div(r2.add(900)).mul(max(n.dot(v.div(r2.sqrt())).add(wrap).div(1 + wrap), thin))) })
     return E
   })()
-  const hazeV = p => Fn(() => { const v = p.sub(cameraPosition), l = v.length(); return vec4(haze(v.div(l)), exp(l.mul(-1 / 2900))) })()
+  const hazeV = p => Fn(() => { const v = p.sub(cameraPosition), l = v.length(); return vec4(haze(v.div(l)), exp(l.mul(CLEAR))) })()
 
   // paint as the years leave it: grime in streaks down the walls, blotches of rust where there is any, snow on top. Indoors
   // the same two looks at the noise give what a floor, a wall or a chair is made of its grain (tex: oilkit.js TEX)
@@ -179,7 +192,9 @@ export function createAir({ light, flares, low = false }) {
   const solid = material()
   solid.colorNode = Fn(() => {
     const p = positionWorld, n = worldNormal(), k = paints(), w1 = weather({ p, n, ...k })
-    return vec4(veil(shade({ p, n, albedo: w1.col, gloss: w1.gloss, glow: k.glow, room: k.room }), p), 1)
+    // (a painted window that shines at night, oilkit.js PAINT.window, is dark glass by day)
+    const albedo = sun ? w1.col.mul(mix(vec3(1), vec3(.05, .09, .16), smoothstep(.285, .3, k.glow).mul(smoothstep(.36, .34, k.glow)).mul(k.room.oneMinus()))) : w1.col
+    return vec4(veil(shade({ p, n, albedo, gloss: w1.gloss, glow: k.glow, room: k.room }), p), 1)
   })()
   // ----- the soft dark under things, and the light pools: patches laid on what is built (oilkit.js soft, fade) -----
   const soft = material(THREE.DoubleSide); soft.transparent = true; soft.depthWrite = false; soft.polygonOffset = true; soft.polygonOffsetFactor = -1; soft.polygonOffsetUnits = -2; soft.premultipliedAlpha = true; soft.blending = THREE.CustomBlending; soft.blendSrc = THREE.OneFactor; soft.blendDst = THREE.OneMinusSrcAlphaFactor
@@ -187,7 +202,8 @@ export function createAir({ light, flares, low = false }) {
     const s = varying(attribute('at', 'vec4')), k = varying(attribute('how', 'vec3'))
     const d = s.zw.sub(s.xy.abs()), e = max(k.y, .001), r = e.sub(d.x).max(0).mul(e.sub(d.x).max(0)).add(e.sub(d.y).max(0).mul(e.sub(d.y).max(0))).sqrt().div(e)
     const patch = smoothstep(1, 0, r), up = s.y.oneMinus().mul(s.y.oneMinus()), a = select(k.y.lessThan(0), up, patch).mul(k.x)
-    return vec4(vec3(1, .86, .62).mul(a).mul(k.z), a.mul(select(k.z.greaterThan(0), 0, 1)))
+    // (no pools of lamplight by day)
+    return vec4(vec3(1, .86, .62).mul(a).mul(sun ? 0 : k.z), a.mul(select(k.z.greaterThan(0), 0, 1)))
   })()
   // ----- grating and mesh: seen through from near, closing up with the distance -----
   const grate = material(THREE.DoubleSide)
@@ -205,8 +221,10 @@ export function createAir({ light, flares, low = false }) {
   })()
 
   return {
-    u, noise, haze, veil, shade, leafLight, hazeV, weather, solid, grate, soft, material, lampsAt, lampsAtV, wayAt, worldNormal, paints, fires, FLARE, low,
-    dispose() { lit.dispose(); way.dispose(); noise.dispose(); solid.dispose(); grate.dispose(); soft.dispose() },
+    // (by day the windows out there are dark, and the houses' paint and the woods stand in the sun: land.js)
+    ...(sun ? { lit: 0, paint: .62, needles: vec3(.03, .052, .022), crown: vec3(.075, .115, .032) } : {}),
+    day: sun, u, noise, haze, veil, shade, leafLight, hazeV, weather, solid, grate, soft, material, lampsAt, lampsAtV, wayAt, worldNormal, paints, fires, FLARE, low,
+    dispose() { lit.dispose(); way.dispose(); noise.dispose(); sun?.dispose(); solid.dispose(); grate.dispose(); soft.dispose() },
   }
 }
 // a turn about y, in a shader

@@ -11,7 +11,7 @@ globalThis.requestAnimationFrame ??= fn => setTimeout(fn, 0)
 globalThis.document ??= { pointerLockElement: null }
 const day = daylight(.5), cond = { tod: .5, night: day.night, twilight: day.twilight, sun: day.dir, winterK: 0, weather: { mode: 'clear', cloud: 0 }, snowFall: 0, autumn: 0, spring: 0 }
 export const run = (w, n = 4) => { const cam = new THREE.PerspectiveCamera(66, 1.8, .06, 900); for (let i = 0; i < n; i++) w.update(i / 30, 1 / 30, cam, cond) }
-export const make = async (file, fn) => (await import(file))[fn]({ el: new EventTarget(), keys: { held: new Set(), fast: false }, quality: 'low', onState: noop, onSound: noop })
+export const make = async (file, fn, more = {}) => (await import(file))[fn]({ ...more, el: new EventTarget(), keys: { held: new Set(), fast: false }, quality: 'low', onState: noop, onSound: noop })
 export const near = (a, b, by = .1) => { for (const k of ['x', 'y', 'z', 'yaw', 'pitch']) expect([k, Math.abs(a[k] - b[k]) < by]).toEqual([k, true]) }
 // a world left somewhere (leave), then back where it began, then put back there: every place tells all of it anew in back(), so
 // one world will do (they take seconds to build)

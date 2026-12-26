@@ -1,12 +1,15 @@
 // Sköldvik's refinery from the inside: a first-person place (fpplaces.js), built when the player walks in through the main
-// gate and disposed of on the way out, while the map is unloaded. Always night. The plan is oilplan.js, how one walks and
+// gate and disposed of on the way out, while the map is unloaded. Night, or with `day` a summer's day (assets/oil/day.js). The plan is oilplan.js, how one walks and
 // climbs there oilwalk.js, its light oillight.js, its trucks oiltrucks.js; what is drawn is assets/oil/. 1 unit = 1 metre.
 import * as THREE from 'three/webgpu'
 import { createAir } from '../../assets/oil/air.js'
 import { bakeModel, bufGeometry, softGeometry } from '../../assets/oil/geometry.js'
 import { buildSky } from '../../assets/oil/sky.js'
 import { buildGround, buildVista, createLand } from '../../assets/oil/land.js'
-import { buildCars, buildFires, buildGlows, buildHalos, buildPoints, buildSteam } from '../../assets/oil/glows.js'
+import { buildCars, buildFires, buildGlows, buildHalos, buildPoints, buildSmoke, buildSteam } from '../../assets/oil/glows.js'
+import { DAY_SKY, buildVehicleShades } from '../../assets/oil/day.js'
+import { buildSky as buildMapSky } from '../sky.js'
+import { buildTraffic } from '../../assets/vista/traffic.js'
 import { buildPlants } from '../../assets/oil/plants.js'
 import { buildGlass, buildScreens, buildSigns } from '../../assets/oil/panels.js'
 import { buildFans, gateArm } from '../../assets/oil/things.js'
@@ -25,13 +28,14 @@ import { CHASE_FOV, createVanChase } from './oilchase.js'
 import { buildRides } from '../../assets/oil/rides.js'
 import { walkMatrices } from '../scenewalk.js'
 import { NO_ZOOM } from '../zoom.js'
-import { nightExposure } from '../daytime.js'
+import { DAY_T, nightExposure } from '../daytime.js'
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 const LOOK = .0024, PITCH_MAX = 1.5
 // (zoomed: the right mouse button held, farther in than elsewhere: it is the camera's own lens for the pictures)
 export const OIL_FOV = 68, OIL_ZOOMED = 20
 const EXIT = '← Gå ut till Sköldvik', EXPOSURE = 1.12
+const CLEAR = { rain: 0, cloud: 0, flash: 0, mode: 'partly' }
 // what the volume of lamplight covers: the site, the trestle, the jetty and the ship
 const LIT = { x0: -290, x1: 482, y0: -13, y1: 98, z0: -462, z1: 462 }
 // what is said about a thing when E is pressed at it: one of these. Only a person's words have a name over them ([who, words])
@@ -76,10 +80,11 @@ const SAYS = {
 // The optional mission.models hooks replace pallet, anchor and flare geometry for the film.
 // mission: what a mission of the story's has going on here (story/nasteworld.js), or null: dress(site, ship) lays out its things
 // before they are made into meshes; start({ scene, air, site }); off(spot): not to be used now; use(spot): true if it was
-// the mission's, or { sit, yaw, pitch } to sit down; gate(): somebody was stopped at the gate, which a mission keeps shut; push: its people's room;
-// spawn: where one starts (null: inside the gate); racks: bicycle racks of its own; breath(i, dt): how high flare i burns; update(dt, clock, eyes, camera, me); control(dt, input, eyes, view): true while it has the player's hands (it sets eyes and me; view: a little turn on top), and then busy { prompt }, press() (E), quit(); under: is one below
+// the mission's, or { sit, yaw, pitch } to sit down (seated: there is no getting up; when it ends one stands there); gate(): somebody is at the gate, which is the mission's to let them out through; push: its people's room;
+// spawn: where one starts (null: inside the gate); racks: bicycle racks of its own; breath(i, dt): how high flare i burns; update(dt, clock, eyes, camera, me); control(dt, input, eyes, view): true while it has the player's hands (it sets eyes and me; view: a little turn on top), and then busy { prompt }, press() (E), quit(); under: is one below, and below(o): is that where o, a child of the scene, belongs
 // ground, where nothing of the refinery is seen; chant: how loud they sing there; dispose()
-export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, renderer = null, quality = 'high', fullDetail = false, reduce = false, winter = false, progress = () => {}, surroundings = null, mission = null, carView = { outside: false }, onExit, onState, onLine, onSound }) {
+// day: it is day the whole visit: sun and shadows, lamps lit only indoors, and the flares only smoke. skyMaps: the clouds' pictures for it
+export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, renderer = null, quality = 'high', fullDetail = false, reduce = false, winter = false, progress = () => {}, surroundings = null, mission = null, day = false, skyMaps = null, carView = { outside: false }, onExit, onState, onLine, onSound }) {
   const breathe = () => new Promise(r => typeof requestAnimationFrame === 'undefined' ? r() : setTimeout(r))
   // a generator run a slice at a time
   const run = async (it, slice = 40) => { let t = performance.now(), s = it.next(); while (!s.done) { if (performance.now() - t > slice) { await breathe(); t = performance.now() } s = it.next() } return s.value }
@@ -94,17 +99,18 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
   scene.updateMatrixWorld(true)
   const v = new THREE.Vector3(), out = (list, o, turn) => list.map(q => { if (Array.isArray(q)) return q.map(c => v.set(...c).applyMatrix4(o.matrixWorld).toArray()); v.set(q.x, q.y, q.z).applyMatrix4(o.matrixWorld); return { ...q, x: v.x, y: v.y, z: v.z, ...(q.a === undefined ? {} : { a: q.a + turn }) } })
   const both = k => [...site[k], ...out(harbour[k], quay, HARBOUR.a), ...out(ship[k], eagle, HARBOUR.a + SHIP_AT.turn)]
-  const lamps = both('lamps')
+  // (by day only the rooms' lamps are lit, and what glows)
+  const lamps = both('lamps').filter(l => !day || l.kind === 'ember' || l.kind !== 'red' && indoorsAt(l.x, l.z, l.y - .5))
 
-  progress('Tänder lamporna…'); await breathe()
+  progress(day ? 'Släcker lamporna…' : 'Tänder lamporna…'); await breathe()
   const light = await run(lightSteps(lamps.map(l => l.kind === 'red' ? { ...l, k: l.k * .5 } : l), LIT, low ? [5.5, 4.5] : [3.5, 3]))
   await breathe()
-  const air = createAir({ light, flares: FLARE_AT, low }), { u } = air
+  const air = createAir({ light, flares: FLARE_AT, low, day, renderer }), { u } = air
   // A film may light the ground and vegetation before their materials are built.
   mission?.lighting?.({ air, scene, eagle })
   mission?.models?.flares?.({ air, scene, stacks: FLARE_AT })
   throws.push(air)
-  const sky = buildSky(air); scene.add(sky.dome)
+  const sky = day ? daySky() : buildSky(air); scene.add(sky.dome)
 
   // ----- the plant, piece by piece -----
   progress('Reser destillationskolonnerna…')
@@ -127,13 +133,18 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
   const vista = buildVista(air, land, surroundings, far, { low }); await breathe()
 
   progress('Låter naturen ta tillbaka sitt…'); await breathe()
+  // (by day what grows low under the trees stands in their shade)
+  if (day) for (const p of site.plants) if (!/spruce|pine|birch|scots|linden|snag/.test(p.kind) && (wooded(p.x, p.z) || inWild(p.x, p.z))) p.sun = .5
   const plants = buildPlants(air, site.plants, { low }); scene.add(plants.group); throws.push(plants)
-  scene.add(buildGlows(air, lamps, vista.lights), buildSteam(air, both('steams'), { low }), buildFires(air, site.flames, mission?.models?.flares ? [] : FLARE_AT), buildHalos(air, FLARE_AT))
-  const cars = buildCars(air, vista.streets, { low }); scene.add(cars.mesh)
+  if (day) scene.add(buildGlows(air, lamps, [], null), buildFires(air, site.flames, []), buildSmoke(air, FLARE_AT, { low }))
+  else scene.add(buildGlows(air, lamps, vista.lights), buildFires(air, site.flames, mission?.models?.flares ? [] : FLARE_AT), buildHalos(air, FLARE_AT))
+  scene.add(buildSteam(air, both('steams'), { low }))
+  // (by day one sees the cars themselves, by night their lamps)
+  const cars = day ? buildTraffic(air, vista.streets, [], low ? 24 : 60, (x, z) => land.y(x, z) + .12) : buildCars(air, vista.streets, { low }); if (cars) scene.add(...cars.meshes ?? [cars.mesh])
   const signs = buildSigns(air, both('signs')), screens = buildScreens(air, both('screens')); scene.add(signs.mesh, screens.mesh, buildGlass(air, both('panes'))); throws.push(signs, screens)
   scene.add(buildFans(air, both('fans')))
 
-  progress('Väcker nattskiftet…'); await breathe()
+  progress(day ? 'Väcker dagskiftet…' : 'Väcker nattskiftet…'); await breathe()
   { // the night shift, in one mesh
     const parts = (mission ? [] : both('people')).flatMap((p, i) => workerParts(i, p.pose).map(g => g.scale(1.8 / WORKER_H, 1.8 / WORKER_H, 1.8 / WORKER_H).rotateY(p.a).translate(p.x, p.y, p.z)))
     if (parts.length) { const crew = new THREE.Mesh(bakeModel(new THREE.Mesh(merge(parts), new THREE.MeshBasicMaterial({ vertexColors: true })), { gloss: .15 }), air.solid); crew.matrixAutoUpdate = false; scene.add(crew) }
@@ -164,6 +175,18 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
   const rides = createRides({ env, indoors: noVansAt, racks: mission?.racks, movers: [trucks, ...(mission ? [{ push: (x, z, y, r, o) => { const p = mission.push(x, z, y, r, o); o.x = p ? p.x : x; o.z = p ? p.z : z; return !!p } }] : [])] })
   const carts = buildRides(air, rides.list, { low })
   scene.add(carts.group); throws.push(carts)
+
+  // the sun's shadows: what stands, once; what moves, laid under it every frame
+  const shades = day ? buildVehicleShades(air, trucks.list.length * 2 + rides.list.length) : null
+  if (day) {
+    scene.add(shades.mesh)
+    if (renderer) {
+      await breathe(); scene.updateMatrixWorld(true)
+      const casters = pieces.flatMap(p => [[p.main, 'solid'], [p.near ? null : p.fine, 'solid'], [p.grate, 'grate']]).filter(([m]) => m).map(([m, kind]) => ({ geometry: m.geometry, matrix: m.matrixWorld, kind }))
+      for (const r of parked) casters.push({ geometry: r.units[0].children[0].geometry, matrix: r.units[0].matrixWorld, kind: 'solid' })
+      air.day.drawShadows(renderer, [...casters, ...plants.casters()])
+    }
+  }
 
   // (outside: the van one drives is seen from behind)
   const chase = createVanChase({ env, rides, movers: mission ? [trucks, { push: (x, z, y, r, o) => mission.doors(x, z, y, r, o) }] : [trucks] })
@@ -207,7 +230,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     if (l && !(s && s.id !== 'exit')) { grab(me, l); onSound?.('rung'); say(true); return true }
     if (!s) return false
     const done = mission?.use(s)
-    if (done?.sit) { saved = { x: me.x, y: me.y, z: me.z }; sitting = { id: s.id, at: done.sit }; me.yaw = done.yaw; me.pitch = done.pitch }
+    if (done?.sit) { saved = { x: done.sit[0], y: me.y, z: done.sit[2] }; sitting = { id: s.id, at: done.sit, held: true }; me.yaw = done.yaw; me.pitch = done.pitch }
     else if (done) { /* the mission's */ }
     else if (s.id === 'exit') leave()
     else if (s.sit) sitDown(s)
@@ -293,7 +316,10 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
   }
 
   // ---------- a frame ----------
+  // what is left out while one is under the ground, put back before the next frame has its say
+  const hidden = []
   function update(clock, dt, camera, conditions = {}) {
+    for (const o of hidden) o.visible = true; hidden.length = 0
     const k = keys.held
     input.f = (k.has('fwd') ? 1 : 0) - (k.has('back') ? 1 : 0); input.s = (k.has('right') ? 1 : 0) - (k.has('left') ? 1 : 0); input.run = !!keys.fast; input.jump = !!keys.jump; input.crouch = !!keys.crouch
     let bob = 0
@@ -309,7 +335,8 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
       if (!me.on && !me.move && !me.legs.up && trucks.push(me.x, me.z, me.y, BODY.r, spot2, me.aboard ? UP.aboard : UP.kerb)) { env.push(spot2.x, spot2.z, me.y, spot2); const h = env.floorAt(spot2.x, spot2.z, me.y); if (h > -5 && Math.abs(h - me.y) < .7) { me.x = spot2.x; me.z = spot2.z } }
       if (me.x < GATE_AT.x - 5 && me.y > -3 && !exiting) leave()
       if (!reduce && !me.legs.up && !me.on) bob = Math.abs(Math.sin(me.stride / 1.55 * Math.PI)) * .022
-      eyes.set(me.x, me.y + BODY.eye + me.lift + (me.smooth ?? 0) + bob, me.z)
+      if (me.rising) me.rising = me.rising < .01 ? 0 : me.rising * Math.exp(-dt * 2.6)
+      eyes.set(me.x, me.y + BODY.eye + me.lift + (me.smooth ?? 0) + bob - (me.rising ?? 0), me.z)
     }
     camera.position.copy(eyes)
     if (!rides.on) euler.set(me.pitch + (taken ? view.pitch : 0), me.yaw + (taken ? view.yaw : 0), taken ? view.roll : 0)
@@ -318,10 +345,12 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     u.px.value = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(200, el.clientHeight || 800)
     u.time.value = reduce ? clock * .4 : clock
     u.winter.value = conditions.winterK ?? (winter ? 1 : 0)
-    const rain = conditions.weather?.rain ?? 0; u.wet.value += (.7 + Math.min(1, rain) * .3 - u.wet.value) * Math.min(1, dt)
+    const rain = conditions.weather?.rain ?? 0; u.wet.value += ((day ? .1 + Math.min(1, rain) * .9 : .7 + Math.min(1, rain) * .3) - u.wet.value) * Math.min(1, dt)
     // the flares burn unevenly, each in its own time, and higher when somebody has pressed the button
     surge = Math.max(0, surge - dt); eased += ((surge > 0 ? 1 : 0) - eased) * Math.min(1, dt * (surge > 0 ? 2.5 : .8))
     mission?.update(dt, clock, eyes, camera, me, rides.on, { back: k.has('back') })
+    // (up from one's knees, the head from where it was)
+    if (sitting?.held && !mission.seated) { const low = eyes.y; standUp(); me.rising = me.y + BODY.eye - low }
     const t = clock, calm = reduce ? .25 : 1
     for (let i = 0; i < 2; i++) u.fire[i].value = (.95 + calm * (.09 * Math.sin(t * 2.3 + i * 4) + .07 * Math.sin(t * 5.1 + i) + .05 * Math.sin(t * 11.7 + i * 2)) + (i ? .15 : 0) * Math.sin(t * .13)) * (1 + eased * 1.5) * (mission ? mission.breath(i, dt) : 1)
 
@@ -336,21 +365,32 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
       if (on) { place(r, q.x, q.z, q.h, q.th); tankers.detail(r, Math.hypot(q.x - eyes.x, q.z - eyes.z), fullDetail ? 0 : rigSeen * u.px.value) }
       for (const e of [0, 1]) {
         const w = e ? 1.05 : -1.05, front = (eyes.x - q.x) * c - (eyes.z - q.z) * s
-        beams.set(i * 4 + e, q.x + c * 9.35 + s * w, 1.05, q.z - s * 9.35 + c * w, on && front > 6 && !q.loading ? 2.1 : 0, 1.5, 1.4, 1.2)
-        beams.set(i * 4 + 2 + e, q.tx - ct * 2.2 + st * w, 1.1, q.tz + st * 2.2 + ct * w, on && front < 0 ? 1 : 0, q.brake || q.loading ? 2.4 : .9, .05, .03)
+        beams.set(i * 4 + e, q.x + c * 9.35 + s * w, 1.05, q.z - s * 9.35 + c * w, on && front > 6 && !q.loading && !day ? 2.1 : 0, 1.5, 1.4, 1.2)
+        beams.set(i * 4 + 2 + e, q.tx - ct * 2.2 + st * w, 1.1, q.tz + st * 2.2 + ct * w, on && front < 0 && (!day || q.brake) ? 1 : 0, q.brake || q.loading ? 2.4 : .9, .05, .03)
+      }
+      if (day) {
+        shades.set(i * 2, q.x + c * 6.6, .02, q.z - s * 6.6, q.h, on && !under ? 5.6 : 0, 2.9, 3.6)
+        shades.set(i * 2 + 1, q.tx + ct * 3.4, .02, q.tz - st * 3.4, q.th, on && !under ? 12 : 0, 2.9, 3.7)
       }
       if (q.honk > 2.5 && clock - honked > 6) { honked = clock; onSound?.('truckHorn') }
     })
     beams.send()
+    if (day) {
+      rides.list.forEach((q, i) => { const van = q.kind === 'van', seen = Math.hypot(q.x - eyes.x, q.z - eyes.z) < 260 && !under; shades.set(trucks.list.length * 2 + i, q.x, q.y + .01, q.z, q.h, !seen ? 0 : van ? 5.2 : 1.7, van ? 1.9 : .16, van ? 2.2 : .85) })
+      shades.send()
+    }
     for (const r of parked) { r.g.visible = !under; tankers.detail(r, Math.hypot(r.g.position.x - eyes.x, r.g.position.z - eyes.z), fullDetail ? 0 : rigSeen * u.px.value) }
     arms.forEach((m, i) => { m.rotation.x = -trucks.bars[i] * 1.35 })
 
     // Offline cameras keep the complete site, including other floors, throughout their moves.
     if (!fullDetail) for (const p of pieces) { const d = p.ball.center.distanceTo(eyes) - p.ball.radius; const on = !under && (!p.near || d < p.near) && !(p.room && otherStorey(p.room)); if (p.main) p.main.visible = on; if (p.fine) p.fine.visible = on && d < fineFar; if (p.grate) p.grate.visible = on && d < 700; if (p.soft) p.soft.visible = on && d < 60 }
     socks.update(clock, eyes, reduce, under, fullDetail)
-    plants.update(eyes, u.winter.value, fullDetail); cars.update(dt, eyes, land.y); sky.follow(eyes)
+    plants.update(eyes, u.winter.value, fullDetail); if (day) cars?.update(dt, 0); else cars.update(dt, eyes, land.y)
+    sky.follow(eyes, clock, conditions, under)
     // (the eye gets used to the lit rooms)
-    if (renderer) renderer.toneMappingExposure = exposure0 * EXPOSURE * nightExposure(1)
+    if (renderer) renderer.toneMappingExposure = exposure0 * EXPOSURE * nightExposure(day ? 0 : 1)
+    // (under the ground there may be windows (oilabyss.js): nothing up here is seen through them, nor drawn)
+    if (under) for (const o of scene.children) if (o.visible && !mission.below(o)) { o.visible = false; hidden.push(o) }
     walkMatrices(scene)
     say()
   }
@@ -364,7 +404,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     for (const s of site.steams) { const d2 = (s.x - eye.x) ** 2 + (s.y - eye.y) ** 2 + (s.z - eye.z) ** 2; if (d2 < 400) h = Math.max(h, 1 / (1 + d2 / 14)) }
     const here = whereAt(eye.x, eye.z, eye.y - 1.6), room = indoorsAt(eye.x, eye.z, eye.y - 1.6), old = here === 'Gamla delen'
     let near = 0; for (const c of UNIT_AT) near = Math.max(near, 1 / (1 + (Math.max(0, Math.hypot(c[0] - eye.x, c[1] - eye.z) - 22) / 45) ** 2))
-    scape.inside = room ? 1 : 0; scape.plant = room ? .22 : .25 + near * .75; scape.flare = (f + eased * .6) * (room ? .3 : 1); scape.hiss = room ? 0 : h
+    scape.inside = room ? 1 : 0; scape.plant = room ? .22 : .25 + near * .75; scape.flare = (f + eased * .6) * (room ? .3 : 1) * (day ? .4 : 1); scape.hiss = room ? 0 : h
     scape.sea = room ? 0 : clamp((eye.x - 230) / 130, 0, 1); scape.forest = room ? 0 : old ? .7 : wooded(eye.x, eye.z) ? .55 : .12; scape.chant = mission?.chant ?? 0; if (mission) scape.flare *= Math.min(1, u.fire[0].value); if (mission?.under) scape.plant = scape.flare = 0; scape.rain = (weather?.rain ?? 0) * (room ? .25 : 1); scape.thunder = weather?.thunder ?? 0
     // (in the cab the plant is behind glass)
     const q = rides.on, cab = q?.kind === 'van'
@@ -373,6 +413,19 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     return scape
   }
   const UNIT_AT = site.steams.length ? [...site.chunks.keys()].filter(k => /^unit\d+$/.test(k)).map(k => { const p = pieces[[...site.chunks.keys()].indexOf(k)]; return p ? [p.ball.center.x, p.ball.center.z] : [0, 0] }) : []
+
+  // the map's own sky over the day, its clouds and all
+  function daySky() {
+    const copy = k => skyMaps?.[k].clone() ?? new THREE.Texture(), clouds = copy('clouds'), deck = copy('deck'), moonMap = copy('moonMap'), dome = new THREE.Group()
+    const s = buildMapSky(dome, renderer, { hemi: new THREE.HemisphereLight(), sun: new THREE.DirectionalLight(), bg: scene.background, quality, clouds, deck, moonMap, air: DAY_SKY })
+    const state = { eye: null, at: new THREE.Vector3(), far: 9000, weather: CLEAR, clock: 0, lit: [] }
+    throws.push({ dispose() { s.disposeTextures(); clouds.dispose(); deck.dispose(); moonMap.dispose() } })
+    return { dome, follow(eye, clock, { weather = CLEAR }, under) {
+      const cloud = weather.cloud ?? 0
+      state.eye = state.at = eye; state.weather = weather; state.clock = reduce ? 0 : clock; s.apply(DAY_T, state)
+      dome.visible = !under; u.direct.value = 1 - cloud * .92; u.open.value = 1 - cloud * .3
+    } }
+  }
 
   function dispose() {
     el.removeEventListener('pointerdown', onDown)
