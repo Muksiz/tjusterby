@@ -3,12 +3,13 @@
 // to do is activities.js's list; a mark on the map may lie out in the sea or in a wall, so what one has to walk up to is
 // said here. No DOM, no three.js (tests/wayfind.test.js).
 import { GATE_AT, CONTROL } from '../world/oil/oilground.js'
-import { BIRDS, HIDES, LANE, POSTERS, RACE, SAUNA_THINGS, FAULTS } from '../world/oil/oilside.js'
+import { BIRDS, FILMS_AT, HIDES, LANE, POSTERS, RACE, SAUNA_THINGS, FAULTS } from '../world/oil/oilside.js'
 import { HOLE, LADDER, STORE } from '../world/oil/oilstory.js'
 import { spotGoals } from '../world/oil/oilway.js'
 import { FLOAT, PORTALS, ROOMS, SPOTS, poolAt } from '../world/bath/bathplan.js'
 import { activitiesOf } from './activities.js'
 import { metThem } from './naste.js'
+import { filmWaits, nextFilm } from './side.js'
 import { DRAINS } from './swim.js'
 
 // ---------- what is followed ----------
@@ -37,7 +38,8 @@ function mission(M) {
 }
 const left = (all, have) => all.filter(q => !have.includes(q.id))
 const SIDE = {
-  arkivet: (K, a) => [{ spot: 'dok', by: a.at }],
+  // (well inside where the film begins, and up on the tank's rim, not on the stairs to it. The last one waits for the main mission: the way is that one's until then)
+  arkivet: (K, a, M) => { const f = FILMS_AT[nextFilm(K)]; return !f ? [] : filmWaits(K, metThem(M)) ? mission(M) : [{ ...near(f, f.r * .75, f.y), up: .5 }] },
   kaffe: K => [K.coffee === 'fraga' ? { spot: 'coffee', by: CONTROL } : { spot: 'goran' }],
   facklan: (K, a) => [K.note || K.dark ? { spot: 'ventil', by: a.at } : { spot: 'lapp' }],
   loppet: () => [near(RACE[0], 2)],

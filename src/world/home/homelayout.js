@@ -71,6 +71,8 @@ export const HOME_LAYOUT = {
   bowl: { x: 1.83, z: -1.14 },
   // (the desk against the bath's wall, its top over the floor, and the computer's screen facing +x)
   desk: { x: -1.02, z: -4.3, w: 1.5, d: .62, top: .74, screen: { x: -1.1, y: 1.3, w: .608, h: .38 } },
+  // (the red book on the desk, once the story has put it there: its middle, w by l, turned a little)
+  book: { x: -.9, z: -4.83, w: .19, l: .265, turn: -.12 },
   // (the swimming bag by the front door, once the story has put it there)
   bag: { x: .6, z: 5.1 },
   // (the wardrobe in the garage, against its right wall between the workbench and the winter tyres, its doors towards

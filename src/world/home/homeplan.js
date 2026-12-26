@@ -55,6 +55,7 @@ export const HOME_INTERACTABLES = [
   { id: 'jacuzzi', x: HOME_LAYOUT.spa.tub.x, z: HOME_LAYOUT.spa.tub.z, r: 2.4, label: 'Kliv i' },
   { id: 'bed', x: HOME_LAYOUT.bed.x - .4, z: HOME_LAYOUT.bed.z + .1, r: 1.95, aim: true, label: 'Sov' },
   { id: 'bag', x: HOME_LAYOUT.bag.x, z: HOME_LAYOUT.bag.z, r: 1.5, label: 'Ta väskan' },
+  { id: 'book', x: HOME_LAYOUT.book.x, z: HOME_LAYOUT.book.z, r: 1.5, aim: true, label: 'Öppna' },
   { id: 'computer', x: HOME_LAYOUT.desk.x, z: HOME_LAYOUT.desk.z, r: 1.7, aim: true, label: 'Sätt dig' },
   { id: 'wardrobe', x: HOME_LAYOUT.wardrobe.x - .3, z: HOME_LAYOUT.wardrobe.z, r: 1.7, aim: true, label: OPEN_SHUT },
   { id: 'supra', x: HOME_LAYOUT.supra.x, z: HOME_LAYOUT.supra.z, r: 2.4, aim: true, label: 'Kör' },

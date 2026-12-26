@@ -4,8 +4,8 @@ import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { uniform } from 'three/tsl'
-import { BIRDS, CAT_BED, DOCS_AT, DRUMS_AT, FAULTS, GORAN, LANE, LIFT, RACE, SAUNA, SAUNA_THINGS, VALVES } from '../src/world/oil/oilside.js'
-import { ARCHIVE_DONE, BIRD_SAYS, BOWLERS, DOCS, ENOUGH, FAULT_SAYS, NOTES, RIDERS, ROUNDS, TUNE, bowlTable, clock, createBowling, createCup, createDrums, createPaws, createRace, freshSide, paceAt, raceTable, restoreSide, shows, sideOf, turnValve } from '../src/story/side.js'
+import { BIRDS, CAT_BED, DRUMS_AT, FAULTS, FILMS_AT, GORAN, LANE, LIFT, RACE, SAUNA, SAUNA_THINGS, VALVES } from '../src/world/oil/oilside.js'
+import { BIRD_SAYS, BOWLERS, ENOUGH, FAULT_SAYS, FILMS, FILM_WAITS, NOTES, RIDERS, ROUNDS, TUNE, PATIENCE, STAY, bowlTable, clock, createArchive, createBowling, createCup, createDrums, createPaws, createRace, freshSide, hasBook, nextFilm, paceAt, raceTable, restoreSide, shows, sideOf, turnValve } from '../src/story/side.js'
 import { BEAT, createCat } from '../src/assets/oil/cat.js'
 import { bufGeometry } from '../src/assets/oil/geometry.js'
 import { createSideWorld } from '../src/story/sideworld.js'
@@ -21,22 +21,22 @@ import { KINDS, createRides } from '../src/world/oil/oildrive.js'
 import { reach } from '../src/world/oil/oilreach.js'
 
 const { site } = buildPlan({ story: true }), env = createEnv(site, cultGround)
-const IDS = ['dok', 'hiss', 'goran', 'lapp', 'ventil', 'rutsch', 'bowla', 'cistern', 'hogtalare', 'katt', 'korg', 'affisch', 'loyly', 'bastu', 'vast', 'rapport'], ofSide = site.spots.filter(s => IDS.includes(s.id))
+const IDS = ['hiss', 'goran', 'lapp', 'ventil', 'rutsch', 'bowla', 'cistern', 'hogtalare', 'katt', 'korg', 'affisch', 'loyly', 'bastu', 'vast', 'rapport'], ofSide = site.spots.filter(s => IDS.includes(s.id))
 
 describe('what is kept', () => {
   test('a new one holds nothing, and what is stored comes back', () => {
     expect(sideOf(freshSide()).filter(b => b.met)).toEqual([])
-    const K = { ...freshSide(), docs: ['kyl', 'vagn'], coffee: 'klar', card: true, race: 91.4, cat: 'famnen', sauna: ['skopa'], birds: ['berguv'] }
-    const R = restoreSide(JSON.parse(JSON.stringify(K))); expect(R.docs.sort()).toEqual(['kyl', 'vagn']); expect({ ...R, docs: 0 }).toEqual({ ...K, docs: 0 })
+    const K = { ...freshSide(), films: [1, 2], coffee: 'klar', card: true, race: 91.4, cat: 'famnen', sauna: ['skopa'], birds: ['berguv'] }
+    const R = restoreSide(JSON.parse(JSON.stringify(K))); expect(R).toEqual(K)
   })
   test('nonsense is mended', () => {
     for (const bad of [null, 5, 'x', []]) expect(restoreSide(bad)).toEqual(freshSide())
-    const R = restoreSide({ docs: ['kyl', 'kyl', 'hopp'], race: -4, ride: 'NaN', cat: 'hund', coffee: 7, turned: 2, birds: 'berguv' })
-    expect(R).toEqual({ ...freshSide(), docs: ['kyl'] })
+    const R = restoreSide({ films: [2, 1, 1, 4, 'hopp', 9], race: -4, ride: 'NaN', cat: 'hund', coffee: 7, turned: 2, birds: 'berguv' })
+    expect(R).toEqual({ ...freshSide(), films: [1, 2] })
   })
   test('what is met is only what one has come across, and ticks it off', () => {
     const K = freshSide(); K.vest = true; expect(sideOf(K).filter(b => b.met).map(b => b.done)).toEqual([false])
-    Object.assign(K, { docs: DOCS_AT.map(d => d.id), coffee: 'klar', note: true, dark: true, quenched: true, race: 80, ride: 30, clean: true, bowl: 90, tune: true, cat: 'hemma', sauna: SAUNA_THINGS.map(t => t.id), bathed: 3, faults: FAULTS.map(f => f.id), diploma: true, birds: BIRDS.map(b => b.id) })
+    Object.assign(K, { films: FILMS.map((f, i) => i + 1), coffee: 'klar', note: true, dark: true, quenched: true, race: 80, ride: 30, clean: true, bowl: 90, tune: true, cat: 'hemma', sauna: SAUNA_THINGS.map(t => t.id), bathed: 3, faults: FAULTS.map(f => f.id), diploma: true, birds: BIRDS.map(b => b.id) })
     const all = sideOf(K).filter(b => b.met); expect(all.length).toBe(11); expect(all.every(b => b.done && b.text)).toBe(true)
   })
   test('done once is done: a game played to its end without beating anyone, the flare lit again', () => {
@@ -54,7 +54,7 @@ describe('what is kept', () => {
     expect(restoreStory(JSON.parse(JSON.stringify(S))).missions.naste.side.birds.length).toBe(BIRDS.length)
   })
   test('there are words for everything', () => {
-    for (const d of DOCS_AT) expect(DOCS[d.id].body.length).toBeGreaterThan(1)
+    expect(FILMS.length).toBe(FILMS_AT.length); for (const f of FILMS) for (const k of ['title', 'year', 'place', 'go']) expect([f.file, k, !!f[k]]).toEqual([f.file, k, true])
     for (const f of FAULTS) expect(FAULT_SAYS[f.id].length).toBe(2)
     for (const b of BIRDS) expect(BIRD_SAYS[b.id].length).toBe(2)
     expect(clock(88)).toBe('1:28,0'); expect(clock(59.96)).toBe('1:00,0')
@@ -131,6 +131,70 @@ describe('Bensa', () => {
   })
 })
 
+describe('the films of Arkivet 1975', () => {
+  const soon = () => new Promise(r => setTimeout(r, 0))
+  // what is where on the server: 'finns', 'saknas' or 'hamtas' for each film; how a film ends is up to the test
+  function rig(there = () => 'saknas', kept = freshSide()) {
+    const log = [], seen = []; let end = null
+    const films = { state(n) { if (log.at(-1) !== `hamta ${n}`) log.push(`hamta ${n}`); return there(n) }, play(n) { log.push(`visa ${n}`); return new Promise((yes, no) => { end = { yes, no } }) }, drop() { log.push('slapp') } }
+    const A = createArchive(kept, films, n => seen.push(n)), at = (n, dy = 0, dx = 0) => ({ x: FILMS_AT[n].x + dx, z: FILMS_AT[n].z, y: FILMS_AT[n].y + dy })
+    return { K: kept, A, log, seen, at, stay(me, secs, how) { for (let t = 0; t < secs - 1e-6; t += .05) A.step(.05, me, how) }, async over(how) { const e = end; e[how](how === 'no' ? new Error('mitt i') : 'end'); await soon() } }
+  }
+  const JOINED = { knelt: true }
+  test('only the next one, after two seconds in a row', () => {
+    const r = rig()
+    for (let n = 1; n < 8; n++) r.stay(r.at(n), 5, JOINED)
+    expect(r.K.films).toEqual([])
+    r.stay(r.at(0), STAY - .2); expect(r.K.films).toEqual([]); r.stay(r.at(0, 0, 9), .1); r.stay(r.at(0), STAY - .2); expect(r.K.films).toEqual([])
+    r.stay(r.at(0), .3); expect(r.K.films).toEqual([1]); r.stay(r.at(0), 9); expect(r.K.films).toEqual([1])
+  })
+  test('at the right height: neither from the ground under it nor from the floor below', () => {
+    for (let n = 0; n < 8; n++) { if (n === 5) continue; const r = rig(undefined, { ...freshSide(), films: FILMS.slice(0, n).map((f, i) => i + 1) }); r.stay(r.at(n, 0, 60), .1, JOINED); r.stay({ ...r.at(n), y: hill(FILMS_AT[n].x, FILMS_AT[n].z) + lift(FILMS_AT[n].x, FILMS_AT[n].z) }, 5, JOINED); r.stay(r.at(n, -6), 5, JOINED); expect([n, r.K.films.length]).toEqual([n, n]) }
+  })
+  test("the tank's roof floats far down inside its rim, and is as good a place", () => {
+    const r = rig(undefined, { ...freshSide(), films: [1, 2, 3, 4, 5, 6] }), f = FILMS_AT[6]
+    // (half way up the stairs round it is not up there)
+    r.stay({ x: f.x + 14.8, z: f.z, y: 15.6 }, 5); expect(r.K.films.length).toBe(6)
+    const h = env.floorAt(f.x, f.z, f.y); expect(h).toBeLessThan(f.y - 2); r.stay({ x: f.x, z: f.z, y: h }, STAY + .1); expect(r.K.films.length).toBe(7)
+  })
+  test('not at the wheel or while somebody speaks, and the two seconds begin after it; not in the middle of a jump', () => {
+    const r = rig(() => 'finns'); r.stay(r.at(0), 9, { free: false }); expect(r.log.filter(l => l.startsWith('visa'))).toEqual([])
+    r.stay(r.at(0), STAY - .2); r.stay(r.at(0), 1, { air: true }); expect(r.A.playing).toBe(false); r.stay(r.at(0), .1); expect(r.A.playing).toBe(true)
+  })
+  test('all eight without one film there, each at once, and the book is won', () => {
+    const r = rig()
+    for (let n = 0; n < 8; n++) { expect(nextFilm(r.K)).toBe(n); if (n === 7) r.stay(r.at(7, 0, 8), .1, JOINED); r.stay(r.at(n), STAY + .1, JOINED) }
+    expect(r.seen).toEqual([0, 1, 2, 3, 4, 5, 6, 7]); expect(r.log.some(l => l.startsWith('visa'))).toBe(false); expect(hasBook(r.K)).toBe(true); r.stay(r.at(7), 5, JOINED); expect(r.seen.length).toBe(8)
+  })
+  test('a film that is there is seen when it is over, however it ends: Esc and one that fails half way too', async () => {
+    const r = rig(() => 'finns')
+    for (const [n, how] of [[0, 'yes'], [1, 'no']]) {
+      r.stay(r.at(n), STAY + 3); expect(r.A.playing).toBe(true); expect(r.K.films.length).toBe(n)
+      await soon(); expect(r.log.filter(l => l === `visa ${n}`).length).toBe(1); await r.over(how); expect(r.A.playing).toBe(false); expect(r.K.films.length).toBe(n + 1)
+    }
+  })
+  test('one that never comes is not waited for', () => { const r = rig(() => 'hamtas'); r.stay(r.at(0), STAY + PATIENCE - .3); expect(r.K.films).toEqual([]); r.stay(r.at(0), .6); expect(r.K.films).toEqual([1]) })
+  test('fetched on the way up to it and no sooner, one at a time, and let go of far off', () => {
+    const r = rig(() => 'finns'), f = FILMS_AT[0], foot = hill(f.x, f.z) + lift(f.x, f.z)
+    r.stay({ x: 0, z: 0, y: 0 }, 1); r.stay({ x: f.x, z: f.z + 5, y: foot }, 9); expect(r.log).toEqual([])
+    r.stay({ x: f.x, z: f.z + 5, y: foot + 9 }, 1); expect(r.log).toEqual(['hamta 0'])
+    r.stay({ x: 0, z: 0, y: 0 }, 1); expect(r.log).toEqual(['hamta 0', 'slapp'])
+  })
+  test('the last waits for the seven and the kneeling, and never begins on it', () => {
+    const r = rig(undefined, { ...freshSide(), films: [1, 2, 3, 4, 5, 6] })
+    r.stay(r.at(7, 0, 9), 1, JOINED); r.stay(r.at(7), 9, JOINED); expect(r.K.films.length).toBe(6)
+    r.K.films.push(7); const arkivet = knelt => sideOf(r.K, knelt).find(b => b.id === 'arkivet')
+    expect(arkivet(false).text).toBe(FILM_WAITS); expect(arkivet(true).text).toBe(FILMS[7].go)
+    r.stay(r.at(7, 0, 9), 1); r.stay(r.at(7), 20); r.stay(r.at(7), 20, JOINED); expect(r.K.films.length).toBe(7)
+    r.stay(r.at(7, 0, 4), .1, JOINED); r.stay(r.at(7), STAY + .1, JOINED); expect(r.K.films.length).toBe(8); expect(arkivet(true).done).toBe(true)
+  })
+  test('a save with the old boxes loads, and starts the films from the beginning', () => {
+    const S = freshStory(), old = JSON.parse(JSON.stringify(S)); delete old.missions.naste.side.films
+    old.missions.naste.side.docs = ['vagn', 'pump', 'kyl', 'aula', 'labb', 'direktor', 'norr', 'smedja']; old.missions.naste.side.coffee = 'klar'
+    const K = restoreStory(old).missions.naste.side; expect(K).toEqual({ ...freshSide(), coffee: 'klar' })
+  })
+})
+
 describe('Bensa at the wheel', () => {
   const lcg = s => () => (s = s * 16807 % 2147483647) / 2147483647
   // how she pulls through secs of driving: her pulls, each [which way, how long]
@@ -147,11 +211,11 @@ describe('Bensa at the wheel', () => {
 })
 
 describe('played', () => {
-  const said = [], everSaid = [], heard = [], papers = []; let topped = false, stage, K, w, me, t = 0
+  const said = [], everSaid = [], heard = [], papers = []; let topped = false, talking = false, knelt = false, stage, K, w, me, t = 0
   const ride = { kind: 'bike', v: 0, x: 0, y: 0, z: 0, h: 0, brake: 0 }, cam = new THREE.PerspectiveCamera(68, 1.6, .05, 900), eyes = new THREE.Vector3(), view = { pitch: 0, yaw: 0, roll: 0 }
   function begin(kept = freshSide()) {
     K = kept; me = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, legs: {}, on: null, stride: 0 }; const mat = new THREE.MeshBasicMaterial()
-    w = createSideWorld(K, { line: l => { said.push(l.join(': ')); everSaid.push(l) }, paper: p => papers.push(p), meter() {}, save() {}, dust() {}, after: f => f(), topped: () => topped })
+    w = createSideWorld(K, { line: l => { said.push(l.join(': ')); everSaid.push(l) }, paper: p => papers.push(p), meter() {}, save() {}, dust() {}, after: f => f(), topped: () => topped, taken: () => talking, knelt: () => knelt })
     w.start({ scene: stage = new THREE.Scene(), air: { u: { px: uniform(.001) }, solid: mat, glow: mat, material: () => new THREE.MeshBasicNodeMaterial() }, site, reduce: false, sound: (...a) => heard.push(a[0]) })
   }
   const spot = (id, n) => site.spots.find(s => s.id === id && (n === undefined || s.n === n)), stand = s => { me.x = s.x; me.z = s.z; me.y = s.y; eyes.set(me.x, me.y + 1.7, me.z) }
@@ -159,7 +223,17 @@ describe('played', () => {
   const use = (id, n) => { const s = spot(id, n); stand(s); expect([id, w.off(s)]).toEqual([id, false]); const r = w.use(s); go(.05); return r }
   begin()
 
-  test('the archive: every paper read, and what they say together', () => { for (const d of DOCS_AT) use('dok', d.id); go(2); expect(papers.length).toBe(DOCS_AT.length + 1); expect(papers.at(-1)).toBe(ARCHIVE_DONE); use('dok', 'kyl'); expect(K.docs.length).toBe(DOCS_AT.length) })
+test('the archive: film after film as one stands there, with nothing in the way of the hands, and nothing rendered', () => {
+    const at = n => { const f = FILMS_AT[n]; stand(f) }
+    at(0); go(1); expect(K.films).toEqual([]); go(3, { on: { ...ride } }); expect(K.films).toEqual([])
+    me.on = {}; go(3); me.on = null; expect(K.films).toEqual([])
+    talking = true; go(3); talking = false; expect(K.films).toEqual([])
+    go(2.1); expect(K.films).toEqual([1]); expect(said.at(-1)).toBe(': Arkivet 1975 — 1 av 8'); expect(w.off(spot('goran'))).toBe(false)
+    for (let n = 1; n < 7; n++) { at(n); go(2.1) } expect(K.films.length).toBe(7)
+    at(7); go(5); expect(K.films.length).toBe(7)
+    // (knelt: not on the spot, but as one comes back to it)
+    knelt = true; go(5); expect(K.films.length).toBe(7); me.z -= 6; go(.1); at(7); go(2.1); expect(K.films.length).toBe(8); expect(papers).toEqual([])
+  })
   test('the coffee: asked for, spilt, fetched again, and paid with a card for the lift', () => {
     expect(use('coffee')).toBe(false); use('hiss'); expect(site.cage.y).toBe(site.cage.y0)
     use('goran'); expect(use('coffee')).toBe(true); expect(w.off(spot('coffee'))).toBe(true)
