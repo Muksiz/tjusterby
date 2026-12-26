@@ -8,7 +8,7 @@ import { Buf, paint } from '../../world/oil/oilkit.js'
 import { bufGeometry } from './geometry.js'
 import { buildPoints } from './glows.js'
 import { rideMaterials } from './ridemats.js'
-import { VAN, buildSteering, buildVan, buildWheel, vanFlank } from './van.js'
+import { RIM, STEERED, VAN, buildSteering, buildVan, buildWheel, vanFlank } from './van.js'
 import { BIKE, buildBikeWheel, buildCrank, buildFarBike, buildFork, buildFrame } from './bike.js'
 import { canvas, picture } from './panels.js'
 import { dieselRevs, gearOf } from '../../world/oil/oildrive.js'
@@ -108,6 +108,14 @@ function tilt(hull, q) {
 }
 export function standBike(g, hull, q) { g.position.set(q.x, q.y, q.z); g.rotation.set(-q.roll, q.h, q.pitch, 'YZX'); tilt(hull, q) }
 
+// and where a van's is: its body rocks about its axles, not about the ground (the wheels keep their arches). As standBike
+function rock(hull, q) { const y = VAN.r; hull.rotation.set(q.sway, 0, q.dive); hull.position.set(y * Math.sin(q.dive), y * (1 - Math.cos(q.sway) * Math.cos(q.dive)), -y * Math.sin(q.sway)) }
+export function standVan(g, hull, q) { g.position.set(q.x, q.y, q.z); g.rotation.set(-q.roll, q.h, q.pitch, 'YZX'); rock(hull, q) }
+
+// where the van's steering wheel is held, a radians from its top to the right and turned as q has it, `out` outside its rim;
+// in the hull's frame, into o
+export function rimAt(q, a, out, o) { const r = RIM + out, b = a - q.steer * STEERED, up = Math.cos(b) * r; return o.set(VAN.wheel[0] + up * Math.sin(VAN.lean), VAN.wheel[1] + up * Math.cos(VAN.lean), VAN.wheel[2] + Math.sin(b) * r) }
+
 // list: createRides().list
 export function buildRides(air, list, { low = false } = {}) {
   const M = rideMaterials(air), group = new THREE.Group(), geos = [], keep = g => { geos.push(g); return g }
@@ -158,10 +166,10 @@ export function buildRides(air, list, { low = false } = {}) {
     r.near.visible = close; r.far.visible = !close; if (r.farGlass) r.farGlass.visible = !close; if (r.rolling) r.rolling.visible = close
     r.g.position.set(q.x, q.y, q.z); r.g.rotation.set(-q.roll, q.h, q.pitch)
     if (van) {
-      r.hull.rotation.set(q.sway, 0, q.dive); r.hull.position.y = 0
+      rock(r.hull, q)
       if (!close) return
       for (let i = 0; i < 4; i++) { const w = r.wheels[i], e = i % 2 ? 1 : -1; w.rotation.y = (i < 2 ? q.steer : 0) + (e < 0 ? Math.PI : 0); w.rotation.z = -q.spin * e }
-      const turn = q.steer * 2.5; r.steer.rotation.x = -turn; r.lit.visible = q.lights; r.stop.visible = q.brake
+      const turn = q.steer * STEERED; r.steer.rotation.x = -turn; r.lit.visible = q.lights; r.stop.visible = q.brake
     } else {
       tilt(r.hull, q)
       if (!close) return
@@ -174,7 +182,7 @@ export function buildRides(air, list, { low = false } = {}) {
     // the one that is ridden, or null
     ride(q) { ridden = q ? rigs[list.indexOf(q)] : null; dash.group.removeFromParent(); if (q?.kind === 'van') ridden.near.add(dash.group) },
     // the rider's eyes, before their head turns: in the world, into o
-    eyes(o) { const q = ridden.q, van = q.kind === 'van'; ridden.g.position.set(ridden.q.x, ridden.q.y, ridden.q.z); ridden.g.rotation.set(-ridden.q.roll, ridden.q.h, ridden.q.pitch); if (van) { ridden.hull.rotation.set(q.sway, 0, q.dive); o.set(...VAN.eye) } else { tilt(ridden.hull, q); o.set(...BIKE.eye); o.y -= Math.abs(q.tip) * .5 } ridden.g.updateMatrix(); ridden.hull.updateMatrix(); return o.applyMatrix4(ridden.hull.matrix).applyMatrix4(ridden.g.matrix) },
+    eyes(o) { const q = ridden.q, van = q.kind === 'van'; ridden.g.position.set(ridden.q.x, ridden.q.y, ridden.q.z); ridden.g.rotation.set(-ridden.q.roll, ridden.q.h, ridden.q.pitch); if (van) { rock(ridden.hull, q); o.set(...VAN.eye) } else { tilt(ridden.hull, q); o.set(...BIKE.eye); o.y -= Math.abs(q.tip) * .5 } ridden.g.updateMatrix(); ridden.hull.updateMatrix(); return o.applyMatrix4(ridden.hull.matrix).applyMatrix4(ridden.g.matrix) },
     update(eyes, clock, fullDetail = false) {
       for (const r of rigs) pose(r, eyes, fullDetail)
       // the lamps' glare, and what they light
