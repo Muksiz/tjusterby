@@ -14,7 +14,7 @@ import { buildSocks } from '../../assets/oil/sock.js'
 import { buildTankers } from '../../assets/oil/tankers.js'
 import { workerParts, WORKER_H } from '../../assets/people/worker.js'
 import { merge } from '../kit.js'
-import { BARS, FLARE_AT, GATE_AT, HARBOUR, LOTS, SEA, SHIP_AT, SPAWN, X, Z, buildSteps, ground, inWild, indoorsAt, inside, lift, whereAt, wooded } from './oilplan.js'
+import { BARS, FLARE_AT, GATE_AT, HARBOUR, LOTS, SEA, SHIP_AT, SPAWN, X, Z, buildSteps, ground, inWild, indoorsAt, noVansAt, inside, lift, whereAt, wooded } from './oilplan.js'
 import { PIT, UNDER, cultGround } from './oilcult.js'
 import { lightSteps } from './oillight.js'
 import { BODY, createClimber, createEnv, grab, stepClimber, withVehicles } from './oilwalk.js'
@@ -156,12 +156,12 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
   const env = createEnv(site, mission ? cultGround : ground), input = { f: 0, s: 0, run: false, jump: false, crouch: false }, spot2 = { x: 0, z: 0 }
   // (nobody walks through a truck or a van, but on their roofs one can stand)
   withVehicles(env, [...(mission ? [{ push: (x, z, y, r, o) => mission.push(x, z, y, r, o) }] : []), trucks, { push: (x, z, y, r, o, foot) => rides.push(x, z, y, r, o, rides.on, foot), under: (x, z, feet, o) => rides.under(x, z, feet, o) }])
-  const rides = createRides({ env, indoors: indoorsAt, racks: mission?.racks, movers: [trucks, ...(mission ? [{ push: (x, z, y, r, o) => { const p = mission.push(x, z, y, r, o); o.x = p ? p.x : x; o.z = p ? p.z : z; return !!p } }] : [])] })
+  const rides = createRides({ env, indoors: noVansAt, racks: mission?.racks, movers: [trucks, ...(mission ? [{ push: (x, z, y, r, o) => { const p = mission.push(x, z, y, r, o); o.x = p ? p.x : x; o.z = p ? p.z : z; return !!p } }] : [])] })
   const carts = buildRides(air, rides.list, { low })
   scene.add(carts.group); throws.push(carts)
 
   // (outside: the van one drives is seen from behind)
-  const chase = createVanChase({ env, rides, movers: [trucks] })
+  const chase = createVanChase({ env, rides, movers: mission ? [trucks, { push: (x, z, y, r, o) => mission.doors(x, z, y, r, o) }] : [trucks] })
   let outside = false
 
   // ---------- the visitor ----------
@@ -381,7 +381,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     scene.clear()
   }
   // (a seat's place is given in the building's frame)
-  mission?.start({ scene, air, site, reduce, sound: (...a) => onSound?.(...a) })
+  mission?.start({ scene, air, site, reduce, rides, sound: (...a) => onSound?.(...a) })
   for (const s of site.spots) if (s.sit) s.at = s.seat ? [s.x + s.sit[0], s.y + s.sit[1], s.z + s.sit[2]] : [s.x + (s.sit[0] - 10.7), s.y + 1.25, s.z + (s.sit[2] + 1.1)]
   say(true)
   return {

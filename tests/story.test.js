@@ -2,6 +2,8 @@
 // first mission: the drive to the refinery, the hole in its fence, the warehouse, and what a picture of Eagle S shows
 import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
+import * as THREE from 'three/webgpu'
+import { uniform } from 'three/tsl'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gridAt, pack, unpack } from '../src/story/pack.js'
@@ -14,7 +16,7 @@ import { LINES, STEPS, createNaste, freshNaste, nasteGoal } from '../src/story/n
 import { FADE, HOLE as MAP_HOLE, SMOKERS, START, START_T, createOuting, inHole } from '../src/story/drive.js'
 import { landView } from '../src/story/view.js'
 import { ground, storyGround } from '../src/world/oil/oilground.js'
-import { buildPlan } from '../src/world/oil/oilplan.js'
+import { buildPlan, noVansAt } from '../src/world/oil/oilplan.js'
 import { HALL, KNEEL, PASSAGE, PIT, PLACES, cultGround, kept as clampUnder } from '../src/world/oil/oilcult.js'
 import { ALONE, FLASHES, GAP, KNEELING, createCult } from '../src/story/cult.js'
 import { blinkAt } from '../src/story/cultworld.js'
@@ -24,13 +26,14 @@ import { FENCE, fenceRuns } from '../src/world/refineryplan.js'
 import { planRefinery } from '../src/world/refinery.js'
 import { createSurface, createWalker, solidGrid, walkStep } from '../src/world/walk.js'
 import { MORNING_T, NIGHT_T } from '../src/world/daytime.js'
-import { BODY, createClimber, createEnv, stepClimber } from '../src/world/oil/oilwalk.js'
-import { createRides } from '../src/world/oil/oildrive.js'
+import { BODY, createClimber, createEnv, stepClimber, withVehicles } from '../src/world/oil/oilwalk.js'
+import { createRides, outOf } from '../src/world/oil/oildrive.js'
 import { reach } from '../src/world/oil/oilreach.js'
 import { HOME_LAYOUT, HOME_SPAWN, createHomeEnv, deskSeat, nearestHomeInteractable, stepHomeWalk } from '../src/world/home/homeplan.js'
 import { createNasteWorld } from '../src/story/nasteworld.js'
 
 const file = f => new Uint8Array(readFileSync(join(import.meta.dir, '../public/story', f)))
+const stage = { scene: new THREE.Scene(), air: { u: { px: uniform(.001) }, solid: new THREE.MeshBasicMaterial(), glow: new THREE.MeshBasicMaterial(), material: () => new THREE.MeshBasicNodeMaterial() }, reduce: false }
 const inflate = async f => new Uint8Array(await new Response(new Blob([file(f)]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer())
 
 describe('the mail', () => {
@@ -302,6 +305,51 @@ describe('Välkommen till familjen', () => {
     expect(w.push(STORE.x0 + .3, STORE.door.z, 0, .3, out)).toBeTruthy(); expect(inStore(out.x, out.z, 0)).toBe(true)
     expect(w.push(STORE.x0 - .2, STORE.door.z, 0, .3, out)).toBeTruthy(); expect(out.x).toBeLessThan(STORE.x0)
   })
+  // the refinery with its vans, bicycles and doors, as oilworld.js puts them together, and the first of a kind standing at a pose
+  const yard = () => {
+    const M = createNaste(freshNaste()), w = createNasteWorld(M, { line() {}, photo() {}, out() {}, save() {} }), mine = createEnv(site, cultGround), doors = (x, z, y, r, o) => { const p = w.push(x, z, y, r, o); o.x = p ? p.x : x; o.z = p ? p.z : z; return !!p }
+    const rides = createRides({ env: mine, indoors: noVansAt, racks: [STORY_RACK], movers: [{ push: doors }] })
+    withVehicles(mine, [{ push: doors }, { push: (x, z, y, r, o, foot) => rides.push(x, z, y, r, o, rides.on, foot), under: rides.under }])
+    M.begin()
+    const put = (kind, x, z, h, n = 0) => { const q = rides.list.filter(q => q.kind === kind)[n], { home } = q; q.home = { x, z, h }; rides.park(q); q.home = home; q.moved = true; return q }
+    const go = (q, f, secs) => { for (; secs > 0; secs -= 1 / 30) { rides.drive({ f, s: 0 }, 1 / 30); M.at(q.x, q.z, q.y) } }
+    return { M, w, env: mine, rides, put, go }
+  }
+  const ends = q => q.K.body.flatMap(([a, r]) => { const { x } = outOf(q, a, 0); return [x - r, x + r] })
+  test('a van and a bicycle are driven in too: the doors shut behind them, out again they don\'t come, and on foot it goes on up to the roof', () => {
+    for (const kind of ['van', 'bike']) {
+      const { M, env, rides, put, go } = yard(), q = put(kind, STORE.x0 - 22, STORE.door.z, 0)
+      rides.enter(q); for (let i = 0; i < 80 && !M.shut; i++) go(q, 1, .1); expect([kind, M.step, M.shut]).toEqual([kind, 'lager', true]); expect(q.x).toBeGreaterThan(STORE.x0 + 5)
+      go(q, -1, 9); expect([kind, Math.min(...ends(q)) > STORE.x0]).toEqual([kind, true])
+      const p = rides.exit(); expect([kind, inStore(p.x, p.z, p.y)]).toEqual([kind, true])
+      const { at } = reach(env, { from: [p.x, p.y, p.z], area: [STORE.x0 - 8, STORE.z0 - 1, STORE.x1 + 1, STORE.z1 + 1] })
+      expect([kind, at(270, 2, STORE.h), at(STORE.x0 - 5, STORE.door.z, 0)]).toEqual([kind, true, false])
+    }
+  }, 60000)
+  test('nobody gets out through the walls or the shut doors by stepping out of a van', () => {
+    const { M, rides, put } = yard(), bad = []; M.at(STORE.x0 + 8, STORE.door.z, 0)
+    for (const kind of ['van', 'bike']) for (let h = 0; h < 6.28; h += .3) for (const z of [-7, -4.5, -1.5, 1.5, 12]) {
+      const q = put(kind, STORE.x0 + 6, z, h)
+      rides.enter(q)
+      // (as near the wall as it comes)
+      for (let k = 0; k < 40; k++) { const [lx, r] = q.K.body.reduce((a, b) => outOf(q, a[0], 0).x - a[1] < outOf(q, b[0], 0).x - b[1] ? a : b); if (outOf(q, lx, 0).x - r < STORE.x0 + .22) break; q.x -= .15 }
+      const p = rides.exit(); rides.on = null
+      if (p && !inStore(p.x, p.z, p.y)) bad.push([kind, h, z, p.x])
+    }
+    expect(bad).toEqual([])
+  })
+  test('one left in the doorway is swept out of it by the doors, to where there is room', () => {
+    const sweep = (kind, x, more) => {
+      const { M, w, rides, put } = yard(), q = put(kind, STORE.x0 + x, STORE.door.z, .2); more?.(put)
+      w.start({ ...stage, site, rides, sound() {} }); M.at(STORE.x0 + 8, STORE.door.z, 0)
+      const me = { x: STORE.x0 + 8, y: .05, z: STORE.door.z, yaw: 0, pitch: 0 }, eyes = { x: me.x, y: 1.7, z: me.z }, cam = new THREE.PerspectiveCamera()
+      for (let t = 0; t < .5; t += .05) { w.update(.05, t, eyes, cam, me, null, { back: false }); rides.update(.05, me) }
+      const e = ends(q); return Math.min(...e) > STORE.x0 + .15 ? 'in' : Math.max(...e) < STORE.x0 - .25 ? 'out' : e
+    }
+    for (const kind of ['van', 'bike']) { expect([kind, sweep(kind, .5)]).toEqual([kind, 'in']); expect([kind, sweep(kind, -.5)]).toEqual([kind, 'out']) }
+    // (most of it is inside, but there stands another)
+    expect(sweep('van', .5, put => put('van', STORE.x0 + 6.4, STORE.door.z, Math.PI / 2, 1))).toBe('out')
+  }, 60000)
   test('a text for each picture worth keeping, and none for one that is not; then it blinks, and Dagbok has it', () => {
     const S = freshStory(), kept = S.missions.naste, said = [], photos = [], w = createNasteWorld(createNaste(kept), { line: l => said.push(l), photo: id => photos.push(id), out() {}, save() {} })
     kept.begun = true; const dagbok = () => journalOf(S, 'raffinaderi')[0].items.map(i => [i.text, i.done])

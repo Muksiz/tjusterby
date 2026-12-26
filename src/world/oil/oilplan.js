@@ -391,3 +391,5 @@ export function indoorsAt(x, z, y = 0) {
   const shed = shedOf(x, z); if (shed) return up < shed.h
   return Math.abs(x - X(GUARD.x)) < 4.5 && Math.abs(z - GATE_AT.z) < 2.2 && up < 3.3
 }
+// and is it a house a van keeps out of: warehouse 5 has room for one
+export const noVansAt = (x, z, y = 0) => indoorsAt(x, z, y) && !(storyIs() && inStore(x, z, y))

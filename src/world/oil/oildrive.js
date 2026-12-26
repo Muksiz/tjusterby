@@ -34,7 +34,7 @@ export const gearOf = q => q.v < -.2 ? 'R' : Math.round(Math.abs(q.v) * 3.6) < 1
 // indoors(x, z, y): is that inside a house (no place for a van). env: createEnv()'s, without the rides in it. movers: [{ push(x, z, y, r, o) }...] what else moves there (trucks, people). racks: bicycle racks besides oilstands.js's
 export function createRides({ env, movers = [], racks = [], gate = GATE_AT.x + 3.4, indoors = () => false } = {}) {
   const list = [], _p = { x: 0, z: 0 }, _q = { x: 0, z: 0 }, _w = { x: 0, z: 0 }, was = {}, _e = { land: 0, fell: false }
-  const add = (kind, s) => list.push({ id: list.length, kind, K: KINDS[kind], home: s, x: s.x, z: s.z, h: s.h, y: 0, v: 0, steer: 0, pitch: 0, roll: 0, lean: 0, spin: 0, dive: 0, diveV: 0, sway: 0, swayV: 0, lights: false, brake: false, horn: 0, gear: 1, slack: 0, rpm: 0, load: 0, crank: 0, bump: 0, moved: false, idle: 0, blocking: 0, ...freshWheelie(), ys: [0, 0, 0, 0], r: kind === 'van' ? 1.6 : .7 })
+  const add = (kind, s) => list.push({ id: list.length, kind, K: KINDS[kind], home: s, x: s.x, z: s.z, h: s.h, y: 0, v: 0, steer: 0, pitch: 0, roll: 0, lean: 0, spin: 0, dive: 0, diveV: 0, sway: 0, swayV: 0, lights: false, brake: false, horn: 0, gear: 1, slack: 0, rpm: 0, load: 0, crank: 0, bump: 0, moved: false, idle: 0, blocking: 0, glide: null, ...freshWheelie(), ys: [0, 0, 0, 0], r: kind === 'van' ? 1.6 : .7 })
   for (const s of VANS) add('van', s)
   for (const s of [...BIKES, ...bikesIn(racks)]) add('bike', s)
 
@@ -57,7 +57,17 @@ export function createRides({ env, movers = [], racks = [], gate = GATE_AT.x + 3
     const y = b + (f - b) * -K.back / L, p = Math.atan2(f - b, L), r = K.track ? Math.atan2((Y[1] + Y[3] - Y[0] - Y[2]) / 2, K.track * 2) : 0
     q.y += (y - q.y) * k; q.pitch += (p - q.pitch) * k; q.roll += (r - q.roll) * k
   }
-  function park(q) { const s = q.home; q.x = s.x; q.z = s.z; q.h = s.h; q.v = q.steer = q.lean = q.dive = q.sway = q.diveV = q.swayV = 0; q.moved = q.lights = q.brake = false; steady(q); q.blocking = q.idle = q.rpm = q.load = q.slack = 0; stand(q, q.x, q.z, q.h, true); settle(q); level(q, 1) }
+  // is there room for it, moved (dx, dz) from where it stands
+  function room(q, dx, dz) {
+    for (const [lx, r] of q.K.body) {
+      outOf(q, lx, 0, _p)
+      const x = _p.x + dx, z = _p.z + dz
+      env.pushWide(x, z, q.y + .32, q.y + q.K.tall, _p, r)
+      if (Math.hypot(_p.x - x, _p.z - z) > .05 || push(x, z, q.y, r, _q, q)) return false
+    }
+    return stand(q, q.x + dx, q.z + dz, q.h)
+  }
+  function park(q) { q.glide = null; const s = q.home; q.x = s.x; q.z = s.z; q.h = s.h; q.v = q.steer = q.lean = q.dive = q.sway = q.diveV = q.swayV = 0; q.moved = q.lights = q.brake = false; steady(q); q.blocking = q.idle = q.rpm = q.load = q.slack = 0; stand(q, q.x, q.z, q.h, true); settle(q); level(q, 1) }
   list.forEach(park)
 
   // out of the way of every ride but `not`: a circle at (x, z), feet at y, into p; true if one was there
@@ -108,6 +118,16 @@ export function createRides({ env, movers = [], racks = [], gate = GATE_AT.x + 3
     const taken = e => { outOf(q, -.1, -e, _p); const { x, z } = _p; env.pushWide(x, z, q.y + .3, q.y + 1.2, _p, .4); return Math.hypot(_p.x - x, _p.z - z) }, l = taken(1), r = taken(-1)
     return Math.abs(l - r) > .02 ? l < r ? 1 : -1 : q.lean < 0 ? -1 : 1
   }
+  // is there no wall and no shut door between (x, z) and the place `ahead` along the middle of the ride
+  function clearTo(q, ahead, x, z) {
+    const from = outOf(q, ahead, 0, { x: 0, z: 0 }), n = Math.ceil(Math.hypot(x - from.x, z - from.z) / .12)
+    for (let i = 0; i <= n; i++) {
+      const px = from.x + (x - from.x) * i / n, pz = from.z + (z - from.z) * i / n
+      env.pushWide(px, pz, q.y + .9, q.y + 1.3, _p, .05)
+      if (Math.hypot(_p.x - px, _p.z - pz) > .001 || movers.some(m => m.push(px, pz, q.y, .05, _w))) return false
+    }
+    return true
+  }
   const rides = {
     list, push, under, near, park, on: null,
     // the ones that have been ridden, as JSON, and there again (story/resume.js)
@@ -132,10 +152,28 @@ export function createRides({ env, movers = [], racks = [], gate = GATE_AT.x + 3
         if (Math.hypot(_q.x - _p.x, _q.z - _p.z) > .25) continue
         if (push(_q.x, _q.z, y, BODY.r, _w, q) || movers.some(m => m.push(_q.x, _q.z, y, BODY.r, _w))) continue
         // (and nothing between it and the ride: no wall is climbed through)
+        if (!clearTo(q, clamp(a, -K.half + .3, K.half - .3), _q.x, _q.z)) continue
         rides.on = null; q.v = 0; q.brake = false; q.lights = q.lights && q.kind === 'bike'; q.rpm = q.load = 0
         return { x: _q.x, z: _q.z, y }
       }
       return null
+    },
+    // doors come together there (oilstory.js barred: from a to b through them, half wide): what is left standing between them glides
+    // out of their way in secs, to the side where most of it is if there is room, or else to the other
+    clear(way, a, b, half, secs) {
+      for (const q of list) {
+        if (q === rides.on) continue
+        let on = -Infinity, back = -Infinity, mid = 0, hit = false
+        for (const [lx, r] of q.K.body) {
+          outOf(q, lx, 0, _p)
+          const dx = _p.x - way.x, dz = _p.z - way.z, u = dx * way.ux + dz * way.uz
+          if (Math.abs(dz * way.ux - dx * way.uz) < half + r && u > a - r && u < b + r) hit = true
+          on = Math.max(on, b + r - u); back = Math.max(back, u - a + r); mid += u
+        }
+        if (!hit) continue
+        const ways = mid > 0 ? [on, -back] : [-back, on], d = ways.find(d => room(q, way.ux * d, way.uz * d)) ?? ways[0]
+        q.glide = { dx: way.ux * d, dz: way.uz * d, left: secs }
+      }
     },
     // one frame of the one that is ridden. input: { f, s, run, jump }: Shift (run) is a van's handbrake, as in the
     // player's own car; on a bicycle it lifts the front wheel (oilwheelie.js), and Space (jump) brakes. Returns { hit: how hard it struck,
@@ -225,6 +263,13 @@ export function createRides({ env, movers = [], racks = [], gate = GATE_AT.x + 3
     update(dt, at, blocks = null) {
       for (const q of list) {
         if (q.horn > 0) q.horn -= dt
+        if (q.glide) {
+          const g = q.glide, k = Math.min(1, dt / g.left), mx = g.dx * k, mz = g.dz * k
+          q.x += mx; q.z += mz; g.dx -= mx; g.dz -= mz; g.left -= dt
+          if (stand(q, q.x, q.z, q.h)) settle(q)
+          level(q, 1)
+          if (k === 1) q.glide = null
+        }
         if (q === rides.on || !q.moved) continue
         if (!q.brake && q.kind === 'bike') { q.lean += (-.09 - q.lean) * ease(dt, 6); q.steer += (.3 - q.steer) * ease(dt, 4) } else { q.dive *= 1 - ease(dt, 5); q.sway *= 1 - ease(dt, 5) }
         q.idle += dt; settleWheelie(q, dt)
