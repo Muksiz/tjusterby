@@ -8,7 +8,7 @@ import {
   tipEnd, TIP_R, snowEnd, haulEnd, HAUL_SHORT, HAUL_ROOM, ROAD_UP,
 } from './land.js'
 import { AIR } from './data.js'
-import { CITY, OUTLINE, inPoly } from './citydraft.js'
+import { CITY, OUTLINE, inPoly, inSouth } from './citydraft.js'
 import { GATE, BAYS, BAY_X, TERMINAL } from './refineryplan.js'
 import { hopPieces } from './motorway.js'
 import { planner, spurNear, shoreSpur, pointOn, nearJunction } from './ways.js'
@@ -188,7 +188,7 @@ const ringFar = (roadD, x, z, R, gap = DIRT_GAP) => { for (let k = 0; k < 32; k+
 // (all of a patch, R round, open ground: no house, water, road or small road under it)
 const discOpen = (ok, x, z, R) => ok(x, z) && [1 / 3, 2 / 3, 1].every(f => { for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2; if (!ok(x + Math.cos(a) * R * f, z + Math.sin(a) * R * f)) return false } return true })
 // (the Borgå draft: no earth is tipped in town, nor on Borgbacken)
-const inTown = (x, z) => CITY === 'b' && inPoly(x, z, OUTLINE)
+const inTown = (x, z) => CITY === 'b' && (inPoly(x, z, OUTLINE) || inSouth(x, z))
 export function placeDirt(P, clear, rail = null, wet = null) {
   const roadD = clear.roadD, railD = rail?.railD ?? (() => 99)
   // (the ground a patch may lie on: open, and off the railway's embankment)

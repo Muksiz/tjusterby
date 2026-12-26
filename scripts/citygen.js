@@ -1,29 +1,51 @@
 // DRAFT: Borgå's districts round the centre from OpenStreetMap (scripts/osm-tiles): which of the real streets fit at the
 // game's scale, joined to its roads, and houses along them after the real ones there. Writes src/world/cityplan.json.
-//   bun scripts/citygen.js
+//   bun scripts/citygen.js [south]
+// south: the districts south and west of the town instead (citydraft.js SOUTHS), into src/world/southplan.json
 globalThis.__stad = 'b'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { decodeTile } from '../src/map/tilefmt.js'
+const SOUTH = process.argv.includes('south')
 const { mainMap } = await import('./lib/mainmap.js')
 const { SIGHTS } = await import('../src/world/sights.js')
 const { HOME_STYLES } = await import('../src/assets/buildings/homeStyles.js')
-const { uv, xz, inPoly, CEMETERY, HILL, OUTLINE, CHURCH, HALL, coreIn, onBigLot, centre, oldTown, segD, PADS } = await import('../src/world/citydraft.js')
+const { uv, xz, inPoly, CEMETERY, HILL, OUTLINE, CHURCH, HALL, coreIn, onBigLot, centre, oldTown, segD, PADS, inSouth } = await import('../src/world/citydraft.js')
 const M = mainMap(), { L, N, natural, water } = M
 const { draftRoads } = await import('../src/world/citydraft.js')
-const { editNet, lateRoads } = await import('../src/world/mapedit.js')
+const { editNet, lateRoads, joinEdits } = await import('../src/world/mapedit.js')
 {
-  const e = { main: { roads: draftRoads, houses: [], lanes: [] } }, missed = editNet(N, 'main', e)
+  const own = SOUTH ? JSON.parse(readFileSync('src/world/cityedits.json')).main.roads : []
+  const e = joinEdits({ main: { roads: draftRoads } }, { main: { roads: own } }), missed = editNet(N, 'main', e)
   const late = lateRoads(N, 'main', e, { ground: natural, water, waterY: () => 0 }, missed)
   console.log('road edits missed', JSON.stringify([missed, late].flat()).slice(0, 900))
 }
-const D = JSON.parse(readFileSync('/tmp/city.json'))
+// the real roads, buildings and grounds from the committed map tiles, in the map's units (8 m), in a window of it
+function fromTiles([X0, X1, Z0, Z1]) {
+  const dir = 'scripts/osm-tiles/main', out = { roads: [], b: [], areas: {} }, sc = P => P.map(p => [p[0] / 8, p[1] / 8]), here = P => P.some(p => p[0] > X0 && p[0] < X1 && p[1] > Z0 && p[1] < Z1)
+  for (const f of readdirSync(dir)) {
+    const m = f.match(/^t_(-?\d+)_(-?\d+)\.json$/)
+    if (!m || +m[1] * 125 > X1 || +m[1] * 125 + 125 < X0 || +m[2] * 125 > Z1 || +m[2] * 125 + 125 < Z0) continue
+    const T = decodeTile(JSON.parse(readFileSync(`${dir}/${f}`)))
+    for (const r of T.roads) { const P = sc(r.pts); if (here(P)) out.roads.push([r.cls, r.name, r.layer, P]) }
+    for (const q of T.buildings) { const P = sc(q.pts); if (here(P)) out.b.push([q.kind, q.name, q.levels, P]) }
+    for (const [k, l] of Object.entries(T.areas)) for (const rings of l) (out.areas[k] ??= []).push(rings.map(sc))
+  }
+  return out
+}
+const WIN = SOUTH ? [1080, 1720, 360, 1290] : [1400, 2150, 0, 780]
+const D = SOUTH ? fromTiles(WIN) : JSON.parse(readFileSync('/tmp/city.json'))
 const hyp = Math.hypot, lerp = (a, b, t) => a + (b - a) * t
 var len = P => P.reduce((s, p, i) => i ? s + hyp(p[0] - P[i - 1][0], p[1] - P[i - 1][1]) : 0, 0)
 var sample = (P, step) => { const T = len(P), n = Math.max(1, Math.round(T / step)), out = []; let i = 1, s0 = 0; for (let k = 0; k <= n; k++) { const s = T * k / n; while (i < P.length - 1 && s0 + hyp(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]) < s) { s0 += hyp(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); i++ } const l = hyp(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]) || 1, t = Math.min(1, (s - s0) / l); out.push([lerp(P[i - 1][0], P[i][0], t), lerp(P[i - 1][1], P[i][1], t)]) } return out }
 const wet = (x, z, r = 0) => water(x, z) || (r && [0, 1, 2, 3, 4, 5, 6, 7].some(i => water(x + Math.cos(i * .785) * r, z + Math.sin(i * .785) * r)))
-const inside = (x, z) => inPoly(x, z, OUTLINE)
+const inside = SOUTH ? inSouth : (x, z) => inPoly(x, z, OUTLINE)
 const hill = (x, z, m = 1.12) => ((x - HILL.x) / HILL.rx) ** 2 + ((z - HILL.z) / HILL.rz) ** 2 < m * m
+// (the game's own places there: the bar in Hammars, the mast, the pitch in Tolkis, …)
+const spots = !SOUTH ? [] : Object.entries(M.places.game).filter(([, v]) => Array.isArray(v) && typeof v[0] === 'number' && inside(v[0], v[1])).map(([k, v]) => ({ x: v[0], z: v[1], r: k === 'footballMid' ? 24 : Math.max(9, (M.places.rooms?.[k] ?? 6) + 3) }))
+// (and the park round Haikko gård: no houses in it)
+const parks = SOUTH ? [{ x: 1478, z: 920, r: 27 }] : []
 // ground the plan leaves alone
-const taken = (x, z) => !inside(x, z) || onBigLot(x, z) || centre(x, z) || oldTown(x, z) || inPoly(x, z, CEMETERY) || hill(x, z) || segD(x, z) < 9 || (x > 1636 && x < 1706 && z > 300 && z < 345) || M.L.railD(x, z) < 8
+const taken = (x, z) => !inside(x, z) || onBigLot(x, z) || centre(x, z) || oldTown(x, z) || inPoly(x, z, CEMETERY) || hill(x, z) || segD(x, z) < 9 || (x > 1636 && x < 1706 && z > 300 && z < 345) || M.L.railD(x, z) < 8 || spots.some(o => hyp(o.x - x, o.z - z) < o.r)
 const sights = SIGHTS.filter(s => inside(s.x, s.z) && !s.id.startsWith('biz')).map(s => ({ x: s.x, z: s.z, w: s.w + 1.5, d: s.d + 1.5, a: s.a }))
 sights.push({ x: 1818, z: 400, w: 26, d: 20, a: .45 }, { x: 2024, z: 352, w: 12, d: 12, a: 0 })
 const corners = o => { const c = Math.cos(o.a), s = Math.sin(o.a); return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [o.x + u * o.w / 2 * c + v * o.d / 2 * s, o.z - u * o.w / 2 * s + v * o.d / 2 * c]) }
@@ -39,7 +61,7 @@ const hits = (a, b, gap) => {
 }
 
 const W = { motorvag: 14.8, vag: 7, gata: 17.6, sten: 7.4, grus: 4.8, ramp: 3.7 }
-const segs = Object.values(N.segs).map(s => ({ w: s.w ?? W[s.type] ?? 7, type: s.type, street: s.street, pts: sample(s.pts, 1.5) })).filter(s => s.pts.some(p => p[0] > 1400 && p[0] < 2150 && p[1] > 0 && p[1] < 780))
+const segs = Object.values(N.segs).map(s => ({ w: s.w ?? W[s.type] ?? 7, type: s.type, street: s.street, pts: sample(s.pts, 1.5) })).filter(s => s.pts.some(p => p[0] > WIN[0] && p[0] < WIN[1] && p[1] > WIN[2] && p[1] < WIN[3]))
 const cell = new Map(), ck = (x, z) => Math.floor(x / 16) * 4096 + Math.floor(z / 16)
 for (const s of segs) for (const p of s.pts) { const k = ck(p[0], p[1]); (cell.get(k) ?? cell.set(k, []).get(k)).push([p[0], p[1], s.w / 2]) }
 const RINGS = Object.values(N.nodes).filter(n => n.kind === 'ring').map(n => [n.x, n.z, n.ring.ro])
@@ -60,7 +82,7 @@ const chain = parts => {
   return out
 }
 const dirAt = (P, i) => { const a = P[Math.max(0, i - 2)], b = P[Math.min(P.length - 1, i + 2)], l = hyp(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l] }
-const APART = +(process.argv[2] ?? 12.5)
+const APART = SOUTH ? 13.5 : 12.5
 // the game's own roads, and the streets the draft lays by hand, as what new ones keep off
 const vags = segs.filter(s => s.pts.some(p => inside(p[0], p[1]))).map(s => s.pts)
 const kept = []   // [{ name, pts }]
@@ -69,7 +91,7 @@ all.sort((a, b) => (b.rank * 25 + Math.min(b.len, 130)) - (a.rank * 25 + Math.mi
 // Old Borgå: the real lanes, drawn in from the wider river and out round the bigger church, as many as leave room for a
 // row of small houses between them. [name order: the ones that matter first]
 const old = []
-{
+if (!SOUTH) {
   const REAL = [-15.3, -48], K = 8.2
   const warp = (x, z) => {
     let [u, v] = uv(x, z)
@@ -120,12 +142,14 @@ const old = []
   for (const s of keep) old.push([s.main ? 2.2 : 1.5, s.pts.filter((_, i) => i % 2 === 0 || i === s.pts.length - 1).map(p => xz(...p).map(v => +v.toFixed(2)))])
   console.log('old lanes', keep.map(s => s.name).join(', '))
 }
-const HAND = [...[[[12, 88], [41.4, 88]], [[41.4, 88], [41.4, 55]], [[41.4, -52], [41.4, -4]]].map(P => sample(P.map(p => xz(...p)), 1.5)), ...old.map(o => sample(o[1], 1.5))]
+const HAND = SOUTH ? [] : [...[[[12, 88], [41.4, 88]], [[41.4, 88], [41.4, 55]], [[41.4, -52], [41.4, -4]]].map(P => sample(P.map(p => xz(...p)), 1.5)), ...old.map(o => sample(o[1], 1.5))]
 const VAGP = [...vags, ...HAND].flatMap(P => P.map((p, i) => [...p, ...dirAt(P, i)]))
 const keptP = []
+// (laid by hand first: the way in to Haikko gård)
+if (SOUTH) for (const q of [[[1460.6, 917], [1466.5, 917.6], [1474.5, 918.6], [1484, 919]]]) { const pts = sample(q, 1.5); kept.push({ name: 'Gårdsvägen', rank: 1, pts }); pts.forEach((p, i) => keptP.push([...p, ...dirAt(pts, i)])) }
 const clash = (x, z, d, list, r, cos) => list.some(q => Math.abs(q[0] - x) < r && Math.abs(q[1] - z) < r && hyp(q[0] - x, q[1] - z) < r && Math.abs(q[2] * d[0] + q[3] * d[1]) > cos)
 for (const s of all) {
-  const ok = s.pts.map(([x, z], i) => { const d = dirAt(s.pts, i); return !taken(x, z) && !wet(x, z, 3) && L.roadD(x, z) > .2 && !clash(x, z, d, VAGP, 12, .7) && !clash(x, z, d, keptP, x > 1955 || x < 1545 ? 10.5 : APART, .6) && !sights.some(o => rectD(o, x, z) < 2) })
+  const ok = s.pts.map(([x, z], i) => { const d = dirAt(s.pts, i); return !taken(x, z) && !wet(x, z, 3) && L.roadD(x, z) > .2 && !clash(x, z, d, VAGP, 12, .7) && !clash(x, z, d, keptP, !SOUTH && (x > 1955 || x < 1545) ? 10.5 : APART, .6) && !sights.some(o => rectD(o, x, z) < 2) })
   let i = 0
   while (i < ok.length) {
     if (!ok[i]) { i++; continue }
@@ -183,7 +207,8 @@ const placed = [...sights]
 const streetP = streets.flatMap(s => s.pts), HALF = 1.45
 let seed = 12345; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, pick = a => a[Math.floor(rnd() * a.length)]
 function free(o, gap, street = 1) {
-  if (o.x < 1400 || taken(o.x, o.z)) return false
+  if (o.x < WIN[0] || taken(o.x, o.z)) return false
+  if (parks.some(p => hyp(p.x - o.x, p.z - o.z) < p.r)) return false
   const C = corners(o), E = [...C, ...C.map((p, i) => [(p[0] + C[(i + 1) % 4][0]) / 2, (p[1] + C[(i + 1) % 4][1]) / 2]), [o.x, o.z]]
   if (E.some(([x, z]) => L.roadD(x, z) < 2.4 || wet(x, z, 1.2) || onBigLot(x, z) || centre(x, z) || oldTown(x, z) || L.railD(x, z) < 9 || inPoly(x, z, CEMETERY) || PADS.some(p => rectD(p, x, z) < 1))) return false
   if (streetP.some(p => Math.abs(p[0] - o.x) < 20 && Math.abs(p[1] - o.z) < 20 && rectD(o, p[0], p[1]) < HALF + street)) return false
@@ -226,7 +251,13 @@ for (const b of real.filter(b => b.m2 > 420 && (isShop(b.x, b.z) || isInd(b.x, b
   lotAt(b, type, Math.min(22, Math.max(12.5, long * 1.25)), Math.min(17, Math.max(12.5, short * 1.15 + 5.5)), TRY)
 }
 // what the real houses round a spot are like
-const ERA = [
+const ERA = SOUTH ? [
+  [[1366, 1470, 430, 560], ['parhus', 'pulpet', 'egnahem', 'bungalow', 'lhouse', 'radhus']],   // Estbacka
+  [[1000, 1470, 430, 770], ['lhouse', 'bungalow', 'nordic', 'solhus', 'egnahem', 'pulpet']],    // Ernestas, Ölstens
+  [[1400, 1700, 640, 890], ['frontman', 'egnahem', 'mansard', 'veranda', 'gambrel', 'egnahem', 'sax']],   // Hammars
+  [[1310, 1600, 770, 1115], ['nordic', 'pulpet', 'funkis', 'bungalow', 'lhouse', 'solhus', 'sax']],       // Haikko
+  [[1100, 1372, 920, 1270], ['frontman', 'egnahem', 'mansard', 'torp', 'veranda', 'gambrel', 'parhus']],  // Tolkis
+] : [
   [[1955, 1000, 250, 1000], ['egnahem', 'sax', 'atrium', 'egnahem', 'bungalow', 'frontman', 'lhouse']],      // Vårberga
   [[1000, 1545, 0, 375], ['pulpet', 'nordic', 'funkis', 'lhouse', 'solhus', 'bungalow', 'parhus']],            // Hornhattula
   [[1545, 1650, 200, 375], ['egnahem', 'frontman', 'bungalow', 'mansard', 'lhouse']],                          // Johannisberg
@@ -273,9 +304,9 @@ for (const s of [...streets].sort((a, b) => b.rank - a.rank)) along(s.pts, HALF,
 for (const r of segs) if (r.type !== 'motorvag' && r.type !== 'ramp' && r.pts.some(p => inside(p[0], p[1]))) along(r.pts, r.w / 2, 3.2)
 
 const big = s => s.rank >= 3 || len(s.pts) > 90 || s.pts.filter(p => isInd(p[0], p[1]) || isShop(p[0], p[1])).length > s.pts.length / 2
-writeFileSync(new URL('../src/world/cityplan.json', import.meta.url), JSON.stringify({
+writeFileSync(new URL(SOUTH ? '../src/world/southplan.json' : '../src/world/cityplan.json', import.meta.url), JSON.stringify({
   lanes: streets.map(s => [big(s) ? 'gata' : 'asfalt', s.pts.filter((_, i) => i % 2 === 0 || i === s.pts.length - 1).map(p => p.map(v => +v.toFixed(2)))]).concat(lanes2),
-  biz, old, houses: out }))
+  biz, ...(!SOUTH && { old }), houses: out }))
 console.log('biz', biz.length, JSON.stringify(Object.fromEntries([...Map.groupBy(biz, b => b.type)].map(([k, v]) => [k, v.length]))))
 console.log('streets', streets.length, 'of', all.length, 'left out unjoined', kept.filter(s => s.gone).length, 'houses', out.length)
 console.log(JSON.stringify(Object.fromEntries([...Map.groupBy(out, o => o[10] ?? 'hall')].map(([k, v]) => [k, v.length]))))

@@ -293,12 +293,12 @@ function buildJoined(N, e, env) {
     const [a, b] = [e.at, e.to].map((p, i) => snapAt(N, p, met[i] ? r : undefined))
     if ((met[0] && open(a)) || (met[1] && open(b))) continue
     try {
-      const c = buildRoad(N, e.type, a, b, e.via ?? null, env1)
+      const c = buildRoad(N, e.type, a, b, e.via ?? null, env1, e.street ?? null)
       for (const s of [a, b]) if (N.nodes[s.node]?.kind === 'ring') fromRing(N, c.segs, N.nodes[s.node])
       return c
     } catch (err) { if (!(err instanceof RoadError)) throw err }
   }
-  return buildRoad(N, e.type, snapAt(N, e.at), snapAt(N, e.to), e.via ?? null, env1)
+  return buildRoad(N, e.type, snapAt(N, e.at), snapAt(N, e.to), e.via ?? null, env1, e.street ?? null)
 }
 
 // a new road's piece at a roundabout: from just inside its edge, not from its middle (as lots.js layRingArm lays its arms)

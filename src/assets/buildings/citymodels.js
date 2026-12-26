@@ -4,8 +4,7 @@ import { box, cyl, cone, gable, signMesh } from '../../world/kit.js'
 import { mesh, merge, part, MAT } from '../../world/kit.js'
 import { buss } from '../vehicles/bus.js'
 import { kit, hip, MODELS } from './sights.js'
-import PLAN from '../../world/cityplan.json'
-import { CITY, KUNGS_SHOPS } from '../../world/citydraft.js'
+import { CITY, KUNGS_SHOPS, LOTS } from '../../world/citydraft.js'
 
 const WHITE = 0xf4f0e4, GRANITE = 0x8b8880, TIN = 0x5d666c, DARK = 0x2f3336, BRICK = 0x9c4a38, OCHRE = 0xe2c17c, SK = 2.5
 
@@ -267,7 +266,7 @@ if (CITY === 'b') Object.assign(MODELS, {
   kgupi: () => lot({ w: 29, d: 21, width: 27.4, depth: 11.3, sign: 'K-gupimarket', col: 0xe0761f, big: true, seed: 8, bays: [[-13.8, 8.6, 3, 0, 0], [-1.6, 8.6, 7, 0, 0], [16.7, -6.6, 6, 1, 0]], lamps: [[14.6, 9.4], [-14, 6.4], [16.6, 7.4]], pole: [-11, 11.4] }),
   gupikulma: () => lot({ w: 20, d: 16, sign: 'GUPIKULMA', col: 0x1f5fae, seed: 12 }),
   ...Object.fromEntries(KUNGS_SHOPS.map((o, i) => [o.id, () => lot({ ...o, seed: i + 40 })])),
-  ...Object.fromEntries((PLAN.biz ?? []).map((o, i) => ['biz' + i, () => lot({ ...o, seed: i + 2 })])),
+  ...Object.fromEntries(LOTS.map(([id, o], i) => [id, () => lot({ ...o, seed: i + 2 })])),
 })
 function skola() {
   const { b, win, done } = kit()
@@ -277,5 +276,46 @@ function skola() {
   return done()
 }
 Object.assign(MODELS, { kraftverk, gbcentrum: () => lot({ w: 22, d: 17, sign: 'GAMMELBACKA CENTRUM', col: 0x2f7a5c, seed: 4 }), vbcentrum: () => lot({ w: 21, d: 16.5, sign: 'VÅRBERGA CENTRUM', col: 0xb5522d, seed: 6 }), vbskola: skola, bollplan1: bollplan, bollplan2: bollplan, bollplan3: bollplan, stadshuset, lundi, lukio, sportplan, bollplan, gluckauf, msruneberg, station, lattahattu, kapell, ishall })
+// Haikko: the manor, white in two floors with its columned porch, its low wings; and the spa hotel beside it
+function haikkogard() {
+  const { add, b, win, done } = kit(), W2 = 0xf3efe2, ROOF = 0x4d5a5c
+  b(GRANITE, 0, -SK, 0, 12.4, SK + .7, 8.4); b(W2, 0, .7, 0, 12, 5.8, 8); b(WHITE, 0, 3.5, 0, 12.2, .22, 8.2); b(WHITE, 0, 6.3, 0, 12.5, .3, 8.5)
+  add(hip(12.9, 8.9, 2.6), ROOF, { y: 6.6 })
+  for (const s of [-1, 1]) { b(GRANITE, s * 7.2, -SK, -.4, 2.6, SK + .5, 6.4); b(W2, s * 7.2, .5, -.4, 2.5, 3.2, 6); b(ROOF, s * 7.2, 3.7, -.4, 2.8, .25, 6.4); win(s * 7.2, 1.2, 2.6, 1.1, 1.7) }
+  for (const u of [-3.6, 3.6]) b(0x9c5a44, u, 7.6, 0, .8, 2, .8)
+  // (the porch: six columns, a balcony over them, a gable with a round window)
+  b(GRANITE, 0, -.4, 4.9, 6.4, 1, 2.4); for (let i = 0; i < 6; i++) add(cyl(.17, .2, 3, 10), WHITE, { x: -2.75 + i * 1.1, y: .6, z: 5.7 })
+  b(WHITE, 0, 3.6, 4.9, 6.4, .3, 2.2); for (let i = 0; i < 13; i++) b(WHITE, -3 + i * .5, 3.9, 5.9, .08, .7, .08); b(WHITE, 0, 4.6, 5.9, 6.3, .1, .14)
+  b(W2, 0, 6.3, 3.5, 4.8, 1.5, 1.3); b(WHITE, 0, 7.8, 3.5, 5.1, .22, 1.6); b(0x33424a, 0, 6.7, 4.16, 1, .8, .06)
+  for (const y of [1.2, 4.1]) for (const u of [-4.9, -3.3, -1.6, 0, 1.6, 3.3, 4.9]) { if (y > 2 || Math.abs(u) > .5) win(u, y, 4, .9, 1.7); win(u, y, 4, .9, 1.7, Math.PI) }
+  b(0x5b3a26, 0, .7, 4.02, 1.2, 2.4, .12)
+  for (const y of [4.1]) for (const u of [-2.6, 0, 2.6]) for (const ry of [-Math.PI / 2, Math.PI / 2]) win(u, y, 6, .9, 1.7, ry)
+  for (const s of [-1, 1]) for (const v of [7.6, 9.4]) add(cone(.55, 1.7, 8), 0x3f6b3a, { x: s * 3.6, y: -.1, z: v })
+  return done()
+}
+function haikkospa() {
+  const { b, win, done } = kit(), W2 = 0xe9e6dc, GLASS = 0x7f97a3
+  b(GRANITE, 0, -SK, 0, 20.6, SK + .3, 7.6); b(W2, 0, .3, 0, 20, 6.4, 7); b(DARK, 0, 6.7, 0, 20.4, .3, 7.4); b(0xb98a5a, -6.5, .3, 0, 5.2, 6.5, 7.2)
+  for (const y of [1, 3.1, 5.1]) for (let i = 0; i < 8; i++) { const u = -8.7 + i * 2.5; win(u, y, 3.52, 1.6, 1.3, 0, { frame: DARK, cross: false }); win(u, y, 3.52, 1.6, 1.3, Math.PI, { frame: DARK, cross: false }) }
+  for (const y of [2.75, 4.8]) for (let i = 0; i < 5; i++) b(0xf4f4f2, -.8 + i * 2.5, y, -4, 2.2, .7, .9)
+  // (the pool hall, low, all glass, and its chimney of steam)
+  b(GRANITE, 6.4, -SK, 4.6, 8, SK + .3, 3.4); b(GLASS, 6.4, .3, 4.6, 7.6, 2.7, 3); for (let i = 0; i < 6; i++) b(WHITE, 2.7 + i * 1.5, .3, 6.12, .12, 2.7, .1); b(DARK, 6.4, 3, 4.6, 8.2, .22, 3.5)
+  return done()
+}
+// Tolkis: the mill by the water: the long saw hall and the boiler house with its chimney, sheds, timber in stacks
+function tolkisbruk() {
+  const { add, b, win, done } = kit(), R = 0x8c3a2c, PLATE = 0x9aa5a8
+  b(0x9d998f, 0, -SK, 0, 27, SK + .12, 19)
+  b(R, -4, .1, -5, 17, 5.4, 6.6); add(gable(17.6, 7.2, 1.9), DARK, { x: -4, y: 5.5, z: -5 }); b(PLATE, 8.4, .1, -4.4, 7, 8.2, 7.6); b(DARK, 8.4, 8.3, -4.4, 7.4, .35, 8)
+  add(cyl(.75, 1.15, 23, 14), 0xa8543f, { x: 11, y: 0, z: 1.6 }); add(cyl(.86, .86, 1.2, 14), 0xf1efe8, { x: 11, y: 19.4, z: 1.6 })
+  b(PLATE, 1.6, 5.8, -4.6, 9, 1.3, 1.3, { rz: .2 })
+  for (let i = 0; i < 6; i++) win(-11 + i * 2.7, 1.8, -1.68, 1.5, 2, 0, { frame: WHITE })
+  b(0x5c5f61, 8.4, .1, -.56, 3.2, 3.6, .1)
+  // (logs, and sawn timber under its little roofs)
+  for (const [x, z] of [[-10, 5.4], [-5.4, 5.4]]) for (let r = 0; r < 4; r++) for (let i = 0; i < 7 - r; i++) add(cyl(.32, .34, 4, 8), [0xa67c4e, 0x94693f, 0xb98f5e][(i + r) % 3], { x: x - 1.9 + i * .64 + r * .32, y: .42 + r * .55, z: z + 2, rx: Math.PI / 2 })
+  for (let i = 0; i < 6; i++) { const x = 1 + (i % 3) * 2.7, z = 4.2 + (i > 2 ? 3 : 0); b([0xd9b679, 0xcfa968, 0xe2c188][i % 3], x, .15, z, 2.1, 1.5 + (i % 2) * .5, 1.6) }
+  return done()
+}
+Object.assign(MODELS, { haikkogard, haikkospa, tolkisbruk })
 // (what this file adds to the sights' models)
 export const CITY_MODELS = Object.keys(MODELS)

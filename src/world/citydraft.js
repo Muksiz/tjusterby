@@ -30,13 +30,25 @@ const AREAS = CITY && {
   c: [[-36, 59, 1, 53], [43, 56, 56, 74], [-36, 41, 53, 104], [-94, -62, 1, 50], [-84, -66, 52, 80]],
 }[CITY]
 import PLAN from './cityplan.json'
+import SPLAN from './southplan.json'
 const NASE = (x, z) => x > 1636 && x < 1706 && z > 300 && z < 345
-const mine = (x, z) => AREAS.some(b => inBox(uv(x, z), b)) || (CITY === 'b' && inPoly(x, z, OUTLINE) && !oldTown(x, z) && !centre(x, z) && !NASE(x, z))
+const mine = (x, z) => AREAS.some(b => inBox(uv(x, z), b)) || (CITY === 'b' && inPoly(x, z, OUTLINE) && !oldTown(x, z) && !centre(x, z) && !NASE(x, z)) || inSouth(x, z)
 export const southOfOld = (x, z) => !!CITY && uv(x, z)[1] > 1
 
 // ---------- the districts round the centre (cityplan.json, made by scripts/citygen.js) ----------
 // the ground marked for the rework
 export const OUTLINE = [[1546, 214], [1638, 113], [1680, 64], [1746, 41], [1806, 34], [1871, 98], [1946, 118], [2001, 223], [2075, 357], [2096, 421], [2098, 459], [2048, 500], [1976, 538], [1870, 571], [1759, 633], [1712, 680], [1667, 717], [1612, 738], [1482, 654], [1465, 531], [1437, 446], [1473, 414], [1461, 359], [1488, 289]]
+// the districts south and west of the town (southplan.json, `bun scripts/citygen.js south`): Estbacka, Ernestas and Ölstens;
+// Hammars; Haikko; Tolkis
+export const SOUTHS = [
+  [[1366, 512], [1392, 452], [1412, 440], [1436, 446], [1465, 531], [1482, 654], [1462, 650], [1434, 694], [1410, 740], [1225, 760], [1228, 610], [1240, 576], [1262, 540], [1300, 522], [1360, 520]],
+  [[1482, 654], [1612, 738], [1667, 717], [1660, 760], [1640, 900], [1530, 880], [1470, 835], [1449, 835], [1432, 800], [1400, 780], [1434, 694], [1462, 650]],
+  [[1400, 780], [1432, 800], [1449, 835], [1470, 835], [1530, 880], [1560, 900], [1520, 1000], [1480, 1060], [1480, 1110], [1372, 1110], [1372, 1054], [1325, 1030], [1325, 960], [1300, 930], [1315, 905]],
+  [[1300, 930], [1325, 960], [1325, 1030], [1372, 1054], [1340, 1060], [1300, 1240], [1200, 1262], [1145, 1262], [1145, 1095], [1186, 1092], [1186, 1000], [1240, 985], [1278, 944]],
+]
+export const inSouth = (x, z) => CITY === 'b' && x > 1140 && z > 435 && z < 1265 && SOUTHS.some(P => inPoly(x, z, P)) && !inPoly(x, z, OUTLINE)
+// every shop, hall and school on a lot of its own, [id, lot]
+export const LOTS = [...(PLAN.biz ?? []).map((b, i) => ['biz' + i, b]), ...(SPLAN.biz ?? []).map((b, i) => ['biz' + (100 + i), b])]
 export const centre = (x, z) => { const p = uv(x, z); return (CITY === 'b' && (inBox(p, [-60, 43.5, -97, 1]) || inBox(p, [12, 43.5, -54, 1]))) || inBox(p, [-36, 79, -4, 54]) || inBox(p, [-36, 43.5, 53, 105.5]) || inBox(p, [43, 56, 55, 74]) || inBox(p, [-94, -56, -2, 50]) || inBox(p, [-84, -60, 50, 82]) }
 // Old Borgå, which props.js plans itself
 export const oldTown = (x, z) => CITY !== 'b' && uv(x, z)[1] < 1 && (x >= 1696 || z < 272) && (Math.hypot(x - 1754, z - 265) <= 78 || (x >= 1672 && x <= 1834 && z >= 160 && z <= 284))
@@ -132,7 +144,10 @@ if (CITY) {
     addXZ('kgupi', 'K-gupimarket', 'Gupi på extrapris varje dag, så länge lagret räcker', ...KGUPI.at, KGUPI.a, KGUPI.w, KGUPI.d)
     addXZ('gupikulma', 'Gupikulma', 'Datorer, kablar och en man som vet vilken du behöver', 1890.8, 225.4, .885, 20, 16)
     add('bokhus', 'Bokförlagshuset', 'Utkast', 18.6, -11.7, SOUTH, 8.4, 13)
-    for (const [i, b] of (PLAN.biz ?? []).entries()) SIGHTS.push({ id: 'biz' + i, name: b.sign ?? { ind: 'Industrihall', skola: 'Skola', kontor: 'Kontor' }[b.type], tip: 'Utkast', x: b.x, z: b.z, a: b.a, w: b.w, d: b.d })
+    for (const [id, b] of LOTS) SIGHTS.push({ id, name: b.sign ?? { ind: 'Industrihall', skola: 'Skola', kontor: 'Kontor' }[b.type], tip: 'Utkast', x: b.x, z: b.z, a: b.a, w: b.w, d: b.d })
+    addXZ('haikkogard', 'Haikko gård', 'Kejsare har sovit här. Frukosten är till elva', 1473.5, 909, -Math.PI / 2 - .06, 17, 11)
+    addXZ('haikkospa', 'Haikko spa', 'Badrock på till middagen går bra', 1480.5, 929, -Math.PI / 2 - .06, 21, 9.4)
+    addXZ('tolkisbruk', 'Tolkis bruk', 'Sågen har gått sedan 1898, med paus för lunch', 1178, 1153, 1.05, 27, 19)
     addXZ('vbcentrum', 'Vårberga centrum', 'Utkast', 1988.7, 428, NORTH, 21, 16.5)
     addXZ('vbskola', 'Vårberga skola', 'Utkast', 2007, 446, A0 + Math.PI / 2, 13, 9)
     for (const [i, x, z, a] of [[1, 2026, 438, A0], [2, 1631, 548, .28], [3, 1646, 544, .28]]) addXZ('bollplan' + i, 'Bollplan', 'Utkast', x, z, a, 10, 14)
@@ -185,6 +200,9 @@ export const draftRoads = !CITY ? [] : [
   ...(CITY === 'a' ? [] : [{ op: 'remove', at: [1791, 389] }]),
   ...(CITY !== 'b' ? [] : [
     V(xz(BRUNN, 0), xz(BRUNN, 52.4), null),   // Brunnsgatan, between Lundi, the square and the bus station
+    // Råportsvägen in Hammars and August Eklöfs väg in Tolkis: landsvägar, as they run
+    { ...V([1505.2, 746.5], [1445.6, 829.4], [[1496.4, 757.8], [1485.9, 771.4], [1478.5, 786], [1468, 797.4], [1456.9, 807.7], [1450.9, 819.6]]), street: 'Råportsvägen' },
+    { ...V([1255.6, 1026.8], [1233.4, 1177], [[1247.2, 1040.9], [1243.9, 1058.5], [1231.9, 1069.7], [1234.8, 1086.4], [1240.1, 1104.5], [1248.4, 1119.2], [1250.4, 1136.6], [1242.1, 1150.8], [1239.3, 1168]]), street: 'August Eklöfs väg' },
     V([1791, 419], [1804, 417], null),   // Pellingevägen on to Biskopsgatan, as Fredsgatan no longer takes it
     { op: 'remove', at: [1719, 279.5] }, { op: 'remove', at: [1713, 270] },
     { op: 'move', at: [1712, 267], to: xz(-22, -61).map(v => +v.toFixed(2)), late: true },
@@ -260,7 +278,7 @@ export function cityCorners(N, types) {
   for (const s of Object.values(N.segs)) for (const n of [s.a, s.b]) at.set(n, [...(at.get(n) ?? []), s])
   for (const [id, segs] of at) {
     const n = N.nodes[id]
-    if (!n || n.kind === 'ring' || n.kind === 'merge' || segs.length < 3 || !inPoly(n.x, n.z, OUTLINE) || segs.some(s => types[s.type]?.kind !== 'road')) continue
+    if (!n || n.kind === 'ring' || n.kind === 'merge' || segs.length < 3 || !(inPoly(n.x, n.z, OUTLINE) || inSouth(n.x, n.z)) || segs.some(s => types[s.type]?.kind !== 'road')) continue
     n.tune = { corners: n.tune?.corners ?? {}, round: CITY_CORNER }
   }
 }
@@ -291,7 +309,7 @@ export function draftLanes(all) {
   // Gamla bron and the gravel road over Näsebacken to it, and Näse gård's drive off that
   const over = (kind, w, pts, o = {}) => ({ kind: LANE[kind], w, pts, ...o })
   out.push(over('grus', 3, OLD_ROAD, { old: true }))
-  if (CITY === 'b') for (const [k, pts] of PLAN.lanes) out.push({ kind: LANE[k], w: LANES[LANE[k]].w, pts })
+  if (CITY === 'b') for (const [k, pts] of [...PLAN.lanes, ...SPLAN.lanes]) out.push({ kind: LANE[k], w: LANES[LANE[k]].w, pts })
   return keep.concat(out)
 }
 
@@ -376,7 +394,7 @@ export function draftHouses(rows) {
     if (Math.abs(v - 25.8) < 3.6) continue
     out.push(house('strandhus', u, v, a, 4.9, 6.6, 4.3 + rnd() * 1.2, wood[out.length % wood.length], 0x2e3032))
   }
-  return keep.concat(CITY === 'b' ? PLAN.houses : [], out.map(h => [h.kind, h.x, h.z, h.w, h.d, h.h, h.a, h.wall, h.roof, h.rh, h.style]))
+  return keep.concat(CITY === 'b' ? [...PLAN.houses, ...SPLAN.houses] : [], out.map(h => [h.kind, h.x, h.z, h.w, h.d, h.h, h.a, h.wall, h.roof, h.rh, h.style]))
 }
 
 // ---------- the ground picture ----------

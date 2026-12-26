@@ -7,7 +7,7 @@ import { part, merge, box, mesh, asphaltLot } from './kit.js'
 import { standardMat } from './material.js'
 import { SIGHTS } from './sights.js'
 import { SITES, SNIGEL_TANK, snigelAt, ROAD_UP } from './land.js'
-import { ASSA, KGUPI, lotXZ, STATION, OUTLINE, inPoly } from './citydraft.js'
+import { ASSA, KGUPI, lotXZ, STATION, OUTLINE, inPoly, inSouth } from './citydraft.js'
 
 const IN = .8, TOP = .2, KERB = 0xb9b6ad, ASPHALT = 0x6d6e70
 const smooth = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t) }
@@ -50,7 +50,7 @@ export function planAprons(L, N, lotY, places) {
     const base = h0(s.x, s.z), y = s.level && gates.length ? base + (gates[0].y - TOP * (s.k ?? 1) - base) * (s.flat || Math.abs(gates[0].y - TOP - base) < 1.6 || FLAT.test(s.id) ? 1 : .85) : s.level ? base : null
     const lot = { s, f, r, F, at, gates, base: y, top: y == null ? h0(s.x, s.z) + .5 : y + TOP * (s.k ?? 1) }
     for (const g of gates) {
-      g.R = Math.max(.5, Math.min(inPoly(s.x, s.z, OUTLINE) ? 1.4 : 3, g.t - .2)); g.n = 14
+      g.R = Math.max(.5, Math.min(inPoly(s.x, s.z, OUTLINE) || inSouth(s.x, s.z) ? 1.4 : 3, g.t - .2)); g.n = 14
       g.cols = Array.from({ length: g.n + 1 }, (_, i) => { const k = i / g.n * 2 - 1, v = g.u + k * (g.half + g.R), q = reach(at(v, 0), f); return { k, v, t: q && Math.abs(q.t - g.t) < 5 ? q.t : g.t } })
       g.side = (k, t, T) => { const w = t > T - g.R ? g.R - Math.sqrt(Math.max(0, g.R * g.R - (t - T + g.R) ** 2)) : 0; return g.u + k * (g.half + w) }
     }
