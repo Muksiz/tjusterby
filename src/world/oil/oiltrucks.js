@@ -48,14 +48,17 @@ export function routes(road = far) {
   return { bays, lots }
 }
 
-// lots kept by trucks that stand there all night (which stalls), and the ones driving
-export const PARKED = [0, 1, 3, 4, 6, 7, 9, 11, 12, 14, 15, 16, 18, 20]
+// lots kept by trucks that stand there all night (which stalls), and the ones driving. The way to a lot in the southern row
+// goes through the one north of it, so the free ones lie behind each other, and nobody is sent to one while the other is taken
+export const PARKED = [0, 1, 3, 4, 6, 7, 9, 11, 12, 14, 15, 17, 18, 20]
+const ROW = LOTS.length / 2
 export function createTrucks({ road, rnd = Math.random, count = 6 } = {}) {
   const f = [0, 0], b = [0, 0]
   const R = routes(road), free = LOTS.map((_, i) => i).filter(i => !PARKED.includes(i)), bars = BARS.map(() => 0), list = []
   const pick = t => {
-    const bay = rnd() < .68, used = list.filter(o => o !== t).map(o => o.route)
-    const from = (bay ? R.bays : free.map(i => R.lots[i])).filter(r => !used.includes(r))
+    const used = list.filter(o => o !== t).map(o => o.route), open = r => !used.includes(r)
+    const lots = rnd() < .68 ? [] : free.filter(i => open(R.lots[i]) && open(R.lots[(i + ROW) % LOTS.length])).map(i => R.lots[i])
+    const from = lots.length ? lots : R.bays.filter(open)
     t.route = from[rnd() * from.length | 0] ?? R.bays[0]; t.bay = R.bays.includes(t.route)
   }
   for (let i = 0; i < count; i++) {

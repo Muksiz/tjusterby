@@ -5,7 +5,7 @@ import { SHEDS, shedAt, shedDoor, shedOf } from '../src/world/oil/oilsheds.js'
 import '../scripts/lib/canvas-stub.js'
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import * as THREE from 'three'
-import { BOX, DECK, FLARE_AT, GATE_AT, HOUSES, LOTS, PARK, PARK_LAMPS, ROAD_RECTS, SEA, SHIP_AT, SPAWN, X, Z, buildPlan, fromHarbour, ground, houseRect, inWild, indoorsAt, inside, lift, mapX, mapZ, onRoad, whereAt, wooded } from '../src/world/oil/oilplan.js'
+import { BOX, DECK, FLARE_AT, GATE_AT, HOUSES, LOTS, PARK, PARK_LAMPS, PARK_SIGN, ROAD_RECTS, SEA, SHIP_AT, SPAWN, X, Z, buildPlan, fromHarbour, ground, houseRect, inWild, indoorsAt, inside, lift, mapX, mapZ, onRoad, whereAt, wooded } from '../src/world/oil/oilplan.js'
 import { BODY, CLIMB, climbWay, createClimber, createEnv, grab, stepClimber } from '../src/world/oil/oilwalk.js'
 import { CONTROL, storyGround } from '../src/world/oil/oilground.js'
 import { LINKS, unitAt } from '../src/world/oil/oillinks.js'
@@ -14,7 +14,7 @@ import { RAIL_AT, cageBars, createSite } from '../src/world/oil/oilkit.js'
 import { fireEngine, letterEngine } from '../src/assets/oil/fireengine.js'
 import { createLand } from '../src/assets/oil/land.js'
 import { reach } from '../src/world/oil/oilreach.js'
-import { PARKED, createTrucks } from '../src/world/oil/oiltrucks.js'
+import { PARKED, TRUCK, createTrucks } from '../src/world/oil/oiltrucks.js'
 import { LAMPS, lightSteps, reachOf } from '../src/world/oil/oillight.js'
 import { oilDoor, oilEntryAt, oilExitPose } from '../src/world/oilentry.js'
 import { FLARES, GATE, MASTS, STACKS, TANKS, UNITS } from '../src/world/refineryplan.js'
@@ -308,6 +308,30 @@ describe('Näste\'s trucks', () => {
     expect([...seen].sort()).toEqual(['bay', 'lot'])
     expect(least).toBeGreaterThan(2.4)
     expect(PARKED.length).toBeLessThan(LOTS.length)
+  }, 60000)
+  test('come to every place in the park and leave it clear of the tankers that stand there and of every post', () => {
+    // (a body of a tanker's: its middle, the way it points, half its length and its width, from above)
+    const box = (x, z, h, along, half, wide = TRUCK.half) => ({ x: x + Math.cos(h) * along, z: z - Math.sin(h) * along, c: Math.cos(h), s: -Math.sin(h), half, wide })
+    const apart = (p, q) => [[p.c, p.s], [-p.s, p.c], [q.c, q.s], [-q.s, q.c]].some(([x, z]) => {
+      const reach = b => b.half * Math.abs(b.c * x + b.s * z) + b.wide * Math.abs(b.c * z - b.s * x)
+      return Math.abs((p.x - q.x) * x + (p.z - q.z) * z) > reach(p) + reach(q)
+    })
+    const still = [...PARK_LAMPS, ...PARK_SIGN.map(p => [p.x, p.z])].map(([x, z]) => ({ ...box(x, z, 0, 0, .2, .2), name: `post ${x} ${z}` }))
+    for (const i of PARKED) { const l = LOTS[i], m = (l.z0 + l.z1) / 2; still.push({ ...box(l.x, m, -Math.PI / 2, 6, 3.4), name: `lot ${i}` }, { ...box(l.x, m, -Math.PI / 2, -3.4, 6), name: `lot ${i}` }) }
+    const T = createTrucks({ rnd: lcg(5), count: 6 }), { lots } = T.routes, been = new Set(), met = new Set(), shared = new Set()
+    for (let i = 0; i < 150 * 60 * 10; i++) {
+      T.update(.1)
+      const on = T.list.filter(t => !t.out).map(t => ({ t, lot: lots.indexOf(t.route) })).filter(q => q.lot >= 0)
+      for (const { t, lot } of on) {
+        if (t.loading) been.add(lot)
+        for (const o of on) if (o.t !== t && (o.lot - lot) % (LOTS.length / 2) === 0) shared.add(`${lot} and ${o.lot}`)
+        if (i % 3 || t.x < PARK[0] - 12 || t.z < 0) continue
+        const parts = [box(t.x, t.z, t.h, 6, 3.4), box(t.tx, t.tz, t.th, 5, 7.2)]
+        for (const q of still) if (parts.some(p => !apart(p, q))) met.add(`${lot} through ${q.name}`)
+      }
+    }
+    expect([...met]).toEqual([]); expect([...shared]).toEqual([])
+    expect(been.size).toBe(LOTS.length - PARKED.length)
   }, 60000)
   test('stop for somebody in their way, and nobody walks through them', () => {
     const T = createTrucks({ rnd: lcg(8) }), t = T.list[2], p = { x: 0, z: 0 }
