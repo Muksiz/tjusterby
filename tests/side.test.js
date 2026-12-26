@@ -36,8 +36,17 @@ describe('what is kept', () => {
   })
   test('what is met is only what one has come across, and ticks it off', () => {
     const K = freshSide(); K.vest = true; expect(sideOf(K).filter(b => b.met).map(b => b.done)).toEqual([false])
-    Object.assign(K, { docs: DOCS_AT.map(d => d.id), coffee: 'klar', note: true, dark: true, race: 80, ride: 30, clean: true, bowl: 90, tune: true, cat: 'hemma', sauna: SAUNA_THINGS.map(t => t.id), bathed: 3, faults: FAULTS.map(f => f.id), diploma: true, birds: BIRDS.map(b => b.id) })
+    Object.assign(K, { docs: DOCS_AT.map(d => d.id), coffee: 'klar', note: true, dark: true, quenched: true, race: 80, ride: 30, clean: true, bowl: 90, tune: true, cat: 'hemma', sauna: SAUNA_THINGS.map(t => t.id), bathed: 3, faults: FAULTS.map(f => f.id), diploma: true, birds: BIRDS.map(b => b.id) })
     const all = sideOf(K).filter(b => b.met); expect(all.length).toBe(11); expect(all.every(b => b.done && b.text)).toBe(true)
+  })
+  test('done once is done: a game played to its end without beating anyone, the flare lit again', () => {
+    const K = freshSide(), done = () => sideOf(K).filter(b => b.done).map(b => b.id)
+    K.race = 300; K.ride = 60; K.bowl = 1; expect(done()).toEqual(['loppet', 'genvagen', 'bowling'])
+    for (const v of VALVES) { expect(done()).not.toContain('facklan'); turnValve(K, v.id) }
+    expect(done()).toContain('facklan'); turnValve(K, VALVES[0].id); expect(K.dark).toBe(false); expect(done()).toContain('facklan')
+    expect(sideOf(restoreSide(JSON.parse(JSON.stringify(K)))).find(b => b.id === 'facklan').done).toBe(true)
+    // (a save from before this was kept)
+    expect(sideOf(restoreSide({ dark: true })).find(b => b.id === 'facklan').done).toBe(true)
   })
   test('all the birds photographed bring a mail from the editor, once', () => {
     const S = freshStory(); tickStory(S, 1e4); const n = S.missions.naste.side; expect(tickStory(S, 1)).toEqual([])

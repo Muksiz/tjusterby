@@ -38,14 +38,14 @@ describe('at home', () => {
     M.out = true; expect(steps()).toEqual([['Ta badväskan vid dörren', true]])
     M.out = false; M.begun = true; expect(steps()).toEqual([['Ta badväskan vid dörren', true]])
   })
-  test('a level with nothing to do yet says what is said at home', () => { const S = told(); expect(journalOf(S, 'emsalo')).toEqual(journalOf(S)) })
+  test('a level with no mission yet says what is said at home', () => { const S = told(); S.maps.seen.datacenter = ['hall', 'papper']; for (const level of ['emsalo', 'datacenter']) expect(journalOf(S, level)).toEqual(journalOf(S)) })
 })
 
 describe('in a level', () => {
-  test('all of the shared list is there, once each, and points at the map only where there is a place', () => {
+  test('the main, side missions and games of the shared list are there, once each, and points at the map only where there is a place', () => {
     const S = told(); S.missions.simmaren.step = 'fritt'
     for (const level of ['raffinaderi', 'simmaren']) {
-      const list = activitiesOf(level, S), [section, ...more] = journalOf(S, level), main = list.find(a => a.kind === 'main')
+      const list = activitiesOf(level, S).filter(a => a.kind !== 'other'), [section, ...more] = journalOf(S, level), main = list.find(a => a.kind === 'main')
       expect(more).toEqual([])
       expect(entries(section).map(e => e.title).sort()).toEqual(list.filter(a => a !== main).map(a => a.title).sort())
       for (const e of entries(section)) expect(e.at).toBe(list.find(a => a.title === e.title).at ? list.find(a => a.title === e.title).id : null)
@@ -73,7 +73,7 @@ describe('in a level', () => {
     M.step = 'fritt'; M.cleared = ['kapp'];
     [section] = journalOf(S, 'simmaren', 'grotta')
     expect(section.groups.filter(g => g.open).map(g => g.title)).toEqual(['Under entréplanet'])
-    const parts = section.groups.filter(g => g.title !== 'Mer att upptäcka')
+    const parts = section.groups
     expect(parts.map(g => g.title)).toEqual(['Entréplan', 'Runt stora hallen', 'Under entréplanet', 'Längst bort'])
     expect(parts.reduce((n, g) => n + g.entries.length, 0)).toBe(GAMES.length)
     // (what is done is counted, and lies last)
