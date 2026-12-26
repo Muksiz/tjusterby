@@ -378,6 +378,26 @@ export const KUNGS_MEET = {
     return { inn: [[e, a - 1.25, -1, 0], [bx + 4.2, a - 1.25, -1, 0], [bx, row + .2, 0, 1]], back: [[Math.max(bx - 3.6, KUNGS_LOT.WEST), a + 1.45, 1, 0]], out: [[e, a + 1.45, 1, 0]] }
   },
 }
+// Kungsporten's car park with its way in through the front (SITES.kungsGate: [its middle along x, half its width]) in
+// place of the front row's last bay, not at the lot's east end: the row a bay shorter, its bays by the way in neither
+// for the meetups nor the road cars (they would have to turn right round), and the cars' ways from there, in east of the
+// way out: they drive on the right
+export function kungsAtGate([gx, half] = SITES.kungsGate) {
+  const K = KUNGS_LOT, a = K.aisle, back = K.rows[0][0], front = K.rows[1][0], out = [[gx - half - 3.6, a + 1.45, 1, 0]], bays = bx => K.X0 + (bx + .5) * K.BAY
+  K.rows[1][1] = 10
+  K.meet.splice(0, K.meet.length, 1, 2, 3, 6, 7)
+  K.free.splice(0, K.free.length, 5, 6, 7, 8, 9, 10, 11, 12, 100, 104, 105)
+  KUNGS_MEET.plan = k => {
+    const bx = bays(k)
+    return { inn: [[bx + 4.2, a - 1.25, -1, 0], [bx, front + .2, 0, 1]], back: [[Math.max(bx - 3.6, K.WEST), a + 1.45, 1, 0]], out }
+  }
+  // (the back row: those by the way in straight on from it, the others along the aisle)
+  K.plan = k => {
+    if (k >= 100) return KUNGS_MEET.plan(k - 100)
+    const bx = bays(k), near = bx > gx - half - 2
+    return { inn: [...near ? [] : [[bx + 4.2, a - 1.25, -1, 0]], [bx, back - .2, 0, -1]], back: [[Math.max(bx - 3.6, K.WEST), a + 1.45, 1, 0]], out: bx - 3.6 > gx - half - 3.6 ? [] : out }
+  }
+}
 // The raggare's meetups at Snigel: side by side along the lot's west edge (SNIGEL_TANK.lot), nosed in to the west, in
 // past the canopy and along behind it (lane z 10.5), down the aisle (x -43), and out backing towards the north, along the
 // aisle and the front (the tankers' out lane) back to r23. bays: their middles along z
@@ -441,6 +461,25 @@ export function snigelSolids() {
     // (where it is drawn with a restaurant on the shop's back and a car wash behind the canopy: sites.js snigelMore)
     ...SITES.snigelK ? [{ x: sx - w / 2 - 2.2, z: sz, w: 4.6, d: 9 }, { x: -5.4, z: -8, w: 13, d: 5.4 }] : [],
   ]
+}
+// Snigel along a street, in and out by the first way in through its front (SITES.snigelGates, gateways.js) instead of a road
+// at its east end: the cars' ways to the pumps and the raggare's bays from there, in east of the way out. The bays wider
+// (space), as the whole station is drawn smaller there (SITES.snigelK) but not the cars
+export function snigelAtGate(gate = SITES.snigelGates[0], space = 3.2) {
+  const M = SNIGEL_MEET, { X, LANES } = SNIGEL_PUMPS, aisle = -41.5
+  M.Z.splice(0, M.Z.length, ...M.bays.map(k => -8.4 + k * space))
+  M.plan = k => {
+    const bz = M.Z[k]
+    return {
+      inn: [[4.4 + X, 7.35, -1, 0], [-7.6 + X, 7.35, -1, 0], [-19, 10.5, -1, 0], [-36, 10.5, -1, 0], [aisle, Math.min(bz + 5.2, 7.6), 0, -1], [-46.2, bz, -1, 0], [-47.4, bz, -1, 0]],
+      back: [[-46.2, bz, -1, 0], [aisle, bz - 2.4, 0, 1]],
+      out: [[aisle, 10, 0, 1], [-37, SNIGEL_TANK.outZ, 1, 0], [gate - 9, SNIGEL_TANK.outZ - .6, 1, 0]],
+    }
+  }
+  SNIGEL_PUMPS.plan = k => {
+    const z = LANES[k]
+    return { inn: [[7.6 + X, z, -1, 0], [.6 + X, z, -1, 0]], back: null, out: [[-7.6 + X, z, -1, 0], [-6 + X, 9.4, 1, 0], [gate - 7, 9.6, 1, 0]] }
+  }
 }
 // Hax Bil & Plåt (SITES.haxGarage, sites.js haxGarage()): the workshop along the back (z -9 to -3), three doors in it at
 // DOORS, a car nosing in at each to be seen to; r12 comes in at x 12, z 0

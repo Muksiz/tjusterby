@@ -30,7 +30,7 @@ export function planAprons(L, N, lotY, places) {
   if (STATION) lots.push({ ...STATION, level: true, bare: true })
   const K = places.sites.kungsporten
   // (the store row's, by the pylon: between the front row's bays and it)
-  lots.push({ id: 'row', x: K[0], z: K[1], a: K[2], w: 41, d: 27.8, open: true, level: true, flat: true, k: 2.5, gates: [[11.6, 1.7]] })
+  lots.push({ id: 'row', x: K[0], z: K[1], a: K[2], w: 41, d: 27.8, open: true, level: true, flat: true, k: 2.5, gates: [SITES.kungsGate] })
   // (Snigel's, off Harabackagatan: a way in at each end of its front)
   const kS = SITES.snigelK
   if (kS) { const T = SNIGEL_TANK.lot, [x, z] = snigelAt((T[0] + T[1]) / 2, (T[2] + T[3]) / 2); lots.push({ id: 'snigel', x, z, a: SITES.snigelFace, w: (T[1] - T[0]) * kS, d: (T[3] - T[2]) * kS, open: true, level: true, flat: true, k: ROAD_UP * kS / TOP, gates: SITES.snigelGates.map(x => [(x - (T[0] + T[1]) / 2) * kS, 3.4]) }) }

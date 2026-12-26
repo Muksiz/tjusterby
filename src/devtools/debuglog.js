@@ -14,7 +14,9 @@ const byRoad = (a, b) => {
   return pa === pb ? (+na || 0) - (+nb || 0) : pa < pb ? -1 : 1
 }
 export function nameNodes(nodes, hasLights = () => false) {
-  const list = nodes.map(node => {
+  // (the ways in through a kerb, gateways.js, last, by names of their own: they shift no other's id)
+  const ways = nodes.filter(n => n.way).map(node => ({ node, roads: node.m.map(m => m.id), kind: 'korsning', lights: false, name: node.way, id: node.way, x: Math.round(node.p[0]), z: Math.round(node.p[1]) }))
+  const list = nodes.filter(n => !n.way).map(node => {
     const roads = [...new Set((node.m ?? []).map(m => m.id))].sort(byRoad)
     const lights = !!hasLights(node)
     // (its arms: a road that runs through is two, one that ends there one)
@@ -31,7 +33,7 @@ export function nameNodes(nodes, hasLights = () => false) {
     seen.set(n.name, k + 1)
     if (k) n.name += ` #${k + 1}`
   })
-  return list
+  return list.concat(ways)
 }
 // the junction nearest (x, z) within r, or null
 export function nearestNode(named, x, z, r = 30) {

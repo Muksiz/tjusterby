@@ -119,6 +119,7 @@ import { createMouseLock } from './mouselock.js'
 import { createZoom } from './zoom.js'
 import { createYouMark } from './youmark.js'
 import { buildPlayerHomeExterior } from '../assets/buildings/playerHomeExterior.js'
+import { gateWays, gatesOf } from './gateways.js'
 import { SPURS, ringNear, layRingArm, layAll, parksOn, onLots, tuckRingArms } from './lots.js'
 import { kungsportenLot } from './towns.js'
 import { buildFlood, HAMMARS } from './flood.js'
@@ -521,6 +522,9 @@ export async function createWorld(container, hooks, opts = {}) {
   // (and the background cars' trips weigh the streets the same: traffic.js)
   L.roadWeight = smallStreets(L.roads, N)
   // each street's speed limit (speeds.js), lower in town, on the map's streets and on the whole network the fleets may route over
+  // (the car parks straight on to a street, by their ways in through its kerb, gateways.js: on the network before anything
+  // plans on it)
+  N.ways = gateWays(L.net, gatesOf(L.height)); L.net.addWays(N.ways)
   L.speedLimit = mapLimits(L.roads, N, wholeNet?.roads, townAt(allHouses))
   const fleetNet = L.net.cut.size && wholeNet ? wholeNet : L.net
   // (by time: each street's limit at the trucks' top speed, so a longer way on faster roads wins where it is quicker: byLimit)
@@ -598,7 +602,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // they have none here yet and stand idle
   L.map.home = TJ
   // (the car parks on their roads, lots.js; the raggare's meetups in two of them)
-  { const { parks, meets } = parksOn(L.roads, laidLots); L.map.parks = parks; L.map.meets = meets }
+  { const { parks, meets } = parksOn([...L.roads, ...N.ways], [...laidLots, ...N.ways.map(w => ({ ...w, end: w.line.at(-1) }))]); L.map.parks = parks; L.map.meets = meets }
   L.map.works ??= []
   L.map.lights = pickLights(L.net.graph, N, L.roads)
   L.map.carEvery = 360
