@@ -8,6 +8,7 @@ import { buildPoints } from '../assets/oil/glows.js'
 import { robeGeometry } from '../assets/people/robe.js'
 import { HALL, LIGHTS } from '../world/oil/oilcult.js'
 import { CONTROL } from '../world/oil/oilground.js'
+import { buildAbyssWorld } from './abyssworld.js'
 
 // how bright the windows blink at t: a few long pulses and a pause, never a strobe
 export function blinkAt(t, calm = false) {
@@ -16,13 +17,11 @@ export function blinkAt(t, calm = false) {
   for (const [a, d] of p) if (s >= a && s < a + d) return Math.min(1, (s - a) * 14, (a + d - s) * 9)
   return 0
 }
-// the mark they gather under: a drop in a ring, and round it what it says over the pumps too
+// the mark they gather under: a ring that the great drop outside stands in (abyssworld.js), and round it what it says over the pumps too
 function mark() {
   const c = document.createElement('canvas'), n = c.width = c.height = 512, g = c.getContext('2d')
   g.translate(n / 2, n / 2); g.strokeStyle = g.fillStyle = '#d2a64c'
   for (const [r, w] of [[236, 8], [176, 4]]) { g.lineWidth = w; g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke() }
-  g.beginPath(); g.moveTo(0, -128); g.bezierCurveTo(20, -60, 84, -8, 84, 48); g.arc(0, 48, 84, 0, Math.PI); g.bezierCurveTo(-84, -8, -20, -60, 0, -128); g.fill()
-  g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.ellipse(0, 52, 46, 26, 0, 0, 7); g.fill(); g.globalCompositeOperation = 'source-over'; g.beginPath(); g.arc(0, 52, 15, 0, 7); g.fill()
   g.font = '600 38px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'
   const say = 'NÄSTE · OLEUM NOSTRUM · MCMXLVIII · FAMILIA · '; for (let i = 0; i < say.length; i++) { g.save(); g.rotate(i / say.length * Math.PI * 2); g.fillText(say[i], 0, -206); g.restore() }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4
@@ -30,7 +29,7 @@ function mark() {
 }
 
 export function buildCult({ scene, air, site, reduce }, cult) {
-  const group = new THREE.Group(); group.name = 'cult'; group.visible = false; scene.add(group)
+  const group = new THREE.Group(); group.name = 'cult'; scene.add(group) // (seen until the first frame, so that its shaders are compiled behind the veil)
   const power = uniform(1), lit = uniform(0), eye = uniform(new THREE.Vector3()), ahead = uniform(new THREE.Vector3(0, 0, -1)), waver = LIGHTS.map(() => uniform(1)), throws = []
   // ----- the light: every flame where it is, and the camera's flash from the eye -----
   const shine = ({ p, n, albedo, gloss }) => {
@@ -65,10 +64,12 @@ export function buildCult({ scene, air, site, reduce }, cult) {
   fire.colorNode = vec4(mix(vec3(.25, .4, 1.3), vec3(3.4, 1.75, .5), smoothstep(-.02, .012, positionLocal.y)), 1)
   const flames = new THREE.InstancedMesh(tongue, fire, F.length), M = new THREE.Matrix4(); F.forEach(([x, y, z, s], i) => flames.setMatrixAt(i, M.makeScale(s, s * 1.1, s).setPosition(x, y, z))); flames.frustumCulled = false; group.add(flames)
   const halos = buildPoints(air, F.length); F.forEach(([x, y, z], i) => halos.set(i, x, y, z, .17, .5, .24, .07)); halos.send(); group.add(halos.mesh); throws.push(fire, halos.mesh.material)
-  // ----- the mark behind the leader -----
+  // ----- what is outside the windows, a world of its own -----
+  const abyss = buildAbyssWorld(air, { low: air.low, reduce }); scene.add(abyss.group); throws.push(abyss)
+  // ----- the mark behind the leader, hanging before the glass -----
   const tex = mark(), sign = air.material(); sign.transparent = true; sign.depthWrite = false
   sign.colorNode = Fn(() => { const t = texture(tex, uv()); return vec4(shine({ p: positionWorld, n: vec3(0, 0, -1), albedo: t.rgb.mul(1.5), gloss: float(.6) }), t.a) })()
-  const disc = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 4.2).rotateY(Math.PI), sign); disc.position.set(HALL.x, HALL.y + 4, HALL.z + HALL.r - .5); group.add(disc); throws.push(tex, sign)
+  const disc = new THREE.Mesh(new THREE.PlaneGeometry(5, 5).rotateY(Math.PI), sign); disc.position.set(HALL.x, HALL.y + 4.3, HALL.z + HALL.r - .5); group.add(disc); throws.push(tex, sign)
 
   // ----- what is seen from the roof: the top floor goes dark, and blinks -----
   const far = new THREE.Group(), shade = new THREE.MeshBasicMaterial({ color: 0x02040a, transparent: true, opacity: .93, side: THREE.DoubleSide, depthWrite: false }), W = 14.75, y0 = 9.9, y1 = 13.45, lean = 1.05
@@ -76,7 +77,8 @@ export function buildCult({ scene, air, site, reduce }, cult) {
   const glow = buildPoints(air, 5); far.position.set(CONTROL.x, 0, CONTROL.z); far.visible = glow.mesh.visible = false; scene.add(far, glow.mesh); throws.push(shade, glow.mesh.material)
 
   return {
-    group,
+    // what is seen down there: nothing else in the scene is (nasteworld.js below)
+    group, abyss: abyss.group,
     update(dt, clock, eyes, camera, under) {
       const blinks = cult.blinks && !(Math.abs(eyes.x - CONTROL.x) < 15 && Math.abs(eyes.z - CONTROL.z) < 15)
       far.visible = glow.mesh.visible = blinks
@@ -86,9 +88,11 @@ export function buildCult({ scene, air, site, reduce }, cult) {
         glow.send()
       }
       group.visible = under || cult.open && Math.abs(eyes.x - CONTROL.x) < 40 && Math.abs(eyes.z - CONTROL.z) < 40
+      // (from the passage on: up the stairs one sees none of it)
+      abyss.group.visible = under && eyes.z > CONTROL.z - 2; abyss.update(dt, cult.power < .02 ? 0 : cult.power, eyes)
       if (!group.visible) return
       power.value = cult.power; lit.value = cult.lit; eye.value.copy(eyes); camera.getWorldDirection(ahead.value)
-      waver.forEach((w, i) => { w.value = i === 3 ? 1 + .12 * Math.sin(clock * 1.7) : reduce ? 1 : 1 + .09 * Math.sin(clock * 7.1 + i * 2) + .07 * Math.sin(clock * 12.7 + i * 5) + .05 * Math.sin(clock * 2.3 + i) })
+      waver.forEach((w, i) => { w.value = LIGHTS[i].still ? 1 + .12 * Math.sin(clock * 1.7 + i) : reduce ? 1 : 1 + .09 * Math.sin(clock * 7.1 + i * 2) + .07 * Math.sin(clock * 12.7 + i * 5) + .05 * Math.sin(clock * 2.3 + i) })
       flames.visible = halos.mesh.visible = cult.power > .03; if (halos.mesh.visible && cult.power < .99) { F.forEach(([x, y, z], i) => halos.set(i, x, y, z, .17 * cult.power, .5, .24, .07)); halos.send() }
       // (they sway together, slowly, and bow on the low note)
       people.forEach((m, i) => { const f = cult.figures[i], s = reduce || cult.dark ? 0 : 1; m.position.set(f.x, f.y, f.z); m.rotation.y = f.a; m.rotation.z = s * .022 * Math.sin(clock * .8); m.rotation.x = s * (i ? .03 + .035 * Math.sin(clock * .4 + 1) : 0); m.visible = f.y > -50 })
