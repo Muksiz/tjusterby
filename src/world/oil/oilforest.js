@@ -54,7 +54,7 @@ function pumpHouse(s, x, z, r) {
       const l = Math.hypot(bx - ax, bz - az), n = Math.round(l / 1.25), ux = (bx - ax) / l, uz = (bz - az) / l
       for (let k = 0; k < n; k++) {
         const t = (k + .5) * l / n, px = ax + ux * t, pz = az + uz * t, g = gaps.find(q => Math.abs(q[0] - t) < 1), h = h0 * (.55 + .5 * noise(px + 40, pz + 9, 3, 5)) + r() * .3, W = ux ? l / n : .38, D = ux ? .38 : l / n
-        if (g?.[1] === 'door') { if (h > 3.4) s.box(px, 2.5, pz, W, h - 2.5, D, brick); continue }
+        if (g?.[1] === 'door') { if (h > 3.4) s.box(px, 2.5, pz, W, h - 2.5, D, brick, { solid: true }); continue }
         if (g) { s.box(px, 0, pz, W, 1.1, D, brick); if (h > 3) s.box(px, 2.5, pz, W, h - 2.5, D, brick) } else for (let y = 0; y < h; y += .7) s.box(px, y - .5 * !y, pz, W, Math.min(.68, h - y) + .5 * !y, D, brick)
         s.wall(px, pz, W + .01, D, -1, h)
         if (r() < .5) s.plant('moss', px, h - .06, pz, .55)
