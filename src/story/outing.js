@@ -7,7 +7,7 @@ import { openOf } from './state.js'
 
 // box: where the frame goes; S: the story; at: where one comes out (drive.js START); drive: the car driven off from home, or null; progress(0..1); tell(message); kept: where the player was, if the page was loaded again (outside.js keep; resume.js)
 export function openOuting({ box, S, at, drive = null, kept = null, dev, progress, tell }) {
-  const el = document.createElement('iframe'), q = new URLSearchParams({ story: 'ute', tod: climateOf('ute', S.tod).tod, at, seen: +(S.missions.naste.seen && !S.missions.naste.done), done: +S.missions.naste.done, nightfall: +S.missions.naste.nightfall, job: +(!!S.mails.naste && !S.missions.simmaren.out), swim: +S.missions.simmaren.out, cars: JSON.stringify(carsOut(S, drive)), ...(drive && { drive }) })
+  const el = document.createElement('iframe'), q = new URLSearchParams({ story: 'ute', tod: climateOf('ute', S.tod).tod, at, seen: +(S.missions.naste.seen && !S.missions.naste.done), done: +S.missions.naste.done, nightfall: +S.missions.naste.nightfall, job: +(S.missions.naste.done || !!S.mails.naste && !S.missions.simmaren.out), swim: +S.missions.simmaren.out, cars: JSON.stringify(carsOut(S, drive)), ...(drive && { drive }) })
   if (dev) q.set('dev', '')
   if (kept) q.set('kept', JSON.stringify(kept))
   // (the regions open: the rest of the map is black, but not in developer mode)

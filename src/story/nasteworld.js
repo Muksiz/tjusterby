@@ -9,7 +9,8 @@ import { DOORWAY, HOLE, HOLE_SPAWN, STORE, STORY_RACK, barred, inStore, rackStai
 import { ground, lift } from '../world/oil/oilground.js'
 import { HALL, KNEEL, PIT, UNDER } from '../world/oil/oilcult.js'
 import { I } from '../world/oil/oilfurniture.js'
-import { createCult } from './cult.js'
+import { SPAWN } from '../world/oil/oilplan.js'
+import { BACK, createCult } from './cult.js'
 import { createSideWorld } from './sideworld.js'
 import { buildCult } from './cultworld.js'
 import { LINES } from './naste.js'
@@ -47,21 +48,21 @@ const cage = s => {
 // the floor over the staircase, as the control building has it round it (oilcontrol.js, oilcontrolrooms.js)
 const lid = s => { const [x0, z0, x1, z1] = PIT, x = (x0 + x1) / 2, z = (z0 + z1) / 2; s.box(x, 0, z, x1 - x0, .151, z1 - z0, PAINT.conc); s.box(x, .151, z, x1 - x0, .012, z1 - z0, I.raised) }
 
-// M: createNaste()'s; hooks: line([who, text]) said, kneel() the player kneels, photo(id or null) one taken, out(what) out: by
-// the hole ('hal'), or as the lights have gone ('mork'); wake() at home in the morning; black(0..1): how dark it is before
+// M: createNaste()'s; hooks: from: the way in, 'hal' (the hole) or 'port' (the main gate); line([who, text]) said, kneel(on) the
+// player kneels, or is on their feet again, photo(id or null) one taken, out(what) out by one of the two; black(0..1): how dark it is before
 // the eyes; save()
 export function createNasteWorld(M, hooks) {
   let ctx = null, leaves = [], gate = null, stairs = null, swung = 0, against = 9, freed = 0, floor = null, under = null, after = 0, blackWas = 0
-  let roared = 1
+  // (moved: where the player is put down next)
+  let roared = 1, moved = null
   const pending = []
   // what happens under the control building
   const happens = {
     tomt() { pending.push([2.2, () => ctx.sound('grind')]) },
-    mork() { ctx.sound('blowOut') }, flash() { ctx.sound('nearer') },
-    ute() { hooks.out('mork') }, hem() { hooks.wake() },
-    borta() { ctx.sound('grind') },
+    mork() { ctx.sound('blowOut') }, flash() { ctx.sound('nearer') }, ljus() { moved = BACK },
+    kna() { hooks.kneel(true) }, upp() { hooks.kneel(false) }, sagt() { ctx.sound('chime') },
   }
-  const cult = createCult(M.kept, what => { happens[what]?.(); if (LINES[what]) hooks.line(LINES[what], what === 'kna' ? 3 : 6); if (what === 'kna') hooks.kneel(); hooks.save() })
+  const cult = createCult(M.kept, what => { happens[what]?.(); if (LINES[what]) hooks.line(LINES[what], what === 'kna' ? 3 : what === 'mote' ? 6 : 4.4); hooks.save() })
   // what else there is to do here
   const side = createSideWorld(M.kept.side, { ...hooks, line: (l, secs) => hooks.line(l, secs), topped: () => M.kept.up }), look = { cam: null }
   const eye = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }, feet = { x: 0, y: 0, z: 0, yaw: 0 }
@@ -83,7 +84,7 @@ export function createNasteWorld(M, hooks) {
   }
   const openFloor = () => { floor.visible = !cult.open; ctx.site.under.lid.y = cult.open ? -99 : .15 }
   return {
-    spawn: { ...HOLE_SPAWN, y: ground(HOLE_SPAWN.x, HOLE_SPAWN.z) }, racks: [STORY_RACK],
+    spawn: hooks.from === 'port' ? SPAWN : { ...HOLE_SPAWN, y: ground(HOLE_SPAWN.x, HOLE_SPAWN.z) }, racks: [STORY_RACK],
     dress() {},
     // ctx: { scene, air, site, reduce, rides, sound }
     start(c) {
@@ -106,8 +107,8 @@ export function createNasteWorld(M, hooks) {
       if (s.id === 'kna' && cult.kneel()) return { sit: [KNEEL.x, KNEEL.y + 1.02, KNEEL.z], yaw: Math.PI, pitch: .16 }
       return side.use(s)
     },
-    // the gate is shut the whole mission through: the way out is the hole
-    gate: () => stopped(M.free ? LINES.last : LINES.uppgift),
+    // at the gate: out through it, on foot or at the wheel, once one may
+    gate: () => M.free ? hooks.out('port') : stopped(LINES.uppgift),
     // where the barred flight is (tests: start needs a scene)
     gateAt(s) { stairs = s },
     // the warehouse's doors alone (the camera behind a van)
@@ -157,6 +158,7 @@ export function createNasteWorld(M, hooks) {
       this.through(dt, me, ride)
       if (M.kept.photos.skepp && !M.kept.cult && (after += dt) > 3) cult.see()
       cult.update(dt, feet)
+      if (moved) { Object.assign(me, moved, { pitch: 0 }); moved = null }
       if (floor.visible === cult.open) openFloor()
       for (let i = pending.length; i--;) if ((pending[i][0] -= dt) <= 0) pending.splice(i, 1)[0][1]()
       if (cult.black !== blackWas) hooks.black(blackWas = cult.black)

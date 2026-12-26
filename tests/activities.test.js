@@ -36,7 +36,7 @@ describe('the refinery', () => {
     for (const step of STEPS) { M.step = step; whole(activitiesOf('raffinaderi', S)) }
     M.step = 'lager'; expect(at().x > STORE.x0 && at().x < STORE.x1 && at().z > STORE.z0 && at().z < STORE.z1).toBe(true)
     M.step = 'tak'; M.photos.skepp = 'x'; expect(at()).toEqual({ x: CONTROL.x, z: CONTROL.z }); M.cult = 'mote'; expect(at()).toEqual({ x: HALL.x, z: HALL.z })
-    M.cult = 'borta'; expect(at()).toEqual({ x: HOLE.x, z: HOLE.z })
+    M.end = 'kna'; expect(at()).toEqual({ x: HOLE.x, z: HOLE.z })
     M.done = true; expect(get('raffinaderi', S, 'naste')).toMatchObject({ done: true, text: 'Redaktören får sina bilder' })
   })
   test('a side mission is where one goes next', () => {
