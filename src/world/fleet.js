@@ -4,7 +4,7 @@
 // haul tracks to the building sites (world/land.js TIPS, HAULS), worked out afresh for this map.
 import { lerp, smooth, sampleCurve, BOARD, Path } from './geo.js'
 import {
-  SITES, DC_SPOTS, oldAt, BUS_ST, BAY, DEPOT_LOT, depotAt, SCHAKT_YARD, schaktAt, SNIGEL_TANK, snigelTankWays, snigelAt, TIPS, TIP_SPEC, SNOW_TIPS, SNOW_TIP_SPEC, WINTER_SPEC, SNOW_PILES, GRAVEL_PITS, PILE_NAMES, PIT_NAMES, HAULS,
+  SITES, DC_SPOTS, oldAt, BUS_ST, BAY, DEPOT_LOT, depotAt, SCHAKT_YARD, schaktAt, SNIGEL_TANK, snigelTankWays, snigelGateWays, snigelAt, snigelFrame, TIPS, TIP_SPEC, SNOW_TIPS, SNOW_TIP_SPEC, WINTER_SPEC, SNOW_PILES, GRAVEL_PITS, PILE_NAMES, PIT_NAMES, HAULS,
   tipEnd, TIP_R, snowEnd, haulEnd, HAUL_SHORT, HAUL_ROOM, ROAD_UP,
 } from './land.js'
 import { AIR } from './data.js'
@@ -424,7 +424,10 @@ export function fleetRoutes(L, kit, P = planner(L.net.graph)) {
     // the Snigel station: in along the front's near lane, down beside the forecourt to the lids, out round the loop to the
     // west and back along the front's far lane (land.js SNIGEL_TANK); between the lot and Snigels infart each by a long S
     // of its own (snigelTankWays: in off the near lane, out across the apron onto the far one), so they never cross
-    const T = SNIGEL_TANK, W = snigelTankWays(), [sx, sz] = SITES.snigel, y0 = L.height(sx, sz) + ROAD_UP
+    const T = SNIGEL_TANK, [sx, sz] = SITES.snigel, gates = SITES.snigelGates
+    // (along a street, by its own two ways in: land.js snigelGateWays)
+    const street = gates && L.net.graph.roads[P.snap(...snigelAt(gates[0], 30))?.id]?.line
+    const W = street ? snigelGateWays(street.map(p => snigelFrame(p[0], p[1]))) : snigelTankWays(), y0 = L.height(sx, sz) + ROAD_UP
     // (kept as drawn and laid: each starts and ends in the street's lane, so its lane isn't blended into the street's)
     const yard = lps => ['lot', { pts: sampleCurve(lps, 1).map(p => Object.assign(p, { y: Math.max(y0, L.height(p[0], p[1]) + ROAD_UP) })), keep: true, laid: true }, null, 0]
     const { c: [cx, cz], r: rr } = T.round
@@ -433,13 +436,13 @@ export function fleetRoutes(L, kit, P = planner(L.net.graph)) {
     // (the straights laid a point a unit, as the curves are: sampleCurve overshoots where long and short steps meet)
     const straight = (a, b) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1])); return Array.from({ length: n }, (_, i) => [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]) }
     const inn = () => yard([...W.inn.slice(0, -1), ...straight(W.inn.at(-1), [-9, T.inZ]), [-12.8, T.inZ - .8], [-15.6, 8.8], [-16.8, 5], T.park].map(p => snigelAt(...p)))
-    const outt = () => yard([T.park, ...arc.slice(1), [cx - rr, 7.5], [cx - rr + .6, 12.5], [cx - rr + 3, 16.4], ...straight([cx - rr + 8, T.outZ], W.out[0]), ...W.out].map(p => snigelAt(...p)))
+    const outt = () => yard((street ? [T.park, ...arc.slice(1), ...straight([cx - rr, 1.4], W.out[0]), ...W.out] : [T.park, ...arc.slice(1), [cx - rr, 7.5], [cx - rr + .6, 12.5], [cx - rr + 3, 16.4], ...straight([cx - rr + 8, T.outZ], W.out[0]), ...W.out]).map(p => snigelAt(...p)))
     const nearS = (Q, q) => { let bi = 0, bd = 1e9; for (let i = 0; i < Q.n; i++) { const d = Math.hypot(Q.x[i] - q[0], Q.z[i] - q[1]); if (d < bd) { bd = d; bi = i } } return Q.s[bi] }
     const snigel = sIn && sBack && {
       // (the zone: one in the forecourt at a time; the next waits at T.wait, just inside the mouth on the near lane, clear of
       // the way out, and goes in once the one before is back past T.clear on the far lane)
       there: bz => { const Q = route([fromBay(bz), ...offRoad(lotOut, sIn.from), ...sIn.pieces, inn()]); Q.zone = nearS(Q, snigelAt(T.wait, T.inZ)); return Q },
-      back: bz => { const Q = route([outt(), ...sBack.pieces, ...offRoad(sBack.to, lotIn), toBay(bz)]); Q.zoneEnd = nearS(Q, snigelAt(T.clear, T.outZ)); Q.unload = 10; return Q },
+      back: bz => { const Q = route([outt(), ...sBack.pieces, ...offRoad(sBack.to, lotIn), toBay(bz)]); Q.zoneEnd = nearS(Q, street ? snigelAt(...W.out.at(-1)) : snigelAt(T.clear, T.outZ)); Q.unload = 10; return Q },
     }
     // off the board: each tanker that is not for Snigel has a destination of its own (exits): first the street ends at
     // the E18's own ends at the board's edge (east towards Kotka, west towards Borgå; with no way onto it, the street end

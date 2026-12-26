@@ -1,4 +1,6 @@
-// DRAFT (not for main): Borgå's centre closer to the real town plan. ?stad=a|b|c picks a proposal; none: as it is today.
+// Borgå and the districts round it, closer to the real town plan: streets, lots, houses and sights laid over the map's own
+// as the board is built (index.js). On in the browser; ?stad=0 shows the town as public/map/main/ has it, which is also
+// what scripts and tests build without a browser (globalThis.__stad = 'b' gives them this one). a, c: earlier proposals.
 // The real grid stands square in one frame: u along Mannerheimgatan (east), v towards the south-east down the river, from
 // where Fredsgatan meets Mannerheimgatan. All positions from OpenStreetMap measured in it (units, 8 m each).
 import { SIGHTS } from './sights.js'
@@ -6,11 +8,11 @@ import { MARKET, STRANDBODAR, CATHEDRAL_HILL, BELL_TOWER_OFFSET } from './props.
 import { OLD_STREETS } from './oldstreets.js'
 import { BUS_ST } from './land.js'
 import { KIND as LANE, KINDS as LANES } from './lanes.js'
-import { HOME_STYLES } from './homeStylesRef.js'
+import { HOME_STYLES } from '../assets/buildings/homeStyles.js'
 import { PITCHES, PLANTERS, BENCHES, LAMPS, FLAGS, BINS, CAFE, KIOSK, RACK, HALF } from './marketplan.js'
 
 const q = typeof location === 'undefined' ? globalThis.__stad : new URLSearchParams(location.search).get('stad')
-export const CITY = ['a', 'b', 'c'].includes(q) ? q : null
+export const CITY = ['a', 'b', 'c'].includes(q) ? q : typeof location === 'undefined' || q === '0' ? null : 'b'
 
 const O = [1759, 318.2], C = .899, S = .437
 export const A0 = .4523
@@ -47,6 +49,16 @@ export const SOUTHS = [
   [[1300, 930], [1325, 960], [1325, 1030], [1372, 1054], [1340, 1060], [1300, 1240], [1200, 1262], [1145, 1262], [1145, 1095], [1186, 1092], [1186, 1000], [1240, 985], [1278, 944]],
 ]
 export const inSouth = (x, z) => CITY === 'b' && x > 1140 && z > 435 && z < 1265 && SOUTHS.some(P => inPoly(x, z, P)) && !inPoly(x, z, OUTLINE)
+// the hover texts: a shop's name off its sign (BYGG-BENGT: Bygg-Bengt), and what is said of it
+const signName = sign => sign.toLowerCase().replace(/(^|[ -])(\p{L})/gu, (_, a, b) => a + b.toUpperCase())
+const SHOP_TIPS = {
+  'BYGG-BENGT': 'Har skruven du söker, i fel längd', 'DÄCK-NISSE': 'Kö två gånger om året, annars bara Nisse', 'MÖBELHÖRNAN': 'Soffan levereras om åtta till tolv veckor',
+  'BIL-LASSE': 'Allt på gården har gått hos en äldre dam', 'KAKEL & KLINKER': 'Köp tio procent extra. Det fattas ändå en', 'RÖRFIRMAN': 'Kommer mellan åtta och fyra',
+  'LAMPLUCKAN': 'Syns långt om kvällen', 'GOLV-GUNNAR': 'Knarrar gör bara Gunnar', 'SKO-OUTLET': 'Billigt, om man har fyrtiosju i fot', 'EL-ELSA': 'Rör inget innan Elsa har sagt till',
+  'DJUR & DAGGMASK': 'Halva kundkretsen metar, den andra halvan matar', 'VERKTYGSLADAN': 'Man går in för en borr och kommer ut med tre',
+  'TRÄGLÄDJE': 'Plank, lister och lukten av båda', 'BIL-SAKEN': 'Torkarblad, vax och goda råd', 'BEGAGNAT & BRA': 'Det ena är säkert', 'BILPALATSET': 'Provkör gärna. Kör tillbaka också',
+  'SKRUV-VERNER': 'Säljer per kilo. Verner räknar inte', 'BRANDSTATIONEN': 'Bilarna tvättas oftare än de rycker ut, och det är meningen',
+}
 // every shop, hall and school on a lot of its own, [id, lot]
 export const LOTS = [...(PLAN.biz ?? []).map((b, i) => ['biz' + i, b]), ...(SPLAN.biz ?? []).map((b, i) => ['biz' + (100 + i), b])]
 export const centre = (x, z) => { const p = uv(x, z); return (CITY === 'b' && (inBox(p, [-60, 43.5, -97, 1]) || inBox(p, [12, 43.5, -54, 1]))) || inBox(p, [-36, 79, -4, 54]) || inBox(p, [-36, 43.5, 53, 105.5]) || inBox(p, [43, 56, 55, 74]) || inBox(p, [-94, -56, -2, 50]) || inBox(p, [-84, -60, 50, 82]) }
@@ -129,30 +141,30 @@ if (CITY) {
   }
   const add = (id, name, tip, u, v, a, w, d) => { const [x, z] = xz(u, v); SIGHTS.push({ id, name, tip, x, z, a, w, d }) }
   const addXZ = (id, name, tip, x, z, a, w, d) => SIGHTS.push({ id, name, tip, x, z, a, w, d })
-  add('stadshuset', 'Borgå stadshus', 'Utkast', 0, 41.4, NORTH, 15, 7.4)
-  add('lundi', 'Lundi', 'Utkast', -.2, 9.6, NORTH, 19.4, 10.6)
-  add('lukio', 'Linnankosken lukio', 'Utkast', -23, 43, EAST, 11.4, 8)
-  add('sportplan', 'Centralidrottsplanen', 'Utkast', 50, 37, SOUTH, 14.6, 23.4)
-  add('bollplan', 'Bollplanen', 'Utkast', 49.5, 65, SOUTH, 10, 14)
-  add('gluckauf', 'Glückauf', 'Utkast', -38.2, 11, EAST, 13, 3.4)
-  add('msruneberg', 'M/S J.L. Runeberg', 'Utkast', -37.6, 33, EAST, 17, 4)
-  addXZ('kapell', 'Näsebackens kapell', 'Utkast', 1654.6, 345.4, .45, 5, 7.5)
+  add('stadshuset', 'Borgå stadshus', 'Här föds planerna. De flesta får stanna', 0, 41.4, NORTH, 15, 7.4)
+  add('lundi', 'Lundi', 'Köpcentret vid torget. Rulltrappan är stans mest använda motionsspår', -.2, 9.6, NORTH, 19.4, 10.6)
+  add('lukio', 'Linnankosken lukio', 'Finskspråkigt gymnasium. Studentmössorna luftas i maj', -23, 43, EAST, 11.4, 8)
+  add('sportplan', 'Centralidrottsplanen', 'Åtta banor och motvind på alla', 50, 37, SOUTH, 14.6, 23.4)
+  add('bollplan', 'Bollplanen', 'Grus. Skrubbsåren ingår', 49.5, 65, SOUTH, 10, 14)
+  add('gluckauf', 'Glückauf', 'Skonare från 1913, numera restaurang. Gungar mest mot stängningsdags', -38.2, 11, EAST, 13, 3.4)
+  add('msruneberg', 'M/S J.L. Runeberg', 'Går till Helsingfors om somrarna, i sin egen takt', -37.6, 33, EAST, 17, 4)
+  addXZ('kapell', 'Näsebackens kapell', 'Tyst granne till Kungsporten', 1654.6, 345.4, .45, 5, 7.5)
   if (CITY === 'b') {
-    addXZ('kraftverk', 'Kraftverket i Johannisberg', 'Utkast', 1590, 262, .55, 15, 11)
-    addXZ('gbcentrum', 'Gammelbacka centrum', 'Utkast', 1545, 603, 2.6, 22, 17)
+    addXZ('kraftverk', 'Kraftverket i Johannisberg', 'Värmer halva stan. Den andra halvan har luftvärmepump', 1590, 262, .55, 15, 11)
+    addXZ('gbcentrum', 'Gammelbacka centrum', 'Butik, pizzeria och en bänk med stamgäster', 1545, 603, 2.6, 22, 17)
     addXZ('assa', 'ÄSSÄ-market', 'Allt under ett tak, utom det du kom för', ...ASSA.at, ASSA.a, ASSA.w, ASSA.d)
     addXZ('kgupi', 'K-gupimarket', 'Gupi på extrapris varje dag, så länge lagret räcker', ...KGUPI.at, KGUPI.a, KGUPI.w, KGUPI.d)
     addXZ('gupikulma', 'Gupikulma', 'Datorer, kablar och en man som vet vilken du behöver', 1890.8, 225.4, .885, 20, 16)
-    add('bokhus', 'Bokförlagshuset', 'Utkast', 18.6, -11.7, SOUTH, 8.4, 13)
-    for (const [id, b] of LOTS) SIGHTS.push({ id, name: b.sign ?? { ind: 'Industrihall', skola: 'Skola', kontor: 'Kontor' }[b.type], tip: 'Utkast', x: b.x, z: b.z, a: b.a, w: b.w, d: b.d })
+    add('bokhus', 'Bokförlagshuset', 'Här blev manus böcker. Några blev till och med lästa', 18.6, -11.7, SOUTH, 8.4, 13)
+    for (const [id, b] of LOTS) SIGHTS.push({ id, name: b.sign ? signName(b.sign) : { ind: 'Industrihall', skola: 'Skola', kontor: 'Kontor' }[b.type], tip: SHOP_TIPS[b.sign] ?? { ind: 'Något tillverkas här. Oftast paus', skola: 'Högst ljud klockan tio och tolv', kontor: 'Öppet landskap, stängda dörrar' }[b.type] ?? 'Öppet till sex, lördagar till tre', x: b.x, z: b.z, a: b.a, w: b.w, d: b.d })
     addXZ('haikkogard', 'Haikko gård', 'Kejsare har sovit här. Frukosten är till elva', 1473.5, 909, -Math.PI / 2 - .06, 17, 11)
     addXZ('haikkospa', 'Haikko spa', 'Badrock på till middagen går bra', 1480.5, 929, -Math.PI / 2 - .06, 21, 9.4)
     addXZ('tolkisbruk', 'Tolkis bruk', 'Sågen har gått sedan 1898, med paus för lunch', 1178, 1153, 1.05, 27, 19)
-    addXZ('vbcentrum', 'Vårberga centrum', 'Utkast', 1988.7, 428, NORTH, 21, 16.5)
-    addXZ('vbskola', 'Vårberga skola', 'Utkast', 2007, 446, A0 + Math.PI / 2, 13, 9)
-    for (const [i, x, z, a] of [[1, 2026, 438, A0], [2, 1631, 548, .28], [3, 1646, 544, .28]]) addXZ('bollplan' + i, 'Bollplan', 'Utkast', x, z, a, 10, 14)
+    addXZ('vbcentrum', 'Vårberga centrum', 'Allt man behöver, om man inte behöver så mycket', 1988.7, 428, NORTH, 21, 16.5)
+    addXZ('vbskola', 'Vårberga skola', 'Rasten är det populäraste ämnet', 2007, 446, A0 + Math.PI / 2, 13, 9)
+    for (const [i, x, z, a] of [[1, 2026, 438, A0], [2, 1631, 548, .28], [3, 1646, 544, .28]]) addXZ('bollplan' + i, 'Bollplan', 'Två mål och en boll i vattnet', x, z, a, 10, 14)
   }
-  addXZ('ishall', 'Kokon ishall', 'Utkast', 1628, 497, .5, 22, 13)
+  addXZ('ishall', 'Kokon ishall', 'Här tränar juniorerna sex på morgonen. Föräldrarna får kaffe', 1628, 497, .5, 22, 13)
 }
 
 // the river narrowed by Gamla bron: the new shorelines (the west one as drawn by hand), and the ground filled in behind them
@@ -259,7 +271,7 @@ export function draftPlaces(places, SITES, SPURS) {
   // (Snigel over towards the E18, along it; the bus depot up Harabackagatan, where the truck centre is)
   if (places.game?.snigel) places.game.snigel = [1414.8, 332]
   globalThis.__snigelA = Math.atan2(-.818, -.575) - .04
-  SITES.snigelK = .82
+  SITES.snigelK = .82; SITES.snigelGates = [7, -37.5]
   // (no road of its own: straight in off Harabackagatan, cityaprons.js)
   SPURS.splice(1, 1)
   // (the bus station's lane: in off the landsväg at the south end, north along the platform, out at the north end)
@@ -269,7 +281,7 @@ export function draftPlaces(places, SITES, SPURS) {
     stop: [0, -2], outt: [[0, -2], [0, -4], [-.9, -6.4], [-2.7, -9], [-4.9, -11.4], [-5.9, -14]], outE: [[0, -2], [0, -5], [-1, -8], [-3.4, -9.9], [-6.4, -9.2], [-8.2, -6.6], [-8.5, -3]] })
 }
 if (CITY === 'b') SIGHTS.push({ id: 'depa', name: 'Borgå bussdepå', tip: 'Här sover bussarna, utom nattbussen', x: 1394.2, z: 283.6, a: 1.058, w: 33, d: 25 })
-if (CITY === 'b') for (const b of KUNGS_SHOPS) SIGHTS.push({ id: b.id, name: b.sign[0] + b.sign.slice(1).toLowerCase(), tip: 'Utkast', x: b.x, z: b.z, a: b.a, w: b.w, d: b.d })
+if (CITY === 'b') for (const b of KUNGS_SHOPS) SIGHTS.push({ id: b.id, name: signName(b.sign), tip: SHOP_TIPS[b.sign] ?? 'Öppet till sex, lördagar till tre', x: b.x, z: b.z, a: b.a, w: b.w, d: b.d })
 
 // ---------- corners and levels ----------
 // the kerbs at the city's junctions turn round small corners, as in a town: this much of a country road's

@@ -33,7 +33,7 @@ export function planAprons(L, N, lotY, places) {
   lots.push({ id: 'row', x: K[0], z: K[1], a: K[2], w: 41, d: 27.8, open: true, level: true, flat: true, k: 2.5, gates: [[11.6, 1.7]] })
   // (Snigel's, off Harabackagatan: a way in at each end of its front)
   const kS = SITES.snigelK
-  if (kS) { const T = SNIGEL_TANK.lot, [x, z] = snigelAt((T[0] + T[1]) / 2, (T[2] + T[3]) / 2); lots.push({ id: 'snigel', x, z, a: SITES.snigelFace, w: (T[1] - T[0]) * kS, d: (T[3] - T[2]) * kS, open: true, level: true, flat: true, k: ROAD_UP * kS / TOP, gates: [[20.5, 3.4], [-16, 3.4]] }) }
+  if (kS) { const T = SNIGEL_TANK.lot, [x, z] = snigelAt((T[0] + T[1]) / 2, (T[2] + T[3]) / 2); lots.push({ id: 'snigel', x, z, a: SITES.snigelFace, w: (T[1] - T[0]) * kS, d: (T[3] - T[2]) * kS, open: true, level: true, flat: true, k: ROAD_UP * kS / TOP, gates: SITES.snigelGates.map(x => [(x - (T[0] + T[1]) / 2) * kS, 3.4]) }) }
   const out = []
   // where the road (or small road) begins, out from p along f: { t, lane }, or null
   const reach = (p, f, far = 17) => { for (let t = -.4; t < far; t += .2) { const x = p[0] + f[0] * t, z = p[1] + f[1] * t; if (L.roadD(x, z) <= 0) { let a = t - .2, b = t; for (let i = 0; i < 6; i++) { const m = (a + b) / 2; if (L.roadD(p[0] + f[0] * m, p[1] + f[1] * m) <= 0) b = m; else a = m } return { t: b, lane: false } }; if (L.laneD(x, z) <= 0) return { t, lane: true } } return null }

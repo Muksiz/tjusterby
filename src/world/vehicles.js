@@ -2383,7 +2383,8 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
   // (a map with its own lots on its own roads gives them: L.map.meets)
   const MEETS = L.map.meets ?? [['kungsporten', KUNGS_MEET], ['snigel', SNIGEL_MEET]]
   function meetStep(dt) {
-    if (!RAGG_KINDS.length) return
+    // (none where neither car park has a road the cars can take)
+    if (!RAGG_KINDS.length || !MEETS.length) return
     const rs = cars.filter(c => c.ragg)
     // (the news once the first of them has parked)
     if (meetNews && rs.some(c => c.P?.park && c.s > c.P.park.s - 1)) { hooks.onMeet?.(meetNews); meetNews = null }

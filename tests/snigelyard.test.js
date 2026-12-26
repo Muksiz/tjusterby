@@ -9,7 +9,7 @@ import { articulate } from '../src/world/vehicles.js'
 import { lastbil, KINGPIN } from '../src/assets/vehicles/tanker.js'
 import { Path, sampleCurve } from '../src/world/geo.js'
 import { radiusAt } from '../src/world/corners.js'
-import { SNIGEL_TANK as T, SNIGEL_PUMPS, SNIGEL_MEET, SNIGEL_YARD as Y, snigelTankWays } from '../src/world/land.js'
+import { SNIGEL_TANK as T, SNIGEL_PUMPS, SNIGEL_MEET, SNIGEL_YARD as Y, snigelTankWays, snigelGateWays } from '../src/world/land.js'
 import { TYPES } from '../src/world/roadgraph.js'
 
 const K = .7
@@ -101,5 +101,26 @@ describe("Snigel's yard", () => {
   test('the canopy stands clear of the tankers: east of where they stand at the lids', () => {
     // (the roof 17 wide over the islands; a tanker at T.park, 2.6 wide at full size)
     expect(SNIGEL_PUMPS.X - 8.5).toBeGreaterThan(T.park[0] + 1.3 * K + 1.5)
+  })
+})
+
+describe('along a street, with a way in at each end of its front', () => {
+  // (the street a little askew, 31 out, as Harabackagatan runs past the new Borgå's Snigel)
+  const line = Array.from({ length: 60 }, (_, i) => [50 - i * 2, 31 + i * .05]), gates = [7, -37.5], G = snigelGateWays(line, gates)
+  const streetAt = x => 31 + (50 - x) / 2 * .05, off = TYPES.vag.lane
+  test('the tankers turn in from the near lane and out onto the far one, in long curves', () => {
+    expect(G.inn[0][1]).toBeCloseTo(streetAt(G.inn[0][0]) - off, 1)
+    expect(G.out.at(-1)[1]).toBeCloseTo(streetAt(G.out.at(-1)[0]) + off, 1)
+    for (const w of [G.inn, G.out]) for (let i = 1; i < w.length - 1; i++) expect(radiusAt(w, i)).toBeGreaterThan(7.5)
+  })
+  test('through the ways in, not over the grass between them', () => {
+    const [front, kerb] = [T.lot[3], 31 - TYPES.vag.w / 2]
+    G.inn.forEach(p => { if (p[1] > front && p[1] < kerb - 2) expect(Math.abs(p[0] - gates[0])).toBeLessThan(4.2) })
+    G.out.forEach(p => { if (p[1] > front && p[1] < kerb - 2) expect(Math.abs(p[0] - gates[1])).toBeLessThan(4.2) })
+    expect(G.inn.at(-1)[1]).toBeCloseTo(T.inZ, 5)
+  })
+  test('whichever way round the street is drawn', () => {
+    const H = snigelGateWays([...line].reverse(), gates)
+    H.inn.forEach((p, i) => { expect(p[0]).toBeCloseTo(G.inn[i][0], 5); expect(p[1]).toBeCloseTo(G.inn[i][1], 5) })
   })
 })

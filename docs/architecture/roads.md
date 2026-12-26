@@ -162,7 +162,7 @@ The car parks (Snigel's lot and apron, Kungsporten's, Biltema's: `kit.js asphalt
   `setHouse` and `setOne` move them; a one-off on a lot has its way in to the road laid again (`cityaprons.js`).
 - **Loose ends join:** a road drawn or dragged to end against another (its end within that one's width, `mapedit.js besideRoad`) is
   joined to it, at a roundabout from its edge (`fromRing`). Small roads can be laid in round stones too (Bullerstensväg).
-- **The Borgå draft's own edits:** `src/world/cityedits.json`, made on the draft map (`citydraft.js`), applied to it as a browser's
+- **The new Borgå's own edits:** `src/world/cityedits.json`, made on the map with the new Borgå on (`citydraft.js`; `?stad=0`: the old), applied to it as a browser's
   own; `bun scripts/takeedits.js text.json draft` adds a map check's text to it. Its districts are made by `bun scripts/citygen.js`
   (round the centre) and `bun scripts/citygen.js south` (Estbacka, Ernestas, Ölstens, Hammars, Haikko, Tolkis: `southplan.json`).
 - **The editor kept quick:** the map check's page (`index.js mapStill`) has no traffic, clock or sound, and is drawn only
