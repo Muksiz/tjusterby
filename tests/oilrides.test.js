@@ -34,11 +34,11 @@ describe('where they stand', () => {
     }
     expect(bad).toEqual([])
   })
-  test('not in a tanker\'s way, nor out in the middle of a road', () => {
+  test('not in a tanker\'s way, nor in a road', () => {
     const bad = []
     const { bays, lots } = createTrucks({ rnd: lcg(1) }).routes
     for (const s of [...VANS, ...RACKS]) for (const r of [...bays, ...lots]) if (r.p.some(([x, z]) => Math.hypot(x - s.x, z - s.z) < 3.6)) { bad.push([s.at, s.x, s.z]); break }
-    for (const s of [...VANS, ...RACKS]) if (onRoad(s.x, s.z, -4)) bad.push(['road', s.at, s.x, s.z])
+    for (const s of [...VANS, ...RACKS]) if (onRoad(s.x, s.z, 1)) bad.push(['road', s.at, s.x, s.z])
     expect(bad).toEqual([]); expect(ROAD_RECTS.length).toBeGreaterThan(4)
   })
   test('one can stand beside every one, within reach, and walk off from there to the asphalt', () => {
@@ -87,6 +87,19 @@ describe('at the wheel', () => {
     const b = bike(R, -140, Z0, 0)
     go(R, { f: 1 }, 3); go(R, { jump: true }, 2); expect(b.v).toBeLessThan(.2)
   })
+  // (as the game goes on after the player looked at another window: the first frame can have no time in it)
+  test('a frame with no time in it changes nothing, standing still or moving', () => {
+    const R = createRides({ env })
+    for (const kind of ['van', 'bike']) for (const v of [0, 5]) {
+      const q = R.list.find(o => o.kind === kind); R.park(q); R.enter(q); q.v = v
+      const before = structuredClone({ ...q, K: null })
+      for (const dt of [0, -.01]) expect(R.drive({}, dt)).toEqual({ hit: 0, gate: false, land: 0, fell: false })
+      expect({ ...q, K: null }).toEqual(before)
+      go(R, { f: 1, s: .3 }, .5)
+      for (const [k, n] of Object.entries(q)) if (typeof n === 'number') expect([kind, k, Number.isFinite(n)]).toEqual([kind, k, true])
+      R.on = null
+    }
+  })
   test('it turns the way it is steered, both ahead and astern', () => {
     const R = createRides({ env }), q = van(R, -140, Z0, 0)
     go(R, { f: 1, s: 1 }, 1.6)
@@ -130,11 +143,12 @@ describe('at the wheel', () => {
     go(B, { f: 1 }, 3)
     expect(b.x).toBeLessThan(door[0] - .5)
   })
-  test('a bicycle leans into its bends, goes faster with Shift and slower in the grass', () => {
+  test('a bicycle leans into its bends, is faster than running but slower than a van, in the grass too, and no faster with Shift', () => {
     const R = createRides({ env }), q = bike(R, -140, Z0, 0)
-    go(R, { f: 1 }, 6); const slow = q.v
-    go(R, { f: 1, run: true }, 5); expect(q.v).toBeGreaterThan(slow + 2)
-    go(R, { f: 1, s: 1, run: true }, .6); expect(q.h).toBeLessThan(0); expect(q.lean).toBeLessThan(-.05)
+    go(R, { f: 1 }, 8); expect(q.v).toBeGreaterThan(BODY.run * 1.2); expect(q.v).toBeLessThan(KINDS.van.top * .6)
+    const v = q.v; go(R, { f: 1, run: true }, 1); expect(Math.abs(q.v - v)).toBeLessThan(.3); go(R, { f: 1 }, 1.5)
+    expect(KINDS.bike.top * KINDS.bike.rough).toBeGreaterThan(BODY.run)
+    go(R, { f: 1, s: 1 }, .6); expect(q.h).toBeLessThan(0); expect(q.lean).toBeLessThan(-.05)
   })
 })
 
@@ -147,6 +161,14 @@ describe('in and out', () => {
     R.update(5, p); expect([q.x, q.z]).toEqual([x, z])
     // (nor can one walk through it)
     const o = { x: 0, z: 0 }; expect(R.push(q.x, q.z, q.y, BODY.r, o)).toBe(true); expect(R.push(o.x, o.z, q.y, BODY.r, o)).toBe(false)
+  })
+  test('jumping out at full speed stops it at once, and it can be got into again', () => {
+    for (const get of [van, bike]) {
+      const R = createRides({ env }), q = get(R, -140, GATE_AT.z, 0); go(R, { f: 1 }, 5); expect(q.v).toBeGreaterThan(6)
+      const { x, z } = q, p = R.exit()
+      expect([R.on, q.v]).toEqual([null, 0])
+      R.update(1, p); expect([q.x, q.z]).toEqual([x, z]); expect(R.near(p.x, p.z, p.y)).toBe(q)
+    }
   })
   test('two rides don\'t drive through one another', () => {
     const R = createRides({ env }), other = R.list.filter(o => o.kind === 'van')[1]; other.home = { x: -100, z: GATE_AT.z, h: Math.PI / 2 }; R.park(other)

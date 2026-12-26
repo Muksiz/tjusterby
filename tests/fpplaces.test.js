@@ -2,11 +2,9 @@
 // time, one switch at a time, back on the map when something fails; the places' ways in on the map; and the house's
 // side of the contract (world/home/homeworld.js): its HUD texts, its sounds, its shadows following the frame budget.
 import '../scripts/lib/canvas-stub.js'
-import { beforeAll, describe, expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { createPlaceSwitch } from '../src/world/fpplaces.js'
 import { createOuting } from '../src/story/drive.js'
-import { PLACES } from '../src/story/places.js'
 import { homeEntryAt, playerHomeExitPose, homeLocalToWorld, PLAYER_HOME } from '../src/world/playerhome.js'
 import { HOME_LAYOUT, HOME_SPAWN } from '../src/world/home/homeplan.js'
 import { roofOver } from '../src/assets/home/pieces.js'
@@ -170,15 +168,6 @@ describe('the ways in from the map', () => {
     expect(placeAt(x0 + 200, z0)).toBe(null)
   })
 
-  test('the map builds no places of its own: they are the game\'s page\'s', () => {
-    const src = f => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8')
-    for (const f of ['world/index.js', 'tycoon/main.js']) expect(src(f)).not.toMatch(/homeworld|bathworld|oilworld|cabinworld|datacenterworld|createPlaceSwitch/)
-  })
-
-  test('every place says where one is going, and can be loaded', () => {
-    for (const p of Object.values(PLACES)) { expect(typeof p.load).toBe('function'); expect(p.entering.length).toBeGreaterThan(0) }
-  })
-
   test('daylight gives the night and dusk the sky would, with no sky to draw', () => {
     for (const tod of [0, .2, .34, .6, .68, .75, .85, .95]) {
       const d = daylight(tod)
@@ -203,16 +192,24 @@ describe('the house as a place (homeworld.js)', () => {
     const place = await buildHomeWorld({ el, keys: { held: new Set(), fast: false }, quality: 'high', onState: st => states.push(st), onSound: n => sounds.push(n), ...more })
     return { place, states, sounds }
   }
+  // one house for the tests that need nothing special of it (it takes seconds to build): as it was when it was new
+  let shared = null
+  const home = async () => {
+    if (!shared) { const driven = []; shared = { ...await build({ onDrive: k => driven.push(k) }), driven }; shared.start = shared.place.keep() }
+    shared.states.length = shared.sounds.length = 0
+    shared.place.back(shared.start)
+    return shared
+  }
+  afterAll(() => shared?.place.dispose())
 
   test('its lens and HUD texts come with it', async () => {
-    const { place, states } = await build()
+    const { place, states } = await home()
     expect(place.fov).toBe(HOME_FOV)
     const st = states.at(-1)
     expect(st.sitting).toBe(null)
     expect(st.hint).toBeUndefined()
     // (nothing says that one can go out: one walks off the plot)
     expect(st.exit).toBeUndefined()
-    place.dispose()
   })
 
   test("the game starts in the hammock, looking up at the roof; getting up one stands on the floor beside it", async () => {
@@ -234,7 +231,7 @@ describe('the house as a place (homeworld.js)', () => {
   })
 
   test('the front door is shut when one comes in, and E opens and shuts it', async () => {
-    const { place, sounds } = await build(), door = place.scene.getObjectByName('home-door-front'), camera = new THREE.PerspectiveCamera(), { night, twilight, dir } = daylight(.34)
+    const { place, sounds } = await home(), door = place.scene.getObjectByName('home-door-front'), camera = new THREE.PerspectiveCamera(), { night, twilight, dir } = daylight(.34)
     const wait = () => { for (let i = 0; i < 60; i++) place.update(i / 60, 1 / 60, camera, { night, twilight, tod: .34, sun: dir, winterK: 0, weather: { mode: 'clear' } }) }
     const shut = door.rotation.y
     expect(Math.abs(shut)).toBeCloseTo(Math.PI / 2, 5)
@@ -243,30 +240,28 @@ describe('the house as a place (homeworld.js)', () => {
     expect(door.rotation.y).toBeCloseTo(0, 5)
     place.interact(); wait()
     expect(door.rotation.y).toBeCloseTo(shut, 5); expect(sounds).toEqual(['doorOpen', 'doorShut'])
-    place.dispose()
-  })
-
-  test('E at the car at home drives it off, once', async () => {
-    const driven = [], { place } = await build({ onDrive: k => driven.push(k) }), at = HOME_LAYOUT.supra
-    expect(place.scene.getObjectByName('home-supra').visible).toBe(true)
-    expect(place.scene.getObjectByName('home-m5')).toBeUndefined()
-    place.look(at.x + 1.4, at.z, Math.PI / 2)
-    expect(place.interact()).toBe(true); expect(place.interact()).toBe(false)
-    expect(driven).toEqual(['supra'])
-    place.dispose()
   })
 
   test('nothing of the side walls sticks out through the roof', async () => {
-    const { place } = await build(), { house: h } = HOME_LAYOUT, solid = []
+    const { place } = await home(), { house: h } = HOME_LAYOUT, tris = [], v = [0, 1, 2].map(() => new THREE.Vector3())
     place.scene.updateMatrixWorld(true)
-    place.scene.traverse(o => { if (o.isMesh && !o.material.transparent && o.castShadow) solid.push(o) })
+    // (only the triangles by the eaves, where the rays go down: the house has hundreds of thousands)
+    const by = (p, x) => Math.min(p[0].x, p[1].x, p[2].x) <= x + .02 && Math.max(p[0].x, p[1].x, p[2].x) >= x - .02
+    place.scene.traverse(o => {
+      if (!o.isMesh || o.material.transparent || !o.castShadow) return
+      const P = o.geometry.attributes.position, I = o.geometry.index, n = (I ?? P).count
+      for (let i = 0; i < n; i += 3) {
+        v.forEach((p, k) => p.fromBufferAttribute(P, I ? I.getX(i + k) : i + k).applyMatrix4(o.matrixWorld))
+        if (by(v, h.x1) || by(v, -h.x1)) for (const p of v) tris.push(p.x, p.y, p.z)
+      }
+    })
+    const eaves = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(tris, 3)))
     for (const side of [-1, 1]) for (const x of [h.x1 - .005, h.x1 + .015]) for (let z = h.z0 + .15; z < h.z1 - .1; z += .07) {
-      const hit = new THREE.Raycaster(new THREE.Vector3(side * x, 4, z), new THREE.Vector3(0, -1, 0), 0, 4).intersectObjects(solid, false)[0]
+      const hit = new THREE.Raycaster(new THREE.Vector3(side * x, 4, z), new THREE.Vector3(0, -1, 0), 0, 4).intersectObject(eaves)[0]
       // (the roof's sheets there, or a seam on them)
       expect(hit.point.y).toBeLessThan(roofOver(x) + .08)
       expect(hit.point.y).toBeGreaterThan(roofOver(x) - .02)
     }
-    place.dispose()
   })
 
   test('the blanket lies on top of the hammock, with no stripe of its cloth poking through', async () => {
@@ -284,7 +279,7 @@ describe('the house as a place (homeworld.js)', () => {
   })
 
   test('the sun shines into the garage through its roof window, and only there', async () => {
-    const { place } = await build(), { garage: g } = HOME_LAYOUT, { t0, t1, z0, z1 } = g.window, { E, L, a } = garageSlope()
+    const { place } = await home(), { garage: g } = HOME_LAYOUT, { t0, t1, z0, z1 } = g.window, { E, L, a } = garageSlope()
     place.scene.updateMatrixWorld(true)
     const up = new THREE.Vector3(0, 1, 0), mid = (g.x0 + g.x1) / 2
     const solid = []; place.scene.traverse(o => { if (o.isMesh && !o.material.transparent && o.castShadow) solid.push(o) })
@@ -297,7 +292,6 @@ describe('the house as a place (homeworld.js)', () => {
     expect(open / n).toBeGreaterThan(.6)
     for (const z of [z0 - .6, z1 + .6]) expect(roofed(at((t0 + t1) / 2), z)).toBe(true)
     expect(roofed(2 * mid - at((t0 + t1) / 2), (z0 + z1) / 2)).toBe(true)
-    place.dispose()
   })
 
   test('a car that is away is not there; the button in the garage brings the Supra back', async () => {
@@ -310,53 +304,26 @@ describe('the house as a place (homeworld.js)', () => {
     // (home already: nothing to press for)
     expect(press()).toBe(false); expect(states.at(-1).promptId).not.toBe('recall')
     place.look(supra.x + 1.4, supra.z, Math.PI / 2)
-    expect(place.interact()).toBe(true); expect(calls).toEqual(['recall supra', 'supra'])
+    // (E or F gets in, and the prompt tells of both; F does nothing where there is no car)
+    place.look(0, 0, 0); expect(place.getInOut()).toBe(false)
+    place.look(supra.x + 1.4, supra.z, Math.PI / 2); place.update(2, .05, new THREE.PerspectiveCamera(), { sun: [0, .84, .54] })
+    expect(states.at(-1)).toMatchObject({ prompt: 'Kör', keys: 'EF' })
+    expect(place.getInOut()).toBe(true); expect(calls).toEqual(['recall supra', 'supra'])
     place.dispose()
   })
 
   test('the garden is heard, muffled indoors, with the hour and the weather outside', async () => {
-    const { place } = await build()
+    const { place } = await home()
     const out = { ...place.hear({ x: 0, z: -12 }, { night: .3, winter: 0, weather: { rain: .5, thunder: 0 }, autumn: 0 }) }
     const inside = { ...place.hear({ x: HOME_SPAWN.x, z: 0 }, { night: .3, winter: 0, weather: { rain: .5, thunder: 0 }, autumn: 0 }) }
     expect(inside.birds).toBeLessThan(out.birds)
     expect(inside.rain).toBeLessThan(out.rain)
     expect(out.night).toBe(.3)
     expect(out.sea).toBe(0)
-    place.dispose()
-  })
-
-  test('the same visit follows the sky, snow cover and weather changes', async () => {
-    const { place } = await build()
-    const camera = new THREE.PerspectiveCamera()
-    const sun = place.scene.children.find(o => o.isDirectionalLight && o.castShadow)
-    const change = (tod, winterK, weather) => {
-      const { night, twilight, dir } = daylight(tod)
-      place.update(tod, .016, camera, { night, twilight, tod, sun: dir, winterK, weather })
-    }
-    change(.16, 0, { mode: 'clear' })
-    const morning = sun.position.clone()
-    expect(place.scene.fogNode).toBeTruthy()
-    const haze = place.state().haze
-    expect(sun.intensity).toBeGreaterThan(1)
-    change(.56, 1, { mode: 'mist', mist: 1 })
-    expect(morning.distanceTo(sun.position)).toBeGreaterThan(20)
-    expect(place.state().haze).toBeGreaterThan(haze * 2)
-    change(.85, 1, { mode: 'snow', snow: 1 })
-    expect(place.state().dog.mode).toBe('sleep')
-    // (the one light is the moon's by night: faint, and from the other side)
-    expect(sun.intensity).toBeGreaterThan(0)
-    expect(sun.intensity).toBeLessThan(1)
-    expect(sun.color.b).toBeGreaterThan(sun.color.r)
-    change(.34, 0, { mode: 'overcast', cloud: 1 })
-    expect(sun.intensity).toBe(0)
-    change(.34, 0, { mode: 'storm', cloud: 1, rain: 1, flash: .7 })
-    expect(sun.intensity).toBeGreaterThan(0)
-    place.dispose()
-    expect(place.scene.children).toHaveLength(0)
   })
 
   test('in the hammock: no keys told, the way out of it after 10 seconds', async () => {
-    const { place, states } = await build()
+    const { place, states } = await home()
     const camera = new THREE.PerspectiveCamera(), lie = secs => { for (let t = 0; t < secs; t += .05) place.update(t, .05, camera, { sun: [0, .84, .54] }) }
     for (let visit = 0; visit < 2; visit++) {
       place.look(HOME_LAYOUT.hammock.x, HOME_LAYOUT.hammock.z)
@@ -370,7 +337,6 @@ describe('the house as a place (homeworld.js)', () => {
       lie(3.1)
       expect(place.sitting).toBe(null)
     }
-    place.dispose()
   })
 
   test('getting up from the hammock is seen: the eyes go smoothly from the cloth to standing, and E or keys meanwhile change nothing', async () => {
@@ -405,7 +371,7 @@ describe('the house as a place (homeworld.js)', () => {
   })
 
   test('what one sits down on says so, and nothing says how to get up again: E does it', async () => {
-    const { place, states } = await build(), camera = new THREE.PerspectiveCamera(), { swing, beanbags, loft, house: { floorY: F } } = HOME_LAYOUT
+    const { place, states } = await home(), camera = new THREE.PerspectiveCamera(), { swing, beanbags, loft, house: { floorY: F } } = HOME_LAYOUT
     const [bag] = beanbags
     for (const [id, x, z, yaw, y] of [['sofa', 2.1, 3, Math.PI / 2, F], ['toilet', -2.2, -2.75, Math.PI, F], ['bench', -2.4, -4, 0, F], ['stool', -3.35, 1.5, -Math.PI / 2, F], ['deckchair', -1.4, -7.05, Math.PI / 2, F], ['swing', swing.x, swing.z + 1.2, 0, 0], ['beanbag', bag.x + .7, bag.z, Math.PI / 2, loft.y]]) {
       const wait = () => { for (let t = 0; t < 12; t += .1) place.update(t, .1, camera, { sun: [0, .84, .54] }) }
@@ -419,11 +385,10 @@ describe('the house as a place (homeworld.js)', () => {
       const at = place.state()
       expect(at.sitting).toBe(null); expect(Math.hypot(at.x - from.x, at.z - from.z)).toBeLessThan(.05); expect(at.y).toBeCloseTo(from.y, 1)
     }
-    place.dispose()
   })
 
   test('water is thrown on the sauna stove from inside the sauna only', async () => {
-    const { place, sounds, states } = await build(), camera = new THREE.PerspectiveCamera(), { sauna, floorY = HOME_LAYOUT.house.floorY } = HOME_LAYOUT
+    const { place, sounds, states } = await home(), camera = new THREE.PerspectiveCamera(), { sauna, floorY = HOME_LAYOUT.house.floorY } = HOME_LAYOUT
     const { x, z } = sauna.kiuas, look = (at, to) => { place.look(at, to, Math.atan2(at - x, to - z), 0, floorY); place.update(1, .05, camera, { sun: [0, .84, .54] }) }
     // (in the bathroom, by the glass and in the doorway)
     for (const [at, to] of [[x, sauna.z1 + .4], [-3.2, sauna.z1 + .35], [-2.6, sauna.z1 + .1]]) {
@@ -434,20 +399,18 @@ describe('the house as a place (homeworld.js)', () => {
     look(-3.2, -4)
     expect(states.at(-1)).toMatchObject({ prompt: 'Basta', promptId: 'sauna' }); place.interact()
     expect(sounds).toContain('loyly')
-    place.dispose()
   })
 
   test('the chimney ends well below the ridge, and over the roof it comes through', async () => {
-    const { place } = await build(), { ridgeY } = HOME_LAYOUT.house, solid = []
+    const { place } = await home(), { ridgeY } = HOME_LAYOUT.house, solid = []
     place.scene.updateMatrixWorld(true)
     place.scene.traverse(o => { if (o.isMesh && !o.material.transparent && o.castShadow) solid.push(o) })
     const top = new THREE.Raycaster(new THREE.Vector3(3.15, 12, .35), new THREE.Vector3(0, -1, 0)).intersectObjects(solid, false)[0].point.y
     expect(top).toBeLessThan(ridgeY - 1.5); expect(top).toBeGreaterThan(roofOver(3.15) + 1)
-    place.dispose()
   })
 
   test('what opens and shuts says which of the two E does now, and no more', async () => {
-    const { place, states } = await build(), { doors, hammock } = HOME_LAYOUT
+    const { place, states } = await home(), { doors, hammock } = HOME_LAYOUT
     // (each looked at from a step inside)
     for (const [id, x, z, yaw, first] of [['frontdoor', -1.5, doors.front.z - 1, Math.PI, null], ['blinds', 1.85, 4.6, Math.PI, 'Stäng']]) {
       place.look(x, z, yaw)
@@ -462,7 +425,6 @@ describe('the house as a place (homeworld.js)', () => {
     place.look(hammock.x, hammock.z)
     place.update(1, .05, new THREE.PerspectiveCamera(), { sun: [0, .84, .54] })
     expect(states.at(-1).prompt).toBe('Hängmatta')
-    place.dispose()
   })
 
   test('its sun shadow follows the frame budget and the quality', async () => {
@@ -495,5 +457,45 @@ describe('the house as a place (homeworld.js)', () => {
     place.setQuality('high')
     expect(sun.shadow.mapSize.x).toBe(2048)
     place.dispose()
+  })
+
+  // (the last two in the shared house: the car gone, and the house let go of)
+  test('E at the car at home drives it off, once', async () => {
+    const { place, driven } = await home(), at = HOME_LAYOUT.supra
+    expect(place.scene.getObjectByName('home-supra').visible).toBe(true)
+    expect(place.scene.getObjectByName('home-m5')).toBeUndefined()
+    place.look(at.x + 1.4, at.z, Math.PI / 2)
+    expect(place.interact()).toBe(true); expect(place.interact()).toBe(false)
+    expect(driven).toEqual(['supra'])
+  })
+
+  test('the same visit follows the sky, snow cover and weather changes', async () => {
+    const { place } = await home()
+    const camera = new THREE.PerspectiveCamera()
+    const sun = place.scene.children.find(o => o.isDirectionalLight && o.castShadow)
+    const change = (tod, winterK, weather) => {
+      const { night, twilight, dir } = daylight(tod)
+      place.update(tod, .016, camera, { night, twilight, tod, sun: dir, winterK, weather })
+    }
+    change(.16, 0, { mode: 'clear' })
+    const morning = sun.position.clone()
+    expect(place.scene.fogNode).toBeTruthy()
+    const haze = place.state().haze
+    expect(sun.intensity).toBeGreaterThan(1)
+    change(.56, 1, { mode: 'mist', mist: 1 })
+    expect(morning.distanceTo(sun.position)).toBeGreaterThan(20)
+    expect(place.state().haze).toBeGreaterThan(haze * 2)
+    change(.85, 1, { mode: 'snow', snow: 1 })
+    expect(place.state().dog.mode).toBe('sleep')
+    // (the one light is the moon's by night: faint, and from the other side)
+    expect(sun.intensity).toBeGreaterThan(0)
+    expect(sun.intensity).toBeLessThan(1)
+    expect(sun.color.b).toBeGreaterThan(sun.color.r)
+    change(.34, 0, { mode: 'overcast', cloud: 1 })
+    expect(sun.intensity).toBe(0)
+    change(.34, 0, { mode: 'storm', cloud: 1, rain: 1, flash: .7 })
+    expect(sun.intensity).toBeGreaterThan(0)
+    place.dispose(); shared = null
+    expect(place.scene.children).toHaveLength(0)
   })
 })

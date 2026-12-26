@@ -174,8 +174,6 @@ h1,h2,p{margin:0}
 .lb3.sea{font:italic 500 17px Rubik,sans-serif;color:#e3f4f8;text-shadow:0 1px 3px rgba(0,40,60,.6)}
 .lb3.dir{font:600 13px Rubik,sans-serif;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7)}
 .pop3{position:absolute;left:0;top:0;translate:-50% -100%;font:700 16px Rubik,sans-serif;color:#fff7d6;white-space:nowrap;text-shadow:0 0 3px #16221d,0 1px 2px #16221d,0 0 8px rgba(22,34,29,.6);will-change:transform,opacity}
-.pop3.big{font-size:24px}
-.pop3.gold{color:#ffd35a}
 .pop3.infl{color:#f3d38a}
 /* what the pointer is over, what is followed and the train home, in the pause menu's look (its colours: ../placethemes.css,
    .placehud), with no blur behind them */
@@ -186,14 +184,9 @@ h1,h2,p{margin:0}
 /* centred over the part of the map the ledger leaves free */
 /* the frame rate, as the story's page has it (story/story.css), small and faint in the corner */
 .fps{position:fixed;right:7px;bottom:calc(6px + env(safe-area-inset-bottom));z-index:5;font-size:10px;font-weight:500;line-height:1;font-variant-numeric:tabular-nums;opacity:.6;text-shadow:0 0 3px rgb(0 0 0 / .75),0 1px 2px rgb(0 0 0 / .6);color:#fff;pointer-events:none}
-/* (the speedometer while driving: words alone, as the notices, over the way out of the car) */
-.speed{position:fixed;right:26px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:5;display:grid;justify-items:end;font-size:12.5px;font-weight:500;line-height:1.4;font-variant-numeric:tabular-nums;color:var(--say-soft);text-shadow:var(--shade);pointer-events:none;white-space:nowrap}
-.speed[hidden]{display:none}
-.speed p{margin:0;font-size:13px;color:var(--say)}
-.speed b{font-size:28px;font-weight:500;line-height:1.15;letter-spacing:-.03em}
 /* the GPS in the car (story/gps.js): a piece of the map, in the corner across from the speedometer */
-.gps{position:absolute;left:calc(22px + env(safe-area-inset-left));bottom:calc(22px + env(safe-area-inset-bottom));z-index:2;width:clamp(150px,17vw,250px);aspect-ratio:4/3;border-radius:12px;box-shadow:0 0 0 2px rgb(8 14 11 / .75),0 4px 16px rgb(0 0 0 / .45);pointer-events:none}
-.gps[hidden]{display:none}
+.gps{position:absolute;left:calc(22px + env(safe-area-inset-left));bottom:calc(22px + env(safe-area-inset-bottom));z-index:2;width:clamp(150px,17vw,250px);aspect-ratio:4/3;border-radius:12px;box-shadow:0 0 0 2px rgb(8 14 11 / .75),0 4px 16px rgb(0 0 0 / .45);pointer-events:none;opacity:0;visibility:hidden;transition:opacity .4s,visibility .4s}
+.gps.on{opacity:1;visibility:visible}
 /* debug mode's readout (main.js setDebug): bottom right of the map above the frame rate, over it, never in the way of a click */
 .dbg{position:absolute;right:12px;bottom:46px;z-index:4;max-width:min(360px, calc(100% - var(--inset) - 24px));max-height:calc(100% - 174px);display:flex;flex-direction:column;overflow:hidden;border-radius:12px;background:var(--box);color:var(--text)}
 .dbgh{display:flex;align-items:center;gap:6px;width:100%;padding:7px 12px;border:0;background:none;color:inherit;font-family:inherit;font-weight:700;font-size:12px;line-height:1.2;letter-spacing:.04em;text-transform:uppercase;cursor:pointer}
@@ -248,6 +241,7 @@ body.dbgmode #shopsec,body.dbgmode #projsec{display:none}
 .fpcar,.placeprompt{display:flex;align-items:center;gap:8px;padding:4px;border:0;background:none;color:var(--say);font:inherit;font-size:13px;font-weight:500;text-shadow:var(--shade);cursor:pointer}
 :is(.fpcar,.placeprompt):hover{color:var(--tint)}
 .fpcar:focus-visible{outline:2px solid var(--gold)}
+.fpcar kbd[hidden]{display:none}
 .fpcar svg{width:17px;height:17px;filter:drop-shadow(0 0 3px rgb(0 0 0 / .8))}
 .placeprompt[hidden]{display:none}
 .placeprompt{position:absolute;left:50%;bottom:calc(68px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2;font-size:14px;white-space:nowrap}
@@ -261,17 +255,9 @@ body.dbgmode #shopsec,body.dbgmode #projsec{display:none}
 .youmark:focus-visible{outline:none}
 .youmark:focus-visible i{outline:2px solid var(--text);outline-offset:3px}
 @media (prefers-reduced-motion:no-preference){.youmark i::after{content:'';position:absolute;inset:-3px;border-radius:50%;border:2px solid var(--map);animation:youhere 2.4s ease-out infinite}@keyframes youhere{to{transform:scale(2.6);opacity:0}}}
-/* after a crash: a dimmed view and two lines, as the other notices (no backdrop-filter: the world still moves) */
 /* a wrecked or stuck car stood on the road again (main.js recoverUI) */
 .carblack{position:absolute;inset:0;z-index:4;pointer-events:none;background:#000;opacity:0;transition:opacity .35s}
 .carblack.on{opacity:1}
-.crashveil{position:absolute;inset:0;z-index:3;display:grid;place-items:center;pointer-events:none;background:rgb(0 0 0 / .34);animation:crashFade .45s ease-out both}
-.crashveil[hidden]{display:none}
-.crashbox{padding:20px 24px;text-align:center;color:var(--say);text-shadow:var(--shade)}
-.crashtitle{font-size:clamp(30px,3.4vw,44px);font-weight:500;letter-spacing:-.04em;line-height:1.15}
-.crashsub{margin-top:6px;font-size:14px;font-weight:500;color:var(--say-soft)}
-@keyframes crashFade{from{opacity:0}}
-@media (prefers-reduced-motion:reduce){.crashveil{animation:none}}
 .loader{position:absolute;inset:0;z-index:4;display:grid;place-items:center;padding:20px;background:#0b0c14;overflow:hidden;
   transition:opacity .55s ease,visibility 0s}
 .loader.err{padding:20px 20px 20px calc(var(--cover) + 20px);background:var(--map)}

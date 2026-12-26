@@ -262,11 +262,19 @@ describe('detailed house interior & backyard simulation (homeplan.js)', () => {
     for (const i of HOME_INTERACTABLES) if (Array.isArray(i.label)) expect(i.label.length).toBe(2)
   })
 
+  test('the open front door is in the way out on the deck, but not in the doorway', () => {
+    const world = createHomeEnv(), { front } = HOME_LAYOUT.doors
+    world.doors.front.open = true
+    const along = go({ x: -3.2, z: front.z + .7, y: F, yaw: EAST }, { f: 1 }, 1, world), out = go({ x: -1.5, z: 4.6, y: F, yaw: SOUTH }, { f: 1 }, .8, world)
+    expect(along.x).toBeLessThan(front.x0)
+    expect(out.z).toBeGreaterThan(front.z + 1); expect(out.x).toBeCloseTo(-1.5, 3)
+  })
+
   test('a shut door stops the walker, an open one lets them through', () => {
     const world = createHomeEnv()
     const out = () => go({ x: -1.5, z: 4.6, y: .22, yaw: SOUTH }, { f: 1 }, 1.5, world).z, steam = () => go({ x: -1.97, z: -2.9, y: .22, yaw: NORTH }, { f: 1 }, 1, world).z
     // (the front door is shut to begin with, the sauna's open)
-    expect(out()).toBeLessThan(5.6)
+    expect(out()).toBeLessThan(HOME_LAYOUT.doors.front.z - .25)
     expect(steam()).toBeLessThan(-3.9)
     world.doors.front.open = true; world.doors.sauna.open = false
     expect(out()).toBeGreaterThan(6.2)
@@ -695,22 +703,30 @@ describe('the art on the walls, and the 3D assets', () => {
     }
   })
 
-  test("the front door swings clear of the plant beside it", () => {
-    const interior = buildHomeInterior(), { x0, x1, z } = HOME_LAYOUT.doors.front, F = HOME_LAYOUT.house.floorY
-    interior.group.updateMatrixWorld(true)
+  test('the front door opens out over the deck, clear of its casing and of what stands there', () => {
+    const arch = buildHomeArchitecture(), yard = buildHomeBackyard(), { x0, x1, z } = HOME_LAYOUT.doors.front, { floorY: F, z1 } = HOME_LAYOUT.house, leaf = arch.group.getObjectByName('home-door-front'), v = new THREE.Vector3()
+    arch.shut('front', true, true); arch.shut('front', false)
+    // (never into the hall, all the way from shut to open)
+    do {
+      arch.group.updateMatrixWorld(true)
+      expect(new THREE.Box3().setFromObject(leaf, true).min.z).toBeGreaterThan(z1 - .01)
+    } while (arch.step(.05))
+    arch.group.updateMatrixWorld(true); yard.group.updateMatrixWorld(true)
+    const open = new THREE.Box3().setFromObject(leaf, true)
+    expect(open.max.z).toBeGreaterThan(z + 1.3); expect(open.max.z).toBeLessThan(HOME_LAYOUT.frontDeck.z1)
+    expect(open.max.x).toBeLessThan(x0 + .2)
+    // nothing on the deck stands where it sweeps
     let near = 9
-    interior.group.getObjectByName('home-plants').traverse(o => {
-      if (!o.isMesh) return
-      const P = o.geometry.attributes.position, v = new THREE.Vector3()
-      for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); if (v.y < F + 2.2 && v.x > x0 && v.z < z && v.z > z - 1.6) near = Math.min(near, Math.hypot(v.x - x0, v.z - z)) }
+    yard.group.traverse(o => {
+      const P = o.isMesh && !o.geometry.isInstancedBufferGeometry && o.geometry.attributes.position
+      if (P) for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); if (v.y > F + .03 && v.y < F + 2.2 && v.x > x0 && v.x < x1 + .5 && v.z > z + .1) near = Math.min(near, Math.hypot(v.x - x0, v.z - z)) }
     })
     expect(near).toBeGreaterThan(x1 - x0)
-    expect(near).toBeLessThan(3)
-    interior.dispose()
+    arch.dispose(); yard.dispose()
   })
 
   test('no leaf of the plants on the floors goes into a wall', () => {
-    const { house, bathroom, doors } = HOME_LAYOUT, interior = buildHomeInterior(), v = new THREE.Vector3(), bad = []
+    const { house, bathroom } = HOME_LAYOUT, interior = buildHomeInterior(), v = new THREE.Vector3(), bad = []
     interior.group.updateMatrixWorld(true)
     // (the bath's two walls as they are drawn, 1 to 2 cm inside the lines of the plan)
     const x1 = bathroom.x1 - .02, z1 = bathroom.z1 - .01
@@ -720,7 +736,7 @@ describe('the art on the walls, and the 3D assets', () => {
       for (let i = 0; i < P.count; i++) {
         v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld)
         if (v.y > house.floorY + 2.6) continue
-        if (v.z > doors.front.z || v.x < x1 && v.z < z1 && v.z > z1 - .1 || v.z < z1 && v.x < x1 && v.x > x1 - .1) bad.push(v.toArray().map(n => +n.toFixed(2)).join())
+        if (v.z > house.z1 - .11 || v.x < x1 && v.z < z1 && v.z > z1 - .1 || v.z < z1 && v.x < x1 && v.x > x1 - .1) bad.push(v.toArray().map(n => +n.toFixed(2)).join())
       }
     })
     expect(bad).toEqual([])

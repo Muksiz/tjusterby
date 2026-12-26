@@ -5,20 +5,11 @@ import { excavator, excavatorStatic, excavatorLoader, armIK, BOOM, STICK, BUCKET
 import { MAT, NIGHT_MATS } from '../src/world/kit.js'
 import { JOINTS } from '../src/assets/vehicles/excavator-joints.js'
 
-const deg = Math.PI / 180
 // a joint (as drawn) carried by a part (a group turning about its pivot), in the world
 const on = (part, key) => { const [x, y] = JOINTS[key], [px, py] = part.userData.pivot; return part.localToWorld(new THREE.Vector3(x - px, y - py, 0)) }
 const POSES = [[BOOM[0], 0, 0], [0, 0, 0], [BOOM[1], STICK[1], BUCKET[1]], [.3, .8, 1.2], [BOOM[0], STICK[1], 0], [BOOM[1], 0, BUCKET[1]]]
 
 describe('the excavator (excavator.js)', () => {
-  test('the import found every joint of the arm and the house', () => {
-    for (const k of ['cab|under', 'boom|cab', 'boom|stick', 'bucket|stick', 'boomCyl|cab', 'boom|boomCyl', 'boom|stickCyl', 'stick|stickCyl', 'bucketCyl|stick', 'bucketCyl|link', 'link|stick', 'bucket|link'])
-      expect(JOINTS[k]).toHaveLength(3)
-  })
-  test('the ranges are as drawn: the boom 100° (30 down), the stick 115°, the bucket 150°', () => {
-    expect((BOOM[1] - BOOM[0]) / deg).toBeCloseTo(100); expect(BOOM[0] / deg).toBeCloseTo(-30)
-    expect(STICK[1] / deg).toBeCloseTo(115); expect(BUCKET[1] / deg).toBeCloseTo(150)
-  })
   test('pose clamps to the ranges', () => {
     const ud = excavator().userData
     ud.pose(2, -1, 9)

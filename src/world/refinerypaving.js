@@ -5,7 +5,7 @@
 // (asphalt.js), so paint is a tint over 1 and the texture's cracks and flecks show through it.
 import * as THREE from 'three/webgpu'
 import { rng, smooth } from './geo.js'
-import { TERMINAL, BAYS, BAY_X, CANOPY, PARKING, GATE, UNITS, FENCE } from './refineryplan.js'
+import { TERMINAL, BAYS, BAY_X, CANOPY, PARKING, GATE, UNITS, FENCE, COURT, FLARE_IN, STAFF_LOT, STAFF_WAY, STAFF_BAYS, BAY_W, BAY_D, YARD } from './refineryplan.js'
 import { roadRect, within, noise, siteGrid, paveAt, inOld, GRID } from './refinerygreen.js'
 
 export const UV = .3              // one texture tile covers 1 / UV units
@@ -196,4 +196,41 @@ export function pavingFringe(heightAt) {
   const S = surface()
   paved(0, FRINGE, fill(S, shared((x, z, v) => vertex(S, x, heightAt(x, z) + LIFT.ground, z, [...groundTint(x, z), Math.max(0, 1 - v / FRINGE) ** 1.4]))))
   return S
+}
+
+// ---------- before the gate ----------
+// the forecourt between the end of Hamnvägen and the gate and the staff car park beside it (refineryplan.js), YARD_UP over
+// the site's level y: newer asphalt than the site's, the road's lines led on to the gate's two lanes, and the bays marked
+export const YARD_UP = LIFT.road
+export function yardMarkings() {
+  const out = [], line = (a, b, w, c) => out.push({ a, b, w, c }), x0 = GATE.end[0], x1 = COURT[2]
+  // from the road's middle line to the guard house's island, and the way in's arrow and the way out's
+  line([x0 + .3, 1555.1], [x1 - 1, GATE.z], .16, YELLOW)
+  for (const s of [-1, 1]) {
+    const z = GATE.z + s * GATE.lane, x = x1 - 5.4, d = s
+    line([x - 1.2 * d, z], [x + 1.1 * d, z], .2, WHITE)
+    for (const k of [-1, 1]) line([x + 1.3 * d, z], [x + .4 * d, z + .6 * k], .2, WHITE)
+  }
+  // the bays: a line on either side of each
+  for (const n of [true, false]) {
+    const row = STAFF_BAYS.filter(b => b.n === n), z0 = row[0].z - BAY_D / 2, z1 = row[0].z + BAY_D / 2, l = row[0].x - BAY_W / 2
+    for (let i = 0; i <= row.length; i++) line([l + i * BAY_W, z0], [l + i * BAY_W, z1], .11, WHITE)
+  }
+  return out
+}
+// { pos, col, uv, idx }, as pavingSurface's
+export function yardSurface(y) {
+  const S = surface(), r = rng(19), tar = (x, z) => weathered(ROAD, x, z, .6), h = y + YARD_UP
+  for (const q of YARD) tiled(S, q, h, tar)
+  fan(S, FLARE_IN, h, tar)
+  for (const { a, b, w, c } of yardMarkings()) { const k = r.range(.75, 1); fan(S, stripPts(a, b, w), h + .02, c.map(v => v * k)) }
+  return S
+}
+// the kerb round it, open where the road and the gate are: lines of [x, z]
+export function yardKerbs() {
+  const [cx0, cz0, cx1, cz1] = COURT, [lx0, lz0, lx1, lz1] = STAFF_LOT, [a, b, c, d] = FLARE_IN
+  return [
+    [a, b, [cx0, cz0], [STAFF_WAY[0], lz1], [lx0, lz1], [lx0, lz0], [lx1, lz0], [lx1, lz1], [STAFF_WAY[2], cz0], [cx1 - .5, cz0]],
+    [d, c, [cx0, cz1], [cx1 - .5, cz1]],
+  ]
 }

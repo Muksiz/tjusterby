@@ -76,6 +76,24 @@ const roundTop = (r, to = r) => [0, .3, .5, .7, .82, .92].map(k => Math.min(k * 
 const TAU = Math.PI * 2
 // how high a step up is taken as a stair rather than a ledge, and the walker's own size: oilwalk.js
 export const CELL = 6
+// how far under a grating's own top its edges lie, and twice that the last step of a flight up to it: they reach in over one
+// another, and what lies at the same height flickers
+const SUNK = .012
+
+// The bars of a ladder's safety cage, as real ones are built (WAC 296-876-60070, which OSHA's rules match): hoops bolted to
+// the ladder's side rails (RAIL_AT out from its middle) at most 1.2 m apart, from 2.3 m over its foot, the lowest wider, to
+// 1.07 m over its top, and upright bars inside them, 0.24 m apart or less. Each bar: [from, to, thickness, height], its ends as [how far
+// behind the rungs, height, how far aside]
+export const RAIL_AT = .24
+const HOOP = [[0, RAIL_AT], [.1, .35], [.33, .385], [.54, .31], [.69, .165], [.74, 0], [.69, -.165], [.54, -.31], [.33, -.385], [.1, -.35], [0, -RAIL_AT]]
+export function cageBars(y0, y1) {
+  const from = y0 + 2.3, to = y1 + 1.07, n = Math.ceil((to - from) / 1.2), bars = []
+  // (the flare: a tenth of a metre wider all round, but for the ends, which stay on the rails)
+  const at = (k, i) => { const [b, s] = HOOP[i], end = i === 0 || i === HOOP.length - 1, w = k || end ? 1 : 1.14; return [b * w, from + (to - from) * k / n, s * (k || end ? 1 : 1.26)] }
+  for (let k = 0; k <= n; k++) for (let i = 1; i < HOOP.length; i++) bars.push([at(k, i - 1), at(k, i), .02, .06])
+  for (let i = 1; i < HOOP.length - 1; i++) bars.push([at(0, i), at(1, i), .025, .025], [at(1, i), at(n, i), .025, .025])
+  return bars
+}
 
 // ---------- the site ----------
 // at(x, y, z, a, fn): what fn builds stands there, turned by a quarter turns. chunk(name): what follows goes into that piece
@@ -86,7 +104,7 @@ export const CELL = 6
 // deep: it lies under the ground, so the undersides of what stands low are seen too
 export function createSite({ lift = null, deep = false } = {}) {
   const L = lift && { f: lift }, up = (x, z) => L ? L.f(x, z) : 0, openings = []
-  const chunks = new Map(), decks = [], ramps = [], helixes = [], solids = [], ladders = [], lamps = [], steams = [], rails = [], spots = [], signs = [], flames = [], plants = [], fans = [], olds = [], panes = [], screens = [], people = []
+  const chunks = new Map(), decks = [], ramps = [], helixes = [], solids = [], ladders = [], lamps = [], steams = [], rails = [], spots = [], signs = [], flames = [], plants = [], fans = [], olds = [], panes = [], screens = [], people = [], socks = []
   let ch = null, ox = 0, oy = 0, oz = 0, q = 0, old = 0, trim = PAINT.steel
   const X = (x, z) => ox + (q === 0 ? x : q === 1 ? z : q === 2 ? -x : -z), Z = (x, z) => oz + (q === 0 ? z : q === 1 ? -x : q === 2 ? -z : x)
   const DX = (x, z) => q === 0 ? x : q === 1 ? z : q === 2 ? -x : -z, DZ = (x, z) => q === 0 ? z : q === 1 ? -x : q === 2 ? -z : x
@@ -94,7 +112,7 @@ export function createSite({ lift = null, deep = false } = {}) {
   // (from the world back into the frame that is being built in)
   const local = (wx, wz) => q === 0 ? [wx - ox, wz - oz] : q === 1 ? [oz - wz, wx - ox] : q === 2 ? [ox - wx, oz - wz] : [wz - oz, ox - wx]
   const S = {
-    chunks, decks, ramps, helixes, solids, rails, ladders, lamps, steams, spots, signs, flames, plants, fans, olds, panes, screens, people,
+    chunks, decks, ramps, helixes, solids, rails, ladders, lamps, steams, spots, signs, flames, plants, fans, olds, panes, screens, people, socks,
     // (near: all of it is drawn only from within so many metres: what is inside a house)
     // room: the storey of a house it is in ({ x, z, w, d, y, stairs: [x, z] }): from another storey of it none of it is drawn
     chunk(name, { near = 0, room = null } = {}) { ch = chunks.get(name); if (!ch) chunks.set(name, ch = { name, near, room, main: new Buf(L), fine: new Buf(L), grate: new Buf(L), softs: [] }); return S },
@@ -161,6 +179,23 @@ export function createSite({ lift = null, deep = false } = {}) {
       }
       for (const q2 of model.softs) ch.softs.push({ ...q2, at: q2.at.map(([lx, ly, lz]) => { const [px, pz] = put(lx, lz); return [X(px, pz), y + oy + ly * k + up(X(px, pz), Z(px, pz)), Z(px, pz)] }) })
       if (solid) for (const o of model.solids) { const [px, pz] = put(o.x ?? 0, o.z ?? 0); if (o.r) S.post(px, pz, o.r * k, y + o.y0 * k, y + o.y1 * k, { fall: o.fall }); else if (o.hw) { const t = Math.abs(c) * o.hw + Math.abs(s) * o.hd, e = Math.abs(s) * o.hw + Math.abs(c) * o.hd; S.wall(px, pz, t * 2 * k, e * 2 * k, y + o.y0 * k, y + o.y1 * k) } }
+      return S
+    },
+    // a model (createModel) at any tilt: X1, Y1, Z1 are which way its x, y and z point in the world (unit vectors). Only
+    // drawn: it brings nothing one bumps into
+    place(model, x, y, z, X1, Y1, Z1) {
+      const to = (a, b, c, i) => a * X1[i] + b * Y1[i] + c * Z1[i]
+      for (const w of ['main', 'fine']) {
+        const m = model[w], b = ch[w], o = b.n, p = { r: 0, g: 0, b: 0, gloss: 0, glow: 0, rust: 0, room: 0, tex: 255 }
+        // (raised as one piece, not bent by the ground under it)
+        const h = y + oy + up(X(x, z), Z(x, z))
+        for (let i = 0; i < m.n; i++) {
+          const j = i * 3, k = i * 4, a = m.pos[j], e = m.pos[j + 1], c = m.pos[j + 2], na = m.nrm[k] / 127, ne = m.nrm[k + 1] / 127, nc = m.nrm[k + 2] / 127, wx = X(x, z) + to(a, e, c, 0), wz = Z(x, z) + to(a, e, c, 2)
+          p.r = m.col[k]; p.g = m.col[k + 1]; p.b = m.col[k + 2]; p.gloss = m.col[k + 3]; p.glow = m.aux[k]; p.rust = m.aux[k + 1]; p.room = m.aux[k + 2]; p.tex = m.aux[k + 3]
+          b.v(wx, h + to(a, e, c, 1) - up(wx, wz), wz, to(na, ne, nc, 0), to(na, ne, nc, 1), to(na, ne, nc, 2), p)
+        }
+        for (let i = 0; i < m.m; i += 3) b.t(o + m.idx[i], o + m.idx[i + 1], o + m.idx[i + 2])
+      }
       return S
     },
     // the soft dark there is under a table or where a wall meets the floor (light: a pool of light instead): a patch w by d
@@ -312,13 +347,13 @@ export function createSite({ lift = null, deep = false } = {}) {
           ramps.push({ x0: X(px, pz) + Math.sign(X(px, pz) - X(ex, ez)) * o, z0: Z(px, pz) + Math.sign(Z(px, pz) - Z(ex, ez)) * o, x1: X(ex, ez) - Math.sign(X(px, pz) - X(ex, ez)) * o, z1: Z(ex, ez) - Math.sign(Z(px, pz) - Z(ex, ez)) * o, w: W * 2, y0: y + oy + yp, y1: y + oy + ye })
           // (level from side to side, as the ramp under the feet is)
           if (draw) for (const s of see ? [1, -1] : [1]) { const v = (x, z, h) => { const wx = X(x, z), wz = Z(x, z); return b.v(wx, y + oy + (s > 0 ? 0 : -.05) + h - up(wx, wz), wz, 0, s, 0, c) }, [A, B, E, F] = lx ? [v(px, z0, yp), v(ex, z0, ye), v(ex, z1, ye), v(px, z1, yp)] : [v(x0, pz, yp), v(x1, pz, yp), v(x1, ez, ye), v(x0, ez, ye)]; b.q(A, B, E, F) }
-          if (draw && edge) for (const s of [-1, 1]) if (lx) S.bar(px, y - .08, cz + s * W, ex, y - .08, cz + s * W, .06, trim, { h: .16 }); else S.bar(cx + s * W, y - .08, pz, cx + s * W, y - .08, ez, .06, trim, { h: .16 })
+          if (draw && edge) for (const s of [-1, 1]) if (lx) S.bar(px, y - .08 - SUNK, cz + s * W, ex, y - .08 - SUNK, cz + s * W, .06, trim, { h: .16 }); else S.bar(cx + s * W, y - .08 - SUNK, pz, cx + s * W, y - .08 - SUNK, ez, .06, trim, { h: .16 })
         }
       } else decks.push({ x0: Math.min(ax, bx), x1: Math.max(ax, bx), z0: Math.min(az, bz), z1: Math.max(az, bz), y: y + oy + h0, thick, name })
       if (slopes) ; else if (draw && see) {
         const b = ch.grate, c = P(p), v = (x, z, n) => b.v(X(x, z), y + oy + (n > 0 ? 0 : -.05), Z(x, z), 0, n, 0, c)
         b.q(v(x0, z1, 1), v(x1, z1, 1), v(x1, z0, 1), v(x0, z0, 1)); b.q(v(x0, z0, -1), v(x1, z0, -1), v(x1, z1, -1), v(x0, z1, -1))
-        if (edge) { for (const z of [z0, z1]) S.box(cx, y - .16, z, w, .16, .06, trim); for (const x of [x0, x1]) S.box(x, y - .16, cz, .06, .16, d, trim) }
+        if (edge) { for (const z of [z0, z1]) S.box(cx, y - .16 - SUNK, z, w, .16, .06, trim); for (const x of [x0, x1]) S.box(x, y - .16 - SUNK, cz, .06, .16, d, trim) }
       } else if (draw) S.box(cx, y - thick, cz, w, thick, d, p)
       if (rail) for (const k in rail) {
         const along = k === 'n' || k === 's', a = along ? x0 : z0, e = along ? x1 : z1, c = k === 'n' ? z0 + .05 : k === 's' ? z1 - .05 : k === 'w' ? x0 + .05 : x1 - .05
@@ -376,7 +411,7 @@ export function createSite({ lift = null, deep = false } = {}) {
       const ax = X(x0, z0), az = Z(x0, z0), bx = X(x1, z1), bz = Z(x1, z1)
       ramps.push({ x0: ax, z0: az, x1: bx, z1: bz, w, y0: y0 + oy + up(ax, az), y1: y1 + oy + up(bx, bz) })
       const l = Math.hypot(x1 - x0, z1 - z0), dx = (x1 - x0) / l, dz = (z1 - z0) / l, nx = -dz, nz = dx, n = Math.max(2, Math.round(Math.abs(y1 - y0) / .19)), W = w / 2, run = l / n
-      for (let k = 0; k < n; k++) { const t = (k + .5) / n, y = y0 + (y1 - y0) * (k + 1) / n, cx = x0 + (x1 - x0) * t, cz = z0 + (z1 - z0) * t, h = open ? .04 : (y1 - y0) / n + .02; S.box(cx, y - h, cz, dx ? run + .02 : w, h, dx ? w : run + .02, p, { fine: open }) }
+      for (let k = 0; k < n; k++) { const t = (k + .5) / n, y = y0 + (y1 - y0) * (k + 1) / n - (k === n - 1 ? 2 * SUNK : 0), cx = x0 + (x1 - x0) * t, cz = z0 + (z1 - z0) * t, h = open ? .04 : (y1 - y0) / n + .02; S.box(cx, y - h, cz, dx ? run + .02 : w, h, dx ? w : run + .02, p, { fine: open }) }
       for (const s of [-1, 1]) {
         S.bar(x0 + nx * W * s, y0 - .02, z0 + nz * W * s, x1 + nx * W * s, y1 - .02, z1 + nz * W * s, .05, p, { h: .26 })
         if (rails & (s < 0 ? 1 : 2)) S.rail(x0 + nx * W * s, z0 + nz * W * s, x1 + nx * W * s, z1 + nz * W * s, y0, y1)
@@ -398,28 +433,24 @@ export function createSite({ lift = null, deep = false } = {}) {
       return S
     },
     // a ladder up from y0 to y1. (x, z): where the climber's body is; (fx, fz): the way they face (a unit vector towards
-    // the rungs, .42 away); off: where they step off at the top (as far ahead). cage: hoops behind the back
+    // the rungs, .42 away); off: where they step off at the top (as far ahead). cage: a safety cage round them (cageBars)
     ladder(x, z, fx, fz, y0, y1, { off = 1.15, cage = true } = {}) {
       const rx = x + fx * .42, rz = z + fz * .42, sx = -fz * .24, sz = fx * .24, c = PAINT.rail
       for (const s of [-1, 1]) S.bar(rx + sx * s, y0, rz + sz * s, rx + sx * s, y1 + 1.1, rz + sz * s, .055, c)
       for (let y = y0 + .3; y < y1 + .02; y += .3) S.bar(rx - sx, y, rz - sz, rx + sx, y, rz + sz, .032, c, { fine: true })
-      if (cage && y1 - y0 > 5) {
-        const pt = k => { const a = (k / 4 - .5) * Math.PI * 1.1; return [rx - fx * (.36 + Math.cos(a) * .4) + sx / .24 * Math.sin(a) * .4, rz - fz * (.36 + Math.cos(a) * .4) + sz / .24 * Math.sin(a) * .4] }
-        const P5 = [0, 1, 2, 3, 4].map(pt)
-        for (let y = y0 + 2.5; y < y1 + 1.1; y += 1.4) for (let k = 0; k < 4; k++) S.bar(P5[k][0], y, P5[k][1], P5[k + 1][0], y, P5[k + 1][1], .03, c, { fine: true, h: .06 })
-        for (const [a, e] of P5.slice(1, 4)) S.bar(a, y0 + 2.5, e, a, y1 + 1.05, e, .03, c, { fine: true })
-      }
+      if (cage && y1 - y0 > 5) for (const [a, e, thick, h] of cageBars(y0, y1)) S.bar(rx - fx * a[0] + sx / .24 * a[2], a[1], rz - fz * a[0] + sz / .24 * a[2], rx - fx * e[0] + sx / .24 * e[2], e[1], rz - fz * e[0] + sz / .24 * e[2], thick, c, { fine: true, h })
       const h = oy + up(X(x, z), Z(x, z))
       ladders.push({ x: X(x, z), z: Z(x, z), fx: DX(fx, fz), fz: DZ(fx, fz), y0: y0 + h, y1: y1 + h, tx: X(x + fx * off, z + fz * off), tz: Z(x + fx * off, z + fz * off) })
       return S
     },
 
     // ----- light, steam and the rest -----
-    // a lamp: kind 'sodium' (orange), 'cold' (white), 'green' (old mercury), 'warm', 'red' (warning); k: how strong; body: its fitting
-    lamp(x, y, z, kind = 'sodium', k = 1, { body = true, dark = false } = {}) {
+    // a lamp: kind 'sodium' (orange), 'warm' (yellow), 'red' (warning), 'green' (only a ship's side light); no white ones; k: how strong; body: its fitting.
+    // Whatever shows hangs from something: see: false only lights what is round it, a sign for one, with no ball of light in the air
+    lamp(x, y, z, kind = 'sodium', k = 1, { body = true, dark = false, see = true } = {}) {
       if (old && !dark) return S
-      lamps.push({ x: X(x, z), y: y + oy + up(X(x, z), Z(x, z)), z: Z(x, z), kind, k })
-      if (body && kind !== 'red') S.box(x, y + .06, z, .34, .1, .34, PAINT.dark, { fine: true })
+      lamps.push({ x: X(x, z), y: y + oy + up(X(x, z), Z(x, z)), z: Z(x, z), kind, k, ...(see ? {} : { unseen: true }) })
+      if (body && see && kind !== 'red') S.box(x, y + .06, z, .34, .1, .34, PAINT.dark, { fine: true })
       return S
     },
     steam(x, y, z, k = 1, { rise = 2.4, size = 1.5, tint = 0 } = {}) { if (!old) steams.push({ x: X(x, z), y: y + oy + up(X(x, z), Z(x, z)), z: Z(x, z), k, rise, size, tint }); return S },

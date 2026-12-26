@@ -52,6 +52,7 @@ export const HOME_INTERACTABLES = [
   { id: 'blinds', x: 1.85, z: 5.6, r: 1.8, aim: true, label: OPEN_SHUT },
   { id: 'catalog', x: HOME_LAYOUT.catalog.x, z: HOME_LAYOUT.catalog.z, r: 1.45, aim: true, label: 'Bläddra' },
   { id: 'jacuzzi', x: HOME_LAYOUT.spa.tub.x, z: HOME_LAYOUT.spa.tub.z, r: 2.4, label: 'Kliv i' },
+  { id: 'bed', x: HOME_LAYOUT.bed.x - .4, z: HOME_LAYOUT.bed.z + .1, r: 1.95, aim: true, label: 'Sov' },
   { id: 'bag', x: HOME_LAYOUT.bag.x, z: HOME_LAYOUT.bag.z, r: 1.5, label: 'Ta väskan' },
   { id: 'computer', x: HOME_LAYOUT.desk.x, z: HOME_LAYOUT.desk.z, r: 1.7, aim: true, label: 'Sätt dig' },
   { id: 'wardrobe', x: HOME_LAYOUT.wardrobe.x - .3, z: HOME_LAYOUT.wardrobe.z, r: 1.7, aim: true, label: OPEN_SHUT },
@@ -112,7 +113,7 @@ export function homeCeilingAt(x, z, feet = 0) {
 // What is over the doorways: the wall from its underside (under) and up. One walks in under it, but nobody whose head is
 // higher gets in, jumping or up on something
 export const LINTELS = (() => {
-  const { house, bathroom, sauna, doors, backDoor, greenhouse: g } = HOME_LAYOUT, F = house.floorY
+  const { house, bathroom, sauna, doors, backDoor, greenhouse: g, garage } = HOME_LAYOUT, F = house.floorY
   return [
     { x0: bathroom.x1 - .14, x1: bathroom.x1, z0: -2.75, z1: -1.75, under: F + 2.1 },
     { x0: doors.sauna.x0, x1: sauna.x1 - .14, z0: sauna.z1 - .12, z1: sauna.z1, under: F + 2.15 },
@@ -120,6 +121,8 @@ export const LINTELS = (() => {
     { x0: backDoor.x0, x1: backDoor.x1, z0: house.z0 - .15, z1: house.z0 + .24, under: 2.55 },
     // (the greenhouse's: the beam over its door and the glazed gable on it)
     { x0: g.x1 - .18, x1: g.x1, z0: g.doorZ0, z1: g.doorZ1, under: 2.19 },
+    // (the garage's gable over its opening, which one reaches from the roof of the car before it)
+    { x0: garage.x0, x1: garage.x1, z0: garage.z1 - .16, z1: garage.z1, under: garage.h },
   ]
 })()
 // (the eyes stay this far under what is over them)
@@ -291,7 +294,8 @@ export function createHomeEnv({ cars = { supra: true }, land = null, wet = null 
     solids: solidGrid(buildHomeSolids(), 6),
     upstairs: solidGrid(buildLoftSolids(), 6),
     lintels: LINTELS.map(l => ({ under: l.under, wall: one(l.x0, l.x1, l.z0, l.z1) })),
-    doors: Object.fromEntries(Object.entries(doors).map(([k, d]) => [k, { open: k !== 'front', leaf: one(d.x0, d.x1, d.z - .04, d.z + .04) }])),
+    // (leaf: the door when shut; ajar: the front door's when open, square to the wall out over the deck)
+    doors: Object.fromEntries(Object.entries(doors).map(([k, d]) => [k, { open: k !== 'front', leaf: one(d.x0, d.x1, d.z - .04, d.z + .04), ajar: k === 'front' ? one(d.x0 + .04, d.x0 + .12, d.z, d.z + d.x1 - d.x0 - .12) : null }])),
     cars: Object.fromEntries(CARS.map(k => [k, { home: !!cars[k], body: solidGrid(carSolids(k), 6) }])),
     bounds: HOME_BOUNDS,
     wet: (x, z) => !!wet && outside(x, z) > 0 && wet(x, z),
@@ -312,7 +316,7 @@ function clearOf(env, x, z, feet, eyes) {
   if (aloft(x, z, feet)) return env.upstairs.push(x, z, r, _push)
   env.solids.push(x, z, r, _push, high)
   let n = 0
-  for (const k in env.doors) if (!env.doors[k].open) n += env.doors[k].leaf.push(_push.x, _push.z, r, _push)
+  for (const k in env.doors) { const d = env.doors[k], at = d.open ? d.ajar : d.leaf; if (at) n += at.push(_push.x, _push.z, r, _push) }
   for (const k in env.cars) if (env.cars[k].home) n += env.cars[k].body.push(_push.x, _push.z, r, _push, high)
   for (const l of env.lintels) if (eyes > l.under - BROW + 1e-6) n += l.wall.push(_push.x, _push.z, r, _push)
   if (n) env.solids.push(_push.x, _push.z, r, _push, high)

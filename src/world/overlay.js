@@ -10,22 +10,23 @@ export function buildOverlay(root, L) {
   layer.className = 'ovl'
   root.appendChild(layer)
   const labels = []
-  function addLabel(text, x, z, cls, anchor = 'middle', dy = 14) {
+  function addLabel(text, x, z, cls, anchor = 'middle', up = 0) {
     const el = document.createElement('div')
     el.className = `lb3 ${cls} a-${anchor}`
     el.textContent = text
     layer.appendChild(el)
-    const y = Math.max(0, L.height(x, z)) + dy
+    const y = Math.max(0, L.height(x, z)) + up
     const l = { el, pos: new THREE.Vector3(x, y, z), cls, shown: null, tf: null, op: null }
     labels.push(l)
     return l
   }
   const LABELS = L.map.LABELS
-  // (a sixth value: how high over the ground a label hangs, if not as its kind does)
+  // (a name stands on its place's own ground: hung in the air over it, it would slide over the map as the camera moves.
+  // A sixth value: how high up what it names is, for a thing that tall: the snow globe)
   for (const [t, x, y, c, a, up] of LABELS) {
     if (c === 'sub') continue
     const sub = LABELS.find(l => l[3] === 'sub' && Math.abs(l[1] - x) < 6 && l[2] - y > 0 && l[2] - y < 20)
-    const l = addLabel(t, x, y, c, a, up ?? (c === 'big' ? 34 : c === 'sea' ? 2 : c === 'dir' ? 8 : 18))
+    const l = addLabel(t, x, y, c, a, up)
     if (sub) { const s = document.createElement('span'); s.textContent = sub[0]; l.el.appendChild(s) }
   }
   const extra = {}
@@ -53,7 +54,7 @@ export function buildOverlay(root, L) {
     show(on) { layer.hidden = !on; if (!on) { tip.hidden = true; tipText = null } },
     label(id, text, x, z, cls = 'v') {
       if (extra[id]) return
-      extra[id] = addLabel(text, x, z, cls, 'middle', 18)
+      extra[id] = addLabel(text, x, z, cls)
     },
     unlabel(id) {
       const l = extra[id]
@@ -77,7 +78,7 @@ export function buildOverlay(root, L) {
       el.className = 'pop3 ' + cls
       el.textContent = text
       layer.appendChild(el)
-      pops.push({ el, pos: new THREE.Vector3(pos.x, pos.y + 5, pos.z), t: 0, life: cls.includes('big') ? 2.4 : 1.7 })
+      pops.push({ el, pos: new THREE.Vector3(pos.x, pos.y + 5, pos.z), t: 0, life: 1.7 })
     },
     // set (or with no text hide) the hover tip; it is placed by the pointer at (x, y)
     tip(text, x, y) {
@@ -96,6 +97,7 @@ export function buildOverlay(root, L) {
       tipAt = { x, y }
     },
     // names: false in first person, where no place name hangs in the air (debug mode's junction ids, dbgk, still do)
+    // camera: its matrices are this frame's (camera.js settleCamera)
     update(camera, w, h, dt, names = true) {
       const camPos = camera.position
       for (const l of labels) {

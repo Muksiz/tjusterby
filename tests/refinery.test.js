@@ -6,16 +6,17 @@ import { describe, expect, test } from 'bun:test'
 import * as THREE from 'three'
 import { SITES } from '../src/world/land.js'
 import { inPoly } from '../src/world/geo.js'
-import { NESTE_LOT } from '../src/world/sites.js'
 import {
   FENCE, GATE, GUARD, BAR_NEAR, ARM, TERMINAL, BAYS, BAY_X, CANOPY, PARKING, BUNDS, CRUDE, PRODUCT, TANKS, SPHERES, BULLETS, UNITS, STACKS, RACKS, RACK_W, ROADS,
   BUILDINGS, CONTROL, CONTROL_FLOORS, FLOOR_H, rackRuns, loopOf, rackPipes, footprints, workerSpots, tankFloor, workersOut, flareLook, flareTurn, FLARES, FLARE_BURN, FLARE_DARK, FLARE_FADE, FLARE_BASE,
-  fenceRuns, inFence, unitHut, barStep, bundFloor, STAFF, MAST_H,
+  fenceRuns, inFence, unitHut, barStep, bundFloor, STAFF, STAFF_LOT, MAST_H,
 } from '../src/world/refineryplan.js'
 import { workers, worker, WORKER_H, WORKER_SCALE, POSES } from '../src/assets/people/worker.js'
 import { MAT, merge, mesh } from '../src/world/kit.js'
 import { SIGN_W, flareFlame, flareStack, FLARE_H, FLAME_LAYERS, tankFarm, sphereSet as spheres, stack as stackModel, PROCESS_PIPES, TRACK_Y, TRACK_Z, TRACK_X, HEATER, rack, processUnits, COLUMNS, pipeRack, floatTank, coneTank, sphereSet, bunds, steelFrame, stack, lightMast } from '../src/assets/buildings/refinery.js'
-import { unitParts, buildingParts, gateModel, terminalModel, jettyModel, WINDOW_TILT, bulletParts, SHIP_SIDE } from '../src/assets/buildings/refinerysite.js'
+import { unitParts, buildingParts, terminalModel, jettyModel, WINDOW_TILT, bulletParts, SHIP_SIDE } from '../src/assets/buildings/refinerysite.js'
+import { hangingFlag } from '../src/assets/buildings/flag.js'
+import { gateModel, yardModel } from '../src/assets/buildings/refinerygate.js'
 
 const onGround = (x, z) => inPoly(x, z, FENCE)
 // points round a footprint's edge
@@ -63,7 +64,7 @@ describe('Sköldvik refinery plan', () => {
   test('everything stands inside the fence, and off the site\'s roads', () => {
     for (const f of F) for (const [x, z] of edge(f)) {
       if (!onGround(x, z)) throw new Error(`${f.kind} at ${x.toFixed(1)},${z.toFixed(1)} is outside the fence`)
-      if (f.kind !== 'mast' && f.kind !== 'guard' && offRoad(x, z) < 0) throw new Error(`${f.kind} ${f.name ?? f.i ?? ''} at ${x.toFixed(1)},${z.toFixed(1)} stands on a road`)
+      if (f.kind !== 'guard' && offRoad(x, z) < 0) throw new Error(`${f.kind} ${f.name ?? f.i ?? ''} at ${x.toFixed(1)},${z.toFixed(1)} stands on a road`)
     }
     for (const r of ROADS) for (const [x, z] of r.pts) expect(inFence(x, z) || x === GATE.x).toBe(true)
   })
@@ -118,14 +119,14 @@ describe('Sköldvik refinery plan', () => {
   })
 
   test('the staff car park stays outside the fence, by the gate', () => {
-    const [cx, cz] = STAFF, [lx0, lx1, lz0, lz1] = NESTE_LOT
-    for (const [x, z] of [[cx + lx0, cz + lz0], [cx + lx1, cz + lz0], [cx + lx1, cz + lz1], [cx + lx0, cz + lz1]]) expect(inFence(x, z)).toBe(false)
+    const [cx, cz] = STAFF, [x0, z0, x1, z1] = STAFF_LOT
+    for (const [x, z] of [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]) expect(inFence(x, z)).toBe(false)
     expect(Math.hypot(cx - GATE.x, cz - GATE.z)).toBeLessThan(40)
   })
 
   test('the big sign stands off the staff car park and clear of the plant and the fence', () => {
     const [sx, sz] = SITES.refSign, a = SITES.refSignA, ux = Math.cos(a), uz = -Math.sin(a)
-    const [cx, cz] = STAFF, [lx0, lx1, lz0, lz1] = NESTE_LOT, lot = { rect: [cx + lx0, cz + lz0, cx + lx1, cz + lz1] }
+    const lot = { rect: STAFF_LOT }
     for (let t = -SIGN_W / 2; t <= SIGN_W / 2; t += .5) {
       const x = sx + t * ux, z = sz + t * uz
       expect(away(lot, x, z)).toBeGreaterThan(1)
@@ -202,6 +203,23 @@ describe('refinery site models', () => {
       expect(b.min.y).toBeGreaterThan(-.6)
     }
     expect(boxOf(mesh(merge(bulletParts(BULLETS.map(b => ({ ...b, y: 0 })))))).max.y).toBeGreaterThan(2)
+  })
+
+  test('the flags before the gate hang limp along their poles and barely stir', () => {
+    const w = 2.43, h = 1.485, { cloth, wave } = hangingFlag(w, h, MAT.vc), P = cloth.geometry.attributes.position, uv = cloth.geometry.attributes.uv
+    const first = P.array.slice(); let most = 0
+    for (let t = 0; t < 60; t += .7) {
+      wave(t)
+      for (let i = 0; i < P.count; i++) {
+        const x = P.getX(i), y = P.getY(i), z = P.getZ(i), r = Math.hypot(uv.getX(i) * w, (1 - uv.getY(i)) * h)
+        // (clear of the pole, hanging, and no longer from its corner than the cloth is)
+        expect(x).toBeGreaterThan(.09); expect(-y).toBeGreaterThan(r * .9 - 1e-6); expect(Math.hypot(x - .1, y, z)).toBeCloseTo(r, 4)
+        most = Math.max(most, Math.hypot(x - first[i * 3], y - first[i * 3 + 1], z - first[i * 3 + 2]))
+      }
+    }
+    expect(most).toBeGreaterThan(.05); expect(most).toBeLessThan(.6)
+    const yard = yardModel(0), flags = yard.children.filter(c => c.name === 'flag'), was = flags.map(f => f.geometry.attributes.position.array.slice())
+    expect(flags).toHaveLength(3); yard.userData.wave(9); flags.forEach((f, i) => expect(f.geometry.attributes.position.array).not.toEqual(was[i]))
   })
 
   test('the gate, the terminal and the jetty build, with their moving parts', () => {

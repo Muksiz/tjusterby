@@ -3,12 +3,16 @@
 // when the player is back: the film at the start in intro.js, everything after it in main.js (freeze, thaw).
 //   The map in its frame (outing.js) counts as the game: the document's hasFocus() is true for a frame in it too. But the
 // page round a frame hears nothing when the window is left from in there, so the answer is also asked for now and then.
+//   Where fingers are used (touch.js) only the page hidden counts: a phone shows one thing at a time, and a page in a frame
+// has the keyboard there only once it has been tapped.
+
+import { touching } from '../touch.js'
 
 const EVERY = 100
 
-// page: the window. { away, times (how often the player has gone), on(fn): fn(away) at every change, check() }
-export function createFocus(page = globalThis) {
-  const doc = page.document, told = [], gone = () => doc.hidden || !doc.hasFocus()
+// page: the window; touch(): fingers are used. { away, times (how often the player has gone), on(fn): fn(away) at every change, check() }
+export function createFocus(page = globalThis, touch = touching) {
+  const doc = page.document, told = [], gone = () => doc.hidden || !touch() && !doc.hasFocus()
   const F = {
     away: gone(), times: 0,
     on(fn) { told.push(fn) },

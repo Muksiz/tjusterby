@@ -195,3 +195,12 @@ export function heldPose({ x, y, z, yaw, pitch, dist = 0 }, ground, hit, clear =
   const d = Math.max(8, h ? Math.hypot(h.x - x, h.y - eye.y, h.z - z) : most)
   return { eye, target: { x: x + dir.x * d, y: eye.y + dir.y * d, z: z + dir.z * d } }
 }
+
+// The camera is where this frame has it: its near and far planes, and its matrices worked out now. The renderer would only
+// do that as it draws, and what is placed over the picture before then (the place names, the player's dot) would be put
+// where it was a frame ago: off its place for as long as the camera moves.
+export function settleCamera(camera, near, far) {
+  camera.near = near; camera.far = far
+  camera.updateProjectionMatrix()
+  camera.updateMatrixWorld()
+}

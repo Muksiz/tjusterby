@@ -3,6 +3,7 @@
 // list of that is activities.js's, which the level's map shows too; pause.js draws it. No DOM, no three.js (tests/journal.test.js).
 import { ROOMS, UP } from '../world/bath/bathplan.js'
 import { KINDS, activitiesOf } from './activities.js'
+import { BLINK, metThem } from './naste.js'
 import { MISSIONS } from './state.js'
 import { GOALS, STEPS } from './swim.js'
 
@@ -18,6 +19,7 @@ function wayToNaste(S) {
   const M = S.missions.naste, arrived = there(M), items = mail(S)
   // (the men are gone once night has fallen, or whoever waited for it has been in)
   if (arrived) items.push({ text: M.nightfall || M.begun || M.done ? HOLE : 'Kom tillbaka till hålet i staketet när det är mörkt', done: M.done })
+  if (M.done) items.push({ text: 'Åk hem och sov', done: M.slept })
   return items
 }
 // and the second: the bag by the door (it is what opens the hall: drive.js). No word of the drive there either
@@ -26,8 +28,8 @@ const wayToHall = ({ missions: { simmaren: M } }) => [{ text: 'Ta badväskan vid
 // what has been done of a level's mission, in order. What to do now is the list's own (kind 'main')
 const DONE = {
   naste: S => {
-    const { begun, photos } = S.missions.naste
-    return [...mail(S), ...[[begun, HOLE], [photos.fat, 'Hitta tecken på vad Eagle S ska lasta'], [photos.skepp, 'Ta en bild av Eagle S']].filter(([on]) => on).map(([, text]) => ({ text, done: true }))]
+    const M = S.missions.naste, { begun, photos } = M
+    return [...mail(S), ...[[begun, HOLE], [photos.fat, 'Hitta tecken på vad Eagle S ska lasta'], [photos.skepp, 'Ta en bild av Eagle S'], [metThem(M), BLINK.blink], [metThem(M), 'Knäböj för ledaren']].filter(([on]) => on).map(([, text]) => ({ text, done: true }))]
   },
   simmaren: S => STEPS.slice(0, STEPS.indexOf(S.missions.simmaren.step)).map(k => ({ text: GOALS[k], done: true })),
 }
@@ -47,7 +49,7 @@ const FEW = 12
 export function journalOf(S, level = null, room = null) {
   const list = level ? activitiesOf(level, S) : [], mission = missionIn(level)
   if (!list.length) return [
-    [S.mails.naste, 'naste', wayToNaste], [S.missions.naste.done, 'simmaren', wayToHall],
+    [S.mails.naste, 'naste', wayToNaste], [S.missions.naste.slept, 'simmaren', wayToHall],
   ].filter(([told]) => told).map(([, id, way]) => ({ id, title: MISSIONS[id].title, items: way(S), at: null, groups: [] }))
   const now = list.find(a => a.kind === 'main'), names = [...new Set(level === 'simmaren' ? [...PARTS, ...Object.values(KINDS)] : Object.values(KINDS))]
   const rest = list.filter(a => a.kind !== 'main'), groups = names.map(title => ({ title, all: rest.filter(a => groupOf(level, a) === title) })).filter(g => g.all.length)

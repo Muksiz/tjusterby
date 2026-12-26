@@ -5,9 +5,9 @@
 // The layer can rebuild what an edit touched (update), show and hide a street's meshes, and light up segments (the
 // road tool's highlight). Also the drawing helpers the railway shares (samplesOf, extrude, bridges, trimToBoard).
 import * as THREE from 'three/webgpu'
-import { attribute, dot, materialColor, max, min, mix, positionWorld, smoothstep, texture, vec3, vertexColor } from 'three/tsl'
+import { attribute, diffuseColor, dot, floor, fract, materialColor, max, min, mix, positionWorld, sin, smoothstep, step, texture, uv, vec2, vec3, vertexColor } from 'three/tsl'
 import { gravelTile } from './gravel.js'
-import { asphalt as drawAsphalt, normalOf } from './asphalt.js'
+import { asphalt as drawAsphalt, normalOf, CRACK_CELLS, CRACK_SHARE } from './asphalt.js'
 import { asphaltSet, addFills, addRoad, cutAway, asphaltSide, normalAt } from './onasphalt.js'
 import { roadSurface, dirtEdge, DIRT_FADE, SURFACED, asphaltLook, asphaltTone, UV } from './roadsurface.js'
 import { standardMat } from './material.js'
@@ -23,6 +23,8 @@ import { nodeShape, segShape, nodeTriangles, fillY } from './roadgeom.js'
 import { ringMouths, FLARE_REACH } from './ringflare.js'
 import { createRoadFloor } from './roadfloor.js'
 import { islandMesh } from './islandmesh.js'
+import { designOf, KERB } from './roundabouts.js'
+import { islandGeometry } from '../assets/buildings/roundabouts.js'
 import { wayAt } from './islands.js'
 
 // ---------- shared helpers (the railway draws with them too) ----------
@@ -169,17 +171,31 @@ export function roadTexture(kind) {
 }
 // the worn asphalt of roadsurface.js: its texture and the normal map of its height (the vertex colours tint it)
 let ASPHALT_MAPS = null
-export const asphaltMaps = () => ASPHALT_MAPS ??= drawMaps()
+const allMaps = () => ASPHALT_MAPS ??= drawMaps()
+export const asphaltMaps = () => allMaps().plain
 function drawMaps() {
-  const n = 256, a = drawAsphalt(n), data = (rgb, srgb) => {
+  const n = 256, a = drawAsphalt(n), data = (rgb, srgb, alpha = null) => {
     const rgba = new Uint8Array(n * n * 4)
-    for (let i = 0; i < n * n; i++) { rgba[i * 4] = rgb[i * 3]; rgba[i * 4 + 1] = rgb[i * 3 + 1]; rgba[i * 4 + 2] = rgb[i * 3 + 2]; rgba[i * 4 + 3] = 255 }
+    for (let i = 0; i < n * n; i++) { rgba[i * 4] = rgb[i * 3]; rgba[i * 4 + 1] = rgb[i * 3 + 1]; rgba[i * 4 + 2] = rgb[i * 3 + 2]; rgba[i * 4 + 3] = alpha?.[i] ? 0 : 255 }
     const t = new THREE.DataTexture(rgba, n, n, THREE.RGBAFormat)
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter
     t.anisotropy = 8; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.needsUpdate = true
     return t
   }
-  return { map: data(a.rgb, true), normalMap: data(normalOf(a.height, n, 2.6), false) }
+  // (cracked: the same picture with the cracks in its alpha, for the roads' own materials (cracked, below))
+  return { plain: { map: data(a.rgb, true), normalMap: data(normalOf(a.height, n, 2.6), false) }, cracked: data(a.rgb, true, a.crack) }
+}
+// The cracks on a road's asphalt (its map with them in the alpha): a few of the picture's cells (asphalt.js CRACK_CELLS)
+// show theirs, picked by where they lie, so they are far between and no two near each other need be alike
+function cracked(m) {
+  m.fx.cracks = {
+    key: 'cracks',
+    apply() {
+      const on = step(1 - CRACK_SHARE, fract(sin(dot(floor(uv().mul(CRACK_CELLS)), vec2(12.9898, 78.233))).mul(43758.5453)))
+      diffuseColor.rgb.mulAssign(materialColor.a.oneMinus().mul(on).mul(-.72).add(1))
+    },
+  }
+  return m
 }
 // the same worn asphalt for a paved yard (the refinery's), tinted by its vertex colours: snow lies on it as on the ground
 export function wornAsphalt(offset, extra = {}) {
@@ -267,7 +283,7 @@ export function mats() {
   const asphalt = kind => paved(standardMat({ map: roadTexture(kind), roughness: .88, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }))
   const lip = color => { const m = standardMat({ color, roughness: .95, side: THREE.DoubleSide }); m.userData.noSnow = true; return m }
   const paint = color => paved(standardMat({ color, roughness: .75, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }))
-  const maps = asphaltMaps(), worn = (roughness, offset, extra = {}) => standardMat({ ...maps, normalScale: new THREE.Vector2(1, 1), vertexColors: true, roughness, polygonOffset: true, polygonOffsetFactor: offset, polygonOffsetUnits: offset, ...extra })
+  const maps = { ...asphaltMaps(), map: allMaps().cracked }, worn = (roughness, offset, extra = {}) => cracked(standardMat({ ...maps, normalScale: new THREE.Vector2(1, 1), vertexColors: true, roughness, polygonOffset: true, polygonOffsetFactor: offset, polygonOffsetUnits: offset, ...extra }))
   MATS = {
     // (the roads' carriageway, roadsurface.js; a street's own is still its picture's)
     carriage: paved(worn(.9, -4)), 
@@ -292,8 +308,7 @@ export function mats() {
     kerb: clear(standardMat({ color: 0xb4b1a8, roughness: .9 })),
     stone: standardMat({ roughness: 1, flatShading: true }),
     arrow: standardMat({ color: 0xf2f2ee, roughness: .8, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }),
-    island: standardMat({ color: 0xc9c6bd, roughness: .9 }),
-    grass: standardMat({ color: 0x7fae55, roughness: 1 }),
+    island: standardMat({ vertexColors: true, roughness: .85, flatShading: true }),
   }
   // (a roundabout's own: the roads under it are clipped away inside it, kit.js clipRing)
   MATS.ringTop.userData.noLotClip = true
@@ -1112,7 +1127,7 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
     return g
   }
   // a roundabout: a ring of asphalt over the roads' ends, a dashed give-way line where each comes in (filled where a
-  // road is away, showRoad), a solid line round the island, and the island, kerbed and grassed with a few shrubs
+  // road is away, showRoad), a solid line round the island, and the island (assets/buildings/roundabouts.js)
   function drawRing(nd, g) {
     const { ro, ri } = nd.ring, cx = nd.x, cz = nd.z, y0 = nd.y
     const ring = (r0, r1, dy, seg = 72) => {
@@ -1210,13 +1225,9 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
       if (!ringFills.has(st)) ringFills.set(st, [])
       ringFills.get(st).push(m)
     }
-    const kerb = new THREE.Mesh(new THREE.CylinderGeometry(ri - .2, ri - .1, .45, 48), M.island)
-    kerb.position.set(cx, y0 + .2, cz); kerb.castShadow = kerb.receiveShadow = true; g.add(kerb)
-    const grass = new THREE.Mesh(new THREE.CylinderGeometry(ri - .45, ri - .45, .5, 48), M.grass)
-    grass.position.set(cx, y0 + .24, cz); grass.receiveShadow = true; g.add(grass)
-    const rs = rng(77), shrubs = []
-    for (let k = 0; k < 7; k++) { const a = k / 7 * Math.PI * 2 + rs() * .4, d = k ? rs.range(1.3, ri - 1.2) : 0, sz = k ? rs.range(.6, 1) : 1.4; shrubs.push({ x: cx + Math.cos(a) * d, y: y0 + .45 + sz * .4, z: cz + Math.sin(a) * d, s: sz, color: rs.pick([0x3f7a3a, 0x4f8a43, 0x5c9a4a, 0xc7a23b]) }) }
-    g.add(instanced(new THREE.IcosahedronGeometry(1, 0), M.stone, shrubs))
+    // (the island: one mesh, a design of its own for each roundabout)
+    const isle = new THREE.Mesh(islandGeometry(designOf(N(), nd), ri - KERB.in, mouths.map(m => m.a), Math.round(cx * 7 + cz * 13)), M.island)
+    isle.position.set(cx, y0 + .02, cz); isle.castShadow = isle.receiveShadow = true; g.add(isle)
   }
   // a turning circle at a dead end: a round of asphalt the road runs into, a white line round its edge (open where the
   // road comes in) and the asphalt's lip down into the ground

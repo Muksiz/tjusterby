@@ -63,7 +63,7 @@ function walkway(s, { y, y1 = y, pts, tank = false }) {
       for (let k = 1; k <= m; k++) {
         const d = l * k / (m + 1), x = x0 + dx * d, z = z0 + dz * d, g = under(x, z), leg = [-1, 1].every(e => stands(x - dz * e * 1.1, z + dx * e * 1.1, g + lift(x, z)))
         if (leg) { for (const e of [-1, 1]) { s.bar(x - dz * e * 1.3, g, z + dx * e * 1.3, x - dz * e * H, -.3, z + dx * e * H, .22, C.beam); s.post(x - dz * e * 1.2, z + dx * e * 1.2, .16, g, -2); s.box(x - dz * e * 1.3, g, z + dx * e * 1.3, .7, .3, .7, C.conc) } for (const f of [.3, .62]) s.bar(x - dz * (1.3 - .65 * f), g * (1 - f), z + dx * (1.3 - .65 * f), x + dz * (1.3 - .65 * f), g * (1 - f), z - dx * (1.3 - .65 * f), .12, C.beam); s.bar(x - dz * 1.1, g * .7, z + dx * 1.1, x + dz * .9, g * .38, z - dx * .9, .09, C.beam) }
-        if (k % 2 || tank) { const e = k % 4 > 1 ? 1 : -1, px = x - dz * H * e, pz = z + dx * H * e; s.bar(px, 0, pz, px, 2.5, pz, .06, C.steel, { fine: true }); s.bar(px, 2.5, pz, px + dz * .5 * e, 2.7, pz - dx * .5 * e, .05, C.steel, { fine: true }); s.lamp(px + dz * .5 * e, 2.6, pz - dx * .5 * e, k % 3 ? 'cold' : 'sodium', .7) }
+        if (k % 3 === 0 && (k % 2 || tank)) { const e = k % 4 > 1 ? 1 : -1, px = x - dz * H * e, pz = z + dx * H * e; s.bar(px, 0, pz, px, 2.5, pz, .06, C.steel, { fine: true }); s.bar(px, 2.5, pz, px + dz * .5 * e, 2.7, pz - dx * .5 * e, .05, C.steel, { fine: true }); s.lamp(px + dz * .5 * e, 2.6, pz - dx * .5 * e, 'sodium', .7) }
       }
     })
     // the corner where it turns
@@ -96,7 +96,7 @@ export function feeds(s, r) {
         // (on top of them all)
         s.wall(lx, (z0 + to) / 2 + .8, 3, to - z0 - 1, y - .15, y + .65)
         // (portals either side of the road)
-        for (let d = z0 + 4.5; d < to - 1; d += 6.5) { const [wx, , wz] = s.world(lx, 0, d); if (onRoad(wx, wz, 1.4) || s.solids.some(o => o.ax === undefined && o.y0 < lift(wx, wz) + 5 && Math.hypot(o.x - wx, o.z - wz) < 1.5 + (o.r ?? 0))) continue; for (const e of [-1.7, 1.7]) { s.bar(lx + e, 0, d, lx + e, y + .9, d, .22, C.beam); s.post(lx + e, d, .16, 0, y); s.box(lx + e, 0, d, .7, .3, .7, C.conc) } for (const h of [y - .26, y + .3]) s.bar(lx - 1.7, h, d, lx + 1.7, h, d, .16, C.beam, { h: .22 }); s.bar(lx - 1.7, 6.5, d, lx + 1.7, 3, d, .1, C.beam); s.lamp(lx, y - .7, d, 'sodium', .9) }
+        for (let d = z0 + 4.5; d < to - 1; d += 6.5) { const [wx, , wz] = s.world(lx, 0, d); if (onRoad(wx, wz, 1.4) || s.solids.some(o => o.ax === undefined && o.y0 < lift(wx, wz) + 5 && Math.hypot(o.x - wx, o.z - wz) < 1.5 + (o.r ?? 0))) continue; for (const e of [-1.7, 1.7]) { s.bar(lx + e, 0, d, lx + e, y + .9, d, .22, C.beam); s.post(lx + e, d, .16, 0, y); s.box(lx + e, 0, d, .7, .3, .7, C.conc) } for (const h of [y - .26, y + .3]) s.bar(lx - 1.7, h, d, lx + 1.7, h, d, .16, C.beam, { h: .22 }); s.bar(lx - 1.7, 6.5, d, lx + 1.7, 3, d, .1, C.beam); s.lamp(lx, y - .54, d, 'sodium', .9) }
       }
     })
   })
@@ -136,7 +136,7 @@ export function twins(s, r) {
     for (let k = 0; k < 12; k++) { const a = k / 12 * TAU; s.bar(Math.cos(a) * (R + .02), 1.5, Math.sin(a) * (R + .02), Math.cos(a) * (R + .02), 15.2, Math.sin(a) * (R + .02), .05, C.alu2, { fine: true }) }
     for (const y of [LEVELS[0], WALK]) {
       s.gallery(0, 0, R - .02, G, y, { seg: 26, gaps: [e < 0 ? 0 : Math.PI, ...(e < 0 ? [Math.PI] : []), ...(y === LEVELS[0] ? [-Math.PI / 2] : [])] })
-      for (let k = 0; k < 9; k++) { const a = k / 9 * TAU + .35; s.bar(Math.cos(a) * R, y - 1.7, Math.sin(a) * R, Math.cos(a) * (G - .1), y - .14, Math.sin(a) * (G - .1), .2, C.beam); if (k % 3 === 0) { s.lathe(Math.cos(a) * (R - .1), y + 1.2, Math.sin(a) * (R - .1), [[0, .55], [.5, .5], [.5, -.5], [0, -.55]], C.alu, { seg: 12 }) } if (k % 4 === 1) { const u = Math.cos(a) * (G - .1), w = Math.sin(a) * (G - .1); s.bar(u, y, w, u, y + 2.4, w, .06, C.steel, { fine: true }); s.lamp(u * .93, y + 2.45, w * .93, k % 2 ? 'cold' : 'sodium', 1) } }
+      for (let k = 0; k < 9; k++) { const a = k / 9 * TAU + .35; s.bar(Math.cos(a) * R, y - 1.7, Math.sin(a) * R, Math.cos(a) * (G - .1), y - .14, Math.sin(a) * (G - .1), .2, C.beam); if (k % 3 === 0) { s.lathe(Math.cos(a) * (R - .1), y + 1.2, Math.sin(a) * (R - .1), [[0, .55], [.5, .5], [.5, -.5], [0, -.55]], C.alu, { seg: 12 }) } }
     }
     // (pipes that hug the shell, up a bit, round a bit)
     for (let k = 0; k < 11; k++) { const rad = r.range(.07, .2), o = R + .22 + rad + (k % 3) * .16, pts = []; let a = r() * TAU, y = r.range(1, 3); pts.push([Math.cos(a) * o, 0, Math.sin(a) * o]); for (let j = 0; j < 4; j++) { pts.push([Math.cos(a) * o, y, Math.sin(a) * o]); const to = a + r.range(.4, 1.1) * (k % 2 ? 1 : -1); for (let t = 1; t <= 4; t++) { const b = a + (to - a) * t / 4; pts.push([Math.cos(b) * o, y, Math.sin(b) * o]) } a = to; const was = y; y += r.range(1.2, 3.4); if (y > 5 && y < 7.2) y = was === 5.1 ? 7.4 : 5.1; if (y > 11.4) break } pts.push([Math.cos(a) * R * .97, pts.at(-1)[1], Math.sin(a) * R * .97]); s.pipe(pts, rad, k % 4 ? C.silver : C.alu, { seg: 7 }) }
@@ -144,7 +144,7 @@ export function twins(s, r) {
     s.floor(-3.5, -3.5, 3.5, 3.5, LEVELS[2], { rail: { n: true, s: true, e: e < 0 ? [[-.65, .65]] : true, w: [[-.65, .65]] } }); for (const [x, z] of [[-3.3, -3.3], [3.3, -3.3], [3.3, 3.3], [-3.3, 3.3]]) s.bar(x * .7, 16.6, z * .7, x, LEVELS[2] - .15, z, .24, C.beam)
     duct(s, [[0, 17.8, 0], [0, 23, 0], [0, 23, 9.4], [0, 1.7, 9.4], [e * -5.6, 1.7, 9.4]], 1.15); s.post(0, 0, 1.2, 17, 24.1); s.post(0, 9.4, 1.2, 0, 24.1)
     for (const [x, z] of [[-2.6, 2.4], [2.6, -2.4]]) { s.lathe(x, LEVELS[2], z, [[.3, 0], [.3, 1.1], [.45, 1.1], [.45, 1.3], [0, 1.3]], C.red, { seg: 10, sharp: true }); s.post(x, z, .45, LEVELS[2], LEVELS[2] + 1.3) }
-    s.lamp(3, LEVELS[2] + 3, 3, 'cold', 1.6); s.bar(3.4, LEVELS[2], 3.4, 3.4, LEVELS[2] + 3, 3.4, .07, C.steel); s.steam(-2.6, 20.4, 2.4, .8, { size: 1 })
+    s.steam(-2.6, 20.4, 2.4, .8, { size: 1 })
   })
   for (const y of [LEVELS[0], WALK]) catwalk(s, -3.05, 4, 3.05, 4, y, { p: C.beam }); catwalk(s, -5.5, 4, 5.5, 4, LEVELS[2], { p: C.beam })
   s.box(0, 0, 13.4, 5.4, 4, 3.6, C.worn2, { solid: true }); for (let y = .6; y < 4; y += .7) s.box(0, y, 13.4, 5.5, .08, 3.7, C.alu2, { fine: true }); duct(s, [[0, 3.8, 13.4], [0, 8.4, 13.4], [0, 8.4, 20.4], [5.4, 8.4, 20.4]], 1)
@@ -157,7 +157,7 @@ export function twins(s, r) {
     for (const y of [2.6, 5, 9.6, 15, 18, 21]) s.lathe(0, y, 0, y < 7 ? [[3, -.07], [3.06, 0], [3, .07]] : [[1.55 + Math.max(0, 11 - y) * .75, 0], [1.62 + Math.max(0, 11 - y) * .75, .05], [1.55, .12]], C.iron, { seg: 22, fine: true })
     s.lathe(0, 24, 0, [[1.55, 0], [2.1, .3], [1.75, 2.5], [1.5, 2.5], [1.5, -.5]], C.soot, { seg: 22, sharp: true }); s.lathe(0, 24, 0, [[2.1, 0], [3.1, 0], [3.1, .22], [2.1, .22]], C.worn, { seg: 26, sharp: true }); for (let k = 0; k < 12; k++) { const a = k / 12 * TAU, b = a + (k % 2 ? .3 : -.3); s.bar(Math.cos(a) * 3, 24.2, Math.sin(a) * 3, Math.cos(b) * 1.85, 26.1, Math.sin(b) * 1.85, .07, C.worn) }
     s.gallery(0, 0, 2.98, 4.4, LEVELS[0], { seg: 22, gaps: [x < 0 ? 0 : Math.PI, Math.PI / 2, ...(x < 0 ? [Math.PI - .06] : [])] })
-    s.steam(0, 27, 0, 1.6, { rise: 3, size: 2 }); s.lamp(2, 24.8, 0, 'red', .9); for (const a of [.8, 2.4, 4]) { s.bar(Math.cos(a) * 4.3, LEVELS[0], Math.sin(a) * 4.3, Math.cos(a) * 4.3, LEVELS[0] + 2.4, Math.sin(a) * 4.3, .06, C.steel, { fine: true }); s.lamp(Math.cos(a) * 4, LEVELS[0] + 2.5, Math.sin(a) * 4, 'sodium', 1) }
+    s.steam(0, 27, 0, 1.6, { rise: 3, size: 2 }); s.lamp(2, 24.8, 0, 'red', .9); for (const a of [.8, 2.4, 4]) { s.bar(Math.cos(a) * 4.3, LEVELS[0], Math.sin(a) * 4.3, Math.cos(a) * 4.3, LEVELS[0] + 2.4, Math.sin(a) * 4.3, .06, C.steel, { fine: true }); s.lamp(Math.cos(a) * 4.2, LEVELS[0] + 2.4, Math.sin(a) * 4.2, 'sodium', 1) }
   })
   s.winding(-2, -17, 4.45, 5.65, Math.PI - 1.72, 1.72, 0, LEVELS[0]); catwalk(s, 2.35, -17, 4.65, -17, LEVELS[0], { p: C.beam }); catwalk(s, 9, -12.65, 9, -1.95, LEVELS[0], { p: C.beam }); catwalk(s, -2, -12.65, -2, -9, LEVELS[0], { p: C.beam })
   s.floor(-9.65, -9, -1.35, -7.7, LEVELS[0], { rail: { n: [[-2.65, -1.35]], e: true, w: true, s: [[-9.65, -8.35]] } }); catwalk(s, -9, -7.7, -9, -1.95, LEVELS[0], { p: C.beam })

@@ -18,7 +18,7 @@ const LANE = -45.1875, env = createBathEnv(), DT = 1 / 30, { PI } = Math
 function play(kept = freshSwim(), seed = 7) {
   const g = { kept, me: createBather(), input: { f: 0, s: 0 }, eyes: { x: 0, y: 0, z: 0 }, p: {}, said: [], cards: [], sounds: [], rides: [], voids: 0, asked: null, sitting: null, moved: null }
   const swim = g.swim = createSwim(kept, {
-    say: (who, text) => g.said.push(text), sound: (...a) => g.sounds.push(a), card: (a, b) => g.cards.push([a, b]), ask: (q, answers, then) => { g.asked = { q, answers, reply: then } }, warp: at => { g.moved = at },
+    say: text => g.said.push(text), tell: text => g.said.push(text), sound: (...a) => g.sounds.push(a), card: text => g.cards.push(text), ask: (q, answers, then) => { g.asked = { q, answers, reply: then } }, warp: at => { g.moved = at },
     lift: dy => { g.me.y += dy }, ride: (points, then) => { g.rides.push(points); g.over = then }, void: () => { g.voids++ }, rnd: mulberry(seed),
   })
   const see = () => { g.eyes.x = g.me.x; g.eyes.y = g.me.y + BATHER.eye + g.me.lift; g.eyes.z = g.me.z }
@@ -110,6 +110,9 @@ describe('the way there', () => {
     expect(bathEntryAt(START.simhall.x, START.simhall.z).enter).toBe(false); expect(Math.hypot(START.simhall.x - x, START.simhall.z - z)).toBeLessThan(10)
     // (the pin on the story's map, which knows nothing of the map's files)
     expect(Math.hypot(at[0] - x, at[1] - z)).toBeLessThan(12); expect(regionAt(...at).id).toBe('borga')
+    // (out from it again the doors are still open, but nothing leads there)
+    const back = createOuting({ job: false, swim: true, swum: true })
+    expect(back.target).toBeNull(); expect(back.placeAt(x, z)?.id).toBe('simmaren')
     // the errand of the first mission is another
     expect(createOuting({ job: false }).placeAt(x, z)?.id).not.toBe('simmaren')
   })
@@ -118,7 +121,7 @@ describe('the way there', () => {
 describe('the save', () => {
   test('it opens once the first mission is done, and an older save gets it fresh', () => {
     const S = freshStory(); expect(missionsOf(S).map(m => m.id)).not.toContain('simmaren')
-    S.missions.naste.done = true; expect(missionsOf(S).map(m => m.id)).toContain('simmaren'); expect(MISSIONS.simmaren.title).toBe('Sista simmaren')
+    S.missions.naste.done = S.missions.naste.slept = true; expect(missionsOf(S).map(m => m.id)).toContain('simmaren'); expect(MISSIONS.simmaren.title).toBe('Sista simmaren')
     const old = JSON.parse(JSON.stringify(S)); delete old.missions.simmaren
     expect(restoreStory(old).missions.simmaren.step).toBe('byt')
   })

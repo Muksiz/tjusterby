@@ -4,8 +4,10 @@ import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { uniform } from 'three/tsl'
-import { BIRDS, BUMPS, DOCS_AT, DRUMS_AT, FAULTS, GORAN, LANE, LIFT, RACE, SAUNA, SAUNA_THINGS, VALVES, slideCurve } from '../src/world/oil/oilside.js'
-import { ARCHIVE_DONE, BIRD_SAYS, BOWLERS, DOCS, ENOUGH, FAULT_SAYS, NOTES, RIDERS, ROUNDS, TUNE, bowlTable, clock, createBowling, createCup, createDrums, createRace, createSlide, freshSide, paceAt, raceTable, restoreSide, shows, sideOf, turnValve } from '../src/story/side.js'
+import { BIRDS, CAT_BED, DOCS_AT, DRUMS_AT, FAULTS, GORAN, LANE, LIFT, RACE, SAUNA, SAUNA_THINGS, VALVES } from '../src/world/oil/oilside.js'
+import { ARCHIVE_DONE, BIRD_SAYS, BOWLERS, DOCS, ENOUGH, FAULT_SAYS, NOTES, RIDERS, ROUNDS, TUNE, bowlTable, clock, createBowling, createCup, createDrums, createRace, freshSide, paceAt, raceTable, restoreSide, shows, sideOf, turnValve } from '../src/story/side.js'
+import { BEAT, createCat } from '../src/assets/oil/cat.js'
+import { bufGeometry } from '../src/assets/oil/geometry.js'
 import { createSideWorld } from '../src/story/sideworld.js'
 import { freshStory, restoreStory, tickStory } from '../src/story/state.js'
 import { BRIDGE, STORE, STORY_RACK } from '../src/world/oil/oilstory.js'
@@ -15,7 +17,7 @@ import { BOTTLE, CRATE, GRATE, buildGrill } from '../src/world/oil/oilgrill.js'
 import { createSite } from '../src/world/oil/oilkit.js'
 import { buildPlan, indoorsAt } from '../src/world/oil/oilplan.js'
 import { createEnv } from '../src/world/oil/oilwalk.js'
-import { createRides } from '../src/world/oil/oildrive.js'
+import { KINDS, createRides } from '../src/world/oil/oildrive.js'
 import { reach } from '../src/world/oil/oilreach.js'
 
 const { site } = buildPlan({ story: true }), env = createEnv(site, cultGround)
@@ -29,12 +31,12 @@ describe('what is kept', () => {
   })
   test('nonsense is mended', () => {
     for (const bad of [null, 5, 'x', []]) expect(restoreSide(bad)).toEqual(freshSide())
-    const R = restoreSide({ docs: ['kyl', 'kyl', 'hopp'], race: -4, slide: 'NaN', cat: 'hund', coffee: 7, turned: 2, birds: 'berguv' })
+    const R = restoreSide({ docs: ['kyl', 'kyl', 'hopp'], race: -4, ride: 'NaN', cat: 'hund', coffee: 7, turned: 2, birds: 'berguv' })
     expect(R).toEqual({ ...freshSide(), docs: ['kyl'] })
   })
   test('what is met is only what one has come across, and ticks it off', () => {
     const K = freshSide(); K.vest = true; expect(sideOf(K).filter(b => b.met).map(b => b.done)).toEqual([false])
-    Object.assign(K, { docs: DOCS_AT.map(d => d.id), coffee: 'klar', note: true, dark: true, race: 80, slide: 30, clean: true, bowl: 90, tune: true, cat: 'hemma', sauna: SAUNA_THINGS.map(t => t.id), bathed: 3, faults: FAULTS.map(f => f.id), diploma: true, birds: BIRDS.map(b => b.id) })
+    Object.assign(K, { docs: DOCS_AT.map(d => d.id), coffee: 'klar', note: true, dark: true, race: 80, ride: 30, clean: true, bowl: 90, tune: true, cat: 'hemma', sauna: SAUNA_THINGS.map(t => t.id), bathed: 3, faults: FAULTS.map(f => f.id), diploma: true, birds: BIRDS.map(b => b.id) })
     const all = sideOf(K).filter(b => b.met); expect(all.length).toBe(11); expect(all.every(b => b.done && b.text)).toBe(true)
   })
   test('all the birds photographed bring a mail from the editor, once', () => {
@@ -54,6 +56,8 @@ describe('the rules', () => {
   test('the coffee: carried calmly it is all there, run with it is not', () => {
     const c = createCup(); c.step(1, { run: true }); expect(c.warm).toBe(false)
     c.fill(); for (let t = 0; t < 200; t += .1) c.step(.1, { speed: 5 }); expect(c.full).toBe(1)
+    // (300 m by bicycle is no worse than a sip)
+    for (let t = 0; t < 300 / KINDS.bike.top; t += .1) c.step(.1, { speed: KINDS.bike.top }); expect(c.full).toBeGreaterThan(.8)
     for (let t = 0; t < 40; t += .1) c.step(.1, { run: true }); expect(c.full).toBeLessThan(ENOUGH); expect(c.full).toBeGreaterThan(0)
     c.fill(); expect(c.step(.016, { hit: 6 })).toBe(true)
   })
@@ -67,11 +71,6 @@ describe('the rules', () => {
     for (const n of TUNE.slice(0, 9)) d.hit(n); d.hit(0); expect(d.at).toBe(7); for (const n of TUNE.slice(7)) d.hit(n); expect(got.at(-1)).toBe('spelad'); expect(got.filter(g => g.startsWith('fel')).length).toBe(1)
     d.hit(0); d.hit(3); expect(d.at).toBe(0)
   })
-  test('the pipe: down in any case; faster and without a knock for whoever leans', () => {
-    const run = smart => { const s = createSlide(() => {}); s.start(); let T = 0; while (s.on && (T += 1 / 60) < 90) { const b = BUMPS[s.near]; let lean = 0; if (smart && b && b.s - s.s < 14) { const e = (b.a > 0 ? b.a - .62 : b.a + .62) - s.a - s.w * .35; lean = Math.abs(e) > .05 ? Math.sign(e) : 0 } s.step(1 / 60, lean) } expect(s.on).toBe(false); return s }
-    const idle = run(false), good = run(true); expect(idle.t).toBeLessThan(80); expect(good.hits).toBeLessThan(4); expect(good.t).toBeLessThan(idle.t)
-  })
-  test('the pipe is where it is drawn: no jumps', () => { const c = slideCurve(), a = {}, b = {}; for (let s = 0; s < c.l - 1; s += 1) { c.at(s, a); const { x, y, z } = a; c.at(s + 1, b); expect(Math.hypot(b.x - x, b.y - y, b.z - z)).toBeLessThan(1.1) } })
   test('the bowling: ten fall for a good one, none for the ditch, and it ends after its rounds', () => {
     let last = null, slag = 0; const B = createBowling((w, a) => { if (w === 'klar') last = a; if (w === 'slag') slag++ })
     B.start(); expect(B.pins.length).toBe(10); B.steer(1.36, 0, .16); B.roll(); for (let k = 0; k < 900 && B.phase === 'rullar'; k++) B.step(1 / 60); expect(B.up).toBe(10)
@@ -104,20 +103,32 @@ describe('the places', () => {
   test('the race can be ridden: a plain rider gets round in the time of the board', () => {
     const rides = createRides({ env, indoors: indoorsAt, racks: [STORY_RACK] }), q = rides.list.find(r => r.kind === 'bike'); q.home = { x: RACE[0].x - 12, z: RACE[0].z, h: 0 }; rides.park(q); rides.enter(q)
     const got = [], race = createRace((w, t) => got.push([w, t])), DT = 1 / 60
-    for (let t = 0; t < 200 && got.at(-1)?.[0] !== 'mal'; t += DT) { const g = RACE[race.next ?? 0], want = Math.atan2(q.z - g.z, g.x - q.x), e = Math.atan2(Math.sin(want - q.h), Math.cos(want - q.h)); rides.drive({ f: 1, s: e > .06 ? -1 : e < -.06 ? 1 : 0, run: Math.abs(e) < .5 }, DT); race.step(DT, q, true, q.v) }
+    for (let t = 0; t < 200 && got.at(-1)?.[0] !== 'mal'; t += DT) { const g = RACE[race.next ?? 0], want = Math.atan2(q.z - g.z, g.x - q.x), e = Math.atan2(Math.sin(want - q.h), Math.cos(want - q.h)); rides.drive({ f: 1, s: e > .06 ? -1 : e < -.06 ? 1 : 0 }, DT); race.step(DT, q, true, q.v) }
     expect(got.at(-1)[0]).toBe('mal'); expect(got.length).toBe(RACE.length + 1); expect(got.at(-1)[1]).toBeLessThan(RIDERS[2].time)
     const o = {}; paceAt(0, 88, o); expect(Math.hypot(o.x - RACE[0].x, o.z - RACE[0].z)).toBeLessThan(.01)
   })
   test('off the bicycle for long, and the race is over', () => { const got = [], r = createRace(w => got.push(w)); r.step(.1, RACE[0], true, 3); for (let t = 0; t < 6; t += .1) r.step(.1, RACE[0], false, 0); expect(got).toEqual(['start', 'av']) })
 })
 
+describe('Bensa', () => {
+  const made = createCat(parts => { const g = new THREE.Group(); for (const b of parts) if (b.m) g.add(new THREE.Mesh(bufGeometry(b))); return g }), box = new THREE.Box3()
+  // (what is seen of her: Box3 counts the hidden too)
+  const drawn = () => { made.root.updateMatrixWorld(true); box.makeEmpty(); let tris = 0; made.root.traverseVisible(o => { if (o.isMesh) { box.union(new THREE.Box3().setFromBufferAttribute(o.geometry.attributes.position).applyMatrix4(o.matrixWorld)); tris += o.geometry.index.count / 3 } }); return { tris, low: box.min.y, high: box.max.y, reach: new THREE.Box3().setFromObject(made.legs[0]).max.x - new THREE.Box3().setFromObject(made.legs[2]).min.x } }
+  test('lying she rests on what is under her, near or far, awake or asleep', () => { for (const asleep of [false, true]) for (const t of [0, 1, 2.6]) { made.pose({ t, asleep }); const d = drawn(); expect(Math.abs(d.low)).toBeLessThan(.02); expect(d.high).toBeLessThan(.4) } })
+  test('far off the hairs are left out', () => { made.pose({ t: 1 }); const all = drawn().tris; made.pose({ t: 1, near: false }); expect(drawn().tris).toBeLessThan(all / 2) })
+  test('running she is up on her legs, stretched out in the air and gathered as she lands', () => {
+    made.pose({ t: 1, run: Math.PI / BEAT }); const down = drawn(); made.pose({ t: 1, run: Math.PI / BEAT / 2 }); const air = drawn()
+    expect(down.low).toBeGreaterThan(-.03); expect(down.high).toBeGreaterThan(.4); expect(air.reach).toBeGreaterThan(down.reach + .2)
+  })
+})
+
 describe('played', () => {
-  const said = [], heard = [], papers = []; let topped = false, K, w, me, t = 0
+  const said = [], everSaid = [], heard = [], papers = []; let topped = false, stage, K, w, me, t = 0
   const ride = { kind: 'bike', v: 0, x: 0, y: 0, z: 0, h: 0, brake: 0 }, cam = new THREE.PerspectiveCamera(68, 1.6, .05, 900), eyes = new THREE.Vector3(), view = { pitch: 0, yaw: 0, roll: 0 }
   function begin(kept = freshSide()) {
     K = kept; me = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, legs: {}, on: null, stride: 0 }; const mat = new THREE.MeshBasicMaterial()
-    w = createSideWorld(K, { line: l => said.push(l.join(': ')), paper: p => papers.push(p), meter() {}, save() {}, dust() {}, after: f => f(), topped: () => topped })
-    w.start({ scene: new THREE.Scene(), air: { u: { px: uniform(.001) }, solid: mat, glow: mat, material: () => new THREE.MeshBasicNodeMaterial() }, site, reduce: false, sound: (...a) => heard.push(a[0]) })
+    w = createSideWorld(K, { line: l => { said.push(l.join(': ')); everSaid.push(l) }, paper: p => papers.push(p), meter() {}, save() {}, dust() {}, after: f => f(), topped: () => topped })
+    w.start({ scene: stage = new THREE.Scene(), air: { u: { px: uniform(.001) }, solid: mat, glow: mat, material: () => new THREE.MeshBasicNodeMaterial() }, site, reduce: false, sound: (...a) => heard.push(a[0]) })
   }
   const spot = (id, n) => site.spots.find(s => s.id === id && (n === undefined || s.n === n)), stand = s => { me.x = s.x; me.z = s.z; me.y = s.y; eyes.set(me.x, me.y + 1.7, me.z) }
   function go(secs, { on = null, keys = null, input = { s: 0 }, until = () => false } = {}) { for (let k = 0; k < secs * 60 && !until(); k++) { t += 1 / 60; w.control(1 / 60, input, eyes, view); cam.position.copy(eyes); w.breath(1 / 60); w.update(1 / 60, t, eyes, cam, me, on, keys) } }
@@ -138,9 +149,13 @@ describe('played', () => {
     use('lapp'); go(1); expect(w.breath(.01)).toBeGreaterThan(.95); use('ventil', VALVES[2].id); expect(w.breath(.01)).toBeGreaterThan(1.3); go(8)
     for (const v of VALVES) use('ventil', v.id); go(8); expect(w.breath(.01)).toBeLessThan(.02); use('ventil', VALVES[0].id); go(6); expect(w.breath(.01)).toBeGreaterThan(.9)
   })
-  test('the pipe: the player sits on it all the way, and lands on their feet', () => {
-    use('rutsch'); expect(w.busy).toEqual({ prompt: null }); go(3); expect(Math.hypot(me.x - LIFT.x, me.z - LIFT.z)).toBeGreaterThan(3); go(90, { until: () => !w.busy }); expect(w.busy).toBe(null); expect(K.slide).toBeGreaterThan(10)
-    expect(Math.abs(me.y - env.floorAt(me.x, me.z, me.y + .4))).toBeLessThan(.4)
+  test('the shortcut: down in the drum, the look one\'s own, into the heap, and the drum back up by itself', () => {
+    use('rutsch'); expect(w.busy).toEqual({ prompt: null }); go(3); expect(Math.hypot(me.x - LIFT.x, me.z - LIFT.z)).toBeGreaterThan(3)
+    // (turned round by the player, the look stays turned: it follows the bends, no more)
+    const yaw = () => Math.atan2(Math.sin(me.yaw), Math.cos(me.yaw)), ahead = me.yaw; me.yaw += 2; go(.1); expect(Math.abs(Math.sin((yaw() - ahead - 2) / 2))).toBeLessThan(.2)
+    go(120, { until: () => !w.busy }); expect(w.busy).toBe(null); expect(K.ride).toBeGreaterThan(10); expect(K.clean).toBe(false)
+    expect(Math.abs(me.y - env.floorAt(me.x, me.z, me.y + .4))).toBeLessThan(.4); expect(view.roll).toBe(0)
+    expect(w.off(spot('rutsch'))).toBe(true); go(40); expect(w.off(spot('rutsch'))).toBe(false)
   })
   test('the bowling: rolled with E, left with S or Escape', () => {
     use('bowla'); expect(w.busy.prompt).toBeTruthy(); for (let k = 0; k < ROUNDS * 2 && w.busy; k++) { go(1.05); w.press(); go(14, { until: () => !w.busy || w.busy.prompt }) } expect(w.busy).toBe(null); expect(K.bowl).toBeGreaterThan(5); expect(Math.abs(env.floorAt(me.x, me.z, me.y + .3) - me.y)).toBeLessThan(.15)
@@ -148,8 +163,12 @@ describe('played', () => {
   })
   test('the tanks: the loudspeaker first, then the tune', () => { use('hogtalare'); go(9); for (const n of TUNE) use('cistern', n); go(12); expect(K.tune).toBe(true) })
   test('Bensa: found, run after, fed and taken home', () => {
+    const her = () => stage.getObjectByName('bensa'), v = new THREE.Vector3(), off = (x, y, z) => { stage.updateMatrixWorld(true); return her().getWorldPosition(v).distanceTo(new THREE.Vector3(x, y, z)) }
     expect(w.off(spot('korg'))).toBe(true); use('affisch'); use('katt', 0); expect(w.off(spot('katt', 1))).toBe(true); go(5); use('katt', 1); go(5); use('katt', 2); expect(K.cat).toBe('hungrig')
-    expect(use('coldroom')).toBe(true); use('katt', 2); expect(K.cat).toBe('famnen'); ride.v = 6; go(1, { on: ride }); ride.v = 1; go(.1, { on: ride }); expect(said.at(-1)).toContain('MJAU'); ride.v = 0; use('korg'); expect(K.cat).toBe('hemma'); expect(use('coldroom')).toBe(false)
+    expect(use('coldroom')).toBe(true); use('katt', 2); expect(K.cat).toBe('famnen'); expect(off(...eyes.toArray())).toBeLessThan(.8)
+    // (in the basket she goes where the bicycle goes, however it leans)
+    Object.assign(ride, { x: 40, z: 200, h: 1, roll: 0, pitch: 0, lean: .3, tip: 0, up: 0 }); go(.1, { on: ride }); expect(off(40, 1, 200)).toBeLessThan(1.1); expect(her().visible).toBe(true)
+    ride.v = 6; go(1, { on: ride }); ride.v = 1; go(.1, { on: ride }); expect(said.at(-1)).toContain('MJAU'); ride.v = 0; use('korg'); expect(K.cat).toBe('hemma'); expect(Math.hypot(her().position.x - CAT_BED.x, her().position.z - CAT_BED.z)).toBeLessThan(.01); expect(her().parent).toBe(stage); expect(use('coldroom')).toBe(false)
   })
   test('the sauna: shut until one has everything, and then three throws', () => {
     const o = { x: 0, z: 0 }, door = () => { o.x = SAUNA.x; o.z = SAUNA.z + SAUNA.r + .1; return w.push(o, lift(SAUNA.x, SAUNA.z), .3) }
@@ -166,6 +185,12 @@ describe('played', () => {
     for (const q of BIRDS.slice(1)) { const [bx, bz, bh] = q.at[0]; aimAt(bx, lift(bx, bz) + hill(bx, bz) + bh, bz, 14); go(.3); w.shoot({ fov: 14 }) } expect(BIRDS.filter(q => !K.birds.includes(q.id)).map(q => q.id)).toEqual([])
   })
   test('begun again from what was kept, half way through', () => { begin({ ...freshSide(), coffee: 'kopp', cat: 'famnen', dark: true, sauna: ['skopa'], vest: true }); expect(K.coffee).toBe('fraga'); go(6); expect(w.breath(.01)).toBeLessThan(.05); expect(w.off(site.spots.findLast(s => s.id === 'bastusak' && s.n === 'skopa'))).toBe(true); expect(w.off(spot('korg'))).toBe(false); w.dispose() })
+  test('only those who can speak get a name over their words: no lift, board or tank', () => {
+    begin(); said.length = 0; const s = spot('hiss'); stand(s); w.use(s); expect(said.at(-1)).toBe(': Kortläsaren blinkar rött.')
+    use('hogtalare'); use('bastu'); go(1.2); use('goran'); expect(said.at(-1)).toStartWith('Göran: ')
+    expect(everSaid.length).toBeGreaterThan(20); expect([...new Set(everSaid.map(l => l[0]))].sort()).toEqual(['', 'Bensa', 'Göran', 'Kalle'])
+  })
+  test('in all of it the player never thinks aloud', () => { expect(everSaid.length).toBeGreaterThan(5); expect(everSaid.filter(l => l[0] === 'Du')).toEqual([]) })
   test('Göran and the lane are where they can be', () => { expect(Number.isFinite(env.floorAt(GORAN.x + 1, GORAN.z, 1))).toBe(true); expect(LANE.pins).toBeLessThan(LANE.l) })
 })
 

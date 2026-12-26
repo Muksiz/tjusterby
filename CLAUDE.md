@@ -122,6 +122,12 @@ How to run and write them:
 - The main map's and Lovisa's layout (ground, trees, where houses and places stand) is finished: don't write tests that
   only check it. Test the code that runs on it.
 - Keep tests fast and deterministic: pass a seeded `rnd` where the code takes one, and don't depend on timing.
+  `Math.random` is seeded for every test file (`bunfig.toml`, `tests/seed.js`).
+- Building the map, its traffic or a first-person place takes seconds, and that is where the suite's time goes. Build each
+  once per file and share it: `mainMap()` is kept, `mainBoard({ on: mainMap() })` puts traffic on it. Build a new one
+  only for a test that changes it for good.
+- Don't write tests that can't fail, that repeat a constant, that look for words in the source code where the behaviour
+  can be tested, that test three.js or Bun, or that check that something removed is still gone.
 
 **Look at what you change.** `scripts/look.js` lets an agent stand anywhere in the 3D world, indoors too (the player's
 home, the simhall and the refinery), and take pictures: use it as a feedback loop for anything that is seen. Take a picture, open the PNG
@@ -171,7 +177,8 @@ bun scripts/junctionplot.js K196 [radius] [out.svg]   # SVG plot of a junction; 
 CHROMIUM=<path> node scripts/junctionshot.cjs K66 [--r 30] [--tilt 0] [--out shots] [--port 5173] [--phone]   # clean + debug-overlay pictures of a junction (dev server)
 bun scripts/look.js "Borgå" --stand --heading 200 --time evening   # look round the 3D world: a picture from anywhere (see Tests; --help)
 bun scripts/look.js --in home bed --around 4   # indoors (the game's places): --in home, simhall or raffinaderi, a spot or room by name; --in map goes out
-bun scripts/look.js --in raffinaderi --ride van:0   # at the wheel of a refinery van (or bike:0)
+bun scripts/look.js gate --in raffinaderi --time day   # the refinery by day, as it is after the first mission (without --time: at night)
+bun scripts/look.js --in raffinaderi --ride van:0   # at the wheel of a refinery van (or bike:0); --outside: from its follow camera
 bun scripts/look.js stuga --in emsalo   # the story's cabin on Emsalö (rooms and yard by name)
 bun scripts/look.js hall --in datacenter   # the story's data center (rooms by name)
 bun scripts/look.js Kupolen --in simmaren   # the simhall as the story's second mission has it
@@ -187,6 +194,7 @@ bun scripts/intromap.js                    # cut the intro film's small map (cin
 bun scripts/osm-import.js [main|lovisa] [--refetch]   # rebuild scripts/osm-tiles/ from OpenStreetMap; reuses scripts/.osm-cache/ unless --refetch
 python3 scripts/m5audio.py ~/Downloads/bmw_m5_sound.m4a  # rebuild M5 audio with NumPy and FFmpeg
 python3 scripts/supraaudio.py ~/Downloads/supra_sound.m4a  # rebuild GR Supra audio with NumPy and FFmpeg
+python3 scripts/vanaudio.py                # rebuild the Näste van's cabin and exterior audio from the trailer's diesel (NumPy)
 bun scripts/moon.js <jpg>          # bake public/moon.webp from NASA's lunar colour map (docs/architecture/map.md)
 bun scripts/entryart.js [scene...] [--finish]   # take the loading screens' pictures into public/entry/ (docs/architecture.md, Loading screens); --finish: from the last ones taken
 bun scripts/storyview.js                   # bake what the story shows of the map into public/story/ (after the map changes; starts look.js's browser)

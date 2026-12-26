@@ -1,11 +1,12 @@
 // Headless tests for the roundabouts' flared mouths (src/world/ringflare.js): each road into a ring opens round a kerb
-// arc tangent to the road's edge and to the ring, on both sides alike, with asphalt that doesn't cross itself and
+// arc tangent to the road's edge and to the ring, with asphalt that doesn't cross itself and
 // ground under it. Run with `bun test`.
 import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test, afterAll } from 'bun:test'
 import { mainMap, restoreMap } from '../scripts/lib/mainmap.js'
 import { ringsOf } from '../src/world/roadland.js'
 import { segsAt } from '../src/world/roadgraph.js'
+import { nearOn } from '../src/world/ways.js'
 import { ringMouths, FLARE_R, FLARE_REACH } from '../src/world/ringflare.js'
 import { createRoadLayer } from '../src/world/roadmesh.js'
 import * as THREE from 'three'
@@ -38,22 +39,21 @@ describe('ring mouths', () => {
       const C = [nd.x, nd.z], f = s.f
       // (its middle: R off the road's edge, R outside the ring)
       const off = (f[0] - C[0]) * s.n[0] + (f[1] - C[1]) * s.n[1]
-      expect(Math.abs(off - (m.hw + FLARE_R))).toBeLessThan(1e-6)
+      expect(Math.abs(off - (s.hs + FLARE_R))).toBeLessThan(1e-6)
       expect(Math.abs(Math.hypot(f[0] - C[0], f[1] - C[1]) - (nd.ring.ro + FLARE_R))).toBeLessThan(1e-6)
       // (it starts on the road's edge and ends on the ring)
       const p0 = s.arc[0], p1 = s.arc[s.arc.length - 1]
-      expect(Math.abs((p0[0] - C[0]) * s.n[0] + (p0[1] - C[1]) * s.n[1] - m.hw)).toBeLessThan(1e-6)
+      expect(Math.abs((p0[0] - C[0]) * s.n[0] + (p0[1] - C[1]) * s.n[1] - s.hs)).toBeLessThan(1e-6)
       expect(Math.abs(Math.hypot(p1[0] - C[0], p1[1] - C[1]) - nd.ring.ro)).toBeLessThan(1e-6)
       // (and stays within the ground the ring levels)
       for (const p of s.arc) expect(Math.hypot(p[0] - C[0], p[1] - C[1])).toBeLessThan(nd.ring.ro + FLARE_REACH)
     }
   })
 
-  test('both sides of a mouth flare alike', () => {
-    for (const nd of rings) for (const m of ringMouths(N, nd)) {
-      const [a, b] = m.sides
-      expect(Math.abs(a.t1 - b.t1)).toBeLessThan(1e-9)
-      expect(a.arc.length).toBe(b.arc.length)
+  test('each flare starts on the edge of its road as drawn, though the road doesn\'t point at the middle of the ring', () => {
+    for (const nd of rings) for (const m of ringMouths(N, nd)) for (const s of m.sides) {
+      const line = N.segs[m.id].pts, d = nearOn({ line, s: line.map((_, i) => i) }, s.arc[0][0], s.arc[0][1]).d
+      expect(Math.abs(d - m.hw)).toBeLessThan(.3)
     }
   })
 
@@ -79,9 +79,9 @@ describe('ring mouths', () => {
     for (const nd of rings) {
       const shown = []
       layer.nodeGroup(nd.id).traverse(o => { if (o.isMesh && o.visible) shown.push(o) })
-      // (asphalt, lip, paint, the roads' own edge lines painted out at the mouths, kerb, grass and the shrubs; the paint
+      // (asphalt, lip, paint, the roads' own edge lines painted out at the mouths, and the island; the paint
       // across a hidden road's mouth is a mesh of its own, hidden until the road is)
-      expect(shown.length).toBe(7)
+      expect(shown.length).toBe(5)
       expect(new Set(shown.map(o => o.material)).size).toBe(shown.length)
       // (the asphalt, roadmesh.js M.ringTop (over gravel and cobbles: -4), the one with the road's texture: the ring's 73 × 2 points, and the flares')
       const top = shown.filter(o => o.material.map && o.material.polygonOffsetFactor === -4)

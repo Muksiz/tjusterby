@@ -3,13 +3,16 @@
 // never take it from each other. A view wants it while it is on; it is asked for at once (the browser may refuse
 // without a click or a key just before: then the first click on the canvas takes it) and kept until the player frees
 // it with Esc (the browser takes that key itself), or the view no longer wants it. Where there is no fine pointer
-// (a phone) it is never asked for, and dragging looks round instead. No three.js (tests/mouselock.test.js).
+// (a phone) or fingers are used (touch.js), it is never asked for, and dragging looks round instead. No three.js
+// (tests/mouselock.test.js).
 //
 // el: the canvas; doc: its document; fine: a mouse is there to capture; log(err): a refused request (dev).
 // onChange({ wanted, locked }): the lock taken or let go, or the wish changed.
+import { touching } from '../touch.js'
+
 export function createMouseLock(el, {
   doc = globalThis.document,
-  fine = () => globalThis.matchMedia?.('(any-pointer: fine)').matches ?? true,
+  fine = () => !touching() && (globalThis.matchMedia?.('(any-pointer: fine)').matches ?? true),
   now = () => performance.now(),
   clock = () => Date.now(),
   log = null,

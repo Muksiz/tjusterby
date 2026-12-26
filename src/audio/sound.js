@@ -65,7 +65,7 @@ const ready = () => !paused && vol.master > 0 && ctx && ctx.state === 'running'
 // for the radio (radio.js): the context, its bus and white noise while sound can play, else null; how loud the radio is
 // overall (for the newsreader's voice, which does not go through Web Audio); and the ambience ducked or not
 export const audio = () => ready() ? { ctx, out: radioBus, noise: noiseBuf } : null
-// for the player's engine (enginesound.js): the effects' bus, while sound can play
+// for the player's engine (enginesound.js) and the van's (vansound.js): the effects' bus, while sound can play
 export const engineAudio = () => ready() ? engineBus : null
 export const radioLevel = () => curve(vol.master) * curve(vol.radio)
 export function duckAmb(d) { if (ctx) ambDuck.gain.setTargetAtTime(d ? .45 : 1, now(), .6) }
@@ -453,17 +453,11 @@ export function ambient(st, dt) {
     set(B.chant, .34 * (S.chant || 0))
     if (S.chant > .02 && (chantIn -= dt) <= 0) { chantIn = rand(3.4, 6); const k = [1, .891, 1, 1.059, .749][Math.random() * 5 | 0]; for (const [f, o] of B.monks) o.frequency.setTargetAtTime(f * k, ctx.currentTime, .22) }
   }
-  // the van one drives: a diesel's knock and drone, its pitch with the revs, the tyres under it; and a bicycle's tyres
-  if ((S.van || S.bike) && !B.motor) {
-    B.motor = bed(g => { const l = filter('lowpass', 300, .9), k = gain(.6); B.revs = { l: l.frequency, k: k.gain, o: [[1, .5, 'sawtooth'], [2, .3, 'square'], [4.02, .12, 'triangle'], [.5, .25, 'sine']].map(([m, v, type]) => { const o = ctx.createOscillator(); o.type = type; o.connect(gain(v)).connect(l); o.start(); return [m, o.frequency] }) }; loop(noiseBuf).connect(filter('bandpass', 900, .7)).connect(k).connect(l); l.connect(g) })
+  // a bicycle's tyres (the van one drives is vansound.js)
+  if (S.bike && !B.tyres) {
     B.tyres = bed(g => { loop(brownBuf).connect(filter('lowpass', 420)).connect(gain(1)).connect(g); loop(noiseBuf).connect(filter('bandpass', 1300, .5)).connect(gain(.16)).connect(g) })
   }
-  if (B.motor) {
-    const v = S.van, f = 20 + 58 * (v?.rpm ?? .17), t = ctx.currentTime
-    for (const [m, o] of B.revs.o) o.setTargetAtTime(f * m, t, .05)
-    B.revs.l.setTargetAtTime(170 + 340 * (v?.rpm ?? 0) + 420 * (v?.load ?? 0), t, .08); B.revs.k.setTargetAtTime(.12 + .3 * (v?.load ?? 0), t, .08)
-    set(B.motor, v ? .1 + .08 * v.load + .05 * v.rpm : 0); set(B.tyres, v ? .5 * Math.min(1, v.speed) : .16 * (S.bike || 0))
-  }
+  if (B.tyres) set(B.tyres, .16 * (S.bike || 0))
   // the sea freezes in winter
   set(B.sea, .12 * S.sea * summer, P.sea)
   set(B.gulls, Math.min(1, S.sea * 1.6) * day * summer, P.sea)

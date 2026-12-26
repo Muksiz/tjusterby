@@ -47,7 +47,7 @@ describe("Neste's freight trains on the map", () => {
     expect(seen.filter(S => S.has('EJ I TRAFIK')).length).toBe(1)
     T.setFreight(0); T.setEast('LOVISA')
   })
-  test('the map shows as many freight trains as the contract lends (it asked for 3 of 5: 3, not 1), one passenger train left at least', async () => {
+  test('the map shows as many freight trains as the contract lends (it asked for 3 of 5: 3, not 1), one passenger train left at least', () => {
     const S = fresh(); S.own.tag = 5; S.contract = { n: 3, left: 10, pay: 1, cargo: 'diesel' }
     expect(busyTrains(S)).toBe(3)
     expect(freightShown(3, 5)).toBe(3)
@@ -55,8 +55,5 @@ describe("Neste's freight trains on the map", () => {
     // (more lent than the map draws: all it draws but one, as some still carry passengers)
     expect(freightShown(4, 10)).toBe(MAP_CAP.tag - 1); expect(freightShown(6, 10)).toBe(MAP_CAP.tag - 1)
     expect(freightShown(0, 5)).toBe(0)
-    // (main.js tells the map just that: the old mapping showed 1 for any contract of 5 trains or fewer)
-    const src = await Bun.file(new URL('../src/tycoon/main.js', import.meta.url)).text()
-    expect(src).toMatch(/freight: freightShown\(busyTrains\(S\), S\.own\.tag\)/)
   })
 })

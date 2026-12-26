@@ -1,5 +1,5 @@
 // Näste's vans and bicycles as one sees them (van.js, bike.js), standing or driven as world/oil/oildrive.js has them: the
-// livery, the lamps, the turning wheels, and for the one that is ridden the dials and a map of the refinery (none of the
+// livery, the lamps, the turning wheels, and for the one that is ridden its dials (none of the
 // rider is seen, as in the player's own car). Everything is made once and shared; one far off is a single plain mesh.
 import { NASTE_DEEP_CSS } from '../../world/refineryplan.js'
 import * as THREE from 'three/webgpu'
@@ -11,6 +11,7 @@ import { rideMaterials } from './ridemats.js'
 import { VAN, buildSteering, buildVan, buildWheel, vanFlank } from './van.js'
 import { BIKE, buildBikeWheel, buildCrank, buildFarBike, buildFork, buildFrame } from './bike.js'
 import { canvas, picture } from './panels.js'
+import { dieselRevs, gearOf } from '../../world/oil/oildrive.js'
 
 const join = bufs => { const L = bufs.filter(b => b.m).map(bufGeometry); if (L.length === 1) return L[0]; const g = mergeGeometries(L); for (const o of L) o.dispose(); g.computeBoundingSphere(); return g }
 const FONT = 'Rubik, "Arial Narrow", sans-serif'
@@ -29,10 +30,9 @@ function livery() {
   // the big name, with a drop in its Ä
   put('NÄSTE', 0, 0, 1024, 240, NASTE_DEEP_CSS, 900, 'italic'); put('Vi rinner till.', 0, 250, 500, 80, '#ffffff', 600, 'italic'); put('SKÖLDVIK  ·  DRIFT OCH UNDERHÅLL', 0, 340, 700, 44, NASTE_DEEP_CSS, 700)
   g.fillStyle = '#f2efe2'; g.fillRect(520, 250, 240, 56); g.fillStyle = '#1c3f9c'; g.fillRect(520, 250, 26, 56); put('NST-95', 546, 250, 214, 60, '#14181a', 700)
-  g.fillStyle = '#e8e2cc'; g.fillRect(780, 250, 236, 150); put('NÄSTE', 780, 258, 236, 74, NASTE_DEEP_CSS, 900); put('LÄMNA TILLBAKA', 780, 334, 236, 34, '#7a2118', 700); put('(helst)', 780, 368, 236, 28, '#4a4438', 500)
   put('NÄSTE', 0, 400, 300, 90, '#ffffff', 900, 'italic'); put('Hur kör jag?  Ring: växeln', 320, 410, 440, 44, '#ffffff', 600)
   const U = (x, y, w, h) => [x / 1024, 1 - (y + h) / 512, (x + w) / 1024, 1 - y / 512]
-  return { cv, big: U(0, 0, 1024, 240), motto: U(0, 250, 500, 80), dept: U(0, 340, 700, 44), plate: U(520, 250, 240, 56), tag: U(780, 250, 236, 150), small: U(0, 400, 300, 90), ring: U(320, 410, 440, 44) }
+  return { cv, big: U(0, 0, 1024, 240), motto: U(0, 250, 500, 80), dept: U(0, 340, 700, 44), plate: U(520, 250, 240, 56), small: U(0, 400, 300, 90), ring: U(320, 410, 440, 44) }
 }
 function vanStickers(L) {
   const list = [], on = (sg, x0, x1, y0, y1, uv, n = 6) => {
@@ -45,45 +45,71 @@ function vanStickers(L) {
   back(-.655, -.145, .722, .833, L.plate); front(-.255, .255, .372, .483, L.plate); back(.2, .8, .96, 1.14, L.small, -2.672); back(.18, .82, .82, .885, L.ring, -2.676)
   return patches(list)
 }
-const bikeStickers = L => patches([-1, 1].map(e => [e > 0 ? [[-.035, .575, .0045], [.175, .575, .0045], [.175, .705, .0045], [-.035, .705, .0045]] : [[.175, .575, -.0045], [-.035, .575, -.0045], [-.035, .705, -.0045], [.175, .705, -.0045]], L.tag]).concat([[[[-.42, .27, .0845], [-.12, .27, .0845], [-.12, .35, .0845], [-.42, .35, .0845]], L.small]]))
-// a screen in the cab: middle, size, how far it leans; seen from the driver's seat
-const screenOf = ([x, y, z, w, h, l]) => { const s = Math.sin(l) * h / 2, c = Math.cos(l) * h / 2; return [[x - s, y - c, z - w / 2], [x - s, y - c, z + w / 2], [x + s, y + c, z + w / 2], [x + s, y + c, z - w / 2]] }
+const bikeStickers = L => patches([[[[-.42, .27, .0845], [-.12, .27, .0845], [-.12, .35, .0845], [-.42, .35, .0845]], L.small]])
 
-// ----- the cab's screens: the dials and the map, painted a few times a second for the one that is driven -----
-function screens(plan) {
-  const cv = canvas(512, 512), g = cv.getContext('2d'), base = canvas(768, 1340), b = base.getContext('2d'), { x0, z0, x1, z1 } = plan.box, k = Math.min(768 / (x1 - x0), 1340 / (z1 - z0))
-  // the whole site once, then cut out round the van
-  const R = ([a, c, d, e], f) => { b.fillStyle = f; b.fillRect((a - x0) * k, (c - z0) * k, (d - a) * k, (e - c) * k) }
-  b.fillStyle = '#12261c'; b.fillRect(0, 0, 768, 1340); for (const r of plan.roads) R(r, '#56645c'); for (const r of plan.blocks) R(r, '#24382d'); for (const r of plan.houses) R(r, '#d8b45a')
-  for (const [x, z, r] of plan.tanks) { b.fillStyle = '#a9bdb2'; b.beginPath(); b.arc((x - x0) * k, (z - z0) * k, r * k, 0, 7); b.fill() }
-  const arc = (x, y, r, a, e, c, w) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(x, y, r, a, e); g.stroke() }, A = 2.3562, E = 7.0686
-  const dial = (x, y, v, top, step, unit, hot) => {
-    arc(x, y, 62, A, E, '#2c3a36', 7); arc(x, y, 62, A, A + (E - A) * Math.min(1, v / top), hot ? '#ff6a3a' : '#63d98a', 7)
-    g.fillStyle = '#e8f0ea'; g.font = `600 14px ${FONT}`; for (let i = 0; i <= top; i += step) { const a = A + (E - A) * i / top; g.fillText(String(i), x + Math.cos(a) * 45, y + Math.sin(a) * 45) }
-    const a = A + (E - A) * Math.min(1, v / top); g.strokeStyle = '#ff5a34'; g.lineWidth = 4; g.beginPath(); g.moveTo(x - Math.cos(a) * 9, y - Math.sin(a) * 9); g.lineTo(x + Math.cos(a) * 56, y + Math.sin(a) * 56); g.stroke(); g.fillStyle = '#d5ddd8'; g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill(); g.font = `500 12px ${FONT}`; g.fillText(unit, x, y + 26)
+// ----- the van's dash: two dials whose faces are painted once, with needles that are things of their own, so they turn as
+// smoothly as the game runs, and between them a picture with the speed in figures, painted only when what it says changes -----
+const SWEEP = [2.3562, 7.0686], FACE = 512, TALL = 160, MIDDLE = [171, 341]
+// (where the dials' middles are on it: small and close together, so that the steering wheel's rim hides nothing of them)
+const DIAL = 108, REVS = 122, SPEED = 390
+function dashboard(M) {
+  const [w, h] = [VAN.dials[3], VAN.dials[4]], group = new THREE.Group(), K = 2
+  // (drawn at twice the size it is laid out in, and made smaller by the graphics card: sharp, and still at any distance)
+  const board = (x0, x1) => {
+    const cv = canvas((x1 - x0) * K, TALL * K), g = cv.getContext('2d'), tex = picture(cv), mat = M.picture(tex, { glow: .9, gloss: .2, room: .2 })
+    g.setTransform(K, 0, 0, K, -x0 * K, 0); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#070b0a'; g.fillRect(x0, 0, x1 - x0, TALL)
+    const at = x => (x / FACE - .5) * w, geo = patches([[[[0, -h / 2, at(x0)], [0, -h / 2, at(x1)], [0, h / 2, at(x1)], [0, h / 2, at(x0)]], [0, 0, 1, 1]]])
+    group.add(new THREE.Mesh(geo, mat))
+    return { g, tex, mat, geo }
   }
-  const tex = picture(cv)
-  tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter
-  return { tex, dispose() { tex.dispose() }, draw(q, clock) {
-    // above: the dials (512 x 160); below: the map (512 x 322)
-    const kmh = Math.abs(q.v) * 3.6
-    g.fillStyle = '#070b0a'; g.fillRect(0, 0, 512, 160); g.textAlign = 'center'; g.textBaseline = 'middle'
-    dial(92, 88, q.rpm * 50, 50, 10, 'x100/min', q.rpm > .86); dial(420, 88, kmh, 120, 20, 'km/h', kmh > 72)
-    g.fillStyle = '#eef5ef'; g.font = `700 50px ${FONT}`; g.fillText(String(Math.round(kmh)), 256, 62); g.font = `600 19px ${FONT}`; g.fillStyle = kmh > 32 ? '#ff6a3a' : '#7fa48e'; g.fillText(kmh > 32 ? 'GRÄNS 30' : 'NÄSTE', 256, 98); g.fillStyle = '#eef5ef'; g.font = `700 24px ${FONT}`; g.fillText(q.v < -.2 ? 'R' : Math.abs(q.v) < .2 ? 'N' : String(q.gear), 256, 130)
-    if (q.lights) { g.fillStyle = '#4fb4ff'; g.beginPath(); g.arc(196, 128, 8, 0, 7); g.fill() } if (q.brake) { g.fillStyle = '#ff4030'; g.beginPath(); g.arc(316, 128, 8, 0, 7); g.fill() }
-    const cx = 256, cy = 160 + 190, Z = 1.62
-    g.save(); g.beginPath(); g.rect(0, 160, 512, 322); g.clip(); g.fillStyle = '#0c1a13'; g.fillRect(0, 160, 512, 322); g.translate(cx, cy); g.rotate(q.h - Math.PI / 2); g.scale(Z, Z); g.translate(-(q.x - x0) * k, -(q.z - z0) * k); g.drawImage(base, 0, 0); g.restore()
-    // (the names stay upright however the map turns)
-    g.font = `600 19px ${FONT}`; g.textAlign = 'center'; g.lineWidth = 5; g.strokeStyle = '#0a1510'; const t = q.h - Math.PI / 2, ct = Math.cos(t) * Z * k, st = Math.sin(t) * Z * k
-    for (const [name, x, z] of plan.names) { const dx = x - q.x, dz = z - q.z, px = cx + dx * ct - dz * st, py = cy + dx * st + dz * ct; if (px < 30 || px > 482 || py < 212 || py > 470) continue; g.strokeText(name, px, py); g.fillStyle = '#eaf4ea'; g.fillText(name, px, py) }
-    g.fillStyle = '#5fe08a'; g.strokeStyle = '#07120c'; g.lineWidth = 4; g.beginPath(); g.moveTo(cx, cy - 20); g.lineTo(cx + 13, cy + 14); g.lineTo(cx, cy + 6); g.lineTo(cx - 13, cy + 14); g.closePath(); g.stroke(); g.fill()
-    g.fillStyle = 'rgba(7,18,12,.82)'; g.fillRect(0, 160, 512, 40); g.fillStyle = '#eaf4ea'; g.font = `600 21px ${FONT}`; g.textAlign = 'left'; g.fillText(plan.where(q), 14, 181); g.textAlign = 'right'; const m = 3 * 60 + 12 + clock / 60 | 0; g.fillText(`${String(m / 60 | 0).padStart(2, '0')}.${String(m % 60).padStart(2, '0')}`, 498, 181)
-    tex.needsUpdate = true
-  } }
+  const angle = k => SWEEP[0] + (SWEEP[1] - SWEEP[0]) * Math.max(0, Math.min(1, k))
+  const face = (g, x, top, step, unit, red) => {
+    const ray = (k, r0, r1, c, wide) => { const a = angle(k), t = Math.cos(a), n = Math.sin(a); g.strokeStyle = c; g.lineWidth = wide; g.beginPath(); g.moveTo(x + t * r0, DIAL + n * r0); g.lineTo(x + t * r1, DIAL + n * r1); g.stroke() }
+    const arc = (a, b, c, wide) => { g.strokeStyle = c; g.lineWidth = wide; g.beginPath(); g.arc(x, DIAL, 47, angle(a), angle(b)); g.stroke() }
+    arc(0, 1, '#4a5c56', 2); if (red) arc(red / top, 1, '#ff4a2a', 4)
+    for (let v = 0; v <= top; v += step / 2) ray(v / top, v % step ? 42 : 39, 46, v % step ? '#7d8d86' : '#e8f0ea', v % step ? 1.5 : 2.5)
+    g.fillStyle = '#e8f0ea'; g.font = `600 12px ${FONT}`; for (let v = 0; v <= top; v += step) { const a = angle(v / top); g.fillText(String(v), x + Math.cos(a) * 30, DIAL + Math.sin(a) * 30) }
+    g.fillStyle = '#9fb0a8'; g.font = `500 10px ${FONT}`; g.fillText(unit, x, DIAL + 44)
+  }
+  const left = board(0, MIDDLE[0]), mid = board(...MIDDLE), right = board(MIDDLE[1], FACE), boards = [left, mid, right]
+  face(left.g, REVS, 5, 1, 'x1000/min', 4.2); face(right.g, SPEED, 120, 20, 'km/h')
+  // the needles, along y from the middle of a dial, a little out from its face; and the caps they turn on
+  const needleGeo = (() => { const b = new Buf(), p = paint(0xff5a34, 0, { glow: .75 }), u = w / FACE, v = (y, z, n) => b.v(-.003, y * u, z * u, n, 0, 0, p); b.q(v(-8, -2, -1), v(-8, 2, -1), v(43, .9, -1), v(43, -.9, -1)); return bufGeometry(b) })()
+  const capGeo = (() => { const b = new Buf(), p = paint(0x2c3432, .4, { room: .3 }), r = 5 * w / FACE, v = (x, y, z) => b.v(x, y, z, -1, 0, 0, p), c = v(-.0045, 0, 0), R = Array.from({ length: 21 }, (_, k) => v(-.0045, Math.cos(k / 20 * 6.2832) * r, Math.sin(k / 20 * 6.2832) * r)); for (let k = 0; k < 20; k++) b.t(c, R[k], R[k + 1]); return bufGeometry(b) })()
+  const needle = x => { const o = new THREE.Mesh(needleGeo, M.paint), cap = new THREE.Mesh(capGeo, M.paint); o.position.set(0, (.5 - DIAL / TALL) * h, (x / FACE - .5) * w); cap.position.copy(o.position); group.add(o, cap); return o }
+  const revs = needle(REVS), speed = needle(SPEED)
+  // (an angle on the picture, clockwise from its right, as a turn round x from straight up)
+  const turn = (o, k) => { o.rotation.x = angle(k) + Math.PI / 2 }
+  group.position.set(...VAN.dials.slice(0, 3)); group.rotation.z = -VAN.dials[5]
+  let said = ''
+  return {
+    group,
+    update(q) {
+      const kmh = Math.abs(q.v) * 3.6, n = Math.round(kmh), gear = gearOf(q), now = `${n}|${gear}|${+q.lights}|${+q.brake}`
+      turn(revs, dieselRevs(q.rpm) / 5000); turn(speed, kmh / 120)
+      if (now === said) return
+      said = now
+      const { g, tex } = mid
+      g.fillStyle = '#070b0a'; g.fillRect(MIDDLE[0], 0, MIDDLE[1] - MIDDLE[0], TALL)
+      g.fillStyle = '#eef5ef'; g.font = `700 56px ${FONT}`; g.fillText(String(n), 256, 84); g.font = `700 26px ${FONT}`; g.fillText(gear, 256, 130)
+      if (q.lights) { g.fillStyle = '#4fb4ff'; g.beginPath(); g.arc(214, 129, 6, 0, 7); g.fill() }
+      if (q.brake) { g.fillStyle = '#ff4030'; g.beginPath(); g.arc(298, 129, 6, 0, 7); g.fill() }
+      tex.needsUpdate = true
+    },
+    dispose() { for (const o of boards) { o.tex.dispose(); o.mat.dispose(); o.geo.dispose() } needleGeo.dispose(); capGeo.dispose() },
+  }
 }
 
-// list: createRides().list; plan: { box, roads, blocks, houses, tanks, names, where(q) } for the map in the cab
-export function buildRides(air, list, plan, { low = false } = {}) {
+// where a bicycle's own frame is. The hull is turned about the back axle where it leans or lies over, or its front wheel is up,
+// then about the line it stands on; the group g it hangs in (rotation order YZX) stands on the ground
+function tilt(hull, q) {
+  const L = q.lean + q.tip, c = Math.cos(q.up), s = Math.sin(q.up), y = BIKE.r - BIKE.back * s - BIKE.r * c + Math.abs(q.tip) * .06
+  hull.rotation.set(-L, 0, q.up); hull.position.set(BIKE.back * (1 - c) + BIKE.r * s, y * Math.cos(L), -y * Math.sin(L))
+}
+export function standBike(g, hull, q) { g.position.set(q.x, q.y, q.z); g.rotation.set(-q.roll, q.h, q.pitch, 'YZX'); tilt(hull, q) }
+
+// list: createRides().list
+export function buildRides(air, list, { low = false } = {}) {
   const M = rideMaterials(air), group = new THREE.Group(), geos = [], keep = g => { geos.push(g); return g }
   const v = buildVan(), vl = buildVan({ low: true }), wheelB = buildWheel(), wheelL = buildWheel({ low: true })
   const moved = (g, x, y, z, turn = 0) => { if (turn) g.rotateY(turn); g.translate(x, y, z); return g }
@@ -119,14 +145,14 @@ export function buildRides(air, list, plan, { low = false } = {}) {
     }
     return rig
   })
-  // the screens in the cab that is driven
-  const sc = screens(plan), dash = M.picture(sc.tex, { glow: .9, gloss: .2, room: .2 }), cabScreens = new THREE.Mesh(keep(patches([[screenOf(VAN.plates.dials), [0, 1 - 160 / 512, 1, 1]], [screenOf(VAN.plates.map), [0, 1 - 482 / 512, 1, 1 - 160 / 512]]])), dash)
+  // the dash of the van that is driven
+  const dash = dashboard(M)
   const points = buildPoints(air, 12); points.mesh.visible = false; group.add(points.mesh)
-  let ridden = null, drawn = 0
+  let ridden = null
   const p = new THREE.Vector3(), UPRIGHT = new THREE.Vector3(0, 1, 0)
 
-  function pose(r, eyes, clock) {
-    const q = r.q, van = q.kind === 'van', on = r === ridden, d = Math.hypot(q.x - eyes.x, q.z - eyes.z), seen = van ? d < 420 : d < 170, close = on || d < (van ? low ? 26 : 48 : low ? 14 : 30)
+  function pose(r, eyes, fullDetail) {
+    const q = r.q, van = q.kind === 'van', on = r === ridden, d = fullDetail ? 0 : Math.hypot(q.x - eyes.x, q.z - eyes.z), seen = van ? d < 420 : d < 170, close = on || d < (van ? low ? 26 : 48 : low ? 14 : 30)
     r.g.visible = seen
     if (!seen) return
     r.near.visible = close; r.far.visible = !close; if (r.farGlass) r.farGlass.visible = !close; if (r.rolling) r.rolling.visible = close
@@ -137,20 +163,20 @@ export function buildRides(air, list, plan, { low = false } = {}) {
       for (let i = 0; i < 4; i++) { const w = r.wheels[i], e = i % 2 ? 1 : -1; w.rotation.y = (i < 2 ? q.steer : 0) + (e < 0 ? Math.PI : 0); w.rotation.z = -q.spin * e }
       const turn = q.steer * 2.5; r.steer.rotation.x = -turn; r.lit.visible = q.lights; r.stop.visible = q.brake
     } else {
-      r.hull.rotation.set(-q.lean, 0, 0)
+      tilt(r.hull, q)
       if (!close) return
       r.fork.rotation.y = q.steer; r.wheels[0].rotation.z = r.wheels[1].rotation.z = -q.spin; r.crank.rotation.z = -q.crank; r.lit.visible = q.lights
     }
-    if (on && van && clock - drawn > .16) { drawn = clock; sc.draw(q, clock) }
+    if (on) dash.update(q)
   }
   return {
     group, rigs,
     // the one that is ridden, or null
-    ride(q) { ridden = q ? rigs[list.indexOf(q)] : null; cabScreens.removeFromParent(); if (q?.kind === 'van') ridden.near.add(cabScreens); drawn = -1 },
+    ride(q) { ridden = q ? rigs[list.indexOf(q)] : null; dash.group.removeFromParent(); if (q?.kind === 'van') ridden.near.add(dash.group) },
     // the rider's eyes, before their head turns: in the world, into o
-    eyes(o) { const e = ridden.q.kind === 'van' ? VAN.eye : BIKE.eye; ridden.g.position.set(ridden.q.x, ridden.q.y, ridden.q.z); ridden.g.rotation.set(-ridden.q.roll, ridden.q.h, ridden.q.pitch); ridden.hull.rotation.set(ridden.q.kind === 'van' ? ridden.q.sway : -ridden.q.lean, 0, ridden.q.kind === 'van' ? ridden.q.dive : 0); ridden.g.updateMatrix(); ridden.hull.updateMatrix(); return o.set(...e).applyMatrix4(ridden.hull.matrix).applyMatrix4(ridden.g.matrix) },
-    update(eyes, clock) {
-      for (const r of rigs) pose(r, eyes, clock)
+    eyes(o) { const q = ridden.q, van = q.kind === 'van'; ridden.g.position.set(ridden.q.x, ridden.q.y, ridden.q.z); ridden.g.rotation.set(-ridden.q.roll, ridden.q.h, ridden.q.pitch); if (van) { ridden.hull.rotation.set(q.sway, 0, q.dive); o.set(...VAN.eye) } else { tilt(ridden.hull, q); o.set(...BIKE.eye); o.y -= Math.abs(q.tip) * .5 } ridden.g.updateMatrix(); ridden.hull.updateMatrix(); return o.applyMatrix4(ridden.hull.matrix).applyMatrix4(ridden.g.matrix) },
+    update(eyes, clock, fullDetail = false) {
+      for (const r of rigs) pose(r, eyes, fullDetail)
       // the lamps' glare, and what they light
       let n = 0
       const lamp = (r, x, y, z, s, c) => { p.set(x, y, z).applyMatrix4(r.hull.matrix).applyMatrix4(r.g.matrix); points.set(n++, p.x, p.y, p.z, s, ...c) }
@@ -165,8 +191,8 @@ export function buildRides(air, list, plan, { low = false } = {}) {
       points.mesh.visible = used > 0; if (used) points.send()
       const u = air.u, q = ridden?.q
       u.beam.value = q?.lights ? q.kind === 'van' ? 1 : .34 : 0
-      if (u.beam.value) { p.set(q.kind === 'van' ? 2.7 : .7, .85, 0).applyMatrix4(ridden.hull.matrix).applyMatrix4(ridden.g.matrix); u.beamAt.value.copy(p); u.beamTo.value.set(1, -.07, 0).transformDirection(ridden.g.matrix); if (q.kind === 'bike') u.beamTo.value.applyAxisAngle(UPRIGHT, q.steer * .8) }
+      if (u.beam.value) { p.set(q.kind === 'van' ? 2.7 : .7, .85, 0).applyMatrix4(ridden.hull.matrix).applyMatrix4(ridden.g.matrix); u.beamAt.value.copy(p); u.beamTo.value.set(1, -.07, 0); if (q.kind === 'bike') u.beamTo.value.transformDirection(ridden.hull.matrix); u.beamTo.value.transformDirection(ridden.g.matrix); if (q.kind === 'bike') u.beamTo.value.applyAxisAngle(UPRIGHT, q.steer * .8) }
     },
-    dispose() { for (const g of geos) g.dispose(); points.mesh.geometry.dispose(); points.mesh.material.dispose(); tex.dispose(); sc.dispose(); stick.dispose(); dash.dispose(); M.dispose(); air.u.beam.value = 0 },
+    dispose() { for (const g of geos) g.dispose(); points.mesh.geometry.dispose(); points.mesh.material.dispose(); tex.dispose(); stick.dispose(); dash.dispose(); M.dispose(); air.u.beam.value = 0 },
   }
 }

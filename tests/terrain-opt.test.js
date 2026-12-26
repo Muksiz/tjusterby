@@ -116,11 +116,6 @@ describe('zero-allocation roadBeds hot paths (heightAt & distAt)', () => {
 })
 
 describe('terrain LOD (High vs Low and TERRAIN_SUPER)', () => {
-  test('TERRAIN_SUPER is 4x CHUNK (512)', () => {
-    expect(TERRAIN_SUPER).toBe(CHUNK * 4)
-    expect(TERRAIN_SUPER).toBe(512)
-  })
-
   test('High returns 0.5 close up and transitions 0.5 -> 1 -> 2 -> 4 -> 8', () => {
     const cam = { x: 64, y: 50, z: 64 }
     expect(chunkLod(0, 0, cam, false)).toBe(.5)

@@ -20,7 +20,7 @@ export const NASTE_CSS = '#1f4f9c', NASTE_DEEP_CSS = '#173f86'
 // the fence, round the whole site (a closed polygon of [x, z], clockwise on the map). The gate is a gap in its west side.
 export const FENCE = [
   [764, 1404], [800, 1394], [858, 1398], [890, 1386], [914, 1373], [944, 1371], [955, 1388], [964, 1410], [972, 1438],
-  [975, 1498], [946, 1503], [941, 1538], [966, 1541], [976, 1543], [977, 1572], [958, 1584], [930, 1588], [922, 1603],
+  [975, 1498], [976.5, 1520], [976, 1543], [977, 1572], [958, 1584], [930, 1588], [922, 1603],
   [930, 1614], [934, 1621], [934, 1686], [928, 1688], [908, 1692], [900, 1700], [898, 1738], [764, 1742],
 ]
 export const FENCE_H = 2.6
@@ -33,9 +33,13 @@ export const GATE = { x: 764, z: 1553.5, z0: 1542, z1: 1565, lane: 3.6, end: [75
 export const GUARD = { x: 772, z: 1553.5, w: 4.2, d: 2.4, h: 3 }
 // the barrier: its arm across its lane, ARM long, raised (up to 1) when a truck comes within BAR_NEAR of it
 export const ARM = 4.4, BAR_NEAR = 16
-// the sliding gates in the fence's gap, one across each half of it, on a rail OUT outside the fence's line: shut but for a
-// truck within NEAR of them in their half
-export const LEAF = { out: .5, h: 2.4, near: 30 }
+// nothing stands across the gap, but nobody on foot or in a car of their own gets through it (refinery.js solids): what stops
+// them can't be seen, STOP_OUT outside the fence's line. Näste's own trucks don't ask it
+export const STOP_OUT = .5
+// the fences out into the water from the site's corners, over the strip of shore on either side of the jetty, so that nobody
+// walks along it to the ship: from the south-east corner and from the north-east one (each run with its outside to the
+// left, as FENCE's: the side one comes from)
+export const SHORE_FENCES = [[[951.5, 1686], [934, 1686]], [[944, 1371], [961, 1371]]]
 // how far round the site no house stands (townplan.js), and no tree or road within the fence (refinery.js)
 export const HOUSE_CLEAR = 50
 
@@ -53,6 +57,8 @@ export const ROADS = [
   { pts: [[790, 1622], [928, 1622]], w: 6 },
   { pts: [[790, 1702], [895, 1702]], w: 6, old: true },
   { pts: [[896, 1622], [896, 1702]], w: 6 },
+  // by the shore, north under the pipe rack between two of its frames: to the harbour plant (VAPOUR, PUMPS) and its tanks
+  { pts: [[951.8, AVENUE_Z], [951.8, 1504]], w: 5 },
 ]
 
 // ---------- Näste's truck loading terminal ----------
@@ -101,6 +107,8 @@ block(899, 1627, 1, 3, 6.2, 7, 'float')
 // the bottom row: small product tanks, the western six abandoned
 block(797, 1707, 6, 1, 3, 6.4, 'cone', 9, true)
 block(855, 1707, 3, 1, 3.4, 6.8, 'cone', 9.6)
+// by the shore, north of the jetty: what is loaded at the quay next
+block(956.5, 1504.5, 1, 2, 4.6, 6.4, 'cone')
 export const CRUDE = TANKS.filter(t => t.roof === 'float')
 export const PRODUCT = TANKS.filter(t => t.roof === 'cone')
 export const bundOf = t => BUNDS[t.bund].rect
@@ -148,6 +156,10 @@ export const UNITS = [
 export const OLD = [794, 1676.5, 856.5, 1722]
 // (the crude unit's model is the old process unit, drawn at CDU_K of its size)
 export const CDU_K = .62
+// the harbour plant, by the shore just north of the jetty's rack: the vapour recovery, which takes back the petrol out of the
+// air that the ships blow out as they load (two carbon beds in a frame, a column), and the loading pumps under a roof of their own.
+// Each its middle, w along x by d along z
+export const VAPOUR = { x: 944, z: 1514.5, w: 9, d: 13 }, PUMPS = { x: 944, z: 1533, w: 9, d: 14 }
 // the process unit the old plan had: the crude unit (its workers and the heater's smoke)
 export const PROCESS = [UNITS[0].x, UNITS[0].z]
 
@@ -211,15 +223,46 @@ export const unitHut = u => {
   return { x: u.x + s * (u.w / 2 - UNIT_HUT.w / 2 - .5), z: u.z + n * (u.d / 2 + UNIT_HUT.d / 2 + 1), w: UNIT_HUT.w, d: UNIT_HUT.d, h: UNIT_HUT.h, kind: 'hut', a: n < 0 ? Math.PI : 0 }
 }
 
-// the staff car park, outside the fence by the gate, north of Hamnvägen: its middle (world/sites.js nesteStaff draws it,
-// NESTE_LOT round it)
-export const STAFF = [744, 1528]
+// ---------- before the gate ----------
+// what is paved outside it, level with the site ([x0, z0, x1, z1] each): the forecourt, from the end of Hamnvägen (which
+// widens into it: FLARE_IN) to the fence, and the staff car park north of it with its way in (drawn by refinerypaving.js
+// yardSurface and assets/buildings/refinerygate.js)
+export const COURT = [755, 1545, 764.1, 1562]
+export const STAFF_LOT = [741, 1524, 761, 1540], STAFF_WAY = [755, 1540, 761, 1545]
+export const FLARE_IN = [[GATE.end[0] - .1, 1551.7], [755, 1548.6], [755, 1561.6], [GATE.end[0] - .1, 1558.8]]
+export const YARD = [COURT, STAFF_WAY, STAFF_LOT]
+// is (x, z) on it (or within m of it)
+export function onYard(x, z, m = 0) {
+  if (x < STAFF_LOT[0] - m || x > COURT[2] + m || z < STAFF_LOT[1] - m || z > COURT[3] + m) return false
+  if (YARD.some(([x0, z0, x1, z1]) => x >= x0 - m && x <= x1 + m && z >= z0 - m && z <= z1 + m)) return true
+  // (the way in from the road: straight edges from its width to the forecourt's)
+  const [a, b, c, d] = FLARE_IN, t = (x - a[0]) / (b[0] - a[0])
+  return t >= 0 && t <= 1 && z >= a[1] + (b[1] - a[1]) * t - m && z <= d[1] + (c[1] - d[1]) * t + m
+}
+// the car park's middle, its bays (BAY_W wide, BAY_D deep: a row on either side of the lane through it) and the cars in
+// them: { x, z, a (rotation.y: nose north at π / 2) }
+export const STAFF = [751, 1532]
+export const BAY_W = 2.3, BAY_D = 4.2
+export const STAFF_BAYS = [
+  ...Array.from({ length: 8 }, (_, i) => ({ x: 741.8 + BAY_W * (i + .5), z: 1524.4 + BAY_D / 2, n: true })),
+  ...Array.from({ length: 5 }, (_, i) => ({ x: 741.8 + BAY_W * (i + .5), z: 1539.6 - BAY_D / 2, n: false })),
+]
+// (some of them backed in)
+export const STAFF_CARS = [0, 1, 3, 4, 6, 9, 10, 12].map(i => ({ x: STAFF_BAYS[i].x, z: STAFF_BAYS[i].z, a: STAFF_BAYS[i].n === (i % 4 !== 3) ? Math.PI / 2 : -Math.PI / 2 }))
+// at the ends of the gate's gap: a low wall from the fence's post in to the gate's own pillar ([z, z] each, at GATE.x), the
+// flagpoles on the grass beside the forecourt (FLAG_H high), and the car park's sign
+export const WINGS = [[GATE.z0, 1544.6], [GATE.z1, 1562.4]]
+export const PILLAR = .8
+export const FLAGS = [[758, 1564.2], [758, 1567.1], [758, 1570]], FLAG_H = 8
+export const STAFF_SIGN = [754.2, 1541]
+// the lamp posts there ([x, z, which way the lamp reaches: 1 is south, -1 north])
+export const YARD_LAMPS = [[751, 1523.2, 1], [752.6, 1563.4, -1]]
 
-// light masts round the site
+// light masts round the site, on the grass or in a corner, never where one drives (tests/oil.test.js, tests/refinery.test.js)
 export const MAST_H = 18
 export const MASTS = [
-  [770, 1412], [770, 1480], [868, 1396], [962, 1425], [870, 1540], [940, 1520], [802, 1560], [868, 1560], [914, 1612],
-  [800, 1640], [893, 1648], [800, 1735], [884, 1736], [784, 1567], [824, 1470], [910, 1513],
+  [770, 1412], [770, 1480], [868, 1396], [962, 1425], [874.6, 1543.4], [940, 1523.5], [802, 1545.2], [867.2, 1570], [914, 1612],
+  [800, 1640], [890, 1648], [800, 1735], [884, 1736], [784, 1567], [824, 1470], [910, 1513],
 ]
 
 // how the flare looks at a moment: it burns only after dark and smokes by day. night: 0 by day to 1 at night; t: the
@@ -254,8 +297,6 @@ export function flareTurn(t, n = FLARES.length) {
 // a barrier's arm (0 down, 1 up), eased towards up while a truck is within BAR_NEAR of it, down again after: from up,
 // the arm now, and dt
 export const barStep = (arm, up, dt) => Math.max(0, Math.min(1, arm + (up ? 1.4 : -.8) * dt))
-// a sliding gate (0 shut, 1 open), the same, slower
-export const leafStep = (leaf, open, dt) => Math.max(0, Math.min(1, leaf + (open ? .7 : -.35) * dt))
 
 // the workers, in blue and yellow (assets/people/worker.js), each a pose and a turn (a: rotation.y; facing +z at 0) and
 // where they stand: on the ground; on a crude tank's floating roof or in a bund (i: in CRUDE or TANKS, dx, dz from its
@@ -390,6 +431,7 @@ export function footprints() {
     ...UNITS.map((u, i) => ({ kind: 'unit', rect: rectOf(u), i })),
     ...UNITS.map(u => ({ kind: 'hut', rect: rectOf(unitHut(u)) })),
     ...COOLERS.map(c => ({ kind: 'cooler', rect: rectOf(c) })),
+    { kind: 'vapour', rect: rectOf(VAPOUR) }, { kind: 'pumps', rect: rectOf(PUMPS) },
     ...STACKS.map(([x, z, h]) => ({ kind: 'stack', x, z, r: stackR(h) + .6 })),
     ...FLARES.map(([x, z]) => ({ kind: 'flare', x, z, r: FLARE_BASE + .2 })),
     ...BUILDINGS.map(b => ({ kind: b.kind === 'control' ? 'control' : 'building', rect: turnedRect(b), name: b.name })),

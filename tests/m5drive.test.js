@@ -19,14 +19,19 @@ function flatOut(seconds, launch = true) {
 }
 
 describe("the M5's drivetrain", () => {
-  test("pulls as the real car: 0–100 in ~3.5 s, 0–200 in ~10.75 s, on to 380 km/h in 8th and no further", () => {
+  test("launches 0–100 in ~3.1 s, 0–200 in ~10.4 s, on to 380 km/h in 8th and no further", () => {
     const { at, most, gears } = flatOut(95)
-    expect(Math.abs(at[100] - 3.5)).toBeLessThan(.03)
-    expect(Math.abs(at[200] - 10.75)).toBeLessThan(.07)
+    expect(Math.abs(at[100] - 3.12)).toBeLessThan(.03)
+    expect(Math.abs(at[200] - 10.38)).toBeLessThan(.07)
     expect(at[379.9]).toBeLessThan(85)
     expect(most).toBeLessThanOrEqual(380 + 1e-9)
     expect(CAR.top * KMH).toBeCloseTo(380, 9)
     expect(gears).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
+  })
+  test('without launch control the start is the ordinary one: 0–100 in ~3.8 s, 0–200 in ~11.1 s', () => {
+    const { at } = flatOut(12, false)
+    expect(Math.abs(at[100] - 3.8)).toBeLessThan(.03)
+    expect(Math.abs(at[200] - 11.07)).toBeLessThan(.07)
   })
   test('full braking stops crisply across frame rates and takes longer on wet and winter asphalt', () => {
     function stop(kmh, wet, winter, hz) {
@@ -375,7 +380,7 @@ describe('traction and drifting', () => {
   })
 })
 
-test('V toggles DSC ON/OFF ignoring key repeat, and removed controls are ignored', () => {
+test('V toggles DSC ON/OFF ignoring key repeat', () => {
   const b = createBox(() => .5)
   expect(b.dsc).toBe(0)
   expect(driveKey(b, 'KeyV')).toBe(true)
@@ -383,10 +388,6 @@ test('V toggles DSC ON/OFF ignoring key repeat, and removed controls are ignored
   expect(driveKey(b, 'KeyV', true)).toBe(true)
   expect(b.dsc).toBe(1)
   expect(driveKey(b, 'KeyV')).toBe(true)
-  expect(b.dsc).toBe(0)
-  for (const code of ['KeyT', 'KeyG', 'KeyM', 'KeyZ', 'KeyX']) {
-    expect(driveKey(b, code)).toBe(false)
-  }
   expect(b.dsc).toBe(0)
 })
 

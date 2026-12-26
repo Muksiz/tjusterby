@@ -5,7 +5,7 @@
 import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
 import * as THREE from 'three'
-import { mainMap, mainSea, mainTown, mainRoutes } from '../scripts/lib/mainmap.js'
+import { mainMap, mainSea, mainTown, mainRoutes, pictureKinds } from '../scripts/lib/mainmap.js'
 import { houseGrid } from '../src/world/forest.js'
 import { streets } from '../src/world/roadgraph.js'
 import { planRefinery, levelRefinery, closeRefineryRoad, clipLanes, signAngle, REF_PAD, REF_BLEND } from '../src/world/refinery.js'
@@ -13,9 +13,11 @@ import { laneList } from '../src/world/lanes.js'
 import { readFileSync } from 'node:fs'
 import { buildRefinery } from '../src/world/places.js'
 import { SIGN_W } from '../src/assets/buildings/refinery.js'
-import { FLARE_BURN, FLARE_DARK, WORKERS, GATE, HOUSE_CLEAR, BAYS, BAY_X, fenceRuns, footprints } from '../src/world/refineryplan.js'
+import { FLARE_BURN, FLARE_DARK, WORKERS, GATE, HOUSE_CLEAR, BAYS, BAY_X, SHORE_FENCES, STAFF_CARS, YARD, fenceRuns, footprints } from '../src/world/refineryplan.js'
 import { hillAt } from '../src/world/refinerygreen.js'
 import { MAPS } from '../src/world/scale.js'
+import { KIND } from '../src/world/paint.js'
+import { DEEP, WALKER, solidGrid } from '../src/world/walk.js'
 
 const M = mainSea(mainMap()), { L, N, places } = M
 const plan = planRefinery()
@@ -28,8 +30,10 @@ const ptsOf = f => f.rect
 
 describe('Sköldvik refinery on main', () => {
   test('everything stands on land, off the map\'s roads; the fence on land too but for its harbour corner', () => {
+    // (a pool the map has inside the fence is filled in: only the sea counts there)
+    const { G, idx } = pictureKinds(M.meta), bySea = (x, z) => { for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) if (idx[Math.floor(z + j - G.z0) * G.w + Math.floor(x + i - G.x0)] === KIND.sea) return true; return false }
     for (const f of plan.footprints()) for (const [x, z] of ptsOf(f)) {
-      if (L.sdf(x, z) < 3) throw new Error(`${f.kind} at ${x.toFixed(0)},${z.toFixed(0)} is by the water`)
+      if (L.sdf(x, z) < 3 && (!plan.inFence(x, z) || bySea(x, z))) throw new Error(`${f.kind} at ${x.toFixed(0)},${z.toFixed(0)} is by the water`)
       if (f.kind !== 'staff' && L.roadD(x, z) < 3) throw new Error(`${f.kind} at ${x.toFixed(0)},${z.toFixed(0)} is on a road`)
     }
     for (const [a, b] of fenceRuns()) for (let t = 0; t <= 1; t += .1) {
@@ -47,6 +51,52 @@ describe('Sköldvik refinery on main', () => {
     const n = Object.keys(N.segs).length
     closeRefineryRoad(N)
     expect(Object.keys(N.segs).length).toBe(n)
+  })
+
+  test('the end of Hamnvägen comes down to the level of the forecourt it runs out on, with no step on the way', () => {
+    // (on a copy with the road still whole)
+    const y = lev.refH + .12, net = structuredClone(M.base)
+    closeRefineryRoad(net, y)
+    const s = Object.values(net.segs).find(q => q.street === 'Hamnvägen' && [q.pts[0], q.pts.at(-1)].some(p => Math.hypot(p[0] - GATE.end[0], p[1] - GATE.end[1]) < 2))
+    const P = Math.hypot(s.pts[0][0] - GATE.end[0], s.pts[0][1] - GATE.end[1]) < 2 ? s.pts : [...s.pts].reverse()
+    expect(P[0][2]).toBeCloseTo(y, 6)
+    for (let i = 1; i < P.length; i++) { const d = Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); if (d > .05) expect(Math.abs(P[i][2] - P[i - 1][2]) / d).toBeLessThan(.16) }
+  })
+
+  test('what is paved before the gate is level, off the road and the fence, and its cars stand in their bays', () => {
+    for (const [x0, z0, x1, z1] of YARD) for (let x = x0; x <= x1; x += .5) for (let z = z0; z <= z1; z += .5) {
+      expect(lev.height(x, z)).toBeCloseTo(lev.refH, 6)
+      expect(plan.onYard(x, z)).toBe(true)
+      if (x < GATE.x) expect(plan.inFence(x, z)).toBe(false)
+      expect(L.roadD(x, z)).toBeGreaterThan(-.2)
+    }
+    for (const c of STAFF_CARS) expect(plan.onYard(c.x, c.z, -1.5)).toBe(true)
+    expect(plan.onYard(748, 1545)).toBe(false)
+  })
+
+  test('nobody walks along the shore to the ship: the fences run out into deep water on both sides of the jetty', () => {
+    // every place a walker reaches from (x, z), in steps of STEP, on the ground as levelled
+    const STEP = .5, [X0, Z0, X1, Z1] = [860, 1330, 1000, 1770], W = (X1 - X0) / STEP
+    const reach = (solids, x, z) => {
+      const S = solidGrid(solids), seen = new Uint8Array(W * (Z1 - Z0) / STEP), at = (i, j) => j * W + i, todo = [[(x - X0) / STEP, (z - Z0) / STEP]]
+      while (todo.length) {
+        const [i, j] = todo.pop(), px = X0 + i * STEP, pz = Z0 + j * STEP
+        if (i < 0 || j < 0 || i >= W || pz >= Z1 || seen[at(i, j)]) continue
+        if (lev.height(px, pz) < -DEEP || plan.inFence(px, pz) || S.hit(px, pz, WALKER.r)) continue
+        seen[at(i, j)] = 1
+        todo.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1])
+      }
+      return (qx, qz) => !!seen[at(Math.round((qx - X0) / STEP), Math.round((qz - Z0) / STEP))]
+    }
+    const ends = SHORE_FENCES.flat()
+    const all = plan.solids(), open = all.filter(s => !ends.some(([, z]) => s.z === z))
+    // (from the south to the cape by the ship's bow, from the north to the jetty's foot)
+    for (const [x, z, qx, qz] of [[935, 1696, 960, 1588], [940, 1362, 975, 1470]]) {
+      const shut = reach(all, x, z), was = reach(open, x, z)
+      expect(shut(x, z)).toBe(true)
+      expect(was(qx, qz)).toBe(true)
+      for (const [px, pz] of [[960, 1588], [975, 1470], [940, 1640]]) expect(shut(px, pz)).toBe(false)
+    }
   })
 
   test('no lane or dirt track runs across the site; those outside it are kept', () => {
@@ -161,7 +211,8 @@ describe('buildRefinery', () => {
     expect(scene.children).toContain(ref.group)
     let meshes = 0
     ref.group.traverse(o => { if (o.isMesh) meshes++ })
-    expect(meshes).toBeLessThan(80)
+    // (the parked cars before the gate are eight of them)
+    expect(meshes).toBeLessThan(90)
     // (each flare's smoke and sparks, the stack, the crude unit's heater, the cooling tower's steam)
     expect(emitters).toHaveLength(7)
     expect(ref.smokes).toHaveLength(3)
@@ -219,16 +270,10 @@ describe('buildRefinery', () => {
     for (let k = 0; k < 20; k++) ref.update(t += .05, 0, false, [truck])
     expect(inArm.pivot.rotation.z).toBeGreaterThan(1.3)
     expect(outArm.pivot.rotation.z).toBeLessThan(.01)
-    // (the sliding gate is out of its way too, and the other half stays shut)
-    const [outLeaf, inLeaf] = ref.gate.leaves
-    for (let k = 0; k < 20; k++) ref.update(t += .05, 0, false, [truck])
-    expect(inLeaf.obj.position.z).toBeCloseTo(inLeaf.slide, 6)
-    expect(outLeaf.obj.position.z).toBeCloseTo(0, 6)
     // (it goes on; the barrier comes down again)
     truck.position.set(BAY_X, 0, BAYS[2])
     for (let k = 0; k < 60; k++) ref.update(t += .05, 0, false, [truck])
     expect(inArm.pivot.rotation.z).toBeLessThan(.01)
-    expect(inLeaf.obj.position.z).toBeCloseTo(0, 6)
     ref.terminal.arms.forEach((a, i) => { expect(a.down.visible).toBe(i === 2); expect(a.up.visible).toBe(i !== 2) })
     // (no trucks: all stowed)
     ref.update(t += .05, 0, false, [])

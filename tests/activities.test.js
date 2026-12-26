@@ -12,6 +12,8 @@ import * as bath from '../src/world/bath/bathmap.js'
 import { ROOMS as HALLS } from '../src/world/bath/bathplan.js'
 import * as dc from '../src/world/datacenter/dcmap.js'
 import { ROOMS as DC } from '../src/world/datacenter/dcrooms.js'
+import { HALL } from '../src/world/oil/oilcult.js'
+import { CONTROL } from '../src/world/oil/oilground.js'
 import { DOCS_AT, VALVES } from '../src/world/oil/oilside.js'
 import { HOLE, STORE } from '../src/world/oil/oilstory.js'
 import * as oil from '../src/world/oil/oilmap.js'
@@ -24,7 +26,8 @@ describe('the refinery', () => {
     const S = freshStory(), list = activitiesOf('raffinaderi', S), K = S.missions.naste.side
     whole(list); expect(list[0]).toMatchObject({ id: 'naste', kind: 'main', done: false })
     expect(list).toHaveLength(sideOf(K).length); expect(JSON.stringify(list)).not.toMatch(/Cistern 35|blinkar/)
-    K.knocked = true; S.missions.naste.cult = 'blink'
+    K.knocked = true; S.missions.naste.cult = 'blink'; expect(ids('raffinaderi', S)).not.toContain('blinket') // (it is the main mission's until that is done)
+    S.missions.naste.done = true
     expect(ids('raffinaderi', S)).toEqual(expect.arrayContaining(['bastun', 'blinket'])); whole(activitiesOf('raffinaderi', S))
     S.missions.naste.end = 'kna'; expect(get('raffinaderi', S, 'blinket').done).toBe(true)
   })
@@ -32,7 +35,8 @@ describe('the refinery', () => {
     const S = freshStory(), M = S.missions.naste, at = () => get('raffinaderi', S, 'naste').at
     for (const step of STEPS) { M.step = step; whole(activitiesOf('raffinaderi', S)) }
     M.step = 'lager'; expect(at().x > STORE.x0 && at().x < STORE.x1 && at().z > STORE.z0 && at().z < STORE.z1).toBe(true)
-    M.step = 'torn'; M.photos.skepp = 'x'; expect(at()).toEqual({ x: HOLE.x, z: HOLE.z })
+    M.step = 'tak'; M.photos.skepp = 'x'; expect(at()).toEqual({ x: CONTROL.x, z: CONTROL.z }); M.cult = 'mote'; expect(at()).toEqual({ x: HALL.x, z: HALL.z })
+    M.end = 'kna'; expect(at()).toEqual({ x: HOLE.x, z: HOLE.z })
     M.done = true; expect(get('raffinaderi', S, 'naste')).toMatchObject({ done: true, text: 'Redaktören får sina bilder' })
   })
   test('a side mission is where one goes next', () => {

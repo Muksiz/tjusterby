@@ -114,7 +114,9 @@ describe('the refinery\'s green', () => {
       // (each pixel's middle)
       const x = G.x0 + i + .5, z = G.z0 + j + .5
       const a = kind(before, x, z), b = kind(idx, x, z)
-      if (a === KIND.sea || a === KIND.water || a === KIND.shore || (!inFence(x, z) && (a !== KIND.ind || toFence(x, z) > WILD))) expect(b).toBe(a)
+      // (but a pool inside the fence is filled in)
+      if (a === KIND.water && inFence(x, z)) expect([KIND.meadow, KIND.forest]).toContain(b)
+      else if (a === KIND.sea || a === KIND.water || a === KIND.shore || (!inFence(x, z) && (a !== KIND.ind || toFence(x, z) > WILD))) expect(b).toBe(a)
     }
   })
 

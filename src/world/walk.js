@@ -14,8 +14,10 @@
 //   deep water; the car goes in, though not off a bridge or on to ice, and there sink.js has it.
 // - chaseStep(cam, car, dt, env): the follow camera close behind the car, pulled in front of a wall or a hill between.
 import { finish } from './slices.js'
-import { LEGS, createLegs, legsStep, legsFloor, legsPace } from './legs.js'
+import { LEGS, createLegs, legsStep, legsFall, legsFloor, legsPace } from './legs.js'
 import { nodeTriangles } from './roadgeom.js'
+import { islandAt } from './roundabouts.js'
+import { UP, topAt, glideStep } from './carride.js'
 import { M5, SUPRA, drivetrain, pull, createBox, boxStep, cancelCruise, cruisePedal } from './m5drive.js'
 
 // The walker: eye height, body radius, speeds (units a second; a unit is about 1.35 m of the models), the steepest
@@ -52,8 +54,8 @@ export const carSpec = car => CAR_SPECS[typeof car === 'string' ? car : car?.kin
 // whatever the speed or the frame rate. Its height rides on a softer spring of its own (ride, rad/s) over the car's,
 // following how fast the car climbs eased at rise (1/s): steady up a grade, it rounds off the jolts the car takes where
 // the road's line has corners.
-// (low: its height over a car on the bottom, so that it goes under with it)
-export const CHASE = { back: 6.2, far: .2, up: 2.4, low: 1.3, look: 1.3, ahead: 2.5, turn: 5, out: 1.5, clear: .45, r: .3, rise: 12, ride: 8 }
+// (tilt: how far the mouse lowers and raises it, rad; low: its height over a car on the bottom, so that it goes under with it)
+export const CHASE = { back: 6.2, far: .2, up: 2.4, low: 1.3, look: 1.3, ahead: 2.5, turn: 5, out: 1.5, clear: .45, r: .3, rise: 12, ride: 8, tilt: [-.15, .9] }
 // the speed (km/h) from which it sits no further back
 const FAR_AT = 200
 // Deep water: the walker goes no deeper than this, and a car stalls and sinks (sink.js)
@@ -82,14 +84,21 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 
 // ---------- dynamic vehicles (solid cars, trucks, buses, parked player car) ----------
 // Each vehicle box: { x, y, z, hx, hz, half, hw, vx, vz, mass, kind, ref }
-// where (hx, hz) is its unit nose vector (cos yaw, -sin yaw), half its half-length, hw its half-width.
+// where (hx, hz) is its unit nose vector (cos yaw, -sin yaw), half its half-length, hw its half-width. One with tops (or
+// topsOf(box), which finds them) is only as high as they say (carride.js) to somebody on foot, and rise is how it leans.
 const _vp = { x: 0, z: 0 }
 const _vbuf = []
-function pushVehicleBox(v, x, z, r) {
+const topsOf = v => v.topsOf ? v.topsOf(v) : v.tops
+// (feet: how high they may be that it is in the way of: those of somebody on foot, and what they get up on by themselves)
+function pushVehicleBox(v, x, z, r, feet = -Infinity) {
   const dx = x - v.x, dz = z - v.z
+  const reach = v.half + v.hw + r
+  if (dx * dx + dz * dz > reach * reach) return false
   const lf = dx * v.hx + dz * v.hz
   const lr = -dx * v.hz + dz * v.hx
-  const qf = clamp(lf, -v.half, v.half), qr = clamp(lr, -v.hw, v.hw)
+  const T = feet > -Infinity ? topsOf(v) : null, back = T ? T.back : -v.half, front = T ? T.front : v.half
+  const qf = clamp(lf, back, front), qr = clamp(lr, -v.hw, v.hw)
+  if (T && v.y + topAt(T, qf, v.rise) <= feet) return false
   const ef = lf - qf, er = lr - qr, d2 = ef * ef + er * er
   if (d2 >= r * r) return false
   let pf, pr
@@ -97,14 +106,15 @@ function pushVehicleBox(v, x, z, r) {
     const d = Math.sqrt(d2)
     pf = ef / d * (r - d); pr = er / d * (r - d)
   } else {
-    const of = v.half - Math.abs(lf) + r, or = v.hw - Math.abs(lr) + r
-    if (of < or) { pf = lf < 0 ? -of : of; pr = 0 } else { pf = 0; pr = lr < 0 ? -or : or }
+    const ahead = lf > (back + front) / 2, of = (ahead ? front - lf : lf - back) + r, or = v.hw - Math.abs(lr) + r
+    if (of < or) { pf = ahead ? of : -of; pr = 0 } else { pf = 0; pr = lr < 0 ? -or : or }
   }
   _vp.x = pf * v.hx - pr * v.hz
   _vp.z = pf * v.hz + pr * v.hx
   return true
 }
-function queryVehicles(env, x, z, y, r, includeParked = true) {
+// (foot: for somebody on foot, whom the parked cars that only stand there stop too: env.standing)
+function queryVehicles(env, x, z, y, r, includeParked = true, foot = false) {
   _vbuf.length = 0
   if (env.vehicles) {
     if (typeof env.vehicles === 'function') env.vehicles(x, z, y, r, _vbuf)
@@ -114,16 +124,17 @@ function queryVehicles(env, x, z, y, r, includeParked = true) {
     }
   }
   if (includeParked && env.parkedCar && Math.abs((env.parkedCar.y ?? 0) - y) < 2.6) _vbuf.push(env.parkedCar)
+  if (foot) env.standing?.(x, z, y, r, _vbuf)
   return _vbuf
 }
-function pushVehicles(env, x, z, y, r, o, hitOut = null, includeParked = true) {
-  const list = queryVehicles(env, x, z, y, r, includeParked)
+function pushVehicles(env, x, z, y, r, o, hitOut = null, includeParked = true, feet = -Infinity) {
+  const list = queryVehicles(env, x, z, y, r, includeParked, feet > -Infinity)
   let n = 0
   for (let pass = 0; pass < 2; pass++) {
     let moved = false
     for (let i = 0; i < list.length; i++) {
       const v = list[i]
-      if (pushVehicleBox(v, x, z, r)) {
+      if (pushVehicleBox(v, x, z, r, feet)) {
         x += _vp.x; z += _vp.z; n++; moved = true
         // nearVehicles reuses its boxes on the next axle or clearance query.
         if (hitOut && n === 1) {
@@ -139,10 +150,27 @@ function pushVehicles(env, x, z, y, r, o, hitOut = null, includeParked = true) {
   o.x = x; o.z = z
   return n
 }
-function hitVehicles(env, x, z, y, r, includeParked = true) {
-  const list = queryVehicles(env, x, z, y, r, includeParked)
-  for (let i = 0; i < list.length; i++) if (pushVehicleBox(list[i], x, z, r)) return true
+function hitVehicles(env, x, z, y, r, includeParked = true, feet = -Infinity) {
+  const list = queryVehicles(env, x, z, y, r, includeParked, feet > -Infinity)
+  for (let i = 0; i < list.length; i++) if (pushVehicleBox(list[i], x, z, r, feet)) return true
   return false
+}
+// the highest vehicle under (x, z) that somebody with that up to `feet` stands on: into _on ({ y, base: its ground, vx, vz }); false if none
+const _on = { y: 0, base: 0, vx: 0, vz: 0 }
+function vehicleUnder(env, x, z, y, feet) {
+  const list = queryVehicles(env, x, z, y, 0, true, true)
+  let found = false
+  for (let i = 0; i < list.length; i++) {
+    const v = list[i], dx = x - v.x, dz = z - v.z, reach = v.half + v.hw + UP.ledge
+    if (dx * dx + dz * dz > reach * reach) continue
+    const T = topsOf(v), u = dx * v.hx + dz * v.hz, w = -dx * v.hz + dz * v.hx, m = UP.ledge
+    if (!T || u < T.back - m || u > T.front + m || Math.abs(w) > v.hw + m) continue
+    const top = v.y + topAt(T, clamp(u, T.back, T.front), v.rise)
+    if (top > feet || found && top <= _on.y) continue
+    found = true
+    _on.y = top; _on.base = v.y; _on.vx = v.vx; _on.vz = v.vz
+  }
+  return found
 }
 
 // ---------- the solids ----------
@@ -247,9 +275,10 @@ export function createSurface(opts) { return finish(surfaceSteps(opts)) }
 // (the same a part at a time: slices.js)
 // wheel(x, z, top): the height a car's wheel stands at there, which is what is drawn: a gravel road has humps, holes and a
 // crown up to .3 over its line, a small road lies a little over the ground, and the ground is flat triangles. drawn: {
-// ground(x, z) (terrain.js drawnAt), tops: [(x, z, top) → the height of the roads' meshes there, or -Infinity] }; without
-// it, as at
-export function* surfaceSteps({ ground, roads = [], segments, shapes = {}, drawn = null, C = 8 }) {
+// ground(x, z) (terrain.js drawnAt), tops: [(x, z, top) → the height of the roads' meshes there, or -Infinity], paved(x, z):
+// whether a yard's asphalt lies there, off every road }; without it, as at
+// islands: the roundabouts' (roundabouts.js islandsOf), for the walker: no car comes up on one
+export function* surfaceSteps({ ground, roads = [], segments, shapes = {}, drawn = null, islands = [], C = 8 }) {
   const cells = new Map(), fills = new Map(), key = (i, j) => i * 131071 + j
   let stamp = 0
   for (const r of roads) {
@@ -331,6 +360,14 @@ export function* surfaceSteps({ ground, roads = [], segments, shapes = {}, drawn
           if (y > best) { best = y; gravel = on ? r.gravel : r.endGravel }
         }
       }
+      // (a roundabout: its asphalt, which the roads run in a little under, and its island on that)
+      for (let i = 0; i < islands.length; i++) {
+        const o = islands[i], dx = x - o.x, dz = z - o.z
+        if (dx * dx + dz * dz > o.ro * o.ro) continue
+        const y = islandAt(o, x, z)
+        if (y > best && y <= top) { if (contact) contact.road = true; return y }
+        if (o.y > best && o.y <= top) { best = o.y; gravel = false }
+      }
       if (best < g - CUT) return g
       if (contact) { contact.surface = gravel ? 'gravel' : 'asphalt'; contact.road = true }
       return best
@@ -339,6 +376,7 @@ export function* surfaceSteps({ ground, roads = [], segments, shapes = {}, drawn
       const y = surface.at(x, z, top, contact ??= _w)
       if (!drawn) return y
       const g = drawn.ground(x, z)
+      if (drawn.paved?.(x, z)) { contact.surface = 'asphalt'; contact.road = true }
       let best = -Infinity
       for (let i = 0; i < drawn.tops.length; i++) best = Math.max(best, drawn.tops[i](x, z, top))
       // (none drawn there, or one far under the ground: a road's line or the ground alone)
@@ -380,25 +418,31 @@ export const createWalker = (x, z, y, yaw = 0, pitch = 0) => ({ x, y, z, yaw, pi
 // yaw about y; right (cos yaw, -sin yaw)
 const _o = { x: 0, z: 0 }
 // one frame: input { f (1 forward, -1 back), s (1 right, -1 left), run, jump, crouch }; returns whether it moved
+// Up on a vehicle me.aboard is what they stand on ({ y, base, vx, vz }), and me.y its top; one that moves glides away under them.
 export function walkStep(me, input, dt, env) {
-  const len = Math.hypot(input.f, input.s), y0 = me.y, legs = me.legs ??= createLegs()
+  const len = Math.hypot(input.f, input.s), y0 = me.y, legs = me.legs ??= createLegs(), cars = !!(env.vehicles || env.parkedCar || env.standing)
+  const was = me.aboard ?? null, foot = glideStep(me, !!was && !legs.up, was?.vx ?? 0, was?.vz ?? 0, legs.up, dt)
   me.blocked = false
-  if (len > 0 && dt > 0) {
-    const v = (input.run ? WALKER.run : WALKER.speed) * legsPace(legs, WALKER) * dt / len
+  let moved = false
+  if ((len > 0 || me.gx || me.gz) && dt > 0) {
+    const v = len > 0 ? (input.run ? WALKER.run : WALKER.speed) * legsPace(legs, WALKER) * foot * dt / len : 0
     const sin = Math.sin(me.yaw), cos = Math.cos(me.yaw)
-    const dx = (-sin * input.f + cos * input.s) * v, dz = (-cos * input.f - sin * input.s) * v
-    if (!moveBody(me, dx, dz, WALKER.r, WALKER, env)) me.blocked = true
-  } else if (dt > 0 && (env.vehicles || env.parkedCar)) {
+    const dx = (-sin * input.f + cos * input.s) * v + me.gx * dt, dz = (-cos * input.f - sin * input.s) * v + me.gz * dt
+    moved = moveBody(me, dx, dz, WALKER.r, was ? ABOARD : WALKER, env)
+    if (!moved) me.blocked = true
+  }
+  if (!moved && dt > 0 && cars) {
     // Even while standing still, a moving car cannot pass through the walker: nudge aside onto valid ground.
-    if (pushVehicles(env, me.x, me.z, me.y, WALKER.r, _o) > 0) {
+    if (pushVehicles(env, me.x, me.z, baseOf(me), WALKER.r, _o, null, true, upTo(me)) > 0) {
       env.solids.push(_o.x, _o.z, WALKER.r, _o)
       const x = _o.x, z = _o.z
       if (inBounds(env.bounds, x, z) && !env.solids.hit(x, z, WALKER.r * .95)) {
-        const y = env.surface.at(x, z, me.y + WALKER.step + 1)
-        if (dry(env, x, z, y) && Math.abs(y - me.y) < WALKER.drop) { me.x = x; me.z = z; me.y = y }
+        const y = env.surface.at(x, z, me.y + WALKER.step + (was ? 0 : 1))
+        if (dry(env, x, z, y) && Math.abs(y - me.y) < (was ? ABOARD : WALKER).drop) { me.x = x; me.z = z; me.y = y; moved = true }
       }
     }
   }
+  if (cars && dt > 0) aboard(me, was, y0, moved, env)
   // (the eyes ease over a kerb or a step rather than jump)
   // (in the air the ground may rise and fall under the feet: the eyes keep their own way)
   let eye = me.eyeY - (me.lift ?? 0)
@@ -413,19 +457,35 @@ export function walkStep(me, input, dt, env) {
   return !me.blocked
 }
 
+// (off a vehicle one steps down as far as it is)
+const ABOARD = { ...WALKER, drop: 8 }
+// the ground of the vehicle somebody is up on, or theirs; and how high one may be that they get up on (carride.js UP)
+const baseOf = me => me.aboard?.base ?? me.y
+const upTo = me => me.legs?.up ? me.y + me.legs.h + UP.reach : me.y + (me.aboard ? UP.aboard : UP.kerb)
+// What is underfoot after a step from height y0: a vehicle's top or the ground, which one falls to off the vehicle (was)
+function aboard(me, was, y0, moved, env) {
+  const legs = me.legs, y = moved ? me.y : was ? env.surface.at(me.x, me.z, was.base + WALKER.step) : me.y
+  me.y = y0
+  const feet = upTo(me), on = vehicleUnder(env, me.x, me.z, baseOf(me), feet) && _on.y > y
+  me.y = on ? _on.y : y
+  if (on) Object.assign(me.aboard = was ?? {}, _on); else me.aboard = null
+  if (was && !legs.up && y0 - me.y > UP.aboard) legsFall(legs, WALKER)
+}
+
 // moves a round body at (b.x, b.z), standing at b.y, by (dx, dz): straight, else along x or z alone (sliding along a
 // slope or the water's edge); the solids and vehicles slide it along themselves. Returns whether it moved.
 function moveBody(b, dx, dz, r, spec, env) {
+  const cars = !!(env.vehicles || env.parkedCar || env.standing), base = baseOf(b), feet = upTo(b)
   for (let k = 0; k < 3; k++) {
     const mx = k === 2 ? 0 : dx, mz = k === 1 ? 0 : dz
     if (k > 0 && (mx === 0 && mz === 0 || dx === 0 || dz === 0)) continue
     env.solids.push(b.x + mx, b.z + mz, r, _o)
-    if (env.vehicles || env.parkedCar) {
-      pushVehicles(env, _o.x, _o.z, b.y, r, _o)
+    if (cars) {
+      pushVehicles(env, _o.x, _o.z, base, r, _o, null, true, feet)
       env.solids.push(_o.x, _o.z, r, _o)
     }
     const x = _o.x, z = _o.z
-    if (!inBounds(env.bounds, x, z) || env.solids.hit(x, z, r * .98) || ((env.vehicles || env.parkedCar) && hitVehicles(env, x, z, b.y, r * .95))) continue
+    if (!inBounds(env.bounds, x, z) || env.solids.hit(x, z, r * .98) || (cars && hitVehicles(env, x, z, base, r * .95, true, feet))) continue
     const h = Math.hypot(x - b.x, z - b.z)
     if (h < 1e-9) return false
     const y = stepTo(env, x, z, b.y, h, (x - b.x) / h, (z - b.z) / h, spec, r + .25, b.legs?.up ? b.legs.h : 0)
@@ -612,14 +672,19 @@ function applyImpact(car, env, v, fx, fz, vx, vz, nx, nz, cx, cz, obs) {
   if (obs && env.onVehicleHit) env.onVehicleHit(obs, nx, nz, closingKmh)
   return nextV
 }
+// Launch control's extra pull and tyre grip (1: none): the whole of it off the line, eased out until it lets go at
+// LAUNCH.done km/h. A start without it is not touched.
+const LAUNCH = { boost: .3, full: 29, done: 80 }
+const launchPull = (car, kmh) => car.launched ? 1 + LAUNCH.boost * clamp((LAUNCH.done - kmh) / (LAUNCH.done - LAUNCH.full), 0, 1) : 1
+
 // Acceleration budget in world units/s². Reserve grip for cornering, then
 // split the load between axles. AWD (M5) can divert excess rear torque forward;
 // RWD (Supra) sends all torque to the rear axle and breaks loose more eagerly with VSC OFF.
-function driveLimit(car, demand, kmh, dt, C) {
+function driveLimit(car, demand, kmh, dt, C, launch) {
   const b = car.box
-  const available = C.awd
+  const available = launch * (C.awd
     ? 6.85 * car.grip * (1 - .11 * car.wet - .38 * car.winter)
-    : 6.45 * car.grip * (1 - .15 * car.wet - .44 * car.winter)
+    : 6.45 * car.grip * (1 - .15 * car.wet - .44 * car.winter))
   const lateral = Math.min(.95, b.corner)
   const budget = available * Math.sqrt(1 - lateral * lateral)
   const rearLoad = (C.awd ? .51 : .53) + clamp(car.gSmooth * (C.awd ? .023 : .026), 0, .16)
@@ -662,12 +727,13 @@ function moveStep(car, input, dt, env) {
   // Actual road speed drives shift decisions even when the tyres are spinning.
   boxStep(b, v * KMH, pedal, dt, hand, wheelSlipKmh(car))
   if (b.launch) car.launched = true
-  else if (pedal < .9 || kmh >= 65 || hand) car.launched = false
+  else if (pedal < .9 || kmh >= LAUNCH.done || hand) car.launched = false
+  const launch = launchPull(car, kmh)
   car.throttle = Math.sign(pedal) * b.drive
   const dmgPull = !crashed && car.damage.total > .35 ? 1 - .25 * (car.damage.total - .35) : 1
-  const demand = crashed ? 0 : carAccel(pedal, v, b.drive * (b.launch ? 1.075 : 1) * dmgPull, C)
+  const demand = crashed ? 0 : carAccel(pedal, v, b.drive * launch * dmgPull, C)
   const braking = pedal * v < 0
-  const traction = driveLimit(car, !braking && !hand ? demand : 0, kmh, dt, C)
+  const traction = driveLimit(car, !braking && !hand ? demand : 0, kmh, dt, C, launch)
   // Fit average braking to measured stops (Car and Driver 70 & 100 mph).
   // Hold the fitted force beyond the measured range.
   const brake = C.brake - C.brakeFade * Math.min(45, Math.abs(v) * KMH / 3.6) ** 2 * 3.6 / KMH
@@ -686,7 +752,7 @@ function moveStep(car, input, dt, env) {
   car.accel = a
   // Smooth G-force feel that ignores brief torque dips during gear shifts so the car and camera never jerk on shifts
   const steadyDrive = !pedal ? 0 : (b.steadyDrive ?? b.drive)
-  const steadyDemand = crashed ? 0 : carAccel(pedal, v, steadyDrive * (b.launch ? 1.075 : 1) * dmgPull, C)
+  const steadyDemand = crashed ? 0 : carAccel(pedal, v, steadyDrive * launch * dmgPull, C)
   const steadyA = hand ? 0 : clamp(steadyDemand, -limit, limit)
   car.gSmooth += (steadyA - car.gSmooth) * (1 - Math.exp(-dt * 4.5))
   // ABS engages under hard braking near the tyre grip limit above ~14 km/h
@@ -760,7 +826,7 @@ function moveStep(car, input, dt, env) {
     let moved = false
     for (let sgn = 1; sgn >= -1; sgn -= 2) {
       const cx = x + fx * C.axle * sgn, cz = z + fz * C.axle * sgn
-      if (env.solids.push(cx, cz, C.r, _o)) {
+      if (carSolids(env).push(cx, cz, C.r, _o)) {
         const dx = _o.x - cx, dz = _o.z - cz
         x += dx; z += dz; px += dx; pz += dz; hitCx = cx; hitCz = cz; pushed++; moved = true
       }
@@ -804,10 +870,12 @@ function moveStep(car, input, dt, env) {
   return pushed > 0 || car.blocked
 }
 
+// (env.carSolids: the solids with what only stops a car, the roundabouts' whole islands, which the walker steps up on)
+const carSolids = env => env.carSolids ?? env.solids
 // whether the car with its middle at (x, z), heading (fx, fz), is in a solid or another vehicle
 export const solidAt = (env, x, z, fx, fz, y = 0, C = CAR) =>
-  env.solids.hit(x + fx * C.axle, z + fz * C.axle, C.r * .9) ||
-  env.solids.hit(x - fx * C.axle, z - fz * C.axle, C.r * .9) ||
+  carSolids(env).hit(x + fx * C.axle, z + fz * C.axle, C.r * .9) ||
+  carSolids(env).hit(x - fx * C.axle, z - fz * C.axle, C.r * .9) ||
   (!!env.vehicles && (hitVehicles(env, x + fx * C.axle, z + fz * C.axle, y, C.r * .88, false) ||
     hitVehicles(env, x - fx * C.axle, z - fz * C.axle, y, C.r * .88, false)))
 
@@ -880,10 +948,10 @@ function rideOn(car, C) {
   for (let k = 0; k < 4; k++) car.ride[k] = Math.max(-TRAVEL[1], car.ride[k] - most)
 }
 // a car nobody drives, standing where it is
-export function standCar(car, env) {
+export function standCar(car, env, top = Infinity) {
   const C = carSpec(car)
-  // (from the ground there, whatever its height was)
-  car.y = env.surface.at(car.x, car.z); car.airY = 0
+  // (from the ground there, whatever its height was; top: what is over it doesn't count, the bridge it stands under)
+  car.y = env.surface.at(car.x, car.z, top); car.airY = 0
   settle(car, env, 0, C)
 }
 
@@ -962,7 +1030,7 @@ const wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
 const _l = { px: 0, py: 0, pz: 0, dx: 0, dy: 0, dz: 0, env: null }
 function blocked(u) {
   const x = _l.px + _l.dx * u, y = _l.py + _l.dy * u, z = _l.pz + _l.dz * u
-  return (_l.env.walls ?? _l.env.solids).hit(x, z, CHASE.r) || y < _l.env.surface.at(x, z, y) + CHASE.clear
+  return (_l.env.walls ?? _l.env.solids).hit(x, z, CHASE.r, y) || y < _l.env.surface.at(x, z, y) + CHASE.clear
 }
 export function chaseStep(cam, car, dt, env) {
   const fx = Math.cos(car.h), fz = -Math.sin(car.h)

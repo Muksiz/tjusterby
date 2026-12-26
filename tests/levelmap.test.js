@@ -2,7 +2,6 @@
 import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
 import { boardOf, freshMaps, linesOf, placeNames, reachOf, restoreMaps, visit } from '../src/story/mapsheet.js'
-import { PLACES } from '../src/story/places.js'
 import { eraseAll, freshStory, restoreStory } from '../src/story/state.js'
 import { WRONG } from '../src/story/swimgames.js'
 import * as bath from '../src/world/bath/bathmap.js'
@@ -21,10 +20,6 @@ import { whereAt, lift, CONTROL } from '../src/world/oil/oilplan.js'
 
 const ids = s => s.areas.map(a => a.id), hereOf = s => s.areas.filter(a => a.here).map(a => a.id)
 const inBox = ([x0, x1, y0, y1], [x, y]) => x >= x0 && x <= x1 && y >= y0 && y <= y1
-
-test('the four levels have a map of their own, the house and the map outside none', () => {
-  expect(Object.keys(PLACES).filter(id => PLACES[id].map).sort()).toEqual(['datacenter', 'emsalo', 'raffinaderi', 'simmaren'])
-})
 
 describe('what has been visited', () => {
   test('is told once, kept in the save and gone with the reset', () => {

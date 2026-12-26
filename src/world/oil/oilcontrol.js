@@ -26,16 +26,20 @@ export function controlHouse(S, rnd, pit = null) {
       if (l > 0) for (const [p, off, t] of [[C.cream, W - .1, .22], [I.wall, W - .27, .12]]) { const o = side[0] === '-' ? -off : off; if (side.endsWith('x')) S.box(m, .15, o, l, H, t, p); else S.box(o, .15, m, t, H, l, p) }
       if (l > 0) { const t = .4; const o = side[0] === '-' ? .18 - W : W - .18; if (side.endsWith('x')) S.wall(m, o, l, t, 0, H); else S.wall(o, m, t, l, 0, H) }
       if (g < W) for (const [p, off, t] of [[C.cream, W - .1, .22], [I.wall, W - .27, .12]]) if (side === 'x') S.box(g, .15 + dh, off, door, H - dh, t, p); else S.box(off, .15 + dh, g, t, H - dh, door, p)
+      if (g < W) if (side === 'x') S.wall(g, W - .18, door, .4, .15 + dh, H); else S.wall(W - .18, g, .4, door, .15 + dh, H)
       from = g + door / 2
     }
   }
   wallRun('x', [8]); wallRun('-x', []); wallRun('z', [-3]); wallRun('-z', [])
   for (const s of [-1, 1]) { S.box(0, H - .75, s * (W + .02), w + .1, .5, .06, C.blue); S.box(s * (W + .02), H - .75, 0, .06, .5, w + .1, C.blue) }
   for (const z of [-9, 4, 9]) { S.box(W + .02, 1.6, z, .05, 1, 1.6, C.window); S.box(W - .34, 1.6, z, .03, 1, 1.6, I.dark) }
-  // (each door: its canopy, its lamp and its leaves pushed open)
-  S.box(W + 1.1, 2.9, -3, 2.4, .14, 3.8, C.steel); S.lamp(W + 1, 2.8, -3, 'warm', 1.6, { body: false }); S.box(8, 2.9, W + 1.1, 3.8, .14, 2.4, C.steel); S.lamp(8, 2.8, W + 1, 'warm', 1.6, { body: false })
+  // (each door: its canopy and its leaves pushed open)
+  S.box(W + 1.1, 2.9, -3, 2.4, .14, 3.8, C.steel, { solid: true }); S.box(8, 2.9, W + 1.1, 3.8, .14, 2.4, C.steel, { solid: true })
   for (const s of [-1, 1]) { S.box(W + .55, .15, -3 + s * 1.24, 1.1, 2.4, .06, C.dark); S.box(8 + s * 1.24, .15, W + .55, .06, 2.4, 1.1, C.dark) }
-  S.sign('KONTROLLRUM', W + .08, H - .5, 5, 6, .62, Math.PI / 2, { bg: '#1f4b7a', fg: '#ffffff', glow: .5 }); S.sign('KONTROLLRUM', -4, H - .5, W + .08, 6, .62, 0, { bg: '#1f4b7a', fg: '#ffffff', glow: .5 })
+  // Put the names on the canopies, visible from the road under the projecting upper floors.
+  const label = { bg: '#1f4b7a', fg: '#ffffff', glow: .5 }
+  S.box(W + 2.26, 2.81, -3, .1, .52, 3.8, C.dark); S.sign('KONTROLLRUM', W + 2.32, 3.07, -3, 3.74, .46, Math.PI / 2, label)
+  S.box(8, 2.81, W + 2.26, 3.8, .52, .1, C.dark); S.sign('KONTROLLRUM', 8, 3.07, W + 2.32, 3.74, .46, 0, label)
   // the slabs, with the stairs' hole; the panes between them
   const slab = (yy, e, p, hole) => {
     const h = stairs, parts = hole ? [[-W - e, h.x0, -W - e, W + e], [h.x1, W + e, -W - e, W + e], [h.x0, h.x1, -W - e, h.z0], [h.x0, h.x1, h.z1, W + e]] : [[-W - e, W + e, -W - e, W + e]]
@@ -65,17 +69,17 @@ export function controlHouse(S, rnd, pit = null) {
   const E = W + out + .5, ry = y(3) + .14
   S.floor(-E, -E, E, E, ry, { draw: false, thick: .6 }); S.floor(-E, -E, E, E, ry, { see: false, p: C.conc2, thick: .02, rail: { n: [[-9.05, -7.65]], s: true, e: true, w: true } })
   // (the stair tower stands clear of the panes: its top landing bridges over to the roof)
-  S.at(-5.5, 0, -E - 5.2, 2, () => stairTower(S, [y(1) + 1, y(2) + 1, ry], 'e'))
-  S.floor(-9.05, -E - 2.85, -6.85, -E - 1.4, ry, { rail: { n: true, w: true } }); S.floor(-9.05, -E - 1.4, -7.65, -E + .02, ry, { rail: { w: true, e: true } })
+  S.at(-5.5, 0, -E - 5.2, 2, () => stairTower(S, [y(1) + 1, y(2) + 1, ry], 'e', 0, { shut: [y(1) + 1, y(2) + 1] }))
+  S.floor(-9.05, -E - 2.85, -6.85, -E - 1.4, ry, { rail: { n: true, w: true, s: [[-9.05, -7.65]] } }); S.floor(-9.05, -E - 1.4, -7.65, -E + .02, ry, { rail: { w: true, e: true } })
   for (const x of [-3, 3]) { S.box(x, ry, -4, 4, 2.1, 3, C.alu2, { solid: true }); S.lathe(x, ry + 2.1, -4, [[1, 0], [1, .4], [.9, .4], [.9, 0]], C.steel, { seg: 16 }); S.fan(x, ry + 2.35, -4, .86); S.steam(x, ry + 2.6, -4, .35, { rise: 1.2, size: .9 }) }
   S.lathe(11, ry, -11, [[.22, 0], [.08, 15]], C.alu2, { seg: 8 }); S.post(11, -11, .3, ry, ry + 10); S.lamp(11, ry + 15.2, -11, 'red', 1.4); for (const [x, z] of [[-13, 12], [13, 12]]) { S.bar(x, ry, z, x, ry + 2.8, z, .08, C.steel); S.lamp(x, ry + 2.8, z, 'warm', 1.2) }
 
   // ----- the stairs inside -----
   for (const k of [0, 1]) {
     const a = y(k), m = a + H / 2, e = y(k + 1)
-    S.stairs(-12.9, -2.8, -12.9, -8.2, a, m, 1.4, { open: false, p: I.grey, rails: 1 }); S.stairs(-11.1, -8.2, -11.1, -2.8, m, e, 1.4, { open: false, p: I.grey, rails: 1 }); S.floor(-13.7, -9.9, -10.3, -8.15, m, { see: false, p: I.grey, thick: .2 })
+    S.stairs(-12.9, -2.8, -12.9, -8.2, a, m, 1.4, { open: false, p: I.grey, rails: 1 }); S.stairs(-11.1, -8.2, -11.1, -2.8, m, e, 1.4, { open: false, p: I.grey, rails: 1 }); S.floor(-13.7, -9.9, -10.3, -8.15, m, { see: false, p: I.grey, thick: .2, rail: { n: true, e: true, w: true } })
   }
-  for (const k of [1, 2]) { S.rail(-10.3, -9.95, -10.3, -2.8, y(k)); S.wall(-10.3, -6.4, .1, 7.1, y(k), y(k) + 1.1) }
+  for (const k of [1, 2]) { S.rail(-10.3, -9.95, -10.3, -2.8, y(k)); S.wall(-10.3, -6.4, .1, 7.1, y(k), y(k) + 1.1); S.rail(-13.7, -10.02, -10.3, -10.02, y(k)); S.wall(-12, -10.02, 3.4, .1, y(k), y(k) + 1.1) }
   S.rail(-13.7, -2.75, -12.0, -2.75, y(2)); S.wall(-12.85, -2.75, 1.7, .1, y(2), y(2) + 1.1)
 
   controlRooms(S, rnd, k => y(k), r => beside(r, pit))

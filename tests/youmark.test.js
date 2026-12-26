@@ -17,20 +17,20 @@ const W = 1200, H = 800
 describe('the marker on the map from above', () => {
   const free = freeRect(W, H)
   test('it stands on the place while that is in the picture', () => {
-    expect(markAt({ x: 0, y: 0, z: .5 }, W, H, free)).toEqual({ x: 600, y: 400, off: false })
-    expect(markAt({ x: .5, y: .5, z: .5 }, W, H, free)).toEqual({ x: 900, y: 200, off: false })
+    expect(markAt({ x: 0, y: 0 }, W, H, free)).toEqual({ x: 600, y: 400, off: false })
+    expect(markAt({ x: .5, y: .5 }, W, H, free)).toEqual({ x: 900, y: 200, off: false })
   })
   test('out of the picture it waits at the edge on the side the place is', () => {
-    const right = markAt({ x: 5, y: 0, z: .5 }, W, H, free), up = markAt({ x: 0, y: 9, z: .5 }, W, H, free)
+    const right = markAt({ x: 5, y: 0 }, W, H, free), up = markAt({ x: 0, y: 9 }, W, H, free)
     expect(right.off && up.off).toBe(true)
     expect(right.x).toBeGreaterThan(W - 60); expect(right.y).toBeCloseTo(400); expect(up.y).toBeLessThan(60); expect(up.x).toBeCloseTo(600)
     // (behind the camera things project mirrored)
-    expect(markAt({ x: 5, y: 0, z: 1.2 }, W, H, free).x).toBeLessThan(60)
+    expect(markAt({ x: 5, y: 0 }, W, H, free, true).x).toBeLessThan(60)
   })
   test('it is always inside the part no panel covers', () => {
     const open = freeRect(W, H, { left: 400 })
-    for (let x = -4; x <= 4; x += .5) for (let y = -4; y <= 4; y += .5) for (const z of [.5, 1.5]) {
-      const m = markAt({ x, y, z }, W, H, open)
+    for (let x = -4; x <= 4; x += .5) for (let y = -4; y <= 4; y += .5) for (const behind of [false, true]) {
+      const m = markAt({ x, y }, W, H, open, behind)
       expect(m.x).toBeGreaterThan(400); expect(m.x).toBeLessThan(W); expect(m.y).toBeGreaterThan(0); expect(m.y).toBeLessThan(H)
     }
   })
@@ -57,7 +57,7 @@ describe('out on the map (src/story/outside.js)', () => {
     const said = [], asked = [], world = {
       host(make) { this.guest = make({ scene: { add() {} }, emit: { add: () => ({}) }, ground: () => 0, board: () => 'main', renew() {} }) },
       enterWalk: (...a) => { asked.push(['walk', ...a]); return true }, driveCar: (...a) => { asked.push(['car', ...a]); return world.can },
-      can: true, setCars(c) { world.stand = c }, cars: () => world.stand, walking: null,
+      can: true, setCars(c) { world.stand = c }, cars: () => world.stand, walking: null, filming: false, wait: null, readyFor: board => { world.board = board; return world.wait },
     }
     const parentWas = globalThis.parent, windowWas = globalThis.window, locationWas = globalThis.location
     globalThis.window = {}; globalThis.parent = { postMessage: m => said.push(m) }; globalThis.location = { origin: '' }
@@ -96,6 +96,17 @@ describe('out on the map (src/story/outside.js)', () => {
       expect(t.said.some(m => m.go)).toBe(false)
       t.step('crash', 700, 900); t.step('leave'); t.asked.length = 0
       t.o.back(); expect(t.asked).toEqual([['car', 'supra']])
+    } finally { t.done() }
+  })
+  test('back down from the pause menu: first when the train is there, on the board the player is on, and never out of an ending', async () => {
+    const t = await out('hal')
+    try {
+      t.step('walk', 710, 905); t.step(null); t.asked.length = 0
+      let there; t.world.wait = new Promise(done => { there = done })
+      t.o.back(); expect(t.asked).toEqual([]); expect(t.world.board).toBe('main')
+      there(); await t.world.wait; expect(t.asked).toEqual([['walk', 710, 905, 2]])
+      t.asked.length = 0; t.world.wait = null; t.world.filming = true
+      t.o.back(); expect(t.asked).toEqual([]); expect(t.said.some(m => m.go)).toBe(false)
     } finally { t.done() }
   })
   test('going in tells where the cars were left, and so does going home when there is no way back down', async () => {

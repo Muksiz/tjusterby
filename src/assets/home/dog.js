@@ -1,43 +1,21 @@
 // The farm dog (issue #416): a young golden dog with floppy ears and a plumed tail. Its body is drawn as limbs with a
-// skeleton's proportions (tube) and coated in thousands of single hairs combed the way a dog's coat lies (coat).
+// skeleton's proportions and coated in thousands of single hairs combed the way a dog's coat lies (fur.js).
 import * as THREE from 'three/webgpu'
 import { cloth, join, orb, piece, rod } from './pieces.js'
 import { createSurfaces, SURF } from './surfaces.js'
 import { rng } from '../../world/geo.js'
+import { TAU, comb, hairAt, tube } from './fur.js'
 
-const TAU = Math.PI * 2, HALF = Math.PI / 2
+const HALF = Math.PI / 2
 const GOLD = 0xcf9d62, DEEP = 0xb07a45, CREAM = 0xecd9b4, NOSE = 0x1b1614
 const NECK = [.45, .18]
 const _c = new THREE.Color(), _d = new THREE.Color()
 
-// A limb along a line in the yz plane: secs [y, z, half its width, half its depth], smooth in between.
-// at(u, a) → { p, n, t }: the point at u (0..1) along it and a round it, the way out of it, and the way along
-function tube(secs, x0 = 0) {
-  const n = secs.length - 1
-  const mid = u => {
-    const f = Math.min(n - 1e-6, Math.max(0, u * n)), i = Math.floor(f), t = f - i, g = k => secs[Math.min(n, Math.max(0, k))]
-    return [0, 1, 2, 3].map(k => { const [a, b, c, d] = [g(i - 1)[k], g(i)[k], g(i + 1)[k], g(i + 2)[k]]; return .5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t) })
-  }
-  const at = (u, a) => {
-    const [y, z, w, h] = mid(u), p = mid(Math.max(0, u - .01)), q = mid(Math.min(1, u + .01))
-    let ty = q[0] - p[0], tz = q[1] - p[1]
-    const l = Math.hypot(ty, tz) || 1, c = Math.cos(a), s = Math.sin(a)
-    ty /= l; tz /= l
-    const W = Math.max(.001, w), H = Math.max(.001, h), m = Math.hypot(c / W, s / H)
-    return { p: [x0 + c * W, y + s * H * tz, z - s * H * ty], n: [c / W / m, s / H / m * tz, -s / H / m * ty], t: [0, ty, tz], w: W + H }
-  }
-  return { at, geo: (nu, nv) => cloth(nu, nv, (u, v) => at(u, (v % 1) * TAU).p) }
-}
-
 // Hairs: narrow triangles from the skin outwards, dark at the root
 class Coat {
   constructor() { this.pos = []; this.nor = []; this.col = []; this.fin = [] }
-  hair([x, y, z], n, dir, len, wide, color, shade) {
-    // (flat to the skin: across is square to both the way it points and the way out)
-    let ax = dir[1] * n[2] - dir[2] * n[1], ay = dir[2] * n[0] - dir[0] * n[2], az = dir[0] * n[1] - dir[1] * n[0]
-    const l = Math.hypot(ax, ay, az) || 1, w = wide / 2
-    ax *= w / l; ay *= w / l; az *= w / l
-    this.pos.push(x - ax, y - ay, z - az, x + ax, y + ay, z + az, x + dir[0] * len, y + dir[1] * len, z + dir[2] * len)
+  hair(p, n, dir, len, wide, color, shade) {
+    this.pos.push(...hairAt(p, n, dir, len, wide))
     _c.set(color).multiplyScalar(shade)
     for (let i = 0; i < 3; i++) { const k = i < 2 ? .72 : 1.12; this.nor.push(...n); this.col.push(_c.r * k, _c.g * k, _c.b * k); this.fin.push(SURF.plain.i, .8, 0, 0) }
   }
@@ -48,29 +26,15 @@ class Coat {
   }
 }
 
-// A limb with its coat on: [skin, hairs]. hue(u, n) → colour; len(u, n) → a hair's length; flow: the way the coat is
-// combed along the limb (-1 back towards its start, 1 on to its end); lift: how far it stands off; hang: how much it falls
-function coated(r, limb, count, hue, len, { flow = -1, lift = .35, hang = .25, wide = .011, xf = null, bald = null, nu = 20, nv = 20 } = {}) {
-  const skin = piece(limb.geo(nu, nv), 0xffffff, {}, 'wool', { relief: .3, scale: .5 }), P = skin.attributes.position, N = skin.attributes.normal, C = skin.attributes.color
+// A limb with its coat on: [skin, hairs]. hue(u, n) → colour; how: fur.js comb's
+function coated(r, limb, count, hue, len, { xf = null, nu = 20, nv = 20, ...how } = {}) {
+  const skin = piece(cloth(nu, nv, (u, v) => limb.at(u, (v % 1) * TAU).p), 0xffffff, {}, 'wool', { relief: .3, scale: .5 }), P = skin.attributes.position, N = skin.attributes.normal, C = skin.attributes.color
   // (the skin takes the coat's colour, darker: it is seen only between the hairs)
-  const { at } = limb, u0 = []
+  const u0 = []
   for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) for (const k of [0, 0, 1, 0, 1, 1]) u0.push((i + k) / nu)
   for (let i = 0; i < P.count; i++) { _d.set(hue(u0[i], [N.getX(i), N.getY(i), N.getZ(i)])).multiplyScalar(.72); C.setXYZ(i, _d.r, _d.g, _d.b) }
   const fur = new Coat()
-  let most = 0
-  for (let i = 0; i <= 10; i++) most = Math.max(most, at(i / 10, 0).w)
-  for (let i = 0; i < count;) {
-    const u = r(), a = r() * TAU, s = at(u, a)
-    if (s.w < most * r() || bald?.(s.p)) continue
-    i++
-    const { p, n, t } = s, d = [0, 1, 2].map(k => t[k] * flow + n[k] * lift + r.range(-.16, .16))
-    d[1] -= hang
-    // (never into the skin)
-    const into = d[0] * n[0] + d[1] * n[1] + d[2] * n[2]
-    if (into < .12) for (let k = 0; k < 3; k++) d[k] += n[k] * (.12 - into)
-    const l = Math.hypot(...d)
-    fur.hair(p, n, d.map(v => v / l), len(u, n) * r.range(.7, 1.2), wide, hue(u, n), r.range(.82, 1.14))
-  }
+  comb(r, limb, count, hue, len, (...hair) => fur.hair(...hair), how)
   const out = [skin, fur.geometry()]
   if (xf) for (const g of out) g.applyMatrix4(xf)
   return out

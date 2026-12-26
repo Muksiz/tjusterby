@@ -4,6 +4,7 @@
 // and down on whatever is below, from any height and unhurt; what has a top to stand on is stood on (the solids' y1). Out
 // of the place, over its fence or into the sea, nobody comes. No DOM, no three.js (tests/oil.test.js).
 import { CELL } from './oilkit.js'
+import { UP, glideStep } from '../carride.js'
 import { HIGH_LEGS as LEGS, createLegs, legsStep, legsFall, legsFloor, legsPace } from '../legs.js'
 
 // In the air: how high the railings are, how far under a top or a rail the feet may be and still get over it, how high a
@@ -11,6 +12,14 @@ import { HIGH_LEGS as LEGS, createLegs, legsStep, legsFall, legsFloor, legsPace 
 // stands, and how deep a floor lies that isn't one (the sea, the land outside the fence)
 export const JUMP = { rail: 1.08, under: .06, reach: .2, kerb: .3, wide: .15, pole: .25, ledge: .15, none: -25 }
 export const BODY = { eye: 1.66, r: .26, speed: 3.6, run: 7.6, step: .5, drop: .8, head: 1.74, climb: 2.5, dash: 5.2, slide: 11 }
+// On a ladder one climbs the way one looks, as in Valve's Half-Life games: forward goes up, or down when looking down, and back
+// the other way. Level counts as up (level: the sine of how far under it that turns), and near there it goes slower (slow: the least
+// share of the pace; full: how far from the turn, as a sine, the pace is whole). E at a ladder's end turns the eyes to where it goes (tilt)
+export const CLIMB = { level: .17, slow: .4, full: .5, tilt: { foot: .25, top: -.6 } }
+export function climbWay(pitch) {
+  const u = Math.sin(pitch) + CLIMB.level
+  return (u >= 0 ? 1 : -1) * clamp(Math.abs(u) / CLIMB.full, CLIMB.slow, 1)
+}
 const TAU = Math.PI * 2, TURNS = [0, .6, -.6, 1.15, -1.15]
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 
@@ -66,6 +75,12 @@ export function createEnv(site, ground) {
     for (let i = 1; i < f.length; i++) if (o < f[i][0]) return s.y1 - f[i - 1][1] - (f[i][1] - f[i - 1][1]) * (o - f[i - 1][0]) / (f[i][0] - f[i - 1][0])
     return s.y1 - f[f.length - 1][1]
   }
+  // is (x, z) within its outline
+  function within(s, x, z) {
+    if (s.ax === undefined) return s.r ? Math.hypot(x - s.x, z - s.z) < s.r : Math.abs(x - s.x) < s.hw && Math.abs(z - s.z) < s.hd
+    const ex = s.bx - s.ax, ez = s.bz - s.az, t = clamp(((x - s.ax) * ex + (z - s.az) * ez) / (ex * ex + ez * ez || 1), 0, 1)
+    return Math.hypot(x - s.ax - ex * t, z - s.az - ez * t) < s.r
+  }
   // is (x, z) on top of it
   function upon(s, x, z) {
     const m = JUMP.ledge
@@ -82,6 +97,8 @@ export function createEnv(site, ground) {
     site, ground, cellAt, topOf,
     // what standAt found: true if it is a solid thing's top, which one steps off as one likes
     loose: false,
+    // and the vehicle whose top it is, { y, vx, vz }, or null: withVehicles, below
+    car: null,
     // floorAt for somebody who may stand on things too, `up` as far over the ground they stand on as their jump has them
     standAt(x, z, y, low = 0, up = 0) {
       let best = env.floorAt(x, z, y, low, up)
@@ -117,7 +134,7 @@ export function createEnv(site, ground) {
       for (const d of c.decks) if (d.r1) { const r2 = (x - d.x) ** 2 + (z - d.z) ** 2; if (r2 <= d.r1 * d.r1 && r2 >= d.r0 * d.r0) at(d.y - d.thick) } else if (x >= d.x0 && x <= d.x1 && z >= d.z0 && z <= d.z1) at(d.y - d.thick)
       for (const r of c.ramps) { const v = rampAt(r, x, z); if (v !== null) at(v - .3) }
       for (const q of c.helixes) { const v = helixAt(q, x, z); if (v !== null) at(v - .3) }
-      for (const s of c.solids) if (s.y0 >= from && s.y0 < h && s.ax === undefined && (s.r ? Math.hypot(x - s.x, z - s.z) < s.r : Math.abs(x - s.x) < s.hw && Math.abs(z - s.z) < s.hd)) h = s.y0
+      for (const s of c.solids) if (s.y0 >= from && s.y0 < h && within(s, x, z)) h = s.y0
       return h
     },
     // the floor underfoot for somebody whose feet are at y: the highest they can step up to, or -Infinity where something
@@ -182,6 +199,26 @@ export function createEnv(site, ground) {
   }
   return env
 }
+// The same with vehicles in the way, whose roofs are stood on: each of list has push(x, z, y, r, p, foot) and maybe
+// under(x, z, feet, o) (oiltrucks.js, oildrive.js). In standAt and push foot is
+// how high over y a roof may be that one gets up on
+export function withVehicles(env, list) {
+  const pushes = env.push, stands = env.standAt, car = { y: 0, vx: 0, vz: 0 }, o1 = { x: 0, z: 0 }, c1 = { y: 0, vx: 0, vz: 0 }
+  env.push = (x, z, y, o, r = BODY.r, knee, head, foot = UP.kerb) => {
+    pushes(x, z, y, o, r, knee, head)
+    for (const v of list) if (v.push(o.x, o.z, y, r, o1, foot)) pushes(o1.x, o1.z, y, o, r, knee, head)
+    return o
+  }
+  env.standAt = (x, z, y, low, up, foot = UP.kerb) => {
+    const h = stands(x, z, y, low, up)
+    env.car = null
+    if (h === -Infinity) return h
+    let best = h
+    for (const v of list) if (v.under?.(x, z, y + foot, c1) && c1.y > best) { best = c1.y; Object.assign(car, c1); env.car = car; env.loose = true }
+    return best
+  }
+  return env
+}
 export function rampAt(r, x, z) {
   const dx = r.x1 - r.x0, dz = r.z1 - r.z0, l = Math.hypot(dx, dz), u = ((x - r.x0) * dx + (z - r.z0) * dz) / l, v = Math.abs(-(x - r.x0) * dz + (z - r.z0) * dx) / l
   return u < 0 || u > l || v > r.w / 2 ? null : r.y0 + (r.y1 - r.y0) * u / l
@@ -200,12 +237,14 @@ const _p = { x: 0, z: 0 }
 export function grab(me, { ladder: l, end }) {
   me.on = l; me.slide = false; me.vy = 0
   const y = end === 'top' ? l.y1 - .5 : Math.max(me.y, l.y0) + .05
-  me.move = { x: me.x, y: me.y, z: me.z, to: [l.x, y, l.z], t: 0, turn: end === 'top' ? Math.atan2(-l.fx, -l.fz) : null }
+  // (looking the other way, forward would only take them off it again)
+  const tilt = (climbWay(me.pitch) > 0) === (end === 'top') ? CLIMB.tilt[end] : null
+  me.move = { x: me.x, y: me.y, z: me.z, to: [l.x, y, l.z], t: 0, turn: end === 'top' ? Math.atan2(-l.fx, -l.fz) : null, tilt }
   if (me.legs.up || me.legs.h) Object.assign(me.legs, createLegs())
 }
 function letGo(me, l, top) {
   me.on = null; me.slide = false
-  me.move = { x: me.x, y: me.y, z: me.z, to: top ? [l.tx, l.y1, l.tz] : [l.x, l.y0, l.z], t: 0, turn: null }
+  me.move = { x: me.x, y: me.y, z: me.z, to: top ? [l.tx, l.y1, l.tz] : [l.x, l.y0, l.z], t: 0, turn: null, tilt: null }
 }
 
 // One frame. input: { f, s, run, jump, crouch }. Returns what happened: 'step', 'rung', 'land', 'top', 'foot' or null
@@ -219,14 +258,15 @@ export function stepClimber(me, input, dt, env) {
     // (up first and then in over the edge; on the way on to a ladder the other way round)
     me.y = m.y + (m.to[1] - m.y) * (me.on ? k * k : Math.min(1, k * 1.8))
     if (m.turn !== null) { const d = Math.atan2(Math.sin(m.turn - me.yaw), Math.cos(m.turn - me.yaw)); me.yaw += d * Math.min(1, dt * 12) }
+    if (m.tilt !== null) me.pitch += (m.tilt - me.pitch) * Math.min(1, dt * 12)
     if (m.t >= 1) me.move = null
     return null
   }
   if (me.on) {
     const l = me.on
     if (input.jump && !f) me.slide = true
-    if (f > 0) me.slide = false
-    const v = me.slide ? -BODY.slide : (f + 0) * (input.run ? BODY.dash : BODY.climb)
+    if (f) me.slide = false
+    const v = me.slide ? -BODY.slide : f * climbWay(me.pitch) * (input.run ? BODY.dash : BODY.climb)
     me.y += v * dt
     me.lift = 0
     me.x += (l.x - me.x) * Math.min(1, dt * 10); me.z += (l.z - me.z) * Math.min(1, dt * 10)
@@ -237,10 +277,13 @@ export function stepClimber(me, input, dt, env) {
     return null
   }
   const legs = me.legs, len = Math.hypot(f, s), low = legs.duck * LEGS.low, feet0 = me.y + legs.h
+  // (up on a vehicle, me.aboard: one that moves goes on from under one, carride.js)
+  const car = me.aboard ?? null, foot = glideStep(me, !!car && !legs.up, car?.vx ?? 0, car?.vz ?? 0, legs.up, dt)
+  const upTo = () => legs.up ? legs.h + UP.reach : car ? UP.aboard : UP.kerb
   let event = null, down = false
   // to (x, z), if one can be there: over an edge only in the air, or off a thing one has jumped up on
   const go = (x, z) => {
-    const up = legs.up, feet = me.y + legs.h, h = env.standAt(x, z, me.y, low, up ? legs.h : 0), loose = env.loose
+    const up = legs.up, feet = me.y + legs.h, h = env.standAt(x, z, me.y, low, up ? legs.h : 0, upTo()), loose = env.loose
     if (h < JUMP.none || !up && !me.loose && me.y - h > BODY.drop) return false
     if (env.railed(me.x, me.z, x, z, feet)) return false
     me.x = x; me.z = z
@@ -249,9 +292,11 @@ export function stepClimber(me, input, dt, env) {
     if (!legs.up) me.loose = loose
     return true
   }
-  const push = (x, z) => env.push(x, z, me.y + legs.h, _p, BODY.r, legs.up ? JUMP.reach : JUMP.kerb, legs.up ? BODY.head - low : BODY.head)
-  if (len > 1e-4) {
-    const sin = Math.sin(me.yaw), cos = Math.cos(me.yaw), far = (input.run ? BODY.run : BODY.speed) * legsPace(legs) * dt, vx = (-sin * f + cos * s) / len, vz = (-cos * f - sin * s) / len
+  const push = (x, z) => env.push(x, z, me.y + legs.h, _p, BODY.r, legs.up ? JUMP.reach : JUMP.kerb, legs.up ? BODY.head - low : BODY.head, legs.up ? UP.reach : upTo())
+  if (len > 1e-4 || me.gx || me.gz) {
+    const sin = Math.sin(me.yaw), cos = Math.cos(me.yaw), own = len > 1e-4 ? (input.run ? BODY.run : BODY.speed) * legsPace(legs) * foot * dt / len : 0
+    let vx = (-sin * f + cos * s) * own + me.gx * dt, vz = (-cos * f - sin * s) * own + me.gz * dt
+    const far = Math.hypot(vx, vz) || 1e-9; vx /= far; vz /= far
     // (long steps are taken in pieces, so nothing thin is stepped through)
     const n = Math.max(1, Math.ceil(far / .2))
     for (let i = 0; i < n; i++) {
@@ -267,8 +312,8 @@ export function stepClimber(me, input, dt, env) {
       if (!gone) break
       me.stride += gone
     }
-    // (walked up to a ladder's foot, looking at it: on to it)
-    if (f > 0 && legs.h < 1) {
+    // (walked up to a ladder's foot, looking at it and not down: on to it)
+    if (f > 0 && climbWay(me.pitch) > 0 && legs.h < 1) {
       const c = env.cellAt(me.x, me.z)
       if (c) for (const l of c.ladders) if (Math.abs(l.y0 - me.y) < .7 && Math.hypot(me.x - l.x, me.z - l.z) < .5 && vx * l.fx + vz * l.fz > .75) { grab(me, { ladder: l, end: 'foot' }); return 'rung' }
     }
@@ -277,7 +322,9 @@ export function stepClimber(me, input, dt, env) {
   }
   // (falling past something: clear of its side)
   if (legs.up) { push(me.x, me.z); if (_p.x !== me.x || _p.z !== me.z) go(_p.x, _p.z) }
-  const h = env.standAt(me.x, me.z, me.y, low, legs.up ? legs.h : 0), floor = h < JUMP.none ? me.y : h
+  const h = env.standAt(me.x, me.z, me.y, low, legs.up ? legs.h : 0, upTo()), floor = h < JUMP.none ? me.y : h
+  me.aboard = env.car && { ...env.car }
+  if (car && !legs.up && me.y - floor > UP.aboard) legsFall(legs, LEGS)
   if (legs.up) { me.vy = 0; legsFloor(legs, floor - me.y); me.y = floor; if (legs.landed) down = true } else {
     if (h > -Infinity) me.loose = env.loose
     if (floor < me.y - .3) { me.vy += 12 * dt; me.y = Math.max(floor, me.y - me.vy * dt) } else { me.vy = 0; me.y += (floor - me.y) * Math.min(1, dt * 14) }

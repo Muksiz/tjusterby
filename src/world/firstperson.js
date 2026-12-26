@@ -23,18 +23,20 @@ import { createStuck, roadSpot } from './rescue.js'
 import { inWater, shoreSpot, sink, sinkAll, sinkStep, sunken } from './sink.js'
 import { createWindscreen } from '../assets/vehicles/windscreen.js'
 import { brakeReflection, headlights } from '../assets/vehicles/lights.js'
-import { CAR_SIZE } from './vehicles.js'
+import { CAR_SIZE, parkedBox } from './vehicles.js'
+import { modelTops, parkedCars } from './vehicletops.js'
 import {
-  WALKER, CRASH, solidGrid, createSurface, createWalker, walkStep, freeSpot, createCar, standCar, driveStep, walkerYaw,
-  exitSpot, createChase, chaseStep, createCrashCam, crashCamStep, mapViewFrom, KMH,
+  WALKER, CRASH, solidGrid, carSpec, createSurface, createWalker, walkStep, freeSpot, createCar, standCar, driveStep, walkerYaw,
+  exitSpot, CHASE, createChase, chaseStep, createCrashCam, crashCamStep, mapViewFrom, KMH,
 } from './walk.js'
 import { withTrunks } from './trunks.js'
+import { islandSolids, offIsland } from './roundabouts.js'
 import { easeInOut } from './geo.js'
-import { NO_ZOOM } from './zoom.js'
+import { NO_ZOOM, upright } from './zoom.js'
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
-// the mouse: radians a pixel; how far up and down the walker looks; the follow camera's tilt
-const LOOK = .0024, PITCH = 1.45, TILT = [-.15, .9]
+// the mouse: radians a pixel; how far up and down the walker looks
+const LOOK = .0024, PITCH = 1.45
 // the camera's moves: from the map down to the eyes, between walking and driving, and back up to the map (s)
 const DIVE = 1.4, SWAP = .7, RISE = 1.2
 // how far ahead of the camera controls.target is put (for what the frame does round it)
@@ -51,7 +53,7 @@ export const FOV = { walk: 62, drive: 58, cockpit: 72, crash: 52 }
 
 // What blocks the way that is drawn as meshes: each mesh under roots (shown, not instanced) as a box turned with it, if
 // it stands at least 1.2 high, with its foot near the ground (ground(x, z)), and isn't a whole site's slab
-const _v = new THREE.Vector3()
+const _v = new THREE.Vector3(), SLAB = .35
 export function meshFootprints(roots, ground) {
   const out = []
   const shown = o => { for (; o; o = o.parent) if (!o.visible) return false; return true }
@@ -67,7 +69,9 @@ export function meshFootprints(roots, ground) {
       const w = (b.max.x - b.min.x) * sx, h = (b.max.y - b.min.y) * sy, d = (b.max.z - b.min.z) * sz
       if (!(h >= 1.2) || w < .5 || d < .5 || w > 90 || d > 90) return
       _v.set((b.min.x + b.max.x) / 2, b.min.y, (b.min.z + b.max.z) / 2).applyMatrix4(m.matrixWorld)
-      if (_v.y > ground(_v.x, _v.z) + 2.2) return
+      const y = ground(_v.x, _v.z)
+      // (a yard's slab, dug down but flush with the ground: walked on, up to the cars parked there)
+      if (_v.y > y + 2.2 || _v.y + h < y + SLAB) return
       out.push({ x: _v.x, z: _v.z, w, d, a: Math.atan2(e[8], e[10]) })
     })
   }
@@ -95,7 +99,7 @@ export function createFirstPerson(o) {
   let env = null, envRoads = null, me = null, car = null, carModel = null, chase = null, crashCam = null, debris = null, skids = null, tracks = null, lookAt = new THREE.Vector3()
   // (inside: the driver's own view, which is where one starts; seat: it was so before the crash, and is again after it)
   let reflection = null, interior = null, inside = false, seat = false, timeScale = 1, shake = 0, smokeAcc = 0, snowAcc = 0, wetAcc = 0, lastHitSfx = -1e9, bubbles = 0
-  const box = () => ({ x: 0, y: 0, z: 0, hx: 1, hz: 0, half: 2.3, hw: .95, vx: 0, vz: 0, mass: 1.5, kind: 'car', ref: null }), boxes = { m5: box(), supra: box() }
+  const box = () => ({ x: 0, y: 0, z: 0, hx: 1, hz: 0, half: 2.3, hw: .95, vx: 0, vz: 0, mass: 1.5, kind: 'car', ref: null, rise: 0, tops: null }), boxes = { m5: box(), supra: box() }
   const crashInput = { f: 0, s: 0, handbrake: false }
   // the camera's move from where it was (a dive, a swap or the rise): from pos and quat over dur s
   const blend = { t: 1, dur: 1, pos: new THREE.Vector3(), quat: new THREE.Quaternion(), fov: 36 }
@@ -116,20 +120,21 @@ export function createFirstPerson(o) {
       const c = own[k]
       if (!c || c.board !== board() || c === car && mode !== 'walk' && on || Math.abs(c.y - y) > 2.6 || Math.abs(c.x - x) > 8 || Math.abs(c.z - z) > 8) continue
       const b = boxes[k]
-      b.x = c.x; b.y = c.y; b.z = c.z; b.hx = Math.cos(c.h); b.hz = -Math.sin(c.h)
+      b.x = c.x; b.y = c.y; b.z = c.z; b.hx = Math.cos(c.h); b.hz = -Math.sin(c.h); b.rise = Math.tan(c.pitch)
       out.push(b)
     }
   }
   function envNow() {
     const roads = o.roads()
     if (!env || envRoads !== roads || env.roadsN !== roads.length) {
+      const islands = o.islands?.() ?? []
       env = {
-        walls: null, solids: null,
-        surface: createSurface({ ground: o.ground, roads, segments: o.segments(), shapes: o.shapes?.(), drawn: o.drawn }),
+        walls: null, solids: null, carSolids: null, islands,
+        surface: createSurface({ ground: o.ground, roads, segments: o.segments(), shapes: o.shapes?.(), drawn: o.drawn, islands }),
         water: o.water,
         level: o.level ?? NO_WATER,
         bounds: o.bounds,
-        vehicles,
+        vehicles, standing: null,
         onVehicleHit: o.onVehicleHit ?? null,
         roadsN: roads.length,
       }
@@ -139,8 +144,12 @@ export function createFirstPerson(o) {
       env.surface = base.surface; env.water = base.water; env.level = base.level; env.bounds = base.bounds
       env.onVehicleHit = o.onVehicleHit ?? null
     }
-    env.walls = solidGrid(o.solids())
+    // (the cars that only stand there, drawn with their streets and yards)
+    env.standing = parkedCars(o.scene, parkedBox).near
+    env.walls = solidGrid([...o.solids(), ...islandSolids(env.islands)])
     env.solids = withTrunks(env.walls, o.trunks?.())
+    // (the car is kept off the roundabouts' islands whole)
+    env.carSolids = withTrunks(env.solids, solidGrid(env.islands))
     // (the E18's corridor joined to the board: tripdrive.js)
     return env = o.join?.(env) ?? env
   }
@@ -154,6 +163,9 @@ export function createFirstPerson(o) {
   }
   // the lens at k of the way from where the blend began to fov
   const lens = (fov, k) => { const f = blend.fov + (fov - blend.fov) * k; if (Math.abs(f - camera.fov) > 1e-3) o.fov(f) }
+
+  // the camera the player last chose in a car, kept from ride to ride (o.carView: and shared with every other car's, src/prefs.js)
+  const view = o.carView ?? { outside: false }
 
   // ---------- in and out ----------
   // into first person at (x, z) (or the nearest free place), facing the way the camera did (or yawOverride)
@@ -275,6 +287,9 @@ export function createFirstPerson(o) {
       m.visible = false
       o.scene.add(m)
       models[kind] = m
+      // (how high it is, for whoever gets up on it)
+      const b = boxes[kind]
+      b.tops = modelTops(m, b.half / CAR_SIZE, b.hw / CAR_SIZE, CAR_SIZE)
     }
     return models[kind]
   }
@@ -300,7 +315,7 @@ export function createFirstPerson(o) {
       const c = own[k], here = !!c && c.board === board()
       if (here && !c.sunk && !(c === car && (mode === 'drive' || mode === 'crash'))) {
         const on = E ?? env
-        if (on) standCar(c, on); else c.y = o.ground(c.x, c.z)
+        if (on) { offIsland(c, on.islands, carSpec(c)); standCar(c, on) } else c.y = o.ground(c.x, c.z)
       }
       if (!here && !models[k]) continue
       const m = model(k)
@@ -340,15 +355,16 @@ export function createFirstPerson(o) {
       mode = 'drive'
       seat = false
       carModel.visible = true
-      // (every time from inside; a cut, as when the view is changed: tells)
-      toggleView()
+      // (a cut, as when the view is changed, which tells)
+      blend.t = 1
+      if (view.outside) tell(); else toggleView()
       return
     } else {
       const at = exitSpot(car, E)
       if (!at) return
       parkCar()
       if (inside) toggleView()
-      me.x = at.x; me.z = at.z; me.y = E.surface.at(at.x, at.z, car.y + 1); me.eyeY = me.y + WALKER.eye
+      me.x = at.x; me.z = at.z; me.y = E.surface.at(at.x, at.z, car.y + 1); me.eyeY = me.y + WALKER.eye; me.aboard = null; me.gx = me.gz = 0
       me.yaw = walkerYaw(car.h); me.pitch = -.05
       mode = 'walk'
       near = nearCar()?.kind ?? null
@@ -365,7 +381,7 @@ export function createFirstPerson(o) {
       const E = envNow(), at = shoreSpot(car, E)
       if (!at) return
       if (inside) toggleView()
-      me.x = at.x; me.z = at.z; me.y = E.surface.at(at.x, at.z); me.eyeY = me.y + WALKER.eye
+      me.x = at.x; me.z = at.z; me.y = E.surface.at(at.x, at.z); me.eyeY = me.y + WALKER.eye; me.aboard = null; me.gx = me.gz = 0
       // (looking out over the water it went down in)
       me.yaw = Math.atan2(at.x - car.x, at.z - car.z); me.pitch = -.12
       mode = 'walk'
@@ -401,12 +417,33 @@ export function createFirstPerson(o) {
     toggleCar(c)
     return true
   }
+  // Where the player is, as JSON, or null over the map; and back there (index.js putBack), the cars set out already (setCars).
+  // A car is whole again and stands still, a wreck stands on the road
+  const keep = () => {
+    if (!on || mode === 'leave') return null
+    const b = mode === 'walk' ? me : car
+    return { mode, x: b.x, y: b.y, z: b.z, yaw: mode === 'walk' ? me.yaw : 0, pitch: mode === 'walk' ? me.pitch : 0, kind: mode === 'walk' ? null : car.kind, cockpit: inside || mode === 'crash' && seat }
+  }
+  function putBack(k) {
+    if (k.mode === 'walk') {
+      if (!enter(k.x, k.z, k.yaw, true)) return false
+      // (under a bridge, or on it)
+      if (Math.hypot(me.x - k.x, me.z - k.z) < .01) { me.y = env.surface.at(k.x, k.z, k.y + 1); me.eyeY = me.y + WALKER.eye; me.aboard = null; me.gx = me.gz = 0 }
+      me.pitch = k.pitch
+      return true
+    }
+    if (!drive(k.kind, true)) return false
+    if (mode !== 'drive') return true // (it lies in the water: they stand on the shore)
+    if (k.mode === 'crash') putOnRoad(); else standCar(car, env, k.y + 1)
+    if (inside !== k.cockpit) toggleView()
+    return true
+  }
   // the wreck, or the car that got stuck, whole again on the nearest road
   function putOnRoad(min = 0) {
     const E = envNow(), h = car.wreckH ?? car.h, c = Math.cos(h), s = -Math.sin(h)
-    const free = (x, z) => [-1.5, 0, 1.5].every(k => freeSpot(E, x + c * k, z + s * k, 1.1, 0))
+    const E2 = { ...E, solids: E.carSolids }, free = (x, z) => [-1.5, 0, 1.5].every(k => freeSpot(E2, x + c * k, z + s * k, 1.1, 0))
     // (with no road to be had: where it is, or beside it)
-    const at = roadSpot(o.roads(), car.x, car.z, h, free, min) ?? { ...(freeSpot(E, car.x, car.z, 2.4, 30) ?? { x: car.x, z: car.z }), h }
+    const at = roadSpot(o.roads(), car.x, car.z, h, free, min) ?? { ...(freeSpot(E2, car.x, car.z, 2.4, 30) ?? { x: car.x, z: car.z }), h }
     const next = createCar(at.x, at.z, at.y ?? E.surface.at(at.x, at.z), at.h, car.kind)
     next.board = car.board
     own[car.kind] = next
@@ -454,6 +491,13 @@ export function createFirstPerson(o) {
     tell()
   }
 
+  // the player's own choice, kept for the next ride
+  function chooseView() {
+    if (mode !== 'drive') return
+    toggleView()
+    view.outside = !inside
+  }
+
   // ---------- the mouse ----------
   function look(dx, dy) {
     if (!on || mode === 'leave' || mode === 'crash') return
@@ -464,7 +508,7 @@ export function createFirstPerson(o) {
     } else {
       chase.orbit -= dx
       if (inside) chase.orbit = clamp(chase.orbit, -1.32, 1.32)
-      chase.tilt = clamp(chase.tilt + dy, TILT[0], TILT[1])
+      chase.tilt = clamp(chase.tilt + dy, CHASE.tilt[0], CHASE.tilt[1])
       mouseAt = performance.now()
     }
   }
@@ -778,8 +822,8 @@ export function createFirstPerson(o) {
       _q.copy(camera.quaternion)
       camera.position.lerpVectors(blend.pos, eyes.pos, k)
       camera.quaternion.slerpQuaternions(blend.quat, _q, k)
-      lens(mode === 'crash' ? driveFov : zoom.lens(driveFov), k)
-    } else lens(mode === 'crash' ? crashCam?.fov ?? driveFov : zoom.lens(inside ? FOV.cockpit : driveFov), 1)
+      lens(mode === 'crash' ? driveFov : zoom.lens(upright(driveFov, camera.aspect)), k)
+    } else lens(mode === 'crash' ? crashCam?.fov ?? driveFov : zoom.lens(upright(inside ? FOV.cockpit : driveFov, camera.aspect)), 1)
     // Lamp glare falls away to the sides and cannot shine backwards
     // over the bonnet when the chase camera follows the car.
     if (mode === 'drive' && !inside) {
@@ -802,10 +846,12 @@ export function createFirstPerson(o) {
   return {
     get cockpit() { return inside },
     get carKind() { return car?.kind ?? null },
-    setCars, cars, drive,
+    setCars, cars, drive, keep, putBack,
+    // the map's view the camera is on its way up to, or null
+    get mapView() { return on && mode === 'leave' ? toMap : null },
     // the car one can get into ('m5', 'supra'), on foot, or null
     get near() { return on && mode === 'walk' ? near : null },
-    toggleView,
+    toggleView: chooseView,
     get active() { return on },
     get mode() { return on ? mode : null },
     get timeScale() { return on && mode === 'crash' ? timeScale : 1 },

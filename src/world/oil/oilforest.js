@@ -54,7 +54,7 @@ function pumpHouse(s, x, z, r) {
       const l = Math.hypot(bx - ax, bz - az), n = Math.round(l / 1.25), ux = (bx - ax) / l, uz = (bz - az) / l
       for (let k = 0; k < n; k++) {
         const t = (k + .5) * l / n, px = ax + ux * t, pz = az + uz * t, g = gaps.find(q => Math.abs(q[0] - t) < 1), h = h0 * (.55 + .5 * noise(px + 40, pz + 9, 3, 5)) + r() * .3, W = ux ? l / n : .38, D = ux ? .38 : l / n
-        if (g?.[1] === 'door') { if (h > 3.4) s.box(px, 2.5, pz, W, h - 2.5, D, brick); continue }
+        if (g?.[1] === 'door') { if (h > 3.4) s.box(px, 2.5, pz, W, h - 2.5, D, brick, { solid: true }); continue }
         if (g) { s.box(px, 0, pz, W, 1.1, D, brick); if (h > 3) s.box(px, 2.5, pz, W, h - 2.5, D, brick) } else for (let y = 0; y < h; y += .7) s.box(px, y - .5 * !y, pz, W, Math.min(.68, h - y) + .5 * !y, D, brick)
         s.wall(px, pz, W + .01, D, -1, h)
         if (r() < .5) s.plant('moss', px, h - .06, pz, .55)
@@ -165,7 +165,7 @@ function boards(s) {
 
 // ---------- what grows ----------
 const GREEN_ROOM = (x, z, r) => pave(x, z) > .6 + r * .5
-// lindens in rows along the avenue and the office street, each in its iron grille, some lit from below, benches between
+// lindens in rows along the avenue and the office street, each in its iron grille, benches between
 export function avenues(s) {
   s.chunk('avenues'); const rows = []
   for (let x = -195; x < 232; x += 11) { rows.push([x, -20.6]); if (x < -150 || x > 112) rows.push([x, 8.6]) }
@@ -178,7 +178,6 @@ export function avenues(s) {
     if (y > 1.4) continue
     s.plant('linden', x, y - .05, z, .86 + (n * 7 % 5) * .06); s.solids.push({ x, z, r: .2, y0: lift(x, z) - 1, y1: lift(x, z) + y + 8 })
     s.box(x, y - .3, z, 2.1, .34, 2.1, C.conc); s.box(x, y + .02, z, 1.8, .04, 1.8, C.dark); for (const [a, b] of [[-.45, -.45], [.45, -.45], [.45, .45], [-.45, .45]]) s.bar(x + a, y, z + b, x + a * .8, y + 1.5, z + b * .8, .04, C.dark, { fine: true }); s.ring(x, y + 1.5, z, .5, .04, C.dark, { seg: 8, fine: true })
-    if (n % 2) { s.lamp(x + .75, y + .3, z + .2, 'warm', .7, { body: false }); s.box(x + .75, y + .04, z + .2, .22, .12, .22, C.warm, { fine: true }) }
     if (n % 3 === 1) { const v = Math.abs(x + 167) < 1 || Math.abs(x + 146.4) < 1, bx = v ? x : x + 3.2, bz = v ? z + 3.2 : z; s.box(bx, y + .42, bz, v ? .5 : 1.9, .07, v ? 1.9 : .5, WOOD); for (const e of [-.7, .7]) s.box(bx + (v ? 0 : e), y - .2, bz + (v ? e : 0), v ? .4 : .08, .62, v ? .08 : .4, C.dark); s.wall(bx, bz, v ? .5 : 1.9, v ? 1.9 : .5, -1, .5) }
     n++
   }
@@ -193,7 +192,7 @@ export function grow(s, more = null) {
   for (const d of s.decks) if (!d.r1 && d.y - lift(d.x0, d.z0) > .5 && Math.min(d.x1 - d.x0, d.z1 - d.z0) < 3) mark(d.x0, d.x1, d.z0, d.z1)
   mark(-134, -90, 428, 434); mark(-212, -167, 418.4, 421.6); mark(LAAVU.x - 4, LAAVU.x + 4.5, LAAVU.z - 5, LAAVU.z + 3.4)
   for (const r of s.bare ?? []) mark(...r)
-  const free = (x, z) => !taken.has(K(x, z)), tree = (kind, x, z, size, sunk = .1) => { s.plant(kind, x, hill(x, z) - sunk, z, size); s.solids.push({ x, z, r: .16 * size, y0: lift(x, z) - 2, y1: lift(x, z) + 30 }) }
+  const free = (x, z) => !taken.has(K(x, z)), tree = (kind, x, z, size, sunk = .1) => { if (s.noTree?.(x, z, lift(x, z) + hill(x, z), size)) return; s.plant(kind, x, hill(x, z) - sunk, z, size); s.solids.push({ x, z, r: .16 * size, y0: lift(x, z) - 2, y1: lift(x, z) + 30 }) }
   for (let x = BOX.x0; x < BOX.x1; x += 3.4) for (let z = BOX.z0; z < BOX.z1; z += 3.4) {
     const px = x + r() * 3.2, pz = z + r() * 3.2, a = r(), b = r()
     if (!inside(px, pz) || inWild(px, pz, -1) || offPath(px, pz) < 2.2) continue

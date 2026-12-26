@@ -106,7 +106,7 @@ export function createSwimWorld(kept, hooks) {
   const p = {}, list = [], meshes = {}, own = [], group = new THREE.Group(), out = {}
   group.name = 'mission'
   const swim = createSwim(kept, {
-    say: (who, text) => { if (who === 'Högtalarna') hooks.sound('pling'); hooks.line([who, text]) }, sound: (...a) => hooks.sound(...a), card: (title, text) => hooks.note({ title, text }), ask: (...a) => hooks.ask(...a),
+    say: text => { hooks.sound('pling'); hooks.line(['', text]) }, tell: text => hooks.line(['', text]), sound: (...a) => hooks.sound(...a), card: text => hooks.note({ text }), ask: (...a) => hooks.ask(...a),
     warp(at) { moved = at }, lift(dy) { lift += dy },
     ride(points, then) { const at = [0]; for (let i = 1; i < points.length; i++) at.push(at[i - 1] + hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1], points[i][2] - points[i - 1][2])); ride = { points, at, s: 0, v: 3, i: 0, over: then, long: at.at(-1) > 90 } },
     void() { inVoid = { x: 0, z: 1.6 }; ctx.me.yaw = 0; ctx.me.pitch = 0 },
@@ -190,6 +190,9 @@ export function createSwimWorld(kept, hooks) {
     get lost() { return !!inVoid },
     takes: s => swim.takes(s), used: s => swim.used(s),
     blocked: (x, z, y) => swim.blocked(x, z, y),
+    // where the player is when legs don't carry them: in the air, or in the room on no map (bathworld.js keep)
+    keep: () => ({ fly: swim.keep(), room: inVoid && { ...inVoid } }),
+    back(k) { swim.back(k.fly); inVoid = k.room },
     // the hour of the dream, eased to
     conditions(c, dt) {
       const to = swim.fx.night > .5 ? NIGHT_T : swim.hour

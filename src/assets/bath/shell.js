@@ -2,10 +2,10 @@
 // curbs, stairs, terraces and columns, all from the plan (world/bath/bathplan.js) and clad as skins.js says.
 import * as THREE from 'three/webgpu'
 import { COLUMNS, DECKS, PORTALS, POOLS, ROOMS, ROTUNDA, SPIRAL, STAIRS, TOP, UP, faceOf, portalsOf, sideOf } from '../../world/bath/bathplan.js'
-import { circle, grow, rect } from '../../world/bath/bathshapes.js'
+import { archTop, circle, grow, rect } from '../../world/bath/bathshapes.js'
 import { LAMPS } from '../../world/bath/bathlight.js'
 import { bevel, drum, pipe, ring, rod, slab } from '../home/pieces.js'
-import { archCuts, archTop, reveal, rim, triangulate, tuck, wall } from './kit.js'
+import { archCuts, reveal, rim, triangulate, tuck, wall } from './kit.js'
 import { ROOM_SKINS, SKINS } from './skins.js'
 
 const CHROME = 0xd6dbde, FRAME = 0xf4f3ee, HALF = Math.PI / 2

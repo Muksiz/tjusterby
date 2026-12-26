@@ -671,6 +671,8 @@ function partsOf(k) {
 
 // where one can stand on a style's balconies, at its nominal size: [{ x, y, z, ry }] (none on most styles)
 export const homeBalconies = name => styled(name).balconies
+// the lamps on a style's walls, at its nominal size: [{ x, y, z }] (some styles have none)
+export const homeLamps = name => styled(name).lamps
 
 // where one style's smoke comes out, at its nominal size: [[x, y, z], …] (none on some styles)
 export function homeFlues(name) {

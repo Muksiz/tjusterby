@@ -9,12 +9,19 @@ import { DOORWAY, HOLE, HOLE_SPAWN, STORE, STORY_RACK, barred, inStore, rackStai
 import { ground, lift } from '../world/oil/oilground.js'
 import { HALL, KNEEL, PIT, UNDER } from '../world/oil/oilcult.js'
 import { I } from '../world/oil/oilfurniture.js'
-import { createCult } from './cult.js'
+import { SPAWN } from '../world/oil/oilplan.js'
+import { BACK, createCult } from './cult.js'
 import { createSideWorld } from './sideworld.js'
 import { buildCult } from './cultworld.js'
 import { LINES } from './naste.js'
 
 const SLAM = .3, WIDE = 1.75 // (seconds; how far open they stand)
+// what the warehouse's doors take up, shut (from, to: through the doorway), and each leaf standing open, as a barred way
+const SHUT = [-.3, .2]
+const OPEN = [1, -1].map(e => {
+  const dx = -Math.sin(WIDE), dz = e * Math.cos(WIDE), l = STORE.door.w / 4
+  return { x: STORE.x0 - .24 + dx * l, z: STORE.door.z - e * STORE.door.w / 2 + dz * l, ux: dz, uz: -dx }
+})
 const DOOR = paint(0x4f6a5c, .35), RIB = paint(0x3d5348, .35)
 
 // one piece that turns on its hinges: fn(site) builds it round them
@@ -41,23 +48,23 @@ const cage = s => {
 // the floor over the staircase, as the control building has it round it (oilcontrol.js, oilcontrolrooms.js)
 const lid = s => { const [x0, z0, x1, z1] = PIT, x = (x0 + x1) / 2, z = (z0 + z1) / 2; s.box(x, 0, z, x1 - x0, .151, z1 - z0, PAINT.conc); s.box(x, .151, z, x1 - x0, .012, z1 - z0, I.raised) }
 
-// M: createNaste()'s; hooks: line([who, text]) said, kneel() the player kneels, photo(id or null) one taken, out(what) out: by
-// the hole ('hal'), or as the lights have gone ('mork'); wake() at home in the morning; black(0..1): how dark it is before
+// M: createNaste()'s; hooks: from: the way in, 'hal' (the hole) or 'port' (the main gate); line([who, text]) said, kneel(on) the
+// player kneels, or is on their feet again, photo(id or null) one taken, out(what) out by one of the two; black(0..1): how dark it is before
 // the eyes; save()
 export function createNasteWorld(M, hooks) {
   let ctx = null, leaves = [], gate = null, stairs = null, swung = 0, against = 9, freed = 0, floor = null, under = null, after = 0, blackWas = 0
-  let roared = 1
+  // (moved: where the player is put down next)
+  let roared = 1, moved = null
   const pending = []
   // what happens under the control building
   const happens = {
     tomt() { pending.push([2.2, () => ctx.sound('grind')]) },
-    mork() { ctx.sound('blowOut') }, flash() { ctx.sound('nearer') },
-    ute() { hooks.out('mork') }, hem() { hooks.wake() },
-    borta() { ctx.sound('grind') },
+    mork() { ctx.sound('blowOut') }, flash() { ctx.sound('nearer') }, ljus() { moved = BACK },
+    kna() { hooks.kneel(true) }, upp() { hooks.kneel(false) }, sagt() { ctx.sound('chime') },
   }
-  const cult = createCult(M.kept, what => { happens[what]?.(); if (LINES[what]) hooks.line(LINES[what], what === 'kna' ? 3 : 6); if (what === 'kna') hooks.kneel(); hooks.save() })
+  const cult = createCult(M.kept, what => { happens[what]?.(); if (LINES[what]) hooks.line(LINES[what], what === 'kna' ? 3 : what === 'mote' ? 6 : 4.4); hooks.save() })
   // what else there is to do here
-  const side = createSideWorld(M.kept.side, { ...hooks, line: (l, secs) => hooks.line(l, secs), topped: () => M.step === 'torn' || !!M.kept.photos.skepp }), look = { cam: null }
+  const side = createSideWorld(M.kept.side, { ...hooks, line: (l, secs) => hooks.line(l, secs), topped: () => M.kept.up }), look = { cam: null }
   const eye = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }, feet = { x: 0, y: 0, z: 0, yaw: 0 }
   function pose() {
     // (they come round faster and faster, hit the frame and give a little)
@@ -65,11 +72,21 @@ export function createNasteWorld(M, hooks) {
     leaves[0].rotation.y = -a; leaves[1].rotation.y = a
     gate.rotation.y = gate.shut - freed * 1.9
   }
+  // said once, however long one goes on trying (against: how long since the last try)
+  const stopped = words => { if (against > 1) hooks.line(words, 3); against = 0 }
+  // out of the warehouse's doors, a body at o: through them nobody comes once they are shut, and open they stand out into the yard
+  function doors(o, y, r) {
+    if (y >= STORE.door.h) return false
+    if (M.shut) return barred(o, DOORWAY, ...SHUT, STORE.door.w / 2, r, o.x < DOORWAY.x ? -1 : 1)
+    let hit = false
+    for (const l of OPEN) hit = barred(o, l, -.15, .15, STORE.door.w / 4, r) || hit
+    return hit
+  }
   const openFloor = () => { floor.visible = !cult.open; ctx.site.under.lid.y = cult.open ? -99 : .15 }
   return {
-    spawn: { ...HOLE_SPAWN, y: ground(HOLE_SPAWN.x, HOLE_SPAWN.z) }, racks: [STORY_RACK],
+    spawn: hooks.from === 'port' ? SPAWN : { ...HOLE_SPAWN, y: ground(HOLE_SPAWN.x, HOLE_SPAWN.z) }, racks: [STORY_RACK],
     dress() {},
-    // ctx: { scene, air, site, reduce, sound }
+    // ctx: { scene, air, site, reduce, rides, sound }
     start(c) {
       ctx = c
       const { x0, door } = STORE
@@ -80,6 +97,8 @@ export function createNasteWorld(M, hooks) {
       floor = hung(c.air, lid); c.scene.add(floor); openFloor()
       under = buildCult(c, cult)
       side.start(c)
+      // (gone on with further in: the doors have slammed already, or the gate is open)
+      swung = M.shut ? 1.34 : 0; freed = M.barred ? 0 : 1
       pose()
     },
     // a spot that isn't to be used now: the way out through the gate, and the jokes on the jetty, which is shut
@@ -88,28 +107,31 @@ export function createNasteWorld(M, hooks) {
       if (s.id === 'kna' && cult.kneel()) return { sit: [KNEEL.x, KNEEL.y + 1.02, KNEEL.z], yaw: Math.PI, pitch: .16 }
       return side.use(s)
     },
-    leaving: () => false,
+    // at the gate: out through it, on foot or at the wheel, once one may
+    gate: () => M.free ? hooks.out('port') : stopped(LINES.uppgift),
     // where the barred flight is (tests: start needs a scene)
     gateAt(s) { stairs = s },
-    // nobody walks through the shut doors, nor up behind the barred gate
+    // the warehouse's doors alone (the camera behind a van)
+    doors(x, z, y, r, out) { out.x = x; out.z = z; return doors(out, y, r) },
+    // nobody walks or drives through the doors, nor up behind the barred gate
     push(x, z, y, r, out) {
       out.x = x; out.z = z
-      let hit = M.shut && y < STORE.door.h && barred(out, DOORWAY, -.3, .2, STORE.door.w / 2, r, x < DOORWAY.x ? -1 : 1)
+      let hit = doors(out, y, r)
       // (nor does anybody come down on the flight behind it, jumping from the walkway over there)
       const up = M.barred && stairs ? y - lift(stairs.x, stairs.z) : 9
       if (up < 5.5) hit = barred(out, stairs, -.35, up < 2.4 ? 1.7 : 8, up < 2.4 ? .72 : 2.2, r) || hit
-      // (nor out through the hole before the picture is taken)
-      if (!M.free && Math.abs(out.x - HOLE.x) < HOLE.w && out.z > HOLE.z - .1 - r && out.z < HOLE.z + 2) { out.z = HOLE.z - .1 - r; hit = true; if (against > 1) hooks.line(LINES.uppgift, 3); against = 0 }
+      // (nor out through the hole before the mission lets one: naste.js free)
+      if (!M.free && Math.abs(out.x - HOLE.x) < HOLE.w && out.z > HOLE.z - .1 - r && out.z < HOLE.z + 2) { out.z = HOLE.z - .1 - r; hit = true; stopped(LINES.uppgift) }
       hit = cult.push(out, y, r) || hit
       hit = side.push(out, y, r) || hit
       return hit && out
     },
     breath: (i, dt) => i ? roared : (roared = side.breath(dt)),
-    // on the greased pipe, or bowling: the player's hands and eyes are the side mission's
+    // in the drum under the pipe, or bowling: the player's hands and eyes are the side mission's
     control: (dt, input, eyes, view) => side.control(dt, input, eyes, view), get busy() { return side.busy }, press: () => side.press(), quit: () => side.quit(),
     // (on one's knees there is no getting up)
     get seated() { return cult.kneeling },
-    get under() { return eye.y < UNDER - 1.5 },
+    get under() { return eye.y < UNDER - 1.5 }, below: o => o === under.group || o === under.abyss,
     get chant() { return !cult.open || cult.dark || eye.y > .5 ? 0 : eye.y > UNDER ? .12 : Math.max(.2, Math.min(1, 1.25 - Math.hypot(eye.x - HALL.x, eye.z - HALL.z) / 34)) },
     cult,
     // a picture with the player's own camera, of what they are looking at
@@ -118,26 +140,32 @@ export function createNasteWorld(M, hooks) {
       if (cult.dark || cult.open && eye.y < HALL.eaves + 2) { if (cult.flash(feet)) { hooks.photo(null, true); return 'mote' } if (cult.dark) return null }
       const shows = side.shoot(look.cam) ? 'none' : inStore(eye.x, eye.z, eye.y) ? 'fat' : shipShot(eye), said = shows === 'good' ? 'skepp' : shows === 'none' ? null : shows, keep = M.shoot(said)
       hooks.photo(keep ? said : null)
+      // (it is said of one to keep; where to go for a better one is in Dagbok)
+      if (keep) { ctx?.sound('chime'); hooks.line(LINES[said], 6) }
       return said
     },
-    // in the hole one is out: the ground ends at the fence, for a ride's front wheels too (against: how long since the
-    // player was stopped there)
+    // in the hole one is out: the ground ends at the fence, for a ride's front wheels too
     through(dt, me, ride = null) {
       against += dt
       if (M.free && me.z > HOLE.z - .2 - (ride ? ride.K.front + .5 : 0) && Math.abs(me.x - HOLE.x) < HOLE.w / 2 && me.y > UNDER) hooks.out('hal')
     },
+    // from where, and which way, the player looks
+    see(eyes, me) { eye.x = eyes.x; eye.y = eyes.y; eye.z = eyes.z; eye.yaw = me.yaw; eye.pitch = me.pitch; feet.x = me.x; feet.y = me.y; feet.z = me.z; feet.yaw = me.yaw },
     update(dt, clock, eyes, camera, me, ride, keys) {
       look.cam = camera; side.update(dt, clock, eyes, camera, me, ride, keys)
-      eye.x = eyes.x; eye.y = eyes.y; eye.z = eyes.z; eye.yaw = me.yaw; eye.pitch = me.pitch; feet.x = me.x; feet.y = me.y; feet.z = me.z; feet.yaw = me.yaw
+      this.see(eyes, me)
       M.at(me.x, me.z, me.y)
       this.through(dt, me, ride)
-      if (M.step === 'torn' && M.kept.photos.skepp && (after += dt) > 5) cult.see()
+      if (M.kept.photos.skepp && !M.kept.cult && (after += dt) > 3) cult.see()
       cult.update(dt, feet)
+      if (moved) { Object.assign(me, moved, { pitch: 0 }); moved = null }
       if (floor.visible === cult.open) openFloor()
       for (let i = pending.length; i--;) if ((pending[i][0] -= dt) <= 0) pending.splice(i, 1)[0][1]()
       if (cult.black !== blackWas) hooks.black(blackWas = cult.black)
       under.update(dt, clock, eyes, camera, this.under)
       const was = swung, free = freed
+      // (a van or bicycle left in the doorway is swept out of it)
+      if (M.shut && !swung) ctx.rides?.clear(DOORWAY, ...SHUT, STORE.door.w / 2, SLAM)
       if (M.shut && swung < 1.34) { swung = Math.min(1.34, swung + dt / SLAM); if (was < 1 && swung >= 1) ctx.sound('slam') }
       if (!M.barred && freed < 1) freed = Math.min(1, freed + dt)
       if (was !== swung || free !== freed) pose()

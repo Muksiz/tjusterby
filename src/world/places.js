@@ -16,16 +16,20 @@ import {
   refinerySign, signPosts,
 } from '../assets/buildings/refinery.js'
 import {
-  sitePaving, fenceParts, fenceFabricMat, gateModel, terminalModel, unitParts, buildingParts, coolerParts, bulletParts,
+  sitePaving, fenceParts, fenceFabricMat, terminalModel, unitParts, buildingParts, coolerParts, bulletParts, vapourParts, pumpParts,
   nameSign, lightPools, mazeMeshes, rusted, rustPipe, bushMesh,
 } from '../assets/buildings/refinerysite.js'
 import { oldBushes } from './refinerygreen.js'
-import { rackRuns, bundFloor, workersOut, flareLook, flareTurn, barStep, leafStep, LEAF, GATE, ROADS, fenceRuns, unitHut, MAST_H, CDU_K, BAR_NEAR, BAY_X, BAYS, TIER, stackR } from './refineryplan.js'
+import { gateModel, yardModel } from '../assets/buildings/refinerygate.js'
+import { rackRuns, bundFloor, workersOut, flareLook, flareTurn, barStep, ROADS, SHORE_FENCES, fenceRuns, unitHut, MAST_H, CDU_K, FLAGS, BAR_NEAR, BAY_X, BAYS, TIER, stackR } from './refineryplan.js'
 
 // the stacks banded red and white (by their place in STACKS), and how far apart the lamps under the racks are
 const BANDED = [0, 3], RACK_LAMP = 14
+// from how far off the flags before the gate are seen to stir
+const FLAGS_NEAR = 140
 import { workers as workerMesh } from '../assets/people/worker.js'
 import { WIND } from './particles.js'
+import { CLOTH_STEP } from './breeze.js'
 import { ROAD_UP } from './ground.js'
 
 // sites: { name: [x, z, a] } (a: rotation.y, its front towards the nearest road)
@@ -111,7 +115,10 @@ export function buildRefinery(scene, plan, heightAt, emit, { sign = null } = {})
   g.add(sitePaving(ROADS, y, heightAt))
   // the fence: its steel in the big merge below, its mesh see-through
   const fence = fenceParts(fenceRuns(plan.holes), y)
-  g.add(mesh(fence.fabric, fenceFabricMat(), { shadow: false }))
+  // (the ones over the shore stand on the ground, and in the sea never far under it)
+  const yard = yardModel(y, heightAt)
+  const shore = fenceParts(SHORE_FENCES, (x, z) => Math.max(heightAt(x, z), -.6))
+  g.add(mesh(merge([fence.fabric, shore.fabric]), fenceFabricMat(), { shadow: false }), yard)
   const gate = gateModel(y), terminal = terminalModel(y)
   g.add(gate.group, terminal.group)
   // tanks (crude: floating roofs, products: cone roofs), each bund's floor level at its highest ground
@@ -127,7 +134,7 @@ export function buildRefinery(scene, plan, heightAt, emit, { sign = null } = {})
   g.add(bushMesh(oldBushes().map(b => ({ ...b, y: b.up ? y + b.up : heightAt(b.x, b.z) }))))
   g.add(sphereSet(plan.spheres.map(s => ({ ...s, y: heightAt(s.x, s.z) }))))
   // everything else of steel and concrete in one mesh, the windows in one, the lamps in one
-  const steel = [...fence.steel], glass = [], lamps = [], red = []
+  const steel = [...fence.steel, ...shore.steel], glass = [], lamps = [], red = []
   steel.push(...bulletParts(plan.bullets.map(b => ({ ...b, y: heightAt(b.x, b.z) }))))
   const pipes = []
   for (const u of plan.units) {
@@ -155,6 +162,7 @@ export function buildRefinery(scene, plan, heightAt, emit, { sign = null } = {})
   }
   for (const b of plan.buildings) house(b)
   for (const u of plan.units) house(unitHut(u), u.old)
+  for (const [at, parts] of [[plan.vapour, vapourParts], [plan.pumps, pumpParts]]) { const { body, lamps: lm } = parts(at), put = q => q.translate(at.x, heightAt(at.x, at.z), at.z); steel.push(...body.map(put)); lamps.push(...lm.map(put)) }
   for (const c of plan.coolers) steel.push(...coolerParts(c).map(q => q.translate(c.x, heightAt(c.x, c.z), c.z)))
   // pipe racks joining the units, the tanks, the terminal and the jetty
   for (const { path, loop } of plan.racks) {
@@ -163,10 +171,11 @@ export function buildRefinery(scene, plan, heightAt, emit, { sign = null } = {})
       ry = Math.max(ry, heightAt(run.from[0] + (run.to[0] - run.from[0]) * t, run.from[1] + (run.to[1] - run.from[1]) * t))
     }
     steel.push(...rackParts(path, { loop, drop: true }).map(q => q.translate(0, ry, 0)))
-    // (a lamp under its top tier every RACK_LAMP along it)
+    // (a lamp hung under its top tier every RACK_LAMP along it)
     for (const run of rackRuns(path)) for (let s = 4; s < run.len - 2; s += RACK_LAMP) {
       const u = s / run.len
-      lamps.push(part(box(.5, .12, .3), 0xffffff, { x: run.from[0] + (run.to[0] - run.from[0]) * u, z: run.from[1] + (run.to[1] - run.from[1]) * u, y: ry + TIER[1] - .95 }))
+      const x = run.from[0] + (run.to[0] - run.from[0]) * u, z = run.from[1] + (run.to[1] - run.from[1]) * u, y = ry + TIER[1] - .95
+      lamps.push(part(box(.5, .12, .3), 0xffffff, { x, z, y })); steel.push(part(box(.08, .85, .08), 0x6f787c, { x, z, y: y + .1 }))
     }
   }
   // the light masts: a pole, a head and its ring of lamps
@@ -198,6 +207,7 @@ export function buildRefinery(scene, plan, heightAt, emit, { sign = null } = {})
     ...plan.buildings.map(b => ({ x: b.x + Math.sin(b.a ?? 0) * (b.d / 2 + 2), z: b.z + Math.cos(b.a ?? 0) * (b.d / 2 + 2), r: 6, k: .8 })),
     ...BAYS.map(z => ({ x: BAY_X, z, r: 7, k: .9 })),
     { x: plan.gate.x + 8, z: plan.gate.z, r: 13, k: 1 },
+    { x: plan.gate.x - 6, z: plan.gate.z, r: 9, k: .8 }, { x: plan.staff[0], z: plan.staff[1], r: 10, k: .8 },
   ], y + .2)
   g.add(pools)
   const crew = workerMesh(plan.workers(heightAt))
@@ -233,14 +243,16 @@ export function buildRefinery(scene, plan, heightAt, emit, { sign = null } = {})
     g.add(signN, post)
   }
   scene.add(g)
-  // the sliding gates open and the barriers lift for a truck near them (trucks: their objects, or null), the terminal's
+  // the barriers lift for a truck near them (trucks: their objects, or null), the terminal's
   // arms come down onto a truck standing at its bay
-  const lift = gate.arms.map(() => 0), slid = gate.leaves.map(() => 0)
-  let last = 0
+  const lift = gate.arms.map(() => 0)
+  let last = 0, waved = 0
   // (whose turn it is, and how brightly it burns: 0 by day; for its streak on the water, index.js)
   const burning = { i: 0, flame: 0 }
-  const update = (t, night, still = false, trucks = null) => {
+  // (eye: the camera; the flags before the gate stir only for one near enough to see it)
+  const update = (t, night, still = false, trucks = null, eye = null) => {
     const dt = Math.min(.1, Math.max(0, t - last)); last = t
+    if (!still && eye && Math.abs(t - waved) >= CLOTH_STEP && Math.hypot(eye.x - FLAGS[1][0], eye.y - y, eye.z - FLAGS[1][1]) < FLAGS_NEAR) { yard.userData.wave(t); waved = t }
     crew.visible = workersOut(night)
     pools.userData.setNight(night)
     // (under reduced motion the first one burns all night)
@@ -262,10 +274,6 @@ export function buildRefinery(scene, plan, heightAt, emit, { sign = null } = {})
       lift[i] = barStep(lift[i], trucks ? barrierUp(arm, trucks) : false, still ? 1 : dt)
       arm.pivot.rotation.set(0, arm.pivot.userData.turn, lift[i] * Math.PI / 2 * .95)
     })
-    gate.leaves.forEach((leaf, i) => {
-      slid[i] = leafStep(slid[i], trucks ? leafOpen(leaf, trucks) : false, still ? 1 : dt)
-      leaf.obj.position.z = slid[i] * leaf.slide
-    })
     for (const bay of terminal.arms) {
       const on = !!trucks && atBay(bay, trucks)
       bay.down.visible = on; bay.up.visible = !on
@@ -278,8 +286,6 @@ export function buildRefinery(scene, plan, heightAt, emit, { sign = null } = {})
 // a bay?
 const objOf = o => o.obj ?? o
 const barrierUp = (arm, trucks) => trucks.some(t => { const o = objOf(t); return o.visible !== false && Math.abs(o.position.z - arm.z) < 2.2 && Math.abs(o.position.x - arm.x) < BAR_NEAR })
-// (in its half of the gate, or on the road up to it)
-const leafOpen = (leaf, trucks) => trucks.some(t => { const o = objOf(t), v = (o.position.z - GATE.z) * leaf.side; return o.visible !== false && v > 0 && v < 9 && Math.abs(o.position.x - leaf.x) < LEAF.near })
 const atBay = (bay, trucks) => trucks.some(t => { const o = objOf(t); return o.visible !== false && Math.abs(o.position.z - bay.z) < 1.5 && Math.abs(o.position.x - BAY_X) < 6 })
 
 // Traffic cones and a red and white barrier across each way into a cut road (cuts.js cutEnds: [{ x, z, dx, dz, w }],

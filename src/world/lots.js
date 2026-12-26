@@ -294,7 +294,9 @@ function lotFits(rect, roads, { ok, ground, clear, slope }) {
 export function fitSite({ x0, z0, a0, rect, end, out }, roads, { ok = () => true, ground = () => 0, clear = 3, slope = 4, reach = [8, 50], search = 90, step = 5, gap = JUNCTION_CLEAR, square = .6 } = {}) {
   const { lot, roadAt } = lotFits(rect, roads, { ok, ground, clear, slope })
   // (the streets' ends: junctions and roundabouts, whose rings are not among the points yet, and dead ends)
-  const ends = roads.filter(p => p[5] === 0), nearEnd = (x, z) => ends.some(p => Math.abs(p[0] - x) < gap && Math.abs(p[1] - z) < gap && Math.hypot(p[0] - x, p[1] - z) < gap)
+  // (only those a road from a pose tried could come near)
+  const far = search + reach[1] + gap + Math.hypot(...end) + 1
+  const ends = roads.filter(p => p[5] === 0 && Math.abs(p[0] - x0) < far && Math.abs(p[1] - z0) < far), nearEnd = (x, z) => ends.some(p => Math.abs(p[0] - x) < gap && Math.abs(p[1] - z) < gap && Math.hypot(p[0] - x, p[1] - z) < gap)
   const fits = (x, z, a) => {
     if (!lot(x, z, a)) return false
     // its road: straight out from its end, clear of every street until it meets one, square enough to it

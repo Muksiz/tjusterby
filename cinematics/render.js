@@ -6,7 +6,7 @@
 //
 // The song is read from where it lies and served to the page only: it is never copied into the repository.
 // Size and frame rate are the film's own (film.js size, fps) unless given. A film the game plays has ship: the whole of it
-// rendered, that copy is made too (SHIP below), ready to commit; --ship path makes it elsewhere.
+// rendered, that copy is made too (SHIP below), ready for the build; --ship path makes it elsewhere.
 // --still t1,t2,... writes a PNG of each moment (seconds) into out/ instead of a video, for checking shots.
 import { loadFilm } from './lib/film.js'
 import { audioInput } from './lib/review.js'
@@ -24,7 +24,9 @@ const [filmW, filmH] = film.size ?? [1920, 1080], W = +opt('w', filmW), H = +opt
 const review = opt('review')
 const still = opt('still', null) || review
 const OUT = resolve(opt('out', still ? output : join(output, film.id + '.mp4')))
-const SONG = opt('song', null)
+// A film can name its usual recording relative to the renderer's home directory. Only read it for scored video.
+const local = film.localSong && !still && join(homedir(), film.localSong)
+const SONG = opt('song', local && existsSync(local) ? local : null)
 // the copy the game plays: even quality, at most some 12 Mbit/s, with bits kept for the dark (aq-mode 3), where a night sky
 // would show in bands
 const SHIP = opt('ship', film.ship && !still && !args.some(a => ['--from', '--to', '--w', '--h', '--fps', '--out'].includes(a)) ? join(ROOT, film.ship) : null)

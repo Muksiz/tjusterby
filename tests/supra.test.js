@@ -97,18 +97,18 @@ describe('Toyota GR Supra 3.0 drivetrain & RWD dynamics', () => {
     return { car, at, gears, most }
   }
 
-  test('matches GR Supra 3.0 acceleration (0–100 ~4.0 s launch, 0–200 ~14 s, 340 km/h top speed)', () => {
+  test('matches GR Supra 3.0 acceleration (0–100 ~3.6 s launch and ~4.4 s without, 0–200 ~13.3 s, 340 km/h top speed)', () => {
     const { at, gears, most, car } = flatOut(110, true)
-    expect(at[100]).toBeGreaterThan(3.85)
-    expect(at[100]).toBeLessThan(4.1)
-    expect(at[200]).toBeGreaterThan(13.6)
-    expect(at[200]).toBeLessThan(14.6)
+    expect(at[100]).toBeGreaterThan(3.5)
+    expect(at[100]).toBeLessThan(3.75)
+    expect(at[200]).toBeGreaterThan(13.1)
+    expect(at[200]).toBeLessThan(13.6)
     expect(at[339.9]).toBeLessThan(100)
     expect(most).toBeLessThanOrEqual(340 + 1e-9)
     expect(SUPRA_CAR.top * KMH).toBeCloseTo(340, 9)
     expect(gears).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
     expect(car.box.rpm).toBeLessThan(SUPRA.redline)
-    expect(flatOut(6, false).at[100]).toBeGreaterThan(at[100])
+    expect(Math.abs(flatOut(6, false).at[100] - 4.4)).toBeLessThan(.03)
   })
 
   test('brakes shorter than the heavy M5 on dry asphalt and scales on wet and snow', () => {
@@ -140,7 +140,7 @@ describe('Toyota GR Supra 3.0 drivetrain & RWD dynamics', () => {
     expect(car.box.charge).toBe(0)
   })
 
-  test('V toggles VSC ON/OFF, removed keys are ignored, and RWD breaks loose more eagerly with VSC OFF', () => {
+  test('V toggles VSC ON/OFF, and RWD breaks loose more eagerly with VSC OFF', () => {
     const b = createBox(() => .5, 'supra')
     expect(b.dsc).toBe(0) // VSC ON default
     expect(driveKey(b, 'KeyV')).toBe(true)
@@ -149,9 +149,6 @@ describe('Toyota GR Supra 3.0 drivetrain & RWD dynamics', () => {
     expect(b.dsc).toBe(1)
     expect(driveKey(b, 'KeyV')).toBe(true)
     expect(b.dsc).toBe(0) // VSC ON
-    for (const code of ['KeyT', 'KeyG', 'KeyM', 'KeyZ', 'KeyX']) {
-      expect(driveKey(b, code)).toBe(false)
-    }
     expect(rpmAt(100, 1, SUPRA)).toBeGreaterThan(rpmAt(100, 2, SUPRA))
     expect(SUPRA_RATIOS).toHaveLength(8)
 

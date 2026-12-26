@@ -4,10 +4,11 @@
 
 const EDGE = 34
 
-// Where it goes on the screen. p: the place projected (camera space, -1..1 over the canvas, z > 1 behind the camera);
-// w, h: the canvas; free: the part of it no panel covers (view.js freeRect). { x, y, off: it is at the edge }
-export function markAt(p, w, h, free) {
-  const behind = p.z > 1, x0 = free.x + EDGE, x1 = Math.max(x0, free.x + free.w - EDGE), y0 = free.y + EDGE, y1 = Math.max(y0, free.y + free.h - EDGE)
+// Where it goes on the screen. p: the place projected (-1..1 over the canvas); w, h: the canvas; free: the part of it no
+// panel covers (view.js freeRect); behind: the place is behind the camera (material.js inViewZ: the depth alone doesn't
+// tell, it runs the other way with a reversed depth buffer). { x, y, off: it is at the edge }
+export function markAt(p, w, h, free, behind = false) {
+  const x0 = free.x + EDGE, x1 = Math.max(x0, free.x + free.w - EDGE), y0 = free.y + EDGE, y1 = Math.max(y0, free.y + free.h - EDGE)
   let x = (p.x * .5 + .5) * w, y = (-p.y * .5 + .5) * h
   if (!behind && x >= x0 && x <= x1 && y >= y0 && y <= y1) return { x, y, off: false }
   // from the middle of the free part towards it, as far as the edge (what is behind projects mirrored)
@@ -27,10 +28,10 @@ export function createYouMark(root, press) {
   let shown = false, was = ''
   return {
     // v: the place, projected (a Vector3), or null: no marker now
-    update(v, w, h, free) {
+    update(v, w, h, free, behind) {
       if (!v !== !shown) { shown = !!v; el.hidden = !v }
       if (!v) return
-      const m = markAt(v, w, h, free), tf = `translate(${m.x.toFixed(1)}px,${m.y.toFixed(1)}px)`
+      const m = markAt(v, w, h, free, behind), tf = `translate(${m.x.toFixed(1)}px,${m.y.toFixed(1)}px)`
       // (written only when it moves: a camera standing still restyles nothing)
       if (tf !== was) { el.style.transform = was = tf; el.classList.toggle('off', m.off) }
     },

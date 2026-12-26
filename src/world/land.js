@@ -25,7 +25,7 @@ export const SITES = {
   // Borgå station on Östbanan; its building faces the town to the north
   borgaSt: [700, 150],
   // the big SKÖLDVIK OLJERAFFINADERI sign at the end of the Sköldvik road: east of the turning circle, south of Neste's
-  // staff car park (clear of it: sites.js NESTE_LOT), turned refSignA
+  // staff car park (clear of it: refineryplan.js STAFF_LOT), turned refSignA
   refSign: [249, 526], refSignA: -.5,
   // the bar at the end of the road into Hammars, facing barFace (where the road ends), and its big screen on the shore,
   // facing the bar (sites.js; both go under with Hammars, see flood.js)

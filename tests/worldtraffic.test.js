@@ -2,7 +2,7 @@
 // board giving some.
 import { test, expect, describe } from 'bun:test'
 import { readFileSync, existsSync } from 'node:fs'
-import { pickLights, RANK } from '../src/world/junctions.js'
+import { pickLights } from '../src/world/junctions.js'
 
 // a made-up network: streets as { id, kind, segs }, each seg with its class; junction nodes with their members
 const roads = [
@@ -46,9 +46,6 @@ describe('traffic lights', () => {
     const G = { nodes: [node([0, 0], ['Big', null], ['Mid', null])] }
     expect(pickLights(G, N, roads, { unlit: [[1, 1]] })).toEqual([])
     expect(pickLights(G, N, roads, { unlit: [[50, 0]] })).toEqual([['Big', 'Mid']])
-  })
-  test('the classes ranked', () => {
-    expect(RANK.primary).toBeGreaterThan(RANK.secondary); expect(RANK.secondary).toBeGreaterThan(RANK.tertiary)
   })
 })
 

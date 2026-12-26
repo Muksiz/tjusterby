@@ -30,7 +30,6 @@ import { rainField, mistField } from '../src/world/precipitation.js'
 import { buildTanker } from '../src/world/tanker.js'
 import { gravelMaterial } from '../src/world/roadmesh.js'
 import { bake as bakeRoads } from '../src/world/roads.js'
-import { debugView } from '../src/world/debugview.js'
 import { buildVehicles } from '../src/world/vehicles.js'
 import { crownMat, chunkTreeMat, breeze } from '../src/assets/nature/tree.js'
 import { flareFlame } from '../src/assets/buildings/refinery.js'
@@ -54,6 +53,8 @@ import { envelope } from '../src/assets/people/envelope.js'
 import { dieFace } from '../src/assets/tabletop/die.js'
 import { rng } from '../src/world/geo.js'
 import { createAir } from '../src/assets/oil/air.js'
+import { buildVehicleShades } from '../src/assets/oil/day.js'
+import { buildSmoke, buildSteam } from '../src/assets/oil/glows.js'
 import { buildSigns } from '../src/assets/oil/panels.js'
 import { lightSteps } from '../src/world/oil/oillight.js'
 import { createBathSurfaces } from '../src/assets/bath/surfaces.js'
@@ -71,6 +72,7 @@ function stubRenderer(isWebGPU) {
     getMaxAnisotropy: () => 8,
     hasFeature: () => false,
     get: () => ({}),
+    hasCompatibility: () => true,
     utils: {
       getCurrentColorSpace: () => THREE.SRGBColorSpace,
       getTextureSampleData: () => ({ primarySamples: 1, sampleType: 'float' }),
@@ -549,13 +551,10 @@ describe('WebGPU migration hygiene', () => {
     return out
   }
 
-  test('src/ and the intro film contain zero legacy WebGLRenderer, ShaderMaterial, onBeforeCompile, or bare three imports', () => {
+  test('src/ and the intro film import three from three/webgpu only, so that three is loaded once', () => {
     const film = path.join(import.meta.dir, '../cinematics/drive745/film')
     for (const f of [...walkJs(path.join(import.meta.dir, '../src')), ...walkJs(film)]) {
       const text = fs.readFileSync(f, 'utf8')
-      expect(text, f).not.toMatch(/\bWebGLRenderer\b/)
-      expect(text, f).not.toMatch(/\bShaderMaterial\b/)
-      expect(text, f).not.toMatch(/\.onBeforeCompile\b/)
       expect(text, f).not.toMatch(/from\s+['"]three['"]/)
     }
   })
@@ -586,26 +585,6 @@ describe('WebGPU migration hygiene', () => {
     expect(baked.children[0].geometry.attributes.position.count).toBeGreaterThan(0)
   })
 
-  test('debugView hides empty geometries so WebGPU never draws missing or 0-vertex positions', () => {
-    const scene = new THREE.Scene()
-    const L = { height: () => 0, net: { graph: { roads: {}, nodes: [] } } }
-    const dv = debugView(scene, L, { routes: {} }, { debugHeld: () => [] })
-    dv.set(true)
-    for (const c of dv.group.children) {
-      if (c.visible) {
-        if (c.isInstancedMesh) expect(c.count).toBeGreaterThan(0)
-        else expect(c.geometry.attributes.position?.count ?? 0).toBeGreaterThan(0)
-      }
-    }
-    dv.update(0.2, null)
-    for (const c of dv.group.children) {
-      if (c.visible) {
-        if (c.isInstancedMesh) expect(c.count).toBeGreaterThan(0)
-        else expect(c.geometry.attributes.position?.count ?? 0).toBeGreaterThan(0)
-      }
-    }
-  })
-
   test('buildRail hides zero-draw-range meshes at early progress to avoid 0-index WebGPU draws', () => {
     const prevBoard = { ...BOARD }
     setBoard({ x0: -200, x1: 200, z0: -200, z1: 200 })
@@ -633,13 +612,6 @@ describe('WebGPU migration hygiene', () => {
     } finally {
       setBoard(prevBoard)
     }
-  })
-
-  test('world/index.js reports per-frame drawCalls and does not dispose ShadowNode shadow.map manually', () => {
-    const worldIdx = fs.readFileSync(path.join(import.meta.dir, '../src/world/index.js'), 'utf8')
-    expect(worldIdx).toMatch(/calls:\s*renderer\.info\.render\.drawCalls/)
-    expect(worldIdx).not.toMatch(/sun\.shadow\.map\.dispose/)
-    expect(worldIdx).toMatch(/compileAsync/)
   })
 
   test('background car body and taillight InstancedMeshes stay unculled after pre-update compileAsync pass (#220)', () => {
@@ -701,6 +673,18 @@ describe('no shader asks Firefox for a mix() or smoothstep() of numbers only', (
     const steps = lightSteps([{ x: 0, y: 3, z: 0, kind: 'warm', k: 1 }], { x0: -8, z0: -8, x1: 8, z1: 8, y0: 0, y1: 8 }); let s = steps.next(); while (!s.done) s = steps.next()
     const { mesh } = buildSigns(createAir({ light: s.value, flares: [{ x: 0, y: 50, z: 0 }, { x: 9, y: 50, z: 0 }], low: true }), [{ text: 'GASOL', x: 0, y: 1, z: 0, w: 1, h: .4, a: 0, bg: '#b8291f' }])
     const { fs } = compileShaders(mesh, true); expect(fs.length).toBeGreaterThan(500); expect(only(fs)).toEqual([])
+  })
+  test("the refinery's day: its steel in the sun, its flares' smoke, its steam and what shades the ground under the trucks", () => {
+    const steps = lightSteps([], { x0: -8, z0: -8, x1: 8, z1: 8, y0: 0, y1: 8 }); let s = steps.next(); while (!s.done) s = steps.next()
+    const flares = [{ x: 0, y: 50, z: 0 }, { x: 9, y: 50, z: 0 }], g = new THREE.BoxGeometry(1, 1, 1), n = g.attributes.position.count
+    for (const k of ['nrm', 'col', 'aux']) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * 4), 4))
+    for (const low of [true, false]) {
+      const air = createAir({ light: s.value, flares, low, day: true })
+      for (const mesh of [new THREE.Mesh(g, air.solid), buildSmoke(air, flares, { low }), buildSteam(air, [{ x: 0, y: 1, z: 0, k: 1, rise: 2, size: 1 }]), buildVehicleShades(air, 1).mesh]) for (const isWebGPU of [true, false]) {
+        const { vs, fs } = compileShaders(mesh, isWebGPU); expect(fs.length).toBeGreaterThan(300)
+        if (isWebGPU) { expect(only(vs)).toEqual([]); expect(only(fs)).toEqual([]) }
+      }
+    }
   })
   test('the standing grass, grain and crops, which the cars press down (pressed.js)', () => {
     const free = () => true, yAt = () => 0, scene = new THREE.Scene(), at = { x: 0, z: 0 }

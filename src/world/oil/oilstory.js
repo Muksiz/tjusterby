@@ -6,7 +6,8 @@
 import { fenceRuns, NASTE_CSS } from '../refineryplan.js'
 import { dSeg } from '../geo.js'
 import { PAINT as C, once, paint } from './oilkit.js'
-import { stairTower, catwalk, WALK } from './oilunits.js'
+import { mug } from './oilfurniture.js'
+import { stairHalf, stairTower, catwalk, WALK } from './oilunits.js'
 import { FLARES } from '../refineryplan.js'
 import { RACK_PATHS, SEA, X, Z, hill, inside, lift, mapX, mapZ } from './oilground.js'
 import { SHIP } from './oilship.js'
@@ -62,7 +63,19 @@ const ROWS = [[-5.2, 251, 283], [3.6, 246, 283], [9.6, 246, 283], [15.6, 246, 28
 const stacked = (r, x) => 3 + (abs(sin(x * 12.9898 + r * 78.233) * 43758.5453) % 1 > .3 ? 1 : 0) + (abs(sin(x * 3.17 + r * 9.1) * 4378.5) % 1 > .82 ? 1 : 0)
 export const DRUMS = ROWS.reduce((n, [, a, b], r) => { for (let x = a + .65; x < b; x += 1.3) n += stacked(r, x) * 8; return n }, 0)
 
-function store(s) {
+// The pedestrian lane runs down the loading aisle and round the ends of the stacks.
+// Stop short of the ladder supports so there is room to walk round to the rungs.
+function storeLane(s) {
+  const start = STORE.x0 + .6, turn = STORE.x1 - 1.55, aisle = STORE.door.z, end = LADDER.z - 2
+  for (const side of [-.7, .7]) {
+    const x = turn - side, z = aisle + side, length = x + .06 - start
+    s.box(start + length / 2, .05, z, length, .008, .12, C.yellow)
+    s.box(x, .05, (z + .06 + end) / 2, .12, .008, end - z - .06, C.yellow)
+  }
+  s.sign('TAKSTEGE  →', STORE.x1 - .16, 2.4, aisle, 3.2, .68, -PI / 2, NASTE)
+}
+
+function store(s, load) {
   const { x0, z0, x1, z1, h, door } = STORE, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0, t = .3, d0 = door.z - door.w / 2, d1 = door.z + door.w / 2
   s.chunk('store')
   // the walls: sheet steel outside and in on a frame, and what one bumps into
@@ -76,8 +89,9 @@ function store(s) {
   s.box(cx, 0, cz, w, .05, d, FLOOR); s.floor(x0, z0, x1, z1, .05, { draw: false })
   for (const z of [d0, d1]) s.box(x0 - .1, 0, z, .5, door.h + .3, .3, C.dark); s.box(x0 - .1, door.h, door.z, .5, .35, door.w + .3, C.dark); s.bar(x0 - 1.1, door.h + 1, door.z, x0 - .2, door.h + 1, door.z, door.w + 1, C.dark, { h: .1 })
   s.lamp(x0 - 1, door.h + .8, door.z, 'sodium', 3.4)
-  s.sign('LAGER 5', x0 - .26, h - 5, cz + 4, 18, 4, -PI / 2, NASTE); s.sign('TILLTRÄDE FÖRBJUDET', x0 - .24, 3.4, d1 + 6.4, 3.6, .5, -PI / 2, { bg: '#b8291f', fg: '#ffffff', glow: .5 })
-  s.sign('LAGER 5', x1 + .26, h - 5, cz, 18, 4, PI / 2, NASTE)
+  // (the signs hang clear of the ribs, which reach .24 out)
+  s.sign('LAGER 5', x0 - .3, h - 5, cz + 4, 18, 4, -PI / 2, NASTE); s.box(x0 - .26, 3.12, d1 + 6.4, .04, .56, 3.66, C.dark); s.sign('TILLTRÄDE FÖRBJUDET', x0 - .3, 3.4, d1 + 6.4, 3.6, .5, -PI / 2, { bg: '#b8291f', fg: '#ffffff', glow: .5 })
+  s.sign('LAGER 5', x1 + .3, h - 5, cz, 18, 4, PI / 2, NASTE)
   // the frame: columns along the walls, trusses under the roof, and the lamps hanging far down from them
   s.chunk('storeframe')
   for (let x = x0 + .5; x < x1; x += (w - 1) / 6) {
@@ -85,7 +99,7 @@ function store(s) {
     s.bar(x, h - .5, z0 + .3, x, h - .5, z1 - .3, .22, C.steel, { h: .3 }); s.bar(x, h - 2.3, z0 + .3, x, h - 2.3, z1 - .3, .18, C.steel)
     for (let k = 0; k < 12; k++) { const a = z0 + .4 + (d - .8) * k / 12, b = z0 + .4 + (d - .8) * (k + 1) / 12; s.bar(x, h - (k % 2 ? .6 : 2.3), a, x, h - (k % 2 ? 2.3 : .6), b, .1, C.steel) }
   }
-  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const x = x0 + w * (i + .5) / 4, z = z0 + d * (j + .5) / 4, y = 13.5; s.bar(x, h - 2.3, z, x, y + .7, z, .03, C.black, { fine: true }); s.lathe(x, y, z, [[.55, 0], [.5, .18], [.16, .6], [0, .7]], C.dark, { seg: 14 }); s.lamp(x, y - .15, z, (i * 3 + j) % 5 === 2 ? 'green' : 'cold', 4.2, { body: false }); s.cyl(x, y - .02, z, .45, .03, C.cool, { seg: 12 }) }
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const x = x0 + w * (i + .5) / 4, z = z0 + d * (j + .5) / 4, y = 13.5; s.bar(x, h - 2.3, z, x, y + .7, z, .03, C.black, { fine: true }); s.lathe(x, y, z, [[.55, 0], [.5, .18], [.16, .6], [0, .7]], C.dark, { seg: 14 }); s.lamp(x, y - .15, z, 'warm', 5.6, { body: false }); s.cyl(x, y - .02, z, .45, .03, C.warm, { seg: 12 }) }
   // the arsenic
   let n = 0
   ROWS.forEach(([z, a, b], r) => {
@@ -93,27 +107,42 @@ function store(s) {
       if (k % 9 === 0) s.chunk(`drums${r}.${k / 9}`, { near: 60 })
       const high = stacked(r, x)
       s.wall(x, z, 1.3, 2.56, -1, .03 + high * UP)
-      for (const e of [-.66, .66]) for (let y = 0; y < high; y++) s.stamp(pallet[n++ * 7 % 11 % 4](), x, .03 + y * UP, z + e, 0, { solid: false })
-      if (k % 6 === 2) for (const e of [-1, 1]) s.sign(k % 12 === 2 ? 'ARSENIK' : 'GIFT', x, .03 + UP + .77, z + e * 1.31, 1.1, .3, e > 0 ? 0 : PI, POISON)
+      for (const e of [-.66, .66]) for (let y = 0; y < high; y++) {
+        const type = n++ * 7 % 11 % 4, base = .03 + y * UP
+        if (load) load(x, base, z + e, type, false)
+        else s.stamp(pallet[type](), x, base, z + e, 0, { solid: false })
+      }
+      if (k % 6 === 2) for (const e of [-1, 1]) s.sign('ARSENIK', x, .03 + UP + .77, z + e * 1.31, 1.1, .3, e > 0 ? 0 : PI, POISON)
     }
   })
   // the ones that came back in 1975, by themselves; and what is to be loaded, on a board inside the door
   s.chunk('storethings', { near: 60 })
+  storeLane(s)
+  for (const [z, a, b] of ROWS) s.soft((a + b) / 2, .05, z, b - a + 1, 3.25, { k: .65, r: .48 })
+  s.soft(241.1, .05, 14.7, 2.8, 2.8, { k: .6, r: .5 })
   for (let k = 0; k < 9; k++) s.lathe(240.4 + (k % 3) * .7, .03, 14 + (k / 3 | 0) * .7, [[.29, 0], [.29, .88], [0, .85]], C.iron, { seg: 12, sharp: true })
-  s.wall(241.1, 14.7, 2, 2, -1, .91); s.sign('M/T ENSKERI 1975\nRETUR', 241.1, 1.35, 15.5, 1.9, .6, PI, { bg: '#efe6cc', fg: '#4a2a18', glow: .3, double: true }); s.bar(241.1, .9, 15.52, 241.1, 1.1, 15.52, .05, C.dark)
-  s.box(245.2, .8, 5.7, .1, 2.3, 4.2, C.dark); for (const e of [-1.9, 1.9]) s.bar(245.2, 0, 5.7 + e, 245.2, .9, 5.7 + e, .1, C.dark)
-  s.sign(`EAGLE S\n${String(DRUMS).replace(/(\d)(\d{3})$/, '$1 $2')} FAT ARSENIK\nLASTAS I NATT\nLOSSAS: SYDATLANTEN`, 245.13, 1.95, 5.7, 4, 2.1, -PI / 2, { bg: '#f4f0e2', fg: '#16221d', glow: .6 }); s.lamp(244.4, 3.4, 5.7, 'warm', 1.6)
+  s.wall(241.1, 14.7, 2, 2, -1, .91); s.sign('M/T ENSKERI 1975\nRETUR', 241.1, 1.7, 15.5, 1.9, .6, PI, { bg: '#efe6cc', fg: '#4a2a18', glow: .3, double: true }); s.bar(241.1, .9, 15.52, 241.1, 1.46, 15.52, .05, C.dark)
+  // The night shift has found a use for the returned drums.
+  s.sign('INGA KAFFEMUGGAR PÅ FATEN', 241.1, .76, 15.705, 1.7, .22, 0, { bg: '#b8291f', glow: .35 })
+  mug(s, 241.8, .89, 15.4, 2); mug(s, 240.4, .89, 15.4)
+  s.lathe(241.8, .89, 15.2, [[.075, 0], [.075, .23], [.045, .27], [.045, .3], [0, .3]], C.naste, { seg: 12, fine: true })
+  s.cyl(241.8, 1.16, 15.2, .052, .05, C.silver, { seg: 12, fine: true })
+  s.box(245.2, 1.1, 5.7, .1, 1.6, 4.2, C.dark); for (const e of [-1.9, 1.9]) s.bar(245.2, 0, 5.7 + e, 245.2, 1.2, 5.7 + e, .1, C.dark)
+  s.sign(`EAGLE S\n${String(DRUMS).replace(/(\d)(\d{3})$/, '$1 $2')} FAT ARSENIK`, 245.13, 1.9, 5.7, 4, 1.4, -PI / 2, { bg: '#f4f0e2', fg: '#16221d', glow: .6 })
   // the ladder up to the hatch
   s.chunk('storeladder'); s.ladder(LADDER.x, LADDER.z, 1, 0, .03, h); for (const e of [-.5, .5]) s.bar(LADDER.x + .72, 0, LADDER.z + e, LADDER.x + .72, h - .3, LADDER.z + e, .16, C.steel)
   for (let y = 4; y < h - 1; y += 4) s.bar(LADDER.x + .72, y, LADDER.z, x1 - .2, y, LADDER.z, .12, C.steel)
-  s.wall(LADDER.x + .72, LADDER.z, .16, 1.2, 0, h - 1); s.lamp(LADDER.x - .6, 3, LADDER.z + 1, 'green', 1.8); s.sign('TAK', LADDER.x + .6, 2.6, LADDER.z, .9, .4, -PI / 2, NASTE)
+  s.wall(LADDER.x + .72, LADDER.z, .16, 1.2, 0, h - 1); s.lamp(LADDER.x + .72, 3, LADDER.z + .75, 'warm', 2.2)
+  // On the outside of the cage's first hoop, clear of the rungs.
+  s.sign('TAK', LADDER.x - .45, 2.46, LADDER.z, .75, .32, -PI / 2, NASTE)
   // the roof, open at the hatch and where the bridge leaves it
   s.chunk('storeroof')
   const [a0, c0, a1, c1] = HATCH, plate = (u0, v0, u1, v1, rail) => s.floor(u0, v0, u1, v1, h, { see: false, p: C.conc2, thick: .3, rail, edge: false, name: 'store' })
   plate(x0 - .3, z0 - .3, a0, z1 + .3, { n: [[BRIDGE.x - .8, BRIDGE.x + .8]], s: true, w: true }); plate(a1, z0 - .3, x1 + .3, z1 + .3, { n: true, s: true, e: true }); plate(a0, z0 - .3, a1, c0, { n: true }); plate(a0, c1, a1, z1 + .3, { s: true })
   s.rail(a0, c0, a0, c1, h); s.rail(a0, c0, a1, c0, h); s.rail(a0, c1, a1, c1, h)
-  for (const [x, z] of [[256, 6], [270, 6], [256, 22], [270, 22]]) { s.box(x, h, z, 3, .9, 3, C.alu2, { solid: true }); s.fan(x, h + .95, z, 1.2); s.steam(x, h + 1.2, z, .5, { rise: 1.4, size: 1 }) }
-  s.lamp(BRIDGE.x - 1, h + 2.4, z0 + .4, 'cold', 1.4); s.bar(BRIDGE.x - 1, h, z0 + .4, BRIDGE.x - 1, h + 2.4, z0 + .4, .06, C.steel); for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) { s.bar(x, h, z, x, h + 2.6, z, .08, C.steel); s.lamp(x, h + 2.7, z, 'red', 1.2) }
+  // On the middle rail, below the view of Eagle S as one steps off the ladder.
+  s.sign('FOTOGRAFERING FÖRBJUDEN', x1 + .21, h + .56, LADDER.z, 1.9, .28, -PI / 2, { bg: '#b8291f', glow: .5 })
+  for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) { s.bar(x, h, z, x, h + 2.6, z, .08, C.steel); s.lamp(x, h + 2.7, z, 'red', 1.2) }
 }
 // the bridge over the avenue: from the roof to the tower's top, and from its foot in to the rack's walkway
 function bridge(s) {
@@ -123,7 +152,7 @@ function bridge(s) {
   for (const e of [-.75, .75]) { s.bar(x + e, h - 2, from - .3, x + e, h - 2, to, .14, C.beam); for (let k = 0; k < 8; k++) { const l = (from - .3 - to) / 8, a = from - .3 - l * k; s.bar(x + e, k % 2 ? h - .2 : h - 2, a, x + e, k % 2 ? h - 2 : h - .2, a - l, .1, C.beam) } }
   s.chunk('storetower')
   s.at(x, 0, TOWER_Z, 2, () => {
-    stairTower(s, [18.3, h], 'w', WALK); s.floor(-1.35, -3.8, 1.35, -2.35, WALK, { rail: { n: true, e: true, w: true } })
+    stairTower(s, [18.3, h], 'w', WALK, { shut: [18.3, h] }); s.floor(-1.35, -3.8, 1.35, -2.35, WALK, { rail: { n: true, e: true, w: true, s: [stairHalf('w', true)] } })
     for (const [a, b] of [[-1.35, -3.8], [1.35, -3.8], [-1.35, 3.8], [1.35, 3.8]]) { s.bar(a, 0, b, a, WALK, b, .22, C.steel); s.post(a, b, .16, 0, WALK - .4) }
     for (const y of [4, 8]) for (const e of [-1.35, 1.35]) s.bar(e, y - 3, -3.8, e, y + 3, 3.8, .1, C.steel)
   })
@@ -131,12 +160,16 @@ function bridge(s) {
   s.trim()
 }
 // what already stands on Eagle S's deck, in her own frame (oilship.js): seen from high up only
-export function shipLoad(s) {
+export function shipLoad(s, load) {
   s.chunk('shipload')
   let n = 0
   for (const z of [-13.6, -12.2, -7.2, 7.6, 12.2, 13.6]) for (let x = -52; x < 74; x += 1.4) {
     if (abs(x) < 16 || abs(x * 7.3 + z * 3.1) % 9 < 1.6) continue
-    const p = DRUM[(n * 7 + (z > 0 ? 1 : 0)) % 4], h = n++ % 5 < 3 ? 2 : 1
+    const type = (n * 7 + (z > 0 ? 1 : 0)) % 4, p = DRUM[type], h = n++ % 5 < 3 ? 2 : 1
+    if (load) {
+      for (let y = 0; y < h; y++) load(x, SHIP.D + .02 + y * UP, z, type, true)
+      continue
+    }
     for (const [a, b] of [[-.31, -.31], [.31, -.31], [-.31, .31], [.31, .31]]) { s.lathe(x + a, SHIP.D + .1, z + b, [[.29, 0], [.29, h * .95], [0, h * .95]], p, { seg: 6 }); s.lathe(x + a, SHIP.D + h * .95 - .33, z + b, [[.295, 0], [.295, .16]], BAND, { seg: 6 }) }
   }
 }
@@ -148,7 +181,6 @@ function towerway(s) {
   s.stairs(x, z0, x, z1, WALK, mid, 1.3); s.floor(x - .75, z1, x + .75, z2, mid, { rail: { e: true, w: true } }); s.stairs(x, z2, x, z3, mid, ring, 1.3)
   catwalk(s, x, z3, x, end, ring, { w: 1.5, p: C.beam })
   for (const [q, h] of [[11, WALK], [z0, WALK], [z1 + rest / 2, mid], [z3, ring]]) for (const e of [-.85, .85]) { s.bar(x + e, 0, q, x + e, h - .1, q, .2, C.steel); s.post(x + e, q, .14, 0, h - .5); if (e > 0) for (let y = 3; y < h - 2; y += 4) s.bar(x - e, y, q, x + e, y + 2, q, .08, C.steel) }
-  s.lamp(x + 1, mid + 2.6, z1 + rest / 2, 'cold', 1.4); s.lamp(x + 1, ring + 2.6, z3 + .4, 'cold', 1.4); for (const [q, h] of [[z1 + rest / 2, mid], [z3 + .4, ring]]) s.bar(x + 1, h, q, x + 1, h + 2.6, q, .06, C.steel)
   s.sign('FACKLAN · 62 M\nTILLTRÄDE FÖRBJUDET', x, ring + 2.5, z3 + .6, 1.7, .5, PI, { bg: '#b8291f', fg: '#ffffff', glow: .6, double: true })
   s.sign('STEGEN BORTTAGEN\nEFTER FÖRRA GÅNGEN', x + 3.6, 1.7, z, 1.9, .6, PI / 2, { bg: '#e2b526', fg: '#16221d', glow: .3, double: true }); s.bar(x + 3.55, 0, z, x + 3.55, 1.5, z, .07, C.dark)
   s.trim()
@@ -185,7 +217,7 @@ function hide(s) {
     s.bar(ax, y0 + (SCREEN_H + .6) / 2, az, bx, y0 + (SCREEN_H + .6) / 2, bz, .06, SCREEN, { h: SCREEN_H + .6 })
     for (let k = 0; k < n; k++) { const t = (k + .5) / n * l; s.bar(ax + ux * t, y0, az + uz * t, ax + ux * t, y0 + SCREEN_H + .55, az + uz * t, .2, CLAD2, { fine: true }) }
     s.bar(ax, 0, az, ax, y0 + SCREEN_H + .7, az, .18, C.dark); s.line(ax, az, bx, bz, -2, 300, .12)
-    if (i % 5 === 2) { const sg = inside((ax + bx) / 2 + uz * 2, (az + bz) / 2 - ux * 2) ? 1 : -1; s.sign(i % 2 ? 'HÄR FINNS INGET ATT SE' : 'NÄSTE BRYR SIG OM HAVET', (ax + bx) / 2 + uz * sg * .2, y0 + 3.1, (az + bz) / 2 - ux * sg * .2, 5.4, .8, atan2(uz * sg, -ux * sg), NASTE) }
+    if (i % 5 === 2) { const sg = inside((ax + bx) / 2 + uz * 2, (az + bz) / 2 - ux * 2) ? 1 : -1; s.sign(i % 2 ? 'HÄR FINNS INGET ATT SE' : 'VI BRYR OSS OM MILJÖN', (ax + bx) / 2 + uz * sg * .2, y0 + 3.1, (az + bz) / 2 - ux * sg * .2, 5.4, .8, atan2(uz * sg, -ux * sg), NASTE) }
   })
 }
 
@@ -217,7 +249,9 @@ export const DOORWAY = { x: STORE.x0, z: STORE.door.z, ux: 1, uz: 0 }
 // ---------- a picture of Eagle S ----------
 // points along her deck and hull, both sides
 const POINTS = [-.92, -.6, -.3, 0, .3, .6, .9].flatMap(a => [-1, 1].map(e => [a, e * SHIP.B * .42, SHIP.D - SHIP.draft + 7.6]))
-export const FAR = 245, HIGH = 14, BEST = 45 // (further off she is only lights; lower down than HIGH over her deck, one sees her side; from BEST and up, all that lies on it)
+export const FAR = 245, HIGH = 14, BEST = 45 // (further off she is only lights; lower down than HIGH over her deck, one sees her side; from BEST and up it is a good one from anywhere)
+// up on the warehouse, or on the bridge from its roof
+const onTop = (x, z, y) => x > STORE.x0 - 1 && x < STORE.x1 + 1 && z > BRIDGE.to - 9 && z < STORE.z1 + 1 && y > STORE.h
 let aims = null
 const aimAt = () => aims ??= POINTS.map(p => onShip(...p))
 // does what stands there hide (bx, by, bz) from (ax, ay, az): a sheet of steel, or the warehouse
@@ -238,14 +272,16 @@ function hidden(ax, ay, az, bx, by, bz) {
   return t0 < t1
 }
 // what a picture taken from the eye at (x, y, z), looking yaw and pitch, shows of her: 'none' (she isn't in it), 'far',
-// 'hidden', 'low' (from the side only), 'half' (from the warehouse's roof: her deck, but not what is on it), or 'good'
+// 'hidden', 'low' (from the side only), 'half' (somewhere else that is not high enough), or 'good' (from the warehouse's
+// roof, near enough its edge to see her over it, or from higher still)
 export function shipShot({ x, y, z, yaw, pitch = 0 }) {
   const [mx, my, mz] = onShip(0, 0, SHIP.D), dx = mx - x, dy = my - y, dz = mz - z, d = hypot(dx, dz)
-  const c = (-sin(yaw) * cos(pitch) * dx + sin(pitch) * dy - cos(yaw) * cos(pitch) * dz) / hypot(d, dy)
-  if (c < .8) return 'none'
+  const off = (px, py, pz) => (-sin(yaw) * cos(pitch) * px + sin(pitch) * py - cos(yaw) * cos(pitch) * pz) / hypot(px, py, pz)
+  // (so near, she is wider than the picture: it may be of her bow or her stern)
+  if (off(dx, dy, dz) < .8 && !aimAt().some(p => off(p[0] - x, p[1] - y, p[2] - z) > .93)) return 'none'
   if (d > FAR) return 'far'
   const seen = aimAt().filter(p => !hidden(x, y, z, ...p)).length
-  return seen < aimAt().length * .6 ? 'hidden' : y > BEST ? 'good' : y > my + HIGH ? 'half' : 'low'
+  return seen < aimAt().length * .6 ? 'hidden' : y > BEST || onTop(x, z, y) ? 'good' : y > my + HIGH ? 'half' : 'low'
 }
 
 // ---------- the hole's edge ----------
@@ -262,4 +298,4 @@ function hole(s) {
   for (let k = 0; k < 10; k++) { const a = k / 10, b = (k + 1) / 10, f = t => [x - w / 2 + w * t, hill(x, z) + 2.75 - sin(t * PI) * .45, z]; wire(f(a), f(b), .02) }
 }
 
-export function storySite(s) { hole(s); hide(s); store(s); bridge(s); towerway(s) }
+export function storySite(s, load) { hole(s); hide(s); store(s, load); bridge(s); towerway(s) }

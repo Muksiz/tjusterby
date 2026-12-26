@@ -23,11 +23,17 @@ export function shadeGrid(solids) {
     if (s.dark === false || s.y1 - s.y0 < .12) continue
     for (let i = Math.floor(s.x0 / C); i <= Math.floor(s.x1 / C); i++) for (let k = Math.floor(s.z0 / C); k <= Math.floor(s.z1 / C); k++) { const q = key(i, k); let l = cells.get(q); if (!l) cells.set(q, l = []); l.push(s) }
   }
-  const hits = (s, ax, ay, az, dx, dy, dz) => {
-    let t0 = .02, t1 = .98
-    for (const [a, d, lo, hi] of [[ax, dx, s.x0, s.x1], [ay, dy, s.y0, s.y1], [az, dz, s.z0, s.z1]]) { if (Math.abs(d) < 1e-6) { if (a < lo || a > hi) return false; continue } let p = (lo - a) / d, q = (hi - a) / d; if (p > q) { const v = p; p = q; q = v } if (p > t0) t0 = p; if (q < t1) t1 = q; if (t0 > t1) return false }
-    return true
+  // (asked millions of times: nothing allocated)
+  let t0 = 0, t1 = 0
+  const cut = (a, d, lo, hi) => {
+    if (Math.abs(d) < 1e-6) return a >= lo && a <= hi
+    let p = (lo - a) / d, q = (hi - a) / d
+    if (p > q) { const v = p; p = q; q = v }
+    if (p > t0) t0 = p
+    if (q < t1) t1 = q
+    return t0 <= t1
   }
+  const hits = (s, ax, ay, az, dx, dy, dz) => { t0 = .02; t1 = .98; return cut(ax, dx, s.x0, s.x1) && cut(ay, dy, s.y0, s.y1) && cut(az, dz, s.z0, s.z1) }
   return {
     clear(ax, ay, az, bx, by, bz) {
       const dx = bx - ax, dy = by - ay, dz = bz - az, n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / (C * .5)))

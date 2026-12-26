@@ -5,7 +5,9 @@ import TAKEN from '../world/taken.json'
 import { mapCheck } from '../devtools/mapcheck.js'
 import { PINNED } from '../climate.js'
 import { PREFS, prefsOf } from '../prefs.js'
-import { keyTyping } from '../world/keys.js'
+import { keyTyping, menuKey } from '../world/keys.js'
+import { createTouch } from '../touch.js'
+import '../touch.css'
 import { sightOf } from '../world/sights.js'
 import '@fontsource/rubik/latin-400.css'
 import '@fontsource/rubik/latin-500.css'
@@ -19,7 +21,7 @@ import '../placethemes.css'
 import './bladet.css'
 import './style.css'
 import {
-  BUILD, PROJECTS, POLITICIANS, fresh, restore, tick, click, buy, project, bribe, party, dinner, bonus,
+  BUILD, PROJECTS, POLITICIANS, fresh, restore, tick, click, buy, project, bribe, party, dinner,
   buildCost, dcInfl, projInfl, kuvertCost, kuvertGain, festCost, dinnerCost, unlocked, stopped, canBuy, unitRate, rate, clickValue, incomeFactor,
   visibleProjects, canProject, lobbyRate, councilOn, blocked, moodFx, MOOD_DINNER,
   COUNCIL, moodAvg, yesCount, votesYes, projSrc, adCost, canAd, advertise, exposeDue, SUSP_DIG, SUSP_CLOSE, SUSP_AD,
@@ -85,6 +87,8 @@ let paused = false
 const later = (fn, delay) => delays.after(inGame(fn), delay)
 const prefs = prefsOf((() => { try { return JSON.parse(localStorage.getItem(PREFS)) } catch { return null } })())
 prefs.folded = prefs.folded && typeof prefs.folded === 'object' ? prefs.folded : {}
+// (the camera in the cars: world/firstperson.js, C)
+const carView = { get outside() { return prefs.carView === 'outside' }, set outside(on) { prefs.carView = on ? 'outside' : 'inside'; savePrefs() } }
 const savePrefs = () => { try { localStorage.setItem(PREFS, JSON.stringify(prefs)) } catch { /* private mode */ } }
 // the panel is hidden with the arrow at its top (#hidep) and brought back from the screen's left edge (#showp). The edge
 // works both ways: with the panel out, hovering it lights the edge (no tab: that arrow is the panel's own button)
@@ -533,7 +537,6 @@ function tip(kind, h) {
   const own = k => `${S.own[k]} st · +${eur(unitRate(S, k) * incomeFactor(S))}/s var`
   switch (kind) {
     case 'bale': return `<b>Höbal</b>Klicka för +${eur(clickValue(S))}`
-    case 'golden': return '<b>Guldbal!</b>Klicka innan den försvinner'
     case 'playerHome': return '<b>Ditt hus</b>'
     case 'traktor': case 'lastbil': case 'buss': case 'tag': return `<b>${NAMES[kind]}</b>${own(kind)}<i>Klicka för att följa</i>`
     case 'sopbil': return `<b>Sopbil</b>Nylands sopor till Valkom · ${own('sopbil')}${S.sop.job ? `<br>${S.sop.job.n} kör åt ${S.sop.job.from}` : ''}<i>Klicka för att följa</i>`
@@ -557,7 +560,7 @@ function tip(kind, h) {
     case 'schakt': return `<b>Box Schakt</b>${S.own.grav} grävmaskiner · +${eur(unitRate(S, 'grav') * incomeFactor(S))}/s var${S.done.p_kross ? '<br>Med egen bergkross' : ''}`
     case 'rink': return '<b>Hinthaaran Junnut</b>Hockeylaget med din logga på tröjan'
     case 'refinery': return '<b>Sköldviks raffinaderi</b>Nattskiftet pågår, dygnet runt'
-    case 'swim': return `<b>Simhallen</b>${S.done.p_varme ? '31 grader, uppvärmd av servrarna' : 'Borgå simhall, större än den ser ut'}`
+    case 'swim': return `<b>Simhallen</b>${S.done.p_varme ? '31 grader, uppvärmd av servrarna' : 'Borgå Simhall, större än den ser ut'}`
     case 'football': return '<b>Tolkis bollplaner</b>På sommaren spelar byn fotboll här. På vintern ligger snön orörd'
     case 'station': return '<b>Tjusterby C</b>23 minuter till Helsingfors'
     case 'snigel': return '<b>Snigel</b>Bensinstationen vid E18. Kaffe, korv och diesel dygnet runt'
@@ -644,10 +647,10 @@ $('#fstop').addEventListener('click', () => { world?.stopFollow(); followChip(nu
 // Out on the map Esc pauses the game (index.html's menu), on foot and in the car as over the map. The browser can consume
 // Esc to release pointer lock: that release is the Esc. Ignore any duplicate key event (world/mouselock.js).
 // (freed: known only by the mouse let go, which leaving the window does too: story/main.js tells them apart)
-// (journal: opened at its journal, which is what J does)
-const outsideEscape = (freed = false, journal = false) => outside?.tellParent({ pause: true, freed, journal, you: outing?.you() })
+// (tab: what it is opened at, 'map' or 'journal': M and J)
+const outsideEscape = (freed = false, tab = 'map') => outside?.tellParent({ pause: true, freed, tab, you: outing?.you(), kept: outing?.keep() })
 addEventListener('keydown', e => {
-  if (OUT && e.code === 'KeyJ' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !keyTyping(e, document.activeElement) && !paperOpen && !roadEd && !$('dialog[open]')) { e.preventDefault(); outsideEscape(false, true); return }
+  if (OUT && menuKey(e) && !e.repeat && !keyTyping(e, document.activeElement) && !paperOpen && !roadEd && !$('dialog[open]')) { e.preventDefault(); outsideEscape(false, menuKey(e)); return }
   if (e.key !== 'Escape' || world?.mouseEscaping || (OUT && e.repeat)) return
   if (paperOpen) closePaper()
   else if (OUT && !followKind && !roadEd && !$('dialog[open]')) outsideEscape()
@@ -656,6 +659,12 @@ addEventListener('keydown', e => {
 })
 // first person (world/firstperson.js): the car button on the right (F too) and the keys at the bottom; null: back on the map
 // (the panel is put away while walking or driving, whatever prefs.panel says, and back as it was on the map)
+// by touch (touch.js): on foot or at the wheel; over the map in the story there is only the way to the pause menu
+let steering = null, touch = null
+function touchUI() {
+  touch ??= createTouch({ view: () => $('.gl3d') })
+  touch.mode(paused ? null : steering === 'walk' || steering === 'drive' ? steering : OUT ? 'above' : null)
+}
 function walkUI(st) {
   const game = $('.game')
   const immersive = !!st
@@ -670,15 +679,16 @@ function walkUI(st) {
     setMapCover(mapCover())
   }
   const crashed = st?.mode === 'crash'
+  steering = st?.mode ?? null
+  touchUI()
   const drive = st?.mode === 'drive'
-  // (on foot only beside a car of one's own)
-  $('#fpbar').hidden = !drive && !st?.near
-  $('#crashveil').hidden = !crashed
-  if (crashed) $('#crashsub').textContent = st.carKind === 'supra' ? 'Supran bärgas till vägen' : 'M5:an bärgas till vägen'
+  // (on foot only beside a car of one's own; a crash shows no words at all)
+  $('#fpbar').hidden = crashed || !drive && !st?.near
   if (!st || crashed) return
   $('#fpcar').setAttribute('aria-pressed', String(drive))
   $('#fpcart').textContent = drive ? 'Kliv ur' : 'Kör'
-  $('#fpcark').textContent = drive ? 'F' : 'E'
+  // (both E and F get in; only F gets out)
+  $('#fpcare').hidden = drive
 }
 $('#fpcar').addEventListener('click', e => { world?.toggleCar(); e.currentTarget.blur() })
 // a car wrecked or stuck: black for a moment, in which it is stood on the road again (then), and light
@@ -751,7 +761,6 @@ async function boot() {
       dark: OPEN && darkness(OPEN), tripText,
       tip,
       onBale: () => hay(),
-      onGolden: () => { const v = bonus(S); note(S.paper, 'golden'); sfx('golden'); news(`Guldbal! Du säljer den till en samlare för ${eur(v)}.`); afterChange(); return `+${eur(v)}` },
       onFollow: followChip,
       onWalk: walkUI,
       onMouseLock: ({ wanted, locked }) => {
@@ -794,7 +803,7 @@ async function boot() {
         $('#golovisac').textContent = onMain ? 'Tåget från Borgå station' : 'Tåget från Lovisa station'
         if (m === 'lovisa' && !lovisaSeen) { lovisaSeen = true; news(byCar ? 'E18 går hela vägen till Lovisa. Skogen tar slut först när man nästan är framme.' : 'Östbanan går hela vägen till Lovisa. Tåget stannar mitt emot E18, och Lovisaborna vinkar från perrongen.') }
       },
-    }, { ...(OUT && { fenceHoles: [outside.HOLE] }), reduceMotion: reduce, autoFollow: prefs.autoFollow, dynamicRes: prefs.dynamicRes, quality, forceWebGL: bootRenderer === 'webgl', ...PINNED, ...(CHECK_PAGE && { time: 'day', season: 'summer', weather: 'clear' }), cover: mapCover(), roads: plans, mapEdits: mapEditsKept(), onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)) })
+    }, { ...(OUT && { fenceHoles: [outside.HOLE] }), reduceMotion: reduce, carView, autoFollow: prefs.autoFollow, dynamicRes: prefs.dynamicRes, quality, forceWebGL: bootRenderer === 'webgl', ...PINNED, ...(CHECK_PAGE && { time: 'day', season: 'summer', weather: 'clear' }), cover: mapCover(), roads: plans, mapEdits: mapEditsKept(), onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)) })
     // (developer mode: shift-click a truck to send it to its depot, a bus to the bus station)
     world.setDev?.(DEV)
     setDebug()
@@ -811,7 +820,7 @@ async function boot() {
   }
   if (import.meta.env.DEV) { window.__world = world; window.__sound = bedLevels }
   drawWorld()
-  if (OUT) outing = outside.goOutside(world, new URLSearchParams(location.search))
+  if (OUT) { outing = outside.goOutside(world, new URLSearchParams(location.search)); await outing.ready }
   renderLoad(loadState.finish())
   booted = true
   // wait two animation frames so initial LOD chunks, forest and shaders have rendered before lifting the veil
@@ -819,6 +828,7 @@ async function boot() {
   await nextFrame()
   hideLoader()
   if (OUT) outside.tellParent({ ready: true })
+  touchUI()
   // the junction editor's own page (map.html?dev&korsningar[=K12]): the editor beside the map, the game's panels hidden
   if (DEV && JED_PAGE != null) jed.page(JED_PAGE)
   if (CHECK_PAGE) mck.page()
@@ -999,7 +1009,7 @@ function restart() {
   if (Object.keys(S.roads || {}).length) { S = newGame(); save(); location.reload(); return }
   world?.travel('main', true)
   S = newGame(); armedFork = null; airState = null; sig = ''; wasCouncil = false; boycott = false; digging = false; dumpWas = 'work'; laxWas = false; warned = false; jailing = false
-  goldenIn = 75; riotWas = false; gupiWaiting = false; lovisaSeen = false
+  riotWas = false; gupiWaiting = false; lovisaSeen = false
   $('#travelError').hidden = true
   $('#ov').hidden = true; paperOpen = false
   news('Du har köpt en höpress i Tjusterby. Klicka på höbalen för att sälja hö.')
@@ -1376,7 +1386,7 @@ function showPaper(ed) {
 function closePaper() { paperOpen = false; $('#ov').hidden = true }
 
 // ---------- loops ----------
-let last = performance.now(), warned = S.ang >= BLOCKADE && !councilOn(S), goldenIn = 75, wasCouncil = councilOn(S), boycott = blocked(S)
+let last = performance.now(), warned = S.ang >= BLOCKADE && !councilOn(S), wasCouncil = councilOn(S), boycott = blocked(S)
 let digging = S.susp >= SUSP_DIG, dumpWas = dumpState(S), laxWas = laxFestDue(S)
 setInterval(() => {
   const now = performance.now(), dt = Math.min(1, (now - last) / 1000)
@@ -1494,17 +1504,6 @@ setInterval(() => {
     afterChange()
     later(() => extraEdition(s => s.flags.includes('expose')), 4000)
   }
-  // golden bales now and then
-  if (world && booted && !S.won && !document.hidden) {
-    goldenIn -= dt
-    if (goldenIn <= 0) {
-      goldenIn = 80 + Math.random() * 70
-      if (!world.hasGolden) {
-        world.spawnGolden()
-        news('En guldbal glänser någonstans på kartan! Hitta den innan den försvinner.')
-      }
-    }
-  }
   update(); drawWorld()
 }, 100)
 setInterval(save, 2000)
@@ -1534,7 +1533,7 @@ if (OUT) {
     if (e.data?.story === 'back') { outing?.back(); return }
     if (!['pause', 'wake'].includes(e.data?.story)) return
     const on = e.data.story === 'pause'
-    if (on !== paused) { paused = on; last = performance.now(); pauseAudio(on) }
+    if (on !== paused) { paused = on; last = performance.now(); pauseAudio(on); touchUI() }
     if (world) { world.paused = on; world.storyRest(on, e.data.esc) }
     if (on) { setVolume({ master: 0 }); save() } else setVols()
   })

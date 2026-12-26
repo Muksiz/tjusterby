@@ -1,6 +1,5 @@
 // The refinery site's models (world/refineryplan.js places them, world/places.js buildRefinery draws them): the paving
-// and the site's roads, the fence, the main gate with its guard house and lifting barriers, Näste's truck loading
-// terminal, the process units of each kind, the buildings (the main control house with its glazed, outward-leaning top
+// and the site's roads, the fence, Näste's truck loading terminal (the main gate: refinerygate.js), the process units of each kind, the buildings (the main control house with its glazed, outward-leaning top
 // floors, the office, canteen, halls, workshop, fire station, lab, substations and the units' own small control
 // houses), the cooling tower, the LPG bullets and the tanker jetty with its loading arms. Most of it as parts (kit.js
 // part: geometry with its colour), so the site merges them into a few meshes. Everything in world units, round the
@@ -15,11 +14,12 @@ import { pavingSurface, pavingFringe } from '../../world/refinerypaving.js'
 import { pipeMaze } from '../../world/pipemaze.js'
 import { RED, PIPE, PIPE2, ALU, WHITE, STEEL, CONC, SOOT, COLUMNS, pipeParts, frameParts, columnParts, processParts } from './refinery.js'
 import { TANKER_PAINT } from '../vehicles/tanker.js'
-import { FENCE_H, ARM, GATE, LEAF, GUARD, BAYS, BAY_X, CANOPY, PARKING, CDU_K, FLOOR_H, CONTROL_FLOORS, SPHERE_LEG, NASTE_BLUE, NASTE_CSS } from '../../world/refineryplan.js'
+import { FENCE_H, GATE, BAYS, BAY_X, CANOPY, PARKING, CDU_K, FLOOR_H, CONTROL_FLOORS, SPHERE_LEG, NASTE_BLUE, NASTE_CSS } from '../../world/refineryplan.js'
 
 // Näste's blue and the site's concrete and paint
 export const NASTE = NASTE_BLUE
-const CONCRETE = 0x8f8c84, YELLOW = 0xe3b52a, DARK = 0x2f3335, GLASS_FRAME = 0x3b4248
+export const CONCRETE = 0x8f8c84, YELLOW = 0xe3b52a, DARK = 0x2f3335
+const GLASS_FRAME = 0x3b4248
 
 // a seeded random source (the units' look, each its own)
 const rng = seed => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646 }
@@ -38,7 +38,7 @@ function bar(p, q, r, c, seg = 5) {
 // ---------- the paving ----------
 // the site's asphalt, roads and markings in one mesh (world/refinerypaving.js), laid flat (the site is levelled where it
 // is paved), with the fringe that fades it into the grass, and the gate's speed bumps
-const surfaceMesh = ({ pos, col, uv, idx }, mat) => {
+export const surfaceMesh = ({ pos, col, uv, idx }, mat) => {
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
   g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => i % 3 === 1 ? 1 : 0), 3))
@@ -80,15 +80,16 @@ export function bushMesh(list) {
   const geo = mergeGeometries([blob(0, .6, 0, .9), blob(.75, .45, .3, .6), blob(-.6, .4, .5, .65)])
   const p = geo.attributes.position
   geo.setAttribute('color', new THREE.BufferAttribute(Float32Array.from({ length: p.count * 3 }, (_, i) => .75 + .25 * p.getY(Math.floor(i / 3))), 3))
-  return instanced(geo, crownMat(), list.map(({ x, y, z, s, a }, i) => ({ x, y, z, s, ry: a, color: LEAVES[i % 3 ? BIRCH : PINE][i % 4] })))
+  return instanced(geo, crownMat(), list.map(({ x, y, z, s, a }, i) => ({ x, y, z, s, ry: a, color: (c => c[i % c.length])(LEAVES[i % 3 ? BIRCH : PINE]) })))
 }
 
 // ---------- the fence ----------
-// along runs ([a, b] each, refineryplan.js fenceRuns) at height y: posts every 3, three rails, barbed wire on arms
+// along runs ([a, b] each, refineryplan.js fenceRuns) at height y (or y(x, z), where the ground falls: SHORE_FENCES): posts every 3, three rails, barbed wire on arms
 // leaning out at the top (outside: to the runs' left, as the fence goes round clockwise); the steel as parts, the mesh
 // between the posts one see-through mesh. Returns { steel: parts, fabric: geometry }
 export const FENCE_STEP = 3
 export function fenceParts(runs, y) {
+  if (typeof y === 'function') return slopingFence(runs, y)
   const steel = [], fabric = []
   for (const [a, b] of runs) {
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / len, uz = (b[1] - a[1]) / len, n = Math.max(1, Math.round(len / FENCE_STEP))
@@ -106,71 +107,27 @@ export function fenceParts(runs, y) {
   const fg = merge(fabric.map(g => part(g, 0xffffff)))
   return { steel, fabric: fg }
 }
-export const fenceFabricMat = () => standardMat({ color: 0x7f878b, transparent: true, opacity: .38, side: THREE.DoubleSide, depthWrite: false, roughness: .6, metalness: .4 })
-
-// ---------- the main gate ----------
-// at GATE (world), ground y: the island with the guard house, a canopy over both lanes with Näste's name on it, the two
-// lifting barriers (arms: their pivots, turned with rotation.z to lift: 0 down, π/2 up), the sliding gates across the
-// fence's gap (leaves: each shut at position.z 0, open at its slide). Returns { group, arms: [{ pivot, x, z }], leaves:
-// [{ obj, x, side, slide }] } (side: 1 the way in's half of the gap, -1 the way out's)
-export function gateModel(y) {
-  const g = new THREE.Group(), p = [], win = [], lamp = []
-  const { x: gx, z: gz, lane } = GATE, ix0 = gx + 1.5, ix1 = gx + 16
-  // the island: a kerb in yellow and black, the guard house on it
-  p.push(part(box(ix1 - ix0, .22, 2.8), CONCRETE, { x: (ix0 + ix1) / 2, z: gz, y }))
-  for (let x = ix0; x < ix1; x += 1) for (const s of [-1, 1]) p.push(part(box(.5, .24, .12), (Math.round(x) % 2) ? YELLOW : DARK, { x: x + .25, z: gz + s * 1.42, y }))
-  const { w, d, h } = GUARD, hx = GUARD.x, y1 = y + .22
-  p.push(part(box(w, .8, d), 0xd9d6cc, { x: hx, z: gz, y: y1 }))
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) p.push(part(box(.18, h - .8, .18), 0xd9d6cc, { x: hx + sx * (w / 2 - .09), z: gz + sz * (d / 2 - .09), y: y1 + .8 }))
-  p.push(part(box(w + .8, .3, d + .8), NASTE, { x: hx, z: gz, y: y1 + h }), part(box(w + .9, .12, d + .9), 0xe8e8e4, { x: hx, z: gz, y: y1 + h + .3 }))
-  // (its windows all round, from the sill to the roof: the guard sees both lanes)
-  win.push(part(box(w - .3, h - 1.1, d - .3), 0xffffff, { x: hx, z: gz, y: y1 + .85 }))
-  // a door on its east end, an air conditioner on its roof
-  p.push(part(box(.08, 2.1, .9), 0x3b4f63, { x: hx + w / 2 + .01, z: gz, y: y1 }), part(box(1, .5, .7), 0x9aa0a3, { x: hx - .6, z: gz, y: y1 + h + .42 }))
-  // the canopy over both lanes: four posts, a deck, Näste's name across both faces
-  const cx = (ix0 + ix1) / 2, cw = ix1 - ix0 + 2, cd = 2 * lane + 7, ch = 6
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) p.push(part(box(.45, ch, .45), 0xe8e8e4, { x: cx + sx * (cw / 2 - 1.5), z: gz + sz * (cd / 2 - .3), y }))
-  p.push(part(box(cw, .9, cd), 0xf0f0ec, { x: cx, z: gz, y: y + ch }), part(box(cw + .05, .5, cd + .05), NASTE, { x: cx, z: gz, y: y + ch + .25 }))
-  for (const sz of [-1, 1]) for (let k = 0; k < 3; k++) lamp.push(part(box(1.4, .08, .4), 0xffffff, { x: cx - 4 + k * 4, z: gz + sz * lane, y: y + ch - .08 }))
-  for (const sx of [-1, 1]) {
-    const s = signMesh('NÄSTE', cd * .7, .8, { w: 256, h: 30, bg: NASTE_CSS, fg: '#fff', font: '800 26px Rubik, sans-serif' })
-    s.position.set(cx + sx * (cw / 2 + .04), y + ch + .45, gz); s.rotation.y = sx * Math.PI / 2
-    g.add(s)
+// (the same down a slope: each length between two posts leans as the ground does, the posts reaching down to it)
+function slopingFence(runs, at) {
+  const steel = [], fabric = []
+  for (const [a, b] of runs) {
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / len, uz = (b[1] - a[1]) / len, n = Math.max(1, Math.round(len / 2)), ox = uz, oz = -ux
+    const P = Array.from({ length: n + 1 }, (_, k) => { const x = a[0] + ux * len * k / n, z = a[1] + uz * len * k / n; return [x, at(x, z), z] })
+    P.forEach(([x, y, z], k) => {
+      steel.push(part(box(.1, FENCE_H + 1.5, .1), 0x8a9094, { x, z, y: y - 1.5 }), bar([x, y + FENCE_H, z], [x + ox * .45, y + FENCE_H + .4, z + oz * .45], .03, 0x8a9094, 4))
+      const q = P[k + 1]
+      if (!q) return
+      for (const h of [.1, FENCE_H * .5, FENCE_H - .05]) steel.push(bar([x, y + h, z], [q[0], q[1] + h, q[2]], .03, 0x8a9094, 4))
+      for (const [h, o] of [[.15, .15], [.27, .3], [.38, .43]]) steel.push(bar([x + ox * o, y + FENCE_H + h, z + oz * o], [q[0] + ox * o, q[1] + FENCE_H + h, q[2] + oz * o], .015, 0x6e7478, 3))
+      const g = new THREE.BufferGeometry()
+      g.setAttribute('position', new THREE.Float32BufferAttribute([x, y + .05, z, q[0], q[1] + .05, q[2], q[0], q[1] + FENCE_H - .05, q[2], x, y + .05, z, q[0], q[1] + FENCE_H - .05, q[2], x, y + FENCE_H - .05, z], 3))
+      g.computeVertexNormals()
+      fabric.push(part(g, 0xffffff))
+    })
   }
-  // the barriers: a post at the island's edge, the arm across its lane (red and white) with its counterweight
-  const arms = []
-  for (const [bx, sz] of [[GATE.bar.in, 1], [GATE.bar.out, -1]]) {
-    const pz = gz + sz * 1.2
-    p.push(part(box(.45, 1.1, .45), YELLOW, { x: bx, z: pz, y: y1 }), part(box(.5, .2, .5), DARK, { x: bx, z: pz, y: y1 + 1.1 }))
-    const pivot = new THREE.Group()
-    pivot.position.set(bx, y1 + 1.05, pz)
-    const armParts = [part(box(.5, .35, .35), DARK, { x: -.4, y: -.17 })]
-    for (let k = 0; k < 8; k++) armParts.push(part(box(ARM / 8, .12, .1), k % 2 ? 0xffffff : 0xd63f2e, { x: (k + .5) * ARM / 8, y: -.06 }))
-    const arm = mesh(merge(armParts), MAT.vc)
-    pivot.add(arm)
-    // (local +x across the lane: towards +z for the way in, -z for the way out)
-    pivot.userData.turn = sz > 0 ? -Math.PI / 2 : Math.PI / 2
-    pivot.rotation.set(0, pivot.userData.turn, 0)
-    g.add(pivot)
-    arms.push({ pivot, x: bx, z: gz + sz * lane })
-  }
-  // the sliding gates: a leaf across each half of the gap, meeting in the middle, on a rail outside the fence that goes on
-  // beside it for them to slide out along
-  const leaves = [], L = (GATE.z1 - GATE.z0) / 2, lx = gx - LEAF.out
-  p.push(part(box(.2, .05, 4 * L + 1), DARK, { x: lx, z: gz, y: y + .1 }))
-  for (const side of [-1, 1]) {
-    const bars = [part(box(.06, LEAF.h - .3, L - .1), 0x7c8387, { x: lx, z: gz + side * L / 2, y: y + .3 })]
-    for (const h of [.2, LEAF.h / 2, LEAF.h]) bars.push(part(box(.16, .14, L), 0x9aa0a4, { x: lx, z: gz + side * L / 2, y: y + h }))
-    for (let k = 0; k <= 7; k++) bars.push(part(box(.14, LEAF.h - .1, .1), 0x9aa0a4, { x: lx, z: gz + side * (.05 + (L - .1) * k / 7), y: y + .2 }))
-    const obj = mesh(merge(bars), MAT.vcShiny)
-    g.add(obj)
-    leaves.push({ obj, x: lx, side, slide: side * (L + .3) })
-  }
-  // the gate's posts, tall, either side of the gap
-  for (const z of [GATE.z0, GATE.z1]) p.push(part(box(.4, 3.2, .4), 0x6e7478, { x: gx, z, y }))
-  g.add(mesh(merge(p), MAT.vcShiny), mesh(merge(win), MAT.glass, { shadow: false }), mesh(merge(lamp), MAT.lamp, { shadow: false }))
-  return { group: g, arms, leaves }
+  return { steel, fabric: merge(fabric) }
 }
+export const fenceFabricMat = () => standardMat({ color: 0x7f878b, transparent: true, opacity: .38, side: THREE.DoubleSide, depthWrite: false, roughness: .6, metalness: .4 })
 
 // ---------- Näste's truck loading terminal ----------
 // at ground y: the canopy over the bays on columns along the islands, Näste's name along it; on each island between
@@ -258,10 +215,14 @@ export function unitParts(u) {
   // the tangle of pipes between its vessels (world/pipemaze.js), and its night lamps
   const pipes = unitMaze(u, V)
   const lamps = [], red = []
-  // (a lamp on each platform of each tall vessel, a red warning light on top of the tallest; a lamp pole at each
+  // (a lamp on an arm by each platform of each tall vessel, a red warning light on top of the tallest; a lamp pole at each
   // corner of the pad)
   for (const v of V) {
-    for (let k = 7; k < v.h - 2; k += 7) { const a = r() * Math.PI * 2; lamps.push(part(box(.35, .3, .35), 0xffffff, { x: v.x + Math.cos(a) * (v.r + .85), z: v.z + Math.sin(a) * (v.r + .85), y: k + 1.3 })) }
+    for (let k = 7; k < v.h - 2; k += 7) { 
+      const a = r() * Math.PI * 2, l = v.r + .85
+      lamps.push(part(box(.35, .3, .35), 0xffffff, { x: v.x + Math.cos(a) * l, z: v.z + Math.sin(a) * l, y: k + 1.3 }))
+      p.push(part(box(l, .1, .1), 0x6f787c, { x: v.x + Math.cos(a) * l / 2, z: v.z + Math.sin(a) * l / 2, y: k + 1.6, ry: -a }))
+    }
     if (v.h > 18) red.push(part(box(.3, .3, .3), 0xffffff, { x: v.x, z: v.z, y: v.h + .05 }))
   }
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
@@ -539,6 +500,31 @@ export function coolerParts(c) {
   for (const s of [-1, 1]) p.push(part(box(w, .06, .06), YELLOW, { z: s * d / 2, y: h + 1.3 }), part(box(.06, .06, d), YELLOW, { x: s * w / 2, y: h + 1.3 }))
   return p
 }
+// the harbour plant by the jetty (refineryplan.js VAPOUR, PUMPS), each round its middle: { body, lamps }. The vapour
+// recovery: two carbon beds in a steel frame, a column and a drum
+export function vapourParts({ w, d }) {
+  const p = [part(box(w, .2, d), 0x7b7a74, { y: -.1 })], lamps = [], put = (list, x, z) => list.map(q => q.translate(x, 0, z))
+  p.push(...put(frameParts(3, 5.8, [2.7, 5.2], { decks: [2.7, 5.2] }), 1.9, -3.2))
+  for (const z of [-4.65, -1.75]) p.push(part(cyl(.75, .75, 6.6, 14), WHITE, { x: 1.9, z, y: .5 }), part(ball(.75, 2), WHITE, { x: 1.9, z, y: 7.1, sy: .5 }))
+  p.push(...columnParts(2.2, 1.9, 11, .6), part(cyl(.8, .8, 4.6, 14), 0xc4c8c9, { x: .4, y: 1.5, z: 4.6, rz: Math.PI / 2 }))
+  for (const x of [-2, .8]) p.push(part(box(.35, 1, 1.2), CONC, { x, z: 4.6 }))
+  p.push(...pipeParts([[1.9, 7.4, -4.65], [1.9, 8.2, -4.65], [1.9, 8.2, -1.75], [1.9, 7.4, -1.75]], .13, ALU), ...pipeParts([[-3.6, .1, -5], [-3.6, 1.8, -5], [-3.6, 1.8, 6.4], [-3.6, .1, 6.4]], .18, PIPE))
+  for (const z of [-5.9, -.5]) lamps.push(part(box(.35, .2, .35), 0xffffff, { x: .5, z, y: 4.75 }))
+  return { body: p, lamps }
+}
+// the loading pumps: four in a row under a low roof, a header along either side of them
+export function pumpParts({ w, d }) {
+  const p = [part(box(w, .2, d), 0x7b7a74, { y: -.1 })], lamps = [], W = 2.9, D = d / 2 - 1.4, h = 2.4
+  for (const x of [-W, W]) for (let k = 0; k <= 3; k++) p.push(part(box(.2, h, .2), STEEL, { x, z: -D + .2 + k * (2 * D - .4) / 3 }))
+  p.push(part(box(2 * W + .8, .22, 2 * D + .8), 0x5d6266, { y: h }), part(box(2 * W + .9, .3, .1), NASTE_BLUE, { y: h - .05, z: D + .42 }), part(box(2 * W + .9, .3, .1), NASTE_BLUE, { y: h - .05, z: -D - .42 }))
+  for (let k = 0; k < 4; k++) {
+    const z = -D + 1.8 + k * (2 * D - 3.6) / 3
+    p.push(part(box(2.2, .2, .9), CONC, { z }), part(cyl(.32, .32, 1.1, 12), NASTE_BLUE, { x: .4, z, y: .55, rz: Math.PI / 2 }), part(cyl(.36, .36, .5, 12), STEEL, { x: -.6, z, y: .55, rz: Math.PI / 2 }))
+    lamps.push(part(box(.6, .1, .2), 0xffffff, { z, y: h - .12 }))
+  }
+  for (const [x, c] of [[-3.7, PIPE], [3.7, ALU]]) p.push(...pipeParts([[x, -.2, -D], [x, .6, -D], [x, .6, D], [x, -.2, D]], .2, c))
+  return { body: p, lamps }
+}
 // LPG bullets lying on saddles: { x, y, z, len, r }, along x
 export function bulletParts(list) {
   const p = []
@@ -664,8 +650,6 @@ export function lightPools(list, y) {
   m.userData.setNight = night => { const o = POOL_GLOW * Math.max(0, Math.min(1, (night - .3) / .4)); mat.opacity = o; m.visible = o > .01 }
   return m
 }
-
-// ---------- the staff car park's own lot is world/sites.js's (NESTE_LOT) ----------
 
 // the names on the buildings: one sign each, its text in Näste's colours (the fire station's red)
 export function nameSign(text, w, kind) {

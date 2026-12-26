@@ -2,16 +2,17 @@
 // unhurt, nobody stuck between things, out over the fence or past what the mission has shut (src/story/nasteworld.js)
 import '../scripts/lib/canvas-stub.js'
 import { afterAll, describe, expect, test } from 'bun:test'
-import { buildPlan, ground, inside, lift } from '../src/world/oil/oilplan.js'
+import { GATE_AT, buildPlan, ground, inside, lift } from '../src/world/oil/oilplan.js'
 import { JUMP, createClimber, createEnv, stepClimber } from '../src/world/oil/oilwalk.js'
 import { createSite } from '../src/world/oil/oilkit.js'
-import { storyGround } from '../src/world/oil/oilground.js'
+import { X, Z, nearRack, plotOf, storyGround } from '../src/world/oil/oilground.js'
 import { createNaste, freshNaste } from '../src/story/naste.js'
 import { createNasteWorld } from '../src/story/nasteworld.js'
-import { rackStairs } from '../src/world/oil/oilstory.js'
-import { rng } from '../src/world/geo.js'
+import { rackStairs, screens } from '../src/world/oil/oilstory.js'
+import { VAPOUR, fenceRuns } from '../src/world/refineryplan.js'
+import { dSeg, rng } from '../src/world/geo.js'
 
-const PI = Math.PI, DT = 1 / 60
+const { PI, cos, sin } = Math, DT = 1 / 60
 // one jump in a direction (tuck: a crouch-jump) from where somebody stands, down on their feet again
 function leap(env, x, y, z, yaw, { jump = true, tuck = true, run = true, secs = 12, dt = DT, f = 1 } = {}) {
   const me = createClimber({ x, y, z, yaw }); let landed = false, top = 0
@@ -79,7 +80,7 @@ describe('the refinery', () => {
     let n = 0, over = 0, through = 0
     for (const q of site.rails) {
       const l = Math.hypot(q.bx - q.ax, q.bz - q.az), x = (q.ax + q.bx) / 2, z = (q.az + q.bz) / 2
-      if (Math.abs(q.a - q.b) > .01 || l < 2 || q.a - ground(x, z) < 5 || r() > .25) continue
+      if (Math.abs(q.a - q.b) > .01 || l < 2 || q.a - ground(x, z) < 5 || r() > .25 || ground(x, z) < JUMP.none) continue // (none over the sea: nobody comes down in that)
       for (const e of [-1, 1]) {
         const nx = -(q.bz - q.az) / l * e, nz = (q.bx - q.ax) / l * e, sx = x - nx * .8, sz = z - nz * .8, o = { x: 0, z: 0 }
         const clear = d => { env.push(x + nx * d, z + nz * d, q.a, o); return Math.hypot(o.x - x - nx * d, o.z - z - nz * d) < 1e-6 }
@@ -92,22 +93,37 @@ describe('the refinery', () => {
     expect(n).toBeGreaterThan(20); expect(through).toBe(0); expect(over).toBe(n)
   }, 60000)
 
+  test('from the harbour plant nobody jumps over to the rack\'s walkway, whose stairs are barred', () => {
+    const [x0, z0, x1, z1] = plotOf(VAPOUR), tops = site.decks.filter(d => d.y > 5 && (d.x ?? d.x0) > x0 && (d.x ?? d.x1) < x1 && (d.z ?? d.z0) > z0 && (d.z ?? d.z1) < z1)
+    expect(tops.length).toBeGreaterThan(5)
+    for (const d of tops) for (let k = 0; k < 5; k++) for (const yaw of [PI / 2 - .5, PI / 2, PI / 2 + .5]) {
+      const a = PI / 2 + k * PI / 4, R = d.r1 ? d.r1 - .4 : 0, x = d.r1 ? d.x + cos(a) * R : d.x0 + .5, z = d.r1 ? d.z + sin(a) * R : d.z0 + .4 + (d.z1 - d.z0 - .8) * k / 4
+      const { me } = leap(env, x, d.y, z, yaw)
+      expect(nearRack(me.x, me.z, 3.7) && me.y - lift(me.x, me.z) > 5).toBe(false)
+    }
+  }, 30000)
   test('nobody comes over the fence or into the sea, however high the start', () => {
     let far = 0
     for (let k = 0; k < 1500; k++) {
       const s = site.solids[Math.floor(r() * site.solids.length)], x = s.x ?? s.ax, z = s.z ?? s.az, y = env.standAt(x, z, 400)
       if (!inside(x, z) || y < 0) continue
       const { me } = leap(env, x, y, z, r() * 2 * PI, { dt: 1 / 30, secs: 20 })
-      expect(me.y).toBeGreaterThan(JUMP.none); if (inside(me.x, me.z) || Math.hypot(me.x - x, me.z - z) < 1) far++; else throw new Error(`out at ${me.x}, ${me.z} from ${x}, ${y}, ${z}`)
+      expect(me.y).toBeGreaterThan(JUMP.none); 
+      // (out through the main gate is a way: oilworld.js turns the player round there)
+      if (me.x < GATE_AT.x && me.z > GATE_AT.z0 && me.z < GATE_AT.z1) continue
+      if (inside(me.x, me.z) || Math.hypot(me.x - x, me.z - z) < 1) far++; else throw new Error(`out at ${me.x}, ${me.z} from ${x}, ${y}, ${z}`)
     }
     expect(far).toBeGreaterThan(300)
   }, 60000)
 
   test('wherever somebody comes down, they get away again', () => {
+    // (not in the 75 cm between the fence and the steel sheets inside it: both are shut to 300 m up, so nobody comes there)
+    const fence = fenceRuns().map(([a, b]) => [[X(a[0]), Z(a[1])], [X(b[0]), Z(b[1])]]), between = (x, z) => fence.some(([a, b]) => dSeg(x, z, a, b) < .75) && screens().some(([ax, az, bx, bz]) => dSeg(x, z, [ax, az], [bx, bz]) < .75)
     let n = 0
     for (let k = 0; k < 4000; k++) {
       const s = site.solids[Math.floor(r() * site.solids.length)], a = r() * 2 * PI, d = (s.r ?? s.hw ?? .1) + .4, x = (s.x ?? s.ax) + Math.cos(a) * d, z = (s.z ?? s.az) + Math.sin(a) * d
-      if (!inside(x, z)) continue
+      // (nor on the sliver of land outside the fence, where nobody comes)
+      if (![0, 1, 2, 3, 4, 5, 6, 7].every(i => inside(x + Math.cos(i * PI / 4) * .6, z + Math.sin(i * PI / 4) * .6)) || between(x, z)) continue
       const me = createClimber({ x, y: env.standAt(x, z, 400), z }); for (let t = 0; t < .2; t += DT) stepClimber(me, {}, DT, env)
       const seen = new Set(), q = [[me.x, me.y, me.z]]; let free = false
       while (q.length && !free) { const [bx, by, bz] = q.shift(); for (let i = 0; i < 12 && !free; i++) { const { me: m } = leap(env, bx, by, bz, i * PI / 6 + .1, { dt: 1 / 30 }), key = `${Math.round(m.x * 2)},${Math.round(m.y * 2)},${Math.round(m.z * 2)}`; free = Math.hypot(m.x - me.x, m.z - me.z) > 6 || !!env.ladderAt(m.x, m.z, m.y) || seen.size > 80; if (!seen.has(key)) { seen.add(key); q.push([m.x, m.y, m.z]) } } }

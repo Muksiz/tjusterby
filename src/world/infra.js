@@ -184,9 +184,13 @@ export function routeKit(L, out) {
     path.e18 = ids.includes('e18')
     return path
   }
-  // Roundabouts: a road that ends in one, cut where it reaches the ring (`in`: running towards the ring; `out`: away)
-  const toRing = (rb, id) => {
-    const [cx, cz] = rb.at, d = p => Math.hypot(p[0] - cx, p[1] - cz), P = d(out[id][0]) < d(out[id].at(-1)) ? out[id].slice().reverse() : out[id]
+  // Roundabouts: a road that ends in one, cut where it reaches the ring, running towards it. from: a point on the road, on
+  // the side of the ring that is meant, for a road that goes in and on out the other side (without it a truck coming by
+  // the one arm was led to the other's end, straight over the island)
+  const toRing = (rb, id, from) => {
+    const [cx, cz] = rb.at, d = p => Math.hypot(p[0] - cx, p[1] - cz), l = out[id]
+    const near = f => l.reduce((b, p, i) => f(p) < f(l[b]) ? i : b, 0), mid = near(d), at = from ? near(p => Math.hypot(p[0] - from[0], p[1] - from[1])) : mid
+    const P = (at === mid ? d(l[0]) < d(l.at(-1)) : at > mid) ? l.slice(mid).reverse() : l.slice(0, mid + 1)
     const k = P.findIndex(p => d(p) < rb.ro + 1.5)
     return k < 0 ? P : P.slice(0, Math.max(1, k))
   }

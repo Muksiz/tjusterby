@@ -1,18 +1,21 @@
 // The refinery's side missions as they are seen, heard and played (rules: side.js, places: world/oil/oilside.js): what moves of
-// them, what E does at each, and what the player does while on the pipe or the bowling ramp (control). Part of
+// them, what E does at each, and what the player does while in the drum under the pipe or on the bowling ramp (control). Part of
 // nasteworld.js, loaded with the refinery. Whatever stands far off isn't drawn, and each game does its work only when near.
 import * as THREE from 'three/webgpu'
 import { texture, vec4 } from 'three/tsl'
 import { bakeModel, bufGeometry } from '../assets/oil/geometry.js'
 import { buildPoints } from '../assets/oil/glows.js'
-import { birdParts, birdSize, catBody, catHead, catTail, part, pike } from '../assets/oil/animals.js'
+import { birdParts, birdSize, part, pike } from '../assets/oil/animals.js'
+import { BEAT, createCat } from '../assets/oil/cat.js'
+import { standBike } from '../assets/oil/rides.js'
 import { workerParts, WORKER_H } from '../assets/people/worker.js'
 import { merge } from '../world/kit.js'
 import { Buf, PAINT as C, paint } from '../world/oil/oilkit.js'
 import { hill, lift } from '../world/oil/oilground.js'
 import { barred } from '../world/oil/oilstory.js'
-import { BIRDS, CAT_BED, CONE, DOCS_AT, DRUMS_AT, FAULTS, GOLD, GORAN, HEAP, HIDES, LANE, LIFT, PIPE_R, POSTERS, RACE, RACE_BOARD, SAUNA, SAUNA_THINGS, SPEAKER, TRAIL, TRAIL_ENDS, VALVES, VEST, saunaThing } from '../world/oil/oilside.js'
-import { ARCHIVE_DONE, BARREL, BIRD_SAYS, DOCS, ENOUGH, FAULT_SAYS, NOTES, ROUNDS, TUNE, bowlTable, clock, createBowling, createCup, createDrums, createRace, createSlide, paceAt, raceTable, shows, turnValve } from './side.js'
+import { BIRDS, CAT_BED, CONE, DOCS_AT, DRUMS_AT, FAULTS, GOLD, GORAN, HIDES, LANE, LIFT, POSTERS, RACE, RACE_BOARD, SAUNA, SAUNA_THINGS, SPEAKER, TRAIL, TRAIL_ENDS, VALVES, VEST, saunaThing } from '../world/oil/oilside.js'
+import { HEAP, TUB, bogie, tub as tubParts } from '../world/oil/oiltub.js'
+import { ARCHIVE_DONE, BARREL, BIRD_SAYS, DOCS, ENOUGH, FAULT_SAYS, NOTES, ROUNDS, TUNE, bowlTable, clock, createBowling, createCup, createDrums, createRace, createTub, paceAt, raceTable, shows, turnValve } from './side.js'
 import { drawBoard, drawPoster } from './papers.js'
 
 const { sin, cos, PI, hypot, atan2, max, min, abs, exp } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v
@@ -21,7 +24,7 @@ const PAW = paint(0xb5a589, .5)
 // K: kept.side; hooks: line, paper(what or null), meter(null or { text, k }), save, dust(colour, ms), black
 export function createSideWorld(K, hooks) {
   let ctx = null, S = null, points = null, clockNow = 0, me = null, eye = null, riding = null, vWas = 0, xWas = 0, zWas = 0, roar = 0, burn = 1, tolled = 0, meterWas = null, brim = null
-  const throws = [], spots = {}, say = (who, text, secs = 6) => hooks.line([who, text], secs), sound = (n, ...a) => ctx.sound(n, ...a), kept = () => hooks.save()
+  const throws = [], spots = {}, say = (who, text, secs = 6) => hooks.line([who, text], secs), tell = (text, secs = 6) => say('', text, secs), sound = (n, ...a) => ctx.sound(n, ...a), kept = () => hooks.save()
   const near = (x, z, r) => abs(eye.x - x) < r && abs(eye.z - z) < r
   const loud = (x, z, r) => clamp(1 - hypot(eye.x - x, eye.z - z) / r, 0, 1) ** 1.6
   const y0 = (x, z) => lift(x, z) + hill(x, z)
@@ -58,14 +61,14 @@ export function createSideWorld(K, hooks) {
     if (cup.full < ENOUGH) { cup.drop(); hold(null); K.coffee = 'fraga'; kept(); return say('Göran', 'Det här är en fläck i en mugg. En gång till. Och gå den här gången.', 7) }
     const f = cup.full; cup.drop(); hold(null); K.coffee = 'klar'; K.card = true; kept(); sound('win'); say('Göran', f > .85 ? 'Inte en droppe! Du är bättre än Kaj. Här, ta mitt kort till personalhissen vid facklan.' : 'Halvfull. Som jag. Här, ta mitt kort till personalhissen vid facklan.', 10)
   }
-  function pour() { if (K.coffee !== 'fraga' && K.coffee !== 'kopp') return false; cup.fill(); K.coffee = 'kopp'; kept(); hold('kopp'); sound('coffee'); say('Du', 'Svart och kokhett. Tre hundra meter. Inte springa.'); return true }
+  function pour() { if (K.coffee !== 'fraga' && K.coffee !== 'kopp') return false; cup.fill(); K.coffee = 'kopp'; kept(); hold('kopp'); sound('coffee'); return true }
 
   // ----- the lift -----
   const lifted = { to: 0, cage: null, ding: false }
   function callLift(s) {
-    if (!K.card) return say('Hissen', 'Kortläsaren blinkar rött.', 4)
+    if (!K.card) return tell('Kortläsaren blinkar rött.', 4)
     const c = ctx.site.cage, at = c.y > (c.y0 + c.y1) / 2 ? 1 : 0, in_ = abs(me.x - LIFT.x) < .7 && abs(me.z - LIFT.z) < .75
-    if (!hooks.topped()) return say('Hissen', 'Kortet blinkar grönt, men hissen är låst uppifrån. Någon måste upp den andra vägen först.', 8)
+    if (!hooks.topped()) return tell('Kortet blinkar grönt, men hissen är låst uppifrån. Någon måste upp den andra vägen först.', 8)
     lifted.to = in_ ? 1 - at : s.up ? 1 : 0; lifted.ding = true; sound('liftOn')
   }
 
@@ -73,53 +76,63 @@ export function createSideWorld(K, hooks) {
   const wheels = {}
   function turn(s) {
     const how = turnValve(K, s.n); wheels[s.n].left = PI * 3; sound('valve')
-    if (how === 'ratt') { sound('hissDown'); say('Du', K.turned === 1 ? 'Den tystnade. En av tre.' : 'Den slutade droppa. Två av tre.', 4) } else if (how === 'fel') { roar = 6; sound('flareUp'); say('Du', K.note ? 'Fel ordning! Hela himlen lyser. Från början igen.' : 'Hoppsan. Det där hördes ända till Borgå. Det finns nog en ordning.', 6) } else if (how === 'slut') { sound('blowOut'); K.note = true; later(2.6, () => say('Du', 'Den slocknade. Man ser stjärnorna. Någonstans somnar en Kalle.', 7)) } else { roar = 3; sound('flareUp'); say('Du', 'Den tände igen. Förlåt, Kalle.', 4) }
+    if (how === 'ratt') sound('hissDown'); else if (how === 'fel') { roar = 6; sound('flareUp'); } else if (how === 'slut') { sound('blowOut'); K.note = true } else { roar = 3; sound('flareUp'); }
     kept()
   }
 
   // ----- the race -----
   const pace = { x: 0, z: 0 }, race = createRace((what, t) => {
-    if (what === 'start') { sound('bell'); say('Du', 'Kritpilarna. Lyktan där framme är Sivs rekord.', 4) } else if (what === 'port') sound('tick2'); else if (what === 'mal') { const best = !K.race || t < K.race; if (best) { K.race = Math.round(t * 10) / 10; kept(); boards.race.again(raceBoard) } sound(best ? 'win' : 'chime'); const n = raceTable(K.race).findIndex(r => r.you) + 1; say('Tavlan', `${clock(t)}. ${best ? `Plats ${n} på tavlan${n === 1 ? '. Siv blir galen' : ''}.` : `Ditt bästa är ${clock(K.race)}.`}`, 7) } else say('Du', what === 'av' ? 'Man måste sitta på cykeln.' : 'Kaj var snabbare.', 4)
+    if (what === 'start') sound('bell'); else if (what === 'port') sound('tick2'); else if (what === 'mal') { const best = !K.race || t < K.race; if (best) { K.race = Math.round(t * 10) / 10; kept(); boards.race.again(raceBoard) } sound(best ? 'win' : 'chime'); const n = raceTable(K.race).findIndex(r => r.you) + 1; tell(`${clock(t)}. ${best ? `Plats ${n} på tavlan${n === 1 ? '. Siv blir galen' : ''}.` : `Ditt bästa är ${clock(K.race)}.`}`, 7) } else tell(what === 'av' ? 'Man måste sitta på cykeln.' : 'Kaj var snabbare.', 4)
   }), boards = {}
   const raceBoard = c => drawBoard(c, 'RÖRLOPPET', raceTable(K.race).map(r => [r.name, clock(r.time), r.you]), 'Start vid kritstrecket. Bara Nästecykel.'), bowlBoard = c => drawBoard(c, 'NATTSKIFTETS BOWLING', bowlTable(K.bowl).map(r => [r.name, String(r.points), r.you]), bowl.playing ? `Omgång ${bowl.round}/${ROUNDS}:  ${bowl.rows.map(r => r.join(' ')).join('  |  ')}` : '')
 
-  // ----- the pipe -----
-  const slide = createSlide((what, t, hits) => {
-    if (what === 'small') { sound('bump', 1); sound('dong', 180, .5) } else if (what === 'forbi') sound('whoosh', clamp(slide.v / 14, .2, 1)); else {
-      const best = !K.slide || t < K.slide; if (best) K.slide = Math.round(t * 10) / 10; if (!hits && t < 45) K.clean = true; kept(); hooks.dust('#e6cf2a', 1500); sound('thud'); sound(hits ? 'chime' : 'win')
-      Object.assign(me, { x: HEAP.x - HEAP.r * 1.08, z: HEAP.z, y: y0(HEAP.x - HEAP.r, HEAP.z), pitch: 0, smooth: 0 }); me.yaw = PI / 2; say('Du', `${clock(t)}, ${hits ? `${hits} ${hits === 1 ? 'ventil' : 'ventiler'} i baken` : t < 45 ? 'inte en enda ventil' : 'hängande på sidan hela vägen'}. Svavel i skorna.`, 7); points.off()
+  // ----- the drum under the pipe -----
+  // (hiss: the steam out of the last valve hit, how much is left of it and where)
+  const tub = { group: null, bogie: null, swing: null, seat: null }, hiss = { left: 0, x: 0, y: 0, z: 0, wet: false }
+  const down = createTub((what, a, hits) => {
+    if (what === 'small') { sound('bump', 1); sound('dong', 180, .5); sound('hissDown'); const o = down.o, h = hypot(o.tx, o.tz) || 1; Object.assign(hiss, { left: 1, x: o.x - o.tz / h * sin(a.a) * TUB.wheel, y: o.y - cos(a.a) * TUB.wheel, z: o.z + o.tx / h * sin(a.a) * TUB.wheel }) }
+    else if (what === 'forbi') sound('whoosh', clamp(down.v / 24, .2, 1)); else if (what === 'skarv') sound('bump', clamp(down.v / 50, .05, .28)); else if (what === 'stopp') sound('bump', .5)
+    else if (what === 'slut') { sound('dong', 110, .8); sound('whoosh', 1) } else {
+      const best = !K.ride || a < K.ride; if (best) K.ride = Math.round(a * 10) / 10; if (!hits) K.clean = true; kept(); hooks.dust('#e6cf2a', 1500); sound('thud'); sound(hits ? 'chime' : 'win')
+      Object.assign(me, { x: HEAP.x + HEAP.r * 1.08, z: HEAP.z, y: y0(HEAP.x + HEAP.r, HEAP.z), yaw: PI / 2, pitch: 0, smooth: 0 }); tell(`${clock(a)}, ${hits || 'inga'} ${hits === 1 ? 'ventil' : 'ventiler'}`, 7)
     }
   })
+  // the drum where it is: its rollers along the pipe, what hangs from them swung out, the drum itself nearly level
+  function placeTub(t) {
+    const g = tub.group, o = down.o; g.visible = near(o.x, o.z, 260); if (!g.visible) return
+    g.position.set(o.x, o.y, o.z); g.rotation.set(0, atan2(-o.tz, o.tx), 0); const slope = Math.asin(clamp(o.ty, -1, 1)); tub.bogie.rotation.z = slope
+    tub.swing.rotation.set(down.on ? -down.a : -down.a + (ctx.reduce ? 0 : sin(t * 1.3) * .015), 0, slope * .35)
+  }
 
   // ----- the bowling -----
   const pins = [], lane = { barrel: null, base: 0 }, bowl = createBowling((what, a, b) => {
-    if (what === 'rulla') sound('rollBarrel', a) ; else if (what === 'kagla') sound('pins', clamp(a / 9, .15, 1)); else if (what === 'ranna') sound('thud'); else if (what === 'vagg') sound('dong', 92, .5); else if (what === 'slag') { if (b) sound('win'); say('Tavlan', b === 'strike' ? 'STRIKE! 10 + 10' : b === 'sparr' ? `Spärr! ${a} + 5` : a ? `${a} ${a === 1 ? 'kona' : 'koner'}` : 'Ränna.', 2.6); boards.bowl.again(bowlBoard) } else if (what === 'klar') {
-      const best = a > K.bowl; if (best) { K.bowl = a; kept() } boards.bowl.again(bowlBoard); sound(best ? 'win' : 'chime'); say('Tavlan', `${a} poäng. ${a > 78 ? 'Siv får fikat betalt i en månad. Av dig.' : best ? 'Personbästa.' : `Ditt bästa är ${K.bowl}.`}`, 7)
+    if (what === 'rulla') sound('rollBarrel', a) ; else if (what === 'kagla') sound('pins', clamp(a / 9, .15, 1)); else if (what === 'ranna') sound('thud'); else if (what === 'vagg') sound('dong', 92, .5); else if (what === 'slag') { if (b) sound('win'); tell(b === 'strike' ? 'STRIKE! 10 + 10' : b === 'sparr' ? `Spärr! ${a} + 5` : a ? `${a} ${a === 1 ? 'kona' : 'koner'}` : 'Ränna.', 2.6); boards.bowl.again(bowlBoard) } else if (what === 'klar') {
+      const best = a > K.bowl; if (best) { K.bowl = a; kept() } boards.bowl.again(bowlBoard); sound(best ? 'win' : 'chime'); tell(`${a} poäng. ${a > 78 ? 'Siv får fikat betalt i en månad. Av dig.' : best ? 'Personbästa.' : `Ditt bästa är ${K.bowl}.`}`, 7)
     }
   })
 
   // ----- the tanks -----
   const ringing = DRUMS_AT.map(() => 0), drums = createDrums((what, k) => {
-    if (what === 'spelad') { K.tune = true; K.heard = true; kept(); later(1.6, () => { play(.42, 1); say('Du', 'Nu spelar de själva.', 6) }); later(8, () => sound('win')) } else if (what === 'fel') say('Du', k > 1 ? 'Fel ton. Raden från början.' : 'Fel ton. Från början.', 3)
+    if (what === 'spelad') { K.tune = true; K.heard = true; kept(); later(1.6, () => play(.42, 1)); later(8, () => sound('win')) } else if (what === 'fel') tell(k > 1 ? 'Fel ton. Raden från början.' : 'Fel ton. Från början.', 3)
   })
   function strike(i, loudness = 1) { ringing[i] = 1; sound('tank', NOTES[i] / 2, loudness) }
   function play(gap, from) { TUNE.forEach((n, k) => later(k * gap + (k >= 7 ? gap : 0), () => { if (from) strike(n, max(.25, loud(DRUMS_AT[n].x, DRUMS_AT[n].z, 160))); else { sound('speaker', NOTES[n]); ringing[n] = max(ringing[n], .45) } })) }
 
   // ----- the cat -----
-  const cat = { group: null, lies: null, runs: null, head: null, tail: null, paws: [], run: 0, from: null, to: null, meow: 4, blink: 0 }
+  const cat = { her: null, bike: null, basket: null, paws: [], run: 0, from: null, to: null, meow: 4 }
   const HIDE = { efterlyst: 0, spar1: 1, spar2: 2, hungrig: 2, fisk: 2 }
   function lure(i) {
     if (K.cat === 'fisk') { hold('katt'); K.cat = 'famnen'; kept(); sound('purr'); return say('Bensa', 'Prrr.', 4) }
     if (i === 2) { if (K.cat !== 'hungrig') { K.cat = 'hungrig'; kept() } sound('meow', 1); return say('Bensa', 'Mjau. (Det betyder: gädda.)', 5) }
-    sound('hiss'); cat.from = HIDES[i]; cat.to = HIDES[i + 1]; cat.run = .001; K.cat = i ? 'spar2' : 'spar1'; kept(); say('Du', i ? 'Bensa! Kom tillba... Där for hon igen.' : 'Där är hon! Och där sprang hon.', 5)
+    sound('hiss'); cat.from = HIDES[i]; cat.to = HIDES[i + 1]; cat.run = .001; K.cat = i ? 'spar2' : 'spar1'; kept()
   }
 
   // ----- the sauna -----
   const sauna = { door: null, open: 0, things: {}, people: [], steam: 0 }
   function knock() {
-    if (K.bathed || K.sauna.length === SAUNA_THINGS.length) { if (!sauna.want) { sauna.want = true; sound('grind'); say('Cisternen', 'Handduk, skopa, vihta. Kom in, stäng dörren, det drar.', 6) } return }
+    if (K.bathed || K.sauna.length === SAUNA_THINGS.length) { if (!sauna.want) { sauna.want = true; sound('grind'); tell('Handduk, skopa, vihta. Kom in, stäng dörren, det drar.', 6) } return }
     K.knocked = true; kept(); sound('dong', 140, .5); const miss = SAUNA_THINGS.filter(t => !K.sauna.includes(t.id)).map(t => ({ handduk: 'handduk', skopa: 'skopa', vihta: 'björkvihta' }[t.id]))
-    later(.9, () => say('Cisternen', `Det är tomt här. ${K.sauna.length ? 'Och du saknar' : 'Man behöver'} ${miss.join(miss.length === 2 ? ' och ' : ', ').replace(/, ([^,]*)$/, ' och $1')}.`, 7))
+    later(.9, () => tell(`Det är tomt här. ${K.sauna.length ? 'Och du saknar' : 'Man behöver'} ${miss.join(miss.length === 2 ? ' och ' : ', ').replace(/, ([^,]*)$/, ' och $1')}.`, 7))
   }
   const STONES = { x: SAUNA.x + 3.4, z: SAUNA.z + 1.6 }
   const BASTU = ['Bra bad. Ett till.', 'Känner du? Så luktar 1975.', 'Tre bad! Nu är du en av oss. Alltså i bastun. Inte det andra gänget.']
@@ -129,7 +142,7 @@ export function createSideWorld(K, hooks) {
   const vest = { mesh: null }
   function report() {
     if (K.diploma) return hooks.paper(DIPLOMA)
-    if (K.faults.length < FAULTS.length) return say('Lådan', `Rapporten ska ha ${FAULTS.length} bilder. Du har ${K.faults.length}.`, 5)
+    if (K.faults.length < FAULTS.length) return tell(`Rapporten ska ha ${FAULTS.length} bilder. Du har ${K.faults.length}.`, 5)
     sound('page'); K.diploma = true; kept(); later(.8, () => sound('win')); hooks.paper(DIPLOMA)
   }
   const DIPLOMA = { kind: 'diplom', head: 'Årets skyddsinspektör', body: ['Tio tokigheter fotograferade.', 'Antal rapporterade: 0.', 'Näste tackar för gott samarbete.', 'Rapporten har arkiverats i pannan.'], art: 'helmet' }
@@ -137,21 +150,22 @@ export function createSideWorld(K, hooks) {
   const perch = (b, n) => { const [x, z, h] = b.at[n]; return [x, y0(x, z) + h, z] }
   // a picture taken: true if it was of something here
   function shoot(camera) {
+    if (!eye) return false
     const e = { x: eye.x, y: eye.y, z: eye.z, yaw: me.yaw, pitch: me.pitch, fov: camera?.fov ?? 68 }
+    // (a bird too small in the picture: not one to keep, nor one of the ship)
     let small = false
     for (const b of birds) {
       const s = b.fly ? null : shows(e, { x: b.x, y: b.y + b.size * .5, z: b.z }, b.size, .06); if (!s) continue
-      if (s === 'liten') { small = 'En fågel. Men på bilden är den en prick. Zooma, eller smyg närmare.'; continue }
+      if (s === 'liten') { small = true; continue }
       const first = !K.birds.includes(b.id); if (first) { K.birds.push(b.id); kept(); sound(K.birds.length === BIRDS.length ? 'win' : 'chime') }
-      const [n, t] = BIRD_SAYS[b.id]; say(n, first ? t : 'Den är redan med. Den vet om det.', 7); if (first && K.birds.length === BIRDS.length) later(7.2, () => say('Du', 'Alla sex. Redaktören kommer att gråta. Det blir post.', 6)); return true
+      const [n, t] = BIRD_SAYS[b.id]; tell(`${n}. ${first ? t : 'Den är redan med. Den vet om det.'}`, 7); return true
     }
     if (K.vest) for (const f of FAULTS) {
       const s = shows(e, { x: f.x, y: y0(f.x, f.z) + f.y, z: f.z }, 1.7, .11); if (!s || s === 'liten') continue
       const first = !K.faults.includes(f.id); if (first) { K.faults.push(f.id); kept(); sound('stamp') }
-      const [n, t] = FAULT_SAYS[f.id]; say(`${n} · ${K.faults.length} av ${FAULTS.length}`, first ? t : 'Redan noterad.', 7); return true
+      const [n, t] = FAULT_SAYS[f.id]; tell(`${n}, ${K.faults.length} av ${FAULTS.length}. ${first ? t : 'Redan noterad.'}`, 7); return true
     }
-    if (small) { say('Du', small, 5); return true }
-    return false
+    return small
   }
   function fly(b) { if (b.at.length < 2 || b.fly) return; b.fly = .001; b.p = perch(b, b.n); b.n = 1 - b.n; b.q = perch(b, b.n); sound('flap', loud(b.x, b.z, 60)) }
 
@@ -162,7 +176,7 @@ export function createSideWorld(K, hooks) {
     held.group = new THREE.Group(); c.scene.add(held.group)
     const things = { kopp: part(s => { s.lathe(0, 0, 0, [[0, .004], [.032, .004], [.04, .09], [.037, .09], [.03, .012], [0, .012]], C.white, { seg: 18 }); s.lathe(0, .072, 0, [[.036, 0], [0, 0]], paint(0x24140c, .9), { seg: 16 }); s.pipe([[.038, .074, 0], [.066, .068, 0], [.062, .03, 0], [.036, .026, 0]], .006, C.white, { seg: 6 }); s.lathe(0, .03, 0, [[.0352, 0], [.0368, .02]], C.naste, { seg: 18, fine: true }) }), fisk: pike(), hjalm: null }
     for (const [k, b] of Object.entries(things)) if (b) { const g = mesh(b); g.visible = false; held.group.add(held.things[k] = g) }
-    { const g = new THREE.Group(), b = mesh(catBody('ligger')), h = mesh(catHead()); h.position.set(.21, .17, 0); g.add(b, h); g.visible = false; held.group.add(held.things.katt = g) }
+    { const g = new THREE.Group(); g.visible = false; held.group.add(held.things.katt = g) }
     { const b = new Buf(), at = (k, r, y) => b.v(cos(PI * k / 24) * r, y, -sin(PI * k / 24) * r, 0, -1, 0, GOLD); for (let k = 3; k < 21; k++) { b.q(at(k, .15, .012), at(k + 1, .15, .012), at(k + 1, .215, 0), at(k, .215, 0)); b.q(at(k, .215, 0), at(k + 1, .215, 0), at(k + 1, .222, .014), at(k, .222, .014)) } brim = mesh(b) }
     brim.visible = false; c.scene.add(brim)
     // Göran, and the ones in the sauna
@@ -173,6 +187,7 @@ export function createSideWorld(K, hooks) {
     // the lift, the valves' wheels
     lifted.cage = put(mesh(part(s => { const h = LIFT.half - .06; s.box(0, -.04, 0, h * 2, .08, h * 2, C.grate); s.box(0, 2.3, 0, h * 2, .08, h * 2, C.yellow); for (const x of [-h, h]) { for (const z of [-h, h]) s.bar(x, 0, z, x, 2.3, z, .06, C.yellow); s.bar(x, 1.05, -h, x, 1.05, h, .05, C.yellow) } s.box(h - .06, 1.1, .3, .06, .3, .2, C.dark); s.box(h - .1, 1.25, .3, .03, .06, .06, C.hot) })), LIFT.x, S.cage.y, LIFT.z)
     for (const v of VALVES) { const g = put(mesh(part(s => { s.ring(0, 0, 0, .34, .06, C.red, { seg: 20 }); for (let k = 0; k < 3; k++) { const a = k * PI / 3; s.bar(cos(a) * .34, 0, sin(a) * .34, -cos(a) * .34, 0, -sin(a) * .34, .04, C.red) } s.cyl(0, -.12, 0, .05, .16, C.steel, { seg: 8 }) })), v.x, y0(v.x, v.z) + 1.42, v.z); g.left = 0; wheels[v.id] = g }
+    { const g = tub.group = new THREE.Group(); g.add(tub.bogie = mesh(part(bogie)), tub.swing = mesh(part(tubParts))); c.scene.add(g) }
     // the boards and posters
     { const { x, z } = RACE_BOARD; boards.race = board(2.6, 1.62, raceBoard, x, y0(x, z) + 1.8, z + .045, 0) } boards.bowl = board(7.4, 4.62, bowlBoard, LANE.x + LANE.l + .98, y0(LANE.x + LANE.l, LANE.z) + 2.45, LANE.z, -PI / 2)
     for (const p of POSTERS) board(.62, .83, drawPoster, p.x + sin(p.a) * .06, y0(p.x, p.z) + 1.45, p.z + cos(p.a) * .06, p.a, .75)
@@ -182,7 +197,7 @@ export function createSideWorld(K, hooks) {
     const cone = part(s => { s.box(0, 0, 0, .4, .035, .4, C.black); s.lathe(0, .03, 0, [[.15, 0], [.035, .62], [0, .63]], CONE, { seg: 14 }); s.lathe(0, .03, 0, [[.112, .22], [.083, .37]], C.white, { seg: 14, fine: true }) }), one = mesh(cone)
     for (let k = 0; k < 10; k++) { const g = k ? one.clone() : one; pins.push(put(g, 0, -50, 0)) }
     // the cat, her prints
-    cat.group = new THREE.Group(); cat.lies = mesh(catBody('ligger')); cat.runs = mesh(catBody('springer')); cat.head = mesh(catHead()); cat.tail = mesh(catTail()); cat.group.add(cat.lies, cat.runs, cat.head, cat.tail); c.scene.add(cat.group)
+    cat.her = createCat(mesh); cat.bike = new THREE.Group(); cat.basket = new THREE.Group(); cat.bike.add(cat.basket); c.scene.add(cat.her.root, cat.bike)
     TRAIL_ENDS.forEach((to, i) => {
       const b = new Buf(), dot = (x, z, r) => { const y = y0(x, z) + .05, v = (a, d) => b.v(x + cos(a) * d, y, z + sin(a) * d, 0, 1, 0, PAW), m = v(0, 0); for (let k = 0; k < 6; k++) b.t(m, v(k / 6 * PI * 2, r), v((k + 1) / 6 * PI * 2, r)) }
       for (let k = i ? TRAIL_ENDS[i - 1] : 0; k < to; k++) { const [ax, az] = TRAIL[k], [bx, bz] = TRAIL[k + 1], l = hypot(bx - ax, bz - az), ux = (bx - ax) / l, uz = (bz - az) / l; for (let d = 0, n = 0; d < l; d += .55, n++) { const w = sin(d * .23 + k) * .5, e = n % 2 ? .13 : -.13, x = ax + ux * d - uz * (w + e), z = az + uz * d + ux * (w + e); dot(x, z, .085); for (const q of [-.09, -.03, .03, .09]) dot(x + ux * (.12 - abs(q) * .3) - uz * q, z + uz * (.12 - abs(q) * .3) + ux * q, .034) } }
@@ -208,7 +223,8 @@ export function createSideWorld(K, hooks) {
       case 'loyly': return !sauna.want || sauna.steam > .2
       case 'bastusak': return K.sauna.includes(s.n)
       case 'hiss': return abs(S.cage.y - (lifted.to ? S.cage.y1 : S.cage.y0)) > .01
-      case 'bowla': case 'rutsch': return !!held.what
+      case 'rutsch': return !!held.what || !down.home
+      case 'bowla': return !!held.what
       default: return false
     }
   }
@@ -221,33 +237,37 @@ export function createSideWorld(K, hooks) {
       case 'hiss': callLift(s); return true
       case 'lapp': K.note = true; kept(); sound('page'); hooks.paper({ head: 'Till den som kan stänga den satans facklan', body: ['Jag sover i vindskyddet. Försöker.', 'Tre ventiler. Först den som SJUNGER. Sen den som GRÅTER. Sist den som FRYSER.', 'Söder om kloten, bakom aulan, öster om lastbilarna. Tar du fel ordning så hör vi det allihop. /Kalle'] }); return true
       case 'ventil': turn(s); return true
-      case 'rutsch': slide.start(); me.yaw = atan2(-slide.o.tx, -slide.o.tz); sound('whoosh', 1); return true
+      case 'rutsch': down.start(); heading = me.yaw = atan2(-down.o.tx, -down.o.tz); me.pitch = -.1; sound('grind'); return true
       case 'bowla': bowl.start(); me.yaw = -PI / 2; me.pitch = -.14; boards.bowl.again(bowlBoard); return true
       case 'cistern': strike(s.n); if (!waits.some(w => w[2])) drums.hit(s.n); return true
-      case 'hogtalare': K.heard = true; kept(); play(.5, 0); say('Högtalare 4', 'Och nu, för nattskiftet: Blinka lilla fackla.', 6); return true
+      case 'hogtalare': K.heard = true; kept(); play(.5, 0); tell('Och nu, för nattskiftet: Blinka lilla fackla.', 6); return true
       case 'affisch': if (!K.cat) { K.cat = 'efterlyst'; kept() } sound('page'); hooks.paper({ head: 'Bortsprungen: Bensa', body: ['Röd, rund, lyssnar inte. Gillar gädda.', 'Sågs senast vid matsalen. Följ tassarna.', 'Hittelön: hennes tacksamhet (0 euro).'], art: 'bensa' }); return true
       case 'katt': lure(s.n); return true
-      case 'coldroom': if (K.cat !== 'hungrig') return false; K.cat = 'fisk'; hold('fisk'); kept(); sound('page'); say('Du', 'En förvånad gädda. Nu är vi två.', 5); return true
-      case 'korg': K.cat = 'hemma'; hold(null); kept(); sound('purr'); later(1.5, () => sound('win')); say('Du', 'Hemma. Hon låtsas att hon aldrig varit borta.', 6); return true
+      case 'coldroom': if (K.cat !== 'hungrig') return false; K.cat = 'fisk'; hold('fisk'); kept(); sound('page'); return true
+      case 'korg': K.cat = 'hemma'; hold(null); kept(); sound('purr'); later(1.5, () => sound('win')); return true
       case 'bastu': knock(); return true
       case 'loyly': throwWater(); return true
-      case 'bastusak': K.sauna.push(s.n); sauna.things[s.n].visible = false; kept(); sound('chime'); say('Du', { handduk: 'En handduk med Nästes logga. Mjuk som råolja.', skopa: 'En skopa. Kocken har nitton till.', vihta: 'Färsk björk. Någon har glömt sin vihta.' }[s.n], 5); return true
-      case 'vast': K.vest = true; vest.mesh.visible = false; kept(); sound('zip'); say('Du', 'Väst och hjälm. Nu är jag skyddsinspektör. Tio tokigheter ska på bild.', 6); return true
+      case 'bastusak': K.sauna.push(s.n); sauna.things[s.n].visible = false; kept(); sound('chime'); return true
+      case 'vast': K.vest = true; vest.mesh.visible = false; kept(); sound('zip'); return true
       case 'rapport': report(); return true
       default: return false
     }
   }
 
-  // the player's own hands taken over: on the pipe, and at the bowling. True while it lasts; sets the eyes
-  const v3 = new THREE.Vector3(), up = new THREE.Vector3()
+  // the player's own hands taken over: in the drum under the pipe, and at the bowling. True while it lasts; sets the eyes
+  const v3 = new THREE.Vector3()
+  let heading = 0
   function control(dt, input, eyes, view) {
-    if (slide.on) {
-      slide.step(dt, input.s); const o = slide.o, h = hypot(o.tx, o.tz) || 1, rx = -o.tz / h, rz = o.tx / h, sit = PIPE_R + .82, y = o.y + (slide.s < 52 ? lift(LIFT.x, LIFT.z) * (1 - slide.s / 52) : 0)
-      if (!slide.on) return true
-      eyes.set(o.x + rx * sin(slide.a) * sit, y + cos(slide.a) * sit, o.z + rz * sin(slide.a) * sit); me.x = o.x; me.y = y; me.z = o.z
-      // (the look follows the pipe, and can still be turned a little by the mouse)
-      const want = atan2(-o.tx, -o.tz), d = atan2(sin(want - me.yaw), cos(want - me.yaw)); me.yaw += d * (1 - exp(-dt * 5)); me.pitch += (clamp(Math.asin(clamp(o.ty, -1, 1)) * .75 - .12, -.9, .3) - me.pitch) * (1 - exp(-dt * 4))
-      view.roll = ctx.reduce ? 0 : -slide.a * .55; const k = ctx.reduce ? 0 : slide.shake; view.pitch = sin(clockNow * 61) * .03 * k; view.yaw = sin(clockNow * 47) * .02 * k
+    if (down.on) {
+      down.step(dt, input.s)
+      if (!down.on) { view.roll = view.pitch = view.yaw = 0; return true }
+      const o = down.o, h = hypot(o.tx, o.tz) || 1, rx = -o.tz / h, rz = o.tx / h, k = ctx.reduce ? 0 : down.shake
+      if (down.air) eyes.set(down.air.x, down.air.y, down.air.z)
+      else eyes.set(o.x + rx * sin(down.a) * TUB.eye - o.tx * TUB.back, o.y - cos(down.a) * TUB.eye, o.z + rz * sin(down.a) * TUB.eye - o.tz * TUB.back)
+      me.x = eyes.x; me.y = eyes.y - TUB.floor + TUB.eye; me.z = eyes.z
+      // (the look turns with the drum, and is the player's own to turn from there)
+      const now = atan2(-o.tx, -o.tz); me.yaw += atan2(sin(now - heading), cos(now - heading)); heading = now
+      view.roll = ctx.reduce || down.air ? 0 : down.a * .4 * cos(me.yaw - heading); view.pitch = sin(clockNow * 61) * .03 * k; view.yaw = sin(clockNow * 47) * .02 * k
       return true
     }
     if (bowl.playing) {
@@ -265,7 +285,7 @@ export function createSideWorld(K, hooks) {
     start, off, use, control, shoot,
     // what the prompt says while it lasts, or null
     get busy() {
-      if (slide.on) { busy.prompt = null; return busy }
+      if (down.on) { busy.prompt = null; return busy }
       if (bowl.playing) { busy.prompt = bowl.phase === 'sikta' ? 'Rulla' : null; return busy }
       return null
     },
@@ -295,6 +315,9 @@ export function createSideWorld(K, hooks) {
       if (any || world.rang) { let i = 0, b = 0; for (let k = 0; k < 6; k++) if (ringing[k] > b) { b = ringing[k]; i = k } const d = DRUMS_AT[i], y = lift(d.x, d.z); for (let k = 0; k < 20; k++) { const a = k / 20 * PI * 2 + t, r = d.r + .4 + (1 - b) * 3; points.set(14 + k, d.x + cos(a) * r, y + d.h * (.35 + .6 * (1 - b)), d.z + sin(a) * r, any ? 1.6 * b : 0, 1.8 * b, 1.4 * b, .5 * b) } world.rang = any; send = true }
       // the steam off the sauna's stones: rolls up under the roof and out over the benches
       if (sauna.steam > 0 || world.damp) { const y = lift(SAUNA.x, SAUNA.z), k = 1 - sauna.steam; for (let i = 0; i < 12; i++) { const a = i * 2.4, r = (.3 + k * 3.6) * (.5 + (i % 4) * .22), b = sauna.steam > 0 ? .16 * Math.sqrt(sauna.steam) : 0; points.set(40 + i, STONES.x + cos(a) * r - k * 1.5, y + 1.1 + min(1.5, k * 5) + (i % 3) * .3, STONES.z + sin(a) * r - k * 1.2, b ? 1.6 + k * 3.4 : 0, b, b * .94, b * .84) } world.damp = sauna.steam > 0; send = true }
+      // the drum: back up when nobody is in it; steam out of a valve that was hit
+      down.back(dt); placeTub(t)
+      if (hiss.left > 0 || hiss.wet) { hiss.left = max(0, hiss.left - dt * .55); const k = 1 - hiss.left; for (let i = 0; i < 12; i++) { const a = i * 2.4, r = (.15 + k * 1.6) * (.4 + (i % 4) * .2), b = hiss.left > 0 ? .3 * hiss.left : 0; points.set(i, hiss.x + cos(a) * r, hiss.y - .3 + k * 1.4 + (i % 3) * .2, hiss.z + sin(a) * r, b ? .5 + k * 2 : 0, b, b, b * .95) } hiss.wet = hiss.left > 0; send = true }
       if (send) points.send()
       // the bowling lane
       const byLane = near(LANE.x + 15, LANE.z, 110); lane.barrel.visible = byLane && bowl.playing
@@ -312,30 +335,31 @@ export function createSideWorld(K, hooks) {
       const bob = ride ? 0 : sin((me.stride ?? 0) * 4) * .006
       if (held.what === 'kopp') { const g = held.things.kopp; g.position.set(.2, -.25 + bob, -.42); g.rotation.set(0, .6, ctx.reduce ? 0 : sin(t * 3) * .02) }
       if (held.what === 'fisk') { const g = held.things.fisk; g.position.set(.2, -.27 + bob, -.62); g.rotation.set(.15, 2.75, .3) }
-      if (held.what === 'katt') { const g = held.things.katt; if (ride?.kind === 'bike') { const c = cos(ride.h), s = sin(ride.h); v3.set(ride.x + c * .62, ride.y + 1.0, ride.z - s * .62).sub(camera.position); g.position.copy(v3.applyQuaternion(camera.quaternion.clone().invert())); g.quaternion.copy(camera.quaternion).invert().multiply(turned.setFromAxisAngle(up.set(0, 1, 0), ride.h)); g.children[1].rotation.y = sin(t * .6) * .7 } else { g.position.set(.06, -.4 + bob, -.46); g.rotation.set(0, 2.2, .1); g.children[1].rotation.y = sin(t * .7) * .4 } if (hit > 3) { sound('meow', 1); say('Bensa', 'MJAU!', 2.5) } }
-      brim.visible = K.vest && !K.diploma && !slide.on; if (brim.visible) { brim.quaternion.copy(camera.quaternion); brim.position.copy(camera.position).add(v3.set(0, .155, -.03).applyQuaternion(camera.quaternion)) }
+      if (held.what === 'katt') { const g = held.things.katt; if (ride?.kind === 'bike') { standBike(cat.bike, cat.basket, ride); cat.her.pose({ t, look: sin(t * .6) * .7 }) } else { g.position.set(.06, -.4 + bob, -.46); g.rotation.set(0, 2.2, .1); cat.her.pose({ t, look: sin(t * .7) * .4 }) } if (hit > 3) { sound('meow', 1); say('Bensa', 'MJAU!', 2.5) } }
+      brim.visible = K.vest && !K.diploma && !down.on; if (brim.visible) { brim.quaternion.copy(camera.quaternion); brim.position.copy(camera.position).add(v3.set(0, .155, -.03).applyQuaternion(camera.quaternion)) }
       // what is counted on the screen
-      const m = race.on ? { text: `${clock(race.time)} · ${race.left} portar kvar`, k: 1 - race.left / (RACE.length + 1) } : cup.warm && held.what === 'kopp' ? { text: `Koppen ${Math.round(cup.full * 100)} %`, k: cup.full, low: cup.full < ENOUGH } : bowl.playing ? { text: `Omgång ${bowl.round} av ${ROUNDS} · ${bowl.points} poäng${bowl.phase === 'sikta' ? ' · Kraft' : ''}`, k: bowl.phase === 'sikta' ? bowl.power : 0 } : slide.on ? { text: `${clock(slide.t)} · ${Math.round(slide.v * 3.6)} km/h`, k: slide.s / 314 } : null
+      const m = race.on ? { text: `${clock(race.time)} · ${race.left} portar kvar`, k: 1 - race.left / (RACE.length + 1) } : cup.warm && held.what === 'kopp' ? { text: `Koppen ${Math.round(cup.full * 100)} %`, k: cup.full, low: cup.full < ENOUGH } : bowl.playing ? { text: `Omgång ${bowl.round} av ${ROUNDS} · ${bowl.points} poäng${bowl.phase === 'sikta' ? ' · Kraft' : ''}`, k: bowl.phase === 'sikta' ? bowl.power : 0 } : down.on ? { text: `${clock(down.t)} · ${Math.round(down.v * 3.6)} km/h`, k: down.k } : null
       if (m || meterWas) hooks.meter(m); meterWas = m
       // (the loudspeaker plays now and then by itself)
       if ((tolled += dt) > 75 && !waits.length && near(SPEAKER.x, SPEAKER.z, 70)) { tolled = 0; play(.5, 0) }
     },
     dispose() { for (const t of throws) t.dispose() },
   }
-  const turned = new THREE.Quaternion()
 
   function stepCat(dt, t) {
     const i = K.cat === 'hemma' ? -1 : HIDE[K.cat ?? 'efterlyst'], h = i === undefined ? null : i < 0 ? { x: CAT_BED.x, z: CAT_BED.z, y: .1 } : HIDES[i]
     cat.paws.forEach((m, k) => { m.visible = K.cat !== 'hemma' && k <= { efterlyst: 0, spar1: 1, spar2: 2, hungrig: 2, fisk: 2 }[K.cat ?? 'efterlyst'] && near((TRAIL[k ? TRAIL_ENDS[k - 1] : 0][0] + TRAIL[TRAIL_ENDS[k]][0]) / 2, 190, 120) })
-    const g = cat.group
-    if (!h) { g.visible = false; return }
+    const g = cat.her.root, basket = riding?.kind === 'bike', up = K.cat !== 'famnen' ? ctx.scene : basket ? cat.basket : held.things.katt
+    // (carried: in one's arms, or in the bicycle's basket with her paws on its rim. Posed with the hands, in update)
+    if (g.parent !== up) { up.add(g); if (basket) g.position.set(.74, 1, 0); else g.position.set(0, 0, 0); g.rotation.set(0, 0, basket ? .3 : 0) }
+    if (!h) { g.visible = true; return }
     if (cat.run > 0) {
       cat.run += dt; const { from, to } = cat, d = hypot(to.x - from.x, to.z - from.z), k = cat.run * 8.5, a = atan2(-(to.z - from.z), to.x - from.x), x = from.x + cos(a) * k, z = from.z - sin(a) * k
-      g.visible = true; g.position.set(x, y0(x, z) + abs(sin(cat.run * 13)) * .16 + max(0, from.y * (1 - cat.run * 3)), z); g.rotation.set(0, a, sin(cat.run * 13) * .14); cat.lies.visible = false; cat.runs.visible = true; cat.head.position.set(.25, .35, 0); cat.tail.position.set(-.22, .32, 0); cat.tail.rotation.set(0, 0, -.3)
+      g.visible = true; g.position.set(x, y0(x, z) + abs(sin(cat.run * BEAT)) * .16 + max(0, from.y * (1 - cat.run * 3)), z); g.rotation.set(0, a, sin(cat.run * BEAT) * .14); cat.her.pose({ t, run: cat.run, near: near(x, z, 16) })
       if (cat.run > 4.5 || k > d) cat.run = 0
       return
     }
-    g.visible = near(h.x, h.z, 80); if (g.visible) { g.position.set(h.x, y0(h.x, h.z) + h.y, h.z); cat.lies.visible = true; cat.runs.visible = false; const a = atan2(-(eye.z - h.z), eye.x - h.x); g.rotation.set(0, i === -1 ? .7 : .4, 0); cat.head.position.set(.2, .17 + sin(t * 1.7) * .004, 0); cat.head.rotation.y = i === -1 ? .3 : clamp(atan2(sin(a - .4), cos(a - .4)), -1.3, 1.3); cat.lies.scale.set(1, 1 + sin(t * 1.7) * .02, 1); cat.tail.position.set(-.2, .09, 0); cat.tail.rotation.set(0, .5 + sin(t * 1.3) * .5, 0) }
+    g.visible = near(h.x, h.z, 80); if (g.visible) { g.position.set(h.x, y0(h.x, h.z) + h.y, h.z); g.rotation.set(0, i === -1 ? .7 : .4, 0); const a = atan2(-(eye.z - h.z), eye.x - h.x) - .4; cat.her.pose({ t, asleep: i === -1, look: clamp(atan2(sin(a), cos(a)), -1.3, 1.3), near: near(h.x, h.z, 16) }) }
     if ((cat.meow -= dt) < 0) { cat.meow = 6 + (t * 7 % 5); const k = loud(h.x, h.z, 75); if (k > .04) sound(i === -1 ? 'purr' : 'meow', k) }
   }
   function stepBirds(dt, t) {
