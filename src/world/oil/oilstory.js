@@ -6,6 +6,7 @@
 import { fenceRuns, NASTE_CSS } from '../refineryplan.js'
 import { dSeg } from '../geo.js'
 import { PAINT as C, once, paint } from './oilkit.js'
+import { mug } from './oilfurniture.js'
 import { stairHalf, stairTower, catwalk, WALK } from './oilunits.js'
 import { FLARES } from '../refineryplan.js'
 import { RACK_PATHS, SEA, X, Z, hill, inside, lift, mapX, mapZ } from './oilground.js'
@@ -62,6 +63,18 @@ const ROWS = [[-5.2, 251, 283], [3.6, 246, 283], [9.6, 246, 283], [15.6, 246, 28
 const stacked = (r, x) => 3 + (abs(sin(x * 12.9898 + r * 78.233) * 43758.5453) % 1 > .3 ? 1 : 0) + (abs(sin(x * 3.17 + r * 9.1) * 4378.5) % 1 > .82 ? 1 : 0)
 export const DRUMS = ROWS.reduce((n, [, a, b], r) => { for (let x = a + .65; x < b; x += 1.3) n += stacked(r, x) * 8; return n }, 0)
 
+// The pedestrian lane runs down the loading aisle and round the ends of the stacks.
+// Stop short of the ladder supports so there is room to walk round to the rungs.
+function storeLane(s) {
+  const start = STORE.x0 + .6, turn = STORE.x1 - 1.55, aisle = STORE.door.z, end = LADDER.z - 2
+  for (const side of [-.7, .7]) {
+    const x = turn - side, z = aisle + side, length = x + .06 - start
+    s.box(start + length / 2, .05, z, length, .008, .12, C.yellow)
+    s.box(x, .05, (z + .06 + end) / 2, .12, .008, end - z - .06, C.yellow)
+  }
+  s.sign('TAKSTEGE  →', STORE.x1 - .16, 2.4, aisle, 3.2, .68, -PI / 2, NASTE)
+}
+
 function store(s) {
   const { x0, z0, x1, z1, h, door } = STORE, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0, t = .3, d0 = door.z - door.w / 2, d1 = door.z + door.w / 2
   s.chunk('store')
@@ -100,19 +113,31 @@ function store(s) {
   })
   // the ones that came back in 1975, by themselves; and what is to be loaded, on a board inside the door
   s.chunk('storethings', { near: 60 })
+  storeLane(s)
+  for (const [z, a, b] of ROWS) s.soft((a + b) / 2, .05, z, b - a + 1, 3.25, { k: .65, r: .48 })
+  s.soft(241.1, .05, 14.7, 2.8, 2.8, { k: .6, r: .5 })
   for (let k = 0; k < 9; k++) s.lathe(240.4 + (k % 3) * .7, .03, 14 + (k / 3 | 0) * .7, [[.29, 0], [.29, .88], [0, .85]], C.iron, { seg: 12, sharp: true })
-  s.wall(241.1, 14.7, 2, 2, -1, .91); s.sign('M/T ENSKERI 1975\nRETUR', 241.1, 1.35, 15.5, 1.9, .6, PI, { bg: '#efe6cc', fg: '#4a2a18', glow: .3, double: true }); s.bar(241.1, .9, 15.52, 241.1, 1.1, 15.52, .05, C.dark)
+  s.wall(241.1, 14.7, 2, 2, -1, .91); s.sign('M/T ENSKERI 1975\nRETUR', 241.1, 1.7, 15.5, 1.9, .6, PI, { bg: '#efe6cc', fg: '#4a2a18', glow: .3, double: true }); s.bar(241.1, .9, 15.52, 241.1, 1.46, 15.52, .05, C.dark)
+  // The night shift has found a use for the returned drums.
+  s.sign('INGA KAFFEMUGGAR PÅ FATEN', 241.1, .76, 15.705, 1.7, .22, 0, { bg: '#b8291f', glow: .35 })
+  mug(s, 241.8, .89, 15.4, 2); mug(s, 240.4, .89, 15.4)
+  s.lathe(241.8, .89, 15.2, [[.075, 0], [.075, .23], [.045, .27], [.045, .3], [0, .3]], C.naste, { seg: 12, fine: true })
+  s.cyl(241.8, 1.16, 15.2, .052, .05, C.silver, { seg: 12, fine: true })
   s.box(245.2, 1.1, 5.7, .1, 1.6, 4.2, C.dark); for (const e of [-1.9, 1.9]) s.bar(245.2, 0, 5.7 + e, 245.2, 1.2, 5.7 + e, .1, C.dark)
   s.sign(`EAGLE S\n${String(DRUMS).replace(/(\d)(\d{3})$/, '$1 $2')} FAT ARSENIK`, 245.13, 1.9, 5.7, 4, 1.4, -PI / 2, { bg: '#f4f0e2', fg: '#16221d', glow: .6 })
   // the ladder up to the hatch
   s.chunk('storeladder'); s.ladder(LADDER.x, LADDER.z, 1, 0, .03, h); for (const e of [-.5, .5]) s.bar(LADDER.x + .72, 0, LADDER.z + e, LADDER.x + .72, h - .3, LADDER.z + e, .16, C.steel)
   for (let y = 4; y < h - 1; y += 4) s.bar(LADDER.x + .72, y, LADDER.z, x1 - .2, y, LADDER.z, .12, C.steel)
-  s.wall(LADDER.x + .72, LADDER.z, .16, 1.2, 0, h - 1); s.lamp(LADDER.x + .72, 3, LADDER.z + .75, 'green', 1.8); s.sign('TAK', LADDER.x + .6, 2.6, LADDER.z, .9, .4, -PI / 2, NASTE)
+  s.wall(LADDER.x + .72, LADDER.z, .16, 1.2, 0, h - 1); s.lamp(LADDER.x + .72, 3, LADDER.z + .75, 'green', 1.8)
+  // On the outside of the cage's first hoop, clear of the rungs.
+  s.sign('TAK', LADDER.x - .45, 2.46, LADDER.z, .75, .32, -PI / 2, NASTE)
   // the roof, open at the hatch and where the bridge leaves it
   s.chunk('storeroof')
   const [a0, c0, a1, c1] = HATCH, plate = (u0, v0, u1, v1, rail) => s.floor(u0, v0, u1, v1, h, { see: false, p: C.conc2, thick: .3, rail, edge: false, name: 'store' })
   plate(x0 - .3, z0 - .3, a0, z1 + .3, { n: [[BRIDGE.x - .8, BRIDGE.x + .8]], s: true, w: true }); plate(a1, z0 - .3, x1 + .3, z1 + .3, { n: true, s: true, e: true }); plate(a0, z0 - .3, a1, c0, { n: true }); plate(a0, c1, a1, z1 + .3, { s: true })
   s.rail(a0, c0, a0, c1, h); s.rail(a0, c0, a1, c0, h); s.rail(a0, c1, a1, c1, h)
+  // On the middle rail, below the view of Eagle S as one steps off the ladder.
+  s.sign('FOTOGRAFERING FÖRBJUDEN', x1 + .21, h + .56, LADDER.z, 1.9, .28, -PI / 2, { bg: '#b8291f', glow: .5 })
   s.lamp(BRIDGE.x - 1, h + 2.4, z0 + .4, 'cold', 1.4); s.bar(BRIDGE.x - 1, h, z0 + .4, BRIDGE.x - 1, h + 2.4, z0 + .4, .06, C.steel); for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) { s.bar(x, h, z, x, h + 2.6, z, .08, C.steel); s.lamp(x, h + 2.7, z, 'red', 1.2) }
 }
 // the bridge over the avenue: from the roof to the tower's top, and from its foot in to the rack's walkway
