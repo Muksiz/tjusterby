@@ -21,6 +21,7 @@ import { BARS, FLARE_AT, GATE_AT, HARBOUR, LOTS, SEA, SHIP_AT, SPAWN, X, Z, buil
 import { PIT, UNDER, cultGround } from './oilcult.js'
 import { lightSteps } from './oillight.js'
 import { BODY, createClimber, createEnv, grab, stepClimber, withVehicles } from './oilwalk.js'
+import { oilWalk } from './oilway.js'
 import { UP } from '../carride.js'
 import { PARKED, TRUCK, createTrucks } from './oiltrucks.js'
 import { createRides, dieselRevs, gearOf } from './oildrive.js'
@@ -82,7 +83,7 @@ const SAYS = {
 // before they are made into meshes; start({ scene, air, site }); off(spot): not to be used now; use(spot): true if it was
 // the mission's, or { sit, yaw, pitch } to sit down (seated: there is no getting up; when it ends one stands there); gate(): somebody is at the gate, which is the mission's to let them out through; push: its people's room;
 // spawn: where one starts (null: inside the gate); racks: bicycle racks of its own; breath(i, dt): how high flare i burns; update(dt, clock, eyes, camera, me); control(dt, input, eyes, view): true while it has the player's hands (it sets eyes and me; view: a little turn on top), and then busy { prompt }, press() (E), quit(); under: is one below, and below(o): is that where o, a child of the scene, belongs
-// ground, where nothing of the refinery is seen; chant: how loud they sing there; dispose()
+// ground, where nothing of the refinery is seen; shut(o, y, r): what it keeps shut now, for finding the way (oilway.js), and lift(): its lift, if one may take it; chant: how loud they sing there; dispose()
 // day: it is day the whole visit: sun and shadows, lamps lit only indoors, and the flares only smoke. skyMaps: the clouds' pictures for it
 export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, renderer = null, quality = 'high', fullDetail = false, reduce = false, winter = false, progress = () => {}, surroundings = null, mission = null, day = false, skyMaps = null, carView = { outside: false }, onExit, onState, onLine, onSound }) {
   const breathe = () => new Promise(r => typeof requestAnimationFrame === 'undefined' ? r() : setTimeout(r))
@@ -170,6 +171,8 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
   // Näste's own vans and bicycles, there to be taken (oildrive.js)
   progress('Tankar tjänstebilarna…'); await breathe()
   const env = createEnv(site, mission ? cultGround : ground), input = { f: 0, s: 0, run: false, jump: false, crouch: false }, spot2 = { x: 0, z: 0 }
+  // (the way on foot to somewhere: footway.js. Past what moves, so before that is in it)
+  const way = { walk: oilWalk(env, { shut: mission?.shut, lift: mission?.lift }), site }
   // (nobody walks through a truck or a van, but on their roofs one can stand)
   withVehicles(env, [...(mission ? [{ push: (x, z, y, r, o) => mission.push(x, z, y, r, o) }] : []), trucks, { push: (x, z, y, r, o, foot) => rides.push(x, z, y, r, o, rides.on, foot), under: (x, z, feet, o) => rides.under(x, z, feet, o) }])
   const rides = createRides({ env, indoors: noVansAt, racks: mission?.racks, movers: [trucks, ...(mission ? [{ push: (x, z, y, r, o) => { const p = mission.push(x, z, y, r, o); o.x = p ? p.x : x; o.z = p ? p.z : z; return !!p } }] : [])] })
@@ -457,7 +460,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     // (for pictures and tests: into the nth van or on to the nth bicycle, where it stands or at a place given)
     ride(kind, n = 0, at = null) { if (sitting) return null; const q = rides.list.filter(o => o.kind === kind)[n]; if (!q) return null; if (rides.on) rides.on = null; if (at) { const home = q.home; q.home = at; rides.park(q); q.home = home } climbIn(q); return q },
     gaze(turn, pitch) { if (outside) { chase.turn(-turn, -pitch); return } me.yaw += turn; me.pitch += pitch },
-    get rides() { return rides }, site,
+    get rides() { return rides }, site, way,
     // the engine of the van one sits in (audio/vansound.js), or null
     get motor() { const q = rides.on; if (q?.kind !== 'van') return null; motor.rpm = dieselRevs(q.rpm); motor.load = q.load; motor.speed = Math.abs(q.v) / 23; motor.slack = q.slack; motor.outside = outside; return motor },
     sit(id) { if (nearSpot()?.id === id) interact() },
@@ -477,7 +480,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
       if (s) { sitDown(s); me.yaw = k.yaw; me.pitch = k.pitch }
       say(true)
     },
-    state: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, sitting: sitting?.id ?? null, climbing: !!me.on, room: whereAt(me.x, me.z, me.y), houses: vista.houses ?? 0, trees: vista.trees ?? 0, trucks: trucks.list.filter(t => !t.out).length, ride: rides.on?.kind ?? null }),
+    state: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, sitting: sitting?.id ?? null, climbing: !!(me.on || me.move), air: me.legs.up || !!mission?.busy, room: whereAt(me.x, me.z, me.y), houses: vista.houses ?? 0, trees: vista.trees ?? 0, trucks: trucks.list.filter(t => !t.out).length, ride: rides.on?.kind ?? null }),
     dispose,
   }
 }

@@ -62,7 +62,7 @@ export const byDay = ({ missions: { naste } }) => naste.done && naste.slept
 
 // tod: the hour a level has set out on the map, or null for the game's own (climate.js). It goes when the player comes
 // home, so it is never taken up from a save: the game starts there. carTold: the car's keys have been shown (carbox.js)
-export const freshStory = () => ({ v: 1, t: 0, tod: null, mails: {}, cars: freshCars(), carTold: false, maps: freshMaps(), missions: { naste: freshNaste(), simmaren: { ...freshSwim(), out: false } } })
+export const freshStory = () => ({ v: 1, t: 0, tod: null, mails: {}, cars: freshCars(), carTold: false, maps: freshMaps(), follow: {}, missions: { naste: freshNaste(), simmaren: { ...freshSwim(), out: false } } })
 
 // a kept story made whole (a broken one: a new one). The game starts at home, and so do the cars
 export function restoreStory(kept) {
@@ -71,7 +71,7 @@ export function restoreStory(kept) {
   const n = kept.missions?.naste, o = n && typeof n === 'object' ? n : {}, fresh = S.missions.naste
   return {
     ...S, t: +kept.t || 0,
-    maps: restoreMaps(kept.maps), carTold: kept.carTold === true,
+    maps: restoreMaps(kept.maps), carTold: kept.carTold === true, follow: restoreFollow(kept.follow),
     mails: Object.fromEntries(MAILS.filter(m => kept.mails?.[m.id]).map(m => [m.id, { read: !!kept.mails[m.id].read }])),
     // (a story from before the mission was made anew keeps none of its steps; one from before the cult had to be joined, and could
     // be left some other way, has the staircase open; slept: until it was kept, coming home was the next morning; up: until it was kept, the picture was taken up there)
@@ -89,6 +89,8 @@ export function openOf({ missions: { naste, simmaren, emsalo } }) {
   return open
 }
 
+// what the player follows in each level (wayfind.js): { level: an activity's id }
+const restoreFollow = k => k && typeof k === 'object' ? Object.fromEntries(Object.entries(k).filter(([, id]) => typeof id === 'string')) : {}
 function restoreSwim(k) {
   const fresh = { ...freshSwim(), out: false }, num = (v, d) => Number.isFinite(v) ? v : d
   if (!k || typeof k !== 'object' || !SWIM_STEPS.includes(k.step)) return fresh
