@@ -430,6 +430,22 @@ describe('Välkommen till familjen', () => {
     lid.y = -99; const open = reach(env, { from, area }); lid.y = .15
     expect(open.at(PASSAGE.x, PASSAGE.z0 + 6, PASSAGE.y)).toBe(true); expect(open.at(KNEEL.x, KNEEL.z, KNEEL.y)).toBe(true); expect(open.at(CONTROL.x + 5, CONTROL.z, 9.35)).toBe(true)
   }, 60000)
+  test('once the mission is over the arsenic is gone from the warehouse and the ship, and only that', () => {
+    const night = buildPlan({ story: true }), day = buildPlan({ story: true, empty: true }), empty = createEnv(day.site, cultGround)
+    const arsenic = p => [...[...p.site.chunks.keys(), ...p.ship.chunks.keys()].filter(k => /^(drums\d|returned|shipload)/.test(k)), ...p.site.signs.map(q => q.text).filter(t => /ARSENIK|ENSKERI|PÅ FATEN/.test(t))]
+    expect(arsenic(night).length).toBeGreaterThan(20); expect(arsenic(day)).toEqual([])
+    const others = p => [...p.site.chunks.keys(), ...p.ship.chunks.keys()].filter(k => !/^(drums\d|returned|shipload)/.test(k)); expect(others(day)).toEqual(others(night))
+    // (one walks where the rows stood, and still up the ladder to the roof)
+    const { at } = reach(empty, { from: [STORE.x0 + 6, .03, STORE.door.z], area: [STORE.x0 - 2, STORE.z0 - 2, STORE.x1 + 2, STORE.z1 + 2] })
+    for (const z of [-5.2, 9.6, 21.6, 33.6]) expect(at(265, z, .05)).toBe(true)
+    expect(at(270, 2, STORE.h)).toBe(true)
+  }, 60000)
+  test('by day no picture is one to keep, so those from the night stay as they are', () => {
+    const kept = { ...freshNaste(), photos: { skepp: 'natt' }, end: 'kna', done: true, slept: true }, said = [], photos = [], w = createNasteWorld(createNaste(kept), { day: true, line: l => said.push(l), photo: id => photos.push(id), out() {}, save() {} })
+    const [sx, , sz] = onShip(0, 0, 8), [x, y, z] = [STORE.x1 - 1, STORE.h + 1.66, 10]
+    for (const e of [{ x, y, z, yaw: Math.atan2(-(sx - x), -(sz - z)) }, { x: STORE.x0 + 8, y: 1.7, z: 0, yaw: 0 }]) { w.see(e, { ...e, y: e.y - 1.66, pitch: -.1 }); w.shoot() }
+    expect([said, photos, kept.photos]).toEqual([[], [null, null], { skepp: 'natt' }])
+  })
   test('without the mission the refinery has none of it', () => {
     const s = buildPlan().site
     expect(s.spots.some(q => q.clue)).toBe(false); expect([...s.chunks.keys()].some(k => /store|drums|screens|^hole/.test(k))).toBe(false)
