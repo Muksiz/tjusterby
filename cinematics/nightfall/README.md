@@ -15,7 +15,7 @@ Stills and storyboards need no audio.
 bun run storyboard --film nightfall
 bun run preview-film --film nightfall
 bun cinematics/render.js --film nightfall --still 2,4,6,9,11,13,15,17,19,21,24,27,33,48,69,85
-bun cinematics/render.js --film nightfall --out ~/Videos/Tjusterby-Nightfall-v3.mp4 --ship public/story/nightfall.mp4
+bun cinematics/render.js --film nightfall --out ~/Videos/Tjusterby-Nightfall-v4.mp4 --ship public/story/nightfall.mp4
 ```
 
 With no output options, `bun cinematics/render.js --film nightfall` writes the master to `out/nightfall.mp4` and also makes
@@ -24,8 +24,8 @@ the game copy. `bun run films` includes the same render. The build takes whateve
 ## Edit
 
 The 38 shots start with the first note. The quiet passage plays intact through the star trails.
-At 26.61 seconds the first kick brings up the main gate. From there the cuts and flare surges follow
-a 94 BPM grid. The edit skips four repeated bars, crossing from beat 8 to beat 24 with 75 ms of overlap
+At 26.61 seconds the first kick brings up the main gate. From there the cuts follow a 94 BPM grid.
+The flare and the lighting run independently of the beat. The edit skips four repeated bars, crossing from beat 8 to beat 24 with 75 ms of overlap
 just before the kick. At 77.67 seconds the instrumental lift takes us above the stacks. The last five
 beats fade out with the return to the Supra.
 
@@ -56,6 +56,10 @@ beats fade out with the return to the Supra.
 - `set.js` adds the turnout, vegetation, gravel, pipes, warehouse fittings and practical lights. It supplies
   a wooded coast beyond the fence. The turnout follows the final tangent of road `s77` in the main map,
   with the car parked just short of node `n112`. The level provides the ship, vehicles, buildings, signs and machinery.
+- `freight.js` builds four reusable pallet models for the warehouse and ship, and draws the Lager 5 and ARSENIK signs
+  on dedicated textures. The warehouse aisle is lit from overhead.
+- `eagle.js` adds bridge and deck fittings. In the film a severed chain hangs from each hawse pipe.
+- `flare.js` traces the camera rays through a moving volume of hot gas and smoke at each flare tip.
 - `vessels.js` dresses the reactors with flanges, bolts, inspection covers and instrumentation.
 - `light.js` holds daylight through both fox shots, then animates the sun, clouds and star trails. The lens uses the scene's HDR colour and depth for focus,
   contact shadows, glow and grading before tone mapping.

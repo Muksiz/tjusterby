@@ -73,7 +73,8 @@ const SAYS = {
   microscope: ['Något där nere tittar tillbaka'],
 }
 
-// mission: what a mission of the story's has going on here (story/nasteworld.js), or null: dress(site) lays out its things
+// The optional mission.models hooks replace pallet, anchor and flare geometry for the film.
+// mission: what a mission of the story's has going on here (story/nasteworld.js), or null: dress(site, ship) lays out its things
 // before they are made into meshes; start({ scene, air, site }); off(spot): not to be used now; use(spot): true if it was
 // the mission's, or { sit, yaw, pitch } to sit down; gate(): somebody was stopped at the gate, which a mission keeps shut; push: its people's room;
 // spawn: where one starts (null: inside the gate); racks: bicycle racks of its own; breath(i, dt): how high flare i burns; update(dt, clock, eyes, camera, me); control(dt, input, eyes, view): true while it has the player's hands (it sets eyes and me; view: a little turn on top), and then busy { prompt }, press() (E), quit(); under: is one below
@@ -85,8 +86,8 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
   const low = quality === 'low', scene = new THREE.Scene(), throws = []
   scene.background = new THREE.Color(0x05080f)
   progress('Svetsar ihop rören…'); await breathe()
-  const { site, harbour, ship } = await run(buildSteps({ story: !!mission }))
-  mission?.dress(site)
+  const { site, harbour, ship } = await run(buildSteps({ story: !!mission, models: mission?.models }))
+  mission?.dress(site, ship)
   // the jetty and the ship have frames of their own
   const quay = new THREE.Group(); quay.position.set(HARBOUR.x, 0, HARBOUR.z); quay.rotation.y = HARBOUR.a
   const eagle = new THREE.Group(); eagle.position.set(SHIP_AT.x, SEA, SHIP_AT.z); eagle.rotation.y = SHIP_AT.turn; quay.add(eagle); scene.add(quay)
@@ -100,7 +101,8 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
   await breathe()
   const air = createAir({ light, flares: FLARE_AT, low }), { u } = air
   // A film may light the ground and vegetation before their materials are built.
-  mission?.lighting?.({ air, scene })
+  mission?.lighting?.({ air, scene, eagle })
+  mission?.models?.flares?.({ air, scene, stacks: FLARE_AT })
   throws.push(air)
   const sky = buildSky(air); scene.add(sky.dome)
 
@@ -126,7 +128,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
 
   progress('Låter naturen ta tillbaka sitt…'); await breathe()
   const plants = buildPlants(air, site.plants, { low }); scene.add(plants.group); throws.push(plants)
-  scene.add(buildGlows(air, lamps, vista.lights), buildSteam(air, both('steams'), { low }), buildFires(air, site.flames, FLARE_AT), buildHalos(air, FLARE_AT))
+  scene.add(buildGlows(air, lamps, vista.lights), buildSteam(air, both('steams'), { low }), buildFires(air, site.flames, mission?.models?.flares ? [] : FLARE_AT), buildHalos(air, FLARE_AT))
   const cars = buildCars(air, vista.streets, { low }); scene.add(cars.mesh)
   const signs = buildSigns(air, both('signs')), screens = buildScreens(air, both('screens')); scene.add(signs.mesh, screens.mesh, buildGlass(air, both('panes'))); throws.push(signs, screens)
   scene.add(buildFans(air, both('fans')))

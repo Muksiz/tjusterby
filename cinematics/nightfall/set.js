@@ -5,7 +5,7 @@ import { noise } from '../../src/world/refinerygreen.js'
 import { CHUNK } from '../../src/world/treechunks.js'
 import { rng } from '../../src/world/geo.js'
 import { PAINT as C, paint } from '../../src/world/oil/oilkit.js'
-import { X, Z, S, lift, SHIP_AT, SEA, fromHarbour } from '../../src/world/oil/oilplan.js'
+import { X, Z, S, lift, FLARE_AT, SHIP_AT, SEA, fromHarbour } from '../../src/world/oil/oilplan.js'
 import { PAD } from '../../src/assets/oil/land.js'
 import { supraCar } from '../../src/assets/vehicles/supra.js'
 import { fox } from './fox.js'
@@ -114,22 +114,66 @@ export function dress(s) {
     }
     s.lamp(-181.19, .8, 8.7 + sign * .74, 'warm', .46, { body: false })
   }
-  // Fasteners and rub rails on the warehouse, plus the red emergency circuit between the pallet rows.
+  // Fasteners and rub rails on the warehouse, with steady overhead aisle lighting.
   s.chunk('warehouse')
   for (let z = 4; z < 35; z += 1.2) {
     for (const y of [2.4, 4.2, 12, 16, 22]) s.lathe(237.72, y, z, [[0, 0], [.05, 0], [.05, .2]], C.silver, { axis: 'x', seg: 6, sharp: true })
     if (z < 12) s.box(237.73, .78, z, .14, .29, 1.195, Math.round(z / 1.2) % 2 ? C.black : C.yellow)
   }
+  // Standing seams, downpipes, a louvred intake and the conduit feeding the hooded sign lamps.
+  const zinc = paint(0x728287, .68, { rust: .08 })
+  for (const y of [10.1, 15.6, 23.45]) {
+    s.box(237.71, y, 13.5, .15, .16, 45, C.dark)
+    s.box(237.62, y + .11, 13.5, .1, .045, 45, C.alu2)
+  }
+  for (const z of [4, 6.5, 28.5, 34]) {
+    s.box(237.69, .1, z, .24, 23.4, .31, zinc)
+    s.box(237.56, .1, z, .06, 23.4, .44, C.steel)
+  }
+  for (const z of [5.1, 31.7]) {
+    s.cyl(237.37, 0, z, .14, 23.62, zinc)
+    for (let i = 1; i < 24; i += 2) {
+      s.cyl(237.37, i, z, .16, .08, C.alu)
+      s.box(237.64, i, z, .44, .08, .08, C.dark)
+    }
+    s.box(237.42, 23.38, z, .58, .48, .68, C.steel)
+  }
+  for (const z of [10.5, 24.5]) {
+    s.box(237.61, 11.5, z, .34, 2.45, 4.1, zinc)
+    s.box(237.41, 11.62, z, .1, 2.2, 3.86, C.black)
+    for (let i = 0; i < 12; i++) s.box(237.29, 11.68 + i * .18, z, .28, .075, 3.85, C.dark)
+    for (const e of [-1, 1]) s.box(237.17, 11.59, z + e * .72, .06, 2.29, .065, C.steel)
+  }
+  s.pipe([[237.43, 9.5, 28.9], [237.43, 22.25, 28.9], [237.43, 22.25, 7.6]], .045, C.black)
   for (const z of [7.6, 12.6, 17.6, 22.6, 27.6]) {
+    s.box(237.54, 21.8, z, .31, .62, .32, C.dark)
     s.bar(237.7, 22, z, 236.2, 22, z, .09, C.dark)
-    s.lamp(236.2, 21.9, z, 'warm', 1.1)
+    s.bar(237.46, 22.32, z, 236.45, 22, z, .045, zinc)
+    s.box(236.2, 21.94, z, .4, .17, .99, C.dark)
+    s.box(236.2, 21.9, z, .34, .05, .91, C.warm)
+    s.lamp(236.2, 21.87, z, 'warm', 1.1, { body: false })
+  }
+  // Heat shields, retaining bolts, pilot lines and an incandescent lip at each flare tip.
+  for (const { x, z, y } of FLARE_AT) {
+    const top = y - lift(x, z)
+    for (const dy of [-12, -9, -6, -3.4, -2.35, -.64, -.21]) {
+      const r = dy < -3 ? .85 : 1.32
+      s.cyl(x, top + dy, z, r + .065, .12, C.steel, { seg: 48 })
+      for (let i = 0; i < 20; i++) {
+        const a = i * Math.PI / 10
+        s.cyl(x + r * Math.cos(a), top + dy + .12, z + r * Math.sin(a), .047, .076, C.dark, { seg: 6 })
+      }
+    }
+    for (let i = 0; i < 12; i++) {
+      const a = i * Math.PI / 6, point = (r, h) => [x + r * Math.cos(a), top + h, z + r * Math.sin(a)]
+      s.pipe([point(.91, -15), point(.91, -4), point(1.47, -3), point(1.47, -.3), point(1.16, .05)], .059, i % 3 ? C.dark : C.silver)
+    }
+    s.lathe(x, top, z, [[1.14, -.067], [1.14, .04], [.95, .04]], C.ember, { seg: 48 })
   }
   for (let i = 0; i < 7; i++) {
     const x = 245 + i * 6
     for (const z of [5.26, 7.94]) {
       s.box(x, .06, z, 5.84, .025, .14, C.yellow)
-      s.box(x, .1, z, .88, .022, .09, C.beacon)
-      s.lamp(x, .22, z, 'red', 2, { body: false })
     }
     s.lamp(x, 5.5, 6.6, i % 2 ? 'sodium' : 'warm', 1.5, { body: false })
     s.bar(x, 5.65, 6.6, x, 22, 6.6, .025, C.dark)

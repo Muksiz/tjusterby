@@ -75,7 +75,7 @@ function storeLane(s) {
   s.sign('TAKSTEGE  →', STORE.x1 - .16, 2.4, aisle, 3.2, .68, -PI / 2, NASTE)
 }
 
-function store(s) {
+function store(s, load) {
   const { x0, z0, x1, z1, h, door } = STORE, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0, t = .3, d0 = door.z - door.w / 2, d1 = door.z + door.w / 2
   s.chunk('store')
   // the walls: sheet steel outside and in on a frame, and what one bumps into
@@ -107,7 +107,11 @@ function store(s) {
       if (k % 9 === 0) s.chunk(`drums${r}.${k / 9}`, { near: 60 })
       const high = stacked(r, x)
       s.wall(x, z, 1.3, 2.56, -1, .03 + high * UP)
-      for (const e of [-.66, .66]) for (let y = 0; y < high; y++) s.stamp(pallet[n++ * 7 % 11 % 4](), x, .03 + y * UP, z + e, 0, { solid: false })
+      for (const e of [-.66, .66]) for (let y = 0; y < high; y++) {
+        const type = n++ * 7 % 11 % 4, base = .03 + y * UP
+        if (load) load(x, base, z + e, type, false)
+        else s.stamp(pallet[type](), x, base, z + e, 0, { solid: false })
+      }
       if (k % 6 === 2) for (const e of [-1, 1]) s.sign('ARSENIK', x, .03 + UP + .77, z + e * 1.31, 1.1, .3, e > 0 ? 0 : PI, POISON)
     }
   })
@@ -156,12 +160,16 @@ function bridge(s) {
   s.trim()
 }
 // what already stands on Eagle S's deck, in her own frame (oilship.js): seen from high up only
-export function shipLoad(s) {
+export function shipLoad(s, load) {
   s.chunk('shipload')
   let n = 0
   for (const z of [-13.6, -12.2, -7.2, 7.6, 12.2, 13.6]) for (let x = -52; x < 74; x += 1.4) {
     if (abs(x) < 16 || abs(x * 7.3 + z * 3.1) % 9 < 1.6) continue
-    const p = DRUM[(n * 7 + (z > 0 ? 1 : 0)) % 4], h = n++ % 5 < 3 ? 2 : 1
+    const type = (n * 7 + (z > 0 ? 1 : 0)) % 4, p = DRUM[type], h = n++ % 5 < 3 ? 2 : 1
+    if (load) {
+      for (let y = 0; y < h; y++) load(x, SHIP.D + .02 + y * UP, z, type, true)
+      continue
+    }
     for (const [a, b] of [[-.31, -.31], [.31, -.31], [-.31, .31], [.31, .31]]) { s.lathe(x + a, SHIP.D + .1, z + b, [[.29, 0], [.29, h * .95], [0, h * .95]], p, { seg: 6 }); s.lathe(x + a, SHIP.D + h * .95 - .33, z + b, [[.295, 0], [.295, .16]], BAND, { seg: 6 }) }
   }
 }
@@ -290,4 +298,4 @@ function hole(s) {
   for (let k = 0; k < 10; k++) { const a = k / 10, b = (k + 1) / 10, f = t => [x - w / 2 + w * t, hill(x, z) + 2.75 - sin(t * PI) * .45, z]; wire(f(a), f(b), .02) }
 }
 
-export function storySite(s) { hole(s); hide(s); store(s); bridge(s); towerway(s) }
+export function storySite(s, load) { hole(s); hide(s); store(s, load); bridge(s); towerway(s) }

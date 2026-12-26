@@ -4,7 +4,10 @@ import * as THREE from 'three/webgpu'
 import { buildOilWorld } from '../../src/world/oil/oilworld.js'
 import { STORY_RACK } from '../../src/world/oil/oilstory.js'
 import { seed } from '../lib/readback.js'
-import { BEAT, DROP, filmAt } from './plan.js'
+import { filmAt } from './plan.js'
+import { freight, signs } from './freight.js'
+import { chain, superstructure } from './eagle.js'
+import { flares } from './flare.js'
 import { renderSound } from './sound.js'
 import { light, lens } from './light.js'
 import { displays } from './office.js'
@@ -17,14 +20,16 @@ export async function init({ width, height }) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   await renderer.init()
   const cam = new THREE.PerspectiveCamera(45, width / height, .08, 5000)
-  let shot, air, pose, kick, expose, panels
+  let shot, air, pose, expose, panels
+  const load = freight()
   const mission = {
+    models: { pallet: load.pallet, anchor: chain, flares },
     racks: [STORY_RACK], parked: [0, 3, 4, 7, 9, 11, 14, 17, 18, 20], push() {}, off: () => true,
-    dress(site) { dress(site); panels = displays(site) },
-    lighting(set) { expose = light(set) },
+    dress(site, ship) { dress(site); superstructure(ship); panels = [...displays(site), ...signs(site)] },
+    lighting(set) { expose = light(set); load.install(set) },
     start(set) { set.scene.add(...panels); air = set.air; pose = verge(set.scene, air) },
     control(dt, input, eyes) { eyes.set(...shot.eye); return true },
-    breath: i => 1 + kick * (i ? .76 : .32),
+    breath: () => 1,
     update() {},
   }
   const world = await buildOilWorld({ el: renderer.domElement, keys: { held: new Set() }, mission, renderer, surroundings, fullDetail: true })
@@ -35,7 +40,6 @@ export async function init({ width, height }) {
     frame(t) {
       shot = filmAt(t)
       cam.fov = shot.fov
-      kick = t < DROP ? 0 : Math.exp(-((t - DROP) % (2 * BEAT)) * 6)
       pose(t, shot)
       // Advance the trucks on the film clock, also for stills and partial renders.
       while (last + 1 / 30 < t - .0001) { last += 1 / 30; world.update(last, 1 / 30, cam) }
