@@ -1,7 +1,7 @@
 import { menuKey } from '../world/keys.js'
 
-// The pause menu. showMap(box, or null when it is put away; the id of an activity to open it at, activities.js): the map of where the player is, a level's own or the computer's (main.js).
-export function createPause(dialog, { showMap, journal, resume, escaping, settings, change, reload, reset, above, below, dev = null }) {
+// The pause menu. followed(): the id of what in the journal the footsteps lead to (wayfind.js), or null: there are none here; showWay(id): lead there. showMap(box, or null when it is put away; the id of an activity to open it at, activities.js): the map of where the player is, a level's own or the computer's (main.js).
+export function createPause(dialog, { showMap, journal, followed = () => null, showWay = null, resume, escaping, settings, change, reload, reset, above, below, dev = null }) {
   const $ = s => dialog.querySelector(s)
   if (!dev) { $('#devTab').remove(); $('#devtools').remove() }
   const buttons = [...dialog.querySelectorAll('nav button')]
@@ -19,8 +19,8 @@ export function createPause(dialog, { showMap, journal, resume, escaping, settin
     })
     dialog.querySelector('.sound').dataset.level = v === 0 ? 'off' : v < 50 ? 'low' : 'high'
   }
-  // what journal() (journal.js) says there is to do. An entry unfolds to what it is about and a button to its place on the
-  // level's map; only one is unfolded at a time
+  // what journal() (journal.js) says there is to do. An entry unfolds to what it is about, a button that shows the way there
+  // and one to its place on the level's map; only one is unfolded at a time. The one the footsteps lead to has a pair of them
   const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e }
   const struck = (text, done) => el(done ? 's' : 'span', '', text)
   function fold(name, open, cls, head, count, ...kids) {
@@ -30,10 +30,15 @@ export function createPause(dialog, { showMap, journal, resume, escaping, settin
     return d
   }
   function onMap(id) { const b = el('button', 'find', 'Visa på kartan'); b.type = 'button'; b.onclick = () => showAt(id); return b }
-  const entry = e => el('li', '', fold('todo', false, 'todo', struck(e.title, e.done), e.done ? '' : e.progress, el('div', '', ...(e.where ? [el('small', '', e.where)] : []), el('p', '', e.text), ...(e.at ? [onMap(e.at)] : []))))
+  function wayThere(id) { const b = el('button', 'find way', 'Visa vägen', el('kbd', '', 'T')); b.type = 'button'; b.onclick = () => showWay(id); return b }
+  // (led: what they lead to now; without it there are none to be had here)
+  let led = null
+  const ways = (id, done) => id ? [el('div', 'ways', ...(led && !done ? [wayThere(id)] : []), onMap(id))] : []
+  const entry = e => el('li', '', fold('todo', false, e.at && e.at === led ? 'todo led' : 'todo', struck(e.title, e.done), e.done ? '' : e.progress, el('div', '', ...(e.where ? [el('small', '', e.where)] : []), el('p', '', e.text), ...ways(e.at, e.done))))
   function drawJournal() {
+    led = followed()
     $('#journal').replaceChildren(...journal().map(({ title, items, at, groups = [] }) => el('section', '',
-      el('h2', '', title), el('ul', 'steps', ...items.map(({ text, done, progress }) => el('li', '', struck(text, done), ...(progress && !done ? [' ', el('small', '', progress)] : [])))), ...(at ? [onMap(at)] : []),
+      el('h2', '', title), el('ul', at && at === led ? 'steps led' : 'steps', ...items.map(({ text, done, progress }) => el('li', '', struck(text, done), ...(progress && !done ? [' ', el('small', '', progress)] : [])))), ...ways(at, false),
       ...groups.map(g => fold('', g.open, 'group', el('h3', '', g.title), g.count, el('ul', '', ...g.entries.map(entry)))),
     )))
   }

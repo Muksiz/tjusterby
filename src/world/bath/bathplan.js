@@ -504,7 +504,7 @@ export function floorAt(x, z, y = 0, low = 0, air = 0) {
 export const createBather = (at = SPAWN) => ({ ...at, legs: createLegs(), lift: 0, vy: 0, loose: false, smooth: 0, swim: false, dive: 0, under: false, pool: null, level: 0, wade: 0, stride: 0 })
 const _p = { x: 0, z: 0 }, TURNS = [0, .6, -.6, 1.15, -1.15]
 const WET = { y: 0, level: WATER }
-const wetAt = (x, z, y) => waterAt(x, z, y) ?? (y < 0 && PORTALS.some(p => p.wet && inBox(p.box, x, z)) ? WET : null)
+export const wetAt = (x, z, y) => waterAt(x, z, y) ?? (y < 0 && PORTALS.some(p => p.wet && inBox(p.box, x, z)) ? WET : null)
 // One frame. input: { f, s, run, jump, crouch }; me.pace, me.drift: how many times as fast as usual they go, and a river carries
 // (the story's: story/swimworld.js); env: bathsolids.js createBathEnv. In the air me.y is the floor below and me.legs.h how high
 // the feet are over it: they go over an edge, over a railing if they are higher than it, and down on whatever is below,

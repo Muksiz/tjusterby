@@ -112,8 +112,8 @@ describe('the movement', () => {
     expect(len(keyMove(held('fwd', 'back'), o))).toBe(0)
     close(len(keyMove(held('fwd'), { ...o, dist: 160 })), 2 * len(keyMove(held('fwd'), o)))
     close(len(keyMove(held('fwd'), { ...o, fast: true })), FAST * len(keyMove(held('fwd'), o)))
-    close(keyMove(held('turnL'), o).dTheta, TURN * .05)
-    close(keyMove(held('turnR'), o).dTheta, -TURN * .05)
+    close(keyMove(held('turnL'), o).dTheta, -TURN * .05)
+    close(keyMove(held('turnR'), o).dTheta, TURN * .05)
   })
 })
 
@@ -133,8 +133,12 @@ describe('a frame of it on the camera', () => {
     keyStep(k, camera, target, .2)
     close(target.x, 10); close(target.z, 0)
     close(Math.hypot(camera.x - target.x, camera.z - target.z), before)
-    expect(Math.abs(camera.x - target.x)).toBeGreaterThan(1)
+    // (E takes the camera round to the right, so the map spins anticlockwise on the screen; Q the other way)
+    expect(camera.x - target.x).toBeGreaterThan(1)
     close(camera.y, 50)
+    k.up(ev('KeyE')); k.down(ev('KeyQ'))
+    keyStep(k, camera, target, .4)
+    expect(camera.x - target.x).toBeLessThan(-1)
   })
   test('kept inside the bounds: at the edge it stops, the camera with it', () => {
     const k = createKeys(), { camera, target } = cam(), b = { x0: -100, x1: 100, z0: -5, z1: 100 }

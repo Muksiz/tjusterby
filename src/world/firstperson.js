@@ -53,7 +53,8 @@ const NEAR_CAR = 4, ALONG = 400
 export const FOV = { walk: 62, drive: 58, cockpit: 72, crash: 52 }
 
 // What blocks the way that is drawn as meshes: each mesh under roots (shown, not instanced) as a box turned with it, if
-// it stands at least 1.2 high, with its foot near the ground (ground(x, z)), and isn't a whole site's slab
+// it stands at least 1.2 high, with its foot near the ground (ground(x, z)), and isn't a whole site's slab. A root that says
+// itself what of it is in the way (userData.solids, in its own frame, as walk.js solidGrid takes them) is taken at its word
 const _v = new THREE.Vector3(), SLAB = .35
 export function meshFootprints(roots, ground) {
   const out = []
@@ -61,6 +62,11 @@ export function meshFootprints(roots, ground) {
   for (const root of roots) {
     if (!root || !shown(root)) continue
     root.updateWorldMatrix(true, true)
+    if (root.userData.solids) {
+      const e = root.matrixWorld.elements, a = Math.atan2(e[8], e[10])
+      for (const s of root.userData.solids) { _v.set(s.x, 0, s.z).applyMatrix4(root.matrixWorld); out.push({ ...s, x: _v.x, z: _v.z, a: a + (s.a ?? 0) }) }
+      continue
+    }
     root.traverseVisible(m => {
       if (!m.isMesh || m.isInstancedMesh || !m.geometry?.attributes?.position) return
       const g = m.geometry

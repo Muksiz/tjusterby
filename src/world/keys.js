@@ -3,7 +3,7 @@
 // The keys are read by where they sit on the keyboard (KeyboardEvent.code, named after a US QWERTY board), not by the
 // letter they type, so the keys in the WASD places move the camera on any layout: Dvorak's "," "a" "o" "e", AZERTY's
 // "z" "q" "s" "d", Swedish QWERTY's own letters. The arrows do the same; Q and E (also by place) turn the camera round
-// the point it looks at; R raises it and F lowers it (camera x and z stay, shifting
+// the point it looks at, so that the map spins clockwise on the screen with Q and the other way with E; R raises it and F lowers it (camera x and z stay, shifting
 // the point looked at on the ground to keep the view angle); hold Shift to go faster.
 //
 // createKeys(): which of those keys are held (keys.down(e), keys.up(e), keys.clear(); down and up say whether the key
@@ -94,7 +94,7 @@ export function createKeys() {
 export function keyMove(held, { theta, dist, dt, fast = false }) {
   const f = (held.has('fwd') ? 1 : 0) - (held.has('back') ? 1 : 0)
   const s = (held.has('right') ? 1 : 0) - (held.has('left') ? 1 : 0)
-  const t = (held.has('turnL') ? 1 : 0) - (held.has('turnR') ? 1 : 0)
+  const t = (held.has('turnR') ? 1 : 0) - (held.has('turnL') ? 1 : 0)
   const u = (held.has('up') ? 1 : 0) - (held.has('down') ? 1 : 0)
   const len = Math.hypot(f, s), v = len ? SPEED * (fast ? FAST : 1) * dist * dt / len : 0
   const sin = Math.sin(theta), cos = Math.cos(theta)

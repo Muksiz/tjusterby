@@ -9,7 +9,7 @@ import { attribute, diffuseColor, dot, floor, fract, materialColor, max, min, mi
 import { gravelTile } from './gravel.js'
 import { asphalt as drawAsphalt, normalOf, CRACK_CELLS, CRACK_SHARE } from './asphalt.js'
 import { asphaltSet, addFills, addRoad, cutAway, asphaltSide, normalAt } from './onasphalt.js'
-import { roadSurface, dirtEdge, DIRT_FADE, SURFACED, asphaltLook, asphaltTone, UV } from './roadsurface.js'
+import { roadSurface, dirtEdge, dirtBank, CLEAR, DIRT_FADE, SURFACED, asphaltLook, asphaltTone, UV } from './roadsurface.js'
 import { standardMat } from './material.js'
 import { roadSnowify } from './winter.js'
 import { CELLS, CL } from './roadsnow.js'
@@ -717,6 +717,9 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
     return out
   }
   const lay = (id, g, shown) => { if (shown) floor.set(id, partsOf(g)); else floor.remove(id) }
+  // the dirt roads' banks (roadsurface.js dirtBank), in a material of this board's own: roads.js gives it the ground's picture
+  const bank = standardMat({ color: 0x8aa35c, roughness: 1 })
+  const addBank = (g, geo) => { if (!geo) return; const m = new THREE.Mesh(geo, bank); m.name = 'bank'; m.receiveShadow = true; g.add(m) }
   const isles = want => Object.values(L.net.graph?.roads ?? {}).flatMap(r => r.isles ?? []).filter(want)
   const streetOf = sid => L.roads.find(r => r.segs?.includes(sid))?.id ?? N().segs[sid]?.street
 
@@ -856,6 +859,8 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
       }
       bumpy.receiveShadow = true; bumpy.castShadow = false
       g.add(bumpy)
+      const at = bumpy.geometry.attributes.position, n = prof.length
+      addBank(g, dirtBank(F.map((_, i) => prof.map((_, j) => [at.getX(i * n + j), at.getY(i * n + j), at.getZ(i * n + j)])), gnd, undefined, i => mixAt(F[i].s) < 1 || isOpen(-1, F[i].s) || isOpen(1, F[i].s)))
       const rs = rng(45 + sid.length * 7 + sid.charCodeAt(sid.length - 1)), stones = []
       for (const p of F) if (rs() < .25 && mixAt(p.s) > .65 && !(narrow(p.s) > .2)) {
         const o = rs.pick([-h - .2, -h + .3, 0, h - .3, h + .2]) + rs.range(-.3, .3), sz = rs.range(.18, .42)
@@ -892,9 +897,9 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
       const lp = [], idx = []
       rows.forEach((row, i) => {
         const [x, y, z] = row[side], hh = L.height(x, z), up = y - hh
-        // (a dirt road lies on the ground, fading into it: a skirt only where it stands clear of it; and none across a mouth,
-        // where the junction's asphalt runs on under the road)
-        if ((seg.type === 'grus' && up < .5) || isOpen(sg, S[i].s)) { lp.push(x, y - .2, z, x, y - .2, z); if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2) } return }
+        // (a dirt road lies on its bank: a skirt only on a bridge; and none across a mouth, where the junction's asphalt runs on
+        // under the road)
+        if ((seg.type === 'grus' && up <= CLEAR) || isOpen(sg, S[i].s)) { lp.push(x, y - .2, z, x, y - .2, z); if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2) } return }
         const bot = up > 1.4 ? y - 1.3 : !has(S[i].s) && up < .5 ? y - .02 : Math.min(y - .45, hh - .4)
         lp.push(x, y - .02, z, x, bot, z)
         if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2) }
@@ -1043,7 +1048,7 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
       const m = gravel ? edged(geo, M.gravel) : new THREE.Mesh(geo, cobble ? M.cobbleNode : plain ? M.junction : M.node[nk]); m.receiveShadow = true
       g.add(m)
       // the edge lines round its corners, and the asphalt's lip down into the ground round them
-      const white = painter(M.white), lp = [], li = [], edges = []
+      const white = painter(M.white), lp = [], li = [], edges = [], banks = []
       const gnd = (x, z) => Math.max(L.height(x, z), L.groundY ? L.groundY(x, z) : -Infinity)
       const paved = asphaltBy([nid]), walls = [], ending = segs.length > 2 && segs.filter(s => s.type !== 'grus').length === 1
       for (const c of sh.corners) {
@@ -1061,6 +1066,8 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
         if (gravel) {
           const v = dirtEdge(c.pts, k => { const n = nAt(k); return [-n[0] * hand, -n[1] * hand] }, gnd)
           if (v) edges.push(v)
+          const b = dirtBank(c.pts.map(([x, z, y], k) => { const n = nAt(k), px = x - n[0] * hand * DIRT_FADE, pz = z - n[1] * hand * DIRT_FADE; return [[x, y, z], [px, Math.max(y - .1, gnd(px, pz) + .04), pz]] }), gnd, [false, true])
+          if (b) banks.push(b)
           continue
         }
         walls.push(...cornerParapet(c.pts, -hand, L.height, 1.1, segs.length > 2 ? .4 : 2.5))
@@ -1084,6 +1091,7 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
         for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i) / 5, p.getZ(i) / 24)
         g.add(edged(geo, M.gravel))
       }
+      for (const b of banks) addBank(g, b)
       // a road here that comes and goes (hideable): while it is away, the edge line runs on across its mouth
       for (const s of segs) {
         const st = streetOf(s.id)
@@ -1244,7 +1252,7 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
   for (const sid of only?.segs ?? Object.keys(N().segs)) { yield* segSteps(sid); yield }
 
   return {
-    group,
+    group, bank,
     // the ground as drawn kept under the roads (roadfloor.js): floor.at(x, z, r), the terrain's sampling
     floor,
     // rebuild what a change touched (roadgraph.js: segs added or changed, nodes touched, segs removed): the nodes' shapes,

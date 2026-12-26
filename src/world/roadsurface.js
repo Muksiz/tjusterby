@@ -132,6 +132,42 @@ export function roadSurface(S, type, { taper = [true, true], open = null, thinne
 // how far out from its edge a road of a type is drawn: a dirt road's fading edge
 export const vergeWidth = type => type === 'grus' ? DIRT_FADE : 0
 
+// The bank a dirt road lies on (roadmesh.js): opaque earth the colour of the ground beside it, close under the road and its
+// see-through edge, humps and all, and from there down into the ground, so no gap shows under a road that stands clear of the
+// ground. rows: for each sample along the road the points across it, [x, y, z] each, as the road is drawn; ground(x, z): the
+// ground's height; feet: on which sides it goes down (the first point's, the last one's); under(i): true where other asphalt
+// lies there, so that it must keep well below. It keeps below too where the road lies on the ground (within LOW), out of
+// the way of the small roads that meet it. None on a bridge (CLEAR and more up).
+// → the geometry, or null where there is nothing of it
+export const CLEAR = 1.4
+const LOW = .3, NEAR = .04, SUNK = .2, FOOT = .8
+export function dirtBank(rows, ground, feet = [true, true], under = () => false) {
+  const pos = [], idx = []
+  let last = -1
+  rows.forEach((row, i) => {
+    const n = row.length, foot = side => {
+      const p = row[side ? n - 1 : 0], q = row[side ? n - 2 : 1], l = Math.hypot(p[0] - q[0], p[2] - q[2]) || 1
+      const x = p[0] + (p[0] - q[0]) / l * DIRT_FADE, z = p[2] + (p[2] - q[2]) / l * DIRT_FADE
+      return [x, Math.min(p[1], ground(x, z)) - FOOT, z]
+    }
+    const up = Math.max(...row.map(([x, y, z]) => y - ground(x, z)))
+    if (up > CLEAR) { last = -1; return }
+    const d = up > LOW && !under(i) ? NEAR : SUNK, k = pos.length / 3
+    const all = [...feet[0] ? [foot(0)] : [], ...row.map(([x, y, z]) => [x, y - d, z]), ...feet[1] ? [foot(1)] : []]
+    for (const p of all) pos.push(...p)
+    if (last >= 0) for (let c = 0; c < all.length - 1; c++) idx.push(last + c, last + c + 1, k + c, last + c + 1, k + c + 1, k + c)
+    last = k
+  })
+  if (!idx.length) return null
+  // (facing up, whichever way the rows run)
+  let area = 0
+  for (let t = 0; t < idx.length; t += 3) { const [a, b, c] = [idx[t] * 3, idx[t + 1] * 3, idx[t + 2] * 3]; area += (pos[b + 2] - pos[a + 2]) * (pos[c] - pos[a]) - (pos[b] - pos[a]) * (pos[c + 2] - pos[a + 2]) }
+  if (area < 0) for (let t = 0; t < idx.length; t += 3) [idx[t + 1], idx[t + 2]] = [idx[t + 2], idx[t + 1]]
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals()
+  return g
+}
+
 // The fading edge round a dirt junction's corner (roadmesh.js drawNode), as a dirt road's own beside it. pts: [x, z, y]
 // along the kerb; out(i): the unit vector [x, z] away from the junction there; ground(x, z): the ground's height.
 // → the geometry, or null for fewer than two points

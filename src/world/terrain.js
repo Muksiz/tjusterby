@@ -210,6 +210,18 @@ export function detailed(mat, mapTex, tex, uDetail, uCam, at = positionWorld) {
   return mat
 }
 
+// mat: something lying on the ground made to look like it (the dirt roads' banks, roadmesh.js): the ground's picture and grit
+// where it stands in the world. mapTex, tex: the terrain's texture and what it covers
+export function groundLike(mat, mapTex, tex) {
+  const grain = groundGrain(), p = positionWorld
+  mat.color.set(0xffffff)
+  mat.colorNode = Fn(() => {
+    const shade = float(1).add(texture(grain, p.xz.mul(1 / 16)).r.sub(.5).mul(.32)).add(texture(grain, p.zx.mul(1 / 73)).r.sub(.5).mul(.18))
+    return vec4(texture(mapTex, vec2(p.x.sub(tex.x0).div(tex.w), float(1).sub(p.z.sub(tex.z0).div(tex.h)))).rgb.mul(shade), 1)
+  })()
+  mat.needsUpdate = true
+}
+
 // rect: the board; tex: { image, x0, z0, w, h } the ground picture; yAt(x, z, q): the ground as drawn, with points q apart
 export function createTerrain(scene, opts) { return finish(terrainSteps(scene, opts)) }
 // (the same a coarse square at a time: slices.js)
