@@ -1,6 +1,6 @@
 // The exposure over Sköldvik. A moving sun, a polar star field and an HDR lens for the mission's night shaders.
 import * as T from 'three/webgpu'
-import { Fn, attribute, cameraPosition, cos, exp, float, fract, max, mix, normalize, positionWorld, sin, smoothstep, texture, uniform, uv, varying, vec2, vec3, vec4 } from 'three/tsl'
+import { Fn, attribute, cameraPosition, cos, exp, float, fract, max, mix, normalize, positionWorld, select, sin, smoothstep, texture, uniform, uv, varying, vec2, vec3, vec4 } from 'three/tsl'
 import { rng } from '../../src/world/geo.js'
 import { daylight, ease, fadeAt, lapse } from './plan.js'
 
@@ -85,18 +85,26 @@ export function light({ air, scene }) {
 
 // Focus with the camera. Soft halos and horizontal glints sample the unclipped highlights before tone mapping.
 export function lens(renderer, width, height) {
-  const target = new T.RenderTarget(width, height, {
-    type: T.HalfFloatType, samples: 4, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter,
-    depthTexture: new T.DepthTexture(width, height),
+  const sceneTarget = new T.RenderTarget(width, height, {
+    type: T.HalfFloatType, samples: 4, depthTexture: new T.DepthTexture(width, height),
   })
-  // WebGL resolves MSAA after its automatic mip pass. Build the lens pyramid from the current frame.
-  target.texture.mipmapsAutoUpdate = false
+  // Resolve MSAA first. An invalid HDR sample can otherwise light up an entire block of the
+  // bloom pyramid, particularly over the distant tree line in the plant flyover.
+  const target = new T.RenderTarget(width, height, {
+    type: T.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter,
+  })
+  const resolve = new T.NodeMaterial()
+  resolve.fragmentNode = Fn(() => {
+    const c = texture(sceneTarget.texture, uv()).rgb
+    return vec4(select(c.abs().dot(vec3(1)).lessThan(192), c, vec3(0)), 1)
+  })()
+  const clean = new T.QuadMesh(resolve)
   const exposure = uniform(1), visibility = uniform(1), focus = uniform(1), iris = uniform(0), mist = uniform(0), clock = uniform(0)
   const material = new T.NodeMaterial()
   material.fragmentNode = Fn(() => {
     const st = uv(), offset = st.sub(.5)
     const picture = texture(target.texture, st)
-    const depth = p => float(.08).div(texture(target.depthTexture, p).r.mul(-.99999111).add(1))
+    const depth = p => float(.08).div(texture(sceneTarget.depthTexture, p).r.mul(-.99999111).add(1))
     const distance = depth(st)
     // Paired depth samples darken inside corners. Reject silhouettes across large depth jumps.
     const shade = float(0).toVar()
@@ -133,10 +141,11 @@ export function lens(renderer, width, height) {
     exposure.value = ({ flare: .51, aerial: .72, drums: .68, bensa: 1.24, control: .76, cargo: .73, fox: .95, sleep: .95, cad: .72, meeting: .78, director: .85, sample: .75 })[shot.name] ?? 1
     clock.value = t * 57
     visibility.value = fadeAt(t) ** 2
-    renderer.setRenderTarget(target)
+    renderer.setRenderTarget(sceneTarget)
     renderer.render(scene, cam)
+    renderer.setRenderTarget(target)
+    clean.render(renderer)
     renderer.setRenderTarget(null)
-    renderer.backend.generateMipmaps(target.texture)
     quad.render(renderer)
   }
 }

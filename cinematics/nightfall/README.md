@@ -15,7 +15,7 @@ Stills and storyboards need no audio.
 bun run storyboard --film nightfall
 bun run preview-film --film nightfall
 bun cinematics/render.js --film nightfall --still 2,4,6,9,11,13,15,17,19,21,24,27,33,48,69,85
-bun cinematics/render.js --film nightfall --out ~/Videos/Tjusterby-Nightfall-v4.mp4 --ship public/story/nightfall.mp4
+bun cinematics/render.js --film nightfall --out ~/Videos/Tjusterby-Nightfall-v5.mp4 --ship public/story/nightfall.mp4
 ```
 
 With no output options, `bun cinematics/render.js --film nightfall` writes the master to `out/nightfall.mp4` and also makes
