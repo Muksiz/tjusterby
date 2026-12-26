@@ -2,6 +2,7 @@
 // dives from pool to pool, the swim in the air over the great hall, and which of the rooms' games (swimgames.js) are on.
 // No DOM, no three.js (tests/swim.test.js); swimworld.js draws it and puts it into world/bath/bathworld.js.
 import { BATHER, PORTALS, ROOMS, WATER, floorAt, poolAt } from '../world/bath/bathplan.js'
+import { STEP_OFF_TIME, stepOff } from '../world/bath/bathanim.js'
 import { MORNING_T } from '../world/daytime.js'
 import { GAMES, clamp, gaze, near } from './swimgames.js'
 
@@ -40,20 +41,21 @@ export const shutAt = step => ['byt', 'dusch', 'langder', 'klocka'].includes(ste
 export const LEDGE = { x: -39.2, y: 9, z: -52 }
 
 // what a frame tells of the player. me: the bather (bathplan.js); input: the keys; eyes; room: its id
-export function playerOf(p, me, input, eyes, room, sitting, dt) {
+export function playerOf(p, me, input, eyes, room, sitting, dt, settling = false) {
   const turned = Math.abs(atan2(sin(me.yaw - (p.yaw ?? me.yaw)), cos(me.yaw - (p.yaw ?? me.yaw)))) + Math.abs(me.pitch - (p.pitch ?? me.pitch)), c = cos(me.pitch)
   const was = p.x === undefined ? 0 : hypot(me.x - p.x, me.z - p.z)
   return Object.assign(p, {
     turn: dt ? turned / dt : 0, speed: dt ? Math.min(12, was / dt) : 0, x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, ex: eyes.x, ey: eyes.y, ez: eyes.z, dx: -sin(me.yaw) * c, dy: sin(me.pitch), dz: -cos(me.yaw) * c,
-    f: input.f || 0, s: input.s || 0, run: !!input.run, jump: !!input.jump, crouch: !!input.crouch, swim: me.swim, under: me.under, wade: me.wade, dive: me.dive, pool: me.pool?.id ?? null, room, sitting,
+    f: input.f || 0, s: input.s || 0, run: !!input.run, jump: !!input.jump, crouch: !!input.crouch, swim: me.swim, under: me.under, wade: me.wade, dive: me.dive, pool: me.pool?.id ?? null, room, sitting, settling: !!settling,
   })
 }
 const REST = { roll: 0, eye: 1, mist: 0, dark: 0, night: 0, drift: 1, pace: 1, after: 0, hour: null, winter: null, breath: 0, frost: 0, white: 0 }
 
 // kept: the mission's saved part. hooks: say(text) the loudspeakers, tell(text) what is seen or heard, sound(name, ...), card(text), ask(question, answers, then, never),
-// warp({ x, y, z, yaw, wet }), lift(dy), ride(points, then), void(), onStep(step), onClear(game), rnd()
+// warp({ x, y, z, yaw, wet }), lift(dy), ride(points, then), void(), onStep(step), onClear(game), rnd(), reduce
 export function createSwim(kept, hooks) {
   const M = kept, fx = { ...REST }, on = new Map(), say = text => hooks.say?.(text), rnd = hooks.rnd ?? Math.random
+  const stepPose = { active: false, dpitch: 0, roll: 0 }, stepOut = { x: 0, y: 0, z: 0, pitch: 0, roll: 0 }
   let t = 0, room = null, side = 0, look = 0, armed = true, calm = 0, stay = 0, fly = null
   const go = step => { M.step = step; hooks.onStep?.(step) }
   const drains = DRAINS.map(d => ({ k: 'drain', x: d.x, y: d.y + .04, z: d.z, c: 0xfff0b8, s: 1, on: 1 }))
@@ -77,7 +79,7 @@ export function createSwim(kept, hooks) {
   }
 
   return {
-    fx, M,
+    fx, M, stepPose,
     get step() { return M.step }, get flying() { return !!fly }, get games() { return on }, get room() { return room },
     get hour() { return fx.hour ?? (dreaming(M.step) ? .17 : MORNING_T + .045) },
     get dream() { return dreaming(M.step) },
@@ -85,7 +87,8 @@ export function createSwim(kept, hooks) {
       M.begun = true
     },
     // out in the air over the hall ({ x, y, z }, or null), and out there again (story/resume.js)
-    keep: () => fly && { ...fly }, back(at) { fly = at },
+    keep: () => fly && { x: fly.x, y: fly.y, z: fly.z },
+    back(at) { fly = at ? { x: at.x, y: at.y, z: at.z } : null; stepPose.active = false; stepPose.dpitch = 0; stepPose.roll = 0 },
     // the game told of on the screen: { name, how, status, done }. Of two in a room, the one nearer at hand
     task(p) {
       if (M.step !== 'fritt') return null
@@ -102,7 +105,24 @@ export function createSwim(kept, hooks) {
     },
     // what E does here, if it is the mission's
     spot(p) {
-      if (M.step === 'fritt' && !fly && near(p, LEDGE.x, LEDGE.z, 3.6) && p.y > 7.5) return { id: 'ut', label: 'Simma ut', use() { fly = { x: p.ex, y: p.ey, z: p.ez }; hooks.sound?.('float'); say(WHO[M.who] ?? WHO[0]) } }
+      if (M.step === 'fritt' && !fly && near(p, LEDGE.x, LEDGE.z, 3.6) && p.y > 7.5) return {
+        id: 'ut', label: 'Simma ut',
+        use() {
+          if (hooks.reduce) {
+            fly = { x: p.ex, y: p.ey, z: p.ez }
+          } else {
+            const fx = -sin(p.yaw), fz = -cos(p.yaw)
+            let dx = fx > .55 ? fx : 1, dz = fx > .55 ? fz : 0
+            const dl = hypot(dx, dz) || 1; dx /= dl; dz /= dl
+            const dist = clamp(max(2.2, (-37 - p.ex) / dx), 2.2, 3.2)
+            fly = {
+              x: p.ex, y: p.ey, z: p.ez,
+              step: { t: 0, from: { x: p.ex, y: p.ey, z: p.ez, pitch: p.pitch }, dir: { x: dx, z: dz, dist }, pitch: p.pitch },
+            }
+          }
+          hooks.sound?.('float'); say(WHO[M.who] ?? WHO[0])
+        },
+      }
       let best = null, bs = 1e9
       for (const o of games()) for (const s of o.spots ?? []) {
         if (s.off?.() || Math.abs(s.y - p.y) > 1.9) continue
@@ -151,8 +171,21 @@ export function createSwim(kept, hooks) {
     // out in the air: swum as in water, only there is no surface. Down to the floor or a pool, one stands or swims there again.
     // at: the eyes, moved. Whether it did
     drive(dt, p, at) {
-      if (!fly) return false
-      const v = (p.run ? 7 : 4) * dt, up = (p.jump ? 1 : 0) - (p.crouch ? 1 : 0), b = ROOMS.hall.box
+      if (!fly) { stepPose.active = false; stepPose.dpitch = 0; stepPose.roll = 0; return false }
+      const b = ROOMS.hall.box
+      if (fly.step) {
+        const st = fly.step
+        st.t += dt
+        stepOff(st.t, st.from, st.dir, stepOut)
+        fly.x = clamp(stepOut.x, b[0] + 1, b[1] - 1); fly.z = clamp(stepOut.z, b[2] + 1, b[3] - 1); fly.y = clamp(stepOut.y, .3, 13.5)
+        stepPose.active = true; stepPose.dpitch = stepOut.pitch - st.pitch; stepPose.roll = stepOut.roll
+        st.pitch = stepOut.pitch
+        at.x = fly.x; at.y = fly.y; at.z = fly.z
+        if (st.t >= STEP_OFF_TIME) { fly.step = null; stepPose.roll = 0 }
+        return true
+      }
+      stepPose.active = false; stepPose.dpitch = 0; stepPose.roll = 0
+      const v = (p.run ? 7 : 4) * dt, up = (p.jump ? 1 : 0) - (p.crouch ? 1 : 0)
       fly.x = clamp(fly.x + (p.dx * p.f - sin(p.yaw - PI / 2) * p.s) * v, b[0] + 1, b[1] - 1); fly.z = clamp(fly.z + (p.dz * p.f - cos(p.yaw - PI / 2) * p.s) * v, b[2] + 1, b[3] - 1); fly.y = clamp(fly.y + (p.dy * p.f + up * .8) * v + sin(t * 1.3) * dt * .08, .3, 13.5)
       const f = floorAt(fly.x, fly.z, max(0, fly.y - EYES))
       // (over a pool's edge or a rail there is nowhere to come down: a little further)

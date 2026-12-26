@@ -26,7 +26,7 @@ body.touching #pause .resume{display:block;position:absolute;z-index:2;right:14p
 body.touching #pause h1{min-height:44px}
 
 /* the pages' own notices */
-body.touching :is(.hud,.placehud,.paper) kbd{display:none}
+body.touching :is(.hud,.placehud,.paper,#journal) kbd{display:none}
 body.touching .carbox kbd{display:inline-grid;padding:0 9px}
 body.touching .hud>:is(.prompt,.shoot,.cardkey),body.touching :is(.placeprompt,.fpcar){min-height:44px;padding:8px 16px;border-radius:22px;background:rgb(10 14 12 / .5);font-size:15px;pointer-events:auto}
 body.touching .hud>.prompt,body.touching .placeprompt{bottom:calc(232px + env(safe-area-inset-bottom))}

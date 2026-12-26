@@ -153,6 +153,7 @@ function still(w) {
     things: [],
     tick(dt, p) {
       if (!p.sitting?.startsWith('hbastu')) { t = n = 0; w.fx.mist = 0; return }
+      if (p.settling) return
       if (t > 1.5 && p.turn > .12) { t = n = 0; w.tell('Någon rörde sig. Vi börjar om.'); return }
       t += dt; w.fx.mist = clamp(t / 60, 0, .4)
       if (n < 3 && t > (n + 1) * 7) w.tell(GONE[n++])
@@ -181,6 +182,7 @@ function andas(w) {
     things: [],
     tick(dt, p) {
       if (p.sitting !== 'hanga') { t = good = n = 0; w.fx.mist = 0; return }
+      if (p.settling) return
       const inn = t % 7 < 3.5
       if (p.jump === inn) good += dt
       const was = floor(t / 7); t += dt; w.fx.mist = .35 - .35 * cos(t / 7 * PI * 2)

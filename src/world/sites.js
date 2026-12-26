@@ -11,7 +11,7 @@ import { TYPES } from './roadgraph.js'
 import { hamari } from '../assets/buildings/hamari.js'
 import { HAMARI_YAW, summerBoats } from './hamari.js'
 import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh, signTexture, twoSided, lotMesh, asphaltLot } from './kit.js'
-import { BAY, DC_SPOTS, SITES, SNOW_BACK, TJ, oldAt, fromRunway, DEPOT_LOT, depotAt, SCHAKT_YARD, SCHAKT_HEAPS, SCHAKT_MACHINES, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, SNIGEL_MEET, SNIGEL_YARD, HAX_GARAGE, snigelAt, BUS_ST, busStAt, ROAD_UP } from './land.js'
+import { BAY, DC_SPOTS, SITES, SNOW_BACK, TJ, oldAt, fromRunway, DEPOT_LOT, depotAt, SCHAKT_YARD, SCHAKT_HEAPS, SCHAKT_MACHINES, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, SNIGEL_MEET, SNIGEL_YARD, SNIGEL_SHOP, SNIGEL_POSTS, SNIGEL_SIGN, snigelSolids, HAX_GARAGE, snigelAt, BUS_ST, busStAt, ROAD_UP } from './land.js'
 import { MODELS, BIG_SIZE, CAR_SIZE } from './vehicles.js'
 import { pitLayout } from './fleet.js'
 import { airliner } from '../assets/vehicles/airliner.js'
@@ -549,9 +549,9 @@ export function snigelApron(x, z) {
 
 // the price sign: on the lot's green island behind the canopy (land.js SNIGEL_YARD.grass[0]), at its +x end, wholly on it
 // (its legs and boards, turned 45°, reach 1.94 each way)
-export const SIGN = [9.8, -8.4]
-// (the Borgå draft: as the station there has them, a restaurant built on to the shop's back and a car wash on the strip
-// towards the motorway)
+export const SIGN = SNIGEL_SIGN
+// (the new Borgå's, citydraft.js: as the station there has them, a restaurant built on to the shop's back and a car wash on the
+// strip towards the motorway; what they stand on: land.js snigelSolids)
 function snigelMore(sx, sz, sw) {
   const U = ROAD_UP, x = sx - sw / 2 - 2.2, out = [part(box(4.6, 3.7, 9), 0x4a4f54, { x, y: U, z: sz }), part(box(5, .35, 9.6), 0xe1251b, { x, y: 3.7 + U, z: sz }), part(box(4.4, .1, 8.8), 0x7c7f80, { x, y: 4.05 + U, z: sz })]
   for (const o of [-2.9, 0, 2.9]) out.push(part(box(.08, 2, 2.3), 0x9fc4d6, { x: x - 2.32, y: .9 + U, z: sz + o }))
@@ -563,6 +563,8 @@ function snigelMore(sx, sz, sw) {
 }
 export function snigel(L) {
   const g = new THREE.Group()
+  // (what of it is in the way: not the box round it all, canopy, sign and shop, which shut the whole forecourt)
+  g.userData.solids = snigelSolids()
     const Y = 0xffd21f, R = 0xe1251b, T = SNIGEL_TANK, X = SNIGEL_PUMPS.X, { shop: { c: [sx, sz], size: [sw, sd] }, disc, grass } = SNIGEL_YARD
   // (a grass island: a light kerb round it, the grass just inside and above it)
   // (the lot's asphalt: in the light the roads' textured asphalt shows in, so the forecourt and Snigels infart, which runs
@@ -591,12 +593,15 @@ export function snigel(L) {
   // the shop is hollow: walls round a lit sales floor, the front window glass (see in: shelves of goods along the back wall,
   // a chiller, a gondola in the middle, the counter with the till, the grill and the coffee machine by the door)
   const x0 = sx - sw / 2, z0 = sz - sd / 2, z1 = sz + sd / 2, WALL = 0xf4f2ec, H = 4.2, U = ROAD_UP
+  const [d0, d1] = SNIGEL_SHOP.door.map(z => sz + z)
   const blk = (xa, xb, ya, yb, za, zb, col) => part(box(xb - xa, yb - ya, zb - za), col, { x: (xa + xb) / 2, y: ya + U, z: (za + zb) / 2 })
   const shopShell = [
-    blk(x0, fx, -.05, .05, z0, z1, 0xb9b3a4), // floor
+    blk(x0, fx, -.05, .27, z0, z1, 0xb9b3a4), // floor (over the grass it stands on)
     blk(x0, x0 + .2, 0, H, z0, z1, WALL), blk(x0 + .2, fx - .2, 0, H, z0, z0 + .2, WALL), blk(x0 + .2, fx - .2, 0, H, z1 - .2, z1, WALL), // back and side walls
-    blk(fx - .2, fx, 0, .45, z0, z1, WALL), blk(fx - .2, fx, 3.05, H, z0, z1, WALL), // front: under and over the window
-    blk(fx - .2, fx, .45, 3.05, z0, z0 + .8, WALL), blk(fx - .2, fx, .45, 3.05, sz + 2.3, z1, WALL),
+    blk(fx - .2, fx, 0, .45, z0, d0, WALL), blk(fx - .2, fx, 3.05, H, z0, z1, WALL), // front: under and over the window
+    blk(fx - .2, fx, .45, 3.05, z0, z0 + .8, WALL), blk(fx - .2, fx, .45, 3.05, sz + 2.3, d0, WALL),
+    blk(fx - .2, fx, 0, 3.05, d1, z1, WALL), blk(fx - .2, fx, SNIGEL_SHOP.doorH, 3.05, d0, d1, WALL), // the doorway: beside and over it
+    blk(fx, fx + d1 - d0, .22, SNIGEL_SHOP.doorH, d1, d1 + .08, 0x5b6d78), blk(fx + d1 - d0 - .25, fx + d1 - d0 - .15, 1, 1.5, d1 - .06, d1 + .14, 0xd9d4c4), // the door, standing open, and its handle
   ]
   // the goods: boxes, tins and bottles in a few colours, filling each shelf board at random (a fixed seed)
   let seed = 7
@@ -622,12 +627,13 @@ export function snigel(L) {
   for (const y of [.8, 1.25, 1.7]) for (let x = sx - 1.5; x < sx + 1.3; x += .22) goods.push(blk(x, x + .15, y, y + .3, z0 + .9, z0 + 1.05, rnd() < .5 ? 0x2f7fc8 : GOODS[Math.floor(rnd() * GOODS.length)]))
   const gondolaPost = [blk(sx + .3 - .3, sx + .3 + .3, 0, .3, zl + .5, zr - 1.1, 0x5d6468), ...upright(sx + .3, zl + .5, zr - 1.1, .6, 1.3)]
   // the counter by the door, the till, the grill with sausages and the coffee machine, and a shop assistant's stool
-  const cz = sz + 3.1
-  const counter = [blk(sx - 1.2, sx + 1.2, 0, 1.05, cz, cz + 1.9, 0x3b4550), blk(sx - 1.3, sx + 1.3, 1.05, 1.12, cz - .05, cz + 1.95, 0xd9d4c4),
-    blk(sx + .1, sx + .6, 1.12, 1.35, cz + .2, cz + .7, 0x1d2226), blk(sx + .2, sx + .5, 1.35, 1.55, cz + .25, cz + .65, 0x9fd3ea),
-    blk(sx - .9, sx - .3, 1.12, 1.4, cz + .2, cz + 1.2, 0x7c7f80), blk(sx - 1.0, sx - .2, 1.4, 1.46, cz + .1, cz + 1.3, 0x5d6468),
-    ...[0, 1, 2, 3].map(i => blk(sx - .85, sx - .35, 1.46, 1.56, cz + .2 + i * .22, cz + .3 + i * .22, 0xb3502a)),
-    blk(sx - .1, sx + .3, 1.12, 1.6, cz + 1.3, cz + 1.7, 0x2b2f33)]
+  // (back from the front: room to walk in between)
+  const cz = sz + 3.1, kx = sx - .5
+  const counter = [blk(kx - 1.2, kx + 1.2, 0, 1.05, cz, cz + 1.9, 0x3b4550), blk(kx - 1.3, kx + 1.3, 1.05, 1.12, cz - .05, cz + 1.95, 0xd9d4c4),
+    blk(kx + .1, kx + .6, 1.12, 1.35, cz + .2, cz + .7, 0x1d2226), blk(kx + .2, kx + .5, 1.35, 1.55, cz + .25, cz + .65, 0x9fd3ea),
+    blk(kx - .9, kx - .3, 1.12, 1.4, cz + .2, cz + 1.2, 0x7c7f80), blk(kx - 1.0, kx - .2, 1.4, 1.46, cz + .1, cz + 1.3, 0x5d6468),
+    ...[0, 1, 2, 3].map(i => blk(kx - .85, kx - .35, 1.46, 1.56, cz + .2 + i * .22, cz + .3 + i * .22, 0xb3502a)),
+    blk(kx - .1, kx + .3, 1.12, 1.6, cz + 1.3, cz + 1.7, 0x2b2f33)]
   // the shop stays lit: strip lights under the roof (MAT.lamp, so they glow at night too)
   const strips = merge([0, 1].map(i => blk(sx - 1.5 + i * 3, sx - 1.2 + i * 3, H - .12, H - .02, z0 + .5, z1 - .5, 0xfff4cf)))
   const shopInside = [...goods, ...upright(x0 + .5, zl, zr, .5, 2.55), ...chill, ...gondolaPost, ...counter]
@@ -643,10 +649,9 @@ export function snigel(L) {
     ...shopShell, ...shopInside,
     part(box(sw + .4, .7, sd + .4), R, { x: sx, y: 4.2 + ROAD_UP, z: sz }),
     part(box(sw + .1, .15, sd + .1), 0x7c7f80, { x: sx, y: 4.85 + ROAD_UP, z: sz }),
-    part(box(.14, 2.4, 1.6), 0x5b6d78, { x: fx + .06, y: .3 + ROAD_UP, z: sz + 3.9 }),
     // the canopy on four posts, white with a yellow and red edge, over two pump islands along the way in (SNIGEL_PUMPS:
     // the cars fill up in the lanes either side of them)
-    ...[[-6.5, 0], [6.5, 0], [-6.5, 6], [6.5, 6]].map(([x, z]) => part(box(.5, 5, .5), 0xe9e9e4, { x: x + X, z })),
+    ...SNIGEL_POSTS.map(([x, z]) => part(box(.5, 5, .5), 0xe9e9e4, { x: x + X, z })),
     part(box(17, .7, 11), 0xf4f4f0, { x: X, y: 5, z: 3 }), part(box(17.2, .45, 11.2), Y, { x: X, y: 5.05, z: 3 }), part(box(17.3, .16, 11.3), R, { x: X, y: 5.5, z: 3 }),
     ...SNIGEL_PUMPS.ISLANDS.flatMap(z =>
       // (each pump: a red body, a dark display on each side, a yellow cap on top of it)

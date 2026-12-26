@@ -5,6 +5,7 @@
 // No DOM, no three.js — directly unit-testable.
 import { HIGH_LEGS, createLegs, legsStep, legsFloor, legsPace } from '../legs.js'
 import { DAY_T, EVENING_T, MORNING_T, NIGHT_T } from '../daytime.js'
+import { curveAt } from '../geo.js'
 import { solidGrid } from '../walk.js'
 import { CARS, HOME_LAYOUT } from './homelayout.js'
 
@@ -551,20 +552,6 @@ export const RISE_TIME = RISE.at(-1)[0]
 const FREE = .8, EDGE = [.6, 1.65], DRAWN = .3
 const _rise = [0, 0, 0, 0, 0, 0]
 
-// Every column of RISE at t, eased through the rows with no overshoot (monotone cubic)
-function riseAt(t) {
-  let i = 0
-  while (i < RISE.length - 2 && t > RISE[i + 1][0]) i++
-  const a = RISE[i], b = RISE[i + 1], h = b[0] - a[0], u = clamp((t - a[0]) / h, 0, 1), v = 1 - u
-  const slope = (j, c) => {
-    if (j === 0 || j === RISE.length - 1) return 0
-    const p = RISE[j - 1], q = RISE[j], r = RISE[j + 1], d0 = (q[c] - p[c]) / (q[0] - p[0]), d1 = (r[c] - q[c]) / (r[0] - q[0])
-    return d0 * d1 <= 0 ? 0 : 2 * d0 * d1 / (d0 + d1)
-  }
-  for (let c = 1; c < 6; c++) _rise[c] = a[c] * v * v * (1 + 2 * u) + b[c] * u * u * (3 - 2 * u) + h * u * v * (slope(i, c) * v - slope(i + 1, c) * u)
-  return _rise
-}
-
 // Which side one gets up on: 1, the hammock's own +z, or -1; and where one then stands
 export const hammockSide = yaw => Math.cos(yaw - HOME_LAYOUT.hammock.ry) > 0 ? -1 : 1
 export function besideHammock(side, out = {}) {
@@ -576,7 +563,7 @@ export function besideHammock(side, out = {}) {
 // t: seconds since one began; from: { yaw, pitch } then; lying: the eyes as they would swing if one stayed (stepHammock).
 // tilt: how much of the lying head's own tilt is left, 1..0. Draws the cloth along (hm.pull).
 export function hammockRise(hm, t, side, from, lying, out = {}) {
-  const { x, z, ry } = HOME_LAYOUT.hammock, r = riseAt(t), e = smooth(clamp(t / FREE, 0, 1)), d = side * r[1]
+  const { x, z, ry } = HOME_LAYOUT.hammock, r = curveAt(RISE, t, _rise), e = smooth(clamp(t / FREE, 0, 1)), d = side * r[1]
   const face = side < 0 ? ry : ry + Math.PI, turn = Math.atan2(Math.sin(face - from.yaw), Math.cos(face - from.yaw))
   hm.pull = t > EDGE[0] && t < EDGE[1] ? -side * DRAWN : 0
   if (t >= EDGE[1]) hm.seated = false
@@ -587,6 +574,41 @@ export function hammockRise(hm, t, side, from, lying, out = {}) {
   out.pitch = from.pitch * (1 - e) + r[4]
   out.roll = -side * r[5]
   out.tilt = 1 - e
+  return out
+}
+
+// ---------- Getting out of bed ----------
+// Lying on the room's side of the bed, head on the pillow, looking up at the roof; and standing on the sheepskin beside it
+export const BED_EYE = { x: HOME_LAYOUT.bed.x - .4, y: HOME_LAYOUT.house.floorY + .78, z: HOME_LAYOUT.bed.z - HOME_LAYOUT.bed.d / 2 + .42, yaw: Math.PI, pitch: .75 }
+export function besideBed(out = {}) {
+  const { bed } = HOME_LAYOUT
+  out.x = bed.x - bed.w / 2 - .45; out.z = bed.z + .5
+  return out
+}
+// Sitting up from the pillow, swinging the legs over the room's side on to the sheepskin, leaning forward and standing.
+// [seconds, share of x to besideBed, share of z to besideBed, height over the floor, share of the turn to face -x, pitch, roll]
+const BED_RISE = [
+  [0, 0, 0, .78, 0, 0, 0],
+  [.35, .05, .12, .88, .08, -.05, -.045], // (head off the pillow, rolling right)
+  [.9, .24, .56, 1.28, .42, -.2, -.055], // sat up
+  [1.4, .6, .86, 1.2, .9, -.56, .035], // legs over the edge, a look at the sheepskin
+  [1.75, .84, .96, 1.15, 1, -.42, .01], // leaning forward, weight on the feet
+  [2.3, 1, 1, HOME_WALKER.eye, 1, -.03, 0],
+]
+export const BED_RISE_TIME = BED_RISE.at(-1)[0]
+const BED_FREE = .85, BED_FACE = Math.PI / 2
+const _bedRise = [0, 0, 0, 0, 0, 0, 0], _bedTo = {}
+
+// t: seconds since one began; from: { yaw, pitch } then.
+export function bedRise(t, from, out = {}) {
+  const r = curveAt(BED_RISE, t, _bedRise), e = smooth(clamp(t / BED_FREE, 0, 1))
+  const to = besideBed(_bedTo), turn = Math.atan2(Math.sin(BED_FACE - from.yaw), Math.cos(BED_FACE - from.yaw))
+  out.x = BED_EYE.x + (to.x - BED_EYE.x) * r[1]
+  out.y = HOME_LAYOUT.house.floorY + r[3]
+  out.z = BED_EYE.z + (to.z - BED_EYE.z) * r[2]
+  out.yaw = from.yaw + turn * r[4]
+  out.pitch = from.pitch * (1 - e) + r[5]
+  out.roll = r[6]
   return out
 }
 
@@ -605,6 +627,203 @@ export const spaOpen = ({ winter = 0, spring = 0, autumn = 0 } = {}) => winter +
 export function spaSeat(clock, out = {}) {
   const { tub } = HOME_LAYOUT.spa
   out.x = tub.x; out.y = tub.water + .4 + Math.sin(clock * 1.3) * .012; out.z = tub.z - .62
+  return out
+}
+
+// ---------- Sitting in and rising from the loft beanbags, jacuzzi, sun lounger and backyard swing ----------
+const turnTo = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from))
+const STAND_PITCH = -.03
+
+// Loft beanbag: step toward the bag, drop deep into the cushions with a soft dip-and-rebound overshoot before settling;
+// rising leans low and forward with a weight-shift side roll before heaving up to standing height at `to`.
+// [seconds, xz share, y share, y offset, yaw share, pitch share, pitch offset, roll]
+const BEANBAG_SIT = [
+  [0,   0,   0,    0,     0,   0,    0,     0],
+  [.24, .54, .22,  0,    .38, .25, -.14,  .025],
+  [.56, .98, 1,   -.095, .92, .85,  .085, -.035], // deep cushion dip
+  [.72, 1,   1,    .026, 1,   1,   -.022,  .014], // soft cushioned rebound
+  [.85, 1,   1,    0,    1,   1,    0,     0],
+]
+export const BEANBAG_SIT_TIME = BEANBAG_SIT.at(-1)[0]
+// [seconds, xz share, y share, y offset, pitch share, pitch offset, roll]
+const BEANBAG_RISE = [
+  [0,   0,   0,    0,    0,    0,     0],
+  [.28, .26, .02, -.035, .22, -.24,  .055], // awkward low forward lean, shifting weight onto hands/feet
+  [.62, .72, .42,  0,    .58, -.32, -.032], // pushing off floor, counter-roll
+  [.88, .95, .86,  0,    .88, -.1,   .01],  // heaving up toward standing height
+  [1.1, 1,   1,    0,    1,    0,     0],
+]
+export const BEANBAG_RISE_TIME = BEANBAG_RISE.at(-1)[0]
+const _bag = [0, 0, 0, 0, 0, 0, 0, 0]
+
+export function beanbagSit(t, from, target, out = {}) {
+  const r = curveAt(BEANBAG_SIT, t, _bag), turn = turnTo(from.yaw, target.yaw)
+  out.x = from.x + (target.x - from.x) * r[1]
+  out.y = from.y + (target.y - from.y) * r[2] + r[3]
+  out.z = from.z + (target.z - from.z) * r[1]
+  out.yaw = from.yaw + turn * r[4]
+  out.pitch = from.pitch + (target.pitch - from.pitch) * r[5] + r[6]
+  out.roll = r[7]
+  return out
+}
+
+export function beanbagRise(t, from, to, out = {}) {
+  const r = curveAt(BEANBAG_RISE, t, _bag), side = to.x < from.x - .05 ? -1 : 1
+  out.x = from.x + (to.x - from.x) * r[1]
+  out.y = from.y + (to.y - from.y) * r[2] + r[3]
+  out.z = from.z + (to.z - from.z) * r[1]
+  out.yaw = from.yaw
+  out.pitch = from.pitch + (STAND_PITCH - from.pitch) * r[4] + r[5]
+  out.roll = side * r[6] || 0
+  return out
+}
+
+// Jacuzzi: step up over the tub rim (eye rises slightly + brief glance down), then dip smoothly into spaSeat(clock);
+// getting out heaves up out of the water, steps over the rim, and settles standing on the spa deck.
+export const JACUZZI_FACE = Math.PI
+export const JACUZZI_PITCH = .02
+export const JACUZZI_SPLASH_T = .58
+// [seconds, xz share, y share, y offset, yaw share, pitch share, pitch offset, roll]
+const JACUZZI_SIT = [
+  [0,   0,   0,    0,     0,   0,    0,     0],
+  [.34, .42, 0,    .14,  .32, .2,  -.34,  .048], // step up over tub rim, glance down at rim/water
+  [.62, .78, .55,  0,    .76, .62, -.16, -.026], // stepping into water (splash at JACUZZI_SPLASH_T)
+  [.88, .97, 1,   -.035, .96, .92,  .035, .01],  // settling into water
+  [1.1, 1,   1,    0,    1,   1,    0,     0],
+]
+export const JACUZZI_SIT_TIME = JACUZZI_SIT.at(-1)[0]
+const JACUZZI_RISE = [
+  [0,   0,   0,   0,    0,   0,    0,     0],
+  [.32, .22, .56, 0,   .35, .25, -.14, -.025], // heave up out of water
+  [.64, .62, 1,   .14, .78, .65, -.34,  .05],  // step over tub rim (glance down + slight roll)
+  [.9,  .94, 1,   .03, .96, .92, -.1,  -.015], // step down onto spa deck
+  [1.1, 1,   1,   0,   1,   1,    0,     0],
+]
+export const JACUZZI_RISE_TIME = JACUZZI_RISE.at(-1)[0]
+const _spa = [0, 0, 0, 0, 0, 0, 0, 0]
+
+export function jacuzziSit(t, from, target, out = {}) {
+  const r = curveAt(JACUZZI_SIT, t, _spa), turn = turnTo(from.yaw, JACUZZI_FACE)
+  const side = from.x < HOME_LAYOUT.spa.tub.x ? 1 : -1
+  out.x = from.x + (target.x - from.x) * r[1]
+  out.y = from.y + (target.y - from.y) * r[2] + r[3]
+  out.z = from.z + (target.z - from.z) * r[1]
+  out.yaw = from.yaw + turn * r[4]
+  out.pitch = from.pitch + (JACUZZI_PITCH - from.pitch) * r[5] + r[6]
+  out.roll = side * r[7] || 0
+  return out
+}
+
+export function jacuzziRise(t, from, to, out = {}) {
+  const r = curveAt(JACUZZI_RISE, t, _spa), dx = to.x - from.x, dz = to.z - from.z
+  const face = Math.hypot(dx, dz) > .05 ? Math.atan2(-dx, -dz) : JACUZZI_FACE
+  const turn = turnTo(from.yaw, face), side = to.x < HOME_LAYOUT.spa.tub.x ? -1 : 1
+  out.x = from.x + dx * r[1]
+  out.y = from.y + (to.y - from.y) * r[2] + r[3]
+  out.z = from.z + dz * r[1]
+  out.yaw = from.yaw + turn * r[4]
+  out.pitch = from.pitch + (STAND_PITCH - from.pitch) * r[5] + r[6]
+  out.roll = side * r[7] || 0
+  return out
+}
+
+// Sun lounger: sit on the side, swing legs up, lean back smoothly onto the raised headrest;
+// rising is a lighter cousin of bedRise/hammockRise (head lifts, sit up, swing legs over side, glance down, stand).
+// [seconds, x share, z-to-mid share, z-to-end share, y share, yaw share, pitch share, pitch offset, roll]
+const LOUNGER_SIT = [
+  [0,   0,   0,   0,   0,   0,   0,    0,     0],
+  [.36, .84, 1,   0,  .56, .35, .25, -.24, -.025], // sit on the side of the lounger
+  [.66, .98, 1,  .36, .72, .82, .62, -.05,  .055], // swing legs up onto the cushion
+  [1,   1,   1,   1,   1,   1,   1,    0,     0],  // lean back onto the raised headrest
+]
+export const LOUNGER_SIT_TIME = LOUNGER_SIT.at(-1)[0]
+const LOUNGER_RISE = [
+  [0,   0,   0,   0,   0,   0,   0,    0,     0],
+  [.24, .04, .22, 0,  .12, .08, .12, -.06,  .03],  // head lifts off headrest
+  [.58, .16, .88, 0,  .52, .36, .42, -.16,  .048], // sit up on the lounger
+  [.88, .58, 1,  .52, .44, .88, .75, -.46, -.032], // swing legs over the side toward savedPos, glance down
+  [1.1, .84, 1,  .85, .48, 1,   .88, -.32, -.01],  // lean forward, weight on feet
+  [1.4, 1,   1,   1,   1,   1,   1,    0,     0],
+]
+export const LOUNGER_RISE_TIME = LOUNGER_RISE.at(-1)[0]
+const _lounger = [0, 0, 0, 0, 0, 0, 0, 0, 0]
+
+export function loungerSit(t, from, target, out = {}) {
+  const r = curveAt(LOUNGER_SIT, t, _lounger), turn = turnTo(from.yaw, target.yaw)
+  const side = from.x < target.x ? 1 : -1, sitZ = clamp(from.z, target.z + .35, target.z + .85)
+  const zMid = from.z + (sitZ - from.z) * r[2]
+  out.x = from.x + (target.x - from.x) * r[1]
+  out.y = from.y + (target.y - from.y) * r[4]
+  out.z = zMid + (target.z - zMid) * r[3]
+  out.yaw = from.yaw + turn * r[5]
+  out.pitch = from.pitch + (target.pitch - from.pitch) * r[6] + r[7]
+  out.roll = side * r[8] || 0
+  return out
+}
+
+export function loungerRise(t, from, to, out = {}) {
+  const r = curveAt(LOUNGER_RISE, t, _lounger), dx = to.x - from.x, dz = to.z - from.z
+  const face = Math.hypot(dx, dz) > .05 ? Math.atan2(-dx, -dz) : Math.PI
+  const turn = turnTo(from.yaw, face), side = to.x < from.x ? -1 : 1
+  const sitZ = clamp(to.z, from.z + .35, from.z + .85), zMid = from.z + (sitZ - from.z) * r[2]
+  out.x = from.x + dx * r[1]
+  out.y = from.y + (to.y - from.y) * r[4]
+  out.z = zMid + (to.z - zMid) * r[3]
+  out.yaw = from.yaw + turn * r[5]
+  out.pitch = from.pitch + (STAND_PITCH - from.pitch) * r[6] + r[7]
+  out.roll = side * r[8] || 0
+  return out
+}
+
+// Backyard swing: turn toward the garden, drop onto the moving bench with a backward weight shift that kicks
+// swing.vel once seated; rising damps/brakes the swing while leaning forward and stepping off onto clear ground.
+export const SWING_FACE = Math.atan2(-Math.sin(HOME_LAYOUT.swing.ry), -Math.cos(HOME_LAYOUT.swing.ry))
+export const SWING_PITCH = -.06
+// [seconds, xz share, y share, y offset, yaw share, pitch share, pitch offset, roll]
+const SWING_SIT = [
+  [0,   0,   0,    0,    0,   0,    0,     0],
+  [.26, .52, .35, -.04, .45, .3,  -.14,  .025], // turn toward garden, step in
+  [.52, .94, .95, -.11, .92, .85,  .065, -.022], // drop onto bench with backward weight shift (kicks swing.vel)
+  [.75, 1,   1,    0,   1,   1,    0,     0],
+]
+export const SWING_SIT_TIME = SWING_SIT.at(-1)[0]
+const SWING_LAND_T = .5
+// [seconds, xz share, y share, y offset, pitch share, pitch offset, roll]
+const SWING_RISE = [
+  [0,   0,   0,    0,    0,    0,     0],
+  [.26, .22, .2,  -.1,  .28, -.26,  .03],  // brake swing, lean forward, glance down
+  [.52, .72, .62, -.05, .68, -.14, -.018], // step forward off bench
+  [.8,  1,   1,    0,   1,    0,     0],
+]
+export const SWING_RISE_TIME = SWING_RISE.at(-1)[0]
+const SWING_OFF_T = .38
+const _sw = [0, 0, 0, 0, 0, 0, 0, 0]
+
+export function swingSit(sw, t, from, eye, out = {}) {
+  const r = curveAt(SWING_SIT, t, _sw), turn = turnTo(from.yaw, SWING_FACE)
+  if (!sw.seated && t >= SWING_LAND_T) {
+    sw.seated = true
+    sw.vel = clamp(sw.vel - .55, -1, 1)
+  }
+  out.x = from.x + (eye.x - from.x) * r[1]
+  out.y = from.y + (eye.y - from.y) * r[2] + r[3]
+  out.z = from.z + (eye.z - from.z) * r[1]
+  out.yaw = from.yaw + turn * r[4]
+  out.pitch = from.pitch + (SWING_PITCH - from.pitch) * r[5] + r[6]
+  out.roll = r[7]
+  return out
+}
+
+export function swingRise(sw, t, dt, from, eye, to, out = {}) {
+  const r = curveAt(SWING_RISE, t, _sw)
+  if (t < SWING_OFF_T) sw.vel *= Math.exp(-Math.max(0, dt) * 7)
+  else sw.seated = false
+  out.x = eye.x + (to.x - eye.x) * r[1]
+  out.y = eye.y + (to.y - eye.y) * r[2] + r[3]
+  out.z = eye.z + (to.z - eye.z) * r[1]
+  out.yaw = from.yaw
+  out.pitch = from.pitch + (STAND_PITCH - from.pitch) * r[4] + r[5]
+  out.roll = r[6]
   return out
 }
 

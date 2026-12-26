@@ -20,9 +20,14 @@ import {
   homeEntryAt, playerHomeExitPose, playerHomeDrive, withPlayerHomeDrive,
 } from '../src/world/playerhome.js'
 import {
-  HOME_LAYOUT, HOME_SPAWN, HOME_INTERACTABLES, DOG_ZONE,
+  HOME_LAYOUT, HOME_SPAWN, HOME_WALKER, HOME_INTERACTABLES, DOG_ZONE,
   createHomeEnv, homeFloorAt, nearestHomeInteractable, stepHomeWalk, createHomeEdge,
   createSwingState, stepSwing, createHammockState, stepHammock, hammockSide, besideHammock,
+  BED_EYE, BED_RISE_TIME, bedRise, besideBed,
+  BEANBAG_SIT_TIME, BEANBAG_RISE_TIME, beanbagSit, beanbagRise,
+  JACUZZI_FACE, JACUZZI_PITCH, JACUZZI_SPLASH_T, JACUZZI_SIT_TIME, JACUZZI_RISE_TIME, jacuzziSit, jacuzziRise,
+  LOUNGER_SIT_TIME, LOUNGER_RISE_TIME, loungerSit, loungerRise,
+  SWING_FACE, SWING_PITCH, SWING_SIT_TIME, SWING_RISE_TIME, swingSit, swingRise,
   createDogState, stepDog, pushSwing, seatOf, homeCeilingAt, homeClockHour, spaOpen, spaSeat, BARREL,
 } from '../src/world/home/homeplan.js'
 import { vimpel } from '../src/assets/buildings/vimpel.js'
@@ -587,6 +592,237 @@ describe('detailed house interior & backyard simulation (homeplan.js)', () => {
         for (let i = 0; i < 20; i++) to = stepHammock(hm, { s: 1 }, 1 / 60, 0, yaw).eye
         expect((to.x - from.x) * Math.cos(yaw) - (to.z - from.z) * Math.sin(yaw)).toBeGreaterThan(0)
       }
+    })
+  })
+
+  describe('getting out of bed', () => {
+    test('one stands on clear floor on the sheepskin beside the bed', () => {
+      const at = besideBed(), me = { ...at, y: HOME_LAYOUT.house.floorY, yaw: Math.PI / 2, pitch: 0 }
+      stepHomeWalk(me, { f: 1, s: 0 }, 1e-5, env)
+      expect(Math.hypot(me.x - at.x, me.z - at.z)).toBeLessThan(.001)
+      expect(me.y).toBeCloseTo(HOME_LAYOUT.house.floorY, 3)
+    })
+
+    test('bedRise lifts off the pillow, sits up, swings legs over the edge and stands facing the room', () => {
+      const to = besideBed(), floorY = HOME_LAYOUT.house.floorY
+      for (const yaw of [BED_EYE.yaw, .2, -1.2, Math.PI / 2]) {
+        const from = { yaw, pitch: BED_EYE.pitch }
+        const start = bedRise(0, from), end = bedRise(BED_RISE_TIME, from)
+        expect(start.x).toBeCloseTo(BED_EYE.x, 5)
+        expect(start.y).toBeCloseTo(BED_EYE.y, 5)
+        expect(start.z).toBeCloseTo(BED_EYE.z, 5)
+        expect(start.yaw).toBeCloseTo(yaw, 5)
+        expect(start.pitch).toBeCloseTo(from.pitch, 5)
+        expect(start.roll).toBeCloseTo(0, 5)
+
+        expect(end.x).toBeCloseTo(to.x, 5)
+        expect(end.y).toBeCloseTo(floorY + HOME_WALKER.eye, 5)
+        expect(end.z).toBeCloseTo(to.z, 5)
+        expect(Math.atan2(Math.sin(end.yaw - Math.PI / 2), Math.cos(end.yaw - Math.PI / 2))).toBeCloseTo(0, 5)
+        expect(end.roll).toBeCloseTo(0, 5)
+        // takes the shortest turn to face -x
+        expect(Math.abs(end.yaw - yaw)).toBeLessThanOrEqual(Math.PI + 1e-6)
+      }
+
+      const sat = bedRise(.9, BED_EYE), edge = bedRise(1.4, BED_EYE)
+      expect(sat.y).toBeGreaterThan(BED_EYE.y + .4)
+      expect(edge.pitch).toBeLessThan(-.4)
+      for (let t = 0; t <= BED_RISE_TIME; t += .05) {
+        const p = bedRise(t, BED_EYE)
+        expect(p.y).toBeGreaterThan(floorY + .7)
+        expect(p.y).toBeLessThan(homeCeilingAt(p.x, p.z, floorY))
+      }
+    })
+  })
+
+  describe('embodied sit-down and stand-up animations (beanbag, jacuzzi, lounger, swing)', () => {
+    const wrapDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b))
+
+    test('loft beanbag: sit down dips and rebounds into seatOf, stand up leans low with side roll and stays under roof', () => {
+      const loftY = HOME_LAYOUT.loft.y, bags = HOME_INTERACTABLES.filter(i => i.id === 'beanbag')
+      expect(bags.length).toBe(HOME_LAYOUT.beanbags.length)
+      for (const it of bags) {
+        const stand = { x: it.x * .65, z: Math.max(HOME_LAYOUT.loft.z0 + .4, it.z - .65) }
+        const target = seatOf(it, { x: stand.x, y: loftY, z: stand.z })
+        for (const yaw of [0, 2.6, -2.4, it.bag.face]) {
+          const from = { x: stand.x, y: loftY + HOME_WALKER.eye, z: stand.z, yaw, pitch: -.05 }
+          const start = beanbagSit(0, from, target), end = beanbagSit(BEANBAG_SIT_TIME, from, target)
+          expect(start).toMatchObject({ x: from.x, y: from.y, z: from.z, yaw, pitch: from.pitch, roll: 0 })
+          expect(end.x).toBeCloseTo(target.x, 5); expect(end.y).toBeCloseTo(target.y, 5); expect(end.z).toBeCloseTo(target.z, 5)
+          expect(end.pitch).toBeCloseTo(target.pitch, 5); expect(end.roll).toBeCloseTo(0, 5)
+          expect(wrapDiff(end.yaw, target.yaw)).toBeCloseTo(0, 5)
+          expect(Math.abs(end.yaw - yaw)).toBeLessThanOrEqual(Math.PI + 1e-6)
+        }
+        // cushion dip-and-rebound overshoot and ceiling clearance
+        const from = { x: stand.x, y: loftY + HOME_WALKER.eye, z: stand.z, yaw: Math.PI, pitch: -.05 }
+        const dip = beanbagSit(.56, from, target), rebound = beanbagSit(.72, from, target)
+        expect(dip.y).toBeLessThan(target.y - .05)
+        expect(rebound.y).toBeGreaterThan(target.y + .01)
+        expect(Math.abs(dip.roll)).toBeGreaterThan(.015)
+        for (let t = 0; t <= BEANBAG_SIT_TIME; t += .04) {
+          const p = beanbagSit(t, from, target)
+          expect(p.y).toBeGreaterThan(loftY + .65)
+          expect(p.y).toBeLessThan(homeCeilingAt(p.x, p.z, loftY))
+        }
+        // stand up: awkward low lean, side roll shifting across hands/feet, ends standing at savedPos
+        const seated = { x: target.x, y: target.y, z: target.z, yaw: target.yaw + .4, pitch: target.pitch }
+        const to = { x: stand.x, y: loftY + HOME_WALKER.eye, z: stand.z }
+        const rStart = beanbagRise(0, seated, to), rEnd = beanbagRise(BEANBAG_RISE_TIME, seated, to)
+        expect(rStart).toMatchObject({ x: seated.x, y: seated.y, z: seated.z, yaw: seated.yaw, pitch: seated.pitch, roll: 0 })
+        expect(rEnd.x).toBeCloseTo(to.x, 5); expect(rEnd.y).toBeCloseTo(to.y, 5); expect(rEnd.z).toBeCloseTo(to.z, 5)
+        expect(rEnd.yaw).toBeCloseTo(seated.yaw, 5); expect(rEnd.roll).toBeCloseTo(0, 5)
+        const lean = beanbagRise(.28, seated, to), heave = beanbagRise(.62, seated, to)
+        expect(lean.y).toBeLessThan(seated.y + .05)
+        expect(heave.pitch).toBeLessThan(-.25)
+        expect(lean.roll * heave.roll).toBeLessThan(0) // weight shift reverses side roll
+        for (let t = 0; t <= BEANBAG_RISE_TIME; t += .04) {
+          const p = beanbagRise(t, seated, to)
+          expect(p.y).toBeGreaterThan(loftY + .65)
+          expect(p.y).toBeLessThan(homeCeilingAt(p.x, p.z, loftY))
+        }
+      }
+    })
+
+    test('jacuzzi: steps up over the rim with downward glance before dipping into spaSeat, and steps back out to spa deck', () => {
+      const { spa } = HOME_LAYOUT, standY = spa.y + HOME_WALKER.eye, target = spaSeat(2)
+      const spots = [[.3, -17.9], [-1.3, -19.7], [1.9, -19.7]]
+      for (const [sx, sz] of spots) {
+        expect(env.solids.hit(sx, sz, HOME_WALKER.r)).toBe(false)
+        for (const yaw of [0, -1.2, 2.4, Math.PI]) {
+          const from = { x: sx, y: standY, z: sz, yaw, pitch: -.05 }
+          const start = jacuzziSit(0, from, target), end = jacuzziSit(JACUZZI_SIT_TIME, from, target)
+          expect(start).toMatchObject({ x: sx, y: standY, z: sz, yaw, pitch: from.pitch, roll: 0 })
+          expect(end.x).toBeCloseTo(target.x, 5); expect(end.y).toBeCloseTo(target.y, 5); expect(end.z).toBeCloseTo(target.z, 5)
+          expect(end.pitch).toBeCloseTo(JACUZZI_PITCH, 5); expect(end.roll).toBeCloseTo(0, 5)
+          expect(wrapDiff(end.yaw, JACUZZI_FACE)).toBeCloseTo(0, 5)
+          expect(Math.abs(end.yaw - yaw)).toBeLessThanOrEqual(Math.PI + 1e-6)
+        }
+        // stepping up over rim rises above standing height with brief downward glance & roll, splash comes after rim
+        const from = { x: sx, y: standY, z: sz, yaw: 0, pitch: 0 }
+        const overRim = jacuzziSit(.34, from, target)
+        expect(overRim.y).toBeGreaterThan(standY + .08)
+        expect(overRim.pitch).toBeLessThan(-.25)
+        expect(Math.abs(overRim.roll)).toBeGreaterThan(.02)
+        expect(JACUZZI_SPLASH_T).toBeGreaterThan(.34)
+        expect(JACUZZI_SPLASH_T).toBeLessThan(JACUZZI_SIT_TIME)
+        expect(jacuzziSit(JACUZZI_SPLASH_T, from, target).y).toBeLessThan(standY)
+        for (let t = 0; t <= JACUZZI_SIT_TIME; t += .05) {
+          const p = jacuzziSit(t, from, target)
+          expect(p.y).toBeGreaterThan(spa.tub.water + .3)
+        }
+        // getting out: heaves from water, steps up over rim, lands standing on spa deck facing outward via shortest arc
+        for (const yaw of [Math.PI, .3, -2.1]) {
+          const seated = { x: target.x, y: target.y, z: target.z, yaw, pitch: JACUZZI_PITCH }
+          const to = { x: sx, y: standY, z: sz }
+          const rStart = jacuzziRise(0, seated, to), rEnd = jacuzziRise(JACUZZI_RISE_TIME, seated, to)
+          expect(rStart).toMatchObject({ x: target.x, y: target.y, z: target.z, yaw, pitch: JACUZZI_PITCH, roll: 0 })
+          expect(rEnd.x).toBeCloseTo(sx, 5); expect(rEnd.y).toBeCloseTo(standY, 5); expect(rEnd.z).toBeCloseTo(sz, 5)
+          expect(rEnd.roll).toBeCloseTo(0, 5)
+          expect(Math.abs(rEnd.yaw - yaw)).toBeLessThanOrEqual(Math.PI + 1e-6)
+        }
+        const seated = { x: target.x, y: target.y, z: target.z, yaw: Math.PI, pitch: JACUZZI_PITCH }
+        const rimOut = jacuzziRise(.64, seated, { x: sx, y: standY, z: sz })
+        expect(rimOut.y).toBeGreaterThan(standY + .08)
+        expect(rimOut.pitch).toBeLessThan(-.25)
+        expect(Math.abs(rimOut.roll)).toBeGreaterThan(.02)
+      }
+    })
+
+    test('sun lounger: sits on side, swings legs up and leans back to headrest; stand up sits up, swings legs over side and stands', () => {
+      const { spa } = HOME_LAYOUT, standY = spa.y + HOME_WALKER.eye
+      const it = HOME_INTERACTABLES.find(i => i.id === 'lounger')
+      const target = seatOf(it, { x: 1.9, y: spa.y, z: -19.6 })
+      for (const [sx, sz] of [[1.9, -19.6], [2.675, -18.35], [3.25, -18.35]]) {
+        expect(env.solids.hit(sx, sz, HOME_WALKER.r)).toBe(false)
+        for (const yaw of [0, 1.5, -2.2, Math.PI]) {
+          const from = { x: sx, y: standY, z: sz, yaw, pitch: -.05 }
+          const start = loungerSit(0, from, target), end = loungerSit(LOUNGER_SIT_TIME, from, target)
+          expect(start).toMatchObject({ x: sx, y: standY, z: sz, yaw, pitch: from.pitch, roll: 0 })
+          expect(end.x).toBeCloseTo(target.x, 5); expect(end.y).toBeCloseTo(target.y, 5); expect(end.z).toBeCloseTo(target.z, 5)
+          expect(end.pitch).toBeCloseTo(target.pitch, 5); expect(end.roll).toBeCloseTo(0, 5)
+          expect(wrapDiff(end.yaw, target.yaw)).toBeCloseTo(0, 5)
+          expect(Math.abs(end.yaw - yaw)).toBeLessThanOrEqual(Math.PI + 1e-6)
+        }
+        // sit on side -> swing legs up -> lean back onto headrest
+        const from = { x: sx, y: standY, z: sz, yaw: 0, pitch: -.05 }
+        const sideSit = loungerSit(.36, from, target), legsUp = loungerSit(.66, from, target)
+        expect(sideSit.y).toBeGreaterThan(target.y + .2); expect(sideSit.y).toBeLessThan(standY - .2)
+        expect(sideSit.z).toBeGreaterThan(target.z + .25) // sits on middle before leaning back to headrest
+        expect(Math.abs(legsUp.roll)).toBeGreaterThan(.03)
+        // stand up: lift head -> sit up -> swing legs over side & glance down -> stand
+        for (const yaw of [Math.PI, .4, -1.7]) {
+          const lying = { x: target.x, y: target.y, z: target.z, yaw, pitch: target.pitch }
+          const to = { x: sx, y: standY, z: sz }
+          const rStart = loungerRise(0, lying, to), rEnd = loungerRise(LOUNGER_RISE_TIME, lying, to)
+          expect(rStart).toMatchObject({ x: target.x, y: target.y, z: target.z, yaw, pitch: target.pitch, roll: 0 })
+          expect(rEnd.x).toBeCloseTo(sx, 5); expect(rEnd.y).toBeCloseTo(standY, 5); expect(rEnd.z).toBeCloseTo(sz, 5)
+          expect(rEnd.roll).toBeCloseTo(0, 5)
+          expect(Math.abs(rEnd.yaw - yaw)).toBeLessThanOrEqual(Math.PI + 1e-6)
+        }
+        const lying = { x: target.x, y: target.y, z: target.z, yaw: Math.PI, pitch: target.pitch }
+        const to = { x: sx, y: standY, z: sz }
+        const satUp = loungerRise(.58, lying, to), edge = loungerRise(.88, lying, to)
+        expect(satUp.y).toBeGreaterThan(lying.y + .35)
+        expect(edge.pitch).toBeLessThan(-.35)
+        expect(satUp.roll * edge.roll).toBeLessThan(0)
+        for (let t = 0; t <= LOUNGER_RISE_TIME; t += .05) expect(loungerRise(t, lying, to).y).toBeGreaterThan(spa.y + .7)
+      }
+    })
+
+    test('backyard swing: sit down turns to garden and kicks swing.vel once seated; stand up brakes swing and steps onto clear ground', () => {
+      const { x, z, ry } = HOME_LAYOUT.swing, stand = { x: x + Math.sin(ry) * 1.4, z: z + Math.cos(ry) * 1.4 }
+      expect(env.solids.hit(stand.x, stand.z, HOME_WALKER.r)).toBe(false)
+      const standY = homeFloorAt(stand.x, stand.z) + HOME_WALKER.eye
+      // sit-down start/end, shortest-arc yaw, and delayed backward weight-shift kick
+      for (const yaw of [0, 1.4, -1.8, SWING_FACE]) {
+        const sw = createSwingState(), from = { x: stand.x, y: standY, z: stand.z, yaw, pitch: -.05 }
+        const eye0 = stepSwing(sw, {}, 0, 0).eye
+        const start = swingSit(sw, 0, from, eye0)
+        expect(start).toMatchObject({ x: stand.x, y: standY, z: stand.z, yaw, pitch: from.pitch, roll: 0 })
+        expect(sw.seated).toBe(false); expect(sw.vel).toBe(0)
+        let dipY = Infinity, maxRoll = 0, last
+        for (let t = .02; t <= SWING_SIT_TIME + 1e-6; t += .02) {
+          const pose = stepSwing(sw, {}, .02, t)
+          if (t < .48) { expect(sw.seated).toBe(false); expect(Math.abs(sw.vel)).toBeLessThan(.1) }
+          last = swingSit(sw, t, from, pose.eye)
+          dipY = Math.min(dipY, last.y); maxRoll = Math.max(maxRoll, Math.abs(last.roll))
+          expect(last.y).toBeGreaterThan(1)
+        }
+        expect(sw.seated).toBe(true)
+        expect(sw.vel).toBeLessThan(-.25) // backward weight shift kicked the swing once seated
+        expect(dipY).toBeLessThan(standY - .06)
+        expect(maxRoll).toBeGreaterThan(.015)
+        const finalEye = stepSwing(sw, {}, 0, SWING_SIT_TIME).eye
+        const end = swingSit(sw, SWING_SIT_TIME, from, finalEye)
+        expect(end.x).toBeCloseTo(finalEye.x, 5); expect(end.y).toBeCloseTo(finalEye.y, 5); expect(end.z).toBeCloseTo(finalEye.z, 5)
+        expect(end.pitch).toBeCloseTo(SWING_PITCH, 5); expect(end.roll).toBeCloseTo(0, 5)
+        expect(wrapDiff(end.yaw, SWING_FACE)).toBeCloseTo(0, 5)
+        expect(Math.abs(end.yaw - yaw)).toBeLessThanOrEqual(Math.PI + 1e-6)
+      }
+      // stand-up brakes an active swing, keeps full head-look yaw, leans forward and lands at savedPos
+      const sw = Object.assign(createSwingState(), { seated: true, angle: .25, vel: .85 })
+      const from = { yaw: SWING_FACE + .7, pitch: .1 }, to = { x: stand.x, y: standY, z: stand.z }
+      const eye0 = stepSwing(sw, {}, 0, 0).eye
+      const rStart = swingRise(sw, 0, 0, from, eye0, to)
+      expect(rStart).toMatchObject({ x: eye0.x, y: eye0.y, z: eye0.z, yaw: from.yaw, pitch: from.pitch, roll: 0 })
+      let minPitch = Infinity, minY = Infinity, speedAtRelease = null
+      for (let t = .02; t <= SWING_RISE_TIME + 1e-6; t += .02) {
+        const pose = stepSwing(sw, {}, .02, t)
+        const wasSeated = sw.seated
+        const p = swingRise(sw, t, .02, from, pose.eye, to)
+        if (wasSeated && !sw.seated) speedAtRelease = Math.abs(sw.vel)
+        expect(p.yaw).toBeCloseTo(from.yaw, 5) // keeps full head-look control
+        minPitch = Math.min(minPitch, p.pitch); minY = Math.min(minY, p.y)
+        expect(p.y).toBeGreaterThan(1)
+      }
+      expect(sw.seated).toBe(false)
+      expect(speedAtRelease).not.toBeNull()
+      expect(speedAtRelease).toBeLessThan(.25) // damped/braked from 0.85 before stepping off
+      expect(minPitch).toBeLessThan(-.15)
+      expect(minY).toBeLessThan(standY - .04)
+      const rEnd = swingRise(sw, SWING_RISE_TIME, .02, from, stepSwing(sw, {}, 0, SWING_RISE_TIME).eye, to)
+      expect(rEnd.x).toBeCloseTo(to.x, 5); expect(rEnd.y).toBeCloseTo(to.y, 5); expect(rEnd.z).toBeCloseTo(to.z, 5)
+      expect(rEnd.roll).toBeCloseTo(0, 5)
     })
   })
 

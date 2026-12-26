@@ -21,6 +21,9 @@ import { BARS, FLARE_AT, GATE_AT, HARBOUR, LOTS, SEA, SHIP_AT, SPAWN, X, Z, buil
 import { PIT, UNDER, cultGround } from './oilcult.js'
 import { lightSteps } from './oillight.js'
 import { BODY, createClimber, createEnv, grab, stepClimber, withVehicles } from './oilwalk.js'
+import { BIKE_IN_TIME, BIKE_OUT_TIME, KNEEL_DOWN_TIME, KNEEL_UP_TIME, LADDER_TOP_TIME, VAN_IN_TIME, VAN_OUT_TIME, bikeDismount, bikeMount, kneelDown, kneelUp, ladderMantle, vanEnter, vanExit } from './oilanim.js'
+import { smooth } from '../geo.js'
+import { oilWalk } from './oilway.js'
 import { UP } from '../carride.js'
 import { PARKED, TRUCK, createTrucks } from './oiltrucks.js'
 import { createRides, dieselRevs, gearOf } from './oildrive.js'
@@ -82,7 +85,7 @@ const SAYS = {
 // before they are made into meshes; start({ scene, air, site }); off(spot): not to be used now; use(spot): true if it was
 // the mission's, or { sit, yaw, pitch } to sit down (seated: there is no getting up; when it ends one stands there); gate(): somebody is at the gate, which is the mission's to let them out through; push: its people's room;
 // spawn: where one starts (null: inside the gate); racks: bicycle racks of its own; breath(i, dt): how high flare i burns; update(dt, clock, eyes, camera, me); control(dt, input, eyes, view): true while it has the player's hands (it sets eyes and me; view: a little turn on top), and then busy { prompt }, press() (E), quit(); under: is one below, and below(o): is that where o, a child of the scene, belongs
-// ground, where nothing of the refinery is seen; chant: how loud they sing there; dispose()
+// ground, where nothing of the refinery is seen; shut(o, y, r): what it keeps shut now, for finding the way (oilway.js), and lift(): its lift, if one may take it; chant: how loud they sing there; dispose()
 // day: it is day the whole visit: sun and shadows, lamps lit only indoors, and the flares only smoke. skyMaps: the clouds' pictures for it
 export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, renderer = null, quality = 'high', fullDetail = false, reduce = false, winter = false, progress = () => {}, surroundings = null, mission = null, day = false, skyMaps = null, carView = { outside: false }, onExit, onState, onLine, onSound }) {
   const breathe = () => new Promise(r => typeof requestAnimationFrame === 'undefined' ? r() : setTimeout(r))
@@ -170,6 +173,8 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
   // Näste's own vans and bicycles, there to be taken (oildrive.js)
   progress('Tankar tjänstebilarna…'); await breathe()
   const env = createEnv(site, mission ? cultGround : ground), input = { f: 0, s: 0, run: false, jump: false, crouch: false }, spot2 = { x: 0, z: 0 }
+  // (the way on foot to somewhere: footway.js. Past what moves, so before that is in it)
+  const way = { walk: oilWalk(env, { shut: mission?.shut, lift: mission?.lift }), site }
   // (nobody walks through a truck or a van, but on their roofs one can stand)
   withVehicles(env, [...(mission ? [{ push: (x, z, y, r, o) => mission.push(x, z, y, r, o) }] : []), trucks, { push: (x, z, y, r, o, foot) => rides.push(x, z, y, r, o, rides.on, foot), under: (x, z, feet, o) => rides.under(x, z, feet, o) }])
   const rides = createRides({ env, indoors: noVansAt, racks: mission?.racks, movers: [trucks, ...(mission ? [{ push: (x, z, y, r, o) => { const p = mission.push(x, z, y, r, o); o.x = p ? p.x : x; o.z = p ? p.z : z; return !!p } }] : [])] })
@@ -196,7 +201,14 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
   const me = createClimber(mission?.spawn ?? SPAWN), exposure0 = renderer?.toneMappingExposure ?? 1
   let sitting = null, saved = null, exiting = false, hintKey = '', drag = null, surge = 0, honked = 0, fineFar = low ? 75 : 135, rigSeen = low ? 1 : .5, eased = 0, unlooked = 9, wasQ = false, ticked = 0
   const left = [], standsInWay = q => q.y < 3 && trucks.waits(q.x, q.z)
-  const eyes = new THREE.Vector3(), aim = new THREE.Vector3(), euler = new THREE.Euler(0, 0, 0, 'YXZ'), cab = new THREE.Euler(0, 0, 0, 'YZX'), head = new THREE.Quaternion(), player = { x: 0, y: 0, z: 0 }
+  const eyes = new THREE.Vector3(me.x, me.y + BODY.eye, me.z), aim = new THREE.Vector3(), seatEye = new THREE.Vector3(), euler = new THREE.Euler(0, 0, 0, 'YXZ'), cab = new THREE.Euler(0, 0, 0, 'YZX'), head = new THREE.Quaternion(), player = { x: 0, y: 0, z: 0 }
+  const pose = {
+    kind: null, t: 0, side: -1, kicked: false,
+    from: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 },
+    to: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 },
+    now: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, dpitch: 0, dy: 0, roll: 0 },
+  }
+  const clearPose = () => { pose.kind = null; pose.t = 0; pose.kicked = false }
   const captured = () => !!lock?.locked
   const view = { pitch: 0, yaw: 0, roll: 0 }
   const onDown = e => { if (e.button === 0 && !captured()) drag = { x: e.clientX, y: e.clientY } }, onUp = () => { drag = null }
@@ -217,9 +229,9 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
   function standUp() { if (mission?.busy) return mission.quit(); if (!sitting || mission?.seated) return false; sitting = null; if (saved) { Object.assign(me, saved); saved = null } say(true); return true }
   // out through the gate, unless a mission keeps it shut
   function leave() { if (mission) { me.x = Math.max(me.x, GATE_AT.x - 4.5); mission.gate(); return } exiting = true; onExit?.() }
-  function sitDown(s) { saved = { x: me.x, y: me.y, z: me.z }; sitting = s; me.yaw = s.yaw + CONTROL_TURN; me.pitch = s.pitch; say(true) }
+  function sitDown(s) { clearPose(); saved = { x: me.x, y: me.y, z: me.z }; sitting = s; me.yaw = s.yaw + CONTROL_TURN; me.pitch = s.pitch; say(true) }
   function interact() {
-    if (exiting || me.move || mission?.seated) return false
+    if (exiting || me.move || mission?.seated || pose.kind === 'kneelUp') return false
     if (mission?.busy) return mission.press()
     if (sitting) return standUp()
     if (me.on) { me.slide = true; return true }
@@ -227,10 +239,19 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     if (rides.on) { switchLights(rides.on); return true }
     const s = nearSpot(), l = ladder(), q = rideNear(s)
     if (q) { climbIn(q); return true }
-    if (l && !(s && s.id !== 'exit')) { grab(me, l); onSound?.('rung'); say(true); return true }
+    if (l && !(s && s.id !== 'exit')) { clearPose(); grab(me, l); onSound?.('rung'); say(true); return true }
     if (!s) return false
     const done = mission?.use(s)
-    if (done?.sit) { saved = { x: done.sit[0], y: me.y, z: done.sit[2] }; sitting = { id: s.id, at: done.sit, held: true }; me.yaw = done.yaw; me.pitch = done.pitch }
+    if (done?.sit) {
+      saved = { x: done.sit[0], y: me.y, z: done.sit[2] }; sitting = { id: s.id, at: done.sit, held: true, kneel: !!done.kneel }
+      clearPose()
+      if (done.kneel && !reduce) {
+        pose.kind = 'kneelDown'; pose.t = 0; pose.kicked = false
+        Object.assign(pose.from, { x: eyes.x, y: eyes.y, z: eyes.z, yaw: me.yaw, pitch: me.pitch })
+        Object.assign(pose.to, { x: done.sit[0], y: done.sit[1], z: done.sit[2], yaw: done.yaw, pitch: done.pitch })
+        kneelDown(0, pose.from, pose.to, pose.now)
+      } else { me.yaw = done.yaw; me.pitch = done.pitch; if (done.kneel) eyes.set(done.sit[0], done.sit[1], done.sit[2]) }
+    }
     else if (done) { /* the mission's */ }
     else if (s.id === 'exit') leave()
     else if (s.sit) sitDown(s)
@@ -246,28 +267,55 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
   const rideNear = s => s && s.id !== 'exit' || me.on ? null : rides.near(me.x, me.z, me.y)
   // F: out of a van or off a bicycle, at any speed, and into one that is near. Returns whether it did
   function getInOut() {
-    if (exiting || me.move || sitting || mission?.busy || mission?.seated) return false
+    if (exiting || me.move || sitting || mission?.busy || mission?.seated || pose.kind === 'kneelUp') return false
     if (rides.on) return climbOut()
     const q = rideNear(nearSpot())
     if (q) climbIn(q)
     return !!q
   }
-  function climbIn(q) {
+  function climbIn(q, instant = false) {
     // (Q held since before does nothing until pressed again; a van is seen as the last car was)
+    const fx = eyes.x, fy = eyes.y, fz = eyes.z, fyaw = me.yaw, fpitch = me.pitch
+    const side = (fx - q.x) * Math.sin(q.h) + (fz - q.z) * Math.cos(q.h) >= 0 ? 1 : -1
     wasQ = true; outside = q.kind === 'van' && carView.outside; chase.reset()
-    rides.enter(q); carts.ride(q); unlooked = 9; me.on = me.move = me.aboard = null; me.gx = me.gz = 0; Object.assign(me, { x: q.x, z: q.z, y: q.y, yaw: q.h - Math.PI / 2, pitch: q.kind === 'van' ? -.05 : -.16 })
+    rides.enter(q); carts.ride(q); unlooked = 9; me.on = me.move = me.aboard = null; me.gx = me.gz = 0
+    const targetYaw = q.h - Math.PI / 2, targetPitch = q.kind === 'van' ? -.05 : -.16
+    Object.assign(me, { x: q.x, z: q.z, y: q.y, yaw: targetYaw, pitch: targetPitch })
+    clearPose()
+    if (!instant && !reduce) {
+      pose.kind = q.kind === 'van' ? 'vanIn' : 'bikeIn'; pose.t = 0; pose.side = side; pose.kicked = false
+      Object.assign(pose.from, { x: fx, y: fy, z: fz, yaw: fyaw, pitch: fpitch })
+      carts.eyes(seatEye)
+      Object.assign(pose.to, { x: seatEye.x, y: seatEye.y, z: seatEye.z, yaw: targetYaw, pitch: targetPitch })
+      if (!outside) {
+        me.yaw = fyaw; me.pitch = fpitch
+        if (pose.kind === 'vanIn') vanEnter(0, pose.from, pose.to, side, pose.now)
+        else { bikeMount(0, pose.from, pose.to, side, pose.now); q.lean = -side * .14 }
+      }
+    }
     onSound?.(q.kind === 'van' ? 'carDoor' : 'tick'); say(true)
   }
   // C in a van: from behind it, or from the driver's seat, both looking ahead, as in the player's own car. Whether it did
   function toggleView() {
     if (rides.on?.kind !== 'van' || mission?.seated) return false
+    clearPose()
     carView.outside = outside = !outside; chase.reset(); unlooked = 9; me.yaw = rides.on.h - Math.PI / 2; me.pitch = -.05
     return true
   }
   function climbOut() {
-    const q = rides.on, p = rides.exit()
+    const q = rides.on, wasOutside = outside, fx = eyes.x, fy = eyes.y, fz = eyes.z, p = rides.exit()
     if (!p) { joke('noexit'); say(true); return true }
+    const side = (p.x - q.x) * Math.sin(q.h) + (p.z - q.z) * Math.cos(q.h) >= 0 ? 1 : -1
     const yaw = me.yaw; Object.assign(me, createClimber({ ...p, yaw, pitch: clamp(me.pitch, -.4, .4) })); me.smooth = 0; carts.ride(null); outside = false
+    clearPose()
+    if (!reduce && !wasOutside) {
+      pose.kind = q.kind === 'van' ? 'vanOut' : 'bikeOut'; pose.t = 0; pose.side = side; pose.kicked = false
+      Object.assign(pose.from, { x: fx, y: fy, z: fz })
+      Object.assign(pose.to, { x: me.x, y: me.y + BODY.eye, z: me.z })
+      // (the van gives under one by itself: oildrive.js enter, exit)
+      if (pose.kind === 'vanOut') vanExit(0, pose.from, pose.to, side, pose.now)
+      else bikeDismount(0, pose.from, pose.to, side, pose.now)
+    }
     onSound?.(q.kind === 'van' ? 'carDoor' : 'step'); say(true)
     return true
   }
@@ -303,18 +351,39 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     wasQ = horn
     if (!van && Math.abs(q.v) > .8 && !input.f && (ticked += Math.abs(q.v) * dt) > .24) { ticked = 0; onSound?.('tick') }
     // (the head goes with the car; left alone, it looks ahead again)
-    me.x = q.x; me.z = q.z; me.y = q.y; me.yaw += Math.atan2(Math.sin(q.h - h0), Math.cos(q.h - h0))
+    const dh = Math.atan2(Math.sin(q.h - h0), Math.cos(q.h - h0)), mounting = pose.kind === 'vanIn' || pose.kind === 'bikeIn'
+    me.x = q.x; me.z = q.z; me.y = q.y; me.yaw += dh
     const off = Math.atan2(Math.sin(me.yaw - q.h + Math.PI / 2), Math.cos(me.yaw - q.h + Math.PI / 2))
-    if (unlooked > 1.4 && q.v > 2) { const c = 1 - Math.exp(-dt * 1.6); me.yaw -= off * c; me.pitch += ((van ? -.05 : -.13) - me.pitch) * c }
-    if (outside) { const c = chase.step(q, dt); eyes.set(c.x, c.y, c.z); aim.set(c.tx, c.ty, c.tz); return }
+    if (!mounting && unlooked > 1.4 && q.v > 2) { const c = 1 - Math.exp(-dt * 1.6); me.yaw -= off * c; me.pitch += ((van ? -.05 : -.13) - me.pitch) * c }
+    if (outside) {
+      const c = chase.step(q, dt)
+      if (pose.kind === 'vanIn') {
+        pose.t += dt; const k = smooth(0, VAN_IN_TIME, pose.t)
+        eyes.set(pose.from.x + (c.x - pose.from.x) * k, pose.from.y + (c.y - pose.from.y) * k, pose.from.z + (c.z - pose.from.z) * k)
+        if (pose.t >= VAN_IN_TIME) clearPose()
+      } else eyes.set(c.x, c.y, c.z)
+      aim.set(c.tx, c.ty, c.tz); return
+    }
     carts.eyes(eyes)
+    let mountRoll = 0
+    if (mounting) {
+      pose.from.yaw += dh
+      Object.assign(pose.to, { x: eyes.x, y: eyes.y, z: eyes.z, yaw: q.h - Math.PI / 2, pitch: van ? -.05 : -.16 })
+      const prevYaw = pose.now.yaw, prevPitch = pose.now.pitch
+      pose.t += dt
+      const p = van ? vanEnter(pose.t, pose.from, pose.to, pose.side, pose.now) : bikeMount(pose.t, pose.from, pose.to, pose.side, pose.now)
+      eyes.set(p.x, p.y, p.z)
+      me.yaw += p.yaw - prevYaw; me.pitch = clamp(me.pitch + p.pitch - prevPitch, -PITCH_MAX, PITCH_MAX)
+      mountRoll = p.roll
+      if (pose.t >= (van ? VAN_IN_TIME : BIKE_IN_TIME)) clearPose()
+    }
     const ahead = Math.cos(off), aside = Math.sin(off), calm = reduce ? .3 : 1
     if (van) {
       // (the head sways with the cab, as in the player's own car: it is the world outside that tilts. rides.js pose)
-      cab.set((q.sway - q.roll) * calm, q.h, (q.pitch + q.dive) * calm); euler.set(me.pitch, me.yaw - q.h, 0)
+      cab.set((q.sway - q.roll) * calm, q.h, (q.pitch + q.dive) * calm); euler.set(me.pitch, me.yaw - q.h, mountRoll)
       return
     }
-    euler.set(me.pitch + (q.pitch + q.up * .6) * ahead * calm, me.yaw, ((q.lean * .55 + q.tip * .75) * ahead - (q.pitch + q.up * .6) * aside * .6) * calm)
+    euler.set(me.pitch + (q.pitch + q.up * .6) * ahead * calm, me.yaw, ((q.lean * .55 + q.tip * .75) * ahead - (q.pitch + q.up * .6) * aside * .6) * calm + mountRoll)
   }
 
   // ---------- a frame ----------
@@ -324,24 +393,62 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     for (const o of hidden) o.visible = true; hidden.length = 0
     const k = keys.held
     input.f = (k.has('fwd') ? 1 : 0) - (k.has('back') ? 1 : 0); input.s = (k.has('right') ? 1 : 0) - (k.has('left') ? 1 : 0); input.run = !!keys.fast; input.jump = !!keys.jump; input.crouch = !!keys.crouch
-    let bob = 0
+    let bob = 0, extraRoll = 0
     euler.set(me.pitch, me.yaw, 0)
     const taken = !rides.on && !sitting && !!mission?.control?.(dt, input, eyes, view)
     if (taken) { /* the mission's */ }
     else if (rides.on) riding(clock, dt)
-    else if (sitting) eyes.lerp(v.set(...(sitting.at ?? [me.x, me.y + 1.3, me.z])), Math.min(1, dt * 5))
-    else {
+    else if (sitting) {
+      if (pose.kind === 'kneelDown') {
+        const prevYaw = pose.now.yaw, prevPitch = pose.now.pitch
+        pose.t += dt
+        const p = kneelDown(pose.t, pose.from, pose.to, pose.now)
+        if (!pose.kicked && pose.t >= .74) { pose.kicked = true; onSound?.('step') }
+        eyes.set(p.x, p.y, p.z)
+        me.yaw += p.yaw - prevYaw; me.pitch = clamp(me.pitch + p.pitch - prevPitch, -PITCH_MAX, PITCH_MAX)
+        extraRoll = p.roll
+        if (pose.t >= KNEEL_DOWN_TIME) clearPose()
+      } else eyes.lerp(v.set(...(sitting.at ?? [me.x, me.y + 1.3, me.z])), Math.min(1, dt * 5))
+    } else if (pose.kind === 'kneelUp') {
+      const prevPitch = pose.now.dpitch
+      pose.t += dt
+      const p = kneelUp(pose.t, pose.from, pose.to, pose.now)
+      eyes.set(p.x, p.y, p.z)
+      me.pitch = clamp(me.pitch + p.dpitch - prevPitch, -PITCH_MAX, PITCH_MAX)
+      extraRoll = p.roll
+      if (pose.t >= KNEEL_UP_TIME) clearPose()
+    } else {
       const ev = stepClimber(me, input, dt, env), high = me.y > ground(me.x, me.z) + .4
       if (ev === 'step') onSound?.(high ? 'grating' : me.y < UNDER ? 'step' : wooded(me.x, me.z) || inWild(me.x, me.z) ? 'grass' : 'step'); else if (ev === 'rung' || ev === 'top' || ev === 'foot') onSound?.('rung'); else if (ev === 'land') onSound?.(high ? 'grating' : 'step')
+      if (ev === 'top' && !reduce) { pose.kind = 'mantle'; pose.t = 0; pose.side = me.rung & 1 ? 1 : -1; pose.kicked = false; ladderMantle(0, pose.side, pose.now) }
       // (a truck that comes up from behind nudges one aside)
       if (!me.on && !me.move && !me.legs.up && trucks.push(me.x, me.z, me.y, BODY.r, spot2, me.aboard ? UP.aboard : UP.kerb)) { env.push(spot2.x, spot2.z, me.y, spot2); const h = env.floorAt(spot2.x, spot2.z, me.y); if (h > -5 && Math.abs(h - me.y) < .7) { me.x = spot2.x; me.z = spot2.z } }
       if (me.x < GATE_AT.x - 5 && me.y > -3 && !exiting) leave()
       if (!reduce && !me.legs.up && !me.on) bob = Math.abs(Math.sin(me.stride / 1.55 * Math.PI)) * .022
       if (me.rising) me.rising = me.rising < .01 ? 0 : me.rising * Math.exp(-dt * 2.6)
       eyes.set(me.x, me.y + BODY.eye + me.lift + (me.smooth ?? 0) + bob - (me.rising ?? 0), me.z)
+      if (pose.kind === 'vanOut' || pose.kind === 'bikeOut') {
+        const prevPitch = pose.now.dpitch
+        pose.t += dt
+        pose.to.x = eyes.x; pose.to.y = eyes.y; pose.to.z = eyes.z
+        const p = pose.kind === 'vanOut' ? vanExit(pose.t, pose.from, pose.to, pose.side, pose.now) : bikeDismount(pose.t, pose.from, pose.to, pose.side, pose.now)
+        if (pose.kind === 'vanOut' && !pose.kicked && pose.t >= .46) { pose.kicked = true; onSound?.('step') }
+        eyes.set(p.x, p.y, p.z)
+        me.pitch = clamp(me.pitch + p.dpitch - prevPitch, -PITCH_MAX, PITCH_MAX)
+        extraRoll = p.roll
+        if (pose.t >= (pose.kind === 'vanOut' ? VAN_OUT_TIME : BIKE_OUT_TIME)) clearPose()
+      } else if (pose.kind === 'mantle') {
+        const prevPitch = pose.now.dpitch
+        pose.t += dt
+        const p = ladderMantle(pose.t, pose.side, pose.now)
+        eyes.y += p.dy
+        me.pitch = clamp(me.pitch + p.dpitch - prevPitch, -PITCH_MAX, PITCH_MAX)
+        extraRoll = p.roll
+        if (pose.t >= LADDER_TOP_TIME) clearPose()
+      }
     }
     camera.position.copy(eyes)
-    if (!rides.on) euler.set(me.pitch + (taken ? view.pitch : 0), me.yaw + (taken ? view.yaw : 0), taken ? view.roll : 0)
+    if (!rides.on) euler.set(me.pitch + (taken ? view.pitch : 0), me.yaw + (taken ? view.yaw : 0), (taken ? view.roll : 0) + extraRoll)
     if (outside) { camera.up.set(0, 1, 0); camera.lookAt(aim) } else { camera.quaternion.setFromEuler(euler); if (rides.on?.kind === 'van') camera.quaternion.premultiply(head.setFromEuler(cab)) }
     camera.near = .08; camera.far = 9000; camera.updateProjectionMatrix(); camera.updateMatrixWorld()
     u.px.value = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(200, el.clientHeight || 800)
@@ -352,7 +459,17 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     surge = Math.max(0, surge - dt); eased += ((surge > 0 ? 1 : 0) - eased) * Math.min(1, dt * (surge > 0 ? 2.5 : .8))
     mission?.update(dt, clock, eyes, camera, me, rides.on, { back: k.has('back'), outside })
     // (up from one's knees, the head from where it was)
-    if (sitting?.held && !mission.seated) { const low = eyes.y; standUp(); me.rising = me.y + BODY.eye - low }
+    if (sitting?.held && !mission.seated) {
+      const knelt = sitting.kneel, fx = eyes.x, fy = eyes.y, fz = eyes.z
+      standUp()
+      clearPose()
+      if (knelt && !reduce) {
+        pose.kind = 'kneelUp'; pose.t = 0
+        Object.assign(pose.from, { x: fx, y: fy, z: fz })
+        Object.assign(pose.to, { x: me.x, y: me.y + BODY.eye, z: me.z })
+        kneelUp(0, pose.from, pose.to, pose.now)
+      } else if (!knelt) me.rising = me.y + BODY.eye - fy
+    }
     const t = clock, calm = reduce ? .25 : 1
     for (let i = 0; i < 2; i++) u.fire[i].value = (.95 + calm * (.09 * Math.sin(t * 2.3 + i * 4) + .07 * Math.sin(t * 5.1 + i) + .05 * Math.sin(t * 11.7 + i * 2)) + (i ? .15 : 0) * Math.sin(t * .13)) * (1 + eased * 1.5) * (mission ? mission.breath(i, dt) : 1)
 
@@ -453,23 +570,24 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     setQuality(q) { fineFar = q === 'low' ? 75 : 135; rigSeen = q === 'low' ? 1 : .5 },
     setBudget(b) { fineFar = b.shadowSize < 4096 || low ? 75 : 135 },
     get sitting() { return sitting?.id ?? null },
-    look(x, z, yaw = me.yaw, pitch = me.pitch, y = 0) { sitting = null; saved = null; if (rides.on) { rides.on.v = 0; rides.on = null; carts.ride(null); outside = false } const h = env.floorAt(x, z, y < UNDER ? y + .3 : Math.max(y + .3, inside(x, z) ? ground(x, z) : y)); Object.assign(me, createClimber({ x, z, y: Number.isFinite(h) && h > -20 ? h : y, yaw, pitch })); me.smooth = 0 },
+    look(x, z, yaw = me.yaw, pitch = me.pitch, y = 0) { clearPose(); sitting = null; saved = null; if (rides.on) { rides.on.v = 0; rides.on = null; carts.ride(null); outside = false } const h = env.floorAt(x, z, y < UNDER ? y + .3 : Math.max(y + .3, inside(x, z) ? ground(x, z) : y)); Object.assign(me, createClimber({ x, z, y: Number.isFinite(h) && h > -20 ? h : y, yaw, pitch })); me.smooth = 0; eyes.set(me.x, me.y + BODY.eye, me.z) },
     // (for pictures and tests: into the nth van or on to the nth bicycle, where it stands or at a place given)
-    ride(kind, n = 0, at = null) { if (sitting) return null; const q = rides.list.filter(o => o.kind === kind)[n]; if (!q) return null; if (rides.on) rides.on = null; if (at) { const home = q.home; q.home = at; rides.park(q); q.home = home } climbIn(q); return q },
+    ride(kind, n = 0, at = null) { if (sitting) return null; const q = rides.list.filter(o => o.kind === kind)[n]; if (!q) return null; if (rides.on) rides.on = null; if (at) { const home = q.home; q.home = at; rides.park(q); q.home = home } climbIn(q, true); return q },
     gaze(turn, pitch) { if (outside) { chase.turn(-turn, -pitch); return } me.yaw += turn; me.pitch += pitch },
-    get rides() { return rides }, site,
+    get rides() { return rides }, site, way,
     // the engine of the van one sits in (audio/vansound.js), or null
     get motor() { const q = rides.on; if (q?.kind !== 'van') return null; motor.rpm = dieselRevs(q.rpm); motor.load = q.load; motor.speed = Math.abs(q.v) / 23; motor.slack = q.slack; motor.outside = outside; return motor },
     sit(id) { if (nearSpot()?.id === id) interact() },
     // where the player is and what they have changed there, as JSON; and back to it in a place just built (story/resume.js)
-    // (at the wheel, in a seat or on a ladder; on one's knees one stands up)
-    keep: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, sitting: sitting?.id ?? null, ladder: me.on ? [me.on.x, me.on.y0, me.on.z] : null, rides: rides.keep(), ride: rides.on ? { id: rides.on.id, lights: rides.on.lights, outside } : null }),
+    // (at the wheel, in a seat or on a ladder; on one's knees one stands up; mid-mantle lands on the deck)
+    keep: () => ({ x: me.move ? me.move.to[0] : me.x, y: me.move ? me.move.to[1] : me.y, z: me.move ? me.move.to[2] : me.z, yaw: me.yaw, pitch: me.pitch, sitting: sitting?.id ?? null, ladder: me.on ? [me.on.x, me.on.y0, me.on.z] : null, rides: rides.keep(), ride: rides.on ? { id: rides.on.id, lights: rides.on.lights, outside } : null }),
     back(k) {
+      clearPose()
       rides.back(k.rides)
       // (what is under the control building is there only while the mission has it open)
       if (k.y < UNDER && !mission?.cult?.open) return
       const q = k.ride && rides.list[k.ride.id]
-      if (q) { climbIn(q); q.lights = k.ride.lights; outside = !!k.ride.outside; me.yaw = k.yaw; me.pitch = k.pitch; return }
+      if (q) { climbIn(q, true); q.lights = k.ride.lights; outside = !!k.ride.outside; me.yaw = k.yaw; me.pitch = k.pitch; return }
       this.look(k.x, k.z, k.yaw, k.pitch, k.y)
       const l = k.ladder && env.cellAt(k.x, k.z)?.ladders.find(l => l.x === k.ladder[0] && l.y0 === k.ladder[1] && l.z === k.ladder[2])
       if (l) { me.on = l; me.y = Math.min(l.y1, Math.max(l.y0, k.y)) }
@@ -477,7 +595,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
       if (s) { sitDown(s); me.yaw = k.yaw; me.pitch = k.pitch }
       say(true)
     },
-    state: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, sitting: sitting?.id ?? null, climbing: !!me.on, room: whereAt(me.x, me.z, me.y), houses: vista.houses ?? 0, trees: vista.trees ?? 0, trucks: trucks.list.filter(t => !t.out).length, ride: rides.on?.kind ?? null }),
+    state: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, sitting: sitting?.id ?? null, climbing: !!(me.on || me.move), air: me.legs.up || !!mission?.busy, room: whereAt(me.x, me.z, me.y), houses: vista.houses ?? 0, trees: vista.trees ?? 0, trucks: trucks.list.filter(t => !t.out).length, ride: rides.on?.kind ?? null }),
     dispose,
   }
 }

@@ -4,6 +4,7 @@
 // and down on whatever is below, from any height and unhurt; what has a top to stand on is stood on (the solids' y1). Out
 // of the place, over its fence or into the sea, nobody comes. No DOM, no three.js (tests/oil.test.js).
 import { CELL } from './oilkit.js'
+import { LADDER_TOP_TIME } from './oilanim.js'
 import { UP, glideStep } from '../carride.js'
 import { HIGH_LEGS as LEGS, createLegs, legsStep, legsFall, legsFloor, legsPace } from '../legs.js'
 
@@ -239,12 +240,12 @@ export function grab(me, { ladder: l, end }) {
   const y = end === 'top' ? l.y1 - .5 : Math.max(me.y, l.y0) + .05
   // (looking the other way, forward would only take them off it again)
   const tilt = (climbWay(me.pitch) > 0) === (end === 'top') ? CLIMB.tilt[end] : null
-  me.move = { x: me.x, y: me.y, z: me.z, to: [l.x, y, l.z], t: 0, turn: end === 'top' ? Math.atan2(-l.fx, -l.fz) : null, tilt }
+  me.move = { x: me.x, y: me.y, z: me.z, to: [l.x, y, l.z], t: 0, dur: .32, top: false, turn: end === 'top' ? Math.atan2(-l.fx, -l.fz) : null, tilt }
   if (me.legs.up || me.legs.h) Object.assign(me.legs, createLegs())
 }
 function letGo(me, l, top) {
   me.on = null; me.slide = false
-  me.move = { x: me.x, y: me.y, z: me.z, to: top ? [l.tx, l.y1, l.tz] : [l.x, l.y0, l.z], t: 0, turn: null, tilt: null }
+  me.move = { x: me.x, y: me.y, z: me.z, to: top ? [l.tx, l.y1, l.tz] : [l.x, l.y0, l.z], t: 0, dur: top ? LADDER_TOP_TIME : .32, top: !!top, turn: null, tilt: null }
 }
 
 // One frame. input: { f, s, run, jump, crouch }. Returns what happened: 'step', 'rung', 'land', 'top', 'foot' or null
@@ -252,7 +253,7 @@ export function stepClimber(me, input, dt, env) {
   const f = input.f || 0, s = input.s || 0
   if (me.move) {
     const m = me.move
-    m.t = Math.min(1, m.t + dt / .32)
+    m.t = Math.min(1, m.t + dt / (m.dur ?? .32))
     const k = m.t * m.t * (3 - 2 * m.t)
     me.x = m.x + (m.to[0] - m.x) * k; me.z = m.z + (m.to[2] - m.z) * k
     // (up first and then in over the edge; on the way on to a ladder the other way round)

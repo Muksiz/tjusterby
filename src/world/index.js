@@ -27,7 +27,7 @@ import { setBoard, easeInOut } from './geo.js'
 import { MAPS, project } from './scale.js'
 import { ROAD_UP } from './ground.js'
 import { loadBoard, paintBoard, roadSurface, railOn } from './board.js'
-import { createTerrain } from './terrain.js'
+import { createTerrain, groundLike } from './terrain.js'
 import { createChunkPool } from './chunkpool.js'
 import { createStream, STREAM_MS, MAP_MS } from './stream.js'
 import { buildWater, dressWater } from './water.js'
@@ -398,6 +398,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // (the terrain's points kept under the roads round them, as far as its triangles reach: roadfloor.js)
   const floorY = (x, z, q) => { const y = drawnY(x, z), f = roads.layer.floor.at(x, z, q); return f < y ? f : y }
   const terrain = createTerrain(scene, { rect: S, tex: { image: cv, ...G }, yAt: floorY, low: curQuality === 'low', worker: chunkPool, stream, unseen: unseen.all })
+  groundLike(roads.layer.bank, terrain.texture, G)
   const rings = ringsOf(N)
   buildWater(scene, B.wlev, meta.water, terrain.water.material, S)
   // the old board's water on the sea and the lakes (water.js dressWater: by depth, foam, ripples, the sky, the ice): how
