@@ -88,6 +88,10 @@ export function gateModel(y) {
     lamp.push(part(box(PILLAR - .06, .18, PILLAR - .06), 0xffffff, { x: gx, z: z1, y: y + 2.6 }))
   }
   g.add(mesh(merge(p), MAT.vcShiny), mesh(merge(win), MAT.glass, { shadow: false }), mesh(merge(lamp), MAT.lamp, { shadow: false }))
+  // (all of it is the gate to whoever presses it on the map, between the posts and in the lanes too. Not drawn)
+  const hit = new THREE.Mesh(box(ix1 + 1 - gx, ch + 1, GATE.z1 - GATE.z0), new THREE.MeshBasicMaterial({ visible: false }))
+  hit.name = 'gate-hit'; hit.position.set((gx + ix1 + 1) / 2, y, gz)
+  g.add(hit)
   return { group: g, arms }
 }
 
