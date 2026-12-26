@@ -109,10 +109,10 @@ scripts exist: nothing is built or rendered. They are the story of a refinery in
 | 2 [Nya delen](arkivet-2-nya-delen/SCRIPT.md) | 1964–66 | Hydrogen unit's column, 32 m (−172, −95) | Today's old part is built, brand new, and inaugurated |
 | 3 [Nattvakten](arkivet-3-nattvakten/SCRIPT.md) | 1968 | Crude distillation column, 65 m (−171, −338) | A chase up a tower while it is being built |
 | 4 [Fyrahundra](arkivet-4-fyrahundra/SCRIPT.md) | 1970 | Vapour recovery by the shore, 19 m (219, −95) | 400 drums are dumped off Africa |
-| 5 [Gamla delen](arkivet-5-gamla-delen/SCRIPT.md) | 1972–74 | Catalytic cracker, 50 m (23, 325) | The biggest tower starts, and the first part is shut and overgrown |
-| 6 [Hemlig last](arkivet-6-hemlig-last/SCRIPT.md) | 1975 | Loading pumps by the quay, on the ground (214, −55) | The scandal, as a race between a ship and a newspaper |
+| 5 [Gamla delen](arkivet-5-gamla-delen/SCRIPT.md) | 1972 to today | Catalytic cracker, 50 m (23, 325) | The biggest tower starts, and the first part is shut and overgrown, fifty years in one view |
+| 6 [Hemlig last](arkivet-6-hemlig-last/SCRIPT.md) | 1975 | Loading pumps by the quay, on the ground (214, −55) | The scandal as it really went, a race between a ship and a newspaper |
 | 7 [Bensas dag](arkivet-7-bensas-dag/SCRIPT.md) | Today | Roof of tank T-109, 20 m (224, −359) | The canteen's cat has a good day |
-| 8 [Pressansvarig](arkivet-8-pressansvarig/SCRIPT.md) | 1975 to today | The round hall under the control building | Fifty years in one view, and the player gets a post |
+| 8 [Under raffinaderiet](arkivet-8-under-raffinaderiet/SCRIPT.md) | 1966 to today | The round hall under the control building | The cult, what is down there, and a post for the player |
 
 **How it plays.** Film 1 plays when the player has climbed the south-west flare tower. After that each film plays when the player has been at
 its place for some two seconds (x and z in the refinery's metres), in order from 1 to 8. *Dagbok* and the footsteps lead to the next. The ways between them are some 330 to 740 m
@@ -121,21 +121,21 @@ rendered is skipped without a word and counts as seen. After film 8 the red book
 
 **What it is about.** The refinery is the main character: how it was built, how it always wanted to be bigger, and how the part that was once its pride was
 switched off and given back to the forest. The drums run through it as the thing nobody wants to deal with: they pile up behind Pumphus 3, go into the sea in 1970, and
-come back in 1975. The cult is only hinted at until the last half minute.
+come back in 1975. The cult has the last film, and only that.
 
 **Rules for all eight**
 
-- **The view.** One camera, high up where the player stands in film 1, looks over the old part to all the rest. It comes back in films 1, 2, 5 and 8 with exactly
+- **The view.** One camera, high up where the player stands in film 1, looks over the old part to all the rest. It comes back in films 1, 2 and 5 with exactly
   the same framing, so that one sees the place change. Film 3 sees it from the other side.
 - **What is a ruin in the game is seen new.** Pumphus 3, the wagons, the small tanks, the settling basin, the pipe portals, the lorry and the column that fell. The player walks past them
   between the films, and should recognise each one.
-- **The little spruce** with the red ribbon is in films 1, 2, 4, 5, 7 (in the background) and 8, a little taller each time. Nobody ever says anything about it. **The sign** goes
-  from `NYA DELEN` to `GAMLA DELEN` to `DELEN`.
-- **The cult stays in the background.** It is a staff committee with coffee and buns. Films 1, 2, 4, 5 and 6 show no hoods at all, film 3 one, film 7 a sleeve, and only film 8 the committee in the round hall. No chanting and no
-  rites. Nobody has a name or a face, and nobody goes on from film to film.
-- **One odd thing in a film at most** (a tug, a breath, a pat), over in a second or two, and nobody mentions it again. We never see what is down there.
+- **The little spruce** with the red ribbon is in films 1, 2, 4, 5 and 7 (in the background), a little taller each time. Nobody ever says anything about it. **The sign** goes
+  from `NYA DELEN` to `GAMLA DELEN` to `DELEN`, and is found again in film 8.
+- **The cult has one film,** the eighth. In films 1 to 6 there are no robes, no hoods and no Latin: only a staff committee named in the red book. Film 7 ends with a sleeve and a piece of pike.
+  Nobody has a name or a face, and people grow old and hand on their robes.
+- **One odd thing in a film at most** in films 1 to 7 (a tug, a breath, a pat), over in a second or two, and nobody mentions it again. Film 8 is all odd, but not even there do we see what it is that breathes.
 - **The red book** ends every film with a new paragraph, in a new handwriting. *Pressansvarig* (films 2, 6 and 8) is the running joke, and its answer is the player.
-- **Bensa** has film 7, and may be seen asleep somewhere in film 8. The game's texts call the cat *hon*: no text in the films says *han* or *hon*.
+- **Bensa** has film 7, and a tail in film 8. She is a *hon*, as in the rest of the game.
 - **Thriller and jokes, never horror.** Nobody is hurt. The jokes are dry, and nobody in the films thinks they are funny.
 - **Straight into the past.** Each film opens in its own time and doesn't show the place as it is today.
 - **An information film from the 1970s.** Drawn pictures are what the company tells, 3D is what really happened. Films 1 and 2 are drawn, and from

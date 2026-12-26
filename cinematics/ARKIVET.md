@@ -8,10 +8,11 @@ CLAUDE.md, the rest of README.md and [nightfall's README](nightfall/README.md), 
 
 Jani has decided these. Don't change them without asking:
 
-- The films are about the refinery being built, and its first part being overgrown and forgotten. The cult is toned down to a joke in the background.
+- The films are about the refinery being built, and its first part being overgrown and forgotten. The cult has one film, the eighth, and is left out of the others.
 - Eight films, seen in order, 1 to 8. Some 8 or 9 min in all, but no length is fixed: let the song and the joke decide.
 - The songs, one per film, as each script says. *Africa* over the dumping is played straight, with no wink.
-- No names, faces or main characters among the cultists. What is under the refinery is never seen.
+- No names, faces or main characters among the cultists. What lives under the refinery is never seen, only the place.
+- Film 6 follows the real scandal of 1975 closely, in the real order.
 - Text on the screen, in Swedish, and no voices. Voices may come later: keep every line in one list in the film's `plan.js`, with its times.
 - The style of a company information film from the 1970s, at least at first.
 - A film starts a second or two after the player has come to its place. After it they get down by themselves.
@@ -35,7 +36,7 @@ tone about something that isn't reasonable at all. Take the tone, not the things
 - Colours: Näste's blue `#1f4f9c`, cream `#f1e6c8` (the background), orange `#e0762c`, mustard `#d9a62e`, brown `#4a2f20`, and the oil's black
   `#17130f`. The black is kept for the oil and what is left of it, so that the eye learns what it means.
 - People are pictograms: a round head without a face, a body in one piece, a helmet or a hat for the job. The cultists are the same
-  figure in a dark raincoat with a hood, and are hardly ever seen.
+  figure in a dark raincoat with a hood, and are only in film 8.
 - Movement in few steps, 12 drawings a second, in a film of 60. Things slide in, stop dead and wait. The pause is the joke.
 - Building is the best thing the drawn style can do: things are put together piece by piece on the beat, as in an instruction sheet.
 - Type: the game's own Alfa Slab One for titles and Rubik for captions. Stamps and typewritten papers as in `src/story/papers.js`.
@@ -75,7 +76,7 @@ same book that later lies on the desk at home.
 3. **Film 2, *Nya delen*,** and then **film 5, *Gamla delen*.** They are a pair, the same place built and lost, and the heart of the series.
 4. **Film 4, *Fyrahundra*.** Jani asked for this scene, and it is the hardest: sea, ship, drums, both kinds of picture.
 5. **Films 3, 6 and 7.** *Bensas dag* stands by itself and can be made at any time once the old part is there in 3D.
-6. **Film 8** uses pictures from nearly all the others, so it comes last.
+6. **Film 8**, *Under raffinaderiet*, comes last. It needs the old part as new from film 2, hung upside down.
 7. **The game.** The wiring below can be done at any time, since a missing film is skipped. It is worth doing early.
 
 One film at a time, finished before the next is begun.
@@ -127,7 +128,7 @@ in `cinematics/` (`render.js`, `capture.js`, `lib/`) are used as they are, and w
 | Bensa, a fox, frogs' pond | `src/assets/oil/cat.js`, `animals.js`; `nightfall/bensa.js` and `fox.js` for close-ups |
 
 What has nothing to copy from: the drawn style, the building sites and cranes (1, 2, 3, 5), the sea and coast off Africa with dolphins and the seabed (4), Enskeri's look of the
-1970s (4, 6, 8), a printing press and a harbour office (6), and how Bensa walks, jumps and stretches in close-up (7): a cat that moves wrongly is noticed at once, so
+1970s (4, 6), a printing press and a harbour office (6), and how Bensa walks, jumps and stretches in close-up (7): a cat that moves wrongly is noticed at once, so
 study the real thing. Films 2, 5 and 6 can draw most of their crowds as pictograms.
 
 **Checking.** Use `bun run storyboard --film arkivet-1-borrhalet` early and often, look at the sheets yourself, and `inspect` for a shot that is doubtful. Before a

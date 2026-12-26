@@ -1,26 +1,29 @@
-# Arkivet 1975, film 8: Pressansvarig
+# Arkivet 1975, film 8: Under raffinaderiet
 
-Fifty years in one view: the new grows, the old sinks into the forest. Then the player is offered a job. The finale. Shared rules and the order of the films: [Arkivet 1975](../README.md#arkivet-1975).
+The one film about the cult, and about what is under the refinery. Everything that was held back in the other seven comes here. Then the player is offered a job. The finale. Shared rules and the order of the films: [Arkivet 1975](../README.md#arkivet-1975).
 
-- **Length:** ~85 s
-- **Years:** 1975 to today
+- **Length:** ~95 s
+- **Years:** 1966 to today
 - **Plays:** in the round hall under the control building, when the player comes back there with the first seven films seen and has knelt to the leader in the main mission
-- **Music:** `~/Music/Dire Straits - Love Over Gold/02. Dire Straits - Private Investigations.flac`
-- **Look:** 3D. Beat 2 is drawn, and after beat 7 the drawn film has the last word
-- **Hook:** who is the press officer?
+- **Music:** `~/Music/Enigma - The Screen Behind the Mirror/05. Enigma - Modern Crusaders.flac`. As solemn as it can be, and nobody in the picture notices that it is too much
+- **Look:** 3D, dark and golden. After beat 8 the drawn film has the last word
+- **Hook:** what did they find down there?
 
 ## Beats
 
-1. **Nobody wants them (0–12 s).** Fog. **Title card:** `APRIL 1975`. Enskeri outside one harbour after another. In each a small sign is turned round: `STÄNGT`. A company spokesman on the phone, in front of a chart:
-   On screen: *"Hon är långt ute till havs."*
-   Behind him, through the window, somebody is mooring her in Lisbon.
-2. **The count (12–20 s).** The drums come home on another ship. A warehouse, barbed wire. `Ut: 690.` A man counts, year after year, and his hair turns grey. `2009: 756.` He counts again. He shuts the door very carefully.
-3. **Fifty years (20–46 s).** The big picture of the series: *the view*, one unbroken time lapse. In the distance everything grows: the second refinery, taller stacks, new tanks, new cars, a new logo, the lights from yellow to white. Close to everything sinks. The pump house's roof falls in. The pipe portals begin to lean. One autumn night, in a storm, with nobody there to hear it, **the column comes down**, the one that forty men raised with their hats in the air. Moss covers it. The enamel sign rusts until it says only `DELEN`. The wood closes. In the middle of it stands a **great spruce**, with a thread of red far up its trunk.
-4. **Today (46–54 s).** Night. A bicycle rack, a hole in the fence. Lager 5, six thousand drums. Eagle S glides in to the quay, in the same shot as Enskeri. The same chart, the same line, the same cross.
-5. **Under (54–64 s).** From the top of the spruce straight down: roots, the lid on hole number eight, the rope, still hanging. And below it, for the only time in the films, what the hole led to: **a second refinery, upside down, with all its lamps on**. It has no old part. Everything there still runs.
-6. **The vacancy (64–77 s).** The round hall, candles. The committee, in raincoats. The red book on the table. A sleeve turns the pages: `Pressansvarig: behövs inte.` `BEHÖVS.` Then a clean page. The hoods turn to the camera, and there is a pen.
+1. **Down (0–12 s).** Night, today. A coffee trolley squeaks along a corridor in the control building, pushed by somebody in a dark robe with a high-visibility vest over it. A lift. Its buttons: `2`, `1`, `BV`, `K`, and then a great many more that somebody has added by hand. The lowest is pressed. The lift goes down past pipes, granite, roots, the measuring rope from film 1, still hanging, and it goes on going down.
+2. **How it began (12–26 s).** `1966`. The staff committee, eight people with a thermos, looks for a quiet place to meet, and lifts the lid on hole number eight. Warm air. Somebody says into it:
+   On screen: *"Vår olja!"*
+   The answer takes a while, and has changed the words.
+   On screen: *"Oleum nostrum."*
+   They look at each other. Somebody writes it down.
+3. **The meetings (26–42 s).** To the choir. The hole becomes a room, the room a round hall. Candles, robes, brass buckles, a table with a cloth. The years turn: old hands give their robes to young ones, get a gold watch, and go home. The agenda stays the same: `1. Mötet öppnas. 2. Oljan. 3. Kakor.` As they sing, all the flames **lean in towards the middle**. They have learned to hold on to the napkins.
+4. **The debt (42–50 s).** A blackboard: `Det som blir över`. `1970: levererat 400.` `1975: 0.` And under that a sum that grows: `690`, `756`, `6 000`. Somebody has written `ränta` beside it. Over their heads Eagle S lies at the quay.
+5. **The window (50–68 s).** The highest point of the song. A curtain is pulled aside. Outside there is no rock, but a hollow without end, with a light in it. **A second refinery hangs there upside down, with all its lamps on**, and oil falls upwards between the two. The camera flies out over it, and we know it: the rails, the wagons, the column standing, the settling basin blue as a swimming pool. Pumphus 3 with its roof on and its lamp lit. The enamel sign: `NYA DELEN`. Everything that was forgotten up there still runs down here.
+6. **It breathes (68–74 s).** All the lamps down there dim, and brighten, slowly, together. Once. The robes breathe with it. We never see what does.
+7. **The vacancy (74–87 s).** `2009`. One after the other they have retired. The last one blows out the candles and hangs up the robe. Dark. The candles light again. **Eight robes sit round the table with nobody in them**, and the meeting goes on. The red book is turned back, page by page: `Pressansvarig: behövs inte.` `BEHÖVS.` Then a clean page. The hoods turn to the camera. A sleeve holds out a pen.
    On screen: *"Du skriver ju ändå."*
-7. **The red book (77–85 s).** From the player's own eyes: a hand takes the pen. `§8. Pressansvarig: vald.` The book is shut, and pushed over to us.
+8. **The red book (87–95 s).** From the player's own eyes: a hand takes the pen. `§8. Pressansvarig: vald.` A ginger tail passes through the picture. The book is shut, and pushed over to us.
 
 *Arkivet 1975 — 8 av 8*
 
@@ -38,11 +41,11 @@ In the voice of an information film ([style](../ARKIVET.md#the-look)). The openi
 
 | When | Text |
 | --- | --- |
-| Open | `NÄSTE INFORMERAR` · `Nr 8: Välkommen som ny` |
-| Beat 2 | `Allt är räknat.` |
+| Open | `NÄSTE INFORMERAR` · `Nr 8: Finns inte` |
+| Beat 3 | `En god arbetsplats har en kommitté.` |
 | Close | `Näste. Välkommen till familjen.` |
 
 ## True and invented
 
-- **True:** no country wanted the cargo, and the company feared that Enskeri would become a new Flying Dutchman. It told the press that she was at sea when she lay at anchor in Lisbon. The drums went home on a Danish ship and were stored behind barbed wire at the Naantali refinery until their disposal began in 2009. 690 were loaded, and 756 were taken for disposal. Our source doesn't say why the numbers differ. The second refinery at Sköldvik was started at the end of 1975.
-- **Invented:** the old part's fate, the hole and what is under it. Everything about today, Eagle S and Näste.
+- **True:** the numbers 400, 690 and 756 ([film 6](../arkivet-6-hemlig-last/SCRIPT.md)).
+- **Invented:** everything else.

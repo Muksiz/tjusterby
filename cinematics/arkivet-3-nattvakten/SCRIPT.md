@@ -14,10 +14,10 @@ A night watchman chases a light up a tower that is still being built. Shared rul
 1. **Third stage (0–10 s).** `1968`. A forest of cranes in the north. Columns, furnaces and stacks shoot up, each taller than the last. The first part, small and neat in the corner of the picture, falls into the shadow of the new ones.
 2. **The round (10–17 s).** Night, rain. The watchman, never seen but for his cap, boots and torch, ticks off his list. `Grind: låst. Dörr: låst.` High up on the unfinished tower a light is moving. There is no box for that.
 3. **The climb (17–36 s).** The music drives. Ladder, landing, ladder. Wet rungs, the ground sinking away. The light is always one landing above him. He comes to the top, and there is no more tower. A shadow falls over him: **a crane lowers the next section into place**, bolts are tightened, a new ladder rattles down in front of his nose. He sighs, and climbs on. Twice.
-4. **The top (36–44 s).** Over the last edge, with the whistle in his mouth. The music stops dead. The tower crew sit round a small table with a checked cloth. It is the topping-out party. One of them wears a dark hood.
-   On screen: *"Vad är det där för kåpa?"*
-   On screen: *"Regnkappa."*
-   It isn't raining any more. He is given a cup.
+4. **The top (36–44 s).** Over the last edge, with the whistle in his mouth. The music stops dead. The tower crew sit round a small table with a checked cloth. It is the topping-out party.
+   On screen: *"Är det här tillåtet?"*
+   On screen: *"Det finns ingen ruta för det."*
+   He is given a cup.
 5. **The view (44–51 s).** From up here, all of it. North: thousands of new lamps. South: the first part. As they drink, its lamps **go out, one row after the other**. Only the one over Pumphus 3 is left.
    On screen: *"Behövs de inte?"*
    On screen: *"Inte lika mycket."*
@@ -39,4 +39,4 @@ In the voice of an information film ([style](../ARKIVET.md#the-look)). The openi
 ## True and invented
 
 - **True:** the refinery's third stage, a new line for distilling crude oil, was finished and started in 1968.
-- **Invented:** the watchman, the coffee and the raincoat.
+- **Invented:** the watchman and the coffee.
