@@ -215,7 +215,8 @@ function cooler(s, w, d, h) {
   for (let y = 1.6; y < h - 2; y += .7) for (const e of [-1, 1]) s.bar(-w / 2, y, e * (d / 2 + .15), w / 2, y, e * (d / 2 + .15), .5, C.conc2, { h: .07 })
   s.floor(-w / 2, -d / 2, w / 2, d / 2, h, { see: false, p: C.conc, thick: .3, rail: { n: true, s: true, e: true, w: [[-d / 2 + .1, -d / 2 + 1.5]] } })
   s.at(-w / 2 - 2.4, 0, -d / 2 + 3.85, 0, () => stairTower(s, [LEVELS[0], h], 'e', 0, { shut: [LEVELS[0]] })); s.floor(-w / 2 - 1.1, -d / 2 + .05, -w / 2 + .05, -d / 2 + 1.5, h, { rail: { n: true, s: true } })
-  for (let k = 0; k < 4; k++) { const x = -w / 2 + (k + .5) * w / 4, q = d * .33; s.lathe(x, h, 0, [[q * 1.12, 0], [q * .96, 1.6], [q * 1.05, 3.4], [q * .98, 3.4], [q * .9, 1.6], [q * 1.05, 0]], C.white, { seg: 28 }); s.post(x, 0, q * 1.1, h, h + 3.4); for (let i = -3; i < 4; i++) { const u = i * q * .27, l = Math.sqrt(q * q - u * u); s.bar(x + u, h + 3.36, -l, x + u, h + 3.36, l, .05, C.dark, { fine: true }); s.bar(x - l, h + 3.36, u, x + l, h + 3.36, u, .05, C.dark, { fine: true }) } s.fan(x, h + 1.7, 0, q * .86); s.steam(x, h + 3.8, 0, 2.6, { rise: 3, size: 4.4 }) }
+  // (the stacks' feet are q * 1.12 wide: clear of each other, with room to walk between them and the railing all round)
+  for (let k = 0; k < 4; k++) { const x = -w / 2 + (k + .5) * w / 4, q = Math.min(d * .33, w / 4 * .36); s.lathe(x, h, 0, [[q * 1.12, 0], [q * .96, 1.6], [q * 1.05, 3.4], [q * .98, 3.4], [q * .9, 1.6], [q * 1.05, 0]], C.white, { seg: 28 }); s.post(x, 0, q * 1.1, h, h + 3.4); for (let i = -3; i < 4; i++) { const u = i * q * .27, l = Math.sqrt(q * q - u * u); s.bar(x + u, h + 3.36, -l, x + u, h + 3.36, l, .05, C.dark, { fine: true }); s.bar(x - l, h + 3.36, u, x + l, h + 3.36, u, .05, C.dark, { fine: true }) } s.fan(x, h + 1.7, 0, q * .86); s.steam(x, h + 3.8, 0, 2.6, { rise: 3, size: 4.4 }) }
 }
 // the truck park's lamp posts, [x, z] each
 export const PARK_LAMPS = [34, 92, 117].flatMap(z => [0, 3, 6, 9].map(i => [LOTS[i].x + 2.8, z]))
@@ -235,7 +236,7 @@ function terminal(s) {
     for (const e of [-6, 5]) { s.pipe([[x + e, 0, z + .6], [x + e, 5.4, z + .6], [x + e, 5.4, z + 3.4], [x + e, 4.4, z + 4.6]], .16, C.yellow); s.valve(x + e, 1.3, z + .6, .17, C.dark, 'y'); s.post(x + e, z + .6, .2, 0, 3); s.box(x + e + 1.4, .22, z, .9, 1.7, .6, C.naste, { solid: true }); s.box(x + e + 1.4, 1.3, z + .31, .6, .34, .02, C.cool, { fine: true }) }
     for (const e of [-16.6, 16.6]) for (const q of [-1, 1]) { s.lathe(cx + e, 0, z + q * 1, [[.12, 0], [.12, 1], [0, 1.08]], C.yellow, { seg: 8 }); s.post(cx + e, z + q, .13, 0, 1) }
     for (let e = -24; e <= 24; e += 12) { s.box(cx + e, h - .2, Z(b), 1.6, .1, .5, C.warm); s.lamp(cx + e, h - .5, Z(b), 'warm', 2.2, { body: false }) }
-    s.sign(String(i + 1), x0 - .3, 6.2, Z(b), 1.3, 1.3, -Math.PI / 2, { bg: '#ffd23a', fg: '#16221d', glow: .8 })
+    s.sign(String(i + 1), x0 - .1, 6.2, Z(b), 1.3, 1.3, -Math.PI / 2, { bg: '#ffd23a', fg: '#16221d', glow: .8 }); for (const e of [-.45, .45]) s.bar(x0 - .05, 5.7, Z(b) + e, x0 - .05, h, Z(b) + e, .07, C.steel)
   })
   s.box(cx, 0, z1 + 1.2, 34, .22, 2.4, C.conc); for (const e of [-14, 0, 14]) { s.bar(cx + e, 0, z1 - .6, cx + e, h, z1 - .6, .5, C.steel); s.post(cx + e, z1 - .6, .34, 0, h) }
   // the truck park: its lamps on tall posts at the ends of the lines between the bays, clear of the ways in, out and along

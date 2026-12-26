@@ -182,6 +182,8 @@ function towerway(s) {
   catwalk(s, x, z3, x, end, ring, { w: 1.5, p: C.beam })
   for (const [q, h] of [[11, WALK], [z0, WALK], [z1 + rest / 2, mid], [z3, ring]]) for (const e of [-.85, .85]) { s.bar(x + e, 0, q, x + e, h - .1, q, .2, C.steel); s.post(x + e, q, .14, 0, h - .5); if (e > 0) for (let y = 3; y < h - 2; y += 4) s.bar(x - e, y, q, x + e, y + 2, q, .08, C.steel) }
   s.sign('FACKLAN · 62 M\nTILLTRÄDE FÖRBJUDET', x, ring + 2.5, z3 + .6, 1.7, .5, PI, { bg: '#b8291f', fg: '#ffffff', glow: .6, double: true })
+  // (on a frame over the catwalk, a foot on either side of it)
+  for (const e of [-1, 1]) s.bar(x + e * .85, ring - .1, z3 + .6, x + e * .85, ring + 2.8, z3 + .6, .08, C.steel); s.bar(x - .85, ring + 2.8, z3 + .6, x + .85, ring + 2.8, z3 + .6, .08, C.steel)
   s.sign('STEGEN BORTTAGEN\nEFTER FÖRRA GÅNGEN', x + 3.6, 1.7, z, 1.9, .6, PI / 2, { bg: '#e2b526', fg: '#16221d', glow: .3, double: true }); s.bar(x + 3.55, 0, z, x + 3.55, 1.5, z, .07, C.dark)
   s.trim()
 }

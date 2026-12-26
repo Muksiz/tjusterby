@@ -8,7 +8,7 @@ import { hill, lift } from '../world/oil/oilground.js'
 const { sin, cos, tan, abs, hypot, min, max, PI, exp, floor } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v
 
 export const freshSide = () => ({
-  docs: [], coffee: null, card: false, note: false, turned: 0, dark: false, race: 0, ride: 0, clean: false, bowl: 0, tune: false, heard: false,
+  docs: [], coffee: null, card: false, note: false, turned: 0, dark: false, quenched: false, race: 0, ride: 0, clean: false, bowl: 0, tune: false, heard: false,
   cat: null, knocked: false, sauna: [], bathed: 0, vest: false, faults: [], diploma: false, birds: [],
 })
 export const COFFEE = ['fraga', 'kopp', 'klar'], CAT = ['efterlyst', 'spar1', 'spar2', 'hungrig', 'fisk', 'famnen', 'hemma']
@@ -17,7 +17,7 @@ const some = (list, all) => all.filter(id => Array.isArray(list) && list.include
 export function restoreSide(o) {
   const f = freshSide(); if (!o || typeof o !== 'object') return f
   return {
-    docs: some(o.docs, DOCS_AT.map(d => d.id)), coffee: COFFEE.includes(o.coffee) ? o.coffee : null, card: !!o.card, note: !!o.note, turned: o.dark ? VALVES.length : 0, dark: !!o.dark, race: num(o.race), ride: num(o.ride), clean: !!o.clean, bowl: num(o.bowl),
+    docs: some(o.docs, DOCS_AT.map(d => d.id)), coffee: COFFEE.includes(o.coffee) ? o.coffee : null, card: !!o.card, note: !!o.note, turned: o.dark ? VALVES.length : 0, dark: !!o.dark, quenched: !!(o.quenched || o.dark), race: num(o.race), ride: num(o.ride), clean: !!o.clean, bowl: num(o.bowl),
     tune: !!o.tune, heard: !!o.heard, cat: CAT.includes(o.cat) ? o.cat : null, knocked: !!o.knocked, sauna: some(o.sauna, SAUNA_THINGS.map(d => d.id)), bathed: num(o.bathed), vest: !!o.vest, faults: some(o.faults, FAULTS.map(d => d.id)), diploma: !!o.diploma, birds: some(o.birds, BIRDS.map(d => d.id)),
   }
 }
@@ -63,7 +63,33 @@ export const ENOUGH = .5
 export function turnValve(K, id) {
   if (K.dark) { K.dark = false; K.turned = 0; return 'tand' }
   if (VALVES[K.turned].id !== id) { K.turned = 0; return 'fel' }
-  return ++K.turned === VALVES.length ? (K.dark = true, 'slut') : 'ratt'
+  return ++K.turned === VALVES.length ? (K.dark = K.quenched = true, 'slut') : 'ratt'
+}
+
+// ---------- Bensa at the wheel ----------
+// carried into a van she wants to drive: now and then she hangs on to the wheel and pulls it to one side, for a second or two,
+// until the player has steered against it long enough. Never so hard that the player's own hands don't win
+// (from: the least speed, m/s; tires: how much sooner she lets go when steered against)
+export const PAWS = { from: 3, pull: [.45, .7], hold: [1.1, 2.1], rest: [1, 3.2], tires: 1.6 }
+export function createPaws(rnd = Math.random) {
+  const some = ([a, b]) => a + rnd() * (b - a)
+  let wait = 2, left = 0, to = 0, pull = 0
+  const P = {
+    // true in the frame she takes hold
+    grabbed: false, get pull() { return pull },
+    rest() { wait = 2; left = to = pull = 0; P.grabbed = false },
+    // v: the van's speed; s: what the player steers by, right over 0. Returns the same of hers
+    step(dt, v, s = 0) {
+      P.grabbed = false
+      // (standing still, or nearly, there is nothing to it)
+      if (abs(v) < PAWS.from) { to = left = 0; wait = max(wait, 1) }
+      else if (left > 0) { if ((left -= dt * (s * to < 0 ? PAWS.tires : 1)) <= 0) { to = 0; wait = some(PAWS.rest) } }
+      else if ((wait -= dt) <= 0) { to = (rnd() < .5 ? -1 : 1) * some(PAWS.pull); left = some(PAWS.hold); P.grabbed = true }
+      pull += (to - pull) * (1 - exp(-dt * 5))
+      return pull
+    },
+  }
+  return P
 }
 
 // ---------- the bicycle race ----------
@@ -235,15 +261,16 @@ export const BIRD_SAYS = {
 }
 
 // ---------- the list of them ----------
-// all eleven, each { id, met: whether the player has come across it, title, text: where to go next, done }
+// all eleven, each { id, met: whether the player has come across it, title, text: where to go next, done: completed once, for
+// good: a game played to its end, however it went (the best score and the flare lit again change nothing) }
 export function sideOf(K) {
   const o = [], add = (id, met, title, text, done) => o.push({ id, met: !!met, title, text, done: !!done })
   add('arkivet', K.docs.length, 'Arkivet 1975', K.docs.length < DOCS_AT.length ? `${K.docs.length} av ${DOCS_AT.length} lådor. De har spritt ut dem över hela raffinaderiet` : 'Samma åtta, då som nu', K.docs.length === DOCS_AT.length)
   add('kaffe', K.coffee, 'Nattskiftets kaffe', K.coffee === 'klar' ? 'Göran gav mig kortet till personalhissen vid facklan' : K.coffee === 'kopp' ? 'Bär koppen till Göran i Södra kontrollen. Spring inte' : 'Göran vill ha kaffe från automaten i kontrollhuset, längst i väster', K.coffee === 'klar')
-  add('facklan', K.note, 'Släck facklan', K.dark ? 'Äntligen mörkt' : `Först den som sjunger, söder om kloten. Sen den som gråter, bakom aulan. Sist den som fryser, öster om lastbilarna${K.turned ? `. ${K.turned} av 3` : ''}`, K.dark)
-  add('loppet', K.race, 'Cykelloppet', `Bästa tid ${clock(K.race)}. Siv har ${clock(RIDERS[0].time)}`, K.race && K.race < RIDERS[0].time)
-  add('genvagen', K.ride || K.clean, 'Genvägen ner', `${K.clean ? 'Hela vägen utan en smäll' : 'Kom ner utan att slå i en enda ventil'}${K.ride ? `. Bästa tid ${clock(K.ride)}` : ''}`, K.clean)
-  add('bowling', K.bowl, 'Nattskiftets bowling', `Bäst ${K.bowl} poäng. Siv har ${BOWLERS[0].points}`, K.bowl > BOWLERS[0].points)
+  add('facklan', K.note, 'Släck facklan', K.dark ? 'Äntligen mörkt' : `Först den som sjunger, söder om kloten. Sen den som gråter, bakom aulan. Sist den som fryser, öster om lastbilarna${K.turned ? `. ${K.turned} av 3` : ''}`, K.quenched)
+  add('loppet', K.race, 'Cykelloppet', `Bästa tid ${clock(K.race)}. Siv har ${clock(RIDERS[0].time)}`, K.race)
+  add('genvagen', K.ride || K.clean, 'Genvägen ner', `${K.clean ? 'Hela vägen utan en smäll' : 'Kom ner utan att slå i en enda ventil'}${K.ride ? `. Bästa tid ${clock(K.ride)}` : ''}`, K.ride || K.clean)
+  add('bowling', K.bowl, 'Nattskiftets bowling', `Bäst ${K.bowl} poäng. Siv har ${BOWLERS[0].points}`, K.bowl)
   add('cisternerna', K.heard || K.tune, 'Cisternerna', K.tune ? 'De kan den utantill nu' : 'Spela högtalarens melodi på de sex cisternerna', K.tune)
   add('bensa', K.cat, 'Bensa', { efterlyst: 'Följ tassavtrycken från matsalen', spar1: 'Hon sprang österut. Följ avtrycken', spar2: 'Hon sprang igen. Följ avtrycken, förbi kloten', hungrig: 'Hon vill ha något. Titta i matsalens kylrum', fisk: 'Ge henne gäddan', famnen: 'Kör hem henne till korgen vid matsalen. Försiktigt', hemma: 'Bensa ligger i sin korg' }[K.cat], K.cat === 'hemma')
   add('bastun', K.sauna.length || K.bathed || K.knocked, 'Cistern 35', K.bathed >= 3 ? 'Tre bad kastade. Ingen har sett något' : K.sauna.length === 3 ? 'Knacka på' : `De vill se handduk, skopa och vihta. ${K.sauna.length} av 3`, K.bathed >= 3)

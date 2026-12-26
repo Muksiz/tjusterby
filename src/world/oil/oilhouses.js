@@ -6,7 +6,7 @@ import { PAINT as C, paint } from './oilkit.js'
 import { CONTROL, HOUSES, lift } from './oilground.js'
 import { DOOR, HX, NEAR, SIGN, dining, lecture, research } from './oilhalls.js'
 import {
-  CLOTH, H, I, LED, aquarium, armchair, at0, bins, board, booth, cabinet, chair, clock, coats, coffee, conference, cooler, copier, desk, divider, extinguisher, floorLamp, flowers, fridge, glass, hang, lampOn, lockers, lowTable, monitor, mug, pantry, part, pillar, pot, raft, ring, round, rug, shelf, shell, sofa, sprig, table, typing, vitrine,
+  CLOTH, H, I, LED, aquarium, armchair, at0, bins, board, booth, cabinet, chair, clock, coats, coffee, conference, cooler, copier, desk, divider, extinguisher, floorLamp, flowers, fridge, glass, hang, lampOn, lockers, lowTable, monitor, mug, pantry, part, pillar, pot, raft, ring, rods, round, rug, shelf, shell, sofa, sprig, table, typing, vitrine,
 } from './oilrooms.js'
 
 
@@ -59,7 +59,7 @@ function lobby(S, W, D, rnd) {
   for (const z of [1, 3.4]) { S.rbox(-3.9, y, z, .1, 2.5, 1.75, .02, I.white, { n: 1 }); for (const e of [-1, 1]) S.box(-3.86, y + .02, z + e * .375, .06, 2.3, .74, I.steel); S.box(-3.83, y, z, .02, 2.3, .012, I.black); S.screen('text', -3.84, y + 2.41, z, .3, .1, Math.PI / 2) } S.box(-3.9, y + 1, 2.2, .06, .3, .14, I.steel); S.lathe(-3.86, y + 1.18, 2.2, [[.03, 0], [0, .01]], LED[2], { axis: 'x', seg: 8 }); S.sign('HISSEN ÄR UR FUNKTION\nSEDAN 1987', -3.8, y + 1.5, 1, .9, .3, Math.PI / 2, { bg: '#f2efe2', fg: '#b8291f', room: 1 })
   for (const [x, z] of [[4, -8.4], [4, 10.6], [W - 2.2, -4.4], [W - 2.2, 4.4]]) pillar(S, x, y, z, top - y)
   for (const z of [-3.4, 3.4]) { S.rbox(W - 1, y + .38, z, .5, .07, 2.2, .02, I.birch, { n: 1 }); for (const e of [-.8, .8]) S.rbox(W - 1, y, z + e, .42, .38, .06, .01, I.dark, { n: 1 }); S.soft(W - 1, y, z, .8, 2.5, { k: .45, r: .25 }); S.wall(W - 1, z, .5, 2.2, y, y + .5) }
-  bins(S, W - .9, y, 6.4, 3); clock(S, -3.86, y + 3.4, 2.2, Math.PI / 2); extinguisher(S, 3.2, y, -12.95); for (let k = 0; k < 6; k++) board(S, 'photo' + k % 2, -3.93, y + 1.75, 4.57 + k * .38, Math.PI / 2, .28, .36, I.brass)
+  bins(S, W - .9, y, 6.4, 3); clock(S, -3.86, y + 3.4, 2.2, Math.PI / 2); extinguisher(S, 3.2, y, -12.95, .35); for (let k = 0; k < 6; k++) board(S, 'photo' + k % 2, -3.93, y + 1.75, 4.57 + k * .38, Math.PI / 2, .28, .36, I.brass)
   // behind: the archive, the post room and the cloakroom by the stairs
   part(S, -4, -1, -9, -1, y); part(S, -9, -D + .4, -9, D - .4, y, { doors: [5, 14, 20.4] })
   // (the shelves leave the archive's two doors free, and the way between them)
@@ -88,8 +88,8 @@ function landscape(S, W, D, rnd) {
   cooler(S, -12.2, y, 8, 2); S.spot('water', -12.2, y, 7, 'Drick', 1.2)
   pantry(S, -8.6, y, 12.86, 2, 4.8, { p: I.naste, top: I.birch, back: I.tiles }); fridge(S, -5.4, y, 12.75, 2, 1.2); round(S, -9.8, y, 9.9, 4, .5); round(S, -6.4, y, 9.9, 4, .5); for (const x of [-9.8, -6.4]) hang(S, x, y + 2.4, 9.9, { p: I.naste, r: .3, drop: 1.75, pool: y + .76 }); flowers(S, -9.8, y + .75, 9.9, 0); board(S, 'cork', -12.1, y + 1.75, D - .41, Math.PI, 1.8, 1.1, I.birch); 
   for (let k = 0; k < 4; k++) shelf(S, -11.3 + k * 2.3, y, -D + .65, 0, 2.1, 1.3, rnd, false, I.birch); for (let k = 0; k < 4; k++) if (k % 2) sprig(S, -11.3 + k * 2.3, y + 1.33, -D + .65); for (let k = 0; k < 3; k++) board(S, 'art' + k, -10.2 + k * 3, y + 2.35, -D + .5, 0, 1.4, .8, I.birch)
-  S.sign('EKONOMI', -5.9, y + 3.2, 1.9, 2.2, .4, 0, { ...DOOR, double: true }); S.sign('INKÖP', 11, y + 3.2, 1.9, 2.2, .4, 0, { ...DOOR, double: true }); S.sign('← KONTROLLRUM      MATSAL →', HX - HOUSES.office.x - 1.6, y + 2.6, 0, 3.4, .32, Math.PI / 2, { ...SIGN, double: true })
-  clock(S, W - .42, y + 3.35, 0, -Math.PI / 2); extinguisher(S, 5.6, y, D - .52); lockers(S, 9.4, y, D - .62, 2, 8, I.sage, I.white); cabinet(S, 11.8, y, D - .62, 2, { h: 1.3, n: 4, w: 1 })
+  S.sign('EKONOMI', -5.9, y + 3.2, 1.9, 2.2, .4, 0, { ...DOOR, double: true }); S.sign('INKÖP', 11, y + 3.2, 1.9, 2.2, .4, 0, { ...DOOR, double: true }); rods(S, 11, y + 3.4, 1.9, 0, 2.2, y + H - .42); S.sign('← KONTROLLRUM      MATSAL →', HX - HOUSES.office.x - 1.6, y + 2.6, 0, 3.4, .32, Math.PI / 2, { ...SIGN, double: true }); rods(S, HX - HOUSES.office.x - 1.6, y + 2.76, 0, Math.PI / 2, 3.4, y + H - .42)
+  clock(S, W - .42, y + 3.35, 0, -Math.PI / 2); extinguisher(S, 5.6, y, D - .52, -.32); lockers(S, 9.4, y, D - .62, 2, 8, I.sage, I.white); cabinet(S, 11.8, y, D - .62, 2, { h: 1.3, n: 4, w: 1 })
   for (const [x, z, k] of [[.6, -12.7, 1], [.6, 12.6, 0], [5.4, -12.4, 3], [W - 1, 12.4, 1], [-12.6, -12.6, 0], [W - 1, -.4, 3], [13.6, 12.6, 0], [-3.6, 12.6, 1]]) pot(S, x, y, z, k)
 }
 function drawing(S, W, D, rnd) {
@@ -107,7 +107,7 @@ function drawing(S, W, D, rnd) {
   S.sign('SERVERRUM', 3.08, y + 2.5, -8.5, 1.7, .28, Math.PI / 2, DOOR); S.sign('SERVERRUM', 2.92, y + 2.5, -8.5, 1.7, .28, -Math.PI / 2, DOOR); S.spot('server', 4.4, y, -8.5, 'Lyssna', 1.5)
   rug(S, 9.8, y, 1, 11, 4.6, I.navy, I.cloth); conference(S, 9.8, y, 1, 8, 1.8); board(S, 'plan1', W - .5, y + 1.8, 1, -Math.PI / 2, 4, 1.7, I.white); S.sign('RUM TJUSTERBY', 2.92, y + 2.5, 1, 2.2, .28, -Math.PI / 2, DOOR); for (const e of [-2.4, 0, 2.4]) ring(S, 9.8 + e, y + 2.6, 1, .6); for (let k = 0; k < 4; k++) board(S, 'art' + (k + 2), 5.4 + k * 2.9, y + 1.8, -3.32, 0, 1.7, 1.1, I.birch)
   for (let k = 0; k < 3; k++) { desk(S, 6 + k * 3.8, y, 9.4, k % 2 ? 2 : 0, k + 30, { kind: 'cad', w: 2.2, seat: 'boss' }); shelf(S, 6 + k * 3.8, y, D - .7, 2, 2.6, 2, rnd, false, I.birch); rug(S, 6 + k * 3.8, y, 9.4, 3, 2.8, [I.sage, I.clay, I.cloth][k], I.sand) }
-  copier(S, -.6, y, -12.75, 0); copier(S, -1.8, y, -12.75, 0); bins(S, -3.2, y, -12.8, 0); for (let k = 0; k < 3; k++) shelf(S, -10.6 + k * 2.2, y, -D + .65, 0, 2.1, 1.3, rnd, false, I.birch); clock(S, -4, y + 3.8, D - .4, Math.PI); board(S, 'cork', -W + .42, y + 1.7, 2, Math.PI / 2, 2.4, 1.2, I.birch); extinguisher(S, 1.2, y, D - .52)
+  copier(S, -.6, y, -12.75, 0); copier(S, -1.8, y, -12.75, 0); bins(S, -3.2, y, -12.8, 0); for (let k = 0; k < 3; k++) shelf(S, -10.6 + k * 2.2, y, -D + .65, 0, 2.1, 1.3, rnd, false, I.birch); clock(S, -4, y + 3.8, D - .4, Math.PI); board(S, 'cork', -W + .42, y + 1.7, 2, Math.PI / 2, 2.4, 1.2, I.birch); extinguisher(S, 1.2, y, D - .52, -.32)
   for (const x of [.8]) for (const z of [-7, 2.4, 9]) pillar(S, x, y, z, top - y, I.birch, .2)
   for (const [x, z, k] of [[1.6, -12.5, 1], [2, 12.5, 0], [W - 1, 6.4, 3], [-12.4, -12.6, 1], [W - 1, 4.6, 0], [4, 4.6, 3], [-W + 1, .4, 0]]) pot(S, x, y, z, k)
 }
@@ -131,7 +131,7 @@ function board4(S, W, D, rnd) {
   // the lounge
   rug(S, -7.6, y, -3.5, 6, 4.6, I.sage, I.sand); sofa(S, -7.6, y, -1.4, 2, 3.2, CLOTH[1], CLOTH[4]); sofa(S, -7.6, y, -5.6, 0, 3.2, CLOTH[1], CLOTH[3]); lowTable(S, -8.1, y, -3.5, .55, I.walnut); lowTable(S, -7, y, -3.3, .4, I.birch); armchair(S, -4.6, y, -3.5, -Math.PI / 2, CLOTH[3]); floorLamp(S, -10, y, -5.6); floorLamp(S, -5.2, y, -1.2); for (const [x, z, r] of [[-8.3, -3.6, .7], [-7, -3.2, .5]]) ring(S, x, y + 2.6, z, r)
   pantry(S, -7.5, y, -12.86, 0, 5.4, { p: I.night, top: I.walnut, back: I.tilesd }); S.spot('coffee', -7.5, y, -11.2, 'Ta kaffe', 1.4); S.rbox(-7.5, y, -9.6, 3.4, 1, .7, .03, I.slats, { n: 1, solid: true }); S.rbox(-7.5, y + 1, -9.6, 3.7, .05, .95, .02, I.walnut, { n: 1 }); S.soft(-7.5, y, -9.6, 4, 1.2, { k: .5, r: .3 }); for (const e of [-1.2, -.4, .4, 1.2]) { chair(S, -7.5 + e, y, -8.75, Math.PI, 'stool', I.tan); hang(S, -7.5 + e, y + 2.3, -9.6, { p: I.brass, r: .15, drop: 1.85, pool: y + 1.06 }) }
-  for (let k = 0; k < 3; k++) board(S, 'art' + (k * 2), -W + .42, y + 1.8, -1.2 + k * 1.5, Math.PI / 2, 1.1, 1.4, I.brass); clock(S, -6.4, y + 3.3, 2.9, Math.PI); for (const [x, z] of [[-1.2, -7], [-1.2, 1]]) pillar(S, x, y, z, top - y, I.walnut, .2); extinguisher(S, -2.6, y, -12.95)
+  for (let k = 0; k < 3; k++) board(S, 'art' + (k * 2), -W + .42, y + 1.8, -1.2 + k * 1.5, Math.PI / 2, 1.1, 1.4, I.brass); clock(S, -6.4, y + 3.3, 2.9, Math.PI); for (const [x, z] of [[-1.2, -7], [-1.2, 1]]) pillar(S, x, y, z, top - y, I.walnut, .2); extinguisher(S, -2.6, y, -12.95, .35)
   for (const [x, z, k] of [[-1, -12.7, 1], [-.9, 2.4, 3], [-12, -12.6, 0], [W - 1, .3, 1], [W - 1, -2.2, 3], [W - 1, 2.9, 0], [1, 12.4, 1], [1, -12.4, 0], [-W + 1.1, 12.4, 1]]) pot(S, x, y, z, k)
 }
 const GLASSY = { ...I.white, r: 190, g: 214, b: 218, gloss: 240 }

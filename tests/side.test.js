@@ -5,7 +5,7 @@ import { describe, expect, test } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { uniform } from 'three/tsl'
 import { BIRDS, CAT_BED, DOCS_AT, DRUMS_AT, FAULTS, GORAN, LANE, LIFT, RACE, SAUNA, SAUNA_THINGS, VALVES } from '../src/world/oil/oilside.js'
-import { ARCHIVE_DONE, BIRD_SAYS, BOWLERS, DOCS, ENOUGH, FAULT_SAYS, NOTES, RIDERS, ROUNDS, TUNE, bowlTable, clock, createBowling, createCup, createDrums, createRace, freshSide, paceAt, raceTable, restoreSide, shows, sideOf, turnValve } from '../src/story/side.js'
+import { ARCHIVE_DONE, BIRD_SAYS, BOWLERS, DOCS, ENOUGH, FAULT_SAYS, NOTES, RIDERS, ROUNDS, TUNE, bowlTable, clock, createBowling, createCup, createDrums, createPaws, createRace, freshSide, paceAt, raceTable, restoreSide, shows, sideOf, turnValve } from '../src/story/side.js'
 import { BEAT, createCat } from '../src/assets/oil/cat.js'
 import { bufGeometry } from '../src/assets/oil/geometry.js'
 import { createSideWorld } from '../src/story/sideworld.js'
@@ -36,8 +36,17 @@ describe('what is kept', () => {
   })
   test('what is met is only what one has come across, and ticks it off', () => {
     const K = freshSide(); K.vest = true; expect(sideOf(K).filter(b => b.met).map(b => b.done)).toEqual([false])
-    Object.assign(K, { docs: DOCS_AT.map(d => d.id), coffee: 'klar', note: true, dark: true, race: 80, ride: 30, clean: true, bowl: 90, tune: true, cat: 'hemma', sauna: SAUNA_THINGS.map(t => t.id), bathed: 3, faults: FAULTS.map(f => f.id), diploma: true, birds: BIRDS.map(b => b.id) })
+    Object.assign(K, { docs: DOCS_AT.map(d => d.id), coffee: 'klar', note: true, dark: true, quenched: true, race: 80, ride: 30, clean: true, bowl: 90, tune: true, cat: 'hemma', sauna: SAUNA_THINGS.map(t => t.id), bathed: 3, faults: FAULTS.map(f => f.id), diploma: true, birds: BIRDS.map(b => b.id) })
     const all = sideOf(K).filter(b => b.met); expect(all.length).toBe(11); expect(all.every(b => b.done && b.text)).toBe(true)
+  })
+  test('done once is done: a game played to its end without beating anyone, the flare lit again', () => {
+    const K = freshSide(), done = () => sideOf(K).filter(b => b.done).map(b => b.id)
+    K.race = 300; K.ride = 60; K.bowl = 1; expect(done()).toEqual(['loppet', 'genvagen', 'bowling'])
+    for (const v of VALVES) { expect(done()).not.toContain('facklan'); turnValve(K, v.id) }
+    expect(done()).toContain('facklan'); turnValve(K, VALVES[0].id); expect(K.dark).toBe(false); expect(done()).toContain('facklan')
+    expect(sideOf(restoreSide(JSON.parse(JSON.stringify(K)))).find(b => b.id === 'facklan').done).toBe(true)
+    // (a save from before this was kept)
+    expect(sideOf(restoreSide({ dark: true })).find(b => b.id === 'facklan').done).toBe(true)
   })
   test('all the birds photographed bring a mail from the editor, once', () => {
     const S = freshStory(); tickStory(S, 1e4); const n = S.missions.naste.side; expect(tickStory(S, 1)).toEqual([])
@@ -122,6 +131,21 @@ describe('Bensa', () => {
   })
 })
 
+describe('Bensa at the wheel', () => {
+  const lcg = s => () => (s = s * 16807 % 2147483647) / 2147483647
+  // how she pulls through secs of driving: her pulls, each [which way, how long]
+  function drive(v, steer, secs = 120) { const P = createPaws(lcg(5)), got = []; let most = 0; for (let t = 0; t < secs; t += 1 / 60) { const p = P.step(1 / 60, v, steer(P.pull)); most = Math.max(most, Math.abs(p)); if (P.grabbed) got.push([0, 0]); else if (got.length && Math.abs(p) > .3) { got.at(-1)[0] = Math.sign(p); got.at(-1)[1] += 1 / 60 } } return { got, most } }
+  test('now and then she pulls, to either side, never as hard as the player can', () => {
+    const { got, most } = drive(12, () => 0)
+    expect(got.length).toBeGreaterThan(15); expect(got.length).toBeLessThan(50); expect(new Set(got.map(g => g[0]))).toEqual(new Set([-1, 1])); expect(most).toBeGreaterThan(.4); expect(most).toBeLessThan(.8)
+  })
+  test('she tires sooner when steered against, and leaves a van that stands alone', () => {
+    const long = r => r.got.reduce((s, g) => s + g[1], 0) / r.got.length
+    expect(long(drive(12, p => -Math.sign(p)))).toBeLessThan(long(drive(12, () => 0)) * .85); expect(drive(1, () => 0)).toEqual({ got: [], most: 0 })
+    const P = createPaws(lcg(5)); while (!P.grabbed) P.step(.1, 12); P.step(.5, 12); expect(P.pull).not.toBe(0); P.rest(); expect(P.pull).toBe(0)
+  })
+})
+
 describe('played', () => {
   const said = [], everSaid = [], heard = [], papers = []; let topped = false, stage, K, w, me, t = 0
   const ride = { kind: 'bike', v: 0, x: 0, y: 0, z: 0, h: 0, brake: 0 }, cam = new THREE.PerspectiveCamera(68, 1.6, .05, 900), eyes = new THREE.Vector3(), view = { pitch: 0, yaw: 0, roll: 0 }
@@ -185,6 +209,21 @@ describe('played', () => {
     for (const q of BIRDS.slice(1)) { const [bx, bz, bh] = q.at[0]; aimAt(bx, lift(bx, bz) + hill(bx, bz) + bh, bz, 14); go(.3); w.shoot({ fov: 14 }) } expect(BIRDS.filter(q => !K.birds.includes(q.id)).map(q => q.id)).toEqual([])
   })
   test('begun again from what was kept, half way through', () => { begin({ ...freshSide(), coffee: 'kopp', cat: 'famnen', dark: true, sauna: ['skopa'], vest: true }); expect(K.coffee).toBe('fraga'); go(6); expect(w.breath(.01)).toBeLessThan(.05); expect(w.off(site.spots.findLast(s => s.id === 'bastusak' && s.n === 'skopa'))).toBe(true); expect(w.off(spot('korg'))).toBe(false); w.dispose() })
+  test('Bensa in a van: at its wheel wherever it goes, seen from inside or out, and pulling at it', () => {
+    begin({ ...freshSide(), cat: 'famnen' }); const v = new THREE.Vector3(), van = { kind: 'van', v: 12, x: 40, y: 0, z: 200, h: 1, roll: .05, pitch: 0, sway: .1, dive: 0, steer: .1, brake: false }, her = stage.getObjectByName('bensa')
+    me.x = 0; go(.1); const arms = her.parent; expect(w.paws(.1, van, 0)).toBe(0)
+    // (the camera far behind the van, as in the view from outside)
+    eyes.set(30, 4, 206); const wheel = new THREE.Vector3()
+    for (const outside of [false, true]) for (const steer of [-.6, 0, .6]) {
+      van.steer = steer; go(.1, { on: van, keys: { outside } }); stage.updateMatrixWorld(true)
+      expect(her.visible && her.parent !== arms).toBe(true); expect(her.getWorldPosition(v).distanceTo(new THREE.Vector3(40, 1, 200))).toBeLessThan(1.2)
+      // (her forepaws on the rim of the wheel, however it is turned)
+      her.parent.localToWorld(wheel.set(1.06, 1.17, -.43)); for (const l of her.children[1].children.slice(2, 4)) expect(Math.abs(l.localToWorld(v.set(0, -.23, 0)).distanceTo(wheel) - .2)).toBeLessThan(.05)
+      expect(arms.parent.visible).toBe(!outside)
+    }
+    let most = 0; const n = said.length; for (let k = 0; k < 600; k++) most = Math.max(most, Math.abs(w.paws(1 / 60, van, 0))); expect(most).toBeGreaterThan(.3); expect(said.slice(n).length).toBe(1)
+    go(.1); expect(her.parent).toBe(arms); expect(arms.parent.visible).toBe(true); use('korg'); expect(w.paws(.1, van, 0)).toBe(0); w.dispose()
+  })
   test('only those who can speak get a name over their words: no lift, board or tank', () => {
     begin(); said.length = 0; const s = spot('hiss'); stand(s); w.use(s); expect(said.at(-1)).toBe(': Kortläsaren blinkar rött.')
     use('hogtalare'); use('bastu'); go(1.2); use('goran'); expect(said.at(-1)).toStartWith('Göran: ')

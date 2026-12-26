@@ -7,7 +7,8 @@ import { bakeModel, bufGeometry } from '../assets/oil/geometry.js'
 import { buildPoints } from '../assets/oil/glows.js'
 import { birdParts, birdSize, part, pike } from '../assets/oil/animals.js'
 import { BEAT, createCat } from '../assets/oil/cat.js'
-import { standBike } from '../assets/oil/rides.js'
+import { rimAt, standBike, standVan } from '../assets/oil/rides.js'
+import { STEERED } from '../assets/oil/van.js'
 import { workerParts, WORKER_H } from '../assets/people/worker.js'
 import { merge } from '../world/kit.js'
 import { Buf, PAINT as C, paint } from '../world/oil/oilkit.js'
@@ -15,7 +16,7 @@ import { hill, lift } from '../world/oil/oilground.js'
 import { barred } from '../world/oil/oilstory.js'
 import { BIRDS, CAT_BED, CONE, DOCS_AT, DRUMS_AT, FAULTS, GOLD, GORAN, HIDES, LANE, LIFT, POSTERS, RACE, RACE_BOARD, SAUNA, SAUNA_THINGS, SPEAKER, TRAIL, TRAIL_ENDS, VALVES, VEST, saunaThing } from '../world/oil/oilside.js'
 import { HEAP, TUB, bogie, tub as tubParts } from '../world/oil/oiltub.js'
-import { ARCHIVE_DONE, BARREL, BIRD_SAYS, DOCS, ENOUGH, FAULT_SAYS, NOTES, ROUNDS, TUNE, bowlTable, clock, createBowling, createCup, createDrums, createRace, createTub, paceAt, raceTable, shows, turnValve } from './side.js'
+import { ARCHIVE_DONE, BARREL, BIRD_SAYS, DOCS, ENOUGH, FAULT_SAYS, NOTES, ROUNDS, TUNE, bowlTable, clock, createBowling, createCup, createDrums, createPaws, createRace, createTub, paceAt, raceTable, shows, turnValve } from './side.js'
 import { drawBoard, drawPoster } from './papers.js'
 
 const { sin, cos, PI, hypot, atan2, max, min, abs, exp } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v
@@ -119,8 +120,24 @@ export function createSideWorld(K, hooks) {
   function play(gap, from) { TUNE.forEach((n, k) => later(k * gap + (k >= 7 ? gap : 0), () => { if (from) strike(n, max(.25, loud(DRUMS_AT[n].x, DRUMS_AT[n].z, 160))); else { sound('speaker', NOTES[n]); ringing[n] = max(ringing[n], .45) } })) }
 
   // ----- the cat -----
-  const cat = { her: null, bike: null, basket: null, paws: [], run: 0, from: null, to: null, meow: 4 }
+  // (bike and van: groups that follow the one ridden, basket and cab: what in it leans. drives: her will at the wheel)
+  const cat = { her: null, bike: null, basket: null, van: null, cab: null, holds: [new THREE.Vector3(), new THREE.Vector3()], drives: createPaws(), told: 0, paws: [], run: 0, from: null, to: null, meow: 4 }
   const HIDE = { efterlyst: 0, spar1: 1, spar2: 2, hungrig: 2, fisk: 2 }
+  // at the wheel of a van: on the driver's lap, across from the right, a paw on each side of the rim's top. She looks where she steers
+  const LAP = { x: .87, y: .92, z: -.39, a: .4 }, inv = new THREE.Matrix4()
+  function sitAtWheel(q, t) {
+    standVan(cat.van, cat.cab, q); const g = cat.her.root; g.updateMatrix(); inv.copy(g.matrix).invert()
+    const turned = clamp(q.steer * STEERED, -.5, .5)
+    cat.holds.forEach((h, i) => rimAt(q, (i ? .5 : -.5) + q.steer * STEERED - turned, .012, h).applyMatrix4(inv))
+    cat.her.pose({ t, holds: cat.holds, look: clamp(-LAP.a + turned * .9 + sin(t * .7) * .12, -1, .6) })
+  }
+  // what she turns the wheel by, as the player's own keys do (input.s)
+  function paws(dt, q, s) {
+    if (held.what !== 'katt') { cat.drives.rest(); return 0 }
+    const pull = cat.drives.step(dt, q.v, s)
+    if (cat.drives.grabbed) { if (!cat.told) say('Bensa', 'Mjau. (Det betyder: jag kör.)', 5); if (cat.told++ % 4 === 0) sound('meow', .7) }
+    return pull
+  }
   function lure(i) {
     if (K.cat === 'fisk') { hold('katt'); K.cat = 'famnen'; kept(); sound('purr'); return say('Bensa', 'Prrr.', 4) }
     if (i === 2) { if (K.cat !== 'hungrig') { K.cat = 'hungrig'; kept() } sound('meow', 1); return say('Bensa', 'Mjau. (Det betyder: gädda.)', 5) }
@@ -197,7 +214,7 @@ export function createSideWorld(K, hooks) {
     const cone = part(s => { s.box(0, 0, 0, .4, .035, .4, C.black); s.lathe(0, .03, 0, [[.15, 0], [.035, .62], [0, .63]], CONE, { seg: 14 }); s.lathe(0, .03, 0, [[.112, .22], [.083, .37]], C.white, { seg: 14, fine: true }) }), one = mesh(cone)
     for (let k = 0; k < 10; k++) { const g = k ? one.clone() : one; pins.push(put(g, 0, -50, 0)) }
     // the cat, her prints
-    cat.her = createCat(mesh); cat.bike = new THREE.Group(); cat.basket = new THREE.Group(); cat.bike.add(cat.basket); c.scene.add(cat.her.root, cat.bike)
+    cat.her = createCat(mesh); cat.bike = new THREE.Group(); cat.basket = new THREE.Group(); cat.bike.add(cat.basket); cat.van = new THREE.Group(); cat.cab = new THREE.Group(); cat.van.add(cat.cab); c.scene.add(cat.her.root, cat.bike, cat.van)
     TRAIL_ENDS.forEach((to, i) => {
       const b = new Buf(), dot = (x, z, r) => { const y = y0(x, z) + .05, v = (a, d) => b.v(x + cos(a) * d, y, z + sin(a) * d, 0, 1, 0, PAW), m = v(0, 0); for (let k = 0; k < 6; k++) b.t(m, v(k / 6 * PI * 2, r), v((k + 1) / 6 * PI * 2, r)) }
       for (let k = i ? TRAIL_ENDS[i - 1] : 0; k < to; k++) { const [ax, az] = TRAIL[k], [bx, bz] = TRAIL[k + 1], l = hypot(bx - ax, bz - az), ux = (bx - ax) / l, uz = (bz - az) / l; for (let d = 0, n = 0; d < l; d += .55, n++) { const w = sin(d * .23 + k) * .5, e = n % 2 ? .13 : -.13, x = ax + ux * d - uz * (w + e), z = az + uz * d + ux * (w + e); dot(x, z, .085); for (const q of [-.09, -.03, .03, .09]) dot(x + ux * (.12 - abs(q) * .3) - uz * q, z + uz * (.12 - abs(q) * .3) + ux * q, .034) } }
@@ -282,7 +299,7 @@ export function createSideWorld(K, hooks) {
   }
   const busy = { prompt: null }
   const world = {
-    start, off, use, control, shoot,
+    start, off, use, control, shoot, paws,
     // what the prompt says while it lasts, or null
     get busy() {
       if (down.on) { busy.prompt = null; return busy }
@@ -331,12 +348,13 @@ export function createSideWorld(K, hooks) {
       if (cat.goran) { cat.goran.visible = near(GORAN.x, GORAN.z, 60); const w = atan2(eye.x - GORAN.x, eye.z - GORAN.z); if (hypot(eye.x - GORAN.x, eye.z - GORAN.z) < 6) cat.goran.rotation.y += atan2(sin(w - cat.goran.rotation.y), cos(w - cat.goran.rotation.y)) * min(1, dt * 3) }
       vest.mesh.visible = !K.vest && near(VEST.x, VEST.z, 90)
       // the hands
-      held.group.position.copy(camera.position); held.group.quaternion.copy(camera.quaternion)
+      // (not before the camera behind a van)
+      held.group.visible = !keys?.outside; held.group.position.copy(camera.position); held.group.quaternion.copy(camera.quaternion)
       const bob = ride ? 0 : sin((me.stride ?? 0) * 4) * .006
       if (held.what === 'kopp') { const g = held.things.kopp; g.position.set(.2, -.25 + bob, -.42); g.rotation.set(0, .6, ctx.reduce ? 0 : sin(t * 3) * .02) }
       if (held.what === 'fisk') { const g = held.things.fisk; g.position.set(.2, -.27 + bob, -.62); g.rotation.set(.15, 2.75, .3) }
-      if (held.what === 'katt') { const g = held.things.katt; if (ride?.kind === 'bike') { standBike(cat.bike, cat.basket, ride); cat.her.pose({ t, look: sin(t * .6) * .7 }) } else { g.position.set(.06, -.4 + bob, -.46); g.rotation.set(0, 2.2, .1); cat.her.pose({ t, look: sin(t * .7) * .4 }) } if (hit > 3) { sound('meow', 1); say('Bensa', 'MJAU!', 2.5) } }
-      brim.visible = K.vest && !K.diploma && !down.on; if (brim.visible) { brim.quaternion.copy(camera.quaternion); brim.position.copy(camera.position).add(v3.set(0, .155, -.03).applyQuaternion(camera.quaternion)) }
+      if (held.what === 'katt') { const g = held.things.katt; if (ride?.kind === 'bike') { standBike(cat.bike, cat.basket, ride); cat.her.pose({ t, look: sin(t * .6) * .7 }) } else if (ride) sitAtWheel(ride, t); else { g.position.set(.06, -.4 + bob, -.46); g.rotation.set(0, 2.2, .1); cat.her.pose({ t, look: sin(t * .7) * .4 }) } if (hit > 3) { sound('meow', 1); say('Bensa', 'MJAU!', 2.5) } }
+      brim.visible = K.vest && !K.diploma && !down.on && !keys?.outside; if (brim.visible) { brim.quaternion.copy(camera.quaternion); brim.position.copy(camera.position).add(v3.set(0, .155, -.03).applyQuaternion(camera.quaternion)) }
       // what is counted on the screen
       const m = race.on ? { text: `${clock(race.time)} · ${race.left} portar kvar`, k: 1 - race.left / (RACE.length + 1) } : cup.warm && held.what === 'kopp' ? { text: `Koppen ${Math.round(cup.full * 100)} %`, k: cup.full, low: cup.full < ENOUGH } : bowl.playing ? { text: `Omgång ${bowl.round} av ${ROUNDS} · ${bowl.points} poäng${bowl.phase === 'sikta' ? ' · Kraft' : ''}`, k: bowl.phase === 'sikta' ? bowl.power : 0 } : down.on ? { text: `${clock(down.t)} · ${Math.round(down.v * 3.6)} km/h`, k: down.k } : null
       if (m || meterWas) hooks.meter(m); meterWas = m
@@ -349,9 +367,9 @@ export function createSideWorld(K, hooks) {
   function stepCat(dt, t) {
     const i = K.cat === 'hemma' ? -1 : HIDE[K.cat ?? 'efterlyst'], h = i === undefined ? null : i < 0 ? { x: CAT_BED.x, z: CAT_BED.z, y: .1 } : HIDES[i]
     cat.paws.forEach((m, k) => { m.visible = K.cat !== 'hemma' && k <= { efterlyst: 0, spar1: 1, spar2: 2, hungrig: 2, fisk: 2 }[K.cat ?? 'efterlyst'] && near((TRAIL[k ? TRAIL_ENDS[k - 1] : 0][0] + TRAIL[TRAIL_ENDS[k]][0]) / 2, 190, 120) })
-    const g = cat.her.root, basket = riding?.kind === 'bike', up = K.cat !== 'famnen' ? ctx.scene : basket ? cat.basket : held.things.katt
-    // (carried: in one's arms, or in the bicycle's basket with her paws on its rim. Posed with the hands, in update)
-    if (g.parent !== up) { up.add(g); if (basket) g.position.set(.74, 1, 0); else g.position.set(0, 0, 0); g.rotation.set(0, 0, basket ? .3 : 0) }
+    const g = cat.her.root, basket = riding?.kind === 'bike', van = riding?.kind === 'van', up = K.cat !== 'famnen' ? ctx.scene : basket ? cat.basket : van ? cat.cab : held.things.katt
+    // (carried: in one's arms, in the bicycle's basket with her paws on its rim, or at a van's wheel. Posed with the hands, in update)
+    if (g.parent !== up) { up.add(g); if (basket) g.position.set(.74, 1, 0); else if (up === cat.cab) g.position.set(LAP.x, LAP.y, LAP.z); else g.position.set(0, 0, 0); g.rotation.set(0, up === cat.cab ? LAP.a : 0, up === cat.basket ? .3 : 0) }
     if (!h) { g.visible = true; return }
     if (cat.run > 0) {
       cat.run += dt; const { from, to } = cat, d = hypot(to.x - from.x, to.z - from.z), k = cat.run * 8.5, a = atan2(-(to.z - from.z), to.x - from.x), x = from.x + cos(a) * k, z = from.z - sin(a) * k
