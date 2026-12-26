@@ -1,0 +1,186 @@
+// The gravel turnout at the mission's fence and the water outside the quay, for main.js.
+import * as THREE from 'three/webgpu'
+import { Fn, mix, positionWorld, smoothstep, texture, uniform, vec2, vec3, vec4 } from 'three/tsl'
+import { noise } from '../../src/world/refinerygreen.js'
+import { CHUNK } from '../../src/world/treechunks.js'
+import { rng } from '../../src/world/geo.js'
+import { PAINT as C, paint } from '../../src/world/oil/oilkit.js'
+import { X, Z, S, lift, SHIP_AT, SEA, fromHarbour } from '../../src/world/oil/oilplan.js'
+import { PAD } from '../../src/assets/oil/land.js'
+import { supraCar } from '../../src/assets/vehicles/supra.js'
+import { fox } from './fox.js'
+import { ease } from './plan.js'
+
+// Continue the site's shore below Eagle S. Keep a level patch outside the hole for the parked car.
+export const surroundings = {
+  roads: [], houses: [], garages: [],
+  plant(i, j) {
+    const r = rng(731 * i + 3717 * j + 19), woods = []
+    for (let k = 0; k < 580; k++) {
+      const x = (i + r()) * CHUNK, z = (j + r()) * CHUNK
+      if (X(x) > 277 && X(x) < 356 || Math.abs(Z(z)) < 30 || Math.hypot(X(x), Z(z) - 450) < 40 || noise(x, z, 42, 913) < .24) continue
+      woods.push({ x, z, kind: r.int(0, 2), s: r.range(.76, 1.48), a: r.range(0, 6.28) })
+    }
+    return woods
+  },
+  height(x, z) {
+    const east = X(x), south = Z(z)
+    const hills = noise(x, z, 160, 710) * 41 + noise(x, z, 43, 3) * 12 + noise(x, z, 16, 84) * 3 - 10
+    const shore = ease((east - 295 + (noise(x, z, 71, 31) - .5) * 26) / 23) * ease((830 - Math.abs(south)) / 230)
+    const west = ease((-east - 202) / 11) * ease((60 - Math.abs(south)) / 25)
+    const land = 4 + hills * ease((Math.hypot(east, south - 450) - 25) / 300)
+    return PAD + ((1 - shore) * (1 - west) * land - 26 * shore) / S
+  },
+}
+
+export function dress(s) {
+  const r = rng(414)
+  s.chunk('turnout').rust(false)
+  const grow = (kind, x, z, size) => s.plant(kind, x, 3.97 - lift(x, z), z, size)
+  for (let i = 0; i < 1450; i++) {
+    const x = r.range(-11, 23), z = r.range(440, 469)
+    if (Math.abs(x - 4 - .16 * (z - 451)) < r.range(3.2, 4.7) || Math.hypot(x - 13, z - 449) < 2) continue
+    grow(r.pick(['fern', 'berry', 'grass', 'grass', 'fireweed']), x, z, r.range(.33, 1.2))
+    if (i % 9 === 0 && (x < -.2 || x > 10)) grow(r.pick(['spruce', 'pine', 'birch']), x, z, r.range(.52, 1.22))
+  }
+  for (let i = 0; i < 480; i++) {
+    const a = i * 2.4, d = r.range(.41, 2)
+    const x = Math.cos(a) * d, z = Math.sin(a) * d
+    grow(r.pick(['fern', 'moss', 'grass', 'grass']), 13 + x, 449 + z, r.range(.14, .62) * (z > 0 ? .43 : 1))
+  }
+  for (let i = 0; i < 180; i++) {
+    const a = i * 2.4, d = r.range(.33, .85)
+    grow('grass', 13 + Math.cos(a) * d, 449 + Math.sin(a) * d, r.range(.06, .16))
+  }
+  s.lamp(11, 5, 448, 'sodium', 3, { body: false, see: false })
+  s.lamp(3, 5, 452, 'warm', 1.5, { body: false, see: false })
+  // Cable trays, signal lamps, relief valves and escaping vapour under the pipe run.
+  s.chunk('service')
+  for (const sign of [-1, 1]) {
+    const x = -88.8 + sign * 2.65
+    for (let j = 0; j < 5; j++) {
+      const y = 1.15 + j * .37
+      const color = [C.red, C.alu, C.alu2, C.yellow, C.green][j]
+      s.pipe([[x, -.2, -68], [x, y, -68], [x, y, -144], [x, -.2, -144]], .107, color, { seg: 18 })
+      for (let z = -72 - j; z > -142; z -= 8) s.flange(x, y, z, .107, C.steel, 'z')
+    }
+    for (let z = -72; z > -142; z -= 4) {
+      s.bar(x + sign * .2, 0, z, x + sign * .2, 3.1, z, .09, C.dark)
+      s.box(x, .92, z, .66, .11, .13, C.steel)
+      s.box(x, 2.95, z, .66, .045, .18, C.cool)
+      s.lamp(x, 3, z, sign > 0 ? 'cold' : 'sodium', .74, { body: false })
+      s.valve(x, 2.63, z - 1.1, .12, C.red, 'z')
+      if (r() < .36) s.steam(x, 1.4, z, .55, { rise: 1.1, size: .81 })
+    }
+  }
+  // Painted gate curbs and recessed lights along the maintenance lane.
+  s.chunk('kerbs')
+  s.box(-232, -.13, -6, 32, .2, 20, paint(0x494950, .15))
+  for (let x = -246; x < -218; x += 4) s.box(x, .074, -6, 2, .01, .16, C.white)
+  for (const sign of [-1, 1]) {
+    for (let i = 0; i < 33; i++) {
+      const x = -242 + i * 1.16, z = -6 + 10.1 * sign
+      s.box(x, 0, z, 1.15, .16, .32, i % 2 ? C.yellow : C.soot)
+      if (i % 3 === 0) s.box(x, .165, z, .35, .033, .16, C.warm)
+    }
+    s.lamp(-181.19, .8, 8.7 + sign * .74, 'cold', .46, { body: false })
+  }
+  // Fasteners and rub rails on the warehouse, plus the red emergency circuit between the pallet rows.
+  s.chunk('warehouse')
+  for (let z = 4; z < 35; z += 1.2) {
+    for (const y of [2.4, 4.2, 12, 16, 22]) s.lathe(237.72, y, z, [[0, 0], [.05, 0], [.05, .2]], C.silver, { axis: 'x', seg: 6, sharp: true })
+    if (z < 12) s.box(237.73, .78, z, .14, .29, 1.195, Math.round(z / 1.2) % 2 ? C.black : C.yellow)
+  }
+  for (const z of [7.6, 12.6, 17.6, 22.6, 27.6]) {
+    s.bar(237.7, 22, z, 236.2, 22, z, .09, C.dark)
+    s.lamp(236.2, 21.9, z, 'cold', 1.1)
+  }
+  for (let i = 0; i < 7; i++) {
+    const x = 245 + i * 6
+    for (const z of [5.26, 7.94]) {
+      s.box(x, .06, z, 5.84, .025, .14, C.yellow)
+      s.box(x, .1, z, .88, .022, .09, C.beacon)
+      s.lamp(x, .22, z, 'red', 2, { body: false })
+    }
+    s.lamp(x, 5.5, 6.6, i % 2 ? 'sodium' : 'cold', 1.5, { body: false })
+    s.bar(x, 5.65, 6.6, x, 22, 6.6, .025, C.dark)
+    s.box(x, 5.61, 6.6, 1.25, .085, .32, C.dark)
+    s.box(x, 5.58, 6.6, 1.19, .035, .28, C.warm)
+  }
+  // Expansion joints, conduit and drip trays under the roof along the storage aisle.
+  for (let i = 0; i < 10; i++) {
+    const x = 245 + i * 4
+    s.bar(x, 6.18, 4.7, x, 6.18, 8.5, .12, C.steel)
+    for (const z of [5.16, 8.04]) {
+      s.box(x, 6.29, z, 3.97, .056, .45, C.dark)
+      s.box(x, 6.31, z, 3.97, .025, .04, C.yellow)
+      s.bar(x, 6.21, z, x, 22.3, z, .045, C.alu2)
+    }
+  }
+  for (const z of [5.8, 7.4]) {
+    s.pipe([[243, 6.5, z], [285, 6.5, z]], .19, C.green, { seg: 18 })
+    for (let x = 245; x < 285; x += 2) s.flange(x, 6.5, z, .19, C.alu)
+  }
+  // The ship's deck lights and reflected work lights along the seaward rail.
+  for (let i = 0; i < 17; i++) {
+    const [x, z] = fromHarbour(SHIP_AT.x - (85 - i * 10), SHIP_AT.z - 14)
+    s.lamp(x, SEA + 13.2 - lift(x, z), z, i % 3 ? 'warm' : 'cold', 1.8, { body: false })
+  }
+  for (const side of [-1, 1]) {
+    const [x, z] = fromHarbour(SHIP_AT.x - 80, SHIP_AT.z + 20 * side)
+    s.lamp(x, SEA + 12 - lift(x, z), z, 'cold', 4.5, { body: false, see: false })
+  }
+  // An amber beacon in the van's light bar and reflective strips outside the truck bays.
+  s.chunk('parking')
+  s.soft(-178.5, .04, 8.7, 5.85, 2.6, { k: .82, r: .78 })
+  s.lamp(-178.85, 2.53, 8.7, 'sodium', 2.5, { body: false })
+  const strip = paint(0x9ab8e5, .8, { glow: .23 })
+  for (let x = 35; x < 97; x += 5.6) {
+    s.box(x, .018, 61, .095, .015, 2.4, strip)
+    s.box(x, .018, 91, .095, .015, 2.4, strip)
+  }
+}
+
+// Damp gravel in two wheel tracks. Soft contact shadows follow the turnout's shape, including under the fox.
+export function verge(scene, air) {
+  const dayLight = uniform(1)
+  const dirt = new THREE.MeshBasicNodeMaterial()
+  dirt.colorNode = Fn(() => {
+    const p = positionWorld.xz.sub(vec2(4, 451))
+    const a = texture(air.noise, p.mul(.071)), b = texture(air.noise, p.mul(1.2))
+    const x = p.x.sub(p.y.mul(.16)).add(a.r.sub(.5).mul(.46))
+    const road = smoothstep(4, 2.35, x.abs().add(a.g))
+    const tyre = smoothstep(.44, .12, x.abs().sub(.86).abs()).mul(road)
+    const soil = mix(vec3(.073, .108, .029), vec3(.24, .17, .114), road)
+    const canopy = smoothstep(.33, .71, a.w.add(b.x.mul(.12))).mul(.6).add(.4)
+    const shadow = smoothstep(.58, 1.24, vec2(p.x.sub(p.y.mul(.34)).mul(.72), p.y.mul(.36)).length())
+    const nest = smoothstep(.16, .39, p.sub(vec2(9, -2)).length())
+    const gravel = a.x.mul(.62).add(b.z.mul(1.4)).add(.19).mul(tyre.mul(-.53).add(1))
+    return vec4(soil.mul(gravel).mul(canopy).mul(dayLight).mul(shadow.mul(.9).add(.1)).mul(nest.mul(.8).add(.2)), 1)
+  })()
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(33, 28).rotateX(-Math.PI / 2), dirt)
+  ground.position.set(5, 4.018, 455)
+  scene.add(ground)
+  const car = supraCar(), den = fox()
+  car.rotation.y = 1.92
+  car.position.set(4, 4.02, 451)
+  den.position.set(13, 4.02, 449)
+  den.rotation.y = -.72
+  const sun = new THREE.DirectionalLight(0xffcc88, 3)
+  sun.position.set(-6, 3, 1)
+  const fill = new THREE.HemisphereLight(0xd0eaff, 0x916045, 1.8)
+  scene.add(car, den, sun, fill)
+  return (t, shot) => {
+    den.visible = shot.name === 'fox'
+    const day = 1 - ease(t / 19)
+    dayLight.value = .13 + day * .59 + (den.visible ? .32 : 0)
+    sun.intensity = 2.45 * day + (den.visible ? 2.2 : 0)
+    car.userData.rear.emissiveIntensity = shot.name === 'return' ? 3 : .12
+    fill.intensity = .44 + day * 1.4
+    car.visible = shot.name === 'car' || shot.name === 'return'
+    if (den.visible) {
+      den.userData.pose(ease((shot.u - .1) / .64), 1 - ease((shot.u - .72) / .16))
+      den.scale.y = 1 + .014 * Math.sin(t * 3.2)
+    }
+  }
+}
