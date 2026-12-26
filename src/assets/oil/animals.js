@@ -1,33 +1,14 @@
-// The refinery's animals in the story (story/sideworld.js): Bensa the cat, and the owls and the sea eagle. In metres, built
-// with the refinery's own kit (world/oil/oilkit.js) so they take its light. Each a list of parts to hang on one another:
-// the cat faces +x with her belly at y 0, a bird faces +z with its feet at the origin.
+// The refinery's animals in the story (story/sideworld.js), but for Bensa the cat (cat.js): the owls, the sea eagle and a pike.
+// In metres, built with the refinery's own kit (world/oil/oilkit.js) so they take its light. Each a list of parts to hang on
+// one another: a bird faces +z with its feet at the origin.
 import { PAINT as C, createSite, paint } from '../../world/oil/oilkit.js'
 
 const { sin, cos, PI } = Math
 export const part = fn => { const s = createSite(); s.chunk('m'); fn(s); const c = s.chunks.get('m'); return [c.main, c.fine] }
-const FUR = paint(0xc97a34, .08), STRIPE = paint(0x7a4018, .08), WHITE = paint(0xf2e8d8, .08), NOSE = paint(0xc46a64, .3), PUPIL = paint(0x0b0b0c, .9), LIGHT = paint(0xc8f07a, .9, { glow: .5 })
+const PUPIL = paint(0x0b0b0c, .9)
 const egg = (s, x, y, z, a, b, p, axis = 'y', n = 10) => s.lathe(x, y, z, Array.from({ length: n + 1 }, (_, i) => { const t = i / n * PI - PI / 2; return [a * cos(t), b * sin(t)] }), p, { seg: 14, axis })
 
-// pose: 'ligger' (paws under her) or 'springer'
-export const catBody = pose => part(s => {
-  const up = pose === 'ligger' ? .115 : .27
-  egg(s, 0, up, 0, .105, .23, FUR, 'x', 14); egg(s, .13, up + .01, 0, .1, .11, FUR, 'x'); egg(s, .19, up - .02, 0, .062, .06, WHITE, 'x')
-  for (let k = 0; k < 6; k++) { const x = -.15 + k * .055, r = .107 * Math.sqrt(Math.max(.1, 1 - (x / .25) ** 2)); for (let q = 0; q < 6; q++) { const a = .45 + q * .37, b = a + .37; s.bar(x, up + sin(a) * r, cos(a) * r, x, up + sin(b) * r, cos(b) * r, .02, STRIPE, { fine: true }) } }
-  if (pose === 'ligger') { for (const e of [-1, 1]) { s.rbox(.2, .03, e * .05, .13, .055, .055, .025, WHITE, { n: 3 }); egg(s, -.1, .08, e * .08, .075, .1, FUR, 'x') } } else for (const [x, dx] of [[.17, .1], [.13, -.06], [-.15, .08], [-.19, -.1]]) for (const e of [x > .15 || x < -.17 ? -1 : 1]) { s.bar(x, up - .02, e * .055, x + dx * .6, .12, e * .055, .05, FUR); s.bar(x + dx * .6, .12, e * .055, x + dx, .01, e * .055, .036, WHITE) }
-})
-// (about its own middle, its neck behind it)
-export const catHead = () => part(s => {
-  egg(s, 0, 0, 0, .082, .085, FUR); egg(s, .055, -.025, 0, .042, .038, WHITE, 'x'); s.box(.092, -.018, 0, .012, .012, .018, NOSE)
-  for (const e of [-1, 1]) {
-    s.lathe(-.005, .055, e * .048, [[.034, 0], [.02, .035], [.002, .07]], FUR, { seg: 6 }); s.lathe(.006, .06, e * .048, [[.02, 0], [.002, .045]], NOSE, { seg: 5, fine: true })
-    egg(s, .068, .016, e * .034, .017, .015, LIGHT); s.box(.0835, .005, e * .035, .004, .022, .007, PUPIL)
-    for (let k = -1; k < 2; k++) s.bar(.075, -.025, e * .03, .07, -.022 + k * .018, e * .13, .0025, WHITE, { fine: true })
-    s.bar(.03, .078, e * .016, .058, .056, e * .016, .01, STRIPE, { fine: true })
-  }
-})
-// (from its root, back along -x)
-export const catTail = () => part(s => { for (let k = 0; k < 7; k++) { const at = t => [-t * .3, .04 * sin(t * 3), t * t * .1]; s.bar(...at(k / 7), ...at((k + 1) / 7), .042 - k * .002, k % 2 ? STRIPE : FUR) } })
-// a basket for the handlebars has her in it; a pike to give her
+// a pike to give the cat
 export const pike = () => part(s => { const G = paint(0x6f7c46, .6), P = paint(0xd8d4b0, .5); s.lathe(0, 0, 0, [[0, -.36], [.03, -.3], [.06, -.12], [.062, .06], [.035, .24], [.018, .28], [0, .29]], G, { seg: 10, axis: 'x' }); for (const e of [-1, 1]) { s.bar(.27, 0, 0, .36, e * .07, 0, .02, P); s.lathe(-.27, .018, e * .026, [[0, 0], [.009, .004], [0, .009]], C.black, { seg: 6 }) } for (let k = 0; k < 8; k++) s.box(-.2 + k * .055, .03, .045, .02, .012, .02, P, { fine: true }) })
 
 // ----- birds -----

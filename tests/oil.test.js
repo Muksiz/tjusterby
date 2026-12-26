@@ -15,6 +15,7 @@ import { fireEngine, letterEngine } from '../src/assets/oil/fireengine.js'
 import { createLand } from '../src/assets/oil/land.js'
 import { reach } from '../src/world/oil/oilreach.js'
 import { PARKED, TRUCK, createTrucks, meetings } from '../src/world/oil/oiltrucks.js'
+import { HIDES, VALVES } from '../src/world/oil/oilside.js'
 import { LAMPS, lightSteps, reachOf } from '../src/world/oil/oillight.js'
 import { oilDoor, oilEntryAt, oilExitPose } from '../src/world/oilentry.js'
 import { FLARES, GATE, MASTS, STACKS, TANKS, UNITS } from '../src/world/refineryplan.js'
@@ -181,6 +182,10 @@ describe('the lie of the land', () => {
     expect(Math.max(...at) - Math.min(...at)).toBeGreaterThan(8)
     for (const h of Object.values(HOUSES)) { const [x0, z0, x1, z1] = houseRect(h), l = [[x0, z0], [x1, z0], [x0, z1], [x1, z1]].map(p => lift(...p)); expect(Math.max(...l) - Math.min(...l)).toBeLessThan(.02) }
     for (const t of createTrucks({ rnd: lcg(1) }).list) for (const [x, z] of t.route.p) if (inside(x, z)) expect(Math.abs(ground(x, z))).toBeLessThan(.05)
+  })
+  test('the road to the harbour plant is clear under the rack and the tanks\' pipes, as high as a van', () => {
+    const x = X(951.8), o = {}
+    for (let z = Z(1552); z > Z(1505); z -= 1) for (const e of [-3, 0, 3]) for (const y of [.5, 1.2]) { env.push(x + e, z, lift(x + e, z) + y, o); expect([x + e, z, o.x, o.z]).toEqual([x + e, z, x + e, z]) }
   })
   test('no road is steeper than one can drive', () => {
     let worst = 0
@@ -407,6 +412,26 @@ describe('the light', () => {
     }
     expect(free).toEqual([])
   }, 60000)
+  test('no lamp is white or green, but the green side light of Eagle S', () => {
+    const S = buildPlan({ story: true })
+    for (const [name, s] of Object.entries(S)) {
+      const odd = s.lamps.filter(l => { const [r, g, b] = LAMPS[l.kind].c; return b > r * .6 || g > r })
+      expect(odd.length).toBe(name === 'ship' ? 1 : 0)
+    }
+  })
+  test('the flare\'s valves and what the cat lies on stand in the ground on every side', () => {
+    const { site } = buildPlan({ story: true })
+    for (const [things, chunk, w, d] of [[VALVES, 'valves', 2.6, 1.6], [HIDES, 'cat', 1.5, 1]]) for (const o of things) for (const e of [-1, 1]) for (const q of [-1, 1]) {
+      const x = o.x + e * w / 2, z = o.z + q * d / 2, { pos, n } = site.chunks.get(chunk).main
+      let low = Infinity
+      for (let i = 0; i < n; i++) if (Math.abs(pos[i * 3] - x) < .01 && Math.abs(pos[i * 3 + 2] - z) < .01) low = Math.min(low, pos[i * 3 + 1])
+      expect(low).toBeLessThan(ground(x, z) - .05)
+    }
+  })
+  test('a sign with something to say leaves out whose refinery it is', () => {
+    const texts = Object.values(buildPlan({ story: true })).flatMap(s => s.signs.map(q => q.text))
+    expect(texts).toContain('LASTNING'); expect(texts.filter(t => /NÄSTE/.test(t) && t !== 'NÄSTE')).toEqual([])
+  })
   test('no lamp post stands in a road, among the truck park\'s ways or in a tanker\'s', () => {
     const { bays, lots } = createTrucks({ rnd: lcg(1) }).routes, bad = []
     // (the tankers' ways, and half their width and a bit)

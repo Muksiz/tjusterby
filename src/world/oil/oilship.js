@@ -53,7 +53,7 @@ export function buildShip(S) {
   for (const s of [-1, 1]) for (let i = 0; i < 16; i++) { const x0 = fx + i * 22.7 / 16, x1 = fx + (i + 1) * 22.7 / 16; S.bar(x0, D + 1.4, s * halfBeam(x0, D + .9), x1, D + 1.4, s * halfBeam(x1, D + .9), .14, HULL, { h: 2.9 }) }
   deck(fx, L / 2 - 1, D + 2.4, DECK, .2); S.bar(fx, D + 1.2, -halfBeam(fx, D), fx, D + 1.2, halfBeam(fx, D), .15, WHITE, { h: 2.4 })
   for (const s of [-1, 1]) { S.lathe(fx + 9, D + 3.6, s * 3.6, [[1.1, -1.4], [1.1, -1.1], [.6, -1.1], [.6, 1.1], [1.1, 1.1], [1.1, 1.4], [0, 1.4]], C.green, { axis: 'z', seg: 14, sharp: true }); S.box(fx + 7.2, D + 2.4, s * 3.6, 1.6, 1.5, 2, C.green) ; S.pipe([[fx + 10, D + 3.6, s * 4], [fx + 14, D + 2.6, s * 5]], .2, C.dark) }
-  S.lathe(fx + 4, D + 2.4, 0, [[.45, 0], [.25, 13]], WHITE, { seg: 10 }); S.bar(fx + 4, D + 12, -2, fx + 4, D + 12, 2, .2, WHITE); S.lamp(fx + 4, D + 15.6, 0, 'cold', 1.6); for (const s of [-1, 1]) { S.bar(fx + 4, D + 12, s * 2, fx + 3.4, D + 11.72, s * 2, .08, WHITE); S.lamp(fx + 3.4, D + 11.6, s * 2, 'cold', 3) }
+  S.lathe(fx + 4, D + 2.4, 0, [[.45, 0], [.25, 13]], WHITE, { seg: 10 }); S.bar(fx + 4, D + 12, -2, fx + 4, D + 12, 2, .2, WHITE);
   // ----- the tank deck -----
   const m0 = A + 46, m1 = fx - 4
   for (let k = 0; k < 9; k++) { const z = -3.2 + k * .8, r = [.36, .3, .36, .24, .42, .24, .36, .3, .36][k]; S.pipe([[m0 + k * .5, D, z], [m0 + k * .5, D + 1.5, z], [m1 - k * .5, D + 1.5, z], [m1 - k * .5, D, z]], r, [C.green, C.green2, C.alu, C.red, C.green, C.yellow, C.alu2, C.green2, C.green][k]) }
@@ -63,7 +63,7 @@ export function buildShip(S) {
   for (let k = 0; k < 7; k++) for (const s of [-1, 1]) { const x = m0 + 7 + k * (m1 - m0 - 10) / 7; S.lathe(x, D, s * 10, [[1, 0], [1, .9], [1.15, .9], [1.15, 1.05], [0, 1.15]], C.red, { seg: 14, sharp: true }); S.lathe(x + 3, D, s * 8.4, [[.18, 0], [.18, 2.4], [.4, 2.6], [.4, 2.9], [0, 3]], WHITE, { seg: 8 }); S.pipe([[x + 3, D + .5, s * 8.2], [x + 3, D + .5, s * 3.4]], .13, C.green); S.box(x - 2.4, D, s * 12.5, 1, .8, .6, WHITE) }
   // the manifold amidships: the pipes across her, their valves and drip trays, and the hose cranes
   for (let k = 0; k < 6; k++) { const x = -5 + k * 2; S.pipe([[x, D + 1.5, -B / 2 + 2.2], [x, D + 1.5, B / 2 - 2.2]], .34, k % 2 ? C.alu : C.green); for (const s of [-1, 1]) { S.valve(x, D + 1.5, s * (B / 2 - 4.4), .36, C.dark, 'z'); S.flange(x, D + 1.5, s * (B / 2 - 2.2), .36, C.steel, 'z') } }
-  for (const s of [-1, 1]) { S.box(0, D, s * (B / 2 - 2.6), 13, .4, 2.6, C.steel); S.lathe(9.5, D, s * 8.4, [[.9, 0], [.75, 9], [0, 9.4]], WHITE, { seg: 14 }); S.box(9.5, D + 8.4, s * 8.4, 2.2, 1.7, 1.9, WHITE); S.bar(9.5, D + 9, s * 8.4, -7, D + 13, s * 9.4, .7, ORANGE); S.bar(-7, D + 13, s * 9.4, -7, D + 9, s * 9.4, .06, C.dark); S.bar(4, D + 9.5, s * 9, 4, D + 10.2, s * 8.8, .06, C.dark); S.lamp(4, D + 9.4, s * 9, 'cold', 2.4) }
+  for (const s of [-1, 1]) { S.box(0, D, s * (B / 2 - 2.6), 13, .4, 2.6, C.steel); S.lathe(9.5, D, s * 8.4, [[.9, 0], [.75, 9], [0, 9.4]], WHITE, { seg: 14 }); S.box(9.5, D + 8.4, s * 8.4, 2.2, 1.7, 1.9, WHITE); S.bar(9.5, D + 9, s * 8.4, -7, D + 13, s * 9.4, .7, ORANGE); S.bar(-7, D + 13, s * 9.4, -7, D + 9, s * 9.4, .06, C.dark); }
   // her railings
   for (const s of [-1, 1]) for (let i = 0; i < 40; i++) { const x0 = A + .6 + i * (fx - A - .8) / 40, x1 = A + .6 + (i + 1) * (fx - A - .8) / 40; S.rail2(x0, s * (halfBeam(x0, D) - .25), x1, s * (halfBeam(x1, D) - .25), D) }
   // ----- the house: six floors, the bridge and its wings -----

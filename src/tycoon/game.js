@@ -371,7 +371,7 @@ export const contractsOpen = S => S.route === 'ostbanan' && S.own.tag >= 4 && !S
 export const busyTrains = S => S.contract ? S.contract.n : 0
 
 export const fresh = () => ({
-  money: 0, earned: 0, clicks: 0, infl: 0, ang: 0, council: false, cm: COUNCIL.map(() => MOOD_START), kuvert: 0, fest: 0, dinner: 0, golden: 0, t: 0, won: false,
+  money: 0, earned: 0, clicks: 0, infl: 0, ang: 0, council: false, cm: COUNCIL.map(() => MOOD_START), kuvert: 0, fest: 0, dinner: 0, t: 0, won: false,
   susp: 0, ads: 0, adT: 0, exposed: 0, exposeT: 0, jailed: false, // jailed: the game is over (prison, or Albert in Lovisa: albert)
   closeNews: false, // closeNews: the ticker has said the story is nearly done (once a game)
   offer: null, contract: null, offerIn: 45, contracts: 0,
@@ -610,9 +610,6 @@ export function click(S) {
   earn(S, v)
   return v
 }
-// golden bales show up on the 3D map now and then: about 25 seconds of income
-export const bonusValue = S => Math.max(40, Math.round(rate(S) * 25 + clickValue(S) * 15))
-export function bonus(S) { const v = bonusValue(S); S.golden = (S.golden || 0) + 1; earn(S, v); return v }
 export const canBuy = (S, id) => !S.jailed && unlocked(S, id) && !stopped(S, id) && (id === 'dc' ? !blocked(S) && S.infl >= dcInfl(S) : S.money >= buildCost(S, id))
 export function buy(S, id) {
   if (!canBuy(S, id)) return false

@@ -15,6 +15,12 @@ import { buildCult } from './cultworld.js'
 import { LINES } from './naste.js'
 
 const SLAM = .3, WIDE = 1.75 // (seconds; how far open they stand)
+// what the warehouse's doors take up, shut (from, to: through the doorway), and each leaf standing open, as a barred way
+const SHUT = [-.3, .2]
+const OPEN = [1, -1].map(e => {
+  const dx = -Math.sin(WIDE), dz = e * Math.cos(WIDE), l = STORE.door.w / 4
+  return { x: STORE.x0 - .24 + dx * l, z: STORE.door.z - e * STORE.door.w / 2 + dz * l, ux: dz, uz: -dx }
+})
 const DOOR = paint(0x4f6a5c, .35), RIB = paint(0x3d5348, .35)
 
 // one piece that turns on its hinges: fn(site) builds it round them
@@ -67,11 +73,19 @@ export function createNasteWorld(M, hooks) {
   }
   // said once, however long one goes on trying (against: how long since the last try)
   const stopped = words => { if (against > 1) hooks.line(words, 3); against = 0 }
+  // out of the warehouse's doors, a body at o: through them nobody comes once they are shut, and open they stand out into the yard
+  function doors(o, y, r) {
+    if (y >= STORE.door.h) return false
+    if (M.shut) return barred(o, DOORWAY, ...SHUT, STORE.door.w / 2, r, o.x < DOORWAY.x ? -1 : 1)
+    let hit = false
+    for (const l of OPEN) hit = barred(o, l, -.15, .15, STORE.door.w / 4, r) || hit
+    return hit
+  }
   const openFloor = () => { floor.visible = !cult.open; ctx.site.under.lid.y = cult.open ? -99 : .15 }
   return {
     spawn: { ...HOLE_SPAWN, y: ground(HOLE_SPAWN.x, HOLE_SPAWN.z) }, racks: [STORY_RACK],
     dress() {},
-    // ctx: { scene, air, site, reduce, sound }
+    // ctx: { scene, air, site, reduce, rides, sound }
     start(c) {
       ctx = c
       const { x0, door } = STORE
@@ -96,10 +110,12 @@ export function createNasteWorld(M, hooks) {
     gate: () => stopped(M.free ? LINES.last : LINES.uppgift),
     // where the barred flight is (tests: start needs a scene)
     gateAt(s) { stairs = s },
-    // nobody walks through the shut doors, nor up behind the barred gate
+    // the warehouse's doors alone (the camera behind a van)
+    doors(x, z, y, r, out) { out.x = x; out.z = z; return doors(out, y, r) },
+    // nobody walks or drives through the doors, nor up behind the barred gate
     push(x, z, y, r, out) {
       out.x = x; out.z = z
-      let hit = M.shut && y < STORE.door.h && barred(out, DOORWAY, -.3, .2, STORE.door.w / 2, r, x < DOORWAY.x ? -1 : 1)
+      let hit = doors(out, y, r)
       // (nor does anybody come down on the flight behind it, jumping from the walkway over there)
       const up = M.barred && stairs ? y - lift(stairs.x, stairs.z) : 9
       if (up < 5.5) hit = barred(out, stairs, -.35, up < 2.4 ? 1.7 : 8, up < 2.4 ? .72 : 2.2, r) || hit
@@ -146,6 +162,8 @@ export function createNasteWorld(M, hooks) {
       if (cult.black !== blackWas) hooks.black(blackWas = cult.black)
       under.update(dt, clock, eyes, camera, this.under)
       const was = swung, free = freed
+      // (a van or bicycle left in the doorway is swept out of it)
+      if (M.shut && !swung) ctx.rides?.clear(DOORWAY, ...SHUT, STORE.door.w / 2, SLAM)
       if (M.shut && swung < 1.34) { swung = Math.min(1.34, swung + dt / SLAM); if (was < 1 && swung >= 1) ctx.sound('slam') }
       if (!M.barred && freed < 1) freed = Math.min(1, freed + dt)
       if (was !== swung || free !== freed) pose()

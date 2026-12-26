@@ -1,10 +1,10 @@
 
 // Things that appear as the game goes on: data centres, the airport, Tjusterby C, the depot,
-// the hockey rink, the swimming hall, bus stops, protesters, sausage parties, envelopes, golden bales.
+// the hockey rink, the swimming hall, bus stops, protesters, sausage parties, envelopes.
 import * as THREE from 'three/webgpu'
 import { standardMat } from './material.js'
 import { AIR, KREPPELBY } from './data.js'
-import { rng, clamp, smooth, lerp, dLine, BOARD } from './geo.js'
+import { rng, clamp, smooth, lerp, dLine } from './geo.js'
 import { asphaltLook } from './roadsurface.js'
 import { wornAsphalt } from './roadmesh.js'
 import { TYPES } from './roadgraph.js'
@@ -1205,10 +1205,8 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   const smoke = emit.add({ x: SITES.party[0], y: L.height(...SITES.party) + 4, z: SITES.party[1], rate: 4, size: 2.4, grow: 9, life: 3, color: 0xcfcfcf, rise: 3.5, drift: 1, on: false })
   let partyT = 0
 
-  // envelopes in flight and golden bales
+  // envelopes in flight
   const flights = []
-  let golden = null
-  const goldMat = standardMat({ color: 0xffc83a, metalness: .9, roughness: .25, emissive: 0x7a5200, emissiveIntensity: .6 })
 
   // pulse rings that point at something new
   const rings = []
@@ -1299,29 +1297,6 @@ export function buildSites(L, scene, rail, emit, vehicles) {
         flights.push({ m, a, b, t: 0, dur: 2.4, res })
       })
     },
-    // (free(x, z): whether it may lie there)
-    spawnGolden(free = () => true) {
-      const r = Math.random, cand = L.fields.filter(f => f.x > BOARD.x0 + 120 && f.x < BOARD.x1 - 160 && f.z > BOARD.z0 + 60 && f.z < BOARD.z1 - 180 && free(f.x, f.z))
-      const f = cand[Math.floor(r() * cand.length)]
-      const g = new THREE.Group()
-      const bale = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 2.8, 4, 24).rotateX(Math.PI / 2), goldMat)
-      bale.castShadow = true
-      const beam = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 3.6, 90, 16, 1, true).translate(0, 45, 0), new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: .3, depthWrite: false, side: THREE.DoubleSide }))
-      g.add(bale, beam)
-      g.position.set(f.x, L.height(f.x, f.z) + 3.6, f.z)
-      g.userData.kind = 'golden'
-      scene.add(g)
-      golden = { g, bale, t: 0, life: 22 }
-      return { x: f.x, z: f.z }
-    },
-    get golden() { return golden?.g },
-    takeGolden() {
-      if (!golden) return null
-      const p = golden.g.position.clone()
-      emit.burst(p.x, p.y, p.z, 50, { color: 0xffd35a, size: 2, grow: 1, life: 1.4, rise: 8, speed: 16, bright: true, alpha: 1 })
-      scene.remove(golden.g); golden = null
-      return p
-    },
     beacon,
     // the villagers pull Benkku over (sync puts it straight on its back; this lets it fall)
     benkkuFall() {
@@ -1382,13 +1357,6 @@ export function buildSites(L, scene, rail, emit, vehicles) {
         f.m.position.y += Math.sin(Math.PI * e) * 70
         f.m.rotation.set(Math.sin(t * 5) * .3, t * 6, Math.cos(t * 4) * .2)
         if (k >= 1) { scene.remove(f.m); emit.burst(f.b.x, f.b.y, f.b.z, 18, { color: 0xe4b45c, size: 1.6, life: 1.2, rise: 5, speed: 8, bright: true, alpha: 1 }); f.res(f.b); flights.splice(i, 1) }
-      }
-      if (golden) {
-        golden.t += dt
-        golden.bale.rotation.y = t * 1.6
-        golden.bale.position.y = Math.sin(t * 2.5) * .6
-        if (Math.random() < dt * 8) emit.puff(golden.g.position.x + (Math.random() - .5) * 5, golden.g.position.y + Math.random() * 3, golden.g.position.z + (Math.random() - .5) * 5, { color: 0xffe08a, size: 1.1, grow: 0, life: 1.2, rise: 4, bright: true, alpha: 1 })
-        if (golden.t > golden.life) { scene.remove(golden.g); golden = null }
       }
       for (let i = rings.length - 1; i >= 0; i--) {
         const r = rings[i]

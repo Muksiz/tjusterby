@@ -64,7 +64,7 @@ describe('the area map on the walls', () => {
     tanks.forEach((a, i) => { for (const o of tanks.slice(i + 1)) expect(Math.hypot(a.c[0] - o.c[0], a.c[1] - o.c[1])).toBeGreaterThan(a.c[2] + o.c[2]) })
     expect(b.shapes.some(q => q.s === 'hidden')).toBe(false)
     const names = b.names.map(n => n.lines.join(' '))
-    expect(names).toContain('Nästes lastning'); expect(names).toContain('Kajen'); expect(new Set(names).size).toBe(names.length)
+    expect(names).toContain('Lastningen'); expect(names).toContain('Kajen'); expect(new Set(names).size).toBe(names.length)
     for (const n of ['Cistern 35', 'Finns inte på ritningen']) expect(names).not.toContain(n)
   })
   test('Lager 5 is on it only where it stands', () => {

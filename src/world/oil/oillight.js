@@ -1,8 +1,8 @@
-// The refinery's night light: near two thousand lamps, worked out once as the place is built, in a volume of cells: how much
+// The refinery's night light: over a thousand lamps, worked out once as the place is built, in a volume of cells: how much
 // light comes to a cell (rgb) and from where most of it does (a direction, and how much of it is from there). The shaders
 // read it for everything, so a lamp costs nothing in the frame. No DOM, no three.js (tests/oil.test.js).
 export const LAMPS = {
-  sodium: { c: [1, .5, .14], i: 13 }, cold: { c: [.8, .93, 1], i: 12 }, green: { c: [.42, 1, .62], i: 12 }, warm: { c: [1, .76, .46], i: 9 },
+  sodium: { c: [1, .5, .14], i: 13 }, green: { c: [.42, 1, .62], i: 12 }, warm: { c: [1, .68, .32], i: 9.5 },
   ember: { c: [1, .32, .06], i: 9 }, red: { c: [1, .07, .03], i: 3.5 },
 }
 const FADED = .014

@@ -37,9 +37,9 @@ export function stands(s, more = []) {
     for (const e of [-1.45, 1.45]) s.box(0, .025, e, 6.2, .008, .1, MARK)
     s.box(-3.1, .025, 0, .1, .008, 3, MARK)
     for (let k = 0; k < 6; k++) s.box(-2.2 + k * .9, .025, 1.68, .45, .008, .14, k % 2 ? MARK : BLUE)
-    s.bar(-3.2, 0, -1.55, -3.2, 2.82, -1.55, .07, C.steel); s.post(-3.2, -1.55, .06, 0, 2.5)
+    s.bar(-3.2, 0, -1.55, -3.2, 2.46, -1.55, .07, C.steel); s.post(-3.2, -1.55, .06, 0, 2.5)
     s.sign('TJÄNSTEBILAR', -3.2, 2.32, -1.5, 1.35, .24, 0, { ...SIGN, double: true })
-    s.lamp(-3.2, 2.75, -1.55, 'warm', .8)
+    s.lamp(-3.2, 2.75, -1.55, 'warm', .8, { see: false })
   })
   for (const r of [...RACKS, ...more]) s.at(r.x, hill(r.x, r.z), r.z, quarter(r.h), () => {
     const l = r.n * GAP
@@ -49,9 +49,8 @@ export function stands(s, more = []) {
     s.bar(1.02, .06, -l / 2, 1.02, .06, l / 2, .06, C.alu2, { fine: true })
     for (const e of [-1, 1]) { s.pipe([[1.24, 0, e * (l / 2 + .3)], [1.24, 2.35, e * (l / 2 + .3)], [-.9, 2.5, e * (l / 2 + .3)]], .035, C.dark, { seg: 7 }); s.post(1.24, e * (l / 2 + .3), .05, 0, 2.4) }
     s.bar(1.24, 2.35, -l / 2 - .3, 1.24, 2.35, l / 2 + .3, .05, C.dark); s.bar(-.9, 2.5, -l / 2 - .3, -.9, 2.5, l / 2 + .3, .05, C.dark)
-    s.glass([1.35, 2.38, -l / 2 - .45], [1.35, 2.38, l / 2 + .45], [-1.05, 2.55, l / 2 + .45], [-1.05, 2.55, -l / 2 - .45]); s.bar(.1, 2.4, -l / 2, .1, 2.4, l / 2, .06, C.cool, { h: .03 })
-    s.lamp(.1, 2.3, 0, 'cold', .7, { body: false })
-    s.sign('NÄSTECYKLAR', 1.3, 2.02, 0, Math.min(l, 1.9), .26, Math.PI / 2, { ...SIGN, double: true })
+    s.glass([1.35, 2.38, -l / 2 - .45], [1.35, 2.38, l / 2 + .45], [-1.05, 2.55, l / 2 + .45], [-1.05, 2.55, -l / 2 - .45])
+    s.sign('CYKLAR', 1.3, 2.02, 0, Math.min(l, 1.3), .26, Math.PI / 2, { ...SIGN, double: true })
     s.lathe(1.1, 0, l / 2 + .12, [[.09, 0], [.09, .03], [.03, .04], [.03, .62], [.012, .64], [.012, .8]], C.naste, { seg: 8, fine: true }); s.bar(1.1, .8, l / 2, 1.1, .8, l / 2 + .24, .025, C.black, { fine: true })
   })
 }

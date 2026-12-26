@@ -100,6 +100,14 @@ function dashboard(M) {
   }
 }
 
+// where a bicycle's own frame is. The hull is turned about the back axle where it leans or lies over, or its front wheel is up,
+// then about the line it stands on; the group g it hangs in (rotation order YZX) stands on the ground
+function tilt(hull, q) {
+  const L = q.lean + q.tip, c = Math.cos(q.up), s = Math.sin(q.up), y = BIKE.r - BIKE.back * s - BIKE.r * c + Math.abs(q.tip) * .06
+  hull.rotation.set(-L, 0, q.up); hull.position.set(BIKE.back * (1 - c) + BIKE.r * s, y * Math.cos(L), -y * Math.sin(L))
+}
+export function standBike(g, hull, q) { g.position.set(q.x, q.y, q.z); g.rotation.set(-q.roll, q.h, q.pitch, 'YZX'); tilt(hull, q) }
+
 // list: createRides().list
 export function buildRides(air, list, { low = false } = {}) {
   const M = rideMaterials(air), group = new THREE.Group(), geos = [], keep = g => { geos.push(g); return g }
@@ -142,12 +150,6 @@ export function buildRides(air, list, { low = false } = {}) {
   const points = buildPoints(air, 12); points.mesh.visible = false; group.add(points.mesh)
   let ridden = null
   const p = new THREE.Vector3(), UPRIGHT = new THREE.Vector3(0, 1, 0)
-
-  // the bicycle leaning or lying over, its front wheel up: turned about the back axle, then about the line it stands on
-  function tilt(hull, q) {
-    const L = q.lean + q.tip, c = Math.cos(q.up), s = Math.sin(q.up), y = BIKE.r - BIKE.back * s - BIKE.r * c + Math.abs(q.tip) * .06
-    hull.rotation.set(-L, 0, q.up); hull.position.set(BIKE.back * (1 - c) + BIKE.r * s, y * Math.cos(L), -y * Math.sin(L))
-  }
 
   function pose(r, eyes, fullDetail) {
     const q = r.q, van = q.kind === 'van', on = r === ridden, d = fullDetail ? 0 : Math.hypot(q.x - eyes.x, q.z - eyes.z), seen = van ? d < 420 : d < 170, close = on || d < (van ? low ? 26 : 48 : low ? 14 : 30)

@@ -500,6 +500,31 @@ export function coolerParts(c) {
   for (const s of [-1, 1]) p.push(part(box(w, .06, .06), YELLOW, { z: s * d / 2, y: h + 1.3 }), part(box(.06, .06, d), YELLOW, { x: s * w / 2, y: h + 1.3 }))
   return p
 }
+// the harbour plant by the jetty (refineryplan.js VAPOUR, PUMPS), each round its middle: { body, lamps }. The vapour
+// recovery: two carbon beds in a steel frame, a column and a drum
+export function vapourParts({ w, d }) {
+  const p = [part(box(w, .2, d), 0x7b7a74, { y: -.1 })], lamps = [], put = (list, x, z) => list.map(q => q.translate(x, 0, z))
+  p.push(...put(frameParts(3, 5.8, [2.7, 5.2], { decks: [2.7, 5.2] }), 1.9, -3.2))
+  for (const z of [-4.65, -1.75]) p.push(part(cyl(.75, .75, 6.6, 14), WHITE, { x: 1.9, z, y: .5 }), part(ball(.75, 2), WHITE, { x: 1.9, z, y: 7.1, sy: .5 }))
+  p.push(...columnParts(2.2, 1.9, 11, .6), part(cyl(.8, .8, 4.6, 14), 0xc4c8c9, { x: .4, y: 1.5, z: 4.6, rz: Math.PI / 2 }))
+  for (const x of [-2, .8]) p.push(part(box(.35, 1, 1.2), CONC, { x, z: 4.6 }))
+  p.push(...pipeParts([[1.9, 7.4, -4.65], [1.9, 8.2, -4.65], [1.9, 8.2, -1.75], [1.9, 7.4, -1.75]], .13, ALU), ...pipeParts([[-3.6, .1, -5], [-3.6, 1.8, -5], [-3.6, 1.8, 6.4], [-3.6, .1, 6.4]], .18, PIPE))
+  for (const z of [-5.9, -.5]) lamps.push(part(box(.35, .2, .35), 0xffffff, { x: .5, z, y: 4.75 }))
+  return { body: p, lamps }
+}
+// the loading pumps: four in a row under a low roof, a header along either side of them
+export function pumpParts({ w, d }) {
+  const p = [part(box(w, .2, d), 0x7b7a74, { y: -.1 })], lamps = [], W = 2.9, D = d / 2 - 1.4, h = 2.4
+  for (const x of [-W, W]) for (let k = 0; k <= 3; k++) p.push(part(box(.2, h, .2), STEEL, { x, z: -D + .2 + k * (2 * D - .4) / 3 }))
+  p.push(part(box(2 * W + .8, .22, 2 * D + .8), 0x5d6266, { y: h }), part(box(2 * W + .9, .3, .1), NASTE_BLUE, { y: h - .05, z: D + .42 }), part(box(2 * W + .9, .3, .1), NASTE_BLUE, { y: h - .05, z: -D - .42 }))
+  for (let k = 0; k < 4; k++) {
+    const z = -D + 1.8 + k * (2 * D - 3.6) / 3
+    p.push(part(box(2.2, .2, .9), CONC, { z }), part(cyl(.32, .32, 1.1, 12), NASTE_BLUE, { x: .4, z, y: .55, rz: Math.PI / 2 }), part(cyl(.36, .36, .5, 12), STEEL, { x: -.6, z, y: .55, rz: Math.PI / 2 }))
+    lamps.push(part(box(.6, .1, .2), 0xffffff, { z, y: h - .12 }))
+  }
+  for (const [x, c] of [[-3.7, PIPE], [3.7, ALU]]) p.push(...pipeParts([[x, -.2, -D], [x, .6, -D], [x, .6, D], [x, -.2, D]], .2, c))
+  return { body: p, lamps }
+}
 // LPG bullets lying on saddles: { x, y, z, len, r }, along x
 export function bulletParts(list) {
   const p = []

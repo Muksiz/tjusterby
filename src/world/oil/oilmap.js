@@ -3,9 +3,9 @@
 // pipe racks' walkways, the bridge from warehouse 5) is drawn over what is under it. Nothing is ever said of the hall under the
 // control building, or of the tank that is a sauna, before they are found. No DOM, no three.js.
 import { box, marksOn, moved } from '../../story/mapsheet.js'
-import { BAYS, BUNDS, CANOPY, FENCE, TANKS, TERMINAL, UNITS } from '../refineryplan.js'
+import { BAYS, BUNDS, CANOPY, FENCE, PUMPS, TANKS, TERMINAL, UNITS, VAPOUR } from '../refineryplan.js'
 import { FLARE_AT, HOUSE_FLOORS, SHIP, SHIP_AT, fromHarbour } from './oilplan.js'
-import { CONTROL, HOUSES, OLD_AT, OLD_RECTS, PARK, RACK_PATHS, R, ROAD_RECTS, S, TWINS, X, Z, houseRect } from './oilground.js'
+import { CONTROL, HOUSES, OLD_AT, OLD_RECTS, PARK, RACK_PATHS, R, ROAD_RECTS, S, TWINS, X, Z, houseRect, plotOf } from './oilground.js'
 import { HOUSE } from './oilcontrol.js'
 import { HALL, PASSAGE } from './oilcult.js'
 import { HX } from './oilhalls.js'
@@ -26,10 +26,11 @@ const glass = [[CONTROL.z + HOUSE.w / 2, houseRect(HOUSES.office)[1]], [houseRec
 export const AREAS = [
   { id: 'old', name: 'Gamla delen', shapes: [...OLD_RECTS.map(r => ({ s: 'green', p: quad(r) })), ...UNITS.filter(u => u.old).flatMap(unitShapes), ...BUNDS.flatMap((b, i) => b.old ? tanksOf(i) : [])] },
   { id: 'park', name: 'Lastbilsparkeringen', shapes: [{ s: 'floor', p: quad(PARK) }] },
-  { id: 'terminal', name: 'Nästes lastning', shapes: [{ s: 'floor', p: quad(R(TERMINAL.rect)) }, { s: 'thing', p: quad(R(CANOPY)) }, ...BAYS.map(b => ({ s: 'wall', p: [[X(CANOPY[0]), Z(b)], [X(CANOPY[2]), Z(b)]] }))] },
+  { id: 'terminal', name: 'Lastningen', shapes: [{ s: 'floor', p: quad(R(TERMINAL.rect)) }, { s: 'thing', p: quad(R(CANOPY)) }, ...BAYS.map(b => ({ s: 'wall', p: [[X(CANOPY[0]), Z(b)], [X(CANOPY[2]), Z(b)]] }))] },
   ...UNITS.flatMap((u, i) => u.old ? [] : [{ id: `unit${i}`, name: UNIT[u.kind], shapes: unitShapes(u) }]),
   { id: 'twins', name: 'Tvillingreaktorerna', shapes: [{ s: 'floor', p: about(TWINS) }, ...[-1, 1].map(e => ({ s: 'thing', c: [TWINS.x + e * 13, TWINS.z, 8] }))] },
   ...BUNDS.flatMap((b, i) => b.old ? [] : [{ id: `bund${i}`, name: 'Cisternparken', shapes: [{ s: 'floor', p: quad(R(b.rect)) }, ...tanksOf(i)] }]),
+  { id: 'vapour', name: 'Gasåtervinningen', shapes: [{ s: 'floor', p: quad(plotOf(VAPOUR)) }] }, { id: 'pumps', name: 'Lastpumparna', shapes: [{ s: 'floor', p: quad(plotOf(PUMPS)) }] },
   { id: 'control', name: 'Kontrollbyggnaden', says: ['Kontrollrummet'], shapes: [{ s: 'floor', p: about({ ...CONTROL, w: HOUSE.w, d: HOUSE.w }) }] },
   ...Object.entries(HOUSES).map(([k, h]) => ({ id: k, name: HOUSE_FLOORS[k][0], says: HOUSE_FLOORS[k], shapes: [{ s: 'floor', p: about(h) }] })),
   ...SHEDS.map(s => ({ id: `shed${s.i}`, name: s.name, shapes: [{ s: 'floor', p: about(s) }] })),
@@ -58,7 +59,7 @@ export function where(st) {
 }
 
 // (the sea, on past the edge of the sheet)
-const FAR = 3000, SHORE = [[X(FENCE[4][0]), -FAR], ...FENCE.slice(4, 21).map(([x, z]) => [X(x) + 10, Z(z)]), [X(898) + 10, FAR], [FAR, FAR], [FAR, -FAR]]
+const FAR = 3000, SHORE = [[X(FENCE[4][0]), -FAR], ...FENCE.slice(4, -6).map(([x, z]) => [X(x) + 10, Z(z)]), [X(898) + 10, FAR], [FAR, FAR], [FAR, -FAR]]
 export const GROUND = [
   { s: 'water', far: true, p: SHORE }, { s: 'yard', p: FENCE.map(([x, z]) => [X(x), Z(z)]) },
   // (the way through the old corner is overgrown: no road there)

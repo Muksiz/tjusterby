@@ -16,7 +16,7 @@ import {
   refinerySign, signPosts,
 } from '../assets/buildings/refinery.js'
 import {
-  sitePaving, fenceParts, fenceFabricMat, terminalModel, unitParts, buildingParts, coolerParts, bulletParts,
+  sitePaving, fenceParts, fenceFabricMat, terminalModel, unitParts, buildingParts, coolerParts, bulletParts, vapourParts, pumpParts,
   nameSign, lightPools, mazeMeshes, rusted, rustPipe, bushMesh,
 } from '../assets/buildings/refinerysite.js'
 import { oldBushes } from './refinerygreen.js'
@@ -159,6 +159,7 @@ export function buildRefinery(scene, plan, heightAt, emit, { sign = null } = {})
   }
   for (const b of plan.buildings) house(b)
   for (const u of plan.units) house(unitHut(u), u.old)
+  for (const [at, parts] of [[plan.vapour, vapourParts], [plan.pumps, pumpParts]]) { const { body, lamps: lm } = parts(at), put = q => q.translate(at.x, heightAt(at.x, at.z), at.z); steel.push(...body.map(put)); lamps.push(...lm.map(put)) }
   for (const c of plan.coolers) steel.push(...coolerParts(c).map(q => q.translate(c.x, heightAt(c.x, c.z), c.z)))
   // pipe racks joining the units, the tanks, the terminal and the jetty
   for (const { path, loop } of plan.racks) {

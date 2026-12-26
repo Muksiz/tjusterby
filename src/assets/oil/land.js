@@ -11,7 +11,8 @@ import { CHUNK } from '../../world/treechunks.js'
 import { many } from './geometry.js'
 import { turned } from './air.js'
 
-export const PAD = 5.178, REACH = 3400
+// PAD: how high the site lies on the map (refinery.js levelRefinery's refH)
+export const PAD = 5.112, REACH = 3400
 // how wide water by the site has to be to count as the sea, in cells of the ground's sheet (CELL metres)
 const OPEN = 8
 const toY = h => (h - PAD) * S

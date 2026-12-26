@@ -175,6 +175,6 @@ export const fireEngine = once(s => {
 export function letterEngine(s, x, y, z, no) {
   const on = (text, dx, dy, dz, w, h, a, fg = '#ffffff') => s.sign(text, x + dx, y + dy, z + dz, w, h, a, { bg: null, fg, glow: .35, room: 1 })
   on('BRANDKÅR', 0, 1.51, 4.115, .9, .13, 0)
-  for (const e of [-1, 1]) { on('NÄSTE BRANDKÅR', e * (HW + .006), 2.8, -1.0, 1.0, .11, e * Math.PI / 2); on(no, e * (HW + .012), 1.27, 3.05, .8, .24, e * Math.PI / 2) }
+  for (const e of [-1, 1]) { on('BRANDKÅR', e * (HW + .006), 2.8, -1.0, 1.0, .11, e * Math.PI / 2); on(no, e * (HW + .012), 1.27, 3.05, .8, .24, e * Math.PI / 2) }
   on(no, -.22, 2.62, BODY[0] - .012, .7, .12, Math.PI)
 }

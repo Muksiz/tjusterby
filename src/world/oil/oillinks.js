@@ -63,7 +63,7 @@ function walkway(s, { y, y1 = y, pts, tank = false }) {
       for (let k = 1; k <= m; k++) {
         const d = l * k / (m + 1), x = x0 + dx * d, z = z0 + dz * d, g = under(x, z), leg = [-1, 1].every(e => stands(x - dz * e * 1.1, z + dx * e * 1.1, g + lift(x, z)))
         if (leg) { for (const e of [-1, 1]) { s.bar(x - dz * e * 1.3, g, z + dx * e * 1.3, x - dz * e * H, -.3, z + dx * e * H, .22, C.beam); s.post(x - dz * e * 1.2, z + dx * e * 1.2, .16, g, -2); s.box(x - dz * e * 1.3, g, z + dx * e * 1.3, .7, .3, .7, C.conc) } for (const f of [.3, .62]) s.bar(x - dz * (1.3 - .65 * f), g * (1 - f), z + dx * (1.3 - .65 * f), x + dz * (1.3 - .65 * f), g * (1 - f), z - dx * (1.3 - .65 * f), .12, C.beam); s.bar(x - dz * 1.1, g * .7, z + dx * 1.1, x + dz * .9, g * .38, z - dx * .9, .09, C.beam) }
-        if (k % 2 || tank) { const e = k % 4 > 1 ? 1 : -1, px = x - dz * H * e, pz = z + dx * H * e; s.bar(px, 0, pz, px, 2.5, pz, .06, C.steel, { fine: true }); s.bar(px, 2.5, pz, px + dz * .5 * e, 2.7, pz - dx * .5 * e, .05, C.steel, { fine: true }); s.lamp(px + dz * .5 * e, 2.6, pz - dx * .5 * e, k % 3 ? 'cold' : 'sodium', .7) }
+        if (k % 3 === 0 && (k % 2 || tank)) { const e = k % 4 > 1 ? 1 : -1, px = x - dz * H * e, pz = z + dx * H * e; s.bar(px, 0, pz, px, 2.5, pz, .06, C.steel, { fine: true }); s.bar(px, 2.5, pz, px + dz * .5 * e, 2.7, pz - dx * .5 * e, .05, C.steel, { fine: true }); s.lamp(px + dz * .5 * e, 2.6, pz - dx * .5 * e, 'sodium', .7) }
       }
     })
     // the corner where it turns
@@ -136,7 +136,7 @@ export function twins(s, r) {
     for (let k = 0; k < 12; k++) { const a = k / 12 * TAU; s.bar(Math.cos(a) * (R + .02), 1.5, Math.sin(a) * (R + .02), Math.cos(a) * (R + .02), 15.2, Math.sin(a) * (R + .02), .05, C.alu2, { fine: true }) }
     for (const y of [LEVELS[0], WALK]) {
       s.gallery(0, 0, R - .02, G, y, { seg: 26, gaps: [e < 0 ? 0 : Math.PI, ...(e < 0 ? [Math.PI] : []), ...(y === LEVELS[0] ? [-Math.PI / 2] : [])] })
-      for (let k = 0; k < 9; k++) { const a = k / 9 * TAU + .35; s.bar(Math.cos(a) * R, y - 1.7, Math.sin(a) * R, Math.cos(a) * (G - .1), y - .14, Math.sin(a) * (G - .1), .2, C.beam); if (k % 3 === 0) { s.lathe(Math.cos(a) * (R - .1), y + 1.2, Math.sin(a) * (R - .1), [[0, .55], [.5, .5], [.5, -.5], [0, -.55]], C.alu, { seg: 12 }) } if (k % 4 === 1) { const u = Math.cos(a) * (G - .1), w = Math.sin(a) * (G - .1); s.bar(u, y, w, u, y + 2.4, w, .06, C.steel, { fine: true }); s.bar(u, y + 2.4, w, u * .93, y + 2.55, w * .93, .05, C.steel, { fine: true }); s.lamp(u * .93, y + 2.45, w * .93, k % 2 ? 'cold' : 'sodium', 1) } }
+      for (let k = 0; k < 9; k++) { const a = k / 9 * TAU + .35; s.bar(Math.cos(a) * R, y - 1.7, Math.sin(a) * R, Math.cos(a) * (G - .1), y - .14, Math.sin(a) * (G - .1), .2, C.beam); if (k % 3 === 0) { s.lathe(Math.cos(a) * (R - .1), y + 1.2, Math.sin(a) * (R - .1), [[0, .55], [.5, .5], [.5, -.5], [0, -.55]], C.alu, { seg: 12 }) } }
     }
     // (pipes that hug the shell, up a bit, round a bit)
     for (let k = 0; k < 11; k++) { const rad = r.range(.07, .2), o = R + .22 + rad + (k % 3) * .16, pts = []; let a = r() * TAU, y = r.range(1, 3); pts.push([Math.cos(a) * o, 0, Math.sin(a) * o]); for (let j = 0; j < 4; j++) { pts.push([Math.cos(a) * o, y, Math.sin(a) * o]); const to = a + r.range(.4, 1.1) * (k % 2 ? 1 : -1); for (let t = 1; t <= 4; t++) { const b = a + (to - a) * t / 4; pts.push([Math.cos(b) * o, y, Math.sin(b) * o]) } a = to; const was = y; y += r.range(1.2, 3.4); if (y > 5 && y < 7.2) y = was === 5.1 ? 7.4 : 5.1; if (y > 11.4) break } pts.push([Math.cos(a) * R * .97, pts.at(-1)[1], Math.sin(a) * R * .97]); s.pipe(pts, rad, k % 4 ? C.silver : C.alu, { seg: 7 }) }
@@ -144,7 +144,7 @@ export function twins(s, r) {
     s.floor(-3.5, -3.5, 3.5, 3.5, LEVELS[2], { rail: { n: true, s: true, e: e < 0 ? [[-.65, .65]] : true, w: [[-.65, .65]] } }); for (const [x, z] of [[-3.3, -3.3], [3.3, -3.3], [3.3, 3.3], [-3.3, 3.3]]) s.bar(x * .7, 16.6, z * .7, x, LEVELS[2] - .15, z, .24, C.beam)
     duct(s, [[0, 17.8, 0], [0, 23, 0], [0, 23, 9.4], [0, 1.7, 9.4], [e * -5.6, 1.7, 9.4]], 1.15); s.post(0, 0, 1.2, 17, 24.1); s.post(0, 9.4, 1.2, 0, 24.1)
     for (const [x, z] of [[-2.6, 2.4], [2.6, -2.4]]) { s.lathe(x, LEVELS[2], z, [[.3, 0], [.3, 1.1], [.45, 1.1], [.45, 1.3], [0, 1.3]], C.red, { seg: 10, sharp: true }); s.post(x, z, .45, LEVELS[2], LEVELS[2] + 1.3) }
-    s.lamp(3, LEVELS[2] + 3, 3, 'cold', 1.6); s.bar(3.4, LEVELS[2], 3.4, 3.4, LEVELS[2] + 3, 3.4, .07, C.steel); s.bar(3.4, LEVELS[2] + 3, 3.4, 3, LEVELS[2] + 3.12, 3, .06, C.steel); s.steam(-2.6, 20.4, 2.4, .8, { size: 1 })
+    s.steam(-2.6, 20.4, 2.4, .8, { size: 1 })
   })
   for (const y of [LEVELS[0], WALK]) catwalk(s, -3.05, 4, 3.05, 4, y, { p: C.beam }); catwalk(s, -5.5, 4, 5.5, 4, LEVELS[2], { p: C.beam })
   s.box(0, 0, 13.4, 5.4, 4, 3.6, C.worn2, { solid: true }); for (let y = .6; y < 4; y += .7) s.box(0, y, 13.4, 5.5, .08, 3.7, C.alu2, { fine: true }); duct(s, [[0, 3.8, 13.4], [0, 8.4, 13.4], [0, 8.4, 20.4], [5.4, 8.4, 20.4]], 1)
