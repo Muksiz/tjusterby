@@ -153,6 +153,7 @@ function still(w) {
     things: [],
     tick(dt, p) {
       if (!p.sitting?.startsWith('hbastu')) { t = n = 0; w.fx.mist = 0; return }
+      if (p.settling) return
       if (t > 1.5 && p.turn > .12) { t = n = 0; w.tell('Någon rörde sig. Vi börjar om.'); return }
       t += dt; w.fx.mist = clamp(t / 60, 0, .4)
       if (n < 3 && t > (n + 1) * 7) w.tell(GONE[n++])
@@ -181,6 +182,7 @@ function andas(w) {
     things: [],
     tick(dt, p) {
       if (p.sitting !== 'hanga') { t = good = n = 0; w.fx.mist = 0; return }
+      if (p.settling) return
       const inn = t % 7 < 3.5
       if (p.jump === inn) good += dt
       const was = floor(t / 7); t += dt; w.fx.mist = .35 - .35 * cos(t / 7 * PI * 2)
@@ -218,7 +220,7 @@ function stjarnor(w) {
   return {
     things: [...things, ...lines],
     tick(dt, p) {
-      const wet = p.pool === 'kupol'; w.fx.night = wet || n ? 1 : .4
+      const wet = p.pool === 'kupol'; w.fx.night = wet || n ? 1 : .4; w.fx.backFloat = wet ? 1 : 0
       things.forEach((q, i) => { q.on = i < n ? 1 : i === n && wet ? .7 + .3 * sin(performance_(dt)) : .2; q.s = i === n && wet ? 1.7 : 1 })
       if (!wet || n >= STARS.length) return
       const s = STARS[n]; t = gaze(p, s.x, s.y, s.z) > .991 ? t + dt : 0

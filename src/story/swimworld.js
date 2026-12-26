@@ -6,7 +6,8 @@
 import * as THREE from 'three/webgpu'
 import { attribute, float, normalView, normalWorld, positionLocal, texture, uniform, uv, vec3, vec4 } from 'three/tsl'
 import { box, cone, cyl, merge, part } from '../world/kit.js'
-import { BATHER, MAZE, ROOM_IDS, floorAt, stepBather } from '../world/bath/bathplan.js'
+import { BATHER, MAZE, ROOM_IDS, floorAt, slideAt, stepBather } from '../world/bath/bathplan.js'
+import { SLIDE_LAUNCH_TIME, slideLaunch } from '../world/bath/bathanim.js'
 import { NIGHT_T } from '../world/daytime.js'
 import { daylight } from '../world/sky.js'
 import { CLOCK, SHUTTERS, TIME, createSwim, playerOf, shutAt } from './swim.js'
@@ -102,13 +103,25 @@ function room34() {
 // kept: the mission's saved part. hooks: line([who, text]), note({ title, text }), ask(question, answers, then, never), task(t or null),
 // overlay(colour, alpha), changed() (to be saved), clear(game, n)
 export function createSwimWorld(kept, hooks) {
-  let ctx = null, tod = null, day = null, moved = null, ride = null, inVoid = null, lift = 0, told = 0, shown = '', raised = 0, t = 0, shade = '', roll = 0, eye = 1
+  let ctx = null, tod = null, day = null, moved = null, ride = null, inVoid = null, lift = 0, told = 0, shown = '', raised = 0, t = 0, shade = '', roll = 0, animRoll = 0, eye = 1
   const p = {}, list = [], meshes = {}, own = [], group = new THREE.Group(), out = {}
+  const launch = { active: false, t: 0, from: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }, lip: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }, now: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 } }
   group.name = 'mission'
   const swim = createSwim(kept, {
+    reduce: !!hooks.reduce,
     say: text => { hooks.sound('pling'); hooks.line(['', text]) }, tell: text => hooks.line(['', text]), sound: (...a) => hooks.sound(...a), card: text => hooks.note({ text }), ask: (...a) => hooks.ask(...a),
     warp(at) { moved = at }, lift(dy) { lift += dy },
-    ride(points, then) { const at = [0]; for (let i = 1; i < points.length; i++) at.push(at[i - 1] + hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1], points[i][2] - points[i - 1][2])); ride = { points, at, s: 0, v: 3, i: 0, over: then, long: at.at(-1) > 90 } },
+    ride(points, then) {
+      const at = [0]; for (let i = 1; i < points.length; i++) at.push(at[i - 1] + hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1], points[i][2] - points[i - 1][2]))
+      ride = { points, at, s: 0, v: 3, i: 0, over: then, long: at.at(-1) > 90 }
+      if (!hooks.reduce && ctx) {
+        const { me } = ctx
+        slideAt(0, launch.lip)
+        launch.active = true; launch.t = 0
+        launch.from.x = p.ex ?? me.x; launch.from.y = p.ey ?? me.y + BATHER.eye; launch.from.z = p.ez ?? me.z; launch.from.yaw = me.yaw; launch.from.pitch = me.pitch
+        launch.now.x = launch.from.x; launch.now.y = launch.from.y; launch.now.z = launch.from.z; launch.now.yaw = me.yaw; launch.now.pitch = me.pitch; launch.now.roll = 0
+      } else launch.active = false
+    },
     void() { inVoid = { x: 0, z: 1.6 }; ctx.me.yaw = 0; ctx.me.pitch = 0 },
     onStep() { hooks.changed() },
     onClear(g, n) { hooks.clear(g, n); hooks.changed() },
@@ -192,7 +205,7 @@ export function createSwimWorld(kept, hooks) {
     blocked: (x, z, y) => swim.blocked(x, z, y),
     // where the player is when legs don't carry them: in the air, or in the room on no map (bathworld.js keep)
     keep: () => ({ fly: swim.keep(), room: inVoid && { ...inVoid } }),
-    back(k) { swim.back(k.fly); inVoid = k.room },
+    back(k) { swim.back(k.fly); inVoid = k.room; launch.active = false; animRoll = 0 },
     // the hour of the dream, eased to
     conditions(c, dt) {
       const to = swim.fx.night > .5 ? NIGHT_T : swim.hour
@@ -208,6 +221,14 @@ export function createSwimWorld(kept, hooks) {
     drive(dt, input, eyes) {
       const { me } = ctx
       if (ride) {
+        if (launch.active) {
+          const prevYaw = launch.now.yaw, prevPitch = launch.now.pitch
+          slideLaunch(launch.t += dt, launch.from, launch.lip, launch.now)
+          me.yaw += launch.now.yaw - prevYaw; me.pitch = clamp(me.pitch + (launch.now.pitch - prevPitch), -1.5, 1.5)
+          eyes.set(launch.now.x, launch.now.y, launch.now.z); roll = launch.now.roll; animRoll = 0
+          if (launch.t >= SLIDE_LAUNCH_TIME) { launch.active = false; roll = 0 }
+          return true
+        }
         const { points: P, at } = ride
         ride.v = min(ride.long && ride.s > 18 ? 23 : 9, ride.v + dt * 7); ride.s += ride.v * dt
         while (ride.i < P.length - 2 && at[ride.i + 1] < ride.s) ride.i++
@@ -221,9 +242,15 @@ export function createSwimWorld(kept, hooks) {
         const go = (input.run ? 4 : 2.6) * dt, s = sin(me.yaw), c = cos(me.yaw), l = hypot(input.f, input.s) || 1, R = VOID.r - .5
         inVoid.x = clamp(inVoid.x + (-s * input.f + c * input.s) / l * go, -R, R); inVoid.z = clamp(inVoid.z + (-c * input.f - s * input.s) / l * go, -R, R)
         eyes.set(inVoid.x, VOID.y + BATHER.eye, inVoid.z)
+        animRoll = 0
         return true
       }
-      return swim.drive(dt, playerOf(p, me, input, p.ex === undefined ? eyes : _v.set(p.ex, p.ey, p.ez), 'hall', null, dt), eyes)
+      const flew = swim.drive(dt, playerOf(p, me, input, p.ex === undefined ? eyes : _v.set(p.ex, p.ey, p.ez), 'hall', null, dt), eyes)
+      if (flew && swim.stepPose.active) {
+        me.pitch = clamp(me.pitch + swim.stepPose.dpitch, -1.5, 1.5)
+        animRoll = swim.stepPose.roll
+      } else animRoll = 0
+      return flew
     },
     // where the player has been put
     settle(eyes) {
@@ -237,10 +264,10 @@ export function createSwimWorld(kept, hooks) {
       return true
     },
     // one frame, the player moved. room: its id; sitting: the seat's
-    tick(dt, input, eyes, room, sitting) {
+    tick(dt, input, eyes, room, sitting, settling = false) {
       const { me } = ctx, { fx } = swim
       t += dt
-      if (!inVoid && !ride) { if (!swim.flying) playerOf(p, me, input, eyes, room, sitting, dt); else Object.assign(p, { ex: eyes.x, ey: eyes.y, ez: eyes.z }); swim.tick(dt, p); this.settle(eyes) }
+      if (!inVoid && !ride) { if (!swim.flying) { animRoll = 0; playerOf(p, me, input, eyes, room, sitting, dt, settling) } else Object.assign(p, { ex: eyes.x, ey: eyes.y, ez: eyes.z }); swim.tick(dt, p); this.settle(eyes) }
       me.pace = fx.pace; me.drift = fx.drift
       const k = 1 - Math.exp(-dt * 2.2)
       if (!ride) roll += ((hooks.reduce ? 0 : fx.roll % (PI * 2)) - roll) * k
@@ -256,7 +283,7 @@ export function createSwimWorld(kept, hooks) {
       if (key !== shade) { shade = key; hooks.overlay(o[0], +o[1].toFixed(2)) }
       if ((told -= dt) < 0) { told = .15; const q = ride || inVoid || swim.flying ? null : swim.task(p), s = q ? `${q.id}|${q.status}|${q.done}` : ''; if (s !== shown) { shown = s; hooks.task(q) } }
     },
-    get roll() { return roll },
+    get roll() { return roll + animRoll },
     // the lamps take the dream's colours, each room its own, and slowly go round
     light(u, shine, room) {
       amb.value = clamp(.42 + shine * .55, .35, 1.5)

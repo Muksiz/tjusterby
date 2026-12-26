@@ -16,10 +16,20 @@ import { Builder } from '../../assets/cabin/kit.js'
 import { cabinMaterials } from '../../assets/cabin/materials.js'
 import { createCabinSurfaces, paintSteps } from '../../assets/cabin/surfaces.js'
 import { buildSea, buildVista, createDaylight } from '../../assets/cabin/vista.js'
+import { buildMooredBoat, buildYardHammock } from '../../assets/cabin/yard.js'
 import { contactShadows } from '../../assets/home/finish.js'
 import { loadLight } from '../../assets/home/surfaces.js'
+import {
+  BOAT_ENTER_TIME, BOAT_EXIT_TIME, BOAT_FACE_YAW, BOAT_SEAT_PITCH,
+  CABIN_BOAT, CABIN_HAMMOCK, CABIN_HAMMOCK_LIE_PITCH, CABIN_HAMMOCK_LIE_YAW, CABIN_PROMPTS,
+  HAMMOCK_LIE_TIME, HAMMOCK_RISE_TIME,
+  besideCabinBoat, besideCabinHammock, boatEnter, boatExit,
+  cabinHammockLie, cabinHammockRise, cabinHammockSide,
+  createBoatState, createCabinHammockState, hammockApproachSide,
+  nearestCabinInteractable, stepBoat, stepCabinHammock,
+} from './cabinanim.js'
 import { CABIN_COUNT } from './cabinlight.js'
-import { CHIMNEY, HEARTH, HOUSE, ROOMS, SAUNA, SPAWN, YARD, roomAt } from './cabinplan.js'
+import { CHIMNEY, HEARTH, HOUSE, ROOMS, SAUNA, SPAWN, WATER, roomAt } from './cabinplan.js'
 import { WALKER, createEnv, stepWalk } from './cabinwalk.js'
 import { createVista, trunks } from './cabinvista.js'
 import { homeClimate } from '../home/homeclimate.js'
@@ -29,13 +39,17 @@ import { nightExposure } from '../daytime.js'
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 const LOOK = .0024, PITCH_MAX = 1.48, WHITE = new THREE.Color(1, 1, 1)
+const HAMMOCK_AXIS = new THREE.Vector3(Math.cos(CABIN_HAMMOCK.ry), 0, -Math.sin(CABIN_HAMMOCK.ry))
+const BOAT_AXIS = new THREE.Vector3(Math.sin(CABIN_BOAT.ry), 0, Math.cos(CABIN_BOAT.ry))
+const BOAT_PITCH_AXIS = new THREE.Vector3(Math.cos(CABIN_BOAT.ry), 0, -Math.sin(CABIN_BOAT.ry))
+const NO_INPUT = { f: 0, s: 0 }
 export const CABIN_FOV = 66
 // how far one sees: over the strait and the hills behind Sköldvik (cabinvista.js REACH)
 const FAR = 3900
 // how far from a room its small things are still drawn, by quality
 const SMALL = { high: 11, low: 5 }
 
-export async function buildCabinWorld({ el, keys, lock = null, zoom = NO_ZOOM, renderer = null, skyMaps = null, quality = 'high', reduce = false, progress = () => {}, surroundings = null, onExit, onState }) {
+export async function buildCabinWorld({ el, keys, lock = null, zoom = NO_ZOOM, renderer = null, skyMaps = null, quality = 'high', reduce = false, progress = () => {}, surroundings = null, onExit, onState, onSound }) {
   const low = quality === 'low', breath = () => new Promise(r => setTimeout(r))
   // (a generator run in slices, so the page lives on behind the veil)
   const spread = async g => { let s, t = performance.now(); do { s = g.next(); if (performance.now() - t > 40) { await breath(); t = performance.now() } } while (!s.done); return s.value }
@@ -106,11 +120,18 @@ export async function buildCabinWorld({ el, keys, lock = null, zoom = NO_ZOOM, r
   const flames = buildFlames(B.flames, time), dust = buildDust([[-6.8, -2, .4, 2.6, -4.4, 0], [-6.8, -3.4, 1, 2.3, 2, 4], [4.6, 6.9, .8, 2.2, -.2, 3], [3.6, 6.9, 3.2, 5.6, -2, 2]], time)
   flames.renderOrder = 4; smoke.renderOrder = 5; scene.add(flames, smoke, dust); dust.visible = !reduce
   for (const g of [out, ...[...rooms.values()].map(r => r.group)]) g.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false })
+  // Movable yard assemblies kept outside the frozen static groups so they swing and bob smoothly
+  const yardHammock = buildYardHammock(M, { low }), mooredBoat = buildMooredBoat(M, { low })
+  scene.add(yardHammock.root, mooredBoat.root)
 
-  // ---------- the walker ----------
-  const env = createEnv(trunks()), me = { ...SPAWN }, input = { f: 0, s: 0, run: false, jump: false, crouch: false }, euler = new THREE.Euler(0, 0, 0, 'YXZ')
+  // ---------- the walker & interactive hammock / moored boat ----------
+  const env = createEnv(trunks()), me = { ...SPAWN }, input = { f: 0, s: 0, run: false, jump: false, crouch: false }
+  const euler = new THREE.Euler(0, 0, 0, 'YXZ'), tilt = new THREE.Quaternion(), pitchTilt = new THREE.Quaternion()
+  const hammock = createCabinHammockState(), boat = createBoatState()
+  const hmPose = { angle: 0, eye: { x: 0, y: 0, z: 0 } }, boatPose = { roll: 0, heave: 0, pitch: 0, eye: { x: 0, y: 0, z: 0 } }
+  const anim = { kind: null, t: 0, side: 1, from: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }, now: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, tilt: 0, sound: null } }
   const exposure0 = renderer?.toneMappingExposure ?? 1
-  let drag = null, near = null, told, exiting = false, here = '', lastSun = null, settled = false, pictured = 0
+  let drag = null, near = null, told, exiting = false, here = '', lastSun = null, settled = false, pictured = 0, sitting = null, shadowFrame = 0
   const captured = () => !!lock?.locked, onBlur = () => { drag = null }, onDown = e => { if (e.button === 0 && !captured()) drag = { x: e.clientX, y: e.clientY } }, onUp = () => { drag = null }
   const onMove = e => {
     let dx, dy
@@ -119,11 +140,71 @@ export async function buildCabinWorld({ el, keys, lock = null, zoom = NO_ZOOM, r
   }
   el.addEventListener('pointerdown', onDown); addEventListener('pointerup', onUp); addEventListener('pointermove', onMove); addEventListener('blur', onBlur)
   function tell(force = false) {
-    near = onExit && Math.hypot(me.x - YARD.bil.x, me.z - YARD.bil.z) < 3.1 ? 'exit' : null
-    if (!force && near === told) return
-    told = near; onState?.({ sitting: null, prompt: near && 'Kör hem', promptId: near, exit: '← Kör hem' })
+    near = sitting ? null : nearestCabinInteractable(me.x, me.z, me.y, { exit: !!onExit })
+    const key = sitting ? (anim.kind ?? sitting) : near
+    if (!force && key === told) return
+    told = key
+    onState?.({ sitting, prompt: sitting ? null : near ? CABIN_PROMPTS[near] : null, promptId: sitting ? (anim.kind ? null : 'stand') : near, exit: '← Kör hem' })
   }
-  function interact() { if (!near || exiting) return false; exiting = true; onExit(); return true }
+  function standUp(now = reduce) {
+    if (!sitting) return false
+    if (sitting === 'hammock') {
+      if (anim.kind === 'hammockLie' && !now) return true
+      if (anim.kind !== 'hammockRise') {
+        anim.side = cabinHammockSide(me.yaw, env)
+        anim.from.yaw = anim.now.yaw = me.yaw; anim.from.pitch = anim.now.pitch = me.pitch
+      }
+      if (!now) { if (anim.kind !== 'hammockRise') { anim.kind = 'hammockRise'; anim.t = 0; tell(true) } return true }
+      hammock.seated = false; hammock.pull = 0
+      besideCabinHammock(anim.side, me)
+      me.y = env.floorAt(me.x, me.z, me.y); me.lift = 0; me.legs = undefined
+    } else if (sitting === 'boat') {
+      if (anim.kind === 'boatEnter' && !now) return true
+      if (anim.kind !== 'boatExit') {
+        anim.from.yaw = anim.now.yaw = me.yaw; anim.from.pitch = anim.now.pitch = me.pitch
+      }
+      if (!now) { if (anim.kind !== 'boatExit') { anim.kind = 'boatExit'; anim.t = 0; tell(true) } return true }
+      boat.seated = false
+      besideCabinBoat(me)
+      me.y = env.floorAt(me.x, me.z, me.y); me.lift = 0; me.legs = undefined
+    }
+    sitting = null; anim.kind = null
+    tell(true)
+    return true
+  }
+  function beginHammock(now = reduce) {
+    sitting = 'hammock'; hammock.seated = true; hammock.pull = 0
+    if (now) {
+      hammock.vel = 0; anim.kind = null
+      me.yaw = CABIN_HAMMOCK_LIE_YAW; me.pitch = CABIN_HAMMOCK_LIE_PITCH
+    } else {
+      anim.kind = 'hammockLie'; anim.t = 0; anim.side = hammockApproachSide(me.x, me.z)
+      Object.assign(anim.from, { x: me.x, y: me.y + WALKER.eye + (me.lift ?? 0), z: me.z, yaw: me.yaw, pitch: me.pitch })
+      anim.now.yaw = me.yaw; anim.now.pitch = me.pitch; anim.now.roll = 0; anim.now.tilt = 0
+    }
+    tell(true)
+  }
+  function beginBoat(now = reduce) {
+    sitting = 'boat'
+    if (now) {
+      boat.seated = true; anim.kind = null
+      me.yaw = BOAT_FACE_YAW; me.pitch = BOAT_SEAT_PITCH
+    } else {
+      anim.kind = 'boatEnter'; anim.t = 0
+      Object.assign(anim.from, { x: me.x, y: me.y + WALKER.eye + (me.lift ?? 0), z: me.z, yaw: me.yaw, pitch: me.pitch })
+      anim.now.yaw = me.yaw; anim.now.pitch = me.pitch; anim.now.roll = 0; anim.now.tilt = 0
+    }
+    tell(true)
+  }
+  function interact() {
+    if (exiting) return false
+    if (sitting) return standUp()
+    if (!near) return false
+    if (near === 'exit') { exiting = true; onExit(); return true }
+    if (near === 'hammock') { beginHammock(); return true }
+    if (near === 'boat') { beginBoat(); return true }
+    return false
+  }
 
   // ---------- what is drawn ----------
   const away = ([x0, x1, z0, z1], x, z) => Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1))
@@ -159,11 +240,69 @@ export async function buildCabinWorld({ el, keys, lock = null, zoom = NO_ZOOM, r
   function update(clock, dt, camera, conditions = {}) {
     const { night, lamps, direct, fill, cloud, mist, flash, x, y, z } = homeClimate(climate, conditions, reduce, HOUSE.turn), k = keys.held
     input.f = (k.has('fwd') ? 1 : 0) - (k.has('back') ? 1 : 0); input.s = (k.has('right') ? 1 : 0) - (k.has('left') ? 1 : 0); input.run = !!keys.fast; input.jump = !!keys.jump; input.crouch = !!keys.crouch
-    stepWalk(me, input, dt, env)
-    camera.position.set(me.x, me.y + WALKER.eye + me.lift, me.z); camera.quaternion.setFromEuler(euler.set(me.pitch, me.yaw, 0, 'YXZ'))
+    const liveClock = reduce ? 0 : clock
+    stepCabinHammock(hammock, sitting === 'hammock' && !anim.kind ? input : NO_INPUT, dt, liveClock, me.yaw, hmPose)
+    stepBoat(boat, sitting === 'boat' && !anim.kind ? input : NO_INPUT, dt, liveClock, me.yaw, boatPose)
+
+    if (sitting === 'hammock' && anim.kind === 'hammockLie') {
+      const prevYaw = anim.now.yaw, prevPitch = anim.now.pitch
+      anim.t += dt
+      const p = cabinHammockLie(hammock, anim.t, anim.side, anim.from, hmPose.eye, anim.now)
+      me.yaw += p.yaw - prevYaw; me.pitch = clamp(me.pitch + p.pitch - prevPitch, -PITCH_MAX, PITCH_MAX)
+      camera.position.set(p.x, p.y, p.z)
+      if (anim.t >= HAMMOCK_LIE_TIME) { anim.kind = null; hammock.pull = 0; tell(true) }
+    } else if (sitting === 'hammock' && anim.kind === 'hammockRise') {
+      const prevYaw = anim.now.yaw, prevPitch = anim.now.pitch, prevT = anim.t
+      anim.t += dt
+      const p = cabinHammockRise(hammock, anim.t, anim.side, anim.from, hmPose.eye, anim.now)
+      if (prevT < 1.5 && anim.t >= 1.5) onSound?.('grass')
+      me.yaw += p.yaw - prevYaw; me.pitch = clamp(me.pitch + p.pitch - prevPitch, -PITCH_MAX, PITCH_MAX)
+      camera.position.set(p.x, p.y, p.z)
+      if (anim.t >= HAMMOCK_RISE_TIME) standUp(true)
+    } else if (sitting === 'hammock') {
+      camera.position.set(hmPose.eye.x, hmPose.eye.y, hmPose.eye.z)
+    } else if (sitting === 'boat' && anim.kind === 'boatEnter') {
+      const prevYaw = anim.now.yaw, prevPitch = anim.now.pitch, prevT = anim.t
+      anim.t += dt
+      const p = boatEnter(boat, anim.t, prevT, anim.from, boatPose, anim.now)
+      if (p.sound) { onSound?.(p.sound); onSound?.('wade') }
+      me.yaw += p.yaw - prevYaw; me.pitch = clamp(me.pitch + p.pitch - prevPitch, -PITCH_MAX, PITCH_MAX)
+      camera.position.set(p.x, p.y, p.z)
+      if (anim.t >= BOAT_ENTER_TIME) { anim.kind = null; tell(true) }
+    } else if (sitting === 'boat' && anim.kind === 'boatExit') {
+      const prevYaw = anim.now.yaw, prevPitch = anim.now.pitch, prevT = anim.t
+      anim.t += dt
+      const p = boatExit(boat, anim.t, prevT, anim.from, boatPose, anim.now)
+      if (p.sound) onSound?.(p.sound)
+      me.yaw += p.yaw - prevYaw; me.pitch = clamp(me.pitch + p.pitch - prevPitch, -PITCH_MAX, PITCH_MAX)
+      camera.position.set(p.x, p.y, p.z)
+      if (anim.t >= BOAT_EXIT_TIME) standUp(true)
+    } else if (sitting === 'boat') {
+      camera.position.set(boatPose.eye.x, boatPose.eye.y, boatPose.eye.z)
+    } else {
+      stepWalk(me, input, dt, env)
+      camera.position.set(me.x, me.y + WALKER.eye + me.lift, me.z)
+    }
+
+    yardHammock.swing.rotation.x = hmPose.angle
+    mooredBoat.root.position.y = WATER + boatPose.heave
+    mooredBoat.root.rotation.set(boatPose.pitch, CABIN_BOAT.ry, boatPose.roll, 'YXZ')
+
+    const headRoll = anim.kind ? anim.now.roll : 0
+    camera.quaternion.setFromEuler(euler.set(me.pitch, me.yaw, headRoll, 'YXZ'))
+    if (sitting === 'hammock') {
+      const tiltK = anim.kind ? anim.now.tilt : 1
+      if (tiltK > 0) camera.quaternion.premultiply(tilt.setFromAxisAngle(HAMMOCK_AXIS, hmPose.angle * .5 * tiltK))
+    } else if (sitting === 'boat') {
+      const tiltK = anim.kind ? anim.now.tilt : 1
+      if (tiltK > 0) {
+        camera.quaternion.premultiply(tilt.setFromAxisAngle(BOAT_AXIS, boatPose.roll * .65 * tiltK))
+        camera.quaternion.premultiply(pitchTilt.setFromAxisAngle(BOAT_PITCH_AXIS, boatPose.pitch * .5 * tiltK))
+      }
+    }
     camera.near = .05; camera.far = FAR; camera.updateProjectionMatrix()
-    const eye = camera.position, room = roomAt(me.x, me.z, me.y)
-    time.value = reduce ? 0 : clock;
+    const eye = camera.position, room = sitting ? 'ute' : roomAt(me.x, me.z, me.y)
+    time.value = liveClock
 
     Object.assign(skyState, { eye, clock: reduce ? 0 : clock, winter: climate.winter, autumn: climate.autumn, spring: climate.spring, lapse: conditions.lapse, blood: conditions.rare?.blood, aurora: conditions.rare?.aurora, meteors: conditions.rare?.meteors })
     sky.apply(conditions.tod ?? .34, skyState)
@@ -190,10 +329,11 @@ export async function buildCabinWorld({ el, keys, lock = null, zoom = NO_ZOOM, r
     if (renderer) renderer.toneMappingExposure = exposure0 * climate.exposure * nightExposure(night)
 thick.value = 1 / ((2600 - cloud * 1100) * (1 - mist) ** 2 + 24 * mist)
 
-    // Its shadows are drawn when the light has moved, with everything in place; then nothing out of sight is
+    // Its shadows are drawn when the light has moved (or while the hammock swings on high quality)
     const moved = !lastSun || lastSun.distanceToSquared(sun.position) > .4
+    const astir = !low && Math.abs(hammock.vel) > .02
     if (pmrem && (!pictured || Math.abs(lamps - M.shot) > .45)) { sun.shadow.needsUpdate = true; sight(room, eye, true); takePictures(); pictured = bright; M.shot = lamps }
-    if (moved) { lastSun = (lastSun ?? new THREE.Vector3()).copy(sun.position); sun.shadow.needsUpdate = true }
+    if (moved || astir && shadowFrame++ % 2 === 0) { if (moved) lastSun = (lastSun ?? new THREE.Vector3()).copy(sun.position); sun.shadow.needsUpdate = true }
     sight(room, eye, moved); mirror(room)
     tell()
   }
@@ -219,16 +359,28 @@ thick.value = 1 / ((2600 - cloud * 1100) * (1 - mist) ** 2 + 24 * mist)
   }
   tell(true)
   return {
-    scene, fov: CABIN_FOV, update, hear, interact, dispose, sitting: null,
+    scene, fov: CABIN_FOV, update, hear, interact, dispose,
+    get sitting() { return sitting },
     things: B.things,
-    standUp: () => false,
+    standUp: () => standUp(),
     setQuality(q) { sky.setQuality(q); if (renderer) renderer.shadowMap.enabled = true },
     // (its shadows cost nothing once they are drawn, so there is nothing to give up)
     setBudget() {},
-    look(x, z, yaw = me.yaw, pitch = me.pitch, y = 0) { Object.assign(me, { x, z, y: env.floorAt(x, z, y), yaw, pitch, lift: 0, legs: undefined }) },
+    look(x, z, yaw = me.yaw, pitch = me.pitch, y = 0) {
+      standUp(true)
+      Object.assign(me, { x, z, y: env.floorAt(x, z, y), yaw, pitch, lift: 0, legs: undefined })
+      tell(true)
+    },
     // where the player is and what they have changed there, as JSON; and back to it in a place just built (story/resume.js)
-    keep: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch }),
-    back(k) { this.look(k.x, k.z, k.yaw, k.pitch, k.y) },
-    state: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, sitting: null, room: ROOMS[roomAt(me.x, me.z, me.y)]?.name ?? 'Ute' }),
+    keep: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, sitting }),
+    back(k) {
+      standUp(true)
+      Object.assign(me, { x: k.x, z: k.z, y: env.floorAt(k.x, k.z, k.y), lift: 0, legs: undefined })
+      if (k.sitting === 'hammock') beginHammock(true)
+      else if (k.sitting === 'boat') beginBoat(true)
+      me.yaw = k.yaw; me.pitch = k.pitch
+      tell(true)
+    },
+    state: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, sitting, room: sitting ? 'Ute' : ROOMS[roomAt(me.x, me.z, me.y)]?.name ?? 'Ute' }),
   }
 }

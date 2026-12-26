@@ -20,6 +20,20 @@ export const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 export const lerp = (a, b, t) => a + (b - a) * t
 export const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }
 export const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
+// Evaluate every column (1..n-1) of keyframe table `rows` ([time, ...vals]) at `t`,
+// eased through the rows with no overshoot (monotone cubic Hermite). Reuses `out`.
+export function curveAt(rows, t, out = []) {
+  let i = 0
+  while (i < rows.length - 2 && t > rows[i + 1][0]) i++
+  const a = rows[i], b = rows[i + 1], h = b[0] - a[0], u = clamp((t - a[0]) / h, 0, 1), v = 1 - u
+  const slope = (j, c) => {
+    if (j === 0 || j === rows.length - 1) return 0
+    const p = rows[j - 1], q = rows[j], r = rows[j + 1], d0 = (q[c] - p[c]) / (q[0] - p[0]), d1 = (r[c] - q[c]) / (r[0] - q[0])
+    return d0 * d1 <= 0 ? 0 : 2 * d0 * d1 / (d0 + d1)
+  }
+  for (let c = 1; c < a.length; c++) out[c] = a[c] * v * v * (1 + 2 * u) + b[c] * u * u * (3 - 2 * u) + h * u * v * (slope(i, c) * v - slope(i + 1, c) * u)
+  return out
+}
 // the small rise and fall of rough ground at (x, z), about -1..1
 export const lump = (x, z) => Math.sin(x * .71 + z * .43) * .5 + Math.sin(x * .33 - z * .87 + 2) * .5
 // how far (x, z) is from the walls of house h ({ x, z, w, d, a }), 0 inside
