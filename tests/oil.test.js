@@ -14,7 +14,7 @@ import { RAIL_AT, cageBars, createSite } from '../src/world/oil/oilkit.js'
 import { fireEngine, letterEngine } from '../src/assets/oil/fireengine.js'
 import { createLand } from '../src/assets/oil/land.js'
 import { reach } from '../src/world/oil/oilreach.js'
-import { PARKED, TRUCK, createTrucks } from '../src/world/oil/oiltrucks.js'
+import { PARKED, TRUCK, createTrucks, meetings } from '../src/world/oil/oiltrucks.js'
 import { LAMPS, lightSteps, reachOf } from '../src/world/oil/oillight.js'
 import { oilDoor, oilEntryAt, oilExitPose } from '../src/world/oilentry.js'
 import { FLARES, GATE, MASTS, STACKS, TANKS, UNITS } from '../src/world/refineryplan.js'
@@ -285,6 +285,13 @@ describe('the layout is the map\'s', () => {
 })
 
 describe('Näste\'s trucks', () => {
+  // (a body of a tanker's: its middle, the way it points, half its length and its width, from above)
+  const box = (x, z, h, along, half, wide = TRUCK.half) => ({ x: x + Math.cos(h) * along, z: z - Math.sin(h) * along, c: Math.cos(h), s: -Math.sin(h), half, wide })
+  const apart = (p, q) => [[p.c, p.s], [-p.s, p.c], [q.c, q.s], [-q.s, q.c]].some(([x, z]) => {
+    const reach = b => b.half * Math.abs(b.c * x + b.s * z) + b.wide * Math.abs(b.c * z - b.s * x)
+    return Math.abs((p.x - q.x) * x + (p.z - q.z) * z) > reach(p) + reach(q)
+  })
+  const bodies = t => [box(t.x, t.z, t.h, 6, 3.4), box(t.tx, t.tz, t.th, 5, 7.2)]
   test('come and go for twenty minutes without a jam, waiting for the barrier', () => {
     const T = createTrucks({ rnd: lcg(77) }), trips = T.list.map(() => 0)
     let stuck = 0, early = 0
@@ -310,12 +317,6 @@ describe('Näste\'s trucks', () => {
     expect(PARKED.length).toBeLessThan(LOTS.length)
   }, 60000)
   test('come to every place in the park and leave it clear of the tankers that stand there and of every post', () => {
-    // (a body of a tanker's: its middle, the way it points, half its length and its width, from above)
-    const box = (x, z, h, along, half, wide = TRUCK.half) => ({ x: x + Math.cos(h) * along, z: z - Math.sin(h) * along, c: Math.cos(h), s: -Math.sin(h), half, wide })
-    const apart = (p, q) => [[p.c, p.s], [-p.s, p.c], [q.c, q.s], [-q.s, q.c]].some(([x, z]) => {
-      const reach = b => b.half * Math.abs(b.c * x + b.s * z) + b.wide * Math.abs(b.c * z - b.s * x)
-      return Math.abs((p.x - q.x) * x + (p.z - q.z) * z) > reach(p) + reach(q)
-    })
     const still = [...PARK_LAMPS, ...PARK_SIGN.map(p => [p.x, p.z])].map(([x, z]) => ({ ...box(x, z, 0, 0, .2, .2), name: `post ${x} ${z}` }))
     for (const i of PARKED) { const l = LOTS[i], m = (l.z0 + l.z1) / 2; still.push({ ...box(l.x, m, -Math.PI / 2, 6, 3.4), name: `lot ${i}` }, { ...box(l.x, m, -Math.PI / 2, -3.4, 6), name: `lot ${i}` }) }
     const T = createTrucks({ rnd: lcg(5), count: 6 }), { lots } = T.routes, been = new Set(), met = new Set(), shared = new Set()
@@ -326,13 +327,40 @@ describe('Näste\'s trucks', () => {
         if (t.loading) been.add(lot)
         for (const o of on) if (o.t !== t && (o.lot - lot) % (LOTS.length / 2) === 0) shared.add(`${lot} and ${o.lot}`)
         if (i % 3 || t.x < PARK[0] - 12 || t.z < 0) continue
-        const parts = [box(t.x, t.z, t.h, 6, 3.4), box(t.tx, t.tz, t.th, 5, 7.2)]
+        const parts = bodies(t)
         for (const q of still) if (parts.some(p => !apart(p, q))) met.add(`${lot} through ${q.name}`)
       }
     }
     expect([...met]).toEqual([]); expect([...shared]).toEqual([])
     expect(been.size).toBe(LOTS.length - PARKED.length)
   }, 60000)
+  test('go one at a time where their ways meet, and none waits for long', () => {
+    const met = new Set()
+    let longest = 0, trips = 0
+    for (const seed of [1, 2, 3, 4]) {
+      const T = createTrucks({ rnd: lcg(seed) }), still = T.list.map(() => 0)
+      for (let i = 0; i < 90 * 60 * 10; i++) {
+        const was = T.list.map(t => t.out); T.update(.1)
+        T.list.forEach((t, k) => { if (t.out && !was[k]) trips++; still[k] = t.out || t.loading || t.v > .05 ? 0 : still[k] + .1; longest = Math.max(longest, still[k]) })
+        if (i % 3) continue
+        const on = T.list.filter(t => !t.out)
+        for (const a of on) for (const b of on) if (a.id < b.id && Math.hypot(a.x - b.x, a.z - b.z) < 34 && bodies(a).some(p => bodies(b).some(q => !apart(p, q)))) met.add(`${seed}: ${a.id} and ${b.id} by ${Math.round(a.x)}, ${Math.round(a.z)}`)
+      }
+    }
+    expect([...met]).toEqual([])
+    expect(longest).toBeLessThan(40); expect(trips).toBeGreaterThan(300)
+  }, 60000)
+  test('wait for no tanker that somebody stands before, where their ways meet', () => {
+    const T = createTrucks({ rnd: lcg(1) }), R = T.routes, [a, b] = T.list
+    for (const t of T.list) { t.out = true; t.wait = 1e9 }
+    // (one on its way out of a bay, one on its way in across it, held up just before the place)
+    const [m] = meetings(R.bays[5], R.lots[5])
+    const put = (t, r, s) => { t.route = r; t.s = s; t.v = 0; t.dwell = -1; t.out = false; t.loading = false }
+    put(a, R.bays[5], m.a - 30); put(b, R.lots[5], m.b - 14); b.dwell = 0
+    const [x, z] = R.lots[5].p[Math.round((b.s + TRUCK.front + 3) * 2)]
+    for (let i = 0; i < 400; i++) T.update(.1, { x, z, y: 0 })
+    expect(b.s).toBeLessThan(m.b); expect(a.s).toBeGreaterThan(m.a1)
+  })
   test('stop for somebody in their way, and nobody walks through them', () => {
     const T = createTrucks({ rnd: lcg(8) }), t = T.list[2], p = { x: 0, z: 0 }
     const [x, z] = t.route.p[Math.round((t.s + 26) * 2)], you = { x, z, y: 0 }
