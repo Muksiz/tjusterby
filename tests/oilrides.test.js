@@ -8,6 +8,7 @@ import { BODY, createEnv } from '../src/world/oil/oilwalk.js'
 import { BIKES, RACKS, VANS } from '../src/world/oil/oilstands.js'
 import { KINDS, createRides, outOf } from '../src/world/oil/oildrive.js'
 import { reach } from '../src/world/oil/oilreach.js'
+import { PAWS } from '../src/story/side.js'
 import { createTrucks } from '../src/world/oil/oiltrucks.js'
 
 let plan, env
@@ -124,6 +125,24 @@ describe('at the wheel', () => {
       expect(Math.abs(q.dive) + Math.abs(q.sway)).toBeLessThan(.4)
     }
   }, 60000)
+  test('a van rocks: heavily out of its bends and back past the upright, a little on a straight road, and it comes to rest', () => {
+    const R = createRides({ env }), q = van(R, -140, Z0, 0), D = Math.PI / 180, seen = (input, secs) => { let lo = 9, hi = -9; for (let t = 0; t < secs; t += 1 / 60) { R.drive(input, 1 / 60); lo = Math.min(lo, q.sway); hi = Math.max(hi, q.sway) } return [lo, hi] }
+    const even = seen({ f: 1 }, 4); expect(even[0]).toBeLessThan(-.8 * D); expect(even[1]).toBeGreaterThan(.8 * D); expect(Math.max(-even[0], even[1])).toBeLessThan(4 * D)
+    // (to the right: the roof goes left, sway under 0; then let go of)
+    expect(seen({ f: 1, s: 1 }, .8)[0]).toBeLessThan(-5 * D); expect(seen({ f: 0 }, 1.2)[1]).toBeGreaterThan(1.5 * D)
+    const p = R.exit(); for (let t = 0; t < 8; t += .05) R.update(.05, p)
+    expect(Math.abs(q.sway) + Math.abs(q.dive)).toBeLessThan(.2 * D)
+  })
+  test('the rocking is the same whatever the frame rate', () => {
+    const at = dt => { const R = createRides({ env }), q = van(R, -140, Z0, 0); for (let i = 0; i < Math.round(3 / dt); i++) R.drive({ f: 1, s: i * dt > 2 ? 1 : 0 }, dt); return q.sway }
+    expect(at(1 / 60)).toBeLessThan(-.05); expect(Math.abs(at(1 / 25) - at(1 / 100))).toBeLessThan(.03)
+  })
+  test('whoever else pulls at the wheel turns the van, and the player can hold against it', () => {
+    const end = input => { const R = createRides({ env }), q = van(R, -140, Z0, 0); go(R, { f: 1 }, 2); go(R, { f: 1, ...input }, 1.5); return q.z - Z0 }
+    const most = PAWS.pull[1]
+    expect(end({ pull: most })).toBeGreaterThan(1); expect(end({ pull: -most })).toBeLessThan(-1)
+    expect(end({ pull: most, s: -1 })).toBeLessThan(-.4); expect(end({ pull: most, s: 1 })).toBeCloseTo(end({ s: 1 }), 5); expect(Math.abs(end({}))).toBeLessThan(.1)
+  })
   test('a wall stops it, and no part of it goes in', () => {
     // (the east side of the workshop: thin, and hollow behind it)
     const shed = SHEDS[0], wall = plan.site.solids.find(s => s.hd > 6 && s.hw < .5 && Math.abs(s.x - shed.x - shed.w / 2) < .5 && Math.abs(s.z - shed.z) < 1), R = createRides({ env }), q = van(R, wall.x + wall.hw + 9, wall.z, Math.PI)

@@ -66,6 +66,32 @@ export function turnValve(K, id) {
   return ++K.turned === VALVES.length ? (K.dark = K.quenched = true, 'slut') : 'ratt'
 }
 
+// ---------- Bensa at the wheel ----------
+// carried into a van she wants to drive: now and then she hangs on to the wheel and pulls it to one side, for a second or two,
+// until the player has steered against it long enough. Never so hard that the player's own hands don't win
+// (from: the least speed, m/s; tires: how much sooner she lets go when steered against)
+export const PAWS = { from: 3, pull: [.45, .7], hold: [1.1, 2.1], rest: [1, 3.2], tires: 1.6 }
+export function createPaws(rnd = Math.random) {
+  const some = ([a, b]) => a + rnd() * (b - a)
+  let wait = 2, left = 0, to = 0, pull = 0
+  const P = {
+    // true in the frame she takes hold
+    grabbed: false, get pull() { return pull },
+    rest() { wait = 2; left = to = pull = 0; P.grabbed = false },
+    // v: the van's speed; s: what the player steers by, right over 0. Returns the same of hers
+    step(dt, v, s = 0) {
+      P.grabbed = false
+      // (standing still, or nearly, there is nothing to it)
+      if (abs(v) < PAWS.from) { to = left = 0; wait = max(wait, 1) }
+      else if (left > 0) { if ((left -= dt * (s * to < 0 ? PAWS.tires : 1)) <= 0) { to = 0; wait = some(PAWS.rest) } }
+      else if ((wait -= dt) <= 0) { to = (rnd() < .5 ? -1 : 1) * some(PAWS.pull); left = some(PAWS.hold); P.grabbed = true }
+      pull += (to - pull) * (1 - exp(-dt * 5))
+      return pull
+    },
+  }
+  return P
+}
+
 // ---------- the bicycle race ----------
 export const RIDERS = [{ name: 'Siv', time: 94 }, { name: 'Göran', time: 111.5 }, { name: 'Kaj', time: 146.2 }]
 export const raceTable = best => [...RIDERS, ...(best ? [{ name: 'Du', time: best, you: true }] : [])].sort((a, b) => a.time - b.time)
