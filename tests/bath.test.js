@@ -5,7 +5,8 @@ import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { inflateSync } from 'node:zlib'
 import * as THREE from 'three/webgpu'
-import { ITEMS, POOLS, PORTALS, SPIRAL, depthIn, ROOMS, ROOM_IDS, SPAWN, SPOTS, UP, WATER, createBather, floorAt, inPool, poolAt, roomAt, roomsSeen, stepBather, waterAt, wayOut } from '../src/world/bath/bathplan.js'
+import { ITEMS, POOLS, PORTALS, SPIRAL, depthIn, ROOMS, ROOM_IDS, SPAWN, SPOTS, UP, WATER, createBather, floorAt, inPool, poolAt, roomAt, stepBather, waterAt, wayOut } from '../src/world/bath/bathplan.js'
+import { roomsSeen } from '../src/world/bath/bathsight.js'
 import { createBathEnv } from '../src/world/bath/bathsolids.js'
 import { LAMPS, LIGHT_COUNT, LIGHT_ROOMS, PACKED, brightAt, eyeAdapt, eyeLight, unpackLight } from '../src/world/bath/bathlight.js'
 import { bathDoor, bathEntryAt, bathExitPose } from '../src/world/bathentry.js'
@@ -75,7 +76,8 @@ describe('the plan', () => {
     const look = (x, y, z, yaw) => { cam.position.set(x, y, z); cam.rotation.set(0, yaw, 0, 'YXZ'); cam.updateMatrixWorld(); return roomsSeen(cam.position, new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).elements) }
     const seen = look(17, UP + 1.6, 4, 0)
     expect(seen.has('hall')).toBe(true)
-    expect(seen.has('djungel')).toBe(false)
+    // (the rain forest's glass roof does show, over the roofs through the hall's high windows; the dusk pool has no window)
+    expect(seen.has('skymning')).toBe(false)
     expect(look(17, UP + 1.6, 20, Math.PI).has('hall')).toBe(false)
   })
 })

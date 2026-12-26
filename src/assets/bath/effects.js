@@ -25,7 +25,7 @@ export function openings() {
 export function buildEffects(S) {
   const group = new THREE.Group(), rooms = {}, own = [], low = S.quality === 'low', u = S.uniforms, { time } = u, dim = uniform(1)
   const keep = o => { own.push(o); return o }
-  const room = id => rooms[id] ??= (() => { const g = new THREE.Group(); g.visible = false; group.add(g); return g })()
+  const room = id => rooms[id] ??= (() => { const g = new THREE.Group(); group.add(g); return g })() // (seen until the first frame, so that its shaders are made behind the veil and not at the first turn of the head)
   const put = (g, geo, m, name, order) => { const o = new THREE.Mesh(geo, m); o.name = name; o.renderOrder = order; o.frustumCulled = false; o.layers.set(WATERS); o.matrixAutoUpdate = false; g.add(o); return o }
   const haze = (o = {}) => { const m = keep(new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false, ...o })); m.forceSinglePass = true; return m }
 
@@ -116,7 +116,7 @@ export function buildEffects(S) {
     const seen = viewportTexture(screenUV.sub(bend.mul(vec2(1, -1))).clamp(.002, .998)).rgb, rim = bend.y.mul(5)
     m.colorNode = vec4(seen.mul(rim.add(1.06)).add(rim.max(0).mul(.14).mul(dim)), 1); m.opacityNode = cover.mul(.92)
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3))
-    lens = put(group, g, m, 'lens', 60); lens.visible = false
+    lens = put(group, g, m, 'lens', 60);
   }
 
   let was = false, drops = 0
