@@ -69,8 +69,8 @@ export function createNaste(kept, { onStep = () => {} } = {}) {
     get free() { return M.done || !!M.photos.skepp && metThem(M) },
     // out through the hole or the gate: then it is done. True if it is now
     leave() { if (M.done || !this.free) return false; M.done = true; onStep('done'); return true },
-    // the warehouse's doors, once they have slammed; and the gate on the rack's stairs, which opens from the inside only
-    get shut() { return M.step !== 'in' },
+    // the warehouse's doors, once they have slammed (they never do again when the mission is done); and the gate on the rack's stairs, which opens from the inside only
+    get shut() { return !M.done && M.step !== 'in' },
     get barred() { return M.step === 'in' || M.step === 'lager' },
     // a picture taken: what it shows ('skepp', 'fat', 'hidden', 'low', 'half', 'far' or null). Kept: whether it is one to keep
     shoot(what) {
