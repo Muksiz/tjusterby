@@ -8,12 +8,14 @@ CLAUDE.md, the rest of README.md and [nightfall's README](nightfall/README.md), 
 
 Jani has decided these. Don't change them without asking:
 
-- Eight films, seen in order, 1 to 8. Some 8 min in all, but no length is fixed: let the song and the joke decide.
+- The films are about the refinery being built, and its first part being overgrown and forgotten. The cult is toned down to a joke in the background.
+- Eight films, seen in order, 1 to 8. Some 8 or 9 min in all, but no length is fixed: let the song and the joke decide.
 - The songs, one per film, as each script says. *Africa* over the dumping is played straight, with no wink.
 - No names, faces or main characters among the cultists. What is under the refinery is never seen.
 - Text on the screen, in Swedish, and no voices. Voices may come later: keep every line in one list in the film's `plan.js`, with its times.
 - The style of a company information film from the 1970s, at least at first.
 - A film starts a second or two after the player has come to its place. After it they get down by themselves.
+- Film 7 is Bensa's good day.
 - The end of film 8 is the same for everybody.
 - The films' code is written from scratch. The game's code is there to learn from and copy from (see [below](#what-to-copy-from)).
 - Thriller and jokes, not horror.
@@ -31,32 +33,50 @@ tone about something that isn't reasonable at all. Take the tone, not the things
 
 - Flat shapes, no outlines, no gradients. Few things in the picture and much empty space. Diagrams, arrows, cross-sections, charts.
 - Colours: Näste's blue `#1f4f9c`, cream `#f1e6c8` (the background), orange `#e0762c`, mustard `#d9a62e`, brown `#4a2f20`, and the oil's black
-  `#17130f`. The black is kept for the oil and the robes, so that the eye learns what it means.
+  `#17130f`. The black is kept for the oil and what is left of it, so that the eye learns what it means.
 - People are pictograms: a round head without a face, a body in one piece, a helmet or a hat for the job. The cultists are the same
-  figure in black with a hood.
+  figure in a dark raincoat with a hood, and are hardly ever seen.
 - Movement in few steps, 12 drawings a second, in a film of 60. Things slide in, stop dead and wait. The pause is the joke.
-- The going down under the refinery is a cross-section: the camera travels down through a drawing that never ends.
+- Building is the best thing the drawn style can do: things are put together piece by piece on the beat, as in an instruction sheet.
 - Type: the game's own Alfa Slab One for titles and Rubik for captions. Stamps and typewritten papers as in `src/story/papers.js`.
 - Wear: grain, dust, a little weave in the gate, faded colours, a cue mark in the corner before a cut. Mild enough that all text is easy to read.
   It should be seeded, so that a frame looks the same every time it is rendered.
 
-**3D.** Sets built for the films, which should be recognised as the game's refinery: the same buildings, robes, drums and colours. The 60s cold and bleached, the 70s warm and grainy, today as in the game.
+**3D.** Sets built for the films, which should be recognised as the game's refinery: the same buildings, wagons, drums, cat and colours. The 60s cold and bleached, the 70s warm and grainy, today as in the game.
 
 **Text.** A line stays up for at least 1.5 s and long enough to be read twice. No more than two lines at a time. Keep it inside the middle 90 % of
-the picture. Card, spoken line and minute book must look different from each other. The company's cards sound pleased. Spoken lines
+the picture. Card, spoken line and red book must look different from each other. The company's cards sound pleased. Spoken lines
 are short and matter-of-fact. The minutes are pure officialese.
+
+**The refinery through the years** is the most important set, and what the films stand or fall by. Make it once, in both styles, so that it can be shown as it was at any time:
+
+| Year | New | The old part |
+| --- | --- | --- |
+| 1963 | Forest, a drilling rig, then mud | The little spruce, a foundation |
+| 1964–66 | Pumphus 3, small tanks, wagons, settling basin, pipe portals, the column, the hydrogen unit, the flare | Brand new, all lamps lit |
+| 1968 | The crude distillation in the north, stacks, big tanks | Neat, in the shadow, half its lamps out |
+| 1970 | More of the same | Drums behind the pump house, the first weeds |
+| 1972 | The cracker | Shut. Grass, moss, rust |
+| 1975 | A second refinery half built, cranes | Young birches, broken glass, hidden drums |
+| 1985–2009 | Taller stacks, new cars, a new logo | The roof falls in, the portals lean, the column comes down |
+| Today | As in the game | As in the game: deep forest |
+
+What stands where, and what the ruins look like, is in `src/world/refineryplan.js` (`OLD`, and `old: true`) and `src/world/oil/oilforest.js` (`ruins`). In the last
+year the set must agree with the game, since the player has just walked through it. Which parts are from which year is our own invention, but for the years the scripts call true.
 
 **The red book** is one asset for all eight films (put it in `lib/`): a red cloth cover, lined paper, a new handwriting in each film. It is the
 same book that later lies on the desk at home.
 
 ## Order of work
 
-1. **The kit.** What all films share: the drawn style (figures, cards, captions, cross-section, wear), the red book, and beat times from a song. In
+1. **The kit.** What all films share: the drawn style (figures, cards, captions, wear), the red book, the refinery through the years, and beat times from a song. In
    `lib/`, or `arkivet-lib/` if it gets big. Try it on ten seconds of film 1 and show it to Jani before going on.
 2. **Film 1, *Borrhålet*.** All drawn and rather short: it proves the kit.
-3. **Film 5, *Fyrahundra*.** The one Jani asked for most, and the hardest: sea, ship, drums, both kinds of picture.
-4. **Films 2, 3, 4, 6, 7, 8.** Film 8 uses pictures from nearly all the others, so it comes last.
-5. **The game.** The wiring below can be done at any time, since a missing film is skipped. It is worth doing early.
+3. **Film 2, *Nya delen*,** and then **film 5, *Gamla delen*.** They are a pair, the same place built and lost, and the heart of the series.
+4. **Film 4, *Fyrahundra*.** Jani asked for this scene, and it is the hardest: sea, ship, drums, both kinds of picture.
+5. **Films 3, 6 and 7.** *Bensas dag* stands by itself and can be made at any time once the old part is there in 3D.
+6. **Film 8** uses pictures from nearly all the others, so it comes last.
+7. **The game.** The wiring below can be done at any time, since a missing film is skipped. It is worth doing early.
 
 One film at a time, finished before the next is begun.
 
@@ -103,9 +123,12 @@ in `cinematics/` (`render.js`, `capture.js`, `lib/`) are used as they are, and w
 | Papers, stamps, drawings of drums and ships | `src/story/papers.js` |
 | The forest, terrain, sea | `src/assets/oil/plants.js`, `land.js`, `sky.js` |
 | Flame, light, lens | `nightfall/flare.js`, `light.js` |
+| The old part and its ruins | `src/world/oil/oilforest.js` |
+| Bensa, a fox, frogs' pond | `src/assets/oil/cat.js`, `animals.js`; `nightfall/bensa.js` and `fox.js` for close-ups |
 
-What has nothing to copy from: the drawn style, the sea and coast off Africa with dolphins and the seabed (5), Enskeri's look of the 1970s (5, 7, 8), a newspaper
-office, a printing press and a harbour office (7). Films 2, 6 and 7 can draw most of their crowds as pictograms.
+What has nothing to copy from: the drawn style, the building sites and cranes (1, 2, 3, 5), the sea and coast off Africa with dolphins and the seabed (4), Enskeri's look of the
+1970s (4, 6, 8), a printing press and a harbour office (6), and how Bensa walks, jumps and stretches in close-up (7): a cat that moves wrongly is noticed at once, so
+study the real thing. Films 2, 5 and 6 can draw most of their crowds as pictograms.
 
 **Checking.** Use `bun run storyboard --film arkivet-1-borrhalet` early and often, look at the sheets yourself, and `inspect` for a shot that is doubtful. Before a
 film is called finished:
@@ -113,7 +136,8 @@ film is called finished:
 - every beat in the script can be recognised on the storyboard, and the last picture is the script's
 - all text can be read in a 640 × 360 preview, and the Swedish is right
 - the song hits its cues, and the end isn't cut off
-- no cultist has a face, no real person is recognisable, and the company is called Näste everywhere
+- what is built in film 2 is recognised as what the player walks past in the game
+- nobody in the committee has a face, no real person is recognisable, and the company is called Näste everywhere
 - nothing flashes faster than three times a second
 - two renders of the same still are the same
 
@@ -130,14 +154,14 @@ The footsteps find a way to each of these from the one before, checked with `src
 | --- | --- | --- | --- | --- |
 | 1 | −192 | 413 | 63.0 | 4 |
 | 2 | −172 | −95 | 31.8 | 4 |
-| 3 | 224 | −359 | 20.3 | 20 |
-| 4 | −171 | −338 | 64.6 | 5 |
-| 5 | 219 | −95.2 | 19.1 | 2.7 |
-| 6 | 23 | 325 | 50.8 | 5 |
-| 7 | 214 | −55 | ground | 5 |
+| 3 | −171 | −338 | 64.6 | 5 |
+| 4 | 219 | −95.2 | 19.1 | 2.7 |
+| 5 | 23 | 325 | 50.8 | 5 |
+| 6 | 214 | −55 | ground | 5 |
+| 7 | 224 | −359 | 20.3 | 20 |
 | 8 | −204.9 | 87.5 | −11.4 | 1.5 |
 
-(Film 1's gallery is 57 m over its own ground, which lies at 6 m. Film 3's roof floats: its middle lies a metre lower than its rim. The hall can only be reached once the floor over the staircase is open.)
+(Film 1's gallery is 57 m over its own ground, which lies at 6 m. Film 7's roof floats: its middle lies a metre lower than its rim. The hall can only be reached once the floor over the staircase is open.)
 
 1. **Start.** The next film in order, and only that one, starts when the player has been at its place for two seconds. Not at the wheel, not while something else has the player's hands
    (the mission's `busy`), and not during a dialogue. The world stands still behind it.
@@ -150,7 +174,7 @@ The footsteps find a way to each of these from the one before, checked with `src
 6. **Take away** the eight boxes and their papers: `DOCS_AT` in `src/world/oil/oilside.js`, `DOCS` and `ARCHIVE_DONE` in `side.js`, `readDoc` in `sideworld.js`, `BOX_IN` in `activities.js`, and
    the drawings in `papers.js` that nothing else uses.
 7. **Saves.** A new list of films seen beside the others in `freshSide` and `restoreSide`. An old save's `docs` are dropped: everybody sees the films from the start.
-8. **The reward.** After film 8 the red minute book lies on the desk at home. E opens it: a page for each film with its paragraph, and a click plays the film again.
+8. **The reward.** After film 8 the red book lies on the desk at home. E opens it: a page for each film with its paragraph, and a click plays the film again.
 9. **Loading.** At 12 Mbit/s the films may come to some 700 MB together. Never fetch more than the next one, and not before the player is on the way up to it. Nothing of this at startup.
 10. **Tests** (`tests/side.test.js`, `activities.test.js`, `wayfind.test.js`, `footway.test.js`): the order, the two seconds, the height, film 8's conditions, a missing film, old saves, and that there is
     a way on foot from each place to the next, up and down.

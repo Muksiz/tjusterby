@@ -100,42 +100,46 @@ bun run storyboard --film trailer2
 ## Arkivet 1975
 
 Eight planned films that replace the eight boxes of papers in the side mission *Arkivet 1975* ([story](../docs/story-mode.md#side-missions)). Only the
-scripts exist: nothing is built or rendered. They are one thriller in eight parts, with jokes, some 8 min in all.
+scripts exist: nothing is built or rendered. They are the story of a refinery in eight parts, a thriller with jokes, some 8 or 9 min in all.
 **Whoever makes them starts with [ARKIVET.md](ARKIVET.md)**: the look, the work order, what to copy from and how the game plays them.
 
 | Film | Year | Plays at | What it tells |
 | --- | --- | --- | --- |
-| 1 [Borrhålet](arkivet-1-borrhalet/SCRIPT.md) | 1963 | South-west flare tower, 57 m up (−192, 413) | A drill hole in the forest, and something that tugs at the rope |
-| 2 [Vätgasen](arkivet-2-vatgasen/SCRIPT.md) | 1965–66 | Hydrogen unit's column, 32 m (−172, −95) | The refinery won't start until it is promised "what is left over" |
-| 3 [Invigningen](arkivet-3-invigningen/SCRIPT.md) | 1966 | Roof of tank T-109, 20 m (224, −359) | The committee is formed in an empty tank, and the echo answers in Latin |
-| 4 [Nattvakten](arkivet-4-nattvakten/SCRIPT.md) | 1968 | Crude distillation column, 65 m (−171, −338) | A watchman chases eight robes up a tower |
-| 5 [Fyrahundra](arkivet-5-fyrahundra/SCRIPT.md) | 1970 | Vapour recovery by the shore, 19 m (219, −92) | 400 drums are dumped off Africa |
-| 6 [Trivselkommittén](arkivet-6-trivselkommitten/SCRIPT.md) | 1970–74 | Catalytic cracker, 50 m (23, 325) | The first eight retire, the robes are handed on, the committee grows |
-| 7 [Hemlig last](arkivet-7-hemlig-last/SCRIPT.md) | 1975 | Loading pumps by the quay, on the ground (214, −55) | The scandal, as a race between a ship and a newspaper |
-| 8 [Pressansvarig](arkivet-8-pressansvarig/SCRIPT.md) | 1975 to today | The round hall under the control building | The drums come home with interest, and the player gets a post |
+| 1 [Borrhålet](arkivet-1-borrhalet/SCRIPT.md) | 1963 | South-west flare tower, 57 m up (−192, 413) | The forest is measured, drilled and felled |
+| 2 [Nya delen](arkivet-2-nya-delen/SCRIPT.md) | 1964–66 | Hydrogen unit's column, 32 m (−172, −95) | Today's old part is built, brand new, and inaugurated |
+| 3 [Nattvakten](arkivet-3-nattvakten/SCRIPT.md) | 1968 | Crude distillation column, 65 m (−171, −338) | A chase up a tower while it is being built |
+| 4 [Fyrahundra](arkivet-4-fyrahundra/SCRIPT.md) | 1970 | Vapour recovery by the shore, 19 m (219, −95) | 400 drums are dumped off Africa |
+| 5 [Gamla delen](arkivet-5-gamla-delen/SCRIPT.md) | 1972–74 | Catalytic cracker, 50 m (23, 325) | The biggest tower starts, and the first part is shut and overgrown |
+| 6 [Hemlig last](arkivet-6-hemlig-last/SCRIPT.md) | 1975 | Loading pumps by the quay, on the ground (214, −55) | The scandal, as a race between a ship and a newspaper |
+| 7 [Bensas dag](arkivet-7-bensas-dag/SCRIPT.md) | Today | Roof of tank T-109, 20 m (224, −359) | The canteen's cat has a good day |
+| 8 [Pressansvarig](arkivet-8-pressansvarig/SCRIPT.md) | 1975 to today | The round hall under the control building | Fifty years in one view, and the player gets a post |
 
 **How it plays.** Film 1 plays when the player has climbed the south-west flare tower. After that each film plays when the player has been at
-its place for some two seconds (x and z in the refinery's metres), in order from 1 to 8. *Dagbok* and the footsteps lead to the next. Each way crosses the site, 390 to 500 m
-as the crow flies, so a bicycle or a van is worth fetching. After it the player stands where they stood, and climbs or jumps down (a fall does no harm). There are no boxes and nothing to read. Esc skips a film, and nothing says so. A film that isn't
-rendered is skipped without a word and counts as seen. After film 8 the red minute book lies on the desk at home, with all eight to see again.
+its place for some two seconds (x and z in the refinery's metres), in order from 1 to 8. *Dagbok* and the footsteps lead to the next. The ways between them are some 330 to 740 m
+on foot, so a bicycle or a van is worth fetching. After it the player stands where they stood, and climbs or jumps down (a fall does no harm). There are no boxes and nothing to read. Esc skips a film, and nothing says so. A film that isn't
+rendered is skipped without a word and counts as seen. After film 8 the red book lies on the desk at home, with all eight to see again.
 
-**What is going on.** Something under Sköldvik keeps the refinery running, and was promised *what is left over* in return. The arsenic drums are the payment. 400
-were delivered in 1970. In 1975 a newspaper stopped the next 690, and the debt has grown ever since: 756 drums in 2009, some 6,000 in Lager 5 today. Eagle S
-is to pay it off.
+**What it is about.** The refinery is the main character: how it was built, how it always wanted to be bigger, and how the part that was once its pride was
+switched off and given back to the forest. The drums run through it as the thing nobody wants to deal with: they pile up behind Pumphus 3, go into the sea in 1970, and
+come back in 1975. The cult is only hinted at until the last half minute.
 
 **Rules for all eight**
 
-- **The cultists are nobody.** No names, no faces, no main character: hands, backs, hats and hoods. Nobody goes on from film to film. People grow
-  old and hand on their robes, and it is the robes that stay.
-- **The red minute book** is what holds the series together. Every film ends with a new paragraph in it, in a new handwriting. *Pressansvarig* is the
-  running joke, and its answer is the player.
-- **We never see what is down there.** Only what it does: it breathes, tugs, knocks and answers.
-- **Every film goes under the refinery once,** a little deeper each time, until film 8 shows all of it.
-- **Thriller first, jokes always, horror never.** Nobody is hurt, those who come too close become members. The jokes are dry, in stamps and
-  minutes, and nobody in the films thinks they are funny.
+- **The view.** One camera, high up where the player stands in film 1, looks over the old part to all the rest. It comes back in films 1, 2, 5 and 8 with exactly
+  the same framing, so that one sees the place change. Film 3 sees it from the other side.
+- **What is a ruin in the game is seen new.** Pumphus 3, the wagons, the small tanks, the settling basin, the pipe portals, the lorry and the column that fell. The player walks past them
+  between the films, and should recognise each one.
+- **The little spruce** with the red ribbon is in films 1, 2, 4, 5, 7 (in the background) and 8, a little taller each time. Nobody ever says anything about it. **The sign** goes
+  from `NYA DELEN` to `GAMLA DELEN` to `DELEN`.
+- **The cult stays in the background.** It is a staff committee with coffee and buns. Films 1, 2, 4, 5 and 6 show no hoods at all, film 3 one, film 7 a sleeve, and only film 8 the committee in the round hall. No chanting and no
+  rites. Nobody has a name or a face, and nobody goes on from film to film.
+- **One odd thing in a film at most** (a tug, a breath, a pat), over in a second or two, and nobody mentions it again. We never see what is down there.
+- **The red book** ends every film with a new paragraph, in a new handwriting. *Pressansvarig* (films 2, 6 and 8) is the running joke, and its answer is the player.
+- **Bensa** has film 7, and may be seen asleep somewhere in film 8. The game's texts call the cat *hon*: no text in the films says *han* or *hon*.
+- **Thriller and jokes, never horror.** Nobody is hurt. The jokes are dry, and nobody in the films thinks they are funny.
 - **Straight into the past.** Each film opens in its own time and doesn't show the place as it is today.
-- **An information film from the 1970s.** Drawn pictures are what the company tells, 3D is what really happened. Films 1 to 3 are drawn, and from
-  film 4 on reality breaks in more and more.
+- **An information film from the 1970s.** Drawn pictures are what the company tells, 3D is what really happened. Films 1 and 2 are drawn, and from
+  film 3 on reality breaks in more and more.
 - No narrator. All lines and cards are Swedish text on the screen, with room left to have the lines spoken later.
 - 2560 × 1440 at 60 frames a second.
 - **Music:** one song each, from `~/Music`; the path is in each script. The times in the beats are to be fitted to the song when a film is made. The songs are
