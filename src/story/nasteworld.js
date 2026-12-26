@@ -107,7 +107,7 @@ export function createNasteWorld(M, hooks) {
     // a spot that isn't to be used now: the way out through the gate, and the jokes on the jetty, which is shut
     off: s => s.id === 'exit' || s.id === 'ship' || s.id === 'quayhut' || s.id === 'kna' && !cult.may || side.off(s),
     use(s) {
-      if (s.id === 'kna' && cult.kneel()) return { sit: [KNEEL.x, KNEEL.y + 1.02, KNEEL.z], yaw: Math.PI, pitch: .16 }
+      if (s.id === 'kna' && cult.kneel()) return { sit: [KNEEL.x, KNEEL.y + 1.02, KNEEL.z], yaw: Math.PI, pitch: .16, kneel: true }
       return side.use(s)
     },
     // at the gate: out through it, on foot or at the wheel, once one may

@@ -20,6 +20,7 @@ import { HALL_TURN } from '../bathentry.js'
 import { LOOKS_OUT } from './bathtown.js'
 import { eyeAdapt, eyeLight, unpackLight } from './bathlight.js'
 import { BATHER, POOLS, ROOMS, ROOM_IDS, SLIDE_LENGTH, SPAWN, SPOTS, UP, createBather, floorAt, nearestSpot, roomAt, roomsSeen, slideAt, stepBather, waterAt, wayOut } from './bathplan.js'
+import { BACK_FLOAT_IN, BACK_FLOAT_OUT, CLIMB_TIME, SIT_DOWN_TIME, SLIDE_LAUNCH_TIME, STAND_UP_TIME, backFloat, climbOut, liesBack, sitPose, slideLaunch, standPose } from './bathanim.js'
 import { bathWalk } from './bathway.js'
 import { createBathEnv } from './bathsolids.js'
 import { createRipples } from '../ripples.js'
@@ -143,7 +144,14 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
   // (the way on foot to somewhere: footway.js)
   const way = { walk: bathWalk(env, { blocked: mission?.blocked }) }
   mission?.start({ scene, me, env, drop: (x, z, size, deep) => ripples.drop(x, z, size, deep) })
-  const eyes = new THREE.Vector3(), seat = new THREE.Vector3()
+  const eyes = new THREE.Vector3(me.x, me.y + BATHER.eye, me.z), seat = new THREE.Vector3()
+  const anim = {
+    kind: null, t: 0, side: 1, sound: 0,
+    from: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 },
+    to: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 },
+    now: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 },
+  }
+  const backF = { k: 0, pitch: 0, now: { dy: 0, pitch: 0, roll: 0, bob: 0 } }
   const onBlur = () => { drag = null }
   const captured = () => !!lock?.locked
   const onDown = e => { if (e.button === 0 && !captured()) drag = { x: e.clientX, y: e.clientY } }, onUp = () => { drag = null }
@@ -156,25 +164,61 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
   for (const [k, f] of [['pointerup', onUp], ['pointermove', onMove], ['blur', onBlur]]) addEventListener(k, f)
 
   const landingPool = () => POOLS.find(p => p.id === 'manet')
-  function standUp() {
+  function startAnim(kind, tx, ty, tz, tyaw = me.yaw, tpitch = me.pitch, side = 1) {
+    anim.kind = kind; anim.t = 0; anim.side = side; anim.sound = 0
+    anim.from.x = eyes.x; anim.from.y = eyes.y; anim.from.z = eyes.z; anim.from.yaw = me.yaw; anim.from.pitch = me.pitch
+    anim.to.x = tx; anim.to.y = ty; anim.to.z = tz; anim.to.yaw = tyaw; anim.to.pitch = tpitch
+    anim.now.x = eyes.x; anim.now.y = eyes.y; anim.now.z = eyes.z; anim.now.yaw = me.yaw; anim.now.pitch = me.pitch; anim.now.roll = 0
+  }
+  function finishClimb() {
+    me.x = anim.to.x; me.z = anim.to.z; me.y = anim.to.y
+    me.swim = false; me.under = false; me.dive = 0; me.vy = 0; me.wade = 0; me.pool = null; me.lift = 0; me.smooth = 0
+    anim.kind = null
+  }
+  function standUp(snap = reduce) {
     if (!sitting) return false
     sitting = null
-    if (saved) { Object.assign(me, saved); saved = null }
+    const dest = saved; saved = null
+    if (snap || !dest) {
+      anim.kind = null
+      if (dest) Object.assign(me, dest)
+      eyes.set(me.x, me.y + BATHER.eye + me.lift, me.z)
+    } else {
+      Object.assign(me, dest)
+      startAnim('stand', dest.x, dest.y + BATHER.eye, dest.z, me.yaw, me.pitch, 1)
+    }
     say(true)
     return true
   }
-  function sitDown(s) {
-    saved = { x: me.x, y: me.y, z: me.z }; sitting = s; seat.set(me.x, me.y + BATHER.eye, me.z)
-    me.yaw = s.yaw; me.pitch = s.pitch; say(true)
+  function sitDown(s, snap = reduce) {
+    saved = { x: me.x, y: me.y, z: me.z }; sitting = s
+    if (snap) {
+      anim.kind = null; seat.set(...s.at); eyes.copy(seat)
+      me.yaw = s.yaw; me.pitch = s.pitch
+    } else {
+      seat.copy(eyes)
+      startAnim('sit', s.at[0], s.at[1], s.at[2], s.yaw, s.pitch, Math.sin(s.yaw - me.yaw) >= 0 ? 1 : -1)
+    }
+    say(true)
   }
   function interact() {
-    if (exiting || slide) return false
+    if (exiting || slide || (anim.kind && anim.kind !== 'sit')) return false
     if (sitting) return standUp()
     const own = mission?.spot()
     if (own) { own.use(); say(true); return true }
     if (mission?.driving) return false
     const up = wayOut(me, out)
-    if (up) { me.x = up.x; me.z = up.z; me.y = up.y - .5; me.swim = false; onSound?.('drip'); say(true); return true }
+    if (up) {
+      if (reduce) {
+        me.x = up.x; me.z = up.z; me.y = up.y; me.swim = false; me.under = false; me.dive = 0; me.vy = 0; me.wade = 0; me.pool = null; me.lift = 0; me.smooth = 0
+        backF.k = 0; backF.pitch = 0
+        eyes.set(me.x, me.y + BATHER.eye, me.z)
+      } else {
+        startAnim('climb', up.x, up.y, up.z, me.yaw, me.pitch, Math.sin(me.yaw) >= 0 ? 1 : -1)
+        ripples.drop(me.x, me.z, .7, .2)
+      }
+      onSound?.('drip'); say(true); return true
+    }
     const s = nearestSpot(me, me.y + me.legs.h)
     if (!s) return false
     if (mission?.takes(s)) { say(true); return true }
@@ -182,19 +226,25 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     else if (s.kind === 'loyly') { loyly = 1; onSound?.('loyly') }
     else if (s.kind === 'shower') { showering = 7; spray.shower(s, UP); onSound?.('shower') }
     else if (s.kind === 'locker') { rooms[s.room].extra.locker?.toggle(); onSound?.('locker') }
-    else if (s.kind === 'slide') { slide = { s: 0, v: 1.6 }; onSound?.('slide'); say(true) }
+    else if (s.kind === 'slide') {
+      slideAt(0, out)
+      if (reduce) { slide = { s: 0, v: 1.6 }; me.yaw = out.yaw; me.pitch = out.pitch * .8; onSound?.('slide') }
+      else { startAnim('launch', out.x, out.y, out.z, out.yaw, out.pitch); onSound?.('wetstep') }
+      say(true)
+    }
     else if (s.kind === 'exit') { exiting = true; onExit?.() }
     mission?.used(s)
     return true
   }
   function say(force = false) {
-    const free = !sitting && !slide, own = free && mission?.spot(), away = own || mission?.driving, near = free ? own || (away ? null : nearestSpot(me, me.y + me.legs.h)) : null, edge = free && !away && wayOut(me, out)
-    const key = `${sitting?.id ?? ''}|${edge ? 'up' : near?.id ?? ''}|${near?.label ?? ''}|${!!slide}`
+    const busy = !!slide || (anim.kind && anim.kind !== 'sit')
+    const free = !sitting && !busy, own = free && mission?.spot(), away = own || mission?.driving, near = free ? own || (away ? null : nearestSpot(me, me.y + me.legs.h)) : null, edge = free && !away && wayOut(me, out)
+    const key = `${sitting?.id ?? ''}|${edge ? 'up' : near?.id ?? ''}|${near?.label ?? ''}|${busy}`
     if (!force && key === hintKey) return
     hintKey = key
     onState?.({
       sitting: sitting?.id ?? null, exit: EXIT,
-      prompt: sitting || slide ? null : edge ? 'Kliv upp' : near?.label ?? null, promptId: sitting ? 'stand' : edge ? 'up' : near?.id ?? null,
+      prompt: sitting || busy ? null : edge ? 'Kliv upp' : near?.label ?? null, promptId: sitting ? 'stand' : busy ? null : edge ? 'up' : near?.id ?? null,
     })
   }
 
@@ -295,19 +345,48 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     const c = homeClimate(climate, conditions, reduce, HALL_TURN), u = S.uniforms
     const k = keys.held
     input.f = (k.has('fwd') ? 1 : 0) - (k.has('back') ? 1 : 0); input.s = (k.has('right') ? 1 : 0) - (k.has('left') ? 1 : 0); input.run = !!keys.fast; input.jump = !!keys.jump; input.crouch = !!keys.crouch
-    const wasDeep = me.wade
+    const wasDeep = me.wade, settling = anim.kind === 'sit'
     let bob = 0, roll = 0
-    const driven = !slide && !sitting && !!mission?.drive(dt, input, eyes)
-    if (driven) { /* (the story has the eyes) */ } else if (slide) {
+    const driven = !slide && !sitting && !anim.kind && !!mission?.drive(dt, input, eyes)
+    if (driven) { /* (the story has the eyes) */ } else if (anim.kind === 'climb') {
+      const prevPitch = anim.now.pitch
+      climbOut(anim.t += dt, anim.from, anim.to, anim.side, anim.now)
+      me.pitch = clamp(me.pitch + (anim.now.pitch - prevPitch), -PITCH_MAX, PITCH_MAX)
+      eyes.set(anim.now.x, anim.now.y, anim.now.z); roll = anim.now.roll
+      if (!anim.sound && anim.t >= .48) { anim.sound = 1; onSound?.('wetstep') }
+      if (anim.t >= CLIMB_TIME) { finishClimb(); say(true) }
+    } else if (anim.kind === 'launch') {
+      const prevYaw = anim.now.yaw, prevPitch = anim.now.pitch
+      slideLaunch(anim.t += dt, anim.from, anim.to, anim.now)
+      me.yaw += anim.now.yaw - prevYaw; me.pitch = clamp(me.pitch + (anim.now.pitch - prevPitch), -PITCH_MAX, PITCH_MAX)
+      eyes.set(anim.now.x, anim.now.y, anim.now.z); roll = anim.now.roll
+      if (!anim.sound && anim.t >= .42) { anim.sound = 1; onSound?.('wade'); onSound?.('slide') }
+      if (anim.t >= SLIDE_LAUNCH_TIME) { anim.kind = null; slide = { s: 0, v: 1.6 }; say(true) }
+    } else if (anim.kind === 'stand') {
+      const prevPitch = anim.now.pitch
+      standPose(anim.t += dt, anim.from, anim.to, anim.side, anim.now)
+      me.pitch = clamp(me.pitch + (anim.now.pitch - prevPitch), -PITCH_MAX, PITCH_MAX)
+      eyes.set(anim.now.x, anim.now.y, anim.now.z); roll = anim.now.roll
+      if (anim.t >= STAND_UP_TIME) { anim.kind = null; me.lift = 0; me.smooth = 0; say(true) }
+    } else if (slide) {
       // down the tube: faster with the slope, slower round the bends, and out with a splash
       slideAt(slide.s, out)
       slide.v = clamp(slide.v + (-out.pitch * 11 - slide.v * .22) * dt, 1.4, 8.5); slide.s += slide.v * dt
       const yaw = out.yaw; let turn = yaw - me.yaw; turn = Math.atan2(Math.sin(turn), Math.cos(turn))
-      if (slide.s < 1.2) me.yaw = yaw; else me.yaw += turn * Math.min(1, dt * 7)
+      me.yaw += turn * Math.min(1, dt * 7)
       me.pitch += (out.pitch * .8 - me.pitch) * Math.min(1, dt * 5); roll = clamp(turn * .35, -.3, .3)
       eyes.set(out.x, out.y + .12, out.z)
       if (slide.s >= SLIDE_LENGTH) { const p = landingPool(); Object.assign(me, { x: out.x, z: out.z, y: p.level - 1.9, vy: 0 }); slide = null; ripples.drop(me.x, me.z, 1.3, .5); onSound?.('splash'); say(true) }
-    } else if (sitting) { seat.lerp(corner.set(...sitting.at), Math.min(1, dt * 5)); eyes.copy(seat) }
+    } else if (sitting) {
+      if (anim.kind === 'sit') {
+        const prevYaw = anim.now.yaw, prevPitch = anim.now.pitch
+        sitPose(anim.t += dt, anim.from, anim.to, anim.side, anim.now)
+        me.yaw += anim.now.yaw - prevYaw; me.pitch = clamp(me.pitch + (anim.now.pitch - prevPitch), -PITCH_MAX, PITCH_MAX)
+        seat.set(anim.now.x, anim.now.y, anim.now.z); roll = anim.now.roll
+        if (anim.t >= SIT_DOWN_TIME) { anim.kind = null; seat.set(...sitting.at) }
+      }
+      eyes.copy(seat)
+    }
     else {
       const x0 = me.x, z0 = me.z, event = stepBather(me, input, dt, env)
       if (mission?.blocked(me.x, me.z, me.y)) { me.x = x0; me.z = z0 }
@@ -319,12 +398,24 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
         // strokes and strides send rings; a swimmer rises and falls with them
         stroke += dt * (speed > .2 ? 1 + speed * .5 : .55)
         if (stroke > .42) { stroke = 0; ripples.drop(me.x - Math.sin(me.yaw) * .35, me.z - Math.cos(me.yaw) * .35, .34, speed > .2 ? .05 + speed * .02 : .012); if (speed > .8 && !me.under) onSound?.(me.swim ? 'stroke' : 'wade') }
-        if (me.swim && !me.under && !reduce) { bob = Math.sin(clock * 1.7) * .02 + Math.sin(clock * 2.9 + 1) * .012 * (1 + speed * .4); roll = Math.sin(clock * 1.7) * .006 * (1 + speed) }
+        if (me.swim && !me.under && !reduce) { const f = 1 - backF.k; bob = (Math.sin(clock * 1.7) * .02 + Math.sin(clock * 2.9 + 1) * .012 * (1 + speed * .4)) * f; roll = Math.sin(clock * 1.7) * .006 * (1 + speed) * f }
       } else if (!me.legs.up && speed > .5) { const n = Math.floor(me.stride / 1.5); if (n !== stroke) { stroke = n; onSound?.(ROOMS.aula.box[2] < me.z && me.y > 4 ? 'step' : 'wetstep') } if (!reduce) bob = Math.abs(Math.sin(me.stride / 1.5 * Math.PI)) * .022 }
       if (wasDeep > .3 && me.wade < .1) onSound?.('drip')
       eyes.set(me.x, me.y + BATHER.eye + me.lift + bob, me.z)
     }
-    if (mission) { mission.tick(dt, input, eyes, roomAt(eyes.x, eyes.z, eyes.y - 1)?.id ?? null, sitting?.id ?? null); roll += mission.roll }
+    // Floating back in Kupolen: ease into a starry-dome back-float without fighting mouse-look
+    const wantFloat = !reduce && !driven && !slide && !sitting && !anim.kind && liesBack(me, input)
+    const nextK = clamp(backF.k + (wantFloat ? dt / BACK_FLOAT_IN : -dt / BACK_FLOAT_OUT), 0, 1)
+    if (nextK > 0 || backF.k > 0) {
+      backF.k = nextK
+      backFloat(backF.k, clock, backF.now)
+      const dp = backF.now.pitch - backF.pitch
+      backF.pitch = backF.now.pitch
+      if (dp) me.pitch = clamp(me.pitch + dp, -PITCH_MAX, PITCH_MAX)
+      if (!anim.kind && !driven && !slide && !sitting) eyes.y += backF.now.dy + backF.now.bob
+      roll += backF.now.roll
+    }
+    if (mission) { mission.tick(dt, input, eyes, roomAt(eyes.x, eyes.z, eyes.y - 1)?.id ?? null, sitting?.id ?? null, settling); roll += mission.roll }
     camera.position.copy(eyes)
     euler.set(me.pitch, me.yaw, roll, 'YXZ'); camera.quaternion.setFromEuler(euler)
     camera.near = .07; camera.far = FAR; camera.updateProjectionMatrix(); camera.updateMatrixWorld()
@@ -442,24 +533,30 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     get sitting() { return sitting?.id ?? null },
     // stand (or float) somewhere, looking some way (pictures and debugging). y: near which floor
     look(x, z, yaw = me.yaw, pitch = me.pitch, y = 0) {
+      anim.kind = null; backF.k = 0; backF.pitch = 0
       if (sitting) { sitting = null; saved = null }
       slide = null; const floor = floorAt(x, z, y); Object.assign(me, createBather({ x, z, y: Number.isFinite(floor) ? floor : y, yaw, pitch }))
       const p = waterAt(x, z, me.y); if (p) stepBather(me, {}, 1, env)
+      eyes.set(me.x, me.y + BATHER.eye + me.lift, me.z)
       shot.room = null; settled = false; effects.dry()
     },
     sit(id) { const s = nearestSpot(me); if (s?.id === id) interact() },
     // where the player is and what they have changed there, as JSON; and back to it in a place just built (story/resume.js)
-    keep: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, dive: me.dive, sitting: sitting?.id ?? null, slide: slide && { ...slide }, mission: mission?.keep?.() ?? null }),
+    keep: () => ({
+      x: anim.kind === 'climb' ? anim.to.x : me.x, y: anim.kind === 'climb' ? anim.to.y : me.y, z: anim.kind === 'climb' ? anim.to.z : me.z,
+      yaw: me.yaw, pitch: me.pitch, dive: me.dive, sitting: sitting?.id ?? null,
+      slide: slide ? { ...slide } : anim.kind === 'launch' ? { s: 0, v: 1.6 } : null, mission: mission?.keep?.() ?? null,
+    }),
     back(k) {
       this.look(k.x, k.z, k.yaw, k.pitch, k.y)
       if (k.dive && me.pool) { me.dive = k.dive; stepBather(me, {}, .05, env) }
       const s = k.sitting && SPOTS.find(s => s.kind === 'sit' && s.id === k.sitting)
-      if (s) { sitDown(s); me.yaw = k.yaw; me.pitch = k.pitch }
+      if (s) { sitDown(s, true); me.yaw = k.yaw; me.pitch = k.pitch }
       slide = k.slide
       if (k.mission) mission?.back?.(k.mission)
       say(true)
     },
-    state: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, sitting: sitting?.id ?? null, sliding: !!slide || !!mission?.driving, air: me.legs.up, room: roomAt(me.x, me.z, me.y + .6)?.id ?? null, wade: me.wade, under: me.under, seen: [...seen], pool: me.pool?.id ?? null, mirror: mirrorPool?.id ?? null, lost: !!mission?.lost }),
+    state: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, sitting: sitting?.id ?? null, sliding: !!(slide || anim.kind === 'launch') || !!mission?.driving, air: me.legs.up, room: roomAt(me.x, me.z, me.y + .6)?.id ?? null, wade: me.wade, under: me.under, seen: [...seen], pool: me.pool?.id ?? null, mirror: mirrorPool?.id ?? null, lost: !!mission?.lost }),
     dispose,
   }
 }

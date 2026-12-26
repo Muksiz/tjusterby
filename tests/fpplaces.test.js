@@ -381,7 +381,7 @@ describe('the house as a place (homeworld.js)', () => {
       const from = place.state()
       expect(place.interact()).toBe(true); wait()
       expect(states.at(-1)).toEqual({ sitting: id, prompt: null, promptId: 'stand' })
-      expect(place.interact()).toBe(true)
+      expect(place.interact()).toBe(true); wait()
       const at = place.state()
       expect(at.sitting).toBe(null); expect(Math.hypot(at.x - from.x, at.z - from.z)).toBeLessThan(.05); expect(at.y).toBeCloseTo(from.y, 1)
     }

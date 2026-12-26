@@ -16,6 +16,10 @@ import { MOOD, SPAWN, planSteps } from './dcplan.js'
 import { createLifts, createMovers, gangStep, stairStep, whiteStep } from './dctricks.js'
 import { createLegs } from '../legs.js'
 import { WALK, createGround, createWalker, feet, roomsSeen, stepWalk } from './dcwalk.js'
+import {
+  HEMMA_BED_EYE, HEMMA_BESIDE_BED, HEMMA_WRONG_FACE, SHAFT_FALL_MIN, UNCANNY_RISE_TIME, VITA_GLIDE_TIME,
+  shaftRecover, shaftStrength, uncannyRise, vitaSeat,
+} from './dcanim.js'
 import { NO_ZOOM } from '../zoom.js'
 import { nightExposure } from '../daytime.js'
 import { smooth } from '../geo.js'
@@ -104,7 +108,38 @@ export async function buildDatacenterWorld({ el, keys, lock = null, zoom = NO_ZO
   // ---------- the walker ----------
   const me = createWalker(SPAWN), input = { f: 0, s: 0, run: false, jump: false, crouch: false }, euler = new THREE.Euler(0, 0, 0, 'YXZ'), view = new THREE.Matrix4(), seen = new Set(), exposure0 = renderer?.toneMappingExposure ?? 1
   const st = { loops: 0, found: false }, look = { room: '', bright: 1, near: 10, far: 60, fog: new THREE.Color(), want: new THREE.Color(), keyI: 0 }
-  let drag = null, near = null, told, leaving = false, step = 0, still = 0, echo = 0, ring = 0, filmed = 0, turned = false, dip = { room: '', at: 20, till: 0 }
+  let drag = null, near = null, told, leaving = false, sitting = null, step = 0, still = 0, echo = 0, ring = 0, filmed = 0, turned = false, dip = { room: '', at: 20, till: 0 }
+  // embodied animations (dcanim.js): big-fall knee recovery, Vita rummet CRT glide, and memory-house uncanny bed rise
+  const recover = { t: -1, strength: 0, now: { dy: 0, pitch: 0, roll: 0, pace: 1, done: true } }
+  const vita = { at: 0, dir: 0, told: false, spot: null, from: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }, saved: { x: 0, y: 0, z: 0 }, now: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 } }
+  const rise = { t: -1, from: { yaw: 0, pitch: 0 }, now: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 } }
+  const resetAnim = () => { sitting = null; rise.t = -1; vita.dir = 0; vita.at = 0; recover.t = -1; recover.now.dy = recover.now.pitch = recover.now.roll = 0; recover.now.pace = 1; recover.now.done = true }
+  const finishBed = (setYaw = false) => {
+    me.x = HEMMA_BESIDE_BED.x; me.z = HEMMA_BESIDE_BED.z
+    const f = G.floor('by', me.x, me.z, ROOMS.by.y, 1.6); if (f > -Infinity) me.y = f
+    me.legs = createLegs(); me.loose = false
+    if (setYaw) { me.yaw = HEMMA_WRONG_FACE; me.pitch = -.03 }
+    rise.t = -1; sitting = null; tell(true)
+  }
+  function standUp(now = reduce) {
+    if (!sitting) return false
+    if (sitting === 'computer') {
+      if (now) {
+        me.x = vita.saved.x; me.y = vita.saved.y; me.z = vita.saved.z
+        sitting = null; vita.dir = 0; vita.at = 0; tell(true)
+        return true
+      }
+      if (vita.dir > 0) { vita.dir = -1; tell(true) }
+      return true
+    }
+    if (sitting === 'bed') {
+      if (rise.t < 0) { rise.from.yaw = rise.now.yaw = me.yaw; rise.from.pitch = rise.now.pitch = me.pitch }
+      if (!now) { if (rise.t < 0) { rise.t = 0; tell(true) } return true }
+      finishBed(true)
+      return true
+    }
+    sitting = null; tell(true); return true
+  }
   const captured = () => !!lock?.locked, onBlur = () => { drag = null }, onDown = e => { if (e.button === 0 && !captured()) drag = { x: e.clientX, y: e.clientY } }, onUp = () => { drag = null }
   const onMove = e => {
     let dx, dy
@@ -114,18 +149,45 @@ export async function buildDatacenterWorld({ el, keys, lock = null, zoom = NO_ZO
   el.addEventListener('pointerdown', onDown); addEventListener('pointerup', onUp); addEventListener('pointermove', onMove); addEventListener('blur', onBlur)
   function tell(force = false) {
     near = null
-    const p = lifts.aboard(me)
-    if (p) near = { id: p.s.id, lift: true, prompt: 'Tryck' }
-    else if (!lifts.ride) { let best = 9; for (const s of plan.rooms[me.room].spots) { const d = Math.hypot(me.x - s.x, me.z - s.z); if (d < s.r && Math.abs(feet(me) - s.y) < 1.6 && d < best) { best = d; near = s } } }
-    const k = near ? `${me.room} ${near.id}` : ''
+    if (!sitting) {
+      const p = lifts.aboard(me)
+      if (p) near = { id: p.s.id, lift: true, prompt: 'Tryck' }
+      else if (!lifts.ride) { let best = 9; for (const s of plan.rooms[me.room].spots) { const d = Math.hypot(me.x - s.x, me.z - s.z); if (d < s.r && Math.abs(feet(me) - s.y) < 1.6 && d < best) { best = d; near = s } } }
+    }
+    const prompt = sitting
+      ? (sitting === 'bed' && rise.t < 0) || (sitting === 'computer' && vita.dir > 0 && vita.at >= 1) ? 'Res dig' : null
+      : near?.prompt ?? null
+    const promptId = sitting ? (prompt ? 'stand' : null) : near?.id ?? null
+    const k = sitting ? `sit:${sitting}:${prompt ?? ''}` : near ? `${me.room} ${near.id}` : ''
     if (!force && k === told) return
-    told = k; onState?.({ sitting: null, prompt: near?.prompt ?? null, promptId: near?.id ?? null, exit: '← Kör hem' })
+    told = k; onState?.({ sitting, prompt, promptId, exit: '← Kör hem' })
   }
   function interact() {
-    if (!near || leaving) return false
+    if (leaving) return false
+    if (sitting) return standUp()
+    if (!near) return false
     if (near.lift) { if (!lifts.go(me)) return false; sound('locker'); tell(); return true }
     if (near.exit) { if (!onExit) return false; leaving = true; onExit(); return true }
-    if (near.to) { const [room, x, z, yaw] = near.to; Object.assign(me, { room, x, z, y: ROOMS[room].y, yaw, legs: createLegs() }); sound('doorOpen'); tell(); return true }
+    if (near.bed) {
+      recover.t = -1; sitting = 'bed'; rise.t = -1
+      me.yaw = HEMMA_BED_EYE.yaw; me.pitch = HEMMA_BED_EYE.pitch
+      tell(true); return true
+    }
+    if (near.id === 'gem1' && me.room === 'vit') {
+      recover.t = -1; sitting = 'computer'
+      vita.from.x = me.x; vita.from.y = me.y + WALK.eye + me.lift; vita.from.z = me.z; vita.from.yaw = me.yaw; vita.from.pitch = me.pitch
+      vita.saved.x = me.x; vita.saved.y = me.y; vita.saved.z = me.z
+      vita.at = reduce ? 1 : 0; vita.dir = 1; vita.told = false; vita.spot = near
+      vita.now.yaw = me.yaw; vita.now.pitch = me.pitch
+      if (reduce) {
+        vitaSeat(vita.from, 1, vita.now)
+        me.yaw = vita.now.yaw; me.pitch = vita.now.pitch
+        vita.told = true
+        onNote?.({ title: near.speaks ? near.title : '', text: near.text }); sound('paper')
+      }
+      tell(true); return true
+    }
+    if (near.to) { const [room, x, z, yaw] = near.to; resetAnim(); Object.assign(me, { room, x, z, y: ROOMS[room].y, yaw, legs: createLegs() }); sound('doorOpen'); tell(); return true }
     if (near.title) { onNote?.({ title: near.speaks ? near.title : '', text: near.text }); sound(near.ring ? 'key' : 'paper') }
     return true
   }
@@ -196,19 +258,36 @@ export async function buildDatacenterWorld({ el, keys, lock = null, zoom = NO_ZO
   function update(clock, dt, camera) {
     const k = keys.held
     input.f = (k.has('fwd') ? 1 : 0) - (k.has('back') ? 1 : 0); input.s = (k.has('right') ? 1 : 0) - (k.has('left') ? 1 : 0); input.run = !!keys.fast; input.jump = !!keys.jump; input.crouch = !!keys.crouch
-    const push = me.room === 'kated' && Math.abs(me.x) < 7 && me.z < -34 ? [0, .75] : null
-    stepWalk(plan, G, me, input, dt, push)
+    if (!sitting) {
+      if (recover.t >= 0) {
+        recover.t += dt
+        shaftRecover(recover.t, recover.strength, recover.now)
+        if (recover.now.done) { recover.t = -1; recover.now.dy = recover.now.pitch = recover.now.roll = 0; recover.now.pace = 1 }
+        else { input.f *= recover.now.pace; input.s *= recover.now.pace; if (recover.now.pace < .3) input.jump = false }
+      }
+      const push = me.room === 'kated' && Math.abs(me.x) < 7 && me.z < -34 ? [0, .75] : null
+      stepWalk(plan, G, me, input, dt, push)
+    }
     // ----- what isn't right -----
     const did = lifts.step(me, dt)
     if (did === 'moved') G.live[me.room] ??= []
     if (did === 'start') sound('bump', .5)
     if (did === 'arrive') { sound('bell'); if (lifts.last === 'X') turned = !turned }
-    if (gangStep(st, me) || stairStep(me)) look.room = me.room === look.room ? look.room : ''
-    whiteStep(me)
+    if (!sitting) {
+      if (gangStep(st, me) || stairStep(me)) look.room = me.room === look.room ? look.room : ''
+      whiteStep(me)
+    }
     if (movers.step(me, dt)) sound('blinds')
     const foot = stepOf[me.room] ?? 'step'
-    if (me.landed) { step = 0; if (me.landed > 1.2) sound('bump', Math.min(1, me.landed / 8)); else sound(foot) }
-    if (me.pace > .5) { step += me.pace * dt; still = 0; if (step > (input.run ? 1.15 : .78) && !me.legs.up) { step = 0; sound(foot) } } else if (dt) { still += dt; if (still > .45 && still - dt <= .45 && /gang|papper|kulvert|arkiv|rod/.test(me.room)) echo = 2 }
+    if (!sitting && me.landed) {
+      step = 0
+      if (me.landed > 1.2) sound('bump', Math.min(1, me.landed / 8)); else sound(foot)
+      if (!reduce && me.landed > SHAFT_FALL_MIN) {
+        recover.strength = shaftStrength(me.landed); recover.t = 0
+        shaftRecover(0, recover.strength, recover.now)
+      }
+    }
+    if (!sitting && me.pace > .5) { step += me.pace * dt; still = 0; if (step > (input.run ? 1.15 : .78) && !me.legs.up) { step = 0; sound(foot) } } else if (!sitting && dt) { still += dt; if (still > .45 && still - dt <= .45 && /gang|papper|kulvert|arkiv|rod/.test(me.room)) echo = 2 }
     // (somebody stops a step or two after one)
     if (echo && still > 1 - echo * .22) { echo--; sound(foot) }
     if (me.room === 'kontor' && (ring -= dt) < 0) { ring = 5.5; sound('sms') }
@@ -225,9 +304,37 @@ export async function buildDatacenterWorld({ el, keys, lock = null, zoom = NO_ZO
     say.show(lifts.ride ? lifts.shown : plan.rooms[me.room].car ? plan.lifts.flatMap(l => l.stops).find(s => s.id === me.room).label : '−', 40, '#ff7a3c')
     queue.show(String((4294967295 + (turned ? Math.floor(clock / 7) % 2 : 0)) % 4294967296).replace(/\B(?=(\d{3})+$)/g, ' '), 68, '#ff5a3c')
 
-    const shake = reduce ? 0 : lifts.sway * .006, bob = reduce ? 0 : Math.sin(me.gone * 4) * .018 * Math.min(1, me.pace / 2)
-    camera.position.set(me.x + Math.sin(clock * 31) * shake, me.y + WALK.eye + me.lift + bob + Math.sin(clock * 43) * shake, me.z)
-    camera.quaternion.setFromEuler(euler.set(me.pitch, me.yaw, reduce ? 0 : lifts.roll, 'YXZ'))
+    let camRoll = reduce ? 0 : lifts.roll, camPitch = me.pitch
+    if (sitting === 'computer') {
+      if (vita.dir > 0 && vita.at >= 1 && input.f < 0) standUp()
+      vita.at = clamp(vita.at + vita.dir * dt / VITA_GLIDE_TIME, 0, 1)
+      const prevYaw = vita.now.yaw, prevPitch = vita.now.pitch
+      const p = vitaSeat(vita.from, vita.at, vita.now)
+      camera.position.set(p.x, p.y, p.z)
+      me.yaw += p.yaw - prevYaw; me.pitch = clamp(me.pitch + p.pitch - prevPitch, -PITCH_MAX, PITCH_MAX)
+      camPitch = me.pitch; camRoll = p.roll
+      if (vita.dir > 0 && vita.at >= 1 && !vita.told) {
+        vita.told = true
+        const s = vita.spot
+        onNote?.({ title: s.speaks ? s.title : '', text: s.text }); sound('paper'); tell(true)
+      }
+      if (vita.dir < 0 && vita.at <= 0) { sitting = null; vita.dir = 0; tell(true) }
+    } else if (sitting === 'bed' && rise.t >= 0) {
+      const prevYaw = rise.now.yaw, prevPitch = rise.now.pitch
+      const p = uncannyRise(rise.t += dt, rise.from, rise.now)
+      camera.position.set(p.x, p.y, p.z)
+      me.yaw += p.yaw - prevYaw; me.pitch = clamp(me.pitch + p.pitch - prevPitch, -PITCH_MAX, PITCH_MAX)
+      camPitch = me.pitch; camRoll = p.roll
+      if (rise.t >= UNCANNY_RISE_TIME) finishBed(false)
+    } else if (sitting === 'bed') {
+      camera.position.set(HEMMA_BED_EYE.x, HEMMA_BED_EYE.y, HEMMA_BED_EYE.z)
+    } else {
+      const shake = reduce ? 0 : lifts.sway * .006, bob = reduce ? 0 : Math.sin(me.gone * 4) * .018 * Math.min(1, me.pace / 2)
+      const recY = recover.t >= 0 ? recover.now.dy : 0
+      if (recover.t >= 0) { camPitch = clamp(me.pitch + recover.now.pitch, -PITCH_MAX, PITCH_MAX); camRoll += recover.now.roll }
+      camera.position.set(me.x + Math.sin(clock * 31) * shake, me.y + WALK.eye + me.lift + bob + recY + Math.sin(clock * 43) * shake, me.z)
+    }
+    camera.quaternion.setFromEuler(euler.set(camPitch, me.yaw, camRoll, 'YXZ'))
     camera.near = .05; camera.far = 260; camera.updateProjectionMatrix(); camera.updateMatrixWorld()
     view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     scene.fog.color.copy(look.fog); scene.fog.near = look.near; scene.fog.far = look.far; scene.background.copy(look.fog)
@@ -261,20 +368,28 @@ export async function buildDatacenterWorld({ el, keys, lock = null, zoom = NO_ZO
   const roomAt = (x, z, y) => rooms.find(r => !r.car && x > r.box[0] && x < r.box[1] && z > r.box[2] && z < r.box[3] && y > r.y - 2.5 && y < r.y + r.h - .5 && r.id !== 'schakt')?.id ?? (Math.abs(x) < 15 && Math.abs(z) < 15 && y > -110 ? 'schakt' : null)
   tell(true)
   return {
-    scene, fov: DC_FOV, update, hear, interact, dispose, sitting: null, plan, lifts, me, trick: st,
-    standUp: () => false,
+    scene, fov: DC_FOV, update, hear, interact, dispose,
+    get sitting() { return sitting },
+    plan, lifts, me, trick: st,
+    standUp,
     // (nothing here follows the shadow map's steps: its shadow is drawn once a room. Only the resolution can give)
     setQuality() {}, setBudget() {},
-    look(x, z, yaw = me.yaw, pitch = me.pitch, y = me.y) { const room = roomAt(x, z, y) ?? me.room; Object.assign(me, { x, z, y, yaw, pitch, room, legs: createLegs(), loose: false }); const f = G.floor(room, x, z, y, 1.6); if (f > -Infinity) me.y = f; st.found = true; look.room = ''; arrive() },
+    look(x, z, yaw = me.yaw, pitch = me.pitch, y = me.y) { resetAnim(); const room = roomAt(x, z, y) ?? me.room; Object.assign(me, { x, z, y, yaw, pitch, room, legs: createLegs(), loose: false }); const f = G.floor(room, x, z, y, 1.6); if (f > -Infinity) me.y = f; st.found = true; look.room = ''; arrive(); tell(true) },
     // where the player is and what they have changed there, as JSON; and back to it in a place just built (story/resume.js)
     // (the room is said: some lie where others do, and a lift's car is none of those look() finds)
-    keep: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, room: me.room, turned, loops: st.loops, found: st.found }),
+    keep() {
+      const x = sitting === 'bed' ? HEMMA_BESIDE_BED.x : sitting === 'computer' ? vita.saved.x : me.x
+      const y = sitting === 'computer' ? vita.saved.y : me.y
+      const z = sitting === 'bed' ? HEMMA_BESIDE_BED.z : sitting === 'computer' ? vita.saved.z : me.z
+      return { x, y, z, yaw: me.yaw, pitch: me.pitch, room: me.room, turned, loops: st.loops, found: st.found }
+    },
     back(k) {
       if (!plan.rooms[k.room]) return
+      resetAnim()
       Object.assign(me, { x: k.x, y: k.y, z: k.z, yaw: k.yaw, pitch: k.pitch, room: k.room, legs: createLegs(), loose: false })
       const f = G.floor(k.room, k.x, k.z, k.y, 1.6); if (f > -Infinity) me.y = f
-      turned = k.turned; st.loops = k.loops; st.found = k.found; look.room = ''; arrive()
+      turned = k.turned; st.loops = k.loops; st.found = k.found; look.room = ''; arrive(); tell(true)
     },
-    state: () => ({ x: me.x, y: feet(me), z: me.z, yaw: me.yaw, pitch: me.pitch, sitting: null, room: plan.rooms[me.room].name, id: me.room }),
+    state: () => ({ x: me.x, y: feet(me), z: me.z, yaw: me.yaw, pitch: me.pitch, sitting, room: plan.rooms[me.room].name, id: me.room }),
   }
 }

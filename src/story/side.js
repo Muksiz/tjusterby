@@ -126,12 +126,23 @@ const FRONT = TUB.long / 2 + .55, PAST = .45
 export function createTub(on) {
   let struck = -1
   const c = rideCurve(), o = {}, S = {
-    on: false, s: TUB_START, v: 0, a: 0, w: 0, t: 0, hits: 0, shake: 0, near: 0, air: null, home: true, o,
+    on: false, boarding: false, s: TUB_START, v: 0, a: 0, w: 0, t: 0, hits: 0, shake: 0, near: 0, air: null, home: true, o,
     get k() { return S.s / c.l },
-    start() { struck = -1; Object.assign(S, { on: true, s: TUB_START, v: PUSH, a: 0, w: 0, t: 0, hits: 0, shake: 0, near: 0, air: null, home: false }); c.at(S.s, o) },
+    start(board = false) { struck = -1; Object.assign(S, { on: true, boarding: !!board, s: TUB_START, v: board ? 0 : PUSH, a: 0, w: 0, t: 0, hits: 0, shake: 0, near: 0, air: null, home: false }); c.at(S.s, o) },
+    // while climbing in at the top: rock the suspended drum under the rider's weight without launching down the pipe yet
+    rock(dt, impulse = 0) {
+      if (!S.boarding) return
+      S.w += impulse
+      for (let left = dt; left > 1e-5; left -= 1 / 60) {
+        const h = min(left, 1 / 60)
+        S.w += (-sin(S.a) * 9 - S.w * 2.8) * h; S.a += S.w * h
+        if (abs(S.a) > 1.1) { S.a = 1.1 * Math.sign(S.a); S.w *= -.3 }
+      }
+    },
+    launch() { if (!S.boarding) return; S.boarding = false; S.v = PUSH; S.t = 0 },
     // lean: -1 left .. 1 right
     step(dt, lean) {
-      if (!S.on) return
+      if (!S.on || S.boarding) return
       for (let left = dt; left > 1e-5 && S.on; left -= 1 / 60) {
         const h = min(left, 1 / 60); S.t += h; S.shake = max(0, S.shake - h * 1.8)
         if (S.air) { fly(h); continue }
