@@ -9,6 +9,8 @@ export function oilWalk({ standAt, floorAt, ground, push, railed, cellAt }, { sh
   const p = { x: 0, z: 0 }
   // (h: the floor one ends up on, or -Infinity)
   const spots = keep((x, z, y, q) => { push(x, z, y, q, BODY.r, JUMP.kerb); q.h = shut(q, y, BODY.r) ? -Infinity : standAt(q.x, q.z, y) }, () => ({ x: 0, z: 0, h: 0, from: NaN }))
+  // the floor a ladder's end stands on: its foot may be told a slab's height too low, and from there no step back would fit
+  const landed = (x, z, y) => { const h = floorAt(x, z, y); return Math.abs(h - y) < .3 ? h : y }
   return {
     begin: spots.clear,
     rise: BODY.step,
@@ -31,8 +33,8 @@ export function oilWalk({ standAt, floorAt, ground, push, railed, cellAt }, { sh
       const c = cellAt(a.x, a.z), up = lift()
       if (c) for (const l of c.ladders) {
         const cost = (l.y1 - l.y0) * 1.5 + 2
-        if (Math.abs(l.y0 - a.y) < .7 && Math.hypot(a.x - l.x, a.z - l.z) < .8) add(l.tx, l.y1, l.tz, cost)
-        if (Math.abs(l.y1 - a.y) < .7 && Math.hypot(a.x - l.tx, a.z - l.tz) < .8) add(l.x, l.y0, l.z, cost)
+        if (Math.abs(l.y0 - a.y) < .7 && Math.hypot(a.x - l.x, a.z - l.z) < .8) add(l.tx, landed(l.tx, l.tz, l.y1), l.tz, cost)
+        if (Math.abs(l.y1 - a.y) < .7 && Math.hypot(a.x - l.tx, a.z - l.tz) < .8) add(l.x, landed(l.x, l.z, l.y0), l.z, cost)
       }
       if (up && Math.hypot(a.x - up.x, a.z - up.z) < up.half) for (const [from, to] of [[up.y0, up.y1], [up.y1, up.y0]]) if (Math.abs(a.y - from) < .7) add(up.x, to, up.z, 12)
     },

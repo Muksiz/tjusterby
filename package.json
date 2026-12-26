@@ -10,7 +10,7 @@
     "inspect-model": "bun cinematics/review.js inspect-model",
     "preview-film": "bun cinematics/review.js preview-film",
     "render-film": "bun cinematics/review.js render-film",
-    "films": "bun cinematics/render.js --film drive745 && bun cinematics/render.js --film nightfall",
+    "films": "bun cinematics/render.js --film drive745 && bun cinematics/render.js --film nightfall && bun cinematics/render.js --film arkivet-1-farleden && bun cinematics/render.js --film arkivet-2-nya-delen && bun cinematics/render.js --film arkivet-3-nattvakten && bun cinematics/render.js --film arkivet-4-fyrahundra && bun cinematics/render.js --film arkivet-5-gamla-delen && bun cinematics/render.js --film arkivet-6-hemlig-last",
     "dev": "vite",
     "build": "vite build",
     "build:editor": "vite build --config vite.editor.config.js",

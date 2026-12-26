@@ -80,6 +80,13 @@ describe('the refinery', () => {
     const [sx, sz] = fromHarbour(SHIP_AT.x, SHIP_AT.z); expect(shipShot({ x: EDGE.x, y: STORE.h + 1.66, z: EDGE.z, yaw: atan2(EDGE.x - sx, EDGE.z - sz), pitch: -.1 })).toBe('good')
     M.photos.skepp = 'x'; walked(goals('naste')); M.end = 'kna'; walked(goals('naste'), { x: up.x, y: up.y, z: up.z })
   }, 60000)
+  test('up and down the ladders that stand on a slab, higher than their foot is told to be', () => {
+    const slabs = site.ladders.filter(l => abs(env.floorAt(l.x, l.z, l.y0) - l.y0) > .05); expect(slabs.length).toBeGreaterThan(0)
+    for (const l of slabs) {
+      const top = { x: l.tx, y: l.y1, z: l.tz }
+      expect([l.x, l.z, find(walk, from, [{ ...top, r: 1 }]).there, find(walk, top, [{ x: from.x, z: from.z, y: null, r: 2 }]).there]).toEqual([l.x, l.z, true, true])
+    }
+  }, 60000)
   test('not through what the story keeps shut, and by the lift for whoever has the card', () => {
     const shut = oilWalk(env, { shut: (o, y, r) => y < STORE.door.h && barred(o, DOORWAY, -.3, .2, STORE.door.w / 2, r) })
     const inside = [{ x: STORE.x0 + 6.5, z: STORE.door.z, y: null, r: .8 }], through = w => w.points.some((p, i) => i && abs(p.z - STORE.door.z) < STORE.door.w && (w.points[i - 1].x - STORE.x0) * (p.x - STORE.x0) < 0)

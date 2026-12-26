@@ -209,7 +209,7 @@ Eleven things to do in the refinery, in any order and all optional (`src/story/s
 
 | Side mission | How it plays | Reward |
 |---|---|---|
-| **Arkivet 1975** | Eight boxes of papers are spread over the site, the first at the top of the flare's tower. Each is one page to read. | Together they show that the eight robed figures were there in 1975, and where they meet. |
+| **Arkivet 1975** | Eight boxes of papers are spread over the site, the first at the top of the flare's tower. Each is one page to read. Eight films are planned in their place. They open with a survey of the tanker channel. Näste receives crude oil by sea and refines it into petrol and diesel. The first two are drawn and the rest use Three.js. The first six can be rendered ([cinematics](../cinematics/README.md#arkivet-1975)). | Together they show that the eight robed figures were there in 1975, and where they meet. |
 | **Nattskiftets kaffe** | Göran, alone in Södra kontrollen, takes the player for the new guy and wants coffee from the control building, some 300 m away. Running, jumping, climbing and crashing spill it; under half a cup, and it's back for more. | A card for the staff lift in the flare's tower. It works once the player has been up the other way. |
 | **Släck facklan** | A note in the shelter in the forest asks for three valves in order: the one that sings, the one that weeps, the one that freezes. A wrong one makes the flare roar and starts it over. | The flame goes out and the refinery turns darker. Any valve lights it again. |
 | **Rörloppet** | A chalked bicycle course of 17 gates round the site. A lamp rides ahead at the pace of the best time. | The board: Siv 1:34,0, Göran 1:51,5, Kaj 2:26,2. |

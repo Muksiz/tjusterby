@@ -74,3 +74,10 @@ and the throttle of a recorded Volvo D24 (`engine745.js`, a bank of loops played
 The music starts at 38.50 s and fades over the last 2.5 seconds of the 2:05.46 cut, during the instrumental break after the first chorus.
 
 The two-file `example/` film demonstrates the shared interface.
+
+## Arkivet 1975
+
+The [series guide](../../cinematics/ARKIVET.md) covers the eight scripts. Only films 1 and 2 use the illustrated gallery on a
+Three.js plane. Film 3 begins the six fully 3D films with a separate 1968 refinery set. None import the game world.
+The first six share `cinematics/arkivet-lib/` and render at 1920 × 1080, 30 fps. `bun run films` writes their game copies
+to `public/story/arkivet-1.mp4` through `arkivet-6.mp4`. Playback in the side mission is still planned.
