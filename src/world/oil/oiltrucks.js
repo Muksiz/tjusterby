@@ -7,7 +7,7 @@ import { X, Z, GATE_AT, LOTS, PARK, BARS } from './oilplan.js'
 
 // (cab, tank: how high their roofs are, to be stood on: tests/carjump.test.js)
 export const TRUCK = { front: 9.4, back: 9.4, half: 1.35, kingpin: 3.77, trailer: 10.97, cab: 5.06, tank: 4.61 }
-const BENDS = 11
+const BENDS = 11, SEES = 32 // (how far off a place where two ways meet a tanker looks out for others)
 // a polyline with its corners rounded, evenly spaced points half a metre apart: { p: [[x, z]...], length }
 export function route(pts, R = BENDS) {
   const line = []
@@ -26,6 +26,30 @@ export function route(pts, R = BENDS) {
     left -= l
   }
   return { p, length: (p.length - 1) * .5 }
+}
+// where road b crosses road a or comes in on it, after they have been apart: [{ a, b: how far along each it begins, a1, b1: and
+// how far along each a tanker's back must be to be out of it }]. Two that come in together keep to one lane from there on, and
+// the one behind sees the one ahead (blocked, below)
+const NEAR = 4.4, STEP = 2, MERGED = 12, EDGE = 6
+export function meetings(a, b) {
+  const out = []
+  let open = []
+  for (let s = 0; s <= a.length; s += STEP) {
+    const [x, z] = a.p[s * 2], next = []
+    // (b may pass here more than once: each time is a meeting of its own)
+    for (let k = 0, u = -1, best = NEAR; k <= b.length + STEP; k += STEP) {
+      const q = b.p[k * 2], d = q && Math.abs(q[0] - x) < NEAR ? Math.hypot(q[0] - x, q[1] - z) : NEAR
+      if (d < NEAR) { if (d < best) { best = d; u = k } continue }
+      if (u < 0) continue
+      let m = open.find(m => Math.abs(m.last - u) <= 12)
+      if (!m) out.push(m = { a: s, a1: s, b: u, b1: u, last: u })
+      m.last = u; m.a1 = s; m.b = Math.min(m.b, u); m.b1 = Math.max(m.b1, u); next.push(m); u = -1; best = NEAR
+    }
+    open = next
+  }
+  // (a tanker that stands at its bay or in its lot is not in the place yet)
+  const from = (r, s) => s > r.stop + TRUCK.front ? Math.max(s - EDGE, Math.min(s, r.stop + TRUCK.front + 1)) : s - EDGE
+  return out.filter(m => m.a > 0 && m.b > 0).map(m => ({ a: from(a, m.a), b: from(b, m.b), a1: Math.min(m.a1, m.a + MERGED) + EDGE, b1: Math.min(m.b1, m.b + MERGED) + EDGE }))
 }
 const gz = GATE_AT.z, inZ = gz + GATE_AT.lane, outZ = gz - GATE_AT.lane, wx = X(TERMINAL.in) + 2, ex = X(TERMINAL.out) - 3, bx = X(BAY_X)
 // the way in and out, a bay or a place in the park each; stop: how far along it stands to load or to rest
@@ -91,6 +115,39 @@ export function createTrucks({ road, rnd = Math.random, count = 6 } = {}) {
     }
   }
   // is a circle in the way of truck t, within `reach` ahead along its own road
+  // how far truck t may go before it must wait for another one that is in a place where their ways meet, or has been let go
+  // first there (turn.first: the nearer one when both came near, so that they don't both hesitate). Which places those are is
+  // worked out the first time two ways are driven at once (a way is one truck's at a time: pick)
+  const met = new Map(R.bays.concat(R.lots).map(r => [r, new Map()]))
+  function meet(a, b) {
+    let l = met.get(a).get(b)
+    if (!l) {
+      l = meetings(a, b).map(m => ({ ...m, turn: { first: null } })); met.get(a).set(b, l)
+      met.get(b).set(a, l.map(m => ({ a: m.b, b: m.a, a1: m.b1, b1: m.a1, turn: m.turn })))
+    }
+    return l
+  }
+  function room(t) {
+    let least = Infinity
+    for (const q of list) {
+      if (q === t || q.out) continue
+      const l = meet(t.route, q.route)
+      for (let i = 0; i < l.length; i++) {
+        const m = l[i], d = m.a - t.s - TRUCK.front, e = m.b - q.s - TRUCK.front
+        if (d > SEES || e > SEES || t.s - TRUCK.back > m.a1 || q.s - TRUCK.back > m.b1) { m.turn.first = null; continue }
+        // (it is in it already, or has a stop to make before it)
+        if (d < 0 || t.dwell >= 0 && t.route.stop < m.a) continue
+        if (e > 0) {
+          if (q.dwell >= 0 && q.route.stop < m.b) continue
+          // (nobody waits for one that somebody stands before)
+          if (q.honk > 3) m.turn.first = t; else m.turn.first ??= d < e || d === e && t.id < q.id ? t : q
+          if (m.turn.first === t) continue
+        }
+        least = Math.min(least, d)
+      }
+    }
+    return least
+  }
   const o = [0, 0]
   function blocked(t, x, z, r, reach) {
     if (Math.hypot(x - t.x, z - t.z) > reach + 14) return false
@@ -118,6 +175,8 @@ export function createTrucks({ road, rnd = Math.random, count = 6 } = {}) {
         r.bars.forEach((s, i) => { if (s === null) return; const d = s - t.s - TRUCK.front; if (d > -22 && d < 24) { up[i] = true; want = Math.min(want, 4.2); if (d > 0 && bars[i] < .85) want = Math.min(want, Math.sqrt(Math.max(0, d - 2.5)) * 1.7) } })
         if (t.dwell >= 0 && t.s < r.stop + .2) { const d = r.stop - t.s; if (d < 30) want = Math.min(want, Math.max(.25, Math.sqrt(Math.max(0, d)) * 1.6)); if (d < .3) { if (!t.loading) { t.loading = true; t.dwell = t.bay ? 24 + rnd() * 22 : 40 + rnd() * 70 } } }
         if (t.loading) { want = 0; t.dwell -= dt; if (t.dwell <= 0) { t.loading = false; t.dwell = -1; t.s = Math.max(t.s, r.stop + .25) } }
+        // (where another's way meets its own they go one at a time)
+        const clear = room(t); if (clear < SEES) want = Math.min(want, Math.sqrt(Math.max(0, clear - 1.5)) * 1.7)
         // (whoever is ahead: trucks, seen at their front, middle and back; after a long wait the one with the lower number goes)
         const reach = 7 + t.v * 1.6
         let by = false
