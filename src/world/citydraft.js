@@ -4,6 +4,7 @@
 // The real grid stands square in one frame: u along Mannerheimgatan (east), v towards the south-east down the river, from
 // where Fredsgatan meets Mannerheimgatan. All positions from OpenStreetMap measured in it (units, 8 m each).
 import { SIGHTS } from './sights.js'
+import { NYBY, yardSights } from './industry.js'
 import { MARKET, STRANDBODAR, CATHEDRAL_HILL, BELL_TOWER_OFFSET } from './props.js'
 import { OLD_STREETS } from './oldstreets.js'
 import { BUS_ST, kungsAtGate, snigelAtGate } from './land.js'
@@ -57,10 +58,12 @@ const SHOP_TIPS = {
   'LAMPLUCKAN': 'Syns långt om kvällen', 'GOLV-GUNNAR': 'Knarrar gör bara Gunnar', 'SKO-OUTLET': 'Billigt, om man har fyrtiosju i fot', 'EL-ELSA': 'Rör inget innan Elsa har sagt till',
   'DJUR & DAGGMASK': 'Halva kundkretsen metar, den andra halvan matar', 'VERKTYGSLADAN': 'Man går in för en borr och kommer ut med tre',
   'TRÄGLÄDJE': 'Plank, lister och lukten av båda', 'BIL-SAKEN': 'Torkarblad, vax och goda råd', 'BEGAGNAT & BRA': 'Det ena är säkert', 'BILPALATSET': 'Provkör gärna. Kör tillbaka också',
+  'NYBY PLÅT': 'Raka plåtar in, böjda plåtar ut', 'KRANCENTRALEN': 'Högst i byn, när bommen är uppe', 'SVETS & SON': 'Sonen är sextiotvå', 'PUMPSERVICE': 'Något läcker alltid någonstans',
+  'KULLO RÖR': 'Hål med stål omkring, på metervara',
   'SKRUV-VERNER': 'Säljer per kilo. Verner räknar inte', 'BRANDSTATIONEN': 'Bilarna tvättas oftare än de rycker ut, och det är meningen',
 }
 // every shop, hall and school on a lot of its own, [id, lot]
-export const LOTS = [...(PLAN.biz ?? []).map((b, i) => ['biz' + i, b]), ...(SPLAN.biz ?? []).map((b, i) => ['biz' + (100 + i), b])]
+export const LOTS = [...(PLAN.biz ?? []).map((b, i) => ['biz' + i, b]), ...(SPLAN.biz ?? []).map((b, i) => ['biz' + (100 + i), b]), ...(CITY === 'b' ? NYBY : []).map((b, i) => ['biz' + (200 + i), b])]
 export const centre = (x, z) => { const p = uv(x, z); return (CITY === 'b' && (inBox(p, [-60, 43.5, -97, 1]) || inBox(p, [12, 43.5, -54, 1]))) || inBox(p, [-36, 79, -4, 54]) || inBox(p, [-36, 43.5, 53, 105.5]) || inBox(p, [43, 56, 55, 74]) || inBox(p, [-94, -56, -2, 50]) || inBox(p, [-84, -60, 50, 82]) }
 // Old Borgå, which props.js plans itself
 export const oldTown = (x, z) => CITY !== 'b' && uv(x, z)[1] < 1 && (x >= 1696 || z < 272) && (Math.hypot(x - 1754, z - 265) <= 78 || (x >= 1672 && x <= 1834 && z >= 160 && z <= 284))
@@ -283,6 +286,7 @@ export function draftPlaces(places, SITES, SPURS) {
     inn: [[-5.9, 18], [-5.6, 15.5], [-4.4, 12.6], [-2.4, 10], [-.7, 7], [0, 3.5], [0, 0], [0, -2]], inE: [[-8.5, 2], [-8.3, 7], [-6.6, 11], [-3.4, 12.3], [-.8, 10], [0, 6], [0, 2], [0, -2]],
     stop: [0, -2], outt: [[0, -2], [0, -4], [-.9, -6.4], [-2.7, -9], [-4.9, -11.4], [-5.9, -14]], outE: [[0, -2], [0, -5], [-1, -8], [-3.4, -9.9], [-6.4, -9.2], [-8.2, -6.6], [-8.5, -3]] })
 }
+if (CITY === 'b') SIGHTS.push(...yardSights())
 if (CITY === 'b') SIGHTS.push({ id: 'depa', name: 'Borgå bussdepå', tip: 'Här sover bussarna, utom nattbussen', x: 1394.2, z: 283.6, a: 1.058, w: 33, d: 25 })
 if (CITY === 'b') for (const b of KUNGS_SHOPS) SIGHTS.push({ id: b.id, name: signName(b.sign), tip: SHOP_TIPS[b.sign] ?? 'Öppet till sex, lördagar till tre', x: b.x, z: b.z, a: b.a, w: b.w, d: b.d })
 

@@ -361,7 +361,7 @@ export function dirtWorks(L, group, HAULS, TIPS, stopSpurs = []) {
   // väglag's order is being driven (tips)
   const earthMat = standardMat({ color: 0x7a6448, roughness: 1, flatShading: true })
   const gravelMat = standardMat({ color: 0x9a9894, roughness: 1, flatShading: true })
-  const piles = Object.values(TIPS).map(([a, b]) => {
+  const piles = Object.values(TIPS).map(({ 0: a, 1: b, paved }) => {
     const g = dirtRoad(a, tipEnd([a, b])), d = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / d, (b[1] - a[1]) / d]
     g.visible = true
     // the turning patch: a round of dirt where the spur ends (threePoint swings about 3 either side)
@@ -395,6 +395,8 @@ export function dirtWorks(L, group, HAULS, TIPS, stopSpurs = []) {
       geo.computeVertexNormals()
       const m = new THREE.Mesh(geo, earthMat); m.position.set(ox, 0, oz); m.castShadow = m.receiveShadow = true; pile.add(m)
     }
+    // (in a yard, on its own paving: the pile alone: industry.js yardTips)
+    if (paved) g.clear()
     pile.position.set(b[0], Math.min(...[[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].map(([x, z]) => L.height(b[0] + x, b[1] + z))) - .15, b[1]); pile.rotation.y = Math.atan2(u[0], u[1])
     g.add(pile)
     return pile

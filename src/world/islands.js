@@ -11,7 +11,6 @@ export const ISLANDS = {
   main: [
     { at: [2697, 533], arm: [2691, 523], from: 10, to: 18, w: 1.4 }, // K24, Karhukorpivägen
     { at: [2697, 533], arm: [2710, 535], from: 9, to: 16, w: 1.4 }, // K24, Björkdalsvägen
-    { at: [2227, 1185], arm: [2239, 1183], from: 9.5, to: 16, w: 1.3 }, // K42, Brännängsvägen
     { at: [2172, 776], arm: [2183, 782], from: 13, to: 20, w: 1.2 }, // K20, Ebbovägen
     { at: [-200, 1353], arm: [-201, 1341], from: 11, to: 19.5, w: 1.4 }, // K37, Norra Boxvägen
   ],

@@ -9,6 +9,7 @@ import {
 } from './land.js'
 import { AIR } from './data.js'
 import { CITY, OUTLINE, inPoly, inSouth } from './citydraft.js'
+import { yardTips } from './industry.js'
 import { GATE, BAYS, BAY_X, TERMINAL } from './refineryplan.js'
 import { hopPieces } from './motorway.js'
 import { planner, spurNear, shoreSpur, pointOn, nearJunction } from './ways.js'
@@ -202,6 +203,8 @@ export function placeDirt(P, clear, rail = null, wet = null) {
     if (sp) TIPS[k] = sp
     else if (CITY) delete TIPS[k]
   }
+  // (and the ones in the industry's yards: industry.js)
+  if (CITY === 'b' && roadD) Object.assign(TIPS, yardTips(roadD))
   // the snow tip down to the river (wet(x, z): water; none without it)
   for (const k of Object.keys(SNOW_TIPS)) delete SNOW_TIPS[k]
   if (wet) for (const [k, [at, to]] of Object.entries(SNOW_TIP_SPEC)) {
@@ -599,7 +602,7 @@ export function fleetRoutes(L, kit, P = planner(L.net.graph)) {
   ;(routes.lastbilHem ?? []).forEach((Q, i) => goal(Q, 'Hem till Kullo åkeri', null, `TANK:hem-${i + 1}`))
   ;(routes.naste ?? []).forEach((Q, i) => goal(Q, Q.dest ?? 'Av kartan', 'Till Nästes lastning', `NASTE:bort-${i + 1}`))
   ;(routes.nasteHem ?? []).forEach((Q, i) => goal(Q, 'Till Nästes lastning', null, `NASTE:hem-${i + 1}`))
-  const TIP_NAMES = { skoldvik: 'Sköldvik', tjusterby: 'Tjusterby', borga: 'Borgå', hindhar: 'Hindhår', svino: 'Svinö' }
+  const TIP_NAMES = { skoldvik: 'Sköldvik', tjusterby: 'Tjusterby', borga: 'Borgå', hindhar: 'Hindhår', svino: 'Svinö', asfalt: 'Kullo' }
   for (const [k, Q] of Object.entries(routes.dumpers)) goal(Q, `Tippar i ${TIP_NAMES[k] ?? k}`, 'Hem till Box Schakt, lastar', `DUMP:${k}`)
   const stopName = id => { const [t, k] = id.split(':'); return t === 'tip' ? `tippen i ${TIP_NAMES[k] ?? k}` : t === 'pile' ? PILE_NAMES[k] ?? k : t === 'pit' ? PIT_NAMES[k] ?? k : `snötippen vid ${TIP_NAMES[k] ?? k}` }
   for (const [id, Q] of Object.entries(routes.legs)) goal(Q, `Till ${stopName(Q.to)}`, null, `DUMP:${id}`)

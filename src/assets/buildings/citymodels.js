@@ -166,7 +166,7 @@ function kraftverk() {
 const ASPHALT = 0x6d6e70, LINE = 0xe8e6de, CAR = [0xe9e9e6, 0x22262b, 0x9aa3aa, 0xa8322a, 0x3f5c7a, 0x2f5d46]
 const hexs = c => '#' + c.toString(16).padStart(6, '0')
 // a parked car, simple: body, cabin, wheels
-function car(b, x, z, ry, col) {
+export function car(b, x, z, ry, col) {
   const c = Math.cos(ry), s = Math.sin(ry), at = (u, v) => [x + u * c + v * s, z - u * s + v * c], put = (col, u, y, v, w, h, d) => { const [px, pz] = at(u, v); b(col, px, y, pz, w, h, d, { ry }) }
   put(col, 0, .42, 0, 1.45, .55, 3.2); put(0x2b3036, 0, .95, -.1, 1.3, .5, 1.7); put(col, 0, 1.42, -.1, 1.25, .06, 1.5)
   for (const v of [-1, 1]) put(0x17191b, 0, .12, v, 1.5, .5, .55)
