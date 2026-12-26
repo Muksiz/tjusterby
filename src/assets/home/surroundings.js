@@ -4,7 +4,7 @@
 // are seen against something. The air between turns it all pale and blue. Everything stands in the house's metres.
 import * as THREE from 'three/webgpu'
 import { Fn, attribute, cameraPosition, float, max, mix, normalize, positionWorld, pow, sin, smoothstep, texture, uniform, varying, vec2, vec3, vec4 } from 'three/tsl'
-import { PER, bales, WHOLE, canopy, createHomeVista, farTrees, grain, homeGreenery, homeGrid, homeHouses, homeRoads, parkBy, poles, roadway, skylineOf, toMap } from '../../world/home/homevista.js'
+import { PER, bales, WHOLE, canopy, createHomeVista, farTrees, grain, homeGreenery, homeGrid, homeHouses, homeRoutes, parkBy, poles, roadway, skylineOf, toMap } from '../../world/home/homevista.js'
 import { rng } from '../../world/geo.js'
 import { HOME_LAYOUT } from '../../world/home/homeplan.js'
 import { KINDS as LANES } from '../../world/lanes.js'
@@ -198,7 +198,7 @@ export function* surroundingsSteps(map, { above, below, haze, clear, low = false
   if (bay) group.add(buildSea(air, land, { level: vista.sea, mirrored: () => 0 }))
   for (const l of lights) l.wet = false
   group.add(buildGlows(air, [], lights, vista.sea))
-  const traffic = buildTraffic(air, homeRoads(vista).filter(q => q.w > 5), still.map(([h, turn]) => parkBy(land, houses, h, turn, roadD, green)).filter(Boolean), low ? 3 : 7, vista.y)
+  const traffic = buildTraffic(air, homeRoutes(vista, { low }), still.map(([h, turn]) => parkBy(land, houses, h, turn, roadD, green)).filter(Boolean), null, vista.y)
   if (traffic) group.add(...traffic.meshes)
 
   return {

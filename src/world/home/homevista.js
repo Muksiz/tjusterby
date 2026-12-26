@@ -2,7 +2,8 @@
 // the garden's fence to the horizon: its fields, farms and roads, the woods on its hills, and what of all that can be seen
 // from there. No DOM, no three.js (tests/homevista.test.js); drawn by assets/home/surroundings.js.
 // map: index.js's surroundings, or the story's (story/view.js homeView), whose far is the rest of the board, coarser.
-import { rng, smooth, lump } from '../geo.js'
+import { rng, smooth, slicePolyline, lump } from '../geo.js'
+import { joinWays } from '../drivepast.js'
 import { HOME_LAYOUT } from './homeplan.js'
 import { VIEW_RADIUS, homeTerrain } from './homeview.js'
 import { HOME_SCALE as PER } from './homelayout.js'
@@ -95,6 +96,17 @@ export function homeRoads(vista, reach = 420) {
     if (run.length > 1) out.push(run)
     return out.map(line => ({ line, w: r.w * PER, name: r.name }))
   })
+}
+// What drives past the house, as createDriving's routes: now and then a car on Tjusterbyvägen, which turns out on Kungsvägen
+// and goes on along it, north or south, and those that keep to Kungsvägen. They come and go where neither the garden nor the
+// loft sees them. (No other road is seen from there: nothing drives on them.)
+export const SELDOM = [240, 380]
+export function homeRoutes(vista, { low = false } = {}) {
+  const roads = homeRoads(vista), by = roads.find(q => q.name === 'Tjusterbyvägen'), on = roads.find(q => q.name === 'Kungsvägen')
+  if (!by || !on) return []
+  const near = p => Math.min(...on.line.map(q => Math.hypot(q[0] - p[0], q[1] - p[1]))), [from, out] = near(by.line[0]) > near(by.line.at(-1)) ? [by.line[0], by.line.at(-1)] : [by.line.at(-1), by.line[0]]
+  const past = [on.line.at(-1), on.line[0]].map((end, i) => ({ ...joinWays([{ line: slicePolyline(by.line, from, out), w: by.w }, { line: slicePolyline(on.line, out, end), w: on.w }]), cars: 1, rest: SELDOM, first: i ? .85 : .15 }))
+  return [...past, { ...on, cars: low ? 1 : 2, rest: [5, 40] }]
 }
 // how far (x, z) is from the nearest road's or lane's edge
 export function roadway(vista) {
