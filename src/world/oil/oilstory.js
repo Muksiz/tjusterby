@@ -99,7 +99,7 @@ function store(s) {
     s.bar(x, h - .5, z0 + .3, x, h - .5, z1 - .3, .22, C.steel, { h: .3 }); s.bar(x, h - 2.3, z0 + .3, x, h - 2.3, z1 - .3, .18, C.steel)
     for (let k = 0; k < 12; k++) { const a = z0 + .4 + (d - .8) * k / 12, b = z0 + .4 + (d - .8) * (k + 1) / 12; s.bar(x, h - (k % 2 ? .6 : 2.3), a, x, h - (k % 2 ? 2.3 : .6), b, .1, C.steel) }
   }
-  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const x = x0 + w * (i + .5) / 4, z = z0 + d * (j + .5) / 4, y = 13.5; s.bar(x, h - 2.3, z, x, y + .7, z, .03, C.black, { fine: true }); s.lathe(x, y, z, [[.55, 0], [.5, .18], [.16, .6], [0, .7]], C.dark, { seg: 14 }); s.lamp(x, y - .15, z, (i * 3 + j) % 5 === 2 ? 'green' : 'cold', 4.2, { body: false }); s.cyl(x, y - .02, z, .45, .03, C.cool, { seg: 12 }) }
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const x = x0 + w * (i + .5) / 4, z = z0 + d * (j + .5) / 4, y = 13.5; s.bar(x, h - 2.3, z, x, y + .7, z, .03, C.black, { fine: true }); s.lathe(x, y, z, [[.55, 0], [.5, .18], [.16, .6], [0, .7]], C.dark, { seg: 14 }); s.lamp(x, y - .15, z, 'warm', 5.6, { body: false }); s.cyl(x, y - .02, z, .45, .03, C.warm, { seg: 12 }) }
   // the arsenic
   let n = 0
   ROWS.forEach(([z, a, b], r) => {
@@ -128,7 +128,7 @@ function store(s) {
   // the ladder up to the hatch
   s.chunk('storeladder'); s.ladder(LADDER.x, LADDER.z, 1, 0, .03, h); for (const e of [-.5, .5]) s.bar(LADDER.x + .72, 0, LADDER.z + e, LADDER.x + .72, h - .3, LADDER.z + e, .16, C.steel)
   for (let y = 4; y < h - 1; y += 4) s.bar(LADDER.x + .72, y, LADDER.z, x1 - .2, y, LADDER.z, .12, C.steel)
-  s.wall(LADDER.x + .72, LADDER.z, .16, 1.2, 0, h - 1); s.lamp(LADDER.x + .72, 3, LADDER.z + .75, 'green', 1.8)
+  s.wall(LADDER.x + .72, LADDER.z, .16, 1.2, 0, h - 1); s.lamp(LADDER.x + .72, 3, LADDER.z + .75, 'warm', 2.2)
   // On the outside of the cage's first hoop, clear of the rungs.
   s.sign('TAK', LADDER.x - .45, 2.46, LADDER.z, .75, .32, -PI / 2, NASTE)
   // the roof, open at the hatch and where the bridge leaves it
@@ -138,7 +138,7 @@ function store(s) {
   s.rail(a0, c0, a0, c1, h); s.rail(a0, c0, a1, c0, h); s.rail(a0, c1, a1, c1, h)
   // On the middle rail, below the view of Eagle S as one steps off the ladder.
   s.sign('FOTOGRAFERING FÖRBJUDEN', x1 + .21, h + .56, LADDER.z, 1.9, .28, -PI / 2, { bg: '#b8291f', glow: .5 })
-  s.lamp(BRIDGE.x - 1, h + 2.4, z0 + .4, 'cold', 1.4); s.bar(BRIDGE.x - 1, h, z0 + .4, BRIDGE.x - 1, h + 2.4, z0 + .4, .06, C.steel); for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) { s.bar(x, h, z, x, h + 2.6, z, .08, C.steel); s.lamp(x, h + 2.7, z, 'red', 1.2) }
+  for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) { s.bar(x, h, z, x, h + 2.6, z, .08, C.steel); s.lamp(x, h + 2.7, z, 'red', 1.2) }
 }
 // the bridge over the avenue: from the roof to the tower's top, and from its foot in to the rack's walkway
 function bridge(s) {
@@ -173,7 +173,6 @@ function towerway(s) {
   s.stairs(x, z0, x, z1, WALK, mid, 1.3); s.floor(x - .75, z1, x + .75, z2, mid, { rail: { e: true, w: true } }); s.stairs(x, z2, x, z3, mid, ring, 1.3)
   catwalk(s, x, z3, x, end, ring, { w: 1.5, p: C.beam })
   for (const [q, h] of [[11, WALK], [z0, WALK], [z1 + rest / 2, mid], [z3, ring]]) for (const e of [-.85, .85]) { s.bar(x + e, 0, q, x + e, h - .1, q, .2, C.steel); s.post(x + e, q, .14, 0, h - .5); if (e > 0) for (let y = 3; y < h - 2; y += 4) s.bar(x - e, y, q, x + e, y + 2, q, .08, C.steel) }
-  s.lamp(x + 1, mid + 2.6, z1 + rest / 2, 'cold', 1.4); s.lamp(x + 1, ring + 2.6, z3 + .4, 'cold', 1.4); for (const [q, h] of [[z1 + rest / 2, mid], [z3 + .4, ring]]) s.bar(x + 1, h, q, x + 1, h + 2.6, q, .06, C.steel)
   s.sign('FACKLAN · 62 M\nTILLTRÄDE FÖRBJUDET', x, ring + 2.5, z3 + .6, 1.7, .5, PI, { bg: '#b8291f', fg: '#ffffff', glow: .6, double: true })
   s.sign('STEGEN BORTTAGEN\nEFTER FÖRRA GÅNGEN', x + 3.6, 1.7, z, 1.9, .6, PI / 2, { bg: '#e2b526', fg: '#16221d', glow: .3, double: true }); s.bar(x + 3.55, 0, z, x + 3.55, 1.5, z, .07, C.dark)
   s.trim()
@@ -210,7 +209,7 @@ function hide(s) {
     s.bar(ax, y0 + (SCREEN_H + .6) / 2, az, bx, y0 + (SCREEN_H + .6) / 2, bz, .06, SCREEN, { h: SCREEN_H + .6 })
     for (let k = 0; k < n; k++) { const t = (k + .5) / n * l; s.bar(ax + ux * t, y0, az + uz * t, ax + ux * t, y0 + SCREEN_H + .55, az + uz * t, .2, CLAD2, { fine: true }) }
     s.bar(ax, 0, az, ax, y0 + SCREEN_H + .7, az, .18, C.dark); s.line(ax, az, bx, bz, -2, 300, .12)
-    if (i % 5 === 2) { const sg = inside((ax + bx) / 2 + uz * 2, (az + bz) / 2 - ux * 2) ? 1 : -1; s.sign(i % 2 ? 'HÄR FINNS INGET ATT SE' : 'NÄSTE BRYR SIG OM MILJÖN', (ax + bx) / 2 + uz * sg * .2, y0 + 3.1, (az + bz) / 2 - ux * sg * .2, 5.4, .8, atan2(uz * sg, -ux * sg), NASTE) }
+    if (i % 5 === 2) { const sg = inside((ax + bx) / 2 + uz * 2, (az + bz) / 2 - ux * 2) ? 1 : -1; s.sign(i % 2 ? 'HÄR FINNS INGET ATT SE' : 'VI BRYR OSS OM MILJÖN', (ax + bx) / 2 + uz * sg * .2, y0 + 3.1, (az + bz) / 2 - ux * sg * .2, 5.4, .8, atan2(uz * sg, -ux * sg), NASTE) }
   })
 }
 

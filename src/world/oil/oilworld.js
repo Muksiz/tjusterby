@@ -95,7 +95,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
   const both = k => [...site[k], ...out(harbour[k], quay, HARBOUR.a), ...out(ship[k], eagle, HARBOUR.a + SHIP_AT.turn)]
   const lamps = both('lamps')
 
-  progress('Tänder tvåtusen lampor…'); await breathe()
+  progress('Tänder lamporna…'); await breathe()
   const light = await run(lightSteps(lamps.map(l => l.kind === 'red' ? { ...l, k: l.k * .5 } : l), LIT, low ? [5.5, 4.5] : [3.5, 3]))
   await breathe()
   const air = createAir({ light, flares: FLARE_AT, low }), { u } = air

@@ -44,13 +44,13 @@ function hull(s, q, { gates = [], inner = I.wall, floor = I.conc, low = null }) 
     }
   }
   face('s', [...gates.map(([at]) => ({ at, w: 5.4, h: 5.5 })), { at: door, w: 1.5, h: 2.35 }].sort((a, b) => a.at - b.at), true); face('n', [], true); face('e', [], false); face('w', [], false)
-  // the front: gates rolled up or down, a canopy and a lamp over the door
+  // the front: gates rolled up or down, lamps over them, a canopy over the door
   const c = kind === 'fire' ? C.red : kind === 'workshop' ? paint(0xd6802a, .3) : C.alu2, c2 = { ...c, room: 1 }
   for (const [x, open] of gates) {
     if (open) { for (const e of [-1, 1]) s.box(x + e * 2.62, y, D + .02, .14, 5.5, .1, C.dark); s.lathe(x, y + 5.78, D - .55, [[0, -2.7], [.3, -2.7], [.3, 2.7], [0, 2.7]], c2, { axis: 'x', seg: 14 }); s.box(x, y + .009, D - .2, 5.2, .004, .5, I.yellow) } else { s.box(x, y, D + .03, 5.4, 5.5, .06, c); s.box(x, y, D - .28, 5.4, 5.5, .04, c2); s.wall(x, D - .1, 5.4, .4, 0, y + 5.5); for (let v = .9; v < 5.4; v += .7) { s.box(x, v, D + .07, 5.4, .06, .03, C.dark, near); s.box(x, v, D - .305, 5.4, .05, .02, I.dark, near) } for (let k = -2; k < 3; k++) s.box(x + k * .95, y + 1.7, D - .31, .6, .35, .02, I.black) }
     s.box(x, 5.9, D + .5, .6, .14, .9, C.dark); s.lamp(x, 5.8, D + .9, 'sodium', 2); for (const e of [-3, 3]) { s.lathe(x + e, 0, D + 1.1, [[.12, 0], [.12, 1], [0, 1.08]], C.yellow, { seg: 8 }); s.post(x + e, D + 1.1, .13, 0, 1) }
   }
-  s.box(door, y + 2.6, D + .85, 2.4, .12, 1.7, C.steel, { solid: true }); s.lamp(door, y + 2.5, D + .9, 'warm', 1.3); exit(s, door, y + 2.62, D - .28, Math.PI); s.rbox(door, y + .008, D - 1.1, 1.5, .012, 1.1, .004, I.dark, { n: 1 }); s.box(door + .82, y, D + .6, .06, 2.2, 1.1, paint(0x3b4f63, .4))
+  s.box(door, y + 2.6, D + .85, 2.4, .12, 1.7, C.steel, { solid: true }); exit(s, door, y + 2.62, D - .28, Math.PI); s.rbox(door, y + .008, D - 1.1, 1.5, .012, 1.1, .004, I.dark, { n: 1 }); s.box(door + .82, y, D + .6, .06, 2.2, 1.1, paint(0x3b4f63, .4))
   if (tall) for (const e of [-1, 1]) { for (let x = -W + .7; x < W; x += 1.1) if (e < 0 || !gates.some(([g]) => Math.abs(x - g) < 2.9) && Math.abs(x - door) > .95) { s.box(x, .3, e * (D + .04), .12, band[0] - .4, .08, C.alu2, near); s.box(x, band[1] + .1, e * (D + .04), .12, .8, .08, C.alu2, near) } s.bar(-W - .4, h + 1.1, e * d * .26, W + .4, h + 1.1, e * d * .26, d * .53, C.dark, { h: .2 }); s.wall(0, e * d * .26, w + .8, d * .53, h + 1, h + 1.2) } else { for (const e of [-1, 1]) { s.box(0, top, e * (D - .15), w, .5, .3, wall); s.box(e * (W - .15), top, 0, .3, .5, d, wall) } s.box(-w * .2, top, 0, 3, 1.6, 2.2, C.alu2, { solid: true }); s.fan(-w * .2, top + 1.7, 0, .8) }
   if (q.sign) s.sign(q.sign, tall ? 0 : -w * .12, h - (tall ? .75 : .45), D + .14, Math.min(w * .6, q.sign.length * .62), .82, 0, { bg: NASTE_CSS, fg: '#ffffff', glow: .55 })
   for (const e of [-1, 1]) s.lamp(e * (W + .2), h - .6, 0, 'sodium', 1.4)

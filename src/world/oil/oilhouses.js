@@ -25,7 +25,6 @@ function glassway(s, z0, z1) {
     // (its roof, solid piece by piece, as it slopes)
     for (let k = 0, n = Math.ceil((z1 - z0) / 2); k < n; k++) s.wall(HX, z0 + (z1 - z0) * (k + .5) / n, w * 2 + .5, (z1 - z0) / n, h, h + .24)
     const m = (z0 + z1) / 2, g = under(HX, m); for (const e of [-1, 1]) { s.bar(HX + e * 1.6, g, m, HX + e * .8, -.4, m, .34, C.white); s.post(HX + e * 1.4, m, .22, g, -.5) } s.box(HX, g, m, 4.6, .35, 1.2, C.conc)
-    for (const z of [z0 + 3, z1 - 3]) s.lamp(HX - 1.2, -.57, z, 'cold', .9)
   })
 }
 

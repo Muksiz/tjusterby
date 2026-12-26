@@ -45,7 +45,7 @@ export function paintSiteBoard(g, w, h, at) {
   }
   const say = (t, x, y, px, c, bold, align = 'center') => { font(px, bold); g.textAlign = align; g.textBaseline = 'middle'; g.lineWidth = px * .28; g.strokeStyle = '#ffffffcc'; g.strokeText(t, x, y); g.fillStyle = c; g.fillText(t, x, y) }
   for (const n of names) { g.save(); g.translate(n.x, n.y); if (n.turned) g.rotate(-Math.PI / 2); n.lines.forEach((t, i) => say(t, 0, (i - (n.lines.length - 1) / 2) * n.px * 1.2, n.px, '#22262a', 700)); g.restore() }
-  say('NÄSTE SKÖLDVIK · OMRÅDESKARTA', w * .03, h * .055, h * .045, NASTE_CSS, 800, 'left')
+  say('OMRÅDESKARTA', w * .03, h * .055, h * .045, NASTE_CSS, 800, 'left')
   // north is to the left
   const nx = w * .93, ny = h * .055, l = h * .035
   g.fillStyle = '#22262a'; g.beginPath(); g.moveTo(nx - l, ny); g.lineTo(nx, ny - l * .45); g.lineTo(nx, ny + l * .45); g.fill(); g.fillRect(nx - 1, ny - l * .1, l, l * .2); say('N', nx - l * 1.6, ny, h * .045, '#22262a', 800)
