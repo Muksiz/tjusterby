@@ -334,6 +334,11 @@ describe('Välkommen till familjen', () => {
     expect(w.push(STORE.x0 + .3, STORE.door.z, 0, .3, out)).toBeTruthy(); expect(inStore(out.x, out.z, 0)).toBe(true)
     expect(w.push(STORE.x0 - .2, STORE.door.z, 0, .3, out)).toBeTruthy(); expect(out.x).toBeLessThan(STORE.x0)
   })
+  test('once the mission is done the doors stay open behind whoever comes in again', () => {
+    const M = createNaste({ ...freshNaste(), photos: { skepp: 'tagen' }, end: 'kna', done: true }), w = createNasteWorld(M, { line() {}, photo() {}, out() {} }), out = { x: 0, z: 0 }
+    M.begin(); M.at(STORE.x0 + 8, STORE.door.z, 0); expect(M.shut).toBe(false)
+    for (const x of [STORE.x0 + .3, STORE.x0 - .2]) expect(w.push(x, STORE.door.z, 0, .3, out)).toBe(false)
+  })
   // the refinery with its vans, bicycles and doors, as oilworld.js puts them together, and the first of a kind standing at a pose
   const yard = () => {
     const M = createNaste(freshNaste()), w = createNasteWorld(M, { line() {}, photo() {}, out() {}, save() {} }), mine = createEnv(site, cultGround), doors = (x, z, y, r, o) => { const p = w.push(x, z, y, r, o); o.x = p ? p.x : x; o.z = p ? p.z : z; return !!p }

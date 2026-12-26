@@ -46,7 +46,7 @@ const NEW = {
   inspektoren: 'Ta på dig västen och hjälmen', faglar: 'Fotografera en fågel. Zooma, och smyg',
 }
 const FOUND = { arkivet: K => [K.docs.length, DOCS_AT.length], inspektoren: K => [K.faults.length, FAULTS.length], faglar: K => [K.birds.length, BIRDS.length] }
-const BOX_IN = { vagn: 'Facklan i skogen', pump: 'Gamla delen', kyl: 'Matsalen', aula: 'Aulan', labb: 'Laboratoriet', direktor: 'Huvudkontoret', norr: 'Norra kontrollen', smedja: 'Smedjan' }
+const BOX_IN = { vagn: 'Facklans topp', pump: 'Gamla delen', kyl: 'Matsalen', aula: 'Aulan', labb: 'Laboratoriet', direktor: 'Huvudkontoret', norr: 'Norra kontrollen', smedja: 'Smedjan' }
 const BIRD_IN = { berguv: 'Vid aulan', slaguggla: 'Gamla delen', lappuggla: 'Gamla delen', hornuggla: 'Öster om lastbilarna', parluggla: 'Vid kloten', havsorn: 'Facklorna' }
 const THING_IN = { handduk: 'Brandstationen', skopa: 'Matsalen', vihta: 'Gamla delen' }
 const VALVE_IN = { sjunger: 'Söder om kloten', grater: 'Bakom aulan', fryser: 'Öster om lastbilarna' }
