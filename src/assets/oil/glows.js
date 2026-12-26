@@ -9,7 +9,7 @@ import { many } from './geometry.js'
 
 const quad = () => new THREE.PlaneGeometry(1, 1)
 const TINT = Object.fromEntries(Object.entries(LAMPS).map(([k, l]) => [k, l.c]))
-const SIZE = { sodium: 1.9, cold: 1.8, green: 1.8, warm: 1.2, ember: .7, red: 2 }
+const SIZE = { sodium: 1.9, green: 1.8, warm: 1.2, ember: .7, red: 2 }
 
 // lamps: the site's ({ x, y, z, kind, k, unseen: it only lights }); lights: the far ones ({ x, y, z, c, s, k, blink })
 // sea: the level they are mirrored in

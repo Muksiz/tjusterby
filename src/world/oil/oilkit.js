@@ -445,7 +445,7 @@ export function createSite({ lift = null, deep = false } = {}) {
     },
 
     // ----- light, steam and the rest -----
-    // a lamp: kind 'sodium' (orange), 'cold' (white), 'green' (old mercury), 'warm', 'red' (warning); k: how strong; body: its fitting.
+    // a lamp: kind 'sodium' (orange), 'warm' (yellow), 'red' (warning), 'green' (only a ship's side light); no white ones; k: how strong; body: its fitting.
     // Whatever shows hangs from something: see: false only lights what is round it, a sign for one, with no ball of light in the air
     lamp(x, y, z, kind = 'sodium', k = 1, { body = true, dark = false, see = true } = {}) {
       if (old && !dark) return S
