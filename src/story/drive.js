@@ -6,7 +6,7 @@ import { daylight } from '../world/sky.js'
 import { climateOf } from '../climate.js'
 import { NIGHT_T, stepTod } from '../world/daytime.js'
 import { OIL_PARKED, oilDriveIn, oilEntryAt, oilExitPose } from '../world/oilentry.js'
-import { bathDoor, bathEntryAt, bathExitPose } from '../world/bathentry.js'
+import { bathDoor, bathEntryAt, bathExitPose, bathParked } from '../world/bathentry.js'
 import { HOLE_ON_MAP as HOLE } from '../world/oil/oilstory.js'
 import { PLAYER_HOME, homeEntryAt, homeLocalToWorld, playerHomeExitPose } from '../world/playerhome.js'
 
@@ -23,6 +23,15 @@ export const START = {
   port: oilExitPose(),
   // (the hall's place is known once the map is loaded)
   get simhall() { return bathExitPose() },
+}
+
+// ---------- straight there from the map ----------
+// What is pressed on the map seen from above to travel to a level, once its mission is completed (state.js levelsDone), by its kind there
+// (world/index.js pick): { id: the level, by: which of its ways in, parked: where the car waits meanwhile }. A level with a
+// building of its own on the map, and a mission that can be completed, needs only its line here
+export const TRAVEL = {
+  refinery: { id: 'raffinaderi', by: 'port', parked: () => OIL_PARKED },
+  swim: { id: 'simmaren', parked: bathParked },
 }
 
 // ---------- by the hole ----------

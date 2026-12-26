@@ -759,7 +759,8 @@ async function boot() {
     const { createWorld } = await worldCode
     world = await createWorld($('#mapbox'), {
       dark: OPEN && darkness(OPEN), tripText,
-      tip,
+      // (a level one can travel to says so)
+      tip: (kind, h) => { const t = tip(kind, h); return t && world?.guest?.travels(kind) ? `${t}<i>Klicka för att åka hit</i>` : t },
       onBale: () => hay(),
       onFollow: followChip,
       onWalk: walkUI,

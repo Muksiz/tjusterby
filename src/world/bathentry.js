@@ -14,6 +14,8 @@ export function bathEntryAt(x, z) {
   const enter = Math.abs(u) < STEP && v > 6.5 && v < DOOR + 1.1
   return { enter, near: enter || Math.hypot(u, v - DOOR) < 6.5 }
 }
+// where the car waits for whoever travelled there from the map: on the grass before it, to the left of the way in, its nose to the street
+export function bathParked() { const [x, z] = toMap(-9, 14), [cos, sin] = way(); return { x, z, h: Math.atan2(-cos, sin), board: 'main' } }
 export function bathExitPose() {
   const [x, z] = toMap(0, OUT), [cos, sin] = way()
   return { x, z, yaw: Math.atan2(-sin, -cos) }

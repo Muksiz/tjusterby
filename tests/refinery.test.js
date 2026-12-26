@@ -226,6 +226,12 @@ describe('refinery site models', () => {
     const gate = gateModel(0)
     expect(gate.arms).toHaveLength(2)
     for (const a of gate.arms) expect(Math.abs(a.z - GATE.z)).toBeCloseTo(GATE.lane, 6)
+    // (pressed from above or from the road, between its posts too, it is the gate that is hit)
+    gate.group.updateMatrixWorld(true)
+    const hits = (from, to) => new THREE.Raycaster(new THREE.Vector3(...from), new THREE.Vector3(...to).sub(new THREE.Vector3(...from)).normalize()).intersectObject(gate.group, true).length > 0
+    expect(hits([GATE.x + 1, 80, GATE.z0 + 1], [GATE.x + 1, 0, GATE.z0 + 1])).toBe(true)
+    expect(hits([GATE.x - 30, 3, GATE.z + GATE.lane], [GATE.x, 3, GATE.z + GATE.lane])).toBe(true)
+    expect(hits([GATE.x - 8, 80, GATE.z], [GATE.x - 8, 0, GATE.z])).toBe(false)
     const term = terminalModel(0)
     expect(term.arms).toHaveLength(BAYS.length)
     for (const a of term.arms) { expect(a.up.visible).toBe(true); expect(a.down.visible).toBe(false) }
