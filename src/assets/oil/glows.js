@@ -11,11 +11,11 @@ const quad = () => new THREE.PlaneGeometry(1, 1)
 const TINT = Object.fromEntries(Object.entries(LAMPS).map(([k, l]) => [k, l.c]))
 const SIZE = { sodium: 1.9, cold: 1.8, green: 1.8, warm: 1.2, ember: .7, red: 2 }
 
-// lamps: the site's ({ x, y, z, kind, k }); lights: the far ones ({ x, y, z, c, s, k, blink })
+// lamps: the site's ({ x, y, z, kind, k, unseen: it only lights }); lights: the far ones ({ x, y, z, c, s, k, blink })
 // sea: the level they are mirrored in
 export function buildGlows(air, lamps, lights, sea = SEA) {
   const group = new THREE.Group(), { u } = air
-  const all = [...lamps.filter(l => l.kind !== 'ember').map(l => ({ x: l.x, y: l.y, z: l.z, c: TINT[l.kind], s: SIZE[l.kind] * (.75 + .25 * l.k), k: l.kind === 'red' ? 1.7 : .8 + .2 * l.k, blink: l.kind === 'red' ? .35 + (l.x * 7 + l.z * 3) % 5 * .02 : 0, wet: l.x > 40 || l.y > 25 })), ...lights.map(l => ({ blink: 0, wet: Math.hypot(l.x, l.z) < 1900, ...l }))]
+  const all = [...lamps.filter(l => l.kind !== 'ember' && !l.unseen).map(l => ({ x: l.x, y: l.y, z: l.z, c: TINT[l.kind], s: SIZE[l.kind] * (.75 + .25 * l.k), k: l.kind === 'red' ? 1.7 : .8 + .2 * l.k, blink: l.kind === 'red' ? .35 + (l.x * 7 + l.z * 3) % 5 * .02 : 0, wet: l.x > 40 || l.y > 25 })), ...lights.map(l => ({ blink: 0, wet: Math.hypot(l.x, l.z) < 1900, ...l }))]
   const pack = L => { const at = new Float32Array(L.length * 4), c = new Float32Array(L.length * 4); L.forEach((l, i) => { at.set([l.x, l.y, l.z, l.s], i * 4); c.set([l.c[0] * l.k, l.c[1] * l.k, l.c[2] * l.k, l.blink], i * 4) }); return { iAt: [at, 4], iCol: [c, 4] } }
   const material = mirrored => {
     const m = air.material(); m.transparent = true; m.depthWrite = false; m.blending = THREE.AdditiveBlending

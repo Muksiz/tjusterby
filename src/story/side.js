@@ -1,12 +1,14 @@
 // What there is to do in the refinery besides the first mission (docs/story-mode.md, Side missions): the rules of all
 // eleven, and the list of them. What is kept lies in the mission's own state (naste.js, kept.side). Where
 // things stand is world/oil/oilside.js; sideworld.js draws and plays them. No DOM, no three.js (tests/side.test.js).
-import { BIRDS, BUMPS, DOCS_AT, FAULTS, LANE, PIPE_R, RACE, SAUNA_THINGS, VALVES, slideCurve } from '../world/oil/oilside.js'
+import { BIRDS, DOCS_AT, FAULTS, LANE, RACE, SAUNA_THINGS, VALVES } from '../world/oil/oilside.js'
+import { BUMPS, HEAP, JOINT, LEAN, TUB, TUB_START, rideCurve } from '../world/oil/oiltub.js'
+import { hill, lift } from '../world/oil/oilground.js'
 
 const { sin, cos, tan, abs, hypot, min, max, PI, exp, floor } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v
 
 export const freshSide = () => ({
-  docs: [], coffee: null, card: false, note: false, turned: 0, dark: false, race: 0, slide: 0, clean: false, bowl: 0, tune: false, heard: false,
+  docs: [], coffee: null, card: false, note: false, turned: 0, dark: false, race: 0, ride: 0, clean: false, bowl: 0, tune: false, heard: false,
   cat: null, knocked: false, sauna: [], bathed: 0, vest: false, faults: [], diploma: false, birds: [],
 })
 export const COFFEE = ['fraga', 'kopp', 'klar'], CAT = ['efterlyst', 'spar1', 'spar2', 'hungrig', 'fisk', 'famnen', 'hemma']
@@ -15,7 +17,7 @@ const some = (list, all) => all.filter(id => Array.isArray(list) && list.include
 export function restoreSide(o) {
   const f = freshSide(); if (!o || typeof o !== 'object') return f
   return {
-    docs: some(o.docs, DOCS_AT.map(d => d.id)), coffee: COFFEE.includes(o.coffee) ? o.coffee : null, card: !!o.card, note: !!o.note, turned: o.dark ? VALVES.length : 0, dark: !!o.dark, race: num(o.race), slide: num(o.slide), clean: !!o.clean, bowl: num(o.bowl),
+    docs: some(o.docs, DOCS_AT.map(d => d.id)), coffee: COFFEE.includes(o.coffee) ? o.coffee : null, card: !!o.card, note: !!o.note, turned: o.dark ? VALVES.length : 0, dark: !!o.dark, race: num(o.race), ride: num(o.ride), clean: !!o.clean, bowl: num(o.bowl),
     tune: !!o.tune, heard: !!o.heard, cat: CAT.includes(o.cat) ? o.cat : null, knocked: !!o.knocked, sauna: some(o.sauna, SAUNA_THINGS.map(d => d.id)), bathed: num(o.bathed), vest: !!o.vest, faults: some(o.faults, FAULTS.map(d => d.id)), diploma: !!o.diploma, birds: some(o.birds, BIRDS.map(d => d.id)),
   }
 }
@@ -88,28 +90,53 @@ export function createRace(on) {
   return R
 }
 
-// ---------- the greased pipe ----------
-// the player sits on it: s how far along, a how far round it one has slid (0 on top, + right)
-export function createSlide(on) {
-  const c = slideCurve(), o = {}, S = {
-    on: false, s: 0, v: 0, a: 0, w: 0, t: 0, hits: 0, shake: 0, near: 0, o,
-    start() { Object.assign(S, { on: true, s: .6, v: 2, a: 0, w: 0, t: 0, hits: 0, shake: 0, near: BUMPS.findIndex(b => b.s > .6) }); c.at(S.s, o) },
-    // lean: -1 left .. 1 right
-    step(dt, lean) {
+// ---------- the shortcut down ----------
+// the player sits in half a drum that hangs on rollers under a pipe: s how far along, v how fast, a how far out to the side
+// it swings (0 straight down, + right), w how fast. After the pipe's end they fly on by themselves (S.air) into the heap
+export const CLEAN = 50
+// (the drum meets a valve's wheel from so far before its middle is under the valve, till the rider is past it)
+const FRONT = TUB.long / 2 + .55, PAST = .45
+export function createTub(on) {
+  let struck = -1
+  const c = rideCurve(), o = {}, S = {
+    on: false, s: TUB_START, v: 0, a: 0, w: 0, t: 0, hits: 0, shake: 0, near: 0, brake: false, air: null, home: true, o,
+    get k() { return S.s / c.l },
+    start() { struck = -1; Object.assign(S, { on: true, s: TUB_START, v: 2.5, a: 0, w: 0, t: 0, hits: 0, shake: 0, near: 0, air: null, home: false }); c.at(S.s, o) },
+    // lean: -1 left .. 1 right; brake: held
+    step(dt, lean, brake = false) {
       if (!S.on) return
+      S.brake = brake && !S.air
       for (let left = dt; left > 1e-5 && S.on; left -= 1 / 60) {
-        const h = min(left, 1 / 60); c.at(S.s, o); S.t += h
-        // (downhill it goes; grease or not, the air holds it back)
-        S.v += (-o.ty * 9.8 * .82 - S.v * S.v * .0075 + (S.v < 6 ? 5 : 0)) * h
-        // (off the top it wants to slide on down the side; the bends throw it out; leaning takes it back)
-        S.w += (sin(S.a) * 5.2 - o.turn * S.v * S.v * .5 + lean * 11 - S.w * 3.4) * h; S.a += S.w * h
-        if (abs(S.a) > 1.12) { S.a = 1.12 * Math.sign(S.a); if (S.w * S.a > 0) S.w *= -.3; S.v *= 1 - 1.1 * h; S.shake = max(S.shake, .25) }
-        S.s += S.v * h; S.shake = max(0, S.shake - h * 1.8)
-        while (S.near < BUMPS.length && S.s >= BUMPS[S.near].s) { if (abs(S.a - BUMPS[S.near].a) * PIPE_R < .27) { S.hits++; S.v *= .55; S.w += (S.a >= BUMPS[S.near].a ? 1 : -1) * 2.2; S.shake = 1; on('small') } else on('forbi'); S.near++ }
-        if (S.s >= c.l - .4) { S.on = false; S.s = c.l - .4; c.at(S.s, o); on('framme', S.t, S.hits) }
+        const h = min(left, 1 / 60); S.t += h; S.shake = max(0, S.shake - h * 1.8)
+        if (S.air) { fly(h); continue }
+        c.at(S.s, o); const was = S.s
+        S.v = max(2.5, S.v + (-o.ty * 9.8 * .9 - .1 - S.v * S.v * .0055 + (S.v < 6 ? 3 : 0) - (S.brake ? 5 : 0)) * h)
+        // (it wants to hang straight down; the bends throw it out; leaning swings it)
+        S.w += (-sin(S.a) * 9 - o.turn * S.v * S.v * LEAN * .92 * cos(S.a) + lean * 7.4 - S.w * 2.6) * h; S.a += S.w * h
+        if (abs(S.a) > 1.1) { S.a = 1.1 * Math.sign(S.a); if (S.w * S.a > 0) { if (abs(S.w) > .8) { S.shake = max(S.shake, .4); on('stopp') } S.w *= -.3 } }
+        S.s += S.v * h
+        if (floor(S.s / JOINT) > floor(was / JOINT)) on('skarv')
+        for (let k = S.near; k < BUMPS.length && BUMPS[k].s - FRONT <= S.s; k++) {
+          const b = BUMPS[k], d = sin(S.a - b.a) * TUB.wheel, to = abs(b.a) > .7 ? -Math.sign(b.a) : d >= 0 ? 1 : -1 // (never out past one that hangs far out)
+          if (abs(d) >= TUB.clear) continue
+          // (knocked aside once, and then held off it till it is past)
+          if (struck !== b.s) { struck = b.s; S.hits++; S.v *= .45; S.w = to * 4.6; S.shake = 1; on('small', b) } else { S.a += to * 4 * h; if (S.w * to < 0) S.w = 0 }
+        }
+        while (S.near < BUMPS.length && S.s > BUMPS[S.near].s + PAST) { if (struck !== BUMPS[S.near].s) on('forbi'); S.near++ }
+        if (S.s >= c.l - 1.2) { S.s = c.l - 1.2; c.at(S.s, o); const d = TUB.eye, r = hypot(o.tx, o.tz); S.air = { x: o.x - o.tz / r * sin(S.a) * d, y: o.y - cos(S.a) * d, z: o.z + o.tx / r * sin(S.a) * d, vx: o.tx * S.v, vy: 2.6, vz: o.tz * S.v }; S.shake = .7; on('slut') }
       }
     },
+    // the empty drum goes back up by itself; true when it is there
+    back(dt) { if (S.on || S.home) return S.home; S.v = 0; S.a *= 1 - min(1, dt * 1.5); S.air = null; S.s = max(TUB_START, S.s - dt * 17); c.at(S.s, o); return S.home = S.s === TUB_START },
   }
+  // through the air into the sulphur: it stops them wherever they come down in it
+  const top = lift(HEAP.x, HEAP.z) + hill(HEAP.x, HEAP.z) + HEAP.h
+  function fly(h) {
+    const q = S.air; q.vy -= 9.8 * h; q.x += q.vx * h; q.y += q.vy * h; q.z += q.vz * h
+    if (hypot(q.x - HEAP.x, q.z - HEAP.z) > HEAP.r * .5 && (q.x - HEAP.x) * q.vx + (q.z - HEAP.z) * q.vz > 0) q.vx = q.vz = 0
+    if (q.y < top + .1) { S.on = false; on('framme', S.t, S.hits) }
+  }
+  c.at(S.s, o)
   return S
 }
 
@@ -211,7 +238,7 @@ export function sideOf(K) {
   add('kaffe', K.coffee, 'Nattskiftets kaffe', K.coffee === 'klar' ? 'Göran gav mig kortet till personalhissen vid facklan' : K.coffee === 'kopp' ? 'Bär koppen till Göran i Södra kontrollen. Spring inte' : 'Göran vill ha kaffe från automaten i kontrollhuset, längst i väster', K.coffee === 'klar')
   add('facklan', K.note, 'Släck facklan', K.dark ? 'Äntligen mörkt' : `Först den som sjunger, söder om kloten. Sen den som gråter, bakom aulan. Sist den som fryser, öster om lastbilarna${K.turned ? `. ${K.turned} av 3` : ''}`, K.dark)
   add('loppet', K.race, 'Cykelloppet', `Bästa tid ${clock(K.race)}. Siv har ${clock(RIDERS[0].time)}`, K.race && K.race < RIDERS[0].time)
-  add('genvagen', K.slide, 'Genvägen ner', K.clean ? `Hela vägen utan en smäll. Bästa tid ${clock(K.slide)}` : `Bästa tid ${clock(K.slide)}. Kom ner på under 45 sekunder utan att slå i en enda ventil`, K.clean)
+  add('genvagen', K.ride || K.clean, 'Genvägen ner', `${K.clean ? 'Hela vägen utan en smäll' : `Kom ner på under ${CLEAN} sekunder utan att slå i en enda ventil`}${K.ride ? `. Bästa tid ${clock(K.ride)}` : ''}`, K.clean)
   add('bowling', K.bowl, 'Nattskiftets bowling', `Bäst ${K.bowl} poäng. Siv har ${BOWLERS[0].points}`, K.bowl > BOWLERS[0].points)
   add('cisternerna', K.heard || K.tune, 'Cisternerna', K.tune ? 'De kan den utantill nu' : 'Spela högtalarens melodi på de sex cisternerna', K.tune)
   add('bensa', K.cat, 'Bensa', { efterlyst: 'Följ tassavtrycken från matsalen', spar1: 'Hon sprang österut. Följ avtrycken', spar2: 'Hon sprang igen. Följ avtrycken, förbi kloten', hungrig: 'Hon vill ha något. Titta i matsalens kylrum', fisk: 'Ge henne gäddan', famnen: 'Kör hem henne till korgen vid matsalen. Försiktigt', hemma: 'Bensa ligger i sin korg' }[K.cat], K.cat === 'hemma')

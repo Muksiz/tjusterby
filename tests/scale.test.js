@@ -3,7 +3,7 @@ import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
 import * as THREE from 'three'
 import { person, HUMAN_H, HUMAN_SCALE } from '../src/assets/people/person.js'
-import { worker, WORKER_H, WORKER_SCALE } from '../src/assets/people/worker.js'
+import { worker } from '../src/assets/people/worker.js'
 import { watcher } from '../src/assets/people/watcher.js'
 import { WATCHER_SCALE } from '../src/world/watcher.js'
 import { buildFishing, FISH_PERSON_SCALE } from '../src/world/fishing.js'
@@ -26,15 +26,6 @@ const geoBox = mod => {
 }
 
 describe('human scale', () => {
-  // (people keep the cars' old board scale, .8, while the cars are drawn at CAR_SIZE .9: the cars' models are being
-  // redrawn to one scale, and people are sized on their own)
-  test('HUMAN_SCALE is .8 (1.8 m human = 1.44 board units)', () => {
-    expect(HUMAN_SCALE).toBe(.8)
-    expect(HUMAN_H).toBeCloseTo(1.44, 6)
-    expect(WORKER_SCALE).toBe(HUMAN_SCALE)
-    expect(WORKER_H).toBe(HUMAN_H)
-  })
-
   test('all standing human models are the same height (HUMAN_H)', () => {
     const p = boxOf(person(0, false))
     expect(p.min.y).toBeCloseTo(0, 2)

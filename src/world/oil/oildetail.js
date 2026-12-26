@@ -82,7 +82,7 @@ function tankPipes(s, r) {
         s.pipe(pts, w, p); s.valve(px, .7, a + e * 1.4, w, C.dark, 'z'); s.flange(px, .7, a + e * .5, w, p, 'z'); s.line(px, a, px, wall - e * 1.2, 0, .7 + w, w)
         if (!k && !nearRack(px, end)) { s.at(px, 0, end + e * .4, up ? 2 : 0, () => { s.box(0, -.2, .2, 1.3, .45, 2.4, C.conc); s.lathe(0, .62, -.3, [[.1, -.35], [.34, -.3], [.38, .1], [.16, .2], [.16, .45]], C.red, { axis: 'z', seg: 12 }); s.lathe(0, .62, .7, [[.26, -.45], [.28, .4], [.2, .5], [0, .5]], C.blue, { axis: 'z', seg: 12 }); for (let q = 0; q < 6; q++) s.box(0, .88, .35 + q * .12, .5, .05, .04, C.blue, { fine: true }); s.wall(0, .2, 1.3, 2.4, 0, .25); s.wall(0, .3, .7, 1.9, 0, .92) }) }
       }
-      if (r() < .6) { s.lamp(x - rad * .3 + 1.4, 2.2, wall - e * .3, 'cold', .5); s.bar(x - rad * .3 + 1.4, 1.1, wall, x - rad * .3 + 1.4, 2.3, wall, .06, C.steel, { fine: true }) }
+      if (r() < .6) { s.lamp(x - rad * .3 + 1.4, 2.2, wall - e * .2, 'cold', .5); s.bar(x - rad * .3 + 1.4, 1.1, wall, x - rad * .3 + 1.4, 2.3, wall, .06, C.steel, { fine: true }) }
     }
   })
 }

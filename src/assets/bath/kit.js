@@ -4,7 +4,7 @@
 import * as THREE from 'three/webgpu'
 import { piece } from '../home/pieces.js'
 import { SURF } from '../home/surfaces.js'
-import { grow } from '../../world/bath/bathshapes.js'
+import { archTop, grow } from '../../world/bath/bathshapes.js'
 import { LIGHT_ROOMS, probeAt } from '../../world/bath/bathlight.js'
 import { ROOMS } from '../../world/bath/bathplan.js'
 import { FLOORS, TILE } from './surfaces.js'
@@ -211,12 +211,7 @@ export function probeCoords(g, id) {
 }
 
 // ---------- walls with openings ----------
-// An opening: { u0, u1, y0, y1, arch }: along the wall, and up it; an arch rounds off its top. Its upper edge at u
-export const archTop = (o, u) => {
-  if (!o.arch) return o.y1
-  const r = Math.min((o.u1 - o.u0) / 2, o.y1 - o.y0), c0 = o.u0 + r, c1 = o.u1 - r, d = u < c0 ? c0 - u : u > c1 ? u - c1 : 0
-  return o.y1 - r + Math.sqrt(Math.max(0, r * r - d * d))
-}
+// (an opening: { u0, u1, y0, y1, arch }, bathshapes.js archTop.) Where along it a wall is cut to follow its arch
 export const archCuts = o => {
   if (!o.arch) return [o.u0, o.u1]
   const r = Math.min((o.u1 - o.u0) / 2, o.y1 - o.y0), out = [o.u0]

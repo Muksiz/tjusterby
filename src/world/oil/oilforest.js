@@ -54,7 +54,7 @@ function pumpHouse(s, x, z, r) {
       const l = Math.hypot(bx - ax, bz - az), n = Math.round(l / 1.25), ux = (bx - ax) / l, uz = (bz - az) / l
       for (let k = 0; k < n; k++) {
         const t = (k + .5) * l / n, px = ax + ux * t, pz = az + uz * t, g = gaps.find(q => Math.abs(q[0] - t) < 1), h = h0 * (.55 + .5 * noise(px + 40, pz + 9, 3, 5)) + r() * .3, W = ux ? l / n : .38, D = ux ? .38 : l / n
-        if (g?.[1] === 'door') { if (h > 3.4) s.box(px, 2.5, pz, W, h - 2.5, D, brick); continue }
+        if (g?.[1] === 'door') { if (h > 3.4) s.box(px, 2.5, pz, W, h - 2.5, D, brick, { solid: true }); continue }
         if (g) { s.box(px, 0, pz, W, 1.1, D, brick); if (h > 3) s.box(px, 2.5, pz, W, h - 2.5, D, brick) } else for (let y = 0; y < h; y += .7) s.box(px, y - .5 * !y, pz, W, Math.min(.68, h - y) + .5 * !y, D, brick)
         s.wall(px, pz, W + .01, D, -1, h)
         if (r() < .5) s.plant('moss', px, h - .06, pz, .55)
@@ -193,7 +193,7 @@ export function grow(s, more = null) {
   for (const d of s.decks) if (!d.r1 && d.y - lift(d.x0, d.z0) > .5 && Math.min(d.x1 - d.x0, d.z1 - d.z0) < 3) mark(d.x0, d.x1, d.z0, d.z1)
   mark(-134, -90, 428, 434); mark(-212, -167, 418.4, 421.6); mark(LAAVU.x - 4, LAAVU.x + 4.5, LAAVU.z - 5, LAAVU.z + 3.4)
   for (const r of s.bare ?? []) mark(...r)
-  const free = (x, z) => !taken.has(K(x, z)), tree = (kind, x, z, size, sunk = .1) => { s.plant(kind, x, hill(x, z) - sunk, z, size); s.solids.push({ x, z, r: .16 * size, y0: lift(x, z) - 2, y1: lift(x, z) + 30 }) }
+  const free = (x, z) => !taken.has(K(x, z)), tree = (kind, x, z, size, sunk = .1) => { if (s.noTree?.(x, z, lift(x, z) + hill(x, z), size)) return; s.plant(kind, x, hill(x, z) - sunk, z, size); s.solids.push({ x, z, r: .16 * size, y0: lift(x, z) - 2, y1: lift(x, z) + 30 }) }
   for (let x = BOX.x0; x < BOX.x1; x += 3.4) for (let z = BOX.z0; z < BOX.z1; z += 3.4) {
     const px = x + r() * 3.2, pz = z + r() * 3.2, a = r(), b = r()
     if (!inside(px, pz) || inWild(px, pz, -1) || offPath(px, pz) < 2.2) continue

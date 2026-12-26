@@ -128,7 +128,7 @@ function store(s) {
   // the ladder up to the hatch
   s.chunk('storeladder'); s.ladder(LADDER.x, LADDER.z, 1, 0, .03, h); for (const e of [-.5, .5]) s.bar(LADDER.x + .72, 0, LADDER.z + e, LADDER.x + .72, h - .3, LADDER.z + e, .16, C.steel)
   for (let y = 4; y < h - 1; y += 4) s.bar(LADDER.x + .72, y, LADDER.z, x1 - .2, y, LADDER.z, .12, C.steel)
-  s.wall(LADDER.x + .72, LADDER.z, .16, 1.2, 0, h - 1); s.lamp(LADDER.x - .6, 3, LADDER.z + 1, 'green', 1.8)
+  s.wall(LADDER.x + .72, LADDER.z, .16, 1.2, 0, h - 1); s.lamp(LADDER.x + .72, 3, LADDER.z + .75, 'green', 1.8)
   // On the outside of the cage's first hoop, clear of the rungs.
   s.sign('TAK', LADDER.x - .45, 2.46, LADDER.z, .75, .32, -PI / 2, NASTE)
   // the roof, open at the hatch and where the bridge leaves it

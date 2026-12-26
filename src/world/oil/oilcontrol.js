@@ -26,6 +26,7 @@ export function controlHouse(S, rnd, pit = null) {
       if (l > 0) for (const [p, off, t] of [[C.cream, W - .1, .22], [I.wall, W - .27, .12]]) { const o = side[0] === '-' ? -off : off; if (side.endsWith('x')) S.box(m, .15, o, l, H, t, p); else S.box(o, .15, m, t, H, l, p) }
       if (l > 0) { const t = .4; const o = side[0] === '-' ? .18 - W : W - .18; if (side.endsWith('x')) S.wall(m, o, l, t, 0, H); else S.wall(o, m, t, l, 0, H) }
       if (g < W) for (const [p, off, t] of [[C.cream, W - .1, .22], [I.wall, W - .27, .12]]) if (side === 'x') S.box(g, .15 + dh, off, door, H - dh, t, p); else S.box(off, .15 + dh, g, t, H - dh, door, p)
+      if (g < W) if (side === 'x') S.wall(g, W - .18, door, .4, .15 + dh, H); else S.wall(W - .18, g, .4, door, .15 + dh, H)
       from = g + door / 2
     }
   }
@@ -33,7 +34,7 @@ export function controlHouse(S, rnd, pit = null) {
   for (const s of [-1, 1]) { S.box(0, H - .75, s * (W + .02), w + .1, .5, .06, C.blue); S.box(s * (W + .02), H - .75, 0, .06, .5, w + .1, C.blue) }
   for (const z of [-9, 4, 9]) { S.box(W + .02, 1.6, z, .05, 1, 1.6, C.window); S.box(W - .34, 1.6, z, .03, 1, 1.6, I.dark) }
   // (each door: its canopy, its lamp and its leaves pushed open)
-  S.box(W + 1.1, 2.9, -3, 2.4, .14, 3.8, C.steel); S.lamp(W + 1, 2.8, -3, 'warm', 1.6, { body: false }); S.box(8, 2.9, W + 1.1, 3.8, .14, 2.4, C.steel); S.lamp(8, 2.8, W + 1, 'warm', 1.6, { body: false })
+  S.box(W + 1.1, 2.9, -3, 2.4, .14, 3.8, C.steel, { solid: true }); S.lamp(W + 1, 2.8, -3, 'warm', 1.6, { body: false }); S.box(8, 2.9, W + 1.1, 3.8, .14, 2.4, C.steel, { solid: true }); S.lamp(8, 2.8, W + 1, 'warm', 1.6, { body: false })
   for (const s of [-1, 1]) { S.box(W + .55, .15, -3 + s * 1.24, 1.1, 2.4, .06, C.dark); S.box(8 + s * 1.24, .15, W + .55, .06, 2.4, 1.1, C.dark) }
   // Put the names on the canopies, visible from the road under the projecting upper floors.
   const label = { bg: '#1f4b7a', fg: '#ffffff', glow: .5 }

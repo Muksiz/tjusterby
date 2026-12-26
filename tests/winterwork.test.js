@@ -23,15 +23,33 @@ describe('winter rules', () => {
   })
 })
 
+// (one map for all of them, new here: each puts the weather back and sells its trucks)
+let B, D
+beforeAll(() => { B = mainBoard(); D = B.vehicles.dumpers })
+afterAll(restoreMap)
+
+describe('the map loaded in winter', () => {
+  afterAll(() => { B.vehicles.weather(0, 0); D.set(0) })
+  test('the dump trucks, made before the first weather, are fitted out at once, their loads the season\'s', () => {
+    // (made in summer's kit, as the map builds them before its first frame tells them it is winter)
+    expect(D.list.length).toBeGreaterThan(0)
+    expect(D.list.every(v => !v.gear)).toBe(true)
+    B.vehicles.weather(1, 0)
+    for (const v of D.list) {
+      expect(v.gear).toBe(true); expect(v.obj.userData.geared).toBe(true)
+      if (v.obj.userData.load.visible) expect(['sand', 'snow']).toContain(v.obj.userData.carries)
+    }
+  })
+})
+
 describe('dump trucks through the seasons', () => {
-  let B, D
   const step = (n, dt = .1) => { for (let i = 0; i < n; i++) B.vehicles.update(0, dt, false, 0) }
-  beforeAll(() => { B = mainBoard(); D = B.vehicles.dumpers })
-  afterAll(() => { B.vehicles.weather(0, 0); D.set(0); restoreMap() })
+  beforeAll(() => { D.set(3) })
+  afterAll(() => { B.vehicles.weather(0, 0); D.set(0) })
 
   test('bought in winter: fitted out at once; summer: taken off at the yard, with gravel loads again', () => {
     expect(D.list).toBeDefined()
-    // (mainBoard bought three in summer: those keep their summer kit until they are next home)
+    // (three bought in summer: those keep their summer kit until they are next home)
     expect(D.list.every(v => !v.gear)).toBe(true)
     D.set(0)
     B.vehicles.weather(1, 0)
@@ -57,16 +75,15 @@ describe('dump trucks through the seasons', () => {
 })
 
 describe('ploughing', () => {
-  let B, D, C
+  let C
   beforeAll(async () => {
-    B = mainBoard(); D = B.vehicles.dumpers
     // (the roads drawn, so their lanes have their cells: roadmesh.js)
     const THREE = await import('three/webgpu'), { createRoadLayer } = await import('../src/world/roadmesh.js')
     C = laneCells()
     createRoadLayer(B.L, new THREE.Group(), C)
   // (drawing every road takes a few seconds)
   }, 30000)
-  afterAll(() => { B.vehicles.weather(0, 0); B.vehicles.setRoadSnow(null); D.set(0); restoreMap() })
+  afterAll(() => { B.vehicles.weather(0, 0); B.vehicles.setRoadSnow(null); D.set(0) })
   test('a plough on the road flashes its beacon and clears its lane all along where it drove, not the other', () => {
     D.set(0)
     B.vehicles.weather(1, 0)
@@ -126,21 +143,5 @@ describe('the snow showers run all winter', () => {
     const seen = new Set()
     for (let i = 0; i < 120; i++) { W.update(10, cam, 100, 1, 0); seen.add(W.fall.toFixed(2)) }
     expect(seen.size).toBeGreaterThan(5)
-  })
-})
-
-describe('the map loaded in winter', () => {
-  let B, D
-  beforeAll(() => { B = mainBoard(); D = B.vehicles.dumpers })
-  afterAll(() => { B.vehicles.weather(0, 0); D.set(0); restoreMap() })
-  test('the dump trucks, made before the first weather, are fitted out at once, their loads the season\'s', () => {
-    // (made in summer's kit, as the map builds them before its first frame tells them it is winter)
-    expect(D.list.length).toBeGreaterThan(0)
-    expect(D.list.every(v => !v.gear)).toBe(true)
-    B.vehicles.weather(1, 0)
-    for (const v of D.list) {
-      expect(v.gear).toBe(true); expect(v.obj.userData.geared).toBe(true)
-      if (v.obj.userData.load.visible) expect(['sand', 'snow']).toContain(v.obj.userData.carries)
-    }
   })
 })

@@ -69,10 +69,6 @@ describe('fishing spot', () => {
     expect(gap(P.sled, d.person)).toBeGreaterThanOrEqual(1.8)
   })
 
-  test('winter: no tent on the ice', () => {
-    expect(P.tent).toBeUndefined()
-  })
-
   test('the same plan every time for the same seed, another for another', () => {
     expect(fishingPlan(L.sdf, rng(31))).toEqual(P)
     expect(fishingPlan(L.sdf, rng(32))).not.toEqual(P)

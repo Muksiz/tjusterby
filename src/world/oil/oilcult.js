@@ -94,7 +94,7 @@ function hall(s, flames) {
   for (let k = 0; k < N; k++) {
     const a = (k + .5) / N * TAU, u = sin(a), w = cos(a), half = r * Math.tan(PI / N) + .03, door = w < 0 && Math.abs(u * r) < 1.2, y0 = door ? TOP + 2.5 : y
     const p = [(r + .15) * u + w * half, (r + .15) * w - u * half], q = [(r + .15) * u - w * half, (r + .15) * w + u * half]
-    s.bar(p[0], (y0 + eaves) / 2, p[1], q[0], (y0 + eaves) / 2, q[1], .3, k % 3 ? WALL : WALL2, { h: eaves - y0 }); if (!door) s.line(p[0], p[1], q[0], q[1], y - .5, eaves, .15)
+    s.bar(p[0], (y0 + eaves) / 2, p[1], q[0], (y0 + eaves) / 2, q[1], .3, k % 3 ? WALL : WALL2, { h: eaves - y0 }); s.line(p[0], p[1], q[0], q[1], door ? y0 : y - .5, eaves, .15)
   }
   // (either side of the way in, where the wall's pieces stop short of the passage's)
   for (const e of [-1, 1]) { s.box(e * 1.38, y, -r + .1, .86, eaves - y, .5, WALL2); s.wall(e * 1.38, -r + .1, .86, .5, y - .5, eaves) }

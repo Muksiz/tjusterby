@@ -55,7 +55,7 @@
 // A motorway is never changed here, and a ramp only past its lane beside the motorway (freeOf).
 import EDITS from './mapedits.json'
 import { moveNode } from './junctiontune.js'
-import { TYPES, bulldoze, fromNode, splitSeg, rampMerge, motorwayAt, nearestOn, segsAt, snapAt, buildRoad, curveThrough, LAY_STEP, RoadError, lenOf } from './roadgraph.js'
+import { TYPES, bulldoze, fromNode, splitSeg, rampMerge, motorwayAt, farFrom, nearestOn, segsAt, snapAt, buildRoad, curveThrough, LAY_STEP, RoadError, lenOf } from './roadgraph.js'
 import { KIND, KINDS } from './lanes.js'
 import { spaced } from './rail.js'
 
@@ -79,13 +79,18 @@ export function roadNear(N, p, r = ROAD_NEAR, only = null) {
   let best = null
   for (const seg of only ? [only] : Object.values(N.segs)) {
     const rr = typeof r === 'function' ? r(seg) : r
+    if (!(rr > 0)) continue
     const P = seg.pts
-    let s = 0
+    // (Math.hypot only for a piece that may be near enough, by its squared distance with a hair to spare for rounding)
+    let s = 0, most = Math.min(rr, best?.d ?? Infinity), near = most * most * (1 + 1e-9)
     for (let i = 1; i < P.length; i++) {
       const a = P[i - 1], b = P[i], dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz, l = Math.sqrt(l2)
       const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l2)) : 0
-      const d = Math.hypot(a[0] + dx * t - p[0], a[1] + dz * t - p[1])
-      if (d < rr && d < (best?.d ?? Infinity)) best = { seg, s: s + l * t, d }
+      const ex = a[0] + dx * t - p[0], ez = a[1] + dz * t - p[1]
+      if (ex * ex + ez * ez <= near) {
+        const d = Math.hypot(ex, ez)
+        if (d < most) { best = { seg, s: s + l * t, d }; most = d; near = d * d * (1 + 1e-9) }
+      }
       s += l
     }
   }
@@ -716,7 +721,7 @@ export function editLanes(lanes, board, table = EDITS) {
   for (const e of editsOf(board, table).lanes) {
     if (e.add) { const kind = KIND[e.kind]; lanes.push({ kind, w: KINDS[kind].w, pts: e.pts.map(p => [p[0], p[1]]) }); continue }
     let i = -1, bd = LANE_NEAR
-    lanes.forEach((l, k) => { const d = nearestOn(l.pts, e.at).d; if (d < bd) { bd = d; i = k } })
+    lanes.forEach((l, k) => { if (farFrom(l.pts, e.at, bd)) return; const d = nearestOn(l.pts, e.at).d; if (d < bd) { bd = d; i = k } })
     if (i < 0) { missed.push(e); continue }
     const l = lanes[i]
     if (e.gone) { lanes.splice(i, 1); continue }

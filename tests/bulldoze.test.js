@@ -102,6 +102,9 @@ describe('bulldozing the roads the vehicles need', () => {
 })
 
 describe('the main map with the vehicles\' roads gone', () => {
+  // (one map for the two tests that bulldoze it live: not the shared one, which the tests above copy)
+  let live
+  const liveBoard = () => live ??= mainBoard()
   test('built with every road the fleets drive bulldozed, the vehicles drive and are hidden over the gaps', () => {
     const B = mainBoard({ actions: allUsed(fresh()) })
     expect(B.L.net.cut.size).toBeGreaterThanOrEqual(20)
@@ -109,7 +112,7 @@ describe('the main map with the vehicles\' roads gone', () => {
     expect(drive(B, 600)).toBeGreaterThan(0)
   }, 60000)
   test('main: bulldozed live under the traffic, the cars there go and the vehicles keep driving', () => {
-    const B = mainBoard()
+    const B = liveBoard()
     drive(B, 100)
     for (const id of long.slice(0, 3)) {
       const s = segsOf(B.L.net.N, id)[1]
@@ -155,7 +158,7 @@ describe('the main map with the vehicles\' roads gone', () => {
   })
 
   test('main: cruise cars over a bulldozed gap are hidden in their instanced meshes and reappear past it', () => {
-    const B = mainBoard()
+    const B = liveBoard()
     // split the cruise's road in the middle so bulldozing one half leaves part of the cruise on a gap
     // and part on intact road
     const at = mainRoutes().cruise.at(100), kv = B.L.net.roads.map(r => ({ r, d: nearestOn(r.line, [at[0], at[2]]).d })).sort((a, b) => a.d - b.d)[0].r, mi = Math.floor(kv.line.length / 2)

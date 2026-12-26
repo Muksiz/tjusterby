@@ -1,18 +1,20 @@
 // Sköldvik refinery from the inside: the places of what there is to do besides the story's first mission (docs/story-mode.md,
 // Side missions; the rules: src/story/side.js, what moves: src/story/sideworld.js). The boxes of the archive from 1975, the
-// lift up the flare's tower, the three valves, the bicycle race's chalk, the greased pipe, the bowling lane, the tanks that
+// lift up the flare's tower, the three valves, the bicycle race's chalk, the shortcut down (oiltub.js), the bowling lane, the tanks that
 // ring, the cat's hiding places, the sauna in an old tank, the safety inspector's findings and the birds' perches. Built by
 // oilplan.js buildSteps({ story: true }) only. No DOM, no three.js (tests/side.test.js).
 import { PAINT as C, paint } from './oilkit.js'
 import { FLARES, TANKS, NASTE_CSS } from '../refineryplan.js'
 import { X, Z, hill, lift } from './oilground.js'
 import { buildGrill } from './oilgrill.js'
+import { HEAP_LAMP, buildRide, inRideWay } from './oiltub.js'
 
-const { sin, cos, PI, hypot, atan2, max, min, abs } = Math, TAU = PI * 2
-const CARD = paint(0xb08a58, .1), PAPER = paint(0xf1ead6, .1), CHALK = paint(0xe9e4d4, .1), WOOD = paint(0x9a7248, .15), DARKWOOD = paint(0x6b4a2e, .15), CONE = paint(0xe8622a, .3), GOLD = paint(0xe2b526, .4), TOWEL = paint(0xd9e4ea, .1), BIRCH = paint(0x5f8a3a, .1), SULFUR = paint(0xe6cf2a, .05), GREASE = paint(0xc9ced0, .95), PLASTIC = paint(0xf0f0ea, .4)
+const { sin, cos, PI, hypot, max, min } = Math, TAU = PI * 2
+const CARD = paint(0xb08a58, .1), PAPER = paint(0xf1ead6, .1), CHALK = paint(0xe9e4d4, .1), WOOD = paint(0x9a7248, .15), DARKWOOD = paint(0x6b4a2e, .15), CONE = paint(0xe8622a, .3), GOLD = paint(0xe2b526, .4), TOWEL = paint(0xd9e4ea, .1), BIRCH = paint(0x5f8a3a, .1), PLASTIC = paint(0xf0f0ea, .4)
 const NOTE = { bg: '#f4f0e2', fg: '#2a2620', glow: .35 }, YELLOW = { bg: '#e2b526', fg: '#16221d', glow: .4 }, NASTE = { bg: NASTE_CSS, fg: '#ffffff', glow: .7 }, RED = { bg: '#b8291f', fg: '#ffffff', glow: .5 }
 const ground = (x, z) => hill(x, z)
 const FLARE_TOWER = { x: X(FLARES[1][0]), z: Z(FLARES[1][1]) } // (oilstory.js has it too)
+const T = FLARE_TOWER
 
 // ---------- the archive ----------
 // { id, x, z, y: what floor it stands on, as walked (null: the ground) }: a box of papers each (its text: side.js DOCS)
@@ -41,37 +43,6 @@ export const RACE = [
   { x: 70, z: 185.7, r: 3 }, { x: 43.4, z: 185.7, r: 2.2 }, { x: 19.2, z: 185.7, r: 2.2 }, { x: -5, z: 185.7, r: 2.2 }, { x: -20, z: 178, r: 3.5 }, { x: -34, z: 160, r: 4 }, { x: -90, z: 158.4, r: 4.5 }, { x: -150, z: 162, r: 5 }, { x: -156, z: 230, r: 4.5 }, { x: -156, z: 300, r: 4.5 },
 ]
 export const RACE_BOARD = { x: -147, z: 341.5 }
-
-// ---------- the greased pipe ----------
-export const PIPE_R = .62
-const T = FLARE_TOWER
-// from the tower's top ring once round it, over the trees and the truck park's edge, to a heap of sulphur
-export const SLIDE_PATH = (() => {
-  const p = [[T.x, 57.4, T.z + 3.3], [T.x + 2, 56.6, T.z + 7]]
-  for (let k = 0; k <= 9; k++) { const a = PI * .36 - k / 9 * TAU * .98; p.push([T.x + cos(a) * 15.5, 54.5 - k * 2.4, T.z + sin(a) * 15.5]) }
-  p.push([T.x + 5, 29.4, T.z + 34], [T.x - 10, 25, T.z + 54], [T.x - 38, 20.5, T.z + 66], [T.x - 66, 16.5, T.z + 62], [T.x - 90, 13, T.z + 74], [T.x - 104, 9.4, T.z + 96], [T.x - 122, 5.6, T.z + 110], [T.x - 142, 2.7, T.z + 111])
-  return p
-})()
-// the path as a curve worked out once: { l: how long, at(s, o) into { x, y, z, tx, ty, tz, turn }: where, which way, and how much it bends aside }
-export const slideCurve = (() => {
-  let c = null
-  return () => {
-    if (c) return c
-    const P = SLIDE_PATH, pts = [], cr = (a, b, d, e, t) => .5 * (2 * b + (d - a) * t + (2 * a - 5 * b + 4 * d - e) * t * t + (3 * b - a - 3 * d + e) * t * t * t)
-    for (let i = 0; i < P.length - 1; i++) for (let k = 0; k < 24; k++) { const g = j => P[max(0, min(P.length - 1, j))]; pts.push([0, 1, 2].map(q => cr(g(i - 1)[q], g(i)[q], g(i + 1)[q], g(i + 2)[q], k / 24))) }
-    pts.push(P.at(-1))
-    const d = [0]; for (let i = 1; i < pts.length; i++) d.push(d[i - 1] + hypot(...pts[i].map((v, q) => v - pts[i - 1][q])))
-    const l = d.at(-1), N = Math.ceil(l * 2), A = new Float32Array((N + 1) * 7)
-    let j = 0
-    for (let i = 0; i <= N; i++) { const s = i / N * l; while (j < d.length - 2 && d[j + 1] < s) j++; const t = (s - d[j]) / (d[j + 1] - d[j] || 1); for (let q = 0; q < 3; q++) A[i * 7 + q] = pts[j][q] + (pts[j + 1][q] - pts[j][q]) * t }
-    for (let i = 0; i <= N; i++) { const a = max(0, i - 2), b = min(N, i + 2), v = [0, 1, 2].map(q => A[b * 7 + q] - A[a * 7 + q]), m = hypot(...v); v.forEach((e, q) => { A[i * 7 + 3 + q] = e / m }) }
-    for (let i = 0; i <= N; i++) { const a = max(0, i - 3), b = min(N, i + 3), h = k => atan2(A[k * 7 + 5], A[k * 7 + 3]), w = h(b) - h(a); A[i * 7 + 6] = atan2(sin(w), cos(w)) / ((b - a) * l / N) }
-    return c = { l, at(s, o) { const f = max(0, min(N - 1e-4, s / l * N)), i = f | 0, t = f - i, g = q => A[i * 7 + q] + (A[i * 7 + 7 + q] - A[i * 7 + q]) * t; o.x = g(0); o.y = g(1); o.z = g(2); o.tx = g(3); o.ty = g(4); o.tz = g(5); o.turn = g(6); return o } }
-  }
-})()
-// what sits on it: { s: how far along, a: where round it (0 on top, + to the right) }
-export const BUMPS = (() => { const o = [], l = slideCurve().l; for (let s = 26, k = 0; s < l - 16; s += 12.5 - (k % 3), k++) o.push({ s, a: [-.42, .46, 0, -.5, .1, .5, -.12][k % 7] }); return o })()
-export const HEAP = { x: SLIDE_PATH.at(-1)[0] - 4.2, z: SLIDE_PATH.at(-1)[2], r: 5.2, h: 2.3 }
 
 // ---------- barrel bowling ----------
 // the lane runs along +x from u = 0 at x; the player stands on the ramp behind it
@@ -122,7 +93,7 @@ function archive(s) {
   s.chunk('archive', { near: 90 })
   for (const d of DOCS_AT) {
     const y = d.y === null ? ground(d.x, d.z) + .02 : d.y - lift(d.x, d.z)
-    s.at(d.x, y, d.z, 0, () => { s.box(0, 0, 0, .46, .3, .34, CARD); s.box(0, .3, 0, .5, .05, .38, CARD); s.box(.06, .32, .02, .3, .1, .24, PAPER); s.sign('1975', 0, .17, .175, .3, .12, 0, NOTE); s.lamp(0, .8, .3, 'warm', .3, { body: false }) })
+    s.at(d.x, y, d.z, 0, () => { s.box(0, 0, 0, .46, .3, .34, CARD); s.box(0, .3, 0, .5, .05, .38, CARD); s.box(.06, .32, .02, .3, .1, .24, PAPER); s.sign('1975', 0, .17, .175, .3, .12, 0, NOTE); s.lamp(0, .8, .3, 'warm', .3, { see: false }) })
     s.spot('dok', d.x, y, d.z, 'Läs', 1.7, { clue: true, n: d.id })
   }
 }
@@ -131,7 +102,7 @@ function tower(s) {
   s.chunk('towerlift', { near: 260 })
   for (const e of [-1, 1]) for (const q of [-1, 1]) s.bar(x + e * h, 0, z + q * h, x + e * h, top + 3, z + q * h, .1, C.yellow)
   for (let y = 4; y < top + 3; y += 4.35) { for (const e of [-1, 1]) s.bar(x + e * h, y, z - h, x + e * h, y, z + h, .07, C.yellow); s.bar(x - h, y, z + h, x + h, y, z + h, .07, C.yellow) }
-  s.box(x, top + 3, z, 1.9, .5, 1.9, C.dark); s.lamp(x, top + 2.8, z, 'green', 1.4); s.lamp(x, 2.9, z + h, 'green', 1.2)
+  s.box(x, top + 3, z, 1.9, .5, 1.9, C.dark); s.lamp(x, top + 2.8, z, 'green', 1.4); s.bar(x - h, 3.1, z + h, x + h, 3.1, z + h, .07, C.yellow); s.lamp(x, 2.9, z + h, 'green', 1.2)
   for (const e of [-1, 1]) s.wall(x + e * (h + .05), z, .1, h * 2, -1, top + 3); s.wall(x, z + h + .05, h * 2, .1, 2.4, top + 3)
   s.sign('PERSONALHISS\nENDAST MED KORT', x + h + .5, 1.6, z + h + .1, .9, .45, 0, { ...NASTE, double: true }); s.bar(x + h + .5, 0, z + h + .08, x + h + .5, 1.5, z + h + .08, .06, C.dark)
   s.decks.push(s.cage = { x0: x - h, z0: z - h, x1: x + h, z1: z + h, y: up + .06, thick: .1, y0: up + .06, y1: up + top })
@@ -140,7 +111,7 @@ function tower(s) {
 function coffee(s) { s.chunk('goran', { near: 60 }); s.spot('goran', GORAN.x, .1, GORAN.z, 'Prata med Göran', 2.3, { clue: true }) }
 function valves(s) {
   s.chunk('valves', { near: 200 })
-  { const { x, z } = NOTE_AT, y = ground(x, z); s.bar(x, y - .3, z, x, y + 1.5, z, .09, DARKWOOD); s.box(x, y + 1.05, z + .05, .62, .5, .03, WOOD); s.sign('TILL DEN SOM\nKAN STÄNGA\nDEN SATANS\nFACKLAN', x, y + 1.3, z + .08, .5, .42, 0, NOTE); s.lamp(x, y + 1.75, z + .4, 'warm', .4, { body: false }); s.spot('lapp', x, y, z + .3, 'Läs', 1.7, { clue: true }) }
+  { const { x, z } = NOTE_AT, y = ground(x, z); s.bar(x, y - .3, z, x, y + 1.5, z, .09, DARKWOOD); s.box(x, y + 1.05, z + .05, .62, .5, .03, WOOD); s.sign('TILL DEN SOM\nKAN STÄNGA\nDEN SATANS\nFACKLAN', x, y + 1.3, z + .08, .5, .42, 0, NOTE); s.lamp(x, y + 1.75, z + .4, 'warm', .4, { see: false }); s.spot('lapp', x, y, z + .3, 'Läs', 1.7, { clue: true }) }
   for (const v of VALVES) s.at(v.x, ground(v.x, v.z), v.z, 0, () => {
     s.box(0, 0, 0, 2.6, .18, 1.6, C.conc); s.pipe([[-1, 0, 0], [-1, 1.05, 0], [1, 1.05, 0], [1, 0, 0]], .2, v.id === 'fryser' ? C.white : C.green); s.cyl(0, .8, 0, .32, .5, C.dark, { seg: 14 }); s.wall(0, 0, 2.6, 1.6, 0, .18); s.wall(0, 0, 2.3, .44, 0, 1.25)
     for (const e of [-1, 1]) s.flange(e * .55, 1.05, 0, .2, C.steel)
@@ -162,24 +133,11 @@ function race(s) {
   s.chunk('raceboard', { near: 200 })
   const { x, z } = RACE_BOARD, y = ground(x, z); for (const e of [-1.35, 1.35]) { s.bar(x + e, y - .3, z, x + e, y + 2.7, z, .1, DARKWOOD); s.post(x + e, z, .1, y, y + 2.6) } s.box(x, y + .9, z, 2.8, 1.8, .07, DARKWOOD); s.lamp(x, y + 3, z + .7, 'warm', 1.3); s.bar(x, y + 2.7, z, x, y + 3, z + .7, .05, C.dark)
 }
-function slide(s) {
-  const c = slideCurve(), o = {}, n = Math.ceil(c.l / 1.6), y0 = lift(T.x, T.z)
-  s.chunk('slide')
-  const ring = i => { c.at(i / n * c.l, o); return [o.x, o.y + y0 * max(0, 1 - i / n * 6) - lift(o.x, o.z), o.z] }
-  s.pipe(Array.from({ length: n + 1 }, (_, i) => ring(i)), PIPE_R, GREASE, { seg: 14 })
-  // (greased: one slips off it, so nobody walks up it to the tower)
-  for (let i = 5; i < n; i++) { const [ax, ay, az] = ring(i), [bx, by, bz] = ring(i + 1); s.line(ax, az, bx, bz, min(ay, by) - PIPE_R, max(ay, by) + PIPE_R, PIPE_R, 8, true) }
-  // held up by posts wherever there is room under it
-  s.chunk('slideposts')
-  for (let d = 78, k = 0; d < c.l - 8; d += 15, k++) { c.at(d, o); const g = ground(o.x, o.z), h = o.y - lift(o.x, o.z); if (h - g < 1.2) continue; s.bar(o.x, g - .3, o.z, o.x, h - PIPE_R + .1, o.z, .3, C.steel); s.post(o.x, o.z, .2, g, min(h - .8, g + 12)); s.box(o.x, h - PIPE_R - .1, o.z, 1.1, .16, 1.1, C.steel) }
-  for (const [a, h] of [[PI * .36 - 1.4, 0], [PI * .36 - 3.2, 0], [PI * .36 - 4.9, 0]]) { let best = 0, bd = 9; for (let d = 6; d < 100; d++) { c.at(d, o); const e = abs(atan2(sin(atan2(o.z - T.z, o.x - T.x) - a), cos(atan2(o.z - T.z, o.x - T.x) - a))); if (e < bd) { bd = e; best = d } } c.at(best, o); s.bar(T.x + cos(a) * 4.6, o.y - y0 - PIPE_R + h, T.z + sin(a) * 4.6, o.x, o.y - lift(o.x, o.z) - PIPE_R, o.z, .22, C.steel) }
-  // the valves on it, painted so they are seen
-  s.chunk('slidebumps', { near: 220 })
-  for (const b of BUMPS) { c.at(b.s, o); const h = hypot(o.tx, o.tz), rx = -o.tz / h, rz = o.tx / h, q = [o.x + rx * sin(b.a) * PIPE_R, o.y - lift(o.x, o.z) + cos(b.a) * PIPE_R, o.z + rz * sin(b.a) * PIPE_R], e = [rx * sin(b.a), cos(b.a), rz * sin(b.a)]; s.bar(...q, q[0] + e[0] * .34, q[1] + e[1] * .34, q[2] + e[2] * .34, .1, C.steel); s.lathe(q[0] + e[0] * .34, q[1] + .34 * e[1], q[2] + e[2] * .34, [[0, -.03], [.21, -.03], [.21, .04], [0, .04]], C.red, { seg: 14 }) }
-  s.chunk('heap'); const y = ground(HEAP.x, HEAP.z)
-  s.lathe(HEAP.x, y - .1, HEAP.z, [[HEAP.r, 0], [HEAP.r * .82, .5], [HEAP.r * .5, 1.5], [HEAP.r * .2, 2.1], [0, HEAP.h]], SULFUR, { seg: 28 }); s.post(HEAP.x, HEAP.z, HEAP.r, y - 1, y + HEAP.h - .1, { fall: [[0, 0], [HEAP.r * .2, .2], [HEAP.r * .5, .8], [HEAP.r * .82, 1.8], [HEAP.r, 2.3]] }); s.lamp(HEAP.x + 5, y + 4.5, HEAP.z + 4, 'sodium', 2.4); s.bar(HEAP.x + 5, y, HEAP.z + 4, HEAP.x + 5, y + 4.5, HEAP.z + 4, .1, C.steel)
-  s.sign('SVAVEL\nLANDA MJUKT', HEAP.x + 5, y + 2, HEAP.z + 4.1, 1.5, .6, 0, { ...YELLOW, double: true })
-  s.sign('GENVÄG NER\nNYSMORD\n/Nattskiftet', T.x + 1.7, 59.1, T.z + 1.9, .9, .55, PI * .25, { ...NOTE, double: true }); s.spot('rutsch', T.x + .5, 57, T.z + 2, 'Åk rör', 1.3, { clue: true })
+// the shortcut: its pipe (oiltub.js), and where one gets into the drum
+function shortcut(s) {
+  buildRide(s)
+  s.sign('GENVÄG NER\nHÅLL I HATTEN\n/Nattskiftet', T.x + 1.7, 59.1, T.z + 1.9, .9, .55, PI * .25, { ...NOTE, double: true }); s.spot('rutsch', T.x, 57, T.z + 2, 'Kliv i', 1.5, { clue: true })
+  s.sign('SVAVEL\nLANDA MJUKT', HEAP_LAMP.x, ground(HEAP_LAMP.x, HEAP_LAMP.z) + 2, HEAP_LAMP.z + .1, 1.5, .6, 0, { ...YELLOW, double: true })
 }
 function bowling(s) {
   const { x, z, l, half: w, high: h, stand } = LANE, y = ground(x, z)
@@ -192,7 +150,7 @@ function bowling(s) {
   s.bar(x - 1.7, y + h - .06, z, x + .4, y - .02, z, w * 2, C.steel, { h: .1 }); s.wall(x - 1.6, z, .1, w * 2, y, y + h + 1.05)
   // the barrels that wait, and the wall at the end with the scores
   for (let k = 0; k < 6; k++) s.lathe(x - 5 + (k % 3) * .7, y + h + (k > 2 ? .62 : 0) + .3, z - w + .5, [[0, -.44], [.3, -.44], [.3, .44], [0, .44]], [C.red, C.blue, C.green2][k % 3], { seg: 12, axis: 'z' })
-  s.box(x + l + 1.2, y, z, .4, 5, 9, paint(0x54605a, .2), { solid: true }); s.box(x + l + .4, y, z, .5, .9, w * 2, C.black); for (const e of [-3.6, 3.6]) s.lamp(x + l, y + 5.2, z + e, 'cold', 2); for (const e of [6, 14, 22]) { s.bar(x + e, y, z - 3.4, x + e, y + 4, z - 3.4, .08, C.steel); s.bar(x + e, y + 4, z - 3.4, x + e, y + 4, z - 1, .06, C.steel); s.lamp(x + e, y + 3.9, z - 1, 'sodium', 1.8) }
+  s.box(x + l + 1.2, y, z, .4, 5, 9, paint(0x54605a, .2), { solid: true }); s.box(x + l + .4, y, z, .5, .9, w * 2, C.black); for (const e of [-3.6, 3.6]) { s.bar(x + l + 1.1, y + 4.95, z + e, x + l, y + 5.32, z + e, .06, C.steel); s.lamp(x + l, y + 5.2, z + e, 'cold', 2) } for (const e of [6, 14, 22]) { s.bar(x + e, y, z - 3.4, x + e, y + 4, z - 3.4, .08, C.steel); s.bar(x + e, y + 4, z - 3.4, x + e, y + 4, z - 1, .06, C.steel); s.lamp(x + e, y + 3.9, z - 1, 'sodium', 1.8) }
   s.sign('NATTSKIFTETS BOWLING', x - 3.6, y + h + 2.6, z - w - .1, 3.4, .5, 0, { ...NASTE, double: true }); for (const e of [-5.3, -1.9]) s.bar(x + e, y + h, z - w - .1, x + e, y + h + 2.9, z - w - .1, .07, C.steel)
   s.spot('bowla', x + stand - .2, y + h, z, 'Rulla ett fat', 1.6)
 }
@@ -204,8 +162,8 @@ function drums(s) {
 function cat(s) {
   s.chunk('cat', { near: 160 })
   // what she lies on: a warm pipe box, a stack of pallets, a transformer that hums
-  HIDES.forEach((h, i) => { const y = ground(h.x, h.z); s.box(h.x, y, h.z, 1.5, h.y, 1, i === 1 ? WOOD : i ? C.green2 : C.alu2, { solid: true }); if (i === 1) for (let k = 1; k < 6; k++) s.box(h.x, y + k * .21, h.z, 1.54, .04, 1.04, DARKWOOD); s.lamp(h.x + .4, y + 2.6, h.z + .8, 'warm', .8); s.bar(h.x + .9, y, h.z + .8, h.x + .9, y + 2.6, h.z + .8, .05, C.steel); s.spot('katt', h.x, y, h.z, 'Locka på Bensa', 2.2, { clue: true, n: i }) })
-  const { x, z } = CAT_BED, y = ground(x, z); s.lathe(x, y + .02, z, [[0, .06], [.3, .06], [.36, .2], [.44, .2], [.46, 0]], WOOD, { seg: 18 }); s.lathe(x, y + .02, z, [[.36, .2], [.34, .04], [0, .04]], WOOD, { seg: 18 }); s.lathe(x, y + .06, z, [[0, .05], [.28, .05], [.32, 0]], C.red, { seg: 16 }); s.sign('BENSA', x, y + .5, z - .5, .6, .2, 0, NOTE); s.bar(x, y, z - .52, x, y + .5, z - .52, .04, WOOD); s.lamp(x, y + 2, z, 'warm', .6, { body: false }); s.spot('korg', x, y, z, 'Lägg ner Bensa', 2, {})
+  HIDES.forEach((h, i) => { const y = ground(h.x, h.z); s.box(h.x, y, h.z, 1.5, h.y, 1, i === 1 ? WOOD : i ? C.green2 : C.alu2, { solid: true }); if (i === 1) for (let k = 1; k < 6; k++) s.box(h.x, y + k * .21, h.z, 1.54, .04, 1.04, DARKWOOD); s.lamp(h.x + .4, y + 2.6, h.z + .8, 'warm', .8); s.bar(h.x + .9, y + 2.6, h.z + .8, h.x + .4, y + 2.72, h.z + .8, .05, C.steel); s.bar(h.x + .9, y, h.z + .8, h.x + .9, y + 2.6, h.z + .8, .05, C.steel); s.spot('katt', h.x, y, h.z, 'Locka på Bensa', 2.2, { clue: true, n: i }) })
+  const { x, z } = CAT_BED, y = ground(x, z); s.lathe(x, y + .02, z, [[0, .06], [.3, .06], [.36, .2], [.44, .2], [.46, 0]], WOOD, { seg: 18 }); s.lathe(x, y + .02, z, [[.36, .2], [.34, .04], [0, .04]], WOOD, { seg: 18 }); s.lathe(x, y + .06, z, [[0, .05], [.28, .05], [.32, 0]], C.red, { seg: 16 }); s.sign('BENSA', x, y + .5, z - .5, .6, .2, 0, NOTE); s.bar(x, y, z - .52, x, y + .5, z - .52, .04, WOOD); s.lamp(x, y + 2, z, 'warm', .6, { see: false }); s.spot('korg', x, y, z, 'Lägg ner Bensa', 2, {})
   for (const p of POSTERS) { const g = ground(p.x, p.z); s.bar(p.x, g, p.z, p.x, g + 1.9, p.z, .07, DARKWOOD); s.spot('affisch', p.x + sin(p.a) * .5, g, p.z + cos(p.a) * .5, 'Läs', 1.8, { clue: true }) }
 }
 // the tank with the sauna in it, in place of the plain one
@@ -214,7 +172,7 @@ function sauna(s) {
   s.chunk('sauna').rust(true)
   for (let k = 0; k < N; k++) {
     const [ax, az] = at(k), [bx, bz] = at(k + 1), gap = k === 0, y0 = gap ? 2.15 : 0
-    s.bar(ax, y + (y0 + h) / 2, az, bx, y + (y0 + h) / 2, bz, .12, C.white, { h: h - y0 }); if (!gap) s.line(ax, az, bx, bz, -1, h, .1)
+    s.bar(ax, y + (y0 + h) / 2, az, bx, y + (y0 + h) / 2, bz, .12, C.white, { h: h - y0 }); s.line(ax, az, bx, bz, gap ? y + y0 : -1, h, .1)
   }
   s.lathe(x, y + h, z, [[r + .1, 0], [r * .5, .8], [0, 1.1]], C.white, { seg: 28 }); s.rust(false); s.post(x, z, r + .1, y + h - .1, y + h + 1.1, { fall: [[0, 0], [r * .5, .3], [r + .1, 1.1]] })
   s.chunk('saunaroom', { near: 45 })
@@ -222,10 +180,10 @@ function sauna(s) {
   s.box(x, 0, z, r * 1.9, .06, r * 1.4, WOOD); s.box(x, 0, z, r * 1.3, .06, r * 1.9, WOOD); s.lathe(x, room, z, [[r - .08, 0], [0, 0]], WOOD, { seg: 24 }); s.lathe(x, room + .02, z, [[0, 0], [r - .08, 0]], WOOD, { seg: 24 })
   for (let k = 1; k < N; k++) { const [ax, az] = at(k), [bx, bz] = at(k + 1), f = (r - .22) / r, i = v => [x + (v[0] - x) * f, z + (v[1] - z) * f], A = i([ax, az]), B = i([bx, bz]); s.bar(A[0], room / 2, A[1], B[0], room / 2, B[1], .05, k % 2 ? WOOD : paint(0xa87f52, .15), { h: room }) }
   for (const [d, b] of [[2.3, .45], [1.25, .9]]) { s.floor(x - 4.2, z - r + d - .6, x + 4.2, z - r + d + .5, b, { see: false, p: WOOD, rail: null }); s.box(x, 0, z - r + d + .45, 8.4, b - .1, .06, DARKWOOD) }
-  s.box(x + 3.4, .06, z + 1.6, 1.1, 1, 1.1, C.black, { solid: true }); for (let k = 0; k < 16; k++) s.lathe(x + 3 + (k % 4) * .27, 1.02 + (k * 7 % 5) * .03, z + 1.2 + (k >> 2) * .27, [[0, 0], [.13, .06], [.1, .18], [0, .22]], paint(0x55524e, .1), { seg: 6 }); s.box(x + 3.4, .3, z + 2.16, .5, .3, .04, C.hot); s.lamp(x + 3.4, .7, z + 2.5, 'ember', 2.2, { body: false }); s.lamp(x - 3, 2.5, z - 1, 'warm', 1.5); s.lamp(x + 1.5, 2.6, z - 3.4, 'warm', 1.2)
+  s.box(x + 3.4, .06, z + 1.6, 1.1, 1, 1.1, C.black, { solid: true }); for (let k = 0; k < 16; k++) s.lathe(x + 3 + (k % 4) * .27, 1.02 + (k * 7 % 5) * .03, z + 1.2 + (k >> 2) * .27, [[0, 0], [.13, .06], [.1, .18], [0, .22]], paint(0x55524e, .1), { seg: 6 }); s.box(x + 3.4, .3, z + 2.16, .5, .3, .04, C.hot); s.lamp(x + 3.4, .7, z + 2.5, 'ember', 2.2, { body: false }); for (const [a, b, c, k] of [[-3, 2.5, -1, 1.5], [1.5, 2.6, -3.4, 1.2]]) { s.lamp(x + a, b, z + c, 'warm', k); s.bar(x + a, b + .1, z + c, x + a, room, z + c, .03, C.dark) }
   s.lathe(x + 2.3, .06, z + 1.7, [[.18, 0], [.22, .34], [.2, .34], [.17, .03], [0, .03]], WOOD, { seg: 14 }); s.steam(x + 3.4, 1.4, z + 1.6, .25, { rise: .5, size: .5 })
   s.sign('BADA LUGNT', x, 2.2, z - r + .4, 2.2, .36, 0, NOTE)
-  s.box(x + .95, 1.9, z + r + .16, .1, .1, .3, C.steel); s.lamp(x, 2.9, z + r + .6, 'ember', 1.6); s.sign('CISTERN 35\nTOM. VERKLIGEN.', x + 2.2, 1.7, z + r - .1, 1.5, .5, .32, RED); s.line(x - 1, z + r + .12, x + 1, z + r + .12, 40, 41)
+  s.box(x + .95, 1.9, z + r + .16, .1, .1, .3, C.steel); s.lamp(x, 2.9, z + r + .6, 'ember', 1.6, { body: false }); s.sign('CISTERN 35\nTOM. VERKLIGEN.', x + 2.2, 1.7, z + r - .1, 1.5, .5, .32, RED); s.line(x - 1, z + r + .12, x + 1, z + r + .12, 40, 41)
   s.spot('bastu', x, 0, z + r + .7, 'Knacka', 1.7, { clue: true }); s.spot('loyly', x + 2.6, .06, z + 1.9, 'Basta', 1.6, { clue: true })
 }
 export function saunaThing(s, id) {
@@ -235,8 +193,8 @@ export function saunaThing(s, id) {
 }
 function safety(s) {
   s.chunk('safety', { near: 200 })
-  { const { x, z } = VEST, y = ground(x, z); s.bar(x, y, z, x, y + 1.9, z, .08, DARKWOOD); s.sign('SKYDDSINSPEKTÖR SÖKES', x, y + 2.05, z + .06, 1.5, .28, 0, YELLOW); s.lamp(x, y + 2.5, z + .5, 'warm', .8, { body: false }); s.spot('vast', x, y, z + .4, 'Ta på västen', 1.7, { clue: true }) }
-  { const { x, z } = REPORT, y = ground(x, z); s.box(x, y + .9, z, .5, .6, .4, C.red); s.bar(x, y, z, x, y + .9, z, .1, C.dark); s.post(x, z, .25, y, y + 1.5); s.sign('AVVIKELSER', x, y + 1.35, z + .21, .46, .12, 0, NOTE); s.box(x, y + 1.2, z + .205, .3, .03, .01, C.black); s.lamp(x, y + 2.3, z + .5, 'warm', .8, { body: false }); s.spot('rapport', x, y, z + .4, 'Lämna in rapporten', 1.7, { clue: true }) }
+  { const { x, z } = VEST, y = ground(x, z); s.bar(x, y, z, x, y + 1.9, z, .08, DARKWOOD); s.sign('SKYDDSINSPEKTÖR SÖKES', x, y + 2.05, z + .06, 1.5, .28, 0, YELLOW); s.lamp(x, y + 2.5, z + .5, 'warm', .8, { see: false }); s.spot('vast', x, y, z + .4, 'Ta på västen', 1.7, { clue: true }) }
+  { const { x, z } = REPORT, y = ground(x, z); s.box(x, y + .9, z, .5, .6, .4, C.red); s.bar(x, y, z, x, y + .9, z, .1, C.dark); s.post(x, z, .25, y, y + 1.5); s.sign('AVVIKELSER', x, y + 1.35, z + .21, .46, .12, 0, NOTE); s.box(x, y + 1.2, z + .205, .3, .03, .01, C.black); s.lamp(x, y + 2.3, z + .5, 'warm', .8, { see: false }); s.spot('rapport', x, y, z + .4, 'Lämna in rapporten', 1.7, { clue: true }) }
   const F = {
     // a fire extinguisher as a doorstop's work: holding up a door by itself
     slackare() { s.box(0, 0, 0, 1, 2.1, .06, C.green); s.bar(-.55, 0, 0, -.55, 2.2, 0, .08, C.dark); s.lathe(.55, 0, .28, [[.09, 0], [.09, .5], [.03, .56], [.03, .62], [0, .62]], C.red, { seg: 12 }); s.wall(0, 0, 1.1, .16, 0, 2.1); s.sign('BRANDDÖRR\nHÅLLS STÄNGD', 0, 1.5, .045, .7, .3, 0, RED) },
@@ -254,7 +212,7 @@ function safety(s) {
     // drums stood on end like dominoes, and a chair on top
     domino() { for (let k = 0; k < 5; k++) for (let y = 0; y < (k === 2 ? 3 : 1 + (k % 2)); y++) s.lathe((k - 2) * .72 + y * .07 * (k % 2 ? 1 : -1), y * .9, y * .05, [[.29, 0], [.29, .88], [0, .85]], [C.red, C.blue, C.iron][(k + y) % 3], { seg: 12 }); s.box(-.05, 2.7 + .42, .1, .42, .04, .42, WOOD); for (const [a, b] of [[-.2, -.1], [.12, -.1], [-.2, .28], [.12, .28]]) s.bar(a, 2.68, b, a, 3.12, b, .04, WOOD); s.box(-.05, 3.14, -.1, .42, .45, .04, WOOD); s.wall(0, 0, 3.6, .7, 0, 2); s.sign('RASTPLATS', 0, .5, .62, .9, .25, 0, NOTE) },
   }
-  for (const f of FAULTS) s.at(f.x, ground(f.x, f.z), f.z, Math.round(f.a / (PI / 2)), () => { F[f.id](); s.lamp(1.4, 3.2, 1.6, 'warm', .9, { body: false }) })
+  for (const f of FAULTS) s.at(f.x, ground(f.x, f.z), f.z, Math.round(f.a / (PI / 2)), () => { F[f.id](); s.lamp(1.4, 3.2, 1.6, 'warm', .9, { see: false }) })
 }
 function perches(s) {
   s.chunk('perches', { near: 300 })
@@ -269,6 +227,8 @@ export function sideOpenings(s) { s.open(LIFT.x, T.z + 2.5, LIFT.top, 1.4); s.op
 export function sideSite(s) {
   // (where nothing may grow: the bowling lane, before the board, the sauna's door and round the cat's hiding places)
   const L = LANE, B = RACE_BOARD, T = SAUNA; s.bare = [[L.x - 9, L.x + L.l + 3, L.z - 5, L.z + 5], [B.x - 4, B.x + 4, B.z - 2, B.z + 7], [T.x - T.r - 4, T.x + T.r + 4, T.z - T.r - 4, T.z + T.r + 8], ...BIRDS.slice(1, 3).flatMap(b => b.at.map(([x, z]) => [x - 5, x + 5, z - 4, z + 13])), ...[...HIDES, CAT_BED].map(h => [h.x - 3, h.x + 3, h.z - 3, h.z + 3])]
-  archive(s); tower(s); coffee(s); valves(s); race(s); slide(s); bowling(s); drums(s); cat(s); sauna(s); safety(s); perches(s)
+  // (nor any tree where the drum swings)
+  s.noTree = inRideWay
+  archive(s); tower(s); coffee(s); valves(s); race(s); shortcut(s); bowling(s); drums(s); cat(s); sauna(s); safety(s); perches(s)
 }
-export { CONE, GOLD, GREASE }
+export { CONE, GOLD }
