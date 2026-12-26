@@ -7,7 +7,8 @@ import { eraseAll } from '../src/story/state.js'
 import { createNaste, freshNaste } from '../src/story/naste.js'
 import { createSwim, freshSwim } from '../src/story/swim.js'
 import { goOutside } from '../src/story/outside.js'
-import { json, make, noop, over } from './resumeworlds.js'
+import { besideBed } from '../src/world/home/homeplan.js'
+import { json, make, noop, over, run } from './resumeworlds.js'
 
 const store = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k), key: i => [...m.keys()][i], get length() { return m.size } } }
 
@@ -61,12 +62,18 @@ describe('the places', () => {
     expect(was.y).toBeGreaterThan(2)
     expect(home.keep()).toMatchObject({ doors: ['front'], blinds: true, wardrobe: true, sitting: null })
   })
-  test('at home: in the hammock and on a seat, and up again from it', () => {
-    for (const sitting of ['hammock', 'sofa', 'swing']) {
+  test('at home: in the hammock, in bed and on a seat, and up again from it', () => {
+    for (const sitting of ['hammock', 'bed', 'sofa', 'swing']) {
       over(home, w => w.back({ ...w.keep(), x: 0, z: 3, sitting, yaw: .5, pitch: .1 }))
       expect(home.sitting).toBe(sitting)
       home.look(-1.5, 4, 0, 0, .3); expect(home.sitting).toBe(null)
     }
+    home.back({ ...home.keep(), sitting: 'bed', yaw: Math.PI, pitch: .75 })
+    expect(home.standUp()).toBe(true)
+    run(home, 20); expect(home.sitting).toBe('bed')
+    run(home, 60); expect(home.sitting).toBe(null)
+    const at = besideBed(), st = home.state()
+    expect(st.x).toBeCloseTo(at.x, 3); expect(st.z).toBeCloseTo(at.z, 3)
   })
   test('in the cottage', async () => {
     const w = await make('../src/world/cabin/cabinworld.js', 'buildCabinWorld')

@@ -551,18 +551,18 @@ export const RISE_TIME = RISE.at(-1)[0]
 const FREE = .8, EDGE = [.6, 1.65], DRAWN = .3
 const _rise = [0, 0, 0, 0, 0, 0]
 
-// Every column of RISE at t, eased through the rows with no overshoot (monotone cubic)
-function riseAt(t) {
+// Every column of rows at t, eased through the rows with no overshoot (monotone cubic)
+function curveAt(rows, t, out) {
   let i = 0
-  while (i < RISE.length - 2 && t > RISE[i + 1][0]) i++
-  const a = RISE[i], b = RISE[i + 1], h = b[0] - a[0], u = clamp((t - a[0]) / h, 0, 1), v = 1 - u
+  while (i < rows.length - 2 && t > rows[i + 1][0]) i++
+  const a = rows[i], b = rows[i + 1], h = b[0] - a[0], u = clamp((t - a[0]) / h, 0, 1), v = 1 - u
   const slope = (j, c) => {
-    if (j === 0 || j === RISE.length - 1) return 0
-    const p = RISE[j - 1], q = RISE[j], r = RISE[j + 1], d0 = (q[c] - p[c]) / (q[0] - p[0]), d1 = (r[c] - q[c]) / (r[0] - q[0])
+    if (j === 0 || j === rows.length - 1) return 0
+    const p = rows[j - 1], q = rows[j], r = rows[j + 1], d0 = (q[c] - p[c]) / (q[0] - p[0]), d1 = (r[c] - q[c]) / (r[0] - q[0])
     return d0 * d1 <= 0 ? 0 : 2 * d0 * d1 / (d0 + d1)
   }
-  for (let c = 1; c < 6; c++) _rise[c] = a[c] * v * v * (1 + 2 * u) + b[c] * u * u * (3 - 2 * u) + h * u * v * (slope(i, c) * v - slope(i + 1, c) * u)
-  return _rise
+  for (let c = 1; c < a.length; c++) out[c] = a[c] * v * v * (1 + 2 * u) + b[c] * u * u * (3 - 2 * u) + h * u * v * (slope(i, c) * v - slope(i + 1, c) * u)
+  return out
 }
 
 // Which side one gets up on: 1, the hammock's own +z, or -1; and where one then stands
@@ -576,7 +576,7 @@ export function besideHammock(side, out = {}) {
 // t: seconds since one began; from: { yaw, pitch } then; lying: the eyes as they would swing if one stayed (stepHammock).
 // tilt: how much of the lying head's own tilt is left, 1..0. Draws the cloth along (hm.pull).
 export function hammockRise(hm, t, side, from, lying, out = {}) {
-  const { x, z, ry } = HOME_LAYOUT.hammock, r = riseAt(t), e = smooth(clamp(t / FREE, 0, 1)), d = side * r[1]
+  const { x, z, ry } = HOME_LAYOUT.hammock, r = curveAt(RISE, t, _rise), e = smooth(clamp(t / FREE, 0, 1)), d = side * r[1]
   const face = side < 0 ? ry : ry + Math.PI, turn = Math.atan2(Math.sin(face - from.yaw), Math.cos(face - from.yaw))
   hm.pull = t > EDGE[0] && t < EDGE[1] ? -side * DRAWN : 0
   if (t >= EDGE[1]) hm.seated = false
@@ -587,6 +587,41 @@ export function hammockRise(hm, t, side, from, lying, out = {}) {
   out.pitch = from.pitch * (1 - e) + r[4]
   out.roll = -side * r[5]
   out.tilt = 1 - e
+  return out
+}
+
+// ---------- Getting out of bed ----------
+// Lying on the room's side of the bed, head on the pillow, looking up at the roof; and standing on the sheepskin beside it
+export const BED_EYE = { x: HOME_LAYOUT.bed.x - .4, y: HOME_LAYOUT.house.floorY + .78, z: HOME_LAYOUT.bed.z - HOME_LAYOUT.bed.d / 2 + .42, yaw: Math.PI, pitch: .75 }
+export function besideBed(out = {}) {
+  const { bed } = HOME_LAYOUT
+  out.x = bed.x - bed.w / 2 - .45; out.z = bed.z + .5
+  return out
+}
+// Sitting up from the pillow, swinging the legs over the room's side on to the sheepskin, leaning forward and standing.
+// [seconds, share of x to besideBed, share of z to besideBed, height over the floor, share of the turn to face -x, pitch, roll]
+const BED_RISE = [
+  [0, 0, 0, .78, 0, 0, 0],
+  [.35, .05, .12, .88, .08, -.05, -.045], // (head off the pillow, rolling right)
+  [.9, .24, .56, 1.28, .42, -.2, -.055], // sat up
+  [1.4, .6, .86, 1.2, .9, -.56, .035], // legs over the edge, a look at the sheepskin
+  [1.75, .84, .96, 1.15, 1, -.42, .01], // leaning forward, weight on the feet
+  [2.3, 1, 1, HOME_WALKER.eye, 1, -.03, 0],
+]
+export const BED_RISE_TIME = BED_RISE.at(-1)[0]
+const BED_FREE = .85, BED_FACE = Math.PI / 2
+const _bedRise = [0, 0, 0, 0, 0, 0, 0], _bedTo = {}
+
+// t: seconds since one began; from: { yaw, pitch } then.
+export function bedRise(t, from, out = {}) {
+  const r = curveAt(BED_RISE, t, _bedRise), e = smooth(clamp(t / BED_FREE, 0, 1))
+  const to = besideBed(_bedTo), turn = Math.atan2(Math.sin(BED_FACE - from.yaw), Math.cos(BED_FACE - from.yaw))
+  out.x = BED_EYE.x + (to.x - BED_EYE.x) * r[1]
+  out.y = HOME_LAYOUT.house.floorY + r[3]
+  out.z = BED_EYE.z + (to.z - BED_EYE.z) * r[2]
+  out.yaw = from.yaw + turn * r[4]
+  out.pitch = from.pitch * (1 - e) + r[5]
+  out.roll = r[6]
   return out
 }
 

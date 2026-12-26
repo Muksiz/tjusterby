@@ -20,9 +20,10 @@ import {
   homeEntryAt, playerHomeExitPose, playerHomeDrive, withPlayerHomeDrive,
 } from '../src/world/playerhome.js'
 import {
-  HOME_LAYOUT, HOME_SPAWN, HOME_INTERACTABLES, DOG_ZONE,
+  HOME_LAYOUT, HOME_SPAWN, HOME_WALKER, HOME_INTERACTABLES, DOG_ZONE,
   createHomeEnv, homeFloorAt, nearestHomeInteractable, stepHomeWalk, createHomeEdge,
   createSwingState, stepSwing, createHammockState, stepHammock, hammockSide, besideHammock,
+  BED_EYE, BED_RISE_TIME, bedRise, besideBed,
   createDogState, stepDog, pushSwing, seatOf, homeCeilingAt, homeClockHour, spaOpen, spaSeat, BARREL,
 } from '../src/world/home/homeplan.js'
 import { vimpel } from '../src/assets/buildings/vimpel.js'
@@ -586,6 +587,46 @@ describe('detailed house interior & backyard simulation (homeplan.js)', () => {
         let to
         for (let i = 0; i < 20; i++) to = stepHammock(hm, { s: 1 }, 1 / 60, 0, yaw).eye
         expect((to.x - from.x) * Math.cos(yaw) - (to.z - from.z) * Math.sin(yaw)).toBeGreaterThan(0)
+      }
+    })
+  })
+
+  describe('getting out of bed', () => {
+    test('one stands on clear floor on the sheepskin beside the bed', () => {
+      const at = besideBed(), me = { ...at, y: HOME_LAYOUT.house.floorY, yaw: Math.PI / 2, pitch: 0 }
+      stepHomeWalk(me, { f: 1, s: 0 }, 1e-5, env)
+      expect(Math.hypot(me.x - at.x, me.z - at.z)).toBeLessThan(.001)
+      expect(me.y).toBeCloseTo(HOME_LAYOUT.house.floorY, 3)
+    })
+
+    test('bedRise lifts off the pillow, sits up, swings legs over the edge and stands facing the room', () => {
+      const to = besideBed(), floorY = HOME_LAYOUT.house.floorY
+      for (const yaw of [BED_EYE.yaw, .2, -1.2, Math.PI / 2]) {
+        const from = { yaw, pitch: BED_EYE.pitch }
+        const start = bedRise(0, from), end = bedRise(BED_RISE_TIME, from)
+        expect(start.x).toBeCloseTo(BED_EYE.x, 5)
+        expect(start.y).toBeCloseTo(BED_EYE.y, 5)
+        expect(start.z).toBeCloseTo(BED_EYE.z, 5)
+        expect(start.yaw).toBeCloseTo(yaw, 5)
+        expect(start.pitch).toBeCloseTo(from.pitch, 5)
+        expect(start.roll).toBeCloseTo(0, 5)
+
+        expect(end.x).toBeCloseTo(to.x, 5)
+        expect(end.y).toBeCloseTo(floorY + HOME_WALKER.eye, 5)
+        expect(end.z).toBeCloseTo(to.z, 5)
+        expect(Math.atan2(Math.sin(end.yaw - Math.PI / 2), Math.cos(end.yaw - Math.PI / 2))).toBeCloseTo(0, 5)
+        expect(end.roll).toBeCloseTo(0, 5)
+        // takes the shortest turn to face -x
+        expect(Math.abs(end.yaw - yaw)).toBeLessThanOrEqual(Math.PI + 1e-6)
+      }
+
+      const sat = bedRise(.9, BED_EYE), edge = bedRise(1.4, BED_EYE)
+      expect(sat.y).toBeGreaterThan(BED_EYE.y + .4)
+      expect(edge.pitch).toBeLessThan(-.4)
+      for (let t = 0; t <= BED_RISE_TIME; t += .05) {
+        const p = bedRise(t, BED_EYE)
+        expect(p.y).toBeGreaterThan(floorY + .7)
+        expect(p.y).toBeLessThan(homeCeilingAt(p.x, p.z, floorY))
       }
     })
   })
