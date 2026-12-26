@@ -1,32 +1,41 @@
 # Arkivet 1975, film 1: Borrhålet
 
-What the refinery was built on. Shared rules, cast and the order of the films: [Arkivet 1975](../README.md#arkivet-1975).
+Before the refinery there is a forest, and a hole in it that is deeper than it should be. Shared rules and the order of the films: [Arkivet 1975](../README.md#arkivet-1975).
 
 - **Length:** ~45 s
-- **Place:** the top gallery of the flare's tower by Lager 5
 - **Year:** 1963
-- **Thriller question:** what did they hit?
+- **Plays:** at the top gallery of the south-west flare tower, 57 m up, climbed by its ladders
+- **Music:** `~/Music/Pink Floyd - The Wall/Pink Floyd - The Wall (Disc 1 of 2)/07. Pink Floyd - Goodbye Blue Sky.flac`
+- **Look:** drawn all the way through, as an information film
+- **Hook:** what is pulling the rope?
 
 ## Beats
 
-1. **The flame (0–4 s).** The flare fills the screen and roars. The roar is cut off in the middle. White.
-2. **Title card:** `SKÖLDVIK, 1963`.
-3. **The same height, no tower (4–10 s).** Untouched spruce forest to the horizon, the manor's fields, the sea. Birdsong. Straight below, one small drilling rig, turning.
-4. **Sample 8 (10–20 s).** At the rig: **Evald**, the foreman, and **Maj**, 22, who writes the depths in a new red notebook. Seven drill cores lie in a box, all grey granite. The eighth is pulled up. It is black, wet and warm: it steams in the cold.
-5. **The birds stop (20–25 s).** Not one by one: all at once. The drill has stopped too, but the rope down the hole is still moving. Something is taking up the slack.
-6. **The rope (25–35 s).** Evald grips it. It runs out through his gloves, faster and faster, metre marks flying past. Maj reads them aloud until the marks end. The rope stops by itself. Then three slow tugs, from below.
-   On screen: *"Hur djupt är hålet?"*
-   On screen: *"Det var femtiosju meter i morse."*
-7. **The notebook (35–41 s).** Evald takes Maj's pencil, crosses out `Hål 8: olämpligt` and writes `Hål 8: utmärkt`. She sees that his palm is black, and that the black is drawing itself in under the skin.
-8. **Last picture (41–45 s).** Straight down into the hole. Deep in the dark, something wet catches the light, and blinks. Cut to white, and the flare's roar is back.
+1. **Forest (0–8 s).** Spruce to the horizon, fields, the sea. Birdsong. Seen from exactly the height the player has just climbed to, but there is no tower. **Title card:** `SKÖLDVIK, 1963`.
+2. **The papers (8–14 s).** On the bonnet of a car lies a map. A stamp comes down over the forest: `OLJERAFFINADERI`. A hare looks at the map, then at the man with the stamp.
+3. **The drilling (14–22 s).** A small rig. Seven grey cores in a box, neatly labelled: `Granit`, `Granit`, `Granit`. The eighth comes up black, and steams. Somebody in gloves writes a new label: `Granit?`
+4. **The birds stop (22–25 s).** All at once. The music is alone.
+5. **The rope (25–34 s).** The measuring rope runs down the hole, faster and faster, though nobody is paying it out. The marks fly past: 40, 50, 57. It stops. Then **three polite tugs, from below**.
+   On screen: *"Hur djupt är det?"*
+   On screen: *"Det beror på vem som frågar."*
+6. **Under (34–41 s).** The camera goes down the hole. Moss, roots, granite, metre after metre, and then the granite ends. Black, and an echo that takes much too long. Far down there is a faint light, as from a window.
+7. **The red book (41–45 s).** Back up. A hand opens a new red minute book and writes on the first page: `§1. Platsen är utmärkt.`
 
 *Arkivet 1975 — 1 av 8*
 
-## Sound
+## The company's cards
 
-The flare, birds, a diesel engine, rope over a pulley. No music. The silence in beat 5 is total.
+In the voice of an information film ([style](../ARKIVET.md#the-look)). The opening card comes before or over the first beat, the closing one after the red book.
+
+| When | Text |
+| --- | --- |
+| Open | `NÄSTE INFORMERAR` · `Nr 1: Platsen` |
+| Beat 2 | `Finland behöver olja. Skogen har plats.` |
+| Beat 3 | `Marken undersöks noga.` |
+| Beat 5 | `Mycket noga.` |
+| Close | `Näste. Vi går på djupet.` |
 
 ## True and invented
 
 - **True:** the decision to build was signed in 1963, on the 622 hectares of the Sköldvik manor.
-- **Invented:** the hole, the people and everything in it.
+- **Invented:** hole number eight.

@@ -99,41 +99,48 @@ bun run storyboard --film trailer2
 
 ## Arkivet 1975
 
-Eight planned films that replace the eight papers in the side mission *Arkivet 1975* ([story](../docs/story-mode.md#side-missions)). Only the scripts
-exist: nothing is built or rendered. They are one thriller in eight parts, some 7 min in all. Each plays when the player reaches
-its place, in order, and *Dagbok* and the footsteps lead on to the next. The places lie so that each way crosses the site, which is
-long enough to want a bicycle or a van.
+Eight planned films that replace the eight boxes of papers in the side mission *Arkivet 1975* ([story](../docs/story-mode.md#side-missions)). Only the
+scripts exist: nothing is built or rendered. They are one thriller in eight parts, with jokes, some 8 min in all.
+**Whoever makes them starts with [ARKIVET.md](ARKIVET.md)**: the look, the work order, what to copy from and how the game plays them.
 
-| Film | Place | Year | What it tells |
+| Film | Year | Plays at | What it tells |
 | --- | --- | --- | --- |
-| 1 [Borrhålet](arkivet-1-borrhalet/SCRIPT.md) | The flare's tower, at the top | 1963 | The drill reaches something that pulls back |
-| 2 [Vätgasen](arkivet-2-vatgasen/SCRIPT.md) | The hydrogen unit | 1965–66 | The refinery won't start until it is promised something |
-| 3 [Invigningen](arkivet-3-invigningen/SCRIPT.md) | The pump house in the abandoned corner | 1966 | Eight sign a contract with nine lines |
-| 4 [Mässing](arkivet-4-massing/SCRIPT.md) | The smithy | 1968 | A smith follows them down, and is gone in the morning |
-| 5 [Trivselkommittén](arkivet-5-trivselkommitten/SCRIPT.md) | The main office | 1969–73 | The cult grows, its founders age, the robes stay |
-| 6 [Fyrahundra](arkivet-6-fyrahundra/SCRIPT.md) | The laboratory | 1974, 1970 | What is in the drums, and the first 400 in the sea |
-| 7 [Vem ringde?](arkivet-7-vem-ringde/SCRIPT.md) | Quay 1, at the shore end of the jetty | 1975 | The scandal, as a hunt for the one who talked |
-| 8 [Den nionde](arkivet-8-den-nionde/SCRIPT.md) | The control building | 1975 to today | More drums come home than left, and the player was expected |
+| 1 [Borrhålet](arkivet-1-borrhalet/SCRIPT.md) | 1963 | South-west flare tower, 57 m up (−192, 413) | A drill hole in the forest, and something that tugs at the rope |
+| 2 [Vätgasen](arkivet-2-vatgasen/SCRIPT.md) | 1965–66 | Hydrogen unit's column, 32 m (−172, −95) | The refinery won't start until it is promised "what is left over" |
+| 3 [Invigningen](arkivet-3-invigningen/SCRIPT.md) | 1966 | Roof of tank T-109, 20 m (224, −359) | The committee is formed in an empty tank, and the echo answers in Latin |
+| 4 [Nattvakten](arkivet-4-nattvakten/SCRIPT.md) | 1968 | Crude distillation column, 65 m (−171, −338) | A watchman chases eight robes up a tower |
+| 5 [Fyrahundra](arkivet-5-fyrahundra/SCRIPT.md) | 1970 | Vapour recovery by the shore, 19 m (219, −92) | 400 drums are dumped off Africa |
+| 6 [Trivselkommittén](arkivet-6-trivselkommitten/SCRIPT.md) | 1970–74 | Catalytic cracker, 50 m (23, 325) | The first eight retire, the robes are handed on, the committee grows |
+| 7 [Hemlig last](arkivet-7-hemlig-last/SCRIPT.md) | 1975 | Loading pumps by the quay, on the ground (214, −55) | The scandal, as a race between a ship and a newspaper |
+| 8 [Pressansvarig](arkivet-8-pressansvarig/SCRIPT.md) | 1975 to today | The round hall under the control building | The drums come home with interest, and the player gets a post |
 
-**What is going on.** Something lies under Sköldvik. It keeps the refinery running, and in return it is carried out to sea, a drum at a
-time: the arsenic waste is the thing itself, in parts. 400 drums got out in 1970. A newspaper stopped the other 690 in 1975. Now
-Eagle S is to finish it, and this time the cult has seen to it that the newspaper is on its side.
+**How it plays.** Film 1 plays when the player has climbed the south-west flare tower. After that each film plays when the player has been at
+its place for some two seconds (x and z in the refinery's metres), in order from 1 to 8. *Dagbok* and the footsteps lead to the next. Each way crosses the site, 390 to 500 m
+as the crow flies, so a bicycle or a van is worth fetching. After it the player stands where they stood, and climbs or jumps down (a fall does no harm). There are no boxes and nothing to read. Esc skips a film, and nothing says so. A film that isn't
+rendered is skipped without a word and counts as seen. After film 8 the red minute book lies on the desk at home, with all eight to see again.
 
-**Who is in them.** *Maj*, 22 in 1963, keeps count in a red notebook. She is one of the eight, and the one who talks. *Evald* is the foreman who
-becomes the leader. *Runar* is the smith and *Göran* the young stevedore, the night shift's Göran of today. All are invented, and no real person is
-named or portrayed. The company is called Näste.
+**What is going on.** Something under Sköldvik keeps the refinery running, and was promised *what is left over* in return. The arsenic drums are the payment. 400
+were delivered in 1970. In 1975 a newspaper stopped the next 690, and the debt has grown ever since: 756 drums in 2009, some 6,000 in Lager 5 today. Eagle S
+is to pay it off.
 
 **Rules for all eight**
 
-- **Counting** is the thread: eight people, nine lines, 57 metres, 03.08, 400, 690, 756. When a number is wrong, something is wrong.
-- **Show less.** The thing is a glint in film 1, breath in 2, a draught in 3, a shadow in 4 and an empty robe in 5. The eye is seen clearly
-  first in 6, an empty hood first in 7. Never gore: people are there, and then they are not.
-- **End on a question.** The last picture of each film is what makes the player go to the next place.
-- **The humour is dry and on paper**: stamps, minutes, crossed-out words. Nobody in the films thinks anything is funny.
-- **Straight into the past.** Each film opens on a close-up of a thing from its own time, and doesn't show the place as it is today.
-- No narrator. Lines and title cards are Swedish text on the screen. The 60s are cold and bleached, the 70s warm and grainy.
-- 2560 × 1440 at 60 frames a second. Esc skips, and nothing says so. A film that isn't rendered is skipped without a word and
-  counts as seen.
+- **The cultists are nobody.** No names, no faces, no main character: hands, backs, hats and hoods. Nobody goes on from film to film. People grow
+  old and hand on their robes, and it is the robes that stay.
+- **The red minute book** is what holds the series together. Every film ends with a new paragraph in it, in a new handwriting. *Pressansvarig* is the
+  running joke, and its answer is the player.
+- **We never see what is down there.** Only what it does: it breathes, tugs, knocks and answers.
+- **Every film goes under the refinery once,** a little deeper each time, until film 8 shows all of it.
+- **Thriller first, jokes always, horror never.** Nobody is hurt, those who come too close become members. The jokes are dry, in stamps and
+  minutes, and nobody in the films thinks they are funny.
+- **Straight into the past.** Each film opens in its own time and doesn't show the place as it is today.
+- **An information film from the 1970s.** Drawn pictures are what the company tells, 3D is what really happened. Films 1 to 3 are drawn, and from
+  film 4 on reality breaks in more and more.
+- No narrator. All lines and cards are Swedish text on the screen, with room left to have the lines spoken later.
+- 2560 × 1440 at 60 frames a second.
+- **Music:** one song each, from `~/Music`; the path is in each script. The times in the beats are to be fitted to the song when a film is made. The songs are
+  commercial recordings: keep them and the videos out of Git, as with nightfall's.
 
 The facts come from Finnish Wikipedia: [the scandal](https://fi.wikipedia.org/wiki/Vuoden_1975_arsenikkiskandaali),
-[the refinery](https://fi.wikipedia.org/wiki/Porvoon_%C3%B6ljynjalostamo) and [the company](https://fi.wikipedia.org/wiki/Neste_(yritys)). Each script says what is true and what is invented.
+[the refinery](https://fi.wikipedia.org/wiki/Porvoon_%C3%B6ljynjalostamo) and [the company](https://fi.wikipedia.org/wiki/Neste_(yritys)). Each script says what is true and what is
+invented. No real person is named or portrayed, and the company is called Näste.

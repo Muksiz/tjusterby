@@ -1,34 +1,44 @@
 # Arkivet 1975, film 3: Invigningen
 
-Above ground a ribbon is cut. Below it a contract is signed. Shared rules, cast and the order of the films: [Arkivet 1975](../README.md#arkivet-1975).
+Outside, the refinery is inaugurated. Inside an empty tank, so is something else. Shared rules and the order of the films: [Arkivet 1975](../README.md#arkivet-1975).
 
 - **Length:** ~50 s
-- **Place:** the pump house in the abandoned corner
 - **Date:** 19 September 1966
-- **Thriller question:** who is the ninth?
+- **Plays:** on the roof of the northernmost tank by the shore, T-109, up its winding stairs, some 20 m up
+- **Music:** `~/Music/Enigma - The Screen Behind the Mirror/05. Enigma - Modern Crusaders.flac`. It is heard in full inside the tank, and as a brass band out of tune outside
+- **Look:** drawn all the way through, but the picture jumps in its gate at the echo in beat 3, and for a few frames the drawn figures are real robes in a real tank
+- **Hook:** who is singing along?
 
 ## Beats
 
-The film cuts between two places all the way through. The brass band's march is heard in both: clear above, through the rock below.
+It cuts between outside and inside all the way through.
 
-1. **Scissors (0–4 s).** A pair of gilded scissors on a velvet cushion. A hand takes them. **Title card:** `INVIGNING, 19 SEPTEMBER 1966`.
-2. **Above (4–10 s).** Sun, suits, hats, a brass band slightly out of tune. There are eight empty chairs in the staff's row.
-3. **Below (10–18 s).** The pump house. Eight people in their Sunday best climb down through the floor with a lantern, Evald first, Maj last. She counts the rungs. There are more of them than yesterday.
-4. **The contract (18–30 s).** A rock chamber round hole 8. On a drum lies a sheet of Näste's own letter paper with nine lines. One after the other they sign. Above: the speaker unfolds his speech. Below: the pen is handed on. Above: the scissors open.
-   Maj reads the ninth line. Something is already typed under it: `Den som skriver`.
-   On screen: *"Vem är det?"*
-   On screen: *"Den har inte kommit än."*
-5. **The cut (30–36 s).** The ribbon falls, and at the same moment **every candle flame below leans in towards the hole**, as if somebody had drawn breath. The march stops in the middle of a note. Above, all the guests have turned their heads the same way. They don't know why. Then the band goes on, and so does the applause.
-6. **The press release (36–42 s).** A secretary at a typewriter crosses out `offer` and types `framsteg`.
-7. **Last picture (42–50 s).** The eight climb up into the sunlight, brushing off their knees, and sit down on their chairs. The camera moves along the row and counts: one, two, three … eight. Then back down to the empty chamber, where the pen lies on the contract. It rolls, slowly, to the ninth line, and stops.
+1. **Outside (0–8 s).** Scissors on a velvet cushion. **Title card:** `INVIGNING, 19 SEPTEMBER 1966`. Suits, hats, a brass band. A speaker unfolds a speech. It is long: it reaches the ground.
+2. **Inside (8–18 s).** An empty tank, round as a church. Eight workers, black shapes against the light from the hatch, have hidden from the speech with a thermos and folding chairs. Since they are there anyway, they hold a meeting. The red book: `§3. Trivselkommittén bildad. Kassör: vald. Kakansvarig: vald. Pressansvarig: behövs inte.`
+3. **The echo (18–28 s).** Somebody raises a paper cup.
+   On screen: *"Vår olja!"*
+   The echo goes round the wall, once, twice, and comes back. It has been thinking.
+   On screen: *"Oleum nostrum."*
+   They look at each other. Somebody tries again, a little louder.
+4. **Under (28–36 s).** Down through the tank's floor. Below it the rock is hollow, and the voices from the tank sink down into the dark. **More voices answer than there are people.** On a ledge deep down, somebody has started to build a round hall.
+5. **Together (36–44 s).** Outside: the scissors open. Inside: eight cups are raised. The ribbon is cut, and at the same moment the band, against its will, plays *the same melody as in the tank*. The conductor looks at his baton.
+6. **The press release (44–47 s).** A typewriter: `offer` is crossed out and becomes `framsteg`.
+7. **The red book (47–50 s).** `§4. Alla var nöjda med akustiken. Vi ses igen.` The hatch of the tank is shut. Inside, the echo goes on by itself.
 
 *Arkivet 1975 — 3 av 8*
 
-## Sound
+## The company's cards
 
-The march, seen from two worlds. Under the ground it is slower for each cut, until it has become *Oleum nostrum*.
+In the voice of an information film ([style](../ARKIVET.md#the-look)). The opening card comes before or over the first beat, the closing one after the red book.
+
+| When | Text |
+| --- | --- |
+| Open | `NÄSTE INFORMERAR` · `Nr 3: Trivsel på jobbet` |
+| Beat 2 | `En god arbetsplats har en kommitté.` |
+| Beat 4 | `Alla är välkomna att yttra sig.` |
+| Close | `Näste. Tillsammans är vi fler.` |
 
 ## True and invented
 
 - **True:** the inauguration was held on 19 September 1966.
-- **Invented:** the eight chairs, and what they missed.
+- **Invented:** the tank's opinion.
