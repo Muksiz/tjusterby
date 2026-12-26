@@ -7,7 +7,7 @@ import { POLITICIANS, councilOn, moodAvg, flooded, SUSP_DIG, SUSP_CLOSE } from '
 export const EVERY = 240, FIRST_AT = 150 // seconds of play between editions
 const KEEP = 8 // editions kept for leafing back
 
-const emptySince = () => ({ buy: {}, proj: [], flags: [], kuvert: 0, fest: 0, dinner: 0, golden: 0, annons: 0, gods: 0 })
+const emptySince = () => ({ buy: {}, proj: [], flags: [], kuvert: 0, fest: 0, dinner: 0, annons: 0, gods: 0 })
 export const freshPaper = () => ({ no: 0, next: FIRST_AT, read: 0, list: [], used: [], secret: false, since: emptySince() })
 
 // record something for the next edition
@@ -266,7 +266,6 @@ export function publish(S, P, extra = false) {
   if (s.kuvert) add(s.kuvert === 1 ? 'Kuvert i stadshuset' : `${count(s.kuvert)} kuvert i stadshuset`, s.kuvert === 1 ? 'Ett brunt kuvert har setts byta ägare, uppger källor.' : 'Bruna kuvert byter ägare i korridorerna, uppger källor.')
   if (s.fest) add('Korvgrillfest vid skolan', 'Senapen tog slut före klockan sju.')
   if (s.dinner) add('Hummer på Wärdshuset', `Fullmäktige har ätit hummer ${s.dinner === 1 ? 'en gång' : `${s.dinner} gånger`} sedan förra numret. Notan betalades kontant.`)
-  if (s.golden) add('Guldbal hittad', 'En bal av rent guld såldes till en samlare. Den var mest hö.')
   if (S.susp >= SUSP_DIG && !s.flags.includes('dig') && !s.flags.includes('expose')) add(...DIGGING[S.susp >= SUSP_CLOSE ? 1 : 0])
   if (s.gods) add(s.gods === 1 ? 'Pendeltåg blev godståg' : `${count(s.gods)} godsuppdrag för Neste`, 'Pendlarna fick vänta medan tågen körde åt raffinaderiet. ”Vagnen luktade diesel”, säger en av dem.')
   if (s.annons) add('Helsidesannons', 'Tjusterby Hö har köpt en hel sida i Borgåbladet. Chefredaktören har bett reportern ta det lugnt.')

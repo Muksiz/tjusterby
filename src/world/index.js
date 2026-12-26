@@ -4,7 +4,7 @@
 import * as THREE from 'three/webgpu'
 import { MapControls } from 'three/addons/controls/MapControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
-import { createWorldRenderer } from './material.js'
+import { createWorldRenderer, inViewZ } from './material.js'
 import { createBudget, mapSteps, stepsFor } from './budget.js'
 import { walkMatrices, markCasters, CASTER_LAYER } from './scenewalk.js'
 import { createTripDrive } from './tripdrive.js'
@@ -135,7 +135,7 @@ import { buildSky } from './sky.js'
 import { createCloudShade } from './cloudshade.js'
 import { createUnseen } from './unseen.js'
 import { createNightEvents } from './nightevents.js'
-import { homeView, followNext, boughtToFollow, nearestIndex, followDirIndex, followStep, dragLetsGo, CLICK_SLIP, ARROW_DIRS, groundCamera, steadyZoom, CAM_CLEARANCE, snapShadow, heldPose } from './camera.js'
+import { homeView, followNext, boughtToFollow, nearestIndex, followDirIndex, followStep, dragLetsGo, CLICK_SLIP, ARROW_DIRS, groundCamera, steadyZoom, CAM_CLEARANCE, snapShadow, heldPose, settleCamera } from './camera.js'
 import { buildTable } from './table.js'
 import { buildBales } from './towns.js'
 import { showScenes, dropScenes } from '../entry.js'
@@ -476,7 +476,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // ---------- what the game builds (sites.js, at the places on this map) ----------
   progress('Bygger platserna…', .86)
   await paint()
-  // (the farm fields: where a golden bale may lie, and later the tractors work)
+  // (the farm fields: where the hay bales lie and the tractors work)
   L.fields = fieldsOf(S, { farm, ok: (x, z) => !water(x, z) && L.roadD(x, z) > 2 && L.laneD(x, z) > 1 && hg.free(x, z, 2) })
   // (the ones the tractors work, cropplan.js: tilled on the ground's picture before it is first drawn)
   L.tended = tendedFields(L.fields, TJ, MAP_CAP.traktor)
@@ -1004,15 +1004,15 @@ export async function createWorld(container, hooks, opts = {}) {
     lv?.sync(G, lovisaOk())
   }
   // ---------- picking ----------
-  // what the pointer is over: the golden bale, a vehicle that can be followed, or one of the game's buildings; a tip
-  // names it (main.js hooks.tip), a click takes the bale, follows the vehicle or flies to the building
+  // what the pointer is over: a hay bale, a vehicle that can be followed, or one of the game's buildings; a tip
+  // names it (main.js hooks.tip), a click sells the bale, follows the vehicle or flies to the building
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2()
   // (the buildings named by what they are, for the tips: main.js tip)
   for (const t of sites.towers) t.userData.kind = 'krep'
   for (const [obj, kind] of [[sites.depotObj, 'depot'], [sites.schaktObj, 'schakt'], [sites.stromObj, 'strom'], [sites.biltemaObj, 'biltema'], [sites.benkkuObj, 'benkku'], [sites.gupiObj, 'gupi'], [sites.gupiLow, 'gupi'], [sites.snigelObj, 'snigel'], [sites.rinkObj, 'rink'], [sites.swimObj, 'swim'], [refinery.gate.group, 'refinery'], [sites.footballObj, 'football'], [sites.stationGroup, 'station'], [sites.borgaStGroup, 'borgaSt'], [sites.krepStGroup, 'krepSt'], [landmarks.marketObj, 'market'], [landmarks.kungsObj, 'kungsporten'], [globe.group, 'globe']]) if (obj) obj.userData.kind = kind
   // (the airport once it is open: its finished buildings, sites.js airport.done, named 'airport' in pick)
   const airDone = () => sites.airport?.sock?.visible && sites.airport.group.visible ? sites.airport.done : null
-  const pickables = () => [bales.mesh, sites.golden, ...playerHomeExt.pickables, ...followable, ...vessels, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.schaktObj, sites.stromObj, sites.biltemaObj, sites.benkkuObj, sites.gupiObj, sites.gupiLow, sites.snigelObj, sites.rinkObj, sites.swimObj, refinery.gate.group, sites.footballObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup, airDone(), landmarks.marketObj, landmarks.kungsObj, ...landmarks.sights, globe.group].filter(o => o && o.visible !== false)
+  const pickables = () => [bales.mesh, ...playerHomeExt.pickables, ...followable, ...vessels, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.schaktObj, sites.stromObj, sites.biltemaObj, sites.benkkuObj, sites.gupiObj, sites.gupiLow, sites.snigelObj, sites.rinkObj, sites.swimObj, refinery.gate.group, sites.footballObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup, airDone(), landmarks.marketObj, landmarks.kungsObj, ...landmarks.sights, globe.group].filter(o => o && o.visible !== false)
   const pickHere = () => where === 'lovisa' ? lv.pickables() : pickables()
   // (the canvas's place on the page, kept from the last resize and pointer entering it: the hover picks several times a
   // second, and reading it fresh after the labels were moved would lay the page out again each time)
@@ -1029,13 +1029,13 @@ export async function createWorld(container, hooks, opts = {}) {
     if (!hit || unseen.at(hit.point.x, hit.point.z)) return null
     if (hit.object === bales.mesh) return { kind: 'bale', index: hit.instanceId, point: hit.point }
     let o = hit.object
-    while (o && !o.userData.kind && o !== sites.golden) o = o.parent
+    while (o && !o.userData.kind) o = o.parent
     if (!o) {
       const done = where === 'main' && airDone()
       if (done) for (let p = hit.object; p; p = p.parent) if (p === done) return { kind: 'airport', obj: p, point: hit.point }
       return null
     }
-    return { kind: o === sites.golden ? 'golden' : o.userData.kind, obj: o, point: hit.point }
+    return { kind: o.userData.kind, obj: o, point: hit.point }
   }
   // where a clicked place is: the middle of its shown meshes (some are groups at the origin with their parts on the map)
   const focusBox = new THREE.Box3(), partBox = new THREE.Box3()
@@ -1242,9 +1242,9 @@ export async function createWorld(container, hooks, opts = {}) {
     let h = pick(e.clientX, e.clientY)
     // (debug mode: a junction's K label, a background car, or near a junction, unless one of the player's vehicles was hit)
     if (!e.shiftKey && !(h && followNow().includes(h.obj)) && dm.click(e.clientX, e.clientY, !!h)) return
-    // a gull near the click (they're small, so near is enough), unless a vehicle or the golden bale was hit
+    // a gull near the click (they're small, so near is enough), unless a vehicle or a hay bale was hit
     // (the gulls are the main board's)
-    if (where === 'main' && !followNow().includes(h?.obj) && h?.kind !== 'golden' && h?.kind !== 'bale') { const g = gulls.near(e.clientX, e.clientY, camera, el.getBoundingClientRect()); if (g) h = { kind: 'mås', obj: g } }
+    if (where === 'main' && !followNow().includes(h?.obj) && h?.kind !== 'bale') { const g = gulls.near(e.clientX, e.clientY, camera, el.getBoundingClientRect()); if (g) h = { kind: 'mås', obj: g } }
     if (!h) return
     // (developer mode: shift-click one of the player's trucks to send it back to its depot, a bus to the bus station
     // and on to another line, to clear a jam)
@@ -1259,10 +1259,6 @@ export async function createWorld(container, hooks, opts = {}) {
       if (text) overlay.pop({ x: p.x, y: p.y + 2, z: p.z }, text)
       emit.burst(p.x, p.y + 2.5, p.z, 6, { color: 0xd9c77b, size: 1, grow: 1, life: .8, rise: 4, speed: 5, alpha: .9 })
     } else if (h.kind === 'mås') startFollow(h.obj)
-    else if (h.kind === 'golden') {
-      const pos = sites.takeGolden(), text = hooks.onGolden?.()
-      if (pos && text) overlay.pop(pos, text, 'big gold')
-    }
     // (the player's own house: home. Nobody travels anywhere else by clicking on the map: the marker for where the player is,
     // youmark.js, is the way back down)
     else if (h.kind === 'playerHome') guest?.go('home')
@@ -1289,7 +1285,7 @@ export async function createWorld(container, hooks, opts = {}) {
     if (fp.active) { if (el.style.cursor) el.style.cursor = ''; overlay.tip(null); return }
     if (roadEd) { el.style.cursor = 'crosshair'; overlay.tip(null); return }
     let h = pick(mouse.x, mouse.y)
-    if (where === 'main' && !followNow().includes(h?.obj) && h?.kind !== 'golden' && h?.kind !== 'bale') { const g = gulls.near(mouse.x, mouse.y, camera, rectOf()); if (g) h = { kind: 'mås', obj: g } }
+    if (where === 'main' && !followNow().includes(h?.obj) && h?.kind !== 'bale') { const g = gulls.near(mouse.x, mouse.y, camera, rectOf()); if (g) h = { kind: 'mås', obj: g } }
     if (el.style.cursor !== (h && !NO_CLICK.has(h.kind) ? 'pointer' : '')) el.style.cursor = h && !NO_CLICK.has(h.kind) ? 'pointer' : ''
     overlay.tip(h ? hooks.tip?.(h.kind, h) || null : null, mouse.x, mouse.y)
   }
@@ -1442,8 +1438,7 @@ export async function createWorld(container, hooks, opts = {}) {
       if (camera.position.y < floor) { camera.position.y = floor; camera.lookAt(controls.target) }
     }
     const dist = off.subVectors(camera.position, controls.target).length()
-    camera.near = fp.cockpit && !held ? .045 : clamp(dist / 200, .3, 30); camera.far = dist * 6 + 9000
-    camera.updateProjectionMatrix()
+    settleCamera(camera, fp.cockpit && !held ? .045 : clamp(dist / 200, .3, 30), dist * 6 + 9000)
     const lapse = starLapse(manualStart, tod, timeMode)
     const lights = sky.apply(tod, { lapse, far: camera.far, deep, blood: rare.blood, aurora: rare.aurora, meteors: rare.meteors, winter: winterK, autumn: autumn.value, spring: spring.value, weather, clock: reduce ? 0 : clock, at: controls.target, eye: camera.position, lit })
     // When even the top edge of the offset view points down, skip the dome.
@@ -2162,8 +2157,8 @@ export async function createWorld(container, hooks, opts = {}) {
   function markYou() {
     const you = fp.active || cine || roadEd || travelling || shooting ? null : guest?.you()
     if (!you || you.board !== where) { youMark.update(null); return }
-    youAt.set(you.x, groundHere(you.x, you.z) + 3, you.z).project(camera)
-    youMark.update(youAt, VW, VH, freeRect(VW, VH, cover))
+    youAt.set(you.x, groundHere(you.x, you.z), you.z).project(camera)
+    youMark.update(youAt, VW, VH, freeRect(VW, VH, cover), !inViewZ(youAt.z, camera))
   }
 
   // ---------- the ways in from the map ----------
@@ -2292,7 +2287,7 @@ export async function createWorld(container, hooks, opts = {}) {
     leaveWalk: () => fp.leave(),
     walkState: () => fp.state(),
     home: () => where === 'lovisa' ? flyTo(view(lv.home[0], lv.home[1], 330, .92, 0)) : flyTo(home()),
-    // a place on the main map (a golden bale): from Lovisa the player is taken home first
+    // a place on the main map: from Lovisa the player is taken home first
     flyTo: async (x, z, dist, phi, theta) => { await travel('main'); flyTo(view(x, z, dist, phi, theta)) },
     // a place by latitude and longitude
     flyToLatLon: (lat, lon, dist = 200, phi = .9, theta = 0) => { const [x, z] = project(S, lat, lon); flyTo(view(x, z, dist, phi, theta)) },
@@ -2574,8 +2569,6 @@ export async function createWorld(container, hooks, opts = {}) {
     // a Laxfest in Saxby, by the rapids below Strömsberg
     laxfest() { sites.party(28, SITES.laxfest, 'lax'); sites.beacon(...SITES.laxfest, 0xe9b8a8); look(SITES.laxfest[0] - 12, SITES.laxfest[1], 110) },
     benkkuFall() { sites.benkkuFall(); look(SITES.benkku[0], SITES.benkku[1], 80) },
-    spawnGolden: () => sites.spawnGolden((x, z) => !unseen.at(x, z)),
-    get hasGolden() { return !!sites.golden },
     // a beacon over where a project is built (the dump trucks' jobs come with them, issue #142)
     project(id) {
       // (the dump trucks drive to its building site for a while; from the airport's terminal on it needs them no more:

@@ -17,20 +17,20 @@ const W = 1200, H = 800
 describe('the marker on the map from above', () => {
   const free = freeRect(W, H)
   test('it stands on the place while that is in the picture', () => {
-    expect(markAt({ x: 0, y: 0, z: .5 }, W, H, free)).toEqual({ x: 600, y: 400, off: false })
-    expect(markAt({ x: .5, y: .5, z: .5 }, W, H, free)).toEqual({ x: 900, y: 200, off: false })
+    expect(markAt({ x: 0, y: 0 }, W, H, free)).toEqual({ x: 600, y: 400, off: false })
+    expect(markAt({ x: .5, y: .5 }, W, H, free)).toEqual({ x: 900, y: 200, off: false })
   })
   test('out of the picture it waits at the edge on the side the place is', () => {
-    const right = markAt({ x: 5, y: 0, z: .5 }, W, H, free), up = markAt({ x: 0, y: 9, z: .5 }, W, H, free)
+    const right = markAt({ x: 5, y: 0 }, W, H, free), up = markAt({ x: 0, y: 9 }, W, H, free)
     expect(right.off && up.off).toBe(true)
     expect(right.x).toBeGreaterThan(W - 60); expect(right.y).toBeCloseTo(400); expect(up.y).toBeLessThan(60); expect(up.x).toBeCloseTo(600)
     // (behind the camera things project mirrored)
-    expect(markAt({ x: 5, y: 0, z: 1.2 }, W, H, free).x).toBeLessThan(60)
+    expect(markAt({ x: 5, y: 0 }, W, H, free, true).x).toBeLessThan(60)
   })
   test('it is always inside the part no panel covers', () => {
     const open = freeRect(W, H, { left: 400 })
-    for (let x = -4; x <= 4; x += .5) for (let y = -4; y <= 4; y += .5) for (const z of [.5, 1.5]) {
-      const m = markAt({ x, y, z }, W, H, open)
+    for (let x = -4; x <= 4; x += .5) for (let y = -4; y <= 4; y += .5) for (const behind of [false, true]) {
+      const m = markAt({ x, y }, W, H, open, behind)
       expect(m.x).toBeGreaterThan(400); expect(m.x).toBeLessThan(W); expect(m.y).toBeGreaterThan(0); expect(m.y).toBeLessThan(H)
     }
   })
