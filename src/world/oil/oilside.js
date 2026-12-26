@@ -17,9 +17,10 @@ const FLARE_TOWER = { x: X(FLARES[1][0]), z: Z(FLARES[1][1]) } // (oilstory.js h
 const T = FLARE_TOWER
 
 // ---------- the archive ----------
-// { id, x, z, y: what floor it stands on, as walked (null: the ground) }: a box of papers each (its text: side.js DOCS)
+// { id, x, z, y: what floor it stands on, as walked (null: the ground) }: a box of papers each (its text: side.js DOCS). The
+// first is on the top gallery of the flare's tower, across from where the ride down starts
 export const DOCS_AT = [
-  { id: 'vagn', x: -184.4, z: 419.6, y: null }, { id: 'pump', x: -88.4, z: 421, y: null }, { id: 'kyl', x: -189.2, z: 148.6, y: 1.02 },
+  { id: 'vagn', x: T.x, z: T.z - 1.95, y: 57 + lift(T.x, T.z) }, { id: 'pump', x: -88.4, z: 421, y: null }, { id: 'kyl', x: -189.2, z: 148.6, y: 1.02 },
   { id: 'aula', x: -193.4, z: 217.4, y: 2.42 }, { id: 'labb', x: -189.6, z: 353.9, y: 9.77 }, { id: 'direktor', x: -194.4, z: 122.4, y: 13.85 },
   { id: 'norr', x: 1.6, z: -27, y: .12 }, { id: 'smedja', x: 173.4, z: -27, y: .12 },
 ]
@@ -115,7 +116,7 @@ function valves(s) {
   for (const v of VALVES) s.at(v.x, ground(v.x, v.z), v.z, 0, () => {
     s.box(0, -.5, 0, 2.6, .68, 1.6, C.conc); s.pipe([[-1, 0, 0], [-1, 1.05, 0], [1, 1.05, 0], [1, 0, 0]], .2, v.id === 'fryser' ? C.white : C.green); s.cyl(0, .8, 0, .32, .5, C.dark, { seg: 14 }); s.wall(0, 0, 2.6, 1.6, 0, .18); s.wall(0, 0, 2.3, .44, 0, 1.25)
     for (const e of [-1, 1]) s.flange(e * .55, 1.05, 0, .2, C.steel)
-    s.sign({ sjunger: 'V-1', grater: 'V-2', fryser: 'V-3' }[v.id], 0, .45, .81, .5, .22, 0, YELLOW);
+    s.sign({ sjunger: 'V-1', grater: 'V-2', fryser: 'V-3' }[v.id], 0, .45, .81, .5, .22, 0, YELLOW); s.bar(0, .1, .77, 0, .54, .77, .06, C.steel);
     if (v.id === 'sjunger') s.steam(.9, 1.3, 0, .5, { rise: 3, size: .5 }); if (v.id === 'grater') s.cyl(-.6, .18, .5, .3, .03, paint(0x22333c, 1), { seg: 16 }); if (v.id === 'fryser') { for (let k = 0; k < 7; k++) s.lathe(-.8 + k * .27, .84, .1 * (k % 2), [[.03, 0], [0, -.22 - .08 * (k % 3)]], paint(0xd8eef6, .9), { seg: 6 }); s.box(0, .18, .3, 2.2, .04, .9, paint(0xe4f0f4, .3)) }
     s.spot('ventil', 0, 0, .6, 'Vrid', 1.9, { clue: true, n: v.id })
   })
@@ -136,7 +137,7 @@ function race(s) {
 // the shortcut: its pipe (oiltub.js), and where one gets into the drum
 function shortcut(s) {
   buildRide(s)
-  s.sign('GENVÄG NER\nHÅLL I HATTEN\n/Nattskiftet', T.x + 1.7, 59.1, T.z + 1.9, .9, .55, PI * .25, { ...NOTE, double: true }); s.spot('rutsch', T.x, 57, T.z + 2, 'Kliv i', 1.5, { clue: true })
+  s.sign('GENVÄG NER\nHÅLL I HATTEN\n/Nattskiftet', T.x + 1.7, 59.1, T.z + 1.9, .9, .55, PI * .25, { ...NOTE, double: true }); for (const e of [-.3, .3]) s.bar(T.x + 1.7 + e, 57, T.z + 1.9 - e, T.x + 1.7 + e, 59.35, T.z + 1.9 - e, .05, C.steel); s.spot('rutsch', T.x, 57, T.z + 2, 'Kliv i', 1.5, { clue: true })
   s.sign('SVAVEL\nLANDA MJUKT', HEAP_LAMP.x, ground(HEAP_LAMP.x, HEAP_LAMP.z) + 2, HEAP_LAMP.z + .1, 1.5, .6, 0, { ...YELLOW, double: true })
 }
 function bowling(s) {
@@ -207,10 +208,10 @@ function safety(s) {
     badring() { s.lathe(0, .02, 0, [[0, 0], [1.6, 0]], paint(0x0d0f12, 1), { seg: 22 }); s.ring(.2, .12, .1, .36, .2, C.orange, { seg: 18 }); s.lathe(.75, .2, -.4, [[0, 0], [.12, .05], [.12, .15], [0, .22]], C.yellow, { seg: 10 }); s.box(.9, .33, -.4, .1, .04, .06, C.orange); s.sign('BAD PÅ EGEN RISK', 0, 1.3, -1.7, 1.4, .35, 0, { bg: '#2f69a3', fg: '#ffffff', glow: .5, double: true }); s.bar(0, 0, -1.7, 0, 1.2, -1.7, .06, C.dark) },
     // a toaster on a gas pipe, its lead in a puddle
     brodrost() { s.pipe([[-1.2, 0, 0], [-1.2, .8, 0], [1.2, .8, 0], [1.2, 0, 0]], .13, C.yellow); s.rbox(0, .93, 0, .36, .22, .2, .05, C.alu); for (const e of [-.05, .05]) s.box(0, 1.12, e, .22, .1, .02, WOOD); s.bar(.18, .98, 0, .5, .02, .5, .02, C.black); s.lathe(.6, .02, .7, [[0, 0], [.6, 0]], paint(0x26343c, 1), { seg: 16 }); s.box(.6, .03, .7, .3, .05, .12, PLASTIC); s.sign('GAS', -.7, .8, .15, .4, .16, 0, RED); s.wall(0, 0, 2.6, .3, 0, 1) },
-    hangmatta() { for (const e of [-1.7, 1.7]) { s.lathe(e, 0, 0, [[.12, -1], [.12, 2]], C.red, { seg: 10 }); s.post(e, 0, .14, -1, 2); s.valve(e, 1.8, 0, .12, C.dark, 'y') } for (let k = 0; k < 12; k++) { const f = t => [-1.6 + 3.2 * t, 1.5 - sin(t * PI) * .7, 0]; s.bar(...f(k / 12), ...f((k + 1) / 12), k > 1 && k < 10 ? .75 : .1, k % 2 ? C.naste : C.white, { h: .04 }) } s.sign('SJÄLVSTÄNGANDE VENTIL', 0, 2, 0, 1.6, .24, 0, { ...NOTE, double: true }) },
+    hangmatta() { for (const e of [-1.7, 1.7]) { s.lathe(e, 0, 0, [[.12, -1], [.12, 2]], C.red, { seg: 10 }); s.post(e, 0, .14, -1, 2); s.valve(e, 1.8, 0, .12, C.dark, 'y') } for (let k = 0; k < 12; k++) { const f = t => [-1.6 + 3.2 * t, 1.5 - sin(t * PI) * .7, 0]; s.bar(...f(k / 12), ...f((k + 1) / 12), k > 1 && k < 10 ? .75 : .1, k % 2 ? C.naste : C.white, { h: .04 }) } for (const e of [-.6, .6]) { s.bar(e, -1, -.7, e, 2.1, -.7, .06, C.steel); s.post(e, -.7, .06, -1, 2.1) } s.box(0, 1.86, -.655, 1.64, .28, .03, C.steel); s.sign('SJÄLVSTÄNGANDE VENTIL', 0, 2, -.63, 1.6, .24, 0, NOTE) },
     dagar() { for (const e of [-1.2, 1.2]) s.bar(e, 0, 0, e, 2.6, 0, .1, C.steel); s.box(0, 1, 0, 2.6, 1.6, .08, C.naste, { solid: true }); s.sign('DAGAR UTAN OLYCKA', 0, 2.3, .05, 2.3, .3, 0, NASTE); s.sign('0', 0, 1.695, .05, 1, .81, 0, { ...NOTE, glow: .8 }); s.sign('REKORD: 1', 0, 1.14, .05, 1, .2, 0, NASTE); s.bar(.6, 0, .5, 1.1, 2, .1, .06, WOOD) },
     // drums stood on end like dominoes, and a chair on top
-    domino() { for (let k = 0; k < 5; k++) for (let y = 0; y < (k === 2 ? 3 : 1 + (k % 2)); y++) s.lathe((k - 2) * .72 + y * .07 * (k % 2 ? 1 : -1), y * .9, y * .05, [[.29, 0], [.29, .88], [0, .85]], [C.red, C.blue, C.iron][(k + y) % 3], { seg: 12 }); s.box(-.05, 2.7 + .42, .1, .42, .04, .42, WOOD); for (const [a, b] of [[-.2, -.1], [.12, -.1], [-.2, .28], [.12, .28]]) s.bar(a, 2.68, b, a, 3.12, b, .04, WOOD); s.box(-.05, 3.14, -.1, .42, .45, .04, WOOD); s.wall(0, 0, 3.6, .7, 0, 2); s.sign('RASTPLATS', 0, .5, .62, .9, .25, 0, NOTE) },
+    domino() { for (let k = 0; k < 5; k++) for (let y = 0; y < (k === 2 ? 3 : 1 + (k % 2)); y++) s.lathe((k - 2) * .72 + y * .07 * (k % 2 ? 1 : -1), y * .9, y * .05, [[.29, 0], [.29, .88], [0, .85]], [C.red, C.blue, C.iron][(k + y) % 3], { seg: 12 }); s.box(-.05, 2.7 + .42, .1, .42, .04, .42, WOOD); for (const [a, b] of [[-.2, -.1], [.12, -.1], [-.2, .28], [.12, .28]]) s.bar(a, 2.68, b, a, 3.12, b, .04, WOOD); s.box(-.05, 3.14, -.1, .42, .45, .04, WOOD); s.wall(0, 0, 3.6, .7, 0, 2); s.sign('RASTPLATS', 0, .5, .31, .9, .25, 0, NOTE) },
   }
   for (const f of FAULTS) s.at(f.x, ground(f.x, f.z), f.z, Math.round(f.a / (PI / 2)), () => { F[f.id](); s.lamp(1.4, 3.2, 1.6, 'warm', .9, { see: false }) })
 }

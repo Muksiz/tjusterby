@@ -7,9 +7,8 @@
 // at: where to go next, { x, z (the level's metres), room (its id, where the level has rooms), floor (the data center's) },
 // or null: nowhere to point at }.
 //
-// All is told of from the start, but for this: Cistern 35 is a secret, and comes once the player has found it; what blinks in
-// the control building is the main mission's until that is done; the simhall's games come when its rooms open, as they can't be played before; and the data
-// center tells only of rooms one has been in. A mark stands where one goes next, one for each activity, never at all its parts.
+// All is told of from the start, but for this: Cistern 35 is a secret, and comes once the player has found it;
+// the simhall's games come when its rooms open, as they can't be played before; and the data center tells only of rooms one has been in. A mark stands where one goes next, one for each activity, never at all its parts.
 import { HOLE, LADDER, STORE } from '../world/oil/oilstory.js'
 import { CONTROL, HOUSES } from '../world/oil/oilground.js'
 import { HALL } from '../world/oil/oilcult.js'
@@ -17,13 +16,13 @@ import { SHIP_AT, fromHarbour } from '../world/oil/oilplan.js'
 import { BIRDS, CAT_BED, DOCS_AT, DRUMS_AT, FAULTS, GORAN, HIDES, LANE, LIFT, NOTE_AT, POSTERS, RACE, REPORT, SAUNA, SAUNA_THINGS, SPEAKER, VALVES, VEST } from '../world/oil/oilside.js'
 import { ROOMS as HALLS, SPIRAL } from '../world/bath/bathplan.js'
 import { ROOMS as DC } from '../world/datacenter/dcrooms.js'
-import { BLINK, metThem, nasteGoal } from './naste.js'
+import { metThem, nasteGoal } from './naste.js'
 import { sideOf } from './side.js'
 import { MISSIONS } from './state.js'
 import { CLOCK, DRAINS, LEDGE, LENGTHS, swimGoal } from './swim.js'
 import { CHOIR, GAMES, HATCH, HOOPS, LANE_Z, PRINTS, WRONG } from './swimgames.js'
 
-// the kinds, in the order they are listed, and what the map's key calls them
+// the kinds, in the order they are listed, and what the map's key calls them ('other' is on the maps only, not in the journal)
 export const KINDS = { main: 'Uppdrag', side: 'Sidouppdrag', game: 'Minispel', other: 'Mer att upptäcka' }
 const of = (n, all) => `${n} av ${all}`, spot = ({ x, z }, place) => ({ at: { x, z }, place }), middle = ([x0, x1, z0, z1]) => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2 })
 
@@ -46,7 +45,7 @@ const NEW = {
   inspektoren: 'Ta på dig västen och hjälmen', faglar: 'Fotografera en fågel. Zooma, och smyg',
 }
 const FOUND = { arkivet: K => [K.docs.length, DOCS_AT.length], inspektoren: K => [K.faults.length, FAULTS.length], faglar: K => [K.birds.length, BIRDS.length] }
-const BOX_IN = { vagn: 'Facklan i skogen', pump: 'Gamla delen', kyl: 'Matsalen', aula: 'Aulan', labb: 'Laboratoriet', direktor: 'Huvudkontoret', norr: 'Norra kontrollen', smedja: 'Smedjan' }
+const BOX_IN = { vagn: 'Facklans topp', pump: 'Gamla delen', kyl: 'Matsalen', aula: 'Aulan', labb: 'Laboratoriet', direktor: 'Huvudkontoret', norr: 'Norra kontrollen', smedja: 'Smedjan' }
 const BIRD_IN = { berguv: 'Vid aulan', slaguggla: 'Gamla delen', lappuggla: 'Gamla delen', hornuggla: 'Öster om lastbilarna', parluggla: 'Vid kloten', havsorn: 'Facklorna' }
 const THING_IN = { handduk: 'Brandstationen', skopa: 'Matsalen', vihta: 'Gamla delen' }
 const VALVE_IN = { sjunger: 'Söder om kloten', grater: 'Bakom aulan', fryser: 'Öster om lastbilarna' }
@@ -74,8 +73,6 @@ function refinery(S) {
     const [n, all] = FOUND[id]?.(K) ?? []
     out.push({ id, kind: GAMES_THERE.includes(id) ? 'game' : 'side', title, text: met ? text : NEW[id], progress: n ? of(n, all) : '', done, ...SIDE_AT[id](K) })
   }
-  // (until the mission is done, what blinks is its own next step)
-  if (M.cult && M.done) out.push({ id: 'blinket', kind: 'other', title: 'Det som blinkar', text: M.end ? 'Du är en av dem nu' : BLINK[M.cult], progress: '', done: !!M.end, ...blinkAt(M) })
   return out
 }
 

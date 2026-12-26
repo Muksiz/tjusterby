@@ -26,10 +26,7 @@ describe('the refinery', () => {
     const S = freshStory(), list = activitiesOf('raffinaderi', S), K = S.missions.naste.side
     whole(list); expect(list[0]).toMatchObject({ id: 'naste', kind: 'main', done: false })
     expect(list).toHaveLength(sideOf(K).length); expect(JSON.stringify(list)).not.toMatch(/Cistern 35|blinkar/)
-    K.knocked = true; S.missions.naste.cult = 'blink'; expect(ids('raffinaderi', S)).not.toContain('blinket') // (it is the main mission's until that is done)
-    S.missions.naste.done = true
-    expect(ids('raffinaderi', S)).toEqual(expect.arrayContaining(['bastun', 'blinket'])); whole(activitiesOf('raffinaderi', S))
-    S.missions.naste.end = 'kna'; expect(get('raffinaderi', S, 'blinket').done).toBe(true)
+    K.knocked = true; expect(ids('raffinaderi', S)).toContain('bastun'); whole(activitiesOf('raffinaderi', S))
   })
   test('the main mission is where its step is', () => {
     const S = freshStory(), M = S.missions.naste, at = () => get('raffinaderi', S, 'naste').at
