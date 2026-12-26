@@ -15,9 +15,9 @@ describe('the climate', () => {
     expect(climateOf('raffinaderi').tod).toBe(NIGHT_T); expect(climateOf('datacenter').tod).toBe(NIGHT_T); expect(climateOf('simmaren').tod).toBe(MORNING_T)
     expect(climateOf('raffinaderi').season).toBe('summer'); expect(climateOf('simmaren').season).toBe('summer')
   })
-  test('an hour a level has set is heard of on the map only, midnight or 0 alike', () => {
+  test('the hour the story has it be is heard of at home, on the map and in the refinery, midnight or 0 alike', () => {
     expect(climateOf('ute', NIGHT_T).tod).toBe(NIGHT_T); expect(climateOf('ute', 0).tod).toBe(0)
-    expect(climateOf('home', NIGHT_T).tod).toBe(DAY_T); expect(climateOf('simmaren', NIGHT_T).tod).toBe(MORNING_T)
+    expect(climateOf('home', NIGHT_T).tod).toBe(NIGHT_T); expect(climateOf('raffinaderi', DAY_T).tod).toBe(DAY_T); expect(climateOf('simmaren', NIGHT_T).tod).toBe(MORNING_T)
   })
   test('every word in it is one the world knows', () => {
     for (const c of [PINNED, ...Object.values(LEVELS)]) {

@@ -1,7 +1,8 @@
 // Välkommen till familjen (docs/story-mode.md): the first mission, as it goes on inside Näste's refinery in Sköldvik. In
 // through the hole in the fence, over to the quay to take pictures of Eagle S, into the warehouse with the arsenic and up to
 // its roof, where the picture is; down over the bridge and the pipes; to what blinks in the control building and the meeting
-// under it (cult.js); and out through the hole again. The way there is drive.js. No DOM, no three.js (tests/story.test.js);
+// under it (cult.js), which one has to join; and out again, through the hole or the main gate. After that it is open to the player
+// for good, by day (state.js byDay). The way there is drive.js. No DOM, no three.js (tests/story.test.js);
 // nasteworld.js draws it, world/oil/oilstory.js is the place.
 import { freshSide } from './side.js'
 import { STORE, inStore, inTower, isAcross } from '../world/oil/oilstory.js'
@@ -11,31 +12,35 @@ import { STORE, inStore, inTower, isAcross } from '../world/oil/oilstory.js'
 export const STEPS = ['in', 'lager', 'tak', 'bron', 'torn']
 // seen: the men by the hole have been seen, so the next time the player gets into the car night falls (drive.js); cult, end:
 // how far it has gone in the control building, and how that ended (cult.js); told: that it is done has been said; tried: a
-// picture of the ship did not come out this time in there; up: has been up in the flare's tower
-export const freshNaste = () => ({ begun: false, seen: false, nightfall: false, step: 'in', photos: {}, cult: null, end: null, done: false, told: false, tried: false, up: false, side: freshSide() })
+// picture of the ship did not come out this time in there; up: has been up in the flare's tower;
+// slept: has slept at home since, so it is no longer that night (state.js hourOf)
+export const freshNaste = () => ({ begun: false, seen: false, nightfall: false, step: 'in', photos: {}, cult: null, end: null, done: false, told: false, tried: false, up: false, slept: false, side: freshSide() })
 // the pictures there are to take. Only the ship's is needed
 export const PHOTOS = [{ id: 'skepp', title: 'Eagle S' }, { id: 'fat', title: 'Lager 5' }]
 
 // what others say, and the notices, at the hole and of the pictures: [who, text]. The player never thinks aloud, here or anywhere in the game
 export const LINES = {
   uppgift: ['', 'Du har en uppgift'],
-  last: ['', 'Låst'],
   fat: ['', 'Du har en bild på arseniken'],
   skepp: ['', 'Du har en bild på Eagle S. Fotouppdraget är klart'],
   mote: ['Kören', 'Oleum nostrum. Oleum aeternum.'],
   kna: ['Ledaren', 'Du kom ändå.'],
+  sett: ['Ledaren', 'Du har sett fartyget. Du har sett oss. Och ändå knäböjer du.'],
+  svar: ['Ledaren', 'Då är det avgjort. Du är en av oss nu.'],
+  kor: ['Kören', 'Oleum nostrum. Oleum aeternum.'],
   sagt: ['Ledaren', 'Välkommen till familjen.'],
+  kapa: ['Ledaren', 'Res dig. Porten är öppen för dig nu. Kåpan hänger redan i ditt skåp.'],
 }
 
-// the meeting under the control building is behind the player: come up from it again, or it ended some other way
-export const metThem = M => !!M.end || M.cult === 'borta'
+// the player is one of them
+export const metThem = M => !!M.end
 // what blinks in the control building, as far as one has followed it (cult.js STAGES)
-export const BLINK = { blink: 'Se efter vad som blinkar högst upp i kontrollhuset', tomt: 'Ingen där uppe. Ta trappan ner igen', mote: 'Åtta personer i kåpa under kontrollhuset. De har sett dig', borta: 'Trappan är borta. Den fanns aldrig' }
+export const BLINK = { blink: 'Se efter vad som blinkar högst upp i kontrollhuset', tomt: 'Ingen där uppe. Ta trappan ner igen', mote: 'Åtta personer i kåpa under kontrollhuset. Gå fram till ledaren och knäböj' }
 
 // what to do now, from the mission's kept state M
 export function nasteGoal(M) {
   if (M.step === 'lager') return 'Hitta en annan väg ut ur lagret'
-  if (M.photos.skepp) return M.done ? '' : metThem(M) ? 'Ta dig ut genom hålet i staketet' : BLINK[M.cult ?? 'blink']
+  if (M.photos.skepp) return M.done ? '' : metThem(M) ? 'Gå ut genom huvudporten eller hålet i staketet' : BLINK[M.cult ?? 'blink']
   if (M.step === 'tak') return M.tried ? 'Gå fram till takets kant mot kajen och ta en bild av Eagle S' : 'Ta en bild av Eagle S från taket'
   if (M.step === 'bron' || M.step === 'torn') return 'Ta en bild av Eagle S från taket på lager 5'
   return M.tried ? 'Hitta en högre plats vid kajen och ta en bild av Eagle S' : 'Ta en bild av Eagle S vid kajen'
@@ -49,9 +54,9 @@ export function createNaste(kept, { onStep = () => {} } = {}) {
     get done() { return M.done },
     // the mission's own kept state (cult.js)
     kept: M,
-    // in through the hole (again: the doors stand open again, the pictures are kept)
+    // in through the hole or the gate (again: the doors stand open again, the pictures are kept)
     // on: gone on with where it was (the page loaded again by a setting: resume.js)
-    begin(on = false) { M.begun = true; if (on) return; M.step = 'in'; M.tried = false; if (M.photos.skepp && !M.end && (M.done || !metThem(M))) M.cult = 'blink' },
+    begin(on = false) { M.begun = true; if (on) return; M.step = 'in'; M.tried = false; if (M.photos.skepp && !metThem(M) && !M.done) M.cult = 'blink' },
     // where the player's feet are: true if something came of it
     at(x, z, y) {
       if (M.step === 'in' && inStore(x, z, y) && x > STORE.x0 + 5) { go('lager'); return true }
@@ -60,9 +65,9 @@ export function createNaste(kept, { onStep = () => {} } = {}) {
       if ((M.step === 'bron' || M.step === 'tak') && inTower(x, z, y)) { M.up = true; go('torn'); return true }
       return false
     },
-    // whether one may go out through the hole: not before the picture is taken and the meeting is over
+    // whether one may go out: not before the picture is taken and the cult joined
     get free() { return M.done || !!M.photos.skepp && metThem(M) },
-    // out through the hole, or some other way: then it is done. True if it is now
+    // out through the hole or the gate: then it is done. True if it is now
     leave() { if (M.done || !this.free) return false; M.done = true; onStep('done'); return true },
     // the warehouse's doors, once they have slammed; and the gate on the rack's stairs, which opens from the inside only
     get shut() { return M.step !== 'in' },
