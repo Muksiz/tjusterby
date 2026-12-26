@@ -58,7 +58,7 @@ test('the mouse turns it round the van, and it swings back once that drives', ()
   // (standing still in time it stands still too)
   const { x, y, z } = c; c = chase.step(q, 0); expect([c.x, c.y, c.z]).toEqual([x, y, z])
 })
-test('C goes out of the van and in again, only in a van; one always gets in at the wheel, and a reload keeps the view', async () => {
+test('C goes out of the van and in again, only in a van; the next van is seen the same way, and a reload keeps the view', async () => {
   const w = await make(file, fn), fov = w.fov
   expect([w.toggleView(), w.speedo]).toEqual([false, null])
   w.ride('bike', 0); expect(w.toggleView()).toBe(false)
@@ -68,7 +68,10 @@ test('C goes out of the van and in again, only in a van; one always gets in at t
   expect([w.speedo, w.motor.outside, w.fov < fov]).toEqual([{ speed: '0', gear: 'N' }, true, true])
   q.v = -3; expect(w.speedo).toEqual({ speed: '11', gear: 'R' }); q.v = 0
   expect(w.toggleView()).toBe(true); expect([w.speedo, w.fov]).toEqual([null, fov])
-  w.toggleView(); w.ride('van', 1); expect(w.speedo).toBeNull()
+  // (as the last one was seen, but a bicycle is only ever seen from its saddle)
+  w.toggleView(); w.ride('van', 1); run(w); expect([w.speedo?.gear, w.motor.outside]).toEqual(['N', true])
+  w.ride('bike', 0); expect(w.fov).toBe(fov)
+  w.ride('van', 0); w.toggleView(); w.ride('van', 1); expect(w.speedo).toBeNull()
   // (a reload: another world, told only what the first one kept)
   w.toggleView(); run(w)
   const at = json(w.keep()), was = w.state(); w.dispose()

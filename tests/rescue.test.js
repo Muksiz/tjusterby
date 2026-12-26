@@ -118,7 +118,7 @@ describe('the player and their cars', () => {
     expect(fp.state().car.x).toBeGreaterThan(x)
   })
 
-  test('one always gets in to the view from inside, and a crash gives back the view one had', () => {
+  test('one first gets in to the view from inside, later to the last one chosen, and a crash gives back the view one had', () => {
     const { fp, held, run, told } = setup({ solids: [{ x: 20, z: 0, w: 4, d: 24, a: 0 }] })
     fp.setCars({ m5: { x: 0, z: 0, h: 0 }, supra: null })
     const crash = () => { fp.driven.v = 110 / KMH; held.add('fwd'); run(2); expect(fp.mode).toBe('crash'); expect(fp.cockpit).toBe(false); held.clear(); run(20); expect(fp.mode).toBe('drive') }
@@ -127,8 +127,8 @@ describe('the player and their cars', () => {
     fp.leave(true); fp.setCars({ m5: { x: 0, z: 0, h: 0 }, supra: null }); fp.drive('m5', true)
     fp.toggleView(); expect(fp.cockpit).toBe(false)
     crash(); expect(fp.cockpit).toBe(false)
-    // (however one last looked at it)
-    fp.toggleCar(); fp.frame(DT); fp.toggleCar(); expect(fp.mode).toBe('drive'); expect(fp.cockpit).toBe(true)
+    // (as one last looked at it, C or a crash)
+    fp.toggleCar(); fp.frame(DT); fp.toggleCar(); expect(fp.mode).toBe('drive'); expect(fp.cockpit).toBe(false)
   })
 
   test('left while it is wrecked, it is on the road all the same', () => {

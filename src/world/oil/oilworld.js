@@ -78,7 +78,7 @@ const SAYS = {
 // the mission's, or { sit, yaw, pitch } to sit down; gate(): somebody was stopped at the gate, which a mission keeps shut; push: its people's room;
 // spawn: where one starts (null: inside the gate); racks: bicycle racks of its own; breath(i, dt): how high flare i burns; update(dt, clock, eyes, camera, me); control(dt, input, eyes, view): true while it has the player's hands (it sets eyes and me; view: a little turn on top), and then busy { prompt }, press() (E), quit(); under: is one below
 // ground, where nothing of the refinery is seen; chant: how loud they sing there; dispose()
-export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, renderer = null, quality = 'high', reduce = false, winter = false, progress = () => {}, surroundings = null, mission = null, onExit, onState, onLine, onSound }) {
+export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, renderer = null, quality = 'high', reduce = false, winter = false, progress = () => {}, surroundings = null, mission = null, carView = { outside: false }, onExit, onState, onLine, onSound }) {
   const breathe = () => new Promise(r => typeof requestAnimationFrame === 'undefined' ? r() : setTimeout(r))
   // a generator run a slice at a time
   const run = async (it, slice = 40) => { let t = performance.now(), s = it.next(); while (!s.done) { if (performance.now() - t > slice) { await breathe(); t = performance.now() } s = it.next() } return s.value }
@@ -225,15 +225,15 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     return !!q
   }
   function climbIn(q) {
-    // (Q held since before does nothing until pressed again; one always starts at the wheel)
-    wasQ = true; outside = false
+    // (Q held since before does nothing until pressed again; a van is seen as the last car was)
+    wasQ = true; outside = q.kind === 'van' && carView.outside; chase.reset()
     rides.enter(q); carts.ride(q); unlooked = 9; me.on = me.move = me.aboard = null; me.gx = me.gz = 0; Object.assign(me, { x: q.x, z: q.z, y: q.y, yaw: q.h - Math.PI / 2, pitch: q.kind === 'van' ? -.05 : -.16 })
     onSound?.(q.kind === 'van' ? 'carDoor' : 'tick'); say(true)
   }
   // C in a van: from behind it, or from the driver's seat, both looking ahead, as in the player's own car. Whether it did
   function toggleView() {
     if (rides.on?.kind !== 'van' || mission?.seated) return false
-    outside = !outside; chase.reset(); unlooked = 9; me.yaw = rides.on.h - Math.PI / 2; me.pitch = -.05
+    carView.outside = outside = !outside; chase.reset(); unlooked = 9; me.yaw = rides.on.h - Math.PI / 2; me.pitch = -.05
     return true
   }
   function climbOut() {
@@ -408,7 +408,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
       // (what is under the control building is there only while the mission has it open)
       if (k.y < UNDER && !mission?.cult?.open) return
       const q = k.ride && rides.list[k.ride.id]
-      if (q) { climbIn(q); q.lights = k.ride.lights; if (k.ride.outside) toggleView(); me.yaw = k.yaw; me.pitch = k.pitch; return }
+      if (q) { climbIn(q); q.lights = k.ride.lights; outside = !!k.ride.outside; me.yaw = k.yaw; me.pitch = k.pitch; return }
       this.look(k.x, k.z, k.yaw, k.pitch, k.y)
       const l = k.ladder && env.cellAt(k.x, k.z)?.ladders.find(l => l.x === k.ladder[0] && l.y0 === k.ladder[1] && l.z === k.ladder[2])
       if (l) { me.on = l; me.y = Math.min(l.y1, Math.max(l.y0, k.y)) }
