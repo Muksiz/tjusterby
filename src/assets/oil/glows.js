@@ -12,7 +12,7 @@ const TINT = Object.fromEntries(Object.entries(LAMPS).map(([k, l]) => [k, l.c]))
 const SIZE = { sodium: 1.9, green: 1.8, warm: 1.2, ember: .7, red: 2 }
 
 // lamps: the site's ({ x, y, z, kind, k, unseen: it only lights }); lights: the far ones ({ x, y, z, c, s, k, blink })
-// sea: the level they are mirrored in
+// sea: the level they are mirrored in (null: they aren't)
 export function buildGlows(air, lamps, lights, sea = SEA) {
   const group = new THREE.Group(), { u } = air
   const all = [...lamps.filter(l => l.kind !== 'ember' && !l.unseen).map(l => ({ x: l.x, y: l.y, z: l.z, c: TINT[l.kind], s: SIZE[l.kind] * (.75 + .25 * l.k), k: l.kind === 'red' ? 1.7 : .8 + .2 * l.k, blink: l.kind === 'red' ? .35 + (l.x * 7 + l.z * 3) % 5 * .02 : 0, wet: l.x > 40 || l.y > 25 })), ...lights.map(l => ({ blink: 0, wet: Math.hypot(l.x, l.z) < 1900, ...l }))]
@@ -36,8 +36,9 @@ export function buildGlows(air, lamps, lights, sea = SEA) {
     })()
     return m
   }
-  const g = many(quad(), all.length, pack(all)), spots = new THREE.Mesh(g, material(false)); spots.renderOrder = 6; spots.frustumCulled = false; group.add(spots)
-  const L = all.filter(l => l.wet), shine = new THREE.Mesh(many(quad(), L.length, pack(L)), material(true)); shine.renderOrder = 2; shine.frustumCulled = false; group.add(shine)
+  const g = many(quad(), all.length, pack(all)), spots = new THREE.Mesh(g, material(false)); spots.name = 'lamps'; spots.renderOrder = 6; spots.frustumCulled = false; group.add(spots)
+  const L = sea === null ? [] : all.filter(l => l.wet); if (!L.length) return group
+  const shine = new THREE.Mesh(many(quad(), L.length, pack(L)), material(true)); shine.renderOrder = 2; shine.frustumCulled = false; group.add(shine)
   return group
 }
 
@@ -51,8 +52,8 @@ export function buildSteam(air, steams, { low = false } = {}) {
   const c = vec3(a.x, a.y, a.z).add(vec3(t.mul(t).mul(life).mul(.85).add(sin(h.w.mul(40).add(t.mul(5))).mul(size).mul(.14)), up, t.mul(t).mul(life).mul(-.5)))
   const v0 = cameraViewMatrix.mul(vec4(c, 1)).xyz, turn = h.w.mul(6.28).add(t.mul(1.4)), q = vec2(P.x.mul(cos(turn)).sub(P.y.mul(sin(turn))), P.x.mul(sin(turn)).add(P.y.mul(cos(turn))))
   m.vertexNode = cameraProjectionMatrix.mul(vec4(v0.add(vec3(q.mul(size).mul(1.5), 0)), 1))
-  let lit = air.lampsAtV(c).mul(.36).add(vec3(.012, .02, .032))
-  air.fires.forEach((f, i) => { const r2 = f.sub(c).dot(f.sub(c)); lit = lit.add(air.FLARE.mul(u.fire[i].mul(3000)).div(r2.add(1500))) })
+  let lit = air.day ? air.day.skyOn(vec3(0, .6, 0)).add(air.day.SUNLIGHT.mul(u.direct).mul(.22)) : air.lampsAtV(c).mul(.36).add(vec3(.012, .02, .032))
+  if (!air.day) air.fires.forEach((f, i) => { const r2 = f.sub(c).dot(f.sub(c)); lit = lit.add(air.FLARE.mul(u.fire[i].mul(3000)).div(r2.add(1500))) })
   const L = varying(lit), fade = varying(smoothstep(0, .12, t).mul(pow(float(1).sub(t), 1.4)).mul(smoothstep(.6, 3.5, v0.length())).mul(clamp(h.z.mul(.35).add(.42), 0, .85))), s1 = varying(h.w.mul(5).add(t.mul(.12)))
   m.colorNode = Fn(() => {
     const p = uv(), r = p.sub(.5).length().mul(2), n = texture(air.noise, p.mul(.33).add(s1)).x
@@ -60,6 +61,31 @@ export function buildSteam(air, steams, { low = false } = {}) {
   })()
   const mesh = new THREE.Mesh(many(quad(), at.length / 4, { iAt: [new Float32Array(at), 4], iHow: [new Float32Array(how), 4] }), m)
   mesh.renderOrder = 5; mesh.frustumCulled = false
+  return mesh
+}
+
+// the smoke from the flares by day, when they don't burn: a tall grey plume from each, that swells, leans with the wind and
+// thins out. How much comes is what the fire would be (air.js u.fire)
+export function buildSmoke(air, flares, { low = false } = {}) {
+  const N = low ? 16 : 30, at = [], how = [], { u } = air
+  flares.forEach((f, i) => { for (let k = 0; k < N; k++) { at.push(f.x, f.y - .4, f.z, k / N); how.push(i, (k * 7 + i * 3) % 13 / 13) } })
+  const m = air.material(); m.transparent = true; m.depthWrite = false
+  const a = attribute('iAt', 'vec4'), h = attribute('iHow', 'vec2'), P = positionGeometry, force = select(h.x.lessThan(.5), u.fire[0], u.fire[1])
+  const LIFE = 30, t = fract(u.time.div(LIFE).add(a.w)), s = t.mul(LIFE), wide = pow(t, .75).mul(31).add(2.2).mul(h.y.mul(.35).add(.85)).mul(mix(float(.75), float(1), force.min(1.6)))
+  const sway = sin(s.mul(.5).add(h.y.mul(20))).mul(wide).mul(.13), c = vec3(a.x, a.y, a.z).add(vec3(s.mul(s).mul(.05).add(s.mul(.5)).add(sway), s.mul(4.6).mul(float(1).sub(t.mul(.4))), s.mul(s).mul(-.03).sub(s.mul(.3)).add(sway.mul(.6))))
+  const v0 = cameraViewMatrix.mul(vec4(c, 1)).xyz, turn = h.y.mul(6.28).add(t.mul(h.y.sub(.5)).mul(4)), q = vec2(P.x.mul(cos(turn)).sub(P.y.mul(sin(turn))), P.x.mul(sin(turn)).add(P.y.mul(cos(turn))))
+  m.vertexNode = cameraProjectionMatrix.mul(vec4(v0.add(vec3(q.mul(wide), 0)), 1))
+  const fade = varying(smoothstep(0, .04, t).mul(pow(float(1).sub(t), 1.1)).mul(smoothstep(2, 9, v0.length())).mul(force.min(1.3)).mul(.8)), seed = varying(h.y.mul(5).add(t.mul(.35))), age = varying(t), turned1 = varying(turn), far = varying(v0.length()), look = varying(c.sub(cameraPosition)), top = varying(cameraViewMatrix.mul(vec4(air.day.SUN, 0)).xy)
+  m.colorNode = Fn(() => {
+    const p = uv(), o = p.sub(.5).mul(2), r = o.length(), n = texture(air.noise, p.mul(.42).add(seed)).x, n2 = texture(air.noise, p.mul(1.1).sub(seed)).w
+    // (its side towards the sun is the lighter)
+    const cs = cos(turned1), sn = sin(turned1), side = vec2(o.x.mul(cs).sub(o.y.mul(sn)), o.x.mul(sn).add(o.y.mul(cs))).dot(top).mul(.5).add(n2.sub(.5).mul(1.1)).add(.5).clamp(0, 1)
+    const soot = mix(vec3(.17, .165, .16), vec3(.32, .32, .33), smoothstep(0, .55, age)), lit = soot.mul(air.day.skyOn(vec3(0, .3, 0)).add(air.day.SUNLIGHT.mul(u.direct).mul(side).mul(.6)))
+    const body = smoothstep(1, .1, r.add(n.sub(.5).mul(1.5)).add(n2.sub(.5).mul(.5))), a1 = body.mul(fade)
+    return vec4(mix(air.haze(normalize(look)), lit, exp(far.mul(-1 / 2600))), a1)
+  })()
+  const mesh = new THREE.Mesh(many(quad(), at.length / 4, { iAt: [new Float32Array(at), 4], iHow: [new Float32Array(how), 2] }), m)
+  mesh.name = 'flare smoke'; mesh.renderOrder = 5; mesh.frustumCulled = false
   return mesh
 }
 

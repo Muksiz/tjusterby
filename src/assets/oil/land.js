@@ -145,7 +145,7 @@ export function buildVista(air, land, map, group, { low = false } = {}) {
     m.colorNode = Fn(() => {
       const p = positionWorld, q = varying(attribute('way', 'vec2')), a = texture(noise, p.xz.mul(.05)), dash = smoothstep(.16, .08, q.y.abs()).mul(select(fract(q.x.div(9)).lessThan(.35), 1, 0))
       const lampPool = exp(fract(q.x.div(42)).sub(.5).mul(42).pow(2).mul(-.012)), c = mix(vec3(.055).mul(a.x.add(.5)), vec3(.5), dash)
-      return vec4(veil(shade({ p, n: vec3(0, 1, 0), albedo: c, gloss: float(.3) }).add(c.mul(vec3(1, .52, .16)).mul(lampPool).mul(1.1)), p), 1)
+      return vec4(veil(shade({ p, n: vec3(0, 1, 0), albedo: c, gloss: float(.3) }).add(c.mul(vec3(1, .52, .16)).mul(lampPool).mul(air.day ? 0 : 1.1)), p), 1)
     })()
     const q = new THREE.Mesh(g, m); q.matrixAutoUpdate = false; group.add(q)
   }
