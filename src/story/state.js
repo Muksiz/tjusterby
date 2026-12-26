@@ -51,6 +51,9 @@ export const MISSIONS = {
   simmaren: { title: 'Sista simmaren', place: 'Borgå Simhall', at: [1818, 400], world: 'simmaren', blurb: 'Du är stel efter natten. Simhallen öppnar klockan sex.', when: S => S.missions.naste.slept },
 }
 
+// the levels whose mission is completed: from then on one gets to them straight from the map (drive.js TRAVEL)
+export const levelsDone = S => Object.keys(MISSIONS).filter(id => S.missions[id].done).map(id => MISSIONS[id].world)
+
 // The story's hour, at home and wherever nothing else is said (S.tod, climate.js): midnight for whoever is out of the refinery
 // and has not slept yet, then the morning of the swim until that has begun, and after it null, the game's own day
 export function hourOf({ missions: { naste, simmaren } }) {

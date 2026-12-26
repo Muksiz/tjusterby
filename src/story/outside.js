@@ -7,15 +7,15 @@ import { workerSmoker } from '../assets/people/smoker.js'
 import { WORKER_MOUTH as MOUTH } from '../assets/people/worker.js'
 import { part, merge, mesh } from '../world/kit.js'
 import { walkerYaw } from '../world/walk.js'
-import { CARS, HOME_SLOTS } from './cars.js'
-import { HOLE, OIL_PARKED, SMOKERS, START, START_T, createOuting, homeAt } from './drive.js'
+import { CAR, CARS, HOME_SLOTS } from './cars.js'
+import { HOLE, OIL_PARKED, SMOKERS, START, START_T, TRAVEL, createOuting, homeAt } from './drive.js'
 
 export { HOLE }
 const SMOKE = { rate: 1.1, size: .3, grow: .8, life: 2.6, color: 0xc4c9cf, rise: .4, drift: .2, spread: .04, alpha: .5 }
 // what the page tells its parent
 export const tellParent = m => { if (parent !== window) parent.postMessage({ ute: true, ...m }, location.origin) }
 
-// world: createWorld()'s, just built; params: tod, at (START), seen, job, done, nightfall, swim, cars (cars.js carsOut), drive (one of CARS: at its wheel), kept (keep()'s, when the page was loaded again: the
+// world: createWorld()'s, just built; params: tod, at (START), seen, job, done, nightfall, swim, levels (those with their mission completed: one can travel to them from the map), cars (cars.js carsOut), drive (one of CARS: at its wheel), kept (keep()'s, when the page was loaded again: the
 // player goes on from there, once ready is done)
 export function goOutside(world, params) {
   let kept = null
@@ -26,6 +26,7 @@ export function goOutside(world, params) {
   let cars = HOME_SLOTS
   try { cars = kept?.cars ?? JSON.parse(params.get('cars')) ?? cars } catch { /* as they stand at home */ }
   const out = createOuting({ cars: Object.values(cars).filter(c => c && c.board !== 'lovisa'), tod: num > 0 && num < 1 ? num : START_T, seen: params.get('seen') === '1' || !!kept?.seen, job: params.get('job') !== '0', done: params.get('done') === '1', nightfall: params.get('nightfall') === '1', swim: params.get('swim') === '1', swum })
+  const levels = (params.get('levels') ?? '').split(',')
   let guest = null, gone = false, told = 0, was = null
   // (home: the map is seen from above and the player is in the house still, out through its front door)
   const me = { x: start.x, z: start.z, board: 'main', yaw: start.yaw, drive: null, home: start === START.hem, ...kept?.me }
@@ -54,7 +55,17 @@ export function goOutside(world, params) {
       driveAt: (x, z, h) => gone ? null : out.driveAt(x, z, h),
       prompt: () => 'Gå in',
       // (by: the way into the refinery. Driven in by the gate, the car is left in the car park before it)
-      go(id, by) { if (gone) return; gone = true; const cars = { ...world.cars() }; if (by === 'port' && me.drive) cars[me.drive] = OIL_PARKED; tellParent({ go: id, by, tod: out.tod, seen: out.seen, cars }) },
+      go(id, by) { if (gone) return; gone = true; const cars = { ...world.cars() }; if (by === 'port' && me.drive) cars[me.drive] = OIL_PARKED; leave(id, by, cars) },
+      // straight to a level from the map seen from above, by what is pressed there (its kind: drive.js TRAVEL): whether one can, and
+      // off. The car comes along, wherever it was
+      travels: kind => !gone && levels.includes(TRAVEL[kind]?.id),
+      travel(kind) {
+        // (an ending goes on: it is not cut short)
+        if (!guest.travels(kind) || world.filming) return
+        gone = true
+        const { id, by, parked } = TRAVEL[kind]
+        leave(id, by, { ...world.cars(), [me.drive ?? CAR]: parked() })
+      },
       // where the player is, for the marker on the map
       you() {
         const c = me.drive && !world.walking ? world.cars()[me.drive] : null
@@ -77,6 +88,7 @@ export function goOutside(world, params) {
         if ((told -= dt) < 0) { told = .2; tell(fp) }
       },
     }
+    function leave(id, by, cars) { tellParent({ go: id, by, tod: out.tod, seen: out.seen, cars }) }
     function down() { if (!(me.drive ? world.driveCar(me.drive) : world.enterWalk(me.x, me.z, me.yaw))) guest.go('home') }
     function tell(fp) {
       const s = fp.state(), yaw = s.mode === 'drive' ? walkerYaw(s.car.h) : s.me?.yaw ?? 0

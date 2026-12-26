@@ -6,8 +6,8 @@ import { markAt } from '../src/world/youmark.js'
 import { freeRect } from '../src/world/view.js'
 import { PLACES } from '../src/story/places.js'
 import { HOME_SLOTS } from '../src/story/cars.js'
-import { homeAt } from '../src/story/drive.js'
-import { MISSIONS } from '../src/story/state.js'
+import { OIL_PARKED, homeAt } from '../src/story/drive.js'
+import { MISSIONS, freshStory, levelsDone } from '../src/story/state.js'
 import { RECT } from '../src/story/regions.js'
 import { homeEntryAt, playerHomeSolids } from '../src/world/playerhome.js'
 import { solidGrid } from '../src/world/walk.js'
@@ -115,5 +115,28 @@ describe('out on the map (src/story/outside.js)', () => {
       t.step('drive', 700, 900); t.world.can = false
       t.o.back(); expect(t.said.filter(m => m.go)).toEqual([expect.objectContaining({ go: 'home', cars: HOME_SLOTS })])
     } finally { t.done() }
+  })
+  test('pressed on the map, a level is travelled to once its mission is completed, and the car waits by it', async () => {
+    const S = freshStory(); expect(levelsDone(S)).toEqual([])
+    const before = await out('hem', { levels: levelsDone(S).join(',') })
+    try {
+      expect(before.world.guest.travels('refinery')).toBe(false)
+      before.world.guest.travel('refinery'); expect(before.said.some(m => m.go)).toBe(false)
+    } finally { before.done() }
+    S.missions.naste.done = true; expect(levelsDone(S)).toEqual(['raffinaderi'])
+    const params = { done: '1', levels: levelsDone(S).join(','), cars: JSON.stringify(HOME_SLOTS) }
+    // (from home, off the wheel far away, and on foot from a car at the bottom of the sea)
+    for (const start of [() => {}, t => { t.step('drive', 700, 900); t.step(null) }, t => { t.step('walk', 300, 300); t.step(null); t.world.stand = { supra: { x: 1, z: 2, h: 0, board: 'main', sunk: true } } }]) {
+      const t = await out('hem', params)
+      try {
+        start(t); const { guest } = t.world
+        for (const kind of ['swim', 'depot', 'toString']) { expect(guest.travels(kind), kind).toBe(false); guest.travel(kind) }
+        t.world.filming = true; guest.travel('refinery'); expect(t.said.some(m => m.go)).toBe(false)
+        t.world.filming = false; expect(guest.travels('refinery')).toBe(true)
+        // (pressed twice, one goes once)
+        guest.travel('refinery'); guest.travel('refinery')
+        expect(t.said.filter(m => m.go)).toEqual([expect.objectContaining({ go: 'raffinaderi', by: 'port', cars: { supra: OIL_PARKED } })])
+      } finally { t.done() }
+    }
   })
 })

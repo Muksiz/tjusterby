@@ -6,7 +6,7 @@ import { createBathEnv } from '../src/world/bath/bathsolids.js'
 import { CLOCK, DRAINS, LEDGE, LENGTHS, SHUTTERS, createSwim, freshSwim, playerOf, swimGoal } from '../src/story/swim.js'
 import { CHOIR, COIL, COLD, POSTS, GAMES, HATCH, HOOPS, LANE_Z, NICHES, PRINTS, WRONG, gameOf } from '../src/story/swimgames.js'
 import { MISSIONS, freshStory, missionsOf, restoreStory } from '../src/story/state.js'
-import { START, createOuting } from '../src/story/drive.js'
+import { START, TRAVEL, createOuting } from '../src/story/drive.js'
 import { bathDoor, bathEntryAt } from '../src/world/bathentry.js'
 import { regionAt } from '../src/story/regions.js'
 import { mainMap, restoreMap } from '../scripts/lib/mainmap.js'
@@ -113,6 +113,9 @@ describe('the way there', () => {
     // (out from it again the doors are still open, but nothing leads there)
     const back = createOuting({ job: false, swim: true, swum: true })
     expect(back.target).toBeNull(); expect(back.placeAt(x, z)?.id).toBe('simmaren')
+    // (straight there from the map, once its mission can be completed: the car waits by the hall, clear of its walls and its doors)
+    const car = TRAVEL.swim.parked(), far = Math.hypot(car.x - x, car.z - z)
+    expect(TRAVEL.swim.id).toBe('simmaren'); expect(far).toBeGreaterThan(6); expect(far).toBeLessThan(20); expect(bathEntryAt(car.x, car.z).enter).toBe(false)
     // the errand of the first mission is another
     expect(createOuting({ job: false }).placeAt(x, z)?.id).not.toBe('simmaren')
   })
