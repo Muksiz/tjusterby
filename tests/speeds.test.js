@@ -2,7 +2,7 @@
 // speeds, winter's caps and the snow showers, and the background cars' tours keeping to the limits on the main map.
 // Run with `bun test`.
 import { describe, expect, test, afterAll } from 'bun:test'
-import { KMH, kmh, CLS_LIMIT, VEHICLE_MAX, TYPE_LIMIT, COUNTRY, TOWN, TOWN_HOUSES, speedLimits, mapLimits, townAt, villeSpeed, winterCap, snowFall, WINTER_CAP, SNOW_CAP } from '../src/world/speeds.js'
+import { KMH, kmh, VEHICLE_MAX, TYPE_LIMIT, COUNTRY, TOWN, TOWN_HOUSES, speedLimits, mapLimits, townAt, villeSpeed, winterCap, snowFall, WINTER_CAP, SNOW_CAP } from '../src/world/speeds.js'
 import { traffic } from '../src/world/traffic.js'
 import { rng } from '../src/world/geo.js'
 import { mainMap, mainRoutes, restoreMap } from '../scripts/lib/mainmap.js'
@@ -13,11 +13,6 @@ describe('limits', () => {
   test('km/h to units a second at the vehicles scale (1.35 m a unit)', () => {
     expect(kmh(120)).toBeCloseTo(120 / 3.6 / 1.35, 6)
     expect(KMH * 3.6 * 1.35).toBeCloseTo(1, 9)
-  })
-  test('the motorway 120, the country roads 80, residential streets 40', () => {
-    expect(CLS_LIMIT.motorway).toBe(120)
-    for (const c of ['trunk', 'primary', 'secondary', 'tertiary', 'unclassified']) expect(CLS_LIMIT[c]).toBe(80)
-    expect(CLS_LIMIT.residential).toBe(40)
   })
   test('what the road is built as: a gravel road is slower than its class, a built road goes by its type', () => {
     const N = { segs: { a: { cls: 'unclassified', type: 'grus' }, b: { type: 'vag' }, c: { type: 'gata' }, d: { cls: 'residential', type: 'grus' } } }

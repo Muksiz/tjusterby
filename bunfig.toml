@@ -1,0 +1,3 @@
+[test]
+# the same random numbers in every run (see the file)
+preload = ["./tests/seed.js"]

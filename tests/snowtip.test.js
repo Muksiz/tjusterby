@@ -6,8 +6,9 @@ import { test, expect, describe, beforeAll, afterAll } from 'bun:test'
 import { mainMap, mainRoutes, mainBoard, restoreMap } from '../scripts/lib/mainmap.js'
 import { SNOW_TIPS, SNOW_PILES, GRAVEL_PITS, TIPS, TIP_SPEC, WINTER_SPEC, oldAt, snowEnd } from '../src/world/land.js'
 
+afterAll(() => restoreMap())
+
 describe('where the snow tip is', () => {
-  afterAll(() => restoreMap())
   test('a spur off Svinövägen down to the river bank, and a route from the yard along it', () => {
     const M = mainMap(), R = mainRoutes(M)
     const sp = SNOW_TIPS.svino
@@ -34,8 +35,8 @@ describe('the winter round', () => {
   let B, D
   const step = (n, dt = .1) => { for (let i = 0; i < n; i++) B.vehicles.update(0, dt, false, 0) }
   const until = (f, n = 3000) => { for (let i = 0; i < n; i++) { if (f()) return true; step(1) } return f() }
-  beforeAll(() => { B = mainBoard(); D = B.vehicles.dumpers; D.set(0) })
-  afterAll(() => { B.vehicles.weather(0, 0); D.set(0); restoreMap() })
+  beforeAll(() => { B = mainBoard({ on: mainMap() }); D = B.vehicles.dumpers; D.set(0) })
+  afterAll(() => { B.vehicles.weather(0, 0); D.set(0) })
 
   test('stops beside the way: the snow piles and gravel pits on open ground, legs between them', () => {
     const M = mainMap(), R = mainRoutes(M)
@@ -102,7 +103,6 @@ describe('the winter round', () => {
 })
 
 describe('snow on the low ground', () => {
-  afterAll(() => restoreMap())
   test('the snow tip patch and the fields by the river at Svinö are under the snow in winter (winter.js SNOW_LINE)', async () => {
     const { SNOW_LINE } = await import('../src/world/winter.js')
     const M = mainMap(); mainRoutes(M)

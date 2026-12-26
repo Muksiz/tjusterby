@@ -2,21 +2,20 @@
 // routes by hand, road by road (world/infra.js); this map has hundreds of streets, so a truck's way from one place to
 // another is the shortest along them, through the traffic graph's junctions and round its roundabouts.
 import { motorwayHops } from './motorway.js'
+import { SAME } from './roadgraph.js'
 
 // how far along a street (its line and the length at each point, s) its point nearest (x, z) is: { s, p, d }
 export function nearOn(r, x, z) {
-  // (as roadgraph.js nearestOn: Math.hypot only for a piece that may be the nearest)
+  // (as roadgraph.js nearestOn: Math.hypot only for the answer, and where rounding could decide)
   const L = r.line, n = L.length - 1
-  let bi = -1, bu = 0, bd = Infinity, bx = 0, bz = 0, near = Infinity
+  let bi = -1, bu = 0, bx = 0, bz = 0, near = Infinity
   for (let i = 0; i < n; i++) {
     const a = L[i], b = L[i + 1], ax = a[0], az = a[1], dx = b[0] - ax, dz = b[1] - az, l2 = dx * dx + dz * dz
-    const u = l2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)) : 0
-    const px = ax + dx * u, pz = az + dz * u, ex = x - px, ez = z - pz
-    if (ex * ex + ez * ez > near) continue
-    const d = Math.hypot(ex, ez)
-    if (d < bd) { bi = i; bu = u; bd = d; bx = px; bz = pz; near = d * d * (1 + 1e-9) }
+    const t = (x - ax) * dx + (z - az) * dz, u = t > 0 ? t < l2 ? t / l2 : 1 : 0
+    const px = ax + dx * u, pz = az + dz * u, ex = x - px, ez = z - pz, e2 = ex * ex + ez * ez
+    if (e2 < near * (1 - SAME) || (e2 <= near * (1 + SAME) && Math.hypot(ex, ez) < Math.hypot(x - bx, z - bz))) { bi = i; bu = u; bx = px; bz = pz; near = e2 }
   }
-  return bi < 0 ? { s: 0, p: L[0], d: Infinity } : { s: r.s[bi] + (r.s[bi + 1] - r.s[bi]) * bu, p: [bx, bz], d: bd }
+  return bi < 0 ? { s: 0, p: L[0], d: Infinity } : { s: r.s[bi] + (r.s[bi + 1] - r.s[bi]) * bu, p: [bx, bz], d: Math.hypot(x - bx, z - bz) }
 }
 // the point at s along a street
 export function pointOn(r, s) {
@@ -99,10 +98,18 @@ export function planner(G, { ok = r => r.kind !== 'e18', weight = () => 1, motor
   const main = [...size].sort((a, b) => b[1] - a[1])[0]?.[0]
   const joined = roads.filter(r => comp.get(r.id) === main)
 
+  // (the box round each of them: a street is looked along only if its box comes nearer than the nearest found so far)
+  const boxes = joined.map(r => {
+    const b = [Infinity, -Infinity, Infinity, -Infinity]
+    for (const p of r.line) { b[0] = Math.min(b[0], p[0]); b[1] = Math.max(b[1], p[0]); b[2] = Math.min(b[2], p[1]); b[3] = Math.max(b[3], p[1]) }
+    return b
+  })
   // the street point nearest (x, z), on a street the trucks may take that leads somewhere: { id, s, p, d }
   function snap(x, z, accept = () => true) {
     let best = null
-    for (const r of joined) {
+    for (let k = 0; k < joined.length; k++) {
+      const r = joined[k], b = boxes[k]
+      if (best) { const dx = Math.max(b[0] - x, x - b[1], 0), dz = Math.max(b[2] - z, z - b[3], 0); if (dx * dx + dz * dz > best.d * best.d * (1 + SAME)) continue }
       if (!accept(r)) continue
       const q = nearOn(r, x, z)
       if (!best || q.d < best.d) best = { id: r.id, ...q }

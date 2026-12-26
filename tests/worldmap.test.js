@@ -2,7 +2,7 @@
 // the roads, the houses, trees and landmarks it picks, and the network it wrote for the main board.
 import { test, expect, describe } from 'bun:test'
 import { readFileSync, existsSync } from 'node:fs'
-import { K, RATIO, MAPS, project, unproject, hUnits } from '../src/world/scale.js'
+import { K, MAPS, project, unproject, hUnits } from '../src/world/scale.js'
 import { toTM35, fromTM35 } from '../scripts/mapimport/tm35.js'
 import { sheetOf } from '../scripts/worldmap/dem.js'
 import { buildNetwork, edgesAt } from '../scripts/worldmap/roads.js'
@@ -22,10 +22,6 @@ const MIN_ANGLE = .45
 const ROOT = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')
 
 describe('frame', () => {
-  test('the models stand about six times bigger than at true scale', () => {
-    expect(RATIO).toBeGreaterThan(5.5)
-    expect(RATIO).toBeLessThan(6.5)
-  })
   test('project and unproject are each other\'s inverse', () => {
     const S = MAPS.main, [x, z] = project(S, 60.38, 25.6), [la, lo] = unproject(S, x, z)
     expect(la).toBeCloseTo(60.38, 6)

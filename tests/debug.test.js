@@ -144,13 +144,6 @@ describe('the saved log asks for details', () => {
 })
 
 describe('fleet caps and the stress test', () => {
-  test('normal play draws a small fleet of each', async () => {
-    const { MAP_CAP, STRESS_MAX } = await import('../src/tycoon/caps.js')
-    expect(MAP_CAP.dumper).toBe(8)
-    expect(MAP_CAP.lastbil).toBe(5)
-    expect(STRESS_MAX).toBeGreaterThan(1)
-  })
-
   test('the stress factor is 1 unless debug mode asks for more, and never past STRESS_MAX', async () => {
     const { stressOf } = await import('../src/devtools/debug.js')
     const { STRESS_MAX } = await import('../src/tycoon/caps.js')

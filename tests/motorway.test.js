@@ -143,7 +143,7 @@ describe('driving it', () => {
   // (the clock the map's own timers read, set by hand: Ville's trip)
   const real = performance.now
   let V, clk = 0
-  beforeAll(() => { V = mainBoard().vehicles; performance.now = () => clk * 1000 })
+  beforeAll(() => { V = mainBoard({ on: mainMap() }).vehicles; performance.now = () => clk * 1000 })
   afterAll(() => { performance.now = real; V.trucks.set(0) })
   test('the tankers reach their top speed', () => {
     V.trucks.set(14)

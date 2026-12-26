@@ -1,6 +1,6 @@
 // Headless tests for the headlights' pattern and tones in src/world/beam.js: run with `bun test`.
 import { describe, expect, test } from 'bun:test'
-import { beamAlpha, dippedAlpha, LAMP_V, BEAM_W, TONE, PARK, parkFade, beamGround, BEAM_ROWS } from '../src/world/beam.js'
+import { beamAlpha, dippedAlpha, LAMP_V, TONE, PARK, parkFade, beamGround, BEAM_ROWS } from '../src/world/beam.js'
 
 const rgb = c => [(c >> 16) & 255, (c >> 8) & 255, c & 255]
 
@@ -54,10 +54,6 @@ describe('headlight pattern', () => {
     // the corners of the quad stay dark
     for (const [u, v] of [[.03, -.9], [.03, .9], [.97, -.9], [.97, .9]]) expect(beamAlpha(u, v)).toBeLessThan(.01)
   })
-
-  test('the lamps sit at their places on the quad', () => {
-    expect(BEAM_W * LAMP_V).toBe(2)
-  })
 })
 
 describe('headlight tones', () => {
@@ -89,10 +85,6 @@ describe('parking lights', () => {
   test('standing still a frame (dt 0) changes nothing', () => {
     expect(parkFade(.4, true, 0)).toBe(.4)
     expect(parkFade(.4, false, 0)).toBe(.4)
-  })
-
-  test('parking lights are dimmer than the lamps, but still lit', () => {
-    for (const k of ['glass', 'glare']) { expect(PARK[k]).toBeGreaterThan(0); expect(PARK[k]).toBeLessThan(.5) }
   })
 })
 

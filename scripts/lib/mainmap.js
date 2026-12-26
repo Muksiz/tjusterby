@@ -161,17 +161,21 @@ export function pictureKinds(meta) {
     // (an 8-bit RGBA PNG, not interlaced: the kind is each pixel's red)
     const png = readFileSync(f), chunks = []
     for (let p = 8; p < png.length; p += png.readUInt32BE(p) + 12) if (png.toString('latin1', p + 4, p + 8) === 'IDAT') chunks.push(png.subarray(p + 8, p + 8 + png.readUInt32BE(p)))
-    const raw = inflateSync(Buffer.concat(chunks)), row = G.w * 4, out = new Uint8Array(G.w * G.h)
-    let prev = new Uint8Array(row), cur = new Uint8Array(row)
+    // (a channel is filtered by its own bytes alone, so the red is read without the other three)
+    const raw = inflateSync(Buffer.concat(chunks)), w = G.w, row = w * 4, out = new Uint8Array(w * G.h)
     for (let j = 0; j < G.h; j++) {
-      const at = j * (row + 1), type = raw[at]
-      for (let i = 0; i < row; i++) {
-        const a = i < 4 ? 0 : cur[i - 4], b = prev[i], c = i < 4 ? 0 : prev[i - 4]
-        const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c)
-        cur[i] = raw[at + 1 + i] + [0, a, b, (a + b) >> 1, pa <= pb && pa <= pc ? a : pb <= pc ? b : c][type]
+      const at = j * (row + 1), type = raw[at], o = j * w
+      for (let i = 0; i < w; i++) {
+        const v = raw[at + 1 + i * 4], a = i ? out[o + i - 1] : 0, b = j ? out[o - w + i] : 0
+        if (type === 0) out[o + i] = v
+        else if (type === 1) out[o + i] = v + a
+        else if (type === 2) out[o + i] = v + b
+        else if (type === 3) out[o + i] = v + ((a + b) >> 1)
+        else {
+          const c = i && j ? out[o - w + i - 1] : 0, p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c)
+          out[o + i] = v + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c)
+        }
       }
-      for (let i = 0; i < G.w; i++) out[j * G.w + i] = cur[i * 4]
-      ;[prev, cur] = [cur, prev]
     }
     return out
   })
@@ -218,8 +222,10 @@ export function mainRoutes(M = mainMap()) {
   return routes
 }
 
+// The map with its traffic. opts.on: put the traffic on a map already built (mainMap()), which the test file may share:
+// only for tests that leave the map itself as it is. Without it the map is built anew.
 export function mainBoard(opts) {
-  const M = buildMain(opts), { L } = M, scene = new THREE.Scene()
+  const M = opts?.on ?? buildMain(opts), { L } = M, scene = new THREE.Scene()
   // (fields for the tractors, when a test gives some: the map's own need the ground picture)
   if (opts?.fields) L.fields = opts.fields
   const routes = mainRoutes(M), K = kits.get(routes)

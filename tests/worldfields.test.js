@@ -14,7 +14,7 @@ describe('tractors', () => {
   test('each drives rows up and down its field, staying on it, not round in a circle', () => {
     const M0 = mainMap(), [hx, hz] = M0.L.map.home
     const field = { x: hx + 60, z: hz + 40, w: 46, d: 30, a: .3 }
-    const B = mainBoard({ fields: [field] }), T = B.vehicles.tractors
+    const B = mainBoard({ on: M0, fields: [field] }), T = B.vehicles.tractors
     T.set(1)
     const o = B.vehicles.all.find(q => q.userData.kind === 'traktor')
     expect(o).toBeTruthy()

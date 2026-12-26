@@ -122,6 +122,12 @@ How to run and write them:
 - The main map's and Lovisa's layout (ground, trees, where houses and places stand) is finished: don't write tests that
   only check it. Test the code that runs on it.
 - Keep tests fast and deterministic: pass a seeded `rnd` where the code takes one, and don't depend on timing.
+  `Math.random` is seeded for every test file (`bunfig.toml`, `tests/seed.js`).
+- Building the map, its traffic or a first-person place takes seconds, and that is where the suite's time goes. Build each
+  once per file and share it: `mainMap()` is kept, `mainBoard({ on: mainMap() })` puts traffic on it. Build a new one
+  only for a test that changes it for good.
+- Don't write tests that can't fail, that repeat a constant, that look for words in the source code where the behaviour
+  can be tested, that test three.js or Bun, or that check that something removed is still gone.
 
 **Look at what you change.** `scripts/look.js` lets an agent stand anywhere in the 3D world, indoors too (the player's
 home, the simhall and the refinery), and take pictures: use it as a feedback loop for anything that is seen. Take a picture, open the PNG
