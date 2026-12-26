@@ -1,5 +1,5 @@
 // Sköldvik refinery from the inside: the places of what there is to do besides the story's first mission (docs/story-mode.md,
-// Side missions; the rules: src/story/side.js, what moves: src/story/sideworld.js). The boxes of the archive from 1975, the
+// Side missions; the rules: src/story/side.js, what moves: src/story/sideworld.js). Where the films of Arkivet 1975 play, the
 // lift up the flare's tower, the three valves, the bicycle race's chalk, the shortcut down (oiltub.js), the bowling lane, the tanks that
 // ring, the cat's hiding places, the sauna in an old tank, the safety inspector's findings and the birds' perches. Built by
 // oilplan.js buildSteps({ story: true }) only. No DOM, no three.js (tests/side.test.js).
@@ -10,19 +10,18 @@ import { buildGrill } from './oilgrill.js'
 import { HEAP_LAMP, buildRide, inRideWay } from './oiltub.js'
 
 const { sin, cos, PI, hypot, max, min } = Math, TAU = PI * 2
-const CARD = paint(0xb08a58, .1), PAPER = paint(0xf1ead6, .1), CHALK = paint(0xe9e4d4, .1), WOOD = paint(0x9a7248, .15), DARKWOOD = paint(0x6b4a2e, .15), CONE = paint(0xe8622a, .3), GOLD = paint(0xe2b526, .4), TOWEL = paint(0xd9e4ea, .1), BIRCH = paint(0x5f8a3a, .1), PLASTIC = paint(0xf0f0ea, .4)
+const PAPER = paint(0xf1ead6, .1), CHALK = paint(0xe9e4d4, .1), WOOD = paint(0x9a7248, .15), DARKWOOD = paint(0x6b4a2e, .15), CONE = paint(0xe8622a, .3), GOLD = paint(0xe2b526, .4), TOWEL = paint(0xd9e4ea, .1), BIRCH = paint(0x5f8a3a, .1), PLASTIC = paint(0xf0f0ea, .4)
 const NOTE = { bg: '#f4f0e2', fg: '#2a2620', glow: .35 }, YELLOW = { bg: '#e2b526', fg: '#16221d', glow: .4 }, NASTE = { bg: NASTE_CSS, fg: '#ffffff', glow: .7 }, RED = { bg: '#b8291f', fg: '#ffffff', glow: .5 }
 const ground = (x, z) => hill(x, z)
 const FLARE_TOWER = { x: X(FLARES[1][0]), z: Z(FLARES[1][1]) } // (oilstory.js has it too)
 const T = FLARE_TOWER
 
 // ---------- the archive ----------
-// { id, x, z, y: what floor it stands on, as walked (null: the ground) }: a box of papers each (its text: side.js DOCS). The
-// first is on the top gallery of the flare's tower, across from where the ride down starts
-export const DOCS_AT = [
-  { id: 'vagn', x: T.x, z: T.z - 1.95, y: 57 + lift(T.x, T.z) }, { id: 'pump', x: -88.4, z: 421, y: null }, { id: 'kyl', x: -189.2, z: 148.6, y: 1.02 },
-  { id: 'aula', x: -193.4, z: 217.4, y: 2.42 }, { id: 'labb', x: -189.6, z: 353.9, y: 9.77 }, { id: 'direktor', x: -194.4, z: 122.4, y: 13.85 },
-  { id: 'norr', x: 1.6, z: -27, y: .12 }, { id: 'smedja', x: 173.4, z: -27, y: .12 },
+// where the eight films of Arkivet 1975 play, in order (cinematics/ARKIVET.md): { x, z, y: the floor stood on, r: how near }.
+// inner: the tank's roof floats on the oil, far down inside the rim that y is; anywhere on it will do as well
+export const FILMS_AT = [
+  { x: -192, z: 413, y: 63, r: 4 }, { x: -172, z: -95, y: 31.8, r: 4 }, { x: -171, z: -338, y: 64.6, r: 5 }, { x: 219, z: -95.2, y: 19.1, r: 2.7 },
+  { x: 23, z: 325, y: 50.8, r: 5 }, { x: 214, z: -55, y: lift(214, -55) + ground(214, -55), r: 5 }, { x: 224, z: -359, y: 20.3, r: 20, inner: { y: 15.55, r: 13.5 } }, { x: -204.9, z: 87.5, y: -11.4, r: 1.5 },
 ]
 
 // ---------- the lift up the flare's tower ----------
@@ -90,14 +89,6 @@ const flat = (s, x0, z0, x1, z1, x2, z2, x3, z3, p = CHALK) => { const b = s.chu
 // a chalk line, a little uneven
 const chalk = (s, ax, az, bx, bz, w = .12) => { const l = hypot(bx - ax, bz - az), n = max(1, Math.round(l / .8)), ux = (bx - ax) / l, uz = (bz - az) / l; for (let k = 0; k < n; k++) { const a = l * k / n, b = l * (k + .9) / n, q = w * (.4 + .12 * sin(k * 5.3 + ax)); flat(s, ax + ux * a - uz * q, az + uz * a + ux * q, ax + ux * b - uz * q, az + uz * b + ux * q, ax + ux * b + uz * q, az + uz * b - ux * q, ax + ux * a + uz * q, az + uz * a - ux * q) } }
 
-function archive(s) {
-  s.chunk('archive', { near: 90 })
-  for (const d of DOCS_AT) {
-    const y = d.y === null ? ground(d.x, d.z) + .02 : d.y - lift(d.x, d.z)
-    s.at(d.x, y, d.z, 0, () => { s.box(0, 0, 0, .46, .3, .34, CARD); s.box(0, .3, 0, .5, .05, .38, CARD); s.box(.06, .32, .02, .3, .1, .24, PAPER); s.sign('1975', 0, .17, .175, .3, .12, 0, NOTE); s.lamp(0, .8, .3, 'warm', .3, { see: false }) })
-    s.spot('dok', d.x, y, d.z, 'Läs', 1.7, { clue: true, n: d.id })
-  }
-}
 function tower(s) {
   const { x, z, half: h, top } = LIFT, up = lift(x, z)
   s.chunk('towerlift', { near: 260 })
@@ -230,6 +221,6 @@ export function sideSite(s) {
   const L = LANE, B = RACE_BOARD, T = SAUNA; s.bare = [[L.x - 9, L.x + L.l + 3, L.z - 5, L.z + 5], [B.x - 4, B.x + 4, B.z - 2, B.z + 7], [T.x - T.r - 4, T.x + T.r + 4, T.z - T.r - 4, T.z + T.r + 8], ...BIRDS.slice(1, 3).flatMap(b => b.at.map(([x, z]) => [x - 5, x + 5, z - 4, z + 13])), ...[...HIDES, CAT_BED].map(h => [h.x - 3, h.x + 3, h.z - 3, h.z + 3])]
   // (nor any tree where the drum swings)
   s.noTree = inRideWay
-  archive(s); tower(s); coffee(s); valves(s); race(s); shortcut(s); bowling(s); drums(s); cat(s); sauna(s); safety(s); perches(s)
+  tower(s); coffee(s); valves(s); race(s); shortcut(s); bowling(s); drums(s); cat(s); sauna(s); safety(s); perches(s)
 }
 export { CONE, GOLD }

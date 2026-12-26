@@ -45,7 +45,7 @@ tone about something that isn't reasonable at all. Take the tone, not the things
 - People are pictograms: a round head without a face, a body in one piece, a helmet or a hat for the job.
 - Movement in few steps, 12 drawings a second, in a film of 30. Things slide in, stop dead and wait. The pause is the joke.
 - Building is the best thing the drawn style can do: things are put together piece by piece on the beat, as in an instruction sheet.
-- Type: the game's own Alfa Slab One for titles and Rubik for captions. Stamps and typewritten papers as in `src/story/papers.js`.
+- Type: the game's own Alfa Slab One for titles and Rubik for captions. Stamps and typewritten papers as in `src/story/papers.js` (the old archive's own are in git history: `git show e7f0c05:src/story/papers.js`).
 - Wear: grain, dust, a little weave in the gate, faded colours, a cue mark in the corner before a cut. Mild enough that all text is easy to read.
   It should be seeded, so that a frame looks the same every time it is rendered.
 
@@ -85,7 +85,7 @@ same book that later lies on the desk at home.
    crew, cargo, lorries and ledger. Films 4 and 6 share the quay, tanker and chart in `voyage.js`. Films 4 and 5 share Pumphus 3
    in `oldworks.js`. Film 5's `decay.js` uses the site coordinates relative to the pump house. Its camera stands at the flare gallery.
 4. **Films 7 and 8.** Continue in Three.js. The committee stays off screen until film 8.
-5. **Game integration.** See the plan below. Pre-rendered assets can be built before the playback triggers exist.
+5. **Game integration.** Built, see [The game](#the-game) below. A finished film needs only its video.
 
 ## How a film is built
 
@@ -131,7 +131,7 @@ in `cinematics/` (`render.js`, `capture.js`, `lib/`) are used as they are, and w
 | Drums and pallets | `nightfall/freight.js`, `src/world/oil/oilstory.js` |
 | The round hall, candles | `src/world/oil/oilcult.js`, `src/story/cultworld.js` |
 | The hollow and the refinery upside down | `src/world/oil/oilabyss.js`, `src/story/abyssworld.js`. A drop with an eye hangs far off in it: keep it out of the picture |
-| Papers, stamps, drawings of drums and ships | `src/story/papers.js` |
+| Papers, stamps | `src/story/papers.js`; the old archive's drawings of drums and ships: `git show e7f0c05:src/story/papers.js` |
 | The forest, terrain, sea | `src/assets/oil/plants.js`, `land.js`, `sky.js` |
 | Flame, light, lens | `nightfall/flare.js`, `light.js` |
 | The old part and its ruins | `src/world/oil/oilforest.js` |
@@ -156,7 +156,7 @@ Render the master and the game copy. Show Jani the cut for review.
 
 ## The game
 
-Replaces the boxes and papers of today. The rules go in `src/story/side.js`, without DOM or three.js, and what is seen in `sideworld.js`.
+**Built** ([how](../docs/architecture/films.md#the-films-of-arkivet-1975-srcstoryfilmsjs-redbookjs)); this is what it was built from. A finished film needs only its video, `public/story/arkivet-N.mp4`. The rules are in `src/story/side.js`, without DOM or three.js, and what is seen in `sideworld.js`.
 
 **Where they play**, in the refinery's metres. `y` is the floor stood on, and it must be compared too, or the film starts from the ground below.
 The footsteps find a way to each of these from the one before, checked with `src/world/footway.js`:
@@ -172,7 +172,7 @@ The footsteps find a way to each of these from the one before, checked with `src
 | 7 | 224 | −359 | 20.3 | 20 |
 | 8 | −204.9 | 87.5 | −11.4 | 1.5 |
 
-(Film 1's gallery is 57 m over its own ground, which lies at 6 m. Film 7's roof floats: its middle lies a metre lower than its rim. The hall can only be reached once the floor over the staircase is open.)
+(Film 1's gallery is 57 m over its own ground, which lies at 6 m. Film 7's roof floats: in the game it lies 4.7 m under the rim, and the film plays on both. The hall can only be reached once the floor over the staircase is open.)
 
 1. **Start.** The next film in order, and only that one, starts when the player has been at its place for two seconds. Not at the wheel, not while something else has the player's hands
    (the mission's `busy`), and not during a dialogue. The world stands still behind it.

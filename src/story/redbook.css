@@ -1,0 +1,26 @@
+/* The red book at home (redbook.js): red cloth round two lined pages, each written in a hand of its own */
+.redbook{--w:min(400px,(100vw - 60px)/2,(100dvh - 90px)*.68);--ink:#26305c;position:fixed;inset:0;margin:auto;width:fit-content;height:fit-content;max-width:none;max-height:none;padding:16px 18px;border:0;border-radius:7px;overflow:visible;color:var(--ink);background:repeating-linear-gradient(45deg,#0000 0 2px,#00000014 2px 3px),repeating-linear-gradient(-45deg,#0000 0 2px,#ffffff0b 2px 3px),#8f1d1c;box-shadow:0 24px 70px #000a,inset 0 0 0 1px #5e0f10,inset 0 0 26px #4a0a0c}
+.redbook::backdrop{background:rgb(0 0 0 / .35)}
+.redbook .leaves{display:flex;outline:none}
+.redbook .leaf{position:relative;display:flex;flex-direction:column;align-items:flex-start;width:var(--w);aspect-ratio:.7;margin:0;padding:calc(var(--w)*.09) calc(var(--w)*.08) calc(var(--w)*.09) calc(var(--w)*.15);border:0;border-radius:3px;text-align:left;color:inherit;cursor:pointer;font:600 calc(var(--w)*.074)/calc(var(--w)*.08) Caveat,cursive;background:linear-gradient(90deg,#0000 calc(var(--w)*.115),#c4574a66 0 calc(var(--w)*.115 + 1px),#0000 0),repeating-linear-gradient(#0000 0 calc(var(--w)*.08 - 1px),#5a78a03d 0 calc(var(--w)*.08)) 0 calc(var(--w)*.028),#f3ecd9}
+.redbook .leaf[hidden]{display:none}
+.redbook .leaf:nth-child(odd){box-shadow:inset -26px 0 28px -22px #4a341a80}
+.redbook .leaf:nth-child(even){box-shadow:inset 26px 0 28px -22px #4a341a80}
+.redbook .leaf:focus-visible{outline:3px solid #e2b526;outline-offset:-6px}
+/* (who wrote it: another slant, ink and size on every page) */
+.redbook .leaf>:not(span),.redbook .leaf>span>span{transform-origin:0 50%;transform:skewX(calc((mod(var(--hand)*5,8) - 3.5)*-3deg));letter-spacing:calc((mod(var(--hand)*3,5) - 2)*.012em)}
+.redbook .leaf:nth-child(4n+2){--ink:#1d1b1a}.redbook .leaf:nth-child(4n+3){--ink:#23473a}.redbook .leaf:nth-child(4n){--ink:#4a2233}
+.redbook .leaf{color:var(--ink)}
+.redbook b,.redbook strong,.redbook i{font-weight:600;font-style:normal}
+.redbook strong{font-size:1.45em;line-height:calc(var(--w)*.16)}
+.redbook .leaf>span{display:grid;gap:calc(var(--w)*.08);margin-top:calc(var(--w)*.08);width:100%}
+.redbook .loud{justify-self:start;padding-bottom:3px;border-bottom:4px double}
+.redbook svg{width:calc(var(--w)*.28);margin-left:20%;fill:#4b3a2c;transform:rotate(14deg)}
+.redbook i{margin-top:auto;opacity:.6}
+.redbook .turn{position:absolute;top:50%;width:44px;height:44px;margin-top:-22px;border:0;border-radius:50%;padding:0;background:#0009;cursor:pointer}
+.redbook .turn::before{content:'';position:absolute;left:18px;top:16px;width:10px;height:10px;border:solid #fff;border-width:0 0 2px 2px;transform:rotate(45deg)}
+.redbook .turn[data-by='-2']{left:-22px}.redbook .turn[data-by='2']{right:-22px;rotate:180deg}
+.redbook .turn:disabled{visibility:hidden}
+.redbook .turn:focus-visible{outline:3px solid #e2b526}
+body:has(#bookdlg[open])>.hud{visibility:hidden}
+@media(prefers-reduced-motion:no-preference){.redbook[open]{animation:pauseIn .28s cubic-bezier(.2,.8,.2,1)}}
