@@ -1,5 +1,5 @@
-// A fox that lies down to sleep: in metres, facing +x, its paws at y = 0 under its middle. fox() gives a group with
-// userData.pose(down, eyes): down 0 standing .. 1 curled up with its nose under its tail; eyes 1 open .. 0 shut.
+// Nightfall’s fox. The same skin follows the spine and brush throughout the descent.
+import { ease } from './plan.js'
 import * as THREE from 'three/webgpu'
 import { rng } from '../../src/world/geo.js'
 import { attribute } from 'three/tsl'
@@ -7,7 +7,7 @@ import { part, merge, mesh as solid } from '../../src/world/kit.js'
 import { limb, loft } from '../../src/assets/nature/moose.js'
 
 const COAT = 0xc4622a, BACK = 0x9c4a20, WHITE = 0xf1e9dc, DARK = 0x2a211d
-const ball = (r, c, o = {}) => part(new THREE.SphereGeometry(r, 9, 7), c, o)
+const ball = (r, c, o = {}) => part(new THREE.SphereGeometry(r, 16, 11), c, o)
 
 // Grow short tapered tufts on the lofts and longer guard hairs on the brush. Root, tip and colour
 // stay on the same triangle as the fox tucks in, including on the curved sleeping pose.
@@ -20,7 +20,7 @@ function coat(geo, length, r) {
     b.fromBufferAttribute(position, i + 1).sub(a)
     d.fromBufferAttribute(position, i + 2).sub(a)
     normal.crossVectors(b, d)
-    const count = Math.floor(normal.length() * 18500 + r())
+    const count = Math.floor(normal.length() * 31600 + r())
     normal.normalize()
     for (let j = 0; j < count; j++) {
       const u = Math.sqrt(r()), v = r() * u, w = length * r.range(.25, 1)
@@ -42,61 +42,140 @@ function coat(geo, length, r) {
   return merge([geo, hair])
 }
 
+// The rest mesh runs along X. Interpolate the frame as well as the centre between adjacent
+// sections, so that hairs on opposite sides of a joint bend with the coat.
+function bend(mesh) {
+  const { position, normal } = mesh.geometry.attributes
+  const rest = position.array.slice(), normals = normal.array.slice()
+  const n = 72, frames = Array.from({ length: n + 1 }, () => new THREE.Matrix4())
+  const y = new THREE.Vector3(), z = y.clone(), v = y.clone(), w = y.clone()
+  mesh.frustumCulled = false
+  return points => {
+    const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)))
+    frames.forEach((frame, i) => {
+      const x = curve.getTangent(i / n)
+      z.set(-x.z, 0, x.x).normalize()
+      y.crossVectors(z, x)
+      frame.makeBasis(x, y, z).setPosition(curve.getPoint(i / n))
+    })
+    for (let k = 0; k < rest.length; k += 3) {
+      const f = Math.max(0, Math.min(n, rest[k] * n)), a = Math.min(n - 1, Math.floor(f))
+      v.set(0, rest[k + 1], rest[k + 2])
+      w.copy(v).applyMatrix4(frames[a + 1])
+      v.applyMatrix4(frames[a]).lerp(w, f - a).toArray(position.array, k)
+      v.fromArray(normals, k)
+      w.copy(v).transformDirection(frames[a + 1])
+      v.transformDirection(frames[a]).lerp(w, f - a).toArray(normal.array, k)
+    }
+    position.needsUpdate = normal.needsUpdate = true
+  }
+}
+
 export function fox() {
   const fur = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: .9, side: THREE.DoubleSide })
   fur.emissiveNode = attribute('color', 'vec3').mul(.14)
   const r = rng(19)
   const mesh = (geo, hair = 0) => solid(hair ? coat(geo, hair, r) : geo, fur)
-  const g = new THREE.Group(), body = new THREE.Group(), head = new THREE.Group(), tail = new THREE.Group(), curl = new THREE.Group()
-  // standing: the body on four thin legs
-  const trunk = mesh(merge([
-    part(loft([[-.34, .02, .05, .05], [-.28, .02, .1, .085], [-.05, 0, .1, .085], [.18, .01, .115, .09], [.3, .05, .07, .06]]), COAT, {}),
-    part(loft([[-.3, .06, .07, .05], [0, .055, .06, .05], [.24, .075, .055, .045]]), BACK, {}),
-    ball(.075, WHITE, { x: .255, y: -.02, sx: .55, sy: 1.15, sz: .7 }),
+  const g = new THREE.Group(), head = new THREE.Group()
+  const spine = mesh(merge([
+    part(loft([[0, 0, .02, .02], [.08, 0, .093, .09], [.2, 0, .117, .109], [.37, 0, .112, .103],
+      [.52, 0, .108, .092], [.68, 0, .129, .103], [.81, 0, .11, .093], [1, 0, .064, .061]], 20), COAT, {}),
+    part(loft([[.6, -.068, .028, .043], [.75, -.061, .07, .08], [.92, -.039, .05, .067], [1, -.02, .033, .045]], 14), WHITE, {}),
   ]), .021)
-  const legs = mesh(merge([[.2, .055], [.2, -.055], [-.24, .055], [-.24, -.055]].flatMap(([x, z]) => [limb([x, 0, z], [x + .01, -.2, z], .036, .022, COAT), limb([x + .01, -.18, z], [x + .02, -.36, z], .022, .02, DARK)])))
-  body.add(trunk)
-  const skull = [
-    part(loft([[-.08, 0, .05, .05], [0, .01, .075, .075], [.07, 0, .055, .055], [.15, -.02, .026, .024], [.19, -.022, .016, .016]]), COAT, {}),
-    part(loft([[.02, -.035, .034, .058], [.09, -.03, .03, .042], [.17, -.034, .014, .017]]), WHITE, {}), ball(.016, DARK, { x: .19, y: -.012, sz: 1.15 }),
-    ...[-1, 1].flatMap(e => [part(new THREE.ConeGeometry(.032, .095, 4), COAT, { x: -.015, y: .1, z: e * .045, rx: e * .16 }), part(new THREE.ConeGeometry(.018, .06, 4), DARK, { x: 0, y: .115, z: e * .048, rx: e * .16 })]),
-  ]
-  head.add(mesh(merge(skull)))
-  const eyes = mesh(merge([-1, 1].map(e => ball(.011, 0x15100c, { x: .075, y: .022, z: e * .046 })))), lids = mesh(merge([-1, 1].map(e => part(new THREE.BoxGeometry(.035, .0034, .005), DARK, { x: .075, y: .014, z: e * .053, ry: e * .3 }))))
-  head.add(eyes, lids)
-  tail.add(mesh(merge([part(loft([[0, 0, .03, .03], [-.12, 0, .06, .055], [-.28, 0, .072, .066], [-.38, 0, .05, .045]]), COAT, {}), part(loft([[-.36, 0, .055, .05], [-.44, 0, .034, .03], [-.5, 0, .008, .008]]), WHITE, {})]), .025))
-  // curled up: a ring of fox, the tail round in front of it
-  const ring = (r, a0, a1, w, h, c, n = 9) => merge(Array.from({ length: n }, (_, i) => { const a = a0 + (a1 - a0) * i / (n - 1), k = Math.sin(Math.PI * (.18 + .64 * i / (n - 1))); return part(new THREE.SphereGeometry(w * (.7 + .3 * k), 8, 6), c, { x: Math.cos(a) * r, y: h * k * .9, z: Math.sin(a) * r, sy: h / w }) }))
-  curl.add(mesh(ring(.17, 1.1, 5.2, .12, .115, COAT, 17), .015), mesh(ring(.215, -1.15, 1.35, .07, .06, COAT, 13), .022), mesh(ring(.215, 1.45, 1.8, .055, .05, WHITE, 3), .018))
-  const neck = mesh(ball(.081, COAT, { sy: 1.3 }), .012)
-  const paws = mesh(merge([.2, -.24].flatMap(x => [-.055, .055].map(z => ball(.03, DARK, { x: x + .036, y: .032, z, sx: 1.46, sy: .76 })))))
-  for (const sign of [-1, 1]) {
-    const whiskers = []
-    for (let i = -1; i < 2; i++) whiskers.push(limb([.122, -.025, sign * .026], [.09 + i * .023, -.018 + i * .014, sign * .106], .0014, .0003, WHITE))
-    head.add(mesh(merge(whiskers)))
+  // The saddle darkens towards the ridge of the back without adding a seam to the silhouette.
+  const { position, color } = spine.geometry.attributes
+  for (let i = 0; i < position.count; i++) {
+    const k = 1 - .39 * ease((position.getY(i) - .045) / .067)
+    color.setXYZ(i, k * color.getX(i), k * color.getY(i), k * color.getZ(i))
   }
-  g.add(body, legs, head, tail, curl, neck, paws)
-  const at = (o, a, b, k) => o.position.set(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k)
-  g.userData.pose = (down, open) => {
-    // (it sinks down on its legs, turns in on itself, and lays its head on its tail)
-    const sink = Math.min(1, down * 1.35), turn = Math.min(1, Math.max(0, (down - .45) / .55))
-    at(body, [0, .43, 0], [-.02, .1, 0], sink); body.scale.set(1 - turn * .45, 1 - turn * .1, 1 + turn * .3)
-    legs.position.y = .4 - sink * .34; legs.scale.set(1, 1 - sink * .86, 1); legs.visible = turn < .6
-    at(head, [.36, .58, 0], [.21, .214, .15], down)
-    head.rotation.set(.07 * turn, -down * 2.36, -.15 - .12 * down, 'YXZ')
-    neck.position.copy(head.position)
-    neck.position.x -= .068
-    neck.position.y = (head.position.y + body.position.y) * .5
-    neck.scale.y = Math.max(1, (head.position.y - body.position.y) * 5.2)
-    paws.visible = legs.visible
-    at(tail, [-.33, .44, 0], [-.26, .09, .06], sink); tail.rotation.set(0, turn * 2.1, .55 * (1 - sink), 'YXZ'); tail.visible = turn < .96
-    curl.visible = turn > 0
-    curl.scale.setScalar(Math.min(1, turn * 1.36))
-    body.visible = turn < .97
-    body.scale.y *= Math.min(1, (1 - turn) * 3)
-    tail.scale.setScalar(Math.min(1, (1 - turn) * 1.38))
-    eyes.scale.y = Math.max(.05, open); eyes.visible = open > .1; lids.visible = open <= .4
+  const brush = mesh(merge([
+    part(loft([[0, 0, .038, .034], [.17, 0, .056, .054], [.38, 0, .077, .069], [.55, 0, .079, .07], [.77, 0, .065, .061], [.82, 0, .05, .046]], 17), BACK, {}),
+    part(loft([[.77, 0, .065, .061], [.84, 0, .061, .058], [.94, 0, .038, .04], [1, 0, .003, .005]], 17), WHITE, {}),
+  ]), .035)
+  g.add(spine, head, brush)
+  const arch = bend(spine), sweep = bend(brush)
+  head.add(mesh(merge([
+    part(loft([[-.092, .002, .038, .046], [-.054, .009, .071, .076], [0, .012, .078, .079], [.059, .003, .061, .064],
+      [.088, -.009, .038, .041], [.157, -.025, .023, .023], [.178, -.023, .016, .017]], 20), COAT, {}),
+    part(loft([[-.055, -.038, .029, .065], [.015, -.035, .044, .081], [.072, -.035, .028, .052], [.155, -.037, .017, .024]], 18), WHITE, {}),
+    ...[-1, 1].map(e => ball(.03, WHITE, { x: .008, y: -.027, z: e * .054, sx: 1.94, ry: e * .28 })),
+  ]), .009))
+  head.add(mesh(ball(.017, 0x170f0e, { x: .173, y: -.017, sz: 1.21, sy: .76 })))
+  const ears = [], eyes = []
+  for (const e of [-1, 1]) {
+    const ear = mesh(merge([
+      part(new THREE.ConeGeometry(.044, .119, 8), DARK, { y: .045, sx: .51 }),
+      part(new THREE.ConeGeometry(.039, .103, 8), COAT, { x: .006, y: .042, sx: .47 }),
+      part(new THREE.ConeGeometry(.027, .077, 8), 0x522f2b, { x: .014, y: .047, sx: .43 }),
+    ]), .005)
+    ear.position.set(-.023, .059, e * .05)
+    ears.push(ear)
+    const eye = mesh(merge([ball(.011, 0x18120f, {}), ball(.0026, WHITE, { x: .005, y: .004, z: .008 * e })]))
+    eye.position.set(.067, .016, .055 * e)
+    eyes.push(eye)
+    head.add(ear, eye, mesh(merge([
+      limb([.041, .017, .071 * e], [.084, .01, .046 * e], .0022, .002, DARK),
+      limb([.068, -.035, .053 * e], [.16, -.038, .022 * e], .0023, .001, DARK),
+      ...[-1, 0, 1].map(i => limb([.128, -.025, e * .029], [.091 + i * .023, -.018 + i * .014, e * .103], .0009, .0002, WHITE)),
+    ])))
   }
-  g.userData.pose(0, 1)
+  // Each leg folds at the elbow or stifle. The hind feet come forward under the hips first.
+  const up = new THREE.Vector3(0, 1, 0), axis = up.clone()
+  function bone(a, b, color) {
+    const m = mesh(part(new THREE.CylinderGeometry(b, a, 1, 11).translate(0, .5, 0), color, {}))
+    g.add(m)
+    return (start, end) => {
+      m.position.set(...start)
+      axis.set(...end).sub(m.position)
+      m.scale.y = axis.length()
+      m.quaternion.setFromUnitVectors(up, axis.normalize())
+    }
+  }
+  const legs = [-1, 1].flatMap(e => [false, true].map(front => {
+    const thigh = bone(front ? .049 : .063, .036, COAT), shin = bone(.034, .023, DARK)
+    const joint = mesh(ball(.037, COAT), .009)
+    const haunch = mesh(ball(front ? .056 : .081, COAT, { sy: 1.4 }), .011)
+    const paw = mesh(ball(.026, DARK, { sx: 1.6, sy: .82 }), .006)
+    g.add(paw, joint, haunch)
+    return (hip, shoulder, h, f) => {
+      const fold = front ? f : h, base = front ? shoulder : hip
+      const root = [base[0], base[1], base[2] + .061 * e]
+      const ankle = [front ? .181 + .048 * f : -.226 + .106 * h, .033, .062 * e + (front ? -.028 : .014) * fold]
+      const knee = [front ? .145 - .109 * f : -.155 + .102 * h, .229 - .163 * fold, root[2]]
+      joint.position.set(...knee)
+      haunch.position.set(...root).lerp(joint.position, .25)
+      haunch.rotation.z = Math.atan2(knee[0] - root[0], root[1] - knee[1])
+      thigh(root, knee)
+      shin(knee, ankle)
+      paw.position.set(ankle[0] + .023, .026, ankle[2])
+    }
+  }))
+  g.userData.pose = u => {
+    const hips = ease((u - .065) / .32), bow = ease((u - .19) / .36)
+    const curl = ease((u - .28) / .46), tuck = ease((u - .53) / .34)
+    const breath = .005 * Math.sin(u * 11)
+    const hip = [-.224 + .042 * curl, .416 - .298 * hips, .023 * curl]
+    const shoulder = [.178 - .022 * curl, .408 - .28 * bow + breath, -.083 * curl]
+    head.position.set(.323 - .098 * curl - .039 * tuck, .565 - .247 * bow - .121 * tuck + breath, .032 + .092 * curl)
+    head.rotation.set(.11 * tuck, -.36 - 2.12 * curl, -.112 - .29 * bow + .25 * tuck, 'YXZ')
+    arch([[hip[0] - .083, hip[1], hip[2] + .05 * curl], hip, [-.029, (hip[1] + shoulder[1]) * .5 + .023 + breath, -.112 * curl],
+      shoulder, [.245 - .023 * curl, shoulder[1] + .058, -.033 * curl], head.position.toArray()])
+    const wrap = ease((u - .17) / .49)
+    const tail = [[hip[0] - .043, hip[1], hip[2]]]
+    let x = hip[0] - .043, z = hip[2]
+    for (let i = 1; i <= 16; i++) {
+      const f = i / 16, angle = Math.PI - .24 - wrap * (.96 + 2.05 * ease(f * 2.3)) - .44 * f
+      const length = (.51 + .16 * hips) / 16
+      x += Math.cos(angle) * length
+      z += Math.sin(angle) * length
+      tail.push([x, .073 + (hip[1] - .073) * (1 - ease(f * 1.26)), z])
+    }
+    sweep(tail)
+    for (const leg of legs) leg(hip, shoulder, hips, bow)
+    for (let i = 0; i < 2; i++) {
+      ears[i].rotation.set((i ? 1 : -1) * (.24 + .21 * tuck), 0, .13 + .36 * tuck + .3 * Math.exp(-(((u - .12 - .03 * i) * 29) ** 2)))
+      eyes[i].scale.y = Math.max(.025, 1 - ease((u - .68) / .16) - .94 * Math.exp(-(((u - .17) * 30) ** 2)))
+    }
+  }
   return g
 }

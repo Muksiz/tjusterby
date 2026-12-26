@@ -52,9 +52,9 @@ export function buildSocks(at, mat) {
   return {
     group,
     // still: no stirring (reduced motion). hidden: the player is under the ground
-    update(t, eye, still = false, hidden = false) {
+    update(t, eye, still = false, hidden = false, fullDetail = false) {
       let near = false
-      for (const m of group.children) { const d = m.position.distanceTo(eye); m.visible = !hidden && d < SEEN; near ||= m.visible && d < STIRS }
+      for (const m of group.children) { const d = fullDetail ? 0 : m.position.distanceTo(eye); m.visible = !hidden && d < SEEN; near ||= m.visible && d < STIRS }
       if (still || !near || Math.abs(t - waved) < CLOTH_STEP) return
       wave(t); waved = t
     },

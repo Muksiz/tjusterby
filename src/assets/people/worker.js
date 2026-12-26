@@ -35,7 +35,7 @@ function between(a, b, r0, r1, color) {
 
 // look: { hat, glasses, hair, beard } for someone seen up close: hat false is bareheaded, hair and beard are colours
 export function workerParts(i = 0, pose = 'stand', look = {}) {
-  const p = [], hat = look.hat ?? HATS[i % HATS.length], face = skin[i % skin.length], arms = ARMS[pose] ?? ARMS.stand
+  const p = [], arms = ARMS[pose] ?? ARMS.stand
   // legs: trousers with a hi-vis band below the knee, boots; climbing, the right knee comes up to the next rung
   for (const [side, lift] of [[-1, 0], [1, pose === 'climb' ? .9 : 0]]) {
     const x = side * .11, hip = .82
@@ -62,6 +62,14 @@ export function workerParts(i = 0, pose = 'stand', look = {}) {
     p.push(...hand(GLOVE, hx, hy, hz, .077, side))
     if (pose === 'reach' && k) p.push(part(new THREE.BoxGeometry(.05, .3, .05), 0x8d9294, { x: hx, y: hy + .15, z: hz }))
   })
+  p.push(...workerHead(i, look))
+  for (const g of p) g.scale(WORKER_SCALE, WORKER_SCALE, WORKER_SCALE)
+  return p
+}
+
+// The same head in unscaled metres for the articulated workers in Nightfall.
+export function workerHead(i, look) {
+  const p = [], hat = look.hat ?? HATS[i % HATS.length], face = skin[i % skin.length]
   p.push(...features(face, 1.56, .14, 0, false, look.glasses ?? wearsGlasses(i)))
   // the head and the hard hat (a dome with a brim)
   p.push(part(new THREE.SphereGeometry(.14, 9, 7), face, { y: 1.56 }))
@@ -72,7 +80,6 @@ export function workerParts(i = 0, pose = 'stand', look = {}) {
   }
   if (look.beard != null) p.push(part(new THREE.SphereGeometry(.1, 8, 6), look.beard, { y: 1.47, z: .055, sy: .72, sz: .85 }))
   if (hat !== false) p.push(part(new THREE.SphereGeometry(.165, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), hat, { y: 1.6 }), part(cyl(.2, .2, .025, 10), hat, { y: 1.6 }))
-  for (const g of p) g.scale(WORKER_SCALE, WORKER_SCALE, WORKER_SCALE)
   return p
 }
 

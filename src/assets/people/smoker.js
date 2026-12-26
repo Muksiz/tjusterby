@@ -35,7 +35,7 @@ export function smoker(i) {
 }
 
 // three who are easy to tell apart: a beard under a yellow hard hat; bareheaded, fair; glasses and grey hair under a white one
-const CREW = [
+export const CREW = [
   { hat: 0xf2c61f, glasses: false, hair: HAIR[2], beard: HAIR[2] },
   { hat: false, glasses: false, hair: HAIR[1] },
   { hat: 0xf4f4f0, glasses: true, hair: HAIR[4] },

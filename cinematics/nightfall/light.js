@@ -2,7 +2,7 @@
 import * as T from 'three/webgpu'
 import { Fn, attribute, cameraPosition, cos, exp, float, fract, max, mix, normalize, positionWorld, sin, smoothstep, texture, uniform, uv, varying, vec2, vec3, vec4 } from 'three/tsl'
 import { rng } from '../../src/world/geo.js'
-import { ease, fadeAt } from './plan.js'
+import { ease, fadeAt, shots } from './plan.js'
 
 // Each line keeps its own radius and follows the same celestial pole. The shutter opens, then catches up with the stars.
 function trails(scene) {
@@ -68,10 +68,10 @@ export function light({ air, scene }) {
     return vec4(base.rgb.add(light).add(edge), 1)
   })()
   return (t, shot) => {
-    dome.visible = t < 18.59
+    dome.visible = t < shots.stars[0]
     dome.position.set(...shot.eye)
     day.value = 1 - ease((t - 3) / 9)
-    dusk.value = ease((t - 4) / 6) * (1 - ease((t - 10) / 8.59))
+    dusk.value = ease((t - 4) / 6) * (1 - ease((t - 10) / (shots.stars[0] - 10)))
     sun.value.set(.31, .42 - .04 * t, -.9).normalize()
     stars(shot.name === 'stars' ? shot.u : 0)
   }
@@ -121,10 +121,10 @@ export function lens(renderer, width, height) {
   return (scene, cam, t, shot) => {
     const [x, y, z] = shot.target
     const distance = Math.hypot(x - cam.position.x, y - cam.position.y, z - cam.position.z)
-    focus.value = 1 / (distance - (shot.name === 'fox' ? .26 : 0))
-    iris.value = ({ fox: 4, van: 13, bikes: 6, gauges: 2, cargo: 5, car: 9, return: 9, model: 1.3 })[shot.name] ?? 0
+    focus.value = 1 / (distance - (shot.name === 'sleep' ? .07 : shot.name === 'fox' ? .12 : 0))
+    iris.value = ({ fox: 2, sleep: 1, sample: 3, cad: 2, director: 3, smoke: 3, van: 13, bikes: 6, gauges: 2, cargo: 5, car: 9, return: 9, model: 1.3 })[shot.name] ?? 0
     mist.value = 1 - ease((t - 9) / 10)
-    exposure.value = ({ flare: .51, dusk: .76, drums: .68, lab: .74, control: .76, cargo: .73, fox: .95 })[shot.name] ?? 1
+    exposure.value = ({ flare: .51, dusk: .76, drums: .68, lab: .74, control: .76, cargo: .73, fox: .95, sleep: .95, cad: .72, meeting: .78, director: .85, sample: .75 })[shot.name] ?? 1
     clock.value = t * 57
     visibility.value = fadeAt(t) ** 2
     renderer.setRenderTarget(target)

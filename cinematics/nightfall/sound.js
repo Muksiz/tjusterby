@@ -1,19 +1,28 @@
 // Nightfall’s local score, or the sounds of the level on a machine without it. Keep the unmetered intro intact and let the last phrase die into black.
 import { wav } from '../drive745/film/soundtrack.js'
-import { beat, ease, fadeAt, FILM, filmAt } from './plan.js'
+import { BEAT, beat, ease, fadeAt, FILM, filmAt } from './plan.js'
 
 export async function renderSound(song, hear) {
   const rate = 48000, ctx = new OfflineAudioContext(2, Math.round(FILM * rate), rate)
   if (!song) return ambience(ctx, hear)
-  const score = ctx.createBufferSource(), level = ctx.createGain()
-  score.buffer = await ctx.decodeAudioData(song)
-  if (score.buffer.duration < FILM) throw Error('Nightfall score ends before the last shot')
+  // Omit four bars of the repeated drum intro. Cross the sustained notes just before the downbeat.
+  const buffer = await ctx.decodeAudioData(song), level = ctx.createGain()
+  const cut = beat(8), skip = 16 * BEAT, overlap = .075
+  if (buffer.duration < FILM + skip) throw Error('Nightfall score ends before the last shot')
+  for (const second of [false, true]) {
+    const source = ctx.createBufferSource(), gain = ctx.createGain()
+    source.buffer = buffer
+    gain.gain.setValueAtTime(second ? 0 : 1, cut - overlap)
+    gain.gain.linearRampToValueAtTime(second ? 1 : 0, cut)
+    source.connect(gain).connect(level)
+    if (second) source.start(cut - overlap, cut - overlap + skip)
+    else source.start(0, 0, cut)
+  }
+  level.connect(ctx.destination)
   level.gain.setValueAtTime(.82, 0)
-  level.gain.setValueAtTime(.82, beat(120))
-  level.gain.linearRampToValueAtTime(.08, beat(126))
+  level.gain.setValueAtTime(.82, beat(91))
+  level.gain.linearRampToValueAtTime(.08, beat(95))
   level.gain.linearRampToValueAtTime(0, FILM - .1)
-  score.connect(level).connect(ctx.destination)
-  score.start()
   return wav(await ctx.startRendering())
 }
 

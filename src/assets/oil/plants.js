@@ -158,7 +158,7 @@ export function buildPlants(air, plants, { low = false, autumn = false, shadows 
   }
   return {
     group,
-    update(eye, winter) { for (const c of list) { const d = c.ball.center.distanceTo(eye) - c.ball.radius, on = d < c.far && !(c.winter && winter > .5); if (c.mesh.length > 1) { c.mesh[0].visible = on && d < NEAR; c.mesh[1].visible = on && d >= NEAR } else c.mesh[0].visible = on } },
+    update(eye, winter, fullDetail = false) { for (const c of list) { const d = fullDetail ? 0 : c.ball.center.distanceTo(eye) - c.ball.radius, on = d < c.far && !(c.winter && winter > .5); if (c.mesh.length > 1) { c.mesh[0].visible = on && d < NEAR; c.mesh[1].visible = on && d >= NEAR } else c.mesh[0].visible = on } },
     dispose() { pic.dispose() },
   }
 }

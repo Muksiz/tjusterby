@@ -24,7 +24,7 @@ export async function init({ width, height }) {
     breath: i => 1 + kick * (i ? .76 : .32),
     update() {},
   }
-  const world = await buildOilWorld({ el: renderer.domElement, keys: { held: new Set() }, mission, renderer, surroundings })
+  const world = await buildOilWorld({ el: renderer.domElement, keys: { held: new Set() }, mission, renderer, surroundings, fullDetail: true })
   const draw = lens(renderer, width, height)
   let last = 0
   return {
