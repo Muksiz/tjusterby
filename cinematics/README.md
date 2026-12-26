@@ -100,10 +100,10 @@ bun run storyboard --film trailer2
 ## Arkivet 1975
 
 Eight films are planned for the eight boxes of papers in the side mission [Arkivet 1975](../docs/story-mode.md#side-missions).
-The first three have renderable cuts. Films 4–8 have scripts. The game still uses the papers until playback is wired in.
+The first six have renderable cuts. Films 7 and 8 have scripts. The game still uses the papers until playback is wired in.
 Read [ARKIVET.md](ARKIVET.md) before making a film.
 
-`bun run films` includes the first three. For one film, the following command makes both the review master and the game copy.
+`bun run films` includes the first six. For one film, the following command makes both the review master and the game copy.
 Specify both paths when overriding the default output. The renderer reads the score from the script's local path if present.
 
 ```sh
@@ -130,12 +130,11 @@ rendered is skipped without a word and counts as seen. After film 8 the red book
 The sounding line at buoy eight measures the depth of the approach to the harbour. It returns beneath the quay in film 8.
 The refinery is the main character: how it was built, how it always wanted to be bigger, and how the part that was once its pride was
 switched off and given back to the forest. The drums run through it as the thing nobody wants to deal with: they pile up behind Pumphus 3, go into the sea in 1970, and
-come back in 1975. The cult has the last film, and only that.
+a second consignment comes back in 1975. The cult has the last film, and only that.
 
 **Rules for all eight**
 
-- **The view.** One camera, high up where the player stands in film 1, looks over the old part to all the rest. It comes back in films 1, 2 and 5 with exactly
-  the same framing, so that one sees the place change. Film 3 sees it from the other side.
+- **The view.** One camera, high up where the player stands in film 1, looks over the old part to all the rest. Films 1 and 2 share the same drawing and framing. Film 5 returns to the gallery in 3D using the game coordinates. Film 3 sees it from the other side.
 - **What is a ruin in the game is seen new.** Pumphus 3, the wagons, the small tanks, the settling basin, the pipe portals, the lorry and the column that fell. The player walks past them
   between the films, and should recognise each one.
 - **The little spruce** with the red ribbon is in films 1, 2, 4, 5 and 7 (in the background), a little taller each time. Nobody ever says anything about it. **The sign** goes

@@ -2,14 +2,20 @@
 
 What was left over has been put behind the pump house for years. Now it is to go away: to the sea off Africa. Shared rules and the order of the films: [Arkivet 1975](../README.md#arkivet-1975).
 
-- **Length:** ~65 s
+- **Length:** 65 s
 - **Year:** 1970
 - **Plays:** at the top of the vapour recovery plant by the shore, some 19 m up, with a view of the sea
 - **Music:** `~/Music/Toto - In the Blink of an Eye - Greatest Hits 1977 - 2011/03. Toto - Africa.flac`. Played quite seriously. The drums hit the water on the beat
 - **Look:** Three.js throughout. Start cheerfully in the yard. Film the chart on the bridge. From the tarpaulin onwards, play it straight.
 - **Hook:** is that the end of it?
 
-## Beats
+## Three.js review cut
+
+At 92.4 bpm the score starts 44.27 seconds into the recording. The two lorries lead straight to the drums behind Pumphus 3. Buoy eight cuts to the chart on the bridge. The camera follows the route instead of a finger on a globe. At 26 seconds the men start pushing drums overboard. The audience sees a sample of the drops as the stacks empty. Three knocks interrupt the music at the last drum. The song fades by 54 seconds, before the seabed comes into view. A reversing lorry and the ledger share the last six seconds.
+
+[Shot times and Swedish captions](plan.js) · [Staging](main.js)
+
+## Storyboard beats
 
 1. **Behind Pumphus 3 (0–10 s).** At the berth a tanker unloads crude. At the road gate, two tank lorries leave, one carrying petrol and the other diesel. Cut to the third queue, behind the pump house. One drum. Ten. A hundred. They fill the yard, the rails, the way to the door. The first weeds come up between them. The little spruce, man-high now, stands in the middle of it. A finger moves over a globe, away from Finland, on and on, and stops in the blue. `Här syns det inte.`
 2. **The voyage (10–20 s).** The ship passes the eighth buoy from film 1, this time outbound. A red line on the bridge chart: Sköldvik, the Danish straits, the Channel, the Canary Islands. The tanker gets smaller and the sun bigger. The crew change from fur hats to shorts.

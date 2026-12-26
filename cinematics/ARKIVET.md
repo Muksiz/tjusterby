@@ -79,9 +79,13 @@ same book that later lies on the desk at home.
 1. **Films 1 and 2.** The rostrum, lettering and wear live in `arkivet-lib/print.js`. Figures, the book and lorry are in
    `props.js`. Use `site.js` for the gallery and spruce and `works.js` for the 1964–66 construction stages.
 2. **Film 3.** Start the 3D sequence here. `arkivet-3-nattvakten/set.js` builds the north works and tower.
-   Its `props.js` builds the party and the papers. `crew.js` adapts the game’s worker heads and `lens.js` ports Nightfall’s HDR lens. The camera, lighting and rain are in `main.js`.
-3. **Films 4–8.** Continue in Three.js. Film 5 sees the place built in film 2 from the same angle. The committee stays off screen until film 8.
-4. **Game integration.** See the plan below. Pre-rendered assets can be built before the playback triggers exist.
+   Its `props.js` builds the party and the papers. Shared files in `arkivet-lib/` include `crew.js` for the worker heads, `model.js` for instancing and `lens.js` for Nightfall’s HDR lens. The camera, lighting and rain are in `main.js`.
+3. **Films 4–6.** Use `reel.js` for the camera, weather, captions and cut clock. In `arkivet-lib/`, `oilkit.js`, `oilunits.js` and
+   `oilship.js` are local adaptations of the level geometry. `fabrication.js` reads their buffers into Three.js. Use `actors.js` for the
+   crew, cargo, lorries and ledger. Films 4 and 6 share the quay, tanker and chart in `voyage.js`. Films 4 and 5 share Pumphus 3
+   in `oldworks.js`. Film 5's `decay.js` uses the site coordinates relative to the pump house. Its camera stands at the flare gallery.
+4. **Films 7 and 8.** Continue in Three.js. The committee stays off screen until film 8.
+5. **Game integration.** See the plan below. Pre-rendered assets can be built before the playback triggers exist.
 
 ## How a film is built
 

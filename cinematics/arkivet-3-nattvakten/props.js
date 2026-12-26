@@ -1,6 +1,6 @@
 // The topping-out party and the watchman's desk. Text is printed on the surfaces in the set.
 import * as T from 'three'
-import { face } from './crew.js'
+import { face } from '../arkivet-lib/crew.js'
 import { bar, box, cyl, round, group, steel, yellow, dark, white, red, blue, lanterns } from './set.js'
 import { checklist, entry } from './plan.js'
 

@@ -2,14 +2,20 @@
 
 The arsenic scandal of 1975, as close to what happened as we can make it. A race between a ship and a newspaper. Shared rules and the order of the films: [Arkivet 1975](../README.md#arkivet-1975).
 
-- **Length:** ~120 s, the longest
+- **Length:** 120 s, the longest
 - **Dates:** 14 March to 21 April 1975, and 2009
 - **Plays:** at the loading pumps by the quay, on the ground
 - **Music:** `~/Music/Muse - Absolution/03. Muse - Time Is Running Out.flac`
 - **Look:** Three.js throughout, photographed as a grainy 16 mm newsreel. Put the chart in the room and stage the press conference with the same crew models.
 - **Hook:** will the ship be stopped before the 29th?
 
-## Beats
+## Three.js review cut
+
+The cut follows the 118.3 bpm pulse from the opening. The father, harbour clerk and reporter share a telephone set, dressed for each location. Dates, headlines and a vote cover the widening protest. Cut from the ambassador to the route at the Canaries. The gavel stops the music at 86.2 seconds. Leave the remaining scenes to rain and isolated knocks. Two signs turn the ship away. The spokesman cuts directly to the ship at anchor. The last count goes from the fenced store to the clerk holding the 2009 figure. A flash reveals the minutes.
+
+[Shot times and Swedish captions](plan.js) · [Staging](main.js)
+
+## Storyboard beats
 
 The events, their order and their dates are the real ones, and the jokes are mostly the real ones too. Dates are stamped in the corner of the picture all the way through.
 

@@ -1,13 +1,25 @@
 // Local score excerpt and short forest calls on an offline clock. As in Nightfall, effects survive a missing song.
-export async function sound(song, offset, duration, { calls = [], stamp, stop = duration, rain = false, hits = [], level = rain ? 0.47 : 0.8 } = {}) {
+export async function sound(
+  song,
+  offset,
+  duration,
+  { calls = [], stamp, stop = duration, rain = false, hits = [], distant, fadeSeconds, level = rain ? 0.47 : 0.8 } = {},
+) {
   const ctx = new OfflineAudioContext(2, Math.round(duration * 48000), 48000)
   if (song) {
     const src = ctx.createBufferSource(),
       gain = ctx.createGain()
     src.buffer = await ctx.decodeAudioData(song)
     gain.gain.setValueAtTime(0, 0).linearRampToValueAtTime(level, 0.08)
-    gain.gain.setValueAtTime(level, stop - (rain ? 0.035 : 0.52)).linearRampToValueAtTime(0, stop - 0.01)
-    src.connect(gain).connect(ctx.destination)
+    gain.gain.setValueAtTime(level, stop - (fadeSeconds ?? (rain ? 0.035 : 0.52))).linearRampToValueAtTime(0, stop - 0.01)
+    if (distant) {
+      const wall = ctx.createBiquadFilter()
+      wall.frequency.setValueAtTime(19000, distant).exponentialRampToValueAtTime(530, distant + 10)
+      const far = ctx.createGain()
+      far.gain.setValueAtTime(1, distant).linearRampToValueAtTime(0.32, distant + 10)
+      src.connect(wall).connect(far).connect(gain)
+    } else src.connect(gain)
+    gain.connect(ctx.destination)
     src.start(0, offset)
   }
   if (rain) {

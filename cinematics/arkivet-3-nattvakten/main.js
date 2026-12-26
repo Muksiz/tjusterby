@@ -1,6 +1,6 @@
 // The watchman's round. One continuous site in metres, with its own desk set above the skyline.
 import * as T from 'three'
-import { lens } from './lens.js'
+import { lens } from '../arkivet-lib/lens.js'
 import { caption, clamp, paper, random, type } from '../arkivet-lib/print.js'
 import { sound } from '../arkivet-lib/sound.js'
 import { bar, batch, dark, round, group, lanterns, refinery, section } from './set.js'

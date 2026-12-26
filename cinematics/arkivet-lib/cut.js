@@ -11,3 +11,18 @@ export function film(number, localSong, duration, cuts, beats) {
     beats,
   }
 }
+
+// Give the review sheets a sample at least every four seconds, even on long holds.
+export function sequence(number, song, duration, cuts) {
+  const marks = Object.values(cuts)
+  return film(
+    number,
+    song,
+    duration,
+    cuts,
+    Object.entries(cuts).flatMap(([name, a], i) => {
+      const span = (marks[i + 1] ?? duration) - a
+      return Array.from({ length: Math.ceil(span / 4) }, (_, j) => [a + (span * (j + 0.53)) / Math.ceil(span / 4), name])
+    }),
+  )
+}
