@@ -64,12 +64,14 @@ const MODES = {
 const RADIUS = 52
 
 // view(): the canvas being looked at, whose second finger is kept from the view (its drag follows one).
-// → { mode(name or null: nothing to steer) }: cheap to call with what it already is
+// → { mode(name or null: nothing to steer, whether there are footsteps to ask for) }: cheap to call with what it already is
 export function createTouch({ view = () => null, page = globalThis } = {}) {
-  const doc = page.document, box = doc.createElement('div'), pad = doc.createElement('div'), knob = doc.createElement('i'), keys = doc.createElement('div'), stop = doc.createElement('button')
+  const doc = page.document, box = doc.createElement('div'), pad = doc.createElement('div'), knob = doc.createElement('i'), keys = doc.createElement('div'), stop = doc.createElement('button'), way = doc.createElement('button')
   box.className = 'touch'; pad.className = 'tstick'; keys.className = 'tkeys'; stop.className = 'tpause'
   stop.type = 'button'; stop.setAttribute('aria-label', 'Paus')
-  pad.append(knob); box.append(stop, pad, keys)
+  // (footsteps to what the player follows, in the places that have them: story/footsteps.js)
+  way.className = 'tway'; way.type = 'button'; way.textContent = 'Väg'; way.hidden = true
+  pad.append(knob); box.append(stop, way, pad, keys)
   let mode = null, finger = null, looking = null, middle = null
   const press = (type, code, shiftKey = false) => page.dispatchEvent(new page.KeyboardEvent(type, { code, key: code === 'Space' ? ' ' : code === 'Escape' ? code : code.startsWith('Key') ? code.slice(3).toLowerCase() : 'Shift', shiftKey, bubbles: true, cancelable: true }))
   const held = createHeld(press)
@@ -116,6 +118,7 @@ export function createTouch({ view = () => null, page = globalThis } = {}) {
     held.set(b.dataset.code); b.classList.remove('on')
   })
   stop.addEventListener('click', () => { stop.blur(); press('keydown', 'Escape'); press('keyup', 'Escape') })
+  way.addEventListener('click', () => { way.blur(); press('keydown', 'KeyT'); press('keyup', 'KeyT') })
   // (none of it reaches the view behind, which would turn with the stick)
   for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) box.addEventListener(type, e => { e.stopPropagation(); if (type === 'pointerdown') e.preventDefault() })
   box.addEventListener('contextmenu', e => e.preventDefault())
@@ -136,5 +139,5 @@ export function createTouch({ view = () => null, page = globalThis } = {}) {
   doc.addEventListener('visibilitychange', () => { if (doc.hidden) rest() })
 
   touching(); draw(); doc.body.append(box)
-  return { mode(m = null) { if (m !== mode) { mode = m; draw() } } }
+  return { mode(m = null, ways = false) { if (way.hidden === ways) way.hidden = !ways; if (m !== mode) { mode = m; draw() } } }
 }

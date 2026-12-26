@@ -147,11 +147,12 @@ function* straighten(walk, line) {
 // ---------- the footsteps on it ----------
 // a stride, and how far from the middle of the way each foot comes down
 export const STRIDE = .78, ASIDE = .13
-// where the feet come down along points: [{ x, y, z, yaw (the way it goes: atan2(dx, dz)), left, wet, gap: come to by a ladder or the like }]
-export function printsOn(walk, points, first = 1.1) {
+// where the feet come down along points: [{ x, y, z, yaw (the way it goes: atan2(dx, dz)), left, wet, gap: come to by a ladder or the like }]. most: no more
+// stretches once there are that many
+export function printsOn(walk, points, first = 1.1, most = Infinity) {
   const out = []
   let to = first, gap = false, left = false
-  for (let i = 1; i < points.length; i++) {
+  for (let i = 1; i < points.length && out.length < most; i++) {
     const a = points[i - 1], b = points[i], l = hypot(b.x - a.x, b.z - a.z)
     if (b.jump) { to = STRIDE / 2; gap = true; continue }
     if (l < 1e-6) continue
