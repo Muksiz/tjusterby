@@ -43,17 +43,27 @@ export const rideCurve = (() => {
 })()
 // where the drum waits at the top
 export const TUB_START = 2.6
-// how far out a bend throws the drum at speed v (rad, + to the right): half of what it really would, or one would see only sky
-export const LEAN = .5
+// how fast it gathers speed (m/s2) at speed v where the pipe goes down by down (0 to 1): nothing holds it back but a little
+// air, so it goes faster all the way; one that has nearly stopped is helped off
+export const gather = (down, v) => down * 9.8 * .95 - v * v * .0006 + (v < 10 ? 2.5 : 0)
+export const PUSH = 4 // (how fast it leaves the top)
+// how far out a bend throws the drum at speed v (rad, + to the right): a third of what it really would, or one would see only sky
+export const LEAN = .3
 export const restAt = (turn, v) => Math.atan(-turn * v * v * LEAN / 9.8)
 
 // ---------- the valves ----------
 // { s: how far along, a: to which side of straight down it hangs (rad, + right), no }. Most hang where the drum goes when
-// nobody leans, some a little to one side of that; two at once leave the middle open
+// nobody leans, some a little to one side of that; two at once leave the middle open. As far apart as a drum that hits none
+// goes in GAP seconds, so further and further
+const GAP = 1.3
 export const BUMPS = (() => {
   const o = [], v = {}, c = rideCurve(), KINDS = [[.05], [-.2], [-.72, .72], [.2], [.12], [-.72, .72], [-.12], [.24], [-.72, .72], [-.05]]
-  let no = 0
-  for (let s = 38, k = 0; s < c.l - 22; s += 19 - (k % 3) * 1.5, k++) { const rest = restAt(c.at(s, v).turn, 11); for (const a of KINDS[k % KINDS.length]) o.push({ s, a: rest + a, no: ++no }) }
+  let no = 0, k = 0, s = TUB_START, pace = PUSH, wait = 3
+  for (const h = 1 / 60; s < c.l - 22; s += pace * h) {
+    pace += gather(-c.at(s, v).ty, pace) * h; if ((wait -= h) > 0) continue
+    const rest = clamp(restAt(v.turn, pace), -.5, .5); for (const a of KINDS[k % KINDS.length]) o.push({ s, a: rest + a, no: ++no })
+    wait = GAP - (k++ % 3) * .1
+  }
   return o
 })()
 
@@ -132,10 +142,9 @@ export function tub(s) {
   shell(-L, L, r, 1, RED); shell(-L, L, r - .012, -1, RUST); for (const x of [-L * .36, L * .36]) shell(x - .03, x + .03, r + .018, 1, RED); shell(-.16, .16, r + .006, 1, C.white)
   for (const e of [-1, 1]) for (const n of [-1, 1]) { const m = b.v(e * L, -rim, 0, n, 0, 0, n === e ? RED : RUST), v = k => b.v(e * L, -rim + sin(at(k)) * r, cos(at(k)) * r, n, 0, 0, n === e ? RED : RUST); for (let k = 0; k < N; k++) b.t(m, v(k), v(k + 1)) }
   for (const e of [-1, 1]) { s.bar(-L, -rim, e * r, L, -rim, e * r, .035, C.dark); s.bar(e * L, -rim, -r, e * L, -rim, r, .035, C.dark) }
-  // a cushion, a grab bar with tape on it, the brake, and a storm lantern on the front
+  // a cushion, a grab bar with tape on it, and a storm lantern on the front
   s.rbox(-.3, -floor + .03, 0, .8, .12, .56, .05, C.naste, { puff: .02 }); s.rbox(-.82, -floor + .12, 0, .1, .42, .5, .05, C.naste, { lean: -.25 })
   s.pipe([[.7, -rim, -r], [.7, -rim + .1, -r + .06], [.7, -rim + .1, r - .06], [.7, -rim, r]], .016, C.steel, { seg: 8 }); for (const e of [-.2, .2]) s.lathe(.7, -rim + .1, e, [[.022, -.07], [.022, .07]], C.black, { axis: 'z', seg: 10 })
-  s.bar(.3, -floor + .06, r - .16, .42, -rim + .16, r - .09, .025, C.steel); s.lathe(.42, -rim + .16, r - .09, [[0, 0], [.035, .02], [.035, .05], [0, .07]], C.red, { seg: 10 })
   s.pipe([[L, -rim, 0], [L + .02, -rim + .15, 0], [L + .14, -rim + .15, 0], [L + .14, -rim + .09, 0]], .009, C.dark, { seg: 6 }); s.lathe(L + .14, -rim - .2, 0, [[.06, 0], [.07, .04], [.05, .06]], C.dark, { seg: 10 }); s.lathe(L + .14, -rim - .14, 0, [[.045, 0], [.055, .07], [.04, .15]], C.warm, { seg: 10 }); s.lathe(L + .14, -rim, 0, [[.065, 0], [.03, .05], [0, .1]], C.dark, { seg: 10 })
 }
 

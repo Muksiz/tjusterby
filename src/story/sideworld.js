@@ -15,7 +15,7 @@ import { hill, lift } from '../world/oil/oilground.js'
 import { barred } from '../world/oil/oilstory.js'
 import { BIRDS, CAT_BED, CONE, DOCS_AT, DRUMS_AT, FAULTS, GOLD, GORAN, HIDES, LANE, LIFT, POSTERS, RACE, RACE_BOARD, SAUNA, SAUNA_THINGS, SPEAKER, TRAIL, TRAIL_ENDS, VALVES, VEST, saunaThing } from '../world/oil/oilside.js'
 import { HEAP, TUB, bogie, tub as tubParts } from '../world/oil/oiltub.js'
-import { ARCHIVE_DONE, BARREL, BIRD_SAYS, CLEAN, DOCS, ENOUGH, FAULT_SAYS, NOTES, ROUNDS, TUNE, bowlTable, clock, createBowling, createCup, createDrums, createRace, createTub, paceAt, raceTable, shows, turnValve } from './side.js'
+import { ARCHIVE_DONE, BARREL, BIRD_SAYS, DOCS, ENOUGH, FAULT_SAYS, NOTES, ROUNDS, TUNE, bowlTable, clock, createBowling, createCup, createDrums, createRace, createTub, paceAt, raceTable, shows, turnValve } from './side.js'
 import { drawBoard, drawPoster } from './papers.js'
 
 const { sin, cos, PI, hypot, atan2, max, min, abs, exp } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v
@@ -91,9 +91,9 @@ export function createSideWorld(K, hooks) {
   const tub = { group: null, bogie: null, swing: null, seat: null }, hiss = { left: 0, x: 0, y: 0, z: 0, wet: false }
   const down = createTub((what, a, hits) => {
     if (what === 'small') { sound('bump', 1); sound('dong', 180, .5); sound('hissDown'); const o = down.o, h = hypot(o.tx, o.tz) || 1; Object.assign(hiss, { left: 1, x: o.x - o.tz / h * sin(a.a) * TUB.wheel, y: o.y - cos(a.a) * TUB.wheel, z: o.z + o.tx / h * sin(a.a) * TUB.wheel }) }
-    else if (what === 'forbi') sound('whoosh', clamp(down.v / 14, .2, 1)); else if (what === 'skarv') sound('bump', clamp(down.v / 50, .05, .28)); else if (what === 'stopp') sound('bump', .5)
+    else if (what === 'forbi') sound('whoosh', clamp(down.v / 24, .2, 1)); else if (what === 'skarv') sound('bump', clamp(down.v / 50, .05, .28)); else if (what === 'stopp') sound('bump', .5)
     else if (what === 'slut') { sound('dong', 110, .8); sound('whoosh', 1) } else {
-      const best = !K.ride || a < K.ride; if (best) K.ride = Math.round(a * 10) / 10; if (!hits && a < CLEAN) K.clean = true; kept(); hooks.dust('#e6cf2a', 1500); sound('thud'); sound(hits ? 'chime' : 'win')
+      const best = !K.ride || a < K.ride; if (best) K.ride = Math.round(a * 10) / 10; if (!hits) K.clean = true; kept(); hooks.dust('#e6cf2a', 1500); sound('thud'); sound(hits ? 'chime' : 'win')
       Object.assign(me, { x: HEAP.x + HEAP.r * 1.08, z: HEAP.z, y: y0(HEAP.x + HEAP.r, HEAP.z), yaw: PI / 2, pitch: 0, smooth: 0 }); tell(`${clock(a)}, ${hits || 'inga'} ${hits === 1 ? 'ventil' : 'ventiler'}`, 7)
     }
   })
@@ -259,7 +259,7 @@ export function createSideWorld(K, hooks) {
   let heading = 0
   function control(dt, input, eyes, view) {
     if (down.on) {
-      down.step(dt, input.s, input.f < 0)
+      down.step(dt, input.s)
       if (!down.on) { view.roll = view.pitch = view.yaw = 0; return true }
       const o = down.o, h = hypot(o.tx, o.tz) || 1, rx = -o.tz / h, rz = o.tx / h, k = ctx.reduce ? 0 : down.shake
       if (down.air) eyes.set(down.air.x, down.air.y, down.air.z)
