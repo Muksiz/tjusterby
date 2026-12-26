@@ -6,13 +6,13 @@ What was left over has been put behind the pump house for years. Now it is to go
 - **Year:** 1970
 - **Plays:** at the top of the vapour recovery plant by the shore, some 19 m up, with a view of the sea
 - **Music:** `~/Music/Toto - In the Blink of an Eye - Greatest Hits 1977 - 2011/03. Toto - Africa.flac`. Played quite seriously. The drums hit the water on the beat
-- **Look:** beats 1 and 2 drawn, as a cheerful film about waste. From the tarpaulin in beat 3 it is in 3D, beautiful and in earnest, with no captions at all. Beat 7 drawn
+- **Look:** Three.js throughout. Start cheerfully in the yard. Film the chart on the bridge. From the tarpaulin onwards, play it straight.
 - **Hook:** is that the end of it?
 
 ## Beats
 
-1. **Behind Pumphus 3 (0–10 s).** One drum. Ten. A hundred. They fill the yard, the rails, the way to the door. The first weeds come up between them. The little spruce, man-high now, stands in the middle of it. A finger moves over a globe, away from Finland, on and on, and stops in the blue. `Här syns det inte.`
-2. **The voyage (10–20 s).** A red line on a chart: Sköldvik, the Danish straits, the Channel, the Canary Islands. The tanker gets smaller and the sun bigger. The crew change from fur hats to shorts.
+1. **Behind Pumphus 3 (0–10 s).** At the berth a tanker unloads crude. At the road gate, two tank lorries leave, one carrying petrol and the other diesel. Cut to the third queue, behind the pump house. One drum. Ten. A hundred. They fill the yard, the rails, the way to the door. The first weeds come up between them. The little spruce, man-high now, stands in the middle of it. A finger moves over a globe, away from Finland, on and on, and stops in the blue. `Här syns det inte.`
+2. **The voyage (10–20 s).** The ship passes the eighth buoy from film 1, this time outbound. A red line on the bridge chart: Sköldvik, the Danish straits, the Channel, the Canary Islands. The tanker gets smaller and the sun bigger. The crew change from fur hats to shorts.
 3. **Africa (20–26 s).** Dawn. The coast as a thin strip of gold on the horizon, dolphins at the bow. It is the most beautiful picture in all eight films. **Title card:** `UTANFÖR AFRIKA, 1970`. A tarpaulin is pulled off four hundred drums.
 4. **Over the side (26–44 s).** To the chorus. Wide, solemn and terrible: drum after drum is rolled to the rail, tips and falls, a long row of white splashes behind the ship. Men in gas masks work. A clipboard: a line for every drum. The dolphins turn round and leave.
    On screen: *"Är det farligt?"*

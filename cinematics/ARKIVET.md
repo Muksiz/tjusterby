@@ -24,10 +24,17 @@ Jani has decided these. Don't change them without asking:
 Free to choose: cuts, camera, timing, gags in the background, and how a beat is solved, as long as the story point and the last picture stay.
 If something in a script turns out not to work, change the script in the same commit as the film.
 
+## From the harbour to the refinery
+
+Näste receives crude by sea. The only depth survey is for the tanker channel. There is no oil field at Sköldvik.
+In film 1 the surveyors approve the fairway. In film 2 the tanker unloads at the quay and the refinery makes petrol and diesel.
+Film 3 adds crude distillation capacity. The drums are a separate waste stream. Only the finale explains the tugs at buoy eight.
+
 ## The look
 
-**Two kinds of picture, and the difference is the point.** Drawn is what the company tells. 3D is what happened. The scripts say which is
-which. A cut from one to the other is always a story point, so never do it only for variety.
+Only *Farleden* and *Nya delen* are drawn. Their matching views show the transformation from forest to refinery.
+From *Nattvakten* through film 8, shoot every sequence in Three.js in the style of Nightfall. Keep the company's dry humour,
+Swedish titles and captions. Film the ledger, diagrams and charts as props on the set.
 
 **Drawn.** Think of an industrial training film, and of the dry humour in Aperture Science's short films: a cheerful, reasonable
 tone about something that isn't reasonable at all. Take the tone, not the things: no logos, characters, names, music or pictures from Portal.
@@ -35,25 +42,24 @@ tone about something that isn't reasonable at all. Take the tone, not the things
 - Flat shapes, no outlines, no gradients. Few things in the picture and much empty space. Diagrams, arrows, cross-sections, charts.
 - Colours: Näste's blue `#1f4f9c`, cream `#f1e6c8` (the background), orange `#e0762c`, mustard `#d9a62e`, brown `#4a2f20`, and the oil's black
   `#17130f`. The black is kept for the oil and what is left of it, so that the eye learns what it means.
-- People are pictograms: a round head without a face, a body in one piece, a helmet or a hat for the job. The cultists are the same
-  figure in a dark raincoat with a hood, and are only in film 8.
-- Movement in few steps, 12 drawings a second, in a film of 60. Things slide in, stop dead and wait. The pause is the joke.
+- People are pictograms: a round head without a face, a body in one piece, a helmet or a hat for the job.
+- Movement in few steps, 12 drawings a second, in a film of 30. Things slide in, stop dead and wait. The pause is the joke.
 - Building is the best thing the drawn style can do: things are put together piece by piece on the beat, as in an instruction sheet.
 - Type: the game's own Alfa Slab One for titles and Rubik for captions. Stamps and typewritten papers as in `src/story/papers.js`.
 - Wear: grain, dust, a little weave in the gate, faded colours, a cue mark in the corner before a cut. Mild enough that all text is easy to read.
   It should be seeded, so that a frame looks the same every time it is rendered.
 
-**3D.** Sets built for the films, which should be recognised as the game's refinery: the same buildings, wagons, drums, cat and colours. The 60s cold and bleached, the 70s warm and grainy, today as in the game.
+**3D.** Keep the game cinematics’ existing art direction in every scene. Match Nightfall’s worker proportions, clothing, materials, lighting and lens. Sets built for the films, which should be recognised as the game's refinery: the same buildings, wagons, drums, cat and colours. The 60s cold and bleached, the 70s warm and grainy, today as in the game.
 
 **Text.** A line stays up for at least 1.5 s and long enough to be read twice. No more than two lines at a time. Keep it inside the middle 90 % of
 the picture. Card, spoken line and red book must look different from each other. The company's cards sound pleased. Spoken lines
 are short and matter-of-fact. The minutes are pure officialese.
 
-**The refinery through the years** is the most important set, and what the films stand or fall by. Make it once, in both styles, so that it can be shown as it was at any time:
+**The refinery through the years** is the most important set, and what the films stand or fall by. Use the drawn set for 1963–66 and extend the 3D set from 1968 onwards:
 
 | Year | New | The old part |
 | --- | --- | --- |
-| 1963 | Forest, a drilling rig, then mud | The little spruce, a foundation |
+| 1963 | Forest, a survey launch, eight channel buoys, then mud | The little spruce, a foundation |
 | 1964–66 | Pumphus 3, small tanks, wagons, settling basin, pipe portals, the column, the hydrogen unit, the flare | Brand new, all lamps lit |
 | 1968 | The crude distillation in the north, stacks, big tanks | Neat, in the shadow, half its lamps out |
 | 1970 | More of the same | Drums behind the pump house, the first weeds |
@@ -65,21 +71,17 @@ are short and matter-of-fact. The minutes are pure officialese.
 What stands where, and what the ruins look like, is in `src/world/refineryplan.js` (`OLD`, and `old: true`) and `src/world/oil/oilforest.js` (`ruins`). In the last
 year the set must agree with the game, since the player has just walked through it. Which parts are from which year is our own invention, but for the years the scripts call true.
 
-**The red book** is one asset for all eight films (put it in `lib/`): a red cloth cover, lined paper, a new handwriting in each film. It is the
+**The red book** has the same design in all eight films: a red cloth cover, lined paper, a new handwriting in each film. It is the
 same book that later lies on the desk at home.
 
-## Order of work
+## Production
 
-1. **The kit.** What all films share: the drawn style (figures, cards, captions, wear), the red book, the refinery through the years, and beat times from a song. In
-   `lib/`, or `arkivet-lib/` if it gets big. Try it on ten seconds of film 1 and show it to Jani before going on.
-2. **Film 1, *Borrhålet*.** All drawn and rather short: it proves the kit.
-3. **Film 2, *Nya delen*,** and then **film 5, *Gamla delen*.** They are a pair, the same place built and lost, and the heart of the series.
-4. **Film 4, *Fyrahundra*.** Jani asked for this scene, and it is the hardest: sea, ship, drums, both kinds of picture.
-5. **Films 3, 6 and 7.** *Bensas dag* stands by itself and can be made at any time once the old part is there in 3D.
-6. **Film 8**, *Under raffinaderiet*, comes last. It needs the old part as new from film 2, hung upside down.
-7. **The game.** The wiring below can be done at any time, since a missing film is skipped. It is worth doing early.
-
-One film at a time, finished before the next is begun.
+1. **Films 1 and 2.** The rostrum, lettering and wear live in `arkivet-lib/print.js`. Figures, the book and lorry are in
+   `props.js`. Use `site.js` for the gallery and spruce and `works.js` for the 1964–66 construction stages.
+2. **Film 3.** Start the 3D sequence here. `arkivet-3-nattvakten/set.js` builds the north works and tower.
+   Its `props.js` builds the party and the papers. `crew.js` adapts the game’s worker heads and `lens.js` ports Nightfall’s HDR lens. The camera, lighting and rain are in `main.js`.
+3. **Films 4–8.** Continue in Three.js. Film 5 sees the place built in film 2 from the same angle. The committee stays off screen until film 8.
+4. **Game integration.** See the plan below. Pre-rendered assets can be built before the playback triggers exist.
 
 ## How a film is built
 
@@ -88,7 +90,7 @@ Each film has its folder already, `arkivet-N-…`, with its script. Copy `exampl
 ```js
 // film.js
 export default {
-  duration, fps: 60, size: [2560, 1440], shots, beats, fade,
+  duration, fps: 30, size: [1920, 1080], shots, beats, fade,
   ship: 'public/story/arkivet-1.mp4',
   localSong: 'Music/…',            // the script's path, from the home folder
 }
@@ -99,6 +101,10 @@ export default {
 - Without the song on the computer the film must still render, with its sound effects alone.
 - Add each film to `films` in `package.json` when it is finished.
 - Films have no tests ([CLAUDE.md](../CLAUDE.md)); the code in the game does.
+
+Use `arkivet-lib/cut.js` for the common render settings and `sound.js` for offline audio. Run
+`python3 cinematics/arkivet-lib/pulse.py "<local recording>"` for levels and beat estimates. Check the transients before trusting a tempo,
+especially on quiet introductions. The handwritten pages use the local Handfont face with a cursive fallback.
 
 **The song.** `audio(song)` gets the file's bytes and gives back the whole soundtrack; `nightfall/sound.js` shows how to decode, cut and mix. The
 times in the scripts are guesses made without hearing the songs. Before cutting, measure the song: decode it with FFmpeg, find tempo, beats and
@@ -129,9 +135,9 @@ in `cinematics/` (`render.js`, `capture.js`, `lib/`) are used as they are, and w
 
 What has nothing to copy from: the drawn style, the building sites and cranes (1, 2, 3, 5), the sea and coast off Africa with dolphins and the seabed (4), Enskeri's look of the
 1970s (4, 6), a printing press and a harbour office (6), and how Bensa walks, jumps and stretches in close-up (7): a cat that moves wrongly is noticed at once, so
-study the real thing. Films 2, 5 and 6 can draw most of their crowds as pictograms.
+study the real thing. Use pictograms for the crowd in film 2. Use 3D extras from film 3 onwards.
 
-**Checking.** Use `bun run storyboard --film arkivet-1-borrhalet` early and often, look at the sheets yourself, and `inspect` for a shot that is doubtful. Before a
+**Checking.** Use `bun run storyboard --film arkivet-1-farleden` early and often, look at the sheets yourself, and `inspect` for a shot that is doubtful. Before a
 film is called finished:
 
 - every beat in the script can be recognised on the storyboard, and the last picture is the script's
@@ -142,7 +148,7 @@ film is called finished:
 - nothing flashes faster than three times a second
 - two renders of the same still are the same
 
-Then render the master, show it to Jani, and wait for a yes before the next one.
+Render the master and the game copy. Show Jani the cut for review.
 
 ## The game
 

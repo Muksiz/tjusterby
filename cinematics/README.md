@@ -28,7 +28,7 @@ final render. All default output stays in the film's ignored `out/` directory.
 
 ## Standard for films in the game
 
-The [intro](drive745/README.md) and the film in which [night falls](nightfall/README.md) are 1920 × 1080 at 30 frames a second. New films are 2560 × 1440 at 60 frames a second unless asked otherwise: `size: [2560, 1440], fps: 60` in `film.js`, and `ship: 'public/…mp4'` for the
+The [intro](drive745/README.md), [Nightfall](nightfall/README.md) and [Arkivet 1975](#arkivet-1975) are 1920 × 1080 at 30 frames a second. New films are 2560 × 1440 at 60 frames a second unless asked otherwise: `size: [2560, 1440], fps: 60` in `film.js`, and `ship: 'public/…mp4'` for the
 video the game plays. `bun cinematics/render.js --film <folder>` then renders the master and makes the game's copy, at most some
 12 Mbit/s. Add the film to `films` in `package.json`.
 
@@ -99,14 +99,21 @@ bun run storyboard --film trailer2
 
 ## Arkivet 1975
 
-Eight planned films that replace the eight boxes of papers in the side mission *Arkivet 1975* ([story](../docs/story-mode.md#side-missions)). Only the
-scripts exist: nothing is built or rendered. They are the story of a refinery in eight parts, a thriller with jokes, some 8 or 9 min in all.
-**Whoever makes them starts with [ARKIVET.md](ARKIVET.md)**: the look, the work order, what to copy from and how the game plays them.
+Eight films are planned for the eight boxes of papers in the side mission [Arkivet 1975](../docs/story-mode.md#side-missions).
+The first three have renderable cuts. Films 4–8 have scripts. The game still uses the papers until playback is wired in.
+Read [ARKIVET.md](ARKIVET.md) before making a film.
+
+`bun run films` includes the first three. For one film, the following command makes both the review master and the game copy.
+Specify both paths when overriding the default output. The renderer reads the score from the script's local path if present.
+
+```sh
+bun cinematics/render.js --film arkivet-3-nattvakten --out ~/Videos/arkivet-3-nattvakten.mp4 --ship public/story/arkivet-3.mp4
+```
 
 | Film | Year | Plays at | What it tells |
 | --- | --- | --- | --- |
-| 1 [Borrhålet](arkivet-1-borrhalet/SCRIPT.md) | 1963 | South-west flare tower, 57 m up (−192, 413) | The forest is measured, drilled and felled |
-| 2 [Nya delen](arkivet-2-nya-delen/SCRIPT.md) | 1964–66 | Hydrogen unit's column, 32 m (−172, −95) | Today's old part is built, brand new, and inaugurated |
+| 1 [Farleden](arkivet-1-farleden/SCRIPT.md) | 1963 | South-west flare tower, 57 m up (−192, 413) | Surveyors mark a tanker channel and approve a depth they cannot measure |
+| 2 [Nya delen](arkivet-2-nya-delen/SCRIPT.md) | 1964–66 | Hydrogen unit's column, 32 m (−172, −95) | The first crude cargo comes ashore and the plant produces petrol and diesel |
 | 3 [Nattvakten](arkivet-3-nattvakten/SCRIPT.md) | 1968 | Crude distillation column, 65 m (−171, −338) | A chase up a tower while it is being built |
 | 4 [Fyrahundra](arkivet-4-fyrahundra/SCRIPT.md) | 1970 | Vapour recovery by the shore, 19 m (219, −95) | 400 drums are dumped off Africa |
 | 5 [Gamla delen](arkivet-5-gamla-delen/SCRIPT.md) | 1972 to today | Catalytic cracker, 50 m (23, 325) | The biggest tower starts, and the first part is shut and overgrown, fifty years in one view |
@@ -114,12 +121,14 @@ scripts exist: nothing is built or rendered. They are the story of a refinery in
 | 7 [Bensas dag](arkivet-7-bensas-dag/SCRIPT.md) | Today | Roof of tank T-109, 20 m (224, −359) | The canteen's cat has a good day |
 | 8 [Under raffinaderiet](arkivet-8-under-raffinaderiet/SCRIPT.md) | 1966 to today | The round hall under the control building | The cult, what is down there, and a post for the player |
 
-**How it plays.** Film 1 plays when the player has climbed the south-west flare tower. After that each film plays when the player has been at
+**Planned playback.** Film 1 plays when the player has climbed the south-west flare tower. After that each film plays when the player has been at
 its place for some two seconds (x and z in the refinery's metres), in order from 1 to 8. *Dagbok* and the footsteps lead to the next. The ways between them are some 330 to 740 m
 on foot, so a bicycle or a van is worth fetching. After it the player stands where they stood, and climbs or jumps down (a fall does no harm). There are no boxes and nothing to read. Esc skips a film, and nothing says so. A film that isn't
 rendered is skipped without a word and counts as seen. After film 8 the red book lies on the desk at home, with all eight to see again.
 
-**What it is about.** The refinery is the main character: how it was built, how it always wanted to be bigger, and how the part that was once its pride was
+**What it is about.** Tankers bring crude oil from elsewhere to Sköldvik. Näste refines it into petrol, diesel and other products.
+The sounding line at buoy eight measures the depth of the approach to the harbour. It returns beneath the quay in film 8.
+The refinery is the main character: how it was built, how it always wanted to be bigger, and how the part that was once its pride was
 switched off and given back to the forest. The drums run through it as the thing nobody wants to deal with: they pile up behind Pumphus 3, go into the sea in 1970, and
 come back in 1975. The cult has the last film, and only that.
 
@@ -138,10 +147,10 @@ come back in 1975. The cult has the last film, and only that.
 - **Bensa** has film 7, and a tail in film 8. She is a *hon*, as in the rest of the game.
 - **Thriller and jokes, never horror.** Nobody is hurt. The jokes are dry, and nobody in the films thinks they are funny.
 - **Straight into the past.** Each film opens in its own time and doesn't show the place as it is today.
-- **An information film from the 1970s.** Drawn pictures are what the company tells, 3D is what really happened. Films 1 and 2 are drawn, and from
-  film 3 on reality breaks in more and more.
+- **Only films 1 and 2 are drawn.** The forest and the new refinery share one illustrated view. Films 3–8 use Three.js throughout,
+  in the style of Nightfall. The dry company voice survives in titles, captions and the red book.
 - No narrator. All lines and cards are Swedish text on the screen, with room left to have the lines spoken later.
-- 2560 × 1440 at 60 frames a second.
+- 1920 × 1080 at 30 frames a second.
 - **Music:** one song each, from `~/Music`; the path is in each script. The times in the beats are to be fitted to the song when a film is made. The songs are
   commercial recordings: keep them and the videos out of Git, as with nightfall's.
 

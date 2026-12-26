@@ -1,27 +1,22 @@
 # Arkivet 1975, film 3: Nattvakten
 
-A night watchman chases a light up a tower that is still being built. Shared rules and the order of the films: [Arkivet 1975](../README.md#arkivet-1975).
+The new crude distillation line is taller than the watchman's checklist is long. A light on the unfinished column keeps moving up. Shared rules and the order of the films: [Arkivet 1975](../README.md#arkivet-1975).
 
-- **Length:** ~55 s
+- **Length:** 62 s at 1920 × 1080, 30 fps. Exact cuts in [plan.js](plan.js).
 - **Year:** 1968
-- **Plays:** at the top of the tall column of the crude distillation in the north-west, some 65 m up. The film goes up the very ladders the player has just climbed
+- **Plays:** at the top of the tall column of the crude distillation in the north-west, some 65 m up. The film goes up the ladders of the same column, still under construction
 - **Music:** `~/Music/John Carpenter - Lost Themes/01. John Carpenter - Vortex.flac`
-- **Look:** begins as a drawn safety film. When the watchman sets his foot on the ladder in beat 3 it cuts to the real refinery in 3D, and it goes back to drawn for beat 6
+- **Look:** Three.js throughout, in the style of Nightfall. Cold daylight gives way to rain, torchlight and a warm pool of light at the table.
 - **Hook:** who is up there?
 
 ## Beats
 
-1. **Third stage (0–10 s).** `1968`. A forest of cranes in the north. Columns, furnaces and stacks shoot up, each taller than the last. The first part, small and neat in the corner of the picture, falls into the shadow of the new ones.
-2. **The round (10–17 s).** Night, rain. The watchman, never seen but for his cap, boots and torch, ticks off his list. `Grind: låst. Dörr: låst.` High up on the unfinished tower a light is moving. There is no box for that.
-3. **The climb (17–36 s).** The music drives. Ladder, landing, ladder. Wet rungs, the ground sinking away. The light is always one landing above him. He comes to the top, and there is no more tower. A shadow falls over him: **a crane lowers the next section into place**, bolts are tightened, a new ladder rattles down in front of his nose. He sighs, and climbs on. Twice.
-4. **The top (36–44 s).** Over the last edge, with the whistle in his mouth. The music stops dead. The tower crew sit round a small table with a checked cloth. It is the topping-out party.
-   On screen: *"Är det här tillåtet?"*
-   On screen: *"Det finns ingen ruta för det."*
-   He is given a cup.
-5. **The view (44–51 s).** From up here, all of it. North: thousands of new lamps. South: the first part. As they drink, its lamps **go out, one row after the other**. Only the one over Pumphus 3 is left.
-   On screen: *"Behövs de inte?"*
-   On screen: *"Inte lika mycket."*
-6. **The red book (51–55 s).** `§3. Tornet är högst. Nästa blir högre.` On the watchman's list somebody has drawn a new box, `Kaffe`, and ticked it.
+1. **Throughput (0–10.3 s).** The first full Three.js view. `1968`. From the old works look north. A skyline of cranes, furnaces, storage tanks and columns rises beyond the pipe racks. The new line will take more of the crude arriving by sea. Daylight fades.
+2. **Two ticks (10.3–17.1 s).** At a wooden desk the watchman ticks `Grind: låst` and `Dörr: låst`. Cut into the rain. A light moves along the highest gallery. There are no more boxes.
+3. **Two extensions (17.1–36.6 s).** The torch sweeps over wet rungs. A glance down past his boots. At the top a crane lowers the next section of the distillation column. Flanges meet. A ladder slides down. He climbs it. Another section arrives. Another ladder. Hold the second pause long enough for the watchman to form an opinion.
+4. **The inspection (36.6–45.1 s).** At the last rim the music stops. Three workers have laid a checked cloth for the topping-out party. They turn and look straight at him. `Är det här tillåtet?` A beat. `Det finns ingen ruta för det.` Someone slides him a cup.
+5. **The change of shift (45.1–53.14 s).** The new line shines in the north. Look south to the tanks, racks and brick pump house. `Behövs de inte?` The lights in the first part go out a row at a time. `Inte lika mycket.` Only the lamp over the door of Pumphus 3 stays on.
+6. **Third tick (53.14–62 s).** On the desk, `§3. Nytt torn i drift. Nästa blir högre.` Beside it the same form now has a third box, `Kaffe`. It gets a tick. The refinery keeps working through the night.
 
 *Arkivet 1975 — 3 av 8*
 
@@ -32,7 +27,7 @@ In the voice of an information film ([style](../ARKIVET.md#the-look)). The openi
 | When | Text |
 | --- | --- |
 | Open | `NÄSTE INFORMERAR` · `Nr 3: Säkerhet på höjd` |
-| Beat 1 | `Det nya växer. Det gamla är också bra.` |
+| Beat 1 | `Nu kan vi destillera mer råolja.` |
 | Beat 2 | `Finns det ingen ruta, finns det inget problem.` |
 | Close | `Näste. Håll i räcket.` |
 

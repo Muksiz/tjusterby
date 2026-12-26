@@ -6,14 +6,14 @@ The arsenic scandal of 1975, as close to what happened as we can make it. A race
 - **Dates:** 14 March to 21 April 1975, and 2009
 - **Plays:** at the loading pumps by the quay, on the ground
 - **Music:** `~/Music/Muse - Absolution/03. Muse - Time Is Running Out.flac`
-- **Look:** 3D, as a grainy newsreel in 16 mm. The company's drawn film keeps trying to break in: the chart, the press conference in beat 5 and the captions below are drawn
+- **Look:** Three.js throughout, photographed as a grainy 16 mm newsreel. Put the chart in the room and stage the press conference with the same crew models.
 - **Hook:** will the ship be stopped before the 29th?
 
 ## Beats
 
 The events, their order and their dates are the real ones, and the jokes are mostly the real ones too. Dates are stamped in the corner of the picture all the way through.
 
-1. **Loading (0–14 s).** **Title card:** `SKÖLDVIK, 14 MARS 1975`. Floodlights, sleet, M/T Enskeri at the quay. Drums that have stood on the refinery's ground for ten years, rusty, every tenth one damaged, are lifted on to her deck by men in gas masks. `690 fat.` A young harbour worker stops, and looks at the masks.
+1. **Loading (0–14 s).** **Title card:** `SKÖLDVIK, 14 MARS 1975`. Floodlights, sleet, M/T Enskeri at the quay. The camera follows a shore pipe to the unloading arm, then tilts up. Tonight the cargo that matters is going the other way. Drums that have stood on the refinery's ground for ten years, rusty, every tenth one damaged, are lifted on to her deck by men in gas masks. `690 fat.` A young harbour worker stops, and looks at the masks.
 2. **The tip (14–23 s).** A kitchen, a father, a son with his cap still on.
    On screen: *"Pappa. De har gasmask på sig."*
    The father puts down his fork and rings a newspaper.

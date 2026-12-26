@@ -1,27 +1,28 @@
 # Arkivet 1975, film 2: Nya delen
 
-The part that is old and overgrown today is built, started and inaugurated: brand new, and the pride of everybody. Shared rules and the order of the films: [Arkivet 1975](../README.md#arkivet-1975).
+A refinery with a splendid new sign has yet to produce a litre of fuel. The first cargo finally gets through. The company has a customer for everything except one drum. Shared rules and the order of the films: [Arkivet 1975](../README.md#arkivet-1975).
 
-- **Length:** ~80 s
+- **Length:** 101.5 s at 1920 × 1080, 30 fps. Exact cuts in [plan.js](plan.js).
 - **Years:** 1964 to 19 September 1966
 - **Plays:** at the top of the column at the hydrogen unit in the north-west, some 32 m up
 - **Music:** `~/Music/Dire Straits - Love Over Gold/03. Dire Straits - Industrial Disease.flac`
-- **Look:** drawn all the way through, as an information film
+- **Look:** The second and last drawn company film. Use exactly the framing from film 1.
 - **Hook:** will it ever start?
 
 ## Beats
 
-1. **Piece by piece (0–20 s).** The heart of the film, on the beat. Everything the player knows as ruins is built, in order and gleaming: the brick walls of **Pumphus 3**, course by course, and its roof. The rails, and the first **railway wagons**, rolling in with pipes. The row of small tanks, ring by ring. The settling basin, blue as a swimming pool. The pipe portals, straight as soldiers.
-2. **The column (20–28 s).** The big lift. A **column** lies on its side on a trailer, longer than the road's bends. Two cranes, forty men, one rope. It rises, sways, everybody leans the same way, and it stands. Hats in the air.
-3. **The sign (28–33 s).** Two men put up a large enamel sign: `NYA DELEN`. One wipes it with his sleeve. The little spruce stands beside it, watered by somebody with a can.
-4. **It won't start (33–45 s).** `START 1965`. A red button. Nothing. `START 1965 (hösten)`. Nothing. `START 1966`. The same cake is carried in and out, with one slice less each time. The engineers turn the drawings of the hydrogen unit upside down. A worker puts his ear to the pipe. It is breathing.
+1. **The receiving end (0–22.4 s).** The same foundation. Put up Pumphus 3 in brick courses and drop the blue roof onto it. Lay the rails. Two tank wagons push a flat wagon of pipes into frame. Six cone-roof tanks rise ring by ring. Fill the blue settling basin. Put up eight portals and slide the pipes home. From the gallery the old forest has become a diagram, with the harbour still to the right.
+2. **The lift (22.4–29.7 s).** On a trailer, a column longer than the road is wide. Two cranes, one rope, forty men. The column sways. All forty counterbalance it. A shower of yellow helmets.
+3. **Ready for inspection (29.7–34.5 s).** Two men hoist the enamel sign `NYA DELEN`. A third waters the spruce. For the moment this is the only liquid moving on site.
+4. **Commissioning (34.5–49.75 s).** `START 1965`. A red button goes down. A cake comes in, waits and retreats. `START 1965 (hösten)`. Same button. Smaller cake. `START 1966`. The engineer turns the hydrogen unit plan upside down. A worker puts his ear to the pipe. It takes one breath.
    On screen: *"Vad vill den ha?"*
    On screen: *"Det som blir över."*
    On screen: *"Det kan vi väl lova."*
-5. **It starts (45–54 s).** `10 APRIL 1966`. The needle rises. The view, at dusk: the lamps come on, building by building, until the whole of the new part shines alone in the dark forest. The last slice of cake is eaten.
-6. **The first flame (54–68 s).** `INVIGNING, 19 SEPTEMBER 1966`. Hats, a brass band, scissors on a cushion. The speaker unfolds his speech. It reaches the ground, and goes on. The ribbon falls, and all turn to the flare tower. A cough, a spark, *WHOOMPH*. All the hats blow off.
-7. **The next drawing (68–73 s).** Before the applause is over an engineer rolls out a new drawing over the table. It is twice as large. The new part is a small square in one corner of it.
-8. **The red book (73–80 s).** Behind Pumphus 3 something dark drips into an empty drum. `§2. Nya delen är klar. Det som blir över: ett fat. Ställs här så länge. Personalkommitté bildad. Kakansvarig: vald. Pressansvarig: behövs inte.`
+5. **First run (49.75–56.92 s).** `10 APRIL 1966`. The gauge swings. The last slice disappears. At dusk, rows of lights turn on across the new works.
+6. **One cargo, two customers (56.92–63.33 s).** Return to the tanker from film 1, now at the quay. A single black arrow carries `RÅOLJA` ashore into the whole refinery. Two coloured arrows lead out to separate tanks marked `BENSIN` and `DIESEL`. Hold both labels. These are two of the finished products. Keep the diagram clear of the settling basin.
+7. **Inauguration (63.33–78.58 s).** `INVIGNING, 19 SEPTEMBER 1966`. The band waits. The speech unfolds until it reaches the floor, then runs along the floor. The scissors close on the ribbon. A cough of flame at the flare tip. A second attempt sends the hats away.
+8. **Room for improvement (78.58–82.58 s).** A new blueprint rolls across the table. The plant we spent the whole film building fits in one corner.
+9. **One unclaimed item (82.58–101.5 s).** Behind Pumphus 3, residue from a pipe drips into a drum. The ledger reads `§2. Nya delen är klar. Det som blir över: ett fat. Ställs här så länge. Personalkommitté bildad. Kakansvarig: vald. Pressansvarig: behövs inte.`
 
 *Arkivet 1975 — 2 av 8*
 
@@ -35,6 +36,7 @@ In the voice of an information film ([style](../ARKIVET.md#the-look)). The openi
 | Beat 1 | `Ett raffinaderi består av rör. Här är de första.` |
 | Beat 2 | `Håll avstånd. Håll andan.` |
 | Beat 4 | `Ljud i rören är normalt.` |
+| Beat 6 | `Tankfartyget lossar råolja i Sköldvik.` then `Här raffinerar vi råoljan till bensin och diesel.` |
 | Close | `Näste. Alltid nytt.` |
 
 ## True and invented
