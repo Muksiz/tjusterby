@@ -130,7 +130,7 @@ export function createNasteWorld(M, hooks) {
     control: (dt, input, eyes, view) => side.control(dt, input, eyes, view), get busy() { return side.busy }, press: () => side.press(), quit: () => side.quit(),
     // (on one's knees there is no getting up)
     get seated() { return cult.kneeling },
-    get under() { return eye.y < UNDER - 1.5 },
+    get under() { return eye.y < UNDER - 1.5 }, below: o => o === under.group || o === under.abyss,
     get chant() { return !cult.open || cult.dark || eye.y > .5 ? 0 : eye.y > UNDER ? .12 : Math.max(.2, Math.min(1, 1.25 - Math.hypot(eye.x - HALL.x, eye.z - HALL.z) / 34)) },
     cult,
     // a picture with the player's own camera, of what they are looking at
