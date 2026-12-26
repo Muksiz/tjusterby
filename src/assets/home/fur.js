@@ -1,6 +1,6 @@
 // How the game's furry animals are built: limbs lofted along their bones (tube) and coated in single hairs combed the way a
-// coat lies (comb, hairAt). Only numbers, no three.js: the dog at home (home/dog.js) and Bensa the cat in the refinery
-// (oil/cat.js) make their own geometry of them.
+// coat lies (comb, hairAt). Only numbers, no three.js: the dog at home (dog.js) and Bensa the cat in the refinery
+// (../oil/cat.js) make their own geometry of them.
 export const TAU = Math.PI * 2
 
 // A limb along a line in the yz plane: secs [y, z, half its width, half its depth], smooth in between.

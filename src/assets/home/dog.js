@@ -1,10 +1,10 @@
 // The farm dog (issue #416): a young golden dog with floppy ears and a plumed tail. Its body is drawn as limbs with a
-// skeleton's proportions and coated in thousands of single hairs combed the way a dog's coat lies (../fur.js).
+// skeleton's proportions and coated in thousands of single hairs combed the way a dog's coat lies (fur.js).
 import * as THREE from 'three/webgpu'
 import { cloth, join, orb, piece, rod } from './pieces.js'
 import { createSurfaces, SURF } from './surfaces.js'
 import { rng } from '../../world/geo.js'
-import { TAU, comb, hairAt, tube } from '../fur.js'
+import { TAU, comb, hairAt, tube } from './fur.js'
 
 const HALF = Math.PI / 2
 const GOLD = 0xcf9d62, DEEP = 0xb07a45, CREAM = 0xecd9b4, NOSE = 0x1b1614

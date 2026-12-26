@@ -1,11 +1,11 @@
 // Bensa, the refinery canteen's cat (story/sideworld.js): a round red tabby, white on the muzzle, breast and paws, with a blue
-// collar. Built like the dog at home, limbs coated in single hairs (../fur.js), but in the refinery's own paint
+// collar. Built like the dog at home, limbs coated in single hairs (../home/fur.js), but in the refinery's own paint
 // (world/oil/oilkit.js) so she takes its light. In metres. Each part is a pair of Bufs, [skin, hairs]: the hairs are left out
 // far off, where the skin's own stripes are enough. She is drawn here facing +z and turned to +x on the way out (Fur).
 import * as THREE from 'three/webgpu'
 import { rng } from '../../world/geo.js'
 import { Buf, paint } from '../../world/oil/oilkit.js'
-import { TAU, comb, hairAt, tube } from '../fur.js'
+import { TAU, comb, hairAt, tube } from '../home/fur.js'
 
 const { sin, cos, abs, max, min, hypot } = Math
 const RED = [214, 134, 62], STRIPE = [140, 72, 28], CREAM = [240, 214, 176], WHITE = [246, 238, 224], PINK = [214, 132, 122]
