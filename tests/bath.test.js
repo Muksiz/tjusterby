@@ -76,7 +76,8 @@ describe('the plan', () => {
     const look = (x, y, z, yaw) => { cam.position.set(x, y, z); cam.rotation.set(0, yaw, 0, 'YXZ'); cam.updateMatrixWorld(); return roomsSeen(cam.position, new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).elements) }
     const seen = look(17, UP + 1.6, 4, 0)
     expect(seen.has('hall')).toBe(true)
-    expect(seen.has('djungel')).toBe(false)
+    // (the rain forest's glass roof does show, over the roofs through the hall's high windows; the dusk pool has no window)
+    expect(seen.has('skymning')).toBe(false)
     expect(look(17, UP + 1.6, 20, Math.PI).has('hall')).toBe(false)
   })
 })
