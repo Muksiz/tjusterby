@@ -33,7 +33,7 @@ import { HOME_LAYOUT, HOME_SPAWN, createHomeEnv, deskSeat, nearestHomeInteractab
 import { createNasteWorld } from '../src/story/nasteworld.js'
 
 const file = f => new Uint8Array(readFileSync(join(import.meta.dir, '../public/story', f)))
-const stage = { scene: new THREE.Scene(), air: { u: { px: uniform(.001) }, solid: new THREE.MeshBasicMaterial(), glow: new THREE.MeshBasicMaterial(), material: () => new THREE.MeshBasicNodeMaterial() }, reduce: false }
+const stage = { scene: new THREE.Scene(), air: { u: { px: uniform(.001), time: uniform(0) }, solid: new THREE.MeshBasicMaterial(), glow: new THREE.MeshBasicMaterial(), material: () => new THREE.MeshBasicNodeMaterial() }, reduce: false }
 const inflate = async f => new Uint8Array(await new Response(new Blob([file(f)]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer())
 
 describe('the mail', () => {
