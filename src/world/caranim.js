@@ -8,7 +8,7 @@ export const CAR_ENTRY_TIME = .85
 export const CAR_EXIT_TIME = .85
 // When the head crosses the doorway plane so firstperson.js can swap exterior <-> interior cleanly
 export const CAR_SWAP_ENTRY = .38
-export const CAR_SWAP_EXIT = .38
+export const CAR_SWAP_EXIT = .26
 
 // Car-specific geometry in world units (matching CAR_SIZE = 0.9 and cockpit.js / supracabin.js):
 // Supra has a noticeably lower coupe roofline, requiring a deeper duck, stronger inward roll, and deeper bucket-seat settle.

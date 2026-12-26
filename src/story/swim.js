@@ -49,7 +49,7 @@ export function playerOf(p, me, input, eyes, room, sitting, dt, settling = false
     f: input.f || 0, s: input.s || 0, run: !!input.run, jump: !!input.jump, crouch: !!input.crouch, swim: me.swim, under: me.under, wade: me.wade, dive: me.dive, pool: me.pool?.id ?? null, room, sitting, settling: !!settling,
   })
 }
-const REST = { roll: 0, eye: 1, mist: 0, dark: 0, night: 0, drift: 1, pace: 1, after: 0, hour: null, winter: null, breath: 0, frost: 0, white: 0, backFloat: 0 }
+const REST = { roll: 0, eye: 1, mist: 0, dark: 0, night: 0, drift: 1, pace: 1, after: 0, hour: null, winter: null, breath: 0, frost: 0, white: 0 }
 
 // kept: the mission's saved part. hooks: say(text) the loudspeakers, tell(text) what is seen or heard, sound(name, ...), card(text), ask(question, answers, then, never),
 // warp({ x, y, z, yaw, wet }), lift(dy), ride(points, then), void(), onStep(step), onClear(game), rnd(), reduce

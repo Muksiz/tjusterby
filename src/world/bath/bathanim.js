@@ -91,6 +91,10 @@ export const BACK_FLOAT_IN = 1.4
 export const BACK_FLOAT_OUT = 1.0
 const _float = [0, 0, 0, 0]
 
+// Whether one lies back: in Kupolen's pool, too shallow to swim in (1.4 m), wherever the water holds one up, while one
+// keeps still. me: the bather (bathplan.js); input: the keys
+export const liesBack = (me, input) => me.pool?.id === 'kupol' && me.wade > 1 && !me.under && !me.dive && !input.f && !input.s && !input.jump && !input.crouch
+
 // k: 0..1 posture blend (0 upright, 1 floating on back); clock: seconds for slow watery sway.
 export function backFloat(k, clock = 0, out = {}) {
   const r = curveAt(BACK_FLOAT, clamp(k, 0, 1), _float)

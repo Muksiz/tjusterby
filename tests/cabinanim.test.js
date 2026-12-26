@@ -10,7 +10,7 @@ import {
   HAMMOCK_LIE_TIME, HAMMOCK_RISE_TIME,
   besideCabinBoat, besideCabinHammock, boatEnter, boatExit,
   cabinHammockLie, cabinHammockRise, cabinHammockSide,
-  createBoatState, createCabinHammockState, hammockApproachSide,
+  createBoatState, createCabinHammockState, hammockApproachSide, hammockCloth,
   nearestCabinInteractable, stepBoat, stepCabinHammock,
 } from '../src/world/cabin/cabinanim.js'
 import { JETTY, WATER, YARD, floorAt, groundAt } from '../src/world/cabin/cabinplan.js'
@@ -121,7 +121,32 @@ describe('yard hammock lie down and first-person rise', () => {
     expect(hm.seated).toBe(true); expect(hm.pull).toBe(0)
   })
 
-  test('cabinHammockRise sits up, draws cloth aside, glances at the grass and stands on clear ground', () => {
+  test('the eyes never go through the cloth, on the way in or out, from either side', () => {
+    const { x, z, ry, pivotY } = CABIN_HAMMOCK, s = Math.sin(ry), c = Math.cos(ry), cloth = {}
+    // the eyes in the swinging cloth's own frame: how far over it, or over its edge just outside
+    const over = (p, angle) => {
+      const dz = (p.x - x) * s + (p.z - z) * c, dy = p.y - pivotY
+      const up = dy * Math.cos(angle) + dz * Math.sin(angle), out = dz * Math.cos(angle) - dy * Math.sin(angle)
+      const q = Math.abs(out) / hammockCloth(.5, 1).z
+      return q > 1.15 ? Infinity : up - hammockCloth(.5, Math.min(1, q), cloth).y
+    }
+    const run = (time, seated, step) => {
+      const hm = Object.assign(createCabinHammockState(), { seated }), pose = { angle: 0, eye: {} }
+      let least = Infinity
+      for (let t = 0; t <= time; t += 1 / 60) { stepCabinHammock(hm, {}, 1 / 60, 0, null, pose); least = Math.min(least, over(step(hm, t, pose.eye), pose.angle)) }
+      return least
+    }
+    for (const side of [-1, 1]) {
+      for (const d of [.92, 1.4, 2.2]) {
+        const from = { x: x + s * side * d, z: z + c * side * d, yaw: ry, pitch: 0 }; from.y = groundAt(from.x, from.z) + WALKER.eye
+        expect(run(HAMMOCK_LIE_TIME, false, (hm, t, eye) => cabinHammockLie(hm, t, side, from, eye, {}))).toBeGreaterThan(.07)
+      }
+      const from = { yaw: CABIN_HAMMOCK_LIE_YAW, pitch: CABIN_HAMMOCK_LIE_PITCH }
+      expect(run(HAMMOCK_RISE_TIME, true, (hm, t, eye) => cabinHammockRise(hm, t, side, from, eye, {}))).toBeGreaterThan(.1)
+    }
+  })
+
+  test('cabinHammockRise sits up, the cloth giving under the weight, glances at the grass and stands on clear ground', () => {
     const { ry } = CABIN_HAMMOCK
     for (const side of [-1, 1]) {
       const hm = Object.assign(createCabinHammockState(), { seated: true })
@@ -136,7 +161,7 @@ describe('yard hammock lie down and first-person rise', () => {
 
       const sat = cabinHammockRise(hm, .75, side, from, lying, {})
       expect(sat.y).toBeGreaterThan(lying.y + .25)
-      expect(Math.sign(hm.pull)).toBe(-side)
+      expect(Math.sign(hm.pull)).toBe(side)
 
       const edge = cabinHammockRise(hm, 1.2, side, from, lying, {})
       expect(edge.pitch).toBeLessThan(-.4)

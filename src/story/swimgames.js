@@ -220,7 +220,7 @@ function stjarnor(w) {
   return {
     things: [...things, ...lines],
     tick(dt, p) {
-      const wet = p.pool === 'kupol'; w.fx.night = wet || n ? 1 : .4; w.fx.backFloat = wet ? 1 : 0
+      const wet = p.pool === 'kupol'; w.fx.night = wet || n ? 1 : .4
       things.forEach((q, i) => { q.on = i < n ? 1 : i === n && wet ? .7 + .3 * sin(performance_(dt)) : .2; q.s = i === n && wet ? 1.7 : 1 })
       if (!wet || n >= STARS.length) return
       const s = STARS[n]; t = gaze(p, s.x, s.y, s.z) > .991 ? t + dt : 0

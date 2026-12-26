@@ -131,7 +131,7 @@ export async function buildCabinWorld({ el, keys, lock = null, zoom = NO_ZOOM, r
   const hmPose = { angle: 0, eye: { x: 0, y: 0, z: 0 } }, boatPose = { roll: 0, heave: 0, pitch: 0, eye: { x: 0, y: 0, z: 0 } }
   const anim = { kind: null, t: 0, side: 1, from: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }, now: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, tilt: 0, sound: null } }
   const exposure0 = renderer?.toneMappingExposure ?? 1
-  let drag = null, near = null, told, exiting = false, here = '', lastSun = null, settled = false, pictured = 0, sitting = null, shadowFrame = 0
+  let drag = null, near = null, told, exiting = false, here = '', lastSun = null, settled = false, pictured = 0, sitting = null
   const captured = () => !!lock?.locked, onBlur = () => { drag = null }, onDown = e => { if (e.button === 0 && !captured()) drag = { x: e.clientX, y: e.clientY } }, onUp = () => { drag = null }
   const onMove = e => {
     let dx, dy
@@ -329,11 +329,10 @@ export async function buildCabinWorld({ el, keys, lock = null, zoom = NO_ZOOM, r
     if (renderer) renderer.toneMappingExposure = exposure0 * climate.exposure * nightExposure(night)
 thick.value = 1 / ((2600 - cloud * 1100) * (1 - mist) ** 2 + 24 * mist)
 
-    // Its shadows are drawn when the light has moved (or while the hammock swings on high quality)
+    // Its shadows are drawn when the light has moved (the hammock, which swings, casts none: assets/cabin/yard.js), with everything in place; then nothing out of sight is
     const moved = !lastSun || lastSun.distanceToSquared(sun.position) > .4
-    const astir = !low && Math.abs(hammock.vel) > .02
     if (pmrem && (!pictured || Math.abs(lamps - M.shot) > .45)) { sun.shadow.needsUpdate = true; sight(room, eye, true); takePictures(); pictured = bright; M.shot = lamps }
-    if (moved || astir && shadowFrame++ % 2 === 0) { if (moved) lastSun = (lastSun ?? new THREE.Vector3()).copy(sun.position); sun.shadow.needsUpdate = true }
+    if (moved) { lastSun = (lastSun ?? new THREE.Vector3()).copy(sun.position); sun.shadow.needsUpdate = true }
     sight(room, eye, moved); mirror(room)
     tell()
   }

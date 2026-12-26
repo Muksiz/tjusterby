@@ -190,17 +190,36 @@ export function createCat(make) {
   const lids = add(head, catLids()), body = add(lies, catLying()), tip = (add(lies, catTailRound()), add(lies, catTailTip(), CAT_TIP))
   add(runs, catRunning()); const tail = add(runs, catTailOut(), { x: -.225, y: .275, z: 0 }), legs = CAT_LEGS.map(l => add(runs, catLeg(l.kind), l))
   root.name = 'bensa'
+  // (holding on: how far her trunk is raised, and her nose)
+  const HIP = CAT_LEGS[2], FOOT = .246, REAR = .5, TILT = .34, DOWN = new THREE.Vector3(0, -1, 0), way = new THREE.Vector3(), back = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -REAR), cr = cos(REAR), sr = sin(REAR)
   return {
     root, legs,
-    // t: the clock; run: how long she has run, or 0; look: where her head turns; asleep; near: with every hair
-    pose({ t, run = 0, look = 0, asleep = false, near = true }) {
-      lies.visible = !run; runs.visible = !!run; lids.visible = asleep || (!run && t % 4.7 < .13)
+    // t: the clock; run: how long she has run, or 0; look: where her head turns; asleep; near: with every hair; holds: on her
+    // hind legs, with her forepaws on these two (Vector3s in root's frame, left and right), as at a van's steering wheel
+    pose({ t, run = 0, look = 0, asleep = false, near = true, holds = null }) {
+      lies.visible = !run && !holds; runs.visible = !!run || !!holds; lids.visible = asleep || (!run && t % 4.7 < .13)
       for (const c of coats) c.visible = near
-      const [hx, hy] = CAT_NECK[run ? 'runs' : 'lies']
+      const [hx, hy] = CAT_NECK[run || holds ? 'runs' : 'lies']
+      if (holds) {
+        // (her trunk raised about her hips; each foreleg from the shoulder to what it holds, as long as it has to be)
+        const at = (x, y) => [HIP.x + (x - HIP.x) * cr - (y - HIP.y) * sr, HIP.y + (x - HIP.x) * sr + (y - HIP.y) * cr], [bx, by] = at(0, 0), [nx, ny] = at(hx, hy)
+        runs.position.set(bx, by, 0); runs.rotation.z = REAR
+        legs.forEach((l, i) => {
+          const L = CAT_LEGS[i]
+          if (L.kind === 'hind') { l.rotation.set(0, 0, -REAR); l.scale.y = 1; return }
+          const [sx, sy] = at(L.x, L.y)
+          way.set(holds[i].x - sx, holds[i].y - sy, holds[i].z - L.z).applyQuaternion(back); const d = way.length()
+          l.quaternion.setFromUnitVectors(DOWN, way.divideScalar(d)); l.scale.y = max(.7, min(1.25, d / FOOT))
+        })
+        tail.rotation.z = .5 + sin(t * 2.1) * .14
+        head.position.set(nx, ny + sin(t * 1.7) * .002, 0); head.rotation.set(0, look, TILT)
+        return
+      }
+      runs.position.set(0, 0, 0); runs.rotation.z = 0
       if (run) {
         // (a bound to each BEAT: legs gathered under her as she lands, stretched out in the air)
         const k = cos(run * BEAT * 2)
-        legs.forEach((l, i) => { l.rotation.z = (i < 2 ? -1 : 1) * k * .85 + (i % 2 ? .12 : -.12) }); tail.rotation.z = .25 + k * .2
+        legs.forEach((l, i) => { l.scale.y = 1; l.rotation.set(0, 0, (i < 2 ? -1 : 1) * k * .85 + (i % 2 ? .12 : -.12)) }); tail.rotation.z = .25 + k * .2
         head.position.set(hx, hy, 0); head.rotation.set(0, 0, -.05 - k * .06)
         return
       }

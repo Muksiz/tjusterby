@@ -29,6 +29,14 @@ export const CABIN_HAMMOCK_LIE_PITCH = .78
 
 const HAMMOCK_PHYS = { hang: 1.3, eye: CABIN_HAMMOCK.eyeDrop, lean: .42, shove: 1.4, shoveFor: .3, rest: 2 }
 
+// The cloth's shape, u 0..1 along it and q -1..1 across (its middle to its edges): how far down and out from the line
+// between the ties. Drawn by assets/cabin/yard.js; its slope between the pines is not in it.
+export function hammockCloth(u, q, out = {}) {
+  const sag = Math.sin(u * Math.PI)
+  out.y = -sag * .62 + q * q * sag * .5; out.z = q * .5 * sag
+  return out
+}
+
 export function createCabinHammockState() {
   // key: the way A/D is held (-1, 0, 1); to: swing direction; shove: seconds left of shove; rest: cooldown; pull: edge draw
   return { angle: 0, vel: 0, seated: false, pull: 0, key: 0, to: 1, shove: 0, rest: 0 }
@@ -72,8 +80,8 @@ export function stepCabinHammock(hm, input, dt, clock = 0, yaw = null, out = { a
 // [seconds, xz blend 0..1, y blend 0..1, yaw blend 0..1, pitch blend 0..1, pitch dip, head roll]
 const HAMMOCK_LIE = [
   [0, 0, 0, 0, 0, 0, 0],
-  [.28, .44, .34, .24, .08, -.22, .035], // stepping beside the cloth, knees bending, brief downward glance
-  [.56, .84, .74, .72, .52, -.06, -.025], // seated on the cloth, legs swinging in, leaning back
+  [.28, .44, .15, .24, .08, -.22, .035], // stepping beside the cloth, knees bending, brief downward glance
+  [.56, .84, .6, .72, .52, -.06, -.025], // seated on the cloth, legs swinging in, leaning back
   [.9, 1, 1, 1, 1, 0, 0], // settled on one's back looking up at the autumn birches and sky
 ]
 export const HAMMOCK_LIE_TIME = HAMMOCK_LIE.at(-1)[0]
@@ -90,7 +98,8 @@ export function cabinHammockLie(hm, t, side, from, lying, out = {}) {
   const r = curveAt(HAMMOCK_LIE, t, _hmLie)
   const turn = shortestTurn(CABIN_HAMMOCK_LIE_YAW, from.yaw)
   hm.seated = true
-  hm.pull = t < .5 ? -side * .2 * Math.sin((t / .5) * Math.PI) : 0
+  // (the near edge gives under one's weight, and the eyes come in over it)
+  hm.pull = t < .5 ? side * .2 * Math.sin((t / .5) * Math.PI) : 0
   out.x = from.x + (lying.x - from.x) * r[1]
   out.y = from.y + (lying.y - from.y) * r[2]
   out.z = from.z + (lying.z - from.z) * r[1]
@@ -101,16 +110,16 @@ export function cabinHammockLie(hm, t, side, from, lying, out = {}) {
   return out
 }
 
-// First-person rise out of the yard hammock (~2.1 s), spiritual cousin to home's hammockRise: sits up, draws the cloth
-// aside as weight shifts to the edge on the side looked toward, swings legs out with a glance at the autumn grass,
+// First-person rise out of the yard hammock (~2.1 s), cousin to home's hammockRise: sits up, the cloth's edge
+// sinks as weight shifts to it on the side looked toward, swings legs out with a glance at the autumn grass,
 // leans forward and stands upright on clear ground beside it.
 // [seconds, dist out from centerline, height over ground, yaw blend 0..1, pitch target, head roll]
 const HAMMOCK_RISE = [
   [0, 0, CABIN_HAMMOCK.lieHeight, 0, 0, 0],
   [.25, 0, CABIN_HAMMOCK.lieHeight + .05, 0, -.04, .02], // head lifts off the pillow
   [.75, .06, 1.25, .3, -.22, .05], // sat up in the cloth
-  [1.2, .34, 1.2, .88, -.62, -.035], // legs over the edge, glance at the autumn grass
-  [1.5, .64, 1.13, 1, -.5, -.01], // leaning forward, weight over the feet
+  [1.2, .34, 1.28, .88, -.62, -.035], // legs over the edge, glance at the autumn grass
+  [1.5, .64, 1.33, 1, -.5, -.01], // leaning forward, weight over the feet, the head still over the cloth's edge
   [2.1, .92, WALKER.eye, 1, -.03, 0], // standing upright beside the hammock
 ]
 export const HAMMOCK_RISE_TIME = HAMMOCK_RISE.at(-1)[0]
@@ -142,7 +151,7 @@ export function cabinHammockRise(hm, t, side, from, lying, out = {}) {
   const { x, z, ry } = CABIN_HAMMOCK, r = curveAt(HAMMOCK_RISE, t, _hmRise), e = smooth(0, HM_FREE, t), d = side * r[1]
   const tx = x + Math.sin(ry) * d, tz = z + Math.cos(ry) * d, gy = groundAt(tx, tz)
   const face = side < 0 ? ry : ry + Math.PI, turn = shortestTurn(face, from.yaw)
-  hm.pull = t > HM_EDGE[0] && t < HM_EDGE[1] ? -side * HM_DRAWN : 0
+  hm.pull = t > HM_EDGE[0] && t < HM_EDGE[1] ? side * HM_DRAWN : 0
   if (t >= HM_EDGE[1]) hm.seated = false
   out.x = lying.x + (tx - lying.x) * e
   out.y = lying.y + (gy + r[2] - lying.y) * e

@@ -20,7 +20,7 @@ import { HALL_TURN } from '../bathentry.js'
 import { LOOKS_OUT } from './bathtown.js'
 import { eyeAdapt, eyeLight, unpackLight } from './bathlight.js'
 import { BATHER, POOLS, ROOMS, ROOM_IDS, SLIDE_LENGTH, SPAWN, SPOTS, UP, createBather, floorAt, nearestSpot, roomAt, roomsSeen, slideAt, stepBather, waterAt, wayOut } from './bathplan.js'
-import { BACK_FLOAT_IN, BACK_FLOAT_OUT, CLIMB_TIME, SIT_DOWN_TIME, SLIDE_LAUNCH_TIME, STAND_UP_TIME, backFloat, climbOut, sitPose, slideLaunch, standPose } from './bathanim.js'
+import { BACK_FLOAT_IN, BACK_FLOAT_OUT, CLIMB_TIME, SIT_DOWN_TIME, SLIDE_LAUNCH_TIME, STAND_UP_TIME, backFloat, climbOut, liesBack, sitPose, slideLaunch, standPose } from './bathanim.js'
 import { createBathEnv } from './bathsolids.js'
 import { createRipples } from '../ripples.js'
 import { CASTER_LAYER, walkMatrices } from '../scenewalk.js'
@@ -401,7 +401,7 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
       eyes.set(me.x, me.y + BATHER.eye + me.lift + bob, me.z)
     }
     // Floating back in Kupolen: ease into a starry-dome back-float without fighting mouse-look
-    const wantFloat = !reduce && !driven && !slide && !sitting && !anim.kind && me.pool?.id === 'kupol' && me.swim && !me.under
+    const wantFloat = !reduce && !driven && !slide && !sitting && !anim.kind && liesBack(me, input)
     const nextK = clamp(backF.k + (wantFloat ? dt / BACK_FLOAT_IN : -dt / BACK_FLOAT_OUT), 0, 1)
     if (nextK > 0 || backF.k > 0) {
       backF.k = nextK

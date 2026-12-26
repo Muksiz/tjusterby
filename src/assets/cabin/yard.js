@@ -3,6 +3,7 @@
 import * as THREE from 'three/webgpu'
 import { rng } from '../../world/geo.js'
 import { FIRES, JETTY, PORCH, SAUNA, WATER, YARD, groundAt, lamp, pathAt, shoreAt } from '../../world/cabin/cabinplan.js'
+import { hammockCloth } from '../../world/cabin/cabinanim.js'
 import { covered } from '../../world/cabin/cabinvista.js'
 import { bevel, cloth, drum, orb, pillow, pipe, ring, rod, slab, soft, turned } from '../home/pieces.js'
 import { Builder } from './kit.js'
@@ -117,6 +118,8 @@ export function buildYard(B) {
     { const p = Y.brunn; B.at(p.x, g(p.x, p.z), p.z, .3, () => { for (let j = 0; j < 4; j++) for (let i = 0; i < 12; i++) { const a = (i + j * .5) / 12 * 6.283; B.add(soft(.34, .2, .22, .05), [0x86827b, 0x757069, 0x969088, 0x8a8378][(i + j) % 4], { x: Math.sin(a) * .58, y: -.05 + j * .185, z: Math.cos(a) * .58, ry: a }, 'granite') } B.add(new THREE.CircleGeometry(.5, 20).rotateX(-H), 0x10181a, { y: .3 }, 'plain', { rough: .05 }); for (const s of [-1, 1]) B.add(bevel(.1, 1.6, .1, .006), PLANK, { x: s * .72 }, 'wood', { grain: 'y' }); B.add(rod([-.78, 1.1, 0], [.78, 1.1, 0], .07, 12), PLANK, {}, 'wood'); B.add(pipe([[.78, 1.1, 0], [.9, 1.1, 0], [.9, .85, 0], [1.05, .85, 0]], .013, 14, 7), IRON); for (let i = 0; i < 7; i++) B.add(ring(.074, .01, 16, 5).rotateZ(H), 0xc9b07a, { x: -.08 + i * .022, y: 1.1 }, 'weave'); B.add(rod([0, 1.05, .07], [0, .92, .07], .008, 5), 0xc9b07a); put(B, 'woodBucket:0', 0, .62, .07, { shade: false, s: .9 }); for (const s of [-1, 1]) B.add(slab(1.9, .03, .75), 0x5f5a50, { y: 1.74, z: s * .31, rx: s * .6 }, 'shingle', { grain: 'z' }); B.blob(0, 0, 0, .95) }) }
     // ---------- a swing in its frame (the hammock is built separately so it swings: buildYardHammock) ----------
     { const p = Y.gunga; B.at(p.x, g(p.x, p.z), p.z, p.ry, () => { for (const s of [-1, 1]) for (const e of [-1, 1]) B.add(rod([s * 1.15, -.1, e * .75], [s * .95, 2.35, 0], .045, 9), PLANK, {}, 'bark'); B.add(rod([-1.15, 2.35, 0], [1.15, 2.35, 0], .055, 10), PLANK, {}, 'bark'); for (const x of [-.45, .45]) { for (const s of [-.22, .22]) B.add(rod([x + s, 2.32, 0], [x + s, .48, x > 0 ? .3 : 0], .009, 6), 0xc9b07a, {}, 'weave'); B.add(bevel(.5, .03, .2, .006), x > 0 ? 0xa8322a : 0x35597c, { x, y: .46, z: x > 0 ? .3 : 0 }, 'wood', { grain: 'x' }) } }) }
+    // (the swinging hammock casts no shadow, as the shadows are drawn once: this lies under it instead)
+    { const [a, b] = Y.hangmatta, x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2; B.blob(x, g(x, z), z, 1.1, .7, .4) }
     // ---------- a table under the trees, laid for the last warm day ----------
     { const p = Y.bord; B.at(p.x, g(p.x, p.z), p.z, p.ry, () => { const c = 0x9a8468; for (let i = 0; i < 6; i++) B.add(bevel(1.85, .035, .125, .006), c, { y: .72, z: -.33 + i * .132 }, 'wood', { grain: 'x' }); for (const s of [-1, 1]) { for (let i = 0; i < 2; i++) B.add(bevel(1.85, .035, .13, .006), c, { y: .43, z: s * (.64 + i * .14) }, 'wood', { grain: 'x' }); for (const e of [-1, 1]) B.add(rod([s * .7, .72, e * .22], [s * .7, 0, e * .7], .035, 8), c, {}, 'wood'); B.add(bevel(.05, .09, 1.62, .005), c, { x: s * .7, y: .35 }, 'wood', { grain: 'z' }) } B.add(planar(slab(1.2, .003, .62), 1.2, .62), 0xffffff, { y: .755 }, 'weave', { art: 'checkRed', times: [1, .5] }); const q = (w, x, z, o = {}) => put(B, w, x, .76, z, o); q('basketEggs', -.45, .1); q('bread:0', .05, .05); q('jug:0', .35, -.12, { ry: 2 }); q('enamelMug', .2, .2); q('enamelMug', -.15, -.2, { ry: 2 }); q('bouquet:2', -.1, .0); q('lantern', .72, .05); q('cheese', -.72, -.1, { s: .8 }); q('apples', .55, .15, { s: .7 }); B.blob(0, 0, 0, 1.0, .8, .4) }) }
     // ---------- the clothes line ----------
@@ -147,8 +150,10 @@ function car(B) {
 }
 
 // a clinker-built rowing boat, l long, afloat or ashore, its bow to -z
+// the hull's side at u -1..1 along it (the bow first) and v 0..1 up it
+function hullAt(l, w, h, u, v) { const full = Math.pow(Math.max(0, 1 - Math.pow(Math.abs(Math.min(0, u)), 2.4) - Math.pow(Math.max(0, u), 3) * .42), .8), y = h * v + Math.pow(Math.abs(u), 2.4) * h * .42 * (.3 + v * .7); return [w / 2 * full * Math.sin(Math.min(1, v * 1.12 + .02) * H), y, u * l / 2] }
 function boat(B, l, w, h, color, inside = 0xb98a56) {
-  const n = 18, m = 7, rows = []; for (let j = 0; j <= m; j++) { const v = j / m, row = []; for (let i = 0; i <= n; i++) { const u = i / n * 2 - 1, full = Math.pow(Math.max(0, 1 - Math.pow(Math.abs(Math.min(0, u)), 2.4) - Math.pow(Math.max(0, u), 3) * .42), .8), y = h * v + Math.pow(Math.abs(u), 2.4) * h * .42 * (.3 + v * .7); row.push([w / 2 * full * Math.sin(Math.min(1, v * 1.12 + .02) * H), y, u * l / 2]) } rows.push(row) }
+  const n = 18, m = 7, rows = []; for (let j = 0; j <= m; j++) { const v = j / m, row = []; for (let i = 0; i <= n; i++) row.push(hullAt(l, w, h, i / n * 2 - 1, v)); rows.push(row) }
   for (const s of [-1, 1]) for (const [f, k] of [[1, color], [.955, inside]]) { const q = []; for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const p = ([x, y, z], out) => [s * (x * f + (out ? .012 * f : 0)), y + (f < 1 ? .02 : 0), z * (f < 1 ? .985 : 1)], a = p(rows[j][i], 1), b = p(rows[j][i + 1], 1), c = p(rows[j + 1][i + 1]), d = p(rows[j + 1][i]); q.push({ p: [a, b, c, d], n: [s * (f < 1 ? -1 : 1), f < 1 ? .35 : -.35, 0], uv: [[0, 0], [1, 0], [1, 1], [0, 1]] }) } const geo = sheet(q); geo.computeVertexNormals(); B.add(geo, k, {}, 'plank', { grain: 'z', rough: .5 }) }
   for (const s of [-1, 1]) B.add(pipe(rows[m].filter((_, i) => i % 2 === 0).map(([x, y, z]) => [s * x, y, z]), .024, 30, 7), 0x8a5a34, {}, 'wood'); B.add(bevel(w * .62, h * .92, .04, .01), color, { y: h * .5, z: l / 2 - .02 }, 'wood'); B.add(bevel(.05, h * .55, l * .96, .01), 0x6a4a30, { y: -.07 }, 'wood'); for (const [z, k] of [[-l * .2, .84], [l * .08, .93], [l * .34, .86]]) B.add(bevel(w * k, .03, .24, .006), inside, { y: h * .66, z }, 'wood', { grain: 'x' }); for (let i = 0; i < 4; i++) B.add(bevel(.12, .015, l * .62, .003), 0xa07a4c, { x: -.21 + i * .14, y: h * .2 }, 'wood', { grain: 'z' })
   for (const s of [-1, 1]) { B.add(rod([s * w * .16, h * .74, -l * .3], [s * w * .2, h * .78, l * .34], .02, 8), 0xd9bd92, {}, 'wood'); B.add(bevel(.13, .02, .55, .006), 0xd9bd92, { x: s * w * .15, y: h * .72, z: -l * .36 }, 'wood', { grain: 'z' }); B.add(ring(.025, .006, 10, 5), IRON, { x: s * w * .47, y: h + .05, z: l * .02 }, 'brushed') }
@@ -172,13 +177,13 @@ export function buildShore(B) {
   })
 }
 
-function packMovable(B, M, low, name) {
+function packMovable(B, M, low, name, casts = true) {
   const group = new THREE.Group()
   group.name = name
   for (const { list, geo } of B.finish()) {
     const m = new THREE.Mesh(geo, M.of(list, true))
     m.name = `${name} ${list}`
-    m.castShadow = list !== 'glass' && list !== 'glow' && !(low && list === 'small')
+    m.castShadow = casts && list !== 'glass' && list !== 'glow' && !(low && list === 'small')
     m.receiveShadow = true
     group.add(m)
   }
@@ -192,15 +197,15 @@ export function buildYardHammock(M, { low = false } = {}) {
   const B = new Builder()
   B.in('hammock', () => {
     const P = (u, q) => {
-      const sag = Math.sin(u * Math.PI)
-      return [(u - .5) * l, (yb - ya) * (u - .5) - sag * .62 + Math.abs(q) ** 2 * sag * .5, q * .5 * sag]
+      const c = hammockCloth(u, q)
+      return [(u - .5) * l, (yb - ya) * (u - .5) + c.y, c.z]
     }
     B.leaf(printed(cloth(20, 8, (u, v) => P(.14 + u * .72, v * 2 - 1)), 20, 8), 0xffffff, {}, { surf: 'weave', art: 'stripes' })
     for (let i = 0; i < 9; i++) for (const [u0, u1] of [[0, .14], [1, .86]]) B.add(rod(P(u0, 0), P(u1, i / 4 - 1), .004, 4), 0xe6dcc4)
     const c = P(.3, 0); cushion(B, 6, c[0], c[1] + .1, c[2], 1 - ry, .4)
     const d = P(.62, 0); put(B, 'openBook:0', d[0], d[1] + .02, d[2], { shade: false })
   })
-  const root = new THREE.Group(), swing = packMovable(B, M, low, 'yard-hammock-swing')
+  const root = new THREE.Group(), swing = packMovable(B, M, low, 'yard-hammock-swing', false)
   root.name = 'yard-hammock'
   root.position.set((a[0] + b[0]) / 2, (ya + yb) / 2 + 1.35, (a[1] + b[1]) / 2)
   root.rotation.y = ry
@@ -210,10 +215,10 @@ export function buildYardHammock(M, { low = false } = {}) {
 
 // The moored wooden boat beside the jetty, pivoted at the waterline so it bobs and rolls (cabinanim.js CABIN_BOAT)
 export function buildMooredBoat(M, { low = false } = {}) {
-  const B = new Builder()
+  const B = new Builder(), L = 4.6, W = 1.6, D = .62, DOWN = -.16
   B.in('bat', () => {
-    B.at(0, -.16, 0, 0, () => {
-      boat(B, 4.6, 1.6, .62, 0xf0ece0)
+    B.at(0, DOWN, 0, 0, () => {
+      boat(B, L, W, D, 0xf0ece0)
       B.at(0, .55, 2.36, 0, () => {
         B.add(soft(.26, .3, .32, .06), 0x35506a, { y: .28 }, 'plain', { rough: .3 })
         B.add(rod([0, .28, .02], [0, -.55, .1], .045, 10), 0x35506a)
@@ -224,6 +229,13 @@ export function buildMooredBoat(M, { low = false } = {}) {
     })
   })
   const root = packMovable(B, M, low, 'moored-boat')
+  // Its floor lies under the waterline: a lid nobody sees over the hull, drawn after what is in the boat and before the
+  // sea (vista.js buildSea, renderOrder 1), keeps the sea out of it
+  const n = 24, pos = [], idx = []
+  for (let i = 0; i <= n; i++) { const [x, y, z] = hullAt(L, W, D, i / n * 2 - 1, 1); for (const s of [-1, 1]) pos.push(s * x * .97, y + DOWN, z * .985); if (i) { const k = i * 2; idx.push(k - 2, k, k - 1, k - 1, k, k + 1) } }
+  const lid = new THREE.BufferGeometry(); lid.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); lid.setIndex(idx)
+  const dry = new THREE.Mesh(lid, new THREE.MeshBasicNodeMaterial({ colorWrite: false, transparent: true, side: THREE.DoubleSide, fog: false }))
+  dry.name = 'moored-boat dry'; dry.renderOrder = .5; root.add(dry)
   root.rotation.order = 'YXZ'
   root.position.set(YARD.bat.x, WATER, YARD.bat.z)
   root.rotation.y = YARD.bat.ry ?? .06

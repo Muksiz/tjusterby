@@ -1,11 +1,12 @@
 // Embodied first-person animations for Borgå simhall (src/world/bath/bathanim.js) and their mission hooks (swim.js, swimgames.js):
 // endpoints, dips, rolls, shortest-arc yaw turns, non-fighting back-float posture, and Sist kvar settle safety.
 import { describe, expect, test } from 'bun:test'
-import { BATHER, SPOTS, UP, createBather, slideAt } from '../src/world/bath/bathplan.js'
+import { BATHER, POOLS, SPOTS, UP, createBather, floorAt, slideAt, stepBather } from '../src/world/bath/bathplan.js'
 import {
   BACK_FLOAT_IN, BACK_FLOAT_OUT, CLIMB_TIME, SIT_DOWN_TIME, SLIDE_LAUNCH_TIME, STAND_UP_TIME, STEP_OFF_TIME,
-  backFloat, climbOut, sitPose, slideLaunch, standPose, stepOff,
+  backFloat, climbOut, liesBack, sitPose, slideLaunch, standPose, stepOff,
 } from '../src/world/bath/bathanim.js'
+import { createBathEnv } from '../src/world/bath/bathsolids.js'
 import { LEDGE, createSwim, freshSwim, playerOf } from '../src/story/swim.js'
 
 const { PI } = Math
@@ -174,13 +175,14 @@ describe('backFloat (Kupolen / Stjärnbilden)', () => {
     expect(backFloat(-1, 3, out).roll).toBe(0)
   })
 
-  test('Stjärnbilden marks fx.backFloat in Kupolen pool and clears it outside', () => {
-    const swim = createSwim({ ...freshSwim(), begun: true, step: 'fritt', dives: 5 }, {})
-    const p = { x: -69, y: -1, z: -45, ex: -69, ey: .08, ez: -45, dx: 0, dy: 1, dz: 0, yaw: 0, pitch: 1, pool: 'kupol', room: 'dom', swim: true, under: false, wade: 1, dive: 0, speed: 0, turn: 0, f: 0, s: 0, run: false, jump: false, crouch: false, sitting: null, settling: false }
-    swim.tick(1 / 30, p)
-    expect(swim.fx.backFloat).toBe(1)
-    p.pool = null; swim.tick(1 / 30, p)
-    expect(swim.fx.backFloat).toBe(0)
+  test('one lies back in Kupolen by keeping still, and only there', () => {
+    const env = createBathEnv(), still = {}, walk = { f: 1 }
+    const at = (x, z, level = 0) => { const me = createBather({ x, z, y: floorAt(x, z, level), yaw: 0, pitch: 0 }); for (let i = 0; i < 60; i++) stepBather(me, still, 1 / 60, env); return me }
+    const kupol = POOLS.find(p => p.id === 'kupol'), me = at(-69, -45)
+    expect(me.pool).toBe(kupol)
+    expect(liesBack(me, still)).toBe(true)
+    expect(liesBack(me, walk)).toBe(false); expect(liesBack(me, { crouch: true })).toBe(false)
+    const deck = at(-69 + 11, -45); expect(deck.pool?.id).not.toBe('kupol'); expect(liesBack(deck, still)).toBe(false)
   })
 })
 

@@ -7,6 +7,8 @@ import { both, box2, disc, poly, rounded, skin } from './skin.js'
 import { smooth } from '../../world/geo.js'
 
 export const VAN = { front: 1.72, back: -1.5, track: .84, r: .355, eye: [.44, 1.62, -.43], wheel: [1.06, 1.17, -.43], lean: .5, dials: [1.2245, 1.2447, -.43, .36, .112, .3], lamps: [2.6, .8, .74], tails: [-2.64, 1.12, .93], beacon: [.35, 2.42] }
+// the steering wheel's radius, and how many times further than the front wheels it is turned
+export const RIM = .185, STEERED = 2.5
 // how far in under the sheet metal the cab's lining lies; where along the door its window begins, behind the mirror's plate
 const LINING = .062, SAIL = 1.45
 const W = 1.0, R = .1, FLAT = W - R, Q = FLAT + R * Math.PI / 2
@@ -205,7 +207,7 @@ export function buildWheel({ low = false } = {}) {
 // the steering wheel in its own plane: round the x axis, the driver at -x
 export function buildSteering() {
   const s = createSite(); s.chunk('s')
-  const r = .185, n = 40
+  const r = RIM, n = 40
   s.pipe(Array.from({ length: n + 1 }, (_, k) => [0, Math.cos(k / n * 6.2832) * r, Math.sin(k / n * 6.2832) * r]), .0155, C.black, { seg: 10 })
   for (const a of [Math.PI / 2, -Math.PI / 2, Math.PI]) { const y = Math.cos(a), z = Math.sin(a); s.pipe([[.028, y * .05, z * .05], [.022, y * .1, z * .1], [0, y * r, z * r]], .014, M.dash, { seg: 7 }); if (Math.abs(z) > .5) { s.rbox(.008, -.022, z * .108, .012, .044, .05, .006, M.dash2, { n: 1 }); for (const e of [-.01, .01]) s.box(.0, e - .003, z * .108, .004, .006, .022, M.dot) } }
   s.rbox(.03, -.062, 0, .05, .124, .15, .028, M.dash, { puff: .008 }); s.lathe(.0, 0, 0, [[.0, -.007], [.022, -.006], [.026, .004]], M.blueSide, { axis: 'x', seg: 20 })

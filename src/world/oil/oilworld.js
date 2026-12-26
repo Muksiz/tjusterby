@@ -309,7 +309,8 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
       pose.kind = q.kind === 'van' ? 'vanOut' : 'bikeOut'; pose.t = 0; pose.side = side; pose.kicked = false
       Object.assign(pose.from, { x: fx, y: fy, z: fz })
       Object.assign(pose.to, { x: me.x, y: me.y + BODY.eye, z: me.z })
-      if (pose.kind === 'vanOut') { vanExit(0, pose.from, pose.to, side, pose.now); q.swayV -= side * .4 }
+      // (the van gives under one by itself: oildrive.js enter, exit)
+      if (pose.kind === 'vanOut') vanExit(0, pose.from, pose.to, side, pose.now)
       else bikeDismount(0, pose.from, pose.to, side, pose.now)
     }
     onSound?.(q.kind === 'van' ? 'carDoor' : 'step'); say(true)
@@ -337,6 +338,8 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     const q = rides.on, van = q.kind === 'van', k = keys.held, h0 = q.h, horn = k.has('turnL')
     unlooked += dt
     if (mission?.seated) { input.f = input.s = 0; input.run = false }
+    // (somebody in the van who wants to drive as well: Bensa, story/sideworld.js)
+    input.pull = van && !mission?.seated && mission?.paws?.(dt, q, input.s) || 0
     const e = rides.drive(input, dt)
     if (e.hit) onSound?.('bump', Math.min(1, e.hit / 9))
     if (e.fell) onSound?.('bump', .7); else if (e.land > .5) onSound?.('bump', Math.min(.3, e.land * .12))
@@ -366,7 +369,6 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
       const prevYaw = pose.now.yaw, prevPitch = pose.now.pitch
       pose.t += dt
       const p = van ? vanEnter(pose.t, pose.from, pose.to, pose.side, pose.now) : bikeMount(pose.t, pose.from, pose.to, pose.side, pose.now)
-      if (van && !pose.kicked && pose.t >= .52) { pose.kicked = true; q.swayV += pose.side * .55 }
       eyes.set(p.x, p.y, p.z)
       me.yaw += p.yaw - prevYaw; me.pitch = clamp(me.pitch + p.pitch - prevPitch, -PITCH_MAX, PITCH_MAX)
       mountRoll = p.roll
@@ -452,7 +454,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     const rain = conditions.weather?.rain ?? 0; u.wet.value += ((day ? .1 + Math.min(1, rain) * .9 : .7 + Math.min(1, rain) * .3) - u.wet.value) * Math.min(1, dt)
     // the flares burn unevenly, each in its own time, and higher when somebody has pressed the button
     surge = Math.max(0, surge - dt); eased += ((surge > 0 ? 1 : 0) - eased) * Math.min(1, dt * (surge > 0 ? 2.5 : .8))
-    mission?.update(dt, clock, eyes, camera, me, rides.on, { back: k.has('back') })
+    mission?.update(dt, clock, eyes, camera, me, rides.on, { back: k.has('back'), outside })
     // (up from one's knees, the head from where it was)
     if (sitting?.held && !mission.seated) {
       const knelt = sitting.kneel, fx = eyes.x, fy = eyes.y, fz = eyes.z

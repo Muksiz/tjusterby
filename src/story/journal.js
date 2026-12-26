@@ -1,13 +1,12 @@
 // Dagbok in the pause menu (docs/story-mode.md), which is what drives the story: a section for each mission told of and, inside
-// a level, that level's own instead: how far its mission has come and, folded in groups, the rest there is to do in it. The
-// list of that is activities.js's, which the level's map shows too; pause.js draws it. No DOM, no three.js (tests/journal.test.js).
+// a level, that level's own instead: how far its mission has come and, folded in groups, its side missions and minigames.
+// The list of those is activities.js's, which the level's map shows too, with the odd thing more; pause.js draws it. No DOM, no three.js (tests/journal.test.js).
 import { ROOMS, UP } from '../world/bath/bathplan.js'
 import { KINDS, activitiesOf } from './activities.js'
 import { BLINK, metThem } from './naste.js'
 import { MISSIONS } from './state.js'
 import { GOALS, STEPS } from './swim.js'
 
-const TITLES = { emsalo: 'Det som blir kvar', datacenter: 'Fråga mig vad som helst' }
 const missionIn = level => Object.keys(MISSIONS).find(id => MISSIONS[id].world === level)
 const mail = S => S.mails.naste ? [{ text: 'Öppna e-posten', done: S.mails.naste.read }] : []
 // (there: the men by the hole have been seen, or one has been in through it)
@@ -47,7 +46,7 @@ const FEW = 12
 // Returns [{ id, title, items: [{ text, done, progress }], at, groups: [{ title, count, open, entries: [{ title, where, text, progress, done, at }] }] }]
 // at: the id by which the map finds it, or null
 export function journalOf(S, level = null, room = null) {
-  const list = level ? activitiesOf(level, S) : [], mission = missionIn(level)
+  const list = level ? activitiesOf(level, S).filter(a => a.kind !== 'other') : [], mission = missionIn(level)
   if (!list.length) return [
     [S.mails.naste, 'naste', wayToNaste], [S.missions.naste.slept, 'simmaren', wayToHall],
   ].filter(([told]) => told).map(([, id, way]) => ({ id, title: MISSIONS[id].title, items: way(S), at: null, groups: [] }))
@@ -55,9 +54,9 @@ export function journalOf(S, level = null, room = null) {
   const rest = list.filter(a => a.kind !== 'main'), groups = names.map(title => ({ title, all: rest.filter(a => groupOf(level, a) === title) })).filter(g => g.all.length)
   const here = groups.find(g => g.all.some(a => a.at?.room === room)) ?? groups[0]
   return [{
-    id: level, title: mission ? MISSIONS[mission].title : TITLES[level] ?? '',
-    items: [...DONE[mission]?.(S) ?? [], ...(now ? [{ text: now.text, done: now.done, progress: now.progress }] : [])],
-    at: now && !now.done && now.at ? now.id : null,
+    id: level, title: MISSIONS[mission].title,
+    items: [...DONE[mission](S), { text: now.text, done: now.done, progress: now.progress }],
+    at: !now.done && now.at ? now.id : null,
     groups: groups.map(g => ({
       title: g.title, count: `${g.all.filter(a => a.done).length} av ${g.all.length}`, open: rest.length <= FEW || g === here,
       // (what is left comes first)
