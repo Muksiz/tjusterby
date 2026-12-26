@@ -51,9 +51,9 @@ Inside a level *Dagbok* (`src/story/journal.js`) shows only that level: its miss
 
 ### The way there
 
-T shows the way to what the player follows: footsteps on the ground in front of them (`src/story/footsteps.js`), along a way that can be walked, through doors, up stairs and ladders and through water. They begin where the player is looking, turn to where the way leads, run ahead as one walks and go out behind. T again puts them out, and so does getting there. Off the way they are laid anew from where one is, and when the next step is somewhere else they lead there instead.
+Each press of T lays footsteps on the ground to what the player follows (`src/story/footsteps.js`), along a way that can be walked, through doors, up stairs and ladders and through water. They begin where the player is looking and turn to where the way leads. 120 m of the way is shown, more than one runs in a quarter of a minute, and it lies still: it stays for 40 s and then fades by itself (`SHOWN` in `src/story/trail.js`), or sooner once one is there. T again lays a new stretch from where one is.
 
-- **What is followed** is chosen in *Dagbok*: *Visa vägen* on the mission or an unfolded entry, which closes the menu and shows the way at once. The key stands on that button and nowhere else. The one followed has a pair of soles before it, and is kept in the save for each level (`S.follow`). Until something is chosen it is the main mission, and once that is done whatever is left that is nearest.
+- **What is followed** is what was pressed last in *Dagbok*: an entry as it is unfolded, or the mission's own step. It has a pair of soles before it and a small ringed T after it, the only place the key is named. By touch there is a button, *Väg*, beside the pause button. The choice is kept in the save for each level (`S.follow`). Until something is chosen it is the main mission, and once that is done whatever is left that is nearest.
 - **Where a way ends** is said in `src/story/wayfind.js`: what one has to walk up to, as a mark on the map may lie at sea or in the middle of a room. It gives no more away than Dagbok does: in Kakellabyrinten it ends inside the door.
 - **The looks:** ice-blue shoes in the refinery, orange bare feet in the simhall. None in the data center (its mazes are meant to be got lost in) nor on Emsalö (nothing to do there yet).
 

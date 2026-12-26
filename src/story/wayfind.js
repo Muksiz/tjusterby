@@ -1,4 +1,4 @@
-// Which way to go in a level: the thing in Dagbok the player follows (pause.js, "Visa vägen"), and where on foot the way to
+// Which way to go in a level: the thing in Dagbok the player follows (pause.js), and where on foot the way to
 // its next step ends. T shows it as footsteps on the ground (footsteps.js); the finding is world/footway.js's. What there is
 // to do is activities.js's list; a mark on the map may lie out in the sea or in a wall, so what one has to walk up to is
 // said here. No DOM, no three.js (tests/wayfind.test.js).
@@ -77,12 +77,10 @@ function inHall(S, a) {
   return [near({ x, z }, 1.6, poolAt(x, z, room, r.y) ? null : r.y)]
 }
 
-// where the way to an activity ends, and a key that changes when it does (trail.js goal)
+// where the way to what is followed ends ({ goals }), or null: nowhere to go
 export function wayTo(level, S, at, site = null) {
   const a = followed(S, level, at)
-  if (!a) return null
-  const goals = goalsOf(level, S, a, site)
-  return { key: `${a.id}|${goals.map(g => `${g.x.toFixed(1)},${g.z.toFixed(1)}`).join('|')}`, goals }
+  return a && { goals: goalsOf(level, S, a, site) }
 }
 // goals for world/footway.js. site: the refinery's (its spots)
 export function goalsOf(level, S, a, site = null) {

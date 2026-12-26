@@ -1,7 +1,7 @@
 import { menuKey } from '../world/keys.js'
 
-// The pause menu. followed(): the id of what in the journal the footsteps lead to (wayfind.js), or null: there are none here; showWay(id): lead there. showMap(box, or null when it is put away; the id of an activity to open it at, activities.js): the map of where the player is, a level's own or the computer's (main.js).
-export function createPause(dialog, { showMap, journal, followed = () => null, showWay = null, resume, escaping, settings, change, reload, reset, above, below, dev = null }) {
+// The pause menu. followed(): the id of what in the journal the footsteps lead to (wayfind.js), or null: there are none here; follow(id): it is to be that one. showMap(box, or null when it is put away; the id of an activity to open it at, activities.js): the map of where the player is, a level's own or the computer's (main.js).
+export function createPause(dialog, { showMap, journal, followed = () => null, follow = null, resume, escaping, settings, change, reload, reset, above, below, dev = null }) {
   const $ = s => dialog.querySelector(s)
   if (!dev) { $('#devTab').remove(); $('#devtools').remove() }
   const buttons = [...dialog.querySelectorAll('nav button')]
@@ -19,8 +19,9 @@ export function createPause(dialog, { showMap, journal, followed = () => null, s
     })
     dialog.querySelector('.sound').dataset.level = v === 0 ? 'off' : v < 50 ? 'low' : 'high'
   }
-  // what journal() (journal.js) says there is to do. An entry unfolds to what it is about, a button that shows the way there
-  // and one to its place on the level's map; only one is unfolded at a time. The one the footsteps lead to has a pair of them
+  // what journal() (journal.js) says there is to do. An entry unfolds to what it is about and a button to its place on the
+  // level's map; only one is unfolded at a time. The one pressed last, the mission's own step too, is what the footsteps
+  // lead to (T): it has a pair of them
   const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e }
   const struck = (text, done) => el(done ? 's' : 'span', '', text)
   function fold(name, open, cls, head, count, ...kids) {
@@ -30,15 +31,26 @@ export function createPause(dialog, { showMap, journal, followed = () => null, s
     return d
   }
   function onMap(id) { const b = el('button', 'find', 'Visa på kartan'); b.type = 'button'; b.onclick = () => showAt(id); return b }
-  function wayThere(id) { const b = el('button', 'find way', 'Visa vägen', el('kbd', '', 'T')); b.type = 'button'; b.onclick = () => showWay(id); return b }
   // (led: what they lead to now; without it there are none to be had here)
   let led = null
-  const ways = (id, done) => id ? [el('div', 'ways', ...(led && !done ? [wayThere(id)] : []), onMap(id))] : []
-  const entry = e => el('li', '', fold('todo', false, e.at && e.at === led ? 'todo led' : 'todo', struck(e.title, e.done), e.done ? '' : e.progress, el('div', '', ...(e.where ? [el('small', '', e.where)] : []), el('p', '', e.text), ...ways(e.at, e.done))))
+  const pick = id => { follow(id); led = id; for (const e of dialog.querySelectorAll('#journal [data-way]')) e.classList.toggle('led', e.dataset.way === id) }
+  // e can be followed: pressing on it is choosing it
+  function choice(e, on, id, done) { if (led && id && !done) { e.dataset.way = id; e.classList.toggle('led', id === led); on.append(el('kbd', '', 'T')); on.addEventListener('click', () => pick(id)) } return e }
+  function entry(e) {
+    const d = fold('todo', false, 'todo', struck(e.title, e.done), e.done ? '' : e.progress, el('div', '', ...(e.where ? [el('small', '', e.where)] : []), el('p', '', e.text), ...(e.at ? [onMap(e.at)] : [])))
+    return el('li', '', choice(d, d.firstChild, e.at, e.done))
+  }
+  // a step of the mission: what to do now is a button where the footsteps can lead there
+  function step({ text, done, progress }, at) {
+    const words = struck(text, done), more = progress && !done ? [' ', el('small', '', progress)] : []
+    if (!led || !at || done) return el('li', '', words, ...more)
+    const b = el('button', 'pick', words, ...more); b.type = 'button'
+    return choice(el('li', '', b), b, at, done)
+  }
   function drawJournal() {
     led = followed()
     $('#journal').replaceChildren(...journal().map(({ title, items, at, groups = [] }) => el('section', '',
-      el('h2', '', title), el('ul', at && at === led ? 'steps led' : 'steps', ...items.map(({ text, done, progress }) => el('li', '', struck(text, done), ...(progress && !done ? [' ', el('small', '', progress)] : [])))), ...ways(at, false),
+      el('h2', '', title), el('ul', 'steps', ...items.map(i => step(i, at))), ...(at ? [onMap(at)] : []),
       ...groups.map(g => fold('', g.open, 'group', el('h3', '', g.title), g.count, el('ul', '', ...g.entries.map(entry)))),
     )))
   }
