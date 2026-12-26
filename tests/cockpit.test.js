@@ -141,6 +141,34 @@ test('switching view keeps the same driven car and restores its exterior on exit
   expect(fp.audibleCar).toBeNull()
 })
 
+test("the camera chosen with C is the next car's too, whichever it is, and getting out chooses nothing", async () => {
+  const { createFirstPerson } = await import('../src/world/firstperson.js')
+  const old = document.addEventListener, camera = new THREE.PerspectiveCamera(), carView = { outside: false }
+  document.addEventListener = () => {}
+  let fp
+  try {
+    fp = createFirstPerson({
+      scene: new THREE.Scene(), camera, carView, keys: { held: new Set(), clear() {} }, hooks: {}, reduce: true, controls: { target: new THREE.Vector3(), update() {} },
+      el: { addEventListener() {} }, letGo() {}, ground: () => 0, water: () => false,
+      roads: () => [], segments: () => ({}), solids: () => [], bounds: null,
+      weather: { wet: 0 }, winter: () => 0, night: () => 0, fov: f => { camera.fov = f },
+    })
+  } finally {
+    document.addEventListener = old
+  }
+  fp.setCars({ m5: { x: 2, z: 0, h: 0 }, supra: { x: 60, z: 0, h: 0 } })
+  // (what the car is seen from, a frame after getting in: the eye is in it, or well behind it)
+  const from = kind => { fp.leave(true); expect(fp.drive(kind, true)).toBe(true); fp.frame(.016); return Math.hypot(camera.position.x - fp.driven.x, camera.position.z - fp.driven.z) }
+  expect(from('m5')).toBeLessThan(1.5); expect(fp.cockpit).toBe(true)
+  fp.toggleCar(); expect(carView.outside).toBe(false)
+  fp.toggleCar(); fp.toggleView(); expect(carView.outside).toBe(true)
+  fp.toggleCar(); fp.toggleCar(); expect(fp.cockpit).toBe(false)
+  expect(from('supra')).toBeGreaterThan(3); expect(fp.cockpit).toBe(false)
+  fp.toggleView(); expect([fp.cockpit, carView.outside]).toEqual([true, false])
+  expect(from('m5')).toBeLessThan(1.5)
+  fp.leave(true)
+})
+
 test('the M5 cluster uses English for all driving conditions and surfaces', () => {
   const create = document.createElement, labels = new Set(), car = createCar(0, 0, 0)
   document.createElement = () => {

@@ -164,6 +164,9 @@ export function createFirstPerson(o) {
   // the lens at k of the way from where the blend began to fov
   const lens = (fov, k) => { const f = blend.fov + (fov - blend.fov) * k; if (Math.abs(f - camera.fov) > 1e-3) o.fov(f) }
 
+  // the camera the player last chose in a car, kept from ride to ride (o.carView: and shared with every other car's, src/prefs.js)
+  const view = o.carView ?? { outside: false }
+
   // ---------- in and out ----------
   // into first person at (x, z) (or the nearest free place), facing the way the camera did (or yawOverride)
   function enter(x, z, yawOverride = null, instant = false) {
@@ -352,8 +355,9 @@ export function createFirstPerson(o) {
       mode = 'drive'
       seat = false
       carModel.visible = true
-      // (every time from inside; a cut, as when the view is changed: tells)
-      toggleView()
+      // (a cut, as when the view is changed, which tells)
+      blend.t = 1
+      if (view.outside) tell(); else toggleView()
       return
     } else {
       const at = exitSpot(car, E)
@@ -485,6 +489,13 @@ export function createFirstPerson(o) {
     chase.fresh = true
     blend.t = 1
     tell()
+  }
+
+  // the player's own choice, kept for the next ride
+  function chooseView() {
+    if (mode !== 'drive') return
+    toggleView()
+    view.outside = !inside
   }
 
   // ---------- the mouse ----------
@@ -840,7 +851,7 @@ export function createFirstPerson(o) {
     get mapView() { return on && mode === 'leave' ? toMap : null },
     // the car one can get into ('m5', 'supra'), on foot, or null
     get near() { return on && mode === 'walk' ? near : null },
-    toggleView,
+    toggleView: chooseView,
     get active() { return on },
     get mode() { return on ? mode : null },
     get timeScale() { return on && mode === 'crash' ? timeScale : 1 },
