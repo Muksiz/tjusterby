@@ -3,7 +3,7 @@
 // +x east, +z south, its level ground y = 0, the sea SEA below. Always night. No DOM, no three.js.
 import {
   GATE, GUARD, ROADS, TERMINAL, BAYS, BAY_X, CANOPY, BUNDS, TANKS, SPHERES, BULLETS, UNITS, COOLERS, STACKS, FLARES,
-  MASTS, fenceRuns, rackRuns, NASTE_CSS
+  MASTS, VAPOUR, PUMPS, fenceRuns, rackRuns, NASTE_CSS
 } from '../refineryplan.js'
 import { rng } from '../geo.js'
 import { createSite, PAINT as C, paint } from './oilkit.js'
@@ -16,11 +16,12 @@ import { guards, quayhut, shedOf, sheds } from './oilsheds.js'
 import { bridges, feeds, openings, rackDoors, twins } from './oillinks.js'
 import { details } from './oildetail.js'
 import { stands } from './oilstands.js'
+import { quayPlant } from './oilquay.js'
 import { HOLE, HOLE_PATH, STORY_RACK, inStore, shipLoad, storyOpenings, storySite } from './oilstory.js'
 import { PIT, UNDER, cultSite } from './oilcult.js'
 import { inSauna, isSaunaTank, sideOpenings, sideSite } from './oilside.js'
 import {
-  S, X, Z, R, inR, SEA, PARK, LOTS, GATE_AT, CONTROL, HOUSES, OLD_AT, RACK_PATHS, ROAD_RECTS, TWINS, houseRect, inWild, inside, hill, lift, nearRack, onRoad, storyGround, storyIs, wooded,
+  S, X, Z, R, inR, plotOf, SEA, PARK, LOTS, GATE_AT, CONTROL, HOUSES, OLD_AT, RACK_PATHS, ROAD_RECTS, TWINS, houseRect, inWild, inside, hill, lift, nearRack, onRoad, storyGround, storyIs, wooded,
 } from './oilground.js'
 
 export * from './oilground.js'
@@ -160,6 +161,7 @@ export function* buildSteps({ story = false } = {}) {
   FLARES.forEach(([x, z], i) => { site.chunk(`flare${i}`); site.at(X(x), 0, Z(z), i ? 2 : 0, () => flareTower(site, story && i ? { foot: false, way: 1 } : {})) })
   for (const [x, z] of MASTS) if (!inR(PARK, X(x), Z(z), 2)) { site.chunk('masts'); site.at(X(x), hill(X(x), Z(z)), Z(z), 0, () => mast(site)) }
   site.chunk('coolers'); for (const c of COOLERS) site.at(X(c.x), 0, Z(c.z), 0, () => cooler(site, c.w * S, c.d * S, 14))
+  quayPlant(site, rng(1546))
   yield 'stacks'
   sheds(site, rng(77))
   yield 'buildings'
@@ -379,6 +381,7 @@ export function whereAt(x, z, y = 0) {
   if (Math.abs(x - TWINS.x) < TWINS.w / 2 && Math.abs(z - TWINS.z) < TWINS.d / 2) return 'Tvillingreaktorerna'
   for (const u of UNITS) if (inR(R([u.x - u.w / 2, u.z - u.d / 2, u.x + u.w / 2, u.z + u.d / 2]), x, z, 2)) return { cdu: 'Råoljedestillationen', frame: 'Destillationen', fcc: 'Krackern', reformer: 'Reformeringen', hydro: 'Avsvavlingen', sulfur: 'Svavelverket' }[u.kind]
   for (const b of BUNDS) if (inR(R(b.rect), x, z)) return 'Cisternparken'
+  for (const [p, name] of [[VAPOUR, 'Gasåtervinningen'], [PUMPS, 'Lastpumparna']]) if (inR(plotOf(p), x, z, 1)) return name
   return wooded(x, z) ? 'Skogsbacken' : 'Sköldviks raffinaderi'
 }
 export const HOUSE_FLOORS = { office: ['Huvudkontoret', 'Kontorslandskapet', 'Konstruktionsavdelningen', 'Konferensvåningen'], canteen: ['Matsalen', 'Lunchgalleriet'], hall: ['Aulan'], lab: ['Forskningslaboratoriet', 'Forskarvåningen'] }

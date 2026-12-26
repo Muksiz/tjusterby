@@ -2,7 +2,7 @@
 // green hills, and the lie of the land: every unit, tank yard and building has a level pad of its own (PADS), some higher
 // than others, and the ground slopes between them. What oilkit.js builds is raised by lift(x, z) where it stands, so racks,
 // bridges and fences follow the slopes while a pad's own things stay level. No DOM, no three.js.
-import { GATE, ROADS, TERMINAL, BUNDS, SPHERES, UNITS, OLD, COOLERS, STACKS, FLARES, BUILDINGS, inFence } from '../refineryplan.js'
+import { GATE, ROADS, TERMINAL, BUNDS, SPHERES, UNITS, OLD, COOLERS, STACKS, FLARES, BUILDINGS, VAPOUR, PUMPS, inFence } from '../refineryplan.js'
 import { hillAt, paveAt, noise, within as inR } from '../refinerygreen.js'
 import { clamp, smooth } from '../geo.js'
 
@@ -11,7 +11,10 @@ export const X = x => (x - MID[0]) * S, Z = z => (z - MID[1]) * S
 export const mapX = x => x / S + MID[0], mapZ = z => z / S + MID[1]
 export const R = ([x0, z0, x1, z1]) => [X(x0), Z(z0), X(x1), Z(z1)]
 export { inR }
-export const SEA = -12.4
+// the plot of a thing with its middle, w and d in the map's plan
+export const plotOf = ({ x, z, w, d }) => R([x - w / 2, z - d / 2, x + w / 2, z + d / 2])
+// (the map's sea, under a site that lies assets/oil/land.js PAD over it)
+export const SEA = -12.24
 export const BOX = { x0: X(764), x1: X(977), z0: Z(1371), z1: Z(1742) }
 // the truck park, east of the loading terminal, bigger than the map's
 export const PARK = [32, 24, 100, 139]
@@ -68,7 +71,7 @@ export const wooded = (x, z) => !inWild(x, z) && hillAt(mapX(x), mapZ(z)) > .5 &
 // level pads: [x0, z0, x1, z1, height]. The gate, the avenue's west end, the terminal and the truck park are the level
 // the rest is counted from; the north climbs unit by unit, the tank farm steps down to the shore, the south rises to the
 // old corner and falls to the crude tanks
-const HIGH = { unit: [9, 7.6, 3.4, 2, 9.2, 5.4, 3.6, 2, 1.5, .8, 0, 4.5, 3.8, 2.8], bund: [5.4, 5, 3.4, 4.8, 3.4, 2.8, 2.8, 2.8, 2.8, -1.2, 4.4, 4.4] }
+const HIGH = { unit: [9, 7.6, 3.4, 2, 9.2, 5.4, 3.6, 2, 1.5, .8, 0, 4.5, 3.8, 2.8], bund: [5.4, 5, 3.4, 4.8, 3.4, 2.8, 2.8, 2.8, 2.8, -1.2, 4.4, 4.4, 0] }
 const pad = (x0, z0, x1, z1, y, m = 4.2) => [x0 - m, z0 - m, x1 + m, z1 + m, y]
 const round = (x, z, r, y) => pad(x - r, z - r, x + r, z + r, y)
 const [T0, , , T3] = R(TERMINAL.rect)
@@ -77,6 +80,7 @@ export const PADS = [
   [...PARK.slice(0, 3), PARK[3] + 2, 0],
   ...UNITS.map((u, i) => pad(X(u.x - u.w / 2), Z(u.z - u.d / 2), X(u.x + u.w / 2), Z(u.z + u.d / 2), HIGH.unit[i])),
   ...BUNDS.map((b, i) => pad(...R(b.rect), HIGH.bund[i])),
+  pad(...plotOf(VAPOUR), 2.6, 1.5), pad(...plotOf(PUMPS), .6, 1.5),
   pad(...TWIN_RECT, 7.6), pad(X(SPHERES[0].x) - 18, Z(1630) - 5, X(SPHERES.at(-1).x) + 9, Z(1635) + 6, .6), pad(X(820) - 18, Z(1630) - 5, X(820) + 18, Z(1635) + 5, .6),
   ...COOLERS.map(c => pad(X(c.x - c.w / 2) - 6, Z(c.z - c.d / 2), X(c.x + c.w / 2), Z(c.z + c.d / 2), 4)),
   ...STACKS.map(([x, z], i) => round(X(x), Z(z), 2.5, [9.2, 7.6, 7.6, 3.6, 2][i])),

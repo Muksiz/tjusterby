@@ -107,8 +107,10 @@ export function greenSite(idx, G, keep = () => false) {
   const { x0, z0, w, d } = siteGrid(), m = WILD
   for (let j = Math.max(0, Math.floor(z0 - m - G.z0)); j < Math.min(G.h, z0 + d * GRID + m - G.z0); j++) for (let i = Math.max(0, Math.floor(x0 - m - G.x0)); i < Math.min(G.w, x0 + w * GRID + m - G.x0); i++) {
     const x = G.x0 + i + .5, z = G.z0 + j + .5, k = j * G.w + i, kind = idx[k]
-    if (kind === KIND.water || kind === KIND.sea || kind === KIND.shore) continue
-    if (inPoly(x, z, FENCE)) {
+    // (inside the fence a pool of the map's is filled in: refinery.js levelRefinery)
+    const fenced = inPoly(x, z, FENCE)
+    if (!fenced && (kind === KIND.water || kind === KIND.sea || kind === KIND.shore)) continue
+    if (fenced) {
       const trees = inOld(x, z) ? wild(x, z) > .5 : hillAt(x, z) > .5 && noise(x, z, 17, 12) > .3
       idx[k] = trees ? KIND.forest : KIND.meadow
     } else if (kind === KIND.ind && !keep(x, z) && edgeDist(x, z) < m * (.6 + .4 * noise(x, z, 15, 14))) idx[k] = noise(x, z, 21, 13) > .48 ? KIND.forest : KIND.meadow

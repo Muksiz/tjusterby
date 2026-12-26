@@ -5,14 +5,14 @@ import { afterAll, describe, expect, test } from 'bun:test'
 import { GATE_AT, buildPlan, ground, inside, lift } from '../src/world/oil/oilplan.js'
 import { JUMP, createClimber, createEnv, stepClimber } from '../src/world/oil/oilwalk.js'
 import { createSite } from '../src/world/oil/oilkit.js'
-import { X, Z, storyGround } from '../src/world/oil/oilground.js'
+import { X, Z, nearRack, plotOf, storyGround } from '../src/world/oil/oilground.js'
 import { createNaste, freshNaste } from '../src/story/naste.js'
 import { createNasteWorld } from '../src/story/nasteworld.js'
 import { rackStairs, screens } from '../src/world/oil/oilstory.js'
-import { fenceRuns } from '../src/world/refineryplan.js'
+import { VAPOUR, fenceRuns } from '../src/world/refineryplan.js'
 import { dSeg, rng } from '../src/world/geo.js'
 
-const PI = Math.PI, DT = 1 / 60
+const { PI, cos, sin } = Math, DT = 1 / 60
 // one jump in a direction (tuck: a crouch-jump) from where somebody stands, down on their feet again
 function leap(env, x, y, z, yaw, { jump = true, tuck = true, run = true, secs = 12, dt = DT, f = 1 } = {}) {
   const me = createClimber({ x, y, z, yaw }); let landed = false, top = 0
@@ -93,6 +93,15 @@ describe('the refinery', () => {
     expect(n).toBeGreaterThan(20); expect(through).toBe(0); expect(over).toBe(n)
   }, 60000)
 
+  test('from the harbour plant nobody jumps over to the rack\'s walkway, whose stairs are barred', () => {
+    const [x0, z0, x1, z1] = plotOf(VAPOUR), tops = site.decks.filter(d => d.y > 5 && (d.x ?? d.x0) > x0 && (d.x ?? d.x1) < x1 && (d.z ?? d.z0) > z0 && (d.z ?? d.z1) < z1)
+    expect(tops.length).toBeGreaterThan(5)
+    for (const d of tops) for (let k = 0; k < 5; k++) for (const yaw of [PI / 2 - .5, PI / 2, PI / 2 + .5]) {
+      const a = PI / 2 + k * PI / 4, R = d.r1 ? d.r1 - .4 : 0, x = d.r1 ? d.x + cos(a) * R : d.x0 + .5, z = d.r1 ? d.z + sin(a) * R : d.z0 + .4 + (d.z1 - d.z0 - .8) * k / 4
+      const { me } = leap(env, x, d.y, z, yaw)
+      expect(nearRack(me.x, me.z, 3.7) && me.y - lift(me.x, me.z) > 5).toBe(false)
+    }
+  }, 30000)
   test('nobody comes over the fence or into the sea, however high the start', () => {
     let far = 0
     for (let k = 0; k < 1500; k++) {

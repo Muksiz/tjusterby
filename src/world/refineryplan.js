@@ -20,7 +20,7 @@ export const NASTE_CSS = '#1f4f9c', NASTE_DEEP_CSS = '#173f86'
 // the fence, round the whole site (a closed polygon of [x, z], clockwise on the map). The gate is a gap in its west side.
 export const FENCE = [
   [764, 1404], [800, 1394], [858, 1398], [890, 1386], [914, 1373], [944, 1371], [955, 1388], [964, 1410], [972, 1438],
-  [975, 1498], [946, 1503], [941, 1538], [966, 1541], [976, 1543], [977, 1572], [958, 1584], [930, 1588], [922, 1603],
+  [975, 1498], [976.5, 1520], [976, 1543], [977, 1572], [958, 1584], [930, 1588], [922, 1603],
   [930, 1614], [934, 1621], [934, 1686], [928, 1688], [908, 1692], [900, 1700], [898, 1738], [764, 1742],
 ]
 export const FENCE_H = 2.6
@@ -57,6 +57,8 @@ export const ROADS = [
   { pts: [[790, 1622], [928, 1622]], w: 6 },
   { pts: [[790, 1702], [895, 1702]], w: 6, old: true },
   { pts: [[896, 1622], [896, 1702]], w: 6 },
+  // by the shore, north under the pipe rack between two of its frames: to the harbour plant (VAPOUR, PUMPS) and its tanks
+  { pts: [[951.8, AVENUE_Z], [951.8, 1504]], w: 5 },
 ]
 
 // ---------- Näste's truck loading terminal ----------
@@ -105,6 +107,8 @@ block(899, 1627, 1, 3, 6.2, 7, 'float')
 // the bottom row: small product tanks, the western six abandoned
 block(797, 1707, 6, 1, 3, 6.4, 'cone', 9, true)
 block(855, 1707, 3, 1, 3.4, 6.8, 'cone', 9.6)
+// by the shore, north of the jetty: what is loaded at the quay next
+block(956.5, 1504.5, 1, 2, 4.6, 6.4, 'cone')
 export const CRUDE = TANKS.filter(t => t.roof === 'float')
 export const PRODUCT = TANKS.filter(t => t.roof === 'cone')
 export const bundOf = t => BUNDS[t.bund].rect
@@ -152,6 +156,10 @@ export const UNITS = [
 export const OLD = [794, 1676.5, 856.5, 1722]
 // (the crude unit's model is the old process unit, drawn at CDU_K of its size)
 export const CDU_K = .62
+// the harbour plant, by the shore just north of the jetty's rack: the vapour recovery, which takes back the petrol out of the
+// air that the ships blow out as they load (two carbon beds in a frame, a column), and the loading pumps under a roof of their own.
+// Each its middle, w along x by d along z
+export const VAPOUR = { x: 944, z: 1514.5, w: 9, d: 13 }, PUMPS = { x: 944, z: 1533, w: 9, d: 14 }
 // the process unit the old plan had: the crude unit (its workers and the heater's smoke)
 export const PROCESS = [UNITS[0].x, UNITS[0].z]
 
@@ -253,7 +261,7 @@ export const YARD_LAMPS = [[751, 1523.2, 1], [752.6, 1563.4, -1]]
 // light masts round the site, on the grass or in a corner, never where one drives (tests/oil.test.js, tests/refinery.test.js)
 export const MAST_H = 18
 export const MASTS = [
-  [770, 1412], [770, 1480], [868, 1396], [962, 1425], [874.6, 1543.4], [940, 1520], [802, 1545.2], [867.2, 1570], [914, 1612],
+  [770, 1412], [770, 1480], [868, 1396], [962, 1425], [874.6, 1543.4], [940, 1523.5], [802, 1545.2], [867.2, 1570], [914, 1612],
   [800, 1640], [890, 1648], [800, 1735], [884, 1736], [784, 1567], [824, 1470], [910, 1513],
 ]
 
@@ -423,6 +431,7 @@ export function footprints() {
     ...UNITS.map((u, i) => ({ kind: 'unit', rect: rectOf(u), i })),
     ...UNITS.map(u => ({ kind: 'hut', rect: rectOf(unitHut(u)) })),
     ...COOLERS.map(c => ({ kind: 'cooler', rect: rectOf(c) })),
+    { kind: 'vapour', rect: rectOf(VAPOUR) }, { kind: 'pumps', rect: rectOf(PUMPS) },
     ...STACKS.map(([x, z, h]) => ({ kind: 'stack', x, z, r: stackR(h) + .6 })),
     ...FLARES.map(([x, z]) => ({ kind: 'flare', x, z, r: FLARE_BASE + .2 })),
     ...BUILDINGS.map(b => ({ kind: b.kind === 'control' ? 'control' : 'building', rect: turnedRect(b), name: b.name })),

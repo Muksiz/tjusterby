@@ -182,6 +182,10 @@ describe('the lie of the land', () => {
     for (const h of Object.values(HOUSES)) { const [x0, z0, x1, z1] = houseRect(h), l = [[x0, z0], [x1, z0], [x0, z1], [x1, z1]].map(p => lift(...p)); expect(Math.max(...l) - Math.min(...l)).toBeLessThan(.02) }
     for (const t of createTrucks({ rnd: lcg(1) }).list) for (const [x, z] of t.route.p) if (inside(x, z)) expect(Math.abs(ground(x, z))).toBeLessThan(.05)
   })
+  test('the road to the harbour plant is clear under the rack and the tanks\' pipes, as high as a van', () => {
+    const x = X(951.8), o = {}
+    for (let z = Z(1552); z > Z(1505); z -= 1) for (const e of [-3, 0, 3]) for (const y of [.5, 1.2]) { env.push(x + e, z, lift(x + e, z) + y, o); expect([x + e, z, o.x, o.z]).toEqual([x + e, z, x + e, z]) }
+  })
   test('no road is steeper than one can drive', () => {
     let worst = 0
     for (const [x0, z0, x1, z1] of ROAD_RECTS) { const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, lx = x1 - x0 > z1 - z0, l = lx ? x1 - x0 : z1 - z0; for (let d = 0; d < l - 8; d += 4) { const p = lx ? [x0 + d, cz] : [cx, z0 + d], q = lx ? [x0 + d + 8, cz] : [cx, z0 + d + 8]; worst = Math.max(worst, Math.abs(lift(...p) - lift(...q)) / 8) } }
