@@ -19,6 +19,7 @@
 .tkeys .t-gas{width:80px;height:80px}
 .tpause{left:calc(14px + env(safe-area-inset-left));top:calc(14px + env(safe-area-inset-top));width:46px;height:46px;padding:0}
 .tpause::before{content:'';display:block;width:14px;height:16px;margin:auto;border:solid #fff;border-width:0 4.5px}
+.tway{left:calc(72px + env(safe-area-inset-left));top:calc(14px + env(safe-area-inset-top));width:46px;height:46px;padding:0;font:500 12.5px/1 Rubik,sans-serif}
 
 /* (the way out of the pause menu, where there is no Esc) */
 #pause .resume{display:none}

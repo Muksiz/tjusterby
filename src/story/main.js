@@ -186,7 +186,7 @@ const switcher = createPlaceSwitch(PLACES, {
   failed(err) { console.error(err); text($('#veilt'), ''); $('#fail').hidden = false },
 })
 // ---------- the way there ----------
-// (T, or "Visa vägen" in Dagbok: footsteps along the way to what the player follows: footsteps.js, in the levels that say how one walks there)
+// (T: footsteps along the way to what the player follows, as chosen in Dagbok: footsteps.js, in the levels that say how one walks there)
 let steps = null
 async function withSteps(p, id) {
   if (!p.way) return p
@@ -195,7 +195,7 @@ async function withSteps(p, id) {
   return p
 }
 const followNow = () => steps ? followed(S, switcher.id, switcher.place.state())?.id ?? null : null
-function showWay(id) { follow(S, switcher.id, id); save(); resume(); steps?.show() }
+function followThis(id) { follow(S, switcher.id, id); save() }
 // ---------- going places ----------
 // where the player is on the map (places.js; out there, what the frame said last)
 // (outKept: what the frame has to be told to come back to where the player was: resume.js)
@@ -376,7 +376,7 @@ setInterval(() => {
   const now = performance.now(), dt = Math.min(1, (now - tick) / 1000); tick = now
   const p = switcher.place
   showSpeed(p?.speedo ?? null)
-  touch.mode(touchMode())
+  touch.mode(touchMode(), !!steps)
   if (focus.away) freeze()
   else if (atWheel && !S.carTold) tellCar()
   if (!p || still() || filming()) return
@@ -542,7 +542,7 @@ function touchMode() {
 // ---------- the start ----------
 const pc = createComputer($('#pc'), { story: () => S, open: () => DEV ? REGIONS.map(r => r.id) : openOf(S), issues: () => editions(read(TYCOON_SAVE + (DEV ? '-dev' : ''))), leave: standUp, you: youAt, changed: save, sfx, reduce })
 const menu = createPause(pause, {
-  showMap, journal: () => journalOf(S, atlas ? switcher.id : null, atlas?.where(switcher.place.state())?.id), followed: followNow, showWay, resume, // (the frame's Esc handed on to this page: not a second one)
+  showMap, journal: () => journalOf(S, atlas ? switcher.id : null, atlas?.where(switcher.place.state())?.id), followed: followNow, follow: followThis, resume, // (the frame's Esc handed on to this page: not a second one)
   escaping: () => lock.escaping || switcher.place?.frame && performance.now() - pausedAt < 300,
   settings: () => ({ quality, renderer: noGpu ? 'webgl' : engine, dynamicRes: prefs.dynamicRes ? 'on' : 'off', storyFps: prefs.storyFps, autoFollow: prefs.autoFollow ? 'on' : 'off', dev: DEV ? 'on' : 'off', debug: prefs.debug ? 'on' : 'off', stress: String(prefs.debugStress ?? 1), noGpu, master: prefs.vol.master, restart: quality !== initialQuality || engine !== initialRenderer }),
   change(name, value) {
@@ -605,7 +605,7 @@ function switchDev(on) {
   location.replace(location.pathname + devQuery(location.search, on))
 }
 // (hour: a time of day to hold instead of the story's, for pictures: scripts/look.js)
-const api = { S, pc, switcher, keys, sky, THREE, hour: null, setSeason, setWeather: mode => weather.setMode(mode), paused: false, noRender: false, go, driveOff, sitDown, get camera() { return camera }, get renderer() { return renderer }, get frames() { return frames }, get naste() { return naste }, get swim() { return swim }, get steps() { return steps }, showWay, get budget() { return budget } }
+const api = { S, pc, switcher, keys, sky, THREE, hour: null, setSeason, setWeather: mode => weather.setMode(mode), paused: false, noRender: false, go, driveOff, sitDown, get camera() { return camera }, get renderer() { return renderer }, get frames() { return frames }, get naste() { return naste }, get swim() { return swim }, get steps() { return steps }, get budget() { return budget } }
 async function boot() {
   try {
     const made = await createWorldRenderer({ antialias: quality === 'high', forceWebGL: initialRenderer === 'webgl' })
