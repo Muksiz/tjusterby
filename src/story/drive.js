@@ -46,8 +46,8 @@ export const FADE = .5
 // no film plays and the clock stands still, but the hole and the main gate are open at any hour and the men stand aside (cars:
 // those left out there); nightfall: whether night has fallen in the film. That happens once in a
 // game: from then on the men are gone whatever the hour, and the clock is left alone; swim: on the way to a morning swim
-// instead (swim.js)
-export function createOuting({ tod = START_T, seen = false, job = true, done = false, nightfall = false, swim = false, cars = [] } = {}) {
+// instead (swim.js), so its doors are open; swum: come out from it again, so nothing leads there any more
+export function createOuting({ tod = START_T, seen = false, job = true, done = false, nightfall = false, swim = false, swum = false, cars = [] } = {}) {
   // (open: there is nobody in the hole)
   const aside = done ? standAside(cars) : []
   let was = null, by = false, fading = 0, open = done || nightfall || isDark(tod) || tod >= NIGHT_T
@@ -86,7 +86,7 @@ export function createOuting({ tod = START_T, seen = false, job = true, done = f
     // the one a car goes in by (h: its heading), likewise
     driveAt: (x, z, h) => done && oilDriveIn(x, z, h) ? { id: 'raffinaderi', by: 'port', near: false, enter: true } : null,
     // where the player is to go now, or null
-    get target() { return swim ? poolDoor() : job && !done && (open || !seen) ? HOLE : null },
+    get target() { return swim && !swum ? poolDoor() : job && !done && (open || !seen) ? HOLE : null },
   }
   return o
 }

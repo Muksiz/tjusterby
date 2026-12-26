@@ -48,7 +48,7 @@ export const MISSIONS = {
   naste: { title: 'Välkommen till familjen', at: [858, 1740], world: 'raffinaderi', blurb: 'Ska Näste dumpa arsenik i havet?' },
   // (at: where the map's own files put the hall, which the story's page never loads.
   // no mail gives it: it is the morning after the first, and there is a bag by the door)
-  simmaren: { title: 'Sista simmaren', place: 'Borgå simhall', at: [1818, 400], world: 'simmaren', blurb: 'Du är stel efter natten. Simhallen öppnar klockan sex.', when: S => S.missions.naste.slept },
+  simmaren: { title: 'Sista simmaren', place: 'Borgå Simhall', at: [1818, 400], world: 'simmaren', blurb: 'Du är stel efter natten. Simhallen öppnar klockan sex.', when: S => S.missions.naste.slept },
 }
 
 // The story's hour, at home and wherever nothing else is said (S.tod, climate.js): midnight for whoever is out of the refinery

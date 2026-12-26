@@ -19,12 +19,11 @@ kbd{font:700 13px/1 Rubik,sans-serif;background:var(--gold);color:var(--gold-ink
 .hud{position:fixed;inset:0;pointer-events:none}
 /* the notices: words alone on the view (their colours and shadow: placethemes.css) */
 .hud>*{position:absolute;color:var(--say);text-shadow:var(--shade)}
-.hud>:is(.prompt,.away,.shoot,.cardkey){display:flex;align-items:center;gap:8px;padding:4px;font-size:12.5px;font-weight:500;line-height:1.35}
-.hud>:is(.prompt,.away,.cardkey){pointer-events:auto}
-.hud>:is(.prompt,.away,.cardkey):hover{color:var(--tint)}
-.hud>:is(.away,.shoot,.cardkey){top:18px;right:22px}
+.hud>:is(.prompt,.shoot,.cardkey){display:flex;align-items:center;gap:8px;padding:4px;font-size:12.5px;font-weight:500;line-height:1.35}
+.hud>:is(.prompt,.cardkey){pointer-events:auto}
+.hud>:is(.prompt,.cardkey):hover{color:var(--tint)}
+.hud>:is(.shoot,.cardkey){top:18px;right:22px}
 .hud>:is(.shoot,.cardkey) kbd{order:1}
-.hud>.cardkey{top:46px}
 .hud>.prompt{left:50%;bottom:88px;transform:translateX(-50%);gap:8px;font-size:14px;white-space:nowrap}
 /* (in a van or on a bicycle: how to get out, in the place it has in the player's own car, tycoon/style.css .fpbar) */
 .hud>.prompt.ride{left:auto;right:22px;bottom:calc(48px + env(safe-area-inset-bottom));transform:none;font-size:13px}
