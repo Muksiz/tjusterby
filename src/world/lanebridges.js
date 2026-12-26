@@ -112,9 +112,27 @@ export function createLaneBridges(lanes, { height, fast = () => null }) {
       g.setAttribute('position', new THREE.Float32BufferAttribute(f.flatMap(t => t.flatMap(i => v[i])), 3)); g.computeVertexNormals()
       const o = up * (half + .2); parts.push(part(g, 0x857f74, { x: mid.x + mid.rx * o, y: low, z: mid.z + mid.rz * o, ry: Math.atan2(mid.rx * up, mid.rz * up) }))
     }
+    // Gamla stan's end: a threshold of big granite slabs, then a few rows of setts on to the quay's own stones, level with
+    // the deck at one end and with those at the other, over the ground everywhere
+    const landing = (p, d) => {
+      const LONG = 2.3, SLAB = .62, ROW = .42, W = half + .12, dir = [Math.sin(p.a) * d, Math.cos(p.a) * d], SETT = [0x8a8074, 0x7b7166, 0x968b7d, 0x82786c]
+      const spot = (s, v) => [p.x + dir[0] * s + p.rx * v, p.z + dir[1] * s + p.rz * v]
+      const top = (s, v) => { const g = height(...spot(s, v)) + .1, t = Math.min(1, s / LONG); return Math.max(g, lerp(p.y + .05, g, t * t * (3 - 2 * t))) }
+      const lay = (w, l, s, v, color, drop = 0) => { const [x, z] = spot(s, v), y = top(s, v) - drop; parts.push(part(box(w, 1.1, l), color, { x, y: y - 1.1, z, ry: p.a })) }
+      for (let k = 0; k < 4; k++) lay(W / 2 - .04, SLAB, SLAB / 2 + .06, W * (-.75 + k * .5), [0xa29c90, 0xaea89b, 0x9b958a, 0xa8a296][k])
+      for (let r = 0; SLAB + .1 + r * ROW < LONG; r++) {
+        const s = SLAB + .1 + (r + .5) * ROW, c = Math.round(W * 2 / .6), off = r % 2 ? .5 : 0
+        lay(W * 2, ROW + .02, s, 0, 0x5f5a50, .06)
+        for (let k = 0; k < c; k++) { const v = -W + W * 2 * (k + .25 + off / 2) / c + .1; lay(W * 2 / c - .05, ROW - .05, s, Math.min(W - .25, v), SETT[(k * 3 + r * 5) % 4], ((k * 5 + r * 3) % 4) * .008) }
+      }
+      for (const o of [-half, half]) { put(.56, 1.95, .56, 0x9a9488, p, o * 1.06, -.6); put(.7, .17, .7, 0xaaa498, p, o * 1.06, 1.35) }
+    }
     // the abutments, and the stone posts at the bridge's ends
     for (const s of [0, b.len]) {
-      const p = at(s); stones(p, half * 2 + .9, 1.6, Math.min(-1.2, p.y - 3.4), p.y - .62, .03)
+      const p = at(s); const east = p.x > mid.x
+      stones(p, half * 2 + (east ? .3 : .9), 1.6, Math.min(-1.2, p.y - 3.4), p.y - (east ? 1.1 : .62), .03)
+      // (Gamla stan's end, the eastern one: landing)
+      if (east) { landing(p, s ? 1 : -1); continue }
       // (and a stone sill from the deck's end out to the road's stones)
       for (let i = 0, d = s ? 1 : -1; i < 4; i++) for (let k = 0; k < 4; k++) parts.push(part(box(half * .5 - .04, .5, .72), STONE[(i + k) % 3], { x: p.x + Math.sin(p.a) * d * (.35 + i * .74) + p.rx * half * (-.75 + k * .5), y: p.y - .5 - i * .05, z: p.z + Math.cos(p.a) * d * (.35 + i * .74) + p.rz * half * (-.75 + k * .5), ry: p.a }))
       for (const o of [-half, half]) { put(.5, 1.55, .5, 0x9a9488, p, o * 1.04, -.2); put(.4, .16, .4, 0xaaa498, p, o * 1.04, 1.35) }

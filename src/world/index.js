@@ -460,6 +460,8 @@ export async function createWorld(container, hooks, opts = {}) {
     underAprons = L.height
     aprons = planAprons(L, N, lotY, places)
     L.height = L.groundY = (x, z) => aprons.height(x, z)
+    // (the ground already drawn, made again where the lots level it)
+    for (const { s } of aprons.list) { const r = Math.hypot(s.w, s.d) / 2 + 22; terrain.refresh(s.x - r, s.z - r, s.x + r, s.z + r) }
   }
   // (the small roads, not drawn over the roads and roundabouts they run into)
   const laneBridges = createLaneBridges(lanes, { height: drawnY, fast: fastAt })
@@ -497,6 +499,9 @@ export async function createWorld(container, hooks, opts = {}) {
   const signs = [...placeSigns(SIGNS, L.roads, { at: oldAt, roadD: L.roadD, railD: L.railD, houses: allHouses }), ...MAP_SIGNS.map(([text, x, z, a, kind]) => ({ text, x, z, a, kind }))]
   buildSigns(scene, signs, L.height)
   let hg = freeOf([]), notHouses = null, green = null
+  // (the Borgå draft: the shops' lots with their ways in, and the landing at Gamla bron's end in Gamla stan)
+  const landing = CITY ? lanes.filter(l => l.old).flatMap(l => l.spans ?? []).map(s => [s.pts[0], s.pts.at(-1)].sort((a, b) => b[0] - a[0])[0]) : []
+  const cityKept = (x, z, pad = 0) => !!aprons?.near(x, z, pad) || landing.some(p => Math.hypot(p[0] + 2 - x, p[1] - 1.5 - z) < 5.5 + pad)
   // (what the lookups of houses and places miss, by its real outline: stands.js)
   // (boulders: the trees and the grass keep off them; baled: the grass off the hay bales)
   let stands = null
@@ -505,7 +510,7 @@ export async function createWorld(container, hooks, opts = {}) {
     const sg = houseGrid(siteList)
     L.houses = allHouses.map(o => [o.x, o.z, Math.hypot(o.w, o.d) / 2])
     L.nearSite = (x, z, pad = 0) => !sg.free(x, z, pad)
-    L.keepOut = (x, z, pad = 0) => onPlot(x, z, pad) || onLots(x, z, pad) || refPlan.onRefinery(x, z, pad) || onMarket(x, z, pad)
+    L.keepOut = (x, z, pad = 0) => cityKept(x, z, pad) || onPlot(x, z, pad) || onLots(x, z, pad) || refPlan.onRefinery(x, z, pad) || onMarket(x, z, pad)
   }
   // the dump trucks' tips and haul tracks (fleet.js), on open ground off the streets; then the trees keep off them
   // (the trucks and buses keep to the main roads: ways.js smallStreets)
@@ -663,7 +668,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // (trees stand a little nearer a small road than one of the game's)
   // (nothing grows on a junction's asphalt either: L.roadD is only the roads' own)
   const fills = fillsOf(L)
-  const treeRoadD = (x, z) => fills.at(x, z) ? 0 : Math.min(L.roadD(x, z), L.laneD(x, z) + 1.8)
+  const treeRoadD = (x, z) => fills.at(x, z) || cityKept(x, z, 2.6) ? 0 : Math.min(L.roadD(x, z), L.laneD(x, z) + 1.8)
   // the forest on the airport's plot (world/nature.js), felled by the first airport step (p_air0)
   // (only its trees on the plot: the outline given is the plot's own, a little inside it)
   const airPlot = { u0: -AIR.len / 2 - 10, u1: AIR.len / 2 + 10, v0: -82, v1: 22, local: runwayLocal, at: fromRunway }

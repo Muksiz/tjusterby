@@ -93,7 +93,12 @@ export function planAprons(L, N, lotY, places) {
     const T = S.at(-1), on = q => { let i = 1; while (i < sn.length - 1 && S[i] < q) i++; const a = sn[i - 1], b = sn[i], t = (q - S[i - 1]) / (S[i] - S[i - 1] || 1), l = S[i] - S[i - 1] || 1; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, (b[0] - a[0]) / l, (b[1] - a[1]) / l] }
     for (let k = 0; k <= 40; k++) { const q = T - 16 + 12.4 * k / 40, t = Math.max(0, Math.min(5.5, q - (T - 9.6))), h = 3.52 + 5.5 - Math.sqrt(30.25 - t * t), [x, z, y, dx, dz] = on(q), w = Math.max(0, (k - 26) / 14) ** 1.5, e0 = -2 * w, e1 = 3.4 * w; mouth.push([[x - dz * h + dx * e0, y + .05, z + dx * h + dz * e0], [x + dz * h + dx * e1, y + .05, z - dx * h + dz * e1]]) }
   }
-  return { list: out, height, roadY, mouth }
+  // whether (x, z) is on a lot or its way in, or within pad of it: no tree or tall grass there
+  const near = (x, z, pad = 0) => (cells.get(key(Math.floor(x / 16), Math.floor(z / 16))) ?? []).some(o => {
+    const dx = x - o.F[0], dz = z - o.F[1], u = dx * o.r[0] + dz * o.r[1], t = dx * o.f[0] + dz * o.f[1]
+    return (Math.abs(u) < o.s.w / 2 + pad && t < pad && t > -o.s.d - pad) || o.gates.some(g => t > -.5 && t < g.t && Math.abs(u - g.u) < g.half + g.R + pad)
+  })
+  return { list: out, height, roadY, mouth, near }
 }
 
 export function drawAprons(scene, plan) {

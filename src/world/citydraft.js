@@ -186,8 +186,10 @@ export function draftHeight(h, water) {
     if (x < 1636 || x > 1704 || z < 298 || z > 366 || water(x, z)) return y
     const cap = 3.3 + Math.max(0, z - 338) * .12 + Math.max(0, 1676 - x) * .2
     if (y > cap) y = cap
-    // (Näsebacken: a hill of its own between the cemetery, the road north of it and the river)
-    return y + 5.2 * Math.exp(-(((x - 1668.5) / 11) ** 2) - ((z - 327.5) / 9) ** 2)
+    // (Näsebacken: one broad hill between the cemetery, the road north of it and the river, its top about half way along
+    // the small gravel road over it, a little steeper down to the river)
+    const dx = x - 1679, edge = Math.min(1, (1704 - x) / 5, (x - 1636) / 8, (z - 298) / 6, (366 - z) / 8)
+    return y + 5.6 * edge * Math.exp(-((dx / (dx > 0 ? 13 : 18)) ** 2) - ((z - 325) / 13.5) ** 2)
   }
 }
 
@@ -255,8 +257,8 @@ export function draftPlaces(places, SITES, SPURS) {
   globalThis.__biltemaA = 1.52
   Object.assign(SPURS[2], { site: null, end: [12.4, 18], out: [12.4, 30] })
   // (Snigel over towards the E18, along it; the bus depot up Harabackagatan, where the truck centre is)
-  if (places.game?.snigel) places.game.snigel = [1419, 326.5]
-  globalThis.__snigelA = Math.atan2(-.818, -.575)
+  if (places.game?.snigel) places.game.snigel = [1414.8, 332]
+  globalThis.__snigelA = Math.atan2(-.818, -.575) - .04
   SITES.snigelK = .82
   // (no road of its own: straight in off Harabackagatan, cityaprons.js)
   SPURS.splice(1, 1)
@@ -271,15 +273,16 @@ if (CITY === 'b') for (const b of KUNGS_SHOPS) SIGHTS.push({ id: b.id, name: b.s
 
 // ---------- corners and levels ----------
 // the kerbs at the city's junctions turn round small corners, as in a town: this much of a country road's
-export const CITY_CORNER = .2
+// (and out of town none is drawn out further than a lane's width: MAX_CORNER of the 7 a country road's reach)
+export const CITY_CORNER = .2, MAX_CORNER = .36
 export function cityCorners(N, types) {
   if (CITY !== 'b') return
   const at = new Map()
   for (const s of Object.values(N.segs)) for (const n of [s.a, s.b]) at.set(n, [...(at.get(n) ?? []), s])
   for (const [id, segs] of at) {
     const n = N.nodes[id]
-    if (!n || n.kind === 'ring' || n.kind === 'merge' || segs.length < 3 || !(inPoly(n.x, n.z, OUTLINE) || inSouth(n.x, n.z)) || segs.some(s => types[s.type]?.kind !== 'road')) continue
-    n.tune = { corners: n.tune?.corners ?? {}, round: CITY_CORNER }
+    if (!n || n.kind === 'ring' || n.kind === 'merge' || segs.length < 3 || segs.some(s => types[s.type]?.kind !== 'road')) continue
+    n.tune = { corners: n.tune?.corners ?? {}, round: inPoly(n.x, n.z, OUTLINE) || inSouth(n.x, n.z) ? CITY_CORNER : Math.min(MAX_CORNER, n.tune?.round ?? 1) }
   }
 }
 // Brunnsgatan level with Mannerheimgatan all the way past the bus station's lot and the square, then down to Alexandersgatan
