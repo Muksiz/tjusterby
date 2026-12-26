@@ -174,8 +174,6 @@ h1,h2,p{margin:0}
 .lb3.sea{font:italic 500 17px Rubik,sans-serif;color:#e3f4f8;text-shadow:0 1px 3px rgba(0,40,60,.6)}
 .lb3.dir{font:600 13px Rubik,sans-serif;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7)}
 .pop3{position:absolute;left:0;top:0;translate:-50% -100%;font:700 16px Rubik,sans-serif;color:#fff7d6;white-space:nowrap;text-shadow:0 0 3px #16221d,0 1px 2px #16221d,0 0 8px rgba(22,34,29,.6);will-change:transform,opacity}
-.pop3.big{font-size:24px}
-.pop3.gold{color:#ffd35a}
 .pop3.infl{color:#f3d38a}
 /* what the pointer is over, what is followed and the train home, in the pause menu's look (its colours: ../placethemes.css,
    .placehud), with no blur behind them */

@@ -21,7 +21,7 @@ import '../placethemes.css'
 import './bladet.css'
 import './style.css'
 import {
-  BUILD, PROJECTS, POLITICIANS, fresh, restore, tick, click, buy, project, bribe, party, dinner, bonus,
+  BUILD, PROJECTS, POLITICIANS, fresh, restore, tick, click, buy, project, bribe, party, dinner,
   buildCost, dcInfl, projInfl, kuvertCost, kuvertGain, festCost, dinnerCost, unlocked, stopped, canBuy, unitRate, rate, clickValue, incomeFactor,
   visibleProjects, canProject, lobbyRate, councilOn, blocked, moodFx, MOOD_DINNER,
   COUNCIL, moodAvg, yesCount, votesYes, projSrc, adCost, canAd, advertise, exposeDue, SUSP_DIG, SUSP_CLOSE, SUSP_AD,
@@ -535,7 +535,6 @@ function tip(kind, h) {
   const own = k => `${S.own[k]} st · +${eur(unitRate(S, k) * incomeFactor(S))}/s var`
   switch (kind) {
     case 'bale': return `<b>Höbal</b>Klicka för +${eur(clickValue(S))}`
-    case 'golden': return '<b>Guldbal!</b>Klicka innan den försvinner'
     case 'playerHome': return '<b>Ditt hus</b>'
     case 'traktor': case 'lastbil': case 'buss': case 'tag': return `<b>${NAMES[kind]}</b>${own(kind)}<i>Klicka för att följa</i>`
     case 'sopbil': return `<b>Sopbil</b>Nylands sopor till Valkom · ${own('sopbil')}${S.sop.job ? `<br>${S.sop.job.n} kör åt ${S.sop.job.from}` : ''}<i>Klicka för att följa</i>`
@@ -760,7 +759,6 @@ async function boot() {
       dark: OPEN && darkness(OPEN), tripText,
       tip,
       onBale: () => hay(),
-      onGolden: () => { const v = bonus(S); note(S.paper, 'golden'); sfx('golden'); news(`Guldbal! Du säljer den till en samlare för ${eur(v)}.`); afterChange(); return `+${eur(v)}` },
       onFollow: followChip,
       onWalk: walkUI,
       onMouseLock: ({ wanted, locked }) => {
@@ -1007,7 +1005,7 @@ function restart() {
   if (Object.keys(S.roads || {}).length) { S = newGame(); save(); location.reload(); return }
   world?.travel('main', true)
   S = newGame(); armedFork = null; airState = null; sig = ''; wasCouncil = false; boycott = false; digging = false; dumpWas = 'work'; laxWas = false; warned = false; jailing = false
-  goldenIn = 75; riotWas = false; gupiWaiting = false; lovisaSeen = false
+  riotWas = false; gupiWaiting = false; lovisaSeen = false
   $('#travelError').hidden = true
   $('#ov').hidden = true; paperOpen = false
   news('Du har köpt en höpress i Tjusterby. Klicka på höbalen för att sälja hö.')
@@ -1384,7 +1382,7 @@ function showPaper(ed) {
 function closePaper() { paperOpen = false; $('#ov').hidden = true }
 
 // ---------- loops ----------
-let last = performance.now(), warned = S.ang >= BLOCKADE && !councilOn(S), goldenIn = 75, wasCouncil = councilOn(S), boycott = blocked(S)
+let last = performance.now(), warned = S.ang >= BLOCKADE && !councilOn(S), wasCouncil = councilOn(S), boycott = blocked(S)
 let digging = S.susp >= SUSP_DIG, dumpWas = dumpState(S), laxWas = laxFestDue(S)
 setInterval(() => {
   const now = performance.now(), dt = Math.min(1, (now - last) / 1000)
@@ -1501,17 +1499,6 @@ setInterval(() => {
     news(councilOn(S) ? `Borgåbladet avslöjar kuverten! Fullmäktige skäms offentligt och är sura på dig: −${EXPOSE_MOOD} för alla.` : `Borgåbladet avslöjar kuverten! Byborna rasar: ilskan +${EXPOSE_ANG}.`)
     afterChange()
     later(() => extraEdition(s => s.flags.includes('expose')), 4000)
-  }
-  // golden bales now and then
-  if (world && booted && !S.won && !document.hidden) {
-    goldenIn -= dt
-    if (goldenIn <= 0) {
-      goldenIn = 80 + Math.random() * 70
-      if (!world.hasGolden) {
-        world.spawnGolden()
-        news('En guldbal glänser någonstans på kartan! Hitta den innan den försvinner.')
-      }
-    }
   }
   update(); drawWorld()
 }, 100)

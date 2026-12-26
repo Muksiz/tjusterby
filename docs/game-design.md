@@ -39,7 +39,7 @@ An overview of how Tjusterby Tycoon currently plays. The game is in active devel
 
 ## Core loop
 
-1. **Click** silage bales on the map to sell hay; occasional golden bales pay a bonus.
+1. **Click** silage bales on the map to sell hay.
 2. **Buy buildings** (`BUILD`): tractors, tankers (`lastbil`), excavators (`grav`), dump trucks (`dumper`), buses, and later trains or data centres. Costs scale per purchase, most add anger, and early buildings retire once the game moves on (`stop`).
 3. **Buy projects** (`PROJECTS`): one-off upgrades unlocked via `when(S)` that multiply income, add influence, unlock buildings or advance the story. Major construction projects also require enough excavators (`dig`) and dump trucks (`haul`).
 4. **Influence** (`inflytande`): bought with brown envelopes (`kuvert`) and spent on projects requiring council approval.

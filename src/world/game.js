@@ -23,7 +23,7 @@ export function useGamePlaces(S, game) {
 }
 
 // The farm fields (as land.js gives them on the old board: { x, z, w, d, a, crop, rows }): rectangles on the farmland,
-// where the tractors work and a golden bale may lie. rect: the board; farm(x, z): farmland there; ok(x, z): free for a
+// where the tractors work and the hay bales lie. rect: the board; farm(x, z): farmland there; ok(x, z): free for a
 // field (no water, road, house or place on it).
 export function fieldsOf(rect, opts) { return finish(fieldSteps(rect, opts)) }
 // (the same some tries at a time: slices.js)
