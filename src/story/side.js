@@ -31,9 +31,9 @@ export const clock = t => { const c = Math.round(t * 10); return `${floor(c / 60
 // red book; paw: signed by Bensa; loud: the line that is underlined twice): its page in the book at home (redbook.js); go: where
 // it is, as Dagbok says it: the way there, never what waits
 export const FILMS = [
-  { title: 'Borrhålet', year: '1963', text: ['§1. Platsen är utmärkt. Bygget börjar.'], place: 'Sydvästra facklan', go: 'Klättra upp i facklans torn i sydväst' },
+  { title: 'Farleden', year: '1963', text: ['§1. Farleden är utmärkt. Bygget börjar.'], place: 'Sydvästra facklan', go: 'Klättra upp i facklans torn i sydväst' },
   { title: 'Nya delen', year: '1964–66', text: ['§2. Nya delen är klar. Det som blir över: ett fat. Ställs här så länge.', 'Personalkommitté bildad. Kakansvarig: vald. Pressansvarig: behövs inte.'], place: 'Avsvavlingen', go: 'Klättra upp i kolonnen vid avsvavlingen i nordväst' },
-  { title: 'Nattvakten', year: '1968', text: ['§3. Tornet är högst. Nästa blir högre.'], place: 'Råoljedestillationen', go: 'Klättra upp i den höga kolonnen vid råoljedestillationen, längst i nordväst' },
+  { title: 'Nattvakten', year: '1968', text: ['§3. Nytt torn i drift. Nästa blir högre.'], place: 'Råoljedestillationen', go: 'Klättra upp i den höga kolonnen vid råoljedestillationen, längst i nordväst' },
   { title: 'Fyrahundra', year: '1970', text: ['§4. Bortskaffat: 400.', 'Kvar: 1.'], place: 'Gasåtervinningen', go: 'Klättra upp på gasåtervinningen vid stranden' },
   { title: 'Gamla delen', year: '1972', text: ['§5. Gamla delen: stängd tills vidare.'], place: 'Krackern', go: 'Klättra upp i krackern i söder' },
   { title: 'Hemlig last', year: '1975', text: ['§6. Lasten kom tillbaka.', 'Pressansvarig: BEHÖVS.'], loud: 1, place: 'Lastpumparna', go: 'Gå till lastpumparna vid kajen' },

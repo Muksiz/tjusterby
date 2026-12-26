@@ -6,7 +6,7 @@
 import { SIGHTS } from './sights.js'
 import { MARKET, STRANDBODAR, CATHEDRAL_HILL, BELL_TOWER_OFFSET } from './props.js'
 import { OLD_STREETS } from './oldstreets.js'
-import { BUS_ST } from './land.js'
+import { BUS_ST, kungsAtGate, snigelAtGate } from './land.js'
 import { KIND as LANE, KINDS as LANES } from './lanes.js'
 import { HOME_STYLES } from '../assets/buildings/homeStyles.js'
 import { PITCHES, PLANTERS, BENCHES, LAMPS, FLAGS, BINS, CAFE, KIOSK, RACK, HALF } from './marketplan.js'
@@ -263,7 +263,10 @@ export function draftPlaces(places, SITES, SPURS) {
   if (CITY !== 'b') return
   places.sites.kungsporten = [1338.4, 390.4, 1.52]
   if (places.game?.kungsporten) places.game.kungsporten = [1338.4, 390.4]
+  // (its road is laid for the map edits, cityedits.json, which take it away again)
   SPURS[0].out = [19, 20]
+  // (the cars turn in off the street by the pylon, gateways.js, where the front row's last bay was: kungsAtGate)
+  SITES.kungsGate = [10.3, 2.9]; kungsAtGate()
   // (Biltema in line with the store row, a lane's width south of it)
   if (places.game?.biltema) places.game.biltema = [1335, 433.8]
   globalThis.__biltemaA = 1.52
@@ -271,8 +274,8 @@ export function draftPlaces(places, SITES, SPURS) {
   // (Snigel over towards the E18, along it; the bus depot up Harabackagatan, where the truck centre is)
   if (places.game?.snigel) places.game.snigel = [1414.8, 332]
   globalThis.__snigelA = Math.atan2(-.818, -.575) - .04
-  SITES.snigelK = .82; SITES.snigelGates = [7, -37.5]
-  // (no road of its own: straight in off Harabackagatan, cityaprons.js)
+  SITES.snigelK = .82; SITES.snigelGates = [7, -37.5]; snigelAtGate()
+  // (no road of its own: straight in off Harabackagatan, cityaprons.js, gateways.js)
   SPURS.splice(1, 1)
   // (the bus station's lane: in off the landsväg at the south end, north along the platform, out at the north end)
   places.game.busSt = xz(21.1, 18.6); if (places.rooms) places.rooms.busSt = 3; SITES.busStA = A0; globalThis.__busFixed = true

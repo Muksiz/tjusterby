@@ -1,8 +1,9 @@
 // Sköldvik refinery from the inside: what only the story's first mission has there (docs/story-mode.md, src/story/naste.js):
 // the hole in the fence by the abandoned corner with a rack of bicycles inside it, the sheets of steel that hide Eagle S from
 // whoever stands on the ground, and warehouse 5, full of arsenic, with a ladder to its roof and a bridge from there to the
-// pipe rack by the quay. And what a picture of the ship shows, from where it is taken. Built by oilplan.js buildSteps({ story:
-// true }) only: the refinery one walks into from the map has none of it. No DOM, no three.js (tests/story.test.js).
+// pipe rack by the quay. When the mission is over (empty: by day) the arsenic is gone, from there and from the ship's deck.
+// And what a picture of the ship shows, from where it is taken. Built by oilplan.js buildSteps({ story: true }) only: the
+// refinery one walks into from the map has none of it. No DOM, no three.js (tests/story.test.js).
 import { fenceRuns, NASTE_CSS } from '../refineryplan.js'
 import { dSeg } from '../geo.js'
 import { PAINT as C, once, paint } from './oilkit.js'
@@ -75,7 +76,8 @@ function storeLane(s) {
   s.sign('TAKSTEGE  →', STORE.x1 - .16, 2.4, aisle, 3.2, .68, -PI / 2, NASTE)
 }
 
-function store(s, load) {
+// empty: with the arsenic taken away
+function store(s, load, empty) {
   const { x0, z0, x1, z1, h, door } = STORE, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0, t = .3, d0 = door.z - door.w / 2, d1 = door.z + door.w / 2
   s.chunk('store')
   // the walls: sheet steel outside and in on a frame, and what one bumps into
@@ -100,7 +102,26 @@ function store(s, load) {
     for (let k = 0; k < 12; k++) { const a = z0 + .4 + (d - .8) * k / 12, b = z0 + .4 + (d - .8) * (k + 1) / 12; s.bar(x, h - (k % 2 ? .6 : 2.3), a, x, h - (k % 2 ? 2.3 : .6), b, .1, C.steel) }
   }
   for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const x = x0 + w * (i + .5) / 4, z = z0 + d * (j + .5) / 4, y = 13.5; s.bar(x, h - 2.3, z, x, y + .7, z, .03, C.black, { fine: true }); s.lathe(x, y, z, [[.55, 0], [.5, .18], [.16, .6], [0, .7]], C.dark, { seg: 14 }); s.lamp(x, y - .15, z, 'warm', 5.6, { body: false }); s.cyl(x, y - .02, z, .45, .03, C.warm, { seg: 12 }) }
-  // the arsenic
+  s.chunk('storethings', { near: 60 })
+  storeLane(s)
+  if (!empty) arsenic(s, load)
+  // the ladder up to the hatch
+  s.chunk('storeladder'); s.ladder(LADDER.x, LADDER.z, 1, 0, .03, h); for (const e of [-.5, .5]) s.bar(LADDER.x + .72, 0, LADDER.z + e, LADDER.x + .72, h - .3, LADDER.z + e, .16, C.steel)
+  for (let y = 4; y < h - 1; y += 4) s.bar(LADDER.x + .72, y, LADDER.z, x1 - .2, y, LADDER.z, .12, C.steel)
+  s.wall(LADDER.x + .72, LADDER.z, .16, 1.2, 0, h - 1); s.lamp(LADDER.x + .72, 3, LADDER.z + .75, 'warm', 2.2)
+  // On the outside of the cage's first hoop, clear of the rungs.
+  s.sign('TAK', LADDER.x - .45, 2.46, LADDER.z, .75, .32, -PI / 2, NASTE)
+  // the roof, open at the hatch and where the bridge leaves it
+  s.chunk('storeroof')
+  const [a0, c0, a1, c1] = HATCH, plate = (u0, v0, u1, v1, rail) => s.floor(u0, v0, u1, v1, h, { see: false, p: C.conc2, thick: .3, rail, edge: false, name: 'store' })
+  plate(x0 - .3, z0 - .3, a0, z1 + .3, { n: [[BRIDGE.x - .8, BRIDGE.x + .8]], s: true, w: true }); plate(a1, z0 - .3, x1 + .3, z1 + .3, { n: true, s: true, e: true }); plate(a0, z0 - .3, a1, c0, { n: true }); plate(a0, c1, a1, z1 + .3, { s: true })
+  s.rail(a0, c0, a0, c1, h); s.rail(a0, c0, a1, c0, h); s.rail(a0, c1, a1, c1, h)
+  // On the middle rail, below the view of Eagle S as one steps off the ladder.
+  s.sign('FOTOGRAFERING FÖRBJUDEN', x1 + .21, h + .56, LADDER.z, 1.9, .28, -PI / 2, { bg: '#b8291f', glow: .5 })
+  for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) { s.bar(x, h, z, x, h + 2.6, z, .08, C.steel); s.lamp(x, h + 2.7, z, 'red', 1.2) }
+}
+// what is kept in it until the mission is over: the arsenic, and the board that says where it is going
+function arsenic(s, load) {
   let n = 0
   ROWS.forEach(([z, a, b], r) => {
     for (let x = a + .65, k = 0; x < b; x += 1.3, k++) {
@@ -116,8 +137,7 @@ function store(s, load) {
     }
   })
   // the ones that came back in 1975, by themselves; and what is to be loaded, on a board inside the door
-  s.chunk('storethings', { near: 60 })
-  storeLane(s)
+  s.chunk('returned', { near: 60 })
   for (const [z, a, b] of ROWS) s.soft((a + b) / 2, .05, z, b - a + 1, 3.25, { k: .65, r: .48 })
   s.soft(241.1, .05, 14.7, 2.8, 2.8, { k: .6, r: .5 })
   for (let k = 0; k < 9; k++) s.lathe(240.4 + (k % 3) * .7, .03, 14 + (k / 3 | 0) * .7, [[.29, 0], [.29, .88], [0, .85]], C.iron, { seg: 12, sharp: true })
@@ -129,20 +149,6 @@ function store(s, load) {
   s.cyl(241.8, 1.16, 15.2, .052, .05, C.silver, { seg: 12, fine: true })
   s.box(245.2, 1.1, 5.7, .1, 1.6, 4.2, C.dark); for (const e of [-1.9, 1.9]) s.bar(245.2, 0, 5.7 + e, 245.2, 1.2, 5.7 + e, .1, C.dark)
   s.sign(`EAGLE S\n${String(DRUMS).replace(/(\d)(\d{3})$/, '$1 $2')} FAT ARSENIK`, 245.13, 1.9, 5.7, 4, 1.4, -PI / 2, { bg: '#f4f0e2', fg: '#16221d', glow: .6 })
-  // the ladder up to the hatch
-  s.chunk('storeladder'); s.ladder(LADDER.x, LADDER.z, 1, 0, .03, h); for (const e of [-.5, .5]) s.bar(LADDER.x + .72, 0, LADDER.z + e, LADDER.x + .72, h - .3, LADDER.z + e, .16, C.steel)
-  for (let y = 4; y < h - 1; y += 4) s.bar(LADDER.x + .72, y, LADDER.z, x1 - .2, y, LADDER.z, .12, C.steel)
-  s.wall(LADDER.x + .72, LADDER.z, .16, 1.2, 0, h - 1); s.lamp(LADDER.x + .72, 3, LADDER.z + .75, 'warm', 2.2)
-  // On the outside of the cage's first hoop, clear of the rungs.
-  s.sign('TAK', LADDER.x - .45, 2.46, LADDER.z, .75, .32, -PI / 2, NASTE)
-  // the roof, open at the hatch and where the bridge leaves it
-  s.chunk('storeroof')
-  const [a0, c0, a1, c1] = HATCH, plate = (u0, v0, u1, v1, rail) => s.floor(u0, v0, u1, v1, h, { see: false, p: C.conc2, thick: .3, rail, edge: false, name: 'store' })
-  plate(x0 - .3, z0 - .3, a0, z1 + .3, { n: [[BRIDGE.x - .8, BRIDGE.x + .8]], s: true, w: true }); plate(a1, z0 - .3, x1 + .3, z1 + .3, { n: true, s: true, e: true }); plate(a0, z0 - .3, a1, c0, { n: true }); plate(a0, c1, a1, z1 + .3, { s: true })
-  s.rail(a0, c0, a0, c1, h); s.rail(a0, c0, a1, c0, h); s.rail(a0, c1, a1, c1, h)
-  // On the middle rail, below the view of Eagle S as one steps off the ladder.
-  s.sign('FOTOGRAFERING FÖRBJUDEN', x1 + .21, h + .56, LADDER.z, 1.9, .28, -PI / 2, { bg: '#b8291f', glow: .5 })
-  for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) { s.bar(x, h, z, x, h + 2.6, z, .08, C.steel); s.lamp(x, h + 2.7, z, 'red', 1.2) }
 }
 // the bridge over the avenue: from the roof to the tower's top, and from its foot in to the rack's walkway
 function bridge(s) {
@@ -300,4 +306,5 @@ function hole(s) {
   for (let k = 0; k < 10; k++) { const a = k / 10, b = (k + 1) / 10, f = t => [x - w / 2 + w * t, hill(x, z) + 2.75 - sin(t * PI) * .45, z]; wire(f(a), f(b), .02) }
 }
 
-export function storySite(s, load) { hole(s); hide(s); store(s, load); bridge(s); towerway(s) }
+// empty: with no arsenic in the warehouse
+export function storySite(s, load, empty = false) { hole(s); hide(s); store(s, load, empty); bridge(s); towerway(s) }

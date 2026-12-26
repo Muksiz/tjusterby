@@ -51,7 +51,8 @@ const lid = s => { const [x0, z0, x1, z1] = PIT, x = (x0 + x1) / 2, z = (z0 + z1
 
 // M: createNaste()'s; hooks: from: the way in, 'hal' (the hole) or 'port' (the main gate); line([who, text]) said, kneel(on) the
 // player kneels, or is on their feet again, photo(id or null) one taken, out(what) out by one of the two; black(0..1): how dark it is before
-// the eyes; save(); films: what shows the films of Arkivet 1975 (films.js); taken(): somebody speaks, or there is a paper before the eyes
+// the eyes; save(); films: what shows the films of Arkivet 1975 (films.js); taken(): somebody speaks, or there is a paper before the eyes;
+// day: it is by day, after the mission, and the arsenic is gone: no picture is one to keep any more
 export function createNasteWorld(M, hooks) {
   let ctx = null, leaves = [], gate = null, stairs = null, swung = 0, against = 9, freed = 0, floor = null, under = null, after = 0, blackWas = 0
   // (moved: where the player is put down next)
@@ -145,7 +146,7 @@ export function createNasteWorld(M, hooks) {
     shoot() {
       if (cult.kneeling) return null
       if (cult.dark || cult.open && eye.y < HALL.eaves + 2) { if (cult.flash(feet)) { hooks.photo(null, true); return 'mote' } if (cult.dark) return null }
-      const shows = side.shoot(look.cam) ? 'none' : inStore(eye.x, eye.z, eye.y) ? 'fat' : shipShot(eye), said = shows === 'good' ? 'skepp' : shows === 'none' ? null : shows, keep = M.shoot(said)
+      const shows = side.shoot(look.cam) || hooks.day ? 'none' : inStore(eye.x, eye.z, eye.y) ? 'fat' : shipShot(eye), said = shows === 'good' ? 'skepp' : shows === 'none' ? null : shows, keep = M.shoot(said)
       hooks.photo(keep ? said : null)
       // (it is said of one to keep; where to go for a better one is in Dagbok)
       if (keep) { ctx?.sound('chime'); hooks.line(LINES[said], 6) }

@@ -119,6 +119,7 @@ import { createMouseLock } from './mouselock.js'
 import { createZoom } from './zoom.js'
 import { createYouMark } from './youmark.js'
 import { buildPlayerHomeExterior } from '../assets/buildings/playerHomeExterior.js'
+import { gateWays, gatesOf } from './gateways.js'
 import { SPURS, ringNear, layRingArm, layAll, parksOn, onLots, tuckRingArms } from './lots.js'
 import { kungsportenLot } from './towns.js'
 import { buildFlood, HAMMARS } from './flood.js'
@@ -521,6 +522,9 @@ export async function createWorld(container, hooks, opts = {}) {
   // (and the background cars' trips weigh the streets the same: traffic.js)
   L.roadWeight = smallStreets(L.roads, N)
   // each street's speed limit (speeds.js), lower in town, on the map's streets and on the whole network the fleets may route over
+  // (the car parks straight on to a street, by their ways in through its kerb, gateways.js: on the network before anything
+  // plans on it)
+  N.ways = gateWays(L.net, gatesOf(L.height)); L.net.addWays(N.ways)
   L.speedLimit = mapLimits(L.roads, N, wholeNet?.roads, townAt(allHouses))
   const fleetNet = L.net.cut.size && wholeNet ? wholeNet : L.net
   // (by time: each street's limit at the trucks' top speed, so a longer way on faster roads wins where it is quicker: byLimit)
@@ -598,7 +602,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // they have none here yet and stand idle
   L.map.home = TJ
   // (the car parks on their roads, lots.js; the raggare's meetups in two of them)
-  { const { parks, meets } = parksOn(L.roads, laidLots); L.map.parks = parks; L.map.meets = meets }
+  { const { parks, meets } = parksOn([...L.roads, ...N.ways], [...laidLots, ...N.ways.map(w => ({ ...w, end: w.line.at(-1) }))]); L.map.parks = parks; L.map.meets = meets }
   L.map.works ??= []
   L.map.lights = pickLights(L.net.graph, N, L.roads)
   L.map.carEvery = 360
@@ -1343,9 +1347,10 @@ export async function createWorld(container, hooks, opts = {}) {
       if (text) overlay.pop({ x: p.x, y: p.y + 2, z: p.z }, text)
       emit.burst(p.x, p.y + 2.5, p.z, 6, { color: 0xd9c77b, size: 1, grow: 1, life: .8, rise: 4, speed: 5, alpha: .9 })
     } else if (h.kind === 'mås') startFollow(h.obj)
-    // (the player's own house: home. Nobody travels anywhere else by clicking on the map: the marker for where the player is,
-    // youmark.js, is the way back down)
+    // (the player's own house: home; and to a level whose mission is completed, by what stands for it here. Nobody travels anywhere
+    // else by clicking on the map: the marker for where the player is, youmark.js, is the way back down)
     else if (h.kind === 'playerHome') guest?.go('home')
+    else if (guest?.travels(h.kind)) guest.travel(h.kind)
     else if (NO_CLICK.has(h.kind)) return
     else if (followNow().includes(h.obj)) startFollow(h.obj)
     else { const p = focusOf(h.obj); flyTo(view(p.x, p.z, h.kind === 'market' ? 30 : 150, .85, 0), 2.4) }
@@ -1363,14 +1368,15 @@ export async function createWorld(container, hooks, opts = {}) {
   let dev = false
   addEventListener('keydown', e => { if (dev && (e.key === 'b' || e.key === 'B') && !e.ctrlKey && !e.metaKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '')) vehicles.showBoxes() })
   const NO_CARS = [], MURK = new THREE.Color(0x1d5560)
-  const NO_CLICK = new Set(['refinery', 'swim', 'borgaSt', 'lovisaSt'])
+  const NO_CLICK = new Set(['refinery', 'swim', 'borgaSt', 'lovisaSt']), pressable = h => !!h && (!NO_CLICK.has(h.kind) || !!guest?.travels(h.kind))
   function updateHover() {
     if (!mouse) return
     if (fp.active) { if (el.style.cursor) el.style.cursor = ''; overlay.tip(null); return }
     if (roadEd) { el.style.cursor = 'crosshair'; overlay.tip(null); return }
     let h = pick(mouse.x, mouse.y)
     if (where === 'main' && !followNow().includes(h?.obj) && h?.kind !== 'bale') { const g = gulls.near(mouse.x, mouse.y, camera, rectOf()); if (g) h = { kind: 'mås', obj: g } }
-    if (el.style.cursor !== (h && !NO_CLICK.has(h.kind) ? 'pointer' : '')) el.style.cursor = h && !NO_CLICK.has(h.kind) ? 'pointer' : ''
+    const cursor = pressable(h) ? 'pointer' : ''
+    if (el.style.cursor !== cursor) el.style.cursor = cursor
     overlay.tip(h ? hooks.tip?.(h.kind, h) || null : null, mouse.x, mouse.y)
   }
 
