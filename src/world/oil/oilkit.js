@@ -76,6 +76,9 @@ const roundTop = (r, to = r) => [0, .3, .5, .7, .82, .92].map(k => Math.min(k * 
 const TAU = Math.PI * 2
 // how high a step up is taken as a stair rather than a ledge, and the walker's own size: oilwalk.js
 export const CELL = 6
+// how far under a grating's own top its edges lie, and twice that the last step of a flight up to it: they reach in over one
+// another, and what lies at the same height flickers
+const SUNK = .012
 
 // The bars of a ladder's safety cage, as real ones are built (WAC 296-876-60070, which OSHA's rules match): hoops bolted to
 // the ladder's side rails (RAIL_AT out from its middle) at most 1.2 m apart, from 2.3 m over its foot, the lowest wider, to
@@ -344,13 +347,13 @@ export function createSite({ lift = null, deep = false } = {}) {
           ramps.push({ x0: X(px, pz) + Math.sign(X(px, pz) - X(ex, ez)) * o, z0: Z(px, pz) + Math.sign(Z(px, pz) - Z(ex, ez)) * o, x1: X(ex, ez) - Math.sign(X(px, pz) - X(ex, ez)) * o, z1: Z(ex, ez) - Math.sign(Z(px, pz) - Z(ex, ez)) * o, w: W * 2, y0: y + oy + yp, y1: y + oy + ye })
           // (level from side to side, as the ramp under the feet is)
           if (draw) for (const s of see ? [1, -1] : [1]) { const v = (x, z, h) => { const wx = X(x, z), wz = Z(x, z); return b.v(wx, y + oy + (s > 0 ? 0 : -.05) + h - up(wx, wz), wz, 0, s, 0, c) }, [A, B, E, F] = lx ? [v(px, z0, yp), v(ex, z0, ye), v(ex, z1, ye), v(px, z1, yp)] : [v(x0, pz, yp), v(x1, pz, yp), v(x1, ez, ye), v(x0, ez, ye)]; b.q(A, B, E, F) }
-          if (draw && edge) for (const s of [-1, 1]) if (lx) S.bar(px, y - .08, cz + s * W, ex, y - .08, cz + s * W, .06, trim, { h: .16 }); else S.bar(cx + s * W, y - .08, pz, cx + s * W, y - .08, ez, .06, trim, { h: .16 })
+          if (draw && edge) for (const s of [-1, 1]) if (lx) S.bar(px, y - .08 - SUNK, cz + s * W, ex, y - .08 - SUNK, cz + s * W, .06, trim, { h: .16 }); else S.bar(cx + s * W, y - .08 - SUNK, pz, cx + s * W, y - .08 - SUNK, ez, .06, trim, { h: .16 })
         }
       } else decks.push({ x0: Math.min(ax, bx), x1: Math.max(ax, bx), z0: Math.min(az, bz), z1: Math.max(az, bz), y: y + oy + h0, thick, name })
       if (slopes) ; else if (draw && see) {
         const b = ch.grate, c = P(p), v = (x, z, n) => b.v(X(x, z), y + oy + (n > 0 ? 0 : -.05), Z(x, z), 0, n, 0, c)
         b.q(v(x0, z1, 1), v(x1, z1, 1), v(x1, z0, 1), v(x0, z0, 1)); b.q(v(x0, z0, -1), v(x1, z0, -1), v(x1, z1, -1), v(x0, z1, -1))
-        if (edge) { for (const z of [z0, z1]) S.box(cx, y - .16, z, w, .16, .06, trim); for (const x of [x0, x1]) S.box(x, y - .16, cz, .06, .16, d, trim) }
+        if (edge) { for (const z of [z0, z1]) S.box(cx, y - .16 - SUNK, z, w, .16, .06, trim); for (const x of [x0, x1]) S.box(x, y - .16 - SUNK, cz, .06, .16, d, trim) }
       } else if (draw) S.box(cx, y - thick, cz, w, thick, d, p)
       if (rail) for (const k in rail) {
         const along = k === 'n' || k === 's', a = along ? x0 : z0, e = along ? x1 : z1, c = k === 'n' ? z0 + .05 : k === 's' ? z1 - .05 : k === 'w' ? x0 + .05 : x1 - .05
@@ -408,7 +411,7 @@ export function createSite({ lift = null, deep = false } = {}) {
       const ax = X(x0, z0), az = Z(x0, z0), bx = X(x1, z1), bz = Z(x1, z1)
       ramps.push({ x0: ax, z0: az, x1: bx, z1: bz, w, y0: y0 + oy + up(ax, az), y1: y1 + oy + up(bx, bz) })
       const l = Math.hypot(x1 - x0, z1 - z0), dx = (x1 - x0) / l, dz = (z1 - z0) / l, nx = -dz, nz = dx, n = Math.max(2, Math.round(Math.abs(y1 - y0) / .19)), W = w / 2, run = l / n
-      for (let k = 0; k < n; k++) { const t = (k + .5) / n, y = y0 + (y1 - y0) * (k + 1) / n, cx = x0 + (x1 - x0) * t, cz = z0 + (z1 - z0) * t, h = open ? .04 : (y1 - y0) / n + .02; S.box(cx, y - h, cz, dx ? run + .02 : w, h, dx ? w : run + .02, p, { fine: open }) }
+      for (let k = 0; k < n; k++) { const t = (k + .5) / n, y = y0 + (y1 - y0) * (k + 1) / n - (k === n - 1 ? 2 * SUNK : 0), cx = x0 + (x1 - x0) * t, cz = z0 + (z1 - z0) * t, h = open ? .04 : (y1 - y0) / n + .02; S.box(cx, y - h, cz, dx ? run + .02 : w, h, dx ? w : run + .02, p, { fine: open }) }
       for (const s of [-1, 1]) {
         S.bar(x0 + nx * W * s, y0 - .02, z0 + nz * W * s, x1 + nx * W * s, y1 - .02, z1 + nz * W * s, .05, p, { h: .26 })
         if (rails & (s < 0 ? 1 : 2)) S.rail(x0 + nx * W * s, z0 + nz * W * s, x1 + nx * W * s, z1 + nz * W * s, y0, y1)

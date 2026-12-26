@@ -7,10 +7,12 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import * as THREE from 'three'
 import { BOX, DECK, FLARE_AT, GATE_AT, HOUSES, LOTS, PARK, PARK_LAMPS, ROAD_RECTS, SEA, SHIP_AT, SPAWN, X, Z, buildPlan, fromHarbour, ground, houseRect, inWild, indoorsAt, inside, lift, mapX, mapZ, onRoad, whereAt, wooded } from '../src/world/oil/oilplan.js'
 import { BODY, CLIMB, climbWay, createClimber, createEnv, grab, stepClimber } from '../src/world/oil/oilwalk.js'
+import { CONTROL, storyGround } from '../src/world/oil/oilground.js'
 import { LINKS, unitAt } from '../src/world/oil/oillinks.js'
 import { LAAVU, TRAIL } from '../src/world/oil/oilforest.js'
 import { RAIL_AT, cageBars, createSite } from '../src/world/oil/oilkit.js'
 import { fireEngine, letterEngine } from '../src/assets/oil/fireengine.js'
+import { createLand } from '../src/assets/oil/land.js'
 import { reach } from '../src/world/oil/oilreach.js'
 import { PARKED, createTrucks } from '../src/world/oil/oiltrucks.js'
 import { LAMPS, lightSteps, reachOf } from '../src/world/oil/oillight.js'
@@ -90,6 +92,39 @@ describe('climbing', () => {
     expect(tops[0]).toBeGreaterThan(60)
     for (const f of FLARE_AT) expect([...met.decks].some(d => d.y > 55 && Math.hypot((d.x ?? (d.x0 + d.x1) / 2) - f.x, (d.z ?? (d.z0 + d.z1) / 2) - f.z) < 8)).toBe(true)
   }, 60000)
+  test('no landing, bridge or walkway ends in the air without a railing', () => {
+    const p = { x: 0, z: 0 }, stood = (site, e, x, z, y) => site.ladders.some(l => Math.abs(l.y0 - y) < .7 && Math.hypot(x - l.x, z - l.z) < 1.6 || Math.abs(l.y1 - y) < .7 && Math.min(Math.hypot(x - l.x, z - l.z), Math.hypot(x - l.tx, z - l.tz)) < 1.6)
+    // can one be at the edge (x, z) of a floor at y, (nx, nz) the way out over it, and only fall from there
+    const open = (site, e, x, z, nx, nz, y) => {
+      if (!(Math.abs(e.floorAt(x - nx * .25, z - nz * .25, y) - y) < .3)) return false
+      for (const o of [.05, .15, .3, .45]) { const h = e.floorAt(x + nx * o, z + nz * o, y); if (h === -Infinity || y - h < 1.2) return false }
+      if (e.railed(x - nx * .25, z - nz * .25, x + nx * .45, z + nz * .45, y) || stood(site, e, x, z, y)) return false
+      const free = (u, v, r) => { e.push(u, v, y, p, r); return Math.hypot(p.x - u, p.z - v) < .01 }
+      if (!free(x + nx * .1, z + nz * .1, .15) || !free(x + nx * .3, z + nz * .3, .25)) return false
+      // (the control building's slabs go on outside its panes, where nobody comes)
+      if ([4.75, 9.35].some(h => Math.abs(y - h) < .01) && Math.max(Math.abs(x - CONTROL.x), Math.abs(z - CONTROL.z)) > 13.6) return false
+      return true
+    }
+    for (const how of [{}, { story: true }]) {
+      storyGround(!!how.story)
+      try {
+        const { site } = how.story ? buildPlan(how) : plan, e = how.story ? createEnv(site, ground) : env, bad = []
+        const side = (ax, az, ay, bx, bz, by, nx, nz) => {
+          const l = Math.hypot(bx - ax, bz - az), n = Math.max(2, Math.ceil(l / .1))
+          for (let i = 0, run = 0; i < n; i++) { const t = (i + .5) / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t, y = ay + (by - ay) * t; run = open(site, e, x, z, nx, nz, y) ? run + l / n : 0; if (run > .7) { bad.push([x, y, z].map(v => +v.toFixed(1)).join(' ')); break } }
+        }
+        for (const d of site.decks) if (!d.r1 && d !== site.cage) for (const [ax, az, bx, bz, nx, nz] of [[d.x0, d.z0, d.x1, d.z0, 0, -1], [d.x0, d.z1, d.x1, d.z1, 0, 1], [d.x0, d.z0, d.x0, d.z1, -1, 0], [d.x1, d.z0, d.x1, d.z1, 1, 0]]) side(ax, az, d.y, bx, bz, d.y, nx, nz)
+        // (floors over a slope, and the jetty's, are ramps)
+        for (const r of site.ramps) {
+          const l = Math.hypot(r.x1 - r.x0, r.z1 - r.z0), dx = (r.x1 - r.x0) / l, dz = (r.z1 - r.z0) / l, w = r.w / 2
+          if (Math.abs(r.y1 - r.y0) / l > .3) continue
+          for (const s of [-1, 1]) side(r.x0 - dz * w * s, r.z0 + dx * w * s, r.y0, r.x1 - dz * w * s, r.z1 + dx * w * s, r.y1, -dz * s, dx * s)
+          for (const [x, z, y, s] of [[r.x0, r.z0, r.y0, -1], [r.x1, r.z1, r.y1, 1]]) side(x - dz * w, z + dx * w, y, x + dz * w, z - dx * w, y, dx * s, dz * s)
+        }
+        expect(bad).toEqual([])
+      } finally { storyGround(false) }
+    }
+  })
   const tall = () => plan.site.ladders.find(q => q.y0 - ground(q.x, q.z) < .3 && q.y1 - q.y0 > 5)
   const atFoot = (l, pitch = 0) => createClimber({ x: l.x, z: l.z, y: l.y0, yaw: Math.atan2(-l.fx, -l.fz), pitch })
   test('a whole ladder up and down again with forward alone, looking where one goes', () => {
@@ -332,5 +367,19 @@ describe('the light', () => {
   test('every lamp stands inside the site or on its jetty', () => {
     for (const l of plan.site.lamps) { expect(LAMPS[l.kind]).toBeTruthy(); expect(l.x).toBeGreaterThan(BOX.x0 - 30); expect(l.x).toBeLessThan(BOX.x1 + 120); expect(Number.isFinite(l.y)).toBe(true) }
     expect(plan.site.lamps.length).toBeGreaterThan(1200)
+  })
+})
+
+describe('the land round the fence (assets/oil/land.js)', () => {
+  // a map whose sea lies east of the site, with a pool by the fence and a creek in from the sea
+  const at = (x, z, [x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1, POOL = [262, -96, 284, -80], CREEK = [190, 106, 300, 122]
+  const land = () => createLand({ height: (mx, mz) => { const x = X(mx), z = Z(mz); return x > 300 || at(x, z, POOL) || at(x, z, CREEK) ? 0 : 6 }, G: { x0: -5000, z0: -5000, w: 10000, h: 10000 }, idx: [] })
+  test('has no pits where the map has a pool or a creek', () => {
+    const l = land()
+    for (const [x0, z0, x1, z1] of [POOL, [190, 106, 280, 122]]) for (let x = x0; x <= x1; x += 4) for (let z = z0; z <= z1; z += 4) expect(l.y(x, z)).toBeGreaterThan(-3)
+  })
+  test('and the open sea is where it was', () => {
+    const l = land()
+    for (let z = -400; z < 400; z += 20) expect(l.y(330, z)).toBeLessThan(SEA)
   })
 })
