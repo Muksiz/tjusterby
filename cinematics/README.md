@@ -96,3 +96,44 @@ cabin on Emsalö and the data center. Its README has the storyboard and what is 
 bun run render-film --film trailer2
 bun run storyboard --film trailer2
 ```
+
+## Arkivet 1975
+
+Eight planned films that replace the eight papers in the side mission *Arkivet 1975* ([story](../docs/story-mode.md#side-missions)). Only the scripts
+exist: nothing is built or rendered. They are one thriller in eight parts, some 7 min in all. Each plays when the player reaches
+its place, in order, and *Dagbok* and the footsteps lead on to the next. The places lie so that each way crosses the site, which is
+long enough to want a bicycle or a van.
+
+| Film | Place | Year | What it tells |
+| --- | --- | --- | --- |
+| 1 [Borrhålet](arkivet-1-borrhalet/SCRIPT.md) | The flare's tower, at the top | 1963 | The drill reaches something that pulls back |
+| 2 [Vätgasen](arkivet-2-vatgasen/SCRIPT.md) | The hydrogen unit | 1965–66 | The refinery won't start until it is promised something |
+| 3 [Invigningen](arkivet-3-invigningen/SCRIPT.md) | The pump house in the abandoned corner | 1966 | Eight sign a contract with nine lines |
+| 4 [Mässing](arkivet-4-massing/SCRIPT.md) | The smithy | 1968 | A smith follows them down, and is gone in the morning |
+| 5 [Trivselkommittén](arkivet-5-trivselkommitten/SCRIPT.md) | The main office | 1969–73 | The cult grows, its founders age, the robes stay |
+| 6 [Fyrahundra](arkivet-6-fyrahundra/SCRIPT.md) | The laboratory | 1974, 1970 | What is in the drums, and the first 400 in the sea |
+| 7 [Vem ringde?](arkivet-7-vem-ringde/SCRIPT.md) | Quay 1, at the shore end of the jetty | 1975 | The scandal, as a hunt for the one who talked |
+| 8 [Den nionde](arkivet-8-den-nionde/SCRIPT.md) | The control building | 1975 to today | More drums come home than left, and the player was expected |
+
+**What is going on.** Something lies under Sköldvik. It keeps the refinery running, and in return it is carried out to sea, a drum at a
+time: the arsenic waste is the thing itself, in parts. 400 drums got out in 1970. A newspaper stopped the other 690 in 1975. Now
+Eagle S is to finish it, and this time the cult has seen to it that the newspaper is on its side.
+
+**Who is in them.** *Maj*, 22 in 1963, keeps count in a red notebook. She is one of the eight, and the one who talks. *Evald* is the foreman who
+becomes the leader. *Runar* is the smith and *Göran* the young stevedore, the night shift's Göran of today. All are invented, and no real person is
+named or portrayed. The company is called Näste.
+
+**Rules for all eight**
+
+- **Counting** is the thread: eight people, nine lines, 57 metres, 03.08, 400, 690, 756. When a number is wrong, something is wrong.
+- **Show less.** The thing is a glint in film 1, breath in 2, a draught in 3, a shadow in 4 and an empty robe in 5. The eye is seen clearly
+  first in 6, an empty hood first in 7. Never gore: people are there, and then they are not.
+- **End on a question.** The last picture of each film is what makes the player go to the next place.
+- **The humour is dry and on paper**: stamps, minutes, crossed-out words. Nobody in the films thinks anything is funny.
+- **Straight into the past.** Each film opens on a close-up of a thing from its own time, and doesn't show the place as it is today.
+- No narrator. Lines and title cards are Swedish text on the screen. The 60s are cold and bleached, the 70s warm and grainy.
+- 2560 × 1440 at 60 frames a second. Esc skips, and nothing says so. A film that isn't rendered is skipped without a word and
+  counts as seen.
+
+The facts come from Finnish Wikipedia: [the scandal](https://fi.wikipedia.org/wiki/Vuoden_1975_arsenikkiskandaali),
+[the refinery](https://fi.wikipedia.org/wiki/Porvoon_%C3%B6ljynjalostamo) and [the company](https://fi.wikipedia.org/wiki/Neste_(yritys)). Each script says what is true and what is invented.
