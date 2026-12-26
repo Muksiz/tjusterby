@@ -218,7 +218,9 @@ function cooler(s, w, d, h) {
   for (const e of [-1, 1]) for (let k = -1; k < 2; k++) { s.bar(k * w * .3, 4.6, e * d / 2, k * w * .3, 5.12, e * (d / 2 + 2.2), .08, C.steel); s.lamp(k * w * .3, 5, e * (d / 2 + 2.2), 'green', 1.6) }
 }
 // the truck park's lamp posts, [x, z] each
-export const PARK_LAMPS = [34, 92, 120].flatMap(z => [0, 3, 6, 9].map(i => [LOTS[i].x + 2.8, z]))
+export const PARK_LAMPS = [34, 92, 117].flatMap(z => [0, 3, 6, 9].map(i => [LOTS[i].x + 2.8, z]))
+// and the two posts its sign hangs between
+export const PARK_SIGN = [0, 2].map(i => ({ x: LOTS[i].x + 2.8, z: PARK[1] + 1.1 }))
 function terminal(s) {
   const [x0, z0, x1, z1] = R(CANOPY), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, h = 7.4
   s.chunk('terminal')
@@ -239,7 +241,8 @@ function terminal(s) {
   // the truck park: its lamps on tall posts at the ends of the lines between the bays, clear of the ways in, out and along
   s.chunk('park')
   for (const [x, z] of PARK_LAMPS) { s.lathe(x, 0, z, [[.18, 0], [.1, 11]], C.alu2, { seg: 8 }); s.post(x, z, .24, 0, 8); s.bar(x - 1.4, 11, z, x + 1.4, 11, z, .12, C.alu2); for (const e of [-1.4, 1.4]) s.lamp(x + e, 10.9, z, 'sodium', 3.4) }
-  s.sign('LASTBILSPARKERING', PARK[0] + 13, 5.2, PARK[1] + 1, 11, 1.2, Math.PI, { bg: NASTE_CSS, fg: '#ffffff', glow: .8, double: true }); for (const e of [8, 18]) { s.bar(PARK[0] + e, 0, PARK[1] + 1.1, PARK[0] + e, 5.8, PARK[1] + 1.1, .14, C.steel); s.post(PARK[0] + e, PARK[1] + 1.1, .16, 0, 4) }
+  // (its sign over two of the bays, higher than a tanker, with a post on each side of them)
+  const [p0, p1] = PARK_SIGN; s.sign('LASTBILSPARKERING', (p0.x + p1.x) / 2, 6.3, p0.z - .1, 11, 1.2, Math.PI, { bg: NASTE_CSS, fg: '#ffffff', glow: .8, double: true }); for (const { x, z } of PARK_SIGN) { s.bar(x, 0, z, x, 6.9, z, .14, C.steel); s.post(x, z, .16, 0, 4) }
 }
 // the lanes' barriers, where a truck waits for them ({ x, z, hinge: which way the arm reaches })
 export const BARS = [{ x: GATE_AT.x + 9, z: GATE_AT.z + GATE_AT.lane, side: -1 }, { x: X(GATE.bar.out) - 3, z: GATE_AT.z - GATE_AT.lane, side: 1 }]
