@@ -2,7 +2,7 @@
 // carries the tints in its vertex colours, with nothing beside it; a dirt junction's edge fades out (dirtEdge). And the asphalt picture it is drawn over (asphalt.js).
 import { test, expect, describe } from 'bun:test'
 import * as THREE from 'three/webgpu'
-import { roadSurface, dirtEdge, vergeWidth, DIRT_FADE, asphaltLook, UV } from '../src/world/roadsurface.js'
+import { roadSurface, dirtEdge, dirtBank, vergeWidth, DIRT_FADE, asphaltLook, UV } from '../src/world/roadsurface.js'
 import { asphalt, normalOf, CRACK_CELLS, CRACK_SHARE } from '../src/world/asphalt.js'
 
 // a straight road along +x from (0, 0) to (len, 0), w wide, samples every 1.5; the right-hand side is +z
@@ -98,6 +98,34 @@ describe('the fading edge round a dirt junction\'s corner', () => {
   })
   test('faces up whichever way the corner runs', () => {
     for (const Q of [pts, [...pts].reverse()]) expect(dirtEdge(Q, () => [0, 1], () => 9.88).attributes.normal.getY(5)).toBeGreaterThan(.9)
+  })
+})
+
+describe('the bank under a dirt road', () => {
+  // (a road along x at height 10, five points across)
+  const ACROSS = [[-3.3, 9.9], [-2.25, 10.01], [0, 10.06], [2.25, 10.01], [3.3, 9.9]]
+  const rows = Array.from({ length: 21 }, (_, i) => ACROSS.map(([o, y]) => [i, y, o]))
+  const across = g => Array.from({ length: g.attributes.position.count / 7 }, (_, i) => Array.from({ length: 7 }, (_, k) => g.attributes.position.getY(i * 7 + k)))
+  test('close under a road that stands clear of the ground, and down into the ground on both sides', () => {
+    for (const ground of [9.5, 9, 8.8]) for (const Q of [rows, [...rows].reverse()]) {
+      const g = dirtBank(Q, () => ground)
+      for (const ys of across(g)) {
+        ys.slice(1, 6).forEach((y, k) => { expect(y).toBeLessThan(ACROSS[k][1]); expect(y).toBeGreaterThan(ACROSS[k][1] - .06) })
+        expect(ys[0]).toBeLessThan(ground - .5); expect(ys[6]).toBeLessThan(ground - .5)
+      }
+      expect(g.attributes.normal.getY(3)).toBeGreaterThan(.9)
+    }
+  })
+  test('well under a road that lies on the ground, or on other asphalt; none on a bridge', () => {
+    for (const g of [dirtBank(rows, () => 9.88), dirtBank(rows, () => 9.5, undefined, () => true)])
+      for (const ys of across(g)) ys.slice(1, 6).forEach((y, k) => expect(y).toBeLessThan(ACROSS[k][1] - .15))
+    expect(dirtBank(rows, () => 6)).toBe(null)
+  })
+  test('at a corner only on the side away from the junction', () => {
+    const g = dirtBank(rows.map(r => r.slice(3)), () => 9.5, [false, true])
+    expect(g.attributes.position.count).toBe(21 * 3)
+    expect(g.attributes.position.getY(2)).toBeLessThan(9)
+    expect(g.attributes.position.getY(0)).toBeGreaterThan(9.9)
   })
 })
 

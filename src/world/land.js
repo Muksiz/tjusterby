@@ -383,6 +383,31 @@ export const SNIGEL_PUMPS = {
     return { inn: [[12, -1.35, -1, 0], [7.6 + X, z, -1, 0], [.6 + X, z, -1, 0]], back: null, out: [[-7.6 + X, z, -1, 0], [-6 + X, 9.4, 1, 0], [8.6, 9.4, 1, 0]] }
   },
 }
+// Snigel's shop (sites.js snigel(), its frame; its middle and size: SNIGEL_YARD.shop), from its middle: the doorway in the
+// front (+x) wall [z0, z1], its height, the walls' thickness; what stands on its floor, [x0, x1, z0, z1] each: the
+// shelves along the back wall, the ones in the middle, the chiller and the counter
+export const SNIGEL_SHOP = { door: [3.1, 4.7], doorH: 2.35, wall: .2, inside: [[-2.25, -1.75, -5.2, 1.9], [0, .6, -4.7, .8], [-1.6, 1.4, -5.3, -4.45], [-1.8, .8, 3.05, 5.05]] }
+// What of the station stops somebody on foot or in a car (firstperson.js meshFootprints), in its frame, as walk.js solidGrid
+// takes them: the canopy's posts, the pumps on their islands, the vent pipes, the price sign's legs, and the shop's walls and
+// what stands in it. All else is driven and walked on
+export const SNIGEL_POSTS = [[-6.5, 0], [6.5, 0], [-6.5, 6], [6.5, 6]], SNIGEL_SIGN = [9.8, -8.4]
+export function snigelSolids() {
+  const { X, ISLANDS } = SNIGEL_PUMPS, { c: [sx, sz], size: [w, d] } = SNIGEL_YARD.shop, { door: [d0, d1], wall: t, inside } = SNIGEL_SHOP, [vx, vz] = SNIGEL_TANK.vents
+  const box = ([x0, x1, z0, z1]) => ({ x: sx + (x0 + x1) / 2, z: sz + (z0 + z1) / 2, w: x1 - x0, d: z1 - z0 })
+  return [
+    ...SNIGEL_POSTS.map(([x, z]) => ({ x: x + X, z, w: .5, d: .5 })),
+    ...ISLANDS.map(z => ({ x: X, z, w: 6.4, d: 1.3 })),
+    { x: vx, z: vz, w: .32, d: 1.32 },
+    ...[-2.55, 2.55].map(k => ({ x: SNIGEL_SIGN[0] + k * Math.SQRT1_2, z: SNIGEL_SIGN[1] + k * Math.SQRT1_2, r: .28 })),
+    ...[
+      [-w / 2, -w / 2 + t, -d / 2, d / 2], [-w / 2, w / 2, -d / 2, -d / 2 + t], [-w / 2, w / 2, d / 2 - t, d / 2],
+      [w / 2 - t, w / 2, -d / 2, d0], [w / 2 - t, w / 2, d1, d / 2],
+      // (the door, open, out from the front)
+      [w / 2, w / 2 + d1 - d0, d1, d1 + .08],
+      ...inside,
+    ].map(box),
+  ]
+}
 // Hax Bil & Plåt (SITES.haxGarage, sites.js haxGarage()): the workshop along the back (z -9 to -3), three doors in it at
 // DOORS, a car nosing in at each to be seen to; r12 comes in at x 12, z 0
 export const HAX_GARAGE = {
