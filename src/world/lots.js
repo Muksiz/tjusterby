@@ -78,7 +78,11 @@ export function layAll(N, { rect, natural = () => 0, water = () => false, game =
   const on = (x, z) => x > rect.x0 + 4 && x < rect.x1 - 4 && z > rect.z0 + 4 && z < rect.z1 - 4 && !water(x, z), laid = []
   for (const sp of SPURS) {
     // (one whose road is drawn by hand: from the roundabout through via)
-    if (sp.via) { const l = layRingArm(N, sp, ringNear(N, sp.at(...sp.end)), { ground: natural }); if (l) laid.push(l); continue }
+    // (vias: the ways to try, the first that can be laid is)
+    if (sp.via) {
+      for (const via of sp.vias ?? [sp.via]) { const l = layRingArm(N, { ...sp, via }, ringNear(N, sp.at(...sp.end)), { ground: natural }); if (l) { laid.push(l); break } }
+      continue
+    }
     // (again: a first run's list, the places as it fitted them; each road laid the same way, nothing moved)
     const was = again?.find(l => l.name === sp.name)
     if (again) {

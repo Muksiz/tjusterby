@@ -80,7 +80,7 @@ export function cityScene(scene, yAt, lotY = null, roadD = null, N = null) {
     const y = yAt(x, z)
     if (j % 4 === 0) { if (i % 5 === 0) tree(x, z, 5.5, i % 2 ? 0x3f6b3a : undefined); continue }
     if (rnd() < .2) continue
-    rnd() < .75 ? P.push(part(box(.7, .8 + rnd() * .5, .22), [0x6d6f72, 0x8f8c84, 0x4a4c50][i * i % 3], { x, y: y - .1, z, ry: .5 })) : P.push(part(box(.14, 1.5, .14), 0xf1efe8, { x, y: y - .1, z, ry: .5 }), part(box(.7, .14, .14), 0xf1efe8, { x, y: y + .85, z, ry: .5 }))
+    if (rnd() < .75) P.push(part(box(.7, .8 + rnd() * .5, .22), [0x6d6f72, 0x8f8c84, 0x4a4c50][i * i % 3], { x, y: y - .1, z, ry: .5 })); else P.push(part(box(.14, 1.5, .14), 0xf1efe8, { x, y: y - .1, z, ry: .5 }), part(box(.7, .14, .14), 0xf1efe8, { x, y: y + .85, z, ry: .5 }))
   }
   // Borgbacken: the hill fort's three rings, grassy, with the path up
   {

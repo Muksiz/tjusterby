@@ -225,7 +225,7 @@ export const KUNGS_SHOPS = CITY !== 'b' ? [] : [
 ]
 // the bus station's lot, across the landsväg from Lundi and the square, its front to it, with a way in at its south end and one
 // out at its north (cityaprons.js)
-export const STATION = CITY !== 'b' ? null : { id: 'station', x: xz(23, 19.2)[0], z: xz(23, 19.2)[1], a: A0 - Math.PI / 2, w: 28.4, d: 7.6, gates: [[11, 3], [-9.2, 3]] }
+export const STATION = CITY !== 'b' ? null : { id: 'station', x: xz(23, 19.2)[0], z: xz(23, 19.2)[1], a: A0 - Math.PI / 2, w: 28.4, d: 7.6, flat: true, gates: [[11, 3], [-9.2, 3]] }
 export function draftPlaces(places, SITES, SPURS) {
   if (CITY !== 'b') return
   places.sites.kungsporten = [1338.4, 390.4, 1.52]
@@ -247,6 +247,28 @@ export function draftPlaces(places, SITES, SPURS) {
 }
 if (CITY === 'b') SIGHTS.push({ id: 'depa', name: 'Borgå bussdepå', tip: 'Här sover bussarna, utom nattbussen', x: 1394.2, z: 283.6, a: 1.058, w: 33, d: 25 })
 if (CITY === 'b') for (const b of KUNGS_SHOPS) SIGHTS.push({ id: b.id, name: b.sign[0] + b.sign.slice(1).toLowerCase(), tip: 'Utkast', x: b.x, z: b.z, a: b.a, w: b.w, d: b.d })
+
+// ---------- corners and levels ----------
+// the kerbs at the city's junctions turn round small corners, as in a town: this much of a country road's
+export const CITY_CORNER = .2
+export function cityCorners(N, types) {
+  if (CITY !== 'b') return
+  const at = new Map()
+  for (const s of Object.values(N.segs)) for (const n of [s.a, s.b]) at.set(n, [...(at.get(n) ?? []), s])
+  for (const [id, segs] of at) {
+    const n = N.nodes[id]
+    if (!n || n.kind === 'ring' || n.kind === 'merge' || segs.length < 3 || !inPoly(n.x, n.z, OUTLINE) || segs.some(s => types[s.type]?.kind !== 'road')) continue
+    n.tune = { corners: n.tune?.corners ?? {}, round: CITY_CORNER }
+  }
+}
+// Brunnsgatan level past the bus station's lot and the square, at LEVEL, easing to its ends' own heights
+const LEVEL = 3.15
+export function levelBrunn(seg) {
+  const P = seg?.pts
+  if (!P) return
+  const v = P.map(p => uv(p[0], p[1])[1]), flip = v[0] > v.at(-1), y0 = P[flip ? P.length - 1 : 0][2], y1 = P[flip ? 0 : P.length - 1][2], S = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t) }
+  P.forEach((p, i) => { p[2] = v[i] < 20 ? y0 + (LEVEL - y0) * S((v[i] + 1) / 8) : LEVEL + (y1 - LEVEL) * S((v[i] - 34) / 14) })
+}
 
 // ---------- streets ----------
 const lane = (k, pts) => ({ kind: LANE[k], w: LANES[LANE[k]].w, pts: pts.map(p => xz(...p)) })
@@ -347,13 +369,14 @@ export function draftHouses(rows) {
 // ---------- the ground picture ----------
 export function inPoly(x, z, P) { let i = false; for (let a = 0, b = P.length - 1; a < P.length; b = a++) if ((P[a][1] > z) !== (P[b][1] > z) && x < (P[b][0] - P[a][0]) * (z - P[a][1]) / (P[b][1] - P[a][1]) + P[a][0]) i = !i; return i }
 export const segD = (x, z) => { const [a, b] = KOKON, dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1.1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) }
-export function draftGround(idx, G, KIND, wlev, W) {
+// (moves: where the map editor has put a one-off, by its id)
+export function draftGround(idx, G, KIND, wlev, W, moves = {}) {
   if (!CITY) return
   if (wlev) for (let j = 0; j < W.h; j++) { const z = W.z0 + j + .5; if (z > 230 && z < 350) for (let i = 0; i < W.w; i++) { const x = W.x0 + i + .5; if (filled(x, z) != null) wlev[j * W.w + i] = -32768 } }
   for (let z = 230; z < 350; z++) for (let x = 1600; x < 1745; x++) { const f = filled(x + .5, z + .5), i = (z - G.z0 | 0) * G.w + (x - G.x0 | 0); if (f != null && (f < .6 || [KIND.water, KIND.sea, KIND.shore].includes(idx[i]))) idx[i] = f < .6 ? KIND.shore : KIND.meadow }
   const wet = new Set([KIND.water, KIND.sea, KIND.shore])
   // (no grain on the bus depot's asphalt)
-  if (CITY === 'b') for (const L of SIGHTS) if (/^(biz|kp|gupikulma|gbcentrum|vbcentrum|depa|assa|kgupi)/.test(L.id)) {
+  if (CITY === 'b') for (const L of SIGHTS.filter(s => !moves[s.id]?.gone).map(s => ({ ...s, ...moves[s.id] }))) if (/^(biz|kp|gupikulma|gbcentrum|vbcentrum|depa|assa|kgupi)/.test(L.id)) {
     const c = Math.cos(L.a), n = Math.sin(L.a), R = Math.ceil(Math.hypot(L.w, L.d) / 2) + 12
     for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) {
       const x = Math.floor(L.x) + i, z = Math.floor(L.z) + j, dx = x + .5 - L.x, dz = z + .5 - L.z, u = Math.abs(dx * c - dz * n) - L.w / 2, v = Math.abs(dx * n + dz * c) - L.d / 2, k = (z - G.z0 | 0) * G.w + (x - G.x0 | 0)

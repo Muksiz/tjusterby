@@ -9,7 +9,7 @@ import { cathedral } from '../assets/buildings/cathedral.js'
 import { kungsportenStores } from '../assets/buildings/kungsporten.js'
 import { manor } from '../assets/buildings/manor.js'
 import { sight } from '../assets/buildings/sights.js'
-import { SIGHTS } from './sights.js'
+import { SIGHTS, sightOf } from './sights.js'
 import { part, merge, box, cyl, cone, MAT, mesh, instanced, signMesh } from './kit.js'
 import {
   TANK_WHITES, HEATER_STACK, rackParts, tankFarm, bunds, sphereSet, stack, flareStack, FLARE_H, flareFlame,
@@ -57,7 +57,7 @@ export function buildPlaces(scene, { sites }, yAt, { manorAt = null } = {}) {
   // Tjusterby manor (world/towns.js placeManor), where the police come for the player and the envelopes leave from
   g.manorObj = manorAt ? put(manor(), [manorAt[0], manorAt[1], -.04]) : null
   // Borgå's sights (sights.js), each clicked and named by its id
-  g.sights = SIGHTS.map(({ id, x, z, a }) => { const m = put(sight(id), [x, z, a]); m.name = 'sight-' + id; m.userData.kind = 'sight'; m.userData.sight = id; return m })
+  g.sights = SIGHTS.map(({ id, x, z, a }) => { const m = put(sight(id), [x, z, a]); m.name = 'sight-' + id; m.userData.kind = 'sight'; m.userData.sight = id; m.scale.setScalar(sightOf(id).k ?? 1); return m })
   scene.add(g)
   return g
 }

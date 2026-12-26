@@ -5,6 +5,7 @@
 // made in drops the same edits (src/world/taken.js). Prints the marked problems, which are left to do by hand.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { editLanes, editsOf, houseNear } from '../src/world/mapedit.js'
+import { NEW_HOUSES } from '../src/world/buildingedit.js'
 import { laneList, KINDS } from '../src/world/lanes.js'
 import { nearestOn } from '../src/world/roadgraph.js'
 import { stampOf } from '../src/world/taken.js'
@@ -15,17 +16,21 @@ const text = read(process.argv[2]), table = read(FILE), taken = read(TAKEN), sta
 if (taken.some(t => t.sum === stamp.sum)) throw new Error('That text is in the file already.')
 const E = editsOf('main', text.ändringar), meta = read(ROOT + 'public/map/main/meta.json')
 
-// the houses: each one's first place, and where it ended
+// the houses: each one's first place, and where it ended; a one-off by its id, a new house as the edit that made it
 const houses = []
 {
   const at = []
   for (const e of E.houses) {
-    let i = houseNear(at, e.at)
-    if (i < 0) { i = at.length; at.push({ x: e.at[0], z: e.at[1] }); houses.push({ at: e.at }) }
-    const h = houses[i]
-    if (e.gone) { houses[i] = { at: h.at, gone: true }; at[i] = { x: NaN, z: NaN }; continue }
-    if (e.to) { h.to = e.to; at[i] = { x: e.to[0], z: e.to[1] } }
+    if (e.add) { at.push({ x: e.at[0], z: e.at[1], old: !!NEW_HOUSES[e.add]?.old }); houses.push({ ...e }); continue }
+    let i = e.id ? houses.findIndex(h => h.id === e.id) : houseNear(at.map(o => o && !!o.old === !!e.old ? o : { x: NaN, z: NaN }), e.at)
+    if (i < 0) { i = at.length; at.push(e.id ? null : { x: e.at[0], z: e.at[1], old: !!e.old }); houses.push(e.id ? { id: e.id } : { at: e.at, ...(e.old && { old: true }) }) }
+    const h = houses[i], old = at[i]?.old
+    if (e.gone) { houses[i] = h.add ? null : h.id ? { id: h.id, gone: true } : { at: h.at, ...(h.old && { old: true }), gone: true }; if (!e.id) at[i] = null; continue }
+    // (put back after it was taken away: only what the later edits say)
+    delete h.gone
+    if (e.to) { if (h.add) h.at = e.to; else h.to = e.to; if (!e.id) at[i] = { x: e.to[0], z: e.to[1], old } }
     if (Number.isFinite(e.a)) h.a = e.a
+    if (e.s > 0) h.s = Math.round((h.s ?? 1) * e.s * 1000) / 1000
   }
 }
 
@@ -68,9 +73,9 @@ state.forEach((s, k) => {
 for (const l of now) if (!was.has(l)) { const pts = thin(l.pts); lanes.push({ at: pts[0], add: true, kind: KINDS[l.kind].name, pts }) }
 
 const M = table.main
-const list = { roads: [...M.roads, ...E.roads], houses: [...M.houses, ...houses], lanes: [...M.lanes, ...lanes] }
+const list = { roads: [...M.roads, ...E.roads], houses: [...M.houses, ...houses.filter(Boolean)], lanes: [...M.lanes, ...lanes] }
 const lines = l => l.map(e => '      ' + JSON.stringify(e)).join(',\n')
 writeFileSync(FILE, `{\n  "main": {\n${Object.entries(list).map(([k, l]) => `    "${k}": [\n${lines(l)}\n    ]`).join(',\n')}\n  }\n}\n`)
 writeFileSync(TAKEN, JSON.stringify([...taken, stamp], null, 1) + '\n')
-console.log(`roads ${E.roads.length}, houses ${E.houses.length} -> ${houses.length}, small roads ${E.lanes.length} -> ${lanes.length}`)
+console.log(`roads ${E.roads.length}, houses ${E.houses.length} -> ${houses.filter(Boolean).length}, small roads ${E.lanes.length} -> ${lanes.length}`)
 for (const p of text.problem ?? []) console.log(`${p.nr} ${p.ruta} ${p.vid?.street ?? ''} ${JSON.stringify(p.punkter[0])}: ${p.text.trim()}`)

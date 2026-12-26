@@ -150,6 +150,13 @@ The car parks (Snigel's lot and apron, Kungsporten's, Biltema's: `kit.js asphalt
   What is drawn here may cross Östbanan (`mapedit.js underRail` says no only in a cutting, or where the road follows the
   line for long): the road keeps to the ground and the railway goes over it on a viaduct, small roads too (`board.js`
   `railOn`), worked out as the map loads.
+- **The editor's buildings** (`src/world/buildingedit.js`, tested in `tests/buildingedit.test.js`): Hus moves, turns, sizes
+  (`s`, times as big) and removes everything that stands on the map, by the same `houses` list: Old Borgå's houses `{at, old:
+  true, …}`, one-offs `{id, …}` (`sights.js SIGHTS`, the shops on their lots, the cathedral, and Biltema, Snigel,
+  Kungsporten's row and the swim hall, whose roads and car parks follow at the next load) and new houses `{add: kind, at, a,
+  s?, wall, roof}` put down with Nytt hus (`NEW_HOUSES`). These, and every building edit made in the browser, are made once
+  the town is planned (`applyBuildings`), so they stand on the town as it was drawn when they were made. Live, `index.js`
+  `setHouse` and `setOne` move them; a one-off on a lot has its way in to the road laid again (`cityaprons.js`).
 - **The editor kept quick:** the map check's page (`index.js mapStill`) has no traffic, clock or sound, and is drawn only
   while something changes (`wake`). The mouse is looked at once a frame (`mapdrag.js flush`). After an edit the road,
   house or lane itself is drawn at once; what stands round it (`growLater`, `GROW`) follows a step at a time, the forest

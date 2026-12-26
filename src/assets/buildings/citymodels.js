@@ -1,6 +1,6 @@
 // DRAFT models for Borgå's centre (src/world/citydraft.js): simple first versions, to judge places and sizes by
 import * as THREE from 'three/webgpu'
-import { box, cyl, cone, ball, gable, signMesh } from '../../world/kit.js'
+import { box, cyl, cone, gable, signMesh } from '../../world/kit.js'
 import { mesh, merge, part, MAT } from '../../world/kit.js'
 import { buss } from '../vehicles/bus.js'
 import { kit, hip, MODELS } from './sights.js'
@@ -123,7 +123,7 @@ function station() {
   return g
 }
 function lattahattu() {
-  const { add, b, win, done } = kit()
+  const { b, win, done } = kit()
   b(0x8d8577, 0, -SK, 0, 40, SK + .15, 3.4)
   for (let x = -19.5; x < 20; x += .9) b(0x4b3a2c, x, .12, 0, .35, .12, 2.6)
   for (const z of [-.75, .75]) b(0x8a8f92, 0, .22, z, 40, .14, .12)
@@ -277,3 +277,5 @@ function skola() {
   return done()
 }
 Object.assign(MODELS, { kraftverk, gbcentrum: () => lot({ w: 22, d: 17, sign: 'GAMMELBACKA CENTRUM', col: 0x2f7a5c, seed: 4 }), vbcentrum: () => lot({ w: 21, d: 16.5, sign: 'VÅRBERGA CENTRUM', col: 0xb5522d, seed: 6 }), vbskola: skola, bollplan1: bollplan, bollplan2: bollplan, bollplan3: bollplan, stadshuset, lundi, lukio, sportplan, bollplan, gluckauf, msruneberg, station, lattahattu, kapell, ishall })
+// (what this file adds to the sights' models)
+export const CITY_MODELS = Object.keys(MODELS)

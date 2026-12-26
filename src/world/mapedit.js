@@ -47,7 +47,8 @@
 //            the motorway (`from`), through pts, to the road at `to`, joined there (a junction made where there is none).
 // A road is its middle line: its two sides are drawn from it at its width (roadgeom.js), so they stay parallel
 // whichever is dragged.
-// - houses: { at, to?, a?, gone? }: the house standing at `at` moved to `to`, turned to `a` (radians), or taken away.
+// - houses: { at, to?, a?, s?, gone? }: the house standing at `at` moved to `to`, turned to `a` (radians), made s times as big,
+//   or taken away; the other buildings, and new ones, by the edits in buildingedit.js, made later than these.
 // - lanes: { at, add: true, kind, pts }: a new small road; and { at, gone } | { at, cut: [p, q] } | { at, pts } | { at, kind }: the small road (lanes.js) nearest `at` taken
 //   away, its stretch between the points nearest p and q taken out of it, laid through pts instead, or made another kind
 //   (KINDS' names).
@@ -677,12 +678,14 @@ export function houseNear(houses, p, r = HOUSE_NEAR) {
 export function editHouses(hlist, board, table = EDITS) {
   const missed = [], at = hlist.map(r => ({ x: r[1], z: r[2] }))
   for (const e of editsOf(board, table).houses) {
+    if (e.id || e.add || e.old) continue
     const i = houseNear(at, e.at)
     if (i < 0) { missed.push(e); continue }
     const r = hlist[i]
     if (e.gone) { r.gone = true; at[i] = { x: NaN, z: NaN }; continue }
     if (e.to) { r.from ??= [r[1], r[2]]; r[1] = e.to[0]; r[2] = e.to[1]; at[i] = { x: e.to[0], z: e.to[1] } }
     if (Number.isFinite(e.a)) r[6] = e.a
+    if (e.s > 0) { for (const k of [3, 4, 5]) r[k] *= e.s; if (r[9] > 0) r[9] *= e.s }
     r.edited = true
   }
   for (let i = hlist.length - 1; i >= 0; i--) if (hlist[i].gone) hlist.splice(i, 1)

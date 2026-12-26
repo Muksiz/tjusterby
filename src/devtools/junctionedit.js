@@ -11,6 +11,7 @@
 // Vägar and Hus (the map editor: world/mapdrag.js, mapedit.js) let the mouse drag roads and houses on the map, live;
 // the edits are kept in the browser (MAP_EDITS, applied at every load) until Spara kartan writes them, with the file's,
 // into src/world/mapedits.json through the dev server (vite.config.js mapEditSaver); elsewhere it shows them to copy.
+import { NEW_HOUSES } from '../world/buildingedit.js'
 import EDITS from '../world/mapedits.json'
 import { joinEdits } from '../world/mapedit.js'
 
@@ -24,7 +25,8 @@ export const HELP = {
   type: 'Vägtyp: välj sort och klicka på en väg för att göra om den, biten mellan två korsningar eller hela vägen. Det går också att göra en småväg till en stor väg och tvärtom. Ctrl+Z ångrar.',
   remove: 'Ta bort: klicka på en väg eller småväg för att ta bort den. Ctrl+Z ångrar.',
   roads: 'Vägar: dra en korsning eller ett vägslut för att flytta den. Dra en kurvas cyan punkt i en korsning för att runda den mer eller mindre. Dra en gul punkt för att forma vägen mellan punkterna bredvid, eller dra var som helst på vägen, även dess kant, för att böja den: båda kanterna följer med. Dra den orange punkten vid en vägs ände runt änden för att ändra vinkeln där: den blir blå när vägen går rakt fram eller i rät vinkel. Småvägar går också att dra, och deras ändar att flytta fram till en annan väg. Ctrl+Z ångrar.',
-  houses: 'Hus: håll och dra ett hus för att flytta det. Hjulet eller Q/E vrider det, Delete tar bort det. Ctrl+Z ångrar.',
+  houses: 'Hus: dra en byggnad för att flytta den, eller klicka på den för att välja den. Hjulet eller Q/E vrider, Shift+hjulet eller +/− ändrar storleken, Delete tar bort. Gäller alla hus, affärer och sevärdheter. Ctrl+Z ångrar.',
+  place: 'Nytt hus: välj sort och klicka där huset ska stå. Hjulet eller Q/E vrider, Shift+hjulet eller +/− ändrar storleken, Ctrl+hjulet zoomar. Det lilla strecket visar framsidan. Ctrl+Z ångrar.',
 }
 
 // Ny väg's row of the panel: the kind of road, and the buttons for the one being drawn. { row (to put in the panel),
@@ -54,6 +56,30 @@ export function roadTypeRow(world) {
   const tell = () => world()?.mapTypeTo?.(kind.value, all.checked)
   kind.addEventListener('change', tell); all.addEventListener('change', tell)
   return { row, show(on) { row.hidden = !on; if (on) tell() } }
+}
+
+// Hus's and Nytt hus's row: what is chosen (or the kind of house to put down), and the buttons that turn it, size it and
+// take it away. { row, show(mode), chosen(what) (index.js onMapChoose's) }
+export function houseRow(world, say = () => {}) {
+  const el = (tag, props, ...kids) => { const o = Object.assign(document.createElement(tag), props); o.append(...kids); return o }
+  const groups = Object.entries(Object.groupBy(Object.entries(NEW_HOUSES), ([, k]) => k.group))
+  const kind = el('select', {}, ...groups.map(([label, list]) => el('optgroup', { label }, ...list.map(([value, k]) => el('option', { value, textContent: k.name })))))
+  kind.setAttribute('aria-label', 'Sorts hus')
+  const button = (textContent, what, label) => { const b = el('button', { type: 'button', textContent }); if (label) b.setAttribute('aria-label', label); b.addEventListener('click', () => world()?.mapAdjust?.(what)); return b }
+  const left = button('↺', 'left', 'Vrid åt vänster'), right = button('↻', 'right', 'Vrid åt höger'), big = button('Större', 'bigger'), small = button('Mindre', 'smaller'), gone = button('Ta bort', 'gone')
+  const name = el('p', { className: 'jenote' }), row = el('div', { hidden: true }, name, el('div', { className: 'jerow' }, kind, left, right, big, small, gone))
+  let mode = '', what = null
+  kind.addEventListener('change', () => world()?.mapHouseKind?.(kind.value))
+  const draw = () => {
+    row.hidden = mode !== 'houses' && mode !== 'place'
+    kind.hidden = mode !== 'place'; gone.hidden = mode === 'place'; name.hidden = mode === 'place'
+    const none = mode === 'houses' && !what
+    for (const b of [left, right]) b.disabled = none
+    for (const b of [big, small]) b.disabled = none || !!what?.fixed
+    gone.disabled = none || !!what?.keep
+    name.textContent = what ? `Vald: ${what.name}${what.road ? '. Vägen och parkeringen följer med när sidan laddas om.' : ''}` : 'Klicka på en byggnad för att välja den.'
+  }
+  return { row, chosen(t) { what = t; draw() }, show(m) { mode = m; what = null; draw(); if (m === 'place') world()?.mapHouseKind?.(kind.value); say('') } }
 }
 
 export function junctionEditor({ $, world, dev }) {

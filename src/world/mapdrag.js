@@ -8,7 +8,9 @@
 //   anywhere else on a road, its sides too, bends it there. A road's two sides are drawn from its middle at its
 //   width, so they move together, parallel.
 //   The orange handle out from a road's end, dragged round it, turns the road there: its angle to what it meets.
-// - Hus: a house dragged moves it; the wheel or Q/E while holding or over it turns it; Delete takes it away.
+// - Hus: a building dragged moves it; the wheel or Q/E while holding or over it turns it, Shift+wheel or +/- makes it bigger
+//   or smaller; Delete takes it away. A click chooses it: the keys and the panel's buttons (adjust) then change that one.
+// - Nytt hus: the footprint of the kind chosen follows the pointer, turned and sized the same way; a click puts it there.
 // - Vägar takes the small roads too (lanes.js), where no road is under the pointer: their ends pulled to join another
 //   road, or anywhere along them.
 // - Höjd: a road or a junction pulled up or down on the screen is raised or lowered.
@@ -27,7 +29,7 @@ import { band } from './mapmarks.js'
 // a line moved sideways by h (left of its way for h > 0)
 const offset = (P, h) => P.map((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1; return [p[0] - dz / l * h, p[1] + dx / l * h] })
 
-const TURN = Math.PI / 12
+const TURN = Math.PI / 12, SIZE = 1.1
 // (Höjd: units a pixel; Märk: how far the pointer goes for a drag to be a line, and between its points)
 const LIFT_PX = .04, SKETCH = 3, SKETCH_STEP = 2
 
@@ -40,6 +42,7 @@ const LIFT_PX = .04, SKETCH = 3, SKETCH_STEP = 2
 // marks(p) → { points, corners, angles } (the handles near p: [x, z] each, an angle's { end, at }), addPoint(p) → whether one was put there }
 export function createMapDrag(ctx) {
   let kind = 'asfalt', pts = [], press = null
+  let chosen = null, fresh = { kind: null, w: 6, d: 5, a: 0, s: 1 }, over = null
   let mode = null, hover = null, drag = null, moved = false, adding = false, marked = null
   const mat = new THREE.LineBasicMaterial({ color: 0xff2bd6, depthTest: false, transparent: true })
   const hot = new THREE.LineBasicMaterial({ color: 0xffe14d, depthTest: false, transparent: true })
@@ -79,9 +82,16 @@ export function createMapDrag(ctx) {
     // (as scenery.js turns a house: x + du·c + dv·s, z − du·s + dv·c)
     line([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [c[0] + u * w / 2 * cs + v * d / 2 * sn, c[1] - u * w / 2 * sn + v * d / 2 * cs]), m, true)
   }
+  // which way a building faces: a short line out from its front
+  const front = (c, d, a, m) => { const n = Math.sin(a), k = Math.cos(a); line([[c[0] + n * d / 2, c[1] + k * d / 2], [c[0] + n * (d / 2 + 2), c[1] + k * (d / 2 + 2)]], m) }
+  // the building chosen, drawn all the while
+  const chosenBox = () => { if (chosen) { box(chosen.at, chosen.w + .6, chosen.d + .6, chosen.a0, hot); front(chosen.at, chosen.d, chosen.a0, hot) } }
+  function choose(t) { chosen = t; clear(); chosenBox(); ctx.onChoose?.(t) }
+  function drawFresh() { clear(); if (over && fresh.kind) { box(over, fresh.w * fresh.s, fresh.d * fresh.s, fresh.a, mat); front(over, fresh.d * fresh.s, fresh.a, mat) } }
   // the target as it would be with the pointer at `to`: its roads' new lines, or the house's footprint
   function ghost(t, to, a) {
     clear()
+    if (!drag) chosenBox()
     if (!t) return
     const dx = to[0] - t.at[0], dz = to[1] - t.at[1], N = ctx.net()
     if (t.kind === 'node') {
@@ -125,8 +135,10 @@ export function createMapDrag(ctx) {
       const r = t.sid ? 1.5 : 4
       up(Array.from({ length: 25 }, (_, i) => [t.at[0] + Math.cos(i / 12 * Math.PI) * r, t.at[1] + Math.sin(i / 12 * Math.PI) * r, t.y + dy]), hot)
     } else if (t.kind === 'house') {
-      box(to, t.w, t.d, a, mat)
+      const s = drag?.s ?? 1
+      box(to, t.w * s, t.d * s, a, mat)
       if (drag) box(t.at, t.w, t.d, t.a0, hot)
+      front(to, t.d * s, a, mat)
     }
   }
   const at = e => ctx.ground(e.clientX, e.clientY)
@@ -171,7 +183,7 @@ export function createMapDrag(ctx) {
   function down(e) {
     flush()
     if (!mode || e.button !== 0) return
-    if (mode === 'new') { press = [e.clientX, e.clientY]; return }
+    if (mode === 'new' || mode === 'place') { press = [e.clientX, e.clientY]; return }
     const p = at(e)
     // (a point put on the road: Shift+click, or the next click after Lägg till punkt)
     if (p && mode === 'roads' && (adding || e.shiftKey) && ctx.addPoint(p)) {
@@ -180,7 +192,7 @@ export function createMapDrag(ctx) {
       return
     }
     const t = p && (mode === 'mark' ? { kind: 'mark', at: p } : ctx.pick(p, mode))
-    if (!t) return
+    if (!t) { if (mode === 'houses') press = [e.clientX, e.clientY]; return }
     // (the camera leaves this press alone)
     e.stopImmediatePropagation(); e.preventDefault()
     ctx.controls.enabled = false
@@ -209,6 +221,7 @@ export function createMapDrag(ctx) {
   function moveTo(e) {
     const p = at(e)
     if (mode === 'new') { drawNew(p); ctx.el.style.cursor = 'crosshair'; return }
+    if (mode === 'place') { over = p; drawFresh(); ctx.el.style.cursor = 'crosshair'; return }
     if (drag?.t.kind === 'lift') {
       drag.dy = Math.round((drag.y - e.clientY) * LIFT_PX * 10) / 10
       moved = drag.dy !== 0
@@ -231,7 +244,7 @@ export function createMapDrag(ctx) {
     ctx.el.style.cursor = adding ? 'copy' : hover ? 'grab' : ''
     if (mode === 'mark') { hover = null; ctx.el.style.cursor = 'crosshair' }
     if (hover) ghost(hover, hover.at, hover.a0 ?? 0)
-    else clear()
+    else { clear(); chosenBox() }
   }
   function up(e) {
     flush()
@@ -241,12 +254,13 @@ export function createMapDrag(ctx) {
     drag = null
     ctx.controls.enabled = true
     clear()
-    const turned = d.t.kind === 'house' && d.a !== d.t.a0
+    const turned = d.t.kind === 'house' && (d.a !== d.t.a0 || (d.s ?? 1) !== 1)
     if (d.t.kind === 'mark') { moved = true; ctx.onMark?.(d.line) }
     else if (d.t.kind === 'lift') { ctx.lift?.(null); if (d.dy) ctx.drop(d.t, d.to, d.dy) }
     // (taken away by a click: a drag that began on it does nothing)
     else if (d.t.kind === 'gone' || d.t.kind === 'type') { if (!moved) ctx.drop(d.t, null, 0); moved = true }
-    else if (moved || turned) ctx.drop(d.t, d.to, d.a)
+    else if (moved || turned) { const t = ctx.drop(d.t, d.to, d.a, d.s ?? 1); if (d.t.kind === 'house') { moved = true; choose(t ?? null) } }
+    else if (d.t.kind === 'house') choose(d.t)
     marked = null
   }
   // (the click after a drag is the drag's, not a pick of a vehicle or a junction's label)
@@ -258,21 +272,51 @@ export function createMapDrag(ctx) {
       if (p) addNew(p)
       return
     }
+    if (mode === 'place') {
+      e.stopImmediatePropagation()
+      const p = press && Math.hypot(e.clientX - press[0], e.clientY - press[1]) < 6 && at(e)
+      press = null
+      if (p && fresh.kind) { over = p; ctx.place?.(fresh.kind, p, fresh.a, fresh.s); drawFresh() }
+      return
+    }
+    // (a click beside every building: none chosen)
+    if (mode === 'houses' && press) { if (chosen && Math.hypot(e.clientX - press[0], e.clientY - press[1]) < 6) choose(null); press = null }
+    if (mode === 'houses') e.stopImmediatePropagation()
     if (moved) { e.stopImmediatePropagation(); moved = false }
   }
   function wheel(e) {
     flush()
-    if (mode !== 'houses') return
-    const t = drag?.t ?? hover
-    if (!t) return
+    if (mode !== 'houses' && mode !== 'place') return
+    const t = mode === 'place' ? over : drag?.t ?? hover, d = e.deltaY || e.deltaX
+    if (!t || !d) return
+    // (over nothing, and in Nytt hus with Ctrl, the wheel is the camera's)
+    if (mode === 'place' && e.ctrlKey) return
     e.preventDefault(); e.stopImmediatePropagation()
-    turn(Math.sign(e.deltaY) * TURN)
+    if (e.shiftKey) size(d < 0 ? SIZE : 1 / SIZE); else turn(Math.sign(d) * TURN)
   }
   // a house turned: while held, with the drag; over one, at once
   function turn(da) {
+    if (mode === 'place') { fresh.a += da; drawFresh(); return }
     if (drag?.t.kind === 'house') { drag.a += da; ghost(drag.t, drag.to, drag.a); return }
-    if (hover?.kind === 'house') { ctx.drop(hover, hover.at, (hover.a0 ?? 0) + da); hover = null; clear() }
+    const t = hover?.kind === 'house' ? hover : chosen
+    if (t) { hover = null; choose(ctx.drop(t, t.at, (t.a0 ?? 0) + da, 1) ?? null) }
   }
+  // and made f times as big
+  function size(f) {
+    if (mode === 'place') { fresh.s = Math.max(.4, Math.min(3, fresh.s * f)); drawFresh(); return }
+    if (drag?.t.kind === 'house') { if (drag.t.fixed) return; drag.s = Math.max(.4, Math.min(3, (drag.s ?? 1) * f)); ghost(drag.t, drag.to, drag.a); return }
+    const t = hover?.kind === 'house' ? hover : chosen
+    if (t) { hover = null; choose(ctx.drop(t, t.at, t.a0 ?? 0, f) ?? null) }
+  }
+  function remove() {
+    const t = drag?.t ?? (hover?.kind === 'house' ? hover : chosen)
+    if (!t) return
+    drag = null; hover = null; ctx.controls.enabled = true
+    ctx.drop(t, null, 0, 1)
+    choose(null)
+  }
+  // the panel's buttons: the one chosen (in Nytt hus, the one to be put down)
+  const adjust = what => { hover = null; ({ left: () => turn(TURN), right: () => turn(-TURN), bigger: () => size(SIZE), smaller: () => size(1 / SIZE), gone: remove })[what]?.() }
   function key(e) {
     flush()
     if (mode === 'new' && !e.target.closest?.('input, textarea, select, button')) {
@@ -280,14 +324,14 @@ export function createMapDrag(ctx) {
       if (what && pts.length) { draw(what); e.preventDefault(); e.stopImmediatePropagation() }
       return
     }
-    if (mode !== 'houses' || e.target.closest?.('input, textarea, select')) return
+    if ((mode !== 'houses' && mode !== 'place') || e.ctrlKey || e.metaKey || e.target.closest?.('input, textarea, select')) return
     if (e.key === 'q' || e.key === 'Q') turn(-TURN)
     else if (e.key === 'e' || e.key === 'E') turn(TURN)
-    else if ((e.key === 'Delete' || e.key === 'Backspace') && (drag?.t ?? hover)?.kind === 'house') {
-      const t = drag?.t ?? hover
-      drag = null; hover = null; ctx.controls.enabled = true; clear()
-      ctx.drop(t, null, 0)
-    } else return
+    else if (e.key === '+') size(SIZE)
+    else if (e.key === '-') size(1 / SIZE)
+    else if (e.key === 'Escape' && chosen) choose(null)
+    else if (mode === 'houses' && (e.key === 'Delete' || e.key === 'Backspace') && (drag?.t ?? hover ?? chosen)?.kind === 'house') remove()
+    else return
     e.preventDefault(); e.stopImmediatePropagation()
   }
   const opts = { capture: true }
@@ -300,7 +344,10 @@ export function createMapDrag(ctx) {
   return {
     get mode() { return mode },
     get dragging() { return !!drag },
-    setMode(m) { mode = m; pts = []; hover = null; drag = null; adding = false; marked = null; ctx.controls.enabled = true; ctx.el.style.cursor = ''; clear(); showMarks(null) },
+    setMode(m) { mode = m; pts = []; hover = null; drag = null; adding = false; marked = null; press = null; over = null; ctx.controls.enabled = true; ctx.el.style.cursor = ''; choose(null); showMarks(null) },
+    // Nytt hus: the kind to put down, its footprint w × d; and what the panel's buttons do to the one chosen
+    setHouse(kind, w, d) { fresh = { ...fresh, kind, w, d }; if (mode === 'place') drawFresh() },
+    adjust, choose,
     // the kind of road Ny väg draws, and what is done to the one being drawn ('done', 'back', 'stop')
     setKind(k) { kind = k; if (mode === 'new') { drawNew(); told() } },
     draw,

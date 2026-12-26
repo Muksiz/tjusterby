@@ -6,7 +6,7 @@ import * as THREE from 'three/webgpu'
 import { part, merge, box, mesh, asphaltLot } from './kit.js'
 import { standardMat } from './material.js'
 import { SIGHTS } from './sights.js'
-import { ASSA, KGUPI, lotXZ, STATION } from './citydraft.js'
+import { ASSA, KGUPI, lotXZ, STATION, OUTLINE, inPoly } from './citydraft.js'
 
 const IN = .8, TOP = .2, KERB = 0xb9b6ad, ASPHALT = 0x6d6e70
 const smooth = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t) }
@@ -41,10 +41,10 @@ export function planAprons(L, N, lotY, places) {
       const G = t.map(([u, half]) => { const q = reach(at(u, 0), f); if (!q) return null; const e = at(u, q.t); return rings.some(n => Math.hypot(n.x - e[0], n.z - e[1]) < n.ring.ro + 5) ? null : { u, half, ...q, y: q.lane ? h0(...e) + .12 : roadY(...e) } })
       if (G.every(Boolean)) { gates.push(...G); break }
     }
-    const base = h0(s.x, s.z), y = s.level && gates.length ? base + (gates[0].y - TOP - base) * .85 : s.level ? base : null
-    const lot = { s, f, r, F, at, gates, base: y, top: y == null ? h0(s.x, s.z) + .5 : y + TOP }
+    const base = h0(s.x, s.z), y = s.level && gates.length ? base + (gates[0].y - TOP * (s.k ?? 1) - base) * (s.flat ? 1 : .85) : s.level ? base : null
+    const lot = { s, f, r, F, at, gates, base: y, top: y == null ? h0(s.x, s.z) + .5 : y + TOP * (s.k ?? 1) }
     for (const g of gates) {
-      g.R = Math.max(.5, Math.min(3, g.t - .2)); g.n = 14
+      g.R = Math.max(.5, Math.min(inPoly(s.x, s.z, OUTLINE) ? 1.4 : 3, g.t - .2)); g.n = 14
       g.cols = Array.from({ length: g.n + 1 }, (_, i) => { const k = i / g.n * 2 - 1, v = g.u + k * (g.half + g.R), q = reach(at(v, 0), f); return { k, v, t: q && Math.abs(q.t - g.t) < 5 ? q.t : g.t } })
       g.side = (k, t, T) => { const w = t > T - g.R ? g.R - Math.sqrt(Math.max(0, g.R * g.R - (t - T + g.R) ** 2)) : 0; return g.u + k * (g.half + w) }
     }
@@ -63,7 +63,7 @@ export function planAprons(L, N, lotY, places) {
   }
   // the ground: level under each lot and its way in, easing back over 5 round it
   const cells = new Map(), key = (i, j) => i * 100003 + j
-  for (const o of out) if (!o.big) { const R = Math.hypot(o.s.w, o.s.d) / 2 + 20; for (let i = Math.floor((o.s.x - R) / 16); i <= (o.s.x + R) / 16; i++) for (let j = Math.floor((o.s.z - R) / 16); j <= (o.s.z + R) / 16; j++) { const k = key(i, j); cells.has(k) ? cells.get(k).push(o) : cells.set(k, [o]) } }
+  for (const o of out) if (!o.big) { const R = Math.hypot(o.s.w, o.s.d) / 2 + 20; for (let i = Math.floor((o.s.x - R) / 16); i <= (o.s.x + R) / 16; i++) for (let j = Math.floor((o.s.z - R) / 16); j <= (o.s.z + R) / 16; j++) { const k = key(i, j); if (cells.has(k)) cells.get(k).push(o); else cells.set(k, [o]) } }
   const height = (x, z) => {
     let y = h0(x, z)
     const c = cells.get(key(Math.floor(x / 16), Math.floor(z / 16)))
@@ -123,4 +123,5 @@ export function drawAprons(scene, plan) {
     g.add(mesh(merge([part(m, ASPHALT)]), top, { shadow: false }), mesh(merge(P)))
   g.add(mesh(merge(D), standardMat({ vertexColors: true, roughness: .8, polygonOffset: true, polygonOffsetFactor: -14, polygonOffsetUnits: -14 }), { shadow: false }))
   scene.add(g)
+  return g
 }

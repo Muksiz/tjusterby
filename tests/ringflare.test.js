@@ -79,9 +79,9 @@ describe('ring mouths', () => {
     for (const nd of rings) {
       const shown = []
       layer.nodeGroup(nd.id).traverse(o => { if (o.isMesh && o.visible) shown.push(o) })
-      // (asphalt, lip, paint, kerb, grass and the shrubs; the paint
+      // (asphalt, lip, paint, the roads' own edge lines painted out at the mouths, kerb, grass and the shrubs; the paint
       // across a hidden road's mouth is a mesh of its own, hidden until the road is)
-      expect(shown.length).toBe(6)
+      expect(shown.length).toBe(7)
       expect(new Set(shown.map(o => o.material)).size).toBe(shown.length)
       // (the asphalt, roadmesh.js M.ringTop (over gravel and cobbles: -4), the one with the road's texture: the ring's 73 × 2 points, and the flares')
       const top = shown.filter(o => o.material.map && o.material.polygonOffsetFactor === -4)

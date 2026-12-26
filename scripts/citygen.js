@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 const { mainMap } = await import('./lib/mainmap.js')
 const { SIGHTS } = await import('../src/world/sights.js')
 const { HOME_STYLES } = await import('../src/assets/buildings/homeStyles.js')
-const { uv, xz, inPoly, CEMETERY, HILL, KOKON, OUTLINE, CHURCH, HALL, coreIn, onBigLot, centre, oldTown, segD, PADS } = await import('../src/world/citydraft.js')
+const { uv, xz, inPoly, CEMETERY, HILL, OUTLINE, CHURCH, HALL, coreIn, onBigLot, centre, oldTown, segD, PADS } = await import('../src/world/citydraft.js')
 const M = mainMap(), { L, N, natural, water } = M
 const { draftRoads } = await import('../src/world/citydraft.js')
 const { editNet, lateRoads } = await import('../src/world/mapedit.js')
@@ -115,7 +115,7 @@ const old = []
   for (const s of keep) if (!s.hand) for (const end of [0, 1]) {
     const p = end ? s.pts.at(-1) : s.pts[0]; let best = null
     for (const t of [...keep.filter(t => t !== s).map(t => t.pts), grid, roads]) for (const q of t) { const d = hyp(q[0] - p[0], q[1] - p[1]); if ((!best || d < best.d) && !cross(p, q)) best = { d, q } }
-    if (best && best.d > .3 && best.d < 11) end ? s.pts.push(best.q) : s.pts.unshift(best.q)
+    if (best && best.d > .3 && best.d < 11) { if (end) s.pts.push(best.q); else s.pts.unshift(best.q) }
   }
   for (const s of keep) old.push([s.main ? 2.2 : 1.5, s.pts.filter((_, i) => i % 2 === 0 || i === s.pts.length - 1).map(p => xz(...p).map(v => +v.toFixed(2)))])
   console.log('old lanes', keep.map(s => s.name).join(', '))
@@ -149,7 +149,7 @@ const way = (a, b) => { const n = Math.ceil(hyp(a[0] - b[0], a[1] - b[1]) / 1.5)
 const ROAD = -1, root = new Map([[ROAD, ROAD]]), find = i => { if (!root.has(i)) root.set(i, i); while (root.get(i) !== i) i = root.get(i); return i }
 const join = (a, b) => { root.set(find(a), find(b)) }
 // (first the ends that have another street or road close ahead)
-kept.forEach((s, k) => { for (const end of [0, 1]) { const p = end ? s.pts.at(-1) : s.pts[0], n = nearOn(p, k); if (n && n.d < 15 && way(p, n.at)) { if (n.d > .3) end ? s.pts.push(n.at) : s.pts.unshift(n.at); join(k, n.road ? ROAD : n.k) } } })
+kept.forEach((s, k) => { for (const end of [0, 1]) { const p = end ? s.pts.at(-1) : s.pts[0], n = nearOn(p, k); if (n && n.d < 15 && way(p, n.at)) { if (n.d > .3) { if (end) s.pts.push(n.at); else s.pts.unshift(n.at) } join(k, n.road ? ROAD : n.k) } } })
 kept.forEach((s, k) => { kept.forEach((t, m) => { if (m > k && s.pts.some(p => t.pts.some(q => hyp(p[0] - q[0], p[1] - q[1]) < 1.2))) join(k, m) }); if (s.pts.some(p => L.roadD(p[0], p[1]) < .5)) join(k, ROAD) })
 // (then each group of streets still on its own by its shortest link, 45 at most)
 for (let guard = 0; guard < 80; guard++) {
