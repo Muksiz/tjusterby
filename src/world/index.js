@@ -1149,7 +1149,7 @@ export async function createWorld(container, hooks, opts = {}) {
   })
   const zoom = createZoom({ reduce, may: () => fp.active })
   const fp = createFirstPerson({
-    camera, controls, el, keys, reduce, hooks, lock: mouseLock, zoom,
+    camera, controls, el, keys, reduce, hooks, lock: mouseLock, zoom, carView: opts.carView,
     board: () => where, between: (x, z) => !!tripDrive?.between(x, z), fade: hooks.onRecover,
     get scene() { return fpBoard().scene },
     get emit() { return fpBoard().emit },

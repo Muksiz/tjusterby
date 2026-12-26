@@ -320,7 +320,7 @@ async function serve() {
     for (const p of poses) {
       const e = await page.evaluate(p => window.__world.lookFrom(p), worldPose(p))
       // (in the refinery: at the wheel of a van there, or on a bicycle, looking where asked)
-      if (opts.ride) await page.evaluate(([kind, n, turn, pitch, outside]) => { const P = window.__world.debug.place(); if (!P.ride?.(kind, n)) throw new Error('nothing to ride: van:0, bike:0... in the refinery'); if (outside && !P.toggleView()) throw new Error('--outside: only of a van'); P.gaze(turn, pitch) }, [opts.ride.split(':')[0], +(opts.ride.split(':')[1] ?? 0), (opts.turn ?? 0) * -Math.PI / 180, (opts.tilt ?? 0) * Math.PI / 180, !!opts.outside])
+      if (opts.ride) await page.evaluate(([kind, n, turn, pitch, outside]) => { const P = window.__world.debug.place(); if (!P.ride?.(kind, n)) throw new Error('nothing to ride: van:0, bike:0... in the refinery'); if (outside && kind !== 'van') throw new Error('--outside: only of a van'); if (kind === 'van' && outside !== !!P.speedo) P.toggleView(); P.gaze(turn, pitch) }, [opts.ride.split(':')[0], +(opts.ride.split(':')[1] ?? 0), (opts.turn ?? 0) * -Math.PI / 180, (opts.tilt ?? 0) * Math.PI / 180, !!opts.outside])
       eye ??= e
       const t0 = Date.now(), r = await settled(wait)
       console.log(`settled in ${Date.now() - t0} ms`)

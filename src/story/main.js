@@ -72,9 +72,12 @@ const initialRenderer = params.has('webgl') ? 'webgl' : prefs.renderer
 // (noGpu: neither the browser nor the computer can do WebGPU: it runs on WebGL 2 whatever is chosen, and the choice is kept)
 let quality = initialQuality, engine = initialRenderer, noGpu = false
 const artNow = () => homeArt((read(PREFS) ?? prefs).homeArt)
-function saveArt(art) {
+const saveArt = art => keepPref('homeArt', art)
+// (the camera in whatever one drives, the refinery's vans and, in the map's frame, the player's own car)
+const carView = { get outside() { return (read(PREFS) ?? prefs).carView === 'outside' }, set outside(on) { keepPref('carView', on ? 'outside' : 'inside') } }
+function keepPref(name, value) {
   const cur = read(PREFS) ?? { ...prefs }
-  cur.homeArt = prefs.homeArt = art
+  cur[name] = prefs[name] = value
   try { localStorage.setItem(PREFS, JSON.stringify(cur)) } catch { /* private mode, or full */ }
 }
 const level = v => (v ?? 100) / 100
@@ -159,7 +162,7 @@ const switcher = createPlaceSwitch(PLACES, {
     })
     naste.begin(!!backTo); save()
     nasteWorld = null
-    return make({ ...common, naste, onExit: () => {}, hooks: { ready: w => nasteWorld = w, line, kneel: () => { $('#shoot').hidden = true }, photo: (id, dark) => { shot = { id, dark } }, save, paper, meter, after: f => { onClosed = f }, dust: (c, ms, k = .75) => { const f = $('#flash'); f.style.background = c; f.animate([{ opacity: reduce ? k * .5 : k }, { opacity: 0 }], { duration: ms, easing: 'ease-in-out' }).finished.finally(() => { f.style.background = '' }) }, black: k => { $('#black').style.opacity = k }, out: how => { naste.leave(); after = how; leaveFor('ute', 'hal') }, wake: wakeAtHome } })
+    return make({ ...common, naste, carView, onExit: () => {}, hooks: { ready: w => nasteWorld = w, line, kneel: () => { $('#shoot').hidden = true }, photo: (id, dark) => { shot = { id, dark } }, save, paper, meter, after: f => { onClosed = f }, dust: (c, ms, k = .75) => { const f = $('#flash'); f.style.background = c; f.animate([{ opacity: reduce ? k * .5 : k }, { opacity: 0 }], { duration: ms, easing: 'ease-in-out' }).finished.finally(() => { f.style.background = '' }) }, black: k => { $('#black').style.opacity = k }, out: how => { naste.leave(); after = how; leaveFor('ute', 'hal') }, wake: wakeAtHome } })
   },
   async prepare(p) {
     if (p.frame) return
@@ -206,6 +209,7 @@ async function standUp() { if (!pc.open) return; const p = pc.turnOff(); switche
 // out on the map: before the house, outside the hole in the refinery's fence..., or at the wheel of a car from home (drive)
 let outAt = 'hem', driving = null
 function leaveFor(to, at = 'hem', drive = null) { outAt = at; driving = drive; return go(to) }
+// (developer mode's teleport and tools: the map seen from above)
 function outTheDoor() { S.missions.simmaren.out = false; return leaveFor('ute') }
 // home from a level, by car
 const goHome = () => { recall(S); return go('home') }
@@ -430,8 +434,8 @@ function goOn() {
   if (p.frame) { p.focus(); p.rest(false, escAt) }
   else { el.focus(); lock.want(true) }
 }
-// Off the edge of the garden at home: whether to leave the house. Yes: out on the map; no: the player stands where they were
-const leave = createLeave($('#leave'), { escaping: () => lock.escaping, answer(yes) { goOn(); if (yes) outTheDoor() } })
+// Off the edge of the garden at home: whether to leave the house. Yes: off in the car, as if they had got into it; no: the player stands where they were
+const leave = createLeave($('#leave'), { escaping: () => lock.escaping, answer(yes) { goOn(); if (yes) driveOff() } })
 function askLeave() {
   if (busy || still() || veil.classList.contains('on')) return
   lock.want(false)
