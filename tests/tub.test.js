@@ -7,32 +7,32 @@ import { onRoad, storyGround } from '../src/world/oil/oilground.js'
 import { TRUCK, createTrucks } from '../src/world/oil/oiltrucks.js'
 import { rng } from '../src/world/geo.js'
 import { BUMPS, HEAP, HEAP_LAMP, TUB, TUB_START, rideCurve } from '../src/world/oil/oiltub.js'
-import { CLEAN, createTub, freshSide, restoreSide, sideOf } from '../src/story/side.js'
+import { createTub, freshSide, restoreSide, sideOf } from '../src/story/side.js'
 
 const c = rideCurve(), DT = 1 / 60
-// a ride from top to bottom: lean(s, S) and brake(S) are the player's hands; seen(S) is called every step
-function ride({ lean = () => 0, brake = () => false, dt = DT, seen = () => {} } = {}) {
+// a ride from top to bottom: lean(S) is the player's hands; seen(S) is called every step
+function ride({ lean = () => 0, dt = DT, seen = () => {} } = {}) {
   const said = [], S = createTub((what, a, b) => said.push([what, a, b])); S.start(); let t = 0
-  while (S.on && t < 200) { t += dt; S.step(dt, lean(S), brake(S)); seen(S) }
+  while (S.on && t < 200) { t += dt; S.step(dt, lean(S)); seen(S) }
   return { S, said, n: what => said.filter(q => q[0] === what).length }
 }
 // somebody who looks a second ahead: past a single valve on the nearer side, between two
 const careful = S => {
   const next = BUMPS.filter(b => b.s > S.s - .5 && b.s - S.s < Math.max(5, S.v * 1.25)), two = next.filter(b => b.s === next[0].s); if (!two.length) return 0
-  const a = two[0].a, want = two.length > 1 ? (a + two[1].a) / 2 : Math.abs(a - .44) < Math.abs(a + .44) ? a - .44 : a + .44, e = want - S.a - S.w * .3
+  const a = two[0].a, want = two.length > 1 ? (a + two[1].a) / 2 : Math.abs(a - .44 - S.a) < Math.abs(a + .44 - S.a) ? a - .44 : a + .44, e = want - S.a - S.w * .3
   return Math.abs(e) > .05 ? Math.sign(e) : 0
 }
 
 describe('the ride', () => {
   test('down in any case, and off the end into the heap', () => {
-    for (const lean of [() => 0, () => 1, () => -1, S => Math.sin(S.t * 3)]) {
+    for (const lean of [() => 0, () => 1, () => -1, S => Math.sin(S.t * 3), careful]) {
       const { S, n } = ride({ lean }); expect(S.on).toBe(false); expect(n('framme')).toBe(1); expect(n('slut')).toBe(1); expect(S.t).toBeLessThan(90)
       expect(Math.hypot(S.air.x - HEAP.x, S.air.z - HEAP.z)).toBeLessThan(HEAP.r)
     }
   })
-  test('no way down without a knock by doing nothing or by holding one side; by looking ahead there is, in time', () => {
+  test('no way down without a knock by doing nothing or by holding one side; by looking ahead there is', () => {
     for (const lean of [() => 0, () => 1, () => -1, () => .5, () => -.5]) expect(ride({ lean }).S.hits).toBeGreaterThan(3)
-    const { S } = ride({ lean: careful }); expect(S.hits).toBe(0); expect(S.t).toBeLessThan(CLEAN); expect(S.t).toBeGreaterThan(30)
+    const { S } = ride({ lean: careful }); expect(S.hits).toBe(0); expect(S.t).toBeLessThan(35); expect(S.t).toBeGreaterThan(18)
   })
   test('each valve is either hit or passed, once', () => {
     for (const lean of [() => 0, careful]) { const { S, n } = ride({ lean }); expect(n('small')).toBe(S.hits); expect(n('small') + n('forbi')).toBeGreaterThanOrEqual(new Set(BUMPS.map(b => b.s)).size); expect(n('small') + n('forbi')).toBeLessThanOrEqual(BUMPS.length) }
@@ -42,7 +42,11 @@ describe('the ride', () => {
     for (const lean of [() => 0, () => 1, () => -1, () => .5, () => -.5, S => Math.sin(S.t * 2), careful]) { was = TUB_START; ride({ lean, seen }) }
     expect(least).toBeGreaterThan(.3)
   })
-  test('the brake slows it down, but never stops it', () => { const slow = ride({ brake: S => S.s < 200 }); expect(slow.S.t).toBeGreaterThan(ride().S.t + 10); expect(slow.n('framme')).toBe(1) })
+  test('faster all the way by itself, and slower only for a valve or in the end', () => {
+    let was = 0, hits = 0; const lost = [], seen = S => { if (S.air || !S.on) return; if (S.v < was) lost.push([S.hits > hits, S.v / was]); was = S.v; hits = S.hits }
+    const clean = ride({ lean: careful, seen }); expect(lost).toEqual([]); expect(was).toBeGreaterThan(22)
+    was = 0; const knocked = ride({ seen }); expect(lost.length).toBe(knocked.S.hits); expect(lost.every(([hit, k]) => hit && k > .5 && k < .8)).toBe(true); expect(knocked.S.t).toBeGreaterThan(clean.S.t + 8)
+  })
   test('about the same at any frame rate', () => { const t = [1 / 30, 1 / 60, 1 / 144].map(dt => ride({ dt }).S.t); expect(Math.max(...t) - Math.min(...t)).toBeLessThan(4) })
   test('the empty drum goes up again, and not while somebody sits in it', () => {
     const S = createTub(() => {}); expect(S.home).toBe(true); S.start(); S.step(1, 0); const s = S.s; expect(S.back(1)).toBe(false); expect(S.s).toBe(s)
