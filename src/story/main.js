@@ -44,6 +44,7 @@ import { createLevelMap } from './levelmap.js'
 import { activitiesOf } from './activities.js'
 import { journalOf } from './journal.js'
 import { visit } from './mapsheet.js'
+import { followed, follow, wayTo } from './wayfind.js'
 import { REGIONS } from './regions.js'
 import { MAP_TOOLS, TELEPORTS, TOOLS, TRAFFIC_TOOLS, devQuery } from './devtools.js'
 import { createFps } from './fps.js'
@@ -145,13 +146,13 @@ const switcher = createPlaceSwitch(PLACES, {
   async build(id) {
     clearHud()
     // (the place left is gone: nothing here holds on to it either. Only the world the player is in is kept loaded)
-    naste = nasteWorld = swim = atlas = null; forgetDrawn(renderer)
+    naste = nasteWorld = swim = atlas = steps = null; forgetDrawn(renderer)
     // (at home it is the story's hour, whatever a level made of it)
     if (id === 'home') S.tod = hourOf(S)
     // (and after a swim the bag stands by the door again, for the next one)
     if (id === 'home' && S.missions.simmaren.begun) S.missions.simmaren.out = false
     if (id !== 'ute') nightfall.drop()
-    const made = await PLACES[id].load(), make = async o => putBack(await made(o))
+    const made = await PLACES[id].load(), make = async o => putBack(await withSteps(await made(o), id))
     atlas = PLACES[id].map ? await PLACES[id].map() : null
     const common = { el, keys, lock, zoom, renderer, quality, reduce, winter: false, progress: t => text($('#veilt'), t), onState: hud, onLine: aside, onSound: (...a) => sfx(...a) }
     if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: artNow(), onCatalog: openCatalog, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown }, bag: { get there() { return S.missions.naste.slept && !S.missions.simmaren.out }, onTake: takeBag }, bed: { get may() { return S.missions.naste.done && !S.missions.naste.slept }, onSleep: sleep }, wardrobe: { robe: S.missions.naste.end === 'kna' }, cars: { supra: carHome(S, 'supra') }, onRecall: kind => { const away = recall(S, kind); save(); return away }, onDrive: driveOff, start: starting && !backTo ? 'hammock' : null, onExit: askLeave })
@@ -184,6 +185,17 @@ const switcher = createPlaceSwitch(PLACES, {
   settle: () => switcher.place?.frame ? null : new Promise(done => { settling = { n: 4, done }; setTimeout(done, 2500) }),
   failed(err) { console.error(err); text($('#veilt'), ''); $('#fail').hidden = false },
 })
+// ---------- the way there ----------
+// (T, or "Visa vägen" in Dagbok: footsteps along the way to what the player follows: footsteps.js, in the levels that say how one walks there)
+let steps = null
+async function withSteps(p, id) {
+  if (!p.way) return p
+  const { createFootsteps } = await import('./footsteps.js')
+  steps = createFootsteps(p, id, { reduce, goal: me => wayTo(id, S, me, p.way.site) })
+  return p
+}
+const followNow = () => steps ? followed(S, switcher.id, switcher.place.state())?.id ?? null : null
+function showWay(id) { follow(S, switcher.id, id); save(); resume(); steps?.show() }
 // ---------- going places ----------
 // where the player is on the map (places.js; out there, what the frame said last)
 // (outKept: what the frame has to be told to come back to where the player was: resume.js)
@@ -340,6 +352,7 @@ function frame(now) {
   zoom.step(dt)
   camera.fov = zoom.lens(upright(p.fov ?? 60, camera.aspect), p.zoomed)
   p.update(clock, dt, camera, conditions(dt))
+  steps?.update(dt, renderer.toneMappingExposure)
   // (api.noRender: scripts/look.js waiting, the place updating without being drawn)
   if (!api.noRender) { walkMatrices(p.scene); renderer.render(p.scene, camera); frames++ }
   if (shot) { photo(shot.id, shot.dark); shot = null }
@@ -499,6 +512,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyF' && p.getInOut && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) p.getInOut(); return }
   // (in a van: seen from inside or outside, as the player's own car)
   if (e.code === 'KeyC' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey && p.motor) { e.preventDefault(); if (!e.repeat) p.toggleView(); return }
+  if (e.code === 'KeyT' && steps && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) steps.press(); return }
   if (e.code === 'KeyZ' && switcher.id === 'raffinaderi' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { zoom.hold(true); return }
   if (e.key === 'Escape') { e.preventDefault(); if (!e.repeat && !lock.escaping) escapeStory(); return }
   if (menuKey(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) openPause(menuKey(e)); return }
@@ -528,7 +542,7 @@ function touchMode() {
 // ---------- the start ----------
 const pc = createComputer($('#pc'), { story: () => S, open: () => DEV ? REGIONS.map(r => r.id) : openOf(S), issues: () => editions(read(TYCOON_SAVE + (DEV ? '-dev' : ''))), leave: standUp, you: youAt, changed: save, sfx, reduce })
 const menu = createPause(pause, {
-  showMap, journal: () => journalOf(S, atlas ? switcher.id : null, atlas?.where(switcher.place.state())?.id), resume, // (the frame's Esc handed on to this page: not a second one)
+  showMap, journal: () => journalOf(S, atlas ? switcher.id : null, atlas?.where(switcher.place.state())?.id), followed: followNow, showWay, resume, // (the frame's Esc handed on to this page: not a second one)
   escaping: () => lock.escaping || switcher.place?.frame && performance.now() - pausedAt < 300,
   settings: () => ({ quality, renderer: noGpu ? 'webgl' : engine, dynamicRes: prefs.dynamicRes ? 'on' : 'off', storyFps: prefs.storyFps, autoFollow: prefs.autoFollow ? 'on' : 'off', dev: DEV ? 'on' : 'off', debug: prefs.debug ? 'on' : 'off', stress: String(prefs.debugStress ?? 1), noGpu, master: prefs.vol.master, restart: quality !== initialQuality || engine !== initialRenderer }),
   change(name, value) {
@@ -591,7 +605,7 @@ function switchDev(on) {
   location.replace(location.pathname + devQuery(location.search, on))
 }
 // (hour: a time of day to hold instead of the story's, for pictures: scripts/look.js)
-const api = { S, pc, switcher, keys, sky, THREE, hour: null, setSeason, setWeather: mode => weather.setMode(mode), paused: false, noRender: false, go, driveOff, sitDown, get camera() { return camera }, get renderer() { return renderer }, get frames() { return frames }, get naste() { return naste }, get swim() { return swim }, get budget() { return budget } }
+const api = { S, pc, switcher, keys, sky, THREE, hour: null, setSeason, setWeather: mode => weather.setMode(mode), paused: false, noRender: false, go, driveOff, sitDown, get camera() { return camera }, get renderer() { return renderer }, get frames() { return frames }, get naste() { return naste }, get swim() { return swim }, get steps() { return steps }, showWay, get budget() { return budget } }
 async function boot() {
   try {
     const made = await createWorldRenderer({ antialias: quality === 'high', forceWebGL: initialRenderer === 'webgl' })

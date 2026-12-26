@@ -10,6 +10,7 @@ import { ground, lift } from '../world/oil/oilground.js'
 import { HALL, KNEEL, PIT, UNDER } from '../world/oil/oilcult.js'
 import { I } from '../world/oil/oilfurniture.js'
 import { SPAWN } from '../world/oil/oilplan.js'
+import { LIFT } from '../world/oil/oilside.js'
 import { BACK, createCult } from './cult.js'
 import { createSideWorld } from './sideworld.js'
 import { buildCult } from './cultworld.js'
@@ -82,6 +83,8 @@ export function createNasteWorld(M, hooks) {
     for (const l of OPEN) hit = barred(o, l, -.15, .15, STORE.door.w / 4, r) || hit
     return hit
   }
+  // the flight behind the barred gate
+  const onStairs = (o, y, r) => { const up = y - lift(stairs.x, stairs.z); return up < 5.5 && barred(o, stairs, -.35, up < 2.4 ? 1.7 : 8, up < 2.4 ? .72 : 2.2, r) }
   const openFloor = () => { floor.visible = !cult.open; ctx.site.under.lid.y = cult.open ? -99 : .15 }
   return {
     spawn: hooks.from === 'port' ? SPAWN : { ...HOLE_SPAWN, y: ground(HOLE_SPAWN.x, HOLE_SPAWN.z) }, racks: [STORY_RACK],
@@ -111,6 +114,9 @@ export function createNasteWorld(M, hooks) {
     gate: () => M.free ? hooks.out('port') : stopped(LINES.uppgift),
     // where the barred flight is (tests: start needs a scene)
     gateAt(s) { stairs = s },
+    // the same for whoever looks for a way (world/oil/oilway.js): nothing is said, and it changes nothing
+    shut(o, y, r) { return M.shut && y < STORE.door.h && barred(o, DOORWAY, ...SHUT, STORE.door.w / 2, r) || M.barred && !!stairs && onStairs(o, y, r) },
+    lift: () => M.kept.side.card ? { ...LIFT, y0: ctx.site.cage.y0, y1: ctx.site.cage.y1 } : null,
     // the warehouse's doors alone (the camera behind a van)
     doors(x, z, y, r, out) { out.x = x; out.z = z; return doors(out, y, r) },
     // nobody walks or drives through the doors, nor up behind the barred gate
@@ -118,8 +124,7 @@ export function createNasteWorld(M, hooks) {
       out.x = x; out.z = z
       let hit = doors(out, y, r)
       // (nor does anybody come down on the flight behind it, jumping from the walkway over there)
-      const up = M.barred && stairs ? y - lift(stairs.x, stairs.z) : 9
-      if (up < 5.5) hit = barred(out, stairs, -.35, up < 2.4 ? 1.7 : 8, up < 2.4 ? .72 : 2.2, r) || hit
+      if (M.barred && stairs) hit = onStairs(out, y, r) || hit
       // (nor out through the hole before the mission lets one: naste.js free)
       if (!M.free && Math.abs(out.x - HOLE.x) < HOLE.w && out.z > HOLE.z - .1 - r && out.z < HOLE.z + 2) { out.z = HOLE.z - .1 - r; hit = true; stopped(LINES.uppgift) }
       hit = cult.push(out, y, r) || hit
@@ -131,7 +136,7 @@ export function createNasteWorld(M, hooks) {
     control: (dt, input, eyes, view) => side.control(dt, input, eyes, view), get busy() { return side.busy }, press: () => side.press(), quit: () => side.quit(),
     // (on one's knees there is no getting up)
     get seated() { return cult.kneeling },
-    get under() { return eye.y < UNDER - 1.5 }, below: o => o === under.group || o === under.abyss,
+    get under() { return eye.y < UNDER - 1.5 }, below: o => o === under.group || o === under.abyss || o.name === 'footsteps',
     get chant() { return !cult.open || cult.dark || eye.y > .5 ? 0 : eye.y > UNDER ? .12 : Math.max(.2, Math.min(1, 1.25 - Math.hypot(eye.x - HALL.x, eye.z - HALL.z) / 34)) },
     cult,
     // a picture with the player's own camera, of what they are looking at

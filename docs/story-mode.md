@@ -49,6 +49,14 @@ Inside a level *Dagbok* (`src/story/journal.js`) shows only that level: its miss
 - **An entry** is only its name, and how far one has come if it has begun. Pressed, it unfolds: where it is, one line of what to do and *Visa på kartan*, which opens the level's map there. One is unfolded at a time. What has been completed once lies last, struck through with the green line for good: a race, a ride or a game played to its end counts however it went, and the flare may be lit again.
 - **Secrets** are not there before they are found, and a level with no mission yet (Emsalö, the data center) shows the same as at home.
 
+### The way there
+
+T shows the way to what the player follows: footsteps on the ground in front of them (`src/story/footsteps.js`), along a way that can be walked, through doors, up stairs and ladders and through water. They begin where the player is looking, turn to where the way leads, run ahead as one walks and go out behind. T again puts them out, and so does getting there. Off the way they are laid anew from where one is, and when the next step is somewhere else they lead there instead.
+
+- **What is followed** is chosen in *Dagbok*: *Visa vägen* on the mission or an unfolded entry, which closes the menu and shows the way at once. The key stands on that button and nowhere else. The one followed has a pair of soles before it, and is kept in the save for each level (`S.follow`). Until something is chosen it is the main mission, and once that is done whatever is left that is nearest.
+- **Where a way ends** is said in `src/story/wayfind.js`: what one has to walk up to, as a mark on the map may lie at sea or in the middle of a room. It gives no more away than Dagbok does: in Kakellabyrinten it ends inside the door.
+- **The looks:** ice-blue shoes in the refinery, orange bare feet in the simhall. None in the data center (its mazes are meant to be got lost in) nor on Emsalö (nothing to do there yet).
+
 ### The levels' maps
 
 *Karta* in the pause menu is, inside each of the four levels, a simple map of that level. The house has none. A room or a part comes on to the map once the player has been in it (kept in the save, developer mode's apart). A dot with no text shows where one is; pointed at it says *Du*, and pressing it goes back to the game.

@@ -20,6 +20,7 @@ import { HALL_TURN } from '../bathentry.js'
 import { LOOKS_OUT } from './bathtown.js'
 import { eyeAdapt, eyeLight, unpackLight } from './bathlight.js'
 import { BATHER, POOLS, ROOMS, ROOM_IDS, SLIDE_LENGTH, SPAWN, SPOTS, UP, createBather, floorAt, nearestSpot, roomAt, roomsSeen, slideAt, stepBather, waterAt, wayOut } from './bathplan.js'
+import { bathWalk } from './bathway.js'
 import { createBathEnv } from './bathsolids.js'
 import { createRipples } from '../ripples.js'
 import { CASTER_LAYER, walkMatrices } from '../scenewalk.js'
@@ -139,6 +140,8 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
   const env = createBathEnv(), me = createBather(), input = { f: 0, s: 0, run: false, jump: false, crouch: false }, out = {}
   const exposure0 = renderer?.toneMappingExposure ?? 1
   let sitting = null, saved = null, slide = null, exiting = false, hintKey = '', drag = null, showering = 0, loyly = 0, settled = false, stroke = 0
+  // (the way on foot to somewhere: footway.js)
+  const way = { walk: bathWalk(env, { blocked: mission?.blocked }) }
   mission?.start({ scene, me, env, drop: (x, z, size, deep) => ripples.drop(x, z, size, deep) })
   const eyes = new THREE.Vector3(), seat = new THREE.Vector3()
   const onBlur = () => { drag = null }
@@ -432,7 +435,7 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
   // (a camera handed back to the map sees what it saw)
   say(true)
   return {
-    scene, town, fov: BATH_FOV, update, hear, interact, standUp,
+    scene, town, way, fov: BATH_FOV, update, hear, interact, standUp,
     leave(camera) { camera.layers.disable(FLOORS); camera.layers.disable(WATERS) },
     setQuality(q) { quality = q; lastSun = null; if (renderer) renderer.shadowMap.enabled = true; sky.setQuality(q); shadowBase = q === 'low' ? 2048 : 4096; mirrorShare = q === 'low' ? .3 : .5; sizeShadow() },
     setBudget(b) { shadowScale = b.shadowSize < 4096 ? .5 : 1; mirrorShare = (low() ? .3 : .5) * (b.shadowSize < 4096 ? .7 : 1); sizeShadow() },
@@ -456,7 +459,7 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
       if (k.mission) mission?.back?.(k.mission)
       say(true)
     },
-    state: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, sitting: sitting?.id ?? null, sliding: !!slide, room: roomAt(me.x, me.z, me.y + .6)?.id ?? null, wade: me.wade, under: me.under, seen: [...seen], pool: me.pool?.id ?? null, mirror: mirrorPool?.id ?? null, lost: !!mission?.lost }),
+    state: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, sitting: sitting?.id ?? null, sliding: !!slide || !!mission?.driving, air: me.legs.up, room: roomAt(me.x, me.z, me.y + .6)?.id ?? null, wade: me.wade, under: me.under, seen: [...seen], pool: me.pool?.id ?? null, mirror: mirrorPool?.id ?? null, lost: !!mission?.lost }),
     dispose,
   }
 }
