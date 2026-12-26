@@ -2,7 +2,7 @@
 // eleven, and the list of them. What is kept lies in the mission's own state (naste.js, kept.side). Where
 // things stand is world/oil/oilside.js; sideworld.js draws and plays them. No DOM, no three.js (tests/side.test.js).
 import { BIRDS, DOCS_AT, FAULTS, LANE, RACE, SAUNA_THINGS, VALVES } from '../world/oil/oilside.js'
-import { BUMPS, HEAP, JOINT, LEAN, TUB, TUB_START, rideCurve } from '../world/oil/oiltub.js'
+import { BUMPS, HEAP, JOINT, LEAN, PUSH, TUB, TUB_START, gather, rideCurve } from '../world/oil/oiltub.js'
 import { hill, lift } from '../world/oil/oilground.js'
 
 const { sin, cos, tan, abs, hypot, min, max, PI, exp, floor } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v
@@ -92,25 +92,25 @@ export function createRace(on) {
 
 // ---------- the shortcut down ----------
 // the player sits in half a drum that hangs on rollers under a pipe: s how far along, v how fast, a how far out to the side
-// it swings (0 straight down, + right), w how fast. After the pipe's end they fly on by themselves (S.air) into the heap
-export const CLEAN = 50
+// it swings (0 straight down, + right), w how fast. After the pipe's end they fly on by themselves (S.air) into the heap.
+// Nobody drives or brakes it: it gathers speed all the way, and a valve takes some of it
+const KEPT = .65 // (of the speed, after a valve)
 // (the drum meets a valve's wheel from so far before its middle is under the valve, till the rider is past it)
 const FRONT = TUB.long / 2 + .55, PAST = .45
 export function createTub(on) {
   let struck = -1
   const c = rideCurve(), o = {}, S = {
-    on: false, s: TUB_START, v: 0, a: 0, w: 0, t: 0, hits: 0, shake: 0, near: 0, brake: false, air: null, home: true, o,
+    on: false, s: TUB_START, v: 0, a: 0, w: 0, t: 0, hits: 0, shake: 0, near: 0, air: null, home: true, o,
     get k() { return S.s / c.l },
-    start() { struck = -1; Object.assign(S, { on: true, s: TUB_START, v: 2.5, a: 0, w: 0, t: 0, hits: 0, shake: 0, near: 0, air: null, home: false }); c.at(S.s, o) },
-    // lean: -1 left .. 1 right; brake: held
-    step(dt, lean, brake = false) {
+    start() { struck = -1; Object.assign(S, { on: true, s: TUB_START, v: PUSH, a: 0, w: 0, t: 0, hits: 0, shake: 0, near: 0, air: null, home: false }); c.at(S.s, o) },
+    // lean: -1 left .. 1 right
+    step(dt, lean) {
       if (!S.on) return
-      S.brake = brake && !S.air
       for (let left = dt; left > 1e-5 && S.on; left -= 1 / 60) {
         const h = min(left, 1 / 60); S.t += h; S.shake = max(0, S.shake - h * 1.8)
         if (S.air) { fly(h); continue }
         c.at(S.s, o); const was = S.s
-        S.v = max(2.5, S.v + (-o.ty * 9.8 * .9 - .1 - S.v * S.v * .0055 + (S.v < 6 ? 3 : 0) - (S.brake ? 5 : 0)) * h)
+        S.v += gather(-o.ty, S.v) * h
         // (it wants to hang straight down; the bends throw it out; leaning swings it)
         S.w += (-sin(S.a) * 9 - o.turn * S.v * S.v * LEAN * .92 * cos(S.a) + lean * 7.4 - S.w * 2.6) * h; S.a += S.w * h
         if (abs(S.a) > 1.1) { S.a = 1.1 * Math.sign(S.a); if (S.w * S.a > 0) { if (abs(S.w) > .8) { S.shake = max(S.shake, .4); on('stopp') } S.w *= -.3 } }
@@ -120,20 +120,24 @@ export function createTub(on) {
           const b = BUMPS[k], d = sin(S.a - b.a) * TUB.wheel, to = abs(b.a) > .7 ? -Math.sign(b.a) : d >= 0 ? 1 : -1 // (never out past one that hangs far out)
           if (abs(d) >= TUB.clear) continue
           // (knocked aside once, and then held off it till it is past)
-          if (struck !== b.s) { struck = b.s; S.hits++; S.v *= .45; S.w = to * 4.6; S.shake = 1; on('small', b) } else { S.a += to * 4 * h; if (S.w * to < 0) S.w = 0 }
+          if (struck !== b.s) { struck = b.s; S.hits++; S.v *= KEPT; S.w = to * 4.6; S.shake = 1; on('small', b) } else { S.a += to * 4 * h; if (S.w * to < 0) S.w = 0 }
         }
         while (S.near < BUMPS.length && S.s > BUMPS[S.near].s + PAST) { if (struck !== BUMPS[S.near].s) on('forbi'); S.near++ }
-        if (S.s >= c.l - 1.2) { S.s = c.l - 1.2; c.at(S.s, o); const d = TUB.eye, r = hypot(o.tx, o.tz); S.air = { x: o.x - o.tz / r * sin(S.a) * d, y: o.y - cos(S.a) * d, z: o.z + o.tx / r * sin(S.a) * d, vx: o.tx * S.v, vy: 2.6, vz: o.tz * S.v }; S.shake = .7; on('slut') }
+        if (S.s >= c.l - 1.2) { S.s = c.l - 1.2; c.at(S.s, o); const d = TUB.eye, r = hypot(o.tx, o.tz); S.air = launch(o.x - o.tz / r * sin(S.a) * d, o.y - cos(S.a) * d, o.z + o.tx / r * sin(S.a) * d); S.shake = .7; on('slut') }
       }
     },
     // the empty drum goes back up by itself; true when it is there
     back(dt) { if (S.on || S.home) return S.home; S.v = 0; S.a *= 1 - min(1, dt * 1.5); S.air = null; S.s = max(TUB_START, S.s - dt * 17); c.at(S.s, o); return S.home = S.s === TUB_START },
   }
-  // through the air into the sulphur: it stops them wherever they come down in it
+  // through the air into the sulphur: it stops them wherever they come down in it. drag: what slows those who come so fast
+  // that they would fly past its middle
   const top = lift(HEAP.x, HEAP.z) + hill(HEAP.x, HEAP.z) + HEAP.h
+  function launch(x, y, z) {
+    const vy = 2.6, far = hypot(HEAP.x - x, HEAP.z - z), t = (vy + Math.sqrt(vy * vy + 19.6 * max(0, y - top))) / 9.8
+    return { x, y, z, vx: o.tx * S.v, vy, vz: o.tz * S.v, drag: S.v * t > far ? S.v / far : 0 }
+  }
   function fly(h) {
-    const q = S.air; q.vy -= 9.8 * h; q.x += q.vx * h; q.y += q.vy * h; q.z += q.vz * h
-    if (hypot(q.x - HEAP.x, q.z - HEAP.z) > HEAP.r * .5 && (q.x - HEAP.x) * q.vx + (q.z - HEAP.z) * q.vz > 0) q.vx = q.vz = 0
+    const q = S.air, k = Math.exp(-q.drag * h); q.vy -= 9.8 * h; q.vx *= k; q.vz *= k; q.x += q.vx * h; q.y += q.vy * h; q.z += q.vz * h
     if (q.y < top + .1) { S.on = false; on('framme', S.t, S.hits) }
   }
   c.at(S.s, o)
@@ -238,7 +242,7 @@ export function sideOf(K) {
   add('kaffe', K.coffee, 'Nattskiftets kaffe', K.coffee === 'klar' ? 'Göran gav mig kortet till personalhissen vid facklan' : K.coffee === 'kopp' ? 'Bär koppen till Göran i Södra kontrollen. Spring inte' : 'Göran vill ha kaffe från automaten i kontrollhuset, längst i väster', K.coffee === 'klar')
   add('facklan', K.note, 'Släck facklan', K.dark ? 'Äntligen mörkt' : `Först den som sjunger, söder om kloten. Sen den som gråter, bakom aulan. Sist den som fryser, öster om lastbilarna${K.turned ? `. ${K.turned} av 3` : ''}`, K.dark)
   add('loppet', K.race, 'Cykelloppet', `Bästa tid ${clock(K.race)}. Siv har ${clock(RIDERS[0].time)}`, K.race && K.race < RIDERS[0].time)
-  add('genvagen', K.ride || K.clean, 'Genvägen ner', `${K.clean ? 'Hela vägen utan en smäll' : `Kom ner på under ${CLEAN} sekunder utan att slå i en enda ventil`}${K.ride ? `. Bästa tid ${clock(K.ride)}` : ''}`, K.clean)
+  add('genvagen', K.ride || K.clean, 'Genvägen ner', `${K.clean ? 'Hela vägen utan en smäll' : 'Kom ner utan att slå i en enda ventil'}${K.ride ? `. Bästa tid ${clock(K.ride)}` : ''}`, K.clean)
   add('bowling', K.bowl, 'Nattskiftets bowling', `Bäst ${K.bowl} poäng. Siv har ${BOWLERS[0].points}`, K.bowl > BOWLERS[0].points)
   add('cisternerna', K.heard || K.tune, 'Cisternerna', K.tune ? 'De kan den utantill nu' : 'Spela högtalarens melodi på de sex cisternerna', K.tune)
   add('bensa', K.cat, 'Bensa', { efterlyst: 'Följ tassavtrycken från matsalen', spar1: 'Hon sprang österut. Följ avtrycken', spar2: 'Hon sprang igen. Följ avtrycken, förbi kloten', hungrig: 'Hon vill ha något. Titta i matsalens kylrum', fisk: 'Ge henne gäddan', famnen: 'Kör hem henne till korgen vid matsalen. Försiktigt', hemma: 'Bensa ligger i sin korg' }[K.cat], K.cat === 'hemma')
