@@ -33,11 +33,13 @@ describe('Snigel, driven and walked into', () => {
     // (a car doesn't fit in at the door)
     expect(free([[front + 3, door], [front - 1, door]], CAR.r)).toBe(false)
   })
-  test('the same as it stands on the map, turned, and not as the box round it all', () => {
-    const o = snigel({ height: () => 5, roadD: () => 99 }), a = -2.157, at = (x, z) => [500 + x * Math.cos(a) + z * Math.sin(a), 90 - x * Math.sin(a) + z * Math.cos(a)]
-    o.position.set(500, 5, 90); o.rotation.y = a
+  test.each([1, .82])('the same as it stands on the map, turned, at %p of its size, and not as the box round it all', k => {
+    const o = snigel({ height: () => 5, roadD: () => 99 }), a = -2.157, at = (x, z) => [500 + (x * Math.cos(a) + z * Math.sin(a)) * k, 90 + (z * Math.cos(a) - x * Math.sin(a)) * k]
+    o.position.set(500, 5, 90); o.rotation.y = a; o.scale.setScalar(k)
     const grid = solidGrid(meshFootprints([o], () => 5))
     expect(free(walk.map(p => at(...p)), WALKER.r, grid)).toBe(true)
     expect(grid.hit(...at(SNIGEL_PUMPS.X, SNIGEL_PUMPS.ISLANDS[0]), .1)).toBeTruthy()
+    // (what is in the way is as wide as it is drawn: just off a pump island's end is free)
+    expect(grid.hit(...at(SNIGEL_PUMPS.X + 3.2 + .1, SNIGEL_PUMPS.ISLANDS[0]), .05)).toBeFalsy()
   })
 })

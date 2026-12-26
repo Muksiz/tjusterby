@@ -345,13 +345,13 @@ function kiosk(D) {
 function square(w, d, groundY) {
   const D = drawer(groundY)
   basin(D)
-  cafe(D)
-  kiosk(D)
+  if (!CAFE.off) cafe(D)
+  if (!KIOSK.off) kiosk(D)
   for (const p of PLANTERS) planter(D, p)
   for (const [x, z, ry] of BENCHES) bench(D, x, z, ry)
   for (const [x, z] of LAMPS) lantern(D, x, z)
   for (const [x, z] of BINS) bin(D, x, z)
-  rack(D)
+  if (!RACK.off) rack(D)
   // drains in the walks, iron grates in a granite frame, and two round manhole covers
   for (const [x, z] of [[-14, 1.9], [14, -1.9], [2.1, 17], [-2.1, -17]]) {
     const y = D.surf(x, z)
@@ -373,7 +373,7 @@ function square(w, d, groundY) {
   }
   const g = new THREE.Group()
   g.add(mesh(paving(w, d, groundY), pavingMaterial(), { shadow: false }), mesh(merge(D.parts)))
-  const gl = mesh(merge(D.glass), MAT.glass, { shadow: false }), lm = mesh(merge(D.lamps), MAT.lamp, { shadow: false })
+  const gl = D.glass.length ? mesh(merge(D.glass), MAT.glass, { shadow: false }) : new THREE.Group(), lm = mesh(merge(D.lamps), MAT.lamp, { shadow: false })
   g.add(gl, lm)
   return g
 }
@@ -1036,7 +1036,7 @@ function seasonLayer(plan, groundY, crowns = true) {
     }
   }
   // bikes at the rack, but not in the snow; pigeons round the fountain and the benches
-  if (!winter) for (const [i, c] of [[0, C.blue], [1, C.red], [3, 0x2a2a2e]].slice(0, plan.season === 'summer' ? 3 : 2)) bike(D, RACK.x, RACK.z - RACK.len / 2 + i * RACK.len / 4 + .13, c)
+  if (!winter && !RACK.off) for (const [i, c] of [[0, C.blue], [1, C.red], [3, 0x2a2a2e]].slice(0, plan.season === 'summer' ? 3 : 2)) bike(D, RACK.x, RACK.z - RACK.len / 2 + i * RACK.len / 4 + .13, c)
   if (!winter) for (let i = 0; i < 9; i++) {
     const a = i * 2.3 + 1, r = 4.1 + hash(i, 5) * .9
     pigeon(D, Math.cos(a) * r, Math.sin(a) * r * .9, a * 3)

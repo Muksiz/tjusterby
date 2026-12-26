@@ -178,5 +178,11 @@ export function marketPlan(season) {
       hatColor: r.pick(['red', 'white', 'navy', 'grey', 'green', 'mustard']),
     })
   }
+  // (draft: a smaller square keeps only what stands on it)
+  if (HALF.w < 36) {
+    const on = o => Math.abs(o.x) < HALF.w - .8 && Math.abs(o.z) < HALF.d - .8
+    for (const k of ['tables', 'vans', 'fires', 'piles', 'extras', 'arches', 'leaves', 'people']) plan[k] = plan[k].filter(on)
+    plan.strings = []
+  }
   return plan
 }

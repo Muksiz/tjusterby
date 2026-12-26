@@ -15,7 +15,7 @@ import { roadSnowify } from './winter.js'
 import { CELLS, CL } from './roadsnow.js'
 import { finish } from './slices.js'
 import { BOARD, rng, lerp, clamp, smooth } from './geo.js'
-import { merge, box, cyl, MAT, instanced, clipRing, setLotAsphalt } from './kit.js'
+import { merge, box, cyl, MAT, instanced, clipRing, setLotAsphalt, asphaltLot } from './kit.js'
 import { TYPES, segsAt, lenOf, parkingBays, openEdge, widthAlong, THIN_TAR } from './roadgraph.js'
 import { carParts } from '../assets/vehicles/car.js'
 import { CAR_SIZE } from './vehicles.js'
@@ -525,13 +525,32 @@ export function bridges(L, S, half, group, own = null, parapet = 1.1, mouth = ()
       }
       const overE18 = own != null && L.map.roadOver?.some(o => o.id === own)
       const piers = []
-      for (let k = 0; k < run.length; k += 8) {
+      // (where a road runs along under it at a slant, no wall of a pier stands clear of that for a long way: there a beam
+      // under the deck on columns, those of them that do)
+      const cols = [], beams = []
+      let last = -99
+      for (let k = 0; k < run.length; k += 2) {
         const p = run[k], g = L.height(p.x, p.z), hgt = p.y - 1.3 - g
-        if (hgt < 2 || pierInTheWay(L, p, half, own) || overE18) continue
+        if (hgt < 2 || overE18 || p.s - last < 7.5) continue
+        const wet = [-1, 0, 1].some(o => L.isWater(p.x + p.rx * half * .8 * o, p.z + p.rz * half * .8 * o))
+        if (own == null && pierInTheWay(L, p, half, own)) continue
+        if (own != null && (wet || pierInTheWay(L, p, half, own))) {
+          if (p.s - last < 11 || hgt < 3) continue
+          const spots = (half > 4 ? [-.78, -.39, 0, .39, .78] : [-.6, .6]).map(o => { const x = p.x + p.rx * half * o, z = p.z + p.rz * half * o; return { x, z, o, free: !L.isWater(x, z) && L.railD(x, z) > 7 && !nearRoads(L, x, z, own, 1.6).some(([, , y]) => y < p.y - 1.3) } }), up = spots.filter(q => q.free)
+          // (enough of them, and on both sides of its middle or right under it)
+          if (up.length < 2 || (half > 4 && Math.min(...up.map(q => q.o)) > .1) || (half > 4 && Math.max(...up.map(q => q.o)) < -.1)) continue
+          const ry = Math.atan2(p.rx, p.rz)
+          for (const q of up) { const gy = L.height(q.x, q.z) - 1; cols.push({ x: q.x, y: gy, z: q.z, ry, sx: 1.1, sy: p.y - 2 - gy, sz: 1.1 }) }
+          beams.push({ x: p.x, y: p.y - 2.05, z: p.z, ry, sx: 1.5, sy: .8, sz: half * 2 * .86 })
+          last = p.s
+          continue
+        }
+        last = p.s
         piers.push({ x: p.x, y: g - 1, z: p.z, ry: Math.atan2(p.rx, p.rz), sx: 1.6, sy: hgt + 1, sz: half * 2 * .8 })
       }
       if (own == null && piers.length > 2 && L.map.railEndPiers?.some(([x, z]) => run.some(p => Math.hypot(p.x - x, p.z - z) < 8))) piers.splice(1, piers.length - 2)
       if (piers.length) group.add(instanced(box(1, 1, 1), M.bridge, piers))
+      if (cols.length) group.add(instanced(box(1, 1, 1), M.bridge, cols), instanced(box(1, 1, 1), M.bridge, beams))
       // at each end the outermost pier carried back under the deck to where it meets the ground: an abutment
       if (piers.length || overE18) {
         const idxOf = q => run.findIndex(p => p.x === q.x && p.z === q.z)
@@ -1164,6 +1183,20 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
         q.computeVertexNormals(); return q
       }
       paint.push(tg(line)); lip.push(tg(lipP))
+    }
+    // (each road's own edge line, which runs on straight to the ring, painted out from where the flare's line leaves it)
+    const outP = []
+    for (const m of mouths) for (const sd of m.sides) {
+      const R = Math.hypot(sd.arc[0][0] - sd.f[0], sd.arc[0][1] - sd.f[1]), t0 = Math.sqrt(Math.max(0, ro * ro - m.hw * m.hw)) - .9, t1 = sd.t1 - Math.min(1.7, R * .5), n = Math.ceil((t1 - t0) / .8)
+      const y0 = nd.y, y1 = sd.arc[0][2], at = (t, off) => { const w = Math.min(1, Math.max(0, (t - t0) / (sd.t1 - t0))); return [cx + m.u[0] * t + sd.n[0] * off, y0 + (y1 - y0) * w * w * (3 - 2 * w) + .055, cz + m.u[1] * t + sd.n[1] * off] }
+      for (let i = 0; i < n; i++) { const a = t0 + (t1 - t0) * i / n, b = t0 + (t1 - t0) * (i + 1) / n, q = [at(a, m.hw - .95), at(a, m.hw - .2), at(b, m.hw - .2), at(b, m.hw - .95)]; const up = (q[1][0] - q[0][0]) * (q[2][2] - q[0][2]) - (q[1][2] - q[0][2]) * (q[2][0] - q[0][0]) > 0; outP.push(...(up ? [q[0], q[2], q[1], q[0], q[3], q[2]] : [q[0], q[1], q[2], q[0], q[2], q[3]])) }
+    }
+    if (outP.length) {
+      const og = new THREE.BufferGeometry()
+      og.setAttribute('position', new THREE.Float32BufferAttribute(outP.flat(), 3)); og.setAttribute('uv', new THREE.Float32BufferAttribute(outP.flatMap(([x, , z]) => [x / 5, z / 24]), 2)); og.computeVertexNormals()
+      const col = new THREE.Color(0x6d6e70); og.setAttribute('color', new THREE.Float32BufferAttribute(outP.flatMap(() => [col.r, col.g, col.b]), 3)); og.deleteAttribute('uv')
+      const om = M.ringOut ??= asphaltLot(standardMat({ vertexColors: true, roughness: .72, metalness: .05, polygonOffset: true, polygonOffsetFactor: -10, polygonOffsetUnits: -10 }))
+      const o = new THREE.Mesh(og, om); o.receiveShadow = true; g.add(o)
     }
     // (round the ring between a road's way in and where its flare meets the ring, no edge line: the mouth is open there)
     const dA = (x, y) => Math.abs(Math.atan2(Math.sin(x - y), Math.cos(x - y)))

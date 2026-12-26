@@ -63,8 +63,8 @@ export function meshFootprints(roots, ground) {
     if (!root || !shown(root)) continue
     root.updateWorldMatrix(true, true)
     if (root.userData.solids) {
-      const e = root.matrixWorld.elements, a = Math.atan2(e[8], e[10])
-      for (const s of root.userData.solids) { _v.set(s.x, 0, s.z).applyMatrix4(root.matrixWorld); out.push({ ...s, x: _v.x, z: _v.z, a: a + (s.a ?? 0) }) }
+      const e = root.matrixWorld.elements, a = Math.atan2(e[8], e[10]), k = Math.hypot(e[0], e[1], e[2]), size = v => v && v * k
+      for (const s of root.userData.solids) { _v.set(s.x, 0, s.z).applyMatrix4(root.matrixWorld); out.push({ ...s, x: _v.x, z: _v.z, w: size(s.w), d: size(s.d), r: size(s.r), a: a + (s.a ?? 0) }) }
       continue
     }
     root.traverseVisible(m => {

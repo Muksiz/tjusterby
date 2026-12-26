@@ -4,12 +4,12 @@
 // animated night flare, smoke, sparks and entrance sign). The place names are drawn by the old board's overlay.
 import * as THREE from 'three/webgpu'
 import { marketSquare } from '../assets/buildings/market.js'
-import { MARKET, marketFloor, marketGround } from './props.js'
+import { MARKET, marketFloor, marketGround, BELL_TOWER_OFFSET } from './props.js'
 import { cathedral } from '../assets/buildings/cathedral.js'
 import { kungsportenStores } from '../assets/buildings/kungsporten.js'
 import { manor } from '../assets/buildings/manor.js'
 import { sight } from '../assets/buildings/sights.js'
-import { SIGHTS } from './sights.js'
+import { SIGHTS, sightOf } from './sights.js'
 import { part, merge, box, cyl, cone, MAT, mesh, instanced, signMesh } from './kit.js'
 import {
   TANK_WHITES, HEATER_STACK, rackParts, tankFarm, bunds, sphereSet, stack, flareStack, FLARE_H, flareFlame,
@@ -41,13 +41,16 @@ export function buildPlaces(scene, { sites }, yAt, { manorAt = null } = {}) {
     const [cx, cz, ca] = sites.cathedral
     const cat = put(cathedral(), sites.cathedral)
     g.catObj = cat
+    const k = globalThis.__church ?? 1
+    cat.scale.setScalar(k)
     // Ground the separate bell tower to the hillside height at its world coordinates so its steps sit flush
     const bt = cat.getObjectByName('bellTower')
     if (bt) {
+      if (globalThis.__core) { bt.position.x = BELL_TOWER_OFFSET[0]; bt.position.z = BELL_TOWER_OFFSET[1] }
       const c = Math.cos(ca), s = Math.sin(ca)
-      const bx = cx + bt.position.x * c + bt.position.z * s
-      const bz = cz - bt.position.x * s + bt.position.z * c
-      bt.position.y = yAt(bx, bz) - yAt(cx, cz)
+      const bx = cx + (bt.position.x * c + bt.position.z * s) * k
+      const bz = cz + (-bt.position.x * s + bt.position.z * c) * k
+      bt.position.y = (yAt(bx, bz) - yAt(cx, cz)) / k
     }
   }
   g.marketObj = put(marketSquare(MARKET.w, MARKET.d, marketGround(yAt)), MARKET.site)
@@ -58,7 +61,7 @@ export function buildPlaces(scene, { sites }, yAt, { manorAt = null } = {}) {
   // Tjusterby manor (world/towns.js placeManor), where the police come for the player and the envelopes leave from
   g.manorObj = manorAt ? put(manor(), [manorAt[0], manorAt[1], -.04]) : null
   // Borgå's sights (sights.js), each clicked and named by its id
-  g.sights = SIGHTS.map(({ id, x, z, a }) => { const m = put(sight(id), [x, z, a]); m.name = 'sight-' + id; m.userData.kind = 'sight'; m.userData.sight = id; return m })
+  g.sights = SIGHTS.map(({ id, x, z, a }) => { const m = put(sight(id), [x, z, a]); m.name = 'sight-' + id; m.userData.kind = 'sight'; m.userData.sight = id; m.scale.setScalar(sightOf(id).k ?? 1); return m })
   scene.add(g)
   return g
 }

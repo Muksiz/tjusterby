@@ -159,9 +159,41 @@ export const busStAt = (lx, lz) => {
 // the bay: BAY_W wider than the road for BAY_L either side of the stop, tapering back to the road's edge over BAY_T
 // more; the buses keep BAY_LANE out from the road's middle in it, and stop BAY_AT past the stop's middle
 export const BAY = { W: 3.6, L: 9, T: 9, LANE: 4.4, AT: 2 }
-export const snigelAt = (lx, lz) => {
-  const [x, z] = SITES.snigel, c = Math.cos(SITES.snigelFace), s = Math.sin(SITES.snigelFace)
+// (snigelK: the whole place that many times its size, the Borgå draft's a little smaller)
+export const snigelAt = (u, v) => {
+  const [x, z] = SITES.snigel, c = Math.cos(SITES.snigelFace), s = Math.sin(SITES.snigelFace), k = SITES.snigelK ?? 1, lx = u * k, lz = v * k
   return [x + lx * c + lz * s, z - lx * s + lz * c]
+}
+// a point on the map in Snigel's frame (snigelAt the other way round)
+export const snigelFrame = (px, pz) => {
+  const [x, z] = SITES.snigel, c = Math.cos(SITES.snigelFace), s = Math.sin(SITES.snigelFace), k = SITES.snigelK ?? 1, dx = px - x, dz = pz - z
+  return [(dx * c - dz * s) / k, (dx * s + dz * c) / k]
+}
+// The tankers' ways where Snigel lies along a street with a way in at each end of its front (SITES.snigelGates: [in, out],
+// their middles along x) instead of at the end of a road of its own: in off the street's near lane by the first, out by
+// the second across it onto the far one. line: the street's middle in Snigel's frame. As snigelTankWays's, each a point
+// about every unit; out from the loop's west side
+export function snigelGateWays(line, [gin, gout] = SITES.snigelGates) {
+  const T = SNIGEL_TANK, off = TYPES.vag.lane / (SITES.snigelK ?? 1), west = T.round.c[0] - T.round.r
+  // (the street's middle at x, and its way there towards -x)
+  const mid = x => {
+    let i = 1, best = Infinity
+    for (let k = 1; k < line.length; k++) { const d = Math.abs((line[k - 1][0] + line[k][0]) / 2 - x) + Math.abs((line[k - 1][1] + line[k][1]) / 2 - T.outZ) * .5; if (d < best) { best = d; i = k } }
+    const [a, b] = line[i - 1][0] > line[i][0] ? [line[i - 1], line[i]] : [line[i], line[i - 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), t = (x - a[0]) / (b[0] - a[0] || 1)
+    return { p: [x, a[1] + (b[1] - a[1]) * t], u: [(b[0] - a[0]) / l, (b[1] - a[1]) / l] }
+  }
+  // (side 1: the near lane, towards the lot; -1 the far one)
+  const lane = ({ p, u }, side) => [p[0] - u[1] * off * side * (u[0] < 0 ? -1 : 1), p[1] - Math.abs(u[0]) * off * side]
+  const cubic = (a, da, b, db, k0, k1) => {
+    const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1])), B = [a[0] + da[0] * k0, a[1] + da[1] * k0], C = [b[0] - db[0] * k1, b[1] - db[1] * k1]
+    return Array.from({ length: n + 1 }, (_, i) => { const t = i / n, v = 1 - t, w = [v * v * v, 3 * v * v * t, 3 * v * t * t, t * t * t]; return [0, 1].map(q => w[0] * a[q] + w[1] * B[q] + w[2] * C[q] + w[3] * b[q]) })
+  }
+  const from = mid(gin + 13), to = mid(gout + 17)
+  return {
+    inn: cubic(lane(from, 1), from.u, [gin - 12, T.inZ], [-1, 0], 11, 11),
+    out: cubic([west, 12], [0, 1], lane(to, -1), [-to.u[0], -to.u[1]], 15, 11),
+    leave: from.p, join: to.p,
+  }
 }
 // The natural ground with Snigel's lot (SNIGEL_TANK.lot) and the tankers' apron beside it (apron) levelled, eased back to
 // the ground round them: what its road (Snigels infart, lots.js) is laid on, so road, lot, apron and ground agree. At
@@ -181,8 +213,8 @@ export function siteGround(natural, level = null) {
   const [a0, a1, b0, b1] = SNIGEL_TANK.apron
   const top = level ?? lotTop(natural)
   return (x, z) => {
-    const nat = natural(x, z), dx = x - sx, dz = z - sz, lx = dx * c - dz * s, lz = dx * s + dz * c
-    const e = Math.min(Math.hypot(Math.max(0, x0 - lx, lx - x1), Math.max(0, z0 - lz, lz - z1)),
+    const nat = natural(x, z), dx = x - sx, dz = z - sz, K = SITES.snigelK ?? 1, lx = (dx * c - dz * s) / K, lz = (dx * s + dz * c) / K
+    const e = K * Math.min(Math.hypot(Math.max(0, x0 - lx, lx - x1), Math.max(0, z0 - lz, lz - z1)),
       Math.hypot(Math.max(0, a0 - lx, lx - a1), Math.max(0, b0 - lz, lz - b1)))
     if (e <= 0) return top
     const w = Math.abs(top - nat) * 2 + 4
@@ -406,6 +438,8 @@ export function snigelSolids() {
       [w / 2, w / 2 + d1 - d0, d1, d1 + .08],
       ...inside,
     ].map(box),
+    // (where it is drawn with a restaurant on the shop's back and a car wash behind the canopy: sites.js snigelMore)
+    ...SITES.snigelK ? [{ x: sx - w / 2 - 2.2, z: sz, w: 4.6, d: 9 }, { x: -5.4, z: -8, w: 13, d: 5.4 }] : [],
   ]
 }
 // Hax Bil & Plåt (SITES.haxGarage, sites.js haxGarage()): the workshop along the back (z -9 to -3), three doors in it at

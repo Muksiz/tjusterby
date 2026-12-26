@@ -1,10 +1,10 @@
 // The map check (Kartgenomgång, map.html #mckdlg, its own page map.html?dev&karta): the main map gone through
 // square by square (world/mapchunks.js), each seen from straight above and ticked off as fine or as having problems.
 // What is wrong is either marked on the map, a pin or a drawn line with a note (Märk problem), or put right by hand with
-// the map editor's tools (world/mapdrag.js: Vägar, Ny väg, Vägtyp, Höjd, Ta bort, Hus; its edits kept as the junction editor keeps them,
+// the map editor's tools (world/mapdrag.js: Vägar, Ny väg, Vägtyp, Höjd, Ta bort, Hus, Nytt hus; its edits kept as the junction editor keeps them,
 // junctionedit.js MAP_EDITS). It is all kept in the browser (KEPT) and exported as one text for whoever fixes the rest:
 // { rutor: { id: 'ok' | 'fel' }, problem: [{ nr, ruta, vid, punkter, text }], ändringar: the edits }.
-import { HELP, newRoadRow, roadTypeRow } from './junctionedit.js'
+import { HELP, newRoadRow, roadTypeRow, houseRow } from './junctionedit.js'
 import { chunkAt, nextChunk } from '../world/mapchunks.js'
 import { marksLeft } from '../world/taken.js'
 import TAKEN from '../world/taken.json'
@@ -83,12 +83,13 @@ export function mapCheck({ $, world }) {
   }
   const fresh = newRoadRow(world, t => say(t))
   const types = roadTypeRow(world)
-  $('#mckhelp').before(fresh.row, types.row)
+  const building = houseRow(world)
+  $('#mckhelp').before(fresh.row, types.row, building.row)
   function mode(m) {
     if (!world().mapEditMode(m)) return
     for (const b of dlg.querySelectorAll('[data-mc]')) b.setAttribute('aria-pressed', String(b.dataset.mc === m))
     $('#mckhelp').textContent = HELPS[m]
-    fresh.show(m === 'new'); types.show(m === 'type')
+    fresh.show(m === 'new'); types.show(m === 'type'); building.show(m)
   }
   const undo = () => { world()?.mapEditUndo?.(); show() }
   const text = () => JSON.stringify({ rutor: kept.done, problem: kept.marks.map(k => ({ nr: k.n, ruta: k.ruta, vid: k.vid, punkter: k.pts, text: k.text })), ändringar: world().mapEditsLocal() })
@@ -140,6 +141,8 @@ export function mapCheck({ $, world }) {
     },
     changed() { if (dlg.open) { show(); drawMap(); show() } },
     drawn(s) { if (dlg.open) fresh.drawn(s) },
+    chosen(t) { if (dlg.open) building.chosen(t) },
+    says(t) { if (dlg.open) say(t) },
     lift(dy) { if (dlg.open) say(dy == null ? '' : `${dy > 0 ? '+' : ''}${(dy * METRE).toFixed(1).replace('.', ',')} m`) },
   }
 }

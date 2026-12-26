@@ -77,6 +77,12 @@ export function layLots(N, env = {}, spurs = SPURS) {
 export function layAll(N, { rect, natural = () => 0, water = () => false, game = null, again = null }) {
   const on = (x, z) => x > rect.x0 + 4 && x < rect.x1 - 4 && z > rect.z0 + 4 && z < rect.z1 - 4 && !water(x, z), laid = []
   for (const sp of SPURS) {
+    // (one whose road is drawn by hand: from the roundabout through via)
+    // (vias: the ways to try, the first that can be laid is)
+    if (sp.via) {
+      for (const via of sp.vias ?? [sp.via]) { const l = layRingArm(N, { ...sp, via }, ringNear(N, sp.at(...sp.end)), { ground: natural }); if (l) { laid.push(l); break } }
+      continue
+    }
     // (again: a first run's list, the places as it fitted them; each road laid the same way, nothing moved)
     const was = again?.find(l => l.name === sp.name)
     if (again) {
@@ -106,7 +112,37 @@ export const RING_IN = 1.5
 // Every road into a roundabout on N run on in under its ring to RING_IN inside its edge: the map's import stops them at
 // the edge, which left a sliver of ground between road and ring. And level with the ring across its flared mouth
 // (ringflare.js, out to FLARE_REACH past the edge), easing back to the road's own grade over the next 'ease'. In place.
+// (draft: each arm straight out of the ring's middle for its first stretch, then eased into its own way: the flared mouths
+// (ringflare.js) are drawn for a road that leaves the ring straight, and on a bent one their kerbs stood out over the grass)
+function squareArms(N, straight = 8, back = 26) {
+  for (const sg of Object.values(N.segs)) for (const end of [0, 1]) {
+    const n = N.nodes[end ? sg.b : sg.a]
+    if (n?.kind !== 'ring') continue
+    const P = end ? sg.pts.slice().reverse() : sg.pts.slice(), R = p => Math.hypot(p[0] - n.x, p[1] - n.z), ro = n.ring.ro
+    let j = P.findIndex(p => R(p) > ro + back)
+    const whole = j < 0; if (whole) j = P.length - 1
+    const E = P[j], rE = R(E)
+    if (rE < ro + 3) continue
+    // (the way it leaves: towards a point a little out along it, or its other end when that is near)
+    const M = whole && rE < ro + 15 ? E : P.find(p => R(p) > ro + 11) ?? E, l = R(M), u = [(M[0] - n.x) / l, (M[1] - n.z) / l]
+    const yAt = r => { for (let i = 1; i < P.length; i++) { const a = R(P[i - 1]), b = R(P[i]); if (b >= r) { const t = b - a > 1e-6 ? Math.max(0, (r - a) / (b - a)) : 1; return P[i - 1][2] + (P[i][2] - P[i - 1][2]) * t } } return P.at(-1)[2] }
+    // (a short one that runs on through its other end in another road: curved into that one's way, no corner at the junction)
+    const last = whole && rE < ro + 15 ? N.nodes[end ? sg.a : sg.b] : null, head = [E[0] - n.x, E[1] - n.z].map(q => q / rE)
+    const on = last && last.kind !== 'ring' ? segsAt(N, last.id).filter(s => s !== sg).map(s => { const Q = s.a === last.id ? s.pts : [...s.pts].reverse(), q = Q[Math.min(3, Q.length - 1)], d = Math.hypot(q[0] - E[0], q[1] - E[1]) || 1; return [(q[0] - E[0]) / d, (q[1] - E[1]) / d] }).sort((a, b) => b[0] * head[0] + b[1] * head[1] - a[0] * head[0] - a[1] * head[1])[0] : null
+    const runs = on && on[0] * head[0] + on[1] * head[1] > .6 ? on : null
+    const out = [], r1 = Math.min(ro + (runs ? 3 : straight), rE - .5)
+    for (let r = ro - 1.5; r < r1; r += 1.5) out.push([n.x + u[0] * r, n.z + u[1] * r, yAt(Math.max(r, R(P[0])))])
+    const A = [n.x + u[0] * r1, n.z + u[1] * r1], D = Math.hypot(E[0] - A[0], E[1] - A[1])
+    if (D > 2) {
+      const q = P[Math.min(P.length - 1, j + 1)], w = P[Math.max(0, j - 1)], tl = Math.hypot(q[0] - w[0], q[1] - w[1]) || 1, v = runs ?? (whole && rE < ro + 15 ? u : [(q[0] - w[0]) / tl, (q[1] - w[1]) / tl]), m = Math.ceil(D / 1.5)
+      for (let i = 0; i < m; i++) { const t = i / m, t2 = t * t, t3 = t2 * t, a = 2 * t3 - 3 * t2 + 1, b = t3 - 2 * t2 + t, c = -2 * t3 + 3 * t2, d = t3 - t2, x = a * A[0] + b * D * u[0] + c * E[0] + d * D * v[0], z = a * A[1] + b * D * u[1] + c * E[1] + d * D * v[1]; out.push([x, z, yAt(Math.min(rE, Math.hypot(x - n.x, z - n.z)))]) }
+    }
+    out.push(...P.slice(j))
+    sg.pts = end ? out.reverse() : out
+  }
+}
 export function tuckRingArms(N, under = RING_IN, ease = 8) {
+  if (globalThis.__southOfOld) squareArms(N)
   for (const sg of Object.values(N.segs)) for (const end of [0, 1]) {
     const n = N.nodes[end ? sg.b : sg.a]
     if (n?.kind !== 'ring') continue
@@ -176,7 +212,7 @@ export function fitRing({ rect, end, out }, rb, roads, { ok = () => true, ground
 export function layRingArm(N, sp, rb, env = {}) {
   const E = sp.at(...sp.end)
   try {
-    const res = buildRoad(N, sp.type, { node: rb.id }, { at: E }, null, env, sp.name)
+    const res = buildRoad(N, sp.type, { node: rb.id }, { at: E }, sp.via ?? null, env, sp.name)
     for (const id of res.segs) {
       const sg = N.segs[id]
       if (sg.a !== rb.id && sg.b !== rb.id) continue

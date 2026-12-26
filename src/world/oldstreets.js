@@ -42,6 +42,7 @@ const square = Array.from({ length: 5 }, (_, i) => {
 })
 
 export function oldTownLanes(lanes, hill) {
+  if (globalThis.__core) return lanes.concat(OLD_STREETS)
   // Replace only the imported fragments inside the quarter. The approach
   // from the north already reaches the fork at the top of the hill.
   const keep = lanes.filter(l => !l.pts.every(([x, z]) => x >= 1705 && x <= 1825 && z >= 190 && z <= 328))

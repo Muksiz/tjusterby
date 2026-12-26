@@ -536,6 +536,7 @@ export function biltema() {
 // Snigel's apron between its lot and Snigels infart (SNIGEL_TANK): the road's own width (TYPES.vag), rounded into the
 // lot's east edge over `fillet` either side, as a kerb's corner would. How far a world point is outside it (< 0 inside)
 export function snigelApron(x, z) {
+  if (globalThis.__core) return 99 // (draft: cityaprons.js draws the whole mouth)
   const T = SNIGEL_TANK, [e, o] = T.road, l = Math.hypot(o[0] - e[0], o[1] - e[1]), u = [(o[0] - e[0]) / l, (o[1] - e[1]) / l]
   const [sx, sz] = SITES.snigel, c = Math.cos(SITES.snigelFace), s = Math.sin(SITES.snigelFace), dx = x - sx, dz = z - sz
   // (in the lot's frame: snigelAt the other way round)
@@ -549,6 +550,17 @@ export function snigelApron(x, z) {
 // the price sign: on the lot's green island behind the canopy (land.js SNIGEL_YARD.grass[0]), at its +x end, wholly on it
 // (its legs and boards, turned 45°, reach 1.94 each way)
 export const SIGN = SNIGEL_SIGN
+// (the new Borgå's, citydraft.js: as the station there has them, a restaurant built on to the shop's back and a car wash on the
+// strip towards the motorway; what they stand on: land.js snigelSolids)
+function snigelMore(sx, sz, sw) {
+  const U = ROAD_UP, x = sx - sw / 2 - 2.2, out = [part(box(4.6, 3.7, 9), 0x4a4f54, { x, y: U, z: sz }), part(box(5, .35, 9.6), 0xe1251b, { x, y: 3.7 + U, z: sz }), part(box(4.4, .1, 8.8), 0x7c7f80, { x, y: 4.05 + U, z: sz })]
+  for (const o of [-2.9, 0, 2.9]) out.push(part(box(.08, 2, 2.3), 0x9fc4d6, { x: x - 2.32, y: .9 + U, z: sz + o }))
+  const wx = -5.4, wz = -8
+  out.push(part(box(13, 4, 5.4), 0xf1efe8, { x: wx, y: U, z: wz }), part(box(13.3, .55, 5.7), 0xffd21f, { x: wx, y: 3.7 + U, z: wz }), part(box(13.35, .15, 5.75), 0xe1251b, { x: wx, y: 4.25 + U, z: wz }))
+  for (const s of [-1, 1]) out.push(part(box(.1, 3, 3.4), s < 0 ? 0x2b3238 : 0x39434a, { x: wx + s * 6.52, y: U, z: wz }), part(box(.12, .3, 3.9), 0x2f7fc8, { x: wx + s * 6.53, y: 3.05 + U, z: wz }))
+  for (let i = 0; i < 4; i++) out.push(part(box(2.1, 1.5, .08), 0x9fc4d6, { x: wx - 4.6 + i * 3.05, y: 1.4 + U, z: wz + 2.72 }))
+  return out
+}
 export function snigel(L) {
   const g = new THREE.Group()
   // (what of it is in the way: not the box round it all, canopy, sign and shop, which shut the whole forecourt)
@@ -645,6 +657,7 @@ export function snigel(L) {
       // (each pump: a red body, a dark display on each side, a yellow cap on top of it)
       [-1.7, 1.7].map(x => x + X).flatMap(x => [part(box(.6, 1.3, .9), R, { x, y: .3, z }), part(box(.66, .5, .96), Y, { x, y: 1.6, z }),
         part(box(.4, .45, .04), 0x1d2226, { x, y: 1.05, z: z + .47 }), part(box(.4, .45, .04), 0x1d2226, { x, y: 1.05, z: z - .47 })])),
+    ...(SITES.snigelK ? snigelMore(sx, sz, sw) : []),
     // the price sign on the grass behind the canopy (SIGN; clear of where the tankers turn)
     // (on two legs either side of the boards, along them: local x turned -45°)
     ...[-2.55, 2.55].map(d => part(box(.4, 14.6, .4), 0x7c7f80, { x: SIGN[0] + d * Math.SQRT1_2, z: SIGN[1] + d * Math.SQRT1_2, ry: -Math.PI / 4 })),
@@ -973,6 +986,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   const gupi = gupiMast(), gupiObj = at(gupi.group, ...SITES.tele, 2.3); gupiObj.visible = false
   const gupiLow = gupiHut(L, [SITES.tele[0], gupiObj.position.y + 6, SITES.tele[1]]); gupiLow.visible = false; scene.add(gupiLow)
   const snigelObj = at(snigel(L), ...SITES.snigel, SITES.snigelFace)
+  snigelObj.scale.setScalar(SITES.snigelK ?? 1)
   at(haxGarage(L), ...SITES.haxGarage, SITES.haxGarageA)
   // the salmon jumping in Borgå å below the fish ladder, while its upkeep is paid
   const salmon = emit.add({ x: SITES.damm[0] + 2, y: .2, z: SITES.damm[1] + 6, rate: 2.5, size: .9, grow: 0, life: .55, color: 0xe9b8a8, rise: 9, speed: 2.5, alpha: 1, on: false })
@@ -983,7 +997,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   for (let k = 0; k < 6; k++) { const p = person(k + 4, true); p.position.set(18 + (k % 3) * 2.4, 0, -6 + Math.floor(k / 3) * 2.6); p.rotation.y = -Math.PI / 2 + (k - 2.5) * .15; protest.add(p) }
   damm.add(protest)
   at(damm, ...SITES.damm, 0, 0); damm.visible = false
-  const swimObj = at(swimHall(), ...SITES.swim, .3) // (always there; it steams once the waste heat warms it: S.swim)
+  const swimObj = at(swimHall(), ...SITES.swim, SITES.swimA ?? .3) // (always there; it steams once the waste heat warms it: S.swim)
   const swimSteam = emit.add({ x: SITES.swim[0], y: L.height(...SITES.swim) + 11, z: SITES.swim[1], rate: 1.4, size: 4, grow: 14, life: 4, color: 0xffffff, rise: 4, drift: 1.5, alpha: .55, on: false })
   // the bus stop in Tjusterby (L.stops): the road wider on either side for a stretch, a bay for each way (asphalt from
   // the road's edge out to the bay's, a kerb along its back) and a shelter behind each; and Borgå busstation (shown with
@@ -996,7 +1010,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
     for (const b of stA.bays) stops.push(at(busStop(), ...b.shelter, b.shelterA, .1))
   }
   // and Borgå busstation, where they turn round
-  stops.push(at(busStation(L), ...SITES.busSt, SITES.busStA))
+  if (!globalThis.__busFixed) stops.push(at(busStation(L), ...SITES.busSt, SITES.busStA)) // (draft: cityscene.js has its own)
   stops.forEach(s => { s.visible = false })
 
   // protesters
@@ -1250,7 +1264,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
       depotObj.visible = !!S.depot
       plant.set(S.strom)
       // Biltema: at once without the animation (a load, a new game), else built in update (updateBiltema)
-      bilWant = !!S.biltema
+      bilWant = !!S.biltema || !!globalThis.__biltemaA // (draft: shown to judge its place)
       if (!S.animate || !bilWant) setBiltema(bilWant)
       benkkuObj.visible = !!S.benkku; statue.set(S.benkku === 'down', false)
       gupiObj.visible = !!S.gupi; gupi.mast.visible = S.gupi === 'mast'
@@ -1261,7 +1275,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
       schaktObj.visible = S.grav > 0; yard.set(Math.min(S.grav || 0, SCHAKT_MAX), S.kross)
       rinkObj.visible = !!S.rink
       swimSteam.on = !!S.swim
-      stops.forEach(s => { s.visible = !!S.busStops })
+      stops.forEach(s => { s.visible = !!S.busStops || !!globalThis.__biltemaA })
       const n = Math.min(people.length, Math.round(S.ang / 7))
       people.forEach((p, i) => { p.p.visible = i < n })
       // 3 tractors at the start of the blockade, one more for every 10 % of anger above it, up to 8

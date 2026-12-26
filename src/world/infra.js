@@ -304,18 +304,24 @@ export function dirtWorks(L, group, HAULS, TIPS, stopSpurs = []) {
   // (the ground's highest round (x, z): the terrain's triangles lie over the heights between its vertices, so a thing laid
   // on the ground at a point's own height dips under it nearby)
   const gndMax = (x, z, d = .8) => Math.max(...[[0, 0], [d, 0], [-d, 0], [0, d], [0, -d], [d * .7, d * .7], [-d * .7, -d * .7], [d * .7, -d * .7], [-d * .7, d * .7]].map(([u, v]) => Math.max(L.height(x + u, z + v), L.groundY ? L.groundY(x + u, z + v) : -Infinity)))
+  // (the height of the road nearest (x, z))
+  const roadNearY = (x, z) => { let d = 9, y = null; for (const r of L.roads) for (const p of r.line) { const e = Math.hypot(p[0] - x, p[1] - z); if (e < d && p[2] != null) { d = e; y = p[2] } } return y }
   // (patch: the dig's round of earth at its end, { x, z, R }; else R 11 round the end)
   const dirtRoad = (a, b, patch = null) => {
     const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 2), pts = Array.from({ length: n + 1 }, (_, i) => [lerp(a[0], b[0], i / n), lerp(a[1], b[1], i / n)]).filter(p => L.roadD(p[0], p[1]) > -1), g = new THREE.Group()
     if (pts.length < 2) return g
-    // (across it in a few strips, each vertex over the ground's highest near it)
-    const band = (v0, v1, lift, mat) => {
-      const pos = [], idx = [], cols = Math.max(1, Math.ceil((v1 - v0) / 1.3)), W = cols + 1
+    // (across it in a few strips, each vertex over the ground's highest near it, its edges tucked in under the grass. Where
+    // it leaves the road it is level with that and widens into its edge on both sides, as a lane's mouth does)
+    const FLARE = 4, along = pts.map((p, i) => i ? Math.hypot(p[0] - pts[0][0], p[1] - pts[0][1]) : 0), wide = s => 1 + .75 * Math.max(0, 1 - s / FLARE) ** 2
+    const roadTop = L.roadD(...pts[0]) < 1.5 ? roadNearY(pts[0][0], pts[0][1]) : null
+    const band = (v0, v1, lift, mat, edge = false) => {
+      const pos = [], idx = [], cols = Math.max(1, Math.ceil((v1 - v0) / 1.3)) + (edge ? 2 : 0), W = cols + 1
       pts.forEach((p, i) => {
-        const q = pts[Math.min(pts.length - 1, i + 1)], o = pts[Math.max(0, i - 1)], l = Math.hypot(q[0] - o[0], q[1] - o[1]) || 1, r = [-(q[1] - o[1]) / l, (q[0] - o[0]) / l]
+        const q = pts[Math.min(pts.length - 1, i + 1)], o = pts[Math.max(0, i - 1)], l = Math.hypot(q[0] - o[0], q[1] - o[1]) || 1, r = [-(q[1] - o[1]) / l, (q[0] - o[0]) / l], k = wide(along[i]), t = roadTop == null ? 0 : Math.max(0, 1 - along[i] / 5)
         for (let c = 0; c <= cols; c++) {
-          const v = lerp(v0, v1, c / cols), x = p[0] + r[0] * v, z = p[1] + r[1] * v
-          pos.push(x, gndMax(x, z, .6) + lift, z)
+          const out = edge && (c === 0 || c === cols), v = (edge ? out ? (c ? v1 + .5 : v0 - .5) : lerp(v0, v1, (c - 1) / (cols - 2)) : lerp(v0, v1, c / cols)) * (edge ? k : 1), x = p[0] + r[0] * v, z = p[1] + r[1] * v
+          const y = out ? L.height(x, z) - .25 : gndMax(x, z, .6) + lift
+          pos.push(x, out ? y : lerp(y, Math.max(L.height(x, z) + lift, roadTop - .04 + (lift - .07)), t * t * (3 - 2 * t)), z)
         }
         if (i) for (let c = 0; c < cols; c++) { const k = W * i + c, j = k - W; idx.push(j, j + 1, k, k, j + 1, k + 1) }
       })
@@ -324,14 +330,14 @@ export function dirtWorks(L, group, HAULS, TIPS, stopSpurs = []) {
       const m = new THREE.Mesh(geo, mat); m.receiveShadow = true
       return m
     }
-    g.add(band(-2.6, 2.6, .07, dirtMat), band(-1.35, -.8, .09, rutMat), band(.8, 1.35, .09, rutMat))
+    g.add(band(-2.6, 2.6, .07, dirtMat, true), band(-1.35, -.8, .09, rutMat), band(.8, 1.35, .09, rutMat))
     // (and at its end the dig: a patch of bare earth where the trucks turn round and are loaded, the excavator beside)
     {
       // (in rings, each vertex over the ground's highest near it, so the ground never shows through between them)
       const [ex, ez] = patch ? [patch.x, patch.z] : pts.at(-1), R = patch?.R ?? TIP_R, N = 28, RINGS = 6, pos = [ex, gndMax(ex, ez, .6) + .06, ez], idx = []
       for (let r = 1; r <= RINGS; r++) for (let k = 0; k < N; k++) {
         const a = k / N * Math.PI * 2, rr = R * (1 + .12 * Math.sin(a * 3 + 1.3)) * r / RINGS, x = ex + Math.cos(a) * rr, z = ez + Math.sin(a) * rr
-        pos.push(x, gndMax(x, z, .6) + .06, z)
+        pos.push(x, r === RINGS ? L.height(x, z) - .3 : gndMax(x, z, .6) + .06, z)
       }
       for (let k = 0; k < N; k++) idx.push(0, 1 + (k + 1) % N, 1 + k)
       for (let r = 1; r < RINGS; r++) for (let k = 0; k < N; k++) {
@@ -366,7 +372,7 @@ export function dirtWorks(L, group, HAULS, TIPS, stopSpurs = []) {
       pos.push(pc[0], gndMax(pc[0], pc[1], .6) + .06, pc[1])
       for (let k = 1; k <= RINGS; k++) for (let j = 0; j < SEG; j++) {
         const t = j / SEG * Math.PI * 2, x = pc[0] + Math.cos(t) * 6 * k / RINGS, z = pc[1] + Math.sin(t) * 6 * k / RINGS
-        pos.push(x, gndMax(x, z, .6) + .06, z)
+        pos.push(x, gndMax(x, z, .6) + .065, z)
       }
       for (let j = 0; j < SEG; j++) idx.push(0, 1 + (j + 1) % SEG, 1 + j)
       for (let k = 1; k < RINGS; k++) for (let j = 0; j < SEG; j++) {
