@@ -18,7 +18,7 @@ export const PLACES = {
     async load() { const [m, q, land] = await Promise.all([import('../world/oil/oilworld.js'), import('./nasteworld.js'), loadLand().catch(err => { console.error(err); return null })]); return o => m.buildOilWorld({ ...o, surroundings: land && landView(land), mission: o.hooks.ready(q.createNasteWorld(o.naste, o.hooks)) }) },
   },
   // the simhall in the morning, with what goes on there (swimworld.js)
-  simmaren: { map: () => import('../world/bath/bathmap.js'), at: MISSIONS.simmaren.at, entering: 'Du går in i Borgå simhall…', async load() { const [m, land] = await Promise.all([import('../world/bath/bathworld.js'), loadTown()]); return o => m.buildBathWorld({ ...o, surroundings: land && { ...land, season: climateOf('simmaren').season } }) } },
+  simmaren: { map: () => import('../world/bath/bathmap.js'), at: MISSIONS.simmaren.at, entering: 'Du går in i Borgå Simhall…', async load() { const [m, land] = await Promise.all([import('../world/bath/bathworld.js'), loadTown()]); return o => m.buildBathWorld({ ...o, surroundings: land && { ...land, season: climateOf('simmaren').season } }) } },
   // (the map in a frame: at: where one comes out)
   ute: { entering: 'Går ut…', async load() { const m = await import('./outing.js'); return o => m.openOuting(o) } },
   // (the place only: its mission, and the way there from the computer, are not made yet: /?dev&place=emsalo)

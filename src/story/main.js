@@ -111,7 +111,7 @@ function closeNote() { if (!$('#paper').hidden) { $('#paper').hidden = true; con
 const queued = []
 // (walking: in first person out there, not over the map; atWheel: the car driven, or null)
 let film = false, walking = false, atWheel = null
-function clearHud() { if ($('#artdlg').open) $('#artdlg').close(); timers.clear(); swimHud.show(false); hud(null); $('#line').hidden = $('#note').hidden = $('#away').hidden = $('#shoot').hidden = $('#paper').hidden = $('#meter').hidden = true; onClosed = null; $('#black').style.opacity = 0; zoom.drop(); queued.length = 0 }
+function clearHud() { if ($('#artdlg').open) $('#artdlg').close(); timers.clear(); swimHud.show(false); hud(null); $('#line').hidden = $('#note').hidden = $('#shoot').hidden = $('#paper').hidden = $('#meter').hidden = true; onClosed = null; $('#black').style.opacity = 0; zoom.drop(); queued.length = 0 }
 
 // ---------- the renderer ----------
 let renderer, camera, el, lock, budget = null, swim = null, res = 1, clock = 0, last = 0, naste = null, nasteWorld = null, shot = null, settling = null, frames = 0, busy = false
@@ -147,6 +147,8 @@ const switcher = createPlaceSwitch(PLACES, {
     naste = nasteWorld = swim = atlas = null; forgetDrawn(renderer)
     // (at home it is the game's own hour again, whatever a level made of it)
     if (id === 'home') S.tod = null
+    // (and after a swim the bag stands by the door again, for the next one)
+    if (id === 'home' && S.missions.simmaren.begun) S.missions.simmaren.out = false
     if (id !== 'ute') nightfall.drop()
     const made = await PLACES[id].load(), make = async o => putBack(await made(o))
     atlas = PLACES[id].map ? await PLACES[id].map() : null
@@ -172,7 +174,7 @@ const switcher = createPlaceSwitch(PLACES, {
     try { await renderer.compileAsync(p.scene, camera) } catch { /* compiled when it is first drawn */ }
     for (const o of hidden) o.frustumCulled = true
   },
-  show(p, id) { for (const h of document.querySelectorAll('.hud')) h.dataset.theme = id; $('#away').hidden = id === 'home' || id === 'ute' || id === 'raffinaderi'; text($('#away'), id === 'simmaren' ? 'Till bilen' : 'Åk hem'); $('#shoot').hidden = id !== 'raffinaderi'; swimHud.show(id === 'simmaren') },
+  show(p, id) { for (const h of document.querySelectorAll('.hud')) h.dataset.theme = id; $('#shoot').hidden = id !== 'raffinaderi'; swimHud.show(id === 'simmaren') },
   hide() { hud(null) },
   mapOn() {},
   // (a few frames drawn behind the veil)
@@ -193,6 +195,7 @@ const youAt = () => switcher.id === 'ute' ? outYou?.board === 'main' ? [outYou.x
 // into the car at home, and off (wherever it was left: whoever sets out from home has it)
 function driveOff(kind = CAR) {
   recall(S, kind)
+  if (S.missions.simmaren.out) S.tod = climateOf('simmaren').tod
   return leaveFor('ute', 'hem', kind)
 }
 async function go(to) {
@@ -229,12 +232,9 @@ function arrived(to) {
 
 // ---------- the morning swim (swim.js) ----------
 const swimHud = createSwimHud({ timers, cleared: () => S.missions.simmaren.cleared, sfx })
-async function takeBag() {
-  if (busy) return
-  S.missions.simmaren.out = true; S.tod = climateOf('simmaren').tod; save()
-  await cover('Nästa morgon, strax före sex…', 'ute')
-  driveOff()
-}
+// The bag by the door taken: from now on the way in the car leads to the hall, and its doors are open (drive.js). The player
+// stays where they are, and walks out to the car; it is morning on the way (driveOff)
+function takeBag() { S.missions.simmaren.out = true; save() }
 async function buildSwim() {
   const { createSwimWorld } = await import('./swimworld.js'), kept = S.missions.simmaren
   S.tod = climateOf('simmaren').tod
@@ -271,7 +271,6 @@ function heardOutside(m) {
   // (asked for while the veil is still going up, it is done after)
   if (m.go) { if (pause.open) resume(); for (const k in m.cars) place(S, k, m.cars[k]); save(); const off = () => { if (busy) setTimeout(off, 100); else go(m.go) }; off() }
 }
-$('#away').addEventListener('click', e => { e.currentTarget.blur(); if (switcher.id === 'simmaren') leaveSwim(); else goHome() })
 // (by touch: a key's name is not shown, the words themselves are pressed. touch.css)
 $('#shoot').addEventListener('click', () => shoot())
 const shoot = () => { if (switcher.id === 'raffinaderi' && !busy) nasteWorld?.shoot() }

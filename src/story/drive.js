@@ -41,8 +41,8 @@ export const FADE = .5
 // editor's mail has come, so the hole is there to be used; done: whether the mission is, so nothing sends the player there
 // and no film plays, but the hole can still be used; nightfall: whether night has fallen in the film. That happens once in a
 // game: from then on the men are gone whatever the hour, and the clock is left alone; swim: on the way to a morning swim
-// instead (swim.js)
-export function createOuting({ tod = START_T, seen = false, job = true, done = false, nightfall = false, swim = false } = {}) {
+// instead (swim.js), so its doors are open; swum: come out from it again, so nothing leads there any more
+export function createOuting({ tod = START_T, seen = false, job = true, done = false, nightfall = false, swim = false, swum = false } = {}) {
   // (open: the men are gone from the hole)
   let was = null, by = false, fading = 0, open = nightfall || isDark(tod) || tod >= NIGHT_T
   const o = {
@@ -75,7 +75,7 @@ export function createOuting({ tod = START_T, seen = false, job = true, done = f
       return open && job && inHole(x, z) ? { id: 'raffinaderi', near: false, enter: true } : null
     },
     // where the player is to go now, or null
-    get target() { return swim ? poolDoor() : job && !done && (open || !seen) ? HOLE : null },
+    get target() { return swim && !swum ? poolDoor() : job && !done && (open || !seen) ? HOLE : null },
   }
   return o
 }

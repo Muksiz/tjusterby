@@ -21,7 +21,9 @@ export function goOutside(world, params) {
   let kept = null
   try { kept = JSON.parse(params.get('kept')) } catch { /* as if there were none */ }
   const num = +(kept?.tod ?? params.get('tod')), start = START[params.get('at')] ?? START.hem
-  const out = createOuting({ tod: num > 0 && num < 1 ? num : START_T, seen: params.get('seen') === '1' || !!kept?.seen, job: params.get('job') !== '0', done: params.get('done') === '1', nightfall: params.get('nightfall') === '1', swim: params.get('swim') === '1' })
+  // (come out of the hall: the way does not lead back in)
+  const swum = kept ? !!kept.swum : params.get('at') === 'simhall'
+  const out = createOuting({ tod: num > 0 && num < 1 ? num : START_T, seen: params.get('seen') === '1' || !!kept?.seen, job: params.get('job') !== '0', done: params.get('done') === '1', nightfall: params.get('nightfall') === '1', swim: params.get('swim') === '1', swum })
   let guest = null, gone = false, told = 0, was = null
   // (home: the map is seen from above and the player is in the house still, out through its front door)
   const me = { x: start.x, z: start.z, board: 'main', yaw: start.yaw, drive: null, home: start === START.hem, ...kept?.me }
@@ -92,7 +94,7 @@ export function goOutside(world, params) {
   return {
     you: () => guest.you(), back: () => guest.back(),
     // where the player is and what it is like there, for a page loaded again (JSON)
-    keep: () => ({ tod: out.tod, seen: out.seen, cars: world.cars(), me, homeward: !!homeward, at: world.keep() }),
+    keep: () => ({ tod: out.tod, seen: out.seen, cars: world.cars(), me, homeward: !!homeward, swum, at: world.keep() }),
     // done when the player is where they were, or where one comes out if that can't be
     ready: kept?.at ? world.putBack(kept.at).catch(err => { console.error(err); return false }).then(ok => { if (!ok) begin() }) : Promise.resolve(),
   }

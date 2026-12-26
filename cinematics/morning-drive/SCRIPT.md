@@ -1,9 +1,9 @@
 # Morning drive
 
-Opening cinematic for the story's second mission, *Sista simmaren*. Plays once when the player picks up the swimming bag by the front door at home, bridging directly into Borgå simhall.
+Opening cinematic for the story's second mission, *Sista simmaren*. Written before the player drove there in the game: taking the bag now only opens the hall, and the GPS leads there (docs/story-mode.md). Not built.
 
 - **Length:** ~25–30 s (2560 × 1440, 60 fps)
-- **Trigger:** Taking the swimming bag at home after finishing Mission 1
+- **Trigger:** none for now
 - **Tone:** Quiet, cool, early-morning calm—no dialogue, no haste
 
 ## Beats
