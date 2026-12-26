@@ -48,9 +48,9 @@ const MAKE = {
     for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; m.add(rod([x + Math.cos(a) * .125, y - .14, z + Math.sin(a) * .125], [x + Math.cos(a) * .155, y + .26, z + Math.sin(a) * .155], .008, 5), IRON) }
     m.lit(orb(.085, 2), tone(l.c), { x, y: y + .04, z, sy: 1.4 }, 3.4)
   },
-  cove(m, l) { if (l.room === 'grotta') m.lit(orb(.06, 2), tone(l.c), { x: l.x, y: l.y, z: l.z }, 2) },
   tube(m, l, top) { const { x, y, z, w } = l; m.add(bevel(w + .1, .05, .16, .01), WHITE, { x, y: top - .05, z }, 'plain', { rough: .4 }); for (const s of [-1, 1]) { m.lit(rod([x - w / 2, top - .085, z + s * .045], [x + w / 2, top - .085, z + s * .045], .019, 10), tone(l.c), {}, 4.6); for (const e of [-1, 1]) m.add(bevel(.03, .06, .06, .006), WHITE, { x: x + e * (w / 2 + .012), y: top - .115, z: z + s * .045 }, 'plain') } void y },
-  flame() {}, under() {}, ember() {}, spill() {},
+  // (these only light: what they shine from is hidden, or made elsewhere)
+  cove() {}, flame() {}, under() {}, ember() {}, spill() {},
   // a jellyfish of blown glass: a scalloped bell, clear at its crown and deep in colour between its ribs, four rings showing
   // through it, a frill, threads from its rim and ruffled arms from its middle. It gives light and takes none, so its shape
   // is painted into it (glaze: how bright each corner is)

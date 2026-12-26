@@ -167,10 +167,11 @@ export function buildRefinery(scene, plan, heightAt, emit, { sign = null } = {})
       ry = Math.max(ry, heightAt(run.from[0] + (run.to[0] - run.from[0]) * t, run.from[1] + (run.to[1] - run.from[1]) * t))
     }
     steel.push(...rackParts(path, { loop, drop: true }).map(q => q.translate(0, ry, 0)))
-    // (a lamp under its top tier every RACK_LAMP along it)
+    // (a lamp hung under its top tier every RACK_LAMP along it)
     for (const run of rackRuns(path)) for (let s = 4; s < run.len - 2; s += RACK_LAMP) {
       const u = s / run.len
-      lamps.push(part(box(.5, .12, .3), 0xffffff, { x: run.from[0] + (run.to[0] - run.from[0]) * u, z: run.from[1] + (run.to[1] - run.from[1]) * u, y: ry + TIER[1] - .95 }))
+      const x = run.from[0] + (run.to[0] - run.from[0]) * u, z = run.from[1] + (run.to[1] - run.from[1]) * u, y = ry + TIER[1] - .95
+      lamps.push(part(box(.5, .12, .3), 0xffffff, { x, z, y })); steel.push(part(box(.08, .85, .08), 0x6f787c, { x, z, y: y + .1 }))
     }
   }
   // the light masts: a pole, a head and its ring of lamps

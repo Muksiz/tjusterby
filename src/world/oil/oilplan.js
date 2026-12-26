@@ -202,7 +202,7 @@ function spheres(s) {
     s.lathe(x, cy, zs, Array.from({ length: 13 }, (_, i) => { const a = -Math.PI / 2 + i / 12 * Math.PI; return [rad * Math.cos(a), rad * Math.sin(a)] }), C.white, { seg: 32 }); s.post(x, zs, rad * .96, cy - rad * .5, y, { dome: rad })
     for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283 + .39, u = Math.cos(a) * rad * .96, w = Math.sin(a) * rad * .96; s.lathe(x + u, 0, zs + w, [[.36, 0], [.3, cy]], C.white, { seg: 8 }); s.post(x + u, zs + w, .36, 0, cy); const e = a + .785; s.bar(x + u, 1, zs + w, x + Math.cos(e) * rad * .96, cy - 2, zs + Math.sin(e) * rad * .96, .08, C.steel) }
     s.floor(x - 1.8, zs - 1.8, x + 1.8, zs + 1.8, y + .3, { rail: { n: true, s: true, e: [[zs - .65, zs + .65]], w: [[zs - .65, zs + .65]] } }); s.cyl(x, y + .3, zs, .35, 1, C.red, { seg: 10 }); s.lamp(x + 1.5, y + 3, zs + 1.5, 'cold', 1.6); s.bar(x + 1.7, y + .3, zs + 1.7, x + 1.7, y + 3, zs + 1.7, .06, C.steel); s.steam(x, y + 1.5, zs, .3, { rise: 1, size: .7 })
-    s.pipe([[x, 1, zs], [x, 2, zs], [x, 2, zs + rad + 2], [x, 0, zs + rad + 2]], .3, C.green); s.lamp(x, 3.8, zs, 'green', 1.6)
+    s.pipe([[x, 1, zs], [x, 2, zs], [x, 2, zs + rad + 2], [x, 0, zs + rad + 2]], .3, C.green); s.lamp(x, cy - rad - .17, zs, 'green', 1.6)
   }
   for (let i = 0; i < SPHERES.length - 1; i++) catwalk(s, X(SPHERES[i].x) + 1.75, zs, X(SPHERES[i + 1].x) - 1.75, zs, y + .3)
   const x0 = X(SPHERES[0].x)
@@ -214,9 +214,11 @@ function cooler(s, w, d, h) {
   for (let y = 1.6; y < h - 2; y += .7) for (const e of [-1, 1]) s.bar(-w / 2, y, e * (d / 2 + .15), w / 2, y, e * (d / 2 + .15), .5, C.conc2, { h: .07 })
   s.floor(-w / 2, -d / 2, w / 2, d / 2, h, { see: false, p: C.conc, thick: .3, rail: { n: true, s: true, e: true, w: [[-d / 2 + .1, -d / 2 + 1.5]] } })
   s.at(-w / 2 - 2.4, 0, -d / 2 + 3.85, 0, () => stairTower(s, [LEVELS[0], h], 'e')); s.floor(-w / 2 - 1.1, -d / 2 + .05, -w / 2 + .05, -d / 2 + 1.5, h)
-  for (let k = 0; k < 4; k++) { const x = -w / 2 + (k + .5) * w / 4, q = d * .33; s.lathe(x, h, 0, [[q * 1.12, 0], [q * .96, 1.6], [q * 1.05, 3.4], [q * .98, 3.4], [q * .9, 1.6], [q * 1.05, 0]], C.white, { seg: 28 }); s.post(x, 0, q * 1.1, h, h + 3.4); for (let i = -3; i < 4; i++) { const u = i * q * .27, l = Math.sqrt(q * q - u * u); s.bar(x + u, h + 3.36, -l, x + u, h + 3.36, l, .05, C.dark, { fine: true }); s.bar(x - l, h + 3.36, u, x + l, h + 3.36, u, .05, C.dark, { fine: true }) } s.fan(x, h + 1.7, 0, q * .86); s.steam(x, h + 3.8, 0, 2.6, { rise: 3, size: 4.4 }); s.lamp(x + w / 8, h + 2.8, d / 2 - .4, 'cold', 1.6) }
-  for (const e of [-1, 1]) for (let k = -1; k < 2; k++) s.lamp(k * w * .3, 5, e * (d / 2 + 2.2), 'green', 1.6)
+  for (let k = 0; k < 4; k++) { const x = -w / 2 + (k + .5) * w / 4, q = d * .33; s.lathe(x, h, 0, [[q * 1.12, 0], [q * .96, 1.6], [q * 1.05, 3.4], [q * .98, 3.4], [q * .9, 1.6], [q * 1.05, 0]], C.white, { seg: 28 }); s.post(x, 0, q * 1.1, h, h + 3.4); for (let i = -3; i < 4; i++) { const u = i * q * .27, l = Math.sqrt(q * q - u * u); s.bar(x + u, h + 3.36, -l, x + u, h + 3.36, l, .05, C.dark, { fine: true }); s.bar(x - l, h + 3.36, u, x + l, h + 3.36, u, .05, C.dark, { fine: true }) } s.fan(x, h + 1.7, 0, q * .86); s.steam(x, h + 3.8, 0, 2.6, { rise: 3, size: 4.4 }); s.bar(x + w / 8, h, d / 2 - .1, x + w / 8, h + 2.9, d / 2 - .1, .07, C.steel); s.lamp(x + w / 8, h + 2.8, d / 2 - .25, 'cold', 1.6) }
+  for (const e of [-1, 1]) for (let k = -1; k < 2; k++) { s.bar(k * w * .3, 4.6, e * d / 2, k * w * .3, 5.12, e * (d / 2 + 2.2), .08, C.steel); s.lamp(k * w * .3, 5, e * (d / 2 + 2.2), 'green', 1.6) }
 }
+// the truck park's lamp posts, [x, z] each
+export const PARK_LAMPS = [34, 92, 120].flatMap(z => [0, 3, 6, 9].map(i => [LOTS[i].x + 2.8, z]))
 function terminal(s) {
   const [x0, z0, x1, z1] = R(CANOPY), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, h = 7.4
   s.chunk('terminal')
@@ -234,9 +236,9 @@ function terminal(s) {
     s.sign(String(i + 1), x0 - .3, 6.2, Z(b), 1.3, 1.3, -Math.PI / 2, { bg: '#ffd23a', fg: '#16221d', glow: .8 })
   })
   s.box(cx, 0, z1 + 1.2, 34, .22, 2.4, C.conc); for (const e of [-14, 0, 14]) { s.bar(cx + e, 0, z1 - .6, cx + e, h, z1 - .6, .5, C.steel); s.post(cx + e, z1 - .6, .34, 0, h) }
-  // the truck park: its lamps on tall posts down the middle
+  // the truck park: its lamps on tall posts at the ends of the lines between the bays, clear of the ways in, out and along
   s.chunk('park')
-  for (let x = PARK[0] + 4; x < PARK[2]; x += 15) for (const z of [31, 83, 132]) { s.lathe(x, 0, z, [[.18, 0], [.1, 11]], C.alu2, { seg: 8 }); s.post(x, z, .24, 0, 8); s.bar(x - 1.4, 11, z, x + 1.4, 11, z, .12, C.alu2); for (const e of [-1.4, 1.4]) s.lamp(x + e, 10.9, z, 'sodium', 3.4) }
+  for (const [x, z] of PARK_LAMPS) { s.lathe(x, 0, z, [[.18, 0], [.1, 11]], C.alu2, { seg: 8 }); s.post(x, z, .24, 0, 8); s.bar(x - 1.4, 11, z, x + 1.4, 11, z, .12, C.alu2); for (const e of [-1.4, 1.4]) s.lamp(x + e, 10.9, z, 'sodium', 3.4) }
   s.sign('NÄSTE  ·  LASTBILSPARKERING', PARK[0] + 13, 5.2, PARK[1] + 1, 11, 1.2, Math.PI, { bg: NASTE_CSS, fg: '#ffffff', glow: .8, double: true }); for (const e of [8, 18]) { s.bar(PARK[0] + e, 0, PARK[1] + 1.1, PARK[0] + e, 5.8, PARK[1] + 1.1, .14, C.steel); s.post(PARK[0] + e, PARK[1] + 1.1, .16, 0, 4) }
 }
 // the lanes' barriers, where a truck waits for them ({ x, z, hinge: which way the arm reaches })
@@ -310,7 +312,7 @@ function jetty(s) {
   for (let x = -46; x < 82; x += 8) for (const z of x < 34 ? [-3, 3] : [-11, -4, 3.4]) s.lathe(x, -34, z, [[.5, 0], [.5, 34 + y - .6]], C.conc2, { seg: 10 })
   for (const [z, r, p] of [[-3.1, .36, C.alu], [-2.2, .36, C.green], [-1.4, .26, C.alu], [-.8, .2, C.yellow]]) { s.pipe([[-50, y + .75, z], [50, y + .75, z]], r, p); s.line(-50, z, 34, z, y, y + 1.1, .3) }
   for (let x = -48; x < 34; x += 5) s.box(x, y, -2, .3, .42, 3, C.steel)
-  for (let x = -44; x < 80; x += 12) { const z = x < 34 ? 3.8 : -12.6; s.bar(x, y, z, x, y + 5.6, z, .1, C.steel); s.lamp(x, y + 5.6, z * .92, 'sodium', 2) }
+  for (let x = -44; x < 80; x += 12) { const z = x < 34 ? 3.8 : -12.6; s.bar(x, y, z, x, y + 5.6, z, .1, C.steel); s.bar(x, y + 5.6, z, x, y + 5.72, z * .92, .08, C.steel); s.lamp(x, y + 5.6, z * .92, 'sodium', 2) }
   // the loading arms reaching over to her manifold
   for (let k = 0; k < 4; k++) { const x = 52 + k * 4; s.lathe(x, y, 1, [[.9, 0], [.9, .3], [.42, .3], [.42, 9]], C.white, { seg: 14, sharp: true }); s.post(x, 1, .5, y, y + 9); s.pipe([[x, y + 9, 1], [x, y + 18, 6.4], [x, y + 13, 9.2], [x, y + 9.4, 9.6]], .26, k % 2 ? C.yellow : C.green); s.pipe([[x + .5, y + 9, 1], [x + .5, y + 17, 5.8]], .1, C.steel); s.box(x, y + 7.4, -1.2, 1.6, 2.2, 1.6, C.conc2); s.valve(x, y + 1.6, -.6, .3, C.dark, 'z'); s.pipe([[x, y + .75, -2.2 + k * .3], [x, y + 1.6, -1.6], [x, y + 1.6, 1]], .26, C.green) }
   // its control hut, fire monitors on towers, and the gangway tower
