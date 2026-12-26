@@ -5,7 +5,7 @@
 // the staff car park outside the gate, and the fences over the shore on either side of the jetty. No DOM, no three.js.
 import {
   FENCE, GATE, HOUSE_CLEAR, STAFF, CRUDE, PRODUCT, TANKS, BUNDS, SPHERES, BULLETS, UNITS, PROCESS, CONTROL, BUILDINGS, STOP_OUT, STAFF_LOT, YARD, STAFF_CARS, SHORE_FENCES, WINGS, PILLAR, FLAGS, STAFF_SIGN, YARD_LAMPS, onYard,
-  FLARE, FLARES, STACKS, RACKS, RACK_W, MASTS, COOLERS, footprints as planFootprints, rackRuns, workerSpots, inFence, fenceRuns,
+  FLARE, FLARES, STACKS, RACKS, RACK_W, MASTS, COOLERS, VAPOUR, PUMPS, footprints as planFootprints, rackRuns, workerSpots, inFence, fenceRuns,
 } from './refineryplan.js'
 import { hillAt } from './refinerygreen.js'
 import { lerp, smooth } from './geo.js'
@@ -105,7 +105,7 @@ export function planRefinery({ holes = [] } = {}) {
   return {
     crude: CRUDE, product: PRODUCT, tanks: TANKS, bunds: BUNDS, spheres: SPHERES, bullets: BULLETS, units: UNITS,
     process: PROCESS, control: CONTROL, buildings: BUILDINGS, flare: FLARE, flares: FLARES, stacks: STACKS, racks: RACKS, masts: MASTS,
-    coolers: COOLERS, staff, staffRect, box, fence: FENCE, holes, gate: GATE, houseClear: HOUSE_CLEAR,
+    coolers: COOLERS, vapour: VAPOUR, pumps: PUMPS, staff, staffRect, box, fence: FENCE, holes, gate: GATE, houseClear: HOUSE_CLEAR,
     footprints: () => allFootprints,
     distToPlant, onRefinery, inFence, onYard, shut, workers, clearances, solids,
   }

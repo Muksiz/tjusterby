@@ -5,7 +5,7 @@
 import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
 import * as THREE from 'three'
-import { mainMap, mainSea, mainTown, mainRoutes } from '../scripts/lib/mainmap.js'
+import { mainMap, mainSea, mainTown, mainRoutes, pictureKinds } from '../scripts/lib/mainmap.js'
 import { houseGrid } from '../src/world/forest.js'
 import { streets } from '../src/world/roadgraph.js'
 import { planRefinery, levelRefinery, closeRefineryRoad, clipLanes, signAngle, REF_PAD, REF_BLEND } from '../src/world/refinery.js'
@@ -16,6 +16,7 @@ import { SIGN_W } from '../src/assets/buildings/refinery.js'
 import { FLARE_BURN, FLARE_DARK, WORKERS, GATE, HOUSE_CLEAR, BAYS, BAY_X, SHORE_FENCES, STAFF_CARS, YARD, fenceRuns, footprints } from '../src/world/refineryplan.js'
 import { hillAt } from '../src/world/refinerygreen.js'
 import { MAPS } from '../src/world/scale.js'
+import { KIND } from '../src/world/paint.js'
 import { DEEP, WALKER, solidGrid } from '../src/world/walk.js'
 
 const M = mainSea(mainMap()), { L, N, places } = M
@@ -29,8 +30,10 @@ const ptsOf = f => f.rect
 
 describe('Sköldvik refinery on main', () => {
   test('everything stands on land, off the map\'s roads; the fence on land too but for its harbour corner', () => {
+    // (a pool the map has inside the fence is filled in: only the sea counts there)
+    const { G, idx } = pictureKinds(M.meta), bySea = (x, z) => { for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) if (idx[Math.floor(z + j - G.z0) * G.w + Math.floor(x + i - G.x0)] === KIND.sea) return true; return false }
     for (const f of plan.footprints()) for (const [x, z] of ptsOf(f)) {
-      if (L.sdf(x, z) < 3) throw new Error(`${f.kind} at ${x.toFixed(0)},${z.toFixed(0)} is by the water`)
+      if (L.sdf(x, z) < 3 && (!plan.inFence(x, z) || bySea(x, z))) throw new Error(`${f.kind} at ${x.toFixed(0)},${z.toFixed(0)} is by the water`)
       if (f.kind !== 'staff' && L.roadD(x, z) < 3) throw new Error(`${f.kind} at ${x.toFixed(0)},${z.toFixed(0)} is on a road`)
     }
     for (const [a, b] of fenceRuns()) for (let t = 0; t <= 1; t += .1) {
