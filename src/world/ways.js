@@ -60,7 +60,8 @@ function cheapest() {
 export const TURN_BACK_COS = -.4, TURN_BACK_COST = 400, TURN_SPAN = 12
 export function planner(G, { ok = r => r.kind !== 'e18', weight = () => 1, motorway = null, rates = undefined } = {}) {
   // (the ramps, which the traffic graph has for the cars, are the motorway's: motorway.js plans over them)
-  const roads = Object.values(G.roads).filter(r => r.kind !== 'ramp' && ok(r))
+  // (nor the ways in to car parks through a kerb, gateways.js: the cars' only)
+  const roads = Object.values(G.roads).filter(r => r.kind !== 'ramp' && !r.way && ok(r))
   const usable = new Set(roads.map(r => r.id))
   const byId = new Map(roads.map(r => [r.id, r]))
   // each junction's streets, and each street's junctions in order along it

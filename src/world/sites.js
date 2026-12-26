@@ -584,7 +584,7 @@ export function snigel(L) {
     // (and on it, so they show over it: the pump islands, the raggare's meet bays, the tanks' lids in their yellow box)
     ...SNIGEL_PUMPS.ISLANDS.map(z => part(box(6.4, .3, 1.3), 0xb9b6ad, { x: X, z })),
     // the raggare's meet bays along the lot's west edge (SNIGEL_MEET): white lines between them
-    ...[...SNIGEL_MEET.Z.map(z => z - 1.4), SNIGEL_MEET.Z.at(-1) + 1.4].map(z => part(box(5, .03, .12), 0xf2f2ee, { x: -47, y: ROAD_UP, z })),
+    ...[...SNIGEL_MEET.Z, 2 * SNIGEL_MEET.Z.at(-1) - SNIGEL_MEET.Z.at(-2)].map(z => z - (SNIGEL_MEET.Z[1] - SNIGEL_MEET.Z[0]) / 2).map(z => part(box(5, .03, .12), 0xf2f2ee, { x: -47, y: ROAD_UP, z })),
     part(box(.1, .03, 2.9), Y, { x: T.lids[0][0] - .75, y: ROAD_UP, z: (T.lids[0][1] + T.lids[1][1]) / 2 }), part(box(.1, .03, 2.9), Y, { x: T.lids[0][0] + .75, y: ROAD_UP, z: (T.lids[0][1] + T.lids[1][1]) / 2 }),
     ...T.lids.map(([x, z]) => part(cyl(.42, .42, .08, 14), 0x3b3d3e, { x, y: ROAD_UP - .05, z })),
   ]), MAT.lot))

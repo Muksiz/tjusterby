@@ -910,6 +910,25 @@ export function streetNet(N, list = streets(N)) {
     const isles = islands.filter(i => r.segs.includes(i.seg))
     net.graph.roads[r.id] = { id: r.id, ...(isles.length && { isles }), kind: r.kind, lane: Math.max(...r.segs.map(id => TYPES[N.segs[id].type].lane)), line: r.line, s: r.s, len: r.len, stops: stops.sort((a, b) => a.s - b.s), ends: ends[r.id], ...(oneway[r.id] && { oneway: oneway[r.id] }) }
   }
+  // Roads for the cars only, never drawn (gateways.js: the ways in to car parks through a street's kerb), each off a street
+  // part way along it to a dead end of its own. Not in net.roads, the drawn ones
+  net.addWays = list => {
+    for (const w of list) {
+      if (byId[w.id]) continue
+      // (the street its line starts on, as it is now: the player may have cut or built on it)
+      const [x, z] = w.line[0], hit = roads.filter(r => r.kind === 'road').map(r => ({ r, q: project(r, x, z) })).reduce((a, b) => !a || b.q.d < a.q.d ? b : a, null)
+      if (!hit || hit.q.d > 1) continue
+      const on = net.graph.roads[hit.r.id], at = on.s[hit.q.i] + ((on.s[hit.q.i + 1] ?? on.len) - on.s[hit.q.i]) * hit.q.u, s = [0]
+      for (let i = 1; i < w.line.length; i++) s.push(s[i - 1] + dist(w.line[i], w.line[i - 1]))
+      const r = byId[w.id] = { id: w.id, kind: 'road', w: w.w, line: w.line, s, len: s.at(-1), way: true }
+      index(r)
+      const node = { p: [w.line[0][0], w.line[0][1]], m: [{ id: on.id, s: at, end: null }, { id: w.id, s: 0, end: 0 }], way: w.id }
+      nodes.push(node)
+      on.stops.push({ s: at, node }); on.stops.sort((a, b) => a.s - b.s)
+      net.graph.roads[w.id] = { id: w.id, kind: 'road', lane: w.lane, line: w.line, s, len: r.len, stops: [{ s: 0, node }], ends: ['node', 'dead'], way: true }
+    }
+  }
+  net.addWays(N.ways ?? [])
   return net
 }
 
