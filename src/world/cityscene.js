@@ -73,7 +73,7 @@ export function cityScene(scene, yAt, lotY = null, roadD = null, N = null) {
     const [ax, az] = CEMETERY[i], [bx, bz] = CEMETERY[(i + 1) % CEMETERY.length], L = Math.hypot(bx - ax, bz - az), m = Math.ceil(L / 2)
     for (let k = 0; k < m; k++) { const x = ax + (bx - ax) * (k + .5) / m, z = az + (bz - az) * (k + .5) / m; P.push(part(box(L / m + .05, 1.1, .5), 0x8f8c84, { x, y: yAt(x, z) - .3, z, ry: -Math.atan2(bz - az, bx - ax) })) }
   }
-  const near = (x, z) => Math.hypot(x - 1661, z - 339) < 7.5
+  const near = (x, z) => Math.hypot(x - 1654.6, z - 345.4) < 6
   for (let i = -20; i < 40; i++) for (let j = -20; j < 30; j++) {
     const x = 1640 + i * 1.9 + j * .9, z = 350 - i * .95 + j * 1.7
     if (!inPoly(x, z, CEMETERY) || near(x, z)) continue

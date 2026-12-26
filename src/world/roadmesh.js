@@ -510,13 +510,32 @@ export function bridges(L, S, half, group, own = null, parapet = 1.1, mouth = ()
       }
       const overE18 = own != null && L.map.roadOver?.some(o => o.id === own)
       const piers = []
-      for (let k = 0; k < run.length; k += 8) {
+      // (where a road runs along under it at a slant, no wall of a pier stands clear of that for a long way: there a beam
+      // under the deck on columns, those of them that do)
+      const cols = [], beams = []
+      let last = -99
+      for (let k = 0; k < run.length; k += 2) {
         const p = run[k], g = L.height(p.x, p.z), hgt = p.y - 1.3 - g
-        if (hgt < 2 || pierInTheWay(L, p, half, own) || overE18) continue
+        if (hgt < 2 || overE18 || p.s - last < 7.5) continue
+        const wet = [-1, 0, 1].some(o => L.isWater(p.x + p.rx * half * .8 * o, p.z + p.rz * half * .8 * o))
+        if (own == null && pierInTheWay(L, p, half, own)) continue
+        if (own != null && (wet || pierInTheWay(L, p, half, own))) {
+          if (p.s - last < 11 || hgt < 3) continue
+          const spots = (half > 4 ? [-.78, -.39, 0, .39, .78] : [-.6, .6]).map(o => { const x = p.x + p.rx * half * o, z = p.z + p.rz * half * o; return { x, z, o, free: !L.isWater(x, z) && L.railD(x, z) > 7 && !nearRoads(L, x, z, own, 1.6).some(([, , y]) => y < p.y - 1.3) } }), up = spots.filter(q => q.free)
+          // (enough of them, and on both sides of its middle or right under it)
+          if (up.length < 2 || (half > 4 && Math.min(...up.map(q => q.o)) > .1) || (half > 4 && Math.max(...up.map(q => q.o)) < -.1)) continue
+          const ry = Math.atan2(p.rx, p.rz)
+          for (const q of up) { const gy = L.height(q.x, q.z) - 1; cols.push({ x: q.x, y: gy, z: q.z, ry, sx: 1.1, sy: p.y - 2 - gy, sz: 1.1 }) }
+          beams.push({ x: p.x, y: p.y - 2.05, z: p.z, ry, sx: 1.5, sy: .8, sz: half * 2 * .86 })
+          last = p.s
+          continue
+        }
+        last = p.s
         piers.push({ x: p.x, y: g - 1, z: p.z, ry: Math.atan2(p.rx, p.rz), sx: 1.6, sy: hgt + 1, sz: half * 2 * .8 })
       }
       if (own == null && piers.length > 2 && L.map.railEndPiers?.some(([x, z]) => run.some(p => Math.hypot(p.x - x, p.z - z) < 8))) piers.splice(1, piers.length - 2)
       if (piers.length) group.add(instanced(box(1, 1, 1), M.bridge, piers))
+      if (cols.length) group.add(instanced(box(1, 1, 1), M.bridge, cols), instanced(box(1, 1, 1), M.bridge, beams))
       // at each end the outermost pier carried back under the deck to where it meets the ground: an abutment
       if (piers.length || overE18) {
         const idxOf = q => run.findIndex(p => p.x === q.x && p.z === q.z)

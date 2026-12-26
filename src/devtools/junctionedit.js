@@ -31,7 +31,7 @@ export const HELP = {
 
 // Ny väg's row of the panel: the kind of road, and the buttons for the one being drawn. { row (to put in the panel),
 // show(on), drawn(state) (mapdrag.js onDraw's: the points so far, why it can't be built) }
-const NEW_KINDS = { asfalt: 'Liten asfaltväg', grus: 'Liten grusväg', infart: 'Infart (grus)', uppfart: 'Infart (asfalt)', vag: 'Landsväg', grusvag: 'Bred grusväg', ramp: 'Ramp till motorvägen' }
+const NEW_KINDS = { asfalt: 'Liten asfaltväg', grus: 'Liten grusväg', kullersten: 'Bullerstensväg', grand: 'Smal bullerstensväg', infart: 'Infart (grus)', uppfart: 'Infart (asfalt)', vag: 'Landsväg', grusvag: 'Bred grusväg', ramp: 'Ramp till motorvägen' }
 export function newRoadRow(world, say) {
   const el = (tag, props, ...kids) => { const o = Object.assign(document.createElement(tag), props); o.append(...kids); return o }
   const kind = el('select', {}, ...Object.entries(NEW_KINDS).map(([value, textContent]) => el('option', { value, textContent })))

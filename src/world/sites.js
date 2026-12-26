@@ -563,6 +563,17 @@ export function snigelApron(x, z) {
 // the price sign: on the lot's green island behind the canopy (land.js SNIGEL_YARD.grass[0]), at its +x end, wholly on it
 // (its legs and boards, turned 45°, reach 1.94 each way)
 export const SIGN = [9.8, -8.4]
+// (the Borgå draft: as the station there has them, a restaurant built on to the shop's back and a car wash on the strip
+// towards the motorway)
+function snigelMore(sx, sz, sw) {
+  const U = ROAD_UP, x = sx - sw / 2 - 2.2, out = [part(box(4.6, 3.7, 9), 0x4a4f54, { x, y: U, z: sz }), part(box(5, .35, 9.6), 0xe1251b, { x, y: 3.7 + U, z: sz }), part(box(4.4, .1, 8.8), 0x7c7f80, { x, y: 4.05 + U, z: sz })]
+  for (const o of [-2.9, 0, 2.9]) out.push(part(box(.08, 2, 2.3), 0x9fc4d6, { x: x - 2.32, y: .9 + U, z: sz + o }))
+  const wx = -5.4, wz = -8
+  out.push(part(box(13, 4, 5.4), 0xf1efe8, { x: wx, y: U, z: wz }), part(box(13.3, .55, 5.7), 0xffd21f, { x: wx, y: 3.7 + U, z: wz }), part(box(13.35, .15, 5.75), 0xe1251b, { x: wx, y: 4.25 + U, z: wz }))
+  for (const s of [-1, 1]) out.push(part(box(.1, 3, 3.4), s < 0 ? 0x2b3238 : 0x39434a, { x: wx + s * 6.52, y: U, z: wz }), part(box(.12, .3, 3.9), 0x2f7fc8, { x: wx + s * 6.53, y: 3.05 + U, z: wz }))
+  for (let i = 0; i < 4; i++) out.push(part(box(2.1, 1.5, .08), 0x9fc4d6, { x: wx - 4.6 + i * 3.05, y: 1.4 + U, z: wz + 2.72 }))
+  return out
+}
 export function snigel(L) {
   const g = new THREE.Group()
     const Y = 0xffd21f, R = 0xe1251b, T = SNIGEL_TANK, X = SNIGEL_PUMPS.X, { shop: { c: [sx, sz], size: [sw, sd] }, disc, grass } = SNIGEL_YARD
@@ -654,6 +665,7 @@ export function snigel(L) {
       // (each pump: a red body, a dark display on each side, a yellow cap on top of it)
       [-1.7, 1.7].map(x => x + X).flatMap(x => [part(box(.6, 1.3, .9), R, { x, y: .3, z }), part(box(.66, .5, .96), Y, { x, y: 1.6, z }),
         part(box(.4, .45, .04), 0x1d2226, { x, y: 1.05, z: z + .47 }), part(box(.4, .45, .04), 0x1d2226, { x, y: 1.05, z: z - .47 })])),
+    ...(SITES.snigelK ? snigelMore(sx, sz, sw) : []),
     // the price sign on the grass behind the canopy (SIGN; clear of where the tankers turn)
     // (on two legs either side of the boards, along them: local x turned -45°)
     ...[-2.55, 2.55].map(d => part(box(.4, 14.6, .4), 0x7c7f80, { x: SIGN[0] + d * Math.SQRT1_2, z: SIGN[1] + d * Math.SQRT1_2, ry: -Math.PI / 4 })),
@@ -983,6 +995,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   const gupi = gupiMast(), gupiObj = at(gupi.group, ...SITES.tele, 2.3); gupiObj.visible = false
   const gupiLow = gupiHut(L, [SITES.tele[0], gupiObj.position.y + 6, SITES.tele[1]]); gupiLow.visible = false; scene.add(gupiLow)
   const snigelObj = at(snigel(L), ...SITES.snigel, SITES.snigelFace)
+  snigelObj.scale.setScalar(SITES.snigelK ?? 1)
   at(haxGarage(L), ...SITES.haxGarage, SITES.haxGarageA)
   // the salmon jumping in Borgå å below the fish ladder, while its upkeep is paid
   const salmon = emit.add({ x: SITES.damm[0] + 2, y: .2, z: SITES.damm[1] + 6, rate: 2.5, size: .9, grow: 0, life: .55, color: 0xe9b8a8, rise: 9, speed: 2.5, alpha: 1, on: false })

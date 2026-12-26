@@ -1,7 +1,7 @@
 // The map editor's changes (src/world/mapedit.js): roads dragged and bent, houses moved, turned and taken away, found
 // by where they stood, in order.
 import { describe, expect, test } from 'bun:test'
-import { netSnap, netDiff, putBack, lateRoads, turnEnd, turnsWith, endHeading, freeOf, bendLane, laneNear, curveThrough, editLanes, bendSeg, applyRoadEdit, editNet, editHouses, editsOf, joinEdits, roadNear, nodeNear, houseNear, pointsOn, dropPoint, halfOf } from '../src/world/mapedit.js'
+import { besideRoad, netSnap, netDiff, putBack, lateRoads, turnEnd, turnsWith, endHeading, freeOf, bendLane, laneNear, curveThrough, editLanes, bendSeg, applyRoadEdit, editNet, editHouses, editsOf, joinEdits, roadNear, nodeNear, houseNear, pointsOn, dropPoint, halfOf } from '../src/world/mapedit.js'
 import { nearestOn } from '../src/world/roadgraph.js'
 
 // (a T: a straight road west to east through j, and one south from it)
@@ -528,5 +528,23 @@ describe('the heights and the split of a road', () => {
     expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeCloseTo(3.3, 1)
     expect([N.segs.s2.pts.at(-1), N.segs.s3.pts.at(-1)]).toEqual(far)
     expect(applyRoadEdit(N0(), { op: 'fork', at: [0, 0] })).toBe(null)
+  })
+})
+
+describe('a road put down against another', () => {
+  const net = () => { const N = tee(); for (const s of Object.values(N.segs)) s.type = 'vag'; for (const n of Object.values(N.nodes)) n.kind = 'plain'; return N }
+  test('joins it though its end is not on the middle: the road, or the junction when that is near', () => {
+    const at = besideRoad(net(), [50, 6], 7)
+    expect(at.seg).toBe('s2'); expect(at.at).toEqual([50, 0])
+    expect(besideRoad(net(), [1.5, -5], 7).node).toBe('j')
+  })
+  test('not one further off, nor itself', () => {
+    expect(besideRoad(net(), [50, 14], 7)).toBe(null)
+    const N = net()
+    expect(besideRoad(N, [0, 60], 7, N.segs.s3)).toBe(null)
+  })
+  test('joins a roundabout by its edge', () => {
+    const N = net(); N.nodes.r = { id: 'r', kind: 'ring', x: 300, z: 0, ring: { ro: 12, ri: 6 } }
+    expect(besideRoad(N, [300, 15], 7).node).toBe('r')
   })
 })

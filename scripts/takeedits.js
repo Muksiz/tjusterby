@@ -1,5 +1,6 @@
 // Takes the map check's text (Kopiera till Claude, src/devtools/mapcheck.js) into the map editor's file:
-//   bun scripts/takeedits.js text.json
+//   bun scripts/takeedits.js text.json [draft]
+// (draft: made on the Borgå draft, citydraft.js: its edits go as they are into src/world/cityedits.json, for that map only)
 // Its road edits go last in src/world/mapedits.json as they are. Its house and small-road edits, often many to one
 // house or road, become one each: how it ended up. The text's stamp goes in src/world/taken.json, so the browser it was
 // made in drops the same edits (src/world/taken.js). Prints the marked problems, which are left to do by hand.
@@ -15,6 +16,15 @@ const read = f => JSON.parse(readFileSync(f, 'utf8'))
 const text = read(process.argv[2]), table = read(FILE), taken = read(TAKEN), stamp = stampOf(text)
 if (taken.some(t => t.sum === stamp.sum)) throw new Error('That text is in the file already.')
 const E = editsOf('main', text.ändringar), meta = read(ROOT + 'public/map/main/meta.json')
+
+if (process.argv[3] === 'draft') {
+  const D = ROOT + 'src/world/cityedits.json', have = editsOf('main', read(D)), line = l => l.map(e => '      ' + JSON.stringify(e)).join(',\n')
+  writeFileSync(D, `{\n  "main": {\n${['roads', 'houses', 'lanes'].map(k => `    "${k}": [\n${line([...have[k], ...E[k]])}\n    ]`).join(',\n')}\n  }\n}\n`)
+  writeFileSync(TAKEN, JSON.stringify([...taken, stamp], null, 1) + '\n')
+  console.log(`draft: roads ${E.roads.length}, houses ${E.houses.length}, small roads ${E.lanes.length}`)
+  for (const p of text.problem ?? []) console.log(`${p.nr} ${p.ruta} ${p.vid?.street ?? ''} ${JSON.stringify(p.punkter[0])}: ${p.text.trim()}`)
+  process.exit()
+}
 
 // the houses: each one's first place, and where it ended; a one-off by its id, a new house as the edit that made it
 const houses = []

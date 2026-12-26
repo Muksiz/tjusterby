@@ -8,6 +8,7 @@ import {
   tipEnd, TIP_R, snowEnd, haulEnd, HAUL_SHORT, HAUL_ROOM, ROAD_UP,
 } from './land.js'
 import { AIR } from './data.js'
+import { CITY, OUTLINE, inPoly } from './citydraft.js'
 import { GATE, BAYS, BAY_X, TERMINAL } from './refineryplan.js'
 import { hopPieces } from './motorway.js'
 import { planner, spurNear, shoreSpur, pointOn, nearJunction } from './ways.js'
@@ -175,7 +176,7 @@ function spurAround(P, [x, z], ...sizes) {
 // with open ground all the way to its site (haulTrack): not over a house, the water, the railway or another street.
 // (TIP_AT: where a tip is looked for on this map instead, so that it stays there whatever ground the houses leave open)
 // (Tjusterby's south of the bus stop, as near the next junction as its queue allows)
-const TIP_AT = { hindhar: [260.9, 314.8], tjusterby: [978, 700] }
+const TIP_AT = { hindhar: [260.9, 314.8], tjusterby: [978, 700], ...(CITY === 'b' && { borga: [1430, 520] }) }
 // Each patch of earth (a tip's round its spur's end, TIP_R; a pile's or pit's, pitPatch) keeps DIRT_GAP from every
 // road's edge where it can (clear.roadD, dirtClear's): the spur made longer for it; the old length if nothing else fits.
 export const DIRT_GAP = 8
@@ -186,10 +187,12 @@ const NEAR = 150, NEAR_OUT = 320
 const ringFar = (roadD, x, z, R, gap = DIRT_GAP) => { for (let k = 0; k < 32; k++) { const a = k / 32 * Math.PI * 2; if (roadD(x + Math.cos(a) * R, z + Math.sin(a) * R) <= gap) return false } return true }
 // (all of a patch, R round, open ground: no house, water, road or small road under it)
 const discOpen = (ok, x, z, R) => ok(x, z) && [1 / 3, 2 / 3, 1].every(f => { for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2; if (!ok(x + Math.cos(a) * R * f, z + Math.sin(a) * R * f)) return false } return true })
+// (the Borgå draft: no earth is tipped in town, nor on Borgbacken)
+const inTown = (x, z) => CITY === 'b' && inPoly(x, z, OUTLINE)
 export function placeDirt(P, clear, rail = null, wet = null) {
   const roadD = clear.roadD, railD = rail?.railD ?? (() => 99)
   // (the ground a patch may lie on: open, and off the railway's embankment)
-  const ground = (x, z) => clear(x, z) && railD(x, z) > RAIL_CLEAR
+  const ground = (x, z) => clear(x, z) && railD(x, z) > RAIL_CLEAR && !inTown(x, z)
   // (the patch drawn a little wobbly round its R: infra.js dirtWorks, up to 12 % out)
   const tipFar = roadD ? sp => ringFar(roadD, sp[1][0], sp[1][1], TIP_R * 1.12) && discOpen(ground, ...tipEnd(sp), TIP_R * 1.12) : null
   for (const [k, [, at, to, len]] of Object.entries(TIP_SPEC)) {
@@ -197,6 +200,7 @@ export function placeDirt(P, clear, rail = null, wet = null) {
     const sp = (tipFar && spurClosest(P, TIP_AT[k] ?? oldAt(...at), NEAR, ...[len + 10, len + 14, len + 6].map(l => ({ ...o, len: l, ok: tipFar })))) ||
       spurAround(P, TIP_AT[k] ?? oldAt(...at), { to: oldAt(...to), len, clear })
     if (sp) TIPS[k] = sp
+    else if (CITY) delete TIPS[k]
   }
   // the snow tip down to the river (wet(x, z): water; none without it)
   for (const k of Object.keys(SNOW_TIPS)) delete SNOW_TIPS[k]

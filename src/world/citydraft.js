@@ -52,7 +52,7 @@ export const PARKS = {
   runeberg: [-26.4, -23.2, 57.5, 69],
 }
 
-export const CEMETERY = [[1650, 329.5], [1663, 331], [1675, 328.5], [1680.5, 333], [1681, 341], [1668, 353], [1640, 366], [1625, 370.5], [1624, 364], [1631, 351], [1641, 340]]
+export const CEMETERY = [[1646, 341], [1655, 339], [1662, 341], [1663.5, 347], [1654, 355.5], [1641, 362], [1630, 366], [1628.5, 361], [1634, 351.5]]
 // The two big stores' lots, laid out to the roads beside them: at, a: the lot's middle and turn (its front, +z, to the
 // parking); w, d: the ground kept clear; poly: the asphalt in its own frame, run in under the roads' edges; gates: where
 // it opens onto them, as the real shops' do
@@ -124,7 +124,7 @@ if (CITY) {
   add('bollplan', 'Bollplanen', 'Utkast', 49.5, 65, SOUTH, 10, 14)
   add('gluckauf', 'Glückauf', 'Utkast', -38.2, 11, EAST, 13, 3.4)
   add('msruneberg', 'M/S J.L. Runeberg', 'Utkast', -37.6, 33, EAST, 17, 4)
-  addXZ('kapell', 'Näsebackens kapell', 'Utkast', 1661, 339, .45, 5, 7.5)
+  addXZ('kapell', 'Näsebackens kapell', 'Utkast', 1654.6, 345.4, .45, 5, 7.5)
   if (CITY === 'b') {
     addXZ('kraftverk', 'Kraftverket i Johannisberg', 'Utkast', 1590, 262, .55, 15, 11)
     addXZ('gbcentrum', 'Gammelbacka centrum', 'Utkast', 1545, 603, 2.6, 22, 17)
@@ -171,7 +171,8 @@ export function draftHeight(h, water) {
     if (x < 1636 || x > 1704 || z < 298 || z > 366 || water(x, z)) return y
     const cap = 3.3 + Math.max(0, z - 338) * .12 + Math.max(0, 1676 - x) * .2
     if (y > cap) y = cap
-    return y + 3.2 * Math.exp(-(((x - 1662) / 13) ** 2) - ((z - 335) / 11) ** 2)
+    // (Näsebacken: a hill of its own between the cemetery, the road north of it and the river)
+    return y + 5.2 * Math.exp(-(((x - 1668.5) / 11) ** 2) - ((z - 327.5) / 9) ** 2)
   }
 }
 
@@ -236,9 +237,11 @@ export function draftPlaces(places, SITES, SPURS) {
   globalThis.__biltemaA = 1.52
   Object.assign(SPURS[2], { site: null, end: [12.4, 18], out: [12.4, 30] })
   // (Snigel over towards the E18, along it; the bus depot up Harabackagatan, where the truck centre is)
-  if (places.game?.snigel) places.game.snigel = [1424.7, 319.8]
-  globalThis.__snigelA = Math.atan2(-.87, -.5)
-  Object.assign(SPURS[1], { site: null, via: [[1390, 343], [1400, 344.6], [1409, 342.6], [1414, 338]] })
+  if (places.game?.snigel) places.game.snigel = [1419, 326.5]
+  globalThis.__snigelA = Math.atan2(-.818, -.575)
+  SITES.snigelK = .82
+  // (no road of its own: straight in off Harabackagatan, cityaprons.js)
+  SPURS.splice(1, 1)
   // (the bus station's lane: in off the landsväg at the south end, north along the platform, out at the north end)
   places.game.busSt = xz(21.1, 18.6); if (places.rooms) places.rooms.busSt = 3; SITES.busStA = A0; globalThis.__busFixed = true
   Object.assign(BUS_ST, {
@@ -261,13 +264,12 @@ export function cityCorners(N, types) {
     n.tune = { corners: n.tune?.corners ?? {}, round: CITY_CORNER }
   }
 }
-// Brunnsgatan level past the bus station's lot and the square, at LEVEL, easing to its ends' own heights
-const LEVEL = 3.15
+// Brunnsgatan level with Mannerheimgatan all the way past the bus station's lot and the square, then down to Alexandersgatan
 export function levelBrunn(seg) {
   const P = seg?.pts
   if (!P) return
   const v = P.map(p => uv(p[0], p[1])[1]), flip = v[0] > v.at(-1), y0 = P[flip ? P.length - 1 : 0][2], y1 = P[flip ? 0 : P.length - 1][2], S = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t) }
-  P.forEach((p, i) => { p[2] = v[i] < 20 ? y0 + (LEVEL - y0) * S((v[i] + 1) / 8) : LEVEL + (y1 - LEVEL) * S((v[i] - 34) / 14) })
+  P.forEach((p, i) => { p[2] = y0 + (y1 - y0) * S((v[i] - 33) / 17) })
 }
 
 // ---------- streets ----------
@@ -291,6 +293,17 @@ export function draftLanes(all) {
   out.push(over('grus', 3, OLD_ROAD, { old: true }))
   if (CITY === 'b') for (const [k, pts] of PLAN.lanes) out.push({ kind: LANE[k], w: LANES[LANE[k]].w, pts })
   return keep.concat(out)
+}
+
+// Gamla stan's dirt roads in round stones, and the one over the river on Gamla bron
+export function oldTownStones(lanes) {
+  const D = LANE.grus
+  for (const l of lanes) {
+    if (l.kind !== D || !l.pts.every(([x, z]) => x > 1683 && x < 1766 && z > 222 && z < 346)) continue
+    const over = l.pts.some(p => p[0] < 1692) && l.pts.some(p => p[0] > 1702)
+    l.kind = LANE[over ? 'kullersten' : 'grand']; l.w = over ? 3 : LANES[l.kind].w
+    if (over) l.old = true
+  }
 }
 
 // ---------- houses ----------

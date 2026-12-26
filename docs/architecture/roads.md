@@ -157,6 +157,10 @@ The car parks (Snigel's lot and apron, Kungsporten's, Biltema's: `kit.js asphalt
   s?, wall, roof}` put down with Nytt hus (`NEW_HOUSES`). These, and every building edit made in the browser, are made once
   the town is planned (`applyBuildings`), so they stand on the town as it was drawn when they were made. Live, `index.js`
   `setHouse` and `setOne` move them; a one-off on a lot has its way in to the road laid again (`cityaprons.js`).
+- **Loose ends join:** a road drawn or dragged to end against another (its end within that one's width, `mapedit.js besideRoad`) is
+  joined to it, at a roundabout from its edge (`fromRing`). Small roads can be laid in round stones too (Bullerstensväg).
+- **The Borgå draft's own edits:** `src/world/cityedits.json`, made on the draft map (`citydraft.js`), applied to it as a browser's
+  own; `bun scripts/takeedits.js text.json draft` adds a map check's text to it.
 - **The editor kept quick:** the map check's page (`index.js mapStill`) has no traffic, clock or sound, and is drawn only
   while something changes (`wake`). The mouse is looked at once a frame (`mapdrag.js flush`). After an edit the road,
   house or lane itself is drawn at once; what stands round it (`growLater`, `GROW`) follows a step at a time, the forest

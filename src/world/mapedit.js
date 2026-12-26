@@ -292,9 +292,36 @@ function buildJoined(N, e, env) {
   for (const r of JOINS) {
     const [a, b] = [e.at, e.to].map((p, i) => snapAt(N, p, met[i] ? r : undefined))
     if ((met[0] && open(a)) || (met[1] && open(b))) continue
-    try { return buildRoad(N, e.type, a, b, e.via ?? null, env1) } catch (err) { if (!(err instanceof RoadError)) throw err }
+    try {
+      const c = buildRoad(N, e.type, a, b, e.via ?? null, env1)
+      for (const s of [a, b]) if (N.nodes[s.node]?.kind === 'ring') fromRing(N, c.segs, N.nodes[s.node])
+      return c
+    } catch (err) { if (!(err instanceof RoadError)) throw err }
   }
   return buildRoad(N, e.type, snapAt(N, e.at), snapAt(N, e.to), e.via ?? null, env1)
+}
+
+// a new road's piece at a roundabout: from just inside its edge, not from its middle (as lots.js layRingArm lays its arms)
+function fromRing(N, ids, nd) {
+  const ro = nd.ring.ro - 1.5
+  for (const id of ids) {
+    const s = N.segs[id]
+    if (!s || (s.a !== nd.id && s.b !== nd.id)) continue
+    const P = s.a === nd.id ? s.pts : [...s.pts].reverse(), k = P.findIndex(p => Math.hypot(p[0] - nd.x, p[1] - nd.z) > ro)
+    if (k < 1) continue
+    const p = P[k], d = Math.hypot(p[0] - nd.x, p[1] - nd.z), cut = [[nd.x + (p[0] - nd.x) / d * ro, nd.z + (p[1] - nd.z) / d * ro, nd.y ?? p[2]], ...P.slice(k)]
+    s.pts = s.a === nd.id ? cut : cut.reverse()
+  }
+}
+// The road (or roundabout) that p, the end of a road w wide, lies against though not on its middle, as snapAt gives it, or
+// null: an end left there is meant to join it. not: a piece it is not to be
+export function besideRoad(N, p, w, not = null) {
+  const ring = Object.values(N.nodes).find(n => n.kind === 'ring' && Math.hypot(n.x - p[0], n.z - p[1]) < n.ring.ro + w / 2 + 1)
+  if (ring) return { node: ring.id, at: [ring.x, ring.z] }
+  const hit = roadNear(N, p, s => s === not || TYPES[s.type].kind !== 'road' ? 0 : halfOf(s) + w / 2 + 1)
+  if (!hit) return null
+  const q = pointAlong(hit.seg, hit.s), nd = [hit.seg.a, hit.seg.b].map(id => N.nodes[id]).find(n => n && n.kind !== 'ring' && Math.hypot(n.x - q[0], n.z - q[1]) < 3)
+  return nd ? { node: nd.id, at: [nd.x, nd.z] } : { seg: hit.seg.id, at: [q[0], q[1]] }
 }
 
 // The heights of the road from `at` to `to` laid on one even slope between those there now (the 'even' edit), over the

@@ -13,10 +13,11 @@ import { held, freeSteps } from './unload.js'
 import { spread, createBreather } from './slices.js'
 import { ROAD_OUT, ROAD_IN } from './tripends.js'
 import { tuneNet, keyOf, moveNode, movedPlaces, nodeAt, junctionList } from './junctiontune.js'
-import { underRail, ANGLE_OUT, endHeading, turnEnd, turnsWith, editNet, editHouses, editLanes, lateRoads, joinEdits, applyRoadEdit, nodeNear, roadNear, laneNear, bendLane, halfOf, freeOf as openPart, reachIn, pointsOn, dropPoint, netSnap, netDiff, putBack, curveThrough } from './mapedit.js'
+import { underRail, ANGLE_OUT, endHeading, turnEnd, turnsWith, editNet, editHouses, editLanes, lateRoads, joinEdits, applyRoadEdit, nodeNear, roadNear, laneNear, bendLane, halfOf, freeOf as openPart, reachIn, pointsOn, dropPoint, netSnap, netDiff, putBack, curveThrough, besideRoad } from './mapedit.js'
 import { mapChunks, CHUNK } from './mapchunks.js'
 import { createMapMarks } from './mapmarks.js'
 import EDITS from './mapedits.json'
+import CITY_EDITS from './cityedits.json'
 import { clearOfMotorway, reroute, strandedLanes } from './roadclear.js'
 import { easeKinks, followRoads } from './roadkinks.js'
 import { nameNodes } from '../devtools/debuglog.js'
@@ -106,7 +107,7 @@ import { createLaneBridges } from './lanebridges.js'
 import { drivesOf } from './drives.js'
 import { thinEnds, drawnLanes } from './roadends.js'
 import { motorwayY } from './lanespans.js'
-import { CITY, southOfOld, draftRoads, draftLanes, draftHouses, draftGround, draftHeight, lotSurface, draftPlaces, KUNGS_ROADS, KUNGS_ARMS, ASSA, KGUPI, BRUNN, xz, cityCorners, levelBrunn } from './citydraft.js'
+import { CITY, southOfOld, draftRoads, draftLanes, draftHouses, draftGround, draftHeight, lotSurface, draftPlaces, KUNGS_ROADS, KUNGS_ARMS, ASSA, KGUPI, BRUNN, xz, cityCorners, levelBrunn, oldTownStones } from './citydraft.js'
 import { cityScene } from './cityscene.js'
 import { planAprons, drawAprons } from './cityaprons.js'
 import { NEW_HOUSES, applyBuildings, houseOf, isLate, newHouse, resize as sizeBy, sizeOf, SMALLEST, BIGGEST } from './buildingedit.js'
@@ -247,7 +248,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // browser since, opts.mapEdits, main.js)
   // (the buildings of the browser's own edits, and of the file's what stands apart from the map's houses, wait until the
   // town is planned: buildingedit.js)
-  const ownEdits = opts.mapEdits?.[board] ?? {}, noHouses = { [board]: { roads: ownEdits.roads ?? [], houses: [], lanes: CITY ? [] : ownEdits.lanes ?? [] } }
+  const ownEdits = (CITY && board === 'main' ? joinEdits(CITY_EDITS, opts.mapEdits) : opts.mapEdits)?.[board] ?? {}, noHouses = { [board]: { roads: ownEdits.roads ?? [], houses: [], lanes: CITY ? [] : ownEdits.lanes ?? [] } }
   const mapEdits = joinEdits(CITY && board === 'main' ? joinEdits(EDITS, { main: { roads: draftRoads, houses: [], lanes: [] } }) : EDITS, noHouses)
   const missedRoads = editNet(N, board, mapEdits), missedEdits = []
   const lateBuildings = [...(mapEdits[board]?.houses ?? []).filter(isLate), ...editHouses(hlist, board, mapEdits), ...(ownEdits.houses ?? [])]
@@ -275,6 +276,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const stranded = strandedLanes(allLanes, rerouted)
   const lanes = oldTownLanes(allLanes.filter(l => !stranded.includes(l)), CATHEDRAL_HILL)
   if (CITY) missedEdits.push(...editLanes(lanes, board, { [board]: { lanes: [...lateLanes, ...(ownEdits.lanes ?? [])] } }))
+  if (CITY === 'b') oldTownStones(lanes)
   progress('Målar marken…', .34)
   await paint()
   // Move Borgå cathedral onto the hill before grading its pad.
@@ -346,7 +348,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // and the lots' roads laid for real on that ground, the places left where they were fitted)
   const fitted = layAll(cloneNet(N), { rect: S, natural, water, game: places.game })
   // (and the Tjusterby farmhouse's + player starting house's plots, homestead.js & playerhome.js)
-  natural = levelPads(natural, [...padsOf(places.game, places.rooms), ...homesteadPads(N, ROAD_UP), ...playerHomePads(N, ROAD_UP), ...lotPads()], { water }).height
+  natural = levelPads(natural, [...padsOf(places.game, places.rooms).filter(p => !(CITY === 'b' && p.key === 'borgaSt')), ...homesteadPads(N, ROAD_UP), ...playerHomePads(N, ROAD_UP), ...lotPads()], { water }).height
   // (Snigel's lot levelled where the lots put it, before its road is laid on the ground: land.js siteGround; at its
   // roundabout's height, so the infart runs level from the ring to the lot)
   const snigelY = snigelLevel(fitted, N)
@@ -432,7 +434,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // (road: their roads and car park follow when the map is loaded again; keep: not to be taken away; fixed: one size)
   const churchK = globalThis.__church ?? 1, church = places.sites?.cathedral && { id: 'cathedral', name: 'Borgå domkyrka', keep: true, x: places.sites.cathedral[0], z: places.sites.cathedral[1], a: places.sites.cathedral[2], w: 43 * churchK, d: 21 * churchK }
   const placeOf = (id, name, at, a, w, d) => at && { id, name, x: at[0], z: at[1], a, w, d, keep: true, fixed: true, road: true }
-  const ones = [...SIGHTS, church, placeOf('biltema', 'Biltema', SITES.biltema, SITES.biltemaA, 30, 32), placeOf('snigel', 'Snigel', SITES.snigel, SITES.snigelFace, 64, 30),
+  const ones = [...SIGHTS, church, placeOf('biltema', 'Biltema', SITES.biltema, SITES.biltemaA, 30, 32), placeOf('snigel', 'Snigel', SITES.snigel, SITES.snigelFace, 64 * (SITES.snigelK ?? 1), 30 * (SITES.snigelK ?? 1)),
     placeOf('kungsporten', 'Kungsportens butiker', places.sites?.kungsporten, places.sites?.kungsporten?.[2], 41, 28), placeOf('swim', 'Borgå simhall', SITES.swim, SITES.swimA ?? .3, 24, 16)].filter(Boolean)
   for (const h of oldPorvooHouses) h.old = true
   if (lateBuildings.length) {
@@ -2074,12 +2076,19 @@ export async function createWorld(container, hooks, opts = {}) {
     } else {
       const e = { op: t.kind === 'node' ? 'move' : 'bend', at: pt(t.at), to: pt(to) }
       roadEdit(e)
+      // (a road's loose end put down against another road joins it, one undo for both)
+      const N = L.net.N, nd = t.kind === 'node' && nodeNear(N, e.to), own = nd ? Object.values(N.segs).filter(s => s.a === nd.id || s.b === nd.id) : []
+      const by = own.length === 1 && TYPES[own[0].type].kind === 'road' && besideRoad(N, e.to, TYPES[own[0].type].w, own[0]), len = by && lenOf(own[0].pts)
+      if (by && N.nodes[by.node]?.kind !== 'ring' && roadEdit({ op: 'join', at: pt(pointAt(own[0].pts, own[0].a === nd.id ? Math.min(4, len / 2) : len - Math.min(4, len / 2))), end: e.to, to: pt(by.at), late: true })) {
+        const [u1, u2] = undo.splice(-2)
+        undo.push({ lists: ['roads', 'roads'], back() { u2.back(); u1.back() } })
+      }
     }
     hooks.onMapEdit?.(local)
   }
   // Ny väg: a new road of a kind through points P ([x, z], as clicked), planned as it would be built: { line, w, error,
   // parts (P's points snapped to what they meet) }. NEW: the kinds, the network's roads (type) and the small roads (lane)
-  const NEW = { vag: { type: 'vag' }, grusvag: { type: 'grus' }, ramp: { type: 'ramp' }, asfalt: { lane: 'asfalt' }, grus: { lane: 'grus' }, infart: { lane: 'infart' }, uppfart: { lane: 'uppfart' } }
+  const NEW = { vag: { type: 'vag' }, grusvag: { type: 'grus' }, ramp: { type: 'ramp' }, asfalt: { lane: 'asfalt' }, grus: { lane: 'grus' }, kullersten: { lane: 'kullersten' }, grand: { lane: 'grand' }, infart: { lane: 'infart' }, uppfart: { lane: 'uppfart' } }
   const SNAP_LANE = 2.5
   // (houses and plots are no hindrance here, as they are to the player's roads: they can be moved after)
   // (nor is Östbanan: it goes over what is drawn here on a bridge, board.js railOn, worked out as the map loads)
@@ -2099,9 +2108,11 @@ export async function createWorld(container, hooks, opts = {}) {
     if (P.length < 2) return { line: [a.at], w, error: null }
     const off = on ? null : fastAt(last)
     if (ramp && !on && !off) return { line: curveThrough(P.map(p => [p[0], p[1]])), w, error: 'En ramp har ena änden på motorvägen.', open: true }
-    const b = off ? { seg: off.seg.id, at: off.at } : snapAt(N, last, r), plan = planRoad(N, k.type, a, b, P.length > 2 ? P.slice(1, -1) : null, newEnv())
+    // (an end put down against a road, though not on its middle, joins it)
+    const met = (s, p) => s.node || s.seg || ramp ? s : besideRoad(N, p, w) ?? s
+    const b = off ? { seg: off.seg.id, at: off.at } : met(snapAt(N, last, r), last), plan = planRoad(N, k.type, on ? a : met(a, first), b, P.length > 2 ? P.slice(1, -1) : null, newEnv())
     const rail = byRail(plan.line, w)
-    return { line: plan.line, w, a, b, over: rail.over, error: plan.error ?? rail.error }
+    return { line: plan.line, w, a: on ? a : met(a, first), b, over: rail.over, error: plan.error ?? rail.error }
   }
   // (a small road's end: on the middle of a road under the pointer, or on another small road)
   function snapLane(p, r) {
@@ -2370,7 +2381,7 @@ export async function createWorld(container, hooks, opts = {}) {
     get budget() { return { step: budget.step, fps: Math.round(budget.fps), on: budgetOn, ...budget.settings } },
     meta, N, L,
     get info() { return { calls: renderer.info.render.drawCalls ?? renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, waiting, trees: forest.count } },
-    debug: import.meta.env.DEV ? { weather, renderer, scene, camera, controls, terrain, roads, forest, yards, houses, houseMesh, sites, vehicles, infra, ways, pick, THREE, lovisa: () => lv, tabletop, watcher: hindharMan, signs, surroundings, labels: places.labels } : null,
+    debug: import.meta.env.DEV ? { L, TIPS, weather, renderer, scene, camera, controls, terrain, roads, forest, yards, houses, houseMesh, sites, vehicles, infra, ways, pick, THREE, lovisa: () => lv, tabletop, watcher: hindharMan, signs, surroundings, labels: places.labels } : null,
     setView,
     // first person (firstperson.js): 'walk', 'drive' or null; into it at (x, z) on the main map (as zooming in
     // does), into the car or out of it, and back to the map
@@ -2558,6 +2569,7 @@ export async function createWorld(container, hooks, opts = {}) {
     mapEditsLocal: () => local,
     // (how many of the edits can be undone: those made since the page was loaded; and those that found nothing at load)
     mapEditUndoable: () => undo.length,
+    mapEditsMissedAll: () => [...missedEdits, ...missedRoads],
     mapEditsMissed: () => missedEdits.filter(e => JSON.stringify(local.main).includes(JSON.stringify(e))),
     // ----- the map check (src/devtools/mapcheck.js): the map's squares (mapchunks.js), the view straight over one with its edge
     // drawn, the marks put on the map, and what lies at a point: { k (the junction near it), street, type }

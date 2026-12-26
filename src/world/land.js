@@ -159,8 +159,9 @@ export const busStAt = (lx, lz) => {
 // the bay: BAY_W wider than the road for BAY_L either side of the stop, tapering back to the road's edge over BAY_T
 // more; the buses keep BAY_LANE out from the road's middle in it, and stop BAY_AT past the stop's middle
 export const BAY = { W: 3.6, L: 9, T: 9, LANE: 4.4, AT: 2 }
-export const snigelAt = (lx, lz) => {
-  const [x, z] = SITES.snigel, c = Math.cos(SITES.snigelFace), s = Math.sin(SITES.snigelFace)
+// (snigelK: the whole place that many times its size, the Borgå draft's a little smaller)
+export const snigelAt = (u, v) => {
+  const [x, z] = SITES.snigel, c = Math.cos(SITES.snigelFace), s = Math.sin(SITES.snigelFace), k = SITES.snigelK ?? 1, lx = u * k, lz = v * k
   return [x + lx * c + lz * s, z - lx * s + lz * c]
 }
 // The natural ground with Snigel's lot (SNIGEL_TANK.lot) and the tankers' apron beside it (apron) levelled, eased back to
@@ -181,8 +182,8 @@ export function siteGround(natural, level = null) {
   const [a0, a1, b0, b1] = SNIGEL_TANK.apron
   const top = level ?? lotTop(natural)
   return (x, z) => {
-    const nat = natural(x, z), dx = x - sx, dz = z - sz, lx = dx * c - dz * s, lz = dx * s + dz * c
-    const e = Math.min(Math.hypot(Math.max(0, x0 - lx, lx - x1), Math.max(0, z0 - lz, lz - z1)),
+    const nat = natural(x, z), dx = x - sx, dz = z - sz, K = SITES.snigelK ?? 1, lx = (dx * c - dz * s) / K, lz = (dx * s + dz * c) / K
+    const e = K * Math.min(Math.hypot(Math.max(0, x0 - lx, lx - x1), Math.max(0, z0 - lz, lz - z1)),
       Math.hypot(Math.max(0, a0 - lx, lx - a1), Math.max(0, b0 - lz, lz - b1)))
     if (e <= 0) return top
     const w = Math.abs(top - nat) * 2 + 4

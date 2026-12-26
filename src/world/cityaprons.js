@@ -6,12 +6,15 @@ import * as THREE from 'three/webgpu'
 import { part, merge, box, mesh, asphaltLot } from './kit.js'
 import { standardMat } from './material.js'
 import { SIGHTS } from './sights.js'
+import { SITES, SNIGEL_TANK, snigelAt, ROAD_UP } from './land.js'
 import { ASSA, KGUPI, lotXZ, STATION, OUTLINE, inPoly } from './citydraft.js'
 
 const IN = .8, TOP = .2, KERB = 0xb9b6ad, ASPHALT = 0x6d6e70
 const smooth = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t) }
 // each lot's own gates: [across its front, half as wide as the throat]
 const GATES = { depa: [[7, 3.6]] }
+// the lots brought up (or down) all the way to their road, the ground between with them, however far that is
+const FLAT = /^(depa|kp)/
 
 export function planAprons(L, N, lotY, places) {
   const h0 = L.height, segs = Object.values(N.segs).filter(s => s.type !== 'motorvag' && s.type !== 'ramp').map(s => s.pts)
@@ -27,10 +30,13 @@ export function planAprons(L, N, lotY, places) {
   if (STATION) lots.push({ ...STATION, level: true, bare: true })
   const K = places.sites.kungsporten
   // (the store row's, by the pylon: between the front row's bays and it)
-  lots.push({ id: 'row', x: K[0], z: K[1], a: K[2], w: 41, d: 27.8, open: true, gates: [[11.6, 1.7]] })
+  lots.push({ id: 'row', x: K[0], z: K[1], a: K[2], w: 41, d: 27.8, open: true, level: true, flat: true, k: 2.5, gates: [[11.6, 1.7]] })
+  // (Snigel's, off Harabackagatan: a way in at each end of its front)
+  const kS = SITES.snigelK
+  if (kS) { const T = SNIGEL_TANK.lot, [x, z] = snigelAt((T[0] + T[1]) / 2, (T[2] + T[3]) / 2); lots.push({ id: 'snigel', x, z, a: SITES.snigelFace, w: (T[1] - T[0]) * kS, d: (T[3] - T[2]) * kS, open: true, level: true, flat: true, k: ROAD_UP * kS / TOP, gates: [[20.5, 3.4], [-16, 3.4]] }) }
   const out = []
   // where the road (or small road) begins, out from p along f: { t, lane }, or null
-  const reach = (p, f, far = 17) => { for (let t = -.4; t < far; t += .2) { const x = p[0] + f[0] * t, z = p[1] + f[1] * t; if (L.roadD(x, z) <= 0) return { t, lane: false }; if (L.laneD(x, z) <= 0) return { t, lane: true } } return null }
+  const reach = (p, f, far = 17) => { for (let t = -.4; t < far; t += .2) { const x = p[0] + f[0] * t, z = p[1] + f[1] * t; if (L.roadD(x, z) <= 0) { let a = t - .2, b = t; for (let i = 0; i < 6; i++) { const m = (a + b) / 2; if (L.roadD(p[0] + f[0] * m, p[1] + f[1] * m) <= 0) b = m; else a = m } return { t: b, lane: false } }; if (L.laneD(x, z) <= 0) return { t, lane: true } } return null }
   for (const s of lots) {
     const f = [Math.sin(s.a), Math.cos(s.a)], r = [Math.cos(s.a), -Math.sin(s.a)], F = [s.x + f[0] * s.d / 2, s.z + f[1] * s.d / 2]
     const at = (u, t) => [F[0] + r[0] * u + f[0] * t, F[1] + r[1] * u + f[1] * t], gates = []
@@ -41,7 +47,7 @@ export function planAprons(L, N, lotY, places) {
       const G = t.map(([u, half]) => { const q = reach(at(u, 0), f); if (!q) return null; const e = at(u, q.t); return rings.some(n => Math.hypot(n.x - e[0], n.z - e[1]) < n.ring.ro + 5) ? null : { u, half, ...q, y: q.lane ? h0(...e) + .12 : roadY(...e) } })
       if (G.every(Boolean)) { gates.push(...G); break }
     }
-    const base = h0(s.x, s.z), y = s.level && gates.length ? base + (gates[0].y - TOP * (s.k ?? 1) - base) * (s.flat ? 1 : .85) : s.level ? base : null
+    const base = h0(s.x, s.z), y = s.level && gates.length ? base + (gates[0].y - TOP * (s.k ?? 1) - base) * (s.flat || Math.abs(gates[0].y - TOP - base) < 1.6 || FLAT.test(s.id) ? 1 : .85) : s.level ? base : null
     const lot = { s, f, r, F, at, gates, base: y, top: y == null ? h0(s.x, s.z) + .5 : y + TOP * (s.k ?? 1) }
     for (const g of gates) {
       g.R = Math.max(.5, Math.min(inPoly(s.x, s.z, OUTLINE) ? 1.4 : 3, g.t - .2)); g.n = 14
@@ -72,7 +78,9 @@ export function planAprons(L, N, lotY, places) {
       const dx = x - o.F[0], dz = z - o.F[1], u = dx * o.r[0] + dz * o.r[1], t = dx * o.f[0] + dz * o.f[1]
       for (const g of o.gates) if (t > -.5 && t < g.t + .6 && Math.abs(u - g.u) < g.half + g.R + .4) { const w = Math.abs(g.side(1, Math.min(t, g.t), g.t) - g.u) + .5; if (Math.abs(u - g.u) < w) y = Math.min(y, o.top + (g.y - o.top) * smooth(t / g.t)) - .22 }
       if (o.base == null) continue
-      const e = Math.hypot(Math.max(0, Math.abs(u) - o.s.w / 2), Math.max(0, t, -o.s.d - t)), k = smooth(1 - e / 5) * (e <= 0 ? 1 : Math.min(1, Math.max(0, L.roadD(x, z)) / 2))
+      // (level out to the road in front of it, for those brought up to it)
+      const front = FLAT.test(o.s.id) || o.s.id === 'snigel' ? o.gates[0]?.t ?? 0 : 0, EASE = front ? 9 : 5
+      const e = Math.hypot(Math.max(0, Math.abs(u) - o.s.w / 2), Math.max(0, t - front, -o.s.d - t)), k = smooth(1 - e / EASE) * (e <= 0 ? 1 : Math.min(1, Math.max(0, L.roadD(x, z)) / 2))
       if (k > 0) y += (o.base + .02 - y) * k
     }
     return y
@@ -101,7 +109,7 @@ export function drawAprons(scene, plan) {
       for (let i = 1; i < row.length; i++) for (let j = 1; j < M + 2; j++) { const a = row[i - 1][j - 1], b = row[i][j - 1], c = row[i][j], d = row[i - 1][j]; pos.push(...a, ...d, ...c, ...a, ...c, ...b) }
       if (!o.big) for (const e of [0, g.n]) for (let j = 1; j <= M; j++) kerb(row[e][j - 1], row[e][j])
       // (the road's edge line, broken across the mouth)
-      if (!g.lane) for (let v = g.cols[0].v + .6; v < g.cols.at(-1).v - .5; v += 1.7) { const c = g.cols.reduce((a, b) => Math.abs(b.v - v) < Math.abs(a.v - v) ? b : a), i = g.cols.indexOf(c), n = g.cols[Math.min(g.n, i + 1)], m = g.cols[Math.max(0, i - 1)], [x, z] = o.at(v, c.t + .45), A = o.at(m.v, m.t), B = o.at(n.v, n.t); D.push(part(box(.95, .03, .2), 0xf2f0e8, { x, y: plan.roadY(x, z) + .11, z, ry: -Math.atan2(B[1] - A[1], B[0] - A[0]) })) }
+      if (!g.lane) for (const w = g.cols.at(-1).v - g.cols[0].v - 1.5, nd = Math.max(1, Math.round(w / 1.7)), v0 = g.cols[0].v + .75, q = { i: 0 }; q.i <= nd; q.i++) { const v = v0 + w * q.i / nd, c = g.cols.reduce((a, b) => Math.abs(b.v - v) < Math.abs(a.v - v) ? b : a), i = g.cols.indexOf(c), n = g.cols[Math.min(g.n, i + 1)], m = g.cols[Math.max(0, i - 1)], [x, z] = o.at(v, c.t + .44), A = o.at(m.v, m.t), B = o.at(n.v, n.t); D.push(part(box(.95, .03, .2), 0xf2f0e8, { x, y: plan.roadY(x, z) + .11, z, ry: -Math.atan2(B[1] - A[1], B[0] - A[0]) })) }
     }
     if (o.s.open) continue
     // (the kerb round the lot, but across its ways in)
