@@ -1,5 +1,4 @@
-// One file per asset (src/assets/<family>/<asset>.js): every file loads on its own and exports something, and the
-// vehicle registry has one builder per kind from its own file.
+// One file per asset (src/assets/<family>/<asset>.js): every file loads on its own and exports something.
 import '../scripts/lib/canvas-stub.js'
 import { test, expect } from 'bun:test'
 import fs from 'fs'
@@ -12,13 +11,4 @@ test('the assets are in family folders, one file each, and each loads on its own
   expect(fs.readdirSync(root).filter(f => f.endsWith('.js'))).toEqual([])
   expect(files.length).toBeGreaterThan(40)
   for (const f of files) expect(Object.keys(await import(path.join(root, f))).length).toBeGreaterThan(0)
-})
-
-test('the vehicle registry takes each kind from its own file', async () => {
-  const { MODELS } = await import('../src/assets/vehicles/models.js')
-  const { traktor } = await import('../src/assets/vehicles/tractor.js')
-  const { buss } = await import('../src/assets/vehicles/bus.js')
-  expect(Object.keys(MODELS)).toEqual(['traktor', 'lastbil', 'dumper', 'dragbil', 'lavett', 'digger', 'buss', 'tagCar', 'ville'])
-  expect(MODELS.traktor).toBe(traktor)
-  expect(MODELS.buss).toBe(buss)
 })

@@ -115,7 +115,7 @@ export function buildGround(air, land, site, group, hole = null) {
 // roads as ribbons with their lamps' pools on them, houses with a few windows lit, and the woods. Returns the lights for
 // glows.js and the roads the cars drive
 export function buildVista(air, land, map, group, { low = false } = {}) {
-  const lights = [], streets = [], r = rng(313), { shade, veil, noise } = air
+  const lights = [], streets = [], posts = [], r = rng(313), { shade, veil, noise } = air
   if (!map) return { lights, streets, dispose() {} }
   const near = (x, z, m) => Math.abs(x) < m && Math.abs(z) < m, outside = (x, z, m = 0) => x < BOX.x0 - m || x > BOX.x1 + m || z < BOX.z0 - m || z > BOX.z1 + m
   // ----- roads -----
@@ -134,7 +134,7 @@ export function buildVista(air, land, map, group, { low = false } = {}) {
       for (const e of [-1, 1]) { const px = x - uz * w * e, pz = z + ux * w * e; pos.push(px, land.y(px, pz) + .12 + away * .0011, pz); nrm.push(0, 127, 0, 0); way.push(s, e * w) }
       if (prev >= 0) idx.push(prev, prev + 1, o, o, prev + 1, o + 1)
       prev = o
-      if (road.w >= 6 && s > lampAt && away < 2400) { lampAt = s + 42; const k = r() < .5 ? 1 : -1; lights.push({ x: x - uz * w * 1.15 * k, y: land.y(x, z) + 8.4, z: z + ux * w * 1.15 * k, c: [1, .52, .16], s: 1, k: 1.1 }) }
+      if (road.w >= 6 && s > lampAt && away < 2400) { lampAt = s + 42; const k = r() < .5 ? 1 : -1, px = x - uz * w * 1.15 * k, pz = z + ux * w * 1.15 * k, y = land.y(px, pz); lights.push({ x: px, y: y + 8.4, z: pz, c: [1, .52, .16], s: 1, k: 1.1 }); if (away < POSTS) posts.push(px, y, pz) }
     })
     if (road.w >= 7) { const part = line.filter(([x, z]) => near(x, z, 2300) && outside(x, z, 6)); if (part.length > 12) streets.push({ line: part, w }) }
   }
@@ -148,6 +148,7 @@ export function buildVista(air, land, map, group, { low = false } = {}) {
     })()
     const q = new THREE.Mesh(g, m); q.matrixAutoUpdate = false; group.add(q)
   }
+  streetPosts(air, posts, group)
   // ----- houses: one shape, stretched; their windows drawn on in the shader -----
   const H = [], house = (h, w, d, tall, rise, walls, roof) => {
     const x = X(h.x), z = Z(h.z)
@@ -169,6 +170,23 @@ export function buildVista(air, land, map, group, { low = false } = {}) {
   return { lights, streets, houses: H.length, trees: T.length, dispose() {} }
 }
 
+// The posts under the street lamps out there (at: x, y, z of each foot), as far off as one can tell that there is one
+const POSTS = 1200
+function streetPosts(air, at, group) {
+  if (!at.length) return
+  const shape = new THREE.CylinderGeometry(.09, .15, 9, 5, 1, true).translate(0, 3.9, 0), m = air.material(), foot = attribute('iAt', 'vec3')
+  const w = positionGeometry.add(foot), p = varying(w), n = varying(attribute('normal', 'vec3'))
+  m.positionNode = w
+  m.colorNode = Fn(() => vec4(air.veil(air.shade({ p, n: normalize(n), albedo: vec3(.07, .075, .08) }), p), 1))()
+  const q = new THREE.Mesh(many(shape, at.length / 3, { iAt: [new Float32Array(at), 3] }), m); q.name = 'street posts'; q.frustumCulled = false; q.matrixAutoUpdate = false; group.add(q)
+}
+
+// A lamp on the front or the back wall of a far house (H's, below), turned with it as `turned` turns its walls
+export function wallLamp(h, r) {
+  const u = r.range(-.45, .45) * h.w, y = h.y + Math.min(r.range(2, 4), h.h * .85), v = (r() < .5 ? -1 : 1) * (h.d / 2 + .1), c = Math.cos(h.a), s = Math.sin(h.a)
+  return { x: h.x + u * c + v * s, y, z: h.z + v * c - u * s, c: r() < .85 ? [1, .72, .38] : [.75, .88, 1], s: .5, k: .55 }
+}
+
 // Houses far off: H: [{ x, y, z, a, w, d, h, r (the roof's rise), walls, roof }]; lights: gets a lamp by most of them.
 // (air: createAir's, or the cabin's daylight, whose `lit` says how much their windows shine and `paint` how bright they are)
 export function farHouses(air, H, lights, r, group) {
@@ -181,7 +199,7 @@ export function farHouses(air, H, lights, r, group) {
   f([0, .8, .6], [-.54, .95, .55], [.54, .95, .55], [.54, 2, 0], [-.54, 2, 0]); f([0, .8, -.6], [.54, .95, -.55], [-.54, .95, -.55], [-.54, 2, 0], [.54, 2, 0])
   const shape = new THREE.BufferGeometry(); shape.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); shape.setAttribute('nrm', new THREE.BufferAttribute(new Int8Array(N), 4, true)); shape.setIndex(I)
   const at = new Float32Array(H.length * 4), big = new Float32Array(H.length * 4), wc = new Float32Array(H.length * 3), rc = new Float32Array(H.length * 3), c = new THREE.Color()
-  H.forEach((h, i) => { at.set([h.x, h.y - .5, h.z, h.a], i * 4); big.set([h.w, h.h + .5, h.d, h.r], i * 4); c.setHex(h.walls).toArray(wc, i * 3); c.setHex(h.roof).toArray(rc, i * 3); if (r() < .75) lights.push({ x: h.x + r.range(-1, 1) * h.w * .5, y: h.y + r.range(2, 4), z: h.z + r.range(-1, 1) * h.d * .5, c: r() < .85 ? [1, .72, .38] : [.75, .88, 1], s: .5, k: .55 }) })
+  H.forEach((h, i) => { at.set([h.x, h.y - .5, h.z, h.a], i * 4); big.set([h.w, h.h + .5, h.d, h.r], i * 4); c.setHex(h.walls).toArray(wc, i * 3); c.setHex(h.roof).toArray(rc, i * 3); if (r() < .75) lights.push(wallLamp(h, r)) })
   const m = air.material(), iAt = attribute('iAt', 'vec4'), iBig = attribute('iBig', 'vec4'), P0 = positionGeometry
   const loc = vec3(P0.x.mul(iBig.x), select(P0.y.greaterThan(1), iBig.y.add(P0.y.sub(1).mul(iBig.w)), P0.y.mul(iBig.y)), P0.z.mul(iBig.z))
   m.positionNode = turned(loc, iAt.w).add(iAt.xyz)

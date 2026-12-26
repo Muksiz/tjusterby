@@ -40,7 +40,16 @@ export function entre(K, r, doors) {
     K.cyl(0, 0, 0, 2.1, .42, [0xa9a79e, 'stone'], { n: 28 }).cyl(0, .42, 0, 2.16, .05, [0x6a4a30, 'wood'], { n: 28 }).cyl(0, .475, 0, 1.72, .004, paint(0x3f8fb0, 'plain', { rough: .03, glow: .04 }), { n: 28 }).cyl(0, .3, 0, 1.2, .34, [0xa9a79e, 'stone'], { n: 20 }).cyl(0, .64, 0, 1.1, .02, [0x33241a, 'gravel'], { n: 20 })
     K.wall(-1.9, 1.9, -1.9, 1.9, 0, .5, false, { ghost: true }).post(0, 0, 2.14, 0, .47).post(0, 0, 1.2, 0, 1.6, { slick: true }); K.blob(0, 0, 0, 5.4, 5.4, .5)
     for (let i = 0; i < 5; i++) K.put(['monstera', 'yucca', 'fikus', 'monstera', 'yucca'][i], Math.cos(i * 1.257) * .62, .42, Math.sin(i * 1.257) * .62, { ry: i * 2, s: 1.15, solid: false })
-    for (const [y, q, t] of [[3.7, 1.9, .12], [3.2, 1.35, -.16], [2.75, .85, .1]]) K.at(0, y, 0, { rx: t, rz: t * .6 }, () => K.tube(Array.from({ length: 33 }, (_, i) => [Math.cos(i / 32 * 6.2832) * q, 0, Math.sin(i / 32 * 6.2832) * q]), .035, G(0xffe6c0, .95), 6)); for (const a of [0, 2.1, 4.2]) K.tube([[Math.cos(a) * 1.8, 3.7, Math.sin(a) * 1.8], [0, 5, 0]], .005, STEEL, 3)
+    for (const [y, q, t] of [[3.7, 1.9, .12], [3.2, 1.35, -.16], [2.75, .85, .1]]) {
+      // (each ring hangs in three wires of its own from one point in the ceiling)
+      const ends = []
+      K.at(0, y, 0, { rx: t, rz: t * .6 }, () => {
+        K.tube(Array.from({ length: 33 }, (_, i) => [Math.cos(i / 32 * 6.2832) * q, 0, Math.sin(i / 32 * 6.2832) * q]), .035, G(0xffe6c0, .95), 6)
+        for (const a of [0, 2.1, 4.2]) ends.push(K.world(Math.cos(a) * q, 0, Math.sin(a) * q))
+      })
+      const o = K.world(0, 0, 0)
+      for (const e of ends) K.tube([e.map((v, i) => v - o[i]), [0, 5, 0]], .005, STEEL, 3)
+    }
     K.lamp(0, 3.1, 0, 0xffdcae, 5, 8).halo(0, 3.2, 0, 4, 0xffdcae, .12)
   })
   K.spot('dammen', -3, 0, 84.4, 1.4, 'Titta ner', { title: 'Dammen', text: 'Botten är täckt av mynt. Alla är från nästa år.' })

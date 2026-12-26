@@ -30,7 +30,7 @@ export function poly(pts) {
 
 // what a style is built with: boxes, faces, windows and roofs, each into its part
 export function kit(name) {
-  const out = Object.fromEntries(ALL_PARTS.map(k => [k, []])), stacks = [], doors = [], decks = [], flights = [], balconies = []
+  const out = Object.fromEntries(ALL_PARTS.map(k => [k, []])), stacks = [], doors = [], decks = [], flights = [], balconies = [], lamps = []
   const traditional = TRADITIONAL.has(name)
   // where smoke can come out: a chimney's or pipe's top
   const flue = (x, y, z) => stacks.push([x, y, z])
@@ -264,6 +264,8 @@ export function kit(name) {
     bar(METAL, f, u, y, .2, .29, .13)
     panel('lit', PAINT, f, u, y + .035, .14, .2, .142)
     bar(CAP, f, u, y + .25, .26, .059, .21)
+    const c = Math.cos(f.ry), s = Math.sin(f.ry)
+    lamps.push({ x: f.x + u * c + .14 * s, y: y + .135, z: f.z - u * s + .14 * c })
   }
   // Planks and a pair of solid trestles. Along a wall, or out on the deck.
   const bench = (x, y, z, w, ry = 0) => {
@@ -344,7 +346,7 @@ export function kit(name) {
       flights.push({ x: door.x, z0: front, z1: z, top })
     }
   }
-  return { out, stacks, balconies, flights, stairs, flue, casing, add, block, walls, panel, bar, win, row, door, faces,
+  return { out, stacks, balconies, lamps, flights, stairs, flue, casing, add, block, walls, panel, bar, win, row, door, faces,
     roof, gableRoof, shedRoof, brokenRoof, hipRoof, flatRoof, chimney, corners, boards, courses, planter, ladder, drain,
     lamp, bench, porch, balcony, ramp }
 }

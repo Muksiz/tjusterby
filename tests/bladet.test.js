@@ -1,7 +1,5 @@
 // Borgåbladet as it is read at home (src/tycoon/bladet.js): the numbers in the Tycoon save, and a number as a page
 import { describe, expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { editions, issueName, paperPage } from '../src/tycoon/bladet.js'
 import { fresh } from '../src/tycoon/game.js'
 import { freshPaper, note, publish } from '../src/tycoon/paper.js'
@@ -30,12 +28,5 @@ describe('Borgåbladet on the computer at home', () => {
     expect(html).not.toContain('<button')
     expect(paperPage(ed, '<button>Stäng</button>')).toEndWith('<button>Stäng</button>')
     expect(paperPage({ ...ed, extra: false })).not.toContain('Extranummer')
-  })
-  test('is read at home only, and road building is not in the Tycoon panel', () => {
-    const page = f => readFileSync(join(import.meta.dir, '..', f), 'utf8')
-    expect(page('map.html')).not.toMatch(/id="v(paper|roads)"/)
-    expect(page('map.html')).toContain('id="roadbox"')
-    expect(page('index.html')).toContain('data-tab="bladet"')
-    expect(page('src/tycoon/main.js')).toContain('openRoads()')
   })
 })

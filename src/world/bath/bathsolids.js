@@ -3,6 +3,7 @@
 // its `base` to its `top`, so one jumps up on it, over it or walks under it. bathplan.js's stepBather walks among them.
 // No DOM, no three.js (tests/bathjump.test.js holds the tops against the models of assets/bath/).
 import { solidGrid } from '../walk.js'
+import { archCorners } from './bathshapes.js'
 import { COLUMNS, DECKS, ITEMS, POOL, PORTALS, ROOMS, ROOM_IDS, ROTUNDA, SLIDE, SLIDE_LINE, SPIRAL, STAIRS, TOP, UP, climbAt, faceOf, floorAt, portalsOf, potOf, roomAt, sideOf } from './bathplan.js'
 
 // rail: how high the railings are; reach: how far under a top the feet may be and still get on it; kerb: what is walked up on
@@ -93,12 +94,17 @@ export function buildSolids() {
     const e = p.c + s * p.w / 2, a = Math.min(e, e + s * .3), b = Math.max(e, e + s * .3), y = [under(p.y), p.y + p.h]
     if (p.at === 'x') box(p.lo, p.hi, a, b, ...y); else box(a, b, p.lo, p.hi, ...y)
   }
+  // (and the masonry in the upper corners of the arched ones)
+  for (const p of PORTALS) if (!p.see) for (const [a, b, y] of archCorners({ u0: p.c - p.w / 2, u1: p.c + p.w / 2, y0: p.floor, y1: p.y + p.h, arch: p.arch })) if (p.at === 'x') box(p.lo, p.hi, a, b, y); else box(a, b, p.lo, p.hi, y)
   for (const c of COLUMNS) { const y = { base: c.core ? -Infinity : under(ROOMS[c.room].y), top: c.core ? SHUT : c.top ?? (ROOMS[c.room].tall ? SHUT : ROOMS[c.room].y + ROOMS[c.room].h) }; out.push(c.r ? { x: c.x, z: c.z, r: c.r, ...y } : { x: c.x, z: c.z, w: c.w, d: c.w, a: 0, ...y }) }
   { // the arcade under the dome
     const R = ROTUNDA, step = Math.PI * 2 / R.n, half = (step * (R.r + R.thick / 2) - R.w) / 2
     for (let i = 0; i < R.n; i++) {
       const a = (i + .5) * step
       for (const o of [-half * .62, 0, half * .62]) { const b = a + o / R.r; out.push({ x: R.x + Math.cos(b) * (R.r + R.thick / 2), z: R.z + Math.sin(b) * (R.r + R.thick / 2), w: R.thick, d: half * .76, a: -b }) }
+      // (over the opening beside it: the arch's corners, and the wall on it)
+      const mid = i * step, rr = R.r + R.thick / 2
+      for (const [u, v, y] of [[-R.w / 2, R.w / 2, R.h], ...archCorners({ u0: -R.w / 2, u1: R.w / 2, y0: 0, y1: R.h, arch: true })]) { const b = mid + (u + v) / 2 / rr; out.push({ x: R.x + Math.cos(b) * rr, z: R.z + Math.sin(b) * rr, w: R.thick, d: v - u, a: -b, base: y }) }
     }
   }
   // the railings: over them with a crouch-jump, and not to be stood on

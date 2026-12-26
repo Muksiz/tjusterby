@@ -4,7 +4,7 @@
 // shoulders), the push eased out along the road over EASE either side, its ends (junctions) where they were. Where a road
 // crosses the motorway (at an angle, or at another level: a bridge) it is left alone. Run on the import's network
 // before anything reads it (index.js, scripts/lib/mainmap.js, with junctiontune.js tuneNet). No DOM, no three.js.
-import { TYPES, nearestOn } from './roadgraph.js'
+import { TYPES, farFrom, nearestOn } from './roadgraph.js'
 import { moveNode } from './junctiontune.js'
 
 export const GAP = 6           // between the two asphalts' edges: a strip of ground, and
@@ -54,6 +54,7 @@ function pushAt(s, i, M, boxes) {
     const m = M[j], need = half(m) + half(s) + GAP, box = boxes[j]
     // (most roads are nowhere near the motorway)
     if (p[0] < box[0] - need || p[0] > box[1] + need || p[1] < box[2] - need || p[1] > box[3] + need) continue
+    if (farFrom(m.pts, p, need)) continue
     const o = nearestOn(m.pts, p)
     if (o.d >= need || o.d < 1e-3) continue
     const a = m.pts[o.i], b = m.pts[o.i + 1] ?? a, u = [b[0] - a[0], b[1] - a[1]], lu = Math.hypot(u[0], u[1]) || 1

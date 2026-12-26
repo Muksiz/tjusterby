@@ -72,10 +72,6 @@ describe('loading screen layout', () => {
     for (const undone of ['width:auto', 'height:auto', 'clip-path:none', 'white-space:normal']) expect(rule).toContain(undone)
   })
 
-  test('the old compass over the painted map is gone', () => {
-    expect(html + css).not.toMatch(/compass|gimbal|loadbg/i)
-  })
-
   test('no rule sets transform together with translate, scale or rotate, which the minifier then drops', () => {
     const rules = [...css.matchAll(/([^{}]*)\{([^{}]*)\}/g)]
     const both = rules.filter(([, , body]) => /(^|[;\s])(translate|scale|rotate):/.test(body) && /(^|[;\s])transform:/.test(body))

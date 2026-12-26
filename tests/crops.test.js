@@ -133,7 +133,7 @@ describe('the meshes', () => {
 describe('the tractors', () => {
   test('one bought later cuts its field from where it starts; those there from the start have been round', () => {
     const [hx, hz] = mainMap().L.map.home, f = field({ x: hx + 60, z: hz + 40 }), g = field({ x: hx + 160, z: hz + 40 })
-    const B = mainBoard({ fields: [f, g] }), T = B.vehicles.tractors
+    const B = mainBoard({ on: mainMap(), fields: [f, g] }), T = B.vehicles.tractors
     T.set(1)
     expect(T.starts[0].from).toBeCloseTo(-roundOf(fieldRows(f)), 2)
     B.vehicles.update(100, .1, false, 0)

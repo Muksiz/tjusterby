@@ -64,7 +64,7 @@ describe('Sköldvik refinery plan', () => {
   test('everything stands inside the fence, and off the site\'s roads', () => {
     for (const f of F) for (const [x, z] of edge(f)) {
       if (!onGround(x, z)) throw new Error(`${f.kind} at ${x.toFixed(1)},${z.toFixed(1)} is outside the fence`)
-      if (f.kind !== 'mast' && f.kind !== 'guard' && offRoad(x, z) < 0) throw new Error(`${f.kind} ${f.name ?? f.i ?? ''} at ${x.toFixed(1)},${z.toFixed(1)} stands on a road`)
+      if (f.kind !== 'guard' && offRoad(x, z) < 0) throw new Error(`${f.kind} ${f.name ?? f.i ?? ''} at ${x.toFixed(1)},${z.toFixed(1)} stands on a road`)
     }
     for (const r of ROADS) for (const [x, z] of r.pts) expect(inFence(x, z) || x === GATE.x).toBe(true)
   })

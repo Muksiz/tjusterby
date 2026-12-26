@@ -44,7 +44,7 @@ test('every level can be walked round from the shaft, and everything in it can b
     for (const id of L[y]) expect([id, got.has(id)]).toEqual([id, true])
     for (const id of L[y]) for (const s of plan.rooms[id].spots) if (!s.id.startsWith('trappa')) expect([id, s.id, all.some(p => p.room === id && Math.hypot(p.x - s.x, p.z - s.z) < s.r)]).toEqual([id, s.id, true])
     // (nobody is outside the rooms, or under their floors)
-    for (const p of all) { const b = plan.rooms[p.room]; expect(p.y).toBeGreaterThan(b.y - (b.id.startsWith('trapp') ? 20 : .4)); expect(p.x).toBeGreaterThan(b.box[0] - 3.5); expect(p.x).toBeLessThan(b.box[1] + 3.5) }
+    expect(all.filter(p => { const b = plan.rooms[p.room]; return !(p.y > b.y - (b.id.startsWith('trapp') ? 20 : .4) && p.x > b.box[0] - 3.5 && p.x < b.box[1] + 3.5) })).toEqual([])
   }
 }, 120000)
 test('the lifts take one to their other stop and open there', () => {

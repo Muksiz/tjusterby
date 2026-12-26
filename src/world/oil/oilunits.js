@@ -51,7 +51,7 @@ export function frame(S, { nx = 3, nz = 2, bay = 7, levels = LEVELS.slice(0, 4),
     for (let i = 0; i < nx; i++) if ((i + k) % 2 === 0) { S.bar(px(i), below, D, px(i + 1), y - .3, D, .14, color); S.bar(px(i + 1), below, D, px(i), y - .3, D, .14, color) }
     for (let i = 0; i < nx; i++) if ((i + k) % 2) { S.bar(px(i), below, -D, px(i + .5), y - .3, -D, .14, color); S.bar(px(i + 1), below, -D, px(i + .5), y - .3, -D, .14, color) }
     // lamps hung under each floor, and on posts by the railing of the top one
-    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) S.lamp(px(i + .5), y - .75, pz(j + .5), lamp, 1)
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { S.bar(px(i + .5), y - .65, pz(j + .5), px(i + .5), y - .05, pz(j + .5), .04, C.steel, { fine: true }); S.lamp(px(i + .5), y - .75, pz(j + .5), lamp, 1) }
     for (const s of [-1, 1]) for (const e of [-1, 1]) if (k % 2 || k === levels.length - 1) { S.bar(W * s, y, D * e, W * s, y + 2.7, D * e, .07, C.steel, { fine: true }); S.lamp(W * s, y + 2.7, D * e, k === levels.length - 1 ? 'cold' : lamp, .8) }
     if (rnd) floorKit(S, { W, D, y, below, rnd, holes, side, last: k === levels.length - 1, zs })
     below = y
@@ -226,7 +226,7 @@ export function furnace(S, { w = 16, d = 8, h = 11, stack = 34, lamp = 'sodium',
   S.floor(-W - 2.6, -D - .1, -W - .1, D + .1, gl, { rail: { w: true } })
   for (const s of [-1, 1]) S.rail(W + .15, s * (D + .15), W + 1.35, s * (D + .15), gl) // (past the shell's far end)
   S.stairs(-W - 6.6, -D - .8, -W - 2.6, -D - .8, 0, gl, 1.1)
-  for (const s of [-1, 1]) for (let x = -W; x <= W; x += 4) S.lamp(x, y0 + 6, s * (D + 1.1), lamp, .7)
+  for (const s of [-1, 1]) for (let x = -W; x <= W; x += 4) { S.bar(x, y0 + 5.7, s * D, x, y0 + 6.12, s * (D + 1.1), .06, C.steel, { fine: true }); S.lamp(x, y0 + 6, s * (D + 1.1), lamp, .7) }
   // on top: a sloped hood, the convection box, the ducts and the stack
   const t = y0 + h
   S.lathe(0, t, 0, [[D * 1.4, 0], [D * .8, 2]], wall, { seg: 4 }); S.box(0, t, 0, w * .6, 4.2, d * .6, C.alu2)
@@ -282,7 +282,7 @@ export function unit(S, kind, { L, D, rnd, reach, ok, old = false, doors = [] })
     const r = 1.9, zf = deep ? up : 5
     S.at(-3, 0, zf, 0, () => {
       frame(S, { nx: 4, nz: 1, bay: 7, levels: LEVELS.slice(0, 3), stair: 'e', lamp, rnd, color: C.red, holes: [[-10.5, 0, r], [-3.5, 0, r], [3.5, 0, r]], gaps: { [WALK]: { s: [[-.65, .65]] } } })
-      for (const x of [-10.5, -3.5, 3.5]) { S.lathe(x, 0, 0, [[r * .5, 1], [r * .55, 2.4], [r, 4], [r, 20.6], [r * .8, 21.4], [0, 21.8]], C.cream, { seg: 20 }); S.post(x, 0, r + .1, 2, 21.8, { fall: [[0, 0], [r * .8, .4], [r, 1.2]] }); S.pipe([[x, 21.6, 0], [x, 23.6, 0], [x + 3.5, 23.6, 0], [x + 3.5, 3, 0], [x + 3.5, 3, -2.6]], .32, C.alu); S.lamp(x, 23.8, .8, 'cold', .8) }
+      for (const x of [-10.5, -3.5, 3.5]) { S.lathe(x, 0, 0, [[r * .5, 1], [r * .55, 2.4], [r, 4], [r, 20.6], [r * .8, 21.4], [0, 21.8]], C.cream, { seg: 20 }); S.post(x, 0, r + .1, 2, 21.8, { fall: [[0, 0], [r * .8, .4], [r, 1.2]] }); S.pipe([[x, 21.6, 0], [x, 23.6, 0], [x + 3.5, 23.6, 0], [x + 3.5, 3, 0], [x + 3.5, 3, -2.6]], .32, C.alu); S.bar(x, 23.7, 0, x, 23.92, .8, .06, C.steel, { fine: true }); S.lamp(x, 23.8, .8, 'cold', .8) }
     })
     link(-3, zf + 3.5)
   } else if (kind === 'fcc') {
@@ -291,7 +291,7 @@ export function unit(S, kind, { L, D, rnd, reach, ok, old = false, doors = [] })
       S.lathe(-4.4, 0, 0, [[1.2, 2.4], [1.4, 4.2], [3.7, 8], [3.7, 24], [2.2, 28], [2.2, 35], [1.4, 36.4], [0, 36.8]], C.alu, { seg: 28 }); S.post(-4.4, 0, 3.8, 0, 25.6, { fall: [[0, 0], [2.4, 0], [3.7, 1.6]] }); S.post(-4.4, 0, 2.3, 25, 36.8, { fall: [[0, 0], [1.4, .4], [2.2, 1.8]] })
       S.lathe(6.2, 0, 0, [[.9, 4], [2.7, 8.4], [2.7, 32.4], [1.6, 34], [0, 34.6]], C.cream, { seg: 24 }); S.post(6.2, 0, 2.8, 0, 34.6, { fall: [[0, 0], [1.6, .6], [2.7, 2.2]] })
       S.pipe([[-4.4, 36, 0], [-4.4, 40, 0], [6.2, 40, 0], [6.2, 34, 0]], .95, C.alu, { seg: 16 }); S.pipe([[-4.4, 3.4, 0], [-1.4, 3.4, 0], [6.2, 9, 0]], .6, C.alu, { seg: 12 })
-      S.lamp(1, 41.4, 0, 'red', 1); S.steam(-2, 37.4, 0, .8); for (const x of [-2, 4]) S.lamp(x, 37, 3, 'cold', 1)
+      S.lamp(1, 41.1, 0, 'red', 1); S.steam(-2, 37.4, 0, .8); for (const x of [-2, 4]) S.lamp(x, 38.9, 0, 'cold', 1)
     })
     S.at(15.5, 0, back, 0, () => column(S, { h: 52, r: 2.1, rings: [WALK, 21, 30, 39, 48], first: 0, bridges: { 0: [2] }, lamp }))
     catwalk(S, 5.1, back, 15.5 - 3.4, back, WALK)
@@ -301,7 +301,7 @@ export function unit(S, kind, { L, D, rnd, reach, ok, old = false, doors = [] })
     S.at(13, 0, back, 0, () => column(S, { h: 44, r: 1.5, r1: 1.2, rings: [8, 16.5, 25, 33.5], p: C.conc2, top: 'stack', lamp }))
     for (let k = 0; k < 2; k++) S.at(-10, 0, (deep ? up - 3 : 5) + k * 5.5, 0, () => { S.vessel(0, 2.4, 0, 1.7, 13, k ? C.white : C.alu); for (const x of [-4, 4]) S.box(x, 0, 0, .7, 1.4, 2.6, C.conc); S.wall(0, 0, 13, 3.4, 0, 4.1, { along: 'x' }); S.pipe([[2, 4, 0], [2, 5.4, 0], [9.5, 5.4, 0], [9.5, 0, 0]], .22, C.green) })
     // the sulphur, in a heap under its own lamps
-    if (deep) S.at(11, 0, up + 2, 0, () => { S.lathe(0, 0, 0, [[6, 0], [4.6, 1], [2.4, 2.5], [.6, 3.3], [0, 3.4]], C.sulfur, { seg: 22 }); S.post(0, 0, 6, 0, 3.35, { fall: [[0, 0], [.6, .1], [2.4, .9], [4.6, 2.4], [6, 3.3]] }); for (const s of [-1, 1]) { S.box(0, 0, s * 6.6, 14, 1.4, .3, C.conc, { solid: true }); S.bar(s * 6.6, 0, 6.6, s * 6.6, 6, 6.6, .12, C.steel); S.lamp(s * 6.4, 6, 6.2, 'cold', 1.6) } })
+    if (deep) S.at(11, 0, up + 2, 0, () => { S.lathe(0, 0, 0, [[6, 0], [4.6, 1], [2.4, 2.5], [.6, 3.3], [0, 3.4]], C.sulfur, { seg: 22 }); S.post(0, 0, 6, 0, 3.35, { fall: [[0, 0], [.6, .1], [2.4, .9], [4.6, 2.4], [6, 3.3]] }); for (const s of [-1, 1]) { S.box(0, 0, s * 6.6, 14, 1.4, .3, C.conc, { solid: true }); S.bar(s * 6.6, 0, 6.6, s * 6.6, 6, 6.6, .12, C.steel); S.lamp(s * 6.5, 6, 6.5, 'cold', 1.6) } })
     if (!old) link(-8, back + 7)
   } else if (kind === 'hydro') {
     chain(S, { x: -10.5, z: back, rnd, lamp, cols: [{ h: 36, r: 2.2, p: C.cream }, { h: 36, r: 2.2, p: C.cream }], bridgeAt: old ? null : WALK })
@@ -357,7 +357,7 @@ export function compressors(S, w, d) {
     S.lathe(0, 1.9, -1.7, [[.3, 0], [.95, .1], [1.05, .3], [1.05, 1], [0, 1.05]], C.blue, { axis: 'z', seg: 18, sharp: true })
     for (const s of [-1, 1]) S.pipe([[s * .7, 2.6, .6], [s * .7, 4.6, .6], [s * 1.8, 4.6, .6], [s * 1.8, .2, .6]], .3, C.alu)
     S.wall(0, 0, 4.6, 5.6, 0, .6); S.wall(0, -.2, 2.3, 5, 0, 3.05, { along: 'z' }); for (const s of [-1, 1]) S.post(s * 1.8, .6, .3, 0, 4.6)
-    for (const z of [-D + 2, D - 2]) S.lamp(0, h - .3, z, 'green', 1.6)
+    for (const z of [-D + 2, D - 2]) { S.bar(0, h - .2, z, 0, h + 1.95 - 1.9 * Math.abs(z) / (D + .5), z, .04, C.steel); S.lamp(0, h - .3, z, 'green', 1.6) }
   })
 }
 
@@ -370,8 +370,8 @@ export function chimney(S, h, r, bands) {
 }
 export const FLARE_TOP = 78
 // the flare: a riser in a lattice tower, climbed to a gallery not far under the fire
-// foot: with the ladder up to its first ring from the ground
-export function flareTower(S, { foot = true } = {}) {
+// foot: with the ladder up to its first ring from the ground; way: which side has no braces at the top (0..3: +x, -z, -x, +z), where one gets out from the gallery
+export function flareTower(S, { foot = true, way = -1 } = {}) {
   const h = 62, half = y => 7.5 + (3.7 - 7.5) * y / h, rings = [9.5, 19, 28.5, 38, 47.5, 57]
   column(S, { h: FLARE_TOP - 3, r: .8, rings, first: 0, turn: 2, p: C.steel, top: 'stack', foot, wide: 1.7 })
   S.lathe(0, FLARE_TOP - 3, 0, [[.8, 0], [1.3, .6], [1.3, 2.6], [1.1, 3]], C.soot, { seg: 14 })
@@ -381,7 +381,7 @@ export function flareTower(S, { foot = true } = {}) {
     for (let c = 0; c < 4; c++) {
       const u = [1, 1, -1, -1][c], w = [1, -1, -1, 1][c], u2 = [1, 1, -1, -1][(c + 1) % 4], w2 = [1, -1, -1, 1][(c + 1) % 4]
       S.bar(u * a, y0, w * a, u * b, y1, w * b, .3, C.steel); S.bar(u * b, y1, w * b, u2 * b, y1, w2 * b, .16, C.steel)
-      if (k) { S.bar(u * a, y0, w * a, u2 * b, y1, w2 * b, .1, C.steel); S.bar(u2 * a, y0, w2 * a, u * b, y1, w * b, .1, C.steel) }
+      if (k && !(k === N - 1 && c === way)) { S.bar(u * a, y0, w * a, u2 * b, y1, w2 * b, .1, C.steel); S.bar(u2 * a, y0, w2 * a, u * b, y1, w * b, .1, C.steel) }
       if (!k) { S.post(u * a, w * a, .3, 0, 3); S.box(u * a, 0, w * a, 1.4, .5, 1.4, C.conc) }
     }
   }

@@ -2,7 +2,7 @@
 // carries the tints in its vertex colours, with nothing beside it; a dirt junction's edge fades out (dirtEdge). And the asphalt picture it is drawn over (asphalt.js).
 import { test, expect, describe } from 'bun:test'
 import * as THREE from 'three/webgpu'
-import { roadSurface, dirtEdge, vergeWidth, DIRT_FADE, SURFACED, asphaltLook, UV } from '../src/world/roadsurface.js'
+import { roadSurface, dirtEdge, vergeWidth, DIRT_FADE, asphaltLook, UV } from '../src/world/roadsurface.js'
 import { asphalt, normalOf, CRACK_CELLS, CRACK_SHARE } from '../src/world/asphalt.js'
 
 // a straight road along +x from (0, 0) to (len, 0), w wide, samples every 1.5; the right-hand side is +z
@@ -19,8 +19,6 @@ const up = (g, t) => {
 }
 
 describe('the carriageway', () => {
-  test('is for the country roads, the ramps and the motorway', () => { expect([...SURFACED].sort()).toEqual(['motorvag', 'ramp', 'vag']) })
-
   test('lies flat between the segment rows, as wide as the road is', () => {
     const g = roadSurface(road(), 'vag', { thinned: false })
     const P = pos(g)

@@ -215,10 +215,14 @@ export function unitParts(u) {
   // the tangle of pipes between its vessels (world/pipemaze.js), and its night lamps
   const pipes = unitMaze(u, V)
   const lamps = [], red = []
-  // (a lamp on each platform of each tall vessel, a red warning light on top of the tallest; a lamp pole at each
+  // (a lamp on an arm by each platform of each tall vessel, a red warning light on top of the tallest; a lamp pole at each
   // corner of the pad)
   for (const v of V) {
-    for (let k = 7; k < v.h - 2; k += 7) { const a = r() * Math.PI * 2; lamps.push(part(box(.35, .3, .35), 0xffffff, { x: v.x + Math.cos(a) * (v.r + .85), z: v.z + Math.sin(a) * (v.r + .85), y: k + 1.3 })) }
+    for (let k = 7; k < v.h - 2; k += 7) { 
+      const a = r() * Math.PI * 2, l = v.r + .85
+      lamps.push(part(box(.35, .3, .35), 0xffffff, { x: v.x + Math.cos(a) * l, z: v.z + Math.sin(a) * l, y: k + 1.3 }))
+      p.push(part(box(l, .1, .1), 0x6f787c, { x: v.x + Math.cos(a) * l / 2, z: v.z + Math.sin(a) * l / 2, y: k + 1.6, ry: -a }))
+    }
     if (v.h > 18) red.push(part(box(.3, .3, .3), 0xffffff, { x: v.x, z: v.z, y: v.h + .05 }))
   }
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {

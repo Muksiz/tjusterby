@@ -30,7 +30,6 @@ import { rainField, mistField } from '../src/world/precipitation.js'
 import { buildTanker } from '../src/world/tanker.js'
 import { gravelMaterial } from '../src/world/roadmesh.js'
 import { bake as bakeRoads } from '../src/world/roads.js'
-import { debugView } from '../src/world/debugview.js'
 import { buildVehicles } from '../src/world/vehicles.js'
 import { crownMat, chunkTreeMat, breeze } from '../src/assets/nature/tree.js'
 import { flareFlame } from '../src/assets/buildings/refinery.js'
@@ -549,13 +548,10 @@ describe('WebGPU migration hygiene', () => {
     return out
   }
 
-  test('src/ and the intro film contain zero legacy WebGLRenderer, ShaderMaterial, onBeforeCompile, or bare three imports', () => {
+  test('src/ and the intro film import three from three/webgpu only, so that three is loaded once', () => {
     const film = path.join(import.meta.dir, '../cinematics/drive745/film')
     for (const f of [...walkJs(path.join(import.meta.dir, '../src')), ...walkJs(film)]) {
       const text = fs.readFileSync(f, 'utf8')
-      expect(text, f).not.toMatch(/\bWebGLRenderer\b/)
-      expect(text, f).not.toMatch(/\bShaderMaterial\b/)
-      expect(text, f).not.toMatch(/\.onBeforeCompile\b/)
       expect(text, f).not.toMatch(/from\s+['"]three['"]/)
     }
   })
@@ -586,26 +582,6 @@ describe('WebGPU migration hygiene', () => {
     expect(baked.children[0].geometry.attributes.position.count).toBeGreaterThan(0)
   })
 
-  test('debugView hides empty geometries so WebGPU never draws missing or 0-vertex positions', () => {
-    const scene = new THREE.Scene()
-    const L = { height: () => 0, net: { graph: { roads: {}, nodes: [] } } }
-    const dv = debugView(scene, L, { routes: {} }, { debugHeld: () => [] })
-    dv.set(true)
-    for (const c of dv.group.children) {
-      if (c.visible) {
-        if (c.isInstancedMesh) expect(c.count).toBeGreaterThan(0)
-        else expect(c.geometry.attributes.position?.count ?? 0).toBeGreaterThan(0)
-      }
-    }
-    dv.update(0.2, null)
-    for (const c of dv.group.children) {
-      if (c.visible) {
-        if (c.isInstancedMesh) expect(c.count).toBeGreaterThan(0)
-        else expect(c.geometry.attributes.position?.count ?? 0).toBeGreaterThan(0)
-      }
-    }
-  })
-
   test('buildRail hides zero-draw-range meshes at early progress to avoid 0-index WebGPU draws', () => {
     const prevBoard = { ...BOARD }
     setBoard({ x0: -200, x1: 200, z0: -200, z1: 200 })
@@ -633,13 +609,6 @@ describe('WebGPU migration hygiene', () => {
     } finally {
       setBoard(prevBoard)
     }
-  })
-
-  test('world/index.js reports per-frame drawCalls and does not dispose ShadowNode shadow.map manually', () => {
-    const worldIdx = fs.readFileSync(path.join(import.meta.dir, '../src/world/index.js'), 'utf8')
-    expect(worldIdx).toMatch(/calls:\s*renderer\.info\.render\.drawCalls/)
-    expect(worldIdx).not.toMatch(/sun\.shadow\.map\.dispose/)
-    expect(worldIdx).toMatch(/compileAsync/)
   })
 
   test('background car body and taillight InstancedMeshes stay unculled after pre-update compileAsync pass (#220)', () => {

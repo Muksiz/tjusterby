@@ -4,14 +4,20 @@
 // keeps its gaps and gets through as well as when every car looks every frame, and no more cars end up in each other.
 import '../scripts/lib/canvas-stub.js'
 import { test, expect, describe, afterAll } from 'bun:test'
-import { mainBoard, restoreMap } from '../scripts/lib/mainmap.js'
+import { mainMap, mainBoard, restoreMap } from '../scripts/lib/mainmap.js'
 
 const DT = 1 / 120, SECS = 18
 
 // a queue of 12 up a side road to a lit junction, all the map's traffic round it, stepped SECS seconds; far: the focus
 // far off the board, so every car looks 30 times a second (else none: every car every frame)
 function run(far) {
-  const B = mainBoard(), V = B.vehicles, l = V.lightsList().find(x => x.side.length && x.main.length)
+  // (the same cars in the same places both times)
+  let seed = 7; const random = Math.random
+  Math.random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+  try { return drive(mainBoard({ on: mainMap() }).vehicles, far) } finally { Math.random = random }
+}
+function drive(V, far) {
+  const l = V.lightsList().find(x => x.side.length && x.main.length)
   const ids = V.debugQueue(l.side[0], l.main[0], 12)
   V.setFocus(-1e5, -1e5, far ? 1 : 0)
   let minGap = Infinity, close = 0, looks = 0
@@ -34,7 +40,6 @@ function run(far) {
     }
   }
   const left = V.debugQueueLeft(ids)
-  restoreMap()
   return { minGap, close, left, n: ids.length, looks }
 }
 

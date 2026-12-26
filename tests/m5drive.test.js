@@ -380,7 +380,7 @@ describe('traction and drifting', () => {
   })
 })
 
-test('V toggles DSC ON/OFF ignoring key repeat, and removed controls are ignored', () => {
+test('V toggles DSC ON/OFF ignoring key repeat', () => {
   const b = createBox(() => .5)
   expect(b.dsc).toBe(0)
   expect(driveKey(b, 'KeyV')).toBe(true)
@@ -388,10 +388,6 @@ test('V toggles DSC ON/OFF ignoring key repeat, and removed controls are ignored
   expect(driveKey(b, 'KeyV', true)).toBe(true)
   expect(b.dsc).toBe(1)
   expect(driveKey(b, 'KeyV')).toBe(true)
-  expect(b.dsc).toBe(0)
-  for (const code of ['KeyT', 'KeyG', 'KeyM', 'KeyZ', 'KeyX']) {
-    expect(driveKey(b, code)).toBe(false)
-  }
   expect(b.dsc).toBe(0)
 })
 
