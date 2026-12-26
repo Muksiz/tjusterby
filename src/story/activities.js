@@ -13,11 +13,11 @@ import { HOLE, LADDER, STORE } from '../world/oil/oilstory.js'
 import { CONTROL, HOUSES } from '../world/oil/oilground.js'
 import { HALL } from '../world/oil/oilcult.js'
 import { SHIP_AT, fromHarbour } from '../world/oil/oilplan.js'
-import { BIRDS, CAT_BED, DOCS_AT, DRUMS_AT, FAULTS, GORAN, HIDES, LANE, LIFT, NOTE_AT, POSTERS, RACE, REPORT, SAUNA, SAUNA_THINGS, SPEAKER, VALVES, VEST } from '../world/oil/oilside.js'
+import { BIRDS, CAT_BED, DRUMS_AT, FAULTS, FILMS_AT, GORAN, HIDES, LANE, LIFT, NOTE_AT, POSTERS, RACE, REPORT, SAUNA, SAUNA_THINGS, SPEAKER, VALVES, VEST } from '../world/oil/oilside.js'
 import { ROOMS as HALLS, SPIRAL } from '../world/bath/bathplan.js'
 import { ROOMS as DC } from '../world/datacenter/dcrooms.js'
 import { metThem, nasteGoal } from './naste.js'
-import { sideOf } from './side.js'
+import { FILMS, nextFilm, sideOf } from './side.js'
 import { MISSIONS } from './state.js'
 import { CLOCK, DRAINS, LEDGE, LENGTHS, swimGoal } from './swim.js'
 import { CHOIR, GAMES, HATCH, HOOPS, LANE_Z, PRINTS, WRONG } from './swimgames.js'
@@ -38,20 +38,20 @@ function nasteAt(M) {
   return spot(SHIP, 'Kajen')
 }
 const GAMES_THERE = ['loppet', 'genvagen', 'bowling', 'cisternerna'], SECRET = ['bastun']
-// what to do about one the player has not come across yet
+// what to do about one the player has not come across yet (Arkivet 1975 says itself where it begins)
 const NEW = {
-  arkivet: 'Leta upp lådorna märkta 1975 och läs papperen', kaffe: 'Någon sitter ensam på nattskiftet. Säg hej', facklan: 'Läs lappen vid vindskyddet i skogen', loppet: 'Ta en cykel och följ kritpilarna',
+  kaffe: 'Någon sitter ensam på nattskiftet. Säg hej', facklan: 'Läs lappen vid vindskyddet i skogen', loppet: 'Ta en cykel och följ kritpilarna',
   genvagen: 'Åk fatet under röret från facklans topp', bowling: 'Rulla fat mot koner', cisternerna: 'Tryck på högtalaren och lyssna', bensa: 'Läs affischen om en bortsprungen katt',
   inspektoren: 'Ta på dig västen och hjälmen', faglar: 'Fotografera en fågel. Zooma, och smyg',
 }
-const FOUND = { arkivet: K => [K.docs.length, DOCS_AT.length], inspektoren: K => [K.faults.length, FAULTS.length], faglar: K => [K.birds.length, BIRDS.length] }
-const BOX_IN = { vagn: 'Facklans topp', pump: 'Gamla delen', kyl: 'Matsalen', aula: 'Aulan', labb: 'Laboratoriet', direktor: 'Huvudkontoret', norr: 'Norra kontrollen', smedja: 'Smedjan' }
+const FOUND = { arkivet: K => [K.films.length, FILMS.length], inspektoren: K => [K.faults.length, FAULTS.length], faglar: K => [K.birds.length, BIRDS.length] }
 const BIRD_IN = { berguv: 'Vid aulan', slaguggla: 'Gamla delen', lappuggla: 'Gamla delen', hornuggla: 'Öster om lastbilarna', parluggla: 'Vid kloten', havsorn: 'Facklorna' }
 const THING_IN = { handduk: 'Brandstationen', skopa: 'Matsalen', vihta: 'Gamla delen' }
 const VALVE_IN = { sjunger: 'Söder om kloten', grater: 'Bakom aulan', fryser: 'Öster om lastbilarna' }
 const missing = (all, have) => all.find(q => !have.includes(q.id))
 const SIDE_AT = {
-  arkivet: K => { const d = missing(DOCS_AT, K.docs) ?? DOCS_AT[0]; return spot(d, BOX_IN[d.id]) },
+  // (the hall under the control building is told of only to those who have been in it)
+  arkivet: (K, knelt) => { const n = Math.min(nextFilm(K), FILMS.length - 1); return n === FILMS.length - 1 && !knelt ? spot(CONTROL, 'Kontrollbyggnaden') : spot(FILMS_AT[n], FILMS[n].place) },
   kaffe: K => K.coffee === 'fraga' ? spot(CONTROL, 'Kontrollbyggnaden') : spot(GORAN, 'Södra kontrollen'),
   facklan: K => { if (!K.note && !K.dark) return spot(NOTE_AT, 'Gamla delen'); const v = VALVES[K.dark ? 0 : K.turned]; return spot(v, VALVE_IN[v.id]) },
   loppet: () => spot(RACE[0], 'Kritstrecket vid gamla delen'), genvagen: () => spot(LIFT, 'Facklan'), bowling: () => spot(LANE, 'Bowlingbanan'),
@@ -68,10 +68,10 @@ const SIDE_AT = {
 }
 function refinery(S) {
   const M = S.missions.naste, K = M.side, out = [{ id: 'naste', kind: 'main', title: MISSIONS.naste.title, text: M.done ? 'Redaktören får sina bilder' : nasteGoal(M), progress: '', done: M.done, ...nasteAt(M) }]
-  for (const { id, met, title, text, done } of sideOf(K)) {
+  for (const { id, met, title, text, done } of sideOf(K, metThem(M))) {
     if (SECRET.includes(id) && !met) continue
     const [n, all] = FOUND[id]?.(K) ?? []
-    out.push({ id, kind: GAMES_THERE.includes(id) ? 'game' : 'side', title, text: met ? text : NEW[id], progress: n ? of(n, all) : '', done, ...SIDE_AT[id](K) })
+    out.push({ id, kind: GAMES_THERE.includes(id) ? 'game' : 'side', title, text: met ? text : NEW[id] ?? text, progress: n ? of(n, all) : '', done, ...SIDE_AT[id](K, metThem(M)) })
   }
   return out
 }

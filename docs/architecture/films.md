@@ -40,6 +40,18 @@ Played once in a game ([story-mode.md](../story-mode.md)), as the intro is and b
 
 [Nightfall](../../cinematics/nightfall/README.md) runs 87.9 seconds at 1080p30. Its `main.js` builds a copy of the first mission with `buildOilWorld` and uses the mission hooks to dress it and pose the camera. Its `fullDetail` option disables distance switches on the site, vehicles, windsocks and vegetation for offline rendering. `crew.js` animates the three smokers and the office and laboratory staff. `fox.js` poses the fox across two shots. `office.js` paints the office screens and `bensa.js` poses the canteen cat. `set.js` and `vessels.js` add film scenery before the light bake. The optional `mission.models` hooks let `freight.js`, `eagle.js` and `flare.js` replace the pallets, anchors and flare jets for Nightfall. The mission's `parked` list controls the truck bays. Its `lighting` hook lets `light.js` light the ground and trees before their materials are built. Daylight lasts until the shot of the turning stars. `plan.js` cuts from the quiet introduction to the main gate at 26.61 seconds and times the rest to *Zenith*. `sound.js` skips four repeated bars after the gate. The renderer looks for `film.localSong` relative to the home directory (`~/Dropbox/Musik/zenith.flac` for Nightfall). An explicit `--song` takes precedence. Without the recording, `sound.js` renders the level's ambience instead.
 
+## The films of Arkivet 1975 (`src/story/films.js`, `redbook.js`)
+
+Eight films that play at eight places in the refinery ([story-mode.md](../story-mode.md#side-missions)). **They are still being made**, by [their own plan](../../cinematics/ARKIVET.md), and arrive one at a time as `public/story/arkivet-1.mp4` to `arkivet-8.mp4` (not in git). The game needs no change when one does.
+
+- **The rules** are `createArchive` in `src/story/side.js`: only the next film can start, after `STAY` s at its place (`FILMS_AT` in `world/oil/oilside.js`, compared in height too). What is seen is `films` in `missions.naste.side`, always counted from the first; an old save's `docs` (the boxes of papers that were there before) are dropped. The films' names, book pages and files are `FILMS`, in the same file. No video is named in HTML, or the build would stop at a missing one.
+- **Missing films.** A film that isn't rendered, can't be played or fails halfway counts as seen, with no message. The game can't tell why it is missing. One that is still being fetched when the player gets there is waited for `PATIENCE` s at most, while the game goes on.
+- **Fetching** (`createFilms`). They are big, so at most one is fetched, the next, and first when the player is on the way up to it (`onTheWay`). It is let go of when they go far from there or leave the refinery. Nothing is fetched at startup.
+- **Playing** is `showFilm` in `intro.js`, as for nightfall. `filming()` in `main.js` is true meanwhile, so the place stands still.
+- **The red book** at home (`redbook.js`, `redbook.css`, the model in `assets/home/redbook.js`) is there when all eight are counted as seen. It asks for a film only when a page is clicked, and a page whose film is missing does nothing.
+
+`tests/side.test.js` and `films.test.js` test this without any video. To try it in the game, make a short `public/story/arkivet-1.mp4` with FFmpeg.
+
 ## Cinematics (`cinematics/`)
 
 The [shared review tools](../../cinematics/README.md) select a folder with `--film` (default `intro`).

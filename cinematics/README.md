@@ -99,8 +99,9 @@ bun run storyboard --film trailer2
 
 ## Arkivet 1975
 
-Eight films are planned for the eight boxes of papers in the side mission [Arkivet 1975](../docs/story-mode.md#side-missions).
-The first six have renderable cuts. Films 7 and 8 have scripts. The game still uses the papers until playback is wired in.
+Eight films for the side mission [Arkivet 1975](../docs/story-mode.md#side-missions). The game that plays them is built
+([how](../docs/architecture/films.md#the-films-of-arkivet-1975-srcstoryfilmsjs-redbookjs)); **the films are still being made**, and each works in the game as soon as its video is there.
+The first six have renderable cuts. Films 7 and 8 have scripts.
 Read [ARKIVET.md](ARKIVET.md) before making a film.
 
 `bun run films` includes the first six. For one film, the following command makes both the review master and the game copy.
@@ -121,9 +122,9 @@ bun cinematics/render.js --film arkivet-3-nattvakten --out ~/Videos/arkivet-3-na
 | 7 [Bensas dag](arkivet-7-bensas-dag/SCRIPT.md) | Today | Roof of tank T-109, 20 m (224, −359) | The canteen's cat has a good day |
 | 8 [Under raffinaderiet](arkivet-8-under-raffinaderiet/SCRIPT.md) | 1966 to today | The round hall under the control building | The cult, what is down there, and a post for the player |
 
-**Planned playback.** Film 1 plays when the player has climbed the south-west flare tower. After that each film plays when the player has been at
+**How it plays.** Film 1 plays when the player has climbed the south-west flare tower. After that each film plays when the player has been at
 its place for some two seconds (x and z in the refinery's metres), in order from 1 to 8. *Dagbok* and the footsteps lead to the next. The ways between them are some 330 to 740 m
-on foot, so a bicycle or a van is worth fetching. After it the player stands where they stood, and climbs or jumps down (a fall does no harm). There are no boxes and nothing to read. Esc skips a film, and nothing says so. A film that isn't
+on foot, so a bicycle or a van is worth fetching. After it the player stands where they stood, and climbs or jumps down (a fall does no harm). Esc skips a film, and nothing says so. A film that isn't
 rendered is skipped without a word and counts as seen. After film 8 the red book lies on the desk at home, with all eight to see again.
 
 **What it is about.** Tankers bring crude oil from elsewhere to Sköldvik. Näste refines it into petrol, diesel and other products.
