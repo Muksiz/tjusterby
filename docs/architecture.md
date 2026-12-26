@@ -42,7 +42,7 @@ Utvecklarverktyg in the pause menu in developer mode (`src/story/devtools.js`). 
 
 | Address | What |
 |---|---|
-| `/?dev&place=home` | straight to a place, without the film: `home`, `raffinaderi`, `simmaren`, `emsalo`, `datacenter` or `ute` (out on the map) |
+| `/?dev&place=home` | straight to a place, without the film: `home`, `raffinaderi` (`&dag`: by day), `simmaren`, `emsalo`, `datacenter` or `ute` (out on the map) |
 | `/?dev&karta`, `/?dev&korsningar` | the map check and the junction editor (`=K12` opens that junction); they lead to `map.html` |
 | `/editor.html` | the asset editor |
 | `/map.html?dev`, `?bench`, `?nobudget` | the map without the game round it (`look.js`, the benchmark, Playwright) |

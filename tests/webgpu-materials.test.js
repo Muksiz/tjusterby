@@ -53,6 +53,8 @@ import { envelope } from '../src/assets/people/envelope.js'
 import { dieFace } from '../src/assets/tabletop/die.js'
 import { rng } from '../src/world/geo.js'
 import { createAir } from '../src/assets/oil/air.js'
+import { buildVehicleShades } from '../src/assets/oil/day.js'
+import { buildSmoke, buildSteam } from '../src/assets/oil/glows.js'
 import { buildSigns } from '../src/assets/oil/panels.js'
 import { lightSteps } from '../src/world/oil/oillight.js'
 import { createBathSurfaces } from '../src/assets/bath/surfaces.js'
@@ -70,6 +72,7 @@ function stubRenderer(isWebGPU) {
     getMaxAnisotropy: () => 8,
     hasFeature: () => false,
     get: () => ({}),
+    hasCompatibility: () => true,
     utils: {
       getCurrentColorSpace: () => THREE.SRGBColorSpace,
       getTextureSampleData: () => ({ primarySamples: 1, sampleType: 'float' }),
@@ -670,6 +673,18 @@ describe('no shader asks Firefox for a mix() or smoothstep() of numbers only', (
     const steps = lightSteps([{ x: 0, y: 3, z: 0, kind: 'warm', k: 1 }], { x0: -8, z0: -8, x1: 8, z1: 8, y0: 0, y1: 8 }); let s = steps.next(); while (!s.done) s = steps.next()
     const { mesh } = buildSigns(createAir({ light: s.value, flares: [{ x: 0, y: 50, z: 0 }, { x: 9, y: 50, z: 0 }], low: true }), [{ text: 'GASOL', x: 0, y: 1, z: 0, w: 1, h: .4, a: 0, bg: '#b8291f' }])
     const { fs } = compileShaders(mesh, true); expect(fs.length).toBeGreaterThan(500); expect(only(fs)).toEqual([])
+  })
+  test("the refinery's day: its steel in the sun, its flares' smoke, its steam and what shades the ground under the trucks", () => {
+    const steps = lightSteps([], { x0: -8, z0: -8, x1: 8, z1: 8, y0: 0, y1: 8 }); let s = steps.next(); while (!s.done) s = steps.next()
+    const flares = [{ x: 0, y: 50, z: 0 }, { x: 9, y: 50, z: 0 }], g = new THREE.BoxGeometry(1, 1, 1), n = g.attributes.position.count
+    for (const k of ['nrm', 'col', 'aux']) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * 4), 4))
+    for (const low of [true, false]) {
+      const air = createAir({ light: s.value, flares, low, day: true })
+      for (const mesh of [new THREE.Mesh(g, air.solid), buildSmoke(air, flares, { low }), buildSteam(air, [{ x: 0, y: 1, z: 0, k: 1, rise: 2, size: 1 }]), buildVehicleShades(air, 1).mesh]) for (const isWebGPU of [true, false]) {
+        const { vs, fs } = compileShaders(mesh, isWebGPU); expect(fs.length).toBeGreaterThan(300)
+        if (isWebGPU) { expect(only(vs)).toEqual([]); expect(only(fs)).toEqual([]) }
+      }
+    }
   })
   test('the standing grass, grain and crops, which the cars press down (pressed.js)', () => {
     const free = () => true, yAt = () => 0, scene = new THREE.Scene(), at = { x: 0, z: 0 }

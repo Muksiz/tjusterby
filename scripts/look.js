@@ -8,7 +8,7 @@
 // its kind ("buss", "depot": find lists them), a junction (K66 or n155). In a first-person place: x,z or x,y,z in its metres.
 // Indoors (--in home, --in simhall, --in raffinaderi, and the story's --in emsalo, --in datacenter and --in simmaren): a spot or room by name ("bed", "sauna", "Kupolen", "hall-lagoon": find lists them)
 // or coordinates; --turn, --forward and the rest walk on from there, --up is the eyes' height over the floor, and
-// walls don't stop you. --in map goes out again.
+// walls don't stop you. The refinery is dark; --time day: as it is after its mission. --in map goes out again.
 //   from    --dist 60 --heading 0 --pitch -30   that far back, facing the heading (compass degrees), looking down at it
 //           --stand      on foot there instead, at eye height, looking level (--dist 0 --up 1.35)
 //           --up n       that much over the ground   --fov degrees   --around n   n pictures round it on one sheet
@@ -127,7 +127,7 @@ async function serve() {
   }
 
   async function open() {
-    const [w, h] = world.size.split('x').map(Number), kind = [world.quality, world.renderer, world.software, world.built, world.rare, placeId(world.in)].join()
+    const [w, h] = world.size.split('x').map(Number), kind = [world.quality, world.renderer, world.software, world.built, world.rare, placeId(world.in), placeId(world.in) === 'raffinaderi' && world.time === 'day'].join()
     const changed = newest() > loadedAt
     if (page && !page.isClosed() && boot === kind && !changed) { await page.setViewportSize({ width: w, height: h }); return }
     const gpu = world.software ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] : ['--enable-gpu', '--ignore-gpu-blocklist', ...(process.platform === 'linux' ? ['--use-angle=vulkan', '--enable-features=Vulkan'] : []), '--enable-unsafe-swiftshader']
@@ -148,7 +148,7 @@ async function serve() {
     await page.addInitScript(([quality, renderer]) => { localStorage.clear(); localStorage.setItem('tjusterby-3d-prefs', JSON.stringify({ debug: false, autoFollow: false, quality, renderer })) }, [world.quality, world.renderer])
     await page.addInitScript(frameGate)
     const story = placeId(world.in)
-    await page.goto(story ? `${base}?dev&nobudget&place=${story}` : `${base}map.html?dev&nobudget${world.rare === 'none' ? '' : `&${world.rare}`}`)
+    await page.goto(story ? `${base}?dev&nobudget&place=${story}${world.time === 'day' && story === 'raffinaderi' ? '&dag' : ''}` : `${base}map.html?dev&nobudget${world.rare === 'none' ? '' : `&${world.rare}`}`)
     if (story) await page.evaluate(storyWorld)
     // (nothing more is drawn once the loading screen fades)
     const loaded = () => { const W = window.__world, l = document.querySelector('#loader'); if (!W?.lookFrom) return false; if (l?.classList.contains('out')) W.noRender = true; return l?.hidden || W.ready }
@@ -351,6 +351,8 @@ async function serve() {
     for (const k in world) if (opts[k] !== undefined) world[k] = opts[k]
     // (the story's own hour there, unless asked for another)
     if (opts.in === 'emsalo' && was.in !== 'emsalo') { world.time = opts.time ?? '0.652'; world.season = opts.season ?? 'autumn'; world.weather = opts.weather ?? 'partly' }
+    // (the refinery is the first mission's, at night; --time day: as it is afterwards)
+    if (opts.in === 'raffinaderi' && was.in !== 'raffinaderi') world.time = opts.time ?? 'night'
     // (a place is on the main map; asking for the other board means leaving it)
     if (opts.board && opts.in === undefined) world.in = 'map'
     if (world.in !== 'map') world.board = 'main'

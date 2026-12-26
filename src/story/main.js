@@ -10,6 +10,7 @@ import '@fontsource/rubik/latin-700.css'
 import '@fontsource/alfa-slab-one/latin-400.css'
 import { TYCOON_SAVE, editions } from '../tycoon/bladet.js'
 import { climateOf } from '../climate.js'
+import { skyMaps } from './skymaps.js'
 import { storyTimers } from './timers.js'
 import { ambient, engineAudio, pauseAudio, setVolume, sfx } from '../audio/sound.js'
 import { createVanSound } from '../audio/vansound.js'
@@ -179,12 +180,6 @@ const switcher = createPlaceSwitch(PLACES, {
   settle: () => switcher.place?.frame ? null : new Promise(done => { settling = { n: 4, done }; setTimeout(done, 2500) }),
   failed(err) { console.error(err); text($('#veilt'), ''); $('#fail').hidden = false },
 })
-let maps = null
-function skyMaps() {
-  if (!maps) { const load = f => new THREE.TextureLoader().load(import.meta.env.BASE_URL + f); maps = { clouds: load('clouds.webp'), deck: load('clouds-deck.webp'), moonMap: load('moon.webp') }; maps.moonMap.colorSpace = THREE.SRGBColorSpace }
-  return maps
-}
-
 // ---------- going places ----------
 // where the player is on the map (places.js; out there, what the frame said last)
 // (outKept: what the frame has to be told to come back to where the player was: resume.js)
