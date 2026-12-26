@@ -30,7 +30,7 @@ function board(air, tex, { cut = false, live = false } = {}) {
   m.colorNode = Fn(() => {
     const t = texture(tex, uv()), p = positionWorld, k = varying(attribute('shine', 'vec2')), n = normalize(varying(attribute('normal', 'vec3')))
     const beat = live ? float(1).add(sin(p.y.mul(90).sub(air.u.time.mul(7))).mul(.03)) : 1
-    return vec4(air.veil(air.shade({ p, n, albedo: t.rgb, gloss: float(.3), room: k.y }).add(t.rgb.mul(k.x).mul(1.5).mul(beat)), p), t.a)
+    return vec4(air.veil(air.shade({ p, n, albedo: t.rgb, gloss: float(.3), room: k.y }).add(t.rgb.mul(air.day ? k.x.mul(k.y) : k.x).mul(1.5).mul(beat)), p), t.a)
   })()
   return m
 }
