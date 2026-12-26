@@ -24,6 +24,7 @@ import { buildHomeInterior } from '../../assets/home/interior.js'
 import { buildHomeBackyard } from '../../assets/home/backyard.js'
 import { buildDesk } from '../../assets/home/desk.js'
 import { buildBag } from '../../assets/home/bag.js'
+import { buildRedBook } from '../../assets/home/redbook.js'
 import { buildWardrobe } from '../../assets/home/wardrobe.js'
 import { buildParkedCar } from '../../assets/home/parkedcars.js'
 import { NO_ZOOM } from '../zoom.js'
@@ -50,8 +51,8 @@ const UP = 'Res dig ur hängmattan'
 // contract (fpplaces.js): { scene, fov, update, interact, standUp, sitting, hear, setQuality, setBudget, state, dispose }.
 // art: what hangs on the walls (homeart.js; setArt changes it), onCatalog(): its catalogue is to be opened; cars: { supra }: whether it stands at home; onDrive(kind): got into it; onRecall(kind): the button in the garage, true if the car was away and now is home;
 // computer (story/main.js): { draw(ctx, w, h): the picture on its screen, onOpen(rect): sat down at it, rect
-// where its screen is in the view, 0..1: { x, y, w, h } }; bag: { there: whether it stands by the door just now, onTake() }, or none. bed: { may: whether one can go to sleep in it just now, onSleep(): the player has lain down }, or none. wardrobe: { robe: Näste's hangs in it }; start: 'hammock': one lies in it. onState: the HUD's { sitting, prompt, promptId }; onSound(name): a sound effect (main.js sfx)
-export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, renderer = null, skyMaps = null, surroundings = null, quality = 'high', reduce = false, winter = false, art: chosen = null, computer = { draw() {}, onOpen() {} }, bag = null, bed = null, wardrobe: clothes = {}, cars = { supra: true }, start = null, progress = () => {}, onExit, onDrive, onRecall, onCatalog, onState, onSound }) {
+// where its screen is in the view, 0..1: { x, y, w, h } }; bag: { there: whether it stands by the door just now, onTake() }, or none. book: { onOpen() }: the red book lies on the desk, or none. bed: { may: whether one can go to sleep in it just now, onSleep(): the player has lain down }, or none. wardrobe: { robe: Näste's hangs in it }; start: 'hammock': one lies in it. onState: the HUD's { sitting, prompt, promptId }; onSound(name): a sound effect (main.js sfx)
+export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, renderer = null, skyMaps = null, surroundings = null, quality = 'high', reduce = false, winter = false, art: chosen = null, computer = { draw() {}, onOpen() {} }, bag = null, book = null, bed = null, wardrobe: clothes = {}, cars = { supra: true }, start = null, progress = () => {}, onExit, onDrive, onRecall, onCatalog, onState, onSound }) {
   progress('Bygger huset och takfönstren…')
   await new Promise(r => requestAnimationFrame(r))
 
@@ -161,6 +162,7 @@ export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
 
   const bagged = bag && buildBag(S)
   if (bagged) scene.add(bagged)
+  if (book) scene.add(buildRedBook(S))
 
   // (Tjusterby itself, a piece a turn)
   let view = null
@@ -191,7 +193,7 @@ export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
   let rested = 0 // seconds in the hammock
   const seat = { x: 0, y: 0, z: 0 } // the eyes of whoever sits in one of the others
   let blinds = false, tub = false // the blinds let down; the jacuzzi open (summer)
-  const aim = { yaw: 0, y: 0, not: it => it.id === 'jacuzzi' && !tub || it.id === 'bag' && !bag?.there || it.id === 'bed' && !bed?.may || it.id === 'catalog' && !onCatalog || it.id in env.cars && !(onDrive && env.cars[it.id].home) || it.id === 'recall' && (!onRecall || env.cars.supra.home) }
+  const aim = { yaw: 0, y: 0, not: it => it.id === 'jacuzzi' && !tub || it.id === 'bag' && !bag?.there || it.id === 'bed' && !bed?.may || it.id === 'catalog' && !onCatalog || it.id === 'book' && !book || it.id in env.cars && !(onDrive && env.cars[it.id].home) || it.id === 'recall' && (!onRecall || env.cars.supra.home) }
   const nearest = () => { aim.yaw = me.yaw; aim.y = me.y; return nearestHomeInteractable(me.x, me.z, aim) }
   let savedPos = null
   let exiting = false
@@ -318,6 +320,7 @@ export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     if (near.id === 'wardrobe') { wardrobe.open = !wardrobe.open; onSound?.(wardrobe.open ? 'doorOpen' : 'doorShut'); pushState(true); return true }
     if (near.id === 'catalog') { onSound?.('paper'); onCatalog?.(); return true }
     if (near.id === 'bed') { layInBed(); pushState(true); bed.onSleep(); return true }
+    if (near.id === 'book') { onSound?.('paper'); book.onOpen(); return true }
     if (near.id === 'bag') { onSound?.('paper'); bag.onTake(); return true }
     return take(near)
   }

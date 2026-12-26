@@ -6,6 +6,7 @@
       "name": "tjusterby-tycoon",
       "dependencies": {
         "@fontsource/alfa-slab-one": "^5.3.1",
+        "@fontsource/caveat": "^6.0.0",
         "@fontsource/rubik": "^5.3.1",
         "three": "^0.187.0",
       },
@@ -20,6 +21,8 @@
   },
   "packages": {
     "@fontsource/alfa-slab-one": ["@fontsource/alfa-slab-one@5.3.1", "", {}, "sha512-AlL+zOtjrykuaWlHPSFcyS3ULHhqc4FzoQCCfz/DqJ7gM9VzgGK16jt3jT8aG48nggLgyg+Ve71jXeQjWxdkdg=="],
+
+    "@fontsource/caveat": ["@fontsource/caveat@6.0.0", "", {}, "sha512-F2+7r93mjaowUUAqIDzuvBhBnp58Tfu1HXWZVerpLK+f5qehEAUOVgeZuIqDxPvfQw2gVgDRUFsu016P8G/0zQ=="],
 
     "@fontsource/inter": ["@fontsource/inter@5.3.1", "", {}, "sha512-RaUCOltVCcHt10SO6RK5+93r+TfQkvgqZNetztdxEfEwb/+nLNGrDryDKg3giaDv5w5b9jL3WGFh4PIBUHhRHw=="],
 

@@ -99,8 +99,8 @@ bun run storyboard --film trailer2
 
 ## Arkivet 1975
 
-Eight planned films that replace the eight boxes of papers in the side mission *Arkivet 1975* ([story](../docs/story-mode.md#side-missions)). Only the
-scripts exist: nothing is built or rendered. They are the story of a refinery in eight parts, a thriller with jokes, some 8 or 9 min in all.
+Eight films for the side mission *Arkivet 1975* ([story](../docs/story-mode.md#side-missions)). The game that plays them is built
+([how](../docs/architecture/films.md#the-films-of-arkivet-1975-srcstoryfilmsjs-redbookjs)); **the films are still being made**, one at a time, and each works in the game as soon as its video is there. They are the story of a refinery in eight parts, a thriller with jokes, some 8 or 9 min in all.
 **Whoever makes them starts with [ARKIVET.md](ARKIVET.md)**: the look, the work order, what to copy from and how the game plays them.
 
 | Film | Year | Plays at | What it tells |
@@ -116,7 +116,7 @@ scripts exist: nothing is built or rendered. They are the story of a refinery in
 
 **How it plays.** Film 1 plays when the player has climbed the south-west flare tower. After that each film plays when the player has been at
 its place for some two seconds (x and z in the refinery's metres), in order from 1 to 8. *Dagbok* and the footsteps lead to the next. The ways between them are some 330 to 740 m
-on foot, so a bicycle or a van is worth fetching. After it the player stands where they stood, and climbs or jumps down (a fall does no harm). There are no boxes and nothing to read. Esc skips a film, and nothing says so. A film that isn't
+on foot, so a bicycle or a van is worth fetching. After it the player stands where they stood, and climbs or jumps down (a fall does no harm). Esc skips a film, and nothing says so. A film that isn't
 rendered is skipped without a word and counts as seen. After film 8 the red book lies on the desk at home, with all eight to see again.
 
 **What it is about.** The refinery is the main character: how it was built, how it always wanted to be bigger, and how the part that was once its pride was

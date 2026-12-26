@@ -50,6 +50,8 @@ import { MAP_TOOLS, TELEPORTS, TOOLS, TRAFFIC_TOOLS, devQuery } from './devtools
 import { createFps } from './fps.js'
 import { intro, skipOnce } from './intro.js'
 import { createNightfall } from './nightfall.js'
+import { createFilms } from './films.js'
+import { hasBook } from './side.js'
 import { focus, frost } from './focus.js'
 import { keepPlace, takePlace } from './resume.js'
 import { SAVE, byDay, eraseAll, hourOf, openOf, restoreStory, tickStory } from './state.js'
@@ -106,14 +108,14 @@ function aside(words, secs) { if (!$('#line').hidden && !asides) return; line(wo
 // (title: likewise only for one who speaks, or a stamp that is won)
 function note(c) { text($('#notet'), c.title ?? ''); $('#notet').hidden = !c.title; text($('#noteb'), c.text); $('#note').hidden = false; timers.cancel(noteFor); noteFor = timers.after(closeNote, 14e3) }
 // a paper of the refinery's (papers.js), to be read as long as one likes
-let onClosed = null, papers = null
+let papers = null
 async function paper(what) { papers ??= await import('./papers.js'); papers.drawPaper($('#paperc'), what); $('#paperc').setAttribute('aria-label', [what.head, ...what.body ?? []].join('. ')); $('#paper').hidden = false }
 function meter(m) { const e = $('#meter'); e.hidden = !m; if (!m) return; text($('#metert'), m.text); $('#meterk').style.scale = `${m.k ?? 0} 1`; e.classList.toggle('low', !!m.low) }
-function closeNote() { if (!$('#paper').hidden) { $('#paper').hidden = true; const f = onClosed; onClosed = null; f?.(); return true } if ($('#note').hidden) return false; timers.cancel(noteFor); $('#note').hidden = true; for (const l of queued.splice(0)) line(l); return true }
+function closeNote() { if (!$('#paper').hidden) { $('#paper').hidden = true; return true } if ($('#note').hidden) return false; timers.cancel(noteFor); $('#note').hidden = true; for (const l of queued.splice(0)) line(l); return true }
 const queued = []
 // (walking: in first person out there, not over the map; atWheel: the car driven, or null)
 let film = false, walking = false, atWheel = null
-function clearHud() { if ($('#artdlg').open) $('#artdlg').close(); timers.clear(); swimHud.show(false); hud(null); $('#line').hidden = $('#note').hidden = $('#shoot').hidden = $('#paper').hidden = $('#meter').hidden = true; onClosed = null; $('#black').style.opacity = 0; zoom.drop(); queued.length = 0 }
+function clearHud() { for (const id of ['#artdlg', '#bookdlg']) if ($(id).open) $(id).close(); timers.clear(); swimHud.show(false); hud(null); $('#line').hidden = $('#note').hidden = $('#shoot').hidden = $('#paper').hidden = $('#meter').hidden = true; $('#black').style.opacity = 0; zoom.drop(); queued.length = 0 }
 
 // ---------- the renderer ----------
 let renderer, camera, el, lock, budget = null, swim = null, res = 1, clock = 0, last = 0, naste = null, nasteWorld = null, shot = null, settling = null, frames = 0, busy = false
@@ -155,7 +157,7 @@ const switcher = createPlaceSwitch(PLACES, {
     const made = await PLACES[id].load(), make = async o => putBack(await withSteps(await made(o), id))
     atlas = PLACES[id].map ? await PLACES[id].map() : null
     const common = { el, keys, lock, zoom, renderer, quality, reduce, winter: false, progress: t => text($('#veilt'), t), onState: hud, onLine: aside, onSound: (...a) => sfx(...a) }
-    if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: artNow(), onCatalog: openCatalog, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown }, bag: { get there() { return S.missions.naste.slept && !S.missions.simmaren.out }, onTake: takeBag }, bed: { get may() { return S.missions.naste.done && !S.missions.naste.slept }, onSleep: sleep }, wardrobe: { robe: S.missions.naste.end === 'kna' }, cars: { supra: carHome(S, 'supra') }, onRecall: kind => { const away = recall(S, kind); save(); return away }, onDrive: driveOff, start: starting && !backTo ? 'hammock' : null, onExit: askLeave })
+    if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: artNow(), onCatalog: openCatalog, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown }, bag: { get there() { return S.missions.naste.slept && !S.missions.simmaren.out }, onTake: takeBag }, book: hasBook(S.missions.naste.side) ? { onOpen: openBook } : null, bed: { get may() { return S.missions.naste.done && !S.missions.naste.slept }, onSleep: sleep }, wardrobe: { robe: S.missions.naste.end === 'kna' }, cars: { supra: carHome(S, 'supra') }, onRecall: kind => { const away = recall(S, kind); save(); return away }, onDrive: driveOff, start: starting && !backTo ? 'hammock' : null, onExit: askLeave })
     if (id === 'ute') { film = walking = false; atWheel = null; await pc.turnOff(); save(); return made({ box: $('#view'), S, kept: backTo?.at, at: outAt, drive: driving, dev: DEV, progress: p => text($('#veilt'), `${backTo ? 'Laddar om…' : PLACES.ute.entering} ${Math.round(p * 100)} %`), tell: heardOutside }) }
     if (id === 'emsalo') return make({ ...common, skyMaps: skyMaps(), onExit: goHome })
     if (id === 'datacenter') return make({ ...common, onExit: goHome, onNote: note })
@@ -168,7 +170,7 @@ const switcher = createPlaceSwitch(PLACES, {
     })
     naste.begin(!!backTo); save()
     nasteWorld = null
-    return make({ ...common, naste, day, carView, onExit: () => {}, hooks: { from: wayIn, ready: w => nasteWorld = w, line, kneel: on => { $('#shoot').hidden = on }, photo: (id, dark) => { shot = { id, dark } }, save, paper, meter, after: f => { onClosed = f }, dust: (c, ms, k = .75) => { const f = $('#flash'); f.style.background = c; f.animate([{ opacity: reduce ? k * .5 : k }, { opacity: 0 }], { duration: ms, easing: 'ease-in-out' }).finished.finally(() => { f.style.background = '' }) }, black: k => { $('#black').style.opacity = k }, out: how => { naste.leave(); after = true; leaveFor('ute', how) } } })
+    return make({ ...common, naste, day, carView, onExit: () => {}, hooks: { from: wayIn, ready: w => nasteWorld = w, line, kneel: on => { $('#shoot').hidden = on }, photo: (id, dark) => { shot = { id, dark } }, save, paper, meter, films, taken: () => busy || !$('#paper').hidden || !$('#note').hidden || !$('#line').hidden && !!$('#who').textContent, dust: (c, ms, k = .75) => { const f = $('#flash'); f.style.background = c; f.animate([{ opacity: reduce ? k * .5 : k }, { opacity: 0 }], { duration: ms, easing: 'ease-in-out' }).finished.finally(() => { f.style.background = '' }) }, black: k => { $('#black').style.opacity = k }, out: how => { naste.leave(); after = true; leaveFor('ute', how) } } })
   },
   async prepare(p) {
     if (p.frame) return
@@ -272,8 +274,15 @@ const nightfall = createNightfall({
   go(esc) { escAt = esc; goOn() },
   done() { film = false },
 })
-// a film over everything: the intro, or that one
-const filming = () => intro.on || nightfall.on
+// The films of Arkivet 1975 (films.js), over the place the player is in, which stands still meanwhile
+const films = createFilms({
+  reduce, volume: () => level(prefs.vol.master),
+  stop() { lock.want(false); hold() },
+  // (seen from the red book, one is back at it: the mouse stays free)
+  go(esc) { if (redBook?.playing) { release(); return } if (esc) lock.escHeld(esc); goOn() },
+})
+// a film over everything: the intro, or one of those
+const filming = () => intro.on || nightfall.on || films.on
 // what the frame out there tells (outside.js)
 function heardOutside(m) {
   // The initial walk state can arrive while the frame is still loading.
@@ -318,6 +327,15 @@ $('#artdlg').addEventListener('change', e => {
 })
 $('#artdlg').addEventListener('close', () => { if (switcher.id === 'home' && !pc.open && !busy) lock.want(true) })
 $('#artdlg').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.close() })
+
+// The red book on the desk at home (redbook.js), whose pages play the films again
+let redBook = null
+async function openBook() {
+  keys.clear(); lock.want(false)
+  const { createRedBook } = await import('./redbook.js')
+  redBook ??= createRedBook($('#bookdlg'), { films, sound: sfx, closed() { if (switcher.id === 'home' && !pc.open && !busy) lock.want(true) } })
+  if (switcher.id === 'home' && !busy) redBook.open()
+}
 
 // ---------- the frame rate ----------
 // in the corner unless the settings say no, but not in the films or the pause menu (story.css hides it there); out on
@@ -412,8 +430,10 @@ function showMap(box, at) {
 
 // ---------- the pause menu ----------
 const pause = $('#pause')
+// the art catalogue or the red book is open; the house goes on behind it
+const dialogUp = () => $('#artdlg').open || $('#bookdlg').open
 // the pause menu, the question at the edge of the garden or the car's keys are up; the game stands still, behind one of them or because the player is away
-const menuUp = () => pause.open || leave.open || carBox.open, still = () => menuUp() || frozen
+const menuUp = () => pause.open || leave.open || carBox.open, still = () => menuUp() || frozen || films.on
 let frozenEffects = [], resizePending = false, pausedAt = -1e9
 // Esc held since (0: not): the frame out on the map must not take the mouse before it is up, and never saw it go down
 let escAt = 0
@@ -422,7 +442,7 @@ document.addEventListener('keyup', e => { if (e.key === 'Escape') { escAt = 0; s
 // tab: what it opens at, 'map' or 'journal'
 function openPause(tab = 'map') {
   const { place } = switcher
-  if (!place || busy || still() || filming() || pc.open || $('#artdlg').open || veil.classList.contains('on')) return
+  if (!place || busy || still() || filming() || pc.open || dialogUp() || veil.classList.contains('on')) return
   if (!place.frame) lock.want(false)
   hold()
   pausedAt = performance.now()
@@ -505,7 +525,7 @@ function escapeStory() {
 const typing = e => keyTyping(e, document.activeElement, !!document.activeElement?.matches?.(':focus-visible'))
 addEventListener('keydown', e => {
   const p = switcher.place
-  if (!p || p.frame || pc.open || busy || menuUp() || $('#artdlg').open) return
+  if (!p || p.frame || pc.open || busy || menuUp() || dialogUp()) return
   if (e.code === 'KeyP' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) shoot(); return }
   if (e.code === 'KeyE' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat && !closeNote() && !swimHud.asking) p.interact(); return }
   // (into a car, van or bicycle, as E; out of it only F)
@@ -534,7 +554,7 @@ addEventListener('contextmenu', e => { if (e.target === el) e.preventDefault() }
 const touch = createTouch({ view: () => el })
 function touchMode() {
   const p = switcher.place
-  if (!p || p.frame || busy || pc.open || still() || filming() || $('#artdlg').open || veil.classList.contains('on')) return null
+  if (!p || p.frame || busy || pc.open || still() || filming() || dialogUp() || veil.classList.contains('on')) return null
   if (!$('#prompt').hidden && $('#prompt').classList.contains('ride')) return p.motor ? 'van' : 'ride'
   return switcher.id === 'raffinaderi' ? 'camera' : 'walk'
 }

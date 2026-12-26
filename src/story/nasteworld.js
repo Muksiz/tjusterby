@@ -14,7 +14,7 @@ import { LIFT } from '../world/oil/oilside.js'
 import { BACK, createCult } from './cult.js'
 import { createSideWorld } from './sideworld.js'
 import { buildCult } from './cultworld.js'
-import { LINES } from './naste.js'
+import { LINES, metThem } from './naste.js'
 
 const SLAM = .3, WIDE = 1.75 // (seconds; how far open they stand)
 // what the warehouse's doors take up, shut (from, to: through the doorway), and each leaf standing open, as a barred way
@@ -51,7 +51,7 @@ const lid = s => { const [x0, z0, x1, z1] = PIT, x = (x0 + x1) / 2, z = (z0 + z1
 
 // M: createNaste()'s; hooks: from: the way in, 'hal' (the hole) or 'port' (the main gate); line([who, text]) said, kneel(on) the
 // player kneels, or is on their feet again, photo(id or null) one taken, out(what) out by one of the two; black(0..1): how dark it is before
-// the eyes; save()
+// the eyes; save(); films: what shows the films of Arkivet 1975 (films.js); taken(): somebody speaks, or there is a paper before the eyes
 export function createNasteWorld(M, hooks) {
   let ctx = null, leaves = [], gate = null, stairs = null, swung = 0, against = 9, freed = 0, floor = null, under = null, after = 0, blackWas = 0
   // (moved: where the player is put down next)
@@ -65,7 +65,7 @@ export function createNasteWorld(M, hooks) {
   }
   const cult = createCult(M.kept, what => { happens[what]?.(); if (LINES[what]) hooks.line(LINES[what], what === 'kna' ? 3 : what === 'mote' ? 6 : 4.4); hooks.save() })
   // what else there is to do here
-  const side = createSideWorld(M.kept.side, { ...hooks, line: (l, secs) => hooks.line(l, secs), topped: () => M.kept.up }), look = { cam: null }
+  const side = createSideWorld(M.kept.side, { ...hooks, line: (l, secs) => hooks.line(l, secs), topped: () => M.kept.up, knelt: () => metThem(M.kept), taken: () => cult.kneeling || cult.dark || cult.black > 0 || !!hooks.taken?.() }), look = { cam: null }
   const eye = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }, feet = { x: 0, y: 0, z: 0, yaw: 0 }
   function pose() {
     // (they come round faster and faster, hit the frame and give a little)
