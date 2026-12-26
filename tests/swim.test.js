@@ -118,7 +118,7 @@ describe('the way there', () => {
 describe('the save', () => {
   test('it opens once the first mission is done, and an older save gets it fresh', () => {
     const S = freshStory(); expect(missionsOf(S).map(m => m.id)).not.toContain('simmaren')
-    S.missions.naste.done = true; expect(missionsOf(S).map(m => m.id)).toContain('simmaren'); expect(MISSIONS.simmaren.title).toBe('Sista simmaren')
+    S.missions.naste.done = S.missions.naste.slept = true; expect(missionsOf(S).map(m => m.id)).toContain('simmaren'); expect(MISSIONS.simmaren.title).toBe('Sista simmaren')
     const old = JSON.parse(JSON.stringify(S)); delete old.missions.simmaren
     expect(restoreStory(old).missions.simmaren.step).toBe('byt')
   })

@@ -16,8 +16,10 @@ export const LEVELS = Object.freeze({
 })
 
 // The climate in a place (its id in story/places.js; 'home' and 'ute', the map, have none of their own): { tod, season, weather }.
-// set: the hour a level has set out on the map (the story's S.tod), or null; indoors at home it is never heard of
+// set: the hour the story has it be (its S.tod), or null: at home, out on the map and in the refinery, which one comes back to
+// by day (story/state.js hourOf, byDay). The other levels have their own hour whatever it is
+const HEEDS = ['home', 'ute', 'raffinaderi']
 export function climateOf(id, set = null) {
   const { time, season, weather, tod = targetOf(time) } = { ...PINNED, ...LEVELS[id] }
-  return { tod: id === 'ute' ? set ?? tod : tod, season, weather }
+  return { tod: HEEDS.includes(id) ? set ?? tod : tod, season, weather }
 }

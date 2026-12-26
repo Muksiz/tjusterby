@@ -45,8 +45,8 @@ const UP = 'Res dig ur hängmattan'
 // contract (fpplaces.js): { scene, fov, update, interact, standUp, sitting, hear, setQuality, setBudget, state, dispose }.
 // art: what hangs on the walls (homeart.js; setArt changes it), onCatalog(): its catalogue is to be opened; cars: { supra }: whether it stands at home; onDrive(kind): got into it; onRecall(kind): the button in the garage, true if the car was away and now is home;
 // computer (story/main.js): { draw(ctx, w, h): the picture on its screen, onOpen(rect): sat down at it, rect
-// where its screen is in the view, 0..1: { x, y, w, h } }; bag: { onTake() }, or none. wardrobe: { robe: Näste's hangs in it }; wake: one wakes up in bed; start: 'hammock': one lies in it. onState: the HUD's { sitting, prompt, promptId }; onSound(name): a sound effect (main.js sfx)
-export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, renderer = null, skyMaps = null, surroundings = null, quality = 'high', reduce = false, winter = false, art: chosen = null, computer = { draw() {}, onOpen() {} }, bag = null, wardrobe: clothes = {}, cars = { supra: true }, wake = false, start = null, progress = () => {}, onExit, onDrive, onRecall, onCatalog, onState, onSound }) {
+// where its screen is in the view, 0..1: { x, y, w, h } }; bag: { there: whether it stands by the door just now, onTake() }, or none. bed: { may: whether one can go to sleep in it just now, onSleep(): the player has lain down }, or none. wardrobe: { robe: Näste's hangs in it }; start: 'hammock': one lies in it. onState: the HUD's { sitting, prompt, promptId }; onSound(name): a sound effect (main.js sfx)
+export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, renderer = null, skyMaps = null, surroundings = null, quality = 'high', reduce = false, winter = false, art: chosen = null, computer = { draw() {}, onOpen() {} }, bag = null, bed = null, wardrobe: clothes = {}, cars = { supra: true }, start = null, progress = () => {}, onExit, onDrive, onRecall, onCatalog, onState, onSound }) {
   progress('Bygger huset och takfönstren…')
   await new Promise(r => requestAnimationFrame(r))
 
@@ -154,7 +154,8 @@ export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
   const desk = buildDesk(S, computer.draw)
   scene.add(desk.group)
 
-  if (bag) scene.add(buildBag(S))
+  const bagged = bag && buildBag(S)
+  if (bagged) scene.add(bagged)
 
   // (Tjusterby itself, a piece a turn)
   let view = null
@@ -185,7 +186,7 @@ export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
   let rested = 0 // seconds in the hammock
   const seat = { x: 0, y: 0, z: 0 } // the eyes of whoever sits in one of the others
   let blinds = false, tub = false // the blinds let down; the jacuzzi open (summer)
-  const aim = { yaw: 0, y: 0, not: it => it.id === 'jacuzzi' && !tub || it.id === 'bag' && !bag || it.id === 'catalog' && !onCatalog || it.id in env.cars && !(onDrive && env.cars[it.id].home) || it.id === 'recall' && (!onRecall || env.cars.supra.home) }
+  const aim = { yaw: 0, y: 0, not: it => it.id === 'jacuzzi' && !tub || it.id === 'bag' && !bag?.there || it.id === 'bed' && !bed?.may || it.id === 'catalog' && !onCatalog || it.id in env.cars && !(onDrive && env.cars[it.id].home) || it.id === 'recall' && (!onRecall || env.cars.supra.home) }
   const nearest = () => { aim.yaw = me.yaw; aim.y = me.y; return nearestHomeInteractable(me.x, me.z, aim) }
   let savedPos = null
   let exiting = false
@@ -287,6 +288,7 @@ export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     }
     if (near.id === 'wardrobe') { wardrobe.open = !wardrobe.open; onSound?.(wardrobe.open ? 'doorOpen' : 'doorShut'); pushState(true); return true }
     if (near.id === 'catalog') { onSound?.('paper'); onCatalog?.(); return true }
+    if (near.id === 'bed') { layInBed(); pushState(true); bed.onSleep(); return true }
     if (near.id === 'bag') { onSound?.('paper'); bag.onTake(); return true }
     return take(near)
   }
@@ -456,7 +458,9 @@ export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     // hammock moves, every other frame; on Låg their shadows wait for the sun.
     const at = sun.position, moved = !lastSun || lastSun.distanceToSquared(at) > (quality === 'low' ? .3 : .08)
     const astir = quality !== 'low' && (dog.speed > .02 || Math.abs(swing.vel) + Math.abs(hammock.vel) > .02)
-    const doors = wardrobe.step(dt), swings = arch.step(dt) || doors
+    const put = !!bagged && bagged.visible !== bag.there
+    if (put) bagged.visible = bag.there
+    const doors = wardrobe.step(dt), swings = arch.step(dt) || doors || put
     if (moved || flash > 0 || swings || astir && shadowFrame++ % (shadowEvery * 2) === 0) {
       sun.shadow.needsUpdate = true
       lastSun = (lastSun ?? new THREE.Vector3()).copy(at)
@@ -559,7 +563,6 @@ export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     savedPos = { x: bed.x - bed.w / 2 - .45, y: house.floorY, z: bed.z + .5 }; sitting = 'bed'
     Object.assign(seat, { x: bed.x - .4, y: house.floorY + .78, z: bed.z - bed.d / 2 + .42 }); me.yaw = Math.PI; me.pitch = .75
   }
-  if (wake) layInBed()
   if (start === 'hammock') {
     // (where the walker is meanwhile: beside it)
     Object.assign(me, { x: HOME_LAYOUT.hammock.x - .75, z: HOME_LAYOUT.hammock.z + 1.35 })

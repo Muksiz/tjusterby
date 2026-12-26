@@ -95,7 +95,8 @@ export function buildCult({ scene, air, site, reduce }, cult) {
       waver.forEach((w, i) => { w.value = LIGHTS[i].still ? 1 + .12 * Math.sin(clock * 1.7 + i) : reduce ? 1 : 1 + .09 * Math.sin(clock * 7.1 + i * 2) + .07 * Math.sin(clock * 12.7 + i * 5) + .05 * Math.sin(clock * 2.3 + i) })
       flames.visible = halos.mesh.visible = cult.power > .03; if (halos.mesh.visible && cult.power < .99) { F.forEach(([x, y, z], i) => halos.set(i, x, y, z, .17 * cult.power, .5, .24, .07)); halos.send() }
       // (they sway together, slowly, and bow on the low note)
-      people.forEach((m, i) => { const f = cult.figures[i], s = reduce || cult.dark ? 0 : 1; m.position.set(f.x, f.y, f.z); m.rotation.y = f.a; m.rotation.z = s * .022 * Math.sin(clock * .8); m.rotation.x = s * (i ? .03 + .035 * Math.sin(clock * .4 + 1) : 0); m.visible = f.y > -50 })
+      const { bow } = cult
+      people.forEach((m, i) => { const f = cult.figures[i], s = reduce || cult.dark ? 0 : 1; m.position.set(f.x, f.y, f.z); m.rotation.y = f.a; m.rotation.z = s * .022 * Math.sin(clock * .8); m.rotation.x = s * (i ? .03 + .035 * Math.sin(clock * .4 + 1) : 0) + (i ? .2 : .06) * bow; m.visible = f.y > -50 })
     },
     dispose() { for (const t of throws) t.dispose?.() },
   }

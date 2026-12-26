@@ -7,6 +7,7 @@ import { ENDS, STAGES } from './cult.js'
 import { freshCars } from './cars.js'
 import { freshMaps, restoreMaps } from './mapsheet.js'
 import { restoreSide } from './side.js'
+import { climateOf } from '../climate.js'
 import { BIRDS } from '../world/oil/oilside.js'
 
 export const SAVE = 'tjusterby-story'
@@ -47,8 +48,17 @@ export const MISSIONS = {
   naste: { title: 'Välkommen till familjen', at: [858, 1740], world: 'raffinaderi', blurb: 'Ska Näste dumpa arsenik i havet?' },
   // (at: where the map's own files put the hall, which the story's page never loads.
   // no mail gives it: it is the morning after the first, and there is a bag by the door)
-  simmaren: { title: 'Sista simmaren', place: 'Borgå simhall', at: [1818, 400], world: 'simmaren', blurb: 'Du är stel efter natten. Simhallen öppnar klockan sex.', when: S => S.missions.naste.done },
+  simmaren: { title: 'Sista simmaren', place: 'Borgå simhall', at: [1818, 400], world: 'simmaren', blurb: 'Du är stel efter natten. Simhallen öppnar klockan sex.', when: S => S.missions.naste.slept },
 }
+
+// The story's hour, at home and wherever nothing else is said (S.tod, climate.js): midnight for whoever is out of the refinery
+// and has not slept yet, then the morning of the swim until that has begun, and after it null, the game's own day
+export function hourOf({ missions: { naste, simmaren } }) {
+  if (!naste.done) return null
+  return !naste.slept ? climateOf('raffinaderi').tod : simmaren.begun ? null : climateOf('simmaren').tod
+}
+// whether the refinery is seen by day: on every visit once that night is over
+export const byDay = ({ missions: { naste } }) => naste.done && naste.slept
 
 // tod: the hour a level has set out on the map, or null for the game's own (climate.js). It goes when the player comes
 // home, so it is never taken up from a save: the game starts there. carTold: the car's keys have been shown (carbox.js)
@@ -63,8 +73,9 @@ export function restoreStory(kept) {
     ...S, t: +kept.t || 0,
     maps: restoreMaps(kept.maps), carTold: kept.carTold === true,
     mails: Object.fromEntries(MAILS.filter(m => kept.mails?.[m.id]).map(m => [m.id, { read: !!kept.mails[m.id].read }])),
-    // (a story from before the mission was made anew keeps none of its steps; up: until it was kept, the picture was taken up there)
-    missions: { naste: STEPS.includes(o.step) ? { begun: !!o.begun, seen: !!o.seen, nightfall: !!o.nightfall, step: o.step, photos: { ...o.photos }, cult: STAGES.includes(o.cult) ? o.cult : null, end: ENDS.includes(o.end) ? o.end : null, done: !!o.done, told: !!o.told, tried: !!o.tried, up: !!(o.up ?? o.photos?.skepp), side: restoreSide(o.side) } : fresh, simmaren: restoreSwim(kept.missions?.simmaren) },
+    // (a story from before the mission was made anew keeps none of its steps; one from before the cult had to be joined, and could
+    // be left some other way, has the staircase open; slept: until it was kept, coming home was the next morning; up: until it was kept, the picture was taken up there)
+    missions: { naste: STEPS.includes(o.step) ? { begun: !!o.begun, seen: !!o.seen, nightfall: !!o.nightfall, step: o.step, photos: { ...o.photos }, cult: STAGES.includes(o.cult) ? o.cult : o.cult ? 'mote' : null, end: ENDS.includes(o.end) ? o.end : null, done: !!o.done, told: !!o.told, tried: !!o.tried, up: !!(o.up ?? o.photos?.skepp), slept: !!(o.slept ?? o.done), side: restoreSide(o.side) } : fresh, simmaren: restoreSwim(kept.missions?.simmaren) },
   }
 }
 

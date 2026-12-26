@@ -24,16 +24,17 @@ describe('at home', () => {
     M.nightfall = true; expect(steps()).toEqual([['Ta dig in genom hålet i staketet', false]])
     // (in and out again without the picture: there is still something to go back for)
     M.begun = true; expect(steps().at(-1)).toEqual(['Ta dig in genom hålet i staketet', false])
-    M.done = true; expect(steps().every(([, done]) => done)).toBe(true)
+    M.done = true; expect(steps()).toEqual([['Ta dig in genom hålet i staketet', true], ['Åk hem och sov', false]])
+    M.slept = true; expect(steps().every(([, done]) => done)).toBe(true)
   })
   test('there before the mail is read: the hole is told of, the mail is still to be read', () => {
     const S = freshStory(); tickStory(S, TIP_AT); S.missions.naste.seen = true
     expect(journalOf(S)[0].items.map(i => i.done)).toEqual([false, false])
   })
-  test('the second mission comes when the first is done: the bag, and never the drive', () => {
+  test('the second mission comes when the first is done and slept on: the bag, and never the drive', () => {
     const S = told(), M = S.missions.simmaren, steps = () => journalOf(S)[1]?.items.map(i => [i.text, i.done])
     expect(steps()).toBeUndefined()
-    S.missions.naste.done = true; expect(journalOf(S)[1].title).toBe('Sista simmaren'); expect(steps()).toEqual([['Ta badväskan vid dörren', false]])
+    S.missions.naste.done = true; expect(steps()).toBeUndefined(); S.missions.naste.slept = true; expect(journalOf(S)[1].title).toBe('Sista simmaren'); expect(steps()).toEqual([['Ta badväskan vid dörren', false]])
     M.out = true; expect(steps()).toEqual([['Ta badväskan vid dörren', true]])
     M.out = false; M.begun = true; expect(steps()).toEqual([['Ta badväskan vid dörren', true]])
   })
@@ -58,7 +59,7 @@ describe('in a level', () => {
     M.photos.skepp = 'x'; expect(done()).toContain('Ta en bild av Eagle S')
     // (the drums are not needed, and what blinks is next)
     expect(done()).not.toContain('Hitta tecken på vad Eagle S ska lasta'); expect(journalOf(S, 'raffinaderi')[0].items.at(-1)).toMatchObject({ done: false, text: expect.stringContaining('blinkar') })
-    M.cult = 'borta'; expect(done().at(-1)).toContain('blinkar')
+    M.end = 'kna'; expect(done().at(-1)).toContain('Knäböj')
     M.done = true
     const [section] = journalOf(S, 'raffinaderi')
     expect(section.items.every(i => i.done)).toBe(true); expect(section.at).toBeNull()

@@ -75,7 +75,7 @@ function refinery(S) {
     out.push({ id, kind: GAMES_THERE.includes(id) ? 'game' : 'side', title, text: met ? text : NEW[id], progress: n ? of(n, all) : '', done, ...SIDE_AT[id](K) })
   }
   // (until the mission is done, what blinks is its own next step)
-  if (M.cult && M.done) out.push({ id: 'blinket', kind: 'other', title: 'Det som blinkar', text: M.end ? 'Du har sett dem. De har sett dig' : BLINK[M.cult], progress: '', done: !!M.end || M.cult === 'borta', ...blinkAt(M) })
+  if (M.cult && M.done) out.push({ id: 'blinket', kind: 'other', title: 'Det som blinkar', text: M.end ? 'Du är en av dem nu' : BLINK[M.cult], progress: '', done: !!M.end, ...blinkAt(M) })
   return out
 }
 

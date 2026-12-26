@@ -1089,9 +1089,9 @@ export async function createWorld(container, hooks, opts = {}) {
     ...turned(places.sites?.kungsporten, KUNGS_STORES.map(([x, w, d]) => ({ x, z: KUNGS_FRONT - d / 2, w, d }))),
   ]
   // a guest on the main map (api.host): the story's drive to the refinery (story/outside.js), which has the clock, its own
-  // ways in, and the film of nightfall (cinematics/nightfall/), which has the camera. { tod (the hour, held by it), cam ({ eye, target }, or null), solids(), placeAt(x,
-  // z) → { id, near (show its prompt), enter (walked in) } or null, prompt(id), you() (where the player is
-  // while the map is seen from above: { x, z, board }), back() (into first person there), go(id), update(dt, fp) }
+  // ways in, and the film of nightfall (cinematics/nightfall/), which has the camera. { tod (the hour, held by it), cam ({ eye, target }, or null), solids(), driveAt(x, z, h) (as placeAt, at the wheel), placeAt(x,
+  // z) → { id, near (show its prompt), enter (walked in), by (which way in) } or null, prompt(id), you() (where the player is
+  // while the map is seen from above: { x, z, board }), back() (into first person there), go(id, by), update(dt, fp) }
   let guest = null, mainTrunks = null
   // what it needs of the board it is on: the main map's here, Lovisa's from lovisa.js
   const fpMain = {
@@ -2169,11 +2169,11 @@ export async function createWorld(container, hooks, opts = {}) {
     doorPrompt = id
     hooks.onDoor?.(id ? guest.prompt(id) : null)
   }
-  const goIn = id => { if (id && guest) { promptDoor(null); guest.go(id) } }
-  // on foot on the main map: near a way in its prompt, on its step in
+  const goIn = (id, by) => { if (id && guest) { promptDoor(null); guest.go(id, by) } }
+  // on the main map: near a way in its prompt, on its step in; at the wheel only where one drives in
   function doors() {
-    const at = guest && where === 'main' && fp.active && fp.mode === 'walk' && !travelling ? guest.placeAt(fp.body.x, fp.body.z) : null
-    if (at?.enter) goIn(at.id); else promptDoor(at?.near ? at.id : null)
+    const body = guest && where === 'main' && fp.active && !travelling ? fp.body : null, at = !body ? null : fp.mode === 'walk' ? guest.placeAt(body.x, body.z) : fp.mode === 'drive' ? guest.driveAt?.(body.x, body.z, body.h) : null
+    if (at?.enter) goIn(at.id, at.by); else promptDoor(at?.near ? at.id : null)
   }
 
   function travel(to, now = false) {
