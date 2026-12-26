@@ -250,11 +250,11 @@ export const STAFF_SIGN = [754.2, 1541]
 // the lamp posts there ([x, z, which way the lamp reaches: 1 is south, -1 north])
 export const YARD_LAMPS = [[751, 1523.2, 1], [752.6, 1563.4, -1]]
 
-// light masts round the site
+// light masts round the site, on the grass or in a corner, never where one drives (tests/oil.test.js, tests/refinery.test.js)
 export const MAST_H = 18
 export const MASTS = [
-  [770, 1412], [770, 1480], [868, 1396], [962, 1425], [870, 1540], [940, 1520], [802, 1560], [868, 1560], [914, 1612],
-  [800, 1640], [893, 1648], [800, 1735], [884, 1736], [784, 1567], [824, 1470], [910, 1513],
+  [770, 1412], [770, 1480], [868, 1396], [962, 1425], [874.6, 1543.4], [940, 1520], [802, 1545.2], [867.2, 1570], [914, 1612],
+  [800, 1640], [890, 1648], [800, 1735], [884, 1736], [784, 1567], [824, 1470], [910, 1513],
 ]
 
 // how the flare looks at a moment: it burns only after dark and smokes by day. night: 0 by day to 1 at night; t: the

@@ -34,11 +34,11 @@ describe('where they stand', () => {
     }
     expect(bad).toEqual([])
   })
-  test('not in a tanker\'s way, nor out in the middle of a road', () => {
+  test('not in a tanker\'s way, nor in a road', () => {
     const bad = []
     const { bays, lots } = createTrucks({ rnd: lcg(1) }).routes
     for (const s of [...VANS, ...RACKS]) for (const r of [...bays, ...lots]) if (r.p.some(([x, z]) => Math.hypot(x - s.x, z - s.z) < 3.6)) { bad.push([s.at, s.x, s.z]); break }
-    for (const s of [...VANS, ...RACKS]) if (onRoad(s.x, s.z, -4)) bad.push(['road', s.at, s.x, s.z])
+    for (const s of [...VANS, ...RACKS]) if (onRoad(s.x, s.z, 1)) bad.push(['road', s.at, s.x, s.z])
     expect(bad).toEqual([]); expect(ROAD_RECTS.length).toBeGreaterThan(4)
   })
   test('one can stand beside every one, within reach, and walk off from there to the asphalt', () => {

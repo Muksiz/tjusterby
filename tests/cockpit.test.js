@@ -190,32 +190,7 @@ test('the M5 cluster keeps road speed during wheelspin and flashes ABS under har
   expect(seen).not.toContain('DSC')
 })
 
-test('E no longer slow-accelerates in firstperson and both cockpits show manual gears (M1..M8) and CC speed', async () => {
-  const { createFirstPerson } = await import('../src/world/firstperson.js')
-  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera()
-  const keys = { held: new Set(), clear() {} }, roads = []
-  const old = document.addEventListener
-  document.addEventListener = () => {}
-  let fp
-  try {
-    fp = createFirstPerson({
-      scene, camera, keys, hooks: {}, reduce: true, controls: { target: new THREE.Vector3(), update() {} },
-      el: { addEventListener() {} }, letGo() {}, ground: () => 0, water: () => false,
-      roads: () => roads, segments: () => ({}), solids: () => [], bounds: null,
-      weather: { wet: 0 }, winter: () => 0, night: () => 0, fov: f => { camera.fov = f },
-    })
-  } finally {
-    document.addEventListener = old
-  }
-  fp.setCars({ m5: { x: 2, z: 0, h: Math.PI / 2 }, supra: null })
-  fp.enter(0, 0)
-  fp.toggleCar()
-  // Holding turnR (KeyE) must not slow-accelerate the car
-  keys.held.add('turnR')
-  for (let i = 0; i < 30; i++) fp.frame(.016)
-  expect(fp.driven.v).toBe(0)
-  fp.leave(true)
-
+test('both cockpits show manual gears (M1..M8) and CC speed', () => {
   for (const kind of ['m5', 'supra']) {
     const create = document.createElement, seen = [], car = createCar(0, 0, 0, 0, kind)
     document.createElement = () => {

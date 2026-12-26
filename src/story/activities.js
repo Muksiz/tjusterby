@@ -42,7 +42,7 @@ const GAMES_THERE = ['loppet', 'genvagen', 'bowling', 'cisternerna'], SECRET = [
 // what to do about one the player has not come across yet
 const NEW = {
   arkivet: 'Leta upp lådorna märkta 1975 och läs papperen', kaffe: 'Någon sitter ensam på nattskiftet. Säg hej', facklan: 'Läs lappen vid vindskyddet i skogen', loppet: 'Ta en cykel och följ kritpilarna',
-  genvagen: 'Åk det smorda röret från facklans topp', bowling: 'Rulla fat mot koner', cisternerna: 'Tryck på högtalaren och lyssna', bensa: 'Läs affischen om en bortsprungen katt',
+  genvagen: 'Åk fatet under röret från facklans topp', bowling: 'Rulla fat mot koner', cisternerna: 'Tryck på högtalaren och lyssna', bensa: 'Läs affischen om en bortsprungen katt',
   inspektoren: 'Ta på dig västen och hjälmen', faglar: 'Fotografera en fågel. Zooma, och smyg',
 }
 const FOUND = { arkivet: K => [K.docs.length, DOCS_AT.length], inspektoren: K => [K.faults.length, FAULTS.length], faglar: K => [K.birds.length, BIRDS.length] }

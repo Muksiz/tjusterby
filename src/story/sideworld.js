@@ -1,5 +1,5 @@
 // The refinery's side missions as they are seen, heard and played (rules: side.js, places: world/oil/oilside.js): what moves of
-// them, what E does at each, and what the player does while on the pipe or the bowling ramp (control). Part of
+// them, what E does at each, and what the player does while in the drum under the pipe or on the bowling ramp (control). Part of
 // nasteworld.js, loaded with the refinery. Whatever stands far off isn't drawn, and each game does its work only when near.
 import * as THREE from 'three/webgpu'
 import { texture, vec4 } from 'three/tsl'
@@ -11,8 +11,9 @@ import { merge } from '../world/kit.js'
 import { Buf, PAINT as C, paint } from '../world/oil/oilkit.js'
 import { hill, lift } from '../world/oil/oilground.js'
 import { barred } from '../world/oil/oilstory.js'
-import { BIRDS, CAT_BED, CONE, DOCS_AT, DRUMS_AT, FAULTS, GOLD, GORAN, HEAP, HIDES, LANE, LIFT, PIPE_R, POSTERS, RACE, RACE_BOARD, SAUNA, SAUNA_THINGS, SPEAKER, TRAIL, TRAIL_ENDS, VALVES, VEST, saunaThing } from '../world/oil/oilside.js'
-import { ARCHIVE_DONE, BARREL, BIRD_SAYS, DOCS, ENOUGH, FAULT_SAYS, NOTES, ROUNDS, TUNE, bowlTable, clock, createBowling, createCup, createDrums, createRace, createSlide, paceAt, raceTable, shows, turnValve } from './side.js'
+import { BIRDS, CAT_BED, CONE, DOCS_AT, DRUMS_AT, FAULTS, GOLD, GORAN, HIDES, LANE, LIFT, POSTERS, RACE, RACE_BOARD, SAUNA, SAUNA_THINGS, SPEAKER, TRAIL, TRAIL_ENDS, VALVES, VEST, saunaThing } from '../world/oil/oilside.js'
+import { HEAP, TUB, bogie, tub as tubParts } from '../world/oil/oiltub.js'
+import { ARCHIVE_DONE, BARREL, BIRD_SAYS, CLEAN, DOCS, ENOUGH, FAULT_SAYS, NOTES, ROUNDS, TUNE, bowlTable, clock, createBowling, createCup, createDrums, createRace, createTub, paceAt, raceTable, shows, turnValve } from './side.js'
 import { drawBoard, drawPoster } from './papers.js'
 
 const { sin, cos, PI, hypot, atan2, max, min, abs, exp } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v
@@ -83,13 +84,23 @@ export function createSideWorld(K, hooks) {
   }), boards = {}
   const raceBoard = c => drawBoard(c, 'RÖRLOPPET', raceTable(K.race).map(r => [r.name, clock(r.time), r.you]), 'Start vid kritstrecket. Bara Nästecykel.'), bowlBoard = c => drawBoard(c, 'NATTSKIFTETS BOWLING', bowlTable(K.bowl).map(r => [r.name, String(r.points), r.you]), bowl.playing ? `Omgång ${bowl.round}/${ROUNDS}:  ${bowl.rows.map(r => r.join(' ')).join('  |  ')}` : '')
 
-  // ----- the pipe -----
-  const slide = createSlide((what, t, hits) => {
-    if (what === 'small') { sound('bump', 1); sound('dong', 180, .5) } else if (what === 'forbi') sound('whoosh', clamp(slide.v / 14, .2, 1)); else {
-      const best = !K.slide || t < K.slide; if (best) K.slide = Math.round(t * 10) / 10; if (!hits && t < 45) K.clean = true; kept(); hooks.dust('#e6cf2a', 1500); sound('thud'); sound(hits ? 'chime' : 'win')
-      Object.assign(me, { x: HEAP.x - HEAP.r * 1.08, z: HEAP.z, y: y0(HEAP.x - HEAP.r, HEAP.z), pitch: 0, smooth: 0 }); me.yaw = PI / 2; tell(`${clock(t)}, ${hits || 'inga'} ${hits === 1 ? 'ventil' : 'ventiler'}`, 7); points.off()
+  // ----- the drum under the pipe -----
+  // (hiss: the steam out of the last valve hit, how much is left of it and where)
+  const tub = { group: null, bogie: null, swing: null, seat: null }, hiss = { left: 0, x: 0, y: 0, z: 0, wet: false }
+  const down = createTub((what, a, hits) => {
+    if (what === 'small') { sound('bump', 1); sound('dong', 180, .5); sound('hissDown'); const o = down.o, h = hypot(o.tx, o.tz) || 1; Object.assign(hiss, { left: 1, x: o.x - o.tz / h * sin(a.a) * TUB.wheel, y: o.y - cos(a.a) * TUB.wheel, z: o.z + o.tx / h * sin(a.a) * TUB.wheel }) }
+    else if (what === 'forbi') sound('whoosh', clamp(down.v / 14, .2, 1)); else if (what === 'skarv') sound('bump', clamp(down.v / 50, .05, .28)); else if (what === 'stopp') sound('bump', .5)
+    else if (what === 'slut') { sound('dong', 110, .8); sound('whoosh', 1) } else {
+      const best = !K.ride || a < K.ride; if (best) K.ride = Math.round(a * 10) / 10; if (!hits && a < CLEAN) K.clean = true; kept(); hooks.dust('#e6cf2a', 1500); sound('thud'); sound(hits ? 'chime' : 'win')
+      Object.assign(me, { x: HEAP.x + HEAP.r * 1.08, z: HEAP.z, y: y0(HEAP.x + HEAP.r, HEAP.z), yaw: PI / 2, pitch: 0, smooth: 0 }); tell(`${clock(a)}, ${hits || 'inga'} ${hits === 1 ? 'ventil' : 'ventiler'}`, 7)
     }
   })
+  // the drum where it is: its rollers along the pipe, what hangs from them swung out, the drum itself nearly level
+  function placeTub(t) {
+    const g = tub.group, o = down.o; g.visible = near(o.x, o.z, 260); if (!g.visible) return
+    g.position.set(o.x, o.y, o.z); g.rotation.set(0, atan2(-o.tz, o.tx), 0); const slope = Math.asin(clamp(o.ty, -1, 1)); tub.bogie.rotation.z = slope
+    tub.swing.rotation.set(down.on ? -down.a : -down.a + (ctx.reduce ? 0 : sin(t * 1.3) * .015), 0, slope * .35)
+  }
 
   // ----- the bowling -----
   const pins = [], lane = { barrel: null, base: 0 }, bowl = createBowling((what, a, b) => {
@@ -174,6 +185,7 @@ export function createSideWorld(K, hooks) {
     // the lift, the valves' wheels
     lifted.cage = put(mesh(part(s => { const h = LIFT.half - .06; s.box(0, -.04, 0, h * 2, .08, h * 2, C.grate); s.box(0, 2.3, 0, h * 2, .08, h * 2, C.yellow); for (const x of [-h, h]) { for (const z of [-h, h]) s.bar(x, 0, z, x, 2.3, z, .06, C.yellow); s.bar(x, 1.05, -h, x, 1.05, h, .05, C.yellow) } s.box(h - .06, 1.1, .3, .06, .3, .2, C.dark); s.box(h - .1, 1.25, .3, .03, .06, .06, C.hot) })), LIFT.x, S.cage.y, LIFT.z)
     for (const v of VALVES) { const g = put(mesh(part(s => { s.ring(0, 0, 0, .34, .06, C.red, { seg: 20 }); for (let k = 0; k < 3; k++) { const a = k * PI / 3; s.bar(cos(a) * .34, 0, sin(a) * .34, -cos(a) * .34, 0, -sin(a) * .34, .04, C.red) } s.cyl(0, -.12, 0, .05, .16, C.steel, { seg: 8 }) })), v.x, y0(v.x, v.z) + 1.42, v.z); g.left = 0; wheels[v.id] = g }
+    { const g = tub.group = new THREE.Group(); g.add(tub.bogie = mesh(part(bogie)), tub.swing = mesh(part(tubParts))); c.scene.add(g) }
     // the boards and posters
     { const { x, z } = RACE_BOARD; boards.race = board(2.6, 1.62, raceBoard, x, y0(x, z) + 1.8, z + .045, 0) } boards.bowl = board(7.4, 4.62, bowlBoard, LANE.x + LANE.l + .98, y0(LANE.x + LANE.l, LANE.z) + 2.45, LANE.z, -PI / 2)
     for (const p of POSTERS) board(.62, .83, drawPoster, p.x + sin(p.a) * .06, y0(p.x, p.z) + 1.45, p.z + cos(p.a) * .06, p.a, .75)
@@ -209,7 +221,8 @@ export function createSideWorld(K, hooks) {
       case 'loyly': return !sauna.want || sauna.steam > .2
       case 'bastusak': return K.sauna.includes(s.n)
       case 'hiss': return abs(S.cage.y - (lifted.to ? S.cage.y1 : S.cage.y0)) > .01
-      case 'bowla': case 'rutsch': return !!held.what
+      case 'rutsch': return !!held.what || !down.home
+      case 'bowla': return !!held.what
       default: return false
     }
   }
@@ -222,7 +235,7 @@ export function createSideWorld(K, hooks) {
       case 'hiss': callLift(s); return true
       case 'lapp': K.note = true; kept(); sound('page'); hooks.paper({ head: 'Till den som kan stänga den satans facklan', body: ['Jag sover i vindskyddet. Försöker.', 'Tre ventiler. Först den som SJUNGER. Sen den som GRÅTER. Sist den som FRYSER.', 'Söder om kloten, bakom aulan, öster om lastbilarna. Tar du fel ordning så hör vi det allihop. /Kalle'] }); return true
       case 'ventil': turn(s); return true
-      case 'rutsch': slide.start(); me.yaw = atan2(-slide.o.tx, -slide.o.tz); sound('whoosh', 1); return true
+      case 'rutsch': down.start(); heading = me.yaw = atan2(-down.o.tx, -down.o.tz); me.pitch = -.1; sound('grind'); return true
       case 'bowla': bowl.start(); me.yaw = -PI / 2; me.pitch = -.14; boards.bowl.again(bowlBoard); return true
       case 'cistern': strike(s.n); if (!waits.some(w => w[2])) drums.hit(s.n); return true
       case 'hogtalare': K.heard = true; kept(); play(.5, 0); tell('Och nu, för nattskiftet: Blinka lilla fackla.', 6); return true
@@ -239,16 +252,20 @@ export function createSideWorld(K, hooks) {
     }
   }
 
-  // the player's own hands taken over: on the pipe, and at the bowling. True while it lasts; sets the eyes
+  // the player's own hands taken over: in the drum under the pipe, and at the bowling. True while it lasts; sets the eyes
   const v3 = new THREE.Vector3(), up = new THREE.Vector3()
+  let heading = 0
   function control(dt, input, eyes, view) {
-    if (slide.on) {
-      slide.step(dt, input.s); const o = slide.o, h = hypot(o.tx, o.tz) || 1, rx = -o.tz / h, rz = o.tx / h, sit = PIPE_R + .82, y = o.y + (slide.s < 52 ? lift(LIFT.x, LIFT.z) * (1 - slide.s / 52) : 0)
-      if (!slide.on) return true
-      eyes.set(o.x + rx * sin(slide.a) * sit, y + cos(slide.a) * sit, o.z + rz * sin(slide.a) * sit); me.x = o.x; me.y = y; me.z = o.z
-      // (the look follows the pipe, and can still be turned a little by the mouse)
-      const want = atan2(-o.tx, -o.tz), d = atan2(sin(want - me.yaw), cos(want - me.yaw)); me.yaw += d * (1 - exp(-dt * 5)); me.pitch += (clamp(Math.asin(clamp(o.ty, -1, 1)) * .75 - .12, -.9, .3) - me.pitch) * (1 - exp(-dt * 4))
-      view.roll = ctx.reduce ? 0 : -slide.a * .55; const k = ctx.reduce ? 0 : slide.shake; view.pitch = sin(clockNow * 61) * .03 * k; view.yaw = sin(clockNow * 47) * .02 * k
+    if (down.on) {
+      down.step(dt, input.s, input.f < 0)
+      if (!down.on) { view.roll = view.pitch = view.yaw = 0; return true }
+      const o = down.o, h = hypot(o.tx, o.tz) || 1, rx = -o.tz / h, rz = o.tx / h, k = ctx.reduce ? 0 : down.shake
+      if (down.air) eyes.set(down.air.x, down.air.y, down.air.z)
+      else eyes.set(o.x + rx * sin(down.a) * TUB.eye - o.tx * TUB.back, o.y - cos(down.a) * TUB.eye, o.z + rz * sin(down.a) * TUB.eye - o.tz * TUB.back)
+      me.x = eyes.x; me.y = eyes.y - TUB.floor + TUB.eye; me.z = eyes.z
+      // (the look turns with the drum, and is the player's own to turn from there)
+      const now = atan2(-o.tx, -o.tz); me.yaw += atan2(sin(now - heading), cos(now - heading)); heading = now
+      view.roll = ctx.reduce || down.air ? 0 : down.a * .4 * cos(me.yaw - heading); view.pitch = sin(clockNow * 61) * .03 * k; view.yaw = sin(clockNow * 47) * .02 * k
       return true
     }
     if (bowl.playing) {
@@ -266,7 +283,7 @@ export function createSideWorld(K, hooks) {
     start, off, use, control, shoot,
     // what the prompt says while it lasts, or null
     get busy() {
-      if (slide.on) { busy.prompt = null; return busy }
+      if (down.on) { busy.prompt = null; return busy }
       if (bowl.playing) { busy.prompt = bowl.phase === 'sikta' ? 'Rulla' : null; return busy }
       return null
     },
@@ -296,6 +313,9 @@ export function createSideWorld(K, hooks) {
       if (any || world.rang) { let i = 0, b = 0; for (let k = 0; k < 6; k++) if (ringing[k] > b) { b = ringing[k]; i = k } const d = DRUMS_AT[i], y = lift(d.x, d.z); for (let k = 0; k < 20; k++) { const a = k / 20 * PI * 2 + t, r = d.r + .4 + (1 - b) * 3; points.set(14 + k, d.x + cos(a) * r, y + d.h * (.35 + .6 * (1 - b)), d.z + sin(a) * r, any ? 1.6 * b : 0, 1.8 * b, 1.4 * b, .5 * b) } world.rang = any; send = true }
       // the steam off the sauna's stones: rolls up under the roof and out over the benches
       if (sauna.steam > 0 || world.damp) { const y = lift(SAUNA.x, SAUNA.z), k = 1 - sauna.steam; for (let i = 0; i < 12; i++) { const a = i * 2.4, r = (.3 + k * 3.6) * (.5 + (i % 4) * .22), b = sauna.steam > 0 ? .16 * Math.sqrt(sauna.steam) : 0; points.set(40 + i, STONES.x + cos(a) * r - k * 1.5, y + 1.1 + min(1.5, k * 5) + (i % 3) * .3, STONES.z + sin(a) * r - k * 1.2, b ? 1.6 + k * 3.4 : 0, b, b * .94, b * .84) } world.damp = sauna.steam > 0; send = true }
+      // the drum: back up when nobody is in it; steam out of a valve that was hit
+      down.back(dt); placeTub(t)
+      if (hiss.left > 0 || hiss.wet) { hiss.left = max(0, hiss.left - dt * .55); const k = 1 - hiss.left; for (let i = 0; i < 12; i++) { const a = i * 2.4, r = (.15 + k * 1.6) * (.4 + (i % 4) * .2), b = hiss.left > 0 ? .3 * hiss.left : 0; points.set(i, hiss.x + cos(a) * r, hiss.y - .3 + k * 1.4 + (i % 3) * .2, hiss.z + sin(a) * r, b ? .5 + k * 2 : 0, b, b, b * .95) } hiss.wet = hiss.left > 0; send = true }
       if (send) points.send()
       // the bowling lane
       const byLane = near(LANE.x + 15, LANE.z, 110); lane.barrel.visible = byLane && bowl.playing
@@ -314,9 +334,9 @@ export function createSideWorld(K, hooks) {
       if (held.what === 'kopp') { const g = held.things.kopp; g.position.set(.2, -.25 + bob, -.42); g.rotation.set(0, .6, ctx.reduce ? 0 : sin(t * 3) * .02) }
       if (held.what === 'fisk') { const g = held.things.fisk; g.position.set(.2, -.27 + bob, -.62); g.rotation.set(.15, 2.75, .3) }
       if (held.what === 'katt') { const g = held.things.katt; if (ride?.kind === 'bike') { const c = cos(ride.h), s = sin(ride.h); v3.set(ride.x + c * .62, ride.y + 1.0, ride.z - s * .62).sub(camera.position); g.position.copy(v3.applyQuaternion(camera.quaternion.clone().invert())); g.quaternion.copy(camera.quaternion).invert().multiply(turned.setFromAxisAngle(up.set(0, 1, 0), ride.h)); g.children[1].rotation.y = sin(t * .6) * .7 } else { g.position.set(.06, -.4 + bob, -.46); g.rotation.set(0, 2.2, .1); g.children[1].rotation.y = sin(t * .7) * .4 } if (hit > 3) { sound('meow', 1); say('Bensa', 'MJAU!', 2.5) } }
-      brim.visible = K.vest && !K.diploma && !slide.on; if (brim.visible) { brim.quaternion.copy(camera.quaternion); brim.position.copy(camera.position).add(v3.set(0, .155, -.03).applyQuaternion(camera.quaternion)) }
+      brim.visible = K.vest && !K.diploma && !down.on; if (brim.visible) { brim.quaternion.copy(camera.quaternion); brim.position.copy(camera.position).add(v3.set(0, .155, -.03).applyQuaternion(camera.quaternion)) }
       // what is counted on the screen
-      const m = race.on ? { text: `${clock(race.time)} · ${race.left} portar kvar`, k: 1 - race.left / (RACE.length + 1) } : cup.warm && held.what === 'kopp' ? { text: `Koppen ${Math.round(cup.full * 100)} %`, k: cup.full, low: cup.full < ENOUGH } : bowl.playing ? { text: `Omgång ${bowl.round} av ${ROUNDS} · ${bowl.points} poäng${bowl.phase === 'sikta' ? ' · Kraft' : ''}`, k: bowl.phase === 'sikta' ? bowl.power : 0 } : slide.on ? { text: `${clock(slide.t)} · ${Math.round(slide.v * 3.6)} km/h`, k: slide.s / 314 } : null
+      const m = race.on ? { text: `${clock(race.time)} · ${race.left} portar kvar`, k: 1 - race.left / (RACE.length + 1) } : cup.warm && held.what === 'kopp' ? { text: `Koppen ${Math.round(cup.full * 100)} %`, k: cup.full, low: cup.full < ENOUGH } : bowl.playing ? { text: `Omgång ${bowl.round} av ${ROUNDS} · ${bowl.points} poäng${bowl.phase === 'sikta' ? ' · Kraft' : ''}`, k: bowl.phase === 'sikta' ? bowl.power : 0 } : down.on ? { text: `${clock(down.t)} · ${Math.round(down.v * 3.6)} km/h`, k: down.k } : null
       if (m || meterWas) hooks.meter(m); meterWas = m
       // (the loudspeaker plays now and then by itself)
       if ((tolled += dt) > 75 && !waits.length && near(SPEAKER.x, SPEAKER.z, 70)) { tolled = 0; play(.5, 0) }

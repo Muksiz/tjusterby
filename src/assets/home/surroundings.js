@@ -10,7 +10,7 @@ import { HOME_LAYOUT } from '../../world/home/homeplan.js'
 import { KINDS as LANES } from '../../world/lanes.js'
 import { KINDS as NAMES } from '../../world/paint.js'
 import { PLAYER_HOME } from '../../world/playerhome.js'
-import { garageGeos, hallGeos, homeGeos } from '../buildings/homes.js'
+import { garageGeos, hallGeos, homeGeos, homeLamps } from '../buildings/homes.js'
 import { HOME_STYLES } from '../buildings/homeStyles.js'
 import { buildSea, createDaylight } from '../cabin/vista.js'
 import { buildGlows } from '../oil/glows.js'
@@ -105,7 +105,9 @@ export function* surroundingsSteps(map, { above, below, haze, clear, low = false
     const M = spot(h.at[0], y, h.at[1], a, garage ? [PER, PER, PER] : [h.w / spec.w * PER, h.h / spec.h * PER, h.d / spec.d * PER])
     for (const [part, g] of Object.entries(geos)) { (part === 'trim' ? fine : bag).take(g, M, { tint: h[part] >= 0 ? paint.setHex(h[part]) : null, what: part === 'lit' ? WINDOW : PLAIN, seed, foot: y }); own.push(g) }
     blocks.push({ x: h.at[0], z: h.at[1], w: h.w * PER, d: h.d * PER, h: ((h.h ?? 2.5) + Math.max(0, h.rh ?? 1) * .55) * PER, a })
-    if (!garage) { lights.push({ x: h.at[0] + Math.sin(a) * h.d * PER * .56, y: y + 2.6, z: h.at[1] + Math.cos(a) * h.d * PER * .56, c: [1, .76, .44], s: .7, k: .8 }); const o = (h.d / 2 + 2.6) * PER, e = h.w * PER * .3, x = h.at[0] + Math.sin(a) * o + Math.cos(a) * e, z = h.at[1] + Math.cos(a) * o - Math.sin(a) * e; if (r() < .7 && roadD(x, z) > .5) still.push([h, r.range(-.3, .3)]) }
+    // (the light of the lamps its own walls have; a house without any has none)
+    if (!garage) for (const l of homeLamps(HOME_STYLES[h.style] ? h.style : 'torp')) { const p = new THREE.Vector3(l.x, l.y, l.z).applyMatrix4(M); lights.push({ x: p.x, y: p.y, z: p.z, c: [1, .76, .44], s: .7, k: .8 }) }
+    if (!garage) { const o = (h.d / 2 + 2.6) * PER, e = h.w * PER * .3, x = h.at[0] + Math.sin(a) * o + Math.cos(a) * e, z = h.at[1] + Math.cos(a) * o - Math.sin(a) * e; if (r() < .7 && roadD(x, z) > .5) still.push([h, r.range(-.3, .3)]) }
   }
   const { garage } = HOME_LAYOUT
   blocks.push({ x: 0, z: 0, w: 9.6, d: 12.6, h: 4.6, a: 0 }, { x: (garage.x0 + garage.x1) / 2, z: (garage.z0 + garage.z1) / 2, w: garage.x1 - garage.x0, d: garage.z1 - garage.z0, h: garage.h + .6, a: 0 })

@@ -112,7 +112,7 @@ export function homeCeilingAt(x, z, feet = 0) {
 // What is over the doorways: the wall from its underside (under) and up. One walks in under it, but nobody whose head is
 // higher gets in, jumping or up on something
 export const LINTELS = (() => {
-  const { house, bathroom, sauna, doors, backDoor, greenhouse: g } = HOME_LAYOUT, F = house.floorY
+  const { house, bathroom, sauna, doors, backDoor, greenhouse: g, garage } = HOME_LAYOUT, F = house.floorY
   return [
     { x0: bathroom.x1 - .14, x1: bathroom.x1, z0: -2.75, z1: -1.75, under: F + 2.1 },
     { x0: doors.sauna.x0, x1: sauna.x1 - .14, z0: sauna.z1 - .12, z1: sauna.z1, under: F + 2.15 },
@@ -120,6 +120,8 @@ export const LINTELS = (() => {
     { x0: backDoor.x0, x1: backDoor.x1, z0: house.z0 - .15, z1: house.z0 + .24, under: 2.55 },
     // (the greenhouse's: the beam over its door and the glazed gable on it)
     { x0: g.x1 - .18, x1: g.x1, z0: g.doorZ0, z1: g.doorZ1, under: 2.19 },
+    // (the garage's gable over its opening, which one reaches from the roof of the car before it)
+    { x0: garage.x0, x1: garage.x1, z0: garage.z1 - .16, z1: garage.z1, under: garage.h },
   ]
 })()
 // (the eyes stay this far under what is over them)

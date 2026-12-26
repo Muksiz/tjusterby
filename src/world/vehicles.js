@@ -404,10 +404,17 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
   const CELL = 43
   const cellKey = (x, z) => Math.floor(x / CELL) * 65536 + Math.floor(z / CELL)
   function grid() {
-    const cells = new Map(), out = []
+    // (used: the cells with something in them, so that clearing them doesn't go through every cell there ever was)
+    const cells = new Map(), used = [], out = []
     return {
-      clear() { for (const L_ of cells.values()) L_.length = 0 },
-      add(i, x, z) { const k = cellKey(x, z), L_ = cells.get(k); if (L_) L_.push(i); else cells.set(k, [i]) },
+      clear() { for (let i = 0; i < used.length; i++) used[i].length = 0; used.length = 0 },
+      add(i, x, z) {
+        const k = cellKey(x, z)
+        let L_ = cells.get(k)
+        if (!L_) cells.set(k, L_ = [])
+        if (!L_.length) used.push(L_)
+        L_.push(i)
+      },
       move(i, x, z, toX, toZ) {
         const key = cellKey(x, z)
         if (key === cellKey(toX, toZ)) return

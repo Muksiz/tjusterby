@@ -1,13 +1,13 @@
 // The player kept where they are when a setting loads the page again (story/resume.js): what is kept is taken up once, and
 // the first-person places and the map outside put the player back as they were.
 import '../scripts/lib/canvas-stub.js'
-import { describe, expect, test } from 'bun:test'
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { RESUME, keepPlace, peekPlace, takePlace } from '../src/story/resume.js'
 import { eraseAll } from '../src/story/state.js'
 import { createNaste, freshNaste } from '../src/story/naste.js'
 import { createSwim, freshSwim } from '../src/story/swim.js'
 import { goOutside } from '../src/story/outside.js'
-import { json, noop, over } from './resumeworlds.js'
+import { json, make, noop, over } from './resumeworlds.js'
 
 const store = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k), key: i => [...m.keys()][i], get length() { return m.size } } }
 
@@ -53,31 +53,36 @@ describe('in the levels', () => {
 })
 
 describe('the places', () => {
-  test('at home: on the loft, the doors as they were', async () => {
-    const file = '../src/world/home/homeworld.js', { b, was, at } = await over(file, 'buildHomeWorld', w => { w.look(0, 4, 1, .2, 3); w.back({ ...w.keep(), doors: [], blinds: true }) })
+  let home
+  beforeAll(async () => { home = await make('../src/world/home/homeworld.js', 'buildHomeWorld') }, 60e3)
+  afterAll(() => home.dispose())
+  test('at home: on the loft, the doors as they were', () => {
+    const { was } = over(home, w => { w.look(0, 4, 1, .2, 3); w.back({ ...w.keep(), doors: ['front'], blinds: true, wardrobe: true }) })
     expect(was.y).toBeGreaterThan(2)
-    expect([b.keep().doors, b.keep().blinds, at.sitting]).toEqual([[], true, null])
-    b.dispose()
-  }, 60e3)
-  test('at home: in the hammock and on a seat, and up again from it', async () => {
-    const file = '../src/world/home/homeworld.js'
+    expect(home.keep()).toMatchObject({ doors: ['front'], blinds: true, wardrobe: true, sitting: null })
+  })
+  test('at home: in the hammock and on a seat, and up again from it', () => {
     for (const sitting of ['hammock', 'sofa', 'swing']) {
-      const { b } = await over(file, 'buildHomeWorld', w => w.back({ ...w.keep(), x: 0, z: 3, sitting, yaw: .5, pitch: .1 }))
-      expect(b.sitting).toBe(sitting)
-      b.look(-1.5, 4, 0, 0, .3); expect(b.sitting).toBe(null)
-      b.dispose()
+      over(home, w => w.back({ ...w.keep(), x: 0, z: 3, sitting, yaw: .5, pitch: .1 }))
+      expect(home.sitting).toBe(sitting)
+      home.look(-1.5, 4, 0, 0, .3); expect(home.sitting).toBe(null)
     }
+  })
+  test('in the cottage', async () => {
+    const w = await make('../src/world/cabin/cabinworld.js', 'buildCabinWorld')
+    over(w, w => w.look(-3, 0, 2, .1, 1)); w.dispose()
   }, 60e3)
-  test('in the cottage, the data center and the simhall', async () => {
-    let r = await over('../src/world/cabin/cabinworld.js', 'buildCabinWorld', w => w.look(-3, 0, 2, .1, 1)); r.b.dispose()
-    r = await over('../src/world/datacenter/datacenterworld.js', 'buildDatacenterWorld', w => { const [id, q] = Object.entries(w.plan.rooms).find(([k, q]) => q.car && k); w.back({ ...w.keep(), room: id, x: (q.box[0] + q.box[1]) / 2, z: (q.box[2] + q.box[3]) / 2, y: q.y, turned: true, loops: 2, found: false }) })
-    expect(r.b.state().id).toBe(r.was.id); expect(r.b.keep()).toMatchObject({ turned: true, loops: 2 })
-    r.b.dispose()
-    // (afloat in the race pool)
-    r = await over('../src/world/bath/bathworld.js', 'buildBathWorld', w => w.look(21, -45, 1, 0, 0))
-    expect([r.was.pool, r.b.state().pool]).toEqual(['tavling', 'tavling'])
-    r.b.dispose()
-  }, 120e3)
+  test('in the data center', async () => {
+    const w = await make('../src/world/datacenter/datacenterworld.js', 'buildDatacenterWorld')
+    const { was } = over(w, w => { const [id, q] = Object.entries(w.plan.rooms).find(([k, q]) => q.car && k); w.back({ ...w.keep(), room: id, x: (q.box[0] + q.box[1]) / 2, z: (q.box[2] + q.box[3]) / 2, y: q.y, turned: true, loops: 2, found: false }) })
+    expect(w.state().id).toBe(was.id); expect(w.keep()).toMatchObject({ turned: true, loops: 2 })
+    w.dispose()
+  }, 60e3)
+  test('in the simhall, afloat in the race pool', async () => {
+    const w = await make('../src/world/bath/bathworld.js', 'buildBathWorld'), { was } = over(w, w => w.look(21, -45, 1, 0, 0))
+    expect([was.pool, w.state().pool]).toEqual(['tavling', 'tavling'])
+    w.dispose()
+  }, 60e3)
 })
 
 describe('out on the map', () => {

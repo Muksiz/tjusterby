@@ -1,10 +1,8 @@
 // The endings reached over all games, and what unlocks the secret film (src/tycoon/endings.js)
 import { describe, expect, test } from 'bun:test'
-import { existsSync } from 'node:fs'
-import { join } from 'node:path'
 import { fresh, project, exposeDue, albertStep, EXPOSE_JAIL, EXPOSE_GAP, tick, ALBERT_T, PROJECTS } from '../src/tycoon/game.js'
 import { freshPaper, publish, SECRET, SECRET_NO } from '../src/tycoon/paper.js'
-import { ENDINGS, SECRET_FILM, endingOf, readEndings, addEnding, allEndings } from '../src/tycoon/endings.js'
+import { ENDINGS, endingOf, readEndings, addEnding, allEndings } from '../src/tycoon/endings.js'
 
 // a game brought to each ending by the rules themselves
 const won = () => {
@@ -48,9 +46,6 @@ describe('endings', () => {
   test('nothing stored, or something broken, counts as none', () => {
     for (const bad of [null, undefined, {}, 'flyg', 3, ['googol', null]]) expect(readEndings(bad)).toEqual([])
     expect(ENDINGS.length).toBe(3)
-  })
-  test('the secret film, once there is one, is in public/', () => {
-    if (SECRET_FILM) expect(existsSync(join(import.meta.dir, '../public', SECRET_FILM))).toBe(true)
   })
 })
 

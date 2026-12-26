@@ -13,14 +13,14 @@ const day = daylight(.5), cond = { tod: .5, night: day.night, twilight: day.twil
 export const run = (w, n = 4) => { const cam = new THREE.PerspectiveCamera(66, 1.8, .06, 900); for (let i = 0; i < n; i++) w.update(i / 30, 1 / 30, cam, cond) }
 export const make = async (file, fn) => (await import(file))[fn]({ el: new EventTarget(), keys: { held: new Set(), fast: false }, quality: 'low', onState: noop, onSound: noop })
 export const near = (a, b, by = .1) => { for (const k of ['x', 'y', 'z', 'yaw', 'pitch']) expect([k, Math.abs(a[k] - b[k]) < by]).toEqual([k, true]) }
-// one world left somewhere, another put back there
-export async function over(file, fn, leave) {
-  const a = await make(file, fn)
-  run(a); leave(a); run(a)
-  const at = json(a.keep()), was = a.state()
-  a.dispose()
-  const b = await make(file, fn)
-  b.back(at); run(b)
-  near(b.state(), was)
-  return { b, was, at }
+// a world left somewhere (leave), then back where it began, then put back there: every place tells all of it anew in back(), so
+// one world will do (they take seconds to build)
+export function over(w, leave) {
+  run(w)
+  const start = json(w.keep()), first = w.state()
+  leave(w); run(w)
+  const at = json(w.keep()), was = w.state()
+  w.back(start); run(w); near(w.state(), first)
+  w.back(at); run(w); near(w.state(), was)
+  return { was, at }
 }

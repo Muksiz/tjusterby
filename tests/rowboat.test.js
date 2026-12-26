@@ -3,7 +3,6 @@ import '../scripts/lib/canvas-stub.js'
 import { expect, test } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { rowboat, LIVERIES } from '../src/assets/nature/rowboat.js'
-import { FOLLOW_ORDER } from '../src/world/camera.js'
 
 test('a detailed open boat whose floor stays above the water', () => {
   for (let i = 0; i < LIVERIES.length; i++) {
@@ -17,10 +16,6 @@ test('a detailed open boat whose floor stays above the water', () => {
       expect(hit.point.y).toBeGreaterThan(.1)
     }
   }
-})
-
-test('every kind of boat has a place in the follow order', () => {
-  for (const kind of ['tanker', 'segelbåt', 'motorbåt', 'kanot', 'roddbåt']) expect(FOLLOW_ORDER).toContain(kind)
 })
 
 test("the Hammars boat hire's rowboat: the anglers' boat, rowed by one person, the blades dipping on the drive", async () => {

@@ -4,7 +4,8 @@
 import { SHEDS, shedAt, shedDoor, shedOf } from '../src/world/oil/oilsheds.js'
 import '../scripts/lib/canvas-stub.js'
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
-import { BOX, DECK, FLARE_AT, GATE_AT, HOUSES, LOTS, PARK, ROAD_RECTS, SEA, SHIP_AT, SPAWN, X, Z, buildPlan, fromHarbour, ground, houseRect, inWild, indoorsAt, inside, lift, mapX, mapZ, whereAt, wooded } from '../src/world/oil/oilplan.js'
+import * as THREE from 'three'
+import { BOX, DECK, FLARE_AT, GATE_AT, HOUSES, LOTS, PARK, PARK_LAMPS, ROAD_RECTS, SEA, SHIP_AT, SPAWN, X, Z, buildPlan, fromHarbour, ground, houseRect, inWild, indoorsAt, inside, lift, mapX, mapZ, onRoad, whereAt, wooded } from '../src/world/oil/oilplan.js'
 import { BODY, CLIMB, climbWay, createClimber, createEnv, grab, stepClimber } from '../src/world/oil/oilwalk.js'
 import { LINKS, unitAt } from '../src/world/oil/oillinks.js'
 import { LAAVU, TRAIL } from '../src/world/oil/oilforest.js'
@@ -14,7 +15,7 @@ import { reach } from '../src/world/oil/oilreach.js'
 import { PARKED, createTrucks } from '../src/world/oil/oiltrucks.js'
 import { LAMPS, lightSteps, reachOf } from '../src/world/oil/oillight.js'
 import { oilDoor, oilEntryAt, oilExitPose } from '../src/world/oilentry.js'
-import { FLARES, GATE, STACKS, TANKS, UNITS } from '../src/world/refineryplan.js'
+import { FLARES, GATE, MASTS, STACKS, TANKS, UNITS } from '../src/world/refineryplan.js'
 
 let plan, env
 beforeAll(() => { plan = buildPlan(); env = createEnv(plan.site, ground) })
@@ -294,6 +295,39 @@ describe('the light', () => {
     expect(light[off * 4]).toBeGreaterThan(light[off * 4 + 2]) // orange
     expect(way[off * 4]).toBeLessThan(80) // it comes from -x
     expect(light[cell(50 + Math.min(66, reachOf(lamp) + 6), 6, 50) * 4]).toBe(0)
+  })
+  test('no ball of light hangs free in the air: each lamp that shows is held by something', () => {
+    const S = buildPlan({ story: true }), free = []
+    for (const [name, s] of Object.entries(S)) {
+      // the triangles by the 2 m cell they reach into, but for the lamps' own fittings
+      const C = 2, id = (x, y, z) => ((x + 512) * 1024 + y + 512) * 1024 + z + 512, cells = new Map(), tri = new THREE.Triangle(), p = new THREE.Vector3(), q = new THREE.Vector3()
+      const shown = s.lamps.filter(l => !l.unseen && l.kind !== 'ember'), wanted = new Set()
+      for (const l of shown) for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (let k = -1; k < 2; k++) wanted.add(id(Math.floor(l.x / C) + i, Math.floor(l.y / C) + j, Math.floor(l.z / C) + k))
+      for (const c of s.chunks.values()) for (const b of [c.main, c.fine, c.grate]) for (let i = 0; i < b.m; i += 3) {
+        const v = [0, 1, 2].map(k => { const o = b.idx[i + k] * 3; return [b.pos[o], b.pos[o + 1], b.pos[o + 2]] })
+        const lo = [0, 1, 2].map(a => Math.floor(Math.min(v[0][a], v[1][a], v[2][a]) / C)), hi = [0, 1, 2].map(a => Math.floor(Math.max(v[0][a], v[1][a], v[2][a]) / C))
+        for (let x = lo[0]; x <= hi[0]; x++) for (let y = lo[1]; y <= hi[1]; y++) for (let z = lo[2]; z <= hi[2]; z++) { const key = id(x, y, z); if (wanted.has(key)) (cells.get(key) ?? cells.set(key, []).get(key)).push(v) }
+      }
+      for (const l of shown) {
+        let near = 9
+        p.set(l.x, l.y, l.z)
+        for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (let k = -1; k < 2; k++) for (const v of cells.get(id(Math.floor(l.x / C) + i, Math.floor(l.y / C) + j, Math.floor(l.z / C) + k)) ?? []) {
+          if (v.every(w => Math.abs(w[0] - l.x) < .2 && Math.abs(w[2] - l.z) < .2 && w[1] > l.y && w[1] < l.y + .2)) continue // (its own fitting)
+          tri.a.set(...v[0]); tri.b.set(...v[1]); tri.c.set(...v[2]); near = Math.min(near, tri.closestPointToPoint(p, q).distanceTo(p))
+        }
+        if (near > .45) free.push([name, l.kind, l.x.toFixed(1), l.y.toFixed(1), l.z.toFixed(1), near.toFixed(2)])
+      }
+    }
+    expect(free).toEqual([])
+  }, 60000)
+  test('no lamp post stands in a road, among the truck park\'s ways or in a tanker\'s', () => {
+    const { bays, lots } = createTrucks({ rnd: lcg(1) }).routes, bad = []
+    // (the tankers' ways, and half their width and a bit)
+    for (const [x, z] of [...PARK_LAMPS, ...MASTS.map(([x, z]) => [X(x), Z(z)])]) {
+      if (onRoad(x, z, .6)) bad.push(['road', x, z])
+      if ([...bays, ...lots].some(r => r.p.some(p => Math.hypot(p[0] - x, p[1] - z) < 2.4))) bad.push(['tankers', x, z])
+    }
+    expect(bad).toEqual([])
   })
   test('every lamp stands inside the site or on its jetty', () => {
     for (const l of plan.site.lamps) { expect(LAMPS[l.kind]).toBeTruthy(); expect(l.x).toBeGreaterThan(BOX.x0 - 30); expect(l.x).toBeLessThan(BOX.x1 + 120); expect(Number.isFinite(l.y)).toBe(true) }

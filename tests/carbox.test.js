@@ -11,7 +11,7 @@ const lettersOf = kind => new Set(carKeys(kind).groups.flatMap(([, rows]) => row
 describe('the car\'s keys', () => {
   for (const kind of new Set([...CARS, 'm5', 'supra'])) test(`${kind}: every key of the drivetrain and of driving is told of`, () => {
     const told = lettersOf(kind), letters = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']
-    const gears = letters.filter(l => driveKey(createBox(Math.random, kind), `Key${l}`))
+    const gears = letters.filter(l => driveKey(createBox(() => .5, kind), `Key${l}`))
     expect(gears.length).toBeGreaterThan(0)
     for (const l of gears) expect(told.has(l), l).toBe(true)
     for (const l of letters) if (['fwd', 'back', 'left', 'right'].includes(KEY_ACTIONS[`Key${l}`])) expect(told.has(l), l).toBe(true)

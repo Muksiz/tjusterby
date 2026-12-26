@@ -1,6 +1,6 @@
 // Where Näste's own vans and bicycles stand at the refinery: painted bays with a sign by the houses, the units, the tanks and
 // the quay, and racks of works bicycles. Whoever finds one may take it (oildrive.js). Nothing of the plant's, no tree and no
-// tanker's way comes over them (tests/oilrides.test.js). No DOM, no three.js.
+// tanker's way comes over them, and they lie beside the roads, not in them (tests/oilrides.test.js). No DOM, no three.js.
 import { NASTE_BLUE, NASTE_CSS } from '../refineryplan.js'
 import { PAINT as C, paint } from './oilkit.js'
 import { hill } from './oilground.js'
@@ -11,8 +11,8 @@ export const VANS = [
   { x: -178.5, z: 8.7, h: W, at: 'Porten' }, { x: -170.3, z: 70, h: Sth, at: 'Kontrollbyggnaden' }, { x: -170.2, z: 100, h: Sth, at: 'Huvudkontoret' },
   { x: -170.2, z: 181, h: Sth, at: 'Matsalen' }, { x: -170, z: 289, h: Sth, at: 'Verkstaden' }, { x: -178, z: 330.5, h: E, at: 'Laboratoriet' },
   { x: -100, z: 13, h: E, at: 'Lastningen' }, { x: 115, z: 57.4, h: W, at: 'Lastbilsparkeringen' }, { x: 268, z: -14, h: W, at: 'Kajen' },
-  { x: -100.4, z: -180, h: N, at: 'Avsvavlingen' }, { x: 39.8, z: -110, h: N, at: 'Cisternparken' }, { x: 150, z: -204.6, h: W, at: 'Råoljecisternerna' },
-  { x: 88, z: 163, h: W, at: 'Klotcisternerna' },
+  { x: -95.4, z: -180, h: N, at: 'Avsvavlingen' }, { x: 44, z: -93, h: N, at: 'Cisternparken' }, { x: 142, z: -201.2, h: W, at: 'Råoljecisternerna' },
+  { x: 88, z: 167.6, h: W, at: 'Klotcisternerna' },
 ]
 // a rack: its middle, the way its bicycles point, and how many stand in it
 export const RACKS = [
@@ -37,7 +37,7 @@ export function stands(s, more = []) {
     for (const e of [-1.45, 1.45]) s.box(0, .025, e, 6.2, .008, .1, MARK)
     s.box(-3.1, .025, 0, .1, .008, 3, MARK)
     for (let k = 0; k < 6; k++) s.box(-2.2 + k * .9, .025, 1.68, .45, .008, .14, k % 2 ? MARK : BLUE)
-    s.bar(-3.2, 0, -1.55, -3.2, 2.5, -1.55, .07, C.steel); s.post(-3.2, -1.55, .06, 0, 2.5)
+    s.bar(-3.2, 0, -1.55, -3.2, 2.82, -1.55, .07, C.steel); s.post(-3.2, -1.55, .06, 0, 2.5)
     s.sign('TJÄNSTEBILAR', -3.2, 2.32, -1.5, 1.35, .24, 0, { ...SIGN, double: true })
     s.lamp(-3.2, 2.75, -1.55, 'warm', .8)
   })

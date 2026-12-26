@@ -110,7 +110,7 @@ export function createNasteWorld(M, hooks) {
       return hit && out
     },
     breath: (i, dt) => i ? roared : (roared = side.breath(dt)),
-    // on the greased pipe, or bowling: the player's hands and eyes are the side mission's
+    // in the drum under the pipe, or bowling: the player's hands and eyes are the side mission's
     control: (dt, input, eyes, view) => side.control(dt, input, eyes, view), get busy() { return side.busy }, press: () => side.press(), quit: () => side.quit(),
     // (on one's knees there is no getting up)
     get seated() { return cult.kneeling },

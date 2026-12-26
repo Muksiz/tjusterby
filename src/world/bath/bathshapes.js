@@ -66,3 +66,20 @@ export function nearestOn(o, x, z, out = {}) {
   out.d = Math.sqrt(best)
   return out
 }
+
+// ---------- openings in walls ----------
+// { u0, u1, y0, y1, arch }: from u0 to u1 along the wall and y0 to y1 up, rounded at the top or not. How high it is at u
+export const archTop = (o, u) => {
+  if (!o.arch) return o.y1
+  const r = Math.min((o.u1 - o.u0) / 2, o.y1 - o.y0), c0 = o.u0 + r, c1 = o.u1 - r, d = u < c0 ? c0 - u : u > c1 ? u - c1 : 0
+  return o.y1 - r + Math.sqrt(Math.max(0, r * r - d * d))
+}
+// what the wall fills of an arch's upper corners, as n strips on each side: [[from, to, underside], ...]
+export function archCorners(o, n = 6) {
+  const r = Math.min((o.u1 - o.u0) / 2, o.y1 - o.y0), out = [], at = k => r * (1 - Math.cos(k / n * Math.PI / 2))
+  if (o.arch) for (let k = 0; k < n; k++) for (const s of [1, -1]) {
+    const e = s > 0 ? o.u0 : o.u1, a = e + s * at(k), b = e + s * at(k + 1)
+    out.push([Math.min(a, b), Math.max(a, b), archTop(o, (a + b) / 2)])
+  }
+  return out
+}

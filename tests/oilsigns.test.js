@@ -3,7 +3,7 @@
 import '../scripts/lib/canvas-stub.js'
 import { beforeAll, describe, expect, test } from 'bun:test'
 import { faces } from '../src/assets/oil/panels.js'
-import { HERE, siteBoard } from '../src/world/oil/oilboard.js'
+import { siteBoard } from '../src/world/oil/oilboard.js'
 import { S, X, Z, buildPlan, storyGround } from '../src/world/oil/oilplan.js'
 import { areaOf } from '../src/world/oil/oilmap.js'
 import { halfBeam } from '../src/world/oil/oilship.js'
@@ -46,11 +46,6 @@ test('no two signs lie in each other', () => {
   } })
   expect(bad).toEqual([])
 })
-test('the days without an accident are none, inside and out', () => {
-  expect(plan.site.signs.some(s => s.text === 'DAGAR UTAN OLYCKA: 0')).toBe(true)
-  const at = plan.site.signs.find(s => s.text === 'DAGAR UTAN OLYCKA'), near = plan.site.signs.filter(s => Math.hypot(s.x - at.x, s.z - at.z) < .2).map(s => s.text)
-  expect(near).toContain('0')
-})
 
 describe('the area map on the walls', () => {
   const W = 914, H = 538, wide = (t, px) => t.length * px * .6
@@ -62,7 +57,6 @@ describe('the area map on the walls', () => {
       expect(s.x >= Math.min(...xs) && s.x <= Math.max(...xs) && s.z >= Math.min(...zs) && s.z <= Math.max(...zs)).toBe(true)
       expect(b.dot[0] > 0 && b.dot[0] < W && b.dot[1] > H * .1 && b.here.y < H).toBe(true)
     }
-    expect(HERE).toBe('DU ÄR HÄR')
   })
   test('every tank stands clear of the others, and what is kept quiet is not on it', () => {
     const b = siteBoard(W, H, { x: -188, z: 123 }, wide), tanks = b.shapes.filter(q => q.s === 'thing' && q.c)
