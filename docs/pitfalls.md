@@ -25,6 +25,8 @@ in [optimisations_tricks.md](optimisations_tricks.md).
 
 - **Whatever is started has an end.** Listeners, timers, `requestAnimationFrame`, oscillators and `ResizeObserver`s: return
   a way to stop it, and call that when the place, the page or the tool closes. A looping oscillator plays on until `stop()`.
+- **A looping sound past its fader.** A send to a reverb or a delay is taken after the gain that turns the sound down, not
+  before it: the choir under the refinery hummed all over the level through the yard's reverb, with its own bed at zero.
 - **Input ends in more ways than `pointerup`.** Handle `pointercancel` and the window's `blur` too, or a drag or a held key
   goes on by itself.
 - **The GPU's memory is not garbage collected.** See "Give back what the GPU holds" in optimisations_tricks.md. A place left for good goes

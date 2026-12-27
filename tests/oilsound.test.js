@@ -268,6 +268,27 @@ describe('oilsound natural engine, pink noise, reverb bank, SFX library, and cle
     }
   })
 
+  test('nothing that loops gets out at the start of the level, past its fader through the reverb either', () => {
+    storyGround(true)
+    const { bus, sources } = fakeAudio(), engine = createOilAudio(() => bus), L = createOilListener()
+    // the looping sources that reach a bus without passing a gain at zero
+    const heard = () => sources.filter(s => {
+      const seen = new Set(), next = [s]
+      for (const n of next) {
+        if (n === bus.sfx || n === bus.amb) return true
+        if (seen.has(n) || !n.connected || n.kind === 'gain' && n.gain.value === 0) continue
+        seen.add(n); next.push(...n.connected)
+      }
+      return false
+    }).length
+    engine.update(L.sample({ eye: { x: SPAWN.x, y: 1.7, z: SPAWN.z } }))
+    expect(heard()).toBe(0)
+    const mission = { under: true, cult: { open: true, dark: false, power: 1 } }
+    engine.update(L.sample({ eye: { x: HALL.x, y: HALL.y + 1.7, z: HALL.z + 3 }, mission }))
+    expect(heard()).toBeGreaterThan(5)
+    engine.dispose()
+  })
+
   test('stays idle when muted, builds lazily with soft waveforms, stays silent on player movement, and disposes cleanly', () => {
     let unlocked = false
     const fake = fakeAudio()
