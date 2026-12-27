@@ -778,12 +778,6 @@ export function createOilFx({ ctx, sfxOut, wetOut, noiseBuf, pinkBuf, brownBuf, 
       noise({ t: t + .06, a: .12, d: .42, vol: .015, f: rand(850, 1450), q: 1.8, out })
     },
 
-    distantOwl(pan = 0, vol = .6) {
-      const t = now(), out = route(pan, .38, vol)
-      tone(370, { t, a: .08, d: .36, vol: .038, to: 348, out })
-      tone(374, { t: t + .58, a: .09, d: .72, vol: .044, to: 338, out })
-    },
-
     distantGull(pan = 0, vol = .5) {
       const t = now(), out = route(pan, .38, vol), lp = filterNode('lowpass', 2200, .7, out)
       const base = rand(1220, 1500)

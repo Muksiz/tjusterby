@@ -16,12 +16,16 @@ import { inStore } from './oilstory.js'
 const { hypot, max, min, cos, sin, abs } = Math
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 
+// A level that falls off with distance never gets to nothing by itself, and a faint roar from every source at once is
+// a drone under the whole refinery: what is below `floor` is silent, and the rest still reaches 1.
+const reach = (level, floor) => max(0, (level - floor) / (1 - floor))
+
 // World coordinates of the major static acoustic emitters (computed once at module load).
 const UNIT_SOURCES = [
-  ...UNITS.map(u => ({ x: X(u.x), z: Z(u.z), heavy: u.kind === 'cdu' || u.kind === 'fcc' ? 1 : .6, r: max(u.w, u.d) * 1.1 })),
-  { x: TWINS.x, z: TWINS.z, heavy: 1, r: 28 },
-  { x: X(PUMPS.x), z: Z(PUMPS.z), heavy: .4, r: 14 },
-  { x: X(VAPOUR.x), z: Z(VAPOUR.z), heavy: .45, r: 16 },
+  ...UNITS.map(u => ({ x: X(u.x), z: Z(u.z), r: max(u.w, u.d) * 1.1 })),
+  { x: TWINS.x, z: TWINS.z, r: 28 },
+  { x: X(PUMPS.x), z: Z(PUMPS.z), r: 14 },
+  { x: X(VAPOUR.x), z: Z(VAPOUR.z), r: 16 },
 ]
 const COOLER_SOURCES = COOLERS.map(c => ({ x: X(c.x), z: Z(c.z), r: max(c.w, c.d) * 1.4 }))
 const [SHIP_WX, SHIP_WZ] = fromHarbour(SHIP_AT.x, SHIP_AT.z)
@@ -53,8 +57,8 @@ export function bikeSurfaceAt(x, z) {
   return wooded(x, z) || inWild(x, z) || pave(x, z) > .6 ? 'grass' : 'asphalt'
 }
 
-// Classify which interior room tone belongs to a building position.
-function roomToneAt(x, z, y, where) {
+// Which kind of room a building position is in.
+function roomKindAt(x, z, y, where) {
   if (storyIs() && inStore(x, z, y)) return 'warehouse'
   if (storyIs() && inOffice(x, z, y - lift(x, z))) return 'oldoffice'
   if (storyIs() && inRoom(x, z, y - lift(x, z))) return 'changing'
@@ -80,7 +84,7 @@ export function createOilListener({ steams = [], hasBurner = true, day = false }
     occlusion: 0, // 0 = wide open air, 1 = deep indoor/underground muffle
     day: !!day,
     // Spatialized continuous sound layers
-    plant: { level: 0, pan: 0, heavy: 0 },
+    plant: { level: 0 }, // how near the process units are: no sound of its own, only where the steel creaks
     flare: { level: 0, pan: 0, furnace: 0, surge: 0 },
     steam: { level: 0, pan: 0 },
     cooler: { level: 0, pan: 0 },
@@ -89,7 +93,7 @@ export function createOilListener({ steams = [], hasBurner = true, day = false }
     wind: { level: 0, high: 0 },
     rain: { level: 0, roof: 0, thunder: 0 },
     truck: { level: 0, pan: 0, speed: 0, braking: false, idling: false },
-    room: { kind: 'none', level: 0 },
+    room: { kind: 'none' }, // no tone of its own: only the control room's relays
     cult: { level: 0, pan: 0, abyss: 0, dark: false, kneeling: false, kneelT: 0, bow: 0, power: 1, under: false, passage: false },
     bike: { speed: 0, pedaling: false, surface: 'asphalt' },
     tub: { active: false, speed: 0, swing: 0, air: false },
@@ -146,7 +150,7 @@ export function createOilListener({ steams = [], hasBurner = true, day = false }
     const extGain = isUnder ? 0 : 1 - occ * .72
 
     // ----- 1. Process units & industrial plant -----
-    let pSum = 0, pPanW = 0, pHeavy = 0, pMax = 0
+    let pSum = 0, pMax = 0
     for (let i = 0; i < UNIT_SOURCES.length; i++) {
       const u = UNIT_SOURCES[i]
       const d = max(0, hypot(u.x - ex, u.z - ez) - u.r)
@@ -154,29 +158,25 @@ export function createOilListener({ steams = [], hasBurner = true, day = false }
       if (w > .02) {
         pSum += w
         if (w > pMax) pMax = w
-        pPanW += w * panTo(ex, ez, rightX, rightZ, u.x, u.z, 10)
-        pHeavy += w * u.heavy
       }
     }
     const oldZone = where === 'Gamla delen' || inWild(ex, ez)
     const plantBase = oldZone ? .12 : .24
     const plantRaw = clamp(plantBase + min(1, pMax * .85 + pSum * .18) * .76, 0, 1) * (1 - clamp((alt - 18) / 55, 0, .42))
     scape.plant.level = isUnder ? 0 : plantRaw * (inRoomFlag ? .28 : inCab ? .45 : inPassage ? (1 - occ) * .5 : 1)
-    scape.plant.pan = pSum > .05 ? clamp(pPanW / pSum, -1, 1) : 0
-    scape.plant.heavy = pSum > .05 ? clamp(pHeavy / pSum, 0, 1) : .5
 
     // ----- 2. Flares & distillation furnace -----
     let fBest = 0, fPan = 0
     for (let i = 0; i < FLARE_AT.length; i++) {
       const f = FLARE_AT[i]
       const d = hypot(f.x - ex, f.z - ez, (f.y - ey) * .75)
-      const lvl = (1 / (1 + (d / 62) * (d / 62))) * (isDay ? .25 : 1)
+      const lvl = reach(1 / (1 + (d / 62) * (d / 62)), .2) * (isDay ? .25 : 1)
       if (lvl > fBest) { fBest = lvl; fPan = panTo(ex, ez, rightX, rightZ, f.x, f.z, 8) }
     }
     let furnaceLvl = 0
     if (hasBurner && !isUnder && !inPassage) {
       const bd = hypot(BURNER_SOURCE.x - ex, BURNER_SOURCE.z - ez, (6 - ey) * .7)
-      furnaceLvl = 1 / (1 + (bd / 16) * (bd / 16))
+      furnaceLvl = reach(1 / (1 + (bd / 16) * (bd / 16)), .1)
       if (furnaceLvl * .85 > fBest) fPan = panTo(ex, ez, rightX, rightZ, BURNER_SOURCE.x, BURNER_SOURCE.z, 4)
     }
     const flareTotal = clamp(max(fBest + surge * .7 * (isDay ? .55 : 1), furnaceLvl * .82), 0, 1.4)
@@ -207,7 +207,7 @@ export function createOilListener({ steams = [], hasBurner = true, day = false }
       for (let i = 0; i < COOLER_SOURCES.length; i++) {
         const c = COOLER_SOURCES[i]
         const d = max(0, hypot(c.x - ex, c.z - ez) - c.r)
-        const lvl = 1 / (1 + (d / 34) * (d / 34))
+        const lvl = reach(1 / (1 + (d / 34) * (d / 34)), .1)
         if (lvl > cBest) { cBest = lvl; cPan = panTo(ex, ez, rightX, rightZ, c.x, c.z, 8) }
       }
     }
@@ -217,22 +217,21 @@ export function createOilListener({ steams = [], hasBurner = true, day = false }
     // ----- 5. Baltic Sea & Eagle S moored at Kaj 1 -----
     const seaRaw = clamp((ex - 165) / 170, 0, 1)
     const shipDist = hypot(SHIP_SOURCE.x - ex, SHIP_SOURCE.z - ez)
-    const shipLvl = 1 / (1 + (shipDist / 95) * (shipDist / 95))
+    const shipLvl = reach(1 / (1 + (shipDist / 95) * (shipDist / 95)), .3)
     scape.sea.level = isUnder || inPassage ? 0 : max(seaRaw, shipLvl * .75) * (inRoomFlag ? .12 : inCab ? .35 : 1)
     scape.sea.pan = panTo(ex, ez, rightX, rightZ, HARBOUR_SOURCE.x + 80, HARBOUR_SOURCE.z, 12)
     scape.sea.ship = isUnder || inPassage ? 0 : shipLvl * (inRoomFlag ? .15 : inCab ? .4 : 1)
 
     // ----- 6. Nordic forest & abandoned old corner -----
-    const forestRaw = oldZone ? .88 : wooded(ex, ez) ? .68 : .08
+    const forestRaw = oldZone ? .88 : wooded(ex, ez) ? .68 : 0
     scape.forest.level = isUnder || inPassage ? 0 : forestRaw * (inOldOff ? .3 : inRoomFlag ? .08 : inCab ? .22 : 1)
     scape.forest.pan = panTo(ex, ez, rightX, rightZ, -95, 420, 20)
     scape.forest.old = oldZone ? 1 : 0
 
-    // ----- 7. Wind (ground breeze + dramatic altitude exposure) -----
-    const highWind = clamp((alt - 6) / 42, 0, 1)
-    const groundWind = inRoomFlag || inCab || isUnder || inPassage ? 0 : .16 + seaRaw * .22 + (oldZone ? .12 : 0)
-    scape.wind.level = isUnder || inPassage || inRoomFlag || inCab ? 0 : clamp(groundWind + highWind * .84, 0, 1)
-    scape.wind.high = isUnder || inPassage || inRoomFlag || inCab ? 0 : highWind
+    // ----- 7. Wind (only high up: none down on the ground) -----
+    const highWind = isUnder || inPassage || inRoomFlag || inCab ? 0 : clamp((alt - 6) / 42, 0, 1)
+    scape.wind.level = highWind
+    scape.wind.high = highWind
 
     // ----- 8. Rain & thunder -----
     const rainAmt = weather?.rain ?? 0
@@ -264,14 +263,8 @@ export function createOilListener({ steams = [], hasBurner = true, day = false }
     scape.truck.braking = tBrake
     scape.truck.idling = tIdle
 
-    // ----- 10. Interior room tone -----
-    if (inRoomFlag) {
-      scape.room.kind = roomToneAt(ex, ez, footY, where)
-      scape.room.level = 1
-    } else {
-      scape.room.kind = 'none'
-      scape.room.level = 0
-    }
+    // ----- 10. Interior room -----
+    scape.room.kind = inRoomFlag ? roomKindAt(ex, ez, footY, where) : 'none'
 
     // ----- 11. Subterranean cult hall & abyss -----
     const cOpen = !!cultState?.open

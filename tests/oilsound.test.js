@@ -182,6 +182,17 @@ describe('oillisten spatial acoustics & environment classification', () => {
     expect(sDark.cult.dark).toBe(true)
   })
 
+  test('no continuous sound plays on the ground away from its source, and the wind only high up', () => {
+    storyGround(true)
+    const L = createOilListener(), beds = s => [s.flare.level, s.steam.level, s.cooler.level, s.sea.level, s.sea.ship, s.forest.level, s.wind.level, s.truck.level]
+    for (const p of [SPAWN, GATE_AT]) expect(beds(L.sample({ eye: { x: p.x, y: 1.7, z: p.z } }))).toEqual(Array(8).fill(0))
+    // the button at the flares is still heard from there
+    expect(L.sample({ eye: { x: SPAWN.x, y: 1.7, z: SPAWN.z }, surge: 1 }).flare.level).toBeGreaterThan(.5)
+    const fl = FLARE_AT[0]
+    expect(L.sample({ eye: { x: fl.x, y: 1.7, z: fl.z } }).flare.level).toBeGreaterThan(.2)
+    expect(L.sample({ eye: { x: SPAWN.x, y: 40, z: SPAWN.z } }).wind.level).toBeGreaterThan(.7)
+  })
+
   test('tracks live moving tankers, bicycle, oil-drum shortcut, tower lift, and day/night flares', () => {
     const L = createOilListener({ day: false })
     const Lday = createOilListener({ day: true })
@@ -276,15 +287,15 @@ describe('oilsound natural engine, pink noise, reverb bank, SFX library, and cle
     expect(engine.active).toBe(true)
     const loopingCount = fake.sources.length
     expect(loopingCount).toBeGreaterThan(20)
-    expect(engine.levels().plant).toBeGreaterThan(0)
+    engine.update(L.sample({ eye: { x: FLARE_AT[0].x, y: 1.7, z: FLARE_AT[0].z }, yaw: 0 }), .016)
+    expect(engine.levels().flare).toBeGreaterThan(0)
 
     // Step into Warehouse 5 -> reverb shifts to metal, occlusion tightens
     const wx = (STORE.x0 + STORE.x1) / 2, wz = (STORE.z0 + STORE.z1) / 2
     engine.update(L.sample({ eye: { x: wx, y: 1.7, z: wz }, yaw: 0 }), .016)
     expect(engine.levels().space).toBe('warehouse')
-    expect(engine.levels().room).toBe(1)
 
-    // Descend to Cult Hall -> choir & abyss come alive, exterior plant drops to 0, phrasing advances over time
+    // Descend to Cult Hall -> choir & abyss come alive, the flares outside drop to 0, phrasing advances over time
     const mission = { under: true, cult: { open: true, dark: false, kneeling: false, knelt: 0, bow: 0, power: 1 } }
     for (let i = 0; i < 40; i++) {
       fake.ctx.currentTime += .2
@@ -292,7 +303,7 @@ describe('oilsound natural engine, pink noise, reverb bank, SFX library, and cle
     }
     expect(engine.levels().cult).toBeGreaterThan(.1)
     expect(engine.levels().abyss).toBeGreaterThan(.06)
-    expect(engine.levels().plant).toBe(0)
+    expect(engine.levels().flare).toBe(0)
 
     // Kneel + bow, then candles blown out -> dread sub-pulse turns on, choir drops to 0
     mission.cult.kneeling = true; mission.cult.kneelT = 16; mission.cult.bow = .9
@@ -339,7 +350,7 @@ describe('oilsound natural engine, pink noise, reverb bank, SFX library, and cle
       ['tankWrong'],
       ['coffee'], ['piano'], ['forge'], ['forklift'], ['switchgear'], ['campfire'],
       ['lathe'], ['bubble'], ['pumphouse'], ['peephole'], ['crudepumps'], ['water'],
-      ['steelCreak', -.5, .6], ['distantOwl', .5, .6], ['distantGull', .3, .5],
+      ['steelCreak', -.5, .6], ['distantGull', .3, .5],
       ['vaultDrip', 0, .5], ['controlRelay', .2], ['distantThunder', -.4],
     ]
     for (const [name, ...args] of calls) {
