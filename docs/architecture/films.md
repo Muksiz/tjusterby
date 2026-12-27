@@ -42,7 +42,7 @@ Played once in a game ([story-mode.md](../story-mode.md)), as the intro is and b
 
 ## The films of Arkivet 1975 (`src/story/films.js`, `redbook.js`)
 
-Eight films that play at eight places in the refinery ([story-mode.md](../story-mode.md#side-missions)). **They are still being made**, by [their own plan](../../cinematics/ARKIVET.md), and arrive one at a time as `public/story/arkivet-1.mp4` to `arkivet-8.mp4` (not in git). The game needs no change when one does.
+Eight films that play at eight places in the refinery ([story-mode.md](../story-mode.md#side-missions)). Built to [their own plan](../../cinematics/ARKIVET.md), their rendered videos go into `public/story/arkivet-1.mp4` to `arkivet-8.mp4` (not in git). The game needs no change when one is rendered.
 
 - **The rules** are `createArchive` in `src/story/side.js`: only the next film can start, after `STAY` s at its place (`FILMS_AT` in `world/oil/oilside.js`, compared in height too). What is seen is `films` in `missions.naste.side`, always counted from the first; an old save's `docs` (the boxes of papers that were there before) are dropped. The films' names, book pages and files are `FILMS`, in the same file. No video is named in HTML, or the build would stop at a missing one.
 - **Missing films.** A film that isn't rendered, can't be played or fails halfway counts as seen, with no message. The game can't tell why it is missing. One that is still being fetched when the player gets there is waited for `PATIENCE` s at most, while the game goes on.
@@ -91,5 +91,5 @@ The two-file `example/` film demonstrates the shared interface.
 
 The [series guide](../../cinematics/ARKIVET.md) covers the eight scripts. Only films 1 and 2 use the illustrated gallery on a
 Three.js plane. Film 3 begins the six fully 3D films with a separate 1968 refinery set. None import the game world.
-The first six share `cinematics/arkivet-lib/` and render at 1920 × 1080, 30 fps. `bun run films` writes their game copies
-to `public/story/arkivet-1.mp4` through `arkivet-6.mp4`. Playback in the side mission is still planned.
+All eight share `cinematics/arkivet-lib/` and render at 1920 × 1080, 30 fps. `bun run films` writes their game copies
+to `public/story/arkivet-1.mp4` through `arkivet-8.mp4`.
