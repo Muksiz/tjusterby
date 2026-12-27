@@ -1,6 +1,6 @@
 // Archive cast and recurring props. Joint angles are set from shot time, including on seeks.
 import * as T from 'three'
-import { face } from './crew.js'
+import { face, skin } from './crew.js'
 import { group, box, cyl, round, bar, piece, steel, white, dark, blue, red, yellow } from './model.js'
 import { sign } from './fabrication.js'
 
@@ -20,6 +20,8 @@ export function actor(parent, x, z, i = 0, mode = 'plant', yaw = 0) {
     bar(head, dark, [0, 0.09, 0.16], [0, 0.05, 0.255], 0.058)
     bar(head, 0x787653, [0, 0.05, 0.255], [0, 0.025, 0.303], 0.066)
   }
+  // Keep the neck fixed between the shoulders as the head turns about its base.
+  cyl(g, skin[i % skin.length], 0, 1.405, 0, .068, .16)
   round(g, coat, 0, 1.27, 0, 0.53, 0.27, 0.325)
   cyl(g, coat, 0, 1.06, 0, 0.22, 0.52).scale.z = 0.33
   if (office) {

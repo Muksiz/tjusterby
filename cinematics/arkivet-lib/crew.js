@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
-const skin = [0xf0c6a4, 0xe0b08a, 0xf3d2b8]
+export const skin = [0xf0c6a4, 0xe0b08a, 0xf3d2b8]
 const HATS = [0xf4f4f0, 0xf2c61f, 0xf4f4f0, 0x2f6fd1]
 const cyl = (r, b, h, n) => new THREE.CylinderGeometry(r, b, h, n).translate(0, h / 2, 0)
 function part(g, color, { x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1, ry = 0 }) {
