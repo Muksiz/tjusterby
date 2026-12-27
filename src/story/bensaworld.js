@@ -30,9 +30,15 @@ export function createBensaWorld(M, hooks) {
   const sound = (n, ...a) => ctx?.sound(n, ...a)
   const B = createBensa(K, (what, k) => {
     if (BENSA_LINES[what]) say(BENSA_LINES[what], what === 'stold' ? 7 : what === 'kamera' ? 3 : SAID)
-    if (what === 'stold') { sound('page'); sound('meow', .8) } else if (what === 'fel') { sound('dong', 150 + k * 9, .9); sound('hiss') } else if (what === 'hittad') { sound('dong', 120, .8); sound('meow', 1) }
-    else if (what === 'gomd') sound('thud'); else if (what === 'hopp') sound('whoosh', .4); else if (what === 'hungrig') sound('meow', .8)
-    else if (what === 'kamera') { sound('purr'); sound('chime') } else if (what === 'famnen') sound('meow', .7); else if (what === 'hemma') { sound('meow', .8); sound('purr'); hooks.home?.() }
+    if (what === 'stold') { sound('page'); sound('meow', .9, 'steal') }
+    else if (what === 'fel') { const b = BARRELS[k]; sound('barrelTip', 148 + k * 9, .95, b && { x: b.x, y: floorAt(b.x, b.z), z: b.z }); sound('hiss', .9) }
+    else if (what === 'hittad') { sound('barrelTip', 122, .85); sound('meow', 1, 'happy') }
+    else if (what === 'gomd') sound('barrelTip', 135, .5)
+    else if (what === 'hopp') sound('catJump', .65)
+    else if (what === 'hungrig') sound('meow', .9, 'hungry')
+    else if (what === 'kamera') { sound('purr', 1); sound('photoKeep') }
+    else if (what === 'famnen') sound('meow', .8, 'happy')
+    else if (what === 'hemma') { sound('meow', .85, 'happy'); sound('purr', .95); hooks.home?.() }
     hooks.save()
   })
   const mesh = b => { const g = new THREE.Group(); for (const k of [].concat(b)) if (k.m) g.add(new THREE.Mesh(bufGeometry(k), ctx.air.solid)); return g }
@@ -98,7 +104,7 @@ export function createBensaWorld(M, hooks) {
     paws(dt, q, s) {
       if (K.bensa !== 'famnen') { drives.rest(); return 0 }
       const pull = drives.step(dt, q.v, s, wants(q.x, q.z, q.h))
-      if (drives.grabbed) { if (!told) say(['Bensa', 'Mjau. (Det betyder: hem, tack.)']); if (told++ % 4 === 0) sound('meow', .7) }
+      if (drives.grabbed) { if (!told) say(['Bensa', 'Mjau. (Det betyder: hem, tack.)']); if (told++ % 4 === 0) sound('meow', .75, 'scold') }
       return pull
     },
     // where the player's feet are (they are moved after they have been pushed)
@@ -106,7 +112,7 @@ export function createBensaWorld(M, hooks) {
     // nobody walks through her owner or a barrel that stands, nor past her on the bridge
     push(o, y, r) {
       let hit = guards(K, o, y, r, feet)
-      if (hit && no >= NO) { no = 0; say(BENSA_LINES.vakt, 3); sound('meow', .9) }
+      if (hit && no >= NO) { no = 0; say(BENSA_LINES.vakt, 3); sound('meow', .9, 'scold') }
       const round = (x, z, q, top) => { const dx = o.x - x, dz = o.z - z, d = hypot(dx, dz); if (d < q + r && d > 1e-4 && y < top) { o.x = x + dx / d * (q + r); o.z = z + dz / d * (q + r); hit = true } }
       if (abs(o.x - OWNER.x) < 9 && abs(o.z - OWNER.z) < 9) round(OWNER.x, OWNER.z, OWNER.r, OWNER.y + 1.4)
       if (!M.done && abs(o.z - BARRELS[0].z) < 6 && abs(o.x - BARRELS[3].x) < 14) BARRELS.forEach((b, i) => { if (!B.fallen.includes(i)) round(b.x, b.z, BARREL.r, floorAt(b.x, b.z) + BARREL.h) })
@@ -150,7 +156,7 @@ export function createBensaWorld(M, hooks) {
         const bob = sin((me.stride ?? 0) * 4) * .006
         held.position.set(.06, -.4 + bob, -.46).applyQuaternion(camera.quaternion).add(camera.position); held.quaternion.copy(camera.quaternion); held.rotateY(2.2); held.rotateZ(.1); her.pose({ t, look: sin(t * .7) * .4 })
       }
-      if (hit > 3) { sound('meow', 1); say(['Bensa', 'MJAU!'], 2.5) }
+      if (hit > 3) { sound('meow', 1, 'startled'); say(['Bensa', 'MJAU!'], 2.5) }
       return
     }
     const there = M.done || K.bensa ? c.how !== 'gomd' : sits(K)
@@ -163,7 +169,15 @@ export function createBensaWorld(M, hooks) {
       else if (c.how === 'tvattar') her.pose({ t, sits: true, washes: hypot(me.x - c.x, me.z - c.z) < 4.5 ? 0 : clamp(sin(t * .55) * 6 + 3, 0, 1), look, near: close })
       else if (c.how === 'sover') her.pose({ t, asleep: true, look, near: close }); else her.pose({ t, sits: c.how === 'sitter', eats: c.how === 'ater', look, near: close })
     }
-    if ((meow -= dt) < 0) { meow = 7 + (t * 7 % 4); const k = clamp(1 - hypot(eyes.x - c.x, eyes.y - c.y, eyes.z - c.z) / 60, 0, 1) ** 1.6; if (k > .04 && (K.bensa || abs(eyes.y - c.y) < 6)) sound(c.how === 'sover' ? 'purr' : 'meow', k) }
+    if ((meow -= dt) < 0) {
+      meow = 7 + (t * 7 % 4)
+      const dist = hypot(eyes.x - c.x, eyes.y - c.y, eyes.z - c.z)
+      if (dist < 62 && (K.bensa || abs(eyes.y - c.y) < 6)) {
+        const at = { x: c.x, y: c.y, z: c.z, ref: 10, maxDist: 65 }
+        if (c.how === 'sover') sound('purr', .9, at)
+        else sound('meow', .9, K.bensa === 'macka' ? 'hungry' : 'curious', at)
+      }
+    }
   }
   return W
 }
