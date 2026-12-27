@@ -21,6 +21,7 @@ import { workerParts, WORKER_H } from '../../assets/people/worker.js'
 import { merge } from '../kit.js'
 import { CRUDE, HEATER } from './oilcrude.js'
 import { BARS, FLARE_AT, GATE_AT, HARBOUR, SEA, SHIP_AT, SPAWN, X, Z, buildSteps, ground, inWild, indoorsAt, noVansAt, inside, lift, oilDeep, whereAt, wooded } from './oilplan.js'
+import { createFlare } from './oilflare.js'
 import { PIT, UNDER, cultGround } from './oilcult.js'
 import { lightSteps } from './oillight.js'
 import { BODY, createClimber, createEnv, grab, stepClimber, withVehicles } from './oilwalk.js'
@@ -81,7 +82,6 @@ const SAYS = {
   switchgear: ['De brummar ”Finlandia”, lite falskt'],
   norr: ['Allt grönt. Någon har målat lamporna'],
   syd: ['Allt lugnt. Misstänkt lugnt'],
-  guard: [['Vakten', '”Jag har inte sett dig. Skriv här att jag inte har sett dig”']],
   quayhut: ['Eagle S: ”Ankare: 1. Ankare: 0. Ankare: vet ej”'],
   microscope: ['Något där nere tittar tillbaka'],
 }
@@ -211,7 +211,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
 
   // ---------- the visitor ----------
   const me = createClimber(mission?.spawn ?? SPAWN), exposure0 = renderer?.toneMappingExposure ?? 1
-  let sitting = null, saved = null, exiting = false, hintKey = '', drag = null, surge = 0, honked = 0, fineFar = low ? 75 : 135, rigSeen = low ? 1 : .5, eased = 0, unlooked = 9, wasQ = false, ticked = 0
+  let sitting = null, saved = null, exiting = false, hintKey = '', drag = null, blown = -9, honked = 0, fineFar = low ? 75 : 135, rigSeen = low ? 1 : .5, unlooked = 9, wasQ = false, ticked = 0
   // (what stands about for the tankers to stop for: { x, z, y, r }, a truck and its trailer as a row of them)
   const left = [], rows = rides.list.map(q => q.K.H ? [0, 1, 4.5, 8, 11.5].map(d => ({ d, x: 0, z: 0, y: 0, r: 1.7 })) : null)
   const rowOf = q => { for (const o of rows[q.id]) { o.y = q.y; if (o.d) behind(q, q.K.H, o.d, 0, o); else { o.x = q.x; o.z = q.z } } return rows[q.id] }
@@ -239,6 +239,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
 
   // (a mission's own come before the rest, but have to be looked at)
   const looked = (s, d) => d < .5 || (-Math.sin(me.yaw) * (s.x - me.x) - Math.cos(me.yaw) * (s.z - me.z)) / d > .5
+  const flare = createFlare()
   const nearSpot = () => { let best = null, bd = 1e9; for (const s of site.spots) { let d = Math.hypot(me.x - s.x, me.z - s.z); if (d > s.r || Math.abs(me.y - s.y) > 1.6 || mission?.off(s)) continue; if (s.clue) { if (!looked(s, d)) continue; d -= 9 } if (d < bd) { bd = d; best = s } } return best }
   const ladder = () => me.on || me.move || me.legs.h > 1 ? null : env.ladderAt(me.x, me.z, me.y)
   function standUp() { if (mission?.busy) return mission.quit(); if (!sitting || mission?.seated) return false; sitting = null; if (saved) { Object.assign(me, saved); saved = null } say(true); return true }
@@ -270,7 +271,11 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     else if (done) { /* the mission's */ }
     else if (s.id === 'exit') leave()
     else if (s.sit) sitDown(s)
-    else if (s.id === 'flare') { surge = 9; onSound?.('flareUp'); told(['', 'Så där gör man inte. Men snyggt blev det'], 6) }
+    else if (s.id === 'flare') {
+      // (pressed again and again the roar of it is not laid upon itself, and nothing more is said)
+      if (flare.k < .1) told(['', 'Så där gör man inte. Men snyggt blev det'], 6)
+      flare.press(); onSound?.('tick'); if (u.time.value - blown > 2.5 || u.time.value < blown) { blown = u.time.value; onSound?.('flareUp') }
+    }
     else if (SAYS[s.id]) { joke(s.id, 7); if (s.id === 'coffee') onSound?.('coffee') }
     say(true)
     return true
@@ -474,8 +479,8 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     u.time.value = reduce ? clock * .4 : clock
     u.winter.value = conditions.winterK ?? (winter ? 1 : 0)
     const rain = conditions.weather?.rain ?? 0; u.wet.value += ((day ? .1 + Math.min(1, rain) * .9 : .7 + Math.min(1, rain) * .3) - u.wet.value) * Math.min(1, dt)
-    // the flares burn unevenly, each in its own time, and higher when somebody has pressed the button
-    surge = Math.max(0, surge - dt); eased += ((surge > 0 ? 1 : 0) - eased) * Math.min(1, dt * (surge > 0 ? 2.5 : .8))
+    // the flares burn unevenly, each in its own time, and higher the more somebody presses the button
+    flare.step(dt)
     mission?.update(dt, clock, eyes, camera, me, rides.on, { back: k.has('back'), outside })
     // (up from one's knees, the head from where it was)
     if (sitting?.held && !mission.seated) {
@@ -490,7 +495,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
       } else if (!knelt) me.rising = me.y + BODY.eye - fy
     }
     const t = clock, calm = reduce ? .25 : 1
-    for (let i = 0; i < 2; i++) u.fire[i].value = (.95 + calm * (.09 * Math.sin(t * 2.3 + i * 4) + .07 * Math.sin(t * 5.1 + i) + .05 * Math.sin(t * 11.7 + i * 2)) + (i ? .15 : 0) * Math.sin(t * .13)) * (1 + eased * 1.5)
+    for (let i = 0; i < 2; i++) u.fire[i].value = (.95 + calm * (.09 * Math.sin(t * 2.3 + i * 4) + .07 * Math.sin(t * 5.1 + i) + .05 * Math.sin(t * 11.7 + i * 2)) + (i ? .15 : 0) * Math.sin(t * .13)) * flare.force
 
     // the trucks
     player.x = me.x; player.y = me.y; player.z = me.z; player.r = rides.on && rides.on.kind !== 'bike' ? 1.7 : .7
@@ -549,7 +554,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     for (const s of site.steams) { const d2 = (s.x - eye.x) ** 2 + (s.y - eye.y) ** 2 + (s.z - eye.z) ** 2; if (d2 < 400) h = Math.max(h, 1 / (1 + d2 / 14)) }
     const here = whereAt(eye.x, eye.z, eye.y - 1.6), room = indoorsAt(eye.x, eye.z, eye.y - 1.6), old = here === 'Gamla delen'
     let near = 0; for (const c of UNIT_AT) near = Math.max(near, 1 / (1 + (Math.max(0, Math.hypot(c[0] - eye.x, c[1] - eye.z) - 22) / 45) ** 2))
-    scape.inside = room ? 1 : 0; scape.plant = room ? .22 : .25 + near * .75; scape.flare = (f + eased * .6) * (room ? .3 : 1) * (day ? .4 : 1); scape.hiss = room ? 0 : h
+    scape.inside = room ? 1 : 0; scape.plant = room ? .22 : .25 + near * .75; scape.flare = (f + Math.min(1.2, flare.k * .6)) * (room ? .3 : 1) * (day ? .4 : 1); scape.hiss = room ? 0 : h
     scape.sea = room ? 0 : clamp((eye.x - 230) / 130, 0, 1); scape.forest = room ? 0 : old ? .7 : wooded(eye.x, eye.z) ? .55 : .12; scape.chant = mission?.chant ?? 0; if (burner && !room) scape.flare = Math.max(scape.flare, .45 / (1 + (Math.hypot(eye.x - burner.x, eye.z - burner.z) / 9) ** 2)); if (mission?.under) scape.plant = scape.flare = 0; scape.rain = (weather?.rain ?? 0) * (room ? .25 : 1); scape.thunder = weather?.thunder ?? 0
     // (in the cab the plant is behind glass)
     const q = rides.on, cab = !!q && q.kind !== 'bike'

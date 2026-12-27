@@ -57,9 +57,9 @@ export function buildCult({ scene, air, site, reduce }, cult) {
   // ----- what is outside the windows, a world of its own -----
   const abyss = buildAbyssWorld(air, { low: air.low, reduce }); scene.add(abyss.group); throws.push(abyss)
   // ----- the mark behind the leader, hanging before the glass -----
-  const tex = mark(), sign = air.material(); sign.transparent = true; sign.depthWrite = false
+  const tex = mark(), sign = air.material(); sign.transparent = true; sign.depthWrite = false // (drawn after all there is outside, of which the great drop would else be laid over it; and before the candles' glow)
   sign.colorNode = Fn(() => { const t = texture(tex, uv()); return vec4(shine({ p: positionWorld, n: vec3(0, 0, -1), albedo: t.rgb.mul(1.5), gloss: float(.6) }), t.a) })()
-  const disc = new THREE.Mesh(new THREE.PlaneGeometry(5, 5).rotateY(Math.PI), sign); disc.position.set(HALL.x, HALL.y + 4.3, HALL.z + HALL.r - .5); group.add(disc); throws.push(tex, sign)
+  const disc = new THREE.Mesh(new THREE.PlaneGeometry(5, 5).rotateY(Math.PI), sign); disc.position.set(HALL.x, HALL.y + 4.3, HALL.z + HALL.r - .5); disc.name = 'sigil'; disc.renderOrder = 9; halos.mesh.renderOrder = 10; group.add(disc); throws.push(tex, sign)
 
   return {
     // what is seen down there: nothing else in the scene is (nasteworld.js below)
