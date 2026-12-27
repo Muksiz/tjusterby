@@ -32,7 +32,7 @@ export function entre(K, r, doors) {
     for (let i = 0; i < 12; i++) { const a = Math.PI * (i + .5) / 12; K.at(Math.cos(a) * 3.4, 0, Math.sin(a) * 1.9 + .2, Math.atan2(Math.cos(a) * 1.9, Math.sin(a) * 3.4), () => K.box(0, .08, 0, .98, 1, .06, [0xcfa878, 'wood']).box(0, 0, -.05, .9, .08, .06, BLACK).box(0, .1, .034, .98, .02, .01, G(0x7fd0ff, .8))) }
     K.wall(-3.5, 3.5, .8, 2.3, 0, 1.1, true, { ghost: true }).step(-2.3, 2.3, .5, 1.3, 0, .78); for (let i = 0; i < 12; i++) { const a = Math.PI * (i + .5) / 12; K.at(Math.cos(a) * 3.4, 0, Math.sin(a) * 1.9 + .2, Math.atan2(Math.cos(a) * 1.9, Math.sin(a) * 3.4), () => K.step(-.5, .5, -.05, .05, 0, 1.15)) }
     K.put('monitor', -1.2, .78, .9, { ry: Math.PI }); K.box(0, .74, .9, 4.6, .04, .8, WHITE); K.put('phone', .4, .78, .9, { ry: Math.PI }); K.put('office chair', .2, 0, -.2, { ry: 2.4 }); K.card(1.5, 1.2, 2.06, .5, .35, 0, 'besok', { rx: -1.2 }); K.card(-1.2, 1.28, 2.1, .9, .27, 0, 'valkommen', { glow: .3, rx: -.3 })
-    K.put('mug', 1, .78, .7); K.spot('besok', 1.5, 0, 2.9, 1.3, 'Läs', { title: 'Besöksboken', text: 'Ditt namn står redan där, med din egen handstil. Tid in: i går. Tid ut: tomt. På raden under står det också du.' })
+    K.put('mug', 1, .78, .7); K.spot('besok', 1.5, 0, 2.9, 1.3, 'Läs', { title: 'Besöksboken', text: 'Ditt namn står redan där, med din egen handstil.' })
   })
   K.card(4, 3.5, 74.05, 9, 1.95, 0, 'logo', { glow: .12 }); K.lamp(4, 2.6, 75.6, 0xdfe9ff, 2.4, 9)
   // the island: a planter under rings of light, a pool running round it
@@ -52,7 +52,7 @@ export function entre(K, r, doors) {
     }
     K.lamp(0, 3.1, 0, 0xffdcae, 5, 8).halo(0, 3.2, 0, 4, 0xffdcae, .12)
   })
-  K.spot('dammen', -3, 0, 84.4, 1.4, 'Titta ner', { title: 'Dammen', text: 'Botten är täckt av mynt. Alla är från nästa år.' })
+  K.spot('dammen', -3, 0, 84.4, 1.4, 'Titta ner', { title: 'Dammen', text: 'Botten är täckt av mynt.' })
   // turnstiles before the hall
   for (let i = 0; i < 5; i++) { const x = -14 + i * 1.75; K.box(x, 0, 77.2, .22, 1, 1.3, STEEL, { solid: true, dark: false }).box(x, 1, 77.2, .24, .03, 1.32, paint(0x14171a, 'plain', { rough: .1 })).box(x, .99, 77.75, .1, .01, .14, G(i === 2 ? 0xff4030 : 0x3cff8f, 1)); if (i < 4 && i !== 1 && i !== 2) K.box(x + .87, .85, 77.2, 1.5, .05, .04, STEEL, { solid: true, dark: false }) }
   // sofas, plants the size of trees, posters
@@ -63,7 +63,7 @@ export function entre(K, r, doors) {
   for (let z = 76.5; z < 94; z += 3.5) for (let x = -13; x < 15; x += 5.2) { K.put('panel', x, 5, z); if ((x * 3 + z | 0) % 2 === 0) K.lamp(x, 4.5, z, 0xffe2b8, 2.3, 9) }
   // the first lift, which opens on a wall
   K.at(15.99, 0, 78, -Math.PI / 2, () => { doorframe(K, 0, 0, 0, 1.3, 2.15, 0, STEEL); K.card(0, 1.075, .01, 1.3, 2.15, 0, 'bricks'); K.card(.95, 1.4, .02, .32, .24, 0, 'urfunk'); K.card(0, 2.5, .02, .36, .36, 0, 'plan0', { glow: .5 }) })
-  K.spot('mur', 15, 0, 78, 1.4, 'Tryck', { title: 'Hissen', text: 'Dörrarna är öppna, men där korgen ska vara är en tegelmur. Bakom teglet hörs hissmusik.' })
+  K.spot('mur', 15, 0, 78, 1.4, 'Tryck', { title: 'Hissen', text: 'Dörrarna är öppna, men där korgen ska vara är en tegelmur.' })
 }
 
 export function hall(K, r, doors) {
@@ -86,7 +86,7 @@ export function hall(K, r, doors) {
   K.at(x0 + 40.5, 0, z0 + 25.5, .5, () => { for (const s of [-.22, .22]) { K.tube([[s, 0, -.5], [s * .8, 2, 0]], .025, STEEL, 5).tube([[s, 0, .5], [s * .8, 2, 0]], .025, STEEL, 5) } for (let i = 1; i < 7; i++) K.box(0, i * .28, -.5 + i * .07, .42, .03, .08, STEEL); K.wall(-.3, .3, -.5, .5, 0, 2, false, { slick: true }) })
   for (const [i, j, a] of [[3, 4, .4], [17, 12, 2], [9, 15, 3.6]]) K.put('office chair', x0 + i * 3 + 1.5, 0, z0 + j * 3 + 1.2, { ry: a })
   for (const [i, j] of [[5, 9], [14, 3], [20, 14]]) { const x = x0 + i * 3 + 1.5, z = z0 + j * 3 + 1.5; K.quad([[x - .3, .006, z + .3], [x + .3, .006, z + .3], [x + .3, .006, z - .3], [x - .3, .006, z - .3]], [0, 1, 0], 0x020303); K.at(x + .75, .3, z, { rz: -1.2 }, () => K.box(0, 0, 0, .6, .04, .6, [0xcfd3d6, 'raised'])); K.sag([x - .2, .02, z], [x - .9, .02, z + .5], -.2, .02, [0xe0a92a, 'cable']); K.halo(x, .2, z, .9, 0xff3a20, .25) }
-  K.spot('lucka', x0 + 14.5 * 3, 0, z0 + 10.5, 1.2, 'Lyssna', { title: 'Under golvet', text: 'En telefon ringer där nere, långt bort. Den slutar när du lutar dig fram.' })
+  K.spot('lucka', x0 + 14.5 * 3, 0, z0 + 10.5, 1.2, 'Lyssna', { title: 'Under golvet', text: 'En telefon ringer där nere, långt bort.' })
 }
 
 export function gang(K, r, doors) {
@@ -111,7 +111,7 @@ export function drift(K, r, doors) {
   // three rows of desks in arcs, each lit by its own screens
   for (const [k, x] of [[0, -60], [1, -55], [2, -50]]) for (let i = 0; i < 5; i++) { const z = -47 + i * 3.5, y = 0; K.at(x + Math.abs(i - 2) * .35, y, z, -Math.PI / 2, () => { K.put('desk', 0, 0, 0, { tint: 0x8a94a0 }); for (const s of [-1, 1]) { K.put('monitor', s * .36, .735, -.12, { ry: s * -.2 }); K.at(s * .36, .735, -.12, s * -.2, () => K.card(0, .3, -.003, .54, .32, 0, S[(i + k + (s + 1)) % 6], { glow: .8 })) } K.put('keyboard', 0, .735, .2); K.put('mug', .62, .735, .2); if ((i + k) % 3) K.put('office chair', .1, 0, .8, { ry: (i * 5 + k) % 6 * .2 - .5 }); K.lamp(0, 1.2, .5, 0x8fd0ff, 1.1, 3.4) }) }
   for (let z = -48; z < -30; z += 5) for (const x of [-60, -51]) { K.put('panel', x, 5, z, { tint: 0x55606a }); K.lamp(x, 4.6, z, 0x9fb8d8, 1.3, 7) }
-  K.spot('skarm', -63.4, 0, -40, 3, 'Titta', { title: 'Kamera 4', text: 'Skärmen visar dig bakifrån, i det här rummet, just nu. Du vänder dig om. Det finns ingen kamera där.' })
+  K.spot('skarm', -63.4, 0, -40, 3, 'Titta', { title: 'Kamera 4', text: 'Skärmen visar dig bakifrån, i det här rummet, just nu.' })
 }
 
 // how far under the lowest gallery the shaft's bottom is
@@ -164,10 +164,10 @@ export function kontor(K, r, doors, { over = false } = {}) {
   // a meeting where every chair is turned to the wall, the copier, the cooler, the board
   K.glass(() => { K.box(x0 + 12, 0, 8.4, .05, 3, 11, paint(0xbfe0e6, 'plain', { rough: .05 })).box(x0 + 4.4, 0, 3, 8.8, 3, .05, paint(0xbfe0e6, 'plain', { rough: .05 })) }); K.wall(x0 + 11.9, x0 + 12.1, 3, 14, 0, 3, false); K.wall(x0, x0 + 8.8, 2.9, 3.1, 0, 3, false)
   K.box(x0 + 6, .7, 8.6, 5, .05, 1.6, [0x6a4a30, 'wood']).box(x0 + 6, 0, 8.6, 3.4, .7, .5, BLACK); K.wall(x0 + 3.5, x0 + 8.5, 7.8, 9.4, 0, .75, false); K.blob(x0 + 6, 0, 8.6, 6.4, 3); for (let i = 0; i < 5; i++) for (const s of [-1, 1]) K.put('office chair', x0 + 4 + i, 0, 8.6 + s * 1.5, { ry: s > 0 ? 0 : Math.PI })
-  K.card(x0 + .05, 1.6, 8.6, 3.2, 2, Math.PI / 2, 'tavla'); K.spot('tavla', x0 + 1.2, 0, 8.6, 1.8, 'Läs', { title: 'Whiteboardtavlan', text: '”Mål: mer.” Under det, i grönt, en kurva som bara går uppåt. Längst ner: ”dörren var här i går”. Pennan är varm.' })
+  K.card(x0 + .05, 1.6, 8.6, 3.2, 2, Math.PI / 2, 'tavla'); K.spot('tavla', x0 + 1.2, 0, 8.6, 1.8, 'Läs', { title: 'Whiteboardtavlan', text: '”Mål: mer.” Under det, i grönt, en kurva som bara går uppåt.' })
   K.box(-19, 0, 10, 1.2, 1.05, .8, WHITE, { solid: { top: 1.15 } }).box(-19, 1.05, 10.1, 1.1, .1, .6, BLACK).box(-19.8, .7, 10, .4, .03, .4, WHITE); for (let i = 0; i < 26; i++) K.put('sheet', -20.4 + Math.sin(i * 2.3) * 1.2, .006 + i * .003, 9.4 + Math.cos(i * 1.7) * 1.3, { ry: i })
-  K.cyl(-19, 0, -11, .17, .95, WHITE, { solid: { top: 1.37, slick: true } }).cyl(-19, .95, -11, .14, .42, paint(0x6fb8e8, 'plain', { rough: .05, glow: .05 }), { n: 14 }); K.spot('kopiator', -19.6, 0, 9.3, 1.5, 'Ta ett papper', { title: 'Kopian', text: 'En kopia av en kopia av din hand. Du har aldrig lagt handen på glaset.' })
-  const c = ['clock', 'clockb', 'clockc']; c.forEach((q, i) => K.disc(x1 - .02, 2.45, -5 - i * 1.2, .25, -Math.PI / 2, q)); K.spot('telefon', -40, 0, 0, 2.2, 'Svara', { ring: true, title: 'Telefonen', text: '”…och nu lyfter du luren”, säger en röst. Det är din egen. Klick.' })
+  K.cyl(-19, 0, -11, .17, .95, WHITE, { solid: { top: 1.37, slick: true } }).cyl(-19, .95, -11, .14, .42, paint(0x6fb8e8, 'plain', { rough: .05, glow: .05 }), { n: 14 }); K.spot('kopiator', -19.6, 0, 9.3, 1.5, 'Ta ett papper', { title: 'Kopian', text: 'En kopia av en kopia av din hand.' })
+  const c = ['clock', 'clockb', 'clockc']; c.forEach((q, i) => K.disc(x1 - .02, 2.45, -5 - i * 1.2, .25, -Math.PI / 2, q)); K.spot('telefon', -40, 0, 0, 2.2, 'Svara', { ring: true, title: 'Telefonen', text: '”…och nu lyfter du luren”, säger en röst.' })
 }
 // the same office, where the ceiling is the floor
 export function kontor2(K, r, doors) {
@@ -180,7 +180,7 @@ export function kontor2(K, r, doors) {
   const [x0, x1, z0, z1] = r.box, rnd = dice(12)
   for (let i = 0; i < 9; i++) { const x = x0 + 3 + rnd() * (x1 - x0 - 6), z = z0 + 4 + rnd() * (z1 - z0 - 8); if (Math.abs(x) < 1.6) continue; K.box(x, 0, z, .2, 3, 3.4, [0x7e93a3, 'carpet'], { solid: true }) }
   for (let z = z0 + 6; z < z1 - 5; z += 6) for (const s of [-1, 1]) K.box(s * 7.4, 0, z + s, 9.4, 3, .18, [0xcfd4cf, 'plain'], { solid: true })
-  K.spot('tak', 0, 0, 40, 1.6, 'Titta upp', { title: 'Taket', text: 'Skrivborden hänger uppifrån, och kaffet ligger kvar i muggarna. Det är inte de som är fel. Det är du.' })
+  K.spot('tak', 0, 0, 40, 1.6, 'Titta upp', { title: 'Taket', text: 'Skrivborden hänger uppifrån, och kaffet ligger kvar i muggarna.' })
 }
 function upside(K, r) {
   const [x0, x1, z0, z1] = r.box, rnd = dice(8); let n = 0
@@ -196,7 +196,7 @@ export function vant(K, r, doors) {
   for (let i = 0; i < 13; i++) for (let j = 0; j < 27; j++) { const x = 22.4 + i * 2.7, z = -11.9 + j * .88; if ((j * 7 + i * 5) % 11 < 3 || (i === 12 && Math.abs(z) < 2)) continue; for (const [g, a] of [['fram', -Math.PI / 2], ['bak', Math.PI / 2]]) K.put('chair', x, 0, z, { ry: a + (rnd() < .04 ? .7 : 0), group: g, solid: false }); K.wall(x - .24, x + .24, z - .44, z + .44, 0, .9, false, { top: .47 }); K.blob(x, 0, z, .7) }
   // the queue: what is served now is told by datacenterworld.js
   K.box(59.86, 2.4, 0, .16, 1.3, 4.6, BLACK, { solid: false }); K.mark('ko', 59.77, 3.05, 0, { w: 4.3, h: 1.05, ry: -Math.PI / 2 }); K.lamp(58.4, 2.9, 0, 0xff4a30, 4, 9)
-  K.at(20.2, 0, 3.4, Math.PI / 2, () => { K.box(0, 0, 0, .4, 1.3, .35, [0xb7472e, 'plain'], { solid: true }).box(0, 1.02, .18, .2, .05, .04, WHITE); K.card(0, 1.18, .18, .26, .1, 0, 'ko', { glow: .4 }) }); K.spot('lapp', 20.7, 0, 3.4, 1.4, 'Ta en nummerlapp', { title: 'Nummerlappen', text: 'Du får nummer 2. Displayen visar 4 294 967 295. Efter det kommer 0, sedan 1, sedan du.' })
+  K.at(20.2, 0, 3.4, Math.PI / 2, () => { K.box(0, 0, 0, .4, 1.3, .35, [0xb7472e, 'plain'], { solid: true }).box(0, 1.02, .18, .2, .05, .04, WHITE); K.card(0, 1.18, .18, .26, .1, 0, 'ko', { glow: .4 }) }); K.spot('lapp', 20.7, 0, 3.4, 1.4, 'Ta en nummerlapp', { title: 'Nummerlappen', text: 'Du får nummer 2. Displayen visar 4 294 967 295.' })
   // the hatch that is shut, clocks that don't agree, a television nobody turned off
   K.box(59.9, .9, -8, .15, 1.3, 3, [0x8d959a, 'panel']).card(59.8, 1.6, -8, .8, .4, -Math.PI / 2, 'strax'); ['clock', 'clockb', 'clockc', 'clock13', 'clock'].forEach((c, i) => K.disc(26 + i * 6, 3.1, -12.97, .4, 0, c)); K.box(40, 2.3, 12.6, 1.5, 1, .5, BLACK).card(40, 2.8, 12.34, 1.35, .88, Math.PI, 'snow', { glow: .9 }); K.lamp(40, 2.6, 11.4, 0xcfd8ff, 2.4, 6)
   for (let i = 0; i < 6; i++) { const x = 24 + i * 6; K.card(x, 1.9, 12.97, 1, .8, Math.PI, 'painting'); K.box(x + 2.4, 0, 12.4, .7, .45, .7, [0x4a3320, 'wood'], { solid: { top: 1, slick: true }, dark: false }); K.put('plant', x + 2.4, .45, 12.4, { s: 2.6, tint: 0xa89060 }) }
@@ -215,7 +215,7 @@ export function arkiv(K, r, doors) {
   for (const s of [-1, 1]) { for (const y of [4.95]) { K.box(s * 12.9, y - .06, (z0 + z1) / 2, 1, .06, z1 - z0, [0x3a3a3a, 'mesh']).box(s * 12.42, y + .95, (z0 + z1) / 2, .04, .04, z1 - z0, [0xb08d3e, 'steel']); for (let z = z0 + 1; z < z1; z += 2) K.box(s * 12.42, y, z, .03, .95, .03, [0xb08d3e, 'steel']) } for (let i = 0; i < 4; i++) { const z = z0 + 11 + i * 16; K.at(s * 12.6, 0, z, 0, () => { for (const q of [-.25, .25]) K.tube([[-s * .5, 0, q], [s * .5, 4.8, q]], .03, L, 6); for (let n = 1; n < 16; n++) K.tube([[-s * .5 + s * n / 16, n * .3, -.25], [-s * .5 + s * n / 16, n * .3, .25]], .015, L, 5) }) } }
   for (let z = z0 + 5, i = 0; z < z1; z += 7.5, i++) for (const x of [-6.5, 6.5]) { K.tube([[x, 9, z], [x, 5.6, z]], .012, BLACK, 4).lathe(x, 5.2, z, [[.42, 0], [.3, .2], [.06, .4]], [0x1f5a3c, 'plain'], 14).ball(x, 5.24, z, .11, G(0xffd890, 1), 6); K.lamp(x, 5, z, 0xffcf85, 7, 11); K.shaft(x, 5.2, z, 0, -5, 0, .35, 2.2, 0xffd890, .1); K.halo(x, 5.2, z, 1.6, 0xffd890, .35) }
   // cards that have come loose, and hang where they were let go of
-  ;['card1', 'card2', 'card3', 'card4'].forEach((c, i) => { for (let n = 0; n < 9; n++) K.card(-11 + rnd() * 22, 1 + rnd() * 4.5, z0 + 5 + rnd() * 62, .3, .15, rnd() * 6, c, { rx: rnd() - .5, glow: .12 }); K.spot(`kort${i}`, [-2.4, 2.4, -2.4, 2.4][i], 0, z1 - 9 - i * 15, 1.7, 'Läs', { title: 'Arkivet', text: ['”varför hummar det i väggen”. Sökt 03.12. En träff: det här rummet.', '”kan en byggnad minnas mig”. Sökt 03.13. En träff: ja.', '”tjusterby finns det”. Sökt 03.13. Noll träffar. Menade du: Tjustreby?', '”hur stänger man av en dröm”. Sökt 03.14. Av dig.'][i] }); K.card([-2.4, 2.4, -2.4, 2.4][i], 1.6, z1 - 9 - i * 15, .5, .25, i, c, { glow: .3 }) })
+  ;['card1', 'card2', 'card3', 'card4'].forEach((c, i) => { for (let n = 0; n < 9; n++) K.card(-11 + rnd() * 22, 1 + rnd() * 4.5, z0 + 5 + rnd() * 62, .3, .15, rnd() * 6, c, { rx: rnd() - .5, glow: .12 }); K.spot(`kort${i}`, [-2.4, 2.4, -2.4, 2.4][i], 0, z1 - 9 - i * 15, 1.7, 'Läs', { title: 'Arkivet', text: ['”varför hummar det i väggen”. Sökt 03.12.', '”kan en byggnad minnas mig”. Sökt 03.13.', '”tjusterby finns det”. Sökt 03.13. Noll träffar.', '”hur stänger man av en dröm”. Sökt 03.14.'][i] }); K.card([-2.4, 2.4, -2.4, 2.4][i], 1.6, z1 - 9 - i * 15, .5, .25, i, c, { glow: .3 }) })
   K.card(0, 5.4, z1 - .03, 4, .9, Math.PI, 'arkiv', { glow: .2 })
 }
 
@@ -225,7 +225,7 @@ export function papper(K, r, doors) {
   const rnd = dice(29), T = [0xf4efe0, 0xe6dcc0, 0xd8c8a0, 0xf0e8d2, 0xe8e2d4, 0xd9b98a]
   layMaze(K, r, (k, n, p) => { let x = -p / 2 - .3; while (x < p / 2 + .25) { const w = .34 + rnd() * .3; let y = 0; const H = 2.2 + rnd() * 1.5; while (y < H) { const h = .18 + rnd() * .5; k.at(x + w / 2, y, (rnd() - .5) * .12, (rnd() - .5) * .22, () => k.box(0, 0, 0, w, h, .62 + rnd() * .2, [T[Math.floor(rnd() * 6)], 'paper'], { bottom: false })); if (rnd() < .16) k.at(x + w / 2, y + .02, 0, 0, () => k.box(0, 0, 0, w + .01, .26, .9, 0xffffff, { art: 'bindrar', face: 'z+z-', bottom: false })); y += h } x += w - .02 } k.wall(-p / 2 - .3, p / 2 + .3, -.42, .42, 0, 3.4); k.blob(0, 0, 0, p + 1, 1.7, .6) })
   cells(r, (x, z, i, j) => { if ((i * 2 + j) % 3 === 0) { K.put('bulb', x, r.h, z); K.lamp(x, r.h - 1.15, z, 0xffb868, 3.6, 7); K.halo(x, r.h - 1.06, z, 1.1, 0xffc080, .4) } for (let n = 0; n < 3; n++) if (rnd() < .6) K.put('sheet', x + (rnd() - .5) * 2, .008 + n * .002, z + (rnd() - .5) * 2, { ry: rnd() * 6 }) ; if (rnd() < .2) K.put('sheet', x, 1 + rnd() * 1.4, z, { ry: rnd() * 6, rx: rnd(), rz: rnd() }) })
-  K.spot('bunt', -40.5, 0, -40.5, 1.6, 'Dra ut ett papper', { title: 'Ett papper', text: 'En utskrift av allt du har sagt i dag. Sista raden är den du just tänker säga.' })
+  K.spot('bunt', -40.5, 0, -40.5, 1.6, 'Dra ut ett papper', { title: 'Ett papper', text: 'En utskrift av allt du har sagt i dag.' })
 }
 
 // the stair: three floors of it can be seen each way, and all of them are the same one (dctricks.js)
@@ -252,6 +252,6 @@ export function trapp(K, r) {
     K.box(0, -.9, z0 + 7.9, 1.6, .14, .14, WHITE).box(0, -.94, z0 + 7.85, 1.5, .05, .1, G(0xcfe6ff, 1)); K.lamp(0, -1.1, z0 + 7.2, 0xcfe6ff, 3.6, 7)
     K.tube([[3.8, -4.8, z0 + 7.8], [3.8, 0, z0 + 7.8]], .09, [0xb7472e, 'plain'], 8)
   })
-  K.spot('trappa', -2.8, 0, z0 + 1, 1.2, 'Läs', { title: 'På väggen', text: one ? '”Du gick upp. Grattis, du är längst ner.”' : '”Jag har gått ner i tre timmar. Dörren är alltid samma dörr. Prova uppåt.”' })
+  K.spot('trappa', -2.8, 0, z0 + 1, 1.2, 'Läs', { title: 'På väggen', text: one ? '”Du gick upp.”' : '”Jag har gått ner i tre timmar. Dörren är alltid samma dörr.”' })
 }
 export { CAR }

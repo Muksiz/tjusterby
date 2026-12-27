@@ -9,8 +9,7 @@ export const cuts = {
   promise: 115, company: 118,
 }
 export const lines = [
-  [114.2, 118, 'Vi öppnar dörrarna.', 'Du sköter affärerna.'],
+  [114.2, 118, 'Vi öppnar dörrarna.', true, 51],
   [118, 124, 'NÄSTE', 'Vi tror på entreprenörskap.'],
-  [121, 124, 'Sedan 1966.', 'speech'],
 ]
 export const fade = t => t >= cuts.promise ? 0 : 1

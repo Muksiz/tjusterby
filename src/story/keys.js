@@ -10,9 +10,9 @@ export const KEYS = ['har', 'oppen']
 export const isOpen = M => M.done || !!M.cult || !!M.end || M.keys === 'oppen'
 export const hasKeys = M => isOpen(M) || M.keys === 'har'
 export const KEYS_LINES = {
-  glomde: [HUSSE, 'Vill du in i kontrollhuset? Nycklarna glömde jag i gamla kontoret, längst in i gamla delen. På en krok, tror jag.'],
-  sjalv: [HUSSE, 'Jag får inte lämna porten. Hämta dem och lås upp själv. Och släck efter dig.'],
-  har: [HUSSE, 'Du har ju redan nycklarna till kontrollhuset. Gå dit och titta, det är precis runt hörnet.'],
+  glomde: [HUSSE, 'Vill du in i kontrollhuset? Nycklarna glömde jag i gamla kontoret, längst in i gamla delen.'],
+  sjalv: [HUSSE, 'Jag får inte lämna porten. Hämta dem och lås upp själv.'],
+  har: [HUSSE, 'Du har ju redan nycklarna till kontrollhuset. Gå dit och titta.'],
 }
 // what to do now, as Dagbok says it, once Bensa is home
 export const keysGoal = M => hasKeys(M) ? 'Lås upp kontrollhuset' : 'Hämta nycklarna i gamla kontoret, längst in i gamla delen'

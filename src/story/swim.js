@@ -11,7 +11,7 @@ const { PI, sin, cos, hypot, atan2, max } = Math, EYES = BATHER.eye
 // byt: open your locker; dusch; langder: four lengths; klocka: look what time it is; dyk: from pool to pool; fritt: the rooms, for
 // as long as one likes. How the level ends is not decided yet: it is left open
 export const STEPS = ['byt', 'dusch', 'langder', 'klocka', 'dyk', 'fritt']
-export const freshSwim = () => ({ begun: false, step: 'byt', laps: 0, dives: 0, cleared: [], games: {}, tint: null, who: 0 })
+export const freshSwim = () => ({ begun: false, step: 'byt', laps: 0, dives: 0, cleared: [], games: {}, tint: null })
 export const LENGTHS = 4
 export const GOALS = {
   byt: 'Byt om vid ditt skåp', dusch: 'Duscha innan du badar', langder: 'Simma fyra längder i stora bassängen', klocka: 'Titta på klockan på väggen',
@@ -27,11 +27,9 @@ export const DRAINS = [
   { pool: 'tavling', x: 21, z: -45.1875, y: -2 }, { pool: 'gron', x: 64.5, z: -54, y: -1.35 }, { pool: 'neon', x: 20, z: 14, y: -1.1 }, { pool: 'manet', x: 70, z: 12, y: -1.5 }, { pool: 'aero', x: 65, z: -76, y: -1.35 }, { pool: 'sjo', x: -107, z: -76.5, y: -1.38 },
 ]
 const CALLS = [
-  'God morgon. Kan den sista simmaren vänligen lämna vattnet.', 'Den sista simmaren ombeds lämna vattnet. Det är ingen brådska.', 'Vi upprepar: den sista simmaren. Det är bara en kvar.',
-  'Den sista simmaren tittar just nu upp mot högtalaren.', 'Det är dig vi menar. Men stanna gärna.',
+  'God morgon. Kan den sista simmaren vänligen lämna vattnet.', 'Den sista simmaren ombeds lämna vattnet.', 'Vi upprepar: den sista simmaren.',
+  'Den sista simmaren tittar just nu upp mot högtalaren.', 'Det är dig vi menar.',
 ]
-// (the sauna asks who swims when one rests)
-const WHO = ['Luften bär. Du simmar själv, precis som du sa.', 'Luften bär. Det är vattnet som har lånat ut dig.', 'Luften bär. Någon annan får stå på golvet så länge.']
 // the doors from the hall to the pool rooms: shut until 06.11
 export const SHUTTERS = PORTALS.filter(p => p.a === 'hall' && p.y === 0 && !p.see)
 const dreaming = step => step === 'dyk' || step === 'fritt'
@@ -64,7 +62,7 @@ export function createSwim(kept, hooks) {
     const w = {
       say, tell: text => hooks.tell?.(text), sound: (...a) => hooks.sound?.(...a), note: i => hooks.sound?.('swimNote', i), card: text => hooks.card?.(text), ask: (...a) => hooks.ask?.(...a), warp: at => hooks.warp?.(at), lift: dy => hooks.lift?.(dy),
       ride: (...a) => hooks.ride?.(...a), void: () => hooks.void?.(), rnd, fx, all: M, get kept() { return M.games[g.id] ??= {} }, get done() { return M.cleared.includes(g.id) },
-      win() { if (M.cleared.includes(g.id)) return; M.cleared.push(g.id); hooks.sound?.('win'); hooks.onClear?.(g, M.cleared.length); if (M.cleared.length === GAMES.length) say('Badkortet är fullt. Den sista simmaren får stanna så länge hen vill.') },
+      win() { if (M.cleared.includes(g.id)) return; M.cleared.push(g.id); hooks.sound?.('win'); hooks.onClear?.(g, M.cleared.length); if (M.cleared.length === GAMES.length) say('Badkortet är fullt.') },
     }
     const o = g.make(w); o.g = g; o.w = w; on.set(g.id, o)
     return o
@@ -120,7 +118,7 @@ export function createSwim(kept, hooks) {
               step: { t: 0, from: { x: p.ex, y: p.ey, z: p.ez, pitch: p.pitch }, dir: { x: dx, z: dz, dist }, pitch: p.pitch },
             }
           }
-          hooks.sound?.('float'); say(WHO[M.who] ?? WHO[0])
+          hooks.sound?.('float'); say('Luften bär.')
         },
       }
       let best = null, bs = 1e9

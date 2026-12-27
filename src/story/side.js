@@ -24,20 +24,20 @@ export const clock = t => { const c = Math.round(t * 10); return `${floor(c / 60
 // ---------- the films ----------
 // The films of the main mission, by name (films.js shows them). How many exist as videos is nobody's business here: a missing
 // one is passed without a word. file: under public/; leaf: its page in the red book at home (redbook.js): year, text (paw: signed
-// by Bensa; loud: the line that is underlined twice). Each is shown by a camcorder at its place (camcorders.js), but the last, which plays by itself
+// by Bensa). Each is shown by a camcorder at its place (camcorders.js), but the last, which plays by itself
 export const REELS = {
   // (in the changing room. cinematics/safety-film/)
-  sakerhet: { title: 'Säkerhetsfilmen', file: 'films/safety-film.mp4', leaf: { year: '1963', text: ['§1. Säkerheten kommer först.', '§2. Säkerheten är ditt eget fel.'] } },
+  sakerhet: { title: 'Säkerhetsfilmen', file: 'films/safety-film.mp4', leaf: { year: '1963', text: ['§1. Säkerheten kommer först.'] } },
   // (in warehouse 5. cinematics/enskeri-newsreel/)
-  enskeri: { title: 'Näste städar', file: 'films/enskeri-newsreel.mp4', leaf: { year: '1975', text: ['§3. Lasten kom tillbaka.', 'Pressansvarig: BEHÖVS.'], loud: 1 } },
+  enskeri: { title: 'Näste städar', file: 'films/enskeri-newsreel.mp4', leaf: { year: '1975', text: ['§3. Lasten kom tillbaka.'] } },
   // (by the distillation unit, over the skybridge. cinematics/how-a-refinery-works/)
-  raffinering: { title: 'Så funkar ett raffinaderi', file: 'films/how-a-refinery-works.mp4', leaf: { year: '1974', text: ['§4. Hetta upp. Låt svalna. Sälj.'] } },
+  raffinering: { title: 'Så funkar ett raffinaderi', file: 'films/how-a-refinery-works.mp4', leaf: { year: '1974', text: ['§4. Hetta upp. Låt svalna.'] } },
   // (in the main gate's house, with the cat's owner. cinematics/bensas-day/)
-  bensa: { title: 'Bensas dag', file: 'films/bensas-day.mp4', leaf: { year: 'Idag', text: ['§7.', 'Justerat.'], paw: true } },
+  bensa: { title: 'Bensas dag', file: 'films/bensas-day.mp4', leaf: { year: 'Idag', text: ['§7.'], paw: true } },
   // (in the old office. cinematics/time-lapse/)
   tidsresan: { title: 'Gamla delen', file: 'films/time-lapse.mp4', leaf: { year: '1963 till idag', text: ['§5. Gamla delen: stängd tills vidare.'] } },
   // (on one's knees before the leader, once one is welcome: cult.js. cinematics/under-the-refinery/)
-  under: { title: 'Under raffinaderiet', file: 'films/under-the-refinery.mp4', leaf: { year: '1974 till i dag', text: ['§8. Tjusterby.', 'Yrke: journalist.', 'Framtida roll - affärsman.'], loud: 2 } },
+  under: { title: 'Under raffinaderiet', file: 'films/under-the-refinery.mp4', leaf: { year: '1974 till i dag', text: ['§8. Tjusterby.', 'Yrke: journalist.'] } },
 }
 // a film by its name, and the book's pages: which film each shows
 export const filmOf = n => REELS[n]
@@ -257,6 +257,6 @@ export function sideOf(K) {
   add('loppet', K.race, 'Cykelloppet', `Bästa tid ${clock(K.race)}. Siv har ${clock(RIDERS[0].time)}`, K.race)
   add('genvagen', K.ride || K.clean, 'Genvägen ner', `${K.clean ? 'Hela vägen utan en smäll' : 'Kom ner utan att slå i en enda ventil'}${K.ride ? `. Bästa tid ${clock(K.ride)}` : ''}`, K.ride || K.clean)
   add('bowling', K.bowl, 'Nattskiftets bowling', `Bäst ${K.bowl} poäng. Siv har ${BOWLERS[0].points}`, K.bowl)
-  add('cisternerna', K.heard || K.tune, 'Cisternerna', K.tune ? 'De kan den utantill nu' : 'Spela högtalarens melodi på de sex cisternerna', K.tune)
+  add('cisternerna', K.heard || K.tune, 'Cisternerna', K.tune ? '' : 'Spela högtalarens melodi på de sex cisternerna', K.tune)
   return o
 }

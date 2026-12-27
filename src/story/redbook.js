@@ -8,7 +8,7 @@ import { PAGES as SHOWS, filmOf } from './side.js'
 // how long a film may take to be found, after a click (ms)
 const FOUND = 6000
 const PAW = '<svg viewBox="0 0 60 56" aria-label="Ett tassavtryck" role="img"><ellipse cx="30" cy="38" rx="15" ry="12.5"/><ellipse cx="9" cy="24" rx="6" ry="8" transform="rotate(-24 9 24)"/><ellipse cx="22" cy="11" rx="6" ry="8.5" transform="rotate(-8 22 11)"/><ellipse cx="39" cy="11" rx="6" ry="8.5" transform="rotate(8 39 11)"/><ellipse cx="51" cy="24" rx="6" ry="8" transform="rotate(24 51 24)"/></svg>'
-const page = (n, i) => { const f = { ...filmOf(n), ...filmOf(n).leaf }; return `<button type="button" class="leaf" data-n="${i}" style="--hand:${i}"><b>${f.year}</b><strong>${f.title}</strong><span>${f.text.map((t, k) => `<span${f.loud === k ? ' class="loud"' : ''}>${t}</span>${f.paw && !k ? PAW : ''}`).join('')}</span><i>${i + 1} av ${SHOWS.length}</i></button>` }
+const page = (n, i) => { const f = { ...filmOf(n), ...filmOf(n).leaf }; return `<button type="button" class="leaf" data-n="${i}" style="--hand:${i}"><b>${f.year}</b><strong>${f.title}</strong><span>${f.text.map((t, k) => `<span>${t}</span>${f.paw && !k ? PAW : ''}`).join('')}</span><i>${i + 1} av ${SHOWS.length}</i></button>` }
 
 // dlg: the dialog; films: films.js's; closed(): the player has shut it
 export function createRedBook(dlg, { films, closed, sound = () => {} }) {

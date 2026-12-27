@@ -14,19 +14,19 @@ No voice: all lines are in `plan.js` with their times, and can be spoken later.
 | Seconds | What happens | Line |
 | --- | --- | --- |
 | 0–4 | The whole model, and the title | Så funkar ett raffinaderi |
-| 4–10 | M/T Råola by the quay. The drop looks out of a hatch and hops into the loading arm | Det här är råolja. Den har väntat på dig i miljoner år. |
+| 4–10 | M/T Råola by the quay. The drop looks out of a hatch and hops into the loading arm | Det här är råolja. |
 | 10–12 | Through the pipe | |
-| 12–18 | Water washes the salt out. The camera pulls back to show the brine draining away. | Först ett bad. Vattnet tar med sig saltet. |
-| 18–24 | The furnace doors open. The drop races through the coil above the burners. | Sedan bastu. Ungefär 350 grader. |
+| 12–18 | Water washes the salt out. The camera pulls back to show the brine draining away. | Vattnet tar med sig saltet. |
+| 18–24 | The furnace doors open. The drop races through the coil above the burners. | Ungefär 350 grader. |
 | 24–27 | A kitchen pot. The lid lifts, with drops under it. | På ett svalt lock blir ånga till droppar. |
-| 27–32 | The column opens. The brown drop stays at the bottom while the others rise. | En del av oljan förångas. Ångan stiger. |
+| 27–32 | The column opens. The brown drop stays at the bottom while the others rise. | En del av oljan förångas. |
 | 32–37 | Vapour passes the bubble caps. Beads of liquid run back down the sides. | Ju högre upp, desto svalare. |
 | 37–41 | The whole column, with a toy for a possible use of each fraction. | Lätta ämnen kondenserar högre upp. |
 | 41–44 | The heavy drop goes nervously to the cracker. A carbon chain appears. | Tung olja har långa molekyler. |
 | 44–47 | The chain splits on the beat and five little drops bounce up from the anvil. | Vi knäcker dem till kortare bitar. |
 | 47–51 | Hydrogen feeds the treatment drum. Pale beads turn yellow in the recovery unit. | Med vätgas får vi bort svavel. |
-| 51–55 | The tanker at Snigel and the little red car at the pump. | Vi blandar till bensin. Dags att tanka! |
-| 55–60 | The car drives back, coughs and stops in front of the closed tower. | Den väntade i miljoner år. Nu är den slut. SLUT |
+| 51–55 | The tanker at Snigel and the little red car at the pump. | Vi blandar till bensin. |
+| 55–60 | The car drives back, coughs and stops in front of the closed tower. | Den väntade i miljoner år. SLUT |
 
 ## Facts
 

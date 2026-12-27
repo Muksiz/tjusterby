@@ -12,10 +12,10 @@ All the dealings and people in this story are fictional. There is no song or nar
 4. **The award, 49–63 s.** Borgåbladet credits hard work. The driver raises the trophy under the words *Alla har samma möjligheter.* Cut behind the applauding audience and pull back. Three rows of black hoods.
 5. **The network, 63–86 s.** Golden lines converge on Borgå torg. Follow the pipes down past the inverted refinery. The machinery falls silent as the eye in the drop opens and turns towards us.
 6. **The file, 86–104 s.** The house and the blue Supra, then the young journalist in glasses coming through the fence towards the camera. The book already has the address and employer. A gloved hand writes *affärsman* under *Framtida roll -*.
-7. **The future, 104–118 s.** The house, the depot, Borgå and Sköldvik, then the house again. *Vi öppnar dörrarna. Du sköter affärerna.*
-8. **Company card, 118–124 s.** *Näste. Vi tror på entreprenörskap.* The stamp lands as the card appears. *Sedan 1966.*
+7. **The future, 104–118 s.** The house, the depot, Borgå and Sköldvik, then the house again. *Vi öppnar dörrarna.*
+8. **Company card, 118–124 s.** *Näste. Vi tror på entreprenörskap.* The stamp lands as the card appears.
 
-The player gets up in the hall. Leaving the refinery still completes the mission. The final leaf of the red book at home repeats the appointment and replays the film.
+The player gets up in the hall. Leaving the refinery still completes the mission. The final leaf of the red book at home names the journalist and replays the film.
 
 ## Photographs
 

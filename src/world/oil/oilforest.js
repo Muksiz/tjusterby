@@ -100,7 +100,6 @@ function wagons(s) {
       for (let k = -4.6; k < 5; k += .8) if (tank) s.plant('moss', x + k, 4.06, z + Math.sin(k * 5) * .4, .8)
     }
   })
-  s.spot('wagons', -187, 0, 417.4, 'Läs', 2.2)
 }
 // an old lorry to its axles in the moss
 function wreck(s, x, z) {

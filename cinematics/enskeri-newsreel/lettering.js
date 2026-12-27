@@ -79,9 +79,6 @@ const paint = {
     frame(c)
     text.split('|').forEach((row, i, all) => type(c, row, 640, 366 + (i - (all.length - 1) / 2) * 104, 82, CHALK, true, 980))
   },
-  end(c, text) {
-    text.split('|').forEach((row, i, all) => type(c, row, 640, 360 + (i - (all.length - 1) / 2) * 76, 56, CHALK))
-  },
   caption(c, text) {
     c.font = '600 43px Rubik'
     c.textAlign = 'center'

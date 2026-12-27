@@ -130,8 +130,8 @@ export function createNasteWorld(M, hooks) {
       swung = M.shut ? 1.34 : 0; freed = M.barred ? 0 : 1
       pose()
     },
-    // a spot that isn't to be used now: the way out through the gate, and the jokes on the jetty, which is shut
-    off: s => s.id === 'exit' || s.id === 'ship' || s.id === 'quayhut' || s.id === 'kna' && !cult.may || s.id === 'loggbok' && M.done || s.id === 'film' && (cult.kneeling || cams.off(s.film)) || tip.off(s) || bensa.off(s) || keys.off(s) || side.off(s),
+    // a spot that isn't to be used now: the way out through the gate, and the ship at the jetty, which is shut
+    off: s => s.id === 'exit' || s.id === 'ship' || s.id === 'kna' && !cult.may || s.id === 'loggbok' && M.done || s.id === 'film' && (cult.kneeling || cams.off(s.film)) || tip.off(s) || bensa.off(s) || keys.off(s) || side.off(s),
     use(s) {
       if (s.id === 'kna' && cult.kneel()) return { sit: [KNEEL.x, KNEEL.y + 1.02, KNEEL.z], yaw: Math.PI, pitch: .16, kneel: true }
       if (s.id === 'loggbok') { ctx.sound('page'); hooks.paper(logbook()); cult.read(); return true }

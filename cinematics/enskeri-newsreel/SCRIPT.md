@@ -14,12 +14,12 @@ It replaces *Fyrahundra* and *Hemlig last* of Arkivet 1975: the dumping off Afri
 [Shot times and every line](plan.js) · [Staging](main.js) · [Sets](sets.js) · [Props](props.js)
 
 1. **The leader and the title (0-4.6 s).** 3, 2, 1. `NÄSTE-JOURNALEN 1975: Näste städar!` The band plays.
-2. **Sköldvik (4.6-14.2 s).** Drums with skulls on them are rolled along the quay at the double, under Enskeri's name. Is it dangerous? A man in a gas mask sticks a smiling face over the skull. Not any more.
+2. **Sköldvik (4.6-14.2 s).** Drums with skulls on them are rolled along the quay at the double, under Enskeri's name. Is it dangerous? A man in a gas mask sticks a smiling face over the skull.
 3. **Näste's board (14.2-20.4 s).** At dinner. The telephone rings, everybody looks at it and nobody answers. The vote is a toast.
 4. **Africa (20.4-41.2 s).** `Man hade ju gjort det förr.` Colour, sunset, Toto. From the refrain on, a drum hits the water on every beat. On the sea floor a drum lands beside a fish. The fish puts on a gas mask, and so has the whole school that follows.
 5. **The government (41.2-49.6 s).** The song is torn off. A crisis meeting in the sauna, ties on. All hands go up against the dumping, and then each of them points at himself.
 6. **Home again (49.6-55.2 s).** The red line on the chart turns round and rolls itself up. The drums stand in Lager 5, and its door slams.
-7. **Black (55.2-59 s).** `Sedan dess har ingen frågat var de är.` The film runs out of the projector. In the game the lamps come on.
+7. **Black (55.2-59 s).** The film runs out of the projector. In the game the lamps come on.
 
 ## True and invented
 

@@ -37,7 +37,7 @@ export function createPause(dialog, { showMap, journal, followed = () => null, f
   // e can be followed: pressing on it is choosing it
   function choice(e, on, id, done) { if (led && id && !done) { e.dataset.way = id; e.classList.toggle('led', id === led); on.append(el('kbd', '', 'T')); on.addEventListener('click', () => pick(id)) } return e }
   function entry(e) {
-    const d = fold('todo', false, 'todo', struck(e.title, e.done), e.done ? '' : e.progress, el('div', '', ...(e.where ? [el('small', '', e.where)] : []), el('p', '', e.text), ...(e.at ? [onMap(e.at)] : [])))
+    const d = fold('todo', false, 'todo', struck(e.title, e.done), e.done ? '' : e.progress, el('div', '', ...(e.where ? [el('small', '', e.where)] : []), ...(e.text ? [el('p', '', e.text)] : []), ...(e.at ? [onMap(e.at)] : [])))
     return el('li', '', choice(d, d.firstChild, e.at, e.done))
   }
   // a step of the mission: what to do now is a button where the footsteps can lead there
