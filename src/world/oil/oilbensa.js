@@ -4,7 +4,7 @@
 // main gate, where her owner sits. Her way is walked by the player too, on the ground beside or behind her. Built by oilplan.js
 // buildSteps({ story: true }) only. No DOM, no three.js (tests/bensa.test.js).
 import { NASTE_CSS } from '../refineryplan.js'
-import { hill, lift, storyIs } from './oilground.js'
+import { hill, lift, onRoad, storyIs } from './oilground.js'
 import { PAINT as C, paint } from './oilkit.js'
 
 const { sin, cos, PI, hypot, max, round } = Math
@@ -32,7 +32,7 @@ export const BARRELS = Array.from({ length: 7 }, (_, i) => ({ x: 229.2 + i * 1.5
 // angle `sits` of the rim and jumps from there into the heap
 export const TANK = { x: 224.4, z: -358.8, r: 13.85, y: 20.26, stairs: { r: 15.08, a0: 1.7, turn: 1.504, y0: 3.45 }, sits: 1 }
 const round_ = (a, r) => ({ x: TANK.x + cos(a) * r, z: TANK.z + sin(a) * r })
-export const RIM = { ...round_(TANK.sits, TANK.r), y: TANK.y }
+export const RIM = { ...round_(TANK.sits, TANK.r + .45), y: TANK.y }
 export const HEAP = { ...round_(TANK.sits, 20.2), r: 1.9, h: 1.1 }
 
 // ---------- the break spot ----------
@@ -75,7 +75,7 @@ export function legs() {
   const all = {
     ror: along([at(THEFT.x, THEFT.z), at(250, -30.6), on(p0), on(p1), on([222, -30, p1[2]], { stop: true }), on(p2, { stop: true }), on([199.4, -58, p2[2]], { stop: true }), on(p3, { stop: true })]),
     fat: along([on(p3), on(p4), at(199.6, -105), at(204.6, -110.9), at(226, -131), at(233, -136.4)]),
-    tank: along([at(234, -142), at(233.6, -156.4), at(233.6, -163, { leap: 1.9 }), at(240, -163.2), at(246.8, -166.2), at(251.4, -172), at(252.6, -179), at(251.6, -186), at(247, -194), at(240, -196.4), at(239.6, -202, { leap: 1.9 }), at(239.6, -246.9, { stop: true }), at(246.6, -253), at(247.6, -273.9), at(247.6, -337), at(248.4, -340.9), at(242, -340.4, { leap: 1.9 }), at(238, -338), at(230, -338.4), ...up, ...rim]),
+    tank: along([at(234, -142), at(233.6, -156.4), at(233.6, -163, { leap: 1.9 }), at(240, -163.2), at(246.8, -166.2), at(251.4, -172), at(252.6, -179), at(251.6, -186), at(247, -194), at(240, -196.4), at(239.6, -202, { leap: 1.9 }), at(239.6, -246.9, { stop: true }), at(246.6, -253), at(247.6, -273.9), at(247.6, -337), at(248.4, -340.9), at(242, -340.4, { leap: 1.9 }), at(238, -338), at(230, -338.4), ...up, ...rim, { ...RIM, up: true }]),
     macka: along([{ ...RIM }, at(HEAP.x, HEAP.z, { y: floorAt(HEAP.x, HEAP.z) + HEAP.h * .6, leap: 2.2 }), at(231, -337.6, { leap: .5 }), at(210, -336), at(200.4, -336, { leap: 1.9 }), at(202.4, -312), at(201.4, -275), at(201.4, -266), at(202.4, -252), at(187.6, -228.4, { stop: true }), at(172, -209), at(CRATES.x + 1.6, CRATES.z - 1.4), at(CRATES.x, CRATES.z, { y: floorAt(CRATES.x, CRATES.z) + CRATES.h, leap: .5 })]),
   }
   made.set(storyIs(), all)
@@ -100,17 +100,17 @@ function basket(s, x, y, z) {
 }
 export function bensaSite(s) {
   s.chunk('bensa-ror', { near: 260 })
-  s.pipe(PIPE, PIPE_R, LAGGED, { seg: 12 })
+  s.pipe(PIPE.map(([x, z, h]) => [x, h, z]), PIPE_R, LAGGED, { seg: 12 })
   for (let i = 1; i < PIPE.length; i++) {
     const [ax, az, ah] = PIPE[i - 1], [bx, bz, bh] = PIPE[i], l = hypot(bx - ax, bz - az), n = round(l / 8)
-    // (its bands, and a post under it wherever the rack's own stand)
+    // (its bands, and a post under it every eight metres, but never in a road)
     for (let k = 0; k <= round(l / 2.4); k++) { const t = k / round(l / 2.4), x = ax + (bx - ax) * t, z = az + (bz - az) * t; if (ah === bh) s.lathe(x, ah, z, [[PIPE_R + .012, -.04], [PIPE_R + .012, .04]], C.alu2, { seg: 12, axis: ax === bx ? 'z' : 'x', fine: true }) }
-    if (ah === bh) for (let k = 0; k < n; k++) { const t = (k + .5) / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t; s.bar(x, 0, z, x, ah - PIPE_R, z, .16, C.steel); s.post(x, z, .1, 0, ah - PIPE_R) }
+    if (ah === bh) for (let k = 0; k < n; k++) { const t = (k + .5) / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t; if (onRoad(x, z, .5)) continue; s.bar(x, 0, z, x, ah - PIPE_R, z, .16, C.steel); s.post(x, z, .1, 0, ah - PIPE_R) }
   }
   for (const [x, z] of [PIPE[0], PIPE[4]]) { s.box(x, -.3, z, 1, .55, 1, C.conc); s.wall(x, z, 1, 1, 0, .4) }
 
   s.chunk('bensa-fat', { near: 160 })
-  { const x = (BARRELS[0].x + BARRELS[6].x) / 2, z = BARRELS[0].z; s.box(x, -.3, z + .25, 11.4, .32, 2.2, C.conc); for (const e of [-5.9, 5.9]) { s.bar(x + e, 0, z + 1.5, x + e, 3.3, z + 1.5, .08, C.steel); s.post(x + e, z + 1.5, .08, 0, 3.3); s.bar(x + e, 3.3, z + 1.5, x + e, 3.3, z + .5, .06, C.steel); s.lamp(x + e, 3.2, z + .5, 'warm', 1.5) } s.sign('TOMFAT', x, 1.9, z + 1.5, 1.6, .4, 0, { ...NASTE, double: true }); for (const e of [-.7, .7]) s.bar(x + e, 0, z + 1.5, x + e, 2.1, z + 1.5, .05, C.steel) }
+  { const x = (BARRELS[0].x + BARRELS[6].x) / 2, z = BARRELS[0].z; s.box(x, -.3, z + .25, 11.4, .32, 2.2, C.conc); for (const e of [-5.9, 5.9]) { s.bar(x + e, 0, z - 1.7, x + e, 3.3, z - 1.7, .08, C.steel); s.post(x + e, z - 1.7, .08, 0, 3.3); s.bar(x + e, 3.3, z - 1.7, x + e, 3.3, z - .7, .06, C.steel); s.lamp(x + e, 3.2, z - .7, 'warm', 1.5) } s.sign('TOMFAT', x, 1.9, z - 1.7, 1.6, .4, 0, { ...NASTE, double: true }); for (const e of [-.7, .7]) s.bar(x + e, 0, z - 1.7, x + e, 2.1, z - 1.7, .05, C.steel) }
   BARRELS.forEach((b, i) => s.spot('fat', b.x, 0, b.z, 'Titta i fatet', 1.35, { clue: true, n: i }))
 
   s.chunk('bensa-tank', { near: 200 })

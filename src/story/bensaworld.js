@@ -46,7 +46,7 @@ export function createBensaWorld(M, hooks) {
     for (let i = 1; i < pts.length; i++) {
       const p = pts[i - 1], q = pts[i], l = hypot(q.x - p.x, q.z - p.z); if (q.leap || l < .01) { d = 0; continue }
       const ux = (q.x - p.x) / l, uz = (q.z - p.z) / l
-      for (; d < l; d += .55, n++) { const e = n % 2 ? .1 : -.1, x = p.x + ux * d - uz * e, z = p.z + uz * d + ux * e, y = (p.up && q.up ? p.y + (q.y - p.y) * d / l : floorAt(x, z)) + .05; dot(x, y, z, .075); for (const w of [-.08, -.027, .027, .08]) dot(x + ux * (.11 - abs(w) * .3) - uz * w, y, z + uz * (.11 - abs(w) * .3) + ux * w, .03) }
+      for (; d < l; d += .55, n++) { const e = n % 2 ? .1 : -.1, x = p.x + ux * d - uz * e, z = p.z + uz * d + ux * e, y = (p.up && q.up ? p.y + (q.y - p.y) * d / l : floorAt(x, z)) + .05; dot(x, y, z, .062); for (const w of [-.068, -.023, .023, .068]) dot(x + ux * (.092 - abs(w) * .3) - uz * w, y, z + uz * (.092 - abs(w) * .3) + ux * w, .026) }
       d -= l
     }
     const m = new THREE.Mesh(bufGeometry(b), ctx.air.solid); m.visible = false; ctx.scene.add(m); return m
@@ -136,7 +136,7 @@ export function createBensaWorld(M, hooks) {
       // her tail over the rim: up now and then, and down when somebody comes near
       const b = BARRELS[B.barrel], d = hypot(me.x - b.x, me.z - b.z), up = B.tail && B.cat.how === 'gomd' && d > 2.6 ? .5 + .5 * sin(t * 1.15) : 0
       still += (up - still) * min(1, dt * 5); tail.visible = by && still > .06
-      if (tail.visible) { tail.position.set(b.x + .1, floorAt(b.x, b.z) + BARREL.h - .34 + still * .3, b.z); tail.rotation.set(sin(t * 2.6) * .12, 0, -.95 + sin(t * 1.9) * .1) }
+      if (tail.visible) { tail.position.set(b.x + .1, floorAt(b.x, b.z) + BARREL.h - .3 + still * .36, b.z); tail.rotation.set(sin(t * 2.6) * .12, 0, -.95 + sin(t * 1.9) * .1) }
       const F = B.food; food.visible = F === 'bord' ? near(TABLE.x, TABLE.z, 40) : F === 'hand' ? !keys?.outside : F === 'mark'
       if (F === 'hand') { food.position.set(.17, -.2, -.42).applyQuaternion(camera.quaternion).add(camera.position); food.quaternion.copy(camera.quaternion); food.scale.setScalar(1) } else { food.rotation.set(0, .3, 0); const m = F === 'mark'; food.position.set(m ? PLATE_AT.x : TABLE.x + .12, m ? floorAt(PLATE_AT.x, PLATE_AT.z) + .01 : floorAt(TABLE.x, TABLE.z) + TABLE.top + .012, m ? PLATE_AT.z : TABLE.z + .05); food.scale.setScalar(m && B.cat.how === 'ater' ? max(.35, food.scale.x - dt / EATS * .65) : 1) }
       // the film roll
