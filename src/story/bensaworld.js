@@ -6,8 +6,7 @@ import * as THREE from 'three/webgpu'
 import { bakeModel, bufGeometry } from '../assets/oil/geometry.js'
 import { part } from '../assets/oil/animals.js'
 import { catTailOut, createCat } from '../assets/oil/cat.js'
-import { rimAt, standBike, standVan } from '../assets/oil/rides.js'
-import { STEERED } from '../assets/oil/van.js'
+import { SEATS, rimAt, standBike, standVan } from '../assets/oil/rides.js'
 import { createWalker } from '../assets/people/walker.js'
 import { merge } from '../world/kit.js'
 import { Buf, PAINT as C, paint } from '../world/oil/oilkit.js'
@@ -19,7 +18,8 @@ const PAW = paint(0xb5a589, .5), FAR = 110
 // how long a barrel takes to fall, how long each of her lines stays, and how long before she says no again to whoever wants past her (s)
 const FALLS = .55, SAID = 5, NO = 6
 // at the wheel of a van: on the driver's lap, across from the right, a paw on each side of the rim's top. She looks where she steers
-const LAP = { x: .87, y: .92, z: -.39, a: .4 }
+// (how far she is from the middle of the wheel, in a truck too)
+const LAP = { x: -.19, y: -.25, z: .04, a: .4 }
 
 // M: naste.js's; hooks: nasteworld.js's: line, save, paper, home(): she has been given back, taken(): something else has the player's hands or ears just now
 export function createBensaWorld(M, hooks) {
@@ -50,9 +50,9 @@ export function createBensaWorld(M, hooks) {
     const m = new THREE.Mesh(bufGeometry(b), ctx.air.solid); m.visible = false; ctx.scene.add(m); return m
   }
   function sitAtWheel(q, t) {
-    standVan(van, cab, q); const g = her.root; g.updateMatrix(); inv.copy(g.matrix).invert()
-    const turned = clamp(q.steer * STEERED, -.5, .5)
-    holds.forEach((h, i) => rimAt(q, (i ? .5 : -.5) + q.steer * STEERED - turned, .012, h).applyMatrix4(inv))
+    standVan(van, cab, q); const { steered, wheel: [x, y, z] } = SEATS[q.kind], turned = clamp(q.steer * steered, -.5, .5), g = her.root
+    g.position.set(x + LAP.x, y + LAP.y, z + LAP.z); g.updateMatrix(); inv.copy(g.matrix).invert()
+    holds.forEach((h, i) => rimAt(q, (i ? .5 : -.5) + q.steer * steered - turned, .012, h).applyMatrix4(inv))
     her.pose({ t, holds, look: clamp(-LAP.a + turned * .9 + sin(t * .7) * .12, -1, .6) })
   }
   const W = {
@@ -140,9 +140,9 @@ export function createBensaWorld(M, hooks) {
     },
   }
   function cat(dt, t, eyes, camera, me, ride, keys, near, hit) {
-    const g = her.root, c = B.cat, carried = !M.done && K.bensa === 'famnen', onBike = ride?.kind === 'bike', onVan = ride?.kind === 'van', up = !carried ? ctx.scene : onBike ? basket : onVan ? cab : held
-    // (in one's arms, in the bicycle's basket with her paws on its rim, or at a van's wheel)
-    if (g.parent !== up) { up.add(g); if (up === basket) g.position.set(.74, 1, 0); else if (up === cab) g.position.set(LAP.x, LAP.y, LAP.z); else g.position.set(0, 0, 0); g.rotation.set(0, up === cab ? LAP.a : 0, up === basket ? .3 : 0) }
+    const g = her.root, c = B.cat, carried = !M.done && K.bensa === 'famnen', onBike = ride?.kind === 'bike', onVan = !!ride && !onBike, up = !carried ? ctx.scene : onBike ? basket : onVan ? cab : held
+    // (in one's arms, in the bicycle's basket with her paws on its rim, or at a van's or a truck's wheel)
+    if (g.parent !== up) { up.add(g); if (up === basket) g.position.set(.74, 1, 0); else if (up === held) g.position.set(0, 0, 0); g.rotation.set(0, up === cab ? LAP.a : 0, up === basket ? .3 : 0) }
     held.visible = !keys?.outside
     if (carried) {
       g.visible = true

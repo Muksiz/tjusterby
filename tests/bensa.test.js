@@ -1,5 +1,6 @@
 // Bensa and the player's camera (src/story/bensa.js, src/world/oil/oilbensa.js): from warehouse 5's roof to her owner at the main
 // gate, played as the player does, her way through the refinery as it is built, and the ride home
+import { TRUCK_CAB } from '../src/assets/oil/truck.js'
 import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
 import * as THREE from 'three/webgpu'
@@ -170,6 +171,8 @@ describe('in the refinery', () => {
       // (her forepaws on the rim of the wheel, however it is turned)
       arms().localToWorld(wheel.set(1.06, 1.17, -.43)); for (const l of her.children[1].children.slice(2, 4)) expect(abs(l.localToWorld(v.set(0, -.23, 0)).distanceTo(wheel) - .2)).toBeLessThan(.05)
     }
+    // (and in a truck, higher up, on the wheel there)
+    Object.assign(van, { kind: 'truck', steer: .2 }); go(.05, van); scene.updateMatrixWorld(true); arms().localToWorld(wheel.set(...TRUCK_CAB.wheel)); for (const l of her.children[1].children.slice(2, 4)) expect(abs(l.localToWorld(v.set(0, -.23, 0)).distanceTo(wheel) - TRUCK_CAB.rim)).toBeLessThan(.06)
     expect(w.off(spot('husse'))).toBe(false); go(5); expect(w.off(spot('fraga'))).toBe(true)
     place({ ...BY_OWNER, y: OWNER.y }); go(.1); w.use(spot('husse')); go(.1); expect(her.parent).toBe(scene); expect(said.at(-1)[1]).toContain('Bensa'); expect(w.off(spot('fraga'))).toBe(true)
     go(THANKS + SAYS * 2 + .3); expect(said.at(-1)).toBe(KEYS_LINES.sjalv); expect(played).toEqual([]); expect(w.off(spot('fraga'))).toBe(false); expect(w.paws(.1, van, 0)).toBe(0); w.dispose()

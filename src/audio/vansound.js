@@ -1,7 +1,7 @@
 // Näste's van from its driver's seat or from behind it (world/oil/oilworld.js): a real diesel, played as the player's own cars are
 // (enginesound.js, enginebank.js) from loops cut at known revs out of recordings of a Volvo D24, the straight six that
 // Volkswagen's LT van had too. scripts/vanaudio.py bakes them as they are heard through a bulkhead, and out in the open. With it the turbo, the
-// tyres and the wind, and the drone and rattle of an empty van.
+// tyres and the wind, and the drone and rattle of an empty van. A truck's engine is the same, played at half the pace (oildrive.js motorOf).
 import layout from './vanbank.json'
 import { gain, loopVoices, parseBank } from './enginebank.js'
 
@@ -34,9 +34,9 @@ function build({ ctx, out, noise }, buffer, outside) {
   return {
     outside,
     // m: { rpm, load 0..1, speed 0..1, slack: 0..1 the clutch down for a change of gear,
-    // outside: heard from behind the van }
+    // outside: heard from behind the van, pitch: how much slower than recorded it is played (1: as it is) }
     update(m) {
-      const t = ctx.currentTime, revs = clamp((m.rpm - IDLE) / (TOP - IDLE)), load = m.load * (1 - m.slack), speed = clamp(m.speed)
+      const t = ctx.currentTime, pitch = m.pitch ?? 1, revs = clamp((m.rpm - IDLE) / (TOP - IDLE)), load = m.load * (1 - m.slack), speed = clamp(m.speed)
       master.gain.setTargetAtTime(.58, t, .09)
       intake.frequency.setTargetAtTime(outside ? 1500 + 6500 * load + 1500 * revs : 1150 + 1900 * load + 1300 * revs, t, .06)
       drone.gain.setTargetAtTime(outside ? 0 : .3 + .35 * load, t, .1)
@@ -44,12 +44,12 @@ function build({ ctx, out, noise }, buffer, outside) {
       tyres.level.gain.setTargetAtTime(Math.sqrt(speed) * (.1 + .3 * speed), t, .15)
       wind.level.gain.setTargetAtTime(outside ? 0 : .09 * speed * speed, t, .2)
       // (the turbo is late: it comes with the revs, under load)
-      turbo.filter.frequency.setTargetAtTime(1900 + 2700 * revs, t, .25)
+      turbo.filter.frequency.setTargetAtTime((1900 + 2700 * revs) * (1 + pitch) / 2, t, .25)
       turbo.level.gain.setTargetAtTime((outside ? .16 : .1) * load * revs, t, .3)
       // (the coasting loops begin at 2,640 revs: under that it stays on the others, quieter)
       const lift = Math.max(0, 1 - load * 1.4) * clamp((m.rpm - coast[0].rpm + 150) / 300), volume = .42 + .22 * revs + .42 * load
-      loops.blend(power, 0, m.rpm, lift > .995 ? 0 : volume * (1 - lift), t)
-      loops.blend(coast, 2, m.rpm, volume * lift, t)
+      loops.blend(power, 0, m.rpm, lift > .995 ? 0 : volume * (1 - lift), t, pitch)
+      loops.blend(coast, 2, m.rpm, volume * lift, t, pitch)
     },
     stop() {
       const t = ctx.currentTime

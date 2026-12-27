@@ -1,4 +1,4 @@
-// Näste's vans and bicycles as one sees them (van.js, bike.js), standing or driven as world/oil/oildrive.js has them: the
+// Näste's vans, bicycles and trucks as one sees them (van.js, bike.js, truckrig.js), standing or driven as world/oil/oildrive.js has them: the
 // livery, the lamps, the turning wheels, and for the one that is ridden its dials and, in chase view, the driver.
 // Everything is made once and shared; one far off is a single plain mesh.
 import { NASTE_DEEP_CSS } from '../../world/refineryplan.js'
@@ -12,7 +12,9 @@ import { rideMaterials } from './ridemats.js'
 import { RIM, STEERED, VAN, buildSteering, buildVan, buildWheel, vanFlank } from './van.js'
 import { BIKE, buildBikeWheel, buildCrank, buildFarBike, buildFork, buildFrame } from './bike.js'
 import { canvas, picture } from './panels.js'
-import { dieselRevs, gearOf } from '../../world/oil/oildrive.js'
+import { TRUCK_CAB } from './truck.js'
+import { createTruckRigs } from './truckrig.js'
+import { gearOf, revsOf } from '../../world/oil/oildrive.js'
 
 export const join = bufs => { const L = bufs.filter(b => b.m).map(bufGeometry); if (L.length === 1) return L[0]; const g = mergeGeometries(L); for (const o of L) o.dispose(); g.computeBoundingSphere(); return g }
 const FONT = 'Rubik, "Arial Narrow", sans-serif'
@@ -48,13 +50,15 @@ export function vanStickers(L) {
 }
 export const bikeStickers = L => patches([[[[-.42, .27, .0845], [-.12, .27, .0845], [-.12, .35, .0845], [-.42, .35, .0845]], L.small]])
 
-// ----- the van's dash: two dials whose faces are painted once, with needles that are things of their own, so they turn as
+// ----- a van's or a truck's dash: two dials whose faces are painted once, with needles that are things of their own, so they turn as
 // smoothly as the game runs, and between them a picture with the speed in figures, painted only when what it says changes -----
 const SWEEP = [2.3562, 7.0686], FACE = 512, TALL = 160, MIDDLE = [171, 341]
 // (where the dials' middles are on it: small and close together, so that the steering wheel's rim hides nothing of them)
 const DIAL = 108, REVS = 122, SPEED = 390
-export function dashboard(M) {
-  const [w, h] = [VAN.dials[3], VAN.dials[4]], group = new THREE.Group(), K = 2
+// spec: where it is (van.js VAN.dials), and its dials' tops: revs [top, step, what it counts in, the red from, revs a step of one]
+export const DASHES = { van: { dials: VAN.dials, revs: [5, 1, 'x1000/min', 4.2, 1000] }, truck: { dials: TRUCK_CAB.dials, revs: [25, 5, 'x100/min', 21, 100] } }
+export function dashboard(M, spec = DASHES.van) {
+  const [w, h] = [spec.dials[3], spec.dials[4]], group = new THREE.Group(), K = 2
   // (drawn at twice the size it is laid out in, and made smaller by the graphics card: sharp, and still at any distance)
   const board = (x0, x1) => {
     const cv = canvas((x1 - x0) * K, TALL * K), g = cv.getContext('2d'), tex = picture(cv), mat = M.picture(tex, { glow: .9, gloss: .2, room: .2 })
@@ -73,7 +77,7 @@ export function dashboard(M) {
     g.fillStyle = '#9fb0a8'; g.font = `500 10px ${FONT}`; g.fillText(unit, x, DIAL + 44)
   }
   const left = board(0, MIDDLE[0]), mid = board(...MIDDLE), right = board(MIDDLE[1], FACE), boards = [left, mid, right]
-  face(left.g, REVS, 5, 1, 'x1000/min', 4.2); face(right.g, SPEED, 120, 20, 'km/h')
+  face(left.g, REVS, ...spec.revs.slice(0, 4)); face(right.g, SPEED, 120, 20, 'km/h')
   // the needles, along y from the middle of a dial, a little out from its face; and the caps they turn on
   const needleGeo = (() => { const b = new Buf(), p = paint(0xff5a34, 0, { glow: .75 }), u = w / FACE, v = (y, z, n) => b.v(-.003, y * u, z * u, n, 0, 0, p); b.q(v(-8, -2, -1), v(-8, 2, -1), v(43, .9, -1), v(43, -.9, -1)); return bufGeometry(b) })()
   const capGeo = (() => { const b = new Buf(), p = paint(0x2c3432, .4, { room: .3 }), r = 5 * w / FACE, v = (x, y, z) => b.v(x, y, z, -1, 0, 0, p), c = v(-.0045, 0, 0), R = Array.from({ length: 21 }, (_, k) => v(-.0045, Math.cos(k / 20 * 6.2832) * r, Math.sin(k / 20 * 6.2832) * r)); for (let k = 0; k < 20; k++) b.t(c, R[k], R[k + 1]); return bufGeometry(b) })()
@@ -81,13 +85,13 @@ export function dashboard(M) {
   const revs = needle(REVS), speed = needle(SPEED)
   // (an angle on the picture, clockwise from its right, as a turn round x from straight up)
   const turn = (o, k) => { o.rotation.x = angle(k) + Math.PI / 2 }
-  group.position.set(...VAN.dials.slice(0, 3)); group.rotation.z = -VAN.dials[5]
+  group.position.set(...spec.dials.slice(0, 3)); group.rotation.z = -spec.dials[5]
   let said = ''
   return {
     group,
     update(q) {
       const kmh = Math.abs(q.v) * 3.6, n = Math.round(kmh), gear = gearOf(q), now = `${n}|${gear}|${+q.lights}|${+q.brake}`
-      turn(revs, dieselRevs(q.rpm) / 5000); turn(speed, kmh / 120)
+      turn(revs, revsOf(q) / (spec.revs[0] * spec.revs[4])); turn(speed, kmh / 120)
       if (now === said) return
       said = now
       const { g, tex } = mid
@@ -109,16 +113,19 @@ export function tilt(hull, q) {
 }
 export function standBike(g, hull, q) { g.position.set(q.x, q.y, q.z); g.rotation.set(-q.roll, q.h, q.pitch, 'YZX'); tilt(hull, q) }
 
-// and where a van's is: its body rocks about its axles, not about the ground (the wheels keep their arches). As standBike
-export function rock(hull, q) { const y = VAN.r; hull.rotation.set(q.sway, 0, q.dive); hull.position.set(y * Math.sin(q.dive), y * (1 - Math.cos(q.sway) * Math.cos(q.dive)), -y * Math.sin(q.sway)) }
+// the driver's seat of each kind that has one: the eye, the wheel (its rim, and how many times further than the front wheels it is
+// turned), the lamps in front
+export const SEATS = { van: { ...VAN, rim: RIM, steered: STEERED }, truck: TRUCK_CAB }
+// and where a van's or a truck's is: its body rocks about its axles, not about the ground (the wheels keep their arches). As standBike
+export function rock(hull, q, kind = q.kind) { const y = SEATS[kind].r; hull.rotation.set(q.sway, 0, q.dive); hull.position.set(y * Math.sin(q.dive), y * (1 - Math.cos(q.sway) * Math.cos(q.dive)), -y * Math.sin(q.sway)) }
 export function standVan(g, hull, q) { g.position.set(q.x, q.y, q.z); g.rotation.set(-q.roll, q.h, q.pitch, 'YZX'); rock(hull, q) }
 
-// where the van's steering wheel is held, a radians from its top to the right and turned as q has it, `out` outside its rim;
+// where the steering wheel is held, a radians from its top to the right and turned as q has it, `out` outside its rim;
 // in the hull's frame, into o
-export function rimAt(q, a, out, o) { const r = RIM + out, b = a - q.steer * STEERED, up = Math.cos(b) * r; return o.set(VAN.wheel[0] + up * Math.sin(VAN.lean), VAN.wheel[1] + up * Math.cos(VAN.lean), VAN.wheel[2] + Math.sin(b) * r) }
+export function rimAt(q, a, out, o) { const { wheel, lean, rim, steered } = SEATS[q.kind], r = rim + out, b = a - q.steer * steered, up = Math.cos(b) * r; return o.set(wheel[0] + up * Math.sin(lean), wheel[1] + up * Math.cos(lean), wheel[2] + Math.sin(b) * r) }
 
-// list: createRides().list
-export function buildRides(air, list, { low = false } = {}) {
+// list: createRides().list; tankers: buildTankers(), which the trucks among them are cut out of
+export function buildRides(air, list, { low = false, tankers = null } = {}) {
   const M = rideMaterials(air), group = new THREE.Group(), geos = [], keep = g => { geos.push(g); return g }
   const v = buildVan(), vl = buildVan({ low: true }), wheelB = buildWheel(), wheelL = buildWheel({ low: true })
   const moved = (g, x, y, z, turn = 0) => { if (turn) g.rotateY(turn); g.translate(x, y, z); return g }
@@ -137,10 +144,14 @@ export function buildRides(air, list, { low = false } = {}) {
   const vanLit = patch(b => { for (const e of [-1, 1]) round(b, 2.606, .8, e * .76, .05, 1, white) }), vanStop = patch(b => { for (const e of [-1, 1]) quad(b, [[-2.668, 1.2, e * .86], [-2.668, 1.2, e * .92], [-2.655, 1.48, e * .92], [-2.655, 1.48, e * .86]], [-1, 0, 0], red) }), bikeLit = patch(b => round(b, .59, BIKE.lamp[1], 0, .04, 1, white)); { const P = bikeLit.attributes.position, p = new THREE.Vector3(); for (let i = 0; i < P.count; i++) { p.fromBufferAttribute(P, i).applyMatrix4(unhang); P.setXYZ(i, p.x, p.y, p.z) } bikeLit.computeBoundingSphere() }
 
   const mesh = (g, m, parent, order = 0) => { const o = new THREE.Mesh(g, m); o.renderOrder = order; parent.add(o); return o }
-  const rigs = list.map(q => {
+  // (the truck's dash is made as somebody gets into one)
+  let truckDash = null
+  const trucks = tankers && createTruckRigs({ air, M, tankers, keep, join, rock, dash: () => (truckDash = dashboard(M, DASHES.truck)).group })
+  const rigs = list.filter(q => trucks || q.kind !== 'truck').map(q => {
     const g = new THREE.Group(), hull = new THREE.Group(), near = new THREE.Group(), rig = { q, g, hull, near, wheels: [], on: false }
     g.rotation.order = 'YZX'; g.add(hull); group.add(g); hull.add(near)
-    if (q.kind === 'van') {
+    if (q.kind === 'truck') trucks.add(rig)
+    else if (q.kind === 'van') {
       mesh(vanGeo.body, M.paint, near); mesh(vanGeo.glass, M.glass, near, 4); mesh(vanStick, stick, near); rig.steer = mesh(vanGeo.steer, M.paint, near); rig.steer.position.set(...VAN.wheel); rig.steer.rotation.order = 'ZXY'; rig.steer.rotation.z = -VAN.lean
       rig.lit = mesh(vanLit, M.paint, near); rig.stop = mesh(vanStop, M.paint, near)
       // (the wheels stay on the ground while the body sways)
@@ -160,7 +171,8 @@ export function buildRides(air, list, { low = false } = {}) {
   let ridden = null
   const p = new THREE.Vector3(), UPRIGHT = new THREE.Vector3(0, 1, 0)
 
-  function pose(r, eyes, fullDetail) {
+  function pose(r, eyes, fullDetail, seen0) {
+    if (r.q.kind === 'truck') { const { q } = r; trucks.stand(r); trucks.pose(r, fullDetail ? 0 : Math.hypot(q.x - eyes.x, q.z - eyes.z), r === ridden, eyes, fullDetail ? 0 : seen0); if (r === ridden) truckDash.update(q); return }
     const q = r.q, van = q.kind === 'van', on = r === ridden, d = fullDetail ? 0 : Math.hypot(q.x - eyes.x, q.z - eyes.z), seen = van ? d < 420 : d < 170, close = on || d < (van ? low ? 26 : 48 : low ? 14 : 30)
     r.g.visible = seen
     if (!seen) return
@@ -180,29 +192,35 @@ export function buildRides(air, list, { low = false } = {}) {
   }
   return {
     group, rigs,
+    // the trucks nobody has taken, for the sun's shadows (truckrig.js)
+    parked: () => trucks?.parked(rigs) ?? [],
     // the one that is ridden, or null
-    ride(q) { ridden = q ? rigs[list.indexOf(q)] : null; dash.group.removeFromParent(); if (q?.kind === 'van') ridden.near.add(dash.group) },
+    ride(q) { ridden = q ? rigs.find(r => r.q === q) : null; dash.group.removeFromParent(); if (q?.kind === 'van') ridden.near.add(dash.group); trucks?.ride(q?.kind === 'truck' ? ridden : null) },
     // the rider's eyes, before their head turns: in the world, into o
-    eyes(o) { const q = ridden.q, van = q.kind === 'van'; ridden.g.position.set(ridden.q.x, ridden.q.y, ridden.q.z); ridden.g.rotation.set(-ridden.q.roll, ridden.q.h, ridden.q.pitch); if (van) { rock(ridden.hull, q); o.set(...VAN.eye) } else { tilt(ridden.hull, q); o.set(...BIKE.eye); o.y -= Math.abs(q.tip) * .5 } ridden.g.updateMatrix(); ridden.hull.updateMatrix(); return o.applyMatrix4(ridden.hull.matrix).applyMatrix4(ridden.g.matrix) },
-    update(eyes, clock, fullDetail = false, outside = false) {
+    eyes(o) { const q = ridden.q, van = q.kind !== 'bike'; ridden.g.position.set(ridden.q.x, ridden.q.y, ridden.q.z); ridden.g.rotation.set(-ridden.q.roll, ridden.q.h, ridden.q.pitch); if (van) { rock(ridden.hull, q); o.set(...SEATS[q.kind].eye) } else { tilt(ridden.hull, q); o.set(...BIKE.eye); o.y -= Math.abs(q.tip) * .5 } ridden.g.updateMatrix(); ridden.hull.updateMatrix(); return o.applyMatrix4(ridden.hull.matrix).applyMatrix4(ridden.g.matrix) },
+    // seen: the least the eye tells apart a metre off (tankers.js detail)
+    update(eyes, clock, fullDetail = false, outside = false, seen = 0) {
       seatDriver(ridden, outside)
-      for (const r of rigs) pose(r, eyes, fullDetail)
+      for (const r of rigs) pose(r, eyes, fullDetail, seen)
       // the lamps' glare, and what they light
       let n = 0
       const lamp = (r, x, y, z, s, c) => { p.set(x, y, z).applyMatrix4(r.hull.matrix).applyMatrix4(r.g.matrix); points.set(n++, p.x, p.y, p.z, s, ...c) }
       for (const r of rigs) {
         const q = r.q
-        if (!q.lights && !q.brake || !r.g.visible || n > 5) continue
+        if (!q.lights && !q.brake || !r.g.visible || n > 5 || q.kind === 'truck' && !q.moved) continue
         r.g.updateMatrix(); r.hull.updateMatrix()
         const ahead = (eyes.x - q.x) * Math.cos(q.h) - (eyes.z - q.z) * Math.sin(q.h)
-        if (q.kind === 'van') { const flash = Math.max(0, Math.sin(clock * 7)) ** 3; for (const e of [-1, 1]) { if (ahead > 2) lamp(r, 2.64, .8, e * .76, 1.3, [1.3, 1.22, 1.05]); else if (ahead < -2) lamp(r, -2.68, 1.3, e * .9, .7, q.brake ? [2, .05, .03] : [.7, .02, .01]) } if (q.lights && r !== ridden) lamp(r, .35, 2.38, clock % .9 < .45 ? -.42 : .42, .5 + flash * 1.4, [1.5 * flash, .7 * flash, .05]) } else if (q.lights && r !== ridden) lamp(r, ahead > 0 ? .6 : -.9, ahead > 0 ? .8 : .72, 0, .5, ahead > 0 ? [1, .95, .8] : [.9, .02, .01])
+        if (q.kind === 'truck') {
+          const { lamps: [x, y, z], tails: [d, ty, tz] } = TRUCK_CAB, c = Math.cos(q.th), t = Math.sin(q.th), k = q.brake ? [2.4, .05, .03] : [.9, .03, .02], to = (eyes.x - r.trailer.position.x) * c - (eyes.z - r.trailer.position.z) * t
+          for (const e of [-1, 1]) { if (ahead > x && q.lights && r !== ridden) lamp(r, x + .05, y, e * z, 2.1, [1.5, 1.4, 1.2]); if (to < -d) { p.set(-d - .05, ty, e * tz); r.trailer.updateMatrix(); p.applyMatrix4(r.trailer.matrix); points.set(n++, p.x, p.y, p.z, 1, ...k) } }
+        } else if (q.kind === 'van') { const flash = Math.max(0, Math.sin(clock * 7)) ** 3; for (const e of [-1, 1]) { if (ahead > 2) lamp(r, 2.64, .8, e * .76, 1.3, [1.3, 1.22, 1.05]); else if (ahead < -2) lamp(r, -2.68, 1.3, e * .9, .7, q.brake ? [2, .05, .03] : [.7, .02, .01]) } if (q.lights && r !== ridden) lamp(r, .35, 2.38, clock % .9 < .45 ? -.42 : .42, .5 + flash * 1.4, [1.5 * flash, .7 * flash, .05]) } else if (q.lights && r !== ridden) lamp(r, ahead > 0 ? .6 : -.9, ahead > 0 ? .8 : .72, 0, .5, ahead > 0 ? [1, .95, .8] : [.9, .02, .01])
       }
       const used = n; while (n < 12) points.set(n++, 0, -99, 0, 0, 0, 0, 0)
       points.mesh.visible = used > 0; if (used) points.send()
       const u = air.u, q = ridden?.q
-      u.beam.value = q?.lights ? q.kind === 'van' ? 1 : .34 : 0
-      if (u.beam.value) { p.set(q.kind === 'van' ? 2.7 : .7, .85, 0).applyMatrix4(ridden.hull.matrix).applyMatrix4(ridden.g.matrix); u.beamAt.value.copy(p); u.beamTo.value.set(1, -.07, 0); if (q.kind === 'bike') u.beamTo.value.transformDirection(ridden.hull.matrix); u.beamTo.value.transformDirection(ridden.g.matrix); if (q.kind === 'bike') u.beamTo.value.applyAxisAngle(UPRIGHT, q.steer * .8) }
+      u.beam.value = q?.lights ? q.kind !== 'bike' ? 1 : .34 : 0
+      if (u.beam.value) { p.set(q.kind === 'van' ? 2.7 : q.kind === 'truck' ? 3.7 : .7, q.kind === 'truck' ? 1.05 : .85, 0).applyMatrix4(ridden.hull.matrix).applyMatrix4(ridden.g.matrix); u.beamAt.value.copy(p); u.beamTo.value.set(1, -.07, 0); if (q.kind === 'bike') u.beamTo.value.transformDirection(ridden.hull.matrix); u.beamTo.value.transformDirection(ridden.g.matrix); if (q.kind === 'bike') u.beamTo.value.applyAxisAngle(UPRIGHT, q.steer * .8) }
     },
-    dispose() { for (const g of geos) g.dispose(); points.mesh.geometry.dispose(); points.mesh.material.dispose(); tex.dispose(); stick.dispose(); dash.dispose(); M.dispose(); air.u.beam.value = 0 },
+    dispose() { for (const g of geos) g.dispose(); points.mesh.geometry.dispose(); points.mesh.material.dispose(); tex.dispose(); stick.dispose(); dash.dispose(); truckDash?.dispose(); M.dispose(); air.u.beam.value = 0 },
   }
 }

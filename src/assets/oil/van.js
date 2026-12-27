@@ -3,7 +3,7 @@
 // it. No DOM, no three.js.
 import { NASTE_BLUE, NASTE_DEEP } from '../../world/refineryplan.js'
 import { Buf, PAINT as C, createSite, paint } from '../../world/oil/oilkit.js'
-import { both, box2, disc, poly, rounded, skin } from './skin.js'
+import { both, box2, disc, poly, profile, rounded, skin } from './skin.js'
 import { smooth } from '../../world/geo.js'
 
 export const VAN = { front: 1.72, back: -1.5, track: .84, r: .355, eye: [.44, 1.62, -.43], wheel: [1.06, 1.17, -.43], lean: .5, dials: [1.2245, 1.2447, -.43, .36, .112, .3], lamps: [2.6, .8, .74], tails: [-2.64, 1.12, .93], beacon: [.35, 2.42] }
@@ -134,7 +134,7 @@ function cab(s) {
   const D = VAN.wheel
   s.box(.55, .5, 0, 2.6, .03, 1.86, M.mat); s.box(1.72, .5, 0, .06, .75, 1.86, M.dash)
   // the dashboard: a rolled shape from door to door, a hood over the instruments, a shelf before the passengers
-  const roll = (z0, z1, pts, p, seg = 1) => { const b = s.chunks.get('van').main; for (let k = 0; k < seg; k++) { const a = z0 + (z1 - z0) * k / seg, e = z0 + (z1 - z0) * (k + 1) / seg; for (let i = 0; i + 1 < pts.length; i++) { const [p0, p1] = [pts[i], pts[i + 1]], l = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) || 1, nx = -(p1[1] - p0[1]) / l, ny = (p1[0] - p0[0]) / l, I = [[p0, a], [p1, a], [p1, e], [p0, e]].map(([q, z]) => b.v(q[0], q[1], z, nx, ny, 0, p)); b.q(...I) } } }
+  const roll = (z0, z1, pts, p) => profile(s.chunks.get('van').main, z0, z1, pts, p)
   const top = [[1.96, 1.2], [1.86, 1.225], [1.62, 1.262], [1.42, 1.25], [1.33, 1.215], [1.3, 1.17]].reverse(), front = [[1.3, 1.17], [1.285, 1.1], [1.29, .98], [1.33, .86], [1.42, .72], [1.5, .6], [1.6, .52]].reverse()
   roll(-.94, .94, top, M.dash); roll(-.94, .94, front, M.dash2)
   s.rbox(1.29, 1.035, .1, .035, .022, 1.5, .008, M.trim, { n: 1 })

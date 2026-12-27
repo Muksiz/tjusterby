@@ -1062,25 +1062,26 @@ function blocked(u) {
   const x = _l.px + _l.dx * u, y = _l.py + _l.dy * u, z = _l.pz + _l.dz * u
   return (_l.env.walls ?? _l.env.solids).hit(x, z, CHASE.r, y) || y < _l.env.surface.at(x, z, y) + CHASE.clear
 }
-export function chaseStep(cam, car, dt, env) {
+// (C: how far off it sits and the rest, for something bigger than a car: oilchase.js)
+export function chaseStep(cam, car, dt, env, C = CHASE) {
   const fx = Math.cos(car.h), fz = -Math.sin(car.h)
   const heading = car.h - .64 * (car.slip ?? 0)
   const fresh = cam.fresh || !(dt > 0)
   if (fresh) { cam.yaw = heading; cam.pull = 1; cam.base = car.y; cam.vb = cam.rate = car.vy ?? 0; cam.fresh = false }
   else {
-    cam.yaw += wrap(heading - cam.yaw) * (1 - Math.exp(-CHASE.turn * dt))
-    cam.rate += ((car.vy ?? 0) - cam.rate) * (1 - Math.exp(-CHASE.rise * dt))
-    cam.base = spring(cam.base, cam.vb, car.y, cam.rate, CHASE.ride, dt); cam.vb = _sp.v
+    cam.yaw += wrap(heading - cam.yaw) * (1 - Math.exp(-C.turn * dt))
+    cam.rate += ((car.vy ?? 0) - cam.rate) * (1 - Math.exp(-C.rise * dt))
+    cam.base = spring(cam.base, cam.vb, car.y, cam.rate, C.ride, dt); cam.vb = _sp.v
   }
   // behind the car, turned round it by the orbit, raised by the tilt; a little further back at speed and under smooth acceleration
   const a = cam.yaw + Math.PI + cam.orbit, bx = Math.cos(a), bz = -Math.sin(a)
   const sp = Math.min(1, Math.abs(car.v) * KMH / FAR_AT)
   const gPull = car.crashed ? 0 : clamp((car.gSmooth || 0) / CAR.grip, -.25, 1) * .32
-  const dist = CHASE.back * (1 + CHASE.far * sp * sp) + gPull
-  const high = car.sunk ? CHASE.up + (CHASE.low - CHASE.up) * Math.min(1, car.sunk.t / 4) : CHASE.up
+  const dist = C.back * (1 + C.far * sp * sp) + gPull
+  const high = car.sunk ? C.up + (C.low - C.up) * Math.min(1, car.sunk.t / 4) : C.up
   const back = dist * Math.cos(cam.tilt), up = high + dist * Math.sin(cam.tilt)
-  const px = car.x, py = cam.base + CHASE.look, pz = car.z
-  _l.px = px; _l.py = py; _l.pz = pz; _l.dx = bx * back; _l.dy = up - CHASE.look; _l.dz = bz * back; _l.env = env
+  const px = car.x, py = cam.base + C.look, pz = car.z
+  _l.px = px; _l.py = py; _l.pz = pz; _l.dx = bx * back; _l.dy = up - C.look; _l.dz = bz * back; _l.env = env
   // in front of a wall or a hill between it and the car: along the line from the car, stop where it would go in (the
   // first blocked step found, then narrowed down, so the camera doesn't jump a step at a time); pulled in at once,
   // eased back out
@@ -1093,12 +1094,12 @@ export function chaseStep(cam, car, dt, env) {
     t = lo
     break
   }
-  cam.pull = fresh || t < cam.pull ? t : Math.min(t, cam.pull + CHASE.out * dt)
+  cam.pull = fresh || t < cam.pull ? t : Math.min(t, cam.pull + C.out * dt)
   cam.x = px + _l.dx * cam.pull; cam.y = py + _l.dy * cam.pull; cam.z = pz + _l.dz * cam.pull
   _l.env = null
-  const floor = env.surface.at(cam.x, cam.z, cam.y + 1) + CHASE.clear
+  const floor = env.surface.at(cam.x, cam.z, cam.y + 1) + C.clear
   if (cam.y < floor) cam.y = floor
-  cam.tx = car.x + fx * CHASE.ahead; cam.ty = py; cam.tz = car.z + fz * CHASE.ahead
+  cam.tx = car.x + fx * C.ahead; cam.ty = py; cam.tz = car.z + fz * C.ahead
   return cam
 }
 
