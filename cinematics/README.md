@@ -20,7 +20,7 @@ Compare before and after edits with separate `--out` directories, then preview m
 final render. All default output stays in the film's ignored `out/` directory.
 
 - Both `inspect` and `preview-film` default to the whole film. Inspection uses one-second intervals by
-  default and supports up to 300 samples. Previews default to 640 × 360 at 12 fps.
+  default and supports up to 300 samples. Previews default to 1280 × 720 at 30 fps for in-game films (those with `ship`) and 640 × 360 at 12 fps for other films.
 - `render-film` defaults to the film's own `size` (1920 × 1080 without one) and frame rate. Both video commands take `--fps` and
   `--song` for films with audio. Use a filename for video `--out`.
 - All five commands take `--width` (16:9, multiples of 32), `--chrome`, `--gl swiftshader` for software
@@ -32,7 +32,20 @@ The [intro](game-intro/README.md), [Nightfall](nightfall/README.md) and most of 
 video the game plays. `bun cinematics/render.js --film <folder>` then renders the master and makes the game's copy, at most some
 12 Mbit/s. Add the film to `films` in `package.json`.
 
+### Working copies in the game
+
+Until further notice, use **720p at 30 fps** for all working copies in `public/films/`. For example, to replace just the refinery lesson, run
+
+```sh
+bun run preview-film --film how-a-refinery-works --out public/films/how-a-refinery-works.mp4
+```
+
+Use the whole film for a game copy. Keep individual shot previews in the film's `out/` directory.
+
 ### Films and production
+
+`bun run films` uses each film's `size` and `fps` for production. The refinery lesson and six other films use 1080p at 30 fps.
+The Enskeri newsreel specifies 1440p at 60 fps.
 
 Rendered films are not kept in git (`public/films/` is ignored): they are rendered for production. The build copies whatever
 is in `public/`, so on a computer with a GPU, Chromium and FFmpeg:
@@ -115,7 +128,8 @@ distillation unit where the skybridge ends and needs no song.
 
 ```sh
 bun run storyboard --film how-a-refinery-works
-bun cinematics/render.js --film how-a-refinery-works
+bun run preview-film --film how-a-refinery-works   # 720p, 30 fps
+bun cinematics/render.js --film how-a-refinery-works   # production, 1080p, 30 fps
 ```
 
 ## The safety film

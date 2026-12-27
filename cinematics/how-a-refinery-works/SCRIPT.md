@@ -63,5 +63,8 @@ Of the refinery films' kit it uses only the WAV writer (`arkivet-lib/sound.js`).
 
 ```sh
 bun run storyboard --film how-a-refinery-works
-bun cinematics/render.js --film how-a-refinery-works   # out/how-a-refinery-works.mp4 (2560 × 1440, 60 a second) and public/films/how-a-refinery-works.mp4
+# Working copy in the game, 720p at 30 fps. Omit --out for a separate preview.
+bun run preview-film --film how-a-refinery-works --out public/films/how-a-refinery-works.mp4
+# Production master and game copy, 1080p at 30 fps
+bun cinematics/render.js --film how-a-refinery-works
 ```

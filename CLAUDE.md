@@ -83,6 +83,9 @@ points to `Muksiz/tjusterby` instead (often `upstream`; see `git remote -v`). Is
     `jani-antigravity`. Their worktrees are `~/Cyan/tjusterby-codex` and `-antigravity`.
 - **Language.** Commit messages, code comments and pull request text in English; player-facing text in Swedish except for
   the in-car instrument displays (M5 and Supra), which use English.
+- **Development films stay at 720p, 30 fps until further notice.** This includes every working copy in `public/films/`.
+  Use `bun run preview-film --film <folder> --out public/films/<folder>.mp4` for a whole working copy.
+  Keep shot previews in the film's `out/` folder. Reserve `bun run films` for production, which uses each film's own settings.
 - **Rendered films stay out of git.** The videos the game plays are rendered for production (`bun run films`, then `bun run
   build`; [cinematics/README.md](cinematics/README.md)). Where one is missing, the game must skip it without a word and go on to
   what comes after it.
@@ -209,7 +212,7 @@ bun scripts/model-import.js <obj> <mtl> --name <n> --length <units>   # Tinkerca
 bun run storyboard --film example  # sheets and report in cinematics/example/out/storyboard/
 bun run inspect interior --every 0.25   # sample one section of the film
 bun run inspect-model driver --time 14.8 --rig   # six views with arm targets
-bun run preview-film [shot]        # low-resolution video with sound
+bun run preview-film [shot] --film <folder>  # 720p at 30 fps for in-game films
 bun run render-film --song <file>  # full intro MP4
 bun cinematics/render.js --film intro --still 4,21.8   # individual PNGs
 ```
