@@ -2,7 +2,7 @@
 // Lazily built when entering the refinery and completely disposed on exit (zero leaked nodes).
 // Uses true 1/f pink noise, smooth custom PeriodicWave harmonics (zero raw buzzing saw/square waves),
 // gentle high-frequency ear-comfort conditioning, a 3-space stereo convolver reverb bank, exterior
-// occlusion filtering, 14 spatialized continuous real-world beds, and natural foley (oilfx.js).
+// occlusion filtering, 12 spatialized continuous real-world beds, and natural foley (oilfx.js).
 import { createOilFx } from './oilfx.js'
 
 const { abs, exp, max, min, pow, random } = Math
@@ -16,7 +16,7 @@ function lcg(seed) {
 }
 
 // True Paul Kellet 7-stage pink noise (1/f spectrum): foundation for natural wind, rain, forest,
-// sea, steam, tyres, ventilation, and distant refinery flow without harsh white-noise fizz.
+// sea, steam and tyres without harsh white-noise fizz.
 export function buildPinkNoise(ctx, secs = 7) {
   const sr = ctx.sampleRate || 44100
   const len = max(1, Math.floor(sr * secs))
@@ -113,23 +113,6 @@ const CHANT_PHRASE = [
   { k: 1.0,    f: [310, 620, 1900], dur: 1.7, v: .18 },  // quiet breath
 ]
 
-// Quiet, realistic interior room tones: [airLP_Hz, humHz, humVol, airVol]
-const ROOM_PROFILES = {
-  control:    [820, 100, .006, .022],
-  switchgear: [620,  50, .022, .012],
-  warehouse:  [680, 100, .008, .018],
-  lab:        [960, 100, .005, .020],
-  canteen:    [700,  85, .008, .016],
-  workshop:   [740,  60, .007, .015],
-  office:     [720, 100, .004, .012],
-  hall:       [780, 100, .004, .014],
-  guard:      [640,  80, .005, .011],
-  changing:   [720, 100, .005, .013],
-  oldoffice:  [480,  60, .0002, .006],
-  shed:       [660,  80, .005, .012],
-  none:       [600,  80, .0001, .0001],
-}
-
 export function createOilAudio(getAudio = () => null) {
   let G = null
   let disposed = false
@@ -138,7 +121,7 @@ export function createOilAudio(getAudio = () => null) {
   let wasBraking = false
   let lastThunder = 0
   let chantStep = 0, chantLeft = 2.0
-  let creakIn = 18, owlIn = 14, gullIn = 11, dripIn = 5.5, relayIn = 8
+  let creakIn = 18, gullIn = 11, dripIn = 5.5, relayIn = 8
 
   function glide(state, key, param, target, t, tc = .32) {
     const prev = state[key]
@@ -223,23 +206,7 @@ export function createOilAudio(getAudio = () => null) {
       return { g, p, ...extra }
     }
 
-    // 1. Refinery Process Units: deep, velvety broadband air/fluid flow + subtle distant 50/100 Hz warmth
-    const plant = makeBed(g => {
-      const rumbleLP = flt('lowpass', 210, .65)
-      loop(brown).connect(rumbleLP).connect(gain(.82)).connect(g)
-      const flowLP = flt('lowpass', 580, .6), flowG = gain(.32)
-      lfo(flowG.gain, .06, .06)
-      loop(pink).connect(flowLP).connect(flowG).connect(g)
-      // Very understated mains warmth felt in the low end rather than heard as a tone
-      const humLP = flt('lowpass', 150, .8), humG = gain(.18)
-      lfo(humG.gain, .08, .04)
-      osc('sine', 50).connect(gain(.55)).connect(humLP)
-      osc('sine', 100.1).connect(gain(.22)).connect(humLP)
-      humLP.connect(humG).connect(g)
-      return { rumbleLP, flowLP }
-    })
-
-    // 2. Flare Towers & Distillation Furnace: warm, deep hearth-like thermal convection roar
+    // 1. Flare Towers & Distillation Furnace: warm, deep hearth-like thermal convection roar
     const flare = makeBed(g => {
       const subGain = gain(.78), subLP = flt('lowpass', 210, .7)
       lfo(subGain.gain, .48, .18); lfo(subGain.gain, 1.45, .09)
@@ -251,7 +218,7 @@ export function createOilAudio(getAudio = () => null) {
       return { subLP, airBP, airG }
     })
 
-    // 3. Steam Vents: soft, natural misty pink-noise release (rolled off cleanly above 3.8 kHz)
+    // 2. Steam Vents: soft, natural misty pink-noise release (rolled off cleanly above 3.8 kHz)
     const steam = makeBed(g => {
       const lp = flt('lowpass', 3600, .6)
       const bp1 = flt('bandpass', 1250, .7), bp2 = flt('bandpass', 2350, .85)
@@ -262,7 +229,7 @@ export function createOilAudio(getAudio = () => null) {
       return {}
     })
 
-    // 4. Cooling Towers: relaxing cascading water curtain + deep low-frequency fan-draft throb
+    // 3. Cooling Towers: relaxing cascading water curtain + deep low-frequency fan-draft throb
     const cooler = makeBed(g => {
       const bladeG = gain(.48), bladeLP = flt('lowpass', 135, .9)
       lfo(bladeG.gain, 14.5, .14)
@@ -272,7 +239,7 @@ export function createOilAudio(getAudio = () => null) {
       return {}
     })
 
-    // 5. Baltic Sea & Eagle S: gentle coastal lapping + distant deep ship generator pulse
+    // 4. Baltic Sea & Eagle S: gentle coastal lapping + distant deep ship generator pulse
     const sea = makeBed(g => {
       const swellG = gain(.55), washG = gain(.28)
       lfo(swellG.gain, .08, .3); lfo(washG.gain, .125, .18)
@@ -290,7 +257,7 @@ export function createOilAudio(getAudio = () => null) {
       return {}
     })
 
-    // 6. Nordic Conifer Forest: soft, warm pine-needle rustle (pink noise, gentle roll-off)
+    // 5. Nordic Conifer Forest: soft, warm pine-needle rustle (pink noise, gentle roll-off)
     const forest = makeBed(g => {
       const bp = flt('bandpass', 1280, .55), lp = flt('lowpass', 3200, .6), k = gain(.52)
       lfo(bp.frequency, .05, 360); lfo(k.gain, .075, .28)
@@ -298,7 +265,7 @@ export function createOilAudio(getAudio = () => null) {
       return {}
     })
 
-    // 7. Natural Wind (ground breeze + broad, airy high-altitude gusts — zero shrieking whistles)
+    // 6. Natural Wind, high up only (breeze + broad, airy gusts — zero shrieking whistles)
     const wind = makeBed(g => {
       const lowLP = flt('lowpass', 380, .65), lowG = gain(.52)
       lfo(lowLP.frequency, .055, 140); lfo(lowG.gain, .085, .24)
@@ -314,7 +281,7 @@ export function createOilAudio(getAudio = () => null) {
       return { highG }
     })
 
-    // 8. Rain (natural pink rainfall + warm hollow metal roof pattering)
+    // 7. Rain (natural pink rainfall + warm hollow metal roof pattering)
     const rain = makeBed(g => {
       loop(pink).connect(flt('lowpass', 3100, .55)).connect(gain(.68)).connect(g)
       loop(brown).connect(flt('lowpass', 420, .65)).connect(gain(.52)).connect(g)
@@ -326,7 +293,7 @@ export function createOilAudio(getAudio = () => null) {
       return {}
     }, ambMaster)
 
-    // 9. Live Moving Tanker Trucks: realistic deep heavy-diesel rumble + smooth tyre wash
+    // 8. Live Moving Tanker Trucks: realistic deep heavy-diesel rumble + smooth tyre wash
     const truck = makeBed(g => {
       const engLP = flt('lowpass', 145, 1.0)
       const o1 = osc(waves.brass, 38), o2 = osc('sine', 76)
@@ -340,19 +307,7 @@ export function createOilAudio(getAudio = () => null) {
       return { o1, o2, engLP, tyreG, roadG }
     })
 
-    // 10. Quiet Realistic Interior Room Tone (pink ventilation breath + soft room warmth)
-    const room = makeBed(g => {
-      const airLP = flt('lowpass', 720, .6), airG = gain(.015)
-      loop(pink).connect(airLP).connect(airG).connect(g)
-      const humLP = flt('lowpass', 180, .8), humG = gain(.006)
-      const h1 = osc('sine', 100), h2 = osc('sine', 200)
-      h1.connect(gain(.75)).connect(humLP)
-      h2.connect(gain(.15)).connect(humLP)
-      humLP.connect(humG).connect(g)
-      return { airLP, airG, h1, h2, humG }
-    }, ambMaster)
-
-    // 11. Subterranean Cult Hall: Velvet Glottal Male Choir ("Oleum nostrum") + Abyssal Hollow + Dark Breath
+    // 9. Subterranean Cult Hall: Velvet Glottal Male Choir ("Oleum nostrum") + Abyssal Hollow + Dark Breath
     const cult = makeBed(g => {
       const bodyLP = flt('lowpass', 1150, .65)
       bodyLP.connect(g)
@@ -407,7 +362,7 @@ export function createOilAudio(getAudio = () => null) {
       return {}
     }, ambMaster)
 
-    // 12. Bicycle Motion: subtle, realistic rubber tyre roll on asphalt vs soft grass
+    // 10. Bicycle Motion: subtle, realistic rubber tyre roll on asphalt vs soft grass
     const bike = makeBed(g => {
       const tyreLP = flt('lowpass', 320, .65), tyreG = gain(.65)
       loop(brown).connect(tyreLP).connect(tyreG).connect(g)
@@ -416,7 +371,7 @@ export function createOilAudio(getAudio = () => null) {
       return { tyreLP, gritBP, gritG }
     }, ambMaster)
 
-    // 13. Oil-Drum Shortcut ("Genvägen ner"): natural rolling steel-on-pipe + hollow drum + wind rush
+    // 11. Oil-Drum Shortcut ("Genvägen ner"): natural rolling steel-on-pipe + hollow drum + wind rush
     const tub = makeBed(g => {
       const rollBP = flt('bandpass', 210, 1.1), rollG = gain(.72)
       loop(brown).connect(rollBP).connect(rollG).connect(g)
@@ -427,7 +382,7 @@ export function createOilAudio(getAudio = () => null) {
       return { rollBP, rollG, drumBP, drumG, airLP, airG }
     }, ambMaster)
 
-    // 14. Tower Hoist Lift: smooth traction-motor hum + gentle guide-rail roll
+    // 12. Tower Hoist Lift: smooth traction-motor hum + gentle guide-rail roll
     const lift = makeBed(g => {
       const motorLP = flt('lowpass', 240, 1.1)
       const m1 = osc(waves.warm, 74), m2 = osc('sine', 148)
@@ -449,8 +404,8 @@ export function createOilAudio(getAudio = () => null) {
     return {
       ctx, sources, rootNodes, cache, fx,
       ambMaster, sfxMaster, reverbGains, extLPF,
-      plant, flare, steam, cooler, sea, ship, forest, wind, rain, roofRain,
-      truck, room, cult, abyss, dread, bike, tub, lift,
+      flare, steam, cooler, sea, ship, forest, wind, rain, roofRain,
+      truck, cult, abyss, dread, bike, tub, lift,
     }
   }
 
@@ -500,41 +455,36 @@ export function createOilAudio(getAudio = () => null) {
     const occCutoff = 160 + 9340 * pow(1 - clamp(scape.occlusion, 0, 1), 2.8)
     glide(c, 'occ', g.extLPF.frequency, occCutoff, t, .26)
 
-    // ----- 1. Plant machinery -----
-    glide(c, 'pl_g', g.plant.g.gain, .078 * scape.plant.level, t, .5)
-    if (g.plant.p) glide(c, 'pl_p', g.plant.p.pan, scape.plant.pan, t, .28)
-    glide(c, 'pl_f', g.plant.flowLP.frequency, 420 + (1 - scape.plant.heavy) * 240, t, .55)
-
-    // ----- 2. Flares & distillation furnace -----
+    // ----- 1. Flares & distillation furnace -----
     const fl = scape.flare
     glide(c, 'fl_g', g.flare.g.gain, .34 * fl.level, t, .26)
     if (g.flare.p) glide(c, 'fl_p', g.flare.p.pan, fl.pan, t, .2)
     glide(c, 'fl_f', g.flare.subLP.frequency, 180 + fl.surge * 240 + fl.furnace * 90, t, .24)
     glide(c, 'fl_a', g.flare.airG.gain, .11 + fl.surge * .16 + fl.furnace * .12, t, .24)
 
-    // ----- 3. Steam vents -----
+    // ----- 2. Steam vents -----
     glide(c, 'st_g', g.steam.g.gain, .052 * scape.steam.level, t, .28)
     if (g.steam.p) glide(c, 'st_p', g.steam.p.pan, scape.steam.pan, t, .22)
 
-    // ----- 4. Cooling towers -----
+    // ----- 3. Cooling towers -----
     glide(c, 'co_g', g.cooler.g.gain, .11 * scape.cooler.level, t, .4)
     if (g.cooler.p) glide(c, 'co_p', g.cooler.p.pan, scape.cooler.pan, t, .28)
 
-    // ----- 5. Baltic Sea & Eagle S -----
+    // ----- 4. Baltic Sea & Eagle S -----
     glide(c, 'se_g', g.sea.g.gain, .095 * scape.sea.level, t, .5)
     if (g.sea.p) glide(c, 'se_p', g.sea.p.pan, scape.sea.pan, t, .32)
     glide(c, 'sh_g', g.ship.g.gain, .058 * scape.sea.ship, t, .5)
     if (g.ship.p) glide(c, 'sh_p', g.ship.p.pan, scape.sea.pan, t, .32)
 
-    // ----- 6. Nordic Conifer Forest -----
+    // ----- 5. Nordic Conifer Forest -----
     glide(c, 'fo_g', g.forest.g.gain, .052 * scape.forest.level, t, .5)
     if (g.forest.p) glide(c, 'fo_p', g.forest.p.pan, scape.forest.pan, t, .32)
 
-    // ----- 7. Wind & High-Altitude Exposure -----
+    // ----- 6. Wind & High-Altitude Exposure -----
     glide(c, 'wi_g', g.wind.g.gain, .058 * scape.wind.level, t, .45)
     glide(c, 'wi_h', g.wind.highG.gain, .48 * scape.wind.high, t, .45)
 
-    // ----- 8. Rain & Thunder -----
+    // ----- 7. Rain & Thunder -----
     glide(c, 'ra_g', g.rain.g.gain, .082 * scape.rain.level, t, .55)
     glide(c, 'rr_g', g.roofRain.g.gain, .072 * scape.rain.roof, t, .4)
     if (scape.rain.thunder && scape.rain.thunder !== lastThunder) {
@@ -542,7 +492,7 @@ export function createOilAudio(getAudio = () => null) {
       if (scape.rain.level > .05 || scape.rain.roof > .05) g.fx.play('distantThunder', rand(-.55, .55))
     }
 
-    // ----- 9. Live Moving Tanker Trucks -----
+    // ----- 8. Live Moving Tanker Trucks -----
     const tr = scape.truck
     glide(c, 'tr_g', g.truck.g.gain, .125 * tr.level, t, .22)
     if (g.truck.p) glide(c, 'tr_p', g.truck.p.pan, tr.pan, t, .16)
@@ -555,16 +505,7 @@ export function createOilAudio(getAudio = () => null) {
     if (tr.braking && !wasBraking && tr.level > .18) g.fx.play('airBrake', { pan: tr.pan, gain: clamp(tr.level * .85, .15, .75) })
     wasBraking = tr.braking
 
-    // ----- 10. Interior Room Tone -----
-    const rp = ROOM_PROFILES[scape.room.kind] ?? ROOM_PROFILES.none
-    glide(c, 'rm_g', g.room.g.gain, scape.room.level, t, .38)
-    glide(c, 'rm_af', g.room.airLP.frequency, rp[0], t, .4)
-    glide(c, 'rm_ag', g.room.airG.gain, rp[3], t, .4)
-    glide(c, 'rm_h1', g.room.h1.frequency, rp[1], t, .4)
-    glide(c, 'rm_h2', g.room.h2.frequency, rp[1] * 2, t, .4)
-    glide(c, 'rm_hg', g.room.humG.gain, rp[2], t, .4)
-
-    // ----- 11. Subterranean Cult Choir, Abyssal Hollow & Dark Breath -----
+    // ----- 9. Subterranean Cult Choir, Abyssal Hollow & Dark Breath -----
     const cu = scape.cult
     const kneelBoost = cu.kneeling ? (cu.kneelT >= 18.5 ? 1.24 : 1.02 - .18 * min(1, cu.kneelT / 9)) : 1
     glide(c, 'cu_g', g.cult.g.gain, .21 * cu.level * kneelBoost, t, cu.dark ? .12 : .5)
@@ -599,7 +540,7 @@ export function createOilAudio(getAudio = () => null) {
       }
     }
 
-    // ----- 12. Bicycle Motion -----
+    // ----- 10. Bicycle Motion -----
     const bk = scape.bike
     const bSpd = bk.speed
     const rough = bk.surface === 'grass' ? 1 : 0
@@ -608,7 +549,7 @@ export function createOilAudio(getAudio = () => null) {
     glide(c, 'bk_gg', g.bike.gritG.gain, (.09 + rough * .32) * bSpd, t, .15)
     glide(c, 'bk_gf', g.bike.gritBP.frequency, rough ? 1650 : 950, t, .18)
 
-    // ----- 13. Oil-Drum Shortcut ("Genvägen ner") -----
+    // ----- 11. Oil-Drum Shortcut ("Genvägen ner") -----
     const tb = scape.tub
     glide(c, 'tb_g', g.tub.g.gain, tb.active ? .19 : 0, t, .12)
     if (tb.active) {
@@ -621,7 +562,7 @@ export function createOilAudio(getAudio = () => null) {
       glide(c, 'tb_af', g.tub.airLP.frequency, tb.air ? 1350 : 520 + tb.speed * 780, t, .12)
     }
 
-    // ----- 14. Tower Hoist Lift -----
+    // ----- 12. Tower Hoist Lift -----
     const lf = scape.lift
     glide(c, 'lf_g', g.lift.g.gain, lf.moving ? .12 * lf.level : 0, t, .18)
     if (g.lift.p) glide(c, 'lf_p', g.lift.p.pan, lf.pan, t, .18)
@@ -635,10 +576,6 @@ export function createOilAudio(getAudio = () => null) {
     if (scape.plant.level > .3 && !cu.under && !cu.passage && (creakIn -= dt) <= 0) {
       creakIn = rand(18, 38)
       g.fx.play('steelCreak', rand(-.75, .75), min(.5, scape.plant.level * .6))
-    }
-    if (!scape.day && scape.forest.level > .35 && (owlIn -= dt) <= 0) {
-      owlIn = rand(16, 34)
-      g.fx.play('distantOwl', clamp(scape.forest.pan + rand(-.3, .3), -1, 1), min(.6, scape.forest.level * .8))
     }
     if (scape.day && scape.sea.level > .28 && (gullIn -= dt) <= 0) {
       gullIn = rand(11, 24)
@@ -669,7 +606,6 @@ export function createOilAudio(getAudio = () => null) {
     if (!G) return null
     return {
       space: curSpace,
-      plant: +G.plant.g.gain.value.toFixed(4),
       flare: +G.flare.g.gain.value.toFixed(4),
       steam: +G.steam.g.gain.value.toFixed(4),
       cooler: +G.cooler.g.gain.value.toFixed(4),
@@ -678,7 +614,6 @@ export function createOilAudio(getAudio = () => null) {
       forest: +G.forest.g.gain.value.toFixed(4),
       wind: +G.wind.g.gain.value.toFixed(4),
       truck: +G.truck.g.gain.value.toFixed(4),
-      room: +G.room.g.gain.value.toFixed(4),
       cult: +G.cult.g.gain.value.toFixed(4),
       abyss: +G.abyss.g.gain.value.toFixed(4),
       dread: +G.dread.g.gain.value.toFixed(4),
