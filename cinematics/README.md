@@ -100,11 +100,10 @@ bun run storyboard --film trailer2
 ## Arkivet 1975
 
 Eight films for the side mission [Arkivet 1975](../docs/story-mode.md#side-missions). The game that plays them is built
-([how](../docs/architecture/films.md#the-films-of-arkivet-1975-srcstoryfilmsjs-redbookjs)); **the films are still being made**, and each works in the game as soon as its video is there.
-The first six have renderable cuts. Films 7 and 8 have scripts.
-Read [ARKIVET.md](ARKIVET.md) before making a film.
+([how](../docs/architecture/films.md#the-films-of-arkivet-1975-srcstoryfilmsjs-redbookjs)), and all eight films have renderable cuts.
+Read [ARKIVET.md](ARKIVET.md) before making or editing a film.
 
-`bun run films` includes the first six. For one film, the following command makes both the review master and the game copy.
+`bun run films` includes all eight. For one film, the following command makes both the review master and the game copy.
 Specify both paths when overriding the default output. The renderer reads the score from the script's local path if present.
 
 ```sh
