@@ -483,7 +483,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     // the trucks
     player.x = me.x; player.y = me.y; player.z = me.z; player.r = rides.on?.kind === 'van' ? 1.7 : .7
     left.length = 0; for (const q of rides.list) if (q.moved && q !== rides.on) left.push(q)
-    trucks.update(dt, player, left); rides.update(dt, me, standsInWay); carts.update(eyes, clock, fullDetail)
+    trucks.update(dt, player, left); rides.update(dt, me, standsInWay); carts.update(eyes, clock, fullDetail, outside)
     const under = !!mission?.under
     trucks.list.forEach((q, i) => {
       const r = movers[i], on = !q.out; r.g.visible = on && !under
