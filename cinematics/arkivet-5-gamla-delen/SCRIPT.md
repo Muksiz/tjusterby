@@ -11,7 +11,7 @@ The newest and tallest is started, and the first part is switched off, locked an
 
 ## Three.js review cut
 
-The cut enters the recording at 20.2 seconds and follows the 96.1 bpm pulse. Open on the completed cracker. The feed diagram, cake, committee table and gold watch carry the recruitment sequence. The two pumps stop in turn. The music recedes from 23.7 seconds as the cup goes on the shelf and the lamp goes out. Hold the gallery view from 36.2 to 72.4 seconds. The game coordinates put the roof beyond the column. Snow, trees, rust, the tilting portals and the falling column carry the lapse of time. The camera returns through the window to the seedling. The minutes close with a count of parking spaces.
+The cut enters the recording at 20.2 seconds and follows the 96.1 bpm pulse. Open on the completed cracker with the last crane still overhead. The same towers stand in miniature on the cake. The feed diagram, cake, committee table and gold watch carry the recruitment sequence. The operator presses the two stop buttons in turn. The rotors coast to a stop and the pressure needles drop. The music recedes from 23.7 seconds as the cup goes on the shelf and the lamp goes out. Hold the gallery view from 36.2 to 72.4 seconds. The game coordinates put the roof beyond the column. The road stays busy while the paving disappears under moss and snow. The roof gives way in sections and the pipes sag between the leaning portals. The column hits the ground in the storm at 65.35 seconds. The camera returns through the window to the seedling. The minutes close with a count of parking spaces.
 
 [Shot times and Swedish captions](plan.js) · [Staging](main.js)
 

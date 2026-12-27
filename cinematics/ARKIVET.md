@@ -83,7 +83,9 @@ same book that later lies on the desk at home.
 3. **Films 4–6.** Use `reel.js` for the camera, weather, captions and cut clock. In `arkivet-lib/`, `oilkit.js`, `oilunits.js` and
    `oilship.js` are local adaptations of the level geometry. `fabrication.js` reads their buffers into Three.js. Use `actors.js` for the
    crew, cargo, lorries and ledger. Films 4 and 6 share the quay, tanker and chart in `voyage.js`. Films 4 and 5 share Pumphus 3
-   in `oldworks.js`. Film 5's `decay.js` uses the site coordinates relative to the pump house. Its camera stands at the flare gallery.
+   in `oldworks.js`. Film 5's `opening.js` dresses the inauguration and `pumphus.js` handles the pump gauges and the overgrown window.
+   Its camera stands at the flare gallery. `decay.js` places the yard relative to the pump house, `forest.js` grows the woods
+   and thaws the snow, and `pipebridge.js` keeps the pipe spans attached to the leaning trestles.
 4. **Films 7 and 8.** Continue in Three.js via `reel.js` with opt-in shadows, PMREM lighting, Nightfall mipmap DOF and speech subtitles.
    Film 7 (`arkivet-7-bensas-dag/`) uses `bensa.js` for the furry spline-skinned cat, `animals.js` for the fox, pike and frogs, `sets.js` for the canteen, valve, console, forest ruins, Pumphus 3 and candlelit ledger, `refinery.js` for the gate, pipe rack and T-109, and `sound.js` for *Lovely Day* and Foley.
    Film 8 (`arkivet-8-under-raffinaderiet/`) uses `cult.js` for the faceless robes, committee silhouettes, POV hand and ginger tail, `hall.js` for the round stone hall, leaning candle flames and animated red book, `abyss.js` for the iridescent hollow, upward-falling oil and inverted intact `NYA DELEN` refinery, `sets.js` for the corridor, lift, service gallery, 1963 `FARLED` launch, debt board and `Eagle S`, and `sound.js` for *Modern Crusaders* and Foley. The committee stays off screen until film 8.
