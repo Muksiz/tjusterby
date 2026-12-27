@@ -42,15 +42,16 @@ Played once in a game ([story-mode.md](../story-mode.md)), as the intro is and b
 
 ## The films of Arkivet 1975 (`src/story/films.js`, `redbook.js`)
 
-Eight films that play at eight places in the refinery ([story-mode.md](../story-mode.md#side-missions)). Built to [their own plan](../../cinematics/ARKIVET.md), their rendered videos go into `public/films/arkivet-1.mp4` to `arkivet-8.mp4` (not in git). The game needs no change when one is rendered.
+Six films that play at six places in the refinery ([story-mode.md](../story-mode.md#side-missions)). Built to [their own plan](../../cinematics/ARKIVET.md), their rendered videos go into `public/films/arkivet-3.mp4` to `arkivet-8.mp4` (not in git). The game needs no change when one is rendered.
 
-- **The rules** are `createArchive` in `src/story/side.js`: only the next film can start, after `STAY` s at its place (`FILMS_AT` in `world/oil/oilside.js`, compared in height too). What is seen is `films` in `missions.naste.side`, always counted from the first; an old save's `docs` (the boxes of papers that were there before) are dropped. The films' names, book pages and files are `FILMS`, in the same file. No video is named in HTML, or the build would stop at a missing one.
+- **The rules** are `createArchive` in `src/story/side.js`: only the next film can start, after `STAY` s at its place (`FILMS_AT` in `world/oil/oilside.js`, compared in height too). What is seen is `films` in `missions.naste.side`, the files' numbers (`FIRST` and on), always counted from the first; an old save's `docs` (the boxes of papers that were there before) are dropped. The films' names, book pages and files are `FILMS`, in the same file. No video is named in HTML, or the build would stop at a missing one.
 - **Missing films.** A film that isn't rendered, can't be played or fails halfway counts as seen, with no message. The game can't tell why it is missing. One that is still being fetched when the player gets there is waited for `PATIENCE` s at most, while the game goes on.
 - **Fetching** (`createFilms`). They are big, so at most one is fetched, the next, and first when the player is on the way up to it (`onTheWay`). It is let go of when they go far from there or leave the refinery. Nothing is fetched at startup.
 - **Playing** is `showFilm` in `intro.js`, as for nightfall. `filming()` in `main.js` is true meanwhile, so the place stands still.
-- **The red book** at home (`redbook.js`, `redbook.css`, the model in `assets/home/redbook.js`) is there when all eight are counted as seen. It asks for a film only when a page is clicked, and a page whose film is missing does nothing.
+- **Films that belong to the story** rather than to a place are `REELS` in `side.js`, by name (`films.state('sakerhet')`, `films.play('sakerhet')`): the safety film, `public/films/sakerhet.mp4`, started by `tipster.js`. Missing or not, the player gets on.
+- **The red book** at home (`redbook.js`, `redbook.css`, the model in `assets/home/redbook.js`) is there when all six are counted as seen, with the safety film as its first page. It asks for a film only when a page is clicked, and a page whose film is missing does nothing.
 
-`tests/side.test.js` and `films.test.js` test this without any video. To try it in the game, make a short `public/films/arkivet-1.mp4` with FFmpeg.
+`tests/side.test.js` and `films.test.js` test this without any video. To try it in the game, make a short `public/films/arkivet-3.mp4` with FFmpeg.
 
 ## Cinematics (`cinematics/`)
 
@@ -89,11 +90,12 @@ The two-file `example/` film demonstrates the shared interface.
 
 ## Arkivet 1975
 
-The [series guide](../../cinematics/ARKIVET.md) covers the eight scripts. Only films 1 and 2 use the illustrated gallery on a
-Three.js plane. Film 3 begins the six fully 3D films with a separate 1968 refinery set. Film 5 keeps a single fixed view of a film-local model of the old works. The camera, seasonal growth, corrosion and
+The [series guide](../../cinematics/ARKIVET.md) covers the scripts. Drawings on a Three.js plane (`arkivet-lib/print.js`) are now only in
+[the safety film](../../cinematics/sakerhet/SCRIPT.md): `plan.js` is its list of jokes, `work.js`, `people.js` and `tanks.js` draw one each,
+`cast.js` has the people and `sound.js` makes the tune and the noises. Film 3 begins the six fully 3D films with a separate 1968 refinery set. Film 5 keeps a single fixed view of a film-local model of the old works. The camera, seasonal growth, corrosion and
 collapses run on one clock in `arkivet-5-gamla-delen/`. Film 7 uses the game's story refinery for the present-day exteriors.
 Its `refinery.js` starts a private instance of the level with Nightfall's dressing, light and lens. It finds the winding
 staircase from the seventh film marker in `FILMS_AT`. The archive reel composites that renderer's canvas under the same
 lettering as the studio shots. The game itself still plays a single video.
-All eight share `cinematics/arkivet-lib/` and render at 1920 × 1080, 30 fps. `bun run films` writes their game copies
-to `public/films/arkivet-1.mp4` through `arkivet-8.mp4`.
+All six share `cinematics/arkivet-lib/` and render at 1920 × 1080, 30 fps. `bun run films` writes their game copies
+to `public/films/arkivet-3.mp4` through `arkivet-8.mp4`.

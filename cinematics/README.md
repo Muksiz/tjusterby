@@ -97,13 +97,24 @@ bun run render-film --film trailer2
 bun run storyboard --film trailer2
 ```
 
+## The safety film
+
+[sakerhet](sakerhet/SCRIPT.md): the drawn film the player and the whistleblower watch in the changing room, in the look of an
+information film from the sixties. One row in `sakerhet/plan.js` is one joke: delete it, or move it, and the rest follows. It needs
+no song.
+
+```sh
+bun run preview-film --film sakerhet
+bun cinematics/render.js --film sakerhet
+```
+
 ## Arkivet 1975
 
-Eight films for the side mission [Arkivet 1975](../docs/story-mode.md#side-missions). The game that plays them is built
-([how](../docs/architecture/films.md#the-films-of-arkivet-1975-srcstoryfilmsjs-redbookjs)), and all eight films have renderable cuts.
+Six films, numbered 3 to 8 (the first two gave way to the safety film), for the side mission [Arkivet 1975](../docs/story-mode.md#side-missions). The game that plays them is built
+([how](../docs/architecture/films.md#the-films-of-arkivet-1975-srcstoryfilmsjs-redbookjs)), and all six films have renderable cuts.
 Read [ARKIVET.md](ARKIVET.md) before making or editing a film.
 
-`bun run films` includes all eight. For one film, the following command makes both the review master and the game copy.
+`bun run films` includes them all. For one film, the following command makes both the review master and the game copy.
 Specify both paths when overriding the default output. The renderer reads the score from the script's local path if present.
 
 ```sh
@@ -112,8 +123,6 @@ bun cinematics/render.js --film arkivet-3-nattvakten --out ~/Videos/arkivet-3-na
 
 | Film | Year | Plays at | What it tells |
 | --- | --- | --- | --- |
-| 1 [Farleden](arkivet-1-farleden/SCRIPT.md) | 1963 | South-west flare tower, 57 m up (−192, 413) | Surveyors mark a tanker channel and approve a depth they cannot measure |
-| 2 [Nya delen](arkivet-2-nya-delen/SCRIPT.md) | 1964–66 | Hydrogen unit's column, 32 m (−172, −95) | The first crude cargo comes ashore and the plant produces petrol and diesel |
 | 3 [Nattvakten](arkivet-3-nattvakten/SCRIPT.md) | 1968 | Crude distillation column, 65 m (−171, −338) | A chase up a tower while it is being built |
 | 4 [Fyrahundra](arkivet-4-fyrahundra/SCRIPT.md) | 1970 | Vapour recovery by the shore, 19 m (219, −95) | 400 drums are dumped off Africa |
 | 5 [Gamla delen](arkivet-5-gamla-delen/SCRIPT.md) | 1972 to today | Catalytic cracker, 50 m (23, 325) | The old works rust and the forest returns over fifty years in one shot |
@@ -121,10 +130,9 @@ bun cinematics/render.js --film arkivet-3-nattvakten --out ~/Videos/arkivet-3-na
 | 7 [Bensas dag](arkivet-7-bensas-dag/SCRIPT.md) | Today | Roof of tank T-109, 20 m (224, −359) | The canteen's cat has a good day |
 | 8 [Under raffinaderiet](arkivet-8-under-raffinaderiet/SCRIPT.md) | 1966 to today | The round hall under the control building | The cult, what is down there, and a post for the player |
 
-**How it plays.** Film 1 plays when the player has climbed the south-west flare tower. After that each film plays when the player has been at
-its place for some two seconds (x and z in the refinery's metres), in order from 1 to 8. *Dagbok* and the footsteps lead to the next. The ways between them are some 330 to 740 m
+**How it plays.** Each film plays as soon as the player is at its place (x and z in the refinery's metres), in order. *Dagbok* and the footsteps lead to the next. The ways between them are some 330 to 740 m
 on foot, so a bicycle or a van is worth fetching. After it the player stands where they stood, and climbs or jumps down (a fall does no harm). Esc skips a film, and nothing says so. A film that isn't
-rendered is skipped without a word and counts as seen. After film 8 the red book lies on the desk at home, with all eight to see again.
+rendered is skipped without a word and counts as seen. After film 8 the red book lies on the desk at home, with all of them to see again, and the safety film first.
 
 **What it is about.** Tankers bring crude oil from elsewhere to Sköldvik. Näste refines it into petrol, diesel and other products.
 The sounding line at buoy eight measures the depth of the approach to the harbour. It returns beneath the quay in film 8.
@@ -132,7 +140,7 @@ The refinery is the main character: how it was built, how it always wanted to be
 switched off and given back to the forest. The drums run through it as the thing nobody wants to deal with: they pile up behind Pumphus 3, go into the sea in 1970, and
 a second consignment comes back in 1975. The cult has the last film, and only that.
 
-**Rules for all eight**
+**Rules for all of them** (films 1 and 2 are in git history)
 
 - **The view.** One camera, high up where the player stands in film 1, looks over the old part to all the rest. Films 1 and 2 share the same drawing and framing. Film 5 looks across the same yard from the south in 3D using the game coordinates. Film 3 sees it from the other side.
 - **What is a ruin in the game is seen new.** Pumphus 3, the wagons, the small tanks, the settling basin, the pipe portals, the lorry and the column that fell. The player walks past them

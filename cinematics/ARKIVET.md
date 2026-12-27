@@ -4,6 +4,9 @@ For whoever (a person or an AI agent) makes the eight films and puts them in the
 the plot, the places and the rules they share are in [README.md](README.md#arkivet-1975). This page says how to make them. Read also
 CLAUDE.md, the rest of README.md and [nightfall's README](nightfall/README.md), the nearest thing to these films that exists.
 
+> Films 1 and 2 (*Farleden*, *Nya delen*) are gone: [the safety film](sakerhet/SCRIPT.md) took their place in the game, with their drawn look. The
+> six others keep their numbers and files. What this page says of the first two is history; the code is in git.
+
 ## What is decided
 
 Jani has decided these. Don't change them without asking:
@@ -76,8 +79,7 @@ same book that later lies on the desk at home.
 
 ## Production
 
-1. **Films 1 and 2.** The rostrum, lettering and wear live in `arkivet-lib/print.js`. Figures, the book and lorry are in
-   `props.js`. Use `site.js` for the gallery and spruce and `works.js` for the 1964–66 construction stages.
+1. **Drawn films.** The rostrum, lettering and wear live in `arkivet-lib/print.js`, and `sakerhet/cast.js` has the people.
 2. **Film 3.** Start the 3D sequence here. `arkivet-3-nattvakten/set.js` builds the north works and tower.
    Its `props.js` builds the party and the papers. Shared files in `arkivet-lib/` include `crew.js` for the worker heads, `model.js` for instancing and `lens.js` for Nightfall’s HDR lens. The camera, lighting and rain are in `main.js`.
 3. **Films 4–6.** Use `reel.js` for the camera, weather, captions and cut clock. In `arkivet-lib/`, `oilkit.js`, `oilunits.js` and
@@ -149,7 +151,7 @@ What has nothing to copy from: the drawn style, the building sites and cranes (1
 1970s (4, 6), a printing press and a harbour office (6), and how Bensa walks, jumps and stretches in close-up (7): a cat that moves wrongly is noticed at once, so
 study the real thing. Use pictograms for the crowd in film 2. Use 3D extras from film 3 onwards.
 
-**Checking.** Use `bun run storyboard --film arkivet-1-farleden` early and often, look at the sheets yourself, and `inspect` for a shot that is doubtful. Before a
+**Checking.** Use `bun run storyboard --film arkivet-3-nattvakten` early and often, look at the sheets yourself, and `inspect` for a shot that is doubtful. Before a
 film is called finished:
 
 - every beat in the script can be recognised on the storyboard, and the last picture is the script's
