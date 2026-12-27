@@ -69,6 +69,11 @@ describe('the rules', () => {
     expect(B.playing).toBe(false); expect(last).toBe(B.points); expect(B.rows.length).toBe(ROUNDS); expect(slag).toBeLessThanOrEqual(ROUNDS * 2)
     expect(bowlTable(BOWLERS[0].points + 1)[0].you).toBe(true); expect(raceTable(RIDERS[0].time - 1)[0].you).toBe(true)
   })
+  test('the bowling left as the barrel hits the wall, and begun again: the wall stops the next one too', () => {
+    const walls = [], B = createBowling(w => { if (w === 'vagg') walls.push(w) })
+    const throwOne = () => { B.start(); B.steer(1.36, 0, 0); B.roll(); for (let k = 0; k < 900 && B.phase === 'rullar' && !B.barrel.stopped; k++) B.step(1 / 60) }
+    throwOne(); expect(walls.length).toBe(1); expect(B.phase).toBe('rullar'); B.stop(); throwOne(); expect(walls.length).toBe(2)
+  })
   test('a picture: of what is in the middle and near enough, or zoomed at', () => {
     const e = { x: 0, y: 1.7, z: 0, yaw: 0, pitch: 0, fov: 68 }, at = z => ({ x: 0, y: 1.7, z })
     expect(shows(e, at(-6), .7, .06)).toBe('bra'); expect(shows(e, at(-40), .7, .06)).toBe('liten'); expect(shows({ ...e, fov: 14 }, at(-40), .7, .06)).toBe('bra'); expect(shows(e, at(6), .7)).toBe(null)

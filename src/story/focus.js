@@ -10,12 +10,13 @@ import { touching } from '../touch.js'
 
 const EVERY = 100
 
-// page: the window; touch(): fingers are used. { away, times (how often the player has gone), on(fn): fn(away) at every change, check() }
+// page: the window; touch(): fingers are used. { away, times (how often the player has gone), on(fn): fn(away) at every change, until what it returns is called, check() }
 export function createFocus(page = globalThis, touch = touching) {
   const doc = page.document, told = [], gone = () => doc.hidden || !touch() && !doc.hasFocus()
   const F = {
     away: gone(), times: 0,
-    on(fn) { told.push(fn) },
+    // (returns what stops it: whoever is told for a while only, as a film, must)
+    on(fn) { told.push(fn); return () => { const i = told.indexOf(fn); if (i >= 0) told.splice(i, 1) } },
     check() {
       const now = gone()
       if (now === F.away) return
@@ -31,7 +32,7 @@ export function createFocus(page = globalThis, touch = touching) {
   page.setInterval(F.check, EVERY)
   return F
 }
-export const focus = globalThis.document?.hasFocus ? createFocus() : { away: false, times: 0, on() {}, check() {} }
+export const focus = globalThis.document?.hasFocus ? createFocus() : { away: false, times: 0, on: () => () => {}, check() {} }
 
 // the blur over everything (index.html #frost): a popover, so it lies over open dialogs too
 export function frost(on) {

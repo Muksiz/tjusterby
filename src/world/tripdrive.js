@@ -107,39 +107,39 @@ export function createTripDrive(d) {
     // what first person moves in (firstperson.js env), with the corridor joined to the board's own
     join(env) {
       if (!trip) return env
-      const B = { surface: env.surface, solids: env.solids, carSolids: env.carSolids ?? env.solids, water: env.water, level: env.level, bounds: env.bounds, vehicles: env.vehicles, hit: env.onVehicleHit }, [ox, oz] = trip.off, T = trip
+      const B = { surface: env.surface, solids: env.solids, carSolids: env.carSolids ?? env.solids, water: env.water, level: env.level, bounds: env.bounds, vehicles: env.vehicles, hit: env.onVehicleHit }, T = trip, off = trip.off
       const inBoard = (x, z) => x >= B.bounds.x0 && x <= B.bounds.x1 && z >= B.bounds.z0 && z <= B.bounds.z1
       env.surface = {
-        ground: (x, z) => onBoard(x, z) ? B.surface.ground(x, z) : T.plan.ground(x - ox, z - oz),
-        at: (x, z, top, contact) => onBoard(x, z) ? B.surface.at(x, z, top, contact) : T.surface.at(x - ox, z - oz, top, contact),
-        wheel: (x, z, top, contact) => onBoard(x, z) ? B.surface.wheel(x, z, top, contact) : T.surface.wheel(x - ox, z - oz, top, contact),
-        deck: (y, x, z) => onBoard(x, z) ? B.surface.deck(y, x, z) : T.surface.deck(y, x - ox, z - oz),
+        ground: (x, z) => onBoard(x, z) ? B.surface.ground(x, z) : T.plan.ground(x - off[0], z - off[1]),
+        at: (x, z, top, contact) => onBoard(x, z) ? B.surface.at(x, z, top, contact) : T.surface.at(x - off[0], z - off[1], top, contact),
+        wheel: (x, z, top, contact) => onBoard(x, z) ? B.surface.wheel(x, z, top, contact) : T.surface.wheel(x - off[0], z - off[1], top, contact),
+        deck: (y, x, z) => onBoard(x, z) ? B.surface.deck(y, x, z) : T.surface.deck(y, x - off[0], z - off[1]),
       }
       const both = (b, t) => ({
         count: b.count + t.count,
-        push(x, z, r, o) {
-          if (onBoard(x, z)) return b.push(x, z, r, o)
-          const n = t.push(x - ox, z - oz, r, o)
-          o.x += ox; o.z += oz
+        push(x, z, r, o, feet, head) {
+          if (onBoard(x, z)) return b.push(x, z, r, o, feet, head)
+          const n = t.push(x - off[0], z - off[1], r, o, feet, head)
+          o.x += off[0]; o.z += off[1]
           return n
         },
-        hit: (x, z, r) => onBoard(x, z) ? b.hit(x, z, r) : t.hit(x - ox, z - oz, r),
+        hit: (x, z, r, y) => onBoard(x, z) ? b.hit(x, z, r, y) : t.hit(x - off[0], z - off[1], r, y),
       })
       env.solids = both(B.solids, T.solids)
       env.carSolids = both(B.carSolids, T.solids)
       env.walls = both(env.walls ?? B.solids, T.walls ?? T.solids)
-      env.water = (x, z) => onBoard(x, z) ? !!B.water?.(x, z) : T.plan.land.isWater(x - ox, z - oz)
-      env.level = (x, z) => onBoard(x, z) ? B.level?.(x, z) ?? -Infinity : T.plan.level(x - ox, z - oz)
+      env.water = (x, z) => onBoard(x, z) ? !!B.water?.(x, z) : T.plan.land.isWater(x - off[0], z - off[1])
+      env.level = (x, z) => onBoard(x, z) ? B.level?.(x, z) ?? -Infinity : T.plan.level(x - off[0], z - off[1])
       // (out of a board only by the road: its edge is shut elsewhere, as it always was)
       env.bounds = { ...B.bounds, has: (x, z) => {
         if (inBoard(x, z)) return true
         T.place(x, z, q)
         if (onBoard(x, z)) return Math.abs(q.u) < GATE
-        return rules.inCorridor(x - ox, z - oz)
+        return rules.inCorridor(x - off[0], z - off[1])
       } }
       env.vehicles = (x, z, y, r, out) => {
         if (typeof B.vehicles === 'function') B.vehicles(x, z, y, r, out)
-        if (shown.on) T.traffic.near(x, z, y, r, out, ox, oz)
+        if (shown.on) T.traffic.near(x, z, y, r, out, off[0], off[1])
         return out
       }
       env.onVehicleHit = (obs, nx, nz, kmh) => { if (obs.trip) T.traffic.hit(obs.ref, nx, nz, kmh); else B.hit?.(obs, nx, nz, kmh) }

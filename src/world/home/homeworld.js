@@ -2,6 +2,7 @@
 // Built when the player walks in and disposed of on the way out; the map is unloaded while it is on show (index.js).
 // 1 unit = 1 metre. Owns its own scene, sunlit skylight shadow lighting, first-person walking/sitting
 // controls, interactive multi-person backyard swing, sunlit hammock, sauna löyly steam, and the dog’s daily routine.
+import { viewHeight } from '../viewheight.js'
 import { cameraPosition, exp, positionWorld, vec2, uniform, renderGroup, fog, lights, step, min, max } from 'three/tsl'
 import { createSurfaces, loadLight, ROOM, paintSurfaces } from '../../assets/home/surfaces.js'
 import { surroundingsSteps } from '../../assets/home/surroundings.js'
@@ -254,6 +255,7 @@ export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
   function standUp(now = reduce) {
     if (!sitting) return false
     // (the eyes glide back first: update)
+    if (sitting === 'computer' && now) { sitting = null; glide.at = 0; glide.dir = 0; pushState(true); return true }
     if (sitting === 'computer') { if (glide.dir > 0) { glide.dir = -1; pushState(true) } return true }
     if (sitting === 'hammock' || sitting === 'bed') {
       const hm = sitting === 'hammock'
@@ -575,7 +577,7 @@ export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
       outdoors.at.copy(sun.position).sub(sun.target.position).normalize()
       outdoors.sun.copy(sun.color).multiplyScalar(sun.intensity)
       outdoors.zenith.copy(scene.background).lerp(hemi.color, .5).multiplyScalar(hemi.intensity * .8)
-      outdoors.px = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(200, el.clientHeight || 800)
+      outdoors.px = 2 * Math.tan(camera.fov * Math.PI / 360) / viewHeight(el)
       view.update(renderer, reduce ? 0 : clock, reduce ? 0 : dt, camera.position, climate, outdoors)
     }
     arch.glowMat.emissiveIntensity = .15 + lamps * 1.45
@@ -618,6 +620,7 @@ export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     S.dispose()
     const geos = new Set(), mats = new Set()
     scene.traverse(o => {
+      if (o.isInstancedMesh) o.dispose()
       if (o.geometry) geos.add(o.geometry)
       for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (m) mats.add(m)
     })

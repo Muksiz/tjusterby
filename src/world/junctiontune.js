@@ -80,7 +80,8 @@ export function moveNode(N, nd, dx, dz, ease0 = EASE) {
       // folds back on itself; those dropped, over the stretch it eased and as far again as it moved)
       const end = P[atStart ? 0 : n - 1], keep = P.map(() => true)
       let far = 0
-      for (let k = 1; k < n; k++) {
+      // (never its other end)
+      for (let k = 1; k < n - 1; k++) {
         const i = atStart ? k : n - 1 - k
         if (s[i] > ease + Math.hypot(dx, dz)) break
         const d = Math.hypot(P[i][0] - end[0], P[i][1] - end[1])

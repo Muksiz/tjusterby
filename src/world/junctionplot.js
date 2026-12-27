@@ -68,7 +68,7 @@ export function plotSvg(N, shapes, C, R, { size = 800, label = () => '', pick = 
 // whether two polylines cross (not just touch at their ends)
 function crosses(P, Q) {
   const s = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
-  for (let i = 1; i < P.length - 1; i++) for (let j = 1; j < Q.length - 1; j++) {
+  for (let i = 1; i < P.length; i++) for (let j = 1; j < Q.length; j++) {
     const a = P[i - 1], b = P[i], c = Q[j - 1], d = Q[j]
     if (s(a, b, c) * s(a, b, d) < 0 && s(c, d, a) * s(c, d, b) < 0) return true
   }

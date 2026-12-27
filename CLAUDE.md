@@ -19,6 +19,8 @@ Read the parts your task touches before you start:
   films): read only the one you need. Update them when the code's structure changes.
 - [docs/game-design.md](docs/game-design.md): how the game plays. Update it when gameplay changes.
 - [docs/story-mode.md](docs/story-mode.md): the story: its plan, what is built and the first mission. Update it when the story changes.
+- [docs/pitfalls.md](docs/pitfalls.md): kinds of mistakes this code has had (stale state, leaks, signs, saves) and how to avoid
+  them. Read it before writing or reviewing code, and add to it when you fix a kind that may come back.
 - [docs/optimisations_tricks.md](docs/optimisations_tricks.md): how to keep the frame rate up (main thread, three.js,
   GPU, data), and how to measure it. Read it before writing code that runs every frame or adds things to draw.
 

@@ -198,9 +198,9 @@ function build(A) {
   else hit(A, hp, t, { type: 'bandpass', f: 2500, d: .5, vol: .08 })
   all.gain.setTargetAtTime(1, t + .2, .3)
   // the cassette's wow (a slow drift) and flutter (a fast tremble), in cents, into each note's detune (voice)
-  const wow = ctx.createGain(); wow.gain.value = 1
-  for (const [f, c] of [[.55, 22], [7.3, 7]]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = f; g.gain.value = c; o.connect(g).connect(wow); o.start() }
-  const nodes = { ctx, music, all, hiss, hp, lp, hg, ws, drop, crk, wow }
+  const wow = ctx.createGain(), sway = []; wow.gain.value = 1
+  for (const [f, c] of [[.55, 22], [7.3, 7]]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = f; g.gain.value = c; o.connect(g).connect(wow); o.start(); sway.push(o) }
+  const nodes = { ctx, music, all, hiss, sway, hp, lp, hg, ws, drop, crk, wow }
   setPoor(nodes, R.poor)
   return nodes
 }
@@ -273,10 +273,11 @@ export function radio(kind, poor = false) {
   const style = kind && STYLE_OF[kind], tape = !!station.tape
   if (R && R.style === style && R.tape === tape) { radioPoor(poor); return }
   if (R?.nodes) {
-    const { ctx, all, hiss } = R.nodes
-    all.gain.setTargetAtTime(.0001, ctx.currentTime, .15); hiss.stop(ctx.currentTime + 1)
+    const { ctx, all, hiss, sway } = R.nodes
+    all.gain.setTargetAtTime(.0001, ctx.currentTime, .15); for (const o of [hiss, ...sway]) o.stop(ctx.currentTime + 1)
     setTimeout(() => all.disconnect(), 1200)
   }
+  clearTimeout(newsTimer)
   if (R?.reading) { window.speechSynthesis?.cancel(); R.reading = false }
   R = style ? { style, poor: !!poor, tape } : null
   duckAmb(!!R)
@@ -284,7 +285,7 @@ export function radio(kind, poor = false) {
 }
 
 // ---------- the news ----------
-let voices = []
+let voices = [], newsTimer = 0
 const loadVoices = () => { voices = (window.speechSynthesis?.getVoices() || []).filter(v => /^sv/i.test(v.lang) && v.localService) }
 if (window.speechSynthesis) { loadVoices(); speechSynthesis.addEventListener?.('voiceschanged', loadVoices) }
 function endNews() {
@@ -308,9 +309,10 @@ export function radioNews(text) {
   if (voices.length && level > .01) {
     const u = new SpeechSynthesisUtterance(`${station.say}. Nyheter. ${text}`)
     u.voice = voices[0]; u.lang = voices[0].lang; u.rate = 1.05; u.volume = Math.min(1, level * 1.4)
-    u.onend = u.onerror = () => { readingUntil = performance.now() + 600 }
+    const mine = R
+    u.onend = u.onerror = () => { if (R === mine) readingUntil = performance.now() + 600 }
     readingUntil = performance.now() + 30000
-    setTimeout(() => speechSynthesis.speak(u), 700)
+    newsTimer = setTimeout(() => speechSynthesis.speak(u), 700)
   }
   return true
 }

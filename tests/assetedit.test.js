@@ -15,6 +15,10 @@ const SRC = [
 const at = (line, n = 0) => { const l = SRC.split('\n')[line - 1]; let c = -1; for (let i = 0; i <= n; i++) c = l.indexOf('part(', c + 1); return [line, c + 1] }
 
 describe('asset editor: finding a part in the source', () => {
+  test('a comment inside a call holds no arguments, and one never closed is an error', () => {
+    const S = 'part(a, /* b, (c */ d, // e, f\n g)'
+    expect(findCall(S, 0).args).toHaveLength(3); expect(() => findCall('part(a, /* b', 0)).toThrow()
+  })
   test('a call and its arguments, brackets, strings and comments skipped', () => {
     const call = findCall(SRC, indexOf(SRC, ...at(2)))
     expect(call.name).toBe('part')

@@ -54,7 +54,7 @@ export function createDay(u, { box, low = false }) {
     const cam = new THREE.OrthographicCamera(lo[0], hi[0], hi[1], lo[1], 0, hi[2] - lo[2])
     cam.matrixAutoUpdate = false; cam.matrix.makeBasis(right, up, SUN_AT).multiply(new THREE.Matrix4().makeTranslation(0, 0, hi[2])); cam.matrixWorldNeedsUpdate = true
     const was = renderer.getRenderTarget(); renderer.setRenderTarget(rt); renderer.render(scene, cam); renderer.setRenderTarget(was)
-    drawn.value = 1; mats.solid.dispose(); mats.grate.dispose()
+    drawn.value = 1; mats.solid.dispose(); mats.grate.dispose(); for (const c of casters) c.material?.dispose()
   }
 
   // ----- the light -----

@@ -126,6 +126,8 @@ matter: on a fast GPU most frames are limited by the main thread, and the traffi
   the same frame: use the sizes kept by `resize()` (`VW`, `VH`) and the cached canvas rect (`rectOf()`). Write a style
   only when its value changes (`overlay.js` keeps the last `transform` and `opacity` of each label). Animate with
   `transform` and `opacity` only.
+  The first-person places read their view's height through `viewHeight(el)` (`src/world/viewheight.js`), which a
+  `ResizeObserver` keeps up to date.
 - **UI at its own pace.** The panel updates at 10 Hz (`main.js`), not every frame, through helpers that skip unchanged
   text. Keep it that way: never touch the DOM for every vehicle every frame.
 
@@ -152,6 +154,14 @@ matter: on a fast GPU most frames are limited by the main thread, and the traffi
 - **No `mix()` or `smoothstep()` of plain numbers in TSL.** Firefox's WebGPU can't work them out: it refuses the shader, and
   what is painted with it isn't drawn, with only an error in the console. Work such a number out in JavaScript, or write it as
   sums and products. Chromium and WebGL 2 don't show the fault (`tests/webgpu-materials.test.js` looks for it).
+- **Give back what the GPU holds.** Geometries, materials, textures and render targets stay until `dispose()`, and removing
+  a mesh from the scene does not free them. Easy to forget: an `InstancedMesh`'s own buffers, textures only a shader node
+  uses, the shadow casters' materials, what a module keeps in a cache. Key a cache on objects with a `WeakMap`.
+- **Skip what is off, in the shader too.** `select()` and `mix()` work out both sides. An effect that is mostly off (wet roads,
+  the sun's reflection in glass) goes in a `Fn` with an `If` on its uniform (`glints.js`). Take texture samples that need
+  derivatives outside the `If`.
+- **Nothing moving, nothing to do.** Animation of what is asleep, hidden or far off is skipped before the work, not after, and
+  a buffer that did not change is not uploaded again.
 - **Triangles:** most of the frame's 2–4 million are terrain, forest and houses, already in LOD chunks. New models: a
   few hundred triangles for anything that appears hundreds of times; detail close up only (as the
   houses' near trim).

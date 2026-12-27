@@ -237,7 +237,7 @@ export function buildGulls(scene, at = (x, z) => [x, z], ground = () => 0) {
     gulls.push({ cx, cz, rad: r.range(30, 90), y: r.range(26, 60), w: r.range(.12, .25) * (r() < .5 ? -1 : 1), ph: r() * 6 })
   }
   // asleep: how far the flock has settled, 0 all flying .. 1 all asleep; each gull goes down in its own half of that
-  let asleep = 0, last = null
+  let asleep = 0, last = null, slept = false
   const gone = i => { proxies[i].visible = false; o.scale.setScalar(0); o.updateMatrix(); flock.set(i, o.matrix, REST) }
   function update(t, night = 0, still = false, dark = null) {
     const to = night > .5 ? 1 : 0
@@ -246,6 +246,9 @@ export function buildGulls(scene, at = (x, z) => [x, z], ground = () => 0) {
     if (still || last == null) asleep = to
     else asleep = clamp(asleep + Math.sign(to - asleep) * Math.max(0, t - last) / SETTLE, 0, 1)
     last = t
+    // (all night nothing of them changes)
+    if (asleep === 1 && slept) return
+    slept = asleep === 1
     for (const m of Object.values(flock.meshes)) m.visible = asleep < 1
     gulls.forEach((k, i) => {
       const s01 = clamp(asleep * 2 - i / (GULLS - 1), 0, 1), down = s01 * s01 * (3 - 2 * s01)

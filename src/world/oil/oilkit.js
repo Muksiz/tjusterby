@@ -16,12 +16,11 @@ export const PAINT = {
   worn: paint(0xc9b894, .3, { rust: .5 }), worn2: paint(0x9a9f9e, .4, { rust: .46 }), iron: paint(0x7a4a30, .15, { rust: .85 }), beam: paint(0x2f5f9f, .4), silver: paint(0xb9bfc0, .8), orange: paint(0xd9702a, .3),
   hot: paint(0xff7a1c, 0, { glow: 1 }), ember: paint(0xff4a0c, 0, { glow: .6 }), warm: paint(0xffd9a0, 0, { glow: .8 }), cool: paint(0xe4f4ff, 0, { glow: .8 }), window: paint(0xffc97a, 0, { glow: .32 }), beacon: paint(0xff2410, 0, { glow: 1 }),
 }
-const rusty = new Map()
+const rusty = new WeakMap()
 // a paint as decades out in the rain leave it
-export function rusted(p, k = 1) {
-  const key = p
-  let m = rusty.get(key)
-  if (!m) rusty.set(key, m = { ...p, rust: 255 * k * (p === PAINT.conc || p === PAINT.conc2 || p === PAINT.brick ? .3 : 1) | 0, gloss: p.gloss * .3 | 0, glow: 0 })
+export function rusted(p) {
+  let m = rusty.get(p)
+  if (!m) rusty.set(p, m = { ...p, rust: 255 * (p === PAINT.conc || p === PAINT.conc2 || p === PAINT.brick ? .3 : 1) | 0, gloss: p.gloss * .3 | 0, glow: 0 })
   return m
 }
 

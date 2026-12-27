@@ -490,6 +490,11 @@ describe('under the control building', () => {
     const n = d.said.length; d.run(5, me); expect(d.C.flash(me)).toBe(false); d.run(5, out); expect(d.said).toHaveLength(n); expect(d.C.open).toBe(true); expect(d.C.may).toBe(false)
     expect(begin(restoreStory({ ...freshStory(), missions: { naste: d.kept } }).missions.naste).C.open).toBe(true)
   })
+  test('the dark ends for one who has backed as far out into the passage as it goes', () => {
+    const { C, run } = down(), o = { x: PASSAGE.x, z: PASSAGE.stairs - 1 }
+    expect(C.flash(floor)).toBe(true); C.push(o, PASSAGE.y, .35)
+    run(FLASHES.length * (ALONE + 1) + 10, { x: o.x, y: PASSAGE.y, z: o.z, yaw: 0 }); expect(C.dark).toBe(false)
+  })
   test('a picture: the lights go, they come nearer at each flash, and then the candles burn as if nothing had happened', () => {
     const { C, said, kept, run } = down(), near = () => Math.min(...C.figures.map(f => Math.hypot(f.x - floor.x, f.z - floor.z)))
     expect(C.flash({ ...floor, y: 0 })).toBe(false); expect(C.flash(floor)).toBe(true); expect(C.dark).toBe(true); expect(C.may).toBe(false); let was = near()

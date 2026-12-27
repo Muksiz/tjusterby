@@ -3,6 +3,8 @@
 // what it is made of is assets/bath/. This file runs it: the sun and the sky over it, which rooms are drawn, the mirrored
 // picture in the water, the rooms' pictures in what shines, the rings round a swimmer, and what one can do there.
 // 1 unit = 1 metre.
+import { viewHeight } from '../viewheight.js'
+import { emptyScene } from '../unload.js'
 import * as THREE from 'three/webgpu'
 import { cameraPosition, exp, float, fog, lights, max, mix, positionWorld, select } from 'three/tsl'
 import { paintSurfaces } from '../../assets/home/surfaces.js'
@@ -498,7 +500,7 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
       t.sun.value.copy(u.sunLight.value).multiplyScalar(.95); t.sunAt.value.copy(corner.copy(sun.position).sub(sun.target.position).normalize())
       t.zenith.value.copy(scene.background).lerp(hemi.color, .35).multiplyScalar(.05 + .62 * fill + .25 * direct + flash)
       town.tint.value.copy(scene.background).lerp(hemi.color, .6).multiplyScalar(.04 + .58 * fill + .24 * direct + flash)
-      t.px.value = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(200, el.clientHeight || 800)
+      t.px.value = 2 * Math.tan(camera.fov * Math.PI / 360) / viewHeight(el)
       townState.winter = c.winter; townState.autumn = c.autumn; townState.lamps = c.lamps * .55 + night * .75; townState.thick = 1 / ((2700 - c.cloud * 1100) * (1 - c.mist) ** 2 + 60 * c.mist); townState.reduce = reduce
       town.update(dt, eyes, townState)
       if (renderer && (!shaded || shaded.distanceToSquared(t.sunAt.value) > 2e-5)) { shaded = (shaded ?? new THREE.Vector3()).copy(t.sunAt.value); town.shadows.draw(renderer, shaded) }
@@ -522,10 +524,7 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     mirror?.dispose(); for (const s of shots) s.dispose()
     for (const r of Object.values(rooms)) r.extra.dispose?.()
     town.dispose(); water.dispose(); S.dispose(); spray.dispose(); effects.dispose()
-    const geos = new Set(), mats = new Set()
-    scene.traverse(o => { if (o.geometry) geos.add(o.geometry); for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (m) mats.add(m) })
-    for (const g of geos) g.dispose()
-    for (const m of mats) m.dispose()
+    emptyScene(scene)
     if (renderer) { renderer.toneMappingExposure = exposure0; renderer.shadowMap.enabled = !low() }
     sun.shadow?.map?.dispose?.()
     scene.clear()

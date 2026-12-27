@@ -50,11 +50,12 @@ export function showScenes(box, to, base = import.meta.env.BASE_URL) {
   const entry = Object.assign(document.createElement('div'), { className: 'entry', way: to ?? '', going: false }), t0 = performance.now()
   entry.setAttribute('aria-hidden', 'true')
   box.prepend(entry)
+  let up1 = 0 // (how many have come up)
   const add = async (scene, i) => {
     const img = Object.assign(new Image(), { alt: '', src: `${base}entry/${scene}.webp` })
     try { await img.decode() } catch { return } // (a picture that doesn't come is passed over)
     if (!entry.isConnected) return
-    img.className = i ? i % 2 ? 'back' : '' : 'first'
+    img.className = up1++ ? i % 2 ? 'back' : '' : 'first'
     img.style.setProperty('--wait', `${Math.max(0, i * EACH_MS - (performance.now() - t0))}ms`)
     // (the ones under it let go of once it covers them: they are big, and never seen again)
     img.addEventListener('animationend', e => { if (e.animationName === 'entryfade') while (img.previousSibling) img.previousSibling.remove() })

@@ -260,6 +260,7 @@ export function createRoadTool(ctx, on = {}) {
   }
   function onMove(e) {
     shift = e.shiftKey
+    if (drag && !(e.buttons & 1)) onCancel()
     const p = ctx.ground(e.clientX, e.clientY)
     cursor = p
     if (tool === 'upgrade' || tool === 'bulldoze') {
@@ -280,6 +281,8 @@ export function createRoadTool(ctx, on = {}) {
     const p = ctx.ground(e.clientX, e.clientY)
     if (p) click(p)
   }
+  // (the pointer taken away mid-drag, or let go of outside: nothing more is torn down or rebuilt)
+  function onCancel() { down = null; shift = false; if (drag) { drag = null; controls.enabled = true } }
   const onMenu = e => { if (e.target === el) e.preventDefault() }
   function onKey(e) {
     shift = e.shiftKey
@@ -288,6 +291,8 @@ export function createRoadTool(ctx, on = {}) {
   box.addEventListener('pointerdown', onDown, true)
   addEventListener('pointermove', onMove)
   addEventListener('pointerup', onUp)
+  addEventListener('pointercancel', onCancel)
+  addEventListener('blur', onCancel)
   box.addEventListener('contextmenu', onMenu, true)
   addEventListener('keydown', onKey, true)
   addEventListener('keyup', onKey, true)
@@ -302,6 +307,8 @@ export function createRoadTool(ctx, on = {}) {
       box.removeEventListener('pointerdown', onDown, true)
       removeEventListener('pointermove', onMove)
       removeEventListener('pointerup', onUp)
+      removeEventListener('pointercancel', onCancel)
+      removeEventListener('blur', onCancel)
       box.removeEventListener('contextmenu', onMenu, true)
       removeEventListener('keydown', onKey, true)
       removeEventListener('keyup', onKey, true)

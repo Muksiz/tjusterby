@@ -160,7 +160,7 @@ export function asphaltOn(L, rings) {
   // (a small road that a dirt road's end narrows to runs on under the end, which fades out over it: roadends.js)
   const tips = Object.values(nodes).filter(nd => nd.over), tip = (x, z) => tips.some(nd => Math.hypot(nd.x - x, nd.z - z) < nd.over + .5)
   const cut = cutCorners(L)
-  const on = (x, z) => (L.roadD(x, z) <= 0 && L.beds.distAt(x, z) <= 0 && !past(x, z) && !tip(x, z) && !cut(x, z)) || fills.at(x, z) || rings.some(n => Math.abs(n.x - x) < 12 && Math.hypot(n.x - x, n.z - z) < n.ring.ro)
+  const on = (x, z) => (L.roadD(x, z) <= 0 && L.beds.distAt(x, z) <= 0 && !past(x, z) && !tip(x, z) && !cut(x, z)) || fills.at(x, z) || rings.some(n => Math.abs(n.x - x) < n.ring.ro && Math.hypot(n.x - x, n.z - z) < n.ring.ro)
   // whether the road nearest (x, z) has asphalt: a dirt road's edge has none to blend into
   const bare = r => ['grus', 'sten'].includes(segs[r.segs?.[0]]?.type), some = b => roadBeds(L.roads.filter(r => bare(r) === b), 12)
   let dirt = null, tar = null
