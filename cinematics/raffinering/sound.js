@@ -20,9 +20,9 @@ export async function soundtrack() {
   hall.buffer = echo
   const wet = x.createGain(); wet.gain.value = 0.32
   hall.connect(wet).connect(out)
-  const music = x.createGain(); music.gain.value = 0.62
+  const music = x.createGain(); music.gain.value = 2.1
   music.connect(out); music.connect(hall)
-  const noises = x.createGain(); noises.gain.value = 0.9
+  const noises = x.createGain(); noises.gain.value = 1.9
   noises.connect(out); noises.connect(hall)
   const hiss = x.createBuffer(1, RATE * 3, RATE), h = hiss.getChannelData(0)
   for (let i = 0; i < h.length; i++) h[i] = rnd() * 2 - 1
@@ -53,14 +53,16 @@ export async function soundtrack() {
   }
 
   // ----- the band -----
-  const piano = (at, m, long = 0.9, v = 0.12, pan = -0.15) => {
+  const piano = (at, m, long = 0.9, loud = 0.12, pan = -0.15) => {
+    const v = loud * 1.8
     const f = hz(m), body = shape(at, long, v, 0.006, music, pan), carrier = osc(at, long, f, body), bend = shape(at, long * 0.6, f * 1.3, 0.002, carrier.frequency)
     // (what shape() sends on goes to a panner first, which an audio parameter takes as well)
     osc(at, long * 0.6, f * 2, bend)
     osc(at, long * 0.2, f * 7, shape(at, long * 0.2, v * 0.12, 0.002, music, pan))
   }
-  const bass = (at, m, long = 0.42, v = 0.34) => { const g = shape(at, long, v, 0.012, music); osc(at, long, hz(m), g, 'triangle'); osc(at, long, hz(m - 12), shape(at, long, v * 0.5, 0.012, music)) }
-  const whistle = (at, m, long = 0.4, v = 0.1) => {
+  const bass = (at, m, long = 0.42, loud = 0.34) => { const v = loud * 0.6; const g = shape(at, long, v, 0.012, music); osc(at, long, hz(m), g, 'triangle'); osc(at, long, hz(m - 12), shape(at, long, v * 0.5, 0.012, music)) }
+  const whistle = (at, m, long = 0.4, loud = 0.1) => {
+    const v = loud * 1.6
     const g = shape(at, long + 0.12, v, 0.035, music, 0.2), o = osc(at, long + 0.12, hz(m), g), wob = x.createOscillator(), deep = x.createGain()
     wob.frequency.value = 5.6; deep.gain.setValueAtTime(0, at); deep.gain.linearRampToValueAtTime(hz(m) * 0.012, at + long)
     wob.connect(deep).connect(o.frequency); wob.start(at); wob.stop(at + long + 0.14)
@@ -143,5 +145,11 @@ export async function soundtrack() {
   engine(54.45, 2.7, 60, 0.27, 118); plop(54.35, 420, 0.25)
   ;[57.05, 57.37, 57.69].forEach((at, i) => { thump(at, 0.4 - i * 0.07, 150 - i * 20); engine(at, 0.2, 72 - i * 13, 0.3, 48); air(at, 0.22, 0.24 - i * 0.05, 900, 380, { attack: 0.006 }) })
   air(58.05, 0.8, 0.09, 2300, 700, { attack: 0.04 }); squeak(57.95, 0.18, 900, 0.02)
-  return wav(await x.startRendering())
+  const sum = await x.startRendering()
+  // (as loud as other films, the few hard knocks rounded off)
+  let power = 0
+  for (let c = 0; c < 2; c++) for (const v of sum.getChannelData(c)) power += v * v
+  const gain = 0.105 / Math.sqrt(power / sum.length / 2)
+  for (let c = 0; c < 2; c++) { const d = sum.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] = 0.92 * Math.tanh(d[i] * gain) }
+  return wav(sum)
 }
