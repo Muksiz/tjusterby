@@ -568,7 +568,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
   for (const s of site.spots) if (s.sit) s.at = s.seat ? [s.x + s.sit[0], s.y + s.sit[1], s.z + s.sit[2]] : [s.x + (s.sit[0] - 10.7), s.y + 1.25, s.z + (s.sit[2] + 1.1)]
   say(true)
   return {
-    scene, get fov() { return outside ? CHASE_FOV : OIL_FOV }, zoomed: OIL_ZOOMED, update, hear, interact, getInOut, toggleView,
+    scene, get fov() { return outside ? CHASE_FOV : mission?.bowling ? 36 : OIL_FOV }, zoomed: OIL_ZOOMED, update, hear, interact, getInOut, toggleView,
     // what stands over the view of the van seen from outside (from inside it is on the dash): { speed, gear }, or null
     get speedo() { const q = rides.on; if (!outside || !q) return null; const n = Math.round(Math.abs(q.v) * 3.6); return { speed: String(n), gear: gearOf(q) } },
     standUp, leave() {},
