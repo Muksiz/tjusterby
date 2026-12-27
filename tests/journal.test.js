@@ -10,7 +10,7 @@ const entries = s => s.groups.flatMap(g => g.entries)
 
 describe('at home', () => {
   test('the first mission comes with its mail, and its mail read is struck off', () => {
-    const S = freshStory(), section = done => [{ id: 'naste', title: 'Välkommen till familjen', items: [{ text: 'Öppna e-posten', done }], at: null, groups: [] }]
+    const S = freshStory(), section = done => [{ id: 'naste', title: 'Välkommen till familjen', items: [{ text: 'Läs e-posten', done }], at: null, groups: [] }]
     expect(journalOf(S)).toEqual([])
     tickStory(S, .1); expect(journalOf(S)).toEqual([])
     tickStory(S, TIP_AT); expect(journalOf(S)).toEqual(section(false))
@@ -55,7 +55,7 @@ describe('in a level', () => {
   })
   test("the refinery: the mission's steps are struck off as they are done, and all is at once in sight", () => {
     const S = told(), M = S.missions.naste, done = () => journalOf(S, 'raffinaderi')[0].items.filter(i => i.done).map(i => i.text)
-    M.begun = true; expect(done()).toEqual(['Öppna e-posten', 'Ta dig in genom hålet i staketet'])
+    M.begun = true; expect(done()).toEqual(['Läs e-posten', 'Ta dig in genom hålet i staketet'])
     M.photos.skepp = 'x'; expect(done()).toContain('Ta en bild av Eagle S')
     // (the drums are not needed, and what blinks is next)
     expect(done()).not.toContain('Hitta tecken på vad Eagle S ska lasta'); expect(journalOf(S, 'raffinaderi')[0].items.at(-1)).toMatchObject({ done: false, text: expect.stringContaining('blinkar') })
