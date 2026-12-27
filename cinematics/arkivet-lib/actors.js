@@ -9,7 +9,6 @@ export function actor(parent, x, z, i = 0, mode = 'plant', yaw = 0) {
     head = group(g, 0, 1.4),
     office = mode === 'office',
     coat = office ? [dark, 0x6a4839, 0x353943][i % 3] : blue
-  if (mode === 'kneeling') g.position.y = -.35
   g.rotation.y = yaw
   head.add(face(i % 3, office ? false : [yellow, white, red][i % 3]))
   if (mode === 'mask') {
@@ -37,16 +36,8 @@ export function actor(parent, x, z, i = 0, mode = 'plant', yaw = 0) {
       arm = group(g, s * 0.248, 1.29)
     legs.push(leg)
     arms.push(arm)
-    if (mode === 'kneeling') {
-      // The shins rest on the ground, with the boots folded back behind the knees.
-      bar(leg, coat, [0, 0, 0], [0, -.38, .11], .1)
-      round(leg, coat, 0, -.38, .11, .206)
-      bar(leg, coat, [0, -.38, .11], [0, -.38, -.28], .098)
-      box(leg, 0x181b24, 0, -.375, -.35, .19, .2, .26)
-    } else {
-      cyl(leg, coat, 0, -0.36, 0, 0.099, 0.78)
-      box(leg, 0x181b24, 0, -0.75, 0.033, 0.2, 0.16, 0.313)
-    }
+    cyl(leg, coat, 0, -0.36, 0, 0.099, 0.78)
+    box(leg, 0x181b24, 0, -0.75, 0.033, 0.2, 0.16, 0.313)
     round(arm, coat, 0, 0, 0, 0.172)
     cyl(arm, coat, 0, -0.271, 0, 0.088, 0.54)
     if (!office) cyl(arm, yellow, 0, -0.43, 0, 0.091, 0.045)

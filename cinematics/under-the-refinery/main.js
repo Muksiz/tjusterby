@@ -34,7 +34,7 @@ function build(stage, photos) {
     robe.rotation.y = Math.PI + a
     circle.add(robe)
   }
-  const driver = actor(circle, 0, 4.88, 1, 'kneeling')
+  const driver = actor(circle, 0, 4.88, 1)
   const desk = stage(), book = redBook(), hand = glovedHand()
   desk.add(book, hand)
   const table = new T.Mesh(new T.BoxGeometry(3, .1, 2), new T.MeshStandardMaterial({ color: 0x50221b }))
@@ -49,12 +49,12 @@ function build(stage, photos) {
     if (name === 'hood' || name === 'chosen') {
       const close = name === 'hood'
       driver.g.visible = !close
-      driver.head.rotation.x = .55 * ease(p * 2)
+      driver.head.rotation.x = -.18 + .19 * ease((p - .38) * 4) - .19 * ease((p - .64) * 4)
       leader.userData.hood.rotation.x = .2 * ease(p)
       hall.update({ t, lean: .8, power: close ? 1.8 - p : 1 })
       return close
         ? view(sanctum, [0, 1.6 + .39 * p, 4.3 + 1.92 * ease(p)], [0, 1.99, 6.4], 42, dark)
-        : view(sanctum, mix([-2.8, 1.55, 2.75], [-2.32, 1.08, 3.28], p), [0, 1.03, 5.46], 50, dark)
+        : view(sanctum, mix([-3, 1.45, 2.68], [-2.58, 1.17, 3.22], p), [0, 1.08, 5.46], 50, dark)
     }
     if (name === 'chambers' || name === 'abyss' || name === 'upsidedown' || name === 'eye') {
       abyss.update({ t, breath: 1 })
