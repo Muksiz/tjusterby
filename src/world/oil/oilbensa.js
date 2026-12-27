@@ -10,14 +10,10 @@ import { PAINT as C, paint } from './oilkit.js'
 import { at0 } from './oilrooms.js'
 import { THEFT } from './oilstory.js'
 
-const { sin, cos, PI, hypot, max, round } = Math
+const { PI, hypot, max, round } = Math
 const WOOD = paint(0x9a7248, .15), DARKWOOD = paint(0x6b4a2e, .15), BREAD = paint(0x6b4226, .1), HERRING = paint(0xaebcc4, .7), PLATE = paint(0xf0efe8, .5, { room: 1 })
 const NASTE = { bg: NASTE_CSS, fg: '#ffffff', glow: .7 }, NOTE = { bg: '#f4f0e2', fg: '#2a2620', glow: .35 }
 export const floorAt = (x, z) => lift(x, z) + hill(x, z)
-
-// ---------- the posters ----------
-// the posters that tell who she is, on the player's way: a: which way each is turned
-export const POSTERS = [{ x: -176.6, z: 374.4, a: 0 }, { x: -168.6, z: 160.6, a: PI / 2 }, { x: 226.5, z: 16, a: -PI / 2 }, { x: 112, z: 75.6, a: 0 }]
 
 // ---------- the barrels ----------
 export const BARREL = { r: .32, h: .92 }
@@ -106,9 +102,7 @@ export function bensaSite(s) {
     basket(s, b.x, b.y, b.z); s.sign('BENSA', b.x - .1, b.y + .1, b.z + .475, .3, .1, 0, NOTE)
     s.spot('husse', x, y, z, 'Ge tillbaka Bensa', 2.2) }
 
-  s.chunk('bensa-affisch', { near: 160 })
-  for (const p of POSTERS) { const g = hill(p.x, p.z); s.bar(p.x, g, p.z, p.x, g + 1.9, p.z, .07, DARKWOOD); s.post(p.x, p.z, .07, g, g + 1.9); s.spot('affisch', p.x + sin(p.a) * .5, g, p.z + cos(p.a) * .5, 'Läs', 1.8, { clue: true }) }
   // (where nothing may grow)
   const bare = (x, z, r) => [x - r, x + r, z - r, z + r]
-  s.bare = [...s.bare ?? [], [BARRELS[0].x - 3, BARRELS[6].x + 3, BARRELS[0].z - 5, BARRELS[0].z + 5], bare(CRATES.x, CRATES.z, 3), ...POSTERS.map(p => bare(p.x, p.z, 2))]
+  s.bare = [...s.bare ?? [], [BARRELS[0].x - 3, BARRELS[6].x + 3, BARRELS[0].z - 5, BARRELS[0].z + 5], bare(CRATES.x, CRATES.z, 3)]
 }

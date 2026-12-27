@@ -4,13 +4,13 @@
 // story/cultworld.js. The rules are story/cult.js. No DOM, no three.js (tests/story.test.js).
 import { NASTE_BLUE } from '../refineryplan.js'
 import { createSite, paint } from './oilkit.js'
-import { CONTROL, ground, inR } from './oilground.js'
+import { CONTROL, ground, inR, pondBed } from './oilground.js'
 
 const { cos, sin, hypot, PI, min, max } = Math, TAU = PI * 2
 const at = (x, z) => [CONTROL.x + x, CONTROL.z + z]
 // the opening in the ground floor, in under the stairs' second flight: [x0, z0, x1, z1]. Nothing stands on that ground
 export const PIT = [...at(-11.8, -8.2), ...at(-10.4, -2.8)]
-export const cultGround = (x, z) => inR(PIT, x, z) ? -30 : ground(x, z)
+export const cultGround = (x, z) => inR(PIT, x, z) ? -30 : pondBed(x, z) ?? ground(x, z)
 export const UNDER = -1.5
 // the hall: its middle, how wide it is, its floor; the passage's floor and where it comes in; the altar is in the middle
 const LX = -12.9, HZ = 26, TOP = -9.05

@@ -1,26 +1,22 @@
-// What there is to do in the refinery besides the first mission (docs/story-mode.md, Side missions): the rules of all
-// five, and the list of them. What is kept lies in the mission's own state (naste.js, kept.side). Where
+// What there is to do in the refinery besides the first mission (docs/story-mode.md, Minigames): the rules of all
+// four, and the list of them. What is kept lies in the mission's own state (naste.js, kept.side). Where
 // things stand is world/oil/oilside.js; sideworld.js draws and plays them. No DOM, no three.js (tests/side.test.js).
-import { FAULTS } from '../world/oil/oilfaults.js'
-import { LANE, RACE, SAUNA_THINGS } from '../world/oil/oilside.js'
+import { LANE, RACE } from '../world/oil/oilside.js'
 import { BUMPS, HEAP, JOINT, LEAN, PUSH, TUB, TUB_START, gather, rideCurve } from '../world/oil/oiltub.js'
 import { hill, lift } from '../world/oil/oilground.js'
 
-const { sin, cos, tan, abs, hypot, min, max, PI, exp, floor } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v
+const { sin, cos, tan, abs, hypot, min, max, exp, floor } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v
 
 export const freshSide = () => ({
   race: 0, ride: 0, clean: false, bowl: 0, tune: false, heard: false,
-  knocked: false, sauna: [], bathed: 0, faults: [],
 })
-const some = (list, all) => all.filter(id => Array.isArray(list) && list.includes(id)), num = v => Number.isFinite(+v) && +v > 0 ? +v : 0
-// a kept one made whole (what an old save has of side missions that are no more is dropped: the films of Arkivet 1975 and the boxes of papers before them, the coffee, the flare's valves, the birds)
+const num = v => Number.isFinite(+v) && +v > 0 ? +v : 0
+// a kept one made whole (what an old save has of side missions that are no more is dropped: the films of Arkivet 1975 and the boxes of papers before them, the coffee, the flare's valves, the birds, the sauna in cistern 35, the safety violations)
 export function restoreSide(o) {
   const f = freshSide(); if (!o || typeof o !== 'object') return f
   return {
     race: num(o.race), ride: num(o.ride), clean: !!o.clean, bowl: num(o.bowl),
-    tune: !!o.tune, heard: !!o.heard, knocked: !!o.knocked, sauna: some(o.sauna, SAUNA_THINGS.map(d => d.id)), bathed: num(o.bathed),
-    // (whoever had the diploma of before, for ten of them, has them all)
-    faults: some(o.diploma ? FAULTS.map(d => d.id) : o.faults, FAULTS.map(d => d.id)),
+    tune: !!o.tune, heard: !!o.heard,
   }
 }
 export const clock = t => { const c = Math.round(t * 10); return `${floor(c / 600)}:${String(floor(c / 10) % 60).padStart(2, '0')},${c % 10}` }
@@ -253,16 +249,8 @@ export function createDrums(on) {
   }
 }
 
-// ---------- pictures: what is unsafe ----------
-// does a picture from the eye (x, y, z, yaw, pitch, fov in degrees) show something `size` metres big at (at): 'bra', 'liten' (too
-// far away for the zoom) or null
-export function shows(eye, at, size, least = .05) {
-  const dx = at.x - eye.x, dy = at.y - eye.y, dz = at.z - eye.z, d = hypot(dx, dy, dz) || 1, cp = cos(eye.pitch), f = (-sin(eye.yaw) * cp * dx + sin(eye.pitch) * dy - cos(eye.yaw) * cp * dz) / d, half = (eye.fov ?? 68) * PI / 360
-  if (f < cos(half * .92)) return null
-  return size / (2 * d * tan(half)) >= least ? 'bra' : d < 160 ? 'liten' : null
-}
 // ---------- the list of them ----------
-// all five, each { id, met: whether the player has come across it, title, text: where to go next, done: completed once, for
+// all four, each { id, met: whether the player has come across it, title, text: where to go next, done: completed once, for
 // good: a game played to its end, however it went (the best score changes nothing) }
 export function sideOf(K) {
   const o = [], add = (id, met, title, text, done) => o.push({ id, met: !!met, title, text, done: !!done })
@@ -270,6 +258,5 @@ export function sideOf(K) {
   add('genvagen', K.ride || K.clean, 'Genvägen ner', `${K.clean ? 'Hela vägen utan en smäll' : 'Kom ner utan att slå i en enda ventil'}${K.ride ? `. Bästa tid ${clock(K.ride)}` : ''}`, K.ride || K.clean)
   add('bowling', K.bowl, 'Nattskiftets bowling', `Bäst ${K.bowl} poäng. Siv har ${BOWLERS[0].points}`, K.bowl)
   add('cisternerna', K.heard || K.tune, 'Cisternerna', K.tune ? 'De kan den utantill nu' : 'Spela högtalarens melodi på de sex cisternerna', K.tune)
-  add('bastun', K.sauna.length || K.bathed || K.knocked, 'Cistern 35', K.bathed >= 3 ? 'Tre bad kastade. Ingen har sett något' : K.sauna.length === 3 ? 'Knacka på' : `De vill se handduk, skopa och vihta. ${K.sauna.length} av 3`, K.bathed >= 3)
   return o
 }

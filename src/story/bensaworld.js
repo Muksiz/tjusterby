@@ -1,9 +1,8 @@
 // Bensa in the first mission as she is seen and heard (rules: bensa.js, places: world/oil/oilbensa.js): the cat herself on her
-// way, her paw prints, the barrels, the sandwich and the player's camera, the posters, her owner in the main gate's house, and how she is
+// way, her paw prints, the barrels, the sandwich and the player's camera, her owner in the main gate's house, and how she is
 // carried: in the player's arms, in a bicycle's basket or at a van's wheel. Part of nasteworld.js, loaded with the refinery. By day,
 // once the mission is done, she sleeps beside her owner.
 import * as THREE from 'three/webgpu'
-import { texture, vec4 } from 'three/tsl'
 import { bakeModel, bufGeometry } from '../assets/oil/geometry.js'
 import { part } from '../assets/oil/animals.js'
 import { catTailOut, createCat } from '../assets/oil/cat.js'
@@ -12,9 +11,8 @@ import { STEERED } from '../assets/oil/van.js'
 import { createWalker } from '../assets/people/walker.js'
 import { merge } from '../world/kit.js'
 import { Buf, PAINT as C, paint } from '../world/oil/oilkit.js'
-import { BARREL, BARRELS, CRATES, OWNER, POSTERS, SANDWICH, floorAt, legs, openBarrel, sandwich } from '../world/oil/oilbensa.js'
+import { BARREL, BARRELS, CRATES, OWNER, SANDWICH, floorAt, legs, openBarrel, sandwich } from '../world/oil/oilbensa.js'
 import { BENSA_LINES, EATS, createBensa, createPaws, guards, hasCamera, sits, wants } from './bensa.js'
-import { drawPoster } from './papers.js'
 
 const { sin, cos, PI, hypot, atan2, max, min, abs } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v
 const PAW = paint(0xb5a589, .5), FAR = 110
@@ -25,7 +23,7 @@ const LAP = { x: .87, y: .92, z: -.39, a: .4 }
 
 // M: naste.js's; hooks: nasteworld.js's: line, save, paper, home(): she has been given back, taken(): something else has the player's hands or ears just now
 export function createBensaWorld(M, hooks) {
-  const K = M.kept, throws = [], say = (l, secs = SAID) => hooks.line(l, secs)
+  const K = M.kept, say = (l, secs = SAID) => hooks.line(l, secs)
   let ctx = null, her = null, rolf = null, tail = null, cam = null, food = null, prints = {}, held = null, bike = null, basket = null, van = null, cab = null, barrels = [], meow = 3, told = 0, vWas = 0, still = 0, no = NO, had = true
   const feet = { z: 0 }
   const holds = [new THREE.Vector3(), new THREE.Vector3()], inv = new THREE.Matrix4(), drives = createPaws(), tipped = BARRELS.map(() => 0)
@@ -51,12 +49,6 @@ export function createBensaWorld(M, hooks) {
     }
     const m = new THREE.Mesh(bufGeometry(b), ctx.air.solid); m.visible = false; ctx.scene.add(m); return m
   }
-  function posters() {
-    const c = document.createElement('canvas'); drawPoster(c)
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; throws.push(t)
-    const m = ctx.air.material(); m.colorNode = vec4(texture(t).rgb.mul(.75), 1)
-    for (const p of POSTERS) { const o = new THREE.Mesh(new THREE.PlaneGeometry(.62, .83), m); o.position.set(p.x + sin(p.a) * .06, floorAt(p.x, p.z) + 1.45, p.z + cos(p.a) * .06); o.rotation.y = p.a; ctx.scene.add(o) }
-  }
   function sitAtWheel(q, t) {
     standVan(van, cab, q); const g = her.root; g.updateMatrix(); inv.copy(g.matrix).invert()
     const turned = clamp(q.steer * STEERED, -.5, .5)
@@ -69,7 +61,6 @@ export function createBensaWorld(M, hooks) {
     start(c) {
       ctx = c; const G = () => new THREE.Group()
       her = createCat(mesh); held = G(); bike = G(); basket = G(); van = G(); cab = G(); bike.add(basket); van.add(cab); c.scene.add(her.root, held, bike, van)
-      posters()
       rolf = createWalker(solid, 3, { hair: 0xb9b4ab, beard: 0xb9b4ab }); rolf.root.name = 'husse'; rolf.root.position.set(OWNER.x + .04, OWNER.y, OWNER.z); rolf.root.rotation.y = OWNER.a; c.scene.add(rolf.root)
       if (M.done) return
       const all = legs(); for (const k in all) prints[k] = trail(all[k])
@@ -100,7 +91,6 @@ export function createBensaWorld(M, hooks) {
         case 'macka': if (!B.take()) return false; sound('page'); return true
         case 'gemacka': return B.feed()
         case 'husse': return B.give()
-        case 'affisch': sound('page'); hooks.paper({ head: 'Bortsprungen: Bensa', body: ['Röd, rund, lyssnar inte. Gillar sill.', 'Tar saker ur väskor. Det är inget personligt.', 'Lämnas till Rolf vid huvudporten. Hittelön: hennes tacksamhet (0 euro).'], art: 'bensa' }); return true
         default: return false
       }
     },
@@ -148,7 +138,6 @@ export function createBensaWorld(M, hooks) {
       cam.visible = !hasCamera(K)
       if (had !== !cam.visible) hooks.camera?.(had = !cam.visible)
     },
-    dispose() { for (const q of throws) q.dispose() },
   }
   function cat(dt, t, eyes, camera, me, ride, keys, near, hit) {
     const g = her.root, c = B.cat, carried = !M.done && K.bensa === 'famnen', onBike = ride?.kind === 'bike', onVan = ride?.kind === 'van', up = !carried ? ctx.scene : onBike ? basket : onVan ? cab : held

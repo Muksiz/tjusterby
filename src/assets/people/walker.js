@@ -42,15 +42,12 @@ export function createWalker(mesh, i = 0, look = {}) {
   const ease = k => k * k * (3 - 2 * k), swell = (k, a, b) => ease(max(0, min(1, k / a))) * ease(max(0, min(1, (1 - k) / b)))
   const S = {
     root, head, arms,
-    // how: 'stand' or 'sit' (on a seat .45 high);
-    // limbs: how the joints stand instead of a how: { legs: [[thigh, knee], ...], arms: [[shoulder, elbow, out], ...], low, lean } (story/faults.js);
-    // does: what tipster.js createGuard's guard does, k: how far into it, 0..1; t: the clock, for breathing; turn, nod: the head
-    pose({ limbs = null, how = limbs ? 'limbs' : 'stand', does = null, k = 0, t = 0, turn = 0, nod = 0 }) {
+    // how: 'stand' or 'sit' (on a seat .45 high); does: what tipster.js createGuard's guard does, k: how far into it, 0..1;
+    // t: the clock, for breathing; turn, nod: the head
+    pose({ how = 'stand', does = null, k = 0, t = 0, turn = 0, nod = 0 }) {
       let low = 0, lean = 0
       const breath = sin(t * 1.7 + i) * .012
-      if (limbs) {
-        legs.forEach((l, n) => leg(l, ...limbs.legs[n])); arms.forEach((a, n) => arm(a, ...limbs.arms[n])); low = limbs.low ?? 0; lean = limbs.lean ?? 0; body.rotation.y = 0
-      } else if (how === 'sit') {
+      if (how === 'sit') {
         legs.forEach((l, n) => leg(l, 1.5, 1.45 - n * .1)); arms.forEach(a => arm(a, .5, .8, .06)); low = .5 - HIP; lean = -.14; body.rotation.y = 0
       } else {
         legs.forEach(l => leg(l, 0, 0)); arms.forEach(a => arm(a, .06 + breath, .16)); body.rotation.y = 0

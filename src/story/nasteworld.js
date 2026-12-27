@@ -158,14 +158,13 @@ export function createNasteWorld(M, hooks) {
       if (!M.free && Math.abs(out.x - HOLE.x) < HOLE.w && out.z > HOLE.z - .1 - r && out.z < HOLE.z + 2) { out.z = HOLE.z - .1 - r; hit = true; stopped(LINES.uppgift) }
       hit = tip.push(out, y, r) || hit
       hit = cult.push(out, y, r) || hit
-      hit = side.push(out, y, r) || hit
       hit = bensa.push(out, y, r) || hit
       hit = keys.shut(out, y, r) || hit
       return hit && out
     },
     // what the cat in the van turns its wheel by
     paws: (dt, q, s) => bensa.paws(dt, q, s),
-    // in the drum under the pipe, or bowling: the player's hands and eyes are the side mission's
+    // in the drum under the pipe, or bowling: the player's hands and eyes are the game's
     get bowling() { return side.bowling },
     control: (dt, input, eyes, view) => side.control(dt, input, eyes, view), get busy() { return side.busy }, press: () => side.press(), quit: () => side.quit(),
     // (on one's knees there is no getting up)
@@ -177,7 +176,7 @@ export function createNasteWorld(M, hooks) {
     shoot() {
       if (cult.kneeling || !hasCamera(M.kept)) return null
       if (cult.dark || cult.open && eye.y < HALL.eaves + 2) { if (cult.flash(feet)) { hooks.photo(null, true); return 'mote' } if (cult.dark) return null }
-      const shows = side.shoot(look.cam) || hooks.day ? 'none' : inStore(eye.x, eye.z, eye.y) ? 'fat' : shipShot(eye), said = shows === 'good' ? 'skepp' : shows === 'none' ? null : shows, had = hasPhotos(M.kept), keep = M.shoot(said)
+      const shows = hooks.day ? 'none' : inStore(eye.x, eye.z, eye.y) ? 'fat' : shipShot(eye), said = shows === 'good' ? 'skepp' : shows === 'none' ? null : shows, had = hasPhotos(M.kept), keep = M.shoot(said)
       hooks.photo(keep ? said : null)
       // (it is said of one to keep; where to go for a better one is in Dagbok)
       if (keep) { ctx?.sound('chime'); hooks.line(LINES[!had && hasPhotos(M.kept) ? 'klart' : said], 6) }
@@ -218,6 +217,6 @@ export function createNasteWorld(M, hooks) {
       // (the blow is felt)
       if (swung >= 1 && swung < 1.34 && !ctx.reduce) me.pitch += Math.sin(swung * 90) * .006
     },
-    dispose() { under?.dispose(); side.dispose(); tip.dispose(); bensa.dispose(); keys.dispose() },
+    dispose() { under?.dispose(); side.dispose(); tip.dispose(); keys.dispose() },
   }
 }

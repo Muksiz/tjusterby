@@ -1,4 +1,4 @@
-// What there is to do in each of the four levels: the main mission, the side missions, the minigames and the rest. The one
+// What there is to do in each of the four levels: the main mission, the minigames and the rest. The one
 // list of it, for the level's own map in the pause menu (levelmap.js puts a mark at each) and for the journal. Everything is
 // worked out from the save, each text where the level already says it (naste.js, side.js, swim.js, swimgames.js). No DOM, no
 // three.js (tests/activities.test.js).
@@ -7,19 +7,16 @@
 // at: where to go next, { x, z (the level's metres), room (its id, where the level has rooms), floor (the data center's) },
 // or null: nowhere to point at }.
 //
-// All is told of from the start, but for this: the achievement (kind 'prize') comes with the first violation photographed; Cistern 35 is a secret, and comes once the player has found it;
-// the simhall's games come when its rooms open, as they can't be played before; and the data center tells only of rooms one has been in. A mark stands where one goes next, one for each activity, never at all its parts.
+// All is told of from the start, but for this: the simhall's games come when its rooms open, as they can't be played before; and the data center tells only of rooms one has been in. A mark stands where one goes next, one for each activity, never at all its parts.
 import { CLOTHES, WAITS } from '../world/oil/oilsafety.js'
 import { HOLE, LADDER, STORE } from '../world/oil/oilstory.js'
 import { CONTROL } from '../world/oil/oilground.js'
 import { HALL } from '../world/oil/oilcult.js'
-import { FAULTS } from '../world/oil/oilfaults.js'
-import { DRUMS_AT, LANE, LIFT, RACE, SAUNA, SAUNA_THINGS, SPEAKER } from '../world/oil/oilside.js'
+import { DRUMS_AT, LANE, LIFT, RACE, SPEAKER } from '../world/oil/oilside.js'
 import { ROOMS as HALLS, SPIRAL } from '../world/bath/bathplan.js'
 import { ROOMS as DC } from '../world/datacenter/dcrooms.js'
 import { bensaAt, hasPhotos, isHome } from './bensa.js'
 import { isOpen, keysAt } from './keys.js'
-import { PRIZE, allFound } from './faults.js'
 import { metThem, nasteGoal, overText } from './naste.js'
 import { sideOf } from './side.js'
 import { MISSIONS } from './state.js'
@@ -28,7 +25,7 @@ import { CLOCK, DRAINS, LEDGE, LENGTHS, swimGoal } from './swim.js'
 import { CHOIR, GAMES, HATCH, HOOPS, LANE_Z, PRINTS, WRONG } from './swimgames.js'
 
 // the kinds, in the order they are listed, and what the map's key calls them ('other' is on the maps only, not in the journal)
-export const KINDS = { main: 'Uppdrag', side: 'Sidouppdrag', game: 'Minispel', prize: 'Prestationer', other: 'Mer att upptäcka' }
+export const KINDS = { main: 'Uppdrag', game: 'Minispel', other: 'Mer att upptäcka' }
 const of = (n, all) => `${n} av ${all}`, spot = ({ x, z }, place) => ({ at: { x, z }, place }), middle = ([x0, x1, z0, z1]) => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2 })
 
 // ---------- the refinery ----------
@@ -43,27 +40,20 @@ function nasteAt(M) {
   if (M.step === 'in' && !met(M)) return M.tip === 'torn' ? spot(WAITS, 'Sydvästra tornet') : spot(CLOTHES, 'Omklädningen')
   return spot(middle([STORE.x0, STORE.x1, STORE.z0, STORE.z1]), 'Lager 5')
 }
-const GAMES_THERE = ['loppet', 'genvagen', 'bowling', 'cisternerna'], SECRET = ['bastun']
 // what to do about one the player has not come across yet
 const NEW = {
   loppet: 'Ta en cykel och följ kritpilarna',
   genvagen: 'Åk fatet under röret från facklans topp', bowling: 'Rulla fat mot koner', cisternerna: 'Tryck på högtalaren och lyssna',
 }
-const THING_IN = { handduk: 'Brandstationen', skopa: 'Matsalen', vihta: 'Gamla delen' }
-const missing = (all, have) => all.find(q => !have.includes(q.id))
 const SIDE_AT = {
   loppet: () => spot(RACE[0], 'Kritstrecket vid gamla delen'), genvagen: () => spot(LIFT, 'Facklan'), bowling: () => spot(LANE, 'Bowlingbanan'),
   cisternerna: K => K.heard || K.tune ? spot(DRUMS_AT[0], 'Cisternparken') : spot(SPEAKER, 'Högtalare 4'),
-  bastun: K => { const t = K.bathed ? null : missing(SAUNA_THINGS, K.sauna); return t ? spot(t, THING_IN[t.id]) : spot(SAUNA, 'Cistern 35') },
 }
 function refinery(S) {
   const M = S.missions.naste, K = M.side, out = [{ id: 'naste', kind: 'main', title: MISSIONS.naste.title, text: M.done ? overText(M) : nasteGoal(M), progress: '', done: M.done, ...nasteAt(M) }]
   for (const { id, met, title, text, done } of sideOf(K)) {
-    if (SECRET.includes(id) && !met) continue
-    out.push({ id, kind: GAMES_THERE.includes(id) ? 'game' : 'side', title, text: met ? text : NEW[id] ?? text, progress: '', done, ...SIDE_AT[id](K) })
+    out.push({ id, kind: 'game', title, text: met ? text : NEW[id] ?? text, progress: '', done, ...SIDE_AT[id](K) })
   }
-  // (told of from the first one found, and never where the rest are: spotting them is all there is to it)
-  if (K.faults.length) out.push({ id: 'tokigheter', kind: 'prize', title: PRIZE.title, text: allFound(K) ? PRIZE.text : 'Fotografera allt på området som bryter mot säkerheten', progress: of(K.faults.length, FAULTS.length), done: allFound(K), at: null, place: '' })
   return out
 }
 

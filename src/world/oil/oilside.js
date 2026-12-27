@@ -1,17 +1,16 @@
 // Sköldvik refinery from the inside: the places of what there is to do besides the story's first mission (docs/story-mode.md,
-// Side missions; the rules: src/story/side.js, what moves: src/story/sideworld.js): the
-// lift up the flare's tower, the bicycle race's chalk, the shortcut down (oiltub.js), the bowling lane, the tanks that
-// ring and the sauna in an old tank; what breaks the safety rules is oilfaults.js's. Built by
+// Minigames; the rules: src/story/side.js, what moves: src/story/sideworld.js): the
+// lift up the flare's tower, the bicycle race's chalk, the shortcut down (oiltub.js), the bowling lane and the tanks that
+// ring. Built by
 // oilplan.js buildSteps({ story: true }) only. No DOM, no three.js (tests/side.test.js).
 import { PAINT as C, paint } from './oilkit.js'
 import { FLARES, TANKS, NASTE_CSS } from '../refineryplan.js'
-import { FAULT_BARE, faultSite } from './oilfaults.js'
 import { X, Z, hill, lift } from './oilground.js'
 import { HEAP_LAMP, buildRide, inRideWay } from './oiltub.js'
 
 const { sin, cos, PI, hypot, max, min } = Math, TAU = PI * 2
-const CHALK = paint(0xe9e4d4, .1), WOOD = paint(0x9a7248, .15), DARKWOOD = paint(0x6b4a2e, .15), CONE = paint(0xe8622a, .3), TOWEL = paint(0xd9e4ea, .1), BIRCH = paint(0x5f8a3a, .1)
-const NOTE = { bg: '#f4f0e2', fg: '#2a2620', glow: .35 }, YELLOW = { bg: '#e2b526', fg: '#16221d', glow: .4 }, NASTE = { bg: NASTE_CSS, fg: '#ffffff', glow: .7 }, RED = { bg: '#b8291f', fg: '#ffffff', glow: .5 }
+const CHALK = paint(0xe9e4d4, .1), WOOD = paint(0x9a7248, .15), DARKWOOD = paint(0x6b4a2e, .15), CONE = paint(0xe8622a, .3)
+const NOTE = { bg: '#f4f0e2', fg: '#2a2620', glow: .35 }, YELLOW = { bg: '#e2b526', fg: '#16221d', glow: .4 }, NASTE = { bg: NASTE_CSS, fg: '#ffffff', glow: .7 }
 const ground = (x, z) => hill(x, z)
 const FLARE_TOWER = { x: X(FLARES[1][0]), z: Z(FLARES[1][1]) } // (oilstory.js has it too)
 const T = FLARE_TOWER
@@ -35,13 +34,6 @@ export const LANE = { x: 5, z: 175, l: 30, half: 1.75, pins: 23, stand: -2.6, hi
 export const DRUMS_AT = TANKS.filter(t => t.bund === 6).map((t, i) => ({ id: `cistern${i}`, x: X(t.x), z: Z(t.z), r: t.r * 2.4, h: t.h * 1.92 }))
 const DX = DRUMS_AT.reduce((a, t) => a + t.x, 0) / 6
 export const SPEAKER = { x: DX - 45, z: DRUMS_AT[0].z + 15 }
-
-// ---------- the sauna ----------
-const SAUNA_TANK = TANKS.filter(t => t.bund === 10)[3]
-export const SAUNA = { x: X(SAUNA_TANK.x), z: Z(SAUNA_TANK.z), r: SAUNA_TANK.r * 2.4, h: SAUNA_TANK.h * 1.92, room: 3.3, door: PI / 2 } // (its door to the south)
-export const SAUNA_THINGS = [{ id: 'handduk', x: -183.6, z: 307.4, y: 3.95 }, { id: 'skopa', x: -192.6, z: 158.4, y: .95 }, { id: 'vihta', x: -14.6, z: 429, y: null }]
-export const inSauna = (x, z, y = 0) => hypot(x - SAUNA.x, z - SAUNA.z) < SAUNA.r - .1 && y < SAUNA.room + 5
-export const isSaunaTank = t => t === SAUNA_TANK
 
 // ---------- built ----------
 const flat = (s, x0, z0, x1, z1, x2, z2, x3, z3, p = CHALK) => { const b = s.chunks.get('chalk').main, v = (x, z) => b.v(x, ground(x, z) + .045, z, 0, 1, 0, p); b.q(v(x0, z0), v(x1, z1), v(x2, z2), v(x3, z3)) }
@@ -106,40 +98,15 @@ function drums(s) {
   DRUMS_AT.forEach((t, i) => { const y = .05; s.sign(['DO', 'RE', 'MI', 'FA', 'SO', 'LA'][i], t.x, y + 3.2, t.z + t.r + .06, 1.5, .8, 0, YELLOW); s.spot('cistern', t.x, 0, t.z, 'Slå', t.r + 1.9, { clue: true, n: i }) })
   const { x, z } = SPEAKER, y = ground(x, z); s.lathe(x, y, z, [[.1, 0], [.07, 5]], C.steel, { seg: 8 }); s.post(x, z, .14, y, y + 5); for (const a of [0, 1, 2, 3]) s.at(x, y + 4.6, z, a, () => s.lathe(.3, 0, 0, [[.05, -.2], [.12, 0], [.34, .3]], C.alu, { seg: 14, axis: 'x' })); s.lamp(x, y + 3.6, z + .3, 'warm', .8, { see: false }); s.sign('HÖGTALARE 4\nTRYCK FÖR MUSIK', x, y + 1.5, z + .13, .8, .4, 0, NASTE); s.spot('hogtalare', x, y, z + .5, 'Lyssna', 1.7, { clue: true })
 }
-// the tank with the sauna in it, in place of the plain one
-function sauna(s) {
-  const { x, z, r, h, room, door } = SAUNA, y = .05, N = 28, at = k => { const a = door + (k - .5) / N * TAU; return [x + cos(a) * r, z + sin(a) * r] }
-  s.chunk('sauna').rust(true)
-  for (let k = 0; k < N; k++) {
-    const [ax, az] = at(k), [bx, bz] = at(k + 1), gap = k === 0, y0 = gap ? 2.15 : 0
-    s.bar(ax, y + (y0 + h) / 2, az, bx, y + (y0 + h) / 2, bz, .12, C.white, { h: h - y0 }); s.line(ax, az, bx, bz, gap ? y + y0 : -1, h, .1)
-  }
-  s.lathe(x, y + h, z, [[r + .1, 0], [r * .5, .8], [0, 1.1]], C.white, { seg: 28 }); s.rust(false); s.post(x, z, r + .1, y + h - .1, y + h + 1.1, { fall: [[0, 0], [r * .5, .3], [r + .1, 1.1]] })
-  s.chunk('saunaroom', { near: 45 })
-  // panelled inside: a low ceiling, floor boards, two rows of benches round the back, and the stove
-  s.box(x, 0, z, r * 1.9, .06, r * 1.4, WOOD); s.box(x, 0, z, r * 1.3, .06, r * 1.9, WOOD); s.lathe(x, room, z, [[r - .08, 0], [0, 0]], WOOD, { seg: 24 }); s.lathe(x, room + .02, z, [[0, 0], [r - .08, 0]], WOOD, { seg: 24 })
-  for (let k = 1; k < N; k++) { const [ax, az] = at(k), [bx, bz] = at(k + 1), f = (r - .22) / r, i = v => [x + (v[0] - x) * f, z + (v[1] - z) * f], A = i([ax, az]), B = i([bx, bz]); s.bar(A[0], room / 2, A[1], B[0], room / 2, B[1], .05, k % 2 ? WOOD : paint(0xa87f52, .15), { h: room }) }
-  for (const [d, b] of [[2.3, .45], [1.25, .9]]) { s.floor(x - 4.2, z - r + d - .6, x + 4.2, z - r + d + .5, b, { see: false, p: WOOD, rail: null }); s.box(x, 0, z - r + d + .45, 8.4, b - .1, .06, DARKWOOD) }
-  s.box(x + 3.4, .06, z + 1.6, 1.1, 1, 1.1, C.black, { solid: true }); for (let k = 0; k < 16; k++) s.lathe(x + 3 + (k % 4) * .27, 1.02 + (k * 7 % 5) * .03, z + 1.2 + (k >> 2) * .27, [[0, 0], [.13, .06], [.1, .18], [0, .22]], paint(0x55524e, .1), { seg: 6 }); s.box(x + 3.4, .3, z + 2.16, .5, .3, .04, C.hot); s.lamp(x + 3.4, .7, z + 2.5, 'ember', 2.2, { body: false }); for (const [a, b, c, k] of [[-3, 2.5, -1, 1.5], [1.5, 2.6, -3.4, 1.2]]) { s.lamp(x + a, b, z + c, 'warm', k); s.bar(x + a, b + .1, z + c, x + a, room, z + c, .03, C.dark) }
-  s.lathe(x + 2.3, .06, z + 1.7, [[.18, 0], [.22, .34], [.2, .34], [.17, .03], [0, .03]], WOOD, { seg: 14 }); s.steam(x + 3.4, 1.4, z + 1.6, .25, { rise: .5, size: .5 })
-  s.sign('BADA LUGNT', x, 2.2, z - r + .4, 2.2, .36, 0, NOTE)
-  s.box(x + .95, 1.9, z + r + .16, .1, .1, .3, C.steel); s.lamp(x, 2.9, z + r + .6, 'ember', 1.6, { body: false }); s.sign('CISTERN 35\nTOM. VERKLIGEN.', x + 2.2, 1.7, z + r - .1, 1.5, .5, .32, RED); s.line(x - 1, z + r + .12, x + 1, z + r + .12, 40, 41)
-  s.spot('bastu', x, 0, z + r + .7, 'Knacka', 1.7, { clue: true }); s.spot('loyly', x + 2.6, .06, z + 1.9, 'Basta', 1.6, { clue: true })
-}
-export function saunaThing(s, id) {
-  if (id === 'handduk') { s.box(0, .9, 0, .5, .05, .06, WOOD); s.box(0, .35, .03, .42, .58, .03, TOWEL); for (const y of [.45, .52]) s.box(0, y, .047, .42, .03, .004, C.naste); for (const e of [-.24, .24]) s.bar(e, 0, 0, e, .95, 0, .03, WOOD) }
-  if (id === 'skopa') { s.lathe(0, .02, 0, [[0, .01], [.09, .01], [.12, .12], [.1, .12], [.08, .03], [0, .03]], C.alu2, { seg: 14 }); s.bar(.1, .1, 0, .52, .2, 0, .025, WOOD) }
-  if (id === 'vihta') { s.bar(0, .05, 0, .34, .12, 0, .05, DARKWOOD); for (let k = 0; k < 40; k++) { const a = k * 2.4, r = .04 + (k % 7) * .02; s.leaf(-.05 - (k % 9) * .045, .12 + sin(a) * r, cos(a) * r, a, sin(a) * .8, .13, .07, BIRCH) } }
-}
 // the gap in the railings where the lift stops, and where the pipe starts (before anything is built)
 export function sideOpenings(s) { s.open(LIFT.x, T.z + 2.5, LIFT.top, 1.4); s.open(T.x, T.z + 2.5, 57, 1.4) }
 export function sideSite(s) {
-  // (where nothing may grow: the bowling lane, before the board and the sauna's door)
-  const L = LANE, B = RACE_BOARD, T = SAUNA; s.bare = [[L.x - 9, L.x + L.l + 3, L.z - 5, L.z + 5], [B.x - 4, B.x + 4, B.z - 2, B.z + 7], [T.x - T.r - 4, T.x + T.r + 4, T.z - T.r - 4, T.z + T.r + 8], ...FAULT_BARE]
+  // (where nothing may grow: the bowling lane, before the board)
+  const L = LANE, B = RACE_BOARD; s.bare = [[L.x - 9, L.x + L.l + 3, L.z - 5, L.z + 5], [B.x - 4, B.x + 4, B.z - 2, B.z + 7]]
   // (no tree grows in the race's way)
   RACE.forEach((a, i) => { const b = RACE[(i + 1) % RACE.length], n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 2); for (let k = 0; k < n; k++) { const x = a.x + (b.x - a.x) * k / n, z = a.z + (b.z - a.z) * k / n; s.bare.push([x - 1.5, x + 1.5, z - 1.5, z + 1.5]) } })
   // (nor any tree where the drum swings)
   s.noTree = inRideWay
-  tower(s); race(s); shortcut(s); bowling(s); drums(s); sauna(s); faultSite(s)
+  tower(s); race(s); shortcut(s); bowling(s); drums(s)
 }
 export { CONE }
