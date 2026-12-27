@@ -63,15 +63,17 @@ const lid = s => { const [x0, z0, x1, z1] = PIT, x = (x0 + x1) / 2, z = (z0 + z1
 // the eyes; save(); films: what shows the refinery's films (films.js); taken(): somebody speaks, or there is a paper before the eyes;
 // day: it is by day, after the mission, and the arsenic is gone: no picture is one to keep any more
 export function createNasteWorld(M, hooks) {
-  let ctx = null, leaves = [], gates = [], stairs = null, swung = 0, against = 9, freed = 0, floor = null, under = null, blackWas = 0
+  let ctx = null, leaves = [], gates = [], stairs = null, swung = 0, against = 9, freed = 0, floor = null, under = null, blackWas = 0, flashStep = 0
   // (moved: where the player is put down next)
   let moved = null
   const pending = []
   // what happens under the control building
   const happens = {
-    tomt() { pending.push([.35, () => ctx.sound('grind')]) },
-    mork() { ctx.sound('blowOut') }, flash() { ctx.sound('nearer') }, ljus() { moved = BACK },
-    kna() { hooks.kneel(true); circle.near(0, 1) }, film() { circle.start() }, upp() { hooks.kneel(false) }, sagt() { ctx.sound('chime') },
+    tomt() { pending.push([.35, () => ctx.sound('stoneGrind')]) },
+    mork() { flashStep = 0; ctx.sound('blowOut') },
+    flash() { flashStep++; ctx.sound('nearer', flashStep) },
+    ljus() { flashStep = 0; moved = BACK; ctx.sound('relight') },
+    kna() { hooks.kneel(true); circle.near(0, 1) }, film() { circle.start() }, upp() { hooks.kneel(false) }, sagt() { ctx.sound('cultSworn') },
   }
   // (the film about them all, once one has been made welcome)
   const circle = createReel(hooks.films, 'under')
@@ -166,6 +168,8 @@ export function createNasteWorld(M, hooks) {
     paws: (dt, q, s) => bensa.paws(dt, q, s),
     // in the drum under the pipe, or bowling: the player's hands and eyes are the game's
     get bowling() { return side.bowling },
+    get tub() { return side.tub },
+    get liftState() { return side.liftState },
     control: (dt, input, eyes, view) => side.control(dt, input, eyes, view), get busy() { return side.busy }, press: () => side.press(), quit: () => side.quit(),
     // (on one's knees there is no getting up)
     get seated() { return cult.kneeling },
@@ -179,7 +183,7 @@ export function createNasteWorld(M, hooks) {
       const shows = hooks.day ? 'none' : inStore(eye.x, eye.z, eye.y) ? 'fat' : shipShot(eye), said = shows === 'good' ? 'skepp' : shows === 'none' ? null : shows, had = hasPhotos(M.kept), keep = M.shoot(said)
       hooks.photo(keep ? said : null)
       // (it is said of one to keep; where to go for a better one is in Dagbok)
-      if (keep) { ctx?.sound('chime'); hooks.line(LINES[!had && hasPhotos(M.kept) ? 'klart' : said], 6) }
+      if (keep) { ctx?.sound('photoKeep'); hooks.line(LINES[!had && hasPhotos(M.kept) ? 'klart' : said], 6) }
       return said
     },
     // in the hole one is out: the ground ends at the fence, for a ride's front wheels too
@@ -209,7 +213,7 @@ export function createNasteWorld(M, hooks) {
       const was = swung, free = freed
       // (a van or bicycle left in the doorway is swept out of it)
       if (M.shut && !swung) ctx.rides?.clear(DOORWAY, ...SHUT, STORE.door.w / 2, SLAM)
-      if (M.shut && swung < 1.34) { swung = Math.min(1.34, swung + dt / SLAM); if (was < 1 && swung >= 1) { ctx.sound('slam') } }
+      if (M.shut && swung < 1.34) { swung = Math.min(1.34, swung + dt / SLAM); if (was < 1 && swung >= 1) { ctx.sound('slam', { x: DOORWAY.x, y: 3.5, z: DOORWAY.z, ref: 18 }) } }
       // (opened by the night guard, slowly)
       if (!M.shut && swung) swung = Math.max(0, Math.min(1, swung) - dt / SWING)
       if (!M.barred && freed < 1) freed = Math.min(1, freed + dt)

@@ -746,22 +746,17 @@ function mapEditsKept() {
 const nextFrame = () => new Promise(r => requestAnimationFrame(r))
 
 const engine = createEngineSound(engineAudio)
-// Näste's van and bicycle out on the map sound as they do at the refinery: the diesel (loaded with the van), the horn, the bell
-// and the ticking hub. at: the one driven, and what of it has been heard
-const rideHeard = { car: null, honks: 0, x: 0, z: 0 }
-let diesel = null
+// Näste's own out on the map sound as they do at the refinery: the diesel (loaded with the van or the truck), the horn, the
+// bell, the air brake and the freewheel (ridesound.js, loaded with any of them)
+let diesel = null, rides = null
 const motor = { rpm: 0, load: 0, speed: 0, slack: 0, outside: false, pitch: 1 }
 function rideSound(car, cockpit, distance) {
   const mine = car && !distance ? car : null, truck = mine?.kind === 'truck', van = truck || mine?.kind === 'van'
   if (van && !diesel) diesel = import('../audio/vansound.js').then(m => { diesel = m.createVanSound(engineAudio) })
+  if (mine && !rides) rides = import('../audio/ridesound.js').then(m => { rides = m.createRideSound(engineAudio) })
   if (van) { const b = mine.box; motor.pitch = truck ? .5 : 1; motor.rpm = b.rpm / motor.pitch; motor.load = b.load; motor.speed = Math.abs(mine.v) * 1.35 / 23; motor.slack = b.age < b.duration ? 1 : 0; motor.outside = !cockpit }
   diesel?.update?.(van ? motor : null)
-  if (mine !== rideHeard.car) { rideHeard.car = mine; if (mine) Object.assign(rideHeard, { honks: mine.box.honks, x: mine.x, z: mine.z }) }
-  if (!mine) return
-  if (mine.box.honks !== rideHeard.honks) { rideHeard.honks = mine.box.honks; sfx(truck ? 'truckHorn' : van ? 'vanHorn' : 'bell') }
-  // (a truck's brakes let their air out as they are let go of, when it has nearly stopped: story/main.js)
-  if (truck) { if (rideHeard.brake && !mine.braking && Math.abs(mine.v) < 1.9) sfx('airBrake'); rideHeard.brake = mine.braking }
-  if (mine.kind === 'bike' && !(mine.throttle > 0) && Math.abs(mine.v) > .6 && Math.hypot(mine.x - rideHeard.x, mine.z - rideHeard.z) > .18) { rideHeard.x = mine.x; rideHeard.z = mine.z; sfx('tick') }
+  rides?.update?.(mine)
 }
 const cabinAudio = new URLSearchParams(location.search).has('cabinAudio')
 
