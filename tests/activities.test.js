@@ -15,7 +15,7 @@ import { ROOMS as DC } from '../src/world/datacenter/dcrooms.js'
 import { HALL } from '../src/world/oil/oilcult.js'
 import { CONTROL } from '../src/world/oil/oilground.js'
 import { OWNER, THEFT } from '../src/world/oil/oilbensa.js'
-import { KEYS_AT } from '../src/world/oil/oilkeys.js'
+import { KEYS_AT, UNLOCKS } from '../src/world/oil/oilkeys.js'
 import { DRUMS_AT, SPEAKER } from '../src/world/oil/oilside.js'
 import { HOLE, STORE } from '../src/world/oil/oilstory.js'
 import * as oil from '../src/world/oil/oilmap.js'
@@ -34,7 +34,7 @@ describe('the refinery', () => {
     const S = freshStory(), M = S.missions.naste, at = () => get('raffinaderi', S, 'naste').at
     for (const step of STEPS) { M.step = step; whole(activitiesOf('raffinaderi', S)) }
     M.step = 'lager'; expect(at().x > STORE.x0 && at().x < STORE.x1 && at().z > STORE.z0 && at().z < STORE.z1).toBe(true)
-    M.step = 'tak'; M.photos.skepp = 'x'; expect(at()).toEqual({ x: THEFT.x, z: THEFT.z }); M.bensa = 'famnen'; expect(Math.hypot(at().x - OWNER.x, at().z - OWNER.z)).toBeLessThan(2); M.bensa = 'hemma'; expect(Math.hypot(at().x - OWNER.x, at().z - OWNER.z)).toBeLessThan(2); M.keys = 'leta'; expect(Math.hypot(at().x - KEYS_AT.x, at().z - KEYS_AT.z)).toBeLessThan(2); M.keys = 'oppen'; expect(at()).toEqual({ x: CONTROL.x, z: CONTROL.z }); M.cult = 'mote'; expect(at()).toEqual({ x: HALL.x, z: HALL.z })
+    M.step = 'tak'; M.photos.skepp = 'x'; expect(at()).toEqual({ x: THEFT.x, z: THEFT.z }); M.bensa = 'famnen'; expect(Math.hypot(at().x - OWNER.x, at().z - OWNER.z)).toBeLessThan(2); M.bensa = 'hemma'; expect(Math.hypot(at().x - KEYS_AT.x, at().z - KEYS_AT.z)).toBeLessThan(2); M.keys = 'har'; expect(Math.hypot(at().x - UNLOCKS.x, at().z - UNLOCKS.z)).toBeLessThan(2); M.keys = 'oppen'; expect(at()).toEqual({ x: CONTROL.x, z: CONTROL.z }); M.cult = 'mote'; expect(at()).toEqual({ x: HALL.x, z: HALL.z })
     M.end = 'kna'; expect(at()).toEqual({ x: HOLE.x, z: HOLE.z })
     M.done = true; expect(get('raffinaderi', S, 'naste')).toMatchObject({ done: true, text: 'Redaktören får sina bilder' })
   })

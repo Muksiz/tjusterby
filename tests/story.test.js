@@ -171,33 +171,28 @@ describe('the desk at home', () => {
 describe('the drive to the refinery', () => {
   const by = { x: MAP_HOLE.x, z: MAP_HOLE.z + 8 }, far = { x: START.hem.x, z: START.hem.z }
   const run = (o, s, me, mode) => { const out = []; for (let t = 0; t < s; t += .05) out.push(...o.step(.05, me, mode)); return out }
-  test('by day the men stand there; back in the car night falls, once the view is black for the film, and they are gone', () => {
+  const meet = { x: MAP_HOLE.x, z: MAP_HOLE.z + 3 }
+  test('by day the men stand there; as the player walks up to them night falls, once the view is black for the film, and they are gone', () => {
     const o = createOuting()
-    expect(run(o, 1, far, 'walk')).toEqual([]); expect(run(o, 1, far, 'drive')).toEqual([]) // (nothing to see yet: no film)
-    expect(run(o, 1, by, 'drive')).toEqual(['seen']); expect(o.nightfall).toBe(false)
-    expect(run(o, 1, by, 'walk')).toEqual([]); expect(o.placeAt(MAP_HOLE.x, MAP_HOLE.z)).toBeNull()
-    const day = o.tod
-    expect(run(o, .05, by, 'drive')).toEqual(['film']); expect(o.nightfall).toBe(true)
-    run(o, FADE - .1, by, 'drive'); expect(o.tod).toBeCloseTo(day, 3); expect(o.open).toBe(false)
-    expect(run(o, 1, by, 'drive')).toEqual(['night', 'open']); expect(o.open).toBe(true); expect(o.tod).toBe(NIGHT_T)
-    expect(o.placeAt(MAP_HOLE.x, MAP_HOLE.z)).toMatchObject({ id: 'raffinaderi', enter: true })
-    run(o, 5, by, 'walk'); expect(run(o, 5, by, 'drive')).toEqual([]); expect(o.tod).toBe(NIGHT_T)
+    expect(run(o, 1, far, 'walk')).toEqual([]); expect(o.target).toBe(MAP_HOLE)
+    expect(run(o, 1, by, 'drive')).toEqual(['seen']); expect(o.target).toBe(MAP_HOLE)
+    // (not from the car, nor from a way off)
+    expect([...run(o, 5, meet, 'drive'), ...run(o, 60, by, 'walk')]).toEqual([]); expect(o.nightfall).toBe(false); expect(o.placeAt(MAP_HOLE.x, MAP_HOLE.z)).toBeNull(); expect(o.tod).toBe(START_T)
+    expect(run(o, .05, meet, 'walk')).toEqual(['film']); expect(o.nightfall).toBe(true)
+    run(o, FADE - .1, meet, 'walk'); expect(o.tod).toBe(START_T)
+    expect(run(o, 1, meet, 'walk')).toEqual(['night']); expect(o.tod).toBe(NIGHT_T); expect(run(o, 5, meet, 'walk')).toEqual([])
   })
-  test('the film comes once in a game: from then on no car and no waiting turns day into night, and the hole is open by day', () => {
+  test('straight up to them, at whatever hour: seen and the film at once', () => { for (const tod of [START_T, NIGHT_T]) expect(run(createOuting({ tod }), .05, meet, 'walk')).toEqual(['seen', 'film']) })
+  test('the film comes once in a game: from then on nothing out there turns day into night, and the hole is open by day', () => {
     for (const done of [false, true]) {
       const o = createOuting({ seen: true, nightfall: true, done })
-      expect([...run(o, 60, by, 'walk'), ...run(o, 5, by, 'drive'), ...run(o, 5, by, 'walk'), ...run(o, 5, far, 'drive')]).toEqual([])
+      expect([...run(o, 60, by, 'walk'), ...run(o, 5, by, 'drive'), ...run(o, 5, meet, 'walk'), ...run(o, 5, far, 'drive')]).toEqual([])
       expect(o.tod).toBe(START_T); expect(o.open).toBe(true); expect(o.placeAt(MAP_HOLE.x, MAP_HOLE.z).id).toBe('raffinaderi')
     }
     // (kept in the save; one from before has it still to come)
     const S = freshStory(); S.missions.naste.seen = S.missions.naste.nightfall = true
     expect(restoreStory(JSON.parse(JSON.stringify(S))).missions.naste.nightfall).toBe(true)
     delete S.missions.naste.nightfall; expect(restoreStory(S).missions.naste).toMatchObject({ seen: true, nightfall: false })
-  })
-  test('whoever comes by night, or waits for it, gets in without the film', () => {
-    const n = createOuting({ tod: NIGHT_T }); expect([...run(n, 1, by, 'walk'), ...run(n, 1, by, 'drive')]).toEqual([]); expect(n.placeAt(MAP_HOLE.x, MAP_HOLE.z).id).toBe('raffinaderi')
-    const w = createOuting({ seen: true }), out = []; for (let i = 0; i < 4000 && !w.open; i++) out.push(...w.step(.5, by, 'walk'))
-    expect(out).toEqual(['open'])
   })
   test('the car waits by the hole after the film: where it was left there, else on the gravel road by it, clear of the way out', () => {
     const near = { x: MAP_HOLE.x + 6, z: MAP_HOLE.z + 9, h: 1, board: 'main' }
@@ -213,11 +208,11 @@ describe('the drive to the refinery', () => {
   })
   test('with the mission done the clock stands still, by night and by day, and there is no film or anywhere to go', () => {
     for (const tod of [START_T, NIGHT_T]) {
-      const o = createOuting({ done: true, tod }); expect([...run(o, 60, by, 'walk'), ...run(o, 1, by, 'drive'), ...run(o, 5, far, 'drive')]).toEqual([]); expect(o.target).toBeNull(); expect(o.tod).toBe(tod)
+      const o = createOuting({ done: true, tod }); expect([...run(o, 60, meet, 'walk'), ...run(o, 1, by, 'drive'), ...run(o, 5, far, 'drive')]).toEqual([]); expect(o.target).toBeNull(); expect(o.tod).toBe(tod)
     }
   })
   test('before the mail has come there is nothing by the hole', () => {
-    const o = createOuting({ tod: NIGHT_T, job: false }); expect(run(o, 1, by, 'walk')).toEqual([]); expect(o.target).toBeNull(); expect(o.placeAt(MAP_HOLE.x, MAP_HOLE.z)).toBeNull()
+    const o = createOuting({ tod: NIGHT_T, job: false }); expect(run(o, 1, meet, 'walk')).toEqual([]); expect(o.target).toBeNull(); expect(o.placeAt(MAP_HOLE.x, MAP_HOLE.z)).toBeNull()
     expect(createOuting({ job: false }).placeAt(START.hem.x, START.hem.z)).not.toBeUndefined()
   })
   test('the men fill the hole, and coming out of it one is not on the way in again', () => {
@@ -225,7 +220,7 @@ describe('the drive to the refinery', () => {
     for (let i = 0; i < gaps.length; i += 2) expect(gaps[i + 1] - gaps[i]).toBeLessThan(.7)
     expect(inHole(START.hal.x, START.hal.z)).toBe(false)
     // (and nothing is said on the way up to it: one walks in)
-    const o = createOuting({ tod: NIGHT_T }); for (let z = START.hal.z; z > MAP_HOLE.z + .4; z -= .1) expect(o.placeAt(MAP_HOLE.x, z)).toBeNull()
+    const o = createOuting({ nightfall: true }); for (let z = START.hal.z; z > MAP_HOLE.z + .4; z -= .1) expect(o.placeAt(MAP_HOLE.x, z)).toBeNull()
     expect(o.placeAt(MAP_HOLE.x, MAP_HOLE.z + .3)).toEqual({ id: 'raffinaderi', by: 'hal', near: false, enter: true })
   })
   test('a hole in the fence is a gap in it there and nowhere else', () => {
@@ -243,7 +238,7 @@ describe('the drive to the refinery', () => {
     }
     expect(gets(createOuting())).toBe(false)
     expect(gets(createOuting({ seen: true }))).toBe(false)
-    expect(gets(createOuting({ tod: NIGHT_T }))).toBe(true)
+    expect(gets(createOuting({ nightfall: true }))).toBe(true)
     // (after the film, home and out again: it is day, and the clock stands still)
     for (const done of [false, true]) expect(gets(createOuting({ seen: true, nightfall: true, done }))).toBe(true)
     expect(gets(createOuting({ nightfall: true, job: false }))).toBe(false)
@@ -268,7 +263,7 @@ describe('the drive to the refinery', () => {
 })
 
 // (the mission with the whistleblower met and the warehouse opened by the guard: tests/tipster.test.js has that part)
-const ready = o => ({ ...freshNaste(), tip: 'sedd', open: true, ...o })
+const ready = o => ({ ...freshNaste(), tip: 'klader', open: true, ...o })
 
 describe('Välkommen till familjen', () => {
   const { site } = buildPlan({ story: true }), env = createEnv(site, cultGround)
@@ -287,14 +282,14 @@ describe('Välkommen till familjen', () => {
     expect(M.at(BRIDGE.x, BRIDGE.to - 3, STORE.h)).toBe(true); expect(M.at(270, mid, STORE.h)).toBe(false)
     expect(M.at(FLARE_TOWER.x + 2, FLARE_TOWER.z, 10)).toBe(false); expect(M.at(FLARE_TOWER.x + 2, FLARE_TOWER.z, 29)).toBe(true)
     // (the cat is home again: bensa.js)
-    kept.bensa = 'hemma'; expect(nasteGoal(kept)).toContain('Rolf')
+    kept.bensa = 'hemma'; expect(nasteGoal(kept)).toContain('nycklarna')
     // (the picture is not all of it: nobody leaves before having joined the cult)
     for (const cult of [null, 'boken', 'tomt', 'mote']) { kept.cult = cult; expect(M.leave()).toBe(false); expect(nasteGoal(kept)).not.toContain('hålet') }
     kept.end = 'kna'; expect(M.free).toBe(true); expect(M.done).toBe(false); expect(nasteGoal(M.kept)).toContain('huvudporten')
     expect(M.leave()).toBe(true); expect(M.done).toBe(true); expect(M.leave()).toBe(false); expect(steps).toEqual([...STEPS.slice(1), 'done'])
   })
   test('in again: the doors stand open, the pictures are kept, and so is what has been seen under the control building', () => {
-    const kept = ready({ begun: true, step: 'torn', bensa: 'hemma', cult: 'mote' }), M = createNaste(kept); expect(nasteGoal(M.kept)).toContain('Eagle S')
+    const kept = ready({ begun: true, step: 'torn', bensa: 'hemma', cult: 'mote' }), M = createNaste(kept); expect(nasteGoal(M.kept)).toContain('knäböj'); expect(nasteGoal({ ...kept, cult: null })).toContain('Eagle S')
     M.shoot('skepp'); M.begin(); expect(kept.step).toBe('in'); expect(kept.photos.skepp).toBeTruthy(); expect(M.shut).toBe(false); expect(kept.cult).toBe('mote')
     // (joined, the game left on the way out: it is not to be done again, then or on any visit later)
     Object.assign(kept, { cult: 'mote', end: 'kna' }); M.begin(); expect(kept.cult).toBe('mote'); expect(M.free).toBe(true); M.leave(); M.begin(); expect(kept).toMatchObject({ cult: 'mote', end: 'kna', done: true }); expect(M.free).toBe(true)

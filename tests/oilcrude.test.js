@@ -26,7 +26,7 @@ describe('the way through', () => {
     expect(at(FILM_AT.x, FILM_AT.z, FILM_AT.y)).toBe(true); expect(at(foot[0], foot[2], foot[1])).toBe(true)
   })
   test('to the peepholes, the pumps, the board and what else has something to say', () => {
-    const spots = site.spots.filter(s => inCrude(s.x, s.z)); expect(spots.map(s => s.id).sort()).toEqual(['crudeboard', 'crudepumps', 'peephole'])
+    const spots = site.spots.filter(s => inCrude(s.x, s.z)); expect(spots.map(s => s.id).sort()).toEqual(['crudeboard', 'crudepumps', 'film', 'peephole'])
     for (const s of spots) expect([s.id, at(s.x, s.z, s.y)]).toEqual([s.id, true])
     for (const e of [-1, 1]) expect(at(CRUDE.x + HEATER.x + 2, CRUDE.z + e * (HEATER.d / 2 + .8), HEATER.gallery)).toBe(true)
   })

@@ -4,35 +4,35 @@ import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { uniform } from 'three/tsl'
-import { BENSA, EATS, GLAD, NEAR, PAWS, SHY, bensaAt, bensaGoal, comes, createBensa, createPaws, createRun, wants } from '../src/story/bensa.js'
+import { BENSA, EATS, NEAR, PAWS, SHY, bensaAt, bensaGoal, comes, createBensa, createPaws, createRun, wants } from '../src/story/bensa.js'
+import { KEYS_LINES, SAYS, THANKS } from '../src/story/keys.js'
 import { createNaste, freshNaste, nasteGoal } from '../src/story/naste.js'
 import { createNasteWorld } from '../src/story/nasteworld.js'
-import { PATIENCE } from '../src/story/side.js'
 import { freshStory, restoreStory } from '../src/story/state.js'
 import { waySteps } from '../src/world/footway.js'
 import { BEAT, createCat } from '../src/assets/oil/cat.js'
 import { bufGeometry } from '../src/assets/oil/geometry.js'
-import { BARRELS, OWNER, PIPE, PLATE_AT, RIM, TABLE, TANK, THEFT, floorAt, homeward, legs } from '../src/world/oil/oilbensa.js'
+import { BARRELS, BY_OWNER, OWNER, PIPE, PLATE_AT, RIM, TABLE, TANK, THEFT, floorAt, homeward, legs } from '../src/world/oil/oilbensa.js'
 import { cultGround } from '../src/world/oil/oilcult.js'
 import { ground } from '../src/world/oil/oilground.js'
-import { buildPlan } from '../src/world/oil/oilplan.js'
+import { buildPlan, whereAt } from '../src/world/oil/oilplan.js'
 import { VANS } from '../src/world/oil/oilstands.js'
 import { createEnv } from '../src/world/oil/oilwalk.js'
 import { oilWalk } from '../src/world/oil/oilway.js'
 
-const { hypot, abs } = Math, soon = () => new Promise(r => setTimeout(r, 0))
+const { hypot, abs } = Math
 const { site } = buildPlan({ story: true }), env = createEnv(site, cultGround), walk = oilWalk(env)
 const all = it => { let s; do s = it.next(); while (!s.done); return s.value }
 const on = ({ x, z }, dx = 0, dz = 0) => ({ x: x + dx, z: z + dz, y: floorAt(x + dx, z + dz) })
 const shot = () => ({ ...freshNaste(), step: 'bron', photos: { skepp: 'x' } })
 // (the player: goes after her, or stands still)
-function rig(M = shot(), state = () => 'finns') {
-  const told = [], log = []; let end = null
-  const B = createBensa(M, { state: n => { log.push(`? ${n}`); return state() }, play: n => { log.push(n); return new Promise((yes, no) => { end = { yes, no } }) }, drop() { log.push('drop') } }, (w, k) => told.push(k === undefined ? w : `${w} ${k}`), () => 0)
+function rig(M = shot()) {
+  const told = []
+  const B = createBensa(M, (w, k) => told.push(k === undefined ? w : `${w} ${k}`), () => 0)
   const me = { ...on(THEFT, 20) }
   const still = secs => { for (let t = 0; t < secs; t += .05) B.step(.05, me) }
   const follow = (until, secs = 400) => { for (let t = 0; t < secs && !until(); t += .05) { const d = hypot(B.cat.x - me.x, B.cat.z - me.z), go = Math.min(7 * .05, Math.max(0, d - 2)); me.x += (B.cat.x - me.x) / (d || 1) * go; me.z += (B.cat.z - me.z) / (d || 1) * go; me.y = M.bensa === 'tank' ? B.cat.y : floorAt(me.x, me.z); B.step(.05, me) } return until() }
-  return { M, B, me, told, log, still, follow, over: async how => { await soon(); end[how](); await soon() } }
+  return { M, B, me, told, still, follow }
 }
 
 describe('the chase', () => {
@@ -40,7 +40,7 @@ describe('the chase', () => {
     const r = rig({ ...shot(), bensa: 'ror' }), { goal } = bensaAt(r.M); Object.assign(r.me, on(goal)); r.still(60)
     expect(r.M.bensa).toBe('fat')
   })
-  test('she takes the roll, waits, runs on, hides, sits on the tank and is won with the sandwich', async () => {
+  test('she takes the roll, waits, runs on, hides, sits on the tank and is won with the sandwich', () => {
     const r = rig(), { M, B, me, told } = r
     r.still(3); expect(M.bensa).toBe(null); Object.assign(me, on(THEFT, 2)); r.still(.1); expect([M.bensa, told[0]]).toEqual(['ror', 'stold'])
     // (she waits for whoever doesn't follow)
@@ -54,14 +54,7 @@ describe('the chase', () => {
     // (running about scares her, standing still does not)
     Object.assign(me, on(PLATE_AT, -2)); const was = B.cat.x; for (let k = 0; k < 100; k++) { me.x += k % 20 < 10 ? .3 : -.3; B.step(.05, me) } expect(abs(B.cat.x - was)).toBeLessThan(.7)
     Object.assign(me, on(PLATE_AT, -2)); r.still(30); expect(M.bensa).toBe('famnen'); expect(told.slice(-3)).toEqual(['ater', 'rulle', 'famnen'])
-    expect(B.give()).toBe(true); expect(B.give()).toBe(false); expect(M.bensa).toBe('hemma'); expect(B.busy).toBe(true)
-    r.still(GLAD + .2); await soon(); expect(r.log.at(-1)).toBe('bensa'); expect(B.playing).toBe(true); await r.over('yes'); expect([B.busy, told.at(-1)]).toEqual([false, 'slut true'])
-  })
-  test('a film that is missing, breaks or never comes is passed without a word', async () => {
-    const home = state => { const r = rig({ ...shot(), bensa: 'famnen' }, state); r.B.give(); return r }
-    const gone = home(() => 'saknas'); gone.still(GLAD + .2); expect([gone.B.busy, gone.told.at(-1), gone.log.at(-1)]).toEqual([false, 'slut false', 'drop'])
-    const slow = home(() => 'hamtas'); slow.still(GLAD + PATIENCE - .3); expect(slow.B.busy).toBe(true); slow.still(.6); expect(slow.B.busy).toBe(false)
-    const bad = home(() => 'finns'); bad.still(GLAD + .2); await bad.over('no'); expect(bad.B.busy).toBe(false)
+    expect(B.give()).toBe(true); expect(B.give()).toBe(false); expect(M.bensa).toBe('hemma'); expect([B.cat.how, told.at(-1)]).toEqual(['sover', 'hemma']); expect(whereAt(B.cat.x, B.cat.z, B.cat.y)).toBe(whereAt(OWNER.x, OWNER.z, OWNER.y))
   })
   test('not before the picture is taken, nor for whoever is past it', () => {
     expect(comes(freshNaste())).toBe(false); expect(comes(shot())).toBe(true); for (const o of [{ cult: 'tomt' }, { done: true }, { bensa: 'hemma' }]) expect(comes({ ...shot(), ...o })).toBe(false)
@@ -134,7 +127,7 @@ describe('the ride home', () => {
 describe('the mission', () => {
   test('a goal of its own for each step, and the keys come after she is home', () => {
     const goals = [null, ...BENSA.slice(0, -1)].map(bensa => nasteGoal({ ...shot(), bensa })); expect(new Set(goals).size).toBe(6); expect(goals[1]).toBe(bensaGoal({ bensa: 'ror' }))
-    const M = shot(), N = createNaste(M); N.begin(); expect(M.cult).toBe(null); M.bensa = 'hemma'; N.begin(); expect(M.cult).toBe(null); expect(nasteGoal(M)).toContain('Rolf')
+    const M = shot(), N = createNaste(M); N.begin(); expect(M.cult).toBe(null); M.bensa = 'hemma'; N.begin(); expect(M.cult).toBe(null); expect(nasteGoal(M)).toContain('nycklarna')
   })
   test('a save from before her goes on where it was', () => {
     const from = o => { const S = JSON.parse(JSON.stringify(freshStory())), k = Object.assign(S.missions.naste, o); if (!('bensa' in o)) delete k.bensa; return restoreStory(S).missions.naste.bensa }
@@ -144,7 +137,7 @@ describe('the mission', () => {
 })
 
 describe('in the refinery', () => {
-  test('played: carried in the arms, in a basket and at a wheel, given back, and only then has her owner more to ask', async () => {
+  test('played: carried in the arms, in a basket and at a wheel, given back, and only then does her owner tell of the keys', () => {
     const said = [], played = [], kept = shot(), M = createNaste(kept), spot = (id, n) => site.spots.find(s => s.id === id && (n === undefined || s.n === n))
     const w = createNasteWorld(M, { line: l => said.push(l), photo() {}, out() {}, save() {}, black() {}, paper() {}, films: { state: () => 'finns', drop() {}, play: async n => { played.push(n) } } })
     const scene = new THREE.Scene(), air = { solid: new THREE.MeshBasicMaterial(), material: () => new THREE.MeshBasicMaterial(), u: { px: uniform(.001), time: uniform(0) } }
@@ -169,6 +162,7 @@ describe('in the refinery', () => {
       arms().localToWorld(wheel.set(1.06, 1.17, -.43)); for (const l of her.children[1].children.slice(2, 4)) expect(abs(l.localToWorld(v.set(0, -.23, 0)).distanceTo(wheel) - .2)).toBeLessThan(.05)
     }
     expect(w.off(spot('husse'))).toBe(false); go(5); expect(w.off(spot('fraga'))).toBe(true)
-    place({ x: OWNER.x + 1.5, y: .2, z: OWNER.z }); go(.1); w.use(spot('husse')); go(GLAD + 1); await soon(); expect(played).toEqual(['bensa']); go(.1); expect(her.parent).toBe(scene); go(4); expect(w.off(spot('fraga'))).toBe(false); expect(w.paws(.1, van, 0)).toBe(0); w.dispose()
+    place({ ...BY_OWNER, y: OWNER.y }); go(.1); w.use(spot('husse')); go(.1); expect(her.parent).toBe(scene); expect(said.at(-1)[1]).toContain('Bensa'); expect(w.off(spot('fraga'))).toBe(true)
+    go(THANKS + SAYS * 2 + .3); expect(said.at(-1)).toBe(KEYS_LINES.sjalv); expect(played).toEqual([]); expect(w.off(spot('fraga'))).toBe(false); expect(w.paws(.1, van, 0)).toBe(0); w.dispose()
   })
 })

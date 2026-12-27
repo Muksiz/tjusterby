@@ -3,7 +3,7 @@
 The arsenic scandal of 1975 as an old newsreel, in less than a minute. It answers the question the player has just asked: what is this place?
 
 - **Length:** 59 s. No film of the story is longer than a minute (Jani)
-- **Plays:** over the whole screen, when the player has walked into Lager 5 and the door slams shut
+- **Plays:** over the whole screen, at the camcorder inside Lager 5
 - **Music:** a brass band of its own (`sound.js`), then *Africa* by Toto, from `~/Music/Toto - In the Blink of an Eye - Greatest Hits 1977 - 2011/03. Toto - Africa.flac`
 - **Look:** a worn black-and-white print, twenty pictures a second (`wear.js`). Only the reel from Africa has colour, and it has faded
 

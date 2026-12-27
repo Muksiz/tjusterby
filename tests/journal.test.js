@@ -20,7 +20,7 @@ describe('at home', () => {
   test('the hole in the fence comes once the player has been there, and never the drive', () => {
     const S = told(), M = S.missions.naste, steps = () => journalOf(S)[0].items.slice(1).map(i => [i.text, i.done])
     expect(steps()).toEqual([])
-    M.seen = true; expect(steps()).toEqual([['Kom tillbaka till hålet i staketet när det är mörkt', false]])
+    M.seen = true; expect(steps()).toEqual([['Ta dig in genom hålet i staketet', false]])
     M.nightfall = true; expect(steps()).toEqual([['Ta dig in genom hålet i staketet', false]])
     // (in and out again without the picture: there is still something to go back for)
     M.begun = true; expect(steps().at(-1)).toEqual(['Ta dig in genom hålet i staketet', false])

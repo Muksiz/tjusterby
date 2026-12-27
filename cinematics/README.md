@@ -133,7 +133,7 @@ bun cinematics/render.js --film how-a-refinery-works   # production, 1080p, 30 f
 
 ## The safety film
 
-[The safety film](safety-film/SCRIPT.md): the drawn film the player and the whistleblower watch in the changing room, in the look of an
+[The safety film](safety-film/SCRIPT.md): the drawn film on the camcorder in the changing room, in the look of an
 information film from the sixties. One row in `safety-film/plan.js` is one joke: delete it, or move it, and the rest follows. It needs
 no song.
 
@@ -144,7 +144,7 @@ bun cinematics/render.js --film safety-film
 
 ## Tidsresan
 
-[The time-lapse of the refinery](time-lapse/SCRIPT.md), just under a minute, plays in the main story when the player has found the guard's keys. It
+[The time-lapse of the refinery](time-lapse/SCRIPT.md), just under a minute, is on the camcorder in the refinery's old office. It
 shows every part of the game's refinery being built while the old part grows old. It builds the site from the game's own
 plan, so render it again after a change to the refinery.
 
@@ -154,16 +154,16 @@ bun cinematics/render.js --film time-lapse
 
 ## The refinery's films
 
-The first mission plays these, in this order ([how](../docs/architecture/films.md#the-refinerys-films-srcstoryfilmsjs-reeljs-redbookjs)). Read
+The first mission has these. All but the last are watched at a camcorder, in any order ([how](../docs/architecture/films.md#the-refinerys-films-srcstoryfilmsjs-camcordersjs-reeljs-redbookjs)). Read
 [ARKIVET.md](ARKIVET.md) before making or editing one. `bun run films` renders them all.
 
 | Film | Plays | What it tells |
 | --- | --- | --- |
 | [Säkerhetsfilmen](safety-film/SCRIPT.md) | In the changing room | Safety, as the company sees it |
-| [Enskeri](enskeri-newsreel/SCRIPT.md) | As the doors of Lager 5 slam | The dumping off Africa and the scandal of 1975 |
+| [Enskeri](enskeri-newsreel/SCRIPT.md) | In Lager 5 | The dumping off Africa and the scandal of 1975 |
 | [Så funkar ett raffinaderi](how-a-refinery-works/SCRIPT.md) | By the distillation unit | One drop's way from crude to petrol and diesel |
-| [Bensas dag](bensas-day/SCRIPT.md) | At the main gate, when Bensa is home | The canteen's cat has a good day |
-| [Tidsresan](time-lapse/SCRIPT.md) | As the keys are taken in the old office | The refinery is built while the old part grows old |
+| [Bensas dag](bensas-day/SCRIPT.md) | In the main gate's house | The canteen's cat has a good day |
+| [Tidsresan](time-lapse/SCRIPT.md) | In the old office | The refinery is built while the old part grows old |
 | [Under raffinaderiet](under-the-refinery/SCRIPT.md) | On one's knees before the leader | How the cult makes magnates and whom it has chosen next |
 
 *Bensas dag* and *Under raffinaderiet* were films 7 and 8 of a side mission that is gone, *Arkivet 1975*.
