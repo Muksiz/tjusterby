@@ -6,7 +6,7 @@ import { markAt } from '../src/world/youmark.js'
 import { freeRect } from '../src/world/view.js'
 import { PLACES } from '../src/story/places.js'
 import { HOME_SLOTS } from '../src/story/cars.js'
-import { OIL_PARKED, homeAt } from '../src/story/drive.js'
+import { OIL_PARKED, START, homeAt } from '../src/story/drive.js'
 import { MISSIONS, freshStory, levelsDone } from '../src/story/state.js'
 import { RECT } from '../src/story/regions.js'
 import { homeEntryAt, playerHomeSolids } from '../src/world/playerhome.js'
@@ -66,14 +66,21 @@ describe('out on the map (src/story/outside.js)', () => {
     const step = (mode, x = 0, z = 0) => world.guest.update(.25, { mode, carKind: 'supra', body: mode === 'walk' || mode === 'drive' || mode === 'crash' ? { x, y: 0, z, h: 1, driving: mode === 'drive' } : null, state: () => ({ mode, me: { x, z, yaw: 2 }, car: { h: 1 } }) })
     return { o, said, asked, step, done, world }
   }
-  test('out through the front door the player is still at home, and the marker leads back in', async () => {
-    const t = await out('hem')
+  test('to Tycoon from home the map is seen from above, and first person begins before the house, by the car, not in it', async () => {
+    const t = await out('hem', { cars: JSON.stringify(HOME_SLOTS) }), { x, z, yaw } = START.hem
     try {
       t.step(null)
-      expect(t.o.you()).toEqual({ x: homeAt[0][0], z: homeAt[0][1], board: 'main' })
-      expect(t.asked).toEqual([])
-      t.o.back(); expect(t.said.some(m => m.go === 'home')).toBe(true)
+      expect(t.asked).toEqual([]); expect(t.o.you()).toEqual({ x, z, board: 'main' })
+      t.o.back(); expect(t.asked).toEqual([['walk', x, z, yaw]]); expect(t.said.some(m => m.go)).toBe(false)
     } finally { t.done() }
+    // (nothing asks to go in again at once, and the car is close by, in the view)
+    expect(homeEntryAt(x, z).near).toBe(false); expect(solidGrid(playerHomeSolids()).hit(x, z, .5)).toBeFalsy()
+    const { supra } = t.world.stand, dx = supra.x - x, dz = supra.z - z, far = Math.hypot(dx, dz)
+    expect(far).toBeGreaterThan(3); expect(far).toBeLessThan(10); expect((-Math.sin(yaw) * dx - Math.cos(yaw) * dz) / far).toBeGreaterThan(.9)
+  })
+  test('out by Lämna huset? one stands in the same spot at once, on foot, and the GPS leads nowhere', async () => {
+    const t = await out('grind', { cars: JSON.stringify(HOME_SLOTS), done: '1' }), { x, z, yaw } = START.hem
+    try { expect(t.asked).toEqual([['walk', x, z, yaw, true]]); t.world.keep = () => null; expect(t.o.keep().homeward).toBe(false) } finally { t.done() }
   })
   const CARS = { drive: 'supra', cars: JSON.stringify(HOME_SLOTS) }
   test('off by car, the marker is where the car stands, and pressed one sits in it again', async () => {

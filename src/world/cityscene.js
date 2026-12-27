@@ -2,7 +2,7 @@
 // trees, the quays, the cemetery, Borgbacken's ramparts, Kokonbacken
 import * as THREE from 'three/webgpu'
 import { part, merge, box, cyl, cone, ball, mesh, signMesh, MAT } from './kit.js'
-import { CITY, PARKS, CEMETERY, NASE_WOODS, HILL, KOKON, A0, xz, inPoly, ASSA, KGUPI, lotXZ } from './citydraft.js'
+import { CITY, PARKS, CEMETERY, NASE_WOODS, HILL, onHill, hillAt, KOKON, A0, xz, inPoly, ASSA, KGUPI, lotXZ } from './citydraft.js'
 import '../assets/buildings/citymodels.js'
 import '../assets/buildings/industry.js'
 
@@ -86,14 +86,14 @@ export function cityScene(scene, yAt, lotY = null, roadD = null, N = null, laneD
   }
   // Borgbacken: the hill fort's three rings, grassy, with the path up
   {
-    const { x: hx, z: hz, rx, rz, h } = HILL, prof = r => r >= 1 ? 0 : h * (r > .82 ? (1 - r) / .18 * .34 : r > .74 ? .34 - (.82 - r) / .08 * .1 : r > .56 ? .24 + (.74 - r) / .18 * .4 : r > .48 ? .64 - (.56 - r) / .08 * .1 : r > .32 ? .54 + (.48 - r) / .16 * .46 : 1)
+    const { x: hx, z: hz, h } = HILL, prof = r => r >= 1 ? 0 : h * (r > .82 ? (1 - r) / .18 * .34 : r > .74 ? .34 - (.82 - r) / .08 * .1 : r > .56 ? .24 + (.74 - r) / .18 * .4 : r > .48 ? .64 - (.56 - r) / .08 * .1 : r > .32 ? .54 + (.48 - r) / .16 * .46 : 1)
     const base = Math.max(1.4, yAt(hx, hz)), N = 40, R = 26
-    const y = (x, z) => { const r = Math.hypot((x - hx) / rx, (z - hz) / rz), t = Math.min(1, Math.max(0, (1.02 - r) * 5)); return yAt(x, z) * (1 - t) + base * t + prof(r) - (r > 1 ? .6 : 0) }
-    const at2 = (s, t) => [hx + Math.cos(s * Math.PI * 2) * t * rx * 1.04, hz + Math.sin(s * Math.PI * 2) * t * rz * 1.04]
+    const y = (x, z) => { const r = onHill(x, z), t = Math.min(1, Math.max(0, (1.02 - r) * 2)); return yAt(x, z) * (1 - t) + base * t + prof(r) - (r > 1 ? .6 : 0) }
+    const at2 = (s, t) => hillAt(s * Math.PI * 2, t * 1.04)
     sheet(at2, N * 2, R, 0x86b356, .1, y)
-    const path = s => { const r = 1 - s * .97, a = 2.2 + s * 7.5; return [hx + Math.cos(a) * r * rx, hz + Math.sin(a) * r * rz] }
+    const path = s => { const r = 1 - s * .97, a = 2.2 + s * 7.5; return hillAt(a, r) }
     sheet((s, t) => { const [x, z] = path(s), [x2, z2] = path(Math.min(1, s + .01)), L = Math.hypot(x2 - x, z2 - z) || 1; return [x - (z2 - z) / L * (t - .5) * 1.3, z + (x2 - x) / L * (t - .5) * 1.3] }, 120, 1, PATH, .22, y)
-    for (let i = 0; i < 34; i++) { const a = rnd() * 6.28, r = .42 + rnd() * .5, x = hx + Math.cos(a) * r * rx, z = hz + Math.sin(a) * r * rz, H = 5 + rnd() * 1.5; P.push(part(cyl(.13, .2, H * .5, 6), 0x7a5236, { x, y: y(x, z) - .2, z }), part(ball(H * .27, 1), [0x3f6b3a, 0x4c7a40, 0x6f9f45][i % 3], { x, y: y(x, z) + H * .66, z, sy: 1.1 })) }
+    for (let i = 0; i < 26; i++) { const [x, z] = hillAt(rnd() * 6.28, .42 + rnd() * .5), H = 5 + rnd() * 1.5; P.push(part(cyl(.13, .2, H * .5, 6), 0x7a5236, { x, y: y(x, z) - .2, z }), part(ball(H * .27, 1), [0x3f6b3a, 0x4c7a40, 0x6f9f45][i % 3], { x, y: y(x, z) + H * .66, z, sy: 1.1 })) }
     P.push(part(cyl(.07, .1, 6, 6), 0xf0f0ee, { x: hx, y: y(hx, hz), z: hz }), part(box(1.8, 1, .06), 0xffffff, { x: hx + .95, y: y(hx, hz) + 4.8, z: hz }), part(box(1.82, .22, .08), 0x1d4f9c, { x: hx + .95, y: y(hx, hz) + 5.18, z: hz }), part(box(.24, 1.02, .08), 0x1d4f9c, { x: hx + .7, y: y(hx, hz) + 4.8, z: hz }))
   }
   // Kokonbacken: the slope down the hill's side, its lift and hut

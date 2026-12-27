@@ -1,21 +1,23 @@
 // The drive to the refinery on the real map, for Välkommen till familjen (docs/story-mode.md): how the day goes, the men who
-// smoke by the hole in the fence until night falls, and stand aside for one of their own once the mission is done, when it falls: in a film, as the player walks up to them (nightfall.js plays it; it is rendered by
-// cinematics/nightfall/). outside.js draws it on the map (map.html?story=ute). No DOM, and nothing drawn here
+// smoke by the hole in the fence, and stand aside for one of their own once the mission is done. Night falls in a film, as the player walks up to them
+// (nightfall.js plays it; it is rendered by cinematics/nightfall/). outside.js draws it on the map (map.html?story=ute). No DOM, and nothing drawn here
 // (tests/story.test.js).
 import { climateOf } from '../climate.js'
 import { NIGHT_T } from '../world/daytime.js'
 import { OIL_PARKED, oilDriveIn, oilEntryAt, oilExitPose } from '../world/oilentry.js'
 import { bathDoor, bathEntryAt, bathExitPose, bathParked } from '../world/bathentry.js'
 import { HOLE_ON_MAP as HOLE } from '../world/oil/oilstory.js'
-import { PLAYER_HOME, homeEntryAt, homeLocalToWorld, playerHomeExitPose } from '../world/playerhome.js'
+import { PLAYER_HOME, homeEntryAt, homeLocalToWorld, playerHomeFront } from '../world/playerhome.js'
 
 export { HOLE, OIL_PARKED }
 const { hypot, PI } = Math
 
 export const START_T = climateOf('ute').tod
-// where one stands coming out: before the house, outside the hole or before the main gate. (Or at the wheel of a car: cars.js)
+// where one stands coming out: before the house (hem: seen from above first, the map as Tycoon has it; grind: on foot at once),
+// outside the hole or before the main gate. (Or at the wheel of a car: cars.js)
 export const START = {
-  hem: playerHomeExitPose(),
+  hem: playerHomeFront(),
+  grind: playerHomeFront(),
   hal: { x: HOLE.x, z: HOLE.z + 4.5, yaw: PI },
   port: oilExitPose(),
   // (the hall's place is known once the map is loaded)
