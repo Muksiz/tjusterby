@@ -28,17 +28,17 @@ final render. All default output stays in the film's ignored `out/` directory.
 
 ## Standard for films in the game
 
-The [intro](drive745/README.md), [Nightfall](nightfall/README.md) and [Arkivet 1975](#arkivet-1975) are 1920 × 1080 at 30 frames a second. New films are 2560 × 1440 at 60 frames a second unless asked otherwise: `size: [2560, 1440], fps: 60` in `film.js`, and `ship: 'public/…mp4'` for the
+The [intro](drive745/README.md), [Nightfall](nightfall/README.md) and [Arkivet 1975](#arkivet-1975) are 1920 × 1080 at 30 frames a second. New films are 2560 × 1440 at 60 frames a second unless asked otherwise: `size: [2560, 1440], fps: 60` in `film.js`, and `ship: 'public/films/….mp4'` for the
 video the game plays. `bun cinematics/render.js --film <folder>` then renders the master and makes the game's copy, at most some
 12 Mbit/s. Add the film to `films` in `package.json`.
 
 ### Films and production
 
-Rendered films are not kept in git (`public/**/*.mp4` is ignored): they are rendered for production. The build copies whatever
+Rendered films are not kept in git (`public/films/` is ignored): they are rendered for production. The build copies whatever
 is in `public/`, so on a computer with a GPU, Chromium and FFmpeg:
 
 ```sh
-bun run films     # every film the game plays, into public/
+bun run films     # every film the game plays, into public/films/
 bun run build     # dist/ now has them; publish dist/
 ```
 
@@ -48,7 +48,7 @@ ambience on other machines. See [Nightfall](nightfall/README.md) for the score c
 A build made without them works: the game skips a film that isn't there and goes straight on to what comes after it (the intro:
 to the hammock at home; the film of nightfall: to the car, by night). Code that plays a film must do the same (`src/story/intro.js` `showFilm` does, and other films use it), and must name the file in
 JavaScript, not in the HTML, where Vite stops the build at a missing file. Render again after changing a film's code; an old
-video in `public/` is otherwise built in as it is.
+video in `public/films/` is otherwise built in as it is.
 
 ## Add a film
 
@@ -100,15 +100,14 @@ bun run storyboard --film trailer2
 ## Arkivet 1975
 
 Eight films for the side mission [Arkivet 1975](../docs/story-mode.md#side-missions). The game that plays them is built
-([how](../docs/architecture/films.md#the-films-of-arkivet-1975-srcstoryfilmsjs-redbookjs)); **the films are still being made**, and each works in the game as soon as its video is there.
-The first six have renderable cuts. Films 7 and 8 have scripts.
-Read [ARKIVET.md](ARKIVET.md) before making a film.
+([how](../docs/architecture/films.md#the-films-of-arkivet-1975-srcstoryfilmsjs-redbookjs)), and all eight films have renderable cuts.
+Read [ARKIVET.md](ARKIVET.md) before making or editing a film.
 
-`bun run films` includes the first six. For one film, the following command makes both the review master and the game copy.
+`bun run films` includes all eight. For one film, the following command makes both the review master and the game copy.
 Specify both paths when overriding the default output. The renderer reads the score from the script's local path if present.
 
 ```sh
-bun cinematics/render.js --film arkivet-3-nattvakten --out ~/Videos/arkivet-3-nattvakten.mp4 --ship public/story/arkivet-3.mp4
+bun cinematics/render.js --film arkivet-3-nattvakten --out ~/Videos/arkivet-3-nattvakten.mp4 --ship public/films/arkivet-3.mp4
 ```
 
 | Film | Year | Plays at | What it tells |

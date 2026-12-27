@@ -84,7 +84,9 @@ same book that later lies on the desk at home.
    `oilship.js` are local adaptations of the level geometry. `fabrication.js` reads their buffers into Three.js. Use `actors.js` for the
    crew, cargo, lorries and ledger. Films 4 and 6 share the quay, tanker and chart in `voyage.js`. Films 4 and 5 share Pumphus 3
    in `oldworks.js`. Film 5's `decay.js` uses the site coordinates relative to the pump house. Its camera stands at the flare gallery.
-4. **Films 7 and 8.** Continue in Three.js. The committee stays off screen until film 8.
+4. **Films 7 and 8.** Continue in Three.js via `reel.js` with opt-in shadows, PMREM lighting, Nightfall mipmap DOF and speech subtitles.
+   Film 7 (`arkivet-7-bensas-dag/`) uses `bensa.js` for the furry spline-skinned cat, `animals.js` for the fox, pike, frogs and volumetric flare, `sets.js` for the canteen, refinery round, forest ruins, Pumphus 3, tank T-109 and candlelit ledger, and `sound.js` for *Lovely Day* and Foley.
+   Film 8 (`arkivet-8-under-raffinaderiet/`) uses `cult.js` for the faceless robes, committee silhouettes, POV hand and ginger tail, `hall.js` for the round stone hall, leaning candle flames and animated red book, `abyss.js` for the iridescent hollow, upward-falling oil and inverted intact `NYA DELEN` refinery, `sets.js` for the corridor, lift, service gallery, 1963 `FARLED` launch, debt board and `Eagle S`, and `sound.js` for *Modern Crusaders* and Foley. The committee stays off screen until film 8.
 5. **Game integration.** Built, see [The game](#the-game) below. A finished film needs only its video.
 
 ## How a film is built
@@ -95,7 +97,7 @@ Each film has its folder already, `arkivet-N-…`, with its script. Copy `exampl
 // film.js
 export default {
   duration, fps: 30, size: [1920, 1080], shots, beats, fade,
-  ship: 'public/story/arkivet-1.mp4',
+  ship: 'public/films/arkivet-1.mp4',
   localSong: 'Music/…',            // the script's path, from the home folder
 }
 ```
@@ -156,7 +158,7 @@ Render the master and the game copy. Show Jani the cut for review.
 
 ## The game
 
-**Built** ([how](../docs/architecture/films.md#the-films-of-arkivet-1975-srcstoryfilmsjs-redbookjs)); this is what it was built from. A finished film needs only its video, `public/story/arkivet-N.mp4`. The rules are in `src/story/side.js`, without DOM or three.js, and what is seen in `sideworld.js`.
+**Built** ([how](../docs/architecture/films.md#the-films-of-arkivet-1975-srcstoryfilmsjs-redbookjs)); this is what it was built from. A finished film needs only its video, `public/films/arkivet-N.mp4`. The rules are in `src/story/side.js`, without DOM or three.js, and what is seen in `sideworld.js`.
 
 **Where they play**, in the refinery's metres. `y` is the floor stood on, and it must be compared too, or the film starts from the ground below.
 The footsteps find a way to each of these from the one before, checked with `src/world/footway.js`:

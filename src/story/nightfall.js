@@ -1,11 +1,11 @@
 // The film in which night falls, once in a game: when the player gets into the car after having seen the men who smoke by the
-// hole in the fence (drive.js says when, outside.js tells of it). public/story/nightfall.mp4, rendered by cinematics/nightfall/
+// hole in the fence (drive.js says when, outside.js tells of it). public/films/nightfall.mp4, rendered by cinematics/nightfall/
 // and not in git, over the whole window as the intro (intro.js), whose rules for Esc, sound and other windows it has. Where it
 // has not been rendered there is only the black between day and night.
 import { FADE } from './drive.js'
 import { lift, showFilm } from './intro.js'
 
-export const FILE = 'story/nightfall.mp4'
+export const FILE = 'films/nightfall.mp4'
 
 // hooks: volume() 0..1; stop(): the world out there stands still, behind the black; go(escAt): it goes on, by night (escAt: when
 // the Esc that ended the film went down, 0 without); done(): the film is over and out of the way

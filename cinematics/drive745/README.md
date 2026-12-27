@@ -1,7 +1,7 @@
 # The game's intro film as a video
 
 Renders the film the game starts with (`src/story/intro.js`: the 745 sliding through the turn at Tjusterby's sign on a winter night) to
-the video the page plays, `public/intro/intro745.mp4`: the film's small map (`map/`, baked by `bun scripts/intromap.js`)
+the video the page plays, `public/films/intro745.mp4`: the film's small map (`map/`, baked by `bun scripts/intromap.js`)
 built for capture (`cinematics/drive745/film/world.js createFilmWorld` with `capture`: WebGL, one pixel a pixel, drawn one frame at a
 time), the picture from `cinematics/drive745/film/scene.js` and the sound from `cinematics/drive745/film/soundtrack.js`, rendered offline on the film's
 clock. The fades, the black and the two title cards (`cinematics/drive745/film/titles.js titleFrame`) are all in the video.
@@ -13,7 +13,7 @@ bun cinematics/render.js --film drive745
 ```
 
 It renders 1920 × 1080 at 30 frames a second to `cinematics/drive745/out/drive745.mp4` (CRF 14, git-ignored) and from that
-makes the copy the game ships, `public/intro/intro745.mp4` (at most some 12 Mbit/s). Neither is kept in git: it is rendered for
+makes the copy the game ships, `public/films/intro745.mp4` (at most some 12 Mbit/s). Neither is kept in git: it is rendered for
 production (`bun run films`, [Films and production](../README.md#films-and-production)). It needs a GPU to be
 quick; without one (`--gl swiftshader`) a frame takes several seconds.
 
