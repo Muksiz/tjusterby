@@ -98,7 +98,7 @@ export function nasteVan() {
     const stop = new THREE.Mesh(mergeGeometries([-1, 1].map(e => new THREE.PlaneGeometry(.06, .28).rotateY(-Math.PI / 2).translate(-2.67, 1.34, e * .89))), rear)
     const lit = new THREE.Mesh(mergeGeometries([-1, 1].map(e => disc(2.606, .8, e * .76, .05, Math.PI / 2))), MAT.ledLamp); lit.visible = false
     exterior.add(stop, lit)
-    return { ride: 'van', exterior, hull, wheels, wheelRadius: VAN.r, halfLen: 2.66, roofY: 2.2, damageMeshes: [bodyMesh], eye: VAN.eye, lit, tilt: q => rock(hull, q), sits: on => driver(on ? seat : null, true), body, glassOf: pane, steer }
+    return { ride: 'van', exterior, hull, wheels, wheelRadius: VAN.r, halfLen: 2.66, roofY: 2.2, damageMeshes: [bodyMesh], eye: VAN.eye, lit, tilt: q => rock(hull, q, 'van'), sits: on => driver(on ? seat : null, true), body, glassOf: pane, steer }
   })
   addBeams(car, 2.6, .76, .8, true)
   exterior.add(...car.userData.flare)

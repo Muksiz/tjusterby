@@ -34,7 +34,7 @@ import '../touch.css'
 import '../tycoon/bladet.css'
 import { hasCamera } from './bensa.js'
 import { createNaste, overText } from './naste.js'
-import { CARS, CAR_NAMES, arrive, carHome, choose, has, place, recall, take } from './cars.js'
+import { CAR, CARS, CAR_NAMES, arrive, carHome, choose, has, place, recall, take } from './cars.js'
 import { OIL_OUT } from '../world/oilentry.js'
 import { PLACES } from './places.js'
 import { createSwimHud } from './swimhud.js'
@@ -458,7 +458,7 @@ setInterval(() => {
   showSpeed(p?.speedo ?? null)
   touch.mode(touchMode(), !!steps)
   if (focus.away) freeze()
-  else if (atWheel && !S.carTold) tellCar()
+  else if (atWheel === CAR && !S.carTold) tellCar()
   if (!p || still() || filming()) return
   timers.step(dt * 1000)
   if ((todoIn -= dt) <= 0) { todoIn = .4; drawTodo() }
@@ -543,7 +543,7 @@ function askLeave() {
   hold()
   leave.ask()
 }
-// The first time at the wheel out on the map: what the car's keys do, once there is nothing in the way of it
+// The first time at the wheel of the player's own car out on the map: what its keys do, once there is nothing in the way of it
 // (?nobudget: not in scripts and measurements)
 const carBox = createCarBox($('#carbox'), { closed: goOn })
 function tellCar() {

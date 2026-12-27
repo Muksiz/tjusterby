@@ -77,13 +77,13 @@ export function buildGarage(add, glass, leaves, blooms, r) {
   add(soft(.05, .2, .14, .012), GOLD, { x: b.x, y: b.y - .1, z: b.z }, 'plain', { rough: .4 }); add(drum(.036, .036, .018, 24).rotateZ(HALF), STEEL, { x: b.x - .032, y: b.y, z: b.z }, 'brushed'); add(drum(.028, .034, .03, 24).rotateZ(HALF), RED, { x: b.x - .052, y: b.y, z: b.z }, 'plain', { rough: .3 }); add(rod([b.x + .01, b.y + .1, b.z], [b.x + .01, g.h, b.z], .009, 8), STEEL, {}, 'brushed')
   // the clipboard with the player's vehicles beside it: a sheet with three of them drawn on it, and a pencil on a string
   const { fleet: f } = HOME_LAYOUT, on = (g, c, y, z, out, surf = 'plain', o = {}) => add(g, c, { x: f.x - out, y: f.y + y, z: f.z + z }, surf, o)
-  on(bevel(.012, .34, .25, .004), 0x7a5334, 0, 0, .006, 'rough'); on(slab(.004, .29, .21), 0xf2eee2, -.012, 0, .014); on(soft(.014, .035, .11, .005), STEEL, .15, 0, .018, 'brushed')
+  on(bevel(.012, .34, .25, .004), 0x7a5334, -.17, 0, .006, 'rough'); on(slab(.004, .29, .21), 0xf2eee2, -.16, 0, .014); on(soft(.014, .035, .11, .005), STEEL, .13, 0, .018, 'brushed')
   for (let k = 0; k < 3; k++) {
     const y = .085 - k * .085, ink = [0x5aa9d8, 0x2a5a9c, 0x2a5a9c][k], l = [.12, .13, .08][k]
-    on(slab(.002, .022, l), ink, y - .02, 0, .017); on(slab(.002, [.018, .03, .006][k], l * .6), ink, y + [0, .006, .004][k], .008, .017)
+    on(slab(.002, .022, l), ink, y - .031, 0, .017); on(slab(.002, [.018, .03, .006][k], l * .6), ink, y - .009, .008, .017)
     for (const s of [-1, 1]) on(drum(.011, .011, .003, 14).rotateZ(HALF), 0x23272a, y - .034, s * l * .33, .018)
   }
-  on(drum(.004, .004, .13, 8), GOLD, -.06, .145, .012)
+  on(drum(.004, .004, .13, 8), GOLD, -.12, .145, .012)
   // the bicycle against the wall
   bicycle(add, HOME_LAYOUT.bicycle, .07)
   mower(add, HOME_LAYOUT.mower, .07)
