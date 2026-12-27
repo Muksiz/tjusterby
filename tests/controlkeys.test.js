@@ -109,6 +109,10 @@ describe('in the refinery', () => {
     const walk = oilWalk(env, { shut: (...a) => w.shut(...a) }), spots = site.spots.length
     M.begin(); w.start({ scene, air, site, rides: { list: [], clear() {}, on: null }, way: { walk, site }, reduce: false, sound() {} })
     let t = 0; const me = { ...gate, yaw: 0, pitch: 0 }, cam = new THREE.PerspectiveCamera(), spot = id => site.spots.find(s => s.id === id), rolf = () => scene.getObjectByName('husse')
+    // (the cult's mark hangs before the glass: nothing of what is outside it may be drawn over it)
+    const outside = []; scene.getObjectByName('abyss').traverse(o => { if (o.isMesh) outside.push(o.renderOrder) }); expect(outside.length).toBeGreaterThan(5); expect(scene.getObjectByName('sigil').renderOrder).toBeGreaterThan(Math.max(...outside))
+    // (and by Rolf there is only what the mission has him for: nothing else answers E in its place)
+    expect(site.spots.filter(s => hypot(s.x - OWNER.x, s.z - OWNER.z) < s.r + 2).map(s => s.id).sort()).toEqual(['fraga', 'husse'])
     const go = secs => { for (let k = 0; k < secs; k += .05) { t += .05; cam.position.set(me.x, me.y + 1.66, me.z); w.update(.05, t, cam.position, cam, me, null, { back: false }) } }, use = id => { expect([id, w.off(spot(id))]).toEqual([id, false]); return w.use(spot(id)) }
     const next = () => goalsOf('raffinaderi', S, activitiesOf('raffinaderi', S).find(a => a.id === 'naste'), site)
     const out = {}, blocked = (dx, r = .26) => !!w.push(CONTROL_DOOR.x + dx, CONTROL_DOOR.z, .15, r, out)

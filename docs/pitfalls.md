@@ -44,6 +44,10 @@ in [optimisations_tricks.md](optimisations_tricks.md).
 - **One too many or too few.** "Blink n times" and the last segment of a line (`k < n - 1`) deserve a test that counts.
 - **Triangles facing in.** A hand-made mesh with its corners the wrong way round looks inside out: check that the normals
   point away from the middle.
+- **Open ends.** `bar` in `oilkit.js` draws only a bar's long sides. One thick enough to be looked into at its end needs
+  `cap: true`.
+- **Two see-through things, one behind the other.** Without a depth of their own they are laid in `renderOrder`, not by
+  distance: the nearer needs the higher number, or the farther is painted over it.
 
 ## Names and data
 
