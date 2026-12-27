@@ -32,7 +32,7 @@ export async function refinery({ width, height }) {
     dress(site, ship) {
       dress(site)
       superstructure(ship)
-      const roof = FILMS_AT[6]
+      const roof = FILMS_AT.find(f => f.n === 7)
       stairs = site.helixes.find(h => Math.hypot(h.x - roof.x, h.z - roof.z) < 1)
     },
     lighting(set) { expose = light(set) },

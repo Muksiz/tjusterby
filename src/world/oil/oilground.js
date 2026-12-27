@@ -50,20 +50,21 @@ export const onRoad = (x, z, m = 0) => ROAD_AT.some(r => inR(r, x, z, m))
 const TWIN_RECT = [TWINS.x - TWINS.w / 2, TWINS.z - TWINS.d / 2, TWINS.x + TWINS.w / 2, TWINS.z + TWINS.d / 2]
 // where the ground is kept level and paved besides what the map has
 const FLAT = [PARK, [272, -44, 300, -4], TWIN_RECT, ...Object.values(HOUSES).map(h => houseRect(h, 1.5)), [-172, 336, -160, 362]]
-// the story's own (oilstory.js): its warehouse in the east, levelled down to y = 0, and level ground by the hole in the fence.
+// the story's own (oilstory.js): its warehouse in the east, levelled down to y = 0, level ground by the hole in the fence, and
+// under the changing room (oilsafety.js).
 // Only while the refinery is built for the story: storyGround(true) before anything asks how high the ground is
-export const STORE_YARD = [234, -40, 290, 40], HOLE_YARD = [2, 426, 16, 437]
+export const STORE_YARD = [234, -40, 290, 40], HOLE_YARD = [2, 426, 16, 437], ROOM_YARD = [-189.5, 362.7, -176.5, 373.8]
 let story = false
 export const storyIs = () => story
 export function storyGround(on) { if (on !== story) { story = on; lifts = hills = null } }
 const rectOut = ([x0, z0, x1, z1], x, z) => Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1))
 // the clearings in the old corner where something was left standing: level, but not paved
 const GLADES = [[-92, 415, -72, 429], [-137, 425, -88, 436], [-17, 425, -5, 436], [-45, 415, -23, 432], [-212, 416, -166, 424]]
-const flatK = (x, z) => { let d = 99, g = 99; for (const r of FLAT) d = Math.min(d, rectOut(r, x, z)); for (const r of GLADES) g = Math.min(g, rectOut(r, x, z)); if (story) { d = Math.min(d, rectOut(STORE_YARD, x, z)); g = Math.min(g, rectOut(HOLE_YARD, x, z)) } return smooth(2, 20, d) * smooth(.5, 15, g) }
+const flatK = (x, z) => { let d = 99, g = 99; for (const r of FLAT) d = Math.min(d, rectOut(r, x, z)); for (const r of GLADES) g = Math.min(g, rectOut(r, x, z)); if (story) { d = Math.min(d, rectOut(STORE_YARD, x, z), rectOut(ROOM_YARD, x, z)); g = Math.min(g, rectOut(HOLE_YARD, x, z)) } return smooth(2, 20, d) * smooth(.5, 15, g) }
 // how high the green hills rise over the lie of the land
 const rawHill = (x, z) => hillAt(mapX(x), mapZ(z)) * 1.7 * flatK(x, z)
 // how far from the asphalt's edge (under 0: on it)
-export const pave = (x, z) => { let d = paveAt(mapX(x), mapZ(z)) * S; for (const r of FLAT) d = Math.min(d, rectOut(r, x, z) - 1); if (story) d = Math.min(d, rectOut(STORE_YARD, x, z) - 1); return d }
+export const pave = (x, z) => { let d = paveAt(mapX(x), mapZ(z)) * S; for (const r of FLAT) d = Math.min(d, rectOut(r, x, z) - 1); if (story) d = Math.min(d, rectOut(STORE_YARD, x, z) - 1, rectOut(ROOM_YARD, x, z) - 1); return d }
 export const inside = (x, z) => inFence(mapX(x), mapZ(z))
 export const wooded = (x, z) => !inWild(x, z) && hillAt(mapX(x), mapZ(z)) > .5 && noise(mapX(x), mapZ(z), 17, 12) > .3 && flatK(x, z) > .6
 

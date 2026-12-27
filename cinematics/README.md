@@ -97,7 +97,21 @@ bun run render-film --film trailer2
 bun run storyboard --film trailer2
 ```
 
+## Enskeri
+
+[The newsreel about Enskeri](enskeri/SCRIPT.md), 59 s, plays in the main story when the doors of Lager 5 slam shut. It has taken over
+the dumping off Africa and the arsenic scandal from Arkivet's films 4 and 6, which are gone. Its worn print (`enskeri/wear.js`)
+shows twenty pictures a second. Africa is read from `~/Music`; without it a drum beat of the film's own keeps the time. Listen
+to where the refrain falls after rendering: `REFRAIN` in `enskeri/plan.js` moves it.
+
+```sh
+bun cinematics/render.js --film enskeri
+```
+
 ## Arkivet 1975
+
+Films 4 and 6 are replaced by [Enskeri](#enskeri), and the numbers of the others are kept.
+
 
 Eight films for the side mission [Arkivet 1975](../docs/story-mode.md#side-missions). The game that plays them is built
 ([how](../docs/architecture/films.md#the-films-of-arkivet-1975-srcstoryfilmsjs-redbookjs)), and all eight films have renderable cuts.
@@ -115,9 +129,7 @@ bun cinematics/render.js --film arkivet-3-nattvakten --out ~/Videos/arkivet-3-na
 | 1 [Farleden](arkivet-1-farleden/SCRIPT.md) | 1963 | South-west flare tower, 57 m up (−192, 413) | Surveyors mark a tanker channel and approve a depth they cannot measure |
 | 2 [Nya delen](arkivet-2-nya-delen/SCRIPT.md) | 1964–66 | Hydrogen unit's column, 32 m (−172, −95) | The first crude cargo comes ashore and the plant produces petrol and diesel |
 | 3 [Nattvakten](arkivet-3-nattvakten/SCRIPT.md) | 1968 | Crude distillation column, 65 m (−171, −338) | A chase up a tower while it is being built |
-| 4 [Fyrahundra](arkivet-4-fyrahundra/SCRIPT.md) | 1970 | Vapour recovery by the shore, 19 m (219, −95) | 400 drums are dumped off Africa |
 | 5 [Gamla delen](arkivet-5-gamla-delen/SCRIPT.md) | 1972 to today | Catalytic cracker, 50 m (23, 325) | The old works rust and the forest returns over fifty years in one shot |
-| 6 [Hemlig last](arkivet-6-hemlig-last/SCRIPT.md) | 1975 | Loading pumps by the quay, on the ground (214, −55) | The scandal as it really went, a race between a ship and a newspaper |
 | 7 [Bensas dag](arkivet-7-bensas-dag/SCRIPT.md) | Today | Roof of tank T-109, 20 m (224, −359) | The canteen's cat has a good day |
 | 8 [Under raffinaderiet](arkivet-8-under-raffinaderiet/SCRIPT.md) | 1966 to today | The round hall under the control building | The cult, what is down there, and a post for the player |
 

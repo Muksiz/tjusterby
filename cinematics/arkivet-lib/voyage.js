@@ -169,5 +169,13 @@ export function chart(g, dated = true) {
     return seg
   })
   if (dated) sign(g, '×   29.3', -0.067, -1.02, 0.04, 0.56, 0.154, 0, '#f3dbb8', '#8c160c')
-  return p => path.forEach((s, i) => (s.scale.x = Math.max(0.00001, Math.min(1, p * 8 - i))))
+  const draw = p => path.forEach((s, i) => (s.scale.x = Math.max(0.00001, Math.min(1, p * 8 - i))))
+  // where the line's end is on the chart, for a ship that follows it
+  draw.at = p => {
+    const k = Math.min(7.9999, Math.max(0, p * 8)),
+      i = Math.floor(k),
+      [[ax, ay], [bx, by]] = [route[i], route[i + 1]]
+    return [(ax + (bx - ax) * (k - i)) / 256 - 2, 1.2 - (ay + (by - ay) * (k - i)) * 0.00375]
+  }
+  return draw
 }

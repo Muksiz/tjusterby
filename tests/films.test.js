@@ -1,7 +1,8 @@
 // The films of Arkivet 1975 on the screen (src/story/films.js): fetched one at a time, found missing before anything is seen of
 // them, and the world put right again however one ends. What decides which and when is side.js's (tests/side.test.js)
 import { describe, expect, test } from 'bun:test'
-import { FILMS } from '../src/story/side.js'
+import { FILMS, PATIENCE, REELS } from '../src/story/side.js'
+import { LAMPS, NEAR, createStoreFilm } from '../src/story/storefilm.js'
 import { createFilms } from '../src/story/films.js'
 import { playIntro } from '../src/story/intro.js'
 
@@ -20,11 +21,11 @@ function rig() {
 describe('the films', () => {
   test('a missing one is known without anything on the screen or the world stopped', () => {
     const { F, made, log, body, says } = rig()
-    expect(F.state(0)).toBe('hamtas'); expect(made[0].src).toBe('/films/arkivet-1.mp4'); says('error'); expect(F.state(0)).toBe('saknas')
+    expect(F.state(0)).toBe('hamtas'); expect(made[0].src).toBe('/' + FILMS[0].file); says('error'); expect(F.state(0)).toBe('saknas')
     expect([made.length, log, body.kids, F.on]).toEqual([1, [], [], false])
   })
   test('never more than one is fetched, and the one let go of stops coming', () => {
-    const { F, made } = rig(); F.state(0); F.state(0); F.state(1); expect(made.length).toBe(2); expect([made[0].src, made[0].loads]).toEqual([undefined, 1]); expect(made[1].src).toContain('arkivet-2')
+    const { F, made } = rig(); F.state(0); F.state(0); F.state(1); expect(made.length).toBe(2); expect([made[0].src, made[0].loads]).toEqual([undefined, 1]); expect(made[1].src).toContain(FILMS[1].file)
     F.drop(); expect(made[1].src).toBeUndefined()
   })
   test('the world stands still while it plays, and goes on after its end, Esc or a video that breaks half way', async () => {
@@ -38,5 +39,29 @@ describe('the films', () => {
   test('the book asks and is told: there, missing, or not known in time', async () => {
     const r = rig(), a = r.F.known(0, 1e3); r.says('error'); expect(await a).toBe('saknas')
     const b = r.F.known(1, 1e3); r.says('canplay'); expect(await b).toBe('finns'); expect(await r.F.known(2, 1)).toBe('hamtas')
+  })
+})
+
+// as the doors of warehouse 5 slam (src/story/storefilm.js)
+describe('the newsreel in warehouse 5', () => {
+  function rig(there) {
+    const log = [], dark = []; let end = null
+    const F = createStoreFilm({ state(n) { if (log.at(-1) !== n) log.push(n); return there() }, play(n) { log.push(`visa ${n}`); return new Promise((yes, no) => { end = { yes, no } }) }, drop() { log.push('slapp') } }, { black: k => dark.push(k), lamp: () => log.push('lampa') })
+    return { F, log, dark, go(secs) { for (let t = 0; t < secs - 1e-6; t += .05) F.step(.05) }, async over(how) { end[how](new Error('mitt i')); await tick() } }
+  }
+  test('is a film the game can show by its name, with a page in the book', () => { expect(REELS.enskeri.file).toBe('films/enskeri.mp4'); expect(REELS.enskeri.leaf.text.length).toBeGreaterThan(0) })
+  test('is fetched as the player comes near the doors, and not shown before they slam', () => {
+    const r = rig(() => 'finns'); r.F.near(NEAR + 1); r.go(1); expect(r.log).toEqual([]); r.F.near(NEAR - 1); r.F.near(3); r.go(9); expect(r.log).toEqual(['enskeri']); expect(r.F.playing).toBe(false)
+  })
+  test('however it ends, it is dark after it, and the lamps come on a row at a time', async () => {
+    for (const how of ['yes', 'no']) {
+      const r = rig(() => 'finns'); r.F.slam(); r.go(1); await tick(); expect(r.F.playing).toBe(true); r.F.slam(); r.go(1); expect(r.log.filter(l => l === 'visa enskeri').length).toBe(1); expect(r.dark).toEqual([])
+      await r.over(how); expect([r.F.playing, r.dark]).toEqual([false, [1]]); r.go(LAMPS.at(-1) + .1)
+      expect(r.log.filter(l => l === 'lampa').length).toBe(LAMPS.length); expect(r.dark).toEqual([...r.dark].sort((a, b) => b - a)); expect(r.dark.at(-1)).toBe(0); r.go(9); expect(r.dark.length).toBe(LAMPS.length + 1)
+    }
+  })
+  test('missing, or never here: nothing is seen or heard of it', () => {
+    let r = rig(() => 'saknas'); r.F.slam(); r.go(1); expect([r.log, r.dark, r.F.playing]).toEqual([['enskeri', 'slapp'], [], false])
+    r = rig(() => 'hamtas'); r.F.slam(); r.go(PATIENCE - .3); expect(r.log).not.toContain('slapp'); r.go(5); expect([r.log, r.dark, r.F.playing]).toEqual([['enskeri', 'slapp'], [], false])
   })
 })
