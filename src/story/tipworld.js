@@ -23,7 +23,7 @@ export function createTipWorld(M, hooks) {
   const K = M.kept
   let ctx = null, him = null, guard = null, clothes = null, blink = null
   const tip = createTipster(K, what => { hooks.line(TIP_LINES[what], 6); hooks.save() })
-  const post = createGuard(K, () => { ctx?.sound('grind'); hooks.save() })
+  const post = createGuard(K, () => { ctx?.sound('doorMotor', { x: STORE.x0, y: 3.5, z: STORE.door.z, ref: 18 }); hooks.save() })
   function blinking(dt) {
     if (!blink) return
     const [a, b, c] = BLINK, t = blink.t += dt

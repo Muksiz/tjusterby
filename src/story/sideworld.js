@@ -46,12 +46,12 @@ export function createSideWorld(K, hooks) {
   function callLift(s) {
     const c = ctx.site.cage, at = c.y > (c.y0 + c.y1) / 2 ? 1 : 0, in_ = abs(me.x - LIFT.x) < .7 && abs(me.z - LIFT.z) < .75
     if (!hooks.topped()) return tell('Hissen är låst uppifrån. Någon måste upp den andra vägen först.', 8)
-    lifted.to = in_ ? 1 - at : s.up ? 1 : 0; lifted.ding = true; sound('liftOn')
+    lifted.to = in_ ? 1 - at : s.up ? 1 : 0; lifted.ding = true; sound('liftStart', { x: LIFT.x, y: c.y, z: LIFT.z, ref: 12 })
   }
 
   // ----- the race -----
   const pace = { x: 0, z: 0 }, race = createRace((what, t) => {
-    if (what === 'start') sound('bell'); else if (what === 'port') sound('tick2'); else if (what === 'mal') { const best = !K.race || t < K.race; if (best) { K.race = Math.round(t * 10) / 10; kept(); boards.race.again(raceBoard) } sound(best ? 'win' : 'chime'); const n = raceTable(K.race).findIndex(r => r.you) + 1; tell(`${clock(t)}. ${best ? `Plats ${n} på tavlan${n === 1 ? '. Siv blir galen' : ''}.` : `Ditt bästa är ${clock(K.race)}.`}`, 7) } else tell(what === 'av' ? 'Man måste sitta på cykeln.' : 'Kaj var snabbare.', 4)
+    if (what === 'start') sound('raceStart'); else if (what === 'port') sound('raceGate'); else if (what === 'mal') { const best = !K.race || t < K.race; if (best) { K.race = Math.round(t * 10) / 10; kept(); boards.race.again(raceBoard) } sound(best ? 'win' : 'chime'); const n = raceTable(K.race).findIndex(r => r.you) + 1; tell(`${clock(t)}. ${best ? `Plats ${n} på tavlan${n === 1 ? '. Siv blir galen' : ''}.` : `Ditt bästa är ${clock(K.race)}.`}`, 7) } else tell(what === 'av' ? 'Man måste sitta på cykeln.' : 'Kaj var snabbare.', 4)
   }), boards = {}
   const raceBoard = c => drawBoard(c, 'RÖRLOPPET', raceTable(K.race).map(r => [r.name, clock(r.time), r.you]), 'Start vid kritstrecket. Bara Nästecykel.')
   const bowlBoard = c => {
@@ -65,10 +65,10 @@ export function createSideWorld(K, hooks) {
   const tubIn = { t: 0, dropped: false, from: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }, seat: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }, now: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, sway: 0 } }
   const heapUp = { active: false, t: 0, from: { x: 0, y: 0, z: 0 }, to: { x: 0, y: 0, z: 0 }, now: { x: 0, y: 0, z: 0, pitch: 0, roll: 0 } }
   const down = createTub((what, a, hits) => {
-    if (what === 'small') { sound('bump', 1); sound('dong', 180, .5); sound('hissDown'); const o = down.o, h = hypot(o.tx, o.tz) || 1; Object.assign(hiss, { left: 1, x: o.x - o.tz / h * sin(a.a) * TUB.wheel, y: o.y - cos(a.a) * TUB.wheel, z: o.z + o.tx / h * sin(a.a) * TUB.wheel }) }
-    else if (what === 'forbi') sound('whoosh', clamp(down.v / 24, .2, 1)); else if (what === 'skarv') sound('bump', clamp(down.v / 50, .05, .28)); else if (what === 'stopp') sound('bump', .5)
-    else if (what === 'slut') { sound('dong', 110, .8); sound('whoosh', 1) } else {
-      const best = !K.ride || a < K.ride; if (best) K.ride = Math.round(a * 10) / 10; if (!hits) K.clean = true; kept(); hooks.dust('#e6cf2a', 1500); sound('thud'); sound(hits ? 'chime' : 'win')
+    if (what === 'small') { sound('tubValveHit', 175); const o = down.o, h = hypot(o.tx, o.tz) || 1; Object.assign(hiss, { left: 1, x: o.x - o.tz / h * sin(a.a) * TUB.wheel, y: o.y - cos(a.a) * TUB.wheel, z: o.z + o.tx / h * sin(a.a) * TUB.wheel }) }
+    else if (what === 'forbi') sound('tubWhoosh', clamp(down.v / 24, .2, 1)); else if (what === 'skarv') sound('tubSeam', clamp(down.v / 50, .08, .45)); else if (what === 'stopp') sound('bump', .55)
+    else if (what === 'slut') sound('tubOffPipe'); else {
+      const best = !K.ride || a < K.ride; if (best) K.ride = Math.round(a * 10) / 10; if (!hits) K.clean = true; kept(); hooks.dust('#e6cf2a', 1500); sound('sulphurLand'); sound(hits ? 'chime' : 'win')
       const tx = HEAP.x + HEAP.r * 1.08, tz = HEAP.z, ty = y0(HEAP.x + HEAP.r, HEAP.z)
       Object.assign(me, { x: tx, z: tz, y: ty, yaw: PI / 2, pitch: ctx.reduce ? 0 : HEAP_START_PITCH, smooth: 0 })
       if (!ctx.reduce) {
@@ -103,8 +103,8 @@ export function createSideWorld(K, hooks) {
   const pins = [], lane = { barrel: null, guide: null, base: 0 }, bowl = createBowling((what, a, b) => {
     if (what === 'rulla') sound('rollBarrel', a)
     else if (what === 'kagla') { sound('pins', clamp(a / 9, .15, 1)); boards.bowl.again(bowlBoard) }
-    else if (what === 'ranna') sound('thud')
-    else if (what === 'vagg') sound('dong', 92, .5)
+    else if (what === 'ranna') sound('gutter')
+    else if (what === 'vagg') sound('backWall')
     else if (what === 'slag') {
       if (b) sound('win')
       tell(b === 'strike' ? 'STRIKE! 10 + 10' : b === 'sparr' ? `Spärr! ${a} + 5` : a ? `${a} ${a === 1 ? 'kona' : 'koner'}` : bowl.barrel.gone ? 'Ränna!' : 'Miss!', 1.15)
@@ -116,11 +116,15 @@ export function createSideWorld(K, hooks) {
 
   // ----- the tanks -----
   const ringing = DRUMS_AT.map(() => 0), drums = createDrums((what, k) => {
-    if (what === 'spelad') { K.tune = true; K.heard = true; kept(); later(1.6, () => play(.42, 1)); later(8, () => sound('win')) } else if (what === 'fel') tell(k > 1 ? 'Fel ton. Raden från början.' : 'Fel ton. Från början.', 3)
+    if (what === 'spelad') { K.tune = true; K.heard = true; kept(); later(1.6, () => play(.42, 1)); later(8, () => sound('win')) } else if (what === 'fel') { sound('tankWrong'); tell(k > 1 ? 'Fel ton. Raden från början.' : 'Fel ton. Från början.', 3) }
   })
-  function strike(i, loudness = 1) { ringing[i] = 1; sound('tank', NOTES[i] / 2, loudness) }
+  function strike(i, loudness = 1) {
+    ringing[i] = 1
+    const d = DRUMS_AT[i]
+    sound('tank', NOTES[i] / 2, loudness, { x: d.x, y: lift(d.x, d.z) + 4, z: d.z, ref: 32, maxDist: 240 })
+  }
   // (from: 1 on the drums, 0 out of the loudspeaker, one tune at a time)
-  function play(gap, from) { for (let i = waits.length - 1; i >= 0; i--) if (waits[i][2] !== false) waits.splice(i, 1); TUNE.forEach((n, k) => later(k * gap + (k >= 7 ? gap : 0), () => { if (from) strike(n, max(.25, loud(DRUMS_AT[n].x, DRUMS_AT[n].z, 160))); else { sound('speaker', NOTES[n]); ringing[n] = max(ringing[n], .45) } }, from ? 'drums' : 'speaker')) }
+  function play(gap, from) { for (let i = waits.length - 1; i >= 0; i--) if (waits[i][2] !== false) waits.splice(i, 1); TUNE.forEach((n, k) => later(k * gap + (k >= 7 ? gap : 0), () => { if (from) strike(n, max(.35, loud(DRUMS_AT[n].x, DRUMS_AT[n].z, 180))); else { sound('speaker', NOTES[n], { x: SPEAKER.x, y: y0(SPEAKER.x, SPEAKER.z) + 4.5, z: SPEAKER.z, ref: 24, maxDist: 150 }); ringing[n] = max(ringing[n], .45) } }, from ? 'drums' : 'speaker')) }
 
   // ---------- begun ----------
   function start(c) {
@@ -169,12 +173,12 @@ export function createSideWorld(K, hooks) {
       case 'rutsch': {
         const seatYaw = atan2(-down.o.tx, -down.o.tz)
         heading = seatYaw
-        if (ctx.reduce) { down.start(false); me.yaw = seatYaw; me.pitch = -.1; sound('grind') } else {
+        if (ctx.reduce) { down.start(false); me.yaw = seatYaw; me.pitch = -.1; sound('tubLaunch') } else {
           down.start(true); const o = down.o
           tubIn.t = 0; tubIn.dropped = false
           Object.assign(tubIn.from, { x: eye ? eye.x : me.x, y: eye ? eye.y : me.y + 1.66, z: eye ? eye.z : me.z, yaw: me.yaw, pitch: me.pitch })
           Object.assign(tubIn.seat, { x: o.x - o.tx * TUB.back, y: o.y - TUB.eye, z: o.z - o.tz * TUB.back, yaw: seatYaw, pitch: -.1 })
-          tubClimbIn(0, tubIn.from, tubIn.seat, tubIn.now); sound('step')
+          tubClimbIn(0, tubIn.from, tubIn.seat, tubIn.now)
         }
         return true
       }
@@ -201,7 +205,7 @@ export function createSideWorld(K, hooks) {
       me.x = eyes.x; me.y = eyes.y - TUB.floor + TUB.eye; me.z = eyes.z
       me.yaw += p.yaw - prevYaw; me.pitch = clamp(me.pitch + p.pitch - prevPitch, -1.5, 1.5)
       view.roll = p.roll + down.a * .4 * cos(me.yaw - heading) * p.sway; view.pitch = view.yaw = 0
-      if (tubIn.t >= TUB_IN_TIME) { down.launch(); sound('grind') }
+      if (tubIn.t >= TUB_IN_TIME) { down.launch(); sound('tubLaunch') }
       return true
     }
     if (down.on) {
@@ -244,9 +248,19 @@ export function createSideWorld(K, hooks) {
     return false
   }
   const busy = { prompt: null }
+  const tubState = { active: false, v: 0, a: 0, air: false }
+  const liftState = { moving: false, dir: 0, y: 0 }
   const world = {
     start, off, use, control,
     get bowling() { return bowl.playing },
+    get tub() {
+      tubState.active = down.on && !down.boarding
+      tubState.v = down.v
+      tubState.a = down.a
+      tubState.air = !!down.air
+      return tubState
+    },
+    get liftState() { return liftState },
     // what the prompt says while it lasts, or null
     get busy() {
       if (down.on || heapUp.active) { busy.prompt = null; return busy }
@@ -260,7 +274,7 @@ export function createSideWorld(K, hooks) {
       for (let i = waits.length; i--;) if ((waits[i][0] -= dt) <= 0) waits.splice(i, 1)[0][1]()
       if (bowl.playing && keys?.back) world.quit()
       // the lift
-      { const c = S.cage, to = lifted.to ? c.y1 : c.y0, d = to - c.y; if (abs(d) > .005) { c.y += clamp(d, -LIFT.speed * dt, LIFT.speed * dt); if (abs(to - c.y) <= .005) { c.y = to; if (lifted.ding) { lifted.ding = false; sound('ding') } } } lifted.cage.position.y = c.y; lifted.cage.visible = near(LIFT.x, LIFT.z, 190) }
+      { const c = S.cage, to = lifted.to ? c.y1 : c.y0, d = to - c.y; liftState.moving = abs(d) > .005; liftState.dir = d > 0 ? 1 : d < 0 ? -1 : 0; if (liftState.moving) { c.y += clamp(d, -LIFT.speed * dt, LIFT.speed * dt); if (abs(to - c.y) <= .005) { c.y = to; liftState.moving = false; if (lifted.ding) { lifted.ding = false; sound('liftArrive', { x: LIFT.x, y: c.y, z: LIFT.z, ref: 14 }) } } } liftState.y = c.y; lifted.cage.position.y = c.y; lifted.cage.visible = near(LIFT.x, LIFT.z, 190) }
       // the race: rings of light at the next gate, Siv's lamp ahead
       race.step(dt, me, ride?.kind === 'bike', ride ? ride.v : 0)
       let send = false
