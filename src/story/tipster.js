@@ -17,6 +17,7 @@ export const TIP_LINES = {
   vag: [WHO, 'Eagle S lastas från lager 5. Dit kommer ingen in utan arbetskläder.'],
   rum: [WHO, 'Kläderna hänger där. Ta dem, så ser du ut som alla andra.'],
   klader: [WHO, 'Som gjord för dig. Sätt dig, så tittar vi på något roligt.'],
+  loggbok: [WHO, 'Allt står i loggboken i kontrollrummet. Men dit kommer du inte in utan nyckel.'],
 }
 // what to do now, as Dagbok says it
 export const TIP_GOALS = {
@@ -68,8 +69,8 @@ export function createGuide(points, near = null) {
 
 // ---------- the player and the whistleblower ----------
 // HELLO: how near they speak to the player; SETTLE: how long after one sat down the film
-// begins; OPENS: how near the door they are as it opens
-export const HELLO = 4.5, SETTLE = 1.1, OPENS = 2.6
+// begins (what they say about the logbook comes first); OPENS: how near the door they are as it opens
+export const HELLO = 4.5, SETTLE = 5, OPENS = 2.6
 // M: the mission's kept state. on(what): told as it happens: a key of TIP_LINES, 'last' (the door shuts), 'slut' (it is over).
 // films: films.js's. The film is shown when it is there; one that is missing, or doesn't come, is passed without a word
 export function createTipster(M, films, on = () => {}) {
@@ -109,7 +110,7 @@ export function createTipster(M, films, on = () => {}) {
     },
     // the clothes taken; and down on the sofa. True if it could be done now
     dress() { if (M.tip !== 'rum') return false; to('klader'); return true },
-    sit() { if (M.tip !== 'klader' || sat) return false; sat = true; t = 0; films.state('sakerhet'); return true },
+    sit() { if (M.tip !== 'klader' || sat) return false; sat = true; t = 0; films.state('sakerhet'); on('loggbok'); return true },
   }
 }
 // what one presses E at in the changing room, and when it is there
