@@ -31,6 +31,22 @@ export const FOOT_X = WIND.pad + LAST.run * 2 + LAST.rest
 // its lowest step on the site, as oilstory.js barred wants it: ux, uz the way up
 export const CRUDE_STAIRS = { x: CRUDE.x + FOOT_X, z: CRUDE.z, ux: -1, uz: 0, w: LAST.w }
 export const HEATER = { x: 29, w: 13, d: 7, floor: 2.6, h: 8.6, gallery: 2.65, stack: 38 }
+// the way down from the bridge: round the top gallery to its landing, the winding stairs from landing to landing and the last flight, as points on the site.
+// rest: on a landing, or at the foot
+export function wayDown(n = 8) {
+  const at = (x, z, y, rest = false) => ({ x: CRUDE.x + x, z: CRUDE.z + z, y, rest }), r = (WIND.r0 + WIND.r1) / 2, turn = PI - WIND.cut * 2, out = []
+  for (let k = 0; k <= 4; k++) { const a = PI / 2 * (1 + k / 4); out.push(at(cos(a) * 3.3, sin(a) * 3.3, PRODUCTS[0].y)) }
+  PRODUCTS.forEach((q, k) => {
+    const e = k % 2 ? 1 : -1; out.push(at(r * e, 0, q.y, true))
+    // (the flight up to this gallery starts on the other side, at a and turning back: from its top to its foot)
+    const next = PRODUCTS[k + 1]; if (!next) return
+    const a = (k + 1) % 2 ? -WIND.cut : PI - WIND.cut
+    for (let j = 0; j <= n; j++) { const u = 1 - j / n, b = a - turn * u; out.push(at(cos(b) * r, sin(b) * r, next.y + (q.y - next.y) * u)) }
+  })
+  const y = PRODUCTS.at(-1).y, xb = WIND.pad + LAST.run, xc = xb + LAST.rest
+  out.push(at(WIND.pad, 0, y), at(xb, 0, y / 2), at(xc, 0, y / 2), at(FOOT_X, 0, .05), at(FOOT_X + .7, 0, .05, true))
+  return out
+}
 // where the film plays: on the landing by the second gallery, which whoever comes down from the bridge walks over, with the furnace,
 // the desalter and the cracker laid out before them. On the site; r: from how far off
 export const FILM_AT = { x: CRUDE.x + 4.7, y: PRODUCTS[1].y, z: CRUDE.z, r: 1.6, yaw: -PI / 2, pitch: -.34 }

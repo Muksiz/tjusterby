@@ -6,16 +6,19 @@ import { FILM_AT } from './oilcrude.js'
 import { OFFICE } from './oilkeys.js'
 import { PAINT as C, paint } from './oilkit.js'
 import { ROOM } from './oilsafety.js'
+import { STORE } from './oilstory.js'
 
 const { sin, cos, PI } = Math
 const BODY = paint(0x24272b, .5), GRIP = paint(0x3a3e43, .2), LENS = paint(0x0b1014, 1), PICTURE = paint(0x7fb4e6, .4, { glow: .75 }), REC = paint(0xff2410, 0, { glow: 1 })
 
 // film: which one it shows; x, z: where it stands and y: its floor, as the ground's lift has it there; q: the quarter turn that its screen
 // is turned (0: to +z, 1: to +x, 2: to -z, 3: to -x)
-export const CAMS = [
+// (worked out when first asked for: the places come from files that lead back here by way of oilplan.js)
+let all = null
+export const cams = () => all ??= [
   { film: 'sakerhet', x: ROOM.x - 2.6, y: ROOM.floor, z: ROOM.z, q: 1 },
   // (inside warehouse 5's doors, out of a van's way)
-  { film: 'enskeri', x: 243.2, y: .05, z: 4.9, q: 3 },
+  { film: 'enskeri', x: STORE.x0 + 5.2, y: .05, z: 4.9, q: 3 },
   // (on the landing by the second gallery, the furnace below it)
   { film: 'raffinering', x: FILM_AT.x + .75, y: FILM_AT.y, z: FILM_AT.z - .75, q: 3 },
   { film: 'bensa', x: GATE_HOUSE.x - 1.5, y: GATE_HOUSE.y, z: GATE_HOUSE.z + 1.05, q: 3 },
@@ -38,7 +41,7 @@ function camcorder(s) {
 }
 
 export function camSite(s) {
-  for (const { film, x, y, z, q } of CAMS) {
+  for (const { film, x, y, z, q } of cams()) {
     s.chunk(`kamera-${film}`, { near: 60 })
     s.at(x, y, z, q, () => { camcorder(s); s.post(0, 0, .16, 0, CAM.h); s.spot('film', 0, 0, 0, 'Se film', 1.7, { film, clue: true }) })
   }

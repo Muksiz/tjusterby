@@ -37,6 +37,10 @@ export const inStore = (x, z, y = null) => x > STORE.x0 && x < STORE.x1 && z > S
 // the bridge from the roof: along x, over the pipe rack to the top gallery of the distillation unit's column (oilcrude.js), whose
 // stairs lead down to the ground; from the gallery level with the rack another one goes on to its walkway
 export const BRIDGE = { x: CRUDE.x, from: STORE.z0, to: CRUDE.z + COLUMN.ring - .05 }
+// where Bensa sits (story/bensa.js) until both pictures are taken: at its beginning, just off the roof. And what she lets nobody
+// past, as a barred way (barred, below; l: how long): in on it is -z
+export const THEFT = { x: BRIDGE.x, z: STORE.z0 - 1.5, y: STORE.h }
+export const GUARDED = { x: BRIDGE.x, z: STORE.z0 - .35, ux: 0, uz: -1, l: 3, half: .85 }
 const RACK_Z = RACK_PATHS[2].path[1][1]
 // across it, and down by the rack
 export const isAcross = (x, z, y) => abs(x - BRIDGE.x) < 3 && z < BRIDGE.to + .6 && z > BRIDGE.to - 9 && y > WALK - 2
@@ -57,6 +61,8 @@ const pallet = DRUM.map((p, k) => once(s => {
     s.lathe(x, .14, z, [[.29, 0], [.29, .88], [0, .85]], (i + k) % 5 === 4 ? RUST : p, { seg: 9 }); s.lathe(x, .14, z, [[.293, .52], [.293, .68]], BAND, { seg: 9, fine: true })
   }
 }))
+// (how high the wires over the roof's railing reach: higher than any jump)
+export const WIRES = 2.3
 const UP = 1.03 // (a pallet and its drums)
 
 // the rows of pallets, along x: [z of the row's middle, x from, x to]. Aisles between them, the way in from the door and the
@@ -117,6 +123,12 @@ function store(s, load, empty) {
   s.chunk('storeroof')
   const [a0, c0, a1, c1] = HATCH, plate = (u0, v0, u1, v1, rail) => s.floor(u0, v0, u1, v1, h, { see: false, p: C.conc2, thick: .3, rail, edge: false, name: 'store' })
   plate(x0 - .3, z0 - .3, a0, z1 + .3, { n: [[BRIDGE.x - .8, BRIDGE.x + .8]], s: true, w: true }); plate(a1, z0 - .3, x1 + .3, z1 + .3, { n: true, s: true, e: true }); plate(a0, z0 - .3, a1, c0, { n: true }); plate(a0, c1, a1, z1 + .3, { s: true })
+  // (and wires over the railing all the way round: nobody jumps off, down to where the doors are shut)
+  for (const [ax, az, bx, bz] of [[x0 - .25, z0 - .25, BRIDGE.x - .85, z0 - .25], [BRIDGE.x + .85, z0 - .25, x1 + .25, z0 - .25], [x1 + .25, z0 - .25, x1 + .25, z1 + .25], [x1 + .25, z1 + .25, x0 - .25, z1 + .25], [x0 - .25, z1 + .25, x0 - .25, z0 - .25]]) {
+    const n = Math.ceil(hypot(bx - ax, bz - az) / 5); s.bars(ax, az, bx, bz, h, h, WIRES)
+    for (let k = 0; k <= n; k++) { const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n; s.bar(x, h, z, x, h + WIRES, z, .05, C.rail) }
+    for (const y of [1.36, 1.9, WIRES - .02]) s.bar(ax, h + y, az, bx, h + y, bz, .018, C.steel)
+  }
   s.rail(a0, c0, a0, c1, h); s.rail(a0, c0, a1, c0, h); s.rail(a0, c1, a1, c1, h)
   // On the middle rail, below the view of Eagle S as one steps off the ladder.
   s.sign('FOTOGRAFERING FÖRBJUDEN', x1 + .21, h + .56, LADDER.z, 1.9, .28, -PI / 2, { bg: '#b8291f', glow: .5 })
@@ -238,6 +250,20 @@ export function rackStairs(s) {
   for (const r of s.ramps) { if (abs(r.y0 - lift(r.x0, r.z0)) > .3 || r.y1 - r.y0 < 1) continue; const d = hypot(r.x0 - x, r.z0 - z); if (d < bd) { bd = d; best = r } }
   const l = hypot(best.x1 - best.x0, best.z1 - best.z0)
   return { x: best.x0, z: best.z0, ux: (best.x1 - best.x0) / l, uz: (best.z1 - best.z0) / l, w: best.w }
+}
+
+// What such a gate hangs in, as is this other one's at the foot of the column (oilcrude.js CRUDE_STAIRS): two posts standing in the ground, a
+// beam over them and bars along both sides of the first steps. Drawn in the gate's own metres: x: up the stairs, z: across; the leaf's hinges at z = -.65 (story/nasteworld.js)
+export const GATE_W = 1.3, GATE_H = 2.5, GATE_L = 1.75
+export function gateFrame(s) {
+  const e = GATE_W / 2 + .06, top = GATE_H + .12
+  for (const z of [-e, e]) {
+    s.box(0, -.5, z, .34, .56, .34, C.conc); s.bar(0, -.4, z, 0, top, z, .12, C.rail)
+    s.bar(GATE_L, -.4, z, GATE_L, GATE_H, z, .08, C.rail); for (const y of [.12, 1.3, GATE_H - .03]) s.bar(0, y, z, GATE_L, y, z, .06, C.rail)
+    for (let k = 1; k < 13; k++) s.bar(k * GATE_L / 13, .12, z, k * GATE_L / 13, GATE_H - .03, z, .025, C.steel)
+  }
+  s.bar(0, top, -e - .06, 0, top, e + .06, .12, C.rail)
+  for (const y of [.5, 2.1]) s.box(-.02, y, -e + .04, .12, .16, .1, C.dark)
 }
 
 // a body with radius r at (x, z) moved out of a barred way: a box from a to b along (ux, uz) from q, half wide to each side;

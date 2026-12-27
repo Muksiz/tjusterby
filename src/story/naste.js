@@ -1,12 +1,12 @@
 // Välkommen till familjen (docs/story-mode.md): the first mission, as it goes on inside Näste's refinery in Sköldvik. In
 // through the hole in the fence, up the south-west tower to the whistleblower, who sends the player for workwear
-// (tipster.js), past the night guard into the warehouse with the arsenic and up to its roof, where the picture of Eagle S is; down over the bridge; after the cat who
-// takes the film roll, and home with her to the main gate (bensa.js); for the keys in the old office, to the door they open
+// (tipster.js), past the night guard into the warehouse, for a picture of the arsenic, and up to its roof, for the one of Eagle S; down over the bridge after the cat who
+// takes the camera, and home with her to the main gate (bensa.js); for the keys in the old office, to the door they open
 // (keys.js); for the logbook up in the control building and down to the meeting under it (cult.js), which one has to join; and out again, through the hole or the main gate. After that it is open to the player
 // for good, by day (state.js byDay). The way there is drive.js. No DOM, no three.js (tests/story.test.js);
 // nasteworld.js draws it, world/oil/oilstory.js is the place.
 import { freshSide } from './side.js'
-import { bensaGoal, isHome } from './bensa.js'
+import { bensaGoal, hasPhotos, isHome } from './bensa.js'
 import { isOpen, keysGoal } from './keys.js'
 import { TIP_GOALS, met } from './tipster.js'
 import { STORE, inStore, inTower, isAcross } from '../world/oil/oilstory.js'
@@ -17,17 +17,18 @@ export const STEPS = ['in', 'lager', 'tak', 'bron', 'torn']
 // seen: the men by the hole have been seen; nightfall: it has fallen, as the player walked up to them (drive.js); cult, end:
 // how far it has gone in the control building, and how that ended (cult.js); told: that it is done has been said; tried: a
 // picture of the ship did not come out this time in there; up: has been up in the flare's tower;
-// bensa: how far with the cat who took the pictures (bensa.js); keys: how far with the keys to the control building (keys.js); tip: how far it has gone with the whistleblower (tipster.js); open: the night guard has opened the warehouse;
+// bensa: how far with the cat who took the camera (bensa.js); keys: how far with the keys to the control building (keys.js); tip: how far it has gone with the whistleblower (tipster.js); open: the night guard has opened the warehouse;
 // slept: has slept at home since, so it is no longer that night (state.js hourOf)
 export const freshNaste = () => ({ begun: false, seen: false, nightfall: false, tip: 'torn', open: false, bensa: null, keys: null, step: 'in', photos: {}, cult: null, end: null, done: false, told: false, tried: false, up: false, slept: false, side: freshSide() })
-// the pictures there are to take. Only the ship's is needed
+// the pictures there are to take, both needed: until then the cat lets nobody off the roof (bensa.js)
 export const PHOTOS = [{ id: 'skepp', title: 'Eagle S' }, { id: 'fat', title: 'Lager 5' }]
 
 // what others say, and the notices, at the hole and of the pictures: [who, text]. The player never thinks aloud, here or anywhere in the game
 export const LINES = {
   uppgift: ['', 'Du har en uppgift'],
   fat: ['', 'Du har en bild på arseniken'],
-  skepp: ['', 'Du har en bild på Eagle S. Fotouppdraget är klart'],
+  skepp: ['', 'Du har en bild på Eagle S'],
+  klart: ['', 'Du har båda bilderna. Fotouppdraget är klart'],
   mote: ['Kören', 'Oleum nostrum. Oleum aeternum.'],
   kna: ['Ledaren', 'Du kom hit för att avslöja oss.'],
   sett: ['Ledaren', 'Det gjorde de andra också.'],
@@ -49,8 +50,9 @@ export function nasteGoal(M) {
   if (M.done) return ''
   if (metThem(M)) return 'Gå ut genom huvudporten eller hålet i staketet'
   if (M.cult) return INSIDE[M.cult]
-  if (M.step === 'lager') return 'Hitta en annan väg ut ur lagret'
-  if (M.photos.skepp) return !isHome(M) ? bensaGoal(M) : !isOpen(M) ? keysGoal(M) : INSIDE[M.cult]
+  if (M.step === 'lager') return hasPhotos(M) || M.photos.fat ? 'Hitta en annan väg ut ur lagret' : 'Ta en bild av arseniken i lagret'
+  if (hasPhotos(M)) return !isHome(M) ? bensaGoal(M) : !isOpen(M) ? keysGoal(M) : INSIDE[M.cult]
+  if (M.photos.skepp && M.step !== 'in') return 'Ta en bild av arseniken också, nere i lager 5'
   if (M.step === 'tak') return M.tried ? 'Gå fram till takets kant mot kajen och ta en bild av Eagle S' : 'Ta en bild av Eagle S från taket'
   if (M.step === 'bron' || M.step === 'torn') return 'Ta en bild av Eagle S från taket på lager 5'
   if (!met(M)) return TIP_GOALS[M.tip]
@@ -80,9 +82,9 @@ export function createNaste(kept, { onStep = () => {} } = {}) {
     get free() { return M.done || metThem(M) },
     // out through the hole or the gate: then it is done. True if it is now
     leave() { if (M.done || !this.free) return false; M.done = true; onStep('done'); return true },
-    // the warehouse's doors, till the night guard has opened them and once they have slammed (never when the mission is done); and the gate on the rack's stairs, which opens from the inside only
+    // the warehouse's doors, till the night guard has opened them and once they have slammed (never when the mission is done); and the gates on the stairs up to the rack and to the bridge, which open as those slam (or are not needed any more)
     get shut() { return !M.done && (M.step !== 'in' || !M.open) },
-    get barred() { return M.step === 'in' || M.step === 'lager' },
+    get barred() { return M.step === 'in' && !hasPhotos(M) },
     // a picture taken: what it shows ('skepp', 'fat', 'hidden', 'low', 'half', 'far' or null). Kept: whether it is one to keep
     shoot(what) {
       const keep = PHOTOS.some(p => p.id === what)

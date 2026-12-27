@@ -17,7 +17,7 @@ import { FAULTS } from '../world/oil/oilfaults.js'
 import { DRUMS_AT, LANE, LIFT, RACE, SAUNA, SAUNA_THINGS, SPEAKER } from '../world/oil/oilside.js'
 import { ROOMS as HALLS, SPIRAL } from '../world/bath/bathplan.js'
 import { ROOMS as DC } from '../world/datacenter/dcrooms.js'
-import { bensaAt, isHome } from './bensa.js'
+import { bensaAt, hasPhotos, isHome } from './bensa.js'
 import { isOpen, keysAt } from './keys.js'
 import { PRIZE, allFound } from './faults.js'
 import { metThem, nasteGoal, overText } from './naste.js'
@@ -38,8 +38,8 @@ function nasteAt(M) {
   if (M.done) return spot(HOLE, 'Hålet i staketet')
   if (metThem(M)) return spot(HOLE, 'Hålet i staketet')
   if (M.cult) return insideAt(M)
-  if (M.step === 'lager') return spot(LADDER, 'Lager 5')
-  if (M.photos.skepp) return !isHome(M) ? spot(bensaAt(M).goal, bensaAt(M).place) : !isOpen(M) ? spot(keysAt(M).goal, keysAt(M).place) : insideAt(M)
+  if (M.step === 'lager' && (hasPhotos(M) || M.photos.fat)) return spot(LADDER, 'Lager 5')
+  if (hasPhotos(M)) return !isHome(M) ? spot(bensaAt(M).goal, bensaAt(M).place) : !isOpen(M) ? spot(keysAt(M).goal, keysAt(M).place) : insideAt(M)
   if (M.step === 'in' && !met(M)) return M.tip === 'torn' ? spot(WAITS, 'Sydvästra tornet') : spot(CLOTHES, 'Omklädningen')
   return spot(middle([STORE.x0, STORE.x1, STORE.z0, STORE.z1]), 'Lager 5')
 }

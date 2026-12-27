@@ -2,7 +2,7 @@
 // likes, by night and by day; nothing in the mission waits for it. Where they stand is world/oil/oilcams.js. The one near by is fetched
 // in good time, and one whose film is missing asks for nothing. Nightfall (nightfall.js) and the film about the cult (reel.js)
 // have none: those two begin by themselves. No DOM, no three.js (tests/camcorders.test.js).
-import { CAMS } from '../world/oil/oilcams.js'
+import { cams } from '../world/oil/oilcams.js'
 import { PATIENCE } from './side.js'
 
 const { hypot } = Math
@@ -24,7 +24,7 @@ export function createCamcorders(films) {
       if (waits < 0) {
         if (!free) { near = null; return }
         let best = null, bd = Infinity
-        for (const c of CAMS) { const d = hypot(me.x - c.x, me.z - c.z); if (d < bd) { bd = d; best = c.film } }
+        for (const c of cams()) { const d = hypot(me.x - c.x, me.z - c.z); if (d < bd) { bd = d; best = c.film } }
         // (asking for one lets the last one go)
         if (bd < SOON) { near = best; films.state(near) } else if (near && bd > GONE) { near = null; films.drop() }
         return

@@ -399,10 +399,10 @@ export function createSite({ lift = null, deep = false } = {}) {
       S.bar(x0, y + 1.08, z0, x1, y + 1.08, z1, .05, c); S.bar(x0, y + .56, z0, x1, y + .56, z1, .035, c, { fine: true }); S.bar(x0, y, z0, x0, y + 1.08, z0, .045, c, { fine: true })
       return S.bars(x0, z0, x1, z1, y, y)
     },
-    // what the railing is to somebody who jumps: over it or not at all. a, b: the height of its foot at either end
-    bars(x0, z0, x1, z1, y0, y1) {
+    // what the railing is to somebody who jumps: over it or not at all. a, b: the height of its foot at either end; h: how high it is, where that is more than a railing
+    bars(x0, z0, x1, z1, y0, y1, h = 0) {
       const ax = X(x0, z0), az = Z(x0, z0), bx = X(x1, z1), bz = Z(x1, z1)
-      rails.push({ ax, az, bx, bz, a: y0 + oy + up(ax, az), b: y1 + oy + up(bx, bz) })
+      rails.push({ ax, az, bx, bz, a: y0 + oy + up(ax, az), b: y1 + oy + up(bx, bz), h })
       return S
     },
     // a flight of open steps, its middle line from (x0, z0) at y0 to (x1, z1) at y1, w wide; along x or z
