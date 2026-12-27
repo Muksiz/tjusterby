@@ -62,10 +62,10 @@ function oval(rx, rz, len, y, h) {
 function sportplan() {
   const { add, b, done } = kit()
   add(oval(7.2, 7.2, 9, -1.2, 1.5), 0x8d8f8a); add(oval(6.9, 6.9, 9, 0, .36), 0xb5523a)
-  for (const r of [6.3, 5.7]) { add(oval(r, r, 9, 0, r > 6 ? .38 : .4), 0xe9d9cf); add(oval(r - .08, r - .08, 9, 0, r > 6 ? .39 : .41), 0xb5523a) }
-  add(oval(5.1, 5.1, 9, 0, .44), 0x6fae55)
-  for (const z of [-6, 0, 6]) b(0xf4f4f2, 0, .44, z, 8.6, .02, .12)
-  for (const x of [-4.3, 4.3]) b(0xf4f4f2, x, .44, 0, .12, .02, 12)
+  for (const r of [6.3, 5.7]) { add(oval(r, r, 9, 0, r > 6 ? .41 : .5), 0xe9d9cf); add(oval(r - .08, r - .08, 9, 0, r > 6 ? .455 : .545), 0xb5523a) }
+  add(oval(5.1, 5.1, 9, 0, .6), 0x6fae55)
+  for (const z of [-6, 0, 6]) b(0xf4f4f2, 0, .6, z, 8.6, .04, .12)
+  for (const x of [-4.3, 4.3]) b(0xf4f4f2, x, .6, 0, .12, .04, 12)
   for (const s of [-1, 1]) { b(0xf4f4f2, -1.4, .4, s * 6, .15, 1.7, .15); b(0xf4f4f2, 1.4, .4, s * 6, .15, 1.7, .15); b(0xf4f4f2, 0, 2, s * 6, 3, .15, .15) }
   // the stand
   for (let i = 0; i < 4; i++) b(0x9a7a54, 7.6 + i * .55, .1, 0, .55, .5 + i * .45, 9)
@@ -157,7 +157,7 @@ function ishall() {
 function kraftverk() {
   const { add, b, win, done } = kit()
   b(GRANITE, 0, -SK, 0, 15, SK + .3, 11); b(0xb9c0c4, -1.5, .3, 0, 11, 6.5, 10); b(0x7c8c96, 5.6, .3, 1, 3.6, 4.2, 7.6)
-  b(0x3c6e8f, -1.5, 6.2, 0, 11.1, .6, 10.1)
+  b(0x3c6e8f, -1.5, 6.2, 0, 11.1, .75, 10.1)
   add(cyl(.85, 1.15, 21, 16), 0xd8d4c8, { x: 4.6, z: -3.6 }); for (const y of [15.5, 19]) add(cyl(.98, 1, 1.2, 16), 0xb5382d, { x: 4.6, y, z: -3.6 })
   for (let i = 0; i < 4; i++) win(-5.2 + i * 2.5, 1.2, 5, 1.6, 3.4, 0, { frame: DARK, bars: 2 })
   add(cyl(1.6, 1.6, 5, 16), 0xe4ded0, { x: 6, y: 0, z: 4.2 })

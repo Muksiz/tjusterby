@@ -46,6 +46,7 @@ import { SIGHTS, lotPads, lotBeds } from './sights.js'
 import { plantChunk, houseGrid } from './forest.js'
 import { createTrunks } from './trunks.js'
 import { CHURCH_WALLS, oldTownLanes } from './oldstreets.js'
+import { HALL_TURN } from './bathentry.js'
 import { laneList, laneIndex, squaresOf, KIND as LANE, KINDS as LANES } from './lanes.js'
 import { buildLanes } from './lanemesh.js'
 import { asphaltOn, fillsOf } from './onasphalt.js'
@@ -442,7 +443,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const churchK = globalThis.__church ?? 1, church = places.sites?.cathedral && { id: 'cathedral', name: 'Borgå domkyrka', keep: true, x: places.sites.cathedral[0], z: places.sites.cathedral[1], a: places.sites.cathedral[2], w: 43 * churchK, d: 21 * churchK }
   const placeOf = (id, name, at, a, w, d) => at && { id, name, x: at[0], z: at[1], a, w, d, keep: true, fixed: true, road: true }
   const ones = [...SIGHTS, church, placeOf('biltema', 'Biltema', SITES.biltema, SITES.biltemaA, 30, 32), placeOf('snigel', 'Snigel', SITES.snigel, SITES.snigelFace, 64 * (SITES.snigelK ?? 1), 30 * (SITES.snigelK ?? 1)),
-    placeOf('kungsporten', 'Kungsportens butiker', places.sites?.kungsporten, places.sites?.kungsporten?.[2], 41, 28), placeOf('swim', 'Borgå simhall', SITES.swim, SITES.swimA ?? .3, 24, 16)].filter(Boolean)
+    placeOf('kungsporten', 'Kungsportens butiker', places.sites?.kungsporten, places.sites?.kungsporten?.[2], 41, 28), placeOf('swim', 'Borgå simhall', SITES.swim, SITES.swimA ?? HALL_TURN, 24, 16)].filter(Boolean)
   for (const h of oldPorvooHouses) h.old = true
   if (lateBuildings.length) {
     missedEdits.push(...applyBuildings({ houses, old: oldPorvooHouses, ones }, lateBuildings))
@@ -457,19 +458,31 @@ export async function createWorld(container, hooks, opts = {}) {
   for (const l of lanes) beds.lane(l)
   L.height = L.groundY = beds.height
   let lotY = null, aprons = null, apronMesh = null, underAprons = null
-  if (CITY === 'b') {
+  // Borgå's lots and yards levelled over the ground h0, by the roads as they are now (N): the ground with them in it. Asked
+  // again whenever the ground is made anew (a road edited: infra.refresh)
+  const cityGround = (h0, N) => {
+    if (CITY !== 'b') return h0
     lotY = lotSurface(Object.values(N.segs).flatMap(s => s.pts))
-    const h0 = L.height
     // (and Kungsporten's car park kept clear of the bank of the street beside it)
     const [kx, kz, ka] = places.sites.kungsporten, kc = Math.cos(ka), kn = Math.sin(ka), ky = h0(kx, kz)
     const kungs = (x, z) => { const dx = x - kx, dz = z - kz, u = dx * kc - dz * kn, v = dx * kn + dz * kc; return u > -23 && u < 19.5 && v > -14 && v < 15.5 }
-    L.height = L.groundY = (x, z) => { const y = lotY(x, z); return y != null ? y - .25 : kungs(x, z) ? Math.min(ky, h0(x, z)) : h0(x, z) }
-    underAprons = L.height
-    aprons = planAprons(L, N, lotY, places, lanes)
-    L.height = L.groundY = (x, z) => aprons.height(x, z)
-    // (the ground already drawn, made again where the lots level it)
-    for (const { s } of [...aprons.list, ...aprons.yards]) { const r = Math.hypot(s.w, s.d) / 2 + 22; terrain.refresh(s.x - r, s.z - r, s.x + r, s.z + r) }
+    underAprons = (x, z) => { const y = lotY(x, z); return y != null ? y - .25 : kungs(x, z) ? Math.min(ky, h0(x, z)) : h0(x, z) }
+    layLots(N)
+    return (x, z) => aprons.height(x, z)
   }
+  // the lots' heights and their ways in, by the roads and small roads as they are now; drawn again if they are drawn
+  function layLots(N) {
+    const now = L.height
+    L.height = underAprons
+    aprons = planAprons(L, N, lotY, places, lanes)
+    L.height = now
+    if (!apronMesh) return
+    scene.remove(apronMesh); apronMesh.traverse(m => m.geometry?.dispose())
+    apronMesh = drawAprons(scene, aprons)
+  }
+  L.height = L.groundY = cityGround(L.height, N)
+  // (the ground already drawn, made again where the lots level it)
+  if (aprons) for (const { s } of [...aprons.list, ...aprons.yards]) { const r = Math.hypot(s.w, s.d) / 2 + 22; terrain.refresh(s.x - r, s.z - r, s.x + r, s.z + r) }
   // (the small roads, not drawn over the roads and roundabouts they run into)
   const laneBridges = createLaneBridges(lanes, { height: drawnY, fast: fastAt })
   scene.add(laneBridges.group)
@@ -662,7 +675,8 @@ export async function createWorld(container, hooks, opts = {}) {
       roads.refresh(change)
       const G = groundOf(L.roads, { natural, wet, rings: ringsOf(L.net.N), pads: [...(L.net.N?.pads ?? []), ...platformsOf(L.net.N, natural)] })
       beds.rebase(G.height, G.roadD); roadSurface(L)
-      L.height = L.groundY = stopLevel(dirtLevel(beds.height, (x, z) => Math.min(G.roadD(x, z), L.laneD(x, z)), L.isWater), L.stops?.busA); L.roadD = G.roadD; L.beds = G.beds
+      L.roadD = G.roadD; L.beds = G.beds
+      L.height = L.groundY = stopLevel(dirtLevel(cityGround(beds.height, L.net.N), (x, z) => Math.min(G.roadD(x, z), L.laneD(x, z)), L.isWater), L.stops?.busA)
     },
   }
   // (the cars aren't drawn where the map is black)
@@ -1944,14 +1958,7 @@ export async function createWorld(container, hooks, opts = {}) {
       if (o.level != null) delete o.level
       beds.house(o); placed.add(o)
     }
-    if (aprons) {
-      const now = L.height
-      L.height = underAprons
-      aprons = planAprons(L, L.net.N, lotY, places, lanes)
-      L.height = now
-      scene.remove(apronMesh); apronMesh.traverse(m => m.geometry?.dispose())
-      apronMesh = drawAprons(scene, aprons)
-    }
+    if (aprons) layLots(L.net.N)
     for (const m of M) {
       if (!m) continue
       m.visible = !!st

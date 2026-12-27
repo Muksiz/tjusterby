@@ -3,7 +3,7 @@
 import { SITES } from './land.js'
 
 // its turn on the map (sites.js puts the model there), and its doors: straight out from its front, past the canopy's posts
-export const HALL_TURN = .3
+export const HALL_TURN = .423
 const DOOR = 8.4, STEP = 2.1, OUT = 14.5
 // (or as the map editor turned it)
 const way = () => { const a = SITES.swimA ?? HALL_TURN; return [Math.cos(a), Math.sin(a)] }

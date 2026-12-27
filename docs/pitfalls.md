@@ -12,6 +12,7 @@ in [optimisations_tricks.md](optimisations_tricks.md).
   for the ground), or ask for it when it is needed.
 - **Two paths to the same result.** What the first load does and what a refresh does must call the same function. The ground
   by Borgå's bus station lost its platforms when anything was built, because the refresh had its own shorter version.
+  Borgå's lots and yards did the same after a road edit, and the land came up through them (`cityGround()` in `index.js`).
 - **Module-level state shared by two boards.** The main map and Lovisa use the same modules, and their ids and coordinates
   overlap. Keep state per board (a factory such as `CELLS.apart()` in `roadsnow.js`), and hand over the live list, not a
   copy, when another part adds to it (`windowMats`).
