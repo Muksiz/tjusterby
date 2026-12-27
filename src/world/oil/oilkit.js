@@ -208,12 +208,12 @@ export function createSite({ lift = null, deep = false } = {}) {
       const c = (x, z, e) => { const wx = X(x, z), wz = Z(x, z); return [wx, y + oy + e + up(wx, wz), wz] }
       ch.softs.push({ at: [c(x0, z0, 0), c(x1, z1, 0), c(x1, z1, h), c(x0, z0, h)], w: 1, d: 1, r: -1, k, light: 0 }); return S
     },
-    // a bar of w by h between two points, open at its ends
-    bar(x0, y0, z0, x1, y1, z1, w, p, { h = w, fine = false } = {}) {
+    // a bar of w by h between two points, open at its ends; cap: closed there, for one thick enough to be looked into
+    bar(x0, y0, z0, x1, y1, z1, w, p, { h = w, fine = false, cap = false } = {}) {
       const b = fine ? ch.fine : ch.main, c = P(p), ax = X(x0, z0), az = Z(x0, z0), bx = X(x1, z1), bz = Z(x1, z1), ay = y0 + oy, by = y1 + oy
       let dx = bx - ax, dy = by - ay, dz = bz - az
       const l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l
-      if (L && l > 9 && Math.abs(up((ax + bx) / 2, (az + bz) / 2) - (up(ax, az) + up(bx, bz)) / 2) > .04) { const m = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]; S.bar(x0, y0, z0, ...m, w, p, { h, fine }); return S.bar(...m, x1, y1, z1, w, p, { h, fine }) }
+      if (L && l > 9 && Math.abs(up((ax + bx) / 2, (az + bz) / 2) - (up(ax, az) + up(bx, bz)) / 2) > .04) { const m = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]; S.bar(x0, y0, z0, ...m, w, p, { h, fine, cap }); return S.bar(...m, x1, y1, z1, w, p, { h, fine, cap }) }
       // (its side level, its other side up)
       let sx = -dz, sz = dx, sl = Math.hypot(sx, sz)
       if (sl < 1e-3) { sx = 1; sz = 0; sl = 1 }
@@ -223,6 +223,10 @@ export function createSite({ lift = null, deep = false } = {}) {
         const a = k === 0 ? 1 : k === 2 ? -1 : 0, e = k === 1 ? 1 : k === 3 ? -1 : 0, nx = sx * a + ux * e, ny = uy * e, nz = sz * a + uz * e, tx = sx * -e + ux * a, ty = uy * a, tz = sz * -e + uz * a
         const D = a ? W : H, T = a ? H : W, i = [[-1, 0], [1, 0], [1, 1], [-1, 1]].map(([t, end]) => b.v((end ? bx : ax) + nx * D + tx * T * t, (end ? by : ay) + ny * D + ty * T * t, (end ? bz : az) + nz * D + tz * T * t, nx, ny, nz, c))
         b.q(i[0], i[3], i[2], i[1])
+      }
+      if (cap) for (const e of [-1, 1]) {
+        const o = e < 0 ? [ax, ay, az] : [bx, by, bz]
+        b.q(...[[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([a, f]) => b.v(o[0] + sx * W * a + ux * H * f, o[1] + uy * H * f, o[2] + sz * W * a + uz * H * f, dx * e, dy * e, dz * e, c)))
       }
       return S
     },

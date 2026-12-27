@@ -71,7 +71,7 @@ export function buildSmoke(air, flares, { low = false } = {}) {
   flares.forEach((f, i) => { for (let k = 0; k < N; k++) { at.push(f.x, f.y - .4, f.z, k / N); how.push(i, (k * 7 + i * 3) % 13 / 13) } })
   const m = air.material(); m.transparent = true; m.depthWrite = false
   const a = attribute('iAt', 'vec4'), h = attribute('iHow', 'vec2'), P = positionGeometry, force = select(h.x.lessThan(.5), u.fire[0], u.fire[1])
-  const LIFE = 30, t = fract(u.time.div(LIFE).add(a.w)), s = t.mul(LIFE), wide = pow(t, .75).mul(31).add(2.2).mul(h.y.mul(.35).add(.85)).mul(mix(float(.75), float(1), force.min(1.6)))
+  const LIFE = 30, t = fract(u.time.div(LIFE).add(a.w)), s = t.mul(LIFE), wide = pow(t, .75).mul(31).add(2.2).mul(h.y.mul(.35).add(.85)).mul(mix(float(.75), float(1), force.min(5)))
   const sway = sin(s.mul(.5).add(h.y.mul(20))).mul(wide).mul(.13), c = vec3(a.x, a.y, a.z).add(vec3(s.mul(s).mul(.05).add(s.mul(.5)).add(sway), s.mul(4.6).mul(float(1).sub(t.mul(.4))), s.mul(s).mul(-.03).sub(s.mul(.3)).add(sway.mul(.6))))
   const v0 = cameraViewMatrix.mul(vec4(c, 1)).xyz, turn = h.y.mul(6.28).add(t.mul(h.y.sub(.5)).mul(4)), q = vec2(P.x.mul(cos(turn)).sub(P.y.mul(sin(turn))), P.x.mul(sin(turn)).add(P.y.mul(cos(turn))))
   m.vertexNode = cameraProjectionMatrix.mul(vec4(v0.add(vec3(q.mul(wide), 0)), 1))
@@ -105,7 +105,9 @@ export function buildFires(air, flames, flares) {
     const p = uv(), x = p.x.sub(.5).mul(2), y = p.y, speed = mix(float(1.5), float(.85), B)
     const n = texture(air.noise, vec2(p.x.mul(.3).add(seed.mul(3.1)), y.mul(.42).sub(u.time.mul(speed).mul(.42)).add(seed))).x, n2 = texture(air.noise, vec2(p.x.mul(.8).add(seed), y.mul(1.1).sub(u.time.mul(speed).mul(1.1)))).w
     const body = float(1).sub(x.abs().div(mix(float(.34), float(.95), sin(y.mul(3.14).pow(.8).min(3.14))).mul(float(1.08).sub(y.mul(.75))))), v = body.add(n.sub(.5).mul(y.mul(2.6).add(.5))).add(n2.sub(.5).mul(y.mul(1.2).add(.15))).sub(y.mul(y).mul(.75))
-    const hot = smoothstep(.02, .75, v), c = mix(vec3(1.5, .2, .015), vec3(3.2, 1.75, .55), hot).mul(smoothstep(0, .22, v)).mul(smoothstep(0, .05, y)).mul(smoothstep(1, .86, y))
+    const hot = smoothstep(.02, .75, v), c = mix(vec3(1.5, .2, .015), vec3(3.2, 1.75, .55), hot).mul(smoothstep(0, .22, v)).mul(smoothstep(0, .05, y)).mul(smoothstep(1, .86, y)).toVar()
+    // (driven hard, the great ones burn hotter: white at the heart)
+    c.addAssign(vec3(.5, 1.5, 2.1).mul(hot.mul(hot)).mul(smoothstep(2, 5.5, F)).mul(B).mul(smoothstep(0, .05, y)).mul(smoothstep(1, .7, y)))
     // (the burners' fires are gas: blue at the root)
     return vec4(mix(c.mul(mix(vec3(1), vec3(.35, .5, 2.4), smoothstep(.4, .02, y))).mul(1.2), c.mul(.62).mul(F.min(1.5)), B), 1)
   })()
