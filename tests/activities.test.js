@@ -14,7 +14,7 @@ import * as dc from '../src/world/datacenter/dcmap.js'
 import { ROOMS as DC } from '../src/world/datacenter/dcrooms.js'
 import { HALL } from '../src/world/oil/oilcult.js'
 import { CONTROL } from '../src/world/oil/oilground.js'
-import { FILMS_AT, VALVES } from '../src/world/oil/oilside.js'
+import { DRUMS_AT, FILMS_AT, SPEAKER } from '../src/world/oil/oilside.js'
 import { HOLE, STORE } from '../src/world/oil/oilstory.js'
 import * as oil from '../src/world/oil/oilmap.js'
 
@@ -43,7 +43,7 @@ describe('the refinery', () => {
     // (the last: nothing is told of the hall before one has knelt in it)
     K.films.push(7); expect(archive()).toMatchObject({ progress: '7 av 8', at: { x: CONTROL.x, z: CONTROL.z }, text: FILM_WAITS, done: false })
     S.missions.naste.end = 'kna'; expect(archive()).toMatchObject({ at: xz(FILMS_AT[7]), text: FILMS[7].go }); K.films.push(8); expect(archive()).toMatchObject({ done: true, progress: '8 av 8' })
-    K.note = true; K.turned = 1; expect(get('raffinaderi', S, 'facklan').at).toEqual(xz(VALVES[1]))
+    const tune = () => get('raffinaderi', S, 'cisternerna').at; expect(tune()).toEqual(xz(SPEAKER)); K.heard = true; expect(tune()).toEqual(xz(DRUMS_AT[0]))
     for (const cat of CAT) { K.cat = cat; whole([get('raffinaderi', S, 'bensa')]) }
   })
 })

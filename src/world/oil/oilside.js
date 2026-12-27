@@ -1,7 +1,7 @@
 // Sköldvik refinery from the inside: the places of what there is to do besides the story's first mission (docs/story-mode.md,
 // Side missions; the rules: src/story/side.js, what moves: src/story/sideworld.js). Where the films of Arkivet 1975 play, the
-// lift up the flare's tower, the three valves, the bicycle race's chalk, the shortcut down (oiltub.js), the bowling lane, the tanks that
-// ring, the cat's hiding places, the sauna in an old tank, the safety inspector's findings and the birds' perches. Built by
+// lift up the flare's tower, the bicycle race's chalk, the shortcut down (oiltub.js), the bowling lane, the tanks that
+// ring, the cat's hiding places, the sauna in an old tank and the safety inspector's findings. Built by
 // oilplan.js buildSteps({ story: true }) only. No DOM, no three.js (tests/side.test.js).
 import { PAINT as C, paint } from './oilkit.js'
 import { FLARES, TANKS, NASTE_CSS } from '../refineryplan.js'
@@ -10,7 +10,7 @@ import { buildGrill } from './oilgrill.js'
 import { HEAP_LAMP, buildRide, inRideWay } from './oiltub.js'
 
 const { sin, cos, PI, hypot, max, min } = Math, TAU = PI * 2
-const PAPER = paint(0xf1ead6, .1), CHALK = paint(0xe9e4d4, .1), WOOD = paint(0x9a7248, .15), DARKWOOD = paint(0x6b4a2e, .15), CONE = paint(0xe8622a, .3), GOLD = paint(0xe2b526, .4), TOWEL = paint(0xd9e4ea, .1), BIRCH = paint(0x5f8a3a, .1), PLASTIC = paint(0xf0f0ea, .4)
+const CHALK = paint(0xe9e4d4, .1), WOOD = paint(0x9a7248, .15), DARKWOOD = paint(0x6b4a2e, .15), CONE = paint(0xe8622a, .3), GOLD = paint(0xe2b526, .4), TOWEL = paint(0xd9e4ea, .1), BIRCH = paint(0x5f8a3a, .1), PLASTIC = paint(0xf0f0ea, .4)
 const NOTE = { bg: '#f4f0e2', fg: '#2a2620', glow: .35 }, YELLOW = { bg: '#e2b526', fg: '#16221d', glow: .4 }, NASTE = { bg: NASTE_CSS, fg: '#ffffff', glow: .7 }, RED = { bg: '#b8291f', fg: '#ffffff', glow: .5 }
 const ground = (x, z) => hill(x, z)
 const FLARE_TOWER = { x: X(FLARES[1][0]), z: Z(FLARES[1][1]) } // (oilstory.js has it too)
@@ -26,15 +26,6 @@ export const FILMS_AT = [
 
 // ---------- the lift up the flare's tower ----------
 export const LIFT = { x: FLARE_TOWER.x, z: FLARE_TOWER.z + 3.28, half: .72, top: 47.5, speed: 3.4 }
-
-// ---------- the night shift ----------
-export const GORAN = { x: 117.6, z: 70.2, a: 1.4 }
-
-// ---------- the flare's three valves, in the order the note gives ----------
-export const NOTE_AT = { x: -7.6, z: 430.2 }
-export const VALVES = [
-  { id: 'sjunger', x: 18, z: 214, a: 0 }, { id: 'grater', x: -143, z: 213, a: PI / 2 }, { id: 'fryser', x: 101.6, z: 104, a: PI },
-]
 
 // ---------- the bicycle race ----------
 // gates on the ground, in order; the last leads back to the first. r: how near one has to pass
@@ -77,13 +68,6 @@ export const FAULTS = [
   { id: 'dagar', x: -164.6, z: 22, a: PI / 2, y: 1.7 }, { id: 'domino', x: 160, z: 98, a: 0, y: 1.6 },
 ]
 
-// ---------- the birds ----------
-// each its perches, the first its own: [x, z, y over the ground]; it flies to the next when somebody comes too near
-export const BIRDS = [
-  { id: 'berguv', at: [[-132, 201.6, 26.4], [91.2, 220.8, 26.4]] }, { id: 'slaguggla', at: [[-20, 345, 5.2], [8, 341, 5.2]] }, { id: 'lappuggla', at: [[-141, 384, 5.4], [-150, 366, 5.4]] },
-  { id: 'hornuggla', at: [[108, 131, 4.6], [72, 146, 4.6]] }, { id: 'parluggla', at: [[-66, 150, 4.4], [-30, 148, 4.4]] }, { id: 'havsorn', at: [[141.6, 134.4, 27]] },
-]
-
 // ---------- built ----------
 const flat = (s, x0, z0, x1, z1, x2, z2, x3, z3, p = CHALK) => { const b = s.chunks.get('chalk').main, v = (x, z) => b.v(x, ground(x, z) + .045, z, 0, 1, 0, p); b.q(v(x0, z0), v(x1, z1), v(x2, z2), v(x3, z3)) }
 // a chalk line, a little uneven
@@ -96,21 +80,9 @@ function tower(s) {
   for (let y = 4; y < top + 3; y += 4.35) { for (const e of [-1, 1]) s.bar(x + e * h, y, z - h, x + e * h, y, z + h, .07, C.yellow); s.bar(x - h, y, z + h, x + h, y, z + h, .07, C.yellow) }
   s.box(x, top + 3, z, 1.9, .5, 1.9, C.dark); s.lamp(x, top + 2.8, z, 'warm', 1.8); s.bar(x - h, 3.1, z + h, x + h, 3.1, z + h, .07, C.yellow); s.lamp(x, 2.9, z + h, 'warm', 1.6)
   for (const e of [-1, 1]) s.wall(x + e * (h + .05), z, .1, h * 2, -1, top + 3); s.wall(x, z + h + .05, h * 2, .1, 2.4, top + 3)
-  s.sign('PERSONALHISS\nENDAST MED KORT', x + h + .5, 1.6, z + h + .1, .9, .45, 0, { ...NASTE, double: true }); s.bar(x + h + .5, 0, z + h + .08, x + h + .5, 1.5, z + h + .08, .06, C.dark)
+  s.sign('PERSONALHISS', x + h + .5, 1.6, z + h + .1, .9, .45, 0, { ...NASTE, double: true }); s.bar(x + h + .5, 0, z + h + .08, x + h + .5, 1.5, z + h + .08, .06, C.dark)
   s.decks.push(s.cage = { x0: x - h, z0: z - h, x1: x + h, z1: z + h, y: up + .06, thick: .1, y0: up + .06, y1: up + top })
   s.spot('hiss', x, 0, z + .5, 'Åk hissen', 1.5); s.spot('hiss', x, top, z - .6, 'Åk hissen', 1.4, { up: true })
-}
-function coffee(s) { s.chunk('goran', { near: 60 }); s.spot('goran', GORAN.x, .1, GORAN.z, 'Prata med Göran', 2.3, { clue: true }) }
-function valves(s) {
-  s.chunk('valves', { near: 200 })
-  { const { x, z } = NOTE_AT, y = ground(x, z); s.bar(x, y - .3, z, x, y + 1.5, z, .09, DARKWOOD); s.box(x, y + 1.05, z + .05, .62, .5, .03, WOOD); s.sign('TILL DEN SOM\nKAN STÄNGA\nDEN SATANS\nFACKLAN', x, y + 1.3, z + .08, .5, .42, 0, NOTE); s.lamp(x, y + 1.75, z + .4, 'warm', .4, { see: false }); s.spot('lapp', x, y, z + .3, 'Läs', 1.7, { clue: true }) }
-  for (const v of VALVES) s.at(v.x, ground(v.x, v.z), v.z, 0, () => {
-    s.box(0, -.5, 0, 2.6, .68, 1.6, C.conc); s.pipe([[-1, 0, 0], [-1, 1.05, 0], [1, 1.05, 0], [1, 0, 0]], .2, v.id === 'fryser' ? C.white : C.green); s.cyl(0, .8, 0, .32, .5, C.dark, { seg: 14 }); s.wall(0, 0, 2.6, 1.6, 0, .18); s.wall(0, 0, 2.3, .44, 0, 1.25)
-    for (const e of [-1, 1]) s.flange(e * .55, 1.05, 0, .2, C.steel)
-    s.sign({ sjunger: 'V-1', grater: 'V-2', fryser: 'V-3' }[v.id], 0, .45, .81, .5, .22, 0, YELLOW); s.bar(0, .1, .77, 0, .54, .77, .06, C.steel);
-    if (v.id === 'sjunger') s.steam(.9, 1.3, 0, .5, { rise: 3, size: .5 }); if (v.id === 'grater') s.cyl(-.6, .18, .5, .3, .03, paint(0x22333c, 1), { seg: 16 }); if (v.id === 'fryser') { for (let k = 0; k < 7; k++) s.lathe(-.8 + k * .27, .84, .1 * (k % 2), [[.03, 0], [0, -.22 - .08 * (k % 3)]], paint(0xd8eef6, .9), { seg: 6 }); s.box(0, .18, .3, 2.2, .04, .9, paint(0xe4f0f4, .3)) }
-    s.spot('ventil', 0, 0, .6, 'Vrid', 1.9, { clue: true, n: v.id })
-  })
 }
 function race(s) {
   s.chunk('chalk', { near: 320 })
@@ -206,21 +178,13 @@ function safety(s) {
   }
   for (const f of FAULTS) s.at(f.x, ground(f.x, f.z), f.z, Math.round(f.a / (PI / 2)), () => { F[f.id](); s.lamp(1.4, 3.2, 1.6, 'warm', .9, { see: false }) })
 }
-function perches(s) {
-  s.chunk('perches', { near: 300 })
-  for (const b of BIRDS) for (const [x, z, h] of b.at) {
-    const g = ground(x, z)
-    if (h < 20) { s.lathe(x, g - .3, z, [[.13, 0], [.09, h + .3]], DARKWOOD, { seg: 8 }); s.post(x, z, .16, g, g + h); s.bar(x - .5, g + h - .06, z, x + .5, g + h - .06, z, .09, DARKWOOD); s.box(x, g + h - 1.1, z + .2, .4, .5, .3, WOOD); s.lathe(x, g + h - .84, z + .36, [[0, 0], [.08, 0]], C.black, { seg: 10, axis: 'z' }) }
-    if (b.id === 'havsorn') { for (let k = 0; k < 34; k++) { const a = k * 2.4, r = .75 + (k % 5) * .1; s.bar(x + cos(a) * r, g + h - .55 + (k % 7) * .08, z + sin(a) * r, x + cos(a + 1.1) * r, g + h - .5 + (k % 6) * .09, z + sin(a + 1.1) * r, .06, k % 3 ? DARKWOOD : WOOD) } for (const e of [-.16, .14]) s.lathe(x + e, g + h - .2, z + e * .6, [[0, 0], [.09, .06], [.08, .16], [0, .2]], PAPER, { seg: 8 }) }
-  }
-}
 // the gap in the railings where the lift stops, and where the pipe starts (before anything is built)
 export function sideOpenings(s) { s.open(LIFT.x, T.z + 2.5, LIFT.top, 1.4); s.open(T.x, T.z + 2.5, 57, 1.4) }
 export function sideSite(s) {
   // (where nothing may grow: the bowling lane, before the board, the sauna's door and round the cat's hiding places)
-  const L = LANE, B = RACE_BOARD, T = SAUNA; s.bare = [[L.x - 9, L.x + L.l + 3, L.z - 5, L.z + 5], [B.x - 4, B.x + 4, B.z - 2, B.z + 7], [T.x - T.r - 4, T.x + T.r + 4, T.z - T.r - 4, T.z + T.r + 8], ...BIRDS.slice(1, 3).flatMap(b => b.at.map(([x, z]) => [x - 5, x + 5, z - 4, z + 13])), ...[...HIDES, CAT_BED].map(h => [h.x - 3, h.x + 3, h.z - 3, h.z + 3])]
+  const L = LANE, B = RACE_BOARD, T = SAUNA; s.bare = [[L.x - 9, L.x + L.l + 3, L.z - 5, L.z + 5], [B.x - 4, B.x + 4, B.z - 2, B.z + 7], [T.x - T.r - 4, T.x + T.r + 4, T.z - T.r - 4, T.z + T.r + 8], ...[...HIDES, CAT_BED].map(h => [h.x - 3, h.x + 3, h.z - 3, h.z + 3])]
   // (nor any tree where the drum swings)
   s.noTree = inRideWay
-  tower(s); coffee(s); valves(s); race(s); shortcut(s); bowling(s); drums(s); cat(s); sauna(s); safety(s); perches(s)
+  tower(s); race(s); shortcut(s); bowling(s); drums(s); cat(s); sauna(s); safety(s)
 }
 export { CONE, GOLD }

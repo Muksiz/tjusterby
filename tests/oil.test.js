@@ -15,7 +15,7 @@ import { fireEngine, letterEngine } from '../src/assets/oil/fireengine.js'
 import { createLand } from '../src/assets/oil/land.js'
 import { reach } from '../src/world/oil/oilreach.js'
 import { PARKED, TRUCK, createTrucks, meetings } from '../src/world/oil/oiltrucks.js'
-import { HIDES, VALVES } from '../src/world/oil/oilside.js'
+import { HIDES } from '../src/world/oil/oilside.js'
 import { LAMPS, lightSteps, reachOf } from '../src/world/oil/oillight.js'
 import { oilDoor, oilEntryAt, oilExitPose } from '../src/world/oilentry.js'
 import { FLARES, GATE, MASTS, STACKS, TANKS, UNITS } from '../src/world/refineryplan.js'
@@ -419,9 +419,9 @@ describe('the light', () => {
       expect(odd.length).toBe(name === 'ship' ? 1 : 0)
     }
   })
-  test('the flare\'s valves and what the cat lies on stand in the ground on every side', () => {
+  test('what the cat lies on stands in the ground on every side', () => {
     const { site } = buildPlan({ story: true })
-    for (const [things, chunk, w, d] of [[VALVES, 'valves', 2.6, 1.6], [HIDES, 'cat', 1.5, 1]]) for (const o of things) for (const e of [-1, 1]) for (const q of [-1, 1]) {
+    for (const [things, chunk, w, d] of [[HIDES, 'cat', 1.5, 1]]) for (const o of things) for (const e of [-1, 1]) for (const q of [-1, 1]) {
       const x = o.x + e * w / 2, z = o.z + q * d / 2, { pos, n } = site.chunks.get(chunk).main
       let low = Infinity
       for (let i = 0; i < n; i++) if (Math.abs(pos[i * 3] - x) < .01 && Math.abs(pos[i * 3 + 2] - z) < .01) low = Math.min(low, pos[i * 3 + 1])

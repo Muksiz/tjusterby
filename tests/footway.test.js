@@ -102,11 +102,11 @@ describe('the refinery', () => {
       expect([l.x, l.z, find(walk, from, [{ ...top, r: 1 }]).there, find(walk, top, [{ x: from.x, z: from.z, y: null, r: 2 }]).there]).toEqual([l.x, l.z, true, true])
     }
   }, 60000)
-  test('not through what the story keeps shut, and by the lift for whoever has the card', () => {
+  test('not through what the story keeps shut, and by the lift for whoever has been up before', () => {
     const shut = oilWalk(env, { shut: (o, y, r) => y < STORE.door.h && barred(o, DOORWAY, -.3, .2, STORE.door.w / 2, r) })
     const inside = [{ x: STORE.x0 + 6.5, z: STORE.door.z, y: null, r: .8 }], through = w => w.points.some((p, i) => i && abs(p.z - STORE.door.z) < STORE.door.w && (w.points[i - 1].x - STORE.x0) * (p.x - STORE.x0) < 0)
     expect(through(find(walk, from, inside))).toBe(true); expect(through(find(shut, from, inside))).toBe(false)
-    M.side.card = true
+    M.up = true
     const lift = oilWalk(env, { lift: () => ({ ...LIFT, y0: site.cage.y0, y1: site.cage.y1 }) }), top = goalsOf('raffinaderi', S, { id: 'genvagen', kind: 'game', at: LIFT }, site)
     const w = find(lift, { x: LIFT.x, y: site.cage.y0, z: LIFT.z }, top); expect(w.there).toBe(true); expect(w.points.some(p => p.jump && abs(p.y - site.cage.y1) < .1)).toBe(true)
   }, 60000)

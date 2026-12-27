@@ -7,14 +7,14 @@ import { freshStory, restoreStory } from '../src/story/state.js'
 import { MOST, SHOWN, createTrail } from '../src/story/trail.js'
 import { follow, followed, wayTo } from '../src/story/wayfind.js'
 
-const L = 'raffinaderi', site = { spots: [{ id: 'lapp', x: 1, y: 0, z: 2, r: 1 }, { id: 'ventil', x: 40, y: 0, z: 2, r: 1 }, { id: 'ventil', x: -40, y: 0, z: 2, r: 1 }] }
+const L = 'raffinaderi', site = { spots: [{ id: 'hogtalare', x: 1, y: 0, z: 2, r: 1 }, { id: 'cistern', x: 40, y: 0, z: 2, r: 1 }, { id: 'cistern', x: -40, y: 0, z: 2, r: 1 }] }
 
 describe('what is followed', () => {
   test('the mission, until something is chosen; that until it is done; kept in the save', () => {
     const S = freshStory(); expect(followed(S, L).id).toBe('naste')
-    follow(S, L, 'facklan'); expect(followed(S, L).id).toBe('facklan'); expect(followed(S, 'simmaren').id).toBe('simmaren')
-    expect(followed(restoreStory(JSON.parse(JSON.stringify(S))), L).id).toBe('facklan')
-    S.missions.naste.side.dark = true; if (activitiesOf(L, S).find(a => a.id === 'facklan').done) expect(followed(S, L).id).toBe('naste')
+    follow(S, L, 'cisternerna'); expect(followed(S, L).id).toBe('cisternerna'); expect(followed(S, 'simmaren').id).toBe('simmaren')
+    expect(followed(restoreStory(JSON.parse(JSON.stringify(S))), L).id).toBe('cisternerna')
+    S.missions.naste.side.tune = true; expect(followed(S, L).id).toBe('naste')
     follow(S, L, 'finns inte'); expect(followed(S, L).id).toBe('naste')
     for (const bad of [null, 3, { [L]: 7 }]) expect(followed(restoreStory({ ...JSON.parse(JSON.stringify(S)), follow: bad }), L).id).toBe('naste')
   })
@@ -29,7 +29,7 @@ describe('what is followed', () => {
     follow(S, L, 'arkivet'); expect(at()).toMatchObject({ x: FILMS_AT[0].x, z: FILMS_AT[0].z, y: FILMS_AT[0].y }); K.films = [1, 2]; expect(at().y).toBe(FILMS_AT[2].y)
     // (the last one: on with the main mission until one has knelt)
     K.films = [1, 2, 3, 4, 5, 6, 7]; const last = at(); follow(S, L, 'naste'); expect(last).toEqual(at()); S.missions.naste.end = 'kna'; follow(S, L, 'arkivet'); expect(at().y).toBe(FILMS_AT[7].y)
-    follow(S, L, 'facklan'); expect(at().x).toBe(1); K.note = true; expect(Math.abs(at().x)).toBe(40)
+    follow(S, L, 'cisternerna'); expect(at().x).toBe(1); K.heard = true; expect(Math.abs(at().x)).toBe(40)
   })
 })
 

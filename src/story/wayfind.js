@@ -3,7 +3,7 @@
 // to do is activities.js's list; a mark on the map may lie out in the sea or in a wall, so what one has to walk up to is
 // said here. No DOM, no three.js (tests/wayfind.test.js).
 import { GATE_AT, CONTROL } from '../world/oil/oilground.js'
-import { BIRDS, FILMS_AT, HIDES, LANE, POSTERS, RACE, SAUNA_THINGS, FAULTS } from '../world/oil/oilside.js'
+import { FILMS_AT, HIDES, LANE, POSTERS, RACE, SAUNA_THINGS, FAULTS } from '../world/oil/oilside.js'
 import { HOLE, LADDER, STORE } from '../world/oil/oilstory.js'
 import { spotGoals } from '../world/oil/oilway.js'
 import { FLOAT, PORTALS, ROOMS, SPOTS, poolAt } from '../world/bath/bathplan.js'
@@ -40,12 +40,10 @@ const left = (all, have) => all.filter(q => !have.includes(q.id))
 const SIDE = {
   // (well inside where the film begins, and up on the tank's rim, not on the stairs to it. The last one waits for the main mission: the way is that one's until then)
   arkivet: (K, a, M) => { const f = FILMS_AT[nextFilm(K)]; return !f ? [] : filmWaits(K, metThem(M)) ? mission(M) : [{ ...near(f, f.r * .75, f.y), up: .5 }] },
-  kaffe: K => [K.coffee === 'fraga' ? { spot: 'coffee', by: CONTROL } : { spot: 'goran' }],
-  facklan: (K, a) => [K.note || K.dark ? { spot: 'ventil', by: a.at } : { spot: 'lapp' }],
   loppet: () => [near(RACE[0], 2)],
-  // (up there by the staff's lift for whoever has the card, or else by the way over the warehouse's roof, once the gate on
-  // the rack's stairs is open. Before that it can only be looked up at)
-  genvagen: (K, a, M) => [K.card || M.step !== 'in' && M.step !== 'lager' ? { spot: 'rutsch' } : near(a.at, 3)],
+  // (up there by the staff's lift for whoever has been up before, or else by the way over the warehouse's roof, once the gate
+  // on the rack's stairs is open. Before that it can only be looked up at)
+  genvagen: (K, a, M) => [M.up || M.step !== 'in' && M.step !== 'lager' ? { spot: 'rutsch' } : near(a.at, 3)],
   bowling: () => [{ spot: 'bowla', by: LANE }],
   cisternerna: (K, a) => [K.heard || K.tune ? { spot: 'cistern', by: a.at } : { spot: 'hogtalare' }],
   bensa: K => {
@@ -56,8 +54,6 @@ const SIDE = {
   },
   bastun: K => { const t = K.bathed ? [] : left(SAUNA_THINGS, K.sauna); return t.length ? [near(t[0], 1.3, t[0].y)] : [{ spot: 'bastu' }] },
   inspektoren: K => { const f = left(FAULTS, K.faults)[0]; return !K.vest ? [{ spot: 'vast' }] : f && !K.diploma ? [near(f, 4)] : [{ spot: 'rapport' }] },
-  // (no nearer than that, or it flies)
-  faglar: K => { const b = left(BIRDS, K.birds)[0], [x, z] = b.at[0]; return [{ x, z, y: null, r: 13 }] },
 }
 
 // ---------- the simhall ----------

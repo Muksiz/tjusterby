@@ -13,7 +13,7 @@ import { HOLE, LADDER, STORE } from '../world/oil/oilstory.js'
 import { CONTROL, HOUSES } from '../world/oil/oilground.js'
 import { HALL } from '../world/oil/oilcult.js'
 import { SHIP_AT, fromHarbour } from '../world/oil/oilplan.js'
-import { BIRDS, CAT_BED, DRUMS_AT, FAULTS, FILMS_AT, GORAN, HIDES, LANE, LIFT, NOTE_AT, POSTERS, RACE, REPORT, SAUNA, SAUNA_THINGS, SPEAKER, VALVES, VEST } from '../world/oil/oilside.js'
+import { CAT_BED, DRUMS_AT, FAULTS, FILMS_AT, HIDES, LANE, LIFT, POSTERS, RACE, REPORT, SAUNA, SAUNA_THINGS, SPEAKER, VEST } from '../world/oil/oilside.js'
 import { ROOMS as HALLS, SPIRAL } from '../world/bath/bathplan.js'
 import { ROOMS as DC } from '../world/datacenter/dcrooms.js'
 import { metThem, nasteGoal } from './naste.js'
@@ -37,23 +37,19 @@ function nasteAt(M) {
   if (M.step !== 'in' || M.tried) return spot(middle([STORE.x0, STORE.x1, STORE.z0, STORE.z1]), 'Lager 5')
   return spot(SHIP, 'Kajen')
 }
-const GAMES_THERE = ['loppet', 'genvagen', 'bowling', 'cisternerna'], SECRET = ['bastun']
+const GAMES_THERE = ['loppet', 'genvagen', 'bowling', 'cisternerna', 'bastun'], SECRET = ['bastun']
 // what to do about one the player has not come across yet (Arkivet 1975 says itself where it begins)
 const NEW = {
-  kaffe: 'Någon sitter ensam på nattskiftet. Säg hej', facklan: 'Läs lappen vid vindskyddet i skogen', loppet: 'Ta en cykel och följ kritpilarna',
+  loppet: 'Ta en cykel och följ kritpilarna',
   genvagen: 'Åk fatet under röret från facklans topp', bowling: 'Rulla fat mot koner', cisternerna: 'Tryck på högtalaren och lyssna', bensa: 'Läs affischen om en bortsprungen katt',
-  inspektoren: 'Ta på dig västen och hjälmen', faglar: 'Fotografera en fågel. Zooma, och smyg',
+  inspektoren: 'Ta på dig västen och hjälmen',
 }
-const FOUND = { arkivet: K => [K.films.length, FILMS.length], inspektoren: K => [K.faults.length, FAULTS.length], faglar: K => [K.birds.length, BIRDS.length] }
-const BIRD_IN = { berguv: 'Vid aulan', slaguggla: 'Gamla delen', lappuggla: 'Gamla delen', hornuggla: 'Öster om lastbilarna', parluggla: 'Vid kloten', havsorn: 'Facklorna' }
+const FOUND = { arkivet: K => [K.films.length, FILMS.length], inspektoren: K => [K.faults.length, FAULTS.length] }
 const THING_IN = { handduk: 'Brandstationen', skopa: 'Matsalen', vihta: 'Gamla delen' }
-const VALVE_IN = { sjunger: 'Söder om kloten', grater: 'Bakom aulan', fryser: 'Öster om lastbilarna' }
 const missing = (all, have) => all.find(q => !have.includes(q.id))
 const SIDE_AT = {
   // (the hall under the control building is told of only to those who have been in it)
   arkivet: (K, knelt) => { const n = Math.min(nextFilm(K), FILMS.length - 1); return n === FILMS.length - 1 && !knelt ? spot(CONTROL, 'Kontrollbyggnaden') : spot(FILMS_AT[n], FILMS[n].place) },
-  kaffe: K => K.coffee === 'fraga' ? spot(CONTROL, 'Kontrollbyggnaden') : spot(GORAN, 'Södra kontrollen'),
-  facklan: K => { if (!K.note && !K.dark) return spot(NOTE_AT, 'Gamla delen'); const v = VALVES[K.dark ? 0 : K.turned]; return spot(v, VALVE_IN[v.id]) },
   loppet: () => spot(RACE[0], 'Kritstrecket vid gamla delen'), genvagen: () => spot(LIFT, 'Facklan'), bowling: () => spot(LANE, 'Bowlingbanan'),
   cisternerna: K => K.heard || K.tune ? spot(DRUMS_AT[0], 'Cisternparken') : spot(SPEAKER, 'Högtalare 4'),
   bensa: K => {
@@ -64,7 +60,6 @@ const SIDE_AT = {
   },
   bastun: K => { const t = K.bathed ? null : missing(SAUNA_THINGS, K.sauna); return t ? spot(t, THING_IN[t.id]) : spot(SAUNA, 'Cistern 35') },
   inspektoren: K => { if (!K.vest) return spot(VEST, 'Vid aulan'); const f = missing(FAULTS, K.faults); return f && !K.diploma ? spot(f, 'Ute på området') : spot(REPORT, 'Huvudkontoret') },
-  faglar: K => { const b = missing(BIRDS, K.birds) ?? BIRDS[0], [x, z] = b.at[0]; return spot({ x, z }, BIRD_IN[b.id]) },
 }
 function refinery(S) {
   const M = S.missions.naste, K = M.side, out = [{ id: 'naste', kind: 'main', title: MISSIONS.naste.title, text: M.done ? 'Redaktören får sina bilder' : nasteGoal(M), progress: '', done: M.done, ...nasteAt(M) }]

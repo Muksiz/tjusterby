@@ -56,7 +56,7 @@ const lid = s => { const [x0, z0, x1, z1] = PIT, x = (x0 + x1) / 2, z = (z0 + z1
 export function createNasteWorld(M, hooks) {
   let ctx = null, leaves = [], gate = null, stairs = null, swung = 0, against = 9, freed = 0, floor = null, under = null, after = 0, blackWas = 0
   // (moved: where the player is put down next)
-  let roared = 1, moved = null
+  let moved = null
   const pending = []
   // what happens under the control building
   const happens = {
@@ -117,7 +117,7 @@ export function createNasteWorld(M, hooks) {
     gateAt(s) { stairs = s },
     // the same for whoever looks for a way (world/oil/oilway.js): nothing is said, and it changes nothing
     shut(o, y, r) { return M.shut && y < STORE.door.h && barred(o, DOORWAY, ...SHUT, STORE.door.w / 2, r) || M.barred && !!stairs && onStairs(o, y, r) },
-    lift: () => M.kept.side.card ? { ...LIFT, y0: ctx.site.cage.y0, y1: ctx.site.cage.y1 } : null,
+    lift: () => M.kept.up ? { ...LIFT, y0: ctx.site.cage.y0, y1: ctx.site.cage.y1 } : null,
     // the warehouse's doors alone (the camera behind a van)
     doors(x, z, y, r, out) { out.x = x; out.z = z; return doors(out, y, r) },
     // nobody walks or drives through the doors, nor up behind the barred gate
@@ -132,7 +132,6 @@ export function createNasteWorld(M, hooks) {
       hit = side.push(out, y, r) || hit
       return hit && out
     },
-    breath: (i, dt) => i ? roared : (roared = side.breath(dt)),
     // what the cat in the van turns its wheel by
     paws: (dt, q, s) => side.paws(dt, q, s),
     // in the drum under the pipe, or bowling: the player's hands and eyes are the side mission's
