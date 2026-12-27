@@ -42,7 +42,7 @@ import { createLeave } from './leave.js'
 import { createCarBox } from './carbox.js'
 import { createLevelMap } from './levelmap.js'
 import { activitiesOf } from './activities.js'
-import { journalOf } from './journal.js'
+import { journalOf, nextOf } from './journal.js'
 import { visit } from './mapsheet.js'
 import { followed, follow, wayTo } from './wayfind.js'
 import { REGIONS } from './regions.js'
@@ -122,7 +122,7 @@ function closeNote() { if (!$('#paper').hidden) { $('#paper').hidden = true; ret
 const queued = []
 // (walking: in first person out there, not over the map; atWheel: the car driven, or null)
 let film = false, walking = false, atWheel = null
-function clearHud() { for (const id of ['#artdlg', '#bookdlg']) if ($(id).open) $(id).close(); timers.clear(); swimHud.show(false); hud(null); $('#line').hidden = $('#prize').hidden = $('#note').hidden = $('#shoot').hidden = $('#paper').hidden = $('#meter').hidden = true; for (const id of ['#black', '#flash']) for (const a of $(id).getAnimations()) a.cancel(); $('#black').style.opacity = 0; zoom.drop(); queued.length = 0 }
+function clearHud() { hideTodo(); for (const id of ['#artdlg', '#bookdlg']) if ($(id).open) $(id).close(); timers.clear(); swimHud.show(false); hud(null); $('#line').hidden = $('#prize').hidden = $('#note').hidden = $('#shoot').hidden = $('#paper').hidden = $('#meter').hidden = true; for (const id of ['#black', '#flash']) for (const a of $(id).getAnimations()) a.cancel(); $('#black').style.opacity = 0; zoom.drop(); queued.length = 0 }
 
 // ---------- the renderer ----------
 let renderer, camera, el, lock, budget = null, swim = null, res = 1, clock = 0, last = 0, naste = null, nasteWorld = null, shot = null, settling = null, frames = 0, busy = false
@@ -203,6 +203,23 @@ async function withSteps(p, id) {
   steps = createFootsteps(p, id, { reduce, goal: me => wayTo(id, S, me, p.way.site) })
   return p
 }
+function showWay() { if (!steps) return; steps.press(); if (!$('#waytip').hidden) wayKnown() }
+// ---------- what is next ----------
+// (journal.js nextOf: always at the top left in first person, but not over the map seen from above nor while the player kneels.
+// The first time in the refinery it says under it what T does, until T is pressed or for WAY_FOR s)
+const WAY_FOR = 30
+let todoIn = 0, wayFor = 0
+function hideTodo() { $('#todo').hidden = $('#waytip').hidden = true; todoIn = wayFor = 0 }
+function wayKnown() { timers.cancel(wayFor); $('#waytip').hidden = true; S.wayTold = true; save() }
+function drawTodo() {
+  const id = switcher.id, seen = !busy && (id === 'ute' ? walking && !film : !(id === 'raffinaderi' && nasteWorld?.cult.kneeling))
+  const next = seen ? nextOf(S, atlas ? id : null) : null
+  $('#todo').hidden = !next
+  if (!next) return
+  text($('#todot'), next)
+  if (id === 'raffinaderi' && steps && !S.wayTold && $('#waytip').hidden) { $('#waytip').hidden = false; wayFor = timers.after(wayKnown, WAY_FOR * 1000) }
+}
+$('#waytip').addEventListener('click', e => { e.currentTarget.blur(); showWay() })
 const followNow = () => steps ? followed(S, switcher.id, switcher.place.state())?.id ?? null : null
 function followThis(id) { follow(S, switcher.id, id); save() }
 // ---------- going places ----------
@@ -210,12 +227,16 @@ function followThis(id) { follow(S, switcher.id, id); save() }
 // (outKept: what the frame has to be told to come back to where the player was: resume.js)
 let outYou = null, outKept = null
 const youAt = () => switcher.id === 'ute' ? outYou?.board === 'main' ? [outYou.x, outYou.z] : null : PLACES[switcher.id]?.at ?? null
-// into the car at home, and off (wherever it was left: whoever sets out from home has it)
-function driveOff(kind = CAR) {
-  recall(S, kind)
+// out from home (wherever the car was left: whoever sets out from home has it, on the drive). drive: at its wheel; at: or on foot
+// before the house ('grind'), or there with the map seen from above first ('hem': drive.js START)
+function setOff(at, drive = null) {
+  if (busy) return
+  recall(S)
   if (S.missions.simmaren.out) S.tod = climateOf('simmaren').tod
-  return leaveFor('ute', 'hem', kind)
+  return leaveFor('ute', at, drive)
 }
+// into the car at home, and off
+const driveOff = (kind = CAR) => setOff('hem', kind)
 async function go(to) {
   if (busy) return
   busy = true; keys.clear()
@@ -227,7 +248,7 @@ async function go(to) {
 }
 function sitDown(rect) { keys.clear(); lock.want(false); hud(null); pc.turnOn(rect) }
 async function standUp() { if (!pc.open) return; const p = pc.turnOff(); switcher.place?.refreshScreen?.(); switcher.place?.setArt?.(artNow()); lock.want(true); await p; switcher.place?.standUp() }
-// out on the map: before the house, outside the hole in the refinery's fence or its main gate..., or at the wheel of a car from home (drive)
+// out on the map: before the house (nothing said: seen from above first), outside the hole in the refinery's fence or its main gate..., or at the wheel of a car from home (drive)
 let outAt = 'hem', driving = null
 function leaveFor(to, at = 'hem', drive = null) { outAt = at; driving = drive; return go(to) }
 // (developer mode's teleport and tools: the map seen from above)
@@ -413,6 +434,7 @@ setInterval(() => {
   else if (atWheel && !S.carTold) tellCar()
   if (!p || still() || filming()) return
   timers.step(dt * 1000)
+  if ((todoIn -= dt) <= 0) { todoIn = .4; drawTodo() }
   if (switcher.id === 'home' && !document.hidden) {
     const came = tickStory(S, dt)
     if (came.length) { save(); pc.arrived(); switcher.place.refreshScreen?.(); if (S.t > 2) sfx('mail') }
@@ -460,7 +482,7 @@ function openPause(tab = 'map') {
   if (!place.frame) lock.want(false)
   hold()
   pausedAt = performance.now()
-  menu.show(switcher.id, switcher.id === 'ute' ? walking ? 'above' : 'below' : null, tab)
+  menu.show(switcher.id, switcher.id === 'home' || switcher.id === 'ute' && walking ? 'above' : switcher.id === 'ute' ? 'below' : null, tab)
 }
 // the scene, its sounds and its effects stop (the frame loop and the timers look at still()), and go on
 function hold() {
@@ -486,8 +508,8 @@ function goOn() {
   if (p.frame) { p.focus(); p.rest(false, escAt) }
   else { el.focus(); lock.want(true) }
 }
-// Off the edge of the garden at home: whether to leave the house. Yes: off in the car, as if they had got into it; no: the player stands where they were
-const leave = createLeave($('#leave'), { escaping: () => lock.escaping, answer(yes) { goOn(); if (yes) driveOff() } })
+// Off the edge of the garden at home: whether to leave the house. Yes: on foot before it out on the map, the car on the drive; no: the player stands where they were
+const leave = createLeave($('#leave'), { escaping: () => lock.escaping, answer(yes) { goOn(); if (yes) setOff('grind') } })
 function askLeave() {
   if (busy || still() || veil.classList.contains('on')) return
   lock.want(false)
@@ -546,7 +568,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyF' && p.getInOut && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) p.getInOut(); return }
   // (in a van: seen from inside or outside, as the player's own car)
   if (e.code === 'KeyC' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey && p.motor) { e.preventDefault(); if (!e.repeat) p.toggleView(); return }
-  if (e.code === 'KeyT' && steps && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) steps.press(); return }
+  if (e.code === 'KeyT' && steps && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) showWay(); return }
   if (e.code === 'KeyZ' && switcher.id === 'raffinaderi' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { zoom.hold(true); return }
   if (e.key === 'Escape') { e.preventDefault(); if (!e.repeat && !lock.escaping) escapeStory(); return }
   if (menuKey(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) openPause(menuKey(e)); return }
@@ -599,7 +621,8 @@ const menu = createPause(pause, {
     }
     try { localStorage.setItem(PREFS, JSON.stringify(next)); return true } catch { return false }
   },
-  above: () => switcher.place?.above?.(),
+  // (from home it is out on the map, and back into first person from there before the house)
+  above: () => switcher.id === 'home' ? setOff('hem') : switcher.place?.above?.(),
   below: () => switcher.place?.back?.(),
   dev: DEV && {
     teleports: TELEPORTS, tools: TOOLS, mapTools: MAP_TOOLS, trafficTools: TRAFFIC_TOOLS,

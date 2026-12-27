@@ -8,7 +8,7 @@ import { NIGHT_T, stepTod } from '../world/daytime.js'
 import { OIL_PARKED, oilDriveIn, oilEntryAt, oilExitPose } from '../world/oilentry.js'
 import { bathDoor, bathEntryAt, bathExitPose, bathParked } from '../world/bathentry.js'
 import { HOLE_ON_MAP as HOLE } from '../world/oil/oilstory.js'
-import { PLAYER_HOME, homeEntryAt, homeLocalToWorld, playerHomeExitPose } from '../world/playerhome.js'
+import { PLAYER_HOME, homeEntryAt, homeLocalToWorld, playerHomeFront } from '../world/playerhome.js'
 
 export { HOLE, OIL_PARKED }
 const { hypot, PI } = Math
@@ -16,9 +16,11 @@ const { hypot, PI } = Math
 export const START_T = climateOf('ute').tod
 // so dark that nobody is left by the fence
 export const isDark = tod => daylight(tod).night >= .5
-// where one stands coming out: before the house, outside the hole or before the main gate. (Or at the wheel of a car: cars.js)
+// where one stands coming out: before the house (hem: seen from above first, the map as Tycoon has it; grind: on foot at once),
+// outside the hole or before the main gate. (Or at the wheel of a car: cars.js)
 export const START = {
-  hem: playerHomeExitPose(),
+  hem: playerHomeFront(),
+  grind: playerHomeFront(),
   hal: { x: HOLE.x, z: HOLE.z + 4.5, yaw: PI },
   port: oilExitPose(),
   // (the hall's place is known once the map is loaded)

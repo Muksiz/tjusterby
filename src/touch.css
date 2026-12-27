@@ -31,6 +31,13 @@ body.touching :is(.hud,.placehud,.paper,#journal) kbd{display:none}
 body.touching .carbox kbd{display:inline-grid;padding:0 9px}
 body.touching .hud>:is(.prompt,.shoot,.cardkey),body.touching :is(.placeprompt,.fpcar){min-height:44px;padding:8px 16px;border-radius:22px;background:rgb(10 14 12 / .5);font-size:15px;pointer-events:auto}
 body.touching .hud>.prompt,body.touching .placeprompt{bottom:calc(232px + env(safe-area-inset-bottom))}
+/* (beside the pause button and Väg) */
+body.touching .todo{left:calc(132px + env(safe-area-inset-left));top:calc(16px + env(safe-area-inset-top));max-width:calc(100vw - 300px)}
+body.touching .todo button{min-height:44px}
+/* (standing up there is only room under them, and the GPS goes under it) */
+@media(max-width:700px) and (orientation:portrait){
+  body.touching .todo{left:calc(16px + env(safe-area-inset-left));top:calc(70px + env(safe-area-inset-top));max-width:60vw}
+}
 /* (out of the car: up in the corner, clear of the pedals) */
 body.touching .hud>.prompt.ride,body.touching .fpbar{bottom:auto;top:calc(14px + env(safe-area-inset-top));right:16px}
 /* (in the refinery, below the picture to be taken) */
@@ -38,6 +45,7 @@ body.touching .hud>.prompt.ride{top:calc(72px + env(safe-area-inset-top))}
 body.touching .speed{right:auto;left:50%;bottom:calc(40px + env(safe-area-inset-bottom));transform:translateX(-50%);justify-items:center}
 /* (the GPS under the pause button, not under the stick) */
 body.touching .gps{bottom:auto;top:calc(74px + env(safe-area-inset-top));left:calc(14px + env(safe-area-inset-left))}
+@media(max-width:700px) and (orientation:portrait){body.touching .gps{top:calc(128px + env(safe-area-inset-top))}}
 body.touching .line{bottom:290px}
 /* (lying down there is room for them in the middle) */
 @media(orientation:landscape) and (max-height:560px){
