@@ -40,17 +40,27 @@ Played once in a game ([story-mode.md](../story-mode.md)), as the intro is and b
 
 [Nightfall](../../cinematics/nightfall/README.md) runs 87.9 seconds at 1080p30. Its `main.js` builds a copy of the first mission with `buildOilWorld` and uses the mission hooks to dress it and pose the camera. Its `fullDetail` option disables distance switches on the site, vehicles, windsocks and vegetation for offline rendering. `crew.js` animates the three smokers and the office and laboratory staff. `fox.js` poses the fox across two shots. `office.js` paints the office screens and `bensa.js` poses the canteen cat. `set.js` and `vessels.js` add film scenery before the light bake. The optional `mission.models` hooks let `freight.js`, `eagle.js` and `flare.js` replace the pallets, anchors and flare jets for Nightfall. The mission's `parked` list controls the truck bays. Its `lighting` hook lets `light.js` light the ground and trees before their materials are built. Daylight lasts until the shot of the turning stars. `plan.js` cuts from the quiet introduction to the main gate at 26.61 seconds and times the rest to *Zenith*. `sound.js` skips four repeated bars after the gate. The renderer looks for `film.localSong` relative to the home directory (`~/Dropbox/Musik/zenith.flac` for Nightfall). An explicit `--song` takes precedence. Without the recording, `sound.js` renders the level's ambience instead.
 
-## The films of Arkivet 1975 (`src/story/films.js`, `redbook.js`)
+## The newsreel in Lager 5 (`src/story/storefilm.js`, `cinematics/enskeri/`)
 
-Eight films that play at eight places in the refinery ([story-mode.md](../story-mode.md#side-missions)). Built to [their own plan](../../cinematics/ARKIVET.md), their rendered videos go into `public/films/arkivet-1.mp4` to `arkivet-8.mp4` (not in git). The game needs no change when one is rendered.
+`createStoreFilm` plays `REELS.enskeri` (`side.js`) through `films.js` when the doors have slammed behind the player (`nasteworld.js`). It is fetched when the player comes within `NEAR` m of the doors the night guard has opened. Afterwards the view is black and lightens in four steps, one for each row of lamps (`LAMPS`). A missing film is passed without a word, and then nothing goes dark. It plays only as the doors slam, not for a save gone on with inside; the red book has it too.
 
-- **The rules** are `createArchive` in `src/story/side.js`: only the next film can start, after `STAY` s at its place (`FILMS_AT` in `world/oil/oilside.js`, compared in height too). What is seen is `films` in `missions.naste.side`, always counted from the first; an old save's `docs` (the boxes of papers that were there before) are dropped. The films' names, book pages and files are `FILMS`, in the same file. No video is named in HTML, or the build would stop at a missing one.
-- **Missing films.** A film that isn't rendered, can't be played or fails halfway counts as seen, with no message. The game can't tell why it is missing. One that is still being fetched when the player gets there is waited for `PATIENCE` s at most, while the game goes on.
-- **Fetching** (`createFilms`). They are big, so at most one is fetched, the next, and first when the player is on the way up to it (`onTheWay`). It is let go of when they go far from there or leave the refinery. Nothing is fetched at startup.
+The film ([script](../../cinematics/enskeri/SCRIPT.md)) is shot with the archive's `reel.js`. `wear.js` then photographs each picture once more as a worn print, black and white but for Africa, and holds it for a twentieth of a second. `sets.js` and `props.js` are its rooms and things, `lettering.js` its cards and captions, `plan.js` every cut, cue and line. `sound.js` writes the band's music and all the noises itself, and takes Africa from a recording.
+
+## The film about how a refinery works (`src/story/unitfilm.js`, `cinematics/raffinering/`)
+
+It belongs to the first mission (`side.js` `REELS.raffinering`) and plays once, on the landing of the distillation unit's second gallery, which whoever comes down from the skybridge walks over (`world/oil/oilcrude.js` `FILM_AT`), when the player is there on foot after having come over the bridge (step `bron` or later). It is fetched from `NEAR` m off. Seen, skipped or missing, `missions.naste.side.reels.raffinering` is then true, for whatever comes after it. The video is `public/films/raffinering.mp4`, 2560 × 1440 at 60 frames a second, in Three.js: a museum model made for the film alone, with its own light, lens and synthesised sound ([script and facts](../../cinematics/raffinering/SCRIPT.md)).
+
+## The refinery's films (`src/story/films.js`, `reel.js`, `redbook.js`)
+
+The first mission's films are `REELS` in `src/story/side.js`: a name, a file under `public/`, and a page of the red book each. None of them is in git, and the game needs no change when one is rendered. No video is named in HTML, or the build would stop at a missing one.
+
+- **When** is said by whoever has the film: `tipster.js` (`sakerhet`), `storefilm.js` (`enskeri`), `unitfilm.js` (`raffinering`), `bensa.js` (`bensa`), `keys.js` (`tidsresan`, as the keys are taken in the old office) and `cult.js` (`under`, `KNEELING.film` s into the kneeling; what is left of it waits for the film to be over). The last two use `createReel` in `reel.js`, which fetches one film, shows it and says when it is over.
+- **Missing films.** One that isn't rendered, can't be played or fails halfway is passed with no message. The game can't tell why it is missing. One that is still being fetched is waited for `PATIENCE` s at most, while the game goes on.
+- **Fetching** (`createFilms`). They are big, so at most one is fetched, the next, as the player comes near its place, and nothing at startup.
 - **Playing** is `showFilm` in `intro.js`, as for nightfall. `filming()` in `main.js` is true meanwhile, so the place stands still.
-- **The red book** at home (`redbook.js`, `redbook.css`, the model in `assets/home/redbook.js`) is there when all eight are counted as seen. It asks for a film only when a page is clicked, and a page whose film is missing does nothing.
+- **The red book** at home (`redbook.js`, `redbook.css`, the model in `assets/home/redbook.js`) is there once the player has knelt to the leader. It asks for a film only when a page is clicked, and a page whose film is missing does nothing.
 
-`tests/side.test.js` and `films.test.js` test this without any video. To try it in the game, make a short `public/films/arkivet-1.mp4` with FFmpeg.
+`tests/films.test.js`, `bensa.test.js`, `tipster.test.js` and `controlkeys.test.js` test this without any video. To try it in the game, make a short `public/films/tidsresan.mp4` with FFmpeg.
 
 ## Cinematics (`cinematics/`)
 
@@ -87,13 +97,11 @@ The music starts at 38.50 s and fades over the last 2.5 seconds of the 2:05.46 c
 
 The two-file `example/` film demonstrates the shared interface.
 
-## Arkivet 1975
+## The refinery's films in `cinematics/`
 
-The [series guide](../../cinematics/ARKIVET.md) covers the eight scripts. Only films 1 and 2 use the illustrated gallery on a
-Three.js plane. Film 3 begins the six fully 3D films with a separate 1968 refinery set. Film 5 keeps a single fixed view of a film-local model of the old works. The camera, seasonal growth, corrosion and
-collapses run on one clock in `arkivet-5-gamla-delen/`. Film 7 uses the game's story refinery for the present-day exteriors.
-Its `refinery.js` starts a private instance of the level with Nightfall's dressing, light and lens. It finds the winding
-staircase from the seventh film marker in `FILMS_AT`. The archive reel composites that renderer's canvas under the same
-lettering as the studio shots. The game itself still plays a single video.
-All eight share `cinematics/arkivet-lib/` and render at 1920 × 1080, 30 fps. `bun run films` writes their game copies
-to `public/films/arkivet-1.mp4` through `arkivet-8.mp4`.
+[Their guide](../../cinematics/ARKIVET.md) says how they are made, and `arkivet-lib/` is what they share. Drawings on a Three.js plane (`arkivet-lib/print.js`) are only in
+[the safety film](../../cinematics/sakerhet/SCRIPT.md): `plan.js` is its list of jokes, `work.js`, `people.js` and `tanks.js` draw one each,
+`cast.js` has the people and `sound.js` makes the tune and the noises. [Tidsresan](../../cinematics/tidsresan/SCRIPT.md) (just under a minute) builds the whole site from
+`buildPlan` and keeps the old works as a set of its own. [Bensas dag](../../cinematics/arkivet-7-bensas-dag/SCRIPT.md) uses the game's story refinery for its exteriors:
+its `refinery.js` starts a private instance of the level with Nightfall's dressing, light and lens, and finds the tank with the winding stairs in `world/oil/oilbensa.js` (`TANK`).
+`reel.js` composites that renderer's canvas under the same lettering as the studio shots. The game itself still plays a single video.

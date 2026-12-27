@@ -19,7 +19,6 @@ import { GATE_AT, ground, storyGround } from '../src/world/oil/oilground.js'
 import { buildPlan, noVansAt } from '../src/world/oil/oilplan.js'
 import { HALL, KNEEL, PASSAGE, PIT, PLACES, cultGround, kept as clampUnder } from '../src/world/oil/oilcult.js'
 import { ALONE, BACK, FLASHES, GAP, KNEELING, RELIT, createCult } from '../src/story/cult.js'
-import { blinkAt } from '../src/story/cultworld.js'
 import { CONTROL } from '../src/world/oil/oilground.js'
 import { BRIDGE, DRUMS, FLARE_TOWER, HOLE, HOLE_SPAWN, STORE, STORY_RACK, inStore, isAcross, onShip, shipShot } from '../src/world/oil/oilstory.js'
 import { FENCE, GATE, fenceRuns } from '../src/world/refineryplan.js'
@@ -57,7 +56,7 @@ describe('the mail', () => {
     for (const m of MAILS) { expect(m.address).toBe('redaktoren@borgabladet.fi'); expect(m.body.join(' ')).not.toMatch(/Borgåbladet|Gupibladet/) }
   })
   test('a kept story comes back whole, a broken one starts over', () => {
-    const S = freshStory(); tickStory(S, TIP_AT); readMail(S, 'naste'); Object.assign(S.missions.naste, { begun: true, seen: true, step: 'tak', photos: { fat: 'data:x' }, cult: 'mote' })
+    const S = freshStory(); tickStory(S, TIP_AT); readMail(S, 'naste'); Object.assign(S.missions.naste, { begun: true, seen: true, step: 'tak', photos: { fat: 'data:x' }, bensa: 'hemma', keys: 'oppen', cult: 'mote' })
     expect(restoreStory(JSON.parse(JSON.stringify(S)))).toEqual(S)
     // (the game starts at home, where it is the game's own hour whatever a level had made of it)
     expect(restoreStory({ ...S, tod: NIGHT_T }).tod).toBeNull()
@@ -268,34 +267,39 @@ describe('the drive to the refinery', () => {
   })
 })
 
+// (the mission with the whistleblower met and the warehouse opened by the guard: tests/tipster.test.js has that part)
+const ready = o => ({ ...freshNaste(), tip: 'sedd', open: true, ...o })
+
 describe('Välkommen till familjen', () => {
   const { site } = buildPlan({ story: true }), env = createEnv(site, cultGround)
   // (the ground knows of the mission only while it is played)
   const look = (x, y, z) => { const [mx, my, mz] = onShip(0, 0, 8); return shipShot({ x, y, z, yaw: Math.atan2(-(mx - x), -(mz - z)), pitch: Math.atan2(my - y, Math.hypot(mx - x, mz - z)) }) }
 
   test('played through: shut in, up on the roof for the picture, down over the bridge, to the meeting, and out', () => {
-    const kept = freshNaste(), steps = [], M = createNaste(kept, { onStep: s => steps.push(s) }), mid = (STORE.z0 + STORE.z1) / 2
+    const kept = ready(), steps = [], M = createNaste(kept, { onStep: s => steps.push(s) }), mid = (STORE.z0 + STORE.z1) / 2
     M.begin()
     expect(M.at(STORE.x0 + 1, STORE.door.z, 0)).toBe(false); expect(M.shut).toBe(false); expect(M.barred).toBe(true)
     expect(M.at(STORE.x0 + 8, STORE.door.z, 0)).toBe(true); expect(M.shut).toBe(true); expect(M.barred).toBe(true)
     expect(M.shoot('fat')).toBe(true); expect(M.shoot('hidden')).toBe(false)
     expect(M.at(270, mid, STORE.h)).toBe(true); expect(M.barred).toBe(false); expect(M.done).toBe(false)
     expect(M.shoot('hidden')).toBe(false); expect(nasteGoal(M.kept)).toContain('kant')
-    expect(M.shoot('skepp')).toBe(true); expect(nasteGoal(M.kept)).toContain('kontrollhuset')
+    expect(M.shoot('skepp')).toBe(true); expect(nasteGoal(M.kept)).toContain('gångbron')
     expect(M.at(BRIDGE.x, BRIDGE.to - 3, STORE.h)).toBe(true); expect(M.at(270, mid, STORE.h)).toBe(false)
     expect(M.at(FLARE_TOWER.x + 2, FLARE_TOWER.z, 10)).toBe(false); expect(M.at(FLARE_TOWER.x + 2, FLARE_TOWER.z, 29)).toBe(true)
+    // (the cat is home again: bensa.js)
+    kept.bensa = 'hemma'; expect(nasteGoal(kept)).toContain('Rolf')
     // (the picture is not all of it: nobody leaves before having joined the cult)
-    for (const cult of [null, 'blink', 'tomt', 'mote']) { kept.cult = cult; expect(M.leave()).toBe(false); expect(nasteGoal(kept)).not.toContain('hålet') }
+    for (const cult of [null, 'boken', 'tomt', 'mote']) { kept.cult = cult; expect(M.leave()).toBe(false); expect(nasteGoal(kept)).not.toContain('hålet') }
     kept.end = 'kna'; expect(M.free).toBe(true); expect(M.done).toBe(false); expect(nasteGoal(M.kept)).toContain('huvudporten')
     expect(M.leave()).toBe(true); expect(M.done).toBe(true); expect(M.leave()).toBe(false); expect(steps).toEqual([...STEPS.slice(1), 'done'])
   })
-  test('in again: the doors stand open, the pictures are kept, and it blinks again unless that is over', () => {
-    const kept = { ...freshNaste(), begun: true, step: 'torn', cult: 'mote' }, M = createNaste(kept); expect(nasteGoal(M.kept)).toContain('Eagle S')
-    M.shoot('skepp'); M.begin(); expect(kept.step).toBe('in'); expect(kept.photos.skepp).toBeTruthy(); expect(M.shut).toBe(false); expect(kept.cult).toBe('blink')
+  test('in again: the doors stand open, the pictures are kept, and so is what has been seen under the control building', () => {
+    const kept = ready({ begun: true, step: 'torn', bensa: 'hemma', cult: 'mote' }), M = createNaste(kept); expect(nasteGoal(M.kept)).toContain('Eagle S')
+    M.shoot('skepp'); M.begin(); expect(kept.step).toBe('in'); expect(kept.photos.skepp).toBeTruthy(); expect(M.shut).toBe(false); expect(kept.cult).toBe('mote')
     // (joined, the game left on the way out: it is not to be done again, then or on any visit later)
     Object.assign(kept, { cult: 'mote', end: 'kna' }); M.begin(); expect(kept.cult).toBe('mote'); expect(M.free).toBe(true); M.leave(); M.begin(); expect(kept).toMatchObject({ cult: 'mote', end: 'kna', done: true }); expect(M.free).toBe(true)
   })
-  test('refused a view, the goal says to climb', () => { const M = createNaste(freshNaste()); expect(nasteGoal(M.kept)).not.toContain('högre'); M.shoot('far'); expect(nasteGoal(M.kept)).toContain('högre') })
+  test('refused a view from the roof, the goal says where to stand', () => { const M = createNaste(ready({ step: 'tak' })); expect(nasteGoal(M.kept)).not.toContain('kant'); M.shoot('far'); expect(nasteGoal(M.kept)).toContain('kant') })
 
   test('on foot from the hole: to the bikes and in to the arsenic; from the ground no good picture of the ship', () => {
     const step = .5, seen = new Map(), q = [[HOLE_SPAWN.x, HOLE_SPAWN.z, ground(HOLE_SPAWN.x, HOLE_SPAWN.z)]], p = { x: 0, z: 0 }, key = (x, z) => Math.round(x / step) * 4096 + Math.round(z / step)
@@ -334,7 +338,7 @@ describe('Välkommen till familjen', () => {
     expect(shipShot({ x: STORE.x1 - 1, y: STORE.h + 1.66, z: 10, yaw: Math.PI / 2 })).toBe('none'); expect(DRUMS).toBeGreaterThan(5000)
   })
   test('the doors: open until one is inside, then shut to both sides, and the camera sees the drums', () => {
-    const M = createNaste(freshNaste()), w = createNasteWorld(M, { line() {}, photo() {}, out() {} }), out = { x: 0, z: 0 }
+    const M = createNaste(ready()), w = createNasteWorld(M, { line() {}, photo() {}, out() {} }), out = { x: 0, z: 0 }
     M.begin(); expect(w.push(STORE.x0, STORE.door.z, 0, .3, out)).toBe(false)
     M.at(STORE.x0 + 8, STORE.door.z, 0)
     expect(w.push(STORE.x0 + .3, STORE.door.z, 0, .3, out)).toBeTruthy(); expect(inStore(out.x, out.z, 0)).toBe(true)
@@ -347,7 +351,7 @@ describe('Välkommen till familjen', () => {
   })
   // the refinery with its vans, bicycles and doors, as oilworld.js puts them together, and the first of a kind standing at a pose
   const yard = () => {
-    const M = createNaste(freshNaste()), w = createNasteWorld(M, { line() {}, photo() {}, out() {}, save() {} }), mine = createEnv(site, cultGround), doors = (x, z, y, r, o) => { const p = w.push(x, z, y, r, o); o.x = p ? p.x : x; o.z = p ? p.z : z; return !!p }
+    const M = createNaste(ready()), w = createNasteWorld(M, { line() {}, photo() {}, out() {}, save() {} }), mine = createEnv(site, cultGround), doors = (x, z, y, r, o) => { const p = w.push(x, z, y, r, o); o.x = p ? p.x : x; o.z = p ? p.z : z; return !!p }
     const rides = createRides({ env: mine, indoors: noVansAt, racks: [STORY_RACK], movers: [{ push: doors }] })
     withVehicles(mine, [{ push: doors }, { push: (x, z, y, r, o, foot) => rides.push(x, z, y, r, o, rides.on, foot), under: rides.under }])
     M.begin()
@@ -390,13 +394,13 @@ describe('Välkommen till familjen', () => {
     // (most of it is inside, but there stands another)
     expect(sweep('van', .5, put => put('van', STORE.x0 + 6.4, STORE.door.z, Math.PI / 2, 1))).toBe('out')
   }, 60000)
-  test('a text for each picture worth keeping, and none for one that is not; then it blinks, and Dagbok has it', () => {
+  test('a text for each picture worth keeping, and none for one that is not, and Dagbok has what comes next', () => {
     const S = freshStory(), kept = S.missions.naste, said = [], photos = [], w = createNasteWorld(createNaste(kept), { line: l => said.push(l), photo: id => photos.push(id), out() {}, save() {} })
     kept.begun = true; const dagbok = () => journalOf(S, 'raffinaderi')[0].items.map(i => [i.text, i.done])
     const shoot = (x, y, z, yaw) => { w.see({ x, y, z }, { x, y: y - 1.66, z, yaw, pitch: -.1 }); w.shoot() }, [sx, , sz] = onShip(0, 0, 8), eye = [STORE.x1 - 1, STORE.h + 1.66, 10], yaw = Math.atan2(-(sx - eye[0]), -(sz - eye[2]))
     shoot(...eye, yaw + Math.PI); expect([said, photos]).toEqual([[], [null]])
     shoot(...eye, yaw); expect(said).toEqual([LINES.skepp]); expect(photos.at(-1)).toBe('skepp')
-    expect(dagbok()).toContainEqual(['Ta en bild av Eagle S', true]); expect(dagbok().at(-1)).toEqual([nasteGoal(kept), false]); expect(nasteGoal(kept)).toContain('blinkar')
+    expect(dagbok()).toContainEqual(['Ta en bild av Eagle S', true]); expect(dagbok().at(-1)).toEqual([nasteGoal(kept), false]); expect(nasteGoal(kept)).toContain('gångbron')
     shoot(STORE.x0 + 8, 1.7, 0, 0); expect(said).toEqual([LINES.skepp, LINES.fat])
   })
   test('the hole: shut from inside, with a word, until the picture is taken and the cult joined, and then one walks out through it', () => {
@@ -462,16 +466,14 @@ describe('Välkommen till familjen', () => {
 describe('under the control building', () => {
   const up = { x: CONTROL.x, z: CONTROL.z, y: 9.35, yaw: 0 }, stairs = { x: CONTROL.x - 11, z: CONTROL.z - 1, y: .15, yaw: 0 }, floor = { x: HALL.x, z: HALL.z - 6, y: HALL.y, yaw: Math.PI }, out = { x: CONTROL.x + 30, z: CONTROL.z, y: 0, yaw: 0 }
   const begin = kept => { const said = [], C = createCult(kept, e => said.push(e)); return { C, said, run(s, me) { for (let t = 0; t < s; t += .05) C.update(.05, me) } } }
-  const down = () => { const kept = freshNaste(), q = begin(kept); q.C.see(); q.run(.1, up); q.run(.1, stairs); q.run(.1, floor); return { ...q, kept } }
+  const down = () => { const kept = { ...freshNaste(), keys: 'oppen' }, q = begin(kept); q.C.read(); q.run(.1, up); q.run(.1, stairs); q.run(.1, floor); return { ...q, kept } }
 
-  test('it blinks, there is nobody, and the staircase is open, also for whoever goes up again without having knelt', () => {
-    const { C, said, kept, run } = (() => { const kept = freshNaste(); return { kept, ...begin(kept) } })()
-    run(1, up); expect(said).toEqual([]) // (never seen it: nothing up there)
-    C.see(); expect(C.blinks).toBe(true); expect(C.open).toBe(false)
-    run(.1, up); expect(C.blinks).toBe(false); expect(C.open).toBe(true)
-    run(.1, stairs); run(.1, floor); expect(said).toEqual(['blink', 'tomt', 'trappan', 'mote'])
+  test('the staircase is open once the logbook is read, also for whoever goes up again without having knelt', () => {
+    const { C, said, kept, run } = (() => { const kept = { ...freshNaste(), keys: 'oppen' }; return { kept, ...begin(kept) } })()
+    run(1, up); expect(said).toEqual([]); expect(C.open).toBe(false); C.read()
+    run(.1, up); expect(C.open).toBe(true); run(.1, stairs); run(.1, floor); expect(said).toEqual(['boken', 'tomt', 'trappan', 'mote'])
     run(.1, stairs); run(5, out); expect(C.open).toBe(true); expect(kept).toMatchObject({ cult: 'mote', end: null }); run(.1, floor); expect(C.may).toBe(true)
-    C.see(); expect(C.blinks).toBe(false)
+    C.read(); expect(kept.cult).toBe('mote')
   })
   test('eight of them, apart from each other and within the hall', () => {
     expect(PLACES).toHaveLength(8)
@@ -482,8 +484,8 @@ describe('under the control building', () => {
     const kept = freshNaste(), q = begin(kept); expect(q.C.may).toBe(false); expect(q.C.kneel()).toBe(false)
     const d = down(), me = { ...KNEEL, yaw: Math.PI }; expect(d.C.may).toBe(true); expect(d.C.kneel()).toBe(true); expect(d.C.kneel()).toBe(false); expect(d.C.flash(me)).toBe(false)
     d.run(KNEELING.up - .5, me); expect(d.C.kneeling).toBe(true); expect(d.kept.end).toBeNull()
-    d.run(.7, me); expect(d.said.slice(-7)).toEqual(['kna', ...KNEELING.says.map(([, what]) => what), 'upp']); expect(d.kept.end).toBe('kna'); expect(d.C.kneeling).toBe(false); expect(d.C.black).toBe(0)
-    for (const what of d.said.slice(-7, -1)) expect(LINES[what]).toHaveLength(2)
+    d.run(.7, me); expect(d.said.slice(-8)).toEqual(['kna', 'sett', 'svar', 'kor', 'sagt', 'film', 'kapa', 'upp']); expect(d.kept.end).toBe('kna'); expect(d.C.kneeling).toBe(false); expect(d.C.black).toBe(0)
+    for (const what of d.said.slice(-8, -1).filter(s => s !== 'film')) expect(LINES[what]).toHaveLength(2)
     // (nothing more comes of it, nor of a picture; and the way up is open now and on every visit after)
     const n = d.said.length; d.run(5, me); expect(d.C.flash(me)).toBe(false); d.run(5, out); expect(d.said).toHaveLength(n); expect(d.C.open).toBe(true); expect(d.C.may).toBe(false)
     expect(begin(restoreStory({ ...freshStory(), missions: { naste: d.kept } }).missions.naste).C.open).toBe(true)
@@ -500,10 +502,6 @@ describe('under the control building', () => {
     run(RELIT + 2, BACK); expect(C.black).toBe(0); expect(C.power).toBeGreaterThan(.95); expect(kept.end).toBeNull(); expect(C.may).toBe(true); expect(C.flash(BACK)).toBe(true)
   })
   test('whoever stands still in the dark is flashed at all the same', () => { const { C, said, run } = down(); C.flash(floor); run((ALONE + .2) * FLASHES.length, floor); expect(said.filter(e => e === 'flash')).toHaveLength(FLASHES.length - 1); expect(said.at(-1)).toBe('ljus') })
-  test('the windows blink slowly, never as a strobe', () => {
-    let n = 0, on = false; for (let t = 0; t < 7.4; t += .01) { const k = blinkAt(t); expect(k).toBeGreaterThanOrEqual(0); expect(k).toBeLessThanOrEqual(1); if (k > .5 !== on) { on = !on; if (on) n++ } }
-    expect(n).toBe(5)
-  })
 })
 
 test('the car at home stands on the drive, clear of the garage and the fence, and stops the walker only when there', () => {

@@ -4,7 +4,7 @@ import { describe, expect, test } from 'bun:test'
 import { KINDS, activitiesOf } from '../src/story/activities.js'
 import { marksOn, reachOf, spread } from '../src/story/mapsheet.js'
 import { STEPS } from '../src/story/naste.js'
-import { CAT, FILMS, FILM_WAITS, sideOf } from '../src/story/side.js'
+import { sideOf } from '../src/story/side.js'
 import { freshStory } from '../src/story/state.js'
 import { STEPS as SWIM } from '../src/story/swim.js'
 import { GAMES, WRONG } from '../src/story/swimgames.js'
@@ -14,7 +14,9 @@ import * as dc from '../src/world/datacenter/dcmap.js'
 import { ROOMS as DC } from '../src/world/datacenter/dcrooms.js'
 import { HALL } from '../src/world/oil/oilcult.js'
 import { CONTROL } from '../src/world/oil/oilground.js'
-import { FILMS_AT, VALVES } from '../src/world/oil/oilside.js'
+import { OWNER, THEFT } from '../src/world/oil/oilbensa.js'
+import { KEYS_AT } from '../src/world/oil/oilkeys.js'
+import { DRUMS_AT, SPEAKER } from '../src/world/oil/oilside.js'
 import { HOLE, STORE } from '../src/world/oil/oilstory.js'
 import * as oil from '../src/world/oil/oilmap.js'
 
@@ -32,19 +34,13 @@ describe('the refinery', () => {
     const S = freshStory(), M = S.missions.naste, at = () => get('raffinaderi', S, 'naste').at
     for (const step of STEPS) { M.step = step; whole(activitiesOf('raffinaderi', S)) }
     M.step = 'lager'; expect(at().x > STORE.x0 && at().x < STORE.x1 && at().z > STORE.z0 && at().z < STORE.z1).toBe(true)
-    M.step = 'tak'; M.photos.skepp = 'x'; expect(at()).toEqual({ x: CONTROL.x, z: CONTROL.z }); M.cult = 'mote'; expect(at()).toEqual({ x: HALL.x, z: HALL.z })
+    M.step = 'tak'; M.photos.skepp = 'x'; expect(at()).toEqual({ x: THEFT.x, z: THEFT.z }); M.bensa = 'famnen'; expect(Math.hypot(at().x - OWNER.x, at().z - OWNER.z)).toBeLessThan(2); M.bensa = 'hemma'; expect(Math.hypot(at().x - OWNER.x, at().z - OWNER.z)).toBeLessThan(2); M.keys = 'leta'; expect(Math.hypot(at().x - KEYS_AT.x, at().z - KEYS_AT.z)).toBeLessThan(2); M.keys = 'oppen'; expect(at()).toEqual({ x: CONTROL.x, z: CONTROL.z }); M.cult = 'mote'; expect(at()).toEqual({ x: HALL.x, z: HALL.z })
     M.end = 'kna'; expect(at()).toEqual({ x: HOLE.x, z: HOLE.z })
     M.done = true; expect(get('raffinaderi', S, 'naste')).toMatchObject({ done: true, text: 'Redaktören får sina bilder' })
   })
   test('a side mission is where one goes next', () => {
     const S = freshStory(), K = S.missions.naste.side, xz = ({ x, z }) => ({ x, z })
-    const archive = () => get('raffinaderi', S, 'arkivet')
-    for (let n = 0; n < 7; n++) { K.films = FILMS.slice(0, n).map((f, i) => i + 1); expect(archive()).toMatchObject({ progress: n ? `${n} av 8` : '', at: xz(FILMS_AT[n]), text: FILMS[n].go, place: FILMS[n].place }) }
-    // (the last: nothing is told of the hall before one has knelt in it)
-    K.films.push(7); expect(archive()).toMatchObject({ progress: '7 av 8', at: { x: CONTROL.x, z: CONTROL.z }, text: FILM_WAITS, done: false })
-    S.missions.naste.end = 'kna'; expect(archive()).toMatchObject({ at: xz(FILMS_AT[7]), text: FILMS[7].go }); K.films.push(8); expect(archive()).toMatchObject({ done: true, progress: '8 av 8' })
-    K.note = true; K.turned = 1; expect(get('raffinaderi', S, 'facklan').at).toEqual(xz(VALVES[1]))
-    for (const cat of CAT) { K.cat = cat; whole([get('raffinaderi', S, 'bensa')]) }
+    const tune = () => get('raffinaderi', S, 'cisternerna').at; expect(tune()).toEqual(xz(SPEAKER)); K.heard = true; expect(tune()).toEqual(xz(DRUMS_AT[0]))
   })
 })
 

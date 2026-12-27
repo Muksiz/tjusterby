@@ -29,7 +29,6 @@ export async function init({ width, height }) {
     lighting(set) { expose = light(set); load.install(set) },
     start(set) { set.scene.add(...panels); air = set.air; pose = verge(set.scene, air) },
     control(dt, input, eyes) { eyes.set(...shot.eye); return true },
-    breath: () => 1,
     update() {},
   }
   const world = await buildOilWorld({ el: renderer.domElement, keys: { held: new Set() }, mission, renderer, surroundings, fullDetail: true })

@@ -52,10 +52,6 @@ export function bar(g, color, a, b, r) {
   const m = cyl(g, color, ...mid, r, p.distanceTo(q))
   m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), q.sub(p).normalize())
 }
-const ring = new T.TorusGeometry(1, 0.012, 6, 56)
-export function hoop(g, y, r) {
-  piece(g, ring, yellow, 0, y, 0, r, r, r).rotation.x = Math.PI / 2
-}
 export function lanterns(g, points, size = 1) {
   const geo = new T.BufferGeometry().setFromPoints(points.map(p => new T.Vector3(...p)))
   const material = new T.ShaderMaterial({

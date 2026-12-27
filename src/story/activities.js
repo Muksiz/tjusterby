@@ -7,72 +7,61 @@
 // at: where to go next, { x, z (the level's metres), room (its id, where the level has rooms), floor (the data center's) },
 // or null: nowhere to point at }.
 //
-// All is told of from the start, but for this: Cistern 35 is a secret, and comes once the player has found it;
+// All is told of from the start, but for this: the achievement (kind 'prize') comes with the first violation photographed; Cistern 35 is a secret, and comes once the player has found it;
 // the simhall's games come when its rooms open, as they can't be played before; and the data center tells only of rooms one has been in. A mark stands where one goes next, one for each activity, never at all its parts.
+import { ROOM, WAITS } from '../world/oil/oilsafety.js'
 import { HOLE, LADDER, STORE } from '../world/oil/oilstory.js'
-import { CONTROL, HOUSES } from '../world/oil/oilground.js'
+import { CONTROL } from '../world/oil/oilground.js'
 import { HALL } from '../world/oil/oilcult.js'
-import { SHIP_AT, fromHarbour } from '../world/oil/oilplan.js'
-import { BIRDS, CAT_BED, DRUMS_AT, FAULTS, FILMS_AT, GORAN, HIDES, LANE, LIFT, NOTE_AT, POSTERS, RACE, REPORT, SAUNA, SAUNA_THINGS, SPEAKER, VALVES, VEST } from '../world/oil/oilside.js'
+import { FAULTS } from '../world/oil/oilfaults.js'
+import { DRUMS_AT, LANE, LIFT, RACE, SAUNA, SAUNA_THINGS, SPEAKER } from '../world/oil/oilside.js'
 import { ROOMS as HALLS, SPIRAL } from '../world/bath/bathplan.js'
 import { ROOMS as DC } from '../world/datacenter/dcrooms.js'
+import { bensaAt, isHome } from './bensa.js'
+import { isOpen, keysAt } from './keys.js'
+import { PRIZE, allFound } from './faults.js'
 import { metThem, nasteGoal } from './naste.js'
-import { FILMS, nextFilm, sideOf } from './side.js'
+import { sideOf } from './side.js'
 import { MISSIONS } from './state.js'
+import { met } from './tipster.js'
 import { CLOCK, DRAINS, LEDGE, LENGTHS, swimGoal } from './swim.js'
 import { CHOIR, GAMES, HATCH, HOOPS, LANE_Z, PRINTS, WRONG } from './swimgames.js'
 
 // the kinds, in the order they are listed, and what the map's key calls them ('other' is on the maps only, not in the journal)
-export const KINDS = { main: 'Uppdrag', side: 'Sidouppdrag', game: 'Minispel', other: 'Mer att upptäcka' }
+export const KINDS = { main: 'Uppdrag', side: 'Sidouppdrag', game: 'Minispel', prize: 'Prestationer', other: 'Mer att upptäcka' }
 const of = (n, all) => `${n} av ${all}`, spot = ({ x, z }, place) => ({ at: { x, z }, place }), middle = ([x0, x1, z0, z1]) => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2 })
 
 // ---------- the refinery ----------
-const [SX, SZ] = fromHarbour(SHIP_AT.x, SHIP_AT.z), SHIP = { x: SX, z: SZ }
-// (the staircase that opens, and the meeting it leads to)
-const blinkAt = M => M.cult === 'mote' || M.end ? spot(HALL, 'Under kontrollbyggnaden') : spot(CONTROL, 'Kontrollbyggnaden')
+// (the control room, and the meeting under it, once one has seen it)
+const insideAt = M => M.cult === 'mote' || M.end ? spot(HALL, 'Under kontrollbyggnaden') : spot(CONTROL, 'Kontrollbyggnaden')
 function nasteAt(M) {
   if (M.done) return spot(HOLE, 'Hålet i staketet')
   if (M.step === 'lager') return spot(LADDER, 'Lager 5')
-  if (M.photos.skepp) return metThem(M) ? spot(HOLE, 'Hålet i staketet') : blinkAt(M)
-  if (M.step !== 'in' || M.tried) return spot(middle([STORE.x0, STORE.x1, STORE.z0, STORE.z1]), 'Lager 5')
-  return spot(SHIP, 'Kajen')
+  if (M.photos.skepp) return metThem(M) ? spot(HOLE, 'Hålet i staketet') : !isHome(M) && !M.cult ? spot(bensaAt(M).goal, bensaAt(M).place)  : !isOpen(M) ? spot(keysAt(M).goal, keysAt(M).place) : insideAt(M)
+  if (M.step === 'in' && !met(M)) return M.tip === 'torn' ? spot(WAITS, 'Sydvästra tornet') : spot(ROOM, 'Omklädningen')
+  return spot(middle([STORE.x0, STORE.x1, STORE.z0, STORE.z1]), 'Lager 5')
 }
 const GAMES_THERE = ['loppet', 'genvagen', 'bowling', 'cisternerna'], SECRET = ['bastun']
-// what to do about one the player has not come across yet (Arkivet 1975 says itself where it begins)
+// what to do about one the player has not come across yet
 const NEW = {
-  kaffe: 'Någon sitter ensam på nattskiftet. Säg hej', facklan: 'Läs lappen vid vindskyddet i skogen', loppet: 'Ta en cykel och följ kritpilarna',
-  genvagen: 'Åk fatet under röret från facklans topp', bowling: 'Rulla fat mot koner', cisternerna: 'Tryck på högtalaren och lyssna', bensa: 'Läs affischen om en bortsprungen katt',
-  inspektoren: 'Ta på dig västen och hjälmen', faglar: 'Fotografera en fågel. Zooma, och smyg',
+  loppet: 'Ta en cykel och följ kritpilarna',
+  genvagen: 'Åk fatet under röret från facklans topp', bowling: 'Rulla fat mot koner', cisternerna: 'Tryck på högtalaren och lyssna',
 }
-const FOUND = { arkivet: K => [K.films.length, FILMS.length], inspektoren: K => [K.faults.length, FAULTS.length], faglar: K => [K.birds.length, BIRDS.length] }
-const BIRD_IN = { berguv: 'Vid aulan', slaguggla: 'Gamla delen', lappuggla: 'Gamla delen', hornuggla: 'Öster om lastbilarna', parluggla: 'Vid kloten', havsorn: 'Facklorna' }
 const THING_IN = { handduk: 'Brandstationen', skopa: 'Matsalen', vihta: 'Gamla delen' }
-const VALVE_IN = { sjunger: 'Söder om kloten', grater: 'Bakom aulan', fryser: 'Öster om lastbilarna' }
 const missing = (all, have) => all.find(q => !have.includes(q.id))
 const SIDE_AT = {
-  // (the hall under the control building is told of only to those who have been in it)
-  arkivet: (K, knelt) => { const n = Math.min(nextFilm(K), FILMS.length - 1); return n === FILMS.length - 1 && !knelt ? spot(CONTROL, 'Kontrollbyggnaden') : spot(FILMS_AT[n], FILMS[n].place) },
-  kaffe: K => K.coffee === 'fraga' ? spot(CONTROL, 'Kontrollbyggnaden') : spot(GORAN, 'Södra kontrollen'),
-  facklan: K => { if (!K.note && !K.dark) return spot(NOTE_AT, 'Gamla delen'); const v = VALVES[K.dark ? 0 : K.turned]; return spot(v, VALVE_IN[v.id]) },
   loppet: () => spot(RACE[0], 'Kritstrecket vid gamla delen'), genvagen: () => spot(LIFT, 'Facklan'), bowling: () => spot(LANE, 'Bowlingbanan'),
   cisternerna: K => K.heard || K.tune ? spot(DRUMS_AT[0], 'Cisternparken') : spot(SPEAKER, 'Högtalare 4'),
-  bensa: K => {
-    if (!K.cat) return spot(POSTERS[0], 'Utanför matsalen')
-    if (K.cat === 'hungrig') return spot(HOUSES.canteen, 'Matsalens kylrum')
-    if (K.cat === 'famnen' || K.cat === 'hemma') return spot(CAT_BED, 'Utanför matsalen')
-    return spot(HIDES[{ efterlyst: 0, spar1: 1 }[K.cat] ?? 2], 'Där tassavtrycken slutar')
-  },
   bastun: K => { const t = K.bathed ? null : missing(SAUNA_THINGS, K.sauna); return t ? spot(t, THING_IN[t.id]) : spot(SAUNA, 'Cistern 35') },
-  inspektoren: K => { if (!K.vest) return spot(VEST, 'Vid aulan'); const f = missing(FAULTS, K.faults); return f && !K.diploma ? spot(f, 'Ute på området') : spot(REPORT, 'Huvudkontoret') },
-  faglar: K => { const b = missing(BIRDS, K.birds) ?? BIRDS[0], [x, z] = b.at[0]; return spot({ x, z }, BIRD_IN[b.id]) },
 }
 function refinery(S) {
   const M = S.missions.naste, K = M.side, out = [{ id: 'naste', kind: 'main', title: MISSIONS.naste.title, text: M.done ? 'Redaktören får sina bilder' : nasteGoal(M), progress: '', done: M.done, ...nasteAt(M) }]
-  for (const { id, met, title, text, done } of sideOf(K, metThem(M))) {
+  for (const { id, met, title, text, done } of sideOf(K)) {
     if (SECRET.includes(id) && !met) continue
-    const [n, all] = FOUND[id]?.(K) ?? []
-    out.push({ id, kind: GAMES_THERE.includes(id) ? 'game' : 'side', title, text: met ? text : NEW[id] ?? text, progress: n ? of(n, all) : '', done, ...SIDE_AT[id](K, metThem(M)) })
+    out.push({ id, kind: GAMES_THERE.includes(id) ? 'game' : 'side', title, text: met ? text : NEW[id] ?? text, progress: '', done, ...SIDE_AT[id](K) })
   }
+  // (told of from the first one found, and never where the rest are: spotting them is all there is to it)
+  if (K.faults.length) out.push({ id: 'tokigheter', kind: 'prize', title: PRIZE.title, text: allFound(K) ? PRIZE.text : 'Fotografera allt på området som bryter mot säkerheten', progress: of(K.faults.length, FAULTS.length), done: allFound(K), at: null, place: '' })
   return out
 }
 
