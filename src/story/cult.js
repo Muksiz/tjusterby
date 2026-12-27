@@ -1,15 +1,17 @@
-// Under the control building (docs/story-mode.md): the flickering one follows there, the staircase that opens behind one's
-// back, and Näste's innermost circle at its meeting. One gets no further without joining them: kneel before the leader, hear
+// Under the control building (docs/story-mode.md): once the guard has opened its door (keys.js) and one has read the logbook up in the
+// control room, a staircase opens behind one's back, and Näste's innermost circle at its meeting. One gets no further without joining them: kneel before the leader, hear
 // what he has to say, get up and walk out. Whoever goes up again without it finds the staircase still there, and a picture puts
 // the lights out for a while. No DOM, no three.js (tests/story.test.js); cultworld.js draws it, world/oil/oilcult.js is the
 // place.
 import { CONTROL } from '../world/oil/oilground.js'
 import { HALL, PASSAGE, PLACES, inMeet, kept } from '../world/oil/oilcult.js'
+import { BOOK_AT } from '../world/oil/oilkeys.js'
+import { isOpen } from './keys.js'
 
 const { PI, hypot, sin, cos, atan2, min, max, abs } = Math
-// blink: once the picture of the ship is taken; tomt: nobody up there, and the floor has opened, for good; mote: the
+// boken: the logbook in the control room has been read; tomt: they have turned from it, and the floor has opened, for good; mote: the
 // meeting has been seen
-export const STAGES = ['blink', 'tomt', 'mote']
+export const STAGES = ['boken', 'tomt', 'mote']
 // how it ended: knelt, and one of them
 export const ENDS = ['kna']
 // lights out: how near they stand at each flash (the first is the picture itself), the shortest time between two (s), after
@@ -17,18 +19,20 @@ export const ENDS = ['kna']
 export const FLASHES = [0, 6.4, 4.4, 2.9, 1.7, .85], GAP = .75, ALONE = 7, LAST = .55, RELIT = 2.4
 // where one stands as they do: just inside the hall, with everybody back in place as if nothing had happened
 export const BACK = { x: HALL.x + .8, z: HALL.z - HALL.r + 3.4, y: HALL.y, yaw: PI }
-// kneeling: what is said when (s, naste.js LINES), and when one may get up again. The lights sink until sworn, and flare up at it
-export const KNEELING = { says: [[4, 'sett'], [9, 'svar'], [14, 'kor'], [18.5, 'sagt'], [24, 'kapa']], low: 9, sworn: 18.5, up: 29 }
+// kneeling: what is said when (s, naste.js LINES), and when one may get up again. The lights sink until sworn, and flare up at it.
+// film: when the film about them all is shown (side.js REELS.under), once one has been made welcome; the rest waits for it
+export const KNEELING = { says: [[4, 'sett'], [9, 'svar'], [14, 'kor'], [18.5, 'sagt'], [24, 'kapa']], low: 9, sworn: 18.5, film: 22.8, up: 29 }
 // how much of the light is left k seconds into it
 export function lightAt(k) {
   if (k >= KNEELING.sworn) return 1 + .3 * Math.exp(-(k - KNEELING.sworn) * .7) * min(1, (k - KNEELING.sworn) * 4)
   return 1 - .72 * min(1, k / KNEELING.low)
 }
-const indoors = (x, z, m = 0) => abs(x - CONTROL.x) < 14.4 + m && abs(z - CONTROL.z) < 14.4 + m
 
-// M: the mission's kept state (naste.js); on(what): 'tomt', 'trappan', 'mote', 'mork', 'flash', 'ljus' (the lights are back: the player to BACK), 'kna', what the
-// leader says (KNEELING), 'upp' (one of them now, and on one's feet)
-export function createCult(M, on = () => {}) {
+// TURNED: how far away from the book one looks (rad), or stands (m), as the floor opens
+export const TURNED = [1.15, 3.2]
+// M: the mission's kept state (naste.js); on(what): 'boken', 'tomt', 'trappan', 'mote', 'mork', 'flash', 'ljus' (the lights are back: the player to BACK), 'kna', what the
+// leader says (KNEELING), 'film' (it is time for it), 'upp' (one of them now, and on one's feet). filming(): the film is on, or waited for
+export function createCult(M, on = () => {}, filming = () => false) {
   const figures = PLACES.map(p => ({ ...p })), o = { x: 0, z: 0 }
   let n = -1, since = 0, lit = 0, knelt = -1, power = 1, found = false, dawn = 0
   const go = stage => { M.cult = stage; on(stage) }
@@ -52,7 +56,6 @@ export function createCult(M, on = () => {}) {
   function relight() { n = -1; since = lit = power = 0; dawn = RELIT; figures.forEach((f, i) => Object.assign(f, PLACES[i])); on('ljus') }
   return {
     figures,
-    get blinks() { return M.cult === 'blink' },
     // the staircase is there
     get open() { return M.cult === 'tomt' || M.cult === 'mote' || !!M.end },
     get dark() { return n >= 0 },
@@ -63,8 +66,8 @@ export function createCult(M, on = () => {}) {
     // how much of the candles' light is left, of the flash's, and how black it is before the eyes
     get power() { return power }, get lit() { return lit }, get black() { return n === FLASHES.length - 1 && since > .32 ? 1 : dawn / RELIT },
     get chant() { return n >= 0 ? 0 : 1 },
-    // out over the site: seen from the warehouse's roof
-    see() { if (!M.cult && !M.end) go('blink') },
+    // the logbook read (and again, as often as one likes)
+    read() { if (!M.cult && !M.end && isOpen(M)) go('boken') },
     // may one kneel now?
     get may() { return M.cult === 'mote' && !M.end && n < 0 && knelt < 0 },
     kneel() { if (!this.may) return false; knelt = 0; on('kna'); return true },
@@ -75,10 +78,10 @@ export function createCult(M, on = () => {}) {
       on(n ? 'flash' : 'mork')
       return true
     },
-    // me: the feet, and which way they look
-    update(dt, me) {
+    // me: the feet, and which way they look; reading: the book's page is before the eyes
+    update(dt, me, reading = false) {
       lit *= Math.exp(-dt * 5.5)
-      if (M.cult === 'blink' && indoors(me.x, me.z) && me.y > 9) go('tomt')
+      if (M.cult === 'boken' && !reading) { const dx = BOOK_AT.x - me.x, dz = BOOK_AT.z - me.z, a = atan2(-dx, -dz) - me.yaw; if (hypot(dx, dz) > TURNED[1] || abs(atan2(sin(a), cos(a))) > TURNED[0]) go('tomt') }
       if (M.cult === 'tomt') {
         if (!found && me.y < 2 && me.y > -2 && hypot(me.x - CONTROL.x + 11.1, me.z - CONTROL.z + 2.8) < 5.5) { found = true; on('trappan') }
         if (me.y < HALL.eaves && hypot(me.x - HALL.x, me.z - HALL.z) < HALL.r + 4.5) go('mote')
@@ -88,7 +91,8 @@ export function createCult(M, on = () => {}) {
         if (n === FLASHES.length - 1) { if (since > LAST) relight() } else if (since > ALONE) this.flash(me)
       } else if (knelt < 0) { dawn = max(0, dawn - dt); power += (1 - dawn / RELIT - power) * min(1, dt * 4) }
       if (knelt >= 0) {
-        const was = knelt; knelt += dt
+        const was = knelt, { film } = KNEELING; if (was < film || !filming()) knelt += dt
+        if (was < film && knelt >= film) { knelt = film; on('film') }
         power += (lightAt(knelt) - power) * min(1, dt * 5)
         for (const [at, what] of KNEELING.says) if (was < at && knelt >= at) on(what)
         if (knelt >= KNEELING.up) { knelt = -1; M.end = 'kna'; on('upp') }

@@ -1,4 +1,4 @@
-// The red book on the desk at home, once all of Arkivet 1975 is seen (docs/story-mode.md, Side missions): a page for each film with
+// The red book on the desk at home, once the player is one of the cult (docs/story-mode.md): a page for each film with
 // its paragraph (side.js PAGES), two at a time. A click on a page plays its film again; where the video isn't there nothing
 // happens, and nothing says so. The book as a thing is assets/home/redbook.js. Loaded when it is opened.
 import '@fontsource/caveat/latin-600.css'

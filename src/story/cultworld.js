@@ -1,6 +1,5 @@
 // The meeting under the control building as it is seen (rules: cult.js, place: world/oil/oilcult.js): its stone and its people
-// in a light of their own, nine flames' worth of it worked out where it falls, that can be blown out at once; and what
-// blinks in the control room's windows, seen from the warehouse's roof.
+// in a light of their own, nine flames' worth of it worked out where it falls, that can be blown out at once.
 import * as THREE from 'three/webgpu'
 import { Fn, cameraPosition, exp, float, instanceIndex, max, mix, normalize, positionLocal, positionWorld, pow, sin, smoothstep, texture, uniform, uv, vec3, vec4 } from 'three/tsl'
 import { bufGeometry } from '../assets/oil/geometry.js'
@@ -10,20 +9,10 @@ import { HALL, LIGHTS } from '../world/oil/oilcult.js'
 import { CONTROL } from '../world/oil/oilground.js'
 import { buildAbyssWorld } from './abyssworld.js'
 
-// how bright the windows blink at t: a few long pulses and a pause, never a strobe
-export function blinkAt(t, calm = false) {
-  if (calm) return .5 + .5 * Math.sin(t * .8)
-  const s = t % 7.4, p = [[0, .5], [.95, .35], [1.7, .9], [3.3, .35], [4, .35]]
-  for (const [a, d] of p) if (s >= a && s < a + d) return Math.min(1, (s - a) * 14, (a + d - s) * 9)
-  return 0
-}
-// the mark they gather under: a ring that the great drop outside stands in (abyssworld.js), and round it what it says over the pumps too
+// the mark they gather under (papers.js), before the great drop outside (abyssworld.js)
 function mark() {
   const c = document.createElement('canvas'), n = c.width = c.height = 512, g = c.getContext('2d')
-  g.translate(n / 2, n / 2); g.strokeStyle = g.fillStyle = '#d2a64c'
-  for (const [r, w] of [[236, 8], [176, 4]]) { g.lineWidth = w; g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke() }
-  g.font = '600 38px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'
-  const say = 'NÄSTE · OLEUM NOSTRUM · MCMXLVIII · FAMILIA · '; for (let i = 0; i < say.length; i++) { g.save(); g.rotate(i / say.length * Math.PI * 2); g.fillText(say[i], 0, -206); g.restore() }
+  g.translate(n / 2, n / 2); drawMark(g, '#d2a64c')
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4
   return t
 }
@@ -71,22 +60,10 @@ export function buildCult({ scene, air, site, reduce }, cult) {
   sign.colorNode = Fn(() => { const t = texture(tex, uv()); return vec4(shine({ p: positionWorld, n: vec3(0, 0, -1), albedo: t.rgb.mul(1.5), gloss: float(.6) }), t.a) })()
   const disc = new THREE.Mesh(new THREE.PlaneGeometry(5, 5).rotateY(Math.PI), sign); disc.position.set(HALL.x, HALL.y + 4.3, HALL.z + HALL.r - .5); group.add(disc); throws.push(tex, sign)
 
-  // ----- what is seen from the roof: the top floor goes dark, and blinks -----
-  const far = new THREE.Group(), shade = new THREE.MeshBasicMaterial({ color: 0x02040a, transparent: true, opacity: .93, side: THREE.DoubleSide, depthWrite: false }), W = 14.75, y0 = 9.9, y1 = 13.45, lean = 1.05
-  for (let k = 0; k < 4; k++) { const g = new THREE.BufferGeometry(), c = [[-W, y0, W], [W, y0, W], [W + lean, y1, W + lean], [-W - lean, y1, W + lean]].map(([x, y, z]) => k === 0 ? [x, y, z] : k === 1 ? [z, y, -x] : k === 2 ? [-x, y, -z] : [-z, y, x]); g.setAttribute('position', new THREE.Float32BufferAttribute(c.flat(), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); far.add(new THREE.Mesh(g, shade)) }
-  const glow = buildPoints(air, 5); far.position.set(CONTROL.x, 0, CONTROL.z); far.visible = glow.mesh.visible = false; scene.add(far, glow.mesh); throws.push(shade, glow.mesh.material)
-
   return {
     // what is seen down there: nothing else in the scene is (nasteworld.js below)
     group, abyss: abyss.group,
     update(dt, clock, eyes, camera, under) {
-      const blinks = cult.blinks && !(Math.abs(eyes.x - CONTROL.x) < 15 && Math.abs(eyes.z - CONTROL.z) < 15)
-      far.visible = glow.mesh.visible = blinks
-      if (blinks) {
-        const k = blinkAt(clock, reduce); shade.opacity = .95 - k * .85
-        for (let i = 0; i < 5; i++) { const u = i ? [1, 0, -1, 0][i - 1] : 0, w = i ? [0, 1, 0, -1][i - 1] : 0; glow.set(i, CONTROL.x + u * 16.4, 11.7, CONTROL.z + w * 16.4, i ? Math.max(20, Math.min(56, far.position.distanceTo(eyes) * .14)) : 0, 1.1 * k, 1.7 * k, 1.35 * k) }
-        glow.send()
-      }
       group.visible = under || cult.open && Math.abs(eyes.x - CONTROL.x) < 40 && Math.abs(eyes.z - CONTROL.z) < 40
       // (from the passage on: up the stairs one sees none of it)
       abyss.group.visible = under && eyes.z > CONTROL.z - 2; abyss.update(dt, cult.power < .02 ? 0 : cult.power, eyes)

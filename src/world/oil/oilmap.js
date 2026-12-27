@@ -9,6 +9,7 @@ import { CONTROL, HOUSES, OLD_AT, OLD_RECTS, PARK, RACK_PATHS, R, ROAD_RECTS, S,
 import { HOUSE } from './oilcontrol.js'
 import { HALL, PASSAGE } from './oilcult.js'
 import { HX } from './oilhalls.js'
+import { OFFICE } from './oilkeys.js'
 import { ROOM } from './oilsafety.js'
 import { SHEDS } from './oilsheds.js'
 import { SAUNA } from './oilside.js'
@@ -21,7 +22,7 @@ const unitShapes = u => [{ s: 'floor', p: quad(R([u.x - u.w / 2, u.z - u.d / 2, 
 const pier = (x0, z0, x1, z1) => [fromHarbour(x0, z0), fromHarbour(x1, z0), fromHarbour(x1, z1), fromHarbour(x0, z1)]
 const { L, B } = SHIP, SX = SHIP_AT.x, SZ = SHIP_AT.z
 const HULL = [[-L / 2, 0], [-L / 2 + 22, -B / 2], [L / 2 - 6, -B / 2], [L / 2, -B / 3], [L / 2, B / 3], [L / 2 - 6, B / 2], [-L / 2 + 22, B / 2]].map(([x, z]) => fromHarbour(SX + x, SZ + z))
-const glass = [[CONTROL.z + HOUSE.w / 2, houseRect(HOUSES.office)[1]], [houseRect(HOUSES.office)[3], houseRect(HOUSES.canteen)[1]], [houseRect(HOUSES.canteen)[3], houseRect(HOUSES.hall)[1]]]
+const glass = [[houseRect(HOUSES.office)[3], houseRect(HOUSES.canteen)[1]], [houseRect(HOUSES.canteen)[3], houseRect(HOUSES.hall)[1]]]
 
 // { id, name, shapes, says: the names whereAt gives it, high: drawn over the rest }
 export const AREAS = [
@@ -38,6 +39,7 @@ export const AREAS = [
   ...FLARE_AT.map((f, i) => ({ id: `flare${i}`, name: 'Facklan', shapes: [{ s: 'floor', c: [f.x, f.z, 9] }, { s: 'thing', c: [f.x, f.z, 3.5] }] })),
   { id: 'store', name: 'Lager 5', says: ['Taket på lager 5'], shapes: [{ s: 'floor', p: box([STORE.x0, STORE.x1, STORE.z0, STORE.z1]) }] },
   { id: 'omkladning', name: 'Omklädningen', shapes: [{ s: 'floor', p: about(ROOM) }] },
+  { id: 'gamlakontoret', name: 'Gamla kontoret', shapes: [{ s: 'floor', p: about(OFFICE) }] },
   { id: 'quay', name: 'Kajen', shapes: [{ s: 'floor', p: [[X(973), Z(1545.5) - 3.7], fromHarbour(-48, -4), fromHarbour(-48, 4), [X(973), Z(1545.5) + 3.7]] }, { s: 'floor', p: pier(-50, -4, 34, 4) }, { s: 'floor', p: pier(34, -13, 82, 5) }, { s: 'thing', ship: true, p: HULL }] },
   { id: 'glass', name: 'Glasgången', high: true, shapes: glass.map(([a, b]) => ({ s: 'floor', p: box([HX - 1.6, HX + 1.6, a, b]) })) },
   ...RACK_PATHS.map(({ path }, i) => ({ id: `rack${i}`, name: 'Rörbron', high: true, line: true, shapes: [{ s: 'way', path: true, w: 6, p: path }] })),

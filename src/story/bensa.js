@@ -15,7 +15,7 @@ export const BENSA = ['ror', 'fat', 'tank', 'macka', 'famnen', 'hemma']
 export const isHome = M => M.bensa === 'hemma'
 // may she be met: once there are pictures to take, and one is out of the warehouse
 export const comes = M => !!M.photos.skepp && !M.done && !M.cult && !isHome(M)
-const HUSSE = 'Rolf'
+export const HUSSE = 'Rolf'
 export const BENSA_LINES = {
   stold: ['', 'Katten tog filmrullen med bilderna på Eagle S'],
   tank: ['Bensa', 'Mjau.'],

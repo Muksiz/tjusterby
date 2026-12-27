@@ -1,6 +1,6 @@
-// The films of the refinery on the screen, those of Arkivet 1975 and the main mission's own (docs/story-mode.md): one at a time
+// The films of the refinery on the screen (docs/story-mode.md): one at a time
 // is fetched, and played over the whole window by the intro's own code (intro.js showFilm: Esc, sound, a lost window). Which
-// one is n: side.js filmOf. When is side.js createArchive's and tipster.js's in the refinery, and the red book's at home
+// one is n: side.js filmOf. When is storefilm.js's, reel.js's, tipster.js's and bensa.js's in the refinery, and the red book's at home
 // (redbook.js). The videos are rendered for production and not in git (cinematics/README.md): one that isn't there is found out before anything is seen of it.
 import { lift, showFilm } from './intro.js'
 import { filmOf } from './side.js'

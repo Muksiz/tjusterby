@@ -19,6 +19,7 @@ import { stands } from './oilstands.js'
 import { quayPlant } from './oilquay.js'
 import { bensaSite } from './oilbensa.js'
 import { inRoom, safetySite } from './oilsafety.js'
+import { KEYS_PATH, inOffice, keysSite } from './oilkeys.js'
 import { HOLE, HOLE_PATH, STORE, STORY_RACK, inStore, shipLoad, storyOpenings, storySite } from './oilstory.js'
 import { PIT, UNDER, cultSite } from './oilcult.js'
 import { inSauna, isSaunaTank, sideOpenings, sideSite } from './oilside.js'
@@ -170,7 +171,7 @@ export function* buildSteps({ story = false, empty = false, models } = {}) {
   yield 'control'
   houses(site, rng(1964))
   yield 'houses'
-  terminal(site); gate(site); fence(site, story ? [[HOLE.x, HOLE.z, HOLE.w]] : undefined); if (story) { storySite(site, models?.pallet, empty); safetySite(site, STORE); cultSite(site); sideSite(site); bensaSite(site) } roads(site); tracks(site)
+  terminal(site); gate(site); fence(site, story ? [[HOLE.x, HOLE.z, HOLE.w]] : undefined); if (story) { storySite(site, models?.pallet, empty); safetySite(site, STORE); cultSite(site); sideSite(site); bensaSite(site); keysSite(site) } roads(site); tracks(site)
   yield 'roads'
   const harbour = createSite()
   jetty(harbour); adopt(site, harbour)
@@ -180,7 +181,7 @@ export function* buildSteps({ story = false, empty = false, models } = {}) {
   ruins(site); details(site, rng(31)); avenues(site); stands(site, story ? [STORY_RACK] : [])
   yield 'details'
   workers(site)
-  grow(site, story ? HOLE_PATH : null)
+  grow(site, story ? [HOLE_PATH, KEYS_PATH] : [])
   return { site, harbour, ship }
 }
 export function buildPlan(how) { const it = buildSteps(how); let s = it.next(); while (!s.done) s = it.next(); return s.value }
@@ -368,6 +369,7 @@ export function whereAt(x, z, y = 0) {
   const up = y - lift(x, z), floor = Math.max(0, Math.floor((up + .6) / HOUSE.floor))
   if (storyIs() && inStore(x, z)) return inStore(x, z, y) ? 'Lager 5' : 'Taket på lager 5'
   if (storyIs() && inRoom(x, z, up)) return 'Omklädningen'
+  if (storyIs() && inOffice(x, z, up)) return 'Gamla kontoret'
   if (storyIs() && y < UNDER) return 'Finns inte på ritningen'
   if (storyIs() && inSauna(x, z, y)) return 'Cistern 35'
   if (Math.abs(x - CONTROL.x) < 16 && Math.abs(z - CONTROL.z) < 16) return up > 8 ? 'Kontrollrummet' : 'Kontrollbyggnaden'
@@ -390,7 +392,7 @@ export const HOUSE_FLOORS = { office: ['Huvudkontoret', 'Kontorslandskapet', 'Ko
 // is one under a roof there (for what is heard)
 export function indoorsAt(x, z, y = 0) {
   const up = y - lift(x, z), w = HOUSE.w / 2
-  if (storyIs() && (inStore(x, z, y) || inRoom(x, z, up) || inSauna(x, z, y) || y < UNDER && x < 0)) return true
+  if (storyIs() && (inStore(x, z, y) || inRoom(x, z, up) || inOffice(x, z, up) || inSauna(x, z, y) || y < UNDER && x < 0)) return true
   if (Math.abs(x - CONTROL.x) < w && Math.abs(z - CONTROL.z) < w) return up < HOUSE.floor * 3 - .5
   for (const k in HOUSES) if (inR(houseRect(HOUSES[k]), x, z)) return up < HOUSE.floor * { office: 4, canteen: 2, hall: 2, lab: 2 }[k] - .5
   const shed = shedOf(x, z); if (shed) return up < shed.h

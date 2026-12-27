@@ -2,16 +2,16 @@
 // its next step ends. T shows it as footsteps on the ground (footsteps.js); the finding is world/footway.js's. What there is
 // to do is activities.js's list; a mark on the map may lie out in the sea or in a wall, so what one has to walk up to is
 // said here. No DOM, no three.js (tests/wayfind.test.js).
-import { GATE_AT, CONTROL } from '../world/oil/oilground.js'
-import { BIRDS, FILMS_AT, LANE, RACE, SAUNA_THINGS, FAULTS } from '../world/oil/oilside.js'
+import { GATE_AT, HOUSES } from '../world/oil/oilground.js'
+import { BIRDS, LANE, RACE, SAUNA_THINGS, FAULTS } from '../world/oil/oilside.js'
 import { CLOTHES, DOOR, GUARD, SEAT, WAITS } from '../world/oil/oilsafety.js'
 import { HOLE, LADDER, STORE } from '../world/oil/oilstory.js'
 import { spotGoals } from '../world/oil/oilway.js'
 import { FLOAT, PORTALS, ROOMS, SPOTS, poolAt } from '../world/bath/bathplan.js'
 import { activitiesOf } from './activities.js'
 import { bensaAt, isHome } from './bensa.js'
+import { isOpen, keysAt } from './keys.js'
 import { metThem } from './naste.js'
-import { filmWaits, nextFilm } from './side.js'
 import { DRAINS } from './swim.js'
 import { met } from './tipster.js'
 
@@ -33,7 +33,7 @@ const near = ({ x, z }, r, y = null) => ({ x, z, y, r })
 function mission(M) {
   if (M.done) return []
   if (M.step === 'lager') return [near(LADDER, 2, STORE.h)]
-  if (M.photos.skepp) return metThem(M) ? EXITS : !isHome(M) && !M.cult ? [bensaAt(M).goal] : [M.cult === 'tomt' || M.cult === 'mote' ? { spot: 'kna' } : { spot: 'seat', by: CONTROL }]
+  if (M.photos.skepp) return metThem(M) ? EXITS : !isHome(M) && !M.cult ? [bensaAt(M).goal] : !isOpen(M) ? [keysAt(M).goal] : [M.cult ? { spot: 'kna' } : { spot: 'loggbok' }]
   if (M.step !== 'in') return [EDGE]
   // (to the whistleblower, whom one follows from there; in the changing room to what is next; and to the night guard)
   if (!met(M)) return [M.tip === 'torn' ? near(WAITS, 1.6, WAITS.y) : M.tip === 'rum' ? near({ x: CLOTHES.x, z: CLOTHES.z + .9 }, .5) : M.tip === 'klader' ? near({ x: SEAT.x - .9, z: SEAT.z }, .5) : near({ x: DOOR.x, z: DOOR.z + 1.3 }, .6)]
@@ -41,9 +41,7 @@ function mission(M) {
 }
 const left = (all, have) => all.filter(q => !have.includes(q.id))
 const SIDE = {
-  // (well inside where the film begins, and up on the tank's rim, not on the stairs to it. The last one waits for the main mission: the way is that one's until then)
-  arkivet: (K, a, M) => { const f = FILMS_AT[nextFilm(K)]; return !f ? [] : filmWaits(K, metThem(M)) ? mission(M) : [{ ...near(f, f.r * .75, f.y), up: .5 }] },
-  kaffe: K => [K.coffee === 'fraga' ? { spot: 'coffee', by: CONTROL } : { spot: 'goran' }],
+  kaffe: K => [K.coffee === 'fraga' ? { spot: 'coffee', by: HOUSES.office } : { spot: 'goran' }],
   facklan: (K, a) => [K.note || K.dark ? { spot: 'ventil', by: a.at } : { spot: 'lapp' }],
   loppet: () => [near(RACE[0], 2)],
   // (up there by the staff's lift for whoever has the card, or else by the way over the warehouse's roof, once the gate on

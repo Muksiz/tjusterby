@@ -1,5 +1,5 @@
 // Sköldvik refinery from the inside: the places of what there is to do besides the story's first mission (docs/story-mode.md,
-// Side missions; the rules: src/story/side.js, what moves: src/story/sideworld.js). Where the films of Arkivet 1975 play, the
+// Side missions; the rules: src/story/side.js, what moves: src/story/sideworld.js): the
 // lift up the flare's tower, the three valves, the bicycle race's chalk, the shortcut down (oiltub.js), the bowling lane, the tanks that
 // ring, the sauna in an old tank, the safety inspector's findings and the birds' perches. Built by
 // oilplan.js buildSteps({ story: true }) only. No DOM, no three.js (tests/side.test.js).
@@ -15,14 +15,6 @@ const NOTE = { bg: '#f4f0e2', fg: '#2a2620', glow: .35 }, YELLOW = { bg: '#e2b52
 const ground = (x, z) => hill(x, z)
 const FLARE_TOWER = { x: X(FLARES[1][0]), z: Z(FLARES[1][1]) } // (oilstory.js has it too)
 const T = FLARE_TOWER
-
-// ---------- the archive ----------
-// where the films of Arkivet 1975 play, in order (cinematics/ARKIVET.md): { n: the film's number (story/side.js FILMS), x, z,
-// y: the floor stood on, r: how near }.
-export const FILMS_AT = [
-  { n: 3, x: -171, z: -338, y: 64.6, r: 5 },
-  { n: 5, x: 23, z: 325, y: 50.8, r: 5 }, { n: 8, x: -204.9, z: 87.5, y: -11.4, r: 1.5 },
-]
 
 // ---------- the lift up the flare's tower ----------
 export const LIFT = { x: FLARE_TOWER.x, z: FLARE_TOWER.z + 3.28, half: .72, top: 47.5, speed: 3.4 }

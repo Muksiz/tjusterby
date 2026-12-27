@@ -14,13 +14,13 @@ import { barred } from '../world/oil/oilstory.js'
 import { BIRDS, CONE, DRUMS_AT, FAULTS, GOLD, GORAN, LANE, LIFT, RACE, RACE_BOARD, SAUNA, SAUNA_THINGS, SPEAKER, VALVES, VEST, saunaThing } from '../world/oil/oilside.js'
 import { HEAP, TUB, bogie, tub as tubParts } from '../world/oil/oiltub.js'
 import { HEAP_START_PITCH, HEAP_UP_TIME, TUB_IN_TIME, heapGetUp, tubClimbIn } from '../world/oil/oilanim.js'
-import { BARREL, BIRD_SAYS, ENOUGH, FAULT_SAYS, FILMS, NOTES, ROUNDS, TUNE, bowlTable, clock, createArchive, createBowling, createCup, createDrums, createRace, createTub, paceAt, raceTable, shows, turnValve } from './side.js'
+import { BARREL, BIRD_SAYS, ENOUGH, FAULT_SAYS, NOTES, ROUNDS, TUNE, bowlTable, clock, createBowling, createCup, createDrums, createRace, createTub, paceAt, raceTable, shows, turnValve } from './side.js'
 import { drawBoard } from './papers.js'
 
 const { sin, cos, PI, hypot, atan2, max, min, abs, exp } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v
 
-// K: kept.side; hooks: line, paper(what or null), meter(null or { text, k }), save, dust(colour, ms), black, films (films.js), taken(): the mission or
-// something said has the player just now, knelt(): one of the cult, full(): the player has the cat in their arms
+// K: kept.side; hooks: line, paper(what or null), meter(null or { text, k }), save, dust(colour, ms), black, taken(): the mission or
+// something said has the player just now, full(): the player has the cat in their arms
 export function createSideWorld(K, hooks) {
   let ctx = null, S = null, points = null, clockNow = 0, me = null, eye = null, riding = null, vWas = 0, xWas = 0, zWas = 0, roar = 0, burn = 1, tolled = 0, meterWas = null, brim = null
   const throws = [], spots = {}, say = (who, text, secs = 6) => hooks.line([who, text], secs), tell = (text, secs = 6) => say('', text, secs), sound = (n, ...a) => ctx.sound(n, ...a), kept = () => hooks.save()
@@ -43,8 +43,6 @@ export function createSideWorld(K, hooks) {
   const held = { group: null, what: null, things: {} }
   function hold(what) { held.what = what; for (const k in held.things) held.things[k].visible = k === what }
 
-  // ----- the archive -----
-  const archive = createArchive(K, hooks.films ?? { state: () => 'saknas', play: async () => {}, drop() {} }, n => { kept(); sound('chime'); tell(`Arkivet 1975 — ${n + 1} av ${FILMS.length}`) })
   const waits = [], folk = {}
   const later = (s, f) => waits.push([s, f])
 
@@ -52,8 +50,8 @@ export function createSideWorld(K, hooks) {
   const cup = createCup()
   function talk() {
     if (K.coffee === 'klar') return say('Göran', 'Hissen går till toppen. Säg inte att det var jag.')
-    if (!K.coffee) { K.coffee = 'fraga'; kept(); return say('Göran', 'Där är du! Den nya. Automaten står i kontrollhuset, en trappa upp. Svart. Och spill inte.', 9) }
-    if (!cup.warm) return say('Göran', 'Kaffet? Kontrollhuset, längst i väster. En trappa upp. Jag väntar.')
+    if (!K.coffee) { K.coffee = 'fraga'; kept(); return say('Göran', 'Där är du! Den nya. Automaten står i huvudkontoret, högst upp. Svart. Och spill inte.', 9) }
+    if (!cup.warm) return say('Göran', 'Kaffet? Huvudkontoret, längst i väster. Högst upp. Jag väntar.')
     if (cup.full < ENOUGH) { cup.drop(); hold(null); K.coffee = 'fraga'; kept(); return say('Göran', 'Det här är en fläck i en mugg. En gång till. Och gå den här gången.', 7) }
     const f = cup.full; cup.drop(); hold(null); K.coffee = 'klar'; K.card = true; kept(); sound('win'); say('Göran', f > .85 ? 'Inte en droppe! Du är bättre än Kaj. Här, ta mitt kort till personalhissen vid facklan.' : 'Halvfull. Som jag. Här, ta mitt kort till personalhissen vid facklan.', 10)
   }
@@ -320,8 +318,6 @@ export function createSideWorld(K, hooks) {
       for (let i = waits.length; i--;) if ((waits[i][0] -= dt) <= 0) waits.splice(i, 1)[0][1]()
       if (bowl.playing && keys?.back) world.quit()
       const v = ride ? ride.v : 0, walked = ride ? 0 : hypot(me.x - xWas, me.z - zWas) / max(dt, .001), hit = ride && abs(vWas) - abs(v) > 2.2 && !ride.brake ? abs(vWas) - abs(v) : 0; vWas = v; xWas = me.x; zWas = me.z
-      // the films
-      archive.step(dt, me, { free: !ride && !me.on && !me.move && !world.busy && !hooks.taken?.(), air: !!me.legs?.up, knelt: !!hooks.knelt?.() })
       // the coffee
       if (cup.warm && held.what === 'kopp') { if (cup.step(dt, { run: walked > 5 && walked < 12, land: me.legs?.landed, climb: !!me.on, speed: ride ? abs(v) : 0, hit })) sound('spill') }
       // the lift
@@ -363,7 +359,7 @@ export function createSideWorld(K, hooks) {
       // (the loudspeaker plays now and then by itself)
       if ((tolled += dt) > 75 && !waits.length && near(SPEAKER.x, SPEAKER.z, 70)) { tolled = 0; play(.5, 0) }
     },
-    dispose() { hooks.films?.drop(); for (const t of throws) t.dispose() },
+    dispose() { for (const t of throws) t.dispose() },
   }
 
   function stepBirds(dt, t) {

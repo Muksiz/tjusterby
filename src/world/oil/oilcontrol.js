@@ -7,9 +7,9 @@ import { controlRooms } from './oilcontrolrooms.js'
 import { I, panelLamp, skirt } from './oilfurniture.js'
 import { stairTower } from './oilunits.js'
 
-// where the glazed bridge to the head office comes in, on the first floor's south side
-export const HATCH = 6
 export const HOUSE = { w: 28.8, floor: 4.6, floors: 3, lean: .28 }
+// its only door, in the east side: where its middle is, how wide and high over the floor
+export const DOOR = { z: -3, w: 2.4, h: 2.5 }
 const DEEP = { ...I.carpet, r: 74, g: 86, b: 100 }
 // pit: [x0, z0, x1, z1] in its own frame, left open in the ground floor (the story's: oilcult.js), or null
 export const beside = ([x0, z0, x1, z1], pit) => !pit ? [[x0, z0, x1, z1]] : [[x0, z0, pit[0], z1], [pit[2], z0, x1, z1], [pit[0], z0, pit[2], pit[1]], [pit[0], pit[3], pit[2], z1]]
@@ -18,8 +18,8 @@ export function controlHouse(S, rnd, pit = null) {
   const y = k => .15 + k * H, stairs = { x0: -13.7, x1: -10.3, z0: -10, z1: -2.8 }
   // ----- the shell -----
   for (const [x0, z0, x1, z1] of beside([-W - .8, -W - .8, W + .8, W + .8], pit)) { S.box((x0 + x1) / 2, 0, (z0 + z1) / 2, x1 - x0, .15, z1 - z0, C.conc); S.floor(x0, z0, x1, z1, .15, { draw: false }) }
-  // the ground floor's walls, a door in the east side (to the road) and one in the south
-  const door = 2.4, dh = 2.5, wallRun = (side, gaps) => {
+  // the ground floor's walls, with the door in the east side (to the road)
+  const door = DOOR.w, dh = DOOR.h, wallRun = (side, gaps) => {
     let from = -W
     for (const g of [...gaps, W + door / 2]) {
       const a = from, e = g - door / 2, m = (a + e) / 2, l = e - a
@@ -30,16 +30,15 @@ export function controlHouse(S, rnd, pit = null) {
       from = g + door / 2
     }
   }
-  wallRun('x', [8]); wallRun('-x', []); wallRun('z', [-3]); wallRun('-z', [])
+  wallRun('x', []); wallRun('-x', []); wallRun('z', [DOOR.z]); wallRun('-z', [])
   for (const s of [-1, 1]) { S.box(0, H - .75, s * (W + .02), w + .1, .5, .06, C.blue); S.box(s * (W + .02), H - .75, 0, .06, .5, w + .1, C.blue) }
   for (const z of [-9, 4, 9]) { S.box(W + .02, 1.6, z, .05, 1, 1.6, C.window); S.box(W - .34, 1.6, z, .03, 1, 1.6, I.dark) }
-  // (each door: its canopy and its leaves pushed open)
-  S.box(W + 1.1, 2.9, -3, 2.4, .14, 3.8, C.steel, { solid: true }); S.box(8, 2.9, W + 1.1, 3.8, .14, 2.4, C.steel, { solid: true })
-  for (const s of [-1, 1]) { S.box(W + .55, .15, -3 + s * 1.24, 1.1, 2.4, .06, C.dark); S.box(8 + s * 1.24, .15, W + .55, .06, 2.4, 1.1, C.dark) }
-  // Put the names on the canopies, visible from the road under the projecting upper floors.
+  // (the door: its canopy, and its leaves pushed open; in the story they are shut to begin with: story/keysworld.js)
+  S.box(W + 1.1, 2.9, -3, 2.4, .14, 3.8, C.steel, { solid: true })
+  if (!pit) for (const s of [-1, 1]) S.box(W + .55, .15, -3 + s * 1.24, 1.1, 2.4, .06, C.dark)
+  // Put the name on the canopy, visible from the road under the projecting upper floors.
   const label = { bg: '#1f4b7a', fg: '#ffffff', glow: .5 }
   S.box(W + 2.26, 2.81, -3, .1, .52, 3.8, C.dark); S.sign('KONTROLLRUM', W + 2.32, 3.07, -3, 3.74, .46, Math.PI / 2, label)
-  S.box(8, 2.81, W + 2.26, 3.8, .52, .1, C.dark); S.sign('KONTROLLRUM', 8, 3.07, W + 2.32, 3.74, .46, 0, label)
   // the slabs, with the stairs' hole; the panes between them
   const slab = (yy, e, p, hole) => {
     const h = stairs, parts = hole ? [[-W - e, h.x0, -W - e, W + e], [h.x1, W + e, -W - e, W + e], [h.x0, h.x1, -W - e, h.z0], [h.x0, h.x1, h.z1, W + e]] : [[-W - e, W + e, -W - e, W + e]]
@@ -50,16 +49,14 @@ export function controlHouse(S, rnd, pit = null) {
     const b = y(k), sill = .55, top = b + H - .36
     slab(b, k === 1 ? .35 : out + .3, 'out', true)
     for (const s of [-1, 1]) {
-      const runs = k === 1 && s > 0 ? [[-W, HATCH - 1.4], [HATCH + 1.4, W]] : [[-W, W]]
-      for (const [u0, u1] of runs) { const m = (u0 + u1) / 2, l = u1 - u0; S.box(m, b, s * (W - .1), l, sill, .2, C.cream); S.box(m, b, s * (W - .26), l - .2, sill, .1, I.sage); S.box(m, b + sill, s * (W - .3), l - .2, .035, .3, I.white); skirt(S, m - l / 2, s * (W - .32), m + l / 2, s * (W - .32), b, -s); S.wall(m, s * W, l, .5, b, b + H) }
+      S.box(0, b, s * (W - .1), w, sill, .2, C.cream); S.box(0, b, s * (W - .26), w - .2, sill, .1, I.sage); S.box(0, b + sill, s * (W - .3), w - .2, .035, .3, I.white); skirt(S, -W, s * (W - .32), W, s * (W - .32), b, -s); S.wall(0, s * W, w, .5, b, b + H)
       S.box(s * (W - .1), b, 0, .2, sill, w, C.cream); S.box(s * (W - .26), b, 0, .1, sill, w - .4, I.sage); S.box(s * (W - .3), b + sill, 0, .3, .035, w - .3, I.white); skirt(S, s * (W - .32), -W + .3, s * (W - .32), W - .3, b, s); S.wall(s * W, 0, .5, w, b, b + H)
     }
     const o = Math.tan(lean) * (top - b - sill), n = 14, P = (u, t, side) => { const q = W + o * t, v = u * q, yy = b + sill + (top - b - sill) * t; return side === 0 ? [v, yy, q] : side === 1 ? [q, yy, -v] : side === 2 ? [-v, yy, -q] : [-q, yy, v] }
     for (let side = 0; side < 4; side++) {
-      const gate = k === 1 && side === 0, g0 = (HATCH - 1.4) / W, g1 = (HATCH + 1.4) / W
-      if (gate) { S.glass(P(-1, 0, 0), P(g0, 0, 0), P(g0, 1, 0), P(-1, 1, 0)); S.glass(P(g1, 0, 0), P(1, 0, 0), P(1, 1, 0), P(g1, 1, 0)); S.glass(P(g0, .62, 0), P(g1, .62, 0), P(g1, 1, 0), P(g0, 1, 0)) } else S.glass(P(-1, 0, side), P(1, 0, side), P(1, 1, side), P(-1, 1, side))
-      for (let i = 0; i <= n; i++) { const u = -1 + 2 * i / n; if (gate && u > g0 && u < g1) continue; const a = P(u, 0, side), e = P(u, 1, side); S.bar(...a, ...e, i % n ? .07 : .16, C.dark) }
-      S.bar(...P(-1, .99, side), ...P(1, .99, side), .12, C.dark); if (gate) { S.bar(...P(-1, 0, 0), ...P(g0, 0, 0), .12, C.dark); S.bar(...P(g1, 0, 0), ...P(1, 0, 0), .12, C.dark); for (const u of [g0, g1]) S.bar(...P(u, 0, 0), ...P(u, 1, 0), .16, C.dark) } else S.bar(...P(-1, 0, side), ...P(1, 0, side), .12, C.dark)
+      S.glass(P(-1, 0, side), P(1, 0, side), P(1, 1, side), P(-1, 1, side))
+      for (let i = 0; i <= n; i++) { const u = -1 + 2 * i / n, a = P(u, 0, side), e = P(u, 1, side); S.bar(...a, ...e, i % n ? .07 : .16, C.dark) }
+      S.bar(...P(-1, .99, side), ...P(1, .99, side), .12, C.dark); S.bar(...P(-1, 0, side), ...P(1, 0, side), .12, C.dark)
     }
     // (lamps in the ceiling, in rows)
     for (let x = -9; x <= 12; x += 5.2) for (let z = -10.5; z <= 11; z += 5.2) { if (k === 2 && Math.hypot(x - 1.5, z) < 8) continue; panelLamp(S, x, top - (k === 2 ? .04 : 0), z, 2.4, .6) }

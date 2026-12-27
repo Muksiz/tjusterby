@@ -2,7 +2,6 @@
 // building with its laboratories, its pilot plant and its algae. No DOM, no three.js.
 import { NASTE_CSS } from '../refineryplan.js'
 import { once, paint } from './oilkit.js'
-import { HATCH } from './oilcontrol.js'
 import { CONTROL } from './oilground.js'
 import {
   C, CLOTH, H, I, LED, armchair, at0, bench, bins, board, cabinet, chair, clock, coats, coffee, conference, counter, desk, divider, doorway, exit, extinguisher, flask, floorLamp, flowers, fridge, glass, hang, hood, kettle, lampOn, lockers, lowTable, microscope, monitor, oven, pantry, part, pillar, pot, raft, range, ring, rods, round, rug, shelf, shell, sofa, sprig, table, typing, vending,
@@ -10,7 +9,7 @@ import {
 
 // (how far off what stands in a room is still drawn)
 export const NEAR = { near: 75 }, SIGN = { bg: NASTE_CSS, fg: '#ffffff', glow: .6, room: 1 }, DOOR = { bg: '#1f4b7a', fg: '#ffffff', glow: .5, room: 1 }
-export const HX = CONTROL.x + HATCH // where the glazed bridges run, north to south
+export const HX = CONTROL.x + 6 // where the glazed bridges run, north to south
 const TAU = Math.PI * 2, near = { fine: true }
 const storey = (S, h, name, k, stairs) => S.chunk(name + k, { ...NEAR, room: { x: h.x, z: h.z, w: h.w, d: h.d, y: at0(k), stairs } })
 

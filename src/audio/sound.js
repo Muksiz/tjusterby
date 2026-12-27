@@ -247,6 +247,7 @@ const FX = {
   hiss() { noise({ type: 'highpass', f: 4200, a: .03, d: .5, vol: .16 }) },
   spill() { const t = now(); noise({ f: 1500, to: 700, q: 1.2, d: .16, vol: .13, t }); tone(420, { to: 880, d: .07, vol: .05, t: t + .05 }) },
   stamp() { const t = now(); tone(120, { to: 60, d: .1, vol: .4, t }); noise({ f: 900, d: .06, vol: .25, t }) },
+  keys() { const t = now(); for (const [f, d, v] of [[3100, 0, .05], [4350, .05, .04], [2750, .11, .05], [5200, .16, .03], [3700, .24, .035]]) { tone(f, { t: t + d, d: .16, vol: v }); noise({ f: f * 1.3, q: 7, d: .04, vol: v, t: t + d }) } },
   zip() { noise({ f: 1500, to: 4200, q: 6, a: .02, d: .38, vol: .16 }) },
   tick2() { const t = now(); tone(988, { type: 'triangle', d: .12, vol: .1, t }); tone(1480, { type: 'triangle', d: .22, vol: .1, t: t + .07 }) },
   // the birds: how near, how big (a small owl's is higher)

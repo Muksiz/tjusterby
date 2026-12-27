@@ -1,45 +1,32 @@
 // What there is to do in the refinery besides the first mission (docs/story-mode.md, Side missions): the rules of all
-// ten, and the list of them. What is kept lies in the mission's own state (naste.js, kept.side). Where
+// nine, and the list of them. What is kept lies in the mission's own state (naste.js, kept.side). Where
 // things stand is world/oil/oilside.js; sideworld.js draws and plays them. No DOM, no three.js (tests/side.test.js).
-import { BIRDS, FAULTS, FILMS_AT, LANE, RACE, SAUNA_THINGS, VALVES } from '../world/oil/oilside.js'
+import { BIRDS, FAULTS, LANE, RACE, SAUNA_THINGS, VALVES } from '../world/oil/oilside.js'
 import { BUMPS, HEAP, JOINT, LEAN, PUSH, TUB, TUB_START, gather, rideCurve } from '../world/oil/oiltub.js'
 import { hill, lift } from '../world/oil/oilground.js'
 
 const { sin, cos, tan, abs, hypot, min, max, PI, exp, floor } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v
 
 export const freshSide = () => ({
-  films: [], coffee: null, card: false, note: false, turned: 0, dark: false, quenched: false, race: 0, ride: 0, clean: false, bowl: 0, tune: false, heard: false,
+  coffee: null, card: false, note: false, turned: 0, dark: false, quenched: false, race: 0, ride: 0, clean: false, bowl: 0, tune: false, heard: false,
   knocked: false, sauna: [], bathed: 0, vest: false, faults: [], diploma: false, birds: [],
 })
 export const COFFEE = ['fraga', 'kopp', 'klar']
 const some = (list, all) => all.filter(id => Array.isArray(list) && list.includes(id)), num = v => Number.isFinite(+v) && +v > 0 ? +v : 0
-// (which films are seen, by the numbers of their files (FILMS' n): as many as there are in a row from the first. An old save's
-// films that are no more are dropped)
-function filmsSeen(list) { const o = []; for (const { n } of FILMS) { if (!Array.isArray(list) || !list.includes(n)) break; o.push(n) } return o }
-// a kept one made whole (docs: the boxes of papers the archive was before the films: an old save's are dropped)
+// a kept one made whole (films, docs: from when the films were a side mission of their own, Arkivet 1975, and before that boxes of papers: an old save's are dropped)
 export function restoreSide(o) {
   const f = freshSide(); if (!o || typeof o !== 'object') return f
   return {
-    films: filmsSeen(o.films), coffee: COFFEE.includes(o.coffee) ? o.coffee : null, card: !!o.card, note: !!o.note, turned: o.dark ? VALVES.length : 0, dark: !!o.dark, quenched: !!(o.quenched || o.dark), race: num(o.race), ride: num(o.ride), clean: !!o.clean, bowl: num(o.bowl),
+    coffee: COFFEE.includes(o.coffee) ? o.coffee : null, card: !!o.card, note: !!o.note, turned: o.dark ? VALVES.length : 0, dark: !!o.dark, quenched: !!(o.quenched || o.dark), race: num(o.race), ride: num(o.ride), clean: !!o.clean, bowl: num(o.bowl),
     tune: !!o.tune, heard: !!o.heard, knocked: !!o.knocked, sauna: some(o.sauna, SAUNA_THINGS.map(d => d.id)), bathed: num(o.bathed), vest: !!o.vest, faults: some(o.faults, FAULTS.map(d => d.id)), diploma: !!o.diploma, birds: some(o.birds, BIRDS.map(d => d.id)),
   }
 }
 export const clock = t => { const c = Math.round(t * 10); return `${floor(c / 600)}:${String(floor(c / 10) % 60).padStart(2, '0')},${c % 10}` }
 
-// ---------- the archive from 1975 ----------
-// The films of Arkivet 1975 (cinematics/ARKIVET.md), one at each of FILMS_AT and always in order. n: its number, in its file's
-// name and in the save; a film that is taken away leaves a gap. How many exist as
-// videos is nobody's business here: a missing one counts as seen. file: under public/; year, title, text (of its paragraph in the
-// red book; paw: signed by Bensa; loud: the line that is underlined twice): its page in the book at home (redbook.js); go: where
-// it is, as Dagbok says it: the way there, never what waits
-export const FILMS = [
-  { n: 3, title: 'Nattvakten', year: '1968', text: ['§3. Nytt torn i drift. Nästa blir högre.'], place: 'Råoljedestillationen', go: 'Klättra upp i den höga kolonnen vid råoljedestillationen, längst i nordväst' },
-  { n: 5, title: 'Gamla delen', year: '1972', text: ['§5. Gamla delen: stängd tills vidare.'], place: 'Krackern', go: 'Klättra upp i krackern i söder' },
-  { n: 8, title: 'Under raffinaderiet', year: '1966 till idag', text: ['§8. Pressansvarig: vald.'], place: 'Under kontrollbyggnaden', go: 'Gå ner under kontrollhuset och fram till ledaren' },
-].map(f => ({ ...f, file: `films/arkivet-${f.n}.mp4` }))
-const LAST = FILMS.length - 1
-// The films that belong to the main mission, by name (films.js shows them like the rest). leaf: its page in the red book, before
-// those of the archive
+// ---------- the films ----------
+// The films of the main mission, by name (films.js shows them). How many exist as videos is nobody's business here: a missing
+// one is passed without a word. file: under public/; leaf: its page in the red book at home (redbook.js): year, text (paw: signed
+// by Bensa; loud: the line that is underlined twice). In the order they are seen
 export const REELS = {
   // (in the changing room, with the whistleblower: tipster.js. cinematics/sakerhet/)
   sakerhet: { title: 'Säkerhetsfilmen', file: 'films/sakerhet.mp4', leaf: { year: '1963', text: ['§1. Säkerheten kommer först.', '§2. Säkerheten är ditt eget fel.'] } },
@@ -47,57 +34,16 @@ export const REELS = {
   enskeri: { title: 'Näste städar', file: 'films/enskeri.mp4', leaf: { year: '1975', text: ['§3. Lasten kom tillbaka.', 'Pressansvarig: BEHÖVS.'], loud: 1 } },
   // (when the cat is home with her owner at the main gate: bensa.js. cinematics/arkivet-7-bensas-dag/, whose file keeps its name)
   bensa: { title: 'Bensas dag', file: 'films/arkivet-7.mp4', leaf: { year: 'Idag', text: ['§7.', 'Justerat.'], paw: true } },
+  // (as the keys are taken off their hook in the old office: keys.js. cinematics/tidsresan/)
+  tidsresan: { title: 'Gamla delen', file: 'films/tidsresan.mp4', leaf: { year: '1963 till idag', text: ['§5. Gamla delen: stängd tills vidare.'] } },
+  // (on one's knees before the leader, once one is welcome: cult.js. cinematics/arkivet-8-under-raffinaderiet/, whose file keeps its name)
+  under: { title: 'Under raffinaderiet', file: 'films/arkivet-8.mp4', leaf: { year: '1966 till idag', text: ['§8. Pressansvarig: vald.'] } },
 }
-// a film by its name or its number in FILMS, and the book's pages: which film each shows
-export const filmOf = n => REELS[n] ?? FILMS[n]
-export const PAGES = [...Object.keys(REELS).filter(k => REELS[k].leaf), ...FILMS.keys()]
-// (the last film is under the control building, for those who belong there)
-export const FILM_WAITS = 'Den sista filmen väntar under kontrollhuset. Gör klart huvuduppdraget och kom tillbaka', BOOK_AT_HOME = 'Den röda boken ligger på skrivbordet hemma'
-// which film is next (FILMS.length: all are seen), whether it waits for the player to kneel first, and what Dagbok says of it
-export const nextFilm = K => K.films.length
-export const filmWaits = (K, knelt) => nextFilm(K) === LAST && !knelt
-export const filmText = (K, knelt) => K.films.length > LAST ? BOOK_AT_HOME : filmWaits(K, knelt) ? FILM_WAITS : FILMS[nextFilm(K)].go
-export const hasBook = K => K.films.length > LAST
-// is somebody whose feet are at me there?
-const AT = 1.2
-export const atFilm = (f, me) => hypot(me.x - f.x, me.z - f.z) < f.r && abs(me.y - f.y) < AT
-// STAY: how long one has to have been there (s: a moment, no more); PATIENCE: how long a film that is still on its way from the server is waited for there,
-// while the game goes on as if nothing; UP, NEAR: the next film is fetched once the player is so near, and so far up on the way (or down, or
-// anywhere when it is on the ground); FAR: and let go of when they have gone so far off without having seen it
-export const STAY = .25, PATIENCE = 6, UP = 3, NEAR = 45, FAR = 130
-// is the player on the way up to it (down, for the last)?
-export function onTheWay(f, me) {
-  if (hypot(me.x - f.x, me.z - f.z) > NEAR) return false
-  const floor = lift(f.x, f.z) + hill(f.x, f.z), high = f.y - floor
-  return abs(high) < UP || (me.y - floor) * Math.sign(high) > UP
-}
-// K: kept.side. films: what shows them (films.js): { state(n): 'finns' (it can be shown), 'saknas' (it isn't there, or can't be shown) or 'hamtas'; asking has it
-// fetched; play(n): a promise of its end, however that comes; drop(): not needed any more }. seen(n): one more is seen, for good
-export function createArchive(K, films, seen = () => {}) {
-  let there = 0, waited = 0, asked = false, away = false, playing = false
-  function done(n) { playing = asked = away = false; there = waited = 0; if (n === nextFilm(K)) { K.films.push(FILMS[n].n); seen(n) } }
-  return {
-    get playing() { return playing },
-    // me: the feet. free: on foot, and nothing else has the player's hands or ears; air: in the middle of a jump; knelt: one of the cult
-    step(dt, me, { free = true, air = false, knelt = false } = {}) {
-      const n = nextFilm(K), f = FILMS_AT[n]
-      if (playing || !f) return
-      if (filmWaits(K, knelt)) { away = false; there = 0; return }
-      const here = atFilm(f, me)
-      // (where the leader was knelt to: not before one has got up and gone from there)
-      if (n === LAST && !away) { if (here || hypot(me.x - f.x, me.z - f.z) < f.r + 1) return; away = true }
-      if (!asked && onTheWay(f, me)) { asked = true; films.state(n) } else if (asked && hypot(me.x - f.x, me.z - f.z) > FAR) { asked = false; films.drop() }
-      if (!here || !free) { there = waited = 0; return }
-      if ((there += dt) < STAY || air) return
-      asked = true
-      const state = films.state(n)
-      if (state === 'hamtas' && (waited += dt) < PATIENCE) return
-      if (state !== 'finns') { films.drop(); return done(n) }
-      playing = true
-      Promise.resolve().then(() => films.play(n)).catch(() => {}).then(() => done(n))
-    },
-  }
-}
+// a film by its name, and the book's pages: which film each shows
+export const filmOf = n => REELS[n]
+export const PAGES = Object.keys(REELS).filter(k => REELS[k].leaf)
+// how long a film that is still on its way from the server is waited for, while the game goes on as if nothing (s)
+export const PATIENCE = 6
 
 // ---------- the coffee ----------
 // how full the cup is, 1 full: walking spills nothing, but running, jumping, ladders and a rough ride do
@@ -307,13 +253,11 @@ export const BIRD_SAYS = {
 }
 
 // ---------- the list of them ----------
-// all ten, each { id, met: whether the player has come across it, title, text: where to go next, done: completed once, for
-// good: a game played to its end, however it went (the best score and the flare lit again change nothing) }. knelt: whether the
-// player is one of the cult (naste.js metThem)
-export function sideOf(K, knelt = false) {
+// all nine, each { id, met: whether the player has come across it, title, text: where to go next, done: completed once, for
+// good: a game played to its end, however it went (the best score and the flare lit again change nothing) }
+export function sideOf(K) {
   const o = [], add = (id, met, title, text, done) => o.push({ id, met: !!met, title, text, done: !!done })
-  add('arkivet', K.films.length, 'Arkivet 1975', filmText(K, knelt), hasBook(K))
-  add('kaffe', K.coffee, 'Nattskiftets kaffe', K.coffee === 'klar' ? 'Göran gav mig kortet till personalhissen vid facklan' : K.coffee === 'kopp' ? 'Bär koppen till Göran i Södra kontrollen. Spring inte' : 'Göran vill ha kaffe från automaten i kontrollhuset, längst i väster', K.coffee === 'klar')
+  add('kaffe', K.coffee, 'Nattskiftets kaffe', K.coffee === 'klar' ? 'Göran gav mig kortet till personalhissen vid facklan' : K.coffee === 'kopp' ? 'Bär koppen till Göran i Södra kontrollen. Spring inte' : 'Göran vill ha kaffe från automaten högst upp i huvudkontoret, längst i väster', K.coffee === 'klar')
   add('facklan', K.note, 'Släck facklan', K.dark ? 'Äntligen mörkt' : `Först den som sjunger, söder om kloten. Sen den som gråter, bakom aulan. Sist den som fryser, öster om lastbilarna${K.turned ? `. ${K.turned} av 3` : ''}`, K.quenched)
   add('loppet', K.race, 'Cykelloppet', `Bästa tid ${clock(K.race)}. Siv har ${clock(RIDERS[0].time)}`, K.race)
   add('genvagen', K.ride || K.clean, 'Genvägen ner', `${K.clean ? 'Hela vägen utan en smäll' : 'Kom ner utan att slå i en enda ventil'}${K.ride ? `. Bästa tid ${clock(K.ride)}` : ''}`, K.ride || K.clean)
