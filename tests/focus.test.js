@@ -21,6 +21,11 @@ describe('whether the player looks at the game', () => {
     r.doc.focused = true; r.fire('focus'); r.poll()
     expect([r.F.away, r.F.times, r.told]).toEqual([false, 1, [true, false]])
   })
+  test('whoever has stopped listening is told no more', () => {
+    const r = rig(), heard = [], off = r.F.on(away => heard.push(away))
+    r.show(false); off(); r.show(true)
+    expect(heard).toEqual([true]); expect(r.told).toEqual([true, false])
+  })
   test('another tab, at once', () => {
     const r = rig()
     r.show(false); expect(r.told).toEqual([true])

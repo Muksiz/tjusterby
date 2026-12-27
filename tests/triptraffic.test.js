@@ -1,7 +1,7 @@
 // The traffic on the E18 to Lovisa (src/world/triptraffic.js): round the player, both ways, with nobody in anybody.
 import { test, expect, describe } from 'bun:test'
 import { createTripTraffic, REACH, SLOW, FAST, COUNT, NIGHT } from '../src/world/triptraffic.js'
-import { LEN } from '../src/world/e18trip.js'
+import { LEN, along } from '../src/world/e18trip.js'
 import { rng } from '../src/world/geo.js'
 
 const DT = 1 / 30, BUSY = 26 // (more than the road has, to crowd the rules)
@@ -19,6 +19,17 @@ function closest(T) {
 }
 
 describe('the traffic on the way to Lovisa', () => {
+  test('a car run into is pushed away from who ran into it, on either side', () => {
+    const box = []
+    for (const side of [-1, 1]) {
+      const T = createTripTraffic({ rnd: rng(8), count: 4 }); T.update(DT, 3000, null)
+      const c = T.cars.find(c => c.on), p = along(c.s), nx = -p.dz * side, nz = p.dx * side
+      T.hit(c, nx, nz, 60); T.update(DT, 3000, null)
+      // (off is to the right of the road's way, which is (-dz, dx))
+      box.push(Math.sign(c.off) * side)
+    }
+    expect(box).toEqual([-1, -1])
+  })
   test('keeps round the player, both ways, and nobody drives through anybody', () => {
     const T = createTripTraffic({ rnd: rng(5), count: BUSY })
     let least = Infinity, met = 0, seen = new Set(), over = 0

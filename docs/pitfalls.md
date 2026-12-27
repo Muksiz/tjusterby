@@ -1,0 +1,59 @@
+# Pitfalls
+
+Kinds of mistakes this code has really had, most of them found in the audit of December 2026, and what to do instead.
+Read it before you write or review code; add a kind here when you fix one that is likely to come back. What only costs frames is
+in [optimisations_tricks.md](optimisations_tricks.md).
+
+## State that goes stale
+
+- **A list taken from something that is rebuilt.** The road graph, the junctions and the town change while the player builds.
+  A `const` worked out from them at the start (which nodes are roundabouts, which lots have platforms) is wrong after the
+  first building. Work it out in the function that runs on every change (`retraffic()` in the traffic, `infra.refresh()`
+  for the ground), or ask for it when it is needed.
+- **Two paths to the same result.** What the first load does and what a refresh does must call the same function. The ground
+  by Borgå's bus station lost its platforms when anything was built, because the refresh had its own shorter version.
+- **Module-level state shared by two boards.** The main map and Lovisa use the same modules, and their ids and coordinates
+  overlap. Keep state per board (a factory such as `CELLS.apart()` in `roadsnow.js`), and hand over the live list, not a
+  copy, when another part adds to it (`windowMats`).
+- **State left over from last time.** `start()` sets every field again, also those only an odd ending leaves behind (the
+  bowling's `stopped`, the feet and the lift in `standAt()`). Try: start, leave in the middle, start again.
+- **After an `await` the world has moved on.** The player may have left, closed the page or begun something else. Check
+  again before opening, playing or moving anything, and let a failure release what was locked.
+
+## Things nobody lets go of
+
+- **Whatever is started has an end.** Listeners, timers, `requestAnimationFrame`, oscillators and `ResizeObserver`s: return
+  a way to stop it, and call that when the place, the page or the tool closes. A looping oscillator plays on until `stop()`.
+- **Input ends in more ways than `pointerup`.** Handle `pointercancel` and the window's `blur` too, or a drag or a held key
+  goes on by itself.
+- **The GPU's memory is not garbage collected.** See "Give back what the GPU holds" in optimisations_tricks.md. A place left for good goes
+  through `emptyScene` or `freeSteps` (`unload.js`).
+
+## Numbers
+
+- **A step longer than what it can hit.** A slow frame moves a runner further than a wall is thick. Split the movement into
+  steps no longer than the body (`walkStep`).
+- **A search smaller than the body.** A grid lookup in one cell misses what stands just across the cell's edge. Look in every
+  cell the radius reaches.
+- **Height counts.** Something low does not stop a camera or a ball above it: pass `y` to `solidGrid.hit`.
+- **Signs and directions.** Write in the comment which way a normal, a side or a heading points, and test both sides. Traffic
+  was once knocked towards the car that hit it.
+- **Division by zero.** A length, a speed or a sum of weights can be 0: guard it (`|| 1`). A `NaN` spreads to everything that
+  reads it. In a shader, `normalize` of a zero vector is the same fault.
+- **One too many or too few.** "Blink n times" and the last segment of a line (`k < n - 1`) deserve a test that counts.
+- **Triangles facing in.** A hand-made mesh with its corners the wrong way round looks inside out: check that the normals
+  point away from the middle.
+
+## Names and data
+
+- **The same short name twice in one scope.** Short names are the habit here, so look for the name before you use it: an
+  inner `k` or `s` that hides an outer one gives no error.
+- **A save can hold anything.** Old versions lack fields, and a broken save has the wrong kinds. Go through `restore` and
+  `prefsOf`, which check the kind of each value and fill in what is missing, also inside nested objects.
+- **`null` is not `undefined`.** Default values only replace `undefined`; `typeof null` is `'object'`.
+
+## Before you believe a report
+
+A list of faults from a tool or another agent is a list of guesses. Reproduce each one, in a failing test or a picture,
+before changing anything: in that audit some described code that does not exist, and one "fault" was
+behaviour a test asks for.
