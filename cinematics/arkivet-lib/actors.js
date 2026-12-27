@@ -9,6 +9,7 @@ export function actor(parent, x, z, i = 0, mode = 'plant', yaw = 0) {
     head = group(g, 0, 1.4),
     office = mode === 'office',
     coat = office ? [dark, 0x6a4839, 0x353943][i % 3] : blue
+  if (mode === 'kneeling') g.position.y = -.35
   g.rotation.y = yaw
   head.add(face(i % 3, office ? false : [yellow, white, red][i % 3]))
   if (mode === 'mask') {
@@ -36,8 +37,16 @@ export function actor(parent, x, z, i = 0, mode = 'plant', yaw = 0) {
       arm = group(g, s * 0.248, 1.29)
     legs.push(leg)
     arms.push(arm)
-    cyl(leg, coat, 0, -0.36, 0, 0.099, 0.78)
-    box(leg, 0x181b24, 0, -0.75, 0.033, 0.2, 0.16, 0.313)
+    if (mode === 'kneeling') {
+      // The shins rest on the ground, with the boots folded back behind the knees.
+      bar(leg, coat, [0, 0, 0], [0, -.38, .11], .1)
+      round(leg, coat, 0, -.38, .11, .206)
+      bar(leg, coat, [0, -.38, .11], [0, -.38, -.28], .098)
+      box(leg, 0x181b24, 0, -.375, -.35, .19, .2, .26)
+    } else {
+      cyl(leg, coat, 0, -0.36, 0, 0.099, 0.78)
+      box(leg, 0x181b24, 0, -0.75, 0.033, 0.2, 0.16, 0.313)
+    }
     round(arm, coat, 0, 0, 0, 0.172)
     cyl(arm, coat, 0, -0.271, 0, 0.088, 0.54)
     if (!office) cyl(arm, yellow, 0, -0.43, 0, 0.091, 0.045)
@@ -56,11 +65,19 @@ export function actor(parent, x, z, i = 0, mode = 'plant', yaw = 0) {
     },
   }
 }
-export function cup(g, x, y, z) {
+export function cup(g, x, y, z, open = false) {
   const mug = group(g, x, y, z)
-  cyl(mug, white, 0, 0.054, 0, 0.043, 0.108)
-  cyl(mug, blue, 0, 0.102, 0, 0.044, 0.007)
-  cyl(mug, 0x36231a, 0, 0.109, 0, 0.039, 0.002)
+  if (open) {
+    const wall = new T.Mesh(new T.CylinderGeometry(.043, .043, .108, 40, 1, true),
+      new T.MeshStandardMaterial({ color: white, side: T.DoubleSide }))
+    wall.position.y = .054
+    mug.add(wall)
+    piece(mug, new T.TorusGeometry(.041, .003, 8, 40).rotateX(Math.PI / 2), blue, 0, .108, 0, 1, 1, 1)
+  } else {
+    cyl(mug, white, 0, 0.054, 0, 0.043, 0.108)
+    cyl(mug, blue, 0, 0.102, 0, 0.044, 0.007)
+    cyl(mug, 0x36231a, 0, 0.109, 0, 0.039, 0.002)
+  }
   piece(mug, new T.TorusGeometry(0.031, 0.007, 8, 24), white, 0.045, 0.054, 0, 1, 1, 1)
   sign(mug, 'NÄSTE', 0, 0.055, 0.044, 0.059, 0.02, 0, null, '#194380')
   return mug

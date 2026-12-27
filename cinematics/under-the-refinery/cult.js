@@ -1,7 +1,7 @@
 // Robes adapted from src/assets/people/robe.js and the gloved hand that signs the book in main.js.
 import * as T from 'three'
 
-const { sin, cos, PI, hypot, min, max, sqrt, exp } = Math
+const { sin, cos, PI, hypot, min, max, exp } = Math
 const TAU = PI * 2
 const clamp = (x, a = 0, b = 1) => max(a, min(b, x))
 const smooth = (a, b, x) => {
@@ -90,48 +90,10 @@ const clothMat = new T.MeshStandardMaterial({
   side: T.DoubleSide,
 })
 const voidMat = new T.MeshBasicMaterial({ color: 0x010102, side: T.DoubleSide })
-const brassMat = new T.MeshStandardMaterial({ color: 0xc89e48, roughness: 0.26, metalness: 0.88 })
-const sashMat = new T.MeshStandardMaterial({ color: 0x161c19, roughness: 0.82, metalness: 0.08 })
 const goldMat = new T.MeshStandardMaterial({ color: 0xd9ae52, roughness: 0.24, metalness: 0.9 })
-const dropMat = new T.MeshStandardMaterial({
-  color: 0x5eff7a,
-  emissive: 0x3ae85c,
-  emissiveIntensity: 1.65,
-  roughness: 0.2,
-  metalness: 0.15,
-})
-
-function addBrassBuckle(parent, y, z, scale = 1) {
-  const g = new T.Group()
-  g.position.set(0, y, z)
-  g.scale.setScalar(scale)
-  // Rectangular brass frame + centre bar + pin
-  const w = 0.078,
-    h = 0.056,
-    t = 0.011,
-    d = 0.012
-  for (const sy of [-1, 1]) {
-    const bar = new T.Mesh(new T.BoxGeometry(w, t, d), brassMat)
-    bar.position.y = (sy * (h - t)) / 2
-    g.add(bar)
-  }
-  for (const sx of [-1, 1]) {
-    const side = new T.Mesh(new T.BoxGeometry(t, h, d), brassMat)
-    side.position.x = (sx * (w - t)) / 2
-    g.add(side)
-  }
-  const mid = new T.Mesh(new T.BoxGeometry(t * 0.7, h - t, d * 0.75), brassMat)
-  mid.position.x = -0.004
-  g.add(mid)
-  const pin = new T.Mesh(new T.BoxGeometry(w * 0.48, t * 0.5, d * 0.6), brassMat)
-  pin.position.set(0.012, 0, 0.003)
-  g.add(pin)
-  parent.add(g)
-  return g
-}
 
 // Returns a THREE.Group (feet at y=0, looking along +z, 1.85 m tall) with .userData.hood for head turns.
-export function robeMesh({ leader = false, buckle = true, empty = false } = {}) {
+export function robeMesh({ leader = false, reaching = false, empty = false } = {}) {
   const root = new T.Group()
   const cloth = leader ? [18, 44, 30] : [30, 32, 36]
   const hem = leader ? [204, 158, 68] : [30, 88, 56]
@@ -200,6 +162,7 @@ export function robeMesh({ leader = false, buckle = true, empty = false } = {}) 
   // Wide drooping bell sleeves
   const sleevesGroup = new T.Group()
   for (const e of [-1, 1]) {
+    if (reaching && e < 0) continue
     const path = empty
       ? [
           [0.2, 1.37, 0],
@@ -247,38 +210,7 @@ export function robeMesh({ leader = false, buckle = true, empty = false } = {}) 
   }
   root.add(sleevesGroup)
 
-  // Waist sash & brass buckles (collar + waist)
-  if (buckle) {
-    const sash = new T.Mesh(new T.CylinderGeometry(0.258, 0.264, 0.052, 28), sashMat)
-    sash.scale.set(1.03, 1, 0.8)
-    sash.position.y = 1.04
-    root.add(sash)
-    addBrassBuckle(root, 1.04, 0.214, 1.05)
-    addBrassBuckle(root, 1.44, 0.145, 0.62)
-  }
-
-  // Leader regalia: gold chain, glowing green oil-drop pendant, fuel-nozzle sceptre
   if (leader) {
-    const chainPts = []
-    for (let i = 0; i <= 24; i++) {
-      const t = (i / 24 - 0.5) * 2
-      chainPts.push(new T.Vector3(t * 0.17, 1.42 - (1 - t * t) * 0.24, 0.17 + (1 - t * t) * 0.048))
-    }
-    const chainGeo = new T.TubeGeometry(new T.CatmullRomCurve3(chainPts), 28, 0.009, 8, false)
-    root.add(new T.Mesh(chainGeo, goldMat))
-
-    const dropGeo = buildSheet(
-      14,
-      12,
-      (u, v) => {
-        const a = u * TAU
-        const r = 0.052 * sqrt(max(0, sin(v * PI))) * mix(1, 0.45, v)
-        return [sin(a) * r, 1.13 + v * 0.13, 0.24 + cos(a) * r * 0.45]
-      },
-      () => [90, 255, 120],
-    )
-    root.add(new T.Mesh(dropGeo, dropMat))
-
     // Fuel-nozzle sceptre
     const sceptre = new T.Group()
     const woodMat = new T.MeshStandardMaterial({ color: 0x604830, roughness: 0.65, metalness: 0.1 })

@@ -56,8 +56,8 @@ export async function audio() {
     noiseBurst(t + .11, .26, 390, 1, .14)
   }
   // Furnace draft, then the telephone's two mechanical bells.
-  for (let t = 0; t < 85; t += 3) noiseBurst(t, 5, 245, .8, .14, 'lowpass')
-  for (const t of [0, 5, 12, 18, 30, 36, 45, 67, 73, 79, 108, 112]) {
+  for (let t = 0; t < cuts.eye; t += 3) noiseBurst(t, 5, 245, .8, .14, 'lowpass')
+  for (const t of [0, 5, 12, 18, 30, 36, 45, cuts.network, cuts.abyss, cuts.upsidedown, cuts.home, cuts.future]) {
     tone(t, 4, 85, 37, .16)
     noiseBurst(t, 3, 600, .6, .18)
   }
@@ -67,18 +67,18 @@ export async function audio() {
   for (const t of [cuts.contract, cuts.credit, cuts.zoning]) impact(t + 1.2)
   for (let i = 0; i < 36; i++) noiseBurst(42.4 + i * .055, .15, 1600, 1, .13)
   for (let i = 0; i < 220; i++) noiseBurst(55 + i * .035 + .03 * Math.sin(i * 43), .095, 900 + (i * 331) % 1700, .8, .115)
-  for (const t of [49, 54, 63, 90, 92.6, 95.2, 98]) {
+  for (const t of [49, 54, cuts.surveillance, cuts.surveillance + 2.6, cuts.surveillance + 5.2, cuts.file]) {
     noiseBurst(t, .45, 2700, .6, .18)
     noiseBurst(t + .1, .09, 800, .7, .32)
   }
   for (let i = 0; i < 18; i++) {
-    const t = 72 + i * .74
+    const t = cuts.abyss - 1 + i * .74
     tone(t, 1.6, 42, 68, .16)
     noiseBurst(t, 1.6, 320 + i * 36, 2, .19)
   }
-  for (let i = 0; i < 15; i++) noiseBurst(103 + .15 * i, .16, 3450, 1.5, .08)
-  for (let i = 0; i < 6; i++) tone(112 + i * .55, 1.6, 60, 170, .08, 'triangle')
-  noiseBurst(117, 5, 1440, .5, .06)
-  impact(125)
+  for (let i = 0; i < 15; i++) noiseBurst(cuts.sign + 1 + .15 * i, .16, 3450, 1.5, .08)
+  for (let i = 0; i < 6; i++) tone(cuts.future + i * .55, 1.6, 60, 170, .08, 'triangle')
+  noiseBurst(cuts.reset, 5, 1440, .5, .06)
+  impact(cuts.company + 3)
   return wav(await ctx.startRendering())
 }

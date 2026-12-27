@@ -40,7 +40,7 @@ export const MAILS = [
     id: 'gava', from: 'Familjen', address: 'familjen@naste.fi', subject: 'Grattis', when: (S, abed) => S.missions.naste.slept && !abed,
     body: [
       'God morgon!',
-      'Grattis. Du knäböjde som journalist och reste dig som magnat. Resten är bara en tidsfråga.',
+      'Grattis. Du knäböjde som journalist och reste dig som affärsman. Resten är bara en tidsfråga.',
       `Alla som blir en av oss får en liten gåva att börja resan med. Vi har satt in ${DONATION} euro på ditt konto. Det räcker till fyra traktorer.`,
       'Börja med hö. Det gjorde vi också.',
       'Oleum nostrum. Oleum aeternum.',

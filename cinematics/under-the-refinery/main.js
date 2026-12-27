@@ -34,8 +34,7 @@ function build(stage, photos) {
     robe.rotation.y = Math.PI + a
     circle.add(robe)
   }
-  const driver = actor(circle, 0, 4.88, 1)
-  driver.g.position.y = -.48
+  const driver = actor(circle, 0, 4.88, 1, 'kneeling')
   const desk = stage(), book = redBook(), hand = glovedHand()
   desk.add(book, hand)
   const table = new T.Mesh(new T.BoxGeometry(3, .1, 2), new T.MeshStandardMaterial({ color: 0x50221b }))
@@ -55,7 +54,7 @@ function build(stage, photos) {
       hall.update({ t, lean: .8, power: close ? 1.8 - p : 1 })
       return close
         ? view(sanctum, [0, 1.6 + .39 * p, 4.3 + 1.92 * ease(p)], [0, 1.99, 6.4], 42, dark)
-        : view(sanctum, mix([-2, 1.6, 2.8], [-1.6, 1.24, 3.55], p), [0, 1.15, 5.56], 50, dark)
+        : view(sanctum, mix([-2.8, 1.55, 2.75], [-2.32, 1.08, 3.28], p), [0, 1.03, 5.46], 50, dark)
     }
     if (name === 'chambers' || name === 'abyss' || name === 'upsidedown' || name === 'eye') {
       abyss.update({ t, breath: 1 })
@@ -65,16 +64,16 @@ function build(stage, photos) {
       if (name === 'abyss') return view(hollow, mix([0, 3.2, 11.4], [-6.2, 11.8, 27.5], p), [0, 19.5, 56], 54, dark)
       return view(hollow, mix([14.5, 16.8, 28], [-1.2, 20.2, 32.5], p), [0, 23.4, 48.5], 48, dark)
     }
-    if (name === 'register' || name === 'file' || name === 'sign') {
-      const writing = name === 'sign', list = name === 'register'
+    if (name === 'file' || name === 'sign') {
+      const writing = name === 'sign'
       const q = writing ? ease((u - 1) / 2.25) : 0
       book.userData.setState({ writeProgress: q })
       hand.visible = writing
       const lift = 1 - ease(u) + ease((u - 3.25) / .95)
-      hand.position.set(.051 + q * .105 + lift * .3, .022 + lift * .06, .03 + .005 * Math.sin(t * 34)).sub(nib)
-      const x = list ? -.118 : .124
-      const z = list ? -.048 + p * .082 : writing ? .023 : -.041 + .064 * p
-      const height = list ? .31 : writing ? .206 : .26
+      hand.position.set(.051 + q * .148 + lift * .3, .022 + lift * .06, .03 + .005 * Math.sin(t * 34)).sub(nib)
+      const x = .124
+      const z = writing ? .023 : -.041 + .064 * p
+      const height = writing ? .206 : .26
       return view(desk, [x, height, z + .046], [x, .02, z], 42, { sky: false, gold: .25, roll: -.035 })
     }
     if (name === 'network' || name === 'surveillance' || t >= plan.cuts.home) return records(shot)

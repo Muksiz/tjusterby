@@ -168,20 +168,6 @@ export function redBook() {
   // Left page (N Ä S T E)
   const leftPageTex = canvasTex(768, 960, (g, w, h) => {
     paintRuledBase(g, w, h, 'N  Ä  S  T  E')
-    g.fillStyle = '#5a5042'
-    g.textAlign = 'left'
-    const entries = [
-      ['Lastbilschaufför', 'Transportmagnat'],
-      ['Snickare', 'Byggmagnat'],
-      ['Fastighetsskötare', 'Fastighetsmagnat'],
-      ['Elektriker', 'Industrimagnat'],
-    ]
-    entries.forEach(([before, after], i) => {
-      g.font = '42px Georgia, serif'
-      g.fillText(before, 134, 184 + i * 174)
-      g.font = 'bold italic 49px Georgia, serif'
-      g.fillText('→ ' + after, 156, 242 + i * 174)
-    })
   }).tex
 
   // Right page dynamic canvas (re-painted only when page or writeProgress changes)
@@ -231,14 +217,14 @@ export function redBook() {
     g.font = '46px Georgia, serif'
     g.fillText('Yrke: journalist', 135, 302)
     g.fillText('Tidning: Borgåbladet', 135, 360)
-    g.fillText('Framtida befattning', 135, 478)
+    g.fillText('Framtida roll -', 135, 478)
     g.fillStyle = '#89191b'
     g.font = 'bold italic 96px Georgia, serif'
     g.save()
     g.beginPath()
-    g.rect(130, 500, q * 354, 124)
+    g.rect(130, 500, q * 500, 124)
     g.clip()
-    g.fillText('Magnat', 138, 590, 342)
+    g.fillText('affärsman', 138, 590, 485)
     g.restore()
     rightCanvas.tex.needsUpdate = true
   }
