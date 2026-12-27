@@ -37,7 +37,10 @@ export async function soundtrack(song) {
   out.connect(ctx.destination)
   const node = (to, make, set = {}) => {
     const n = ctx['create' + make]()
-    for (const [k, v] of Object.entries(set)) n[k] instanceof AudioParam ? (n[k].value = v) : (n[k] = v)
+    for (const [k, v] of Object.entries(set)) {
+      if (n[k] instanceof AudioParam) n[k].value = v
+      else n[k] = v
+    }
     n.connect(to)
     return n
   }
@@ -84,7 +87,10 @@ export async function soundtrack(song) {
     n.buffer = noise
     n.loop = true
     n.connect(b)
-    if (end) (b.frequency.setValueAtTime(f, t), b.frequency.exponentialRampToValueAtTime(end, t + d))
+    if (end) {
+      b.frequency.setValueAtTime(f, t)
+      b.frequency.exponentialRampToValueAtTime(end, t + d)
+    }
     g.gain.setValueAtTime(0, t)
     g.gain.linearRampToValueAtTime(v, t + a)
     g.gain.exponentialRampToValueAtTime(0.0002, t + d)
@@ -232,11 +238,21 @@ export async function soundtrack(song) {
 
   // ---------- the projector itself: its claw, the print's crackle, and the end of the film flapping round on the reel ----------
   const STOP = 58.75
+  // (some twenty clicks a second are written as one sound, not as a thousand small ones)
+  const claw = ctx.createBuffer(1, ctx.length, ctx.sampleRate),
+    print = claw.getChannelData(0),
+    tick = (t, d, v) => {
+      for (let k = 0, n = Math.round(d * 48000), at = Math.round(t * 48000); k < n; k++) print[at + k] += (rnd() * 2 - 1) * v * (1 - k / n) ** 2
+    }
   for (let t = 0.02; t < cues.slam + 1.9; t += 0.05) {
     const quiet = t > cuts.dawn && t < torn ? 0.3 : 1
-    hiss(fx, t, 0.018, (0.05 + 0.015 * rnd()) * quiet, 'bandpass', 2600, { Q: 1.5 })
-    if (rnd() < 0.14) hiss(fx, t + rnd() * 0.05, 0.006, 0.2 * rnd() * quiet, 'highpass', 1800)
+    tick(t, 0.018, (0.075 + 0.02 * rnd()) * quiet)
+    if (rnd() < 0.14) tick(t + rnd() * 0.05, 0.004, 0.28 * rnd() * quiet)
   }
+  const reel = ctx.createBufferSource()
+  reel.buffer = claw
+  reel.connect(filter(fx, 'highpass', 1100))
+  reel.start()
   for (let t = cues.slam + 1.9, gap = 0.11; t < STOP; t += gap, gap *= 1.09) {
     hiss(fx, t, 0.035, 0.4, 'bandpass', 1500)
     ping(fx, 260, t, 0.05, 0.14, 'triangle')

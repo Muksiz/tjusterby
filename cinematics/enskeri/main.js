@@ -34,8 +34,10 @@ export async function init(size) {
       last = n
       const t = n / STEP + 1e-6,
         name = Object.keys(cuts).findLast(k => t >= cuts[k])
-      if (BLANK.has(name)) renderer.setRenderTarget(null), renderer.clear()
-      else app.frame(t)
+      if (BLANK.has(name)) {
+        renderer.setRenderTarget(null)
+        renderer.clear()
+      } else app.frame(t)
       letters(t)
       const reel = t >= cuts.dawn && t < cuts.sauna,
         since = n - Math.ceil(starts.findLast(a => t >= a) * STEP - 1e-4),

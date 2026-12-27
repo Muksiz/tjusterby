@@ -93,7 +93,7 @@ describe('the refinery', () => {
       expect([n, w.there, atFilm(f, w.points.at(-1))]).toEqual([n, true, true])
       // (looking down, or who walks past a ladder's foot goes up it again)
       expect([n, off(w.points, p => createClimber({ ...p, pitch: -.6 }), (me, input) => stepClimber(me, input, 1 / 30, env)) < .6]).toEqual([n, true])
-      at = w.points.at(-1); K.films.push(n + 3)
+      at = w.points.at(-1); K.films.push(f.n)
     })
     site.under.lid.y = lid
   }, 120000)

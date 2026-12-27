@@ -144,7 +144,11 @@ export function bather(parent, x, y, z, i, glasses) {
     head = group(g, 0, 0.72),
     wide = 1 + 0.16 * ((i * 2) % 3)
   head.add(face(i % 3, false))
-  if (i % 2) cyl(head, 0xc9c1ab, 0, 0.27, 0, 0.13, 0.12), cyl(head, 0xc9c1ab, 0, 0.215, 0, 0.175, 0.02)
+  // (a felt hat against the heat)
+  if (i % 2) {
+    cyl(head, 0xc9c1ab, 0, 0.27, 0, 0.13, 0.12)
+    cyl(head, 0xc9c1ab, 0, 0.215, 0, 0.175, 0.02)
+  }
   if (glasses) round(head, white, 0, 0.05, 0.115, 0.17, 0.07, 0.06)
   round(g, skin, 0, 0.58, 0, 0.48 * wide, 0.28, 0.31)
   round(g, skin, 0, 0.33, 0.025, 0.46 * wide, 0.52, 0.36 * wide)
