@@ -14,7 +14,7 @@ const NOTE = { bg: '#f4f0e2', fg: '#2a2620', glow: .35 }, YELLOW = { bg: '#e2b52
 // ---------- where they are ----------
 // { id, x, z, a: the way it is turned (quarter turns), y: how high its middle is }: what one has to aim at
 export const FAULTS = [
-  { id: 'slackare', x: -165.4, z: 236, a: 0, y: .8 }, { id: 'nodutgang', x: -146.4, z: 300, a: PI / 2, y: 1.4 }, { id: 'grill', x: 26, z: 197, a: 0, y: 1.1 }, { id: 'studsmatta', x: 5, z: 330, a: 0, y: 1.8 },
+  { id: 'slackare', x: -165.4, z: 236, a: 0, y: .8 }, { id: 'nodutgang', x: -146.4, z: 300, a: PI / 2, y: 1.4 }, { id: 'grill', x: 26, z: 197, a: 0, y: 1.1 }, { id: 'studsmatta', x: 20, z: 336, a: 0, y: 1.8 },
   { id: 'stege', x: 60, z: 166, a: 0, y: 2 }, { id: 'badring', x: 104, z: 150, a: 0, y: .6 }, { id: 'brodrost', x: -121, z: 163, a: 0, y: 1 }, { id: 'hangmatta', x: -52, z: 196, a: 0, y: 1.1 },
   { id: 'dagar', x: -164.6, z: 22, a: PI / 2, y: 1.7 }, { id: 'domino', x: 160, z: 98, a: 0, y: 2.6 }, { id: 'svets', x: 80, z: -222, a: 0, y: 1.1 }, { id: 'knapp', x: -75, z: 8, a: PI, y: 1.1 },
 ]
@@ -45,7 +45,7 @@ const F = {
   slackare(s) { s.box(0, 0, 0, 1, 2.1, .06, C.green); s.bar(-.55, 0, 0, -.55, 2.2, 0, .08, C.dark); s.lathe(.55, 0, .28, [[.09, 0], [.09, .5], [.03, .56], [.03, .62], [0, .62]], C.red, { seg: 12 }); s.wall(0, 0, 1.1, .16, 0, 2.1); s.sign('BRANDDÖRR\nHÅLLS STÄNGD', 0, 1.5, .045, .7, .3, 0, RED) },
   // an emergency exit painted on a wall that goes nowhere
   nodutgang(s) { s.box(0, 0, 0, 3, 2.8, .3, C.brick, { solid: true }); s.sign('NÖDUTGÅNG', 0, 2.4, .17, 1.5, .34, 0, { ...NASTE, bg: '#1a7f45', glow: 1 }); s.sign(' ', 0, 1.05, .17, .95, 2, 0, { bg: '#d9d4c2', fg: '#000', glow: .2 }); s.sign('◦', .3, 1.05, .18, .15, .15, 0, NOTE) },
-  grill(s) { buildGrill(s); s.post(.05, -.85, .24, 0, 1.8); s.box(-.85, 0, -.8, .62, .56, .05, C.red); for (const e of [-1, 1]) { s.sign('BRANDVAKT', -.85, .4, -.8 + e * .03, .58, .2, e > 0 ? 0 : PI, RED); s.box(-.85 + e * .24, 0, -.8, .05, .04, .34, C.dark) } s.wall(-.85, -.8, .62, .2, 0, .58) },
+  grill(s) { buildGrill(s); s.post(.05, -.85, .24, 0, 1.8); s.box(1.7, 0, -.35, .62, .56, .05, C.red); for (const e of [-1, 1]) { s.sign('BRANDVAKT', 1.7, .4, -.35 + e * .03, .58, .2, e > 0 ? 0 : PI, RED); s.box(1.7 + e * .24, 0, -.35, .05, .04, .34, C.dark) } s.wall(1.7, -.35, .62, .2, 0, .58) },
   studsmatta(s) { s.lathe(0, MAT_Y, 0, [[1.5, 0], [0, 0]], C.black, { seg: 24 }); s.ring(0, MAT_Y, 0, 1.55, .12, C.blue, { seg: 24 }); for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; s.bar(cos(a) * 1.5, 0, sin(a) * 1.5, cos(a) * 1.5, MAT_Y, sin(a) * 1.5, .05, C.alu2) } s.post(0, 0, 1.6, 0, .8); s.post(0, 0, .35, .8, 4); s.sign('FALLSKYDD', 0, 1.7, -1.8, 1.3, .35, 0, { ...YELLOW, double: true }); s.bar(0, 0, -1.8, 0, 1.6, -1.8, .06, C.dark) },
   // a ladder on a colleague, up to a lamp
   stege(s) {
@@ -68,16 +68,18 @@ const F = {
   svets(s) {
     s.pipe([[-1.5, -.2, 0], [-1.5, 1, 0], [1.5, 1, 0], [1.5, -.2, 0]], .15, C.yellow); for (const x of [-.75, .75]) s.flange(x, 1, 0, .15, C.steel); s.sign('GAS', -1.12, 1, .16, .42, .17, 0, RED); s.steam(.75, 1.15, 0, .35, { rise: 1.6, size: .35 }); s.wall(0, 0, 3.3, .32, 0, 1.17)
     for (const x of [-1.5, 1.5]) s.lathe(x, 0, 0, [[.24, 0], [.24, .06], [0, .07]], C.conc, { seg: 12 })
-    for (const e of [-.55, .55]) s.bar(e, 0, -1.6, e, 2.75, -1.6, .06, C.steel); s.box(0, 2.1, -1.6, 1.4, .62, .04, C.red); for (const e of [-1, 1]) s.sign('RÖKNING DÖDAR', 0, 2.41, -1.6 + e * .025, 1.36, .56, e > 0 ? 0 : PI, RED); s.wall(0, -1.6, 1.2, .1, 0, 2.75); s.post(0, -.72, .24, 0, 1.8)
+    for (const e of [-.73, .73]) s.bar(e, 0, -1.6, e, 2.75, -1.6, .06, C.steel); s.box(0, 2.1, -1.6, 1.4, .62, .04, C.red); for (const e of [-1, 1]) s.sign('RÖKNING DÖDAR', 0, 2.41, -1.6 + e * .025, 1.36, .56, e > 0 ? 0 : PI, RED); s.wall(0, -1.6, 1.5, .1, 0, 2.75); s.post(0, -.72, .24, 0, 1.8)
     // the bottles it burns from, and their hose
     for (const [e, p] of [[-.13, C.red], [.13, C.blue]]) s.lathe(.85 + e, .05, -.8, [[.11, 0], [.11, .95], [.04, 1.08], [.04, 1.16], [0, 1.16]], p, { seg: 12 }); s.box(.85, 0, -.8, .56, .05, .32, C.dark); s.wall(.85, -.8, .56, .32, 0, 1.2); s.pipe([[.72, 1.12, -.8], [.62, .5, -.72], [.4, .06, -.6], [.24, .4, -.5], [.2, .95, -.4]], .014, C.black, { seg: 5 })
   },
   // the button that stops everything
   knapp(s) {
-    s.rbox(0, 0, 0, .9, .46, .8, .04, C.yellow); s.lathe(0, .46, 0, [[.36, 0], [.36, .05], [.33, .05]], C.dark, { seg: 24 }); s.lathe(0, .5, 0, [[.31, 0], [.31, .05], [.26, .1], [0, BUTTON_Y - .5]], BUTTON, { seg: 26 }); s.sign('NÖDSTOPP', 0, .24, .405, .8, .24, 0, RED); s.wall(0, 0, .95, .85, 0, .6); s.post(0, .1, .3, .6, 1.7)
-    for (const e of [-.6, .6]) s.bar(e, 0, -.75, e, 2.5, -.75, .06, C.steel); for (const e of [-1, 1]) s.sign('TRYCK BARA VID FARA', 0, 2.2, -.75 + e * .025, 1.4, .42, e > 0 ? 0 : PI, YELLOW); s.box(0, 1.97, -.75, 1.44, .46, .03, C.dark); s.wall(0, -.75, 1.3, .1, 0, 2.5); s.box(.6, 2.5, -.75, .14, .05, .14, C.dark); s.lamp(.6, 2.6, -.75, 'red', .8)
+    s.rbox(0, 0, 0, .9, .46, .8, .04, C.yellow); s.lathe(0, .46, 0, [[.36, 0], [.36, .05], [.33, .05]], C.dark, { seg: 24 }); s.lathe(0, .5, 0, [[.31, 0], [.31, .05], [.26, .1], [0, BUTTON_Y - .5]], BUTTON, { seg: 26 }); s.wall(0, 0, .95, .85, 0, .6); s.post(0, .1, .3, .6, 1.7)
+    for (const e of [-.75, .75]) s.bar(e, 0, -.75, e, 2.75, -.75, .06, C.steel); for (const e of [-1, 1]) { s.sign('NÖDSTOPP', 0, 2.49, -.75 + e * .025, 1.38, .4, e > 0 ? 0 : PI, RED); s.sign('TRYCK BARA VID FARA', 0, 2.14, -.75 + e * .025, 1.38, .26, e > 0 ? 0 : PI, YELLOW) } s.box(0, 1.99, -.75, 1.44, .74, .03, C.dark); s.wall(0, -.75, 1.6, .1, 0, 2.75); s.box(.75, 2.75, -.75, .14, .05, .14, C.dark); s.lamp(.75, 2.86, -.75, 'red', .8)
   },
 }
+// where nothing may grow: before the ones that would stand hidden in the woods
+export const FAULT_BARE = ['studsmatta', 'domino'].map(faultOf).map(({ x, z }) => [x - 4, x + 4, z - 3, z + 9])
 export function faultSite(s) {
   s.chunk('safety', { near: 200 })
   // (one with a lamp of its own needs no light besides)
