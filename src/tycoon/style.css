@@ -9,7 +9,7 @@
            the screen, its top band clear, and the ledger scrolls in a sheet over the rest
    SURFACES no blur: nothing has a backdrop-filter. Firefox redraws one over the map's canvas on a slow path every frame
            (under 30 fps on any GPU, against about 190 without), and every browser pays for a blur of a map that moves every
-           frame. The ledger is solid (--panel), the boxes over the map nearly so (--box, --box-hi hovered) */
+           frame. The ledger is solid (--panel), the boxes over the map nearly so (--box) */
 :root{--ink:#16221d;--mut:#b8b09d;--env:#e4b45c;--red:#ff5a45;--ok:#a7c080;color-scheme:dark;
   /* the colours: an accent, --acc, on every button and selected state (--acc-hi hovered, --acc-ink the text on it, --acc-soft
      its faint form); --gold is the highlight text (money, prices). --hi is the channel of the faint washes over the
@@ -18,9 +18,9 @@
   --text:#f9f5e6;--strong:#fff;--hi:211 198 170;--panel:#080a09;--scroll:#4a4d45;--focus:#fff;
   --gold:#dbbc7f;--goldsoft:#a8946a;--dis:#c9c4b6;--warnt:#ffd0c8;--not:#ffb4a6;
   --gtext:#d6d1c5;--map:#0b0e0c;--card:rgb(211 198 170 / .08);--cardt:#d6d1c5;
-  /* the surfaces. --panel is the ledger, --box the boxes over the map (--box-hi hovered); --edge draws a surface's outline;
+  /* the surfaces. --panel is the ledger, --box the boxes over the map; --edge draws a surface's outline;
      --ctl is a control inside the ledger, --ctl-hi one hovered; --r its corners */
-  --box:#0e1210ed;--box-hi:#23281f;--edge:rgb(211 198 170 / .2);--shade:0 18px 50px rgb(0 0 0 / .45);
+  --box:#0e1210ed;--edge:rgb(211 198 170 / .2);--shade:0 18px 50px rgb(0 0 0 / .45);
   --ctl:rgb(211 198 170 / .08);--ctl-hi:rgb(211 198 170 / .15);--r:4px}
 *{box-sizing:border-box;min-width:0}
 /* the hidden attribute always hides, whatever display a class gives the element */
@@ -42,29 +42,22 @@ h1,h2,p{margin:0}
 
 /* the surfaces */
 .panel,.sheet{background:var(--panel);border:1px solid var(--edge);box-shadow:var(--shade)}
-.dbg,.roadbox,.showp span,.loader.err .loadstatus{border:1px solid var(--edge);box-shadow:0 6px 18px rgb(0 0 0 / .18)}
+.dbg,.roadbox,.loader.err .loadstatus{border:1px solid var(--edge);box-shadow:0 6px 18px rgb(0 0 0 / .18)}
 
 /* ledger panel */
 .panel{position:fixed;z-index:4;top:var(--gap);left:var(--gap);bottom:var(--gap);width:var(--pw);overflow:auto;overscroll-behavior:contain;
   padding:16px 18px 20px;border-radius:8px;scrollbar-color:var(--scroll) transparent;scrollbar-width:thin;transition:transform .3s ease,opacity .35s ease,visibility 0s}
 .head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
 /* hiding the panel (the arrow at its top): it slides off to the left over the map, which stays as it is; a strip along
-   the screen's left edge (.showp) shows a twin of the hide button where it was (but at the left) when hovered, and brings it back on a click.
-   The edge works both ways: with the panel out (.showp.open) hovering it only lights the edge, no tab, and a click hides the panel */
+   the screen's left edge (.showp) brings it back on a click. Hovering the strip only lights it, with no arrow and no hint.
+   The edge works both ways: with the panel out, a click there hides it */
 .hidep{flex:none;width:32px;height:32px;border-radius:var(--r);border:1px solid var(--edge);background:var(--ctl);color:var(--mut);display:grid;place-items:center;padding:0}
 .hidep:hover{background:var(--ctl-hi);color:var(--strong)}
 .hidep svg{width:18px;height:18px}
 .game.nopanel .panel{transform:translateX(calc(-100% - 2 * var(--gap)));visibility:hidden;transition:transform .3s ease,visibility 0s .3s}
-.showp{position:fixed;left:0;top:0;bottom:0;width:18px;z-index:5;border:0;padding:16px 0 0 8px;background:transparent;display:grid;justify-items:start;align-content:start}
+.showp{position:fixed;left:0;top:0;bottom:0;width:18px;z-index:5;border:0;padding:0;background:transparent}
 .showp[hidden]{display:none}
-/* the tab is the hide button's twin (.hidep), as the boxes over the map */
-.showp span{width:32px;height:32px;border-radius:var(--r);background:var(--box);
-  color:var(--mut);display:grid;place-items:center;transform:translateX(calc(-100% - 10px));transition:transform .15s ease}
-.showp span svg{width:18px;height:18px}
-.showp:hover span,.showp:focus-visible span{transform:none}
-.showp span:hover{background:var(--box-hi);color:var(--strong)}
-.showp:hover{background:linear-gradient(90deg,rgb(var(--hi) / .12),transparent)}
-.showp.open span{display:none}
+.showp:hover,.showp:focus-visible{background:linear-gradient(90deg,rgb(var(--hi) / .12),transparent)}
 .lockedt{display:none;font:500 22px/1.45 Rubik,sans-serif;color:var(--strong)}
 /* before the story's first level is finished (main.js LOCKED): the ledger is only its top row, saying so */
 .game.locked .panel{bottom:auto;overflow:hidden;padding-bottom:16px}
