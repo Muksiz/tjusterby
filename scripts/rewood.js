@@ -5,11 +5,13 @@
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { decodeTile } from '../src/map/tilefmt.js'
+import { PLAYER_HOME } from '../src/world/playerhome.js'
 import { MAPS } from '../src/world/scale.js'
 import { fillWoods } from './worldmap/woods.js'
 import { decodePNG, encodePNG } from './worldmap/png.js'
 
 const ROOT = join(import.meta.dir, '..'), MAIN = join(ROOT, 'public', 'map', 'main')
+const HOME_VIEW = 100
 const read = (...f) => JSON.parse(readFileSync(join(...f), 'utf8'))
 
 export function rewood(dir = MAIN) {
@@ -25,6 +27,8 @@ export function rewood(dir = MAIN) {
   // (the game's own places, each with the room it takes)
   const { game, rooms, sites } = read(dir, 'places.json')
   const places = Object.entries({ ...game, ...sites }).flatMap(([k, p]) => rooms[k] > 0 ? (Array.isArray(p[0]) ? p : [p]).map(q => [q[0], q[1], rooms[k]]) : [])
+  // (and the open land round the player's house, that its windows and garden look out over: home/homevista.js)
+  places.push([PLAYER_HOME.house.x, PLAYER_HOME.house.z, HOME_VIEW])
   const G = read(dir, 'meta.json').ground, pic = decodePNG(readFileSync(join(dir, G.file))), idx = new Uint8Array(pic.w * pic.h)
   for (let k = 0; k < idx.length; k++) idx[k] = pic.px[k * 4]
   const grown = fillWoods(MAPS.main, { w: pic.w, h: pic.h, idx }, T, { N: read(dir, 'roads.json'), houses, places })
