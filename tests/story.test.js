@@ -262,13 +262,16 @@ describe('the drive to the refinery', () => {
   })
 })
 
+// (the mission with the whistleblower met and the warehouse opened by the guard: tests/tipster.test.js has that part)
+const ready = o => ({ ...freshNaste(), tip: 'sedd', open: true, ...o })
+
 describe('Välkommen till familjen', () => {
   const { site } = buildPlan({ story: true }), env = createEnv(site, cultGround)
   // (the ground knows of the mission only while it is played)
   const look = (x, y, z) => { const [mx, my, mz] = onShip(0, 0, 8); return shipShot({ x, y, z, yaw: Math.atan2(-(mx - x), -(mz - z)), pitch: Math.atan2(my - y, Math.hypot(mx - x, mz - z)) }) }
 
   test('played through: shut in, up on the roof for the picture, down over the bridge, to the meeting, and out', () => {
-    const kept = freshNaste(), steps = [], M = createNaste(kept, { onStep: s => steps.push(s) }), mid = (STORE.z0 + STORE.z1) / 2
+    const kept = ready(), steps = [], M = createNaste(kept, { onStep: s => steps.push(s) }), mid = (STORE.z0 + STORE.z1) / 2
     M.begin()
     expect(M.at(STORE.x0 + 1, STORE.door.z, 0)).toBe(false); expect(M.shut).toBe(false); expect(M.barred).toBe(true)
     expect(M.at(STORE.x0 + 8, STORE.door.z, 0)).toBe(true); expect(M.shut).toBe(true); expect(M.barred).toBe(true)
@@ -284,12 +287,12 @@ describe('Välkommen till familjen', () => {
     expect(M.leave()).toBe(true); expect(M.done).toBe(true); expect(M.leave()).toBe(false); expect(steps).toEqual([...STEPS.slice(1), 'done'])
   })
   test('in again: the doors stand open, the pictures are kept, and it blinks again unless that is over', () => {
-    const kept = { ...freshNaste(), begun: true, step: 'torn', cult: 'mote' }, M = createNaste(kept); expect(nasteGoal(M.kept)).toContain('Eagle S')
+    const kept = ready({ begun: true, step: 'torn', cult: 'mote' }), M = createNaste(kept); expect(nasteGoal(M.kept)).toContain('Eagle S')
     M.shoot('skepp'); M.begin(); expect(kept.step).toBe('in'); expect(kept.photos.skepp).toBeTruthy(); expect(M.shut).toBe(false); expect(kept.cult).toBe('blink')
     // (joined, the game left on the way out: it is not to be done again, then or on any visit later)
     Object.assign(kept, { cult: 'mote', end: 'kna' }); M.begin(); expect(kept.cult).toBe('mote'); expect(M.free).toBe(true); M.leave(); M.begin(); expect(kept).toMatchObject({ cult: 'mote', end: 'kna', done: true }); expect(M.free).toBe(true)
   })
-  test('refused a view, the goal says to climb', () => { const M = createNaste(freshNaste()); expect(nasteGoal(M.kept)).not.toContain('högre'); M.shoot('far'); expect(nasteGoal(M.kept)).toContain('högre') })
+  test('refused a view from the roof, the goal says where to stand', () => { const M = createNaste(ready({ step: 'tak' })); expect(nasteGoal(M.kept)).not.toContain('kant'); M.shoot('far'); expect(nasteGoal(M.kept)).toContain('kant') })
 
   test('on foot from the hole: to the bikes and in to the arsenic; from the ground no good picture of the ship', () => {
     const step = .5, seen = new Map(), q = [[HOLE_SPAWN.x, HOLE_SPAWN.z, ground(HOLE_SPAWN.x, HOLE_SPAWN.z)]], p = { x: 0, z: 0 }, key = (x, z) => Math.round(x / step) * 4096 + Math.round(z / step)
@@ -328,7 +331,7 @@ describe('Välkommen till familjen', () => {
     expect(shipShot({ x: STORE.x1 - 1, y: STORE.h + 1.66, z: 10, yaw: Math.PI / 2 })).toBe('none'); expect(DRUMS).toBeGreaterThan(5000)
   })
   test('the doors: open until one is inside, then shut to both sides, and the camera sees the drums', () => {
-    const M = createNaste(freshNaste()), w = createNasteWorld(M, { line() {}, photo() {}, out() {} }), out = { x: 0, z: 0 }
+    const M = createNaste(ready()), w = createNasteWorld(M, { line() {}, photo() {}, out() {} }), out = { x: 0, z: 0 }
     M.begin(); expect(w.push(STORE.x0, STORE.door.z, 0, .3, out)).toBe(false)
     M.at(STORE.x0 + 8, STORE.door.z, 0)
     expect(w.push(STORE.x0 + .3, STORE.door.z, 0, .3, out)).toBeTruthy(); expect(inStore(out.x, out.z, 0)).toBe(true)
@@ -341,7 +344,7 @@ describe('Välkommen till familjen', () => {
   })
   // the refinery with its vans, bicycles and doors, as oilworld.js puts them together, and the first of a kind standing at a pose
   const yard = () => {
-    const M = createNaste(freshNaste()), w = createNasteWorld(M, { line() {}, photo() {}, out() {}, save() {} }), mine = createEnv(site, cultGround), doors = (x, z, y, r, o) => { const p = w.push(x, z, y, r, o); o.x = p ? p.x : x; o.z = p ? p.z : z; return !!p }
+    const M = createNaste(ready()), w = createNasteWorld(M, { line() {}, photo() {}, out() {}, save() {} }), mine = createEnv(site, cultGround), doors = (x, z, y, r, o) => { const p = w.push(x, z, y, r, o); o.x = p ? p.x : x; o.z = p ? p.z : z; return !!p }
     const rides = createRides({ env: mine, indoors: noVansAt, racks: [STORY_RACK], movers: [{ push: doors }] })
     withVehicles(mine, [{ push: doors }, { push: (x, z, y, r, o, foot) => rides.push(x, z, y, r, o, rides.on, foot), under: rides.under }])
     M.begin()

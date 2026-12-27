@@ -82,8 +82,8 @@ const SAYS = {
 
 // The optional mission.models hooks replace pallet, anchor and flare geometry for the film.
 // mission: what a mission of the story's has going on here (story/nasteworld.js), or null: dress(site, ship) lays out its things
-// before they are made into meshes; start({ scene, air, site }); off(spot): not to be used now; use(spot): true if it was
-// the mission's, or { sit, yaw, pitch } to sit down (seated: there is no getting up; when it ends one stands there); gate(): somebody is at the gate, which is the mission's to let them out through; push: its people's room;
+// before they are made into meshes; start({ scene, air, site, way }); off(spot): not to be used now; use(spot): true if it was
+// the mission's, or { sit, yaw, pitch, stand } to sit down (stand: where one gets up, if not there; seated: there is no getting up; when it ends one stands there); gate(): somebody is at the gate, which is the mission's to let them out through; push: its people's room;
 // spawn: where one starts (null: inside the gate); racks: bicycle racks of its own; breath(i, dt): how high flare i burns; update(dt, clock, eyes, camera, me); control(dt, input, eyes, view): true while it has the player's hands (it sets eyes and me; view: a little turn on top), and then busy { prompt }, press() (E), quit(); under: is one below, and below(o): is that where o, a child of the scene, belongs
 // ground, where nothing of the refinery is seen; shut(o, y, r): what it keeps shut now, for finding the way (oilway.js), and lift(): its lift, if one may take it; chant: how loud they sing there; dispose()
 // day: it is day the whole visit: sun and shadows, lamps lit only indoors, the flares only smoke, and the arsenic is gone. skyMaps: the clouds' pictures for it
@@ -243,7 +243,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     if (!s) return false
     const done = mission?.use(s)
     if (done?.sit) {
-      saved = { x: done.sit[0], y: me.y, z: done.sit[2] }; sitting = { id: s.id, at: done.sit, held: true, kneel: !!done.kneel }
+      saved = { x: done.stand?.x ?? done.sit[0], y: me.y, z: done.stand?.z ?? done.sit[2] }; sitting = { id: s.id, at: done.sit, held: true, kneel: !!done.kneel }
       clearPose()
       if (done.kneel && !reduce) {
         pose.kind = 'kneelDown'; pose.t = 0; pose.kicked = false
@@ -559,7 +559,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     scene.clear()
   }
   // (a seat's place is given in the building's frame)
-  mission?.start({ scene, air, site, reduce, rides, sound: (...a) => onSound?.(...a) })
+  mission?.start({ scene, air, site, reduce, rides, way, sound: (...a) => onSound?.(...a) })
   for (const s of site.spots) if (s.sit) s.at = s.seat ? [s.x + s.sit[0], s.y + s.sit[1], s.z + s.sit[2]] : [s.x + (s.sit[0] - 10.7), s.y + 1.25, s.z + (s.sit[2] + 1.1)]
   say(true)
   return {

@@ -41,3 +41,10 @@ export function drawBoard(c, title, rows, foot = '') {
   rows.slice(0, 4).forEach(([a, b, mine], i) => { const y = 128 + i * 56; g.fillStyle = mine ? '#8fe0a8' : '#efeadb'; g.font = '600 38px Rubik, sans-serif'; g.textAlign = 'left'; g.fillText(`${i + 1}. ${a}`, 54, y); g.textAlign = 'right'; g.fillText(b, W - 54, y) })
   g.fillStyle = '#b9b4a4'; g.font = '500 25px Rubik, sans-serif'; g.textAlign = 'center'; g.fillText(foot, W / 2, H - 28, W - 40)
 }
+// what the television in the changing room shows: the safety film about to begin, or its last picture, left on (tipworld.js)
+export function drawTelly(c, over = false) {
+  const W = c.width = 640, H = c.height = 360, g = c.getContext('2d'); g.fillStyle = over ? '#bc372a' : '#f1e6c8'; g.fillRect(0, 0, W, H)
+  g.textAlign = 'center'; g.fillStyle = over ? '#f1e6c8' : '#1f4f9c'; g.font = '800 84px Rubik, sans-serif'; g.fillText('SÄKERHET', W / 2, 150, W - 60)
+  g.font = '700 34px Rubik, sans-serif'; g.fillStyle = over ? '#f1e6c8' : '#e0762c'; g.fillText(over ? 'Det är ditt eget fel.' : 'En film för alla som ska hem', W / 2, 220, W - 60)
+  g.fillStyle = 'rgba(0,0,0,.16)'; for (let y = 0; y < H; y += 6) g.fillRect(0, y, W, 2)
+}
