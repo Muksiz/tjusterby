@@ -12,7 +12,7 @@
 export const YARDS = [
   { id: 'norrsken', name: 'Norrsken Plast', tip: 'Här blir gas till små vita korn, och kornen blir allt du äger',
     x: 540, z: 1655, a: -Math.PI * 24 / 180, gate: [40, -58, Math.PI], half: 3.4,
-    poly: [[-33, -37], [15, -40], [21, -62], [51, -62], [56, -50], [58, -20], [66, -8], [66, 6], [59, 17], [59, 33], [40, 44], [8, 50], [-36, 57], [-57, 57], [-57, 36], [-43, 14], [-40, -10]] },
+    poly: [[-33, -37], [15, -40], [21, -62], [51, -62], [56, -50], [58, -20], [66, -8], [66, 6], [59, 17], [59, 33], [40, 44], [8, 50], [-36, 57], [-57, 57], [-57, 36], [-42, 14], [-39.4, -10]] },
   { id: 'krossus', name: 'Krossus grus och sten', tip: 'Berg in, grus ut. Alla storlekar utom den du behöver',
     x: 375, z: 1475, a: 0, gate: [-3, 3, .35], half: 3.4, dump: { key: 'skoldvik', from: [1, 16], to: [-4, -13] },
     poly: [[-30, -10], [-20, -24], [-4, -32], [14, -26], [26, -13], [18, -3], [9, 4], [1, 8], [-6, 11], [-13, 9], [-20, 4], [-28, 1]] },
@@ -50,7 +50,7 @@ export const yardSights = () => YARDS.map(y => {
   const b = yardBox(y), [x, z] = yardAt(y, (b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2)
   return { id: y.id, name: y.name, tip: y.tip, x, z, a: y.a, w: b.x1 - b.x0, d: b.z1 - b.z0, yard: true }
 })
-// how far (u, v) is outside a polygon; 0 inside it
+// how far (u, v) is outside a polygon; inside it, less than nothing: how far in, negative
 export function outside(P, u, v) {
   let inn = false, best = 1e9
   for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
@@ -58,7 +58,7 @@ export function outside(P, u, v) {
     best = Math.min(best, Math.hypot(u - ax - dx * t, v - az - dz * t))
     if ((az > v) !== (bz > v) && u < ax + (v - az) / (bz - az) * (bx - ax)) inn = !inn
   }
-  return inn ? 0 : best
+  return inn ? -best : best
 }
 // a yard's way in as one of cityaprons.js's lots: a small one of its own inside the yard, its front on the yard's edge
 export const GATE_W = 11, GATE_D = 8
@@ -68,7 +68,9 @@ export const gateLots = () => YARDS.filter(y => y.gate).map(y => {
 })
 // how high a yard's paving lies over the ground under it (what drives on open ground is held this high too: infra.js)
 export const PAVED = .1
-const EASE = 9
+// (its level ground reaches FLUSH past its edge and eases out over EASE; close by a road, NEAR or less from its edge, the ground
+// is left as it is and the yard stands on a wall instead, its level ending IN inside the edge: no bank to squeeze in between)
+const EASE = 9, FLUSH = 1.2, IN = 3, NEAR = 4, CLEAR = 9
 const smooth = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t) }
 // the ground with the yards level: h the ground, tops: each yard's paving (by id), roadD the distance to the roads
 export function yardGround(h, tops, roadD) {
@@ -77,7 +79,8 @@ export function yardGround(h, tops, roadD) {
     let g = h(x, z)
     for (const { y, c, R, top } of list) {
       if (Math.abs(x - c[0]) > R || Math.abs(z - c[1]) > R) continue
-      const e = outside(y.poly, ...yardUV(y, x, z)), k = e <= 1.2 ? 1 : smooth(1 - (e - 1.2) / EASE) * Math.min(1, Math.max(0, roadD(x, z)) / 2)
+      const e = outside(y.poly, ...yardUV(y, x, z)), rd = e < -IN ? CLEAR : roadD(x, z), far = smooth((rd - NEAR) / (CLEAR - NEAR))
+      const lim = -IN + (FLUSH + IN) * far, k = e <= lim ? 1 : smooth(1 - (e - lim) / (2.4 + (EASE - 2.4) * far)) * (e < 0 ? 1 : Math.min(1, Math.max(0, rd) / 2))
       if (k > 0) g += (top - g) * k
     }
     return g

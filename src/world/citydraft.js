@@ -79,6 +79,12 @@ export const PARKS = {
   runeberg: [-26.4, -23.2, 57.5, 69],
 }
 
+// Näsebacken's woods: the hill and the ground round the cemetery between the roads and the river, and the slope west of
+// Gamla Helsingforsvägen (the cemetery's own trees: cityscene.js)
+export const NASE_WOODS = [
+  [[1618, 350], [1628, 340], [1648, 313], [1684, 309], [1694, 314], [1699, 330], [1697, 343], [1680, 352], [1668, 357], [1640, 369], [1618, 372]],
+  [[1608, 311.5], [1625, 306.5], [1637, 317.4], [1632, 325], [1620, 331.7], [1603, 326], [1597, 321.6]],
+]
 export const CEMETERY = [[1646, 341], [1655, 339], [1662, 341], [1663.5, 347], [1654, 355.5], [1641, 362], [1630, 366], [1628.5, 361], [1634, 351.5]]
 // The two big stores' lots, laid out to the roads beside them: at, a: the lot's middle and turn (its front, +z, to the
 // parking); w, d: the ground kept clear; poly: the asphalt in its own frame, run in under the roads' edges; gates: where
@@ -444,6 +450,7 @@ export function draftGround(idx, G, KIND, wlev, W, moves = {}) {
     if (Object.values(PARKS).some(b => inBox(p, b))) idx[i] = KIND.park
     else if (segD(px, pz) < 9) idx[i] = segD(px, pz) < 5 ? KIND.golf : KIND.meadow
     else if (inPoly(px, pz, CEMETERY)) idx[i] = KIND.cemetery
+    else if (CITY === 'b' && NASE_WOODS.some(P => inPoly(px, pz, P))) idx[i] = KIND.forest
     else if (((px - HILL.x) / HILL.rx) ** 2 + ((pz - HILL.z) / HILL.rz) ** 2 < 1.25) idx[i] = KIND.park
     else if (inBox(p, [-92, -75, 4, 47])) idx[i] = KIND.yard
     else if (town.some(b => inBox(p, b))) idx[i] = KIND.yard

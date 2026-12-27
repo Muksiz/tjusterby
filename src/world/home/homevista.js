@@ -195,7 +195,7 @@ export function farTrees(vista, clears, roadD, houses, { low = false } = {}) {
     const apart = Math.min(low ? 12 : 9.5, 3.7 + d * .0075), n = Math.floor(6.2832 * d / apart)
     for (let k = 0; k < n; k++) {
       const a = (k + r()) / n * 6.2832, e = d + r() * apart, x = Math.cos(a) * e, z = Math.sin(a) * e, b = r(), s = r.range(.72, 1.28), t = r() * 6.28
-      if (!wooded(x, z) || d < 430 && roadD(x, z) < 2.5 || !clears(x, z, y(x, z) + (b < .24 ? 11 : 14.5) * s) || spots.some(h => Math.abs(h.at[0] - x) + Math.abs(h.at[1] - z) < 9)) continue
+      if (!wooded(x, z) || y(x, z) < vista.sea || d < 430 && roadD(x, z) < 2.5 || !clears(x, z, y(x, z) + (b < .24 ? 11 : 14.5) * s) || spots.some(h => Math.abs(h.at[0] - x) + Math.abs(h.at[1] - z) < 9)) continue
       out.push({ x, z, kind: b < .24 ? 2 : b < .66 ? 0 : 1, s, a: t, d: e })
     }
     d += apart

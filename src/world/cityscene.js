@@ -2,11 +2,11 @@
 // trees, the quays, the cemetery, Borgbacken's ramparts, Kokonbacken
 import * as THREE from 'three/webgpu'
 import { part, merge, box, cyl, cone, ball, mesh, signMesh, MAT } from './kit.js'
-import { CITY, PARKS, CEMETERY, HILL, KOKON, A0, xz, inPoly, ASSA, KGUPI, lotXZ } from './citydraft.js'
+import { CITY, PARKS, CEMETERY, NASE_WOODS, HILL, KOKON, A0, xz, inPoly, ASSA, KGUPI, lotXZ } from './citydraft.js'
 import '../assets/buildings/citymodels.js'
 import '../assets/buildings/industry.js'
 
-export function cityScene(scene, yAt, lotY = null, roadD = null, N = null) {
+export function cityScene(scene, yAt, lotY = null, roadD = null, N = null, laneD = null) {
   const g = new THREE.Group(), P = []
   g.name = 'citydraft'
   const top = (x, z) => Math.max(yAt(x, z), yAt(x + .8, z), yAt(x - .8, z), yAt(x, z + .8), yAt(x, z - .8))
@@ -69,6 +69,7 @@ export function cityScene(scene, yAt, lotY = null, roadD = null, N = null) {
     if (Math.round((v - 5) / 2) % 4 === 1) { const [lx, lz] = xz(-30.9, v); P.push(part(cyl(.07, .1, 3.2, 6), 0x2f3336, { x: lx, y, z: lz }), part(ball(.25, 1), 0xfff2c8, { x: lx, y: y + 3.3, z: lz })) }
   }
   for (const v of [22, 40, 45]) { const [x, z] = xz(-32.6, v); P.push(part(cyl(.05, .05, 2.2, 6), 0xe8e4da, { x, y: 1.75, z }), part(cone(1.4, .8, 8), [0xc8402f, 0xf1e8d2, 0x2f6b4a][v % 3], { x, y: 3.7, z }), part(cyl(.5, .5, .08, 10), 0xf1e8d2, { x, y: 2.6, z })) }
+  const spruce = (x, z, h) => { const y = yAt(x, z); P.push(part(cyl(.14, .2, h * .2, 6), 0x5b4a38, { x, y: y - .2, z }), part(cone(h * .26, h * .85, 7), rnd() < .5 ? 0x2f5b34 : 0x3a6b3c, { x, y: y + h * .15, z, ry: rnd() * 6 })) }
   // Näse cemetery: a stone wall round it, rows of stones, old spruces and birches
   for (let i = 0; i < CEMETERY.length; i++) {
     const [ax, az] = CEMETERY[i], [bx, bz] = CEMETERY[(i + 1) % CEMETERY.length], L = Math.hypot(bx - ax, bz - az), m = Math.ceil(L / 2)
@@ -79,7 +80,7 @@ export function cityScene(scene, yAt, lotY = null, roadD = null, N = null) {
     const x = 1640 + i * 1.9 + j * .9, z = 350 - i * .95 + j * 1.7
     if (!inPoly(x, z, CEMETERY) || near(x, z)) continue
     const y = yAt(x, z)
-    if (j % 4 === 0) { if (i % 5 === 0) tree(x, z, 5.5, i % 2 ? 0x3f6b3a : undefined); continue }
+    if (j % 4 === 0) { const k = ((i + j / 4) % 3 + 3) % 3; if (k === 0) tree(x, z, 5.2 + rnd() * 1.4, rnd() < .4 ? 0x3f6b3a : undefined); else if (k === 1 && rnd() < .7) spruce(x, z, 6 + rnd() * 2.4); continue }
     if (rnd() < .2) continue
     if (rnd() < .75) P.push(part(box(.7, .8 + rnd() * .5, .22), [0x6d6f72, 0x8f8c84, 0x4a4c50][i * i % 3], { x, y: y - .1, z, ry: .5 })); else P.push(part(box(.14, 1.5, .14), 0xf1efe8, { x, y: y - .1, z, ry: .5 }), part(box(.7, .14, .14), 0xf1efe8, { x, y: y + .85, z, ry: .5 }))
   }
@@ -151,6 +152,16 @@ export function cityScene(scene, yAt, lotY = null, roadD = null, N = null) {
     g.add(mesh(merge(G), MAT.glass, { shadow: false }))
     const s = signMesh('BORGÅ BUSSTATION', 9, .95, { w: 768, h: 80, bg: '#2f63a6', fg: '#fff', font: '700 56px Rubik, sans-serif', double: true }), [sx, sz] = xz(22.6, 19.4)
     s.position.set(sx, y0 + 3.85, sz); s.rotation.y = A0 - Math.PI / 2; g.add(s)
+  }
+  // Näsebacken's leafy trees, among the forest's own spruces: off the roads, the small roads, the cemetery and the boulder
+  if (CITY === 'b' && roadD && laneD) {
+    const xs = NASE_WOODS[0].map(p => p[0]), zs = NASE_WOODS[0].map(p => p[1])
+    for (let z = Math.min(...zs); z < Math.max(...zs); z += 3.5) for (let x = Math.min(...xs); x < Math.max(...xs); x += 3.5) {
+      const px = x + (rnd() - .5) * 2.6, pz = z + (rnd() - .5) * 2.6, h = 4.6 + rnd() * 2.2
+      if (rnd() < .22 || !inPoly(px, pz, NASE_WOODS[0]) || roadD(px, pz) < 2.6 || laneD(px, pz) < 2 || Math.hypot(px - 1694, pz - 334) < 6.5 || Math.hypot(px - 1621, pz - 362) < 11) continue
+      if ([[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([u, v]) => inPoly(px + u, pz + v, CEMETERY))) continue
+      tree(px, pz, h, [0x4f8a3c, 0x5f9a42, 0x6fa84a, 0x457d38, 0x86b356][Math.floor(rnd() * 5)])
+    }
   }
   // the big boulder on Näsebacken, where the yellow house was
   if (CITY === 'b') { const [x, z] = [1695, 334.4], y = yAt(x, z); const r = (geo, c, o) => P.push(part(geo, c, { x, y, z, ...o })); r(ball(3, 1), 0x8b8a86, { y: y + 1, sx: 1.25, sy: .85, sz: 1, ry: .5, rz: .16 }); r(ball(1.5, 1), 0x7d7c78, { x: x - 3.4, z: z + 1.6, y: y + .4, sx: 1.2, sy: .8, ry: 1.2 }); r(ball(.9, 1), 0x95938c, { x: x + 2.9, z: z + 2.2, y: y + .2, sy: .8, ry: 2 }) }

@@ -14,7 +14,7 @@ describe("the industry's yards", () => {
   })
   test('how far outside a yard a point is', () => {
     const P = [[0, 0], [10, 0], [10, 10], [0, 10]]
-    expect(outside(P, 5, 5)).toBe(0); expect(outside(P, 13, 5)).toBeCloseTo(3, 6); expect(outside(P, 13, 14)).toBeCloseTo(5, 6)
+    expect(outside(P, 5, 7)).toBeCloseTo(-3, 6); expect(outside(P, 13, 5)).toBeCloseTo(3, 6); expect(outside(P, 13, 14)).toBeCloseTo(5, 6)
   })
   test('the ground is level under the paving, eases out to the land round it, and leaves the rest alone', () => {
     const h = ground(far), xs = plant.poly.map(p => p[0]), right = Math.max(...xs)

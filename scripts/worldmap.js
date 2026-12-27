@@ -224,4 +224,6 @@ writeFileSync(join(OUT, 'meta.json'), JSON.stringify(meta))
 // (the main map's houses placed again along the town's streets, with the small roads to them: rehouse.js, which reads
 // what was just written)
 if (id === 'main') (await import('./rehouse.js')).rehouse(OUT)
+// (and the woods grown over what the map data leaves blank, round those houses: rewood.js)
+if (id === 'main') (await import('./rewood.js')).rewood(OUT)
 console.log(`wrote ${OUT}: roads ${(JSON.stringify(N).length / 1e6).toFixed(2)} MB, heights ${(hz.length / 1e6).toFixed(2)} MB, water ${(wz.length / 1e6).toFixed(2)} MB (${took()})`)
