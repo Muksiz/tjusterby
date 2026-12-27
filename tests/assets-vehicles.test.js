@@ -84,6 +84,12 @@ describe('vehicle assets', () => {
     for (const k of Object.keys(share)) expect(Math.abs(count[k] / 400 - share[k])).toBeLessThan(.08)
     expect(carParts(items).children.map(m => m.count)).toEqual(g.children.map(m => m.count))
   })
+  test('a parked car may be given its model; parked tankers are two meshes however many they are', async () => {
+    const { ROAD_MODELS, carParts } = await import('../src/assets/vehicles/car.js'), { parkedTankers } = await import('../src/assets/vehicles/tanker.js')
+    for (const [model, m] of ROAD_MODELS.entries()) expect(carParts([{ x: 3, y: 0, z: 8, model, color: 0xffffff }]).children[0].geometry).toBe(m.M.paint)
+    const g = parkedTankers([0, 5, 10].map(x => ({ x, y: 0, z: 0 })))
+    expect(g.children.map(m => m.count)).toEqual([3, 3])
+  })
   test("the Busaru: a modern car with LED lamps only, taller than the others", async () => {
     const { CARS, ROAD_MODELS, roadModel } = await import('../src/assets/vehicles/car.js')
     const box = g => new THREE.Box3().setFromBufferAttribute(g.attributes.position)
