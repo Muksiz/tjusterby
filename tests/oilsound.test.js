@@ -145,11 +145,15 @@ describe('oillisten spatial acoustics & environment classification', () => {
     expect(sOld.reverb).toBe('dry')
     expect(sOld.room.kind).toBe('oldoffice')
 
-    // 6. Van cab interior vs chase camera exterior
+    // 6. Van & driveable tanker cab interior vs chase camera exterior
     const van = { kind: 'van', x: SPAWN.x, y: 0, z: SPAWN.z, v: 10 }
     const sCab = L.sample({ eye: { x: SPAWN.x, y: 1.7, z: SPAWN.z }, yaw: 0, ride: van, outside: false })
     expect(sCab.space).toBe('cab')
     expect(sCab.occlusion).toBeGreaterThan(.5)
+    const truck = { kind: 'truck', x: SPAWN.x, y: 0, z: SPAWN.z, v: 8 }
+    const sTruckCab = L.sample({ eye: { x: SPAWN.x, y: 2.5, z: SPAWN.z }, yaw: 0, ride: truck, outside: false })
+    expect(sTruckCab.space).toBe('cab')
+    expect(sTruckCab.occlusion).toBeGreaterThan(.5)
     const sChase = L.sample({ eye: { x: SPAWN.x, y: 2.8, z: SPAWN.z + 5 }, yaw: 0, ride: van, outside: true })
     expect(sChase.space).toBe('outdoor')
     expect(sChase.occlusion).toBe(0)
@@ -325,7 +329,7 @@ describe('oilsound natural engine, pink noise, reverb bank, SFX library, and cle
       ['meow', .9, 'scold'], ['meow', 1, 'startled'], ['meow', .8, 'happy', { x: SPAWN.x + 8, y: 1, z: SPAWN.z }],
       ['purr', .9], ['hiss', .9], ['barrelTip', 150, .9], ['catJump', .6],
       ['carDoor'], ['vanStart'], ['vanHorn'], ['truckHorn', { x: SPAWN.x + 15, y: 2, z: SPAWN.z }],
-      ['airBrake', { pan: .4, gain: .8 }], ['bell'], ['freewheel'], ['lightSwitch'], ['bikeMount'], ['bump', .8],
+      ['airBrake', { pan: .4, gain: .8 }], ['bell'], ['freewheel'], ['lightSwitch'], ['tick'], ['bikeMount'], ['bump', .8],
       ['liftStart'], ['liftArrive'], ['raceStart'], ['raceGate'], ['win'],
       ['tubLaunch'], ['tubValveHit', 175], ['tubWhoosh', .9], ['tubSeam', .3], ['tubOffPipe'], ['sulphurLand'],
       ['rollBarrel', 9], ['pins', .8], ['gutter'], ['backWall'],

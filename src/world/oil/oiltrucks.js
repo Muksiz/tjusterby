@@ -7,6 +7,8 @@ import { X, Z, GATE_AT, LOTS, PARK, BARS } from './oilplan.js'
 
 // (cab, tank: how high their roofs are, to be stood on: tests/carjump.test.js)
 export const TRUCK = { front: 9.4, back: 9.4, half: 1.35, kingpin: 3.77, trailer: 10.97, cab: 5.06, tank: 4.61 }
+// where a parked one's tractor has its middle, ahead of the lot's: what is driven by hand counts from there (oildrive.js)
+export const TRACTOR = 5.5
 const BENDS = 11, SEES = 32 // (how far off a place where two ways meet a tanker looks out for others)
 // a polyline with its corners rounded, evenly spaced points half a metre apart: { p: [[x, z]...], length }
 export function route(pts, R = BENDS) {
@@ -76,7 +78,9 @@ export function routes(road = far) {
 // goes through the one north of it, so the free ones lie behind each other, and nobody is sent to one while the other is taken
 export const PARKED = [0, 1, 3, 4, 6, 7, 9, 11, 12, 14, 15, 17, 18, 20]
 const ROW = LOTS.length / 2
-export function createTrucks({ road, parked = PARKED, rnd = Math.random, count = 6 } = {}) {
+// parked: the lots that are taken; still: the ones of them whose trucks are walked round here, and not by who has them
+// to be driven (createRides)
+export function createTrucks({ road, parked = PARKED, still = parked, rnd = Math.random, count = 6 } = {}) {
   const f = [0, 0], b = [0, 0]
   const R = routes(road), free = LOTS.map((_, i) => i).filter(i => !parked.includes(i)), bars = BARS.map(() => 0), list = []
   const pick = t => {
@@ -109,7 +113,7 @@ export function createTrucks({ road, parked = PARKED, rnd = Math.random, count =
       see(t.x + Math.cos(t.h) * 6, t.z - Math.sin(t.h) * 6, t.h, 3.4, TRUCK.half, TRUCK.cab, t.v)
       see(t.tx + Math.cos(t.th) * 5, t.tz - Math.sin(t.th) * 5, t.th, 7.2, TRUCK.half, TRUCK.tank, t.v)
     }
-    for (const i of parked) {
+    for (const i of still) {
       const l = LOTS[i], m = (l.z0 + l.z1) / 2
       if (Math.abs(x - l.x) < 4 && Math.abs(z - m) < 12) { see(l.x, m + 6, -Math.PI / 2, 3.4, TRUCK.half, TRUCK.cab, 0); see(l.x, m - 3.4, -Math.PI / 2, 6, TRUCK.half, TRUCK.tank, 0) }
     }

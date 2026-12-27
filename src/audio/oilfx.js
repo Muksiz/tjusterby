@@ -490,6 +490,8 @@ export function createOilFx({ ctx, sfxOut, wetOut, noiseBuf, pinkBuf, brownBuf, 
       tone(740, { t: t + .008, a: .002, d: .018, vol: .022, to: 480, out })
     },
 
+    tick() { FX.lightSwitch() },
+
     bikeMount() {
       const t = now(), out = route(0, spaceWet(.14), 1)
       tone(560, { t, a: .003, d: .085, vol: .035, to: 440, out })

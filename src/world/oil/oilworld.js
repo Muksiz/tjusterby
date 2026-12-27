@@ -19,7 +19,8 @@ import { buildSocks } from '../../assets/oil/sock.js'
 import { buildTankers } from '../../assets/oil/tankers.js'
 import { workerParts, WORKER_H } from '../../assets/people/worker.js'
 import { merge } from '../kit.js'
-import { BARS, FLARE_AT, GATE_AT, HARBOUR, LOTS, SEA, SHIP_AT, SPAWN, X, Z, buildSteps, ground, inWild, indoorsAt, noVansAt, inside, lift, whereAt, wooded } from './oilplan.js'
+import { BARS, FLARE_AT, GATE_AT, HARBOUR, SEA, SHIP_AT, SPAWN, X, Z, buildSteps, ground, inWild, indoorsAt, noVansAt, inside, lift, whereAt, wooded } from './oilplan.js'
+import { createFlare } from './oilflare.js'
 import { createOilListener } from './oillisten.js'
 import { createOilAudio } from '../../audio/oilsound.js'
 import { PIT, UNDER, cultGround } from './oilcult.js'
@@ -30,7 +31,8 @@ import { smooth } from '../geo.js'
 import { oilWalk } from './oilway.js'
 import { UP } from '../carride.js'
 import { PARKED, TRUCK, createTrucks } from './oiltrucks.js'
-import { createRides, dieselRevs, gearOf } from './oildrive.js'
+import { createRides, gearOf, motorOf } from './oildrive.js'
+import { behind } from './oilhaul.js'
 import { CHASE_FOV, createVanChase } from './oilchase.js'
 import { buildRides } from '../../assets/oil/rides.js'
 import { NO_ZOOM } from '../zoom.js'
@@ -81,7 +83,6 @@ const SAYS = {
   switchgear: ['De brummar ”Finlandia”, lite falskt'],
   norr: ['Allt grönt. Någon har målat lamporna'],
   syd: ['Allt lugnt. Misstänkt lugnt'],
-  guard: [['Vakten', '”Jag har inte sett dig. Skriv här att jag inte har sett dig”']],
   quayhut: ['Eagle S: ”Ankare: 1. Ankare: 0. Ankare: vet ej”'],
   microscope: ['Något där nere tittar tillbaka'],
 }
@@ -178,43 +179,52 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     const near = o.filter(p => p[0] < GATE_AT.x - 18); return near.length > 2 ? [...near, [GATE_AT.x - 12, GATE_AT.z]] : undefined
   }
   const occupied = mission?.parked ?? PARKED
-  const trucks = createTrucks({ road: streetIn(), parked: occupied, count: low ? 4 : 6 }), movers = trucks.list.map(() => { const r = tankers.driving(); scene.add(r.g); return r })
-  const parked = occupied.map(i => { const r = tankers.parked(), l = LOTS[i]; r.g.position.set(l.x, 0, (l.z0 + l.z1) / 2); r.g.rotation.y = -Math.PI / 2; scene.add(r.g); return r })
+  // (the parked ones are there to be taken: createRides below)
+  const trucks = createTrucks({ road: streetIn(), parked: occupied, still: [], count: low ? 4 : 6 }), movers = trucks.list.map(() => { const r = tankers.driving(); scene.add(r.g); return r })
   const beams = buildPoints(air, trucks.list.length * 4); scene.add(beams.mesh)
   const socks = buildSocks(site.socks, air.solid); scene.add(socks.group)
   const armGeo = gateArm(), arms = BARS.map(b => { const m = new THREE.Mesh(armGeo, air.solid); m.position.set(b.x, 1, b.z + b.side * 5.2); m.rotation.order = 'YXZ'; m.rotation.y = b.side > 0 ? Math.PI : 0; scene.add(m); return m })
 
-  // Näste's own vans and bicycles, there to be taken (oildrive.js)
+  // Näste's own vans, bicycles and parked trucks, there to be taken (oildrive.js)
   progress('Tankar tjänstebilarna…'); await breathe()
   const env = createEnv(site, mission ? cultGround : ground), input = { f: 0, s: 0, run: false, jump: false, crouch: false }, spot2 = { x: 0, z: 0 }
   // (the way on foot to somewhere: footway.js. Past what moves, so before that is in it)
   const way = { walk: oilWalk(env, { shut: mission?.shut, lift: mission?.lift }), site }
   // (nobody walks through a truck or a van, but on their roofs one can stand)
   withVehicles(env, [...(mission ? [{ push: (x, z, y, r, o) => mission.push(x, z, y, r, o) }] : []), trucks, { push: (x, z, y, r, o, foot) => rides.push(x, z, y, r, o, rides.on, foot), under: (x, z, feet, o) => rides.under(x, z, feet, o) }])
-  const rides = createRides({ env, indoors: noVansAt, racks: mission?.racks, movers: [trucks, ...(mission ? [{ push: (x, z, y, r, o) => { const p = mission.push(x, z, y, r, o); o.x = p ? p.x : x; o.z = p ? p.z : z; return !!p } }] : [])] })
-  const carts = buildRides(air, rides.list, { low })
+  const rides = createRides({ env, lots: occupied, indoors: (x, z, y, q) => q.kind === 'truck' ? indoorsAt(x, z, y) : noVansAt(x, z, y), racks: mission?.racks, movers: [trucks, ...(mission ? [{ push: (x, z, y, r, o) => { const p = mission.push(x, z, y, r, o); o.x = p ? p.x : x; o.z = p ? p.z : z; return !!p } }] : [])] })
+  const carts = buildRides(air, rides.list, { low, tankers })
   scene.add(carts.group); throws.push(carts)
 
   // the sun's shadows: what stands, once; what moves, laid under it every frame
-  const shades = day ? buildVehicleShades(air, trucks.list.length * 2 + rides.list.length) : null
+  let untaken = 0
+  const shades = day ? buildVehicleShades(air, trucks.list.length * 2 + rides.list.reduce((n, q) => n + (q.K.H ? 2 : 1), 0)) : null
   if (day) {
     scene.add(shades.mesh)
+    await breathe(); sunShadows()
+  }
+  // (again when a parked truck has been taken, or put back: untaken)
+  function sunShadows() {
+    untaken = rides.list.reduce((n, q) => n + (q.K.H && !q.moved ? 1 : 0), 0)
     if (renderer) {
-      await breathe(); scene.updateMatrixWorld(true)
+      scene.updateMatrixWorld(true)
       const casters = pieces.flatMap(p => [[p.main, 'solid'], [p.near ? null : p.fine, 'solid'], [p.grate, 'grate']]).filter(([m]) => m).map(([m, kind]) => ({ geometry: m.geometry, matrix: m.matrixWorld, kind }))
-      for (const r of parked) casters.push({ geometry: r.units[0].children[0].geometry, matrix: r.units[0].matrixWorld, kind: 'solid' })
+      for (const c of carts.parked()) casters.push({ ...c, kind: 'solid' })
       air.day.drawShadows(renderer, [...casters, ...plants.casters()])
     }
   }
 
-  // (outside: the van one drives is seen from behind)
+  // (outside: the van or truck one drives is seen from behind)
   const chase = createVanChase({ env, rides, movers: mission ? [trucks, { push: (x, z, y, r, o) => mission.doors(x, z, y, r, o) }] : [trucks] })
   let outside = false
 
   // ---------- the visitor ----------
   const me = createClimber(mission?.spawn ?? SPAWN), exposure0 = renderer?.toneMappingExposure ?? 1
-  let sitting = null, saved = null, exiting = false, hintKey = '', drag = null, surge = 0, honked = 0, fineFar = low ? 75 : 135, rigSeen = low ? 1 : .5, eased = 0, unlooked = 9, wasQ = false, ticked = 0
-  const left = [], standsInWay = q => q.y < 3 && trucks.waits(q.x, q.z)
+  let sitting = null, saved = null, exiting = false, hintKey = '', drag = null, blown = -9, honked = 0, fineFar = low ? 75 : 135, rigSeen = low ? 1 : .5, unlooked = 9, wasQ = false, ticked = 0
+  // (what stands about for the tankers to stop for: { x, z, y, r }, a truck and its trailer as a row of them)
+  const left = [], rows = rides.list.map(q => q.K.H ? [0, 1, 4.5, 8, 11.5].map(d => ({ d, x: 0, z: 0, y: 0, r: 1.7 })) : null)
+  const rowOf = q => { for (const o of rows[q.id]) { o.y = q.y; if (o.d) behind(q, q.K.H, o.d, 0, o); else { o.x = q.x; o.z = q.z } } return rows[q.id] }
+  const standsInWay = q => q.y < 3 && (q.K.H ? rowOf(q).some(o => trucks.waits(o.x, o.z, o.r)) : trucks.waits(q.x, q.z))
   const eyes = new THREE.Vector3(me.x, me.y + BODY.eye, me.z), aim = new THREE.Vector3(), seatEye = new THREE.Vector3(), euler = new THREE.Euler(0, 0, 0, 'YXZ'), cab = new THREE.Euler(0, 0, 0, 'YZX'), head = new THREE.Quaternion(), player = { x: 0, y: 0, z: 0 }
   const pose = {
     kind: null, t: 0, side: -1, kicked: false,
@@ -238,6 +248,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
 
   // (a mission's own come before the rest, but have to be looked at)
   const looked = (s, d) => d < .5 || (-Math.sin(me.yaw) * (s.x - me.x) - Math.cos(me.yaw) * (s.z - me.z)) / d > .5
+  const flare = createFlare()
   const nearSpot = () => { let best = null, bd = 1e9; for (const s of site.spots) { let d = Math.hypot(me.x - s.x, me.z - s.z); if (d > s.r || Math.abs(me.y - s.y) > 1.6 || mission?.off(s)) continue; if (s.clue) { if (!looked(s, d)) continue; d -= 9 } if (d < bd) { bd = d; best = s } } return best }
   const ladder = () => me.on || me.move || me.legs.h > 1 ? null : env.ladderAt(me.x, me.z, me.y)
   function standUp() { if (mission?.busy) return mission.quit(); if (!sitting || mission?.seated) return false; sitting = null; if (saved) { Object.assign(me, saved); saved = null } say(true); return true }
@@ -269,7 +280,11 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     else if (done) { /* the mission's */ }
     else if (s.id === 'exit') leave()
     else if (s.sit) sitDown(s)
-    else if (s.id === 'flare') { surge = 9; emit('flareUp'); told(['', 'Så där gör man inte. Men snyggt blev det'], 6) }
+    else if (s.id === 'flare') {
+      // (pressed again and again the roar of it is not laid upon itself, and nothing more is said)
+      if (flare.k < .1) told(['', 'Så där gör man inte. Men snyggt blev det'], 6)
+      flare.press(); emit('tick'); if (u.time.value - blown > 2.5 || u.time.value < blown) { blown = u.time.value; emit('flareUp') }
+    }
     else if (SAYS[s.id]) { joke(s.id, 7); if (PROP_SFX[s.id]) emit(PROP_SFX[s.id]) }
     say(true)
     return true
@@ -291,13 +306,13 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     // (Q held since before does nothing until pressed again; a van is seen as the last car was)
     const fx = eyes.x, fy = eyes.y, fz = eyes.z, fyaw = me.yaw, fpitch = me.pitch
     const side = (fx - q.x) * Math.sin(q.h) + (fz - q.z) * Math.cos(q.h) >= 0 ? 1 : -1
-    wasQ = true; outside = q.kind === 'van' && carView.outside; chase.reset()
+    wasQ = true; outside = q.kind !== 'bike' && carView.outside; chase.reset()
     rides.enter(q); carts.ride(q); unlooked = 9; me.on = me.move = me.aboard = null; me.gx = me.gz = 0
-    const targetYaw = q.h - Math.PI / 2, targetPitch = q.kind === 'van' ? -.05 : -.16
+    const targetYaw = q.h - Math.PI / 2, targetPitch = q.kind !== 'bike' ? -.05 : -.16
     Object.assign(me, { x: q.x, z: q.z, y: q.y, yaw: targetYaw, pitch: targetPitch })
     clearPose()
     if (!instant && !reduce) {
-      pose.kind = q.kind === 'van' ? 'vanIn' : 'bikeIn'; pose.t = 0; pose.side = side; pose.kicked = false
+      pose.kind = q.kind !== 'bike' ? 'vanIn' : 'bikeIn'; pose.t = 0; pose.side = side; pose.kicked = false
       Object.assign(pose.from, { x: fx, y: fy, z: fz, yaw: fyaw, pitch: fpitch })
       carts.eyes(seatEye)
       Object.assign(pose.to, { x: seatEye.x, y: seatEye.y, z: seatEye.z, yaw: targetYaw, pitch: targetPitch })
@@ -307,12 +322,12 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
         else { bikeMount(0, pose.from, pose.to, side, pose.now); q.lean = -side * .14 }
       }
     }
-    if (q.kind === 'van') { emit('carDoor'); if (!instant) emit('vanStart') } else emit('bikeMount')
+    if (q.kind !== 'bike') { emit('carDoor'); if (!instant) emit('vanStart') } else emit('bikeMount')
     say(true)
   }
-  // C in a van: from behind it, or from the driver's seat, both looking ahead, as in the player's own car. Whether it did
+  // C in a van or a truck: from behind it, or from the driver's seat, both looking ahead, as in the player's own car. Whether it did
   function toggleView() {
-    if (rides.on?.kind !== 'van' || mission?.seated) return false
+    if (!rides.on || rides.on.kind === 'bike' || mission?.seated) return false
     clearPose()
     carView.outside = outside = !outside; chase.reset(); unlooked = 9; me.yaw = rides.on.h - Math.PI / 2; me.pitch = -.05
     return true
@@ -324,14 +339,14 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     const yaw = me.yaw; Object.assign(me, createClimber({ ...p, yaw, pitch: clamp(me.pitch, -.4, .4) })); me.smooth = 0; carts.ride(null); outside = false
     clearPose()
     if (!reduce && !wasOutside) {
-      pose.kind = q.kind === 'van' ? 'vanOut' : 'bikeOut'; pose.t = 0; pose.side = side; pose.kicked = false
+      pose.kind = q.kind !== 'bike' ? 'vanOut' : 'bikeOut'; pose.t = 0; pose.side = side; pose.kicked = false
       Object.assign(pose.from, { x: fx, y: fy, z: fz })
       Object.assign(pose.to, { x: me.x, y: me.y + BODY.eye, z: me.z })
       // (the van gives under one by itself: oildrive.js enter, exit)
       if (pose.kind === 'vanOut') vanExit(0, pose.from, pose.to, side, pose.now)
       else bikeDismount(0, pose.from, pose.to, side, pose.now)
     }
-    if (q.kind === 'van') emit('carDoor')
+    if (q.kind !== 'bike') emit('carDoor')
     say(true)
     return true
   }
@@ -347,23 +362,25 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     onState?.({
       sitting: sitting?.id ?? null, exit: EXIT,
       keys: rides.on ? 'F' : ride ? 'EF' : 'E', out: !!rides.on,
-      prompt: rides.on ? rides.on.kind === 'van' ? 'Kliv ur' : 'Kliv av' : ride ? ride.kind === 'van' ? 'Kör' : 'Cykla' : climb ? l.end === 'foot' ? 'Klättra upp' : 'Klättra ner' : s?.label ?? null, promptId: sitting ? 'stand' : rides.on || ride ? 'ride' : climb ? 'ladder' : s?.id ?? null,
+      prompt: rides.on ? rides.on.kind !== 'bike' ? 'Kliv ur' : 'Kliv av' : ride ? ride.kind !== 'bike' ? 'Kör' : 'Cykla' : climb ? l.end === 'foot' ? 'Klättra upp' : 'Klättra ner' : s?.label ?? null, promptId: sitting ? 'stand' : rides.on || ride ? 'ride' : climb ? 'ladder' : s?.id ?? null,
     })
   }
   const CONTROL_TURN = 0
 
   // at the wheel, or in the saddle
   function riding(clock, dt) {
-    const q = rides.on, van = q.kind === 'van', k = keys.held, h0 = q.h, horn = k.has('turnL')
+    const q = rides.on, van = q.kind !== 'bike', k = keys.held, h0 = q.h, horn = k.has('turnL')
     unlooked += dt
     if (mission?.seated) { input.f = input.s = 0; input.run = false }
     // (somebody in the van who wants to drive as well: Bensa, story/sideworld.js)
     input.pull = van && !mission?.seated && mission?.paws?.(dt, q, input.s) || 0
-    const e = rides.drive(input, dt)
+    const held = q.brake, e = rides.drive(input, dt)
+    // (a truck's brakes let their air out as they are let go of, when it has nearly stopped)
+    if (q.kind === 'truck' && held && !q.brake && Math.abs(q.v) < 2.5) emit('airBrake')
     if (e.hit) emit('bump', Math.min(1, e.hit / 9))
     if (e.fell) emit('bump', .7); else if (e.land > .5) emit('bump', Math.min(.3, e.land * .12))
     if (e.gate) mission?.gate()
-    if (horn && !wasQ) { q.horn = .5; emit(van ? 'vanHorn' : 'bell') }
+    if (horn && !wasQ) { q.horn = .5; emit(q.kind === 'truck' ? 'truckHorn' : van ? 'vanHorn' : 'bell') }
     wasQ = horn
     if (!van && Math.abs(q.v) > .8 && !input.f && (ticked += Math.abs(q.v) * dt) > .24) { ticked = 0; emit('freewheel') }
     // (the head goes with the car; left alone, it looks ahead again)
@@ -464,14 +481,14 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     }
     camera.position.copy(eyes)
     if (!rides.on) euler.set(me.pitch + (taken ? view.pitch : 0), me.yaw + (taken ? view.yaw : 0), (taken ? view.roll : 0) + extraRoll)
-    if (outside) { camera.up.set(0, 1, 0); camera.lookAt(aim) } else { camera.quaternion.setFromEuler(euler); if (rides.on?.kind === 'van') camera.quaternion.premultiply(head.setFromEuler(cab)) }
+    if (outside) { camera.up.set(0, 1, 0); camera.lookAt(aim) } else { camera.quaternion.setFromEuler(euler); if (rides.on && rides.on.kind !== 'bike') camera.quaternion.premultiply(head.setFromEuler(cab)) }
     camera.near = .08; camera.far = 9000; camera.updateProjectionMatrix(); camera.updateMatrixWorld()
     u.px.value = 2 * Math.tan(camera.fov * Math.PI / 360) / viewHeight(el)
     u.time.value = reduce ? clock * .4 : clock
     u.winter.value = conditions.winterK ?? (winter ? 1 : 0)
     const rain = conditions.weather?.rain ?? 0; u.wet.value += ((day ? .1 + Math.min(1, rain) * .9 : .7 + Math.min(1, rain) * .3) - u.wet.value) * Math.min(1, dt)
-    // the flares burn unevenly, each in its own time, and higher when somebody has pressed the button
-    surge = Math.max(0, surge - dt); eased += ((surge > 0 ? 1 : 0) - eased) * Math.min(1, dt * (surge > 0 ? 2.5 : .8))
+    // the flares burn unevenly, each in its own time, and higher the more somebody presses the button
+    flare.step(dt)
     mission?.update(dt, clock, eyes, camera, me, rides.on, { back: k.has('back'), outside })
     // (up from one's knees, the head from where it was)
     if (sitting?.held && !mission.seated) {
@@ -486,12 +503,12 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
       } else if (!knelt) me.rising = me.y + BODY.eye - fy
     }
     const t = clock, calm = reduce ? .25 : 1
-    for (let i = 0; i < 2; i++) u.fire[i].value = (.95 + calm * (.09 * Math.sin(t * 2.3 + i * 4) + .07 * Math.sin(t * 5.1 + i) + .05 * Math.sin(t * 11.7 + i * 2)) + (i ? .15 : 0) * Math.sin(t * .13)) * (1 + eased * 1.5)
+    for (let i = 0; i < 2; i++) u.fire[i].value = (.95 + calm * (.09 * Math.sin(t * 2.3 + i * 4) + .07 * Math.sin(t * 5.1 + i) + .05 * Math.sin(t * 11.7 + i * 2)) + (i ? .15 : 0) * Math.sin(t * .13)) * flare.force
 
     // the trucks
-    player.x = me.x; player.y = me.y; player.z = me.z; player.r = rides.on?.kind === 'van' ? 1.7 : .7
-    left.length = 0; for (const q of rides.list) if (q.moved && q !== rides.on) left.push(q)
-    trucks.update(dt, player, left); rides.update(dt, me, standsInWay); carts.update(eyes, clock, fullDetail, outside)
+    player.x = me.x; player.y = me.y; player.z = me.z; player.r = rides.on && rides.on.kind !== 'bike' ? 1.7 : .7
+    left.length = 0; for (const q of rides.list) if (q.K.H ? q.moved : q.moved && q !== rides.on) { if (q.K.H) left.push(...rowOf(q)); else left.push(q) }
+    trucks.update(dt, player, left); rides.update(dt, me, standsInWay); carts.update(eyes, clock, fullDetail, outside, rigSeen * u.px.value)
     const under = !!mission?.under
     trucks.list.forEach((q, i) => {
       const r = movers[i], on = !q.out; r.g.visible = on && !under
@@ -510,10 +527,18 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     })
     beams.send()
     if (day) {
-      rides.list.forEach((q, i) => { const van = q.kind === 'van', seen = Math.hypot(q.x - eyes.x, q.z - eyes.z) < 260 && !under; shades.set(trucks.list.length * 2 + i, q.x, q.y + .01, q.z, q.h, !seen ? 0 : van ? 5.2 : 1.7, van ? 1.9 : .16, van ? 2.2 : .85) })
+      let i = trucks.list.length * 2, n = 0
+      for (const q of rides.list) {
+        const van = q.kind === 'van', seen = Math.hypot(q.x - eyes.x, q.z - eyes.z) < 260 && !under
+        if (!q.K.H) { shades.set(i++, q.x, q.y + .01, q.z, q.h, !seen ? 0 : van ? 5.2 : 1.7, van ? 1.9 : .16, van ? 2.2 : .85) ; continue }
+        // (a truck in its place is in the picture of what stands)
+        const on = seen && q.moved; if (!q.moved) n++
+        behind(q, q.K.H, 7.3, 0, spot2)
+        shades.set(i++, q.x + Math.cos(q.h) * 1.1, q.y + .01, q.z - Math.sin(q.h) * 1.1, q.h, on ? 5.6 : 0, 2.9, 3.6); shades.set(i++, spot2.x, q.ty + .01, spot2.z, q.th, on ? 12 : 0, 2.9, 3.7)
+      }
+      if (n !== untaken) sunShadows()
       shades.send()
     }
-    for (const r of parked) { r.g.visible = !under; tankers.detail(r, Math.hypot(r.g.position.x - eyes.x, r.g.position.z - eyes.z), fullDetail ? 0 : rigSeen * u.px.value) }
     arms.forEach((m, i) => { m.rotation.x = -trucks.bars[i] * 1.35 })
 
     // Offline cameras keep the complete site, including other floors, throughout their moves.
@@ -534,7 +559,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
       const heading = me.yaw + (taken ? view.yaw : 0)
       listenArgs.rx = Math.cos(heading); listenArgs.rz = -Math.sin(heading)
     }
-    listenArgs.surge = eased; listenArgs.weather = conditions.weather ?? null
+    listenArgs.surge = Math.min(2, flare.k); listenArgs.weather = conditions.weather ?? null
     listenArgs.ride = rides.on; listenArgs.outside = outside; listenArgs.pedaling = !!input.f
     oilAudio.update(listener.sample(listenArgs), dt)
     say()
@@ -544,7 +569,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
 
   const listener = createOilListener({ steams: site.steams, hasBurner: site.chunks.has('crudeheater'), day })
   const listenArgs = { eye: eyes, rx: 1, rz: 0, surge: 0, weather: null, trucks: trucks.list, ride: null, outside: false, pedaling: false, mission }
-  const motor = { rpm: 0, load: 0, speed: 0, slack: 0, outside: false }
+  const motor = { rpm: 0, pitch: 1, load: 0, speed: 0, slack: 0, outside: false }
 
   // the map's own sky over the day, its clouds and all
   function daySky() {
@@ -587,8 +612,8 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     ride(kind, n = 0, at = null) { if (sitting) return null; const q = rides.list.filter(o => o.kind === kind)[n]; if (!q) return null; if (rides.on) rides.on = null; if (at) { const home = q.home; q.home = at; rides.park(q); q.home = home } climbIn(q, true); return q },
     gaze(turn, pitch) { if (outside) { chase.turn(-turn, -pitch); return } me.yaw += turn; me.pitch += pitch },
     get rides() { return rides }, site, way,
-    // the engine of the van one sits in (audio/vansound.js), or null
-    get motor() { const q = rides.on; if (q?.kind !== 'van') return null; motor.rpm = dieselRevs(q.rpm); motor.load = q.load; motor.speed = Math.abs(q.v) / 23; motor.slack = q.slack; motor.outside = outside; return motor },
+    // the engine of the van or truck one sits in (audio/vansound.js), or null
+    get motor() { const q = rides.on; return q && q.kind !== 'bike' ? motorOf(q, outside, motor) : null },
     sit(id) { if (nearSpot()?.id === id) interact() },
     // where the player is and what they have changed there, as JSON; and back to it in a place just built (story/resume.js)
     // (at the wheel, in a seat or on a ladder; on one's knees one stands up; mid-mantle lands on the deck)

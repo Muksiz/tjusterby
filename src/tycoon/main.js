@@ -93,8 +93,8 @@ prefs.folded = prefs.folded && typeof prefs.folded === 'object' ? prefs.folded :
 const carView = { get outside() { return prefs.carView === 'outside' }, set outside(on) { prefs.carView = on ? 'outside' : 'inside'; savePrefs() } }
 const savePrefs = () => { try { localStorage.setItem(PREFS, JSON.stringify(prefs)) } catch { /* private mode */ } }
 // the panel is hidden with the arrow at its top (#hidep) and brought back from the screen's left edge (#showp). The edge
-// works both ways: with the panel out, hovering it lights the edge (no tab: that arrow is the panel's own button)
-// and a click there hides the panel too. (Then the edge is left out of the tab order: #hidep does the same for the keyboard.)
+// only lights up when hovered, with no arrow and no hint: the arrow is the panel's own, there only while the panel is out.
+// It works both ways: with the panel out, a click there hides it too. (Then the edge is left out of the tab order: #hidep does the same for the keyboard.)
 // On a phone the panel is a sheet over the bottom of the map: the same arrow folds it down to its top row, the money (--peek)
 // and opens it again, as does a tap on the bar.
 let panelShown = false
@@ -105,9 +105,8 @@ const setPanel = (shown, focus) => {
   $('.game').classList.toggle('nopanel', !shown)
   $('#hidep').setAttribute('aria-expanded', String(shown))
   const edge = $('#showp'), label = shown ? 'Göm panelen' : 'Visa panelen'
-  $('#hidep').setAttribute('aria-label', label); $('#hidep').title = label
-  edge.classList.toggle('open', shown)
-  edge.setAttribute('aria-label', label); edge.title = label
+  $('#hidep').setAttribute('aria-label', label); $('#hidep').title = shown ? label : ''
+  edge.setAttribute('aria-label', label)
   edge.setAttribute('aria-expanded', String(shown))
   edge.tabIndex = shown ? -1 : 0
   if (focus) $(shown || PHONE.matches ? '#hidep' : '#showp').focus()

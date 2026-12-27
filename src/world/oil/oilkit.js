@@ -208,12 +208,12 @@ export function createSite({ lift = null, deep = false } = {}) {
       const c = (x, z, e) => { const wx = X(x, z), wz = Z(x, z); return [wx, y + oy + e + up(wx, wz), wz] }
       ch.softs.push({ at: [c(x0, z0, 0), c(x1, z1, 0), c(x1, z1, h), c(x0, z0, h)], w: 1, d: 1, r: -1, k, light: 0 }); return S
     },
-    // a bar of w by h between two points, open at its ends
-    bar(x0, y0, z0, x1, y1, z1, w, p, { h = w, fine = false } = {}) {
+    // a bar of w by h between two points, open at its ends; cap: closed there, for one thick enough to be looked into
+    bar(x0, y0, z0, x1, y1, z1, w, p, { h = w, fine = false, cap = false } = {}) {
       const b = fine ? ch.fine : ch.main, c = P(p), ax = X(x0, z0), az = Z(x0, z0), bx = X(x1, z1), bz = Z(x1, z1), ay = y0 + oy, by = y1 + oy
       let dx = bx - ax, dy = by - ay, dz = bz - az
       const l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l
-      if (L && l > 9 && Math.abs(up((ax + bx) / 2, (az + bz) / 2) - (up(ax, az) + up(bx, bz)) / 2) > .04) { const m = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]; S.bar(x0, y0, z0, ...m, w, p, { h, fine }); return S.bar(...m, x1, y1, z1, w, p, { h, fine }) }
+      if (L && l > 9 && Math.abs(up((ax + bx) / 2, (az + bz) / 2) - (up(ax, az) + up(bx, bz)) / 2) > .04) { const m = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]; S.bar(x0, y0, z0, ...m, w, p, { h, fine, cap }); return S.bar(...m, x1, y1, z1, w, p, { h, fine, cap }) }
       // (its side level, its other side up)
       let sx = -dz, sz = dx, sl = Math.hypot(sx, sz)
       if (sl < 1e-3) { sx = 1; sz = 0; sl = 1 }
@@ -223,6 +223,10 @@ export function createSite({ lift = null, deep = false } = {}) {
         const a = k === 0 ? 1 : k === 2 ? -1 : 0, e = k === 1 ? 1 : k === 3 ? -1 : 0, nx = sx * a + ux * e, ny = uy * e, nz = sz * a + uz * e, tx = sx * -e + ux * a, ty = uy * a, tz = sz * -e + uz * a
         const D = a ? W : H, T = a ? H : W, i = [[-1, 0], [1, 0], [1, 1], [-1, 1]].map(([t, end]) => b.v((end ? bx : ax) + nx * D + tx * T * t, (end ? by : ay) + ny * D + ty * T * t, (end ? bz : az) + nz * D + tz * T * t, nx, ny, nz, c))
         b.q(i[0], i[3], i[2], i[1])
+      }
+      if (cap) for (const e of [-1, 1]) {
+        const o = e < 0 ? [ax, ay, az] : [bx, by, bz]
+        b.q(...[[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([a, f]) => b.v(o[0] + sx * W * a + ux * H * f, o[1] + uy * H * f, o[2] + sz * W * a + uz * H * f, dx * e, dy * e, dz * e, c)))
       }
       return S
     },
@@ -405,14 +409,15 @@ export function createSite({ lift = null, deep = false } = {}) {
       rails.push({ ax, az, bx, bz, a: y0 + oy + up(ax, az), b: y1 + oy + up(bx, bz), h })
       return S
     },
-    // a flight of open steps, its middle line from (x0, z0) at y0 to (x1, z1) at y1, w wide; along x or z
-    stairs(x0, z0, x1, z1, y0, y1, w, { rails = 3, p = PAINT.steel, open = true } = {}) {
+    // a flight of open steps, its middle line from (x0, z0) at y0 to (x1, z1) at y1, w wide; along x or z. draw false: only what one walks on (oilstairs.js); sides: the beams along them
+    stairs(x0, z0, x1, z1, y0, y1, w, { rails = 3, p = PAINT.steel, open = true, draw = true, sides = true } = {}) {
       const ax = X(x0, z0), az = Z(x0, z0), bx = X(x1, z1), bz = Z(x1, z1)
       ramps.push({ x0: ax, z0: az, x1: bx, z1: bz, w, y0: y0 + oy + up(ax, az), y1: y1 + oy + up(bx, bz) })
+      if (!draw) return S
       const l = Math.hypot(x1 - x0, z1 - z0), dx = (x1 - x0) / l, dz = (z1 - z0) / l, nx = -dz, nz = dx, n = Math.max(2, Math.round(Math.abs(y1 - y0) / .19)), W = w / 2, run = l / n
       for (let k = 0; k < n; k++) { const t = (k + .5) / n, y = y0 + (y1 - y0) * (k + 1) / n - (k === n - 1 ? 2 * SUNK : 0), cx = x0 + (x1 - x0) * t, cz = z0 + (z1 - z0) * t, h = open ? .04 : (y1 - y0) / n + .02; S.box(cx, y - h, cz, dx ? run + .02 : w, h, dx ? w : run + .02, p, { fine: open }) }
       for (const s of [-1, 1]) {
-        S.bar(x0 + nx * W * s, y0 - .02, z0 + nz * W * s, x1 + nx * W * s, y1 - .02, z1 + nz * W * s, .05, p, { h: .26 })
+        if (sides) S.bar(x0 + nx * W * s, y0 - .02, z0 + nz * W * s, x1 + nx * W * s, y1 - .02, z1 + nz * W * s, .05, p, { h: .26 })
         if (rails & (s < 0 ? 1 : 2)) S.rail(x0 + nx * W * s, z0 + nz * W * s, x1 + nx * W * s, z1 + nz * W * s, y0, y1)
       }
       return S

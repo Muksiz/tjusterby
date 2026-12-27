@@ -113,7 +113,7 @@ export function createOilListener({ steams = [], hasBurner = true, day = false }
     const footY = ey - 1.6
     const g = ground(ex, ez)
     const alt = max(0, ey - g)
-    const inCab = ride?.kind === 'van' && !outside
+    const inCab = !!ride && ride.kind !== 'bike' && !outside
     const cultState = mission?.cult ?? null
     const isUnder = !!mission?.under
     const inPassage = !isUnder && storyIs() && !!cultState?.open && ey < -.25 && abs(ex - CONTROL.x + 12) < 12 && ez > CONTROL.z - 14 && ez < HALL.z
