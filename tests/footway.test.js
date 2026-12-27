@@ -93,6 +93,7 @@ describe('the refinery', () => {
       expect([l.x, l.z, find(walk, from, [{ ...top, r: 1 }]).there, find(walk, top, [{ x: from.x, z: from.z, y: null, r: 2 }]).there]).toEqual([l.x, l.z, true, true])
     }
   }, 60000)
+  // (the way round leads over the distillation unit's column and the roof, past the warehouse's corner)
   test('not through what the story keeps shut, and by the lift for whoever has the card', () => {
     const shut = oilWalk(env, { shut: (o, y, r) => y < STORE.door.h && barred(o, DOORWAY, -.3, .2, STORE.door.w / 2, r) })
     const inside = [{ x: STORE.x0 + 6.5, z: STORE.door.z, y: null, r: .8 }], through = w => w.points.some((p, i) => i && abs(p.z - STORE.door.z) < STORE.door.w / 2 && (w.points[i - 1].x - STORE.x0) * (p.x - STORE.x0) < 0)
