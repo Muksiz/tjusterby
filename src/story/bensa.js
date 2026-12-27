@@ -6,7 +6,7 @@
 import { BARRELS, BED, OWNER, PLATE_AT, RIM, TABLE, THEFT, floorAt, homeward, legs } from '../world/oil/oilbensa.js'
 import { PATIENCE } from './side.js'
 
-const { hypot, abs, min, max, atan2, sin, cos } = Math
+const { hypot, abs, min, max, atan2, sin, cos, exp } = Math
 
 // ror: she has the roll, and is on her way along the pipe; fat: hides in one of the barrels; tank: up on the tank; macka: sits on the
 // crates by the break spot, hungry; famnen: in the player's arms, who has the roll back; hemma: with her owner, for good.
@@ -75,7 +75,7 @@ export function createBensa(M, films, on = () => {}, rnd = Math.random) {
   // cat: where she is and what she does: 'tvattar', 'sitter', 'springer', 'gomd', 'smyger', 'ater', 'buren', 'sover'
   const B = {
     cat: { x: THEFT.x, y: 0, z: THEFT.z, a: 0, how: 'tvattar', time: 0 }, barrel: pick(), fallen: [], get food() { return food }, get playing() { return playing }, get busy() { return playing || glad >= 0 },
-    get running() { return !!run && run.how !== 'stand' }, get tail() { return M.bensa === 'fat' && !run && shy <= 0 },
+    get running() { return !!run }, get tail() { return M.bensa === 'fat' && !run && shy <= 0 },
   }
   // (food: 'bord' on the table, 'hand' in the player's, 'mark' on the ground, 'slut' eaten)
   let food = 'bord'
@@ -164,6 +164,30 @@ export function bensaAt(M) {
 }
 
 // ---------- at the wheel ----------
+// carried into a van she wants to drive: now and then she hangs on to the wheel and pulls it to one side, for a second or two,
+// until the player has steered against it long enough: homewards, unless it goes that way already. Never so hard that the player's own hands don't win
+// (from: the least speed, m/s; tires: how much sooner she lets go when steered against)
+export const PAWS = { from: 3, pull: [.45, .7], hold: [1.1, 2.1], rest: [1, 3.2], tires: 1.6 }
+export function createPaws(rnd = Math.random) {
+  const some = ([a, b]) => a + rnd() * (b - a)
+  let wait = 2, left = 0, to = 0, pull = 0
+  const P = {
+    // true in the frame she takes hold
+    grabbed: false, get pull() { return pull },
+    rest() { wait = 2; left = to = pull = 0; P.grabbed = false },
+    // v: the van's speed; s: what the player steers by, right over 0; way: which way is home (wants), 0 for either. Returns the same of hers as s
+    step(dt, v, s = 0, way = 0) {
+      P.grabbed = false
+      // (standing still, or nearly, there is nothing to it)
+      if (abs(v) < PAWS.from) { to = left = 0; wait = max(wait, 1) }
+      else if (left > 0) { if ((left -= dt * (s * to < 0 ? PAWS.tires : 1)) <= 0) { to = 0; wait = some(PAWS.rest) } }
+      else if ((wait -= dt) <= 0) { to = (way || (rnd() < .5 ? -1 : 1)) * some(PAWS.pull); left = some(PAWS.hold); P.grabbed = true }
+      pull += (to - pull) * (1 - exp(-dt * 5))
+      return pull
+    },
+  }
+  return P
+}
 // which way she wants to turn a van at (x, z), headed h: -1 left, 1 right, or 0 when it goes her way already
 export function wants(x, z, h) {
   const to = homeward(x, z), dx = to.x - x, dz = to.z - z, l = hypot(dx, dz) || 1, side = (dx * sin(h) + dz * cos(h)) / l, ahead = (dx * cos(h) - dz * sin(h)) / l

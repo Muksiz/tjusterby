@@ -3,6 +3,7 @@
 // The list of those is activities.js's, which the level's map shows too, with the odd thing more; pause.js draws it. No DOM, no three.js (tests/journal.test.js).
 import { ROOMS, UP } from '../world/bath/bathplan.js'
 import { KINDS, activitiesOf } from './activities.js'
+import { isHome } from './bensa.js'
 import { BLINK, metThem } from './naste.js'
 import { MISSIONS } from './state.js'
 import { GOALS, STEPS } from './swim.js'
@@ -29,7 +30,7 @@ const wayToHall = ({ missions: { simmaren: M } }) => [{ text: 'Ta badväskan vid
 const DONE = {
   naste: S => {
     const M = S.missions.naste, { begun, photos } = M
-    return [...mail(S), ...[[begun, HOLE], [met(M), 'Träffa visselblåsaren och skaffa arbetskläder'], [photos.fat, 'Hitta tecken på vad Eagle S ska lasta'], [photos.skepp, 'Ta en bild av Eagle S'], [metThem(M), BLINK.blink], [metThem(M), 'Knäböj för ledaren']].filter(([on]) => on).map(([, text]) => ({ text, done: true }))]
+    return [...mail(S), ...[[begun, HOLE], [met(M), 'Träffa visselblåsaren och skaffa arbetskläder'], [photos.fat, 'Hitta tecken på vad Eagle S ska lasta'], [photos.skepp, 'Ta en bild av Eagle S'], [isHome(M) || M.bensa === 'famnen', 'Ta tillbaka bilderna från katten'], [isHome(M), 'Ta hem Bensa till hennes husse'], [metThem(M), BLINK.blink], [metThem(M), 'Knäböj för ledaren']].filter(([on]) => on).map(([, text]) => ({ text, done: true }))]
   },
   simmaren: S => STEPS.slice(0, STEPS.indexOf(S.missions.simmaren.step)).map(k => ({ text: GOALS[k], done: true })),
 }

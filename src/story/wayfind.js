@@ -3,12 +3,13 @@
 // to do is activities.js's list; a mark on the map may lie out in the sea or in a wall, so what one has to walk up to is
 // said here. No DOM, no three.js (tests/wayfind.test.js).
 import { GATE_AT, CONTROL } from '../world/oil/oilground.js'
-import { BIRDS, FILMS_AT, HIDES, LANE, POSTERS, RACE, SAUNA_THINGS, FAULTS } from '../world/oil/oilside.js'
+import { BIRDS, FILMS_AT, LANE, RACE, SAUNA_THINGS, FAULTS } from '../world/oil/oilside.js'
 import { CLOTHES, DOOR, GUARD, SEAT, WAITS } from '../world/oil/oilsafety.js'
 import { HOLE, LADDER, STORE } from '../world/oil/oilstory.js'
 import { spotGoals } from '../world/oil/oilway.js'
 import { FLOAT, PORTALS, ROOMS, SPOTS, poolAt } from '../world/bath/bathplan.js'
 import { activitiesOf } from './activities.js'
+import { bensaAt, isHome } from './bensa.js'
 import { metThem } from './naste.js'
 import { filmWaits, nextFilm } from './side.js'
 import { DRAINS } from './swim.js'
@@ -32,7 +33,7 @@ const near = ({ x, z }, r, y = null) => ({ x, z, y, r })
 function mission(M) {
   if (M.done) return []
   if (M.step === 'lager') return [near(LADDER, 2, STORE.h)]
-  if (M.photos.skepp) return metThem(M) ? EXITS : [M.cult === 'tomt' || M.cult === 'mote' ? { spot: 'kna' } : { spot: 'seat', by: CONTROL }]
+  if (M.photos.skepp) return metThem(M) ? EXITS : !isHome(M) && !M.cult ? [bensaAt(M).goal] : [M.cult === 'tomt' || M.cult === 'mote' ? { spot: 'kna' } : { spot: 'seat', by: CONTROL }]
   if (M.step !== 'in') return [EDGE]
   // (to the whistleblower, whom one follows from there; in the changing room to what is next; and to the night guard)
   if (!met(M)) return [M.tip === 'torn' ? near(WAITS, 1.6, WAITS.y) : M.tip === 'rum' ? near({ x: CLOTHES.x, z: CLOTHES.z + .9 }, .5) : M.tip === 'klader' ? near({ x: SEAT.x - .9, z: SEAT.z }, .5) : near({ x: DOOR.x, z: DOOR.z + 1.3 }, .6)]
@@ -50,12 +51,6 @@ const SIDE = {
   genvagen: (K, a, M) => [K.card || M.step !== 'in' && M.step !== 'lager' ? { spot: 'rutsch' } : near(a.at, 3)],
   bowling: () => [{ spot: 'bowla', by: LANE }],
   cisternerna: (K, a) => [K.heard || K.tune ? { spot: 'cistern', by: a.at } : { spot: 'hogtalare' }],
-  bensa: K => {
-    if (!K.cat) return [{ spot: 'affisch', by: POSTERS[0] }]
-    if (K.cat === 'hungrig') return [{ spot: 'coldroom' }]
-    if (K.cat === 'famnen') return [{ spot: 'korg' }]
-    return [near(HIDES[{ efterlyst: 0, spar1: 1 }[K.cat] ?? 2], 1.8)]
-  },
   bastun: K => { const t = K.bathed ? [] : left(SAUNA_THINGS, K.sauna); return t.length ? [near(t[0], 1.3, t[0].y)] : [{ spot: 'bastu' }] },
   inspektoren: K => { const f = left(FAULTS, K.faults)[0]; return !K.vest ? [{ spot: 'vast' }] : f && !K.diploma ? [near(f, 4)] : [{ spot: 'rapport' }] },
   // (no nearer than that, or it flies)

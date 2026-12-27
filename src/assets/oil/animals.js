@@ -1,4 +1,4 @@
-// The refinery's animals in the story (story/sideworld.js), but for Bensa the cat (cat.js): the owls, the sea eagle and a pike.
+// The refinery's animals in the story (story/sideworld.js), but for Bensa the cat (cat.js): the owls and the sea eagle.
 // In metres, built with the refinery's own kit (world/oil/oilkit.js) so they take its light. Each a list of parts to hang on
 // one another: a bird faces +z with its feet at the origin.
 import { PAINT as C, createSite, paint } from '../../world/oil/oilkit.js'
@@ -7,9 +7,6 @@ const { sin, cos, PI } = Math
 export const part = fn => { const s = createSite(); s.chunk('m'); fn(s); const c = s.chunks.get('m'); return [c.main, c.fine] }
 const PUPIL = paint(0x0b0b0c, .9)
 const egg = (s, x, y, z, a, b, p, axis = 'y', n = 10) => s.lathe(x, y, z, Array.from({ length: n + 1 }, (_, i) => { const t = i / n * PI - PI / 2; return [a * cos(t), b * sin(t)] }), p, { seg: 14, axis })
-
-// a pike to give the cat
-export const pike = () => part(s => { const G = paint(0x6f7c46, .6), P = paint(0xd8d4b0, .5); s.lathe(0, 0, 0, [[0, -.36], [.03, -.3], [.06, -.12], [.062, .06], [.035, .24], [.018, .28], [0, .29]], G, { seg: 10, axis: 'x' }); for (const e of [-1, 1]) { s.bar(.27, 0, 0, .36, e * .07, 0, .02, P); s.lathe(-.27, .018, e * .026, [[0, 0], [.009, .004], [0, .009]], C.black, { seg: 6 }) } for (let k = 0; k < 8; k++) s.box(-.2 + k * .055, .03, .045, .02, .012, .02, P, { fine: true }) })
 
 // ----- birds -----
 const LOOKS = {

@@ -75,8 +75,8 @@ export function legs() {
   const all = {
     ror: along([at(THEFT.x, THEFT.z), at(250, -30.6), on(p0), on(p1), on([222, -30, p1[2]], { stop: true }), on(p2, { stop: true }), on([199.4, -58, p2[2]], { stop: true }), on(p3, { stop: true })]),
     fat: along([on(p3), on(p4), at(199.6, -105), at(204.6, -110.9), at(226, -131), at(233, -136.4)]),
-    tank: along([at(234, -142), at(233.6, -156.4), at(233.6, -163, { leap: 1.9 }), at(243.6, -165.9), at(250, -174), at(250.4, -181), at(246, -193.4), at(240, -196), at(239.6, -202, { leap: 1.9 }), at(239.6, -246.9, { stop: true }), at(246.6, -253), at(247.6, -273.9), at(247.6, -337), at(248.4, -340.9), at(242, -340.9, { leap: 1.9 }), at(226, -340.6), ...up, ...rim]),
-    macka: along([{ ...RIM }, at(HEAP.x, HEAP.z, { y: floorAt(HEAP.x, HEAP.z) + HEAP.h * .6, leap: 2.2 }), at(230.6, -337.4), at(210, -336), at(200.4, -336, { leap: 1.9 }), at(202.4, -312), at(202.4, -273.4), at(202.4, -252), at(187.6, -228.4, { stop: true }), at(172, -209), at(CRATES.x + 1.6, CRATES.z - 1.4), at(CRATES.x, CRATES.z, { y: floorAt(CRATES.x, CRATES.z) + CRATES.h, leap: .5 })]),
+    tank: along([at(234, -142), at(233.6, -156.4), at(233.6, -163, { leap: 1.9 }), at(240, -163.2), at(246.8, -166.2), at(251.4, -172), at(252.6, -179), at(251.6, -186), at(247, -194), at(240, -196.4), at(239.6, -202, { leap: 1.9 }), at(239.6, -246.9, { stop: true }), at(246.6, -253), at(247.6, -273.9), at(247.6, -337), at(248.4, -340.9), at(242, -340.4, { leap: 1.9 }), at(238, -338), at(230, -338.4), ...up, ...rim]),
+    macka: along([{ ...RIM }, at(HEAP.x, HEAP.z, { y: floorAt(HEAP.x, HEAP.z) + HEAP.h * .6, leap: 2.2 }), at(231, -337.6, { leap: .5 }), at(210, -336), at(200.4, -336, { leap: 1.9 }), at(202.4, -312), at(201.4, -275), at(201.4, -266), at(202.4, -252), at(187.6, -228.4, { stop: true }), at(172, -209), at(CRATES.x + 1.6, CRATES.z - 1.4), at(CRATES.x, CRATES.z, { y: floorAt(CRATES.x, CRATES.z) + CRATES.h, leap: .5 })]),
   }
   made.set(storyIs(), all)
   return all
