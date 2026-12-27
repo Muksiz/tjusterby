@@ -227,11 +227,10 @@ const FX = {
   flame() { noise({ f: 1500, to: 500, q: .7, a: .03, d: .5, vol: .16 }) },
   float() { const t = now(), l = lowpass(1600);[0, 4, 7, 11].forEach((k, i) => tone(degree(k), { a: .4, d: 2.6, vol: .045, t: t + i * .16, out: l })) },
   truckHorn() { const t = now(); for (const f of [185, 233]) tone(f, { type: 'sawtooth', a: .03, d: .7, vol: .05, t }) },
-  // the refinery's side missions (story/sideworld.js): paper, a lift, a valve, a pipe to slide on, barrels and cones
+  // the refinery's side missions (story/sideworld.js): paper, a lift, a pipe to slide on, barrels and cones
   page() { const t = now(); noise({ f: 3200, q: .7, d: .09, vol: .09, t }); noise({ f: 4600, q: .8, d: .12, vol: .07, t: t + .08 }) },
   liftOn() { const t = now(); noise({ type: 'lowpass', f: 420, d: .16, vol: .3, t }); tone(58, { type: 'sawtooth', a: .4, d: 3.2, vol: .05, t: t + .1, out: lowpass(320) }) },
   ding() { tone(1175, { d: .9, vol: .09 }); tone(2350, { d: .5, vol: .03 }) },
-  valve() { const t = now(); for (let k = 0; k < 4; k++) { tone(520 - k * 40, { type: 'sawtooth', to: 380 - k * 20, d: .22, a: .05, vol: .025, t: t + k * .28, out: lowpass(1500) }); noise({ f: 1800, q: 5, d: .16, vol: .06, t: t + k * .28 }) } },
   hissDown() { noise({ type: 'highpass', f: 3800, to: 900, a: .05, d: 1.8, vol: .13 }) },
   dong(f = 140, vol = .5) { const t = now(); for (const [m, d] of [[1, 1.1], [2.32, .8], [3.9, .5], [5.4, .3]]) tone(f * m, { d, vol: vol * .2 / Math.sqrt(m), t }); noise({ f: 2400, d: .04, vol: vol * .3, t }) },
   whoosh(k = 1) { noise({ f: 500, to: 1700, q: .8, a: .06, d: .26, vol: .16 * k }) },
@@ -245,14 +244,12 @@ const FX = {
   meow(k = 1) { const t = now(), l = lowpass(2600); tone(520, { type: 'sawtooth', to: 760, glide: .16, a: .05, d: .2, vol: .07 * k, t, out: l }); tone(760, { type: 'sawtooth', to: 430, glide: .42, a: .04, d: .44, vol: .08 * k, t: t + .17, out: l }) },
   purr(k = 1) { const t = now(), l = lowpass(420); for (let i = 0; i < 44; i++) tone(27 + (i % 22 < 11 ? 0 : 4), { type: 'sawtooth', d: .035, vol: .16 * k, t: t + i * .045, out: l }) },
   hiss() { noise({ type: 'highpass', f: 4200, a: .03, d: .5, vol: .16 }) },
-  spill() { const t = now(); noise({ f: 1500, to: 700, q: 1.2, d: .16, vol: .13, t }); tone(420, { to: 880, d: .07, vol: .05, t: t + .05 }) },
   stamp() { const t = now(); tone(120, { to: 60, d: .1, vol: .4, t }); noise({ f: 900, d: .06, vol: .25, t }) },
+  keys() { const t = now(); for (const [f, d, v] of [[3100, 0, .05], [4350, .05, .04], [2750, .11, .05], [5200, .16, .03], [3700, .24, .035]]) { tone(f, { t: t + d, d: .16, vol: v }); noise({ f: f * 1.3, q: 7, d: .04, vol: v, t: t + d }) } },
+  // a welding torch on a wet pipe
+  crackle(k = 1) { const t = now(); noise({ type: 'highpass', f: 3000, d: .35, vol: .05 * k, t }); for (let i = 0; i < 9; i++) noise({ f: rand(2400, 5200), q: 3, d: .018, vol: rand(.04, .12) * k, t: t + Math.random() * .4 }) },
   zip() { noise({ f: 1500, to: 4200, q: 6, a: .02, d: .38, vol: .16 }) },
   tick2() { const t = now(); tone(988, { type: 'triangle', d: .12, vol: .1, t }); tone(1480, { type: 'triangle', d: .22, vol: .1, t: t + .07 }) },
-  // the birds: how near, how big (a small owl's is higher)
-  flap(k = 1) { const t = now(); for (let i = 0; i < 6; i++) noise({ type: 'lowpass', f: 700, d: .1, vol: .2 * k, t: t + i * .2 }) },
-  hoot(k = 1, p = 1.5) { const t = now(), f = 215 + 130 * p; for (const [at, d] of [[0, .22], [.62, .12], [.86, .5]]) tone(f, { to: f * .9, a: .05, d, vol: .16 * k, t: t + at, out: lowpass(900) }) },
-  eagle(k = 1) { const t = now(); for (let i = 0; i < 6; i++) tone(2300 - i * 90, { type: 'triangle', to: 1700 - i * 70, a: .02, d: .13, vol: .07 * k, t: t + i * .17 }) },
   // Näste's vans and bicycles: a door, a horn, the bell, a bump, a freewheel's tick
   carDoor() { const t = now(); noise({ type: 'lowpass', f: 700, d: .05, vol: .16, t }); tone(88, { to: 58, d: .16, vol: .2, t: t + .16 }); noise({ type: 'lowpass', f: 420, d: .12, vol: .3, t: t + .16 }); noise({ f: 2400, q: 2, d: .03, vol: .06, t: t + .19 }) },
   vanHorn() { const t = now(); for (const f of [392, 494]) tone(f, { type: 'square', a: .01, d: .42, vol: .028, t }) },

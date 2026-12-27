@@ -37,11 +37,11 @@ describe('what is kept', () => {
 
 describe('in the levels', () => {
   test('the refinery goes on at the step it was at, and otherwise begins again', () => {
-    const kept = { ...freshNaste(), begun: true, step: 'tak', tried: true, photos: { skepp: 'x' }, cult: 'mote' }
+    const kept = { ...freshNaste(), begun: true, step: 'tak', tried: true, photos: { skepp: 'x' }, bensa: 'hemma', cult: 'mote' }
     const M = createNaste(kept); M.begin(true)
     expect([kept.step, kept.tried, kept.cult, M.shut, M.barred]).toEqual(['tak', true, 'mote', true, false])
     M.begin()
-    expect([kept.step, kept.tried, kept.cult]).toEqual(['in', false, 'blink'])
+    expect([kept.step, kept.tried, kept.cult]).toEqual(['in', false, 'mote'])
   })
   test('a swimmer out in the air is there again', () => {
     const a = createSwim({ ...freshSwim(), step: 'fritt' }, {}), b = createSwim({ ...freshSwim(), step: 'fritt' }, {})

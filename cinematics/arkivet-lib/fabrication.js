@@ -76,7 +76,13 @@ export function fabricate(g, build, { fine = true, night = true } = {}) {
       geo.setAttribute('color', new T.BufferAttribute(rgb, 3))
       g.add(new T.Mesh(geo, coat))
     }
-  for (const p of s.signs) sign(g, p.text.split('\n')[0], p.x, p.y, p.z, p.w, p.h, p.a, p.bg, p.fg)
+  for (const p of s.signs) {
+    // (a name painted on a bent side lies along it, clear of where it bulges: flat, half of it would be inside the hull)
+    const at = u => p.on?.at(u, 0) ?? 0,
+      slope = (at(p.w / 2) - at(-p.w / 2)) / p.w,
+      out = p.on ? 0.12 + Math.max(...[-0.3, -0.15, 0, 0.15, 0.3].map(u => at(u * p.w) - slope * u * p.w)) : 0
+    sign(g, p.text.split('\n')[0], p.x + Math.sin(p.a) * out, p.y, p.z + Math.cos(p.a) * out, p.w, p.h, p.a - Math.atan(slope), p.bg, p.fg)
+  }
   if (night && s.lamps.length)
     lanterns(
       g,

@@ -1,4 +1,4 @@
-// Bensa, the refinery canteen's cat (story/sideworld.js): a round red tabby, white on the muzzle, breast and paws, with a blue
+// Bensa, the cat at the refinery's main gate (story/bensaworld.js): a round red tabby, white on the muzzle, breast and paws, with a blue
 // collar. Built like the dog at home, limbs coated in single hairs (../home/fur.js), but in the refinery's own paint
 // (world/oil/oilkit.js) so she takes its light. In metres. Each part is a pair of Bufs, [skin, hairs]: the hairs are left out
 // far off, where the skin's own stripes are enough. She is drawn here facing +z and turned to +x on the way out (Fur).
@@ -192,12 +192,29 @@ export function createCat(make) {
   root.name = 'bensa'
   // (holding on: how far her trunk is raised, and her nose)
   const HIP = CAT_LEGS[2], FOOT = .246, REAR = .5, TILT = .34, DOWN = new THREE.Vector3(0, -1, 0), way = new THREE.Vector3(), back = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -REAR), cr = cos(REAR), sr = sin(REAR)
+  // sitting: her trunk steep over folded hind legs, forelegs straight down, or one of them up at her mouth. Eating: the same,
+  // let down in front till her nose is at the ground
+  function haunches(t, look, washes, eats) {
+    const lean = eats ? -.12 : .62, c = cos(lean), s = sin(lean), low = .115, to = (x, y) => [(x - HIP.x) * c - (y - HIP.y) * s + HIP.x, low + (x - HIP.x) * s + (y - HIP.y) * c], [bx, by] = to(0, 0), [nx, ny] = to(...CAT_NECK.runs), lick = sin(t * 7)
+    runs.position.set(bx, by, 0); runs.rotation.z = lean
+    legs.forEach((l, i) => {
+      const L = CAT_LEGS[i], [, sy] = to(L.x, L.y)
+      if (L.kind === 'hind') { l.rotation.set(0, 0, 1.15 - lean); l.scale.y = .62; return }
+      l.rotation.set(0, 0, -lean); l.scale.y = max(.45, min(1.35, sy / FOOT))
+      if (washes && i === 3) { l.rotation.z += washes * (1.75 + lick * .12); l.rotation.x = -washes * .28; l.scale.y = 1 + (l.scale.y - 1) * (1 - washes) - washes * .3 } 
+    })
+    tail.rotation.z = -.55 + sin(t * 1.1) * .06
+    if (eats) { head.position.set(nx - .01, ny - .1 + abs(lick) * .008, 0); head.rotation.set(0, 0, -.75); return }
+    head.position.set(nx, ny + sin(t * 1.7) * .002, 0); head.rotation.set(0, look * (1 - washes) + washes * .22, -washes * (.42 + lick * .1))
+  }
   return {
-    root, legs,
+    root, legs, head,
     // t: the clock; run: how long she has run, or 0; look: where her head turns; asleep; near: with every hair; holds: on her
     // hind legs, with her forepaws on these two (Vector3s in root's frame, left and right), as at a van's steering wheel
-    pose({ t, run = 0, look = 0, asleep = false, near = true, holds = null }) {
-      lies.visible = !run && !holds; runs.visible = !!run || !!holds; lids.visible = asleep || (!run && t % 4.7 < .13)
+    // sits: on her haunches; washes: licking a paw then, 0..1; eats: her nose down at the ground before her
+    pose({ t, run = 0, look = 0, asleep = false, near = true, holds = null, sits = false, washes = 0, eats = false }) {
+      const up = !!run || !!holds || sits || eats
+      lies.visible = !up; runs.visible = up; lids.visible = asleep || (!run && t % 4.7 < .13)
       for (const c of coats) c.visible = near
       const [hx, hy] = CAT_NECK[run || holds ? 'runs' : 'lies']
       if (holds) {
@@ -224,6 +241,7 @@ export function createCat(make) {
         return
       }
       const breath = sin(t * 1.7)
+      if (sits || eats) { haunches(t, look, washes, eats); return }
       body.scale.y = 1 + breath * .015; head.position.set(hx + (asleep ? .02 : 0), hy + breath * .002 - (asleep ? .05 : 0), 0); head.rotation.set(0, look, asleep ? -.22 : 0)
       tip.rotation.y = asleep ? 0 : sin(t * 1.3) * .1 - .1 - max(0, sin(t * .9)) ** 3 * .5
     },

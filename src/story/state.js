@@ -7,8 +7,10 @@ import { ENDS, STAGES } from './cult.js'
 import { freshCars } from './cars.js'
 import { freshMaps, restoreMaps } from './mapsheet.js'
 import { restoreSide } from './side.js'
+import { BENSA } from './bensa.js'
+import { KEYS } from './keys.js'
+import { TIP } from './tipster.js'
 import { climateOf } from '../climate.js'
-import { BIRDS } from '../world/oil/oilside.js'
 
 export const SAVE = 'tjusterby-story'
 export const TIP_AT = 14 // seconds at home before the first mission's mail comes
@@ -25,19 +27,9 @@ export const MAILS = [
       'I morse ringde en visselblåsare på Näste. De tänker göra det igen. Den här gången är det Eagle S som ska lastas.',
       'Åk ut till raffinaderiet för att snoka. Jag vill ha bilder på Eagle S och på allt som tyder på att tipset stämmer.',
       'Huvudporten kan du glömma. Enligt visselblåsaren finns det ett hål i staketet på södra sidan vid raffinaderiets gamla del.',
+      'Visselblåsaren väntar på dig högst upp i tornet i raffinaderiets sydvästra hörn. Gå dit först.',
       '/Redaktören',
       'PS. Rör ingenting. Slicka inte på något heller.',
-    ],
-  },
-  {
-    id: 'faglar', from: 'Redaktören', address: 'redaktoren@borgabladet.fi', subject: 'Naturspalten!', when: S => S.missions.naste.side.birds.length === BIRDS.length,
-    body: [
-      'Hej!',
-      'Berguv, slaguggla, lappuggla, hornuggla, pärluggla och ett bebott havsörnsbo. I ett oljeraffinaderi. Jag tappade glasögonen i bubbelpoolen.',
-      'Det blir ett helt uppslag. Rubriken blir ”De ser dig också”. Naturspalten handlade i förra veckan om en gråsparv.',
-      'Arsenikhistorien får sidan tre.',
-      '/Redaktören',
-      'PS. Det är ett skämt. Den får sidan två.',
     ],
   },
 ]
@@ -67,6 +59,8 @@ export const byDay = ({ missions: { naste } }) => naste.done && naste.slept
 // home, so it is never taken up from a save: the game starts there. carTold: the car's keys have been shown (carbox.js)
 export const freshStory = () => ({ v: 1, t: 0, tod: null, mails: {}, cars: freshCars(), carTold: false, maps: freshMaps(), follow: {}, missions: { naste: freshNaste(), simmaren: { ...freshSwim(), out: false } } })
 
+// has a story from before there was a whistleblower come as far as the warehouse, or past it?
+const past = o => o.step !== 'in' || !!o.photos?.skepp || !!o.photos?.fat || !!o.done
 // a kept story made whole (a broken one: a new one). The game starts at home, and so do the cars
 export function restoreStory(kept) {
   const S = freshStory()
@@ -77,8 +71,10 @@ export function restoreStory(kept) {
     maps: restoreMaps(kept.maps), carTold: kept.carTold === true, follow: restoreFollow(kept.follow),
     mails: Object.fromEntries(MAILS.filter(m => kept.mails?.[m.id]).map(m => [m.id, { read: !!kept.mails[m.id].read }])),
     // (a story from before the mission was made anew keeps none of its steps; one from before the cult had to be joined, and could
-    // be left some other way, has the staircase open; slept: until it was kept, coming home was the next morning; up: until it was kept, the picture was taken up there)
-    missions: { naste: STEPS.includes(o.step) ? { begun: !!o.begun, seen: !!o.seen, nightfall: !!o.nightfall, step: o.step, photos: { ...o.photos }, cult: STAGES.includes(o.cult) ? o.cult : o.cult ? 'mote' : null, end: ENDS.includes(o.end) ? o.end : null, done: !!o.done, told: !!o.told, tried: !!o.tried, up: !!(o.up ?? o.photos?.skepp), slept: !!(o.slept ?? o.done), side: restoreSide(o.side) } : fresh, simmaren: restoreSwim(kept.missions?.simmaren) },
+    // be left some other way, has the staircase open; slept: until it was kept, coming home was the next morning; up: until it was kept, the picture was taken up there;
+    // tip, open: nor had anybody to be met before the warehouse; bensa: nor had a cat to be brought home before the staircase;
+    // keys: nor was the control building shut. It once blinked up there first ('blink'), and whoever had seen it finds the door open)
+    missions: { naste: STEPS.includes(o.step) ? { begun: !!o.begun, seen: !!o.seen, nightfall: !!o.nightfall, step: o.step, photos: { ...o.photos }, cult: STAGES.includes(o.cult) ? o.cult : o.cult && o.cult !== 'blink' ? 'mote' : null, end: ENDS.includes(o.end) ? o.end : null, done: !!o.done, told: !!o.told, tried: !!o.tried, up: !!(o.up ?? o.photos?.skepp), tip: TIP.includes(o.tip) ? o.tip : past(o) ? 'sedd' : 'torn', open: !!(o.open ?? past(o)), bensa: BENSA.includes(o.bensa) ? o.bensa : o.cult || o.done ? 'hemma' : null, keys: KEYS.includes(o.keys) ? o.keys : o.cult || o.end || o.done ? 'oppen' : null, slept: !!(o.slept ?? o.done), side: restoreSide(o.side) } : fresh, simmaren: restoreSwim(kept.missions?.simmaren) },
   }
 }
 

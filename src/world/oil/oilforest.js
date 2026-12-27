@@ -14,9 +14,9 @@ export const TRAIL = [
   [[-146, 404], [-128, 407], [-108, 401], [-88, 405], [-71, 411], [-48, 408], [-34, 410], [-20, 404], [-8, 399], [-2.5, 390], [-2.5, 356], [-14, 349], [-40, 347], [-62.5, 345], [-62.5, 318], [-62.5, 291], [-60, 284]],
   [[-20, 404], [-14, 418], [-11, 427]], [[-166, 398], [-180, 402], [-192, 392], [-203, 385]], [[-62.5, 345], [-90, 349], [-125, 350], [-146, 350]], [[-108, 401], [-112, 414], [-110, 426]],
 ]
-// (path: one more, the story's: oilstory.js)
-let path = null
-const offPath = (x, z) => { let d = 99; if (path) for (let i = 1; i < path.length; i++) d = Math.min(d, dSeg(x, z, path[i - 1], path[i])); return d }
+// (paths: more of them, the story's: oilstory.js, oilkeys.js)
+let paths = []
+const offPath = (x, z) => { let d = 99; for (const p of paths) for (let i = 1; i < p.length; i++) d = Math.min(d, dSeg(x, z, p[i - 1], p[i])); return d }
 const offTrail = (x, z) => { let d = offPath(x, z); for (const p of TRAIL) for (let i = 1; i < p.length; i++) d = Math.min(d, dSeg(x, z, p[i - 1], p[i])); return d }
 export const LAAVU = { x: -11, z: 431.5 }, POND = { x: -34, z: 424, w: 17, d: 13 }
 
@@ -182,8 +182,8 @@ export function avenues(s) {
     n++
   }
 }
-export function grow(s, more = null) {
-  path = more
+export function grow(s, more = []) {
+  paths = more
   const r = rng(2026)
   // (what stands or is laid out there, a cell a metre and a half: nothing grows through it)
   const taken = new Set(), K = (x, z) => Math.floor(x / 1.5) * 4096 + Math.floor(z / 1.5), mark = (x0, x1, z0, z1) => { for (let x = x0; x <= x1 + 1.5; x += 1.5) for (let z = z0; z <= z1 + 1.5; z += 1.5) taken.add(K(Math.min(x, x1), Math.min(z, z1))) }
@@ -204,7 +204,8 @@ export function grow(s, more = null) {
   }
   // the grass, thick by the woods' edges, thin on the open lawns
   for (let x = BOX.x0; x < BOX.x1; x += 1.7) for (let z = BOX.z0; z < BOX.z1; z += 1.7) { const px = x + r() * 1.7, pz = z + r() * 1.7; if (r() < .25 + noise(mapX(px), mapZ(pz), 5, 33) && inside(px, pz) && !inWild(px, pz, -1) && pave(px, pz) > .4 && free(px, pz)) s.plant('grass', px, hill(px, pz), pz, r.range(.5, 1.15)) }
-  deep(s, r, free, tree)
+  // (dice of its own: what is built elsewhere on the site doesn't move the stones and trees one finds one's way between here)
+  deep(s, rng(2027), free, tree)
   climbers(s, r)
 }
 // the abandoned corner. Old spruces close together, pines where it is dry, birches at the light's edge; between them moss,

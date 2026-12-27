@@ -65,16 +65,6 @@ export function caption(c, lines) {
     type(c, s, 640, y, 44, paper)
   })
 }
-export function stamp(c, text, t) {
-  if (t < 0) return
-  at(c, 640, 355, 1 + 2 * (1 - clamp(t * 6)) ** 2, -0.145, () => {
-    box(c, red, -492, -84, 984, 168)
-    box(c, paper, -482, -74, 964, 148)
-    type(c, text, 0, 6, 89, red, true, 920)
-    const rnd = random(63)
-    for (let i = 0; i < 1650; i++) box(c, paper, rnd() * 984 - 492, rnd() * 168 - 84, 1 + rnd() * 5, 2)
-  })
-}
 export async function rostrum({ width, height }, cuts, paint) {
   await Promise.all(['600 44px Rubik', '78px "Alfa Slab One"'].map(f => document.fonts.load(f)))
   const canvas = Object.assign(document.createElement('canvas'), { width, height })

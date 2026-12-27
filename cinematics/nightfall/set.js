@@ -45,6 +45,8 @@ export function dress(s) {
     p.s = Math.min(.95, p.s)
   }
   s.chunk('crate')
+  s.box(crate.x, -.2, crate.z, 1.5, crate.y + .2, 1, paint(0x9a7248, .15), { solid: true })
+  for (let k = 1; k < 6; k++) s.box(crate.x, k * .21, crate.z, 1.54, .04, 1.04, paint(0x6b4a2e, .15))
   const boards = [0x896346, 0x865b37, 0x986a46, 0xa07857].map(c => paint(c, .18, { tex: 'plank' }))
   for (let i = 0; i < 8; i++) {
     const z = crate.z + (i - 3.5) * .125

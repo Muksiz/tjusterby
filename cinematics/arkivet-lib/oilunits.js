@@ -368,30 +368,6 @@ export function chimney(S, h, r, bands) {
   for (const f of [.55, 1]) for (let k = 0; k < 3; k++) { const a = k / 3 * TAU + .5, R = (r + (r * .68 - r) * f) + .3; S.lamp(Math.cos(a) * R, h * f + (f === 1 ? 1.2 : 0), Math.sin(a) * R, 'red', 1.3) }
   S.box(0, 0, 0, r * 3, .5, r * 3, C.conc, { solid: true })
 }
-export const FLARE_TOP = 78
-// the flare: a riser in a lattice tower, climbed to a gallery not far under the fire
-// foot: with the ladder up to its first ring from the ground; way: which side has no braces at the top (0..3: +x, -z, -x, +z), where one gets out from the gallery
-export function flareTower(S, { foot = true, way = -1 } = {}) {
-  const h = 62, half = y => 7.5 + (3.7 - 7.5) * y / h, rings = [9.5, 19, 28.5, 38, 47.5, 57]
-  column(S, { h: FLARE_TOP - 3, r: .8, rings, first: 0, turn: 2, p: C.steel, top: 'stack', foot, wide: 1.7 })
-  S.lathe(0, FLARE_TOP - 3, 0, [[.8, 0], [1.3, .6], [1.3, 2.6], [1.1, 3]], C.soot, { seg: 14 })
-  const N = 8
-  for (let k = 0; k < N; k++) {
-    const y0 = h * k / N, y1 = h * (k + 1) / N, a = half(y0), b = half(y1)
-    for (let c = 0; c < 4; c++) {
-      const u = [1, 1, -1, -1][c], w = [1, -1, -1, 1][c], u2 = [1, 1, -1, -1][(c + 1) % 4], w2 = [1, -1, -1, 1][(c + 1) % 4]
-      S.bar(u * a, y0, w * a, u * b, y1, w * b, .3, C.steel); S.bar(u * b, y1, w * b, u2 * b, y1, w2 * b, .16, C.steel)
-      if (k && !(k === N - 1 && c === way)) { S.bar(u * a, y0, w * a, u2 * b, y1, w2 * b, .1, C.steel); S.bar(u2 * a, y0, w2 * a, u * b, y1, w * b, .1, C.steel) }
-      if (!k) { S.post(u * a, w * a, .3, 0, 3); S.box(u * a, 0, w * a, 1.4, .5, 1.4, C.conc) }
-    }
-  }
-  for (const [x, z] of [[3.7, 3.7], [-3.7, -3.7]]) S.lamp(x, h + .4, z, 'red', 1.2)
-}
-export function mast(S, h = 26) {
-  S.lathe(0, 0, 0, [[.34, 0], [.16, h]], C.alu2, { seg: 10 }); S.post(0, 0, .36, 0, h); S.box(0, 0, 0, 1.3, .5, 1.3, C.conc)
-  S.ring(0, h - .3, 0, 1.1, .1, C.steel, { seg: 8 })
-  for (let k = 0; k < 4; k++) { const a = k / 4 * TAU + .4; S.box(Math.cos(a) * 1.1, h - .2, Math.sin(a) * 1.1, .5, .35, .5, C.warm); S.lamp(Math.cos(a) * 1.5, h - .5, Math.sin(a) * 1.5, 'sodium', 4.6, { body: false }) }
-}
 
 // ---------- tanks ----------
 // what a sign (assets/oil/panels.js faces, on) follows on a shell of seg flat pieces, its middle on one of their corners

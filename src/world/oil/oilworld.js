@@ -17,6 +17,7 @@ import { buildSocks } from '../../assets/oil/sock.js'
 import { buildTankers } from '../../assets/oil/tankers.js'
 import { workerParts, WORKER_H } from '../../assets/people/worker.js'
 import { merge } from '../kit.js'
+import { CRUDE, HEATER } from './oilcrude.js'
 import { BARS, FLARE_AT, GATE_AT, HARBOUR, LOTS, SEA, SHIP_AT, SPAWN, X, Z, buildSteps, ground, inWild, indoorsAt, noVansAt, inside, lift, whereAt, wooded } from './oilplan.js'
 import { PIT, UNDER, cultGround } from './oilcult.js'
 import { lightSteps } from './oillight.js'
@@ -47,6 +48,9 @@ const SAYS = {
   model: ['Hela raffinaderiet i skala 1:130. Någon har ställt en älg vid cisternparken'],
   ship: ['229 meter råoljetanker. Landgången är uppdragen och ankaret saknas', 'Ingen ombord vill tala om sjökablar'],
   tower: ['Näste 1, det första destillationstornet, 1965. Skala 1:20. Läcker i samma skala'],
+  peephole: ['Trehundrafemtio grader. Någon har grillat här. Det ligger en senapstub', 'En gång om dagen tittar någon in och nickar. Det är hela jobbet', 'Varmt, med inslag av varmt'],
+  crudepumps: ['Fyra pumpar, fyra toner. Tillsammans blir det nästan Finlandia', 'De har brummat sedan 1965. Ingen har hittat knappen', 'Bensinpumpen låter dyrast'],
+  crudeboard: ['Koka, låt stiga, fånga. Någon har skrivit under: ”som pannkakor”', 'Det lätta stiger, det tunga stannar. Gäller även i ledningsgruppen'],
   water: ['Kallt, klart och bara lite skimrande'],
   drawings: ['Rör 4711 går från sig själv till sig självt. Ingen vågar stänga ventilen', 'Reviderad 43 gånger. Senast med kulspetspenna'],
   server: ['De hummar i B-dur. En av dem bryter googol', 'På en lapp: ”Stäng INTE av. Vet inte vad den gör. /Kaj, 2009”'],
@@ -82,9 +86,9 @@ const SAYS = {
 
 // The optional mission.models hooks replace pallet, anchor and flare geometry for the film.
 // mission: what a mission of the story's has going on here (story/nasteworld.js), or null: dress(site, ship) lays out its things
-// before they are made into meshes; start({ scene, air, site }); off(spot): not to be used now; use(spot): true if it was
-// the mission's, or { sit, yaw, pitch } to sit down (seated: there is no getting up; when it ends one stands there); gate(): somebody is at the gate, which is the mission's to let them out through; push: its people's room;
-// spawn: where one starts (null: inside the gate); racks: bicycle racks of its own; breath(i, dt): how high flare i burns; update(dt, clock, eyes, camera, me); control(dt, input, eyes, view): true while it has the player's hands (it sets eyes and me; view: a little turn on top), and then busy { prompt }, press() (E), quit(); under: is one below, and below(o): is that where o, a child of the scene, belongs
+// before they are made into meshes; start({ scene, air, site, way }); off(spot): not to be used now; use(spot): true if it was
+// the mission's, or { sit, yaw, pitch, stand } to sit down (stand: where one gets up, if not there; seated: there is no getting up; when it ends one stands there); gate(): somebody is at the gate, which is the mission's to let them out through; push: its people's room;
+// spawn: where one starts (null: inside the gate); racks: bicycle racks of its own; update(dt, clock, eyes, camera, me); control(dt, input, eyes, view): true while it has the player's hands (it sets eyes and me; view: a little turn on top), and then busy { prompt }, press() (E), quit(); under: is one below, and below(o): is that where o, a child of the scene, belongs
 // ground, where nothing of the refinery is seen; shut(o, y, r): what it keeps shut now, for finding the way (oilway.js), and lift(): its lift, if one may take it; chant: how loud they sing there; dispose()
 // day: it is day the whole visit: sun and shadows, lamps lit only indoors, the flares only smoke, and the arsenic is gone. skyMaps: the clouds' pictures for it
 export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, renderer = null, quality = 'high', fullDetail = false, reduce = false, winter = false, progress = () => {}, surroundings = null, mission = null, day = false, skyMaps = null, carView = { outside: false }, onExit, onState, onLine, onSound }) {
@@ -243,7 +247,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     if (!s) return false
     const done = mission?.use(s)
     if (done?.sit) {
-      saved = { x: done.sit[0], y: me.y, z: done.sit[2] }; sitting = { id: s.id, at: done.sit, held: true, kneel: !!done.kneel }
+      saved = { x: done.stand?.x ?? done.sit[0], y: me.y, z: done.stand?.z ?? done.sit[2] }; sitting = { id: s.id, at: done.sit, held: true, kneel: !!done.kneel }
       clearPose()
       if (done.kneel && !reduce) {
         pose.kind = 'kneelDown'; pose.t = 0; pose.kicked = false
@@ -471,7 +475,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
       } else if (!knelt) me.rising = me.y + BODY.eye - fy
     }
     const t = clock, calm = reduce ? .25 : 1
-    for (let i = 0; i < 2; i++) u.fire[i].value = (.95 + calm * (.09 * Math.sin(t * 2.3 + i * 4) + .07 * Math.sin(t * 5.1 + i) + .05 * Math.sin(t * 11.7 + i * 2)) + (i ? .15 : 0) * Math.sin(t * .13)) * (1 + eased * 1.5) * (mission ? mission.breath(i, dt) : 1)
+    for (let i = 0; i < 2; i++) u.fire[i].value = (.95 + calm * (.09 * Math.sin(t * 2.3 + i * 4) + .07 * Math.sin(t * 5.1 + i) + .05 * Math.sin(t * 11.7 + i * 2)) + (i ? .15 : 0) * Math.sin(t * .13)) * (1 + eased * 1.5)
 
     // the trucks
     player.x = me.x; player.y = me.y; player.z = me.z; player.r = rides.on?.kind === 'van' ? 1.7 : .7
@@ -524,14 +528,16 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     const here = whereAt(eye.x, eye.z, eye.y - 1.6), room = indoorsAt(eye.x, eye.z, eye.y - 1.6), old = here === 'Gamla delen'
     let near = 0; for (const c of UNIT_AT) near = Math.max(near, 1 / (1 + (Math.max(0, Math.hypot(c[0] - eye.x, c[1] - eye.z) - 22) / 45) ** 2))
     scape.inside = room ? 1 : 0; scape.plant = room ? .22 : .25 + near * .75; scape.flare = (f + eased * .6) * (room ? .3 : 1) * (day ? .4 : 1); scape.hiss = room ? 0 : h
-    scape.sea = room ? 0 : clamp((eye.x - 230) / 130, 0, 1); scape.forest = room ? 0 : old ? .7 : wooded(eye.x, eye.z) ? .55 : .12; scape.chant = mission?.chant ?? 0; if (mission) scape.flare *= Math.min(1, u.fire[0].value); if (mission?.under) scape.plant = scape.flare = 0; scape.rain = (weather?.rain ?? 0) * (room ? .25 : 1); scape.thunder = weather?.thunder ?? 0
+    scape.sea = room ? 0 : clamp((eye.x - 230) / 130, 0, 1); scape.forest = room ? 0 : old ? .7 : wooded(eye.x, eye.z) ? .55 : .12; scape.chant = mission?.chant ?? 0; if (burner && !room) scape.flare = Math.max(scape.flare, .45 / (1 + (Math.hypot(eye.x - burner.x, eye.z - burner.z) / 9) ** 2)); if (mission?.under) scape.plant = scape.flare = 0; scape.rain = (weather?.rain ?? 0) * (room ? .25 : 1); scape.thunder = weather?.thunder ?? 0
     // (in the cab the plant is behind glass)
     const q = rides.on, cab = q?.kind === 'van'
     if (cab && !outside) { scape.plant *= .45; scape.flare *= .45; scape.hiss *= .3; scape.sea *= .4; scape.forest *= .3 }
     scape.bike = q && !cab ? Math.min(1, Math.abs(q.v) / 9) : 0
     return scape
   }
-  const UNIT_AT = site.steams.length ? [...site.chunks.keys()].filter(k => /^unit\d+$/.test(k)).map(k => { const p = pieces[[...site.chunks.keys()].indexOf(k)]; return p ? [p.ball.center.x, p.ball.center.z] : [0, 0] }) : []
+  // (the distillation unit's furnace roars like a small flare)
+  const burner = site.chunks.has('crudeheater') ? { x: CRUDE.x + HEATER.x, z: CRUDE.z } : null
+  const UNIT_AT = site.steams.length ? [...site.chunks.keys()].filter(k => /^(unit\d+|crudepumps)$/.test(k)).map(k => { const p = pieces[[...site.chunks.keys()].indexOf(k)]; return p ? [p.ball.center.x, p.ball.center.z] : [0, 0] }) : []
 
   // the map's own sky over the day, its clouds and all
   function daySky() {
@@ -559,7 +565,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     scene.clear()
   }
   // (a seat's place is given in the building's frame)
-  mission?.start({ scene, air, site, reduce, rides, sound: (...a) => onSound?.(...a) })
+  mission?.start({ scene, air, site, reduce, rides, way, sound: (...a) => onSound?.(...a) })
   for (const s of site.spots) if (s.sit) s.at = s.seat ? [s.x + s.sit[0], s.y + s.sit[1], s.z + s.sit[2]] : [s.x + (s.sit[0] - 10.7), s.y + 1.25, s.z + (s.sit[2] + 1.1)]
   say(true)
   return {

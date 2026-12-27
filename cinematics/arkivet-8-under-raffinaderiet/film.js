@@ -4,7 +4,7 @@ import { sequence } from '../arkivet-lib/cut.js'
 import { duration, cuts, fade } from './plan.js'
 
 export default {
-  ...sequence(8, 'Music/Enigma - The Screen Behind the Mirror/05. Enigma - Modern Crusaders.flac', duration, cuts),
+  ...sequence('arkivet-8', 'Music/Enigma - The Screen Behind the Mirror/05. Enigma - Modern Crusaders.flac', duration, cuts),
   models: ['robe', 'leader', 'book'],
   fade,
 }

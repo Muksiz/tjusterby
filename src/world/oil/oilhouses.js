@@ -1,9 +1,9 @@
 // Sköldvik refinery from the inside: the houses one can walk through. The head office (lobby, open-plan offices, the drawing
-// office, the conference floor) and the glazed bridges that join it, the canteen and the lecture hall (oilhalls.js) to the
-// control building. No DOM, no three.js.
+// office, the conference floor) and the glazed bridges that join it to the canteen and the lecture hall (oilhalls.js).
+// Nothing joins them to the control building. No DOM, no three.js.
 import { NASTE_CSS } from '../refineryplan.js'
 import { PAINT as C, paint } from './oilkit.js'
-import { CONTROL, HOUSES, lift } from './oilground.js'
+import { HOUSES, lift } from './oilground.js'
 import { DOOR, HX, NEAR, SIGN, dining, lecture, research } from './oilhalls.js'
 import {
   CLOTH, H, I, LED, aquarium, armchair, at0, bins, board, booth, cabinet, chair, clock, coats, coffee, conference, cooler, copier, desk, divider, extinguisher, floorLamp, flowers, fridge, glass, hang, lampOn, lockers, lowTable, monitor, mug, pantry, part, pillar, pot, raft, ring, rods, round, rug, shelf, shell, sofa, sprig, table, typing, vitrine,
@@ -14,7 +14,7 @@ export function houses(s, rnd) {
   const { office, canteen, hall, lab } = HOUSES, put = (h, name, fn) => { s.chunk(name); s.at(h.x, 0, h.z, 0, () => fn(s, h, rnd)) }
   put(office, 'office', headOffice); put(canteen, 'canteen', dining); put(hall, 'aula', lecture); put(lab, 'lab', research)
   s.chunk('glassway')
-  glassway(s, CONTROL.z + 14.2, office.z - office.d / 2 + .3); glassway(s, office.z + office.d / 2 - .3, canteen.z - canteen.d / 2 + .3); glassway(s, canteen.z + canteen.d / 2 - .3, hall.z - hall.d / 2 + .3)
+  glassway(s, office.z + office.d / 2 - .3, canteen.z - canteen.d / 2 + .3); glassway(s, canteen.z + canteen.d / 2 - .3, hall.z - hall.d / 2 + .3)
 }
 // a corridor of glass in the air, from z0 to z1 at the houses' first floor
 function glassway(s, z0, z1) {
@@ -32,7 +32,7 @@ function glassway(s, z0, z1) {
 const TOP = paint(0x6b452a, .45, { room: 1, tex: 'wood' })
 function headOffice(S, h, rnd) {
   const { w, d } = h, W = w / 2, D = d / 2, wall = paint(0xd9dcd8, .3)
-  shell(S, { w, d, floors: 4, wall, doors: [{ side: 'e', at: 0, w: 3 }, { side: 'n', at: HX - h.x, k: 1, w: 2.7, h: 2.9 }, { side: 's', at: HX - h.x, k: 1, w: 2.7, h: 2.9 }], stairs: { x: -W + .5, z: -10 }, floor: [I.tile, I.carpet, I.plank, I.carpet3], inner: [I.wall, I.wall, I.sage, I.sand] })
+  shell(S, { w, d, floors: 4, wall, doors: [{ side: 'e', at: 0, w: 3 }, { side: 's', at: HX - h.x, k: 1, w: 2.7, h: 2.9 }], stairs: { x: -W + .5, z: -10 }, floor: [I.tile, I.carpet, I.plank, I.carpet3], inner: [I.wall, I.wall, I.sage, I.sand] })
   S.sign('NÄSTE', W + .1, at0(4) - .1 - 1.1, 0, 7, 1.7, Math.PI / 2, { bg: null, fg: NASTE_CSS, glow: 1.4 }); S.sign('HUVUDKONTOR', W + .08, 3.6, 0, 5, .55, Math.PI / 2, { ...SIGN, room: 0 }); S.sign('NÄSTE', -W - .1, at0(4) - 1.2, 0, 7, 1.7, -Math.PI / 2, { bg: null, fg: NASTE_CSS, glow: 1.4 })
   const storey = k => { S.chunk('office' + k, { ...NEAR, room: { x: h.x, z: h.z, w, d, y: at0(k), stairs: [h.x - W + 2.2, h.z - 6.4] } }) }
   storey(0); lobby(S, W, D, rnd); storey(1); landscape(S, W, D, rnd); storey(2); drawing(S, W, D, rnd); storey(3); board4(S, W, D, rnd)
@@ -88,7 +88,7 @@ function landscape(S, W, D, rnd) {
   cooler(S, -12.2, y, 8, 2); S.spot('water', -12.2, y, 7, 'Drick', 1.2)
   pantry(S, -8.6, y, 12.86, 2, 4.8, { p: I.naste, top: I.birch, back: I.tiles }); fridge(S, -5.4, y, 12.75, 2, 1.2); round(S, -9.8, y, 9.9, 4, .5); round(S, -6.4, y, 9.9, 4, .5); for (const x of [-9.8, -6.4]) hang(S, x, y + 2.4, 9.9, { p: I.naste, r: .3, drop: 1.75, pool: y + .76 }); flowers(S, -9.8, y + .75, 9.9, 0); board(S, 'cork', -12.1, y + 1.75, D - .41, Math.PI, 1.8, 1.1, I.birch); 
   for (let k = 0; k < 4; k++) shelf(S, -11.3 + k * 2.3, y, -D + .65, 0, 2.1, 1.3, rnd, false, I.birch); for (let k = 0; k < 4; k++) if (k % 2) sprig(S, -11.3 + k * 2.3, y + 1.33, -D + .65); for (let k = 0; k < 3; k++) board(S, 'art' + k, -10.2 + k * 3, y + 2.35, -D + .5, 0, 1.4, .8, I.birch)
-  S.sign('EKONOMI', -5.9, y + 3.2, 1.9, 2.2, .4, 0, { ...DOOR, double: true }); S.sign('INKÖP', 11, y + 3.2, 1.9, 2.2, .4, 0, { ...DOOR, double: true }); rods(S, 11, y + 3.4, 1.9, 0, 2.2, y + H - .42); S.sign('← KONTROLLRUM      MATSAL →', HX - HOUSES.office.x - 1.6, y + 2.6, 0, 3.4, .32, Math.PI / 2, { ...SIGN, double: true }); rods(S, HX - HOUSES.office.x - 1.6, y + 2.76, 0, Math.PI / 2, 3.4, y + H - .42)
+  S.sign('EKONOMI', -5.9, y + 3.2, 1.9, 2.2, .4, 0, { ...DOOR, double: true }); S.sign('INKÖP', 11, y + 3.2, 1.9, 2.2, .4, 0, { ...DOOR, double: true }); rods(S, 11, y + 3.4, 1.9, 0, 2.2, y + H - .42); S.sign('MATSAL →', HX - HOUSES.office.x - 1.6, y + 2.6, 0, 1.6, .32, Math.PI / 2, { ...SIGN, double: true }); rods(S, HX - HOUSES.office.x - 1.6, y + 2.76, 0, Math.PI / 2, 1.6, y + H - .42)
   clock(S, W - .42, y + 3.35, 0, -Math.PI / 2); extinguisher(S, 5.6, y, D - .52, -.32); lockers(S, 9.4, y, D - .62, 2, 8, I.sage, I.white); cabinet(S, 11.8, y, D - .62, 2, { h: 1.3, n: 4, w: 1 })
   for (const [x, z, k] of [[.6, -12.7, 1], [.6, 12.6, 0], [5.4, -12.4, 3], [W - 1, 12.4, 1], [-12.6, -12.6, 0], [W - 1, -.4, 3], [13.6, 12.6, 0], [-3.6, 12.6, 1]]) pot(S, x, y, z, k)
 }
