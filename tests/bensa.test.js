@@ -2,7 +2,7 @@
 // gate, played as the player does, her way through the refinery as it is built, and the ride home
 import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
 import { uniform } from 'three/tsl'
 import { BENSA, EATS, GLAD, NEAR, PAWS, SHY, bensaAt, bensaGoal, comes, createBensa, createPaws, createRun, wants } from '../src/story/bensa.js'
 import { createNaste, freshNaste, nasteGoal } from '../src/story/naste.js'
@@ -10,6 +10,8 @@ import { createNasteWorld } from '../src/story/nasteworld.js'
 import { PATIENCE } from '../src/story/side.js'
 import { freshStory, restoreStory } from '../src/story/state.js'
 import { waySteps } from '../src/world/footway.js'
+import { BEAT, createCat } from '../src/assets/oil/cat.js'
+import { bufGeometry } from '../src/assets/oil/geometry.js'
 import { BARRELS, OWNER, PIPE, PLATE_AT, RIM, TABLE, TANK, THEFT, floorAt, homeward, legs } from '../src/world/oil/oilbensa.js'
 import { cultGround } from '../src/world/oil/oilcult.js'
 import { ground } from '../src/world/oil/oilground.js'
@@ -95,6 +97,18 @@ describe('her way through the refinery', () => {
   test('it ends far from the gate, with a van beside it', () => {
     expect(hypot(TABLE.x - OWNER.x, TABLE.z - OWNER.z)).toBeGreaterThan(350); expect(Math.min(...VANS.map(v => hypot(v.x - TABLE.x, v.z - TABLE.z)))).toBeLessThan(18)
     expect(PIPE.every(([x, z]) => ground(x, z) > -1)).toBe(true)
+  })
+})
+
+describe('how she lies and runs', () => {
+  const made = createCat(parts => { const g = new THREE.Group(); for (const b of parts) if (b.m) g.add(new THREE.Mesh(bufGeometry(b))); return g }), box = new THREE.Box3()
+  // (what is seen of her: Box3 counts the hidden too)
+  const drawn = () => { made.root.updateMatrixWorld(true); box.makeEmpty(); let tris = 0; made.root.traverseVisible(o => { if (o.isMesh) { box.union(new THREE.Box3().setFromBufferAttribute(o.geometry.attributes.position).applyMatrix4(o.matrixWorld)); tris += o.geometry.index.count / 3 } }); return { tris, low: box.min.y, high: box.max.y, reach: new THREE.Box3().setFromObject(made.legs[0]).max.x - new THREE.Box3().setFromObject(made.legs[2]).min.x } }
+  test('lying she rests on what is under her, near or far, awake or asleep', () => { for (const asleep of [false, true]) for (const t of [0, 1, 2.6]) { made.pose({ t, asleep }); const d = drawn(); expect(Math.abs(d.low)).toBeLessThan(.02); expect(d.high).toBeLessThan(.4) } })
+  test('far off the hairs are left out', () => { made.pose({ t: 1 }); const all = drawn().tris; made.pose({ t: 1, near: false }); expect(drawn().tris).toBeLessThan(all / 2) })
+  test('running she is up on her legs, stretched out in the air and gathered as she lands', () => {
+    made.pose({ t: 1, run: Math.PI / BEAT }); const down = drawn(); made.pose({ t: 1, run: Math.PI / BEAT / 2 }); const air = drawn()
+    expect(down.low).toBeGreaterThan(-.03); expect(down.high).toBeGreaterThan(.4); expect(air.reach).toBeGreaterThan(down.reach + .2)
   })
 })
 

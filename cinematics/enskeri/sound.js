@@ -189,17 +189,18 @@ export async function soundtrack(song) {
     src.start(AFRICA, REFRAIN - (beat(LEAD) - AFRICA))
     src.stop(torn + 0.1)
   } else {
-    const skin = (f, t, v, d = 0.24) => ping(wide, f * 1.35, t, d, v, 'sine', f)
+    const ours = gain(wide, 1.9),
+      skin = (f, t, v, d = 0.24) => ping(ours, f * 1.35, t, d, v, 'sine', f)
     for (let k = 0; k < 32; k++) {
       const t = beat(k),
         h = beat(1) - beat(0),
         v = k < LEAD ? 0.55 : 1
       for (const [at, f, q] of [[0, 98, 0.5], [0.5, 196, 0.2], [0.75, 247, 0.24], [k % 2 ? 0.25 : 0.5, 165, 0.22]]) skin(f, t + at * h, q * v)
-      for (let e = 0; e < 4; e++) hiss(wide, t + (e * h) / 4, 0.05, (e % 2 ? 0.05 : 0.09) * v, 'highpass', 6500)
+      for (let e = 0; e < 4; e++) hiss(ours, t + (e * h) / 4, 0.05, (e % 2 ? 0.05 : 0.09) * v, 'highpass', 6500)
       // wood, in four notes that go round
       const row = [69, 74, 76, 81, 79, 76, 74, 71]
-      for (const at of [0, 0.5]) for (const [o, q] of [[0, 0.16], [12, 0.05]]) ping(wide, hz(row[(k * 2 + at * 2) % 8] + o), t + at * h, 0.5, q * v)
-      if (k >= LEAD && k % 4 === 0) for (const n of [[50, 57, 62, 66], [45, 57, 61, 64], [47, 54, 62, 66], [43, 55, 59, 62]][(k / 4) % 4]) tone(wide, 'triangle', hz(n), t, 4 * h, 0.06, { a: 0.25, r: 0.4 })
+      for (const at of [0, 0.5]) for (const [o, q] of [[0, 0.16], [12, 0.05]]) ping(ours, hz(row[(k * 2 + at * 2) % 8] + o), t + at * h, 0.5, q * v)
+      if (k >= LEAD && k % 4 === 0) for (const n of [[50, 57, 62, 66], [45, 57, 61, 64], [47, 54, 62, 66], [43, 55, 59, 62]][(k / 4) % 4]) tone(ours, 'triangle', hz(n), t, 4 * h, 0.06, { a: 0.25, r: 0.4 })
     }
     hiss(fx, torn - 0.28, 0.3, 0.5, 'bandpass', 2400, { to: 160, Q: 2 })
   }

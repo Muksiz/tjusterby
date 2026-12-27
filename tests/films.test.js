@@ -30,8 +30,8 @@ describe('the films', () => {
   })
   test('the world stands still while it plays, and goes on after its end, Esc or a video that breaks half way', async () => {
     for (const [how, end, last] of [['ended', r => r.says('ended'), 'vidare'], ['error', r => r.says('error'), 'vidare'], ['esc', r => r.page.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Escape' })), 'vidare esc']]) {
-      const r = rig(); r.F.state(3); r.says('canplay'); expect(r.F.state(3)).toBe('finns')
-      const over = r.F.play(3); await tick(); expect([how, r.F.on, r.body.kids.length, r.log]).toEqual([how, true, 1, ['still', FILMS[3].file]])
+      const r = rig(); r.F.state(2); r.says('canplay'); expect(r.F.state(2)).toBe('finns')
+      const over = r.F.play(2); await tick(); expect([how, r.F.on, r.body.kids.length, r.log]).toEqual([how, true, 1, ['still', FILMS[2].file]])
       r.F.drop(); expect(r.made[0].src).toBeDefined() // (not while it is seen)
       end(r); await over; await tick(); expect([how, r.F.on, r.body.kids.length, r.log.at(-1), r.made[0].src]).toEqual([how, false, 0, last, undefined])
     }

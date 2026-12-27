@@ -17,6 +17,7 @@ import { buildSocks } from '../../assets/oil/sock.js'
 import { buildTankers } from '../../assets/oil/tankers.js'
 import { workerParts, WORKER_H } from '../../assets/people/worker.js'
 import { merge } from '../kit.js'
+import { CRUDE, HEATER } from './oilcrude.js'
 import { BARS, FLARE_AT, GATE_AT, HARBOUR, LOTS, SEA, SHIP_AT, SPAWN, X, Z, buildSteps, ground, inWild, indoorsAt, noVansAt, inside, lift, whereAt, wooded } from './oilplan.js'
 import { PIT, UNDER, cultGround } from './oilcult.js'
 import { lightSteps } from './oillight.js'
@@ -47,6 +48,9 @@ const SAYS = {
   model: ['Hela raffinaderiet i skala 1:130. Någon har ställt en älg vid cisternparken'],
   ship: ['229 meter råoljetanker. Landgången är uppdragen och ankaret saknas', 'Ingen ombord vill tala om sjökablar'],
   tower: ['Näste 1, det första destillationstornet, 1965. Skala 1:20. Läcker i samma skala'],
+  peephole: ['Trehundrafemtio grader. Någon har grillat här. Det ligger en senapstub', 'En gång om dagen tittar någon in och nickar. Det är hela jobbet', 'Varmt, med inslag av varmt'],
+  crudepumps: ['Fyra pumpar, fyra toner. Tillsammans blir det nästan Finlandia', 'De har brummat sedan 1965. Ingen har hittat knappen', 'Bensinpumpen låter dyrast'],
+  crudeboard: ['Koka, låt stiga, fånga. Någon har skrivit under: ”som pannkakor”', 'Det lätta stiger, det tunga stannar. Gäller även i ledningsgruppen'],
   water: ['Kallt, klart och bara lite skimrande'],
   drawings: ['Rör 4711 går från sig själv till sig självt. Ingen vågar stänga ventilen', 'Reviderad 43 gånger. Senast med kulspetspenna'],
   server: ['De hummar i B-dur. En av dem bryter googol', 'På en lapp: ”Stäng INTE av. Vet inte vad den gör. /Kaj, 2009”'],
@@ -524,14 +528,16 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     const here = whereAt(eye.x, eye.z, eye.y - 1.6), room = indoorsAt(eye.x, eye.z, eye.y - 1.6), old = here === 'Gamla delen'
     let near = 0; for (const c of UNIT_AT) near = Math.max(near, 1 / (1 + (Math.max(0, Math.hypot(c[0] - eye.x, c[1] - eye.z) - 22) / 45) ** 2))
     scape.inside = room ? 1 : 0; scape.plant = room ? .22 : .25 + near * .75; scape.flare = (f + eased * .6) * (room ? .3 : 1) * (day ? .4 : 1); scape.hiss = room ? 0 : h
-    scape.sea = room ? 0 : clamp((eye.x - 230) / 130, 0, 1); scape.forest = room ? 0 : old ? .7 : wooded(eye.x, eye.z) ? .55 : .12; scape.chant = mission?.chant ?? 0; if (mission) scape.flare *= Math.min(1, u.fire[0].value); if (mission?.under) scape.plant = scape.flare = 0; scape.rain = (weather?.rain ?? 0) * (room ? .25 : 1); scape.thunder = weather?.thunder ?? 0
+    scape.sea = room ? 0 : clamp((eye.x - 230) / 130, 0, 1); scape.forest = room ? 0 : old ? .7 : wooded(eye.x, eye.z) ? .55 : .12; scape.chant = mission?.chant ?? 0; if (mission) scape.flare *= Math.min(1, u.fire[0].value); if (burner && !room) scape.flare = Math.max(scape.flare, .45 / (1 + (Math.hypot(eye.x - burner.x, eye.z - burner.z) / 9) ** 2)); if (mission?.under) scape.plant = scape.flare = 0; scape.rain = (weather?.rain ?? 0) * (room ? .25 : 1); scape.thunder = weather?.thunder ?? 0
     // (in the cab the plant is behind glass)
     const q = rides.on, cab = q?.kind === 'van'
     if (cab && !outside) { scape.plant *= .45; scape.flare *= .45; scape.hiss *= .3; scape.sea *= .4; scape.forest *= .3 }
     scape.bike = q && !cab ? Math.min(1, Math.abs(q.v) / 9) : 0
     return scape
   }
-  const UNIT_AT = site.steams.length ? [...site.chunks.keys()].filter(k => /^unit\d+$/.test(k)).map(k => { const p = pieces[[...site.chunks.keys()].indexOf(k)]; return p ? [p.ball.center.x, p.ball.center.z] : [0, 0] }) : []
+  // (the distillation unit's furnace roars like a small flare)
+  const burner = site.chunks.has('crudeheater') ? { x: CRUDE.x + HEATER.x, z: CRUDE.z } : null
+  const UNIT_AT = site.steams.length ? [...site.chunks.keys()].filter(k => /^(unit\d+|crudepumps)$/.test(k)).map(k => { const p = pieces[[...site.chunks.keys()].indexOf(k)]; return p ? [p.ball.center.x, p.ball.center.z] : [0, 0] }) : []
 
   // the map's own sky over the day, its clouds and all
   function daySky() {

@@ -45,7 +45,7 @@ const F = {
   slackare(s) { s.box(0, 0, 0, 1, 2.1, .06, C.green); s.bar(-.55, 0, 0, -.55, 2.2, 0, .08, C.dark); s.lathe(.55, 0, .28, [[.09, 0], [.09, .5], [.03, .56], [.03, .62], [0, .62]], C.red, { seg: 12 }); s.wall(0, 0, 1.1, .16, 0, 2.1); s.sign('BRANDDÖRR\nHÅLLS STÄNGD', 0, 1.5, .045, .7, .3, 0, RED) },
   // an emergency exit painted on a wall that goes nowhere
   nodutgang(s) { s.box(0, 0, 0, 3, 2.8, .3, C.brick, { solid: true }); s.sign('NÖDUTGÅNG', 0, 2.4, .17, 1.5, .34, 0, { ...NASTE, bg: '#1a7f45', glow: 1 }); s.sign(' ', 0, 1.05, .17, .95, 2, 0, { bg: '#d9d4c2', fg: '#000', glow: .2 }); s.sign('◦', .3, 1.05, .18, .15, .15, 0, NOTE) },
-  grill(s) { buildGrill(s); s.post(.05, -.85, .24, 0, 1.8); for (const e of [-1, 1]) s.sign('BRANDVAKT', .05, 1.28, -.85 + e * .21, .32, .1, e > 0 ? 0 : PI, RED) },
+  grill(s) { buildGrill(s); s.post(.05, -.85, .24, 0, 1.8); s.box(-.85, 0, -.8, .62, .56, .05, C.red); for (const e of [-1, 1]) { s.sign('BRANDVAKT', -.85, .4, -.8 + e * .03, .58, .2, e > 0 ? 0 : PI, RED); s.box(-.85 + e * .24, 0, -.8, .05, .04, .34, C.dark) } s.wall(-.85, -.8, .62, .2, 0, .58) },
   studsmatta(s) { s.lathe(0, MAT_Y, 0, [[1.5, 0], [0, 0]], C.black, { seg: 24 }); s.ring(0, MAT_Y, 0, 1.55, .12, C.blue, { seg: 24 }); for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; s.bar(cos(a) * 1.5, 0, sin(a) * 1.5, cos(a) * 1.5, MAT_Y, sin(a) * 1.5, .05, C.alu2) } s.post(0, 0, 1.6, 0, .8); s.post(0, 0, .35, .8, 4); s.sign('FALLSKYDD', 0, 1.7, -1.8, 1.3, .35, 0, { ...YELLOW, double: true }); s.bar(0, 0, -1.8, 0, 1.6, -1.8, .06, C.dark) },
   // a ladder on a colleague, up to a lamp
   stege(s) {

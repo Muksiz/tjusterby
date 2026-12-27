@@ -55,10 +55,12 @@ const PI = Math.PI
 
 describe('the places', () => {
   test('each can be walked up to and is in the picture from there', () => {
+    const o = { x: 0, z: 0 }, open = (x, z) => { const y = cultGround(x, z); env.push(x, z, y, o); return Math.abs(env.floorAt(x, z, y + .3) - y) < .3 && Math.hypot(o.x - x, o.z - z) < .01 }
     const shut = FAULTS.filter(f => {
-      const R = reach(env, { area: [f.x - 16, f.z - 16, f.x + 16, f.z + 16] }), at = { x: f.x, y: base(f.x, f.z) + f.y, z: f.z }
-      for (let k = 0; k < 24; k++) for (const r of [3, 4.5, 6]) { const x = f.x + Math.cos(k / 24 * 2 * PI) * r, z = f.z + Math.sin(k / 24 * 2 * PI) * r, y = base(x, z); if (R.at(x, z, y) && shows({ x, y: y + 1.66, z, yaw: Math.atan2(x - f.x, z - f.z), pitch: 0, fov: 68 }, at, 1.7, .11) === 'bra') return false }
-      return true
+      const at = { x: f.x, y: base(f.x, f.z) + f.y, z: f.z }, ring = r => Array.from({ length: 12 }, (_, k) => [f.x + Math.cos(k / 12 * 2 * PI) * r, f.z + Math.sin(k / 12 * 2 * PI) * r])
+      // (walked to over the open ground from 12 m away)
+      const from = ring(12).filter(q => open(...q)).map(([x, z]) => reach(env, { from: [x, cultGround(x, z), z], area: [f.x - 14, f.z - 14, f.x + 14, f.z + 14] })).find(R => ring(4.5).some(([x, z]) => R.at(x, z, cultGround(x, z)) && shows({ x, y: cultGround(x, z) + 1.66, z, yaw: Math.atan2(x - f.x, z - f.z), pitch: 0, fov: 68 }, at, 1.7, .11) === 'bra'))
+      return !from
     })
     expect(shut.map(f => f.id)).toEqual([])
   })
@@ -80,7 +82,7 @@ describe('played', () => {
   })
   test('the people: joints from near, one mesh from afar, nothing far off, and seen farther with the zoom', () => {
     const c = w.crew.find(q => q.does === 'grillar'), see = (d, fov) => { w.update(.05, 3, new THREE.Vector3(c.f.x, 2, c.f.z + d), { fov }); return !c.root.visible ? 'inget' : c.near.visible ? 'nara' : c.far.visible ? 'langt' : '?' }
-    expect([see(5, 68), see(50, 68), see(120, 68), see(120, 15)]).toEqual(['nara', 'langt', 'inget', 'langt'].map((v, i) => i === 3 ? see(120, 15) : v)); expect(see(120, 15)).not.toBe('inget')
+    expect([see(5, 68), see(50, 68), see(120, 68), see(120, 20)]).toEqual(['nara', 'langt', 'inget', 'langt'])
     for (const q of w.crew) { let n = 0; q.far.geometry.attributes.position.array.forEach(v => { if (!Number.isFinite(v)) n++ }); expect(n).toBe(0) }
   })
   test('the one on the trampoline leaves it and comes back to it, and is heard as he lands', () => {

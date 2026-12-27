@@ -1,7 +1,7 @@
 // Location photography for Bensas dag. Nightfall's dressed story level shares the game's stairs and tank rim.
 import * as T from 'three/webgpu'
 import { buildOilWorld } from '../../src/world/oil/oilworld.js'
-import { FILMS_AT } from '../../src/world/oil/oilside.js'
+import { TANK } from '../../src/world/oil/oilbensa.js'
 import { ground } from '../../src/world/oil/oilground.js'
 import { lastbil } from '../../src/assets/vehicles/tanker.js'
 import { SCALE } from '../../src/assets/oil/tankers.js'
@@ -32,8 +32,7 @@ export async function refinery({ width, height }) {
     dress(site, ship) {
       dress(site)
       superstructure(ship)
-      const roof = FILMS_AT.find(f => f.n === 7)
-      stairs = site.helixes.find(h => Math.hypot(h.x - roof.x, h.z - roof.z) < 1)
+      stairs = site.helixes.find(h => Math.hypot(h.x - TANK.x, h.z - TANK.z) < 1)
     },
     lighting(set) { expose = light(set) },
     control(dt, input, eyes) { eyes.set(...shot.eye); return true },

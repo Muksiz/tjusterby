@@ -123,7 +123,7 @@ describe('in the refinery', () => {
     let t = 0; const me = { ...WAITS, yaw: 0, pitch: 0 }, cam = new THREE.PerspectiveCamera(), him = s.scene.getObjectByName('visselblasaren')
     const go = secs => { for (let k = 0; k < secs; k += .05) { t += .05; w.update(.05, t, { x: me.x, y: me.y + 1.66, z: me.z }, cam, me, null, { back: false }) } }
     go(1); expect(kept.tip).toBe('vag'); expect(him.visible).toBe(true); expect(said[0][0]).toBe('Visselblåsaren')
-    for (let k = 0; k < 400 && kept.tip === 'vag'; k++) { me.x = him.position.x + 1; me.y = him.position.y; me.z = him.position.z; go(.25) }
+    for (let k = 0; k < 2000 && kept.tip === 'vag'; k++) { me.x = him.position.x + 1; me.y = him.position.y; me.z = him.position.z; go(.05) }
     expect(kept.tip).toBe('inne'); Object.assign(me, by(CLOTHES, 0, .8)); go(.3); expect(kept.tip).toBe('rum')
     const spot = id => site.spots.find(q => q.id === id), [coat, sofa] = TIP_SPOTS.map(q => spot(q.id))
     expect([w.off(coat), w.off(sofa)]).toEqual([false, true]); w.use(coat); go(1); expect(Math.max(...blacks)).toBe(1); expect(blacks.at(-1)).toBe(0); expect([w.off(coat), w.off(sofa)]).toEqual([true, false])

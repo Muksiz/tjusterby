@@ -4,7 +4,7 @@ import { describe, expect, test } from 'bun:test'
 import { KINDS, activitiesOf } from '../src/story/activities.js'
 import { marksOn, reachOf, spread } from '../src/story/mapsheet.js'
 import { STEPS } from '../src/story/naste.js'
-import { CAT, FILMS, FILM_WAITS, sideOf } from '../src/story/side.js'
+import { FILMS, FILM_WAITS, sideOf } from '../src/story/side.js'
 import { freshStory } from '../src/story/state.js'
 import { STEPS as SWIM } from '../src/story/swim.js'
 import { GAMES, WRONG } from '../src/story/swimgames.js'
@@ -14,6 +14,7 @@ import * as dc from '../src/world/datacenter/dcmap.js'
 import { ROOMS as DC } from '../src/world/datacenter/dcrooms.js'
 import { HALL } from '../src/world/oil/oilcult.js'
 import { CONTROL } from '../src/world/oil/oilground.js'
+import { OWNER, THEFT } from '../src/world/oil/oilbensa.js'
 import { FILMS_AT, VALVES } from '../src/world/oil/oilside.js'
 import { HOLE, STORE } from '../src/world/oil/oilstory.js'
 import * as oil from '../src/world/oil/oilmap.js'
@@ -32,7 +33,7 @@ describe('the refinery', () => {
     const S = freshStory(), M = S.missions.naste, at = () => get('raffinaderi', S, 'naste').at
     for (const step of STEPS) { M.step = step; whole(activitiesOf('raffinaderi', S)) }
     M.step = 'lager'; expect(at().x > STORE.x0 && at().x < STORE.x1 && at().z > STORE.z0 && at().z < STORE.z1).toBe(true)
-    M.step = 'tak'; M.photos.skepp = 'x'; expect(at()).toEqual({ x: CONTROL.x, z: CONTROL.z }); M.cult = 'mote'; expect(at()).toEqual({ x: HALL.x, z: HALL.z })
+    M.step = 'tak'; M.photos.skepp = 'x'; expect(at()).toEqual({ x: THEFT.x, z: THEFT.z }); M.bensa = 'famnen'; expect(Math.hypot(at().x - OWNER.x, at().z - OWNER.z)).toBeLessThan(2); M.bensa = 'hemma'; expect(at()).toEqual({ x: CONTROL.x, z: CONTROL.z }); M.cult = 'mote'; expect(at()).toEqual({ x: HALL.x, z: HALL.z })
     M.end = 'kna'; expect(at()).toEqual({ x: HOLE.x, z: HOLE.z })
     M.done = true; expect(get('raffinaderi', S, 'naste')).toMatchObject({ done: true, text: 'Redaktören får sina bilder' })
   })
@@ -45,7 +46,6 @@ describe('the refinery', () => {
     K.films.push(FILMS[last - 1].n); expect(archive()).toMatchObject({ progress: `${last} av ${all}`, at: { x: CONTROL.x, z: CONTROL.z }, text: FILM_WAITS, done: false })
     S.missions.naste.end = 'kna'; expect(archive()).toMatchObject({ at: xz(FILMS_AT[last]), text: FILMS[last].go }); K.films.push(FILMS[last].n); expect(archive()).toMatchObject({ done: true, progress: `${all} av ${all}` })
     K.note = true; K.turned = 1; expect(get('raffinaderi', S, 'facklan').at).toEqual(xz(VALVES[1]))
-    for (const cat of CAT) { K.cat = cat; whole([get('raffinaderi', S, 'bensa')]) }
   })
 })
 

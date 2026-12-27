@@ -47,5 +47,5 @@ In the voice of an information film ([style](../ARKIVET.md#the-look)). The openi
 
 ## True and invented
 
-- **True:** the numbers 400, 690 and 756 ([film 6](../arkivet-6-hemlig-last/SCRIPT.md)).
+- **True:** the numbers 400, 690 and 756 ([Yle](https://yle.fi/a/20-112869) has the first two).
 - **Invented:** everything else.
