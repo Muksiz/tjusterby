@@ -7,7 +7,9 @@ import { rng } from '../../world/geo.js'
 import { YARDS, yardBox, yardAt, PAVED } from '../../world/industry.js'
 import { CITY, LOTS } from '../../world/citydraft.js'
 import { MODELS } from './sights.js'
-import { car } from './citymodels.js'
+import { BAY } from './citymodels.js'
+import { crane as harbourCrane } from '../lovisa/harbourCrane.js'
+import { ship } from '../lovisa/ship.js'
 import { frameParts, columnParts, pipeParts, rackParts, railing, flareStack } from './refinery.js'
 import { excavatorStatic } from '../vehicles/excavator.js'
 
@@ -36,9 +38,12 @@ function yardKit(id) {
     if (rough.length) inn.add(mesh(merge(rough), MAT.vcFlat))
     if (glass.length) inn.add(mesh(merge(glass), MAT.glass, { shadow: false }))
     inn.add(own); g.add(inn)
+    if (cars.length) g.userData.cars = cars.map(c => ({ ...c, x: c.x - cx, z: c.z - cz }))
     return g
   }
-  return { y, solid, rough, glass, lot, own, add, b, patch, rect, done }
+  // a car parked in the yard (citymodels.js: userData.cars)
+  const cars = [], car = (x, z, ry, color) => cars.push({ x, y: PAVED + .03, z, ry, color })
+  return { y, solid, rough, glass, lot, own, add, b, patch, rect, car, done }
 }
 // a hall w (x) by d (z), h high, round (x, z): plate walls in panels, a flat roof with its edge and vents, roller doors on
 // the sides named in doors (n s w e), a strip of windows on the ones in windows, a coloured band under the roof
@@ -174,7 +179,7 @@ function norrsken() {
   const R = rng(41)
   for (let i = 0; i < 9; i++) for (let k = 0; k < 3; k++) if (R() > .16) b(R.pick([0xf4f4f2, 0xf4f4f2, 0xcfe0ee, 0xe9efe9]), -21 + i * 1.75, Y, 26 + k * 1.75, 1.4, R() < .45 ? 2.5 : 1.25, 1.4)
   // the staff's cars by the way in, the sign, the fence
-  for (let i = 0; i <= 8; i++) { const z = -59.6 + i * 2.2; b(LINE, 47.4, Y + .02, z, 3.6, .03, .1); if (i < 8 && R() < .72) car(b, 47.4, z + 1.1, Math.PI / 2 + (R() < .5 ? Math.PI : 0), R.pick([0xe9e9e6, 0x22262b, 0x9aa3aa, 0xa8322a, 0x3f5c7a, 0x2f5d46])) }
+  for (let i = 0; i <= 8; i++) { const z = -59.6 + i * 2.2; b(LINE, 47.4, Y + .02, z, BAY, .03, .1); if (i < 8 && R() < .72) K.car(47.4, z + 1.1, R() < .5 ? Math.PI : 0, R.pick([0xe9e9e6, 0x22262b, 0x9aa3aa, 0xa8322a, 0x3f5c7a, 0x2f5d46])) }
   sign(K, 'NORRSKEN', 29.4, -59.4, Math.PI, 8.4, '#1f7f86')
   b(PLATE2, 34.4, Y, -55, 2.2, 2.4, 2.6); b(TEAL, 34.4, Y + 2.4, -55, 2.8, .2, 3.2); b(0xd8432f, 38.6, Y + 1, -55.6, 5.6, .16, .14); b(0x5b666c, 35.9, Y, -55.6, .3, 1.2, .3)
   // the wall the yard stands on above Pekemavägen
@@ -239,29 +244,6 @@ function langmalm() {
 
 // ---------- Tolkis: the harbour, the stone yard, the switchyard; the depot on Dansholmen ----------
 const mast = (K, x, z, h = 7) => { K.add(cyl(.08, .13, h, 6), 0x5b666c, { x, y: PAVED, z }); K.b(0xf4f4f2, x, PAVED + h, z, 1.3, .16, .4) }
-// a coaster at the quay: its hull a plan of points drawn up, lower amidships, the bridge aft, hatches and a crane
-function coaster(K, x, z, ry) {
-  const g = new THREE.Group(), P = [], b = (c, x, y, z, w, h, d, at) => P.push(part(box(w, h, d), c, { x, y, z, ...at }))
-  const plan = (pts, c, y, h) => { const s = new THREE.Shape(pts.map(([u, v]) => new THREE.Vector2(u, -v))); P.push(part(new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false }).rotateX(-Math.PI / 2), c, { y })) }
-  const hull = k => [[-2.9 * k, 13], [-3.1 * k, 9], [-3.1 * k, -9], [-1.9 * k, -13], [0, -15.6], [1.9 * k, -13], [3.1 * k, -9], [3.1 * k, 9], [2.9 * k, 13]]
-  plan(hull(.98), 0x8c2f26, -1.2, 1.4); plan(hull(1), 0x27435c, .2, 2); plan([[-2.6, -9.6], [-1.8, -12.8], [0, -15.4], [1.8, -12.8], [2.6, -9.6]], 0x27435c, 2.2, .9); plan(hull(.94), 0x7d5a44, 2.05, .2)
-  for (const v of [-5.4, .6]) { b(0xc9c3b2, 0, 2.2, v, 4.6, .8, 5.2); for (const u of [-1.5, 0, 1.5]) b(0xa9a493, u, 3, v, .14, .1, 5.2) }
-  b(0xf0eee6, 0, 2.2, 9.6, 5, 2.4, 5.2); b(0xf0eee6, 0, 4.6, 9.2, 4.4, 1.9, 3.8); b(0xf0eee6, 0, 6.5, 8.7, 5.6, 1.5, 2.4); b(0x2b3d49, 0, 6.9, 7.46, 5.2, .7, .08); b(0x2b3d49, 0, 5.2, 7.26, 3.8, .6, .08); b(0x27435c, 0, 8, 8.7, 5.8, .15, 2.6)
-  b(0xd8632b, 0, 6.4, 11, 1.5, 2.9, 1.5); b(0xf0eee6, 0, 8.3, 11, 1.54, .5, 1.54); b(0x5b666c, 0, 8.1, 8.2, .12, 2.6, .12); b(0x5b666c, 0, 9.6, 8.2, 1.5, .1, .1)
-  b(0xd9b04a, 2.2, 2.2, -2.4, .55, 3.4, .55); b(0xd9b04a, 0, 5.4, -2.4, 5, .32, .32, { rz: -.24 }); b(0xf0eee6, 0, 3.1, -12.6, .12, 2.4, .12)
-  for (const s of [-1, 1]) for (let v = 6; v > -9; v -= 1.6) b(0xd9dad6, s * 2.95, 2.2, v, .05, .7, .05)
-  g.add(mesh(merge(P))); g.position.set(x, -PAVED - 1.2, z); g.rotation.y = ry; K.own.add(g)
-}
-// a harbour crane on its rails: a portal, the cabin on it, a lattice jib out over the water
-function quayCrane(K, x, z, turn) {
-  const { b, add } = K, Y = PAVED, C = 0x2f6fa8
-  for (const u of [-1.7, 1.7]) for (const v of [-1.7, 1.7]) { b(C, x + u, Y + .4, z + v, .36, 5, .36); b(DARK, x + u, Y, z + v, .5, .45, 1) }
-  b(C, x, Y + 5.2, z, 4, .45, 4); add(cyl(.95, .95, .7, 14), 0x3d474c, { x, y: Y + 5.6, z })
-  const c = Math.cos(turn), s = Math.sin(turn), at = (u, v = 0) => ({ x: x + u * c + v * s, z: z - u * s + v * c, ry: turn })
-  add(box(3.4, 2.1, 2.2), 0xe9e6dc, { ...at(-.7), y: Y + 6.3 }); add(box(1.2, 1.3, 1.1), 0x33454f, { ...at(1.2, .8), y: Y + 6.6 }); add(box(1.4, 1.2, 2.4), 0x5b666c, { ...at(-2.9), y: Y + 6.5 })
-  for (const v of [-.42, .42]) for (const [h0, dy] of [[7.4, 7.4], [8.2, 7.1]]) add(new THREE.BoxGeometry(12.6, .16, .16).rotateZ(Math.atan2(dy, 10.2)).translate(5.4, dy / 2, 0).rotateY(turn), C, { x: at(.4, v).x, z: at(.4, v).z, y: Y + h0 })
-  add(box(.08, 9.6, .08), DARK, { ...at(10.7), y: Y + 5.2 }); add(box(1.2, .7, 1), 0xd9b04a, { ...at(10.7), y: Y + 4.6 })
-}
 function hamn() {
   const K = yardKit('hamn'), { b, add } = K, Y = PAVED, P = K.y.poly, R = rng(77)
   K.patch(P, ASPHALT, Y, 6)
@@ -269,8 +251,10 @@ function hamn() {
   for (let i = 10; i < 16; i++) { const [x0, z0] = P[i], [x1, z1] = P[(i + 1) % P.length], L = Math.hypot(x1 - x0, z1 - z0), ry = -Math.atan2(z1 - z0, x1 - x0), at = t => [x0 + (x1 - x0) * t, z0 + (z1 - z0) * t], [mx, mz] = at(.5)
     b(CONCRETE, mx, Y - 6, mz, L + .6, 6.12, .9, { ry }); b(0x6d5438, mx, Y + .1, mz, L + .4, .28, .34, { ry })
     if (i > 11 && i < 15) for (let t = 1.6; t < L; t += 3.4) { const [px, pz] = at(t / L), nx = (z1 - z0) / L, nz = -(x1 - x0) / L; if (Math.round(t / 3.4) % 2) add(cyl(.2, .26, .6, 8), DARK, { x: px - nx * .7, y: Y, z: pz - nz * .7 }); add(new THREE.TorusGeometry(.42, .17, 6, 10), 0x1d1f21, { x: px + nx * .52, y: Y - .7, z: pz + nz * .52, ry }) } }
-  for (const u of [-27.6, -24.2]) b(0x55595c, u, Y, 20, .16, .09, 38)
-  quayCrane(K, -25.9, 9, Math.PI * .97); quayCrane(K, -25.9, 27, Math.PI * 1.06); coaster(K, -33.6, 19.5, 0)
+  for (const u of [-28.1, -23.7]) b(0x55595c, u, Y, 20, .16, .09, 38)
+  // (Valkom's cranes on their rails, their booms out over a ship as the one there, afloat: its line .9 up is the water's)
+  for (const [v, c, t] of [[7, 0x2f6fb3, .96], [25, 0xe4b45c, 1.05]]) { const o = harbourCrane(c); o.position.set(-25.9, Y, v); o.rotation.y = 0; o.userData.jib.rotation.y = Math.PI * t; K.own.add(o) }
+  { const o = ship(), { x0, x1, z0, z1 } = yardBox(K.y); o.position.set(-34.9, .9 - (groundY?.(...yardAt(K.y, (x0 + x1) / 2, (z0 + z1) / 2)) ?? 1), 13); o.rotation.y = Math.PI / 2; K.own.add(o) }
   // the sheds and halls where the real ones stand
   const H = (x, z, w, d, h, o) => hall(K, x, z, w, d, h, { band: null, vents: false, ...o })
   for (const [u, col] of [[-19.2, 0x9c5a48], [-14.6, 0x8f4f40], [-10, 0x9c5a48]]) { K.b(0x8b8880, u, Y - .1, 31.4, 4.5, .4, 13.2); b(col, u, Y, 31.4, 4.3, 4.6, 13); add(gable(13.4, 4.7, 1.5), 0x4d565b, { x: u, y: Y + 4.6, z: 31.4, ry: Math.PI / 2 }); for (const v of [24.86, 37.94]) b(0xd9d3c2, u, Y, v, 2.5, 3.1, .1) }
@@ -348,8 +332,8 @@ function burgare({ w, d, sign: name, col }) {
   b(DARK, -6.9, Y, -5.6, .16, 2.4, .16); b(0x2f3336, -6.9, Y + 1, -5.6, .2, 1.6, 2); b(0xf2b630, -6.78, Y + 1.15, -5.6, .06, 1.3, 1.7)
   // tables under their parasols on a deck by the door, the bays along the road
   b(0xa8804f, -5, Y, 3.1, 4.4, .16, 4.2); for (const [x, z] of [[-6.1, 2.1], [-4, 4]]) { add(cyl(.55, .55, .08, 10), 0xe4ded0, { x, y: Y + .8, z }); add(cyl(.05, .05, 2.3, 6), 0xf0f0ee, { x, y: Y + .1, z }); add(cone(1.15, .55, 8), (x < -5) ? 0xc0392b : 0xf2b630, { x, y: Y + 2.2, z }); for (const s of [-1, 1]) b(0x8b3f30, x + s * .85, Y + .16, z, .4, .42, .4) }
-  for (let i = 0; i <= 3; i++) b(LINE, 1.4 + i * 1.9, Y + .01, 6, .1, .02, 3.4)
-  car(b, 2.35, 6, 0, 0xa8322a); car(b, 6.15, 6, Math.PI, 0x3f5c7a)
+  for (let i = 0; i <= 2; i++) b(LINE, 1.6 + i * 2.3, Y + .01, 5.6, .1, .02, BAY)
+  g.userData.cars = [{ x: 2.75, y: Y + .02, z: 5.6, ry: Math.PI / 2, color: 0xa8322a }, { x: 5.05, y: Y + .02, z: 5.6, ry: -Math.PI / 2, color: 0x3f5c7a }]
   // the pole: a burger with a crown on, and the name under it
   const px = -6.2, pz = 6.6, y = 8.4; add(cyl(.16, .22, y, 8), 0x5b666c, { x: px, y: Y, z: pz })
   add(ball(1.5, 2), 0xd99a4a, { x: px, y: y + 1.15, z: pz, sy: .62 }); add(cyl(1.56, 1.56, .3, 18), 0x5f9a42, { x: px, y: y + .84, z: pz }); add(cyl(1.5, 1.5, .24, 18), 0xf2b630, { x: px, y: y + .64, z: pz }); add(cyl(1.5, 1.46, .42, 18), 0x5b3a26, { x: px, y: y + .24, z: pz }); add(cyl(1.42, 1.3, .46, 18), 0xd99a4a, { x: px, y: y - .2, z: pz })

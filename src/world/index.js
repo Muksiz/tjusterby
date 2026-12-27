@@ -1962,6 +1962,7 @@ export async function createWorld(container, hooks, opts = {}) {
       if (bt) { const k = m.scale.x, c = Math.cos(o.a), n = Math.sin(o.a), bx = o.x + (bt.position.x * c + bt.position.z * n) * k, bz = o.z + (-bt.position.x * n + bt.position.z * c) * k; bt.position.y = (L.height(bx, bz) - m.position.y) / k }
       m.updateMatrixWorld(true)
     }
+    if (S) landmarks.parkOnLots()
     const R = Math.hypot(o.w, o.d) / 2, to = [o.x, o.z]
     rehouse([was, to].flatMap(([x, z]) => [[x - R, z - R], [x + R, z + R]]))
     wake(1500)

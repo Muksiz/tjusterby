@@ -22,6 +22,8 @@ import {
 } from '../../world/marketplan.js'
 import { HUMAN_H } from '../people/person.js'
 import { bicycle } from '../vehicles/bicycle.js'
+import { carParts, ROAD_MODELS } from '../vehicles/car.js'
+import { CAR_SIZE } from '../../world/vehicles.js'
 
 const LIFT = .22
 const _c = new THREE.Color(), _d = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _q = new THREE.Quaternion(), _e = new THREE.Euler()
@@ -523,15 +525,6 @@ function umbrellaTable(D, { x, z, top }) {
   if (top && hash(x, z) > .35) person(D, { x: x + .8, z, ry: -Math.PI / 2, coat: D.season === 'summer' ? 'sky' : 'beige', hair: 'blond', seated: true }, D.season)
 }
 
-function van(D, { x, z, color }) {
-  const { put, block, surf } = D, y = surf(x, z), body = color === 'blue' ? 0x2f5a9a : 0xeeeeea
-  block(x - .4, y + .1, z, 3.4, 1.9, 1.9, body)
-  block(x + 1.75, y + .1, z, 1.0, 1.25, 1.85, body)
-  block(x + 1.6, y + 1.0, z, .7, .55, 1.8, 0x22303a, { rz: .45 })
-  block(x + 1.75, y + .7, z, 1.02, .4, 1.87, 0x22303a)
-  for (const wx of [-1.5, 1.6]) for (const wz of [-.85, .85]) put(cyl(.32, .32, .22, 10), 0x1d1d1f, x + wx, y + .32, z + wz - .11 * Math.sign(wz), { rx: Math.PI / 2 })
-}
-
 function crown(D, { x, z, s }, look) {
   const { put, surf } = D, y = surf(x, z) + .45
   const tone = look === 'autumn' ? [0xd99a2c, 0xe0b23a, 0xc8642a] : look === 'blossom' ? [0x8cbf55, 0xa6d066, 0x7aae48] : [0x4f7f3a, 0x6b9a45, 0x3f6e33]
@@ -1011,7 +1004,6 @@ function seasonLayer(plan, groundY, crowns = true) {
   const D = drawer(groundY, plan.season), winter = plan.season === 'winter'
   for (const s of plan.stalls) (s.kind === 'hut' ? hut : tent)(D, s)
   for (const t of plan.tables) umbrellaTable(D, t)
-  for (const v of plan.vans) van(D, v)
   for (const f of plan.fires) fireBasket(D, f)
   for (const p of plan.piles) snowPile(D, p)
   for (const e of plan.extras) extra(D, e)
@@ -1066,6 +1058,8 @@ function seasonLayer(plan, groundY, crowns = true) {
   const g = new THREE.Group()
   g.name = `torg-${plan.season}`
   g.add(mesh(merge(D.parts)))
+  // (the sellers' cars: estates, the road cars' own models)
+  if (plan.vans.length) g.add(carParts(plan.vans.map(({ x, z, color }, i) => ({ x, y: D.surf(x, z), z, ry: 0, s: CAR_SIZE, model: ROAD_MODELS.findIndex(m => m.name === (i % 2 ? 'bassat' : 'busaru')), color: color === 'blue' ? 0x2f5a9a : 0xeeeeea }))))
   if (D.needles.length) g.add(mesh(merge(D.needles), needleMaterial()))
   if (D.bulbs.length) {
     const lights = mesh(bulbGeometry(D.bulbs), bulbMaterial(), { shadow: false, receive: false })

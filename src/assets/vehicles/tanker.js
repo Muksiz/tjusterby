@@ -2,7 +2,8 @@
 // Tinkercad and imported together (tanker-cab.js, tanker-cab-trailer.js: scripts/model-import.js --trailer), coupled
 // where their green cylinders meet (HINGE).
 import * as THREE from 'three/webgpu'
-import { part, merge, box, cyl, MAT, mesh } from '../../world/kit.js'
+import { part, merge, box, cyl, MAT, mesh, instanced } from '../../world/kit.js'
+import { glass } from './car.js'
 import { vehicle, splitReverse, reverseLamp, reversing, paintMat } from './parts.js'
 import { addBeams, BLINK_OFF, BLINK_ON, MARK_ON } from './lights.js'
 import { splitTris } from './shape.js'
@@ -109,6 +110,15 @@ export const lastbil = (i = 0) => {
   g.userData.hose = hose; g.userData.trailer = trailer
   // (the cab's indicators and the trailer's together)
   g.userData.markers = (side, t) => { cabMarkers(side, t); trailer.userData.markers(side, t) }
+  return g
+}
+// tankers that only stand there (items as kit.js instanced takes them: x, y, z, ry, s), lamps out, the cabs' paint one
+// mesh and all the rest another, whatever their number
+let still = null
+export function parkedTankers(items) {
+  still ??= merge([cab.rest, cab.blink, tr.rest, tr.blink, glass(cab.front, 0xd9dcd6), glass(cab.rear, 0x8a1c16), glass(tr.rear, 0x8a1c16), tr.drl && glass(tr.drl, 0xd9dcd6)].filter(Boolean))
+  const g = new THREE.Group()
+  g.add(instanced(cab.paint, MAT.vcShiny, items.map((it, i) => ({ ...it, color: TANKER_PAINT[i % TANKER_PAINT.length] }))), instanced(still, MAT.vcShiny, items))
   return g
 }
 // the tractor unit alone (Box Schakt's, which pulls the low-loader, lavett.js: hitched with hitch(g, trailer))
