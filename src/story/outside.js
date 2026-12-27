@@ -60,7 +60,7 @@ export function goOutside(world, params) {
       driveAt: (x, z, h) => gone ? null : out.driveAt(x, z, h),
       prompt: () => 'Gå in',
       // (by: the way into the refinery. Driven in by the gate, the car is left in the car park before it)
-      go(id, by) { if (gone) return; gone = true; const cars = { ...world.cars() }; if (by === 'port' && me.drive) cars[me.drive] = oilParked(besides(me.drive)); leave(id, by, cars) },
+      go(id, by) { if (gone) return; gone = true; const cars = { ...world.cars() }; if (by === 'port' && me.drive) cars[me.drive] = oilParked(besides(me.drive), me.drive); leave(id, by, cars) },
       // straight to a level from the map seen from above, by what is pressed there (its kind: drive.js TRAVEL): whether one can, and
       // off. The car comes along, wherever it was
       travels: kind => !gone && levels.includes(TRAVEL[kind]?.id),
@@ -69,7 +69,7 @@ export function goOutside(world, params) {
         if (!guest.travels(kind) || world.filming) return
         gone = true
         const { id, by, parked } = TRAVEL[kind], along = me.drive ?? mine
-        leave(id, by, { ...world.cars(), [along]: parked(besides(along)) })
+        leave(id, by, { ...world.cars(), [along]: parked(besides(along), along) })
       },
       // where the player is, for the marker on the map
       you() {

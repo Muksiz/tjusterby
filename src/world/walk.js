@@ -19,8 +19,9 @@ import { nodeTriangles } from './roadgeom.js'
 import { islandAt } from './roundabouts.js'
 import { UP, topAt, glideStep } from './carride.js'
 import { rock } from './rocking.js'
+import { angleOf, behind, follow, seat, straight, wrap } from './oil/oilhaul.js'
 import { freshWheelie } from './oil/oilwheelie.js'
-import { BIKE, M5, SUPRA, VAN, drivetrain, pull, createBox, boxStep, cancelCruise, cruisePedal } from './m5drive.js'
+import { BIKE, M5, SUPRA, TRUCK, VAN, drivetrain, pull, createBox, boxStep, cancelCruise, cruisePedal } from './m5drive.js'
 
 // The walker: eye height, body radius, speeds (units a second; a unit is about 1.35 m of the models), the steepest
 // grade climbed, the highest step up (a kerb, a deck's edge) and the deepest step down
@@ -61,9 +62,19 @@ export const BIKE_CAR = {
   coast: .5, drag: .002, steer: .72, steerV: 4.6, grip: 5, steerQuick: 1.2, rideScale: 1.3, squatScale: 0, rollScale: 0,
   grade: .7, step: .4, drop: 1.6, bounce: .1, side: .1, wheels: [.504, -.504, .1], belly: .2,
 }
-// how big each is round its middle, for what meets it
-export const SIZES = { m5: { half: 2.3, hw: .95, mass: 1.5 }, supra: { half: 2.3, hw: .95, mass: 1.5 }, van: { half: 2.4, hw: .92, mass: 2.3 }, bike: { half: .82, hw: .25, mass: .1 } }
-export const CAR_SPECS = { m5: CAR, supra: SUPRA_CAR, van: VAN_CAR, bike: BIKE_CAR }
+// and Näste's truck, as big as the tankers on the roads (SIZE: units a metre of the refinery's, oil/oildrive.js KINDS.truck): its
+// tractor, with the trailer H after it (oil/oilhaul.js). mass: against that of a car, which it shoves aside
+const SIZE = .7 / 1.35
+export const TRUCK_CAR = {
+  id: 'truck', awd: false, rocks: true, size: SIZE, mass: 7,
+  r: 1.6 * SIZE, axle: 2.2 * SIZE, wheelbase: 4.83 * SIZE, top: TRUCK.top / KMH, back: 2.7, rev: 1.5, brake: 5.8 * 3.6 / KMH, brakeFade: .00012,
+  coast: 1, drag: .002, steer: .66, steerV: 6.5, grip: 5, steerQuick: .5, rideScale: .7, squatScale: 0, rollScale: 0,
+  grade: .7, step: .4, drop: 1.6, bounce: .08, side: 1.42 * SIZE, wheels: [2.23 * SIZE, -2.6 * SIZE, 1.42 * SIZE], belly: .24,
+  H: { pin: -1.73 * SIZE, axle: 10.97 * SIZE, nose: 1.2 * SIZE, tail: 13.1 * SIZE, most: 1.35, track: 1.42 * SIZE, r: 1.6 * SIZE, body: [1.4, 3.7, 6, 8.3, 10.4, 11.5].map(d => d * SIZE) },
+}
+// how big each is round its middle, for what meets it (trailer: what the truck pulls)
+export const SIZES = { m5: { half: 2.3, hw: .95, mass: 1.5 }, supra: { half: 2.3, hw: .95, mass: 1.5 }, van: { half: 2.4, hw: .92, mass: 2.3 }, bike: { half: .82, hw: .25, mass: .1 }, truck: { half: 3.8 * SIZE, hw: 1.7 * SIZE, mass: 7 }, trailer: { half: 7.15 * SIZE, hw: 1.7 * SIZE, mass: 7 } }
+export const CAR_SPECS = { m5: CAR, supra: SUPRA_CAR, van: VAN_CAR, bike: BIKE_CAR, truck: TRUCK_CAR }
 export const carSpec = car => CAR_SPECS[typeof car === 'string' ? car : car?.kind] ?? CAR
 // The follow camera: how far behind and above the car (back a little further at speed: far), the point it looks
 // at (up from the car's middle and ahead of it), how fast it swings round behind the car as it turns (1/s), how fast
@@ -74,6 +85,8 @@ export const carSpec = car => CAR_SPECS[typeof car === 'string' ? car : car?.kin
 // the road's line has corners.
 // (tilt: how far the mouse lowers and raises it, rad; low: its height over a car on the bottom, so that it goes under with it)
 export const CHASE = { back: 6.2, far: .2, up: 2.4, low: 1.3, look: 1.3, ahead: 2.5, turn: 5, out: 1.5, clear: .45, r: .3, rise: 12, ride: 8, tilt: [-.15, .9] }
+// behind the truck: from back over its trailer, round the middle of the whole of it (mid behind the tractor's)
+export const TRUCK_CHASE = { ...CHASE, back: 12.5, up: 4.4, look: 1.7, ahead: 3.5, turn: 3, mid: 4.5 * SIZE }
 // the speed (km/h) from which it sits no further back
 const FAR_AT = 200
 // Deep water: the walker goes no deeper than this, and a car stalls and sinks (sink.js)
@@ -545,18 +558,19 @@ export function freeSpot(env, x, z, r, max = 40) {
 // heading h: the car's nose points (cos h, -sin h) on the ground, as a three.js model with its nose on +x turned h about
 // y; so a walker facing yaw gets into a car heading yaw + π/2. v: its speed along that (below 0 backing); steer: the
 // front wheels' angle (above 0 to the left); pitch and roll as drawn (nose up, right side up)
-export const createCar = (x, z, y, h = 0, kind = 'm5') => ({
+export const createCar = (x, z, y, h = 0, kind = 'm5', th = null) => hitchUp({
   kind,
   x, y, z, h, v: 0, accel: 0, gSmooth: 0, latG: 0, wheelKmh: 0, abs: false, launched: false, split: 0, bump: 0, crossfall: 0, chirp: 0, slip: 0, skid: 0, spin: 0, surface: 'asphalt', wet: 0, winter: 0, grip: 1, lock: 0, steer: 0,
   pitch: 0, roll: 0, ride: [0, 0, 0, 0], vy: 0, vp: 0, vr: 0, hit: 0, blocked: false, throttle: 0, box: createBox(Math.random, kind),
   impVx: 0, impVz: 0, yawRate: 0,
   lean: 0, ...freshWheelie(), crank: 0, gone: 0, dive: 0, diveV: 0, sway: 0, swayV: 0,
+  ...CAR_SPECS[kind]?.H && { th: h, tx: 0, tz: 0, ty: y, tp: 0, tr: 0, tsway: 0, hauled: 0, haul: { kind: 'trailer', x, y, z, h, v: 0, pitch: 0, board: null } },
   airY: 0, airVy: 0, pitchOff: 0, rollOff: 0, pitchRate: 0, rollRate: 0, bounced: false,
   damage: { total: 0, front: 0, rear: 0, left: 0, right: 0 },
   crashed: false,
   impact: null,
   _imp: { speed: 0, severity: 0, x: 0, y: 0, z: 0, nx: 0, nz: 0, lx: 0, lz: 0, zone: 'front', kind: 'wall', fatal: false, ref: null },
-})
+}, th)
 export const carHeading = yaw => yaw + Math.PI / 2
 export const walkerYaw = h => h - Math.PI / 2
 
@@ -637,7 +651,7 @@ const _vhit = {}
 function applyImpact(car, env, v, fx, fz, vx, vz, nx, nz, cx, cz, obs) {
   const ovx = obs ? (obs.vx ?? 0) : 0, ovz = obs ? (obs.vz ?? 0) : 0
   const mass = obs ? (obs.mass ?? 1) : Infinity
-  const massRatio = Number.isFinite(mass) ? mass / (1 + mass) : 1
+  const massRatio = Number.isFinite(mass) ? mass / ((carSpec(car).mass ?? 1) + mass) : 1
   const cvx = vx * v + car.impVx, cvz = vz * v + car.impVz
   const closing = -((cvx - ovx) * nx + (cvz - ovz) * nz)
   if (!(closing > 0)) return v
@@ -666,12 +680,14 @@ function applyImpact(car, env, v, fx, fz, vx, vz, nx, nz, cx, cz, obs) {
   const zone = Math.abs(lx) >= Math.abs(lz) * 1.1 ? (lx >= 0 ? 'front' : 'rear') : (lz >= 0 ? 'right' : 'left')
   const kind = obs ? (obs.kind ?? 'car') : 'wall'
   let fatal = false
-  if (closingKmh >= CRASH.minKmh && !C.leans) {
-    const dmg = Math.min(1, ((closingKmh - CRASH.minKmh) / CRASH.scaleKmh) ** 1.35 * (.65 + .55 * massRatio))
+  // (what is much lighter than it is hardly felt)
+  const felt = C.mass ? closingKmh * Math.min(1, massRatio * 2) : closingKmh
+  if (felt >= CRASH.minKmh && !C.leans) {
+    const dmg = Math.min(1, ((felt - CRASH.minKmh) / CRASH.scaleKmh) ** 1.35 * (.65 + .55 * massRatio))
     car.damage[zone] = Math.min(1, car.damage[zone] + dmg)
     car.damage.total = Math.min(1, car.damage.total + dmg * .85)
     const fatalThresh = (!obs || mass >= 3) ? CRASH.wallFatalKmh : CRASH.fatalKmh
-    if (!car.crashed && (closingKmh >= fatalThresh || car.damage.total >= 1 && closingKmh >= CRASH.bumpKmh)) {
+    if (!car.crashed && (felt >= fatalThresh || car.damage.total >= 1 && felt >= CRASH.bumpKmh)) {
       fatal = true
       car.crashed = true
       car.damage[zone] = Math.max(car.damage[zone], Math.min(1, .55 + closingKmh / 160))
@@ -867,6 +883,7 @@ function moveStep(car, input, dt, env) {
     if (!moved) break
   }
   car.blocked = false
+  if (C.H) keepPose(car)
   const moved = Math.hypot(x - car.x, z - car.z)
   const ok = inBounds(env.bounds, x, z) && !solidAt(env, x, z, fx, fz, car.y, C) && moved < 5 &&
     groundOk(car, env, x, z, fx, fz, v, moved, C)
@@ -888,12 +905,75 @@ function moveStep(car, input, dt, env) {
     }
     if (!solidAt(env, car.x, car.z, fx, fz, car.y, C) && groundOk(car, env, car.x, car.z, fx, fz, 0, 0, C)) car.h = h
   }
+  if (C.H && dt > 0 && !haulOn(car, env, C.H, v)) { car.blocked = true; v = 0 }
+  else if (C.H) v = _haul.v
   if (pushed || car.blocked || !v) car.slip = 0
   car.v = v
   car.wheelKmh = Math.min(D.top, Math.abs(v) * KMH + wheelSlipKmh(car))
   car.hit = Math.max(0, car.hit - dt * 2)
   settle(car, env, dt, C)
   return pushed > 0 || car.blocked
+}
+
+// ---------- the truck's trailer ----------
+// car: th, tx, tz as oil/oilhaul.js has them (its heading, where its wheels are), ty, tp, tr: its height at the wheels, pitch and
+// roll, tsway: how it leans on its springs, hauled: how far its wheels have rolled; haul: itself as a body in others' way
+const _haul = { v: 0 }, _was = { x: 0, z: 0, h: 0, th: 0, tx: 0, tz: 0 }, _t = { x: 0, z: 0 }
+const keepPose = car => { for (const k in _was) _was[k] = car[k] }
+// after the tractor, which has moved, at speed v: out of what it runs into, swung round its kingpin and the tractor pulled along.
+// False where there is no room, or the two would fold up: all of it back where it stood. The speed that is left in _haul.v
+function haulOn(car, env, H, v) {
+  let free = follow(car, H, v < 0)
+  _haul.v = v
+  for (let pass = 0, hit = free; pass < 4 && hit; pass++) {
+    hit = false
+    for (const d of H.body) {
+      behind(car, H, d, 0, _t)
+      const { x, z } = _t
+      carSolids(env).push(x, z, H.r, _o)
+      if (env.vehicles && pushVehicles(env, _o.x, _o.z, car.ty, H.r, _o, _vhit, false) && env.onVehicleHit) env.onVehicleHit(_vhit, (_o.x - x) / (Math.hypot(_o.x - x, _o.z - z) || 1), (_o.z - z) / (Math.hypot(_o.x - x, _o.z - z) || 1), Math.abs(v) * KMH)
+      const ex = _o.x - x, ez = _o.z - z, e = Math.hypot(ex, ez)
+      if (e < .003) continue
+      hit = true
+      const c = Math.cos(car.th), s = Math.sin(car.th), aside = ex * s + ez * c, on = ex * c - ez * s
+      car.th = wrap(car.th + clamp(aside / d, -.05, .05)); car.x += c * on; car.z -= s * on
+      if (Math.abs(angleOf(car)) > H.most) car.th = wrap(car.h - Math.sign(angleOf(car)) * H.most)
+      seat(car, H)
+      // (into something it stops, along it it scrapes)
+      _haul.v *= on * v * Math.cos(angleOf(car)) < 0 ? 1 - Math.min(1, Math.abs(on) / e) : .97
+    }
+    if (hit && pass === 3) free = false
+  }
+  if (free) {
+    const C = carSpec(car), y = env.surface.at(car.tx, car.tz, car.ty + C.step + 1)
+    free = inBounds(env.bounds, car.tx, car.tz) && y - car.ty < C.step + .8 && car.ty - y < C.drop + .8 && !solidAt(env, car.x, car.z, Math.cos(car.h), -Math.sin(car.h), car.y, C)
+  }
+  if (!free) { Object.assign(car, _was); return false }
+  car.hauled += (car.tx - _was.tx) * Math.cos(car.th) - (car.tz - _was.tz) * Math.sin(car.th)
+  return true
+}
+// its height and slope between the kingpin and its own wheels, k of the way there; and where its middle is
+function levelHaul(car, env, H, k) {
+  const top = car.ty + 1.4
+  behind(car, H, H.axle, -H.track, _t); const l = env.surface.wheel(_t.x, _t.z, top)
+  behind(car, H, H.axle, H.track, _t); const r = env.surface.wheel(_t.x, _t.z, top)
+  car.ty += ((l + r) / 2 - car.ty) * k
+  car.tp += (Math.atan2(car.y + Math.sin(car.pitch) * H.pin - car.ty, H.axle) - car.tp) * k; car.tr += (Math.atan2(r - l, H.track * 2) - car.tr) * k
+  hauledBody(car, H)
+}
+export function hauledBody(car, H = carSpec(car).H) {
+  const b = car.haul, m = behind(car, H, (H.tail - H.nose) / 2, 0, _t)
+  b.x = m.x; b.z = m.z; b.y = car.ty; b.h = car.th; b.v = car.v; b.pitch = car.tp; b.board = car.board
+}
+// straight behind the tractor, or (th) as it was left
+export function hitchUp(car, th = null) {
+  const { H } = carSpec(car)
+  if (!H) return car
+  straight(car, H)
+  if (Number.isFinite(th)) { car.th = Math.abs(wrap(car.h - th)) < H.most ? th : car.h; seat(car, H) }
+  car.ty = car.y
+  hauledBody(car, H)
+  return car
 }
 
 // (env.carSolids: the solids with what only stops a car, the roundabouts' whole islands, which the walker steps up on)
@@ -978,6 +1058,7 @@ export function standCar(car, env, top = Infinity) {
   const C = carSpec(car)
   // (from the ground there, whatever its height was; top: what is over it doesn't count, the bridge it stands under)
   car.y = env.surface.at(car.x, car.z, top); car.airY = 0
+  if (C.H) car.ty = env.surface.at(car.tx, car.tz, Math.min(top, car.y + 2.5))
   settle(car, env, 0, C)
 }
 
@@ -996,7 +1077,7 @@ function settle(car, env, dt, C = CAR) {
   // (a bicycle's own lean, car.lean, is what its bend asks for, whatever the ground's slope to its side; standing, on its stand)
   const roll = C.leans ? Math.atan((car.latG || 0) * 1.35 / 9.8) - (Math.abs(car.v) < .3 ? .09 : 0) : Math.atan(_s.across) + bodyRoll
   car.bounced = false
-  if (!(dt > 0)) { car.y = y; car.pitch = pitch; car.roll = C.leans ? 0 : roll; car.lean = C.leans ? roll : 0; car.vy = car.vp = car.vr = car.dive = car.diveV = car.sway = car.swayV = 0; rideOn(car, C); return }
+  if (!(dt > 0)) { car.y = y; car.pitch = pitch; car.roll = C.leans ? 0 : roll; car.lean = C.leans ? roll : 0; car.vy = car.vp = car.vr = car.dive = car.diveV = car.sway = car.swayV = 0; rideOn(car, C); if (C.H) { car.tsway = 0; levelHaul(car, env, C.H, 1) } return }
   const stiffness = 1.08 * C.rideScale, ax = C.wheelbase / 2, fx = Math.cos(car.h), fz = -Math.sin(car.h), top = car.y - car.airY + C.step + 1
   const grade = (env.surface.at(car.x + fx * ax, car.z + fz * ax, top) - env.surface.at(car.x - fx * ax, car.z - fz * ax, top)) / C.wheelbase
   const baseY = spring(car.y - car.airY, car.vy, y, car.v * grade, RIDE.y * stiffness, dt); car.vy = _sp.v
@@ -1028,6 +1109,8 @@ function settle(car, env, dt, C = CAR) {
   }
   // (the body of one that rocks, over its wheels: car.dive, car.sway)
   if (C.rocks) rock(car, (car.gSmooth || 0) * 1.35, (car.latG || 0) * 1.35, car.surface !== 'asphalt', dt, Math.abs(car.v) * 1.35)
+  // (what is in the tank goes over after the cab)
+  if (C.H) { car.tsway += (car.sway * .8 - car.tsway) * (1 - Math.exp(-3 * dt)); levelHaul(car, env, C.H, 1 - Math.exp(-12 * dt)) }
   car.y = baseY + car.airY
   car.pitch = baseP + car.pitchOff
   if (C.leans) car.lean = baseR; else car.roll = baseR + car.rollOff
@@ -1055,7 +1138,6 @@ export function exitSpot(car, env) {
 // It moves with the car exactly: easing its place after the car's would leave it a distance behind that depends on
 // the frame's length, and at speed every uneven frame would jerk the car on screen. Only its angle is eased.
 export const createChase = () => ({ x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0, orbit: 0, tilt: 0, yaw: 0, pull: 1, base: 0, vb: 0, rate: 0, fresh: true })
-const wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
 // (the line from the car to where the camera would be, for blocked(u): set by chaseStep, no closure a frame)
 const _l = { px: 0, py: 0, pz: 0, dx: 0, dy: 0, dz: 0, env: null }
 function blocked(u) {
@@ -1064,8 +1146,10 @@ function blocked(u) {
 }
 // (C: how far off it sits and the rest, for something bigger than a car: oilchase.js)
 export function chaseStep(cam, car, dt, env, C = CHASE) {
-  const fx = Math.cos(car.h), fz = -Math.sin(car.h)
-  const heading = car.h - .64 * (car.slip ?? 0)
+  // (the truck: halfway between the ways the two point, round the middle of both)
+  const bend = C.mid ? wrap(car.h - car.th) / 2 : 0, ch = car.h - bend
+  const fx = Math.cos(ch), fz = -Math.sin(ch), cx = car.x - fx * (C.mid ?? 0), cz = car.z - fz * (C.mid ?? 0)
+  const heading = ch - .64 * (car.slip ?? 0)
   const fresh = cam.fresh || !(dt > 0)
   if (fresh) { cam.yaw = heading; cam.pull = 1; cam.base = car.y; cam.vb = cam.rate = car.vy ?? 0; cam.fresh = false }
   else {
@@ -1080,7 +1164,7 @@ export function chaseStep(cam, car, dt, env, C = CHASE) {
   const dist = C.back * (1 + C.far * sp * sp) + gPull
   const high = car.sunk ? C.up + (C.low - C.up) * Math.min(1, car.sunk.t / 4) : C.up
   const back = dist * Math.cos(cam.tilt), up = high + dist * Math.sin(cam.tilt)
-  const px = car.x, py = cam.base + C.look, pz = car.z
+  const px = cx, py = cam.base + C.look, pz = cz
   _l.px = px; _l.py = py; _l.pz = pz; _l.dx = bx * back; _l.dy = up - C.look; _l.dz = bz * back; _l.env = env
   // in front of a wall or a hill between it and the car: along the line from the car, stop where it would go in (the
   // first blocked step found, then narrowed down, so the camera doesn't jump a step at a time); pulled in at once,
@@ -1099,7 +1183,7 @@ export function chaseStep(cam, car, dt, env, C = CHASE) {
   _l.env = null
   const floor = env.surface.at(cam.x, cam.z, cam.y + 1) + C.clear
   if (cam.y < floor) cam.y = floor
-  cam.tx = car.x + fx * C.ahead; cam.ty = py; cam.tz = car.z + fz * C.ahead
+  cam.tx = cx + fx * C.ahead; cam.ty = py; cam.tz = cz + fz * C.ahead
   return cam
 }
 

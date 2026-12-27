@@ -26,7 +26,7 @@ export const START = {
 
 // ---------- straight there from the map ----------
 // What is pressed on the map seen from above to travel to a level, once its mission is completed (state.js levelsDone), by its kind there
-// (world/index.js pick): { id: the level, by: which of its ways in, parked(cars): where the car waits meanwhile, cars: those there are out }. Only the refinery:
+// (world/index.js pick): { id: the level, by: which of its ways in, parked(cars, kind): where the one driven waits meanwhile, cars: those there are out }. Only the refinery:
 // the other levels aren't finished, and one gets to them by oneself. When one is, it needs only its line here
 export const TRAVEL = {
   refinery: { id: 'raffinaderi', by: 'port', parked: oilParked },

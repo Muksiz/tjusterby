@@ -54,7 +54,17 @@ export const BIKE = {
   mass: 95, power: 800, grip: 3.2, roll: 5, drag: .35,
 }
 
-export const DRIVETRAINS = { m5: M5, supra: SUPRA, van: VAN, bike: BIKE }
+// Näste's truck, its tank full: 0–80 km/h in about 30 s. Few revs, many gears, and nothing pulls while they are changed
+export const TRUCK = {
+  id: 'truck', plain: true, hybrid: false, ratios: [11.3, 7.9, 5.6, 4.05, 2.95, 2.15, 1.55, 1.12, .85], shiftTimes: [.6, .6, .55, .55, .5, .5, .5, .5],
+  shiftScale: 1, rise: 1.6, shiftBase: 1100, kickWait: .3, exhaustGain: 0,
+  top: 90, final: 3.1, wheel: 3.1, idle: 600, redline: 1950, shiftUp: 1650, kickdown: 1150, downIdle: 800,
+  downBrake: 950, launch: 0, settle: .8, overrun: 0,
+  spoolEnd: 950, minTorque: .7, plateauEnd: 1350, powerPeak: 1650, taperStart: 1800, rpmBase: 1500, motorBase: 0,
+  mass: 32000, power: 330e3, grip: 2.1, roll: 1700, drag: 3.2,
+}
+
+export const DRIVETRAINS = { m5: M5, supra: SUPRA, van: VAN, bike: BIKE, truck: TRUCK }
 export const drivetrain = id => (typeof id === 'string' ? DRIVETRAINS[id] : id) ?? M5
 
 export const rpmAt = (kmh, gear, spec = M5) => {

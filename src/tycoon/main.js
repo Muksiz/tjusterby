@@ -32,6 +32,7 @@ import {
 } from './game.js'
 import { freightShown } from './caps.js'
 import { speedo } from './speedo.js'
+import { drivetrain } from '../world/m5drive.js'
 import { ICONS } from './icons.js'
 import { SECRET_FILM, addEnding, allEndings, readEndings } from './endings.js'
 import { freshPaper, note, publish } from './paper.js'
@@ -682,7 +683,7 @@ function walkUI(st) {
   const crashed = st?.mode === 'crash'
   steering = st?.mode ?? null
   // (Näste's van and bicycle have the buttons they have at the refinery: touch.js)
-  if (steering === 'drive') steering = { van: 'van', bike: 'ride' }[st.carKind] ?? steering
+  if (steering === 'drive') steering = { van: 'van', truck: 'van', bike: 'ride' }[st.carKind] ?? steering
   touchUI()
   const drive = st?.mode === 'drive'
   // (on foot only beside a car of one's own; a crash shows no words at all)
@@ -750,15 +751,17 @@ const engine = createEngineSound(engineAudio)
 // and the ticking hub. at: the one driven, and what of it has been heard
 const rideHeard = { car: null, honks: 0, x: 0, z: 0 }
 let diesel = null
-const motor = { rpm: 0, load: 0, speed: 0, slack: 0, outside: false }
+const motor = { rpm: 0, load: 0, speed: 0, slack: 0, outside: false, pitch: 1 }
 function rideSound(car, cockpit, distance) {
-  const mine = car && !distance ? car : null, van = mine?.kind === 'van'
+  const mine = car && !distance ? car : null, truck = mine?.kind === 'truck', van = truck || mine?.kind === 'van'
   if (van && !diesel) diesel = import('../audio/vansound.js').then(m => { diesel = m.createVanSound(engineAudio) })
-  if (van) { const b = mine.box; motor.rpm = b.rpm; motor.load = b.load; motor.speed = Math.abs(mine.v) * 1.35; motor.slack = b.age < b.duration ? 1 : 0; motor.outside = !cockpit }
+  if (van) { const b = mine.box; motor.pitch = truck ? .5 : 1; motor.rpm = b.rpm / motor.pitch; motor.load = b.load; motor.speed = Math.abs(mine.v) * 1.35 / 23; motor.slack = b.age < b.duration ? 1 : 0; motor.outside = !cockpit }
   diesel?.update?.(van ? motor : null)
   if (mine !== rideHeard.car) { rideHeard.car = mine; if (mine) Object.assign(rideHeard, { honks: mine.box.honks, x: mine.x, z: mine.z }) }
   if (!mine) return
-  if (mine.box.honks !== rideHeard.honks) { rideHeard.honks = mine.box.honks; sfx(van ? 'vanHorn' : 'bell') }
+  if (mine.box.honks !== rideHeard.honks) { rideHeard.honks = mine.box.honks; sfx(truck ? 'truckHorn' : van ? 'vanHorn' : 'bell') }
+  // (a truck's brakes let their air out as they are let go of, when it has nearly stopped: story/main.js)
+  if (truck) { if (rideHeard.brake && !mine.braking && Math.abs(mine.v) < 1.9) sfx('airBrake'); rideHeard.brake = mine.braking }
   if (mine.kind === 'bike' && !(mine.throttle > 0) && Math.abs(mine.v) > .6 && Math.hypot(mine.x - rideHeard.x, mine.z - rideHeard.z) > .18) { rideHeard.x = mine.x; rideHeard.z = mine.z; sfx('tick') }
 }
 const cabinAudio = new URLSearchParams(location.search).has('cabinAudio')
@@ -788,7 +791,7 @@ async function boot() {
       onDoor: doorUI,
       onRecover: recoverUI,
       onDrive: (car, cockpit, distance) => {
-        const ride = car && (car.kind === 'van' || car.kind === 'bike')
+        const ride = car && drivetrain(car.kind).plain
         rideSound(ride ? car : null, cockpit, distance)
         engine.update(ride ? null : car, cockpit || (cabinAudio && !distance), distance)
       },

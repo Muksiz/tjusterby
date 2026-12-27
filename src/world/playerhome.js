@@ -42,8 +42,8 @@ export const PLAYER_HOME = {
   gate: { u: per(FENCE.gateX0 + FENCE.gateX1) / 2, v: per(FENCE.z1) },
   // The gravel in front of the open garage, where the dirt road from Tjusterbyvägen ends
   drive: { u0: per(FENCE.driveX0) - .2, u1: per(FENCE.x1), v0: per(H.garage.z1) - .3, v1: per(FENCE.z1 + 2.29) + .4 },
-  // Where the player's vehicle stands on it, by its kind
-  cars: Object.fromEntries(CARS.map(k => [k, spot(H[k])])),
+  // Where the player's vehicle stands on it, by its kind (the truck: its tractor's middle)
+  cars: Object.fromEntries(CARS.map(k => [k, spot({ x: H[k].x, z: H[k].z + (H[k].ahead ?? 0) })])),
   // Overall levelled & cleared plot in local (u, v)
   plot: { u0: per(FENCE.x0) - 1.2, u1: per(FENCE.x1) + 1.2, v0: per(FENCE.z0) - 1.2, v1: per(FENCE.z1) + 2.2 },
 }

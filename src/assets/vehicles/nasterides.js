@@ -1,5 +1,5 @@
-// Näste's van and bicycle as the player drives them on the map and has them at home: the refinery's own models (assets/oil/van.js,
-// bike.js, rides.js), whose light is that place's, in the map's materials and with the handles its cars have (playercar.js
+// Näste's van, bicycle and truck as the player drives them on the map and has them at home: the refinery's own models (assets/oil/van.js,
+// bike.js, truck.js, rides.js; the truck's outside is the map's tanker, tanker.js), whose light is that place's, in the map's materials and with the handles its cars have (playercar.js
 // assembleCar), so that firstperson.js treats them alike. In metres, +x ahead, +z to the right.
 // Loaded only once the player has one of them (world/firstperson.js prepare): never import it from what the map starts with.
 import * as THREE from 'three/webgpu'
@@ -10,11 +10,18 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { BIKE, buildBikeWheel, buildCrank, buildFarBike, buildFork, buildFrame } from '../oil/bike.js'
 import { createVanDriver } from '../oil/driver.js'
 import { picture } from '../oil/panels.js'
-import { bikeStickers, dashboard, join, livery, rock, tilt, vanStickers } from '../oil/rides.js'
+import { DASHES, bikeStickers, dashboard, join, livery, rock, tilt, vanStickers } from '../oil/rides.js'
 import { STEERED, VAN, buildSteering, buildVan, buildWheel } from '../oil/van.js'
+import { TRUCK_CAB, buildTruckCab, buildTruckSteering } from '../oil/truck.js'
+import { AXLES, cutWheels } from '../oil/truckrig.js'
+import { KINDS } from '../../world/oil/oildrive.js'
+import { TRACTOR } from '../../world/oil/oiltrucks.js'
+import { SCALE } from '../oil/tankers.js'
 import { nearEye } from './cabinparts.js'
 import { addBeams } from './lights.js'
+import { reversing } from './parts.js'
 import { carMaterials } from './playercar.js'
+import { lastbil } from './tanker.js'
 
 // how far off (units) one is drawn as a single plain mesh, by its kind
 const FAR = { van: 42, bike: 24 }
@@ -127,35 +134,85 @@ export function nasteBike() {
   return car
 }
 
-// What is seen from its seat (cockpit.js createCockpit): the van's cab with its dash; from the saddle there is nothing more
+// The truck: its origin is the tractor's middle, and the trailer (userData.haul) turns about the kingpin, on the road that is under it
+// (walk.js levelHaul). Both are the map's tanker, their wheels cut loose to roll
+const { pin } = KINDS.truck.H
+export function nasteTruck() {
+  const car = new THREE.Group(), hull = new THREE.Group(), exterior = new THREE.Group(), haul = new THREE.Group(), swings = new THREE.Group(), cab = lastbil(0), tank = cab.userData.trailer
+  tank.removeFromParent()
+  for (const o of [...cab.userData.beam, ...cab.userData.flare, cab.userData.hose]) o.removeFromParent()
+  const wheels = [], hauled = []
+  // a body's wheels as things of their own, each axle's left and right one
+  const loosen = (unit, axles, dx, parent, list) => {
+    const m = unit.children[0], g = m.geometry.clone(), n = g.attributes.position.count
+    g.computeBoundingSphere(); g.setIndex(new THREE.BufferAttribute(Uint32Array.from({ length: n }, (_, i) => i), 1))
+    const cut = cutWheels(g, axles)
+    m.geometry = cut.rest
+    cut.wheels.forEach((pair, k) => pair.forEach((geo, i) => {
+      const pivot = new THREE.Group(), spin = new THREE.Group(), w = solid(geo, m.material, false), x = axles[k] * SCALE + dx, z = (i ? 1 : -1) * TRUCK_CAB.track
+      w.scale.setScalar(SCALE); w.position.set(dx - x, -TRUCK_CAB.r, -z)
+      pivot.position.set(x, TRUCK_CAB.r, z); spin.add(w); pivot.add(spin); pivot.userData.spin = spin; parent.add(pivot); list.push(pivot)
+    }))
+  }
+  loosen(cab, AXLES.cab, -TRACTOR, car, wheels); loosen(tank, AXLES.tank, 0, haul, hauled)
+  for (const u of [cab, tank]) { u.position.set(0, 0, 0); u.scale.setScalar(SCALE) }
+  cab.position.x = -TRACTOR; exterior.add(cab); hull.add(exterior)
+  swings.add(tank); haul.add(swings); haul.position.x = pin; haul.rotation.order = 'YZX'; car.add(hull, haul)
+  handles(car, rear => {
+    for (const u of [cab, tank]) u.traverse(o => { if (o.material === MAT.red) o.material = rear })
+    const [x, y, z] = TRUCK_CAB.lamps, lit = new THREE.Mesh(mergeGeometries([-1, 1].map(e => disc(x + .32, y, e * z, .12, Math.PI / 2))), MAT.ledLamp); lit.visible = false
+    exterior.add(lit)
+    return {
+      ride: 'truck', exterior, hull, wheels, wheelRadius: TRUCK_CAB.r, halfLen: 3.8, roofY: 4, eye: TRUCK_CAB.eye, lit, haul,
+      tilt(q) {
+        rock(hull, q, 'truck')
+        if (q.th == null) return
+        // (the trailer's own way, slope and roll, seen from the tractor)
+        _e.set(-q.tr, q.th, q.tp, 'YZX'); haul.quaternion.setFromEuler(_e)
+        _e.set(-q.roll, q.h, q.pitch, 'YZX'); haul.quaternion.premultiply(_q.setFromEuler(_e).invert())
+        const s = q.tsway, r = TRUCK_CAB.r
+        swings.rotation.x = s; swings.position.set(0, r * (1 - Math.cos(s)), -r * Math.sin(s))
+        for (const w of hauled) w.userData.spin.rotation.z = -q.hauled / car.scale.x / r
+        const back = q.box.gear < 0
+        reversing(cab, back); reversing(tank, back)
+      },
+    }
+  })
+  addBeams(car, TRUCK_CAB.lamps[0] + .3, TRUCK_CAB.lamps[2], TRUCK_CAB.lamps[1])
+  exterior.add(...car.userData.flare)
+  return car
+}
+const _e = new THREE.Euler(), _q = new THREE.Quaternion()
+
+// What is seen from its seat (cockpit.js createCockpit): the van's or the truck's cab with its dash; from the saddle there is nothing more
 // than the bicycle itself. Its group hangs in the model's hull
 export function rideCockpit(car) {
   const u = car.userData, group = new THREE.Group(), windscreen = { update() {} }
   if (u.ride === 'bike') return { group, eye: u.eye, windscreen, update() {} }
-  const { paint, glass } = materials(), clear = new THREE.MeshBasicMaterial({ color: 0x9fb4bc, transparent: true, opacity: .05, depthWrite: false })
+  const truck = u.ride === 'truck', seat = truck ? TRUCK_CAB : { ...VAN, steered: STEERED }, { paint, glass } = materials(), clear = new THREE.MeshBasicMaterial({ color: 0x9fb4bc, transparent: true, opacity: .05, depthWrite: false })
   // (what a crash bends is the outside: its own copy of the sheet metal, as it was)
-  const body = u.body.clone(), rest = u.restGeo?.[0]
+  const cab = truck ? buildTruckCab() : null, body = truck ? piece(cab.body) : u.body.clone(), rest = u.restGeo?.[0]
   if (rest) for (const [name, k] of [['position', 'pos'], ['normal', 'norm'], ['color', 'col']]) body.attributes[name].array.set(rest[k])
   glass.dispose(); nearEye(paint); nearEye(clear)
-  const pane = new THREE.Mesh(u.glassOf, clear), steering = new THREE.Mesh(u.steer, paint)
+  const pane = new THREE.Mesh(truck ? piece([cab.glass]) : u.glassOf, clear), steering = new THREE.Mesh(truck ? piece([buildTruckSteering()]) : u.steer, paint)
   pane.renderOrder = 4
-  steering.position.set(...VAN.wheel); steering.rotation.order = 'ZXY'; steering.rotation.z = -VAN.lean
+  steering.position.set(...seat.wheel); steering.rotation.order = 'ZXY'; steering.rotation.z = -seat.lean
   // (the dash is painted and turned by rides.js, in the refinery's kind of geometry)
   const plain = nearEye(new THREE.MeshBasicNodeMaterial()); plain.colorNode = attribute('col', 'vec4').rgb.pow(2)
   const dim = [], dash = dashboard({
     paint: plain,
     picture(tex) { const m = nearEye(new THREE.MeshBasicNodeMaterial()); m.colorNode = vec4(texture(tex, uv()).rgb, 1); dim.push(m); return m },
-  })
+  }, DASHES[u.ride])
   group.add(new THREE.Mesh(body, paint), pane, steering, dash.group)
-  const q = { v: 0, rpm: 0, gear: 1, lights: false, brake: false }
+  const K = KINDS[u.ride], q = { K, v: 0, rpm: 0, gear: 1, lights: false, brake: false }
   return {
     group, eye: u.eye, windscreen,
     update(c) {
-      steering.rotation.x = -c.steer * STEERED
-      q.v = c.v * 1.35; q.rpm = c.box.rpm / 4150; q.gear = Math.max(1, c.box.gear); q.lights = c.box.lights; q.brake = !!c.braking
+      steering.rotation.x = -c.steer * seat.steered
+      q.v = c.v * 1.35; q.rpm = c.box.rpm / K.revs; q.gear = Math.max(1, c.box.gear); q.lights = c.box.lights; q.brake = !!c.braking
       dash.update(q)
     },
   }
 }
 
-export const RIDES = { van: nasteVan, bike: nasteBike }
+export const RIDES = { van: nasteVan, bike: nasteBike, truck: nasteTruck }

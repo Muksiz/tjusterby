@@ -1,6 +1,6 @@
 // Where the player's vehicles are (docs/story-mode.md): at home, or where they were left on the map; and which of them the
 // player has. No DOM, no three.js (tests/cars.test.js).
-// The story has them as S.cars, by kind: null is not out on the map, else { x, z, h, board, sunk } (sunk: true on the bottom of a lake or the sea, world/sink.js; h: the car's heading, walk.js; board: 'main'
+// The story has them as S.cars, by kind: null is not out on the map, else { x, z, h, th, board, sunk } (th: the truck's trailer's heading; sunk: true on the bottom of a lake or the sea, world/sink.js; h: the car's heading, walk.js; board: 'main'
 // or 'lovisa'); and S.garage: { owned: the kinds collected, chosen: the one the player drives }. One at a time stands out: the chosen
 // one, on the drive at home (S.cars null) or where it was left. The others are in the garage's catalogue, and are seen nowhere.
 // One driven out through Näste's gate is on loan, with a place on the map beside the chosen one's, until it has come to
@@ -20,12 +20,12 @@ export const freshGarage = () => ({ owned: [CAR], chosen: CAR })
 const { garage, drive, cars } = PLAYER_HOME, h = carHeading(playerHomeExitPose().yaw)
 const slot = (u, v) => { const [x, z] = homeLocalToWorld(u, v); return { x, z, h, board: 'main' } }
 export const HOME_SLOTS = Object.fromEntries(CARS.map(k => [k, slot(cars[k].u, cars[k].v)]))
-// and one just driven off: a little way down the dirt road, so that the camera behind it is out of the garage
+// and one just driven off (the truck stands that far out already): a little way down the dirt road, so that the camera behind it is out of the garage
 export const DRIVEN_OFF = slot(garage.u + 1.65, drive.v0 + 7.6)
 
 export const has = (S, kind) => S.garage.owned.includes(kind)
 export const carHome = (S, kind = S.garage.chosen) => kind === S.garage.chosen && !S.cars[kind]
-const spot = at => at && [at.x, at.z, at.h].every(Number.isFinite) ? { x: at.x, z: at.z, h: at.h, board: at.board === 'lovisa' ? 'lovisa' : 'main', ...at.sunk && { sunk: true } } : null
+const spot = at => at && [at.x, at.z, at.h].every(Number.isFinite) ? { x: at.x, z: at.z, h: at.h, ...Number.isFinite(at.th) && { th: at.th }, board: at.board === 'lovisa' ? 'lovisa' : 'main', ...at.sunk && { sunk: true } } : null
 const atHome = (kind, at) => at.board !== 'lovisa' && Math.hypot(at.x - HOME_SLOTS[kind].x, at.z - HOME_SLOTS[kind].z) < 9
 // (the chosen one on the plot at home is home, and a loan there has come all the way; a kind there is none of is left out)
 export function place(S, kind, at) {
@@ -78,4 +78,4 @@ export function restoreCars(kept, { chosen }) {
 }
 
 // what stands out on the map as the player comes out, null for a kind that doesn't. driving: the one driven off from home, or null
-export const carsOut = (S, driving = null) => Object.fromEntries(CARS.map(k => [k, S.cars[k] ?? (k !== S.garage.chosen ? null : driving === k ? DRIVEN_OFF : HOME_SLOTS[k])]))
+export const carsOut = (S, driving = null) => Object.fromEntries(CARS.map(k => [k, S.cars[k] ?? (k !== S.garage.chosen ? null : driving === k && k !== 'truck' ? DRIVEN_OFF : HOME_SLOTS[k])]))

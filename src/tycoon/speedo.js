@@ -2,12 +2,14 @@
 // car from outside: from inside it is all on the dashboard (assets/vehicles/cockpit.js). Nothing of the damage, which
 // shows on the car, nor of the turbo; whether the gears are changed by hand is in the gear's letter. No DOM (tests/speedo.test.js).
 
+import { drivetrain } from '../world/m5drive.js'
+
 // kmh: the speed, or null when nobody drives; box: the car's drivetrain (world/m5drive.js); inside: seen by its driver.
 // Returns { speed, gear, systems }, or null for nothing at all
 export function speedo(kmh, box, inside) {
   if (kmh == null || !box || inside) return null
-  // (Näste's van: its gears change by themselves, and it has nothing else to tell of)
-  if (box.spec === 'van') return { speed: String(Math.round(Math.abs(kmh))), gear: box.gear < 0 ? 'R' : kmh < 1 ? 'N' : String(box.gear), systems: '' }
+  // (Näste's van and truck: their gears change by themselves, and they have nothing else to tell of)
+  if (drivetrain(box.spec).plain) return { speed: String(Math.round(Math.abs(kmh))), gear: box.gear < 0 ? 'R' : kmh < 1 ? 'N' : String(box.gear), systems: '' }
   const gear = box.launch ? 'Startklar' : box.gear < 0 ? 'R' : (box.manual ? 'M' : 'D') + box.gear
   return {
     speed: String(Math.round(Math.abs(kmh))),
