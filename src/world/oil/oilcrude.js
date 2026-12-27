@@ -116,7 +116,7 @@ function column(s) {
     s.bar(3.6 * e, y - .2, .5, 2.3 * e, y - 1.9, .5, .12, C.beam); s.bar(3.6 * e, y - .2, -.5, 2.3 * e, y - 1.9, -.5, .12, C.beam)
     // the stairs up to the gallery over it: by the south from the third, by the north from the two others
     if (k) { const up = PRODUCTS[k - 1].y - y; flight(s, y, east ? -WIND.cut : PI - WIND.cut, -(PI - WIND.cut * 2), up) }
-    for (const a of [e * -.0 + (east ? .75 : PI - .75), east ? -1.05 : PI + 1.05]) { const R = ring - .06; lampPost(s, cos(a) * R, y, sin(a) * R, 2.35, .85) }
+    for (const a of [(east ? .75 : PI - .75), east ? -1.05 : PI + 1.05]) { const R = ring - .06; lampPost(s, cos(a) * R, y, sin(a) * R, 2.35, .85) }
     // a manway on davit arms, where one can come at it
     const mz = r - .12; s.at(0, y + 1.25, 0, k === 2 ? 1 : 0, () => {
       const mx = k % 2 ? -1.1 : 1.1; if (k === 2) return
