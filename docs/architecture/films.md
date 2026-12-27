@@ -109,3 +109,8 @@ The two-file `example/` film demonstrates the shared interface.
 `buildPlan` and keeps the old works as a set of its own. [Bensas dag](../../cinematics/bensas-day/SCRIPT.md) uses the game's story refinery for its exteriors:
 its `refinery.js` starts a private instance of the level with Nightfall's dressing, light and lens, and finds the tank with the winding stairs in `world/oil/oilbensa.js` (`TANK`).
 `reel.js` composites that renderer's canvas under the same lettering as the studio shots. The game itself still plays a single video.
+
+[Under raffinaderiet](../../cinematics/under-the-refinery/SCRIPT.md) cuts between the cult hall and the inverted refinery
+(`hall.js` and `abyss.js`), the haulier’s career (`career.js`) and the committee’s photographs (`evidence.js`).
+The latter loads three local map views and two of the game’s loading pictures before the renderer takes the first frame.
+Its `sound.js` renders effects alone. The film needs no music file.

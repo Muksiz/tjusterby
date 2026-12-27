@@ -1,7 +1,6 @@
-// Offline soundtrack and solemn Foley synthesis for the film Under raffinaderiet.
-// Mixes Enigma's Modern Crusaders when present and stands on its own when song is null.
+// Offline Foley for the cuts in plan.js. The eye opens in complete silence.
 import { wav } from '../arkivet-lib/sound.js'
-import { duration, offset } from './plan.js'
+import { duration, cuts } from './plan.js'
 
 function seededNoise(ctx, secs, seed = 808) {
   const buf = ctx.createBuffer(1, Math.round(ctx.sampleRate * secs), ctx.sampleRate)
@@ -14,27 +13,9 @@ function seededNoise(ctx, secs, seed = 808) {
   return buf
 }
 
-export async function audio(song) {
+export async function audio() {
   const ctx = new OfflineAudioContext(2, Math.round(duration * 48000), 48000)
   const noiseBuf = seededNoise(ctx, 4.0, 19758)
-
-  // Music track when provided
-  if (song) {
-    const src = ctx.createBufferSource()
-    const gain = ctx.createGain()
-    src.buffer = await ctx.decodeAudioData(song)
-    gain.gain.setValueAtTime(0, 0)
-    gain.gain.linearRampToValueAtTime(0.76, 1.2)
-    // Dip slightly during Beat 7's candle blackout, return for Beat 8, then fade out cleanly
-    gain.gain.setValueAtTime(0.76, 76.2)
-    gain.gain.linearRampToValueAtTime(0.18, 77.0)
-    gain.gain.setValueAtTime(0.18, 78.3)
-    gain.gain.linearRampToValueAtTime(0.68, 79.4)
-    gain.gain.setValueAtTime(0.68, duration - 1.6)
-    gain.gain.linearRampToValueAtTime(0, duration - 0.05)
-    src.connect(gain).connect(ctx.destination)
-    src.start(0, offset)
-  }
 
   // Helper: filtered noise burst
   function noiseBurst(t, dur, freq, q, peak, type = 'bandpass') {
@@ -69,55 +50,35 @@ export async function audio(song) {
     osc.stop(t + dur + 0.05)
   }
 
-  // Beat 1: squeaky coffee trolley wheel (0.5..4.2 s)
-  for (let t = 0.6; t < 4.2; t += 0.62) {
-    tone(t, 0.14, 1680, 2120, 0.032, 'triangle')
+  function impact(t) {
+    noiseBurst(t, .11, 1300, .7, .33)
+    tone(t, .31, 170, 45, .32)
+    noiseBurst(t + .11, .26, 390, 1, .14)
   }
-  // Lift button press click + chime (6.8 s)
-  tone(6.8, 0.04, 520, 180, 0.09, 'square')
-  tone(7.1, 0.75, 880, 880, 0.06, 'sine')
-  // Descending lift shaft hum (8.0..12.0 s)
-  tone(8.0, 4.0, 62, 48, 0.14, 'sawtooth')
-  noiseBurst(8.0, 4.0, 180, 1.5, 0.06, 'lowpass')
-
-  // Beat 2: 3 rope tugs (14.2, 15.3, 16.4 s) + underwater splash/rumble (17.5..20.5 s) + heavy iron door creak (20.6 s)
-  for (const t of [14.2, 15.3, 16.4]) {
-    noiseBurst(t, 0.22, 420, 3.0, 0.08)
-    tone(t, 0.18, 120, 75, 0.07, 'triangle')
+  // Furnace draft, then the telephone's two mechanical bells.
+  for (let t = 0; t < 85; t += 3) noiseBurst(t, 5, 245, .8, .14, 'lowpass')
+  for (const t of [0, 5, 12, 18, 30, 36, 45, 67, 73, 79, 108, 112]) {
+    tone(t, 4, 85, 37, .16)
+    noiseBurst(t, 3, 600, .6, .18)
   }
-  noiseBurst(17.5, 3.0, 220, 1.2, 0.12, 'lowpass')
-  for (const t of [18.0, 19.0, 20.0]) tone(t, 0.25, 95, 55, 0.09, 'sine')
-  tone(20.6, 1.4, 185, 290, 0.05, 'sawtooth')
-  noiseBurst(20.7, 1.3, 340, 4.0, 0.06)
-
-  // Beat 3: candle flame inward draft whoosh (37.0..41.8 s)
-  noiseBurst(37.0, 4.6, 520, 2.2, 0.09)
-  tone(26.5, 15.0, 55, 55, 0.06, 'sine')
-
-  // Beat 4: chalk scratches (42.8, 44.1, 45.4 s) + harbour water/foghorn (46.8..50.0 s)
-  for (const t of [42.8, 44.1, 45.4]) noiseBurst(t, 0.35, 2600, 6.0, 0.05)
-  tone(47.2, 2.4, 82, 79, 0.08, 'sawtooth')
-  noiseBurst(46.8, 3.2, 300, 1.0, 0.05, 'lowpass')
-
-  // Beat 5: velvet curtain whoosh (50.3..53.2 s) + deep abyssal drone (52.0..68.0 s)
-  noiseBurst(50.3, 2.9, 680, 1.6, 0.11)
-  tone(52.0, 16.0, 44, 41, 0.12, 'sine')
-  tone(52.5, 15.5, 66, 62, 0.06, 'triangle')
-
-  // Beat 6: single slow resonant subterranean breath (68.4..73.8 s)
-  noiseBurst(68.4, 5.2, 260, 2.4, 0.14)
-  tone(68.6, 5.0, 52, 38, 0.15, 'sine')
-
-  // Beat 7: candle blow-out puffs (75.8..76.6 s), relight whoosh (78.6 s), page flips (83.0, 84.3, 85.4 s)
-  for (const t of [75.8, 76.2, 76.55]) noiseBurst(t, 0.25, 950, 2.0, 0.09)
-  noiseBurst(78.6, 0.8, 420, 1.8, 0.1)
-  for (const t of [83.0, 84.3, 85.4]) noiseBurst(t, 0.22, 1900, 2.5, 0.06)
-
-  // Beat 8: pen scratch (87.5..90.2 s) + heavy book shut thud & slide (91.5..93.0 s)
-  for (let t = 87.6; t < 90.0; t += 0.34) noiseBurst(t, 0.18, 3100, 7.0, 0.04)
-  tone(91.55, 0.22, 130, 42, 0.22, 'sine')
-  noiseBurst(91.55, 0.16, 260, 1.5, 0.14, 'lowpass')
-  noiseBurst(92.0, 1.1, 780, 2.2, 0.06)
-
+  for (const t of [19, 20.6]) for (let i = 0; i < 10; i++)
+    tone(t + i * .07, .19, i % 2 ? 1520 : 1180, i % 2 ? 1510 : 1170, .045)
+  impact(24.5)
+  for (const t of [cuts.contract, cuts.credit, cuts.zoning]) impact(t + 1.2)
+  for (let i = 0; i < 36; i++) noiseBurst(42.4 + i * .055, .15, 1600, 1, .13)
+  for (let i = 0; i < 220; i++) noiseBurst(55 + i * .035 + .03 * Math.sin(i * 43), .095, 900 + (i * 331) % 1700, .8, .115)
+  for (const t of [49, 54, 63, 90, 92.6, 95.2, 98]) {
+    noiseBurst(t, .45, 2700, .6, .18)
+    noiseBurst(t + .1, .09, 800, .7, .32)
+  }
+  for (let i = 0; i < 18; i++) {
+    const t = 72 + i * .74
+    tone(t, 1.6, 42, 68, .16)
+    noiseBurst(t, 1.6, 320 + i * 36, 2, .19)
+  }
+  for (let i = 0; i < 15; i++) noiseBurst(103 + .15 * i, .16, 3450, 1.5, .08)
+  for (let i = 0; i < 6; i++) tone(112 + i * .55, 1.6, 60, 170, .08, 'triangle')
+  noiseBurst(117, 5, 1440, .5, .06)
+  impact(125)
   return wav(await ctx.startRendering())
 }

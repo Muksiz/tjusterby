@@ -169,18 +169,19 @@ export function redBook() {
   const leftPageTex = canvasTex(768, 960, (g, w, h) => {
     paintRuledBase(g, w, h, 'N  Ä  S  T  E')
     g.fillStyle = '#5a5042'
-    g.font = 'italic 30px Georgia, serif'
     g.textAlign = 'left'
-    const oldLines = [
-      '§1. Farleden godkänd.',
-      '§2. Nya delen uppförd.',
-      '§3. Mötet öppnas.',
-      '§4. Oljan stiger.',
-      '§5. Pumphus 3 i drift.',
-      '§6. Lasten kom tillbaka.',
-      '§7. Katten stannar.',
+    const entries = [
+      ['Lastbilschaufför', 'Transportmagnat'],
+      ['Snickare', 'Byggmagnat'],
+      ['Fastighetsskötare', 'Fastighetsmagnat'],
+      ['Elektriker', 'Industrimagnat'],
     ]
-    oldLines.forEach((txt, i) => g.fillText(txt, 132, 184 + i * 58))
+    entries.forEach(([before, after], i) => {
+      g.font = '42px Georgia, serif'
+      g.fillText(before, 134, 184 + i * 174)
+      g.font = 'bold italic 49px Georgia, serif'
+      g.fillText('→ ' + after, 156, 242 + i * 174)
+    })
   }).tex
 
   // Right page dynamic canvas (re-painted only when page or writeProgress changes)
@@ -214,66 +215,35 @@ export function redBook() {
   turnPivot.visible = false
   root.add(turnPivot)
 
-  let lastKey = ''
-  function drawRightPage(page, writeProgress) {
+  let lastProgress
+  function drawRightPage(writeProgress) {
     const q = Math.round(writeProgress * 40) / 40
-    const key = `${page}:${q}`
-    if (key === lastKey) return
-    lastKey = key
+    if (q === lastProgress) return
+    lastProgress = q
     const { ctx: g, canvas } = rightCanvas
     const w = canvas.width,
       h = canvas.height
     paintRuledBase(g, w, h, 'P  R  O  T  O  K  O  L  L')
     g.textAlign = 'left'
-    if (page === 0) {
-      g.fillStyle = '#202b46'
-      g.font = '600 44px Georgia, serif'
-      g.fillText('§2. Personalärende.', 130, 242)
-      g.font = 'italic 48px Georgia, serif'
-      g.fillText('Pressansvarig:', 130, 358)
-      g.fillText('behövs inte.', 158, 424)
-    } else if (page === 1) {
-      g.fillStyle = '#1b1f36'
-      g.font = '600 44px Georgia, serif'
-      g.fillText('§6. Lasten kom tillbaka.', 130, 242)
-      g.font = '700 48px Georgia, serif'
-      g.fillText('Pressansvarig:', 130, 358)
-      g.fillStyle = '#821412'
-      g.font = '700 64px Georgia, serif'
-      g.fillText('BEHÖVS.', 152, 430)
-      // Double underline
-      g.fillRect(148, 444, 326, 6)
-      g.fillRect(148, 456, 326, 6)
-    } else {
-      // Clean page -> progressive writing of "§8. Pressansvarig: vald."
-      if (q > 0.01) {
-        g.save()
-        const line1Frac = min(1, q / 0.62)
-        const line2Frac = max(0, (q - 0.62) / 0.38)
-        g.fillStyle = '#141f3e'
-        g.font = 'italic 700 58px Georgia, serif'
-        g.save()
-        g.beginPath()
-        g.rect(120, 232, 600 * line1Frac, 96)
-        g.clip()
-        g.fillText('§8. Pressansvarig:', 130, 302)
-        g.restore()
-        if (line2Frac > 0) {
-          g.save()
-          g.beginPath()
-          g.rect(120, 324, 600 * line2Frac, 102)
-          g.clip()
-          g.font = 'italic 700 66px Georgia, serif'
-          g.fillText('vald.', 166, 392)
-          g.restore()
-        }
-        g.restore()
-      }
-    }
+    g.fillStyle = '#202b46'
+    g.font = 'bold 50px Georgia, serif'
+    g.fillText('§ 8   Tjusterby', 135, 186)
+    g.font = '46px Georgia, serif'
+    g.fillText('Yrke: journalist', 135, 302)
+    g.fillText('Tidning: Borgåbladet', 135, 360)
+    g.fillText('Framtida befattning', 135, 478)
+    g.fillStyle = '#89191b'
+    g.font = 'bold italic 96px Georgia, serif'
+    g.save()
+    g.beginPath()
+    g.rect(130, 500, q * 354, 124)
+    g.clip()
+    g.fillText('Magnat', 138, 590, 342)
+    g.restore()
     rightCanvas.tex.needsUpdate = true
   }
 
-  function setState({ open = 1, flip = 0, page = 2, writeProgress = 1 } = {}) {
+  function setState({ open = 1, flip = 0, writeProgress = 1 } = {}) {
     const o = min(1, max(0, open))
     const spineH = 0.008 * o + (THICK + 0.008) * (1 - o)
     spine.scale.y = spineH
@@ -288,11 +258,11 @@ export function redBook() {
     const f = min(1, max(0, flip))
     turnPivot.visible = o > 0.85 && f > 0.01 && f < 0.99
     turnPivot.rotation.z = f * PI
-    drawRightPage(page, writeProgress)
+    drawRightPage(writeProgress)
   }
 
   // Default state for model inspection: open with §8 written
-  setState({ open: 1, flip: 0, page: 2, writeProgress: 1 })
+  setState({ open: 1, flip: 0, writeProgress: 1 })
   root.userData.setState = setState
   return root
 }

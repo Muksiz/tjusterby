@@ -41,7 +41,7 @@ export const REELS = {
   // (as the keys are taken off their hook in the old office: keys.js. cinematics/time-lapse/)
   tidsresan: { title: 'Gamla delen', file: 'films/time-lapse.mp4', leaf: { year: '1963 till idag', text: ['§5. Gamla delen: stängd tills vidare.'] } },
   // (on one's knees before the leader, once one is welcome: cult.js. cinematics/under-the-refinery/)
-  under: { title: 'Under raffinaderiet', file: 'films/under-the-refinery.mp4', leaf: { year: '1966 till idag', text: ['§8. Pressansvarig: vald.'] } },
+  under: { title: 'Under raffinaderiet', file: 'films/under-the-refinery.mp4', leaf: { year: '1974 till i dag', text: ['§8. Tjusterby.', 'Yrke: journalist.', 'Framtida befattning: magnat.'], loud: 2 } },
 }
 // a film by its name, and the book's pages: which film each shows
 export const filmOf = n => REELS[n]

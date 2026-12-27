@@ -1,7 +1,6 @@
 // Endless iridescent hollow, upward-falling oil drops, hanging chambers, spiralling pipe,
 // and the intact upside-down 1966 NYA DELEN refinery outside the hall's great window.
 // Adapted locally from src/world/oil/oilabyss.js, src/story/abyssworld.js, and arkivet-lib/oldworks.js.
-// Strictly omits the eye-in-oil-drop per cinematics/ARKIVET.md.
 import * as T from 'three'
 import { random } from '../arkivet-lib/print.js'
 import { group, box, cyl, bar, steel, dark, white, red, yellow } from '../arkivet-lib/model.js'
@@ -58,7 +57,7 @@ function buildHangingChamber(parent, x, y, z) {
   const stem = new T.Mesh(new T.CylinderGeometry(0.32, 0.32, 180, 6), chainMat)
   stem.position.y = 140
   g.add(stem)
-  g.rotation.y = Math.atan2(-x, -z)
+  g.rotation.y = Math.atan2(x, z)
   parent.add(g)
   return g
 }
@@ -251,7 +250,7 @@ export function buildAbyss(parent) {
     uBreath: { value: 1 },
   }
 
-  // 1. Endless iridescent hollow sky dome (NO eye-in-oil-drop!)
+  // 1. Endless iridescent hollow sky dome
   const skyMat = new T.ShaderMaterial({
     uniforms,
     side: T.BackSide,
@@ -312,14 +311,23 @@ export function buildAbyss(parent) {
   )
   g.add(helixPipe)
 
-  // 4. Distant hanging round chambers on chains
-  for (const [cx, cy, cz] of [
-    [-58, 10, 96],
-    [68, -14, 88],
-    [-86, -24, 58],
-    [48, 44, 138],
-  ]) {
-    buildHangingChamber(g, cx, cy, cz)
+  // Branches of the same golden pipeline pass each meeting room.
+  const pipe = new T.MeshStandardMaterial({ color: 0xa86818, metalness: .7, roughness: .24, emissive: 0x502500 })
+  for (let i = 0; i < 36; i++) {
+    const x = (i % 2 ? 1 : -1) * (58 + 28 * (Math.floor(i / 2) % 3))
+    const y = 10 + 31 * (Math.floor(i / 6) % 3 - 1)
+    const z = 96 + 48 * Math.floor(i / 18) + 10 * (i % 3)
+    const chamber = buildHangingChamber(g, x, y, z)
+    for (let j = -4; j <= 4; j++) {
+      const a = j * .23
+      cyl(chamber, dark, 9.18 * sin(a), 2.6, -9.18 * cos(a), .14, 3.8)
+    }
+    const route = new T.CatmullRomCurve3([
+      new T.Vector3(x, y, z), new T.Vector3(x * .82, y - 6, z - 10),
+      new T.Vector3(x * .48, y - 5, z - 15), new T.Vector3(0, 27, 74),
+    ])
+    g.add(new T.Mesh(new T.TubeGeometry(route, 36, .51, 8), pipe))
+    for (let j = 0; j < 20; j++) lampPoints.push({ pos: route.getPoint(j / 20), col: [1, .52, .12], size: 1.1, run: j / 20 })
   }
 
   // 5. Floating crags drifting in the void
@@ -465,4 +473,40 @@ export function buildAbyss(parent) {
   }
 
   return { group: g, inv, update }
+}
+
+// Close-up of the drop from abyssworld.js, with an amber slit that turns to the camera.
+export function greatDrop(parent) {
+  const uniforms = { lid: { value: 0 }, gaze: { value: 0 } }
+  const drop = new T.Mesh(new T.PlaneGeometry(16, 16), new T.ShaderMaterial({
+    transparent: true, uniforms,
+    vertexShader: `varying vec2 v;
+      void main(){v=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader: `varying vec2 v;
+      uniform float lid,gaze;
+      void main(){
+        float h=clamp((v.y+.86)/1.76,0.,1.);
+        float edge=abs(v.x)/max(.001,1.62*sqrt(h)*pow(1.-h,1.15));
+        if(edge>1.||h<=0.||h>=1.) discard;
+        vec3 c=vec3(.006,.004,.01)+pow(edge,7.)*(.25+.23*cos(24.*edge+v.y*5.+vec3(0.,2.,4.)));
+        vec2 e=v+vec2(0.,.3);
+        float gap=max(0.,1.-e.x*e.x/.2116)*.21*lid;
+        vec2 g=e-vec2(gaze,0.);
+        float r=length(g), a=atan(g.y,g.x);
+        float ray=.8+.23*sin(a*82.+r*7.)+.18*sin(117.*a-r*9.);
+        vec3 iris=mix(vec3(2.,.52,.012),vec3(.13,.21,.03),smoothstep(.04,.21,r))*ray;
+        iris*=smoothstep(.013,.026,abs(g.x)+g.y*g.y*.85);
+        c=mix(c,mix(iris,vec3(.08,.063,.04),smoothstep(.18,.21,r)),smoothstep(0.,.012,gap-abs(e.y)));
+        c+=vec3(.8,.41,.13)*exp(-110.*abs(gap-abs(e.y)))*smoothstep(.001,.036,gap);
+        gl_FragColor=vec4(c,1.);
+      }`,
+  }))
+  drop.rotation.y = Math.PI
+  drop.position.set(0, 20, 42)
+  parent.add(drop)
+  return (visible, lid, gaze) => {
+    drop.visible = visible
+    uniforms.lid.value = lid
+    uniforms.gaze.value = gaze
+  }
 }

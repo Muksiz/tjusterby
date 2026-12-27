@@ -1,8 +1,5 @@
-// Cast and POV props for the film Under raffinaderiet: folded cult robes (with hi-vis vest & brass buckles),
-// faceless 1966 committee silhouettes, pen-offering sleeve, player POV hand, and Bensa's ringed ginger tail.
-// Robe geometry adapted locally from src/assets/people/robe.js; tail coat colours from src/assets/oil/cat.js.
+// Robes adapted from src/assets/people/robe.js and the gloved hand that signs the book in main.js.
 import * as T from 'three'
-import { random } from '../arkivet-lib/print.js'
 
 const { sin, cos, PI, hypot, min, max, sqrt, exp } = Math
 const TAU = PI * 2
@@ -95,22 +92,6 @@ const clothMat = new T.MeshStandardMaterial({
 const voidMat = new T.MeshBasicMaterial({ color: 0x010102, side: T.DoubleSide })
 const brassMat = new T.MeshStandardMaterial({ color: 0xc89e48, roughness: 0.26, metalness: 0.88 })
 const sashMat = new T.MeshStandardMaterial({ color: 0x161c19, roughness: 0.82, metalness: 0.08 })
-const hiVisMat = new T.MeshStandardMaterial({
-  color: 0xd8f028,
-  emissive: 0x2a3304,
-  emissiveIntensity: 0.65,
-  roughness: 0.58,
-  metalness: 0.05,
-  side: T.DoubleSide,
-})
-const reflectMat = new T.MeshStandardMaterial({
-  color: 0xe6eef6,
-  emissive: 0x3b4856,
-  emissiveIntensity: 0.6,
-  roughness: 0.24,
-  metalness: 0.55,
-  side: T.DoubleSide,
-})
 const goldMat = new T.MeshStandardMaterial({ color: 0xd9ae52, roughness: 0.24, metalness: 0.9 })
 const dropMat = new T.MeshStandardMaterial({
   color: 0x5eff7a,
@@ -149,57 +130,8 @@ function addBrassBuckle(parent, y, z, scale = 1) {
   return g
 }
 
-function addHiVisVest(parent) {
-  // Sleeveless safety vest fitted over the upper robe (y = 0.88..1.45), with silver reflective bands.
-  const vest = new T.Group()
-  const vestGeo = buildSheet(
-    44,
-    14,
-    (u, v) => {
-      const y = mix(0.88, 1.44, v)
-      const a = u * TAU - PI
-      const r = wideAt(y) * 1.11 + 0.014
-      const deep = mix(0.88, 0.72, smooth(0.9, 1.4, y))
-      // Cut out a V-neck at the upper front (u near 0.5)
-      const frontDist = Math.abs(u - 0.5)
-      const yCut = v > 0.72 && frontDist < 0.09 ? mix(y, 1.24, (1 - frontDist / 0.09) * ((v - 0.72) / 0.28)) : y
-      return [sin(a) * r * (1 + 0.14 * smooth(1.1, 1.38, y)), yCut, cos(a) * r * deep]
-    },
-    () => [216, 240, 40],
-  )
-  vest.add(new T.Mesh(vestGeo, hiVisMat))
-  // Two horizontal silver reflective bands round the torso
-  for (const yBand of [1.0, 1.17]) {
-    const bandGeo = buildSheet(
-      44,
-      2,
-      (u, v) => {
-        const y = yBand + (v - 0.5) * 0.052
-        const a = u * TAU - PI
-        const r = wideAt(y) * 1.125 + 0.019
-        const deep = mix(0.88, 0.72, smooth(0.9, 1.4, y))
-        return [sin(a) * r * (1 + 0.14 * smooth(1.1, 1.38, y)), y, cos(a) * r * deep]
-      },
-      () => [232, 240, 248],
-    )
-    vest.add(new T.Mesh(bandGeo, reflectMat))
-  }
-  // Two vertical reflective shoulder straps sitting flush on the vest
-  for (const s of [-1, 1]) {
-    const strap = new T.Mesh(new T.BoxGeometry(0.044, 0.22, 0.26), reflectMat)
-    strap.position.set(s * 0.135, 1.29, 0.01)
-    vest.add(strap)
-  }
-  // Dark centre zipper strip
-  const zip = new T.Mesh(new T.BoxGeometry(0.012, 0.42, 0.018), sashMat)
-  zip.position.set(0, 1.09, 0.228)
-  vest.add(zip)
-  parent.add(vest)
-  return vest
-}
-
 // Returns a THREE.Group (feet at y=0, looking along +z, 1.85 m tall) with .userData.hood for head turns.
-export function robeMesh({ leader = false, hiVis = false, buckle = true, sitting = false, empty = false } = {}) {
+export function robeMesh({ leader = false, buckle = true, empty = false } = {}) {
   const root = new T.Group()
   const cloth = leader ? [18, 44, 30] : [30, 32, 36]
   const hem = leader ? [204, 158, 68] : [30, 88, 56]
@@ -216,11 +148,10 @@ export function robeMesh({ leader = false, hiVis = false, buckle = true, sitting
       const fold = 1 + fall * (0.075 * cos(a * 11 + sin(y * 2.1) * 0.5) + 0.045 * cos(a * 7 + 1.3))
       const r = wideAt(y) * fold
       const deep = mix(0.86, 0.66, smooth(0.9, 1.4, y))
-      const seatZ = sitting ? smooth(0.45, 0.82, y) * (1 - smooth(0.85, 1.15, y)) * 0.18 : 0
       return [
         sin(a) * r * (1 + 0.22 * smooth(1.1, 1.36, y) * (1 - smooth(1.42, 1.52, y))),
         y,
-        cos(a) * r * deep + seatZ,
+        cos(a) * r * deep,
       ]
     },
     (u, v) => {
@@ -317,7 +248,7 @@ export function robeMesh({ leader = false, hiVis = false, buckle = true, sitting
   root.add(sleevesGroup)
 
   // Waist sash & brass buckles (collar + waist)
-  if (buckle && !hiVis) {
+  if (buckle) {
     const sash = new T.Mesh(new T.CylinderGeometry(0.258, 0.264, 0.052, 28), sashMat)
     sash.scale.set(1.03, 1, 0.8)
     sash.position.y = 1.04
@@ -325,9 +256,6 @@ export function robeMesh({ leader = false, hiVis = false, buckle = true, sitting
     addBrassBuckle(root, 1.04, 0.214, 1.05)
     addBrassBuckle(root, 1.44, 0.145, 0.62)
   }
-
-  // Optional hi-vis reflective vest worn over the robe (Beat 1)
-  if (hiVis) addHiVisVest(root)
 
   // Leader regalia: gold chain, glowing green oil-drop pendant, fuel-nozzle sceptre
   if (leader) {
@@ -378,106 +306,6 @@ export function robeMesh({ leader = false, hiVis = false, buckle = true, sitting
   return root
 }
 
-// 1966 staff committee member: overcoat + brimmed fedora hat, seen from behind/side (NO face!).
-export function committeeMember(i = 0) {
-  const g = new T.Group()
-  const coats = [0x2a2d33, 0x3b352c, 0x262e36, 0x352c28, 0x2f332e]
-  const coatMat = new T.MeshStandardMaterial({ color: coats[i % coats.length], roughness: 0.88, metalness: 0.04 })
-  const hatMat = new T.MeshStandardMaterial({ color: 0x1c1c20, roughness: 0.82, metalness: 0.05 })
-  const ribbonMat = new T.MeshStandardMaterial({ color: 0x0d0e11, roughness: 0.7 })
-  const shoeMat = new T.MeshStandardMaterial({ color: 0x141312, roughness: 0.55 })
-  const shadowHeadMat = new T.MeshStandardMaterial({ color: 0x161413, roughness: 0.95 })
-
-  // Legs & shoes
-  for (const s of [-1, 1]) {
-    const leg = new T.Mesh(new T.CylinderGeometry(0.072, 0.062, 0.62, 10), shoeMat)
-    leg.position.set(s * 0.1, 0.31, 0)
-    g.add(leg)
-    const shoe = new T.Mesh(new T.BoxGeometry(0.11, 0.08, 0.24), shoeMat)
-    shoe.position.set(s * 0.1, 0.04, 0.03)
-    g.add(shoe)
-  }
-  // Long wool overcoat
-  const coat = new T.Mesh(new T.CylinderGeometry(0.19, 0.27, 1.02, 16), coatMat)
-  coat.scale.set(1.18, 1, 0.78)
-  coat.position.y = 0.95
-  g.add(coat)
-  // Broad shoulders & upturned collar
-  const shoulders = new T.Mesh(new T.SphereGeometry(0.24, 14, 10), coatMat)
-  shoulders.scale.set(1.15, 0.52, 0.75)
-  shoulders.position.y = 1.41
-  g.add(shoulders)
-  const collar = new T.Mesh(new T.CylinderGeometry(0.135, 0.15, 0.09, 14), coatMat)
-  collar.position.y = 1.49
-  g.add(collar)
-
-  // Shadowed faceless head + brimmed 1966 hat
-  const head = new T.Group()
-  head.position.set(0, 1.56, 0)
-  const skull = new T.Mesh(new T.SphereGeometry(0.105, 14, 12), shadowHeadMat)
-  skull.scale.set(0.92, 1.08, 0.96)
-  skull.position.y = 0.05
-  head.add(skull)
-  const brim = new T.Mesh(new T.CylinderGeometry(0.195, 0.205, 0.016, 20), hatMat)
-  brim.scale.set(0.95, 1, 1.12)
-  brim.position.y = 0.115
-  brim.rotation.x = 0.08
-  head.add(brim)
-  const crown = new T.Mesh(new T.CylinderGeometry(0.108, 0.128, 0.115, 16), hatMat)
-  crown.scale.set(0.94, 1, 1.08)
-  crown.position.y = 0.175
-  crown.rotation.x = 0.06
-  head.add(crown)
-  const hatBand = new T.Mesh(new T.CylinderGeometry(0.127, 0.129, 0.024, 16), ribbonMat)
-  hatBand.scale.set(0.94, 1, 1.08)
-  hatBand.position.y = 0.135
-  head.add(hatBand)
-  g.add(head)
-
-  // Arms
-  const arms = []
-  for (const s of [-1, 1]) {
-    const arm = new T.Group()
-    arm.position.set(s * 0.24, 1.38, 0)
-    const sleeve = new T.Mesh(new T.CylinderGeometry(0.062, 0.054, 0.56, 10), coatMat)
-    sleeve.position.y = -0.26
-    arm.add(sleeve)
-    const glove = new T.Mesh(new T.SphereGeometry(0.046, 10, 8), shoeMat)
-    glove.position.y = -0.56
-    arm.add(glove)
-    arm.rotation.z = s * 0.08
-    g.add(arm)
-    arms.push(arm)
-  }
-
-  // Carry a steel thermos or folder
-  if (i === 0 || i === 3) {
-    const thermos = new T.Group()
-    const steelM = new T.MeshStandardMaterial({ color: 0xb8c2cc, roughness: 0.28, metalness: 0.85 })
-    const capM = new T.MeshStandardMaterial({ color: 0xb83624, roughness: 0.4, metalness: 0.2 })
-    thermos.add(new T.Mesh(new T.CylinderGeometry(0.048, 0.048, 0.29, 14), steelM))
-    const cap = new T.Mesh(new T.CylinderGeometry(0.046, 0.049, 0.065, 14), capM)
-    cap.position.y = 0.165
-    thermos.add(cap)
-    thermos.position.set(0, -0.58, 0.06)
-    thermos.rotation.x = 0.35
-    arms[1].add(thermos)
-    arms[1].rotation.x = -0.45
-  } else if (i === 1 || i === 5) {
-    const folder = new T.Mesh(
-      new T.BoxGeometry(0.032, 0.29, 0.22),
-      new T.MeshStandardMaterial({ color: 0x9b7c4e, roughness: 0.8 }),
-    )
-    folder.position.set(0.04, -0.52, 0.06)
-    arms[0].add(folder)
-    arms[0].rotation.x = -0.35
-  }
-
-  g.userData.head = head
-  g.userData.arms = arms
-  return g
-}
-
 // Fountain pen prop (gleaming black lacquer + brass trim + gold nib).
 export function fountainPen() {
   const pen = new T.Group()
@@ -503,40 +331,10 @@ export function fountainPen() {
   return pen
 }
 
-// Dark robe sleeve extending from right/center holding out a gleaming fountain pen (Beat 7).
-export function sleeveWithPen() {
+// The leader’s gloved right hand holding a fountain pen to write in the red book.
+export function glovedHand() {
   const g = new T.Group()
-  const sleeveGeo = buildSheet(
-    20,
-    14,
-    (u, v) => {
-      const a = u * TAU
-      const x = mix(0.65, 0.0, v)
-      const r = mix(0.09, 0.135, v) * (1 + 0.06 * cos(a * 5 + v * 3))
-      const droop = sin(a) < 0 ? 1 + 0.55 * v : 1
-      return [x, sin(a) * r * droop, cos(a) * r]
-    },
-    (_u, v) => (v > 0.9 ? [30, 88, 56] : [30, 32, 36]),
-  )
-  g.add(new T.Mesh(sleeveGeo, clothMat))
-  // Dark interior of the empty sleeve cuff
-  const darkCuff = new T.Mesh(new T.CircleGeometry(0.11, 16), voidMat)
-  darkCuff.rotation.y = -PI / 2
-  darkCuff.position.set(0.03, -0.02, 0)
-  g.add(darkCuff)
-  // Fountain pen held out from the sleeve mouth
-  const pen = fountainPen()
-  pen.position.set(-0.07, -0.015, 0.01)
-  pen.rotation.set(0.05, 0.25, -0.14)
-  g.add(pen)
-  g.userData.pen = pen
-  return g
-}
-
-// Articulated POV right hand holding a fountain pen to write in the red book (Beat 8).
-export function playerHand() {
-  const g = new T.Group()
-  const skinMat = new T.MeshStandardMaterial({ color: 0xd9a786, roughness: 0.68, metalness: 0.02 })
+  const skinMat = new T.MeshStandardMaterial({ color: 0x242126, roughness: 0.68, metalness: 0.02 })
   const cuffMat = new T.MeshStandardMaterial({ color: 0x262a32, roughness: 0.84, metalness: 0.05 })
   const shirtMat = new T.MeshStandardMaterial({ color: 0xe6dfd0, roughness: 0.78 })
 
@@ -608,79 +406,5 @@ export function playerHand() {
   pen.rotation.set(0.14, 0.12, 0.72)
   g.add(pen)
   g.userData.pen = pen
-  return g
-}
-
-// Bensa's curved furry ginger-and-cinnamon ringed tabby tail (matching src/assets/oil/cat.js).
-export function bensaTail() {
-  const g = new T.Group()
-  const RED = [214, 134, 62],
-    STRIPE = [140, 72, 28],
-    CREAM = [240, 214, 176]
-  const pts = [
-    new T.Vector3(-0.32, 0.0, 0.0),
-    new T.Vector3(-0.2, 0.04, 0.02),
-    new T.Vector3(-0.06, 0.09, 0.03),
-    new T.Vector3(0.08, 0.13, 0.01),
-    new T.Vector3(0.2, 0.11, -0.02),
-    new T.Vector3(0.28, 0.05, -0.03),
-    new T.Vector3(0.34, 0.01, -0.02),
-  ]
-  const curve = new T.CatmullRomCurve3(pts)
-  const tailGeo = buildSheet(
-    18,
-    40,
-    (u, v) => {
-      const a = u * TAU
-      const p = curve.getPoint(v)
-      const t = curve.getTangent(v).normalize()
-      const up = new T.Vector3(0, 1, 0)
-      const s = new T.Vector3().crossVectors(t, up).normalize()
-      const w = new T.Vector3().crossVectors(s, t).normalize()
-      const taper = 1 - smooth(0.75, 1.0, v) * 0.68
-      const r = (0.027 + 0.008 * sin(v * PI)) * taper
-      return [
-        p.x + (s.x * cos(a) + w.x * sin(a)) * r,
-        p.y + (s.y * cos(a) + w.y * sin(a)) * r,
-        p.z + (s.z * cos(a) + w.z * sin(a)) * r,
-      ]
-    },
-    (u, v) => {
-      const band = clamp((sin(v * 36) - 0.15) * 3.2)
-      const under = clamp(-sin(u * TAU) * 0.5 - 0.1)
-      const base = [mix(RED[0], CREAM[0], under), mix(RED[1], CREAM[1], under), mix(RED[2], CREAM[2], under)]
-      const k = v > 0.88 ? 1 : band * 0.92
-      return [mix(base[0], STRIPE[0], k), mix(base[1], STRIPE[1], k), mix(base[2], STRIPE[2], k)]
-    },
-  )
-  const furMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0.02 })
-  g.add(new T.Mesh(tailGeo, furMat))
-
-  // Soft fine silhouette fur tufts combed along the ringed tail
-  const rnd = random(708)
-  const tuftGeo = new T.ConeGeometry(0.0042, 0.022, 4)
-  const tuftMat = new T.MeshStandardMaterial({ roughness: 0.94, metalness: 0.0 })
-  const count = 220
-  const tufts = new T.InstancedMesh(tuftGeo, tuftMat, count)
-  const dummy = new T.Object3D(),
-    col = new T.Color()
-  for (let i = 0; i < count; i++) {
-    const v = 0.04 + rnd() * 0.93
-    const a = rnd() * TAU
-    const p = curve.getPoint(v)
-    const taper = 1 - smooth(0.75, 1.0, v) * 0.65
-    const r = (0.024 + 0.006 * sin(v * PI)) * taper
-    dummy.position.set(p.x, p.y + sin(a) * r, p.z + cos(a) * r)
-    dummy.rotation.set(a * 0.35, (rnd() - 0.5) * 0.3, -1.15 + (rnd() - 0.5) * 0.25)
-    const sc = (0.65 + rnd() * 0.45) * taper
-    dummy.scale.set(sc, sc, sc)
-    dummy.updateMatrix()
-    tufts.setMatrixAt(i, dummy.matrix)
-    const isBand = v > 0.88 || sin(v * 36) > 0.2
-    const rgb = isBand ? STRIPE : RED
-    col.setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, T.SRGBColorSpace)
-    tufts.setColorAt(i, col)
-  }
-  g.add(tufts)
   return g
 }

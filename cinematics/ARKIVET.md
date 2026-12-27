@@ -9,8 +9,8 @@ What happens in a film is in its `SCRIPT.md`; the list of them is in [README.md]
 
 Jani has decided these. Don't change them without asking:
 
-- The cult has one film, *Under raffinaderiet*, and is left out of the others. No names, faces or main characters among the cultists. What lives under the refinery is never seen, only the place.
-- The songs, one per film, as each script says.
+- The cult has one film, *Under raffinaderiet*, and is left out of the others. No names, faces or main characters among the cultists. In the finale the eye in the drop opens above the inverted refinery.
+- Follow each script for sound. *Under raffinaderiet* has effects alone.
 - Text on the screen, in Swedish, and no voices.
 - Thriller and jokes, not horror.
 - No film is longer than a minute, but for the safety film (27 December 2026). The two old ones, *Bensas dag* and *Under raffinaderiet*, are longer still.
@@ -73,7 +73,7 @@ in `cinematics/` (`render.js`, `capture.js`, `lib/`) are used as they are, and w
 | The tanker | `src/world/oil/oilship.js`, `nightfall/eagle.js` (deck, bridge). Enskeri can be the same hull, repainted, with her own name |
 | Drums and pallets | `nightfall/freight.js`, `src/world/oil/oilstory.js` |
 | The round hall, candles | `src/world/oil/oilcult.js`, `src/story/cultworld.js` |
-| The hollow and the refinery upside down | `src/world/oil/oilabyss.js`, `src/story/abyssworld.js`. A drop with an eye hangs far off in it: keep it out of the picture |
+| The hollow and the refinery upside down | `src/world/oil/oilabyss.js`, `src/story/abyssworld.js`. The eye opens in the final film |
 | Papers, stamps | `src/story/papers.js` |
 | The forest, terrain, sea | `src/assets/oil/plants.js`, `land.js`, `sky.js` |
 | Flame, light, lens | `nightfall/flare.js`, `light.js` |

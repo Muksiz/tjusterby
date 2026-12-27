@@ -164,7 +164,7 @@ The first mission plays these, in this order ([how](../docs/architecture/films.m
 | [Så funkar ett raffinaderi](how-a-refinery-works/SCRIPT.md) | By the distillation unit | One drop's way from crude to petrol and diesel |
 | [Bensas dag](bensas-day/SCRIPT.md) | At the main gate, when Bensa is home | The canteen's cat has a good day |
 | [Tidsresan](time-lapse/SCRIPT.md) | As the keys are taken in the old office | The refinery is built while the old part grows old |
-| [Under raffinaderiet](under-the-refinery/SCRIPT.md) | On one's knees before the leader | The cult, what is down there, and a post for the player |
+| [Under raffinaderiet](under-the-refinery/SCRIPT.md) | On one's knees before the leader | How the cult makes magnates and whom it has chosen next |
 
 *Bensas dag* and *Under raffinaderiet* were films 7 and 8 of a side mission that is gone, *Arkivet 1975*.
 Each film's file in `public/films/` is named after its folder. Esc skips a film, and one that isn't rendered is passed without a word. The red book at home has a page for each.
@@ -176,7 +176,7 @@ Each film's file in `public/films/` is named after its folder. Esc skips a film,
 - **Bensa** is a *hon*, as in the rest of the game.
 - **Thriller and jokes, never horror.** The jokes are dry, and nobody in the films thinks they are funny.
 - All lines and cards are Swedish text on the screen.
-- **Music:** from `~/Music`; the path is in each script. The songs are commercial recordings: keep them and the videos out of Git, as with nightfall's.
+- **Music:** *Under raffinaderiet* uses effects alone. Where a film uses a recording, it comes from `~/Music`; the path is in each script. The songs are commercial recordings: keep them and the videos out of Git, as with nightfall's.
 
 The facts come from Finnish Wikipedia: [the scandal](https://fi.wikipedia.org/wiki/Vuoden_1975_arsenikkiskandaali),
 [the refinery](https://fi.wikipedia.org/wiki/Porvoon_%C3%B6ljynjalostamo) and [the company](https://fi.wikipedia.org/wiki/Neste_(yritys)). Each script says what is true and what is

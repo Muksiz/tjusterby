@@ -1,41 +1,22 @@
 # Under raffinaderiet
 
-The one film about the cult, and about what is under the refinery. Everything that was held back in the others comes here. Then the player is offered a job. The finale. Shared rules and the order of the films: [the refinery's films](../README.md#the-refinerys-films).
+Näste explains how to become a magnate. The film begins as the player kneels under the control building, immediately after the leader says *Välkommen till familjen*. It lasts 2 minutes 8 seconds.
 
-- **Length:** ~95 s
-- **Years:** 1966 to today
-- **Plays:** in the round hall under the control building, while the player kneels to the leader, right after *Välkommen till familjen*
-- **Music:** `~/Music/Enigma - The Screen Behind the Mirror/05. Enigma - Modern Crusaders.flac`. As solemn as it can be, and nobody in the picture notices that it is too much
-- **Look:** Three.js throughout, dark and golden. Stay in the player’s point of view through the closing of the book.
-- **Hook:** what did they find down there?
+All the dealings and people in this story are fictional. There is no song or narration. The sounds of the offices above and the machinery below carry the cuts.
 
-## Beats
+## Shots
 
-1. **Down (0–12 s).** Night, today. A coffee trolley squeaks along a corridor in the control building, pushed by somebody in a dark robe with a high-visibility vest over it. A lift. Its buttons: `2`, `1`, `BV`, `K`, and then a great many more that somebody has added by hand. The lowest is pressed. The lift goes down past pipes, granite, roots, the striped sounding line from film 1, impossibly hanging here beneath dry land, and it goes on going down.
-2. **How it began (12–26 s).** `1966`. The staff committee, eight people with a thermos, looks for a quiet place to meet, and tries the door of a service gallery below the quay. A red number eight is screwed to it. The sounding line runs through a gap under the door. Someone pulls it three times. A brief 3D reverse angle from below the launch in 1963 shows the line going taut. Back in the gallery, warm air comes through the door. Somebody calls down the steps:
-   On screen: *"Vår olja!"*
-   The answer takes a while, and has changed the words.
-   On screen: *"Oleum nostrum."*
-   They look at each other. Somebody writes it down.
-3. **The meetings (26–42 s).** To the choir. Beyond the door, a landing becomes a room, the room a round hall. Candles, robes, brass buckles, a table with a cloth. The years turn: old hands give their robes to young ones, get a gold watch, and go home. The agenda stays the same: `1. Mötet öppnas. 2. Oljan. 3. Kakor.` As they sing, all the flames **lean in towards the middle**. They have learned to hold on to the napkins.
-4. **The debt (42–50 s).** A blackboard: `Det som blir över`. `1970: levererat 400.` `1975: 0.` And under that a sum that grows: `690`, `756`, `6 000`. Somebody has written `ränta` beside it. Over their heads Eagle S lies at the quay.
-5. **The window (50–68 s).** The highest point of the song. A curtain is pulled aside. Outside there is no rock, but a hollow without end, with a light in it. **A second refinery hangs there upside down, with all its lamps on**, and oil falls upwards between the two. The camera flies out over it, and we know it: the rails, the wagons, the column standing, the settling basin blue as a swimming pool. Pumphus 3 with its roof on and its lamp lit. The enamel sign: `NYA DELEN`. Everything that was forgotten up there still runs down here.
-6. **It breathes (68–74 s).** All the lamps down there dim, and brighten, slowly, together. Once. The robes breathe with it. We never see what does.
-7. **The vacancy (74–87 s).** `2009`. One after the other they have retired. The last one blows out the candles and hangs up the robe. Dark. The candles light again. **Eight robes sit round the table with nobody in them**, and the meeting goes on. The red book is turned back, page by page: `Pressansvarig: behövs inte.` `BEHÖVS.` Then a clean page. The hoods turn to the camera. A sleeve holds out a pen.
-   On screen: *"Du skriver ju ändå."*
-8. **The red book (87–95 s).** From the player's own eyes: a hand takes the pen. `§8. Pressansvarig: vald.` A ginger tail passes through the picture. The book is shut, and pushed over to us.
+1. **The hood and the chambers, 0–12 s.** Push into the leader's hood. Beyond it, golden pipes connect ranks of suspended meeting rooms. *Näste informerar. Nr 8: Så blir man magnat.*
+2. **The driver, 12–30 s.** In 1974 a driver kneels before the same leader. A phone rings in his yard. In a municipal office an empty robe puts the receiver down. A stamp approves a contract to deliver school meals.
+3. **The favours, 30–49 s.** One lorry. An unsecured loan. Five lorries. A park rezoned for a terminal. The bid from the firm offering to do the same work for half the price goes through a shredder. Fifty lorries and an office tower.
+4. **The award, 49–63 s.** Borgåbladet credits hard work. The driver raises the trophy under the words *Alla har samma möjligheter.* Cut behind the applauding audience and pull back. Three rows of black hoods.
+5. **The network, 63–90 s.** The book lists four careers. Golden lines converge over Borgå. Follow the pipes down past the inverted refinery. The machinery falls silent as the eye in the drop opens and turns towards us.
+6. **The file, 90–108 s.** The house and the blue Supra, then a high angle on the journalist going through the fence. The book already has the address and employer. A gloved hand writes *Magnat* in the space left for the next appointment.
+7. **The future, 108–122 s.** The house, the depot, Borgå and Sköldvik, then the house again. *Vi öppnar dörrarna. Du sköter affärerna.*
+8. **Company card, 122–128 s.** *Näste. Vi tror på företagsamhet.* A beat later the stamp lands. *Sedan 1966.*
 
-## The company's cards
+The player gets up in the hall. Leaving the refinery still completes the mission. The final leaf of the red book at home repeats the appointment and replays the film.
 
-In the voice of an information film ([style](../ARKIVET.md#the-look)). The opening card comes before or over the first beat, the closing one after the red book.
+## Map photographs
 
-| When | Text |
-| --- | --- |
-| Open | `NÄSTE INFORMERAR` · `Nr 8: Finns inte` |
-| Beat 3 | `En god arbetsplats har en kommitté.` |
-| Close | `Näste. Välkommen till familjen.` |
-
-## True and invented
-
-- **True:** the numbers 400, 690 and 756 ([Yle](https://yle.fi/a/20-112869) has the first two).
-- **Invented:** everything else.
+The three local WebP plates in evidence.js are views from scripts/look.js at 1280 × 720, with the summer map, clear weather and --built. The garden looks towards 911,506 from 28 units away at heading 230°, pitch −20° in the morning. The depot looks towards 567.9,1326.3 from 76 units at 35°, −35° in the evening. The city looks towards Borgå from 550 units at 12°, −54° in the evening. The car and refinery photographs come from public/entry/.
