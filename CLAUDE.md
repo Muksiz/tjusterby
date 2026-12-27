@@ -49,10 +49,9 @@ clone, `origin` is usually the fork: wherever this file says `origin/main`, fetc
 points to `Muksiz/tjusterby` instead (often `upstream`; see `git remote -v`). Issues and pull requests belong in
 `Muksiz/tjusterby`: add `-R Muksiz/tjusterby` to the `gh` commands there. Push only to your own fork.
 
-- **Issues for big work.** Read the open issues on `Muksiz/tjusterby` (`gh issue list`, `gh issue list --label "in progress"`)
-  and check that your task doesn't overlap someone else's. Only huge changes and new features need
-  an issue: find one or create it (what, why, when it's done), and split big jobs into linked issues. Don't create one
-  for small work (bug fixes, tweaks, docs, small improvements): describe it in the pull request instead.
+- **Issues are optional.** You don't need to create one for any work: describe it in the pull request instead. Before you
+  start, read the open issues on `Muksiz/tjusterby` (`gh issue list`, `gh issue list --label "in progress"`) and check
+  that your task doesn't overlap someone else's.
 - **Pull `main` first**, every time you start something: `git fetch origin`, then merge `origin/main` into your
   branch.
 - **Keep the issue's state label current** if your work has one, one label at a time (`gh issue edit N --remove-label backlog --add-label
@@ -80,9 +79,8 @@ points to `Muksiz/tjusterby` instead (often `upstream`; see `git remote -v`). Is
   your own branch and don't open a pull request: the collecting branch gets one for everything. List the issues you
   finished so it can close them. The collecting agent runs the full test suite, not you
   (see Tests).
-  - Jani's setup (only for agents working for Jani): `jani-dev` in `~/Cyan/tjusterby` collects `jani-codex`,
-    `jani-antigravity`, `jani-dev-1` and `jani-dev-2`. The last two aren't bound to a specific agent. Their worktrees
-    are `~/Cyan/tjusterby-codex`, `-antigravity`, `-dev-1` and `-dev-2`.
+  - Jani's setup (only for agents working for Jani): `jani-dev` in `~/Cyan/tjusterby` collects `jani-codex` and
+    `jani-antigravity`. Their worktrees are `~/Cyan/tjusterby-codex` and `-antigravity`.
 - **Language.** Commit messages, code comments and pull request text in English; player-facing text in Swedish except for
   the in-car instrument displays (M5 and Supra), which use English.
 - **Rendered films stay out of git.** The videos the game plays are rendered for production (`bun run films`, then `bun run
