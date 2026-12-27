@@ -50,10 +50,10 @@ export const onRoad = (x, z, m = 0) => ROAD_AT.some(r => inR(r, x, z, m))
 const TWIN_RECT = [TWINS.x - TWINS.w / 2, TWINS.z - TWINS.d / 2, TWINS.x + TWINS.w / 2, TWINS.z + TWINS.d / 2]
 // where the ground is kept level and paved besides what the map has
 const FLAT = [PARK, [272, -44, 300, -4], TWIN_RECT, ...Object.values(HOUSES).map(h => houseRect(h, 1.5)), [-172, 336, -160, 362]]
-// the story's own (oilstory.js): its warehouse in the east, levelled down to y = 0, level ground by the hole in the fence, and
-// under the changing room (oilsafety.js).
+// the story's own (oilstory.js): its warehouse in the east with the distillation unit north of it (oilcrude.js), levelled down to
+// y = 0, level ground by the hole in the fence, and under the changing room (oilsafety.js).
 // Only while the refinery is built for the story: storyGround(true) before anything asks how high the ground is
-export const STORE_YARD = [234, -40, 290, 40], HOLE_YARD = [2, 426, 16, 437], ROOM_YARD = [-189.5, 362.7, -176.5, 373.8]
+export const STORE_YARD = [234, -54, 290, 40], HOLE_YARD = [2, 426, 16, 437], ROOM_YARD = [-189.5, 362.7, -176.5, 373.8]
 let story = false
 export const storyIs = () => story
 export function storyGround(on) { if (on !== story) { story = on; lifts = hills = null } }

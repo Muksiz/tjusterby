@@ -48,7 +48,7 @@ The film ([script](../../cinematics/enskeri/SCRIPT.md)) is shot with the archive
 
 ## The film about how a refinery works (`src/story/unitfilm.js`, `cinematics/raffinering/`)
 
-It belongs to the first mission (`side.js` `REELS.raffinering`) and plays once, by the furnace and column where the skybridge ends (`UNIT_AT`), when the player stands there on foot after having come over the bridge (step `bron` or later). It is fetched from `NEAR` m off. Seen, skipped or missing, `missions.naste.side.reels.raffinering` is then true, for whatever comes after it. The video is `public/films/raffinering.mp4`, 2560 × 1440 at 60 frames a second, in Three.js: a museum model made for the film alone, with its own light, lens and synthesised sound ([script and facts](../../cinematics/raffinering/SCRIPT.md)).
+It belongs to the first mission (`side.js` `REELS.raffinering`) and plays once, on the landing of the distillation unit's second gallery, which whoever comes down from the skybridge walks over (`world/oil/oilcrude.js` `FILM_AT`), when the player is there on foot after having come over the bridge (step `bron` or later). It is fetched from `NEAR` m off. Seen, skipped or missing, `missions.naste.side.reels.raffinering` is then true, for whatever comes after it. The video is `public/films/raffinering.mp4`, 2560 × 1440 at 60 frames a second, in Three.js: a museum model made for the film alone, with its own light, lens and synthesised sound ([script and facts](../../cinematics/raffinering/SCRIPT.md)).
 
 ## The films of Arkivet 1975 (`src/story/films.js`, `redbook.js`)
 

@@ -3,8 +3,8 @@
 import { describe, expect, test } from 'bun:test'
 import { FILMS, PATIENCE, REELS, STAY, freshSide, restoreSide } from '../src/story/side.js'
 import { LAMPS, NEAR, createStoreFilm } from '../src/story/storefilm.js'
-import { UNIT_AT, createUnitFilm } from '../src/story/unitfilm.js'
-import { hill, lift } from '../src/world/oil/oilground.js'
+import { createUnitFilm } from '../src/story/unitfilm.js'
+import { FILM_AT, PRODUCTS } from '../src/world/oil/oilcrude.js'
 import { createFilms } from '../src/story/films.js'
 import { playIntro } from '../src/story/intro.js'
 
@@ -70,21 +70,21 @@ describe('the newsreel in warehouse 5', () => {
 
 // by the distillation unit, over the skybridge (src/story/unitfilm.js)
 describe('the film about how a refinery works', () => {
-  const here = { x: UNIT_AT.x, z: UNIT_AT.z, y: UNIT_AT.y + lift(UNIT_AT.x, UNIT_AT.z) + hill(UNIT_AT.x, UNIT_AT.z) }
+  const here = { x: FILM_AT.x, z: FILM_AT.z, y: FILM_AT.y }
   function rig(there = () => 'finns', K = freshSide()) {
     const log = []; let end = null, seen = 0
     const F = createUnitFilm(K, { state() { if (log.at(-1) !== 'hamta') log.push('hamta'); return there() }, play(n) { log.push(`visa ${n}`); return new Promise((yes, no) => { end = { yes, no } }) }, drop() { log.push('slapp') } }, () => seen++)
     return { F, K, log, get seen() { return seen }, stay(me, secs, how) { for (let t = 0; t < secs - 1e-6; t += .05) F.step(.05, me, how) }, async over(how) { end[how](new Error('mitt i')); await tick() } }
   }
-  test('plays before the furnace, once, however it ends', async () => {
+  test('plays on the landing with the furnace below, once, however it ends', async () => {
     for (const how of ['yes', 'no']) {
       const r = rig(); r.stay({ ...here, x: here.x - 20 }, 2); expect(r.log).toEqual(['hamta']); r.stay(here, STAY + .1); await tick(); expect([r.F.playing, r.log.at(-1), r.seen]).toEqual([true, 'visa raffinering', 0])
       await r.over(how); expect([r.F.playing, r.seen, r.K.reels.raffinering]).toEqual([false, 1, true]); r.stay(here, 5); await tick(); expect(r.log.filter(l => l === 'visa raffinering').length).toBe(1)
       expect(restoreSide(JSON.parse(JSON.stringify(r.K))).reels).toEqual({ raffinering: true })
     }
   })
-  test('not before the bridge, nor from the galleries above, at the wheel or in the air', async () => {
-    for (const [me, how] of [[here, { may: false }], [{ ...here, y: here.y + 6.3 }, {}], [here, { free: false }], [here, { air: true }]]) { const r = rig(); r.stay(me, 3, how); await tick(); expect([r.F.playing, r.seen]).toEqual([false, 0]) }
+  test('not before the bridge, nor from the galleries above and below or the ground, at the wheel or in the air', async () => {
+    for (const [me, how] of [[here, { may: false }], ...[0, ...PRODUCTS.filter(p => p.y !== FILM_AT.y).map(p => p.y)].map(y => [{ ...here, y }, {}]), [here, { free: false }], [here, { air: true }]]) { const r = rig(); r.stay(me, 3, how); await tick(); expect([r.F.playing, r.seen]).toEqual([false, 0]) }
   })
   test('missing, or never here: passed without a word, and counted as seen', () => {
     let r = rig(() => 'saknas'); r.stay(here, 1); expect([r.F.playing, r.seen, r.K.reels.raffinering]).toEqual([false, 1, true])
