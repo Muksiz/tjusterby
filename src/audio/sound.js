@@ -229,6 +229,8 @@ const FX = {
   page() { const t = now(); noise({ f: 3200, q: .7, d: .09, vol: .09, t }); noise({ f: 4600, q: .8, d: .12, vol: .07, t: t + .08 }) },
   liftOn() { const t = now(); noise({ type: 'lowpass', f: 420, d: .16, vol: .3, t }); tone(58, { type: 'sawtooth', a: .4, d: 3.2, vol: .05, t: t + .1, out: lowpass(320) }) },
   ding() { tone(1175, { d: .9, vol: .09 }); tone(2350, { d: .5, vol: .03 }) },
+  // a truck's brakes let go of
+  airBrake() { const t = now(); noise({ type: 'highpass', f: 2600, to: 5200, a: .01, d: .42, vol: .13, t }); noise({ f: 900, q: .8, d: .08, vol: .1, t }) },
   hissDown() { noise({ type: 'highpass', f: 3800, to: 900, a: .05, d: 1.8, vol: .13 }) },
   dong(f = 140, vol = .5) { const t = now(); for (const [m, d] of [[1, 1.1], [2.32, .8], [3.9, .5], [5.4, .3]]) tone(f * m, { d, vol: vol * .2 / Math.sqrt(m), t }); noise({ f: 2400, d: .04, vol: vol * .3, t }) },
   whoosh(k = 1) { noise({ f: 500, to: 1700, q: .8, a: .06, d: .26, vol: .16 * k }) },

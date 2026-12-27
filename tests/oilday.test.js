@@ -27,3 +27,10 @@ test('a van has its shadow under it, where it is driven too', () => {
   a.ride('van', 0, { x: van.x + 1.5, z: van.z, h: van.h }); run(a); expect(under()).toBe(true)
   const kept = json(a.keep()), was = a.state(); a.back(kept); run(a); near(a.state(), was)
 })
+test('a parked truck that is taken gets its shadow with it, tractor and trailer', () => {
+  const shade = every(o => o.name === 'vehicle shades')[0], q = a.rides.list.find(q => q.kind === 'truck'), big = shade.geometry.attributes.iBig
+  const long = () => { let n = 0; for (let i = 0; i < big.count; i++) if (big.getX(i) > 5.3 && Math.hypot(spots(shade)[i][0] - q.x, spots(shade)[i][2] - q.z) < 12) n++; return n }
+  // (in its place it is in the picture of what stands: day.js drawShadows)
+  a.look(q.x + 4, q.z + 4, 0, 0); run(a); expect(long()).toBe(0)
+  a.ride('truck', 0); run(a); expect(long()).toBe(2)
+})

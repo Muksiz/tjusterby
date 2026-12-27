@@ -40,7 +40,8 @@ export function kept(x, z, m = .5, o = {}) {
 // what lights it: { x, y, z, k: how strong, c: its colour, still: it is no flame }
 const WAX = [1, .56, .2], TOXIC = [.36, 1, .4], HOLLOW = [.36, .5, 1]
 export const LIGHTS = [
-  { x: CONTROL.x - 12, y: -1.4, z: CONTROL.z - 9.4, k: .7 }, { x: CONTROL.x - 12, y: -6, z: CONTROL.z - 9.4, k: 1 }, { x: LX + CONTROL.x + .7, y: TOP + 1.6, z: CONTROL.z + 4, k: .9 },
+  // (down the stairs: over each landing)
+  { x: CONTROL.x - 12, y: -.9, z: CONTROL.z - 9.2, k: 2.4 }, { x: CONTROL.x - 12, y: -3, z: CONTROL.z - 2, k: 2.4 }, { x: CONTROL.x - 12, y: -5.5, z: CONTROL.z - 9.2, k: 2.6 }, { x: CONTROL.x - 12, y: -7.4, z: CONTROL.z - 2, k: 2.2 }, { x: LX + CONTROL.x + .7, y: TOP + 1.6, z: CONTROL.z + 4, k: .9 },
   { x: HALL.x, y: HALL.y + 1.3, z: HALL.z, k: 7, c: TOXIC, still: true }, { x: HALL.x, y: HALL.y + 2.6, z: HALL.z + 9.3, k: 9 },
   { x: HALL.x - 8.6, y: HALL.y + 2, z: HALL.z + 2.2, k: 6 }, { x: HALL.x + 8.6, y: HALL.y + 2, z: HALL.z + 2.2, k: 6 },
   { x: HALL.x - 5.4, y: HALL.y + 1.7, z: HALL.z - 7.4, k: 3.4 }, { x: HALL.x + 5.4, y: HALL.y + 1.7, z: HALL.z - 7.4, k: 3.4 },
@@ -72,12 +73,15 @@ function shaft(s, flames) {
   let y = .15
   for (let k = 0; k < 4; k++) {
     const down = k % 2 === 0, x = down ? -11.1 : -12.9, a = down ? -2.8 : -8.2, b = down ? -8.2 : -2.8, e = y - 2.3
-    s.stairs(x, b, x, a, e, y, 1.4, { open: false, p: P, rails: 0 })
+    s.stairs(x, b, x, a, e, y, 1.4, { open: false, p: P, rails: 0, sides: false })
     if (k < 3) { const c = down ? z0 : -2.85, d = down ? -8.15 : z1; s.floor(x0, c, x1, d, e, { see: false, p: P, thick: .22 }) }
     y = e
   }
   s.box((x0 + x1) / 2, TOP - .2, (z0 + z1) / 2, x1 - x0, .2, z1 - z0, STEP); s.floor(x0, z0, x1, z1, TOP, { draw: false })
   for (const [x, h, n] of [[-12.35, -2.15, 3], [-12.5, -6.75, 4]]) for (let i = 0; i < n; i++) candle(s, flames, x + i * .23, h, z0 + .16 + (i % 2) * .1, .1 + i * 7 % 3 * .05)
+  // and on ledges beside each flight, and by the landings one turns on
+  for (let k = 0; k < 4; k++) for (const u of k ? [.3, .7] : [.7]) { const e = k % 2 ? -1 : 1, x = e > 0 ? x1 : x0, h = .15 - 2.3 * (k + u) + 1.2, z = k % 2 ? -8.2 + 5.4 * u : -2.8 - 5.4 * u; s.box(x - e * .1, h - .05, z, .2, .05, .34, STEP); candle(s, flames, x - e * .11, h, z - .07, .12); candle(s, flames, x - e * .1, h, z + .08, .07) }
+  s.box(-12, -3.2, z1 - .1, .5, .05, .2, STEP); for (const [i, h] of [.1, .16, .07].entries()) candle(s, flames, -12.15 + i * .15, -3.15, z1 - .1, h)
   // letters cut in the wall, long before there was a refinery to say it
   s.box(x0 + .02, -4.1, -1.9, .04, .5, 1.2, BLACK)
 }

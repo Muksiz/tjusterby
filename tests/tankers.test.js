@@ -6,6 +6,7 @@ import * as THREE from 'three/webgpu'
 import { pickLevel, weld } from '../src/assets/oil/levels.js'
 import { SCALE, buildTankers, tankerLevels } from '../src/assets/oil/tankers.js'
 import { bakeModel } from '../src/assets/oil/geometry.js'
+import { cutWheels } from '../src/assets/oil/truckrig.js'
 import { KINGPIN, lastbil } from '../src/assets/vehicles/tanker.js'
 import { TRUCK } from '../src/world/oil/oiltrucks.js'
 
@@ -63,5 +64,12 @@ describe('Näste\'s tankers', () => {
     const T = await buildTankers({ solid: new THREE.MeshBasicMaterial() })
     for (const r of [T.driving(), T.parked()]) for (const d of [0, 20, 60, 120, 900]) { T.detail(r, d, SEEN); for (const u of r.units) expect(u.children.filter(m => m.visible).length).toBe(1) }
     T.dispose()
+  })
+  test('the wheels are cut out of the model whole, and nothing is lost of it', () => {
+    for (const [g, axles, n] of [[L.cab[0].geo, [5.725, 2.147], 1616], [L.tank[0].geo, [-4.727 - KINGPIN, -5.946 - KINGPIN], 1616]]) {
+      const { rest, wheels } = cutWheels(g, axles), all = wheels.flat()
+      expect(tris(rest) + all.reduce((k, w) => k + tris(w), 0)).toBe(tris(g)); expect(all.reduce((k, w) => k + tris(w), 0)).toBeGreaterThanOrEqual(n)
+      wheels.forEach((pair, i) => pair.forEach((w, e) => { const b = boxOf(w); expect(Math.abs((b.min.x + b.max.x) / 2 - axles[i])).toBeLessThan(.01); expect(b.min.y).toBeLessThan(.02); expect(Math.sign(b.min.z)).toBe(e ? 1 : -1) }))
+    }
   })
 })
