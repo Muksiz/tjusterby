@@ -234,7 +234,7 @@ export function guards(s, x, y, z, rnd, story = false) {
     // a desk under the windows to both lanes, the cameras, the keys to it all, coffee
     for (const e of [-1, 1]) { table(s, 1.2, 0, e * 1.6, 4.6, .7, I.birch); for (let k = 0; k < 3; k++) monitor(s, -.4 + k * 1.3, .755, e * 1.72, e > 0 ? Math.PI : 0, ['cam', 'text', 'cam'][k], { w: .52, h: .3 }); typing(s, .9, .755, e * 1.42, e > 0 ? Math.PI : 0); if (!story) chair(s, .9, 0, e * .75, (e > 0 ? 0 : Math.PI) + .4, 'boss') } mug(s, 2.9, .755, 1.45, 1); lampOn(s, 3.2, .755, -1.6, .4); s.rbox(2.2, .755, -1.45, .4, .04, .3, .008, I.navy, { n: 1 })
     s.rbox(4.05, 1.1, 0, .1, .9, 1, .01, I.steel, { n: 1 }); for (let j = 0; j < 4; j++) for (let k = 0; k < 7; k++) { s.lathe(3.99, 1.88 - j * .2, -.38 + k * .125, [[.018, -.004], [.018, .004]], I.brass, { axis: 'x', seg: 8, fine: true }); s.box(3.99, 1.76 - j * .2, -.38 + k * .125, .006, .1, .014, I.brass, near) } cabinet(s, 4, 0, 0, 3, { w: 1.2, h: .9, n: 3, p: I.sage }); coffee(s, 3.98, .9, .1, 3); coats(s, -3.2, 0, -2 + .02, 0, 1.4, rnd); lockers(s, -3.1, 0, 1.75, 2, 4, I.blue, I.low); pot(s, -1.8, 0, 1.7, 3, .8); clock(s, 4.28, 2.72, 0, -Math.PI / 2); bins(s, -1.7, 0, -1.75, 0, 1)
-    if (!story) s.person(-.7, 0, .55, .3, 'stand'); s.spot('guard', story ? .8 : -2.2, 0, 0, 'Hälsa', 1.3)
+    if (!story) s.person(-.7, 0, .55, .3, 'stand')
   })
 }
 // the jetty's hut, in the jetty's own frame
