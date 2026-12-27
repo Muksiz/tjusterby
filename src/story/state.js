@@ -7,7 +7,7 @@ import { ENDS, STAGES } from './cult.js'
 import { freshCars } from './cars.js'
 import { freshMaps, restoreMaps } from './mapsheet.js'
 import { restoreSide } from './side.js'
-import { BENSA } from './bensa.js'
+import { keptBensa } from './bensa.js'
 import { KEYS } from './keys.js'
 import { TIP } from './tipster.js'
 import { climateOf } from '../climate.js'
@@ -74,7 +74,7 @@ export function restoreStory(kept) {
     // be left some other way, has the staircase open; slept: until it was kept, coming home was the next morning; up: until it was kept, the picture was taken up there;
     // tip, open: nor had anybody to be met before the warehouse; bensa: nor had a cat to be brought home before the staircase;
     // keys: nor was the control building shut. It once blinked up there first ('blink'), and whoever had seen it finds the door open)
-    missions: { naste: STEPS.includes(o.step) ? { begun: !!o.begun, seen: !!o.seen, nightfall: !!o.nightfall, step: o.step, photos: { ...o.photos }, cult: STAGES.includes(o.cult) ? o.cult : o.cult && o.cult !== 'blink' ? 'mote' : null, end: ENDS.includes(o.end) ? o.end : null, done: !!o.done, told: !!o.told, tried: !!o.tried, up: !!(o.up ?? o.photos?.skepp), tip: TIP.includes(o.tip) ? o.tip : past(o) ? 'sedd' : 'torn', open: !!(o.open ?? past(o)), bensa: BENSA.includes(o.bensa) ? o.bensa : o.cult || o.done ? 'hemma' : null, keys: KEYS.includes(o.keys) ? o.keys : o.cult || o.end || o.done ? 'oppen' : null, slept: !!(o.slept ?? o.done), side: restoreSide(o.side) } : fresh, simmaren: restoreSwim(kept.missions?.simmaren) },
+    missions: { naste: STEPS.includes(o.step) ? { begun: !!o.begun, seen: !!o.seen, nightfall: !!o.nightfall, step: o.step, photos: { ...o.photos }, cult: STAGES.includes(o.cult) ? o.cult : o.cult && o.cult !== 'blink' ? 'mote' : null, end: ENDS.includes(o.end) ? o.end : null, done: !!o.done, told: !!o.told, tried: !!o.tried, up: !!(o.up ?? o.photos?.skepp), tip: TIP.includes(o.tip) ? o.tip : past(o) ? 'sedd' : 'torn', open: !!(o.open ?? past(o)), bensa: keptBensa(o.bensa) ?? (o.cult || o.done ? 'hemma' : null), keys: KEYS.includes(o.keys) ? o.keys : o.cult || o.end || o.done ? 'oppen' : null, slept: !!(o.slept ?? o.done), side: restoreSide(o.side) } : fresh, simmaren: restoreSwim(kept.missions?.simmaren) },
   }
 }
 

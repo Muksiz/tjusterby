@@ -8,7 +8,7 @@ import { createSite } from '../src/world/oil/oilkit.js'
 import { X, Z, nearRack, plotOf, storyGround } from '../src/world/oil/oilground.js'
 import { createNaste, freshNaste } from '../src/story/naste.js'
 import { createNasteWorld } from '../src/story/nasteworld.js'
-import { rackStairs, screens } from '../src/world/oil/oilstory.js'
+import { HATCH, STORE, THEFT, rackStairs, screens } from '../src/world/oil/oilstory.js'
 import { VAPOUR, fenceRuns } from '../src/world/refineryplan.js'
 import { dSeg, rng } from '../src/world/geo.js'
 
@@ -76,11 +76,23 @@ describe('the refinery', () => {
     expect(tries(shut)).toBe(0); M.begin(); expect(M.barred).toBe(true); Object.assign(M.kept, { step: 'tak' }); expect(M.barred).toBe(false); expect(tries(shut)).toBeGreaterThan(0)
   }, 30000)
 
+  test('nobody jumps off warehouse 5\'s roof, nor over the cat to the bridge, before the pictures are taken', () => {
+    const kept = { ...freshNaste(), step: 'tak' }, w = createNasteWorld(createNaste(kept), { line() {}, photo() {}, out() {} }), out = {}, E = createEnv(site, ground), plain = E.push
+    E.push = (x, z, y, o, r2, knee, head) => { plain(x, z, y, o, r2, knee, head); w.bensa.see({ z: THEFT.z + 3 }); if (w.bensa.push(Object.assign(out, o), y, r2)) { o.x = out.x; o.z = out.z } return o }
+    const { x0, x1, z0, z1, h } = STORE, off = m => m.y < h - .5 || m.z < z0 - .6 || m.z > z1 + .6 || m.x < x0 - .6 || m.x > x1 + .6, bad = []
+    const go = (x, z, yaw) => { for (const run of [true, false]) { const { me } = leap(E, x, h, z, yaw, { run, dt: 1 / 30 }); if (off(me)) bad.push([x, z, yaw]) } }
+    for (let x = x0 + 1; x < x1; x += 2.3) for (const i of [-.6, 0, .6]) { go(x, z0 + 1.2, i); go(x, z1 - 1.2, PI + i) } for (let z = z0 + 1; z < z1; z += 2.3) for (const i of [-.6, 0, .6]) { go(x0 + 1.2, z, PI / 2 + i); go(x1 - .8, z, -PI / 2 + i) }
+    for (let x = -.7; x < .8; x += .1) go(THEFT.x + x, z0 + 1, 0)
+    expect(bad).toEqual([])
+    // (the hatch down is the way back, and once both are taken she runs and the bridge is open)
+    expect(E.floorAt((HATCH[0] + HATCH[2]) / 2, (HATCH[1] + HATCH[3]) / 2, h)).toBeLessThan(1); kept.photos = { fat: 'x', skepp: 'x' }; expect(leap(E, THEFT.x, h, z0 + 1, 0, { jump: false }).me.z).toBeLessThan(z0 - 2)
+  }, 30000)
+
   test('every high railing with nothing beyond it is crouch-jumped over, not walked or jumped through', () => {
     let n = 0, over = 0, through = 0
     for (const q of site.rails) {
       const l = Math.hypot(q.bx - q.ax, q.bz - q.az), x = (q.ax + q.bx) / 2, z = (q.az + q.bz) / 2
-      if (Math.abs(q.a - q.b) > .01 || l < 2 || q.a - ground(x, z) < 5 || r() > .25 || ground(x, z) < JUMP.none) continue // (none over the sea: nobody comes down in that)
+      if (q.h || Math.abs(q.a - STORE.h) < .1 && z > STORE.z0 - .5 || Math.abs(q.a - q.b) > .01 || l < 2 || q.a - ground(x, z) < 5 || r() > .25 || ground(x, z) < JUMP.none) continue // (none over the sea: nobody comes down in that; nor warehouse 5's, with wires over it)
       for (const e of [-1, 1]) {
         const nx = -(q.bz - q.az) / l * e, nz = (q.bx - q.ax) / l * e, sx = x - nx * .8, sz = z - nz * .8, o = { x: 0, z: 0 }
         const clear = d => { env.push(x + nx * d, z + nz * d, q.a, o); return Math.hypot(o.x - x - nx * d, o.z - z - nz * d) < 1e-6 }

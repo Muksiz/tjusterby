@@ -57,8 +57,11 @@ describe('in a level', () => {
     const S = told(), M = S.missions.naste, done = () => journalOf(S, 'raffinaderi')[0].items.filter(i => i.done).map(i => i.text)
     M.begun = true; expect(done()).toEqual(['Läs e-posten', 'Ta dig in genom hålet i staketet'])
     M.photos.skepp = 'x'; expect(done()).toContain('Ta en bild av Eagle S')
-    // (the drums are not needed, and the way down over the bridge is next)
-    expect(done()).not.toContain('Hitta tecken på vad Eagle S ska lasta'); expect(journalOf(S, 'raffinaderi')[0].items.at(-1)).toMatchObject({ done: false, text: expect.stringContaining('gångbron') })
+    // (the drums are needed too, and then the way down over the bridge is next)
+    Object.assign(M, { step: 'tak', tip: 'sedd' }); const next = () => journalOf(S, 'raffinaderi')[0].items.at(-1)
+    expect(done()).not.toContain('Ta en bild av arseniken i lager 5'); expect(next()).toMatchObject({ done: false, text: expect.stringContaining('arseniken') })
+    M.photos.fat = 'x'; expect(done()).toContain('Ta en bild av arseniken i lager 5'); expect(next()).toMatchObject({ done: false, text: expect.stringContaining('gångbron') })
+    M.bensa = 'mat'; expect(done().join()).not.toContain('kameran'); M.bensa = 'famnen'; expect(done()).toContain('Ta tillbaka kameran från katten')
     M.end = 'kna'; expect(done().at(-1)).toContain('Knäböj')
     M.done = true
     const [section] = journalOf(S, 'raffinaderi')
