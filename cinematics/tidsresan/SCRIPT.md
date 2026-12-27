@@ -26,7 +26,7 @@ The years follow what the game says: the pump house is silent since 1987, and co
 
 - **The refinery is the game's.** [refinery.js](refinery.js) takes the geometry from `buildPlan` in `src/world/oil/oilplan.js`: what stands in
   the game is what is built in the film, and a part added to the plan is in the film the next time it is rendered. This is an
-  exception to Arkivet's rule of not importing from `src/`, as Bensa's location shots are: every part has to be recognised.
+  exception to [the rule](../ARKIVET.md#what-to-copy-from) of not importing from `src/`, as Bensa's location shots are: every part has to be recognised.
 - **[schedule.js](schedule.js)** says when each piece of the plan (`site.chunk`) is built, by its name. One without a line there is built with
   the shot that covers its corner of the site. Interiors and the story's own things are left out.
 - **[build.js](build.js)** splits a mesh into its parts and gives each its own moment: small ones are lowered into place, tall ones rise from

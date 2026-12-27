@@ -41,7 +41,7 @@ have their own tanks in a lorry, and a cracker has no anvil.
 
 `plan.js` has the times, lines, colours and floors. `main.js` moves the drops, the vehicles and the camera, and letters the picture. `table.js` is the model,
 `pot.js` the kitchen, `drop.js` the drops, `kit.js` the materials and small helpers, and `studio.js` the light, the lens and the camera's curves.
-Of the archive's kit it uses only the WAV writer (`arkivet-lib/sound.js`).
+Of the refinery films' kit it uses only the WAV writer (`arkivet-lib/sound.js`).
 
 ```sh
 bun run storyboard --film raffinering

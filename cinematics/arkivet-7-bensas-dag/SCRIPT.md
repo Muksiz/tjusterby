@@ -1,6 +1,6 @@
-# Arkivet 1975, film 7: Bensas dag
+# Bensas dag
 
-The canteen's cat has a good day. A breather before the finale, and a walk through all that was built and all that was forgotten. Shared rules and the order of the films: [Arkivet 1975](../README.md#arkivet-1975).
+The canteen's cat has a good day. A breather before the finale, and a walk through all that was built and all that was forgotten. Shared rules and the order of the films: [the refinery's films](../README.md#the-refinerys-films).
 
 - **Length:** ~75 s
 - **Year:** today, an ordinary summer's day
@@ -18,8 +18,6 @@ The canteen's cat has a good day. A breather before the finale, and a walk throu
 5. **Pumphus 3 (50–57 s).** She jumps in through the broken window. On the shelf, a cup left by the last shift. She sits down beside it. She looks at it, and at us. She puts out a paw. The cup, after fifty years, falls to the floor.
 6. **The afternoon (57–68 s).** On the side of T-109, a tiny orange speck is climbing the stairs. Follow close behind her, then look back down at her from the last few steps. A ship sounds its horn. Bensa settles on the grated rim where the player stands and yawns into the sunset. Rise over the tank farm as the lamps come on and the flares light up the works.
 7. **The red book (68–75 s).** Night. She trots down a staircase that isn't usually there, into a room with candles, and jumps up on the table as if it were her. A sleeve puts down a piece of pike. She lies down on the open book. When she has gone, there is a paragraph in it: `§7.` and **a paw print**. `Justerat.`
-
-*Arkivet 1975 — 7 av 8*
 
 ## The company's cards
 

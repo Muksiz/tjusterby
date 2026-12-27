@@ -1,10 +1,10 @@
-# Arkivet 1975, film 8: Under raffinaderiet
+# Under raffinaderiet
 
-The one film about the cult, and about what is under the refinery. Everything that was held back in the other seven comes here. Then the player is offered a job. The finale. Shared rules and the order of the films: [Arkivet 1975](../README.md#arkivet-1975).
+The one film about the cult, and about what is under the refinery. Everything that was held back in the others comes here. Then the player is offered a job. The finale. Shared rules and the order of the films: [the refinery's films](../README.md#the-refinerys-films).
 
 - **Length:** ~95 s
 - **Years:** 1966 to today
-- **Plays:** in the round hall under the control building, when the player comes back there with the first seven films seen and has knelt to the leader in the main mission
+- **Plays:** in the round hall under the control building, while the player kneels to the leader, right after *Välkommen till familjen*
 - **Music:** `~/Music/Enigma - The Screen Behind the Mirror/05. Enigma - Modern Crusaders.flac`. As solemn as it can be, and nobody in the picture notices that it is too much
 - **Look:** Three.js throughout, dark and golden. Stay in the player’s point of view through the closing of the book.
 - **Hook:** what did they find down there?
@@ -24,16 +24,6 @@ The one film about the cult, and about what is under the refinery. Everything th
 7. **The vacancy (74–87 s).** `2009`. One after the other they have retired. The last one blows out the candles and hangs up the robe. Dark. The candles light again. **Eight robes sit round the table with nobody in them**, and the meeting goes on. The red book is turned back, page by page: `Pressansvarig: behövs inte.` `BEHÖVS.` Then a clean page. The hoods turn to the camera. A sleeve holds out a pen.
    On screen: *"Du skriver ju ändå."*
 8. **The red book (87–95 s).** From the player's own eyes: a hand takes the pen. `§8. Pressansvarig: vald.` A ginger tail passes through the picture. The book is shut, and pushed over to us.
-
-*Arkivet 1975 — 8 av 8*
-
-## When it plays
-
-If the player hasn't knelt yet, films 1 to 7 can still be seen. *Dagbok* then says: *Den sista filmen väntar under kontrollhuset. Gör klart huvuduppdraget och kom tillbaka*
-
-## Reward
-
-The red book lies on the desk at home from then on. Each film has its page there, and can be seen again from it.
 
 ## The company's cards
 

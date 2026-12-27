@@ -3,10 +3,10 @@ import * as T from 'three/webgpu'
 import { createCat } from '../../src/assets/oil/cat.js'
 import { bufGeometry } from '../../src/assets/oil/geometry.js'
 import { ground } from '../../src/world/oil/oilground.js'
-import { HIDES } from '../../src/world/oil/oilside.js'
 import { ease } from './plan.js'
 
-export const crate = HIDES[1]
+// (set.js builds it: it stands in the film only)
+export const crate = { x: -52, z: 166, y: 1.25 }
 export function bensa(scene, air) {
   const cat = createCat(parts => {
     const group = new T.Group()

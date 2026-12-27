@@ -97,13 +97,11 @@ The music starts at 38.50 s and fades over the last 2.5 seconds of the 2:05.46 c
 
 The two-file `example/` film demonstrates the shared interface.
 
-## Arkivet 1975
+## The refinery's films in `cinematics/`
 
-The [series guide](../../cinematics/ARKIVET.md) covers the scripts. Drawings on a Three.js plane (`arkivet-lib/print.js`) are now only in
+[Their guide](../../cinematics/ARKIVET.md) says how they are made, and `arkivet-lib/` is what they share. Drawings on a Three.js plane (`arkivet-lib/print.js`) are only in
 [the safety film](../../cinematics/sakerhet/SCRIPT.md): `plan.js` is its list of jokes, `work.js`, `people.js` and `tanks.js` draw one each,
-`cast.js` has the people and `sound.js` makes the tune and the noises. [Tidsresan](../../cinematics/tidsresan/SCRIPT.md) (just under a minute) builds the whole site from `buildPlan` and keeps the old works as a set of its own. Film 7 uses the game's story refinery for the present-day exteriors.
-Its `refinery.js` starts a private instance of the level with Nightfall's dressing, light and lens. It finds the winding
-staircase from the seventh film marker in `FILMS_AT`. The archive reel composites that renderer's canvas under the same
-lettering as the studio shots. The game itself still plays a single video.
-All six share `cinematics/arkivet-lib/` and render at 1920 × 1080, 30 fps. `bun run films` writes their game copies
-to `public/films/arkivet-3.mp4` through `arkivet-8.mp4`.
+`cast.js` has the people and `sound.js` makes the tune and the noises. [Tidsresan](../../cinematics/tidsresan/SCRIPT.md) (just under a minute) builds the whole site from
+`buildPlan` and keeps the old works as a set of its own. [Bensas dag](../../cinematics/arkivet-7-bensas-dag/SCRIPT.md) uses the game's story refinery for its exteriors:
+its `refinery.js` starts a private instance of the level with Nightfall's dressing, light and lens, and finds the tank with the winding stairs in `world/oil/oilbensa.js` (`TANK`).
+`reel.js` composites that renderer's canvas under the same lettering as the studio shots. The game itself still plays a single video.
