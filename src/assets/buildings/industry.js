@@ -163,10 +163,9 @@ function norrsken() {
   // a cooling tower in three cells
   for (let i = 0; i < 3; i++) { b(0x9fb0b4, 13 + i * 5, Y, 31, 4.7, 4.4, 5); b(DARK, 13 + i * 5, Y + .5, 33.52, 4, 1.4, .1); add(cyl(1.7, 1.9, 1.3, 16), 0xc6cdd0, { x: 13 + i * 5, y: Y + 4.4, z: 31 }); add(cyl(1.5, 1.5, .1, 16), DARK, { x: 13 + i * 5, y: Y + 5.62, z: 31 }) }
   const fl = flareStack(); fl.position.set(33, Y, 36.6); K.own.add(fl)
-  // big bags of granules on the yard by the store, and lorries at its doors
+  // big bags of granules on the yard by the store
   const R = rng(41)
   for (let i = 0; i < 9; i++) for (let k = 0; k < 3; k++) if (R() > .16) b(R.pick([0xf4f4f2, 0xf4f4f2, 0xcfe0ee, 0xe9efe9]), -21 + i * 1.75, Y, 26 + k * 1.75, 1.4, R() < .45 ? 2.5 : 1.25, 1.4)
-  for (const [x, z, a] of [[7.8, 24, Math.PI / 2], [-40.6, 41, 0], [-14, 35.4, .02]]) { const c = Math.cos(a), s = Math.sin(a), put = (col, u, y, w, h, d) => b(col, x + u * c, Y + y, z - u * s, w, h, d, { ry: a }); put(0xf1eee4, 0, .7, 6, 2.2, 1.9); put(TEAL, 0, 1.5, 6.04, .5, 1.94); put(0x2f63a6, -3.9, .5, 1.5, 1.9, 1.8); for (const u of [-3.8, -1.6, 1.4, 2.3]) put(0x17191b, u, .05, .75, .7, 1.95) }
   // the staff's cars by the way in, the sign, the fence
   for (let i = 0; i <= 8; i++) { const z = -59.6 + i * 2.2; b(LINE, 47.4, Y + .02, z, 3.6, .03, .1); if (i < 8 && R() < .72) car(b, 47.4, z + 1.1, Math.PI / 2 + (R() < .5 ? Math.PI : 0), R.pick([0xe9e9e6, 0x22262b, 0x9aa3aa, 0xa8322a, 0x3f5c7a, 0x2f5d46])) }
   sign(K, 'NORRSKEN', 29.4, -59.4, Math.PI, 8.4, '#1f7f86')

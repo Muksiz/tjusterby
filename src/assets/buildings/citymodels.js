@@ -188,8 +188,6 @@ function lot({ w, d, type = 'shop', sign, col = 0x2f63a6, big = false, seed = 5,
     b(col, bx, h - .75, F + .07, Math.min(bw - 1, 6), .8, .06)
     const c2 = [0xb5532d, 0x2f63a6, 0x4d7a4a, 0x8c8f92]
     for (let i = 0; i < 2; i++) b(c2[Math.floor(r() * 4)], w / 2 - 1.2, .12, -d / 2 + 2.6 + i * 3.8, 1.7, 1.8, 3.6)
-    // a lorry on the yard
-    if (w > 13) { const x = w * .18, z = F + (d / 2 - F) / 2; b(0xf1eee4, x, .6, z, 4.6, 2.1, 1.9); b(col, x - 3.1, .5, z, 1.3, 1.7, 1.8); for (const dx of [-3, -1, 1.6]) b(0x17191b, x + dx, .12, z, .7, .6, 1.95) }
   } else if (skolgard) {
     b(BRICK, 0, .1, Z, bw, h, bd); b(0xc79a67, -bw * .28, .1, Z + 1, bw * .3, h * .7, bd); b(DARK, 0, h + .1, Z, bw + .3, .3, bd + .3)
     for (const y of [1, 3.4]) for (let i = 0; i < Math.floor(bw / 2); i++) { const x = -bw / 2 + 1.2 + i * 2; if (Math.abs(x + bw * .28) > bw * .15 + .8) win(x, y, F, 1.4, 1.4) }
