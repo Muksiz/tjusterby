@@ -20,7 +20,7 @@ Compare before and after edits with separate `--out` directories, then preview m
 final render. All default output stays in the film's ignored `out/` directory.
 
 - Both `inspect` and `preview-film` default to the whole film. Inspection uses one-second intervals by
-  default and supports up to 300 samples. Previews default to 640 × 360 at 12 fps.
+  default and supports up to 300 samples. Previews default to 1280 × 720 at 30 fps for in-game films (those with `ship`) and 640 × 360 at 12 fps for other films.
 - `render-film` defaults to the film's own `size` (1920 × 1080 without one) and frame rate. Both video commands take `--fps` and
   `--song` for films with audio. Use a filename for video `--out`.
 - All five commands take `--width` (16:9, multiples of 32), `--chrome`, `--gl swiftshader` for software
@@ -28,11 +28,23 @@ final render. All default output stays in the film's ignored `out/` directory.
 
 ## Standard for films in the game
 
-The [intro](drive745/README.md), [Nightfall](nightfall/README.md) and most of [the refinery's films](#the-refinerys-films) are 1920 × 1080 at 30 frames a second. New films are 2560 × 1440 at 60 frames a second unless asked otherwise: `size: [2560, 1440], fps: 60` in `film.js`, and `ship: 'public/films/….mp4'` for the
-video the game plays. `bun cinematics/render.js --film <folder>` then renders the master and makes the game's copy, at most some
-12 Mbit/s. Add the film to `films` in `package.json`.
+All in-game films use **1080p at 30 fps** for production. Set `size: [1920, 1080]`, `fps: 30` and
+`ship: 'public/films/….mp4'` in `film.js`. Add the film to `films` in `package.json`.
+
+### Working copies in the game
+
+Until further notice, use **720p at 30 fps** for all working copies in `public/films/`. For example, to replace just the refinery lesson, run
+
+```sh
+bun run preview-film --film how-a-refinery-works --out public/films/how-a-refinery-works.mp4
+```
+
+Use the whole film for a game copy. Keep individual shot previews in the film's `out/` directory.
 
 ### Films and production
+
+`bun run films` uses each film's `size` and `fps` for production. To export a single production master and its game copy
+(at most about 12 Mbit/s), run `bun cinematics/render.js --film <folder>`.
 
 Rendered films are not kept in git (`public/films/` is ignored): they are rendered for production. The build copies whatever
 is in `public/`, so on a computer with a GPU, Chromium and FFmpeg:
@@ -99,44 +111,45 @@ bun run storyboard --film trailer2
 
 ## Enskeri
 
-[The newsreel about Enskeri](enskeri/SCRIPT.md), 59 s, plays in the main story when the doors of Lager 5 slam shut.
-It tells of the dumping off Africa and the arsenic scandal. Its worn print (`enskeri/wear.js`)
+[The newsreel about Enskeri](enskeri-newsreel/SCRIPT.md), 59 s, plays in the main story when the doors of Lager 5 slam shut.
+It tells of the dumping off Africa and the arsenic scandal. Its worn print (`enskeri-newsreel/wear.js`)
 shows twenty pictures a second. Africa is read from `~/Music`; without it a drum beat of the film's own keeps the time. Listen
-to where the refrain falls after rendering: `REFRAIN` in `enskeri/plan.js` moves it.
+to where the refrain falls after rendering: `REFRAIN` in `enskeri-newsreel/plan.js` moves it.
 
 ```sh
-bun cinematics/render.js --film enskeri
+bun cinematics/render.js --film enskeri-newsreel
 ```
 
 ## Så funkar ett raffinaderi
 
-[An educational minute](raffinering/SCRIPT.md) about how crude becomes petrol and diesel, following one drop through a museum model. It plays by the
+[An educational minute](how-a-refinery-works/SCRIPT.md) about how crude becomes petrol and diesel, following one drop through a museum model. It plays by the
 distillation unit where the skybridge ends and needs no song.
 
 ```sh
-bun run storyboard --film raffinering
-bun cinematics/render.js --film raffinering
+bun run storyboard --film how-a-refinery-works
+bun run preview-film --film how-a-refinery-works   # 720p, 30 fps
+bun cinematics/render.js --film how-a-refinery-works   # production, 1080p, 30 fps
 ```
 
 ## The safety film
 
-[sakerhet](sakerhet/SCRIPT.md): the drawn film the player and the whistleblower watch in the changing room, in the look of an
-information film from the sixties. One row in `sakerhet/plan.js` is one joke: delete it, or move it, and the rest follows. It needs
+[The safety film](safety-film/SCRIPT.md): the drawn film the player and the whistleblower watch in the changing room, in the look of an
+information film from the sixties. One row in `safety-film/plan.js` is one joke: delete it, or move it, and the rest follows. It needs
 no song.
 
 ```sh
-bun run preview-film --film sakerhet
-bun cinematics/render.js --film sakerhet
+bun run preview-film --film safety-film
+bun cinematics/render.js --film safety-film
 ```
 
 ## Tidsresan
 
-[The time-lapse of the refinery](tidsresan/SCRIPT.md), just under a minute, plays in the main story when the player has found the guard's keys. It
+[The time-lapse of the refinery](time-lapse/SCRIPT.md), just under a minute, plays in the main story when the player has found the guard's keys. It
 shows every part of the game's refinery being built while the old part grows old. It builds the site from the game's own
 plan, so render it again after a change to the refinery.
 
 ```sh
-bun cinematics/render.js --film tidsresan
+bun cinematics/render.js --film time-lapse
 ```
 
 ## The refinery's films
@@ -146,15 +159,15 @@ The first mission plays these, in this order ([how](../docs/architecture/films.m
 
 | Film | Plays | What it tells |
 | --- | --- | --- |
-| [Säkerhetsfilmen](sakerhet/SCRIPT.md) | In the changing room | Safety, as the company sees it |
-| [Enskeri](enskeri/SCRIPT.md) | As the doors of Lager 5 slam | The dumping off Africa and the scandal of 1975 |
-| [Så funkar ett raffinaderi](raffinering/SCRIPT.md) | By the distillation unit | One drop's way from crude to petrol and diesel |
-| [Bensas dag](arkivet-7-bensas-dag/SCRIPT.md) | At the main gate, when Bensa is home | The canteen's cat has a good day |
-| [Tidsresan](tidsresan/SCRIPT.md) | As the keys are taken in the old office | The refinery is built while the old part grows old |
-| [Under raffinaderiet](arkivet-8-under-raffinaderiet/SCRIPT.md) | On one's knees before the leader | The cult, what is down there, and a post for the player |
+| [Säkerhetsfilmen](safety-film/SCRIPT.md) | In the changing room | Safety, as the company sees it |
+| [Enskeri](enskeri-newsreel/SCRIPT.md) | As the doors of Lager 5 slam | The dumping off Africa and the scandal of 1975 |
+| [Så funkar ett raffinaderi](how-a-refinery-works/SCRIPT.md) | By the distillation unit | One drop's way from crude to petrol and diesel |
+| [Bensas dag](bensas-day/SCRIPT.md) | At the main gate, when Bensa is home | The canteen's cat has a good day |
+| [Tidsresan](time-lapse/SCRIPT.md) | As the keys are taken in the old office | The refinery is built while the old part grows old |
+| [Under raffinaderiet](under-the-refinery/SCRIPT.md) | On one's knees before the leader | How the cult makes magnates and whom it has chosen next |
 
-*Bensas dag* and *Under raffinaderiet* were films 7 and 8 of a side mission that is gone, *Arkivet 1975*, and kept their folders and file names
-(`public/films/arkivet-7.mp4` and `-8`). Esc skips a film, and one that isn't rendered is passed without a word. The red book at home has a page for each.
+*Bensas dag* and *Under raffinaderiet* were films 7 and 8 of a side mission that is gone, *Arkivet 1975*.
+Each film's file in `public/films/` is named after its folder. Esc skips a film, and one that isn't rendered is passed without a word. The red book at home has a page for each.
 
 **Rules for all of them**
 
@@ -163,7 +176,7 @@ The first mission plays these, in this order ([how](../docs/architecture/films.m
 - **Bensa** is a *hon*, as in the rest of the game.
 - **Thriller and jokes, never horror.** The jokes are dry, and nobody in the films thinks they are funny.
 - All lines and cards are Swedish text on the screen.
-- **Music:** from `~/Music`; the path is in each script. The songs are commercial recordings: keep them and the videos out of Git, as with nightfall's.
+- **Music:** *Under raffinaderiet* uses effects alone. Where a film uses a recording, it comes from `~/Music`; the path is in each script. The songs are commercial recordings: keep them and the videos out of Git, as with nightfall's.
 
 The facts come from Finnish Wikipedia: [the scandal](https://fi.wikipedia.org/wiki/Vuoden_1975_arsenikkiskandaali),
 [the refinery](https://fi.wikipedia.org/wiki/Porvoon_%C3%B6ljynjalostamo) and [the company](https://fi.wikipedia.org/wiki/Neste_(yritys)). Each script says what is true and what is

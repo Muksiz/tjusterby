@@ -5,7 +5,7 @@ import { describe, expect, test } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { uniform } from 'three/tsl'
 import { DRUMS_AT, LANE, LIFT, RACE } from '../src/world/oil/oilside.js'
-import { BOWLERS, NOTES, RIDERS, ROUNDS, TUNE, bowlTable, clock, createBowling, createDrums, createRace, freshSide, paceAt, raceTable, restoreSide, sideOf } from '../src/story/side.js'
+import { BARREL, BOWLERS, NOTES, RIDERS, ROUNDS, TUNE, bowlTable, clock, createBowling, createDrums, createRace, freshSide, paceAt, raceTable, restoreSide, sideOf } from '../src/story/side.js'
 import { createSideWorld } from '../src/story/sideworld.js'
 import { freshStory, restoreStory, tickStory } from '../src/story/state.js'
 import { followed } from '../src/story/wayfind.js'
@@ -72,6 +72,51 @@ describe('the rules', () => {
     expect(B.playing).toBe(false); expect(last).toBe(B.points); expect(B.rows.length).toBe(ROUNDS); expect(slag).toBeLessThanOrEqual(ROUNDS * 2)
     expect(bowlTable(BOWLERS[0].points + 1)[0].you).toBe(true); expect(raceTable(RIDERS[0].time - 1)[0].you).toBe(true)
   })
+  test('the sight line holds at different powers and the barrel stops at the back wall', () => {
+    const scores = []
+    for (const wait of [0, 1.3]) {
+      const B = createBowling(() => {})
+      B.start(); B.steer(wait, 0, .02)
+      expect(B.guideEnd).toBe(LANE.pins)
+      B.roll()
+      expect(B.barrel.u).toBe(BARREL.start)
+      for (let k = 0; k < 300 && B.barrel.u < 18; k++) B.step(1 / 60)
+      expect(B.barrel.v).toBeCloseTo((B.barrel.u - BARREL.start) * Math.tan(.02), 5)
+      for (let k = 0; k < 300 && B.phase === 'rullar'; k++) B.step(1 / 60)
+      expect(B.phase).toBe('visar')
+      expect(B.barrel.u + BARREL.r).toBeCloseTo(LANE.l)
+      scores.push(B.points)
+    }
+    expect(scores[1]).toBeGreaterThan(scores[0])
+    expect(scores[1]).toBe(20)
+  })
+  test('a spare and a strike score the same on slow and fast displays', () => {
+    for (const fps of [30, 60, 144]) {
+      const B = createBowling(() => {})
+      B.start()
+      for (const aim of [.01, -.01, .02]) {
+        B.steer(1.2, 0, aim); B.roll()
+        for (let k = 0; k < fps * 6 && B.phase === 'rullar'; k++) B.step(1 / fps)
+        B.step(1.2)
+        if (B.throw === 2) expect(B.pins.filter(p => p.cleared).length).toBe(10 - B.up)
+      }
+      expect(B.rows[0][1]).toBe('/')
+      expect(B.rows[1]).toEqual(['X'])
+      expect(B.points).toBe(35)
+    }
+  })
+  test('the guide ends at the gutter and a new game centres the barrel after quitting', () => {
+    let edge
+    const B = createBowling(event => { if (event === 'ranna') edge = B.barrel.u })
+    B.start(); B.steer(.5, -1, -.12)
+    const end = B.guideEnd
+    expect(end).toBeLessThan(LANE.pins)
+    B.roll()
+    for (let k = 0; k < 120 && !B.barrel.gone; k++) B.step(1 / 60)
+    expect(Math.abs(edge - end)).toBeLessThan(.07)
+    B.stop(); B.start()
+    expect([B.side, B.aim, B.power, B.barrel.v, B.barrel.gone]).toEqual([0, 0, 0, 0, false])
+  })
   test('the bowling left as the barrel hits the wall, and begun again: the wall stops the next one too', () => {
     const walls = [], B = createBowling(w => { if (w === 'vagg') walls.push(w) })
     const throwOne = () => { B.start(); B.steer(1.36, 0, 0); B.roll(); for (let k = 0; k < 900 && B.phase === 'rullar' && !B.barrel.stopped; k++) B.step(1 / 60) }
@@ -129,6 +174,21 @@ describe('played', () => {
     go(120, { until: () => !w.busy }); expect(w.busy).toBe(null); expect(K.ride).toBeGreaterThan(10); expect(K.clean).toBe(false)
     expect(Math.abs(me.y - env.floorAt(me.x, me.z, me.y + .4))).toBeLessThan(.4); expect(view.roll).toBe(0)
     expect(w.off(spot('rutsch'))).toBe(true); go(40); expect(w.off(spot('rutsch'))).toBe(false)
+  })
+  test('bowling keeps the view at the ramp through release, impact and the next throw', () => {
+    use('bowla'); go(.85)
+    const position = eyes.clone(), yaw = me.yaw, pitch = me.pitch
+    w.press()
+    for (let k = 0; k < 5; k++) {
+      me.yaw += .1; me.pitch -= .1
+      go(.6, { input: { s: 1 } })
+      expect(eyes.distanceTo(position)).toBeLessThan(.001)
+      expect([me.yaw + view.yaw, me.pitch + view.pitch]).toEqual([yaw, pitch])
+    }
+    go(4, { until: () => !!w.busy.prompt })
+    expect(w.busy.prompt).toBeTruthy()
+    expect(eyes.distanceTo(position)).toBeLessThan(.001)
+    expect(w.quit()).toBe(true)
   })
   test('the bowling: rolled with E, left with S or Escape', () => {
     use('bowla'); expect(w.busy.prompt).toBeTruthy(); for (let k = 0; k < ROUNDS * 2 && w.busy; k++) { go(1.05); w.press(); go(14, { until: () => !w.busy || w.busy.prompt }) } expect(w.busy).toBe(null); expect(K.bowl).toBeGreaterThan(5); expect(Math.abs(env.floorAt(me.x, me.z, me.y + .3) - me.y)).toBeLessThan(.15)

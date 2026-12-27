@@ -115,7 +115,7 @@ async function paper(what) {
   if (switcher.id !== 'raffinaderi' || busy) return
   papers.drawPaper($('#paperc'), what); $('#paperc').setAttribute('aria-label', [what.head, ...what.body ?? []].join('. ')); $('#paper').hidden = false
 }
-function meter(m) { const e = $('#meter'); e.hidden = !m; if (!m) return; text($('#metert'), m.text); $('#meterk').style.scale = `${m.k ?? 0} 1`; e.classList.toggle('low', !!m.low) }
+function meter(m) { const e = $('#meter'); e.hidden = !m; e.classList.toggle('bowling', !!m?.bowling); if (!m) return; text($('#metert'), m.text); $('#meterk').style.scale = `${m.k ?? 0} 1`; e.classList.toggle('low', !!m.low) }
 function closeNote() { if (!$('#paper').hidden) { $('#paper').hidden = true; return true } if ($('#note').hidden) return false; timers.cancel(noteFor); $('#note').hidden = true; for (const l of queued.splice(0)) line(l); return true }
 const queued = []
 // (walking: in first person out there, not over the map; atWheel: the car driven, or null)

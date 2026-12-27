@@ -162,6 +162,7 @@ export function createNasteWorld(M, hooks) {
     // what the cat in the van turns its wheel by
     paws: (dt, q, s) => bensa.paws(dt, q, s),
     // in the drum under the pipe, or bowling: the player's hands and eyes are the game's
+    get bowling() { return side.bowling },
     control: (dt, input, eyes, view) => side.control(dt, input, eyes, view), get busy() { return side.busy }, press: () => side.press(), quit: () => side.quit(),
     // (on one's knees there is no getting up, nor from the sofa before the film is over)
     get seated() { return cult.kneeling || tip.seated },

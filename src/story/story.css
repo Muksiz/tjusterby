@@ -70,7 +70,16 @@ body:has(#ask:not([hidden])) #prompt{display:none}
 .meter b{display:block;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
 .meter i{display:block;height:3px;border-radius:2px;background:rgb(255 255 255 / .4);box-shadow:0 0 6px rgb(0 0 0 / .6);margin-top:6px;overflow:hidden}
 .meter u{display:block;height:100%;background:var(--tint);transform-origin:0 0;scale:0 1}
+.meter.bowling{width:min(310px,78vw);top:10px;padding:7px 14px 10px;background:#101e25e8;color:#fff8db;border-radius:6px;pointer-events:none}
+@media(max-height:540px){
+  .meter.bowling{top:3px;padding:3px 8px 4px}
+  .meter.bowling b{font-size:11px}
+  .hud>.meter.bowling i{margin-top:3px;height:5px}
+}
+.meter.bowling i{height:8px;background:#43535a;box-shadow:none}
+.meter.bowling u{background:#7aefcf}
 .meter.low u{background:#ff8a6b}
+.hud>.meter.bowling:not([hidden])~.prompt{bottom:calc(10px + env(safe-area-inset-bottom));font-size:clamp(11px,2.9vw,14px)}
 .paper{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;background:rgb(6 12 10 / .55);cursor:pointer}
 .paper canvas{width:auto;height:min(76dvh,760px);max-width:calc(100vw - 32px);object-fit:contain;rotate:-1.2deg;box-shadow:0 20px 60px rgb(0 0 0 / .6)}
 .paper span{color:#fff;font-size:15px}

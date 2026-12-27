@@ -68,3 +68,25 @@ export function drawPhoto(c) {
   const v = g.createRadialGradient(W / 2, H / 2, 200, W / 2, H / 2, 460); v.addColorStop(0, 'rgba(60,40,10,0)'); v.addColorStop(1, 'rgba(50,32,8,.6)'); g.fillStyle = v; g.fillRect(0, 0, W, H)
   g.fillStyle = grey(236); g.fillRect(0, H - 44, W, 44); g.fillStyle = INK; g.textAlign = 'center'; g.font = '600 25px "Courier New", monospace'; g.fillText('Nya delen, 1965', W / 2, H - 14)
 }
+
+// During play the scoreboard doubles as a pin diagram. Its bottom dot is the head cone.
+export function drawBowling(c, game, rounds) {
+  const g = c.getContext('2d')
+  g.fillStyle = '#101e25'; g.fillRect(0, 0, 640, 400)
+  g.textAlign = 'center'
+  g.font = 'bold 46px Rubik, sans-serif'; g.fillStyle = '#f6c167'
+  g.fillText('POÄNG', 163, 75)
+  g.font = 'bold 126px Rubik, sans-serif'; g.fillStyle = '#fff8db'
+  g.fillText(game.points, 163, 207)
+  for (const p of game.pins) {
+    g.fillStyle = p.down ? '#34434a' : '#ffae55'
+    g.beginPath(); g.arc(465 + p.v0 * 76, 222 - (p.u0 - game.pins[0].u0) * 77, 23, 0, PI * 2); g.fill()
+  }
+  g.font = 'bold 50px Rubik, sans-serif'
+  for (let i = 0; i < rounds; i++) {
+    const x = 20 + i * 120, current = i === game.round - 1
+    g.fillStyle = current ? '#7aefcf' : '#273944'; g.fillRect(x, 282, 114, 94)
+    g.fillStyle = current ? '#101e25' : '#fff8db'
+    g.fillText(game.rows[i]?.join(' ') ?? '·', x + 57, 348, 104)
+  }
+}
