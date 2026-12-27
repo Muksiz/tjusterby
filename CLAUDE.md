@@ -163,7 +163,7 @@ Merge `origin/main` again, then check the merged result:
 - `bun run lint` passes (Oxlint, `.oxlintrc.json`): fix what it finds rather than silencing it, and prefix a
   deliberately unused name with `_`.
 - `bun run build` succeeds and the build makes no external requests.
-- For changes to the game's numbers or rules: run `bun run sim 4 ostbanan` and `bun run sim 4 googol`, and say in the
+- For changes to the game's numbers or rules: run `bun run sim ostbanan` and `bun run sim googol`, and say in the
   pull request how the playthrough's length changed. Game rules stay in `src/tycoon/game.js`, with no DOM or three.js, so
   the simulator keeps working.
 - The docs above are updated, and this file too if commands, conventions or workflow change.
@@ -189,7 +189,7 @@ bun run films                      # render the films the game plays into public
 bun run build                      # production build into dist/
 bun run build:editor               # static asset editor into dist-editor/ (scripts/pack-preview.js adds it as editor/)
 bun run preview                    # serve the build
-bun run sim [clicks/s] [ostbanan|googol]   # headless playthrough, prints a timeline of purchases
+bun run sim [ostbanan|googol]   # headless playthrough, prints a timeline of purchases
 bun run test --parallel="$(($(nproc) - 2))" --timeout 120000  # parallel by file, on all threads but two
 bun run lint                       # Oxlint; warnings fail it
 bun scripts/worldmap.js [main|lovisa]      # build the map into public/map/<board>/ from scripts/osm-tiles/ and the git-ignored scripts/.osm-cache/ (missing in a new checkout: run osm-import.js first); downloads elevation data that isn't cached
