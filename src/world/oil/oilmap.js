@@ -9,6 +9,7 @@ import { CONTROL, HOUSES, OLD_AT, OLD_RECTS, PARK, RACK_PATHS, R, ROAD_RECTS, S,
 import { HOUSE } from './oilcontrol.js'
 import { HALL, PASSAGE } from './oilcult.js'
 import { HX } from './oilhalls.js'
+import { ROOM } from './oilsafety.js'
 import { SHEDS } from './oilsheds.js'
 import { SAUNA } from './oilside.js'
 import { BRIDGE, STORE, isAcross } from './oilstory.js'
@@ -36,6 +37,7 @@ export const AREAS = [
   ...SHEDS.map(s => ({ id: `shed${s.i}`, name: s.name, shapes: [{ s: 'floor', p: about(s) }] })),
   ...FLARE_AT.map((f, i) => ({ id: `flare${i}`, name: 'Facklan', shapes: [{ s: 'floor', c: [f.x, f.z, 9] }, { s: 'thing', c: [f.x, f.z, 3.5] }] })),
   { id: 'store', name: 'Lager 5', says: ['Taket på lager 5'], shapes: [{ s: 'floor', p: box([STORE.x0, STORE.x1, STORE.z0, STORE.z1]) }] },
+  { id: 'omkladning', name: 'Omklädningen', shapes: [{ s: 'floor', p: about(ROOM) }] },
   { id: 'quay', name: 'Kajen', shapes: [{ s: 'floor', p: [[X(973), Z(1545.5) - 3.7], fromHarbour(-48, -4), fromHarbour(-48, 4), [X(973), Z(1545.5) + 3.7]] }, { s: 'floor', p: pier(-50, -4, 34, 4) }, { s: 'floor', p: pier(34, -13, 82, 5) }, { s: 'thing', ship: true, p: HULL }] },
   { id: 'glass', name: 'Glasgången', high: true, shapes: glass.map(([a, b]) => ({ s: 'floor', p: box([HX - 1.6, HX + 1.6, a, b]) })) },
   ...RACK_PATHS.map(({ path }, i) => ({ id: `rack${i}`, name: 'Rörbron', high: true, line: true, shapes: [{ s: 'way', path: true, w: 6, p: path }] })),
