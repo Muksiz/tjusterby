@@ -111,5 +111,22 @@
    "9644a3be",
    "2b18d9fe"
   ]
+ },
+ {
+  "roads": 53,
+  "houses": 202,
+  "lanes": 783,
+  "sum": "a93a6f9d",
+  "marks": [
+   "a10dacdf",
+   "ad647f8f",
+   "bd49fd5c",
+   "b7bc31f9",
+   "ae110325",
+   "62ab2d",
+   "4ffa69c9",
+   "dc4c739",
+   "8e11cba2"
+  ]
  }
 ]

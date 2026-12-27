@@ -61,7 +61,12 @@ export function moveNode(N, nd, dx, dz, ease0 = EASE) {
     for (const atStart of [true, false]) {
       if ((atStart ? seg.a : seg.b) !== nd.id) continue
       // (moved onto the road itself: it is cut there, the stretch passed dropped and nothing eased)
-      if (cutAt(seg.pts, atStart, nd.x, nd.z)) continue
+      // (and where no other road ends there, the node down on it, or up)
+      if (cutAt(seg.pts, atStart, nd.x, nd.z)) {
+        const y = seg.pts.at(atStart ? 0 : -1)[2]
+        if (y != null && Object.values(N.segs).every(o => o === seg || (o.a !== nd.id && o.b !== nd.id))) nd.y = y
+        continue
+      }
       const P = seg.pts, n = P.length, s = new Float64Array(n)
       // (how far along from this end each point is)
       for (let k = 1; k < n; k++) { const i = atStart ? k : n - 1 - k, j = atStart ? k - 1 : n - k; s[i] = s[j] + Math.hypot(P[i][0] - P[j][0], P[i][1] - P[j][1]) }

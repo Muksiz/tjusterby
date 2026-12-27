@@ -4,6 +4,7 @@ import * as THREE from 'three/webgpu'
 import { part, merge, box, cyl, cone, ball, mesh, signMesh, MAT } from './kit.js'
 import { CITY, PARKS, CEMETERY, HILL, KOKON, A0, xz, inPoly, ASSA, KGUPI, lotXZ } from './citydraft.js'
 import '../assets/buildings/citymodels.js'
+import '../assets/buildings/industry.js'
 
 export function cityScene(scene, yAt, lotY = null, roadD = null, N = null) {
   const g = new THREE.Group(), P = []

@@ -111,6 +111,7 @@ import { thinEnds, drawnLanes } from './roadends.js'
 import { motorwayY } from './lanespans.js'
 import { CITY, southOfOld, draftRoads, draftLanes, draftHouses, draftGround, draftHeight, lotSurface, draftPlaces, KUNGS_ROADS, KUNGS_ARMS, ASSA, KGUPI, BRUNN, xz, cityCorners, levelBrunn, oldTownStones } from './citydraft.js'
 import { cityScene } from './cityscene.js'
+import { setYardGround } from '../assets/buildings/industry.js'
 import { planAprons, drawAprons } from './cityaprons.js'
 import { NEW_HOUSES, applyBuildings, houseOf, isLate, newHouse, resize as sizeBy, sizeOf, SMALLEST, BIGGEST } from './buildingedit.js'
 import { homesteadPads, paintHomestead } from './homestead.js'
@@ -451,7 +452,7 @@ export async function createWorld(container, hooks, opts = {}) {
     allHouses.splice(0, allHouses.length, ...houses, ...oldPorvooHouses, ...garages)
   }
   const beds = settleGround(L.height, { roadD: L.roadD, wet, water: L.isWater, fast: fastAt })
-  for (const h of [...allHouses, ...SIGHTS]) beds.house(h)
+  for (const h of [...allHouses, ...SIGHTS.filter(s => !s.yard)]) beds.house(h)
   for (const l of lanes) beds.lane(l)
   L.height = L.groundY = beds.height
   let lotY = null, aprons = null, apronMesh = null, underAprons = null
@@ -466,7 +467,7 @@ export async function createWorld(container, hooks, opts = {}) {
     aprons = planAprons(L, N, lotY, places)
     L.height = L.groundY = (x, z) => aprons.height(x, z)
     // (the ground already drawn, made again where the lots level it)
-    for (const { s } of aprons.list) { const r = Math.hypot(s.w, s.d) / 2 + 22; terrain.refresh(s.x - r, s.z - r, s.x + r, s.z + r) }
+    for (const { s } of [...aprons.list, ...aprons.yards]) { const r = Math.hypot(s.w, s.d) / 2 + 22; terrain.refresh(s.x - r, s.z - r, s.x + r, s.z + r) }
   }
   // (the small roads, not drawn over the roads and roundabouts they run into)
   const laneBridges = createLaneBridges(lanes, { height: drawnY, fast: fastAt })
@@ -486,6 +487,7 @@ export async function createWorld(container, hooks, opts = {}) {
     pb.traverse(o => { if (o.userData.lamps) bridgeLamps.push(...o.userData.lamps) })
     if (pb.children.length) scene.add(pb)
   }
+  setYardGround(L.height)
   const landmarks = buildPlaces(scene, places, L.height, { manorAt: SITES.manor })
   if (CITY) cityScene(scene, L.height, lotY, L.roadD, N)
   if (aprons) apronMesh = drawAprons(scene, aprons)

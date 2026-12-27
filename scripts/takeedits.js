@@ -1,6 +1,7 @@
 // Takes the map check's text (Kopiera till Claude, src/devtools/mapcheck.js) into the map editor's file:
 //   bun scripts/takeedits.js text.json [draft]
-// (draft: made on the Borgå draft, citydraft.js: its edits go as they are into src/world/cityedits.json, for that map only)
+// (draft: made on the map with the new Borgå on, citydraft.js, as the game shows it: its edits go, as they are but the small
+// roads' points thinned, into src/world/cityedits.json)
 // Its road edits go last in src/world/mapedits.json as they are. Its house and small-road edits, often many to one
 // house or road, become one each: how it ended up. The text's stamp goes in src/world/taken.json, so the browser it was
 // made in drops the same edits (src/world/taken.js). Prints the marked problems, which are left to do by hand.
@@ -17,7 +18,20 @@ const text = read(process.argv[2]), table = read(FILE), taken = read(TAKEN), sta
 if (taken.some(t => t.sum === stamp.sum)) throw new Error('That text is in the file already.')
 const E = editsOf('main', text.ändringar), meta = read(ROOT + 'public/map/main/meta.json')
 
+// (a line without the points that change it by less than TOL)
+const TOL = .04
+const thin = P => {
+  const keep = new Set([0, P.length - 1])
+  const cut = (a, b) => {
+    let worst = TOL, k = -1
+    for (let i = a + 1; i < b; i++) { const d = nearestOn([P[a], P[b]], P[i]).d; if (d > worst) { worst = d; k = i } }
+    if (k > 0) { keep.add(k); cut(a, k); cut(k, b) }
+  }
+  cut(0, P.length - 1)
+  return P.filter((_, i) => keep.has(i)).map(p => p.map(v => Math.round(v * 100) / 100))
+}
 if (process.argv[3] === 'draft') {
+  for (const e of E.lanes) if (e.pts) e.pts = thin(e.pts)
   const D = ROOT + 'src/world/cityedits.json', have = editsOf('main', read(D)), line = l => l.map(e => '      ' + JSON.stringify(e)).join(',\n')
   writeFileSync(D, `{\n  "main": {\n${['roads', 'houses', 'lanes'].map(k => `    "${k}": [\n${line([...have[k], ...E[k]])}\n    ]`).join(',\n')}\n  }\n}\n`)
   writeFileSync(TAKEN, JSON.stringify([...taken, stamp], null, 1) + '\n')
@@ -50,18 +64,6 @@ editLanes(lanesFile, 'main', table)
 const now = [...lanesFile], was = new Map(lanesFile.map(l => [l, { kind: l.kind, pts: JSON.stringify(l.pts) }]))
 const missed = editLanes(now, 'main', text.ändringar)
 if (missed.length) console.log(missed.length, 'small-road edits found nothing:', JSON.stringify(missed.map(e => ({ ...e, pts: e.pts?.length }))))
-// (a line without the points that change it by less than TOL)
-const TOL = .04
-const thin = P => {
-  const keep = new Set([0, P.length - 1])
-  const cut = (a, b) => {
-    let worst = TOL, k = -1
-    for (let i = a + 1; i < b; i++) { const d = nearestOn([P[a], P[b]], P[i]).d; if (d > worst) { worst = d; k = i } }
-    if (k > 0) { keep.add(k); cut(a, k); cut(k, b) }
-  }
-  cut(0, P.length - 1)
-  return P.filter((_, i) => keep.has(i)).map(p => p.map(v => Math.round(v * 100) / 100))
-}
 const lanes = [], state = lanesFile.map(l => ({ l, pts: JSON.parse(was.get(l).pts) }))
 // (a point on lane k that is on no other: where an edit finds it)
 const markOf = k => {
