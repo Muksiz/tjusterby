@@ -157,14 +157,15 @@ export function lotMesh(geo, mat = MAT.lot, opts) {
   return g
 }
 // the lots' rectangles in world space, for clipUnderLots: [centre x, z, the lot's local x as cos, sin], [half its size
-// along x, z, its top's height, on]. Each frame (index.js): a lot can move, sink (the flood) or be hidden
+// along x, z, its top's height, on]. Each frame (index.js): a lot can move, sink (the flood) or be hidden. scene: the one drawn, only its lots count (both boards lie
+// at the same coordinates)
 const _lv = new THREE.Vector3(), _lx = new THREE.Vector3(), _lw = new THREE.Vector3()
-export function updateLotClips() {
+export function updateLotClips(scene = null) {
   LOTS.forEach((m, i) => {
     const A = lotArr[i * 2], B = lotArr[i * 2 + 1]
-    let on = true
-    for (let o = m; o; o = o.parent) if (!o.visible) { on = false; break }
-    if (!on || !m.parent) { B.w = 0; return }
+    let on = true, top = m
+    for (let o = m; o; o = o.parent) { if (!o.visible) { on = false; break } top = o }
+    if (!on || !m.parent || (scene && top !== scene)) { B.w = 0; return }
     const bb = m.geometry.boundingBox
     _lv.set((bb.min.x + bb.max.x) / 2, bb.max.y, (bb.min.z + bb.max.z) / 2).applyMatrix4(m.matrixWorld)
     _lx.set(1, 0, 0).transformDirection(m.matrixWorld)

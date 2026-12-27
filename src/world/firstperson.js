@@ -30,6 +30,7 @@ import {
   exitSpot, CHASE, createChase, chaseStep, createCrashCam, crashCamStep, mapViewFrom, KMH,
 } from './walk.js'
 import { withTrunks } from './trunks.js'
+import { createLegs } from './legs.js'
 import { islandSolids, offIsland } from './roundabouts.js'
 import { easeInOut } from './geo.js'
 import { CAR_ENTRY_TIME, CAR_EXIT_TIME, carEntry, carExit } from './caranim.js'
@@ -376,15 +377,19 @@ export function createFirstPerson(o) {
     skids?.breakTrails()
     tracks?.lift()
   }
+  // the walker put down on their feet at (x, z): nothing of a jump or a ride they were in the middle of goes with them
+  function standAt(x, z, y) { Object.assign(me, { x, z, y, eyeY: y + WALKER.eye, aboard: null, gx: 0, gz: 0, legs: createLegs(), lift: 0 }) }
   // in (a car near the walker, or the one given) or out (by the driver's door)
-  function toggleCar(into = nearCar(), instant = false) {
+  // (E: what is in the way, if it was worked out just now)
+  function toggleCar(into = nearCar(), instant = false, E = null) {
     if (!on || mode === 'leave' || mode === 'crash' || recovering) return
     if (mode === 'drive' && car.sunk) { swimOut(); return }
     cancelCarMove()
-    const E = envNow()
+    E ??= envNow()
     if (mode === 'walk') {
       if (!into) return
       carMove.from.x = me.x; carMove.from.y = me.eyeY; carMove.from.z = me.z; carMove.from.yaw = me.yaw; carMove.from.pitch = me.pitch
+      keys.still?.()
       use(into)
       chase = createChase()
       stuck.reset(car)
@@ -415,7 +420,7 @@ export function createFirstPerson(o) {
       }
       parkCar()
       if (inside) toggleView()
-      me.x = at.x; me.z = at.z; me.y = E.surface.at(at.x, at.z, car.y + 1); me.eyeY = me.y + WALKER.eye; me.aboard = null; me.gx = me.gz = 0
+      standAt(at.x, at.z, E.surface.at(at.x, at.z, car.y + 1))
       me.yaw = walkerYaw(car.h); me.pitch = -.05
       mode = 'walk'
       near = nearCar()?.kind ?? null
@@ -443,7 +448,7 @@ export function createFirstPerson(o) {
       const E = envNow(), at = shoreSpot(car, E)
       if (!at) return
       if (inside) toggleView()
-      me.x = at.x; me.z = at.z; me.y = E.surface.at(at.x, at.z); me.eyeY = me.y + WALKER.eye; me.aboard = null; me.gx = me.gz = 0
+      standAt(at.x, at.z, E.surface.at(at.x, at.z))
       // (looking out over the water it went down in)
       me.yaw = Math.atan2(at.x - car.x, at.z - car.z); me.pitch = -.12
       mode = 'walk'
@@ -477,7 +482,7 @@ export function createFirstPerson(o) {
     const c = own[kind]
     if (c?.sunk && c.board === board()) { const at = shoreSpot(c, envNow()); return !!at && enter(at.x, at.z, null, instant) }
     if (!c || c.board !== board() || !enter(c.x, c.z, walkerYaw(c.h), instant)) return false
-    toggleCar(c, instant)
+    toggleCar(c, instant, env)
     return true
   }
   // Where the player is, as JSON, or null over the map; and back there (index.js putBack), the cars set out already (setCars).
@@ -491,7 +496,7 @@ export function createFirstPerson(o) {
     if (k.mode === 'walk') {
       if (!enter(k.x, k.z, k.yaw, true)) return false
       // (under a bridge, or on it)
-      if (Math.hypot(me.x - k.x, me.z - k.z) < .01) { me.y = env.surface.at(k.x, k.z, k.y + 1); me.eyeY = me.y + WALKER.eye; me.aboard = null; me.gx = me.gz = 0 }
+      if (Math.hypot(me.x - k.x, me.z - k.z) < .01) standAt(me.x, me.z, env.surface.at(k.x, k.z, k.y + 1))
       me.pitch = k.pitch
       return true
     }
@@ -504,8 +509,9 @@ export function createFirstPerson(o) {
   // the wreck, or the car that got stuck, whole again on the nearest road
   function putOnRoad(min = 0) {
     cancelCarMove()
-    const E = envNow(), h = car.wreckH ?? car.h, c = Math.cos(h), s = -Math.sin(h)
-    const E2 = { ...E, solids: E.carSolids }, free = (x, z) => [-1.5, 0, 1.5].every(k => freeSpot(E2, x + c * k, z + s * k, 1.1, 0))
+    const E = envNow(), h = car.wreckH ?? car.h
+    // (the length of the car as it will stand there: along the road)
+    const E2 = { ...E, solids: E.carSolids, standing: null }, free = (x, z, a) => [-1.5, 0, 1.5].every(k => freeSpot(E2, x + Math.cos(a) * k, z - Math.sin(a) * k, 1.1, 0))
     // (with no road to be had: where it is, or beside it)
     const at = roadSpot(o.roads(), car.x, car.z, h, free, min) ?? { ...(freeSpot(E2, car.x, car.z, 2.4, 30) ?? { x: car.x, z: car.z }), h }
     const next = createCar(at.x, at.z, at.y ?? E.surface.at(at.x, at.z), at.h, car.kind)

@@ -13,11 +13,11 @@ export function loft(rings, seg = 10) {
   }))
   for (let k = 1; k < P.length; k++) for (let i = 0; i < seg; i++) {
     const j = (i + 1) % seg, [a, b, c, d] = [P[k - 1][i], P[k - 1][j], P[k][j], P[k][i]]
-    v.push(...a, ...b, ...c, ...a, ...c, ...d)
+    v.push(...a, ...c, ...b, ...a, ...d, ...c)
   }
   for (const [ring, [x, y], out] of [[P[0], rings[0], -1], [P.at(-1), rings.at(-1), 1]]) for (let i = 0; i < seg; i++) {
     const a = ring[i], b = ring[(i + 1) % seg]
-    v.push(x, y, 0, ...(out > 0 ? a : b), ...(out > 0 ? b : a))
+    v.push(x, y, 0, ...(out > 0 ? b : a), ...(out > 0 ? a : b))
   }
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3))

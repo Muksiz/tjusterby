@@ -178,8 +178,10 @@ function rangeBox(geo, { start, count }) {
   return b
 }
 const piecesOf = src => { const out = []; model.traverse(o => { for (const r of parts(o) ?? []) if (r.src === src) out.push([o, r]) }); return out }
+// (taken away with their lines, or every one hovered would stay on the GPU)
+function noBoxes(group) { for (const h of group.children) h.dispose(); group.clear() }
 function outline(group, found, main, colors) {
-  group.clear()
+  noBoxes(group)
   for (const [o, r] of found) {
     o.updateWorldMatrix(true, false)
     const h = new THREE.Box3Helper(rangeBox(o.geometry, r).applyMatrix4(o.matrixWorld), o === main ? colors[0] : colors[1])
@@ -187,9 +189,9 @@ function outline(group, found, main, colors) {
     group.add(h)
   }
 }
-const hover = src => { if (!src || src === sel?.src) hoverBoxes.clear(); else outline(hoverBoxes, piecesOf(src), null, [0x8fe3ff, 0x8fe3ff]) }
+const hover = src => { if (!src || src === sel?.src) noBoxes(hoverBoxes); else outline(hoverBoxes, piecesOf(src), null, [0x8fe3ff, 0x8fe3ff]) }
 function pick(src, inMesh = null) {
-  boxes.clear(); hoverBoxes.clear()
+  noBoxes(boxes); noBoxes(hoverBoxes)
   sel = null
   gizmo.detach()
   $('#sel').hidden = !src; $('#none').hidden = !!src
@@ -382,7 +384,7 @@ async function edit(e) {
       return
     }
     say(r.changed ? 'Saved to the source' : 'No change', true)
-  } catch (err) { say(err.message) }
+  } catch (err) { drag0 = false; say(err.message) }
 }
 const nudge = (axis, k) => { const m = [0, 0, 0]; m[axis] = k * (+$('#step').value || .1); edit({ move: m }) }
 for (const b of document.querySelectorAll('[data-move]')) b.addEventListener('click', () => {

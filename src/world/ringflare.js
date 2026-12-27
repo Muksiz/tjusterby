@@ -50,7 +50,7 @@ export function ringMouths(N, nd, { R: R0 = FLARE_R, step = .5 } = {}) {
       // (hs: how far out from the ring's middle, across the road, its edge on this side runs)
       const hs = hw + off * side
       const sn = Math.sin(Math.min(Math.PI, gapTo(side)) / 2 - .02), R = Math.max(1, Math.min(R0, sn < .98 ? (ro * sn - hs) / (1 - sn) : R0))
-      const n = [-u[1] * side, u[0] * side], t1 = Math.sqrt((ro + R) ** 2 - (hs + R) ** 2), tk = Math.sqrt(Math.max(0, ro * ro - hs * hs))
+      const n = [-u[1] * side, u[0] * side], t1 = Math.sqrt(Math.max(0, (ro + R) ** 2 - (hs + R) ** 2)), tk = Math.sqrt(Math.max(0, ro * ro - hs * hs))
       const f = [C[0] + u[0] * t1 + n[0] * (hs + R), C[1] + u[1] * t1 + n[1] * (hs + R)]
       // (the arc from the road's edge, facing back across it, round to facing the ring's middle)
       const a0 = Math.atan2(-n[1], -n[0]), a1 = Math.atan2(C[1] - f[1], C[0] - f[0])

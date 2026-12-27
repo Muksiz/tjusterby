@@ -35,7 +35,7 @@ export function createLifts(plan, G) {
       if (R) {
         const was = R.t, T = R.lift.ride, a = DOORS, b = DOORS + T; R.t += dt
         // (whoever stood in the doorway is taken in)
-        if (R.t < a) { const c = R.from.s, k = 1 - Math.exp(-dt * 5), s = Math.sin(c.ry), q = Math.cos(c.ry), v = (me.x - c.x) * s + (me.z - c.z) * q; if (v > CAR.r - WALK.r - .05) { me.x -= s * (v - CAR.r + WALK.r + .06) * k * 3; me.z -= q * (v - CAR.r + WALK.r + .06) * k * 3 } }
+        if (R.t < a) { const c = R.from.s, k = Math.min(1, 3 * (1 - Math.exp(-dt * 5))), s = Math.sin(c.ry), q = Math.cos(c.ry), v = (me.x - c.x) * s + (me.z - c.z) * q; if (v > CAR.r - WALK.r - .05) { me.x -= s * (v - CAR.r + WALK.r + .06) * k; me.z -= q * (v - CAR.r + WALK.r + .06) * k } }
         if (was < a && R.t >= a) did = 'start'
         const t = clamp((R.t - a) / T), run = Math.min(1, t * 5) * Math.min(1, (1 - t) * 5)
         L.sway = run; L.shown = shown(R.lift, R.from.n, t)

@@ -1,6 +1,8 @@
 // Sköldvik's refinery from the inside: a first-person place (fpplaces.js), built when the player walks in through the main
 // gate and disposed of on the way out, while the map is unloaded. Night, or with `day` a summer's day (assets/oil/day.js). The plan is oilplan.js, how one walks and
 // climbs there oilwalk.js, its light oillight.js, its trucks oiltrucks.js; what is drawn is assets/oil/. 1 unit = 1 metre.
+import { viewHeight } from '../viewheight.js'
+import { emptyScene } from '../unload.js'
 import * as THREE from 'three/webgpu'
 import { createAir } from '../../assets/oil/air.js'
 import { bakeModel, bufGeometry, softGeometry } from '../../assets/oil/geometry.js'
@@ -30,7 +32,6 @@ import { PARKED, TRUCK, createTrucks } from './oiltrucks.js'
 import { createRides, dieselRevs, gearOf } from './oildrive.js'
 import { CHASE_FOV, createVanChase } from './oilchase.js'
 import { buildRides } from '../../assets/oil/rides.js'
-import { walkMatrices } from '../scenewalk.js'
 import { NO_ZOOM } from '../zoom.js'
 import { DAY_T, nightExposure } from '../daytime.js'
 
@@ -356,7 +357,9 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     if (!van && Math.abs(q.v) > .8 && !input.f && (ticked += Math.abs(q.v) * dt) > .24) { ticked = 0; onSound?.('tick') }
     // (the head goes with the car; left alone, it looks ahead again)
     const dh = Math.atan2(Math.sin(q.h - h0), Math.cos(q.h - h0)), mounting = pose.kind === 'vanIn' || pose.kind === 'bikeIn'
-    me.x = q.x; me.z = q.z; me.y = q.y; me.yaw += dh
+    me.x = q.x; me.z = q.z; me.y = q.y
+    // (getting in, the way up turns the head: its ends go with the car)
+    if (!mounting || outside) me.yaw += dh
     const off = Math.atan2(Math.sin(me.yaw - q.h + Math.PI / 2), Math.cos(me.yaw - q.h + Math.PI / 2))
     if (!mounting && unlooked > 1.4 && q.v > 2) { const c = 1 - Math.exp(-dt * 1.6); me.yaw -= off * c; me.pitch += ((van ? -.05 : -.13) - me.pitch) * c }
     if (outside) {
@@ -455,7 +458,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     if (!rides.on) euler.set(me.pitch + (taken ? view.pitch : 0), me.yaw + (taken ? view.yaw : 0), (taken ? view.roll : 0) + extraRoll)
     if (outside) { camera.up.set(0, 1, 0); camera.lookAt(aim) } else { camera.quaternion.setFromEuler(euler); if (rides.on?.kind === 'van') camera.quaternion.premultiply(head.setFromEuler(cab)) }
     camera.near = .08; camera.far = 9000; camera.updateProjectionMatrix(); camera.updateMatrixWorld()
-    u.px.value = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(200, el.clientHeight || 800)
+    u.px.value = 2 * Math.tan(camera.fov * Math.PI / 360) / viewHeight(el)
     u.time.value = reduce ? clock * .4 : clock
     u.winter.value = conditions.winterK ?? (winter ? 1 : 0)
     const rain = conditions.weather?.rain ?? 0; u.wet.value += ((day ? .1 + Math.min(1, rain) * .9 : .7 + Math.min(1, rain) * .3) - u.wet.value) * Math.min(1, dt)
@@ -514,7 +517,6 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     if (renderer) renderer.toneMappingExposure = exposure0 * EXPOSURE * nightExposure(day ? 0 : 1)
     // (under the ground there may be windows (oilabyss.js): nothing up here is seen through them, nor drawn)
     if (under) for (const o of scene.children) if (o.visible && !mission.below(o)) { o.visible = false; hidden.push(o) }
-    walkMatrices(scene)
     say()
   }
   // (indoors only one's own storey is drawn, and by the stairs the ones they lead to)
@@ -557,10 +559,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     for (const [k, f] of listens) removeEventListener(k, f)
     mission?.dispose()
     for (const t of throws) t.dispose?.()
-    const geos = new Set(), mats = new Set()
-    scene.traverse(o => { if (o.geometry) geos.add(o.geometry); if (o.material) mats.add(o.material) })
-    for (const g of geos) g.dispose()
-    for (const m of mats) m.dispose()
+    emptyScene(scene)
     if (renderer) renderer.toneMappingExposure = exposure0
     scene.clear()
   }

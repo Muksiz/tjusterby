@@ -13,6 +13,7 @@ export function prefsOf(kept) {
   const prefs = kept && typeof kept === 'object' ? { ...kept } : {}
   for (const name in DEFAULTS) if (!CHOICES[name].includes(prefs[name])) prefs[name] = DEFAULTS[name]
   // (one volume for everything: sound.js has how loud the kinds of sound are to each other)
-  prefs.vol = { master: prefs.vol?.master ?? VOLUME }
+  const master = prefs.vol?.master
+  prefs.vol = { master: Number.isFinite(master) ? Math.min(VOLUME, Math.max(0, master)) : VOLUME }
   return prefs
 }

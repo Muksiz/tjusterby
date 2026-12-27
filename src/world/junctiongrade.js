@@ -254,7 +254,7 @@ function gradeSeg(seg, Ra, Rb, kept) {
         const w = i => lerp(cap(i), STEEP, Math.min(1, (k - 1) / 2)) * (s[i] - s[i - 1])
         let all = 0, acc = 0
         for (let i = a + 1; i <= b; i++) all += w(i)
-        for (let i = 1; i < m; i++) { acc += w(a + i); f[i] = lerp(y[a], y[b], acc / all) }
+        for (let i = 1; i < m; i++) { acc += w(a + i); f[i] = lerp(y[a], y[b], all ? acc / all : i / m) }
       } else {
         // (else its own heights kept within those slopes of either end: a rate limit forward, then back)
         const step = (i, j) => cap(Math.max(i, j)) * Math.abs(s[i] - s[j])

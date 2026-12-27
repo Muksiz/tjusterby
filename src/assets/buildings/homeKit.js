@@ -244,7 +244,7 @@ export function kit(name) {
     for (const j of [-1, 0, 1]) {
       const x = f.x + (u + j * w * .3) * c + .17 * s, z = f.z - (u + j * w * .3) * s + .17 * c
       add('trim', new THREE.OctahedronGeometry(.2), j ? 0x426436 : 0x618439, { x, y: y + .22, z, ry: f.ry, sx: w * 1.5, sy: .8 })
-      add('trim', new THREE.OctahedronGeometry(.09), bloom, { x, y: y + (j ? .335 : .39), z: z + .03, sx: 1.25 })
+      add('trim', new THREE.OctahedronGeometry(.09), bloom, { x: x + .03 * s, y: y + (j ? .335 : .39), z: z + .03 * c, sx: 1.25 })
     }
   }
   // Ladder for chimney access on a gable wall, with handholds above the eaves.

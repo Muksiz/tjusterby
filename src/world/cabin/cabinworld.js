@@ -5,6 +5,8 @@
 // How it holds so many things: they are packed into one mesh a room for each kind of material (cabin/kit.js), all of them
 // share one set of surfaces and one sheet of prints, nothing in them moves, their shadows are drawn once, and only the
 // rooms that can be seen from where one stands are drawn, the small things in them only from near by.
+import { viewHeight } from '../viewheight.js'
+import { emptyScene } from '../unload.js'
 import { cameraPosition, exp, fog, lights, max, min, positionWorld, renderGroup, step, uniform, vec2 } from 'three/tsl'
 import * as THREE from 'three/webgpu'
 import { buildCabinShell } from '../../assets/cabin/architecture.js'
@@ -312,7 +314,7 @@ export async function buildCabinWorld({ el, keys, lock = null, zoom = NO_ZOOM, r
     if (sky.moon.intensity > sun.intensity) { sun.position.copy(sky.moon.position).sub(sky.moon.target.position).setLength(60).add(sun.target.position); sun.color.copy(sky.moon.color); sun.intensity = sky.moon.intensity }
     // (what sees no shadows, the woods and the sea, is lit by whichever shines, sun or moon)
     u.sunAt.value.copy(sun.position).sub(sun.target.position).normalize(); u.sun.value.copy(sun.color).multiplyScalar(sun.intensity); u.zenith.value.copy(scene.background).lerp(hemi.color, .5).multiplyScalar(hemi.intensity * .8)
-    u.lamps.value = .3 + lamps * .8 + night * 1.8; u.px.value = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(200, el.clientHeight || 800)
+    u.lamps.value = .3 + lamps * .8 + night * 1.8; u.px.value = 2 * Math.tan(camera.fov * Math.PI / 360) / viewHeight(el)
     if (!reduce) { u.fire[0].value = .9 + Math.sin(clock * 5.3) * .12 + Math.sin(clock * 11.9) * .06; u.fire[1].value = .5 + Math.sin(clock * 4.1 + 2) * .1 }
 
     const { skyAbove, skyBelow, lampLight, fireLight, shine } = S.uniforms, storm = flash * 2
@@ -349,10 +351,7 @@ thick.value = 1 / ((2600 - cloud * 1100) * (1 - mist) ** 2 + 24 * mist)
     sky.disposeTextures(); view.dispose(); air.dispose(); clouds.dispose(); deck.dispose(); moonMap.dispose()
     for (const p of Object.values(pictures)) p.dispose()
     pmrem?.dispose(); S.dispose()
-    const geos = new Set(), mats = new Set()
-    scene.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.geometry) geos.add(o.geometry); if (o.material) mats.add(o.material) })
-    for (const g of geos) g.dispose()
-    for (const m of mats) { for (const v of Object.values(m)) if (v?.isTexture) v.dispose(); m.dispose() }
+    emptyScene(scene, { textures: true })
     if (renderer) { renderer.toneMappingExposure = exposure0; renderer.shadowMap.enabled = !low }
     sun.shadow?.map?.dispose?.(); scene.clear()
   }

@@ -15,7 +15,8 @@ import { meshFootprints } from './firstperson.js'
 import { createRest } from './rest.js'
 import { spread, createBreather } from './slices.js'
 import { buildRoadsSteps } from './roads.js'
-import { groundOf, ringsOf } from './roadland.js'
+import { groundOf, ringsOf, platformsOf } from './roadland.js'
+import { CELLS } from './roadsnow.js'
 import { railProfile } from './rail.js'
 import { terrainSteps, groundLike } from './terrain.js'
 import { waterSteps, dressWaterSteps } from './water.js'
@@ -78,7 +79,9 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
   const wholeNet = roadActs.length ? streetNet(N) : null
   replay(N, roadActs, roadEnv)
   progress('Lägger Lovisas vägar…')
-  const roads = await later(buildRoadsSteps(scene, N, { natural, water, wet }))
+  // (cells of its own for the snow on its roads: no plough of the main map's finds them, and they are given back)
+  const snowCells = CELLS.apart()
+  const roads = await later(buildRoadsSteps(scene, N, { natural, water, wet, cells: snowCells }))
   roads.setQuality(low)
   const L = roads.L
   L.net.env = { ...roadEnv, rail: (x, z) => L.railD?.(x, z) ?? 99 }
@@ -268,8 +271,8 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
     // the road tool changed the network (roadtool.js applyLive): as on the main map (index.js infra.refresh)
     refresh(change) {
       roads.refresh(change)
-      const g = groundOf(L.roads, { natural, wet, rings: ringsOf(L.net.N), pads: L.net.N?.pads ?? [] })
-      L.height = L.groundY = g.height; L.roadD = g.roadD; L.beds = g.beds
+      const g = groundOf(L.roads, { natural, wet, rings: ringsOf(L.net.N), pads: [...(L.net.N?.pads ?? []), ...platformsOf(L.net.N, natural)] })
+      L.height = L.groundY = g.height; L.roadD = g.roadD; L.beds = g.beds; roadSurface(L)
     },
   }
   addModel('sopbil', sopbil)
@@ -336,7 +339,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
     // all of it hidden while the player is far out on the E18
     rest,
     // gone for good: what is not under its scene (the scene itself: unload.js)
-    dispose() { overlay.dispose(); forest.clear() },
+    dispose() { overlay.dispose(); forest.clear(); terrain.dispose(); waterLook.dispose(); snowCells.free() },
     board,
     scene, L, S, SITES, terrain, forest, roads, emit, vehicles, infra, overlay, winter: wint, listen, station: st, loop,
     // what first person walks and drives on here (index.js): what stands in the way, and where the water is deep

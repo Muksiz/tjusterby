@@ -24,7 +24,7 @@ const PALE = 0xdfe8ea, GOLD = 0xffc24a, RED = 0xff5a4a, PINK = 0xff7ec0, BLUE = 
 // ---------- upstairs ----------
 const LOST = [{ id: 'glasögon', k: 'goggles', x: -24, y: -1.5, z: -53, c: 0x1c4f8a, where: 'Simglasögonen ligger i lagunen' }, { id: 'anka', k: 'duck', x: 16, y: -.1, z: -22, c: 0xffd23a, where: 'Badankan är i barnbassängen' }, { id: 'ring', k: 'ring', x: -69, y: -1.2, z: -45, c: GOLD, where: 'Vigselringen ligger mitt i Kupolens bassäng' }]
 function hittegods(w) {
-  const have = new Set(w.kept.have ?? []), things = LOST.map(l => ({ ...l, on: .8, s: l.id === 'anka' ? 1.4 : 2.4, off: have.has(l.id) }))
+  const have = new Set(Array.isArray(w.kept.have) ? w.kept.have : []), things = LOST.map(l => ({ ...l, on: .8, s: l.id === 'anka' ? 1.4 : 2.4, off: have.has(l.id) }))
   return {
     things,
     spots: [{ id: 'hittegods', x: 5, y: UP, z: 16.4, r: 2.2, label: 'Fråga', use() {
@@ -339,7 +339,7 @@ function fyren(w) {
     spots: [{ id: 'blinka', x: 71.4, y: 5.6, z: -29, r: 3.6, label: 'Blinka', off: () => phase !== 'answer', use() { mine++; idle = 0; flash = .3; w.sound('key') } }],
     tick(dt) {
       w.fx.night = .8; flash = max(0, flash - dt); here.on = flash > 0 ? 1 : .1
-      if (phase === 'show') { gap -= dt; lamp.on = gap > 0 && gap < .32 && sent <= want ? 1 : 0; lamp.off = !lamp.on; if (gap <= 0) { gap = .8; if (++sent > want) { phase = 'answer'; lamp.on = 0; lamp.off = true } } } else { idle += dt; if (mine && idle > 1.5) { if (mine === want) { n++; if (n === 3) { w.win(); n = 0 } else w.sound('buy') } else w.tell(`Det var ${want}. Inte ${mine}.`); next() } }
+      if (phase === 'show') { gap -= dt; lamp.on = gap > 0 && gap < .32 && sent < want ? 1 : 0; lamp.off = !lamp.on; if (gap <= 0) { gap = .8; if (++sent >= want) { phase = 'answer'; lamp.on = 0; lamp.off = true } } } else { idle += dt; if (mine && idle > 1.5) { if (mine === want) { n++; if (n === 3) { w.win(); n = 0 } else w.sound('buy') } else w.tell(`Det var ${want}. Inte ${mine}.`); next() } }
     },
     status: () => `${n} av 3 · ${phase === 'show' ? 'Räkna blinkningarna i mörkret utanför' : `Svara med lika många${mine ? `: ${mine}` : ''}`}`,
   }
@@ -449,7 +449,8 @@ function stirra(w) {
 export const WRONG = { x: -107.5, z: -36 }
 function karta(w) {
   const things = [[-113.3, -61.94, 0], [-121.94, -47.5, PI / 2], [-87.26, -53.3, -PI / 2], [-113.3, -27.26, PI]].map(([x, z, ry]) => ({ k: 'map', x, y: 1.75, z, c: 0xffffff, s: 1, on: .4, ry }))
-  let away = true
+  // (not until one has been elsewhere: a game loaded again out of the room with no map stands one on the spot too)
+  let away = false
   // (back in the maze one stands on the spot still: it is there again once one has left it)
   return { things, tick(dt, p) { if (!near(p, WRONG.x, WRONG.z, 2.2)) away = true; else if (away && near(p, WRONG.x, WRONG.z, 1.3)) { away = false; w.void(); w.win() } }, status: () => 'Kartorna säger att du är någon annanstans. Gå dit' }
 }

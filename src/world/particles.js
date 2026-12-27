@@ -10,7 +10,7 @@ export const WIND = [1.2, -.4]
 
 export function buildParticles(scene, maxCount = 1400) {
   const pos = new Float32Array(maxCount * 3), col = new Float32Array(maxCount * 3), size = new Float32Array(maxCount), alpha = new Float32Array(maxCount)
-  const vel = new Float32Array(maxCount * 3), age = new Float32Array(maxCount).fill(1e9), life = new Float32Array(maxCount).fill(1), s0 = new Float32Array(maxCount), grow = new Float32Array(maxCount), a0 = new Float32Array(maxCount), glow = new Uint8Array(maxCount)
+  const vel = new Float32Array(maxCount * 3), age = new Float32Array(maxCount).fill(1e9), life = new Float32Array(maxCount).fill(1), s0 = new Float32Array(maxCount), grow = new Float32Array(maxCount), a0 = new Float32Array(maxCount)
   const posAttr = new THREE.InstancedBufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage)
   const colAttr = new THREE.InstancedBufferAttribute(col, 3).setUsage(THREE.DynamicDrawUsage)
   const sizeAttr = new THREE.InstancedBufferAttribute(size, 1).setUsage(THREE.DynamicDrawUsage)
@@ -55,7 +55,6 @@ export function buildParticles(scene, maxCount = 1400) {
     vel[i * 3] = vx + (Math.random() - .5) * drift; vel[i * 3 + 1] = vy + rise * (.7 + Math.random() * .6); vel[i * 3 + 2] = vz + (Math.random() - .5) * drift
     c.set(color)
     col[i * 3] = c.r + (bright ? 1.6 : 0); col[i * 3 + 1] = c.g + (bright ? 1.6 : 0); col[i * 3 + 2] = c.b + (bright ? 1.6 : 0)
-    glow[i] = bright ? 1 : 0
     age[i] = 0; life[i] = lf * (.8 + Math.random() * .4); s0[i] = sz; grow[i] = gr; a0[i] = al
     spawned = true
   }
@@ -84,7 +83,7 @@ export function buildParticles(scene, maxCount = 1400) {
       spawned = false
       let dirty = colorDirty
       for (let i = 0; i < maxCount; i++) {
-        if (age[i] > life[i]) { if (alpha[i]) { alpha[i] = 0; dirty = true } continue }
+        if (age[i] > life[i]) { if (alpha[i]) { alpha[i] = size[i] = 0; dirty = true } continue } // (no size: nothing of it is filled in)
         dirty = true
         age[i] += dt
         const t = age[i] / life[i]
@@ -92,7 +91,7 @@ export function buildParticles(scene, maxCount = 1400) {
         vel[i * 3 + 1] *= 1 - dt * .4
         pos[i * 3] += vel[i * 3] * dt; pos[i * 3 + 1] += vel[i * 3 + 1] * dt; pos[i * 3 + 2] += vel[i * 3 + 2] * dt
         size[i] = s0[i] + grow[i] * t
-        alpha[i] = a0[i] * Math.min(1, t * 6) * (1 - t) * (glow[i] ? 1 : 1)
+        alpha[i] = a0[i] * Math.min(1, t * 6) * (1 - t)
       }
       if (dirty) {
         posAttr.needsUpdate = sizeAttr.needsUpdate = alphaAttr.needsUpdate = true

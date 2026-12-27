@@ -6,6 +6,7 @@ import {
   walkerYaw, steerMax, carAccel, exitSpot, createChase, chaseStep, rayGround,
   mapViewFrom, KMH,
 } from '../src/world/walk.js'
+import { withTrunks } from '../src/world/trunks.js'
 import { nodeTriangles } from '../src/world/roadgeom.js'
 import { mainMap, mainTown, restoreMap } from '../scripts/lib/mainmap.js'
 
@@ -32,6 +33,23 @@ describe('the solids', () => {
     expect(o.x).toBeCloseTo(54, 5)
     expect(g.push(20, 20, 1, o)).toBe(0)
     expect([o.x, o.z]).toEqual([20, 20])
+  })
+  test('a ball in the air is only in what reaches its height, and a big one is told of what stands a cell away', () => {
+    const g = solidGrid([{ x: 0, z: 0, w: 4, d: 4, top: 1 }, { x: 30, z: 0, w: 4, d: 4, base: 6 }]), t = withTrunks(g, null)
+    expect([g.hit(0, 0, .3), g.hit(0, 0, .3, 1.2), g.hit(0, 0, .3, 3), g.hit(30, 0, .3, 3), g.hit(30, 0, .3, 6)]).toEqual([true, true, false, false, true])
+    expect(withTrunks(g, { count: 0, push: () => 0, hit: () => false }).hit(0, 0, .3, 3)).toBe(false); expect(t).toBe(g)
+    // (cells of 16: the wall's edge is at 13.9, the body 2.4 wide stands past 16)
+    expect(solidGrid([{ x: 13.4, z: 8, w: 1, d: 1 }]).hit(16.1, 8, 2.4)).toBe(true)
+  })
+  test('a slow frame does not take a runner through a thin wall', () => {
+    for (let z = 1; z < 1.9; z += .1) {
+      const env = envOf({ solids: [{ x: 0, z: 0, w: 20, d: .4 }] }), me = createWalker(0, z, 0)
+      run(20, () => walkStep(me, { f: 1, s: 0, run: true }, .1, env)); expect(me.z).toBeGreaterThan(0)
+    }
+  })
+  test('nobody is put down in a parked car', () => {
+    const car = { x: 0, y: 0, z: 0, hx: 1, hz: 0, half: 1.4, hw: .9, vx: 0, vz: 0 }, env = { ...envOf(), standing: (x, z, y, r, out) => { out.push(car) } }
+    const at = freeSpot(env, 0, 0, WALKER.r); expect(Math.hypot(at.x, at.z)).toBeGreaterThan(1)
   })
 })
 

@@ -178,12 +178,13 @@ export function traffic(net, closed = new Set(), parks = [], taken = () => new M
   // traffic gathers on the main roads, with the small streets only at either end of a trip. A goal is off the board
   // (TRIP_EDGE of them), a free bay in a car park at a dead end (TRIP_PARK), or one of TRIP_POOL junctions picked once
   // (each planned once, plan). Reached, the car goes on by the old random walk to the end of its tour.
+  const hasRoom = lot => { const busy = taken(lot); return lot.free.some(b => !busy.get(b)) }
   let pool = null
   function tripGoal(rand) {
     const u = rand()
     if (u < TRIP_EDGE) return { edge: true, trip: true }
     if (u < TRIP_EDGE + TRIP_PARK) {
-      const lots = parks.filter(k => k.free?.length && open(k.road) && k.free.some(b => !taken(k).get(b)))
+      const lots = parks.filter(k => k.free?.length && open(k.road) && hasRoom(k))
       if (lots.length) { const lot = lots[Math.floor(rand() * lots.length)]; return { lot, park: { lot, bay: nextBay(lot), T: lot.T[0] + rand() * (lot.T[1] - lot.T[0]) }, trip: true } }
     }
     if (!pool) {
@@ -242,6 +243,8 @@ export function traffic(net, closed = new Set(), parks = [], taken = () => new M
         next = { id, s: sm - dir * 4, dir }
         break
       }
+      // (shut in by closed roads on stretches all too short to stop on: off the road here, or it would go round for ever)
+      if (n > 500) { legs.push({ id, s0, s1: sEnd }); break }
       if (!stop) {
         if (r.ends[dir > 0 ? 1 : 0] === 'edge') { legs.push({ id, s0, s1: sEnd }); break }
         // a dead end: round in a loop and back, or into a car park there and park
@@ -282,7 +285,7 @@ export function traffic(net, closed = new Set(), parks = [], taken = () => new M
       const toWork = w => works.includes(w.id) && toEnd(w)
       if (ways.some(w => !toWork(w))) for (let i = ways.length - 1; i >= 0; i--) if (toWork(ways[i])) ways.splice(i, 1)
       // (nor down the way to a car park with every bay taken: it would queue on the road for one)
-      const toFull = w => { if (goal) return false; const lot = parks.find(k => k.road === w.id && k.free); return lot && toEnd(w) && !lot.free.some(b => !taken(lot).get(b)) }
+      const toFull = w => { if (goal) return false; const lot = parks.find(k => k.road === w.id && k.free); return lot && toEnd(w) && !hasRoom(lot) }
       if (ways.some(w => !toFull(w))) for (let i = ways.length - 1; i >= 0; i--) if (toFull(ways[i])) ways.splice(i, 1)
       let k = rand() * ways.reduce((a, w) => a + w.w, 0), way = ways[0]
       // (a trip at its junction: reached, and on at random; one that can't get there any more: at random from here)

@@ -306,7 +306,7 @@ export function createMapDrag(ctx) {
     if (mode === 'place') { fresh.s = Math.max(.4, Math.min(3, fresh.s * f)); drawFresh(); return }
     if (drag?.t.kind === 'house') { if (drag.t.fixed) return; drag.s = Math.max(.4, Math.min(3, (drag.s ?? 1) * f)); ghost(drag.t, drag.to, drag.a); return }
     const t = hover?.kind === 'house' ? hover : chosen
-    if (t) { hover = null; choose(ctx.drop(t, t.at, t.a0 ?? 0, f) ?? null) }
+    if (t && !t.fixed) { hover = null; choose(ctx.drop(t, t.at, t.a0 ?? 0, f) ?? null) }
   }
   function remove() {
     const t = drag?.t ?? (hover?.kind === 'house' ? hover : chosen)
@@ -334,11 +334,21 @@ export function createMapDrag(ctx) {
     else return
     e.preventDefault(); e.stopImmediatePropagation()
   }
+  // the pointer taken away mid-drag (a touch the browser wants, another window): as if nothing had been dragged
+  function cancel() {
+    press = null
+    if (!drag) return
+    if (drag.t.kind === 'lift') ctx.lift?.(null)
+    drag = null; moved = false; ctx.controls.enabled = true
+    clear(); chosenBox()
+  }
   const opts = { capture: true }
   ctx.el.addEventListener('pointerdown', down, opts)
   ctx.el.addEventListener('pointermove', move, opts)
   ctx.el.addEventListener('pointerup', up, opts)
+  ctx.el.addEventListener('pointercancel', cancel, opts)
   ctx.el.addEventListener('click', click, opts)
+  window.addEventListener('blur', cancel)
   ctx.el.addEventListener('wheel', wheel, { capture: true, passive: false })
   window.addEventListener('keydown', key, opts)
   return {
@@ -355,6 +365,8 @@ export function createMapDrag(ctx) {
     setAdding(on) { adding = !!on && mode === 'roads'; ctx.el.style.cursor = adding ? 'copy' : '' },
     get adding() { return adding },
     dispose() {
+      if (frame) globalThis.cancelAnimationFrame?.(frame)
+      ctx.el.removeEventListener('pointercancel', cancel, opts); window.removeEventListener('blur', cancel)
       clear(); showMarks(null); ctx.scene.remove(group, marks); mat.dispose(); hot.dispose(); cyan.dispose(); red.dispose(); pink.dispose(); green.dispose()
       ctx.el.removeEventListener('pointerdown', down, opts); ctx.el.removeEventListener('pointermove', move, opts)
       ctx.el.removeEventListener('pointerup', up, opts); ctx.el.removeEventListener('click', click, opts)

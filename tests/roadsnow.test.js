@@ -29,6 +29,20 @@ describe('lanes', () => {
   })
 })
 
+describe('the cells', () => {
+  const road = (z, n = 40) => Array.from({ length: n }, (_, i) => ({ x: i * 5, z, s: i * 5, rx: 0, rz: 1 }))
+  test('a road moved leaves nothing where it was, and takes no more cells than it needs, however often', () => {
+    const C = laneCells()
+    for (let k = 0; k < 9000; k++) expect(C.addSeg('a', road(100 + k % 7 * 50), 3.5)).not.toBeNull()
+    expect(C.at(50, 100 + 8999 % 7 * 50)).not.toBeNull(); expect(C.at(50, 100 + (8999 % 7 + 1) % 7 * 50)).toBeNull()
+  })
+  test('another board has cells of its own, which no plough here finds, and gives them back', () => {
+    const C = laneCells(), here = C.addSeg('a', road(100), 3.5)
+    for (let k = 0; k < 9000; k++) { const far = C.apart(), at = far.addSeg('a', road(300)); expect(at).not.toBeNull(); expect(at).not.toBe(here); far.free() }
+    expect(C.at(50, 300)).toBeNull(); expect(C.at(50, 100)).not.toBeNull()
+  })
+})
+
 describe('snow on the roads', () => {
   test('the roads start the winter under snow, and it builds up faster in a shower', () => {
     const C = board(), F = roadSnowField(C), G = roadSnowField(C)

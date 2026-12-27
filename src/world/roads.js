@@ -121,7 +121,7 @@ export function* bakeSteps(group, only = null) {
 // update) and bakes the squares it lies in again; setQuality(low) hides pebbles and guardrail posts on low quality
 export function buildRoads(scene, N, opts) { return finish(buildRoadsSteps(scene, N, opts)) }
 // (the same a piece at a time: slices.js)
-export function* buildRoadsSteps(scene, N, { natural, water, wet, low = false }) {
+export function* buildRoadsSteps(scene, N, { natural, water, wet, low = false, cells }) {
   // (every junction and roundabout levelled first, junctiongrade.js: the streets are read with its heights)
   levelJunctions(N)
   const list = streets(N)
@@ -130,7 +130,7 @@ export function* buildRoadsSteps(scene, N, { natural, water, wet, low = false })
   yield
   // (the road layer itself is kept, out of the scene, for the road tool to change)
   const tmp = new THREE.Group()
-  const layer = yield* roadLayerSteps(L, tmp)
+  const layer = yield* roadLayerSteps(L, tmp, cells)
   const group = yield* bakeSteps(tmp)
   let isLow = low === 'low' || (low !== 'high' && !!low)
   const applyQuality = m => {
