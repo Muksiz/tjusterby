@@ -7,7 +7,7 @@ import { uniform } from 'three/tsl'
 import { createNaste, freshNaste, nasteGoal } from '../src/story/naste.js'
 import { createNasteWorld } from '../src/story/nasteworld.js'
 import { freshStory, restoreStory } from '../src/story/state.js'
-import { DOES, HELLO, NEAR, STANDS, TIP_SPOTS, WAIT, createGuard, createGuide, createTipster, met } from '../src/story/tipster.js'
+import { DOES, HELLO, NEAR, SETTLE, STANDS, TIP_SPOTS, WAIT, createGuard, createGuide, createTipster, met } from '../src/story/tipster.js'
 import { PATIENCE } from '../src/story/side.js'
 import { waySteps } from '../src/world/footway.js'
 import { cultGround } from '../src/world/oil/oilcult.js'
@@ -67,14 +67,14 @@ describe('the whistleblower', () => {
     go(by(DOOR, 0, 2), 5); expect(M.tip).toBe('inne')
     go(by(CLOTHES, 0, .8), .1); expect(M.tip).toBe('rum'); expect(T.shut).toBe(true); expect(T.sit()).toBe(false)
     expect(T.dress()).toBe(true); expect(T.dress()).toBe(false); go(by(CLOTHES, 0, .8), 60); expect(log).toEqual([])
-    expect(T.sit()).toBe(true); go(by(SEAT), 3); await soon(); expect(log).toEqual(['sakerhet']); expect(T.shut).toBe(true)
+    expect(T.sit()).toBe(true); go(by(SEAT), SETTLE - .5); expect(log).toEqual([]); go(by(SEAT), 1); await soon(); expect(log).toEqual(['sakerhet']); expect(T.shut).toBe(true)
     await over('yes'); expect(met(M)).toBe(true); expect(T.shut).toBe(false); expect(T.sat).toBe(false)
-    expect(told).toEqual(['hej', 'vag', 'framme', 'last', 'rum', 'klader', 'slut true'])
+    expect(told).toEqual(['hej', 'vag', 'framme', 'last', 'rum', 'klader', 'loggbok', 'slut true'])
   })
   test('a film that is missing, breaks or never comes locks nobody in', async () => {
-    const gone = seated(undefined, () => 'saknas'); gone.go(by(SEAT), 2); expect([met(gone.M), gone.T.shut, gone.told.at(-1)]).toEqual([true, false, 'slut false'])
-    const slow = seated(undefined, () => 'hamtas'); slow.go(by(SEAT), PATIENCE); expect(met(slow.M)).toBe(false); slow.go(by(SEAT), 2); expect(met(slow.M)).toBe(true)
-    const bad = seated(); bad.go(by(SEAT), 2); await soon(); await bad.over('no'); expect(met(bad.M)).toBe(true)
+    const gone = seated(undefined, () => 'saknas'); gone.go(by(SEAT), SETTLE + 1); expect([met(gone.M), gone.T.shut, gone.told.at(-1)]).toEqual([true, false, 'slut false'])
+    const slow = seated(undefined, () => 'hamtas'); slow.go(by(SEAT), SETTLE + PATIENCE - 1); expect(met(slow.M)).toBe(false); slow.go(by(SEAT), 2); expect(met(slow.M)).toBe(true)
+    const bad = seated(); bad.go(by(SEAT), SETTLE + 1); await soon(); await bad.over('no'); expect(met(bad.M)).toBe(true)
   })
   test('loaded again anywhere in it, the player is never on the wrong side of a shut door', () => {
     for (const tip of ['rum', 'klader']) { const r = rig({ ...freshNaste(), tip }); r.go(by(DOOR, 0, 3), .1); expect([tip, r.M.tip, r.T.shut]).toEqual([tip, 'inne', false]) }
@@ -128,7 +128,7 @@ describe('in the refinery', () => {
     const spot = id => site.spots.find(q => q.id === id), [coat, sofa] = TIP_SPOTS.map(q => spot(q.id))
     expect([w.off(coat), w.off(sofa)]).toEqual([false, true]); w.use(coat); go(1); expect(Math.max(...blacks)).toBe(1); expect(blacks.at(-1)).toBe(0); expect([w.off(coat), w.off(sofa)]).toEqual([true, false])
     const down = w.use(sofa); expect(down.sit).toHaveLength(3); expect(w.seated).toBe(true); expect(env.standAt(down.stand.x, down.stand.z, floor)).toBeCloseTo(floor, 1)
-    go(2); await soon(); go(.1); expect(played).toEqual(['sakerhet']); expect([kept.tip, w.seated, him.visible]).toEqual(['sedd', false, false])
+    go(SETTLE + 1); await soon(); go(.1); expect(played).toEqual(['sakerhet']); expect([kept.tip, w.seated, him.visible]).toEqual(['sedd', false, false])
     Object.assign(me, { x: GUARD.x - 2, y: 0, z: GUARD.z }); go(6); expect(kept.open).toBe(true); expect(M.shut).toBe(false)
     expect(w.push(STORE.x0, STORE.door.z, 0, .3, {})).toBe(false)
   })

@@ -95,11 +95,12 @@ The two-file `example/` film demonstrates the shared interface.
 
 ## Arkivet 1975
 
-The [series guide](../../cinematics/ARKIVET.md) covers the eight scripts. Only films 1 and 2 use the illustrated gallery on a
-Three.js plane. Film 3 begins the six fully 3D films with a separate 1968 refinery set. Film 5 keeps a single fixed view of a film-local model of the old works. The camera, seasonal growth, corrosion and
+The [series guide](../../cinematics/ARKIVET.md) covers the scripts. Drawings on a Three.js plane (`arkivet-lib/print.js`) are now only in
+[the safety film](../../cinematics/sakerhet/SCRIPT.md): `plan.js` is its list of jokes, `work.js`, `people.js` and `tanks.js` draw one each,
+`cast.js` has the people and `sound.js` makes the tune and the noises. Film 3 begins the six fully 3D films with a separate 1968 refinery set. Film 5 keeps a single fixed view of a film-local model of the old works. The camera, seasonal growth, corrosion and
 collapses run on one clock in `arkivet-5-gamla-delen/`. Film 7 uses the game's story refinery for the present-day exteriors.
 Its `refinery.js` starts a private instance of the level with Nightfall's dressing, light and lens. It finds the winding
 staircase from the seventh film marker in `FILMS_AT`. The archive reel composites that renderer's canvas under the same
 lettering as the studio shots. The game itself still plays a single video.
-All eight share `cinematics/arkivet-lib/` and render at 1920 × 1080, 30 fps. `bun run films` writes their game copies
-to `public/films/arkivet-1.mp4` through `arkivet-8.mp4`.
+All six share `cinematics/arkivet-lib/` and render at 1920 × 1080, 30 fps. `bun run films` writes their game copies
+to `public/films/arkivet-3.mp4` through `arkivet-8.mp4`.
