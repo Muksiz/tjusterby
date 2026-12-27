@@ -295,7 +295,7 @@ function elstation() {
   for (const u of [-9, -5.2]) { for (const v of [-6.6, .2, 7]) { b(G, u, Y, v, .3, 6.6, .3); add(box(.7, .12, .7), G, { x: u, y: Y + 6.5, z: v }) } b(G, u, Y + 6.2, .2, .34, .34, 13.8); for (let v = -5.4; v < 7; v += 1.6) { add(cyl(.13, .13, 1, 6), INS, { x: u, y: Y + 5.2, z: v }); add(box(.05, .05, 1.6), DARK, { x: u, y: Y + 5.1, z: v }) } }
   for (let v = -5.4; v < 7; v += 1.6) add(box(3.8, .05, .05), DARK, { x: -7.1, y: Y + 5.1, z: v })
   hall(K, 5.4, -5.2, 6.4, 3.4, 3.2, { wall: 0xe4ddc9, band: null, doors: 's', vents: false }); mast(K, 9.6, 6.4, 6); mast(K, -10, -7, 6)
-  b(0xf2c21f, 11.02, Y + 1.1, -2.6, .06, .7, .8); sign(K, 'ELSTATION', 8.4, 6.6, Math.PI / 2 - .5, 4.4, '#5b3a86')
+  b(0xf2c21f, 11.02, Y + 1.1, -2.6, .06, .7, .8)
   fence(K, K.y.poly, [11, 1], 2.9)
   return K.done()
 }

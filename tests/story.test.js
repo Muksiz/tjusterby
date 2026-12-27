@@ -278,7 +278,7 @@ describe('Välkommen till familjen', () => {
     const kept = ready(), steps = [], M = createNaste(kept, { onStep: s => steps.push(s) }), mid = (STORE.z0 + STORE.z1) / 2
     M.begin()
     expect(M.at(STORE.x0 + 1, STORE.door.z, 0)).toBe(false); expect(M.shut).toBe(false); expect(M.barred).toBe(true)
-    expect(M.at(STORE.x0 + 8, STORE.door.z, 0)).toBe(true); expect(M.shut).toBe(true); expect(M.barred).toBe(true)
+    expect(M.at(STORE.x0 + 8, STORE.door.z, 0)).toBe(true); expect(M.shut).toBe(true); expect(M.barred).toBe(false)
     expect(M.shoot('fat')).toBe(true); expect(M.shoot('hidden')).toBe(false)
     expect(M.at(270, mid, STORE.h)).toBe(true); expect(M.barred).toBe(false); expect(M.done).toBe(false)
     expect(M.shoot('hidden')).toBe(false); expect(nasteGoal(M.kept)).toContain('kant')
@@ -293,8 +293,9 @@ describe('Välkommen till familjen', () => {
     expect(M.leave()).toBe(true); expect(M.done).toBe(true); expect(M.leave()).toBe(false); expect(steps).toEqual([...STEPS.slice(1), 'done'])
   })
   test('in again: the doors stand open, the pictures are kept, and so is what has been seen under the control building', () => {
-    const kept = ready({ begun: true, step: 'torn', bensa: 'hemma', cult: 'mote' }), M = createNaste(kept); expect(nasteGoal(M.kept)).toContain('Eagle S')
-    M.shoot('skepp'); M.begin(); expect(kept.step).toBe('in'); expect(kept.photos.skepp).toBeTruthy(); expect(M.shut).toBe(false); expect(kept.cult).toBe('mote')
+    const kept = ready({ begun: true, step: 'torn' }), M = createNaste(kept); expect(nasteGoal(M.kept)).toContain('Eagle S')
+    // (the gate up to the roof is open for whoever goes on after both pictures, but only then)
+    M.shoot('skepp'); M.begin(); expect(M.barred).toBe(true); M.shoot('fat'); expect(M.barred).toBe(false); kept.cult = 'mote'; expect(kept.step).toBe('in'); expect(kept.photos.skepp).toBeTruthy(); expect(M.shut).toBe(false); expect(kept.cult).toBe('mote')
     // (joined, the game left on the way out: it is not to be done again, then or on any visit later)
     Object.assign(kept, { cult: 'mote', end: 'kna' }); M.begin(); expect(kept.cult).toBe('mote'); expect(M.free).toBe(true); M.leave(); M.begin(); expect(kept).toMatchObject({ cult: 'mote', end: 'kna', done: true }); expect(M.free).toBe(true)
   })
@@ -395,12 +396,13 @@ describe('Välkommen till familjen', () => {
   }, 60000)
   test('a text for each picture worth keeping, and none for one that is not, and Dagbok has what comes next', () => {
     const S = freshStory(), kept = S.missions.naste, said = [], photos = [], w = createNasteWorld(createNaste(kept), { line: l => said.push(l), photo: id => photos.push(id), out() {}, save() {} })
-    kept.begun = true; const dagbok = () => journalOf(S, 'raffinaderi')[0].items.map(i => [i.text, i.done])
+    Object.assign(kept, ready({ begun: true })); const dagbok = () => journalOf(S, 'raffinaderi')[0].items.map(i => [i.text, i.done])
     const shoot = (x, y, z, yaw) => { w.see({ x, y, z }, { x, y: y - 1.66, z, yaw, pitch: -.1 }); w.shoot() }, [sx, , sz] = onShip(0, 0, 8), eye = [STORE.x1 - 1, STORE.h + 1.66, 10], yaw = Math.atan2(-(sx - eye[0]), -(sz - eye[2]))
     shoot(...eye, yaw + Math.PI); expect([said, photos]).toEqual([[], [null]])
     shoot(...eye, yaw); expect(said).toEqual([LINES.skepp]); expect(photos.at(-1)).toBe('skepp')
-    expect(dagbok()).toContainEqual(['Ta en bild av Eagle S', true]); expect(dagbok().at(-1)).toEqual([nasteGoal(kept), false]); expect(nasteGoal(kept)).toContain('gångbron')
-    shoot(STORE.x0 + 8, 1.7, 0, 0); expect(said).toEqual([LINES.skepp, LINES.fat])
+    expect(dagbok()).toContainEqual(['Ta en bild av Eagle S', true]); expect(dagbok().at(-1)).toEqual([nasteGoal(kept), false]); expect(nasteGoal(kept)).toContain('lager 5')
+    shoot(STORE.x0 + 8, 1.7, 0, 0); expect(said).toEqual([LINES.skepp, LINES.klart]); expect(nasteGoal(kept)).toContain('gångbron')
+    kept.photos = {}; kept.step = 'lager'; expect(nasteGoal(kept)).toContain('arseniken'); shoot(STORE.x0 + 8, 1.7, 0, 0); expect(said.at(-1)).toBe(LINES.fat); expect(nasteGoal(kept)).toContain('väg ut'); kept.step = 'tak'; shoot(...eye, yaw); expect(said.at(-1)).toBe(LINES.klart)
   })
   test('the hole: shut from inside, with a word, until the picture is taken and the cult joined, and then one walks out through it', () => {
     const said = [], left = [], out = { x: 0, z: 0 }, hooks = { line: l => said.push(l), out: how => left.push(how) }, M = createNaste(freshNaste()), w = createNasteWorld(M, hooks)

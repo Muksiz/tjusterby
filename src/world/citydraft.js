@@ -112,7 +112,14 @@ export function lotSurface(roads) {
   }
 }
 export const KOKON = [[1715, 482], [1707, 460]]
-export const HILL = { x: 1664, z: 232, rx: 19, rz: 25, h: 5.5 }
+// Borgbacken, between Finnbyvägen and the river's bend: its half axes, a: the turn of the long one (rz; as rotation.y)
+export const HILL = { x: 1678, z: 250.5, rx: 16, rz: 18.5, a: .42, h: 5.5 }
+// how far out on it (x, z) is: 0 its top, 1 its foot
+export const onHill = (x, z) => { const c = Math.cos(HILL.a), n = Math.sin(HILL.a), dx = x - HILL.x, dz = z - HILL.z; return Math.hypot((dx * c - dz * n) / HILL.rx, (dx * n + dz * c) / HILL.rz) }
+// a point r out on it (as above) at angle t round it
+export const hillAt = (t, r) => { const c = Math.cos(HILL.a), n = Math.sin(HILL.a), u = Math.cos(t) * r * HILL.rx, v = Math.sin(t) * r * HILL.rz; return [HILL.x + u * c + v * n, HILL.z - u * n + v * c] }
+// the brook that ran out from under Biltema's car park to the motorway: gone, woods where it was
+const DRIED = [[1312, 428], [1332, 428], [1372, 494], [1384, 512], [1362, 522], [1312, 480]]
 
 if (CITY) {
   STRANDBODAR.splice(-4)
@@ -435,6 +442,10 @@ export function draftGround(idx, G, KIND, wlev, W, moves = {}) {
   if (wlev) for (let j = 0; j < W.h; j++) { const z = W.z0 + j + .5; if (z > 230 && z < 350) for (let i = 0; i < W.w; i++) { const x = W.x0 + i + .5; if (filled(x, z) != null) wlev[j * W.w + i] = -32768 } }
   for (let z = 230; z < 350; z++) for (let x = 1600; x < 1745; x++) { const f = filled(x + .5, z + .5), i = (z - G.z0 | 0) * G.w + (x - G.x0 | 0); if (f != null && (f < .6 || [KIND.water, KIND.sea, KIND.shore].includes(idx[i]))) idx[i] = f < .6 ? KIND.shore : KIND.meadow }
   const wet = new Set([KIND.water, KIND.sea, KIND.shore])
+  if (CITY === 'b') {
+    if (wlev) for (let j = Math.floor(428 - W.z0); j < 522 - W.z0; j++) for (let i = Math.floor(1312 - W.x0); i < 1384 - W.x0; i++) if (inPoly(W.x0 + i + .5, W.z0 + j + .5, DRIED)) wlev[j * W.w + i] = -32768
+    for (let z = 428; z < 522; z++) for (let x = 1312; x < 1384; x++) { const i = (z - G.z0 | 0) * G.w + (x - G.x0 | 0); if (wet.has(idx[i]) && inPoly(x + .5, z + .5, DRIED)) idx[i] = KIND.forest }
+  }
   // (no grain on the bus depot's asphalt)
   if (CITY === 'b') for (const L of SIGHTS.filter(s => !moves[s.id]?.gone).map(s => ({ ...s, ...moves[s.id] }))) if (/^(biz|kp|gupikulma|gbcentrum|vbcentrum|depa|assa|kgupi)/.test(L.id)) {
     const c = Math.cos(L.a), n = Math.sin(L.a), R = Math.ceil(Math.hypot(L.w, L.d) / 2) + 12
@@ -452,7 +463,7 @@ export function draftGround(idx, G, KIND, wlev, W, moves = {}) {
     else if (segD(px, pz) < 9) idx[i] = segD(px, pz) < 5 ? KIND.golf : KIND.meadow
     else if (inPoly(px, pz, CEMETERY)) idx[i] = KIND.cemetery
     else if (CITY === 'b' && NASE_WOODS.some(P => inPoly(px, pz, P))) idx[i] = KIND.forest
-    else if (((px - HILL.x) / HILL.rx) ** 2 + ((pz - HILL.z) / HILL.rz) ** 2 < 1.25) idx[i] = KIND.park
+    else if (onHill(px, pz) < 1.12) idx[i] = KIND.park
     else if (inBox(p, [-92, -75, 4, 47])) idx[i] = KIND.yard
     else if (town.some(b => inBox(p, b))) idx[i] = KIND.yard
   }

@@ -371,13 +371,15 @@ function nearRoads(L, x, z, own, reach) {
   }
   return out
 }
+// whether (x, z) is on a roundabout under height y, or within reach of it: its ring is a node, not one of the roads
+const onRing = (L, x, z, y, reach) => Object.values(L.net?.N.nodes ?? {}).some(n => n.kind === 'ring' && n.ring && n.y < y - 1.3 && Math.hypot(n.x - x, n.z - z) < n.ring.ro + reach)
 // would a pier at sample p (as wide as the road) stand on the railway, or on another road that runs underneath?
 function pierInTheWay(L, p, half, own) {
   return [-1, 0, 1].some(k => {
     const x = p.x + p.rx * half * .8 * k, z = p.z + p.rz * half * .8 * k
     // A rail pier sits on its own track axis. Check the road below it instead.
     if (own == null) return L.roadD(x, z) < 2 || L.laneD?.(x, z) < 1
-    return (L.railD(x, z) < 6.5 && !(L.railY?.(x, z) > p.y)) || nearRoads(L, x, z, own, 2.5).some(([, , y]) => y < p.y - 1.3)
+    return (L.railD(x, z) < 6.5 && !(L.railY?.(x, z) > p.y)) || nearRoads(L, x, z, own, 2.5).some(([, , y]) => y < p.y - 1.3) || onRing(L, x, z, p.y, 2)
   })
 }
 // does another street run within `reach` of (x, z) at about height y, so it joins this one there?
@@ -536,7 +538,7 @@ export function bridges(L, S, half, group, own = null, parapet = 1.1, mouth = ()
         if (own == null && pierInTheWay(L, p, half, own)) continue
         if (own != null && (wet || pierInTheWay(L, p, half, own))) {
           if (p.s - last < 11 || hgt < 3) continue
-          const spots = (half > 4 ? [-.78, -.39, 0, .39, .78] : [-.6, .6]).map(o => { const x = p.x + p.rx * half * o, z = p.z + p.rz * half * o; return { x, z, o, free: !L.isWater(x, z) && L.railD(x, z) > 7 && !nearRoads(L, x, z, own, 1.6).some(([, , y]) => y < p.y - 1.3) } }), up = spots.filter(q => q.free)
+          const spots = (half > 4 ? [-.78, -.39, 0, .39, .78] : [-.6, .6]).map(o => { const x = p.x + p.rx * half * o, z = p.z + p.rz * half * o; return { x, z, o, free: !L.isWater(x, z) && L.railD(x, z) > 7 && !nearRoads(L, x, z, own, 1.6).some(([, , y]) => y < p.y - 1.3) && !onRing(L, x, z, p.y, 1.2) } }), up = spots.filter(q => q.free)
           // (enough of them, and on both sides of its middle or right under it)
           if (up.length < 2 || (half > 4 && Math.min(...up.map(q => q.o)) > .1) || (half > 4 && Math.max(...up.map(q => q.o)) < -.1)) continue
           const ry = Math.atan2(p.rx, p.rz)

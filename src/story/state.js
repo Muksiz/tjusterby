@@ -7,7 +7,7 @@ import { ENDS, STAGES } from './cult.js'
 import { freshCars } from './cars.js'
 import { freshMaps, restoreMaps } from './mapsheet.js'
 import { restoreSide } from './side.js'
-import { BENSA } from './bensa.js'
+import { keptBensa } from './bensa.js'
 import { KEYS } from './keys.js'
 import { TIP } from './tipster.js'
 import { REGIONS } from './regions.js'
@@ -75,8 +75,8 @@ export const byDay = ({ missions: { naste } }) => naste.done && naste.slept
 
 // tod: the hour a level has set out on the map, or null for the game's own (climate.js). It goes when the player comes
 // home, so it is never taken up from a save: the game starts there. clock: what the hour and the season are once they go
-// round by themselves (climate.js), or null before that. started: the player has gone out to Tycoon from the cult's mail. carTold: the car's keys have been shown (carbox.js)
-export const freshStory = () => ({ v: 1, t: 0, tod: null, clock: null, started: false, mails: {}, cars: freshCars(), carTold: false, maps: freshMaps(), follow: {}, missions: { naste: freshNaste(), simmaren: { ...freshSwim(), out: false } } })
+// round by themselves (climate.js), or null before that. started: the player has gone out to Tycoon from the cult's mail. carTold: the car's keys have been shown (carbox.js); wayTold: and T, the way to what is next (main.js drawTodo)
+export const freshStory = () => ({ v: 1, t: 0, tod: null, clock: null, started: false, mails: {}, cars: freshCars(), carTold: false, wayTold: false, maps: freshMaps(), follow: {}, missions: { naste: freshNaste(), simmaren: { ...freshSwim(), out: false } } })
 
 // has a story from before there was a whistleblower come as far as the warehouse, or past it?
 const past = o => o.step !== 'in' || !!o.photos?.skepp || !!o.photos?.fat || !!o.done
@@ -87,13 +87,13 @@ export function restoreStory(kept) {
   const n = kept.missions?.naste, o = n && typeof n === 'object' ? n : {}, fresh = S.missions.naste
   const story = {
     ...S, t: +kept.t || 0, started: kept.started === true,
-    maps: restoreMaps(kept.maps), carTold: kept.carTold === true, follow: restoreFollow(kept.follow),
+    maps: restoreMaps(kept.maps), carTold: kept.carTold === true, wayTold: kept.wayTold === true, follow: restoreFollow(kept.follow),
     mails: Object.fromEntries(MAILS.filter(m => kept.mails?.[m.id]).map(m => [m.id, { read: !!kept.mails[m.id].read }])),
     // (a story from before the mission was made anew keeps none of its steps; one from before the cult had to be joined, and could
     // be left some other way, has the staircase open; slept: until it was kept, coming home was the next morning; up: until it was kept, the picture was taken up there;
     // tip, open: nor had anybody to be met before the warehouse; bensa: nor had a cat to be brought home before the staircase;
     // keys: nor was the control building shut. It once blinked up there first ('blink'), and whoever had seen it finds the door open)
-    missions: { naste: STEPS.includes(o.step) ? { begun: !!o.begun, seen: !!o.seen, nightfall: !!o.nightfall, step: o.step, photos: { ...o.photos }, cult: STAGES.includes(o.cult) ? o.cult : o.cult && o.cult !== 'blink' ? 'mote' : null, end: ENDS.includes(o.end) ? o.end : null, done: !!o.done, told: !!o.told, tried: !!o.tried, up: !!(o.up ?? o.photos?.skepp), tip: TIP.includes(o.tip) ? o.tip : past(o) ? 'sedd' : 'torn', open: !!(o.open ?? past(o)), bensa: BENSA.includes(o.bensa) ? o.bensa : o.cult || o.done ? 'hemma' : null, keys: KEYS.includes(o.keys) ? o.keys : o.cult || o.end || o.done ? 'oppen' : null, slept: !!(o.slept ?? o.done), side: restoreSide(o.side) } : fresh, simmaren: restoreSwim(kept.missions?.simmaren) },
+    missions: { naste: STEPS.includes(o.step) ? { begun: !!o.begun, seen: !!o.seen, nightfall: !!o.nightfall, step: o.step, photos: { ...o.photos }, cult: STAGES.includes(o.cult) ? o.cult : o.cult && o.cult !== 'blink' ? 'mote' : null, end: ENDS.includes(o.end) ? o.end : null, done: !!o.done, told: !!o.told, tried: !!o.tried, up: !!(o.up ?? o.photos?.skepp), tip: TIP.includes(o.tip) ? o.tip : past(o) ? 'sedd' : 'torn', open: !!(o.open ?? past(o)), bensa: keptBensa(o.bensa) ?? (o.cult || o.done ? 'hemma' : null), keys: KEYS.includes(o.keys) ? o.keys : o.cult || o.end || o.done ? 'oppen' : null, slept: !!(o.slept ?? o.done), side: restoreSide(o.side) } : fresh, simmaren: restoreSwim(kept.missions?.simmaren) },
   }
   // (one from before there was a clock, who has slept: it starts now)
   if (tycoonOn(story)) story.clock = readClock(kept.clock) ?? freshClock()

@@ -8,7 +8,7 @@ import { WORKER_MOUTH as MOUTH } from '../assets/people/worker.js'
 import { part, merge, mesh } from '../world/kit.js'
 import { walkerYaw } from '../world/walk.js'
 import { CAR, CARS, HOME_SLOTS } from './cars.js'
-import { HOLE, OIL_PARKED, SMOKERS, START, START_T, TRAVEL, createOuting, homeAt, waitsByHole } from './drive.js'
+import { HOLE, OIL_PARKED, SMOKERS, START, START_T, TRAVEL, createOuting, waitsByHole } from './drive.js'
 
 export { HOLE }
 const SMOKE = { rate: 1.1, size: .3, grow: .8, life: 2.6, color: 0xc4c9cf, rise: .4, drift: .2, spread: .04, alpha: .5 }
@@ -29,10 +29,10 @@ export function goOutside(world, params) {
   const running = params.has('clock')
   const levels = (params.get('levels') ?? '').split(',')
   let guest = null, gone = false, told = 0, was = null
-  // (home: the map is seen from above and the player is in the house still, out through its front door)
-  const me = { x: start.x, z: start.z, board: 'main', yaw: start.yaw, drive: null, home: start === START.hem, ...kept?.me }
+  // (seen from above first, the player stands before the house already: that is where first person begins)
+  const me = { x: start.x, z: start.z, board: 'main', yaw: start.yaw, drive: null, ...kept?.me }
   // where the GPS leads when no mission does: home for whoever comes out of a level with it done, else nowhere
-  const homeward = kept ? kept.homeward ? HOME_SLOTS.supra : null : params.get('done') === '1' && start !== START.hem ? HOME_SLOTS.supra : null
+  const homeward = kept ? kept.homeward ? HOME_SLOTS.supra : null : params.get('done') === '1' && start !== START.hem && start !== START.grind ? HOME_SLOTS.supra : null
   let gps = null
   world.host(({ scene, emit, ground, board, renew, map }) => {
     // (at the wheel on the main map only, not on the way to Lovisa past its edge)
@@ -71,11 +71,11 @@ export function goOutside(world, params) {
       // where the player is, for the marker on the map
       you() {
         const c = me.drive && !world.walking ? world.cars()[me.drive] : null
-        return me.home ? { x: homeAt[0][0], z: homeAt[0][1], board: 'main' } : { x: (c ?? me).x, z: (c ?? me).z, board: (c ?? me).board }
+        return { x: (c ?? me).x, z: (c ?? me).z, board: (c ?? me).board }
       },
-      // pressed, or chosen in the pause menu: home again, or on foot or at the wheel where one was (home if that can't be)
+      // pressed, or chosen in the pause menu: on foot or at the wheel where one was, before the house for whoever came straight
+      // out of it (home if that can't be)
       back() {
-        if (me.home) return guest.go('home')
         // (an ending goes on: it is not cut short)
         if (world.filming) return
         const wait = world.readyFor(guest.you().board)
@@ -83,7 +83,7 @@ export function goOutside(world, params) {
       },
       update(dt, fp) {
         const body = fp.body
-        if (body) { me.x = body.x; me.z = body.z; me.board = board(); me.drive = fp.mode === 'walk' ? null : fp.carKind; me.home = false }
+        if (body) { me.x = body.x; me.z = body.z; me.board = board(); me.drive = fp.mode === 'walk' ? null : fp.carKind }
         for (const e of out.step(dt, body, fp.mode)) happen(e)
         men.turn(dt, body)
         navigate(dt, fp.driven)

@@ -9,7 +9,7 @@ import { HOLE, LADDER, STORE } from '../world/oil/oilstory.js'
 import { spotGoals } from '../world/oil/oilway.js'
 import { FLOAT, PORTALS, ROOMS, SPOTS, poolAt } from '../world/bath/bathplan.js'
 import { activitiesOf } from './activities.js'
-import { bensaAt, isHome } from './bensa.js'
+import { bensaAt, hasPhotos, isHome } from './bensa.js'
 import { isOpen, keysAt } from './keys.js'
 import { metThem } from './naste.js'
 import { DRAINS } from './swim.js'
@@ -28,13 +28,15 @@ export function followed(S, level, at = null) {
 // ---------- the refinery ----------
 // the spot on the warehouse's roof that Eagle S is seen best from
 export const EDGE = { x: STORE.x1 - .9, z: STORE.z0 + 12, y: STORE.h, r: 1 }
+// and one among the arsenic, for the other picture
+const DRUMS_AT = { x: STORE.x0 + 9, z: STORE.door.z, y: .05, r: 1.5 }
 const EXITS = [{ x: HOLE.x, z: HOLE.z - 1.4, y: null, r: 1 }, { x: GATE_AT.x + 1, z: GATE_AT.z, y: null, r: 2 }]
 const near = ({ x, z }, r, y = null) => ({ x, z, y, r })
 function mission(M) {
   if (M.done) return []
-  if (M.step === 'lager') return [near(LADDER, 2, STORE.h)]
-  if (M.photos.skepp) return metThem(M) ? EXITS : !isHome(M) && !M.cult ? [bensaAt(M).goal] : !isOpen(M) ? [keysAt(M).goal] : [M.cult ? { spot: 'kna' } : { spot: 'loggbok' }]
-  if (M.step !== 'in') return [EDGE]
+  if (M.step === 'lager') return [hasPhotos(M) || M.photos.fat ? near(LADDER, 2, STORE.h) : DRUMS_AT]
+  if (hasPhotos(M)) return metThem(M) ? EXITS : !isHome(M) && !M.cult ? [bensaAt(M).goal] : !isOpen(M) ? [keysAt(M).goal] : [M.cult ? { spot: 'kna' } : { spot: 'loggbok' }]
+  if (M.step !== 'in') return [M.photos.skepp ? DRUMS_AT : EDGE]
   // (to the whistleblower, whom one follows from there; in the changing room to what is next; and to the night guard)
   if (!met(M)) return [M.tip === 'torn' ? near(WAITS, 1.6, WAITS.y) : M.tip === 'rum' ? near({ x: CLOTHES.x, z: CLOTHES.z + .9 }, .5) : M.tip === 'klader' ? near({ x: SEAT.x - .9, z: SEAT.z }, .5) : near({ x: DOOR.x, z: DOOR.z + 1.3 }, .6)]
   return [M.open ? { x: STORE.x0 + 6.5, z: STORE.door.z, y: null, r: .8 } : near({ x: GUARD.x - 1.6, z: GUARD.z }, 1)]
