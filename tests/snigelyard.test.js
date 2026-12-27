@@ -1,7 +1,7 @@
 // Snigel's yard (land.js SNIGEL_YARD, sites.js snigel): asphalt lanes with grass between them, the shop in the middle of
 // the tankers' loop, the canopy towards the raggare's bays (SNIGEL_PUMPS.X). Every way across the lot (the cars to the
 // pumps, the raggare to their bays, the tankers in and round their loop, as fleet.js lays them) stays on the asphalt,
-// and a tanker's trailer (steered by its axles, vehicles.js articulate) never cuts over the shop's grass. All in the
+// and a tanker's trailer (steered by its axles, vehicles.js articulate) never cuts across the shop. All in the
 // lot's own frame, no map needed.
 import '../scripts/lib/canvas-stub.js'
 import { describe, test, expect } from 'bun:test'
@@ -13,10 +13,12 @@ import { SNIGEL_TANK as T, SNIGEL_PUMPS, SNIGEL_MEET, SNIGEL_YARD as Y, snigelTa
 import { TYPES } from '../src/world/roadgraph.js'
 
 const K = .7
-// how far a point is inside an island (> 0) or outside it (< 0): the rectangles and the shop's disc
+// the round about the shop's middle that the shop keeps to, with room for its doors and signs
+const SHOP_R = Math.hypot(...Y.shop.size) / 2 + .8
+// how far a point is inside an island (> 0) or outside it (< 0): the rectangles and the shop's round
 const inside = ([x, z]) => Math.max(
   ...Y.grass.map(([x0, x1, z0, z1]) => Math.min(x - x0, x1 - x, z - z0, z1 - z)),
-  Y.disc - Math.hypot(x - Y.shop.c[0], z - Y.shop.c[1]))
+  SHOP_R - Math.hypot(x - Y.shop.c[0], z - Y.shop.c[1]))
 // (off the lot's west, back or front edge: at its east end the ways go on onto Snigels infart)
 const offAsphalt = ([x, z]) => { const [x0, , z0, z1] = T.lot; return Math.min(x - x0, z - z0, z1 - z) < 0 }
 
@@ -61,15 +63,12 @@ describe("Snigel's yard", () => {
       expect(offAsphalt(p)).toBe(false)
     }
   })
-  test("a tanker's trailer, cutting inside its loop, stays off the shop's grass and the other islands", () => {
+  test("a tanker's trailer, cutting inside its loop, stays clear of the shop and off the islands", () => {
     const pts = [...sweep(tankIn), ...sweep(tankOut)]
     const near = Math.min(...pts.map(([x, z]) => Math.hypot(x - cx, z - cz)))
-    expect(near).toBeGreaterThan(Y.disc)
-    // (nor over any other island)
+    expect(near).toBeGreaterThan(SHOP_R)
+    // (nor over any island)
     for (const p of pts) expect(inside(p)).toBeLessThan(0)
-    // and the shop well inside its disc
-    const [w, d] = Y.shop.size
-    expect(Math.hypot(w / 2 + .2, d / 2 + .2)).toBeLessThan(Y.disc - .3)
   })
   test('the tankers turn in off Snigels infart and out onto it in long curves, never tighter than 7.5', () => {
     for (const w of [W.inn, W.out]) for (let i = 1; i < w.length - 1; i++) expect(radiusAt(w, i)).toBeGreaterThan(7.5)

@@ -37,4 +37,8 @@ describe("the industry's yards", () => {
       expect(onYard(...tipEnd(sp))).toBe(true); expect(onYard(...sp[1])).toBe(true); expect(sp.paved).toBe(true)
     }
   })
+  test("a quay's ground is not spread out over the sea beside it", () => {
+    const quay = YARDS.find(y => y.quay), sea = () => 0, h = yardGround(sea, { [quay.id]: 1 }, far), left = Math.min(...quay.poly.map(p => p[0]))
+    expect(h(...yardAt(quay, left - 4, 20))).toBe(0)
+  })
 })

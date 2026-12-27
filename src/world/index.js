@@ -12,7 +12,7 @@ import { createRest } from './rest.js'
 import { held, freeSteps } from './unload.js'
 import { spread, createBreather } from './slices.js'
 import { ROAD_OUT, ROAD_IN } from './tripends.js'
-import { tuneNet, keyOf, moveNode, movedPlaces, nodeAt, junctionList } from './junctiontune.js'
+import { tuneNet, keyOf, moveNode, movedPlaces, nodeAt, junctionList, evenNodes } from './junctiontune.js'
 import { underRail, ANGLE_OUT, endHeading, turnEnd, turnsWith, editNet, editHouses, editLanes, lateRoads, joinEdits, applyRoadEdit, nodeNear, roadNear, laneNear, bendLane, halfOf, freeOf as openPart, reachIn, pointsOn, dropPoint, netSnap, netDiff, putBack, curveThrough, besideRoad } from './mapedit.js'
 import { mapChunks, CHUNK } from './mapchunks.js'
 import { createMapMarks } from './mapmarks.js'
@@ -370,6 +370,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // (and the roads those moved at a roundabout level with its ring again)
   tuckRingArms(N)
   keepWhole(N)
+  evenNodes(N)
   // the player's roads (roadtool.js) replayed on the network as the map has it, its car parks' roads on it
   const wholeNet = roadActs.length ? streetNet(N) : null, wholeWeight = wholeNet ? smallStreets(wholeNet.roads, N) : null
   replay(N, roadActs, roadEnv)
@@ -464,7 +465,7 @@ export async function createWorld(container, hooks, opts = {}) {
     const kungs = (x, z) => { const dx = x - kx, dz = z - kz, u = dx * kc - dz * kn, v = dx * kn + dz * kc; return u > -23 && u < 19.5 && v > -14 && v < 15.5 }
     L.height = L.groundY = (x, z) => { const y = lotY(x, z); return y != null ? y - .25 : kungs(x, z) ? Math.min(ky, h0(x, z)) : h0(x, z) }
     underAprons = L.height
-    aprons = planAprons(L, N, lotY, places)
+    aprons = planAprons(L, N, lotY, places, lanes)
     L.height = L.groundY = (x, z) => aprons.height(x, z)
     // (the ground already drawn, made again where the lots level it)
     for (const { s } of [...aprons.list, ...aprons.yards]) { const r = Math.hypot(s.w, s.d) / 2 + 22; terrain.refresh(s.x - r, s.z - r, s.x + r, s.z + r) }
@@ -1946,7 +1947,7 @@ export async function createWorld(container, hooks, opts = {}) {
     if (aprons) {
       const now = L.height
       L.height = underAprons
-      aprons = planAprons(L, L.net.N, lotY, places)
+      aprons = planAprons(L, L.net.N, lotY, places, lanes)
       L.height = now
       scene.remove(apronMesh); apronMesh.traverse(m => m.geometry?.dispose())
       apronMesh = drawAprons(scene, aprons)
@@ -1961,6 +1962,7 @@ export async function createWorld(container, hooks, opts = {}) {
       if (bt) { const k = m.scale.x, c = Math.cos(o.a), n = Math.sin(o.a), bx = o.x + (bt.position.x * c + bt.position.z * n) * k, bz = o.z + (-bt.position.x * n + bt.position.z * c) * k; bt.position.y = (L.height(bx, bz) - m.position.y) / k }
       m.updateMatrixWorld(true)
     }
+    if (S) landmarks.parkOnLots()
     const R = Math.hypot(o.w, o.d) / 2, to = [o.x, o.z]
     rehouse([was, to].flatMap(([x, z]) => [[x - R, z - R], [x + R, z + R]]))
     wake(1500)

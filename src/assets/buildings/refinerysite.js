@@ -13,7 +13,8 @@ import { wornAsphalt } from '../../world/roadmesh.js'
 import { pavingSurface, pavingFringe } from '../../world/refinerypaving.js'
 import { pipeMaze } from '../../world/pipemaze.js'
 import { RED, PIPE, PIPE2, ALU, WHITE, STEEL, CONC, SOOT, COLUMNS, pipeParts, frameParts, columnParts, processParts } from './refinery.js'
-import { TANKER_PAINT } from '../vehicles/tanker.js'
+import { parkedTankers } from '../vehicles/tanker.js'
+import { BIG_SIZE } from '../../world/vehicles.js'
 import { FENCE_H, GATE, BAYS, BAY_X, CANOPY, PARKING, CDU_K, FLOOR_H, CONTROL_FLOORS, SPHERE_LEG, NASTE_BLUE, NASTE_CSS } from '../../world/refineryplan.js'
 
 // Näste's blue and the site's concrete and paint
@@ -132,7 +133,7 @@ export const fenceFabricMat = () => standardMat({ color: 0x7f878b, transparent: 
 // ---------- Näste's truck loading terminal ----------
 // at ground y: the canopy over the bays on columns along the islands, Näste's name along it; on each island between
 // the lanes a steel platform with its stair and railing, the meters, and a loading arm for the lane south of it,
-// fed by the product pipes along the canopy's underside; the parked trucks' tankers in some of the parking bays.
+// fed by the product pipes along the canopy's underside; tankers in some of the parking bays.
 // Returns { group, arms: [{ up: mesh, down: mesh }] per bay (down: let down onto a truck at the bay, up: stowed) }
 export const ARM_X = BAY_X - 5.2
 export function terminalModel(y) {
@@ -184,24 +185,10 @@ export function terminalModel(y) {
   for (const [dx, c] of [[-.5, PIPE], [0, 0xd9b84a], [.5, ALU]]) p.push(bar([ARM_X + dx, y + H - .6, cz0 + 1], [ARM_X + dx, y + H - .6, cz1 - 1], .14, c, 8))
   // and down the canopy's north-west column into the ground, to the rack (refineryplan.js RACKS)
   p.push(bar([ARM_X, y + H - .6, cz1 - 1], [ARM_X, y + H - .6, cz1 + 3.5], .2, PIPE, 8))
-  // the trucks waiting in the parking bays (some): a tractor, painted as the tankers on the road, and its tanker
-  PARKING.forEach(([x0, z0, x1], i) => {
-    if (i === 1 || i === 3) return
-    const x = (x0 + x1) / 2, z = z0 + 1
-    p.push(...parkedTruck(TANKER_PAINT[i % TANKER_PAINT.length]).map(q => q.translate(x, y, z)))
-  })
+  // the tankers waiting in the parking bays (some), the ones on the roads and as big, their cabs to the north
+  g.add(parkedTankers(PARKING.filter((_, i) => i !== 1 && i !== 3).map(([x0, z0, x1]) => ({ x: (x0 + x1) / 2, y, z: z0 + 7, ry: Math.PI / 2, s: BIG_SIZE }))))
   g.add(mesh(merge(p), MAT.vcShiny), mesh(merge(lamp), MAT.lamp, { shadow: false }))
   return { group: g, arms }
-}
-// a parked truck, its cab at the origin facing -z, its tanker behind it along +z: a rough one (it stands still, far off)
-function parkedTruck(paint) {
-  const p = []
-  p.push(part(box(2.2, 2.2, 2.2), paint, { y: .8, z: 1.2 }), part(box(2.05, .8, .1), DARK, { y: 2, z: .08 }))
-  p.push(part(box(2, .35, 12), DARK, { y: .7, z: 8 }))
-  p.push(part(cyl(1.15, 1.15, 10.4, 16), 0xdfe3e4, { rx: Math.PI / 2, y: 2.15, z: 3.4 }))
-  p.push(part(box(2.3, .12, 10.4), 0x9aa0a3, { y: 3.3, z: 8.6 }))
-  for (const z of [1.4, 4, 11.2, 12.4]) for (const sx of [-1, 1]) p.push(part(cyl(.5, .5, .4, 10), 0x202224, { rz: Math.PI / 2, x: sx * .95, y: .5, z }))
-  return p
 }
 
 // ---------- the process units ----------
