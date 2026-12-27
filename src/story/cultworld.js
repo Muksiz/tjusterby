@@ -8,6 +8,7 @@ import { robeGeometry } from '../assets/people/robe.js'
 import { HALL, LIGHTS } from '../world/oil/oilcult.js'
 import { CONTROL } from '../world/oil/oilground.js'
 import { buildAbyssWorld } from './abyssworld.js'
+import { drawMark } from './papers.js'
 
 // the mark they gather under (papers.js), before the great drop outside (abyssworld.js)
 function mark() {
