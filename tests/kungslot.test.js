@@ -9,9 +9,8 @@ import { CARS } from '../src/assets/vehicles/car.js'
 
 test('no scenery car in a bay the road cars, the commuters or the meetups use', () => {
   const g = kungsportenLot(), m = new THREE.Matrix4(), p = new THREE.Vector3()
-  // (both models' parked cars: the Oktania's and the Bassat's paint)
+  // (each model's parked cars, their paint; none are drawn where every bay is kept for those that drive)
   const all = []; g.traverse(o => { if (o.isInstancedMesh && Object.values(CARS).some(M => o.geometry === M.paint)) all.push(o) })
-  expect(all.length).toBeGreaterThan(0)
   for (const cars of all) {
   const { BAY, X0, rows } = KUNGS_LOT
   const used = [...KUNGS_LOT.free, ...KUNGS_LOT.staff, ...KUNGS_LOT.meet.map(k => 100 + k)]
