@@ -71,7 +71,7 @@ are short and matter-of-fact. The minutes are pure officialese.
 What stands where, and what the ruins look like, is in `src/world/refineryplan.js` (`OLD`, and `old: true`) and `src/world/oil/oilforest.js` (`ruins`). In the last
 year the set must agree with the game, since the player has just walked through it. Which parts are from which year is our own invention, but for the years the scripts call true.
 
-**The red book** has the same design in all eight films: a red cloth cover, lined paper, a new handwriting in each film. It is the
+**The red book** has the same design wherever it appears: a red cloth cover, lined paper, a new handwriting in each film. It is the
 same book that later lies on the desk at home.
 
 ## Production
@@ -82,10 +82,10 @@ same book that later lies on the desk at home.
    Its `props.js` builds the party and the papers. Shared files in `arkivet-lib/` include `crew.js` for the worker heads, `model.js` for instancing and `lens.js` for Nightfall’s HDR lens. The camera, lighting and rain are in `main.js`.
 3. **Films 4–6.** Use `reel.js` for the camera, weather, captions and cut clock. In `arkivet-lib/`, `oilkit.js`, `oilunits.js` and
    `oilship.js` are local adaptations of the level geometry. `fabrication.js` reads their buffers into Three.js. Use `actors.js` for the
-   crew, cargo, lorries and ledger. Films 4 and 6 share the quay, tanker and chart in `voyage.js`. Films 4 and 5 share Pumphus 3
-   in `oldworks.js`. Film 5's `opening.js` dresses the inauguration and `pumphus.js` handles the pump gauges and the overgrown window.
-   Its camera stands at the flare gallery. `decay.js` places the yard relative to the pump house, `forest.js` grows the woods
-   and thaws the snow, and `pipebridge.js` keeps the pipe spans attached to the leaning trestles.
+   crew, cargo, lorries and ledger. Films 4 and 6 share the quay, tanker and chart in `voyage.js`. Films 4 and 7 share Pumphus 3 in `oldworks.js`.
+   Film 5 is one uninterrupted time-lapse with no captions or ledger. Its `decay.js` places the yard relative to Pumphus 3.
+   `pumphus.js` models the roof and walls giving way, `forest.js` grows the woods and thaws the snow, `patina.js` ages
+   the steel in its own coordinates, and `pipebridge.js` keeps the pipe spans attached to the leaning trestles.
 4. **Films 7 and 8.** Continue in Three.js via `reel.js` with opt-in shadows, PMREM lighting, Nightfall mipmap DOF and speech subtitles.
    Film 7 (`arkivet-7-bensas-dag/`) uses `bensa.js` for the furry spline-skinned cat, `animals.js` for the fox, pike and frogs, `sets.js` for the canteen, valve, console, forest ruins, Pumphus 3 and candlelit ledger, `refinery.js` for the gate, pipe rack and T-109, and `sound.js` for *Lovely Day* and Foley.
    Film 8 (`arkivet-8-under-raffinaderiet/`) uses `cult.js` for the faceless robes, committee silhouettes, POV hand and ginger tail, `hall.js` for the round stone hall, leaning candle flames and animated red book, `abyss.js` for the iridescent hollow, upward-falling oil and inverted intact `NYA DELEN` refinery, `sets.js` for the corridor, lift, service gallery, 1963 `FARLED` launch, debt board and `Eagle S`, and `sound.js` for *Modern Crusaders* and Foley. The committee stays off screen until film 8.

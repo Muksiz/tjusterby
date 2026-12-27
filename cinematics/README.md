@@ -116,7 +116,7 @@ bun cinematics/render.js --film arkivet-3-nattvakten --out ~/Videos/arkivet-3-na
 | 2 [Nya delen](arkivet-2-nya-delen/SCRIPT.md) | 1964–66 | Hydrogen unit's column, 32 m (−172, −95) | The first crude cargo comes ashore and the plant produces petrol and diesel |
 | 3 [Nattvakten](arkivet-3-nattvakten/SCRIPT.md) | 1968 | Crude distillation column, 65 m (−171, −338) | A chase up a tower while it is being built |
 | 4 [Fyrahundra](arkivet-4-fyrahundra/SCRIPT.md) | 1970 | Vapour recovery by the shore, 19 m (219, −95) | 400 drums are dumped off Africa |
-| 5 [Gamla delen](arkivet-5-gamla-delen/SCRIPT.md) | 1972 to today | Catalytic cracker, 50 m (23, 325) | The biggest tower starts, and the first part is shut and overgrown, fifty years in one view |
+| 5 [Gamla delen](arkivet-5-gamla-delen/SCRIPT.md) | 1972 to today | Catalytic cracker, 50 m (23, 325) | The old works rust and the forest returns over fifty years in one shot |
 | 6 [Hemlig last](arkivet-6-hemlig-last/SCRIPT.md) | 1975 | Loading pumps by the quay, on the ground (214, −55) | The scandal as it really went, a race between a ship and a newspaper |
 | 7 [Bensas dag](arkivet-7-bensas-dag/SCRIPT.md) | Today | Roof of tank T-109, 20 m (224, −359) | The canteen's cat has a good day |
 | 8 [Under raffinaderiet](arkivet-8-under-raffinaderiet/SCRIPT.md) | 1966 to today | The round hall under the control building | The cult, what is down there, and a post for the player |
@@ -134,15 +134,15 @@ a second consignment comes back in 1975. The cult has the last film, and only th
 
 **Rules for all eight**
 
-- **The view.** One camera, high up where the player stands in film 1, looks over the old part to all the rest. Films 1 and 2 share the same drawing and framing. Film 5 returns to the gallery in 3D using the game coordinates. Film 3 sees it from the other side.
+- **The view.** One camera, high up where the player stands in film 1, looks over the old part to all the rest. Films 1 and 2 share the same drawing and framing. Film 5 looks across the same yard from the south in 3D using the game coordinates. Film 3 sees it from the other side.
 - **What is a ruin in the game is seen new.** Pumphus 3, the wagons, the small tanks, the settling basin, the pipe portals, the lorry and the column that fell. The player walks past them
   between the films, and should recognise each one.
-- **The little spruce** with the red ribbon is in films 1, 2, 4, 5 and 7 (in the background), a little taller each time. Nobody ever says anything about it. **The sign** goes
-  from `NYA DELEN` to `GAMLA DELEN` to `DELEN`, and is found again in film 8.
+- **The little spruce** with the red ribbon is in films 1, 2, 4 and 7 (in the background), a little taller each time. Nobody ever says anything about it. **The sign** goes
+  from `NYA DELEN` in film 2 to `GAMLA DELEN` in film 7. The original appears again in film 8.
 - **The cult has one film,** the eighth. In films 1 to 6 there are no robes, no hoods and no Latin: only a staff committee named in the red book. Film 7 ends with a sleeve and a piece of pike.
   Nobody has a name or a face, and people grow old and hand on their robes.
 - **One odd thing in a film at most** in films 1 to 7 (a tug, a breath, a pat), over in a second or two, and nobody mentions it again. Film 8 is all odd, but not even there do we see what it is that breathes.
-- **The red book** ends every film with a new paragraph, in a new handwriting. *Pressansvarig* (films 2, 6 and 8) is the running joke, and its answer is the player.
+- **The red book** ends every film except the time-lapse in film 5 with a new paragraph, in a new handwriting. *Pressansvarig* (films 2, 6 and 8) is the running joke, and its answer is the player.
 - **Bensa** has film 7, and a tail in film 8. She is a *hon*, as in the rest of the game.
 - **Thriller and jokes, never horror.** Nobody is hurt. The jokes are dry, and nobody in the films thinks they are funny.
 - **Straight into the past.** Each film opens in its own time and doesn't show the place as it is today.

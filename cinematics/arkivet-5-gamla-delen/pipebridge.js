@@ -26,6 +26,7 @@ export function bridge(g) {
   let count
   function section(start, end, r) {
     direction.subVectors(end, start)
+    if (direction.lengthSq() < .000001) return
     span.scale.set(r, direction.length() + .04, r)
     span.position.lerpVectors(start, end, .5)
     span.quaternion.setFromUnitVectors(up, direction.normalize())
@@ -57,6 +58,7 @@ export function bridge(g) {
         section(mid, b, r)
       }
     }
+    pipes.count = count
     pipes.instanceMatrix.needsUpdate = pipes.instanceColor.needsUpdate = true
   }
 }

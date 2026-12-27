@@ -11,16 +11,16 @@ export function spruce(g, x, z, h) {
     piece(g, pine, [0x1d4831, 0x204129, 0x285438, 0x366540, 0x437144][i], x, h * (0.36 + i * 0.121), z, w, h * 0.36, w)
   }
 }
-export function works(g, { woodland = true } = {}) {
+export function works(g) {
   const rnd = random(488)
-  box(g, 0x65704b, 0, -0.55, woodland ? 0 : -20, 490, 1, woodland ? 214 : 174)
+  box(g, 0x65704b, 0, -0.55, 0, 490, 1, 214)
   box(g, 0x797977, 0, -0.105, 9, 65, 0.2, 48)
   for (let j = 0; j < 320; j++) {
     const x = rnd() * 326 - 163,
       z = rnd() * 130 - 91
-    if (woodland && (Math.abs(x) > 55 || z < -59)) spruce(g, x, z, 9 + rnd() * 17)
+    if (Math.abs(x) > 55 || z < -59) spruce(g, x, z, 9 + rnd() * 17)
   }
-  const tanks = battery(g, -37, -21, 6, 4)
+  battery(g, -37, -21, 6, 4)
   process(g, 34, -39, 'cdu')
   const wall = (x, y, w, h) => {
     box(g, 0x763426, x, y, 5, w, h, 0.32)
@@ -50,8 +50,7 @@ export function works(g, { woodland = true } = {}) {
   for (const x of [-7.4, 7.4]) box(g, 0x83362c, x, 2.1, 0, 0.32, 4.2, 10)
   const roof = group(g, 0, 4.26, -5),
     door = group(g, -5, 0, 5)
-  const torn = group(roof)
-  for (let j = 0; j < 60; j++) box(j >= 32 && j <= 46 ? torn : roof, j % 2 ? steel : dark, j * 0.26 - 7.66, 0, 5, 0.26, j % 2 ? 0.24 : 0.18, 10.7)
+  for (let j = 0; j < 60; j++) box(roof, j % 2 ? steel : dark, j * 0.26 - 7.66, 0, 5, 0.26, j % 2 ? 0.24 : 0.18, 10.7)
   box(door, 0x38504b, 1.25, 1.4, 0, 2.48, 2.8, 0.14)
   for (let j = 0; j < 12; j++) box(door, dark, 0.12 + j * 0.2, 1.4, 0.08, 0.018, 2.8, 0.03)
   box(door, yellow, 2.23, 1.34, 0.14, 0.26, 0.055, 0.067)
@@ -67,5 +66,5 @@ export function works(g, { woodland = true } = {}) {
   spruce(tree, 0, 0, 2.45)
   cyl(tree, red, 0, 0.68, 0, 0.063, 0.065)
   box(tree, 0xf42119, 0.13, 0.69, 0, 0.25, 0.07, 0.07).rotation.z = -0.22
-  return { roof, torn, tanks, door, lamp, label, tree }
+  return { roof, door, lamp, label, tree }
 }
