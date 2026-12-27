@@ -126,9 +126,14 @@ function silo(K, x, z, r, h, color) {
 }
 function norrsken() {
   const K = yardKit('norrsken'), { b, add, rect, patch, solid } = K, Y = PAVED, P = K.y.poly
-  patch(P, ASPHALT, Y, 1.6)
+  patch(P, ASPHALT, Y, 4)
   // (grass along the edges, and pale concrete under the works)
-  for (const g of [[[-31, -36], [14, -38.8], [17.5, -48], [20, -40], [10, -39], [2, -31], [-12, -31], [-32, -31]], [[52, -60], [55, -50], [56.8, -22], [52, -21], [51, -41], [50.6, -60]], [[-55, 55], [-55, 38], [-44, 36], [-44, 55]], [[-30, 55], [8, 48.6], [38, 42.8], [36, 38], [6, 43], [-30, 46]]]) patch(g, GRASS, Y + .04)
+  for (const g of [
+    [[-31.4, -36.2], [13.6, -39], [11.4, -33.4], [2, -31.4], [-29.6, -31.4]],
+    [[51.4, -60], [55, -50], [56.9, -22], [53, -22], [51.6, -41], [50, -60]],
+    [[-55.8, 55.8], [-55.8, 38], [-46, 36.6], [-46, 55.8]],
+    [[-34, 55.6], [8, 48.8], [39, 42.9], [36.6, 38.6], [6.4, 43.6], [-34, 48.4]],
+  ]) patch(g, GRASS, Y + .04)
   rect(22, 5, 33, 40, CONCRETE); rect(-7.2, 13.4, 8.6, 33, CONCRETE); rect(49, 14, 17, 32, CONCRETE)
   // the halls, where the real ones stand
   const H = (x, z, w, d, h, o) => hall(K, x, z, w, d, h, o)
@@ -170,6 +175,8 @@ function norrsken() {
   for (let i = 0; i <= 8; i++) { const z = -59.6 + i * 2.2; b(LINE, 47.4, Y + .02, z, 3.6, .03, .1); if (i < 8 && R() < .72) car(b, 47.4, z + 1.1, Math.PI / 2 + (R() < .5 ? Math.PI : 0), R.pick([0xe9e9e6, 0x22262b, 0x9aa3aa, 0xa8322a, 0x3f5c7a, 0x2f5d46])) }
   sign(K, 'NORRSKEN', 29.4, -59.4, Math.PI, 8.4, '#1f7f86')
   b(PLATE2, 34.4, Y, -55, 2.2, 2.4, 2.6); b(TEAL, 34.4, Y + 2.4, -55, 2.8, .2, 3.2); b(0xd8432f, 38.6, Y + 1, -55.6, 5.6, .16, .14); b(0x5b666c, 35.9, Y, -55.6, .3, 1.2, .3)
+  // the wall the yard stands on above Pekemavägen
+  for (const [i, j] of [[14, 15], [15, 16], [16, 0]]) { const [x0, z0] = P[i], [x1, z1] = P[j], L = Math.hypot(x1 - x0, z1 - z0); b(CONCRETE, (x0 + x1) / 2, Y - 4.2, (z0 + z1) / 2, L + .5, 4.35, .6, { ry: -Math.atan2(z1 - z0, x1 - x0) }) }
   fence(K, P, [40, -62], 4.6)
   return K.done()
 }
@@ -178,7 +185,7 @@ function norrsken() {
 const ROCK = 0x8d8b88, ROCKS = [0x9a9794, 0x7f7d7a, 0xa39c93, 0x8b7f78], SAND = 0xcdb286, SANDY = 0xbfa06f, STONE = 0xa5a39e, FINE = 0x77787a
 function krossus() {
   const K = yardKit('krossus'), Y = PAVED
-  K.patch(K.y.poly, GRAVEL, Y, 1.6)
+  K.patch(K.y.poly, GRAVEL, Y, 4)
   heap(K, 14, -17, 7.6, 6.4, ROCK, { seed: 2 }); lumps(K, 14, -17, 7.6, 6.4, ROCKS, { n: 60, size: 1.3, seed: 2 })
   heap(K, -20, -13, 6, 5, STONE, { seed: 3 }); heap(K, -4, -26.5, 5, 3.6, SAND, { seed: 4, long: 1.35 })
   crusher(K, 13, -5.6, Math.PI * .93, { y: Y, reach: 5.4, rise: 4 })
@@ -189,7 +196,7 @@ function krossus() {
 }
 function krossus2() {
   const K = yardKit('krossus2')
-  K.patch(K.y.poly, GRAVEL, PAVED, 1.6)
+  K.patch(K.y.poly, GRAVEL, PAVED, 4)
   heap(K, -16, 31.6, 7.4, 6.2, FINE, { seed: 5 }); heap(K, 17, 21.6, 4.8, 4, SAND, { seed: 6, long: 1.3, turn: .4 }); heap(K, -2.4, 36.6, 6, 5, SANDY, { seed: 7 }); heap(K, 8.4, 28.8, 4.6, 3.6, STONE, { seed: 8 })
   // (sorted stone in bays of concrete blocks along the edge)
   for (let i = 0; i < 9; i++) K.b(i % 2 ? 0xb0aea7 : 0xa3a19a, -24 + i * 1.55, PAVED, 23 + i * .38, 1.5, 1.5, .8, { ry: -.24 })
@@ -198,7 +205,7 @@ function krossus2() {
 }
 function asfalt() {
   const K = yardKit('asfalt'), Y = PAVED, SLABS = [0x3a3b3d, 0x48494b, 0x2f3032, 0x55565a, 0x5e5c58]
-  K.patch(K.y.poly, DARKGRAVEL, Y, 1.6)
+  K.patch(K.y.poly, DARKGRAVEL, Y, 4)
   // the halls that stand there
   hall(K, -12, -36.4, 6.4, 5, 5, { wall: 0xb8c0c4, band: null, pitched: true, doors: 's' }); hall(K, -28, -23, 11, 5.8, 5.4, { wall: 0x8fa3ad, band: null, pitched: true, doors: 'e' }); hall(K, -28, -9.4, 11, 5.8, 5.2, { wall: 0xb8c0c4, band: null, pitched: true, doors: 's' })
   hall(K, -20, 27.6, 14, 7.4, 5.6, { wall: 0x9c5a48, band: null, pitched: true, doors: 's' })
