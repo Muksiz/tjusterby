@@ -489,7 +489,7 @@ export async function createWorld(container, hooks, opts = {}) {
   }
   setYardGround(L.height)
   const landmarks = buildPlaces(scene, places, L.height, { manorAt: SITES.manor })
-  if (CITY) cityScene(scene, L.height, lotY, L.roadD, N)
+  if (CITY) cityScene(scene, L.height, lotY, L.roadD, N, L.laneD)
   if (aprons) apronMesh = drawAprons(scene, aprons)
   let kungsLot = null
   // Kungsporten's car park before its stores (towns.js draws it on the board), its slab deep enough for the ground here
