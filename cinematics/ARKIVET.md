@@ -4,11 +4,10 @@ For whoever (a person or an AI agent) makes the eight films and puts them in the
 the plot, the places and the rules they share are in [README.md](README.md#arkivet-1975). This page says how to make them. Read also
 CLAUDE.md, the rest of README.md and [nightfall's README](nightfall/README.md), the nearest thing to these films that exists.
 
-**Changed since:** films 4 and 6 are gone. What they told is in [Enskeri](enskeri/SCRIPT.md), a newsreel in the main story. The other films keep
-their numbers. No film is longer than a minute (Jani, 27 December 2026).
-
-> Films 1 and 2 (*Farleden*, *Nya delen*) are gone: [the safety film](sakerhet/SCRIPT.md) took their place in the game, with their drawn look. The
-> others keep their numbers and files. What this page says of the first two is history; the code is in git.
+> **Changed since:** films 1 to 4 and 6 are gone; 5, 7 and 8 keep their numbers and files. [The safety film](sakerhet/SCRIPT.md) took the place of
+> 1 and 2 (*Farleden*, *Nya delen*) with their drawn look, [Så funkar ett raffinaderi](raffinering/SCRIPT.md) that of 3, and
+> [Enskeri](enskeri/SCRIPT.md), a newsreel in the main story, tells what 4 and 6 did. What this page says of them is history; the code is in git.
+> No film is longer than a minute (Jani, 27 December 2026).
 
 ## What is decided
 
@@ -33,12 +32,12 @@ If something in a script turns out not to work, change the script in the same co
 
 Näste receives crude by sea. The only depth survey is for the tanker channel. There is no oil field at Sköldvik.
 In film 1 the surveyors approve the fairway. In film 2 the tanker unloads at the quay and the refinery makes petrol and diesel.
-Film 3 adds crude distillation capacity. The drums are a separate waste stream. Only the finale explains the tugs at buoy eight.
+The drums are a separate waste stream. Only the finale explains the tugs at buoy eight.
 
 ## The look
 
 Only *Farleden* and *Nya delen* are drawn. Their matching views show the transformation from forest to refinery.
-From *Nattvakten* through film 8, shoot every sequence in Three.js in the style of Nightfall. Keep the company's dry humour,
+From film 5 on, shoot every sequence in Three.js in the style of Nightfall. Keep the company's dry humour,
 Swedish titles and captions. Film the ledger, diagrams and charts as props on the set.
 
 **Drawn.** Think of an industrial training film, and of the dry humour in Aperture Science's short films: a cheerful, reasonable
@@ -82,8 +81,7 @@ same book that later lies on the desk at home.
 ## Production
 
 1. **Drawn films.** The rostrum, lettering and wear live in `arkivet-lib/print.js`, and `sakerhet/cast.js` has the people.
-2. **Film 3.** Start the 3D sequence here. `arkivet-3-nattvakten/set.js` builds the north works and tower.
-   Its `props.js` builds the party and the papers. Shared files in `arkivet-lib/` include `crew.js` for the worker heads, `model.js` for instancing and `lens.js` for Nightfall’s HDR lens. The camera, lighting and rain are in `main.js`.
+2. **Film 3** is no more: [Så funkar ett raffinaderi](raffinering/SCRIPT.md) took its place. Shared files in `arkivet-lib/` include `crew.js` for the worker heads, `model.js` for instancing and `lens.js` for Nightfall’s HDR lens.
 3. **Films 4–6.** Use `reel.js` for the camera, weather, captions and cut clock. In `arkivet-lib/`, `oilkit.js`, `oilunits.js` and
    `oilship.js` are local adaptations of the level geometry. `fabrication.js` reads their buffers into Three.js. Use `actors.js` for the
    crew, cargo, lorries and ledger. Enskeri uses the quay, tanker and chart in `voyage.js`. Film 7 has Pumphus 3 from `oldworks.js`.
@@ -177,7 +175,6 @@ The footsteps find a way to each of these from the one before, checked with `src
 | --- | --- | --- | --- | --- |
 | 1 | −192 | 413 | 63.0 | 4 |
 | 2 | −172 | −95 | 31.8 | 4 |
-| 3 | −171 | −338 | 64.6 | 5 |
 | 5 | 23 | 325 | 50.8 | 5 |
 | 7 | 224 | −359 | 20.3 | 20 |
 | 8 | −204.9 | 87.5 | −11.4 | 1.5 |

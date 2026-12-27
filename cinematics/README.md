@@ -108,6 +108,16 @@ to where the refrain falls after rendering: `REFRAIN` in `enskeri/plan.js` moves
 bun cinematics/render.js --film enskeri
 ```
 
+## Så funkar ett raffinaderi
+
+[An educational minute](raffinering/SCRIPT.md) about how crude becomes petrol and diesel, following one drop through a museum model. It plays by the
+distillation unit where the skybridge ends, needs no song, and took the place of the archive's films 3 and 4.
+
+```sh
+bun run storyboard --film raffinering
+bun cinematics/render.js --film raffinering
+```
+
 ## The safety film
 
 [sakerhet](sakerhet/SCRIPT.md): the drawn film the player and the whistleblower watch in the changing room, in the look of an
@@ -121,21 +131,20 @@ bun cinematics/render.js --film sakerhet
 
 ## Arkivet 1975
 
-Four films, numbered 3, 5, 7 and 8, made for a side mission that is gone: the main story plays its films instead
-([how](../docs/architecture/films.md#the-refinerys-films-srcstoryfilmsjs-reeljs-redbookjs)). The first two gave way to the
-safety film, 4 and 6 to [Enskeri](#enskeri). All four have renderable cuts.
+Films 7 and 8 of what was a side mission of its own: the main story plays them now
+([how](../docs/architecture/films.md#the-refinerys-films-srcstoryfilmsjs-reeljs-redbookjs)). [The safety film](#the-safety-film),
+[Så funkar ett raffinaderi](#så-funkar-ett-raffinaderi) and [Enskeri](#enskeri) took the place of the others.
 Read [ARKIVET.md](ARKIVET.md) before making or editing a film.
 
 `bun run films` includes them all. For one film, the following command makes both the review master and the game copy.
 Specify both paths when overriding the default output. The renderer reads the score from the script's local path if present.
 
 ```sh
-bun cinematics/render.js --film arkivet-3-nattvakten --out ~/Videos/arkivet-3-nattvakten.mp4 --ship public/films/arkivet-3.mp4
+bun cinematics/render.js --film arkivet-5-gamla-delen --out ~/Videos/arkivet-5-gamla-delen.mp4 --ship public/films/arkivet-5.mp4
 ```
 
 | Film | Year | Plays at | What it tells |
 | --- | --- | --- | --- |
-| 3 [Nattvakten](arkivet-3-nattvakten/SCRIPT.md) | 1968 | Crude distillation column, 65 m (−171, −338) | A chase up a tower while it is being built |
 | 5 [Gamla delen](arkivet-5-gamla-delen/SCRIPT.md) | 1972 to today | Catalytic cracker, 50 m (23, 325) | The old works rust and the forest returns over fifty years in one shot |
 | 7 [Bensas dag](arkivet-7-bensas-dag/SCRIPT.md) | Today | Main gate, when Bensa is home (−192, −6); part of the main mission | The canteen's cat has a good day |
 | 8 [Under raffinaderiet](arkivet-8-under-raffinaderiet/SCRIPT.md) | 1966 to today | The round hall under the control building | The cult, what is down there, and a post for the player |
@@ -152,7 +161,7 @@ a second consignment comes back in 1975. The cult has the last film, and only th
 
 **Rules for all of them** (films 1 and 2 are in git history)
 
-- **The view.** One camera, high up where the player stands in film 1, looks over the old part to all the rest. Films 1 and 2 share the same drawing and framing. Film 5 looks across the same yard from the south in 3D using the game coordinates. Film 3 sees it from the other side.
+- **The view.** One camera, high up where the player stands in film 1, looks over the old part to all the rest. Films 1 and 2 share the same drawing and framing. Film 5 looks across the same yard from the south in 3D using the game coordinates.
 - **What is a ruin in the game is seen new.** Pumphus 3, the wagons, the small tanks, the settling basin, the pipe portals, the lorry and the column that fell. The player walks past them
   between the films, and should recognise each one.
 - **The little spruce** with the red ribbon is in films 1, 2, 4 and 7 (in the background), a little taller each time. Nobody ever says anything about it. **The sign** goes

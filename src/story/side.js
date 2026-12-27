@@ -9,7 +9,7 @@ import { hill, lift } from '../world/oil/oilground.js'
 const { sin, cos, tan, abs, hypot, min, max, PI, exp, floor } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v
 
 export const freshSide = () => ({
-  race: 0, ride: 0, clean: false, bowl: 0, tune: false, heard: false,
+  reels: {}, race: 0, ride: 0, clean: false, bowl: 0, tune: false, heard: false,
   knocked: false, sauna: [], bathed: 0, faults: [],
 })
 const some = (list, all) => all.filter(id => Array.isArray(list) && list.includes(id)), num = v => Number.isFinite(+v) && +v > 0 ? +v : 0
@@ -17,7 +17,7 @@ const some = (list, all) => all.filter(id => Array.isArray(list) && list.include
 export function restoreSide(o) {
   const f = freshSide(); if (!o || typeof o !== 'object') return f
   return {
-    race: num(o.race), ride: num(o.ride), clean: !!o.clean, bowl: num(o.bowl),
+    reels: Object.fromEntries(Object.keys(REELS).filter(k => o.reels?.[k]).map(k => [k, true])), race: num(o.race), ride: num(o.ride), clean: !!o.clean, bowl: num(o.bowl),
     tune: !!o.tune, heard: !!o.heard, knocked: !!o.knocked, sauna: some(o.sauna, SAUNA_THINGS.map(d => d.id)), bathed: num(o.bathed),
     // (whoever had the diploma of before, for ten of them, has them all)
     faults: some(o.diploma ? FAULTS.map(d => d.id) : o.faults, FAULTS.map(d => d.id)),
@@ -34,6 +34,8 @@ export const REELS = {
   sakerhet: { title: 'Säkerhetsfilmen', file: 'films/sakerhet.mp4', leaf: { year: '1963', text: ['§1. Säkerheten kommer först.', '§2. Säkerheten är ditt eget fel.'] } },
   // (as the doors of warehouse 5 slam: storefilm.js. cinematics/enskeri/)
   enskeri: { title: 'Näste städar', file: 'films/enskeri.mp4', leaf: { year: '1975', text: ['§3. Lasten kom tillbaka.', 'Pressansvarig: BEHÖVS.'], loud: 1 } },
+  // (by the distillation unit, over the skybridge: unitfilm.js. cinematics/raffinering/)
+  raffinering: { title: 'Så funkar ett raffinaderi', file: 'films/raffinering.mp4', leaf: { year: '1974', text: ['§4. Hetta upp. Låt svalna. Sälj.'] } },
   // (when the cat is home with her owner at the main gate: bensa.js. cinematics/arkivet-7-bensas-dag/, whose file keeps its name)
   bensa: { title: 'Bensas dag', file: 'films/arkivet-7.mp4', leaf: { year: 'Idag', text: ['§7.', 'Justerat.'], paw: true } },
   // (as the keys are taken off their hook in the old office: keys.js. cinematics/tidsresan/)

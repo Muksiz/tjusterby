@@ -46,11 +46,15 @@ Played once in a game ([story-mode.md](../story-mode.md)), as the intro is and b
 
 The film ([script](../../cinematics/enskeri/SCRIPT.md)) is shot with the archive's `reel.js`. `wear.js` then photographs each picture once more as a worn print, black and white but for Africa, and holds it for a twentieth of a second. `sets.js` and `props.js` are its rooms and things, `lettering.js` its cards and captions, `plan.js` every cut, cue and line. `sound.js` writes the band's music and all the noises itself, and takes Africa from a recording.
 
+## The film about how a refinery works (`src/story/unitfilm.js`, `cinematics/raffinering/`)
+
+It belongs to the first mission (`side.js` `REELS.raffinering`) and plays once, on the landing of the distillation unit's second gallery, which whoever comes down from the skybridge walks over (`world/oil/oilcrude.js` `FILM_AT`), when the player is there on foot after having come over the bridge (step `bron` or later). It is fetched from `NEAR` m off. Seen, skipped or missing, `missions.naste.side.reels.raffinering` is then true, for whatever comes after it. The video is `public/films/raffinering.mp4`, 2560 × 1440 at 60 frames a second, in Three.js: a museum model made for the film alone, with its own light, lens and synthesised sound ([script and facts](../../cinematics/raffinering/SCRIPT.md)).
+
 ## The refinery's films (`src/story/films.js`, `reel.js`, `redbook.js`)
 
 The first mission's films are `REELS` in `src/story/side.js`: a name, a file under `public/`, and a page of the red book each. None of them is in git, and the game needs no change when one is rendered. No video is named in HTML, or the build would stop at a missing one.
 
-- **When** is said by whoever has the film: `tipster.js` (`sakerhet`), `storefilm.js` (`enskeri`), `bensa.js` (`bensa`), `keys.js` (`tidsresan`, as the keys are taken in the old office) and `cult.js` (`under`, `KNEELING.film` s into the kneeling; what is left of it waits for the film to be over). The last two use `createReel` in `reel.js`, which fetches one film, shows it and says when it is over.
+- **When** is said by whoever has the film: `tipster.js` (`sakerhet`), `storefilm.js` (`enskeri`), `unitfilm.js` (`raffinering`), `bensa.js` (`bensa`), `keys.js` (`tidsresan`, as the keys are taken in the old office) and `cult.js` (`under`, `KNEELING.film` s into the kneeling; what is left of it waits for the film to be over). The last two use `createReel` in `reel.js`, which fetches one film, shows it and says when it is over.
 - **Missing films.** One that isn't rendered, can't be played or fails halfway is passed with no message. The game can't tell why it is missing. One that is still being fetched is waited for `PATIENCE` s at most, while the game goes on.
 - **Fetching** (`createFilms`). They are big, so at most one is fetched, the next, as the player comes near its place, and nothing at startup.
 - **Playing** is `showFilm` in `intro.js`, as for nightfall. `filming()` in `main.js` is true meanwhile, so the place stands still.
@@ -97,7 +101,7 @@ The two-file `example/` film demonstrates the shared interface.
 
 The [series guide](../../cinematics/ARKIVET.md) covers the scripts. Drawings on a Three.js plane (`arkivet-lib/print.js`) are now only in
 [the safety film](../../cinematics/sakerhet/SCRIPT.md): `plan.js` is its list of jokes, `work.js`, `people.js` and `tanks.js` draw one each,
-`cast.js` has the people and `sound.js` makes the tune and the noises. Film 3 begins the six fully 3D films with a separate 1968 refinery set. Film 5 keeps a single fixed view of a film-local model of the old works. The camera, seasonal growth, corrosion and
+`cast.js` has the people and `sound.js` makes the tune and the noises. Film 5 keeps a single fixed view of a film-local model of the old works. The camera, seasonal growth, corrosion and
 collapses run on one clock in `arkivet-5-gamla-delen/`. Film 7 uses the game's story refinery for the present-day exteriors.
 Its `refinery.js` starts a private instance of the level with Nightfall's dressing, light and lens. It finds the winding
 staircase from the seventh film marker in `FILMS_AT`. The archive reel composites that renderer's canvas under the same
