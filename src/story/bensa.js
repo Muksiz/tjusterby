@@ -124,7 +124,8 @@ export function createBensa(M, films, on = () => {}, rnd = Math.random) {
     const gap = hypot(me.x - cat.x, me.z - cat.z), level = abs(me.y - cat.y) < 2
     if (!M.bensa) { if (comes(M) && free && level && gap < TAKES) { goTo('ror'); on('stold') } else if (gap < 9) face(me, dt); return }
     if (run) {
-      const held = run.stopped; run.step(dt, gap)
+      // (whoever has gone ahead to where she is going is caught up with: Dagbok's way there leads past her)
+      const end = last(M.bensa), held = run.stopped; run.step(dt, hypot(me.x - end.x, me.z - end.z) < NEAR ? 0 : gap)
       if (held && !run.stopped) on('vidare')
       Object.assign(cat, { x: run.x, y: run.y, z: run.z, time: run.time, how: run.how === 'stand' ? 'sitter' : 'springer' })
       if (run.how === 'stand') face(me, dt); else cat.a = run.a
@@ -158,7 +159,7 @@ export function bensaAt(M) {
   if (M.bensa === 'ror') { const p = legs().ror.at(-1); return flat({ x: p.x + 1, z: p.z }, 2, 'Rörbryggan') }
   if (M.bensa === 'fat') return flat({ x: BARRELS[3].x, z: BARRELS[3].z - 2 }, 1.2, 'Tomfaten')
   if (M.bensa === 'tank') return { goal: { x: RIM.x, z: RIM.z, y: RIM.y, r: 1.6, up: .5 }, place: 'Cistern T-109' }
-  if (M.bensa === 'macka') return flat({ x: TABLE.x, z: TABLE.z - 1.7 }, 1.3, 'Rastplats nord')
+  if (M.bensa === 'macka') return flat({ x: TABLE.x, z: TABLE.z - 1.4 }, .5, 'Rastplats nord')
   if (M.bensa === 'famnen') return flat({ x: OWNER.x + 1.6, z: OWNER.z }, 1.2, 'Huvudporten')
   return flat(THEFT, 1.5, 'Gångbron')
 }

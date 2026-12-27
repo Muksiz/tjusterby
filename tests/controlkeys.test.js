@@ -23,7 +23,7 @@ import { CONTROL } from '../src/world/oil/oilground.js'
 import { BOOK_AT, CONTROL_DOOR, KEYS_AT, OFFICE, UNLOCKS } from '../src/world/oil/oilkeys.js'
 import { buildPlan, indoorsAt, whereAt } from '../src/world/oil/oilplan.js'
 import { reach } from '../src/world/oil/oilreach.js'
-import { HOLE_SPAWN, barred } from '../src/world/oil/oilstory.js'
+import { HOLE_SPAWN, STORE, barred } from '../src/world/oil/oilstory.js'
 import { BODY, createEnv } from '../src/world/oil/oilwalk.js'
 import { oilWalk } from '../src/world/oil/oilway.js'
 
@@ -119,6 +119,9 @@ describe('in the refinery', () => {
     // (shut: nobody comes in, and whoever is in there comes out)
     expect(blocked(.2)).toBe(true); expect(out.x).toBeGreaterThan(CONTROL_DOOR.x); expect(blocked(3)).toBe(false); expect(blocked(-3)).toBe(false)
     const book = { x: BOOK_AT.x + .8, z: BOOK_AT.z, y: BOOK_AT.y, r: .7, up: 1 }; expect(find(walk, gate, [book]).there).toBe(false)
+    // (the way from the night guard into warehouse 5 goes round its open doors, not through them)
+    const yard = { x: 234.5, z: 5.3, y: cultGround(234.5, 5.3) }, into = find(walk, yard, [{ x: STORE.x0 + 6.5, z: STORE.door.z, y: null, r: .8 }]); expect(into.there).toBe(true)
+    into.points.slice(1).forEach((b, i) => { const p = into.points[i]; for (let k = 0; k <= 1; k += .02) expect(!!w.push(p.x + (b.x - p.x) * k, p.z + (b.z - p.z) * k, .1, BODY.r - .02, out)).toBe(false) })
     go(.5); expect(w.off(spot('nycklar'))).toBe(true); expect(w.off(spot('genycklar'))).toBe(true); use('fraga'); go(ASKS.at(-1)[0] + 1); expect(w.off(spot('fraga'))).toBe(true)
     Object.assign(me, find(walk, gate, next()).points.at(-1)); go(.2); use('nycklar'); go(FILM + 5); expect(kept.keys).toBe('har'); expect(w.keys.busy).toBe(false)
     for (let k = 0; k < 400 && w.off(spot('genycklar')); k++) go(.5)

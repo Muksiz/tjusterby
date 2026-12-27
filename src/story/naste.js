@@ -40,7 +40,7 @@ export const LINES = {
 // the player is one of them
 export const metThem = M => !!M.end
 // what there is in the control building, once its door is open, as far as one has come (null, or cult.js STAGES)
-export const INSIDE = { null: 'Läs loggboken i kontrollrummet, högst upp i kontrollhuset', boken: 'Ingen där uppe. Ta trappan ner igen', tomt: 'Något har öppnat sig längst ner i kontrollhuset. Ta trappan ner', mote: 'Åtta personer i kåpa under kontrollhuset. Gå fram till ledaren och knäböj' }
+export const INSIDE = { null: 'Läs loggboken i kontrollrummet, högst upp i kontrollhuset', boken: 'Du har sett vad som står i loggboken. Ta trappan ner igen', tomt: 'Något har öppnat sig längst ner i kontrollhuset. Ta trappan ner', mote: 'Åtta personer i kåpa under kontrollhuset. Gå fram till ledaren och knäböj' }
 
 // what to do now, from the mission's kept state M
 export function nasteGoal(M) {

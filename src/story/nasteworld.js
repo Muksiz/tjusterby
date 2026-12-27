@@ -140,7 +140,7 @@ export function createNasteWorld(M, hooks) {
     // where the barred flight is (tests: start needs a scene)
     gateAt(s) { stairs = s },
     // the same for whoever looks for a way (world/oil/oilway.js): nothing is said, and it changes nothing
-    shut(o, y, r) { return M.shut && y < STORE.door.h && barred(o, DOORWAY, ...SHUT, STORE.door.w / 2, r) || M.barred && !!stairs && onStairs(o, y, r) || tip.shut(o, y, r) || keys.shut(o, y, r) },
+    shut(o, y, r) { return doors(o, y, r) || M.barred && !!stairs && onStairs(o, y, r) || tip.shut(o, y, r) || keys.shut(o, y, r) },
     lift: () => M.kept.up ? { ...LIFT, y0: ctx.site.cage.y0, y1: ctx.site.cage.y1 } : null,
     tip, bensa, keys,
     // the warehouse's doors alone (the camera behind a van)

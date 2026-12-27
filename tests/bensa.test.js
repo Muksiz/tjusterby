@@ -36,6 +36,10 @@ function rig(M = shot(), state = () => 'finns') {
 }
 
 describe('the chase', () => {
+  test('whoever goes straight to where the way in Dagbok ends does not wait there in vain', () => {
+    const r = rig({ ...shot(), bensa: 'ror' }), { goal } = bensaAt(r.M); Object.assign(r.me, on(goal)); r.still(60)
+    expect(r.M.bensa).toBe('fat')
+  })
   test('she takes the roll, waits, runs on, hides, sits on the tank and is won with the sandwich', async () => {
     const r = rig(), { M, B, me, told } = r
     r.still(3); expect(M.bensa).toBe(null); Object.assign(me, on(THEFT, 2)); r.still(.1); expect([M.bensa, told[0]]).toEqual(['ror', 'stold'])
