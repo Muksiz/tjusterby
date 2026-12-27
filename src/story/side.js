@@ -13,10 +13,9 @@ export const freshSide = () => ({
 })
 export const COFFEE = ['fraga', 'kopp', 'klar'], CAT = ['efterlyst', 'spar1', 'spar2', 'hungrig', 'fisk', 'famnen', 'hemma']
 const some = (list, all) => all.filter(id => Array.isArray(list) && list.includes(id)), num = v => Number.isFinite(+v) && +v > 0 ? +v : 0
-// (which films are seen, by the numbers of their files, 3 to 8: as many as there are in a row from the first. The two before
-// them are no more, and an old save's are dropped)
-export const FIRST = 3
-function filmsSeen(list) { const o = []; while (o.length < FILMS_AT.length && Array.isArray(list) && list.includes(o.length + FIRST)) o.push(o.length + FIRST); return o }
+// (which films are seen, by the numbers of their files (FILMS' n): as many as there are in a row from the first. An old save's
+// films that are no more are dropped)
+function filmsSeen(list) { const o = []; for (const { n } of FILMS) { if (!Array.isArray(list) || !list.includes(n)) break; o.push(n) } return o }
 // a kept one made whole (docs: the boxes of papers the archive was before the films: an old save's are dropped)
 export function restoreSide(o) {
   const f = freshSide(); if (!o || typeof o !== 'object') return f
@@ -28,24 +27,25 @@ export function restoreSide(o) {
 export const clock = t => { const c = Math.round(t * 10); return `${floor(c / 600)}:${String(floor(c / 10) % 60).padStart(2, '0')},${c % 10}` }
 
 // ---------- the archive from 1975 ----------
-// The six films of Arkivet 1975 (cinematics/ARKIVET.md), one at each of FILMS_AT and always in order. How many exist as
+// The films of Arkivet 1975 (cinematics/ARKIVET.md), one at each of FILMS_AT and always in order. n: its number, in its file's
+// name and in the save; a film that is taken away leaves a gap. How many exist as
 // videos is nobody's business here: a missing one counts as seen. file: under public/; year, title, text (of its paragraph in the
 // red book; paw: signed by Bensa; loud: the line that is underlined twice): its page in the book at home (redbook.js); go: where
 // it is, as Dagbok says it: the way there, never what waits
 export const FILMS = [
-  { title: 'Nattvakten', year: '1968', text: ['§3. Nytt torn i drift. Nästa blir högre.'], place: 'Råoljedestillationen', go: 'Klättra upp i den höga kolonnen vid råoljedestillationen, längst i nordväst' },
-  { title: 'Fyrahundra', year: '1970', text: ['§4. Bortskaffat: 400.', 'Kvar: 1.'], place: 'Gasåtervinningen', go: 'Klättra upp på gasåtervinningen vid stranden' },
-  { title: 'Gamla delen', year: '1972', text: ['§5. Gamla delen: stängd tills vidare.'], place: 'Krackern', go: 'Klättra upp i krackern i söder' },
-  { title: 'Hemlig last', year: '1975', text: ['§6. Lasten kom tillbaka.', 'Pressansvarig: BEHÖVS.'], loud: 1, place: 'Lastpumparna', go: 'Gå till lastpumparna vid kajen' },
-  { title: 'Bensas dag', year: 'Idag', text: ['§7.', 'Justerat.'], paw: true, place: 'Cistern T-109', go: 'Gå uppför trappan till taket på cistern T-109, längst norrut vid stranden' },
-  { title: 'Under raffinaderiet', year: '1966 till idag', text: ['§8. Pressansvarig: vald.'], place: 'Under kontrollbyggnaden', go: 'Gå ner under kontrollhuset och fram till ledaren' },
-].map((f, i) => ({ ...f, file: `films/arkivet-${i + FIRST}.mp4` }))
+  { n: 3, title: 'Nattvakten', year: '1968', text: ['§3. Nytt torn i drift. Nästa blir högre.'], place: 'Råoljedestillationen', go: 'Klättra upp i den höga kolonnen vid råoljedestillationen, längst i nordväst' },
+  { n: 5, title: 'Gamla delen', year: '1972', text: ['§5. Gamla delen: stängd tills vidare.'], place: 'Krackern', go: 'Klättra upp i krackern i söder' },
+  { n: 7, title: 'Bensas dag', year: 'Idag', text: ['§7.', 'Justerat.'], paw: true, place: 'Cistern T-109', go: 'Gå uppför trappan till taket på cistern T-109, längst norrut vid stranden' },
+  { n: 8, title: 'Under raffinaderiet', year: '1966 till idag', text: ['§8. Pressansvarig: vald.'], place: 'Under kontrollbyggnaden', go: 'Gå ner under kontrollhuset och fram till ledaren' },
+].map(f => ({ ...f, file: `films/arkivet-${f.n}.mp4` }))
 const LAST = FILMS.length - 1
 // The films that belong to the main mission, by name (films.js shows them like the rest). leaf: its page in the red book, before
 // those of the archive
 export const REELS = {
   // (in the changing room, with the whistleblower: tipster.js. cinematics/sakerhet/)
   sakerhet: { title: 'Säkerhetsfilmen', file: 'films/sakerhet.mp4', leaf: { year: '1963', text: ['§1. Säkerheten kommer först.', '§2. Säkerheten är ditt eget fel.'] } },
+  // (as the doors of warehouse 5 slam: storefilm.js. cinematics/enskeri/)
+  enskeri: { title: 'Näste städar', file: 'films/enskeri.mp4', leaf: { year: '1975', text: ['§3. Lasten kom tillbaka.', 'Pressansvarig: BEHÖVS.'], loud: 1 } },
 }
 // a film by its name or its number in FILMS, and the book's pages: which film each shows
 export const filmOf = n => REELS[n] ?? FILMS[n]
@@ -77,7 +77,7 @@ export function onTheWay(f, me) {
 // fetched; play(n): a promise of its end, however that comes; drop(): not needed any more }. seen(n): one more is seen, for good
 export function createArchive(K, films, seen = () => {}) {
   let there = 0, waited = 0, asked = false, away = false, playing = false
-  function done(n) { playing = asked = away = false; there = waited = 0; if (n === nextFilm(K)) { K.films.push(n + FIRST); seen(n) } }
+  function done(n) { playing = asked = away = false; there = waited = 0; if (n === nextFilm(K)) { K.films.push(FILMS[n].n); seen(n) } }
   return {
     get playing() { return playing },
     // me: the feet. free: on foot, and nothing else has the player's hands or ears; air: in the middle of a jump; knelt: one of the cult
